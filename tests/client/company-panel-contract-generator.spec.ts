@@ -34,7 +34,7 @@ import { act, createElement, useCallback, useEffect, useSyncExternalStore, type 
 import { afterEach, describe, expect } from 'vitest'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { LocaleFace } from '@deepseek-ai/dsh-client-ui-slots'
-import { frames, ok } from '@deepseek-ai/dsh-remote-mock'
+import { frames, ok, openStream } from '@deepseek-ai/dsh-remote-mock'
 import { SlotTestRuntime } from '@deepseek-ai/dsh-client-test-runtime'
 import { bundleRoster, WEB_PROFILE_BUNDLES } from '@deepseek-ai/dsh-client-test-runtime/assembly/bundle-roster'
 import { createClientTest } from '@deepseek-ai/dsh-client-test-runtime/assembly'
@@ -1455,5 +1455,64 @@ describe('company panel contract generator (all registered panels × real SlotRe
       const countAfter = slots.entries(slotName).filter(e => !isCompanySlotEntry(e)).length
       expect(countAfter, `neighbor built-in count in slot "${slotName}" changed on dispose`).toBe(neighborCountsBefore.get(slotName))
     }
+  })
+
+  clientTest('session/follow stream failure via mock.streams.fail() does not crash company runtime and recovers on re-retain', async ({ mock, start }) => {
+    const sessId = 'sess-follow-drop' as SessionId
+    mock.load({
+      unary: {
+        'session/list': ok({
+          items: [
+            { sessionId: sessId, title: 'Follow Drop CEO', cwd: '/tmp/ws-follow', running: false, blank: false, updatedAt: Date.parse('2026-12-01T10:00:00Z') },
+          ],
+        }),
+        'session/create': ok({ sessionId: 'sess-follow-blank-standby' }),
+        'workspaceFiles/read': ok({ text: '', eof: true }),
+        'session/page': ok({ records: [], hasMore: false }),
+      },
+      stream: {
+        'workspace/follow': openStream([{
+          type: 'baseline',
+          value: {
+            items: [{ workspaceId: 'ws-follow', path: '/tmp/ws-follow', title: 'Follow WS', sessionIds: [sessId], createdAt: '2026-12-01T00:00:00Z', updatedAt: '2026-12-01T10:00:00Z' }],
+            archivedSessionIds: [],
+            pinnedSessionIds: [],
+          },
+        }]),
+        'session/control': openStream([{
+          type: 'baseline',
+          value: { projections: { [sessId]: { asOfSeq: 0, values: { agentPreset: 'ceo' } } } },
+        }]),
+        'session/follow': openStream([{
+          type: 'snapshot',
+          header: { version: 3, id: sessId, createdAt: Date.parse('2026-12-01T10:00:00Z'), cwd: '/tmp/ws-follow', isSeeded: false },
+          cursor: -1,
+          records: [],
+          hasMore: false,
+          projections: { kind: 'sequenced', asOfSeq: -1, values: { agentPreset: 'ceo' } },
+          assistantStream: { revision: 0 },
+        }]),
+      },
+    })
+
+    const client = await start()
+    const bootedSessions = client.ctx.get('sessions')!
+    await bootedSessions.refresh()
+    const handle = bootedSessions.retain(sessId, { source: 'mainView' })
+    await mock.streams.opened('session/follow', 1)
+
+    const failedStreams = mock.streams.fail('session/follow', new Error('simulated-follow-drop'))
+    expect(failedStreams).toBeGreaterThanOrEqual(1)
+    await mock.streams.drained('session/follow')
+    await flushMicrotasks(6)
+    handle.release()
+
+    const slots = client.ctx.get('slots') as SlotsRegistry
+    expect(discoverCompanyPanels(slots).length).toBeGreaterThanOrEqual(2)
+
+    const nextHandle = bootedSessions.retain(sessId, { source: 'mainView' })
+    await flushMicrotasks(6)
+    expect(nextHandle.binding).toBeDefined()
+    nextHandle.release()
   })
 })

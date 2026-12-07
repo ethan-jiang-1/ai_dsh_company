@@ -767,4 +767,24 @@ describe('StrategyButton', () => {
     expect(host.textContent).not.toContain('productized')
     expect(host.textContent).toContain(formatStartupOptionLabel('productized', tZh))
   })
+
+  it('BUG-628：全量 content/product-types、delivery-modes 与隐式 productized 在 zh/en 下均有非裸枚举本地化文案', () => {
+    const contentDir = resolve(dirname(fileURLToPath(import.meta.url)), '../../../packages/company-pack/content')
+    const listSubdirs = (dir: string) => readdirSync(resolve(contentDir, dir), { withFileTypes: true })
+      .filter(e => e.isDirectory() && !e.name.startsWith('.'))
+      .map(e => e.name)
+    const productTypes = listSubdirs('product-types')
+    const deliveryModes = [...new Set([...listSubdirs('delivery-modes'), 'productized'])]
+    expect(productTypes.length).toBeGreaterThan(0)
+    expect(deliveryModes.length).toBeGreaterThan(1)
+    const tZh = translator(zh)
+    const tEn = translator(en)
+    for (const value of [...productTypes, ...deliveryModes]) {
+      const zhLabel = formatStartupOptionLabel(value, tZh)
+      const enLabel = formatStartupOptionLabel(value, tEn)
+      expect(zhLabel, `zh missing human label for startup option ${value}`).not.toBe(value)
+      expect(enLabel, `en missing human label for startup option ${value}`).not.toBe(value)
+      assertEnglishUiClean(enLabel, `startup option ${value} en`)
+    }
+  })
 })

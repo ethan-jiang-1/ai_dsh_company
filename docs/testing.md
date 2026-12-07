@@ -16,9 +16,9 @@
 | CLI 集成（`snapshot-motion-smoke`；真实 CLI + 临时 fixture，不进 `pnpm test`） | 真实 CLI 进程路径 | 语义 |
 | 发布与分发（`release-smoke`） | 安装形状、built 入口可达 | 语义 |
 | 认证档（真模型） | 真行为 | 跨面正确 |
-| 行为质量档（`candidate-scan-eval` 已耗——语料移出本仓，恢复语料时重跑；角色行为评估见第 8 级底座） | 候选扫描内容质量 | 机制回归 |
+| 行为质量档（`candidate-scan-eval` 已耗，恢复语料重跑；角色评估见第 8 级） | 候选扫描内容质量 | 机制回归 |
 
-换档先问"这一层能证明我关心的性质吗"，不为安心堆档。
+换档先问这层能否证明目标性质，不为安心堆档。
 
 ### 1.1 资产命名语法（文件名 = 证据类型；目录 = lane；两者冲突 = 红）
 
@@ -37,10 +37,10 @@
 ## 2. 改动面 → 最小证据（同 diff 交付）
 
 **行级映射**（哪个改动面跑哪个检查、何时升档、回放/视觉夹具的义务）唯一家 =
-[tests/README「改动面 → 最窄检查」](../tests/README.md)（取舍见 [minimal-evidence-mapping-home](../notes/archived/process/2026-10-10-minimal-evidence-mapping-home.md)）。本节只留政策：
+[tests/README「改动面 → 最窄检查」](../tests/README.md)（见 [归档说明](../notes/archived/process/2026-10-10-minimal-evidence-mapping-home.md)）：
 
 - **同 diff 交付**：最小证据与被证明的改动同一 diff 出现，不欠账到"以后补"；
-- 单测、smoke、rationale **不替代组装转录**——会话级行为的固化证据只有回放场景（公司行为回放已移部署仓；本仓只保留合成管线场景）。
+- 单测、smoke、rationale **不替代组装转录**——会话级固化证据只有回放场景（本仓保留合成管线场景）。
 
 ## 3. 证据纪律（DSH 教义的本仓投影）
 
@@ -62,7 +62,7 @@
 
 - 证据分类与归属唯一家 = [snapshots/README.md](../snapshots/README.md)（[Note](../notes/implemented/testing/2026-11-30-snapshots-annex-renaming.md)）。
 - `workspace.expected/` **独立编写**（与录制解耦），防自证一致作弊。
-- `candidate-scan-corpus` 已移出产品仓，恢复语料时以 `labels.md` 为判据家。
+- `candidate-scan-corpus` 恢复语料时以 `labels.md` 为判据家。
 
 ## 5. 节奏与授权
 
@@ -75,7 +75,8 @@
   [W3](../notes/implemented/architecture/2026-12-05-defense-wave3-world-matrix-client-seams-and-dual-engine.md) ·
   [UI](../notes/implemented/testing/2026-12-05-ui-ux-regression-defense-seams-journeys-and-stress-browser.md) ·
   [0.2.2](../notes/implemented/testing/2026-12-07-dsh-022-native-testing-and-observability-harvest.md) ·
-  [探索增强](../notes/implemented/testing/2026-12-07-dsh-022-testing-and-probe-ergonomics.md)。
+  [探索增强](../notes/implemented/testing/2026-12-07-dsh-022-testing-and-probe-ergonomics.md) ·
+  [二轮收口](../notes/implemented/testing/2026-12-07-dsh-022-testing-harvest-round2.md)。
 - **矩阵与旅程**：`host-world-matrix` + 23 槽 `company-panel-contract-generator` + `company-ui-journeys`（J1–J8）；指标 = `escape-rate-audit.mjs`。
 - **覆盖棘轮与失败类**：`pnpm coverage:ratchet` 在 `release:verify`/周 CI/收口跑；失败类 = [failure-classes.md](../tests/failure-classes.md)。
 - **类型覆盖**：`tsconfig.test-*.json` 并集覆盖全 spec（`typecheck-coverage-claim.spec`）；轮预算见 [policy §P3](./policy.md)。

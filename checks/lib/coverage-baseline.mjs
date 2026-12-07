@@ -271,3 +271,62 @@ export function nextBaseline(current, baseline = {}, today = new Date().toISOStr
   const exemptions = (baseline.exemptions ?? []).filter(entry => current[entry.path] && current[entry.path].statements < HOLE_FLOOR)
   return { generatedAt: today, files: merged, exemptions }
 }
+
+/**
+ * 零外部依赖从 Vitest 原生 Istanbul `coverage-final.json` 抽取目标文件的未覆盖坐标（`statement` / `branch` / `function`）。
+ * 仅处理命中 `targetRelPaths` 的文件，按 `(line, column, kind)` 排序并去重，单文件最多保留 `maxPerFile` 条。
+ * @param {Record<string, unknown> | null | undefined} coverageFinal
+ * @param {string} root
+ * @param {readonly string[]} targetRelPaths
+ * @param {{ maxPerFile?: number }} [options]
+ * @returns {{ byFile: Record<string, { locations: { path: string, line: number, column: number, kind: 'statement' | 'branch' | 'function' }[], omitted: number }> }}
+ */
+export function extractUncoveredLocations(coverageFinal, root, targetRelPaths, { maxPerFile = 12 } = {}) {
+  const byFile = {}
+  if (!coverageFinal || typeof coverageFinal !== 'object' || !Array.isArray(targetRelPaths) || targetRelPaths.length === 0) {
+    return { byFile }
+  }
+  const normRoot = String(root).replace(/\\/g, '/').replace(/\/+$/, '')
+  const rootPrefix = `${normRoot}/`
+  const targets = new Set(targetRelPaths.map(p => String(p).replace(/\\/g, '/')))
+  const cap = Number.isInteger(maxPerFile) && maxPerFile > 0 ? maxPerFile : 12
+
+  const pushLoc = (seen, list, rel, start, kind) => {
+    const line = start?.line
+    if (!Number.isInteger(line) || line <= 0) return
+    const column = Number.isInteger(start?.column) && start.column >= 0 ? start.column : 0
+    const dedupKey = `${String(line)}:${String(column)}:${kind}`
+    if (seen.has(dedupKey)) return
+    seen.add(dedupKey)
+    list.push({ path: rel, line, column, kind })
+  }
+
+  for (const [rawKey, entry] of Object.entries(coverageFinal)) {
+    if (!entry || typeof entry !== 'object') continue
+    const normKey = rawKey.replace(/\\/g, '/')
+    const rel = normKey.startsWith(rootPrefix) ? normKey.slice(rootPrefix.length) : normKey
+    if (!targets.has(rel)) continue
+
+    const seen = new Set()
+    const list = []
+    for (const [id, hits] of Object.entries(entry.s ?? {})) {
+      if (hits === 0) pushLoc(seen, list, rel, entry.statementMap?.[id]?.start, 'statement')
+    }
+    for (const [id, branchHits] of Object.entries(entry.b ?? {})) {
+      if (!Array.isArray(branchHits)) continue
+      const meta = entry.branchMap?.[id]
+      branchHits.forEach((hits, index) => {
+        if (hits === 0) pushLoc(seen, list, rel, meta?.locations?.[index]?.start ?? meta?.loc?.start, 'branch')
+      })
+    }
+    for (const [id, hits] of Object.entries(entry.f ?? {})) {
+      if (hits === 0) pushLoc(seen, list, rel, entry.fnMap?.[id]?.decl?.start ?? entry.fnMap?.[id]?.loc?.start, 'function')
+    }
+
+    list.sort((a, b) => a.line - b.line || a.column - b.column || a.kind.localeCompare(b.kind))
+    const locations = list.slice(0, cap)
+    byFile[rel] = { locations, omitted: Math.max(0, list.length - locations.length) }
+  }
+
+  return { byFile }
+}

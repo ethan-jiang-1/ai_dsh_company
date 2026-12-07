@@ -148,10 +148,16 @@ describe('DSH Host Testkit + Mock LLM Server + Cordis Loader/Include + v4 zstd s
     }
   })
 
-  it('dsh-llm-mock-server：真实 HTTP/SSE 429 → 200 恢复驱动 subagent_retry', async () => {
+  it.each([
+    ['rate_limit', 'rate_limit -> success (429 retry)'],
+    ['stream_disconnect', 'stream_disconnect -> success (reset before SSE retry)'],
+    ['partial_disconnect', 'partial_disconnect -> success (mid-stream reset retry)'],
+  ] as const)('dsh-llm-mock-server：真实 HTTP/SSE %s 恢复驱动 subagent_retry', async (faultBehavior, description) => {
     const server = await startMockLlmServer({
-      sequence: ['rate_limit', 'success'],
+      sequence: [faultBehavior, 'success'],
       successText: 'recovered-over-http',
+      partialText: 'truncated-before-reset',
+      disconnectDelayMs: 15,
     })
     const ctx = new Context()
     try {
@@ -168,29 +174,34 @@ describe('DSH Host Testkit + Mock LLM Server + Cordis Loader/Include + v4 zstd s
 
       ctx.provide('subagents', {
         startActivation: async () => {
-          const response = await fetch(`${server.baseURL}/v1/messages`, {
-            method: 'POST',
-            headers: { 'content-type': 'application/json', 'x-api-key': 'test-key' },
-            body: JSON.stringify({ model: 'mock', messages: [{ role: 'user', content: 'ping' }], stream: true }),
-          })
-          if (response.status === 429) {
-            return { childId: 'c-429', result: Promise.resolve({ output: [], stopReason: 'error' }) }
-          }
-          const sse = await response.text()
-          const deltaText = sse
-            .split('\n')
-            .filter(l => l.startsWith('data: ') && !l.includes('[DONE]'))
-            .map(l => {
-              try {
-                const ev = JSON.parse(l.slice(6)) as { delta?: { text?: string } }
-                return ev.delta?.text ?? ''
-              } catch {
-                return ''
-              }
+          let deltaText = ''
+          try {
+            const response = await fetch(`${server.baseURL}/v1/messages`, {
+              method: 'POST',
+              headers: { 'content-type': 'application/json', 'x-api-key': 'test-key' },
+              body: JSON.stringify({ model: 'mock', messages: [{ role: 'user', content: 'ping' }], stream: true }),
             })
-            .join('')
+            if (response.status >= 400) {
+              return { childId: `c-${String(response.status)}`, result: Promise.resolve({ output: [], stopReason: 'error' }) }
+            }
+            const sse = await response.text()
+            deltaText = sse
+              .split('\n')
+              .filter(l => l.startsWith('data: ') && !l.includes('[DONE]'))
+              .map(l => {
+                try {
+                  const ev = JSON.parse(l.slice(6)) as { delta?: { text?: string } }
+                  return ev.delta?.text ?? ''
+                } catch {
+                  return ''
+                }
+              })
+              .join('')
+          } catch {
+            return { childId: `c-${faultBehavior}-reset`, result: Promise.resolve({ output: [], stopReason: 'error' }) }
+          }
           if (!deltaText.includes('recovered-over-http')) {
-            return { childId: 'c-eof', result: Promise.resolve({ output: [], stopReason: 'error' }) }
+            return { childId: 'c-partial', result: Promise.resolve({ output: [], stopReason: 'error' }) }
           }
           return {
             childId: 'c-ok',
@@ -212,18 +223,53 @@ describe('DSH Host Testkit + Mock LLM Server + Cordis Loader/Include + v4 zstd s
       await new Promise(resolveTick => setTimeout(resolveTick, 10))
 
       const retryTool = registeredTools.get('subagent_retry')
-      expect(retryTool).toBeDefined()
+      expect(retryTool, description).toBeDefined()
       const out = await retryTool!.execute(
-        { prompt: 'check', description: 'http-fault-recovery', idempotent: true },
+        { prompt: 'check', description: faultBehavior, idempotent: true },
         { agent: { session: { header: { delegationDepth: 0 } }, options: {} }, signal: new AbortController().signal },
       )
       expect(out.stopReason).toBe('completed')
       expect(out.attempts).toBe(2)
       expect(out.output).toBe('recovered-over-http')
-      expect(server.requests.map(r => r.behavior)).toEqual(['rate_limit', 'success'])
+      expect(server.requests.map(r => r.behavior)).toEqual([faultBehavior, 'success'])
     } finally {
       await server.close()
       await ctx.fiber.dispose()
+    }
+  })
+
+  it('dsh-llm-mock-server：context_overflow 400 结构化错误、stall 超时取消与 close() 幂等清理', async () => {
+    const server = await startMockLlmServer({
+      sequence: ['context_overflow', 'stall'],
+      requestId: 'mock-fault-overflow',
+    })
+    try {
+      const overflowRes = await fetch(`${server.baseURL}/v1/messages`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-api-key': 'test-key' },
+        body: JSON.stringify({ model: 'mock', messages: [{ role: 'user', content: 'huge' }], stream: true }),
+      })
+      expect(overflowRes.status).toBe(400)
+      const overflowBody = await overflowRes.text()
+      expect(overflowBody).toContain('context_length_exceeded')
+
+      let stallAborted = false
+      try {
+        const stallRes = await fetch(`${server.baseURL}/v1/messages`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', 'x-api-key': 'test-key' },
+          body: JSON.stringify({ model: 'mock', messages: [{ role: 'user', content: 'hang' }], stream: true }),
+          signal: AbortSignal.timeout(80),
+        })
+        await stallRes.text()
+      } catch {
+        stallAborted = true
+      }
+      expect(stallAborted).toBe(true)
+      expect(server.requests.map(r => r.behavior)).toEqual(['context_overflow', 'stall'])
+    } finally {
+      await server.close()
+      await server.close()
     }
   })
 

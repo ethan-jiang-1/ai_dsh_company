@@ -7,6 +7,7 @@ import {
   canReuseCoverageCache,
   checkIncrementalCoverage,
   compareCoverage,
+  extractUncoveredLocations,
   indexCoverage,
   isInstrumentedSource,
   nextBaseline,
@@ -268,5 +269,63 @@ describe('pre-push 增量覆盖率判据（isInstrumentedSource + checkIncrement
     const skipped = checkIncrementalCoverage({}, base, ['probes/lib/session-drive.mjs', 'docs/testing.md'])
     expect(skipped).toEqual({ checked: [], violations: [] })
     expect(checkIncrementalCoverage({})).toEqual({ checked: [], violations: [] })
+  })
+})
+
+describe('extractUncoveredLocations（零依赖 Istanbul coverage-final.json 可点击定位）', () => {
+  it('按目标文件抽取未覆盖 statement / branch / function 坐标并去重、截断与忽略已覆盖项', () => {
+    const sample = {
+      '/repo/packages/company-pack/src/a.ts': {
+        s: { '0': 2, '1': 0, '2': 0 },
+        statementMap: {
+          '0': { start: { line: 5, column: 2 } },
+          '1': { start: { line: 12, column: 4 } },
+          '2': { start: { line: 9, column: 0 } },
+        },
+        b: { '0': [1, 0], '1': [0, 0] },
+        branchMap: {
+          '0': { locations: [{ start: { line: 12, column: 2 } }, { start: { line: 14, column: 6 } }] },
+          '1': { loc: { start: { line: 20, column: 2 } } },
+        },
+        f: { '0': 1, '1': 0, '2': 0 },
+        fnMap: {
+          '0': { decl: { start: { line: 1, column: 0 } } },
+          '1': { decl: { start: { line: 12, column: 4 } } },
+          '2': { loc: { start: { line: 3, column: 0 } } },
+        },
+      },
+      '/repo/packages/company-pack/src/ignored.ts': {
+        s: { '0': 0 },
+        statementMap: { '0': { start: { line: 1, column: 0 } } },
+      },
+      invalidEntry: null,
+    }
+    const res = extractUncoveredLocations(
+      sample,
+      '/repo/',
+      ['packages/company-pack/src/a.ts'],
+      { maxPerFile: 4 },
+    )
+    expect(Object.keys(res.byFile)).toEqual(['packages/company-pack/src/a.ts'])
+    const a = res.byFile['packages/company-pack/src/a.ts']!
+    expect(a.locations).toEqual([
+      { path: 'packages/company-pack/src/a.ts', line: 3, column: 0, kind: 'function' },
+      { path: 'packages/company-pack/src/a.ts', line: 9, column: 0, kind: 'statement' },
+      { path: 'packages/company-pack/src/a.ts', line: 12, column: 4, kind: 'function' },
+      { path: 'packages/company-pack/src/a.ts', line: 12, column: 4, kind: 'statement' },
+    ])
+    expect(a.omitted).toBe(2)
+
+    expect(extractUncoveredLocations(null, '/repo', ['a.ts'])).toEqual({ byFile: {} })
+    expect(extractUncoveredLocations(sample, '/repo', [])).toEqual({ byFile: {} })
+    const invalidCoords = extractUncoveredLocations({
+      'rel.ts': { s: { '0': 0, '1': 0 }, statementMap: { '0': { start: { line: 0, column: -1 } }, '1': { start: { line: 4 } } }, b: { '0': 'bad' }, f: { '0': 0 }, fnMap: { '0': { loc: { start: { line: 4 } } } } },
+      'empty.ts': {},
+    }, '/repo', ['rel.ts', 'empty.ts'], { maxPerFile: 0 })
+    expect(invalidCoords.byFile['rel.ts']?.locations).toEqual([
+      { path: 'rel.ts', line: 4, column: 0, kind: 'function' },
+      { path: 'rel.ts', line: 4, column: 0, kind: 'statement' },
+    ])
+    expect(invalidCoords.byFile['empty.ts']).toEqual({ locations: [], omitted: 0 })
   })
 })

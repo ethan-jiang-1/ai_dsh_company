@@ -2165,13 +2165,23 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     const sessionRename = vi.fn(async () => ({ ok: true as const }))
     const releaseFn = vi.fn()
     // 真实 DSH ISessions 无 sessions.rename 方法，只有 retain().binding.session.rename
-    const retain = vi.fn((id: SessionId) => ({
-      id,
-      sessionId: id,
-      ready: Promise.resolve(),
-      binding: { session: { rename: sessionRename } },
-      release: releaseFn,
-    }))
+    const retain = vi.fn((id: SessionId) => {
+      let live = true
+      const bound = { session: { rename: sessionRename } }
+      return {
+        id,
+        sessionId: id,
+        ready: Promise.resolve(),
+        get binding() {
+          if (!live) throw new Error(`Session reference "${id}" is released`)
+          return bound
+        },
+        release: () => {
+          live = false
+          releaseFn()
+        },
+      }
+    })
     const fullState = {
       byId: {
         'lead-z': { id: 'lead-z' as SessionId, origin: 'human', cwd: '/ws', updatedAt: 100, retainedBy: { mainView: 1 } },
@@ -2369,12 +2379,18 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
       if (id === 'dead-stale-workshop') {
         return { id, sessionId: id, ready: Promise.reject(new Error('unknown session')), release: vi.fn() }
       }
+      let live = true
+      const bound = { session: new PrototypeSession() }
+      const releaseSpy = vi.fn(() => { live = false })
       return {
         id,
         sessionId: id,
         ready: Promise.resolve(),
-        binding: { session: new PrototypeSession() },
-        release: vi.fn(),
+        get binding() {
+          if (!live) throw new Error(`Session reference "${id}" is released`)
+          return bound
+        },
+        release: releaseSpy,
       }
     })
     let tick = 100

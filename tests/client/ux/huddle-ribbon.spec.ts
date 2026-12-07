@@ -17,6 +17,7 @@ import {
   createRightSidebarExpandedObservable,
   formatElapsedTimer,
   HuddleRibbon,
+  reconcilePulseDelegations,
   type HuddleRibbonProps,
 } from '../../../packages/company-pack/src/client/ux/huddle-ribbon.tsx'
 import { S1_CLIENT_SURFACE_IDS } from '../../../packages/company-pack/src/client/ux/register-s1-ux.ts'
@@ -510,5 +511,59 @@ describe('V6.5 Slice 2 HuddleRibbon (conversation.input.dock)', () => {
 
     const doneView = rt.renderSlot('conversation.input.dock', makeInputZone(rt, sCompleted), { session: refCompleted })
     expect(doneView.container.querySelector('[data-company-huddle-ribbon]')).toBeNull()
+  })
+
+  it('覆盖 syncConversationPaneRole / clearConversationPaneRoles 空文档/空ID/多窗格切换守卫、rightSidebarExpanded catch 回退与 MutationObserver', async () => {
+    syncConversationPaneRole('', 'ceo', document)
+    syncConversationPaneRole('s-undef', 'ceo', undefined)
+    clearConversationPaneRoles(undefined)
+
+    const paneA = document.createElement('div')
+    paneA.setAttribute('data-conversation-content', '')
+    paneA.setAttribute('data-conversation-session', 'pane-a')
+    const paneB = document.createElement('div')
+    paneB.setAttribute('data-conversation-content', '')
+    paneB.setAttribute('data-conversation-session', 'pane-b')
+    document.body.append(paneA, paneB)
+    syncConversationPaneRole('pane-a', 'ceo')
+    expect(paneA.dataset.companyRole).toBe('ceo')
+    expect(paneB.dataset.companyRole).toBeUndefined()
+    syncConversationPaneRole('pane-a', null)
+    expect(paneA.dataset.companyRole).toBeUndefined()
+    syncConversationPaneRole('pane-b', 'cfo')
+    expect(paneB.dataset.companyRole).toBe('cfo')
+    clearConversationPaneRoles()
+    expect(paneB.dataset.companyRole).toBeUndefined()
+    paneA.remove()
+    paneB.remove()
+
+    const mounted = makeSnapshot<SessionId | undefined>(SessionId('s-obs-1'))
+    const handle = createRightSidebarExpandedObservable({
+      mounted,
+      isExpanded: () => { throw new Error('unmounted') },
+    }, document)
+    const seen: boolean[] = []
+    const unsub = handle.observable.subscribe(() => { seen.push(handle.observable.getSnapshot()) })
+    expect(handle.observable.getSnapshot()).toBe(false)
+
+    // Simulate MutationObserver when mounted flips and DOM shows open rightbar
+    const openEl = document.createElement('div')
+    openEl.setAttribute('data-sidebar-right-open', '')
+    document.body.append(openEl)
+    handle.sync()
+    const obsHandle = createRightSidebarExpandedObservable({ mounted }, document)
+    expect(obsHandle.observable.getSnapshot()).toBe(true)
+    obsHandle.dispose()
+    openEl.remove()
+    unsub()
+    handle.dispose()
+
+    const byId = {
+      lead: { origin: 'human', running: false },
+      subRun: { parentId: 'lead', origin: 'subagent', running: true },
+      subFail: { parentSessionId: 'lead', origin: 'subagent', running: false, projectionValues: { companyDelegationTerminal: { lastTurnEnd: 'error' } } },
+      humanFork: { parentId: 'lead', origin: 'human', running: true },
+    }
+    expect(reconcilePulseDelegations({ seats: [] }, byId, 'lead')).toEqual({ activeCount: 1, failedCount: 1 })
   })
 })

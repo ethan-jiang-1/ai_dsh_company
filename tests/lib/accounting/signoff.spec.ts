@@ -171,5 +171,39 @@ describe('parseSignoffReason · 结构化回读（zh + en + 兜底）', () => {
       summary: 'Approve 22% (below 25%)',
       detail: '',
     })
+
+    // Deterministic 60-case adversarial round-trip matrix across nested parens, mixed colons, metrics & stances
+    const lines = ['毛利线：底线', 'Policy: Discount (Tier A)', 'CapEx：超额审批']
+    const summaries = [
+      '特批 8.3 折（含首年服务 17%）',
+      'Approve 14% off (margin 24.5%: floor 31%)',
+      'Cloud spike: $2,400/mo (cap: $1,900)',
+      '无括号摘要：直接落稿（测试：冒号）',
+      'Nested (outer (inner 27%)) final',
+    ]
+    const details = ['', 'Plan A (27%) / Plan B (31%)：已核对', '含（全角）与(半角)括号']
+    let cases = 0
+    for (const line of lines) {
+      for (const summary of summaries) {
+        for (const detail of details) {
+          for (const useEn of [false, true]) {
+            const req = {
+              line,
+              summary,
+              ...(detail === '' ? {} : { detail }),
+              ...(cases % 3 === 0 ? { metric: { label: 'Gross margin: L1', actual: '27%', threshold: '31%' } } : {}),
+              ...(cases % 4 === 0 ? { stances: [{ role: 'cfo', verdict: useEn ? 'oppose' : '反对', summary: '低于(31%)底线' }] } : {}),
+            } as const
+            const encoded = useEn ? signoffReason(req, en) : signoffReason(req)
+            const decoded = parseSignoffReason(encoded)
+            expect(decoded.line, `case=${String(cases)}`).toBe(line)
+            expect(decoded.summary, `case=${String(cases)}`).toBe(summary)
+            expect(decoded.detail, `case=${String(cases)}`).toBe(detail)
+            cases += 1
+          }
+        }
+      }
+    }
+    expect(cases).toBeGreaterThanOrEqual(60)
   })
 })

@@ -24,6 +24,7 @@ import {
   parseLsofFieldNames,
   readHomeInstanceLedgers,
   redactDiagText,
+  resolvePhysicalPath,
   windowStatePath,
 } from '../../tools/lib/core/dev-instance.mjs'
 
@@ -75,8 +76,14 @@ describe('dev-instance 纯判据与 live 诊断格式化', () => {
     expect(classifyHomeArgInCommand('node vendor/dsh/apps/cli/lib/bin.js --profile company', '/tmp/home-a')).toBe('none')
 
     expect(openNamesTouchHome(['/tmp/home-a/sessions/w1/s1/session.lock'], '/tmp/home-a')).toBe(true)
+    expect(openNamesTouchHome('not-array', '/tmp/home-a')).toBe(false)
+    expect(openNamesTouchHome(['relative-sock'], '/tmp/home-a')).toBe(false)
     expect(openNamesTouchForeignDshLock(['/tmp/home-b/company-pack.lock'], '/tmp/home-a')).toBe(true)
     expect(openNamesTouchForeignDshLock(['/tmp/home-a/company-pack.lock'], '/tmp/home-a')).toBe(false)
+    expect(openNamesTouchForeignDshLock(['relative-sock'], '/tmp/home-a')).toBe(false)
+    expect(openNamesTouchForeignDshLock(null, '/tmp/home-a')).toBe(false)
+    expect(classifyHomeArgInCommand('node foo', '')).toBe('none')
+    expect(resolvePhysicalPath(tmpdir())).toMatch(/^\//)
   })
 
   it('parseLsofFieldNames 与 parseListeningPortsByPid 正确解析多 PID 文件与监听端口', () => {
@@ -193,18 +200,41 @@ describe('dev-instance 纯判据与 live 诊断格式化', () => {
         ok: true,
         snapshot: {
           pid: 1001,
+          loaderSummary: {
+            total: 2,
+            active: 1,
+            failed: 1,
+            pending: 0,
+            issues: [{ phase: 'failed', entryId: 'e1', moduleName: 'dsh-company-pack', missing: ['svcA'] }],
+          },
           clientEvents: [{ kind: 'ui-alert', ts: '2026-12-05T08:00:00Z', sessionId: 'sess-1', message: '当前会话已被占用' }],
           hostLogs: [{ level: 'warn', ts: '2026-12-05T08:00:01Z', name: 'session', message: 'writer-held' }],
         },
       },
+      liveInventory: {
+        ok: true,
+        activeEntries: 1,
+        totalEntries: 2,
+        failedCount: 1,
+        pendingCount: 0,
+        presetCount: 11,
+        brokenPresetCount: 1,
+        issues: [{ phase: 'failed', entryId: 'e1', moduleName: 'm1', diagnostic: 'missing service' }],
+      },
       companyHostLogTail: [{ ts: '2026-12-05T08:00:02Z', level: 'warn', name: 'company:lease', message: 'held' }],
       companyClientErrorsTail: [{ at: '2026-12-05T08:00:03Z', entry: { kind: 'error', message: 'boom' } }],
       webLogTail: ['company(dev): ready ?token=abc'],
+      startupLogTail: { file: 'startup-1.log', mtimeMs: 1_764_920_000_000, lines: ['boot warn'] },
+      scopeVisibilityHints: ['Hint: check Cordis service scope'],
     })
     expect(text).toContain('ORPHAN DSH PROCESSES DETECTED')
     expect(text).toContain('[LOCK CONTENTION]')
     expect(text).toContain('当前会话已被占用')
     expect(text).toContain('?token=<redacted>')
+    expect(text).toContain('loader=1/2 active (1 failed, 0 pending)')
+    expect(text).toContain('Plugin Inventory: entries=1/2 active')
+    expect(text).toContain('Latest CLI startup diagnostic (startup-1.log')
+    expect(text).toContain('Service Scope Visibility Hints (1)')
 
     const degraded = formatLiveProbeText({
       profile: 'company',
@@ -217,10 +247,12 @@ describe('dev-instance 纯判据与 live 诊断格式化', () => {
       lockedSessions: [],
       recentSessions: [],
       liveBlackbox: { ok: false, reason: 'no live recorded instance' },
+      liveInventory: { ok: false, reason: 'http 500' },
       blackboxLogTail: [{ source: 'client', kind: 'http-error', ts: '2026-12-05T08:00:00Z', message: 'HTTP 409' }],
     })
     expect(degraded).toContain('lsof DEGRADED')
     expect(degraded).toContain('unknown: lsof unavailable')
     expect(degraded).toContain('HTTP 409')
+    expect(degraded).toContain('Plugin Inventory: unavailable (http 500)')
   })
 })

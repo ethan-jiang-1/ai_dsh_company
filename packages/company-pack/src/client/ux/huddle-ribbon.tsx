@@ -17,7 +17,9 @@ import { isRoleId } from '../../lib/shared/role-copy.ts'
 import { resolveSessionDisplayRole } from '../../lib/delegation/delegation-tree.ts'
 import {
   deriveCompanySessionStage,
+  isSubagentEntry,
   mergeSessionProjectionValues,
+  parentSessionIdOf,
   readCompanyPulse,
   type CompanySessionPulseSnapshot,
   type ProjectionBag,
@@ -154,9 +156,11 @@ function useEmbeddedFlag(sessionId: SessionId | undefined): boolean {
 }
 
 interface ReconcileChildSummaryLike {
+  readonly origin?: unknown
   readonly parentId?: unknown
-  readonly running?: boolean | undefined
-  readonly projectionValues?: ProjectionBag | undefined
+  readonly parentSessionId?: unknown
+  readonly running?: boolean
+  readonly projectionValues?: ProjectionBag
 }
 
 const FAILURE_TURN_ENDS = new Set(['error', 'failed', 'interrupted', 'aborted', 'lost', 'max-tokens', 'refusal'])
@@ -223,7 +227,9 @@ export function reconcilePulseDelegations(
 
   if (byId !== undefined) {
     const directChildren = Object.entries(byId).filter(
-      (entry): entry is [string, ReconcileChildSummaryLike] => entry[1] !== undefined && entry[1].parentId === sessionId,
+      (entry): entry is [string, ReconcileChildSummaryLike] => entry[1] !== undefined
+        && parentSessionIdOf(entry[1]) === sessionId
+        && isSubagentEntry(entry[0], entry[1], byId, projectionsBySession),
     )
     if (directChildren.length > 0) {
       let activeCount = 0

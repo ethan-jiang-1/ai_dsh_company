@@ -263,4 +263,18 @@ describe('V6.5 Slice 4 · enactLine / revokeLine(--role) / parseEnactedSlug', ()
     expect(parseEnactedSlug('Enacted rule r-2 (undo anytime with /cultivation revoke method-r-2).')).toBe('method-r-2')
     expect(parseEnactedSlug('no command here')).toBeNull()
   })
+
+  // 负例留证 2026-12-07：BUG-629 —— 中文回执含全角右括号`）`、句号`、`、multiline 与 `--role=vp-sales` 时过宽 `\S+` 正则吞进标点导致一键撤回 slug 失真红；限定合法 slug 字符集后绿。BUG-629
+  it('BUG-629：parseEnactedSlug 对中英文全角括号、句号、连字符与多行回执做对抗往返解析', () => {
+    const slugs = ['cfo-floor-1', 'vp-sales-90d-rule', 'a0', 'check-margin-2026']
+    for (const slug of slugs) {
+      expect(parseEnactedSlug(`已生效（撤销：/cultivation revoke --role=vp-sales ${slug}）。`)).toBe(slug)
+      expect(parseEnactedSlug(`已立规矩：/cultivation revoke ${slug}），请知悉`)).toBe(slug)
+      expect(parseEnactedSlug(`Done!\nUndo: /cultivation revoke --role=coo ${slug};`)).toBe(slug)
+      expect(parseEnactedSlug(`Enacted (/cultivation revoke ${slug}).`)).toBe(slug)
+    }
+    expect(parseEnactedSlug('/cultivation revoke ')).toBeNull()
+    expect(parseEnactedSlug('/cultivation revoke --role=ceo -invalid-leading-dash')).toBeNull()
+    expect(parseEnactedSlug('/cultivation revoke （全角开头')).toBeNull()
+  })
 })

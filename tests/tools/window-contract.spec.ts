@@ -61,12 +61,17 @@ describe('window 交付合同', () => {
     const bad = inventoryProblems({
       entries: [
         { entryId: 'bad', moduleName: 'other', enabled: true, fiberPhase: 'failed', diagnostic: 'boom', meta: { error: 'bad meta' } },
+        { fiberPhase: 'failed' },
         { entryId: 'pack', moduleName: 'dsh-company-pack', enabled: true, fiberPhase: 'pending' },
       ],
     }, 'dsh-company-pack')
-    expect(bad).toHaveLength(3)
+    expect(bad).toHaveLength(4)
     expect(bad[0]).toContain('failed fiber')
     expect(bad[1]).toContain('meta.error')
-    expect(bad[2]).toContain('未 active')
+    expect(bad[2]).toContain('unknown(unknown)')
+    expect(bad[3]).toContain('未 active')
+    expect(inventoryProblems({
+      entries: [{ entryId: 'other', moduleName: 'other', enabled: true, fiberPhase: 'active' }],
+    }, 'dsh-company-pack')).toEqual(['清单里找不到本包 dsh-company-pack'])
   })
 })

@@ -19,8 +19,13 @@
  * Does NOT prove: real browser DOM layout or live WebSocket wire delivery (covered by `ui-scene --seeded`).
  */
 // 负例留证 2026-12-07：BUG-583 / BUG-584 / BUG-585 —— 若撤除 reconcilePulseDelegations 终态归零、delegation-tree depth>0 名册优先或 mergeExecutiveSeats external 禁推门任一守卫，240 轮随机交错状态机不变量立红；恢复后全绿。
+import { act, createElement } from 'react'
+import { createRoot } from 'react-dom/client'
+import { Context } from '@deepseek-ai/cordis'
 import { describe, expect, it } from 'vitest'
 import { buildDelegationTree } from '../../../packages/company-pack/src/lib/delegation/delegation-tree.ts'
+import { synthesizeTeamViewFromCatalog } from '../../../packages/company-pack/src/lib/presence/presence.ts'
+import { resolveRootSessionId } from '../../../packages/company-pack/src/client/data/workspace-text.ts'
 import { reconcilePulseDelegations } from '../../../packages/company-pack/src/client/ux/huddle-ribbon.tsx'
 import { mergeExecutiveSeats } from '../../../packages/company-pack/src/client/tabs/live-matter-desk.tsx'
 import { readPresetOf } from '../../../packages/company-pack/src/client/ui/RoleBadge.tsx'
@@ -30,6 +35,8 @@ import {
   contextMenuHook,
   StaticRemoteAccess,
 } from '../../support/company-slot-runtime.ts'
+
+;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 /** Lightweight deterministic mulberry32 PRNG (zero third-party dependency, 100% reproducible). */
 function createRng(seed: number): () => number {
@@ -263,11 +270,49 @@ describe('delegation & presence state-machine invariants (320 randomized trials)
     }
   })
 
-  it('company-slot-runtime 支持 setSessionProjection({ cold: true }) 冷态写入并导出 DSH 0.2.2 contextMenuHook/StaticRemoteAccess', async () => {
-    expect(typeof contextMenuHook).toBe('function')
-    expect(typeof StaticRemoteAccess).toBe('function')
+  it('company-slot-runtime 支持 setSessionProjection({ cold: true }) 冷态写入，且 StaticRemoteAccess/contextMenuHook 行为生效', async () => {
     const harness = await createCompanySlotRuntime('zh')
+    const accessCtx = new Context()
     try {
+      const access = new StaticRemoteAccess(accessCtx, action => action === 'session/list')
+      let allowedEffects = 0
+      let refusedEffects = 0
+      const disposeAllowed = access.whenAccess('session/list', () => {
+        allowedEffects += 1
+        return () => {}
+      })
+      const disposeRefused = access.whenAccess('workspaceFiles/read', () => {
+        refusedEffects += 1
+        return () => {}
+      })
+      expect(access.source('session', 's-cold', 'session/list').getSnapshot()).toBe(true)
+      expect(access.source('workspace', 'w-cold', 'workspaceFiles/read').getSnapshot()).toBe(false)
+      expect(allowedEffects).toBe(1)
+      expect(refusedEffects).toBe(0)
+      disposeAllowed()
+      disposeRefused()
+
+      const triggered: Array<{ readonly id: string; readonly x: number; readonly y: number }> = []
+      const useMenu = contextMenuHook<{ readonly id: string }>((target, point) => {
+        triggered.push({ id: target.id, x: point.x, y: point.y })
+      })
+      const host = document.createElement('div')
+      document.body.append(host)
+      const root = createRoot(host)
+      await act(async () => {
+        root.render(createElement('button', {
+          type: 'button',
+          ...useMenu().getTriggerProps({ id: 'row-cold-022' }),
+        }, 'Row'))
+      })
+      const btn = host.querySelector('button')!
+      await act(async () => {
+        btn.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 19, clientY: 37 }))
+      })
+      expect(triggered).toEqual([{ id: 'row-cold-022', x: 19, y: 37 }])
+      await act(async () => { root.unmount() })
+      host.remove()
+
       const sid = 'sess-cold-022' as Parameters<typeof readPresetOf>[1]
       harness.sessions.list.update((draft) => {
         draft.ids = [sid]
@@ -288,7 +333,112 @@ describe('delegation & presence state-machine invariants (320 randomized trials)
       expect(readPresetOf(harness.sessions.list, sid)).toBe('vp-eng')
       await expect(harness.setSessionProjection('missing-sess', { agentPreset: 'cfo' }, { cold: true })).rejects.toThrow(/not found in sessions\.list\.byId/)
     } finally {
+      await accessCtx.fiber.dispose()
       await harness.dispose()
     }
+  })
+
+  // 负例留证 2026-12-07：BUG-621 / BUG-622 / BUG-623 / BUG-624 —— reconcilePulseDelegations 仅按 parentId 统计而不经 isSubagentEntry 排除 origin:'human' 普通历史分叉时，在 pulseSeats 为空且普通分叉 running:true 场景误报 activeCount=1 红；四位兄弟消费者同源收口后绿。BUG-621 BUG-622 BUG-623 BUG-624
+  it('BUG-621/622/623/624：四兄弟同源一致性矩阵（普通分叉剔除 + depth-2 leadOf 收敛 + 继承 ceo 不覆写）', () => {
+    const { t } = createCompanyLocaleRuntime('zh')
+    const leadId = 'lead-parity-1'
+    const ordinaryForkId = 'fork-human-1'
+    const cmoChildId = 'sub-cmo-depth1'
+    const engGrandChildId = 'sub-eng-depth2'
+
+    const catalog = [
+      { id: cmoChildId, createdAt: 100, mode: 'continuable', name: 'vp-cmo', label: 'CMO MRD' },
+    ]
+    const childCatalog = [
+      { id: engGrandChildId, createdAt: 200, mode: 'continuable', name: 'vp-eng', label: 'VP-Eng Audit' },
+    ]
+    const byId = {
+      [leadId]: {
+        id: leadId,
+        origin: 'human',
+        running: false,
+        projectionValues: { agentPreset: 'ceo', subagentCatalog: catalog },
+      },
+      [ordinaryForkId]: {
+        id: ordinaryForkId,
+        parentId: leadId,
+        origin: 'human',
+        running: true,
+        projectionValues: { agentPreset: 'ceo' },
+      },
+      [cmoChildId]: {
+        id: cmoChildId,
+        parentId: leadId,
+        origin: 'subagent',
+        running: false,
+        projectionValues: {
+          agentPreset: 'ceo', // DSH 0.2.2 inherited parent preset
+          subagentCatalog: childCatalog,
+          companyDelegationTerminal: { lastTurnEnd: 'completed' },
+        },
+      },
+      [engGrandChildId]: {
+        id: engGrandChildId,
+        parentId: cmoChildId,
+        origin: 'subagent',
+        running: false,
+        projectionValues: {
+          agentPreset: 'ceo',
+          companyDelegationTerminal: { lastTurnEnd: 'completed' },
+        },
+      },
+    }
+
+    // 1. Ordinary fork (`origin: 'human'`, `parentId: leadId`) excluded across ALL consumers (BUG-621)
+    const tree = buildDelegationTree({ byId }, leadId)
+    expect(tree.nodes.map(n => n.id)).toEqual([leadId, cmoChildId, engGrandChildId])
+    expect(tree.maxDepth).toBe(2)
+    expect(tree.nodes.find(n => n.id === ordinaryForkId)).toBeUndefined()
+
+    const pulseNoForkSeats = reconcilePulseDelegations(
+      { activeDelegations: 0, seats: [], lastTurnEnd: 'completed' },
+      byId,
+      leadId,
+    )
+    expect(pulseNoForkSeats.activeCount, 'BUG-621: running ordinary human fork must NOT inflate activeCount').toBe(0)
+
+    // 2. Depth-2 `leadOf` resolves grandchild back to lead, while ordinary fork stops at itself (BUG-622/624)
+    expect(resolveRootSessionId(byId, engGrandChildId)).toBe(leadId)
+    expect(resolveRootSessionId(byId, cmoChildId)).toBe(leadId)
+    expect(resolveRootSessionId(byId, ordinaryForkId)).toBe(ordinaryForkId)
+
+    // 3. Inherited `ceo` preset never overrides CMO/VP-Eng across catalog/tree/seats (BUG-623)
+    const cmoTreeNode = tree.nodes.find(n => n.id === cmoChildId)!
+    const engTreeNode = tree.nodes.find(n => n.id === engGrandChildId)!
+    expect(cmoTreeNode.preset).toBe('cmo')
+    expect(engTreeNode.preset).toBe('vp-eng')
+
+    const synthesized = synthesizeTeamViewFromCatalog({
+      leadId,
+      team: null,
+      catalog,
+      byId,
+    })
+    const cmoMember = synthesized?.members?.find(m => m.id === cmoChildId)
+    expect(cmoMember?.preset, 'BUG-623: synthesizeTeamViewFromCatalog must not let inherited ceo clobber cmo').toBe('cmo')
+
+    const mergedSeats = mergeExecutiveSeats({
+      rows: [
+        {
+          id: cmoChildId,
+          name: cmoMember!.name,
+          displayName: cmoMember!.name,
+          role: 'teammate',
+          status: 'idle',
+          statusLabel: '已完成',
+          currentTasks: [],
+        },
+      ],
+      treeNodes: tree.nodes,
+      pulseSeats: [],
+      leadSessionId: leadId,
+      t,
+    })
+    expect(mergedSeats.find(s => s.id === cmoChildId)?.roleId).toBe('cmo')
   })
 })

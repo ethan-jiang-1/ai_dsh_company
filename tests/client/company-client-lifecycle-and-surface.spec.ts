@@ -15,10 +15,13 @@
  *
  * Does NOT prove: real Chromium CSS layout/contrast/overflow (covered by `ui-scene.entry.mjs --audit-layout`).
  */
+import { act, createElement } from 'react'
+import { createRoot } from 'react-dom/client'
 import { Context } from '@deepseek-ai/cordis'
 import { SlotRegistry } from '@deepseek-ai/dsh-client-ui-renderer/client'
 import { describe, expect, it, vi } from 'vitest'
 import { ok } from '@deepseek-ai/dsh-remote-mock'
+import { StaticRemoteAccess, contextMenuHook } from '../support/company-slot-runtime.ts'
 import { bundleRoster, WEB_PROFILE_BUNDLES } from '@deepseek-ai/dsh-client-test-runtime/assembly/bundle-roster'
 import { createClientTest } from '@deepseek-ai/dsh-client-test-runtime/assembly'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
@@ -35,6 +38,8 @@ import { COMPANY_TURN_TAIL_ID } from '../../packages/company-pack/src/client/ux/
 import { COMPANY_MOTION_PROTOCOL, COMPANY_ROLE_PROTOCOL, MOTION_TAB_ID, ROLE_TAB_ID } from '../../packages/company-pack/src/client/ux/company-resources.tsx'
 import { COMPANY_REQ_RULE_ID, COMPANY_ROLE_RULE_ID } from '../../packages/company-pack/src/client/ux/company-user-text.tsx'
 import { SESSION_CULTIVATE_MENU_ID, SESSION_HQ_MENU_ID, SESSION_PULSE_HOVER_ID } from '../../packages/company-pack/src/client/ux/session-chrome.tsx'
+
+;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 const FULL_COMPANY_ROSTER = bundleRoster(
   [...WEB_PROFILE_BUNDLES, 'dsh-company-pack'],
@@ -131,6 +136,11 @@ const waterfallCoexistTest = createClientTest({
   provide: { 'dsh-company-pack': companyClient },
 })
 
+const fullCompanyClientTest = createClientTest({
+  roster: FULL_COMPANY_ROSTER,
+  provide: { 'dsh-company-pack': companyClient },
+})
+
 function companySlotCounts(slots: SlotsLike): Record<string, number> {
   const countByPrefix = (slot: string, prefix: string): number =>
     slots.entries(slot).filter(e => typeof e.options.key === 'string' && e.options.key.startsWith(prefix)).length
@@ -222,24 +232,88 @@ describe('company client runtime surface, HMR unload/reload, and scoped dependen
     expect(document.querySelectorAll('style[data-company-pack="styles"]').length).toBe(1)
     expect(localStorage.getItem(HEARTBEAT_KEY)).not.toBeNull()
 
-    // Unload company pack fiber (HMR)
-    const entry = [...client.ctx.loader.entries()].find(e => e.options.name === 'dsh-company-pack')
-    expect(entry?.fiber).toBeDefined()
-    await entry!.fiber!.dispose()
+    // Reload company pack via DSH 0.2.2 native `TestClient.reload()` (`tearDownEntryFiber` + `entry.refresh()`) and assert exact parity
+    await client.reload('dsh-company-pack')
+    const afterReloadCounts = companySlotCounts(slots)
+    const afterReloadTabs = tabs.entries().map(t => t.id).filter(id => id.startsWith('dsh-company-pack/'))
+    expect(afterReloadCounts).toEqual(beforeCounts)
+    expect(afterReloadTabs).toEqual(beforeTabs)
+    expect(document.querySelectorAll('style[data-company-pack="styles"]').length).toBe(1)
+    expect(localStorage.getItem(HEARTBEAT_KEY)).not.toBeNull()
 
+    // Full unload via native `TestClient.unload()` must still leave zero company slots, tabs, styles, or heartbeats
+    await client.unload('dsh-company-pack')
     const afterUnloadCounts = companySlotCounts(slots)
     for (const [k, v] of Object.entries(afterUnloadCounts)) {
-      expect(v, `slot group ${k} leaked after HMR unload`).toBe(0)
+      expect(v, `slot group ${k} leaked after TestClient.unload`).toBe(0)
     }
     expect(tabs.entries().filter(t => t.id.startsWith('dsh-company-pack/'))).toEqual([])
     expect(document.querySelectorAll('style[data-company-pack="styles"]').length).toBe(0)
     expect(JSON.parse(localStorage.getItem(HEARTBEAT_KEY) ?? '{}')).toEqual({})
+  })
 
-    // Reload company pack and assert exact parity
-    await client.ctx.plugin(companyClient)
-    const afterReloadCounts = companySlotCounts(slots)
-    expect(afterReloadCounts).toEqual(beforeCounts)
+  fullCompanyClientTest('full-peer FULL_COMPANY_ROSTER boots with every enabled upstream peer active and zero disabled UI packages', async ({ mock, start }) => {
+    mock.load({ unary: { 'workspaceFiles/read': ok({ text: '', eof: true }) } })
+    const client = await start()
+    const loaderNames = [...client.ctx.loader.entries()].map(e => e.options.name)
+    for (const pkg of DISABLED_UPSTREAM_UI_PACKAGES) {
+      expect(loaderNames, `disabled plugin ${pkg} must not load in FULL_COMPANY_ROSTER`).not.toContain(pkg)
+    }
+    for (const pkg of PRESERVED_UPSTREAM_UI_PACKAGES) {
+      expect(loaderNames, `preserved peer ${pkg} must activate in FULL_COMPANY_ROSTER`).toContain(pkg)
+    }
+    expect(loaderNames).toContain('dsh-company-pack')
+    expect(client.connection.state.getSnapshot()).toBe('connected')
+
+    await client.reload('dsh-company-pack')
     expect(document.querySelectorAll('style[data-company-pack="styles"]').length).toBe(1)
+  })
+
+  it('StaticRemoteAccess 与 contextMenuHook 按真实行为管控副作用和右键坐标分发', async () => {
+    const root = new Context()
+    const access = new StaticRemoteAccess(root, action => action === 'session/list')
+    expect(access.source('session', 's1', 'session/list').getSnapshot()).toBe(true)
+    expect(access.source('workspace', 'w1', 'workspaceFiles/read').getSnapshot()).toBe(false)
+
+    let allowedMounts = 0
+    let allowedDisposes = 0
+    let refusedMounts = 0
+    const stopAllowed = access.whenAccess('session/list', () => {
+      allowedMounts += 1
+      return () => { allowedDisposes += 1 }
+    })
+    const stopRefused = access.whenAccess('workspaceFiles/read', () => {
+      refusedMounts += 1
+      return () => {}
+    })
+    expect(allowedMounts).toBe(1)
+    expect(refusedMounts).toBe(0)
+    stopAllowed()
+    stopRefused()
+    expect(allowedDisposes).toBe(1)
+
+    interface CtxTarget { readonly sid: string }
+    const events: Array<{ readonly sid: string; readonly x: number; readonly y: number }> = []
+    const useMenu = contextMenuHook<CtxTarget>((target, point) => {
+      events.push({ sid: target.sid, x: point.x, y: point.y })
+    })
+    const host = document.createElement('div')
+    document.body.append(host)
+    const reactRoot = createRoot(host)
+    await act(async () => {
+      reactRoot.render(createElement('button', {
+        type: 'button',
+        ...useMenu().getTriggerProps({ sid: 'sess-menu-1' }),
+      }, 'Row'))
+    })
+    const btn = host.querySelector('button')!
+    await act(async () => {
+      btn.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 48, clientY: 96 }))
+    })
+    expect(events).toEqual([{ sid: 'sess-menu-1', x: 48, y: 96 }])
+    await act(async () => { reactRoot.unmount() })
+    host.remove()
+    await root.fiber.dispose()
   })
 
   it('partial dependency reload disposes and re-registers scoped resources/userText/session-chrome without duplicates or throws', async () => {

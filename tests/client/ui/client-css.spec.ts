@@ -22,6 +22,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import ts from 'typescript'
 import { describe, expect, it } from 'vitest'
+import { clearConversationPaneRoles, syncConversationPaneRole } from '../../../packages/company-pack/src/client/ui/styles.ts'
 
 const CLIENT_SRC = join(ROOT, 'packages', 'company-pack', 'src', 'client')
 const STYLES = readFileSync(join(CLIENT_SRC, 'ui', 'styles.ts'), 'utf8')
@@ -856,5 +857,9 @@ describe('客户端 CSS 与原语标尺反回归守卫（W1/W2）', () => {
     expect(directInputSelectors(STYLES)).toEqual([])
     expect(rootWkRoleSelectors(STYLES)).toEqual([])
     expect(appRegionViolations(STYLES)).toEqual([])
+
+    // Exercise default typeof document === 'undefined' fallback branches in pure Node environment
+    syncConversationPaneRole('node-s1', 'ceo')
+    clearConversationPaneRoles()
   })
 })

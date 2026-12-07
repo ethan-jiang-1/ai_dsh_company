@@ -21,6 +21,7 @@ import { dirname, join, resolve } from 'node:path'
 import {
   canReuseCoverageCache,
   compareCoverage,
+  extractUncoveredLocations,
   indexCoverage,
   nextBaseline,
   resolveCoverageWorkers,
@@ -112,6 +113,7 @@ if (!has('--summary') && !has('--from-existing')) {
         `--maxWorkers=${String(maxWorkers)}`,
         '--coverage',
         '--coverage.reporter=json-summary',
+        '--coverage.reporter=json',
         `--coverage.reportsDirectory=${reportsDir}`,
       ],
       { cwd: root, stdio: 'inherit' },
@@ -148,6 +150,20 @@ const { violations, notes } = bootstrap ? { violations: [], notes: [] } : compar
 
 const fileCount = Object.keys(current).length
 for (const violation of violations) console.log(`coverage-ratchet FAIL [${violation.kind}] ${violation.path} — ${violation.detail}`)
+if (violations.length > 0) {
+  const finalCoveragePath = join(dirname(summaryPath), 'coverage-final.json')
+  if (existsSync(finalCoveragePath)) {
+    const coverageFinal = JSON.parse(readFileSync(finalCoveragePath, 'utf8'))
+    const { byFile } = extractUncoveredLocations(coverageFinal, root, [...new Set(violations.map(v => v.path))])
+    for (const rel of Object.keys(byFile).sort()) {
+      const { locations, omitted } = byFile[rel]
+      for (const loc of locations) {
+        console.log(`  uncovered ${loc.path}:${String(loc.line)}:${String(loc.column)} (${loc.kind})`)
+      }
+      if (omitted > 0) console.log(`  ... +${String(omitted)} more in ${rel}`)
+    }
+  }
+}
 for (const note of notes.slice(0, 5)) console.log(`coverage-ratchet note ${note}`)
 
 if (bootstrap) console.log('coverage-ratchet: --bootstrap（首轮建基线；新文件下限从下一次起生效）')
