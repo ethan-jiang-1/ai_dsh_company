@@ -105,18 +105,19 @@ export function importSpecifiers(text) {
  * @returns {null | string} 问题说明；null = 合法（外部包、同层或允许方向）。
  */
 export function importProblem({ fromLayer, relativePath, specifier }) {
-  if (!specifier.startsWith('.')) {
+  const clean = String(specifier).split('?')[0]
+  if (!clean.startsWith('.')) {
     return fromLayer === 'lib' || fromLayer === 'client'
-      ? (isNodeBuiltinSpecifier(specifier) ? `${fromLayer} 不许依赖 ${specifier}（会编进浏览器叶）` : null)
+      ? (isNodeBuiltinSpecifier(clean) ? `${fromLayer} 不许依赖 ${clean}（会编进浏览器叶）` : null)
       : null
   }
   const depth = relativePath.split('/').length - 1
-  const segments = specifier.split('/')
+  const segments = clean.split('/')
   let up = 0
   while (segments[up] === '..') up += 1
   // ⚠ 不能用 `/^\.\.\//g` 数：`^` 只在串首匹配一次，`../../x` 会被数成 1 段。
   if (up > depth) return `${fromLayer} 的相对引用越出 src/（${specifier}）`
-  const resolved = new URL(specifier, `file:///${relativePath}`).pathname.replace(/^\//, '')
+  const resolved = new URL(clean, `file:///${relativePath}`).pathname.replace(/^\//, '')
   const toLayer = layerOf(resolved)
   return edgeProblem(fromLayer, toLayer)
 }
@@ -137,10 +138,11 @@ export function clientDomainOf(clientRel) {
  * 同域、跨向 `contract/`、顶层共享文件或跨出 `src/client/`（交粗分层）一律返回 null。
  */
 export function clientDomainEdge({ clientRel, specifier, line = 1 }) {
-  if (!String(specifier).startsWith('.')) return null
+  const clean = String(specifier).split('?')[0]
+  if (!clean.startsWith('.')) return null
   const fromDomain = clientDomainOf(clientRel)
   if (fromDomain === '' && CLIENT_ASSEMBLY_FILES.has(clientRel)) return null
-  const target = posix.normalize(posix.join(posix.dirname(clientRel), specifier))
+  const target = posix.normalize(posix.join(posix.dirname(clientRel), clean))
   if (target === '..' || target.startsWith('../') || target === '.') return null
   const toDomain = clientDomainOf(target)
   if (toDomain === '' || CLIENT_CONTRACT_DIRS.has(toDomain) || fromDomain === toDomain) return null
@@ -153,6 +155,68 @@ export function clientDomainEdge({ clientRel, specifier, line = 1 }) {
     line,
     key: `${clientRel} -> ${target}`,
   }
+}
+
+/**
+ * 检测 `src/client/` 内文件级有向引用环（Tarjan SCC）：任何强连通分量 ≥ 2 个节点（或自环）即报错。
+ * @param {readonly string[]} clientFiles
+ * @param {readonly { readonly from: string; readonly to: string }[]} edges
+ * @returns {string[]}
+ */
+export function findClientImportCycles(clientFiles, edges) {
+  const nodes = [...new Set(clientFiles)].sort()
+  const nodeSet = new Set(nodes)
+  const adj = new Map(nodes.map(node => [node, new Set()]))
+  const selfLoops = []
+  for (const { from, to } of edges) {
+    if (!nodeSet.has(from) || !nodeSet.has(to)) continue
+    if (from === to) selfLoops.push(from)
+    else adj.get(from).add(to)
+  }
+
+  let nextIndex = 0
+  const index = new Map()
+  const low = new Map()
+  const stack = []
+  const onStack = new Set()
+  const sccs = []
+
+  const visit = (v) => {
+    index.set(v, nextIndex)
+    low.set(v, nextIndex)
+    nextIndex += 1
+    stack.push(v)
+    onStack.add(v)
+    const neighbors = [...(adj.get(v) ?? [])].sort()
+    for (const w of neighbors) {
+      if (!index.has(w)) {
+        visit(w)
+        low.set(v, Math.min(low.get(v), low.get(w)))
+      } else if (onStack.has(w)) {
+        low.set(v, Math.min(low.get(v), index.get(w)))
+      }
+    }
+    if (low.get(v) === index.get(v)) {
+      const comp = []
+      while (true) {
+        const w = stack.pop()
+        onStack.delete(w)
+        comp.push(w)
+        if (w === v) break
+      }
+      if (comp.length > 1) sccs.push(comp.sort())
+    }
+  }
+
+  for (const node of nodes) {
+    if (!index.has(node)) visit(node)
+  }
+
+  const problems = [...new Set(selfLoops)].sort().map(node => `client 自环依赖：${node} ↔ ${node}`)
+  for (const comp of sccs.sort((a, b) => a[0].localeCompare(b[0]))) {
+    problems.push(`client 循环依赖：${comp.join(' ↔ ')}`)
+  }
+  return problems
 }
 
 /**

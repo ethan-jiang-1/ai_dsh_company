@@ -2,8 +2,8 @@
 
 Status: implemented
 
-> Owns: `packages/company-pack/src/client/presence/attention-history.ts`
-> Pin: `tests/client/presence/attention-history.spec.ts`
+> Owns: `packages/company-pack/src/client/contract/attention-history.ts`
+> Pin: `tests/client/contract/attention-history.spec.ts`
 > Supersedes: 无
 
 > （2026-11-21）
@@ -34,7 +34,7 @@ Status: implemented
 
 ## 验证
 
-- `vitest run tests/client/presence/attention-history.spec.ts`：全数；**红证**：把探游标那一步改成固定失败
+- `vitest run tests/client/contract/attention-history.spec.ts`：全数；**红证**：把探游标那一步改成固定失败
   → 部分用例红后修绿（重建不出任何挂起项），还原 → 全数。
 - `vitest run tests/client/tabs/attention-tab.spec.ts`：全数（含「别的会话里挂着的审批经 page 面出现在
   等你处理」与「page 面缺席时退回只覆盖本会话」）。
@@ -47,4 +47,4 @@ Status: implemented
 
 - [environment-gap] 造「挂起审批」需要 `DSH_PERMISSION_MODE=workspace-write`（本机 `sandbox-exec` 被禁，默认 `never` 会同毫秒自动拒），所以本机复现必须显式设它 → `tools/dev/env.sh`
 - [policy] 候选只取同工作区 root 会话、cap 20、15s 重读——更大会更全也更贵，属取舍，不是覆盖 → `packages/company-pack/src/client/tabs/AttentionTab.tsx`
-- [covered] 探游标两种形态 / asked-decided 配对 / 单会话失败降级 → `tests/client/presence/attention-history.spec.ts`
+- [covered] 探游标两种形态 / asked-decided 配对 / 单会话失败降级 → `tests/client/contract/attention-history.spec.ts`

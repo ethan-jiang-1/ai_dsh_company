@@ -13,8 +13,8 @@ import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { InjectFace, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 import { COMPANY_NS, type CompanyT } from '../locales.ts'
-import { isEmbeddedWorkshopSession, subscribeEmbeddedWorkshopSessions } from '../ux/workshop-sessions.ts'
-import { registerCompanySlot, withCompanySessionGuard } from '../wiring/company-slot-register.ts'
+import { isEmbeddedWorkshopSession, subscribeEmbeddedWorkshopSessions } from '../contract/workshop-sessions.ts'
+import { registerCompanySlot, withCompanySessionGuard } from '../contract/company-slot-register.ts'
 
 /** 会话列表的快照面（与 RoleBadge 同款：`sessions.list` 的 subscribe/getSnapshot）。 */
 export interface SessionListFace {

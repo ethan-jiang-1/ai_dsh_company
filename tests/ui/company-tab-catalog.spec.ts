@@ -9,7 +9,7 @@ import { parseCompanyTabCatalog } from '../../tools/lib/probe/company-tab-catalo
 describe('company-tab-catalog', () => {
   it('从真实注册源解析出 2 个集成页签（作战室/档案室）', () => {
     const source = readFileSync(join(repositoryRoot, 'packages/company-pack/src/client/tabs/company-tab-registration.ts'), 'utf8')
-    const identity = readFileSync(join(repositoryRoot, 'packages/company-pack/src/client/ui/tab-icons.tsx'), 'utf8')
+    const identity = readFileSync(join(repositoryRoot, 'packages/company-pack/src/client/contract/tab-icons.tsx'), 'utf8')
     const copy = readFileSync(join(repositoryRoot, 'packages/company-pack/src/client/locales.ts'), 'utf8')
     const tabs = parseCompanyTabCatalog(source, identity, copy)
     expect(tabs).toHaveLength(2)
@@ -24,7 +24,7 @@ describe('company-tab-catalog', () => {
 
   it('en 标题从同一份字典派生：2/2 成对，含 War Room / Archives', () => {
     const source = readFileSync(join(repositoryRoot, 'packages/company-pack/src/client/tabs/company-tab-registration.ts'), 'utf8')
-    const identity = readFileSync(join(repositoryRoot, 'packages/company-pack/src/client/ui/tab-icons.tsx'), 'utf8')
+    const identity = readFileSync(join(repositoryRoot, 'packages/company-pack/src/client/contract/tab-icons.tsx'), 'utf8')
     const copy = readFileSync(join(repositoryRoot, 'packages/company-pack/src/client/locales.ts'), 'utf8')
     const tabs = parseCompanyTabCatalog(source, identity, copy)
     expect(tabs).toHaveLength(2)

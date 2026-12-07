@@ -7,6 +7,7 @@ import {
   clientDomainOf,
   edgeProblem,
   evaluateClientDomainGraph,
+  findClientImportCycles,
   importProblem,
   importSpecifiers,
   isNodeBuiltinSpecifier,
@@ -90,6 +91,8 @@ describe('pack 源码面分层判据', () => {
     expect(clientDomainEdge({ clientRel: 'ux/hq.tsx', specifier: '../contract/slots.ts' })).toBeNull()
     expect(clientDomainEdge({ clientRel: 'ux/hq.tsx', specifier: '../locales.ts' })).toBeNull()
     expect(clientDomainEdge({ clientRel: 'ux/hq.tsx', specifier: '../../lib/text.ts' })).toBeNull()
+    expect(clientDomainEdge({ clientRel: 'index.ts', specifier: './ui/global.css?inline' })).toBeNull()
+    expect(importProblem({ fromLayer: 'client', relativePath: 'client/index.ts', specifier: './ui/global.css?inline' })).toBeNull()
 
     const topEdge = clientDomainEdge({ clientRel: 'locales.ts', specifier: './ux/hq.tsx', line: 3 })
     expect(topEdge?.kind).toBe('top-level-to-domain')
@@ -115,5 +118,32 @@ describe('pack 源码面分层判据', () => {
     expect(violations.problems.some(p => p.includes('顶层非装配文件引入域'))).toBe(true)
     expect(violations.problems.some(p => p.includes('超出冻结基线 0'))).toBe(true)
     expect(violations.problems.some(p => p.includes('陈旧跨域边基线 tabs/old.tsx -> data/gone.ts'))).toBe(true)
+  })
+
+  it('findClientImportCycles：无环 DAG 返回空；2 节点/3 节点/自环均报错', () => {
+    expect(findClientImportCycles(
+      ['a.ts', 'b.ts', 'c.ts'],
+      [{ from: 'a.ts', to: 'b.ts' }, { from: 'b.ts', to: 'c.ts' }],
+    )).toEqual([])
+
+    const twoCycle = findClientImportCycles(
+      ['tabs/a.ts', 'tabs/b.ts'],
+      [{ from: 'tabs/a.ts', to: 'tabs/b.ts' }, { from: 'tabs/b.ts', to: 'tabs/a.ts' }],
+    )
+    expect(twoCycle).toEqual(['client 循环依赖：tabs/a.ts ↔ tabs/b.ts'])
+
+    const threeCycle = findClientImportCycles(
+      ['ux/a.ts', 'ux/b.ts', 'ux/c.ts', 'ux/leaf.ts'],
+      [
+        { from: 'ux/a.ts', to: 'ux/b.ts' },
+        { from: 'ux/b.ts', to: 'ux/c.ts' },
+        { from: 'ux/c.ts', to: 'ux/a.ts' },
+        { from: 'ux/c.ts', to: 'ux/leaf.ts' },
+      ],
+    )
+    expect(threeCycle).toEqual(['client 循环依赖：ux/a.ts ↔ ux/b.ts ↔ ux/c.ts'])
+
+    const selfLoop = findClientImportCycles(['ux/a.ts'], [{ from: 'ux/a.ts', to: 'ux/a.ts' }])
+    expect(selfLoop).toEqual(['client 自环依赖：ux/a.ts ↔ ux/a.ts'])
   })
 })

@@ -22,8 +22,8 @@ import {
   type CompanyGuardedSlotProps,
   type CompanySlotRegistrationRecord,
   type CompanySlotRegistryLike,
-} from '../../../packages/company-pack/src/client/wiring/company-slot-register.ts'
-import { registerEmbeddedWorkshopSession } from '../../../packages/company-pack/src/client/ux/workshop-sessions.ts'
+} from '../../../packages/company-pack/src/client/contract/company-slot-register.ts'
+import { registerEmbeddedWorkshopSession } from '../../../packages/company-pack/src/client/contract/workshop-sessions.ts'
 import { asSessionId } from '../../support/dsh-contract-fixtures.ts'
 import { makeSessionsHook, makeSessionSummary } from '../../support/dsh-client-contract-fixtures.ts'
 

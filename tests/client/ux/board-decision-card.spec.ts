@@ -15,7 +15,7 @@ import {
   type BoardDecisionPendingInteraction,
 } from '../../../packages/company-pack/src/client/ux/board-decision-card.tsx'
 import { registerWaveS1Ux } from '../../../packages/company-pack/src/client/ux/register-s1-ux.ts'
-import { createAttentionRegistry } from '../../../packages/company-pack/src/client/wiring/attention-registry.ts'
+import { createAttentionRegistry } from '../../../packages/company-pack/src/client/contract/attention-registry.ts'
 import { createCompanySlotRuntime } from '../../support/company-slot-runtime.ts'
 import { assertEnglishUiClean } from '../../support/i18n-assertions.ts'
 

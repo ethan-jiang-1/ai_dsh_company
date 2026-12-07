@@ -88,7 +88,7 @@ Status: implemented
 |---|---|---|
 | 空间完备负例（红） | 临时建 checks/lanes/zz-unregistered.mjs + `pnpm vitest run tests/repo/budget/asset-lanes.spec.ts` | `AssertionError: 这些 checks/lanes/*.mjs 没进 tools/lib/core/asset-lanes.mjs——新资产必须选 lane（或写 manualReason）: expected [ 'zz-unregistered' ] to deeply equal []` |
 | 还原（绿） | 删除临时文件 + 重跑 | `Tests 通过 (5)` |
-| 按面选面（命中） | `node checks/pre-push-surfaces.mjs --stdin /tmp/refs-client --dry-run`（真实历史 commit `<sha>` 的 parent..commit） | `因为改了 packages/company-pack/src/client/data/use-company-data.ts（命中 packages/company-pack/src/client/**；client 装配/入口改动 → 真页面零挂载失败）→ client-load-smoke` |
+| 按面选面（命中） | `node checks/pre-push-surfaces.mjs --stdin /tmp/refs-client --dry-run`（真实历史 commit `<sha>` 的 parent..commit） | `因为改了 packages/company-pack/src/client/contract/use-company-data.ts（命中 packages/company-pack/src/client/**；client 装配/入口改动 → 真页面零挂载失败）→ client-load-smoke` |
 | 按面选面（不命中） | 同上换 docs-only 范围 | `本次未触发面级检查（规则表 = tools/lib/core/asset-lanes.mjs SURFACE_RULES）` |
 | fast 迁移后不变 | `pnpm -s smoke:fast` | `全绿（6 条，2.95s）` |
 | 全量成员 | `node checks/lanes/keyless-lane.mjs --list` | 18 条 |

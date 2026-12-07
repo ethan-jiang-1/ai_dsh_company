@@ -11,7 +11,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { BOARD_MIN, CHAT_MIN, createCultivationView, SPLIT_GAP, splitLayout } from '../../../packages/company-pack/src/client/cultivation/CultivationView.tsx'
 import { zh, type CompanyT } from '../../../packages/company-pack/src/client/locales.ts'
-import type { CultivationFiles } from '../../../packages/company-pack/src/client/cultivation/cultivation-data.ts'
+import type { CultivationFiles } from '../../../packages/company-pack/src/client/contract/cultivation-data.ts'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 

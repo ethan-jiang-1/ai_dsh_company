@@ -11,6 +11,7 @@ import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { CultivationTab } from '../../../packages/company-pack/src/client/tabs/CultivationTab.tsx'
+import { CultivationBoard } from '../../../packages/company-pack/src/client/cultivation/CultivationBoard.tsx'
 import { contextPayloadText } from '../../../packages/company-pack/src/lib/cultivation/cultivation-context.ts'
 import { en, zh, type CompanyT } from '../../../packages/company-pack/src/client/locales.ts'
 import { assertEnglishUiClean } from '../../support/i18n-assertions.ts'
@@ -33,6 +34,7 @@ const t = ((key: keyof typeof zh) => zh[key]) as CompanyT
 
 function props(over: Record<string, unknown> = {}) {
   return {
+    CultivationBoard,
     t,
     sessionId: 'session-lead',
     useSessions: (selector: (state: { byId: Record<string, unknown> }) => unknown) => selector({ byId: {} }),

@@ -8,7 +8,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import { TestRemote } from '@deepseek-ai/dsh-client-test-runtime'
-import { createAttentionRegistry } from '../../../packages/company-pack/src/client/wiring/attention-registry.ts'
+import { createAttentionRegistry } from '../../../packages/company-pack/src/client/contract/attention-registry.ts'
 import { installAttentionObservers, registerAttentionObservers, registerSessionStatusAttentionObserver, type AttentionRemote, type AttentionSessions } from '../../../packages/company-pack/src/client/wiring/attention-observers.ts'
 
 /** 假远端：记下 handler 与退订函数，测试自己派发（this 由调用方给）。 */

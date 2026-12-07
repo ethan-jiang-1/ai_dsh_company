@@ -484,4 +484,86 @@ describe('公司页签体静态渲染（R5-06/D5）', () => {
       host.remove()
     }
   })
+
+  it('PresenceTab 支持 provisioning 状态，且 DagTab 在无快照/报错时不误把 CEO 解析为子代理', async () => {
+    const provState = {
+      byId: { 'session-test': { id: 'session-test', origin: 'human', running: true } },
+      projectionsBySession: {
+        'session-test': {
+          values: {
+            agentTeam: {
+              members: [{ id: 'prov-cfo', name: 'cfo', role: 'teammate', phase: 'provisioning' }],
+              tasks: [{ id: 't1', subject: 'Prep', status: 'in_progress', ownerId: 'prov-cfo', revision: 1 }],
+            },
+          },
+        },
+      },
+    }
+    const html = renderToStaticMarkup(createElement(PresenceTab, props({
+      useSessions: (selector: (s: typeof provState) => unknown) => selector(provState),
+    })))
+    expect(html).toContain('CFO')
+
+    const { act } = await import('react')
+    const { createRoot } = await import('react-dom/client')
+    const { vi } = await import('vitest')
+    ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    const openMemberAside = vi.fn()
+    try {
+      const state = {
+        byId: {
+          'session-test': { projectionValues: { agentPreset: 'ceo', subagentCatalog: [{ id: 'child-cmo', preset: 'cmo', label: 'CMO', mode: 'subagent' }] } },
+          'child-cmo': { parentId: 'session-test', origin: 'subagent', running: true, projectionValues: { agentPreset: 'cmo' } },
+        },
+        projectionsBySession: {
+          'session-test': {
+            values: {
+              agentTeam: {
+                members: [{ id: 'm-lead', name: 'lead', role: 'lead', phase: 'idle' }],
+                tasks: [
+                  { id: 't-ceo', subject: 'Lead work', status: 'pending', ownerName: 'CEO', revision: 1 },
+                  { id: 't-cmo', subject: 'CMO work', status: 'pending', ownerName: 'CMO', revision: 1 },
+                ],
+              },
+            },
+          },
+        },
+      }
+      await act(async () => {
+        root.render(createElement(DagTab, props({
+          useSessions: (selector: (s: typeof state) => unknown) => selector(state),
+          openMemberAside,
+        })))
+        await new Promise((resolve) => { setTimeout(resolve, 10) })
+      })
+      const ceoNode = host.querySelector('[data-task-id="t-ceo"]')
+      expect(ceoNode).not.toBeNull()
+      await act(async () => { ceoNode!.dispatchEvent(new MouseEvent('click', { bubbles: true })) })
+      const ceoInspect = host.querySelector<HTMLButtonElement>('[data-dag-inspect-owner]')
+      if (ceoInspect !== null) await act(async () => { ceoInspect.click() })
+      expect(openMemberAside).not.toHaveBeenCalled()
+
+      const cmoNode = host.querySelector('[data-task-id="t-cmo"]')
+      expect(cmoNode).not.toBeNull()
+      await act(async () => { cmoNode!.dispatchEvent(new MouseEvent('click', { bubbles: true })) })
+      const cmoInspect = host.querySelector<HTMLButtonElement>('[data-dag-inspect-owner]')
+      expect(cmoInspect).not.toBeNull()
+      await act(async () => { cmoInspect!.click() })
+      expect(openMemberAside).toHaveBeenCalledWith('session-test', 'child-cmo', { parentId: 'session-test', mode: 'subagent' })
+
+      const emptySessionDag = renderToStaticMarkup(createElement(DagTab, props({
+        useSessions: (
+          selector: (s: { byId?: unknown; projectionsBySession: Record<string, unknown> }) => unknown,
+        ) => selector({ projectionsBySession: {} }),
+        openMemberAside: undefined,
+      })))
+      expect(emptySessionDag).toContain('依赖图')
+    } finally {
+      act(() => { root.unmount() })
+      host.remove()
+    }
+  })
 })

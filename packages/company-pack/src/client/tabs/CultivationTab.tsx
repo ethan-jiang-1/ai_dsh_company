@@ -3,17 +3,17 @@
  * 侧栏/浮窗壳。数据加载与折叠在 `cultivation-data.ts`；展示纪律在 Board 头注。
  * 公司主面不再挂整页视图；培养页与右栏共用 CultivationBoard 这一领域视图（一处事实，两个壳）。
  */
-import { useCallback, useMemo, useSyncExternalStore } from 'react'
+import { useCallback, useMemo, useSyncExternalStore, type ComponentType } from 'react'
 import type { TabId } from '@deepseek-ai/dsh-client-ui-dockkit'
 import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import { roleLabel } from '../../lib/cultivation/cultivation.ts'
 import type { CultivationContext } from '../../lib/cultivation/cultivation-context.ts'
 import type { CompanyT } from '../locales.ts'
 import { roleText } from '../roles.ts'
-import { PanelFrame, type PanelFrameProps } from './company-tabs.tsx'
-import { CultivationBoard } from '../cultivation/CultivationBoard.tsx'
-import type { CultivationActionsFactory } from '../cultivation/cultivation-actions.ts'
-import type { CultivationContextCallbacks } from '../cultivation/cultivation-context-data.ts'
+import { PanelFrame, type PanelFrameProps } from '../contract/PanelFrame.tsx'
+import type { CultivationBoardProps } from '../contract/hq-views.ts'
+import type { CultivationActionsFactory } from '../contract/cultivation-actions.ts'
+import type { CultivationContextCallbacks } from '../contract/cultivation-context-data.ts'
 import {
   CULTIVATION_REFRESH_MS,
   useCultivationFeedback,
@@ -21,12 +21,13 @@ import {
   workspaceLabelOf,
   type CultivationFiles,
   type CultivationFollowEvents,
-} from '../cultivation/cultivation-data.ts'
-import type { FloatRectLike } from '../ui/float-geometry.ts'
-import { readPresetOf, type RoleBadgeInjected } from '../ui/RoleBadge.tsx'
+} from '../contract/cultivation-data.ts'
+import type { FloatRectLike } from '../contract/float-geometry.ts'
+import { readPresetOf, type RoleBadgeInjected } from '../contract/RoleBadge.tsx'
 
 /** 页签体注入面：文件读取闭包 + 事件流闭包 + viewer 角色源 + 浮出。 */
 export interface CultivationTabInjected extends CultivationContextCallbacks {
+  readonly CultivationBoard: ComponentType<CultivationBoardProps>
   readonly floatTab: (tabId: TabId, rect?: FloatRectLike) => void
   readonly unfloatTab?: ((paneId: string) => void) | undefined
   /** 培养数据闭包（journal + 记录；工厂见 `cultivation-data.ts`）。 */
@@ -47,7 +48,7 @@ export type CultivationTabProps = PropsRuntime<'sidebar.right.pane.tab'> & Culti
  * @returns 培养面板。
  */
 export function CultivationTab(props: CultivationTabProps) {
-  const { roleSource, contextSources: makeContextSources, cultivationActions, sessionId } = props
+  const { CultivationBoard, roleSource, contextSources: makeContextSources, cultivationActions, sessionId } = props
   const lang = props.t('meta.language') === 'en' ? 'en' : 'zh'
   // viewer 角色（上游 agentPreset 投影；订阅制，无轮询——照 RoleBadge 的手法）。
   const subscribe = useMemo(() => roleSource.subscribe.bind(roleSource), [roleSource])

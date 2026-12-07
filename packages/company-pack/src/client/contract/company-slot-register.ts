@@ -11,8 +11,8 @@
  */
 import { createElement, type ComponentType, type ReactNode } from 'react'
 import { COMPANY_NS } from '../locales.ts'
-import { isNonCompanyPreset } from '../data/workspace-text.ts'
-import { isEmbeddedWorkshopSession } from '../ux/workshop-sessions.ts'
+import { isNonCompanyPreset } from './workspace-text.ts'
+import { isEmbeddedWorkshopSession } from './workshop-sessions.ts'
 
 /** Compile-time guard: `inject()` may NEVER return a static `t` key that would clobber reactive `kit.t` (BUG-483). */
 export type InjectWithoutStaticT<R extends object> = R & { readonly t?: never }

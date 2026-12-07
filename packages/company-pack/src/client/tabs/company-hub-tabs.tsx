@@ -7,63 +7,34 @@
  * 次要布局操作（督战分屏 / 审稿分屏 / 清净专注）迁入原生 `sidebar.right.tab.menu.item`，
  * 释放页头空间，彻底消除三层叠壳。
  */
-import { useEffect, useId, useState, type ReactNode } from 'react'
-import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import type { ObservableSnapshot } from '@deepseek-ai/dsh-client-store'
-import type { TabId } from '@deepseek-ai/dsh-client-ui-dockkit'
+import { useId, type ReactNode } from 'react'
 import { Button, MenuItemButton, SegmentedControl } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
-import type { RoleId } from '../../lib/shared/role-copy.ts'
-import { COMPANY_NS, defaultCompanyT, type CompanyT } from '../locales.ts'
-import { isFloatingPaneInfo, type PresenceMemberActionProps } from './company-tabs.tsx'
-import { DeliverablesTab, type DeliverablesTabInjected } from './DeliverablesTab.tsx'
-import {
-  type ArchiveSection,
-  type HubId,
-  type HubSubViewState,
-} from './hub-subview-store.ts'
-import type { WorkspaceTextRead } from '../cultivation/cultivation-data.ts'
-import type { CompanyDataInjected } from '../data/use-company-data.ts'
-import type { AttentionOpenTarget, SessionPageFace } from '../presence/attention-history.ts'
-import type { FloatRectLike } from '../ui/float-geometry.ts'
-import type { AttentionRegistry } from '../wiring/attention-registry.ts'
+import { COMPANY_NS, defaultCompanyT } from '../locales.ts'
+import { isFloatingPaneInfo } from '../contract/PanelFrame.tsx'
+import { SegmentedTabPanels } from '../contract/SegmentedTabPanels.tsx'
+import { DeliverablesTab } from './DeliverablesTab.tsx'
+import type { ArchiveSection, HubSubViewState } from '../contract/hub-subview-store.ts'
+import type {
+  ArchiveHubInjected,
+  ArchiveHubTabProps,
+  HubCommonInjected,
+  OpsHubInjected,
+  OpsHubTabProps,
+} from './hub-types.ts'
 import { LedgerTab } from './LedgerTab.tsx'
-import { LiveMatterDesk, type LiveDraftEntry } from './live-matter-desk.tsx'
+import { LiveMatterDesk } from './live-matter-desk.tsx'
 
-export interface HubCommonInjected {
-  readonly hooks: {
-    readonly hubState: ObservableSnapshot<HubSubViewState>
-  }
-  readonly selectSection: <K extends HubId>(hub: K, section: HubSubViewState[K]) => void
-  readonly openSplit?: ((preset: 'ops' | 'review' | 'quiet') => void) | undefined
-  readonly floatTab: (tabId: TabId, rect?: FloatRectLike) => void
-  readonly unfloatTab?: ((paneId: string) => void) | undefined
-  readonly t?: CompanyT | undefined
+export {
+  SegmentedTabPanels,
+  type ArchiveHubInjected,
+  type ArchiveHubTabProps,
+  type HubCommonInjected,
+  type OpsHubInjected,
+  type OpsHubTabProps,
 }
 
 const fallbackHubT = defaultCompanyT
-
-export interface OpsHubInjected extends HubCommonInjected, CompanyDataInjected, PresenceMemberActionProps {
-  readonly attention: AttentionRegistry
-  readonly openSession: (target: AttentionOpenTarget) => void
-  readonly relayToMain?: ((sessionId: SessionId, roleId: RoleId) => void) | undefined
-  readonly prefillMainComposer?: ((sessionId: SessionId, prompt: string) => void) | undefined
-  readonly listDrafts?: ((sessionId: SessionId, signal: AbortSignal) => Promise<readonly LiveDraftEntry[]>) | undefined
-  readonly readDraftText?: ((sessionId: SessionId, path: string, signal: AbortSignal) => Promise<string | null>) | undefined
-  readonly openDraft?: ((sessionId: SessionId, path: string) => void) | undefined
-  readonly consumeOpsFocus?: (() => void) | undefined
-  readonly pageHistory: SessionPageFace
-}
-
-export interface ArchiveHubInjected extends HubCommonInjected, Pick<
-  DeliverablesTabInjected,
-  'readCatalog' | 'openFinal' | 'openMotion' | 'deliverablesFocusStore' | 'leadOf'
-> {
-  readonly readLedger: (sessionId: SessionId, signal: AbortSignal) => Promise<WorkspaceTextRead>
-}
-
-export type OpsHubTabProps = PropsRuntime<'sidebar.right.pane.tab'> & InjectFace<OpsHubInjected>
-export type ArchiveHubTabProps = PropsRuntime<'sidebar.right.pane.tab'> & InjectFace<ArchiveHubInjected>
 
 function useHubContainerMode(
   useTabInfo: OpsHubTabProps['useTabInfo'],
@@ -95,46 +66,6 @@ function HubNarrowClose({
       {closeLabel}
     </Button>
   )
-}
-
-/** 渲染与 `SegmentedControl` 配对的 ARIA `tabpanel` 容器，避免悬空 `aria-controls`。 */
-export function SegmentedTabPanels<T extends string>({
-  controlId,
-  active,
-  keepAliveVisited = false,
-  panels,
-}: {
-  readonly controlId: string
-  readonly active: T
-  readonly keepAliveVisited?: boolean
-  readonly panels: ReadonlyArray<{
-    readonly id: T
-    readonly keepMounted?: boolean
-    readonly keepAliveVisited?: boolean
-    readonly render: () => ReactNode
-  }>
-}): ReactNode {
-  const [visited, setVisited] = useState<ReadonlySet<T>>(() => new Set([active]))
-  useEffect(() => {
-    setVisited(prev => (prev.has(active) ? prev : new Set([...prev, active])))
-  }, [active])
-  return panels.map((panel) => {
-    const isActive = active === panel.id
-    const shouldMount = isActive
-      || panel.keepMounted === true
-      || ((keepAliveVisited || panel.keepAliveVisited === true) && visited.has(panel.id))
-    return (
-      <div
-        key={panel.id}
-        id={`${controlId}-${panel.id}-panel`}
-        role="tabpanel"
-        aria-labelledby={`${controlId}-${panel.id}`}
-        hidden={!isActive}
-      >
-        {shouldMount ? panel.render() : null}
-      </div>
-    )
-  })
 }
 
 /** 作战室 / 本案现场：单一纵轴活态简报桌（卡点 + 参与高管席位 + 边跑边读 + 折叠任务与依赖）。 */

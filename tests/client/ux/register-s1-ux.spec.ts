@@ -9,7 +9,7 @@
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { describe, expect, it } from 'vitest'
 import { zh } from '../../../packages/company-pack/src/client/locales.ts'
-import { createAttentionRegistry } from '../../../packages/company-pack/src/client/wiring/attention-registry.ts'
+import { createAttentionRegistry } from '../../../packages/company-pack/src/client/contract/attention-registry.ts'
 import { registerWaveS1Ux } from '../../../packages/company-pack/src/client/ux/register-s1-ux.ts'
 import { createCompanyToastSource } from '../../../packages/company-pack/src/client/ux/company-toast.tsx'
 import { createCompanySlotRuntime } from '../../support/company-slot-runtime.ts'

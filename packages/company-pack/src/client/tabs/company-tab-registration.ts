@@ -2,50 +2,36 @@
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { TabId } from '@deepseek-ai/dsh-client-ui-dockkit'
-import type { WorkspaceTextRead } from '../cultivation/cultivation-data.ts'
-import type { AttentionRegistry } from '../wiring/attention-registry.ts'
-import type { AttentionOpenTarget, SessionPageFace } from '../presence/attention-history.ts'
-import type { FloatRectLike } from '../ui/float-geometry.ts'
+import type { WorkspaceTextRead } from '../contract/cultivation-data.ts'
+import type { AttentionRegistry } from '../contract/attention-registry.ts'
+import type { AttentionOpenTarget, SessionPageFace } from '../contract/attention-history.ts'
+import type { FloatRectLike } from '../contract/float-geometry.ts'
 import { sessionFileAddress } from '../../lib/deliverables/deliverables-address.ts'
-import { companyMotionAddress } from '../ux/company-resources.tsx'
+import { companyMotionAddress } from '../contract/resource-addresses.ts'
 import { ArchiveHubTab, CompanyTabMenuItems, OpsHubTab } from './company-hub-tabs.tsx'
-import type { LiveDraftEntry } from './live-matter-desk.tsx'
-import type { RoleId } from '../../lib/shared/role-copy.ts'
-import type { DeliverablesFocusStore } from './deliverables-focus-store.ts'
-import { createHubSubViewStore, type HubId, type HubSubViewState, type HubSubViewStore } from './hub-subview-store.ts'
-import { TAB_IDENTITY, type FaceKey } from '../ui/tab-icons.tsx'
-import { tabCopyFor } from './tab-copy.ts'
+import type { OpsHubInjected } from './hub-types.ts'
+import type { DeliverablesFocusStore } from '../contract/deliverables-focus-store.ts'
+import { createHubSubViewStore, type HubId, type HubSubViewState, type HubSubViewStore } from '../contract/hub-subview-store.ts'
+import { TAB_IDENTITY, type FaceKey } from '../contract/tab-icons.tsx'
+import { tabCopyFor } from '../contract/tab-copy.ts'
 import { COMPANY_NS, type CompanyT } from '../locales.ts'
 import type { TeamStreamFrame } from '../../lib/presence/presence.ts'
-import { openOnSessionSurface } from '../wiring/sidebar-right-guard.ts'
-import type { InjectWithoutStaticT } from '../wiring/company-slot-register.ts'
+import { openOnSessionSurface } from '../contract/sidebar-right-guard.ts'
+import type { InjectWithoutStaticT } from '../contract/company-slot-register.ts'
 
 type CompanyTabContext = Pick<ClientContext, 'effect' | 'sidebarRightTabs' | 'slots' | 'sidebarRight' | 'uiWorkspace'>
 type Dispose = () => void
 
 /** Inputs shared by Company tab renderers and their registration-time inject factories. */
-export interface CompanyTabRegistrationData {
+export interface CompanyTabRegistrationData extends Pick<
+  OpsHubInjected,
+  'openMember' | 'openMemberAside' | 'relayToMain' | 'prefillMainComposer' | 'listDrafts' | 'readDraftText' | 'openDraft'
+> {
   readonly attention: AttentionRegistry
   readonly leadOf: (sessionId: SessionId) => SessionId
   readonly follow: (sessionId: SessionId, signal: AbortSignal) => AsyncIterable<TeamStreamFrame>
   readonly floatTab: (tabId: TabId, rect?: FloatRectLike) => void
   readonly unfloatTab?: (paneId: string) => void
-  readonly openMember: (sessionId: SessionId, member: {
-    readonly id: string
-    readonly role: 'lead' | 'teammate'
-    readonly parentId?: string | null | undefined
-    readonly mode?: string | null | undefined
-  }) => Promise<void>
-  readonly openMemberAside?: (
-    sessionId: SessionId,
-    memberId: string,
-    target?: { readonly parentId?: string | null; readonly mode?: string | null },
-  ) => void
-  readonly relayToMain?: ((sessionId: SessionId, roleId: RoleId) => void) | undefined
-  readonly prefillMainComposer?: ((sessionId: SessionId, prompt: string) => void) | undefined
-  readonly listDrafts?: ((sessionId: SessionId, signal: AbortSignal) => Promise<readonly LiveDraftEntry[]>) | undefined
-  readonly readDraftText?: ((sessionId: SessionId, path: string, signal: AbortSignal) => Promise<string | null>) | undefined
-  readonly openDraft?: ((sessionId: SessionId, path: string) => void) | undefined
   readonly readLedger: (sessionId: SessionId, signal: AbortSignal) => Promise<WorkspaceTextRead>
   readonly readCatalog: (sessionId: SessionId, signal: AbortSignal) => Promise<WorkspaceTextRead>
   readonly t: CompanyT

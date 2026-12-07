@@ -6,7 +6,7 @@
     "326597b335539db945b2e3b7c86638d40849d2077c0a5670d064e45486f4e407": 1,
     "f3ce4a5fd5fc359b0527d348b20485967b49caa7f0b98ed6c96d7a4e6e1124b8": 1
   },
-  "packages/company-pack/src/client/presence/attention-history.ts": {
+  "packages/company-pack/src/client/contract/attention-history.ts": {
     "f8b8e44ecb96d2499a35908be5f128636b37ae52886d31a07852836c6e1fb75e": 1
   },
   "packages/company-pack/src/client/startup/StrategyButton.tsx": {
@@ -149,17 +149,17 @@
     "4ebac1c2e1308c1c6bedb6e250bf1e91067d9cf5b9039f06b3f2f84d120ba9d3": 1,
     "b1b47a67c166c3d22623d5b31b9955ee6c891585c34070eb7a69c675a17ee9d4": 1
   },
-  "tests/client/data/company-stream.spec.ts": {
+  "tests/client/contract/attention-history.spec.ts": {
+    "6b8d1ad508c9299f359edd2502d9232bf27d99d6fb6fc29ecf93025c352c951a": 1
+  },
+  "tests/client/contract/company-stream.spec.ts": {
     "615c81bd750b56ddeb544092612785f5c2b6542c1b50960149df3d89b3ca5e68": 1,
     "e4ec0221e67740492670a448460e06867d6a827011abbdbc1263803545957185": 1,
     "f68058e32bef92335f5b5e9f6aca8a844f3fee4b777da5f5a031eb007e344b59": 1
   },
-  "tests/client/data/workspace-text.spec.ts": {
+  "tests/client/contract/workspace-text.spec.ts": {
     "730a24098ff57e101985a16ebc7cc5f4a93f966cdbbf1649b8329f94f95661e6": 1,
     "b970b03916d690102a051eec46a5e3ee00383d7251582bac456ac0180ac3acc3": 1
-  },
-  "tests/client/presence/attention-history.spec.ts": {
-    "6b8d1ad508c9299f359edd2502d9232bf27d99d6fb6fc29ecf93025c352c951a": 1
   },
   "tests/client/startup/startup-handlers.spec.ts": {
     "37cf44187a79f0794a0e4f528791ba239f95e11609fbedfa02174cbf415a2d39": 1,

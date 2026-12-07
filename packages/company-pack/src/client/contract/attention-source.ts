@@ -13,7 +13,7 @@ import {
   type CandidateSession,
   type HistoryTarget,
   type SessionPageFace,
-} from '../presence/attention-history.ts'
+} from './attention-history.ts'
 import {
   collectNonCompanySessionIds,
   expandArchivedSessionIds,
@@ -22,7 +22,7 @@ import {
   parentSessionIdOf,
   readCompanyPulse,
   sessionCwdOf,
-} from '../data/workspace-text.ts'
+} from './workspace-text.ts'
 import type { AttentionRegistry } from './attention-registry.ts'
 
 /** 跨会话历史重建最多扫描的兄弟会话数。 */

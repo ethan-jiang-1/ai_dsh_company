@@ -18,7 +18,7 @@ import { AttentionTab, formatAttentionWhat } from '../../../packages/company-pac
 import { en, zh, type CompanyT } from '../../../packages/company-pack/src/client/locales.ts'
 import { buildApprovalCopy, buildQuestionCopy, type LivePending } from '../../../packages/company-pack/src/lib/presence/attention.ts'
 import type { TeamStreamFrame } from '../../../packages/company-pack/src/lib/presence/presence.ts'
-import type { SessionPageFace } from '../../../packages/company-pack/src/client/presence/attention-history.ts'
+import type { SessionPageFace } from '../../../packages/company-pack/src/client/contract/attention-history.ts'
 import { assertEnglishUiClean } from '../../support/i18n-assertions.ts'
 import { translateWithLocaleRuntime as translateWith } from '../../support/company-slot-runtime.ts'
 import { asSessionId } from '../../support/dsh-contract-fixtures.ts'
@@ -29,7 +29,7 @@ import {
   makeSessionSummary,
 } from '../../support/dsh-client-contract-fixtures.ts'
 import type { SessionHistoryRecord, SessionPageRequest } from '@deepseek-ai/dsh-api-session-controller/types'
-import { createAttentionRegistry } from '../../../packages/company-pack/src/client/wiring/attention-registry.ts'
+import { createAttentionRegistry } from '../../../packages/company-pack/src/client/contract/attention-registry.ts'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -783,5 +783,35 @@ describe('AttentionTab i18n（空态 / 边界态 / 多源 token 填充态）', (
     expect(host.textContent).toContain('Fresh approval')
     expect(host.textContent).not.toContain('Stale approval')
     void resolveB
+  })
+
+  it('follow 流异常显式渲染流错行，且 completion 事件与 1 分钟前审批项正确渲染', async () => {
+    const oneMinuteAgo = Date.now() - 65_000
+    const followWithCompletionAndThrow = async function* (): AsyncIterable<TeamStreamFrame> {
+      yield {
+        kind: 'history',
+        events: [{
+          type: 'tool/call',
+          time: oneMinuteAgo,
+          data: { name: 'present', arguments: JSON.stringify({ title: 'Audit Brief' }) },
+        }],
+      }
+      throw 'follow-stream-string-broken'
+    }
+    const host = await mount(createElement(AttentionTab, props({
+      follow: followWithCompletionAndThrow,
+      getPending: () => [{
+        sessionId: asSessionId('session-lead'),
+        since: oneMinuteAgo,
+        kind: 'approval',
+        what: 'Signoff pending',
+        toolName: 'request_signoff',
+        reason: 'One minute ago item',
+      }],
+    })))
+    await act(async () => { await new Promise(r => setTimeout(r, 15)) })
+    expect(host.textContent).toContain('follow-stream-string-broken')
+    expect(host.textContent).toContain('Audit Brief')
+    expect(host.textContent).toContain(zh['attention.minuteAgo'])
   })
 })

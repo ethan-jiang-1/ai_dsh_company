@@ -6,7 +6,7 @@
  * 按钮当帧就跟着变，不靠轮询。
  */
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import { createScopedStore, type ClientScopeKeyInput } from '../data/scoped-store.ts'
+import { createScopedStore, type ClientScopeKeyInput } from './scoped-store.ts'
 import {
   EMPTY_STARTUP_OPTIONS,
   EMPTY_STARTUP_SETTINGS,

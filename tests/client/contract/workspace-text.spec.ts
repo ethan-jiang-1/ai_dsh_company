@@ -16,7 +16,7 @@ import {
   pickCompanySessionTarget,
   useWorkspaceText,
   type WorkspaceTextLoader,
-} from '../../../packages/company-pack/src/client/data/workspace-text.ts'
+} from '../../../packages/company-pack/src/client/contract/workspace-text.ts'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -173,11 +173,11 @@ describe('useWorkspaceText：loading → ready / null → unreadable / 卸载中
   })
 })
 
-// 负例留证 2026-11-22：把 makeWorkspaceTextReader 改回「只返回 text」后 `vitest run tests/client/data/workspace-text.spec.ts` 失败（eof 无法区分，
+// 负例留证 2026-11-22：把 makeWorkspaceTextReader 改回「只返回 text」后 `vitest run tests/client/contract/workspace-text.spec.ts` 失败（eof 无法区分，
 // limit-1 档把截断当完整）；还原后绿。BUG-298
 describe('workspaceFileExists & makeWorkspaceTextReader / asWindowReader（BUG-297 / BUG-298）', () => {
   it('workspaceFileExists 区分文件存在/缺失/列目录失败与根路径', async () => {
-    const { workspaceFileExists } = await import('../../../packages/company-pack/src/client/cultivation/cultivation-data.ts')
+    const { workspaceFileExists } = await import('../../../packages/company-pack/src/client/contract/cultivation-data.ts')
     const makeFace = (behaviour: 'list' | 'fail' | 'throw', entries: readonly string[] = []) => ({
       workspaceFiles: {
         list: async () => {
@@ -197,7 +197,7 @@ describe('workspaceFileExists & makeWorkspaceTextReader / asWindowReader（BUG-2
   })
 
   it('makeWorkspaceTextReader 区分 limit-1/limit/limit+1 截断与失败原因；asWindowReader 失败折 null（BUG-298）', async () => {
-    const { asWindowReader, makeWorkspaceTextReader } = await import('../../../packages/company-pack/src/client/cultivation/cultivation-data.ts')
+    const { asWindowReader, makeWorkspaceTextReader } = await import('../../../packages/company-pack/src/client/contract/cultivation-data.ts')
     const lines = Array.from({ length: 10 }, (_, i) => `line-${String(i + 1)}`)
     const makeRemote = (fail = false) => ({
       workspaceFiles: {

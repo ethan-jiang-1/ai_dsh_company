@@ -5,8 +5,8 @@
 import { Button, Modal, PathLabel, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
 import { useState, type ReactNode } from 'react'
 import { isInSessionSource, roleLabel as defaultRoleLabel, timeParts, VERIFICATION_EVIDENCE_LIMIT, type CultivationRecord, type CultivationRow, type CultivationVerification, type FeedbackItem } from '../../lib/cultivation/cultivation.ts'
-import { formatCultivationReadReason } from './cultivation-copy.ts'
-import type { CultivationReadProblem } from './cultivation-data.ts'
+import { formatCultivationReadReason } from '../contract/cultivation-copy.ts'
+import type { CultivationReadProblem } from '../contract/cultivation-data.ts'
 import {
   cultivationClauseSeparator,
   cultivationCopyFor,
@@ -16,7 +16,7 @@ import {
   verifyLine,
   type CultivationCopyTable,
   type CultivationLanguage,
-} from './cultivation-actions.ts'
+} from '../contract/cultivation-actions.ts'
 import { splitSourcePathAndNote } from './CultivationInbox.tsx'
 import type { CultivationBoardState } from './use-cultivation-board.tsx'
 

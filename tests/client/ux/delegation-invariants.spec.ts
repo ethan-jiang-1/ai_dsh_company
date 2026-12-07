@@ -26,10 +26,10 @@ import { Context } from '@deepseek-ai/cordis'
 import { describe, expect, it } from 'vitest'
 import { buildDelegationTree } from '../../../packages/company-pack/src/lib/delegation/delegation-tree.ts'
 import { synthesizeTeamViewFromCatalog } from '../../../packages/company-pack/src/lib/presence/presence.ts'
-import { resolveRootSessionId } from '../../../packages/company-pack/src/client/data/workspace-text.ts'
+import { resolveRootSessionId } from '../../../packages/company-pack/src/client/contract/workspace-text.ts'
 import { reconcilePulseDelegations } from '../../../packages/company-pack/src/client/ux/huddle-ribbon.tsx'
 import { mergeExecutiveSeats } from '../../../packages/company-pack/src/client/tabs/live-matter-desk.tsx'
-import { readPresetOf } from '../../../packages/company-pack/src/client/ui/RoleBadge.tsx'
+import { readPresetOf } from '../../../packages/company-pack/src/client/contract/RoleBadge.tsx'
 import {
   createCompanyLocaleRuntime,
   createCompanySlotRuntime,

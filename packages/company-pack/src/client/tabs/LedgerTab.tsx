@@ -4,39 +4,20 @@
  * 素材与场景分镜（demo.md 场景 D/E + 快照）已由新动议条目交付；本页签是"公司累计干了什么、
  * 值不值"的常驻答案。
  */
-import { LEDGER_READ_LIMIT } from '../data/read-limits.ts'
-import type { WorkspaceTextRead } from '../cultivation/cultivation-data.ts'
+import { LEDGER_READ_LIMIT } from '../contract/read-limits.ts'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 // 静态渲染（react-dom/server）没有布局，useLayoutEffect 会打 SSR 警告；浏览器里仍用 layout 版。
 const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect
-import type { ReactNode } from 'react'
-import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import type { TabId } from '@deepseek-ai/dsh-client-ui-dockkit'
-import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import { Button, Input, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
 import { LEDGER_KIND_CANONICAL, ledgerStats, parseMotionLedger } from '../../lib/accounting/ledger.ts'
 import { StateNote } from './company-panels.tsx'
-import { PanelFrame, type PanelFrameProps } from './company-tabs.tsx'
-import { useLeadCompanySessionPulse, useWorkspaceText } from '../data/workspace-text.ts'
-import type { FloatRectLike } from '../ui/float-geometry.ts'
+import { PanelFrame, type PanelFrameProps } from '../contract/PanelFrame.tsx'
+import { useLeadCompanySessionPulse, useWorkspaceText } from '../contract/workspace-text.ts'
+import { ledgerInline } from '../contract/ledger-helpers.tsx'
+import type { LedgerTabInjected, LedgerTabProps } from '../contract/hq-views.ts'
 import { defaultCompanyT, type CompanyKey, type CompanyT } from '../locales.ts'
 
-/** 页签体注入面：台账文件读取闭包 + 浮出。 */
-export interface LedgerTabInjected {
-  readonly floatTab?: ((tabId: TabId, rect?: FloatRectLike) => void) | undefined
-  readonly unfloatTab?: ((paneId: string) => void) | undefined
-  /** 读 `kb/motion-ledger.md` 全文；不可达给 null（面板显示读取失败，不静默）。 */
-  readonly readLedger: (sessionId: SessionId, signal: AbortSignal) => Promise<WorkspaceTextRead>
-  /** 点击动议打开 `dsh-resource://company-motion/...` 动议卷宗（W2）。 */
-  readonly openMotion?: ((sessionId: SessionId, slug: string) => void) | undefined
-  /** 把任意会话（含子代理）归到其 Lead 会话（BUG-622）。 */
-  readonly leadOf?: ((sessionId: SessionId) => SessionId) | undefined
-}
-
-export type LedgerTabProps = PropsRuntime<'sidebar.right.pane.tab'> & LedgerTabInjected & {
-  readonly t: CompanyT
-  readonly compact?: boolean | undefined
-}
+export { ledgerInline, type LedgerTabInjected, type LedgerTabProps }
 
 const defaultT = defaultCompanyT
 
@@ -56,27 +37,6 @@ function ledgerKindLabel(kind: string, t: CompanyT): string {
 const REFRESH_MS = 30_000
 /** 首屏即给全文入口的字符数（**只是提示**：真裁没裁由布局量出来，见 `LedgerSummary`）。 */
 const FULL_TEXT_HINT = 120
-
-
-/**
- * 台账摘要的内联加粗：历史行里带 `**…**` 这类记号，直接吐出来在面板上是噪声（呈现层的事，
- * 不动数据）。只认**成对**的 `**…**` → `<strong>`；落单的记号原样保留（宁可难看，不许吞字）。
- * @param text - 摘要原文。
- * @returns 文本与粗体片段交替的节点数组。
- */
-export function ledgerInline(text: string): ReactNode[] {
-  const parts: ReactNode[] = []
-  const pattern = /\*\*([^*]+)\*\*/g
-  let cursor = 0
-  for (const match of text.matchAll(pattern)) {
-    const at = match.index
-    if (at > cursor) parts.push(text.slice(cursor, at))
-    parts.push(<strong key={`b${String(at)}`}>{match[1]}</strong>)
-    cursor = at + match[0].length
-  }
-  if (cursor < text.length) parts.push(text.slice(cursor))
-  return parts
-}
 
 /**
  * 台账摘要行：**所有**行都保持两行边界，被裁掉的行给可聚焦的全文/收起入口。

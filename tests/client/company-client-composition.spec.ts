@@ -20,7 +20,7 @@ import { createClientTest } from '@deepseek-ai/dsh-client-test-runtime/assembly'
 // 负例留证 2026-11-23：把 registerSidebarIdentity 的 sessions.list 订阅去掉改回一次性 void loadIdentity() ⇒ BUG-341 冷启动用例红；还原 ⇒ 绿。BUG-341
 // 负例留证 2026-12-04：client/index.ts openCultivation 漏传 archivedSessionIdsFromContext(ctx) ⇒ 仅余已归档会话时仍发孤立意图，BUG-469 红；对齐后绿。BUG-469
 import * as companyClient from '../../packages/company-pack/src/client/index.ts'
-import type { CompanyIdentityStore } from '../../packages/company-pack/src/client/data/company-identity.ts'
+import type { CompanyIdentityStore } from '../../packages/company-pack/src/client/contract/company-identity.ts'
 import { HEARTBEAT_KEY } from '../../packages/company-pack/src/client/wiring/instance-guard.ts'
 import { COMPANY_NS, en as companyEn, zh as companyZh } from '../../packages/company-pack/src/client/locales.ts'
 import { DELEGATION_TOOL_KEYS } from '../../packages/company-pack/src/client/wiring/delegation-keys.ts'

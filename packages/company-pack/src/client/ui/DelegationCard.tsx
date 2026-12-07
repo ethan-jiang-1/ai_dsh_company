@@ -6,7 +6,7 @@ import { delegationStateOf, parseArgsObject, resultTextOf, textOf, type CardStat
 import { DELEGATION_TOOL_ROLES, type RoleId } from '../../lib/shared/role-copy.ts'
 import type { CompanyKey, CompanyT } from '../locales.ts'
 import { roleText } from '../roles.ts'
-import { ROLE_MARK } from './RoleBadge.tsx'
+import { ROLE_MARK } from '../contract/RoleBadge.tsx'
 
 /** 卡片生命周期（S2 起与团队工具卡共用同一实现，见 `lib/tool-card.ts`）。 */
 export type { CardState, DelegationCardState }

@@ -20,8 +20,8 @@ import {
   formatGeneratedAt,
   resultTone,
 } from '../../../packages/company-pack/src/client/tabs/DeliverablesTab.tsx'
-import { filterCatalog, parseCatalog, type DeliverablesCatalog } from '../../../packages/company-pack/src/client/data/deliverables-index.ts'
-import { createDeliverablesFocusStore, extractDeliverableRelativePath, extractDeliverableTarget } from '../../../packages/company-pack/src/client/tabs/deliverables-focus-store.ts'
+import { filterCatalog, parseCatalog, type DeliverablesCatalog } from '../../../packages/company-pack/src/client/contract/deliverables-index.ts'
+import { createDeliverablesFocusStore, extractDeliverableRelativePath, extractDeliverableTarget } from '../../../packages/company-pack/src/client/contract/deliverables-focus-store.ts'
 import { en, zh, type CompanyT } from '../../../packages/company-pack/src/client/locales.ts'
 import { sessionFileAddress } from '../../../packages/company-pack/src/lib/deliverables/deliverables-address.ts'
 import { RUN_BUNDLE_PATHS } from '../../../packages/company-pack/src/lib/shared/run-bundle-paths.ts'

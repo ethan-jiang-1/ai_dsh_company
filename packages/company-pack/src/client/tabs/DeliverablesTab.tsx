@@ -11,22 +11,19 @@
  * - **分组 + 筛选**：按月分组；全部/活跃/归档/台账外四档，44 条也不至于糊成一片。
  * - **空/错/加载**：缺索引不静默给空表，明确提示检查 host 与 workspace。
  */
-import { CATALOG_READ_LIMIT } from '../data/read-limits.ts'
-import type { WorkspaceTextRead } from '../cultivation/cultivation-data.ts'
+import { CATALOG_READ_LIMIT } from '../contract/read-limits.ts'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import type { TabId } from '@deepseek-ai/dsh-client-ui-dockkit'
-import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import { Button, HoverCard, HoverCardGroup, Input, MarkdownText, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
 import { StateNote } from './company-panels.tsx'
-import { PanelFrame, type PanelFrameProps } from './company-tabs.tsx'
+import { PanelFrame, type PanelFrameProps } from '../contract/PanelFrame.tsx'
 import { LedgerSummary } from './LedgerTab.tsx'
-import { companyMarkdownLabels } from '../ux/company-resources.tsx'
-import { useLeadCompanySessionPulse, useWorkspaceText } from '../data/workspace-text.ts'
+import { companyMarkdownLabels } from '../contract/resource-addresses.ts'
+import { useLeadCompanySessionPulse, useWorkspaceText } from '../contract/workspace-text.ts'
 import { defaultCompanyT, type CompanyKey, type CompanyT } from '../locales.ts'
-import { joinList, listSeparator } from '../ui/list-separator.ts'
-import type { FloatRectLike } from '../ui/float-geometry.ts'
-import type { DeliverablesFocusStore } from './deliverables-focus-store.ts'
+import { joinList, listSeparator } from '../contract/list-separator.ts'
+import type { DeliverablesFocusStore } from '../contract/deliverables-focus-store.ts'
+import type { DeliverablesTabInjected, DeliverablesTabProps } from '../contract/hq-views.ts'
 import {
   catalogResultLabel,
   catalogTypeLabel,
@@ -36,30 +33,9 @@ import {
   type CatalogFilter,
   type DeliverablesCatalog,
   type DeliverablesCatalogEntry,
-} from '../data/deliverables-index.ts'
-export { catalogResultLabel, catalogTypeLabel, resultTone }
+} from '../contract/deliverables-index.ts'
+export { catalogResultLabel, catalogTypeLabel, resultTone, type DeliverablesTabInjected, type DeliverablesTabProps }
 import { RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
-
-/** 页签体注入面。 */
-export interface DeliverablesTabInjected {
-  readonly floatTab?: ((tabId: TabId, rect?: FloatRectLike) => void) | undefined
-  readonly unfloatTab?: ((paneId: string) => void) | undefined
-  /** 读生成索引全文；不可达给 null（面板显示读取失败，不静默）。 */
-  readonly readCatalog: (sessionId: SessionId, signal: AbortSignal) => Promise<WorkspaceTextRead>
-  /** 在右栏打开 final.md（sessionId 用于 file resource 寻址）。 */
-  readonly openFinal: (sessionId: SessionId, path: string) => void
-  /** 点击条目打开 `dsh-resource://company-motion/...` 动议卷宗（W2）。 */
-  readonly openMotion?: ((sessionId: SessionId, slug: string) => void) | undefined
-  /** 按插件实例隔离的定位意图仓。 */
-  readonly deliverablesFocusStore?: DeliverablesFocusStore | undefined
-  /** 把任意会话（含子代理）归到其 Lead 会话（BUG-622）。 */
-  readonly leadOf?: ((sessionId: SessionId) => SessionId) | undefined
-}
-
-export type DeliverablesTabProps = PropsRuntime<'sidebar.right.pane.tab'> & DeliverablesTabInjected & {
-  readonly t: CompanyT
-  readonly compact?: boolean | undefined
-}
 
 type Filter = CatalogFilter
 

@@ -22,7 +22,7 @@ import {
   toolResultIsError,
   type SessionEventDataLike,
 } from '../../lib/presence/session-events.ts'
-import { QUIET_TEAM_TOOL_KEYS, TEAM_TOOL_KEYS } from '../ui/TeamToolCard.tsx'
+import { QUIET_TEAM_TOOL_KEYS, TEAM_TOOL_KEYS } from '../contract/team-tool-keys.ts'
 import { COMPANY_NS } from '../locales.ts'
 
 export const COMPANY_TURN_SUMMARY_KIND = 'company-turn-summary' as const

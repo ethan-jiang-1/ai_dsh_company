@@ -5,9 +5,9 @@
  * 于是「读坏了会不会说」从来没被判据覆盖过——BUG-297 正是坏 JSON 被折成「合法 auto」。
  * 搬到纯函数后：每种读取结果都有断言，composition 只留一行 `startupStore.set(...)`。
  */
-import type { WorkspaceTextRead } from '../cultivation/cultivation-data.ts'
+import type { WorkspaceTextRead } from '../contract/cultivation-data.ts'
 import { parseStartupOptionsState, parseStartupSettingsState } from '../../lib/startup/startup-settings.ts'
-import type { StartupFace } from './startup-store.ts'
+import type { StartupFace } from '../contract/startup-store.ts'
 
 /**
  * 由两份读取结果构造一次 `StartupFace`。

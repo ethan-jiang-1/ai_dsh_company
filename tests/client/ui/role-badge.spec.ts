@@ -6,8 +6,8 @@ import { join, resolve } from 'node:path'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { ROLE_MARK, ROLE_SHORT, RoleBadge, readPresetOf, sessionTitleOf } from '../../../packages/company-pack/src/client/ui/RoleBadge.tsx'
-import { deriveCompanySessionStage, readCompanyPulse } from '../../../packages/company-pack/src/client/data/workspace-text.ts'
+import { ROLE_MARK, ROLE_SHORT, RoleBadge, readPresetOf, sessionTitleOf } from '../../../packages/company-pack/src/client/contract/RoleBadge.tsx'
+import { deriveCompanySessionStage, readCompanyPulse } from '../../../packages/company-pack/src/client/contract/workspace-text.ts'
 import { en, zh, type CompanyT } from '../../../packages/company-pack/src/client/locales.ts'
 
 const ROOT = resolve('.')

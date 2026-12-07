@@ -528,7 +528,7 @@ export function planPrePush(paths) {
       stepSet.add('test:spec')
       targetedSpecs.add('tests/repo/budget/fixture-provenance.spec.ts')
       if (path === 'tests/fixtures/catalog.contract.json') {
-        targetedSpecs.add('tests/client/data/catalog-contract.spec.ts')
+        targetedSpecs.add('tests/client/contract/catalog-contract.spec.ts')
       } else if (path.startsWith('tests/fixtures/companies/')) {
         targetedSpecs.add('tests/host/run-bundle/company-fixture.spec.ts')
         targetedSpecs.add('tests/host/run-bundle/bootstrap.spec.ts')

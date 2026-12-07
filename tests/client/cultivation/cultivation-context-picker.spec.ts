@@ -14,7 +14,7 @@ import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { CultivationContextPicker } from '../../../packages/company-pack/src/client/cultivation/CultivationContextPicker.tsx'
-import type { ContextDeliverableRow, ContextSessionRow } from '../../../packages/company-pack/src/client/cultivation/cultivation-context-data.ts'
+import type { ContextDeliverableRow, ContextSessionRow } from '../../../packages/company-pack/src/client/contract/cultivation-context-data.ts'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 

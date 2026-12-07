@@ -24,18 +24,21 @@ import {
   readCompanyPulse,
   type CompanySessionPulseSeatSnapshot,
   type ProjectionBag,
-} from '../data/workspace-text.ts'
-import { MAX_ACTIVITY, useCompanyData } from '../data/use-company-data.ts'
+} from '../contract/workspace-text.ts'
+import { MAX_ACTIVITY, useCompanyData } from '../contract/use-company-data.ts'
 import type { CompanyT } from '../locales.ts'
 import { presenceRoleText, roleText } from '../roles.ts'
-import { ROLE_MARK } from '../ui/RoleBadge.tsx'
-import { formatElapsedTimer, reconcilePulseDelegations } from '../ux/huddle-ribbon.tsx'
+import { ROLE_MARK } from '../contract/RoleBadge.tsx'
+import { formatElapsedTimer, reconcilePulseDelegations } from '../contract/huddle-helpers.ts'
 import { AttentionTab } from './AttentionTab.tsx'
 import { BoardPanel, DagPanel, StateNote, StreamErrorNotice, activityText } from './company-panels.tsx'
 import { DelegationFlowPanel, inspectDelegationFlowNode } from './DelegationFlowPanel.tsx'
-import { boardRoleLabel, isFloatingPaneInfo } from './company-tabs.tsx'
-import type { OpsHubTabProps } from './company-hub-tabs.tsx'
-import type { HubSubViewState } from './hub-subview-store.ts'
+import { isFloatingPaneInfo } from '../contract/PanelFrame.tsx'
+import { boardRoleLabel } from './company-tabs.tsx'
+import type { LiveDraftEntry, OpsHubTabProps } from './hub-types.ts'
+import type { HubSubViewState } from '../contract/hub-subview-store.ts'
+
+export type { LiveDraftEntry }
 
 export interface LiveExecutiveSeat {
   readonly id: string
@@ -48,11 +51,7 @@ export interface LiveExecutiveSeat {
   readonly parentId: string | null
 }
 
-export interface LiveDraftEntry {
-  readonly path: string
-  readonly slug: string
-  readonly fileName: string
-}
+/** 实时高管席位摘要（渲染行数据源）。 */
 
 /** 对齐上游 `vendor/dsh` `WorkspaceDirectoryEntry` 真实 wire 形态（仅 `type: 'file' | 'directory' | 'other'`）。 */
 export interface WorkspaceListEntryLike {

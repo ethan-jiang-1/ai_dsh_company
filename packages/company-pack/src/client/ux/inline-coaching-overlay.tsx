@@ -20,10 +20,10 @@ import {
   resolveDraftProblem,
   revokeLine,
   type CultivationActionsFactory,
-} from '../cultivation/cultivation-actions.ts'
+} from '../contract/cultivation-actions.ts'
 import type { COMPANY_NS } from '../locales.ts'
 import { roleText } from '../roles.ts'
-import { RolePillContent } from '../ui/RoleBadge.tsx'
+import { RolePillContent } from '../contract/RoleBadge.tsx'
 import type { CompanyToastSource } from './company-toast.tsx'
 
 export const INLINE_COACHING_OVERLAY_ID = 'company-inline-coaching-overlay' as const

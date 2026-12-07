@@ -24,11 +24,11 @@ import { createRoot } from 'react-dom/client'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { en, zh, type CompanyKey, type CompanyT } from '../../../packages/company-pack/src/client/locales.ts'
-import { createStartupStore } from '../../../packages/company-pack/src/client/startup/startup-store.ts'
+import { createStartupStore } from '../../../packages/company-pack/src/client/contract/startup-store.ts'
 import {
   clearHiddenWorkshopSidebarRows,
   syncHiddenWorkshopSidebarRows,
-} from '../../../packages/company-pack/src/client/ux/workshop-sessions.ts'
+} from '../../../packages/company-pack/src/client/contract/workshop-sessions.ts'
 import { EMPTY_STARTUP_OPTIONS, EMPTY_STARTUP_SETTINGS } from '../../../packages/company-pack/src/lib/startup/startup-settings.ts'
 import {
   COMPANY_HQ_CULTIVATION_SLOT,
@@ -41,13 +41,18 @@ import {
 import { registerWaveS3Ux } from '../../../packages/company-pack/src/client/ux/register-s3-ux.ts'
 import { createCompanySlotRuntime } from '../../support/company-slot-runtime.ts'
 import { registerWaveS1Ux } from '../../../packages/company-pack/src/client/ux/register-s1-ux.ts'
-import { createHubSubViewStore } from '../../../packages/company-pack/src/client/tabs/hub-subview-store.ts'
-import { createAttentionRegistry } from '../../../packages/company-pack/src/client/wiring/attention-registry.ts'
+import { createHubSubViewStore } from '../../../packages/company-pack/src/client/contract/hub-subview-store.ts'
+import { createAttentionRegistry } from '../../../packages/company-pack/src/client/contract/attention-registry.ts'
 import { createCompanyToastSource } from '../../../packages/company-pack/src/client/ux/company-toast.tsx'
-import { cultivationCopyFor } from '../../../packages/company-pack/src/client/cultivation/cultivation-actions.ts'
+import { cultivationCopyFor } from '../../../packages/company-pack/src/client/contract/cultivation-actions.ts'
 import { contextPayloadText } from '../../../packages/company-pack/src/lib/cultivation/cultivation-context.ts'
 import { CultivationCompose } from '../../../packages/company-pack/src/client/cultivation/CultivationCompose.tsx'
-import { createComposeIntentStore } from '../../../packages/company-pack/src/client/cultivation/compose-intent-store.ts'
+import { CultivationBoard } from '../../../packages/company-pack/src/client/cultivation/CultivationBoard.tsx'
+import { StrategyPanel } from '../../../packages/company-pack/src/client/startup/StrategyPanel.tsx'
+import { createStartupHandlers } from '../../../packages/company-pack/src/client/startup/startup-handlers.ts'
+import { DeliverablesTab } from '../../../packages/company-pack/src/client/tabs/DeliverablesTab.tsx'
+import { LedgerTab } from '../../../packages/company-pack/src/client/tabs/LedgerTab.tsx'
+import { createComposeIntentStore } from '../../../packages/company-pack/src/client/contract/compose-intent-store.ts'
 import { decodeContextToken } from '../../../packages/company-pack/src/lib/cultivation/cultivation-context.ts'
 
 const CULTIVATION_COPY = cultivationCopyFor('zh')
@@ -77,8 +82,9 @@ type HqLooseKeys =
   | 'renderSlot'
   | 'pageHistory'
 type HqPageTestInput = { [K in keyof HqPageProps]?: K extends HqLooseKeys ? unknown : HqPageProps[K] }
+const HQ_VIEWS = { CultivationBoard, StrategyPanel, DeliverablesTab, LedgerTab }
 const hqIconProps = (p: Partial<HqIconProps>): HqIconProps => p as HqIconProps
-const hqPageProps = (p: HqPageTestInput): HqPageProps => p as HqPageProps
+const hqPageProps = (p: HqPageTestInput): HqPageProps => ({ views: HQ_VIEWS, ...p }) as HqPageProps
 const hqSlotProps = (p: {
   readonly sessionId?: string
   readonly useSession?: unknown
@@ -431,6 +437,8 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
             handle = registerWaveS3Ux(ctx, {
               attention: createAttentionRegistry(),
               startupStore: createStartupStore(),
+              createStartupHandlers,
+              hqViews: HQ_VIEWS,
               toastSource,
             })
           })
@@ -578,6 +586,8 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
         registerWaveS3Ux(ctx, {
           attention: createAttentionRegistry(),
           startupStore: createStartupStore(),
+          createStartupHandlers,
+          hqViews: HQ_VIEWS,
           toastSource,
         })
       })
@@ -1902,7 +1912,12 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
 
       let handle!: ReturnType<typeof registerWaveS3Ux>
       const mounted = await harness.mountPlugin((ctx) => {
-        handle = registerWaveS3Ux(ctx, { attention: createAttentionRegistry(), startupStore: createStartupStore() })
+        handle = registerWaveS3Ux(ctx, {
+          attention: createAttentionRegistry(),
+          startupStore: createStartupStore(),
+          createStartupHandlers,
+          hqViews: HQ_VIEWS,
+        })
       })
       handle.openHq('cultivation', { cultivationRole: 'cfo' })
       const mainDef = harness.slotEntries('main')[0]

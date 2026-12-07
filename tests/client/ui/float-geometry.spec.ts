@@ -5,7 +5,7 @@
  * 真浮出/还原链路由 checks/ 侧的真入口验收覆盖（RFC 验收节），本档只锁纯函数面。
  */
 import { describe, expect, it } from 'vitest'
-import { clampRect, legacyStorageKey, loadFloatRect, MIN_VISIBLE, saveFloatRect, storageKey } from '../../../packages/company-pack/src/client/ui/float-geometry.ts'
+import { clampRect, legacyStorageKey, loadFloatRect, MIN_VISIBLE, saveFloatRect, storageKey } from '../../../packages/company-pack/src/client/contract/float-geometry.ts'
 
 /** 内存 Storage 假实现（只用到 get/setItem）。 */
 function fakeStorage(): Storage & { map: Map<string, string> } {

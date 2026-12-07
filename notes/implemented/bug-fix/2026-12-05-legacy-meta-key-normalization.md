@@ -32,4 +32,4 @@ Status: implemented
 ## 验证
 
 - 三处同源：[meta-shape-parity.spec.ts](../../../tests/tools/meta-shape-parity.spec.ts) 的旧盘矩阵行（`legacy keys` / 缺 type / 词表外值 / 规范键优先）——撤掉归一后三处同报「缺行 type」。
-- 取值与显示：[catalog-contract.spec.ts](../../../tests/client/data/catalog-contract.spec.ts) 的 BUG-568 用例（旧盘 `type/result/summary` 归一到与英文键相同结果；旧词与 zh 标签逐字互逆）。
+- 取值与显示：[catalog-contract.spec.ts](../../../tests/client/contract/catalog-contract.spec.ts) 的 BUG-568 用例（旧盘 `type/result/summary` 归一到与英文键相同结果；旧词与 zh 标签逐字互逆）。

@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { buildDeliverablesCatalog, metaProblemsOf as metaProblemsJs } from '../../../tools/lib/company/deliverables-catalog.mjs'
 import { META_RESULTS } from '../../../tools/lib/company/deliverables.mjs'
 import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layout.mjs'
-import { parseCatalog } from '../../../packages/company-pack/src/client/data/deliverables-index.ts'
+import { parseCatalog } from '../../../packages/company-pack/src/client/contract/deliverables-index.ts'
 import { catalogResultLabel, catalogTypeLabel, resultTone } from '../../../packages/company-pack/src/client/tabs/DeliverablesTab.tsx'
 import { defaultCompanyT } from '../../../packages/company-pack/src/client/locales.ts'
 import {
@@ -115,7 +115,8 @@ describe('成品目录契约（生成器 ↔ 页签 parser 共钉一份夹具）
     expect(resultTone('未知值')).toBe('outline')
   })
 
-  // 负例留证 2026-11-23：恢复静默归一化后 `vitest run tests/client/data/catalog-contract.spec.ts` 1 failed（bogus-root 被当 active、skipped 不是 5）。BUG-324
+  // 负例留证 2026-11-23：恢复静默归一化后 `vitest run tests/client/contract/catalog-contract.spec.ts` 1 failed
+  // （bogus-root 被当 active、skipped 不是 5）。BUG-324
   it('坏行不装成条目：缺 slug / 缺 path / 字段形状坏的行丢弃并计数（BUG-324）', () => {
     const parsed = parseCatalog(JSON.stringify({
       schema: 1,

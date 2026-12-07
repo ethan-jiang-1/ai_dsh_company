@@ -8,7 +8,7 @@
  * ⚠ keyed slot 的 key 域是开放的：拼错**不报错**，卡只是永远不出现。所以
  * `tests/client/ui/team-tool-card.spec.ts` 有一条守卫把 `TEAM_TOOL_KEYS` 与 vendor 的工具注册名钉在一起。
  */
-import { joinList, listSeparator } from '../ui/list-separator.ts'
+import { joinList, listSeparator } from '../contract/list-separator.ts'
 import { useState, type KeyboardEvent } from 'react'
 import { zh, type CompanyKey, type CompanyT } from '../locales.ts'
 import { memberRoleText } from '../roles.ts'
@@ -24,30 +24,9 @@ import {
   type CardState,
 } from '../../lib/presence/tool-card.ts'
 import { isRecord } from '../../lib/shared/guards.ts'
+import { QUIET_TEAM_TOOL_KEYS, TEAM_TOOL_KEYS } from '../contract/team-tool-keys.ts'
 
-/**
- * 官方团队工具名（`vendor/dsh/packages/experimental/tool-agent-team/src/index.ts`）——
- * `tool.call.toolview` 的 keyed key，必须与 wire 工具名逐字一致。
- */
-export const TEAM_TOOL_KEYS = [
-  'spawn_teammate',
-  'send_message',
-  'list_agents',
-  'wait_agent',
-  'interrupt_agent',
-  'team_task_create',
-  'team_task_list',
-  'team_task_get',
-  'team_task_update',
-] as const
-
-/** 底层轮询/读取类团队工具：采用 24px 原生 DisclosureRow 轻行，不以厚卡片淹没高管决策流。 */
-export const QUIET_TEAM_TOOL_KEYS: ReadonlySet<string> = new Set([
-  'list_agents',
-  'wait_agent',
-  'team_task_list',
-  'team_task_get',
-])
+export { QUIET_TEAM_TOOL_KEYS, TEAM_TOOL_KEYS }
 
 /** 团队工具卡片生命周期（在 `CardState` 基础上补充 `wait_agent` 超时态 `timed_out`）。 */
 export type TeamCardState = CardState | 'timed_out'

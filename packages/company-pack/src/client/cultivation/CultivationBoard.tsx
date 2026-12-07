@@ -16,78 +16,15 @@
  * 数据折行在 `cultivation-data.ts`；keyless 判据 = `tests/client/cultivation/cultivation-board.spec.ts`（静态渲染）
  * 与 `tests/client/cultivation/cultivation-board-actions.spec.ts`（交互：点了发什么线、失败怎么显示）。
  */
-import {
-  type CultivationRecord,
-  type CultivationRow,
-  type FeedbackItem,
-} from '../../lib/cultivation/cultivation.ts'
-import {
-  CultivationLanguageContext,
-  cultivationCopyFor,
-  useCultivationLanguage,
-  type CultivationActions,
-} from './cultivation-actions.ts'
+import { roleLabel as defaultRoleLabel } from '../../lib/cultivation/cultivation.ts'
+import { CultivationLanguageContext, cultivationCopyFor, useCultivationLanguage } from '../contract/cultivation-actions.ts'
 import { CultivationCompose } from './CultivationCompose.tsx'
 import { useCultivationBoard } from './use-cultivation-board.tsx'
-import type { CultivationReadProblem } from './cultivation-data.ts'
 import { CultivationInbox } from './CultivationInbox.tsx'
-import { roleLabel as defaultRoleLabel } from '../../lib/cultivation/cultivation.ts'
 import { CultivationAdopted, CultivationFeedback, CultivationJournal, CultivationMine } from './CultivationBoardSections.tsx'
-import type { CultivationContextSources } from './cultivation-context-data.ts'
-import type { CultivationContext } from '../../lib/cultivation/cultivation-context.ts'
-import type { ComposeIntentStore, ComposeIntentTarget } from './compose-intent-store.ts'
+import type { CultivationBoardProps } from '../contract/hq-views.ts'
 
-/** 页签体注入面。 */
-
-/** 领域视图 props（三个容器同形喂入；数据加载在各容器）。 */
-export interface CultivationBoardProps {
-  /** 当前会话的公司角色（viewer；null = 未选角色——提示选择，不猜身份）。 */
-  readonly viewerRole: string | null
-  /** 本会话所属工作区名（点名「看的是哪个盘」；缺席 = 不点名）。 */
-  readonly workspaceLabel?: string | null | undefined
-  /** 记录目录读不到时的原因（null/缺席 = 没有失败）。 */
-  readonly recordsProblem?: CultivationReadProblem | null | undefined
-  /** viewer 的显示名（viewerRole 缺席时 null）。 */
-  readonly viewerLabel: string | null
-  /** 五角色 journal 待审行（null = 首读未完成；行内 reach 表达单角色不可达）。 */
-  readonly journalRows: readonly CultivationRow[] | null
-  /** 培养记录（null = 目录不可达或首读未完成——不折成 0 条）。 */
-  readonly records: readonly CultivationRecord[] | null
-  /** 读不动的记录文件名；空 = 全部可读。 */
-  readonly brokenRecords?: readonly string[] | undefined
-  /** 只读了摘要、未读全文的旧记录数。 */
-  readonly unexpandedRecords?: number | undefined
-  /** 本会话赞/踩（null = 事件流不可达——块内降级）。 */
-  readonly feedback: readonly FeedbackItem[] | null
-  /** 赞/踩块的事件流是否可达（注入缺席 = false）。 */
-  readonly feedbackReachable: boolean
-  /** 人侧动作面（缺席 = 只读降级：给命令原文，不给死按钮）。 */
-  readonly actions?: CultivationActions | undefined
-  /** 动作成功后重读数据（容器喂 `refresh`）。 */
-  readonly onRefresh?: (() => void) | undefined
-  /** 背景源（缺席 = 创作表单不显示背景区；旧行为不变）。 */
-  readonly contextSources?: CultivationContextSources | undefined
-  /** 当前会话 id（默认带“本次会话最近一轮”）。 */
-  readonly currentSessionId?: string | undefined
-  /** 当前会话是 teammate 子会话（D2=A：界面明说按 Lead 记账）。 */
-  readonly teammate?: boolean | undefined
-  /** 打开背景原文：容器做可达性预检与导航；失败给可读原因（不出现死按钮）。 */
-  readonly openContext?: (
-    (context: CultivationContext) => Promise<{ readonly ok: true } | { readonly ok: false; readonly problem: string }>
-  ) | undefined
-  /** 角色名表达层取用；缺席 = canonical 英文（测试/旧容器）。 */
-  readonly roleLabel?: (role: string) => string
-  /** 显式界面语言（HQ / 侧栏 / 主视图统一透传，避免遗漏模块语言同步）。 */
-  readonly language?: 'zh' | 'en' | undefined
-  /** 意图消费作用域（HQ 与侧栏页签隔离，BUG-399）。 */
-  readonly intentScope?: ComposeIntentTarget | undefined
-  /** 按插件实例隔离的培养意图仓。 */
-  readonly composeIntentStore?: ComposeIntentStore | undefined
-  /** 首屏默认折叠可达的 journal 素材块（不可达行自动展开不隐瞒，P2.1）。 */
-  readonly defaultCollapseJournal?: boolean | undefined
-  /** HQ 跨角色只读巡检态（隐藏孤立创作标题、本会话赞踩与跨会话误导斜杠回退）。 */
-  readonly readOnlyRole?: boolean | undefined
-}
+export type { CultivationBoardProps }
 
 /** 一条记录的操作行文案（待办给命令、已处理给回执）——**只在没有动作面时**当降级文案用。 */
 /**

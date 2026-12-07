@@ -2,8 +2,8 @@
 
 Status: implemented
 
-> Owns: `packages/company-pack/src/client/data/workspace-text.ts`
-> Pin: `tests/client/data/workspace-text.spec.ts`
+> Owns: `packages/company-pack/src/client/contract/workspace-text.ts`
+> Pin: `tests/client/contract/workspace-text.spec.ts`
 > Supersedes: 无
 
 > （2026-12-05）
@@ -41,7 +41,7 @@ Status: implemented
 
 ## 验证
 
-- 判据矩阵：[workspace-text.spec.ts](../../../tests/client/data/workspace-text.spec.ts)（公司父链保留 / 非公司父链整链排除 / 归档沿父链展开 / cwd 继承与未知工作区 fail-closed）。
+- 判据矩阵：[workspace-text.spec.ts](../../../tests/client/contract/workspace-text.spec.ts)（公司父链保留 / 非公司父链整链排除 / 归档沿父链展开 / cwd 继承与未知工作区 fail-closed）。
 - 三个消费面：[attention-source.spec.ts](../../../tests/client/wiring/attention-source.spec.ts)、[attention-tab.spec.ts](../../../tests/client/tabs/attention-tab.spec.ts)、[company-hq.spec.ts](../../../tests/client/ux/company-hq.spec.ts)（归档子代理与异盘活体条目不可见）。
 - `@` 角色源门控：[register-s2-ux.spec.ts](../../../tests/client/ux/register-s2-ux.spec.ts)；委派身份：[delegation-tree.spec.ts](../../../tests/lib/delegation/delegation-tree.spec.ts)。
 - 真浏览器面：`node checks/lanes/ui-scene.entry.mjs --isolated --expected --audit-layout` 与 `pnpm window` 下的 `cdp-probe.mjs --audit-layout`。

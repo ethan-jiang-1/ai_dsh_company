@@ -2,7 +2,7 @@
  * 会话头部动作：任务板的**入口按钮**（条目 ② S3：点开 = 打开右栏平台页签，anchored 弹窗退役）
  * + 任务板表格视图（页签体共用）。
  */
-import { joinList, listSeparator } from '../ui/list-separator.ts'
+import { joinList, listSeparator } from '../contract/list-separator.ts'
 import { Button, IconChecklistOutlineMedium, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'

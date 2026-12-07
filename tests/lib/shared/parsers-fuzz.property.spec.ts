@@ -14,7 +14,7 @@
  * 6. `pendingAsks` / `pendingApprovals` / `pendingQuestions` / `questionListOf` / `questionsFromPayload`
  */
 import { describe, expect, it } from 'vitest'
-import { parseCatalog } from '../../../packages/company-pack/src/client/data/deliverables-index.ts'
+import { parseCatalog } from '../../../packages/company-pack/src/client/contract/deliverables-index.ts'
 import { parseMotionLedger } from '../../../packages/company-pack/src/lib/accounting/ledger.ts'
 import {
   encodeVerificationHistory,

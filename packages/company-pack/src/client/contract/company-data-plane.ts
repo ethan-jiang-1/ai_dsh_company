@@ -3,15 +3,15 @@
 // 接口只暴露四个闭包；session/remote 的命名空间细节留在实现里。两个注入块拿同一个工厂，
 // 避免「页签看到的 follow 流」与「公司视图看到的 follow 流」各接一次、各自漂。
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
-import { createCompanySessionAdapters } from '../wiring/company-session-adapters.ts'
+import { createCompanySessionAdapters } from './company-session-adapters.ts'
 import {
   makeCultivationActions,
   type CultivationActionsFactory,
   type CultivationLanguage,
-} from '../cultivation/cultivation-actions.ts'
-import type { FollowLike } from '../cultivation/cultivation-context-data.ts'
+} from './cultivation-actions.ts'
+import type { FollowLike } from './cultivation-context-data.ts'
 import { RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
-import { makeCultivationFiles, makeWorkspaceTextReader, type CultivationFiles } from '../cultivation/cultivation-data.ts'
+import { makeCultivationFiles, makeWorkspaceTextReader, type CultivationFiles } from './cultivation-data.ts'
 
 type CompanyRemote = Parameters<typeof makeCultivationFiles>[0]
 type SessionRemote = Parameters<typeof createCompanySessionAdapters>[1]

@@ -4,8 +4,8 @@
  * 2) 培养工坊使用 DSH 官方内嵌会话（`SessionProvider` + `renderFactorySlot('conversation.content', { variant: 'embedded' })`），
  *    彻底淘汰手写聊天气泡、`<textarea>` 与全局输入框 CSS 隐藏 hack。
  */
-import '../data/session-source.ts'
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import '../contract/session-source.ts'
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react'
 import { createSnapshotStore, type ObservableSnapshot, type SnapshotStore } from '@deepseek-ai/dsh-client-store'
 import { Button, Input, Modal, Pill, SegmentedControl, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
 import type {
@@ -49,22 +49,21 @@ import {
   type HistoryTarget,
   type PendingAcrossSessions,
   type SessionPageFace,
-} from '../presence/attention-history.ts'
+} from '../contract/attention-history.ts'
 import {
   clearHiddenWorkshopSidebarRows,
   isWorkshopSessionTitle,
   registerEmbeddedWorkshopSession,
   syncHiddenWorkshopSidebarRows,
-} from './workshop-sessions.ts'
-import { CultivationBoard } from '../cultivation/CultivationBoard.tsx'
+} from '../contract/workshop-sessions.ts'
 import {
   revokeLine,
   verifyLine,
   type CultivationActionsFactory,
-} from '../cultivation/cultivation-actions.ts'
+} from '../contract/cultivation-actions.ts'
 import type { CompanyToastSource } from './company-toast.tsx'
 import type { InlineCoachingRequest } from './inline-coaching-overlay.tsx'
-import type { CultivationContextSources } from '../cultivation/cultivation-context-data.ts'
+import type { CultivationContextSources } from '../contract/cultivation-context-data.ts'
 import {
   useCultivationFeedback,
   useCultivationPanelData,
@@ -73,21 +72,24 @@ import {
   type CultivationFiles,
   type CultivationFollowEvents,
   type WorkspaceTextRead,
-} from '../cultivation/cultivation-data.ts'
-import { POLICY_LINES_READ_LIMIT } from '../data/read-limits.ts'
-import { collectNonCompanySessionIds, deriveCompanySessionStage, expandArchivedSessionIds, filterLivePendingByWorkspace, isNonCompanyPreset, isSubagentEntry, mergeSessionProjectionValues, readCompanyPulse, resolveRootSessionId, sessionCwdOf, useArchivedSessionSet, type ProjectionBag } from '../data/workspace-text.ts'
+} from '../contract/cultivation-data.ts'
+import { POLICY_LINES_READ_LIMIT } from '../contract/read-limits.ts'
+import { collectNonCompanySessionIds, deriveCompanySessionStage, expandArchivedSessionIds, filterLivePendingByWorkspace, isNonCompanyPreset, isSubagentEntry, mergeSessionProjectionValues, readCompanyPulse, resolveRootSessionId, sessionCwdOf, useArchivedSessionSet, type ProjectionBag } from '../contract/workspace-text.ts'
 import type { CompanyT } from '../locales.ts'
 import { roleText } from '../roles.ts'
-import type { StrategyPanelProps } from '../startup/StrategyPanel.tsx'
-import { formatStartupOptionLabel, StrategyPanel, type SaveResult } from '../startup/StrategyPanel.tsx'
-import type { StartupStore } from '../startup/startup-store.ts'
-import type { ComposeIntentStore } from '../cultivation/compose-intent-store.ts'
-import type { DeliverablesFocusStore } from '../tabs/deliverables-focus-store.ts'
-import { DeliverablesTab, type DeliverablesTabProps } from '../tabs/DeliverablesTab.tsx'
-import { SegmentedTabPanels } from '../tabs/company-hub-tabs.tsx'
-import { LedgerTab, type LedgerTabProps } from '../tabs/LedgerTab.tsx'
-import { ATTENTION_KEYS, formatAttentionWhat } from '../tabs/AttentionTab.tsx'
-import { ROLE_MARK, RolePillContent, readPresetFromSnapshot } from '../ui/RoleBadge.tsx'
+import { formatStartupOptionLabel, type SaveResult, type StrategyPanelProps } from '../contract/startup-types.ts'
+import type { StartupStore } from '../contract/startup-store.ts'
+import type { ComposeIntentStore } from '../contract/compose-intent-store.ts'
+import type { DeliverablesFocusStore } from '../contract/deliverables-focus-store.ts'
+import type {
+  CultivationBoardProps,
+  DeliverablesTabProps,
+  HqDomainViews,
+  LedgerTabProps,
+} from '../contract/hq-views.ts'
+import { SegmentedTabPanels } from '../contract/SegmentedTabPanels.tsx'
+import { ATTENTION_KEYS, formatAttentionWhat } from '../contract/attention-format.ts'
+import { ROLE_MARK, RolePillContent, readPresetFromSnapshot } from '../contract/RoleBadge.tsx'
 
 export const COMPANY_HQ_PANEL_ID = 'dsh-company-pack/hq' as MainPanelId
 export const COMPANY_HQ_CULTIVATION_SLOT = 'company.hq.cultivation.conversation' as const
@@ -226,6 +228,7 @@ export interface CompanyHqInjected {
   readonly resetStartup: (sessionId: SessionId) => Promise<SaveResult>
   readonly composeIntentStore?: ComposeIntentStore | undefined
   readonly deliverablesFocusStore?: DeliverablesFocusStore | undefined
+  readonly views: HqDomainViews
 }
 
 export type CompanyHqPageProps =
@@ -405,6 +408,7 @@ function scrollSectionIntoView(el: { scrollIntoView?: (arg?: ScrollIntoViewOptio
 }
 
 function HqCultivationWorkshop({
+  CultivationBoard,
   mainSessionId,
   cwd,
   viewerRole,
@@ -429,6 +433,7 @@ function HqCultivationWorkshop({
   composeIntentStore,
   t,
 }: {
+  readonly CultivationBoard: ComponentType<CultivationBoardProps>
   readonly mainSessionId: SessionId | undefined
   readonly cwd: string | undefined
   readonly viewerRole: string | null
@@ -884,6 +889,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     deliverablesFocusStore,
     renderSlot,
     SessionProvider,
+    views: { CultivationBoard, DeliverablesTab, LedgerTab, StrategyPanel },
   } = props
 
   const useCultivationRole = resolveOptionalHook(props.useCultivationRole, noopUseCultivationRole)
@@ -2000,6 +2006,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                 render: () => (
                   <div data-hq-space="bench">
                     <HqCultivationWorkshop
+                      CultivationBoard={CultivationBoard}
                       mainSessionId={primarySession?.id}
                       cwd={primarySession?.cwd}
                       viewerRole={viewerRole}

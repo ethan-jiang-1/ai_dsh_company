@@ -2,7 +2,7 @@
 
 Status: implemented
 
-> Owns: `packages/company-pack/src/client/data/scoped-store.ts`
+> Owns: `packages/company-pack/src/client/contract/scoped-store.ts`
 > Pin: `tests/host/contract/host-world-matrix.spec.ts`
 > Supersedes: 无
 
@@ -23,8 +23,8 @@ Status: implemented
    - 新增 [host-world-matrix.spec.ts](../../../tests/host/contract/host-world-matrix.spec.ts)（`shape: generator`，零 `as never`/`as unknown as`/`as any`，已接入 `tsconfig.test-vendor-bridge.json` 与 [generative.e2e.mjs](../../../checks/lanes/generative.e2e.mjs)），在真实 Cordis + 真实 `SystemPrompt`/`ToolRuntime`/`CommandRuntime`/`SessionStore`/`SessionProjectionRegistry` + 隔离临时双公司盘上一次性验证 D1–D6 六大维度；首跑即抓出并根治 [compliance-guards.ts](../../../packages/company-pack/src/host/delegation/compliance-guards.ts) 未校验 `isCompanyScopedPreset` 误拦 `standard` 会话写盘的真实生产缺陷；
    - 升级 [company-panel-contract-generator.spec.ts](../../../tests/client/company-panel-contract-generator.spec.ts) 纳入多维世界种子，动态遍历发现的全部公司会话 Chrome 槽与核心面板，验证 `standard` 零公司元素泄漏、双工作区 `ws-alpha`/`ws-beta` 切换零残留、子代理（`cwd: undefined` + `parentId`）待办不黑屏及归档会话过滤。
 2. **客户端单一作用域与槽位包装缝 + 平台红区登记（Slice 3B）**：
-   - 新增 [scoped-store.ts](../../../packages/company-pack/src/client/data/scoped-store.ts)（`createScopedStore` 按 `(workspaceRoot, sessionId)` 分桶）并在 [startup-store.ts](../../../packages/company-pack/src/client/startup/startup-store.ts) 与 [company-identity.ts](../../../packages/company-pack/src/client/data/company-identity.ts) 复用；
-   - 新增 [company-slot-register.ts](../../../packages/company-pack/src/client/wiring/company-slot-register.ts)（`registerCompanySlot` 强制 `locale: COMPANY_NS` 且经 `InjectWithoutStaticT` 在编译期拒绝 `inject()` 返回静态 `t`，`withCompanySessionGuard` 统一屏蔽 `standard` 非公司会话与 HQ 内嵌培养工坊），接入 [company-tab-registration.ts](../../../packages/company-pack/src/client/tabs/company-tab-registration.ts) 与 [CommandScopeHint.tsx](../../../packages/company-pack/src/client/startup/CommandScopeHint.tsx)；
+   - 新增 [scoped-store.ts](../../../packages/company-pack/src/client/contract/scoped-store.ts)（`createScopedStore` 按 `(workspaceRoot, sessionId)` 分桶）并在 [startup-store.ts](../../../packages/company-pack/src/client/contract/startup-store.ts) 与 [company-identity.ts](../../../packages/company-pack/src/client/contract/company-identity.ts) 复用；
+   - 新增 [company-slot-register.ts](../../../packages/company-pack/src/client/contract/company-slot-register.ts)（`registerCompanySlot` 强制 `locale: COMPANY_NS` 且经 `InjectWithoutStaticT` 在编译期拒绝 `inject()` 返回静态 `t`，`withCompanySessionGuard` 统一屏蔽 `standard` 非公司会话与 HQ 内嵌培养工坊），接入 [company-tab-registration.ts](../../../packages/company-pack/src/client/tabs/company-tab-registration.ts) 与 [CommandScopeHint.tsx](../../../packages/company-pack/src/client/startup/CommandScopeHint.tsx)；
    - 在 [client-ui.md](../../../docs/contracts/client-ui.md) 显式登记现存平台红区外挂（`workshop-sessions.ts`、`DreamTeamHeroMark`）及其上游 DSH 退役条件。
 3. **诚实北极星度量与双引擎工程纪律（Slice 3C）**：
    - 升级 [escape-ledger.mjs](../../../tools/lib/repo/escape-ledger.mjs) 与 [escape-rate-audit.mjs](../../../checks/audit/escape-rate-audit.mjs)，在保持原有逃逸率与 13 失败类字段兼容的基础上，新增窗口高频跨波次复发热点链（`recurrenceHotspots`，`>= 3` 张卡/模块，目标 = 0）与 `static-audit-baselines.json` 源码/测试类型逃逸存量快照（`typeEscapeInventory`）；
@@ -45,5 +45,5 @@ Status: implemented
 ## 验证
 
 - Host 与 Client 六维正交世界矩阵：[host-world-matrix.spec.ts](../../../tests/host/contract/host-world-matrix.spec.ts)（临时放行 `standard` 注入、`cd` 越界或去掉大小写归一均必红）与 [company-panel-contract-generator.spec.ts](../../../tests/client/company-panel-contract-generator.spec.ts)。
-- 客户端单一作用域缝与槽位包装：[scoped-store.spec.ts](../../../tests/client/data/scoped-store.spec.ts) 与 [company-slot-register.spec.ts](../../../tests/client/wiring/company-slot-register.spec.ts)（含 `InjectWithoutStaticT` `@ts-expect-error` 编译期反证与 `standard` 隔离守卫）。
+- 客户端单一作用域缝与槽位包装：[scoped-store.spec.ts](../../../tests/client/contract/scoped-store.spec.ts) 与 [company-slot-register.spec.ts](../../../tests/client/wiring/company-slot-register.spec.ts)（含 `InjectWithoutStaticT` `@ts-expect-error` 编译期反证与 `standard` 隔离守卫）。
 - 北极星度量与文档预算：`node checks/audit/escape-rate-audit.mjs --self-test`、[escape-ledger.spec.ts](../../../tests/tools/escape-ledger.spec.ts)、[audit-scripts.test.mjs](../../../tests/checks/audit-scripts.test.ts) 及 `pnpm verify`。

@@ -12,8 +12,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import { RemoteError, TestRemote } from '@deepseek-ai/dsh-client-test-runtime'
-import { makeContextWiring } from '../../../packages/company-pack/src/client/wiring/context-wiring.ts'
-import { openOnSessionSurface, trackReturnToMain } from '../../../packages/company-pack/src/client/wiring/sidebar-right-guard.ts'
+import { makeContextWiring } from '../../../packages/company-pack/src/client/contract/context-wiring.ts'
+import { openOnSessionSurface, trackReturnToMain } from '../../../packages/company-pack/src/client/contract/sidebar-right-guard.ts'
 import { sessionFileAddress } from '../../../packages/company-pack/src/lib/deliverables/deliverables-address.ts'
 
 function makeScoped(over: Record<string, unknown> = {}) {

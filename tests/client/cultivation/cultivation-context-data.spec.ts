@@ -3,7 +3,7 @@
  * 候选会话的角色标签（根 = agentPreset，成员 = parent 的 agentTeam，不 follow Lead）、
  * 成品目录复用、预览读只取第一帧即 return（不拉第二帧 = 不触发 cold promote）。
  */
-import type { WorkspaceTextRead } from '../../../packages/company-pack/src/client/cultivation/cultivation-data.ts'
+import type { WorkspaceTextRead } from '../../../packages/company-pack/src/client/contract/cultivation-data.ts'
 import { describe, expect, it } from 'vitest'
 import {
   contextSessionLabel,
@@ -13,7 +13,7 @@ import {
   readSessionPreview,
   type ContextSessionRowLike,
   type FollowLike,
-} from '../../../packages/company-pack/src/client/cultivation/cultivation-context-data.ts'
+} from '../../../packages/company-pack/src/client/contract/cultivation-context-data.ts'
 
 const row = (over: Partial<ContextSessionRowLike>): ContextSessionRowLike => ({
   sessionId: 'session-1',

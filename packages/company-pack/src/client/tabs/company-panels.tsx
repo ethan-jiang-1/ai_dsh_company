@@ -4,8 +4,8 @@
  * 视觉纪律：颜色一律 `--dsw-*` 令牌；状态用官方 `StateDot`/`Tag`（platform module，零体积）；
  * DAG 是自绘 SVG（平台无 mermaid / 图表渲染器，研究 §1.5）。
  */
-import { clauseSeparator, joinList, listSeparator } from '../ui/list-separator.ts'
-import { MAX_ACTIVITY } from '../data/use-company-data.ts'
+import { clauseSeparator, joinList, listSeparator } from '../contract/list-separator.ts'
+import { MAX_ACTIVITY } from '../contract/use-company-data.ts'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Button, StateDot, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { BoardCard, BoardColumn, TaskRow } from '../../lib/presence/board.ts'

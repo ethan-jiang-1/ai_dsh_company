@@ -14,7 +14,7 @@ import {
   readSessionEvents,
   subagentHistoryTargets,
   type SessionPageFace,
-} from '../../../packages/company-pack/src/client/presence/attention-history.ts'
+} from '../../../packages/company-pack/src/client/contract/attention-history.ts'
 
 const asked = (id: string) => ({ type: 'approval/asked', time: 100, data: { id, toolName: 'request_signoff', reason: '双签' } })
 const decided = (id: string) => ({ type: 'approval/decided', time: 200, data: { id, outcome: 'rejected' } })
@@ -37,7 +37,7 @@ function face(options: {
   }) as unknown as SessionPageFace
 }
 
-// 负例留证 2026-11-21：把探游标那一步改成固定失败后 `vitest run tests/client/presence/attention-history.spec.ts` 4 failed / 1 passed（重建不出任何挂起项）；
+// 负例留证 2026-11-21：把探游标那一步改成固定失败后 `vitest run tests/client/contract/attention-history.spec.ts` 4 failed / 1 passed（重建不出任何挂起项）；
 // 还原后 5/5 绿。BUG-292
 describe('跨会话挂起审批重建（BUG-292）', () => {
   it('探游标：成功时取末条 seq，据此取一页', async () => {
@@ -91,7 +91,7 @@ describe('跨会话挂起审批重建（BUG-292）', () => {
 
 // 边界必须可见：`[]` 分不清「没有挂起」与「读不到 / 窗口外」。
 // 结果态把三件事一起带回来：扫到几个、失败几个、有没有会话被窗口截断。
-// 负例留证 2026-11-22：把 window 强制为 'none' 后 `vitest run tests/client/presence/attention-history.spec.ts
+// 负例留证 2026-11-22：把 window 强制为 'none' 后 `vitest run tests/client/contract/attention-history.spec.ts
 // tests/client/tabs/attention-tab.spec.ts` 2 failed（窗口提示与全失败错误行）；还原后 18/18 绿。BUG-304/305
 describe('跨会话重建的边界（BUG-304）', () => {
   // 恰好一页 ≠ 还有更早。判据只看 vendor 的 hasMore。
@@ -128,7 +128,7 @@ describe('跨会话重建的边界（BUG-304）', () => {
 
 // fail-closed（BUG-323）：当前会话 cwd 未解析时**一个都不扫**——过去把「未知」当「都匹配」，
 // 别的 workspace 的挂起审批会出现在本工作区的待办里（越界）。同时带回候选边界（BUG-318）。
-// 负例留证 2026-11-22：把过滤改回 fail-open（cwd 未知 ⇒ 都匹配）后 `vitest run tests/client/presence/attention-history.spec.ts
+// 负例留证 2026-11-22：把过滤改回 fail-open（cwd 未知 ⇒ 都匹配）后 `vitest run tests/client/contract/attention-history.spec.ts
 // tests/client/tabs/attention-tab.spec.ts` 3 failed（越界）。BUG-323
 describe('historyCandidates：fail-closed 与候选边界（BUG-323/318）', () => {
   const sessions = {
@@ -347,7 +347,7 @@ describe('cursorFromError：错误对象没有 message 时按「探不到游标�
       childSessionId: 'child-b',
       mode: 'continuable',
     })
-    const { resolveAttentionOpenTarget } = await import('../../../packages/company-pack/src/client/presence/attention-history.ts')
+    const { resolveAttentionOpenTarget } = await import('../../../packages/company-pack/src/client/contract/attention-history.ts')
     expect(resolveAttentionOpenTarget(rebuilt.items[0]!, {})).toEqual({
       parentSessionId: 'lead-b',
       childSessionId: 'child-b',
@@ -358,7 +358,7 @@ describe('cursorFromError：错误对象没有 message 时按「探不到游标�
   // 负例留证 2026-12-07：BUG-621 —— resolveAttentionOpenTarget 仅看 direct.parentId 而不区分普通分叉与真子代理 ⇒ 点击普通分叉待办构造出 SubagentAddress 触发
   // subagent/unauthorized 红；过滤后返回普通根会话 SessionId 即绿。BUG-621
   it('BUG-621：普通分叉（origin!==subagent 且不在 subagentCatalog）按普通根会话跳转，不包成 SubagentAddress', async () => {
-    const { resolveAttentionOpenTarget } = await import('../../../packages/company-pack/src/client/presence/attention-history.ts')
+    const { resolveAttentionOpenTarget } = await import('../../../packages/company-pack/src/client/contract/attention-history.ts')
     const forkUndefined = resolveAttentionOpenTarget(
       { jumpTo: 'fork-old' },
       {

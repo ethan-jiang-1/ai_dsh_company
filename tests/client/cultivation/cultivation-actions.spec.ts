@@ -7,7 +7,7 @@
  * 红证（先红后绿）：本 spec 在模块存在前 import 即红（见毕业 Note 的验证节）。
  */
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import { cultivationCopyFor, cultivationTimeLabel } from '../../../packages/company-pack/src/client/cultivation/cultivation-actions.ts'
+import { cultivationCopyFor, cultivationTimeLabel } from '../../../packages/company-pack/src/client/contract/cultivation-actions.ts'
 import { describe, expect, it } from 'vitest'
 import {
   adoptLine,
@@ -20,7 +20,7 @@ import {
   suggestLine,
   verifyLine,
   type CommandsRemoteFace,
-} from '../../../packages/company-pack/src/client/cultivation/cultivation-actions.ts'
+} from '../../../packages/company-pack/src/client/contract/cultivation-actions.ts'
 import { WORK_TEXT_LIMIT } from '../../../packages/company-pack/src/lib/cultivation/cultivation.ts'
 
 const CULTIVATION_COPY = cultivationCopyFor('zh')

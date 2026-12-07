@@ -19,7 +19,7 @@ import {
   type AttentionEventLike,
   type LivePending,
 } from '../../../packages/company-pack/src/lib/presence/attention.ts'
-import { createAttentionRegistry } from '../../../packages/company-pack/src/client/wiring/attention-registry.ts'
+import { createAttentionRegistry } from '../../../packages/company-pack/src/client/contract/attention-registry.ts'
 import { formatAttentionWhat } from '../../../packages/company-pack/src/client/tabs/AttentionTab.tsx'
 import { en, zh, type CompanyT } from '../../../packages/company-pack/src/client/locales.ts'
 

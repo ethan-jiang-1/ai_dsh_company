@@ -2,7 +2,7 @@
  * 培养面板 · “需要我处理”块（2026-10-28 R4-E4 自 CultivationBoard 抽出）。
  * 只读 board 状态；控件/文案/错误原话与拆前逐字一致。
  */
-import { joinList } from '../ui/list-separator.ts'
+import { joinList } from '../contract/list-separator.ts'
 import { Button, PathLabel, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
 import { isInSessionSource, roleLabel as defaultRoleLabel, type CultivationRecord } from '../../lib/cultivation/cultivation.ts'
 import {
@@ -13,7 +13,7 @@ import {
   resolveDraftProblem,
   useCultivationLanguage,
   type CultivationCopyTable,
-} from './cultivation-actions.ts'
+} from '../contract/cultivation-actions.ts'
 import { BODY_PREVIEW_LINES, type CultivationBoardState } from './use-cultivation-board.tsx'
 
 function recordKindLabel(

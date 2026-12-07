@@ -5,15 +5,15 @@
  * 三条分支（会话在/不在、subagent parent、文件 stat 失败/抛错），不再靠 whole-client 间接覆盖。
  * 证明边界：不证 slot 注册与 remote 真装配（→ company-client-composition / ui-scene）。
  */
-import type { WorkspaceTextRead } from '../cultivation/cultivation-data.ts'
+import type { WorkspaceTextRead } from './cultivation-data.ts'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import {
   contextRowsFromStore,
   makeCultivationContextSources,
   type CultivationContextSources,
   type FollowLike,
-} from '../cultivation/cultivation-context-data.ts'
-import { cultivationCopyFor, type CultivationLanguage } from '../cultivation/cultivation-actions.ts'
+} from './cultivation-context-data.ts'
+import { cultivationCopyFor, type CultivationLanguage } from './cultivation-actions.ts'
 import type { CultivationContext } from '../../lib/cultivation/cultivation-context.ts'
 import { sessionFileAddress } from '../../lib/deliverables/deliverables-address.ts'
 import { openOnSessionSurface, type MountedSurfaceSnapshot } from './sidebar-right-guard.ts'

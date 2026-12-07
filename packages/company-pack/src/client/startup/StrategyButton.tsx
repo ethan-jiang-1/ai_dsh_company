@@ -10,11 +10,11 @@ import type { InjectFace, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 import { overriddenEntries, startupRows } from '../../lib/startup/startup-settings.ts'
 import { isRoleId } from '../../lib/shared/role-copy.ts'
-import { deriveCompanySessionStage, mergeSessionProjectionValues, type ProjectionBag } from '../data/workspace-text.ts'
+import { deriveCompanySessionStage, mergeSessionProjectionValues, type ProjectionBag } from '../contract/workspace-text.ts'
 import type { CompanyKey, CompanyT } from '../locales.ts'
-import { useIsEmbeddedWorkshop } from '../ux/workshop-sessions.ts'
+import { useIsEmbeddedWorkshop } from '../contract/workshop-sessions.ts'
 import { formatStartupOptionLabel, useStartupFace } from './StrategyPanel.tsx'
-import type { StartupStore } from './startup-store.ts'
+import type { StartupStore } from '../contract/startup-store.ts'
 
 /** 注入面：会话 id + 共享仓 + 读盘闭包（`t` 由 `locale: COMPANY_NS` 响应式注入，禁静态覆盖）。 */
 export interface StrategyButtonFace {

@@ -18,16 +18,16 @@ import type { CultivationContext } from '../../lib/cultivation/cultivation-conte
 import type { CompanyT } from '../locales.ts'
 import { roleText } from '../roles.ts'
 import { CultivationBoard } from './CultivationBoard.tsx'
-import type { CultivationActionsFactory } from './cultivation-actions.ts'
-import type { CultivationContextCallbacks } from './cultivation-context-data.ts'
+import type { CultivationActionsFactory } from '../contract/cultivation-actions.ts'
+import type { CultivationContextCallbacks } from '../contract/cultivation-context-data.ts'
 import {
   useCultivationFeedback,
   useCultivationPanelData,
   workspaceLabelOf,
   type CultivationFiles,
   type CultivationFollowEvents,
-} from './cultivation-data.ts'
-import { readPresetFromSnapshot, type RoleBadgeInjected, type RoleBadgeSourceFace } from '../ui/RoleBadge.tsx'
+} from '../contract/cultivation-data.ts'
+import { readPresetFromSnapshot, type RoleBadgeInjected, type RoleBadgeSourceFace } from '../contract/RoleBadge.tsx'
 
 /** 培养主视图注入面：与侧栏 CultivationTab 共用同一数据平面/动作面。 */
 export interface CultivationViewInjected extends CultivationContextCallbacks {

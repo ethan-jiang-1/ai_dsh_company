@@ -43,6 +43,7 @@ import * as gateWiring from '../../checks/gates/gate-wiring.mjs'
 import * as distFreshness from '../../checks/gates/dist-freshness.mjs'
 import * as gitignoreShape from '../../checks/gates/gitignore-shape.mjs'
 import * as vendorPin from '../../checks/gates/vendor-pin.mjs'
+import * as srcLayering from '../../checks/gates/src-layering.mjs'
 import { verifyPreflightProblems } from '../../checks/run-gates.mjs'
 import { sourceFingerprint } from '../../tools/lib/core/pack-source.mjs'
 import { mutateFile } from '../support/mutation.ts'
@@ -862,4 +863,32 @@ test('vendor-charter 与 .githooks/pre-commit 真 git 子模块拦截闭环', ()
     { cwd: ROOT, encoding: 'utf8', timeout: 10_000 },
   )
   assert.ok(alphaSync.status !== 0 && alphaSync.stderr.includes('升 pin 渠道只认 RC 或正式版'))
+})
+
+test('src-layering：client 跨域边与文件级循环依赖永久判红', () => {
+  const crossRoot = mkdtempSync(join(tmpdir(), 'gates-src-layering-cross-'))
+  try {
+    mkdirSync(join(crossRoot, 'packages/company-pack/src/client/ux'), { recursive: true })
+    mkdirSync(join(crossRoot, 'packages/company-pack/src/client/tabs'), { recursive: true })
+    writeFileSync(join(crossRoot, 'packages/company-pack/src/client/tabs/leaf.ts'), 'export const leaf = 1\n')
+    writeFileSync(
+      join(crossRoot, 'packages/company-pack/src/client/ux/entry.ts'),
+      "import { leaf } from '../tabs/leaf.ts'\nexport const x = leaf\n",
+    )
+    assertFail('src-layering：跨域边 → 红', run(srcLayering, crossRoot), '跨引兄弟域')
+  } finally { rmSync(crossRoot, { recursive: true, force: true }) }
+
+  const cycleRoot = mkdtempSync(join(tmpdir(), 'gates-src-layering-cycle-'))
+  try {
+    mkdirSync(join(cycleRoot, 'packages/company-pack/src/client/tabs'), { recursive: true })
+    writeFileSync(
+      join(cycleRoot, 'packages/company-pack/src/client/tabs/a.ts'),
+      "import { b } from './b.ts'\nexport const a = () => b\n",
+    )
+    writeFileSync(
+      join(cycleRoot, 'packages/company-pack/src/client/tabs/b.ts'),
+      "import { a } from './a.ts'\nexport const b = a\n",
+    )
+    assertFail('src-layering：同域循环 → 红', run(srcLayering, cycleRoot), 'client 循环依赖')
+  } finally { rmSync(cycleRoot, { recursive: true, force: true }) }
 })

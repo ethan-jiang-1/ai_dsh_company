@@ -7,9 +7,9 @@
  */
 // 负例留证 2026-12-05：若 `scoped-store.ts` 去掉按 `(workspaceRoot, sessionId)` 分桶而退回单一全局槽 ⇒ ws-alpha 写入立即泄漏到 ws-beta，本用例必红；恢复分桶后全绿。BUG-451
 import { describe, expect, it, vi } from 'vitest'
-import { createScopedStore, scopeKeyOf } from '../../../packages/company-pack/src/client/data/scoped-store.ts'
-import { createCompanyIdentityStore, FALLBACK_IDENTITY } from '../../../packages/company-pack/src/client/data/company-identity.ts'
-import { createStartupStore } from '../../../packages/company-pack/src/client/startup/startup-store.ts'
+import { createScopedStore, scopeKeyOf } from '../../../packages/company-pack/src/client/contract/scoped-store.ts'
+import { createCompanyIdentityStore, FALLBACK_IDENTITY } from '../../../packages/company-pack/src/client/contract/company-identity.ts'
+import { createStartupStore } from '../../../packages/company-pack/src/client/contract/startup-store.ts'
 import { EMPTY_STARTUP_OPTIONS, EMPTY_STARTUP_SETTINGS } from '../../../packages/company-pack/src/lib/startup/startup-settings.ts'
 import { asSessionId } from '../../support/dsh-contract-fixtures.ts'
 

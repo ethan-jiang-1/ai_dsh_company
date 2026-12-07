@@ -7,8 +7,8 @@ import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type {} from '@deepseek-ai/dsh-client-ui-chat/client'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
 import { COMPANY_NS } from '../locales.ts'
-import type { HubSubViewStore } from '../tabs/hub-subview-store.ts'
-import { openOnSessionSurface, trackReturnToMain } from '../wiring/sidebar-right-guard.ts'
+import type { HubSubViewStore } from '../contract/hub-subview-store.ts'
+import { openOnSessionSurface, trackReturnToMain } from '../contract/sidebar-right-guard.ts'
 import {
   COMPANY_TURN_TAIL_ID,
   CompanyTurnTailCard,

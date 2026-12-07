@@ -11,7 +11,7 @@
  * 事件归属 owner ctx，`scopeOf` 解出发起会话（同款 ui-approval 手法）。
  */
 import type { Context } from '@deepseek-ai/cordis'
-import type { AttentionRegistry } from './attention-registry.ts'
+import type { AttentionRegistry } from '../contract/attention-registry.ts'
 import { approvalFromPayload, buildApprovalCopy, buildQuestionCopy, questionsFromPayload } from '../../lib/presence/attention.ts'
 
 /** 远端事件面（只用到 $on；handler 的 this = 事件归属 owner）。 */

@@ -8,7 +8,7 @@
  * keyless 判据 = `tests/client/cultivation/cultivation-board.spec.ts`（纯渲染）+ `tests/host/cultivation/`
  * （读模型）。
  */
-import { RECORD_READ_LIMIT } from '../data/read-limits.ts'
+import { RECORD_READ_LIMIT } from './read-limits.ts'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { CULTIVATION_CHANGED_EVENT } from './cultivation-actions.ts'

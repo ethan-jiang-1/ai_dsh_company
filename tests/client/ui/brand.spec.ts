@@ -12,7 +12,7 @@ import {
   FALLBACK_IDENTITY,
   parseCompanyIdentity,
   type CompanyIdentityStore,
-} from '../../../packages/company-pack/src/client/data/company-identity.ts'
+} from '../../../packages/company-pack/src/client/contract/company-identity.ts'
 import { DreamTeamBrandName, DreamTeamHeroMark, DreamTeamSidebarMark } from '../../../packages/company-pack/src/client/ui/Brand.tsx'
 import { en, zh, type CompanyT } from '../../../packages/company-pack/src/client/locales.ts'
 import { listCompanyFixtureIds, loadCompanyFixture } from '../../support/company-fixture.ts'

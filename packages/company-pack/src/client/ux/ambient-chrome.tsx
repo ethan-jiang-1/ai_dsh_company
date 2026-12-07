@@ -20,10 +20,10 @@ import {
   mergeSessionProjectionValues,
   type ProjectionBag,
   type SessionProjectionSnapshotLike,
-} from '../data/workspace-text.ts'
+} from '../contract/workspace-text.ts'
 import type { COMPANY_NS } from '../locales.ts'
 import { roleText } from '../roles.ts'
-import { useIsEmbeddedWorkshop } from './workshop-sessions.ts'
+import { useIsEmbeddedWorkshop } from '../contract/workshop-sessions.ts'
 
 export interface AttentionObservableInjected {
   readonly hooks: { readonly attentionItems: ObservableSnapshot<readonly Pick<AttentionItem, 'kind'>[]> }

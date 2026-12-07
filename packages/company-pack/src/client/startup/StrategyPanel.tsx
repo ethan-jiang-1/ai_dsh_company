@@ -10,47 +10,22 @@
 import { useCallback, useEffect, useId, useRef, useState, type MutableRefObject, type ReactNode } from 'react'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { Button, Input, Menu, type MenuEntry } from '@deepseek-ai/dsh-client-ui-primitives'
-import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
-import type { TabId } from '@deepseek-ai/dsh-client-ui-dockkit'
 import { startupRows, type StartupField, type StartupRow, type WikiCheck } from '../../lib/startup/startup-settings.ts'
 import type { CompanyKey, CompanyT } from '../locales.ts'
-import type { FloatRectLike } from '../ui/float-geometry.ts'
-import { PanelFrame } from '../tabs/company-tabs.tsx'
-import type { StartupFace, StartupStore } from './startup-store.ts'
+import { PanelFrame } from '../contract/PanelFrame.tsx'
+import {
+  formatStartupOptionLabel,
+  type SaveResult,
+  type StrategyPanelInjected,
+  type StrategyPanelProps,
+} from '../contract/startup-types.ts'
+import type { StartupFace, StartupStore } from '../contract/startup-store.ts'
 
-/** 保存结果（host 回执原样带回）。 */
-export type SaveResult = { readonly ok: true } | { readonly ok: false; readonly message: string }
-
-/** 页签体注入面。 */
-export interface StrategyPanelInjected {
-  readonly store: StartupStore
-  readonly load: (sessionId: SessionId, signal: AbortSignal) => Promise<void>
-  readonly save: (sessionId: SessionId, field: StartupField, value: string | null) => Promise<SaveResult>
-  readonly reset: (sessionId: SessionId) => Promise<SaveResult>
-  readonly floatTab?: ((tabId: TabId, rect?: FloatRectLike) => void) | undefined
-  readonly unfloatTab?: ((paneId: string) => void) | undefined
-  readonly t: CompanyT
-}
-
-/** 页签体 props = 槽运行时 + 注入面。 */
-export type StrategyPanelProps = PropsRuntime<'sidebar.right.pane.tab'> & StrategyPanelInjected & {
-  readonly compact?: boolean | undefined
-}
-
-/** 已知启动策略枚举 → 双语人话文案 key（未知未来 id 自动原样回退，不破坏换产品类型扩展性）。 */
-const STARTUP_OPTION_LABELS: Readonly<Record<string, CompanyKey>> = {
-  productized: 'strategy.option.productized',
-  'business-software': 'strategy.option.businessSoftware',
-  'hardware-software': 'strategy.option.hardwareSoftware',
-  'project-services': 'strategy.option.projectServices',
-  'managed-service': 'strategy.option.managedService',
-}
-
-/** 将 `productType` / `deliveryMode` 真实枚举 id 译为中英文人话；未知新 id 原样回退。 */
-export function formatStartupOptionLabel(value: string, t: CompanyT): string {
-  if (!Object.hasOwn(STARTUP_OPTION_LABELS, value)) return value
-  const key = STARTUP_OPTION_LABELS[value]
-  return key === undefined ? value : t(key)
+export {
+  formatStartupOptionLabel,
+  type SaveResult,
+  type StrategyPanelInjected,
+  type StrategyPanelProps,
 }
 
 /** 字段 → 文案 key。 */

@@ -28,11 +28,11 @@ import {
   type ActionOutcome,
   type CultivationActions,
   type DraftProblem,
-} from './cultivation-actions.ts'
-import type { ComposeIntentStore, ComposeIntentTarget } from './compose-intent-store.ts'
-import { extractDeliverableRelativePath, extractDeliverableTarget } from '../tabs/deliverables-focus-store.ts'
+} from '../contract/cultivation-actions.ts'
+import type { ComposeIntentStore, ComposeIntentTarget } from '../contract/compose-intent-store.ts'
+import { extractDeliverableRelativePath, extractDeliverableTarget } from '../contract/deliverables-focus-store.ts'
 import { CultivationContextPicker, type ContextPickerPick } from './CultivationContextPicker.tsx'
-import type { ContextDeliverableRow, ContextSessionRow, CultivationContextSources } from './cultivation-context-data.ts'
+import type { ContextDeliverableRow, ContextSessionRow, CultivationContextSources } from '../contract/cultivation-context-data.ts'
 
 /** 已选背景的展示卡（ref 是命令载荷；其余字段只用于显示）。 */
 export interface ComposeContextCard {

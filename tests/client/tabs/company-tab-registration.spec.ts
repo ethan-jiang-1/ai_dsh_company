@@ -11,19 +11,19 @@ import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { SlotRegistry } from '@deepseek-ai/dsh-client-ui-renderer/client'
 import { SidebarRightTabRegistry } from '@deepseek-ai/dsh-client-ui-sidebar-right/tab-registry'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
-import { createAttentionRegistry } from '../../../packages/company-pack/src/client/wiring/attention-registry.ts'
+import { createAttentionRegistry } from '../../../packages/company-pack/src/client/contract/attention-registry.ts'
 import type { CompanyTabRegistrationData } from '../../../packages/company-pack/src/client/tabs/company-tab-registration.ts'
 import { ArchiveHubTab, OpsHubTab } from '../../../packages/company-pack/src/client/tabs/company-hub-tabs.tsx'
-import { createHubSubViewStore, type HubSubViewState } from '../../../packages/company-pack/src/client/tabs/hub-subview-store.ts'
+import { createHubSubViewStore, type HubSubViewState } from '../../../packages/company-pack/src/client/contract/hub-subview-store.ts'
 import {
   ArchiveTabTitle, OpsTabTitle,
   ArchiveGuideEntry, OpsGuideEntry,
   ArchiveGuideIcon, OpsGuideIcon,
   TAB_IDENTITY,
-} from '../../../packages/company-pack/src/client/ui/tab-icons.tsx'
+} from '../../../packages/company-pack/src/client/contract/tab-icons.tsx'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { registerCompanyTabs } from '../../../packages/company-pack/src/client/tabs/company-tab-registration.ts'
-import { TAB_COPY_KEYS, tabCopyFor, type FaceKey } from '../../../packages/company-pack/src/client/tabs/tab-copy.ts'
+import { TAB_COPY_KEYS, tabCopyFor, type FaceKey } from '../../../packages/company-pack/src/client/contract/tab-copy.ts'
 import { en, zh } from '../../../packages/company-pack/src/client/locales.ts'
 import { translateWithLocaleRuntime } from '../../support/company-slot-runtime.ts'
 

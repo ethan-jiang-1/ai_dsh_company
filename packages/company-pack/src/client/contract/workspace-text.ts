@@ -5,10 +5,10 @@
 // 这里收成一台：状态机三种（loading / unreadable / ready），刷新交给 refreshMs + reload。
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import { isWorkshopSessionTitle } from '../ux/workshop-sessions.ts'
+import { isWorkshopSessionTitle } from './workshop-sessions.ts'
 import { isRoleId } from '../../lib/shared/role-copy.ts'
 import { isRecord, isUnknownArray, safeTypedArray } from '../../lib/shared/guards.ts'
-import type { WorkspaceTextRead } from '../cultivation/cultivation-data.ts'
+import type { WorkspaceTextRead } from './cultivation-data.ts'
 
 /**
  * 读取闭包：**结果态**（内容 + 是否读到末尾 + 失败原因）。

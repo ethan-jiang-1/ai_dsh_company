@@ -12,10 +12,10 @@ import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import { RemoteError, TestRemote } from '@deepseek-ai/dsh-client-test-runtime'
-import { CULTIVATION_CHANGED_EVENT } from '../../../packages/company-pack/src/client/cultivation/cultivation-actions.ts'
+import { CULTIVATION_CHANGED_EVENT } from '../../../packages/company-pack/src/client/contract/cultivation-actions.ts'
 import { FULL_RECORD_LIMIT, makeCultivationFiles, useCultivationFeedback, useCultivationPanelData, type CultivationPanelData,
   workspaceLabelOf,
-} from '../../../packages/company-pack/src/client/cultivation/cultivation-data.ts'
+} from '../../../packages/company-pack/src/client/contract/cultivation-data.ts'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 

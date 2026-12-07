@@ -38,7 +38,7 @@ import { COMPANY_NS, en as companyEn, zh as companyZh, type CompanyKey, type Com
 import { registerSessionChrome, SessionRowPulseHover } from '../../packages/company-pack/src/client/ux/session-chrome.tsx'
 import { COMPANY_HQ_PANEL_ID } from '../../packages/company-pack/src/client/ux/company-hq.tsx'
 import { SignoffComposerCard, type SignoffPendingInteraction } from '../../packages/company-pack/src/client/ux/signoff-card.tsx'
-import { createAttentionRegistry } from '../../packages/company-pack/src/client/wiring/attention-registry.ts'
+import { createAttentionRegistry } from '../../packages/company-pack/src/client/contract/attention-registry.ts'
 import { registerAttentionObservers } from '../../packages/company-pack/src/client/wiring/attention-observers.ts'
 import { assertEnglishUiClean } from '../support/i18n-assertions.ts'
 

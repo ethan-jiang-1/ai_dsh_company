@@ -1,5 +1,5 @@
 /** 浏览器半：部署品牌（侧栏）+ 团队任务板（会话头部）+ 公司驾驶舱页签（右栏，R5b）。 */
-import { CATALOG_READ_LIMIT, LEDGER_READ_LIMIT } from './data/read-limits.ts'
+import { CATALOG_READ_LIMIT, LEDGER_READ_LIMIT } from './contract/read-limits.ts'
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-client-locale/client'
 import type {} from '@deepseek-ai/dsh-client-ui-layout/client'
@@ -15,7 +15,7 @@ import type {} from '@deepseek-ai/dsh-client-ui-workspace/client'
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar/client'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
-import type { FloatRectLike } from './ui/float-geometry.ts'
+import type { FloatRectLike } from './contract/float-geometry.ts'
 import { DreamTeamBrandName, DreamTeamHeroMark, DreamTeamSidebarMark } from './ui/Brand.tsx'
 import { COMPANY_PRESET_PICKER_CONFIG, registerCuratedPresetPicker } from './preset-picker/register-curated-preset-picker.ts'
 import { registerLayer0SurfaceShadows } from './ux/surface-purification.ts'
@@ -25,12 +25,12 @@ import { installDockTabStripInView } from './wiring/dock-tab-strip-in-view.ts'
 import { installSidebarTreeKeyboard } from './wiring/sidebar-tree-keyboard.ts'
 import { installNewSessionFocusReturn } from './wiring/new-session-focus-return.ts'
 import { createArchiveFallback } from './wiring/session-archive-fallback.ts'
-import { createAttentionRegistry } from './wiring/attention-registry.ts'
-import { createMergedAttentionObservable, createSwitchableAttentionObservable, createSwitchableObservable, type WorkspacesListObservableLike, type WorkspacesSnapshotLike } from './wiring/attention-source.ts'
-import { asSessionPageFace } from './presence/attention-history.ts'
+import { createAttentionRegistry } from './contract/attention-registry.ts'
+import { createMergedAttentionObservable, createSwitchableAttentionObservable, createSwitchableObservable, type WorkspacesListObservableLike, type WorkspacesSnapshotLike } from './contract/attention-source.ts'
+import { asSessionPageFace } from './contract/attention-history.ts'
 import { installAttentionObservers } from './wiring/attention-observers.ts'
-import { createCompanyDataPlane, WORKSPACE_TEXT_PATHS } from './data/company-data-plane.ts'
-import { createCompanyIdentityStore, type CompanyIdentityStore } from './data/company-identity.ts'
+import { createCompanyDataPlane, WORKSPACE_TEXT_PATHS } from './contract/company-data-plane.ts'
+import { createCompanyIdentityStore, type CompanyIdentityStore } from './contract/company-identity.ts'
 import { isUnknownArray } from '../lib/shared/guards.ts'
 import { isRoleId, type RoleId } from '../lib/shared/role-copy.ts'
 import { RUN_BUNDLE_PATHS } from '../lib/shared/run-bundle-paths.ts'
@@ -38,32 +38,39 @@ import { makeOpenMember } from './wiring/member-navigation.ts'
 import { applyTitleSnapshot, titleUpdateFor } from './wiring/title-state.ts'
 import { registerCompanyTabs } from './tabs/company-tab-registration.ts'
 import { cancelPendingLeadDelivery, listRecentMotionDrafts, prefillPromptToMain, relayMentionToMain } from './tabs/live-matter-desk.tsx'
-import type { WorkspaceTextRead } from './cultivation/cultivation-data.ts'
+import { DeliverablesTab } from './tabs/DeliverablesTab.tsx'
+import { LedgerTab } from './tabs/LedgerTab.tsx'
+import type { WorkspaceTextRead } from './contract/cultivation-data.ts'
 import { DELEGATION_TOOL_KEYS } from './wiring/delegation-keys.ts'
-import { trackReturnToMain } from './wiring/sidebar-right-guard.ts'
+import { trackReturnToMain } from './contract/sidebar-right-guard.ts'
 import { DelegationCard } from './ui/DelegationCard.tsx'
-import { clearConversationPaneRoles, installStyles, syncConversationPaneRole } from './ui/styles.ts'
-import { createStartupStore, type StartupStore } from './startup/startup-store.ts'
+import { installStyles } from './ui/styles.ts'
+import { clearConversationPaneRoles, syncConversationPaneRole } from './contract/pane-role.ts'
+import { createStartupStore, type StartupStore } from './contract/startup-store.ts'
 import { createStartupHandlers } from './startup/startup-handlers.ts'
 import { StrategyButton } from './startup/StrategyButton.tsx'
+import { StrategyPanel } from './startup/StrategyPanel.tsx'
+import { CultivationBoard } from './cultivation/CultivationBoard.tsx'
 import { registerCommandScopeHint } from './startup/CommandScopeHint.tsx'
 import { createErrorRelay, installErrorCapture, type ClientErrorEntry, type ErrorCaptureTarget } from './wiring/error-ring.ts'
-import { ROLE_SHORT, RoleBadge, readPresetFromSnapshot, readPresetOf, sessionTitleOf, type RoleBadgeSourceFace } from './ui/RoleBadge.tsx'
-import { TEAM_TOOL_KEYS, TeamToolCard } from './ui/TeamToolCard.tsx'
-import { createHubSubViewStore, type HubSubViewStore } from './tabs/hub-subview-store.ts'
+import { ROLE_SHORT, RoleBadge, readPresetFromSnapshot, readPresetOf, sessionTitleOf, type RoleBadgeSourceFace } from './contract/RoleBadge.tsx'
+import { TeamToolCard } from './ui/TeamToolCard.tsx'
+import { TEAM_TOOL_KEYS } from './contract/team-tool-keys.ts'
+import { createHubSubViewStore, type HubSubViewStore } from './contract/hub-subview-store.ts'
 import { openSplitPreset, openSubagentAside } from './ux/company-triggers-shortcuts.ts'
 import { registerWaveS1Ux } from './ux/register-s1-ux.ts'
 import { registerWaveS2Ux } from './ux/register-s2-ux.ts'
 import { registerWaveS3Ux } from './ux/register-s3-ux.ts'
 import { registerWaveS4Ux } from './ux/register-s4-ux.ts'
 import { registerCompanyUserText } from './ux/company-user-text.tsx'
-import { companyRoleAddress, makeMotionCheckRunner, makeMotionResourceReaders, registerCompanyResources } from './ux/company-resources.tsx'
+import { companyRoleAddress } from './contract/resource-addresses.ts'
+import { makeMotionCheckRunner, makeMotionResourceReaders, registerCompanyResources } from './ux/company-resources.tsx'
 import { registerSessionChrome } from './ux/session-chrome.tsx'
-import { createDeliverablesFocusStore, type DeliverablesFocusStore } from './tabs/deliverables-focus-store.ts'
-import { openOnSessionSurface } from './wiring/sidebar-right-guard.ts'
+import { createDeliverablesFocusStore, type DeliverablesFocusStore } from './contract/deliverables-focus-store.ts'
+import { openOnSessionSurface } from './contract/sidebar-right-guard.ts'
 import { sessionFileAddress } from '../lib/deliverables/deliverables-address.ts'
-import { createComposeIntentStore, type ComposeIntentStore } from './cultivation/compose-intent-store.ts'
-import { archivedSessionIdsFromContext, hasActiveCompanySession, pickCompanySessionTarget, resolveRootSessionId, type TargetSessionRowLike, type TargetWorkspacesSnapshotLike } from './data/workspace-text.ts'
+import { createComposeIntentStore, type ComposeIntentStore } from './contract/compose-intent-store.ts'
+import { archivedSessionIdsFromContext, hasActiveCompanySession, pickCompanySessionTarget, resolveRootSessionId, type TargetSessionRowLike, type TargetWorkspacesSnapshotLike } from './contract/workspace-text.ts'
 import { createCompanyToastSource, type CompanyToastSource } from './ux/company-toast.tsx'
 import { createInlineCoachingStore } from './ux/inline-coaching-overlay.tsx'
 import {
@@ -72,7 +79,7 @@ import {
   isWorkshopSessionTitle,
   readStoredWorkshopSessionIds,
   syncHiddenWorkshopSidebarRows,
-} from './ux/workshop-sessions.ts'
+} from './contract/workshop-sessions.ts'
 
 /** Required services: the slot registry plus the remote namespace we read. */
 export const inject = ['slots', 'remote', 'sessions', 'locale']
@@ -246,6 +253,13 @@ export function apply(ctx: ClientContext): Promise<void> {
   const s3 = registerWaveS3Ux(ctx, {
     attention,
     startupStore,
+    createStartupHandlers,
+    hqViews: {
+      CultivationBoard,
+      StrategyPanel,
+      DeliverablesTab,
+      LedgerTab,
+    },
     composeIntentStore,
     deliverablesFocusStore,
     inlineCoachingStore,

@@ -36,7 +36,7 @@ export const META_LEGACY_FIELD_NAMES: Readonly<Record<string, string>> = {
  *
  * 映射的**判据**：旧词逐字等于该规范值的 zh 目录标签（`catalog.type.*` / `catalog.result.*`），
  * 于是面板显示与盘上原文一致（`诊断` → diagnostic → `诊断`），不引入第三种写法。
- * 判据的机械守卫 = `tests/client/data/catalog-contract.spec.ts` 的标签对拍；词表外旧值
+ * 判据的机械守卫 = `tests/client/contract/catalog-contract.spec.ts` 的标签对拍；词表外旧值
  * （例如 `立项评估` / `通过（有条件）`）**不映射**，仍交校验判「不在词表」。
  */
 const META_TYPE_LEGACY: Readonly<Record<string, string>> = {

@@ -13,7 +13,7 @@ import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-cli
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type {} from '@deepseek-ai/dsh-api-session-controller/client'
 import type {} from '@deepseek-ai/dsh-client-ui-workspace/client'
-import type { AttentionBadgeItem } from '../wiring/attention-source.ts'
+import type { AttentionBadgeItem } from '../contract/attention-source.ts'
 import { ROLE_COPY, type RoleId } from '../../lib/shared/role-copy.ts'
 import {
   countLiveTeamTasks,
@@ -22,10 +22,10 @@ import {
   readCompanyPulse,
   useArchivedSessionSet,
   type ProjectionBag,
-} from '../data/workspace-text.ts'
+} from '../contract/workspace-text.ts'
 import { COMPANY_NS } from '../locales.ts'
 import { roleText } from '../roles.ts'
-import { ROLE_MARK } from '../ui/RoleBadge.tsx'
+import { ROLE_MARK } from '../contract/RoleBadge.tsx'
 
 export const SESSION_PULSE_HOVER_ID = 'dsh-company-pack/session-pulse' as const
 export const SESSION_HQ_MENU_ID = 'dsh-company-pack/session-hq' as const

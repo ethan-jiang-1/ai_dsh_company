@@ -22,7 +22,7 @@ import {
   type CultivationActions,
   type CultivationLanguage,
   type DraftProblem,
-} from './cultivation-actions.ts'
+} from '../contract/cultivation-actions.ts'
 import type { CultivationContext } from '../../lib/cultivation/cultivation-context.ts'
 
 /** 正文折叠阈值：超过这么多行就先只展前几行（长正文不该把别的待办顶走）。 */
@@ -37,7 +37,7 @@ export interface CultivationBoardStateProps {
   readonly viewerLabel: string | null
   readonly currentSessionId?: string | undefined
   readonly workspaceLabel?: string | null | undefined
-  readonly recordsProblem?: import('./cultivation-data.ts').CultivationReadProblem | null | undefined
+  readonly recordsProblem?: import('../contract/cultivation-data.ts').CultivationReadProblem | null | undefined
   readonly records: readonly CultivationRecord[] | null
   readonly brokenRecords?: readonly string[] | undefined
   readonly unexpandedRecords?: number | undefined

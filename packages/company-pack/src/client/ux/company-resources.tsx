@@ -12,28 +12,47 @@ import {
   Button,
   MarkdownText,
   Tag,
-  type MarkdownLabels,
 } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import type { ResourceSnapshot } from '@deepseek-ai/dsh-client-resources/client'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import { isRoleId, ROLE_CANONICAL, ROLE_COPY, type RoleId } from '../../lib/shared/role-copy.ts'
+import { ROLE_CANONICAL, ROLE_COPY, type RoleId } from '../../lib/shared/role-copy.ts'
 import { safeTypedArray } from '../../lib/shared/guards.ts'
 import { RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
 import { parseMotionLedger } from '../../lib/accounting/ledger.ts'
 import { collectPendingSources } from '../../lib/presence/pending-sources.ts'
-import type { WorkspaceTextRead } from '../cultivation/cultivation-data.ts'
-import { catalogResultLabel, catalogTypeLabel, parseCatalog, resultTone } from '../data/deliverables-index.ts'
-import { CATALOG_READ_LIMIT, LEDGER_READ_LIMIT } from '../data/read-limits.ts'
+import type { WorkspaceTextRead } from '../contract/cultivation-data.ts'
+import { catalogResultLabel, catalogTypeLabel, parseCatalog, resultTone } from '../contract/deliverables-index.ts'
+import { CATALOG_READ_LIMIT, LEDGER_READ_LIMIT } from '../contract/read-limits.ts'
+import { ledgerInline } from '../contract/ledger-helpers.tsx'
+import {
+  COMPANY_MOTION_PROTOCOL,
+  COMPANY_ROLE_PROTOCOL,
+  MOTION_TAB_ID,
+  ROLE_TAB_ID,
+  companyMarkdownLabels,
+  companyMotionAddress,
+  companyRoleAddress,
+  parseCompanyMotionAddress,
+  parseCompanyRoleAddress,
+  parseCompanyRoleTarget,
+} from '../contract/resource-addresses.ts'
 import { COMPANY_NS, type CompanyKey, type CompanyT } from '../locales.ts'
 import { roleText } from '../roles.ts'
-import { ledgerInline } from '../tabs/LedgerTab.tsx'
 
-export const COMPANY_MOTION_PROTOCOL = 'company-motion' as const
-export const COMPANY_ROLE_PROTOCOL = 'company-role' as const
-export const MOTION_TAB_ID = 'dsh-company-pack/motion-dossier' as const
-export const ROLE_TAB_ID = 'dsh-company-pack/role-profile' as const
+export {
+  COMPANY_MOTION_PROTOCOL,
+  COMPANY_ROLE_PROTOCOL,
+  MOTION_TAB_ID,
+  ROLE_TAB_ID,
+  companyMarkdownLabels,
+  companyMotionAddress,
+  companyRoleAddress,
+  parseCompanyMotionAddress,
+  parseCompanyRoleAddress,
+  parseCompanyRoleTarget,
+}
 
 export interface CompanyMotionDraftEntry {
   readonly name: string
@@ -121,55 +140,6 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
   }
 }
 
-const MOTION_PREFIX = 'dsh-resource://company-motion/session/'
-const ROLE_PREFIX = 'dsh-resource://company-role/'
-
-/** 构造动议卷宗资源 URI：`dsh-resource://company-motion/session/<sessionId>/<slug>`。 */
-export function companyMotionAddress(sessionId: SessionId, slug: string): string {
-  return `${MOTION_PREFIX}${encodeURIComponent(sessionId)}/${encodeURIComponent(slug)}`
-}
-
-/** 解析动议卷宗资源 URI；非法路径返回 null。 */
-export function parseCompanyMotionAddress(address: string): { readonly sessionId: SessionId; readonly slug: string } | null {
-  if (!address.startsWith(MOTION_PREFIX)) return null
-  const rest = address.slice(MOTION_PREFIX.length)
-  const slash = rest.indexOf('/')
-  if (slash <= 0 || slash >= rest.length - 1) return null
-  try {
-    const sessionId = decodeURIComponent(rest.slice(0, slash))
-    const slug = decodeURIComponent(rest.slice(slash + 1))
-    if (sessionId.trim() === '' || slug.trim() === '' || slug.includes('/')) return null
-    return { sessionId: sessionId as SessionId, slug }
-  } catch {
-    return null
-  }
-}
-
-/** 构造高管档案资源 URI：`dsh-resource://company-role/<roleId>[?session=<sessionId>]`。 */
-export function companyRoleAddress(roleId: RoleId, sessionId?: SessionId): string {
-  const base = `${ROLE_PREFIX}${roleId}`
-  if (typeof sessionId !== 'string' || sessionId.trim() === '') return base
-  return `${base}?session=${encodeURIComponent(String(sessionId))}`
-}
-
-/** 解析高管档案资源 URI 与可选会话作用域；非六位公司角色返回 null。 */
-export function parseCompanyRoleTarget(address: string): { readonly roleId: RoleId; readonly sessionId?: SessionId } | null {
-  if (!address.startsWith(ROLE_PREFIX)) return null
-  const rest = address.slice(ROLE_PREFIX.length)
-  const queryIdx = rest.indexOf('?')
-  const rawRole = (queryIdx === -1 ? rest : rest.slice(0, queryIdx)).trim()
-  if (!isRoleId(rawRole)) return null
-  if (queryIdx === -1) return { roleId: rawRole }
-  const params = new URLSearchParams(rest.slice(queryIdx + 1))
-  const rawSession = params.get('session')?.trim() ?? ''
-  return rawSession === '' ? { roleId: rawRole } : { roleId: rawRole, sessionId: rawSession as SessionId }
-}
-
-/** 解析高管档案资源 URI；非六位公司角色返回 null。 */
-export function parseCompanyRoleAddress(address: string): RoleId | null {
-  return parseCompanyRoleTarget(address)?.roleId ?? null
-}
-
 /** 将目录字段规范化为单段目录名（剥离 `.dsh-company/deliverables(-archive)/` 前缀与尾部斜杠）。 */
 export function normalizeMotionDir(rawDir: string | undefined, fallbackSlug: string): string {
   if (rawDir === undefined) return fallbackSlug
@@ -195,17 +165,6 @@ export function motionSlugBase(slug: string): string {
 /** 目录名/slug 双向归一匹配：`2026-11-05-foo` ↔ `foo`（BUG-546）。 */
 export function motionSlugMatches(candidate: string, requested: string): boolean {
   return candidate === requested || motionSlugBase(candidate) === motionSlugBase(requested)
-}
-
-/** 构造稳定 MarkdownLabels 对象（用于紧凑预览，不引入任何中文硬编码）。 */
-export function companyMarkdownLabels(t: CompanyT): MarkdownLabels {
-  return {
-    code: {
-      copyLabel: t('markdown.copy'),
-      copiedLabel: t('markdown.copied'),
-    },
-    footnotes: t('markdown.footnotes'),
-  }
 }
 
 export interface MotionDraftCitation {

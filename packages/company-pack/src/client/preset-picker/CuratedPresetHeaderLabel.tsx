@@ -8,7 +8,7 @@ import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-cli
 import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type { COMPANY_NS } from '../locales.ts'
 import { resolveSessionDisplayRole, type DelegationSessionStoreLike } from '../../lib/delegation/delegation-tree.ts'
-import { syncConversationPaneRole } from '../ui/styles.ts'
+import { syncConversationPaneRole } from '../contract/pane-role.ts'
 import type { CuratedPresetHeaderLabelInjected } from './types.ts'
 
 export type CuratedPresetHeaderLabelProps =

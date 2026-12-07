@@ -15,9 +15,9 @@ import { createRoot, type Root } from 'react-dom/client'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { StrategyButton } from '../../../packages/company-pack/src/client/startup/StrategyButton.tsx'
-import { formatStartupOptionLabel, StrategyPanel } from '../../../packages/company-pack/src/client/startup/StrategyPanel.tsx'
-import { createStartupStore, type StartupStore } from '../../../packages/company-pack/src/client/startup/startup-store.ts'
-import { registerEmbeddedWorkshopSession } from '../../../packages/company-pack/src/client/ux/workshop-sessions.ts'
+import { formatCheckedAt, formatStartupOptionLabel, StrategyPanel } from '../../../packages/company-pack/src/client/startup/StrategyPanel.tsx'
+import { createStartupStore, type StartupStore } from '../../../packages/company-pack/src/client/contract/startup-store.ts'
+import { registerEmbeddedWorkshopSession } from '../../../packages/company-pack/src/client/contract/workshop-sessions.ts'
 import { en, zh, type CompanyKey, type CompanyT } from '../../../packages/company-pack/src/client/locales.ts'
 import {
   EMPTY_STARTUP_OPTIONS,
@@ -314,6 +314,46 @@ describe('策略 wiki 输入：受控、切会话清理与并发护栏（BUG-301
     await act(async () => { (host.querySelector('.wk-strategy-reset') as HTMLButtonElement).click() })
     await act(async () => { await Promise.resolve() })
     expect(wikiInput(host).value).toBe('')
+  })
+
+  it('formatCheckedAt、wiki Escape/Enter 键盘流与 Menu 展开切换', async () => {
+    expect(formatCheckedAt('not-a-date')).toBe('not-a-date')
+
+    const store = createStartupStore({
+      loaded: true,
+      settings: { ...EMPTY_STARTUP_SETTINGS, wiki: '/initial/wiki' },
+      options: EMPTY_STARTUP_OPTIONS,
+    })
+    const save = vi.fn(async () => ({ ok: true }))
+    const host = await mountWith(store, save)
+    const input = wikiInput(host)
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, '/draft/wiki')
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    expect(input.value).toBe('/draft/wiki')
+
+    await act(async () => {
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    })
+    expect(input.value).toBe('/initial/wiki')
+
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, '  /updated/wiki  ')
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    await act(async () => {
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+      input.dispatchEvent(new FocusEvent('focusout', { bubbles: true }))
+    })
+    expect(save).toHaveBeenCalledWith('session-1', 'wiki', '/updated/wiki')
+
+    const selectBtn = host.querySelector<HTMLButtonElement>('[data-strategy-select="productType"]')
+    expect(selectBtn).not.toBeNull()
+    await act(async () => { selectBtn!.click() })
+    await act(async () => {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    })
   })
 
   it('BUG-394：切换 sessionId 时清除上一会话的保存失败 error 与未提交 wiki 草稿', async () => {

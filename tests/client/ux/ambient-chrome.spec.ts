@@ -12,13 +12,13 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { en, zh, type CompanyKey, type CompanyT } from '../../../packages/company-pack/src/client/locales.ts'
 import { asSessionId } from '../../support/dsh-contract-fixtures.ts'
-import { createAttentionRegistry } from '../../../packages/company-pack/src/client/wiring/attention-registry.ts'
+import { createAttentionRegistry } from '../../../packages/company-pack/src/client/contract/attention-registry.ts'
 import { asAttentionObservable } from '../../../packages/company-pack/src/client/ux/register-s1-ux.ts'
 import {
   createCompanyToastSource,
   CompanyToastOverlay,
 } from '../../../packages/company-pack/src/client/ux/company-toast.tsx'
-import { isEmbeddedWorkshopSession, registerEmbeddedWorkshopSession } from '../../../packages/company-pack/src/client/ux/workshop-sessions.ts'
+import { isEmbeddedWorkshopSession, registerEmbeddedWorkshopSession } from '../../../packages/company-pack/src/client/contract/workshop-sessions.ts'
 import {
   ComposerStatusPill,
   HeaderAttentionUtility,

@@ -15,7 +15,7 @@ import {
   selectCompanyTurnSummary,
 } from '../../../packages/company-pack/src/client/ux/company-turn-tail.tsx'
 import { registerWaveS4Ux } from '../../../packages/company-pack/src/client/ux/register-s4-ux.ts'
-import { createHubSubViewStore } from '../../../packages/company-pack/src/client/tabs/hub-subview-store.ts'
+import { createHubSubViewStore } from '../../../packages/company-pack/src/client/contract/hub-subview-store.ts'
 import { createCompanySlotRuntime } from '../../support/company-slot-runtime.ts'
 import { asSessionId, v4ToolCallEvent, v4ToolResultEvent } from '../../support/dsh-contract-fixtures.ts'
 

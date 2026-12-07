@@ -11,7 +11,7 @@ import { act, createElement, useSyncExternalStore } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { CommandScopeHint, registerCommandScopeHint } from '../../../packages/company-pack/src/client/startup/CommandScopeHint.tsx'
-import { isEmbeddedWorkshopSession, registerEmbeddedWorkshopSession, subscribeEmbeddedWorkshopSessions } from '../../../packages/company-pack/src/client/ux/workshop-sessions.ts'
+import { isEmbeddedWorkshopSession, registerEmbeddedWorkshopSession, subscribeEmbeddedWorkshopSessions } from '../../../packages/company-pack/src/client/contract/workshop-sessions.ts'
 import { en, zh } from '../../../packages/company-pack/src/client/locales.ts'
 import { createCompanySlotRuntime } from '../../support/company-slot-runtime.ts'
 

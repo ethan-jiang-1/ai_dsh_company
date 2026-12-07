@@ -7,13 +7,13 @@
  *
  * 形状沿用 lane 的 `readRecords`：`throughSeq` 必须是一个有效游标，所以先拿一个「已知越过头部」的请求
  * 探出游标（成功则取末条 seq；失败则从 `past cursor N` 里读），再按游标取一页。纯逻辑 + 注入的 page 面，
- * 因此在 keyless 层可测（`tests/client/presence/attention-history.spec.ts`）。
+ * 因此在 keyless 层可测（`tests/client/contract/attention-history.spec.ts`）。
  */
 import type { SessionAddress, SessionPage, SessionPageRequest } from '@deepseek-ai/dsh-api-session-controller/types'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { takeBounded } from '../../lib/shared/bounded.ts'
 import { type AttentionEventLike, type AttentionItem, pendingAsks } from '../../lib/presence/attention.ts'
-import { isSubagentEntry } from '../data/workspace-text.ts'
+import { isSubagentEntry } from './workspace-text.ts'
 
 /** 一页历史的最大条数（只给重建用：多取一点，避免把 asked 切在页外）。 */
 export const HISTORY_PAGE_MESSAGES = 800

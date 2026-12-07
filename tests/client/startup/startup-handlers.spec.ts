@@ -6,8 +6,8 @@ import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { RemoteError, TestRemote } from '@deepseek-ai/dsh-client-test-runtime'
 import { createStartupHandlers } from '../../../packages/company-pack/src/client/startup/startup-handlers.ts'
 import { startupFaceFrom, startupFaceFromReads } from '../../../packages/company-pack/src/client/startup/startup-load.ts'
-import { createStartupStore } from '../../../packages/company-pack/src/client/startup/startup-store.ts'
-import { makeWorkspaceTextReader } from '../../../packages/company-pack/src/client/cultivation/cultivation-data.ts'
+import { createStartupStore } from '../../../packages/company-pack/src/client/contract/startup-store.ts'
+import { makeWorkspaceTextReader } from '../../../packages/company-pack/src/client/contract/cultivation-data.ts'
 import {
   EMPTY_STARTUP_OPTIONS,
   EMPTY_STARTUP_SETTINGS,

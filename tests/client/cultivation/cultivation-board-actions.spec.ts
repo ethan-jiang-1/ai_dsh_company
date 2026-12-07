@@ -33,7 +33,7 @@ import {
   verifyLine,
   type ActionOutcome,
   type CultivationActions,
-} from '../../../packages/company-pack/src/client/cultivation/cultivation-actions.ts'
+} from '../../../packages/company-pack/src/client/contract/cultivation-actions.ts'
 import type { CultivationRecord } from '../../../packages/company-pack/src/lib/cultivation/cultivation.ts'
 
 const CULTIVATION_COPY = cultivationCopyFor('zh')

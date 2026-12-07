@@ -3,8 +3,8 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { DELEGATION_TOOL_KEYS } from '../../../packages/company-pack/src/client/wiring/delegation-keys.ts'
-import { makeWorkspaceTextReader } from '../../../packages/company-pack/src/client/cultivation/cultivation-data.ts'
-import { WORKSPACE_TEXT_PATHS } from '../../../packages/company-pack/src/client/data/company-data-plane.ts'
+import { makeWorkspaceTextReader } from '../../../packages/company-pack/src/client/contract/cultivation-data.ts'
+import { WORKSPACE_TEXT_PATHS } from '../../../packages/company-pack/src/client/contract/company-data-plane.ts'
 
 const PACK = join(ROOT, 'packages/company-pack')
 const PRESETS_DIR = join(PACK, 'presets')

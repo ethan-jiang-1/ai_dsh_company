@@ -24,7 +24,7 @@ import { performance } from 'node:perf_hooks'
 import { describe, expect, it } from 'vitest'
 import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layout.mjs'
 import { ledgerStats, parseMotionLedger } from '../../../packages/company-pack/src/lib/accounting/ledger.ts'
-import { filterCatalog, parseCatalog } from '../../../packages/company-pack/src/client/data/deliverables-index.ts'
+import { filterCatalog, parseCatalog } from '../../../packages/company-pack/src/client/contract/deliverables-index.ts'
 import { parseRecord, recordText } from '../../../packages/company-pack/src/lib/cultivation/cultivation-record.ts'
 import { RUN_BUNDLE_PATHS } from '../../../packages/company-pack/src/lib/shared/run-bundle-paths.ts'
 import {

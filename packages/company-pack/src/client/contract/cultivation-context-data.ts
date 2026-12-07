@@ -11,7 +11,7 @@
  * host 仍是记录证据的唯一来源：本模块只做预览，命令只带 ref。
  */
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import type { WorkspaceTextRead } from '../cultivation/cultivation-data.ts'
+import type { WorkspaceTextRead } from './cultivation-data.ts'
 import { takeBounded, type Bounded } from '../../lib/shared/bounded.ts'
 import { CULTIVATION_ROLES, roleLabel as defaultRoleLabel } from '../../lib/cultivation/cultivation.ts'
 import { normalizeSeatRoleId } from '../../lib/presence/session-events.ts'
@@ -24,9 +24,9 @@ import {
   type SessionTurnPick,
   type SubagentMode,
 } from '../../lib/cultivation/cultivation-context.ts'
-import { parseCatalog } from '../data/deliverables-index.ts'
+import { parseCatalog } from './deliverables-index.ts'
 import { isRecord, isUnknownArray } from '../../lib/shared/guards.ts'
-import { isWorkshopSessionTitle } from '../ux/workshop-sessions.ts'
+import { isWorkshopSessionTitle } from './workshop-sessions.ts'
 import { cultivationCopyFor, formatCultivationReadReason, type CultivationLanguage } from './cultivation-actions.ts'
 
 /** 客户端 sessions store 的行（`SessionListState.byId` 的读子集）。 */

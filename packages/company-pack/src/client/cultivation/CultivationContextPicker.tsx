@@ -7,14 +7,14 @@
  */
 import { useEffect, useRef, useState } from 'react'
 import { Button, Input } from '@deepseek-ai/dsh-client-ui-primitives'
-import { cultivationCopyFor, useCultivationLanguage } from './cultivation-actions.ts'
+import { cultivationCopyFor, useCultivationLanguage } from '../contract/cultivation-actions.ts'
 import {
   CONTEXT_CANDIDATE_CAP,
   contextSessionLabel,
   type ContextDeliverableRow,
   type ContextSessionRow,
   type CultivationContextSources,
-} from './cultivation-context-data.ts'
+} from '../contract/cultivation-context-data.ts'
 
 export type ContextPickerPick =
   | { readonly kind: 'session'; readonly row: ContextSessionRow }

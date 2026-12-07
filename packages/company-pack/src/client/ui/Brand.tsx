@@ -1,5 +1,5 @@
 import { useCallback, useSyncExternalStore, type ReactNode } from 'react'
-import { FALLBACK_IDENTITY, type CompanyIdentity, type CompanyIdentityStore } from '../data/company-identity.ts'
+import { FALLBACK_IDENTITY, type CompanyIdentity, type CompanyIdentityStore } from '../contract/company-identity.ts'
 import { en, zh, type CompanyT } from '../locales.ts'
 
 const FACTORY_DEFAULT_BRAND_NAMES = new Set<string>([zh['brand.name'], en['brand.name']])

@@ -2,7 +2,7 @@
 
 Status: implemented
 
-> Owns: `packages/company-pack/src/client/cultivation/cultivation-data.ts#DirListing`
+> Owns: `packages/company-pack/src/client/contract/cultivation-data.ts#DirListing`
 > Pin: `tests/client/cultivation/cultivation-data.spec.ts`
 > Supersedes: 无
 

@@ -7,41 +7,19 @@ import {
   STARTUP_SETTINGS_READ_LIMIT,
   type StartupField,
 } from '../../lib/startup/startup-settings.ts'
-import { workspaceFileExists, type WorkspaceTextRead } from '../cultivation/cultivation-data.ts'
-import { WORKSPACE_TEXT_PATHS } from '../data/company-data-plane.ts'
-import type { SaveResult } from './StrategyPanel.tsx'
+import { workspaceFileExists, type WorkspaceTextRead } from '../contract/cultivation-data.ts'
+import { WORKSPACE_TEXT_PATHS } from '../contract/company-data-plane.ts'
+import type { SaveResult, StartupHandlers, StartupHandlersRemote } from '../contract/startup-types.ts'
 import { startupFaceFromReads } from './startup-load.ts'
-import type { StartupStore } from './startup-store.ts'
+import type { StartupStore } from '../contract/startup-store.ts'
 
-type StartupFilesRemote = Parameters<typeof workspaceFileExists>[0] & {
-  readonly commands: {
-    execute(
-      sessionId: SessionId,
-      line: string,
-      attachments: readonly unknown[],
-    ): Promise<
-      | {
-        readonly ok: true
-        readonly value?: {
-          readonly result?: { readonly kind: string; readonly text?: string | undefined } | undefined
-        } | undefined
-      }
-      | { readonly ok: false; readonly error: { readonly message: string } }
-    >
-  }
-}
-
-export interface StartupHandlers {
-  readonly loadStartup: (sessionId: SessionId, signal: AbortSignal) => Promise<void>
-  readonly saveStartup: (sessionId: SessionId, field: StartupField, value: string | null) => Promise<SaveResult>
-  readonly resetStartup: (sessionId: SessionId) => Promise<SaveResult>
-}
+export type { StartupHandlers }
 
 /** 构造共享一份 `StartupStore` 的读写动作闭包包。 */
 const isAborted = (sig: { readonly aborted: boolean }): boolean => sig.aborted
 
 export function createStartupHandlers(deps: {
-  readonly remote: StartupFilesRemote
+  readonly remote: StartupHandlersRemote
   readonly leadOf: (sessionId: SessionId) => SessionId
   readonly readWorkspaceText: (path: string, limit: number) => (sessionId: SessionId, signal: AbortSignal) => Promise<WorkspaceTextRead>
   readonly startupStore: StartupStore

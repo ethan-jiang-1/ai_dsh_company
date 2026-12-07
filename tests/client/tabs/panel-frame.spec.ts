@@ -13,7 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { en, zh } from '../../../packages/company-pack/src/client/locales.ts'
 import { PanelFrame, type PanelFrameProps } from '../../../packages/company-pack/src/client/tabs/company-tabs.tsx'
 import { LedgerTab } from '../../../packages/company-pack/src/client/tabs/LedgerTab.tsx'
-import { storageKey } from '../../../packages/company-pack/src/client/ui/float-geometry.ts'
+import { storageKey } from '../../../packages/company-pack/src/client/contract/float-geometry.ts'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 

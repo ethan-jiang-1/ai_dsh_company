@@ -16,8 +16,8 @@ import { Tooltip } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { isRoleId } from '../../lib/shared/role-copy.ts'
 import { resolveSessionDisplayRole, type DelegationSessionStoreLike } from '../../lib/delegation/delegation-tree.ts'
-import { isEmbeddedWorkshopSession } from '../ux/workshop-sessions.ts'
-import { tabCopyFor, type FaceKey } from '../tabs/tab-copy.ts'
+import { isEmbeddedWorkshopSession } from './workshop-sessions.ts'
+import { tabCopyFor, type FaceKey } from './tab-copy.ts'
 import type { CompanyT } from '../locales.ts'
 
 /** 平台 icon 组件的标准形状（照 ui-primitives 的 IconProps：size + className）。

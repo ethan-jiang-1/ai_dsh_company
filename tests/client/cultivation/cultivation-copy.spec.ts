@@ -8,7 +8,7 @@ import {
   cultivationTimeLabel,
   formatCultivationReadReason,
   renderThrown,
-} from '../../../packages/company-pack/src/client/cultivation/cultivation-actions.ts'
+} from '../../../packages/company-pack/src/client/contract/cultivation-actions.ts'
 import { decidedTime } from '../../../packages/company-pack/src/client/cultivation/CultivationBoardSections.tsx'
 import { timeParts } from '../../../packages/company-pack/src/lib/cultivation/cultivation-record.ts'
 import { assertEnglishUiClean } from '../../support/i18n-assertions.ts'
@@ -16,7 +16,7 @@ import {
   cultivationListSeparator as listSepFromCopy,
   cultivationTimeLabel as timeLabelFromCopy,
   CULTIVATION_COPY_ZH_FOR_TEST,
-} from '../../../packages/company-pack/src/client/cultivation/cultivation-copy.ts'
+} from '../../../packages/company-pack/src/client/contract/cultivation-copy.ts'
 
 describe('cultivationCopyFor 纯函数多语言表', () => {
   it('zh 缺省：采纳 / 处理中 / 从句分隔符', () => {
@@ -148,7 +148,7 @@ describe('cultivation-copy 条目可执行（BUG-340 / BUG-405）', () => {
   })
 
   it('createComposeIntentStore 按实例隔离发布/消费与错 id 忽略', async () => {
-    const { createComposeIntentStore } = await import('../../../packages/company-pack/src/client/cultivation/compose-intent-store.ts')
+    const { createComposeIntentStore } = await import('../../../packages/company-pack/src/client/contract/compose-intent-store.ts')
     const storeA = createComposeIntentStore()
     const storeB = createComposeIntentStore()
     const events: number[] = []

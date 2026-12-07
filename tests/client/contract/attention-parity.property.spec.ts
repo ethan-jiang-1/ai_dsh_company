@@ -18,9 +18,9 @@ import {
   readPendingAcrossSessions,
   type CandidateSession,
   type SessionPageFace,
-} from '../../../packages/company-pack/src/client/presence/attention-history.ts'
+} from '../../../packages/company-pack/src/client/contract/attention-history.ts'
 import { registerAttentionObservers } from '../../../packages/company-pack/src/client/wiring/attention-observers.ts'
-import { createAttentionRegistry } from '../../../packages/company-pack/src/client/wiring/attention-registry.ts'
+import { createAttentionRegistry } from '../../../packages/company-pack/src/client/contract/attention-registry.ts'
 import {
   ASK_TOOL_NAME,
   attentionItemKey,

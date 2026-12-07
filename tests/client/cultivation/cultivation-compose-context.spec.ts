@@ -11,13 +11,13 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it } from 'vitest'
 import { CultivationCompose } from '../../../packages/company-pack/src/client/cultivation/CultivationCompose.tsx'
 import { CultivationBoard } from '../../../packages/company-pack/src/client/cultivation/CultivationBoard.tsx'
-import { cultivationCopyFor, type ActionOutcome, type CultivationActions } from '../../../packages/company-pack/src/client/cultivation/cultivation-actions.ts'
+import { cultivationCopyFor, type ActionOutcome, type CultivationActions } from '../../../packages/company-pack/src/client/contract/cultivation-actions.ts'
 import { decodeContextToken } from '../../../packages/company-pack/src/lib/cultivation/cultivation-context.ts'
-import { createComposeIntentStore } from '../../../packages/company-pack/src/client/cultivation/compose-intent-store.ts'
+import { createComposeIntentStore } from '../../../packages/company-pack/src/client/contract/compose-intent-store.ts'
 import type {
   ContextSessionRow,
   CultivationContextSources,
-} from '../../../packages/company-pack/src/client/cultivation/cultivation-context-data.ts'
+} from '../../../packages/company-pack/src/client/contract/cultivation-context-data.ts'
 
 const CULTIVATION_COPY = cultivationCopyFor('zh')
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true

@@ -332,11 +332,11 @@ describe('BUG-340 · 六条绕过缝隙的负控', () => {
   })
 
   it('cultivation-actions 逻辑区不再整文件豁免；字典文件仍是白名单', () => {
-    const logic = runVirtual('packages/company-pack/src/client/cultivation/cultivation-actions.ts', `
+    const logic = runVirtual('packages/company-pack/src/client/contract/cultivation-actions.ts', `
       export const bad = '逻辑区写死的中文'
     `)
     expect(logic.violations.map(v => v.rule)).toContain('R2:no-literal-cjk-or-punct')
-    const dict = runVirtual('packages/company-pack/src/client/cultivation/cultivation-copy.ts', `
+    const dict = runVirtual('packages/company-pack/src/client/contract/cultivation-copy.ts', `
       export const zh = { title: '字典里的中文标题' }
     `)
     expect(dict.violations).toEqual([])
@@ -696,7 +696,7 @@ describe('BUG-340 · 六条绕过缝隙的负控', () => {
     expect(branchEdgeSeams.violations.filter(v => v.rule === 'R5:no-resource-static-t')).toHaveLength(4)
 
     const ownerExemptSeams = runVirtual(
-      'packages/company-pack/src/client/wiring/company-slot-register.ts',
+      'packages/company-pack/src/client/contract/company-slot-register.ts',
       `
         export function registerCompanySlot(ctx: any, def: any, comp: any) {
           return ctx.slots.register(def, comp)

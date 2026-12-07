@@ -1,4 +1,6 @@
-import { isRoleId } from '../../lib/shared/role-copy.ts'
+import { clearConversationPaneRoles, syncConversationPaneRole } from '../contract/pane-role.ts'
+
+export { clearConversationPaneRoles, syncConversationPaneRole }
 
 /**
  * 本包 client 面的样式表：每次挂载注入自有 `<style>`，随 fiber dispose 移除。
@@ -3326,37 +3328,6 @@ details[open] > .wk-ops-details-summary::before {
   display: none;
 }
 `
-
-/**
- * 将单个会话面板 `[data-conversation-content][data-conversation-session]` 与公司角色绑定（BUG-587），
- * 取代全局 `:root[data-wk-role]`，避免分屏中的非公司 `standard` 会话被公司级 CSS 误伤。
- */
-export function syncConversationPaneRole(
-  sessionId: string,
-  role: string | null | undefined,
-  doc: Document | undefined = typeof document === 'undefined' ? undefined : document,
-): void {
-  if (!doc || sessionId === '') return
-  for (const el of Array.from(doc.querySelectorAll<HTMLElement>('[data-conversation-content][data-conversation-session]'))) {
-    if (el.getAttribute('data-conversation-session') !== sessionId) continue
-    if (typeof role === 'string' && isRoleId(role)) {
-      el.dataset.companyRole = role
-    } else {
-      delete el.dataset.companyRole
-    }
-  }
-}
-
-/** 清理全部会话面板上的 `data-company-role` 标记（插件卸载/HMR dispose 时调用）。 */
-export function clearConversationPaneRoles(
-  doc: Document | undefined = typeof document === 'undefined' ? undefined : document,
-): void {
-  if (doc === undefined) return
-  for (const el of Array.from(doc.querySelectorAll<HTMLElement>('[data-conversation-content][data-company-role]'))) {
-    delete el.dataset.companyRole
-  }
-}
-
 
 /**
  * 注入本次挂载拥有的样式表；非浏览器环境返回空清理函数。

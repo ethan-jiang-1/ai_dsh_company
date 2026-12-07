@@ -22,7 +22,7 @@ import {
 import type { COMPANY_NS, CompanyKey, CompanyT } from '../locales.ts'
 import { roleText } from '../roles.ts'
 import { isRecord, isUnknownArray } from '../../lib/shared/guards.ts'
-import { ROLE_MARK } from '../ui/RoleBadge.tsx'
+import { ROLE_MARK } from '../contract/RoleBadge.tsx'
 
 export const BOARD_DECISION_COMPOSER_ID = 'company-board-decision' as const
 

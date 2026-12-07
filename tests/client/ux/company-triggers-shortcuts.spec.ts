@@ -5,7 +5,7 @@ import type { PaneId } from '@deepseek-ai/dsh-client-ui-dockkit'
 import type { ShortcutFixedCommand, ShortcutFixedInput } from '../../../vendor/dsh/packages/client/shortcuts/src/client/types.ts'
 import type { CompanyKey, CompanyT } from '../../../packages/company-pack/src/client/locales.ts'
 import { en, zh } from '../../../packages/company-pack/src/client/locales.ts'
-import { createHubSubViewStore } from '../../../packages/company-pack/src/client/tabs/hub-subview-store.ts'
+import { createHubSubViewStore } from '../../../packages/company-pack/src/client/contract/hub-subview-store.ts'
 import {
   buildSubagentChatAddress,
   COMPANY_SHORTCUT_IDS,

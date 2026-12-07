@@ -3,14 +3,14 @@
 import { act } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import { CULTIVATION_CHANGED_EVENT } from '../../../packages/company-pack/src/client/cultivation/cultivation-actions.ts'
+import { CULTIVATION_CHANGED_EVENT } from '../../../packages/company-pack/src/client/contract/cultivation-actions.ts'
 import { createCompanyToastSource } from '../../../packages/company-pack/src/client/ux/company-toast.tsx'
 import {
   createInlineCoachingStore,
   INLINE_COACHING_OVERLAY_ID,
 } from '../../../packages/company-pack/src/client/ux/inline-coaching-overlay.tsx'
 import { registerWaveS1Ux } from '../../../packages/company-pack/src/client/ux/register-s1-ux.ts'
-import { createAttentionRegistry } from '../../../packages/company-pack/src/client/wiring/attention-registry.ts'
+import { createAttentionRegistry } from '../../../packages/company-pack/src/client/contract/attention-registry.ts'
 import { createCompanySlotRuntime } from '../../support/company-slot-runtime.ts'
 import { assertEnglishUiClean } from '../../support/i18n-assertions.ts'
 

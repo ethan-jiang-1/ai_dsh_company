@@ -18,7 +18,7 @@
  */
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
 import type { ReactNode } from 'react'
-import { registerCompanySlot, type CompanySlotRegistryLike } from '../wiring/company-slot-register.ts'
+import { registerCompanySlot, type CompanySlotRegistryLike } from '../contract/company-slot-register.ts'
 
 export interface SurfaceShadowTarget {
   readonly slot: string

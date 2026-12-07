@@ -5,14 +5,14 @@
 /** `attention-source` 单测：合并活体 + 跨会话历史重建待办源（BUG-404）。 */
 import { describe, expect, it, vi } from 'vitest'
 import type { SessionPage } from '@deepseek-ai/dsh-api-session-controller/types'
-import { createAttentionRegistry } from '../../../packages/company-pack/src/client/wiring/attention-registry.ts'
+import { createAttentionRegistry } from '../../../packages/company-pack/src/client/contract/attention-registry.ts'
 import {
   createMergedAttentionObservable,
   createSwitchableAttentionObservable,
   type SessionsSnapshotLike,
   type WorkspacesListObservableLike,
-} from '../../../packages/company-pack/src/client/wiring/attention-source.ts'
-import type { SessionPageFace } from '../../../packages/company-pack/src/client/presence/attention-history.ts'
+} from '../../../packages/company-pack/src/client/contract/attention-source.ts'
+import type { SessionPageFace } from '../../../packages/company-pack/src/client/contract/attention-history.ts'
 
 function createStubSessionsList(initial: SessionsSnapshotLike) {
   let snapshot = initial
@@ -460,7 +460,7 @@ describe('createMergedAttentionObservable（BUG-404）', () => {
   // 负例留证 2026-12-07：BUG-621 —— expandArchivedSessionIds 与 pickBaseSessionId 仅凭 parentId 归并普通分叉 ⇒ 归档原会话连带屏蔽活跃普通分叉、
   // 或按 parentId 归到错误父会话红；仅跟随真子代理后绿。BUG-621
   it('BUG-621：普通历史分叉（origin!==subagent 且不在 catalog）不继承归档也不被归一成父会话', async () => {
-    const { expandArchivedSessionIds } = await import('../../../packages/company-pack/src/client/data/workspace-text.ts')
+    const { expandArchivedSessionIds } = await import('../../../packages/company-pack/src/client/contract/workspace-text.ts')
     const byId = {
       'arch-parent': { id: 'arch-parent', origin: 'human', cwd: '/ws/company', updatedAt: 10 },
       'active-fork': { id: 'active-fork', origin: 'human', parentId: 'arch-parent', cwd: '/ws/company', updatedAt: 50, retainedBy: { mainView: 1 }, projectionValues: { agentPreset: 'ceo' } },

@@ -20,8 +20,8 @@ import type {
 import { ROLE_CANONICAL, ROLE_IDS } from '../../lib/shared/role-copy.ts'
 import type { CompanyT } from '../locales.ts'
 import { roleText } from '../roles.ts'
-import type { HubSubViewStore } from '../tabs/hub-subview-store.ts'
-import { openOnSessionSurface, type SidebarRightSurfaceLike } from '../wiring/sidebar-right-guard.ts'
+import type { HubSubViewStore } from '../contract/hub-subview-store.ts'
+import { openOnSessionSurface, type SidebarRightSurfaceLike } from '../contract/sidebar-right-guard.ts'
 
 export type SplitPresetId = 'ops' | 'review' | 'quiet'
 

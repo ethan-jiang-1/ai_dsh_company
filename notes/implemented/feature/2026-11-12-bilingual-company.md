@@ -15,7 +15,7 @@ Status: implemented
 ## 决定
 
 1. **单一语言开关与默认中文**：以 DSH `locale.preference` 为唯一语言源，经 [cordis.patch.yml](../../../packages/company-pack/cordis.patch.yml) 的 `locale.config.preference: zh` 设为默认中文；用户显式切换偏好优先，支持 Settings → General 实时切换。
-2. **表达层双语（zh/en）**：客户端经 DSH `ctx.locale.register` 注册 typed `company` 命名空间字典（[locales.ts](../../../packages/company-pack/src/client/locales.ts)）与按组件树隔离的培养语言 Context（[cultivation-copy.ts](../../../packages/company-pack/src/client/cultivation/cultivation-copy.ts)），角色显示名走表达层 `roles.*` 映射（[roles.ts](../../../packages/company-pack/src/client/roles.ts)）。
+2. **表达层双语（zh/en）**：客户端经 DSH `ctx.locale.register` 注册 typed `company` 命名空间字典（[locales.ts](../../../packages/company-pack/src/client/locales.ts)）与按组件树隔离的培养语言 Context（[cultivation-copy.ts](../../../packages/company-pack/src/client/contract/cultivation-copy.ts)），角色显示名走表达层 `roles.*` 映射（[roles.ts](../../../packages/company-pack/src/client/roles.ts)）。
 3. **Host 工作语言与双语回执**：Host 通过 [company-language.ts](../../../packages/company-pack/src/host/language/company-language.ts) 读取 `settings.describe()` 的 `locale.preference`（默认 `zh`，监听实时变更），经 [language-policy.ts](../../../packages/company-pack/src/host/prompt/language-policy.ts) 注入动态工作语言指令，命令回执/错误、签字提示与诊断摘要输出中英双语。
 4. **机械护栏**：以 [company-static-audit.mjs](../../../checks/lib/company-static-audit.mjs) R2（`no-literal-cjk-or-punct`）和 [.agents/skills/company-ui-change-definition/SKILL.md](../../../.agents/skills/company-ui-change-definition/SKILL.md) 锁定「`src/client/**` 字典外零硬编码中文、全量 UI 变更同 diff 带 zh+en」；内部代码注释、日志与开发者文档（I2/I3）经用户 2026-11-12 裁定排除，不做全量迁移。
 
@@ -28,7 +28,7 @@ Status: implemented
 ## 后果与现行载体
 
 - 客户端全部可见文案、页签、总部视图、培养面板与签字卡支持 `zh`/`en` 实时切换，无模块级全局语言状态；英文模式下由 `assertEnglishUiClean` 守卫零 CJK 泄漏。
-- 现行载体：[locales.ts](../../../packages/company-pack/src/client/locales.ts)、[roles.ts](../../../packages/company-pack/src/client/roles.ts)、[cultivation-copy.ts](../../../packages/company-pack/src/client/cultivation/cultivation-copy.ts)、[company-language.ts](../../../packages/company-pack/src/host/language/company-language.ts)、[language-policy.ts](../../../packages/company-pack/src/host/prompt/language-policy.ts)、[company-static-audit.mjs](../../../checks/lib/company-static-audit.mjs)。
+- 现行载体：[locales.ts](../../../packages/company-pack/src/client/locales.ts)、[roles.ts](../../../packages/company-pack/src/client/roles.ts)、[cultivation-copy.ts](../../../packages/company-pack/src/client/contract/cultivation-copy.ts)、[company-language.ts](../../../packages/company-pack/src/host/language/company-language.ts)、[language-policy.ts](../../../packages/company-pack/src/host/prompt/language-policy.ts)、[company-static-audit.mjs](../../../checks/lib/company-static-audit.mjs)。
 
 ## 验证
 

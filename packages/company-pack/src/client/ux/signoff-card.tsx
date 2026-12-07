@@ -19,7 +19,7 @@ import { isRoleId, type RoleId } from '../../lib/shared/role-copy.ts'
 import { cardStateOf, parseArgsObject, resultTextOf, textOf, type CardState } from '../../lib/presence/tool-card.ts'
 import type { COMPANY_NS, CompanyKey, CompanyT } from '../locales.ts'
 import { roleText } from '../roles.ts'
-import { ROLE_MARK } from '../ui/RoleBadge.tsx'
+import { ROLE_MARK } from '../contract/RoleBadge.tsx'
 
 export const SIGNOFF_TOOL_KEY = 'request_signoff' as const
 

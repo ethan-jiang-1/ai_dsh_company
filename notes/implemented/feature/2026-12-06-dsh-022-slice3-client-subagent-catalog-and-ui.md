@@ -3,7 +3,7 @@
 Status: implemented
 
 > Owns: packages/company-pack/src/lib/presence/presence.ts#synthesizeTeamViewFromCatalog
-> Pin: tests/client/data/company-data-lifecycle.spec.ts
+> Pin: tests/client/contract/company-data-lifecycle.spec.ts
 > Supersedes: 部分 notes/implemented/feature/2026-12-06-v65-slice1-layer0-purification-and-role-grouping.md
 
 ## 问题
@@ -39,6 +39,6 @@ DSH `0.2.2` 对浏览器客户端带来四项实质性变更：
 
 ## 验证
 
-- 合成名册与数据面生命周期：`tests/client/data/company-data-lifecycle.spec.ts`、`tests/lib/delegation/delegation-tree.spec.ts`、`tests/client/cultivation/cultivation-context-data.spec.ts`、`tests/client/ux/contextual-actions.spec.ts`。
+- 合成名册与数据面生命周期：`tests/client/contract/company-data-lifecycle.spec.ts`、`tests/lib/delegation/delegation-tree.spec.ts`、`tests/client/cultivation/cultivation-context-data.spec.ts`、`tests/client/ux/contextual-actions.spec.ts`。
 - 工具卡与 Layer 0 净身：`tests/client/ui/team-tool-card.spec.ts`、`tests/client/ux/surface-purification.spec.ts`、`tests/ui/ui-surface.spec.ts`、`tests/client/company-client-composition.spec.ts`、`tests/client/company-client-lifecycle-and-surface.spec.ts`。
 - 真实浏览器加载与双语双主题布局：`checks/lanes/client-load.entry.mjs`、`checks/lanes/ui-scene.entry.mjs`。

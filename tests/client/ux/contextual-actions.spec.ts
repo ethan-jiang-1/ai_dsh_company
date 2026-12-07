@@ -12,11 +12,11 @@ import {
   DeliverableFinalDocActions,
   isDeliverableFinalMarkdown,
 } from '../../../packages/company-pack/src/client/ux/contextual-actions.tsx'
-import { registerEmbeddedWorkshopSession } from '../../../packages/company-pack/src/client/ux/workshop-sessions.ts'
+import { registerEmbeddedWorkshopSession } from '../../../packages/company-pack/src/client/contract/workshop-sessions.ts'
 import { registerWaveS1Ux, S1_CLIENT_SURFACE_IDS, S1_TOOL_KEYS } from '../../../packages/company-pack/src/client/ux/register-s1-ux.ts'
-import { createComposeIntentStore } from '../../../packages/company-pack/src/client/cultivation/compose-intent-store.ts'
-import { createAttentionRegistry } from '../../../packages/company-pack/src/client/wiring/attention-registry.ts'
-import { createHubSubViewStore } from '../../../packages/company-pack/src/client/tabs/hub-subview-store.ts'
+import { createComposeIntentStore } from '../../../packages/company-pack/src/client/contract/compose-intent-store.ts'
+import { createAttentionRegistry } from '../../../packages/company-pack/src/client/contract/attention-registry.ts'
+import { createHubSubViewStore } from '../../../packages/company-pack/src/client/contract/hub-subview-store.ts'
 import { createCompanySlotRuntime } from '../../support/company-slot-runtime.ts'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true

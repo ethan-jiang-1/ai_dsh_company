@@ -11,23 +11,24 @@ import type {} from '@deepseek-ai/dsh-client-ui-layout/client'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar/client'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
 import type {} from '@deepseek-ai/dsh-client-ui-workspace/client'
-import { createCompanyDataPlane, WORKSPACE_TEXT_PATHS } from '../data/company-data-plane.ts'
-import { CATALOG_READ_LIMIT, CHARTER_READ_LIMIT, LEDGER_READ_LIMIT, POLICY_LINES_READ_LIMIT } from '../data/read-limits.ts'
+import { createCompanyDataPlane, WORKSPACE_TEXT_PATHS } from '../contract/company-data-plane.ts'
+import { CATALOG_READ_LIMIT, CHARTER_READ_LIMIT, LEDGER_READ_LIMIT, POLICY_LINES_READ_LIMIT } from '../contract/read-limits.ts'
 import { COMPANY_NS } from '../locales.ts'
-import { createStartupHandlers } from '../startup/startup-handlers.ts'
-import type { StartupStore } from '../startup/startup-store.ts'
-import type { ComposeIntentStore } from '../cultivation/compose-intent-store.ts'
-import type { DeliverablesFocusStore } from '../tabs/deliverables-focus-store.ts'
+import type { CreateStartupHandlersFn } from '../contract/startup-types.ts'
+import type { HqDomainViews } from '../contract/hq-views.ts'
+import type { StartupStore } from '../contract/startup-store.ts'
+import type { ComposeIntentStore } from '../contract/compose-intent-store.ts'
+import type { DeliverablesFocusStore } from '../contract/deliverables-focus-store.ts'
 import { sessionFileAddress } from '../../lib/deliverables/deliverables-address.ts'
 import type { RoleId } from '../../lib/shared/role-copy.ts'
-import { asSessionPageFace, type AttentionOpenTarget } from '../presence/attention-history.ts'
-import type { AttentionRegistry } from '../wiring/attention-registry.ts'
-import { makeContextWiring } from '../wiring/context-wiring.ts'
-import { archivedSessionIdsFromContext, pickCompanySessionTarget, resolveRootSessionId } from '../data/workspace-text.ts'
-import { openOnSessionSurface } from '../wiring/sidebar-right-guard.ts'
+import { asSessionPageFace, type AttentionOpenTarget } from '../contract/attention-history.ts'
+import type { AttentionRegistry } from '../contract/attention-registry.ts'
+import { makeContextWiring } from '../contract/context-wiring.ts'
+import { archivedSessionIdsFromContext, pickCompanySessionTarget, resolveRootSessionId } from '../contract/workspace-text.ts'
+import { openOnSessionSurface } from '../contract/sidebar-right-guard.ts'
 import { createCompanyToastSource, type CompanyToastSource } from './company-toast.tsx'
 import type { InlineCoachingRequest, InlineCoachingStore } from './inline-coaching-overlay.tsx'
-import { companyMotionAddress, companyRoleAddress } from './company-resources.tsx'
+import { companyMotionAddress, companyRoleAddress } from '../contract/resource-addresses.ts'
 import { asAttentionObservable } from './register-s1-ux.ts'
 import {
   COMPANY_HQ_CULTIVATION_SLOT,
@@ -43,6 +44,8 @@ import {
 export interface WaveS3Deps {
   readonly attention: AttentionRegistry
   readonly startupStore: StartupStore
+  readonly createStartupHandlers: CreateStartupHandlersFn
+  readonly hqViews: HqDomainViews
   readonly composeIntentStore?: ComposeIntentStore | undefined
   readonly deliverablesFocusStore?: DeliverablesFocusStore | undefined
   readonly inlineCoachingStore?: InlineCoachingStore | undefined
@@ -140,7 +143,7 @@ export function registerWaveS3Ux(ctx: ClientContext, deps: WaveS3Deps): WaveS3Ha
         currentLanguage,
         () => archivedSessionIdsFromContext(ctx),
       )
-      const { loadStartup, saveStartup, resetStartup } = createStartupHandlers({
+      const { loadStartup, saveStartup, resetStartup } = deps.createStartupHandlers({
         remote: scoped.remote,
         leadOf,
         readWorkspaceText,
@@ -293,6 +296,7 @@ export function registerWaveS3Ux(ctx: ClientContext, deps: WaveS3Deps): WaveS3Ha
             loadStartup,
             saveStartup,
             resetStartup,
+            views: deps.hqViews,
             ...(deps.composeIntentStore === undefined ? {} : { composeIntentStore: deps.composeIntentStore }),
             ...(deps.deliverablesFocusStore === undefined ? {} : { deliverablesFocusStore: deps.deliverablesFocusStore }),
           }),

@@ -1,7 +1,7 @@
 import type { SessionFollowFrame } from '@deepseek-ai/dsh-api-session-controller/types'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { describe, expect, it } from 'vitest'
-import { createCompanySessionAdapters, createLeadLookup } from '../../../packages/company-pack/src/client/wiring/company-session-adapters.ts'
+import { createCompanySessionAdapters, createLeadLookup } from '../../../packages/company-pack/src/client/contract/company-session-adapters.ts'
 
 const sessionId = (value: string): SessionId => value as SessionId
 

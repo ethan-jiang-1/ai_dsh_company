@@ -140,7 +140,7 @@ describe('planPrePush 按改动面精准选步', () => {
     ])
     expect(planPrePush(['tests/fixtures/catalog.contract.json']).targetedSpecs).toEqual([
       'tests/repo/budget/fixture-provenance.spec.ts',
-      'tests/client/data/catalog-contract.spec.ts',
+      'tests/client/contract/catalog-contract.spec.ts',
     ])
     expect(planPrePush(['tests/fixtures/deliverables-r1/workspace.expected/deliverables/kb-rag-assessment.md']).targetedSpecs).toEqual([
       'tests/repo/budget/fixture-provenance.spec.ts',

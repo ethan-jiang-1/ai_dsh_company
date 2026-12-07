@@ -10,8 +10,8 @@ import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { zh, type CompanyKey } from '../../../packages/company-pack/src/client/locales.ts'
 import { ArchiveHubTab, CompanyTabMenuItems, OpsHubTab } from '../../../packages/company-pack/src/client/tabs/company-hub-tabs.tsx'
 import { cancelPendingLeadDelivery, listRecentMotionDrafts, mergeExecutiveSeats, prefillPromptToMain, relayMentionToMain } from '../../../packages/company-pack/src/client/tabs/live-matter-desk.tsx'
-import { createHubSubViewStore, type HubSubViewState } from '../../../packages/company-pack/src/client/tabs/hub-subview-store.ts'
-import { createAttentionRegistry } from '../../../packages/company-pack/src/client/wiring/attention-registry.ts'
+import { createHubSubViewStore, type HubSubViewState } from '../../../packages/company-pack/src/client/contract/hub-subview-store.ts'
+import { createAttentionRegistry } from '../../../packages/company-pack/src/client/contract/attention-registry.ts'
 import { RUN_BUNDLE_PATHS } from '../../../packages/company-pack/src/lib/shared/run-bundle-paths.ts'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -871,7 +871,7 @@ describe('Wave W1 cohesive 2-hub tabs & tab menu actions', () => {
   })
 
   it('createHubSubViewStore：consumeOpsFocus 仅在待滚动时清零并支持缺省 nonce 状态', async () => {
-    const { createHubSubViewStore } = await import('../../../packages/company-pack/src/client/tabs/hub-subview-store.ts')
+    const { createHubSubViewStore } = await import('../../../packages/company-pack/src/client/contract/hub-subview-store.ts')
     const hubStore = createHubSubViewStore()
     hubStore.consumeOpsFocus()
     expect(hubStore.store.getSnapshot().opsFocusPending).toBe(false)
@@ -880,5 +880,25 @@ describe('Wave W1 cohesive 2-hub tabs & tab menu actions', () => {
     expect(hubStore.store.getSnapshot()).toMatchObject({ ops: 'board', opsRequestNonce: 1, opsFocusPending: true })
     hubStore.consumeOpsFocus()
     expect(hubStore.store.getSnapshot().opsFocusPending).toBe(false)
+  })
+
+  it('OpsHubTab 在未注入 t 时回落内置默认译者正常渲染', async () => {
+    const rt = baseRuntime()
+    const rtEn = {
+      ...rt,
+      store: rt.store,
+    }
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    try {
+      await act(async () => {
+        root.render(createElement(OpsHubTab, opsProps(rtEn, { t: undefined })))
+      })
+      expect(host.querySelector('[data-company-hub="ops"]')).not.toBeNull()
+    } finally {
+      await act(async () => { root.unmount() })
+      host.remove()
+    }
   })
 })

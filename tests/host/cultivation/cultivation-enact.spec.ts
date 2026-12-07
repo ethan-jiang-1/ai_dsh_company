@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, symlinkSync } from 'n
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { parseRecord } from '../../../packages/company-pack/src/lib/cultivation/cultivation.ts'
-import { parseEnactedSlug } from '../../../packages/company-pack/src/client/cultivation/cultivation-actions.ts'
+import { parseEnactedSlug } from '../../../packages/company-pack/src/client/contract/cultivation-actions.ts'
 import { cultivationRegistrations, invokeCultivation, withCultivationWorkspace } from '../../support/cultivation-harness.ts'
 
 describe('V6.5 Slice 4 · /cultivation enact 与跨角色 revoke --role', () => {

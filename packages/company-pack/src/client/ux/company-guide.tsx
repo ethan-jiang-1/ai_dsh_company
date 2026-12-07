@@ -14,21 +14,21 @@ import type { AttentionItem } from '../../lib/presence/attention.ts'
 import { asOptional } from '../../lib/shared/guards.ts'
 import { isRoleId } from '../../lib/shared/role-copy.ts'
 import { sessionFileAddress } from '../../lib/deliverables/deliverables-address.ts'
-import type { WorkspaceTextRead } from '../cultivation/cultivation-data.ts'
-import type { CompanyIdentity } from '../data/company-identity.ts'
-import { parseCatalog, type DeliverablesCatalogEntry } from '../data/deliverables-index.ts'
-import { CATALOG_READ_LIMIT } from '../data/read-limits.ts'
+import type { WorkspaceTextRead } from '../contract/cultivation-data.ts'
+import type { CompanyIdentity } from '../contract/company-identity.ts'
+import { parseCatalog, type DeliverablesCatalogEntry } from '../contract/deliverables-index.ts'
+import { CATALOG_READ_LIMIT } from '../contract/read-limits.ts'
 import {
   mergeSessionProjectionValues,
   readCompanyPulse,
   resolveRootSessionId,
   type ProjectionBag,
   type SessionProjectionSnapshotLike,
-} from '../data/workspace-text.ts'
+} from '../contract/workspace-text.ts'
 import type { COMPANY_NS } from '../locales.ts'
 import type { HqSection } from './company-hq.tsx'
 import type { SplitPresetId } from './company-triggers-shortcuts.ts'
-import { isEmbeddedWorkshopSession, subscribeEmbeddedWorkshopSessions } from './workshop-sessions.ts'
+import { isEmbeddedWorkshopSession, subscribeEmbeddedWorkshopSessions } from '../contract/workshop-sessions.ts'
 
 export interface PartitionedGuideEntries {
   readonly company: readonly SidebarRightGuideBox[]

@@ -26,7 +26,7 @@ export function run({ root, ok, fail }) {
   let catalog
   try {
     const source = readFileSync(join(root, 'packages/company-pack/src/client/tabs/company-tab-registration.ts'), 'utf8')
-    const identity = readFileSync(join(root, 'packages/company-pack/src/client/ui/tab-icons.tsx'), 'utf8')
+    const identity = readFileSync(join(root, 'packages/company-pack/src/client/contract/tab-icons.tsx'), 'utf8')
     const copy = readFileSync(join(root, 'packages/company-pack/src/client/locales.ts'), 'utf8')
     catalog = parseCompanyTabCatalog(source, identity, copy).map(tab => tab.title)
   } catch (error) {

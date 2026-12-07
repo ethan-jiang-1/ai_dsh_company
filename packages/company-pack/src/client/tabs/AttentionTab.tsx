@@ -29,8 +29,11 @@ import {
   type LivePending,
 } from '../../lib/presence/attention.ts'
 import { shortSessionId } from '../../lib/shared/text.ts'
-import { collectNonCompanySessionIds, expandArchivedSessionIds, filterLivePendingByWorkspace, mergeSessionProjectionValues, readCompanyPulse, sessionCwdOf, useArchivedSessionSet } from '../data/workspace-text.ts'
-import { PanelFrame, type PanelFrameProps } from './company-tabs.tsx'
+import { collectNonCompanySessionIds, expandArchivedSessionIds, filterLivePendingByWorkspace, mergeSessionProjectionValues, readCompanyPulse, sessionCwdOf, useArchivedSessionSet } from '../contract/workspace-text.ts'
+import { PanelFrame, type PanelFrameProps } from '../contract/PanelFrame.tsx'
+import { ATTENTION_KEYS, formatAttentionWhat } from '../contract/attention-format.ts'
+
+export { ATTENTION_KEYS, formatAttentionWhat }
 import {
   HISTORY_PAGE_MESSAGES,
   historyCandidates,
@@ -42,10 +45,10 @@ import {
   type HistoryTarget,
   type PendingAcrossSessions,
   type SessionPageFace,
-} from '../presence/attention-history.ts'
-import type { FloatRectLike } from '../ui/float-geometry.ts'
-import type { CompanyDataInjected } from '../data/use-company-data.ts'
-import { defaultCompanyT, type CompanyKey, type CompanyT } from '../locales.ts'
+} from '../contract/attention-history.ts'
+import type { FloatRectLike } from '../contract/float-geometry.ts'
+import type { CompanyDataInjected } from '../contract/use-company-data.ts'
+import { defaultCompanyT, type CompanyT } from '../locales.ts'
 import { memberRoleText } from '../roles.ts'
 
 /** 页签体注入面：follow 流 + 浮出 + 挂起项快照 + 会话跳转 + lead 归并。 */
@@ -79,13 +82,6 @@ const HISTORY_SCAN_CAP = 20
 /** 跨会话重读周期（别与会话内 2s 的活体轮询同频：那是内存读，这是 N 次远程读）。 */
 const HISTORY_REFRESH_MS = 15_000
 
-export const ATTENTION_KEYS: Readonly<Record<AttentionItem['kind'], CompanyKey>> = {
-  question: 'attention.kind.question',
-  approval: 'attention.kind.approval',
-  escalation: 'attention.kind.escalation',
-  completion: 'attention.kind.completion',
-}
-
 /** 相对时间（刚刚 / N 分钟前 / 按公司语言 zh-CN 24h 或 en-US 渲染 HH:MM）。 */
 function formatWhen(time: number, t: CompanyT): string {
   const delta = Date.now() - time
@@ -112,27 +108,6 @@ const itemKey = (item: AttentionItem): string =>
  * @returns 注意力面板。
  */
 const defaultAttentionT = defaultCompanyT
-
-/** 将 {@link AttentionItem.whatToken} 按当前语言字典展开为文案；旧条目/无 token 退回 `what`。 */
-export function formatAttentionWhat(item: Pick<AttentionItem, 'what' | 'whatToken'>, t: CompanyT): string {
-  const tok = item.whatToken
-  if (tok === undefined) return item.what
-  switch (tok.kind) {
-    case 'escalation-empty': return t('attention.escalationEmpty')
-    case 'completion': return t('attention.completionSummary', {
-      label: tok.label ?? t('attention.deliverableFallback'),
-    })
-    case 'approval-missing-tool': return t('attention.toolMissing')
-    case 'approval': {
-      const toolLabel = tok.toolName === 'request_signoff' ? t('attention.tool.requestSignoff') : tok.toolName
-      return tok.reason === undefined
-        ? toolLabel
-        : t('attention.approvalWithReason', { tool: toolLabel, reason: tok.reason })
-    }
-    case 'question-missing': return t('attention.questionMissing')
-    case 'question-multi': return t('attention.questionMulti', { first: tok.first, count: tok.count })
-  }
-}
 
 const resolveAttentionT = (t: CompanyT | undefined): CompanyT => t ?? defaultAttentionT
 

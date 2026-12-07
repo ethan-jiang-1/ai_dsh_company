@@ -32,7 +32,7 @@ import {
   readSessionProjectionValues,
   type CompanySessionStage,
   type ProjectionBag,
-} from '../data/workspace-text.ts'
+} from './workspace-text.ts'
 import type { CompanyT } from '../locales.ts'
 import { roleText } from '../roles.ts'
 import { ROLE_COPY, type RoleId } from '../../lib/shared/role-copy.ts'

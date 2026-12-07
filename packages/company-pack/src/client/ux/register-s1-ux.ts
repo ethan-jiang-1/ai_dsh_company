@@ -18,12 +18,12 @@ import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import { isRoleId, type RoleId } from '../../lib/shared/role-copy.ts'
 import type { AttentionItem, LivePending } from '../../lib/presence/attention.ts'
 import { COMPANY_NS } from '../locales.ts'
-import type { HubSubViewStore } from '../tabs/hub-subview-store.ts'
-import type { AttentionRegistry } from '../wiring/attention-registry.ts'
-import { openOnSessionSurface, trackReturnToMain } from '../wiring/sidebar-right-guard.ts'
-import { registerCompanySlot, type CompanySlotRegistryLike } from '../wiring/company-slot-register.ts'
-import type { ComposeIntentStore } from '../cultivation/compose-intent-store.ts'
-import type { DeliverablesFocusStore } from '../tabs/deliverables-focus-store.ts'
+import type { HubSubViewStore } from '../contract/hub-subview-store.ts'
+import type { AttentionRegistry } from '../contract/attention-registry.ts'
+import { openOnSessionSurface, trackReturnToMain } from '../contract/sidebar-right-guard.ts'
+import { registerCompanySlot, type CompanySlotRegistryLike } from '../contract/company-slot-register.ts'
+import type { ComposeIntentStore } from '../contract/compose-intent-store.ts'
+import type { DeliverablesFocusStore } from '../contract/deliverables-focus-store.ts'
 import {
   HeaderAttentionUtility,
   MotionCommandDock,
@@ -40,7 +40,7 @@ import {
   InlineCoachingOverlay,
   type InlineCoachingStore,
 } from './inline-coaching-overlay.tsx'
-import { makeCultivationActions } from '../cultivation/cultivation-actions.ts'
+import { makeCultivationActions } from '../contract/cultivation-actions.ts'
 import { AssistantCultivateAction, DeliverableFinalDocActions } from './contextual-actions.tsx'
 import { createRightSidebarExpandedObservable, HuddleRibbon } from './huddle-ribbon.tsx'
 import {
@@ -52,8 +52,8 @@ import {
 } from './signoff-card.tsx'
 
 import type { HqSection } from './company-hq.tsx'
-import { archivedSessionIdsFromContext, hasActiveCompanySession } from '../data/workspace-text.ts'
-import { readPresetOf } from '../ui/RoleBadge.tsx'
+import { archivedSessionIdsFromContext, hasActiveCompanySession } from '../contract/workspace-text.ts'
+import { readPresetOf } from '../contract/RoleBadge.tsx'
 
 export const S1_CLIENT_SURFACE_IDS = {
   toastOverlay: 'company-toast',

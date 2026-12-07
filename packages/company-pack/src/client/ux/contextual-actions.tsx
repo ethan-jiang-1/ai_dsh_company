@@ -12,9 +12,9 @@ import type {} from '@deepseek-ai/dsh-client-ui-sidebar-documentpreview/client'
 import { ROLE_COPY } from '../../lib/shared/role-copy.ts'
 import { resolveSessionDisplayRole } from '../../lib/delegation/delegation-tree.ts'
 import { normalizeSeatRoleId } from '../../lib/presence/session-events.ts'
-import { deriveCompanySessionStage, type ProjectionBag } from '../data/workspace-text.ts'
+import { deriveCompanySessionStage, type ProjectionBag } from '../contract/workspace-text.ts'
 import type { COMPANY_NS } from '../locales.ts'
-import { isEmbeddedWorkshopSession, subscribeEmbeddedWorkshopSessions } from './workshop-sessions.ts'
+import { isEmbeddedWorkshopSession, subscribeEmbeddedWorkshopSessions } from '../contract/workshop-sessions.ts'
 
 const DELIVERABLE_FINAL_RE = /(?:^|[\\/])\.dsh-company[\\/](?:deliverables|deliverables-archive)[\\/][^\\/]+[\\/]final\.md$/i
 

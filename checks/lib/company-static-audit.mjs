@@ -68,8 +68,8 @@ export const R4_RATCHET_CAPS = Object.freeze({
 
 const CLIENT_DICT_FILES = new Set([
   'packages/company-pack/src/client/locales.ts',
-  'packages/company-pack/src/client/cultivation/cultivation-copy.ts',
-  'packages/company-pack/src/client/ui/list-separator.ts',
+  'packages/company-pack/src/client/contract/cultivation-copy.ts',
+  'packages/company-pack/src/client/contract/list-separator.ts',
 ])
 
 /** Legacy `src/lib/**` files that host non-UI CLI diagnostics/markdown regexes (ratchet: max literal count). */
@@ -955,7 +955,7 @@ function hasDeclareModifier(node) {
     && (ts.getModifiers(node)?.some(m => m.kind === ts.SyntaxKind.DeclareKeyword) ?? false)
 }
 
-const CLIENT_SLOT_REGISTER_OWNER = 'packages/company-pack/src/client/wiring/company-slot-register.ts'
+const CLIENT_SLOT_REGISTER_OWNER = 'packages/company-pack/src/client/contract/company-slot-register.ts'
 
 function isEmptyCollectionCall(expr) {
   const inner = unwrapSingletonExpr(expr)
