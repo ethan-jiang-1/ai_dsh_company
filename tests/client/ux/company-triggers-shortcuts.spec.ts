@@ -353,4 +353,13 @@ describe('Wave S2 triggers, deep links, split presets, and shortcuts', () => {
       { preferNewPane: true },
     )
   })
+
+  // 负例留证 2026-12-07：BUG-602 —— openSubagentAside 未拦截 mode="external" 时错误调用 openResource 红；补拦截后绿。
+  it('BUG-602：openSubagentAside 遇到 mode="external" 直接拒绝打开无效 subagentchat 资源页签', async () => {
+    const { openSubagentAside } = await import('../../../packages/company-pack/src/client/ux/company-triggers-shortcuts.ts')
+    const openResource = vi.fn()
+    const sidebarRight = { mounted: { getSnapshot: () => 's1' as SessionId, subscribe: () => () => {} }, openResource }
+    openSubagentAside(sidebarRight, 'lead-1' as SessionId, 'ext-1' as SessionId, undefined, 1280, 'external')
+    expect(openResource).not.toHaveBeenCalled()
+  })
 })

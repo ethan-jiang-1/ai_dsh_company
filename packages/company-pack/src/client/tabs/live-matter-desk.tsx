@@ -12,7 +12,7 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { Button, StateDot, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
-import { buildDelegationTree, type DelegationSessionSummaryLike } from '../../lib/delegation/delegation-tree.ts'
+import { buildDelegationTree } from '../../lib/delegation/delegation-tree.ts'
 import { collectPendingSources } from '../../lib/presence/pending-sources.ts'
 import type { PresenceRow } from '../../lib/presence/presence.ts'
 import { normalizeSeatRoleId } from '../../lib/presence/session-events.ts'
@@ -127,6 +127,66 @@ function applyRelayMention(
   }
 }
 
+const LEAD_COMPOSER_RETRY_MS = 40
+const LEAD_COMPOSER_MAX_RETRIES = 36
+
+/** 按调用面令牌（显式 `cancelKey` 或函数引用）隔离挂起重试取消器（WeakMap 零强引用，HMR 卸载自动回收）。 */
+const pendingLeadDeliveries = new WeakMap<object, () => void>()
+
+/** 显式取消并清理某个作用域令牌上挂起的主会话输入框异步投递轮询（供新投递抢占与 HMR effect 卸载共用）。 */
+export function cancelPendingLeadDelivery(cancelKey: object): void {
+  pendingLeadDeliveries.get(cancelKey)?.()
+  pendingLeadDeliveries.delete(cancelKey)
+}
+
+function deliverToLeadComposer(
+  leadId: SessionId,
+  composerFor: (leadId: SessionId) => MainComposerControlLike | undefined,
+  apply: (control: MainComposerControlLike, deferFocus: boolean) => void,
+  opts: {
+    readonly deferFocusOnImmediate: boolean
+    readonly allowRetry: boolean
+    readonly cancelKey: object
+  },
+): boolean {
+  // BUG-603：新交付立即取消同一调用作用域上的旧挂起轮询，防止快速连续点击导致旧草稿晚到串写。
+  cancelPendingLeadDelivery(opts.cancelKey)
+
+  const immediate = composerFor(leadId)
+  if (immediate !== undefined) {
+    apply(immediate, opts.deferFocusOnImmediate)
+    return true
+  }
+  if (!opts.allowRetry || typeof setTimeout !== 'function') return false
+  let remaining = LEAD_COMPOSER_MAX_RETRIES
+  let cancelled = false
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const cancel = (): void => {
+    cancelled = true
+    if (timer !== undefined && typeof clearTimeout === 'function') clearTimeout(timer)
+    timer = undefined
+  }
+  pendingLeadDeliveries.set(opts.cancelKey, cancel)
+  const attempt = (): void => {
+    if (cancelled) return
+    timer = undefined
+    const lateControl = composerFor(leadId)
+    if (lateControl !== undefined) {
+      if (pendingLeadDeliveries.get(opts.cancelKey) === cancel) pendingLeadDeliveries.delete(opts.cancelKey)
+      apply(lateControl, false)
+      return
+    }
+    remaining -= 1
+    if (remaining > 0) {
+      timer = setTimeout(attempt, LEAD_COMPOSER_RETRY_MS)
+    } else if (pendingLeadDeliveries.get(opts.cancelKey) === cancel) {
+      pendingLeadDeliveries.delete(opts.cancelKey)
+    }
+  }
+  timer = setTimeout(attempt, LEAD_COMPOSER_RETRY_MS)
+  return false
+}
+
 /** 从右栏一次性高管席位转回主会话输入框并预填 `@<roleId> `（含跨子会话切回主视图与前缀去重）。 */
 export function relayMentionToMain(deps: {
   readonly sessionId: SessionId
@@ -134,24 +194,24 @@ export function relayMentionToMain(deps: {
   readonly leadOf: (sessionId: SessionId) => SessionId
   readonly openLead?: ((leadId: SessionId) => void) | undefined
   readonly composerFor: (leadId: SessionId) => MainComposerControlLike | undefined
+  readonly cancelKey?: object | undefined
 }): boolean {
   const leadId = deps.leadOf(deps.sessionId)
   const switched = deps.sessionId !== leadId
-  if (switched) {
+  // 即使 sessionId === leadId，若当前处于 HQ/浮窗导致 composer 未挂载，同样需调 openLead 切回主视图。
+  if (switched || deps.composerFor(leadId) === undefined) {
     deps.openLead?.(leadId)
   }
-  const control = deps.composerFor(leadId)
-  if (control !== undefined) {
-    applyRelayMention(control, deps.roleId, switched)
-    return true
-  }
-  if (switched && typeof setTimeout === 'function') {
-    setTimeout(() => {
-      const lateControl = deps.composerFor(leadId)
-      if (lateControl !== undefined) applyRelayMention(lateControl, deps.roleId, false)
-    }, 50)
-  }
-  return false
+  return deliverToLeadComposer(
+    leadId,
+    deps.composerFor,
+    (control, deferFocus) => { applyRelayMention(control, deps.roleId, deferFocus) },
+    {
+      deferFocusOnImmediate: switched,
+      allowRetry: switched || deps.openLead !== undefined,
+      cancelKey: deps.cancelKey ?? deps.openLead ?? deps.composerFor,
+    },
+  )
 }
 
 function applyPrefillPrompt(
@@ -178,24 +238,23 @@ export function prefillPromptToMain(deps: {
   readonly leadOf: (sessionId: SessionId) => SessionId
   readonly openLead?: ((leadId: SessionId) => void) | undefined
   readonly composerFor: (leadId: SessionId) => MainComposerControlLike | undefined
+  readonly cancelKey?: object | undefined
 }): boolean {
   const trimmedPrompt = deps.prompt.trim()
   if (trimmedPrompt === '') return false
   const leadId = deps.leadOf(deps.sessionId)
   const switched = deps.sessionId !== leadId
   deps.openLead?.(leadId)
-  const control = deps.composerFor(leadId)
-  if (control !== undefined) {
-    applyPrefillPrompt(control, trimmedPrompt, switched)
-    return true
-  }
-  if (switched && typeof setTimeout === 'function') {
-    setTimeout(() => {
-      const lateControl = deps.composerFor(leadId)
-      if (lateControl !== undefined) applyPrefillPrompt(lateControl, trimmedPrompt, false)
-    }, 50)
-  }
-  return false
+  return deliverToLeadComposer(
+    leadId,
+    deps.composerFor,
+    (control, deferFocus) => { applyPrefillPrompt(control, trimmedPrompt, deferFocus) },
+    {
+      deferFocusOnImmediate: switched,
+      allowRetry: switched || deps.openLead !== undefined,
+      cancelKey: deps.cancelKey ?? deps.openLead ?? deps.composerFor,
+    },
+  )
 }
 
 function presenceStatusToSeat(status: PresenceRow['status']): 'running' | 'done' | 'failed' {
@@ -392,15 +451,24 @@ export function LiveMatterDesk(props: OpsHubTabProps & { readonly t: CompanyT })
   const floating = isFloatingPaneInfo(info)
 
   const data = useCompanyData(tabRest, props.sessionId, props.useProjection, props.useSessions, { stream: true })
-  const byId = props.useSessions(state => state.byId as Readonly<Record<string, DelegationSessionSummaryLike>> | undefined)
+  const byId = props.useSessions(state => state.byId)
+  const projectionsBySession = props.useSessions(state => state.projectionsBySession)
   const liveValues = props.useSessions(state => state.projectionsBySession?.[props.sessionId]?.values)
   const summaryValues = props.useSessions(state => state.byId?.[props.sessionId]?.projectionValues)
   const values = mergeSessionProjectionValues(liveValues, summaryValues)
   const pulse = readCompanyPulse(values)
   const leadSessionId = props.leadOf(props.sessionId)
   const tree = useMemo(
-    () => buildDelegationTree(byId === undefined ? {} : { byId }, leadSessionId),
-    [byId, leadSessionId],
+    () => buildDelegationTree(
+      byId === undefined && projectionsBySession === undefined
+        ? {}
+        : {
+          ...(byId === undefined ? {} : { byId }),
+          ...(projectionsBySession === undefined ? {} : { projectionsBySession }),
+        },
+      leadSessionId,
+    ),
+    [byId, projectionsBySession, leadSessionId],
   )
 
   const seats = useMemo(() => mergeExecutiveSeats({
@@ -411,7 +479,7 @@ export function LiveMatterDesk(props: OpsHubTabProps & { readonly t: CompanyT })
     t,
   }), [data.rows, tree.nodes, pulse?.seats, leadSessionId, t])
 
-  const reconciled = reconcilePulseDelegations(pulse, byId, String(leadSessionId))
+  const reconciled = reconcilePulseDelegations(pulse, byId, String(leadSessionId), projectionsBySession)
   const activeCount = seats.length > 0
     ? seats.filter(seat => seat.status === 'running').length
     : reconciled.activeCount

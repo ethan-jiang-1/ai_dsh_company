@@ -1,7 +1,7 @@
 import type { SessionFollowFrame } from '@deepseek-ai/dsh-api-session-controller/types'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { describe, expect, it } from 'vitest'
-import { createCompanySessionAdapters } from '../../../packages/company-pack/src/client/wiring/company-session-adapters.ts'
+import { createCompanySessionAdapters, createLeadLookup } from '../../../packages/company-pack/src/client/wiring/company-session-adapters.ts'
 
 const sessionId = (value: string): SessionId => value as SessionId
 
@@ -67,7 +67,7 @@ describe('company session adapters', () => {
 
     expect(adapters.leadOf(child)).toBe(lead)
     expect(adapters.leadOf(lead)).toBe(lead)
-    expect(lookups).toEqual([child, lead])
+    expect(lookups).toEqual([child, lead, lead])
     lookups.length = 0
 
     const stream = adapters.follow(child, signal)
@@ -77,7 +77,35 @@ describe('company session adapters', () => {
       { kind: 'history', events: [event] },
       { kind: 'event', event: { ...event, seq: 8, time: event.time + 1 } },
     ])
-    expect(lookups).toEqual([child])
+    expect(lookups).toEqual([child, lead])
     expect(requests).toEqual([{ address: { kind: 'session', sessionId: lead }, signal }])
+  })
+
+  // 负例留证 2026-12-07：BUG-601 —— createLeadLookup 仅跳 1 层时 depth-2 worker 返回 vp-eng 而非根 lead 红；循环防环回溯后绿。
+  it('BUG-601：createLeadLookup 沿父链回溯到任意深度根 Lead（depth >= 2）并对环状引用安全收敛', () => {
+    const vp = sessionId('vp-eng-depth1')
+    const worker = sessionId('worker-depth2')
+    const cycA = sessionId('cycle-a')
+    const cycB = sessionId('cycle-b')
+    const parents = new Map<SessionId, SessionId>([
+      [worker, vp],
+      [vp, lead],
+      [cycA, cycB],
+      [cycB, cycA],
+    ])
+    const sessions = {
+      subagentAddress(id: SessionId) {
+        const parentSessionId = parents.get(id)
+        return parentSessionId === undefined
+          ? undefined
+          : { parentSessionId, childSessionId: id, mode: 'continuable' as const }
+      },
+    }
+    const leadOf = createLeadLookup(sessions)
+    expect(leadOf(worker)).toBe(lead)
+    expect(leadOf(vp)).toBe(lead)
+    expect(leadOf(lead)).toBe(lead)
+    // 环状父链不能死循环，必须稳定终止
+    expect([cycA, cycB]).toContain(leadOf(cycA))
   })
 })

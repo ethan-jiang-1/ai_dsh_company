@@ -113,10 +113,21 @@ export function installSidebarTreeKeyboard(doc: Document, deps: Partial<SidebarT
       tree.setAttribute(TREE_MARK, 'true')
       const previous = roving.get(tree)
       const active = doc.activeElement
-      const preferred = previous !== undefined && previous.isConnected
-        ? previous
-        : active !== null && active instanceof Element ? active.closest<HTMLElement>('[role="treeitem"]') ?? undefined : undefined
-      const next = syncRovingTabIndex(tree, preferred !== undefined && tree.contains(preferred) ? preferred : undefined)
+      const activeRow = active !== null && active instanceof Element
+        ? active.closest<HTMLElement>('[role="treeitem"]') ?? undefined
+        : undefined
+      const focusInTree = activeRow !== undefined && tree.contains(activeRow)
+      // BUG-606：焦点在树内时保持用户当前游标行；焦点在树外且存在 aria-selected=true 时，
+      // 让 roving 入口跟随当前激活会话，不再永久锁死在初始化缓存的首行工作区上。
+      const selectedRow = rowsOf(tree).find(row => row.getAttribute('aria-selected') === 'true')
+      const preferred = focusInTree
+        ? activeRow
+        : selectedRow !== undefined
+          ? selectedRow
+          : previous !== undefined && previous.isConnected && tree.contains(previous)
+            ? previous
+            : undefined
+      const next = syncRovingTabIndex(tree, preferred)
       if (next !== undefined) roving.set(tree, next)
     }
   }

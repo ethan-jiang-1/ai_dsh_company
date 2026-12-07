@@ -6,9 +6,9 @@
  */
 // 负例留证 2026-12-04：makeOpenMember 导航后未调用 returnToMain ⇒ BUG-464 从 HQ 浮窗跳转成员未退 HQ 遮罩红；接入后绿。BUG-464
 import { describe, expect, it, vi } from 'vitest'
-import { makeOpenMember } from '../../../packages/company-pack/src/client/wiring/member-navigation.ts'
+import { makeOpenMember, type OpenMemberTarget } from '../../../packages/company-pack/src/client/wiring/member-navigation.ts'
 
-function deps(mainView = 1) {
+function deps(mainView = 1, returnToMain?: () => void) {
   const sessions = {
     retainInfo: vi.fn(() => ({ getSnapshot: () => ({ retainedBy: { mainView } }) })),
     refresh: vi.fn(async () => {}),
@@ -17,10 +17,11 @@ function deps(mainView = 1) {
     sessions,
     uiWorkspace: { openSession: vi.fn() },
     leadOf: vi.fn(() => 'lead-session'),
+    ...(returnToMain === undefined ? {} : { returnToMain }),
   }
 }
 
-const open = (d: ReturnType<typeof deps>, sessionId: string, member: { readonly id: string, readonly role: 'lead' | 'teammate' }) =>
+const open = (d: ReturnType<typeof deps>, sessionId: string, member: OpenMemberTarget) =>
   makeOpenMember(d as never)(sessionId as never, member)
 
 describe('makeOpenMember', () => {
@@ -58,18 +59,31 @@ describe('makeOpenMember', () => {
 
   it('BUG-464：打开 lead 或已 retain 的 teammate 后调用 returnToMain 关闭全局覆盖层；未导航时不调用', async () => {
     const returnToMainLead = vi.fn()
-    const leadDeps = { ...deps(), returnToMain: returnToMainLead }
-    await makeOpenMember(leadDeps as never)('session-1' as never, { id: 'lead-session', role: 'lead' })
+    await open(deps(1, returnToMainLead), 'session-1', { id: 'lead-session', role: 'lead' })
     expect(returnToMainLead).toHaveBeenCalledTimes(1)
 
     const returnToMainTeam = vi.fn()
-    const teamDeps = { ...deps(1), returnToMain: returnToMainTeam }
-    await makeOpenMember(teamDeps as never)('session-1' as never, { id: 'member-1', role: 'teammate' })
+    await open(deps(1, returnToMainTeam), 'session-1', { id: 'member-1', role: 'teammate' })
     expect(returnToMainTeam).toHaveBeenCalledTimes(1)
 
     const returnToMainSkipped = vi.fn()
-    const skippedDeps = { ...deps(0), returnToMain: returnToMainSkipped }
-    await makeOpenMember(skippedDeps as never)('session-1' as never, { id: 'member-1', role: 'teammate' })
+    await open(deps(0, returnToMainSkipped), 'session-1', { id: 'member-1', role: 'teammate' })
     expect(returnToMainSkipped).not.toHaveBeenCalled()
+  })
+
+  // 负例留证 2026-12-07：BUG-602 —— makeOpenMember 忽略 mode/parentId 时，external 仍打开坏本地会话且 one-shot/depth-2 错转成 continuable+lead 红；补守卫与透传后绿。
+  it('BUG-602：makeOpenMember 拒绝 external 子代理，并为 one-shot 与 depth-2 透传真实 mode 与 direct parentId', async () => {
+    const extDeps = deps(1)
+    await open(extDeps, 'session-1', { id: 'ext-1', role: 'teammate', mode: 'external', parentId: 'lead-session' })
+    expect(extDeps.sessions.refresh).not.toHaveBeenCalled()
+    expect(extDeps.uiWorkspace.openSession).not.toHaveBeenCalled()
+
+    const oneShotDeps = deps(1)
+    await open(oneShotDeps, 'session-1', { id: 'worker-1', role: 'teammate', mode: 'one-shot', parentId: 'vp-eng-1' })
+    expect(oneShotDeps.uiWorkspace.openSession).toHaveBeenCalledWith({
+      parentSessionId: 'vp-eng-1',
+      childSessionId: 'worker-1',
+      mode: 'one-shot',
+    })
   })
 })

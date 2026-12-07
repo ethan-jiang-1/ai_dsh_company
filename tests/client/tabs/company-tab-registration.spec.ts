@@ -406,4 +406,67 @@ describe('company tab registration', () => {
     expect(Object.keys(opsProps)).not.toContain('t')
     expect(Object.keys(archiveProps)).not.toContain('t')
   })
+
+  // 负例留证 2026-12-07：BUG-605 —— GuideEntryWithTabInfo 漏调 close() 且在 standard 非公司会话未隐藏入口时本用例红；补齐 close?.() 与非公司门控后绿。
+  it('BUG-605：GuideEntryWithTabInfo 替换打开后同步 close() 防僵尸指南标签，且 standard 非公司会话隐藏作战室/档案室入口', async () => {
+    const openTab = vi.fn()
+    const close = vi.fn()
+    const useTabInfo = () => ({ tab: { actions: { openTab, close } } })
+    const makeSessionsHook = (preset: string) => {
+      const state = {
+        byId: { 's-guide': { projectionValues: { agentPreset: preset } } },
+        projectionsBySession: { 's-guide': { values: { agentPreset: preset } } },
+      }
+      return (sel: (s: typeof state) => unknown) => sel(state)
+    }
+
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    try {
+      // 1) 公司会话：渲染入口卡，点击后依次调 openTab(kind, { replaceTab: true }) 与 close()
+      await act(async () => {
+        root.render(createElement(OpsGuideEntry, {
+          entryId: 'dsh-company-pack/ops',
+          kind: 'company-ops',
+          sessionId: 's-guide',
+          useSessions: makeSessionsHook('ceo'),
+          useTabInfo,
+          t: translateWithLocaleRuntime(zh),
+        } as Parameters<typeof OpsGuideEntry>[0]))
+      })
+      const btn = host.querySelector('button.wk-guide-entry') as HTMLButtonElement | null
+      expect(btn).not.toBeNull()
+      await act(async () => { btn!.click() })
+      expect(openTab).toHaveBeenCalledWith('company-ops', { replaceTab: true })
+      expect(close).toHaveBeenCalledTimes(1)
+
+      // 2) 非公司 standard 会话：不渲染按钮，输出隐藏占位标记让原生指南页彻底不泄漏公司页签
+      await act(async () => {
+        root.render(createElement(OpsGuideEntry, {
+          entryId: 'dsh-company-pack/ops',
+          kind: 'company-ops',
+          sessionId: 's-guide',
+          useSessions: makeSessionsHook('standard'),
+          useTabInfo,
+          t: translateWithLocaleRuntime(zh),
+        } as Parameters<typeof OpsGuideEntry>[0]))
+      })
+      expect(host.querySelector('button.wk-guide-entry')).toBeNull()
+      expect(host.querySelector('[data-company-guide-entry-hidden="company-ops"]')).not.toBeNull()
+
+      // 盲审补强：真 DSH GuideBody 会在 .entryCell 与槽组件间包一层 <span data-slot>，CSS 必须跨 data-slot 折叠直接子项 .entryCell
+      const { installStyles } = await import('../../../packages/company-pack/src/client/ui/styles.ts')
+      const disposeStyles = installStyles()
+      try {
+        const css = document.head.querySelector('style[data-company-pack="styles"]')?.textContent ?? ''
+        expect(css).toContain('[data-sidebar-right-guide] > :has([data-company-guide-entry-hidden])')
+      } finally {
+        disposeStyles()
+      }
+    } finally {
+      await act(async () => { root.unmount() })
+      host.remove()
+    }
+  })
 })

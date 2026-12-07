@@ -15,42 +15,77 @@ import { normalizeSeatRoleId } from '../presence/session-events.ts'
 import { isRoleId } from '../shared/role-copy.ts'
 import { shortSessionId } from '../shared/text.ts'
 
-/** `byId` 里本模块用到的 session 摘要（结构型，只依赖 wire 形状）。 */
+/** 委派投影袋的结构型切片（避免宽泛 Record<string, unknown>，兼容 DSH 0.2.2 `TeamProjection` 与单测夹具）。 */
+export interface DelegationProjectionValuesLike {
+  readonly agentPreset?: unknown
+  readonly subagentCatalog?: unknown
+  readonly subagentTiming?: unknown
+  readonly companyDelegationTerminal?: unknown
+  readonly agentTeam?: unknown
+}
+
+/** `byId` 里本模块用到的 session 摘要（结构型，兼容 DSH 0.2.2 `SessionSummary` 与单测精简夹具）。 */
 export interface DelegationSessionSummaryLike {
-  readonly parentId?: string
-  readonly origin?: 'subagent'
-  readonly running?: boolean
-  readonly displayTitle?: string
-  readonly projectionValues?: {
-    readonly agentPreset?: string | null
-    readonly subagentCatalog?: readonly DelegationCatalogEntryLike[]
-    readonly subagentTiming?: { readonly lastTurnCompleted?: boolean }
-    readonly companyDelegationTerminal?: { readonly lastTurnEnd?: string }
-    /** Lead 的团队成员名册：`spawn_teammate` 子会话的真实身份住这里（BUG-555）。 */
-    readonly agentTeam?: {
-      readonly members?: readonly {
-        readonly id?: string
-        readonly name?: string
-        readonly role?: string
-        readonly phase?: string
-      }[]
-    }
-  }
+  readonly parentId?: string | undefined
+  readonly parentSessionId?: string | undefined
+  readonly origin?: string | undefined
+  readonly cwd?: string | undefined
+  readonly running?: boolean | undefined
+  readonly displayTitle?: string | undefined
+  readonly projectionValues?: DelegationProjectionValuesLike | undefined
 }
 
 /** 父会话 `subagentCatalog` v3 投影里的一个直接 child。 */
 export interface DelegationCatalogEntryLike {
   readonly id: string
   /** DSH 0.2.2 `subagent/catalog` v3 唯一兄弟短名（如 `vp-eng-q3`、`agent-1`）。 */
-  readonly name?: string
-  readonly label?: string
-  readonly mode?: string
-  readonly createdAt?: number
+  readonly name?: string | undefined
+  readonly label?: string | undefined
+  readonly mode?: string | undefined
+  readonly createdAt?: number | undefined
 }
 
-/** 本模块需要的 sessions store 切片。 */
+/** 本模块需要的 sessions store 切片（兼容 `Record<SessionId, SessionSummary>` 与 `Record<string, ...>`）。 */
 export interface DelegationSessionStoreLike {
-  readonly byId?: Readonly<Record<string, DelegationSessionSummaryLike>>
+  readonly byId?: Readonly<Record<string, DelegationSessionSummaryLike | undefined>> | undefined
+  readonly projectionsBySession?: Readonly<Record<string, { readonly values?: DelegationProjectionValuesLike | undefined } | undefined>> | undefined
+}
+
+function readCatalogEntries(projections: DelegationProjectionValuesLike | undefined): readonly DelegationCatalogEntryLike[] {
+  const raw = projections?.subagentCatalog
+  if (!Array.isArray(raw)) return []
+  return raw.filter((item): item is DelegationCatalogEntryLike =>
+    typeof item === 'object' && item !== null && typeof Reflect.get(item, 'id') === 'string')
+}
+
+function readAgentTeamMembers(projections: DelegationProjectionValuesLike | undefined): ReadonlyArray<{ readonly id?: unknown; readonly agentId?: unknown; readonly name?: unknown }> {
+  const team = projections?.agentTeam
+  if (typeof team !== 'object' || team === null) return []
+  const members = Reflect.get(team, 'members')
+  return Array.isArray(members) ? members as ReadonlyArray<{ readonly id?: unknown; readonly agentId?: unknown; readonly name?: unknown }> : []
+}
+
+function teamMemberId(member: { readonly id?: unknown; readonly agentId?: unknown }): string | undefined {
+  if (typeof member.id === 'string' && member.id !== '') return member.id
+  if (typeof member.agentId === 'string' && member.agentId !== '') return member.agentId
+  return undefined
+}
+
+function readSubagentTiming(projections: DelegationProjectionValuesLike | undefined): { readonly lastTurnCompleted?: unknown } | undefined {
+  const timing = projections?.subagentTiming
+  return typeof timing === 'object' && timing !== null ? timing as { readonly lastTurnCompleted?: unknown } : undefined
+}
+
+function readTerminalLastTurnEnd(projections: DelegationProjectionValuesLike | undefined): string | undefined {
+  const terminal = projections?.companyDelegationTerminal
+  if (typeof terminal !== 'object' || terminal === null) return undefined
+  const lastTurnEnd = Reflect.get(terminal, 'lastTurnEnd')
+  return typeof lastTurnEnd === 'string' ? lastTurnEnd : undefined
+}
+
+function readAgentPreset(projections: DelegationProjectionValuesLike | undefined): string | null {
+  const preset = projections?.agentPreset
+  return typeof preset === 'string' ? preset : null
 }
 
 /** 一个只读节点。`terminal` 优先来自 host 投影；缺时 unavailable，不当作“已完成”。 */
@@ -127,7 +162,33 @@ export function isLeadDelegationOwner(ownerLabel: string, root: DelegationNode |
  */
 export function buildDelegationTree(store: DelegationSessionStoreLike, rootSessionId: string): DelegationTree {
   const byId = store.byId ?? {}
+  const projectionsBySession = store.projectionsBySession
   const seen = new Set<string>()
+
+  const projectionsOf = (id: string, summary: DelegationSessionSummaryLike | undefined): DelegationProjectionValuesLike | undefined => {
+    const cold = summary?.projectionValues
+    const live = projectionsBySession?.[id]?.values
+    if (live === undefined) return cold
+    if (cold === undefined) return live
+    // BUG-598：仅用 live 中 !== undefined 的键覆盖 cold，防止显式 undefined 抹掉冷投影；
+    // 且当 DSH 0.2.2 live agentTeam 不含 members 时保留 cold.agentTeam.members 历史成员名册。
+    const merged: {
+      agentPreset?: unknown
+      subagentCatalog?: unknown
+      subagentTiming?: unknown
+      companyDelegationTerminal?: unknown
+      agentTeam?: unknown
+    } = {
+      agentPreset: live.agentPreset !== undefined ? live.agentPreset : cold.agentPreset,
+      subagentCatalog: live.subagentCatalog !== undefined ? live.subagentCatalog : cold.subagentCatalog,
+      subagentTiming: live.subagentTiming !== undefined ? live.subagentTiming : cold.subagentTiming,
+      companyDelegationTerminal: live.companyDelegationTerminal !== undefined
+        ? live.companyDelegationTerminal
+        : cold.companyDelegationTerminal,
+      agentTeam: live.agentTeam !== undefined ? live.agentTeam : cold.agentTeam,
+    }
+    return merged
+  }
 
   const visit = (
     id: string,
@@ -138,23 +199,28 @@ export function buildDelegationTree(store: DelegationSessionStoreLike, rootSessi
   ): DelegationNode => {
     seen.add(id)
     const summary = byId[id]
-    const catalog = summary?.projectionValues?.subagentCatalog ?? []
+    const liveProjections = projectionsBySession?.[id]?.values
+    const coldProjections = summary?.projectionValues
+    const projections = projectionsOf(id, summary)
+    const catalog = readCatalogEntries(projections)
     const childEntries = new Map<string, DelegationCatalogEntryLike>()
     for (const child of catalog) childEntries.set(child.id, child)
     // byId 里 parentId 指向本节点的 child 也要进树（catalog 可能迟到/缺条目）。
     for (const [candidateId, candidate] of Object.entries(byId)) {
-      if (candidate.parentId !== id || childEntries.has(candidateId)) continue
-      childEntries.set(candidateId, { id: candidateId })
-    }
-    // 本节点的名册只描述它的直接 child；逐层向 visit 传递，避免跨层错认。
-    const memberNames = new Map<string, string>()
-    for (const member of summary?.projectionValues?.agentTeam?.members ?? []) {
-      if (typeof member.id === 'string' && typeof member.name === 'string' && member.name !== '') {
-        memberNames.set(member.id, member.name)
+      if (candidate !== undefined && candidate.parentId === id && !childEntries.has(candidateId)) {
+        childEntries.set(candidateId, { id: candidateId })
       }
     }
-    const timing = summary?.projectionValues?.subagentTiming
-    const terminalKind = summary?.projectionValues?.companyDelegationTerminal?.lastTurnEnd
+    // 本节点的名册只描述它的直接 child；先收 cold 再用 live 覆盖，防止 0.2.2 无 members 的 live agentTeam 冲掉历史名册。
+    const memberNames = new Map<string, string>()
+    for (const member of [...readAgentTeamMembers(coldProjections), ...readAgentTeamMembers(liveProjections)]) {
+      const mid = teamMemberId(member)
+      if (mid !== undefined && typeof member.name === 'string' && member.name !== '') {
+        memberNames.set(mid, member.name)
+      }
+    }
+    const timing = readSubagentTiming(projections)
+    const terminalKind = readTerminalLastTurnEnd(projections)
     const terminal = terminalKind === 'completed'
       ? 'completed'
       : terminalKind === 'error'
@@ -167,7 +233,7 @@ export function buildDelegationTree(store: DelegationSessionStoreLike, rootSessi
       .filter(child => !seen.has(child.id))
       .sort((left, right) => (left.createdAt ?? 0) - (right.createdAt ?? 0) || left.id.localeCompare(right.id))
       .map(child => visit(child.id, id, depth + 1, child, memberNames.get(child.id)))
-    const inheritedPreset = summary?.projectionValues?.agentPreset ?? null
+    const inheritedPreset = readAgentPreset(projections)
     const memberPreset = memberName !== undefined && isRoleId(memberName) ? memberName : null
     const catalogName = entry?.name?.trim()
     const catalogRolePreset = catalogName !== undefined && catalogName !== '' && !AUTO_AGENT_NAME_RE.test(catalogName)
@@ -207,4 +273,96 @@ export function buildDelegationTree(store: DelegationSessionStoreLike, rootSessi
   }
   walk(root)
   return { root, nodes: ordered, maxDepth: ordered.reduce((max, node) => Math.max(max, node.depth), 0) }
+}
+
+/**
+ * 统一解析任意会话的展示/归属角色预设（BUG-600 单一事实源）：
+ * - 对子代理会话（`origin === 'subagent'` 或存在 `parentId`），优先取父会话 `agentTeam.members` 或
+ *   `subagentCatalog` 中的真实职能角色，避免被 DSH 0.2.2 继承自 Lead 的 `agentPreset: 'ceo'` 污染；
+ * - 对普通根会话，合并实时 `projectionsBySession` 与冷 `byId.projectionValues` 读取 `agentPreset`。
+ */
+export function resolveSessionDisplayRole(
+  sessionId: string,
+  store: DelegationSessionStoreLike,
+): string | undefined {
+  const byId = store.byId
+  const projections = store.projectionsBySession
+  const entry = byId?.[sessionId]
+  const rawParentId = typeof entry?.parentId === 'string' && entry.parentId !== ''
+    ? entry.parentId
+    : typeof entry?.parentSessionId === 'string' && entry.parentSessionId !== ''
+      ? entry.parentSessionId
+      : undefined
+  const isSubagent = entry?.origin === 'subagent' || rawParentId !== undefined
+
+  const rawLivePreset = projections?.[sessionId]?.values?.agentPreset
+  const rawColdPreset = entry?.projectionValues?.agentPreset
+  const inheritedPreset = typeof rawLivePreset === 'string' && rawLivePreset !== ''
+    ? rawLivePreset
+    : typeof rawColdPreset === 'string' && rawColdPreset !== ''
+      ? rawColdPreset
+      : undefined
+
+  if (!isSubagent || rawParentId === undefined) {
+    return inheritedPreset
+  }
+
+  const parentLive = projections?.[rawParentId]?.values
+  const parentCold = byId?.[rawParentId]?.projectionValues
+
+  // 1. 历史 agentTeam.members 名册角色
+  const parentTeamMembers = [
+    ...readAgentTeamMembers(parentLive),
+    ...readAgentTeamMembers(parentCold),
+  ]
+  const rawMemberName = parentTeamMembers.find(m => teamMemberId(m) === sessionId)?.name
+  if (typeof rawMemberName === 'string' && rawMemberName.trim() !== '') {
+    const normMember = normalizeSeatRoleId(rawMemberName) ?? (isRoleId(rawMemberName) ? rawMemberName : undefined)
+    if (normMember !== undefined) return normMember
+  }
+
+  // 2. DSH 0.2.2 subagentCatalog v3 角色（name 优先于 label，排除 auto agent-N）
+  const parentCatalog = (parentLive?.subagentCatalog ?? parentCold?.subagentCatalog) as readonly DelegationCatalogEntryLike[] | undefined
+  if (Array.isArray(parentCatalog)) {
+    const catEntry = parentCatalog.find(e => e !== null && typeof e === 'object' && e.id === sessionId)
+    if (catEntry !== undefined) {
+      const catName = typeof catEntry.name === 'string' ? catEntry.name.trim() : ''
+      if (catName !== '' && !AUTO_AGENT_NAME_RE.test(catName)) {
+        const fromName = normalizeSeatRoleId(catName)
+        if (fromName !== undefined) return fromName
+      }
+      const catLabel = typeof catEntry.label === 'string' ? catEntry.label.trim() : ''
+      if (catLabel !== '') {
+        const fromLabel = normalizeSeatRoleId(catLabel)
+        if (fromLabel !== undefined) return fromLabel
+      }
+    }
+  }
+
+  return inheritedPreset
+}
+
+/**
+ * 沿 `parentId` 链解析会话（含 `cwd === undefined` 的子代理）所属有效工作区目录（BUG-600）。
+ * 带防环集合，避免损坏数据导致死循环。
+ */
+export function resolveSessionEffectiveCwd(
+  sessionId: string,
+  byId: Readonly<Record<string, DelegationSessionSummaryLike | undefined>> | undefined,
+): string | undefined {
+  if (byId === undefined) return undefined
+  const visited = new Set<string>()
+  let current: string | undefined = sessionId
+  while (current !== undefined && !visited.has(current)) {
+    visited.add(current)
+    const entry: DelegationSessionSummaryLike | undefined = byId[current]
+    if (entry === undefined) return undefined
+    if (typeof entry.cwd === 'string' && entry.cwd !== '') return entry.cwd
+    current = typeof entry.parentId === 'string' && entry.parentId !== ''
+      ? entry.parentId
+      : typeof entry.parentSessionId === 'string' && entry.parentSessionId !== ''
+        ? entry.parentSessionId
+        : undefined
+  }
+  return undefined
 }

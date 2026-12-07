@@ -24,10 +24,157 @@ export interface AttentionSessions {
   readonly scopeOf: (owner: unknown) => string | undefined
 }
 
+/** DSH 0.2.2 `uiSession.sessionStatus` 单条状态摘要（结构型，兼容真 PendingApproval / PendingQuestion）。 */
+export interface SessionStatusPendingLike {
+  readonly kind?: unknown
+  readonly key?: unknown
+  readonly sessionId?: unknown
+  readonly toolName?: unknown
+  readonly callId?: unknown
+  readonly reason?: unknown
+  readonly displayReason?: unknown
+  readonly questions?: unknown
+  readonly review?: unknown
+}
+
+export interface SessionStatusEntryLike {
+  readonly running?: boolean | undefined
+  readonly pendingInteraction?: SessionStatusPendingLike | undefined
+}
+
+export interface SessionStatusObservableLike {
+  readonly getSnapshot: () => ReadonlyMap<string, SessionStatusEntryLike>
+  readonly subscribe: (listener: () => void) => () => void
+}
+
 export interface AttentionObserverDeps {
   readonly remote: AttentionRemote
   readonly sessions: AttentionSessions
   readonly attention: AttentionRegistry
+}
+
+function resolveDisplayReasonText(displayReason: unknown, resolveText?: (value: unknown) => string): string | undefined {
+  if (typeof displayReason !== 'object' || displayReason === null) return undefined
+  if (resolveText !== undefined) {
+    const resolved = resolveText(displayReason)
+    if (typeof resolved === 'string' && resolved.trim() !== '') return resolved.trim()
+  }
+  const enVal = Reflect.get(displayReason, 'en')
+  if (typeof enVal === 'string' && enVal.trim() !== '') return enVal.trim()
+  for (const val of Object.values(displayReason)) {
+    if (typeof val === 'string' && val.trim() !== '') return val.trim()
+  }
+  return undefined
+}
+
+function pendingFromStatusInteraction(
+  sessionId: string,
+  interaction: SessionStatusPendingLike,
+  resolveText?: (value: unknown) => string,
+): Parameters<AttentionRegistry['begin']>[0] | null {
+  // 只读历史回看卡片（PendingQuestion.review !== undefined）绝不是活体待办，禁止制造假待办与假跨盘红点。
+  if (Reflect.get(interaction, 'review') !== undefined) return null
+  const key = typeof interaction.key === 'string' && interaction.key !== '' ? interaction.key : undefined
+  if (interaction.kind === 'approval') {
+    const toolName = typeof interaction.toolName === 'string' ? interaction.toolName : undefined
+    const rawReason = typeof interaction.reason === 'string' && interaction.reason.trim() !== ''
+      ? interaction.reason
+      : resolveDisplayReasonText(interaction.displayReason, resolveText)
+    const callId = typeof interaction.callId === 'string' && interaction.callId !== '' ? interaction.callId : undefined
+    const copy = buildApprovalCopy(toolName, rawReason)
+    // 当缺少真实 callId 时，不把客户端局部递增的 synthetic key（`approval:N`）写入 LivePending.id，
+    // 以保留 mergeAttention 中按内容预算去重（liveApprovalContentBudget）的能力。
+    return {
+      kind: 'approval',
+      sessionId,
+      ...(callId === undefined ? {} : { id: callId, callId }),
+      what: copy.what,
+      whatToken: copy.whatToken,
+      ...(copy.detail === undefined ? {} : { detail: copy.detail }),
+      since: Date.now(),
+    }
+  }
+  if (interaction.kind === 'question' || interaction.kind === 'plan-review') {
+    const copy = buildQuestionCopy(questionsFromPayload({ questions: interaction.questions }))
+    return {
+      kind: 'question',
+      sessionId,
+      ...(key === undefined ? {} : { id: key }),
+      what: copy.what,
+      ...(copy.whatToken === undefined ? {} : { whatToken: copy.whatToken }),
+      ...(copy.detail === undefined ? {} : { detail: copy.detail }),
+      since: Date.now(),
+    }
+  }
+  return null
+}
+
+/**
+ * 订阅 DSH 0.2.2 官方 `uiSession.sessionStatus`（BUG-597）：
+ * 内置 `ui-approval` / `ui-user-questions` 先于外部扩展挂载并短路 `remote.$on` 瀑布，
+ * 真正的实时挂起审批与问询（含 `plan-review`，排除只读 `review` 回看）由它们统一发布到 `uiSession.sessionStatus`。
+ */
+export function registerSessionStatusAttentionObserver({
+  sessionStatus,
+  attention,
+  resolveText,
+}: {
+  readonly sessionStatus: SessionStatusObservableLike
+  readonly attention: AttentionRegistry
+  readonly resolveText?: ((value: unknown) => string) | undefined
+}): () => void {
+  const active = new Map<string, () => void>()
+  let disposed = false
+
+  const sync = (): void => {
+    if (disposed) return
+    const snapshot = sessionStatus.getSnapshot()
+    const nextKeys = new Set<string>()
+    for (const [rawSessionId, status] of snapshot.entries()) {
+      const interaction = status?.pendingInteraction
+      if (interaction == null) continue
+      const sessionId = typeof interaction.sessionId === 'string' && interaction.sessionId !== ''
+        ? interaction.sessionId
+        : String(rawSessionId)
+      const interactionKey = typeof interaction.key === 'string' && interaction.key !== ''
+        ? interaction.key
+        : `${String(interaction.kind ?? 'unknown')}:${sessionId}`
+      const compositeKey = `${sessionId}::${interactionKey}`
+      const entry = pendingFromStatusInteraction(sessionId, interaction, resolveText)
+      if (entry === null) continue
+      nextKeys.add(compositeKey)
+      if (active.has(compositeKey)) continue
+      active.set(compositeKey, attention.begin(entry))
+    }
+    for (const [compositeKey, done] of Array.from(active.entries())) {
+      if (nextKeys.has(compositeKey)) continue
+      active.delete(compositeKey)
+      done()
+    }
+  }
+
+  sync()
+  const unsubscribe = sessionStatus.subscribe(sync)
+  return () => {
+    if (disposed) return
+    disposed = true
+    unsubscribe()
+    for (const done of Array.from(active.values())) done()
+    active.clear()
+  }
+}
+
+function readSessionStatusObservable(uiSession: unknown): SessionStatusObservableLike | undefined {
+  if (typeof uiSession !== 'object' || uiSession === null) return undefined
+  const candidate = Reflect.get(uiSession, 'sessionStatus')
+  if (typeof candidate !== 'object' || candidate === null) return undefined
+  const getSnapshot = Reflect.get(candidate, 'getSnapshot')
+  const subscribe = Reflect.get(candidate, 'subscribe')
+  if (typeof getSnapshot !== 'function' || typeof subscribe !== 'function') return undefined
+  return {
+    getSnapshot: () => getSnapshot.call(candidate) as ReadonlyMap<string, SessionStatusEntryLike>,
+    subscribe: (listener: () => void) => subscribe.call(candidate, listener) as () => void,
+  }
 }
 
 /** 注册两个观察者；返回退订函数（client fiber 卸载时释放两个 `$on`）。 */
@@ -82,12 +229,94 @@ export function registerAttentionObservers({ remote, sessions, attention }: Atte
  * 单独抽出是为了让 spec 能断言“apply 里真的调了同一注册函数”，而不只测纯函数。
  * `scoped.effect` 让两个 `$on` 随注入块/fiber 卸载一起退订（vendor `ui-session` 同款）。
  */
+/**
+ * 生产接线：协调 `remote.$on` 瀑布退路与 DSH 0.2.2 `uiSession.sessionStatus` 官方实时面。
+ * 当两端因 HMR 重载顺序同时触发同一 `(sessionId, kind)` 交互时，由单次安装私有的协调包装去重：
+ * `sessionStatus` 权威发布接管并自动销掉同一 `(sessionId, kind)` 上的 `remote.$on` 影子条目，
+ * 绝不双登记、绝不虚增跨盘待批计数；且无 `uiSession` 时 `remote.$on` 退路 100% 正常工作。
+ */
 export function installAttentionObservers(ctx: Pick<Context, 'inject'>, attention: AttentionRegistry): void {
+  const remoteEntries = new Map<string, Set<() => void>>()
+  const statusCounts = new Map<string, number>()
+
+  const slotKeyOf = (entry: Parameters<AttentionRegistry['begin']>[0]): string =>
+    `${entry.sessionId}::${entry.kind}`
+
+  const remoteAttention: AttentionRegistry = {
+    begin(entry) {
+      const slot = slotKeyOf(entry)
+      // 若权威 sessionStatus 已登记该会话同类别活体交互，跳过影子登记避免双计次。
+      if ((statusCounts.get(slot) ?? 0) > 0) return () => {}
+      const release = attention.begin(entry)
+      let bucket = remoteEntries.get(slot)
+      if (bucket === undefined) {
+        bucket = new Set()
+        remoteEntries.set(slot, bucket)
+      }
+      let released = false
+      const done = (): void => {
+        if (released) return
+        released = true
+        bucket?.delete(done)
+        if (bucket?.size === 0) remoteEntries.delete(slot)
+        release()
+      }
+      bucket.add(done)
+      return done
+    },
+    list: () => attention.list(),
+    snapshot: () => attention.snapshot(),
+    subscribe: listener => attention.subscribe(listener),
+  }
+
+  const statusAttention: AttentionRegistry = {
+    begin(entry) {
+      const slot = slotKeyOf(entry)
+      statusCounts.set(slot, (statusCounts.get(slot) ?? 0) + 1)
+      // 权威 sessionStatus 到达时，立即销掉 remote.$on 先行登记的同会话同类别影子条目，杜绝双登记。
+      const shadows = remoteEntries.get(slot)
+      if (shadows !== undefined) {
+        for (const releaseShadow of Array.from(shadows)) releaseShadow()
+      }
+      const release = attention.begin(entry)
+      let released = false
+      return () => {
+        if (released) return
+        released = true
+        const nextCount = (statusCounts.get(slot) ?? 1) - 1
+        if (nextCount <= 0) statusCounts.delete(slot)
+        else statusCounts.set(slot, nextCount)
+        release()
+      }
+    },
+    list: () => attention.list(),
+    snapshot: () => attention.snapshot(),
+    subscribe: listener => attention.subscribe(listener),
+  }
+
   ctx.inject(['sessions', 'remote'], (scoped) => {
     scoped.effect(() => registerAttentionObservers({
       remote: scoped.remote as unknown as AttentionRemote,
       sessions: scoped.sessions as unknown as AttentionSessions,
-      attention,
+      attention: remoteAttention,
+    }))
+  })
+  // BUG-597：DSH 0.2.2 生产装配中 ui-approval / ui-user-questions 位于瀑布上游并短路 remote.$on，
+  // 必须同时订阅官方 uiSession.sessionStatus 才能在真 DSH 实时感知跨会话/跨工作区审批与问询。
+  ctx.inject(['uiSession'], (scoped) => {
+    const sessionStatus = readSessionStatusObservable(Reflect.get(scoped, 'uiSession'))
+    if (sessionStatus === undefined) return
+    const localeSvc: unknown = typeof scoped.get === 'function' ? scoped.get('locale') : undefined
+    const resolveTextFn = typeof localeSvc === 'object' && localeSvc !== null
+      ? Reflect.get(localeSvc, 'resolveText')
+      : undefined
+    const resolveText = typeof resolveTextFn === 'function'
+      ? (value: unknown): string => String(Reflect.apply(resolveTextFn, localeSvc, [value]) ?? '')
+      : undefined
+    scoped.effect(() => registerSessionStatusAttentionObserver({
+      sessionStatus,
+      attention: statusAttention,
+      resolveText,
     }))
   })
 }

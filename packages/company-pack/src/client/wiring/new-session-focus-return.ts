@@ -33,8 +33,10 @@ export function shouldReturnComposerFocus(input: FocusReturnInput): boolean {
 
 /** 安装器依赖（全部经公开服务/字典取，测试可换实现）。 */
 export interface NewSessionFocusDeps {
-  /** 当前侧栏「新建会话」按钮的无障碍名（随语言热切换）。 */
+  /** 当前侧栏顶部「新建会话」按钮的无障碍名（随语言热切换）。 */
   readonly newSessionLabel: () => string
+  /** 工作区行内「在“{name}”中新建会话」按钮的无障碍名模板渲染器（来自 DSH `workspace` 字典 `actions.newSession.aria`，BUG-606）。 */
+  readonly workspaceNewSessionLabel?: ((name: string) => string) | undefined
   /** 主视图当前会话 id；无会话返回 `undefined`。 */
   readonly currentSession: () => string | undefined
   /** 把焦点交给该会话的 composer；成功返回 `true`。 */
@@ -43,23 +45,46 @@ export interface NewSessionFocusDeps {
   readonly win?: (Window & typeof globalThis) | undefined
 }
 
+const WORKSPACE_NAME_SENTINEL = '\u0000WS_NAME\u0000'
+
+function matchesNewSessionButton(ariaLabel: string, deps: Pick<NewSessionFocusDeps, 'newSessionLabel' | 'workspaceNewSessionLabel'>): boolean {
+  if (ariaLabel === '') return false
+  const primary = deps.newSessionLabel()
+  if (primary !== '' && ariaLabel === primary) return true
+  if (deps.workspaceNewSessionLabel === undefined) return false
+  const pattern = deps.workspaceNewSessionLabel(WORKSPACE_NAME_SENTINEL)
+  const splitAt = pattern.indexOf(WORKSPACE_NAME_SENTINEL)
+  if (splitAt === -1) return pattern !== '' && ariaLabel === pattern
+  const prefix = pattern.slice(0, splitAt)
+  const suffix = pattern.slice(splitAt + WORKSPACE_NAME_SENTINEL.length)
+  if (prefix === '' && suffix === '') return false
+  return ariaLabel.startsWith(prefix)
+    && ariaLabel.endsWith(suffix)
+    && ariaLabel.length > prefix.length + suffix.length
+}
+
 /**
- * 监听「新建会话」按钮的点击并在 no-op 分支归还焦点。
+ * 监听「新建会话」按钮（顶栏主按钮与工作区行内 `+` 按钮）的点击并在 no-op 分支归还焦点。
  * @param doc - 浏览器 document（测试注入）。
  * @param deps - 字典/会话/聚焦依赖。
  * @returns 清理函数。
  */
 export function installNewSessionFocusReturn(doc: Document, deps: NewSessionFocusDeps): () => void {
   const win = deps.win ?? doc.defaultView ?? undefined
+  let pendingTimer: number | undefined
+  let disposed = false
   const onClick = (event: Event): void => {
+    if (disposed) return
     const target = event.target
     if (!(target instanceof Element)) return
     const button = target.closest('button[aria-label]')
     if (button === null) return
-    const label = deps.newSessionLabel()
-    if (label === '' || button.getAttribute('aria-label') !== label) return
+    const ariaLabel = button.getAttribute('aria-label') ?? ''
+    if (!matchesNewSessionButton(ariaLabel, deps)) return
     const before = deps.currentSession()
     const settle = (): void => {
+      pendingTimer = undefined
+      if (disposed) return
       const after = deps.currentSession()
       const active = doc.activeElement
       const activeElementIsTrigger = active === button || button.contains(active)
@@ -67,9 +92,22 @@ export function installNewSessionFocusReturn(doc: Document, deps: NewSessionFocu
       if (after === undefined) return
       deps.focusComposer(after)
     }
+    if (pendingTimer !== undefined && win !== undefined) {
+      win.clearTimeout(pendingTimer)
+      pendingTimer = undefined
+    }
     if (win === undefined) settle()
-    else win.setTimeout(settle, 0)
+    else pendingTimer = win.setTimeout(settle, 0)
   }
-  doc.addEventListener('click', onClick)
-  return () => { doc.removeEventListener('click', onClick) }
+  // BUG-606：工作区行内 `+` 按钮的 React onClick 会调用 e.stopPropagation() 防止折叠行，
+  // 必须在 capture 阶段监听 click 才能观察到该触发，且 settle 仍经 setTimeout(0) 在上游动作之后判据。
+  doc.addEventListener('click', onClick, true)
+  return () => {
+    disposed = true
+    if (pendingTimer !== undefined && win !== undefined) {
+      win.clearTimeout(pendingTimer)
+      pendingTimer = undefined
+    }
+    doc.removeEventListener('click', onClick, true)
+  }
 }

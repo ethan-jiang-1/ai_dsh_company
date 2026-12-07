@@ -230,3 +230,207 @@ describe('问询观察者的多问题形状（BUG-331）', () => {
     await pending2
   })
 })
+
+// 负例留证 2026-12-07：BUG-597 —— 移除 installAttentionObservers 的 uiSession.sessionStatus 桥接后，上游短路 remote.$on 时 registry.list() 为空红；接回后绿。
+describe('DSH 0.2.2 FIFO 瀑布短路下的 uiSession.sessionStatus 实时待办桥接（BUG-597）', () => {
+  it('BUG-597：上游 ui-approval / ui-user-questions 先挂载短路 remote.$on 时，经 uiSession.sessionStatus 实时登记、驱动跨盘待批并在结算与 dispose 后清理', async () => {
+    const ctx = new Context()
+    const remote = new TestRemote(ctx)
+    ctx.provide('sessions', sessions)
+
+    type PendingMap = ReadonlyMap<string, { readonly running?: boolean; readonly pendingInteraction?: unknown }>
+    let statusSnap: PendingMap = new Map()
+    const statusListeners = new Set<() => void>()
+    const setStatus = (next: PendingMap): void => {
+      statusSnap = next
+      for (const listener of Array.from(statusListeners)) listener()
+    }
+    const uiSession = {
+      sessionStatus: {
+        getSnapshot: () => statusSnap,
+        subscribe: (listener: () => void) => {
+          statusListeners.add(listener)
+          return () => { statusListeners.delete(listener) }
+        },
+      },
+    }
+    ctx.provide('uiSession', uiSession)
+
+    // 模拟真实 web-app/cordis.patch.yml 顺序：内置 ui-approval / ui-user-questions 先于 dsh-company-pack 挂载，
+    // 消费 remote.$on 瀑布且不调 next()，仅把活体 pendingInteraction 发布到 uiSession.sessionStatus。
+    const upstreamApproval = vi.fn(() => 'handled-by-upstream')
+    const upstreamQuestion = vi.fn(() => 'handled-by-upstream')
+    remote.$on('approval/request', upstreamApproval)
+    remote.$on('user-questions/request', upstreamQuestion)
+
+    const registry = createAttentionRegistry()
+    const fiber = ctx.plugin({
+      name: 'test-attention-observers-bug597',
+      apply(subCtx) {
+        installAttentionObservers(subCtx, registry)
+      },
+    })
+    await fiber.await()
+
+    setStatus(new Map([
+      ['session-ws-b', {
+        running: true,
+        pendingInteraction: {
+          kind: 'approval',
+          key: 'approval:101',
+          sessionId: 'session-ws-b',
+          toolName: 'request_signoff',
+          callId: 'call-signoff-101',
+          reason: '折扣超过 10% 需双签',
+        },
+      }],
+      ['session-ws-c', {
+        running: true,
+        pendingInteraction: {
+          kind: 'question',
+          key: 'question:202',
+          sessionId: 'session-ws-c',
+          questions: [{ question: '是否先走合规复核？' }, { question: '是否延后上线？' }],
+        },
+      }],
+    ]))
+
+    expect(registry.list()).toHaveLength(2)
+    expect(registry.list()).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        kind: 'approval',
+        sessionId: 'session-ws-b',
+        id: 'call-signoff-101',
+        callId: 'call-signoff-101',
+        whatToken: { kind: 'approval', toolName: 'request_signoff', reason: '折扣超过 10% 需双签' },
+      }),
+      expect.objectContaining({
+        kind: 'question',
+        sessionId: 'session-ws-c',
+        id: 'question:202',
+        whatToken: { kind: 'question-multi', first: '是否先走合规复核？', count: 2 },
+      }),
+    ]))
+
+    // 盲审补强：只读历史回看（review !== undefined）绝不登记为活体待办；plan-review 正常登记；
+    // displayReason-only 且无 callId 审批读取本地化原因且不写 synthetic id（保留 mergeAttention 内容去重）。
+    setStatus(new Map([
+      ['session-review', {
+        running: false,
+        pendingInteraction: {
+          kind: 'question',
+          key: 'question:review-1',
+          sessionId: 'session-review',
+          questions: [{ question: '历史已答问题' }],
+          review: [{ id: 'q1', selected: ['A'] }],
+        },
+      }],
+      ['session-plan', {
+        running: true,
+        pendingInteraction: {
+          kind: 'plan-review',
+          key: 'question:plan-1',
+          sessionId: 'session-plan',
+          questions: [{ question: '审阅发布计划' }],
+        },
+      }],
+      ['session-display-reason', {
+        running: true,
+        pendingInteraction: {
+          kind: 'approval',
+          key: 'approval:777',
+          sessionId: 'session-display-reason',
+          toolName: 'request_signoff',
+          displayReason: { en: 'Margin below floor', zh: '毛利低于红线' },
+        },
+      }],
+    ]))
+    expect(registry.list().some(item => item.sessionId === 'session-review')).toBe(false)
+    expect(registry.list()).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        kind: 'question',
+        sessionId: 'session-plan',
+        id: 'question:plan-1',
+        what: '审阅发布计划',
+      }),
+      expect.objectContaining({
+        kind: 'approval',
+        sessionId: 'session-display-reason',
+        whatToken: { kind: 'approval', toolName: 'request_signoff', reason: 'Margin below floor' },
+      }),
+    ]))
+    const noCallApproval = registry.list().find(item => item.sessionId === 'session-display-reason')
+    expect(noCallApproval?.id).toBeUndefined()
+
+    // 结算一条、保留一条
+    setStatus(new Map([
+      ['session-ws-b', { running: false, pendingInteraction: undefined }],
+      ['session-ws-c', {
+        running: true,
+        pendingInteraction: {
+          kind: 'question',
+          key: 'question:202',
+          sessionId: 'session-ws-c',
+          questions: [{ question: '是否先走合规复核？' }, { question: '是否延后上线？' }],
+        },
+      }],
+    ]))
+    expect(registry.list().map(item => item.sessionId)).toEqual(['session-ws-c'])
+
+    // 盲审补强：HMR 重载顺序下若 remote.$on 与 uiSession.sessionStatus 同时命中同一会话，必须去重仅留 1 条（不双登记）
+    const onSpy = vi.spyOn(remote, '$on')
+    const remoteAndStatusReg = createAttentionRegistry()
+    const fiber2 = ctx.plugin({
+      name: 'test-attention-dedup-bug597',
+      apply(subCtx) {
+        installAttentionObservers(subCtx, remoteAndStatusReg)
+      },
+    })
+    await fiber2.await()
+    const remoteApprovalFn = onSpy.mock.calls.find(c => c[0] === 'approval/request')?.[1] as
+      ((this: unknown, request: unknown, next: () => unknown) => unknown) | undefined
+    let releaseWaterfall!: () => void
+    const waterfallGate = new Promise<void>(resolve => { releaseWaterfall = resolve })
+    const inFlight = remoteApprovalFn?.call('owner-1', { toolName: 'request_signoff', callId: 'c-dup', reason: '双签' }, async () => {
+      setStatus(new Map([
+        ['session-vp-eng', {
+          running: true,
+          pendingInteraction: {
+            kind: 'approval',
+            key: 'approval:888',
+            sessionId: 'session-vp-eng',
+            toolName: 'request_signoff',
+            callId: 'c-dup',
+            reason: '双签',
+          },
+        }],
+      ]))
+      await waterfallGate
+      return 'allowed-once'
+    })
+    await Promise.resolve()
+    expect(remoteAndStatusReg.list().filter(i => i.sessionId === 'session-vp-eng')).toHaveLength(1)
+    setStatus(new Map())
+    releaseWaterfall()
+    await inFlight
+    await fiber2.dispose()
+
+    // HMR dispose 后清理全部挂起项且不再响应后续 sessionStatus 变更
+    await fiber.dispose()
+    expect(registry.list()).toEqual([])
+    expect(statusListeners.size).toBe(0)
+    setStatus(new Map([
+      ['session-after-dispose', {
+        running: true,
+        pendingInteraction: {
+          kind: 'approval',
+          key: 'approval:999',
+          sessionId: 'session-after-dispose',
+          toolName: 'request_signoff',
+          reason: 'should-ignore',
+        },
+      }],
+    ]))
+    expect(registry.list()).toEqual([])
+  })
+})

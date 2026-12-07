@@ -343,4 +343,68 @@ describe('Wave S4 companyTurnSummaryDefinition & CompanyTurnTailCard', () => {
     act(() => { root.unmount() })
     host.remove()
   })
+
+  // 负例留证 2026-12-07：BUG-599 —— CompanyTurnTailCard 未读 turn.data.get('deliverables') 时，原生 presented/changes 回合渲染非紧凑大卡红；接回后绿。
+  it('BUG-599：根回合无直接 present 调用但 turn.data.get("deliverables") 含 presented 或 changes 时切换单行紧凑去重态', async () => {
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    const ceoSessions = <S,>(sel: (s: { projectionsBySession: Record<string, { values: Record<string, unknown> }> }) => S): S =>
+      sel({ projectionsBySession: { 's-ceo': { values: { agentPreset: 'ceo' } } } })
+
+    const nativePresentedTurn = makeTurnProp([
+      [COMPANY_TURN_SUMMARY_KIND, { turn: 3, completedTools: ['vp_eng'], hasSignoff: false, hasDelegation: true, hasDeliverable: false }],
+      ['deliverables', { presented: [{ path: '.dsh-company/deliverables/mrd/final.md' }] }],
+    ])
+    await act(async () => {
+      root.render(createElement(CompanyTurnTailCard, makeCardProps({
+        sessionId: 's-ceo',
+        useSessions: ceoSessions,
+        turn: nativePresentedTurn,
+        openOps: vi.fn(),
+        openArchive: vi.fn(),
+        t: makeT(zh),
+      })))
+    })
+    expect(host.querySelector('[data-turn-tail-compact="true"]')).not.toBeNull()
+    expect(host.querySelector('.wk-turn-tail-tile')).toBeNull()
+
+    const nativeChangesTurn = makeTurnProp([
+      [COMPANY_TURN_SUMMARY_KIND, { turn: 4, completedTools: ['vp_eng'], hasSignoff: false, hasDelegation: true, hasDeliverable: false }],
+      ['deliverables', { presented: [], changes: { seq: 42 } }],
+    ])
+    await act(async () => {
+      root.render(createElement(CompanyTurnTailCard, makeCardProps({
+        sessionId: 's-ceo',
+        useSessions: ceoSessions,
+        turn: nativeChangesTurn,
+        openOps: vi.fn(),
+        openArchive: vi.fn(),
+        t: makeT(zh),
+      })))
+    })
+    expect(host.querySelector('[data-turn-tail-compact="true"]')).not.toBeNull()
+    expect(host.querySelector('.wk-turn-tail-tile')).toBeNull()
+
+    // changes: null 或无 seq 的空对象不得误判为已渲染原生变更卡片
+    const nullChangesTurn = makeTurnProp([
+      [COMPANY_TURN_SUMMARY_KIND, { turn: 5, completedTools: ['vp_eng'], hasSignoff: false, hasDelegation: true, hasDeliverable: false }],
+      ['deliverables', { presented: [], changes: null }],
+    ])
+    await act(async () => {
+      root.render(createElement(CompanyTurnTailCard, makeCardProps({
+        sessionId: 's-ceo',
+        useSessions: ceoSessions,
+        turn: nullChangesTurn,
+        openOps: vi.fn(),
+        openArchive: vi.fn(),
+        t: makeT(zh),
+      })))
+    })
+    expect(host.querySelector('[data-turn-tail-compact="false"]')).not.toBeNull()
+    expect(host.querySelector('.wk-turn-tail-tile')).not.toBeNull()
+
+    act(() => { root.unmount() })
+    host.remove()
+  })
 })

@@ -567,32 +567,54 @@ async function runSeededPlaywrightSubcheck(targetUrl, world, baseUrl, token) {
     }
     await waitUntil(async () => (await vpRow.count()) > 0, 15_000, 150)
 
+    const dismissOnboardingOverlays = async () => {
+      for (let i = 0; i < 4; i++) {
+        let acted = false
+        if (await continueBtn.count() > 0) {
+          await continueBtn.click({ timeout: 2_000 }).catch(() => {})
+          acted = true
+          await sleepMs(150)
+        }
+        const dismissed = await page.evaluate(() => {
+          const dlg = [...document.querySelectorAll('[role="dialog"]')].find(d =>
+            /Get started|开始使用|Add API Key|Sign in|Later|稍后/i.test(d.innerText ?? ''))
+          if (dlg === undefined) return false
+          const buttons = [...dlg.querySelectorAll('button')]
+          const close = dlg.querySelector('button[aria-label*="Close"],button[aria-label*="关闭"]')
+            ?? buttons.find(b => /^(Skip|Later|稍后|跳过|Close|关闭|×)$/i.test((b.textContent ?? '').trim()))
+            ?? buttons.find(b => (b.textContent ?? '').trim() === '' && b.querySelector('svg') !== null)
+          if (close instanceof HTMLElement) {
+            close.click()
+            return true
+          }
+          return false
+        }).catch(() => false)
+        if (dismissed) {
+          acted = true
+          await sleepMs(150)
+        } else if (await page.locator('[role="dialog"]').count() > 0) {
+          await page.keyboard.press('Escape').catch(() => {})
+          acted = true
+          await sleepMs(150)
+        }
+        if (!acted) break
+      }
+    }
+
     // 真 `page.reload()` 冷读复验 + 关掉无凭据隔离盘弹出的 Get-started 遮罩 + Playwright `ariaSnapshot()` 稳态收敛
     await page.reload({ waitUntil: 'domcontentloaded', timeout: 60_000 })
     await waitUntil(async () => (await vpRow.count()) > 0, 15_000, 150)
-    for (let i = 0; i < 4; i++) {
-      if (await continueBtn.count() > 0) {
-        await continueBtn.click({ timeout: 2_000 }).catch(() => {})
-        await sleepMs(150)
-      }
-      const dialogClose = page.locator('[role="dialog"] button[aria-label*="关闭"], [role="dialog"] button[aria-label*="Close"], [role="dialog"] button').first()
-      if (await page.locator('[role="dialog"]').count() > 0) {
-        await page.keyboard.press('Escape').catch(() => {})
-        await sleepMs(150)
-        if (await page.locator('[role="dialog"]').count() > 0 && await dialogClose.count() > 0) {
-          await dialogClose.click({ timeout: 1_500 }).catch(() => {})
-          await sleepMs(150)
-        }
-      }
-    }
+    await dismissOnboardingOverlays()
     let prevAria = ''
     const ariaStable = await waitUntil(async () => {
+      await dismissOnboardingOverlays()
       const snap = await page.locator('body').ariaSnapshot()
       const ok = snap.length > 80 && snap === prevAria
       prevAria = snap
       return ok
     }, 8_000, 250)
     if (!ariaStable) failures.push('seeded-aria: reload 后页面 ariaSnapshot 未能在 8s 内收敛稳定')
+    await dismissOnboardingOverlays()
 
     // 1. 冷启未点击会话前：VP-Eng 单聊行在侧栏必须带角色徽标 [data-wk-role="vp-eng"]（BUG-581）
     const coldBadgeReady = await waitUntil(async () => {
@@ -611,6 +633,7 @@ async function runSeededPlaywrightSubcheck(targetUrl, world, baseUrl, token) {
     const collapseRightBtn = page.locator('button[aria-label="收起右侧边栏"], button[aria-label="Collapse right sidebar"]').first()
     const expandRightBtn = page.locator('button[aria-label="打开右侧边栏"], button[aria-label="Open right sidebar"]').first()
 
+    await dismissOnboardingOverlays()
     const interruptedRow = page.getByText(world.titles.interruptedCeo, { exact: false }).first()
     await interruptedRow.click({ timeout: 5_000 })
     const paneReady = await waitUntil(async () => {

@@ -28,8 +28,16 @@ async function* companyFrames(frames: AsyncIterable<SessionFollowFrame>): AsyncI
  */
 export function createLeadLookup(sessions: CompanySessions): (sessionId: SessionId) => SessionId {
   return (sessionId) => {
-    const address = sessions.subagentAddress(sessionId)
-    return address?.parentSessionId ?? sessionId
+    const visited = new Set<string>()
+    let current: SessionId = sessionId
+    while (!visited.has(String(current))) {
+      visited.add(String(current))
+      const parent = sessions.subagentAddress(current)?.parentSessionId
+      if (parent === undefined) break
+      if (parent === current) break
+      current = parent
+    }
+    return current
   }
 }
 

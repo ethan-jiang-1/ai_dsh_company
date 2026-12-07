@@ -163,6 +163,35 @@ describe('installSidebarTreeKeyboard（BUG-570）', () => {
     const empty = document.createElement('div')
     expect(syncRovingTabIndex(empty)).toBeUndefined()
   })
+
+  // 负例留证 2026-12-07：BUG-606 —— sync() 树外仍死锁初始缓存 previous 时 tabIndex=0 停在首行工作区红；焦点在树外优先对齐 aria-selected=true 后绿。
+  it('BUG-606：焦点在树外时，激活会话变更（aria-selected=true）必须把 roving tabIndex=0 从首行工作区同步到激活会话行', async () => {
+    const tree = document.createElement('div')
+    tree.setAttribute('role', 'tree')
+    const ws = workspaceRow('ws', true)
+    const s1 = sessionRow('s1')
+    const s2 = sessionRow('s2')
+    tree.append(ws, s1, s2)
+    document.body.append(tree)
+
+    // 初始无选中行：roving 落到首行工作区 ws
+    const dispose = installSidebarTreeKeyboard(document)
+    expect([ws.tabIndex, s1.tabIndex, s2.tabIndex]).toEqual([0, -1, -1])
+
+    // 用户通过其它路径激活 s2（焦点仍在树外），aria-selected 落在 s2 上
+    s2.setAttribute('aria-selected', 'true')
+    await Promise.resolve()
+    await new Promise(resolve => { window.setTimeout(resolve, 0) })
+    expect([ws.tabIndex, s1.tabIndex, s2.tabIndex]).toEqual([-1, -1, 0])
+
+    // 焦点在树内用方向键移到 s1 时不被 aria-selected 抢走
+    s2.focus()
+    press(s2, 'ArrowUp')
+    expect(document.activeElement).toBe(s1)
+    expect([ws.tabIndex, s1.tabIndex, s2.tabIndex]).toEqual([-1, 0, -1])
+
+    dispose()
+  })
 })
 
 // 负例留证 2026-12-05：删掉 `styles.ts` 的 `:focus-within [class*='_rowActions']` 规则 ⇒ 本条红。BUG-570

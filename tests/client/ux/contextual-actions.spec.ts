@@ -171,6 +171,45 @@ describe('DeliverableFinalDocActions & AssistantCultivateAction', () => {
       mode: 'continuable',
       messageId: 'msg-sub-1',
     })
+
+    // BUG-600：子会话继承了父会话 agentPreset='ceo' 时，记成规矩必须仍取名册里的真实角色（cmo），不得错落到 ceo。
+    const openCultivationInherited = vi.fn()
+    const useSessionsInheritedCeo = <S,>(sel: (v: {
+      byId: Record<string, { origin?: string; parentId?: string; projectionValues?: Record<string, unknown> }>
+      projectionsBySession: Record<string, { values: Record<string, unknown> }>
+    }) => S) => sel({
+      byId: {
+        'lead-inherited': {
+          projectionValues: {
+            agentPreset: 'ceo',
+            subagentCatalog: [{ id: 'child-cmo-inherited', name: 'cmo', mode: 'continuable', label: 'CMO' }],
+          },
+        },
+        'child-cmo-inherited': {
+          origin: 'subagent',
+          parentId: 'lead-inherited',
+          projectionValues: { agentPreset: 'ceo' },
+        },
+      },
+      projectionsBySession: {
+        'child-cmo-inherited': { values: { agentPreset: 'ceo' } },
+      },
+    })
+    rerender(renderAssistant({
+      sessionId: 'child-cmo-inherited',
+      useSessions: useSessionsInheritedCeo,
+      messageId: 'msg-cmo-1',
+      t: makeT(zh),
+      openCultivation: openCultivationInherited,
+    }))
+    act(() => { container.querySelector('button')!.click() })
+    expect(openCultivationInherited).toHaveBeenCalledWith({
+      sessionId: 'child-cmo-inherited',
+      roleId: 'cmo',
+      parentSessionId: 'lead-inherited',
+      mode: 'continuable',
+      messageId: 'msg-cmo-1',
+    })
   })
 
   it('registerWaveS1Ux mounts all S1 slots on real SlotTestRuntime, handles HQ/fallback/error branches, and disposes cleanly (HMR)', async () => {

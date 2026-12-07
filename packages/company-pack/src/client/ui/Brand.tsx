@@ -1,15 +1,29 @@
 import { useSyncExternalStore, type ReactNode } from 'react'
-import { FALLBACK_IDENTITY, type CompanyIdentityStore } from '../data/company-identity.ts'
-import { zh, type CompanyT } from '../locales.ts'
+import { FALLBACK_IDENTITY, type CompanyIdentity, type CompanyIdentityStore } from '../data/company-identity.ts'
+import { en, zh, type CompanyT } from '../locales.ts'
 
 const NOOP_SUBSCRIBE = (): (() => void) => () => {}
 const GET_FALLBACK_IDENTITY = () => FALLBACK_IDENTITY
+const FACTORY_DEFAULT_BRAND_NAMES = new Set<string>([zh['brand.name'], en['brand.name']])
+
+/**
+ * 解析当前语言下的品牌展示词标（BUG-608）：
+ * 若身份来自未定制的出厂样例底牌（`sample: true` 且 `productName` 为空或出厂默认中英文词标），
+ * 则随当前语言字典 `t('brand.name')` 动态切换，避免在英文及 DSH 0.2.2 新增 6 语种下泄漏中文词标。
+ */
+export function resolveBrandLabel(identity: CompanyIdentity, t?: CompanyT): string {
+  const fallback = t === undefined ? zh['brand.name'] : t('brand.name')
+  const raw = identity.productName.trim()
+  if (raw === '') return fallback
+  if (identity.sample === true && FACTORY_DEFAULT_BRAND_NAMES.has(raw)) return fallback
+  return raw
+}
 
 function useBrandLabel(t?: CompanyT, identityStore?: CompanyIdentityStore): string {
   const subscribe = identityStore === undefined ? NOOP_SUBSCRIBE : identityStore.subscribe
   const getSnapshot = identityStore === undefined ? GET_FALLBACK_IDENTITY : identityStore.get
   const identity = useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
-  return identity.productName || (t === undefined ? zh['brand.name'] : t('brand.name'))
+  return resolveBrandLabel(identity, t)
 }
 
 /** Sidebar & Hero brand occupants for the Dream Team deployment. */

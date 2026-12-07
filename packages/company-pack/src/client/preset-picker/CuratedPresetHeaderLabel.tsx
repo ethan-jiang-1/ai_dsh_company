@@ -7,6 +7,7 @@ import { IconAgentPresetOutlineRegular } from '@deepseek-ai/dsh-client-ui-primit
 import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type { COMPANY_NS } from '../locales.ts'
+import { resolveSessionDisplayRole, type DelegationSessionStoreLike } from '../../lib/delegation/delegation-tree.ts'
 import { syncConversationPaneRole } from '../ui/styles.ts'
 import type { CuratedPresetHeaderLabelInjected } from './types.ts'
 
@@ -26,13 +27,8 @@ export function CuratedPresetHeaderLabel({
   t,
 }: CuratedPresetHeaderLabelProps): ReactNode {
   const preset = useSessions((state) => {
-    const row = state as {
-      readonly byId?: Readonly<Record<string, { readonly projectionValues?: { readonly agentPreset?: unknown } } | undefined>>
-      readonly projectionsBySession?: Readonly<Record<string, { readonly values?: { readonly agentPreset?: unknown } } | undefined>>
-    }
-    const raw = row.projectionsBySession?.[sessionId]?.values?.agentPreset
-      ?? row.byId?.[sessionId]?.projectionValues?.agentPreset
-    return typeof raw === 'string' && raw !== '' ? raw : undefined
+    const row: DelegationSessionStoreLike = state
+    return resolveSessionDisplayRole(String(sessionId), row)
   })
   // Subscribe to settings store so roster metadata refresh updates non-allowlist fallback names.
   useCuratedPresetSettings(snapshot => snapshot.status)

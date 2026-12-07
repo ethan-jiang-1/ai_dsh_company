@@ -354,4 +354,116 @@ describe('公司页签体静态渲染（R5-06/D5）', () => {
     })))
     expect(html).toContain('(2)')
   })
+
+  // 负例留证 2026-12-07：BUG-602 —— DagTab.inspectAssignee 与 PresenceTab 未过滤 external 且漏传 one-shot 的 mode/parentId 时本用例红；补齐过滤与透传后绿。
+  it('BUG-602：DagTab.inspectAssignee 跳过 external 子代理，且 PresenceTab 屏蔽 external 并为 one-shot 透传真实 mode/parentId', async () => {
+    const { act } = await import('react')
+    const { createRoot } = await import('react-dom/client')
+    const { vi } = await import('vitest')
+    ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    const asideCalls: Array<{ sid: string; memberId: string; target?: { readonly parentId?: string | null; readonly mode?: string | null } | undefined }> = []
+    const state = {
+      byId: {
+        'session-test': {
+          projectionValues: {
+            agentPreset: 'ceo',
+            subagentCatalog: [
+              { id: 'ext-vpeng', name: 'vp-eng', mode: 'external', label: 'VP-Eng External' },
+              { id: 'oneshot-cfo', name: 'cfo', mode: 'one-shot', label: 'CFO Review' },
+            ],
+          },
+        },
+        'oneshot-cfo': {
+          parentId: 'session-test',
+          origin: 'subagent',
+          running: false,
+          projectionValues: { agentPreset: 'cfo' },
+        },
+      },
+      projectionsBySession: {
+        'session-test': {
+          values: {
+            agentPreset: 'ceo',
+            subagentCatalog: [
+              { id: 'ext-vpeng', name: 'vp-eng', mode: 'external', label: 'VP-Eng External' },
+              { id: 'oneshot-cfo', name: 'cfo', mode: 'one-shot', label: 'CFO Review' },
+            ],
+            agentTeam: {
+              members: [
+                { id: 'ext-vpeng', name: 'vp-eng', role: 'teammate', phase: 'idle' },
+                { id: 'oneshot-cfo', name: 'cfo', role: 'teammate', phase: 'idle' },
+              ],
+              tasks: [
+                { id: 't-ext', subject: 'External Audit', status: 'in_progress', ownerId: 'ext-vpeng', revision: 1 },
+                { id: 't-one', subject: 'Budget Check', status: 'in_progress', ownerId: 'oneshot-cfo', revision: 1 },
+              ],
+            },
+          },
+        },
+      },
+    }
+    const useSessions = (selector: (s: typeof state) => unknown) => selector(state)
+    const openMemberAside = vi.fn((sid: string, memberId: string, target?: { readonly parentId?: string | null; readonly mode?: string | null }) => {
+      asideCalls.push({ sid, memberId, target })
+    })
+    try {
+      await act(async () => {
+        root.render(createElement(DagTab, props({ useSessions, openMemberAside })))
+        await new Promise(resolve => { setTimeout(resolve, 10) })
+      })
+      const extTask = host.querySelector('[data-task-id="t-ext"]') as HTMLElement | null
+      expect(extTask).not.toBeNull()
+      await act(async () => { extTask!.dispatchEvent(new MouseEvent('click', { bubbles: true })) })
+      const extInspect = host.querySelector('[data-dag-inspect-owner]') as HTMLButtonElement | null
+      if (extInspect !== null) await act(async () => { extInspect.click() })
+      expect(asideCalls.some(c => c.memberId === 'ext-vpeng')).toBe(false)
+
+      const oneTask = host.querySelector('[data-task-id="t-one"]') as HTMLElement | null
+      expect(oneTask).not.toBeNull()
+      await act(async () => { oneTask!.dispatchEvent(new MouseEvent('click', { bubbles: true })) })
+      const oneInspect = host.querySelector('[data-dag-inspect-owner]') as HTMLButtonElement | null
+      expect(oneInspect).not.toBeNull()
+      await act(async () => { oneInspect!.click() })
+      expect(asideCalls).toContainEqual({
+        sid: 'session-test',
+        memberId: 'oneshot-cfo',
+        target: { parentId: 'session-test', mode: 'one-shot' },
+      })
+
+      asideCalls.length = 0
+      const openMemberCalls: Array<{ sid: string; member: unknown }> = []
+      const openMember = vi.fn(async (sid: string, member: unknown) => { openMemberCalls.push({ sid, member }) })
+      await act(async () => {
+        root.render(createElement(PresenceTab, props({ useSessions, openMemberAside, openMember })))
+        await new Promise(resolve => { setTimeout(resolve, 10) })
+      })
+      expect(host.querySelector('[data-presence-aside="ext-vpeng"]')).toBeNull()
+      // 盲审补强：external 队友主行按钮亦必须禁用，不触发 openMember
+      const rowBtns = [...host.querySelectorAll('button.wk-presence-row')] as HTMLButtonElement[]
+      const extRowBtn = rowBtns.find(b => (b.textContent ?? '').includes('VP-Eng'))
+      expect(extRowBtn?.disabled).toBe(true)
+      const oneShotRowBtn = rowBtns.find(b => (b.textContent ?? '').includes('CFO'))
+      expect(oneShotRowBtn?.disabled).toBe(false)
+      await act(async () => { oneShotRowBtn!.click() })
+      expect(openMemberCalls).toEqual([{
+        sid: 'session-test',
+        member: { id: 'oneshot-cfo', role: 'teammate', parentId: 'session-test', mode: 'one-shot' },
+      }])
+
+      const oneShotBtn = host.querySelector('[data-presence-aside="oneshot-cfo"]') as HTMLButtonElement | null
+      expect(oneShotBtn).not.toBeNull()
+      await act(async () => { oneShotBtn!.click() })
+      expect(asideCalls).toEqual([{
+        sid: 'session-test',
+        memberId: 'oneshot-cfo',
+        target: { parentId: 'session-test', mode: 'one-shot' },
+      }])
+    } finally {
+      act(() => { root.unmount() })
+      host.remove()
+    }
+  })
 })

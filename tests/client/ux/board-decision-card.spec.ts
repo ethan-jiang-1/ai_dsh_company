@@ -402,4 +402,139 @@ describe('V6.5 Slice 3 Gate A · BoardDecisionCard & conversation.composer prior
       await rt.dispose()
     }
   })
+
+  // 负例留证 2026-12-07：BUG-604 —— BoardDecisionCard 仅存 useState 不持久化草稿时，卸载重挂后 aria-pressed 与批示丢失红；按 matched.key 持久化并在提交清除后绿。
+  it('BUG-604：BoardDecisionCard 选型与附条件批示跨卸载/重挂持久恢复，提交后清除，只读回看态不读写持久化草稿', async () => {
+    window.localStorage.removeItem('dsh.company.board-decision.drafts.v1')
+    const boardQuestionText = formatBoardDecisionQuestion('请拍板定价方案。', {
+      topic: '定价路线',
+      metrics: [{ label: '毛利', actual: '28%', threshold: '35%', tone: 'danger' }],
+      stances: [{ role: 'cfo', stance: 'oppose', summary: '低于毛利底线' }],
+    })
+    const callId = 'call-persist-604' as NonNullable<ConstructorParameters<typeof PendingQuestion>[2]>
+    const rt = await createCompanySlotRuntime('zh')
+    const sid = await rt.sessions.add({ id: 's-persist-604' })
+    const ref = rt.sessions.retain(sid, { source: 'testView' })
+    let currentPending: PendingQuestion | undefined
+    const listeners = new Set<() => void>()
+    const setPending = (next: PendingQuestion | undefined): void => {
+      currentPending = next
+      for (const fn of listeners) fn()
+    }
+    const makeLivePending = () => {
+      const submitted: unknown[] = []
+      const pending = new PendingQuestion(sid, [{
+        id: 'q1',
+        header: '定价路线',
+        question: boardQuestionText,
+        options: [
+          { label: '方案 A · 企业年付', description: '高毛利' },
+          { label: '方案 B · 按量计费', description: '低门槛' },
+        ],
+      }], callId)
+      pending.attachWaterfall({
+        deadline: Date.now() + 60_000,
+        resolve: (ans) => { submitted.push(ans) },
+        reject: vi.fn(),
+        delegate: vi.fn(),
+      })
+      return { pending, submitted }
+    }
+
+    let p1: ReturnType<typeof makeLivePending> | undefined
+    let p2: ReturnType<typeof makeLivePending> | undefined
+    let p3: ReturnType<typeof makeLivePending> | undefined
+    let pReview: PendingQuestion | undefined
+    try {
+      await rt.runtime.root.declare(
+        { 'conversation.composer': { kind: 'chain', scope: 'session' } },
+        ({ renderSlotChain, SessionProvider }) => {
+          const [, bump] = useState(0)
+          useEffect(() => {
+            const onUpdate = (): void => { bump(v => v + 1) }
+            listeners.add(onUpdate)
+            return () => { listeners.delete(onUpdate) }
+          }, [])
+          return createElement(
+            SessionProvider,
+            {
+              session: ref,
+              children: renderSlotChain('conversation.composer', {
+                sessionId: sid,
+                session: rt.sessions.binding(sid)!.session.getSnapshot(),
+                pendingInteraction: currentPending,
+              }, { fallback: createElement('div', { 'data-fallback': '1' }) }),
+            },
+          )
+        },
+      )
+      await rt.mountPlugin((ctx) => {
+        registerWaveS1Ux(ctx, { attention: createAttentionRegistry() })
+      })
+
+      p1 = makeLivePending()
+      setPending(p1.pending)
+      const view = rt.runtime.renderRoot()
+      const optBtns = [...view.container.querySelectorAll('.wk-decision-option-btn')] as HTMLButtonElement[]
+      expect(optBtns.length).toBe(2)
+      await act(async () => { optBtns[1]!.click() })
+      const input = view.container.querySelector('input[type="text"], textarea') as HTMLInputElement | HTMLTextAreaElement | null
+      expect(input).not.toBeNull()
+      const nativeValueSetter = Object.getOwnPropertyDescriptor(
+        input instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype,
+        'value',
+      )?.set
+      await act(async () => {
+        nativeValueSetter?.call(input, '毛利不低于 35% 才放行')
+        input!.dispatchEvent(new Event('input', { bubbles: true }))
+        input!.dispatchEvent(new Event('change', { bubbles: true }))
+      })
+      expect(window.localStorage.getItem('dsh.company.board-decision.drafts.v1')).toContain('毛利不低于 35% 才放行')
+
+      // 模拟切会话 / 进 HQ：卸载 BoardDecisionCard
+      await act(async () => { setPending(undefined) })
+      expect(view.container.querySelector('[data-company-board-decision]')).toBeNull()
+      p1.pending.close()
+
+      // 只读回看态（review）绝不读取或覆盖持久化草稿
+      pReview = new PendingQuestion(sid, p1.pending.questions, callId, undefined, [{ id: 'q1', selected: ['方案 A · 企业年付'] }])
+      await act(async () => { setPending(pReview) })
+      const reviewBtns = [...view.container.querySelectorAll('.wk-decision-option-btn')] as HTMLButtonElement[]
+      expect(reviewBtns[0]?.getAttribute('aria-pressed')).toBe('true')
+      expect(reviewBtns[1]?.getAttribute('aria-pressed')).toBe('false')
+      await act(async () => { setPending(undefined) })
+
+      // 切回活体决策卡（同 callId 生成同 matched.key）：选型与附条件批示完整恢复
+      p2 = makeLivePending()
+      await act(async () => { setPending(p2!.pending) })
+      const restoredBtns = [...view.container.querySelectorAll('.wk-decision-option-btn')] as HTMLButtonElement[]
+      expect(restoredBtns[1]?.getAttribute('aria-pressed')).toBe('true')
+      const restoredInput = view.container.querySelector('input[type="text"], textarea') as HTMLInputElement | HTMLTextAreaElement | null
+      expect(restoredInput?.value).toBe('毛利不低于 35% 才放行')
+
+      // 提交后清除持久化草稿
+      const submitBtn = view.container.querySelector('[data-board-decision-submit]') as HTMLButtonElement | null
+      expect(submitBtn?.disabled).toBe(false)
+      await act(async () => { submitBtn!.click() })
+      await Promise.resolve()
+      expect(p2.submitted).toHaveLength(1)
+      expect(window.localStorage.getItem('dsh.company.board-decision.drafts.v1')).toBeNull()
+      await act(async () => { setPending(undefined) })
+      p2.pending.close()
+
+      // 再次挂载同 callId 时草稿已清空
+      p3 = makeLivePending()
+      await act(async () => { setPending(p3!.pending) })
+      const afterSubmitBtns = [...view.container.querySelectorAll('.wk-decision-option-btn')] as HTMLButtonElement[]
+      expect(afterSubmitBtns[1]?.getAttribute('aria-pressed')).toBe('false')
+    } finally {
+      p1?.pending.close()
+      p2?.pending.close()
+      p3?.pending.close()
+      pReview?.close()
+      ref.release()
+      await rt.dispose()
+      window.localStorage.removeItem('dsh.company.board-decision.drafts.v1')
+    }
+  })
 })

@@ -379,4 +379,54 @@ describe('V6.5 Slice 2 HuddleRibbon (conversation.input.dock)', () => {
       stdPane.remove()
     }
   })
+
+  // 负例留证 2026-12-07：BUG-598 —— HuddleRibbon 仅允许 stage==='initiative' 且未合并子会话实时 projectionsBySession 时，delivered+遇阻用例红；接回后绿。
+  it('BUG-598：delivered 阶段后续子会话遇阻或存在待批时仍亮丝带，且优先采用实时 projectionsBySession 覆盖陈旧 byId 终态', async () => {
+    const expanded = makeSnapshot(false)
+    const openLiveDesk = vi.fn()
+    const { harness } = await createRibbonHarness(expanded, openLiveDesk)
+    const rt = harness.runtime
+
+    const sDelivered = SessionId('s-ribbon-delivered-blocked')
+    const cVpEng = SessionId('c-vpeng-live-interrupted')
+    await rt.sessions.add({ id: cVpEng, summary: { blank: false, title: 'VP-Eng', parentId: sDelivered, running: false } })
+    const refDelivered = await seedTestSession(rt, sDelivered, {
+      blank: false,
+      title: '二轮修订动议',
+      preset: 'ceo',
+      pulse: {
+        revision: 5,
+        pendingSignoffs: 0,
+        activeDelegations: 0,
+        delegationCount: 2,
+        presentedCount: 2,
+        seats: [
+          { id: 'c-vpeng-live-interrupted', childSessionId: 'c-vpeng-live-interrupted', roleId: 'vp-eng', status: 'done', mode: 'continuable' },
+        ],
+      },
+    })
+    await act(async () => {
+      rt.sessions.list.update((draft) => {
+        // byId 里仍是上一轮的旧 completed 终态，但实时 projectionsBySession 已翻为 interrupted
+        const staleByIdProj: Record<string, unknown> = { agentPreset: 'vp-eng', companyDelegationTerminal: { lastTurnEnd: 'completed' } }
+        draft.byId[cVpEng] = {
+          ...draft.byId[cVpEng]!,
+          parentId: sDelivered,
+          running: false,
+          projectionValues: staleByIdProj,
+        }
+        const liveChildProj: Record<string, unknown> = { agentPreset: 'vp-eng', companyDelegationTerminal: { lastTurnEnd: 'interrupted' } }
+        draft.projectionsBySession = {
+          ...draft.projectionsBySession,
+          [cVpEng]: { revision: 2, values: liveChildProj },
+        } as typeof draft.projectionsBySession
+      })
+    })
+
+    const view = rt.renderSlot('conversation.input.dock', makeInputZone(rt, sDelivered), { session: refDelivered })
+    const ribbon = view.container.querySelector('[data-company-huddle-ribbon]')
+    expect(ribbon).not.toBeNull()
+    expect(ribbon?.textContent).toContain('协同推进遇阻')
+    expect(ribbon?.textContent).toContain('1 位高管遇阻')
+  })
 })

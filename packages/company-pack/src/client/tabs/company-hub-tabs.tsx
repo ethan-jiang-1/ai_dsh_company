@@ -47,7 +47,12 @@ const fallbackHubT = defaultCompanyT
 export interface OpsHubInjected extends HubCommonInjected, CompanyDataInjected {
   readonly attention: AttentionRegistry
   readonly openSession: (target: AttentionOpenTarget) => void
-  readonly openMember: (sessionId: SessionId, member: { readonly id: string; readonly role: 'lead' | 'teammate' }) => Promise<void>
+  readonly openMember: (sessionId: SessionId, member: {
+    readonly id: string
+    readonly role: 'lead' | 'teammate'
+    readonly parentId?: string | null | undefined
+    readonly mode?: string | null | undefined
+  }) => Promise<void>
   readonly openMemberAside?: ((sessionId: SessionId, memberId: string, target?: { readonly parentId?: string | null; readonly mode?: string | null }) => void) | undefined
   readonly relayToMain?: ((sessionId: SessionId, roleId: RoleId) => void) | undefined
   readonly prefillMainComposer?: ((sessionId: SessionId, prompt: string) => void) | undefined

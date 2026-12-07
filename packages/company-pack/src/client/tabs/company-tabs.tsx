@@ -42,8 +42,13 @@ export type CompanyTabProps = PropsRuntime<'sidebar.right.pane.tab'> & CompanyTa
 
 /** 在场页签额外需要成员空间入口与旁路对话深链（行可点）。 */
 export type PresenceTabProps = CompanyTabProps & {
-  readonly openMember: (sessionId: SessionId, member: { readonly id: string; readonly role: 'lead' | 'teammate' }) => Promise<void>
-  readonly openMemberAside?: ((sessionId: SessionId, memberId: string) => void) | undefined
+  readonly openMember: (sessionId: SessionId, member: {
+    readonly id: string
+    readonly role: 'lead' | 'teammate'
+    readonly parentId?: string | null | undefined
+    readonly mode?: string | null | undefined
+  }) => Promise<void>
+  readonly openMemberAside?: ((sessionId: SessionId, memberId: string, target?: { readonly parentId?: string | null; readonly mode?: string | null }) => void) | undefined
 }
 
 /**
@@ -151,7 +156,17 @@ export function DagTab(props: CompanyTabProps & {
   const byId = props.useSessions(state => (state as unknown as {
     readonly byId?: Readonly<Record<string, DelegationSessionSummaryLike>>
   }).byId)
-  const tree = buildDelegationTree(byId === undefined ? {} : { byId }, props.leadOf(props.sessionId))
+  const projectionsBySession = props.useSessions(state => state.projectionsBySession)
+  const leadId = props.leadOf(props.sessionId)
+  const tree = buildDelegationTree(
+    byId === undefined && projectionsBySession === undefined
+      ? {}
+      : {
+        ...(byId === undefined ? {} : { byId }),
+        ...(projectionsBySession === undefined ? {} : { projectionsBySession }),
+      },
+    leadId,
+  )
   const [redrawKey, setRedrawKey] = useState(0)
   const { openMemberAside } = props
   const inspectAssignee = openMemberAside === undefined ? undefined : (ownerLabel: string): boolean => {
@@ -161,8 +176,10 @@ export function DagTab(props: CompanyTabProps & {
       && (row.name.toLowerCase().replace(/[_-]/g, '') === norm || row.id === ownerLabel))
     if (member !== undefined) {
       const memberNode = tree.nodes.find(node => node.id === member.id)
+      // BUG-602：external 子代理无本地 DSH 会话，不可推门。
+      if (memberNode?.mode === 'external') return false
       openMemberAside(props.sessionId, member.id, {
-        parentId: memberNode?.parentId ?? props.sessionId,
+        parentId: memberNode?.parentId ?? leadId,
         mode: memberNode?.mode ?? null,
       })
       return true
@@ -170,10 +187,10 @@ export function DagTab(props: CompanyTabProps & {
     // BUG-555：Lead/CEO 归属不得回落到任意 depth>0 子节点（修复前 'ceo' 会错开 CMO 子代理）。
     if (isLeadDelegationOwner(ownerLabel, tree.root)) return false
     const childNode = tree.nodes.find(node =>
-      node.depth > 0 && !node.missing
+      node.depth > 0 && !node.missing && node.mode !== 'external'
       && ((node.preset ?? '').toLowerCase().replace(/[_-]/g, '') === norm || node.label.toLowerCase().replace(/[_-]/g, '') === norm))
     if (childNode !== undefined) {
-      openMemberAside(props.sessionId, childNode.id, { parentId: childNode.parentId ?? props.sessionId, mode: childNode.mode })
+      openMemberAside(props.sessionId, childNode.id, { parentId: childNode.parentId ?? leadId, mode: childNode.mode })
       return true
     }
     return false
@@ -233,8 +250,31 @@ function presenceBadgeRole(row: PresenceRow): string | null {
 export function PresenceTab(props: PresenceTabProps) {
   const { openMember, openMemberAside, t, compact, ...dataFace } = props
   const data = useCompanyData(dataFace, props.sessionId, props.useProjection, props.useSessions, { stream: true })
-  const rows = data.rows.map(row => ({ ...row, displayName: presenceRoleText(row, t), badgeRole: presenceBadgeRole(row) }))
-  const showAsideColumn = openMemberAside !== undefined && rows.some(row => row.role === 'teammate')
+  const byId = props.useSessions(state => state.byId)
+  const projectionsBySession = props.useSessions(state => state.projectionsBySession)
+  const leadId = props.leadOf(props.sessionId)
+  const tree = buildDelegationTree(
+    byId === undefined && projectionsBySession === undefined
+      ? {}
+      : {
+        ...(byId === undefined ? {} : { byId }),
+        ...(projectionsBySession === undefined ? {} : { projectionsBySession }),
+      },
+    leadId,
+  )
+  const nodeById = new Map(tree.nodes.map(node => [node.id, node]))
+  const rows = data.rows.map((row) => {
+    const node = nodeById.get(row.id)
+    return {
+      ...row,
+      displayName: presenceRoleText(row, t),
+      badgeRole: presenceBadgeRole(row),
+      asideParentId: node?.parentId ?? leadId,
+      asideMode: node?.mode ?? null,
+      canOpenAside: row.role === 'teammate' && node?.mode !== 'external',
+    }
+  })
+  const showAsideColumn = openMemberAside !== undefined && rows.some(row => row.canOpenAside)
   return (
     <PanelFrame title={t('tabs.presence.label')} tone="people" tabProps={props} compact={compact === true}>
       {data.error !== null && <div className="wk-error">{data.error}</div>}
@@ -256,9 +296,22 @@ export function PresenceTab(props: PresenceTabProps) {
                   <button
                     type="button"
                     className="wk-row wk-row-button wk-presence-row"
+                    disabled={row.role === 'teammate' && row.asideMode === 'external'}
                     aria-label={t('presence.rowAria', { name: row.displayName, status: t(`presence.status.${row.status}` as CompanyKey), task: row.currentTasks === null ? t('presence.noTask') : t('presence.task', { task: joinList(row.currentTasks, listSeparator(t)) }) })}
-                    title={row.role === 'lead' ? t('presence.openLead') : t('presence.openMember')}
-                    onClick={() => { void openMember(props.sessionId, { id: row.id, role: row.role }) }}
+                    title={row.role === 'lead'
+                      ? t('presence.openLead')
+                      : row.asideMode === 'external'
+                        ? t('delegation.mode.external')
+                        : t('presence.openMember')}
+                    onClick={() => {
+                      if (row.role === 'teammate' && row.asideMode === 'external') return
+                      void openMember(props.sessionId, {
+                        id: row.id,
+                        role: row.role,
+                        parentId: row.asideParentId,
+                        mode: row.asideMode,
+                      })
+                    }}
                   >
                     <span className="wk-row-name">
                       {row.badgeRole !== null ? (
@@ -267,18 +320,24 @@ export function PresenceTab(props: PresenceTabProps) {
                       <StateDot state={memberDot(row.status)} />
                       <span className="wk-presence-name-text">{row.displayName}</span>
                       {row.role === 'lead' ? <Tag tone="neutral">{t('presence.leadTag')}</Tag> : null}
+                      {row.role === 'teammate' && row.asideMode === 'external' ? <Tag tone="outline">{t('delegation.mode.external')}</Tag> : null}
                     </span>
                     <span className="wk-row-status"><Tag tone={memberTone(row.status)}>{t(`presence.status.${row.status}` as CompanyKey)}</Tag></span>
                     <span className="wk-row-task" title={row.currentTasks === null ? '' : joinList(row.currentTasks, listSeparator(t))}>{row.currentTasks === null ? '—' : joinList(row.currentTasks, listSeparator(t))}</span>
                   </button>
                   {showAsideColumn ? (
                     <span className="wk-row-aside-cell">
-                      {row.role === 'teammate' ? (
+                      {row.canOpenAside ? (
                         <Button
                           size="sm"
                           variant="ghost"
                           data-presence-aside={row.id}
-                          onClick={() => { openMemberAside(props.sessionId, row.id) }}
+                          onClick={() => {
+                            openMemberAside(props.sessionId, row.id, {
+                              parentId: row.asideParentId,
+                              mode: row.asideMode,
+                            })
+                          }}
                         >
                           {t('presence.openAside')}
                         </Button>

@@ -13,6 +13,10 @@
  */
 import type { ReactNode } from 'react'
 import { Tooltip } from '@deepseek-ai/dsh-client-ui-primitives'
+import type { SessionId } from '@deepseek-ai/dsh-session/types'
+import { isRoleId } from '../../lib/shared/role-copy.ts'
+import { resolveSessionDisplayRole, type DelegationSessionStoreLike } from '../../lib/delegation/delegation-tree.ts'
+import { isEmbeddedWorkshopSession } from '../ux/workshop-sessions.ts'
 import { tabCopyFor, type FaceKey } from '../tabs/tab-copy.ts'
 import type { CompanyT } from '../locales.ts'
 
@@ -185,20 +189,29 @@ interface GuideTabInfoHookLike {
     readonly tab?: {
       readonly actions?: {
         readonly openTab?: (kind: string, options?: { readonly replaceTab?: boolean }) => void
+        readonly close?: () => void
       }
     }
   }
 }
 
-/** guide 条目胶囊 props：槽 owner 面（entryId/kind/title/description + useTabInfo）+ 注册处注入的 openTab。 */
+interface GuideEntrySessionsHookLike {
+  <S>(selector: (state: DelegationSessionStoreLike) => S): S
+}
+
+/** guide 条目胶囊 props：槽 owner 面（entryId/kind/title/description + sessionId/useSessions + useTabInfo）+ 注册处注入的 openTab。 */
 interface GuideEntryProps {
   readonly entryId?: string | undefined
   readonly kind: string
   readonly title?: string | undefined
   readonly description?: string | undefined
+  readonly sessionId?: string | undefined
+  readonly useSessions?: GuideEntrySessionsHookLike | undefined
   readonly useTabInfo?: GuideTabInfoHookLike | undefined
   readonly openTab?: ((kind: string) => void) | undefined
 }
+
+const NOOP_GUIDE_SESSIONS: GuideEntrySessionsHookLike = (selector) => selector({})
 
 function GuideEntryButton({ tone, glyph: GlyphComponent, label, description, tooltip, onSelect }: {
   readonly tone: string
@@ -237,9 +250,13 @@ function GuideEntryWithTabInfo({ useTabInfo, kind, fallbackOpenTab, tone, glyph,
 }): ReactNode {
   const info = useTabInfo()
   const paneOpenTab = info?.tab?.actions?.openTab
+  const paneCloseTab = info?.tab?.actions?.close
   const onSelect = (): void => {
     if (paneOpenTab !== undefined) {
       paneOpenTab(kind, { replaceTab: true })
+      // BUG-605：对齐 DSH 0.2.2 GuideBody.tsx:139-140 —— 当目标页签已在窗格内打开时，
+      // replaceTab: true 只揭示已有页签而不自动销毁 Guide，必须显式调用 close() 防僵尸指南标签。
+      paneCloseTab?.()
       return
     }
     fallbackOpenTab?.(kind)
@@ -256,14 +273,21 @@ function GuideEntryWithTabInfo({ useTabInfo, kind, fallbackOpenTab, tone, glyph,
   )
 }
 
-/** guide 条目胶囊骨架：优先通过宿主 `useTabInfo` 在原窗格替换打开，遵循紧凑模式描述折叠。 */
-function GuideEntry({ tone, glyph, label, description, tooltip, kind, useTabInfo, openTab }: GuideEntryProps & {
+/** guide 条目胶囊骨架：优先通过宿主 `useTabInfo` 在原窗格替换打开，遵循紧凑模式描述折叠；非公司 standard 会话隐藏不泄漏（BUG-605）。 */
+function GuideEntry({ tone, glyph, label, description, tooltip, kind, sessionId, useSessions, useTabInfo, openTab }: GuideEntryProps & {
   readonly tone: string
   readonly glyph: (props: GlyphProps) => ReactNode
   readonly label: string
   readonly description?: string | undefined
   readonly tooltip: string
 }): ReactNode {
+  const sessionsHook = typeof useSessions === 'function' ? useSessions : NOOP_GUIDE_SESSIONS
+  const preset = sessionsHook(state => (sessionId === undefined ? undefined : resolveSessionDisplayRole(String(sessionId), state)))
+  const isNonCompany = sessionId !== undefined
+    && (isEmbeddedWorkshopSession(sessionId as SessionId) || (typeof preset === 'string' && preset !== '' && !isRoleId(preset)))
+  if (isNonCompany) {
+    return <span data-company-guide-entry-hidden={kind} hidden />
+  }
   if (useTabInfo !== undefined) {
     return (
       <GuideEntryWithTabInfo

@@ -189,4 +189,80 @@ describe('委派树折算', () => {
     expect(tree.nodes.find(n => n.id === 'kid-cmo')?.preset).toBe('cmo')
     expect(tree.nodes.find(n => n.id === 'kid-vpeng')?.preset).toBe('vp-eng')
   })
+
+  // 负例留证 2026-12-07：BUG-598 —— buildDelegationTree 仅读 byId.projectionValues 忽略 projectionsBySession 时本用例红；合并实时投影后绿。
+  it('BUG-598：buildDelegationTree 优先合并实时 projectionsBySession 覆盖陈旧 byId.projectionValues', () => {
+    const tree = buildDelegationTree({
+      byId: {
+        'lead-live': {
+          displayTitle: '立项动议',
+          projectionValues: {
+            agentPreset: 'ceo',
+            subagentCatalog: [],
+          },
+        },
+        'kid-vpeng': {
+          parentId: 'lead-live',
+          origin: 'subagent',
+          running: false,
+          projectionValues: {
+            agentPreset: 'ceo',
+            companyDelegationTerminal: { lastTurnEnd: 'completed' },
+          },
+        },
+      },
+      projectionsBySession: {
+        'lead-live': {
+          values: {
+            subagentCatalog: [{ id: 'kid-vpeng', name: 'vp-eng-r2', mode: 'continuable' }],
+          },
+        },
+        'kid-vpeng': {
+          values: {
+            companyDelegationTerminal: { lastTurnEnd: 'interrupted' },
+          },
+        },
+      },
+    }, 'lead-live')
+    const kid = tree.nodes.find(n => n.id === 'kid-vpeng')
+    expect(kid?.preset).toBe('vp-eng')
+    expect(kid?.terminal).toBe('interrupted')
+
+    // 盲审补强：DSH 0.2.2 实时 agentTeam（不含 members）与显式 undefined 键不得抹掉 cold 历史名册与终态
+    const treeMixed = buildDelegationTree({
+      byId: {
+        'lead-mixed': {
+          displayTitle: '混合历史动议',
+          projectionValues: {
+            agentPreset: 'ceo',
+            agentTeam: { members: [{ id: 'kid-legacy', name: 'vp-eng' }] },
+          },
+        },
+        'kid-legacy': {
+          parentId: 'lead-mixed',
+          origin: 'subagent',
+          running: false,
+          projectionValues: {
+            agentPreset: 'ceo',
+            companyDelegationTerminal: { lastTurnEnd: 'interrupted' },
+          },
+        },
+      },
+      projectionsBySession: {
+        'lead-mixed': {
+          values: {
+            agentTeam: { enabled: true, tasks: [] },
+          },
+        },
+        'kid-legacy': {
+          values: {
+            companyDelegationTerminal: undefined,
+          },
+        },
+      },
+    }, 'lead-mixed')
+    const legacyKid = treeMixed.nodes.find(n => n.id === 'kid-legacy')
+    expect(legacyKid?.preset).toBe('vp-eng')
+    expect(legacyKid?.terminal).toBe('interrupted')
+  })
 })

@@ -11,6 +11,7 @@ import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-cli
 import type {} from '@deepseek-ai/dsh-client-ui-chat/client'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar-documentpreview/client'
 import { ROLE_COPY } from '../../lib/shared/role-copy.ts'
+import { resolveSessionDisplayRole } from '../../lib/delegation/delegation-tree.ts'
 import { normalizeSeatRoleId } from '../../lib/presence/session-events.ts'
 import { deriveCompanySessionStage } from '../data/workspace-text.ts'
 import type { COMPANY_NS } from '../locales.ts'
@@ -108,10 +109,8 @@ export function AssistantCultivateAction({
         catalogRole = normalizeSeatRoleId(rawCatName) ?? rawCatName
       }
     }
-    const presetRaw = projections?.[sessionId]?.values.agentPreset
-      ?? entry?.projectionValues?.agentPreset
-      ?? catalogRole
-      ?? teamMemberRole
+    const resolvedRole = resolveSessionDisplayRole(sessionId, { byId, projectionsBySession: projections })
+    const presetRaw = resolvedRole ?? catalogRole ?? teamMemberRole
     const liveValues = projections?.[sessionId]?.values
     const summaryValues = entry?.projectionValues
     const entryValues = summaryValues === undefined

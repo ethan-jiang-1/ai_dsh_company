@@ -35,7 +35,7 @@ import { RUN_BUNDLE_PATHS } from '../lib/shared/run-bundle-paths.ts'
 import { makeOpenMember } from './wiring/member-navigation.ts'
 import { applyTitleSnapshot, titleUpdateFor } from './wiring/title-state.ts'
 import { registerCompanyTabs } from './tabs/company-tab-registration.ts'
-import { listRecentMotionDrafts, prefillPromptToMain, relayMentionToMain } from './tabs/live-matter-desk.tsx'
+import { cancelPendingLeadDelivery, listRecentMotionDrafts, prefillPromptToMain, relayMentionToMain } from './tabs/live-matter-desk.tsx'
 import type { WorkspaceTextRead } from './cultivation/cultivation-data.ts'
 import { DELEGATION_TOOL_KEYS } from './wiring/delegation-keys.ts'
 import { trackReturnToMain } from './wiring/sidebar-right-guard.ts'
@@ -117,6 +117,10 @@ export async function apply(ctx: ClientContext): Promise<void> {
   // typed zh/en 字典：先注册再登记任何带 locale 的槽，避免首帧显示 key。
   ctx.effect(() => ctx.locale.register(COMPANY_NS, { zh, en }), 'company: dictionaries')
 
+  // BUG-603：按单次插件挂载生命周期隔离主输入框异步投递取消令牌，避免内联回调失配与 HMR 定时器泄漏。
+  const leadComposerDeliveryScope: object = {}
+  ctx.effect(() => () => { cancelPendingLeadDelivery(leadComposerDeliveryScope) }, 'company: cancel lead composer deliveries')
+
   // CSS 与 fiber 同寿命；重新挂载读取新样式，卸载仅清理本次节点。
   ctx.effect(installStyles)
 
@@ -144,6 +148,7 @@ export async function apply(ctx: ClientContext): Promise<void> {
     scoped.effect(() => installNewSessionFocusReturn(document, {
       win: window,
       newSessionLabel: () => scoped.locale.bind('sidebar')('session.new.label'),
+      workspaceNewSessionLabel: (name: string) => scoped.locale.bind('workspace')('actions.newSession.aria', { name }),
       currentSession: () => mainViewSession(scoped.sessions.list.getSnapshot().byId)?.id,
       focusComposer: (sessionId) => {
         const binding = scoped.sessions.binding(sessionId as SessionId)
@@ -233,7 +238,7 @@ export async function apply(ctx: ClientContext): Promise<void> {
 
   registerCompanyTabsWiring(ctx, attention, hubStore, startupStore, deliverablesFocusStore, () => {
     s3.openHq('strategy', { focus: 'strategy-panel' })
-  })
+  }, leadComposerDeliveryScope)
 
   const emptyWorkspacesList: WorkspacesListObservableLike = {
     getSnapshot: () => ({ archivedSessionIds: [] }),
@@ -382,6 +387,7 @@ export async function apply(ctx: ClientContext): Promise<void> {
     composeIntentStore,
     toastSource: s1ToastSource,
     attentionObservable: switchableAttention,
+    leadComposerDeliveryScope,
     // BUG-544：必须透传第二参 options，否则「培养此角色」的 cultivationRole 在装配层被静默丢弃。
     openHq: (section, options) => { s3.openHq(section, options) },
   })
@@ -395,6 +401,7 @@ function registerWaveW2Showcase(
     readonly composeIntentStore: ComposeIntentStore
     readonly toastSource: CompanyToastSource
     readonly attentionObservable: ReturnType<typeof createSwitchableAttentionObservable>
+    readonly leadComposerDeliveryScope: object
     readonly openHq: (
       section?: 'overview' | 'ledger' | 'strategy' | 'cultivation',
       options?: { readonly cultivationRole?: RoleId },
@@ -430,6 +437,7 @@ function registerWaveW2Showcase(
         sessionId,
         prompt,
         leadOf,
+        cancelKey: deps.leadComposerDeliveryScope,
         openLead: (leadId) => {
           returnToMain()
           scoped.uiWorkspace.openSession(leadId)
@@ -514,6 +522,7 @@ function registerCompanyTabsWiring(
   startupStore: StartupStore,
   deliverablesFocusStore: DeliverablesFocusStore,
   openHqStrategy: () => void,
+  leadComposerDeliveryScope: object,
 ): void {
   ctx.inject(['sessions', 'uiWorkspace', 'remote.session', 'remote.workspaceFiles', 'remote.commands', 'slots', 'sidebarRight', 'sidebarRightTabs'], (scoped) => {
     const sessions = scoped.sessions
@@ -527,11 +536,31 @@ function registerCompanyTabsWiring(
       memberId: string,
       target?: { readonly parentId?: string | null; readonly mode?: string | null },
     ): void => {
+      if (target?.mode === 'external') return
       const parentId = target?.parentId !== undefined && target.parentId !== null
         ? target.parentId as SessionId
         : leadOf(sessionId)
-      const mode = target?.mode === 'one-shot' || target?.mode === 'unknown' || target?.mode === 'continuable'
-        ? target.mode
+      let resolvedMode: string | null | undefined = target?.mode
+      if (resolvedMode !== 'one-shot' && resolvedMode !== 'unknown' && resolvedMode !== 'continuable') {
+        const listSnap = sessions.list.getSnapshot()
+        const parentLiveCat = listSnap.projectionsBySession?.[parentId]?.values?.subagentCatalog
+        const parentColdCat = listSnap.byId?.[parentId]?.projectionValues?.subagentCatalog
+        const catalog = Array.isArray(parentLiveCat)
+          ? parentLiveCat
+          : Array.isArray(parentColdCat)
+            ? parentColdCat
+            : undefined
+        const catHit = catalog?.find(
+          entry => typeof entry === 'object' && entry !== null && Reflect.get(entry, 'id') === memberId,
+        )
+        const catMode = catHit !== undefined && typeof catHit === 'object' && catHit !== null
+          ? Reflect.get(catHit, 'mode')
+          : undefined
+        if (typeof catMode === 'string') resolvedMode = catMode
+      }
+      if (resolvedMode === 'external') return
+      const mode = resolvedMode === 'one-shot' || resolvedMode === 'unknown' || resolvedMode === 'continuable'
+        ? resolvedMode
         : 'continuable'
       openSubagentAside(
         scoped.sidebarRight,
@@ -549,6 +578,7 @@ function registerCompanyTabsWiring(
         sessionId,
         roleId,
         leadOf,
+        cancelKey: leadComposerDeliveryScope,
         openLead: (leadId) => {
           returnToMainFn()
           scoped.uiWorkspace.openSession(leadId)
@@ -565,6 +595,7 @@ function registerCompanyTabsWiring(
         sessionId,
         prompt,
         leadOf,
+        cancelKey: leadComposerDeliveryScope,
         openLead: (leadId) => {
           returnToMainFn()
           scoped.uiWorkspace.openSession(leadId)

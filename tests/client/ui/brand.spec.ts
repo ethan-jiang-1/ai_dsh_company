@@ -160,6 +160,30 @@ describe('Brand', () => {
     })
     expect(parseCompanyIdentity('公司名: \'未闭合引号\n')).toBeNull()
   })
+
+  // 负例留证 2026-12-07：BUG-608 —— Brand.tsx 无条件输出出厂样例中文 productName 时非中文语言泄漏「DSH 梦之队」红；识别未定制样例退回 t('brand.name') 后绿。
+  it('BUG-608：出厂样例默认中文品牌（sample: true, productName: DSH 梦之队）在非中文语言下退回字典，自定义品牌或非样例原样保留', () => {
+    identityStore.set({
+      company: '梦之队（样例）',
+      productName: 'DSH 梦之队',
+      productType: 'business-software',
+      timeZone: 'Asia/Shanghai',
+      sample: true,
+    })
+    expect(renderToStaticMarkup(createElement(DreamTeamBrandName, { t: tEn, identityStore }))).toContain(en['brand.name'])
+    expect(renderToStaticMarkup(createElement(DreamTeamBrandName, { t: tEn, identityStore }))).not.toContain('DSH 梦之队')
+    expect(renderToStaticMarkup(createElement(DreamTeamHeroMark, { t: tEn, identityStore }))).toContain(en['brand.name'])
+    expect(renderToStaticMarkup(createElement(DreamTeamBrandName, { t, identityStore }))).toContain(zh['brand.name'])
+
+    // 非样例盘的中文定制名必须保留
+    identityStore.set({
+      company: '星辰科技',
+      productName: '星辰工作台',
+      productType: 'business-software',
+      timeZone: 'Asia/Shanghai',
+    })
+    expect(renderToStaticMarkup(createElement(DreamTeamBrandName, { t: tEn, identityStore }))).toContain('星辰工作台')
+  })
 })
 
 describe.each(ids)('品牌跟随部署身份：%s', (id) => {

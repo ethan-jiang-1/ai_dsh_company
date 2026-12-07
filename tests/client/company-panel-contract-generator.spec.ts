@@ -1290,8 +1290,12 @@ describe('company panel contract generator (all registered panels × real SlotRe
       detailsEl!.dispatchEvent(new Event('toggle'))
     })
     await flushMicrotasks(6)
-    const opsDagText = opsView.container.querySelector('.wk-ops-details-body')?.textContent ?? ''
-    expect(opsDagText, 'DagPanel / DelegationFlow must NOT misidentify teammate subA as CEO (BUG-555)').not.toContain('CEO')
+    const opsDetailsEl = opsView.container.querySelector('.wk-ops-details-body')
+    const l0NodesText = [...(opsDetailsEl?.querySelectorAll('li[data-depth="0"]') ?? [])].map(el => el.textContent ?? '').join(' ')
+    const l1NodesText = [...(opsDetailsEl?.querySelectorAll('li[data-depth="1"]') ?? [])].map(el => el.textContent ?? '').join(' ')
+    expect(l0NodesText, 'DelegationFlow L0 root Lead should show CEO from live projections (BUG-598)').toContain('CEO')
+    expect(l1NodesText, 'DelegationFlow L1 teammate subA must resolve VP-Eng from parent agentTeam.members (BUG-555)').toContain('VP-Eng')
+    expect(l1NodesText, 'DagPanel / DelegationFlow L1 teammate subA must NOT misidentify as CEO (BUG-555)').not.toContain('CEO')
   })
 
   clientTest('real ResourceRegistry pipeline: date-prefixed slug normalization, legacy Chinese-key meta normalization, and reactive error locale switching · BUG-546 BUG-548 BUG-568', async ({ mock, start }) => {

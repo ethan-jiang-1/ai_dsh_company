@@ -22,9 +22,11 @@ export interface OpenMemberDeps {
 export interface OpenMemberTarget {
   readonly id: string
   readonly role: 'lead' | 'teammate'
+  readonly parentId?: string | null | undefined
+  readonly mode?: string | null | undefined
 }
 
-/** 造 `openMember(sessionId, member)`；lead 直接开，teammate 需 mainView 仍 retain，跳转后统一退出全局面板遮罩。 */
+/** 造 `openMember(sessionId, member)`；lead 直接开，teammate 需 mainView 仍 retain，拒绝 external 并透传真实 mode/parentId，跳转后统一退出全局面板遮罩。 */
 export function makeOpenMember(deps: OpenMemberDeps): (sessionId: SessionId, member: OpenMemberTarget) => Promise<void> {
   return async (sessionId, member) => {
     const lead = deps.leadOf(sessionId)
@@ -33,9 +35,17 @@ export function makeOpenMember(deps: OpenMemberDeps): (sessionId: SessionId, mem
       deps.returnToMain?.()
       return
     }
+    // BUG-602：external 子代理无本地 DSH 子会话，禁止打开坏主会话。
+    if (member.mode === 'external') return
     if ((deps.sessions.retainInfo(sessionId).getSnapshot().retainedBy.mainView ?? 0) === 0) return
     await deps.sessions.refresh()
-    deps.uiWorkspace.openSession({ parentSessionId: lead, childSessionId: member.id as SessionId, mode: 'continuable' })
+    const parentSessionId = typeof member.parentId === 'string' && member.parentId !== ''
+      ? member.parentId as SessionId
+      : lead
+    const mode = member.mode === 'one-shot' || member.mode === 'unknown' || member.mode === 'continuable'
+      ? member.mode
+      : 'continuable'
+    deps.uiWorkspace.openSession({ parentSessionId, childSessionId: member.id as SessionId, mode })
     deps.returnToMain?.()
   }
 }

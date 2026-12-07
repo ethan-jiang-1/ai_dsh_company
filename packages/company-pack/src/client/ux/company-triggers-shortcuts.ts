@@ -51,8 +51,10 @@ export function openSubagentAside(
   childSessionId: SessionId,
   layout?: { readonly selectPanel: (panel: null) => void },
   viewportWidth: number | undefined = typeof window === 'undefined' ? undefined : window.innerWidth,
-  mode: 'continuable' | 'one-shot' | 'unknown' = 'continuable',
+  mode: 'continuable' | 'one-shot' | 'unknown' | 'external' = 'continuable',
 ): void {
+  // BUG-602：external 子代理没有本地 DSH 子会话，绝不打开必败的 subagentchat 资源页签。
+  if (mode === 'external') return
   const isNarrow = viewportWidth !== undefined && viewportWidth < 768
   openOnSessionSurface(
     sidebarRight,

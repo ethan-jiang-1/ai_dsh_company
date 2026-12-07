@@ -93,4 +93,38 @@ describe('installNewSessionFocusReturn（BUG-572）', () => {
     expect(focused).toEqual([])
     dispose()
   })
+
+  // 负例留证 2026-12-07：BUG-606 —— 仅比对顶栏「新建会话」或冒泡期被 stopPropagation 截断时工作区 + 按钮焦点未归还红；capture 期监听 + workspaceNewSessionLabel 模板匹配后绿。
+  it('BUG-606：工作区行内 + 按钮（「在“...”中新建会话」/「New session in ...」）空白 no-op 后同样归还焦点给 composer', async () => {
+    const wsBtnZh = document.createElement('button')
+    wsBtnZh.setAttribute('aria-label', '在“company-workspace”中新建会话')
+    // 对齐上游 ui-workspace Rows.tsx:338 —— 工作区行内 `+` 按钮点击时调 stopPropagation()
+    wsBtnZh.addEventListener('click', (e) => { e.stopPropagation() })
+    const wsBtnEn = document.createElement('button')
+    wsBtnEn.setAttribute('aria-label', 'New session in company-workspace')
+    wsBtnEn.addEventListener('click', (e) => { e.stopPropagation() })
+    document.body.append(wsBtnZh, wsBtnEn)
+
+    const focused: string[] = []
+    let template = '在“{name}”中新建会话'
+    const dispose = installNewSessionFocusReturn(document, {
+      win: window,
+      newSessionLabel: () => NEW_SESSION,
+      workspaceNewSessionLabel: (name: string) => template.replace('{name}', name),
+      currentSession: () => 's1',
+      focusComposer: (sessionId) => { focused.push(sessionId); return true },
+    })
+
+    wsBtnZh.focus()
+    wsBtnZh.click()
+    await tick()
+    expect(focused).toEqual(['s1'])
+
+    template = 'New session in {name}'
+    wsBtnEn.focus()
+    wsBtnEn.click()
+    await tick()
+    expect(focused).toEqual(['s1', 's1'])
+    dispose()
+  })
 })

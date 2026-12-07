@@ -348,6 +348,25 @@ describe('curated preset picker — DSH SlotTestRuntime priority -1 shadowing, z
       expect(headerView.container.textContent).toContain('Worker（执行手）')
     })
 
+    // BUG-600：子会话继承了父会话 agentPreset='ceo'，顶栏角色标必须识别父会话 subagentCatalog 中的真实高管角色（vp-eng），
+    // 不得把子会话顶栏标成 CEO。
+    const leadParentId = SessionId('lead-parent-bug600')
+    const subVpEngId = SessionId('sub-vpeng-bug600')
+    await harness.sessions.add({ id: leadParentId, summary: { blank: false } })
+    await harness.sessions.add({ id: subVpEngId, summary: { blank: false, origin: 'subagent', parentId: leadParentId } })
+    const subVpEngRef = harness.sessions.retain(subVpEngId, { source: 'mainView' })
+    await harness.setSessionProjection(leadParentId, {
+      agentPreset: 'ceo',
+      subagentCatalog: [{ id: subVpEngId, name: 'vp-eng-q3', mode: 'continuable' }],
+    })
+    await harness.setSessionProjection(subVpEngId, { agentPreset: 'ceo' })
+    headerView.update({}, { session: subVpEngRef })
+    await vi.waitFor(() => {
+      expect(headerView.container.querySelector('[data-company-preset-header="vp-eng"]')).not.toBeNull()
+    })
+    headerView.update({}, { session: workerRef })
+    subVpEngRef.release()
+
     // 3. Settings section: renders 6 curated executive rows grouped into lead vs specialists, updates default via remote.settings.update
     const settingsView = harness.runtime.renderSlot('settings.section', { close: () => {} })
     await vi.waitFor(() => {

@@ -2692,4 +2692,157 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     await act(async () => { root.unmount() })
     host.remove()
   })
+
+  // 负例留证 2026-12-07：BUG-600 —— roleStatusMap 未优先解析子代理名册角色且漏按父链 cwd 隔离时，CMO/CEO/CFO 状态断言红；接回 resolveSessionDisplayRole + resolveSessionEffectiveCwd 后绿。
+  // 负例留证 2026-12-07：BUG-601 —— CompanyHqPage 传原始 archivedSet 给 HqCultivationWorkshop 时自动重连已归档父会话子会话红；改传 expandedArchivedSet 后绿。
+  // 负例留证 2026-12-07：BUG-607 —— .wk-hq-header 缺失 data-window-drag 属性时本用例红；补齐 data-window-drag="" 后绿。
+  it('BUG-600 & BUG-601 & BUG-607：HQ roleStatusMap 识别子代理真实角色并按工作区隔离运行态，工坊使用 expandedArchivedSet，且顶栏带 data-window-drag', async () => {
+    const hqStore = createHqSectionStore()
+    const startupStore = createStartupStore()
+    const retain = vi.fn(() => ({
+      id: 'archived-child-cult' as SessionId,
+      ready: Promise.resolve({}),
+      release: vi.fn(),
+    }))
+    const sessionsState = {
+      current: 'lead-ws-a' as SessionId,
+      byId: {
+        'lead-ws-a': {
+          id: 'lead-ws-a' as SessionId,
+          origin: 'human',
+          cwd: '/tmp/ws-a',
+          updatedAt: 200,
+          running: false,
+          displayTitle: 'WS-A 动议',
+          projectionValues: {
+            agentPreset: 'ceo',
+            subagentCatalog: [{ id: 'sub-cmo-a', name: 'cmo', mode: 'continuable' }],
+          },
+        },
+        'sub-cmo-a': {
+          id: 'sub-cmo-a' as SessionId,
+          origin: 'subagent',
+          parentId: 'lead-ws-a',
+          running: true,
+          displayTitle: 'CMO 子会话',
+          projectionValues: { agentPreset: 'ceo' },
+        },
+        'lead-ws-b': {
+          id: 'lead-ws-b' as SessionId,
+          origin: 'human',
+          cwd: '/tmp/ws-b',
+          updatedAt: 190,
+          running: false,
+          displayTitle: 'WS-B 动议',
+          projectionValues: {
+            agentPreset: 'ceo',
+            subagentCatalog: [{ id: 'sub-cfo-b', name: 'cfo', mode: 'continuable' }],
+          },
+        },
+        'sub-cfo-b': {
+          id: 'sub-cfo-b' as SessionId,
+          origin: 'subagent',
+          parentId: 'lead-ws-b',
+          running: true,
+          displayTitle: 'WS-B CFO 子会话',
+          projectionValues: { agentPreset: 'cfo' },
+        },
+        'archived-parent': {
+          id: 'archived-parent' as SessionId,
+          origin: 'human',
+          cwd: '/tmp/ws-a',
+          updatedAt: 50,
+          running: false,
+          projectionValues: { agentPreset: 'ceo' },
+        },
+        'archived-child-cult': {
+          id: 'archived-child-cult' as SessionId,
+          origin: 'subagent',
+          parentId: 'archived-parent',
+          cwd: '/tmp/ws-a',
+          updatedAt: 51,
+          running: false,
+          projectionValues: { agentPreset: 'cfo' },
+        },
+      },
+      projectionsBySession: {
+        'lead-ws-a': { values: { agentPreset: 'ceo', subagentCatalog: [{ id: 'sub-cmo-a', name: 'cmo', mode: 'continuable' }] } },
+        'sub-cmo-a': { values: { agentPreset: 'ceo' } },
+      },
+    }
+    const useWorkspaces = <S,>(sel: (v: {
+      archivedSessionIds: readonly string[]
+      workspaces: readonly { id: string; path: string; title: string; sessionIds: readonly string[] }[]
+    }) => S) => sel({
+      archivedSessionIds: ['archived-parent'],
+      workspaces: [
+        { id: 'ws-a', path: '/tmp/ws-a', title: 'ws-a', sessionIds: ['lead-ws-a'] },
+        { id: 'ws-b', path: '/tmp/ws-b', title: 'ws-b', sessionIds: ['lead-ws-b'] },
+      ],
+    })
+
+    // 预置工坊缓存指向已归档父会话下的子会话 archived-child-cult，验证 expandedArchivedSet 阻止自动重连
+    window.sessionStorage.setItem('dsh-company-hq-cultivation:lead-ws-a:ceo:cfo', 'archived-child-cult')
+
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    const renderSec = async (sec: HqSection, cultRole: 'cfo' | null = null) => {
+      hqStore.select(sec)
+      hqStore.selectCultivationRole(cultRole)
+      await act(async () => {
+        root.render(createElement(CompanyHqPage, hqPageProps({
+          t: makeT(zh),
+          useHqSection: <S,>(sel: (v: HqSection) => S) => sel(hqStore.store.getSnapshot()),
+          useCultivationRole: <S,>(sel: (v: 'cfo' | null) => S) => sel(hqStore.cultivationRole.getSnapshot() as 'cfo' | null),
+          useWorkspaces,
+          useAttentionItems: <S,>(sel: (v: readonly unknown[]) => S) => sel([]),
+          selectSection: (s: HqSection) => { hqStore.select(s) },
+          selectCultivationRole: (r: Parameters<typeof hqStore.selectCultivationRole>[0]) => { hqStore.selectCultivationRole(r) },
+          returnToChat: vi.fn(),
+          openSession: vi.fn(),
+          startRoleSession: vi.fn(),
+          useSessions: <S,>(sel: (v: typeof sessionsState) => S) => sel(sessionsState),
+          sessions: { retain, create: vi.fn() },
+          cultivationFiles: { listJournal: async () => [], readHead: async () => null, listRecords: async () => ({ ok: true as const, names: [] }), readRecord: async () => ({ ok: false as const, reason: 'unavailable' as const }) },
+          cultivationActions: () => ({ run: async () => ({ ok: true as const, text: 'ok' }) }),
+          followEvents: async function* () {},
+          readLedger: async () => ({ ok: true as const, text: '' }),
+          readCatalog: async () => ({ ok: true as const, text: '' }),
+          contextSources: () => ({ listSessions: () => ({ ok: true as const, value: [] }), listDeliverables: async () => ({ ok: true as const, value: [] }), readPreview: async () => ({ ok: true as const }) }),
+          openContext: async () => ({ ok: true as const }),
+          openFinal: vi.fn(),
+          startupStore,
+          loadStartup: async () => {},
+          saveStartup: async () => ({ ok: true as const }),
+          resetStartup: async () => ({ ok: true as const }),
+          renderSlot: () => null,
+          SessionProvider: passthroughSessionProvider,
+        })))
+      })
+    }
+
+    try {
+      await renderSec('overview')
+      // BUG-607：DSH 0.2.2 macOS Desktop 要求占领顶部标题栏的 HQ 顶栏声明 data-window-drag。
+      const hqHeader = host.querySelector('.wk-hq-header')
+      expect(hqHeader?.hasAttribute('data-window-drag')).toBe(true)
+
+      const cmoRow = host.querySelector('[data-hq-exec-card="cmo"]')
+      const ceoRow = host.querySelector('[data-hq-exec-card="ceo"]')
+      const cfoRow = host.querySelector('[data-hq-exec-card="cfo"]')
+      // BUG-600：sub-cmo-a 继承 ceo 预设但名册为 cmo ⇒ CMO 必须为执行中，CEO 不得误标执行中；ws-b 的 sub-cfo-b（cwd=undefined）不得串台到 ws-a 的 CFO
+      expect(cmoRow?.textContent).toContain('执行中')
+      expect(ceoRow?.textContent).not.toContain('执行中')
+      expect(cfoRow?.textContent).not.toContain('执行中')
+
+      // BUG-601：工坊收到 expandedArchivedSet ⇒ 不会自动 retain 已归档父会话下的子会话 archived-child-cult
+      await renderSec('cultivation', 'cfo')
+      expect(retain).not.toHaveBeenCalledWith('archived-child-cult', expect.anything())
+    } finally {
+      window.sessionStorage.removeItem('dsh-company-hq-cultivation:lead-ws-a:ceo:cfo')
+      await act(async () => { root.unmount() })
+      host.remove()
+    }
+  })
 })

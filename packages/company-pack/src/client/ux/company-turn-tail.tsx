@@ -164,10 +164,22 @@ export type CompanyTurnTailCardProps =
   & PropsLocale<typeof COMPANY_NS>
   & InjectFace<CompanyTurnTailInjected>
 
-function milestoneToneOf(summary: CompanyTurnSummaryData): 'signoff' | 'deliverable' | 'delegation' {
+function milestoneToneOf(summary: CompanyTurnSummaryData, hasDeliverable: boolean): 'signoff' | 'deliverable' | 'delegation' {
   if (summary.hasSignoff) return 'signoff'
-  if (summary.hasDeliverable) return 'deliverable'
+  if (hasDeliverable) return 'deliverable'
   return 'delegation'
+}
+
+/** 判别 DSH 0.2.2 原生 `ui-deliverables` 在本回合是否已产出交付卡片或变更卡片（BUG-599，对齐 `turn-deliverables.ts` `ChangesTurnData`）。 */
+export function hasNativeTurnDeliverables(turn: TurnLocation): boolean {
+  const getData: unknown = Reflect.get(turn.data, 'get')
+  if (typeof getData !== 'function') return false
+  const deliverables: unknown = Reflect.apply(getData, turn.data, ['deliverables'])
+  if (typeof deliverables !== 'object' || deliverables === null) return false
+  const presented = Reflect.get(deliverables, 'presented')
+  if (Array.isArray(presented) && presented.length > 0) return true
+  const changes: unknown = Reflect.get(deliverables, 'changes')
+  return typeof changes === 'object' && changes !== null && typeof Reflect.get(changes, 'seq') === 'number'
 }
 
 function noopTurnSessions<S>(sel: (state: {
@@ -199,14 +211,15 @@ export function CompanyTurnTailCard({
   if (hasSessionScope && (typeof presetRaw !== 'string' || !(presetRaw in ROLE_COPY))) {
     return null
   }
-  const tone = milestoneToneOf(summary)
+  const hasDeliverable = summary.hasDeliverable || hasNativeTurnDeliverables(turn)
+  const tone = milestoneToneOf(summary, hasDeliverable)
   const summaryLabel = summary.completedTools.length === 1
     ? t('turnTail.summaryOne')
     : t('turnTail.summary', { count: summary.completedTools.length })
 
-  // V6.5 Slice 3：本回合已携带 `present`（上游 `ui-deliverables` R16 交付卡）时，
+  // V6.5 Slice 3 + BUG-599：本回合已携带 `present` 或 DSH 0.2.2 原生 `ui-deliverables`（`presented`/`changes`）时，
   // 收敛为单行紧贴里程碑胶囊，消除两张 40px 大卡垂直打架。
-  if (summary.hasDeliverable) {
+  if (hasDeliverable) {
     return (
       <div
         className="wk-turn-tail wk-turn-tail-compact"

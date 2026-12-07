@@ -36,6 +36,7 @@ import { RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
 import { ASKS_CAP, attentionItemKey, mergeAttention, type LivePending } from '../../lib/presence/attention.ts'
 import type { StartupField } from '../../lib/startup/startup-settings.ts'
 import { isRoleId, ROLE_IDS, type RoleId } from '../../lib/shared/role-copy.ts'
+import { resolveSessionDisplayRole, resolveSessionEffectiveCwd } from '../../lib/delegation/delegation-tree.ts'
 import type { CompanyKey } from '../locales.ts'
 import {
   HISTORY_PAGE_MESSAGES,
@@ -866,10 +867,17 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     for (const roleId of ROLE_IDS) status.set(roleId, 'ready')
     for (const item of Object.values(byId)) {
       if (item === undefined || expandedArchivedSet.has(String(item.id)) || knownCultivationIds.has(String(item.id))) continue
-      if (primaryCwd !== undefined && item.cwd !== undefined && item.cwd !== primaryCwd) continue
-      const isSubagent = item.origin === 'subagent'
+      const isSubagent = item.origin === 'subagent' || (typeof item.parentId === 'string' && item.parentId !== '')
       if (isSubagent && item.running !== true) continue
-      const preset = projectionsBySession?.[item.id]?.values.agentPreset ?? (item as { readonly projectionValues?: Readonly<Record<string, unknown>> }).projectionValues?.agentPreset
+      const effectiveCwd = isSubagent ? resolveSessionEffectiveCwd(String(item.id), byId) : item.cwd
+      if (primaryCwd !== undefined) {
+        if (isSubagent) {
+          if (effectiveCwd !== primaryCwd) continue
+        } else if (effectiveCwd !== undefined && effectiveCwd !== primaryCwd) {
+          continue
+        }
+      }
+      const preset = resolveSessionDisplayRole(String(item.id), { byId, projectionsBySession })
       if (typeof preset === 'string' && status.has(preset as RoleId)) {
         const current = status.get(preset as RoleId)!
         if (item.running) status.set(preset as RoleId, 'running')
@@ -1198,7 +1206,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
 
   return (
     <div className="wk-hq-page" data-company-hq="">
-      <header className="wk-hq-header">
+      <header className="wk-hq-header" data-window-drag="">
         <div className="wk-hq-header-inner">
           <div className="wk-hq-header-title">
             <h1 className="wk-hq-title">{t('hq.title')}</h1>
@@ -1850,7 +1858,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                     viewerRole={viewerRole}
                     byId={byId as never}
                     projectionsBySession={projectionsBySession as never}
-                    archivedSet={archivedSet}
+                    archivedSet={expandedArchivedSet}
                     requestedRole={requestedCultivationRole}
                     onSelectRole={selectCultivationRole}
                     onEnactRule={primaryId === undefined ? undefined : (roleId) => { triggerInlineEnact(roleId) }}

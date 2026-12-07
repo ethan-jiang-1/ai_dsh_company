@@ -8,7 +8,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { zh, type CompanyKey } from '../../../packages/company-pack/src/client/locales.ts'
 import { ArchiveHubTab, CompanyTabMenuItems, OpsHubTab } from '../../../packages/company-pack/src/client/tabs/company-hub-tabs.tsx'
-import { listRecentMotionDrafts, mergeExecutiveSeats, prefillPromptToMain, relayMentionToMain } from '../../../packages/company-pack/src/client/tabs/live-matter-desk.tsx'
+import { cancelPendingLeadDelivery, listRecentMotionDrafts, mergeExecutiveSeats, prefillPromptToMain, relayMentionToMain } from '../../../packages/company-pack/src/client/tabs/live-matter-desk.tsx'
 import { createHubSubViewStore, type HubSubViewState } from '../../../packages/company-pack/src/client/tabs/hub-subview-store.ts'
 import { createAttentionRegistry } from '../../../packages/company-pack/src/client/wiring/attention-registry.ts'
 import { RUN_BUNDLE_PATHS } from '../../../packages/company-pack/src/lib/shared/run-bundle-paths.ts'
@@ -704,5 +704,112 @@ describe('Wave W1 cohesive 2-hub tabs & tab menu actions', () => {
 
     act(() => { root2.unmount() })
     host.remove()
+  })
+
+  // 负例留证 2026-12-07：BUG-603 —— prefillPromptToMain 与 relayMentionToMain 在 switched===false 跳过重试或仅单次 50ms 盲等时本用例红；接回有界重试 deliverToLeadComposer 后绿。
+  it('BUG-603：prefillPromptToMain 与 relayMentionToMain 在 switched===false（如从 HQ 切回 Lead）或 >50ms 冷挂载时仍重试写入主输入框', async () => {
+    vi.useFakeTimers()
+    try {
+      const leadSid = 'lead-cold-603' as SessionId
+      const childSid = 'child-603' as SessionId
+      let draft = ''
+      let mounted = false
+      const focus = vi.fn()
+      const setDraft = vi.fn((next: string) => { draft = next })
+      const openLead = vi.fn(() => {
+        // 模拟冷会话 120ms 后才挂载 composer（晚于原先 50ms 且 switched === false）
+        setTimeout(() => { mounted = true }, 120)
+      })
+      const composerFor = () => (mounted
+        ? { state: { getSnapshot: () => ({ draft }) }, setDraft, focus }
+        : undefined)
+
+      // 1) sessionId === leadSid (switched === false)，例如从 MotionDossierTab 或 HQ 触发「要求修订」
+      prefillPromptToMain({
+        sessionId: leadSid,
+        prompt: '请按新版毛利红线修订',
+        leadOf: () => leadSid,
+        openLead,
+        composerFor,
+      })
+      expect(openLead).toHaveBeenCalledWith(leadSid)
+      await vi.advanceTimersByTimeAsync(200)
+      expect(draft).toBe('请按新版毛利红线修订')
+      expect(focus).toHaveBeenCalled()
+
+      // 2) relayMentionToMain 跨子会话且冷挂载 > 50ms（120ms）
+      draft = ''
+      mounted = false
+      focus.mockClear()
+      relayMentionToMain({
+        sessionId: childSid,
+        roleId: 'vp-eng',
+        leadOf: () => leadSid,
+        openLead,
+        composerFor,
+      })
+      await vi.advanceTimersByTimeAsync(200)
+      expect(draft).toBe('@vp-eng ')
+      expect(focus).toHaveBeenCalled()
+
+      // 3) 盲审补强：模拟 client/index 每次构造全新 inline openLead/composerFor 闭包、通过共享 cancelKey 作用域令牌取消前序轮询；
+      //    同时覆盖 prefillPromptToMain -> relayMentionToMain 跨入口连续触发及 HMR cancelPendingLeadDelivery 清理。
+      draft = ''
+      mounted = false
+      const deliveryScope: object = {}
+      prefillPromptToMain({
+        sessionId: leadSid,
+        prompt: '旧指令 A',
+        leadOf: () => leadSid,
+        cancelKey: deliveryScope,
+        openLead: () => { openLead() },
+        composerFor: () => composerFor(),
+      })
+      await vi.advanceTimersByTimeAsync(20)
+      relayMentionToMain({
+        sessionId: childSid,
+        roleId: 'cmo',
+        leadOf: () => leadSid,
+        cancelKey: deliveryScope,
+        openLead: () => { openLead() },
+        composerFor: () => composerFor(),
+      })
+      await vi.advanceTimersByTimeAsync(200)
+      expect(draft).toBe('@cmo ')
+
+      // 4) cancelPendingLeadDelivery 在 HMR/fiber 卸载时清理挂起定时器，挂载后不再迟写
+      draft = ''
+      mounted = false
+      prefillPromptToMain({
+        sessionId: leadSid,
+        prompt: '卸载后应作废的指令',
+        leadOf: () => leadSid,
+        cancelKey: deliveryScope,
+        openLead: () => { openLead() },
+        composerFor: () => composerFor(),
+      })
+      await vi.advanceTimersByTimeAsync(20)
+      cancelPendingLeadDelivery(deliveryScope)
+      await vi.advanceTimersByTimeAsync(200)
+      expect(draft).toBe('')
+
+      // 5) relayMentionToMain 在 switched===false 且 composer 未挂载（如在 HQ 浮窗）时同样调 openLead
+      draft = ''
+      mounted = false
+      openLead.mockClear()
+      relayMentionToMain({
+        sessionId: leadSid,
+        roleId: 'cfo',
+        leadOf: () => leadSid,
+        cancelKey: deliveryScope,
+        openLead,
+        composerFor,
+      })
+      expect(openLead).toHaveBeenCalledWith(leadSid)
+      await vi.advanceTimersByTimeAsync(200)
+      expect(draft).toBe('@cfo ')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

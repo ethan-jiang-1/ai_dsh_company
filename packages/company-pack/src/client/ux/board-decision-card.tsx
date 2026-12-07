@@ -181,6 +181,85 @@ function stanceDisplayLabel(
   return rawLabel
 }
 
+const BOARD_DECISION_DRAFT_STORAGE_KEY = 'dsh.company.board-decision.drafts.v1'
+const BOARD_DECISION_DRAFT_MAX_KEYS = 32
+
+interface PersistedBoardDraft {
+  readonly index: number
+  readonly drafts: readonly QuestionDraft[]
+}
+
+function readAllPersistedBoardDrafts(): Record<string, PersistedBoardDraft> {
+  if (typeof window === 'undefined') return {}
+  try {
+    const raw = window.localStorage.getItem(BOARD_DECISION_DRAFT_STORAGE_KEY)
+    if (raw === null || raw === '') return {}
+    const parsed: unknown = JSON.parse(raw)
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return {}
+    return parsed as Record<string, PersistedBoardDraft>
+  } catch {
+    // intentional-fallback: localStorage 不可用或损坏时安全回退空草稿表，不阻断决策卡渲染。
+    return {}
+  }
+}
+
+function writeAllPersistedBoardDrafts(store: Record<string, PersistedBoardDraft>): void {
+  if (typeof window === 'undefined') return
+  try {
+    const keys = Object.keys(store)
+    if (keys.length === 0) {
+      window.localStorage.removeItem(BOARD_DECISION_DRAFT_STORAGE_KEY)
+      return
+    }
+    const trimmed = keys.length > BOARD_DECISION_DRAFT_MAX_KEYS
+      ? Object.fromEntries(keys.slice(keys.length - BOARD_DECISION_DRAFT_MAX_KEYS).map(k => [k, store[k]]))
+      : store
+    window.localStorage.setItem(BOARD_DECISION_DRAFT_STORAGE_KEY, JSON.stringify(trimmed))
+  } catch {
+    // intentional-fallback: 隐私模式或存储配额满时降级为内存态，不阻断用户提交决策。
+  }
+}
+
+function readPersistedBoardDraft(key: string, questionCount: number): PersistedBoardDraft | null {
+  if (key === '') return null
+  const entry = readAllPersistedBoardDrafts()[key]
+  if (entry === undefined) return null
+  if (!Array.isArray(entry.drafts) || entry.drafts.length !== questionCount) return null
+  const drafts: QuestionDraft[] = []
+  for (const item of entry.drafts) {
+    if (typeof item !== 'object' || item === null) return null
+    const selected = Array.isArray(item.selected)
+      ? item.selected.filter((v: unknown): v is string => typeof v === 'string')
+      : []
+    const custom = typeof item.custom === 'string' ? item.custom : ''
+    drafts.push({ selected, custom })
+  }
+  const index = typeof entry.index === 'number' && Number.isInteger(entry.index)
+    ? Math.max(0, Math.min(questionCount - 1, entry.index))
+    : 0
+  return { index, drafts }
+}
+
+function savePersistedBoardDraft(key: string, index: number, drafts: readonly QuestionDraft[]): void {
+  if (key === '') return
+  const hasContent = drafts.some(d => d.selected.length > 0 || d.custom.trim() !== '')
+  const store = readAllPersistedBoardDrafts()
+  if (!hasContent && !Object.hasOwn(store, key)) return
+  delete store[key]
+  if (hasContent) {
+    store[key] = { index, drafts }
+  }
+  writeAllPersistedBoardDrafts(store)
+}
+
+function clearPersistedBoardDraft(key: string): void {
+  if (key === '') return
+  const store = readAllPersistedBoardDrafts()
+  if (!Object.hasOwn(store, key)) return
+  delete store[key]
+  writeAllPersistedBoardDrafts(store)
+}
+
 /** 按 `matched.key` 与读写态隔离实例，防止连续决策间串台或同一 key 切入只读回看时复用旧草稿。 */
 export function BoardDecisionCard(props: BoardDecisionComposerProps): ReactNode {
   const modeKey = props.matched.review !== undefined ? 'review' : 'live'
@@ -190,12 +269,19 @@ export function BoardDecisionCard(props: BoardDecisionComposerProps): ReactNode 
 function BoardDecisionCardBody({ matched, t }: BoardDecisionComposerProps): ReactNode {
   const questions = matched.questions
   const isReadOnly = matched.review !== undefined
-  const [index, setIndex] = useState(0)
+  const initialPersisted = useMemo(
+    () => (isReadOnly ? null : readPersistedBoardDraft(matched.key, questions.length)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed remount isolates per matched.key/mode
+    [],
+  )
+  const [index, setIndex] = useState(() => initialPersisted?.index ?? 0)
   const [minimized, setMinimized] = useState(false)
   const [holdingLocal, setHoldingLocal] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
-  const [drafts, setDrafts] = useState<readonly QuestionDraft[]>(() => buildInitialDrafts(questions, matched.review))
+  const [drafts, setDrafts] = useState<readonly QuestionDraft[]>(
+    () => initialPersisted?.drafts ?? buildInitialDrafts(questions, matched.review),
+  )
   const [, bumpSnap] = useState(0)
   const waitingRef = useRef(false)
   const sentViaRef = useRef<'waterfall' | null>(null)
@@ -205,6 +291,12 @@ function BoardDecisionCardBody({ matched, t }: BoardDecisionComposerProps): Reac
     activeRef.current = true
     return () => { activeRef.current = false }
   }, [])
+
+  // BUG-604：活体决策卡选型与附条件批示跨切会话/HQ/刷新持久化（对齐 DSH 0.2.2 QuestionComposer），只读回看态永不写盘。
+  useEffect(() => {
+    if (isReadOnly) return
+    savePersistedBoardDraft(matched.key, index, drafts)
+  }, [isReadOnly, matched.key, index, drafts])
 
   // 订阅真 DSH PendingQuestion 状态变更：timed 模式下 attachWaterfall 挂载倒计时后实时刷新「再想想」与通道状态。
   useEffect(() => {
@@ -255,6 +347,13 @@ function BoardDecisionCardBody({ matched, t }: BoardDecisionComposerProps): Reac
     }
   }, [liveSnap?.state, t])
 
+  // 当远端问题已被结算/中止（closed === true）时及时清理持久化草稿，不留陈旧项。
+  useEffect(() => {
+    if (!isReadOnly && liveSnap?.closed === true) {
+      clearPersistedBoardDraft(matched.key)
+    }
+  }, [isReadOnly, liveSnap?.closed, matched.key])
+
   const updateCurrentDraft = (updater: (prev: QuestionDraft) => QuestionDraft): void => {
     if (isReadOnly || submitting || !canSubmit) return
     matched.engage?.()
@@ -299,6 +398,7 @@ function BoardDecisionCardBody({ matched, t }: BoardDecisionComposerProps): Reac
     sentViaRef.current = channel === 'waterfall' ? 'waterfall' : null
     try {
       await matched.dismiss()
+      clearPersistedBoardDraft(matched.key)
     } catch (error) {
       if (!activeRef.current) return
       sentViaRef.current = null
@@ -328,6 +428,7 @@ function BoardDecisionCardBody({ matched, t }: BoardDecisionComposerProps): Reac
     sentViaRef.current = channel === 'waterfall' ? 'waterfall' : null
     try {
       await matched.answer({ answers })
+      clearPersistedBoardDraft(matched.key)
       if (!activeRef.current) return
       // 对齐上游 QuestionComposer：timed 超时续行（channel === 'rpc'）提交后不会自动退场，须显式 dismiss 交还输入框。
       if (channel === 'rpc') {
