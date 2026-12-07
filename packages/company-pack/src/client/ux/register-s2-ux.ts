@@ -59,31 +59,46 @@ function asIdentityObservable(store: CompanyIdentityStore): ObservableSnapshot<C
   }
 }
 
+function mainViewSessionIdFromById(
+  byId: Readonly<Record<string, { readonly id: SessionId; readonly retainedBy?: { readonly mainView?: number } } | undefined>>,
+): SessionId | undefined {
+  return Object.values(byId).find((s): s is { readonly id: SessionId; readonly retainedBy?: { readonly mainView?: number } } =>
+    s !== undefined && (s.retainedBy?.mainView ?? 0) > 0)?.id
+}
+
 /** 挂载今日案头右栏空态、角色提及触发器与全局快捷键。 */
 export function registerWaveS2Ux(ctx: ClientContext, deps: WaveS2Deps): void {
   const t = ctx.locale.bind(COMPANY_NS)
   const returnToMain = trackReturnToMain(ctx)
 
+  const isCompanyControlSession = (list: Parameters<typeof readPresetOf>[0], sessionId: SessionId): boolean => {
+    if (isEmbeddedWorkshopSession(sessionId)) return false
+    const preset = readPresetOf(list, sessionId)
+    return preset !== null && isRoleId(preset)
+  }
+
   ctx.inject(['inputTriggers', 'sessions'], (scoped) => {
     // BUG-549：公司角色补全只属于公司角色会话；standard 会话与内嵌培养工坊不泄漏公司语义。
-    const canSuggestRoles = (sessionId: SessionId): boolean => {
-      if (isEmbeddedWorkshopSession(sessionId)) return false
-      const preset = readPresetOf(scoped.sessions.list, sessionId)
-      return preset !== null && isRoleId(preset)
-    }
+    const canSuggestRoles = (sessionId: SessionId): boolean => isCompanyControlSession(scoped.sessions.list, sessionId)
     scoped.effect(
       () => scoped.inputTriggers.registerSource(createCompanyRoleTriggerSource(t, canSuggestRoles)),
       'company-pack: @ role trigger',
     )
   })
 
-  ctx.inject(['shortcuts', 'sidebarRight'], (scoped) => {
+  ctx.inject(['shortcuts', 'sidebarRight', 'sessions'], (scoped) => {
+    const canOpen = (): boolean => {
+      const targetId = scoped.sidebarRight.mounted.getSnapshot()
+        ?? mainViewSessionIdFromById(scoped.sessions.list.getSnapshot().byId)
+      return targetId !== undefined && isCompanyControlSession(scoped.sessions.list, targetId)
+    }
     scoped.effect(
       () => registerCompanyShortcuts(scoped.shortcuts, {
         sidebarRight: scoped.sidebarRight,
         hubStore: deps.hubStore,
         t,
         returnToMain,
+        canOpen,
       }),
       'company-pack: fixed shortcuts',
     )
@@ -109,6 +124,7 @@ export function registerWaveS2Ux(ctx: ClientContext, deps: WaveS2Deps): void {
         // 让渡给 DSH 0.2.2 原生 GuideBody（含快捷键/固定项/More 卡片；BUG-593）。
         select: () => {
           const sid = scoped.sidebarRight.mounted.getSnapshot()
+            ?? mainViewSessionIdFromById(scoped.sessions.list.getSnapshot().byId)
           if (sid === undefined) return true
           if (isEmbeddedWorkshopSession(sid)) return null
           const preset = readPresetOf(scoped.sessions.list, sid)

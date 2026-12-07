@@ -222,4 +222,76 @@ describe('团队工具卡 · 依赖分隔符（BUG-329）', () => {
       if (action === 'edit') expect(m.detail).toContain('补充验收清单')
     }
   })
+
+  // 负例留证 2026-12-07：BUG-617 —— TeamToolCard 跨 standard 会话强译 lead→CEO、把 wait_agent timedOut 标成已完成、展开吐裸 JSON ⇒ 本用例红；按会话门控 + 状态与结构化摘要修复后绿。BUG-617
+  it('BUG-617：非公司会话不译 lead→CEO，wait_agent 超时显示等待超时，且结构化工具结果格式化摘要', () => {
+    const stdSendModel = teamCardModel(
+      'send_message',
+      running('send_message', JSON.stringify({ agent: 'lead', message: 'check status' })),
+      tEn,
+      false,
+    )
+    expect(stdSendModel.title).toContain('lead')
+    expect(stdSendModel.title).not.toContain('CEO')
+
+    const companySendModel = teamCardModel(
+      'send_message',
+      running('send_message', JSON.stringify({ agent: 'lead', message: 'check status' })),
+      tEn,
+      true,
+    )
+    expect(companySendModel.title).toContain('CEO')
+
+    const stdTaskUpdate = teamCardModel(
+      'team_task_update',
+      running('team_task_update', JSON.stringify({ task_id: 't-1', action: 'reassign', owner: 'lead' })),
+      tEn,
+      false,
+    )
+    expect(stdTaskUpdate.detail).toContain('lead')
+    expect(stdTaskUpdate.detail).not.toContain('CEO')
+
+    const timedOutWait = teamCardModel('wait_agent', settled('wait_agent', '{}', JSON.stringify({ timedOut: true })))
+    expect(timedOutWait.state).toBe('timed_out')
+
+    const waitHtml = renderToStaticMarkup(createElement(TeamToolCard, {
+      toolName: 'wait_agent',
+      block: settled('wait_agent', '{}', JSON.stringify({ timedOut: true })),
+      t: tEn,
+    } as Parameters<typeof TeamToolCard>[0]))
+    expect(waitHtml).toContain('data-state="timed_out"')
+    expect(waitHtml).toContain('Timed out')
+    expect(waitHtml).not.toContain('Completed')
+    expect(waitHtml).not.toContain('"timedOut":true')
+
+    const noProgModel = teamCardModel(
+      'wait_agent',
+      settled('wait_agent', '{}', JSON.stringify({ timedOut: false, noProgress: { message: 'idle on mutex' } })),
+    )
+    expect(noProgModel.output).toContain('idle on mutex')
+    expect(noProgModel.output).not.toContain('"noProgress"')
+
+    const taskListStd = teamCardModel(
+      'team_task_list',
+      settled('team_task_list', '{}', JSON.stringify({
+        tasks: [{ id: 'task-1', subject: 'Review pricing memo', status: 'in_progress', owner: 'lead' }],
+      })),
+      tEn,
+      false,
+    )
+    expect(taskListStd.output ?? '').toContain('Review pricing memo')
+    expect(taskListStd.output ?? '').toContain('lead')
+    expect(taskListStd.output ?? '').not.toContain('CEO')
+    expect(taskListStd.output ?? '').not.toContain('{"tasks":[')
+
+    const agentListStd = teamCardModel(
+      'list_agents',
+      settled('list_agents', '{}', JSON.stringify([{ agent: 'lead', status: 'running', title: 'Coordinate' }])),
+      tEn,
+      false,
+    )
+    expect(agentListStd.output ?? '').toContain('Coordinate')
+    expect(agentListStd.output ?? '').not.toContain('CEO')
+    expect(agentListStd.output ?? '').not.toContain('[{')
+  })
 })

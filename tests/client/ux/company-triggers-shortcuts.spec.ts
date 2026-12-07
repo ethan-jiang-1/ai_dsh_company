@@ -362,4 +362,53 @@ describe('Wave S2 triggers, deep links, split presets, and shortcuts', () => {
     openSubagentAside(sidebarRight, 'lead-1' as SessionId, 'ext-1' as SessionId, undefined, 1280, 'external')
     expect(openResource).not.toHaveBeenCalled()
   })
+
+  // 负例留证 2026-12-07：BUG-618 —— registerCompanyShortcuts 无 canOpen 门控 ⇒ standard / 工坊会话按 Alt+Shift+1/2/3 强行弹开作战室或档案室；补 canOpen 门控后绿。BUG-618
+  it('BUG-618：canOpen 返回 false 时 Alt+Shift+1/2/3 不拦截且不打开公司页签', () => {
+    let listener: ((input: ShortcutFixedInput) => void) | null = null
+    const openTab = vi.fn()
+    const returnToMain = vi.fn()
+    const hubStore = createHubSubViewStore()
+    let allowed = false
+    const dispose = registerCompanyShortcuts(
+      {
+        registerFixed: () => () => {},
+        observeFixedInput: (fn) => { listener = fn; return () => { listener = null } },
+      },
+      {
+        sidebarRight: {
+          mounted: { getSnapshot: () => 's-std' as SessionId, subscribe: () => () => {} },
+          openTab,
+        },
+        hubStore,
+        t,
+        returnToMain,
+        canOpen: () => allowed,
+      },
+    )
+
+    const consume = vi.fn()
+    for (const code of ['Digit1', 'Digit2', 'Digit3'] as const) {
+      listener!({
+        type: 'keydown',
+        gesture: { code, control: false, alt: true, shift: true, meta: false, repeat: false, composing: false, defaultPrevented: false },
+        context: { region: 'page', modal: null, target: null },
+        consume,
+      })
+    }
+    expect(consume).not.toHaveBeenCalled()
+    expect(openTab).not.toHaveBeenCalled()
+    expect(returnToMain).not.toHaveBeenCalled()
+
+    allowed = true
+    listener!({
+      type: 'keydown',
+      gesture: { code: 'Digit1', control: false, alt: true, shift: true, meta: false, repeat: false, composing: false, defaultPrevented: false },
+      context: { region: 'page', modal: null, target: null },
+      consume,
+    })
+    expect(consume).toHaveBeenCalledOnce()
+    expect(openTab).toHaveBeenCalledWith('company-ops')
+    dispose()
+  })
 })

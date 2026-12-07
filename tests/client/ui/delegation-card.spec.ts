@@ -1,4 +1,6 @@
-import { createElement } from 'react'
+// @vitest-environment happy-dom
+import { act, createElement } from 'react'
+import { createRoot } from 'react-dom/client'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { DelegationCard, delegationCardModel, formatCompactDuration } from '../../../packages/company-pack/src/client/ui/DelegationCard.tsx'
@@ -119,5 +121,58 @@ describe('委派工具卡（R3 keyless：纯函数视图模型）', () => {
     expect(formatCompactDuration(500)).toBeNull()
     expect(formatCompactDuration(12_000)).toBe('12s')
     expect(formatCompactDuration(135_000)).toBe('2m15s')
+  })
+
+  // 负例留证 2026-12-07：BUG-616 —— cardStateOf 把 DSH 0.2.2 异步激活回执（meta.kind === 'activation' 或 'started subagent ...'）当成绿色 'ok'（已交稿）并展开吐出英文原串 ⇒ 本用例红；识别为 'dispatched'（已派发）并渲染双语后台跟踪提示后绿。BUG-616
+  it('BUG-616：识别 DSH 0.2.2 异步委派激活回执为 dispatched（已派发）且展开不再冒充交稿或裸露英文协议串', async () => {
+    const activationBlock = settled(BRIEF, 'started subagent vp-eng', {
+      meta: { kind: 'activation', name: 'vp-eng', subagentId: 'sub-1' },
+    })
+    const legacyActivationBlock = settled(BRIEF, 'started background subagent job job-9')
+
+    expect(delegationCardModel('vp_eng', activationBlock).state).toBe('dispatched')
+    expect(delegationCardModel('vp_eng', legacyActivationBlock).state).toBe('dispatched')
+    expect(delegationCardModel('vp_eng', settled(BRIEF, '最终技术论证已就绪。')).state).toBe('ok')
+
+    const compactZh = renderToStaticMarkup(createElement(DelegationCard, {
+      toolName: 'vp_eng',
+      block: activationBlock,
+      t,
+    } as CardProps))
+    expect(compactZh).toContain('data-state="dispatched"')
+    expect(compactZh).toContain('已派发')
+    expect(compactZh).not.toContain('已交稿')
+
+    const compactEn = renderToStaticMarkup(createElement(DelegationCard, {
+      toolName: 'vp_eng',
+      block: activationBlock,
+      t: tEn,
+    } as CardProps))
+    expect(compactEn).toContain('data-state="dispatched"')
+    expect(compactEn).toContain('Dispatched')
+    expect(compactEn).not.toContain('Draft delivered')
+
+    Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', true)
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    try {
+      await act(async () => {
+        root.render(createElement(DelegationCard, {
+          toolName: 'vp_eng',
+          block: activationBlock,
+          t,
+        } as CardProps))
+      })
+      const trigger = host.querySelector('.wk-delegation-trigger') as HTMLElement | null
+      expect(trigger).not.toBeNull()
+      await act(async () => { trigger!.click() })
+      expect(host.textContent).not.toContain('职能交回的稿子')
+      expect(host.textContent).not.toContain('started subagent vp-eng')
+      expect(host.querySelector('[data-role="delegation-dispatched-hint"]')?.textContent).toContain('本案现场')
+    } finally {
+      await act(async () => { root.unmount() })
+      host.remove()
+    }
   })
 })

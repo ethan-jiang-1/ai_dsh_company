@@ -327,6 +327,7 @@ const CSS = `
 .wk-team-quiet-row {
   margin: 2px 0;
 }
+.wk-delegation[data-state='dispatched'] { border-left-color: var(--dsw-alias-state-business-primary); }
 .wk-delegation[data-state='ok'] { border-left-color: var(--dsw-alias-state-success-primary); }
 .wk-delegation[data-state='error'] { border-left-color: var(--dsw-alias-state-error-primary); }
 .wk-delegation[data-state='stopped'] { border-left-color: var(--dsw-alias-state-warn-primary); }

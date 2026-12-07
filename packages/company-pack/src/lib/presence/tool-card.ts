@@ -10,6 +10,29 @@ import { isRecord } from '../shared/guards.ts'
 /** 卡片生命周期。 */
 export type CardState = 'running' | 'ok' | 'error' | 'stopped'
 
+/** 委派工具卡生命周期（含 DSH 0.2.2 异步激活未交付状态 `dispatched`）。 */
+export type DelegationCardState = CardState | 'dispatched'
+
+/**
+ * 识别 DSH 0.2.2 `tool-subagent` 异步激活回执（`meta.kind === 'activation'` 或 `started [background ]subagent ...`）。
+ * 激活成功 ≠ 职能已交稿，不得渲染成绿色「已交稿」。
+ */
+export function isActivationResult(block: ToolCallViewProps['block']): boolean {
+  if (!('kind' in block)) return false
+  if (block.error?.code === 'interrupted' || block.isError) return false
+  if ('meta' in block && isRecord(block.meta) && block.meta.kind === 'activation') return true
+  const text = resultTextOf(block)
+  return text !== null && /^started (?:background subagent job|subagent) \S+$/u.test(text.trim())
+}
+
+/**
+ * 从委派 call/result 切片推导卡片状态（异步激活映射为 `dispatched`）。
+ */
+export function delegationStateOf(block: ToolCallViewProps['block']): DelegationCardState {
+  if (isActivationResult(block)) return 'dispatched'
+  return cardStateOf(block)
+}
+
 /**
  * 从 call/result 切片推导卡片状态。
  * @param block - 冻结的 running call 或 settled result 节点。

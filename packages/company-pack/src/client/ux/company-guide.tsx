@@ -12,6 +12,7 @@ import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-cli
 import type { SidebarRightGuideBox } from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
 import type { AttentionItem } from '../../lib/presence/attention.ts'
 import { isRoleId } from '../../lib/shared/role-copy.ts'
+import { sessionFileAddress } from '../../lib/deliverables/deliverables-address.ts'
 import type { WorkspaceTextRead } from '../cultivation/cultivation-data.ts'
 import type { CompanyIdentity } from '../data/company-identity.ts'
 import { parseCatalog, type DeliverablesCatalogEntry } from '../data/deliverables-index.ts'
@@ -302,7 +303,10 @@ function CompanyGuideBody({
                   type="button"
                   className="wk-guide-deliverable-row"
                   onClick={() => {
-                    if (sessionId !== undefined && openFinal !== undefined) {
+                    if (sessionId !== undefined && tab.actions.openResource !== undefined) {
+                      tab.actions.openResource(sessionFileAddress(sessionId, item.path), { replaceTab: true })
+                      tab.actions.close?.()
+                    } else if (sessionId !== undefined && openFinal !== undefined) {
                       openFinal(sessionId, item.path)
                       tab.actions.close?.()
                     } else {

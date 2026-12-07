@@ -23,6 +23,7 @@ import {
   textOf,
   type CardState,
 } from '../../lib/presence/tool-card.ts'
+import { isRecord } from '../../lib/shared/guards.ts'
 
 /**
  * 官方团队工具名（`vendor/dsh/packages/experimental/tool-agent-team/src/index.ts`）——
@@ -48,24 +49,123 @@ export const QUIET_TEAM_TOOL_KEYS: ReadonlySet<string> = new Set([
   'team_task_get',
 ])
 
-const STATE_KEYS: Record<CardState, CompanyKey> = {
+/** 团队工具卡片生命周期（在 `CardState` 基础上补充 `wait_agent` 超时态 `timed_out`）。 */
+export type TeamCardState = CardState | 'timed_out'
+
+const STATE_KEYS: Record<TeamCardState, CompanyKey> = {
   running: 'teamCard.running',
   ok: 'teamCard.ok',
+  timed_out: 'teamCard.timedOut',
   error: 'teamCard.error',
   stopped: 'teamCard.stopped',
 }
 
-function stateDotOf(state: CardState): 'ongoing' | 'idle' | 'warning' {
+function stateDotOf(state: TeamCardState): 'ongoing' | 'idle' | 'warning' {
   if (state === 'running') return 'ongoing'
-  if (state === 'error' || state === 'stopped') return 'warning'
+  if (state === 'error' || state === 'stopped' || state === 'timed_out') return 'warning'
   return 'idle'
 }
 
-function stateTagTone(state: CardState): 'info' | 'success' | 'danger' | 'warning' {
+function stateTagTone(state: TeamCardState): 'info' | 'success' | 'danger' | 'warning' {
   if (state === 'running') return 'info'
   if (state === 'ok') return 'success'
   if (state === 'error') return 'danger'
   return 'warning'
+}
+
+function displayMember(name: string, t: CompanyT, isCompany: boolean): string {
+  return isCompany ? memberRoleText(name, t) : name
+}
+
+function parseTeamJson(raw: string): unknown {
+  try {
+    const parsed: unknown = JSON.parse(raw)
+    return parsed
+  } catch {
+    // intentional-fallback: non-JSON historical transcripts render verbatim.
+    return undefined
+  }
+}
+
+function formatTaskSummaryLine(item: unknown, t: CompanyT, isCompany: boolean): string | null {
+  if (!isRecord(item) || typeof item.subject !== 'string') return null
+  const parts: string[] = []
+  if (typeof item.status === 'string' && item.status !== '') parts.push(`[${item.status}]`)
+  parts.push(item.subject)
+  if (typeof item.owner === 'string' && item.owner !== '') {
+    parts.push(`(${displayMember(item.owner, t, isCompany)})`)
+  }
+  const head = parts.join(' ')
+  return typeof item.description === 'string' && item.description !== '' ? `${head} - ${item.description}` : head
+}
+
+function formatStructuredTeamResult(
+  toolName: string,
+  baseState: CardState,
+  rawOutput: string | null,
+  t: CompanyT,
+  isCompany: boolean,
+): { readonly state: TeamCardState; readonly output: string | null } {
+  if (rawOutput === null || baseState === 'running' || baseState === 'error' || baseState === 'stopped') {
+    return { state: baseState, output: rawOutput }
+  }
+  const parsed = parseTeamJson(rawOutput)
+  if (parsed === undefined) return { state: baseState, output: rawOutput }
+  switch (toolName) {
+    case 'wait_agent': {
+      if (!isRecord(parsed) || typeof parsed.timedOut !== 'boolean') return { state: baseState, output: rawOutput }
+      const state: TeamCardState = parsed.timedOut ? 'timed_out' : baseState
+      if (isRecord(parsed.noProgress) && typeof parsed.noProgress.message === 'string' && parsed.noProgress.message.trim() !== '') {
+        return { state, output: parsed.noProgress.message }
+      }
+      return { state, output: parsed.timedOut ? t('teamCard.waitTimedOutDetail') : t('teamCard.waitEnded') }
+    }
+    case 'team_task_list': {
+      if (!isRecord(parsed) || !Array.isArray(parsed.tasks)) return { state: baseState, output: rawOutput }
+      if (parsed.tasks.length === 0) return { state: baseState, output: t('teamCard.emptyTasks') }
+      const lines = parsed.tasks.map(item => formatTaskSummaryLine(item, t, isCompany)).filter((s): s is string => s !== null)
+      return lines.length > 0 ? { state: baseState, output: lines.join('\n') } : { state: baseState, output: rawOutput }
+    }
+    case 'team_task_create':
+    case 'team_task_get':
+    case 'team_task_update': {
+      const line = formatTaskSummaryLine(parsed, t, isCompany)
+      return line === null ? { state: baseState, output: rawOutput } : { state: baseState, output: line }
+    }
+    case 'list_agents': {
+      if (!Array.isArray(parsed)) return { state: baseState, output: rawOutput }
+      if (parsed.length === 0) return { state: baseState, output: t('teamCard.emptyAgents') }
+      const lines = parsed.flatMap((entry) => {
+        if (!isRecord(entry)) return []
+        const rawName = typeof entry.name === 'string' ? entry.name : (typeof entry.agent === 'string' ? entry.agent : '')
+        const label = typeof entry.title === 'string' && entry.title !== ''
+          ? entry.title
+          : (rawName !== '' ? displayMember(rawName, t, isCompany) : (typeof entry.id === 'string' ? entry.id : ''))
+        if (label === '') return []
+        const status = typeof entry.status === 'string' && entry.status !== '' ? `[${entry.status}] ` : ''
+        return [`${status}${label}`]
+      })
+      return lines.length > 0 ? { state: baseState, output: lines.join('\n') } : { state: baseState, output: rawOutput }
+    }
+    case 'send_message': {
+      if (!isRecord(parsed) || typeof parsed.status !== 'string') return { state: baseState, output: rawOutput }
+      if (parsed.status === 'queued') return { state: baseState, output: t('teamCard.messageQueued') }
+      if (parsed.status === 'accepted') return { state: baseState, output: t('teamCard.messageAccepted') }
+      return { state: baseState, output: rawOutput }
+    }
+    case 'spawn_teammate': {
+      if (!isRecord(parsed) || !isRecord(parsed.member)) return { state: baseState, output: rawOutput }
+      const name = typeof parsed.member.name === 'string' ? displayMember(parsed.member.name, t, isCompany) : ''
+      const status = typeof parsed.member.status === 'string' ? `[${parsed.member.status}] ` : ''
+      return name === '' ? { state: baseState, output: rawOutput } : { state: baseState, output: `${status}${name}` }
+    }
+    case 'interrupt_agent': {
+      if (!isRecord(parsed) || typeof parsed.previousStatus !== 'string') return { state: baseState, output: rawOutput }
+      return { state: baseState, output: t('teamCard.interruptedFrom', { status: parsed.previousStatus }) }
+    }
+    default:
+      return { state: baseState, output: rawOutput }
+  }
 }
 
 const defaultT = ((key: CompanyKey, params?: Record<string, string | number>) => {
@@ -86,7 +186,7 @@ export interface TeamCardModel {
   readonly detailToken?: CardToken | undefined
   /** 任务依赖 id（渲染处按语言拼分隔符）。 */
   readonly blockIds?: readonly string[]
-  readonly state: CardState
+  readonly state: TeamCardState
   readonly output: string | null
 }
 
@@ -112,7 +212,12 @@ function localizedTaskAction(action: string, t: CompanyT): string {
  * @param block - 冻结的 running call 或 settled result 节点。
  * @returns 展示模型。
  */
-export function teamCardModel(toolName: string, block: ToolCallViewProps['block'], t: CompanyT = defaultT): TeamCardModel {
+export function teamCardModel(
+  toolName: string,
+  block: ToolCallViewProps['block'],
+  t: CompanyT = defaultT,
+  isCompany = true,
+): TeamCardModel {
   const settled = 'kind' in block
   const source = settled ? block.call : block
   const argsRaw = (source !== undefined && source !== null && 'argsRaw' in source ? source.argsRaw : undefined) ?? ''
@@ -133,12 +238,12 @@ export function teamCardModel(toolName: string, block: ToolCallViewProps['block'
   let blockIds: readonly string[] = []
   switch (toolName) {
     case 'spawn_teammate':
-      titleToken = name === '' ? { key: 'teamCard.spawnNew' } : { key: 'teamCard.spawn', params: { name: memberRoleText(name, t) } }
+      titleToken = name === '' ? { key: 'teamCard.spawnNew' } : { key: 'teamCard.spawn', params: { name: displayMember(name, t, isCompany) } }
       detail = textOf(args, 'description') || textOf(args, 'prompt') || null
       break
     case 'send_message': {
       const sendTarget = agent || target
-      titleToken = sendTarget === '' ? { key: 'teamCard.sendMember' } : { key: 'teamCard.send', params: { target: memberRoleText(sendTarget, t) } }
+      titleToken = sendTarget === '' ? { key: 'teamCard.sendMember' } : { key: 'teamCard.send', params: { target: displayMember(sendTarget, t, isCompany) } }
       detail = textOf(args, 'message') || null
       break
     }
@@ -152,7 +257,7 @@ export function teamCardModel(toolName: string, block: ToolCallViewProps['block'
       const interruptTarget = agent || target || name
       titleToken = interruptTarget === ''
         ? { key: 'teamCard.interruptMember' }
-        : { key: 'teamCard.interrupt', params: { name: memberRoleText(interruptTarget, t) } }
+        : { key: 'teamCard.interrupt', params: { name: displayMember(interruptTarget, t, isCompany) } }
       break
     }
     case 'team_task_create':
@@ -173,7 +278,7 @@ export function teamCardModel(toolName: string, block: ToolCallViewProps['block'
       titleToken = taskId === ''
         ? { key: 'teamCard.taskUpdatePending' }
         : { key: 'teamCard.taskUpdate', params: { id: taskId, action: action === '' ? '' : ` ${localizedTaskAction(action, t)}` } }
-      if (owner !== '') detailToken = { key: 'teamCard.taskAssign', params: { owner: memberRoleText(owner, t) } }
+      if (owner !== '') detailToken = { key: 'teamCard.taskAssign', params: { owner: displayMember(owner, t, isCompany) } }
       else if (action.toLowerCase() === 'edit') detail = subject || textOf(args, 'description') || null
       break
     default:
@@ -184,14 +289,22 @@ export function teamCardModel(toolName: string, block: ToolCallViewProps['block'
   if (detailToken !== undefined) detail = t(detailToken.key, { ...detailToken.params, ...(detailToken.ids === undefined ? {} : { ids: joinList(detailToken.ids, listSeparator(t)) }) })
   else if (blockers.length > 0) detail = t('teamCard.taskDeps', { ids: joinList(blockers, listSeparator(t)) })
 
-  return { title, titleToken, detail, detailToken, blockIds, state: cardStateOf(block), output: resultTextOf(block) }
+  const formatted = formatStructuredTeamResult(toolName, cardStateOf(block), resultTextOf(block), t, isCompany)
+  return { title, titleToken, detail, detailToken, blockIds, state: formatted.state, output: formatted.output }
 }
 
 /**
  * 渲染团队工具：查询/等待类用原生 24px DisclosureRow 轻行，编排/委派类用聚焦业务卡。
  */
-export function TeamToolCard({ toolName, block, inspect, t = defaultT }: ToolCallViewProps & { readonly t?: CompanyT }) {
-  const { title, titleToken, detail, detailToken, blockIds, state, output } = teamCardModel(toolName, block, t)
+export function TeamToolCard({
+  toolName,
+  block,
+  inspect,
+  t = defaultT,
+  isCompanySession,
+}: ToolCallViewProps & { readonly t?: CompanyT; readonly isCompanySession?: (() => boolean) | undefined }) {
+  const isCompany = isCompanySession === undefined ? true : isCompanySession()
+  const { title, titleToken, detail, detailToken, blockIds, state, output } = teamCardModel(toolName, block, t, isCompany)
   const [expanded, setExpanded] = useState(false)
   const resolvedTitle = titleToken === undefined ? title : t(titleToken.key, titleToken.params)
   const resolvedDetail = detail === null

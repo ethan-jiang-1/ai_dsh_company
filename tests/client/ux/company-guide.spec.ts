@@ -274,4 +274,60 @@ describe('Wave S2 CompanyGuideHub', () => {
     act(() => { root.unmount() })
     host.remove()
   })
+
+  // 负例留证 2026-12-07：BUG-618 —— CompanyGuideHub 近期终稿只调用 openFinal + tab.actions.close() ⇒ 浮窗/分屏点开近期成品会把当前浮窗/分屏关闭；优先 tab.actions.openResource(..., { replaceTab: true }) 后绿。BUG-618
+  it('BUG-618：点击近期终稿优先走 tab.actions.openResource({ replaceTab: true }) 在原窗格替换而不关掉浮窗', async () => {
+    const openTab = vi.fn()
+    const openResource = vi.fn()
+    const close = vi.fn()
+    const openFinal = vi.fn()
+    const catalogJson = JSON.stringify({
+      schema: 1,
+      generatedAt: '2026-12-07T00:00:00Z',
+      entries: [
+        { dir: 'd/m-1', path: '.dsh-company/deliverables/m-1/final.md', root: '.dsh-company/deliverables', slug: 'pricing-v2', kickoff: '2026-12-07', type: 'decision', result: 'go', summary: 'Go', ledgered: true, presented: true, metaProblem: null },
+      ],
+    })
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    const sessionState = {
+      ids: [],
+      byId: {},
+      phase: 'ready',
+      projectionsBySession: { 's-ceo-float': { values: { agentPreset: 'ceo' } } },
+    }
+    type GuideTabRec = ReturnType<ComponentProps<typeof CompanyGuideHub>['useTabInfo']>['tab']
+    const partialTab: Partial<GuideTabRec> = {
+      id: 'float-guide' as GuideTabRec['id'],
+      contentId: 'guide',
+      actions: { openTab, openResource, close } as Partial<GuideTabRec['actions']> as GuideTabRec['actions'],
+    }
+    const tabInfo: Partial<ReturnType<ComponentProps<typeof CompanyGuideHub>['useTabInfo']>> = {
+      tab: partialTab as GuideTabRec,
+    }
+    await act(async () => {
+      root.render(createElement(CompanyGuideHub, {
+        sessionId: 's-ceo-float' as ComponentProps<typeof CompanyGuideHub>['sessionId'],
+        useSessions: (sel) => sel(sessionState as Parameters<typeof sel>[0]),
+        useTabInfo: () => tabInfo as ReturnType<ComponentProps<typeof CompanyGuideHub>['useTabInfo']>,
+        useGuideEntries: (sel) => sel(SAMPLE_ENTRIES),
+        openSplit: vi.fn(),
+        openFinal,
+        readCatalog: vi.fn(async () => ({ ok: true as const, text: catalogJson, eof: true })),
+        t,
+      } as ComponentProps<typeof CompanyGuideHub>))
+    })
+    await act(async () => { await Promise.resolve(); await Promise.resolve() })
+
+    const row = host.querySelector('.wk-guide-deliverable-row') as HTMLButtonElement | null
+    expect(row).not.toBeNull()
+    await act(async () => { row!.click() })
+    expect(openResource).toHaveBeenCalledWith('dsh-resource://file/session/s-ceo-float/.dsh-company/deliverables/m-1/final.md', { replaceTab: true })
+    expect(close).toHaveBeenCalledTimes(1)
+    expect(openFinal).not.toHaveBeenCalled()
+
+    act(() => { root.unmount() })
+    host.remove()
+  })
 })

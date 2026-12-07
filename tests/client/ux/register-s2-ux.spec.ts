@@ -68,6 +68,7 @@ describe('registerWaveS2Ux (SlotTestRuntime + HMR dispose)', () => {
       await harness.setSessionProjection('s-std' as SessionId, { agentPreset: 'standard' })
       await harness.sessions.add({ id: 's-ceo' as SessionId })
       await harness.setSessionProjection('s-ceo' as SessionId, { agentPreset: 'ceo' })
+      const releaseMainCeo = harness.runtime.sessions.retain('s-ceo' as SessionId, { source: 'mainView' })
       const roleSource = [...triggerSources][0] as {
         candidates: (session: { sessionId: SessionId }, req: { query: string; position: string; drilled: boolean; signal: AbortSignal }) => Promise<readonly unknown[]>
       }
@@ -92,6 +93,23 @@ describe('registerWaveS2Ux (SlotTestRuntime + HMR dispose)', () => {
       expect(selectPanel).toHaveBeenCalledWith(null)
       expect(openTab).toHaveBeenCalledWith('company-ops')
       expect(hubStore.store.getSnapshot().ops).toBe('presence')
+
+      // 负例留证 2026-12-07：BUG-618 —— registerWaveS2Ux 未传 canOpen 门控 ⇒ mainView 为 standard 或工坊会话时 Alt+Shift+1 仍弹出作战室；补门控后绿。BUG-618
+      releaseMainCeo.release()
+      const releaseMainStd = harness.runtime.sessions.retain('s-std' as SessionId, { source: 'mainView' })
+      sidebar.setMounted('s-std' as SessionId)
+      const blockedConsume = vi.fn()
+      for (const observer of observers) {
+        observer({
+          type: 'keydown',
+          context: { modal: null, region: 'main' },
+          gesture: { code: 'Digit1', alt: true, shift: true, control: false, meta: false, composing: false, defaultPrevented: false, repeat: false },
+          consume: blockedConsume,
+        })
+      }
+      expect(blockedConsume).not.toHaveBeenCalled()
+      expect(openTab).toHaveBeenCalledTimes(1)
+      releaseMainStd.release()
 
       // HMR dispose must cleanly remove trigger source, all 3 fixed shortcuts, and the input observer
       await handle.dispose()
@@ -206,6 +224,13 @@ describe('registerWaveS2Ux (SlotTestRuntime + HMR dispose)', () => {
         expect(invokeSelect()).toBeNull()
         expect(view.container.querySelector('[data-native-guide-fallback]')).not.toBeNull()
         expect(view.container.querySelector('[data-company-guide]')).toBeNull()
+
+        // 负例留证 2026-12-07：BUG-618 —— sidebarRight.mounted 为 undefined 且当前 mainView 为 standard/工坊时 select 返回 true ⇒ 把 standard 会话困在中性兜底页；回看 mainView 并对 standard/工坊返回 null 后绿。BUG-618
+        await switchSession(refStd, 's-std-g' as SessionId)
+        refCeo.release()
+        refWk.release()
+        sidebar.setMounted(undefined)
+        expect(invokeSelect()).toBeNull()
       } finally {
         releaseWorkshop()
       }

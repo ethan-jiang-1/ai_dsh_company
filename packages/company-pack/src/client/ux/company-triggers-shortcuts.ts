@@ -189,6 +189,7 @@ export function registerCompanyShortcuts(
     readonly hubStore: HubSubViewStore
     readonly t: CompanyT
     readonly returnToMain?: () => void
+    readonly canOpen?: () => boolean
   },
 ): () => void {
   const keysFor = (code: 'Digit1' | 'Digit2' | 'Digit3', fallbackDigit: '1' | '2' | '3'): readonly string[] => {
@@ -223,6 +224,8 @@ export function registerCompanyShortcuts(
       const { gesture } = input
       if (gesture.composing || gesture.defaultPrevented || gesture.repeat) return
       if (!gesture.alt || !gesture.shift || gesture.control || gesture.meta) return
+      if (gesture.code !== 'Digit1' && gesture.code !== 'Digit2' && gesture.code !== 'Digit3') return
+      if (deps.canOpen !== undefined && !deps.canOpen()) return
       if (gesture.code === 'Digit1') {
         input.consume()
         safeOpenHubFromShortcut(deps.sidebarRight, deps.hubStore, 'ops-presence', deps.returnToMain)

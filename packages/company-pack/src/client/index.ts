@@ -31,7 +31,7 @@ import { asSessionPageFace } from './presence/attention-history.ts'
 import { installAttentionObservers } from './wiring/attention-observers.ts'
 import { createCompanyDataPlane, WORKSPACE_TEXT_PATHS } from './data/company-data-plane.ts'
 import { createCompanyIdentityStore, type CompanyIdentityStore } from './data/company-identity.ts'
-import type { RoleId } from '../lib/shared/role-copy.ts'
+import { isRoleId, type RoleId } from '../lib/shared/role-copy.ts'
 import { RUN_BUNDLE_PATHS } from '../lib/shared/run-bundle-paths.ts'
 import { makeOpenMember } from './wiring/member-navigation.ts'
 import { applyTitleSnapshot, titleUpdateFor } from './wiring/title-state.ts'
@@ -47,7 +47,7 @@ import { createStartupHandlers } from './startup/startup-handlers.ts'
 import { StrategyButton } from './startup/StrategyButton.tsx'
 import { registerCommandScopeHint } from './startup/CommandScopeHint.tsx'
 import { createErrorRelay, installErrorCapture, type ClientErrorEntry, type ErrorCaptureTarget } from './wiring/error-ring.ts'
-import { ROLE_SHORT, RoleBadge, readPresetOf, sessionTitleOf } from './ui/RoleBadge.tsx'
+import { ROLE_SHORT, RoleBadge, readPresetFromSnapshot, readPresetOf, sessionTitleOf, type RoleBadgeSourceFace } from './ui/RoleBadge.tsx'
 import { TEAM_TOOL_KEYS, TeamToolCard } from './ui/TeamToolCard.tsx'
 import { createHubSubViewStore, type HubSubViewStore } from './tabs/hub-subview-store.ts'
 import { openSplitPreset, openSubagentAside } from './ux/company-triggers-shortcuts.ts'
@@ -67,6 +67,7 @@ import { createCompanyToastSource, type CompanyToastSource } from './ux/company-
 import { createInlineCoachingStore } from './ux/inline-coaching-overlay.tsx'
 import {
   clearHiddenWorkshopSidebarRows,
+  isEmbeddedWorkshopSession,
   isWorkshopSessionTitle,
   readStoredWorkshopSessionIds,
   syncHiddenWorkshopSidebarRows,
@@ -758,11 +759,36 @@ function registerTitle(ctx: ClientContext): void {
   })
 }
 
+type TeamSessionSnapshotFace = RoleBadgeSourceFace & {
+  readonly byId?: Readonly<Record<string, { readonly parentId?: string } | undefined>>
+}
+
+function resolveIsCompanySession(snapshot: TeamSessionSnapshotFace, sessionId: SessionId | undefined): boolean {
+  if (sessionId === undefined) return true
+  const visited = new Set<string>()
+  let cur: string | undefined = sessionId
+  while (cur !== undefined && cur !== '' && !visited.has(cur)) {
+    visited.add(cur)
+    if (isEmbeddedWorkshopSession(cur as SessionId)) return false
+    const preset = readPresetFromSnapshot(snapshot, cur as SessionId)
+    if (preset !== null) return isRoleId(preset)
+    cur = snapshot.byId?.[cur]?.parentId
+  }
+  return false
+}
+
 function registerToolCards(ctx: ClientContext): void {
   // 委派工具卡（R3）+ 团队工具卡（S2）：把 CEO 的命名委托与团队动作渲染成公司语义的卡。
   // keyed slot 的 key 域是**开放**的（槽合同原话："a typo simply never renders"），
   // 所以 key 必须与 preset 里的 toolName / 官方工具名逐字一致——拼错不报错、只是永远不渲染。
   ctx.inject(['slots'], (scoped) => {
+    let readSnapshot: (() => TeamSessionSnapshotFace) | undefined
+    scoped.inject(['sessions'], (withSessions) => {
+      withSessions.effect(() => {
+        readSnapshot = () => withSessions.sessions.list.getSnapshot()
+        return () => { readSnapshot = undefined }
+      })
+    })
     // rc.2 起**一键一 inject**（官方内置 toolview 全是这个形状：`readToolview`/`presentRow`…）。
     // 旧写法（一个 inject 回调里返回 disposer 数组）在 rc.2 下不再生效 ⇒ 委派卡/团队卡退化成通用行。
     // priority -1：keyed 槽 lowest renders——rc.2 的 vendor details-toolview 也在 spawn_teammate/
@@ -774,7 +800,15 @@ function registerToolCards(ctx: ClientContext): void {
     }
     for (const key of TEAM_TOOL_KEYS) {
       scoped.slots.inject('tool.call.toolview', () =>
-        scoped.slots.register({ name: 'tool.call.toolview', key, priority: -1, locale: COMPANY_NS }, TeamToolCard))
+        scoped.slots.register({
+          name: 'tool.call.toolview',
+          key,
+          priority: -1,
+          locale: COMPANY_NS,
+          inject: (sessionId?: SessionId) => ({
+            isCompanySession: () => readSnapshot === undefined ? true : resolveIsCompanySession(readSnapshot(), sessionId),
+          }),
+        }, TeamToolCard))
     }
   })
 }

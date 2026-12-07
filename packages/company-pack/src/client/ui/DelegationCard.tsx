@@ -2,17 +2,18 @@
 import { useState, type KeyboardEvent, type ReactNode } from 'react'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { ToolCallViewProps } from '@deepseek-ai/dsh-client-ui-tool/client'
-import { cardStateOf, parseArgsObject, resultTextOf, textOf, type CardState } from '../../lib/presence/tool-card.ts'
+import { delegationStateOf, parseArgsObject, resultTextOf, textOf, type CardState, type DelegationCardState } from '../../lib/presence/tool-card.ts'
 import { DELEGATION_TOOL_ROLES, type RoleId } from '../../lib/shared/role-copy.ts'
 import type { CompanyKey, CompanyT } from '../locales.ts'
 import { roleText } from '../roles.ts'
 import { ROLE_MARK } from './RoleBadge.tsx'
 
 /** 卡片生命周期（S2 起与团队工具卡共用同一实现，见 `lib/tool-card.ts`）。 */
-export type { CardState }
+export type { CardState, DelegationCardState }
 
-const STATE_KEYS: Record<CardState, CompanyKey> = {
+const STATE_KEYS: Record<DelegationCardState, CompanyKey> = {
   running: 'delegation.running',
+  dispatched: 'delegation.dispatched',
   ok: 'delegation.ok',
   error: 'delegation.error',
   stopped: 'delegation.stopped',
@@ -28,7 +29,7 @@ export interface Brief {
 export interface DelegationCardModel {
   /** canonical role id；未知工具为 null。 */
   readonly roleId: RoleId | null
-  readonly state: CardState
+  readonly state: DelegationCardState
   readonly brief: Brief
   readonly output: string | null
   readonly durationMs?: number | undefined
@@ -78,7 +79,7 @@ export function delegationCardModel(toolName: string, block: ToolCallViewProps['
   const durationMs = durationMsOf(block)
   return {
     roleId: DELEGATION_TOOL_ROLES[toolName] ?? null,
-    state: cardStateOf(block),
+    state: delegationStateOf(block),
     brief: parseBrief(argsRaw),
     output: resultTextOf(block),
     ...(durationMs === undefined ? {} : { durationMs }),
@@ -99,7 +100,7 @@ export function DelegationCard({ toolName, block, inspect, t }: ToolCallViewProp
   const { roleId, state, brief, output, durationMs } = delegationCardModel(toolName, block)
   const role = roleId === null ? toolName : roleText(roleId, 'delegation', t)
   const [expanded, setExpanded] = useState(false)
-  const expandable = output !== null || brief.prompt !== ''
+  const expandable = state === 'dispatched' || output !== null || brief.prompt !== ''
   const open = expanded && expandable
   const toggle = (): void => { setExpanded(value => !value) }
   const toggleFromKeyboard = (event: KeyboardEvent<HTMLDivElement>): void => {
@@ -153,7 +154,11 @@ export function DelegationCard({ toolName, block, inspect, t }: ToolCallViewProp
         <div className="wk-delegation-body">
           {brief.title !== '' ? <div className="wk-delegation-title">{brief.title}</div> : null}
           {brief.prompt !== '' ? <pre className="wk-delegation-pre">{brief.prompt}</pre> : null}
-          {output !== null ? (
+          {state === 'dispatched' ? (
+            <div className="wk-mt-sm">
+              <div className="wk-delegation-state" data-role="delegation-dispatched-hint">{t('delegation.dispatchedHint')}</div>
+            </div>
+          ) : output !== null ? (
             <div className="wk-mt-sm">
               <div className="wk-delegation-state">{t('delegation.output')}</div>
               <pre className="wk-delegation-result" data-role="delegation-result">{output}</pre>
