@@ -158,8 +158,10 @@ function TabTitle({ tone, glyph: GlyphComponent, label, tooltip }: {
   readonly tooltip: string
 }): ReactNode {
   return (
-    <span className={`wk-tab-title wk-tone-${tone}`} title={tooltip}>
-      <GlyphComponent size={13} />
+    <span className="wk-tab-title" title={tooltip}>
+      <span className={`wk-tab-icon wk-tone-${tone}`} aria-hidden="true">
+        <GlyphComponent size={13} />
+      </span>
       <span>{label}</span>
     </span>
   )

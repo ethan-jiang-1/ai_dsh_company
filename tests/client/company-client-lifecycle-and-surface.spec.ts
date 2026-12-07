@@ -21,6 +21,8 @@ import { describe, expect, it, vi } from 'vitest'
 import { ok } from '@deepseek-ai/dsh-remote-mock'
 import { bundleRoster, WEB_PROFILE_BUNDLES } from '@deepseek-ai/dsh-client-test-runtime/assembly/bundle-roster'
 import { createClientTest } from '@deepseek-ai/dsh-client-test-runtime/assembly'
+import type { SessionId } from '@deepseek-ai/dsh-session/types'
+import type {} from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
 import * as companyClient from '../../packages/company-pack/src/client/index.ts'
 import { COMPANY_NS } from '../../packages/company-pack/src/client/locales.ts'
 import { HEARTBEAT_KEY } from '../../packages/company-pack/src/client/wiring/instance-guard.ts'
@@ -47,6 +49,14 @@ const COEXIST_ROSTER = FULL_COMPANY_ROSTER.closure([
   '@deepseek-ai/dsh-client-ui-settings-general',
   '@deepseek-ai/dsh-client-ui-open-in-app',
   '@deepseek-ai/dsh-client-ui-workspace',
+])
+
+const WATERFALL_COEXIST_ROSTER = FULL_COMPANY_ROSTER.closure([
+  'dsh-company-pack',
+  '@deepseek-ai/dsh-client-ui-approval',
+  '@deepseek-ai/dsh-client-ui-user-questions',
+  '@deepseek-ai/dsh-client-ui-sidebar-right',
+  '@deepseek-ai/dsh-client-ui-session',
 ])
 
 const DISABLED_UPSTREAM_UI_PACKAGES = [
@@ -103,6 +113,11 @@ const clientTest = createClientTest({
 
 const coexistClientTest = createClientTest({
   roster: COEXIST_ROSTER,
+  provide: { 'dsh-company-pack': companyClient },
+})
+
+const waterfallCoexistTest = createClientTest({
+  roster: WATERFALL_COEXIST_ROSTER,
   provide: { 'dsh-company-pack': companyClient },
 })
 
@@ -532,5 +547,95 @@ describe('company client runtime surface, HMR unload/reload, and scoped dependen
         workspaces.list.getSnapshot = origGetSnap
       }
     }
+  })
+
+  waterfallCoexistTest('preserves live approval attention across real web-app mount order when upstream ui-approval short-circuits remote.$on, and cleans up guide chain on HMR', async ({ mock, start }) => {
+    const names = WATERFALL_COEXIST_ROSTER.rows.map(row => row.name)
+    const companyIdx = names.indexOf('dsh-company-pack')
+    expect(companyIdx).toBeGreaterThan(-1)
+    for (const upstreamPkg of [
+      '@deepseek-ai/dsh-client-ui-sidebar-right',
+      '@deepseek-ai/dsh-client-ui-approval',
+      '@deepseek-ai/dsh-client-ui-user-questions',
+    ] as const) {
+      const idx = names.indexOf(upstreamPkg)
+      expect(idx, `${upstreamPkg} must load in real mount-order roster`).toBeGreaterThan(-1)
+      expect(idx, `${upstreamPkg} must mount before dsh-company-pack`).toBeLessThan(companyIdx)
+    }
+
+    const wfSessionId = 'wf-order-session' as SessionId
+    mock.load({
+      unary: {
+        'workspaceFiles/read': ok({ text: '', eof: true }),
+        '$events/result': ok(undefined),
+      },
+    })
+    const client = await start()
+
+    const slots = client.ctx.get('slots') as SlotsLike
+    const headerAttentionEntry = slots.entries('conversation.session.header.utilities')
+      .find(e => e.options.id === S1_CLIENT_SURFACE_IDS.headerAttention)
+    expect(headerAttentionEntry?.inject).toBeTypeOf('function')
+    const injectedAttention = headerAttentionEntry!.inject!() as {
+      readonly hooks: {
+        readonly attentionItems: {
+          readonly getSnapshot: () => readonly {
+            readonly kind: string
+            readonly jumpTo: string
+            readonly callId?: string | undefined
+          }[]
+        }
+      }
+    }
+
+    // 真实 $events approval/request 瀑布被先挂载的 ui-approval 短路后，公司待办观察者仍能经 uiSession.sessionStatus 实时入账并随 cancel 销账（BUG-597）
+    mock.streams.push('$events', {
+      type: 'waterfall',
+      event: 'approval/request',
+      eventId: 'evt-wf-approval-1',
+      agentId: wfSessionId,
+      request: {
+        toolName: 'request_signoff',
+        callId: 'call-wf-1',
+        reason: 'Approve launch budget',
+      },
+    })
+    await mock.streams.drained('$events')
+    await client.flush()
+
+    const uiSession = client.ctx.get('uiSession') as {
+      readonly sessionStatus: {
+        readonly getSnapshot: () => ReadonlyMap<string, { readonly pendingInteraction?: { readonly kind?: string } }>
+      }
+    }
+    await vi.waitFor(() => {
+      const status = uiSession.sessionStatus.getSnapshot().get(wfSessionId)
+      expect(status?.pendingInteraction?.kind).toBe('approval')
+      const items = injectedAttention.hooks.attentionItems.getSnapshot()
+      expect(items).toHaveLength(1)
+      expect(items[0]).toMatchObject({
+        kind: 'approval',
+        jumpTo: wfSessionId,
+        callId: 'call-wf-1',
+      })
+    })
+
+    mock.streams.push('$events', {
+      type: 'cancel',
+      eventId: 'evt-wf-approval-1',
+    })
+    await mock.streams.drained('$events')
+    await client.flush()
+
+    await vi.waitFor(() => {
+      expect(injectedAttention.hooks.attentionItems.getSnapshot()).toHaveLength(0)
+    })
+
+    // 真实 ui-sidebar-right 先挂载时，sidebar.right.tab.guide chain 保留公司条目，且两半 HMR 卸载与重载零残留（BUG-593）
+    expect(slots.entries('sidebar.right.tab.guide').filter(e => e.locale === COMPANY_NS)).toHaveLength(1)
+    await client.unload('dsh-company-pack')
+    expect(slots.entries('sidebar.right.tab.guide').filter(e => e.locale === COMPANY_NS)).toHaveLength(0)
+    await client.ctx.plugin(companyClient)
+    expect(slots.entries('sidebar.right.tab.guide').filter(e => e.locale === COMPANY_NS)).toHaveLength(1)
   })
 })

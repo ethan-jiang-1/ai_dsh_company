@@ -164,21 +164,25 @@ const FAILURE_TURN_ENDS = new Set(['error', 'failed', 'interrupted', 'aborted', 
 function seatStatusFromByIdChild(
   child: ReconcileChildSummaryLike,
   liveValues?: ProjectionBag,
-): 'running' | 'done' | 'failed' {
+): 'running' | 'done' | 'failed' | 'unknown' {
   if (child.running === true) return 'running'
   const merged = mergeSessionProjectionValues(liveValues, child.projectionValues)
   const terminal = merged?.companyDelegationTerminal as { readonly lastTurnEnd?: unknown } | undefined
   const lastTurnEnd = terminal?.lastTurnEnd
-  if (typeof lastTurnEnd === 'string' && FAILURE_TURN_ENDS.has(lastTurnEnd)) return 'failed'
+  if (typeof lastTurnEnd === 'string' && lastTurnEnd !== '') {
+    return FAILURE_TURN_ENDS.has(lastTurnEnd) ? 'failed' : 'done'
+  }
   const timing = merged?.subagentTiming as { readonly lastTurnCompleted?: unknown } | undefined
-  if (timing?.lastTurnCompleted === false) return 'failed'
-  return 'done'
+  if (typeof timing?.lastTurnCompleted === 'boolean') {
+    return timing.lastTurnCompleted === false ? 'failed' : 'done'
+  }
+  return 'unknown'
 }
 
 /**
  * 用 `sessions.byId` 权威运行态/终态（并合并实时 `projectionsBySession`）校核可能滞后的 `companySessionPulse`（BUG-583 / BUG-598）：
- * 当子会话已 `running: false`（如 `interrupted` / `completed`）时，绝不继续沿用过期
- * `pulse.activeDelegations` / `pulse.activeSince` 驱动假运行态与狂飙计时器。
+ * 当子会话已 `running: false`（如 `interrupted` / `completed`）或为目录合成的无投影冷子会话时，
+ * 结合终态投影与父会话终态准确归类（绝不把异常终止父会话上的无投影子席位伪造为 `done`）。
  */
 export function reconcilePulseDelegations(
   pulse: CompanySessionPulseSnapshot | undefined,
@@ -206,6 +210,8 @@ export function reconcilePulseDelegations(
       let status: 'running' | 'done' | 'failed'
       if (childStatus === undefined) {
         status = seat.status === 'running' && parentEndedInFailure ? 'failed' : seat.status
+      } else if (childStatus === 'unknown') {
+        status = seat.status === 'failed' || (seat.status === 'running' && parentEndedInFailure) ? 'failed' : 'done'
       } else {
         status = childStatus === 'done' && seat.status === 'failed' ? 'failed' : childStatus
       }
@@ -225,7 +231,7 @@ export function reconcilePulseDelegations(
       for (const [childId, child] of directChildren) {
         const status = seatStatusFromByIdChild(child, projectionsBySession?.[childId]?.values)
         if (status === 'running') activeCount += 1
-        else if (status === 'failed') failedCount += 1
+        else if (status === 'failed' || (status === 'unknown' && parentEndedInFailure)) failedCount += 1
       }
       return { activeCount, failedCount }
     }

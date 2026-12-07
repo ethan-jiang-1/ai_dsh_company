@@ -10,7 +10,7 @@
 | 冒烟 | 20 |
 | 探针 | 6 |
 | 结构门禁 | 72 |
-| keyless spec 文件 | 334 |
+| keyless spec 文件 | 335 |
 | 门禁自测（tests/checks） | 19 |
 | fast lane | 4 |
 | surface lane | 6 |
@@ -50,7 +50,7 @@
 | company-entry | classic | weekly | 配置组合 | example | 2 |
 | install-lifecycle | classic | weekly | 配置组合 | example | 2 |
 | isolation-matrix | classic | weekly | 配置组合 | example | 2 |
-| ui-scene | browser | weekly | client UI | example | 16 |
+| ui-scene | browser | weekly | client UI | example | 17 |
 | channel-matrix | classic | 手动（要真实全局 dsh + 网络 + 已导出 _dist；发布前手动跑 --channel all） | 配置组合 | example | 1 |
 | release | classic | 手动（分钟级构建 + pack；由 release --verify 调度，不进每周 sweep） | 导出形态 | example | 15 |
 | probe | model | 手动（真模型连通档（~6s；仅验挂载/回话/人格），按角色/preset 改动触发） | 模型可见文本 | example | 7 |

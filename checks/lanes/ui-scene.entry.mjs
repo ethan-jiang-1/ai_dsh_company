@@ -30,6 +30,7 @@ import { startWeb, companyCookie, companyRpc } from '../../tools/lib/probe/probe
 import { requireDevHome } from '../../tools/lib/core/runtime-home.mjs'
 import { diagnosisDir } from '../../tools/lib/probe/diagnosis.mjs'
 import { launchChromium, loadChromium } from '../../tools/drivers/playwright.mjs'
+import { attachPageTripwires, dismissOnboardingOverlays, scanHorizontalOverflow, scanVisibleCompanyContrast } from '../../tools/drivers/explore-session.mjs'
 import { buildCeoDemoSessionSpec, buildSeededEscapeWorldSpecs, persistSeedSessions } from '../../tools/drivers/seed-session.mjs'
 import { buildGolden, compareGolden, firstTextDiff } from '../lib/ui-expected.mjs'
 import { SLASH_COMMAND_CHECKLIST_STEPS } from '../../tools/lib/probe/probe-kit.mjs'
@@ -230,7 +231,7 @@ if (ISOLATED) {
         kickoff: '2026-12-03',
         type: 'diagnostic',
         result: 'go',
-        summary: '旧格式中文键兼容压力测试',
+        summary: LANG === 'en' ? 'Legacy Chinese-key compatibility stress test' : '旧格式中文键兼容压力测试',
         legacyMeta: true,
       },
       {
@@ -531,6 +532,7 @@ async function runSeededPlaywrightSubcheck(targetUrl, world, baseUrl, token) {
   const rpc = companyRpc({ fetch, base: baseUrl, cookie, prefix: 'seed-', dumpBodyOnError: true })
   const titleById = new Map([
     [world.ids.interruptedCeoId, world.titles.interruptedCeo],
+    [world.ids.deliveredBlockedId, world.titles.deliveredBlocked],
     [world.ids.vpEngId, world.titles.vpEng],
     [world.ids.standardId, world.titles.standard],
   ])
@@ -541,80 +543,37 @@ async function runSeededPlaywrightSubcheck(targetUrl, world, baseUrl, token) {
     }
     await rpc('session/projections', { request: { sessionId: spec.header.id } })
   }
-  const consoleTripwire = /web boot:\s*warning|connection lost|gap repair|discontinuous/i
   const chromium = await loadChromium(ROOT)
   const browser = await launchChromium(chromium)
   let page
+  let detachTripwires
   try {
     page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
-    const tripwires = []
-    page.on('pageerror', err => tripwires.push(`pageerror: ${String(err?.message ?? err).slice(0, 160)}`))
-    page.on('console', msg => {
-      const txt = msg.text()
-      if (msg.type() === 'error' || consoleTripwire.test(txt)) {
-        tripwires.push(`console.${msg.type()}: ${txt.slice(0, 160)}`)
-      }
-    })
+    const tripwireHandle = attachPageTripwires(page)
+    const { tripwires } = tripwireHandle
+    detachTripwires = tripwireHandle.detach
 
     await page.goto(targetUrl, { waitUntil: 'domcontentloaded', timeout: 60_000 })
     const continueBtn = page.getByRole('button', { name: /^Continue$|^继续$/ }).first()
     const vpRow = page.getByText(world.titles.vpEng, { exact: false }).first()
     await waitUntil(async () => (await vpRow.count()) > 0 || (await continueBtn.count()) > 0, 20_000, 150)
-    for (let i = 0; i < 4; i++) {
-      if (await continueBtn.count() === 0) break
-      await continueBtn.click({ timeout: 2_000 }).catch(() => {})
-      await sleepMs(150)
-    }
+    await dismissOnboardingOverlays(page)
     await waitUntil(async () => (await vpRow.count()) > 0, 15_000, 150)
-
-    const dismissOnboardingOverlays = async () => {
-      for (let i = 0; i < 4; i++) {
-        let acted = false
-        if (await continueBtn.count() > 0) {
-          await continueBtn.click({ timeout: 2_000 }).catch(() => {})
-          acted = true
-          await sleepMs(150)
-        }
-        const dismissed = await page.evaluate(() => {
-          const dlg = [...document.querySelectorAll('[role="dialog"]')].find(d =>
-            /Get started|开始使用|Add API Key|Sign in|Later|稍后/i.test(d.innerText ?? ''))
-          if (dlg === undefined) return false
-          const buttons = [...dlg.querySelectorAll('button')]
-          const close = dlg.querySelector('button[aria-label*="Close"],button[aria-label*="关闭"]')
-            ?? buttons.find(b => /^(Skip|Later|稍后|跳过|Close|关闭|×)$/i.test((b.textContent ?? '').trim()))
-            ?? buttons.find(b => (b.textContent ?? '').trim() === '' && b.querySelector('svg') !== null)
-          if (close instanceof HTMLElement) {
-            close.click()
-            return true
-          }
-          return false
-        }).catch(() => false)
-        if (dismissed) {
-          acted = true
-          await sleepMs(150)
-        } else if (await page.locator('[role="dialog"]').count() > 0) {
-          await page.keyboard.press('Escape').catch(() => {})
-          acted = true
-          await sleepMs(150)
-        }
-        if (!acted) break
-      }
-    }
 
     // 真 `page.reload()` 冷读复验 + 关掉无凭据隔离盘弹出的 Get-started 遮罩 + Playwright `ariaSnapshot()` 稳态收敛
     await page.reload({ waitUntil: 'domcontentloaded', timeout: 60_000 })
     await waitUntil(async () => (await vpRow.count()) > 0, 15_000, 150)
-    await dismissOnboardingOverlays()
+    await dismissOnboardingOverlays(page)
     let prevAria = ''
     const ariaStable = await waitUntil(async () => {
-      await dismissOnboardingOverlays()
+      await dismissOnboardingOverlays(page)
       const snap = await page.locator('body').ariaSnapshot()
       const ok = snap.length > 80 && snap === prevAria
       prevAria = snap
       return ok
     }, 8_000, 250)
     if (!ariaStable) failures.push('seeded-aria: reload 后页面 ariaSnapshot 未能在 8s 内收敛稳定')
-    await dismissOnboardingOverlays()
+    await dismissOnboardingOverlays(page)
 
     // 1. 冷启未点击会话前：VP-Eng 单聊行在侧栏必须带角色徽标 [data-wk-role="vp-eng"]（BUG-581）
     const coldBadgeReady = await waitUntil(async () => {
@@ -633,7 +592,7 @@ async function runSeededPlaywrightSubcheck(targetUrl, world, baseUrl, token) {
     const collapseRightBtn = page.locator('button[aria-label="收起右侧边栏"], button[aria-label="Collapse right sidebar"]').first()
     const expandRightBtn = page.locator('button[aria-label="打开右侧边栏"], button[aria-label="Open right sidebar"]').first()
 
-    await dismissOnboardingOverlays()
+    await dismissOnboardingOverlays(page)
     const interruptedRow = page.getByText(world.titles.interruptedCeo, { exact: false }).first()
     await interruptedRow.click({ timeout: 5_000 })
     const paneReady = await waitUntil(async () => {
@@ -702,35 +661,70 @@ async function runSeededPlaywrightSubcheck(targetUrl, world, baseUrl, token) {
         }
       }
 
-      // 2c. 窄容器（390px）语义几何守卫：收起右栏切 390px，断言零横向溢出、顶栏角色标不左裁且不塌陷成单字竖排
+      // 2c. 窄容器（390px）语义几何守卫：收起右栏切 390px，复用 scanHorizontalOverflow 断言零横向溢出、顶栏角色标不左裁且不塌陷成单字竖排
       if (await isRightSidebarOpen() && await collapseRightBtn.count() > 0) {
         await collapseRightBtn.click({ timeout: 3_000 }).catch(() => {})
         await waitUntil(async () => !(await isRightSidebarOpen()), 3_000, 100)
       }
       await page.setViewportSize({ width: 390, height: 844 })
       await sleepMs(300)
+      const narrowOverflow = await scanHorizontalOverflow(page)
       const narrowGeom = await page.evaluate(() => {
-        const overflowPx = document.documentElement.scrollWidth - window.innerWidth
         const headerBadge = document.querySelector('.wk-preset-header-label')
         const rect = headerBadge?.getBoundingClientRect()
         return {
-          overflowPx,
           badgePresent: rect !== undefined && rect.width > 0,
           badgeLeft: rect ? Math.round(rect.left) : 0,
           badgeHeight: rect ? Math.round(rect.height) : 0,
         }
       })
-      if (narrowGeom.overflowPx > 2) {
-        failures.push(`seeded-narrow-overflow: 390px 窄屏存在横向溢出 ${String(narrowGeom.overflowPx)}px`)
+      if (narrowOverflow.docOverflowPx > 2) {
+        failures.push(`seeded-narrow-overflow: 390px 窄屏存在横向溢出 ${String(narrowOverflow.docOverflowPx)}px`)
       }
       if (narrowGeom.badgePresent && (narrowGeom.badgeLeft < -1 || narrowGeom.badgeHeight > 64)) {
         failures.push(`seeded-narrow-geometry: 390px 窄屏顶栏角色标左裁或竖排塌陷（${JSON.stringify(narrowGeom)}）`)
       }
       await page.setViewportSize({ width: 1440, height: 900 })
       await sleepMs(200)
+
+      // 2d. 点击已交付后追问遇阻 CEO 会话：验证 Turn 1 紧贴收口卡（BUG-599）、Turn 2 右栏收起态 HuddleRibbon（BUG-598）与泛化可见对比度扫查（BUG-609）
+      await dismissOnboardingOverlays(page)
+      const deliveredRow = page.getByText(world.titles.deliveredBlocked, { exact: false }).first()
+      await deliveredRow.click({ timeout: 5_000 })
+      await sleepMs(400)
+      if (await isRightSidebarOpen() && await collapseRightBtn.count() > 0) {
+        await collapseRightBtn.click({ timeout: 3_000 }).catch(() => {})
+        await waitUntil(async () => !(await isRightSidebarOpen()), 3_000, 100)
+      }
+      const deliveredReady = await waitUntil(async () => {
+        return await page.evaluate(() =>
+          document.querySelector('[data-company-turn-tail][data-turn-tail-compact="true"]') !== null
+          && document.querySelector('[data-company-huddle-ribbon]') !== null,
+        )
+      }, 8_000, 150)
+      if (!deliveredReady) {
+        const diag = await page.evaluate(() => ({
+          turnTailCompact: document.querySelectorAll('[data-company-turn-tail][data-turn-tail-compact="true"]').length,
+          turnTailAll: document.querySelectorAll('[data-company-turn-tail]').length,
+          huddle: document.querySelector('[data-company-huddle-ribbon]')?.textContent ?? null,
+          rightOpen: document.querySelector('[data-sidebar-right-session]:not([hidden]) [data-sidebar-right-open]') !== null,
+          roleAttr: document.querySelector('[data-conversation-content]')?.getAttribute('data-company-role') ?? null,
+        }))
+        failures.push(`seeded-delivered-blocked(BUG-598/599): 已交付后遇阻现场缺少紧贴 TurnTail 或 HuddleRibbon（${JSON.stringify(diag)}）`)
+      } else {
+        const ribbonText = await page.locator('[data-company-huddle-ribbon]').first().innerText().catch(() => '')
+        if (/\d{3,}:\d{2}/.test(ribbonText)) {
+          failures.push(`seeded-delivered-blocked(BUG-598): HuddleRibbon 出现暴走计时器（${ribbonText}）`)
+        }
+      }
+      const contrastAudit = await scanVisibleCompanyContrast(page, { themeName: 'light' })
+      if ((contrastAudit?.checkedCount ?? 0) === 0 || (contrastAudit?.issues?.length ?? 0) > 0) {
+        failures.push(`seeded-contrast(BUG-609): 泛化可见对比度扫查异常（checked=${String(contrastAudit?.checkedCount ?? 0)}, issues=${JSON.stringify(contrastAudit?.issues ?? []).slice(0, 240)}）`)
+      }
     }
 
     // 3. 点击非公司 standard 会话：零 [data-company-role] 泄漏（BUG-587）且不劫持指南（BUG-593）
+    await dismissOnboardingOverlays(page)
     const standardRow = page.getByText(world.titles.standard, { exact: false }).first()
     await standardRow.click({ timeout: 5_000 })
     await sleepMs(400)
@@ -743,7 +737,13 @@ async function runSeededPlaywrightSubcheck(targetUrl, world, baseUrl, token) {
     if (stdLeak.activeMarked) failures.push('seeded-standard-css(BUG-587): 非公司 standard 会话面板仍残留 data-company-role')
     if (stdLeak.guideHijacked) failures.push('seeded-standard-guide(BUG-593): 非公司 standard 会话被劫持渲染了 [data-company-guide]')
 
-    // 4. 打开 HQ 核对旧版无 frontmatter 中文键 company.md 解析与 Day 0 出厂示例横幅（BUG-592）
+    // 4. 打开 HQ 核对旧版无 frontmatter 中文键 company.md 解析、Day 0 出厂示例横幅（BUG-592）与英文品牌本地化（BUG-608）
+    if (LANG === 'en') {
+      const brandText = await page.locator('.wk-sidebar-brand-name').first().innerText().catch(() => '')
+      if (!brandText.includes('DSH Dream Team') || brandText.includes('DSH 梦之队')) {
+        failures.push(`seeded-en-brand(BUG-608): 英文界面侧栏品牌词标未本地化或泄漏中文（${brandText}）`)
+      }
+    }
     const hqBtn = page.getByRole('button', { name: /梦之队总部|Dream Team HQ/i }).first()
     if (await hqBtn.count() > 0) {
       await hqBtn.click({ timeout: 5_000 })
@@ -759,8 +759,9 @@ async function runSeededPlaywrightSubcheck(targetUrl, world, baseUrl, token) {
       }
       const charterOk = await waitUntil(async () => {
         const text = await page.locator('body').innerText()
+        const hasSampleTag = LANG === 'en' ? text.includes('Sample') : text.includes('出厂示例')
         return text.includes('梦之队（样例）')
-          && (text.includes('出厂示例') || text.includes('Factory sample'))
+          && hasSampleTag
           && !text.includes('暂未读到公司底牌文件')
       }, 10_000, 150)
       if (!charterOk) failures.push('seeded-legacy-charter(BUG-592): HQ 未能从旧版无 frontmatter 中文键 company.md 读出公司底牌与示例标识')
@@ -772,11 +773,12 @@ async function runSeededPlaywrightSubcheck(targetUrl, world, baseUrl, token) {
       failures.push(`seeded-tripwire: 触发运行期异常/绊线（${tripwires.slice(0, 4).join(' | ')}）`)
     }
     if (failures.length === 0) {
-      console.log('  PASS seeded-escape-world（reload 冷读 + ariaSnapshot 稳态 + 冷态徽标 + 右栏收起停表/展开顶栏 + 390px 几何 + standard 隔离 + Day 0 旧版底牌）')
+      console.log('  PASS seeded-escape-world（reload 冷读 + ariaSnapshot 稳态 + 冷态徽标 + 右栏收起停表/展开顶栏 + 390px 几何 + 已交付后遇阻 + 泛化对比度 + standard 隔离 + Day 0 旧版底牌/英文词标）')
     }
   } catch (error) {
     failures.push(`seeded-escape-world 异常: ${String(error?.message ?? error).slice(0, 240)}`)
   } finally {
+    detachTripwires?.()
     if (failures.length > 0 && page !== undefined) {
       const errDir = diagnosisDir(ROOT, 'ui-scene-seeded')
       await page.screenshot({ path: join(errDir, 'page.png'), fullPage: false }).catch(() => {})
@@ -936,7 +938,14 @@ if (LANG === 'en') {
     ...Object.entries(verdict?.tabTexts ?? {}).filter(([title]) => title !== '(attached)'),
     ...Object.entries(verdict?.hqTabTexts ?? {}).map(([title, text]) => [`HQ:${title}`, text]),
   ]
-  const cjk = texts.filter(([, text]) => /[\u3400-\u9fff]/u.test(String(text ?? '')))
+  const cjk = texts.filter(([title, text]) => {
+    const raw = String(text ?? '')
+    // --seeded 模式故意落盘旧版中文样例 kb/company.md；仅在 HQ 页签剔除这两处用户底牌字面量，保留其余所有 Chrome/文案的严检。
+    const sanitized = SEEDED && title.startsWith('HQ:')
+      ? raw.replace(/梦之队（样例）|DSH 梦之队/g, '')
+      : raw
+    return /[\u3400-\u9fff]/u.test(sanitized)
+  })
   if (cjk.length > 0) {
     for (const [title] of cjk.slice(0, 9)) console.error(`  EN FAIL 页签「${title}」仍有中文`)
     writeReceipt({ englishResult: 'fail' })

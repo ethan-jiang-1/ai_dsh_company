@@ -429,4 +429,86 @@ describe('V6.5 Slice 2 HuddleRibbon (conversation.input.dock)', () => {
     expect(ribbon?.textContent).toContain('协同推进遇阻')
     expect(ribbon?.textContent).toContain('1 位高管遇阻')
   })
+
+  it('BUG-598：目录合成的无投影冷子会话（running:false 且 projectionValues:undefined）不得把异常终止父会话上的 running 席位伪造为 done', async () => {
+    const expanded = makeSnapshot(false)
+    const openLiveDesk = vi.fn()
+    const { harness } = await createRibbonHarness(expanded, openLiveDesk)
+    const rt = harness.runtime
+
+    const sDelivered = SessionId('s-ribbon-catalog-cold-blocked')
+    const cColdChild = SessionId('c-catalog-no-proj-blocked')
+    await rt.sessions.add({ id: cColdChild, summary: { blank: false, title: 'VP-Eng', parentId: sDelivered, running: false } })
+    const refDelivered = await seedTestSession(rt, sDelivered, {
+      blank: false,
+      title: '已交付后追问遇阻',
+      preset: 'ceo',
+      pulse: {
+        revision: 9,
+        pendingSignoffs: 0,
+        activeDelegations: 1,
+        delegationCount: 2,
+        presentedCount: 1,
+        lastTurnEnd: 'interrupted',
+        activeSince: Date.now() - 120_000,
+        seats: [
+          { id: cColdChild, childSessionId: cColdChild, roleId: 'vp-eng', status: 'running', mode: 'continuable' },
+        ],
+      },
+    })
+    await act(async () => {
+      rt.sessions.list.update((draft) => {
+        const next = {
+          ...draft.byId[cColdChild]!,
+          parentId: sDelivered,
+          running: false,
+        }
+        Reflect.deleteProperty(next, 'projectionValues')
+        draft.byId[cColdChild] = next
+      })
+    })
+
+    const blockedView = rt.renderSlot('conversation.input.dock', makeInputZone(rt, sDelivered), { session: refDelivered })
+    const ribbon = blockedView.container.querySelector('[data-company-huddle-ribbon]')
+    expect(ribbon).not.toBeNull()
+    expect(ribbon?.textContent).toContain('协同推进遇阻')
+    expect(ribbon?.textContent).toContain('1 位高管遇阻')
+    expect(blockedView.container.querySelector('[data-huddle-elapsed]')).toBeNull()
+
+    // 互补断言：同一无投影冷子会话若挂在正常 completed 父会话下，仍收敛为 done 并隐藏丝带（零幽灵计时器）
+    const sCompleted = SessionId('s-ribbon-catalog-cold-done')
+    const cDoneChild = SessionId('c-catalog-no-proj-done')
+    await rt.sessions.add({ id: cDoneChild, summary: { blank: false, title: 'VP-Eng Done', parentId: sCompleted, running: false } })
+    const refCompleted = await seedTestSession(rt, sCompleted, {
+      blank: false,
+      title: '已交付正常收口',
+      preset: 'ceo',
+      pulse: {
+        revision: 4,
+        pendingSignoffs: 0,
+        activeDelegations: 1,
+        delegationCount: 1,
+        presentedCount: 1,
+        lastTurnEnd: 'completed',
+        activeSince: Date.now() - 120_000,
+        seats: [
+          { id: cDoneChild, childSessionId: cDoneChild, roleId: 'vp-eng', status: 'running', mode: 'continuable' },
+        ],
+      },
+    })
+    await act(async () => {
+      rt.sessions.list.update((draft) => {
+        const next = {
+          ...draft.byId[cDoneChild]!,
+          parentId: sCompleted,
+          running: false,
+        }
+        Reflect.deleteProperty(next, 'projectionValues')
+        draft.byId[cDoneChild] = next
+      })
+    })
+
+    const doneView = rt.renderSlot('conversation.input.dock', makeInputZone(rt, sCompleted), { session: refCompleted })
+    expect(doneView.container.querySelector('[data-company-huddle-ribbon]')).toBeNull()
+  })
 })

@@ -33,6 +33,7 @@ import { dirname, resolve } from 'node:path';
 import { join } from 'node:path';
 import process from 'node:process';
 import { parseCompanyTabCatalog } from '../../tools/lib/probe/company-tab-catalog.mjs';
+import { buildContrastAuditScript } from '../../tools/lib/probe/browser-audit.mjs';
 import { diagnosisDir } from '../../tools/lib/probe/diagnosis.mjs';
 import { sleep } from '../../tools/lib/probe/probe-kit.mjs'
 import { parseProbeSteps } from '../lib/probe-steps.mjs'
@@ -901,146 +902,7 @@ try {
 
     const vendorHooks = { dockkitStripTabs: false, rowKey: false, settingsModal: false };
 
-    const measureContrast = (themeName) => evaluate(`(() => {
-      const scratchCanvas = document.createElement('canvas');
-      scratchCanvas.width = 1;
-      scratchCanvas.height = 1;
-      const scratchCtx = scratchCanvas.getContext('2d', { willReadFrequently: true });
-      const parseColor = (str) => {
-        const raw = (str ?? '').trim();
-        if (raw === '' || raw === 'transparent') return { r: 0, g: 0, b: 0, a: 0 };
-        const rgb = /^rgba?\\(\\s*(\\d+(?:\\.\\d+)?)\\s*[,\\s]\\s*(\\d+(?:\\.\\d+)?)\\s*[,\\s]\\s*(\\d+(?:\\.\\d+)?)(?:\\s*[,/]\\s*(\\d+(?:\\.\\d+)?%?))?\\s*\\)$/.exec(raw);
-        if (rgb) {
-          const aRaw = rgb[4];
-          const a = aRaw === undefined ? 1 : aRaw.endsWith('%') ? Number(aRaw.slice(0, -1)) / 100 : Number(aRaw);
-          return { r: Number(rgb[1]), g: Number(rgb[2]), b: Number(rgb[3]), a };
-        }
-        const srgb = /^color\\(\\s*srgb\\s+(-?\\d+(?:\\.\\d+)?)\\s+(-?\\d+(?:\\.\\d+)?)\\s+(-?\\d+(?:\\.\\d+)?)(?:\\s*\\/\\s*(\\d+(?:\\.\\d+)?%?))?\\s*\\)$/.exec(raw);
-        if (srgb) {
-          const clamp255 = (v) => Math.max(0, Math.min(255, Number(v) * 255));
-          const aRaw = srgb[4];
-          const a = aRaw === undefined ? 1 : aRaw.endsWith('%') ? Number(aRaw.slice(0, -1)) / 100 : Number(aRaw);
-          return { r: clamp255(srgb[1]), g: clamp255(srgb[2]), b: clamp255(srgb[3]), a };
-        }
-        if (scratchCtx) {
-          scratchCtx.clearRect(0, 0, 1, 1);
-          scratchCtx.fillStyle = '#010203';
-          scratchCtx.fillStyle = raw;
-          scratchCtx.fillRect(0, 0, 1, 1);
-          const [r, g, b, aByte] = scratchCtx.getImageData(0, 0, 1, 1).data;
-          return { r, g, b, a: aByte / 255 };
-        }
-        return null;
-      };
-      const blend = (fg, bg) => {
-        const a = fg.a;
-        return {
-          r: fg.r * a + bg.r * (1 - a),
-          g: fg.g * a + bg.g * (1 - a),
-          b: fg.b * a + bg.b * (1 - a),
-          a: 1,
-        };
-      };
-      const effectiveBg = (el) => {
-        const chain = [];
-        let cur = el;
-        while (cur) {
-          const bg = parseColor(getComputedStyle(cur).backgroundColor);
-          if (bg && bg.a > 0) chain.push(bg);
-          cur = cur.parentElement;
-        }
-        let acc = ${JSON.stringify(themeName === 'dark')} ? { r: 24, g: 24, b: 27, a: 1 } : { r: 255, g: 255, b: 255, a: 1 };
-        for (let i = chain.length - 1; i >= 0; i -= 1) acc = blend(chain[i], acc);
-        return acc;
-      };
-      const lum = ({ r, g, b }) => {
-        const f = (c) => { const s = c / 255; return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; };
-        return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
-      };
-      const ratio = (c1, c2) => {
-        const l1 = lum(c1);
-        const l2 = lum(c2);
-        return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
-      };
-      void document.body.offsetHeight;
-      try {
-        for (const a of document.getAnimations()) {
-          try { a.finish(); } catch {}
-        }
-      } catch {}
-      const selectors = [
-        '.wk-hub-bar [role="tab"]',
-        '.wk-hub-body button',
-        '.wk-hub-body h1, .wk-hub-body h2, .wk-hub-body h3, .wk-hub-body p, .wk-hub-body span, .wk-hub-body a',
-        '.wk-ops-head span, .wk-ops-head div, .wk-ops-details-summary',
-        '.wk-huddle-ribbon span, .wk-huddle-ribbon button',
-        '.wk-guide-hub button, .wk-guide-hub span, .wk-guide-hub div',
-        '.wk-hq-header button, .wk-hq-body button, .wk-hq-body span, .wk-hq-body p, .wk-hq-body h1, .wk-hq-body h2',
-        '.wk-panel-title, .wk-panel-refresh, .wk-empty, .wk-error, .wk-meta',
-        '[data-company-role-chip], [data-company-req-chip]',
-        '[data-company-turn-tail] span, [data-company-turn-tail] button',
-        '.wk-brand-name',
-      ];
-      const hasVisibleTextChild = (el) => {
-        for (const child of el.children) {
-          const cr = child.getBoundingClientRect();
-          if (cr.width > 0 && cr.height > 0 && (child.textContent ?? '').trim() !== '') return true;
-        }
-        return false;
-      };
-      const seen = new Set();
-      const checked = [];
-      const issues = [];
-      const upstreamTagTelemetry = [];
-      const unparsed = [];
-      for (const sel of selectors) {
-        for (const el of document.querySelectorAll(sel)) {
-          if (seen.has(el)) continue;
-          seen.add(el);
-          const rect = el.getBoundingClientRect();
-          const text = (el.textContent ?? '').trim();
-          if (rect.width <= 0 || rect.height <= 0 || text === '') continue;
-          if (hasVisibleTextChild(el)) continue;
-          const cs = getComputedStyle(el);
-          if (cs.visibility === 'hidden' || Number(cs.opacity) === 0) continue;
-          const rawFg = parseColor(cs.color);
-          if (!rawFg) {
-            unparsed.push({ selector: sel, color: cs.color, text: text.slice(0, 32) });
-            continue;
-          }
-          const bg = effectiveBg(el);
-          const fg = rawFg.a < 1 ? blend(rawFg, bg) : rawFg;
-          const c = Number(ratio(fg, bg).toFixed(2));
-          const toneEl = el.matches('[data-tone]') ? el : el.closest('[data-tone]');
-          const tone = toneEl?.getAttribute('data-tone') ?? null;
-          if (tone !== null) {
-            if (c < 4.5) {
-              upstreamTagTelemetry.push({
-                tone,
-                theme: ${JSON.stringify(themeName)},
-                contrast: c,
-                fg: cs.color,
-                bg: \`rgb(\${Math.round(bg.r)}, \${Math.round(bg.g)}, \${Math.round(bg.b)})\`,
-                text: text.slice(0, 32),
-              });
-            }
-            continue;
-          }
-          checked.push({ selector: sel, contrast: c, text: text.slice(0, 32) });
-          if (c < 4.5) {
-            issues.push({
-              selector: sel,
-              theme: ${JSON.stringify(themeName)},
-              contrast: c,
-              fg: cs.color,
-              bg: \`rgb(\${Math.round(bg.r)}, \${Math.round(bg.g)}, \${Math.round(bg.b)})\`,
-              text: text.slice(0, 32),
-            });
-          }
-        }
-      }
-      return { checkedCount: checked.length, issues, upstreamTagTelemetry, unparsed };
-    })()`);
+    const measureContrast = (themeName) => evaluate(buildContrastAuditScript({ themeName }));
 
     // 1) Hero golden shot (1440x900 light, right sidebar closed) + 8d0c5600 disabled upstream UI absence guard
     await handle.setViewport(1440, 900);

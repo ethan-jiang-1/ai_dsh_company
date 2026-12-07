@@ -743,6 +743,11 @@ span:has(> [data-slot='conversation.hero.brand.mark'] > [data-company-hero-brand
   align-items: center;
   gap: 5px;
 }
+.wk-tab-icon {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+}
 .wk-tab-title svg {
   flex: none;
 }
