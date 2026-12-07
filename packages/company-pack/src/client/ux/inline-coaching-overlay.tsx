@@ -188,6 +188,8 @@ function InlineCoachingOverlayBody({
     <div data-company-inline-coaching="">
       <Modal
         open
+        className="wk-coaching-modal"
+        contentClassName="wk-coaching-modal-content"
         onClose={() => { if (!submitting) close() }}
         title={t('coaching.title')}
         closeLabel={t('coaching.cancel')}

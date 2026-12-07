@@ -414,11 +414,51 @@ describe('客户端 CSS 与原语标尺反回归守卫（W1/W2）', () => {
     expect(trigger?.body).toContain('flex-wrap: wrap')
   })
 
-  // 负例留证 2026-12-05：BUG-545 —— 空白培养会话没有 viewArea 时滚动列不压底 ⇒ composer 吸顶、斜杠菜单被夹成 10px；本用例红；`justify-content: flex-end` 后绿。
-  it('BUG-545：空白培养会话的滚动列把 composer 压到底部', () => {
+  // 负例留证 2026-12-05：BUG-545 / 2026-12-07：BUG-613 —— 空白培养会话没有 viewArea 时滚动列不压底 ⇒ composer 吸顶、斜杠菜单被夹成 10px；而用 justify-content: flex-end 在多轮溢出时会把顶部消息截进 scrollTop < 0 不可滚区 ⇒ 改用子座 margin-top: auto 后双态全绿。
+  it('BUG-545 & BUG-613：培养工坊滚动列用 margin-top: auto 沉底且禁 justify-content: flex-end 截断顶部消息', () => {
     const parsed = rules(STYLES)
-    const emptySession = parsed.find(r => r.full.includes('.wk-hq-cultivation-chat') && r.full.includes('[data-conversation-scroll]'))
-    expect(emptySession?.body, '空白培养会话滚动列需把 composer 座压到底部').toContain('justify-content: flex-end')
+    const emptySession = parsed.find(r => r.full.includes('.wk-hq-cultivation-chat') && r.full.includes('[data-conversation-scroll]') && !r.full.includes('>'))
+    expect(emptySession?.body ?? '').not.toContain('justify-content: flex-end')
+    const seatAnchor = parsed.find(r =>
+      r.full.includes(".wk-hq-cultivation-chat [data-conversation-scroll] > [data-conversation-region='composer']"),
+    )
+    expect(seatAnchor?.body, '空白培养会话滚动列子座需设 margin-top: auto').toContain('margin-top: auto')
+  })
+
+  // 负例留证 2026-12-07：BUG-611 —— DSH 0.2.2 右栏 .tabBody 设 overflow:hidden 且 height:100%，.wk-resource-pane 与 .wk-guide-hub 缺内部滚动契约 ⇒ 超长卷宗与今日案头硬裁切不可滚；补齐 height:100% + min-height:0 + overflow-y:auto 后绿。BUG-611
+  it('BUG-611：右栏 .wk-resource-pane 与 .wk-guide-hub 自持垂直滚动容器以适配 0.2.2 .tabBody { overflow: hidden }', () => {
+    const parsed = rules(STYLES)
+    for (const selector of ['.wk-resource-pane', '.wk-guide-hub']) {
+      const rule = parsed.find(r => r.selector === selector)
+      expect(rule, `缺少 ${selector} 样式规则`).toBeDefined()
+      expect(rule!.body, `${selector} 缺 height: 100%`).toContain('height: 100%')
+      expect(rule!.body, `${selector} 缺 min-height: 0`).toContain('min-height: 0')
+      expect(rule!.body, `${selector} 缺 overflow-y: auto`).toMatch(/\boverflow(?:-y)?\s*:\s*auto\b/)
+    }
+  })
+
+  // 负例留证 2026-12-07：BUG-615 —— Signoff 动作行缺 flex-wrap、HQ 校验表单用 > input 漏掉 DSH <Input> <span> 包装、立规矩弹窗缺 max-height:100%/内滚、设置角色行仅 480px 视口堆叠 ⇒ 窄/矮视口裁切挤碎；全部适配后绿。BUG-615
+  it('BUG-615：Signoff 动作换行、HQ 校验首子代弹性、立规矩 Modal 限高内滚与设置高管行容器自适应堆叠', () => {
+    const css = STYLES.replace(/\/\*[\s\S]*?\*\//g, '')
+    const parsed = rules(STYLES)
+
+    const signoffActions = parsed.find(r => r.full.includes('.wk-signoff-actions'))
+    expect(signoffActions?.body, '.wk-signoff-actions 缺少 flex-wrap: wrap').toContain('flex-wrap: wrap')
+
+    const verifyForm = parsed.find(r => r.selector === '.wk-hq-rule-verify-form')
+    expect(verifyForm?.body, '.wk-hq-rule-verify-form 缺少 flex-wrap: wrap').toContain('flex-wrap: wrap')
+    expect(css).not.toMatch(/\.wk-hq-rule-verify-form\s*>\s*input\b/)
+    const verifyFirstChild = parsed.find(r => r.selector === '.wk-hq-rule-verify-form > :first-child')
+    expect(verifyFirstChild?.body, '.wk-hq-rule-verify-form > :first-child 缺少 min-width: 0').toContain('min-width: 0')
+
+    const coachingModal = parsed.find(r => r.selector === "[role='dialog'].wk-coaching-modal")
+    expect(coachingModal?.body, '.wk-coaching-modal 缺少 max-height: 100%').toContain('max-height: 100%')
+    const coachingContent = parsed.find(r => r.selector === "[role='dialog'].wk-coaching-modal .wk-coaching-modal-content")
+    expect(coachingContent?.body, '.wk-coaching-modal-content 缺少 overflow-y: auto').toContain('overflow-y: auto')
+
+    const presetSettings = parsed.find(r => r.selector === '.wk-preset-settings')
+    expect(presetSettings?.body, '.wk-preset-settings 缺少 container-type: inline-size').toContain('container-type: inline-size')
+    expect(css).toMatch(/@container\s*\(max-width:\s*420px\)\s*\{[\s\S]*?\.wk-preset-settings-row[\s\S]*?flex-direction:\s*column/)
   })
 
   // 负例留证 2026-12-05：BUG-551 —— 实例横幅把 `position:fixed; top:0` 与低对比旧令牌写在 DOM 内联样式里 ⇒ 遮挡顶栏且对比度 2.75:1；本用例红；迁入 styles.ts 底部浮层后绿。

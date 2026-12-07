@@ -71,6 +71,9 @@ describe('V6.5 Slice 4 · InlineCoachingOverlay (shell.overlay 一句话立规�
         coachingStore.open({ sessionId: 's-1' as SessionId, defaultRole: 'vp-sales', messageId: 'msg-42' })
       })
       expect(document.body.querySelector('[data-coaching-role="vp-sales"]')?.getAttribute('aria-pressed')).toBe('true')
+      // 负例留证 2026-12-07：BUG-615 —— Modal 未传 wk-coaching-modal 与 wk-coaching-modal-content 类 ⇒ 矮视口按钮裁出屏幕，红；传入后绿。
+      expect(document.body.querySelector('[role="dialog"].wk-coaching-modal')).not.toBeNull()
+      expect(document.body.querySelector('[role="dialog"].wk-coaching-modal .wk-coaching-modal-content')).not.toBeNull()
 
       // Switch to English -> zero Chinese residue
       await rt.setLocale('en')

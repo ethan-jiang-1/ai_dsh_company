@@ -61,6 +61,8 @@ const DISABLED_WEB_APP_ROWS: ReadonlyArray<readonly [string, string]> = [
   ['ui-settings-session-log', '@deepseek-ai/dsh-client-ui-settings-session-log'],
   // DSH 0.2.2 Slice 3 (D2-UI): 禁用内置团队壳（保 Host agent-team 与 agentTeam 投影）
   ['ui-agent-team', '@deepseek-ai/dsh-client-ui-agent-team'],
+  // 负例留证 2026-12-07：BUG-610 —— 未禁用 ui-brand-official 时正式构建下 sidebar.brand.mark/name priority:0 撞车崩溃且全环境泄漏 PixelWhale ⇒ 本条红；禁用后绿。BUG-610
+  ['ui-brand-official', '@deepseek-ai/dsh-client-ui-brand-official'],
 ]
 
 const DISABLED_BASE_ROWS: ReadonlyArray<readonly [string, string]> = [

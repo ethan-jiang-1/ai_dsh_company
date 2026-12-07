@@ -101,6 +101,10 @@
 - id: ui-agent-team
   name: '@deepseek-ai/dsh-client-ui-agent-team'
   disabled: true
+# 负例留证 2026-12-07：BUG-610 —— 显式禁用官方品牌槽，消除 priority:0 single 槽撞车崩溃并杜绝全环境泄漏官方鲸鱼 Logo。
+- id: ui-brand-official
+  name: '@deepseek-ai/dsh-client-ui-brand-official'
+  disabled: true
 - id: skill-office
   name: '@deepseek-ai/dsh-skill-office'
   disabled: true

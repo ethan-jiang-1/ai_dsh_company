@@ -2,6 +2,7 @@
 import { CATALOG_READ_LIMIT, LEDGER_READ_LIMIT } from './data/read-limits.ts'
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-client-locale/client'
+import type {} from '@deepseek-ai/dsh-client-ui-layout/client'
 import type { PaneId, TabId } from '@deepseek-ai/dsh-client-ui-dockkit'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type {} from '@deepseek-ai/dsh-agent-team/client'
@@ -679,16 +680,30 @@ function registerTitle(ctx: ClientContext): void {
   // 数据 = 上游 agentPreset 投影（A 段已验）+ 会话列表标题；订阅快照，无轮询。
   ctx.inject(['sessions'], (scoped) => {
     const tCompany = ctx.locale.bind(COMPANY_NS)
+    let triggerUpdate: (() => void) | undefined
     scoped.effect(() => {
       const list = scoped.sessions.list
       const baseTitle = typeof document !== 'undefined' ? document.title : ''
       const tracker = applyTitleSnapshot(baseTitle)
+      let desiredTitle: string | undefined
+      let reapplying = false
+      const writeTitle = (next: string): void => {
+        if (typeof document === 'undefined' || document.title === next) return
+        reapplying = true
+        try {
+          document.title = next
+        } finally {
+          reapplying = false
+        }
+      }
       const update = (): void => {
         const state = list.getSnapshot()
         const current = mainViewSession(state.byId)
         const preset = current === undefined ? null : readPresetOf(list, current.id)
-        const result = tracker.apply(titleUpdateFor({ current, preset, roleShort: ROLE_SHORT, titleOf: sessionTitleOf, t: tCompany }))
-        if (result.title !== undefined) document.title = result.title
+        const rawUpdate = titleUpdateFor({ current, preset, roleShort: ROLE_SHORT, titleOf: sessionTitleOf, t: tCompany })
+        const result = tracker.apply(rawUpdate)
+        desiredTitle = rawUpdate.title !== undefined ? result.title : undefined
+        if (result.title !== undefined) writeTitle(result.title)
         const root = document.documentElement
         if (result.role === undefined) delete root.dataset.wkRole
         else root.dataset.wkRole = result.role
@@ -707,17 +722,38 @@ function registerTitle(ctx: ClientContext): void {
         }
         syncHiddenWorkshopSidebarRows(workshopIds, 'title')
       }
+      triggerUpdate = update
       update()
+      const observer = typeof MutationObserver !== 'undefined' && typeof document !== 'undefined' && document.head !== null
+        ? new MutationObserver(() => {
+          if (!reapplying && desiredTitle !== undefined && document.title !== desiredTitle) {
+            writeTitle(desiredTitle)
+          }
+        })
+        : null
+      observer?.observe(document.head, { childList: true, characterData: true, subtree: true })
       const offList = list.subscribe(update)
       const offLocale = ctx.on('locale/change', update)
       return () => {
+        triggerUpdate = undefined
+        observer?.disconnect()
+        observer?.takeRecords()
         offList()
         offLocale()
+        desiredTitle = undefined
         const reset = tracker.apply({})
-        if (reset.title !== undefined && typeof document !== 'undefined') document.title = reset.title
+        if (reset.title !== undefined) writeTitle(reset.title)
+        if (typeof document !== 'undefined') delete document.documentElement.dataset.wkRole
         clearConversationPaneRoles()
         clearHiddenWorkshopSidebarRows('title')
       }
+    })
+    scoped.inject(['layout'], (withLayout) => {
+      withLayout.effect(() => {
+        const off = withLayout.layout.panelInfo.subscribe(() => triggerUpdate?.())
+        triggerUpdate?.()
+        return off
+      })
     })
   })
 }
@@ -746,11 +782,12 @@ function registerToolCards(ctx: ClientContext): void {
 function registerSidebarIdentity(ctx: ClientContext, identityStore: CompanyIdentityStore): void {
   ctx.inject(['sessions', 'remote.workspaceFiles', 'slots'], (scoped) => {
     scoped.slots.inject('sidebar.brand.mark', () =>
-      scoped.slots.register({ name: 'sidebar.brand.mark', locale: COMPANY_NS }, DreamTeamSidebarMark))
+      scoped.slots.register({ name: 'sidebar.brand.mark', priority: -1, locale: COMPANY_NS }, DreamTeamSidebarMark))
 
     scoped.slots.inject('sidebar.brand.name', () =>
       scoped.slots.register({
         name: 'sidebar.brand.name',
+        priority: -1,
         locale: COMPANY_NS,
         inject: () => ({ identityStore }),
       }, DreamTeamBrandName))
@@ -758,6 +795,7 @@ function registerSidebarIdentity(ctx: ClientContext, identityStore: CompanyIdent
     scoped.slots.inject('conversation.hero.brand.mark', () =>
       scoped.slots.register({
         name: 'conversation.hero.brand.mark',
+        priority: -1,
         locale: COMPANY_NS,
         inject: () => ({ identityStore }),
       }, DreamTeamHeroMark))

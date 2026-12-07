@@ -808,18 +808,28 @@ try {
       chat.style.cssText = 'position:fixed;left:0;top:0;width:320px;height:400px;display:flex;flex-direction:column;';
       const scroll = document.createElement('div');
       scroll.setAttribute('data-conversation-scroll', '');
-      scroll.style.cssText = 'display:flex;flex-direction:column;flex:1;min-height:0;';
+      scroll.style.cssText = 'display:flex;flex-direction:column;flex:1;min-height:0;overflow-y:auto;';
       const seat = document.createElement('div');
-      seat.setAttribute('data-composer-seat', '');
+      seat.setAttribute('data-conversation-region', 'composer');
       seat.style.cssText = 'height:60px;flex:none;';
       scroll.appendChild(seat);
       chat.appendChild(scroll);
       document.body.appendChild(chat);
       const cr = chat.getBoundingClientRect();
       const sr = seat.getBoundingClientRect();
+      const seatAtBottom = cr.bottom - sr.bottom <= 20;
+      const msg = document.createElement('div');
+      msg.style.cssText = 'height:600px;flex:none;';
+      scroll.insertBefore(msg, seat);
+      scroll.scrollTop = 0;
+      const scrollRect = scroll.getBoundingClientRect();
+      const msgRect = msg.getBoundingClientRect();
+      const topVisibleOnOverflow = msgRect.top >= scrollRect.top - 1;
       const cultivationOut = {
         justifyContent: getComputedStyle(scroll).justifyContent,
-        seatAtBottom: cr.bottom - sr.bottom <= 20,
+        seatMarginTop: getComputedStyle(seat).marginTop,
+        seatAtBottom,
+        topVisibleOnOverflow,
       };
       chat.remove();
       return { banner: bannerOut, cultivation: cultivationOut };
@@ -1268,8 +1278,8 @@ try {
         if ((companyCss?.banner?.contrast ?? 0) < 4.5) layoutFailures.push(`company-css: banner contrast=${String(companyCss?.banner?.contrast)} < 4.5`);
         if (companyCss?.banner?.pointerEvents !== 'none') layoutFailures.push('company-css: banner blocks pointer events');
         if (companyCss?.banner?.inlineStyle !== null) layoutFailures.push('company-css: banner still uses inline styles');
-        if (companyCss?.cultivation?.justifyContent !== 'flex-end') layoutFailures.push(`company-css: cultivation scroll justify-content=${String(companyCss?.cultivation?.justifyContent)}`);
         if (companyCss?.cultivation?.seatAtBottom !== true) layoutFailures.push('company-css: blank cultivation composer is not at the bottom');
+        if (companyCss?.cultivation?.topVisibleOnOverflow !== true) layoutFailures.push(`company-css: overflowing cultivation top clipped (justifyContent=${String(companyCss?.cultivation?.justifyContent)})`);
       }
       await closeHq();
     }

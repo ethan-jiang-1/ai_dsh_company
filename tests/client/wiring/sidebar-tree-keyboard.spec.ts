@@ -194,14 +194,16 @@ describe('installSidebarTreeKeyboard（BUG-570）', () => {
   })
 })
 
-// 负例留证 2026-12-05：删掉 `styles.ts` 的 `:focus-within [class*='_rowActions']` 规则 ⇒ 本条红。BUG-570
-describe('行内动作的键盘显形（BUG-570）', () => {
-  it('注入的样式表钉住焦点环与 :focus-within 显形（vendor 类名按后缀匹配）', () => {
+// 负例留证 2026-12-05：BUG-570 / 2026-12-07：BUG-614 —— 撤掉 keyboard 模态守卫或漏掉隐藏 _rowResting 时鼠标点击会话行会把快捷动作与时间戳/置顶标叠在一起形成双置顶图标 ⇒ 本条红；按 html[data-input-modality='keyboard'] 门控并隐藏 _rowResting 后绿。
+describe('行内动作的键盘显形（BUG-570 / BUG-614）', () => {
+  it('注入的样式表钉住焦点环与仅键盘模态下的 :focus-within 显形及 _rowResting 隐藏', () => {
     const dispose = installStyles()
     const css = document.head.querySelector('style[data-company-pack="styles"]')?.textContent ?? ''
     expect(css).toContain("[data-company-kbd-tree] [role='treeitem']:focus-visible")
-    expect(css).toContain("[data-company-kbd-tree] [role='treeitem']:focus-within [class*='_rowActions']")
+    expect(css).toContain("html[data-input-modality='keyboard'] [data-company-kbd-tree] [role='treeitem']:focus-within [class*='_rowActions']")
+    expect(css).toContain("html[data-input-modality='keyboard'] [data-company-kbd-tree] [role='treeitem']:focus-within [class*='_rowResting']")
     expect(css).toMatch(/\[class\*='_rowActions'\]\s*\{\s*display:\s*inline-flex/)
+    expect(css).toMatch(/\[class\*='_rowResting'\]\s*\{\s*display:\s*none/)
     dispose()
   })
 })

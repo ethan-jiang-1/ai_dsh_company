@@ -1073,6 +1073,7 @@ span:has(> [data-slot='conversation.hero.brand.mark'] > [data-company-hero-brand
 }
 .wk-cmd-card-actions, .wk-signoff-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
   gap: 8px;
@@ -1173,7 +1174,15 @@ span:has(> [data-slot='conversation.hero.brand.mark'] > [data-company-hero-brand
   display: flex;
   flex-direction: column;
   gap: 14px;
+  height: 100%;
+  min-height: 0;
+  overflow-y: auto;
+  box-sizing: border-box;
   padding: 16px;
+}
+.wk-resource-pane > *,
+.wk-guide-hub > * {
+  flex-shrink: 0;
 }
 .wk-guide-header {
   display: flex;
@@ -1436,10 +1445,10 @@ span:has(> [data-slot='conversation.hero.brand.mark'] > [data-company-hero-brand
   display: flex;
   flex-direction: column;
 }
-/* BUG-545：空白培养会话没有 .viewArea，滚动列里只剩 composer 座；把该列内容压到底部，
-   斜杠与 @ 补全菜单才有向上展开的空间（否则吸顶后 max-height 被夹成 10px）。 */
-.wk-hq-cultivation-chat [data-conversation-scroll] {
-  justify-content: flex-end;
+/* BUG-545 & BUG-613：空白培养会话没有 .viewArea，滚动列里只剩 composer 座；用子座 margin-top: auto
+   压到底部（禁止 justify-content: flex-end，否则多轮消息溢出时顶部历史会掉进 scrollTop < 0 不可滚区）。 */
+.wk-hq-cultivation-chat [data-conversation-scroll] > [data-conversation-region='composer'] {
+  margin-top: auto;
 }
 .wk-hq-role-switcher {
   display: flex;
@@ -1653,6 +1662,10 @@ span:has(> [data-slot='conversation.hero.brand.mark'] > [data-company-hero-brand
   display: flex;
   flex-direction: column;
   gap: 14px;
+  height: 100%;
+  min-height: 0;
+  overflow-y: auto;
+  box-sizing: border-box;
   padding: 14px 16px;
   color: var(--dsw-alias-label-primary);
 }
@@ -2105,16 +2118,19 @@ span:has(> [data-slot='conversation.hero.brand.mark'] > [data-company-hero-brand
   pointer-events: none;
 }
 
-/* BUG-570：侧栏树接入 roving tabindex 后的焦点环。行本身没有 vendor 的 :focus 样式，
-   这里补可见焦点；行内「… / +」按钮只在悬停时 display，行获得焦点时也显形，
-   否则键盘用户无法触达重命名/归档/置顶。 */
+/* BUG-570 & BUG-614：侧栏树接入 roving tabindex 后的焦点环与仅键盘模态下的行动作显形。
+   必须受 html[data-input-modality='keyboard'] 门控并同步隐藏 _rowResting，
+   否则鼠标点击会话行时 _rowActions 与置顶图钉/时间戳重影。 */
 [data-company-kbd-tree] [role='treeitem']:focus-visible {
   outline: 2px solid var(--dsw-alias-brand-primary);
   outline-offset: -2px;
   border-radius: var(--dsw-radius-xs);
 }
-[data-company-kbd-tree] [role='treeitem']:focus-within [class*='_rowActions'] {
+html[data-input-modality='keyboard'] [data-company-kbd-tree] [role='treeitem']:focus-within [class*='_rowActions'] {
   display: inline-flex;
+}
+html[data-input-modality='keyboard'] [data-company-kbd-tree] [role='treeitem']:focus-within [class*='_rowResting'] {
+  display: none;
 }
 
 /* BUG-586：0.2.2 ui-settings-general 已重写为 4-child CSS Grid 并自带 <=767px 响应式导航，退役 0.2.1 遗留的 BUG-571 覆写。 */
@@ -2228,6 +2244,7 @@ span:has(> [data-slot='conversation.hero.brand.mark'] > [data-company-hero-brand
   display: grid;
   gap: 12px;
   min-width: 0;
+  container-type: inline-size;
 }
 .wk-preset-settings-title {
   margin: 0;
@@ -2317,7 +2334,16 @@ span:has(> [data-slot='conversation.hero.brand.mark'] > [data-company-hero-brand
 .wk-preset-settings-action {
   flex: none;
 }
-@media (max-width: 480px) {
+@container (max-width: 420px) {
+  .wk-preset-settings-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .wk-preset-settings-action {
+    align-self: flex-start;
+  }
+}
+@media (max-width: 640px) {
   .wk-preset-settings-row {
     flex-direction: column;
     align-items: stretch;
@@ -3195,6 +3221,7 @@ details[open] > .wk-ops-details-summary::before {
 }
 .wk-hq-rule-verify-form {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
   padding: 6px 8px;
@@ -3202,9 +3229,19 @@ details[open] > .wk-ops-details-summary::before {
   border-radius: var(--dsw-radius-sm);
   background: var(--dsw-alias-bg-base);
 }
-.wk-hq-rule-verify-form > input {
-  flex: 1 1 0;
+.wk-hq-rule-verify-form > :first-child {
+  flex: 1 1 140px;
   min-width: 0;
+}
+[role='dialog'].wk-coaching-modal {
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+[role='dialog'].wk-coaching-modal .wk-coaching-modal-content {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
 }
 .wk-coaching-body {
   display: flex;

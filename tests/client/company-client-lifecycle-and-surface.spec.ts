@@ -80,6 +80,7 @@ const DISABLED_UPSTREAM_UI_PACKAGES = [
   '@deepseek-ai/dsh-client-ui-settings-web-search',
   '@deepseek-ai/dsh-client-ui-settings-session-log',
   '@deepseek-ai/dsh-client-ui-agent-team',
+  '@deepseek-ai/dsh-client-ui-brand-official',
 ] as const
 
 const PRESERVED_UPSTREAM_UI_PACKAGES = [
@@ -93,9 +94,18 @@ interface StoredSlotEntry {
   readonly options: {
     readonly key?: string
     readonly id?: string
+    readonly priority?: number
   }
   readonly inject?: (() => Record<string, unknown>) | undefined
   readonly locale?: string | undefined
+}
+
+interface RealTestSlots extends SlotsLike {
+  register(options: Record<string, unknown>, component: () => null): () => void
+}
+
+function realSlotsOf(root: Context): RealTestSlots {
+  return root.get('slots') as unknown as RealTestSlots
 }
 
 interface SlotsLike {
@@ -243,10 +253,7 @@ describe('company client runtime surface, HMR unload/reload, and scoped dependen
 
     // Use DSH's REAL SlotRegistry so slot.inject() effects track Cordis child fibers identically to production.
     await root.plugin(SlotRegistry)
-    const realSlots = root.get('slots') as unknown as {
-      register(options: Record<string, unknown>, component: () => null): () => void
-      entries(slot: string): ReadonlyArray<StoredSlotEntry>
-    }
+    const realSlots = realSlotsOf(root)
     realSlots.register({
       name: 'root',
       children: {
@@ -637,5 +644,117 @@ describe('company client runtime surface, HMR unload/reload, and scoped dependen
     expect(slots.entries('sidebar.right.tab.guide').filter(e => e.locale === COMPANY_NS)).toHaveLength(0)
     await client.ctx.plugin(companyClient)
     expect(slots.entries('sidebar.right.tab.guide').filter(e => e.locale === COMPANY_NS)).toHaveLength(1)
+  })
+
+  // 负例留证 2026-12-07：BUG-610 —— registerSidebarIdentity 未设 priority:-1 且 cordis.patch.yml 未禁用 ui-brand-official ⇒ 与 priority:0 官方品牌槽同优先级撞车抛错；设置 priority:-1 且禁用后绿。
+  it('BUG-610：registerSidebarIdentity 以 priority:-1 安全压过 priority:0 官方品牌槽且 dispose 恢复两半', async () => {
+    const root = new Context()
+    await root.plugin(SlotRegistry)
+    const realSlots = realSlotsOf(root)
+    const disposeDecl = realSlots.register({
+      name: 'root',
+      children: {
+        'sidebar.brand.mark': { kind: 'single', scope: 'global' },
+        'sidebar.brand.name': { kind: 'single', scope: 'global' },
+        'conversation.hero.brand.mark': { kind: 'single', scope: 'global' },
+        'sidebar.session.row.leading': { kind: 'multi', scope: 'global' },
+      },
+    }, () => null)
+    const OfficialMark = () => null
+    const OfficialName = () => null
+    realSlots.register({ name: 'sidebar.brand.mark', priority: 0 }, OfficialMark)
+    realSlots.register({ name: 'sidebar.brand.name', priority: 0 }, OfficialName)
+
+    const fakeLocale = {
+      register: () => () => {},
+      bind: () => (key: string) => key,
+      setLocale: () => {},
+    }
+    const fakeSessions = {
+      list: {
+        getSnapshot: () => ({ byId: { s1: { id: 's1', retainedBy: { mainView: 1 }, title: 'T1' } } }),
+        subscribe: () => () => {},
+      },
+      binding: () => undefined,
+    }
+    const fakeRemote = {
+      session: { page: async () => ({ ok: true, value: { events: [], cursor: 0 } }) },
+      commands: { execute: async () => ({ ok: true, value: { result: { kind: 'success', text: '' } } }) },
+      workspaceFiles: { read: async () => ({ ok: true, text: '', eof: true }) },
+    }
+    root.provide('locale', fakeLocale)
+    root.provide('sessions', fakeSessions)
+    root.provide('remote', fakeRemote)
+    root.provide('remote.workspaceFiles', fakeRemote.workspaceFiles)
+    root.provide('approval', {})
+    root.provide('commands', {})
+    root.provide('tools', {})
+    root.provide('workspaceRegistry', {})
+
+    try {
+      const fiber = await root.plugin(companyClient)
+      const markEntries = realSlots.entries('sidebar.brand.mark')
+      const nameEntries = realSlots.entries('sidebar.brand.name')
+      expect(markEntries.some(e => e.locale === COMPANY_NS && e.options.priority === -1)).toBe(true)
+      expect(nameEntries.some(e => e.locale === COMPANY_NS && e.options.priority === -1)).toBe(true)
+      await fiber.dispose()
+      expect(realSlots.entries('sidebar.brand.mark')).toHaveLength(1)
+      expect(realSlots.entries('sidebar.brand.name')).toHaveLength(1)
+    } finally {
+      disposeDecl()
+      await root.fiber.dispose()
+    }
+  })
+
+  // 负例留证 2026-12-07：BUG-612 —— registerTitle 仅同步改 document.title 且卸载不清 dataset.wkRole ⇒ DocumentTitle 异步覆写后丢【CEO】、卸载残留 data-wk-role；接入标题守护 observer 与清理后绿。
+  it('BUG-612：上游异步覆写 document.title 时守住【角色】前缀，且卸载清干净 dataset.wkRole 与标题', async () => {
+    const titleEl = document.querySelector('title') ?? document.head.appendChild(document.createElement('title'))
+    document.title = 'Local Build'
+    const root = new Context()
+    await root.plugin(SlotRegistry)
+    const listeners = new Set<() => void>()
+    const snapshot = {
+      byId: { s1: { id: 's1', retainedBy: { mainView: 1 }, title: 'Q4 预算', projectionValues: { agentPreset: 'ceo' } } },
+    }
+    root.provide('locale', {
+      register: () => () => {},
+      bind: (ns: string) => (key: string, params?: Record<string, string>) => {
+        if (ns === COMPANY_NS && key === 'window.roleTitle') return `【${params?.short ?? ''}】${params?.title ?? ''}`
+        if (ns === COMPANY_NS && key === 'role.short.ceo') return 'CEO'
+        return key
+      },
+      setLocale: () => {},
+    })
+    root.provide('sessions', {
+      list: {
+        getSnapshot: () => snapshot,
+        subscribe: (fn: () => void) => { listeners.add(fn); return () => { listeners.delete(fn) } },
+      },
+      binding: () => undefined,
+    })
+    root.provide('remote', {
+      session: { page: async () => ({ ok: true, value: { events: [], cursor: 0 } }) },
+      commands: { execute: async () => ({ ok: true, value: { result: { kind: 'success', text: '' } } }) },
+      workspaceFiles: { read: async () => ({ ok: true, text: '', eof: true }) },
+    })
+
+    try {
+      const fiber = await root.plugin(companyClient)
+      expect(document.title).toBe('【CEO】Q4 预算')
+      expect(document.documentElement.dataset.wkRole).toBe('ceo')
+
+      // Simulate DSH 0.2.2 DocumentTitle useEffect overwriting document.title asynchronously
+      titleEl.textContent = 'Q4 预算 — Local Build'
+      document.title = 'Q4 预算 — Local Build'
+      await Promise.resolve()
+      await new Promise(resolve => setTimeout(resolve, 10))
+      expect(document.title).toBe('【CEO】Q4 预算')
+
+      await fiber.dispose()
+      expect(document.documentElement.dataset.wkRole).toBeUndefined()
+      expect(document.title).toBe('Local Build')
+    } finally {
+      await root.fiber.dispose()
+    }
   })
 })
