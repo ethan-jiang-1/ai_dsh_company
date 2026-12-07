@@ -19,6 +19,9 @@ import {
 } from '../contract/cultivation-actions.ts'
 import { splitSourcePathAndNote } from './CultivationInbox.tsx'
 import type { CultivationBoardState } from './use-cultivation-board.tsx'
+import { cx } from '../contract/cx.ts'
+import primitivesCss from '../contract/primitives.module.css'
+import s from './cultivation.module.css'
 
 /** 验证态 → Tag（V8：未验证 ≠ 已掌握）。 */
 function verificationTag(record: CultivationRecord, copy: CultivationCopyTable): { readonly tone: 'success' | 'warning' | 'outline'; readonly text: string } {
@@ -70,30 +73,30 @@ export function CultivationMine({ inbox, roleLabel = defaultRoleLabel, capList, 
   return (
     <>
       {(inbox.mine.length > 0 || inbox.processedForViewer.length > 0) && (
-        <div className="wk-activity-block" aria-label={readOnlyRole ? CULTIVATION_COPY.mineReadOnlyAria : CULTIVATION_COPY.mineAria}>
+        <div className={cx(primitivesCss['wk-activity-block'])} aria-label={readOnlyRole ? CULTIVATION_COPY.mineReadOnlyAria : CULTIVATION_COPY.mineAria}>
           <strong>{readOnlyRole ? CULTIVATION_COPY.mineReadOnlyTitle : CULTIVATION_COPY.mineTitle}</strong>
-          <div className="wk-meta">{readOnlyRole ? CULTIVATION_COPY.mineReadOnlySub : CULTIVATION_COPY.mineSub}</div>
-          <div role="list" aria-label={CULTIVATION_COPY.mineListAria} className="wk-list wk-cultivation-list">
+          <div className={cx(primitivesCss['wk-meta'])}>{readOnlyRole ? CULTIVATION_COPY.mineReadOnlySub : CULTIVATION_COPY.mineSub}</div>
+          <div role="list" aria-label={CULTIVATION_COPY.mineListAria} className={cx(primitivesCss['wk-list'], s['wk-cultivation-list'])}>
             {processed.map(record => (
-              <div key={record.id} role="listitem" className="wk-row" aria-label={CULTIVATION_COPY.mineRejectedAria(record.id)}>
-                <span className="wk-row-name">
-                  {CULTIVATION_COPY.mineRejectedLine(roleLabel(record.proposerRole), kindNoun(record, CULTIVATION_COPY))}<Tag tone="outline" className="wk-tag-wrap">{record.expectation}</Tag>
-                  <Tag tone="warning" className="wk-tag-wrap">{CULTIVATION_COPY.mineRejectedByTarget}</Tag>
+              <div key={record.id} role="listitem" className={cx(primitivesCss['wk-row'], s['wk-cultivation-row'])} aria-label={CULTIVATION_COPY.mineRejectedAria(record.id)}>
+                <span className={cx(primitivesCss['wk-row-name'], s['wk-cultivation-row-name'])}>
+                  {CULTIVATION_COPY.mineRejectedLine(roleLabel(record.proposerRole), kindNoun(record, CULTIVATION_COPY))}<Tag tone="outline" className={cx(primitivesCss['wk-tag-wrap'])}>{record.expectation}</Tag>
+                  <Tag tone="warning" className={cx(primitivesCss['wk-tag-wrap'])}>{CULTIVATION_COPY.mineRejectedByTarget}</Tag>
                 </span>
-                <span className="wk-row-task">{CULTIVATION_COPY.mineReason(record.reason ?? CULTIVATION_COPY.inboxNoReason)}</span>
-                {record.decidedAt !== undefined && <span className="wk-meta" title={record.decidedAt}>{CULTIVATION_COPY.mineRejectedAt(decidedTime(record.decidedAt, Date.now(), lang))}</span>}
-                {record.contextProblem != null && <span className="wk-meta wk-cultivation-problem">{CULTIVATION_COPY.contextCorrupt}</span>}
+                <span className={cx(primitivesCss['wk-row-task'], s['wk-cultivation-row-task'])}>{CULTIVATION_COPY.mineReason(record.reason ?? CULTIVATION_COPY.inboxNoReason)}</span>
+                {record.decidedAt !== undefined && <span className={cx(primitivesCss['wk-meta'])} title={record.decidedAt}>{CULTIVATION_COPY.mineRejectedAt(decidedTime(record.decidedAt, Date.now(), lang))}</span>}
+                {record.contextProblem != null && <span className={cx(primitivesCss['wk-meta'], s['wk-cultivation-problem'])}>{CULTIVATION_COPY.contextCorrupt}</span>}
 
               </div>
             ))}
             {mine.map(record => (
-              <div key={record.id} role="listitem" className="wk-row" aria-label={readOnlyRole ? CULTIVATION_COPY.mineRowReadOnlyAria(record.id) : CULTIVATION_COPY.mineRowAria(record.id)}>
-                <span className="wk-row-name">
+              <div key={record.id} role="listitem" className={cx(primitivesCss['wk-row'], s['wk-cultivation-row'])} aria-label={readOnlyRole ? CULTIVATION_COPY.mineRowReadOnlyAria(record.id) : CULTIVATION_COPY.mineRowAria(record.id)}>
+                <span className={cx(primitivesCss['wk-row-name'], s['wk-cultivation-row-name'])}>
                   {record.kind === 'suggestion'
                     ? CULTIVATION_COPY.mineSuggestionFor(roleLabel(record.targetRole))
                     : (readOnlyRole ? CULTIVATION_COPY.mineMyCorrectionReadOnly : CULTIVATION_COPY.mineMyCorrection)}
                   {record.status === 'open' && (
-                    <Tag tone="info" className="wk-tag-wrap">
+                    <Tag tone="info" className={cx(primitivesCss['wk-tag-wrap'])}>
                       {isSelfRecord(record)
                         ? (readOnlyRole ? CULTIVATION_COPY.minePendingRole : CULTIVATION_COPY.minePendingMe)
                         : CULTIVATION_COPY.minePendingOther}
@@ -101,19 +104,19 @@ export function CultivationMine({ inbox, roleLabel = defaultRoleLabel, capList, 
                   )}
                   {record.status === 'adopted' && (
                     record.revokedAt !== undefined
-                      ? <Tag tone="warning" className="wk-tag-wrap">{CULTIVATION_COPY.mineRevokedByTarget(record.methodSlug)}</Tag>
-                      : <Tag tone="success" className="wk-tag-wrap">{CULTIVATION_COPY.mineAdoptedByTarget(record.methodSlug)}</Tag>
+                      ? <Tag tone="warning" className={cx(primitivesCss['wk-tag-wrap'])}>{CULTIVATION_COPY.mineRevokedByTarget(record.methodSlug)}</Tag>
+                      : <Tag tone="success" className={cx(primitivesCss['wk-tag-wrap'])}>{CULTIVATION_COPY.mineAdoptedByTarget(record.methodSlug)}</Tag>
                   )}
-                  {record.status === 'rejected' && <Tag tone="warning" className="wk-tag-wrap">{CULTIVATION_COPY.mineRejectedByTarget}</Tag>}
+                  {record.status === 'rejected' && <Tag tone="warning" className={cx(primitivesCss['wk-tag-wrap'])}>{CULTIVATION_COPY.mineRejectedByTarget}</Tag>}
                 </span>
-                <span className="wk-row-task">
+                <span className={cx(primitivesCss['wk-row-task'], s['wk-cultivation-row-task'])}>
                   {record.status === 'rejected'
                     ? CULTIVATION_COPY.mineReason(record.reason ?? CULTIVATION_COPY.inboxNoReason)
                     : record.body === '' && record.contexts?.[0] !== undefined ? record.contexts[0].title : record.title}
                 </span>
-                {record.work !== undefined && record.work !== '' && <span className="wk-meta">{CULTIVATION_COPY.mineWork(record.work)}</span>}
+                {record.work !== undefined && record.work !== '' && <span className={cx(primitivesCss['wk-meta'])}>{CULTIVATION_COPY.mineWork(record.work)}</span>}
                 {record.contexts?.[0] !== undefined && (
-                  <span className="wk-meta">{CULTIVATION_COPY.mineBackground(record.contexts[0].kind === 'session' ? CULTIVATION_COPY.mineContextSession : CULTIVATION_COPY.mineContextDeliverable, record.contexts[0].title)}</span>
+                  <span className={cx(primitivesCss['wk-meta'])}>{CULTIVATION_COPY.mineBackground(record.contexts[0].kind === 'session' ? CULTIVATION_COPY.mineContextSession : CULTIVATION_COPY.mineContextDeliverable, record.contexts[0].title)}</span>
                 )}
               </div>
             ))}
@@ -166,27 +169,27 @@ export function CultivationAdopted({ board, records, recordsProblem = null, role
     : (inbox.adoptedForViewer.find(r => (r.methodSlug ?? r.id) === revokingSlug) ?? null)
   const revokeOutcome = revokingRecord === null ? undefined : outcomeOf(revokingRecord.id)
   return (
-    <div className="wk-activity-block" aria-label={CULTIVATION_COPY.adoptedAria}>
+    <div className={cx(primitivesCss['wk-activity-block'])} aria-label={CULTIVATION_COPY.adoptedAria}>
       <strong>{CULTIVATION_COPY.adoptedTitle}</strong>
       {records === null
         ? (recordsProblem === null
-          ? <div className="wk-meta">{CULTIVATION_COPY.adoptedLoading}</div>
+          ? <div className={cx(primitivesCss['wk-meta'])}>{CULTIVATION_COPY.adoptedLoading}</div>
           : (
-            <div className="wk-meta" role="status">
+            <div className={cx(primitivesCss['wk-meta'])} role="status">
               {CULTIVATION_COPY.adoptedUnread(recordsProblem.path, formatCultivationReadReason(recordsProblem.reason, lang))}
             </div>
           ))
         : inbox.adoptedForViewer.length === 0
-          ? <div className="wk-meta">{readOnlyRole ? CULTIVATION_COPY.adoptedEmptyReadOnly : CULTIVATION_COPY.adoptedEmpty}</div>
+          ? <div className={cx(primitivesCss['wk-meta'])}>{readOnlyRole ? CULTIVATION_COPY.adoptedEmptyReadOnly : CULTIVATION_COPY.adoptedEmpty}</div>
           : (
-            <div role="list" aria-label={CULTIVATION_COPY.adoptedAria} className="wk-list wk-cultivation-list">
+            <div role="list" aria-label={CULTIVATION_COPY.adoptedAria} className={cx(primitivesCss['wk-list'], s['wk-cultivation-list'])}>
               {capList('adopted', inbox.adoptedForViewer).map((record) => {
                 const slug = record.methodSlug ?? record.id
                 const outcome = outcomeOf(record.id)
                 const revoked = record.revokedAt !== undefined
                 return (
-                  <div key={record.id} role="listitem" className="wk-row" aria-label={CULTIVATION_COPY.adoptedRowAria(slug)}>
-                    <span className="wk-row-name">
+                  <div key={record.id} role="listitem" className={cx(primitivesCss['wk-row'], s['wk-cultivation-row'])} aria-label={CULTIVATION_COPY.adoptedRowAria(slug)}>
+                    <span className={cx(primitivesCss['wk-row-name'], s['wk-cultivation-row-name'])}>
                       {slug}
                       {revoked ? <Tag tone="warning">{CULTIVATION_COPY.adoptedRevoked}</Tag> : <Tag tone="info">{CULTIVATION_COPY.adoptedBadge}</Tag>}
                       {!revoked && (() => {
@@ -194,74 +197,74 @@ export function CultivationAdopted({ board, records, recordsProblem = null, role
                         return <Tag tone={v.tone}>{v.text}</Tag>
                       })()}
                     </span>
-                    <span className="wk-row-task">
+                    <span className={cx(primitivesCss['wk-row-task'], s['wk-cultivation-row-task'])}>
                       {record.expectation}
                       {revoked ? CULTIVATION_COPY.adoptedRevokedSuffix : CULTIVATION_COPY.adoptedActiveSuffix}
                     </span>
-                    <span className="wk-meta">
+                    <span className={cx(primitivesCss['wk-meta'])}>
                       {CULTIVATION_COPY.adoptedProvenance(record.proposerKind === 'agent' ? CULTIVATION_COPY.adoptedProposerAgent(roleLabel(record.proposerRole)) : CULTIVATION_COPY.adoptedProposerHuman(roleLabel(record.proposerRole)), roleLabel(record.targetRole))}
                     </span>
-                    {record.work !== undefined && record.work !== '' && <span className="wk-row-task">{CULTIVATION_COPY.adoptedWork(record.work)}</span>}
+                    {record.work !== undefined && record.work !== '' && <span className={cx(primitivesCss['wk-row-task'], s['wk-cultivation-row-task'])}>{CULTIVATION_COPY.adoptedWork(record.work)}</span>}
                     {(() => {
                       const basisContext = record.contexts?.[0]
                       if (basisContext !== undefined) {
-                        return <span className="wk-meta">{CULTIVATION_COPY.adoptedBasisContext(basisContext.title)}</span>
+                        return <span className={cx(primitivesCss['wk-meta'])}>{CULTIVATION_COPY.adoptedBasisContext(basisContext.title)}</span>
                       }
                       return isInSessionSource(record.source)
-                        ? <span className="wk-meta">{CULTIVATION_COPY.adoptedSourceSession}</span>
+                        ? <span className={cx(primitivesCss['wk-meta'])}>{CULTIVATION_COPY.adoptedSourceSession}</span>
                         : record.source !== ''
                           ? (record.source.includes('/') || record.source.includes('\\')
                             ? (() => {
                               const { path, note } = splitSourcePathAndNote(record.source)
                               return (
-                                <span className="wk-meta wk-cultivation-source">
+                                <span className={cx(primitivesCss['wk-meta'], s['wk-cultivation-source'])}>
                                   <span>{CULTIVATION_COPY.adoptedSourcePrefix}</span>
                                   <PathLabel path={path} />
-                                  {note !== null && <span className="wk-cultivation-source-note">{note}</span>}
+                                  {note !== null && <span className={cx(s['wk-cultivation-source-note'])}>{note}</span>}
                                 </span>
                               )
                             })()
-                            : <span className="wk-meta">{CULTIVATION_COPY.adoptedSourceRecorded(record.source)}</span>)
-                          : <span className="wk-meta">{CULTIVATION_COPY.adoptedSourceMissing}</span>
+                            : <span className={cx(primitivesCss['wk-meta'])}>{CULTIVATION_COPY.adoptedSourceRecorded(record.source)}</span>)
+                          : <span className={cx(primitivesCss['wk-meta'])}>{CULTIVATION_COPY.adoptedSourceMissing}</span>
                     })()}
-                    {stampOf(record.id) !== null && <span className="wk-meta">{CULTIVATION_COPY.adoptedRaisedAt(String(stampOf(record.id)))}</span>}
-                    {record.decidedAt !== undefined && <span className="wk-meta" title={record.decidedAt}>{CULTIVATION_COPY.adoptedDecidedAt(decidedTime(record.decidedAt, Date.now(), lang))}</span>}
-                    {record.contextProblem != null && <span className="wk-meta wk-cultivation-problem">{CULTIVATION_COPY.contextCorrupt}</span>}
+                    {stampOf(record.id) !== null && <span className={cx(primitivesCss['wk-meta'])}>{CULTIVATION_COPY.adoptedRaisedAt(String(stampOf(record.id)))}</span>}
+                    {record.decidedAt !== undefined && <span className={cx(primitivesCss['wk-meta'])} title={record.decidedAt}>{CULTIVATION_COPY.adoptedDecidedAt(decidedTime(record.decidedAt, Date.now(), lang))}</span>}
+                    {record.contextProblem != null && <span className={cx(primitivesCss['wk-meta'], s['wk-cultivation-problem'])}>{CULTIVATION_COPY.contextCorrupt}</span>}
                     {record.body !== '' && (() => {
                       const expanded = expandedEvidence[record.id] === true
                       return (
-                        <div className="wk-cultivation-body">
+                        <div className={cx(s['wk-cultivation-body'])}>
                           {expanded || record.body.length <= 360 ? record.body : `${record.body.slice(0, 360)}…`}
                           {record.body.length > 360 && <Button size="sm" onClick={() => { setExpandedEvidence(previous => ({ ...previous, [record.id]: !expanded })) }}>{expanded ? CULTIVATION_COPY.adoptedCollapseEvidence : CULTIVATION_COPY.adoptedExpandEvidence}</Button>}
                         </div>
                       )
                     })()}
-                    {record.bodyTruncated === true && <span className="wk-meta">{CULTIVATION_COPY.adoptedEvidenceTruncated}</span>}
-                    {record.verificationHistoryProblem !== null && record.verificationHistoryProblem !== undefined && <span className="wk-meta wk-cultivation-problem">{CULTIVATION_COPY.verificationHistoryCorrupt}</span>}
-                    {record.verification !== undefined && (record.verificationHistory?.length ?? 0) === 0 && record.verificationHistoryProblem == null && <span className="wk-meta">{CULTIVATION_COPY.adoptedHistoryNotRecorded}</span>}
+                    {record.bodyTruncated === true && <span className={cx(primitivesCss['wk-meta'])}>{CULTIVATION_COPY.adoptedEvidenceTruncated}</span>}
+                    {record.verificationHistoryProblem !== null && record.verificationHistoryProblem !== undefined && <span className={cx(primitivesCss['wk-meta'], s['wk-cultivation-problem'])}>{CULTIVATION_COPY.verificationHistoryCorrupt}</span>}
+                    {record.verification !== undefined && (record.verificationHistory?.length ?? 0) === 0 && record.verificationHistoryProblem == null && <span className={cx(primitivesCss['wk-meta'])}>{CULTIVATION_COPY.adoptedHistoryNotRecorded}</span>}
                     {(record.verificationHistory?.length ?? 0) > 0 && (() => {
                       const history = record.verificationHistory ?? []
                       const expanded = expandedEvidence[`history:${record.id}`] === true
                       const visible = expanded ? history : history.slice(-MAX_VISIBLE_VERIFICATIONS)
                       return (
-                        <div className="wk-cultivation-verification-history" aria-label={CULTIVATION_COPY.adoptedHistoryAria}>
-                          <span className="wk-meta">{CULTIVATION_COPY.adoptedHistoryCount(history.length)}</span>
+                        <div className={cx(s['wk-cultivation-verification-history'])} aria-label={CULTIVATION_COPY.adoptedHistoryAria}>
+                          <span className={cx(primitivesCss['wk-meta'])}>{CULTIVATION_COPY.adoptedHistoryCount(history.length)}</span>
                           {visible.map((entry, index) => (
-                            <div key={`${entry.at}:${index}`} className="wk-cultivation-observation">
-                              <div className="wk-cultivation-observation-head">
+                            <div key={`${entry.at}:${index}`} className={cx(s['wk-cultivation-observation'])}>
+                              <div className={cx(s['wk-cultivation-observation-head'])}>
                                 <Tag tone={entry.outcome === 'pass' ? 'success' : 'warning'}>{entry.outcome === 'pass' ? CULTIVATION_COPY.adoptedPass : CULTIVATION_COPY.adoptedFail}</Tag>
-                                <span className="wk-meta" title={entry.at}>{verificationTime(entry, now, lang)}</span>
+                                <span className={cx(primitivesCss['wk-meta'])} title={entry.at}>{verificationTime(entry, now, lang)}</span>
                               </div>
-                              <div className="wk-cultivation-observation-evidence">{entry.evidence}</div>
+                              <div className={cx(s['wk-cultivation-observation-evidence'])}>{entry.evidence}</div>
                             </div>
                           ))}
                           {!expanded && history.length > MAX_VISIBLE_VERIFICATIONS && (
-                            <div className="wk-cultivation-actions">
+                            <div className={cx(s['wk-cultivation-actions'])}>
                               <Button size="sm" onClick={() => { setExpandedEvidence(previous => ({ ...previous, [`history:${record.id}`]: true })) }}>{CULTIVATION_COPY.adoptedShowAll(history.length)}</Button>
                             </div>
                           )}
                           {expanded && history.length > MAX_VISIBLE_VERIFICATIONS && (
-                            <div className="wk-cultivation-actions">
+                            <div className={cx(s['wk-cultivation-actions'])}>
                               <Button size="sm" onClick={() => { setExpandedEvidence(previous => ({ ...previous, [`history:${record.id}`]: false })) }}>{CULTIVATION_COPY.adoptedShowRecent(MAX_VISIBLE_VERIFICATIONS)}</Button>
                             </div>
                           )}
@@ -269,14 +272,14 @@ export function CultivationAdopted({ board, records, recordsProblem = null, role
                       )
                     })()}
                     {!revoked && actions !== undefined && (
-                      <div className="wk-cultivation-actions">
+                      <div className={cx(s['wk-cultivation-actions'])}>
                         {verifyingId === record.id
                           ? (
-                            <div className="wk-cultivation-verification-form">
-                              <label className="wk-cultivation-field">
-                                <span className="wk-meta">{CULTIVATION_COPY.verificationEvidenceLabel}</span>
+                            <div className={cx('wk-cultivation-verification-form')}>
+                              <label className={cx(s['wk-cultivation-field'])}>
+                                <span className={cx(primitivesCss['wk-meta'])}>{CULTIVATION_COPY.verificationEvidenceLabel}</span>
                                 <textarea
-                                  className="wk-cultivation-body-input"
+                                  className={cx(s['wk-cultivation-body-input'])}
                                   rows={3}
                                   maxLength={VERIFICATION_EVIDENCE_LIMIT}
                                   disabled={pendingIds.has(record.id)}
@@ -293,11 +296,11 @@ export function CultivationAdopted({ board, records, recordsProblem = null, role
                                   }}
                                 />
                               </label>
-                              <span className="wk-meta">{CULTIVATION_COPY.verificationEvidenceHint}</span>
+                              <span className={cx(primitivesCss['wk-meta'])}>{CULTIVATION_COPY.verificationEvidenceHint}</span>
                               {verificationProblem !== null && (
-                                <span className="wk-meta wk-cultivation-problem">{CULTIVATION_COPY.verificationEvidenceRequired}</span>
+                                <span className={cx(primitivesCss['wk-meta'], s['wk-cultivation-problem'])}>{CULTIVATION_COPY.verificationEvidenceRequired}</span>
                               )}
-                              <div className="wk-cultivation-actions">
+                              <div className={cx(s['wk-cultivation-actions'])}>
                                 <Button variant="primary" disabled={pendingIds.has(record.id)} onClick={() => { confirmVerification(record.id) }}>
                                   {verificationOutcome === 'pass' ? CULTIVATION_COPY.verifyPassConfirm : CULTIVATION_COPY.verifyFailConfirm}
                                 </Button>
@@ -325,7 +328,7 @@ export function CultivationAdopted({ board, records, recordsProblem = null, role
                       </div>
                     )}
                     {outcome !== undefined && (
-                      <div className={outcome.ok ? 'wk-meta wk-cultivation-outcome' : 'wk-meta wk-cultivation-problem'}>
+                      <div className={outcome.ok ? cx(primitivesCss['wk-meta'], s['wk-cultivation-outcome']) : cx(primitivesCss['wk-meta'], s['wk-cultivation-problem'])}>
                         {outcome.text}
                       </div>
                     )}
@@ -360,10 +363,10 @@ export function CultivationAdopted({ board, records, recordsProblem = null, role
             </>
           )}
         >
-          <div className="wk-meta wk-cultivation-consequence">{CULTIVATION_COPY.revokeConsequence}</div>
-          <div className="wk-meta">{revokingSlug}</div>
+          <div className={cx(primitivesCss['wk-meta'], s['wk-cultivation-consequence'])}>{CULTIVATION_COPY.revokeConsequence}</div>
+          <div className={cx(primitivesCss['wk-meta'])}>{revokingSlug}</div>
           {revokeOutcome !== undefined && !revokeOutcome.ok && (
-            <div role="alert" className="wk-meta wk-cultivation-problem">{revokeOutcome.text}</div>
+            <div role="alert" className={cx(primitivesCss['wk-meta'], s['wk-cultivation-problem'])}>{revokeOutcome.text}</div>
           )}
         </Modal>
       )}
@@ -385,13 +388,13 @@ export function CultivationJournal({ rows, roleLabel, defaultCollapsed = false }
   const collapsible = defaultCollapsed && !hasUnreachable
   const open = !collapsible || expanded
   return (
-    <div className="wk-activity-block" aria-label={CULTIVATION_COPY.journalAria}>
-      <div className="wk-cultivation-journal-head">
+    <div className={cx(primitivesCss['wk-activity-block'])} aria-label={CULTIVATION_COPY.journalAria}>
+      <div className={cx(s['wk-cultivation-journal-head'])}>
         <strong>{CULTIVATION_COPY.journalTitle}</strong>
         {collapsible ? (
-          <span className="wk-cultivation-journal-controls">
+          <span className={cx(s['wk-cultivation-journal-controls'])}>
             {rows === null
-              ? <span className="wk-meta">{CULTIVATION_COPY.journalLoading}</span>
+              ? <span className={cx(primitivesCss['wk-meta'])}>{CULTIVATION_COPY.journalLoading}</span>
               : pendingTotal > 0
                 ? <Tag tone={hasHighPending ? 'warning' : 'info'}>{CULTIVATION_COPY.journalPending(pendingTotal)}</Tag>
                 : <Tag tone="outline">{CULTIVATION_COPY.journalNone}</Tag>}
@@ -410,14 +413,14 @@ export function CultivationJournal({ rows, roleLabel, defaultCollapsed = false }
       {open ? (
         <>
           {rows === null
-            ? <div className="wk-meta">{CULTIVATION_COPY.journalLoading}</div>
+            ? <div className={cx(primitivesCss['wk-meta'])}>{CULTIVATION_COPY.journalLoading}</div>
             : (
-              <div role="list" aria-label={CULTIVATION_COPY.journalListAria} className="wk-list wk-cultivation-list">
+              <div role="list" aria-label={CULTIVATION_COPY.journalListAria} className={cx(primitivesCss['wk-list'], s['wk-cultivation-list'])}>
                 {rows.map((row) => {
                   const displayRole = roleLabel === undefined ? row.label : roleLabel(row.role)
                   return (
-                    <div key={row.role} role="listitem" className="wk-row" aria-label={CULTIVATION_COPY.journalRowAria(displayRole, row.count)}>
-                      <span className="wk-row-name">
+                    <div key={row.role} role="listitem" className={cx(primitivesCss['wk-row'], s['wk-cultivation-row'])} aria-label={CULTIVATION_COPY.journalRowAria(displayRole, row.count)}>
+                      <span className={cx(primitivesCss['wk-row-name'], s['wk-cultivation-row-name'])}>
                         {displayRole}
                         {row.reach === 'unreachable'
                           ? <Tag tone="warning">{CULTIVATION_COPY.journalUnreachable}</Tag>
@@ -425,7 +428,7 @@ export function CultivationJournal({ rows, roleLabel, defaultCollapsed = false }
                             ? <Tag tone={row.count > 5 ? 'warning' : 'info'}>{CULTIVATION_COPY.journalPending(row.count)}</Tag>
                             : <Tag tone="outline">{CULTIVATION_COPY.journalNone}</Tag>}
                       </span>
-                      <span className="wk-row-task">
+                      <span className={cx(primitivesCss['wk-row-task'], s['wk-cultivation-row-task'])}>
                         {row.reach === 'unreachable'
                           ? '—'
                           : row.entries.length === 0
@@ -438,7 +441,7 @@ export function CultivationJournal({ rows, roleLabel, defaultCollapsed = false }
                 })}
               </div>
             )}
-          <div className="wk-meta">
+          <div className={cx(primitivesCss['wk-meta'])}>
             {CULTIVATION_COPY.journalNote}
           </div>
         </>
@@ -453,19 +456,19 @@ export function CultivationFeedback({
 }: { readonly feedback: readonly FeedbackItem[] | null; readonly reachable: boolean }) {
   const CULTIVATION_COPY = cultivationCopyFor(useCultivationLanguage())
   return (
-    <div className="wk-activity-block" aria-label={CULTIVATION_COPY.feedbackAria}>
+    <div className={cx(primitivesCss['wk-activity-block'])} aria-label={CULTIVATION_COPY.feedbackAria}>
       <strong>{CULTIVATION_COPY.feedbackTitle}</strong>
       {!reachable
-        ? <div className="wk-meta">{CULTIVATION_COPY.feedbackUnreachable}</div>
+        ? <div className={cx(primitivesCss['wk-meta'])}>{CULTIVATION_COPY.feedbackUnreachable}</div>
         : feedback === null
-          ? <div className="wk-meta">{CULTIVATION_COPY.feedbackLoading}</div>
+          ? <div className={cx(primitivesCss['wk-meta'])}>{CULTIVATION_COPY.feedbackLoading}</div>
           : feedback.length === 0
-            ? <div className="wk-meta">{CULTIVATION_COPY.feedbackEmpty}</div>
+            ? <div className={cx(primitivesCss['wk-meta'])}>{CULTIVATION_COPY.feedbackEmpty}</div>
             : (
-              <div role="list" aria-label={CULTIVATION_COPY.feedbackListAria} className="wk-list wk-cultivation-list">
+              <div role="list" aria-label={CULTIVATION_COPY.feedbackListAria} className={cx(primitivesCss['wk-list'], s['wk-cultivation-list'])}>
                 {feedback.map(item => (
-                  <div key={item.messageId} role="listitem" className="wk-row" aria-label={item.rating === 'positive' ? CULTIVATION_COPY.feedbackPositive : CULTIVATION_COPY.feedbackNegative}>
-                    <span className="wk-row-name">
+                  <div key={item.messageId} role="listitem" className={cx(primitivesCss['wk-row'], s['wk-cultivation-row'])} aria-label={item.rating === 'positive' ? CULTIVATION_COPY.feedbackPositive : CULTIVATION_COPY.feedbackNegative}>
+                    <span className={cx(primitivesCss['wk-row-name'], s['wk-cultivation-row-name'])}>
                       {item.rating === 'positive' ? CULTIVATION_COPY.feedbackPositive : CULTIVATION_COPY.feedbackNegative}
                       {item.note !== undefined && item.note !== '' ? `${CULTIVATION_COPY.colonJoin}${item.note}` : ''}
                     </span>

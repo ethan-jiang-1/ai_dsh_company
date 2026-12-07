@@ -24,6 +24,8 @@ import {
 } from '../../lib/presence/session-events.ts'
 import { QUIET_TEAM_TOOL_KEYS, TEAM_TOOL_KEYS } from '../contract/team-tool-keys.ts'
 import { COMPANY_NS } from '../locales.ts'
+import { cx } from '../contract/cx.ts'
+import s from './company-turn-tail.module.css'
 
 export const COMPANY_TURN_SUMMARY_KIND = 'company-turn-summary' as const
 export const COMPANY_TURN_TAIL_ID = 'company-turn-summary' as const
@@ -233,20 +235,20 @@ export function CompanyTurnTailCard({
   if (hasDeliverable) {
     return (
       <div
-        className="wk-turn-tail wk-turn-tail-compact"
+        className={cx(s['wk-turn-tail'], s['wk-turn-tail-compact'])}
         data-company-turn-tail=""
         data-turn-tail-compact="true"
         data-milestone-tone={tone}
       >
-        <div className="wk-turn-tail-compact-copy">
-          <span className="wk-turn-tail-title">{summaryLabel}</span>
-          <div className="wk-turn-tail-meta">
+        <div className={cx(s['wk-turn-tail-compact-copy'])}>
+          <span className={cx(s['wk-turn-tail-title'])}>{summaryLabel}</span>
+          <div className={cx(s['wk-turn-tail-meta'])}>
             {summary.hasSignoff ? <Tag tone="warning">{t('turnTail.signoff')}</Tag> : null}
             {summary.hasDelegation ? <Tag tone="info">{t('turnTail.delegation')}</Tag> : null}
             <Tag tone="success">{t('turnTail.deliverable')}</Tag>
           </div>
         </div>
-        <div className="wk-turn-tail-actions">
+        <div className={cx(s['wk-turn-tail-actions'])}>
           <Button size="sm" variant="ghost" onClick={openOps}>
             {t('turnTail.openOps')}
           </Button>
@@ -259,9 +261,9 @@ export function CompanyTurnTailCard({
   }
 
   return (
-    <div className="wk-turn-tail" data-company-turn-tail="" data-turn-tail-compact="false" data-milestone-tone={tone}>
-      <div className="wk-turn-tail-main">
-        <span className="wk-turn-tail-tile" data-milestone-tone={tone} aria-hidden="true">
+    <div className={cx(s['wk-turn-tail'])} data-company-turn-tail="" data-turn-tail-compact="false" data-milestone-tone={tone}>
+      <div className={cx(s['wk-turn-tail-main'])}>
+        <span className={cx(s['wk-turn-tail-tile'])} data-milestone-tone={tone} aria-hidden="true">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
             {tone === 'signoff' ? (
               <path d="M12 3L4 7v6c0 4.5 3.4 7.7 8 9 4.6-1.3 8-4.5 8-9V7l-8-4Zm-1.2 11.4-2.8-2.8 1.2-1.2 1.6 1.6 3.9-3.9 1.2 1.2-5.1 5.1Z" fill="currentColor" />
@@ -270,17 +272,17 @@ export function CompanyTurnTailCard({
             )}
           </svg>
         </span>
-        <div className="wk-turn-tail-copy">
-          <div className="wk-turn-tail-title">{summaryLabel}</div>
+        <div className={cx(s['wk-turn-tail-copy'])}>
+          <div className={cx(s['wk-turn-tail-title'])}>{summaryLabel}</div>
           {summary.hasSignoff || summary.hasDelegation ? (
-            <div className="wk-turn-tail-meta">
+            <div className={cx(s['wk-turn-tail-meta'])}>
               {summary.hasSignoff ? <Tag tone="warning">{t('turnTail.signoff')}</Tag> : null}
               {summary.hasDelegation ? <Tag tone="info">{t('turnTail.delegation')}</Tag> : null}
             </div>
           ) : null}
         </div>
       </div>
-      <div className="wk-turn-tail-actions">
+      <div className={cx(s['wk-turn-tail-actions'])}>
         <Button size="sm" variant="outline" onClick={openOps}>
           {t('turnTail.openOps')}
         </Button>

@@ -8,15 +8,16 @@
  *   `--dsw-alias-label-primary`。
  */
 import { describe, expect, it } from 'vitest'
-import { installStyles } from '../../../packages/company-pack/src/client/ui/styles.ts'
+import { installGlobalStyles } from '../../../packages/company-pack/src/client/contract/global-style-mount.ts'
+import { readAllClientCss, readClientGlobalCss } from '../../support/client-css-sources.ts'
 
 // 负例留证 2026-12-07：BUG-609 —— styles.ts 20 处可读文本用 --dsw-alias-label-tertiary（3.71:1）且未覆写 compact Markdown 预览正文色时本守卫红；
 // 升级 secondary/primary 后绿。
 describe('公司客户端浅色主题文本对比度守卫（BUG-609）', () => {
   it('BUG-609：公司样式表禁止把 --dsw-alias-label-tertiary（3.71:1）用于可读文本 color，且显式提升成品/卷宗 Markdown 预览正文对比度', () => {
-    const dispose = installStyles()
+    const dispose = installGlobalStyles(readClientGlobalCss())
     try {
-      const css = document.head.querySelector('style[data-company-pack="styles"]')?.textContent ?? ''
+      const css = readAllClientCss()
       expect(css.length).toBeGreaterThan(0)
 
       // 剥离 CSS 注释后扫描所有 text `color:` 声明（保留 stroke/fill 图形连线令牌）

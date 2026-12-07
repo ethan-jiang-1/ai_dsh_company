@@ -28,7 +28,7 @@ Wave 1–3 防线落地后，仓库复盘历史 UI/UX 改动与后续逃逸的 `
    - 新增 [company-ui-journeys.spec.ts](../../../tests/client/company-ui-journeys.spec.ts)，以无头 `clientTest` + `SlotTestRuntime` 运行 J1–J8 八条端到端交互旅程（零 `src/host/` 引用、零 `as never`/`as unknown as`）。
 3. **第三层（真浏览器压力盘、双主题 WCAG AA 与真实缺陷根治）**：
    - 增强 [cdp-driver.mjs](../../../tools/drivers/cdp-driver.mjs)（`typeText`/`clickAt`）、[ui-scene.entry.mjs](../../../checks/lanes/ui-scene.entry.mjs)（仅 `--audit-layout`/`--slash-check` 模式灌入 2 个含超长不可折行 URL 会话与 15 份跨前缀/旧中文元信息压力交付物，`--expected` 保持洁净）及 [cdp-probe.mjs](../../../probes/browser-visual/cdp-probe.mjs)（HQ 4 页签与 Hub 子页签异步等待 `aria-selected="true"` 与面板提交后做 `elementFromPoint` 命中和溢出检查、双主题 `getAnimations().finish()` 过渡落定后测 WCAG AA、390px 设置菜单经 `AccountMenu` 入口打开、1024px DockKit 条、`ArrowDown` 焦点推进、新会话 `typeText` 焦点回归与 vendor DOM 钩子心跳）；
-   - 修复巡检暴露的真实 Light 主题对比度缺陷：在 [styles.ts](../../../packages/company-pack/src/client/ui/styles.ts) 将 `.wk-delegation-flow-depth` 由 `--dsw-alias-label-tertiary` 调整为 `--dsw-alias-label-secondary`；上游 `Tag[data-tone]` 原生样式保持零覆写，其对比度观测拆入 `upstreamTagTelemetry`。
+   - 修复巡检暴露的真实 Light 主题对比度缺陷：在 [DelegationFlowPanel.module.css](../../../packages/company-pack/src/client/tabs/DelegationFlowPanel.module.css)（原 `ui/styles.ts`）将 `.wk-delegation-flow-depth` 由 `--dsw-alias-label-tertiary` 调整为 `--dsw-alias-label-secondary`；上游 `Tag[data-tone]` 原生样式保持零覆写，其对比度观测拆入 `upstreamTagTelemetry`。
 4. **第四层（6 轴 UI 完成定义与独立盲审收口）**：
    - 将 [company-ui-change-definition](../../../.agents/skills/company-ui-change-definition/SKILL.md) 升级为状态/几何/隔离/交互/架构缝/vendor 边界 6 轴完成定义，并在 [dev-loop.md](../../../docs/guides/dev-loop.md) 落地垂直小切片尺寸约束；
    - 按 `policy §P5` 执行独立只读子代理盲审（首轮发现 `cdp-probe.mjs` 3 处同步/空置放水与 1 处 Hero 返回静默跳过），全部改成 fail-closed 异步等待并经独立复审 `PASS`（零遗留阻塞项）后才归档研究目录。

@@ -1,0 +1,8 @@
+/* ── Wave S1 原生扩展槽样式（web-styling：0.5px 边框，字重 <= 500，纯 --dsw-alias-*） ── */
+.wk-motion-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  white-space: nowrap;
+}

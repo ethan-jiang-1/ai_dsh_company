@@ -37,6 +37,11 @@ import { isFloatingPaneInfo } from '../contract/PanelFrame.tsx'
 import { boardRoleLabel } from './company-tabs.tsx'
 import type { LiveDraftEntry, OpsHubTabProps } from './hub-types.ts'
 import type { HubSubViewState } from '../contract/hub-subview-store.ts'
+import { cx } from '../contract/cx.ts'
+import roleBadgeCss from '../contract/RoleBadge.module.css'
+import primitivesCss from '../contract/primitives.module.css'
+import s from './live-matter-desk.module.css'
+import tabsCss from './tabs.module.css'
 
 export type { LiveDraftEntry }
 
@@ -421,7 +426,7 @@ const LiveElapsedClock = memo(function LiveElapsedClock({
   const elapsedLabel = formatElapsedTimer(activeSince, nowMs)
   if (elapsedLabel === null) return null
   return (
-    <span className="wk-ops-elapsed" data-ops-elapsed="">
+    <span className={cx(s['wk-ops-elapsed'])} data-ops-elapsed="">
       {t('ops.elapsed', { elapsed: elapsedLabel })}
     </span>
   )
@@ -581,15 +586,15 @@ export function LiveMatterDesk(props: OpsHubTabProps & { readonly t: CompanyT })
 
   return (
     <div
-      className="wk-hub-pane wk-ops-desk"
+      className={cx(tabsCss['wk-hub-pane'], 'wk-ops-desk')}
       data-company-hub="ops"
       data-ops-layout="single-axis"
       data-company-tab-title={t('tabs.ops.label')}
     >
-      <div className="wk-ops-head" data-ops-section="status">
-        <div className="wk-ops-head-copy">
-          <div className="wk-ops-title">{t('ops.liveDeskTitle')}</div>
-          <div className="wk-ops-status-line">
+      <div className={cx(s['wk-ops-head'])} data-ops-section="status">
+        <div className={cx(s['wk-ops-head-copy'])}>
+          <div className={cx(s['wk-ops-title'])}>{t('ops.liveDeskTitle')}</div>
+          <div className={cx(s['wk-ops-status-line'])}>
             <StateDot state={activeCount > 0 ? 'ongoing' : 'idle'} />
             <span>{statusHeadline}</span>
             {activeCount > 0 ? <LiveElapsedClock activeSince={activeSince} t={t} /> : null}
@@ -602,31 +607,31 @@ export function LiveMatterDesk(props: OpsHubTabProps & { readonly t: CompanyT })
         ) : null}
       </div>
 
-      <div className="wk-hub-body wk-ops-body">
-        {data.error !== null ? <div className="wk-error">{data.error}</div> : null}
+      <div className={cx(tabsCss['wk-hub-body'], s['wk-ops-body'])}>
+        {data.error !== null ? <div className={cx(primitivesCss['wk-error'])}>{data.error}</div> : null}
         {data.streamError !== null ? <StreamErrorNotice message={data.streamError} t={t} /> : null}
 
-        <section ref={blockersSectionRef} className="wk-ops-section" data-ops-section="blockers">
-          <h3 className="wk-ops-section-title">{t('ops.sectionBlockers')}</h3>
+        <section ref={blockersSectionRef} className={cx(s['wk-ops-section'])} data-ops-section="blockers">
+          <h3 className={cx(s['wk-ops-section-title'])}>{t('ops.sectionBlockers')}</h3>
           {pendingSources.length > 0 ? (
-            <div className="wk-recovery-card" data-pending-sources-recovery="">
-              <div className="wk-recovery-head">
+            <div className={cx(primitivesCss['wk-recovery-card'])} data-pending-sources-recovery="">
+              <div className={cx(primitivesCss['wk-recovery-head'])}>
                 <Tag tone="warning">{t('recovery.pendingSourcesTag')}</Tag>
-                <span className="wk-recovery-title">{t('recovery.pendingSourcesTitle')}</span>
+                <span className={cx(primitivesCss['wk-recovery-title'])}>{t('recovery.pendingSourcesTitle')}</span>
               </div>
-              <p className="wk-recovery-desc">{t('recovery.pendingSourcesDesc')}</p>
-              <ul className="wk-recovery-list">
+              <p className={cx(primitivesCss['wk-recovery-desc'])}>{t('recovery.pendingSourcesDesc')}</p>
+              <ul className={cx(primitivesCss['wk-recovery-list'])}>
                 {pendingSources.map(item => (
-                  <li key={`${item.id}:${item.title}`} className="wk-recovery-item">
+                  <li key={`${item.id}:${item.title}`} className={cx(primitivesCss['wk-recovery-item'])}>
                     <span>{item.title}</span>
                     {item.assumption !== undefined ? (
-                      <span className="wk-meta">{t('recovery.pendingSourcesImpact', { impact: item.assumption })}</span>
+                      <span className={cx(primitivesCss['wk-meta'])}>{t('recovery.pendingSourcesImpact', { impact: item.assumption })}</span>
                     ) : null}
                   </li>
                 ))}
               </ul>
               {prefillMainComposer !== undefined ? (
-                <div className="wk-recovery-actions">
+                <div className={cx(primitivesCss['wk-recovery-actions'])}>
                   <Button
                     size="sm"
                     variant="primary"
@@ -664,36 +669,36 @@ export function LiveMatterDesk(props: OpsHubTabProps & { readonly t: CompanyT })
           />
         </section>
 
-        <section ref={seatsSectionRef} className="wk-ops-section" data-ops-section="seats">
-          <h3 className="wk-ops-section-title">{t('ops.sectionSeats')}</h3>
+        <section ref={seatsSectionRef} className={cx(s['wk-ops-section'])} data-ops-section="seats">
+          <h3 className={cx(s['wk-ops-section-title'])}>{t('ops.sectionSeats')}</h3>
           {seats.length === 0 ? (
             <StateNote text={t('ops.seatsEmpty')} />
           ) : (
-            <div role="list" aria-label={t('ops.sectionSeats')} className="wk-ops-seat-list">
+            <div role="list" aria-label={t('ops.sectionSeats')} className={cx(s['wk-ops-seat-list'])}>
               {seats.map((seat) => {
                 const isContinuable = seat.mode === 'continuable'
                 return (
                   <div
                     key={seat.id}
                     role="listitem"
-                    className="wk-ops-seat-row"
+                    className={cx(s['wk-ops-seat-row'])}
                     data-ops-seat={seat.roleId ?? seat.id}
                     data-seat-mode={seat.mode}
                     data-seat-status={seat.status}
                   >
-                    <div className="wk-ops-seat-main">
-                      <span className="wk-ops-seat-identity">
+                    <div className={cx(s['wk-ops-seat-main'])}>
+                      <span className={cx(s['wk-ops-seat-identity'])}>
                         {seat.roleId !== null ? (
-                          <span className="wk-role-badge wk-role-badge-xs" data-wk-role={seat.roleId} aria-hidden="true">
+                          <span className={cx(roleBadgeCss['wk-role-badge'], roleBadgeCss['wk-role-badge-xs'])} data-wk-role={seat.roleId} aria-hidden="true">
                             {ROLE_MARK[seat.roleId]}
                           </span>
                         ) : null}
                         <StateDot state={seatDot(seat.status)} />
-                        <span className="wk-ops-seat-name">{seat.displayName}</span>
+                        <span className={cx(s['wk-ops-seat-name'])}>{seat.displayName}</span>
                         <Tag tone={seatTone(seat.status)}>
                           {t(`ops.seatStatus.${seat.status}`)}
                         </Tag>
-                        <span className="wk-ops-seat-mode">
+                        <span className={cx(s['wk-ops-seat-mode'])}>
                           {isContinuable
                             ? t('ops.seatMode.continuable')
                             : seat.mode === 'one-shot'
@@ -702,10 +707,10 @@ export function LiveMatterDesk(props: OpsHubTabProps & { readonly t: CompanyT })
                         </span>
                       </span>
                       {seat.task !== null ? (
-                        <div className="wk-ops-seat-task" title={seat.task}>{seat.task}</div>
+                        <div className={cx(s['wk-ops-seat-task'])} title={seat.task}>{seat.task}</div>
                       ) : null}
                     </div>
-                    <div className="wk-ops-seat-actions">
+                    <div className={cx(s['wk-ops-seat-actions'])}>
                       {seat.childSessionId !== null && openMemberAside !== undefined ? (() => {
                         const childSessionId = seat.childSessionId
                         return (
@@ -762,11 +767,11 @@ export function LiveMatterDesk(props: OpsHubTabProps & { readonly t: CompanyT })
           )}
         </section>
 
-        <section className="wk-ops-section" data-ops-section="drafts">
-          <div className="wk-ops-section-head">
-            <h3 className="wk-ops-section-title">{t('ops.sectionDrafts')}</h3>
+        <section className={cx(s['wk-ops-section'])} data-ops-section="drafts">
+          <div className={cx(s['wk-ops-section-head'])}>
+            <h3 className={cx(s['wk-ops-section-title'])}>{t('ops.sectionDrafts')}</h3>
             {drafts.length > 0 ? (
-              <span className="wk-meta">
+              <span className={cx(primitivesCss['wk-meta'])}>
                 {drafts.length === 1 ? t('ops.draftsCountOne') : t('ops.draftsCount', { count: drafts.length })}
               </span>
             ) : null}
@@ -774,17 +779,17 @@ export function LiveMatterDesk(props: OpsHubTabProps & { readonly t: CompanyT })
           {drafts.length === 0 ? (
             <StateNote text={t('ops.draftsEmpty')} />
           ) : (
-            <div className="wk-ops-draft-list" role="list" aria-label={t('ops.sectionDrafts')}>
+            <div className={cx(s['wk-ops-draft-list'])} role="list" aria-label={t('ops.sectionDrafts')}>
               {drafts.map(draft => (
-                <div key={draft.path} role="listitem" className="wk-ops-draft-item">
+                <div key={draft.path} role="listitem" className={cx(s['wk-ops-draft-item'])}>
                   <button
                     type="button"
-                    className="wk-ops-draft-row"
+                    className={cx(s['wk-ops-draft-row'])}
                     data-ops-draft={draft.path}
                     onClick={() => { openDraft?.(props.sessionId, draft.path) }}
                   >
-                    <span className="wk-ops-draft-name">{draft.fileName}</span>
-                    <span className="wk-ops-draft-slug">{draft.slug}</span>
+                    <span className={cx(s['wk-ops-draft-name'])}>{draft.fileName}</span>
+                    <span className={cx(s['wk-ops-draft-slug'])}>{draft.slug}</span>
                   </button>
                 </div>
               ))}
@@ -794,18 +799,18 @@ export function LiveMatterDesk(props: OpsHubTabProps & { readonly t: CompanyT })
 
         <details
           ref={detailsSectionRef}
-          className="wk-ops-details"
+          className={cx(primitivesCss['wk-ops-details'])}
           data-ops-details="tasks-dag"
           open={detailsOpen}
           onToggle={(event) => { setDetailsOpen(event.currentTarget.open) }}
         >
-          <summary className="wk-ops-details-summary">{t('ops.detailsSummary')}</summary>
+          <summary className={cx(primitivesCss['wk-ops-details-summary'])}>{t('ops.detailsSummary')}</summary>
           {detailsOpen ? (
-            <div className="wk-ops-details-body">
+            <div className={cx(s['wk-ops-details-body'])}>
               <BoardPanel columns={data.columns} roleLabel={boardRoleLabel(t)} t={t} />
-              <div className="wk-ops-dag-block">
-                <div className="wk-ops-section-head">
-                  <span className="wk-meta">{t('tabs.dag.label')}</span>
+              <div className={cx(s['wk-ops-dag-block'])}>
+                <div className={cx(s['wk-ops-section-head'])}>
+                  <span className={cx(primitivesCss['wk-meta'])}>{t('tabs.dag.label')}</span>
                   <Button
                     size="sm"
                     variant="ghost"
@@ -828,15 +833,15 @@ export function LiveMatterDesk(props: OpsHubTabProps & { readonly t: CompanyT })
                   t={t}
                 />
               </div>
-              <div className="wk-activity-block">
+              <div className={cx(primitivesCss['wk-activity-block'])}>
                 <strong>{t('presence.activity')}</strong>
                 {data.activityCapped > 0 ? (
-                  <div className="wk-meta">{t('presence.activityCapped', { count: data.activityCapped, limit: MAX_ACTIVITY })}</div>
+                  <div className={cx(primitivesCss['wk-meta'])}>{t('presence.activityCapped', { count: data.activityCapped, limit: MAX_ACTIVITY })}</div>
                 ) : null}
                 {data.activity.length === 0 ? (
                   <StateNote text={t('presence.emptyActivity')} />
                 ) : (
-                  <ul className="wk-activity">
+                  <ul className={cx(primitivesCss['wk-activity'])}>
                     {data.activity.map((entry, idx) => (
                       <li key={`${String(entry.time)}-${entry.kind}-${String(idx)}`}>{activityText(entry, t)}</li>
                     ))}

@@ -29,6 +29,7 @@ import { buildDeliverablesCatalog } from '../../../tools/lib/company/deliverable
 import { assertEnglishUiClean } from '../../support/i18n-assertions.ts'
 import { asSessionId } from '../../support/dsh-contract-fixtures.ts'
 import { translateWithLocaleRuntime as translateWith } from '../../support/company-slot-runtime.ts'
+import tabsCss from '../../../packages/company-pack/src/client/tabs/tabs.module.css'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -704,7 +705,7 @@ describe('Deliverables 目录解析、筛选、地址与契约（含 BUG-298 / B
     }))!
 
     const host = await mount(createElement(DeliverablesView, { catalog: catA, sessionId: 'sA' as never, openFinal: () => {}, t: tZh }))
-    const archiveChip = [...host.querySelectorAll('.wk-catalog-filters button')].find(b => b.textContent?.includes(zh['deliverables.filter.archive'])) as HTMLButtonElement | undefined
+    const archiveChip = [...host.querySelectorAll(`.${tabsCss['wk-catalog-filters']} button`)].find(b => b.textContent?.includes(zh['deliverables.filter.archive'])) as HTMLButtonElement | undefined
     expect(archiveChip).toBeDefined()
     await act(async () => { archiveChip!.click() })
     expect(host.textContent).not.toContain('live-a')
@@ -715,7 +716,7 @@ describe('Deliverables 目录解析、筛选、地址与契约（含 BUG-298 / B
 
     // 2. 在 archive 选中时切换新会话 sB（sB 有两种条目）→ sessionId 切换重置为全部，live-b2 可见
     await act(async () => { mounted?.render(createElement(DeliverablesView, { catalog: catA, sessionId: 'sA' as never, openFinal: () => {}, t: tZh })) })
-    const archiveChipAgain = [...host.querySelectorAll('.wk-catalog-filters button')].find(b => b.textContent?.includes(zh['deliverables.filter.archive'])) as HTMLButtonElement
+    const archiveChipAgain = [...host.querySelectorAll(`.${tabsCss['wk-catalog-filters']} button`)].find(b => b.textContent?.includes(zh['deliverables.filter.archive'])) as HTMLButtonElement
     await act(async () => { archiveChipAgain.click() })
     expect(host.textContent).not.toContain('live-a')
     await act(async () => { mounted?.render(createElement(DeliverablesView, { catalog: catBWithBoth, sessionId: 'sB' as never, openFinal: () => {}, t: tZh })) })

@@ -24,6 +24,8 @@ import type { COMPANY_NS } from '../locales.ts'
 import { formatElapsedTimer, reconcilePulseDelegations } from '../contract/huddle-helpers.ts'
 import { syncConversationPaneRole } from '../contract/pane-role.ts'
 import { useIsEmbeddedWorkshop } from '../contract/workshop-sessions.ts'
+import { cx } from '../contract/cx.ts'
+import s from './huddle-ribbon.module.css'
 
 export { formatElapsedTimer, reconcilePulseDelegations }
 
@@ -206,12 +208,12 @@ export function HuddleRibbon({
       : t('huddle.blocked')
 
   return (
-    <div className="wk-huddle-ribbon" data-company-huddle-ribbon="" role="status" aria-live="polite">
-      <span className="wk-huddle-main">
+    <div className={cx(s['wk-huddle-ribbon'])} data-company-huddle-ribbon="" role="status" aria-live="polite">
+      <span className={cx(s['wk-huddle-main'])}>
         <StateDot state={activeCount > 0 ? 'ongoing' : 'warning'} />
-        <span className="wk-huddle-label">{primaryText}</span>
+        <span className={cx(s['wk-huddle-label'])}>{primaryText}</span>
         {elapsed !== null ? (
-          <span className="wk-huddle-elapsed" data-huddle-elapsed="">{elapsed}</span>
+          <span className={cx(s['wk-huddle-elapsed'])} data-huddle-elapsed="">{elapsed}</span>
         ) : null}
         {pendingCount > 0 ? (
           <Tag tone="warning">{t('huddle.pendingAlert', { count: pendingCount })}</Tag>

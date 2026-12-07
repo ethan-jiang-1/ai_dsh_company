@@ -15,6 +15,8 @@ import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 import { COMPANY_NS, type CompanyT } from '../locales.ts'
 import { isEmbeddedWorkshopSession, subscribeEmbeddedWorkshopSessions } from '../contract/workshop-sessions.ts'
 import { registerCompanySlot, withCompanySessionGuard } from '../contract/company-slot-register.ts'
+import { cx } from '../contract/cx.ts'
+import s from './CommandScopeHint.module.css'
 
 /** 会话列表的快照面（与 RoleBadge 同款：`sessions.list` 的 subscribe/getSnapshot）。 */
 export interface SessionListFace {
@@ -63,7 +65,7 @@ export function CommandScopeHint(props: CommandScopeHintProps): ReactNode {
   }, [sessionId])
   if (embedded || !blank || !draft.trimStart().startsWith('/')) return null
   return (
-    <span className="wk-command-scope-hint" role="status" title={props.t('command.scopeHint.tooltip')}>
+    <span className={cx(s['wk-command-scope-hint'])} role="status" title={props.t('command.scopeHint.tooltip')}>
       {props.t('command.scopeHint')}
     </span>
   )

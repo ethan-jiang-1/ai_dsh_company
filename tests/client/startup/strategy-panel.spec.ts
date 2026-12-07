@@ -15,7 +15,9 @@ import { createRoot, type Root } from 'react-dom/client'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { StrategyButton } from '../../../packages/company-pack/src/client/startup/StrategyButton.tsx'
+import strategyButtonCss from '../../../packages/company-pack/src/client/startup/StrategyButton.module.css'
 import { formatCheckedAt, formatStartupOptionLabel, StrategyPanel } from '../../../packages/company-pack/src/client/startup/StrategyPanel.tsx'
+import strategyPanelCss from '../../../packages/company-pack/src/client/startup/StrategyPanel.module.css'
 import { createStartupStore, type StartupStore } from '../../../packages/company-pack/src/client/contract/startup-store.ts'
 import { registerEmbeddedWorkshopSession } from '../../../packages/company-pack/src/client/contract/workshop-sessions.ts'
 import { en, zh, type CompanyKey, type CompanyT } from '../../../packages/company-pack/src/client/locales.ts'
@@ -311,7 +313,7 @@ describe('策略 wiki 输入：受控、切会话清理与并发护栏（BUG-301
     })
     await act(async () => { input.dispatchEvent(new FocusEvent('focusout', { bubbles: true })) })
     expect(store.get().settings.wiki).toBeNull()
-    await act(async () => { (host.querySelector('.wk-strategy-reset') as HTMLButtonElement).click() })
+    await act(async () => { (host.querySelector(`.${strategyPanelCss['wk-strategy-reset']}`) as HTMLButtonElement).click() })
     await act(async () => { await Promise.resolve() })
     expect(wikiInput(host).value).toBe('')
   })
@@ -762,7 +764,7 @@ describe('StrategyButton', () => {
       }))
     })
     expect(load).toHaveBeenCalledOnce()
-    expect(host.querySelector('button.wk-strategy-button')).not.toBeNull()
+    expect(host.querySelector(`button.${strategyButtonCss['wk-strategy-button']}`)).not.toBeNull()
   })
 
   // 负例留证 2026-12-07：BUG-628 —— STARTUP_OPTION_LABELS 漏掉默认交付模式 productized ⇒ 策略下拉、胶囊与 Tooltip 直接裸露英文机器词红；补齐双语人话映射后绿。BUG-628
@@ -816,7 +818,7 @@ describe('StrategyButton', () => {
         t: tZh,
       }))
     })
-    expect(host.querySelector('button.wk-strategy-button')).toBeNull()
+    expect(host.querySelector(`button.${strategyButtonCss['wk-strategy-button']}`)).toBeNull()
   })
 
   it('BUG-628：全量 content/product-types、delivery-modes 与隐式 productized 在 zh/en 下均有非裸枚举本地化文案', () => {

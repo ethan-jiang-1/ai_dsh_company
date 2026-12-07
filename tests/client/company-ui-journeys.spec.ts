@@ -20,6 +20,9 @@ import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import * as companyClient from '../../packages/company-pack/src/client/index.ts'
+import primitivesCss from '../../packages/company-pack/src/client/contract/primitives.module.css'
+import cultivationCss from '../../packages/company-pack/src/client/cultivation/cultivation.module.css'
+import strategyPanelCss from '../../packages/company-pack/src/client/startup/StrategyPanel.module.css'
 import { COMPANY_NS, en as companyEn, zh as companyZh } from '../../packages/company-pack/src/client/locales.ts'
 import { S1_CLIENT_SURFACE_IDS } from '../../packages/company-pack/src/client/ux/register-s1-ux.ts'
 import { COMPANY_HQ_PANEL_ID } from '../../packages/company-pack/src/client/ux/company-hq.tsx'
@@ -523,7 +526,7 @@ describe('Company Web UI 8 Golden Interactive Journeys (zero-cast whole-client &
     await flushMicrotasks()
     expect(stratView.container.textContent ?? '').toContain('invalid wiki')
 
-    const resetBtn = stratView.container.querySelector<HTMLButtonElement>('.wk-strategy-reset')
+    const resetBtn = stratView.container.querySelector<HTMLButtonElement>(`.${strategyPanelCss['wk-strategy-reset']}`)
     expect(resetBtn).not.toBeNull()
     await act(async () => { resetBtn!.click() })
     await flushMicrotasks()
@@ -561,14 +564,14 @@ describe('Company Web UI 8 Golden Interactive Journeys (zero-cast whole-client &
     }))
     await flushMicrotasks()
 
-    const openBtn = composeHost.querySelector<HTMLButtonElement>('.wk-cultivation-main-entry button')
+    const openBtn = composeHost.querySelector<HTMLButtonElement>(`.${cultivationCss['wk-cultivation-main-entry']} button`)
     expect(openBtn).not.toBeNull()
     await act(async () => { openBtn!.dispatchEvent(new MouseEvent('click', { bubbles: true })) })
     await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 0) }) })
     await flushMicrotasks(12)
-    expect(composeHost.querySelector('.wk-cultivation-context-card'), 'auto session context must finish loading before submit').not.toBeNull()
+    expect(composeHost.querySelector(`.${cultivationCss['wk-cultivation-context-card']}`), 'auto session context must finish loading before submit').not.toBeNull()
 
-    const expectedInput = composeHost.querySelector<HTMLInputElement>('.wk-cultivation-compose-form input')
+    const expectedInput = composeHost.querySelector<HTMLInputElement>(`.${cultivationCss['wk-cultivation-compose-form']} input`)
     expect(expectedInput).not.toBeNull()
     await setControlValue(expectedInput!, 'Keep Turn 1 in context payload')
 
@@ -581,7 +584,7 @@ describe('Company Web UI 8 Golden Interactive Journeys (zero-cast whole-client &
     await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 0) }) })
     await flushMicrotasks(8)
 
-    expect(sentLines, `problem=${composeHost.querySelector('.wk-cultivation-problem')?.textContent ?? ''}`).toHaveLength(1)
+    expect(sentLines, `problem=${composeHost.querySelector(`.${cultivationCss['wk-cultivation-problem']}`)?.textContent ?? ''}`).toHaveLength(1)
     const tokenMatch = /--context=(\S+)/.exec(sentLines[0]!)
     expect(tokenMatch).not.toBeNull()
     const decoded = decodeContextToken(tokenMatch![1]!)
@@ -774,7 +777,7 @@ describe('Company Web UI 8 Golden Interactive Journeys (zero-cast whole-client &
     const view = renderer.rt.renderSlot('sidebar.right.pane.tab', {}, { entryKey: 'dsh-company-pack/motion-dossier', session: sessRef })
     await renderer.rt.flush()
 
-    const errText = view.container.querySelector('.wk-error')?.textContent ?? ''
+    const errText = view.container.querySelector(`.${primitivesCss['wk-error']}`)?.textContent ?? ''
     expect(errText.length).toBeGreaterThan(0)
     assertEnglishUiClean(errText, 'J8 EN MotionDossierTab missing resource error')
   })

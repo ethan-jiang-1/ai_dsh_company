@@ -23,6 +23,10 @@ import type { COMPANY_NS, CompanyKey, CompanyT } from '../locales.ts'
 import { roleText } from '../roles.ts'
 import { isRecord, isUnknownArray } from '../../lib/shared/guards.ts'
 import { ROLE_MARK } from '../contract/RoleBadge.tsx'
+import { cx } from '../contract/cx.ts'
+import primitivesCss from '../contract/primitives.module.css'
+import s from './board-decision-card.module.css'
+import uxSharedCss from './ux-shared.module.css'
 
 export const BOARD_DECISION_COMPOSER_ID = 'company-board-decision' as const
 
@@ -512,25 +516,25 @@ function BoardDecisionCardBody({ matched, t }: BoardDecisionComposerProps): Reac
   if (minimized) {
     return (
       <div
-        className="wk-decision-desk wk-decision-desk-minimized"
+        className={cx(uxSharedCss['wk-decision-desk'], uxSharedCss['wk-decision-desk-minimized'])}
         role="group"
         aria-label={titleText}
         data-company-board-decision=""
         data-board-decision-minimized="true"
         data-question-key={matched.key}
       >
-        <div className="wk-decision-mini-main">
+        <div className={cx(uxSharedCss['wk-decision-mini-main'])}>
           <Tag tone={isReadOnly ? 'neutral' : 'warning'}>
             {isReadOnly ? t('boardDecision.reviewTag') : t('boardDecision.pendingTag')}
           </Tag>
-          <span className="wk-decision-mini-title">{titleText}</span>
+          <span className={cx(s['wk-decision-mini-title'])}>{titleText}</span>
           {selectedSummary !== '' ? (
-            <span className="wk-decision-mini-draft" data-board-decision-mini-draft="">
+            <span className={cx(uxSharedCss['wk-decision-mini-draft'])} data-board-decision-mini-draft="">
               {selectedSummary}
             </span>
           ) : null}
         </div>
-        <div className="wk-decision-head-actions">
+        <div className={cx(s['wk-decision-head-actions'])}>
           <Button
             size="sm"
             variant="outline"
@@ -551,7 +555,7 @@ function BoardDecisionCardBody({ matched, t }: BoardDecisionComposerProps): Reac
   return (
     <div
       ref={cardRef}
-      className="wk-decision-desk"
+      className={cx(uxSharedCss['wk-decision-desk'])}
       role="group"
       aria-label={titleText}
       aria-busy={submitting ? 'true' : 'false'}
@@ -561,9 +565,9 @@ function BoardDecisionCardBody({ matched, t }: BoardDecisionComposerProps): Reac
       onFocusCapture={handleFocusCapture}
       onBlurCapture={handleBlurCapture}
     >
-      <div className="wk-decision-head">
-        <div className="wk-decision-head-left">
-          <span className="wk-decision-title">{titleText}</span>
+      <div className={cx(s['wk-decision-head'])}>
+        <div className={cx(uxSharedCss['wk-decision-head-left'])}>
+          <span className={cx(s['wk-decision-title'])}>{titleText}</span>
           <Tag tone={isReadOnly ? 'neutral' : 'warning'}>
             {isReadOnly ? t('boardDecision.reviewTag') : t('boardDecision.pendingTag')}
           </Tag>
@@ -574,10 +578,10 @@ function BoardDecisionCardBody({ matched, t }: BoardDecisionComposerProps): Reac
           ) : liveSnap?.waitState === 'focused' ? (
             <Tag tone="neutral">{t('boardDecision.pausedTag')}</Tag>
           ) : countdownActive && countdownSec !== undefined ? (
-            <span className="wk-meta wk-tabular" data-board-decision-countdown="">{`${String(countdownSec)}s`}</span>
+            <span className={cx(primitivesCss['wk-meta'], uxSharedCss['wk-tabular'])} data-board-decision-countdown="">{`${String(countdownSec)}s`}</span>
           ) : null}
         </div>
-        <div className="wk-decision-head-actions">
+        <div className={cx(s['wk-decision-head-actions'])}>
           {canTakeTime ? (
             <Button
               size="sm"
@@ -602,15 +606,15 @@ function BoardDecisionCardBody({ matched, t }: BoardDecisionComposerProps): Reac
         </div>
       </div>
 
-      <div className="wk-decision-body">
-        {promptText !== '' ? <div className="wk-decision-question">{promptText}</div> : null}
+      <div className={cx(s['wk-decision-body'])}>
+        {promptText !== '' ? <div className={cx(s['wk-decision-question'])}>{promptText}</div> : null}
 
         {meta !== null && meta.metrics.length > 0 ? (
-          <div className="wk-decision-metrics" data-board-decision-metrics="">
+          <div className={cx(uxSharedCss['wk-decision-metrics'])} data-board-decision-metrics="">
             {meta.metrics.map((metric, idx) => (
-              <div key={`${metric.label}:${String(idx)}`} className="wk-decision-metric-chip">
-                <span className="wk-decision-metric-label">{metric.label}</span>
-                <span className="wk-decision-metric-actual">{metric.actual}</span>
+              <div key={`${metric.label}:${String(idx)}`} className={cx(s['wk-decision-metric-chip'])}>
+                <span className={cx(uxSharedCss['wk-decision-metric-label'])}>{metric.label}</span>
+                <span className={cx(uxSharedCss['wk-decision-metric-actual'])}>{metric.actual}</span>
                 {metric.threshold !== undefined ? (
                   <Tag tone={metricToneToTag(metric.tone)}>
                     {t('boardDecision.thresholdCompare', { threshold: metric.threshold })}
@@ -622,15 +626,15 @@ function BoardDecisionCardBody({ matched, t }: BoardDecisionComposerProps): Reac
         ) : null}
 
         {meta !== null && meta.stances.length > 0 ? (
-          <div className="wk-decision-stances" data-board-decision-stances="">
+          <div className={cx(uxSharedCss['wk-decision-stances'])} data-board-decision-stances="">
             {meta.stances.map((item, idx) => {
               const roleDisplay = item.roleId !== undefined ? roleText(item.roleId, 'label', t) : item.role
               const roleMark = item.roleId !== undefined ? ROLE_MARK[item.roleId] : item.role.slice(0, 2).toUpperCase()
               return (
-                <div key={`${item.role}:${String(idx)}`} className="wk-decision-stance-card" data-stance={item.stance}>
-                  <div className="wk-decision-stance-head">
-                    <span className="wk-decision-stance-role">
-                      <span className="wk-role-chip-mini" data-role={item.roleId ?? 'neutral'} aria-hidden="true">
+                <div key={`${item.role}:${String(idx)}`} className={cx(uxSharedCss['wk-decision-stance-card'])} data-stance={item.stance}>
+                  <div className={cx(uxSharedCss['wk-decision-stance-head'])}>
+                    <span className={cx(uxSharedCss['wk-decision-stance-role'])}>
+                      <span className={cx(uxSharedCss['wk-role-chip-mini'])} data-role={item.roleId ?? 'neutral'} aria-hidden="true">
                         {roleMark}
                       </span>
                       <span>{roleDisplay}</span>
@@ -639,7 +643,7 @@ function BoardDecisionCardBody({ matched, t }: BoardDecisionComposerProps): Reac
                       {stanceDisplayLabel(item.stance, item.label, t)}
                     </Tag>
                   </div>
-                  <p className="wk-decision-stance-summary">{item.summary}</p>
+                  <p className={cx(uxSharedCss['wk-decision-stance-summary'])}>{item.summary}</p>
                 </div>
               )
             })}
@@ -647,26 +651,26 @@ function BoardDecisionCardBody({ matched, t }: BoardDecisionComposerProps): Reac
         ) : null}
 
         {meta?.notes !== undefined && meta.notes !== '' ? (
-          <p className="wk-decision-notes">{meta.notes}</p>
+          <p className={cx(s['wk-decision-notes'])}>{meta.notes}</p>
         ) : null}
 
         {options.length > 0 ? (
-          <div className="wk-decision-options" data-board-decision-options="">
+          <div className={cx(s['wk-decision-options'])} data-board-decision-options="">
             {options.map((opt, idx) => {
               const selected = currentDraft.selected.includes(opt.label)
               return (
                 <button
                   key={`${opt.label}-${String(idx)}`}
                   type="button"
-                  className="wk-decision-option-btn"
+                  className={cx(s['wk-decision-option-btn'])}
                   data-selected={selected ? 'true' : 'false'}
                   aria-pressed={selected}
                   disabled={isReadOnly || submitting || !canSubmit}
                   onClick={() => { toggleOption(opt.label) }}
                 >
-                  <span className="wk-decision-option-label">{opt.label}</span>
+                  <span className={cx(s['wk-decision-option-label'])}>{opt.label}</span>
                   {opt.description !== undefined && opt.description.trim() !== '' ? (
-                    <span className="wk-decision-option-desc">{opt.description}</span>
+                    <span className={cx(s['wk-decision-option-desc'])}>{opt.description}</span>
                   ) : null}
                 </button>
               )
@@ -674,13 +678,13 @@ function BoardDecisionCardBody({ matched, t }: BoardDecisionComposerProps): Reac
           </div>
         ) : null}
 
-        <div className="wk-decision-custom-wrap">
-          <label className="wk-decision-custom-label" htmlFor={`wk-bd-custom-${matched.key}`}>
+        <div className={cx(s['wk-decision-custom-wrap'])}>
+          <label className={cx(s['wk-decision-custom-label'])} htmlFor={`wk-bd-custom-${matched.key}`}>
             {t('boardDecision.customLabel')}
           </label>
           <textarea
             id={`wk-bd-custom-${matched.key}`}
-            className="wk-decision-custom-input"
+            className={cx(uxSharedCss['wk-decision-custom-input'])}
             rows={2}
             disabled={isReadOnly || submitting || !canSubmit}
             placeholder={t('boardDecision.customPlaceholder')}
@@ -701,15 +705,15 @@ function BoardDecisionCardBody({ matched, t }: BoardDecisionComposerProps): Reac
         </div>
 
         {errorMessage !== null ? (
-          <p className="wk-signoff-error" role="alert">
+          <p className={cx(uxSharedCss['wk-signoff-error'])} role="alert">
             {t('boardDecision.errorRetry', { message: errorMessage })}
           </p>
         ) : null}
       </div>
 
-      <div className="wk-decision-footer">
+      <div className={cx(s['wk-decision-footer'])}>
         {questions.length > 1 ? (
-          <div className="wk-decision-stepper">
+          <div className={cx(s['wk-decision-stepper'])}>
             <Button
               size="sm"
               variant="ghost"
@@ -718,8 +722,8 @@ function BoardDecisionCardBody({ matched, t }: BoardDecisionComposerProps): Reac
             >
               {t('boardDecision.prevQuestion')}
             </Button>
-            <span className="wk-meta wk-tabular">{`${String(safeIndex + 1)} / ${String(questions.length)}`}</span>
-            <span className="wk-meta wk-tabular" data-board-decision-progress="">
+            <span className={cx(primitivesCss['wk-meta'], uxSharedCss['wk-tabular'])}>{`${String(safeIndex + 1)} / ${String(questions.length)}`}</span>
+            <span className={cx(primitivesCss['wk-meta'], uxSharedCss['wk-tabular'])} data-board-decision-progress="">
               {t('boardDecision.batchProgress', { answered: answeredCount, total: questions.length })}
             </span>
             <Button
@@ -731,11 +735,11 @@ function BoardDecisionCardBody({ matched, t }: BoardDecisionComposerProps): Reac
               {t('boardDecision.nextQuestion')}
             </Button>
             {(!isReadOnly && !allAnswered) || showUnansweredHint ? (
-              <span className="wk-decision-hint" data-board-decision-unanswered-hint="">{t('boardDecision.unansweredHint')}</span>
+              <span className={cx(s['wk-decision-hint'])} data-board-decision-unanswered-hint="">{t('boardDecision.unansweredHint')}</span>
             ) : null}
           </div>
         ) : (
-          <span className="wk-decision-hint">
+          <span className={cx(s['wk-decision-hint'])}>
             {isReadOnly ? t('boardDecision.readonlyHint') : t('boardDecision.hint')}
           </span>
         )}

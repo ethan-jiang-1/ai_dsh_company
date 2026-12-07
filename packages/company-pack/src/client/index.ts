@@ -44,7 +44,8 @@ import type { WorkspaceTextRead } from './contract/cultivation-data.ts'
 import { DELEGATION_TOOL_KEYS } from './wiring/delegation-keys.ts'
 import { trackReturnToMain } from './contract/sidebar-right-guard.ts'
 import { DelegationCard } from './ui/DelegationCard.tsx'
-import { installStyles } from './ui/styles.ts'
+import globalCss from './ui/global.css?inline'
+import { installGlobalStyles } from './contract/global-style-mount.ts'
 import { clearConversationPaneRoles, syncConversationPaneRole } from './contract/pane-role.ts'
 import { createStartupStore, type StartupStore } from './contract/startup-store.ts'
 import { createStartupHandlers } from './startup/startup-handlers.ts'
@@ -144,8 +145,8 @@ export function apply(ctx: ClientContext): Promise<void> {
   const leadComposerDeliveryScope: object = {}
   ctx.effect(() => () => { cancelPendingLeadDelivery(leadComposerDeliveryScope) }, 'company: cancel lead composer deliveries')
 
-  // CSS 与 fiber 同寿命；重新挂载读取新样式，卸载仅清理本次节点。
-  ctx.effect(installStyles)
+  // 全局 CSS 与 fiber 同寿命；组件 CSS Modules 通过 lightningcss 随插件卸载。
+  ctx.effect(() => installGlobalStyles(globalCss), 'company: global styles')
 
   // 浏览器侧错误环（R3-03）：error / unhandledrejection / console.error 进 `window.__DSH_COMPANY_ERRORS__`，
   // 由真页面探针（cdp-probe / ui-scene-smoke）读进 verdict 与证据目录；有当前会话时再经

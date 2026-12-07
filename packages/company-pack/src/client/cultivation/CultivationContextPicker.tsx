@@ -15,6 +15,9 @@ import {
   type ContextSessionRow,
   type CultivationContextSources,
 } from '../contract/cultivation-context-data.ts'
+import { cx } from '../contract/cx.ts'
+import primitivesCss from '../contract/primitives.module.css'
+import s from './cultivation.module.css'
 
 export type ContextPickerPick =
   | { readonly kind: 'session'; readonly row: ContextSessionRow }
@@ -109,7 +112,7 @@ export function CultivationContextPicker(props: CultivationContextPickerProps) {
   return (
     <div
       ref={panel}
-      className="wk-cultivation-context-picker"
+      className={cx(s['wk-cultivation-context-picker'])}
       role="group"
       aria-label={CULTIVATION_COPY.contextPickTitle}
       onKeyDown={(event) => {
@@ -141,7 +144,7 @@ export function CultivationContextPicker(props: CultivationContextPickerProps) {
         }
       }}
     >
-      <div className="wk-cultivation-context-picker-head">
+      <div className={cx(s['wk-cultivation-context-picker-head'])}>
         <strong>{CULTIVATION_COPY.contextPickTitle}</strong>
         <Input
           value={query}
@@ -150,18 +153,18 @@ export function CultivationContextPicker(props: CultivationContextPickerProps) {
           onChange={(event) => { setQuery(event.target.value) }}
         />
       </div>
-      <div className="wk-meta wk-cultivation-context-privacy">{CULTIVATION_COPY.contextPrivacy}</div>
-      {loading && <div className="wk-meta">{CULTIVATION_COPY.contextLoading}</div>}
-      {sessionsProblem !== null && <div className="wk-meta wk-cultivation-problem">{sessionsProblem}</div>}
-      {sessionsCapped > 0 && <div className="wk-meta">{CULTIVATION_COPY.contextSessionsCapped(sessionsCapped, CONTEXT_CANDIDATE_CAP)}</div>}
-      {deliverablesCapped > 0 && <div className="wk-meta">{CULTIVATION_COPY.contextDeliverablesCapped(deliverablesCapped, CONTEXT_CANDIDATE_CAP)}</div>}
-      {deliverablesSkipped > 0 && <div className="wk-meta">{CULTIVATION_COPY.contextCatalogSkipped(deliverablesSkipped)}</div>}
-      {problem !== null && <div className="wk-meta wk-cultivation-problem">{problem}</div>}
-      <div className="wk-cultivation-context-list" role="listbox" aria-label={CULTIVATION_COPY.contextPickTitle}>
+      <div className={cx(primitivesCss['wk-meta'], s['wk-cultivation-context-privacy'])}>{CULTIVATION_COPY.contextPrivacy}</div>
+      {loading && <div className={cx(primitivesCss['wk-meta'])}>{CULTIVATION_COPY.contextLoading}</div>}
+      {sessionsProblem !== null && <div className={cx(primitivesCss['wk-meta'], s['wk-cultivation-problem'])}>{sessionsProblem}</div>}
+      {sessionsCapped > 0 && <div className={cx(primitivesCss['wk-meta'])}>{CULTIVATION_COPY.contextSessionsCapped(sessionsCapped, CONTEXT_CANDIDATE_CAP)}</div>}
+      {deliverablesCapped > 0 && <div className={cx(primitivesCss['wk-meta'])}>{CULTIVATION_COPY.contextDeliverablesCapped(deliverablesCapped, CONTEXT_CANDIDATE_CAP)}</div>}
+      {deliverablesSkipped > 0 && <div className={cx(primitivesCss['wk-meta'])}>{CULTIVATION_COPY.contextCatalogSkipped(deliverablesSkipped)}</div>}
+      {problem !== null && <div className={cx(primitivesCss['wk-meta'], s['wk-cultivation-problem'])}>{problem}</div>}
+      <div className={cx(s['wk-cultivation-context-list'])} role="listbox" aria-label={CULTIVATION_COPY.contextPickTitle}>
         {visibleCurrent !== null && (
           <>
-            <div className="wk-meta" role="presentation">{CULTIVATION_COPY.contextUseCurrent}</div>
-            <button type="button" role="option" aria-selected="false" className="wk-cultivation-context-option"
+            <div className={cx(primitivesCss['wk-meta'])} role="presentation">{CULTIVATION_COPY.contextUseCurrent}</div>
+            <button type="button" role="option" aria-selected="false" className={cx(s['wk-cultivation-context-option'])}
               onClick={() => { props.onPick({ kind: 'session', row: visibleCurrent }) }}>
               <span>{contextSessionLabel(visibleCurrent, roleLabel, lang)} · {visibleCurrent.title}</span>
             </button>
@@ -169,34 +172,34 @@ export function CultivationContextPicker(props: CultivationContextPickerProps) {
         )}
         {recent.length > 0 && (
           <>
-            <div className="wk-meta" role="presentation">{CULTIVATION_COPY.contextSessions}</div>
+            <div className={cx(primitivesCss['wk-meta'])} role="presentation">{CULTIVATION_COPY.contextSessions}</div>
             {recent.map(row => (
               <button key={row.sessionId} type="button" role="option" aria-selected="false"
-                className="wk-cultivation-context-option"
+                className={cx(s['wk-cultivation-context-option'])}
                 onClick={() => { props.onPick({ kind: 'session', row }) }}>
                 <span>{row.title}</span>
-                <span className="wk-meta">{contextSessionLabel(row, roleLabel, lang)}</span>
+                <span className={cx(primitivesCss['wk-meta'])}>{contextSessionLabel(row, roleLabel, lang)}</span>
               </button>
             ))}
           </>
         )}
         {filteredDeliverables.length > 0 && (
           <>
-            <div className="wk-meta" role="presentation">{CULTIVATION_COPY.contextDeliverables}</div>
+            <div className={cx(primitivesCss['wk-meta'])} role="presentation">{CULTIVATION_COPY.contextDeliverables}</div>
             {filteredDeliverables.map(row => (
               <button key={row.path} type="button" role="option" aria-selected="false"
-                className="wk-cultivation-context-option"
+                className={cx(s['wk-cultivation-context-option'])}
                 onClick={() => { props.onPick({ kind: 'deliverable', row }) }}>
                 <span>{row.slug}</span>
-                <span className="wk-meta">{row.result}{row.kickoff === '' ? '' : ` · ${row.kickoff}`}</span>
+                <span className={cx(primitivesCss['wk-meta'])}>{row.result}{row.kickoff === '' ? '' : ` · ${row.kickoff}`}</span>
               </button>
             ))}
           </>
         )}
       </div>
-      {searchEmpty && <div className="wk-meta">{CULTIVATION_COPY.contextSearchEmpty}</div>}
-      {trulyEmpty && <div className="wk-meta">{CULTIVATION_COPY.contextEmpty}</div>}
-      <div className="wk-cultivation-actions">
+      {searchEmpty && <div className={cx(primitivesCss['wk-meta'])}>{CULTIVATION_COPY.contextSearchEmpty}</div>}
+      {trulyEmpty && <div className={cx(primitivesCss['wk-meta'])}>{CULTIVATION_COPY.contextEmpty}</div>}
+      <div className={cx(s['wk-cultivation-actions'])}>
         <Button onClick={props.onCancel}>{CULTIVATION_COPY.cancel}</Button>
       </div>
     </div>

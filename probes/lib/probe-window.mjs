@@ -88,7 +88,7 @@ const SUBVIEW_TO_HUB = {
  */
 export async function openCompanyTab(page, label, sleep) {
   const hubLabel = SUBVIEW_TO_HUB[label] ?? label
-  const guideEntry = page.locator('.wk-guide-entry-label').filter({ hasText: hubLabel })
+  const guideEntry = page.locator('[class*="wk-guide-entry-label"]').filter({ hasText: hubLabel })
   if (await guideEntry.count() > 0) {
     await guideEntry.first().click()
     await sleep(600)

@@ -51,6 +51,7 @@ import { CultivationBoard } from '../../../packages/company-pack/src/client/cult
 import { StrategyPanel } from '../../../packages/company-pack/src/client/startup/StrategyPanel.tsx'
 import { createStartupHandlers } from '../../../packages/company-pack/src/client/startup/startup-handlers.ts'
 import { DeliverablesTab } from '../../../packages/company-pack/src/client/tabs/DeliverablesTab.tsx'
+import companyHqCss from '../../../packages/company-pack/src/client/ux/company-hq.module.css'
 import { LedgerTab } from '../../../packages/company-pack/src/client/tabs/LedgerTab.tsx'
 import { createComposeIntentStore } from '../../../packages/company-pack/src/client/contract/compose-intent-store.ts'
 import { decodeContextToken } from '../../../packages/company-pack/src/lib/cultivation/cultivation-context.ts'
@@ -2339,7 +2340,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
       root.render(createElement(CompanyHqPage, renderProps()))
       await Promise.resolve()
     })
-    expect(host.querySelector('#company-hq-segments-cultivation-panel .wk-hq-cultivation-split')).not.toBeNull()
+    expect(host.querySelector(`#company-hq-segments-cultivation-panel .${companyHqCss['wk-hq-cultivation-split']}`)).not.toBeNull()
 
     // 2. 在 create 尚未返回时彻底卸载 HQ，再 resolveCreate：不写 localStorage，但仍通过 retain.binding.session.rename 命名并释放
     await act(async () => {
@@ -2939,7 +2940,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     try {
       await renderSec('overview')
       // BUG-607：DSH 0.2.2 macOS Desktop 要求占领顶部标题栏的 HQ 顶栏声明 data-window-drag。
-      const hqHeader = host.querySelector('.wk-hq-header')
+      const hqHeader = host.querySelector(`.${companyHqCss['wk-hq-header']}`)
       expect(hqHeader?.hasAttribute('data-window-drag')).toBe(true)
 
       const cmoRow = host.querySelector('[data-hq-exec-card="cmo"]')

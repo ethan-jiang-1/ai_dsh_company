@@ -2,7 +2,8 @@
 // 负例留证 2026-12-05：撤掉 `installSidebarTreeKeyboard` 的安装（或 `treeKeyAction` 的 ArrowDown 分支）⇒ 本文件 BUG-570 的用例红。BUG-570
 /** 侧栏工作区/会话树与搜索结果的键盘导航（roving tabindex；包内降级，vendor 零改动）。 */
 import { beforeEach, describe, expect, it } from 'vitest'
-import { installStyles } from '../../../packages/company-pack/src/client/ui/styles.ts'
+import { COMPANY_GLOBAL_STYLE_ID, installGlobalStyles } from '../../../packages/company-pack/src/client/contract/global-style-mount.ts'
+import { readClientGlobalCss } from '../../support/client-css-sources.ts'
 import {
   installSidebarTreeKeyboard,
   syncRovingTabIndex,
@@ -201,8 +202,8 @@ describe('installSidebarTreeKeyboard（BUG-570）', () => {
 // 按 html[data-input-modality='keyboard'] 门控并隐藏 _rowResting 后绿。
 describe('行内动作的键盘显形（BUG-570 / BUG-614）', () => {
   it('注入的样式表钉住焦点环与仅键盘模态下的 :focus-within 显形及 _rowResting 隐藏', () => {
-    const dispose = installStyles()
-    const css = document.head.querySelector('style[data-company-pack="styles"]')?.textContent ?? ''
+    const dispose = installGlobalStyles(readClientGlobalCss())
+    const css = document.head.querySelector(`style[data-plugin-css="${COMPANY_GLOBAL_STYLE_ID}"]`)?.textContent ?? ''
     expect(css).toContain("[data-company-kbd-tree] [role='treeitem']:focus-visible")
     expect(css).toContain("html[data-input-modality='keyboard'] [data-company-kbd-tree] [role='treeitem']:focus-within [class*='_rowActions']")
     expect(css).toContain("html[data-input-modality='keyboard'] [data-company-kbd-tree] [role='treeitem']:focus-within [class*='_rowResting']")

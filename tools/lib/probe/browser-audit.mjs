@@ -13,8 +13,8 @@ import { readHomeInstanceLedgers, windowStatePath } from '../core/dev-instance.m
 /** 公司插件前端可读根元素与 Markdown 预览容器选择器闭集（覆盖泛化 `.wk-*` 与专用属性）。 */
 export const COMPANY_CONTRAST_ROOT_SELECTORS = [
   '[class*="wk-"]',
-  '.wk-resource-preview',
-  '.wk-hover-preview',
+  '[class*="wk-resource-preview"]',
+  '[class*="wk-hover-preview"]',
   '[data-company-turn-tail]',
   '[data-company-huddle-ribbon]',
   '[data-company-guide]',
@@ -268,7 +268,7 @@ export function buildContrastAuditScript({
           ?? (upstreamEl.hasAttribute('data-ref-chip') ? \`ref-chip:\${upstreamEl.getAttribute('data-ref-chip') ?? ''}\` : 'disclosure-row');
         const elCls = typeof el.className === 'string' ? el.className : '';
         const upCls = typeof upstreamEl.className === 'string' ? upstreamEl.className : '';
-        const companyStyled = /\\bwk-/.test(elCls) || /\\bwk-/.test(upCls);
+        const companyStyled = /(?:^|[\\s_])wk-/.test(elCls) || /(?:^|[\\s_])wk-/.test(upCls);
         if (!companyStyled) {
           if (c < minRatio) {
             upstreamTagTelemetry.push({
@@ -321,7 +321,7 @@ export function buildOverflowAuditScript({ tolerancePx = 2 } = {}) {
     const docScrollWidth = document.documentElement.scrollWidth;
     const docOverflowPx = Math.max(0, docScrollWidth - viewportWidth);
     const clippedElements = [];
-    const selectors = '[class*="wk-"], [data-company-turn-tail], [data-company-huddle-ribbon], [data-company-guide], [data-company-board-decision], .wk-preset-header-label';
+    const selectors = '[class*="wk-"], [data-company-turn-tail], [data-company-huddle-ribbon], [data-company-guide], [data-company-board-decision], [class*="wk-preset-header-label"]';
     for (const el of document.querySelectorAll(selectors)) {
       const r = el.getBoundingClientRect();
       if (r.width <= 0 || r.height <= 0) continue;
@@ -340,12 +340,12 @@ export function buildOverflowAuditScript({ tolerancePx = 2 } = {}) {
 
 /** 默认纳入纵向可滚动契约检查的公司面板选择器（防 DSH 右栏/Modal `.tabBody { overflow: hidden }` 硬裁切，`BUG-611`）。 */
 export const DEFAULT_VERTICAL_SCROLL_SELECTORS = [
-  '.wk-resource-pane',
-  '.wk-guide-hub',
-  '.wk-hub-body',
-  '.wk-view-body',
-  "[role='dialog'].wk-coaching-modal .wk-coaching-modal-content",
-  '.wk-signoff-body',
+  '[class*="wk-resource-pane"]',
+  '[class*="wk-guide-hub"]',
+  '[class*="wk-hub-body"]',
+  '[class*="wk-view-body"]',
+  "[role='dialog'][class*='wk-coaching-modal'] [class*='wk-coaching-modal-content']",
+  '[class*="wk-signoff-body"]',
 ]
 
 /**
@@ -420,8 +420,8 @@ export function buildVerticalScrollTrapAuditScript({
     for (const sel of containerSelectors) {
       for (const el of document.querySelectorAll(sel)) inspectPane(el, sel);
     }
-    for (const scroller of document.querySelectorAll('.wk-hq-cultivation-chat [data-conversation-scroll]')) {
-      inspectPane(scroller, '.wk-hq-cultivation-chat [data-conversation-scroll]');
+    for (const scroller of document.querySelectorAll('[class*="wk-hq-cultivation-chat"] [data-conversation-scroll]')) {
+      inspectPane(scroller, '[class*="wk-hq-cultivation-chat"] [data-conversation-scroll]');
     }
     return { checkedCount, scrollableVerifiedCount, traps };
   })()`
@@ -444,7 +444,7 @@ export function buildContainerClipAuditScript({ tolerancePx = 2, checkHitTarget 
       }
     } catch {}
     void document.body.offsetHeight;
-    const selector = '[class*="wk-"] button, [class*="wk-"] a, [class*="wk-"] input, [class*="wk-"] [role="tab"], .wk-preset-header-label, .wk-signoff-actions button, .wk-turn-tail-actions button';
+    const selector = '[class*="wk-"] button, [class*="wk-"] a, [class*="wk-"] input, [class*="wk-"] [role="tab"], [class*="wk-preset-header-label"], [class*="wk-signoff-actions"] button, [class*="wk-turn-tail-actions"] button';
     const clipped = [];
     let checkedCount = 0;
 

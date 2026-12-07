@@ -5,6 +5,8 @@ import type { TabId } from '@deepseek-ai/dsh-client-ui-dockkit'
 import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import { zh, type CompanyKey, type CompanyT } from '../locales.ts'
 import { clampRect, loadFloatRect, type FloatRectLike } from './float-geometry.ts'
+import { cx } from './cx.ts'
+import primitivesCss from './primitives.module.css'
 
 /** 页签体共用外框需要的最小 props（`useTabInfo` + 浮出操作）。 */
 export interface PanelFrameProps {
@@ -42,11 +44,11 @@ export function PanelFrame({ title, tabProps, action, children, refreshLabel, co
   const isFloating = isFloatingPaneInfo(info)
   const showHead = !compact || action !== undefined
   return (
-    <div className={compact ? 'wk-pane wk-pane-compact' : 'wk-pane'}>
+    <div className={compact ? cx(primitivesCss['wk-pane'], primitivesCss['wk-pane-compact']) : cx(primitivesCss['wk-pane'])}>
       {showHead ? (
-        <div className="wk-pane-head">
+        <div className={cx(primitivesCss['wk-pane-head'])}>
           {!compact ? <strong>{title}</strong> : null}
-          {!compact ? <span className="wk-meta">{refreshLabel ?? t('panel.projected')}</span> : null}
+          {!compact ? <span className={cx(primitivesCss['wk-meta'])}>{refreshLabel ?? t('panel.projected')}</span> : null}
           <span style={{ flex: 1 }} />
           {action}
           {compact || floatTab === undefined || isFloating ? null : (
@@ -66,7 +68,7 @@ export function PanelFrame({ title, tabProps, action, children, refreshLabel, co
         </div>
       ) : null}
       {/* data-company-tab-title = 面板标题，给真实页面探针一个「面板体在场」的稳定锚。 */}
-      <div className="wk-pane-body" data-company-tab={info.tab.contentId} data-company-tab-title={title}>{children}</div>
+      <div className={cx(primitivesCss['wk-pane-body'])} data-company-tab={info.tab.contentId} data-company-tab-title={title}>{children}</div>
     </div>
   )
 }

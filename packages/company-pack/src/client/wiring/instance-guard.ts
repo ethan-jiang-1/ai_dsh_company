@@ -56,7 +56,7 @@ function upsertBanner(doc: Document, message: string): void {
     el = doc.createElement('div')
     el.id = BANNER_ID
     el.setAttribute('role', 'status')
-    // 位置 / 对比度 / 层级全部由 styles.ts 的 #dsh-instance-guard-banner 令牌规则承担（BUG-551）：
+    // 位置 / 对比度 / 层级全部由 global.css 的 #dsh-instance-guard-banner 令牌规则承担（BUG-551）：
     // 内联旧令牌对比度仅 2.75:1 且 top:0 物理遮挡侧栏开关与品牌栏。
     doc.body.appendChild(el)
   }

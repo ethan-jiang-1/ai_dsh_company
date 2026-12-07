@@ -9,8 +9,7 @@
 import { act, createElement, Fragment } from 'react'
 import { createRoot } from 'react-dom/client'
 import { renderToStaticMarkup, renderToString } from 'react-dom/server'
-import { readFileSync, writeFileSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { writeFileSync } from 'node:fs'
 import { describe, expect, it, vi } from 'vitest'
 import { dagDependencyChain, DagPanel, fitScale, wrapTitle } from '../../../packages/company-pack/src/client/tabs/company-panels.tsx'
 import { PanelFrame } from '../../../packages/company-pack/src/client/tabs/company-tabs.tsx'
@@ -20,9 +19,8 @@ import { buildDelegationTree } from '../../../packages/company-pack/src/lib/dele
 import { layoutDag } from '../../../packages/company-pack/src/lib/presence/dag.ts'
 import type { TaskRow } from '../../../packages/company-pack/src/lib/presence/board.ts'
 import { assertEnglishUiClean } from '../../support/i18n-assertions.ts'
+import { readAllClientCss } from '../../support/client-css-sources.ts'
 import { translateWithLocaleRuntime } from '../../support/company-slot-runtime.ts'
-
-const ROOT = resolve('.')
 
 const task = (id: string, blockedBy: readonly string[] = [], status: TaskRow['status'] = 'pending'): TaskRow =>
   ({ id, subject: `任务 ${id}`, status, blockedBy, ownerName: 'vp-eng', description: '', ready: blockedBy.length === 0, revision: 1, revisionGap: false, statusGap: false })
@@ -253,7 +251,7 @@ describe('DagPanel 状态徽章与箭头（2026-09-26 code-review 补的钉子�
     expect(chainLayout.nodes).toHaveLength(21)
     expect((chainSvg.match(/data-task-id="/g) ?? []).length).toBe(21)
 
-    const stylesSource = readFileSync(join(ROOT, 'packages', 'company-pack', 'src', 'client', 'ui', 'styles.ts'), 'utf8')
+    const stylesSource = readAllClientCss()
     const start = stylesSource.indexOf('const CSS = `') + 'const CSS = `'.length
     const css = stylesSource.slice(start, stylesSource.indexOf('`', start))
     expect(css.length).toBeGreaterThan(1000)

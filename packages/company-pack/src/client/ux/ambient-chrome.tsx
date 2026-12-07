@@ -24,6 +24,9 @@ import {
 import type { COMPANY_NS } from '../locales.ts'
 import { roleText } from '../roles.ts'
 import { useIsEmbeddedWorkshop } from '../contract/workshop-sessions.ts'
+import { cx } from '../contract/cx.ts'
+import s from './ambient-chrome.module.css'
+import uxSharedCss from './ux-shared.module.css'
 
 export interface AttentionObservableInjected {
   readonly hooks: { readonly attentionItems: ObservableSnapshot<readonly Pick<AttentionItem, 'kind'>[]> }
@@ -55,7 +58,7 @@ export function HeaderAttentionUtility({ sessionId, useSessions, useAttentionIte
   const pendingCount = useAttentionItems((items: readonly Pick<AttentionItem, 'kind'>[]) => items.length)
   if (embedded || roleId === null || pendingCount <= 0) return null
   return (
-    <span className="wk-ux-header-badge" data-company-header-attention="">
+    <span className={cx(uxSharedCss['wk-ux-header-badge'])} data-company-header-attention="">
       <Button
         size="sm"
         variant="outline"
@@ -80,7 +83,7 @@ export function SidebarFooterCompanyAction({ wide, useAttentionItems, openTab, t
   const pendingCount = useAttentionItems((items: readonly Pick<AttentionItem, 'kind'>[]) => items.length)
   if (pendingCount <= 0) return null
   return (
-    <span className="wk-ux-footer-action" data-company-footer-action="">
+    <span className={cx(uxSharedCss['wk-ux-footer-action'])} data-company-footer-action="">
       <Button
         size="sm"
         variant="ghost"
@@ -159,7 +162,7 @@ export function MotionCommandDock({
   ]
 
   return (
-    <span className="wk-motion-trigger" data-company-motion-dock="">
+    <span className={cx(s['wk-motion-trigger'])} data-company-motion-dock="">
       <Menu
         open={open}
         onClose={() => { setOpen(false) }}
@@ -226,7 +229,7 @@ export function ComposerStatusPill({
   const pillTarget = pendingCount > 0 ? t('tabs.attention.label') : t('tabs.ops.label')
   const pillTitle = t('composerDock.tooltip', { target: pillTarget, role: roleText(roleId, 'label', t) })
   return (
-    <span className="wk-composer-status" data-company-composer-dock="">
+    <span className={cx(uxSharedCss['wk-composer-status'])} data-company-composer-dock="">
       <Pill
         title={pillTitle}
         aria-label={pillTitle}

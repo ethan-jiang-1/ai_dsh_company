@@ -25,6 +25,8 @@ import {
 } from '../../lib/presence/tool-card.ts'
 import { isRecord } from '../../lib/shared/guards.ts'
 import { QUIET_TEAM_TOOL_KEYS, TEAM_TOOL_KEYS } from '../contract/team-tool-keys.ts'
+import { cx } from '../contract/cx.ts'
+import s from './delegation-cards.module.css'
 
 export { QUIET_TEAM_TOOL_KEYS, TEAM_TOOL_KEYS }
 
@@ -308,7 +310,7 @@ export function TeamToolCard({
 
   if (isQuiet) {
     return (
-      <div className="wk-team-quiet-row" data-tool={toolName} data-state={state} data-team-tier="quiet">
+      <div className={cx(s['wk-team-quiet-row'])} data-tool={toolName} data-state={state} data-team-tier="quiet">
         <DisclosureRow
           icon={<StateDot state={stateDotOf(state)} />}
           title={resolvedTitle}
@@ -318,17 +320,17 @@ export function TeamToolCard({
           running={state === 'running'}
           expandOnRowClick
           previewChevron
-          collapsedContent={<span className="wk-delegation-state">{t(STATE_KEYS[state])}</span>}
+          collapsedContent={<span className={cx(s['wk-delegation-state'])}>{t(STATE_KEYS[state])}</span>}
           keepContentWhenOpen
         >
           {output !== null ? (
-            <div className="wk-mt-xs">
-              <div className="wk-delegation-state">{t('teamCard.result')}</div>
-              <pre className="wk-delegation-result" data-role="team-tool-result">{output}</pre>
+            <div className={cx(s['wk-mt-xs'])}>
+              <div className={cx(s['wk-delegation-state'])}>{t('teamCard.result')}</div>
+              <pre className={cx(s['wk-delegation-result'])} data-role="team-tool-result">{output}</pre>
             </div>
           ) : null}
           {inspect !== undefined ? (
-            <div className="wk-delegation-actions">
+            <div className={cx(s['wk-delegation-actions'])}>
               <Button size="sm" variant="outline" onClick={inspect}>{t('teamCard.inspect')}</Button>
             </div>
           ) : null}
@@ -353,41 +355,41 @@ export function TeamToolCard({
 
   return (
     <div
-      className="wk-delegation wk-delegation-capsule"
+      className={cx(s['wk-delegation'], s['wk-delegation-capsule'])}
       data-tool={toolName}
       data-state={state}
       data-team-tier="focus"
       data-delegation-capsule={open ? 'expanded' : 'compact'}
     >
-      <div className="wk-delegation-head">
+      <div className={cx(s['wk-delegation-head'])}>
         <div
-          className="wk-delegation-trigger"
+          className={cx(s['wk-delegation-trigger'])}
           role={expandable ? 'button' : undefined}
           tabIndex={expandable ? 0 : undefined}
           aria-expanded={expandable ? open : undefined}
           onClick={expandable ? toggle : undefined}
           onKeyDown={expandable ? toggleFromKeyboard : undefined}
         >
-          <span className="wk-delegation-role">{resolvedTitle}</span>
+          <span className={cx(s['wk-delegation-role'])}>{resolvedTitle}</span>
           {!open && previewDetail !== null ? (
-            <span className="wk-delegation-inline-title" title={resolvedDetail ?? undefined}>{previewDetail}</span>
+            <span className={cx(s['wk-delegation-inline-title'])} title={resolvedDetail ?? undefined}>{previewDetail}</span>
           ) : null}
           <Tag tone={stateTagTone(state)}>{t(STATE_KEYS[state])}</Tag>
-          {durationLabel !== null ? <span className="wk-delegation-duration">{durationLabel}</span> : null}
-          <span className="wk-flex-spacer" />
-          {expandable && <span className="wk-delegation-state">{open ? t('teamCard.collapse') : t('teamCard.expand')}</span>}
+          {durationLabel !== null ? <span className={cx(s['wk-delegation-duration'])}>{durationLabel}</span> : null}
+          <span className={cx(s['wk-flex-spacer'])} />
+          {expandable && <span className={cx(s['wk-delegation-state'])}>{open ? t('teamCard.collapse') : t('teamCard.expand')}</span>}
         </div>
         {inspect !== undefined ? (
           <Button size="sm" variant="ghost" onClick={inspect}>{t('teamCard.inspect')}</Button>
         ) : null}
       </div>
       {open ? (
-        <div className="wk-delegation-body">
-          {resolvedDetail !== null ? <div className="wk-delegation-title">{resolvedDetail}</div> : null}
+        <div className={cx(s['wk-delegation-body'])}>
+          {resolvedDetail !== null ? <div className={cx(s['wk-delegation-title'])}>{resolvedDetail}</div> : null}
           {output !== null ? (
-            <div className="wk-mt-sm">
-              <div className="wk-delegation-state">{t('teamCard.result')}</div>
-              <pre className="wk-delegation-result" data-role="team-tool-result">{output}</pre>
+            <div className={cx(s['wk-mt-sm'])}>
+              <div className={cx(s['wk-delegation-state'])}>{t('teamCard.result')}</div>
+              <pre className={cx(s['wk-delegation-result'])} data-role="team-tool-result">{output}</pre>
             </div>
           ) : null}
         </div>

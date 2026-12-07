@@ -29,6 +29,11 @@ import type { COMPANY_NS } from '../locales.ts'
 import type { HqSection } from './company-hq.tsx'
 import type { SplitPresetId } from './company-triggers-shortcuts.ts'
 import { isEmbeddedWorkshopSession, subscribeEmbeddedWorkshopSessions } from '../contract/workshop-sessions.ts'
+import { cx } from '../contract/cx.ts'
+import primitivesCss from '../contract/primitives.module.css'
+import tabIconsCss from '../contract/tab-icons.module.css'
+import s from './company-guide.module.css'
+import uxSharedCss from './ux-shared.module.css'
 
 export interface PartitionedGuideEntries {
   readonly company: readonly SidebarRightGuideBox[]
@@ -242,20 +247,20 @@ function CompanyGuideBody({
   if (embedded || isNonCompanySession) {
     if (upstream.length === 0) return null
     return (
-      <div className="wk-guide-hub wk-guide-neutral" data-company-guide-neutral="">
-        <div className="wk-guide-tools">
+      <div className={cx(s['wk-guide-hub'], 'wk-guide-neutral')} data-company-guide-neutral="">
+        <div className={cx(s['wk-guide-tools'])}>
           {upstream.map((entry) => {
             const Icon = entry.icon
             return (
               <button
                 key={`${entry.providerId}:${entry.id}`}
                 type="button"
-                className="wk-guide-tool"
+                className={cx(s['wk-guide-tool'])}
                 data-sidebar-right-guide-entry={entry.kind}
                 onClick={() => { openEntry(entry.kind) }}
               >
                 {Icon === undefined ? null : <Icon size={15} />}
-                <span className="wk-guide-tool-label">{entry.title()}</span>
+                <span className={cx('wk-guide-tool-label')}>{entry.title()}</span>
               </button>
             )
           })}
@@ -269,14 +274,14 @@ function CompanyGuideBody({
   const isSampleCompany = identityOpt?.sample === true
 
   return (
-    <div className="wk-guide-hub" data-company-guide="" data-guide-surface="todays-desk">
-      <div className="wk-guide-header">
-        <div className="wk-guide-title">{t('guide.deskTitle')}</div>
-        <div className="wk-guide-subtitle">{t('guide.deskSubtitle')}</div>
+    <div className={cx(s['wk-guide-hub'])} data-company-guide="" data-guide-surface="todays-desk">
+      <div className={cx(s['wk-guide-header'])}>
+        <div className={cx(s['wk-guide-title'])}>{t('guide.deskTitle')}</div>
+        <div className={cx(s['wk-guide-subtitle'])}>{t('guide.deskSubtitle')}</div>
       </div>
 
       {pendingCount > 0 ? (
-        <div className="wk-guide-callout" data-guide-pending="">
+        <div className={cx(uxSharedCss['wk-guide-callout'])} data-guide-pending="">
           <Tag tone="warning">
             {pendingCount === 1 ? t('guide.pendingTitleOne') : t('guide.pendingTitle', { count: pendingCount })}
           </Tag>
@@ -287,8 +292,8 @@ function CompanyGuideBody({
       ) : null}
 
       {isSampleCompany ? (
-        <div className="wk-guide-day0" data-guide-day0="">
-          <span className="wk-guide-day0-text">{t('guide.day0Prompt')}</span>
+        <div className={cx(uxSharedCss['wk-guide-day0'])} data-guide-day0="">
+          <span className={cx(s['wk-guide-day0-text'])}>{t('guide.day0Prompt')}</span>
           {openHq === undefined ? null : (
             <Button size="sm" variant="ghost" onClick={() => { openHq('strategy') }}>
               {t('guide.day0Action')}
@@ -297,9 +302,9 @@ function CompanyGuideBody({
         </div>
       ) : null}
 
-      <div className="wk-guide-section">
-        <div className="wk-guide-section-title">{t('guide.companySection')}</div>
-        <div className="wk-guide-grid">
+      <div className={cx(s['wk-guide-section'])}>
+        <div className={cx(s['wk-guide-section-title'])}>{t('guide.companySection')}</div>
+        <div className={cx(s['wk-guide-grid'])}>
           {company.map((entry) => {
             const Icon = entry.icon
             const description = entry.description?.()
@@ -307,19 +312,19 @@ function CompanyGuideBody({
               <button
                 key={`${entry.providerId}:${entry.id}`}
                 type="button"
-                className="wk-guide-entry"
+                className={cx(tabIconsCss['wk-guide-entry'])}
                 data-sidebar-right-guide-entry={entry.kind}
                 onClick={() => { openEntry(entry.kind) }}
               >
                 {Icon === undefined ? null : (
-                  <span className="wk-guide-entry-icon" aria-hidden="true">
+                  <span className={cx(tabIconsCss['wk-guide-entry-icon'])} aria-hidden="true">
                     <Icon size={18} />
                   </span>
                 )}
-                <span className="wk-guide-entry-text">
-                  <span className="wk-guide-entry-label">{entry.title()}</span>
+                <span className={cx(tabIconsCss['wk-guide-entry-text'])}>
+                  <span className={cx(tabIconsCss['wk-guide-entry-label'])}>{entry.title()}</span>
                   {description === undefined ? null : (
-                    <span className="wk-guide-entry-desc">{description}</span>
+                    <span className={cx(tabIconsCss['wk-guide-entry-desc'])}>{description}</span>
                   )}
                 </span>
               </button>
@@ -329,25 +334,25 @@ function CompanyGuideBody({
       </div>
 
       {recentDeliverables.length > 0 || skippedDeliverables > 0 || truncatedDeliverables ? (
-        <div className="wk-guide-section" data-guide-deliverables="">
-          <div className="wk-guide-section-title">{t('guide.recentDeliverables')}</div>
+        <div className={cx(s['wk-guide-section'])} data-guide-deliverables="">
+          <div className={cx(s['wk-guide-section-title'])}>{t('guide.recentDeliverables')}</div>
           {truncatedDeliverables ? (
-            <div className="wk-meta" data-guide-deliverables-truncated="">
+            <div className={cx(primitivesCss['wk-meta'])} data-guide-deliverables-truncated="">
               {t('deliverables.tooLarge', { limit: CATALOG_READ_LIMIT })}
             </div>
           ) : null}
           {skippedDeliverables > 0 ? (
-            <div className="wk-meta" data-guide-deliverables-skipped={String(skippedDeliverables)}>
+            <div className={cx(primitivesCss['wk-meta'])} data-guide-deliverables-skipped={String(skippedDeliverables)}>
               {t('deliverables.skipped', { count: skippedDeliverables })}
             </div>
           ) : null}
           {recentDeliverables.length > 0 ? (
-            <div className="wk-guide-deliverables">
+            <div className={cx(s['wk-guide-deliverables'])}>
               {recentDeliverables.map(item => (
                 <button
                   key={item.path}
                   type="button"
-                  className="wk-guide-deliverable-row"
+                  className={cx(s['wk-guide-deliverable-row'])}
                   onClick={() => {
                     if (sessionId !== undefined && typeof tab.actions.openResource === 'function') {
                       tab.actions.openResource(sessionFileAddress(sessionId, item.path), { replaceTab: true })
@@ -360,9 +365,9 @@ function CompanyGuideBody({
                     }
                   }}
                 >
-                  <span className="wk-guide-deliverable-slug">{item.slug}</span>
+                  <span className={cx(s['wk-guide-deliverable-slug'])}>{item.slug}</span>
                   {item.summary !== '' ? (
-                    <span className="wk-guide-deliverable-summary">{item.summary}</span>
+                    <span className={cx(s['wk-guide-deliverable-summary'])}>{item.summary}</span>
                   ) : null}
                 </button>
               ))}
@@ -371,8 +376,8 @@ function CompanyGuideBody({
         </div>
       ) : null}
 
-      <div className="wk-guide-actions">
-        <span className="wk-guide-actions-label">{t('guide.splitLayout')}</span>
+      <div className={cx(s['wk-guide-actions'])}>
+        <span className={cx(s['wk-guide-actions-label'])}>{t('guide.splitLayout')}</span>
         <Button size="sm" variant="ghost" onClick={() => { openSplit('ops') }}>
           {t('layout.splitOps')}
         </Button>
@@ -385,8 +390,8 @@ function CompanyGuideBody({
       </div>
 
       {upstream.length === 0 ? null : (
-        <div className="wk-guide-footer" data-guide-raw-files="">
-          <div className="wk-guide-tools">
+        <div className={cx(s['wk-guide-footer'])} data-guide-raw-files="">
+          <div className={cx(s['wk-guide-tools'])}>
             {upstream.map((entry) => {
               const Icon = entry.icon
               const label = entry.kind === 'files' ? t('guide.rawFilesLink') : entry.title()
@@ -394,12 +399,12 @@ function CompanyGuideBody({
                 <button
                   key={`${entry.providerId}:${entry.id}`}
                   type="button"
-                  className="wk-guide-tool wk-guide-tool-muted"
+                  className={cx(s['wk-guide-tool'], s['wk-guide-tool-muted'])}
                   data-sidebar-right-guide-entry={entry.kind}
                   onClick={() => { openEntry(entry.kind) }}
                 >
                   {Icon === undefined ? null : <Icon size={14} />}
-                  <span className="wk-guide-tool-label">{label}</span>
+                  <span className={cx('wk-guide-tool-label')}>{label}</span>
                 </button>
               )
             })}

@@ -1,6 +1,8 @@
 import { useCallback, useSyncExternalStore, type ReactNode } from 'react'
 import { FALLBACK_IDENTITY, type CompanyIdentity, type CompanyIdentityStore } from '../contract/company-identity.ts'
 import { en, zh, type CompanyT } from '../locales.ts'
+import { cx } from '../contract/cx.ts'
+import s from './Brand.module.css'
 
 const FACTORY_DEFAULT_BRAND_NAMES = new Set<string>([zh['brand.name'], en['brand.name']])
 
@@ -44,7 +46,7 @@ export function DreamTeamBrandName({ t, identityStore }: {
   readonly identityStore?: CompanyIdentityStore | undefined
 }): ReactNode {
   const label = useBrandLabel(t, identityStore)
-  return <span className="wk-sidebar-brand-name" title={label}>{label}</span>
+  return <span className={cx(s['wk-sidebar-brand-name'])} title={label}>{label}</span>
 }
 
 function DreamTeamEmblemSvg({ size }: { readonly size: number }): ReactNode {
@@ -71,7 +73,7 @@ function DreamTeamEmblemSvg({ size }: { readonly size: number }): ReactNode {
 /**
  * Render the Dream Team geometric emblem and localized company title in `conversation.hero.brand.mark`.
  * Uses pure `--dsw-alias-*` tokens so Light and Dark themes invert cleanly, while pairing with
- * `styles.ts` (`span:has(> [data-slot='conversation.hero.brand.mark'] > [data-company-hero-brand]) + span { display: none }`) to hide the
+ * `global.css` (`span:has(> [data-slot='conversation.hero.brand.mark'] > [data-company-hero-brand]) + span { display: none }`) to hide the
  * unslotted upstream Hero headline without touching `vendor/dsh/`.
  */
 export function DreamTeamHeroMark({ size = 34, className, t, identityStore }: {
@@ -84,14 +86,14 @@ export function DreamTeamHeroMark({ size = 34, className, t, identityStore }: {
   return (
     <>
       <span
-        className={className === undefined ? 'wk-hero-brand-mark' : `wk-hero-brand-mark ${className}`}
+        className={cx(s['wk-hero-brand-mark'], className)}
         data-company-hero-brand=""
         style={{ width: size, height: size }}
         aria-hidden="true"
       >
         <DreamTeamEmblemSvg size={size} />
       </span>
-      <span className="wk-hero-title-group" data-company-hero-title="">
+      <span className={cx(s['wk-hero-title-group'])} data-company-hero-title="">
         {label}
       </span>
     </>
@@ -108,7 +110,7 @@ export function DreamTeamSidebarMark({ size = 24, className }: {
 }): ReactNode {
   return (
     <span
-      className={className === undefined ? 'wk-sidebar-brand-mark' : `wk-sidebar-brand-mark ${className}`}
+      className={cx(s['wk-sidebar-brand-mark'], className)}
       data-company-sidebar-brand=""
       style={{ width: size, height: size }}
       aria-hidden="true"

@@ -9,6 +9,7 @@ import {
   createInlineCoachingStore,
   INLINE_COACHING_OVERLAY_ID,
 } from '../../../packages/company-pack/src/client/ux/inline-coaching-overlay.tsx'
+import inlineCoachingCss from '../../../packages/company-pack/src/client/ux/inline-coaching-overlay.module.css'
 import { registerWaveS1Ux } from '../../../packages/company-pack/src/client/ux/register-s1-ux.ts'
 import { createAttentionRegistry } from '../../../packages/company-pack/src/client/contract/attention-registry.ts'
 import { createCompanySlotRuntime } from '../../support/company-slot-runtime.ts'
@@ -72,8 +73,8 @@ describe('V6.5 Slice 4 · InlineCoachingOverlay (shell.overlay 一句话立规�
       })
       expect(document.body.querySelector('[data-coaching-role="vp-sales"]')?.getAttribute('aria-pressed')).toBe('true')
       // 负例留证 2026-12-07：BUG-615 —— Modal 未传 wk-coaching-modal 与 wk-coaching-modal-content 类 ⇒ 矮视口按钮裁出屏幕，红；传入后绿。
-      expect(document.body.querySelector('[role="dialog"].wk-coaching-modal')).not.toBeNull()
-      expect(document.body.querySelector('[role="dialog"].wk-coaching-modal .wk-coaching-modal-content')).not.toBeNull()
+      expect(document.body.querySelector(`[role="dialog"].${inlineCoachingCss['wk-coaching-modal']}`)).not.toBeNull()
+      expect(document.body.querySelector(`[role="dialog"].${inlineCoachingCss['wk-coaching-modal']} .${inlineCoachingCss['wk-coaching-modal-content']}`)).not.toBeNull()
 
       // Switch to English -> zero Chinese residue
       await rt.setLocale('en')

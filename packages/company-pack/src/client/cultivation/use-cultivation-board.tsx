@@ -24,6 +24,8 @@ import {
   type DraftProblem,
 } from '../contract/cultivation-actions.ts'
 import type { CultivationContext } from '../../lib/cultivation/cultivation-context.ts'
+import { cx } from '../contract/cx.ts'
+import s from './cultivation.module.css'
 
 /** 正文折叠阈值：超过这么多行就先只展前几行（长正文不该把别的待办顶走）。 */
 export const BODY_PREVIEW_LINES = 4
@@ -123,7 +125,7 @@ export function useCultivationBoard(props: CultivationBoardStateProps) {
     hidden <= 0
       ? null
       : (
-        <div className="wk-cultivation-actions">
+        <div className={cx(s['wk-cultivation-actions'])}>
           <Button size="sm" onClick={() => { setExpandedLists(previous => ({ ...previous, [key]: previous[key] !== true })) }}>
             {expandedLists[key] === true ? copy.listShowLess : copy.listShowAll(total)}
           </Button>

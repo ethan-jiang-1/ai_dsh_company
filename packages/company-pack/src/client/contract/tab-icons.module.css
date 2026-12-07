@@ -1,0 +1,77 @@
+/* ── 公司页签标题（icon × 语义色向，RFC 2026-09-27；tab-icons.tsx 消费）─────────
+   色 = 方向（琥珀注意 / 蓝执行 / 紫机制 / 绿人心），icon = 面板身份；族内主/次两档。
+   颜色一律平台**静态色相族**令牌——跨浅/深主题稳定的识别色；alias 墨色层在暗色下
+   退化为墨/白，不能当识别色（RFC §色令牌）。只给 icon 上色，文字保持默认前景。 */
+.wk-tab-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.wk-tab-icon {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+}
+.wk-tab-title svg {
+  flex: none;
+}
+.wk-tone-attention { color: var(--dsw-static-amber-500); }
+/* 待办：注意·要人（橙·中） */
+.wk-tone-burn { color: var(--dsw-static-amber-400); }
+/* 用量：注意·消耗（橙·亮） */
+.wk-tone-overview { color: var(--dsw-static-blue-600); }
+/* 看板：执行·总览（正蓝锚点） */
+.wk-tone-work { color: var(--dsw-static-blue-800); }
+/* 任务板：执行·工作台（藏青——与看板深浅分明） */
+.wk-tone-structure { color: var(--dsw-static-deepseek-400); }
+/* 依赖图：机制·结构（淡紫蓝——与正蓝拉开明度） */
+.wk-tone-archive { color: var(--dsw-static-amber-600); }
+/* 台账：账（赭色——移出蓝系，账本皮革色） */
+.wk-tone-people { color: var(--dsw-static-green-500); }
+/* 在场：人·在线 */
+.wk-tone-growth { color: var(--dsw-static-green-400); }
+.wk-guide-entry:focus-visible {
+  outline: 2px solid var(--dsw-alias-brand-primary);
+  outline-offset: 1px;
+}
+.wk-guide-entry {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  padding: 12px 14px;
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  border-radius: var(--dsw-radius-xl);
+  background: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-label-primary);
+  text-align: left;
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .wk-guide-entry:hover {
+    background: var(--dsw-alias-interactive-bg-hover);
+  }
+}
+.wk-guide-entry-icon {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--dsw-alias-label-secondary);
+}
+.wk-guide-entry-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.wk-guide-entry-label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--dsw-alias-label-primary);
+}
+.wk-guide-entry-desc {
+  font-size: 11.5px;
+  color: var(--dsw-alias-label-secondary);
+  line-height: 1.4;
+}

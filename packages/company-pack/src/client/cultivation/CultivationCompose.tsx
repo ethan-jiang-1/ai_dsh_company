@@ -33,6 +33,9 @@ import type { ComposeIntentStore, ComposeIntentTarget } from '../contract/compos
 import { extractDeliverableRelativePath, extractDeliverableTarget } from '../contract/deliverables-focus-store.ts'
 import { CultivationContextPicker, type ContextPickerPick } from './CultivationContextPicker.tsx'
 import type { ContextDeliverableRow, ContextSessionRow, CultivationContextSources } from '../contract/cultivation-context-data.ts'
+import { cx } from '../contract/cx.ts'
+import primitivesCss from '../contract/primitives.module.css'
+import s from './cultivation.module.css'
 
 /** 已选背景的展示卡（ref 是命令载荷；其余字段只用于显示）。 */
 export interface ComposeContextCard {
@@ -390,37 +393,37 @@ export function CultivationCompose(props: CultivationComposeProps) {
   const hasDraft = work.trim() !== '' || expectation.trim() !== '' || body.trim() !== ''
 
   return (
-    <div className="wk-activity-block wk-cultivation-compose" aria-label={CULTIVATION_COPY.composeAria}>
-      {props.teammate === true && <div className="wk-meta wk-cultivation-teammate">{CULTIVATION_COPY.teammateBanner}</div>}
+    <div className={cx(primitivesCss['wk-activity-block'], 'wk-cultivation-compose')} aria-label={CULTIVATION_COPY.composeAria}>
+      {props.teammate === true && <div className={cx(primitivesCss['wk-meta'], s['wk-cultivation-teammate'])}>{CULTIVATION_COPY.teammateBanner}</div>}
       {!open
         ? (
-          <div className="wk-cultivation-main-entry">
+          <div className={cx(s['wk-cultivation-main-entry'])}>
             <Button variant="primary" onClick={openForm}>{CULTIVATION_COPY.composeOpen}</Button>
           </div>
         )
         : (
-          <div className="wk-cultivation-compose-form">
-            <label className="wk-cultivation-field">
-              <span className="wk-meta">{CULTIVATION_COPY.workLabel}</span>
+          <div className={cx(s['wk-cultivation-compose-form'])}>
+            <label className={cx(s['wk-cultivation-field'])}>
+              <span className={cx(primitivesCss['wk-meta'])}>{CULTIVATION_COPY.workLabel}</span>
               <textarea
-                className="wk-cultivation-body-input"
+                className={cx(s['wk-cultivation-body-input'])}
                 value={work}
                 rows={2}
                 placeholder={CULTIVATION_COPY.workPlaceholder}
                 onChange={(event) => { setWork(event.target.value); setProblem(null) }}
               />
             </label>
-            <label className="wk-cultivation-field">
-              <span className="wk-meta">{CULTIVATION_COPY.expectationLabel}</span>
+            <label className={cx(s['wk-cultivation-field'])}>
+              <span className={cx(primitivesCss['wk-meta'])}>{CULTIVATION_COPY.expectationLabel}</span>
               <Input
                 value={expectation}
                 placeholder={CULTIVATION_COPY.expectationPlaceholder}
                 onChange={(event) => { setExpectation(event.target.value); setProblem(null) }}
               />
             </label>
-            <div className="wk-cultivation-field">
-              <span className="wk-meta">{CULTIVATION_COPY.targetRoleLabel}</span>
-              <div className="wk-cultivation-roles" role="group" aria-label={CULTIVATION_COPY.targetRoleLabel}>
+            <div className={cx(s['wk-cultivation-field'])}>
+              <span className={cx(primitivesCss['wk-meta'])}>{CULTIVATION_COPY.targetRoleLabel}</span>
+              <div className={cx(s['wk-cultivation-roles'])} role="group" aria-label={CULTIVATION_COPY.targetRoleLabel}>
                 {[props.viewerRole, ...CULTIVATION_ROLES.filter(role => role !== props.viewerRole)].map(role => (
                   <Pill
                     key={role}
@@ -432,26 +435,26 @@ export function CultivationCompose(props: CultivationComposeProps) {
                   </Pill>
                 ))}
               </div>
-              <span className="wk-meta wk-cultivation-role-hint">
+              <span className={cx(primitivesCss['wk-meta'], s['wk-cultivation-role-hint'])}>
                 {isSuggest ? CULTIVATION_COPY.suggestNote(roleLabel(targetRole)) : CULTIVATION_COPY.selfNote(roleLabel(props.viewerRole))}
               </span>
             </div>
-            <label className="wk-cultivation-field">
-              <span className="wk-meta">{context === null ? CULTIVATION_COPY.bodyLabel : CULTIVATION_COPY.bodyOptionalLabel}</span>
+            <label className={cx(s['wk-cultivation-field'])}>
+              <span className={cx(primitivesCss['wk-meta'])}>{context === null ? CULTIVATION_COPY.bodyLabel : CULTIVATION_COPY.bodyOptionalLabel}</span>
               <textarea
-                className="wk-cultivation-body-input"
+                className={cx(s['wk-cultivation-body-input'])}
                 value={body}
                 rows={4}
                 onChange={(event) => { setBody(event.target.value); setProblem(null) }}
               />
-              <span className="wk-meta wk-cultivation-hint">
+              <span className={cx(primitivesCss['wk-meta'], s['wk-cultivation-hint'])}>
                 {context === null ? CULTIVATION_COPY.bodyHint : CULTIVATION_COPY.bodyOptionalHint}
               </span>
             </label>
             {canContext && (
-              <div className="wk-cultivation-context">
-                <div className="wk-cultivation-context-head">
-                  <span className="wk-meta">{CULTIVATION_COPY.contextLabel}</span>
+              <div className={cx(s['wk-cultivation-context'])}>
+                <div className={cx(s['wk-cultivation-context-head'])}>
+                  <span className={cx(primitivesCss['wk-meta'])}>{CULTIVATION_COPY.contextLabel}</span>
                   {context === null && contextStatus === 'idle' && (
                     <Button size="sm" aria-expanded={pickerOpen} aria-controls={pickerOpen ? pickerId : undefined}
                       onClick={(event) => { togglePicker(event.currentTarget) }}>
@@ -459,9 +462,9 @@ export function CultivationCompose(props: CultivationComposeProps) {
                     </Button>
                   )}
                 </div>
-                {contextStatus === 'loading' && <div className="wk-meta">{CULTIVATION_COPY.contextLoading}</div>}
+                {contextStatus === 'loading' && <div className={cx(primitivesCss['wk-meta'])}>{CULTIVATION_COPY.contextLoading}</div>}
                 {contextProblem !== null && (
-                  <div className="wk-meta wk-cultivation-problem">
+                  <div className={cx(primitivesCss['wk-meta'], s['wk-cultivation-problem'])}>
                     {contextProblem}
                     <Button size="sm" variant="ghost" aria-expanded={pickerOpen}
                       onClick={(event) => { togglePicker(event.currentTarget) }}>{CULTIVATION_COPY.contextAdd}</Button>
@@ -471,10 +474,10 @@ export function CultivationCompose(props: CultivationComposeProps) {
                   const isPathOnly = context.ref.kind === 'deliverable' && context.excerpt === context.ref.ref
                   const canExpand = !isPathOnly && context.excerpt.split('\n').length > 3
                   return (
-                    <div className="wk-cultivation-context-card" aria-label={CULTIVATION_COPY.composeContextAria(context.title)}>
-                      <div className="wk-cultivation-context-card-head">
+                    <div className={cx(s['wk-cultivation-context-card'])} aria-label={CULTIVATION_COPY.composeContextAria(context.title)}>
+                      <div className={cx(s['wk-cultivation-context-card-head'])}>
                         <strong>{context.title}</strong>
-                        <span className="wk-meta">
+                        <span className={cx(primitivesCss['wk-meta'])}>
                           {[
                             context.role === undefined ? '' : roleLabel(context.role),
                             context.subtitle === undefined ? '' : context.subtitle,
@@ -482,16 +485,16 @@ export function CultivationCompose(props: CultivationComposeProps) {
                           ].filter(part => part !== '').join(' · ')}
                         </span>
                       </div>
-                      <div className="wk-cultivation-context-excerpt" style={{ whiteSpace: 'pre-wrap' }}>
+                      <div className={cx(s['wk-cultivation-context-excerpt'])} style={{ whiteSpace: 'pre-wrap' }}>
                         {isPathOnly
                           ? <PathLabel path={context.ref.ref} />
                           : (expanded ? context.excerpt : context.excerpt.split('\n').slice(0, 3).join('\n'))}
                       </div>
-                      {context.truncated === true && <div className="wk-meta">{CULTIVATION_COPY.contextClipped}</div>}
+                      {context.truncated === true && <div className={cx(primitivesCss['wk-meta'])}>{CULTIVATION_COPY.contextClipped}</div>}
                       {secretLikeFindings(context.excerpt, lang).length > 0 && (
-                        <div className="wk-meta wk-cultivation-problem">{CULTIVATION_COPY.contextSecretWarning}</div>
+                        <div className={cx(primitivesCss['wk-meta'], s['wk-cultivation-problem'])}>{CULTIVATION_COPY.contextSecretWarning}</div>
                       )}
-                      <div className="wk-cultivation-actions">
+                      <div className={cx(s['wk-cultivation-actions'])}>
                         {canExpand && (
                           <Button size="sm" variant="ghost" aria-expanded={expanded}
                             onClick={() => { setExpanded(value => !value) }}>
@@ -524,21 +527,21 @@ export function CultivationCompose(props: CultivationComposeProps) {
               </div>
             )}
             {hasDraft && (
-              <details className="wk-cultivation-preview wk-diag-details" aria-label={CULTIVATION_COPY.previewLabel}>
+              <details className={cx(s['wk-cultivation-preview'], primitivesCss['wk-diag-details'])} aria-label={CULTIVATION_COPY.previewLabel}>
                 <summary>{CULTIVATION_COPY.previewLabel}</summary>
-                <div className="wk-cultivation-preview-row">
-                  <span className="wk-meta">{CULTIVATION_COPY.previewTarget}</span>
+                <div className={cx(s['wk-cultivation-preview-row'])}>
+                  <span className={cx(primitivesCss['wk-meta'])}>{CULTIVATION_COPY.previewTarget}</span>
                   <strong>{roleLabel(targetRole)}{isSuggest ? CULTIVATION_COPY.composeSuggestionSuffix : ''}</strong>
                 </div>
                 {previewRows.map(row => (
-                  <div key={row.label} className="wk-cultivation-preview-row">
-                    <span className="wk-meta">{row.label}</span>
+                  <div key={row.label} className={cx(s['wk-cultivation-preview-row'])}>
+                    <span className={cx(primitivesCss['wk-meta'])}>{row.label}</span>
                     <span>{row.value}</span>
                   </div>
                 ))}
               </details>
             )}
-            <div className="wk-cultivation-actions">
+            <div className={cx(s['wk-cultivation-actions'])}>
               <Button variant="primary" disabled={pending || contextStatus === 'loading'} onClick={() => { void submit() }}>
                 {pending ? CULTIVATION_COPY.running : CULTIVATION_COPY.submit}
               </Button>
@@ -547,12 +550,12 @@ export function CultivationCompose(props: CultivationComposeProps) {
           </div>
         )}
       {problem !== null && (
-        <div className="wk-meta wk-cultivation-problem">
+        <div className={cx(primitivesCss['wk-meta'], s['wk-cultivation-problem'])}>
           {typeof problem === 'string' ? problem : resolveDraftProblem(problem, lang)}
         </div>
       )}
       {outcome !== null && (
-        <div className={outcome.ok ? 'wk-meta wk-cultivation-outcome' : 'wk-meta wk-cultivation-problem'}>
+        <div className={outcome.ok ? cx(primitivesCss['wk-meta'], s['wk-cultivation-outcome']) : cx(primitivesCss['wk-meta'], s['wk-cultivation-problem'])}>
           {outcome.text}
         </div>
       )}

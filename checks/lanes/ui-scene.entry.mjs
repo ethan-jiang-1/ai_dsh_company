@@ -701,7 +701,7 @@ async function runSeededPlaywrightSubcheck(targetUrl, world, baseUrl, token) {
       } else {
         await sleepMs(250)
         const expandedCheck = await page.evaluate(() => {
-          const headerBadge = document.querySelector('.wk-preset-header-label')
+          const headerBadge = document.querySelector('[class*="wk-preset-header-label"]')
           const headerRect = headerBadge?.getBoundingClientRect()
           const rightPane = document.querySelector('[data-sidebar-right-session]:not([hidden]) [data-sidebar-right-open]')
             ?? document.querySelector('[data-sidebar-right-open]')
@@ -739,7 +739,7 @@ async function runSeededPlaywrightSubcheck(targetUrl, world, baseUrl, token) {
       const narrowOverflow = await scanHorizontalOverflow(page)
       const narrowClip = await scanContainerClipping(page)
       const narrowGeom = await page.evaluate(() => {
-        const headerBadge = document.querySelector('.wk-preset-header-label')
+        const headerBadge = document.querySelector('[class*="wk-preset-header-label"]')
         const rect = headerBadge?.getBoundingClientRect()
         return {
           badgePresent: rect !== undefined && rect.width > 0,
@@ -853,7 +853,7 @@ async function runSeededPlaywrightSubcheck(targetUrl, world, baseUrl, token) {
         return await page.evaluate(() => {
           const rightRoot = document.querySelector('[data-sidebar-right-session]:not([hidden])') ?? document
           if (rightRoot.querySelector('[data-company-hub="archive"]') !== null) return true
-          const guideBtn = [...rightRoot.querySelectorAll('.wk-guide-entry')].find(el => /档案室|Archives?/i.test(el.textContent ?? ''))
+          const guideBtn = [...rightRoot.querySelectorAll('button[class*="wk-guide-entry"]')].find(el => /档案室|Archives?/i.test(el.textContent ?? ''))
           if (guideBtn instanceof HTMLElement) {
             guideBtn.click()
             return true
@@ -862,11 +862,16 @@ async function runSeededPlaywrightSubcheck(targetUrl, world, baseUrl, token) {
         })
       }, 4_000, 100)
       await waitUntil(async () => (await page.locator('[data-company-hub="archive"]').count()) > 0, 4_000, 100)
-      const stressSlugBtn = page.locator('[data-company-hub="archive"] button.wk-deliverable-slug').filter({ hasText: 'reconciliation-stress' }).first()
+      const stressSlugBtn = page.locator('[data-company-hub="archive"] button[class*="wk-deliverable-slug"]').filter({ hasText: 'reconciliation-stress' }).first()
       if ((await stressSlugBtn.count()) > 0) {
         await stressSlugBtn.click({ timeout: 3_000 })
       }
-      await waitUntil(async () => (await page.locator('.wk-resource-pane[data-motion-slug="reconciliation-stress"], .wk-resource-pane').count()) > 0, 5_000, 100)
+      await waitUntil(async () => {
+        const pane = page.locator('[class*="wk-resource-pane"][data-motion-slug="reconciliation-stress"]').first()
+        if ((await pane.count()) === 0) return false
+        const text = await pane.innerText().catch(() => '')
+        return text.includes('Section 70')
+      }, 8_000, 100)
       const scrollAudit = await scanVerticalScrollTraps(page)
       if ((scrollAudit?.traps?.length ?? 0) > 0) {
         failures.push(`seeded-scroll-trap(BUG-611/613): 右栏/容器存在不可滚或顶裁陷阱（${JSON.stringify(scrollAudit.traps)}）`)
@@ -876,7 +881,7 @@ async function runSeededPlaywrightSubcheck(targetUrl, world, baseUrl, token) {
       } else {
         const negScroll = await withPageStyle(
           page,
-          '.wk-resource-pane, .wk-hub-body, .wk-guide-hub { overflow: hidden !important; max-height: 160px !important; }',
+          '[class*="wk-resource-pane"], [class*="wk-hub-body"], [class*="wk-guide-hub"] { overflow: hidden !important; max-height: 160px !important; }',
           () => scanVerticalScrollTraps(page),
         )
         if ((negScroll?.traps?.length ?? 0) === 0) {
@@ -936,7 +941,7 @@ async function runSeededPlaywrightSubcheck(targetUrl, world, baseUrl, token) {
 
     // 4. 打开 HQ 核对旧版无 frontmatter 中文键 company.md 解析、Day 0 出厂示例横幅（BUG-592）、英文品牌本地化（BUG-608）与政策条数不截断（BUG-628）
     if (LANG === 'en') {
-      const brandText = await page.locator('.wk-sidebar-brand-name').first().innerText().catch(() => '')
+      const brandText = await page.locator('[class*="wk-sidebar-brand-name"]').first().innerText().catch(() => '')
       if (!brandText.includes('DSH Dream Team') || brandText.includes('DSH 梦之队')) {
         failures.push(`seeded-en-brand(BUG-608): 英文界面侧栏品牌词标未本地化或泄漏中文（${brandText}）`)
       }

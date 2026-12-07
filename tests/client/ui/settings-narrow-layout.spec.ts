@@ -12,7 +12,9 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { repositoryRoot } from '../../../tools/lib/core/repository-layout.mjs'
 
-const STYLES = readFileSync(join(repositoryRoot, 'packages', 'company-pack', 'src', 'client', 'ui', 'styles.ts'), 'utf8')
+import { readAllClientCss } from '../../support/client-css-sources.ts'
+
+const STYLES = readAllClientCss()
 const VENDOR_SETTINGS_CSS = readFileSync(
   join(repositoryRoot, 'vendor', 'dsh', 'packages', 'client', 'ui-settings-general', 'src', 'client', 'SettingsRoot.module.css'),
   'utf8',

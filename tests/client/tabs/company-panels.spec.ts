@@ -22,6 +22,7 @@ import type { BudgetSummary } from '../../../packages/company-pack/src/lib/accou
 import { boardColumns, tasksFromTeamView, type BoardColumn } from '../../../packages/company-pack/src/lib/presence/board.ts'
 import { activityFromEvents, diffActivity, presenceFromEvents, type ActivityEntry, type PresenceRow, type TeamViewLike } from '../../../packages/company-pack/src/lib/presence/presence.ts'
 import { assertEnglishUiClean } from '../../support/i18n-assertions.ts'
+import { readAllClientCss } from '../../support/client-css-sources.ts'
 import { translateWithLocaleRuntime as translateWith } from '../../support/company-slot-runtime.ts'
 
 const ROOT = resolve('.')
@@ -252,7 +253,7 @@ describe('BoardPanel（分叉警示、BUG-027、BUG-277/278、BUG-358、视觉�
 
     const emit = (process.env as Record<string, string | undefined>).BOARD_DRIFT_EMIT
     if (emit !== undefined && emit !== '') {
-      const source = readFileSync(join(ROOT, 'packages', 'company-pack', 'src', 'client', 'ui', 'styles.ts'), 'utf8')
+      const source = readAllClientCss()
       const start = source.indexOf('const CSS = `') + 'const CSS = `'.length
       const css = source.slice(start, source.indexOf('`', start))
       writeFileSync(emit, JSON.stringify({ css, html, note: '事故板面：task-3 声明依赖未落板 / task-4 健康对照' }), 'utf8')

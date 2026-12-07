@@ -15,6 +15,9 @@ import type { DagLayout } from '../../lib/presence/dag.ts'
 import type { ActivityEntry, PresenceRow } from '../../lib/presence/presence.ts'
 import { memberDot } from '../../lib/presence/presence-status.ts'
 import { defaultCompanyT, type CompanyKey, type CompanyT } from '../locales.ts'
+import { cx } from '../contract/cx.ts'
+import primitivesCss from '../contract/primitives.module.css'
+import s from './tabs.module.css'
 
 const defaultT = defaultCompanyT
 
@@ -81,12 +84,12 @@ function statusBadge(node: DagLayout['nodes'][number], t: CompanyT): { text: str
   if (node.waitingOn > 0) {
     return {
       text: node.waitingOn === 1 ? t('dag.status.waitingOne') : t('dag.status.waiting', { count: node.waitingOn }),
-      className: 'wk-dag-wait',
+      className: cx(s['wk-dag-wait']),
     }
   }
-  if (node.status === 'completed') return { text: t('dag.status.completed'), className: 'wk-dag-done' }
-  if (node.status === 'in_progress') return { text: t('dag.status.in_progress'), className: 'wk-dag-progress' }
-  return { text: t('dag.status.ready'), className: 'wk-dag-ready' }
+  if (node.status === 'completed') return { text: t('dag.status.completed'), className: cx(s['wk-dag-done']) }
+  if (node.status === 'in_progress') return { text: t('dag.status.in_progress'), className: cx(s['wk-dag-progress']) }
+  return { text: t('dag.status.ready'), className: cx(s['wk-dag-ready']) }
 }
 
 /**
@@ -97,7 +100,7 @@ function statusBadge(node: DagLayout['nodes'][number], t: CompanyT): { text: str
  * @returns 提示行。
  */
 export function StateNote({ text, kind = 'empty' }: { readonly text: string; readonly kind?: 'empty' | 'loading' }) {
-  return <div className={kind === 'loading' ? 'wk-meta wk-loading' : 'wk-meta wk-empty'}>{text}</div>
+  return <div className={kind === 'loading' ? cx(primitivesCss['wk-meta'], primitivesCss['wk-loading']) : cx(primitivesCss['wk-meta'], primitivesCss['wk-empty'])}>{text}</div>
 }
 
 /**
@@ -112,7 +115,7 @@ function columnLabel(column: BoardColumn, t: CompanyT = defaultT): string {
 
 /** 实时流断开时的统一错误条：显示的是投影快照，可能过期（BUG-105）。 */
 export function StreamErrorNotice({ message, t = defaultT }: { readonly message: string; readonly t?: CompanyT }) {
-  return <div className="wk-error" role="status">{t('stream.error', { message })}</div>
+  return <div className={cx(primitivesCss['wk-error'])} role="status">{t('stream.error', { message })}</div>
 }
 
 export function BoardPanel({
@@ -125,19 +128,19 @@ export function BoardPanel({
   readonly t?: CompanyT
 }) {
   return (
-    <div className="wk-board" role="list" aria-label={t('board.aria')}>
+    <div className={cx(s['wk-board'])} role="list" aria-label={t('board.aria')}>
       {columns.map(column => (
-        <section className="wk-column" key={column.status} role="listitem" aria-label={t('board.columnAria', { label: columnLabel(column, t) })}>
-          <div className="wk-column-head">
+        <section className={cx(s['wk-column'])} key={column.status} role="listitem" aria-label={t('board.columnAria', { label: columnLabel(column, t) })}>
+          <div className={cx(s['wk-column-head'])}>
             <span>{columnLabel(column, t)}</span>
-            <span className="wk-column-count">{column.cards.length}</span>
+            <span className={cx(s['wk-column-count'])}>{column.cards.length}</span>
           </div>
           {column.cards.length === 0
             ? <StateNote text={t('board.emptyColumn')} />
             : column.cards.map(card => (
-              <article className="wk-card" key={card.id}>
-                <div className="wk-card-subject">{card.subject}</div>
-                <div className="wk-card-foot">
+              <article className={cx(s['wk-card'])} key={card.id}>
+                <div className={cx(s['wk-card-subject'])}>{card.subject}</div>
+                <div className={cx(s['wk-card-foot'])}>
                   <Tag tone={taskTone(column.status)}>{card.ownerLabel === null ? t('tasks.unassigned') : roleLabel(card.ownerLabel)}</Tag>
                   {/* 「依赖已就绪 / 等 …」只在**待办**卡上有意义：它是"这活现在能不能开工"的答案。
                       已完成/进行中的卡挂这枚徽章只会制造噪声——2026-10-19 真投影实测：147 枚徽章里
@@ -145,18 +148,18 @@ export function BoardPanel({
                       门槛看 `column.status` 而不是 `card.ready`：后者对非 pending 恒 false，单看它会
                       把 pending 的「等 …」也一起吞掉。 */}
                   {column.status === 'pending' && card.blockedBy.length > 0 && (
-                    <Tag tone={card.ready ? 'success' : 'warning'} className="wk-tag-wrap">
+                    <Tag tone={card.ready ? 'success' : 'warning'} className={cx(primitivesCss['wk-tag-wrap'])}>
                       {card.ready ? t('board.ready') : t('board.waiting', { ids: joinList(card.blockedBy, listSeparator(t)) })}
                     </Tag>
                   )}
                   {/* 声明 vs 板面：任务文本里写了"依赖 T1,T2"而板面没有这条边 ⇒ 上面那句
                       "依赖已就绪"是**假信号**（2026-10-13 真事故：静默缺边）。这条 tag 拆穿它。 */}
-                  {card.drift !== null && <Tag tone="warning" className="wk-tag-wrap">⚠ {driftText(card.drift, t)}</Tag>}
+                  {card.drift !== null && <Tag tone="warning" className={cx(primitivesCss['wk-tag-wrap'])}>⚠ {driftText(card.drift, t)}</Tag>}
                   {/* BUG-277/278：读模型标出来的降级（缺 revision / 未知 status）必须到卡面，
                       否则「折成待办」与「真的待办」在页面上同一副脸。 */}
                   {card.statusGap && <Tag tone="warning">{t('tasks.gap.status')}</Tag>}
                   {card.revisionGap && <Tag tone="warning">{t('tasks.gap.revision')}</Tag>}
-                  <span className="wk-card-id">{card.id}@{card.revision}</span>
+                  <span className={cx(s['wk-card-id'])}>{card.id}@{card.revision}</span>
                 </div>
               </article>
             ))}
@@ -266,10 +269,10 @@ export function DagPanel({
   if (!hasNodes) return <StateNote text={t('dag.empty')} />
   const scale = availableWidth === 0 ? 1 : fitScale(availableWidth, layout.width)
   return (
-    <div className="wk-dag-fit" ref={fitRef}>
+    <div className={cx('wk-dag-fit')} ref={fitRef}>
       <div style={{ width: `${String(Math.round(layout.width * scale))}px`, height: `${String(Math.round(layout.height * scale))}px` }}>
         <svg
-          className="wk-dag-svg"
+          className={cx(s['wk-dag-svg'])}
           width={layout.width}
           height={layout.height}
           viewBox={`0 0 ${String(layout.width)} ${String(layout.height)}`}
@@ -282,10 +285,10 @@ export function DagPanel({
             Chrome 124+/Firefox 支持，Safari 无信号——不支持时 marker 会 fallback 成黑，
             深色主题下箭头直接看不见。 */}
             <marker id={waitMarkerId} viewBox="0 0 8 8" refX={7} refY={4} markerWidth={7} markerHeight={7} orient="auto-start-reverse">
-              <path className="wk-arrow-tip-wait" d="M 0 0 L 8 4 L 0 8 z" />
+              <path className={cx(s['wk-arrow-tip-wait'])} d="M 0 0 L 8 4 L 0 8 z" />
             </marker>
             <marker id={doneMarkerId} viewBox="0 0 8 8" refX={7} refY={4} markerWidth={7} markerHeight={7} orient="auto-start-reverse">
-              <path className="wk-arrow-tip-done" d="M 0 0 L 8 4 L 0 8 z" />
+              <path className={cx(s['wk-arrow-tip-done'])} d="M 0 0 L 8 4 L 0 8 z" />
             </marker>
             {layout.nodes.map((node, nodeIndex) => (
               <clipPath key={`clip-${node.id}`} id={`${markerPrefix}-node-clip-${String(nodeIndex)}`}>
@@ -299,7 +302,7 @@ export function DagPanel({
             return (
               <path
                 key={`${edge.from}->${edge.to}`}
-                className="wk-edge"
+                className={cx(s['wk-edge'])}
                 data-done={edge.done}
                 data-highlighted={edgeHighlighted ? 'true' : undefined}
                 data-dimmed={edgeDimmed ? 'true' : undefined}
@@ -338,7 +341,7 @@ export function DagPanel({
             return (
               <g key={node.id} transform={`translate(${String(node.x)} ${String(node.y)})`}>
                 <g
-                  className="wk-node"
+                  className={cx(s['wk-node'])}
                   data-task-id={node.id}
                   data-status={node.status}
                   data-selected={isSelected ? 'true' : undefined}
@@ -357,26 +360,26 @@ export function DagPanel({
                   }}
                 >
                   <rect
-                    className="wk-dag-card"
+                    className={cx(s['wk-dag-card'])}
                     width={node.width}
                     height={node.height}
                     rx={8}
                     fill="var(--dsw-alias-bg-layer-1)"
                     stroke="var(--dsw-alias-border-l2)"
                   />
-                  <g className="wk-dag-node" transform="translate(9 7)" clipPath={`url(#${nodeClipId})`}>
+                  <g className={cx(s['wk-dag-node'])} transform="translate(9 7)" clipPath={`url(#${nodeClipId})`}>
                     <title>{`${node.id}: ${node.subject}`}</title>
-                    <circle className="wk-dag-dot" data-status={node.status} cx={4} cy={9} r={4} />
-                    <text className="wk-dag-node-title" x={13} y={16}>{titleLine1}</text>
-                    {titleLine2 !== null && <text className="wk-dag-node-title" x={13} y={29}>{titleLine2}</text>}
-                    <g className="wk-dag-meta" transform="translate(13 0)">
+                    <circle className={cx(s['wk-dag-dot'])} data-status={node.status} cx={4} cy={9} r={4} />
+                    <text className={cx(s['wk-dag-node-title'])} x={13} y={16}>{titleLine1}</text>
+                    {titleLine2 !== null && <text className={cx(s['wk-dag-node-title'])} x={13} y={29}>{titleLine2}</text>}
+                    <g className={cx('wk-dag-meta')} transform="translate(13 0)">
                       {owner !== null && (
                         <>
-                          <rect className="wk-dag-owner-pill" x={0} y={36} width={ownerWidth} height={12} rx={4} />
-                          <text className="wk-dag-owner" x={5} y={45.5}>{owner}</text>
+                          <rect className={cx(s['wk-dag-owner-pill'])} x={0} y={36} width={ownerWidth} height={12} rx={4} />
+                          <text className={cx(s['wk-dag-owner'])} x={5} y={45.5}>{owner}</text>
                         </>
                       )}
-                      <text className={`wk-dag-status ${badge.className}`} x={badgeX} y={45.5}>{badgeText}</text>
+                      <text className={cx(s['wk-dag-status'], badge.className)} x={badgeX} y={45.5}>{badgeText}</text>
                     </g>
                   </g>
                 </g>
@@ -386,9 +389,9 @@ export function DagPanel({
         </svg>
       </div>
       {selectedNode !== null ? (
-        <div className="wk-dag-detail-bar" data-dag-detail="">
-          <span className="wk-meta">{t('dag.selectedTask', { subject: selectedNode.subject })}</span>
-          <span className="wk-dag-detail-actions">
+        <div className={cx(s['wk-dag-detail-bar'])} data-dag-detail="">
+          <span className={cx(primitivesCss['wk-meta'])}>{t('dag.selectedTask', { subject: selectedNode.subject })}</span>
+          <span className={cx(s['wk-dag-detail-actions'])}>
             {selectedNode.ownerLabel !== null && onInspectAssignee !== undefined ? (() => {
               const ownerLabel = selectedNode.ownerLabel
               return (
@@ -416,7 +419,7 @@ export function DagPanel({
               {t('dag.clearSelection')}
             </Button>
           </span>
-          {inspectNotice !== null ? <div className="wk-meta" role="status">{t(`dag.${inspectNotice}`)}</div> : null}
+          {inspectNotice !== null ? <div className={cx(primitivesCss['wk-meta'])} role="status">{t(`dag.${inspectNotice}`)}</div> : null}
         </div>
       ) : null}
     </div>
@@ -441,8 +444,8 @@ export function PresencePanel({ rows, activity, activityCapped = 0, activityLimi
       {rows.length === 0
         ? <StateNote text={t('presence.empty')} />
         : rows.map(row => (
-          <div className="wk-row" key={row.id}>
-            <span className="wk-row-name">
+          <div className={cx(primitivesCss['wk-row'])} key={row.id}>
+            <span className={cx(primitivesCss['wk-row-name'])}>
               <StateDot state={memberDot(row.status)} />
               {row.displayName}
               {row.role === 'lead' ? <Tag tone="neutral">{t('presence.leadTag')}</Tag> : null}
@@ -450,17 +453,17 @@ export function PresencePanel({ rows, activity, activityCapped = 0, activityLimi
             <Tag tone={row.status === 'failed' ? 'danger' : row.status === 'running' ? 'info' : 'outline'}>
               {t(`presence.status.${row.status}`)}
             </Tag>
-            <span className="wk-row-task" title={row.currentTasks === null ? '' : joinList(row.currentTasks, listSeparator(t))}>{row.currentTasks === null ? '—' : joinList(row.currentTasks, listSeparator(t))}</span>
+            <span className={cx(primitivesCss['wk-row-task'])} title={row.currentTasks === null ? '' : joinList(row.currentTasks, listSeparator(t))}>{row.currentTasks === null ? '—' : joinList(row.currentTasks, listSeparator(t))}</span>
           </div>
         ))}
-      <div className="wk-section-title">{t('presence.activity')}</div>
+      <div className={cx(primitivesCss['wk-section-title'])}>{t('presence.activity')}</div>
       {activityCapped > 0 && (
-        <div className="wk-meta">{t('presence.activityCapped', { count: activityCapped, limit: activityLimit })}</div>
+        <div className={cx(primitivesCss['wk-meta'])}>{t('presence.activityCapped', { count: activityCapped, limit: activityLimit })}</div>
       )}
       {activity.length === 0
         ? <StateNote text={t('presence.emptyActivity')} />
         : (
-          <ul className="wk-activity">
+          <ul className={cx(primitivesCss['wk-activity'])}>
             {activity.map(entry => (
               /* key 用内容而非下标：列表倒序重建时下标会整体位移，用下标会让**旧条目重放动画** */
               <li key={`${String(entry.time)}-${entry.kind}-${entry.text}`}>{activityText(entry, t)}</li>
@@ -542,8 +545,8 @@ export function BudgetPanel({ summary, t = defaultT }: { readonly summary: Budge
     : null
   return (
     <div>
-      <div className="wk-usage-total">{formatTokens(total)} <span className="wk-meta">{t('budget.tokensUnit')}</span></div>
-      <div className="wk-meta">
+      <div className={cx(s['wk-usage-total'])}>{formatTokens(total)} <span className={cx(primitivesCss['wk-meta'])}>{t('budget.tokensUnit')}</span></div>
+      <div className={cx(primitivesCss['wk-meta'])}>
         {t('budget.turns', { turns: summary.turns ?? '—' })} · {t('budget.steps', { steps: summary.steps ?? '—' })}
         {toolSharePct === null ? '' : ` · ${t('budget.toolShare', { share: toolSharePct })}`}
       </div>
@@ -551,13 +554,13 @@ export function BudgetPanel({ summary, t = defaultT }: { readonly summary: Budge
         const safeTokens = Number.isFinite(row.tokens) ? row.tokens : 0
         const safePct = Number.isFinite(row.share) ? Math.round(row.share * 100) : 0
         return (
-          <div className="wk-usage-row" key={row.label}>
-            <div className="wk-usage-head">
+          <div className={cx(s['wk-usage-row'])} key={row.label}>
+            <div className={cx(s['wk-usage-head'])}>
               <span>{BUDGET_ROW_KEYS[row.id] === undefined ? row.label : t(BUDGET_ROW_KEYS[row.id] as CompanyKey)}</span>
               <span>{formatTokens(safeTokens)}{t('budget.share', { share: safePct })}</span>
             </div>
-            <div className="wk-bar">
-              <div className="wk-bar-fill" style={{ width: `${String(safePct)}%` }} />
+            <div className={cx(s['wk-bar'])}>
+              <div className={cx(s['wk-bar-fill'])} style={{ width: `${String(safePct)}%` }} />
             </div>
           </div>
         )

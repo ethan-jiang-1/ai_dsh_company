@@ -1,0 +1,25 @@
+.wk-role-chip-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  vertical-align: baseline;
+}
+.wk-role-chip-wrap::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: var(--wk-chip-accent, var(--dsw-alias-brand-primary));
+  flex: none;
+}
+.wk-role-chip-wrap[data-role="ceo"] { --wk-chip-accent: var(--dsw-alias-brand-primary); }
+.wk-role-chip-wrap[data-role="vp-eng"] { --wk-chip-accent: var(--dsw-static-amber-500); }
+.wk-role-chip-wrap[data-role="vp-sales"] { --wk-chip-accent: var(--dsw-static-red-600); }
+.wk-role-chip-wrap[data-role="coo"] { --wk-chip-accent: var(--dsw-static-green-500); }
+.wk-role-chip-wrap[data-role="cfo"] { --wk-chip-accent: var(--dsw-static-blue-600); }
+.wk-role-chip-wrap[data-role="cmo"] { --wk-chip-accent: var(--dsw-static-deepseek-600); }
+.wk-req-chip-wrap {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: baseline;
+}

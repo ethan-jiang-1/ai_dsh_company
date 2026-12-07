@@ -22,10 +22,11 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import ts from 'typescript'
 import { describe, expect, it } from 'vitest'
-import { clearConversationPaneRoles, syncConversationPaneRole } from '../../../packages/company-pack/src/client/ui/styles.ts'
+import { clearConversationPaneRoles, syncConversationPaneRole } from '../../../packages/company-pack/src/client/contract/pane-role.ts'
+import { readAllClientCss } from '../../support/client-css-sources.ts'
 
 const CLIENT_SRC = join(ROOT, 'packages', 'company-pack', 'src', 'client')
-const STYLES = readFileSync(join(CLIENT_SRC, 'ui', 'styles.ts'), 'utf8')
+const STYLES = readAllClientCss()
 
 /** 递归收集文件（只认后缀；跳过 node_modules 与构建产物 lib/）。 */
 function collect(dir: string, suffix: string, out: string[] = []): string[] {
@@ -50,7 +51,7 @@ function vendorTokens(): Set<string> {
 /** 我方 client 源码里 `var(--dsw-*)` 引用的全部令牌。 */
 function ourTokens(): Map<string, string[]> {
   const used = new Map<string, string[]>()
-  for (const file of collect(CLIENT_SRC, '.ts').concat(collect(CLIENT_SRC, '.tsx'))) {
+  for (const file of collect(CLIENT_SRC, '.ts').concat(collect(CLIENT_SRC, '.tsx'), collect(CLIENT_SRC, '.css'))) {
     for (const match of readFileSync(file, 'utf8').matchAll(/var\((--dsw-[a-z0-9-]+)/g)) {
       const list = used.get(match[1]!) ?? []
       if (!list.includes(file)) list.push(file)
@@ -247,7 +248,25 @@ describe('客户端 CSS：窄栏不换行护栏与响应式折叠（BUG-386 / BU
     expect(hqGrid, '找不到 .wk-hq-grid').toBeDefined()
     expect(hqGrid!.body).toContain('min(100%, 300px)')
 
-    const mediaBlock = /@media\s*\(\s*max-width:\s*820px\s*\)\s*\{([\s\S]*?\})\s*\}/.exec(STYLES)?.[1] ?? ''
+    const mediaBlock = (() => {
+      const blocks: string[] = []
+      const re = /@media\s*\(\s*max-width:\s*820px\s*\)\s*\{/g
+      for (const m of STYLES.matchAll(re)) {
+        const open = (m.index ?? 0) + m[0].length - 1
+        let depth = 0
+        for (let i = open; i < STYLES.length; i++) {
+          if (STYLES[i] === '{') depth++
+          else if (STYLES[i] === '}') {
+            depth--
+            if (depth === 0) {
+              blocks.push(STYLES.slice(open + 1, i))
+              break
+            }
+          }
+        }
+      }
+      return blocks.join('\n')
+    })()
     expect(mediaBlock).toContain('.wk-hq-cultivation-split')
     expect(mediaBlock).toContain('minmax(0, 1fr)')
   })
@@ -360,8 +379,8 @@ describe('客户端 CSS 与原语标尺反回归守卫（W1/W2）', () => {
     const motionHead = parsed.find(r => r.selector === '.wk-role-motion-head')
     expect(motionHead, '找不到 .wk-role-motion-head').toBeDefined()
     expect(motionHead!.body).toContain('justify-content: space-between')
-    const motionMeta = parsed.find(r => r.selector === '.wk-role-motion-head > .wk-meta')
-    expect(motionMeta, '找不到 .wk-role-motion-head > .wk-meta').toBeDefined()
+    const motionMeta = parsed.find(r => r.selector === '.wk-role-motion-head > .wk-role-motion-meta')
+    expect(motionMeta, '找不到 .wk-role-motion-head > .wk-role-motion-meta').toBeDefined()
     expect(motionMeta!.body).toContain('flex: none')
     expect(motionMeta!.body).toContain('white-space: nowrap')
     const draftBtn = parsed.find(r => r.selector === '.wk-resource-draft-btn')

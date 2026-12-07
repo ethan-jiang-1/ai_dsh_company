@@ -26,6 +26,9 @@ import {
 import { COMPANY_NS } from '../locales.ts'
 import { roleText } from '../roles.ts'
 import { ROLE_MARK } from '../contract/RoleBadge.tsx'
+import { cx } from '../contract/cx.ts'
+import roleBadgeCss from '../contract/RoleBadge.module.css'
+import s from './session-chrome.module.css'
 
 export const SESSION_PULSE_HOVER_ID = 'dsh-company-pack/session-pulse' as const
 export const SESSION_HQ_MENU_ID = 'dsh-company-pack/session-hq' as const
@@ -111,14 +114,14 @@ export function SessionRowPulseHover({
   const badgeMark = ROLE_MARK[roleId]
 
   return (
-    <div className="wk-session-pulse" data-company-session-pulse="" data-role={roleId} data-stage={stage}>
-      <span className="wk-session-pulse-id">
+    <div className={cx(s['wk-session-pulse'])} data-company-session-pulse="" data-role={roleId} data-stage={stage}>
+      <span className={cx(s['wk-session-pulse-id'])}>
         {badgeMark !== undefined ? (
-          <span className="wk-role-badge" data-wk-role={roleId} aria-hidden="true">{badgeMark}</span>
+          <span className={cx(roleBadgeCss['wk-role-badge'])} data-wk-role={roleId} aria-hidden="true">{badgeMark}</span>
         ) : null}
-        <span className="wk-session-pulse-role">{roleText(roleId, 'label', t)}</span>
+        <span className={cx(s['wk-session-pulse-role'])}>{roleText(roleId, 'label', t)}</span>
       </span>
-      <span className="wk-session-pulse-tags">
+      <span className={cx(s['wk-session-pulse-tags'])}>
         {stage === 'delivered' ? (
           <Tag tone="success">{t('sessionStage.delivered')}</Tag>
         ) : null}
@@ -132,7 +135,7 @@ export function SessionRowPulseHover({
         {totalCount > 0 ? (
           <Tag
             tone={activeCount > 0 ? 'info' : 'outline'}
-            className={activeCount > 0 ? undefined : 'wk-session-pulse-tag-outline'}
+            className={activeCount > 0 ? undefined : cx(s['wk-session-pulse-tag-outline'])}
           >
             {t('sessionPulse.tasks', { active: activeCount, total: totalCount })}
           </Tag>

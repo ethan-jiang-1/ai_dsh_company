@@ -90,6 +90,11 @@ import type {
 import { SegmentedTabPanels } from '../contract/SegmentedTabPanels.tsx'
 import { ATTENTION_KEYS, formatAttentionWhat } from '../contract/attention-format.ts'
 import { ROLE_MARK, RolePillContent, readPresetFromSnapshot } from '../contract/RoleBadge.tsx'
+import { cx } from '../contract/cx.ts'
+import roleBadgeCss from '../contract/RoleBadge.module.css'
+import primitivesCss from '../contract/primitives.module.css'
+import s from './company-hq.module.css'
+import uxSharedCss from './ux-shared.module.css'
 
 export const COMPANY_HQ_PANEL_ID = 'dsh-company-pack/hq' as MainPanelId
 export const COMPANY_HQ_CULTIVATION_SLOT = 'company.hq.cultivation.conversation' as const
@@ -687,13 +692,13 @@ function HqCultivationWorkshop({
   ])
 
   return (
-    <div className="wk-hq-cultivation-split">
-      <div className="wk-hq-cultivation-board">
+    <div className={cx(s['wk-hq-cultivation-split'])}>
+      <div className={cx(s['wk-hq-cultivation-board'])}>
         {mainSessionId === undefined ? (
-          <div className="wk-hq-empty">{t('hq.cultivationWaiting')}</div>
+          <div className={cx(s['wk-hq-empty'])}>{t('hq.cultivationWaiting')}</div>
         ) : (
           <>
-            <div className="wk-hq-role-switcher" role="group" aria-label={t('hq.cultivationRoleSwitchAria')}>
+            <div className={cx(uxSharedCss['wk-hq-role-switcher'])} role="group" aria-label={t('hq.cultivationRoleSwitchAria')}>
               {ROLE_IDS.map(roleId => (
                 <Pill
                   key={roleId}
@@ -717,8 +722,8 @@ function HqCultivationWorkshop({
               ) : null}
             </div>
             {isReadOnlyInspection && effectiveRoleId !== null ? (
-              <div className="wk-hq-readonly-banner" data-hq-cultivation-readonly="">
-                <span className="wk-meta">
+              <div className={cx(s['wk-hq-readonly-banner'])} data-hq-cultivation-readonly="">
+                <span className={cx(primitivesCss['wk-meta'])}>
                   {viewerRole === null
                     ? t('hq.cultivationReadOnlyNoViewer', { role: roleText(effectiveRoleId, 'short', t) })
                     : t('hq.cultivationReadOnlyRole', {
@@ -760,23 +765,23 @@ function HqCultivationWorkshop({
           </>
         )}
       </div>
-      <section className="wk-hq-cultivation-chat" aria-label={t('hq.tab.cultivation')}>
+      <section className={cx(s['wk-hq-cultivation-chat'])} aria-label={t('hq.tab.cultivation')}>
         {isReadOnlyInspection && workshopRoleId !== null ? (
-          <div className="wk-meta" data-hq-workshop-owner="">
+          <div className={cx(primitivesCss['wk-meta'])} data-hq-workshop-owner="">
             {t('hq.cultivationWorkshopOwner', { role: roleText(workshopRoleId, 'short', t) })}
           </div>
         ) : null}
         {mainSessionId === undefined ? (
-          <div className="wk-hq-cultivation-empty">
-            <p className="wk-hq-subtitle">{t('hq.cultivationWaiting')}</p>
+          <div className={cx(s['wk-hq-cultivation-empty'])}>
+            <p className={cx(s['wk-hq-subtitle'])}>{t('hq.cultivationWaiting')}</p>
           </div>
         ) : !hasCwd ? (
-          <div className="wk-hq-cultivation-empty">
-            <p className="wk-hq-subtitle">{t('hq.cultivationMissingCwd')}</p>
+          <div className={cx(s['wk-hq-cultivation-empty'])}>
+            <p className={cx(s['wk-hq-subtitle'])}>{t('hq.cultivationMissingCwd')}</p>
           </div>
         ) : workshopRoleId === null ? (
-          <div className="wk-hq-cultivation-empty">
-            <p className="wk-hq-subtitle">{t('hq.cultivationWaiting')}</p>
+          <div className={cx(s['wk-hq-cultivation-empty'])}>
+            <p className={cx(s['wk-hq-subtitle'])}>{t('hq.cultivationWaiting')}</p>
           </div>
         ) : workshop.status === 'ready' && workshop.scopeKey === effectScopeKey ? (
           <>
@@ -790,21 +795,21 @@ function HqCultivationWorkshop({
             />
           </>
         ) : workshop.status === 'creating' ? (
-          <div className="wk-hq-cultivation-empty">
-            <p className="wk-hq-subtitle">{t('hq.cultivationCreating')}</p>
+          <div className={cx(s['wk-hq-cultivation-empty'])}>
+            <p className={cx(s['wk-hq-subtitle'])}>{t('hq.cultivationCreating')}</p>
           </div>
         ) : workshop.status === 'error' ? (
-          <div className="wk-hq-cultivation-empty">
-            <p className="wk-error">{workshop.message}</p>
+          <div className={cx(s['wk-hq-cultivation-empty'])}>
+            <p className={cx(primitivesCss['wk-error'])}>{workshop.message}</p>
             <Button size="sm" variant="outline" onClick={() => { setRetryNonce(n => n + 1) }}>
               {t('hq.cultivationStart')}
             </Button>
           </div>
         ) : (
-          <div className="wk-hq-cultivation-empty">
-            <span className="wk-role-avatar" data-role={workshopRoleId}>{roleText(workshopRoleId, 'short', t)}</span>
-            <div className="wk-hq-card-title">{t('hq.cultivationWorkshopTitle')}</div>
-            <p className="wk-hq-subtitle">{t('hq.cultivationWorkshopHint')}</p>
+          <div className={cx(s['wk-hq-cultivation-empty'])}>
+            <span className={cx(uxSharedCss['wk-role-avatar'])} data-role={workshopRoleId}>{roleText(workshopRoleId, 'short', t)}</span>
+            <div className={cx(s['wk-hq-card-title'])}>{t('hq.cultivationWorkshopTitle')}</div>
+            <p className={cx(s['wk-hq-subtitle'])}>{t('hq.cultivationWorkshopHint')}</p>
             <Button size="sm" variant="primary" onClick={() => { setStartedSession(startScopeKey) }}>
               {t('hq.cultivationStart')}
             </Button>
@@ -1366,15 +1371,15 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
   }, [sessionList, projectionsBySession])
 
   return (
-    <div className="wk-hq-page" data-company-hq="">
-      <header className="wk-hq-header" data-window-drag="">
-        <div className="wk-hq-header-inner">
-          <div className="wk-hq-header-title">
-            <h1 className="wk-hq-title">{t('hq.title')}</h1>
-            <div className="wk-hq-header-meta">
-              <p className="wk-hq-subtitle">{t('hq.subtitle')}</p>
+    <div className={cx(s['wk-hq-page'])} data-company-hq="">
+      <header className={cx(s['wk-hq-header'])} data-window-drag="">
+        <div className={cx(s['wk-hq-header-inner'])}>
+          <div className={cx(s['wk-hq-header-title'])}>
+            <h1 className={cx(s['wk-hq-title'])}>{t('hq.title')}</h1>
+            <div className={cx(s['wk-hq-header-meta'])}>
+              <p className={cx(s['wk-hq-subtitle'])}>{t('hq.subtitle')}</p>
               {workspaceLabel !== null ? (
-                <span className="wk-meta wk-hq-workspace-pill" data-hq-workspace-focus="">
+                <span className={cx(primitivesCss['wk-meta'], s['wk-hq-workspace-pill'])} data-hq-workspace-focus="">
                   {t('hq.workspaceFocus', { workspace: workspaceLabel })}
                 </span>
               ) : null}
@@ -1390,8 +1395,8 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
               ) : null}
             </div>
           </div>
-          <div className="wk-hq-header-actions">
-            <div className="wk-tablist-scroll">
+          <div className={cx(s['wk-hq-header-actions'])}>
+            <div className={cx(primitivesCss['wk-tablist-scroll'])}>
               <SegmentedControl<HqSection>
                 id="company-hq-segments"
                 label={t('hq.title')}
@@ -1412,8 +1417,8 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
         </div>
       </header>
 
-      <div className="wk-hq-body">
-        <div className="wk-hq-container" data-hq-container="960">
+      <div className={cx(s['wk-hq-body'])}>
+        <div className={cx(s['wk-hq-container'])} data-hq-container="960">
           <SegmentedTabPanels<HqSection>
             controlId="company-hq-segments"
             active={section}
@@ -1423,12 +1428,12 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                 render: () => {
                   const collapseStarters = formalSessionEntries.entries.length > 0 || pendingItems.length > 0
                   const starterGrid = (
-                    <div className="wk-hq-starter-grid">
+                    <div className={cx(s['wk-hq-starter-grid'])}>
                       {STARTER_MOTIONS.map(item => (
-                        <article key={item.id} className="wk-hq-starter-card" data-hq-starter-card={item.id}>
-                          <div className="wk-hq-starter-title">{t(item.titleKey)}</div>
-                          <p className="wk-hq-starter-desc">{t(item.descKey)}</p>
-                          <div className="wk-hq-starter-foot">
+                        <article key={item.id} className={cx(s['wk-hq-starter-card'])} data-hq-starter-card={item.id}>
+                          <div className={cx(s['wk-hq-starter-title'])}>{t(item.titleKey)}</div>
+                          <p className={cx(s['wk-hq-starter-desc'])}>{t(item.descKey)}</p>
+                          <div className={cx(s['wk-hq-starter-foot'])}>
                             <Button
                               size="sm"
                               variant="outline"
@@ -1443,17 +1448,17 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                     </div>
                   )
                   return (
-                    <div className="wk-hq-overview-stack" data-hq-space="briefing">
+                    <div className={cx(uxSharedCss['wk-hq-overview-stack'])} data-hq-space="briefing">
                       {activeCharter?.isSample === true ? (
-                        <section className="wk-hq-day0-banner" data-hq-day0-banner="">
-                          <div className="wk-hq-day0-copy">
-                            <div className="wk-hq-day0-head">
+                        <section className={cx(s['wk-hq-day0-banner'])} data-hq-day0-banner="">
+                          <div className={cx(s['wk-hq-day0-copy'])}>
+                            <div className={cx(s['wk-hq-day0-head'])}>
                               <Tag tone="info">{t('hq.day0.badge')}</Tag>
-                              <span className="wk-hq-card-title">{t('hq.day0.title')}</span>
+                              <span className={cx(s['wk-hq-card-title'])}>{t('hq.day0.title')}</span>
                             </div>
-                            <p className="wk-meta">{t('hq.day0.body')}</p>
+                            <p className={cx(primitivesCss['wk-meta'])}>{t('hq.day0.body')}</p>
                           </div>
-                          <div className="wk-hq-day0-actions">
+                          <div className={cx(s['wk-hq-day0-actions'])}>
                             <Button
                               size="sm"
                               variant="primary"
@@ -1473,37 +1478,37 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                           </div>
                         </section>
                       ) : null}
-                      <div className="wk-hq-grid">
-                        <section className="wk-hq-card" data-hq-pending="">
-                          <div className="wk-hq-card-title">{t('hq.pendingHeading')}</div>
+                      <div className={cx(s['wk-hq-grid'])}>
+                        <section className={cx(s['wk-hq-card'])} data-hq-pending="">
+                          <div className={cx(s['wk-hq-card-title'])}>{t('hq.pendingHeading')}</div>
                           {historyScan.capped > 0 && historyScan.total > 0 && (
-                            <div className="wk-meta">{t('attention.candidatesCapped', { count: historyScan.capped })}</div>
+                            <div className={cx(primitivesCss['wk-meta'])}>{t('attention.candidatesCapped', { count: historyScan.capped })}</div>
                           )}
                           {historyState.asksCapped > 0 && (
-                            <div className="wk-meta">{t('attention.asksCapped', { count: historyState.asksCapped, limit: ASKS_CAP })}</div>
+                            <div className={cx(primitivesCss['wk-meta'])}>{t('attention.asksCapped', { count: historyState.asksCapped, limit: ASKS_CAP })}</div>
                           )}
                           {historyState.failed > 0 && (
-                            <div className="wk-error">
+                            <div className={cx(primitivesCss['wk-error'])}>
                               {historyState.failed === 1
                                 ? t('attention.historyFailedOne')
                                 : t('attention.historyFailed', { count: historyState.failed })}
                             </div>
                           )}
                           {historyState.window === 'some' && (
-                            <div className="wk-meta">{t('attention.historyWindow', { count: HISTORY_PAGE_MESSAGES })}</div>
+                            <div className={cx(primitivesCss['wk-meta'])}>{t('attention.historyWindow', { count: HISTORY_PAGE_MESSAGES })}</div>
                           )}
                           {pendingItems.length === 0 ? (
-                            <div className="wk-hq-empty">
+                            <div className={cx(s['wk-hq-empty'])}>
                               {hqPendingBounded ? t('attention.emptyWaitingBounded') : t('hq.pendingEmpty')}
                             </div>
                           ) : (
-                            <div className="wk-hq-list">
+                            <div className={cx(s['wk-hq-list'])}>
                               {pendingItems.map(item => (
-                                <div key={attentionItemKey(item)} className="wk-hq-row">
+                                <div key={attentionItemKey(item)} className={cx(s['wk-hq-row'])}>
                                   <Tag tone={item.kind === 'approval' ? 'danger' : 'warning'}>
                                     {t(ATTENTION_KEYS[item.kind])}
                                   </Tag>
-                                  <span className="wk-hq-row-label" title={formatAttentionWhat(item, t)}>{formatAttentionWhat(item, t)}</span>
+                                  <span className={cx(s['wk-hq-row-label'])} title={formatAttentionWhat(item, t)}>{formatAttentionWhat(item, t)}</span>
                                   <Button
                                     size="sm"
                                     variant="ghost"
@@ -1525,11 +1530,11 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                           )}
                         </section>
 
-                        <section className="wk-hq-card" data-hq-initiatives="">
-                          <div className="wk-hq-card-head">
-                            <div className="wk-hq-card-title">{t('hq.sessionsHeading')}</div>
+                        <section className={cx(s['wk-hq-card'])} data-hq-initiatives="">
+                          <div className={cx(s['wk-hq-card-head'])}>
+                            <div className={cx(s['wk-hq-card-title'])}>{t('hq.sessionsHeading')}</div>
                             {formalSessionEntries.hiddenCasual > 0 ? (
-                              <span className="wk-meta">
+                              <span className={cx(primitivesCss['wk-meta'])}>
                                 {formalSessionEntries.hiddenCasual === 1
                                   ? t('hq.sessionsHiddenCasualOne')
                                   : t('hq.sessionsHiddenCasual', { count: formalSessionEntries.hiddenCasual })}
@@ -1537,9 +1542,9 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                             ) : null}
                           </div>
                           {formalSessionEntries.entries.length === 0 ? (
-                            <div className="wk-hq-empty">{t('hq.sessionsEmpty')}</div>
+                            <div className={cx(s['wk-hq-empty'])}>{t('hq.sessionsEmpty')}</div>
                           ) : (
-                            <div className="wk-hq-list">
+                            <div className={cx(s['wk-hq-list'])}>
                               {formalSessionEntries.entries.map(({ item, stage }) => {
                                 const presetRaw = projectionsOpt?.[item.id]?.values?.agentPreset ?? item.projectionValues?.agentPreset
                                 const rolePreset = typeof presetRaw === 'string' && presetRaw in ROLE_MARK ? presetRaw : null
@@ -1566,11 +1571,11 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                                     ? t('hq.execStatusRunning')
                                     : t('sessionStage.initiative')
                                 return (
-                                  <div key={item.id} className="wk-hq-row" data-hq-initiative-stage={stage}>
+                                  <div key={item.id} className={cx(s['wk-hq-row'])} data-hq-initiative-stage={stage}>
                                     {rolePreset !== null ? (
-                                      <span className="wk-role-badge" data-wk-role={rolePreset} aria-hidden="true">{ROLE_MARK[rolePreset]}</span>
+                                      <span className={cx(roleBadgeCss['wk-role-badge'])} data-wk-role={rolePreset} aria-hidden="true">{ROLE_MARK[rolePreset]}</span>
                                     ) : null}
-                                    <span className="wk-hq-row-label" title={displayLabel}>{displayLabel}</span>
+                                    <span className={cx(s['wk-hq-row-label'])} title={displayLabel}>{displayLabel}</span>
                                     <Tag tone={statusTone}>{statusLabel}</Tag>
                                     <Button
                                       size="sm"
@@ -1588,12 +1593,12 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                         </section>
                       </div>
 
-                      <section className="wk-hq-section" data-hq-executives="">
-                        <div className="wk-hq-section-head">
-                          <h2 className="wk-hq-section-title">{t('hq.execWallHeading')}</h2>
-                          <p className="wk-hq-subtitle">{t('hq.execWallSubtitle')}</p>
+                      <section className={cx(s['wk-hq-section'])} data-hq-executives="">
+                        <div className={cx(s['wk-hq-section-head'])}>
+                          <h2 className={cx(s['wk-hq-section-title'])}>{t('hq.execWallHeading')}</h2>
+                          <p className={cx(s['wk-hq-subtitle'])}>{t('hq.execWallSubtitle')}</p>
                         </div>
-                        <div className="wk-hq-exec-grid">
+                        <div className={cx(s['wk-hq-exec-grid'])}>
                           {ROLE_IDS.map((roleId) => {
                             const status = roleStatusMap.get(roleId) ?? 'ready'
                             const statusTone = status === 'running' ? 'info' : status === 'active' ? 'success' : 'outline'
@@ -1604,21 +1609,21 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                                 : 'hq.execStatusReady'
                             const activeRuleCount = activeRulesByRole.get(roleId) ?? 0
                             return (
-                              <article key={roleId} className="wk-hq-exec-card" data-hq-exec-card={roleId}>
-                                <div className="wk-hq-exec-head">
-                                  <span className="wk-role-avatar" data-role={roleId}>{roleText(roleId, 'short', t)}</span>
-                                  <div className="wk-hq-exec-id">
-                                    <div className="wk-hq-exec-name">{roleText(roleId, 'label', t)}</div>
-                                    <div className="wk-hq-exec-tags">
+                              <article key={roleId} className={cx(s['wk-hq-exec-card'])} data-hq-exec-card={roleId}>
+                                <div className={cx(s['wk-hq-exec-head'])}>
+                                  <span className={cx(uxSharedCss['wk-role-avatar'])} data-role={roleId}>{roleText(roleId, 'short', t)}</span>
+                                  <div className={cx(s['wk-hq-exec-id'])}>
+                                    <div className={cx(s['wk-hq-exec-name'])}>{roleText(roleId, 'label', t)}</div>
+                                    <div className={cx(s['wk-hq-exec-tags'])}>
                                       <Tag tone={statusTone}>{t(statusKey)}</Tag>
                                       {activeRuleCount > 0 ? (
-                                        <span className="wk-meta wk-tabular">{t('hq.execActiveRules', { count: activeRuleCount })}</span>
+                                        <span className={cx(primitivesCss['wk-meta'], uxSharedCss['wk-tabular'])}>{t('hq.execActiveRules', { count: activeRuleCount })}</span>
                                       ) : null}
                                     </div>
                                   </div>
                                 </div>
-                                <p className="wk-hq-exec-charter">{t(`roleProfile.${roleId}.charter`)}</p>
-                                <div className="wk-hq-exec-actions">
+                                <p className={cx(s['wk-hq-exec-charter'])}>{t(`roleProfile.${roleId}.charter`)}</p>
+                                <div className={cx(s['wk-hq-exec-actions'])}>
                                   <Button
                                     size="sm"
                                     variant="primary"
@@ -1652,19 +1657,19 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                         </div>
                       </section>
 
-                      <section className="wk-hq-section" data-hq-starter-motions="">
+                      <section className={cx(s['wk-hq-section'])} data-hq-starter-motions="">
                         {collapseStarters ? (
-                          <details className="wk-hq-starters-details">
-                            <summary className="wk-hq-starters-summary">
+                          <details className={cx(s['wk-hq-starters-details'])}>
+                            <summary className={cx(s['wk-hq-starters-summary'])}>
                               {t('hq.startersCollapseSummary', { count: STARTER_MOTIONS.length })}
                             </summary>
                             {starterGrid}
                           </details>
                         ) : (
                           <>
-                            <div className="wk-hq-section-head">
-                              <h2 className="wk-hq-section-title">{t('hq.startersHeading')}</h2>
-                              <p className="wk-hq-subtitle">{t('hq.startersSubtitle')}</p>
+                            <div className={cx(s['wk-hq-section-head'])}>
+                              <h2 className={cx(s['wk-hq-section-title'])}>{t('hq.startersHeading')}</h2>
+                              <p className={cx(s['wk-hq-subtitle'])}>{t('hq.startersSubtitle')}</p>
                             </div>
                             {starterGrid}
                           </>
@@ -1678,15 +1683,15 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                 id: 'ledger',
                 render: () => (
                   primarySession === undefined ? (
-                    <div className="wk-hq-empty" data-hq-space="outcomes">{t('hq.ledgerEmpty')}</div>
+                    <div className={cx(s['wk-hq-empty'])} data-hq-space="outcomes">{t('hq.ledgerEmpty')}</div>
                   ) : (
-                    <div className="wk-hq-archive-stack" data-hq-space="outcomes">
-                      <div className="wk-hq-section-head">
-                        <h2 className="wk-hq-section-title">{t('hq.outcomes.title')}</h2>
-                        <p className="wk-hq-subtitle">{t('hq.outcomes.subtitle')}</p>
+                    <div className={cx(uxSharedCss['wk-hq-archive-stack'])} data-hq-space="outcomes">
+                      <div className={cx(s['wk-hq-section-head'])}>
+                        <h2 className={cx(s['wk-hq-section-title'])}>{t('hq.outcomes.title')}</h2>
+                        <p className={cx(s['wk-hq-subtitle'])}>{t('hq.outcomes.subtitle')}</p>
                       </div>
-                      <section className="wk-hq-card">
-                        <div className="wk-hq-card-title">{t('deliverables.title')}</div>
+                      <section className={cx(s['wk-hq-card'])}>
+                        <div className={cx(s['wk-hq-card-title'])}>{t('deliverables.title')}</div>
                         <DeliverablesTab
                           {...({
                             sessionId: primarySession.id,
@@ -1702,8 +1707,8 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                           } as unknown as DeliverablesTabProps)}
                         />
                       </section>
-                      <section className="wk-hq-card">
-                        <div className="wk-hq-card-title">{t('ledger.title')}</div>
+                      <section className={cx(s['wk-hq-card'])}>
+                        <div className={cx(s['wk-hq-card-title'])}>{t('ledger.title')}</div>
                         <LedgerTab
                           {...({
                             sessionId: primarySession.id,
@@ -1725,54 +1730,54 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                 id: 'strategy',
                 render: () => {
                   if (primarySession === undefined) {
-                    return <div className="wk-hq-empty" data-hq-space="charter">{t('hq.strategyEmpty')}</div>
+                    return <div className={cx(s['wk-hq-empty'])} data-hq-space="charter">{t('hq.strategyEmpty')}</div>
                   }
                   const filteredRules = rulesFilterRole === 'all'
                     ? allActiveRules
                     : allActiveRules.filter(rec => rec.targetRole === rulesFilterRole)
                   return (
-                    <div className="wk-hq-charter-stack" data-hq-space="charter">
-                      <div className="wk-hq-grid">
-                        <section className="wk-hq-card" data-hq-charter-card="">
-                          <div className="wk-hq-card-head">
-                            <div className="wk-hq-card-title">{t('hq.charter.title')}</div>
+                    <div className={cx(s['wk-hq-charter-stack'])} data-hq-space="charter">
+                      <div className={cx(s['wk-hq-grid'])}>
+                        <section className={cx(s['wk-hq-card'])} data-hq-charter-card="">
+                          <div className={cx(s['wk-hq-card-head'])}>
+                            <div className={cx(s['wk-hq-card-title'])}>{t('hq.charter.title')}</div>
                             {activeCharter?.isSample === true ? (
                               <Tag tone="info">{t('hq.charter.sampleTag')}</Tag>
                             ) : null}
                           </div>
                           {!charterLoaded ? (
-                            <div className="wk-hq-empty">{t('hq.charter.loading')}</div>
+                            <div className={cx(s['wk-hq-empty'])}>{t('hq.charter.loading')}</div>
                           ) : activeCharter === null ? (
-                            <div className="wk-hq-empty">{t('hq.charter.unreadable')}</div>
+                            <div className={cx(s['wk-hq-empty'])}>{t('hq.charter.unreadable')}</div>
                           ) : (
-                            <dl className="wk-hq-kv-list">
+                            <dl className={cx(s['wk-hq-kv-list'])}>
                               {activeCharter.company !== '' ? (
-                                <div className="wk-hq-kv-row">
+                                <div className={cx(s['wk-hq-kv-row'])}>
                                   <dt>{t('hq.charter.companyLabel')}</dt>
                                   <dd>{activeCharter.company}</dd>
                                 </div>
                               ) : null}
                               {activeCharter.productName !== '' ? (
-                                <div className="wk-hq-kv-row">
+                                <div className={cx(s['wk-hq-kv-row'])}>
                                   <dt>{t('hq.charter.productNameLabel')}</dt>
                                   <dd>{activeCharter.productName}</dd>
                                 </div>
                               ) : null}
                               {activeCharter.productType !== '' ? (
-                                <div className="wk-hq-kv-row">
+                                <div className={cx(s['wk-hq-kv-row'])}>
                                   <dt>{t('hq.charter.productTypeLabel')}</dt>
                                   <dd>{formatStartupOptionLabel(activeCharter.productType, t)}</dd>
                                 </div>
                               ) : null}
                               {activeCharter.timeZone !== '' ? (
-                                <div className="wk-hq-kv-row">
+                                <div className={cx(s['wk-hq-kv-row'])}>
                                   <dt>{t('hq.charter.timeZoneLabel')}</dt>
                                   <dd>{activeCharter.timeZone}</dd>
                                 </div>
                               ) : null}
                             </dl>
                           )}
-                          <div className="wk-hq-card-actions">
+                          <div className={cx(s['wk-hq-card-actions'])}>
                             {openWorkspaceFile !== undefined ? (
                               <Button
                                 size="sm"
@@ -1794,9 +1799,9 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                           </div>
                         </section>
 
-                        <section className="wk-hq-card" data-hq-policy-lines-card="">
-                          <div className="wk-hq-card-head">
-                            <div className="wk-hq-card-title">{t('hq.policy.title')}</div>
+                        <section className={cx(s['wk-hq-card'])} data-hq-policy-lines-card="">
+                          <div className={cx(s['wk-hq-card-head'])}>
+                            <div className={cx(s['wk-hq-card-title'])}>{t('hq.policy.title')}</div>
                             {openWorkspaceFile !== undefined ? (
                               <Button
                                 size="sm"
@@ -1808,26 +1813,26 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                               </Button>
                             ) : null}
                           </div>
-                          <p className="wk-meta">{t('hq.policy.subtitle')}</p>
+                          <p className={cx(primitivesCss['wk-meta'])}>{t('hq.policy.subtitle')}</p>
                           {activePolicyFileTruncated ? (
-                            <div className="wk-meta" data-hq-policy-truncated="">
+                            <div className={cx(primitivesCss['wk-meta'])} data-hq-policy-truncated="">
                               {t('hq.policy.truncated', { limit: POLICY_LINES_READ_LIMIT })}
                             </div>
                           ) : activePolicyItemsTruncated ? (
-                            <div className="wk-meta" data-hq-policy-truncated="">
+                            <div className={cx(primitivesCss['wk-meta'])} data-hq-policy-truncated="">
                               {t('hq.policy.itemsTruncated', { limit: activePolicyLines.length })}
                             </div>
                           ) : null}
                           {!charterLoaded ? (
-                            <div className="wk-hq-empty">{t('hq.charter.loading')}</div>
+                            <div className={cx(s['wk-hq-empty'])}>{t('hq.charter.loading')}</div>
                           ) : activePolicyLines.length === 0 ? (
-                            <div className="wk-hq-empty">{t('hq.policy.empty')}</div>
+                            <div className={cx(s['wk-hq-empty'])}>{t('hq.policy.empty')}</div>
                           ) : (
-                            <ul className="wk-hq-policy-list">
+                            <ul className={cx(s['wk-hq-policy-list'])}>
                               {activePolicyLines.map((line, idx) => (
-                                <li key={`${line.label}:${String(idx)}`} className="wk-hq-policy-item">
-                                  <span className="wk-hq-policy-label">{line.label}</span>
-                                  <span className="wk-hq-policy-detail">{line.detail}</span>
+                                <li key={`${line.label}:${String(idx)}`} className={cx(s['wk-hq-policy-item'])}>
+                                  <span className={cx(s['wk-hq-policy-label'])}>{line.label}</span>
+                                  <span className={cx(s['wk-hq-policy-detail'])}>{line.detail}</span>
                                 </li>
                               ))}
                             </ul>
@@ -1835,7 +1840,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                         </section>
                       </div>
 
-                      <section ref={strategySectionRef} className="wk-hq-card" data-hq-strategy-section="">
+                      <section ref={strategySectionRef} className={cx(s['wk-hq-card'])} data-hq-strategy-section="">
                         <StrategyPanel
                           {...({
                             sessionId: primarySession.id,
@@ -1851,11 +1856,11 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                         />
                       </section>
 
-                      <section className="wk-hq-card" data-hq-rules-library="">
-                        <div className="wk-hq-card-head">
+                      <section className={cx(s['wk-hq-card'])} data-hq-rules-library="">
+                        <div className={cx(s['wk-hq-card-head'])}>
                           <div>
-                            <div className="wk-hq-card-title">{t('hq.rules.title')}</div>
-                            <p className="wk-meta">{t('hq.rules.subtitle')}</p>
+                            <div className={cx(s['wk-hq-card-title'])}>{t('hq.rules.title')}</div>
+                            <p className={cx(primitivesCss['wk-meta'])}>{t('hq.rules.subtitle')}</p>
                           </div>
                           <Button
                             size="sm"
@@ -1866,7 +1871,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                             {t('hq.rules.newRule')}
                           </Button>
                         </div>
-                        <div className="wk-hq-role-switcher" role="group" aria-label={t('hq.rules.title')}>
+                        <div className={cx(uxSharedCss['wk-hq-role-switcher'])} role="group" aria-label={t('hq.rules.title')}>
                           <Pill
                             active={rulesFilterRole === 'all'}
                             aria-pressed={rulesFilterRole === 'all'}
@@ -1883,37 +1888,37 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                               data-hq-rules-filter={roleId}
                               onClick={() => { setRulesFilterRole(roleId) }}
                             >
-                              <span className="wk-hq-role-pill">
-                                <span className="wk-role-badge" data-wk-role={roleId} aria-hidden="true">{ROLE_MARK[roleId]}</span>
+                              <span className={cx(roleBadgeCss['wk-hq-role-pill'])}>
+                                <span className={cx(roleBadgeCss['wk-role-badge'])} data-wk-role={roleId} aria-hidden="true">{ROLE_MARK[roleId]}</span>
                                 <span>{roleText(roleId, 'short', t)}</span>
                               </span>
                             </Pill>
                           ))}
                         </div>
                         {rulesFeedback !== null ? (
-                          <p className="wk-signoff-error" role="alert">{rulesFeedback}</p>
+                          <p className={cx(uxSharedCss['wk-signoff-error'])} role="alert">{rulesFeedback}</p>
                         ) : null}
                         {openRuleProposalsCount > 0 ? (
-                          <div className="wk-meta">
+                          <div className={cx(primitivesCss['wk-meta'])}>
                             {t('hq.rules.pendingCount', { count: openRuleProposalsCount })}
                           </div>
                         ) : null}
                         {filteredRules.length === 0 ? (
-                          <div className="wk-hq-empty">{t('hq.rules.empty')}</div>
+                          <div className={cx(s['wk-hq-empty'])}>{t('hq.rules.empty')}</div>
                         ) : (
-                          <div className="wk-hq-list">
+                          <div className={cx(s['wk-hq-list'])}>
                             {filteredRules.map((rec) => {
                               const slug = rec.methodSlug
                               const roleKey = isRoleId(rec.targetRole) ? rec.targetRole : null
                               const busyKey = slug !== undefined ? `${rec.targetRole}:${slug}` : ''
                               const isVerifying = verifyingId === rec.id
                               return (
-                                <div key={rec.id} className="wk-hq-rule-entry" data-hq-rule-row={rec.id}>
-                                  <div className="wk-hq-row">
+                                <div key={rec.id} className={cx(s['wk-hq-rule-entry'])} data-hq-rule-row={rec.id}>
+                                  <div className={cx(s['wk-hq-row'])}>
                                     {roleKey !== null ? (
-                                      <span className="wk-role-badge" data-wk-role={roleKey} aria-hidden="true">{ROLE_MARK[roleKey]}</span>
+                                      <span className={cx(roleBadgeCss['wk-role-badge'])} data-wk-role={roleKey} aria-hidden="true">{ROLE_MARK[roleKey]}</span>
                                     ) : null}
-                                    <span className="wk-hq-row-label" title={rec.expectation}>{rec.expectation}</span>
+                                    <span className={cx(s['wk-hq-row-label'])} title={rec.expectation}>{rec.expectation}</span>
                                     <Button
                                       size="sm"
                                       variant="ghost"
@@ -1944,7 +1949,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                                     ) : null}
                                   </div>
                                   {isVerifying ? (
-                                    <div className="wk-hq-rule-verify-form" data-hq-rule-verify-form={rec.id}>
+                                    <div className={cx(s['wk-hq-rule-verify-form'])} data-hq-rule-verify-form={rec.id}>
                                       <Input
                                         value={verifyEvidence}
                                         onChange={(e) => { setVerifyEvidence(e.target.value) }}
@@ -2044,7 +2049,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
         title={t('hq.starterDraftTitle')}
         closeLabel={t('hq.starterDraftCancel')}
         footer={(
-          <div className="wk-resource-actions">
+          <div className={cx(uxSharedCss['wk-resource-actions'])}>
             <Button size="sm" variant="ghost" data-starter-draft-cancel="" onClick={() => { setStarterConflict(null) }}>
               {t('hq.starterDraftCancel')}
             </Button>
@@ -2068,7 +2073,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
           </div>
         )}
       >
-        <p className="wk-resource-summary">{t('hq.starterDraftBody')}</p>
+        <p className={cx(uxSharedCss['wk-resource-summary'])}>{t('hq.starterDraftBody')}</p>
       </Modal>
     </div>
   )

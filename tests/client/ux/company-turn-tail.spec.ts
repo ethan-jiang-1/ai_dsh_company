@@ -16,6 +16,7 @@ import {
 } from '../../../packages/company-pack/src/client/ux/company-turn-tail.tsx'
 import { registerWaveS4Ux } from '../../../packages/company-pack/src/client/ux/register-s4-ux.ts'
 import { createHubSubViewStore } from '../../../packages/company-pack/src/client/contract/hub-subview-store.ts'
+import companyTurnTailCss from '../../../packages/company-pack/src/client/ux/company-turn-tail.module.css'
 import { createCompanySlotRuntime } from '../../support/company-slot-runtime.ts'
 import { asSessionId, v4ToolCallEvent, v4ToolResultEvent } from '../../support/dsh-contract-fixtures.ts'
 
@@ -326,7 +327,7 @@ describe('Wave S4 companyTurnSummaryDefinition & CompanyTurnTailCard', () => {
       })))
     })
     expect(host.querySelector('[data-turn-tail-compact="true"]')).not.toBeNull()
-    expect(host.querySelector('.wk-turn-tail-tile')).toBeNull()
+    expect(host.querySelector(`.${companyTurnTailCss['wk-turn-tail-tile']}`)).toBeNull()
 
     const delegationOnlyTurn = makeTurnProp([[COMPANY_TURN_SUMMARY_KIND, { turn: 2, completedTools: ['vp_eng'], hasSignoff: false, hasDelegation: true, hasDeliverable: false }]])
     await act(async () => {
@@ -340,7 +341,7 @@ describe('Wave S4 companyTurnSummaryDefinition & CompanyTurnTailCard', () => {
       })))
     })
     expect(host.querySelector('[data-turn-tail-compact="false"]')).not.toBeNull()
-    expect(host.querySelector('.wk-turn-tail-tile')).not.toBeNull()
+    expect(host.querySelector(`.${companyTurnTailCss['wk-turn-tail-tile']}`)).not.toBeNull()
 
     act(() => { root.unmount() })
     host.remove()
@@ -369,7 +370,7 @@ describe('Wave S4 companyTurnSummaryDefinition & CompanyTurnTailCard', () => {
       })))
     })
     expect(host.querySelector('[data-turn-tail-compact="true"]')).not.toBeNull()
-    expect(host.querySelector('.wk-turn-tail-tile')).toBeNull()
+    expect(host.querySelector(`.${companyTurnTailCss['wk-turn-tail-tile']}`)).toBeNull()
 
     const nativeChangesTurn = makeTurnProp([
       [COMPANY_TURN_SUMMARY_KIND, { turn: 4, completedTools: ['vp_eng'], hasSignoff: false, hasDelegation: true, hasDeliverable: false }],
@@ -386,7 +387,7 @@ describe('Wave S4 companyTurnSummaryDefinition & CompanyTurnTailCard', () => {
       })))
     })
     expect(host.querySelector('[data-turn-tail-compact="true"]')).not.toBeNull()
-    expect(host.querySelector('.wk-turn-tail-tile')).toBeNull()
+    expect(host.querySelector(`.${companyTurnTailCss['wk-turn-tail-tile']}`)).toBeNull()
 
     // changes: null 或无 seq 的空对象不得误判为已渲染原生变更卡片
     const nullChangesTurn = makeTurnProp([
@@ -404,7 +405,7 @@ describe('Wave S4 companyTurnSummaryDefinition & CompanyTurnTailCard', () => {
       })))
     })
     expect(host.querySelector('[data-turn-tail-compact="false"]')).not.toBeNull()
-    expect(host.querySelector('.wk-turn-tail-tile')).not.toBeNull()
+    expect(host.querySelector(`.${companyTurnTailCss['wk-turn-tail-tile']}`)).not.toBeNull()
     expect(Reflect.apply(hasNativeTurnDeliverables, undefined, [{ data: {} }])).toBe(false)
 
     act(() => { root.unmount() })

@@ -19,6 +19,8 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { assertEnglishUiClean } from '../../support/i18n-assertions.ts'
 import { CultivationBoard } from '../../../packages/company-pack/src/client/cultivation/CultivationBoard.tsx'
+import primitivesCss from '../../../packages/company-pack/src/client/contract/primitives.module.css'
+import cultivationCss from '../../../packages/company-pack/src/client/cultivation/cultivation.module.css'
 import { CultivationCompose } from '../../../packages/company-pack/src/client/cultivation/CultivationCompose.tsx'
 import {
   CULTIVATION_CHANGED_EVENT,
@@ -794,8 +796,8 @@ describe('渲染入口自检', () => {
     const pathTitles = [...container.querySelectorAll('[data-path-label]')].map(el => el.getAttribute('title'))
     expect(pathTitles).toContain('.dsh-company/deliverables/2026-11-28-demo/open-draft.md')
     expect(pathTitles).toContain('.dsh-company/deliverables/2026-11-28-demo/final.md')
-    expect(container.querySelectorAll('[aria-label="工作笔记素材"] .wk-cultivation-list')).toHaveLength(1)
-    expect(container.querySelectorAll('[aria-label="待我处理的培养记录"] .wk-tag-wrap').length).toBeGreaterThanOrEqual(1)
+    expect(container.querySelectorAll(`[aria-label="工作笔记素材"] .${cultivationCss['wk-cultivation-list']}`)).toHaveLength(1)
+    expect(container.querySelectorAll(`[aria-label="待我处理的培养记录"] .${primitivesCss['wk-tag-wrap']}`).length).toBeGreaterThanOrEqual(1)
 
     // Fail-loud: unreachable row auto-expands even when defaultCollapseJournal=true
     const { container: failBox } = mount({
@@ -814,7 +816,7 @@ describe('渲染入口自检', () => {
     const rejectBtn = button(container, CULTIVATION_COPY.reject)
     expect(rejectBtn).not.toBeNull()
     await click(rejectBtn!)
-    const reasonInput = container.querySelector('input.wk-cultivation-reason') as HTMLInputElement | null
+    const reasonInput = container.querySelector(`input.${cultivationCss['wk-cultivation-reason']}`) as HTMLInputElement | null
     expect(reasonInput).not.toBeNull()
     await type(reasonInput!, '口径需与红线对齐')
 

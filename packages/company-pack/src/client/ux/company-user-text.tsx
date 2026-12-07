@@ -15,6 +15,8 @@ import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { isRoleId, ROLE_CANONICAL, ROLE_IDS, type RoleId } from '../../lib/shared/role-copy.ts'
 import { COMPANY_NS } from '../locales.ts'
 import { roleText } from '../roles.ts'
+import { cx } from '../contract/cx.ts'
+import s from './company-user-text.module.css'
 
 export const COMPANY_ROLE_RULE_ID = 'company-role' as const
 export const COMPANY_REQ_RULE_ID = 'company-req' as const
@@ -173,7 +175,7 @@ export function CompanyRoleReference({
   const fullLabel = roleText(roleId, 'label', t)
   const chipLabel = ROLE_CANONICAL[roleId]
   return (
-    <span className="wk-role-chip-wrap" data-role={roleId}>
+    <span className={cx(s['wk-role-chip-wrap'])} data-role={roleId}>
       <ReferenceChip
         appearance="session"
         label={chipLabel}
@@ -199,7 +201,7 @@ export function CompanyReqReference({
   if (!allowed) return <UserTextRun text={raw} />
   const { refId, kind } = node.data
   return (
-    <span className="wk-req-chip-wrap" data-req-kind={kind}>
+    <span className={cx(s['wk-req-chip-wrap'])} data-req-kind={kind}>
       <ReferenceChip
         appearance="file"
         label={refId}

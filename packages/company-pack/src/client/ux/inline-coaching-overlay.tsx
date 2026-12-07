@@ -25,6 +25,10 @@ import type { COMPANY_NS } from '../locales.ts'
 import { roleText } from '../roles.ts'
 import { RolePillContent } from '../contract/RoleBadge.tsx'
 import type { CompanyToastSource } from './company-toast.tsx'
+import { cx } from '../contract/cx.ts'
+import primitivesCss from '../contract/primitives.module.css'
+import s from './inline-coaching-overlay.module.css'
+import uxSharedCss from './ux-shared.module.css'
 
 export const INLINE_COACHING_OVERLAY_ID = 'company-inline-coaching-overlay' as const
 
@@ -188,13 +192,13 @@ function InlineCoachingOverlayBody({
     <div data-company-inline-coaching="">
       <Modal
         open
-        className="wk-coaching-modal"
-        contentClassName="wk-coaching-modal-content"
+        className={cx(s['wk-coaching-modal'])}
+        contentClassName={cx(s['wk-coaching-modal-content'])}
         onClose={() => { if (!submitting) close() }}
         title={t('coaching.title')}
         closeLabel={t('coaching.cancel')}
         footer={(
-          <div className="wk-coaching-footer">
+          <div className={cx(s['wk-coaching-footer'])}>
             {openWorkshop !== undefined ? (
               <Button
                 size="sm"
@@ -210,7 +214,7 @@ function InlineCoachingOverlayBody({
                 {t('coaching.openWorkshop')}
               </Button>
             ) : <span />}
-            <div className="wk-coaching-footer-right">
+            <div className={cx(s['wk-coaching-footer-right'])}>
               <Button size="sm" variant="ghost" disabled={submitting} onClick={close}>
                 {t('coaching.cancel')}
               </Button>
@@ -227,11 +231,11 @@ function InlineCoachingOverlayBody({
           </div>
         )}
       >
-        <div className="wk-coaching-body">
-          <p className="wk-meta">{t('coaching.subtitle')}</p>
-          <div className="wk-coaching-field">
-            <span className="wk-coaching-label">{t('coaching.targetRole')}</span>
-            <div className="wk-hq-role-switcher" role="group" aria-label={t('coaching.targetRole')}>
+        <div className={cx(s['wk-coaching-body'])}>
+          <p className={cx(primitivesCss['wk-meta'])}>{t('coaching.subtitle')}</p>
+          <div className={cx(s['wk-coaching-field'])}>
+            <span className={cx(s['wk-coaching-label'])}>{t('coaching.targetRole')}</span>
+            <div className={cx(uxSharedCss['wk-hq-role-switcher'])} role="group" aria-label={t('coaching.targetRole')}>
               {ROLE_IDS.map(roleId => (
                 <Pill
                   key={roleId}
@@ -245,8 +249,8 @@ function InlineCoachingOverlayBody({
               ))}
             </div>
           </div>
-          <div className="wk-coaching-field">
-            <label className="wk-coaching-label" htmlFor="wk-inline-coaching-expectation">
+          <div className={cx(s['wk-coaching-field'])}>
+            <label className={cx(s['wk-coaching-label'])} htmlFor="wk-inline-coaching-expectation">
               {t('coaching.expectationLabel')}
             </label>
             <Input
@@ -269,10 +273,10 @@ function InlineCoachingOverlayBody({
               }}
             />
           </div>
-          <details className="wk-coaching-detail-wrap">
-            <summary className="wk-ops-details-summary">{t('coaching.detailToggle')}</summary>
+          <details className={cx(s['wk-coaching-detail-wrap'])}>
+            <summary className={cx(primitivesCss['wk-ops-details-summary'])}>{t('coaching.detailToggle')}</summary>
             <textarea
-              className="wk-decision-custom-input"
+              className={cx(uxSharedCss['wk-decision-custom-input'])}
               rows={2}
               disabled={submitting}
               placeholder={t('coaching.detailPlaceholder')}
@@ -282,7 +286,7 @@ function InlineCoachingOverlayBody({
             />
           </details>
           {errorText !== null ? (
-            <p className="wk-signoff-error" role="alert" data-coaching-error="">{errorText}</p>
+            <p className={cx(uxSharedCss['wk-signoff-error'])} role="alert" data-coaching-error="">{errorText}</p>
           ) : null}
         </div>
       </Modal>

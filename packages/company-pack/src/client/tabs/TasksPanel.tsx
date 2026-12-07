@@ -12,6 +12,9 @@ import { memberDisplayKey, presenceStatusFromPhase, type TeamViewLike } from '..
 import { tasksFromTeamView, type TaskRow } from '../../lib/presence/board.ts'
 import { StateNote } from './company-panels.tsx'
 import { defaultCompanyT, type CompanyKey, type CompanyT } from '../locales.ts'
+import { cx } from '../contract/cx.ts'
+import primitivesCss from '../contract/primitives.module.css'
+import s from './TasksPanel.module.css'
 
 const STATUS_KEYS: Record<string, CompanyKey> = {
   pending: 'tasks.status.pending',
@@ -43,17 +46,17 @@ function DependencyLabel({
   const dependency = byId.get(id)
   if (dependency === undefined) {
     return (
-      <span className="wk-dep wk-dep-missing" title={t('tasks.missing', { id })}>
-        <span className="wk-dep-subject">{t('tasks.missing', { id })}</span>
+      <span className={cx(s['wk-dep'], s['wk-dep-missing'])} title={t('tasks.missing', { id })}>
+        <span className={cx(s['wk-dep-subject'])}>{t('tasks.missing', { id })}</span>
       </span>
     )
   }
   const owner = dependency.ownerName === null ? t('tasks.unassigned') : roleLabel(dependency.ownerName)
   return (
-    <span className="wk-dep" title={`${owner} · ${dependency.subject} · ${id}`} data-dep-id={id}>
-      <span className="wk-dep-owner">{owner}</span>
-      <span className="wk-dep-sep">·</span>
-      <span className="wk-dep-subject">{dependency.subject}</span>
+    <span className={cx(s['wk-dep'])} title={`${owner} · ${dependency.subject} · ${id}`} data-dep-id={id}>
+      <span className={cx(s['wk-dep-owner'])}>{owner}</span>
+      <span className={cx(s['wk-dep-sep'])}>·</span>
+      <span className={cx(s['wk-dep-subject'])}>{dependency.subject}</span>
     </span>
   )
 }
@@ -100,43 +103,43 @@ export function TasksTableView({
   })
   return (
     <>
-      <div className="wk-meta wk-mb-xs">
+      <div className={cx(primitivesCss['wk-meta'], s['wk-mb-xs'])}>
         {t('tasks.members', { members: joinList(memberStatuses, listSeparator(t)) || t('tasks.noMembers') })}
       </div>
       {tasks.length === 0
         ? <StateNote text={t('tasks.empty')} />
         : (
-          <div className="wk-task-list" role="list" aria-label={t('tasks.title')}>
-            <div className="wk-task-list-head" aria-hidden="true">
+          <div className={cx(s['wk-task-list'])} role="list" aria-label={t('tasks.title')}>
+            <div className={cx(s['wk-task-list-head'])} aria-hidden="true">
               <span>{t('tasks.col.task')}</span>
               <span>{t('tasks.col.dependencies')}</span>
               <span>{t('tasks.col.status')}</span>
               <span>{t('tasks.col.owner')}</span>
             </div>
             {tasks.map(task => (
-              <div key={task.id} role="listitem" className="wk-task-row">
-                <div className="wk-task-cell" data-col="subject">
-                  <span className="wk-cell-id">{task.id}@{task.revision}</span>
+              <div key={task.id} role="listitem" className={cx(s['wk-task-row'])}>
+                <div className={cx(s['wk-task-cell'])} data-col="subject">
+                  <span className={cx(s['wk-cell-id'])}>{task.id}@{task.revision}</span>
                   <span>{task.subject}</span>
                 </div>
-                <div className="wk-task-cell" data-col="blocked">
+                <div className={cx(s['wk-task-cell'])} data-col="blocked">
                   {task.blockedBy.length === 0
                     ? '—'
                     : (
-                      <span className="wk-deps">
+                      <span className={cx(s['wk-deps'])}>
                         {task.blockedBy.map(id => <DependencyLabel key={id} id={id} byId={byId} roleLabel={roleLabel} t={t} />)}
                       </span>
                     )}
                 </div>
-                <div className="wk-task-cell" data-col="status">
+                <div className={cx(s['wk-task-cell'])} data-col="status">
                   <Tag tone={task.status === 'completed' ? 'success' : task.status === 'in_progress' ? 'info' : 'outline'}>
                     {STATUS_KEYS[task.status] === undefined ? task.status : t(STATUS_KEYS[task.status] as CompanyKey)}
                   </Tag>
-                  {task.status === 'pending' && !task.ready ? <span className="wk-meta">{t('tasks.blocked')}</span> : null}
-                  {task.statusGap ? <span className="wk-meta">{` · ${t('tasks.gap.status')}`}</span> : null}
-                  {task.revisionGap ? <span className="wk-meta">{` · ${t('tasks.gap.revision')}`}</span> : null}
+                  {task.status === 'pending' && !task.ready ? <span className={cx(primitivesCss['wk-meta'])}>{t('tasks.blocked')}</span> : null}
+                  {task.statusGap ? <span className={cx(primitivesCss['wk-meta'])}>{` · ${t('tasks.gap.status')}`}</span> : null}
+                  {task.revisionGap ? <span className={cx(primitivesCss['wk-meta'])}>{` · ${t('tasks.gap.revision')}`}</span> : null}
                 </div>
-                <div className="wk-task-cell" data-col="owner">{task.ownerName === null ? t('tasks.unassigned') : roleLabel(task.ownerName)}</div>
+                <div className={cx(s['wk-task-cell'])} data-col="owner">{task.ownerName === null ? t('tasks.unassigned') : roleLabel(task.ownerName)}</div>
               </div>
             ))}
           </div>

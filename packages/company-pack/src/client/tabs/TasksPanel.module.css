@@ -1,0 +1,55 @@
+/* 任务板表格列表 */
+.wk-task-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.wk-task-list-head,
+.wk-task-row {
+  display: grid;
+  grid-template-columns: minmax(10rem, 1.6fr) minmax(7rem, 1fr) auto auto;
+  align-items: start;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: var(--dsw-radius-sm);
+}
+.wk-task-list-head {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--dsw-alias-label-secondary);
+}
+.wk-task-row {
+  font-size: 12.5px;
+  border-bottom: 0.5px solid var(--dsw-alias-border-l1);
+}
+@media (hover: hover) {
+  .wk-task-row:hover {
+    background: var(--dsw-alias-interactive-bg-hover);
+  }
+}
+.wk-task-cell {
+  min-width: 0;
+  word-break: break-word;
+}
+.wk-task-cell[data-col='status'],
+.wk-task-cell[data-col='owner'] {
+  white-space: nowrap;
+}
+.wk-deps { display: inline-flex; flex-wrap: wrap; gap: 2px 8px; }
+.wk-dep { display: inline-flex; align-items: baseline; gap: 3px; min-width: 0; }
+.wk-dep-owner { flex: none; }
+.wk-dep-sep { color: var(--dsw-alias-label-secondary); }
+.wk-dep-subject {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  word-break: break-word;
+  max-width: 14rem;
+}
+.wk-dep-missing {
+  color: var(--dsw-alias-state-warn-primary);
+  color: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 65%, var(--dsw-alias-label-primary));
+}
+.wk-cell-id { color: var(--dsw-alias-label-secondary); font-size: 12px; font-variant-numeric: tabular-nums; margin-right: 4px; }
+.wk-mb-xs { margin-bottom: 0.3rem; }

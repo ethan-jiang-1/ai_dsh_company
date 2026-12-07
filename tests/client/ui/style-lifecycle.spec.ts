@@ -1,6 +1,6 @@
 import { Context } from '@deepseek-ai/cordis'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { installStyles } from '../../../packages/company-pack/src/client/ui/styles.ts'
+import { installGlobalStyles } from '../../../packages/company-pack/src/client/contract/global-style-mount.ts'
 
 // Small DOM fixture: exercise owned node disposal, not browser rendering.
 function styleDocument() {
@@ -24,7 +24,7 @@ describe('company CSS registration lifetime', () => {
     const doc = styleDocument()
     vi.stubGlobal('document', doc)
     const ctx = new Context()
-    const plugin = (scope: Context) => { scope.effect(installStyles) }
+    const plugin = (scope: Context) => { scope.effect(() => installGlobalStyles(':root { --wk-test: 1; }')) }
     const first = ctx.plugin(plugin)
     await first
     const old = doc.nodes[0]
@@ -42,8 +42,8 @@ describe('company CSS registration lifetime', () => {
   it('disposing an older mount does not remove a newer mount', () => {
     const doc = styleDocument()
     vi.stubGlobal('document', doc)
-    const first = installStyles()
-    const second = installStyles()
+    const first = installGlobalStyles(':root { --wk-test: 1; }')
+    const second = installGlobalStyles(':root { --wk-test: 1; }')
     const latest = doc.nodes[1]
     first(); first()
     expect(doc.nodes).toEqual([latest])
@@ -53,6 +53,6 @@ describe('company CSS registration lifetime', () => {
 
   it('non-browser registration returns a harmless disposer', () => {
     vi.stubGlobal('document', undefined)
-    expect(() =>{  installStyles()() }).not.toThrow()
+    expect(() => { installGlobalStyles(':root { --wk-test: 1; }')() }).not.toThrow()
   })
 })

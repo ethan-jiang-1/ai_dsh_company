@@ -7,6 +7,8 @@ import { Button, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import type {} from '@deepseek-ai/dsh-client-ui-chat/client'
 import type { COMPANY_NS, CompanyKey } from '../locales.ts'
+import { cx } from '../contract/cx.ts'
+import uxSharedCss from './ux-shared.module.css'
 
 export const COMPANY_COMMAND_VIEW_KEYS = ['req', 'prd', 'delivery'] as const
 export type CompanyCommandName = (typeof COMPANY_COMMAND_VIEW_KEYS)[number]
@@ -66,23 +68,23 @@ export function CompanyCommandView({ node, t, openDeliverables }: CompanyCommand
       : 'cmdCard.status.pending'
 
   return (
-    <div className="wk-cmd-card" data-company-commandview={node.name ?? ''} data-status={parsed.status}>
-      <div className="wk-cmd-card-head">
-        <span className="wk-cmd-card-title">{t(titleKey)}</span>
+    <div className={cx(uxSharedCss['wk-cmd-card'])} data-company-commandview={node.name ?? ''} data-status={parsed.status}>
+      <div className={cx(uxSharedCss['wk-cmd-card-head'])}>
+        <span className={cx(uxSharedCss['wk-cmd-card-title'])}>{t(titleKey)}</span>
         <Tag tone={tagTone}>{t(tagKey)}</Tag>
       </div>
-      {parsed.headline !== '' ? <div className="wk-cmd-card-summary">{parsed.headline}</div> : null}
+      {parsed.headline !== '' ? <div className={cx(uxSharedCss['wk-cmd-card-summary'])}>{parsed.headline}</div> : null}
       {parsed.bullets.length > 0 ? (
-        <ul className="wk-cmd-card-list">
+        <ul className={cx(uxSharedCss['wk-cmd-card-list'])}>
           {parsed.bullets.map((item, idx) => (
             <li key={`${String(idx)}-${item.slice(0, 16)}`}>{item}</li>
           ))}
         </ul>
       ) : null}
       {showRaw && parsed.rawText !== '' ? (
-        <pre className="wk-cmd-card-raw">{parsed.rawText}</pre>
+        <pre className={cx(uxSharedCss['wk-cmd-card-raw'])}>{parsed.rawText}</pre>
       ) : null}
-      <div className="wk-cmd-card-actions">
+      <div className={cx(uxSharedCss['wk-cmd-card-actions'])}>
         {parsed.rawText !== '' ? (
           <Button size="sm" variant="ghost" onClick={() => { setShowRaw(v => !v) }}>
             {showRaw ? t('cmdCard.hideRaw') : t('cmdCard.toggleRaw')}

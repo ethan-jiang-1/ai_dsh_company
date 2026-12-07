@@ -15,6 +15,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AttentionTab, formatAttentionWhat } from '../../../packages/company-pack/src/client/tabs/AttentionTab.tsx'
+import primitivesCss from '../../../packages/company-pack/src/client/contract/primitives.module.css'
 import { en, zh, type CompanyT } from '../../../packages/company-pack/src/client/locales.ts'
 import { buildApprovalCopy, buildQuestionCopy, type LivePending } from '../../../packages/company-pack/src/lib/presence/attention.ts'
 import type { TeamStreamFrame } from '../../../packages/company-pack/src/lib/presence/presence.ts'
@@ -714,7 +715,7 @@ describe('AttentionTab i18n（空态 / 边界态 / 多源 token 填充态）', (
       pageHistory: pageFailA,
     })))
     await act(async () => { await new Promise(r => setTimeout(r, 15)) })
-    expect(host.querySelector('.wk-error')).not.toBeNull()
+    expect(host.querySelector(`.${primitivesCss['wk-error']}`)).not.toBeNull()
     expect(host.querySelector('[data-attention-empty-bounded]')).not.toBeNull()
 
     // Switch to Workspace B whose read is still pending -> MUST NOT keep Workspace A's failed/boundary banner while B loads
@@ -726,7 +727,7 @@ describe('AttentionTab i18n（空态 / 边界态 / 多源 token 填充态）', (
       })))
       await Promise.resolve()
     })
-    expect(host.querySelector('.wk-error')).toBeNull()
+    expect(host.querySelector(`.${primitivesCss['wk-error']}`)).toBeNull()
     expect(host.querySelector('[data-attention-empty-bounded]')).toBeNull()
 
     // Test out-of-order response inside B: visibilitychange triggers a fast second read that resolves BEFORE the slow first read

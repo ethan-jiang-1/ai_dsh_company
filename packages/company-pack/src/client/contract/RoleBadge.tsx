@@ -36,6 +36,8 @@ import {
 import type { CompanyT } from '../locales.ts'
 import { roleText } from '../roles.ts'
 import { ROLE_COPY, type RoleId } from '../../lib/shared/role-copy.ts'
+import { cx } from './cx.ts'
+import s from './RoleBadge.module.css'
 
 /**
  * 会话列表快照的最小结构面（本地声明，照 `use-company-data.ts` 的 `SessionsStoreLike`
@@ -152,7 +154,7 @@ export function RoleBadge({ sessionId, roleSource, t }: RoleBadgeProps) {
       const label = t('sessionStage.delivered')
       return (
         <span
-          className="wk-role-badge wk-session-signal"
+          className={cx(s['wk-role-badge'], s['wk-session-signal'])}
           data-company-signal="delivered"
           role="img"
           aria-label={label}
@@ -169,7 +171,7 @@ export function RoleBadge({ sessionId, roleSource, t }: RoleBadgeProps) {
       const label = t('sessionStage.initiative')
       return (
         <span
-          className="wk-role-badge wk-session-signal"
+          className={cx(s['wk-role-badge'], s['wk-session-signal'])}
           data-company-signal="initiative"
           role="img"
           aria-label={label}
@@ -194,7 +196,7 @@ export function RoleBadge({ sessionId, roleSource, t }: RoleBadgeProps) {
 
   return (
     <span
-      className="wk-role-badge"
+      className={cx(s['wk-role-badge'])}
       data-wk-role={preset}
       {...signalAttr}
       role="img"
@@ -210,8 +212,8 @@ export function RoleBadge({ sessionId, roleSource, t }: RoleBadgeProps) {
 export function RolePillContent({ roleId, t }: { readonly roleId: RoleId; readonly t: CompanyT }) {
   const shortLabel = roleText(roleId, 'short', t)
   return (
-    <span className="wk-hq-role-pill">
-      <span className="wk-role-badge" data-wk-role={roleId} aria-hidden="true">{ROLE_MARK[roleId]}</span>
+    <span className={cx(s['wk-hq-role-pill'])}>
+      <span className={cx(s['wk-role-badge'])} data-wk-role={roleId} aria-hidden="true">{ROLE_MARK[roleId]}</span>
       <span>{shortLabel}</span>
     </span>
   )

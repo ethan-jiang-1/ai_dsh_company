@@ -24,6 +24,9 @@ import type {
 } from './hub-types.ts'
 import { LedgerTab } from './LedgerTab.tsx'
 import { LiveMatterDesk } from './live-matter-desk.tsx'
+import { cx } from '../contract/cx.ts'
+import primitivesCss from '../contract/primitives.module.css'
+import s from './tabs.module.css'
 
 export {
   SegmentedTabPanels,
@@ -92,9 +95,9 @@ export function ArchiveHubTab(props: ArchiveHubTabProps): ReactNode {
   const { fullscreen, floating } = useHubContainerMode(props.useTabInfo)
 
   return (
-    <div className="wk-hub-pane" data-company-hub="archive" data-company-tab-title={t('tabs.archive.label')}>
-      <div className="wk-hub-bar">
-        <div className="wk-tablist-scroll">
+    <div className={cx(s['wk-hub-pane'])} data-company-hub="archive" data-company-tab-title={t('tabs.archive.label')}>
+      <div className={cx(s['wk-hub-bar'])}>
+        <div className={cx(primitivesCss['wk-tablist-scroll'])}>
           <SegmentedControl<ArchiveSection>
             id={controlId}
             label={t('tabs.archive.label')}
@@ -113,7 +116,7 @@ export function ArchiveHubTab(props: ArchiveHubTabProps): ReactNode {
           closeLabel={t('layout.closeRightbar')}
         />
       </div>
-      <div className="wk-hub-body">
+      <div className={cx(s['wk-hub-body'])}>
         <SegmentedTabPanels<ArchiveSection>
           controlId={controlId}
           active={section}

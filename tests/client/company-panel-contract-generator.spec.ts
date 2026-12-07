@@ -47,6 +47,7 @@ import { SlotTestRuntime } from '@deepseek-ai/dsh-client-test-runtime'
 import { bundleRoster, WEB_PROFILE_BUNDLES } from '@deepseek-ai/dsh-client-test-runtime/assembly/bundle-roster'
 import { createClientTest } from '@deepseek-ai/dsh-client-test-runtime/assembly'
 import * as companyClient from '../../packages/company-pack/src/client/index.ts'
+import liveMatterCss from '../../packages/company-pack/src/client/tabs/live-matter-desk.module.css'
 import { en as companyEn, zh as companyZh } from '../../packages/company-pack/src/client/locales.ts'
 import {
   companyMotionAddress,
@@ -1305,7 +1306,7 @@ describe('company panel contract generator (all registered panels × real SlotRe
       detailsEl!.dispatchEvent(new Event('toggle'))
     })
     await flushMicrotasks(6)
-    const opsDetailsEl = opsView.container.querySelector('.wk-ops-details-body')
+    const opsDetailsEl = opsView.container.querySelector(`.${liveMatterCss['wk-ops-details-body']}`)
     const l0NodesText = [...(opsDetailsEl?.querySelectorAll('li[data-depth="0"]') ?? [])].map(el => el.textContent ?? '').join(' ')
     const l1NodesText = [...(opsDetailsEl?.querySelectorAll('li[data-depth="1"]') ?? [])].map(el => el.textContent ?? '').join(' ')
     expect(l0NodesText, 'DelegationFlow L0 root Lead should show CEO from live projections (BUG-598)').toContain('CEO')

@@ -36,6 +36,9 @@ import {
 } from '../contract/deliverables-index.ts'
 export { catalogResultLabel, catalogTypeLabel, resultTone, type DeliverablesTabInjected, type DeliverablesTabProps }
 import { RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
+import { cx } from '../contract/cx.ts'
+import primitivesCss from '../contract/primitives.module.css'
+import s from './tabs.module.css'
 
 type Filter = CatalogFilter
 
@@ -193,22 +196,22 @@ export function DeliverablesView({ catalog, sessionId, openFinal, openMotion, on
 
   return (
     <>
-      {catalog.skipped > 0 && <div className="wk-error">{t('deliverables.skipped', { count: catalog.skipped })}</div>}
+      {catalog.skipped > 0 && <div className={cx(primitivesCss['wk-error'])}>{t('deliverables.skipped', { count: catalog.skipped })}</div>}
       {counts.total > 0 ? (
         <>
-          <div className="wk-catalog-summary" aria-label={t('deliverables.statsAria')}>
+          <div className={cx(s['wk-catalog-summary'])} aria-label={t('deliverables.statsAria')}>
             <span>{t('deliverables.totalPrefix')} <strong>{counts.total}</strong> {counts.total === 1 ? t('deliverables.totalSuffixOne') : t('deliverables.totalSuffix')}</span>
             {counts.presented > 0 && <Tag tone="success">{t('deliverables.presented', { count: counts.presented })}</Tag>}
             {counts.notPresented > 0 && <Tag tone="warning">{t('deliverables.notPresented', { count: counts.notPresented })}</Tag>}
             {counts.unledgered > 0 && <Tag tone="warning">{t('deliverables.unledgered', { count: counts.unledgered })}</Tag>}
             {counts.presentUnknown > 0 && <Tag tone="outline">{t('deliverables.presentUnknown', { count: counts.presentUnknown })}</Tag>}
             {onRefresh !== undefined && (
-              <Button size="sm" variant="ghost" className="wk-catalog-refresh" title={refreshTitle} onClick={onRefresh}>
+              <Button size="sm" variant="ghost" className={cx(s['wk-catalog-refresh'])} title={refreshTitle} onClick={onRefresh}>
                 {t('deliverables.reread')}
               </Button>
             )}
           </div>
-          <div className="wk-search-bar">
+          <div className={cx(s['wk-search-bar'])}>
             <Input
               value={searchQuery}
               onChange={(event) => { setSearchQuery(event.currentTarget.value); setHighlightedTarget(null) }}
@@ -217,7 +220,7 @@ export function DeliverablesView({ catalog, sessionId, openFinal, openMotion, on
               data-deliverables-search=""
             />
           </div>
-          <div className="wk-catalog-filters" role="group" aria-label={t('deliverables.filterAria')}>
+          <div className={cx(s['wk-catalog-filters'])} role="group" aria-label={t('deliverables.filterAria')}>
             {FILTERS.map(item => (
               (item !== 'unledgered' || counts.unledgered > 0)
               && (item !== 'unpresented' || counts.notPresented > 0) && (
@@ -239,7 +242,7 @@ export function DeliverablesView({ catalog, sessionId, openFinal, openMotion, on
         ? (
           counts.total === 0
             ? (
-              <div className="wk-empty-row">
+              <div className={cx(s['wk-empty-row'])}>
                 <StateNote text={t('deliverables.emptyAll')} />
                 {trimmedSearch !== '' ? (
                   <Button size="sm" variant="ghost" onClick={() => { setSearchQuery(''); setHighlightedTarget(null) }}>
@@ -255,7 +258,7 @@ export function DeliverablesView({ catalog, sessionId, openFinal, openMotion, on
             )
             : trimmedSearch !== ''
               ? (
-                <div className="wk-empty-row">
+                <div className={cx(s['wk-empty-row'])}>
                   <StateNote text={t('deliverables.emptySearch', { query: searchQuery.trim() })} />
                   <Button size="sm" variant="ghost" onClick={() => { setSearchQuery(''); setHighlightedTarget(null) }}>
                     {t('deliverables.clearSearch')}
@@ -265,20 +268,20 @@ export function DeliverablesView({ catalog, sessionId, openFinal, openMotion, on
               : <StateNote text={t('deliverables.emptyFilter')} />
         )
         : (
-          <HoverCardGroup className="wk-deliverable-list">
+          <HoverCardGroup className={cx(s['wk-deliverable-list'])}>
             <div ref={listRef} role="list" aria-label={t('deliverables.listAria')}>
               {groups.map(([month, rows]) => (
                 <div key={month} role="group" aria-label={t('deliverables.monthAria', { month })}>
-                  <div className="wk-section-title">{t('deliverables.monthCount', { month, count: rows.length })}</div>
+                  <div className={cx(primitivesCss['wk-section-title'])}>{t('deliverables.monthCount', { month, count: rows.length })}</div>
                   {rows.map((entry) => {
                     const isHighlighted = highlightedTarget !== null && matchesFocusTarget(entry, highlightedTarget)
                     const previewMd = `**${entry.slug}**\n\n${entry.summary || t('deliverables.summaryMissing')}`
                     const slugEl = openMotion === undefined ? (
-                      <span className="wk-deliverable-slug">{entry.slug}</span>
+                      <span className={cx(s['wk-deliverable-slug'])}>{entry.slug}</span>
                     ) : (
                       <button
                         type="button"
-                        className="wk-row-link wk-deliverable-slug"
+                        className={cx(s['wk-row-link'], s['wk-deliverable-slug'])}
                         aria-label={t('ledger.openDossier', { slug: entry.slug })}
                         onClick={() => { openMotion(sessionId, entry.slug) }}
                       >
@@ -289,11 +292,11 @@ export function DeliverablesView({ catalog, sessionId, openFinal, openMotion, on
                       <div
                         key={entry.path}
                         role="listitem"
-                        className="wk-row wk-deliverable-row"
+                        className={cx(primitivesCss['wk-row'], s['wk-deliverable-item'], s['wk-deliverable-row'])}
                         data-highlighted={isHighlighted ? 'true' : undefined}
                         aria-label={rowAria(entry, t)}
                       >
-                        <span className="wk-row-name">
+                        <span className={cx(primitivesCss['wk-row-name'], s['wk-deliverable-item-name'])}>
                           <Tag tone={resultTone(entry.result)}>{entry.result === '' ? t('deliverables.unfilled') : catalogResultLabel(entry.result, t)}</Tag>
                           <HoverCard
                             grouped
@@ -301,7 +304,7 @@ export function DeliverablesView({ catalog, sessionId, openFinal, openMotion, on
                             openDelayMs={300}
                             anchor={slugEl}
                             content={(
-                              <div className="wk-hover-preview">
+                              <div className={cx(s['wk-hover-preview'])}>
                                 <MarkdownText text={previewMd} variant="compact" labels={markdownLabels} />
                               </div>
                             )}
@@ -311,13 +314,13 @@ export function DeliverablesView({ catalog, sessionId, openFinal, openMotion, on
                           {entry.presented === false && <Tag tone="warning">{t('deliverables.notPresentedTag')}</Tag>}
                           {entry.presented === null && <Tag tone="outline">{t('deliverables.presentUnknownTag')}</Tag>}
                           {entry.metaProblem !== null && <span title={entry.metaProblem}><Tag tone="warning">{t('deliverables.metaShape')}</Tag></span>}
-                          <span className="wk-deliverable-meta">{entry.kickoff || t('deliverables.dateMissing')} · {entry.type === '' ? t('deliverables.untyped') : catalogTypeLabel(entry.type, t)}</span>
+                          <span className={cx(s['wk-deliverable-meta'])}>{entry.kickoff || t('deliverables.dateMissing')} · {entry.type === '' ? t('deliverables.untyped') : catalogTypeLabel(entry.type, t)}</span>
                         </span>
                         <LedgerSummary summary={entry.summary || t('deliverables.summaryMissing')} t={t} />
                         <Button
                           size="sm"
                           variant="ghost"
-                          className="wk-deliverable-open"
+                          className={cx(s['wk-deliverable-open'])}
                           title={t('deliverables.openPath', { path: entry.path })}
                           aria-label={t('deliverables.openAria', { slug: entry.slug })}
                           onClick={() => { openFinal(sessionId, entry.path) }}
@@ -332,9 +335,9 @@ export function DeliverablesView({ catalog, sessionId, openFinal, openMotion, on
             </div>
           </HoverCardGroup>
         )}
-      <details className="wk-diag-details wk-catalog-foot">
+      <details className={cx(primitivesCss['wk-diag-details'], s['wk-catalog-foot'])}>
         <summary>{t('deliverables.auditDetailsSummary')}</summary>
-        <div className="wk-meta">{t('deliverables.footer')}</div>
+        <div className={cx(primitivesCss['wk-meta'])}>{t('deliverables.footer')}</div>
       </details>
     </>
   )
@@ -397,8 +400,8 @@ export function DeliverablesTab(props: DeliverablesTabProps) {
       action={compact ? undefined : refreshButton}
     >
       {error !== null && (
-        <div className="wk-empty-row">
-          <div className="wk-error">{error}</div>
+        <div className={cx(s['wk-empty-row'])}>
+          <div className={cx(primitivesCss['wk-error'])}>{error}</div>
           {compact ? refreshButton : null}
         </div>
       )}

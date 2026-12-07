@@ -13,6 +13,7 @@ import {
   selectRecentDeliverables,
   selectRecentDeliverablesWithMeta,
 } from '../../../packages/company-pack/src/client/ux/company-guide.tsx'
+import companyGuideCss from '../../../packages/company-pack/src/client/ux/company-guide.module.css'
 import { assertEnglishUiClean } from '../../support/i18n-assertions.ts'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -196,7 +197,7 @@ describe('Wave S2 CompanyGuideHub', () => {
     await act(async () => { day0Btn?.click() })
     expect(openHq).toHaveBeenCalledWith('strategy')
 
-    const delivBtn = host.querySelector('.wk-guide-deliverable-row') as HTMLButtonElement | null
+    const delivBtn = host.querySelector(`.${companyGuideCss['wk-guide-deliverable-row']}`) as HTMLButtonElement | null
     await act(async () => { delivBtn?.click() })
     expect(openFinal).toHaveBeenCalledWith('s-ceo-1', '.dsh-company/deliverables/m-1/final.md')
 
@@ -210,7 +211,7 @@ describe('Wave S2 CompanyGuideHub', () => {
     } as ComponentProps<typeof CompanyGuideHub>
     await act(async () => { root.render(createElement(CompanyGuideHub, truncatedProps)) })
     await act(async () => { await Promise.resolve() })
-    expect(host.querySelectorAll('.wk-guide-deliverable-row').length).toBe(0)
+    expect(host.querySelectorAll(`.${companyGuideCss['wk-guide-deliverable-row']}`).length).toBe(0)
     expect(host.querySelector('[data-guide-deliverables-truncated]')?.textContent).not.toContain('{limit}')
 
     // Non-company standard session: neutral upstream tools only, zero company desk leakage
@@ -329,7 +330,7 @@ describe('Wave S2 CompanyGuideHub', () => {
     })
     await act(async () => { await Promise.resolve(); await Promise.resolve() })
 
-    const row = host.querySelector('.wk-guide-deliverable-row') as HTMLButtonElement | null
+    const row = host.querySelector(`.${companyGuideCss['wk-guide-deliverable-row']}`) as HTMLButtonElement | null
     expect(row).not.toBeNull()
     await act(async () => { row!.click() })
     expect(openResource).toHaveBeenCalledWith('dsh-resource://file/session/s-ceo-float/.dsh-company/deliverables/m-1/final.md', { replaceTab: true })

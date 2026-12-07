@@ -21,7 +21,7 @@ import {
   type HuddleRibbonProps,
 } from '../../../packages/company-pack/src/client/ux/huddle-ribbon.tsx'
 import { S1_CLIENT_SURFACE_IDS } from '../../../packages/company-pack/src/client/ux/register-s1-ux.ts'
-import { clearConversationPaneRoles, syncConversationPaneRole } from '../../../packages/company-pack/src/client/ui/styles.ts'
+import { clearConversationPaneRoles, syncConversationPaneRole } from '../../../packages/company-pack/src/client/contract/pane-role.ts'
 import { createCompanySlotRuntime } from '../../support/company-slot-runtime.ts'
 import { assertEnglishUiClean } from '../../support/i18n-assertions.ts'
 

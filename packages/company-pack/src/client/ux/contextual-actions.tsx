@@ -15,6 +15,8 @@ import { normalizeSeatRoleId } from '../../lib/presence/session-events.ts'
 import { deriveCompanySessionStage, type ProjectionBag } from '../contract/workspace-text.ts'
 import type { COMPANY_NS } from '../locales.ts'
 import { isEmbeddedWorkshopSession, subscribeEmbeddedWorkshopSessions } from '../contract/workshop-sessions.ts'
+import { cx } from '../contract/cx.ts'
+import uxSharedCss from './ux-shared.module.css'
 
 const DELIVERABLE_FINAL_RE = /(?:^|[\\/])\.dsh-company[\\/](?:deliverables|deliverables-archive)[\\/][^\\/]+[\\/]final\.md$/i
 
@@ -135,7 +137,7 @@ export function AssistantCultivateAction({
   // 仅在正式推进、已出成品或子代理会审态露出轻量「记成规矩」入口。
   if (embedded || roleId === undefined || (sourceMeta.stage === 'normal' && sourceMeta.parentId === undefined)) return null
   return (
-    <span className="wk-ux-action-wrap" data-company-assistant-action="cultivate">
+    <span className={cx(uxSharedCss['wk-ux-action-wrap'])} data-company-assistant-action="cultivate">
       <Button
         size="sm"
         variant="ghost"
@@ -174,7 +176,7 @@ export function DeliverableFinalDocActions({
 }: DeliverableFinalDocActionsProps): ReactNode {
   if (!isDeliverableFinalMarkdown(absolutePath)) return null
   return (
-    <span className="wk-doc-actions" data-company-doc-actions="final">
+    <span className={cx(uxSharedCss['wk-doc-actions'])} data-company-doc-actions="final">
       <Button
         size="sm"
         variant="outline"

@@ -1,0 +1,33 @@
+.wk-preset-header-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 200px;
+  height: 22px;
+  padding: 0 4px 0 0;
+  border-radius: var(--dsw-radius-xs);
+  background: var(--dsw-alias-interactive-bg-hover);
+  font-size: 12px;
+  line-height: 22px;
+  color: var(--dsw-alias-label-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wk-preset-header-icon {
+  flex: none;
+  opacity: 0.7;
+}
+.wk-preset-header-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@container (max-width: 540px) {
+  .wk-preset-header-label {
+    padding: 0 4px;
+  }
+  .wk-preset-header-text {
+    display: none;
+  }
+}

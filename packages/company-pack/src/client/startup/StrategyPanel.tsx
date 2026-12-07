@@ -20,6 +20,8 @@ import {
   type StrategyPanelProps,
 } from '../contract/startup-types.ts'
 import type { StartupFace, StartupStore } from '../contract/startup-store.ts'
+import { cx } from '../contract/cx.ts'
+import s from './StrategyPanel.module.css'
 
 export {
   formatStartupOptionLabel,
@@ -120,22 +122,26 @@ function StrategyRow({ row, t, onPick, onWiki, busy, wikiCheck, checkCurrent, te
     : null
   const hasWikiMeta = wikiNote !== null || checkedAt !== null || wikiUnchecked !== null
   return (
-    <div className="wk-strategy-row" data-field={row.field}>
-      <label id={labelId} className="wk-strategy-row-label" htmlFor={inputId}>{label}</label>
+    <div className={cx(s['wk-strategy-row'])} data-field={row.field}>
+      <label id={labelId} className={cx(s['wk-strategy-row-label'])} htmlFor={inputId}>{label}</label>
       {row.field === 'wiki'
         ? (
           <>
-            <div className="wk-strategy-row-control">
+            <div className={cx(s['wk-strategy-row-control'])}>
               <Input
                 id={inputId}
-                className="wk-strategy-input"
+                className={cx(s['wk-strategy-input'])}
                 value={draft}
                 placeholder={t('strategy.placeholder.wiki')}
                 disabled={busy}
                 onChange={(event) => { setDraft(event.currentTarget.value) }}
                 onBlur={(event) => {
                   const target = event.relatedTarget
-                  if (skipBlurRef.current || (target instanceof Element && target.closest('.wk-strategy-clear, .wk-strategy-reset') !== null)) {
+                  const resetSelector = [s['wk-strategy-clear'], s['wk-strategy-reset']]
+                    .filter((cls): cls is string => cls !== undefined && cls !== '')
+                    .map(cls => `.${cls}`)
+                    .join(', ')
+                  if (skipBlurRef.current || (resetSelector !== '' && target instanceof Element && target.closest(resetSelector) !== null)) {
                     skipBlurRef.current = false
                     return
                   }
@@ -161,7 +167,7 @@ function StrategyRow({ row, t, onPick, onWiki, busy, wikiCheck, checkCurrent, te
                 <Button
                   size="sm"
                   variant="ghost"
-                  className="wk-strategy-clear"
+                  className={cx(s['wk-strategy-clear'])}
                   disabled={busy}
                   onMouseDown={() => { skipBlurRef.current = true }}
                   onClick={() => {
@@ -174,16 +180,16 @@ function StrategyRow({ row, t, onPick, onWiki, busy, wikiCheck, checkCurrent, te
               )}
             </div>
             {hasWikiMeta ? (
-              <div className="wk-strategy-meta-row">
-                {wikiNote === null ? null : <span className="wk-strategy-auto-tag">{wikiNote}</span>}
-                {checkedAt === null ? null : <span className="wk-strategy-auto-tag">{checkedAt}</span>}
-                {wikiUnchecked === null ? null : <div className="wk-strategy-row-warning">{wikiUnchecked}</div>}
+              <div className={cx(s['wk-strategy-meta-row'])}>
+                {wikiNote === null ? null : <span className={cx(s['wk-strategy-auto-tag'])}>{wikiNote}</span>}
+                {checkedAt === null ? null : <span className={cx(s['wk-strategy-auto-tag'])}>{checkedAt}</span>}
+                {wikiUnchecked === null ? null : <div className={cx(s['wk-strategy-row-warning'])}>{wikiUnchecked}</div>}
               </div>
             ) : null}
           </>
         )
         : (
-          <div className="wk-strategy-row-control">
+          <div className={cx(s['wk-strategy-row-control'])}>
             <Menu
               open={menuOpen}
               onClose={() => { setMenuOpen(false) }}
@@ -200,7 +206,7 @@ function StrategyRow({ row, t, onPick, onWiki, busy, wikiCheck, checkCurrent, te
                   id={inputId}
                   size="sm"
                   variant="outline"
-                  className="wk-strategy-select"
+                  className={cx(s['wk-strategy-select'])}
                   disabled={busy}
                   aria-haspopup="menu"
                   aria-expanded={menuOpen}
@@ -208,17 +214,17 @@ function StrategyRow({ row, t, onPick, onWiki, busy, wikiCheck, checkCurrent, te
                   data-strategy-select={row.field}
                   onClick={() => { setMenuOpen(prev => !prev) }}
                 >
-                  <span className="wk-strategy-select-value">
+                  <span className={cx(s['wk-strategy-select-value'])}>
                     {row.value === null ? t('strategy.auto') : formatStartupOptionLabel(row.value, t)}
                   </span>
-                  <span className="wk-strategy-select-caret" aria-hidden="true">▾</span>
+                  <span className={cx(s['wk-strategy-select-caret'])} aria-hidden="true">▾</span>
                 </Button>
               )}
             />
-            {row.isAuto ? <span className="wk-strategy-auto-tag">{t('strategy.autoTag')}</span> : null}
+            {row.isAuto ? <span className={cx(s['wk-strategy-auto-tag'])}>{t('strategy.autoTag')}</span> : null}
           </div>
         )}
-      {invalid === null ? null : <div className="wk-strategy-row-warning">{invalid}</div>}
+      {invalid === null ? null : <div className={cx(s['wk-strategy-row-warning'])}>{invalid}</div>}
     </div>
   )
 }
@@ -314,15 +320,15 @@ export function StrategyPanel(props: StrategyPanelProps): ReactNode {
 
   return (
     <PanelFrame title={t('tabs.strategy.label')} tone="structure" tabProps={props} refreshLabel={t('strategy.refresh')} compact={props.compact === true}>
-      <div className="wk-strategy-panel">
-        <h2 className="wk-strategy-heading">{t('strategy.title')}</h2>
-        <p className="wk-strategy-sub">{t('strategy.subtitle')}</p>
-        {error === null ? null : <p className="wk-strategy-error" role="status">{t('strategy.saveFailed', { message: error })}</p>}
-        {optionsUnreadable ? <p className="wk-strategy-error" role="status">{t('strategy.optionsUnreadable')}</p> : null}
-        {settingsProblem === 'corrupt' ? <p className="wk-strategy-error" role="status">{face.settingsField === undefined ? t('strategy.settingsCorrupt') : t('strategy.settingsFieldCorrupt', { field: face.settingsField })}</p> : null}
-        {settingsProblem === 'unsupported' ? <p className="wk-strategy-error" role="status">{t('strategy.settingsUnsupported')}</p> : null}
-        {settingsProblem === 'unreadable' ? <p className="wk-strategy-error" role="status">{t('strategy.settingsUnreadable')}</p> : null}
-        {nothingToPick ? <p className="wk-strategy-empty">{t('strategy.noOptions')}</p> : null}
+      <div className={cx(s['wk-strategy-panel'])}>
+        <h2 className={cx(s['wk-strategy-heading'])}>{t('strategy.title')}</h2>
+        <p className={cx(s['wk-strategy-sub'])}>{t('strategy.subtitle')}</p>
+        {error === null ? null : <p className={cx(s['wk-strategy-error'])} role="status">{t('strategy.saveFailed', { message: error })}</p>}
+        {optionsUnreadable ? <p className={cx(s['wk-strategy-error'])} role="status">{t('strategy.optionsUnreadable')}</p> : null}
+        {settingsProblem === 'corrupt' ? <p className={cx(s['wk-strategy-error'])} role="status">{face.settingsField === undefined ? t('strategy.settingsCorrupt') : t('strategy.settingsFieldCorrupt', { field: face.settingsField })}</p> : null}
+        {settingsProblem === 'unsupported' ? <p className={cx(s['wk-strategy-error'])} role="status">{t('strategy.settingsUnsupported')}</p> : null}
+        {settingsProblem === 'unreadable' ? <p className={cx(s['wk-strategy-error'])} role="status">{t('strategy.settingsUnreadable')}</p> : null}
+        {nothingToPick ? <p className={cx(s['wk-strategy-empty'])}>{t('strategy.noOptions')}</p> : null}
         {rows.map(row => (
           <StrategyRow
             key={`${String(sessionId)}:${row.field}`}
@@ -338,12 +344,12 @@ export function StrategyPanel(props: StrategyPanelProps): ReactNode {
             onWiki={(value) => { void commit(() => save(sessionId, 'wiki', value)) }}
           />
         ))}
-        <p className="wk-strategy-hint">{t('strategy.hint.noSave')}</p>
-        {props.compact === true ? null : <p className="wk-strategy-hint">{t('strategy.hint.close')}</p>}
+        <p className={cx(s['wk-strategy-hint'])}>{t('strategy.hint.noSave')}</p>
+        {props.compact === true ? null : <p className={cx(s['wk-strategy-hint'])}>{t('strategy.hint.close')}</p>}
         <Button
           size="sm"
           variant="ghost"
-          className="wk-strategy-reset"
+          className={cx(s['wk-strategy-reset'])}
           disabled={busy}
           onMouseDown={() => { skipBlurRef.current = true }}
           onClick={() => {

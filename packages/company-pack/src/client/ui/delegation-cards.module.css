@@ -1,0 +1,91 @@
+/* ── S2 皮肤：旧组件（委派卡 / 任务板弹窗 / 驾驶舱行）令牌化 ── */
+/* 委派工具卡：左边色带表状态（绿=已交稿 / 红=失败 / 黄=中止 / 中性=进行中） */
+.wk-delegation {
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  border-left: 3px solid var(--dsw-alias-border-l3);
+  border-radius: var(--dsw-radius-md);
+  padding: 8px 10px;
+  margin: 4px 0;
+  background: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-label-primary);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.wk-team-quiet-row {
+  margin: 2px 0;
+}
+.wk-delegation[data-state='dispatched'] { border-left-color: var(--dsw-alias-state-business-primary); }
+.wk-delegation[data-state='ok'] { border-left-color: var(--dsw-alias-state-success-primary); }
+.wk-delegation[data-state='error'] { border-left-color: var(--dsw-alias-state-error-primary); }
+.wk-delegation[data-state='stopped'] { border-left-color: var(--dsw-alias-state-warn-primary); }
+.wk-delegation-head { display: flex; align-items: center; gap: 8px; }
+.wk-delegation-trigger { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; flex: 1 1 0; min-width: 0; }
+.wk-delegation-trigger[role='button'],
+.wk-delegation-head[role='button'] { cursor: pointer; }
+.wk-delegation-role { min-width: 0; overflow-wrap: anywhere; font-weight: 500; }
+.wk-delegation-state { flex: none; color: var(--dsw-alias-label-secondary); font-size: 12px; }
+.wk-delegation-title { min-width: 0; overflow-wrap: anywhere; font-weight: 500; margin-top: 4px; }
+.wk-delegation-pre {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  margin: 4px 0 0;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+}
+.wk-delegation-result {
+  white-space: pre-wrap;
+  margin: 2px 0 0;
+  max-height: 18rem;
+  overflow: auto;
+  font-size: 12px;
+}
+.wk-delegation-actions { margin-top: 6px; }
+/* 行内小间距（原为内联 style 字面量，收进类里便于统一调） */
+.wk-mt-xs { margin-top: 0.2rem; }
+.wk-mt-sm { margin-top: 0.4rem; }
+.wk-delegation-trigger[role='button']:focus-visible,
+.wk-delegation-head[role='button']:focus-visible {
+  outline: 2px solid var(--dsw-alias-brand-primary);
+  outline-offset: 1px;
+}
+/* V6.5 Slice 2：1 行委派事件胶囊、互斥 32px 会审丝带、今日案头与单一纵轴本案现场 */
+.wk-flex-spacer {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.wk-delegation-capsule {
+  padding: 5px 10px;
+  border-width: 0.5px;
+  border-radius: var(--dsw-radius-md);
+}
+.wk-delegation-capsule .wk-delegation-head {
+  min-height: 24px;
+  gap: 6px;
+}
+.wk-delegation-capsule .wk-delegation-trigger {
+  min-width: 0;
+  gap: 6px;
+  flex-wrap: nowrap;
+}
+.wk-delegation-inline-title {
+  min-width: 0;
+  flex: 0 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--dsw-alias-label-secondary);
+}
+.wk-delegation-duration {
+  flex: none;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--dsw-alias-label-secondary);
+}
+.wk-delegation-body {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 0.5px solid var(--dsw-alias-border-l2);
+}

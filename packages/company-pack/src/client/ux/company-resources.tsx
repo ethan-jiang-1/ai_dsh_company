@@ -40,6 +40,11 @@ import {
 } from '../contract/resource-addresses.ts'
 import { COMPANY_NS, type CompanyKey, type CompanyT } from '../locales.ts'
 import { roleText } from '../roles.ts'
+import { cx } from '../contract/cx.ts'
+import primitivesCss from '../contract/primitives.module.css'
+import tabIconsCss from '../contract/tab-icons.module.css'
+import s from './company-resources.module.css'
+import uxSharedCss from './ux-shared.module.css'
 
 export {
   COMPANY_MOTION_PROTOCOL,
@@ -477,15 +482,15 @@ export function MotionDossierTab({
 
   if (snap.status === 'loading' || snap.status === 'none') {
     return (
-      <div className="wk-resource-pane" data-company-resource="motion">
-        <div className="wk-meta wk-loading">{t('resource.motion.loading')}</div>
+      <div className={cx(s['wk-resource-pane'])} data-company-resource="motion">
+        <div className={cx(primitivesCss['wk-meta'], primitivesCss['wk-loading'])}>{t('resource.motion.loading')}</div>
       </div>
     )
   }
   if (snap.status === 'failed' || data == null) {
     return (
-      <div className="wk-resource-pane" data-company-resource="motion">
-        <div className="wk-error">{translateResourceFailure(snap.failure, t, 'resource.motion.notFound')}</div>
+      <div className={cx(s['wk-resource-pane'])} data-company-resource="motion">
+        <div className={cx(primitivesCss['wk-error'])}>{translateResourceFailure(snap.failure, t, 'resource.motion.notFound')}</div>
       </div>
     )
   }
@@ -593,23 +598,23 @@ export function MotionDossierTab({
   const unifiedAllPassed = unifiedChecks !== null && unifiedChecks.every(item => item.outcome.ok)
 
   return (
-    <div className="wk-resource-pane" data-company-resource="motion" data-motion-slug={data.slug}>
-      <header className="wk-resource-header">
-        <div className="wk-resource-title-row">
-          <h3 className="wk-resource-title">{businessTitle}</h3>
-          <div className="wk-resource-badges">
+    <div className={cx(s['wk-resource-pane'])} data-company-resource="motion" data-motion-slug={data.slug}>
+      <header className={cx(s['wk-resource-header'])}>
+        <div className={cx(s['wk-resource-title-row'])}>
+          <h3 className={cx(s['wk-resource-title'])}>{businessTitle}</h3>
+          <div className={cx(s['wk-resource-badges'])}>
             {data.result !== '' ? <Tag tone={resultTone(data.result)}>{catalogResultLabel(data.result, t)}</Tag> : null}
             {data.presented === true ? <Tag tone="success">{t('resource.motion.presented')}</Tag> : null}
             {data.presented === false ? <Tag tone="warning">{t('resource.motion.notPresented')}</Tag> : null}
           </div>
         </div>
         {data.summary !== '' ? (
-          <div className="wk-dossier-exec-summary" data-motion-exec-summary="">
-            <div className="wk-section-title">{t('resource.motion.execSummaryHeading')}</div>
-            <p className="wk-resource-summary">{ledgerInline(data.summary)}</p>
+          <div className={cx(s['wk-dossier-exec-summary'])} data-motion-exec-summary="">
+            <div className={cx(primitivesCss['wk-section-title'])}>{t('resource.motion.execSummaryHeading')}</div>
+            <p className={cx(uxSharedCss['wk-resource-summary'])}>{ledgerInline(data.summary)}</p>
           </div>
         ) : null}
-        <div className="wk-resource-actions" data-motion-chairman-actions="">
+        <div className={cx(uxSharedCss['wk-resource-actions'])} data-motion-chairman-actions="">
           <Button
             size="sm"
             variant="outline"
@@ -674,29 +679,29 @@ export function MotionDossierTab({
           </Button>
         </div>
         {partialWarningText !== null ? (
-          <div className="wk-error" role="status">{partialWarningText}</div>
+          <div className={cx(primitivesCss['wk-error'])} role="status">{partialWarningText}</div>
         ) : null}
       </header>
 
       {pendingSources.length > 0 ? (
-        <section className="wk-recovery-card" data-pending-sources-recovery="">
-          <div className="wk-recovery-head">
+        <section className={cx(primitivesCss['wk-recovery-card'])} data-pending-sources-recovery="">
+          <div className={cx(primitivesCss['wk-recovery-head'])}>
             <Tag tone="warning">{t('recovery.pendingSourcesTag')}</Tag>
-            <span className="wk-recovery-title">{t('recovery.pendingSourcesTitle')}</span>
+            <span className={cx(primitivesCss['wk-recovery-title'])}>{t('recovery.pendingSourcesTitle')}</span>
           </div>
-          <p className="wk-recovery-desc">{t('recovery.pendingSourcesDesc')}</p>
-          <ul className="wk-recovery-list">
+          <p className={cx(primitivesCss['wk-recovery-desc'])}>{t('recovery.pendingSourcesDesc')}</p>
+          <ul className={cx(primitivesCss['wk-recovery-list'])}>
             {pendingSources.map(item => (
-              <li key={`${item.id}:${item.title}`} className="wk-recovery-item">
+              <li key={`${item.id}:${item.title}`} className={cx(primitivesCss['wk-recovery-item'])}>
                 <span>{item.title}</span>
                 {item.assumption !== undefined ? (
-                  <span className="wk-meta">{t('recovery.pendingSourcesImpact', { impact: item.assumption })}</span>
+                  <span className={cx(primitivesCss['wk-meta'])}>{t('recovery.pendingSourcesImpact', { impact: item.assumption })}</span>
                 ) : null}
               </li>
             ))}
           </ul>
           {requestRevision !== undefined ? (
-            <div className="wk-recovery-actions">
+            <div className={cx(primitivesCss['wk-recovery-actions'])}>
               <Button
                 size="sm"
                 variant="primary"
@@ -725,22 +730,22 @@ export function MotionDossierTab({
       ) : null}
 
       {unifiedChecks !== null ? (
-        <section className="wk-resource-section wk-resource-checks" data-motion-check-summary="" role="status">
-          <div className="wk-resource-badges">
+        <section className={cx(s['wk-resource-section'], s['wk-resource-checks'])} data-motion-check-summary="" role="status">
+          <div className={cx(s['wk-resource-badges'])}>
             <Tag tone={unifiedAllPassed ? 'success' : 'warning'}>
               {unifiedAllPassed ? t('resource.motion.unifiedPassed') : t('resource.motion.unifiedAttention')}
             </Tag>
           </div>
-          <ul className="wk-dossier-check-list">
+          <ul className={cx(s['wk-dossier-check-list'])}>
             {unifiedChecks.map((entry) => {
               const labelKey = MOTION_CHECKS.find(item => item.kind === entry.kind)?.labelKey ?? 'resource.motion.checkReq'
               return (
-                <li key={entry.kind} className="wk-dossier-check-row" data-unified-item={entry.kind}>
+                <li key={entry.kind} className={cx(s['wk-dossier-check-row'])} data-unified-item={entry.kind}>
                   <Tag tone={entry.outcome.ok ? 'success' : 'warning'}>
                     {entry.outcome.ok ? t('resource.motion.checkPassed') : t('resource.motion.checkFailed')}
                   </Tag>
-                  <span className="wk-dossier-check-name">{t(labelKey)}</span>
-                  <span className="wk-meta">{entry.outcome.text.trim() !== '' ? entry.outcome.text : t('resource.motion.checkUnavailable')}</span>
+                  <span className={cx(s['wk-dossier-check-name'])}>{t(labelKey)}</span>
+                  <span className={cx(primitivesCss['wk-meta'])}>{entry.outcome.text.trim() !== '' ? entry.outcome.text : t('resource.motion.checkUnavailable')}</span>
                 </li>
               )
             })}
@@ -749,9 +754,9 @@ export function MotionDossierTab({
       ) : null}
 
       {citations.length > 0 ? (
-        <section className="wk-resource-section" data-motion-citations="">
-          <div className="wk-section-title">{t('resource.motion.citationsHeading')}</div>
-          <div className="wk-dossier-citations">
+        <section className={cx(s['wk-resource-section'])} data-motion-citations="">
+          <div className={cx(primitivesCss['wk-section-title'])}>{t('resource.motion.citationsHeading')}</div>
+          <div className={cx(uxSharedCss['wk-dossier-citations'])}>
             {citations.map(citation => (
               <Button
                 key={citation.id}
@@ -768,10 +773,10 @@ export function MotionDossierTab({
       ) : null}
 
       {data.drafts.length > 0 ? (
-        <section className="wk-resource-section">
-          <div className="wk-section-title">{t('resource.motion.draftsHeading', { count: data.drafts.length })}</div>
+        <section className={cx(s['wk-resource-section'])}>
+          <div className={cx(primitivesCss['wk-section-title'])}>{t('resource.motion.draftsHeading', { count: data.drafts.length })}</div>
           {readDraftPreview !== undefined ? (
-            <div className="wk-dossier-switcher" data-motion-doc-switcher="">
+            <div className={cx(uxSharedCss['wk-dossier-switcher'])} data-motion-doc-switcher="">
               <Button
                 size="sm"
                 variant={activeDoc === 'final' ? 'primary' : 'ghost'}
@@ -798,13 +803,13 @@ export function MotionDossierTab({
               })}
             </div>
           ) : null}
-          <div className="wk-resource-drafts">
+          <div className={cx(s['wk-resource-drafts'])}>
             {data.drafts.map(draft => (
               <Button
                 key={draft.path}
                 size="sm"
                 variant="outline"
-                className="wk-resource-draft-btn"
+                className={cx(s['wk-resource-draft-btn'])}
                 data-motion-draft={draft.name}
                 onClick={() => { openFinal(data.sessionId, draft.path) }}
               >
@@ -820,50 +825,50 @@ export function MotionDossierTab({
       ) : null}
 
       {citedExcerpt !== null ? (
-        <div className="wk-dossier-citation-highlight" data-motion-citation-highlight="">
-          <div className="wk-section-title">
+        <div className={cx(s['wk-dossier-citation-highlight'])} data-motion-citation-highlight="">
+          <div className={cx(primitivesCss['wk-section-title'])}>
             {t('resource.motion.citationHighlightTitle', { label: activeCitation?.label ?? activeDocLabel })}
           </div>
-          <pre className="wk-dossier-citation-excerpt">{citedExcerpt}</pre>
+          <pre className={cx(s['wk-dossier-citation-excerpt'])}>{citedExcerpt}</pre>
         </div>
       ) : null}
 
       {loadingDraftPath !== null ? (
-        <section className="wk-resource-section">
-          <div className="wk-meta wk-loading">{t('resource.motion.loading')}</div>
+        <section className={cx(s['wk-resource-section'])}>
+          <div className={cx(primitivesCss['wk-meta'], primitivesCss['wk-loading'])}>{t('resource.motion.loading')}</div>
         </section>
       ) : currentPreviewText !== null && currentPreviewText.trim() !== '' ? (
-        <section className="wk-resource-section" data-motion-active-doc={activeDoc === 'final' ? 'final' : activeDoc.name}>
-          <div className="wk-section-title">
+        <section className={cx(s['wk-resource-section'])} data-motion-active-doc={activeDoc === 'final' ? 'final' : activeDoc.name}>
+          <div className={cx(primitivesCss['wk-section-title'])}>
             {activeDoc === 'final' ? t('resource.motion.previewHeading') : t('resource.motion.draftPreviewHeading', { name: activeDoc.name })}
           </div>
-          <div className="wk-resource-preview">
+          <div className={cx(s['wk-resource-preview'])}>
             <MarkdownText text={currentPreviewText} variant="compact" labels={labels} />
           </div>
         </section>
       ) : activeDoc !== 'final' ? (
-        <section className="wk-resource-section" data-motion-draft-unavailable="">
-          <div className="wk-meta">{t('resource.motion.draftUnavailable')}</div>
+        <section className={cx(s['wk-resource-section'])} data-motion-draft-unavailable="">
+          <div className={cx(primitivesCss['wk-meta'])}>{t('resource.motion.draftUnavailable')}</div>
         </section>
       ) : (
-        <section className="wk-resource-section" data-motion-preview-empty="">
-          <div className="wk-meta">{t('resource.motion.noPreviewYet')}</div>
+        <section className={cx(s['wk-resource-section'])} data-motion-preview-empty="">
+          <div className={cx(primitivesCss['wk-meta'])}>{t('resource.motion.noPreviewYet')}</div>
         </section>
       )}
 
-      <details className="wk-ops-details wk-dossier-tech-meta" data-motion-tech-meta="">
-        <summary className="wk-ops-details-summary">{t('resource.motion.techMetaSummary')}</summary>
-        <div className="wk-dossier-tech-body">
-          <div className="wk-meta">
+      <details className={cx(primitivesCss['wk-ops-details'], 'wk-dossier-tech-meta')} data-motion-tech-meta="">
+        <summary className={cx(primitivesCss['wk-ops-details-summary'])}>{t('resource.motion.techMetaSummary')}</summary>
+        <div className={cx(s['wk-dossier-tech-body'])}>
+          <div className={cx(primitivesCss['wk-meta'])}>
             {[data.slug, data.kickoff, localizedType, data.participants, data.wallClock].filter(v => v.trim() !== '').join(' · ')}
           </div>
-          <div className="wk-resource-badges">
+          <div className={cx(s['wk-resource-badges'])}>
             {data.ledgered ? <Tag tone="info">{t('resource.motion.ledgered')}</Tag> : <Tag tone="outline">{t('deliverables.unledgeredTag')}</Tag>}
           </div>
           {runCheck !== undefined ? (
-            <div className="wk-resource-checks" data-motion-checks="">
-              <div className="wk-section-title">{t('resource.motion.checksHeading')}</div>
-              <div className="wk-resource-check-buttons">
+            <div className={cx(s['wk-resource-checks'])} data-motion-checks="">
+              <div className={cx(primitivesCss['wk-section-title'])}>{t('resource.motion.checksHeading')}</div>
+              <div className={cx(s['wk-resource-check-buttons'])}>
                 {MOTION_CHECKS.map(item => (
                   <Button
                     key={item.kind}
@@ -878,13 +883,13 @@ export function MotionDossierTab({
                 ))}
               </div>
               {isArchived ? (
-                <div className="wk-meta" data-motion-archived-checks="">{t('resource.motion.archivedChecksNote')}</div>
+                <div className={cx(primitivesCss['wk-meta'])} data-motion-archived-checks="">{t('resource.motion.archivedChecksNote')}</div>
               ) : null}
               {runningCheck !== null ? (
-                <div className="wk-meta wk-loading">{t('resource.motion.checkRunning')}</div>
+                <div className={cx(primitivesCss['wk-meta'], primitivesCss['wk-loading'])}>{t('resource.motion.checkRunning')}</div>
               ) : checkState !== null ? (
-                <div className="wk-resource-check-result" data-motion-check-result={checkState.kind} role="status">
-                  <div className="wk-resource-badges">
+                <div className={cx(s['wk-resource-check-result'])} data-motion-check-result={checkState.kind} role="status">
+                  <div className={cx(s['wk-resource-badges'])}>
                     <Tag tone={checkState.outcome.ok ? 'success' : 'warning'}>
                       {checkState.outcome.ok ? t('resource.motion.checkPassed') : t('resource.motion.checkFailed')}
                     </Tag>
@@ -975,8 +980,8 @@ export function RoleProfileTab({
 
   if (roleId === null) {
     return (
-      <div className="wk-resource-pane" data-company-resource="role">
-        <div className="wk-error">{t('resource.role.notFound')}</div>
+      <div className={cx(s['wk-resource-pane'])} data-company-resource="role">
+        <div className={cx(primitivesCss['wk-error'])}>{t('resource.role.notFound')}</div>
       </div>
     )
   }
@@ -988,17 +993,17 @@ export function RoleProfileTab({
   const recentMotions = snap.value?.recentMotions ?? []
   const rolePartialWarning = renderPartialWarning(snap.value?.partialWarnings, snap.value?.partialWarning, t)
   return (
-    <div className="wk-resource-pane" data-company-resource="role" data-role={roleId}>
-      <header className="wk-resource-header">
-        <div className="wk-resource-title-row">
-          <span className="wk-role-avatar" data-role={roleId}>{roleText(roleId, 'short', t)}</span>
+    <div className={cx(s['wk-resource-pane'])} data-company-resource="role" data-role={roleId}>
+      <header className={cx(s['wk-resource-header'])}>
+        <div className={cx(s['wk-resource-title-row'])}>
+          <span className={cx(uxSharedCss['wk-role-avatar'])} data-role={roleId}>{roleText(roleId, 'short', t)}</span>
           <div>
-            <h3 className="wk-resource-title">{roleText(roleId, 'label', t)}</h3>
-            <div className="wk-meta">{roleText(roleId, 'full', t)}</div>
+            <h3 className={cx(s['wk-resource-title'])}>{roleText(roleId, 'label', t)}</h3>
+            <div className={cx(primitivesCss['wk-meta'])}>{roleText(roleId, 'full', t)}</div>
           </div>
         </div>
-        {roleFailure !== null ? <div className="wk-error" role="status">{roleFailure}</div> : null}
-        <div className="wk-resource-actions">
+        {roleFailure !== null ? <div className={cx(primitivesCss['wk-error'])} role="status">{roleFailure}</div> : null}
+        <div className={cx(uxSharedCss['wk-resource-actions'])}>
           <Button
             size="sm"
             variant="primary"
@@ -1018,39 +1023,39 @@ export function RoleProfileTab({
         </div>
       </header>
 
-      <section className="wk-resource-section">
-        <div className="wk-section-title">{t('resource.role.charterHeading')}</div>
-        <p className="wk-resource-summary">{t(roleCharterKey(roleId))}</p>
+      <section className={cx(s['wk-resource-section'])}>
+        <div className={cx(primitivesCss['wk-section-title'])}>{t('resource.role.charterHeading')}</div>
+        <p className={cx(uxSharedCss['wk-resource-summary'])}>{t(roleCharterKey(roleId))}</p>
       </section>
 
-      <section className="wk-resource-section">
-        <div className="wk-section-title">{t('resource.role.redlineHeading')}</div>
-        <p className="wk-resource-summary">{t(roleRedlineKey(roleId))}</p>
+      <section className={cx(s['wk-resource-section'])}>
+        <div className={cx(primitivesCss['wk-section-title'])}>{t('resource.role.redlineHeading')}</div>
+        <p className={cx(uxSharedCss['wk-resource-summary'])}>{t(roleRedlineKey(roleId))}</p>
       </section>
 
-      <section className="wk-resource-section">
-        <div className="wk-section-title">{t('resource.role.recentHeading')}</div>
+      <section className={cx(s['wk-resource-section'])}>
+        <div className={cx(primitivesCss['wk-section-title'])}>{t('resource.role.recentHeading')}</div>
         {rolePartialWarning !== null ? (
-          <div className="wk-error" role="status">{rolePartialWarning}</div>
+          <div className={cx(primitivesCss['wk-error'])} role="status">{rolePartialWarning}</div>
         ) : null}
         {isLoading ? (
-          <div className="wk-meta wk-loading">{t('resource.role.loading')}</div>
+          <div className={cx(primitivesCss['wk-meta'], primitivesCss['wk-loading'])}>{t('resource.role.loading')}</div>
         ) : recentMotions.length === 0 ? (
-          <div className="wk-meta wk-empty">{t('resource.role.recentEmpty')}</div>
+          <div className={cx(primitivesCss['wk-meta'], primitivesCss['wk-empty'])}>{t('resource.role.recentEmpty')}</div>
         ) : (
-          <div className="wk-list wk-role-motions">
+          <div className={cx(primitivesCss['wk-list'], s['wk-role-motions'])}>
             {recentMotions.map(item => (
               <button
                 key={item.slug}
                 type="button"
-                className="wk-row-button wk-role-motion-row"
+                className={cx(primitivesCss['wk-row-button'], s['wk-role-motion-row'])}
                 onClick={() => { openMotion(scopedSessionId, item.slug) }}
               >
-                <span className="wk-role-motion-head">
-                  <span className="wk-role-motion-slug">{item.slug}</span>
-                  <span className="wk-meta">{item.date}</span>
+                <span className={cx(s['wk-role-motion-head'])}>
+                  <span className={cx(s['wk-role-motion-slug'])}>{item.slug}</span>
+                  <span className={cx(primitivesCss['wk-meta'], s['wk-role-motion-meta'])}>{item.date}</span>
                 </span>
-                <span className="wk-row-task">{ledgerInline(item.summary)}</span>
+                <span className={cx(primitivesCss['wk-row-task'])}>{ledgerInline(item.summary)}</span>
               </button>
             ))}
           </div>
@@ -1095,13 +1100,13 @@ export function translateResourceFailure(
 function MotionTabTitle({ useTabInfo, t }: PropsRuntime<'sidebar.right.pane.tab.title'> & PropsLocale<typeof COMPANY_NS>): ReactNode {
   const { tab } = useTabInfo()
   const parsed = parseCompanyMotionAddress(tab.contentId)
-  return <span className="wk-tab-title">{parsed?.slug ?? t('resource.motion.title')}</span>
+  return <span className={cx(tabIconsCss['wk-tab-title'])}>{parsed?.slug ?? t('resource.motion.title')}</span>
 }
 
 function RoleTabTitle({ useTabInfo, t }: PropsRuntime<'sidebar.right.pane.tab.title'> & PropsLocale<typeof COMPANY_NS>): ReactNode {
   const { tab } = useTabInfo()
   const roleId = parseCompanyRoleAddress(tab.contentId)
-  return <span className="wk-tab-title">{roleId === null ? t('resource.role.title') : roleText(roleId, 'label', t)}</span>
+  return <span className={cx(tabIconsCss['wk-tab-title'])}>{roleId === null ? t('resource.role.title') : roleText(roleId, 'label', t)}</span>
 }
 
 export interface CompanyResourcesDeps {

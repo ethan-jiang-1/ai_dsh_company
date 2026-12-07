@@ -1,16 +1,14 @@
 /** 角色标记（角色身份 UX · B 段，keyless：纯读函数 + 静态渲染形状 + 座位标记形状）。 */
 // 负例留证 2026-12-04：RoleBadge 在 initiative/delivered 阶段早于非 CEO 分支返回或缺少 role="img" ⇒ BUG-440 / BUG-445 用例红；合并阶段属性并全分支补齐 role="img" 后绿。
 // BUG-440 / BUG-445
-import { readFileSync, writeFileSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { writeFileSync } from 'node:fs'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
+import { readAllClientCss } from '../../support/client-css-sources.ts'
 import { ROLE_MARK, ROLE_SHORT, RoleBadge, readPresetOf, sessionTitleOf } from '../../../packages/company-pack/src/client/contract/RoleBadge.tsx'
 import { deriveCompanySessionStage, readCompanyPulse } from '../../../packages/company-pack/src/client/contract/workspace-text.ts'
 import { en, zh, type CompanyT } from '../../../packages/company-pack/src/client/locales.ts'
-
-const ROOT = resolve('.')
 
 const SID = 'session-1111-2222' as Parameters<typeof readPresetOf>[1]
 const t = ((key: keyof typeof zh) => zh[key]) as CompanyT
@@ -111,7 +109,7 @@ describe('RoleBadge（静态渲染形状与六角色对照夹具）', () => {
       expect(rendered[idx], `${role} 的标记没渲出来`).toContain(`data-wk-role="${role}"`)
       expect(rendered[idx]).toContain(`>${ROLE_MARK[role]}</span>`)
     }
-    const stylesSrc = readFileSync(join(ROOT, 'packages', 'company-pack', 'src', 'client', 'ui', 'styles.ts'), 'utf8')
+    const stylesSrc = readAllClientCss()
     const start = stylesSrc.indexOf('const CSS = `') + 'const CSS = `'.length
     const css = stylesSrc.slice(start, stylesSrc.indexOf('`', start))
     expect(css).toContain('width: 12px')

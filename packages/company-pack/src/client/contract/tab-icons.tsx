@@ -19,6 +19,8 @@ import { resolveSessionDisplayRole, type DelegationSessionStoreLike } from '../.
 import { isEmbeddedWorkshopSession } from './workshop-sessions.ts'
 import { tabCopyFor, type FaceKey } from './tab-copy.ts'
 import type { CompanyT } from '../locales.ts'
+import { cx } from './cx.ts'
+import s from './tab-icons.module.css'
 
 /** 平台 icon 组件的标准形状（照 ui-primitives 的 IconProps：size + className）。
  *  显式 `| undefined`：本仓 max-strict（exactOptionalPropertyTypes）下可选 prop 需明示可传 undefined。 */
@@ -150,6 +152,17 @@ function SproutGlyph({ size, className }: GlyphProps): ReactNode {
   )
 }
 
+const TONE_CLASS: Readonly<Record<string, string | undefined>> = {
+  attention: s['wk-tone-attention'],
+  burn: s['wk-tone-burn'],
+  overview: s['wk-tone-overview'],
+  work: s['wk-tone-work'],
+  structure: s['wk-tone-structure'],
+  archive: s['wk-tone-archive'],
+  people: s['wk-tone-people'],
+  growth: s['wk-tone-growth'],
+}
+
 /** 标题组件共用骨架：icon + 文字 + 原生 title 悬浮提示（页签 chip / 浮窗头），inline-flex（不破坏 TabTitle 的裁切量测）。 */
 function TabTitle({ tone, glyph: GlyphComponent, label, tooltip }: {
   readonly tone: string
@@ -158,8 +171,8 @@ function TabTitle({ tone, glyph: GlyphComponent, label, tooltip }: {
   readonly tooltip: string
 }): ReactNode {
   return (
-    <span className="wk-tab-title" title={tooltip}>
-      <span className={`wk-tab-icon wk-tone-${tone}`} aria-hidden="true">
+    <span className={cx(s['wk-tab-title'])} title={tooltip}>
+      <span className={cx(s['wk-tab-icon'], TONE_CLASS[tone])} aria-hidden="true">
         <GlyphComponent size={13} />
       </span>
       <span>{label}</span>
@@ -174,7 +187,7 @@ function TabTitle({ tone, glyph: GlyphComponent, label, tooltip }: {
 function guideIcon(tone: string, GlyphComponent: (props: GlyphProps) => ReactNode): (props: GlyphProps) => ReactNode {
   return function GuideIcon({ size = 22, className }: GlyphProps): ReactNode {
     return (
-      <span className={`wk-tab-title wk-tone-${tone}${className === undefined ? '' : ` ${className}`}`}>
+      <span className={cx(s['wk-tab-title'], TONE_CLASS[tone], className)}>
         <GlyphComponent size={size} />
       </span>
     )
@@ -225,14 +238,14 @@ function GuideEntryButton({ tone, glyph: GlyphComponent, label, description, too
 }): ReactNode {
   return (
     <Tooltip label={tooltip} side="bottom" delayMs={250}>
-      <button type="button" className="wk-guide-entry" onClick={onSelect}>
-        <span className={`wk-guide-entry-icon wk-tab-title wk-tone-${tone}`}>
+      <button type="button" className={cx(s['wk-guide-entry'])} onClick={onSelect}>
+        <span className={cx(s['wk-guide-entry-icon'], s['wk-tab-title'], TONE_CLASS[tone])}>
           <GlyphComponent size={20} />
         </span>
-        <span className="wk-guide-entry-text">
-          <span className="wk-guide-entry-label">{label}</span>
+        <span className={cx(s['wk-guide-entry-text'])}>
+          <span className={cx(s['wk-guide-entry-label'])}>{label}</span>
           {description !== undefined && description !== '' ? (
-            <span className="wk-guide-entry-desc">{description}</span>
+            <span className={cx(s['wk-guide-entry-desc'])}>{description}</span>
           ) : null}
         </span>
       </button>

@@ -13,7 +13,9 @@ import {
   parseCompanyIdentity,
   type CompanyIdentityStore,
 } from '../../../packages/company-pack/src/client/contract/company-identity.ts'
+import { readAllClientCss } from '../../support/client-css-sources.ts'
 import { DreamTeamBrandName, DreamTeamHeroMark, DreamTeamSidebarMark } from '../../../packages/company-pack/src/client/ui/Brand.tsx'
+import brandCss from '../../../packages/company-pack/src/client/ui/Brand.module.css'
 import { en, zh, type CompanyT } from '../../../packages/company-pack/src/client/locales.ts'
 import { listCompanyFixtureIds, loadCompanyFixture } from '../../support/company-fixture.ts'
 
@@ -133,9 +135,10 @@ describe('Brand', () => {
     const longProduct = 'Beta Super Long Enterprise Workspace Platform Name 2026'
     identityStore.set({ company: 'Beta Corp', productName: longProduct, productType: '', timeZone: '' })
     const html = renderToStaticMarkup(createElement(DreamTeamBrandName, { t, identityStore }))
-    expect(html).toContain('class="wk-sidebar-brand-name"')
+    expect(brandCss['wk-sidebar-brand-name']).toBeTruthy()
+    expect(html).toContain(`class="${brandCss['wk-sidebar-brand-name']}"`)
     expect(html).toContain(`title="${longProduct}"`)
-    const css = readFileSync(new URL('../../../packages/company-pack/src/client/ui/styles.ts', import.meta.url), 'utf8')
+    const css = readAllClientCss()
     expect(css).toContain('.wk-sidebar-brand-name')
     expect(css).toMatch(/\.wk-sidebar-brand-name\s*\{[^}]*text-overflow:\s*ellipsis/s)
     expect(css).toMatch(/\.wk-sidebar-brand-name\s*\{[^}]*white-space:\s*nowrap/s)

@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { DelegationCard, delegationCardModel, formatCompactDuration } from '../../../packages/company-pack/src/client/ui/DelegationCard.tsx'
+import delegationCardsCss from '../../../packages/company-pack/src/client/ui/delegation-cards.module.css'
 import { en, zh, type CompanyT } from '../../../packages/company-pack/src/client/locales.ts'
 
 /**
@@ -165,7 +166,7 @@ describe('委派工具卡（R3 keyless：纯函数视图模型）', () => {
           t,
         } as CardProps))
       })
-      const trigger = host.querySelector('.wk-delegation-trigger') as HTMLElement | null
+      const trigger = host.querySelector(`.${delegationCardsCss['wk-delegation-trigger']}`) as HTMLElement | null
       expect(trigger).not.toBeNull()
       await act(async () => { trigger!.click() })
       expect(host.textContent).not.toContain('职能交回的稿子')

@@ -16,6 +16,7 @@ import { describe, expect, it } from 'vitest'
 import {
   BoardTab, BudgetTab, DagTab, PresenceTab, TasksTab,
 } from '../../../packages/company-pack/src/client/tabs/company-tabs.tsx'
+import tabsCss from '../../../packages/company-pack/src/client/tabs/tabs.module.css'
 import { TasksAction } from '../../../packages/company-pack/src/client/tabs/TasksPanel.tsx'
 import { TeamToolCard } from '../../../packages/company-pack/src/client/ui/TeamToolCard.tsx'
 import { zh, type CompanyT } from '../../../packages/company-pack/src/client/locales.ts'
@@ -460,7 +461,7 @@ describe('公司页签体静态渲染（R5-06/D5）', () => {
       })
       expect(host.querySelector('[data-presence-aside="ext-vpeng"]')).toBeNull()
       // 盲审补强：external 队友主行按钮亦必须禁用，不触发 openMember
-      const rowBtns = [...host.querySelectorAll('button.wk-presence-row')] as HTMLButtonElement[]
+      const rowBtns = [...host.querySelectorAll(`button.${tabsCss['wk-presence-row']}`)] as HTMLButtonElement[]
       const extRowBtn = rowBtns.find(b => (b.textContent ?? '').includes('VP-Eng'))
       expect(extRowBtn?.disabled).toBe(true)
       const oneShotRowBtn = rowBtns.find(b => (b.textContent ?? '').includes('CFO'))

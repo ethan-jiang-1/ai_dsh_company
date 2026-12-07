@@ -9,6 +9,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { zh, type CompanyKey } from '../../../packages/company-pack/src/client/locales.ts'
 import { ArchiveHubTab, CompanyTabMenuItems, OpsHubTab } from '../../../packages/company-pack/src/client/tabs/company-hub-tabs.tsx'
+import liveMatterCss from '../../../packages/company-pack/src/client/tabs/live-matter-desk.module.css'
 import { cancelPendingLeadDelivery, listRecentMotionDrafts, mergeExecutiveSeats, prefillPromptToMain, relayMentionToMain } from '../../../packages/company-pack/src/client/tabs/live-matter-desk.tsx'
 import { createHubSubViewStore, type HubSubViewState } from '../../../packages/company-pack/src/client/contract/hub-subview-store.ts'
 import { createAttentionRegistry } from '../../../packages/company-pack/src/client/contract/attention-registry.ts'
@@ -157,12 +158,12 @@ describe('Wave W1 cohesive 2-hub tabs & tab menu actions', () => {
     const details = host.querySelector<HTMLDetailsElement>('[data-ops-details="tasks-dag"]')
     expect(details).not.toBeNull()
     expect(details!.open).toBe(false)
-    expect(host.querySelector('.wk-ops-details-body')).toBeNull()
+    expect(host.querySelector(`.${liveMatterCss['wk-ops-details-body']}`)).toBeNull()
     await act(async () => {
       details!.open = true
       details!.dispatchEvent(new Event('toggle'))
     })
-    expect(host.querySelector('.wk-ops-details-body')).not.toBeNull()
+    expect(host.querySelector(`.${liveMatterCss['wk-ops-details-body']}`)).not.toBeNull()
 
     act(() => { root.unmount() })
     host.remove()

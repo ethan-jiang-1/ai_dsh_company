@@ -50,6 +50,8 @@ import type { FloatRectLike } from '../contract/float-geometry.ts'
 import type { CompanyDataInjected } from '../contract/use-company-data.ts'
 import { defaultCompanyT, type CompanyT } from '../locales.ts'
 import { memberRoleText } from '../roles.ts'
+import { cx } from '../contract/cx.ts'
+import primitivesCss from '../contract/primitives.module.css'
 
 /** 页签体注入面：follow 流 + 浮出 + 挂起项快照 + 会话跳转 + lead 归并。 */
 export interface AttentionTabInjected {
@@ -298,33 +300,33 @@ export function AttentionTab(props: AttentionTabProps) {
       refreshLabel={t('attention.refresh')}
       compact={props.compact === true}
     >
-      {streamError !== null && <div className="wk-error">{t('attention.streamError', { message: streamError })}</div>}
+      {streamError !== null && <div className={cx(primitivesCss['wk-error'])}>{t('attention.streamError', { message: streamError })}</div>}
       {/* 边界必须可见（BUG-304/305）：全失败 ≠ 没有；窗口截断 ≠ 完整。 */}
       {/* 边界只从**一个**对象渲染（BUG-327/328/330）：每一维都在，组合起来就不会漏。 */}
-      {boundaries.candidates === null && <div className="wk-meta">{t('attention.historyWorkspaceUnknown')}</div>}
-      {boundaries.eventsTruncated && <div className="wk-meta">{t('attention.eventsWindow', { count: MAX_EVENTS })}</div>}
+      {boundaries.candidates === null && <div className={cx(primitivesCss['wk-meta'])}>{t('attention.historyWorkspaceUnknown')}</div>}
+      {boundaries.eventsTruncated && <div className={cx(primitivesCss['wk-meta'])}>{t('attention.eventsWindow', { count: MAX_EVENTS })}</div>}
       {boundaries.candidates !== null && boundaries.candidates.capped > 0 && (
-        <div className="wk-meta">{t('attention.candidatesCapped', { count: boundaries.candidates.capped })}</div>
+        <div className={cx(primitivesCss['wk-meta'])}>{t('attention.candidatesCapped', { count: boundaries.candidates.capped })}</div>
       )}
       {boundaries.asksCapped > 0 && (
-        <div className="wk-meta">{t('attention.asksCapped', { count: boundaries.asksCapped, limit: ASKS_CAP })}</div>
+        <div className={cx(primitivesCss['wk-meta'])}>{t('attention.asksCapped', { count: boundaries.asksCapped, limit: ASKS_CAP })}</div>
       )}
       {boundaries.failed > 0 && (
-        <div className="wk-error">
+        <div className={cx(primitivesCss['wk-error'])}>
           {boundaries.failed === 1 ? t('attention.historyFailedOne') : t('attention.historyFailed', { count: boundaries.failed })}
         </div>
       )}
-      {boundaries.window === 'some' && <div className="wk-meta">{t('attention.historyWindow', { count: HISTORY_PAGE_MESSAGES })}</div>}
-      <div className="wk-activity-block">
+      {boundaries.window === 'some' && <div className={cx(primitivesCss['wk-meta'])}>{t('attention.historyWindow', { count: HISTORY_PAGE_MESSAGES })}</div>}
+      <div className={cx(primitivesCss['wk-activity-block'])}>
         <strong>{t('attention.waiting')}</strong>
         {waiting.length === 0
           // 只要**任一**边界存在就不能说「没有等你的事」（BUG-305/317/318/320/323/328）；
           // 但也不留空让用户误以为区域坏了——渲染带边界限定的占位说明（BUG-388）。
           ? (hasBoundary(boundaries)
-            ? <div className="wk-meta" data-attention-empty-bounded="">{t('attention.emptyWaitingBounded')}</div>
-            : <div className="wk-meta">{t('attention.emptyWaiting')}</div>)
+            ? <div className={cx(primitivesCss['wk-meta'])} data-attention-empty-bounded="">{t('attention.emptyWaitingBounded')}</div>
+            : <div className={cx(primitivesCss['wk-meta'])}>{t('attention.emptyWaiting')}</div>)
           : (
-            <ul className="wk-activity" aria-label={t('attention.waitingList')}>
+            <ul className={cx(primitivesCss['wk-activity'])} aria-label={t('attention.waitingList')}>
               {waiting.map((item) => {
                 const fullWhat = formatAttentionWhat(item, t)
                 const summaryWhat = attentionSummary(fullWhat)
@@ -333,7 +335,7 @@ export function AttentionTab(props: AttentionTabProps) {
                   <li key={itemKey(item)}>
                     <Tag tone={attentionTone(item.kind)}>{t(ATTENTION_KEYS[item.kind])}</Tag>
                     {' '}<span title={hoverTitle}>{t('attention.itemLine', { who: whoOf(item), what: summaryWhat })}</span>
-                    <span className="wk-meta"> · {formatWhen(item.time, t)}</span>{' '}
+                    <span className={cx(primitivesCss['wk-meta'])}> · {formatWhen(item.time, t)}</span>{' '}
                     <Button
                       size="sm"
                       variant="ghost"
@@ -355,17 +357,17 @@ export function AttentionTab(props: AttentionTabProps) {
             </ul>
           )}
       </div>
-      <div className="wk-activity-block">
+      <div className={cx(primitivesCss['wk-activity-block'])}>
         <strong>{t('attention.done')}</strong>
         {completions.length === 0
-          ? <div className="wk-meta">{t('attention.emptyDone')}</div>
+          ? <div className={cx(primitivesCss['wk-meta'])}>{t('attention.emptyDone')}</div>
           : (
-            <ul className="wk-activity" aria-label={t('attention.doneList')}>
+            <ul className={cx(primitivesCss['wk-activity'])} aria-label={t('attention.doneList')}>
               {completions.map(item => (
                 <li key={itemKey(item)}>
                   <Tag tone={attentionTone(item.kind)}>{t(ATTENTION_KEYS[item.kind])}</Tag>
                   {' '}{whoOf(item)} · {attentionSummary(formatAttentionWhat(item, t))}
-                  <span className="wk-meta"> · {formatWhen(item.time, t)}</span>
+                  <span className={cx(primitivesCss['wk-meta'])}> · {formatWhen(item.time, t)}</span>
                 </li>
               ))}
             </ul>

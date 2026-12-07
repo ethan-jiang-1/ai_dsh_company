@@ -28,6 +28,8 @@ import {
   type CultivationFollowEvents,
 } from '../contract/cultivation-data.ts'
 import { readPresetFromSnapshot, type RoleBadgeInjected, type RoleBadgeSourceFace } from '../contract/RoleBadge.tsx'
+import { cx } from '../contract/cx.ts'
+import s from './CultivationView.module.css'
 
 /** 培养主视图注入面：与侧栏 CultivationTab 共用同一数据平面/动作面。 */
 export interface CultivationViewInjected extends CultivationContextCallbacks {
@@ -215,28 +217,28 @@ export function createCultivationView(injected: CultivationViewInjected) {
     }
 
     return (
-      <div className="wk-cult-view">
-        <header className="wk-cult-view-head">
+      <div className={cx(s['wk-cult-view'])}>
+        <header className={cx(s['wk-cult-view-head'])}>
           <div>
-            <div className="wk-cult-view-eyebrow">{t('cultivation.eyebrow')}</div>
-            <div className="wk-cult-view-title">{t('cultivation.title')}</div>
-            <div className="wk-cult-view-sub">{t('cultivation.sub')}</div>
+            <div className={cx(s['wk-cult-view-eyebrow'])}>{t('cultivation.eyebrow')}</div>
+            <div className={cx(s['wk-cult-view-title'])}>{t('cultivation.title')}</div>
+            <div className={cx(s['wk-cult-view-sub'])}>{t('cultivation.sub')}</div>
           </div>
-          <button type="button" className="wk-cult-overview" onClick={injected.openCompanyOverview}>
+          <button type="button" className={cx(s['wk-cult-overview'])} onClick={injected.openCompanyOverview}>
             {t('cultivation.overview')}
           </button>
         </header>
 
         <div
           ref={splitRef}
-          className={`wk-cult-view-split${dragging ? ' dragging' : ''}`}
+          className={cx(s['wk-cult-view-split'], dragging && s.dragging)}
           data-stacked={layout.stacked ? 'true' : 'false'}
           style={{
             '--wk-cult-chat-width': `${layout.chat}px`,
             '--wk-cult-chat-height': `${chatHeight}px`,
           } as CSSProperties}
         >
-          <div className="wk-cult-view-board">
+          <div className={cx(s['wk-cult-view-board'])}>
             <CultivationBoard
               language={lang}
               viewerRole={viewerRole}
@@ -259,7 +261,7 @@ export function createCultivationView(injected: CultivationViewInjected) {
             />
           </div>
           <div
-            className="wk-cult-resize"
+            className={cx(s['wk-cult-resize'])}
             role="separator"
             aria-orientation={layout.stacked ? 'horizontal' : 'vertical'}
             aria-label={t(layout.stacked ? 'cultivation.resizeAriaStacked' : 'cultivation.resizeAria')}
@@ -275,9 +277,9 @@ export function createCultivationView(injected: CultivationViewInjected) {
               else setChatWidth(CHAT_DEFAULT)
             }}
           />
-          <aside className="wk-cult-workshop-card" data-company-cultivation-workshop="">
-            <div className="wk-cult-workshop-title">{t('hq.tab.cultivation')}</div>
-            <p className="wk-cult-workshop-hint">{t('hq.cultivationWorkshopHint')}</p>
+          <aside className={cx(s['wk-cult-workshop-card'])} data-company-cultivation-workshop="">
+            <div className={cx(s['wk-cult-workshop-title'])}>{t('hq.tab.cultivation')}</div>
+            <p className={cx(s['wk-cult-workshop-hint'])}>{t('hq.cultivationWorkshopHint')}</p>
             <Button
               size="sm"
               variant="primary"

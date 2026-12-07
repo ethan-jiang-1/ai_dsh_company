@@ -146,7 +146,7 @@ describe('心跳新鲜度双边窗口（BUG-364）', () => {
     // 内联样式清空：位置、对比、层级全部归 styles.ts 的 #dsh-instance-guard-banner 规则。
     expect(banner!.getAttribute('style')).toBeNull()
     const stylesSource = readFileSync(
-      join(resolve('.'), 'packages', 'company-pack', 'src', 'client', 'ui', 'styles.ts'),
+      join(resolve('.'), 'packages', 'company-pack', 'src', 'client', 'ui', 'global.css'),
       'utf8',
     )
     const bannerRule = stylesSource.match(/#dsh-instance-guard-banner\s*\{[^}]*\}/)?.[0] ?? ''
@@ -162,7 +162,7 @@ describe('心跳新鲜度双边窗口（BUG-364）', () => {
     localStorage.setItem(KEY, JSON.stringify({ 'tab-other': Date.now() }))
     const dispose = startInstanceGuard(document, translateWith(zh))
     const stylesSource = readFileSync(
-      join(resolve('.'), 'packages', 'company-pack', 'src', 'client', 'ui', 'styles.ts'),
+      join(resolve('.'), 'packages', 'company-pack', 'src', 'client', 'ui', 'global.css'),
       'utf8',
     )
     const bannerRule = stylesSource.match(/#dsh-instance-guard-banner\s*\{[^}]*\}/)?.[0] ?? ''

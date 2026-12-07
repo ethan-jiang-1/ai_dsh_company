@@ -470,11 +470,7 @@ describe('BUG-340 · 六条绕过缝隙的负控', () => {
     expect(scopedGood.violations).toEqual([])
   })
 
-  it('覆盖 styles.ts CSS 注释、useMemo 块返回、转发形态与 remoteRead.value 解构路径', () => {
-    const stylesOk = runVirtual('packages/company-pack/src/client/ui/styles.ts', `
-      export const CSS = \`/* 中文注释在 CSS 模板里不报 */ .box { color: red; }\`
-    `)
-    expect(stylesOk.violations).toEqual([])
+  it('覆盖 useMemo 块返回、转发形态与 remoteRead.value 解构路径', () => {
 
     const advancedR1 = runVirtual('packages/company-pack/src/client/advanced-r1.tsx', `
       import { readApprovals, remoteRead, readLedger } from './virtual-types.js'
@@ -1147,5 +1143,31 @@ describe('company-static-audit · R3 no-unknown-casts / R6a entry exports / R6b 
     } finally {
       rmSync(root, { recursive: true, force: true })
     }
+  })
+
+  it('loadTsProgram 在配置读取或解析错误时显式失败且 console/JSON 诊断汇不伪装消费边界字段', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'audit-cfg-'))
+    try {
+      const missingCfg = join(dir, 'missing.json')
+      expect(() => loadTsProgram(missingCfg)).toThrow(/tsconfig read failed/)
+
+      const emptyCfg = join(dir, 'tsconfig.empty.json')
+      writeFileSync(emptyCfg, JSON.stringify({ files: [] }), 'utf8')
+      expect(() => loadTsProgram(emptyCfg)).toThrow(/tsconfig parse failed/)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+
+    const res = runVirtual('packages/company-pack/src/client/diag-sink.tsx', `
+      import { readApprovals } from './virtual-types.js'
+      declare const console: { log: (...args: unknown[]) => void }
+      export function diagOnly() {
+        const ap = readApprovals()
+        console.log(ap)
+        JSON.stringify(ap)
+        return ap.items
+      }
+    `, { r4Caps: {} })
+    expect(res.violations.some(v => v.rule === 'R1:must-use-boundary' && v.message.includes('capped'))).toBe(true)
   })
 })

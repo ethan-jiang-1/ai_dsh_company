@@ -23,6 +23,9 @@ import { useCultivationBoard } from './use-cultivation-board.tsx'
 import { CultivationInbox } from './CultivationInbox.tsx'
 import { CultivationAdopted, CultivationFeedback, CultivationJournal, CultivationMine } from './CultivationBoardSections.tsx'
 import type { CultivationBoardProps } from '../contract/hq-views.ts'
+import { cx } from '../contract/cx.ts'
+import primitivesCss from '../contract/primitives.module.css'
+import s from './cultivation.module.css'
 
 export type { CultivationBoardProps }
 
@@ -63,15 +66,15 @@ export function CultivationBoard(props: CultivationBoardProps) {
 
   return (
     <CultivationLanguageContext.Provider value={lang}>
-      <div className="wk-activity-block" aria-label={readOnlyInspection ? copy.boardReadOnlyAria : copy.boardAria}>
+      <div className={cx(primitivesCss['wk-activity-block'])} aria-label={readOnlyInspection ? copy.boardReadOnlyAria : copy.boardAria}>
         <strong>{boardHeading}</strong>
-        <div className="wk-meta">{boardSubheading}</div>
+        <div className={cx(primitivesCss['wk-meta'])}>{boardSubheading}</div>
       </div>
 
       {!readOnlyInspection && (
-        <div className="wk-activity-block wk-cultivation-main" aria-label={copy.boardMainAria}>
+        <div className={cx(primitivesCss['wk-activity-block'], 'wk-cultivation-main')} aria-label={copy.boardMainAria}>
           <strong>{copy.boardMainTitle}</strong>
-          <div className="wk-meta">{copy.boardMainSub}</div>
+          <div className={cx(primitivesCss['wk-meta'])}>{copy.boardMainSub}</div>
         </div>
       )}
 
@@ -105,9 +108,9 @@ export function CultivationBoard(props: CultivationBoardProps) {
         <CultivationFeedback feedback={props.feedback} reachable={props.feedbackReachable} />
       )}
 
-      <details className="wk-activity-block wk-diag-details">
+      <details className={cx(primitivesCss['wk-activity-block'], primitivesCss['wk-diag-details'])}>
         <summary><strong>{copy.boardHow}</strong></summary>
-        <ul className="wk-activity">
+        <ul className={cx(primitivesCss['wk-activity'])}>
           <li>{copy.boardHowChange}</li>
           <li>{copy.boardHowOther}</li>
           <li>{copy.boardHowAdopt}</li>
@@ -115,9 +118,9 @@ export function CultivationBoard(props: CultivationBoardProps) {
           <li>{copy.boardHowPropose}</li>
           <li>{copy.boardHowTeammate}</li>
         </ul>
-        <details className="wk-cultivation-commands">
+        <details className={cx(s['wk-cultivation-commands'])}>
           <summary>{copy.boardCommands}</summary>
-          <ul className="wk-activity">
+          <ul className={cx(primitivesCss['wk-activity'])}>
             <li>{copy.boardCmdCorrect}</li>
             <li>{copy.boardCmdSuggest}</li>
             <li>{copy.boardCmdAdopt}</li>

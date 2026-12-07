@@ -1,0 +1,320 @@
+/* 看板 */
+.wk-board { display: flex; gap: 12px; align-items: flex-start; }
+.wk-hub-body .wk-board { flex-direction: column; align-items: stretch; gap: 10px; }
+.wk-column {
+  flex: 1 1 0;
+  min-width: var(--wk-board-column-min);
+  background: var(--dsw-alias-bg-layer-1);
+  border: 0.5px solid var(--dsw-alias-border-l1);
+  border-radius: var(--dsw-radius-md);
+  padding: 8px;
+}
+.wk-hub-body .wk-column {
+  flex: 0 0 auto;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+.wk-column-head { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; font-size: 13px; }
+.wk-column-count { color: var(--dsw-alias-label-secondary); font-variant-numeric: tabular-nums; }
+.wk-card {
+  background: var(--dsw-alias-bg-base);
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  border-radius: var(--dsw-radius-sm);
+  padding: 8px;
+  margin-bottom: 8px;
+}
+.wk-card-subject { font-size: 13px; line-height: 1.45; word-break: break-word; }
+.wk-card-foot { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }
+.wk-card-id { color: var(--dsw-alias-label-secondary); font-size: 11px; font-variant-numeric: tabular-nums; }
+.wk-row-summary {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+/* 所有摘要行都吃两行边界（行高稳定）；只有展开态解除——是否给「全文」入口由组件量出的溢出决定。 */
+.wk-row-summary.is-expanded .wk-ledger-row-task {
+  display: block;
+  overflow: visible;
+}
+.wk-ledger-list .wk-ledger-row { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; }
+.wk-ledger-list .wk-ledger-row-name,
+.wk-ledger-list .wk-row-status { min-width: 0; overflow-wrap: anywhere; }
+.wk-ledger-list .wk-row-summary { width: 100%; }
+.wk-ledger-list .wk-ledger-row-task { overflow-wrap: anywhere; }
+/* 成品目录（2026-10-19）：摘要 2 行 + 四列；窄视口单列堆叠。 */
+.wk-catalog-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 6px; }
+.wk-catalog-refresh { margin-left: auto; }
+.wk-empty-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.wk-catalog-filters { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; }
+.wk-catalog-foot { margin-top: 10px; }
+.wk-catalog-foot code { font-size: 11px; }
+.wk-deliverable-list .wk-deliverable-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "head action" "summary summary";
+  align-items: start;
+  gap: 2px 8px;
+}
+.wk-deliverable-list .wk-deliverable-item-name { grid-area: head; flex: none; min-width: 0; flex-wrap: wrap; align-items: baseline; }
+.wk-deliverable-slug { min-width: 0; overflow-wrap: anywhere; }
+.wk-deliverable-meta { flex: 1 0 100%; color: var(--dsw-alias-label-secondary); font-size: 12px; }
+.wk-deliverable-list .wk-row-summary { grid-area: summary; width: 100%; min-width: 0; }
+.wk-deliverable-open { grid-area: action; justify-self: end; align-self: start; }
+/* 用量 */
+.wk-usage-total { font-size: 20px; font-variant-numeric: tabular-nums; }
+.wk-usage-row { margin: 8px 0; max-width: 32rem; }
+.wk-usage-head { display: flex; justify-content: space-between; font-size: 12px; color: var(--dsw-alias-label-secondary); }
+.wk-bar { height: 6px; border-radius: 3px; background: var(--dsw-alias-bg-module-platform); overflow: hidden; margin-top: 4px; }
+.wk-bar-fill { height: 100%; background: var(--dsw-alias-state-business-primary); }
+/* DAG */
+/* 画布自适应栏宽（2026-09-28 两轮试用反馈）：缩放走**组件内联的 transform: scale()**
+   （company-panels.tsx 按容器实测宽算系数，0.75 触底后内盒超宽由容器横向滚动接管）。
+   ⚠ 不用 CSS 宽度缩放（max-width:100%）：Safari/WebKit 里 foreignObject 内的 HTML 不跟
+   SVG 的 CSS 宽度缩放走——卡片和线缩了、节点文字留在原位堆向左上角（用户实测事故）。 */
+.wk-dag-svg { display: block; }
+/* 依赖图节点卡：纯 SVG 内容（2026-09-28 第三轮定稿，foreignObject 已移除——
+   Safari/WebKit 下 HTML 不跟 SVG 缩放、文字堆左上角）。文字 fill 走令牌。 */
+.wk-dag-node-title { font-size: 11px; fill: var(--dsw-alias-label-primary); }
+.wk-dag-owner-pill { fill: var(--dsw-alias-bg-module-platform); }
+.wk-dag-owner { font-size: 10px; fill: var(--dsw-alias-label-secondary); }
+.wk-dag-dot[data-status='completed'] { fill: var(--dsw-alias-state-success-primary); }
+.wk-dag-dot[data-status='in_progress'] { fill: var(--dsw-alias-state-business-primary); }
+.wk-dag-dot[data-status='pending'] { fill: var(--dsw-alias-state-idle-primary); }
+.wk-dag-wait {
+  font-size: 10px;
+  fill: var(--dsw-alias-state-warn-primary);
+  fill: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 65%, var(--dsw-alias-label-primary));
+}
+.wk-dag-ready {
+  font-size: 10px;
+  fill: var(--dsw-alias-state-success-primary);
+  fill: color-mix(in srgb, var(--dsw-alias-state-success-primary) 65%, var(--dsw-alias-label-primary));
+}
+.wk-dag-progress { font-size: 10px; fill: var(--dsw-alias-state-business-primary); }
+.wk-dag-done { font-size: 10px; fill: var(--dsw-alias-label-secondary); }
+/* 状态化：进行中 = 主色描边；完成 = 整卡降透明度（依赖图一眼看出"卡在哪一拨"）。
+   ⚠ 降透明度**不能写在 .wk-node 自己身上**：它带入场动画（animation: wk-node-in … both，
+   关键帧动 opacity 0→1），而 CSS 级联里 **animation 声明高于普通作者声明** ⇒ 动画结束态的
+   opacity:1 会把这里的 0.55 吃掉（与 2026-09-25 transform 覆盖定位同类的坑，已实测两次）。
+   故一律落在**不被动画的子元素**上。 */
+.wk-node[data-status='in_progress'] .wk-dag-card { stroke: var(--dsw-alias-state-business-primary); stroke-width: 1.5; }
+.wk-node[data-status='completed'] .wk-dag-card,
+.wk-node[data-status='completed'] .wk-dag-node { opacity: 0.55; }
+.wk-row-head { color: var(--dsw-alias-label-secondary); font-size: 12px; border-bottom: 0; }
+.wk-row-head > span { white-space: nowrap; }
+.wk-presence-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 0 4px;
+}
+.wk-presence-head-cols {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 8px;
+}
+.wk-presence-head-cols .wk-presence-row-name { flex: 1 1 auto; min-width: 0; }
+.wk-row-status { flex: 0 0 auto; }
+.wk-row-wrap { display: flex; align-items: center; gap: 6px; width: 100%; min-width: 0; }
+.wk-presence-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "name status" "task task";
+  align-items: center;
+  gap: 4px 8px;
+  padding: 8px;
+  border-bottom: 0.5px solid var(--dsw-alias-border-l1);
+}
+.wk-presence-row .wk-presence-row-name {
+  grid-area: name;
+  flex: none;
+  min-width: 0;
+  overflow: hidden;
+}
+.wk-presence-name-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.wk-presence-row .wk-row-status { grid-area: status; justify-self: end; }
+.wk-presence-row .wk-presence-row-task { grid-area: task; }
+.wk-row-aside-cell {
+  flex: 0 0 auto;
+  min-width: 6.5rem;
+  display: inline-flex;
+  justify-content: flex-end;
+  align-items: center;
+  white-space: nowrap;
+}
+.wk-row-wrap [data-presence-aside] {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+/* ── S3 动效层（零依赖：纯 CSS keyframes；令牌复用 --ds-*，reduced-motion 在末尾统一关） ── */
+/* DAG 边：done = 画出来（pathLength=1 归一化，所以 dashoffset 1→0 与真实长度无关）；
+   未就绪 = 虚线流动（提示"还在等"） */
+@keyframes wk-edge-draw {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+@keyframes wk-edge-flow {
+  from { stroke-dashoffset: 0; }
+  to { stroke-dashoffset: -0.05; }
+}
+/* 节点入场 */
+@keyframes wk-node-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.wk-edge { animation: wk-edge-draw var(--ds-transition-duration-slow) var(--ds-ease-in-out) both; }
+.wk-edge[data-done='false'] { animation: wk-edge-flow 1.2s linear infinite; }
+.wk-node { animation: wk-node-in var(--ds-transition-duration) var(--ds-ease-in-out) both; }
+/* DAG 边：颜色进 CSS（原内联），并修对比度——
+   ① 待办边：原 border-l3 在浅色下只有 1.47（几乎看不见）⇒ 换 label-tertiary（3.71 / 8.54 ✓）
+   ② 已走通边：success-primary 深浅同值（green-500），浅色下仅 2.28 ⇒ 用 color-mix 把它混向标签墨色
+      （浅色变深、深色变亮，两主题同时达标：4.14 / 9.93 ✓）；color-mix 不支持时回退到原令牌 */
+.wk-edge { fill: none; stroke: var(--dsw-alias-label-tertiary); stroke-width: 1.5; }
+.wk-edge[data-done='true'] {
+  stroke: var(--dsw-alias-state-success-primary);
+  stroke: color-mix(in srgb, var(--dsw-alias-state-success-primary) 70%, var(--dsw-alias-label-primary));
+  stroke-dasharray: 1;
+}
+.wk-edge[data-done='false'] { stroke-dasharray: 0.02 0.015; }
+/* 箭头尖：**双 marker 显式上色**（不用 SVG2 context-stroke——Chrome 124+ / Firefox 支持，
+   Safari 无信号；不支持时 marker 会 fallback 成黑，深色主题下箭头直接消失）。 */
+.wk-arrow-tip-wait { fill: var(--dsw-alias-label-tertiary); }
+/* 第二行 fill 是 color-mix 的渐进增强：不支持时回退到上一行令牌（同 .wk-edge[data-done] 的写法）。 */
+.wk-arrow-tip-done {
+  fill: var(--dsw-alias-state-success-primary);
+  fill: color-mix(in srgb, var(--dsw-alias-state-success-primary) 70%, var(--dsw-alias-label-primary));
+}
+@media (prefers-reduced-motion: reduce) {
+  .wk-edge,
+  .wk-edge[data-done='false'],
+  .wk-node {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+.wk-deliverable-row[data-highlighted='true'] {
+  background: var(--dsw-alias-interactive-bg-active);
+}
+.wk-row-link:focus-visible {
+  outline: 2px solid var(--dsw-alias-brand-primary);
+  outline-offset: 1px;
+}
+.wk-hub-pane {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+.wk-hub-bar {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  max-width: 100%;
+  min-width: 0;
+  padding: 6px 10px;
+  border-bottom: 0.5px solid var(--dsw-alias-border-l1);
+  background: var(--dsw-alias-bg-layer-1);
+}
+.wk-hub-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+}
+@media (max-width: 820px) {
+  .wk-hub-bar [role="tab"] {
+    padding: 0 10px;
+    font-size: 12px;
+  }
+}
+.wk-hover-preview [data-markdown-variant='compact'] {
+  color: var(--dsw-alias-label-primary);
+}
+.wk-search-bar {
+  width: 100%;
+  margin: 6px 0 8px;
+}
+.wk-search-bar > *,
+.wk-search-bar input {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.wk-row-link {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  font-weight: 500;
+  color: var(--dsw-alias-label-primary);
+  cursor: pointer;
+  text-align: left;
+}
+@media (hover: hover) {
+  .wk-row-link:hover {
+    color: var(--dsw-alias-brand-primary);
+    text-decoration: underline;
+  }
+}
+.wk-hover-preview {
+  max-width: 280px;
+  max-height: 260px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.wk-node[data-task-id] {
+  cursor: pointer;
+}
+.wk-node[data-task-id]:focus-visible .wk-dag-card {
+  stroke: var(--dsw-alias-brand-primary);
+  stroke-width: 2;
+}
+/* 依赖链高亮淡化：同完成态降透明（L255），必须落在不被 wk-node-in 动画的子元素上，
+   否则 animation-fill-mode: both 终态 opacity:1 会覆盖普通作者声明。 */
+.wk-node[data-dimmed='true'] .wk-dag-card,
+.wk-node[data-dimmed='true'] .wk-dag-node {
+  opacity: 0.28;
+}
+.wk-edge[data-dimmed='true'] {
+  stroke-opacity: 0.28;
+}
+.wk-node[data-selected="true"] .wk-dag-card {
+  stroke: var(--dsw-alias-brand-primary);
+  stroke-width: 1.5;
+}
+.wk-edge[data-highlighted="true"] {
+  stroke-width: 2;
+}
+.wk-dag-detail-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 8px 10px;
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  border-radius: var(--dsw-radius-md);
+  background: var(--dsw-alias-bg-layer-1);
+}
+.wk-dag-detail-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}

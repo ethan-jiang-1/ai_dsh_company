@@ -12,6 +12,7 @@ import {
   CompanyReqReference,
   CompanyRoleReference,
 } from '../../../packages/company-pack/src/client/ux/company-user-text.tsx'
+import companyUserTextCss from '../../../packages/company-pack/src/client/ux/company-user-text.module.css'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -203,8 +204,8 @@ describe('Wave W2 company userText rules', () => {
       ))
     })
 
-    expect(host.querySelector('.wk-role-chip-wrap')).toBeNull()
-    expect(host.querySelector('.wk-req-chip-wrap')).toBeNull()
+    expect(host.querySelector(`.${companyUserTextCss['wk-role-chip-wrap']}`)).toBeNull()
+    expect(host.querySelector(`.${companyUserTextCss['wk-req-chip-wrap']}`)).toBeNull()
     expect(host.querySelector('[data-ref-chip]')).toBeNull()
     expect(host.textContent).toBe('@ceoREQ-001')
 
@@ -216,8 +217,8 @@ describe('Wave W2 company userText rules', () => {
       for (const fn of Array.from(listeners)) fn()
     })
 
-    expect(host.querySelector('.wk-role-chip-wrap')).not.toBeNull()
-    expect(host.querySelector('.wk-req-chip-wrap')).not.toBeNull()
+    expect(host.querySelector(`.${companyUserTextCss['wk-role-chip-wrap']}`)).not.toBeNull()
+    expect(host.querySelector(`.${companyUserTextCss['wk-req-chip-wrap']}`)).not.toBeNull()
 
     act(() => { root.unmount() })
     host.remove()

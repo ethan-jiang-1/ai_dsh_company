@@ -14,6 +14,9 @@ import type { DelegationNode, DelegationTree } from '../../lib/delegation/delega
 import { roleText } from '../roles.ts'
 import { StateNote } from './company-panels.tsx'
 import { defaultCompanyT, type CompanyT } from '../locales.ts'
+import { cx } from '../contract/cx.ts'
+import primitivesCss from '../contract/primitives.module.css'
+import s from './DelegationFlowPanel.module.css'
 
 const defaultT = defaultCompanyT
 
@@ -78,24 +81,24 @@ export function DelegationFlowPanel({
     onInspectNode(node)
   }
   return (
-    <section className="wk-delegation-flow" aria-label={t('delegationFlow.aria')} data-company-delegation="flow">
-      <div className="wk-delegation-flow-head">
+    <section className={cx(s['wk-delegation-flow'])} aria-label={t('delegationFlow.aria')} data-company-delegation="flow">
+      <div className={cx(s['wk-delegation-flow-head'])}>
         <strong>{t('delegationFlow.title')}</strong>
-        <span className="wk-meta">
+        <span className={cx(primitivesCss['wk-meta'])}>
           {tree.nodes.length === 1
             ? t('delegationFlow.metaOne', { depth: tree.maxDepth })
             : t('delegationFlow.meta', { nodes: tree.nodes.length, depth: tree.maxDepth })}
         </span>
         <Tooltip label={t('delegationFlow.source')} side="bottom">
-          <span className="wk-meta wk-info-hint" tabIndex={0} aria-label={t('delegationFlow.source')}>ⓘ</span>
+          <span className={cx(primitivesCss['wk-meta'], s['wk-info-hint'])} tabIndex={0} aria-label={t('delegationFlow.source')}>ⓘ</span>
         </Tooltip>
       </div>
-      <ol className="wk-delegation-flow-list">
+      <ol className={cx(s['wk-delegation-flow-list'])}>
         {tree.nodes.map((node) => {
           const canInspect = onInspectNode !== undefined && node.depth > 0 && !node.missing && node.mode !== 'external'
           return (
             <li
-              className="wk-delegation-flow-row"
+              className={cx(s['wk-delegation-flow-row'])}
               key={node.id}
               data-depth={node.depth}
               data-status={node.status}
@@ -119,16 +122,16 @@ export function DelegationFlowPanel({
               {Array.from({ length: node.depth }, (_, index) => (
                 <span
                   key={`branch-${String(index)}`}
-                  className="wk-delegation-flow-branch"
+                  className={cx(s['wk-delegation-flow-branch'])}
                   data-last={index === node.depth - 1 ? 'true' : undefined}
                   aria-hidden="true"
                 />
               ))}
               <StateDot state={stateOf(node)} />
-              <span className="wk-delegation-flow-label">{node.label}</span>
+              <span className={cx(s['wk-delegation-flow-label'])}>{node.label}</span>
               {node.preset !== null && <Tag tone="info">{presetLabel(node.preset, t)}</Tag>}
               {node.mode !== null && <Tag tone="outline">{modeLabel(node.mode, t)}</Tag>}
-              <span className="wk-delegation-flow-depth">L{node.depth}</span>
+              <span className={cx(s['wk-delegation-flow-depth'])}>L{node.depth}</span>
               {node.terminal === 'completed' && <Tag tone="success">{t('delegationFlow.terminal.completed')}</Tag>}
               {node.terminal === 'failed' && <Tag tone="warning">{t('delegationFlow.terminal.failed')}</Tag>}
               {node.terminal === 'interrupted' && <Tag tone="warning">{t('delegationFlow.terminal.interrupted')}</Tag>}
@@ -141,7 +144,7 @@ export function DelegationFlowPanel({
           )
         })}
       </ol>
-      {notice !== null ? <div className="wk-meta" role="status">{t('delegationFlow.noAside')}</div> : null}
+      {notice !== null ? <div className={cx(primitivesCss['wk-meta'])} role="status">{t('delegationFlow.noAside')}</div> : null}
     </section>
   )
 }

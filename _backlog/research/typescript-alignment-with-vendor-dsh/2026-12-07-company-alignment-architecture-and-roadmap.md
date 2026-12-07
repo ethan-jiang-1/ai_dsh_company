@@ -98,5 +98,5 @@ intent: 将跨仓 R1-R8 语言宪法填入 ai_dsh_company 的 5 个本地适配�
 ### 待用户确认点（开干前一次拍板）
 - **D1（立项边界）**：确认先批 **卡 1** 落地止血与工具链升级，卡 2（Client CSS Modules + 151 跨域边）与卡 3（249 脚本）按序排期，还是连同卡 1–3 一并授权按序推进？
 - **D2（例外边界）**：确认 [`tools/dev/dev-tab-diag/index.js`](../../../tools/dev/dev-tab-diag/index.js) 与 [`client.js`](../../../tools/dev/dev-tab-diag/client.js) 按 Class C 永久保留零构建 `.js`（仅改 overlay 加载不进生产包），还是在卡 3 为其单设编译输出？
-- **D3（Client 全局 CSS 边界）**：确认卡 2 拆 [`styles.ts`](../../../packages/company-pack/src/client/ui/styles.ts) 时，将 41 处宿主 DOM / `:root` / `@keyframes` 规则收归 `global.css`（走 `dsh-css-global-inline` + `data-plugin` 卸载），仅将组件私有 `.wk-*` 类迁入 `*.module.css`？
+- **D3（Client 全局 CSS 边界）**：确认卡 2 拆 [`global.css`](../../../packages/company-pack/src/client/ui/global.css)（原 `ui/styles.ts`）与域级 `*.module.css` 时，将 41 处宿主 DOM / `:root` / `@keyframes` 规则收归 `global.css`（走 `dsh-css-global-inline` + `data-plugin` 卸载），仅将组件私有 `.wk-*` 类迁入 `*.module.css`？
 - **D4（Tier B 时机）**：确认 Tier B（225 文件补到逐文件 100% 覆盖率）延后至卡 1 清理 311 处 `no-unnecessary-condition` 死分支后再行评估定价？

@@ -1,0 +1,77 @@
+/* BUG-586：0.2.2 ui-settings-general 已重写为 4-child CSS Grid 并自带 <=767px 响应式导航，退役 0.2.1 遗留的 BUG-571 覆写。 */
+/* 精选公司角色选择器（ui-slots priority: -1 遮蔽接管 conversation.hero.agentPreset / header / settings） */
+.wk-preset-menu-anchor {
+  min-width: 54px;
+  max-width: 100%;
+}
+.wk-preset-seat {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: min(100%, 260px);
+  min-height: 28px;
+  padding: 0 8px;
+  border: none;
+  border-radius: var(--dsw-radius-sm);
+  background: transparent;
+  color: var(--dsw-alias-label-primary);
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .wk-preset-seat:not(:disabled):hover {
+    background: var(--dsw-alias-interactive-bg-hover);
+  }
+}
+.wk-preset-seat[aria-expanded='true'] {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+.wk-preset-seat:disabled {
+  cursor: default;
+  color: var(--dsw-alias-label-dimmed);
+}
+.wk-preset-seat-icon {
+  flex: none;
+  color: var(--dsw-alias-label-primary);
+}
+.wk-preset-seat-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wk-preset-seat-chevron {
+  flex: none;
+  color: var(--dsw-alias-label-caption);
+}
+.wk-preset-menu-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  max-width: 300px;
+}
+.wk-preset-menu-item-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.wk-preset-menu-item-name {
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 500;
+  color: var(--dsw-alias-label-primary);
+  overflow-wrap: anywhere;
+}
+.wk-preset-menu-item-desc {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--dsw-alias-label-caption);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

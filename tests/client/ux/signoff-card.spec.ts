@@ -13,6 +13,7 @@ import {
   SignoffToolView,
   SIGNOFF_TOOL_KEY,
 } from '../../../packages/company-pack/src/client/ux/signoff-card.tsx'
+import uxSharedCss from '../../../packages/company-pack/src/client/ux/ux-shared.module.css'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -579,7 +580,7 @@ describe('SignoffToolView & SlotCore chain 透传整合', () => {
 
     expect(container.querySelector('[data-signoff-metric]')?.textContent).toContain('26%')
     expect(container.querySelector('[data-signoff-metric]')?.textContent).toContain('34%')
-    expect(container.querySelectorAll('[data-signoff-stances] .wk-decision-stance-card').length).toBe(2)
+    expect(container.querySelectorAll(`[data-signoff-stances] .${uxSharedCss['wk-decision-stance-card']}`).length).toBe(2)
 
     // Minimize -> Enter/Esc must NOT accidentally trigger approval/rejection while minimized
     const minBtn = container.querySelector('[data-signoff-minimize]') as HTMLButtonElement
@@ -689,7 +690,7 @@ describe('SignoffToolView & SlotCore chain 透传整合', () => {
           t: makeT(zh),
         })))
       })
-      const values = [...host.querySelectorAll('.wk-signoff-value')].map(el => el.textContent ?? '')
+      const values = [...host.querySelectorAll(`.${uxSharedCss['wk-signoff-value']}`)].map(el => el.textContent ?? '')
       expect(values.join(' ')).toContain('毛利率 22%，低于 25% 红线')
       expect(host.querySelector('[data-signoff-detail-toggle]')).toBeNull()
     } finally {

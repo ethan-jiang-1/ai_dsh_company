@@ -10,6 +10,9 @@ import type { COMPANY_NS } from '../locales.ts'
 import { resolveSessionDisplayRole, type DelegationSessionStoreLike } from '../../lib/delegation/delegation-tree.ts'
 import { syncConversationPaneRole } from '../contract/pane-role.ts'
 import type { CuratedPresetHeaderLabelInjected } from './types.ts'
+import { cx } from '../contract/cx.ts'
+import roleBadgeCss from '../contract/RoleBadge.module.css'
+import s from './CuratedPresetHeaderLabel.module.css'
 
 export type CuratedPresetHeaderLabelProps =
   PropsRuntime<'conversation.session.header.actions'>
@@ -48,19 +51,19 @@ export function CuratedPresetHeaderLabel({
   const display = resolveDisplay(preset, allById()[preset])
   return (
     <span
-      className="wk-preset-header-label"
+      className={cx(s['wk-preset-header-label'])}
       data-company-preset-header={preset}
       aria-label={display.name}
       title={display.description ?? t('presetPicker.headerHint')}
     >
       {display.badge === undefined
-        ? <IconAgentPresetOutlineRegular size={14} className="wk-preset-header-icon" />
+        ? <IconAgentPresetOutlineRegular size={14} className={cx(s['wk-preset-header-icon'])} />
         : (
-          <span className="wk-role-badge" data-wk-role={preset} aria-hidden="true">
+          <span className={cx(roleBadgeCss['wk-role-badge'])} data-wk-role={preset} aria-hidden="true">
             {display.badge}
           </span>
         )}
-      <span className="wk-preset-header-text">{display.name}</span>
+      <span className={cx(s['wk-preset-header-text'])}>{display.name}</span>
     </span>
   )
 }

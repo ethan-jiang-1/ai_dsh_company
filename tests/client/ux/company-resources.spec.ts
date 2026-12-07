@@ -28,6 +28,7 @@ import {
 } from '../../../packages/company-pack/src/client/ux/company-resources.tsx'
 import { RUN_BUNDLE_PATHS } from '../../../packages/company-pack/src/lib/shared/run-bundle-paths.ts'
 import { createCompanySlotRuntime } from '../../support/company-slot-runtime.ts'
+import companyResourcesCss from '../../../packages/company-pack/src/client/ux/company-resources.module.css'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -1316,7 +1317,7 @@ describe('Wave W2 company resource URIs & views', () => {
         await Promise.resolve()
       })
       expect(host.querySelector('[data-motion-active-doc="vp-eng.md"]')).not.toBeNull()
-      expect(host.querySelector('.wk-resource-preview')?.textContent).toContain('API 已就绪。')
+      expect(host.querySelector(`.${companyResourcesCss['wk-resource-preview']}`)?.textContent).toContain('API 已就绪。')
 
       // Switch to cfo.md -> failed ceo.md preload MUST NOT retry on unrelated draft switch
       const ceoCallsBefore = readDraftPreview.mock.calls.filter(c => c[1].endsWith('ceo.md')).length

@@ -16,6 +16,9 @@ import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-cli
 import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type { COMPANY_NS } from '../locales.ts'
 import type { CuratedPresetSeatInjected, CuratedPresetSeatState } from './types.ts'
+import { cx } from '../contract/cx.ts'
+import roleBadgeCss from '../contract/RoleBadge.module.css'
+import s from './CuratedPresetSeat.module.css'
 
 const REFUSAL_HOLD_MS = 8000
 
@@ -97,16 +100,16 @@ export function CuratedPresetSeat({
     menuEntries.push({
       id: option.id,
       label: (
-        <span className="wk-preset-menu-item">
-          <span className="wk-preset-menu-item-head">
+        <span className={cx(s['wk-preset-menu-item'])}>
+          <span className={cx(s['wk-preset-menu-item-head'])}>
             {display.badge === undefined ? null : (
-              <span className="wk-role-badge" data-wk-role={option.id} aria-hidden="true">
+              <span className={cx(roleBadgeCss['wk-role-badge'])} data-wk-role={option.id} aria-hidden="true">
                 {display.badge}
               </span>
             )}
-            <span className="wk-preset-menu-item-name">{display.name}</span>
+            <span className={cx(s['wk-preset-menu-item-name'])}>{display.name}</span>
           </span>
-          <span className="wk-preset-menu-item-desc">
+          <span className={cx(s['wk-preset-menu-item-desc'])}>
             {display.description ?? t('presetPicker.noDescription')}
           </span>
         </span>
@@ -128,11 +131,11 @@ export function CuratedPresetSeat({
           }}
           align="start"
           portal
-          className="wk-preset-menu-anchor"
+          className={cx(s['wk-preset-menu-anchor'])}
           anchor={(
             <button
               type="button"
-              className="wk-preset-seat"
+              className={cx(s['wk-preset-seat'])}
               data-company-preset-seat=""
               aria-haspopup="menu"
               aria-expanded={open && state.options.length > 0}
@@ -141,14 +144,14 @@ export function CuratedPresetSeat({
               onClick={() => { setOpen(value => !value) }}
             >
               {currentDisplay?.badge === undefined
-                ? <IconAgentPresetOutlineRegular className="wk-preset-seat-icon" />
+                ? <IconAgentPresetOutlineRegular className={cx(s['wk-preset-seat-icon'])} />
                 : (
-                  <span className="wk-role-badge" data-wk-role={state.current} aria-hidden="true">
+                  <span className={cx(roleBadgeCss['wk-role-badge'])} data-wk-role={state.current} aria-hidden="true">
                     {currentDisplay.badge}
                   </span>
                 )}
-              <span className="wk-preset-seat-label">{label}</span>
-              <IconChevronDownOutlineRegular className="wk-preset-seat-chevron" />
+              <span className={cx(s['wk-preset-seat-label'])}>{label}</span>
+              <IconChevronDownOutlineRegular className={cx(s['wk-preset-seat-chevron'])} />
             </button>
           )}
         />

@@ -14,6 +14,8 @@ import {
   type BoardDecisionAnswer,
   type BoardDecisionPendingInteraction,
 } from '../../../packages/company-pack/src/client/ux/board-decision-card.tsx'
+import boardDecisionCss from '../../../packages/company-pack/src/client/ux/board-decision-card.module.css'
+import uxSharedCss from '../../../packages/company-pack/src/client/ux/ux-shared.module.css'
 import { registerWaveS1Ux } from '../../../packages/company-pack/src/client/ux/register-s1-ux.ts'
 import { createAttentionRegistry } from '../../../packages/company-pack/src/client/contract/attention-registry.ts'
 import { createCompanySlotRuntime } from '../../support/company-slot-runtime.ts'
@@ -190,11 +192,11 @@ describe('V6.5 Slice 3 Gate A · BoardDecisionCard & conversation.composer prior
       await renderCard(en)
       expect(host.querySelector('[data-company-board-decision]')).not.toBeNull()
       expect(host.querySelector('[data-board-decision-metrics]')?.textContent).toContain('26%')
-      expect(host.querySelectorAll('.wk-decision-stance-card').length).toBe(3)
+      expect(host.querySelectorAll(`.${uxSharedCss['wk-decision-stance-card']}`).length).toBe(3)
       assertEnglishUiClean(host.textContent ?? '', 'BoardDecisionCard en')
 
       // Select Option B + type conditional directive -> triggers engage()
-      const optionBtns = [...host.querySelectorAll('.wk-decision-option-btn')] as HTMLButtonElement[]
+      const optionBtns = [...host.querySelectorAll(`.${boardDecisionCss['wk-decision-option-btn']}`)] as HTMLButtonElement[]
       await act(async () => { optionBtns[1]!.click() })
       expect(engage).toHaveBeenCalled()
 
@@ -219,7 +221,7 @@ describe('V6.5 Slice 3 Gate A · BoardDecisionCard & conversation.composer prior
       await act(async () => { expandBtn.click() })
       expect(host.querySelector('[data-board-decision-minimized="false"]')).not.toBeNull()
       expect((host.querySelector('[data-board-decision-custom]') as HTMLTextAreaElement).value).toBe('Cap onboarding at 2 weeks')
-      expect(host.querySelectorAll('.wk-decision-option-btn')[1]?.getAttribute('data-selected')).toBe('true')
+      expect(host.querySelectorAll(`.${boardDecisionCss['wk-decision-option-btn']}`)[1]?.getAttribute('data-selected')).toBe('true')
 
       // First submit fails -> shows alert and unlocks; second submit succeeds with exact native QuestionAnswer payload
       const submitBtn = host.querySelector('[data-board-decision-submit]') as HTMLButtonElement
@@ -277,10 +279,10 @@ describe('V6.5 Slice 3 Gate A · BoardDecisionCard & conversation.composer prior
       })
       await renderCard(en, rpcPending)
       // Raw JSON fence MUST NOT leak into visible prompt, and takeTime hides when not counting
-      expect(host.querySelector('.wk-decision-question')?.textContent).toBe('Choose renewal pricing path')
-      expect(host.querySelector('.wk-decision-question')?.textContent).not.toContain('board-decision')
+      expect(host.querySelector(`.${boardDecisionCss['wk-decision-question']}`)?.textContent).toBe('Choose renewal pricing path')
+      expect(host.querySelector(`.${boardDecisionCss['wk-decision-question']}`)?.textContent).not.toContain('board-decision')
       expect(host.querySelector('[data-board-decision-take-time]')).toBeNull()
-      const rpcOpt = host.querySelector('.wk-decision-option-btn') as HTMLButtonElement
+      const rpcOpt = host.querySelector(`.${boardDecisionCss['wk-decision-option-btn']}`) as HTMLButtonElement
       await act(async () => { rpcOpt.click() })
       const rpcSubmit = host.querySelector('[data-board-decision-submit]') as HTMLButtonElement
       await act(async () => { rpcSubmit.click(); await Promise.resolve(); await Promise.resolve() })
@@ -297,11 +299,11 @@ describe('V6.5 Slice 3 Gate A · BoardDecisionCard & conversation.composer prior
         ],
       })
       await renderCard(en, multiPending)
-      expect(host.querySelectorAll('.wk-decision-stance-card').length).toBe(3)
+      expect(host.querySelectorAll(`.${uxSharedCss['wk-decision-stance-card']}`).length).toBe(3)
       const nextBtn = [...host.querySelectorAll('button')].find(b => b.textContent === en['boardDecision.nextQuestion']) as HTMLButtonElement
       await act(async () => { nextBtn.click() })
-      expect(host.querySelectorAll('.wk-decision-stance-card').length).toBe(0)
-      expect(host.querySelector('.wk-decision-question')?.textContent).toBe('Confirm launch date?')
+      expect(host.querySelectorAll(`.${uxSharedCss['wk-decision-stance-card']}`).length).toBe(0)
+      expect(host.querySelector(`.${boardDecisionCss['wk-decision-question']}`)?.textContent).toBe('Confirm launch date?')
 
       act(() => { root.unmount() })
       host.remove()
@@ -323,8 +325,8 @@ describe('V6.5 Slice 3 Gate A · BoardDecisionCard & conversation.composer prior
         setChainPending(realPending)
         const rootView = rt.runtime.renderRoot()
         expect(rootView.container.querySelector('[data-company-board-decision]')).not.toBeNull()
-        expect(rootView.container.querySelector('.wk-decision-question')?.textContent).toBe('Choose renewal pricing path')
-        expect(rootView.container.querySelector('.wk-decision-question')?.textContent).not.toContain('board-decision')
+        expect(rootView.container.querySelector(`.${boardDecisionCss['wk-decision-question']}`)?.textContent).toBe('Choose renewal pricing path')
+        expect(rootView.container.querySelector(`.${boardDecisionCss['wk-decision-question']}`)?.textContent).not.toContain('board-decision')
         expect(rootView.container.querySelector('[data-fallback-composer]')).toBeNull()
         // Before attachWaterfall, timed countdown is absent -> takeTime hidden; once attachWaterfall arrives, subscribe re-renders
         // takeTime!
@@ -350,7 +352,7 @@ describe('V6.5 Slice 3 Gate A · BoardDecisionCard & conversation.composer prior
           options: [{ label: 'Keep list' }],
         }])
         await act(async () => { setChainPending(metaOnlyPending) })
-        expect(rootView.container.querySelector('.wk-decision-question')).toBeNull()
+        expect(rootView.container.querySelector(`.${boardDecisionCss['wk-decision-question']}`)).toBeNull()
         expect(rootView.container.textContent).not.toContain('```board-decision')
 
         // Real PendingQuestion with channel === 'none' (no waterfall/rpc channel attached) MUST disable Submit
@@ -365,7 +367,7 @@ describe('V6.5 Slice 3 Gate A · BoardDecisionCard & conversation.composer prior
           options: [{ label: 'Option A' }],
         }])
         await act(async () => { setChainPending(closedPending) })
-        const optDisabled = rootView.container.querySelector('.wk-decision-option-btn') as HTMLButtonElement | null
+        const optDisabled = rootView.container.querySelector(`.${boardDecisionCss['wk-decision-option-btn']}`) as HTMLButtonElement | null
         const submitDisabled = rootView.container.querySelector('[data-board-decision-submit]') as HTMLButtonElement | null
         expect(optDisabled?.disabled).toBe(true)
         expect(submitDisabled?.disabled).toBe(true)
@@ -478,7 +480,7 @@ describe('V6.5 Slice 3 Gate A · BoardDecisionCard & conversation.composer prior
       p1 = makeLivePending()
       setPending(p1.pending)
       const view = rt.runtime.renderRoot()
-      const optBtns = [...view.container.querySelectorAll('.wk-decision-option-btn')] as HTMLButtonElement[]
+      const optBtns = [...view.container.querySelectorAll(`.${boardDecisionCss['wk-decision-option-btn']}`)] as HTMLButtonElement[]
       expect(optBtns.length).toBe(2)
       await act(async () => { optBtns[1]!.click() })
       const input = view.container.querySelector('input[type="text"], textarea') as HTMLInputElement | HTMLTextAreaElement | null
@@ -499,7 +501,7 @@ describe('V6.5 Slice 3 Gate A · BoardDecisionCard & conversation.composer prior
       // 只读回看态（review）绝不读取或覆盖持久化草稿
       pReview = new PendingQuestion(sid, p1.pending.questions, callId, undefined, [{ id: 'q1', selected: ['方案 A · 企业年付'] }])
       await act(async () => { setPending(pReview) })
-      const reviewBtns = [...view.container.querySelectorAll('.wk-decision-option-btn')] as HTMLButtonElement[]
+      const reviewBtns = [...view.container.querySelectorAll(`.${boardDecisionCss['wk-decision-option-btn']}`)] as HTMLButtonElement[]
       expect(reviewBtns[0]?.getAttribute('aria-pressed')).toBe('true')
       expect(reviewBtns[1]?.getAttribute('aria-pressed')).toBe('false')
       await act(async () => { setPending(undefined) })
@@ -507,7 +509,7 @@ describe('V6.5 Slice 3 Gate A · BoardDecisionCard & conversation.composer prior
       // 切回活体决策卡（同 callId 生成同 matched.key）：选型与附条件批示完整恢复
       p2 = makeLivePending()
       await act(async () => { setPending(p2!.pending) })
-      const restoredBtns = [...view.container.querySelectorAll('.wk-decision-option-btn')] as HTMLButtonElement[]
+      const restoredBtns = [...view.container.querySelectorAll(`.${boardDecisionCss['wk-decision-option-btn']}`)] as HTMLButtonElement[]
       expect(restoredBtns[1]?.getAttribute('aria-pressed')).toBe('true')
       const restoredInput = view.container.querySelector('input[type="text"], textarea') as HTMLInputElement | HTMLTextAreaElement | null
       expect(restoredInput?.value).toBe('毛利不低于 35% 才放行')
@@ -525,7 +527,7 @@ describe('V6.5 Slice 3 Gate A · BoardDecisionCard & conversation.composer prior
       // 再次挂载同 callId 时草稿已清空
       p3 = makeLivePending()
       await act(async () => { setPending(p3!.pending) })
-      const afterSubmitBtns = [...view.container.querySelectorAll('.wk-decision-option-btn')] as HTMLButtonElement[]
+      const afterSubmitBtns = [...view.container.querySelectorAll(`.${boardDecisionCss['wk-decision-option-btn']}`)] as HTMLButtonElement[]
       expect(afterSubmitBtns[1]?.getAttribute('aria-pressed')).toBe('false')
     } finally {
       p1?.pending.close()
@@ -624,7 +626,7 @@ describe('V6.5 Slice 3 Gate A · BoardDecisionCard & conversation.composer prior
       await act(async () => { expBtn.click() })
 
       // 2) Answer only Q1 -> shows batch progress (1/2) & explicit unanswered hint while submit disabled
-      const planABtn = host.querySelector('.wk-decision-option-btn') as HTMLButtonElement
+      const planABtn = host.querySelector(`.${boardDecisionCss['wk-decision-option-btn']}`) as HTMLButtonElement
       await act(async () => { planABtn.click() })
       expect(host.querySelector('[data-board-decision-progress]')?.textContent).toContain('1/2')
       expect(host.textContent).toContain(zh['boardDecision.unansweredHint'])
@@ -633,7 +635,7 @@ describe('V6.5 Slice 3 Gate A · BoardDecisionCard & conversation.composer prior
       // Move to Q2 and answer it
       const nextBtn = [...host.querySelectorAll('button')].find(b => b.textContent?.includes(zh['boardDecision.nextQuestion']))!
       await act(async () => { nextBtn.click() })
-      const phase1Btn = host.querySelector('.wk-decision-option-btn') as HTMLButtonElement
+      const phase1Btn = host.querySelector(`.${boardDecisionCss['wk-decision-option-btn']}`) as HTMLButtonElement
       await act(async () => { phase1Btn.click() })
 
       // 3) Submit via waterfall -> dismiss button MUST be disabled during in-flight submit under dismissal='hide'

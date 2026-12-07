@@ -10,6 +10,7 @@ import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it } from 'vitest'
 import { CultivationCompose } from '../../../packages/company-pack/src/client/cultivation/CultivationCompose.tsx'
+import cultivationCss from '../../../packages/company-pack/src/client/cultivation/cultivation.module.css'
 import { CultivationBoard } from '../../../packages/company-pack/src/client/cultivation/CultivationBoard.tsx'
 import { cultivationCopyFor, type ActionOutcome, type CultivationActions } from '../../../packages/company-pack/src/client/contract/cultivation-actions.ts'
 import { decodeContextToken } from '../../../packages/company-pack/src/lib/cultivation/cultivation-context.ts'
@@ -479,7 +480,7 @@ describe('跨会话/视角切换的表单隔离（BUG-350）', () => {
     await click(buttonContaining(container, '收口检查'))
     await flush()
 
-    const retryBtn = container.querySelector('.wk-cultivation-problem button') as HTMLButtonElement | null
+    const retryBtn = container.querySelector(`.${cultivationCss['wk-cultivation-problem']} button`) as HTMLButtonElement | null
     expect(retryBtn).not.toBeNull()
     await act(async () => {
       retryBtn!.focus()
@@ -555,7 +556,7 @@ describe('跨会话/视角切换的表单隔离（BUG-350）', () => {
     expect(container.textContent).toContain('子会话关键设计结论')
     expect(outcomes.at(-1)).toMatchObject({ ok: true, messageId: 'msg-vp-1' })
 
-    const activePill = [...container.querySelectorAll('.wk-cultivation-roles button[aria-pressed="true"]')].map(el => el.textContent)
+    const activePill = [...container.querySelectorAll(`.${cultivationCss['wk-cultivation-roles']} button[aria-pressed="true"]`)].map(el => el.textContent)
     expect(activePill[0]).toContain('VP-Eng')
 
     failRead = true
@@ -571,7 +572,7 @@ describe('跨会话/视角切换的表单隔离（BUG-350）', () => {
       await Promise.resolve()
     })
     await flush()
-    expect(container.querySelector('.wk-cultivation-problem')?.textContent).toContain('消息不存在')
+    expect(container.querySelector(`.${cultivationCss['wk-cultivation-problem']}`)?.textContent).toContain('消息不存在')
     expect(outcomes.at(-1)).toMatchObject({ ok: false, messageId: 'msg-missing', problem: '消息不存在' })
   })
 

@@ -7,6 +7,9 @@ import { DELEGATION_TOOL_ROLES, type RoleId } from '../../lib/shared/role-copy.t
 import type { CompanyKey, CompanyT } from '../locales.ts'
 import { roleText } from '../roles.ts'
 import { ROLE_MARK } from '../contract/RoleBadge.tsx'
+import { cx } from '../contract/cx.ts'
+import roleBadgeCss from '../contract/RoleBadge.module.css'
+import s from './delegation-cards.module.css'
 
 /** 卡片生命周期（S2 起与团队工具卡共用同一实现，见 `lib/tool-card.ts`）。 */
 export type { CardState, DelegationCardState }
@@ -113,9 +116,9 @@ export function DelegationCard({ toolName, block, inspect, t }: ToolCallViewProp
   const durationLabel = formatCompactDuration(durationMs)
 
   const header: ReactNode = (
-    <div className="wk-delegation-head">
+    <div className={cx(s['wk-delegation-head'])}>
       <div
-        className="wk-delegation-trigger"
+        className={cx(s['wk-delegation-trigger'])}
         role={expandable ? 'button' : undefined}
         tabIndex={expandable ? 0 : undefined}
         aria-expanded={expandable ? open : undefined}
@@ -123,18 +126,18 @@ export function DelegationCard({ toolName, block, inspect, t }: ToolCallViewProp
         onKeyDown={expandable ? toggleFromKeyboard : undefined}
       >
         {badgeMark !== undefined && roleId !== null ? (
-          <span className="wk-role-badge wk-role-badge-xs" data-wk-role={roleId} aria-hidden="true">{badgeMark}</span>
+          <span className={cx(roleBadgeCss['wk-role-badge'], roleBadgeCss['wk-role-badge-xs'])} data-wk-role={roleId} aria-hidden="true">{badgeMark}</span>
         ) : null}
-        <span className="wk-delegation-role">{t('delegation.assigned', { role })}</span>
+        <span className={cx(s['wk-delegation-role'])}>{t('delegation.assigned', { role })}</span>
         {!open && brief.title !== '' ? (
-          <span className="wk-delegation-inline-title" title={brief.title}>{brief.title}</span>
+          <span className={cx(s['wk-delegation-inline-title'])} title={brief.title}>{brief.title}</span>
         ) : null}
-        <span className="wk-delegation-state">{t(STATE_KEYS[state])}</span>
+        <span className={cx(s['wk-delegation-state'])}>{t(STATE_KEYS[state])}</span>
         {durationLabel !== null ? (
-          <span className="wk-delegation-duration">{durationLabel}</span>
+          <span className={cx(s['wk-delegation-duration'])}>{durationLabel}</span>
         ) : null}
-        <span className="wk-flex-spacer" />
-        {expandable && <span className="wk-delegation-state">{open ? t('delegation.collapse') : t('delegation.expand')}</span>}
+        <span className={cx(s['wk-flex-spacer'])} />
+        {expandable && <span className={cx(s['wk-delegation-state'])}>{open ? t('delegation.collapse') : t('delegation.expand')}</span>}
       </div>
       {inspect !== undefined ? (
         <Button size="sm" variant="ghost" onClick={inspect}>{t('delegation.inspect')}</Button>
@@ -144,24 +147,24 @@ export function DelegationCard({ toolName, block, inspect, t }: ToolCallViewProp
 
   return (
     <div
-      className="wk-delegation wk-delegation-capsule"
+      className={cx(s['wk-delegation'], s['wk-delegation-capsule'])}
       data-tool={toolName}
       data-state={state}
       data-delegation-capsule={open ? 'expanded' : 'compact'}
     >
       {header}
       {open ? (
-        <div className="wk-delegation-body">
-          {brief.title !== '' ? <div className="wk-delegation-title">{brief.title}</div> : null}
-          {brief.prompt !== '' ? <pre className="wk-delegation-pre">{brief.prompt}</pre> : null}
+        <div className={cx(s['wk-delegation-body'])}>
+          {brief.title !== '' ? <div className={cx(s['wk-delegation-title'])}>{brief.title}</div> : null}
+          {brief.prompt !== '' ? <pre className={cx(s['wk-delegation-pre'])}>{brief.prompt}</pre> : null}
           {state === 'dispatched' ? (
-            <div className="wk-mt-sm">
-              <div className="wk-delegation-state" data-role="delegation-dispatched-hint">{t('delegation.dispatchedHint')}</div>
+            <div className={cx(s['wk-mt-sm'])}>
+              <div className={cx(s['wk-delegation-state'])} data-role="delegation-dispatched-hint">{t('delegation.dispatchedHint')}</div>
             </div>
           ) : output !== null ? (
-            <div className="wk-mt-sm">
-              <div className="wk-delegation-state">{t('delegation.output')}</div>
-              <pre className="wk-delegation-result" data-role="delegation-result">{output}</pre>
+            <div className={cx(s['wk-mt-sm'])}>
+              <div className={cx(s['wk-delegation-state'])}>{t('delegation.output')}</div>
+              <pre className={cx(s['wk-delegation-result'])} data-role="delegation-result">{output}</pre>
             </div>
           ) : null}
         </div>

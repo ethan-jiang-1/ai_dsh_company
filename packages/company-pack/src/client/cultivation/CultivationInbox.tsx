@@ -15,6 +15,9 @@ import {
   type CultivationCopyTable,
 } from '../contract/cultivation-actions.ts'
 import { BODY_PREVIEW_LINES, type CultivationBoardState } from './use-cultivation-board.tsx'
+import { cx } from '../contract/cx.ts'
+import primitivesCss from '../contract/primitives.module.css'
+import s from './cultivation.module.css'
 
 function recordKindLabel(
   record: CultivationRecord,
@@ -104,43 +107,43 @@ export function CultivationInbox({ board, roleLabel = defaultRoleLabel, readOnly
           ? CULTIVATION_COPY.inboxReadOnlyNoPending(handledCount)
           : CULTIVATION_COPY.inboxNoPending(handledCount))
   return (
-    <div className="wk-activity-block" aria-label={inboxHeading}>
+    <div className={cx(primitivesCss['wk-activity-block'])} aria-label={inboxHeading}>
       <strong>{inboxHeading}</strong>
       {(brokenRecords ?? []).length > 0 && (
-        <div className="wk-meta">
+        <div className={cx(primitivesCss['wk-meta'])}>
           {CULTIVATION_COPY.inboxBroken((brokenRecords ?? []).length, joinList(brokenRecords ?? [], cultivationListSeparator(lang)))}
         </div>
       )}
       {(unexpandedRecords ?? 0) > 0 && (
-        <div className="wk-meta">
+        <div className={cx(primitivesCss['wk-meta'])}>
           {CULTIVATION_COPY.inboxUnexpanded(unexpandedRecords ?? 0)}
         </div>
       )}
       {records === null
-        ? <div className="wk-meta">{recordsProblem === null
+        ? <div className={cx(primitivesCss['wk-meta'])}>{recordsProblem === null
           ? CULTIVATION_COPY.inboxLoading
           : CULTIVATION_COPY.inboxUnread(recordsProblem.path, formatCultivationReadReason(recordsProblem.reason, lang))}</div>
         : inbox.needsDecision.length === 0
-          ? <div className="wk-meta">{emptyInboxText}</div>
+          ? <div className={cx(primitivesCss['wk-meta'])}>{emptyInboxText}</div>
           : (
             <>
-              <div role="list" aria-label={inboxListAria} className="wk-list wk-cultivation-list">
+              <div role="list" aria-label={inboxListAria} className={cx(primitivesCss['wk-list'], s['wk-cultivation-list'])}>
                 {capList('inbox', inbox.needsDecision).map((record) => {
                   const outcome = outcomeOf(record.id)
                   return (
-                    <div key={record.id} role="listitem" className="wk-row" aria-label={CULTIVATION_COPY.inboxRowAria(record.id)}>
-                      <span className="wk-row-name">
+                    <div key={record.id} role="listitem" className={cx(primitivesCss['wk-row'], s['wk-cultivation-row'])} aria-label={CULTIVATION_COPY.inboxRowAria(record.id)}>
+                      <span className={cx(primitivesCss['wk-row-name'], s['wk-cultivation-row-name'])}>
                         {recordKindLabel(record, roleLabel, readOnlyRole, CULTIVATION_COPY)}
-                        <Tag tone="info" className="wk-tag-wrap">{record.expectation}</Tag>
+                        <Tag tone="info" className={cx(primitivesCss['wk-tag-wrap'])}>{record.expectation}</Tag>
                         {highlightId === record.id && <Tag tone="success">{CULTIVATION_COPY.justSaved}</Tag>}
                       </span>
                       {/* 首句只在正文**没显示**时当摘要用；正文在下面就地展开时不再重复（走查抓到的重复行）。 */}
-                      {record.body === '' && (record.contexts?.length ?? 0) === 0 && <span className="wk-row-task">{record.title}</span>}
+                      {record.body === '' && (record.contexts?.length ?? 0) === 0 && <span className={cx(primitivesCss['wk-row-task'], s['wk-cultivation-row-task'])}>{record.title}</span>}
                       {record.body === '' && (record.contexts?.length ?? 0) > 0 && (
-                        <span className="wk-meta">{CULTIVATION_COPY.bodyEmptyWithContext}</span>
+                        <span className={cx(primitivesCss['wk-meta'])}>{CULTIVATION_COPY.bodyEmptyWithContext}</span>
                       )}
-                      {record.work !== undefined && record.work !== '' && <span className="wk-row-task">{CULTIVATION_COPY.inboxWork(record.work)}</span>}
-                      <span className="wk-meta">{recordProvenance(record, roleLabel, CULTIVATION_COPY)}</span>
+                      {record.work !== undefined && record.work !== '' && <span className={cx(primitivesCss['wk-row-task'], s['wk-cultivation-row-task'])}>{CULTIVATION_COPY.inboxWork(record.work)}</span>}
+                      <span className={cx(primitivesCss['wk-meta'])}>{recordProvenance(record, roleLabel, CULTIVATION_COPY)}</span>
                       {(() => {
                         const stamp = stampOf(record.id)
                         const hasContext = (record.contexts?.length ?? 0) > 0
@@ -151,13 +154,13 @@ export function CultivationInbox({ board, roleLabel = defaultRoleLabel, readOnly
                         if (isPathSource) {
                           const { path, note } = splitSourcePathAndNote(record.source)
                           return (
-                            <span className="wk-meta wk-cultivation-source">
+                            <span className={cx(primitivesCss['wk-meta'], s['wk-cultivation-source'])}>
                               <span>
                                 {stamp === null ? '' : `${CULTIVATION_COPY.inboxStamp(stamp)} · `}
                                 {CULTIVATION_COPY.inboxSourcePrefix}
                               </span>
                               <PathLabel path={path} />
-                              {note !== null && <span className="wk-cultivation-source-note">{note}</span>}
+                              {note !== null && <span className={cx(s['wk-cultivation-source-note'])}>{note}</span>}
                             </span>
                           )
                         }
@@ -172,13 +175,13 @@ export function CultivationInbox({ board, roleLabel = defaultRoleLabel, readOnly
                         ].filter(part => part !== '')
                         if (metaParts.length === 0) return null
                         return (
-                          <span className="wk-meta">
+                          <span className={cx(primitivesCss['wk-meta'])}>
                             {metaParts.join(' · ')}
                           </span>
                         )
                       })()}
                       {record.contextProblem != null && (
-                        <div className="wk-meta wk-cultivation-problem">{CULTIVATION_COPY.contextCorrupt}</div>
+                        <div className={cx(primitivesCss['wk-meta'], s['wk-cultivation-problem'])}>{CULTIVATION_COPY.contextCorrupt}</div>
                       )}
                       {(() => {
                         const background = record.contexts?.[0]
@@ -188,10 +191,10 @@ export function CultivationInbox({ board, roleLabel = defaultRoleLabel, readOnly
                           ? CULTIVATION_COPY.contextOpenSession
                           : CULTIVATION_COPY.contextOpenFile
                         return (
-                          <div className="wk-cultivation-context-card" aria-label={CULTIVATION_COPY.inboxBackgroundAria(background.title)}>
-                            <div className="wk-cultivation-context-card-head">
+                          <div className={cx(s['wk-cultivation-context-card'])} aria-label={CULTIVATION_COPY.inboxBackgroundAria(background.title)}>
+                            <div className={cx(s['wk-cultivation-context-card-head'])}>
                               <strong>{background.title}</strong>
-                              <span className="wk-meta">
+                              <span className={cx(primitivesCss['wk-meta'])}>
                                 {[
                                   background.role === undefined ? '' : roleLabel(background.role),
                                   background.subtitle === undefined ? '' : background.subtitle,
@@ -199,11 +202,11 @@ export function CultivationInbox({ board, roleLabel = defaultRoleLabel, readOnly
                                 ].filter(part => part !== '').join(' · ')}
                               </span>
                             </div>
-                            <div className="wk-cultivation-context-excerpt" style={{ whiteSpace: 'pre-wrap' }}>
+                            <div className={cx(s['wk-cultivation-context-excerpt'])} style={{ whiteSpace: 'pre-wrap' }}>
                               {open ? background.excerpt : background.excerpt.split('\n').slice(0, 2).join('\n')}
                             </div>
-                            {background.truncated === true && <div className="wk-meta">{CULTIVATION_COPY.contextClipped}</div>}
-                            <div className="wk-cultivation-actions">
+                            {background.truncated === true && <div className={cx(primitivesCss['wk-meta'])}>{CULTIVATION_COPY.contextClipped}</div>}
+                            <div className={cx(s['wk-cultivation-actions'])}>
                               <Button size="sm" variant="ghost" aria-expanded={open}
                                 onClick={() => { setExpandedContexts(previous => ({ ...previous, [record.id]: !open })) }}>
                                 {open ? CULTIVATION_COPY.contextCollapse : CULTIVATION_COPY.contextExpand}
@@ -216,13 +219,13 @@ export function CultivationInbox({ board, roleLabel = defaultRoleLabel, readOnly
                               )}
                             </div>
                             {contextOutcomes[record.id] !== undefined && contextOutcomes[record.id] !== '' && (
-                              <div className="wk-meta wk-cultivation-problem">{contextOutcomes[record.id]}</div>
+                              <div className={cx(primitivesCss['wk-meta'], s['wk-cultivation-problem'])}>{contextOutcomes[record.id]}</div>
                             )}
                           </div>
                         )
                       })()}
                       {record.bodyTruncated === true && (
-                        <div className="wk-meta">{CULTIVATION_COPY.inboxBodyTruncated(record.id)}</div>
+                        <div className={cx(primitivesCss['wk-meta'])}>{CULTIVATION_COPY.inboxBodyTruncated(record.id)}</div>
                       )}
                       {/* 判断要有材料（S4）：正文就地可见；但**长正文默认只展前几行**（场景轮实测 60 行撑出
                           1156px 行高，把后面 12 条待办顶到看不见的地方）⇒ 给明确的「展开全文（共 N 行）」。 */}
@@ -231,10 +234,10 @@ export function CultivationInbox({ board, roleLabel = defaultRoleLabel, readOnly
                         const clipped = lines.length > BODY_PREVIEW_LINES
                         const expanded = expandedBodies[record.id] === true
                         return (
-                          <div className="wk-cultivation-body">
+                          <div className={cx(s['wk-cultivation-body'])}>
                             {expanded || !clipped ? record.body : `${lines.slice(0, BODY_PREVIEW_LINES).join('\n')}\n…`}
                             {clipped && (
-                              <div className="wk-cultivation-actions">
+                              <div className={cx(s['wk-cultivation-actions'])}>
                                 <Button
                                   size="sm"
                                   onClick={() => { setExpandedBodies(previous => ({ ...previous, [record.id]: !expanded })) }}
@@ -250,12 +253,12 @@ export function CultivationInbox({ board, roleLabel = defaultRoleLabel, readOnly
                         ? (readOnlyRole
                           ? null
                           : (
-                            <span className="wk-row-task">
+                            <span className={cx(primitivesCss['wk-row-task'], s['wk-cultivation-row-task'])}>
                               {CULTIVATION_COPY.inboxCommand(record.id)}
                             </span>
                           ))
                         : (
-                          <div className="wk-cultivation-actions">
+                          <div className={cx(s['wk-cultivation-actions'])}>
                             <Button
                               variant="primary"
                               disabled={pendingIds.has(record.id)}
@@ -272,9 +275,9 @@ export function CultivationInbox({ board, roleLabel = defaultRoleLabel, readOnly
                           </div>
                         )}
                       {rejectingId === record.id && (
-                        <div className="wk-cultivation-reject">
+                        <div className={cx(s['wk-cultivation-reject'])}>
                           <input
-                            className="wk-cultivation-reason"
+                            className={cx(s['wk-cultivation-reason'])}
                             value={reason}
                             disabled={pendingIds.has(record.id)}
                             placeholder={CULTIVATION_COPY.rejectPlaceholder}
@@ -305,12 +308,12 @@ export function CultivationInbox({ board, roleLabel = defaultRoleLabel, readOnly
                           </Button>
                           <Button onClick={() => { setRejectingId(null); setReasonProblem(null) }}>{CULTIVATION_COPY.cancel}</Button>
                           {reasonProblem !== null && (
-                            <div className="wk-meta wk-cultivation-problem">{resolveDraftProblem(reasonProblem, lang)}</div>
+                            <div className={cx(primitivesCss['wk-meta'], s['wk-cultivation-problem'])}>{resolveDraftProblem(reasonProblem, lang)}</div>
                           )}
                         </div>
                       )}
                       {outcome !== undefined && (
-                        <div className={outcome.ok ? 'wk-meta wk-cultivation-outcome' : 'wk-meta wk-cultivation-problem'}>
+                        <div className={outcome.ok ? cx(primitivesCss['wk-meta'], s['wk-cultivation-outcome']) : cx(primitivesCss['wk-meta'], s['wk-cultivation-problem'])}>
                           {outcome.text}
                         </div>
                       )}

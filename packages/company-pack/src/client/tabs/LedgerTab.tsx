@@ -16,6 +16,9 @@ import { useLeadCompanySessionPulse, useWorkspaceText } from '../contract/worksp
 import { ledgerInline } from '../contract/ledger-helpers.tsx'
 import type { LedgerTabInjected, LedgerTabProps } from '../contract/hq-views.ts'
 import { defaultCompanyT, type CompanyKey, type CompanyT } from '../locales.ts'
+import { cx } from '../contract/cx.ts'
+import primitivesCss from '../contract/primitives.module.css'
+import s from './tabs.module.css'
 
 export { ledgerInline, type LedgerTabInjected, type LedgerTabProps }
 
@@ -66,8 +69,8 @@ export function LedgerSummary({ summary, t = defaultT }: { readonly summary: str
     return () => { observer.disconnect() }
   }, [summary, expanded])
   return (
-    <span className={`wk-row-summary${expanded ? ' is-expanded' : ''}`}>
-      <span className="wk-row-task" ref={textRef}>{ledgerInline(summary)}</span>
+    <span className={cx(s['wk-row-summary'], expanded && s['is-expanded'])}>
+      <span className={cx(primitivesCss['wk-row-task'], s['wk-ledger-row-task'])} ref={textRef}>{ledgerInline(summary)}</span>
       {(hinted || clipped || expanded) && (
         <Button
           size="sm"
@@ -142,19 +145,19 @@ export function LedgerTab(props: LedgerTabProps) {
       compact={props.compact === true}
       refreshLabel={pulse !== undefined ? t('panel.projected') : t('ledger.refresh', { seconds: REFRESH_MS / 1000 })}
     >
-      {error !== null && <div className="wk-error">{error}</div>}
+      {error !== null && <div className={cx(primitivesCss['wk-error'])}>{error}</div>}
       {/* 表头不符必须可见（BUG-311）：否则「共 0 场」会被读成「台账是空的」。 */}
-      {parsed !== null && !parsed.headerOk && <div className="wk-error">{t('ledger.headerMismatch')}</div>}
+      {parsed !== null && !parsed.headerOk && <div className={cx(primitivesCss['wk-error'])}>{t('ledger.headerMismatch')}</div>}
       {/* 坏行必须可见（BUG-303）：4 行文件声称 2 场动议 = 台账少报。 */}
       {(parsed?.badRows.length ?? 0) > 0 && (
-        <div className="wk-error">{t('ledger.badRows', { count: parsed?.badRows.length ?? 0 })}</div>
+        <div className={cx(primitivesCss['wk-error'])}>{t('ledger.badRows', { count: parsed?.badRows.length ?? 0 })}</div>
       )}
       {stats !== null && stats.total > 0 && (
         <>
-          <div className="wk-meta" aria-label={t('ledger.statsAria')}>
+          <div className={cx(primitivesCss['wk-meta'])} aria-label={t('ledger.statsAria')}>
             {t('ledger.stats', { total: stats.total, finals: stats.finals, untimed: stats.untimed })}
           </div>
-          <div className="wk-search-bar">
+          <div className={cx(s['wk-search-bar'])}>
             <Input
               value={query}
               onChange={(event) => { setQuery(event.currentTarget.value) }}
@@ -166,12 +169,12 @@ export function LedgerTab(props: LedgerTabProps) {
         </>
       )}
       {rows === null
-        ? (error === null && <div className="wk-meta">{t('ledger.loading')}</div>)
+        ? (error === null && <div className={cx(primitivesCss['wk-meta'])}>{t('ledger.loading')}</div>)
         : rows.length === 0
           ? (
             trimmedQuery !== ''
               ? (
-                <div className="wk-empty-row">
+                <div className={cx(s['wk-empty-row'])}>
                   <StateNote text={t('ledger.emptySearch', { query: query.trim() })} />
                   <Button size="sm" variant="ghost" onClick={() => { setQuery('') }}>
                     {t('ledger.clearSearch')}
@@ -181,17 +184,17 @@ export function LedgerTab(props: LedgerTabProps) {
               : (parsed?.headerOk === true && error === null ? <StateNote text={t('ledger.emptyAll')} /> : null)
           )
           : (
-            <div role="list" aria-label={t('ledger.listAria')} className="wk-list wk-ledger-list">
+            <div role="list" aria-label={t('ledger.listAria')} className={cx(primitivesCss['wk-list'], s['wk-ledger-list'])}>
               {rows.map((row, index) => (
-                <div key={`${row.slug}#${String(index)}`} role="listitem" className="wk-row" aria-label={t('ledger.rowAria', { slug: row.slug, kind: ledgerKindLabel(row.kind, t).replace(/\*\*/g, ''), date: row.date })}>
-                  <span className="wk-row-name">
+                <div key={`${row.slug}#${String(index)}`} role="listitem" className={cx(primitivesCss['wk-row'], s['wk-ledger-row'])} aria-label={t('ledger.rowAria', { slug: row.slug, kind: ledgerKindLabel(row.kind, t).replace(/\*\*/g, ''), date: row.date })}>
+                  <span className={cx(primitivesCss['wk-row-name'], s['wk-ledger-row-name'])}>
                     {row.final.includes('✅') ? <Tag tone="info">{t('ledger.final')}</Tag> : <Tag tone="outline">{t('ledger.noFinal')}</Tag>}
                     {openMotion === undefined ? (
                       row.slug
                     ) : (
                       <button
                         type="button"
-                        className="wk-row-link"
+                        className={cx(s['wk-row-link'])}
                         aria-label={t('ledger.openDossier', { slug: row.slug })}
                         onClick={() => { openMotion(props.sessionId, row.slug) }}
                       >
@@ -199,15 +202,15 @@ export function LedgerTab(props: LedgerTabProps) {
                       </button>
                     )}
                   </span>
-                  <span className="wk-row-status">{row.date} · {ledgerInline(ledgerKindLabel(row.kind, t))} · {row.roles}</span>
+                  <span className={cx(s['wk-row-status'])}>{row.date} · {ledgerInline(ledgerKindLabel(row.kind, t))} · {row.roles}</span>
                   <LedgerSummary summary={row.summary} t={t} />
                 </div>
               ))}
             </div>
           )}
-      <details className="wk-diag-details">
+      <details className={cx(primitivesCss['wk-diag-details'])}>
         <summary>{t('ledger.maintainSummary')}</summary>
-        <div className="wk-meta">{t('ledger.maintain')}</div>
+        <div className={cx(primitivesCss['wk-meta'])}>{t('ledger.maintain')}</div>
       </details>
     </PanelFrame>
   )

@@ -28,6 +28,30 @@
 import { repositoryRoot } from '../../tools/lib/core/repository-layout.mjs';
 import { attachCdpBrowser, launchCdpBrowser } from '../../tools/drivers/cdp-driver.mjs';
 import { loadChromium } from '../../tools/drivers/playwright.mjs';
+
+/**
+ * 浏览器上下文辅助：从注入的 `<style data-plugin="dsh-company-pack">` 中解析 CSS Modules 哈希类名
+ * （形如 `<hash>_wk-foo`）；查无结果时回落原类名（用于 measureNarrowCards / measureCompanyCss 合成探针 DOM）。
+ */
+function resolveCompanyClassExpr() {
+  return `((local) => {
+    const css = [...document.querySelectorAll('style[data-plugin="dsh-company-pack"]')].map(el => el.textContent || '').join(' ');
+    let from = 0;
+    const suffix = '_' + local;
+    while (from < css.length) {
+      const hit = css.indexOf(suffix, from);
+      if (hit === -1) break;
+      const after = css[hit + suffix.length] || '';
+      if (!/[A-Za-z0-9_-]/.test(after)) {
+        let start = hit - 1;
+        while (start >= 0 && /[A-Za-z0-9_-]/.test(css[start])) start--;
+        if (css[start] === '.') return css.slice(start + 1, hit + suffix.length);
+      }
+      from = hit + suffix.length;
+    }
+    return local;
+  })`;
+}
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { join } from 'node:path';
@@ -342,9 +366,9 @@ try {
       const add = document.querySelector('[data-dockkit-add-tab]');
       if (add !== null) add.click();
     })()`);
-    await waitForCondition(`document.querySelector('.wk-guide-entry-label') !== null`, 800, 50);
+    await waitForCondition(`document.querySelector('[class*="wk-guide-entry-label"]') !== null`, 800, 50);
     const clicked = await evaluate(`(() => {
-      const entry = [...document.querySelectorAll('.wk-guide-entry-label')].find(e => (e.textContent ?? '').includes(${JSON.stringify(title)}));
+      const entry = [...document.querySelectorAll('[class*="wk-guide-entry-label"]')].find(e => (e.textContent ?? '').includes(${JSON.stringify(title)}));
       if (entry === undefined) return false;
       entry.click();
       return true;
@@ -372,9 +396,9 @@ try {
     const btn = [...document.querySelectorAll('button')].find(b => /Open right sidebar|打开右侧边栏/.test(b.getAttribute('aria-label') ?? ''));
     if (btn !== undefined) btn.click();
   })()`);
-  await waitForCondition(`document.querySelectorAll('.wk-guide-entry-label').length > 0`, 1500, 100);
+  await waitForCondition(`document.querySelectorAll('[class*="wk-guide-entry-label"]').length > 0`, 1500, 100);
   verdict.guideLabels = await evaluate(
-    `Array.from(document.querySelectorAll('.wk-guide-entry-label')).map(e => e.textContent)`) ?? [];
+    `Array.from(document.querySelectorAll('[class*="wk-guide-entry-label"]')).map(e => e.textContent)`) ?? [];
   const missingGuides = tabs.filter(tab => !verdict.guideLabels.some(label => (label ?? '').includes(tab.title)));
   if (missingGuides.length > 0) {
     verdict.tabFailures.push(`guide 缺失：${missingGuides.map(tab => tab.title).join('、')}`);
@@ -499,7 +523,7 @@ try {
       do {
         ok = await evaluate(`(() => {
           const val = ${JSON.stringify(step.value)};
-          const els = [...document.querySelectorAll('button,[role="tab"],[role="button"],[role="treeitem"],a,[data-dockkit-tab],[data-session-id],.wk-guide-entry-label')];
+          const els = [...document.querySelectorAll('button,[role="tab"],[role="button"],[role="treeitem"],a,[data-dockkit-tab],[data-session-id],[class*="wk-guide-entry-label"]')];
           const el = els.find(e => (e.textContent ?? '').includes(val));
           if (el !== undefined) { el.click(); return true; }
           if (val === 'REQ-001') {
@@ -509,7 +533,7 @@ try {
               const text = (e.textContent ?? '').trim();
               const rect = e.getBoundingClientRect();
               return rect.left < 280 && rect.top > 240 && rect.height >= 24 && rect.height <= 48
-                && (/未命名|Untitled/.test(text) || e.querySelector('.wk-role-badge') !== null);
+                && (/未命名|Untitled/.test(text) || e.querySelector('[class*="wk-role-badge"]') !== null);
             });
             if (seeded !== undefined) { seeded.click(); return true; }
           }
@@ -520,6 +544,9 @@ try {
       } while (Date.now() < deadline);
       detail = ok ? `clicked ${step.value}` : `no element containing ${step.value}`;
       if (ok) await sleep(300);
+      if (ok && step.value === 'REQ-001') {
+        await waitForCondition(`(document.querySelector('[data-conversation-region="chat"]')?.getAttribute('data-content-phase') ?? '') === 'active'`, 5000, 100);
+      }
     } else if (step.action === 'clickSelector') {
       const deadline = Date.now() + waitMs;
       do {
@@ -642,7 +669,7 @@ try {
     };
     const closeHq = async () => {
       await evaluate(`(() => {
-        const root = document.querySelector('[data-company-hq], .wk-hq') ?? document;
+        const root = document.querySelector('[data-company-hq], [class$="wk-hq"], [class*="wk-hq "]') ?? document;
         const back = [...root.querySelectorAll('button')].find(b => /返回对话|Back to chat/i.test(b.textContent ?? ''));
         if (back !== undefined) back.click();
       })()`);
@@ -652,7 +679,7 @@ try {
       const vw = window.innerWidth;
       const vh = window.innerHeight;
       const docOverflow = document.documentElement.scrollWidth > document.documentElement.clientWidth + 1;
-      const heroMenu = document.querySelector('.wk-hero-menu, .wk-ux-hero-options, [data-company-hero-options]');
+      const heroMenu = document.querySelector('[class*="wk-hero-menu"], [class*="wk-ux-hero-options"], [data-company-hero-options]');
       const heroRect = heroMenu ? heroMenu.getBoundingClientRect() : null;
       const heroParentRect = heroMenu?.parentElement ? heroMenu.parentElement.getBoundingClientRect() : null;
       const heroClipped = heroRect !== null && (
@@ -661,7 +688,7 @@ try {
         || heroRect.width <= 0
         || (heroParentRect !== null && heroParentRect.width > 0 && heroRect.right > heroParentRect.right + 2)
       );
-      const pill = document.querySelector('[data-company-composer-dock], .wk-composer-status');
+      const pill = document.querySelector('[data-company-composer-dock], [class*="wk-composer-status"]');
       const pillRect = pill ? pill.getBoundingClientRect() : null;
       const pillWrapped = pill !== null && pillRect !== null && (
         pillRect.width <= 0
@@ -673,7 +700,7 @@ try {
       const phase = chatRegion?.getAttribute('data-content-phase') ?? '';
       const isHero = phase === 'hero'
         || heroMenu !== null
-        || document.querySelector('[data-company-hero-brand], .wk-hero-brand-mark') !== null;
+        || document.querySelector('[data-company-hero-brand], [class*="wk-hero-brand-mark"]') !== null;
       const heroBrandEl = document.querySelector('[data-company-hero-brand]');
       const heroTitleEl = document.querySelector('[data-company-hero-title]');
       const heroTitleRect = heroTitleEl ? heroTitleEl.getBoundingClientRect() : null;
@@ -713,9 +740,9 @@ try {
         || (headerRect !== null && headerRect.height > 44)
         || (headerRect !== null && cornerRect !== null && cornerRect.width > 0 && headerRect.right > cornerRect.left + 4)
       );
-      const roleChipCount = document.querySelectorAll('.wk-role-chip-wrap').length;
-      const reqChipCount = document.querySelectorAll('.wk-req-chip-wrap').length;
-      const turnTailCount = document.querySelectorAll('.wk-turn-tail, [data-company-turn-tail]').length;
+      const roleChipCount = document.querySelectorAll('[class*="wk-role-chip-wrap"]').length;
+      const reqChipCount = document.querySelectorAll('[class*="wk-req-chip-wrap"]').length;
+      const turnTailCount = document.querySelectorAll('[data-company-turn-tail], [class$="wk-turn-tail"], [class*="wk-turn-tail "]').length;
       const heroOptionsLeaked = phase === 'hero' && heroMenu !== null;
       return {
         vw, vh, docOverflow, heroClipped, heroOptionsLeaked, heroTitleBroken, upstreamHeroLeaked, pillPresent: pill !== null, pillWrapped,
@@ -734,8 +761,8 @@ try {
       return { vw, docOverflow, hqPresent: container !== null, containerWidth, execCount, starterCount };
     })()`);
     const measureHqSegments = () => evaluate(`(() => {
-      const tl = document.querySelector('.wk-hq-header-actions [role="tablist"]');
-      const wrap = document.querySelector('.wk-hq-header-actions .wk-tablist-scroll');
+      const tl = document.querySelector('[class*="wk-hq-header-actions"] [role="tablist"]');
+      const wrap = document.querySelector('[class*="wk-hq-header-actions"] [class*="wk-tablist-scroll"]');
       const active = tl ? tl.querySelector('[aria-selected="true"]') : null;
       const ind = tl ? [...tl.querySelectorAll('span[aria-hidden="true"]')].find(el => getComputedStyle(el).position === 'absolute') : null;
       const a = active ? active.getBoundingClientRect() : null;
@@ -751,13 +778,13 @@ try {
     })()`);
     const measureHubBar = () => evaluate(`(() => {
       const pane = document.querySelector('[data-company-hub]');
-      const bar = pane ? pane.querySelector('.wk-hub-bar') : null;
-      const body = pane ? pane.querySelector('.wk-hub-body') : null;
-      const tabs = pane ? pane.querySelector('.wk-hub-bar [role="tablist"]') : null;
-      const wrap = pane ? pane.querySelector('.wk-hub-bar .wk-tablist-scroll') : null;
+      const bar = pane ? pane.querySelector('[class*="wk-hub-bar"]') : null;
+      const body = pane ? pane.querySelector('[class*="wk-hub-body"]') : null;
+      const tabs = pane ? pane.querySelector('[class*="wk-hub-bar"] [role="tablist"]') : null;
+      const wrap = pane ? pane.querySelector('[class*="wk-hub-bar"] [class*="wk-tablist-scroll"]') : null;
       const br = bar ? bar.getBoundingClientRect() : null;
       const rr = body ? body.getBoundingClientRect() : null;
-      const tabRects = pane ? [...pane.querySelectorAll('.wk-hub-bar [role="tab"]')].map(t => t.getBoundingClientRect()) : [];
+      const tabRects = pane ? [...pane.querySelectorAll('[class*="wk-hub-bar"] [role="tab"]')].map(t => t.getBoundingClientRect()) : [];
       return {
         present: bar !== null,
         barHeight: br ? Math.round(br.height) : 0,
@@ -773,14 +800,15 @@ try {
       const url = 'https://example.com/very/long/unbreakable/path/to/deliverables/2026-12-05-enterprise-reconciliation-architecture-spec/final.md';
       const wrap = document.createElement('div');
       wrap.style.cssText = 'position:fixed;top:0;left:0;width:390px;padding:16px;box-sizing:border-box;z-index:9999;background:var(--dsw-alias-bg-base);';
-      wrap.innerHTML = '<div class="wk-delegation" data-tool="team_task_create" data-state="ok"><div class="wk-delegation-head"><div class="wk-delegation-trigger" role="button" aria-expanded="true"><span class="wk-delegation-role">创建任务 · ' + url + '</span><span class="wk-delegation-state">收起</span></div></div></div>'
-        + '<div class="wk-signoff-tool" data-state="error"><div class="wk-signoff-row"><span class="wk-signoff-value">' + url + '</span></div><div class="wk-signoff-note">Error: ' + url + '</div></div>'
-        + '<div class="wk-cmd-card"><div class="wk-cmd-card-summary">' + url + '</div></div>';
+      const cls = ${resolveCompanyClassExpr()};
+      wrap.innerHTML = '<div class="' + cls('wk-delegation') + '" data-tool="team_task_create" data-state="ok"><div class="' + cls('wk-delegation-head') + '"><div class="' + cls('wk-delegation-trigger') + '" role="button" aria-expanded="true"><span class="' + cls('wk-delegation-role') + '">创建任务 · ' + url + '</span><span class="' + cls('wk-delegation-state') + '">收起</span></div></div></div>'
+        + '<div class="' + cls('wk-signoff-tool') + '" data-state="error"><div class="' + cls('wk-signoff-row') + '"><span class="' + cls('wk-signoff-value') + '">' + url + '</span></div><div class="' + cls('wk-signoff-note') + '">Error: ' + url + '</div></div>'
+        + '<div class="' + cls('wk-cmd-card') + '"><div class="' + cls('wk-cmd-card-summary') + '">' + url + '</div></div>';
       document.body.appendChild(wrap);
-      const state = wrap.querySelector('.wk-delegation-state').getBoundingClientRect();
-      const role = wrap.querySelector('.wk-delegation-role').getBoundingClientRect();
-      const signoff = wrap.querySelector('.wk-signoff-value').getBoundingClientRect();
-      const cmd = wrap.querySelector('.wk-cmd-card-summary');
+      const state = wrap.querySelector('[class*="wk-delegation-state"]').getBoundingClientRect();
+      const role = wrap.querySelector('[class*="wk-delegation-role"]').getBoundingClientRect();
+      const signoff = wrap.querySelector('[class*="wk-signoff-value"]').getBoundingClientRect();
+      const cmd = wrap.querySelector('[class*="wk-cmd-card-summary"]');
       const out = {
         viewport: 390,
         triggerRight: Math.round(Math.max(role.right, state.right)),
@@ -809,7 +837,8 @@ try {
       };
       banner.remove();
       const chat = document.createElement('div');
-      chat.className = 'wk-hq-cultivation-chat';
+      const cls = ${resolveCompanyClassExpr()};
+      chat.className = cls('wk-hq-cultivation-chat');
       chat.style.cssText = 'position:fixed;left:0;top:0;width:320px;height:400px;display:flex;flex-direction:column;';
       const scroll = document.createElement('div');
       scroll.setAttribute('data-conversation-scroll', '');
@@ -858,7 +887,7 @@ try {
       const alreadyActive = await evaluate(`(() => {
         const region = document.querySelector('[data-conversation-region="chat"]');
         const phase = region?.getAttribute('data-content-phase') ?? '';
-        return phase === 'active' && document.querySelector('[data-company-hero-brand], .wk-hero-brand-mark') === null;
+        return phase === 'active' && document.querySelector('[data-company-hero-brand], [class*="wk-hero-brand-mark"]') === null;
       })()`) === true;
       if (alreadyActive) return true;
       // 侧边栏折叠时先展开、并把折叠的工作区分组展开（否则非空会话不可点，G0 会 checked=0）。
@@ -882,7 +911,7 @@ try {
           const text = (el.textContent ?? '').trim();
           const rect = el.getBoundingClientRect();
           return rect.left < 280 && rect.top > 240 && rect.height >= 24 && rect.height <= 48
-            && (/未命名|Untitled/.test(text) || el.querySelector('.wk-role-badge') !== null);
+            && (/未命名|Untitled/.test(text) || el.querySelector('[class*="wk-role-badge"]') !== null);
         });
         const fallback = byUntitled ?? all.find(el => {
           const text = (el.textContent ?? '').trim();
@@ -899,7 +928,7 @@ try {
         const region = document.querySelector('[data-conversation-region="chat"]');
         const phase = region?.getAttribute('data-content-phase') ?? '';
         return phase === 'active'
-          && document.querySelector('[data-company-hero-brand], .wk-hero-brand-mark') === null
+          && document.querySelector('[data-company-hero-brand], [class*="wk-hero-brand-mark"]') === null
           && document.querySelector('[data-company-preset-header]') !== null;
       })()`, 8000, 120);
     };
@@ -944,6 +973,7 @@ try {
     }
 
     // 1b) Curated role preset picker guard: Hero chip visible in viewport, opens 6 executive items with lead/specialist grouping only, zero leaked internal/built-in presets, closes cleanly.
+    await waitForCondition(`document.querySelector('[data-company-preset-seat]') !== null`, 5000, 100);
     const seatGeo = await evaluate(`(() => {
       const btn = document.querySelector('[data-company-preset-seat]');
       if (!(btn instanceof HTMLElement)) return { present: false };
@@ -1117,17 +1147,17 @@ try {
               if (isCult) {
                 cultivationPanelSeen = true;
                 await waitForCondition(`(() => {
-                  const chat = document.querySelector('.wk-hq-cultivation-chat');
+                  const chat = document.querySelector('[class*="wk-hq-cultivation-chat"]');
                   if (chat === null) return false;
-                  const target = chat.querySelector('[data-composer-input], .wk-cultivation-compose, .wk-hq-cultivation-empty');
+                  const target = chat.querySelector('[data-composer-input], [class*="wk-cultivation-compose"], [class*="wk-hq-cultivation-empty"]');
                   return target !== null && !/Creating|创建中/i.test(chat.textContent ?? '');
                 })()`, 2500, 60);
               }
             }
             await evaluate(`new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))`);
             const after = await evaluate(`(() => {
-              const cultChat = document.querySelector('.wk-hq-cultivation-chat');
-              const cultEl = cultChat?.querySelector('[data-composer-input], .wk-cultivation-compose, .wk-hq-cultivation-empty') ?? null;
+              const cultChat = document.querySelector('[class*="wk-hq-cultivation-chat"]');
+              const cultEl = cultChat?.querySelector('[data-composer-input], [class*="wk-cultivation-compose"], [class*="wk-hq-cultivation-empty"]') ?? null;
               const cultRect = cultEl ? cultEl.getBoundingClientRect() : null;
               const panel = document.querySelectorAll('[data-company-hq] [role="tabpanel"]')[${idx}];
               return {
@@ -1231,9 +1261,9 @@ try {
       return { skipped: false };
     })()`);
     if (narrowSlashCheck?.skipped === false) {
-      await waitForCondition(`document.querySelector('.wk-command-scope-hint') !== null`, 1500, 60);
+      await waitForCondition(`document.querySelector('[class*="wk-command-scope-hint"]') !== null`, 1500, 60);
       const slashGeom = await evaluate(`(() => {
-        const hint = document.querySelector('.wk-command-scope-hint');
+        const hint = document.querySelector('[class*="wk-command-scope-hint"]');
         const card = hint?.closest('form') ?? hint?.closest('[class*="card"]') ?? document.querySelector('[data-conversation-region="composer"]');
         const hintRect = hint ? hint.getBoundingClientRect() : null;
         const cardRect = card ? card.getBoundingClientRect() : null;
@@ -1300,7 +1330,7 @@ try {
     } else {
       // Sidebar role badge 16px seat geometry guard (G0–G3; absorbs retired sidebar-role-mark-probe.mjs)
       const badgeSeat = await evaluate(`(() => {
-        const badges = [...document.querySelectorAll('[data-row-key] .wk-role-badge, [data-slot="sidebar.session.row.leading"] .wk-role-badge')];
+        const badges = [...document.querySelectorAll('[data-row-key] [class*="wk-role-badge"], [data-slot="sidebar.session.row.leading"] [class*="wk-role-badge"]')];
         let checked = 0;
         const issues = [];
         for (const b of badges) {
@@ -1676,7 +1706,7 @@ try {
       const selectorHeartbeat = await evaluate(`(() => {
         const blockers = document.querySelector('[data-company-hub="ops"] [data-ops-section="blockers"]');
         if (!blockers) return { ok: false, stage: 'missing-blockers-section' };
-        const hasAttention = blockers.querySelector('.wk-activity-block, ul[aria-label*="待办"], ul[aria-label*="Waiting"], .wk-empty, .wk-pane') !== null;
+        const hasAttention = blockers.querySelector('[class*="wk-activity-block"], ul[aria-label*="待办"], ul[aria-label*="Waiting"], [class*="wk-empty"], [class$="wk-pane"], [class*="wk-pane "]') !== null;
         const details = document.querySelector('[data-ops-details="tasks-dag"]');
         let detailsExpanded = false;
         let detailsOverflow = false;
@@ -1698,7 +1728,7 @@ try {
 
       // Hit-test + click traversal + hub-bar geometry audit on ArchiveHub sub-tabs (verifies 15 seeded deliverables render without horizontal overflow)
       const traverseHubTabs = async (hubName) => {
-        const tabCount = await evaluate(`document.querySelectorAll('.wk-hub-bar [role="tab"]').length`);
+        const tabCount = await evaluate(`document.querySelectorAll('[class*="wk-hub-bar"] [role="tab"]').length`);
         const results = [];
         if (typeof tabCount !== 'number' || tabCount === 0) {
           layoutChecks.push({ surface: `hub-subtabs-${hubName}`, count: 0, results });
@@ -1707,7 +1737,7 @@ try {
         }
         for (let idx = 0; idx < tabCount; idx += 1) {
           const pre = await evaluate(`(() => {
-            const tab = document.querySelectorAll('.wk-hub-bar [role="tab"]')[${idx}];
+            const tab = document.querySelectorAll('[class*="wk-hub-bar"] [role="tab"]')[${idx}];
             if (!(tab instanceof HTMLElement)) return { label: '', hitOk: false, clicked: false };
             const r = tab.getBoundingClientRect();
             const hit = document.elementFromPoint(Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2));
@@ -1716,7 +1746,7 @@ try {
             return { label: (tab.textContent ?? '').trim(), hitOk, clicked: true };
           })()`);
           const committed = pre?.clicked === true && await waitForCondition(`(() => {
-            const tab = document.querySelectorAll('.wk-hub-bar [role="tab"]')[${idx}];
+            const tab = document.querySelectorAll('[class*="wk-hub-bar"] [role="tab"]')[${idx}];
             if (tab?.getAttribute('aria-selected') !== 'true') return false;
             const controls = tab.getAttribute('aria-controls');
             const panel = controls ? document.getElementById(controls) : null;

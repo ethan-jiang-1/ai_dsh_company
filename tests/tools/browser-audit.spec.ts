@@ -65,8 +65,8 @@ describe('pure browser audit & exploration helpers (tools/lib/probe/browser-audi
 
   it('covers generalized .wk-* and company widget selectors and builds valid audit scripts', () => {
     expect(COMPANY_CONTRAST_ROOT_SELECTORS).toContain('[class*="wk-"]')
-    expect(COMPANY_CONTRAST_ROOT_SELECTORS).toContain('.wk-resource-preview')
-    expect(COMPANY_CONTRAST_ROOT_SELECTORS).toContain('.wk-hover-preview')
+    expect(COMPANY_CONTRAST_ROOT_SELECTORS).toContain('[class*="wk-resource-preview"]')
+    expect(COMPANY_CONTRAST_ROOT_SELECTORS).toContain('[class*="wk-hover-preview"]')
     expect(COMPANY_CONTRAST_ROOT_SELECTORS).toContain('[data-company-turn-tail]')
 
     const contrastSrc = buildContrastAuditScript({ themeName: 'light', minRatio: 4.5 })
@@ -77,7 +77,7 @@ describe('pure browser audit & exploration helpers (tools/lib/probe/browser-audi
     expect(contrastSrc).toContain('button:disabled')
     expect(contrastSrc).toContain('[aria-disabled="true"]')
     expect(contrastSrc).toContain(JSON.stringify('[class*="wk-"]'))
-    expect(contrastSrc).toContain(JSON.stringify('.wk-resource-preview'))
+    expect(contrastSrc).toContain(JSON.stringify('[class*="wk-resource-preview"]'))
 
     const overflowSrc = buildOverflowAuditScript({ tolerancePx: 2 })
     expect(() => new vm.Script(`(${overflowSrc})`)).not.toThrow()
@@ -128,6 +128,58 @@ describe('pure browser audit & exploration helpers (tools/lib/probe/browser-audi
 
     const contrastSrc = buildContrastAuditScript({ themeName: 'dark', minRatio: 4.5 })
     expect(contrastSrc).toContain('companyStyled')
+    expect(contrastSrc).toContain('/(?:^|[\\s_])wk-/')
+    const makeEl = (cls: string, tone: string, fg: string) => ({
+      className: cls,
+      textContent: 'Sample Text',
+      innerText: 'Sample Text',
+      childNodes: [{ nodeType: 3, textContent: 'Sample Text' }],
+      children: [],
+      parentElement: null,
+      getBoundingClientRect: () => ({ width: 80, height: 20 }),
+      getAttribute: (name: string) => (name === 'data-tone' ? tone : null),
+      hasAttribute: (name: string) => name === 'data-tone',
+      closest: (sel: string) => (sel.includes('[data-tone]') ? makeSelf : null),
+      querySelectorAll: () => [],
+      _fg: fg,
+    } as Record<string, unknown>)
+    const companyEl = makeEl('a1b2c3_wk-session-pulse-tag-outline', 'warn', 'rgb(180, 180, 180)')
+    const makeSelf = companyEl
+    const upstreamEl: Record<string, unknown> = {
+      className: 'dsh_tag_raw',
+      textContent: 'Upstream Text',
+      innerText: 'Upstream Text',
+      childNodes: [{ nodeType: 3, textContent: 'Upstream Text' }],
+      children: [],
+      parentElement: null,
+      getBoundingClientRect: () => ({ width: 80, height: 20 }),
+      getAttribute: (name: string) => (name === 'data-tone' ? 'info' : null),
+      hasAttribute: (name: string) => name === 'data-tone',
+      querySelectorAll: () => [],
+      _fg: 'rgb(180, 180, 180)',
+    }
+    upstreamEl.closest = (sel: string) => (sel.includes('[data-tone]') ? upstreamEl : null)
+    const auditResult = vm.runInNewContext(`(${contrastSrc})`, {
+      Element: Object,
+      window: {},
+      document: {
+        body: { _bg: 'rgb(255, 255, 255)' },
+        documentElement: { _bg: 'rgb(255, 255, 255)' },
+        createElement: () => ({ style: {}, getContext: () => null }),
+        querySelectorAll: (sel: string) => (sel === '[class*="wk-"]' ? [companyEl, upstreamEl] : []),
+      },
+      getComputedStyle: (el: { _fg?: string; _bg?: string }) => ({
+        display: 'inline',
+        visibility: 'visible',
+        opacity: '1',
+        fontSize: '12px',
+        fontWeight: '400',
+        color: el._fg ?? 'rgb(255, 255, 255)',
+        backgroundColor: el._bg ?? 'rgb(255, 255, 255)',
+      }),
+    }) as { issues: Array<{ className: string }>; upstreamTagTelemetry: Array<{ tone: string }> }
+    expect(auditResult.issues.map(i => i.className)).toEqual(['a1b2c3_wk-session-pulse-tag-outline'])
+    expect(auditResult.upstreamTagTelemetry.map(i => i.tone)).toEqual(['info'])
 
     const scrollSrc = buildVerticalScrollTrapAuditScript()
     expect(() => new vm.Script(`(${scrollSrc})`)).not.toThrow()

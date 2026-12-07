@@ -21,11 +21,14 @@ import {
   ArchiveGuideIcon, OpsGuideIcon,
   TAB_IDENTITY,
 } from '../../../packages/company-pack/src/client/contract/tab-icons.tsx'
+import tabIconsCss from '../../../packages/company-pack/src/client/contract/tab-icons.module.css'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { registerCompanyTabs } from '../../../packages/company-pack/src/client/tabs/company-tab-registration.ts'
 import { TAB_COPY_KEYS, tabCopyFor, type FaceKey } from '../../../packages/company-pack/src/client/contract/tab-copy.ts'
 import { en, zh } from '../../../packages/company-pack/src/client/locales.ts'
 import { translateWithLocaleRuntime } from '../../support/company-slot-runtime.ts'
+import { installGlobalStyles } from '../../../packages/company-pack/src/client/contract/global-style-mount.ts'
+import { readClientGlobalCss } from '../../support/client-css-sources.ts'
 
 const EXPECTED_TYPES = [
   { id: 'dsh-company-pack/ops', kind: 'company-ops', title: zh['tabs.ops.label'], order: 20, description: zh['tabs.ops.description'] },
@@ -200,12 +203,12 @@ describe('company tab registration', () => {
     expect(renderToStaticMarkup(createElement(OpsGuideEntry, { kind: 'company-ops', description: '', openTab: vi.fn(), t: harness.data.t }))).toContain(zh['tabs.ops.label'])
     const opsTitleMarkup = renderToStaticMarkup(createElement(OpsTabTitle, { t: harness.data.t }))
     expect(opsTitleMarkup).toContain(zh['tabs.ops.label'])
-    expect(opsTitleMarkup).toContain('<span class="wk-tab-title"')
-    expect(opsTitleMarkup).toContain('<span class="wk-tab-icon wk-tone-overview" aria-hidden="true">')
-    expect(opsTitleMarkup).not.toContain('wk-tab-title wk-tone-')
+    expect(opsTitleMarkup).toContain(`<span class="${tabIconsCss['wk-tab-title']}"`)
+    expect(opsTitleMarkup).toContain(`<span class="${tabIconsCss['wk-tab-icon']} ${tabIconsCss['wk-tone-overview']}" aria-hidden="true">`)
+    expect(opsTitleMarkup).not.toContain(`${tabIconsCss['wk-tab-title']} ${tabIconsCss['wk-tone-overview']}`)
     const archiveTitleMarkup = renderToStaticMarkup(createElement(ArchiveTabTitle, { t: harness.data.t }))
-    expect(archiveTitleMarkup).toContain('<span class="wk-tab-icon wk-tone-archive" aria-hidden="true">')
-    expect(archiveTitleMarkup).not.toContain('wk-tab-title wk-tone-')
+    expect(archiveTitleMarkup).toContain(`<span class="${tabIconsCss['wk-tab-icon']} ${tabIconsCss['wk-tone-archive']}" aria-hidden="true">`)
+    expect(archiveTitleMarkup).not.toContain(`${tabIconsCss['wk-tab-title']} ${tabIconsCss['wk-tone-archive']}`)
 
     const titleFiber = await declareSlot(harness, TITLE_OWNER, TITLE_SLOT)
     expect(harness.slots.entries(TITLE_SLOT).map(entry => entry.options.key)).toEqual(EXPECTED_TYPES.map(type => type.id))
@@ -342,9 +345,9 @@ describe('company tab registration', () => {
         t: ((key: keyof typeof zh) => zh[key]) as CompanyTabRegistrationData['t'],
       } as never))
     })
-    expect(host.querySelector('.wk-guide-entry-desc')).toBeNull()
+    expect(host.querySelector(`.${tabIconsCss['wk-guide-entry-desc']}`)).toBeNull()
     expect(host.textContent).not.toContain(zh['tabs.ops.description'])
-    const btn = host.querySelector('button.wk-guide-entry') as HTMLButtonElement | null
+    const btn = host.querySelector(`button.${tabIconsCss['wk-guide-entry']}`) as HTMLButtonElement | null
     expect(btn).not.toBeNull()
     await act(async () => {
       btn!.click()
@@ -447,7 +450,7 @@ describe('company tab registration', () => {
           t: translateWithLocaleRuntime(zh),
         } as Parameters<typeof OpsGuideEntry>[0]))
       })
-      const btn = host.querySelector('button.wk-guide-entry') as HTMLButtonElement | null
+      const btn = host.querySelector(`button.${tabIconsCss['wk-guide-entry']}`) as HTMLButtonElement | null
       expect(btn).not.toBeNull()
       await act(async () => { btn!.click() })
       expect(openTab).toHaveBeenCalledWith('company-ops', { replaceTab: true })
@@ -464,7 +467,7 @@ describe('company tab registration', () => {
           t: translateWithLocaleRuntime(zh),
         } as Parameters<typeof OpsGuideEntry>[0]))
       })
-      expect(host.querySelector('button.wk-guide-entry')).toBeNull()
+      expect(host.querySelector(`button.${tabIconsCss['wk-guide-entry']}`)).toBeNull()
       expect(host.querySelector('[data-company-guide-entry-hidden="company-ops"]')).not.toBeNull()
 
       const fallbackOpenTab = vi.fn()
@@ -479,7 +482,7 @@ describe('company tab registration', () => {
           t: translateWithLocaleRuntime(zh),
         } as Parameters<typeof OpsGuideEntry>[0]))
       })
-      await act(async () => { (host.querySelector('button.wk-guide-entry') as HTMLButtonElement).click() })
+      await act(async () => { (host.querySelector(`button.${tabIconsCss['wk-guide-entry']}`) as HTMLButtonElement).click() })
       await act(async () => {
         root.render(createElement(OpsGuideEntry, {
           entryId: 'dsh-company-pack/ops',
@@ -490,12 +493,23 @@ describe('company tab registration', () => {
           t: translateWithLocaleRuntime(zh),
         } as Parameters<typeof OpsGuideEntry>[0]))
       })
-      await act(async () => { (host.querySelector('button.wk-guide-entry') as HTMLButtonElement).click() })
-      expect(fallbackOpenTab).toHaveBeenCalledTimes(2)
+      await act(async () => { (host.querySelector(`button.${tabIconsCss['wk-guide-entry']}`) as HTMLButtonElement).click() })
+      await act(async () => {
+        root.render(createElement(OpsGuideEntry, {
+          entryId: 'dsh-company-pack/ops',
+          kind: 'company-ops',
+          sessionId: 's-guide',
+          useSessions: makeSessionsHook('ceo'),
+          useTabInfo: () => ({ tab: { actions: {} } }),
+          openTab: fallbackOpenTab,
+          t: translateWithLocaleRuntime(zh),
+        } as Parameters<typeof OpsGuideEntry>[0]))
+      })
+      await act(async () => { (host.querySelector(`button.${tabIconsCss['wk-guide-entry']}`) as HTMLButtonElement).click() })
+      expect(fallbackOpenTab).toHaveBeenCalledTimes(3)
 
       // 盲审补强：真 DSH GuideBody 会在 .entryCell 与槽组件间包一层 <span data-slot>，CSS 必须跨 data-slot 折叠直接子项 .entryCell
-      const { installStyles } = await import('../../../packages/company-pack/src/client/ui/styles.ts')
-      const disposeStyles = installStyles()
+      const disposeStyles = installGlobalStyles(readClientGlobalCss())
       try {
         const css = document.head.querySelector('style[data-company-pack="styles"]')?.textContent ?? ''
         expect(css).toContain('[data-sidebar-right-guide] > :has([data-company-guide-entry-hidden])')

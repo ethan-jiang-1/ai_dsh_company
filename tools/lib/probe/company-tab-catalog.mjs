@@ -25,7 +25,7 @@ function labelsOf(text) {
  * `--lang en` 假红且第 10 页签无覆盖（2026-11-12）。现在缺任一语言的 label 就整体返回空——
  * 探针/门禁 fail-loud，而不是静默落回中文。
  * @param {string} source `packages/company-pack/src/client/tabs/company-tab-registration.ts` 全文。
- * @param {string} identitySource `packages/company-pack/src/client/ui/tab-icons.tsx` 全文。
+ * @param {string} identitySource `packages/company-pack/src/client/contract/tab-icons.tsx` 全文。
  * @param {string} copySource `packages/company-pack/src/client/locales.ts` 全文（zh + en 两块）。
  * @returns {ReadonlyArray<{ id: string, title: string, enTitle: string }>} 按注册源顺序；
  *   face 不在身份源 / 缺任一语言 label ⇒ []。

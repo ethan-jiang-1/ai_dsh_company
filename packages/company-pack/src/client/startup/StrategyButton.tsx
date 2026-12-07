@@ -15,6 +15,8 @@ import type { CompanyKey, CompanyT } from '../locales.ts'
 import { useIsEmbeddedWorkshop } from '../contract/workshop-sessions.ts'
 import { formatStartupOptionLabel, useStartupFace } from './StrategyPanel.tsx'
 import type { StartupStore } from '../contract/startup-store.ts'
+import { cx } from '../contract/cx.ts'
+import s from './StrategyButton.module.css'
 
 /** 注入面：会话 id + 共享仓 + 读盘闭包（`t` 由 `locale: COMPANY_NS` 响应式注入，禁静态覆盖）。 */
 export interface StrategyButtonFace {
@@ -107,12 +109,12 @@ export function StrategyButton(props: StrategyButtonProps): ReactNode {
   return (
     <button
       type="button"
-      className="wk-strategy-button"
+      className={cx(s['wk-strategy-button'])}
       data-overridden={overrides.length > 0 ? 'true' : 'false'}
       title={tooltip}
       onClick={() => { props.open() }}
     >
-      <span className="wk-strategy-button-glyph" aria-hidden="true">
+      <span className={cx(s['wk-strategy-button-glyph'])} aria-hidden="true">
         <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
           <path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
           <circle cx="6" cy="4.5" r="1.5" fill="currentColor" />
@@ -120,7 +122,7 @@ export function StrategyButton(props: StrategyButtonProps): ReactNode {
           <circle cx="5" cy="11.5" r="1.5" fill="currentColor" />
         </svg>
       </span>
-      <span className="wk-strategy-button-label">{label}</span>
+      <span className={cx(s['wk-strategy-button-label'])}>{label}</span>
     </button>
   )
 }

@@ -26,6 +26,10 @@ import type { CompanyT } from '../locales.ts'
 import { memberRoleText, presenceRoleText, roleTextForCanonical } from '../roles.ts'
 import { ROLE_MARK } from '../contract/RoleBadge.tsx'
 import type { PresenceMemberActionProps } from './hub-types.ts'
+import { cx } from '../contract/cx.ts'
+import roleBadgeCss from '../contract/RoleBadge.module.css'
+import primitivesCss from '../contract/primitives.module.css'
+import s from './tabs.module.css'
 
 export { isFloatingPaneInfo, PanelFrame, type PanelFrameProps, type PresenceMemberActionProps }
 
@@ -66,7 +70,7 @@ export function BoardTab(props: CompanyTabProps) {
   const data = useCompanyData(props, props.sessionId, props.useProjection, props.useSessions, { stream: true })
   return (
     <PanelFrame title={props.t('tabs.board.label')} tone="overview" tabProps={props} compact={props.compact === true}>
-      {data.error !== null && <div className="wk-error">{data.error}</div>}
+      {data.error !== null && <div className={cx(primitivesCss['wk-error'])}>{data.error}</div>}
       {data.streamError === null ? null : <StreamErrorNotice message={data.streamError} t={props.t} />}
       <BoardPanel columns={data.columns} roleLabel={boardRoleLabel(props.t)} t={props.t} />
     </PanelFrame>
@@ -151,7 +155,7 @@ export function DagTab(props: CompanyTabProps & {
         </Button>
       )}
     >
-      {data.error !== null && <div className="wk-error">{data.error}</div>}
+      {data.error !== null && <div className={cx(primitivesCss['wk-error'])}>{data.error}</div>}
       {data.streamError === null ? null : <StreamErrorNotice message={data.streamError} t={props.t} />}
       <DelegationFlowPanel
         key={`flow:${props.sessionId}`}
@@ -209,25 +213,25 @@ export function PresenceTab(props: PresenceTabProps) {
   const showAsideColumn = openMemberAside !== undefined && rows.some(row => row.canOpenAside)
   return (
     <PanelFrame title={t('tabs.presence.label')} tone="people" tabProps={props} compact={compact === true}>
-      {data.error !== null && <div className="wk-error">{data.error}</div>}
-      {data.streamError !== null && <div className="wk-error">{t('presence.streamError', { message: data.streamError })}</div>}
+      {data.error !== null && <div className={cx(primitivesCss['wk-error'])}>{data.error}</div>}
+      {data.streamError !== null && <div className={cx(primitivesCss['wk-error'])}>{t('presence.streamError', { message: data.streamError })}</div>}
       {rows.length === 0
         ? <StateNote text={t('presence.empty')} />
         : (
           <>
-            <div className="wk-row wk-row-head wk-presence-head" aria-hidden="true">
-              <span className="wk-presence-head-cols">
-                <span className="wk-row-name">{t('presence.member')}</span>
-                <span className="wk-row-status" title={t('presence.statusNote')}>{t('presence.statusColumn')}</span>
+            <div className={cx(primitivesCss['wk-row'], s['wk-row-head'], s['wk-presence-head'])} aria-hidden="true">
+              <span className={cx(s['wk-presence-head-cols'])}>
+                <span className={cx(primitivesCss['wk-row-name'], s['wk-presence-row-name'])}>{t('presence.member')}</span>
+                <span className={cx(s['wk-row-status'])} title={t('presence.statusNote')}>{t('presence.statusColumn')}</span>
               </span>
-              {showAsideColumn ? <span className="wk-row-aside-cell" /> : null}
+              {showAsideColumn ? <span className={cx(s['wk-row-aside-cell'])} /> : null}
             </div>
-            <div role="list" aria-label={t('presence.boardAria')} className="wk-list wk-presence-list">
+            <div role="list" aria-label={t('presence.boardAria')} className={cx(primitivesCss['wk-list'], 'wk-presence-list')}>
               {rows.map(row => (
-                <div key={row.id} role="listitem" className="wk-row-wrap">
+                <div key={row.id} role="listitem" className={cx(s['wk-row-wrap'])}>
                   <button
                     type="button"
-                    className="wk-row wk-row-button wk-presence-row"
+                    className={cx(primitivesCss['wk-row'], primitivesCss['wk-row-button'], s['wk-presence-row'])}
                     disabled={row.role === 'teammate' && row.asideMode === 'external'}
                     aria-label={t('presence.rowAria', { name: row.displayName, status: t(`presence.status.${row.status}`), task: row.currentTasks === null ? t('presence.noTask') : t('presence.task', { task: joinList(row.currentTasks, listSeparator(t)) }) })}
                     title={row.role === 'lead'
@@ -245,20 +249,20 @@ export function PresenceTab(props: PresenceTabProps) {
                       })
                     }}
                   >
-                    <span className="wk-row-name">
+                    <span className={cx(primitivesCss['wk-row-name'], s['wk-presence-row-name'])}>
                       {row.badgeRole !== null ? (
-                        <span className="wk-role-badge" data-wk-role={row.badgeRole} aria-hidden="true">{ROLE_MARK[row.badgeRole]}</span>
+                        <span className={cx(roleBadgeCss['wk-role-badge'])} data-wk-role={row.badgeRole} aria-hidden="true">{ROLE_MARK[row.badgeRole]}</span>
                       ) : null}
                       <StateDot state={memberDot(row.status)} />
-                      <span className="wk-presence-name-text">{row.displayName}</span>
+                      <span className={cx(s['wk-presence-name-text'])}>{row.displayName}</span>
                       {row.role === 'lead' ? <Tag tone="neutral">{t('presence.leadTag')}</Tag> : null}
                       {row.role === 'teammate' && row.asideMode === 'external' ? <Tag tone="outline">{t('delegation.mode.external')}</Tag> : null}
                     </span>
-                    <span className="wk-row-status"><Tag tone={memberTone(row.status)}>{t(`presence.status.${row.status}`)}</Tag></span>
-                    <span className="wk-row-task" title={row.currentTasks === null ? '' : joinList(row.currentTasks, listSeparator(t))}>{row.currentTasks === null ? '—' : joinList(row.currentTasks, listSeparator(t))}</span>
+                    <span className={cx(s['wk-row-status'])}><Tag tone={memberTone(row.status)}>{t(`presence.status.${row.status}`)}</Tag></span>
+                    <span className={cx(primitivesCss['wk-row-task'], s['wk-presence-row-task'])} title={row.currentTasks === null ? '' : joinList(row.currentTasks, listSeparator(t))}>{row.currentTasks === null ? '—' : joinList(row.currentTasks, listSeparator(t))}</span>
                   </button>
                   {showAsideColumn ? (
-                    <span className="wk-row-aside-cell">
+                    <span className={cx(s['wk-row-aside-cell'])}>
                       {row.canOpenAside ? (
                         <Button
                           size="sm"
@@ -281,15 +285,15 @@ export function PresenceTab(props: PresenceTabProps) {
             </div>
           </>
         )}
-      <div className="wk-activity-block">
+      <div className={cx(primitivesCss['wk-activity-block'])}>
         <strong>{t('presence.activity')}</strong>
         {data.activityCapped > 0 && (
-          <div className="wk-meta">{t('presence.activityCapped', { count: data.activityCapped, limit: MAX_ACTIVITY })}</div>
+          <div className={cx(primitivesCss['wk-meta'])}>{t('presence.activityCapped', { count: data.activityCapped, limit: MAX_ACTIVITY })}</div>
         )}
         {data.activity.length === 0
           ? <StateNote text={t('presence.emptyActivity')} />
           : (
-            <ul className="wk-activity">
+            <ul className={cx(primitivesCss['wk-activity'])}>
               {data.activity.map(entry => (
                 <li key={`${String(entry.time)}-${entry.kind}-${entry.text}`}>{activityText(entry, t)}</li>
               ))}
@@ -323,7 +327,7 @@ export function TasksTab(props: CompanyTabProps) {
   const data = useCompanyData(props, props.sessionId, props.useProjection, props.useSessions, { stream: true })
   return (
     <PanelFrame title={props.t('tabs.tasks.label')} tone="work" tabProps={props}>
-      {data.error !== null && <div className="wk-error">{data.error}</div>}
+      {data.error !== null && <div className={cx(primitivesCss['wk-error'])}>{data.error}</div>}
       {data.streamError === null ? null : <StreamErrorNotice message={data.streamError} t={props.t} />}
       <TasksTableView view={data.team} roleLabel={(name: string) => memberRoleText(name, props.t)} t={props.t} />
     </PanelFrame>

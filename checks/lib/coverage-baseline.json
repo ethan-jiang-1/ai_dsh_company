@@ -14,8 +14,8 @@
       "branches": 100
     },
     "checks/lib/company-static-audit.mjs": {
-      "statements": 96.08,
-      "branches": 90.46
+      "statements": 96.33,
+      "branches": 90.6
     },
     "checks/lib/coverage-baseline.mjs": {
       "statements": 100,
@@ -78,7 +78,7 @@
       "branches": 100
     },
     "packages/company-pack/src/client/index.ts": {
-      "statements": 86.11,
+      "statements": 86.15,
       "branches": 66.48
     },
     "packages/company-pack/src/client/locales.ts": {
@@ -177,6 +177,10 @@
       "statements": 100,
       "branches": 100
     },
+    "packages/company-pack/src/client/contract/global-style-mount.ts": {
+      "statements": 100,
+      "branches": 100
+    },
     "packages/company-pack/src/client/contract/hq-views.ts": {
       "statements": 100,
       "branches": 100
@@ -235,7 +239,7 @@
     },
     "packages/company-pack/src/client/contract/tab-icons.tsx": {
       "statements": 100,
-      "branches": 96.96
+      "branches": 100
     },
     "packages/company-pack/src/client/contract/team-tool-keys.ts": {
       "statements": 100,
@@ -314,8 +318,8 @@
       "branches": 93.54
     },
     "packages/company-pack/src/client/startup/StrategyPanel.tsx": {
-      "statements": 96.92,
-      "branches": 94.55
+      "statements": 96.99,
+      "branches": 94.66
     },
     "packages/company-pack/src/client/startup/startup-handlers.ts": {
       "statements": 96.77,
@@ -384,10 +388,6 @@
     "packages/company-pack/src/client/ui/TeamToolCard.tsx": {
       "statements": 96.95,
       "branches": 91.95
-    },
-    "packages/company-pack/src/client/ui/styles.ts": {
-      "statements": 100,
-      "branches": 100
     },
     "packages/company-pack/src/client/ux/ambient-chrome.tsx": {
       "statements": 100,

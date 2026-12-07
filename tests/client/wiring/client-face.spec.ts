@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { DELEGATION_TOOL_KEYS } from '../../../packages/company-pack/src/client/wiring/delegation-keys.ts'
 import { makeWorkspaceTextReader } from '../../../packages/company-pack/src/client/contract/cultivation-data.ts'
 import { WORKSPACE_TEXT_PATHS } from '../../../packages/company-pack/src/client/contract/company-data-plane.ts'
+import { readAllClientCss } from '../../support/client-css-sources.ts'
 
 const PACK = join(ROOT, 'packages/company-pack')
 const PRESETS_DIR = join(PACK, 'presets')
@@ -18,7 +19,7 @@ describe('client 面（R3：委派工具卡）', () => {
   })
 
   it('台账摘要的样式边界：两行 clamp + 不许给短行开免裁口子', () => {
-    const styles = readFileSync(join(PACK, 'src/client/ui/styles.ts'), 'utf8')
+    const styles = readAllClientCss()
     expect(styles, '摘要行必须有行数边界（line-clamp，不是任意 height:）').toMatch(/-webkit-line-clamp/)
     // 行高稳定 = 所有行都吃边界；不许留「短行免裁」的口子（那正是行高在 6–9 行间跳的成因）。
     expect(styles, '不许给短行开免裁的口子（否则窄栏里 80 字的行也会长到 3–4 行）')

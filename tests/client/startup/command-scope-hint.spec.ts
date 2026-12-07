@@ -11,6 +11,7 @@ import { act, createElement, useSyncExternalStore } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { CommandScopeHint, registerCommandScopeHint } from '../../../packages/company-pack/src/client/startup/CommandScopeHint.tsx'
+import commandScopeHintCss from '../../../packages/company-pack/src/client/startup/CommandScopeHint.module.css'
 import { isEmbeddedWorkshopSession, registerEmbeddedWorkshopSession, subscribeEmbeddedWorkshopSessions } from '../../../packages/company-pack/src/client/contract/workshop-sessions.ts'
 import { en, zh } from '../../../packages/company-pack/src/client/locales.ts'
 import { createCompanySlotRuntime } from '../../support/company-slot-runtime.ts'
@@ -186,7 +187,7 @@ describe('registerCommandScopeHint：挂到 composer 槽（SlotTestRuntime + HMR
       // 用户在空白页真的键入 `/` 开头时才浮现提醒（BUG-290 + BUG-441 status role）
       await setDraftAndRerender('/req check')
       expect(view.container.textContent).toContain(zh['command.scopeHint'])
-      expect(view.container.querySelector('.wk-command-scope-hint')?.getAttribute('role')).toBe('status')
+      expect(view.container.querySelector(`.${commandScopeHintCss['wk-command-scope-hint']}`)?.getAttribute('role')).toBe('status')
 
       // 活体切语 zh → en（locale: COMPANY_NS 响应式 t，不依赖静态 inject）
       await act(async () => { await harness.setLocale('en') })

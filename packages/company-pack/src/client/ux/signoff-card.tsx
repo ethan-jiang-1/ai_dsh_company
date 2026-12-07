@@ -20,6 +20,9 @@ import { cardStateOf, parseArgsObject, resultTextOf, textOf, type CardState } fr
 import type { COMPANY_NS, CompanyKey, CompanyT } from '../locales.ts'
 import { roleText } from '../roles.ts'
 import { ROLE_MARK } from '../contract/RoleBadge.tsx'
+import { cx } from '../contract/cx.ts'
+import s from './signoff-card.module.css'
+import uxSharedCss from './ux-shared.module.css'
 
 export const SIGNOFF_TOOL_KEY = 'request_signoff' as const
 
@@ -151,9 +154,9 @@ export function SignoffToolView({ block, t }: ToolCallViewProps & { readonly t: 
   const fallbackTag = STATE_FALLBACK_TAG[state]
 
   return (
-    <div className="wk-signoff-tool" data-company-signoff-tool="" data-state={state}>
-      <div className="wk-signoff-head">
-        <span className="wk-signoff-title">{t('signoff.title')}</span>
+    <div className={cx(uxSharedCss['wk-signoff-tool'])} data-company-signoff-tool="" data-state={state}>
+      <div className={cx(uxSharedCss['wk-signoff-head'])}>
+        <span className={cx(uxSharedCss['wk-signoff-title'])}>{t('signoff.title')}</span>
         {decisionMeta !== undefined ? (
           <Tag tone={decisionMeta.tone}>{t(decisionMeta.key)}</Tag>
         ) : (
@@ -161,50 +164,50 @@ export function SignoffToolView({ block, t }: ToolCallViewProps & { readonly t: 
         )}
       </div>
       {line !== '' ? (
-        <div className="wk-signoff-row">
-          <span className="wk-signoff-label">{t('signoff.lineLabel')}</span>
-          <span className="wk-signoff-value">{line}</span>
+        <div className={cx(uxSharedCss['wk-signoff-row'])}>
+          <span className={cx(s['wk-signoff-label'])}>{t('signoff.lineLabel')}</span>
+          <span className={cx(uxSharedCss['wk-signoff-value'])}>{line}</span>
         </div>
       ) : null}
       {summary !== '' ? (
-        <div className="wk-signoff-row">
-          <span className="wk-signoff-label">{t('signoff.summaryLabel')}</span>
-          <span className="wk-signoff-value">{summary}</span>
+        <div className={cx(uxSharedCss['wk-signoff-row'])}>
+          <span className={cx(s['wk-signoff-label'])}>{t('signoff.summaryLabel')}</span>
+          <span className={cx(uxSharedCss['wk-signoff-value'])}>{summary}</span>
         </div>
       ) : null}
       {metric !== null ? (
-        <div className="wk-signoff-ruler" data-signoff-metric="">
-          <span className="wk-signoff-ruler-label">{metric.label}</span>
-          <span className="wk-signoff-ruler-actual">{metric.actual}</span>
+        <div className={cx(uxSharedCss['wk-signoff-ruler'])} data-signoff-metric="">
+          <span className={cx(uxSharedCss['wk-signoff-ruler-label'])}>{metric.label}</span>
+          <span className={cx(uxSharedCss['wk-signoff-ruler-actual'])}>{metric.actual}</span>
           <Tag tone="warning">{t('signoff.metricThreshold', { threshold: metric.threshold })}</Tag>
         </div>
       ) : null}
       {stances.length > 0 ? (
-        <div className="wk-decision-stances" data-signoff-stances="">
+        <div className={cx(uxSharedCss['wk-decision-stances'])} data-signoff-stances="">
           {stances.map((item, idx) => {
             const roleId = resolveStanceRoleId(item.role)
             return (
-              <div key={`${item.role}:${String(idx)}`} className="wk-decision-stance-card">
-                <div className="wk-decision-stance-head">
-                  <span className="wk-decision-stance-role">
-                    <span className="wk-role-chip-mini" data-role={roleId ?? 'neutral'} aria-hidden="true">
+              <div key={`${item.role}:${String(idx)}`} className={cx(uxSharedCss['wk-decision-stance-card'])}>
+                <div className={cx(uxSharedCss['wk-decision-stance-head'])}>
+                  <span className={cx(uxSharedCss['wk-decision-stance-role'])}>
+                    <span className={cx(uxSharedCss['wk-role-chip-mini'])} data-role={roleId ?? 'neutral'} aria-hidden="true">
                       {roleId !== null ? ROLE_MARK[roleId] : item.role.slice(0, 2).toUpperCase()}
                     </span>
                     <span>{roleId !== null ? roleText(roleId, 'label', t) : item.role}</span>
                   </span>
                   <Tag tone={stanceToneFor(item.verdict)}>{stanceDisplayVerdict(item.verdict, t)}</Tag>
                 </div>
-                <p className="wk-decision-stance-summary">{item.summary}</p>
+                <p className={cx(uxSharedCss['wk-decision-stance-summary'])}>{item.summary}</p>
               </div>
             )
           })}
         </div>
       ) : null}
       {detail !== '' ? (
-        <div className="wk-signoff-detail">{detail}</div>
+        <div className={cx(uxSharedCss['wk-signoff-detail'])}>{detail}</div>
       ) : null}
       {parsedResult !== null && parsedResult.note !== '' ? (
-        <div className="wk-signoff-note">{parsedResult.note}</div>
+        <div className={cx(uxSharedCss['wk-signoff-note'])}>{parsedResult.note}</div>
       ) : null}
     </div>
   )
@@ -334,17 +337,17 @@ function SignoffComposerCardBody({ matched, resolveReason, prefillAfterReject, t
     return (
       <div
         ref={cardRef}
-        className="wk-signoff-composer wk-signoff-composer-minimized"
+        className={cx(uxSharedCss['wk-signoff-composer'], uxSharedCss['wk-signoff-composer-minimized'])}
         role="group"
         aria-label={t('signoff.title')}
         data-company-signoff-composer=""
         data-signoff-minimized="true"
         data-approval-key={matched.key ?? ''}
       >
-        <div className="wk-decision-mini-main">
+        <div className={cx(uxSharedCss['wk-decision-mini-main'])}>
           <Tag tone="warning">{t('signoff.pendingTag')}</Tag>
-          <span className="wk-signoff-title">{parsed.line !== '' ? parsed.line : t('signoff.title')}</span>
-          {parsed.summary !== '' ? <span className="wk-decision-mini-draft">{parsed.summary}</span> : null}
+          <span className={cx(uxSharedCss['wk-signoff-title'])}>{parsed.line !== '' ? parsed.line : t('signoff.title')}</span>
+          {parsed.summary !== '' ? <span className={cx(uxSharedCss['wk-decision-mini-draft'])}>{parsed.summary}</span> : null}
         </div>
         <Button
           size="sm"
@@ -362,7 +365,7 @@ function SignoffComposerCardBody({ matched, resolveReason, prefillAfterReject, t
   return (
     <div
       ref={cardRef}
-      className="wk-signoff-composer"
+      className={cx(uxSharedCss['wk-signoff-composer'])}
       role="group"
       aria-label={t('signoff.title')}
       tabIndex={0}
@@ -375,9 +378,9 @@ function SignoffComposerCardBody({ matched, resolveReason, prefillAfterReject, t
       data-approval-key={matched.key ?? ''}
       aria-busy={busy ? 'true' : 'false'}
     >
-      <div className="wk-signoff-head">
-        <div className="wk-decision-head-left">
-          <span className="wk-signoff-title">{t('signoff.title')}</span>
+      <div className={cx(uxSharedCss['wk-signoff-head'])}>
+        <div className={cx(uxSharedCss['wk-decision-head-left'])}>
+          <span className={cx(uxSharedCss['wk-signoff-title'])}>{t('signoff.title')}</span>
           <Tag tone="warning">{t('signoff.pendingTag')}</Tag>
         </div>
         <Button
@@ -390,62 +393,62 @@ function SignoffComposerCardBody({ matched, resolveReason, prefillAfterReject, t
           {t('signoff.minimize')}
         </Button>
       </div>
-      <div className="wk-signoff-body">
+      <div className={cx(uxSharedCss['wk-signoff-body'])}>
         {parsed.line !== '' ? (
-          <div className="wk-signoff-row">
-            <span className="wk-signoff-label">{t('signoff.lineLabel')}</span>
-            <span className="wk-signoff-value">{parsed.line}</span>
+          <div className={cx(uxSharedCss['wk-signoff-row'])}>
+            <span className={cx(s['wk-signoff-label'])}>{t('signoff.lineLabel')}</span>
+            <span className={cx(uxSharedCss['wk-signoff-value'])}>{parsed.line}</span>
           </div>
         ) : null}
         {parsed.summary !== '' ? (
-          <div className="wk-signoff-row">
-            <span className="wk-signoff-label">{t('signoff.summaryLabel')}</span>
-            <span className="wk-signoff-value">{parsed.summary}</span>
+          <div className={cx(uxSharedCss['wk-signoff-row'])}>
+            <span className={cx(s['wk-signoff-label'])}>{t('signoff.summaryLabel')}</span>
+            <span className={cx(uxSharedCss['wk-signoff-value'])}>{parsed.summary}</span>
           </div>
         ) : null}
         {parsed.metric !== undefined ? (
-          <div className="wk-signoff-ruler" data-signoff-metric="">
-            <span className="wk-signoff-ruler-label">{parsed.metric.label}</span>
-            <span className="wk-signoff-ruler-actual">{parsed.metric.actual}</span>
+          <div className={cx(uxSharedCss['wk-signoff-ruler'])} data-signoff-metric="">
+            <span className={cx(uxSharedCss['wk-signoff-ruler-label'])}>{parsed.metric.label}</span>
+            <span className={cx(uxSharedCss['wk-signoff-ruler-actual'])}>{parsed.metric.actual}</span>
             <Tag tone="warning">{t('signoff.metricThreshold', { threshold: parsed.metric.threshold })}</Tag>
           </div>
         ) : null}
         {parsed.stances !== undefined && parsed.stances.length > 0 ? (
-          <div className="wk-decision-stances" data-signoff-stances="">
+          <div className={cx(uxSharedCss['wk-decision-stances'])} data-signoff-stances="">
             {parsed.stances.map((item, idx) => {
               const roleId = resolveStanceRoleId(item.role)
               return (
-                <div key={`${item.role}:${String(idx)}`} className="wk-decision-stance-card">
-                  <div className="wk-decision-stance-head">
-                    <span className="wk-decision-stance-role">
-                      <span className="wk-role-chip-mini" data-role={roleId ?? 'neutral'} aria-hidden="true">
+                <div key={`${item.role}:${String(idx)}`} className={cx(uxSharedCss['wk-decision-stance-card'])}>
+                  <div className={cx(uxSharedCss['wk-decision-stance-head'])}>
+                    <span className={cx(uxSharedCss['wk-decision-stance-role'])}>
+                      <span className={cx(uxSharedCss['wk-role-chip-mini'])} data-role={roleId ?? 'neutral'} aria-hidden="true">
                         {roleId !== null ? ROLE_MARK[roleId] : item.role.slice(0, 2).toUpperCase()}
                       </span>
                       <span>{roleId !== null ? roleText(roleId, 'label', t) : item.role}</span>
                     </span>
                     <Tag tone={stanceToneFor(item.verdict)}>{stanceDisplayVerdict(item.verdict, t)}</Tag>
                   </div>
-                  <p className="wk-decision-stance-summary">{item.summary}</p>
+                  <p className={cx(uxSharedCss['wk-decision-stance-summary'])}>{item.summary}</p>
                 </div>
               )
             })}
           </div>
         ) : null}
         {parsed.detail !== '' ? (
-          <details className="wk-signoff-details" data-signoff-detail-toggle="">
-            <summary className="wk-signoff-details-toggle">{t('signoff.detailToggle')}</summary>
-            <div className="wk-signoff-row">
-              <span className="wk-signoff-label">{t('signoff.detailLabel')}</span>
-              <span className="wk-signoff-value">{parsed.detail}</span>
+          <details className={cx(uxSharedCss['wk-signoff-details'])} data-signoff-detail-toggle="">
+            <summary className={cx(s['wk-signoff-details-toggle'])}>{t('signoff.detailToggle')}</summary>
+            <div className={cx(uxSharedCss['wk-signoff-row'])}>
+              <span className={cx(s['wk-signoff-label'])}>{t('signoff.detailLabel')}</span>
+              <span className={cx(uxSharedCss['wk-signoff-value'])}>{parsed.detail}</span>
             </div>
           </details>
         ) : null}
-        <p className="wk-signoff-hint">{answerable ? t('signoff.hint') : t('signoff.readonlyHint')}</p>
+        <p className={cx(uxSharedCss['wk-signoff-hint'])}>{answerable ? t('signoff.hint') : t('signoff.readonlyHint')}</p>
         {errorMessage !== null ? (
-          <p className="wk-signoff-error" role="alert">{t('signoff.errorRetry', { message: errorMessage })}</p>
+          <p className={cx(uxSharedCss['wk-signoff-error'])} role="alert">{t('signoff.errorRetry', { message: errorMessage })}</p>
         ) : null}
       </div>
-      <div className="wk-signoff-actions">
+      <div className={cx(uxSharedCss['wk-signoff-actions'])}>
         <Button size="sm" variant="outline" disabled={busy || !answerable} onClick={() => { void submitDecision('rejected') }}>
           {submitting === 'rejected' ? t('signoff.submitting') : rejectLabel}
         </Button>

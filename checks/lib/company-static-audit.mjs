@@ -662,10 +662,7 @@ function checkCjkInFile(sf, relFile, violations, libCounts) {
       (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node) || ts.isTemplateHead(node) || ts.isTemplateMiddle(node) || ts.isTemplateTail(node)) &&
       !isInTypeContext(node)
     ) {
-      const rawText = node.text
-      const text = relFile === 'packages/company-pack/src/client/ui/styles.ts'
-        ? rawText.replace(/\/\*[\s\S]*?\*\//g, '')
-        : rawText
+      const text = node.text
       if (
         isClient &&
         !isClientDict &&

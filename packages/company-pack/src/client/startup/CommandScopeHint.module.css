@@ -1,0 +1,20 @@
+/* 培养：人·成长 */
+/* 2026-09-27 配色微调（用户走查：四蓝一片分不清）：蓝系 4→3 且拉开明度
+   （正 blue-600 / 淡紫 deepseek-400 / 藏青 blue-800），台账移出蓝系换 amber-600。
+   口诀更新：琥珀喊你和记账（三档橙），三蓝干活分深浅，绿色是人。
+   ⚠ 深底注意：blue-800 rgb(30,64,175) 饱和蓝暗底可见；deepseek-800 以下禁用（暗底隐身）。 */
+/* guide 条目旧声明已整合到 L960+ 卡片规则；此处补充命令范围提示样式（BUG-398 / BUG-441 窄视口防溢）。 */
+.wk-command-scope-hint {
+  display: inline-block;
+  max-width: 100%;
+  min-width: 0;
+  flex: 0 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 0 4px;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 11px;
+  line-height: 28px;
+  white-space: nowrap;
+}
