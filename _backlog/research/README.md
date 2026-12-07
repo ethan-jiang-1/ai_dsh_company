@@ -60,7 +60,7 @@ opened: YYYY-MM-DD
 
 | 研究题 | 状态 | 开题日 | 一句话说明 |
 |---|---|---|---|
-| （当前无活跃研究题） | — | — | — |
+| [typescript-alignment-with-vendor-dsh](typescript-alignment-with-vendor-dsh/README.md) | 已定性 | 2026-12-07 | 全仓 TypeScript、类型感知 Lint、Client 结构防膨胀与脚本体系对齐 `vendor/dsh` 实盘审计与三卡重构路线 |
 
 （2026-12-07 dsh-022-testing-harvest-round2 随 DSH 0.2.2 二轮测试、探针、诊断与防逃逸底座深化卡结项整目录迁入[研究归档](../_archive/research/README.md)。）
 
