@@ -69,7 +69,8 @@
 - **验证与文档规范**：[testing.md](./testing.md) · [tests/README](../tests/README.md) · [docs/AGENTS.md](./AGENTS.md) · [docs/README.md](./README.md)。
 - **设计理由（为什么）**：[architecture](../notes/implemented/architecture/2026-11-10-architecture-rationale.md) ·
   [roles-isolation](../notes/implemented/architecture/2026-11-10-roles-isolation-rationale.md) · [ui-demo](../notes/implemented/architecture/2026-11-10-ui-demo-rationale.md) · [role-content](../notes/implemented/architecture/2026-11-10-role-content-rationale.md) ·
-  [v3 入口](../notes/implemented/architecture/2026-11-01-plugin-as-product-v3-native-entry.md) · [内部英文正本](../notes/implemented/architecture/2026-11-12-internal-english-canonical.md)。
+  [v3 入口](../notes/implemented/architecture/2026-11-01-plugin-as-product-v3-native-entry.md) · [内部英文正本](../notes/implemented/architecture/2026-11-12-internal-english-canonical.md) ·
+  [Client CSS Modules 与域分层](../notes/implemented/architecture/2026-12-08-ts-align-phase2-client-css-modules-and-domain-graph.md)。
 
 ## 5. 升级触发
 

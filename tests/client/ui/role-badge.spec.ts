@@ -5,7 +5,7 @@ import { writeFileSync } from 'node:fs'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { readAllClientCss } from '../../support/client-css-sources.ts'
+import { readClientCssFile, readClientGlobalCss } from '../../support/client-css-sources.ts'
 import { ROLE_MARK, ROLE_SHORT, RoleBadge, readPresetOf, sessionTitleOf } from '../../../packages/company-pack/src/client/contract/RoleBadge.tsx'
 import { deriveCompanySessionStage, readCompanyPulse } from '../../../packages/company-pack/src/client/contract/workspace-text.ts'
 import { en, zh, type CompanyT } from '../../../packages/company-pack/src/client/locales.ts'
@@ -109,10 +109,10 @@ describe('RoleBadge（静态渲染形状与六角色对照夹具）', () => {
       expect(rendered[idx], `${role} 的标记没渲出来`).toContain(`data-wk-role="${role}"`)
       expect(rendered[idx]).toContain(`>${ROLE_MARK[role]}</span>`)
     }
-    const stylesSrc = readAllClientCss()
-    const start = stylesSrc.indexOf('const CSS = `') + 'const CSS = `'.length
-    const css = stylesSrc.slice(start, stylesSrc.indexOf('`', start))
-    expect(css).toContain('width: 12px')
+    const roleBadgeCss = readClientCssFile('contract/RoleBadge.module.css')
+    expect(roleBadgeCss).toContain('.wk-role-badge {')
+    expect(roleBadgeCss).toContain('width: 12px')
+    expect(roleBadgeCss).toContain('height: 12px')
     expect(readCompanyPulse({ delegationCount: 1 })).toEqual({ delegationCount: 1 })
     expect(readCompanyPulse({ activeDelegations: 1 })).toEqual({ activeDelegations: 1 })
     expect(readCompanyPulse({ pendingSignoffs: 1 })).toEqual({ pendingSignoffs: 1 })
@@ -126,7 +126,7 @@ describe('RoleBadge（静态渲染形状与六角色对照夹具）', () => {
 
     const emit = (process.env as Record<string, string | undefined>).SIDEBAR_ROLE_MARK_EMIT
     if (emit !== undefined && emit !== '') {
-      writeFileSync(emit, JSON.stringify({ css, html: [...rendered, initiativeHtml, deliveredHtml].join('\n'), roles }, null, 2), 'utf8')
+      writeFileSync(emit, JSON.stringify({ css: `${readClientGlobalCss()}\n${roleBadgeCss}`, html: [...rendered, initiativeHtml, deliveredHtml].join('\n'), roles }, null, 2), 'utf8')
     }
   })
 

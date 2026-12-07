@@ -723,22 +723,24 @@ describe('Deliverables 目录解析、筛选、地址与契约（含 BUG-298 / B
     expect(host.textContent).toContain('live-b2')
     expect(host.textContent).toContain('arch-b')
 
-    const searchInput = host.querySelector('.wk-catalog-search') as HTMLInputElement | null
-    if (searchInput !== null) {
-      const catSearch = parseCatalog(JSON.stringify({
-        schema: 1,
-        generatedAt: 'unformatted-date',
-        entries: [
-          { slug: 'plain', dir: '2026-12-04-req-9', kickoff: '2026-12-04', type: '', result: 'completed', root: RUN_BUNDLE_PATHS.deliverables, path: `${RUN_BUNDLE_PATHS.deliverables}/2026-12-04-req-9/final.md`, summary: '', ledgered: false, presented: false, metaProblem: null },
-        ],
-      }))!
-      await act(async () => { mounted?.render(createElement(DeliverablesView, { catalog: catSearch, sessionId: asSessionId('sC'), openFinal: () => {}, t: tZh })) })
-      const proto = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')
-      await act(async () => {
-        proto?.set?.call(searchInput, 'REQ-9')
-        searchInput.dispatchEvent(new Event('input', { bubbles: true }))
-      })
-      expect(host.textContent).toContain('plain')
-    }
+    const searchInput = host.querySelector<HTMLInputElement>('[data-deliverables-search]')
+    expect(searchInput).not.toBeNull()
+    if (searchInput === null) throw new Error('missing [data-deliverables-search]')
+    const catSearch = parseCatalog(JSON.stringify({
+      schema: 1,
+      generatedAt: 'unformatted-date',
+      entries: [
+        { slug: 'plain', dir: '2026-12-04-req-9', kickoff: '2026-12-04', type: '', result: 'completed', root: RUN_BUNDLE_PATHS.deliverables, path: `${RUN_BUNDLE_PATHS.deliverables}/2026-12-04-req-9/final.md`, summary: '', ledgered: false, presented: false, metaProblem: null },
+      ],
+    }))
+    expect(catSearch).not.toBeNull()
+    if (catSearch === null) throw new Error('catSearch parse failed')
+    await act(async () => { mounted?.render(createElement(DeliverablesView, { catalog: catSearch, sessionId: asSessionId('sC'), openFinal: () => {}, t: tZh })) })
+    const proto = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')
+    await act(async () => {
+      proto?.set?.call(searchInput, 'REQ-9')
+      searchInput.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    expect(host.textContent).toContain('plain')
   })
 })

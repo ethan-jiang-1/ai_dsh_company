@@ -9,6 +9,7 @@
 import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import cultivationViewCss from '../../../packages/company-pack/src/client/cultivation/CultivationView.module.css'
 import { BOARD_MIN, CHAT_MIN, createCultivationView, SPLIT_GAP, splitLayout } from '../../../packages/company-pack/src/client/cultivation/CultivationView.tsx'
 import { zh, type CompanyT } from '../../../packages/company-pack/src/client/locales.ts'
 import type { CultivationFiles } from '../../../packages/company-pack/src/client/contract/cultivation-data.ts'
@@ -127,13 +128,21 @@ describe('CultivationView（Wave S3 去 Hack 化）', () => {
       })
       expect(split.style.getPropertyValue('--wk-cult-chat-height')).toBe('260px')
 
+      const draggingClass = cultivationViewCss.dragging
+      expect(draggingClass).toBeTruthy()
+      if (draggingClass === undefined) throw new Error('missing CultivationView.module.css .dragging')
       await act(async () => {
         handle.dispatchEvent(new PointerEvent('pointerdown', { button: 0, clientY: 300, bubbles: true }))
         document.dispatchEvent(new PointerEvent('pointermove', { clientY: 260, bubbles: true }))
+      })
+      expect(split.style.getPropertyValue('--wk-cult-chat-height')).toBe('300px')
+      expect(split.classList.contains(draggingClass)).toBe(true)
+
+      await act(async () => {
         window.dispatchEvent(new Event('blur'))
       })
       expect(split.style.getPropertyValue('--wk-cult-chat-height')).toBe('300px')
-      expect(split.classList.contains('dragging')).toBe(false)
+      expect(split.classList.contains(draggingClass)).toBe(false)
     } finally {
       if (originalClientWidth !== undefined) {
         Object.defineProperty(HTMLElement.prototype, 'clientWidth', originalClientWidth)

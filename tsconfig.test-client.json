@@ -50,6 +50,9 @@
       "@deepseek-ai/dsh-remote-mock": [
         "./vendor/dsh/packages/test-support/remote-mock/lib/types/index.d.ts"
       ],
+      "@deepseek-ai/cordis-plugin-loader": [
+        "./vendor/dsh/vendor/loader/lib/types/index.d.ts"
+      ],
       "@deepseek-ai/dsh-client-test-runtime/assembly/bundle-roster": [
         "./vendor/dsh/packages/test-support/client-runtime/lib/types/assembly/bundle-roster.d.ts"
       ],

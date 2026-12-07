@@ -39,6 +39,11 @@ export function readClientGlobalCss(): string {
   return readFileSync(join(CLIENT_ROOT, 'ui/global.css'), 'utf8')
 }
 
+/** 读取 `src/client/` 下指定相对路径的单份 `.css` 文件源码。 */
+export function readClientCssFile(relPath: string): string {
+  return readFileSync(join(CLIENT_ROOT, relPath), 'utf8')
+}
+
 /** 拼接读取 `src/client/` 全部 `.css` 源码（`global.css` + 全部 `*.module.css`）。 */
 export function readAllClientCss(): string {
   return listClientCssFiles().map(file => readFileSync(file, 'utf8')).join('\n')

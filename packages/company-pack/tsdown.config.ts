@@ -28,13 +28,28 @@ const shared = {
 } as const
 
 const PACKAGE_ID = 'dsh-company-pack'
-const SOURCE_ROOT = fileURLToPath(new URL('src', import.meta.url))
+const SOURCE_ROOT = resolvePath(
+  import.meta.url.startsWith('file:')
+    ? dirname(fileURLToPath(import.meta.url))
+    : resolvePath('packages/company-pack'),
+  'src',
+)
 const TYPES_MARKER = `${sep}lib${sep}types${sep}`
 const CSS_VIRTUAL_PREFIX = '\0dsh-css:'
 const GLOBAL_CSS_VIRTUAL_PREFIX = '\0dsh-global-css:'
 const INLINE_CSS_VIRTUAL_PREFIX = '\0dsh-inline-css:'
 const CSS_VIRTUAL_SUFFIX = '.mjs'
 const INLINE_CSS_QUERY = '?inline'
+
+/** 客户端 `tsdown` 构建的 CSS 内联插件契约（供配置与样式生命周期单测共用）。 */
+export interface ClientCssPlugin {
+  readonly name: string
+  resolveId(source: string, importer: string | undefined): string | null
+  load(this: { addWatchFile(id: string): void }, virtualId: string): Promise<string | null>
+}
+
+/** 客户端 `tsdown` 产物是否输出 sourcemap（守 BUG-220 契约，恒为 `false`）。 */
+export const CLIENT_BUILD_SOURCEMAP = shared.sourcemap
 
 function sourceAssetPath(source: string, importer: string): string {
   if (!source.startsWith('.') && !isAbsolute(source)) return createRequire(importer).resolve(source)
@@ -68,6 +83,68 @@ function styleInjectionModule(
   return source.join('\n')
 }
 
+/** 客户端构建内联 CSS 与 CSS Modules 的插件集（确保 `data-plugin` 注入与类映射单一来源可测）。 */
+export const clientCssPlugins: readonly ClientCssPlugin[] = [
+  {
+    name: 'dsh-css-modules-inline',
+    resolveId(source: string, importer: string | undefined) {
+      if (!source.endsWith('.module.css')) return null
+      const abs = importer !== undefined ? sourceAssetPath(source, importer) : source
+      return CSS_VIRTUAL_PREFIX + abs + CSS_VIRTUAL_SUFFIX
+    },
+    async load(virtualId: string) {
+      if (!virtualId.startsWith(CSS_VIRTUAL_PREFIX)) return null
+      const fileId = virtualId.slice(CSS_VIRTUAL_PREFIX.length, -CSS_VIRTUAL_SUFFIX.length)
+      this.addWatchFile(fileId)
+      const raw = await readFile(fileId)
+      const { code, exports: cssExports } = transform({
+        filename: fileId,
+        code: raw,
+        cssModules: { pattern: '[hash]_[local]' },
+        minify: true,
+      })
+      const classMap: Record<string, string> = {}
+      const exportEntries = Object.entries(cssExports ?? {})
+        .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
+      for (const [local, exp] of exportEntries) classMap[local] = exp.name
+      return styleInjectionModule(fileId, code.toString(), classMap)
+    },
+  },
+  {
+    name: 'dsh-css-text-inline',
+    resolveId(source: string, importer: string | undefined) {
+      if (!source.endsWith(`.css${INLINE_CSS_QUERY}`)) return null
+      const stylesheet = source.slice(0, -INLINE_CSS_QUERY.length)
+      const abs = importer !== undefined ? sourceAssetPath(stylesheet, importer) : stylesheet
+      return INLINE_CSS_VIRTUAL_PREFIX + abs + CSS_VIRTUAL_SUFFIX
+    },
+    async load(virtualId: string) {
+      if (!virtualId.startsWith(INLINE_CSS_VIRTUAL_PREFIX)) return null
+      const fileId = virtualId.slice(INLINE_CSS_VIRTUAL_PREFIX.length, -CSS_VIRTUAL_SUFFIX.length)
+      this.addWatchFile(fileId)
+      const raw = await readFile(fileId)
+      const { code } = transform({ filename: fileId, code: raw, minify: true })
+      return `export default ${JSON.stringify(code.toString())};`
+    },
+  },
+  {
+    name: 'dsh-css-global-inline',
+    resolveId(source: string, importer: string | undefined) {
+      if (!source.endsWith('.css') || source.endsWith('.module.css')) return null
+      const abs = importer !== undefined ? sourceAssetPath(source, importer) : source
+      return GLOBAL_CSS_VIRTUAL_PREFIX + abs + CSS_VIRTUAL_SUFFIX
+    },
+    async load(virtualId: string) {
+      if (!virtualId.startsWith(GLOBAL_CSS_VIRTUAL_PREFIX)) return null
+      const fileId = virtualId.slice(GLOBAL_CSS_VIRTUAL_PREFIX.length, -CSS_VIRTUAL_SUFFIX.length)
+      this.addWatchFile(fileId)
+      const raw = await readFile(fileId)
+      const { code } = transform({ filename: fileId, code: raw, minify: true })
+      return styleInjectionModule(fileId, code.toString())
+    },
+  },
+]
+
 export default defineConfig([
   {
     ...shared,
@@ -89,66 +166,7 @@ export default defineConfig([
     // 动态行）。其余（如 zod）必须内联——留成 require 会在浏览器里抛错（tsdown 默认会把
     // package.json 的 dependencies 当 external，所以要显式拉回来）。
     external: ['react', 'react/jsx-runtime', /^@deepseek-ai\/dsh-client-/, /^@deepseek-ai\/dsh-api-/],
-    plugins: [
-      {
-        name: 'dsh-css-modules-inline',
-        resolveId(source: string, importer: string | undefined) {
-          if (!source.endsWith('.module.css')) return null
-          const abs = importer !== undefined ? sourceAssetPath(source, importer) : source
-          return CSS_VIRTUAL_PREFIX + abs + CSS_VIRTUAL_SUFFIX
-        },
-        async load(virtualId: string) {
-          if (!virtualId.startsWith(CSS_VIRTUAL_PREFIX)) return null
-          const fileId = virtualId.slice(CSS_VIRTUAL_PREFIX.length, -CSS_VIRTUAL_SUFFIX.length)
-          this.addWatchFile(fileId)
-          const raw = await readFile(fileId)
-          const { code, exports: cssExports } = transform({
-            filename: fileId,
-            code: raw,
-            cssModules: { pattern: '[hash]_[local]' },
-            minify: true,
-          })
-          const classMap: Record<string, string> = {}
-          const exportEntries = Object.entries(cssExports ?? {})
-            .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
-          for (const [local, exp] of exportEntries) classMap[local] = exp.name
-          return styleInjectionModule(fileId, code.toString(), classMap)
-        },
-      },
-      {
-        name: 'dsh-css-text-inline',
-        resolveId(source: string, importer: string | undefined) {
-          if (!source.endsWith(`.css${INLINE_CSS_QUERY}`)) return null
-          const stylesheet = source.slice(0, -INLINE_CSS_QUERY.length)
-          const abs = importer !== undefined ? sourceAssetPath(stylesheet, importer) : stylesheet
-          return INLINE_CSS_VIRTUAL_PREFIX + abs + CSS_VIRTUAL_SUFFIX
-        },
-        async load(virtualId: string) {
-          if (!virtualId.startsWith(INLINE_CSS_VIRTUAL_PREFIX)) return null
-          const fileId = virtualId.slice(INLINE_CSS_VIRTUAL_PREFIX.length, -CSS_VIRTUAL_SUFFIX.length)
-          this.addWatchFile(fileId)
-          const raw = await readFile(fileId)
-          const { code } = transform({ filename: fileId, code: raw, minify: true })
-          return `export default ${JSON.stringify(code.toString())};`
-        },
-      },
-      {
-        name: 'dsh-css-global-inline',
-        resolveId(source: string, importer: string | undefined) {
-          if (!source.endsWith('.css') || source.endsWith('.module.css')) return null
-          const abs = importer !== undefined ? sourceAssetPath(source, importer) : source
-          return GLOBAL_CSS_VIRTUAL_PREFIX + abs + CSS_VIRTUAL_SUFFIX
-        },
-        async load(virtualId: string) {
-          if (!virtualId.startsWith(GLOBAL_CSS_VIRTUAL_PREFIX)) return null
-          const fileId = virtualId.slice(GLOBAL_CSS_VIRTUAL_PREFIX.length, -CSS_VIRTUAL_SUFFIX.length)
-          this.addWatchFile(fileId)
-          const raw = await readFile(fileId)
-          const { code } = transform({ filename: fileId, code: raw, minify: true })
-          return styleInjectionModule(fileId, code.toString())
-        },
-      },
-    ],
+    plugins: [...clientCssPlugins],
     outputOptions: {
       entryFileNames: 'client.js',
       banner: `window.__ModuleLoader__.load({ id: ${JSON.stringify(PACKAGE_ID)}, factory: (require) => {`,

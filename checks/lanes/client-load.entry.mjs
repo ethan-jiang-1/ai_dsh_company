@@ -107,6 +107,14 @@ try {
       fail('品牌槽在场', `${String(BRAND)} 未渲染——app 未完成渲染，或本包 client 入口未成功 apply（fiber PENDING？）`)
     }
 
+    const globalStyleCount = await page.locator('style[data-plugin="dsh-company-pack"][data-company-pack="styles"]').count()
+    const moduleStyleCount = await page.locator('style[data-plugin="dsh-company-pack"][data-plugin-css$=".module.css"]').count()
+    if (globalStyleCount !== 1 || moduleStyleCount < 1) {
+      fail('CSS 样式注入归属完整（data-plugin="dsh-company-pack"）', `global=${String(globalStyleCount)} module=${String(moduleStyleCount)}`)
+    } else {
+      console.log(`  PASS CSS 样式注入归属完整（data-plugin="dsh-company-pack"：global=${String(globalStyleCount)} / module=${String(moduleStyleCount)}）`)
+    }
+
     try {
       const cookie = await companyCookie({ fetch, base, token, onEmptyCookie: 'throw' })
       const rpc = companyRpc({ fetch, base, cookie, prefix: 'client-load-', dumpBodyOnError: true })

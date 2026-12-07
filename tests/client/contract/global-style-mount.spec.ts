@@ -20,21 +20,23 @@ describe('installGlobalStyles（global.css 生命周期与 HMR 归属标记）',
     const disposeA = installGlobalStyles(':root { --a: 1; }')
     const disposeB = installGlobalStyles(':root { --b: 2; }')
 
-    const tags = [...document.head.querySelectorAll<HTMLStyleElement>(`style[data-plugin="${COMPANY_PLUGIN_ID}"]`)]
+    expect(COMPANY_PLUGIN_ID).toBe('dsh-company-pack')
+    expect(COMPANY_GLOBAL_STYLE_ID).toBe('dsh-company-pack/client/ui/global.css')
+    const tags = [...document.head.querySelectorAll<HTMLStyleElement>('style[data-plugin="dsh-company-pack"]')]
     expect(tags).toHaveLength(2)
     for (const tag of tags) {
-      expect(tag.dataset.pluginCss).toBe(COMPANY_GLOBAL_STYLE_ID)
+      expect(tag.dataset.pluginCss).toBe('dsh-company-pack/client/ui/global.css')
       expect(tag.dataset.companyPack).toBe('styles')
     }
     expect(tags[0]?.textContent).toBe(':root { --a: 1; }')
     expect(tags[1]?.textContent).toBe(':root { --b: 2; }')
 
     disposeA()
-    expect(document.head.querySelectorAll(`style[data-plugin="${COMPANY_PLUGIN_ID}"]`)).toHaveLength(1)
+    expect(document.head.querySelectorAll('style[data-plugin="dsh-company-pack"]')).toHaveLength(1)
     expect(document.head.querySelector('style[data-company-pack="styles"]')?.textContent).toBe(':root { --b: 2; }')
 
     disposeB()
-    expect(document.head.querySelectorAll(`style[data-plugin="${COMPANY_PLUGIN_ID}"]`)).toHaveLength(0)
+    expect(document.head.querySelectorAll('style[data-plugin="dsh-company-pack"]')).toHaveLength(0)
   })
 
   it('无 document（SSR/Node）时返回可安全调用的空 disposer', () => {

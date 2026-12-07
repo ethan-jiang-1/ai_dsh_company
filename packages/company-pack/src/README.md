@@ -20,29 +20,24 @@
   `tests/lib/` 与这九组同名对应，镜像由 [mirror.spec.ts](../../../tests/repo/structure/mirror.spec.ts) 的断言守；
   已知依赖链 = `dag → board → presence`、`presence → presence-status`（`presence` 是 facade），跨组依赖以各文件 import 为准；
   另有大量模块经 `tests/host/`、`tests/client/` 的立面覆盖。
-  （`client/cultivation/` 下另有 `cultivation-actions`＝人侧动作面纯模块：命令线构造 + host 结果折算 + 文案表；
-  `CultivationCompose.tsx`＝创作面表单——2026-10-17 培养 GUI 卡）
-- `client/` —— **client 注册入口与浏览器面**，顶层只留 `index.ts`（`dsh.client` 注入面及组合）、`locales.ts`（typed `company` 字典）与 `roles.ts`（角色表达层取用缝），其余按关切分目录
-  （2026-11-03 第六轮；**清单 = `client/` 目录本身**，每组 = 一个目录，读目录名即知职责）：
-  - `wiring/` —— 组合与接线：`context-wiring`（槽上下文）、`company-session-adapters`（Lead 归并 + follow 帧投影）、
-    `attention-registry` / `attention-observers`、`member-navigation`、`title-state`、`instance-guard`、`error-ring`、
-    **`delegation-keys`（委派键归一，不在 lib/）**。
-  - `data/` —— 数据面：`company-data-plane`（路径/读模型常量）、`use-company-data`（订阅生命周期）、`deliverables-index`、
-    `workspace-text`、`session-source`。
-  - `ui/` —— 共用视觉件：`styles`（CSS 唯一源）、`Brand`、`RoleBadge`、`tab-icons`、`float-geometry`（浮窗几何）、
-    `DelegationCard` / `TeamToolCard`（工具卡）。
-  - `tabs/` —— 页签面：`company-tabs`（容器外框 `PanelFrame` 与浮出几何）、`company-panels`（看板/依赖图/在场/用量）、`company-hub-tabs`
-    （右栏 2 合一聚合页签 `OpsHubTab` 作战室 / `ArchiveHubTab` 档案室 + `CompanyTabMenuItems`）、`hub-subview-store`、
-    `company-tab-registration`（2 常驻页签目录 + `sidebar.right.tab.menu.item`）、`tab-copy`、`DeliverablesTab` / `LedgerTab` / `AttentionTab` / `DelegationFlowPanel` / `TasksPanel`。
+  （`client/contract/cultivation-actions`＝人侧动作面纯模块：命令线构造 + host 结果折算 + 文案表；
+  `client/cultivation/CultivationCompose.tsx`＝创作面表单——2026-10-17 培养 GUI 卡）
+- `client/` —— **client 注册入口与浏览器面**，按三层组织：`contract/`（Layer 0 共享基座：上下文、槽位注册表、`cx`/`RoleBadge`/`PanelFrame`/`tab-icons`/样式挂载体与原 `data/`、`presence/` 共享模块）→ 7 个互斥业务域（`wiring/` · `ui/` · `tabs/` · `ux/` · `cultivation/` · `preset-picker/` · `startup/`）→ 顶层装配（`index.ts`、`locales.ts`、`roles.ts`）；**跨兄弟域依赖 0 边 / 0 环**（由 [src-layering](../../../checks/gates/src-layering.mjs) 硬门禁）。每个域的组件样式放在域目录 `*.module.css`（`lightningcss` `[hash]_[local]` 隔离 + `data-plugin` HMR 卸载），仅全局/宿主选择器驻 [`ui/global.css`](./client/ui/global.css)（[组件与图形决定](../../../notes/implemented/architecture/2026-12-08-ts-align-phase2-client-css-modules-and-domain-graph.md)）。
+  - `contract/` —— Layer 0：`company-data-plane`、`use-company-data`、`deliverables-index`、`workspace-text`、`session-source`、`company-session-adapters`、`float-geometry`、`hub-subview-store`、`tab-copy`、`cultivation-actions|data|context-data`、`startup-store`、`read-limits`、`team-tool-keys`、`context-wiring`、`company-slot-register`、`attention-registry`/`attention-history`、`workshop-sessions`、`scoped-store`、`global-style-mount`、`pane-role`、`cx`、`RoleBadge`、`PanelFrame`、`tab-icons` 等共享契约与横切原语。
+  - `wiring/` —— 运行期组合与副作用：`attention-observers`、`member-navigation`、`title-state`、`instance-guard`、`error-ring`、`sidebar-tree-keyboard`、`delegation-keys`、`dock-tab-strip-in-view`、`new-session-focus-return`、`session-archive-fallback`。
+  - `ui/` —— 共用视觉件：`global.css`（全局宿主选择器 + `:root`）、`Brand`、`Brand.module.css`、`DelegationCard` / `TeamToolCard`、`delegation-cards.module.css`。
+  - `tabs/` —— 页签面：`company-tabs`、`company-panels`（看板/依赖图/在场/用量）、`company-hub-tabs`
+    （右栏 2 合一聚合页签 `OpsHubTab` 作战室 / `ArchiveHubTab` 档案室 + `CompanyTabMenuItems`）、
+    `company-tab-registration`（2 常驻页签目录 + `sidebar.right.tab.menu.item`）、`DeliverablesTab` / `LedgerTab` / `AttentionTab` / `DelegationFlowPanel` / `TasksPanel` / `live-matter-desk`。
   - `ux/` —— DSH 原生 L0/L1 高阶扩展：
     - `register-s1-ux`..`register-s4-ux`（四波槽装配）、`surface-purification`（Layer 0 四处 `priority: -1` 零 CSS 遮蔽）、`ambient-chrome`（推进态直接「交付前复核 / 阅卷档案 / 本案现场」菜单与顶栏按需待办角标；零半截斜杠命令注入）；
     - `board-decision-card`（闸门 A：`conversation.composer` `priority: -1` 董事会分歧拍板桌，100% 复用 `ctx.userQuestions` 且对普通提问/`plan-review` 零劫持）、`signoff-card`（闸门 B：`request_signoff` 红线标尺/高管立场/最小化/「退回并说明条件」先审计后预填）；
     - `company-user-text`（`@role`/`REQ-###`/`MR-###` 语义芯片）、`company-resources`（`company-motion://` 置顶一分钟摘要/草稿溯源切稿高亮/一键复制/修订/合一交付前复核/缺料恢复与折叠技术元信息 + `company-role://`）；
     - `session-chrome`（左侧会话按组织信号显形的悬停卡 + 总部入口菜单；培养已收归 HQ）、`company-hq`（960px 董事长四正交经营空间：今日早报[Day 0 软引导 + 跨盘防漏计数]/决策档案/公司底牌与红线+人话策略+规矩库/高管班子工坊）、`inline-coaching-overlay`（`shell.overlay` 一句话直立 `/cultivation enact` + Toast 一键撤销）；
     - `company-turn-tail`（R16 里程碑卡，含 `present` 交付回合收敛单行胶囊）、`command-views`、`contextual-actions`、`company-toast`、`company-triggers-shortcuts`。
-  - `cultivation/` —— 培养域：`CultivationView` / `CultivationTab` 壳、看板/收件箱/创作（`PathLabel` + 原生 `Modal` 撤回确认）/背景选择器、`cultivation-actions|data|context-data`、`use-cultivation-board`。
+  - `cultivation/` —— 培养域：`CultivationView` / `CultivationTab` 壳、看板/收件箱/创作（`PathLabel` + 原生 `Modal` 撤回确认）/背景选择器、`use-cultivation-board`、`CultivationView.module.css`、`cultivation.module.css`。
   - `preset-picker/` —— **精选角色选择器**：数据驱动（`CuratedPresetPickerConfig`）经 `ui-slots` `priority: -1` 遮蔽 `conversation.hero.agentPreset`、`conversation.session.header.actions`（`id: 'agent-preset'`）与 `settings.section`（`id: 'agent-presets'`，配合 `cordis.patch.yml` 禁用 `ui-agent-preset` 零冲突接管），分组展示 CEO 统筹与 5 位高管直聊并对白名单外既有会话只读回退。
-  - `startup/` —— 启动策略面：`StrategyPanel`（纯 `ui-primitives` `Menu`/`Input`/`Button`，零 `<select>`）、`startup-handlers`、`startup-store` 与选项数据（preset 挂载健康面住 `host/startup/preset-health.ts`）。
+  - `startup/` —— 启动策略面：`StrategyPanel` / `StrategyButton` / `CommandScopeHint`（纯 `ui-primitives` `Menu`/`Input`/`Button`，零 `<select>`）、`startup-handlers`、`startup-load`（健康面住 `host/startup/preset-health.ts`）。
   Cordis 各槽仍各自等待声明并负责卸载/重装；构建走 tsdown client 半（产物 `lib/client.js`）。
 
 ## Dream Team × DSH 客户端能力对照导览（12 项示范矩阵）

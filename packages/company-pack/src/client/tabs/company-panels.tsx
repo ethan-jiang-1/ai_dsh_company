@@ -379,7 +379,7 @@ export function DagPanel({
                           <text className={cx(s['wk-dag-owner'])} x={5} y={45.5}>{owner}</text>
                         </>
                       )}
-                      <text className={cx(s['wk-dag-status'], badge.className)} x={badgeX} y={45.5}>{badgeText}</text>
+                      <text className={cx('wk-dag-status', badge.className)} x={badgeX} y={45.5}>{badgeText}</text>
                     </g>
                   </g>
                 </g>

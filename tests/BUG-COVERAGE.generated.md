@@ -325,7 +325,7 @@
 | 312 | 2026-11-22 | tests/client/wiring/attention-observers.spec.ts:172；tests/client/wiring/attention.spec.ts:313 |
 | 313 | 2026-11-22 | tests/lib/startup/startup-settings.spec.ts:221 |
 | 314 | 2026-11-22 | tests/client/startup/startup-handlers.spec.ts:131；tests/client/startup/startup-handlers.spec.ts:160 |
-| 315 | 2026-11-22 | tests/client/cultivation/cultivation-view.spec.ts:148 |
+| 315 | 2026-11-22 | tests/client/cultivation/cultivation-view.spec.ts:157 |
 | 316 | 2026-11-22 | tests/host/cultivation/cultivation-command.spec.ts:471 |
 | 317 | 2026-11-22 | tests/client/tabs/attention-tab.spec.ts:299 |
 | 318 | 2026-11-22 | tests/client/tabs/attention-tab.spec.ts:288 |
@@ -406,7 +406,7 @@
 | 393 | 2026-11-27 | tests/client/startup/command-scope-hint.spec.ts:54；tests/client/ux/ambient-chrome.spec.ts:325；tests/client/ux/company-hq.spec.ts:898；tests/client/ux/contextual-actions.spec.ts:312；tests/client/wiring/company-context-wiring.spec.ts:122；tests/client/wiring/company-context-wiring.spec.ts:147 |
 | 394 | 2026-11-27 | tests/client/contract/workspace-text.spec.ts:115；tests/client/startup/startup-handlers.spec.ts:47；tests/client/startup/strategy-panel.spec.ts:239；tests/client/startup/strategy-panel.spec.ts:361；tests/client/ui/brand.spec.ts:89 |
 | 395 | 2026-11-27 | tests/client/tabs/dag-panel.spec.ts:132；tests/client/tabs/dag-panel.spec.ts:146；tests/client/tabs/deliverables-tab-states.spec.ts:110 |
-| 396 | 2026-11-27 | tests/client/cultivation/cultivation-compose-context.spec.ts:256；tests/client/cultivation/cultivation-context-picker.spec.ts:173；tests/client/cultivation/cultivation-view.spec.ts:109 |
+| 396 | 2026-11-27 | tests/client/cultivation/cultivation-compose-context.spec.ts:256；tests/client/cultivation/cultivation-context-picker.spec.ts:173；tests/client/cultivation/cultivation-view.spec.ts:110 |
 | 397 | 2026-11-27 | tests/client/cultivation/cultivation-board-actions.spec.ts:619；tests/client/cultivation/cultivation-compose-context.spec.ts:279；tests/client/tabs/dag-panel.spec.ts:267；tests/client/tabs/dag-panel.spec.ts:298；tests/client/wiring/instance-guard.spec.ts:112 |
 | 398 | 2026-11-27 | tests/client/tabs/deliverables-tab-states.spec.ts:152；tests/client/tabs/panel-frame.spec.ts:102；tests/client/ui/client-css.spec.ts:274；tests/client/ux/ambient-chrome.spec.ts:295；tests/client/ux/company-hq.spec.ts:995 |
 | 399 | 2026-11-27 | tests/client/ux/company-hq.spec.ts:1112；tests/client/ux/company-triggers-shortcuts.spec.ts:287；tests/client/ux/company-turn-tail.spec.ts:220 |
