@@ -6,7 +6,7 @@
 
 | 问题卡 | 状态 | 类型 | 毕业 | 摘要 |
 |---|---|---|---|---|
-| （当前无活跃问题卡） | — | — | — | — |
+| [DSH 0.2.2 二轮测试、探针与防逃逸深化](2026-12-07-dsh-022-testing-harvest-round2.md) | 待落地 | Testing/Infra | 做 | 修复 `dev-tab-diag` × `BUG-612` 标题死循环，收尾 5 处 `zstd` CLI 与 CI `--seeded`，升级浏览器滚动/裁剪/RPC/时钟/WS 探测、CSS `:hover` 与静态 AST 守卫、全量装配与可点击覆盖率定位 |
 
 （2026-12-07 DSH 0.2.2 测试与探索探针顺滑度、满载世界覆盖与真实装配保真度提升卡已结归档：零改 `vendor/dsh/`、零新增门禁（72/72）、零重包依赖，拆出纯逻辑 `tools/lib/probe/browser-audit.mjs`（配 `tests/tools/browser-audit.spec.ts` 4 用例）与瘦 Playwright 会话脚手架 `tools/drivers/explore-session.mjs` 统一承接导航遮罩退场、控制台/HTTP 绊线及泛化对比度/溢出扫查；`cdp-probe.mjs` 删去 140 行重复对比度代码改用 `buildContrastAuditScript` 泛化扫查可见 `.wk-*`/`[data-company-*]`；`seed-session.mjs` 补齐 `completed`+`deliverables/presented` 后再遇阻、`continuable` v3 + `one-shot` v1 + depth-2 子代理高危场景并用 `ui-scene.entry.mjs --seeded`（zh/en）验通，同时现场捕修 `HuddleRibbon` catalog-cold 子代理状态误判与 `TabTitle` 图标/文字色阶泄漏（2 个真实缺陷均配 TDD 单测）；`company-client-lifecycle-and-surface.spec.ts` 补齐按真实 `web-app/cordis.patch.yml` 挂载顺序预装 `ui-sidebar-right`/`ui-approval`/`ui-user-questions` 的 `$events` 瀑布与 `guide` 槽位两半 HMR 回归；独立只读盲审 `54203585` APPROVE 0 Blocker、`pnpm verify` 72/72、`pnpm test` 335/335（3,464 用例）、`test:checks` 19/19 与 Chromium 三路全绿；去向 = [DSH 0.2.2 测试与探针顺滑度与保真度增强 Note](../../notes/implemented/testing/2026-12-07-dsh-022-testing-and-probe-ergonomics.md)，卡片见[归档](../_archive/settled_issues/2026-12-07-dsh-022-testing-and-probe-ergonomics.md)。）
 

@@ -87,4 +87,4 @@ jobs:
         run: |
           ./node_modules/.pnpm/node_modules/.bin/playwright install chromium
           node tools/dev/build-client.mjs
-          bash -c 'set -o pipefail && source tools/dev/env.sh && node tools/dev/company.mjs --install-only && node checks/lanes/preset.entry.mjs && node checks/lanes/client-load.entry.mjs && node checks/lanes/ui-scene.entry.mjs --isolated --audit-layout --slash-check && node checks/lanes/ui-scene.entry.mjs --isolated --lang en'
+          bash -c 'set -o pipefail && source tools/dev/env.sh && node tools/dev/company.mjs --install-only && node checks/lanes/preset.entry.mjs && node checks/lanes/client-load.entry.mjs && node checks/lanes/ui-scene.entry.mjs --isolated --audit-layout --slash-check && node checks/lanes/ui-scene.entry.mjs --isolated --seeded && node checks/lanes/ui-scene.entry.mjs --isolated --seeded --lang en'

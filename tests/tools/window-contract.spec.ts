@@ -5,7 +5,7 @@
  * 且交付行恰为 `READY <url>`。横幅/输出漂移时这里先红，不用起进程。
  */
 import { describe, expect, it } from 'vitest'
-import { WINDOW_BUDGETS, parseBanner, readyLine, rosterProblems } from '../../tools/lib/core/window-contract.mjs'
+import { WINDOW_BUDGETS, inventoryProblems, parseBanner, readyLine, rosterProblems } from '../../tools/lib/core/window-contract.mjs'
 
 const TOKEN = ['test', 'token', 'sample'].join('-')
 
@@ -49,5 +49,24 @@ describe('window 交付合同', () => {
     expect(WINDOW_BUDGETS.bootMs).toBeLessThanOrEqual(240_000)
     expect(WINDOW_BUDGETS.probeMs).toBeLessThanOrEqual(240_000)
     expect(WINDOW_BUDGETS.rosterMs).toBeLessThanOrEqual(15_000)
+  })
+
+  it('inventoryProblems：fail-closed 拦截空清单、failed fiber、meta.error 与缺席/未 active 宿主包', () => {
+    expect(inventoryProblems({}, 'dsh-company-pack')).toEqual(['pluginInventory/list 返回空清单（fail-closed）'])
+    expect(inventoryProblems({
+      entries: [
+        { entryId: 'pack', moduleName: 'dsh-company-pack', enabled: true, fiberPhase: 'active' },
+      ],
+    }, 'dsh-company-pack')).toEqual([])
+    const bad = inventoryProblems({
+      entries: [
+        { entryId: 'bad', moduleName: 'other', enabled: true, fiberPhase: 'failed', diagnostic: 'boom', meta: { error: 'bad meta' } },
+        { entryId: 'pack', moduleName: 'dsh-company-pack', enabled: true, fiberPhase: 'pending' },
+      ],
+    }, 'dsh-company-pack')
+    expect(bad).toHaveLength(3)
+    expect(bad[0]).toContain('failed fiber')
+    expect(bad[1]).toContain('meta.error')
+    expect(bad[2]).toContain('未 active')
   })
 })

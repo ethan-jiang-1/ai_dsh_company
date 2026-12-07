@@ -9,6 +9,7 @@ import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { spawnSync } from 'node:child_process'
+import { zstdCompressSync } from 'node:zlib'
 import { sessionStoreKey } from '../../tools/lib/session/session-store-key.mjs'
 
 const { load } = createRequire(join(ROOT, 'vendor/dsh/package.json'))('js-yaml')
@@ -41,8 +42,8 @@ try {
   const slug = sessionStoreKey(cwd)
   const sessionDir = join(home, 'sessions', slug, sessionId)
   mkdirSync(sessionDir, { recursive: true })
-  const compressed = run('zstd', ['-q', '-c'], { input: '{"type":"session","version":3,"agentPreset":"ceo"}\n', encoding: undefined })
-  writeFileSync(join(sessionDir, 'session.v3.jsonl.zstd'), compressed.stdout)
+  const compressed = zstdCompressSync(Buffer.from('{"type":"session","version":3,"agentPreset":"ceo"}\n', 'utf8'))
+  writeFileSync(join(sessionDir, 'session.v3.jsonl.zstd'), compressed)
 
   const cli = join(ROOT, 'tools/repo/snapshot-motion.mjs')
   const cliArgs = ['--session', sessionId, '--cwd', cwd, '--out', out]

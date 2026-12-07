@@ -99,17 +99,21 @@ export function scanConcatenatedZstdFrames(buffer) {
 
 /**
  * 将单帧或串联多帧 Zstandard 字节全量解压为 UTF-8 文本，并按 `maxBuffer` 守卫内存上限。
+ * 可传 `maxFrames`（如 `1` 仅解首帧 session header），避免大日志仅读表头时解压全量。
  * @param {Buffer} buffer - 原始 `.zstd` 字节。
- * @param {{ maxBuffer?: number }} [options]
+ * @param {{ maxBuffer?: number, maxFrames?: number }} [options]
  * @returns {string}
  */
-export function decodeZstdFramesUtf8(buffer, { maxBuffer = 512 * 1024 * 1024 } = {}) {
-  if (buffer.length === 0) return ''
+export function decodeZstdFramesUtf8(buffer, { maxBuffer = 512 * 1024 * 1024, maxFrames = Number.POSITIVE_INFINITY } = {}) {
+  if (buffer.length === 0 || maxFrames <= 0) return ''
   const frames = scanConcatenatedZstdFrames(buffer)
   const chunks = []
   let totalBytes = 0
+  let decodedDataFrames = 0
   for (const frame of frames) {
     if (frame.skippable) continue
+    if (decodedDataFrames >= maxFrames) break
+    decodedDataFrames += 1
     const slice = buffer.subarray(frame.start, frame.end)
     const remaining = maxBuffer - totalBytes
     let decoded

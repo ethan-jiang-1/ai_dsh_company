@@ -68,14 +68,54 @@
         } catch (_err) {}
       }
 
+      var titleWrites = []
+      var titleLoopPausedUntil = 0
+      var reapplyingTitle = false
+      var CONSOLE_TRIPWIRE_RE = /web boot:\s*warning|slot entry crashed|connection lost|gap repair|discontinuous/i
+
+      function formatConsoleArgs(argsLike) {
+        var out = []
+        for (var i = 0; i < argsLike.length; i += 1) {
+          var item = argsLike[i]
+          if (item instanceof Error) {
+            out.push((item.name && item.name !== 'Error' ? item.name + ': ' : '') + item.message)
+          } else if (typeof item === 'string') {
+            out.push(item)
+          } else {
+            try {
+              out.push(JSON.stringify(item))
+            } catch (_err) {
+              out.push(String(item))
+            }
+          }
+        }
+        return out.join(' ')
+      }
+
       function ensureTitleTag() {
         try {
+          if (reapplyingTitle) return
           var port = window.location.port || 'web'
           var tag = '[dev:' + port + ']'
           var title = String(document.title || '')
-          if (title.indexOf(tag) === 0) return
+          if (title === tag || title.indexOf(tag + ' ') === 0) return
+          var now = Date.now()
+          if (now < titleLoopPausedUntil) return
+          titleWrites.push(now)
+          while (titleWrites.length > 0 && now - titleWrites[0] > 200) titleWrites.shift()
+          if (titleWrites.length > 20) {
+            titleLoopPausedUntil = now + 2000
+            pushEvent('title-loop', 'title MutationObserver loop paused after >20 rewrites in 200ms', title)
+            return
+          }
           var cleaned = title.replace(/^\[dev:[^\]]+\]\s*/u, '')
-          document.title = cleaned ? tag + ' ' + cleaned : tag
+          var next = cleaned ? tag + ' ' + cleaned : tag
+          reapplyingTitle = true
+          try {
+            document.title = next
+          } finally {
+            reapplyingTitle = false
+          }
         } catch (_err) {}
       }
 
@@ -144,8 +184,24 @@
               var isSelfDiag = urlStr.indexOf('/api/dev-diag/') !== -1 || urlStr.indexOf('api/dev-diag/') !== -1
               return rawFetch.apply(fetchCtx, arguments).then(
                 function (res) {
-                  if (!isSelfDiag && res && res.status >= 400) {
-                    pushEvent('http-error', 'HTTP ' + res.status + ' ' + redact(urlStr), '')
+                  if (!isSelfDiag && res) {
+                    if (res.status >= 400) {
+                      pushEvent('http-error', 'HTTP ' + res.status + ' ' + redact(urlStr), '')
+                    } else if (res.ok && urlStr.indexOf('/api/') !== -1 && typeof res.clone === 'function' && res.headers && typeof res.headers.get === 'function') {
+                      var ctype = String(res.headers.get('content-type') || '')
+                      if (/application\/json/i.test(ctype)) {
+                        void res.clone().json().then(function (body) {
+                          if (!body || typeof body !== 'object') return
+                          var rpcErr = body.error || (body.result && body.result.ok === false ? body.result.error : null)
+                          if (rpcErr) {
+                            var errText = typeof rpcErr === 'string'
+                              ? rpcErr
+                              : (rpcErr.message ? String(rpcErr.message) : JSON.stringify(rpcErr))
+                            pushEvent('rpc-error', redact(urlStr) + ': ' + errText, '')
+                          }
+                        }).catch(function () {})
+                      }
+                    }
                   }
                   return res
                 },
@@ -158,6 +214,70 @@
               )
             }
             window.fetch = wrappedFetch
+
+            var hasConsole = typeof console !== 'undefined' && console
+            var rawConsoleError = hasConsole && typeof console.error === 'function' ? console.error : null
+            var rawConsoleWarn = hasConsole && typeof console.warn === 'function' ? console.warn : null
+            var wrappedConsoleError = null
+            var wrappedConsoleWarn = null
+            var inConsoleHook = false
+            if (rawConsoleError) {
+              wrappedConsoleError = function () {
+                if (!disposed && !inConsoleHook) {
+                  inConsoleHook = true
+                  try {
+                    pushEvent('console-error', formatConsoleArgs(arguments), '')
+                  } finally {
+                    inConsoleHook = false
+                  }
+                }
+                return rawConsoleError.apply(console, arguments)
+              }
+              console.error = wrappedConsoleError
+            }
+            if (rawConsoleWarn) {
+              wrappedConsoleWarn = function () {
+                if (!disposed && !inConsoleHook) {
+                  inConsoleHook = true
+                  try {
+                    var warnText = formatConsoleArgs(arguments)
+                    if (CONSOLE_TRIPWIRE_RE.test(warnText)) {
+                      pushEvent('console-warn', warnText, '')
+                    }
+                  } finally {
+                    inConsoleHook = false
+                  }
+                }
+                return rawConsoleWarn.apply(console, arguments)
+              }
+              console.warn = wrappedConsoleWarn
+            }
+
+            var RawWebSocket = typeof window.WebSocket === 'function' ? window.WebSocket : null
+            var WrappedWebSocket = null
+            if (RawWebSocket && typeof Proxy === 'function') {
+              WrappedWebSocket = new Proxy(RawWebSocket, {
+                construct: function (target, argArray, newTarget) {
+                  var ws = Reflect.construct(target, argArray, newTarget)
+                  try {
+                    if (ws && typeof ws.addEventListener === 'function') {
+                      var wsUrl = argArray && argArray[0] ? redact(String(argArray[0])) : ''
+                      ws.addEventListener('close', function (ev) {
+                        var code = ev && typeof ev.code === 'number' ? ev.code : 0
+                        if (code !== 1000 && code !== 1001) {
+                          pushEvent('ws-close', 'WS close ' + code + ' ' + wsUrl, ev && ev.reason ? String(ev.reason) : '')
+                        }
+                      })
+                      ws.addEventListener('error', function () {
+                        pushEvent('ws-error', 'WS error ' + wsUrl, '')
+                      })
+                    }
+                  } catch (_err) {}
+                  return ws
+                },
+              })
+              window.WebSocket = WrappedWebSocket
+            }
 
             var bodyObserver
             var titleObserver
@@ -196,6 +316,9 @@
               window.removeEventListener('error', onError)
               window.removeEventListener('unhandledrejection', onRejection)
               if (window.fetch === wrappedFetch) window.fetch = rawFetch
+              if (hasConsole && wrappedConsoleError && console.error === wrappedConsoleError) console.error = rawConsoleError
+              if (hasConsole && wrappedConsoleWarn && console.warn === wrappedConsoleWarn) console.warn = rawConsoleWarn
+              if (RawWebSocket && WrappedWebSocket && window.WebSocket === WrappedWebSocket) window.WebSocket = RawWebSocket
               if (bodyObserver) bodyObserver.disconnect()
               if (titleObserver) titleObserver.disconnect()
               try {

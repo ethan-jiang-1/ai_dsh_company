@@ -364,7 +364,17 @@ export function formatLiveProbeText(report) {
     const snap = report.liveBlackbox.snapshot ?? {}
     const clientEvs = Array.isArray(snap.clientEvents) ? snap.clientEvents : []
     const hostLogs = Array.isArray(snap.hostLogs) ? snap.hostLogs : []
-    lines.push(`Live Blackbox (${snap.pid ? `pid=${String(snap.pid)}` : 'connected'}): clientEvents=${String(clientEvs.length)}, hostLogs=${String(hostLogs.length)}`)
+    const ls = snap.loaderSummary
+    const loaderTag = ls && typeof ls === 'object'
+      ? `, loader=${String(ls.active ?? 0)}/${String(ls.total ?? 0)} active (${String(ls.failed ?? 0)} failed, ${String(ls.pending ?? 0)} pending)`
+      : ''
+    lines.push(`Live Blackbox (${snap.pid ? `pid=${String(snap.pid)}` : 'connected'}): clientEvents=${String(clientEvs.length)}, hostLogs=${String(hostLogs.length)}${loaderTag}`)
+    if (Array.isArray(ls?.issues) && ls.issues.length > 0) {
+      for (const item of ls.issues.slice(0, 6)) {
+        const miss = Array.isArray(item.missing) && item.missing.length > 0 ? ` missing=[${item.missing.join(',')}]` : ''
+        lines.push(`  [loader:${String(item.phase)}] ${String(item.entryId)}(${String(item.moduleName)})${miss}`)
+      }
+    }
     for (const ev of clientEvs.slice(-8)) {
       lines.push(`  [client:${String(ev.kind)}] ${String(ev.ts)} sid=${String(ev.sessionId || '-')} ${redactDiagText(String(ev.message ?? ''))}`)
     }
@@ -380,6 +390,18 @@ export function formatLiveProbeText(report) {
         lines.push(`  [${String(ev.source ?? 'log')}:${String(ev.kind ?? ev.level ?? 'info')}] ${String(ev.ts ?? '-')} ${redactDiagText(String(ev.message ?? ev.raw ?? ''))}`)
       }
     }
+  }
+
+  if (report.liveInventory?.ok) {
+    const inv = report.liveInventory
+    lines.push(
+      `Plugin Inventory: entries=${String(inv.activeEntries ?? 0)}/${String(inv.totalEntries ?? 0)} active, failed=${String(inv.failedCount ?? 0)}, pending=${String(inv.pendingCount ?? 0)}, presets=${String(inv.presetCount ?? 0)} (broken=${String(inv.brokenPresetCount ?? 0)})`,
+    )
+    for (const item of (inv.issues ?? []).slice(0, 8)) {
+      lines.push(`  [inventory:${String(item.phase)}] ${String(item.entryId ?? item.preset ?? '')} ${redactDiagText(String(item.diagnostic ?? item.moduleName ?? ''))}`)
+    }
+  } else if (report.liveInventory) {
+    lines.push(`Plugin Inventory: unavailable (${String(report.liveInventory.reason ?? 'unknown')})`)
   }
 
   const hostTail = Array.isArray(report.companyHostLogTail) ? report.companyHostLogTail : []
@@ -407,6 +429,12 @@ export function formatLiveProbeText(report) {
     lines.push('')
     lines.push(`Latest CLI startup diagnostic (${String(startupLog.file)} @ ${fmtIso(startupLog.mtimeMs)}):`)
     for (const line of startupLog.lines.slice(-6)) lines.push(`  ${redactDiagText(String(line))}`)
+  }
+  const scopeHints = Array.isArray(report.scopeVisibilityHints) ? report.scopeVisibilityHints : []
+  if (scopeHints.length > 0) {
+    lines.push('')
+    lines.push(`Service Scope Visibility Hints (${String(scopeHints.length)}):`)
+    for (const hint of scopeHints.slice(0, 6)) lines.push(`  ${redactDiagText(String(hint))}`)
   }
   return lines.join('\n')
 }

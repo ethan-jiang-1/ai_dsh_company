@@ -16,7 +16,7 @@ import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.mjs'
-import { buildInstanceRecord, devInstanceLedgerPath, windowStatePath } from '../../tools/lib/core/dev-instance.mjs'
+import { buildInstanceRecord, devInstanceLedgerPath, formatLiveProbeText, windowStatePath } from '../../tools/lib/core/dev-instance.mjs'
 import { COMPANY_ROLE_IDS, COMPANY_SUPPORT_PRESET_IDS } from '../../tools/lib/company/company-roles.mjs'
 import { fetchLiveBlackbox, findLiveHomeHolders, stopHomeDshHolders, verifyPidIsDshInstance } from '../../tools/drivers/dev-process.mjs'
 import { apply as applyTabDiag } from '../../tools/dev/dev-tab-diag/index.js'
@@ -654,6 +654,12 @@ test('BUG-575：window --detach 启动后父进程退出仍独立常驻，抗 SI
         res.end(JSON.stringify({ result: { ok: true, value: { presets: presetIds.map(id => ({ id })) } } }))
         return
       }
+      if (req.url === '/api/pluginInventory/list') {
+        res.statusCode = 200
+        res.setHeader('Content-Type', 'application/json')
+        res.end(JSON.stringify({ result: { ok: true, value: { entries: [{ entryId: 'pack', moduleName: 'dsh-company-pack', enabled: true, fiberPhase: 'active' }] } } }))
+        return
+      }
       res.statusCode = 200
       res.end('ok')
     })
@@ -766,4 +772,134 @@ test('BUG-575：window --detach 启动后父进程退出仍独立常驻，抗 SI
     }
     rmSync(dir, { recursive: true, force: true })
   }
+})
+
+test('Round 2 live 诊断增强：dev-tab-diag console/rpc-error/title-loop 熔断、loaderSummary、pluginInventory 与 window --debug', async () => {
+  const vm = await import('node:vm')
+  const clientCode = readFileSync(join(ROOT, 'tools/dev/dev-tab-diag/client.js'), 'utf8')
+  const observers = []
+  const origErr = () => {}
+  const origWarn = () => {}
+  const mockConsole = { error: origErr, warn: origWarn }
+  const doc = {
+    title: '初始页',
+    baseURI: 'http://127.0.0.1:59252/',
+    body: { nodeType: 1 },
+    querySelector: () => ({ nodeType: 1 }),
+  }
+  const origFetch = async (url) => {
+    if (String(url).includes('/api/rpc-soft-fail')) {
+      return new Response(JSON.stringify({ result: { ok: false, error: { message: 'boom-rpc' } } }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      })
+    }
+    return new Response('ok', { status: 200 })
+  }
+  const win = {
+    location: { port: '59252', pathname: '/sessions/s-r2', search: '' },
+    fetch: origFetch,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }
+  let loadedMod
+  const sandbox = {
+    globalThis: null,
+    window: win,
+    document: doc,
+    console: mockConsole,
+    URL,
+    URLSearchParams,
+    MutationObserver: class {
+      constructor(cb) { this.cb = cb; observers.push(this) }
+      observe() {}
+      disconnect() {}
+    },
+    __ModuleLoader__: { load(entry) { loadedMod = entry.factory() } },
+  }
+  sandbox.globalThis = sandbox
+  vm.runInNewContext(clientCode, sandbox)
+  const disposers = []
+  loadedMod.apply({ effect(fn) { const d = fn(); if (typeof d === 'function') disposers.push(d) } })
+
+  mockConsole.error('boom console err')
+  mockConsole.warn('noise ignored')
+  mockConsole.warn('web boot: warning client delayed')
+  await win.fetch('http://127.0.0.1:59252/api/rpc-soft-fail', { method: 'POST' })
+  await new Promise(r => setTimeout(r, 10))
+
+  // Trigger burst title writes (>20 within 200ms) -> loop breaker emits title-loop and pauses
+  for (let i = 0; i < 25; i += 1) {
+    doc.title = `external-${String(i)}`
+    observers[1].cb([])
+  }
+
+  const kinds = sandbox.__DSH_DEV_DIAG__.events().map(e => e.kind)
+  assert.ok(kinds.includes('console-error'))
+  assert.ok(kinds.includes('console-warn'))
+  assert.ok(kinds.includes('rpc-error'))
+  assert.ok(kinds.includes('title-loop'))
+
+  for (const d of disposers) d()
+  assert.equal(mockConsole.error, origErr)
+  assert.equal(mockConsole.warn, origWarn)
+
+  // Host loaderSummary + formatLiveProbeText liveInventory/scopeVisibilityHints + window --help --debug
+  const ctxRoutes = new Map()
+  const dir = mkdtempSync(join(tmpdir(), 'dsh-diag-loader-'))
+  try {
+    const cleanups = []
+    applyTabDiag({
+      logger: { exporter: () => () => {} },
+      loader: {
+        entries: () => [
+          { id: 'ok-row', options: { name: 'pkg-ok' }, disabled: false, fiber: { state: 2, inject: {}, ctx: { get: () => ({}) } } },
+          { id: 'pend-row', options: { name: 'pkg-pend' }, disabled: false, fiber: { state: 0, inject: { remote: true }, ctx: { get: () => undefined } } },
+        ],
+      },
+      connection: { fetch: { register(r) { ctxRoutes.set(r.path, r); return () => {} } } },
+      effect(fn) { cleanups.push(fn()) },
+    }, { dshHome: dir })
+    const snapRes = await ctxRoutes.get('/api/dev-diag/snapshot').fetch(new Request('http://127.0.0.1/api/dev-diag/snapshot'))
+    const snap = await snapRes.json()
+    assert.equal(snap.loaderSummary.total, 2)
+    assert.equal(snap.loaderSummary.active, 1)
+    assert.equal(snap.loaderSummary.pending, 1)
+    assert.deepEqual(snap.loaderSummary.issues[0].missing, ['remote'])
+    for (const c of cleanups) c()
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+
+  const formatted = formatLiveProbeText({
+    home: '/tmp/h',
+    profile: 'company',
+    liveBlackbox: {
+      ok: true,
+      snapshot: {
+        pid: 42,
+        loaderSummary: { total: 10, active: 9, pending: 1, failed: 0, issues: [{ entryId: 'e1', moduleName: 'm1', phase: 'pending', missing: ['slots'] }] },
+        clientEvents: [],
+        hostLogs: [],
+      },
+    },
+    liveInventory: {
+      ok: true,
+      totalEntries: 10,
+      activeEntries: 9,
+      pendingCount: 1,
+      failedCount: 0,
+      presetCount: 11,
+      brokenPresetCount: 0,
+      issues: [],
+    },
+    scopeVisibilityHints: ['service X provided in other-scope'],
+  })
+  assert.ok(formatted.includes('loader=9/10 active'))
+  assert.ok(formatted.includes('Plugin Inventory: entries=9/10 active'))
+  assert.ok(formatted.includes('Service Scope Visibility Hints'))
+
+  const helpOut = spawnSync(process.execPath, [join(ROOT, 'tools/dev/window.mjs'), '--help'], { cwd: ROOT, encoding: 'utf8' })
+  assert.equal(helpOut.status, 0)
+  assert.ok(helpOut.stdout.includes('--debug'))
 })

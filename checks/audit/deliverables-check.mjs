@@ -6,7 +6,7 @@
 // 与 `tests/tools/deliverables.spec.ts` 的分工（guides/dev-loop §9.1 分层纪律）：
 //   - 回归层（vitest）守判据本身，只读**明文**归档日志，秒级、无 key；
 //   - 本脚本跑**运行场**——`company-workspace/` + `$DSH_HOME/sessions/`，那里的日志是
-//     多帧 zstd（Node 内置 zstd 只解首帧，实测 329KB 只吐出 1 行），所以这里起 `zstd` 解帧。
+//     多帧 zstd，由 `tools/drivers/zstd.mjs` 的 Node 24 原生多帧解码器读取（零外部CLI依赖）。
 //   判据逻辑一份，两处复用：形状与身份 = `tools/lib/company/deliverables.mjs`，
 //   声明对账 = `checks/lib/deliverables-audit.mjs`（2026-10-16 第三轮结构收敛按域拆出）。
 //
@@ -28,7 +28,7 @@
 import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.mjs'
 import { pickSessionLog } from '../../tools/lib/session/session-log-generation.mjs'
 import { sessionStoreKey } from '../../tools/lib/session/session-store-key.mjs'
-import { execFileSync } from 'node:child_process'
+import { zstdText } from '../../tools/drivers/zstd.mjs'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { requireDevHome } from '../../tools/lib/core/runtime-home.mjs'
 import { join, resolve } from 'node:path'
@@ -120,13 +120,13 @@ function sessionLogs() {
 
 const source = sessionLogs()
 
-/** 解一份会话日志：明文直读；`.zstd` 交给 `zstd -dc`（多帧，Node 内置解不全）。 */
+/** 解一份会话日志：明文直读；`.zstd` 走纯 Node 24 多帧解码器。 */
 function readSessionText(file) {
   if (!file.endsWith('.zstd')) return readFileSync(file, 'utf8')
   try {
-    return execFileSync('zstd', ['-dc', file], { maxBuffer: 256 * 1024 * 1024 }).toString('utf8')
+    return zstdText(file, { maxBuffer: 256 * 1024 * 1024 })
   } catch (error) {
-    console.error(`deliverables-check: 解压失败（需要 zstd CLI）：${file}\n  ${error.message}`)
+    console.error(`deliverables-check: 解压失败：${file}\n  ${error.message}`)
     process.exit(2)
   }
 }

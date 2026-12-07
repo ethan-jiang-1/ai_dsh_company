@@ -15,10 +15,11 @@
 //   skill-catalog、turn/end（终态）、tool/call+tool/result、子代链接、显式 write/edit。
 //   缺首帧显式 `unavailable`，不默认 worker/0；`session/page` 读不到的 team member 直接读盘。
 // 不证明：语义正确、模型判断、UI 渲染；最终正文只作诊断，不参与 PASS。
-import { existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { DEFAULT_UX_REDLINES, driveCompanySessions, judgeDrive, provisionIsolatedCompany } from '../lib/session-drive.mjs'
 import { zstdText } from '../../tools/drivers/zstd.mjs'
+import { pickSessionLog } from '../../tools/lib/session/session-log-generation.mjs'
 import {
   buildSessionEvidence,
   buildSessionTree,
@@ -146,8 +147,7 @@ function sessionDirs() {
       continue
     }
     if (!stats.isDirectory()) continue
-    const hasLog = name => readdirSync(path).some(item => item.endsWith('.jsonl.zstd'))
-    if (hasLog()) {
+    if (pickSessionLog(path) !== undefined) {
       found.push({ id: entry, dir: path, mtimeMs: stats.mtimeMs })
       continue
     }
@@ -158,7 +158,7 @@ function sessionDirs() {
       } catch {
         continue
       }
-      if (!readdirSync(dir).some(name => name.endsWith('.jsonl.zstd'))) continue
+      if (pickSessionLog(dir) === undefined) continue
       found.push({ id, dir, mtimeMs: statSync(dir).mtimeMs })
     }
   }
@@ -184,9 +184,11 @@ function recentDirs(limit = RECENT_CANDIDATES) {
 function recordsOf(id) {
   const dir = dirById.get(id)
   if (dir === undefined) return undefined
-  const file = readdirSync(dir).find(name => name.endsWith('.jsonl.zstd'))
-  if (file === undefined) return undefined
-  return { records: parseSessionRecords(zstdText(join(dir, file))), file: join(dir, file) }
+  const picked = pickSessionLog(dir)
+  if (picked === undefined) return undefined
+  const filePath = join(dir, picked.name)
+  const text = picked.zstd ? zstdText(filePath) : readFileSync(filePath, 'utf8')
+  return { records: parseSessionRecords(text), file: filePath }
 }
 
 function evidenceOf(id) {

@@ -683,6 +683,18 @@ function registerCompanyTabsWiring(
   })
 }
 
+const DEV_TITLE_PREFIX_RE = /^(\[dev:[^\]]+\])\s*/u
+
+function stripDevTitlePrefix(title: string): string {
+  return title.replace(DEV_TITLE_PREFIX_RE, '')
+}
+
+function formatWithDevTitlePrefix(currentTitle: string, bareTitle: string): string {
+  const m = DEV_TITLE_PREFIX_RE.exec(currentTitle)
+  if (m === null) return bareTitle
+  return bareTitle === '' ? m[1]! : `${m[1]!} ${bareTitle}`
+}
+
 function registerTitle(ctx: ClientContext): void {
   // 角色身份 UX · C 段：窗口标题带角色 + 整窗角色色条（2026-09-26 立，提案 §五 C）。
   // vendor 的 DocumentTitle 只在 activePanelId===null 时显示会话标题（用户真实用法下不可靠，
@@ -694,15 +706,17 @@ function registerTitle(ctx: ClientContext): void {
     let triggerUpdate: (() => void) | undefined
     scoped.effect(() => {
       const list = scoped.sessions.list
-      const baseTitle = typeof document !== 'undefined' ? document.title : ''
+      const baseTitle = stripDevTitlePrefix(typeof document !== 'undefined' ? document.title : '')
       const tracker = applyTitleSnapshot(baseTitle)
       let desiredTitle: string | undefined
       let reapplying = false
       const writeTitle = (next: string): void => {
-        if (typeof document === 'undefined' || document.title === next) return
+        if (typeof document === 'undefined') return
+        const target = formatWithDevTitlePrefix(document.title, next)
+        if (document.title === target) return
         reapplying = true
         try {
-          document.title = next
+          document.title = target
         } finally {
           reapplying = false
         }
@@ -737,7 +751,7 @@ function registerTitle(ctx: ClientContext): void {
       update()
       const observer = typeof MutationObserver !== 'undefined' && typeof document !== 'undefined' && document.head !== null
         ? new MutationObserver(() => {
-          if (!reapplying && desiredTitle !== undefined && document.title !== desiredTitle) {
+          if (!reapplying && desiredTitle !== undefined && stripDevTitlePrefix(document.title) !== desiredTitle) {
             writeTitle(desiredTitle)
           }
         })

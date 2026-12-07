@@ -70,6 +70,60 @@ function resolveIsolatedHome(ctx, config) {
   return resolve(join(fileURLToPath(new URL('../../..', import.meta.url)), 'runtime', 'harness-home'))
 }
 
+const FIBER_PHASE_NAMES = {
+  0: 'pending',
+  1: 'loading',
+  2: 'active',
+  3: 'failed',
+  4: 'disposed',
+  5: 'unloading',
+}
+
+function summarizeLoaderEntries(ctx) {
+  if (typeof ctx?.loader?.entries !== 'function') return null
+  try {
+    const rows = [...ctx.loader.entries()].filter(entry => !entry?.options?.group)
+    let active = 0
+    let pending = 0
+    let failed = 0
+    let disabled = 0
+    const issues = []
+    for (const entry of rows) {
+      if (entry?.disabled) {
+        disabled += 1
+        continue
+      }
+      const fiber = entry?.fiber
+      const phase = fiber === undefined ? 'failed' : (FIBER_PHASE_NAMES[fiber.state] ?? 'unknown')
+      if (phase === 'active') {
+        active += 1
+        continue
+      }
+      if (phase === 'failed') failed += 1
+      else pending += 1
+      const missing = phase === 'pending' && fiber?.inject && typeof fiber?.ctx?.get === 'function'
+        ? Object.keys(fiber.inject).filter(dep => fiber.ctx.get(dep) === undefined)
+        : []
+      issues.push({
+        entryId: String(entry?.id ?? ''),
+        moduleName: String(entry?.options?.name ?? ''),
+        phase,
+        ...(missing.length > 0 ? { missing } : {}),
+      })
+    }
+    return {
+      total: rows.length,
+      active,
+      pending,
+      failed,
+      disabled,
+      issues: issues.slice(0, 20),
+    }
+  } catch {
+    return null
+  }
+}
+
 export function apply(ctx, config = {}) {
   const startedAt = Date.now()
   const homeDir = resolveIsolatedHome(ctx, config)
@@ -154,6 +208,7 @@ export function apply(ctx, config = {}) {
           homeDir,
           pluginLabel,
           logPath,
+          loaderSummary: summarizeLoaderEntries(ctx),
           clientEvents,
           hostLogs,
         }, { headers: { 'cache-control': 'no-store' } }),

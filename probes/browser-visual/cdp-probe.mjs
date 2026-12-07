@@ -33,7 +33,11 @@ import { dirname, resolve } from 'node:path';
 import { join } from 'node:path';
 import process from 'node:process';
 import { parseCompanyTabCatalog } from '../../tools/lib/probe/company-tab-catalog.mjs';
-import { buildContrastAuditScript } from '../../tools/lib/probe/browser-audit.mjs';
+import {
+  buildContrastAuditScript,
+  ONBOARDING_DIALOG_RE,
+  WIRE_RESYNC_TRIPWIRE_RE,
+} from '../../tools/lib/probe/browser-audit.mjs';
 import { diagnosisDir } from '../../tools/lib/probe/diagnosis.mjs';
 import { sleep } from '../../tools/lib/probe/probe-kit.mjs'
 import { parseProbeSteps } from '../lib/probe-steps.mjs'
@@ -179,11 +183,11 @@ verdict.consoleProblems = consoleProblems;
 verdict.exceptions = exceptions;
 
 /**
- * DSH upstream Web console tripwire (`vendor/dsh/apps/web/tests/scaffold.ts`):
- * SSE disconnect / gap-repair / discontinuity self-healing warnings must fail the probe,
+ * DSH upstream Web console tripwire (`tools/lib/probe/browser-audit.mjs` <- `vendor/dsh/apps/web/tests/scaffold.ts`):
+ * SSE disconnect / gap-repair / discontinuity / slot-crash warnings must fail the probe,
  * never hide a broken wire behind eventual consistency.
  */
-const WIRE_RESYNC_TRIPWIRE = /web boot:\s*warning|connection lost|gap repair|discontinuous/i;
+const WIRE_RESYNC_TRIPWIRE = WIRE_RESYNC_TRIPWIRE_RE;
 const hasFatalConsole = () =>
   consoleProblems.some(p => p.startsWith('console.error') || WIRE_RESYNC_TRIPWIRE.test(p));
 
@@ -205,7 +209,8 @@ const waitForCondition = async (expr, timeoutMs, intervalMs = 100) => {
 /** 关掉 “Get started / Add API Key / Sign in” 引导模态（隔离 home 无凭据时会弹；可能晚于首屏）。 */
 const closeGetStarted = async () => {
   const res = await evaluate(`(() => {
-    const dlg = [...document.querySelectorAll('[role="dialog"]')].find(d => /Get started|开始使用|Add API Key|Sign in|Later|稍后/i.test(d.innerText ?? ''));
+    const dlgRe = new RegExp(${JSON.stringify(ONBOARDING_DIALOG_RE.source)}, 'i');
+    const dlg = [...document.querySelectorAll('[role="dialog"]')].find(d => dlgRe.test(d.innerText ?? ''));
     if (dlg === undefined) return 'absent';
     const buttons = [...dlg.querySelectorAll('button')];
     const close = dlg.querySelector('button[aria-label*="Close"],button[aria-label*="关闭"]')

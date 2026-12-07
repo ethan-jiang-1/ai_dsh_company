@@ -757,4 +757,73 @@ describe('company client runtime surface, HMR unload/reload, and scoped dependen
       await root.fiber.dispose()
     }
   })
+
+  // 负例留证 2026-12-07：dev-tab-diag × BUG-612 —— @dsh-dev/tab-diag 的 titleObserver 强制加 `[dev:<port>] ` 前缀，
+  // registerTitle 的 observer 强制去掉前缀重写 `【CEO】...` ⇒ 双方在微任务队里无限 ping-pong 互改；
+  // registerTitle 识别并保留 `[dev:<port>] ` 前缀后收敛（写次数 <= 3，终值 `[dev:59251] 【CEO】Q4 预算`）。
+  it('BUG-612：与 @dsh-dev/tab-diag 的 [dev:<port>] 标题前缀共存有限收敛（零 MutationObserver 无限互改）', async () => {
+    const titleEl = document.querySelector('title') ?? document.head.appendChild(document.createElement('title'))
+    document.title = '[dev:59251] Local Build'
+    const root = new Context()
+    await root.plugin(SlotRegistry)
+    const snapshot = {
+      byId: { s1: { id: 's1', retainedBy: { mainView: 1 }, title: 'Q4 预算', projectionValues: { agentPreset: 'ceo' } } },
+    }
+    root.provide('locale', {
+      register: () => () => {},
+      bind: (ns: string) => (key: string, params?: Record<string, string>) => {
+        if (ns === COMPANY_NS && key === 'window.roleTitle') return `【${params?.short ?? ''}】${params?.title ?? ''}`
+        if (ns === COMPANY_NS && key === 'role.short.ceo') return 'CEO'
+        return key
+      },
+      setLocale: () => {},
+    })
+    root.provide('sessions', {
+      list: {
+        getSnapshot: () => snapshot,
+        subscribe: () => () => {},
+      },
+      binding: () => undefined,
+    })
+    root.provide('remote', {
+      session: { page: async () => ({ ok: true, value: { events: [], cursor: 0 } }) },
+      commands: { execute: async () => ({ ok: true, value: { result: { kind: 'success', text: '' } } }) },
+      workspaceFiles: { read: async () => ({ ok: true, text: '', eof: true }) },
+    })
+
+    // Simulate dev-tab-diag ensureTitleTag MutationObserver on <title>
+    let titleMutations = 0
+    const devDiagObserver = new MutationObserver(() => {
+      if (titleMutations >= 25) return
+      const tag = '[dev:59251]'
+      if (document.title !== tag && !document.title.startsWith(`${tag} `)) {
+        titleMutations += 1
+        const cleaned = document.title.replace(/^\[dev:[^\]]+\]\s*/u, '')
+        document.title = cleaned ? `${tag} ${cleaned}` : tag
+      }
+    })
+    devDiagObserver.observe(titleEl, { childList: true, characterData: true, subtree: true })
+
+    try {
+      const fiber = await root.plugin(companyClient)
+      await Promise.resolve()
+      await new Promise(resolve => setTimeout(resolve, 20))
+      expect(document.title).toBe('[dev:59251] 【CEO】Q4 预算')
+      expect(titleMutations).toBeLessThan(5)
+
+      // Even if upstream DocumentTitle overwrites without prefix, both observers converge cleanly
+      titleEl.textContent = 'Q4 预算 — Local Build'
+      document.title = 'Q4 预算 — Local Build'
+      await Promise.resolve()
+      await new Promise(resolve => setTimeout(resolve, 20))
+      expect(document.title).toBe('[dev:59251] 【CEO】Q4 预算')
+      expect(titleMutations).toBeLessThan(5)
+
+      await fiber.dispose()
+      expect(document.title).toBe('[dev:59251] Local Build')
+    } finally {
+      devDiagObserver.disconnect()
+      await root.fiber.dispose()
+    }
+  })
 })

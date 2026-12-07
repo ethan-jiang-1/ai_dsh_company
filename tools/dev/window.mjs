@@ -2,7 +2,7 @@
 // 状态：常驻（repo dev-only；不进 tarball）
 // 何时跑：用户说「启动一下这个插件 / 给我看看 / 把这个跑起来」时的一条命令入口；demo 开门。
 // 成本：暖树 ~10s（boot ~3s + roster <1s + 真浏览器探针 ~5s）；冷树含构建打包（boot 预算 240s）。
-// 用法：pnpm window [--detach] [--link] [--port <n>] [--workspace <dir>] [--patch <overlay.yml>] [--no-probe] [--no-diag] [--stop] [--restart] [--fresh] [--stop-home-holders]
+// 用法：pnpm window [--detach] [--debug] [--link] [--port <n>] [--workspace <dir>] [--patch <overlay.yml>] [--no-probe] [--no-diag] [--stop] [--restart] [--fresh] [--stop-home-holders]
 //
 // 契约（唯一交付物 = 最后一行 `READY <带 token 的 URL>`）：
 //   1. boot 走 tools/dev/company.mjs（用户侧同形安装：构建缓存 + npm pack + `plugin add file:` → exec），
@@ -29,7 +29,7 @@ import { COMPANY_ROLE_IDS, COMPANY_SUPPORT_PRESET_IDS } from '../lib/company/com
 import { buildInstanceRecord, devInstanceLedgerPath, instanceReusable, windowStatePath } from '../lib/core/dev-instance.mjs'
 import { devHomeStatus } from '../lib/core/runtime-home.mjs'
 import { companyCookie, companyRpc } from '../lib/probe/probe-web.mjs'
-import { WINDOW_BUDGETS, parseBanner, readyLine, rosterProblems } from '../lib/core/window-contract.mjs'
+import { WINDOW_BUDGETS, inventoryProblems, parseBanner, readyLine, rosterProblems } from '../lib/core/window-contract.mjs'
 import { findLiveHomeHolders, isPidAlive, stopHomeDshHolders, terminatePid, verifyPidIsDshInstance } from '../drivers/dev-process.mjs'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
@@ -47,13 +47,14 @@ if (homeFlagIndex !== -1 && (homeFlag === undefined || homeFlag.startsWith('--')
 // `--help` 是观察面：必须先于任何环境/home 校验返回，否则未 source env 的裸 shell
 // 会把「想看用法」误报成 home 重叠错误（cli-entry-smoke 的「无副作用 --help」契约）。
 if (args.includes('--help') || args.includes('-h')) {
-  console.log(`用法：pnpm window [--detach] [--link] [--port <n>] [--workspace <dir>] [--patch <overlay.yml>] [--no-probe] [--no-diag] [--stop] [--restart] [--fresh] [--stop-home-holders]
+  console.log(`用法：pnpm window [--detach] [--debug] [--link] [--port <n>] [--workspace <dir>] [--patch <overlay.yml>] [--no-probe] [--no-diag] [--stop] [--restart] [--fresh] [--stop-home-holders]
 
 一条命令起观察窗并交付 URL：boot（company 同形安装）→ roster + 真浏览器自检 → 最后一行
 READY <http://127.0.0.1:<port>/?token=…>。
 已在跑的健康窗口会被复用（同一个 URL，不重复 boot）。
 
 --detach             = 独立常驻启动：输出 READY 后父进程退出 0（Agent 推荐；不受后台任务回收影响，停窗 = --stop）。
+--debug              = 叠加 tools/dev/overlays/debug.overlay.yml（开启 Trajectory + Client UI Stats + Inspector，仅调试用）。
 --stop               = 停掉本命令上次起的窗口（只认自己的状态文件；可加 --stop-home-holders 清同 home 残留）。
 --restart            = 先停再起（等价于 --stop 后重跑）。
 --fresh              = 先清掉同 home 残留 dsh 持锁进程，再重启全新观察窗（等价 --restart --stop-home-holders）。
@@ -75,16 +76,20 @@ const STATE = windowStatePath(DSH_HOME)
 const DETACH_LOG = join(dirname(STATE), 'detached.log')
 const COMPANY_SCRIPT = process.env.DSH_WINDOW_COMPANY_SCRIPT || join(ROOT, 'tools/dev/company.mjs')
 const detachMode = args.includes('--detach')
+const debugMode = args.includes('--debug')
 const noProbe = args.includes('--no-probe')
 const noDiag = args.includes('--no-diag')
 const stopMode = args.includes('--stop')
 const freshMode = args.includes('--fresh')
 const restartMode = args.includes('--restart') || freshMode
 const stopHoldersMode = args.includes('--stop-home-holders') || freshMode
-const WINDOW_ONLY_FLAGS = new Set(['--detach', '--no-probe', '--no-diag', '--stop', '--restart', '--fresh', '--stop-home-holders'])
+const WINDOW_ONLY_FLAGS = new Set(['--detach', '--debug', '--no-probe', '--no-diag', '--stop', '--restart', '--fresh', '--stop-home-holders'])
 const passthroughArgs = args.filter(arg => !WINDOW_ONLY_FLAGS.has(arg))
 const hasHomeFlag = passthroughArgs.includes('--home') || passthroughArgs.some(arg => arg.startsWith('--home='))
-const companyArgs = ['--no-open', ...(noDiag ? [] : ['--diag']), ...(hasHomeFlag ? [] : ['--home', DSH_HOME]), ...passthroughArgs]
+const debugOverlayArgs = debugMode && !passthroughArgs.some(arg => arg.endsWith('debug.overlay.yml'))
+  ? ['--patch', join(ROOT, 'tools/dev/overlays/debug.overlay.yml')]
+  : []
+const companyArgs = ['--no-open', ...(noDiag ? [] : ['--diag']), ...debugOverlayArgs, ...(hasHomeFlag ? [] : ['--home', DSH_HOME]), ...passthroughArgs]
 const ALL_PRESETS = [...COMPANY_ROLE_IDS, ...COMPANY_SUPPORT_PRESET_IDS]
 const sleep = ms => new Promise(resolveSleep => setTimeout(resolveSleep, ms))
 const seconds = since => ((Date.now() - since) / 1000).toFixed(1)
@@ -318,7 +323,12 @@ try {
   const roster = await rpc('agentPresets/list', {}, { signal: AbortSignal.timeout(WINDOW_BUDGETS.rosterMs) })
   const problems = rosterProblems(roster?.presets ?? [], ALL_PRESETS)
   if (problems.length > 0) fail(`roster（${ALL_PRESETS.length} 个 preset）`, problems.join('\n'))
-  console.log(`window: PASS roster ${ALL_PRESETS.length}/${ALL_PRESETS.length}（6 角色 + 5 support，零 broken）`)
+  const inventory = await rpc('pluginInventory/list', {}, { signal: AbortSignal.timeout(WINDOW_BUDGETS.rosterMs) })
+  const invProblems = inventoryProblems(inventory, 'dsh-company-pack')
+  if (invProblems.length > 0) fail('pluginInventory/list', invProblems.join('\n'))
+  const entries = Array.isArray(inventory?.entries) ? inventory.entries : []
+  const activeCount = entries.filter(e => e?.fiberPhase === 'active').length
+  console.log(`window: PASS roster ${ALL_PRESETS.length}/${ALL_PRESETS.length}（6 角色 + 5 support，零 broken；inventory ${activeCount}/${entries.length} active）`)
 } catch (error) {
   fail('roster 查询失败（token 交换/RPC）', String(error?.message ?? error))
 }

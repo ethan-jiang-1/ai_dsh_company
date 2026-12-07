@@ -17,13 +17,13 @@
 //   ⑦ 裁决后订正：最后一轮 dispositions 显式写「未复验」→ warning `post-verdict-unverified`（不冒充原文一致）。
 // 不证明：不证明产物质量、不证明验证者的判断对（那是人审）；不是运行时 veto——事后检测，改盘仍可能发生。
 //   会话日志已轮转/归档时只核文件自洽并打 warning（`session-log-missing`），不假装核过原文。
-import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.mjs'
 import { pickSessionLog } from '../../tools/lib/session/session-log-generation.mjs'
 import { requireDevHome } from '../../tools/lib/core/runtime-home.mjs'
+import { zstdText } from '../../tools/drivers/zstd.mjs'
 import {
   QUALITY_LOOP_DIR,
   auditQualityLoop,
@@ -39,14 +39,13 @@ const valueOf = (name) => {
   return i === -1 ? undefined : args[i + 1]
 }
 
-/** 读 zstd 会话日志（多帧）；不是 zstd 就按明文读。读不了返回空串（调用方按"日志不可读"处理）。 */
+/** 读 zstd 会话日志（Node 24 纯内置多帧解码）；不是 zstd 就按明文读。读不了返回空串（调用方按"日志不可读"处理）。 */
 function readLog(file) {
   if (!file.endsWith('.zstd')) {
     try { return readFileSync(file, 'utf8') } catch { return '' }
   }
   try {
-    const out = spawnSync('zstd', ['-dc', file], { maxBuffer: 64 * 1024 * 1024 })
-    return out.status === 0 ? out.stdout.toString('utf8') : ''
+    return zstdText(file, { maxBuffer: 64 * 1024 * 1024 })
   } catch { return '' }
 }
 

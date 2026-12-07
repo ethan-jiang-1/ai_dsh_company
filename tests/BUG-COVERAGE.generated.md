@@ -621,7 +621,7 @@
 | 609 | 2026-12-07 | tests/client/ui/styles-contrast.spec.ts:14；tests/client/ui/styles-contrast.spec.ts:15 |
 | 610 | 2026-12-07 | tests/client/company-client-lifecycle-and-surface.spec.ts:650 |
 | 611 | 2026-12-07 | tests/client/ui/client-css.spec.ts:429 |
-| 612 | 2026-12-07 | tests/client/company-client-lifecycle-and-surface.spec.ts:710 |
+| 612 | 2026-12-07 | tests/client/company-client-lifecycle-and-surface.spec.ts:710；tests/client/company-client-lifecycle-and-surface.spec.ts:764 |
 | 613 | 2026-12-07 | tests/client/ui/client-css.spec.ts:418 |
 | 614 | 2026-12-07 | tests/client/wiring/sidebar-tree-keyboard.spec.ts:198 |
 | 615 | 2026-12-07 | tests/client/ui/client-css.spec.ts:441 |

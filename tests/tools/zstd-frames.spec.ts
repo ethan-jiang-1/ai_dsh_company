@@ -32,6 +32,10 @@ describe('Node 24 native multi-frame Zstd decoder (tools/lib/session/zstd-frames
     const text = decodeZstdFramesUtf8(combined)
     const lines = text.trim().split('\n').map(line => JSON.parse(line) as { type: string })
     expect(lines.map(l => l.type)).toEqual(['session', 'turn/start', 'user/message', 'turn/end'])
+
+    // maxFrames: 1 only decodes the leading header frame (avoiding full-file decompression for header scans)
+    const firstOnly = decodeZstdFramesUtf8(combined, { maxFrames: 1 })
+    expect(firstOnly).toBe('{"type":"session","version":4,"id":"s1"}\n')
   })
 
   it('returns empty string for empty buffer and rejects corrupt magic or truncated frames', () => {

@@ -21,7 +21,9 @@
 // 用法：source tools/dev/env.sh && node checks/lanes/client-load.entry.mjs [--port 0] [--profile company]
 import { clientBundleProblem } from '../../tools/lib/core/client-bundle.mjs'
 import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.mjs'
-import { startWeb } from '../../tools/lib/probe/probe-web.mjs'
+import { companyCookie, companyRpc, startWeb } from '../../tools/lib/probe/probe-web.mjs'
+import { inventoryProblems } from '../../tools/lib/core/window-contract.mjs'
+import { shouldIgnoreTripwireHttpUrl, WIRE_RESYNC_TRIPWIRE_RE } from '../../tools/lib/probe/browser-audit.mjs'
 import { spawn } from 'node:child_process'
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -36,6 +38,7 @@ const arg = (name, fallback) => {
 const PORT = Number(arg('port', '0'))
 const PROFILE = arg('profile', 'company')
 const BRAND = /DSH (梦之队|Dream Team)/
+const CLIENT_LOAD_TRIPWIRE_RE = new RegExp(`${WIRE_RESYNC_TRIPWIRE_RE.source}|failed to apply loader entry|slot entry crashed`, 'i')
 
 let home
 try {
@@ -59,17 +62,27 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms))
 const chromiumApi = await loadChromium(ROOT)
 // 启动块收成 tools/lib/probe/probe-web.mjs（2026-10-10 卡）：本 smoke 只 boot——token 直接进浏览器 URL，
 // 不取 cookie、不发 RPC ⇒ 只走 startWeb 这一层；spawn 注入（tools/lib 是 keyless 纯逻辑缝）。
-const { child, port, token } = await startWeb({ spawn, root: ROOT, home, port: PORT, profile: PROFILE })
+const { child, port, token, base } = await startWeb({ spawn, root: ROOT, home, port: PORT, profile: PROFILE })
 let failures = 0
 const fail = (label, detail) => { failures++; console.log(`  FAIL ${label}: ${detail}`) }
 let page
-let loaderErrors = []
+const loaderErrors = []
 try {
   const browser = await launchChromium(chromiumApi)
   try {
     page = await browser.newPage()
-    page.on('console', (m) => { if (m.type() === 'error' && m.text().includes('failed to apply loader entry')) loaderErrors.push(m.text()) })
-    page.on('pageerror', (e) => { if (String(e).includes('failed to apply loader entry')) loaderErrors.push(String(e)) })
+    page.on('console', (m) => {
+      const text = m.text()
+      const locUrl = String(m.location()?.url ?? '')
+      if (locUrl && shouldIgnoreTripwireHttpUrl(locUrl)) return
+      if (/404 \(Not Found\)/.test(text) && /\/open-in-app\/apps/.test(locUrl)) return
+      if (m.type() === 'error' || CLIENT_LOAD_TRIPWIRE_RE.test(text)) {
+        loaderErrors.push(`console.${m.type()}: ${text.slice(0, 240)}`)
+      }
+    })
+    page.on('pageerror', (e) => {
+      loaderErrors.push(`pageerror: ${String(e).slice(0, 240)}`)
+    })
 
     await page.goto(`http://127.0.0.1:${String(port)}/?token=${token}`, { waitUntil: 'load', timeout: 60_000 })
     // 条件等待替代 4s 硬睡（BUG-406）：等品牌槽或插件失败横幅任一先挂载，再短 settle 捕获晚到 loader 错误。
@@ -80,14 +93,29 @@ try {
     if (bannerCount > 0) fail('插件挂载零失败', `页面出现 Failed to load plugins banner（${String(bannerCount)} 处）`)
     else console.log('  PASS 插件挂载零失败（无 banner）')
 
-    if (loaderErrors.length > 0) fail('console 零 loader 错误', loaderErrors.slice(0, 3).join(' | '))
-    else console.log('  PASS console 零 loader 错误')
+    if (loaderErrors.length > 0) fail('console/pageerror 零异常与零 slot/wire 告警', loaderErrors.slice(0, 3).join(' | '))
+    else console.log('  PASS console/pageerror 零异常与零 slot/wire 告警')
+
+    const whaleCount = await page.locator('canvas[data-home-whale]').count()
+    if (whaleCount > 0) fail('零上游首页蓝鲸画布泄漏(BUG-610)', `发现 ${String(whaleCount)} 个 canvas[data-home-whale]`)
+    else console.log('  PASS 零上游首页蓝鲸画布泄漏（canvas[data-home-whale]=0）')
 
     try {
       await page.locator('text=/DSH (梦之队|Dream Team)/').first().waitFor({ timeout: 10_000 })
       console.log(`  PASS 品牌槽在场（${String(BRAND)}）`)
     } catch {
       fail('品牌槽在场', `${String(BRAND)} 未渲染——app 未完成渲染，或本包 client 入口未成功 apply（fiber PENDING？）`)
+    }
+
+    try {
+      const cookie = await companyCookie({ fetch, base, token, onEmptyCookie: 'throw' })
+      const rpc = companyRpc({ fetch, base, cookie, prefix: 'client-load-', dumpBodyOnError: true })
+      const inventory = await rpc('pluginInventory/list', {}, { signal: AbortSignal.timeout(10_000) })
+      const invProblems = inventoryProblems(inventory, 'dsh-company-pack')
+      if (invProblems.length > 0) fail('pluginInventory/list 零失败', invProblems.join(' | '))
+      else console.log(`  PASS pluginInventory/list 零失败（${String(inventory?.entries?.length ?? 0)} entries）`)
+    } catch (error) {
+      fail('pluginInventory/list 查询失败', String(error?.message ?? error))
     }
   } finally {
     if (failures > 0 && page !== undefined) {

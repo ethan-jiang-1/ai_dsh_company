@@ -60,7 +60,7 @@ opened: YYYY-MM-DD
 
 | 研究题 | 状态 | 开题日 | 一句话说明 |
 |---|---|---|---|
-| （当前无活跃研究题） | — | — | — |
+| [dsh-022-testing-harvest-round2](dsh-022-testing-harvest-round2/README.md) | 已定性 | 2026-12-07 | 二轮查漏：复盘一轮半成品与 BUG-597..629 / 历史 E2E 逃逸，严选 DSH 0.2.2 漏挖核心 7 件套与落点地图 |
 
 （2026-12-07 dsh-022-testing-and-observability-harvest 随 DSH 0.2.2 原生测试与观测能力借鉴落地卡结项整目录迁入[研究归档](../_archive/research/README.md)。）
 

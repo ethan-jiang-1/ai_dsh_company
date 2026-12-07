@@ -11,6 +11,7 @@
 // sidecar 自算：vendor suite.ts 的 format*Snapshot 有 vitest 依赖，纯 Node/tsx 驱动照其源码产出。
 // 分层（docs/testing.md）：第三档（无 key、但要起进程），不进 pnpm test。预算：墙钟 ≤ --wall（全集 ≤ 30s）。
 import { repositoryRoot as ROOT, snapshotScene } from '../../tools/lib/core/repository-layout.mjs'
+import { zstdText } from '../../tools/drivers/zstd.mjs'
 import { startWeb, companyCookie, companyRpc } from '../../tools/lib/probe/probe-web.mjs'
 import { COMPANY_ROLE_IDS } from '../../tools/lib/company/company-roles.mjs'
 import { makeFailingCheck, sleep } from '../../tools/lib/probe/probe-kit.mjs'
@@ -360,7 +361,7 @@ async function driveScenario({ patchSource, env, tasks }) {
     }
     if (existsSync(join(runRoot, '.dsh', 'sessions'))) walk(join(runRoot, '.dsh', 'sessions'))
     const logs = files.map(p => basename(p).endsWith('.zstd')
-      ? spawnSync('zstd', ['-d', '-c', p], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).stdout
+      ? zstdText(p, { maxBuffer: 64 * 1024 * 1024 })
       : readFileSync(p, 'utf8'))
     const parsed = logs.map(text => ({ text, header: headerOfSessionLog(text) }))
       .sort((a, b) => ((a.header.parentSession ? 1 : 0) - (b.header.parentSession ? 1 : 0))

@@ -77,7 +77,7 @@ jobs:
           node tools/dev/build-client.mjs
           node tools/release/export-dist.mjs
           git checkout -- _dist/安装手册.md
-          bash -c 'set -o pipefail && source tools/dev/env.sh && node tools/dev/company.mjs --install-only && node checks/lanes/preset.entry.mjs && node checks/lanes/client-load.entry.mjs && node checks/lanes/company-entry.entry.mjs && node checks/lanes/ui-scene.entry.mjs --isolated --audit-layout --slash-check && node checks/lanes/ui-scene.entry.mjs --isolated --lang en'
+          bash -c 'set -o pipefail && source tools/dev/env.sh && node tools/dev/company.mjs --install-only && node checks/lanes/preset.entry.mjs && node checks/lanes/client-load.entry.mjs && node checks/lanes/company-entry.entry.mjs && node checks/lanes/ui-scene.entry.mjs --isolated --audit-layout --slash-check && node checks/lanes/ui-scene.entry.mjs --isolated --seeded && node checks/lanes/ui-scene.entry.mjs --isolated --seeded --lang en'
       # 2026-11-13（研究 B 件）：环外资产的每周新鲜度回路。真入口证据不在 push 时必跑链里，
       # 最多陈旧 7 天；成员 = tools/lib/core/asset-lanes.mjs（skip 清单每次都打印，资产不许静默消失）。
       # 首几周若因干净环境差异红，按实际结果修环境或把对应资产标 ciSafe:false + 理由，不删资产。

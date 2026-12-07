@@ -17,7 +17,6 @@
 // 输入 = `$DSH_HOME/sessions/` 里的**真盘**会话（排练场默认排除——排练产物本就不写公司盘）。
 // 用法：source tools/dev/env.sh && node checks/audit/journal-audit.mjs [--cwd <公司盘路径> | --workspace <公司盘路径>] [--limit N]
 // 退出码：0 = 无违规；1 = 有违规（红）；2 = 环境或参数错误。
-import { execFileSync, execSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { repositoryRoot as ROOT, snapshotScenes } from '../../tools/lib/core/repository-layout.mjs'
@@ -43,12 +42,6 @@ if (!CLI.ok) {
 }
 // 日用 home 拒绝走家族守卫（2026-10-07 体检轮接线：原手搓等值检查只挡精确命中，漏双向重叠与符号链接别名）
 const HOME = (() => { try { return requireDevHome('journal-audit') } catch (error) { console.error(error.message); process.exit(2) } })()
-try {
-  execFileSync('zstd', ['--version'], { stdio: 'ignore' })
-} catch {
-  console.error('journal-audit: 需要 `zstd`（会话日志是多 frame zstd，node 内置解不全）')
-  process.exit(2)
-}
 
 const SESSIONS = join(HOME, 'sessions')
 if (!existsSync(SESSIONS)) {
@@ -89,8 +82,8 @@ const ROLES = [...COMPANY_ROLE_IDS].sort()
 /** 全量解压（team/task 事件在流中后段，必须读全）。 */
 const read = file => zstdText(file, { maxBuffer: 512 * 1024 * 1024 })
 
-/** 只取表头（会话元数据在首行）——不为此解压整个日志。 */
-const readHeader = file => execSync(`zstd -d -c ${JSON.stringify(file)} 2>/dev/null | head -c 8000`, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
+/** 只取表头（仅解首帧，会话元数据在首行）——不为此解压整个日志。 */
+const readHeader = file => zstdText(file, { maxBuffer: 64 * 1024 * 1024, maxFrames: 1 }).slice(0, 8000)
 
 /** 会话库 → [{file, workspace, createdAt, sessionId}]；指定 --cwd/--workspace 时直取目标 bucket（BUG-422）。 */
 function candidates() {

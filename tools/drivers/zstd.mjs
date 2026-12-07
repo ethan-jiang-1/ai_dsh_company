@@ -6,6 +6,6 @@ import { decodeZstdFramesUtf8 } from '../lib/session/zstd-frames.mjs'
 // Node 24 内置 `node:zlib` `zstdDecompressSync` 逐帧解压拼接，保留 `maxBuffer` 契约且跨平台零依赖。
 // 何时跑：被全部审计/探针/驱动入口 import；改动后实跑 `tests/tools/zstd-frames.spec.ts` 与 `pnpm orient` / `pnpm diagnose --tree`。
 
-/** 全量解压一个单帧或多帧 zstd 文件为 utf8 文本（支持调用方自定义 maxBuffer）。 */
-export const zstdText = (file, { maxBuffer = 512 * 1024 * 1024 } = {}) =>
-  decodeZstdFramesUtf8(readFileSync(file), { maxBuffer })
+/** 解压一个单帧或多帧 zstd 文件为 utf8 文本（支持自定义 `maxBuffer` 与 `maxFrames`）。 */
+export const zstdText = (file, { maxBuffer = 512 * 1024 * 1024, maxFrames = Number.POSITIVE_INFINITY } = {}) =>
+  decodeZstdFramesUtf8(readFileSync(file), { maxBuffer, maxFrames })

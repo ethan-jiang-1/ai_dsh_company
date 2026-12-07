@@ -63,6 +63,43 @@ export function rosterProblems(presets, ids) {
   return problems
 }
 
+/**
+ * 校验 `pluginInventory/list` 返回的 Host Loader 与 pack 启用状态：
+ * - 非空 entries（防清单空白真空绿）；
+ * - 零 `fiberPhase === 'failed'` 条目；
+ * - 零 `meta.error` 条目；
+ * - 若给出 `expectedPackageName`，至少一条且启用项均处于 `'active'`。
+ *
+ * @param {unknown} inventory `pluginInventory/list` 响应值
+ * @param {string} [expectedPackageName]
+ * @returns {string[]} 问题列表；空 = 通过
+ */
+export function inventoryProblems(inventory, expectedPackageName) {
+  const entries = Array.isArray(inventory?.entries) ? inventory.entries : []
+  if (entries.length === 0) return ['pluginInventory/list 返回空清单（fail-closed）']
+  const problems = []
+  for (const entry of entries) {
+    const label = `${String(entry?.entryId ?? entry?.moduleName ?? 'unknown')}(${String(entry?.moduleName ?? 'unknown')})`
+    if (entry?.fiberPhase === 'failed') {
+      problems.push(`failed fiber: ${label}${entry?.diagnostic ? ` — ${String(entry.diagnostic).slice(0, 160)}` : ''}`)
+    }
+    if (entry?.meta?.error !== undefined) {
+      problems.push(`meta.error: ${label} — ${String(entry.meta.error).slice(0, 160)}`)
+    }
+  }
+  if (typeof expectedPackageName === 'string' && expectedPackageName !== '') {
+    const owned = entries.filter(entry => entry?.moduleName === expectedPackageName)
+    if (owned.length === 0) {
+      problems.push(`清单里找不到本包 ${expectedPackageName}`)
+    } else if (owned.some(entry => entry?.enabled && entry?.fiberPhase !== 'active')) {
+      problems.push(
+        `本包 ${expectedPackageName} 未 active：${owned.map(e => `${String(e?.entryId)}:${String(e?.fiberPhase)}`).join(', ')}`,
+      )
+    }
+  }
+  return problems
+}
+
 /** 观察窗自检的预算上限（入口脚本消费；写在这里便于测试与文档引用同一把尺）。 */
 export const WINDOW_BUDGETS = Object.freeze({
   bootMs: 240_000,

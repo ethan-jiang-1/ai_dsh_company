@@ -24,8 +24,8 @@ export const COMPANY_CONTRAST_ROOT_SELECTORS = [
   '[data-company-preset-seat]',
 ]
 
-/** DSH 0.2.2 Web 运行态控制台绊线正交规则。 */
-export const WIRE_RESYNC_TRIPWIRE_RE = /web boot:\s*warning|connection lost|gap repair|discontinuous/i
+/** DSH 0.2.2 Web 运行态控制台绊线正交规则（含 Loader slot entry crashed）。 */
+export const WIRE_RESYNC_TRIPWIRE_RE = /web boot:\s*warning|slot entry crashed|connection lost|gap repair|discontinuous/i
 
 /** DSH 0.2.2 新手/登录/预览引导遮罩匹配规则。 */
 export const ONBOARDING_DIALOG_RE = /Get started|开始使用|Add API Key|Sign in|Later|稍后/i

@@ -280,23 +280,85 @@ export async function stopHomeDshHolders({ home, excludePids = [] }) {
   return { available: true, error: undefined, stoppedPids: targets.map(h => h.pid) }
 }
 
+/** 通过 `?token=` 交换一次 DSH Web 会话 cookie 串。 */
+async function exchangeLiveCookie(url, signal) {
+  const parsedUrl = new URL(url)
+  const boot = await fetch(url, { redirect: 'manual', signal })
+  const cookie = boot.headers.getSetCookie().map(entry => entry.split(';')[0]).join('; ')
+  return { origin: parsedUrl.origin, cookie }
+}
+
 /** 换取 token cookie 并拉取运行中实例的 `/api/dev-diag/snapshot`。 */
-export async function fetchLiveBlackbox(url, timeoutMs = 1500) {
+export async function fetchLiveBlackbox(url, timeoutMs = 1500, preAuth) {
   if (typeof url !== 'string' || url === '') return { ok: false, reason: 'no instance URL recorded' }
   try {
-    const parsedUrl = new URL(url)
     const ac = new AbortController()
     const timer = setTimeout(() => ac.abort(), timeoutMs)
     try {
-      const boot = await fetch(url, { redirect: 'manual', signal: ac.signal })
-      const cookies = boot.headers.getSetCookie().map(entry => entry.split(';')[0]).join('; ')
-      const target = `${parsedUrl.origin}/api/dev-diag/snapshot`
-      const headers = cookies.length > 0 ? { cookie: cookies } : {}
+      const auth = preAuth ?? await exchangeLiveCookie(url, ac.signal)
+      const target = `${auth.origin}/api/dev-diag/snapshot`
+      const headers = auth.cookie.length > 0 ? { cookie: auth.cookie } : {}
       const res = await fetch(target, { headers, signal: ac.signal })
       if (res.status === 404) return { ok: false, status: 404, reason: 'dev-tab-diag overlay not mounted in this instance' }
       if (!res.ok) return { ok: false, status: res.status, reason: `HTTP ${String(res.status)}` }
       const snapshot = await res.json()
       return { ok: true, snapshot }
+    } finally {
+      clearTimeout(timer)
+    }
+  } catch (error) {
+    return { ok: false, reason: error instanceof Error ? error.message : String(error) }
+  }
+}
+
+/** 调用运行时 `/api/pluginInventory/list` 汇总 Loader fiber 与 preset 健康度。 */
+export async function fetchLivePluginInventory(url, timeoutMs = 1500, preAuth) {
+  if (typeof url !== 'string' || url === '') return { ok: false, reason: 'no instance URL recorded' }
+  try {
+    const ac = new AbortController()
+    const timer = setTimeout(() => ac.abort(), timeoutMs)
+    try {
+      const auth = preAuth ?? await exchangeLiveCookie(url, ac.signal)
+      const headers = {
+        'content-type': 'application/json',
+        ...(auth.cookie.length > 0 ? { cookie: auth.cookie } : {}),
+      }
+      const res = await fetch(`${auth.origin}/api/pluginInventory/list`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ type: 'client-request', rpcId: 'diag-inv-1', method: 'pluginInventory/list', payload: { args: {} } }),
+        signal: ac.signal,
+      })
+      if (res.status === 404) return { ok: false, status: 404, reason: 'pluginInventory/list endpoint unavailable (404)' }
+      if (!res.ok) return { ok: false, status: res.status, reason: `HTTP ${String(res.status)}` }
+      const body = await res.json()
+      if (body?.result?.ok !== true) {
+        return { ok: false, reason: redactDiagText(String(body?.result?.error?.message ?? 'RPC error')) }
+      }
+      const value = body.result.value ?? {}
+      const entries = Array.isArray(value.entries) ? value.entries : []
+      const presets = Array.isArray(value.agentPresets) ? value.agentPresets : []
+      const activeEntries = entries.filter(e => e?.fiberPhase === 'active').length
+      const pendingEntries = entries.filter(e => e?.fiberPhase === 'pending' || e?.fiberPhase === 'loading')
+      const failedEntries = entries.filter(e => e?.fiberPhase === 'failed')
+      const metaErrors = entries.filter(e => e?.meta?.error !== undefined)
+      const brokenPresets = presets.filter(p => p?.broken !== undefined)
+      return {
+        ok: true,
+        totalEntries: entries.length,
+        activeEntries,
+        pendingCount: pendingEntries.length,
+        failedCount: failedEntries.length,
+        metaErrorCount: metaErrors.length,
+        presetCount: presets.length,
+        brokenPresetCount: brokenPresets.length,
+        issues: [
+          ...failedEntries.map(e => ({ entryId: e.entryId, moduleName: e.moduleName, phase: 'failed', diagnostic: e.diagnostic ?? null })),
+          ...pendingEntries.slice(0, 10).map(e => ({ entryId: e.entryId, moduleName: e.moduleName, phase: e.fiberPhase })),
+          ...metaErrors.map(e => ({ entryId: e.entryId, moduleName: e.moduleName, phase: 'meta-error', diagnostic: String(e.meta.error) })),
+          ...brokenPresets.map(p => ({ preset: p.id, phase: 'broken-preset', diagnostic: String(p.broken) })),
+        ].slice(0, 20),
+      }
     } finally {
       clearTimeout(timer)
     }
@@ -600,15 +662,29 @@ export async function scanLiveDevState({
   }
   sessions.sort((a, b) => b.mtimeMs - a.mtimeMs)
 
-  const liveBlackbox = fetchLive && currentLedgerAlive && typeof currentLedger?.url === 'string'
-    ? await fetchLiveBlackbox(currentLedger.url)
-    : { ok: false, reason: currentLedgerAlive ? 'skipped' : 'no live recorded instance' }
+  let liveBlackbox = { ok: false, reason: currentLedgerAlive ? 'skipped' : 'no live recorded instance' }
+  let liveInventory = { ok: false, reason: currentLedgerAlive ? 'skipped' : 'no live recorded instance' }
+  if (fetchLive && currentLedgerAlive && typeof currentLedger?.url === 'string') {
+    try {
+      const preAuth = await exchangeLiveCookie(currentLedger.url, AbortSignal.timeout(1500))
+      ;[liveBlackbox, liveInventory] = await Promise.all([
+        fetchLiveBlackbox(currentLedger.url, 1500, preAuth),
+        fetchLivePluginInventory(currentLedger.url, 1500, preAuth),
+      ])
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error)
+      liveBlackbox = { ok: false, reason }
+      liveInventory = { ok: false, reason }
+    }
+  }
 
   const blackboxLogTail = readJsonlTail(join(absHome, 'logs', 'dev-blackbox.jsonl'), limit)
   const companyHostLogTail = readJsonlTail(join(absHome, 'logs', 'company-host.log'), 10)
   const companyClientErrorsTail = readJsonlTail(join(absHome, 'logs', 'company-client-errors.log'), 10)
   const webLogTail = readLatestWebLogTail(absRoot, 15)
   const startupLogTail = readLatestStartupLogTail(absHome, 15)
+  const scopeVisibilityHints = (startupLogTail?.lines ?? [])
+    .filter(line => /\b(?:same-scope|other-scope)\b|隔离作用域|service\s+visibility/i.test(line))
   const lease = readCompanyLeaseFile(absHome)
 
   return {
@@ -636,11 +712,13 @@ export async function scanLiveDevState({
     lockedSessions: sessions.filter(s => s.lockHolders.length > 0),
     recentSessions: sessions.slice(0, limit),
     liveBlackbox,
+    liveInventory,
     blackboxLogTail,
     companyHostLogTail,
     companyClientErrorsTail,
     webLogTail,
     startupLogTail,
+    scopeVisibilityHints,
   }
 }
 
