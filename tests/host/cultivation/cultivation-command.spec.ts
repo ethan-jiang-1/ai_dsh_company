@@ -1,5 +1,5 @@
 import { writeFailureClause } from '../../../packages/company-pack/src/host/fs/write-failure.ts'
-import { cultivationWriteErrnoText, cultivationFailureReason, cultivationErrnoCodeOf } from '../../../packages/company-pack/src/host/cultivation/cultivation.ts'
+import { cultivationIoErrnoText, cultivationFailureReason, cultivationErrnoCodeOf } from '../../../packages/company-pack/src/host/cultivation/cultivation.ts'
 // 负例留证 2026-11-13：adopt 把 `as` 缺 slug 当默认 ⇒「adopt id as」写方法（BUG-117）；严格解析即红转绿。
 // 负例留证 2026-11-13：verify 不判 revokedAt ⇒ revoke 后 verify success（BUG-139）；加判断即绿。
 // 负例留证 2026-11-23：撤回筛选漏判 revokedAt ⇒ 历史已撤回记录的 revokedAt 被覆盖（BUG-349）；接入共享谓词即绿。
@@ -787,29 +787,29 @@ describe('cultivation 动态会话面：composedPresetOf 与 workingDirectory（
 // `/cultivation correct` 会把 `EACCES: permission denied, open '/…/records/2026…md.<uuid>.tmp'` 原样
 // 渲染进用户回执（zh 界面夹英文 errno + 绝对路径 + 临时文件名）；接住后给本地化建议、不回显路径。
 describe('BUG-647：写入类 errno 走本地化回执', () => {
-  const zhT: Parameters<typeof cultivationWriteErrnoText>[1] = (zh: string): string => zh
+  const zhT: Parameters<typeof cultivationIoErrnoText>[1] = (zh: string): string => zh
 
   it('BUG-647：EACCES/ENOSPC/EROFS 归一为本地化建议，且不回显绝对路径与临时文件名', () => {
     const raw = Object.assign(
       new Error("EACCES: permission denied, open '/Users/someone/ws/.dsh-company/cultivation/records/20261209-024056-2ktu.md.554a068c.tmp'"),
       { code: 'EACCES' },
     )
-    const text = cultivationWriteErrnoText(raw, zhT)
+    const text = cultivationIoErrnoText(raw, zhT)
     expect(text).toBeDefined()
     expect(text).toContain('EACCES')
-    expect(text).toContain('工作区或方法层目录不可写')
+    expect(text).toContain('工作区或方法层目录不可读或不可写')
     expect(text).not.toContain('/Users/')
     expect(text).not.toContain('.tmp')
-    expect(cultivationWriteErrnoText(Object.assign(new Error('x'), { code: 'ENOSPC' }), zhT)).toContain('ENOSPC')
+    expect(cultivationIoErrnoText(Object.assign(new Error('x'), { code: 'ENOSPC' }), zhT)).toContain('ENOSPC')
     // 非写入类异常仍返回 undefined（保持 fail-loud，不被友好文案盖住）
-    expect(cultivationWriteErrnoText(Object.assign(new Error('boom'), { code: 'EINVAL' }), zhT)).toBeUndefined()
-    expect(cultivationWriteErrnoText(new Error('boom'), zhT)).toBeUndefined()
-    expect(cultivationWriteErrnoText('boom', zhT)).toBeUndefined()
+    expect(cultivationIoErrnoText(Object.assign(new Error('boom'), { code: 'EINVAL' }), zhT)).toBeUndefined()
+    expect(cultivationIoErrnoText(new Error('boom'), zhT)).toBeUndefined()
+    expect(cultivationIoErrnoText('boom', zhT)).toBeUndefined()
   })
 
   it('BUG-647：命令边界确实接住了这条归一', () => {
     const source = readFileSync('packages/company-pack/src/host/cultivation/cultivation.ts', 'utf8')
-    expect(source).toContain('const writeErrnoText = cultivationWriteErrnoText(error, t)')
+    expect(source).toContain('const ioErrnoText = cultivationIoErrnoText(error, t)')
   })
 })
 
@@ -846,10 +846,10 @@ describe('BUG-648：撤回失败原因不含内部路径', () => {
 // 负例留证 2026-12-09：BUG-649。把归一文案改回「写入培养记录失败…工作区目录不可写」⇒ 本用例红：
 // 同一层同时接住记录写入与方法层写入（adopt/revoke），只说"记录"会让用户误判失败面。
 describe('BUG-649：写入失败文案区分记录与方法层', () => {
-  const zhT: Parameters<typeof cultivationWriteErrnoText>[1] = (zh: string): string => zh
+  const zhT: Parameters<typeof cultivationIoErrnoText>[1] = (zh: string): string => zh
 
   it('BUG-649：文案说「培养数据」并点明方法层，不再只说「记录」', () => {
-    const text = cultivationWriteErrnoText(Object.assign(new Error('EACCES: nope'), { code: 'EACCES' }), zhT) ?? ''
+    const text = cultivationIoErrnoText(Object.assign(new Error('EACCES: nope'), { code: 'EACCES' }), zhT) ?? ''
     expect(text).toContain('培养数据')
     expect(text).toContain('方法层')
     expect(text).not.toContain('写入培养记录失败')
@@ -899,5 +899,25 @@ describe('BUG-657：check 回执不泄漏记录目录与方法读取路径', () 
     expect(source).not.toContain('记录目录不可达：${recordsDir}')
     expect(source).toContain('.dsh-company/cultivation/records 读不到')
     expect(source).not.toContain('读方法 ${slug} 失败：${(error as Error).message}')
+  })
+})
+
+// 负例留证 2026-12-09：BUG-658。命令边界的 errno 兜底原来措辞是「写入培养数据失败…磁盘已满」，
+// 但同一层也接住 check/archive 这类**读取**失败的 errno ⇒ 读失败时把用户引到"磁盘满"这种无关方向。
+describe('BUG-658：命令边界 errno 文案对读/写都成立', () => {
+  const zhT: Parameters<typeof cultivationIoErrnoText>[1] = (zh: string): string => zh
+
+  it('BUG-658：EACCES 兜底说「读写」，不再单说「写入失败」', () => {
+    const text = cultivationIoErrnoText(Object.assign(new Error('EACCES: nope'), { code: 'EACCES' }), zhT) ?? ''
+    expect(text).toContain('读写培养数据失败')
+    expect(text).toContain('不可读或不可写')
+    expect(text).not.toContain('写入培养数据失败（')
+  })
+
+  it('BUG-658：边界改用新名，旧名只是别名（不再被调用）', () => {
+    const source = readFileSync('packages/company-pack/src/host/cultivation/cultivation.ts', 'utf8')
+    expect(source).toContain('const ioErrnoText = cultivationIoErrnoText(error, t)')
+    expect(source).not.toContain('cultivationWriteErrnoText(error, t)')
+    expect(source).toContain('@deprecated 用 {@link cultivationIoErrnoText}')
   })
 })

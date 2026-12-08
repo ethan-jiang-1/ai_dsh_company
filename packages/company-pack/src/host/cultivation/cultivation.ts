@@ -395,17 +395,28 @@ export function cultivationFailureReason(error: unknown, t: CultivationText): st
   return writeFailureClause(error, t)
 }
 
-export function cultivationWriteErrnoText(error: unknown, t: CultivationText): string | undefined {
+/**
+ * 命令边界的 errno 兜底回执（BUG-647/649/658）。
+ *
+ * 这层接住的是**任意** cultivation 数据访问的 errno——写（correct/adopt/revoke）与读（check/archive/purge 的扫描）
+ * 都可能落进来，而边界拿不到"这次是读还是写"。因此措辞必须对两者都成立（BUG-658：早先说成"写入"，
+ * 读失败时会把用户引到"磁盘满"这种无关方向）；只留 errno 码，不回显路径。
+ * @param error - 捕获到的异常。
+ * @param t - 本地化文本构造器。
+ * @returns 本地化回执；非写入/读取类 errno 时返回 `undefined`（保持 fail-loud）。
+ */
+export function cultivationIoErrnoText(error: unknown, t: CultivationText): string | undefined {
   const code = cultivationErrnoCodeOf(error)
   if (code === undefined) return undefined
   if (!WRITE_ERRNO_CODES.includes(code)) return undefined
-  // 措辞用"培养数据"而不是"培养记录"：同一层也接住方法层（adopt/revoke 写 SKILL.md）的失败，
-  // 说成"记录"会让用户误判是哪一半没写成（BUG-649）。
   return t(
-    `写入培养数据失败（${code}）：工作区或方法层目录不可写、磁盘已满。修好权限/空间后重试。`,
-    `Failed to write cultivation data (${code}): the workspace or methods directory is not writable, or the disk is full. Fix permissions or free space and retry.`,
+    `读写培养数据失败（${code}）：工作区或方法层目录不可读或不可写、磁盘已满。修好权限/空间后重试。`,
+    `Reading or writing cultivation data failed (${code}): the workspace or methods directory is unreadable or not writable, or the disk is full. Fix permissions or free space and retry.`,
   )
 }
+
+/** @deprecated 用 {@link cultivationIoErrnoText}（BUG-658：这层也接住读取失败，旧名会误导）。 */
+export const cultivationWriteErrnoText = cultivationIoErrnoText
 
 function unsafeCultivationErrorText(error: unknown, t: CultivationText): string | undefined {
   if (error instanceof UnsafeCultivationPathError) {
@@ -457,8 +468,8 @@ function cultivationCommandHandler(
       const unsafeText = unsafeCultivationErrorText(error, t)
       if (unsafeText !== undefined) return { kind: 'error', text: unsafeText }
       // BUG-647：写入类 errno 也走本地化回执，别把 Node 原始错误串（含绝对路径与临时文件名）抛给用户。
-      const writeErrnoText = cultivationWriteErrnoText(error, t)
-      if (writeErrnoText !== undefined) return { kind: 'error', text: writeErrnoText }
+      const ioErrnoText = cultivationIoErrnoText(error, t)
+      if (ioErrnoText !== undefined) return { kind: 'error', text: ioErrnoText }
       if (error instanceof CompanyWriteBlockedError) {
         // en 下给「停写」这句的英文（reason 原文原样附上，不伪造翻译，BUG-326）。
         return { kind: 'error', text: t(error.message, error.messageEn) }
