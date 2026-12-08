@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { mergeEnViews } from '../../tools/lib/probe/browser-audit.ts'
 // 状态：常驻
 // ui-scene 冒烟：**自起观察窗** → 真浏览器跑完整公司页签扫（含浏览器错误环）→ 成功/失败都留证。
 // 何时跑：client 面改动后、呈现给用户前、或用户报「页面某个面板不对」要复现时。
@@ -1359,12 +1360,9 @@ if (EXPECTED) {
 }
 
 if (LANG === 'en') {
-  const texts: Array<[string, unknown]> = [
-    ...Object.entries(verdict?.tabTexts ?? {}).filter(([title]) => title !== '(attached)'),
-    ...Object.entries(verdict?.hqTabTexts ?? {}).map(([title, text]): [string, unknown] => [`HQ:${title}`, text]),
-    // BUG-641：种盘 EN 档的 HQ 四空间由 seeded 子检查实测抓取（默认档不跑 layout audit，hqTabTexts 为空）。
-    ...Object.entries(seededEnHqTexts).map(([title, text]): [string, unknown] => [`HQ:${title}`, text]),
-  ]
+  // BUG-641：种盘 EN 档的 HQ 四空间由 seeded 子检查实测抓取（默认档不跑 layout audit，hqTabTexts 为空）。
+  // BUG-655：两路 HQ 文本会重名，合并去重后再判——否则日志里的「N 个页签/HQ 视图」虚高。
+  const texts = mergeEnViews(verdict?.tabTexts, verdict?.hqTabTexts, seededEnHqTexts)
   const cjk = texts.filter(([title, text]) => {
     const raw = unknownText(text ?? '')
     // --seeded 模式故意落盘旧版中文样例 kb/company.md；仅在 HQ 页签剔除这两处用户底牌字面量，保留其余所有 Chrome/文案的严检。

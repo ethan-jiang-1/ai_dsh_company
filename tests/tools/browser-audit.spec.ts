@@ -21,6 +21,7 @@ import {
   assertNoTranspilerHelpers,
   blendRgba,
   buildOnboardingAutoDismissScript,
+  mergeEnViews,
   buildContainerClipAuditScript,
   buildContrastAuditScript,
   buildOverflowAuditScript,
@@ -267,5 +268,25 @@ describe('pure browser audit & exploration helpers (tools/lib/probe/browser-audi
     expect(badBudget.ok).toBe(false)
     expect(badBudget.violations).toHaveLength(2)
     expect(badBudget.sequence).toEqual(['session/page', 'workspaceFiles/read', 'workspaceFiles/read', 'workspaceFiles/read'])
+  })
+})
+
+// 负例留证 2026-12-09：BUG-655。三档组合档里 `hqTabTexts`（审计抓）与 `seededEnHqTexts`（种盘子检查抓）
+// 含同名四空间，直接拼数组会把同一视图算两次（日志实测打印 10，唯一视图 6）；去重后计数诚实。
+describe('BUG-655：EN 清洁度视图去重', () => {
+  it('BUG-655：两路 HQ 文本同名时只算一次，且后到的覆盖先到的', () => {
+    const merged = mergeEnViews(
+      { 'War Room': 'live desk', '(attached)': 'x' },
+      { Briefing: 'from audit', 'Charter & Rules': 'audit charter' },
+      { Briefing: 'from seeded', 'Executive Bench': 'seeded bench' },
+    )
+    const titles = merged.map(([title]) => title)
+    expect(titles).toEqual(['War Room', 'HQ:Briefing', 'HQ:Charter & Rules', 'HQ:Executive Bench'])
+    expect(titles.filter(title => title === 'HQ:Briefing')).toHaveLength(1)
+    expect(merged.find(([title]) => title === 'HQ:Briefing')?.[1]).toBe('from seeded')
+    expect(titles).not.toContain('(attached)')
+    // 仅审计一路时也照常工作
+    expect(mergeEnViews({ 'War Room': 'x' }, { Briefing: 'only audit' }, undefined).map(([t]) => t))
+      .toEqual(['War Room', 'HQ:Briefing'])
   })
 })

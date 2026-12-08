@@ -640,14 +640,14 @@
 | 628 | 2026-12-07 | tests/client/startup/strategy-panel.spec.ts:771；tests/client/startup/strategy-panel.spec.ts:824；tests/client/ux/company-hq.spec.ts:3217；tests/client/ux/inline-coaching-overlay.spec.ts:142 |
 | 629 | 2026-12-07 | tests/client/cultivation/cultivation-actions.spec.ts:268；tests/client/cultivation/cultivation-board-actions.spec.ts:813；tests/host/cultivation/cultivation-command.spec.ts:759；tests/lib/cultivation/cultivation.spec.ts:358 |
 | 630 | 2026-12-08 | tests/tools/seed-session.spec.ts:50；tests/tools/seed-session.spec.ts:54 |
-| 631 | 2026-12-08 | tests/tools/browser-audit.spec.ts:107 |
+| 631 | 2026-12-08 | tests/tools/browser-audit.spec.ts:108 |
 | 632 | 2026-12-08 | tests/client/ui/client-css.spec.ts:214 |
 | 633 | 2026-12-08 | tests/tools/cdp-probe-session-menu-assertion.spec.ts:19；tests/tools/cdp-probe-session-menu-assertion.spec.ts:23 |
 | 634 | 2026-12-08 | tests/tools/cdp-probe-phase-b-preflight.spec.ts:20；tests/tools/cdp-probe-phase-b-preflight.spec.ts:24 |
 | 635 | 2026-12-08 | tests/tools/seed-session.spec.ts:50；tests/tools/seed-session.spec.ts:63 |
 | 636 | 2026-12-08 | tests/client/ux/subagent-chat-title.spec.ts:43；tests/client/ux/subagent-chat-title.spec.ts:46 |
 | 637 | 2026-12-08 | tests/client/tabs/company-tab-registration.spec.ts:308 |
-| 638 | 2026-12-08 | tests/tools/browser-audit.spec.ts:95 |
+| 638 | 2026-12-08 | tests/tools/browser-audit.spec.ts:96 |
 | 639 | 2026-12-09 | tests/client/cultivation/cultivation-copy.spec.ts:25 |
 | 640 | 2026-12-09 | tests/client/cultivation/cultivation-board.spec.ts:62 |
 | 641 | 2026-12-09 | tests/tools/seed-session.spec.ts:32；tests/tools/seed-session.spec.ts:33 |

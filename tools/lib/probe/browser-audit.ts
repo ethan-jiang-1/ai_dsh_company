@@ -412,6 +412,32 @@ export function buildOnboardingAutoDismissScript(): string {
 }
 
 /**
+ * 合并 EN 清洁度要检查的「视图文本」（BUG-655）。
+ *
+ * 为什么需要合并：`--audit-layout` 会把 HQ 四空间抓进 `verdict.hqTabTexts`，种盘子检查又会实测抓一遍
+ * （`seededEnHqTexts`，BUG-641）。两份同名条目直接拼数组会把同一个视图算两次——日志里的「N 个页签/HQ 视图」
+ * 因此虚高（三档组合档实测打印 10，唯一视图只有 6）。这里按 `HQ:<space>` / 页签标题去重，后到的一份覆盖前一份。
+ * @param tabTexts - 页签正文（`--texts` 抓取）。
+ * @param hqTabTexts - 布局审计抓的 HQ 四空间。
+ * @param seededHqTexts - 种盘子检查实测抓的 HQ 四空间（可选）。
+ * @returns 去重后的 `[标题, 文本]` 列表，顺序保持首次出现。
+ */
+export function mergeEnViews(
+  tabTexts: Readonly<Record<string, unknown>> | undefined,
+  hqTabTexts: Readonly<Record<string, unknown>> | undefined,
+  seededHqTexts: Readonly<Record<string, unknown>> | undefined,
+): Array<[string, unknown]> {
+  const merged = new Map<string, unknown>()
+  for (const [title, text] of Object.entries(tabTexts ?? {})) {
+    if (title === '(attached)') continue
+    merged.set(title, text)
+  }
+  for (const [title, text] of Object.entries(hqTabTexts ?? {})) merged.set(`HQ:${title}`, text)
+  for (const [title, text] of Object.entries(seededHqTexts ?? {})) merged.set(`HQ:${title}`, text)
+  return [...merged.entries()]
+}
+
+/**
  * 构造在真浏览器上下文内执行的横向溢出检查 IIFE 源码。
  * @param {{ readonly tolerancePx?: number }} [options]
  * @returns {string}
