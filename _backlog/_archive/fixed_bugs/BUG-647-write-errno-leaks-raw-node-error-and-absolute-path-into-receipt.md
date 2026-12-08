@@ -1,14 +1,16 @@
 ---
-status: 修复就绪
+status: 已修
 severity: P2
 opened: 2026-12-09
 ---
 
 # BUG-647：只读工作区下 `/cultivation correct` 把 Node 原始错误串 + 绝对路径 + 临时文件名渲染进用户回执
 
-> 严重级别：P2（用户可见回执里夹英文 errno、主机绝对路径与内部临时文件名；无行动建议）｜发现：2026-12-09｜状态：修复就绪
+> 严重级别：P2（用户可见回执里夹英文 errno、主机绝对路径与内部临时文件名；无行动建议）｜发现：2026-12-09｜状态：已修｜审查：agent — 真浏览器只读盘复跑 + 用例
 >
 > 用户 2026-12-09 放宽口径到 P0–P2 后纳入本批。
+
+> **留痕**：commit `7cf97bb3`（写入 errno 归一）
 
 ## 症状
 
@@ -66,3 +68,16 @@ bash -c 'R=$(ls -d runtime/tmp/ui-scene-*/*/company-workspace/.dsh-company/culti
   （无路径、无临时文件名）；
 - `tests/host/cultivation/cultivation-command.spec.ts` 的 BUG-647 用例覆盖三种写入 errno + 三种非写入输入（返回 `undefined`）+ 命令边界接线；
 - `pnpm typecheck` / `lint` / `dup` / `test` / `verify` 全绿。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/host/cultivation/cultivation.ts`、`tests/host/cultivation/cultivation-command.spec.ts`
+- 红：`npx vitest run tests/host/cultivation/cultivation-command.spec.ts`
+- 绿：`npx vitest run tests/host/cultivation/cultivation-command.spec.ts`
+- 提交：commit 7cf97bb3
+
+红 = 把 `cultivationWriteErrnoText` 从命令边界去掉后，只读工作区下的回执是
+`EACCES: permission denied, open '<home>/…/records/2026…md.<uuid>.tmp'`（英文 errno + 绝对路径 + 临时文件名）；
+绿 = 用例覆盖三种写入 errno（含"不回显路径/临时文件名"断言）与三种非写入输入（返回 `undefined`，保持 fail-loud），
+真浏览器只读盘复跑回执为「写入培养记录失败（EACCES）：工作区目录不可写或磁盘已满。修好权限/空间后重试。」
+`pnpm test` 344 文件 3564 用例、typecheck/lint/dup/verify 全绿。

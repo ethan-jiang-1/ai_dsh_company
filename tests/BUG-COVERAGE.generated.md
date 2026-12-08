@@ -7,8 +7,8 @@
 
 | 指标 | 数量 |
 |---|---|
-| 已修卡 | 635 |
-| 有具名守卫 | 530 |
+| 已修卡 | 636 |
+| 有具名守卫 | 531 |
 | 无具名守卫 | 105 |
 | 覆盖率 | 83.5% |
 
@@ -656,3 +656,4 @@
 | 644 | 2026-12-09 | tests/client/ui/client-css.spec.ts:189；tests/client/ui/client-css.spec.ts:190；tests/client/ux/company-guide.spec.ts:384；tests/client/ux/company-guide.spec.ts:385 |
 | 645 | 2026-12-09 | tests/tools/cdp-driver-launch-retry.spec.ts:17；tests/tools/cdp-driver-launch-retry.spec.ts:20 |
 | 646 | 2026-12-09 | tests/repo/ci-en-lane-coverage.spec.ts:17；tests/repo/ci-en-lane-coverage.spec.ts:20 |
+| 647 | 2026-12-09 | tests/host/cultivation/cultivation-command.spec.ts:788；tests/host/cultivation/cultivation-command.spec.ts:791；tests/host/cultivation/cultivation-command.spec.ts:809 |
