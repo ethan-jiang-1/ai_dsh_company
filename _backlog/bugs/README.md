@@ -8,7 +8,7 @@
 
 ## 活跃清单
 
-- [BUG-630](BUG-630-ui-scene-lane-dies-on-vendor-cjs-require-under-tsx.md) · [BUG-631](BUG-631-contrast-audit-script-carries-transpiler-name-helper.md) · [BUG-632](BUG-632-css-double-escape-leaks-literal-25b8-text.md) · [BUG-633](BUG-633-session-menu-session-id-leak-and-unsatisfiable-layer0-assertion.md) · [BUG-634](BUG-634-evidence-shots-skips-demo-seeding-and-fails-on-empty-shell.md) · [BUG-635](BUG-635-seeded-subagent-headers-miss-origin-so-history-never-loads.md) · [BUG-636](BUG-636-subagent-chat-tab-falls-back-to-raw-session-id.md) — 待修（2026-12-08，7 张 / 2 P0 + 4 P1 + 1 P2）
+- [BUG-634](BUG-634-evidence-shots-skips-demo-seeding-and-fails-on-empty-shell.md) · [BUG-636](BUG-636-subagent-chat-tab-falls-back-to-raw-session-id.md) — 待修（2026-12-08 批；同批 `BUG-630/631/632/633/635` 已修并归档，commit `d76e6c2f`）
 
 ## 修复交接 · 2026-12-08 TS 对齐后探索工具链与 CSS 迁移缺陷批（5 张，未实施）
 

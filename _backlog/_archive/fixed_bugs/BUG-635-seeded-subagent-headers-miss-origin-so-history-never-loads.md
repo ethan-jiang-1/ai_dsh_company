@@ -1,14 +1,16 @@
 ---
-status: 修复就绪
+status: 已修
 severity: P1
 opened: 2026-12-08
 ---
 
 # BUG-635：种盘世界的子代理会话缺 `origin: 'subagent'` 与 `subagent/descriptor` ⇒ 历史读取永久失败（`subagent/unauthorized` → `descriptor is corrupt`），而 `--seeded` 车道全程绿灯
 
-> 严重级别：P1（探索工具链：CI 门禁跑在"坏世界"上且看不出来）｜发现：2026-12-08｜状态：修复就绪
+> 严重级别：P1（探索工具链：CI 门禁跑在"坏世界"上且看不出来）｜发现：2026-12-08｜状态：已修｜审查：agent — 回归守卫 + 车道实跑
 >
 > **场景**：DSH 0.2.2 二轮把 `ui-scene --seeded` 接进 CI，用它冷灌一个"逃生世界"（已交付后遇阻 / 已中断 / one-shot / depth-2 子代理）来守 `BUG-597..629` 那批委派与子代理 UI。
+
+> **留痕**：commit `d76e6c2f`（TS 对齐后探索工具链与 CSS 迁移缺陷批）
 
 ## 症状（同一根因的 4 个用户可见面，均已在种盘实例上实测）
 
@@ -95,3 +97,12 @@ type,version,id,createdAt,cwd,parentSession,isSeeded,delegationDepth,agentPreset
 - 作战室的「有 N 个会话的历史读不到」归零；
 - 子代理页签标题回到人类标题（`VP-Eng Follow-up Audit` 等），不再是裸 session id；
 - 车道**新增**一条正向断言：种盘世界里逐个打开子代理会话并断言其历史正文可读（否则本卡修完仍可能被下一次夹具漂移悄悄打回）。
+
+## 修复证据
+
+- 改动面：`tools/drivers/seed-session.ts`
+- 红：`pnpm exec tsx checks/lanes/ui-scene.entry.ts --isolated --seeded --keep`
+- 绿：`pnpm exec tsx checks/lanes/ui-scene.entry.ts --isolated --seeded --keep`
+- 提交：commit d76e6c2f
+
+红 = 种盘实例里三条子代理会话主视图/右栏均 `subagent/unauthorized`，作战室「有 3 个会话的历史读不到」；绿 = 同档 ALL PASS，且实例内子代理历史正文可读、作战室该提示消失（`none`）。'

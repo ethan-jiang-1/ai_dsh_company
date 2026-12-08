@@ -1,14 +1,16 @@
 ---
-status: 修复就绪
+status: 已修
 severity: P0
 opened: 2026-12-08
 ---
 
 # BUG-630：`ui-scene` 真浏览器车道在导入期崩溃——`createRequire` 载入的 vendor 构建产物被 tsx 按 `tsconfig` paths 换成 vendor TS 源并以 CJS 编译
 
-> 严重级别：P0（阻断）｜发现：2026-12-08｜状态：修复就绪
+> 严重级别：P0（阻断）｜发现：2026-12-08｜状态：已修｜审查：agent — 回归守卫 + 车道实跑
 >
 > **场景**：TS 对齐第 3 阶段把 `tools/` 全量迁 `.ts` 后，车道的跑法从 `node checks/lanes/*.entry.mjs` 变成 `pnpm exec tsx checks/lanes/*.entry.ts`。
+
+> **留痕**：commit `d76e6c2f`（TS 对齐后探索工具链与 CSS 迁移缺陷批）
 
 ## 症状
 
@@ -63,3 +65,12 @@ requireVendor('vendor/dsh/packages/session/session-persistence-jsonl/lib/index.j
 - `pnpm exec tsx checks/lanes/ui-scene.entry.ts --help` 输出用法且 exit 0；
 - `pnpm exec tsx checks/lanes/ui-scene.entry.ts --isolated --seeded` 与 `--lang en` 恢复 ALL PASS；
 - `behavior-eval --mock` 仍 ALL PASS（确认没有把另一条 vendor 载入路径改坏）。
+
+## 修复证据
+
+- 改动面：`tools/drivers/seed-session.ts`
+- 红：`pnpm exec tsx checks/lanes/ui-scene.entry.ts --help`
+- 绿：`pnpm exec tsx checks/lanes/ui-scene.entry.ts --help`
+- 提交：commit d76e6c2f
+
+红 = 导入期 `TypeError: Cannot destructure property 'Weekday' …`（exit 1，连 `--help` 都起不来）；绿 = 打印用法并 exit 0（同一命令，修前修后各跑一次）。'

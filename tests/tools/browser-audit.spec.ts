@@ -85,6 +85,9 @@ describe('pure browser audit & exploration helpers (tools/lib/probe/browser-audi
     expect(overflowSrc).toContain('docOverflowPx')
   })
 
+  // 负例留证 2026-12-08：BUG-631。真树把 `parseCssColor` 的 `clamp255` 写回具名内层函数后，
+  // tsx 转译出的 `__name(...)` 让 `buildContrastAuditScript` 在构建期直接抛（页面里则 ReferenceError，
+  // 对比度 checkedCount=0）；还原成内联算式后本档复绿，车道 `--isolated --seeded` 同时回到 ALL PASS。
   it('BUG-631：序列化脚本的转译器 helper 在构建期 fail-loud（`__name` 会让对比度守卫在页面里 ReferenceError）', () => {
     // `buildContrastAuditScript` 用 `fn.toString()` 把纯函数源码嵌进页面 IIFE，而 `.toString()` 拿到的是
     // **转译后**源码：tsx/esbuild `keepNames` 会给具名内层函数包 `__name(...)`，页面没有该 helper

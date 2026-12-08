@@ -1,14 +1,16 @@
 ---
-status: 修复就绪
+status: 已修
 severity: P1
 opened: 2026-12-08
 ---
 
 # BUG-633：0.2.2 把 `session-id` 迁进 additive-only `contextMenus` 后无法遮蔽，而 `layer0-session-menu` 仍断言"零泄漏" ⇒ 车道恒红（不可满足断言）
 
-> 严重级别：P1（真实页面泄漏开发向动作 + 探针假红，双重失真）｜发现：2026-12-08｜状态：修复就绪
+> 严重级别：P1（真实页面泄漏开发向动作 + 探针假红，双重失真）｜发现：2026-12-08｜状态：已修｜审查：agent — 回归守卫 + 车道实跑
 >
 > **场景**：vendor pin 升到 `dsh-v0.2.2-rc.5` 后，右键菜单/会话菜单统一收敛到 `ctx.contextMenus`。
+
+> **留痕**：commit `d76e6c2f`（TS 对齐后探索工具链与 CSS 迁移缺陷批）
 
 ## 症状
 
@@ -62,3 +64,12 @@ pnpm exec tsx checks/lanes/ui-scene.entry.ts --isolated --audit-layout --slash-c
 - `--lang en` 同档 ALL PASS；
 - 真页面会话菜单仍能打开且带 `Pin/Rename/Fork/Archive`（正向断言真的在跑，不是空转）；
 - `layoutChecks` 里 `layer0-session-menu.leaked` 仍记录 `["复制 Session ID"]`（证据可追溯，不掩盖事实）。
+
+## 修复证据
+
+- 改动面：`probes/browser-visual/cdp-probe.ts`
+- 红：`pnpm exec tsx checks/lanes/ui-scene.entry.ts --isolated --audit-layout --slash-check`
+- 绿：`pnpm exec tsx checks/lanes/ui-scene.entry.ts --isolated --audit-layout --slash-check`
+- 提交：commit d76e6c2f
+
+红 = `layer0-session-menu: leaked session-id action ["复制 Session ID"]`（唯一失败项，zh/en 双档）；绿 = 同档 ALL PASS，且 `layoutChecks` 里 `leaked` 仍记录该动作（遥测保留）。'

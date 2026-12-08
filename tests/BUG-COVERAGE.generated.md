@@ -7,10 +7,10 @@
 
 | 指标 | 数量 |
 |---|---|
-| 已修卡 | 618 |
-| 有具名守卫 | 513 |
+| 已修卡 | 623 |
+| 有具名守卫 | 518 |
 | 无具名守卫 | 105 |
-| 覆盖率 | 83.0% |
+| 覆盖率 | 83.1% |
 
 ## 无具名守卫（候选缺口，按 opened 倒序）
 
@@ -396,8 +396,8 @@
 | 383 | 2026-11-24 | tests/host/ledger/catalog.spec.ts:600 |
 | 384 | 2026-11-27 | tests/client/ux/company-hq.spec.ts:627 |
 | 385 | 2026-11-27 | tests/client/ux/company-hq.spec.ts:742 |
-| 386 | 2026-11-27 | tests/client/ui/client-css.spec.ts:240；tests/client/ui/client-css.spec.ts:241 |
-| 387 | 2026-11-27 | tests/client/ui/client-css.spec.ts:240；tests/client/ui/client-css.spec.ts:259；tests/client/ux/company-hub-tabs.spec.ts:244 |
+| 386 | 2026-11-27 | tests/client/ui/client-css.spec.ts:243；tests/client/ui/client-css.spec.ts:244 |
+| 387 | 2026-11-27 | tests/client/ui/client-css.spec.ts:243；tests/client/ui/client-css.spec.ts:262；tests/client/ux/company-hub-tabs.spec.ts:244 |
 | 388 | 2026-11-27 | tests/client/contract/attention-parity.property.spec.ts:255；tests/client/tabs/attention-tab.spec.ts:415；tests/client/wiring/attention.spec.ts:594 |
 | 389 | 2026-11-27 | tests/client/ux/signoff-card.spec.ts:169；tests/host/commands/signoff-language.spec.ts:114 |
 | 390 | 2026-11-27 | tests/client/tabs/attention-tab.spec.ts:119；tests/client/tabs/company-tabs-body.spec.ts:261；tests/client/ux/company-hq.spec.ts:818；tests/lib/presence/presence-board.spec.ts:149；tests/lib/shared/text-and-status.spec.ts:33 |
@@ -408,12 +408,12 @@
 | 395 | 2026-11-27 | tests/client/tabs/dag-panel.spec.ts:132；tests/client/tabs/dag-panel.spec.ts:146；tests/client/tabs/deliverables-tab-states.spec.ts:110 |
 | 396 | 2026-11-27 | tests/client/cultivation/cultivation-compose-context.spec.ts:256；tests/client/cultivation/cultivation-context-picker.spec.ts:173；tests/client/cultivation/cultivation-view.spec.ts:110 |
 | 397 | 2026-11-27 | tests/client/cultivation/cultivation-board-actions.spec.ts:619；tests/client/cultivation/cultivation-compose-context.spec.ts:279；tests/client/tabs/dag-panel.spec.ts:267；tests/client/tabs/dag-panel.spec.ts:298；tests/client/wiring/instance-guard.spec.ts:112 |
-| 398 | 2026-11-27 | tests/client/tabs/deliverables-tab-states.spec.ts:152；tests/client/tabs/panel-frame.spec.ts:102；tests/client/ui/client-css.spec.ts:287；tests/client/ux/ambient-chrome.spec.ts:295；tests/client/ux/company-hq.spec.ts:995 |
+| 398 | 2026-11-27 | tests/client/tabs/deliverables-tab-states.spec.ts:152；tests/client/tabs/panel-frame.spec.ts:102；tests/client/ui/client-css.spec.ts:290；tests/client/ux/ambient-chrome.spec.ts:295；tests/client/ux/company-hq.spec.ts:995 |
 | 399 | 2026-11-27 | tests/client/ux/company-hq.spec.ts:1112；tests/client/ux/company-triggers-shortcuts.spec.ts:287；tests/client/ux/company-turn-tail.spec.ts:220 |
 | 400 | 2026-11-27 | tests/client/cultivation/cultivation-board-actions.spec.ts:653；tests/client/cultivation/cultivation-context-picker.spec.ts:198；tests/client/cultivation/cultivation-data.spec.ts:203；tests/client/startup/command-scope-hint.spec.ts:96；tests/client/ux/ambient-chrome.spec.ts:333 |
 | 401 | 2026-11-27 | tests/client/tabs/company-panels.spec.ts:161；tests/client/tabs/company-panels.spec.ts:372；tests/client/tabs/company-panels.spec.ts:415；tests/client/ux/signoff-card.spec.ts:398；tests/client/wiring/attention.spec.ts:522；tests/client/wiring/error-relay.spec.ts:117；tests/client/wiring/error-relay.spec.ts:146；tests/client/wiring/error-ring.spec.ts:204 |
-| 402 | 2026-11-27 | tests/client/ui/client-css.spec.ts:299 |
-| 403 | 2026-11-27 | tests/client/tabs/panel-frame.spec.ts:107；tests/client/ui/client-css.spec.ts:308；tests/client/ux/company-hq.spec.ts:1179；tests/client/ux/company-hub-tabs.spec.ts:285；tests/client/wiring/instance-guard.spec.ts:160 |
+| 402 | 2026-11-27 | tests/client/ui/client-css.spec.ts:302 |
+| 403 | 2026-11-27 | tests/client/tabs/panel-frame.spec.ts:107；tests/client/ui/client-css.spec.ts:311；tests/client/ux/company-hq.spec.ts:1179；tests/client/ux/company-hub-tabs.spec.ts:285；tests/client/wiring/instance-guard.spec.ts:160 |
 | 404 | 2026-11-27 | tests/client/cultivation/cultivation-board-actions.spec.ts:727；tests/client/ux/ambient-chrome.spec.ts:333；tests/client/wiring/attention-source.spec.ts:38 |
 | 405 | 2026-11-27 | tests/client/cultivation/cultivation-context.spec.ts:333；tests/client/cultivation/cultivation-copy.spec.ts:129；tests/host/cultivation/cultivation-command.spec.ts:562；tests/host/cultivation/cultivation-command.spec.ts:588；tests/host/cultivation/cultivation-context.spec.ts:198；tests/host/run-bundle/write-gate.spec.ts:105 |
 | 406 | 2026-11-27 | tests/checks/pre-push-surfaces.test.ts:165 |
@@ -421,15 +421,15 @@
 | 408 | 2026-11-28 | tests/client/cultivation/cultivation-board.spec.ts:411 |
 | 409 | 2026-11-28 | tests/client/ux/company-hq.spec.ts:1548 |
 | 410 | 2026-11-28 | tests/client/ux/company-hq.spec.ts:1674 |
-| 411 | 2026-11-28 | tests/client/ui/client-css.spec.ts:387；tests/client/ux/company-resources.spec.ts:751 |
-| 412 | 2026-11-28 | tests/client/tabs/deliverables-tab-states.spec.ts:349；tests/client/ui/client-css.spec.ts:515 |
+| 411 | 2026-11-28 | tests/client/ui/client-css.spec.ts:390；tests/client/ux/company-resources.spec.ts:751 |
+| 412 | 2026-11-28 | tests/client/tabs/deliverables-tab-states.spec.ts:349；tests/client/ui/client-css.spec.ts:518 |
 | 413 | 2026-11-28 | tests/client/cultivation/cultivation-board-actions.spec.ts:653 |
 | 414 | 2026-11-28 | tests/client/ux/company-triggers-shortcuts.spec.ts:331 |
 | 415 | 2026-11-28 | tests/client/cultivation/cultivation-context.spec.ts:365；tests/client/ux/company-hq.spec.ts:1788；tests/client/ux/company-hq.spec.ts:1889 |
 | 416 | 2026-11-28 | tests/client/ux/company-resources.spec.ts:913 |
 | 417 | 2026-11-28 | tests/client/ux/company-turn-tail.spec.ts:271；tests/client/ux/company-user-text.spec.ts:130 |
 | 418 | 2026-11-28 | tests/client/tabs/dag-panel.spec.ts:267；tests/client/tabs/dag-panel.spec.ts:331；tests/client/tabs/deliverables-tab-states.spec.ts:384 |
-| 419 | 2026-11-28 | tests/client/startup/strategy-panel.spec.ts:239；tests/client/startup/strategy-panel.spec.ts:403；tests/client/ui/client-css.spec.ts:536；tests/client/ux/signoff-card.spec.ts:430 |
+| 419 | 2026-11-28 | tests/client/startup/strategy-panel.spec.ts:239；tests/client/startup/strategy-panel.spec.ts:403；tests/client/ui/client-css.spec.ts:539；tests/client/ux/signoff-card.spec.ts:430 |
 | 420 | 2026-11-28 | tests/host/commands/req-command.spec.ts:525；tests/lib/docs/prd-check.spec.ts:443；tests/lib/docs/requirements-check.spec.ts:436 |
 | 421 | 2026-11-28 | tests/host/commands/delivery-command.spec.ts:372；tests/host/commands/prd-gate.spec.ts:248 |
 | 422 | 2026-11-28 | tests/checks/audit-scripts.test.ts:53；tests/tools/authorship.spec.ts:154；tests/tools/deliverables-audit.spec.ts:650 |
@@ -449,8 +449,8 @@
 | 437 | 2026-12-04 | tests/host/delegation/company-session-pulse.spec.ts:239 |
 | 438 | 2026-12-04 | tests/client/tabs/attention-tab.spec.ts:586；tests/client/wiring/attention-source.spec.ts:209 |
 | 439 | 2026-12-04 | tests/client/startup/strategy-panel.spec.ts:601；tests/client/wiring/company-slot-register.spec.ts:115 |
-| 440 | 2026-12-04 | tests/client/ui/client-css.spec.ts:566 |
-| 441 | 2026-12-04 | tests/client/ui/client-css.spec.ts:566 |
+| 440 | 2026-12-04 | tests/client/ui/client-css.spec.ts:569 |
+| 441 | 2026-12-04 | tests/client/ui/client-css.spec.ts:569 |
 | 442 | 2026-12-04 | tests/presets/presets.spec.ts:727 |
 | 443 | 2026-12-04 | tests/tools/behavior-eval-corpus.spec.ts:134 |
 | 444 | 2026-12-04 | tests/host/index/host-loader-composition.spec.ts:279 |
@@ -496,8 +496,8 @@
 | 484 | 2026-12-04 | tests/client/ux/company-hq.spec.ts:2254 |
 | 485 | 2026-12-04 | tests/client/cultivation/cultivation-compose-context.spec.ts:432；tests/client/cultivation/cultivation-context-data.spec.ts:337 |
 | 486 | 2026-12-04 | tests/client/ux/company-triggers-shortcuts.spec.ts:348 |
-| 487 | 2026-12-04 | tests/client/ui/client-css.spec.ts:606 |
-| 488 | 2026-12-04 | tests/client/ui/client-css.spec.ts:606；tests/client/ui/client-css.spec.ts:624 |
+| 487 | 2026-12-04 | tests/client/ui/client-css.spec.ts:609 |
+| 488 | 2026-12-04 | tests/client/ui/client-css.spec.ts:609；tests/client/ui/client-css.spec.ts:627 |
 | 489 | 2026-12-04 | tests/client/ux/company-resources.spec.ts:958 |
 | 490 | 2026-12-04 | tests/client/contract/workspace-text.spec.ts:302；tests/client/cultivation/cultivation-compose-context.spec.ts:463 |
 | 491 | 2026-12-04 | tests/lib/docs/requirements-check.spec.ts:224；tests/lib/docs/requirements-check.spec.ts:461；tests/lib/docs/requirements-check.spec.ts:462 |
@@ -525,7 +525,7 @@
 | 513 | 2026-12-04 | tests/host/commands/req-command.spec.ts:547；tests/host/commands/req-command.spec.ts:576 |
 | 514 | 2026-12-04 | tests/host/commands/command-language.spec.ts:89；tests/host/commands/signoff-language.spec.ts:54 |
 | 515 | 2026-12-04 | tests/client/ui/team-tool-card.spec.ts:220 |
-| 516 | 2026-12-04 | tests/client/ui/client-css.spec.ts:594；tests/client/ux/signoff-card.spec.ts:508 |
+| 516 | 2026-12-04 | tests/client/ui/client-css.spec.ts:597；tests/client/ux/signoff-card.spec.ts:508 |
 | 517 | 2026-12-04 | tests/client/tabs/deliverables-tab-states.spec.ts:682 |
 | 518 | 2026-12-04 | tests/client/contract/workspace-text.spec.ts:280；tests/client/wiring/title-state.spec.ts:50 |
 | 519 | 2026-12-04 | tests/content/doc-examples-contract.spec.ts:105；tests/presets/product-type-coverage.spec.ts:79 |
@@ -554,13 +554,13 @@
 | 542 | 2026-12-05 | tests/host/cultivation/cultivation-command.spec.ts:731 |
 | 543 | 2026-12-05 | tests/host/commands/prd-gate.spec.ts:462；tests/host/commands/req-command.spec.ts:592；tests/lib/docs/requirements-check.spec.ts:545 |
 | 544 | 2026-12-05 | tests/client/company-client-composition.spec.ts:84 |
-| 545 | 2026-12-05 | tests/client/ui/client-css.spec.ts:457 |
+| 545 | 2026-12-05 | tests/client/ui/client-css.spec.ts:460 |
 | 546 | 2026-12-05 | tests/client/ux/company-resources.spec.ts:352；tests/client/ux/company-resources.spec.ts:413；tests/client/ux/company-resources.spec.ts:444 |
 | 547 | 2026-12-05 | tests/client/ux/company-hq.spec.ts:414 |
 | 548 | 2026-12-05 | tests/client/ux/company-resources.spec.ts:150 |
 | 549 | 2026-12-05 | tests/client/ux/register-s2-ux.spec.ts:25 |
 | 550 | 2026-12-05 | tests/client/ux/ambient-chrome.spec.ts:121 |
-| 551 | 2026-12-05 | tests/client/ui/client-css.spec.ts:506；tests/client/wiring/instance-guard.spec.ts:140 |
+| 551 | 2026-12-05 | tests/client/ui/client-css.spec.ts:509；tests/client/wiring/instance-guard.spec.ts:140 |
 | 552 | 2026-12-05 | tests/host/commands/deliverables-command.spec.ts:85 |
 | 553 | 2026-12-05 | tests/client/cultivation/cultivation-board.spec.ts:266 |
 | 554 | 2026-12-05 | tests/client/ux/register-s1-ux.spec.ts:17 |
@@ -568,9 +568,9 @@
 | 556 | 2026-12-05 | tests/client/ux/company-triggers-shortcuts.spec.ts:85 |
 | 557 | 2026-12-05 | tests/client/wiring/attention.spec.ts:395 |
 | 558 | 2026-12-05 | tests/client/contract/workspace-text.spec.ts:244 |
-| 559 | 2026-12-05 | tests/client/ui/client-css.spec.ts:414 |
-| 560 | 2026-12-05 | tests/client/ui/client-css.spec.ts:422 |
-| 561 | 2026-12-05 | tests/client/ui/client-css.spec.ts:432 |
+| 559 | 2026-12-05 | tests/client/ui/client-css.spec.ts:417 |
+| 560 | 2026-12-05 | tests/client/ui/client-css.spec.ts:425 |
+| 561 | 2026-12-05 | tests/client/ui/client-css.spec.ts:435 |
 | 562 | 2026-12-05 | tests/client/company-ui-journeys.spec.ts:488；tests/client/cultivation/cultivation-compose-context.spec.ts:141 |
 | 563 | 2026-12-05 | tests/client/contract/workspace-text.spec.ts:263；tests/client/tabs/attention-tab.spec.ts:617；tests/client/wiring/attention-source.spec.ts:264 |
 | 564 | 2026-12-05 | tests/client/company-ui-journeys.spec.ts:488；tests/client/startup/strategy-panel.spec.ts:295 |
@@ -596,11 +596,11 @@
 | 584 | 2026-12-07 | tests/client/ux/delegation-invariants.spec.ts:156；tests/lib/delegation/delegation-tree.spec.ts:163 |
 | 585 | 2026-12-07 | tests/client/tabs/dag-panel.spec.ts:372；tests/client/ux/company-hub-tabs.spec.ts:623；tests/client/ux/delegation-invariants.spec.ts:217 |
 | 586 | 2026-12-07 | tests/client/ui/settings-narrow-layout.spec.ts:23；tests/client/ui/settings-narrow-layout.spec.ts:24 |
-| 587 | 2026-12-07 | tests/client/ui/client-css.spec.ts:796；tests/client/ui/client-css.spec.ts:849；tests/client/ux/huddle-ribbon.spec.ts:362 |
-| 588 | 2026-12-07 | tests/client/ui/client-css.spec.ts:822 |
+| 587 | 2026-12-07 | tests/client/ui/client-css.spec.ts:799；tests/client/ui/client-css.spec.ts:852；tests/client/ux/huddle-ribbon.spec.ts:362 |
+| 588 | 2026-12-07 | tests/client/ui/client-css.spec.ts:825 |
 | 589 | 2026-12-07 | tests/client/wiring/dock-tab-strip-in-view.spec.ts:54 |
-| 590 | 2026-12-07 | tests/client/ui/client-css.spec.ts:822 |
-| 591 | 2026-12-07 | tests/client/cultivation/cultivation-board.spec.ts:583；tests/client/ui/client-css.spec.ts:822 |
+| 590 | 2026-12-07 | tests/client/ui/client-css.spec.ts:825 |
+| 591 | 2026-12-07 | tests/client/cultivation/cultivation-board.spec.ts:583；tests/client/ui/client-css.spec.ts:825 |
 | 592 | 2026-12-07 | tests/client/ui/brand.spec.ts:150；tests/lib/company/charter-docs.spec.ts:142 |
 | 593 | 2026-12-07 | tests/client/ux/company-guide.spec.ts:237；tests/client/ux/register-s2-ux.spec.ts:129 |
 | 594 | 2026-12-07 | tests/client/ux/company-hq.spec.ts:2720 |
@@ -620,11 +620,11 @@
 | 608 | 2026-12-07 | tests/client/ui/brand.spec.ts:169 |
 | 609 | 2026-12-07 | tests/client/ui/styles-contrast.spec.ts:16；tests/client/ui/styles-contrast.spec.ts:17 |
 | 610 | 2026-12-07 | tests/client/company-client-lifecycle-and-surface.spec.ts:729 |
-| 611 | 2026-12-07 | tests/client/ui/client-css.spec.ts:469 |
+| 611 | 2026-12-07 | tests/client/ui/client-css.spec.ts:472 |
 | 612 | 2026-12-07 | tests/client/company-client-lifecycle-and-surface.spec.ts:790；tests/client/company-client-lifecycle-and-surface.spec.ts:844 |
-| 613 | 2026-12-07 | tests/client/ui/client-css.spec.ts:457 |
-| 614 | 2026-12-07 | tests/client/ui/client-css.spec.ts:849；tests/client/wiring/sidebar-tree-keyboard.spec.ts:203 |
-| 615 | 2026-12-07 | tests/client/ui/client-css.spec.ts:482；tests/client/ui/client-css.spec.ts:849 |
+| 613 | 2026-12-07 | tests/client/ui/client-css.spec.ts:460 |
+| 614 | 2026-12-07 | tests/client/ui/client-css.spec.ts:852；tests/client/wiring/sidebar-tree-keyboard.spec.ts:203 |
+| 615 | 2026-12-07 | tests/client/ui/client-css.spec.ts:485；tests/client/ui/client-css.spec.ts:852 |
 | 616 | 2026-12-07 | tests/client/ui/delegation-card.spec.ts:129 |
 | 617 | 2026-12-07 | tests/client/ui/team-tool-card.spec.ts:240 |
 | 618 | 2026-12-07 | tests/client/ux/company-guide.spec.ts:289；tests/client/ux/company-triggers-shortcuts.spec.ts:369 |
@@ -639,3 +639,8 @@
 | 627 | 2026-12-07 | tests/client/ux/company-resources.spec.ts:1222 |
 | 628 | 2026-12-07 | tests/client/startup/strategy-panel.spec.ts:771；tests/client/startup/strategy-panel.spec.ts:824；tests/client/ux/company-hq.spec.ts:3217；tests/client/ux/inline-coaching-overlay.spec.ts:142 |
 | 629 | 2026-12-07 | tests/client/cultivation/cultivation-actions.spec.ts:268；tests/client/cultivation/cultivation-board-actions.spec.ts:813；tests/host/cultivation/cultivation-command.spec.ts:757；tests/lib/cultivation/cultivation.spec.ts:358 |
+| 630 | 2026-12-08 | tests/tools/seed-session.spec.ts:29；tests/tools/seed-session.spec.ts:33 |
+| 631 | 2026-12-08 | tests/tools/browser-audit.spec.ts:91 |
+| 632 | 2026-12-08 | tests/client/ui/client-css.spec.ts:202 |
+| 633 | 2026-12-08 | tests/tools/cdp-probe-session-menu-assertion.spec.ts:19；tests/tools/cdp-probe-session-menu-assertion.spec.ts:23 |
+| 635 | 2026-12-08 | tests/tools/seed-session.spec.ts:29；tests/tools/seed-session.spec.ts:42 |

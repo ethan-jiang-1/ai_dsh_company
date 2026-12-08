@@ -1,14 +1,16 @@
 ---
-status: 修复就绪
+status: 已修
 severity: P0
 opened: 2026-12-08
 ---
 
 # BUG-631：对比度审计脚本被转译器 helper 污染，页面里 `ReferenceError: __name is not defined` ⇒ WCAG 守卫退化为"永远零检查"
 
-> 严重级别：P0（静默假绿）｜发现：2026-12-08｜状态：修复就绪
+> 严重级别：P0（静默假绿）｜发现：2026-12-08｜状态：已修｜审查：agent — 回归守卫 + 车道实跑
 >
 > **场景**：TS 对齐后 `tools/lib/probe/browser-audit.ts` 由 `.mjs` 转 `.ts`，所有探针改由 `tsx` 承载。
+
+> **留痕**：commit `d76e6c2f`（TS 对齐后探索工具链与 CSS 迁移缺陷批）
 
 ## 症状
 
@@ -65,3 +67,12 @@ pnpm exec tsx -e "const m=await import('./tools/lib/probe/browser-audit.ts');con
 - `buildContrastAuditScript({})` 产物含 `__name`/`__publicField` **0** 处；
 - `pnpm exec tsx checks/lanes/ui-scene.entry.ts --isolated --seeded` ALL PASS，且车道日志里亮/暗对比度步骤 `checkedCount > 0`；
 - `npx vitest run tests/tools/browser-audit.spec.ts` 全绿。
+
+## 修复证据
+
+- 改动面：`tools/lib/probe/browser-audit.ts`、`tests/tools/browser-audit.spec.ts`
+- 红：`pnpm exec tsx checks/lanes/ui-scene.entry.ts --isolated --seeded`
+- 绿：`pnpm exec tsx checks/lanes/ui-scene.entry.ts --isolated --seeded`
+- 提交：commit d76e6c2f
+
+红 = 车道在对比度步骤抛 `ReferenceError: __name is not defined`（页内 checkedCount=0）；绿 = 同档 ALL PASS，且 cdp-probe 亮/暗对比度 `checkedCount > 0`。'
