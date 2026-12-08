@@ -10,7 +10,7 @@
 | 冒烟 | 20 |
 | 探针 | 6 |
 | 结构门禁 | 72 |
-| keyless spec 文件 | 341 |
+| keyless spec 文件 | 342 |
 | 门禁自测（tests/checks） | 20 |
 | fast lane | 4 |
 | surface lane | 6 |

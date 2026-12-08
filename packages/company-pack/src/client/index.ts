@@ -59,6 +59,7 @@ import { TeamToolCard } from './ui/TeamToolCard.tsx'
 import { TEAM_TOOL_KEYS } from './contract/team-tool-keys.ts'
 import { createHubSubViewStore, type HubSubViewStore } from './contract/hub-subview-store.ts'
 import { openSplitPreset, openSubagentAside } from './ux/company-triggers-shortcuts.ts'
+import { registerSubagentChatTitle } from './ux/subagent-chat-title.ts'
 import { registerWaveS1Ux } from './ux/register-s1-ux.ts'
 import { registerWaveS2Ux } from './ux/register-s2-ux.ts'
 import { registerWaveS3Ux } from './ux/register-s3-ux.ts'
@@ -654,6 +655,9 @@ function registerCompanyTabsWiring(
       returnToMain: returnToMainFn,
       openSplit: (preset: 'ops' | 'review' | 'quiet') => { openSplitPreset(scoped.sidebarRight, hubStore, preset) },
     })
+
+    // BUG-636：接管 `subagentchat` 页签标题的回退，避免投影未就绪时把裸 session id 当标题。
+    registerSubagentChatTitle(scoped, scoped.sessions.list, ctx.locale.bind(COMPANY_NS))
 
     // composer 入口：排在 auto-continue（未设 order = 0）之后；只显示状态，点击打开 HQ 策略区。
     scoped.slots.inject('conversation.input.left', () => scoped.slots.register({

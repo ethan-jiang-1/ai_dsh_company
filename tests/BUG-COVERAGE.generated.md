@@ -351,7 +351,7 @@
 | 338 | 2026-11-23 | tests/host/commands/command-language.spec.ts:39；tests/host/commands/prd-command.spec.ts:233；tests/host/commands/settings-command.spec.ts:271；tests/lib/docs/prd-check.spec.ts:433；tests/lib/docs/requirements-check.spec.ts:359；tests/lib/docs/requirements-check.spec.ts:373 |
 | 339 | 2026-11-23 | tests/lib/shared/parsers-fuzz.property.spec.ts:419 |
 | 340 | 2026-11-23 | tests/client/cultivation/cultivation-copy.spec.ts:112；tests/client/cultivation/cultivation-copy.spec.ts:129；tests/tools/company-static-audit.spec.ts:268 |
-| 341 | 2026-11-23 | tests/client/company-client-composition.spec.ts:211；tests/client/ui/brand.spec.ts:114 |
+| 341 | 2026-11-23 | tests/client/company-client-composition.spec.ts:223；tests/client/ui/brand.spec.ts:114 |
 | 342 | 2026-11-23 | tests/host/prompt/handbook.spec.ts:51；tests/host/prompt/handbook.spec.ts:125 |
 | 343 | 2026-11-23 | tests/host/commands/req-command.spec.ts:239 |
 | 344 | 2026-11-23 | tests/host/delegation/subagent-retry.spec.ts:231 |
@@ -553,7 +553,7 @@
 | 541 | 2026-12-05 | tests/client/cultivation/cultivation-compose-context.spec.ts:506；tests/client/ux/contextual-actions.spec.ts:391 |
 | 542 | 2026-12-05 | tests/host/cultivation/cultivation-command.spec.ts:731 |
 | 543 | 2026-12-05 | tests/host/commands/prd-gate.spec.ts:462；tests/host/commands/req-command.spec.ts:592；tests/lib/docs/requirements-check.spec.ts:545 |
-| 544 | 2026-12-05 | tests/client/company-client-composition.spec.ts:84 |
+| 544 | 2026-12-05 | tests/client/company-client-composition.spec.ts:96 |
 | 545 | 2026-12-05 | tests/client/ui/client-css.spec.ts:460 |
 | 546 | 2026-12-05 | tests/client/ux/company-resources.spec.ts:352；tests/client/ux/company-resources.spec.ts:413；tests/client/ux/company-resources.spec.ts:444 |
 | 547 | 2026-12-05 | tests/client/ux/company-hq.spec.ts:414 |

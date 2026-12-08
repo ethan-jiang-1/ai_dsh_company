@@ -696,6 +696,7 @@ export const zh = {
 
   'presetPicker.seatHint': '选择新会话的公司高管角色',
   'presetPicker.headerHint': '当前会话绑定的公司角色，对话开始后锁定',
+  'subagentChat.untitled': '成员对话',
   'presetPicker.noDescription': '暂无职责说明。',
   'presetPicker.switchRefused': '无法切换到「{name}」：{reason}',
   'presetPicker.settingsNav': '公司角色',
@@ -1506,6 +1507,7 @@ export const en: Record<CompanyKey, string> = {
 
   'presetPicker.seatHint': 'Choose the company role for your new session',
   'presetPicker.headerHint': 'The role bound when this conversation started',
+  'subagentChat.untitled': 'Member chat',
   'presetPicker.noDescription': 'No description.',
   'presetPicker.switchRefused': 'Could not switch to {name}: {reason}',
   'presetPicker.settingsNav': 'Company roles',

@@ -53,6 +53,18 @@ const ALL_COMPANY_TAB_IDS = [
   ROLE_TAB_ID,
 ] as const
 
+/**
+ * `sidebarRightTabs` 类型注册的完整清单（= 有 pane 槽位的四个 + BUG-636 的标题接管）。
+ * 标题接管只覆盖 `subagentchat` 的上游 builtin，不注册自己的 pane 槽位，所以不进 `COMPANY_SLOTS` 对账。
+ */
+const ALL_COMPANY_TAB_TYPES = [
+  ...COMPANY_TAB_IDS,
+  // BUG-636：extension 覆盖 builtin 同 kind，注册顺序在 hub 页签之后。
+  'dsh-company-pack/subagentchat-title',
+  MOTION_TAB_ID,
+  ROLE_TAB_ID,
+] as const
+
 const COMPANY_SLOTS = [
   'sidebar.right.pane.tab',
   'sidebar.right.pane.tab.title',
@@ -113,7 +125,7 @@ describe('company client apply through the whole-client tier', () => {
     const registered = (tabs as TabsRegistry).entries()
       .map(definition => definition.id)
       .filter(id => id.startsWith('dsh-company-pack/'))
-    expect(registered).toEqual([...ALL_COMPANY_TAB_IDS])
+    expect(registered).toEqual([...ALL_COMPANY_TAB_TYPES])
 
     const slots = client.ctx.get('slots')
     expect(slots, 'slots service composed by the roster').toBeDefined()
@@ -316,7 +328,7 @@ describe('company client apply through the whole-client tier', () => {
     await client.reload('dsh-company-pack')
 
     const registered = tabs.entries().map(definition => definition.id).filter(id => id.startsWith('dsh-company-pack/'))
-    expect(registered).toEqual([...ALL_COMPANY_TAB_IDS])
+    expect(registered).toEqual([...ALL_COMPANY_TAB_TYPES])
     const beats = JSON.parse(localStorage.getItem(HEARTBEATS) ?? '{}') as Record<string, number>
     expect(Object.keys(beats).filter(id => id.startsWith('tab-'))).toHaveLength(1)
   })
