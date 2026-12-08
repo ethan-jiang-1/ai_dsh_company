@@ -1,4 +1,5 @@
 # _archive/ · 离开活跃区
+- [BUG-648](fixed_bugs/BUG-648-revoke-failure-receipt-embeds-absolute-method-path.md) — 已修（`8abe25f2`）：撤回失败不再把主机绝对路径拼进回执，errno 归一为无路径短句。
 - [BUG-647](fixed_bugs/BUG-647-write-errno-leaks-raw-node-error-and-absolute-path-into-receipt.md) — 已修（`7cf97bb3`）：培养写入失败的 errno 归一为本地化回执，不再回显主机绝对路径与临时文件名。
 - [BUG-646](fixed_bugs/BUG-646-ci-en-lane-still-runs-two-tab-coverage-not-hq.md) — 已修（`dd47c862`）：CI 的 EN 门禁升为三档组合，EN 覆盖从 2 个页签扩到 10 个页签/HQ 视图。
 - [BUG-645](fixed_bugs/BUG-645-cdp-launch-fails-once-and-fails-the-whole-lane-without-retry.md) — 已修（`8881a0d7`）：CDP 拉起失败可重试一次并带 Chrome 退出诊断，环境抖动不再让整档车道红在启动阶段。
