@@ -20,6 +20,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import {
   assertNoTranspilerHelpers,
   blendRgba,
+  buildOnboardingAutoDismissScript,
   buildContainerClipAuditScript,
   buildContrastAuditScript,
   buildOverflowAuditScript,
@@ -88,6 +89,21 @@ describe('pure browser audit & exploration helpers (tools/lib/probe/browser-audi
   // 负例留证 2026-12-08：BUG-631。真树把 `parseCssColor` 的 `clamp255` 写回具名内层函数后，
   // tsx 转译出的 `__name(...)` 让 `buildContrastAuditScript` 在构建期直接抛（页面里则 ReferenceError，
   // 对比度 checkedCount=0）；还原成内联算式后本档复绿，车道 `--isolated --seeded` 同时回到 ALL PASS。
+  // 负例留证 2026-12-08：BUG-638。去掉 `openExplorationSession` 里的 `addInitScript(buildOnboardingAutoDismissScript())`
+  // 后，晚弹 onboarding（新建会话后）会一直在场：探索脚本点「高管班子 → 开始记录一项工作」无反应、hero 斜杠命令静默吞掉；
+  // 装回后实例里 `window.__dshOnboardingAutoDismissed` ≥ 1 且 `[role="dialog"]` 归零。
+  it('BUG-638：onboarding 自动关闭脚本装得上、躲得开 init 时序、且不含转译器 helper', () => {
+    const src = buildOnboardingAutoDismissScript()
+    // 判定与关闭手段都在页面里（含 DOMContentLoaded 兜底与定时补扫，覆盖晚弹）
+    expect(src).toContain('DOMContentLoaded')
+    expect(src).toContain('MutationObserver')
+    expect(src).toContain('setInterval')
+    expect(src).toContain('Escape')
+    expect(src).toContain('__dshOnboardingAutoDismissed')
+    // 与对比度脚本同一套 fail-loud 判据：不许带 __name 等转译器 helper
+    expect(() => { assertNoTranspilerHelpers(src, 'buildOnboardingAutoDismissScript') }).not.toThrow()
+  })
+
   it('BUG-631：序列化脚本的转译器 helper 在构建期 fail-loud（`__name` 会让对比度守卫在页面里 ReferenceError）', () => {
     // `buildContrastAuditScript` 用 `fn.toString()` 把纯函数源码嵌进页面 IIFE，而 `.toString()` 拿到的是
     // **转译后**源码：tsx/esbuild `keepNames` 会给具名内层函数包 `__name(...)`，页面没有该 helper

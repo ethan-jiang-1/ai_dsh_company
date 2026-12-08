@@ -350,6 +350,68 @@ export function buildContrastAuditScript({
 }
 
 /**
+ * 构造在页面里常驻的 onboarding 自动关闭脚本（BUG-638，配 `page.addInitScript`）。
+ *
+ * 为什么需要：无凭据/隔离盘实例的 onboarding 是**客户端事件触发的晚弹**（新建会话、无凭据动作），
+ * `openExplorationSession` 原本只在开页时关一次，晚弹的遮罩此后会一直盖住页面——所有探索脚本的点击
+ * 都落在遮罩上且**不报错**（最隐蔽的一类失焦）。本脚本装 `MutationObserver`，出现匹配
+ * `ONBOARDING_DIALOG_RE` 的对话框就点关闭控件、没有关闭控件则派发 Escape，并把次数记到
+ * `window.__dshOnboardingAutoDismissed` 供探针断言。
+ * @returns 可在页面上下文执行的 IIFE 源码。
+ */
+export function buildOnboardingAutoDismissScript(): string {
+  return `(() => {
+    if (window.__dshOnboardingAutoDismissInstalled === true) return;
+    window.__dshOnboardingAutoDismissInstalled = true;
+    window.__dshOnboardingAutoDismissed = 0;
+    const dialogRe = new RegExp(${JSON.stringify(ONBOARDING_DIALOG_RE.source)}, 'i');
+    const dismiss = () => {
+      const dialogs = [...document.querySelectorAll('[role="dialog"]')];
+      for (const dlg of dialogs) {
+        const text = dlg instanceof HTMLElement ? dlg.innerText : dlg.textContent || '';
+        if (!dialogRe.test(text)) continue;
+        const buttons = [...dlg.querySelectorAll('button')];
+        const close = dlg.querySelector('button[aria-label*="Close"],button[aria-label*="关闭"]')
+          ?? buttons.find(b => /^(Skip|Later|稍后|跳过|Close|关闭|×)$/i.test((b.textContent || '').trim()))
+          ?? buttons.find(b => (b.textContent || '').trim() === '' && b.querySelector('svg') !== null);
+        if (close instanceof HTMLElement) {
+          close.click();
+        } else {
+          const event = new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true });
+          ;(document.activeElement instanceof HTMLElement ? document.activeElement : document.body).dispatchEvent(event);
+          document.dispatchEvent(event);
+        }
+        window.__dshOnboardingAutoDismissed += 1;
+        return true;
+      }
+      return false;
+    };
+    const attach = () => {
+      if (document.documentElement === null) return false;
+      const observer = new MutationObserver(() => { dismiss(); });
+      observer.observe(document.documentElement, { childList: true, subtree: true });
+      return true;
+    };
+    dismiss();
+    if (!attach()) {
+      // addInitScript 在 documentElement 尚未创建时执行；等 DOM 就绪再挂观察者。
+      const onReady = () => { attach(); dismiss(); };
+      document.addEventListener('DOMContentLoaded', onReady, { once: true });
+    }
+    // 晚弹可能发生在任意交互之后（新建会话/无凭据动作）；定时补扫比长观察者更抗 portal 重挂。
+    let ticks = 0;
+    const timer = setInterval(() => {
+      ticks += 1;
+      dismiss();
+      if (ticks >= 120) clearInterval(timer);
+    }, 700);
+    setTimeout(() => { dismiss(); }, 400);
+    setTimeout(() => { dismiss(); }, 1200);
+    setTimeout(() => { dismiss(); }, 2500);
+  })()`
+}
+
+/**
  * 构造在真浏览器上下文内执行的横向溢出检查 IIFE 源码。
  * @param {{ readonly tolerancePx?: number }} [options]
  * @returns {string}

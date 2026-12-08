@@ -10,6 +10,7 @@ import process from 'node:process'
 import { repositoryRoot } from '../lib/core/repository-layout.ts'
 import {
   buildContainerClipAuditScript,
+  buildOnboardingAutoDismissScript,
   buildContrastAuditScript,
   buildOverflowAuditScript,
   buildPinBrowserClockInitScript,
@@ -357,6 +358,9 @@ export async function openExplorationSession({
   const page = await browser.newPage({ viewport })
   const { tripwires, detach } = attachPageTripwires(page, { ignoreHttpPatterns })
   try {
+    // BUG-638：onboarding 会在**新建会话/无凭据动作**时晚弹，一次性关闭护不住后续点击。
+    // 装一个页面内常驻观察者，每次导航都生效（addInitScript），下面的显式调用只作首屏兜底。
+    await page.addInitScript(buildOnboardingAutoDismissScript())
     await page.goto(targetUrl, { waitUntil: 'domcontentloaded', timeout: 60_000 })
     await dismissOnboardingOverlays(page)
   } catch (error: unknown) {
