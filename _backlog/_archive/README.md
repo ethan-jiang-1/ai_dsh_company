@@ -1,4 +1,5 @@
 # _archive/ · 离开活跃区
+- [BUG-653](fixed_bugs/BUG-653-writer-lease-failure-reason-leaks-absolute-lock-path.md) — 已修（`460d0503`）：writer lease 失败原因只给 errno 码，blocked 回执不再带绝对锁路径。
 - [BUG-652](fixed_bugs/BUG-652-presented-domain-warnings-leak-ledger-absolute-path-and-raw-errno.md) — 已修（`dbf788a8`）：presented 账本告警去路径化，写入/损坏两类文案都只给 errno 码或错误类名。
 - [BUG-651](fixed_bugs/BUG-651-presented-ledger-write-failure-warning-leaks-absolute-path.md) — 已修（`6374f25d`）：presented 账本写失败 warning 只给 errno 码，不再泄漏主机路径与临时文件名。
 - [BUG-650](fixed_bugs/BUG-650-deliverables-index-writeback-leaks-raw-errno-and-absolute-path.md) — 已修（`bb0a252a`）：成品索引写回失败不再回显绝对路径与临时文件名；归一逻辑下沉到 `host/fs` 共享。
