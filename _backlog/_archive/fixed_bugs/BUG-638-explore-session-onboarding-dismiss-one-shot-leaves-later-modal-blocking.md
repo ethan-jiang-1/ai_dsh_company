@@ -1,14 +1,16 @@
 ---
-status: 修复就绪
+status: 已修
 severity: P1
 opened: 2026-12-08
 ---
 
 # BUG-638：`openExplorationSession` 只在开页时关一次引导遮罩——新建会话后才弹出的 onboarding（「开始使用 / 添加 API Key / 登录」）会永久盖住页面，探索脚本的点击全部落在遮罩上
 
-> 严重级别：P1（探索工具链：点击静默失效，且**不会报错**，最难察觉）｜发现：2026-12-08｜状态：修复就绪
+> 严重级别：P1（探索工具链：点击静默失效，且**不会报错**，最难察觉）｜发现：2026-12-08｜状态：已修｜审查：agent — 实例实测 + 四档车道
 >
 > **场景**：无凭据/隔离盘实例进公司会话，之后点「新会话」或切到工坊/培养弹层时，客户端晚弹 onboarding。
+
+> **留痕**：commit `49ecfa7c`（onboarding 常驻自动关闭）
 
 ## 症状
 
@@ -49,3 +51,15 @@ pnpm exec tsx checks/lanes/ui-scene.entry.ts --isolated --seeded --keep
 - 新建会话后晚弹的 onboarding 在 ~1s 内被自动关闭（`window.__dshOnboardingAutoDismissed` 计数 ≥1），探索脚本的点击恢复正常；
 - `dismissOnboardingOverlays` 的既有单测与 `browser-audit.spec.ts` 全绿；
 - 真浏览器 `ui-scene --isolated --seeded` 仍 ALL PASS（没有把合法弹窗误关）。
+
+## 修复证据
+
+- 改动面：`tools/lib/probe/browser-audit.ts`、`tools/drivers/explore-session.ts`、`tests/tools/browser-audit.spec.ts`
+- 红：`pnpm exec tsx checks/lanes/ui-scene.entry.ts --isolated --seeded`
+- 绿：`pnpm exec tsx checks/lanes/ui-scene.entry.ts --isolated --seeded`
+- 提交：commit 49ecfa7c
+
+红/绿的真浏览器判据：修复前 seed 实例里点「新会话」后 `[role="dialog"]` 持续为 onboarding（"开始使用 / 添加 API Key / 登录"），
+`__dshOnboardingAutoDismissed` = 0，HQ「开始记录一项工作」点不到、hero 斜杠命令无回话；修复后同一步
+`dismissed = 1`、`[role="dialog"]` 归零，compose/命令恢复正常。四档车道（`--seeded` / `--audit-layout --slash-check` /
+`--evidence-shots` / `client-load`）全绿，`pnpm test` 342 文件 3561 用例与 typecheck/lint 全绿。

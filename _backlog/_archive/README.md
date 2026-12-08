@@ -1,4 +1,5 @@
 # _archive/ · 离开活跃区
+- [BUG-638](fixed_bugs/BUG-638-explore-session-onboarding-dismiss-one-shot-leaves-later-modal-blocking.md) — 已修（`49ecfa7c`）：探索会话底座的晚弹 onboarding 遮罩不再永久盖住页面（常驻观察者 + 定时补扫），点击静默失效消失；四档真浏览器车道全绿。
 - [BUG-637](fixed_bugs/BUG-637-guide-entry-opentab-bypasses-session-surface-guard.md) — 已修（`34dd2a74`）：右栏指南入口 `openTab` 绕过会话面守卫导致未捕获 `no session surface is mounted` + 页签不开；改走 `openOnSessionSurface` 并补红→绿守卫。
 - [BUG-636](fixed_bugs/BUG-636-subagent-chat-tab-falls-back-to-raw-session-id.md) — 已修（`850e99e4`）：子代理对话页签标题不再回退到裸 session id（extension 覆盖 builtin 同 kind，四级回退 + 中性词），单测守卫 + 种盘实例实测 10s 稳定。
 - [BUG-634](fixed_bugs/BUG-634-evidence-shots-skips-demo-seeding-and-fails-on-empty-shell.md) — 已修（`b8539a53`）：`ui-scene --isolated --evidence-shots` 截图档从 2/2 假红恢复为 ALL PASS（Phase B 前置卫生：关弹层/清草稿/UI 自愈展开侧栏，reload 仅兜底）+ 具名守卫。
