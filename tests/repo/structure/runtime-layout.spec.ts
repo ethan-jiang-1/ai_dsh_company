@@ -115,13 +115,21 @@ describe('runtime 封闭槽位防漂移守卫', () => {
   })
 
   it('代码、测试、检查、探针、tsconfig 与 CI 工作流禁止出现未登记的 runtime/<slot>', () => {
+    // 维护脚本层已全迁 .ts（2026-12-08 TS 对齐阶段 3）：每个面各自断言非空——
+    // 只查总数会让某一面后缀漏写后静默空转（.mjs-only 时 tools/checks/probes 三面曾同时为空集而总数仍 >20）。
+    const byArea = {
+      tools: collectFiles(repositoryRoot, 'tools', ['.ts', '.mjs', '.sh']),
+      checks: collectFiles(repositoryRoot, 'checks', ['.ts', '.mjs']),
+      probes: collectFiles(repositoryRoot, 'probes', ['.ts', '.mjs']),
+      tests: collectFiles(repositoryRoot, 'tests', ['.ts', '.tsx', '.mjs']),
+      packages: collectFiles(repositoryRoot, 'packages', ['.ts', '.tsx', '.mjs', '.js']),
+      workflows: collectFiles(repositoryRoot, '.github/workflows', ['.yml']),
+    }
+    for (const [area, list] of Object.entries(byArea)) {
+      expect(list.length, `${area} 面扫到 0 个文件——后缀与目录脱节，守卫在空转`).toBeGreaterThan(0)
+    }
     const files = [
-      ...collectFiles(repositoryRoot, 'tools', ['.mjs', '.sh']),
-      ...collectFiles(repositoryRoot, 'checks', ['.mjs']),
-      ...collectFiles(repositoryRoot, 'probes', ['.mjs']),
-      ...collectFiles(repositoryRoot, 'tests', ['.ts', '.tsx', '.mjs']),
-      ...collectFiles(repositoryRoot, 'packages', ['.ts', '.tsx', '.mjs', '.js']),
-      ...collectFiles(repositoryRoot, '.github/workflows', ['.yml']),
+      ...Object.values(byArea).flat(),
       ...readdirSync(repositoryRoot).filter(name => /^tsconfig.*\.json$/.test(name) || name === 'package.json'),
     ]
     expect(files.length).toBeGreaterThan(20)
@@ -132,15 +140,20 @@ describe('runtime 封闭槽位防漂移守卫', () => {
 })
 
 describe('rehearsal seam adoption (observation-hardening item A)', () => {
+  // 递归扫（probes 的脚本全在 analyze/ browser-visual/ lib/ 子目录，只读顶层 = 对 probes 空转）。
   const consumeScriptLines = (rel: string) =>
-    readdirSync(join(repositoryRoot, rel), { withFileTypes: true })
-      .filter(entry => entry.isFile() && entry.name.endsWith('.mjs'))
-      .flatMap(entry =>
-        readFileSync(join(repositoryRoot, rel, entry.name), 'utf8').split('\n')
-          .map((text, i) => ({ file: `${rel}/${entry.name}`, no: i + 1, text })))
+    collectFiles(repositoryRoot, rel, ['.ts', '.mjs'])
+      .filter(file => !file.endsWith('.d.ts'))
+      .flatMap(file =>
+        readFileSync(join(repositoryRoot, file), 'utf8').split('\n')
+          .map((text, i) => ({ file, no: i + 1, text })))
 
-  it('lanes/probes 不硬编码排练盘路径——一律走 lib/rehearsal.mjs 的 REHEARSAL_REL seam', () => {
-    const offenders = [...consumeScriptLines('checks/lanes'), ...consumeScriptLines('probes')]
+  it('lanes/probes 不硬编码排练盘路径——一律走 lib/core/rehearsal.ts 的 REHEARSAL_REL seam', () => {
+    const laneLines = consumeScriptLines('checks/lanes')
+    const probeLines = consumeScriptLines('probes')
+    expect(laneLines.length, 'checks/lanes 扫到 0 行——守卫在空转').toBeGreaterThan(0)
+    expect(probeLines.length, 'probes 扫到 0 行——守卫在空转').toBeGreaterThan(0)
+    const offenders = [...laneLines, ...probeLines]
       .filter(({ text }) => !text.trimStart().startsWith('//') && text.includes('runtime/rehearsal-workspace'))
       .map(({ file, no }) => `${file}:${no}`)
     expect(offenders, '排练盘路径集中在 REHEARSAL_REL seam——再搬家时只改一处，不做全量 grep').toEqual([])
