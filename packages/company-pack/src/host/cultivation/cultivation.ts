@@ -865,7 +865,14 @@ function commandRevoke(command: CultivationCommandContext, tokens: readonly stri
     const loaded = storage.loadRecords(recordsDir)
     // 「当前 records 不可达」不是「0 条记录」：不能据此删掉仍被其它视图引用的方法（BUG-090）。
     if (!loaded.reachable) {
-      return { kind: 'error', text: t(`记录目录不可达：${recordsDir}；为保护仍被记录引用的方法，拒绝撤回 ${slug}。`, `Records directory unreachable: ${recordsDir}; refusing to revoke ${slug} while records still reference it.`) }
+      // BUG-657：不回显绝对路径。
+      return {
+        kind: 'error',
+        text: t(
+          `记录目录不可达（.dsh-company/cultivation/records 读不到）；为保护仍被记录引用的方法，拒绝撤回 ${slug}。`,
+          `The records directory is unreachable (.dsh-company/cultivation/records cannot be read); refusing to revoke ${slug} while records still reference it.`,
+        ),
+      }
     }
     records = loaded.records
   } catch (error) {
@@ -1074,7 +1081,16 @@ function commandArchive(command: CultivationCommandContext, tokens: readonly str
   }
   const archiveDir = join(root, RUN_BUNDLE_PATHS.cultivation, 'records-archive')
   const loaded = storage.loadRecords(recordsDir)
-  if (!loaded.reachable) return { kind: 'error' as const, text: t(`记录目录不可达：${recordsDir}`, `Records directory unreachable: ${recordsDir}`) }
+  // BUG-657：不回显 recordsDir 绝对路径；给工作区内的相对位置与动作建议。
+  if (!loaded.reachable) {
+    return {
+      kind: 'error' as const,
+      text: t(
+        '记录目录不可达（.dsh-company/cultivation/records 读不到）：请检查该目录权限或是否被文件占用后重试。',
+        'The records directory is unreachable (.dsh-company/cultivation/records cannot be read): check its permissions or whether a file occupies that path, then retry.',
+      ),
+    }
+  }
   const cutoff = Date.now() - days * 86_400_000
   let archived = 0
   let failed = 0
@@ -1126,7 +1142,16 @@ function commandCheck(command: CultivationCommandContext): CultivationCommandRes
     return { kind: 'error' as const, text: t('方法层根未配置（config.cultivationRoot 缺席）。', 'The method-layer root is not configured (config.cultivationRoot is missing).') }
   }
   const loaded = storage.loadRecords(recordsDir)
-  if (!loaded.reachable) return { kind: 'error' as const, text: t(`记录目录不可达：${recordsDir}`, `Records directory unreachable: ${recordsDir}`) }
+  // BUG-657：不回显 recordsDir 绝对路径。
+  if (!loaded.reachable) {
+    return {
+      kind: 'error' as const,
+      text: t(
+        '记录目录不可达（.dsh-company/cultivation/records 读不到）：请检查该目录权限或是否被文件占用后重试。',
+        'The records directory is unreachable (.dsh-company/cultivation/records cannot be read): check its permissions or whether a file occupies that path, then retry.',
+      ),
+    }
+  }
   const revoked = loaded.records.filter(record => record.revokedAt !== undefined).length
   const adopted = loaded.records.filter(record => isActiveAdoptedRecord(record, face.role))
   const adoptedSlugs = new Set<string>()
@@ -1150,7 +1175,8 @@ function commandCheck(command: CultivationCommandContext): CultivationCommandRes
       }
     } catch (error) {
       if (error instanceof UnsafeCultivationPathError) return { kind: 'error' as const, text: t(error.message, error.messageEn) }
-      missing.push({ zh: `${record.id}（读方法 ${slug} 失败：${(error as Error).message}）`, en: `${record.id} (reading method ${slug} failed: ${(error as Error).message})` })
+      // BUG-657：原始 errno 消息带主机绝对路径；只留无路径短句。
+      missing.push({ zh: `${record.id}（读方法 ${slug} 失败：${cultivationFailureReason(error, t)}）`, en: `${record.id} (reading method ${slug} failed: ${cultivationFailureReason(error, t)})` })
     }
   }
   let orphans: string[] = []

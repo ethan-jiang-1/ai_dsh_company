@@ -877,3 +877,27 @@ describe('BUG-650：索引写回失败原因不含内部路径', () => {
     expect(catalogSource).not.toContain('catalog 写入失败：${(error as Error).message}')
   })
 })
+
+// 负例留证 2026-12-09：BUG-657。`/cultivation check` 原来把 `recordsDir` 绝对路径写进"目录不可达"，
+// 读方法失败时还拼 `(error as Error).message`（含主机路径）——两个用户可见泄漏点。去路径后绿。
+describe('BUG-657：check 回执不泄漏记录目录与方法读取路径', () => {
+  const zhT: Parameters<typeof cultivationFailureReason>[1] = (zh: string): string => zh
+
+  it('BUG-657：读方法失败的短句不含路径（与写入失败共用归一）', () => {
+    const raw = Object.assign(
+      new Error("EACCES: permission denied, open '<home>/company/methods/ceo/m-1/SKILL.md'"),
+      { code: 'EACCES' },
+    )
+    const clause = cultivationFailureReason(raw, zhT)
+    expect(clause).toContain('EACCES')
+    expect(clause).not.toContain('/')
+    expect(clause).not.toContain('SKILL.md')
+  })
+
+  it('BUG-657：check 的"目录不可达"文案不再拼绝对路径', () => {
+    const source = readFileSync('packages/company-pack/src/host/cultivation/cultivation.ts', 'utf8')
+    expect(source).not.toContain('记录目录不可达：${recordsDir}')
+    expect(source).toContain('.dsh-company/cultivation/records 读不到')
+    expect(source).not.toContain('读方法 ${slug} 失败：${(error as Error).message}')
+  })
+})
