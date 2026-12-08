@@ -149,10 +149,10 @@
 | 054 | 2026-11-10 | tests/tools/kb-seeds.spec.ts:54 |
 | 055 | 2026-11-10 | tests/presets/presets.spec.ts:303 |
 | 056 | 2026-11-10 | tests/tools/quality-loop.spec.ts:379 |
-| 057 | 2026-11-10 | tests/host/commands/prd-command.spec.ts:105；tests/host/commands/req-command.spec.ts:158 |
-| 058 | 2026-11-10 | tests/host/commands/deliverables-command.spec.ts:68；tests/host/commands/prd-command.spec.ts:96；tests/host/commands/req-command.spec.ts:133 |
+| 057 | 2026-11-10 | tests/host/commands/prd-command.spec.ts:105；tests/host/commands/req-command.spec.ts:159 |
+| 058 | 2026-11-10 | tests/host/commands/deliverables-command.spec.ts:68；tests/host/commands/prd-command.spec.ts:96；tests/host/commands/req-command.spec.ts:134 |
 | 059 | 2026-11-10 | tests/tools/quality-loop.spec.ts:198 |
-| 060 | 2026-11-10 | tests/host/commands/prd-command.spec.ts:127；tests/host/commands/req-command.spec.ts:143 |
+| 060 | 2026-11-10 | tests/host/commands/prd-command.spec.ts:127；tests/host/commands/req-command.spec.ts:144 |
 | 072 | 2026-11-11 | tests/host/prompt/delegation-contracts.spec.ts:233 |
 | 074 | 2026-11-11 | tests/host/index/inject-reentrancy.spec.ts:142 |
 | 077 | 2026-11-11 | tests/host/prompt/delegation-contracts.spec.ts:168 |
@@ -353,7 +353,7 @@
 | 340 | 2026-11-23 | tests/client/cultivation/cultivation-copy.spec.ts:128；tests/client/cultivation/cultivation-copy.spec.ts:145；tests/tools/company-static-audit.spec.ts:268 |
 | 341 | 2026-11-23 | tests/client/company-client-composition.spec.ts:223；tests/client/ui/brand.spec.ts:114 |
 | 342 | 2026-11-23 | tests/host/prompt/handbook.spec.ts:51；tests/host/prompt/handbook.spec.ts:125 |
-| 343 | 2026-11-23 | tests/host/commands/req-command.spec.ts:239 |
+| 343 | 2026-11-23 | tests/host/commands/req-command.spec.ts:240 |
 | 344 | 2026-11-23 | tests/host/delegation/subagent-retry.spec.ts:231 |
 | 345 | 2026-11-23 | tests/host/run-bundle/lease.spec.ts:138 |
 | 346 | 2026-11-23 | tests/host/ledger/presented-domain.spec.ts:154 |
@@ -384,7 +384,7 @@
 | 371 | 2026-11-24 | tests/tools/meta-shape-parity.spec.ts:26 |
 | 372 | 2026-11-24 | tests/lib/presence/presence-board.spec.ts:488 |
 | 373 | 2026-11-24 | tests/host/commands/delivery-command.spec.ts:304 |
-| 374 | 2026-11-24 | tests/host/commands/req-command.spec.ts:472 |
+| 374 | 2026-11-24 | tests/host/commands/req-command.spec.ts:473 |
 | 375 | 2026-11-24 | tests/host/commands/delivery-command.spec.ts:291 |
 | 376 | 2026-11-24 | tests/lib/presence/presence-board.spec.ts:499 |
 | 377 | 2026-11-24 | tests/host/ledger/governance-export.spec.ts:123 |
@@ -430,7 +430,7 @@
 | 417 | 2026-11-28 | tests/client/ux/company-turn-tail.spec.ts:271；tests/client/ux/company-user-text.spec.ts:130 |
 | 418 | 2026-11-28 | tests/client/tabs/dag-panel.spec.ts:267；tests/client/tabs/dag-panel.spec.ts:331；tests/client/tabs/deliverables-tab-states.spec.ts:384 |
 | 419 | 2026-11-28 | tests/client/startup/strategy-panel.spec.ts:239；tests/client/startup/strategy-panel.spec.ts:403；tests/client/ui/client-css.spec.ts:551；tests/client/ux/signoff-card.spec.ts:430 |
-| 420 | 2026-11-28 | tests/host/commands/req-command.spec.ts:525；tests/lib/docs/prd-check.spec.ts:443；tests/lib/docs/requirements-check.spec.ts:436 |
+| 420 | 2026-11-28 | tests/host/commands/req-command.spec.ts:526；tests/lib/docs/prd-check.spec.ts:443；tests/lib/docs/requirements-check.spec.ts:436 |
 | 421 | 2026-11-28 | tests/host/commands/delivery-command.spec.ts:372；tests/host/commands/prd-gate.spec.ts:248 |
 | 422 | 2026-11-28 | tests/checks/audit-scripts.test.ts:53；tests/tools/authorship.spec.ts:154；tests/tools/deliverables-audit.spec.ts:650 |
 | 423 | 2026-11-28 | tests/session/session-diagnose.spec.ts:171 |
@@ -522,7 +522,7 @@
 | 510 | 2026-12-04 | tests/host/commands/command-language.spec.ts:158 |
 | 511 | 2026-12-04 | tests/host/commands/settings-command.spec.ts:293 |
 | 512 | 2026-12-04 | tests/host/commands/delivery-command.spec.ts:417 |
-| 513 | 2026-12-04 | tests/host/commands/req-command.spec.ts:547；tests/host/commands/req-command.spec.ts:576 |
+| 513 | 2026-12-04 | tests/host/commands/req-command.spec.ts:548；tests/host/commands/req-command.spec.ts:577 |
 | 514 | 2026-12-04 | tests/host/commands/command-language.spec.ts:89；tests/host/commands/signoff-language.spec.ts:54 |
 | 515 | 2026-12-04 | tests/client/ui/team-tool-card.spec.ts:220 |
 | 516 | 2026-12-04 | tests/client/ui/client-css.spec.ts:609；tests/client/ux/signoff-card.spec.ts:508 |
@@ -552,7 +552,7 @@
 | 540 | 2026-12-05 | tests/client/contract/attention-history.spec.ts:321；tests/client/tabs/attention-tab.spec.ts:634；tests/client/ux/company-hq.spec.ts:2359；tests/host/contract/dsh-producer-consumer-contract.spec.ts:232 |
 | 541 | 2026-12-05 | tests/client/cultivation/cultivation-compose-context.spec.ts:506；tests/client/ux/contextual-actions.spec.ts:391 |
 | 542 | 2026-12-05 | tests/host/cultivation/cultivation-command.spec.ts:733 |
-| 543 | 2026-12-05 | tests/host/commands/prd-gate.spec.ts:462；tests/host/commands/req-command.spec.ts:592；tests/lib/docs/requirements-check.spec.ts:545 |
+| 543 | 2026-12-05 | tests/host/commands/prd-gate.spec.ts:462；tests/host/commands/req-command.spec.ts:593；tests/lib/docs/requirements-check.spec.ts:545 |
 | 544 | 2026-12-05 | tests/client/company-client-composition.spec.ts:96 |
 | 545 | 2026-12-05 | tests/client/ui/client-css.spec.ts:472 |
 | 546 | 2026-12-05 | tests/client/ux/company-resources.spec.ts:352；tests/client/ux/company-resources.spec.ts:413；tests/client/ux/company-resources.spec.ts:444 |

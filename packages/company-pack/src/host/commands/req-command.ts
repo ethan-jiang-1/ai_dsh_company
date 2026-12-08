@@ -260,7 +260,14 @@ export function registerReqCommand(ctx: Context, options: ReqCommandOptions): vo
           if (read.kind === 'text') docs.push({ rel: `drafts/${name}`, text: read.text })
         }
         if (docs.length === 0) {
-          return { kind: 'error' as const, text: tr(`缺需求文档：${dir}（至少要有 mrd.md / strs.md / prd.md）`, `Missing requirement documents: ${dir} (at least mrd.md / strs.md / prd.md are required)`) }
+          // BUG-661：不回显 drafts 目录的绝对路径（与 /deliverables、/delivery 同口径）。
+          return {
+            kind: 'error' as const,
+            text: tr(
+              `缺需求文档：.dsh-company/deliverables/${parsed.slug}/drafts（至少要有 mrd.md / strs.md / prd.md）`,
+              `Missing requirement documents: .dsh-company/deliverables/${parsed.slug}/drafts (at least mrd.md / strs.md / prd.md are required)`,
+            ),
+          }
         }
         const metaRead = readFileInsideState(companyRoot, join(root, 'meta.md'))
         if (metaRead.kind === 'unsafe') {
