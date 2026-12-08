@@ -223,14 +223,34 @@ export function checkShippedPackage({
   const entrySet = new Set(entries)
   const files: unknown[] = Array.isArray(pkg.files) ? pkg.files : []
 
+  const exportTargets = Object.values(pkg.exports ?? {}).flatMap((row) => {
+    if (typeof row === 'object' && row !== null) {
+      const target = row as { default?: unknown; types?: unknown }
+      return [target.default, target.types]
+    }
+    return [row]
+  })
+
   // 1. 类型面 = exports.types 可达闭包
+  // 2026-12-08：`allowedTypes` 原本是手抄的 3 条，与 `packages/company-pack` 的 `files` 闭包同源却各抄一份
+  // （改一处漏一处，且 verify 侧已改成派生）。这里改为从 tarball 的 exports types 出发求可达闭包——
+  // 真源 = 发布的 package.json，不再有第二份手抄清单。
   const typeEntries = entries.filter(entry => entry.startsWith('package/lib/types/') && entry.endsWith('.d.ts'))
-  const allowedTypes = new Set([
-    'package/lib/types/index.d.ts',
-    'package/lib/types/client/index.d.ts',
-    'package/lib/types/host/cultivation/cultivation.d.ts',
-  ])
-  const extraTypes = typeEntries.filter(entry => !allowedTypes.has(entry))
+  const reachableTypes = new Set<string>()
+  const typeQueue = exportTargets
+    .map(target => entryOfExport(target))
+    .filter(entry => entry.startsWith('package/lib/types/') && entry.endsWith('.d.ts'))
+  while (typeQueue.length > 0) {
+    const current = typeQueue.shift()
+    if (current === undefined || reachableTypes.has(current) || !entrySet.has(current)) continue
+    reachableTypes.add(current)
+    for (const match of read(current).matchAll(/(?:from\s+|import\s*\(\s*)['"](\.[^'"]+)['"]/g)) {
+      const spec = String(match[1])
+      if (spec.endsWith('.ts')) continue // 后缀问题由下面第二轮点名，避免重复报
+      typeQueue.push(posix.normalize(posix.join(posix.dirname(current), spec.replace(/\.js$/, '.d.ts'))))
+    }
+  }
+  const extraTypes = typeEntries.filter(entry => !reachableTypes.has(entry))
   if (extraTypes.length > 0) {
     problems.push(`types: ${String(extraTypes.length)} 个 exports 不可达 .d.ts（首个 ${String(extraTypes[0])}）；只许 exports 闭包`)
   }
@@ -243,13 +263,6 @@ export function checkShippedPackage({
       if (!entrySet.has(target)) problems.push(`types: ${entry} 引用 ${spec} → ${target} 不在 tarball`)
     }
   }
-  const exportTargets = Object.values(pkg.exports ?? {}).flatMap((row) => {
-    if (typeof row === 'object' && row !== null) {
-      const target = row as { default?: unknown; types?: unknown }
-      return [target.default, target.types]
-    }
-    return [row]
-  })
   for (const value of [pkg.main, ...exportTargets]) {
     const valStr = unknownText(value)
     if (value === undefined || valStr.includes('*')) continue

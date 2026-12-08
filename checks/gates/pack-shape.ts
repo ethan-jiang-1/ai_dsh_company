@@ -1,7 +1,7 @@
 // 状态：常驻（门禁模块，由 run-gates.ts 装配；跑法 = pnpm verify）
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { expectedTag } from '../../tools/lib/core/pin.ts'
 import { errorMessage, unknownText } from '../../tools/lib/core/window-contract.ts'
 import type { GateContext } from './lib/worktree-files.ts'
@@ -10,6 +10,9 @@ import type { GateContext } from './lib/worktree-files.ts'
 // 负例留证 2026-09-27：patch 指向不存在文件 → pack-bundle 红；矩阵滤掉当前 tag → pack-compat 红。
 // 负例留证 2026-11-28：把 package.json files 改回 `lib/types/**/*.d.ts` → `FAIL pack-files: files 仍整树收 lib/types/**`；还原 → 绿。
 const DTS_SPECIFIER_RE = /(?:from\s*|import\s*\(\s*|import\s+|declare\s+module\s*)["'](\.{0,2}(?:\/[^"']*)?)["']/g
+// 闭包用「import/from 全说明符」匹配：上面那条只捕获相对说明符（裸包名匹配成空串），而随包 d.ts 的
+// 裸包名同样必须能被消费端解析到；`declare module` 是环境声明、不是依赖，故不在此列。
+const DTS_IMPORT_SPECIFIER_RE = /(?:from\s*|import\s*\(\s*|import\s+)["']([^"']+)["']/g
 const HAS_EXTENSION_RE = /\.[^/.]+$/
 
 interface PackJsonShape {
@@ -63,7 +66,137 @@ export function findDtsMissingExtensionSpecifiers(
   return errors.sort()
 }
 
-export function run({ root, ok, fail }: GateContext): void {
+/** 取 `files` 里的字面量条目（保留通配/目录项，供"用目录收包"判红）。 */
+function packFiles(pack: PackJsonShape): string[] {
+  return Array.isArray(pack.files) ? pack.files.filter((item): item is string => typeof item === 'string') : []
+}
+
+/**
+ * 随包 d.ts 包契约（2026-12-08；`files` 不再靠手抄闭包）。
+ * **两层**，因为 `fresh-clone.yml` 的 `install-verify` 在**未构建**树上也跑 `pnpm verify`：
+ *   · `findPackManifestProblems`（纯 manifest，无条件调用）：`exports` 的 `types`/`default` 目标必须 ∈ `files`；
+ *   · `findPackClosureProblems`（需已构建 `lib/types`）：入口 d.ts 递归闭包 ⊆ `files`、闭包内裸包名已声明
+ *     `peerDependencies`、`files` 不得列入口闭包外的声明/目录。
+ * 为什么不一刀切「都要求已构建」：那会让未构建树上的 exports↔files 一致性失去唯一判据（旧实现是 3 条无条件的
+ * `.d.ts` 必列项）；为什么也不一刀切「都无条件」：闭包要读产物，无产物时只能显式 `skip`（登记进 EXPECTED_SKIPS）。
+ * ④ 的口径必须盖住**目录与通配**：`files` 写 `lib/types/*` / `lib/types` 时 npm 会递归收整树，
+ *   精确匹配的 `fileSet.has` 会照样绿——那正是 2026-11-28 反例要禁的"把 212 份不可达声明打进包"。
+ * 为什么不用「外部 tsc + skipLibCheck=false」抓同类：`skipLibCheck` 会连 `.d.ts` 里的 TS2307（模块解析
+ * 失败）一起压掉（2026-12-08 实测），而 `skipLibCheck=false` 会引入 cordis/undici 等第三方声明噪声——
+ * 判定必须确定性，故用静态闭包解析。`declare module` 不算依赖（它是环境声明），闭包/peer 两条都不看它。
+ * 负例留证 2026-12-08：删 `files` 里的 `lib/types/host/cultivation/cultivation.d.ts` →
+ *   `FAIL pack-files: files 漏装 .d.ts 闭包成员：lib/types/host/cultivation/cultivation.d.ts…`；
+ *   `files` 加 `lib/types/*` → `FAIL pack-files: files 列了入口闭包外的声明/目录：lib/types/*…`；还原 → 绿。
+ */
+export function findPackManifestProblems(pack: PackJsonShape): string[] {
+  const problems: string[] = []
+  const fileSet = new Set(packFiles(pack))
+  for (const [key, value] of Object.entries(pack.exports ?? {})) {
+    for (const field of ['types', 'default'] as const) {
+      const target = value?.[field]
+      if (typeof target !== 'string' || !target.startsWith('./')) continue
+      const rel = target.slice(2)
+      if (rel === 'package.json' || rel.includes('*')) continue
+      if (!fileSet.has(rel)) problems.push(`exports["${key}"].${field} 目标 ${target} 不在 files 中（装包后解析不到）`)
+    }
+  }
+  return problems
+}
+
+export function findPackClosureProblems(packDir: string, pack: PackJsonShape): string[] {
+  const problems: string[] = []
+  const files = packFiles(pack)
+  const fileSet = new Set(files)
+  const exportEntries = Object.entries(pack.exports ?? {})
+
+  const seeds = [
+    ...new Set(
+      exportEntries
+        .map(([, value]) => value?.types)
+        .filter((target): target is string => typeof target === 'string' && target.startsWith('./') && !target.includes('*'))
+        .map(target => target.slice(2)),
+    ),
+  ]
+  if (seeds.length === 0) {
+    problems.push('exports 未声明任何字面量 .d.ts types 入口（消费端没有类型面）')
+    return problems.sort()
+  }
+
+  const declared = new Set(Object.keys(pack.peerDependencies ?? {}))
+  const closure = new Set<string>()
+  const seen = new Set<string>()
+  const queue = [...seeds]
+  for (;;) {
+    const rel = queue.shift()
+    if (rel === undefined) break
+    if (seen.has(rel)) continue
+    seen.add(rel)
+    if (!existsSync(join(packDir, rel))) {
+      problems.push(`随包 d.ts 不存在：${rel}（先 tsc -b packages/company-pack，且 files 必须列真实产物）`)
+      continue
+    }
+    closure.add(rel)
+    const text = readFileSync(join(packDir, rel), 'utf8')
+    for (const match of text.matchAll(DTS_IMPORT_SPECIFIER_RE)) {
+      const specifier = match[1] ?? ''
+      if (specifier === '' || specifier === '.') continue
+      if (!specifier.startsWith('.')) {
+        if (specifier.startsWith('node:')) continue
+        const packageName = specifier.startsWith('@')
+          ? specifier.split('/').slice(0, 2).join('/')
+          : (specifier.split('/')[0] ?? specifier)
+        if (!declared.has(packageName)) {
+          problems.push(`${rel} 引用 ${packageName} 但未声明为 peerDependencies（消费端解析不到）`)
+        }
+        continue
+      }
+      const resolved = resolveDtsSpecifier(packDir, rel, specifier)
+      if (resolved === undefined) {
+        problems.push(`${rel} -> ${specifier} 无法解析到随包 .d.ts（装包后类型缺失）`)
+        continue
+      }
+      queue.push(resolved)
+    }
+  }
+
+  for (const rel of closure) {
+    if (!fileSet.has(rel)) {
+      problems.push(`files 漏装 .d.ts 闭包成员：${rel}（被入口 d.ts 引用，装包后类型缺失）`)
+    }
+  }
+  // ④ 用「覆盖关系」判，而不是只看前缀字符串：`lib`、`lib/*`、`lib/types*`、`*`、`./lib/types`
+  // 都会让 npm 递归收整树（对 212 份不可达声明等价），但它们不以 `lib/types` 开头、也不以 `.d.ts` 结尾——
+  // 只按字面判断会整批放行（2026-12-08 复审实测）。口径：任何 `files` 项（去前导 `./`）只要
+  // ① 不是闭包成员本身，且 ② 是某闭包成员的目录祖先（无通配：`entry/` 前缀）或通配字面前缀，
+  // 即判红；`lib/index.js`、`content/**`、`locale/*.json` 这类不覆盖闭包成员的项不受影响。
+  const closureMembers = [...closure]
+  for (const raw of files) {
+    const entry = raw.replace(/^\.\//, '').replaceAll('\\', '/')
+    if (closure.has(entry)) continue
+    const wildcardAt = entry.search(/[*?]/)
+    const prefix = wildcardAt === -1 ? `${entry}/` : entry.slice(0, wildcardAt)
+    const coversClosure = closureMembers.some(rel => rel !== entry && rel.startsWith(prefix))
+    if (!coversClosure && !entry.endsWith('.d.ts')) continue
+    problems.push(`files 列了入口闭包外的声明/目录：${raw}（只许精确列出入口 d.ts 闭包成员；目录或通配会把不可达声明整树打进包）`)
+  }
+  return problems.sort()
+}
+
+/** 把 `.d.ts` 里的相对说明符解析成 pack 内相对路径（`.js`/`.ts` → `.d.ts`，无扩展名试 index）。 */
+function resolveDtsSpecifier(packDir: string, fromRel: string, specifier: string): string | undefined {
+  const base = join(dirname(fromRel), specifier).replaceAll('\\', '/')
+  const candidates = specifier.endsWith('.d.ts')
+    ? [base]
+    : specifier.endsWith('.js') || specifier.endsWith('.ts')
+      ? [`${base.slice(0, base.lastIndexOf('.'))}.d.ts`]
+      : [`${base}.d.ts`, `${base}/index.d.ts`]
+  for (const candidate of candidates) {
+    if (existsSync(join(packDir, candidate))) return candidate
+  }
+  return undefined
+}
+
+export function run({ root, ok, fail, skip }: GateContext): void {
   let pack: PackJsonShape
   try {
     pack = JSON.parse(readFileSync(join(root, 'packages/company-pack/package.json'), 'utf8')) as PackJsonShape
@@ -152,12 +285,11 @@ export function run({ root, ok, fail }: GateContext): void {
   }
 
   const fileProblems: string[] = []
+  // runtime 两半与随包内容仍必须显式列出；`.d.ts` 三类改由 findPackClosureProblems 从 exports 入口派生
+  // （2026-12-08：删掉手抄的 lib/types/** 三条，闭包由入口 d.ts 递归求——漏装即红，不再靠人记得补）。
   for (const required of [
     'lib/index.js',
     'lib/client.js',
-    'lib/types/index.d.ts',
-    'lib/types/client/index.d.ts',
-    'lib/types/host/cultivation/cultivation.d.ts',
     'content/**',
     'LICENSE',
   ]) {
@@ -190,11 +322,19 @@ export function run({ root, ok, fail }: GateContext): void {
     if (typeof rel !== 'string' || !rel.startsWith('./')) fileProblems.push(`${label} 缺失或不是包内相对路径`)
   }
   const typesDir = join(root, 'packages/company-pack/lib/types')
+  // 纯 manifest 判据无条件跑（fresh-clone 的 install-verify 不构建也要守住 exports↔files 一致）；
+  // 闭包要读产物，未构建时显式 skip（登记在 run-gates 的 EXPECTED_SKIPS），不许静默当通过。
+  fileProblems.push(...findPackManifestProblems(pack))
+  let closureChecked = false
   if (existsSync(typesDir)) {
     fileProblems.push(...findDtsMissingExtensionSpecifiers(typesDir))
+    fileProblems.push(...findPackClosureProblems(join(root, 'packages/company-pack'), pack))
+    closureChecked = true
+  } else {
+    skip?.('pack-closure', 'lib/types 未构建（先 tsc -b packages/company-pack）：入口 d.ts 闭包 ⊆ files 未校验')
   }
   if (fileProblems.length === 0) {
-    ok('pack-files（runtime 两半 + .d.ts；无 lib/** 中间产物）')
+    ok(`pack-files（runtime 两半 + exports 目标 ∈ files${closureChecked ? ' + 入口 d.ts 闭包 ⊆ files' : '；闭包待构建后校验'}）`)
   } else {
     fail('pack-files', fileProblems.join('；'))
   }

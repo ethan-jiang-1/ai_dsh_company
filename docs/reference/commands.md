@@ -20,7 +20,7 @@
 
 | 命令 | 用途 | 实现入口 |
 |---|---|---|
-| `pnpm verify` | 执行全量结构门禁（`checks/gates/` 全集） | `checks/run-gates.ts` |
+| `pnpm verify` | 执行全量结构门禁（`checks/gates/` 全集）；`--only <id>` 单门重跑、`--list` 列 id、`--fail-fast` | `checks/run-gates.ts` |
 | `pnpm test` | 运行 Vitest keyless 回归测试全集 | `vitest run` |
 | `pnpm test:spec` | 运行 Vitest 单元/契约 spec（`pnpm test` 别名） | `vitest run` |
 | `pnpm test:checks` | 运行 `tests/checks/*.test.ts` 门禁自测与变异断言 | `vitest.checks.config.ts` |
@@ -36,6 +36,8 @@
 | `pnpm lint:fix` | 运行 oxlint `--fix` 自动修复风格规则 | `checks/audit/oxlint-check.ts` |
 | `pnpm lint:staged` | 对暂存 TS/TSX 跑快速无类型感知 oxlint（`.oxlintrc.staged.json`） | `oxlint` |
 | `pnpm dup` | 运行 jscpd 重复代码扫描（0 克隆门禁） | `.jscpd.json` |
+
+> `verify` 参数面为什么这么定 = [Note](../../notes/implemented/process/2026-12-08-single-gate-verify-rerun.md)。
 
 ## 3. 诊断、只读审计与目录生成
 

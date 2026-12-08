@@ -22,6 +22,68 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 
+// ── 单门重跑参数面（2026-12-08；§9 内环：门红了不该被逼全量重跑 72 门）────────────────
+// 为什么：`pnpm verify` 是 72 门装配体，任一门红只能整跑；没有窄入口时实施者会退化到
+//   「全量重跑 + 二分」或干脆跳过 verify。所有参数都必须 fail-closed：拼错/未知参数直接拒，
+//   否则 `--only pack-files`（写成 check 名而非模块 id）会静默跑满 72 门，比不提供更误导。
+// 边界：`--only` 的 id = `checks/gates/<id>.ts` 文件名（`--list` 列全），**不是** PASS/FAIL 行里的
+//   check 名（一门可发多个 check：如 pack-shape → pack-bundle/pack-compat/pack-engines/pack-files）；
+//   失败汇总会直接打印「pnpm verify --only <id>」复制即用。
+export interface VerifyArgs {
+  readonly only: ReadonlySet<string>
+  readonly failFast: boolean
+  readonly list: boolean
+}
+
+const VERIFY_USAGE = '可用参数：--only <门禁文件 id>（可重复/逗号分隔）、--fail-fast、--list'
+
+/** 解析 `pnpm verify` 参数；未知参数与空 `--only` 一律抛错（禁止静默忽略）。 */
+export function parseVerifyArgs(argv: readonly string[]): VerifyArgs {
+  const only = new Set<string>()
+  let failFast = false
+  let list = false
+  for (let index = 0; index < argv.length; index += 1) {
+    const arg = argv[index] ?? ''
+    if (arg === '--list') {
+      list = true
+      continue
+    }
+    if (arg === '--fail-fast') {
+      failFast = true
+      continue
+    }
+    if (arg === '--only') {
+      const value = argv[index + 1]
+      if (value === undefined || value.trim() === '' || value.startsWith('--')) {
+        throw new Error(`--only 需要一个门禁 id。${VERIFY_USAGE}`)
+      }
+      if (addOnlyIds(only, value) === 0) throw new Error(`--only 后没有有效门禁 id（只给了分隔符）。${VERIFY_USAGE}`)
+      index += 1
+      continue
+    }
+    if (arg.startsWith('--only=')) {
+      const value = arg.slice('--only='.length)
+      if (value.trim() === '') throw new Error(`--only= 不能为空。${VERIFY_USAGE}`)
+      if (addOnlyIds(only, value) === 0) throw new Error(`--only= 后没有有效门禁 id（只给了分隔符）。${VERIFY_USAGE}`)
+      continue
+    }
+    throw new Error(`未知参数 ${arg}。${VERIFY_USAGE}`)
+  }
+  return { only, failFast, list }
+}
+
+/** 逗号分隔累加；返回真正加进去的条数（0 = 只见分隔符，调用方必须判错而不是静默跑满）。 */
+function addOnlyIds(target: Set<string>, raw: string): number {
+  let added = 0
+  for (const piece of raw.split(',')) {
+    const id = piece.trim()
+    if (id === '') continue
+    target.add(id)
+    added += 1
+  }
+  return added
+}
+
 /** 冷启动前置：在加载依赖 vendor/dsh 解析器的门禁前给出可执行引导，避免裸 MODULE_NOT_FOUND。 */
 export function verifyPreflightProblems(targetRoot: string): string[] {
   const vendorPkg = join(targetRoot, 'vendor/dsh/package.json')
@@ -56,7 +118,46 @@ export function verifyPreflightProblems(targetRoot: string): string[] {
   return []
 }
 
+export interface GateSelectionResult {
+  /** 实际跑过的门禁 id（--only 下即选中集；fail-fast 下是前缀）。 */
+  readonly ran: readonly string[]
+  /** 自己那轮里产出过 FAIL 的门禁 id（顺序 = 执行顺序）。 */
+  readonly failed: readonly string[]
+  readonly stoppedByFailFast: string | undefined
+}
+
+/**
+ * 选中并逐个执行门禁（导出以便用 stub 测 `--fail-fast`，而不是只靠人肉验）。
+ * 判定"这门失败了"用失败计数增量，不依赖任何共享可变状态；`Ctx` 泛型避免 runner import gate-local 类型。
+ */
+export async function runGateSelection<Ctx>(
+  gates: ReadonlyArray<readonly [string, { run(ctx: Ctx): void | Promise<void> }]>,
+  ctx: Ctx,
+  options: { readonly only: ReadonlySet<string>; readonly failFast: boolean },
+  failureCount: () => number,
+): Promise<GateSelectionResult> {
+  const selected = options.only.size === 0 ? gates : gates.filter(([id]) => options.only.has(id))
+  const ran: string[] = []
+  const failed: string[] = []
+  for (const [id, gate] of selected) {
+    const before = failureCount()
+    await gate.run(ctx)
+    ran.push(id)
+    if (failureCount() > before) failed.push(id)
+    if (options.failFast && failed.length > 0) return { ran, failed, stoppedByFailFast: id }
+  }
+  return { ran, failed, stoppedByFailFast: undefined }
+}
+
 async function main(): Promise<void> {
+  let args: VerifyArgs
+  try {
+    args = parseVerifyArgs(process.argv.slice(2))
+  } catch (error: unknown) {
+    console.error(`verify: ${error instanceof Error ? error.message : String(error)}`)
+    process.exit(2)
+    return
+  }
   const preflight = verifyPreflightProblems(root)
   if (preflight.length > 0) {
     for (const msg of preflight) console.error(`  FAIL verify-preflight: ${msg}`)
@@ -152,6 +253,99 @@ async function main(): Promise<void> {
     import('./gates/charter-entry.ts'),
   ])
 
+  // 装配表（顺序 = 原单文件顺序，PASS 行顺序即证明）：id 即 `checks/gates/<id>.ts`，供 `--only`/`--list`。
+  // 静态 import 块仍是 gate-wiring 门禁的唯一接线证据（它扫 `import('./gates/<id>.ts')` 字面量），
+  // 因此本表只做「id → 已导入模块」映射，不得改成动态 import 模板串（会静默绕过接线门）。
+  // 调用面类型从门禁模块自身派生（`Parameters<…>`）：runner 位于 gates 子树之外，不得 import 那里的
+  // gate-local 支撑（face-boundaries 面库方向守卫；2026-12-08 实跑抓到过一次真违规）。
+  type GateRunContext = Parameters<typeof mdUtf8.run>[0]
+  const GATE_MODULES: ReadonlyArray<readonly [string, { run(ctx: GateRunContext): void | Promise<void> }]> = [
+    ['md-utf8', mdUtf8],
+    ['md-links', mdLinks],
+    ['doc-budget', docBudget],
+    ['handbook-budget', handbookBudget],
+    ['run-bundle-clean', runBundleClean],
+    ['no-tracked-ignored', noTrackedIgnored],
+    ['tracked-file-size', trackedFileSize],
+    ['gitignore-shape', gitignoreShape],
+    ['company-skeleton', companySkeleton],
+    ['shipped-links', shippedLinks],
+    ['base-clean', baseClean],
+    ['content-single-home', contentSingleHome],
+    ['generic-clean', genericClean],
+    ['content-manifest', contentManifest],
+    ['product-type-sources', productTypeSources],
+    ['delivery-mode-sources', deliveryModeSources],
+    ['method-contract', methodContract],
+    ['pack-content-paths', packContentPaths],
+    ['roster-consistency', rosterConsistency],
+    ['tests-literals', testsLiterals],
+    ['seed-integrity', seedIntegrity],
+    ['ledger-participation', ledgerParticipation],
+    ['doc-taxonomy', docTaxonomy],
+    ['charter-entry', charterEntry],
+    ['snapshots-budget', snapshotsBudget],
+    ['bare-path', barePath],
+    ['layout-block', layoutBlock],
+    ['retired-path', retiredPath],
+    ['nav-enumeration', navEnumeration],
+    ['naming-contract', namingContract],
+    ['nav-count-claims', navCountClaims],
+    ['pin-currency', pinCurrency],
+    ['script-triggers', scriptTriggers],
+    ['script-status', scriptStatus],
+    ['dist-manual', distManual],
+    ['script-port', scriptPort],
+    ['presets', presets],
+    ['preset-required-config', presetRequiredConfig],
+    ['vendor-pin', vendorPin],
+    ['package-manager-parity', packageManagerParity],
+    ['pack-shape', packShape],
+    ['release-ready', releaseReady],
+    ['dist-freshness', distFreshness],
+    ['ui-expected-freshness', uiGoldenFreshness],
+    ['preset-row-deps', presetRowDeps],
+    ['client-halves', clientHalves],
+    ['src-layering', srcLayering],
+    ['proposals', proposals],
+    ['notes-supersession', notesSupersession],
+    ['notes-tree', notesTree],
+    ['notes-format', notesFormat],
+    ['notes-archive-seal', notesArchiveSeal],
+    ['backlog-liveness', backlogLiveness],
+    ['replay-scene-liveness', replaySceneLiveness],
+    ['snapshot-index', snapshotIndex],
+    ['guard-red-record', guardRedRecord],
+    ['fix-evidence', fixEvidence],
+    ['spec-duplicates', specDuplicates],
+    ['link-debt', linkDebt],
+    ['retired-claims', retiredClaims],
+    ['command-refs', commandRefs],
+    ['readme-manual-commands', readmeManualCommands],
+    ['security-scan', securityScan],
+    ['tracked-token', trackedToken],
+    ['tracked-secrets', trackedSecrets],
+    ['tracked-portability', trackedPortability],
+    ['script-index', scriptIndex],
+    ['dev-product-parity', devProductParity],
+    ['surface-coverage', surfaceCoverage],
+    ['replay-fixture-freshness', replayFixtureFreshness],
+    ['company-root-carriers', companyRootCarriers],
+    ['gate-wiring', gateWiring],
+  ]
+
+  const gateIds = new Set(GATE_MODULES.map(([id]) => id))
+  const unknownIds = [...args.only].filter(id => !gateIds.has(id))
+  if (unknownIds.length > 0) {
+    console.error(`verify: 未知门禁 id ${unknownIds.join(', ')}（用 pnpm verify --list 查看可用 id）`)
+    process.exit(2)
+    return
+  }
+  if (args.list) {
+    for (const [id] of GATE_MODULES) console.log(id)
+    return
+  }
+
   const failures: string[] = []
   const ok = (name: string): void => {
     console.log(`  PASS ${name}`)
@@ -171,81 +365,17 @@ async function main(): Promise<void> {
     skips.push({ name, reason })
     console.log(`  SKIP ${name}: ${reason}`)
   }
-  const EXPECTED_SKIPS = new Set(['dist-freshness'])
+  const EXPECTED_SKIPS = new Set(['dist-freshness', 'pack-closure'])
 
   const ctx = { root, ok, fail, skip }
-  mdUtf8.run(ctx)
-  mdLinks.run(ctx)
-  docBudget.run(ctx)
-  handbookBudget.run(ctx)
-  runBundleClean.run(ctx)
-  noTrackedIgnored.run(ctx)
-  trackedFileSize.run(ctx)
-  gitignoreShape.run(ctx)
-  companySkeleton.run(ctx)
-  shippedLinks.run(ctx)
-  baseClean.run(ctx)
-  contentSingleHome.run(ctx)
-  genericClean.run(ctx)
-  contentManifest.run(ctx)
-  productTypeSources.run(ctx)
-  deliveryModeSources.run(ctx)
-  methodContract.run(ctx)
-  packContentPaths.run(ctx)
-  rosterConsistency.run(ctx)
-  testsLiterals.run(ctx)
-  seedIntegrity.run(ctx)
-  ledgerParticipation.run(ctx)
-  docTaxonomy.run(ctx)
-  charterEntry.run(ctx)
-  snapshotsBudget.run(ctx)
-  barePath.run(ctx)
-  layoutBlock.run(ctx)
-  retiredPath.run(ctx)
-  navEnumeration.run(ctx)
-  namingContract.run(ctx)
-  navCountClaims.run(ctx)
-  pinCurrency.run(ctx)
-  scriptTriggers.run(ctx)
-  scriptStatus.run(ctx)
-  distManual.run(ctx)
-  scriptPort.run(ctx)
-  presets.run(ctx)
-  presetRequiredConfig.run(ctx)
-  vendorPin.run(ctx)
-  packageManagerParity.run(ctx)
-  packShape.run(ctx)
-  releaseReady.run(ctx)
-  distFreshness.run(ctx)
-  uiGoldenFreshness.run(ctx)
-  presetRowDeps.run(ctx)
-  clientHalves.run(ctx)
-  srcLayering.run(ctx)
-  proposals.run(ctx)
-  notesSupersession.run(ctx)
-  notesTree.run(ctx)
-  notesFormat.run(ctx)
-  notesArchiveSeal.run(ctx)
-  backlogLiveness.run(ctx)
-  replaySceneLiveness.run(ctx)
-  snapshotIndex.run(ctx)
-  guardRedRecord.run(ctx)
-  fixEvidence.run(ctx)
-  specDuplicates.run(ctx)
-  linkDebt.run(ctx)
-  retiredClaims.run(ctx)
-  commandRefs.run(ctx)
-  readmeManualCommands.run(ctx)
-  await securityScan.run(ctx)
-  trackedToken.run(ctx)
-  trackedSecrets.run(ctx)
-  trackedPortability.run(ctx)
-  scriptIndex.run(ctx)
-  devProductParity.run(ctx)
-  surfaceCoverage.run(ctx)
-  replayFixtureFreshness.run(ctx)
-  companyRootCarriers.run(ctx)
-  gateWiring.run(ctx)
+  const selected = args.only.size === 0 ? GATE_MODULES : GATE_MODULES.filter(([id]) => args.only.has(id))
+  const selection = await runGateSelection(selected, ctx, args, () => failures.length)
+  if (selection.stoppedByFailFast !== undefined) {
+    console.log(`  --fail-fast：${selection.stoppedByFailFast} 失败即停（已跑 ${String(selection.ran.length)}/${String(selected.length)} 门）`)
+  }
+  const scopeNote = args.only.size === 0
+    ? ''
+    : `（--only ${String(selection.ran.length)}/${String(GATE_MODULES.length)} 门：${[...args.only].join(',')}）`
 
   const unexpected = skips.filter(entry => !EXPECTED_SKIPS.has(entry.name))
   for (const entry of unexpected) {
@@ -253,10 +383,16 @@ async function main(): Promise<void> {
   }
   const skippedNote = skips.length === 0 ? '' : `；${String(skips.length)} 门无对象（${skips.map(entry => entry.name).join(' / ')}）`
   if (failures.length === 0) {
-    console.log(`\nverify: ALL PASS${skippedNote}`)
+    console.log(`\nverify: ALL PASS${scopeNote}${skippedNote}`)
     process.exit(0)
   }
-  console.log(`\nverify: ${String(failures.length)} FAILURE(S)`)
+  // 单门复跑提示（2026-12-08）：按「失败来自哪个门禁模块」给出复制即用的窄命令，
+  // 而不是让实施者自己把 FAIL 行里的 check 名猜成模块 id（pack-files → pack-shape）。
+  const rerun = selection.failed.map(id => `pnpm verify --only ${id}`)
+  console.log(`\nverify: ${String(failures.length)} FAILURE(S)${scopeNote}`)
+  if (rerun.length > 0) {
+    console.log(`  单门复跑：${rerun.join(' / ')}`)
+  }
   process.exit(1)
 }
 

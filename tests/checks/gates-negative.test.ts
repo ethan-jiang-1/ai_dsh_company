@@ -479,6 +479,96 @@ test('pack-shape & preset-row-deps：files 整树收 lib/types/** 与根 devDepe
     assert.equal(run(packShape, root).some(m => m.includes('NodeNext .d.ts')), false)
     writeFileSync(join(root, 'packages/company-pack/lib/types/index.d.ts'), "export type { Foo } from './host/foo'\n")
     assertFail('pack-shape：.d.ts 相对引用缺扩展名 → 红', run(packShape, root), 'NodeNext .d.ts 相对引用缺扩展名')
+
+    // 2026-12-08：随包 d.ts 闭包（files 不再手抄——新增公开类型引用会静默漏装，装包后类型全失）
+    const dtsRoot = join(root, 'packages/company-pack/lib/types')
+    mkdirSync(join(dtsRoot, 'client'), { recursive: true })
+    writeFileSync(join(dtsRoot, 'index.d.ts'), "export type { Foo } from './host/foo.js'\n")
+    writeFileSync(join(dtsRoot, 'client/index.d.ts'), "export type { Bar } from '@deepseek-ai/cordis'\n")
+    writeFileSync(join(dtsRoot, 'host/foo.d.ts'), 'export interface Foo { readonly x: number }\n')
+    writeFileSync(join(dtsRoot, 'zz-orphan.d.ts'), 'export interface Orphan { readonly y: number }\n')
+    const closureFiles = [
+      ...(JSON.parse(origPackManifest) as { files: string[] }).files.filter(file => !file.startsWith('lib/types/')),
+      'lib/types/index.d.ts',
+      'lib/types/client/index.d.ts',
+      'lib/types/host/foo.d.ts',
+    ]
+    const writeFiles = (files: readonly string[]): void => {
+      const manifest = JSON.parse(origPackManifest) as { files: string[] }
+      manifest.files = [...files]
+      writeFileSync(packManifestPath, JSON.stringify(manifest, null, 2))
+    }
+    writeFiles(closureFiles)
+    assert.equal(
+      run(packShape, root).some(message => message.startsWith('FAIL')),
+      false,
+      '闭包齐全且无孤儿 .d.ts → pack-shape 全绿',
+    )
+
+    writeFiles(closureFiles.filter(file => file !== 'lib/types/host/foo.d.ts'))
+    assertFail(
+      'pack-shape：files 漏装闭包成员 → 红',
+      run(packShape, root),
+      'files 漏装 .d.ts 闭包成员：lib/types/host/foo.d.ts',
+    )
+
+    writeFiles([...closureFiles, 'lib/types/zz-orphan.d.ts'])
+    assertFail(
+      'pack-shape：files 列闭包外 .d.ts → 红',
+      run(packShape, root),
+      'files 列了入口闭包外的声明/目录：lib/types/zz-orphan.d.ts',
+    )
+
+    // 目录/通配/祖先同样不许：npm 会递归收整树，精确匹配的闭包判断对此天然放行（盲审 M1 + 复审 R1）
+    for (const glob of ['lib/types/*', 'lib/types', 'lib/types/host/*', 'lib', 'lib/*', '*', './lib/types', 'lib/types*']) {
+      writeFiles([...closureFiles, glob])
+      assertFail(
+        `pack-shape：files 用目录/通配收 lib/types（${glob}）→ 红`,
+        run(packShape, root),
+        `files 列了入口闭包外的声明/目录：${glob}`,
+      )
+    }
+
+    writeFiles(closureFiles.filter(file => file !== 'lib/types/client/index.d.ts'))
+    assertFail(
+      'pack-shape：exports types 目标不在 files → 红',
+      run(packShape, root),
+      'exports["./client"].types 目标 ./lib/types/client/index.d.ts 不在 files 中',
+    )
+    writeFiles(closureFiles)
+
+    writeFileSync(join(dtsRoot, 'index.d.ts'), "import type { Agent } from 'undici-types'\nexport type { Foo } from './host/foo.js'\nexport type { Agent }\n")
+    assertFail(
+      'pack-shape：随包 d.ts 引用未声明 peer → 红',
+      run(packShape, root),
+      '引用 undici-types 但未声明为 peerDependencies',
+    )
+    writeFileSync(join(dtsRoot, 'index.d.ts'), "export type { Foo } from './host/foo.js'\n")
+
+    rmSync(join(dtsRoot, 'client/index.d.ts'), { force: true })
+    assertFail(
+      'pack-shape：随包 d.ts 缺失 → 红且点名',
+      run(packShape, root),
+      '随包 d.ts 不存在：lib/types/client/index.d.ts',
+    )
+
+    // 未构建树（fresh-clone 的 install-verify 不构建）：闭包改为显式 SKIP，但 exports↔files 一致性
+    // 必须仍无条件守住（盲审 M2：旧实现删掉手抄必列项后，这条在未构建树上会漏）
+    rmSync(join(root, 'packages/company-pack/lib'), { recursive: true, force: true })
+    writeFiles(closureFiles.filter(file => file !== 'lib/types/client/index.d.ts'))
+    assertFail(
+      'pack-shape：未构建树 + exports types 目标不在 files → 仍红',
+      run(packShape, root),
+      'exports["./client"].types 目标 ./lib/types/client/index.d.ts 不在 files 中',
+    )
+    writeFiles(closureFiles)
+    const unbuilt = run(packShape, root)
+    assert.equal(unbuilt.some(message => message.startsWith('FAIL')), false, '未构建树 + manifest 自洽 → 不报红')
+    assert.ok(
+      unbuilt.some(message => message.includes('SKIP pack-closure')),
+      `未构建树必须显式 SKIP 闭包而不是静默通过，got:\n${unbuilt.slice(0, 5).join('\n')}`,
+    )
+    writeFileSync(packManifestPath, origPackManifest)
     rmSync(join(root, 'packages/company-pack/lib'), { recursive: true, force: true })
 
     const rootManifestPath = join(root, 'package.json')
