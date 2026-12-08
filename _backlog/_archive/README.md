@@ -1,4 +1,5 @@
 # _archive/ · 离开活跃区
+- [BUG-643](fixed_bugs/BUG-643-seeded-subcheck-clicks-virtualized-session-card-by-text-and-times-out.md) — 已修（`09a5d3cf`）：`--seeded --audit-layout` 组合档不再因"点不到虚拟化会话卡"恒红；搜索筛选定位 + 三处统一 + 具名守卫。
 - [BUG-642](fixed_bugs/BUG-642-audit-session-picker-lands-on-standard-session-and-misjudges-slash-seal.md) — 已修（`3125f0ad`）：审计先挑公司会话，EN 审计档首次可绿（exit 0 / failures []），连带修好三组同因判红。
 - [BUG-641](fixed_bugs/BUG-641-seeded-en-world-carries-chinese-company-data-so-en-parity-covers-only-two-tabs.md) — 已修（`317e9536`）：EN 种盘底牌改英文、EN 清洁度覆盖 HQ 四空间（2 视图 → 6 视图），不再有「满屏中文也全绿」的假绿。
 - [BUG-640](fixed_bugs/BUG-640-dead-cultivation-view-and-tab-shells-never-shipped.md) — 已修（`279e1f72`）：死培养全页壳与其基线幽灵键退役，原 BUG-334/315 守卫重落存活面；全链与两档真浏览器车道绿。

@@ -1,14 +1,16 @@
 ---
-status: 修复就绪
+status: 已修
 severity: P2
 opened: 2026-12-09
 ---
 
 # BUG-643：种盘子检查用「按标题找卡片再点」进会话——与 `--audit-layout` 合跑时列表变长/虚拟化，点击只能超时（该组合档永久红）
 
-> 严重级别：P2（车道组合档失效：正确的功能被"点不到"判成失败）｜发现：2026-12-09｜状态：修复就绪
+> 严重级别：P2（车道组合档失效：正确的功能被"点不到"判成失败）｜发现：2026-12-09｜状态：已修｜审查：agent — 四档车道
 >
 > 用户 2026-12-09 放宽口径到 P0–P2 后纳入本批。
+
+> **留痕**：commit `09a5d3cf`（种盘子检查改走搜索定位）
 
 ## 症状
 
@@ -56,3 +58,15 @@ pnpm exec tsx checks/lanes/ui-scene.entry.ts --isolated --seeded --audit-layout
 - `pnpm exec tsx checks/lanes/ui-scene.entry.ts --isolated --seeded --audit-layout` → ALL PASS（ZH、EN 两档）；
 - `--isolated --seeded`、`--seeded --lang en`、`--isolated --audit-layout --slash-check` 三档仍 ALL PASS（无回归）；
 - 单测守卫：搜索优先 + 三处调用点（源码形状）。
+
+## 修复证据
+
+- 改动面：`checks/lanes/ui-scene.entry.ts`、`tests/tools/ui-scene-seeded-session-click.spec.ts`
+- 红：`pnpm exec tsx checks/lanes/ui-scene.entry.ts --isolated --seeded --audit-layout`
+- 绿：`pnpm exec tsx checks/lanes/ui-scene.entry.ts --isolated --seeded --audit-layout`
+- 提交：commit 09a5d3cf
+
+红 = 修复前该组合档 `SEEDED FAIL seeded-escape-world 异常: locator.click: Timeout`（等 `getByText('已中断 MRD 委派现场')`），
+把超时从 5s 提到 8s 仍红（目标卡不在 DOM，不是慢）；绿 = 同档 **ZH/EN 两语言 ALL PASS**。
+无回归：`--isolated --seeded`、`--seeded --lang en`、`--isolated --audit-layout --slash-check` 三档仍 ALL PASS；
+`pnpm test` 342 文件 3558 用例、typecheck/lint/dup、`verify` 全绿。

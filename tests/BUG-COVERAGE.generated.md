@@ -7,8 +7,8 @@
 
 | 指标 | 数量 |
 |---|---|
-| 已修卡 | 631 |
-| 有具名守卫 | 526 |
+| 已修卡 | 632 |
+| 有具名守卫 | 527 |
 | 无具名守卫 | 105 |
 | 覆盖率 | 83.4% |
 
@@ -652,3 +652,4 @@
 | 640 | 2026-12-09 | tests/client/cultivation/cultivation-board.spec.ts:62 |
 | 641 | 2026-12-09 | tests/tools/seed-session.spec.ts:32；tests/tools/seed-session.spec.ts:33 |
 | 642 | 2026-12-09 | tests/tools/cdp-probe-company-session-pick.spec.ts:18；tests/tools/cdp-probe-company-session-pick.spec.ts:22 |
+| 643 | 2026-12-09 | tests/tools/ui-scene-seeded-session-click.spec.ts:17；tests/tools/ui-scene-seeded-session-click.spec.ts:21 |
