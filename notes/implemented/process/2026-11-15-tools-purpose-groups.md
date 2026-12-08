@@ -17,7 +17,7 @@ Status: implemented
 1. **保留 `tools/` 这个名字，按用途分四组。** `dev/`（6：把仓库跑起来——装、首启、dev 会话、排练场）· `observe/`（7：看运行态、收证据，只读或只写报告）· `repo/`（11：维护仓库自身，会改 tracked / gitignored 的仓库文件；含升 pin 簿记 `sync-dsh`）· `release/`（3：产出仓库外的字节）。`lib/`（纯逻辑）、`drivers/`（真进程）、`archive/`（已耗仪器）不动——它们已经是按角色分的实现层。
 2. **为什么不叫 `scripts/`。** 本仓「脚本」这个词已被验证面占用（`checks/` 的 smoke/lane/audit/probe 与四道 `script-*` 门禁）；`packages/company-pack/scripts/` 又是 npm prepack 生命周期钩子；而 `tools/lib` 读起来才是「工具的共享逻辑」。名字要描述用途，不是文件后缀。这条写进 [tools/README](../../../tools/README.md)，省得再被重提。
 3. **新增 [tools/README.md](../../../tools/README.md)（owner 页）**：四组各一句话 + 实现层说明 + 新增工具四问（入口还是纯逻辑 / 属于哪一步 / 默认是否安全 / 头注齐不齐）；文件清单不抄，指向 [检查索引](../../../checks/INDEX.generated.md)。
-4. **生成索引按组渲染。** [checks-index](../../../tools/lib/core/checks-index.ts) 的扫描面从「`tools` 顶层」改成递归走四组（`TOOL_GROUPS`），渲染成 `### dev/`… 四小节；`script-index` 继续查新鲜度。**顶层散件不变式只写一份**：`tools/lib/core/checks-index.ts` 的 `strayToolEntries`（顶层只许四组 + `lib` / `drivers` / `archive` / `README.md`），由 **`script-index` 门禁**（每次 verify）与 keyless spec 双调用——挡在门禁上，才不是只靠一条单测。另：`.agents/` 的 skill 也是 live 指令，纳入 [command-refs](../../../checks/gates/command-refs.mjs) 扫描面（本轮盲审抓到的唯一活死指令就在 skill 里）。
+4. **生成索引按组渲染。** [checks-index](../../../tools/lib/core/checks-index.ts) 的扫描面从「`tools` 顶层」改成递归走四组（`TOOL_GROUPS`），渲染成 `### dev/`… 四小节；`script-index` 继续查新鲜度。**顶层散件不变式只写一份**：`tools/lib/core/checks-index.ts` 的 `strayToolEntries`（顶层只许四组 + `lib` / `drivers` / `archive` / `README.md`），由 **`script-index` 门禁**（每次 verify）与 keyless spec 双调用——挡在门禁上，才不是只靠一条单测。另：`.agents/` 的 skill 也是 live 指令，纳入 [command-refs](../../../checks/gates/command-refs.ts) 扫描面（本轮盲审抓到的唯一活死指令就在 skill 里）。
 5. **迁移机械面一次改齐**：27 次 `git mv`（含复核后把 `sync-dsh` 从 dev 移到 repo）；64 条相对 import 下沉一层（`./lib/`→`../lib/`、`../checks/`→`../../checks/`）；4 处 `resolve(dirname(fileURLToPath(import.meta.url)), '..')` → `'../..'`；1 处动态 `await import('../vendor/...')` → `'../../vendor/...'`；1 处分段拼路径（`join(root,'tools','deliverables-index.mjs')` → 插入 `'repo'`）；全仓约 44 个文件的路径引用；冻结层只修 Markdown 链接目标。
 6. **一处有意保留的旧路径**：`packages/company-pack/src/lib/deliverables/deliverables-address.ts` 的注释仍写旧的扁平路径（生成器迁到 `tools/repo/`）。该文件属于**发布源指纹**（`PACKAGE_SOURCE_DIRS` 含 `src`），改一个字节就会让 `release --check` 变红、要求 0.11.8 重打或 bump 0.11.9——为一条注释不值得。留到下一次版本 bump 同 diff 修。
 
@@ -32,7 +32,7 @@ Status: implemented
 ## 未覆盖轴
 
 - [covered] 路径、import、生成物、入口行为都验过（见 §验证）；目录规则与四问 → [tools/README.md](../../../tools/README.md)
-- [policy] 顶层散件由门禁守（新增工具必须进四组） → [script-index.mjs](../../../checks/gates/script-index.mjs)
+- [policy] 顶层散件由门禁守（新增工具必须进四组） → [script-index.mjs](../../../checks/gates/script-index.ts)
 - [policy] pack 源码注释里一处旧路径留到下次 bump（改它会动发布指纹） → [deliverables-address.ts](../../../packages/company-pack/src/lib/deliverables/deliverables-address.ts)
 - [environment-gap] 本轮没重跑 clean clone：改动全是仓库内路径/文档，无新增依赖或构建面 → [.github/workflows/fresh-clone.yml](../../../.github/workflows/fresh-clone.yml)
 - [unprovable] 仓库外的书签/引用仍可能指旧扁平路径，本仓观测不到 → [AGENTS.md](../../../AGENTS.md)
@@ -48,7 +48,7 @@ Status: implemented
 | 快车道 | `pnpm smoke:fast` | 全绿（4 条） |
 | 门禁自测 | `pnpm test:checks` | 全绿 / 零失败 |
 | 生成物 | `node tools/repo/checks-index.mjs --check`；test-census / bug-coverage | 三处与盘一致 |
-| 真入口（client） | `node checks/lanes/snapshot-motion.e2e.mjs` | PASS（重放夹具 + 真 CLI） |
+| 真入口（client） | `tsx checks/lanes/snapshot-motion.e2e.ts` | PASS（重放夹具 + 真 CLI） |
 | 发布面 | `node tools/release/release.mjs --check --allow-pre-publish-index` | READY 0.11.8（源码指纹未变） |
 | 行为抽查 | `setup --check` / `company --help` / `orient` / `notes-audit` / `market-index --check` / `ask-latency` / `propose-sampler` / `explore-evidence` / `methods-init` / `rehearsal-init` / `bundle:init` / `hooks-install` / `prune-runtime`（dry-run）/ `converge`（计划模式）/ `snapshot-path foundation-workspace` / `run-check-tests` | 全部按设计返回（用法/检查/计划/幂等），无路径异常 |
 | 独立盲审 | 只读子代理复核 对应提交 | **blocker 1**：`.agents/skills/close-out-definition` 仍教旧扁平路径的发布检查命令（verify 不扫 skills）→ 已修并把 `.agents` 纳入 `command-refs`；**建议 6 条全收**：顶层散件移进门禁、spec 去组名字面量（census 消费者 7→6）、`sync-dsh` 归 repo、README 的 lib「不读盘」措辞、checks-index 自述、refactor-drift 用法 |

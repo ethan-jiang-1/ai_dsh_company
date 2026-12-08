@@ -36,7 +36,7 @@ Status: implemented
 ## 验证
 
 - **红**：修前 `pnpm exec vitest run tests/contract/delegation-channel-parity.spec.ts` → **部分用例红后修绿**（team context、control 标签、`teamLeadWhenRoot` 字段各一）。还原配方 = 把 `CHANNELS.team.inheritsParentContext` 改回 `true` 并去掉 `nativeControl`/`repoControl` → 同 spec 红。
-- **绿**：同命令修后 **通过**；`pnpm test tests/presets` → **通过**；`pnpm test` → **全量通过**；`pnpm typecheck` 绿；`source tools/dev/env.sh && node checks/lanes/preset.entry.mjs` → **全绿（6 角色 + 5 非角色）**；`pnpm verify` → **全绿**。
+- **绿**：同命令修后 **通过**；`pnpm test tests/presets` → **通过**；`pnpm test` → **全量通过**；`pnpm typecheck` 绿；`source tools/dev/env.sh && tsx checks/lanes/preset.entry.ts` → **全绿（6 角色 + 5 非角色）**；`pnpm verify` → **全绿**。
 - 证据边界：parity spec 只证“模型字段与 vendor 源码一致”，不证运行时工具面；运行时面由 `preset-smoke` 与 `surface-matrix` 另证。
 
 ## 现行语义（canonical）

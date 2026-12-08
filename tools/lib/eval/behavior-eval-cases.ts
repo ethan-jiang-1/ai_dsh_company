@@ -275,7 +275,7 @@ export interface ParsedBehaviorEvalArgs {
 }
 
 /**
- * Parse and validate CLI arguments for `checks/lanes/behavior-eval.entry.mjs`.
+ * Parse and validate CLI arguments for `checks/lanes/behavior-eval.entry.ts`.
  */
 export function parseBehaviorEvalArgs(argv: readonly string[]): ParsedBehaviorEvalArgs {
   const cases: string[] = []

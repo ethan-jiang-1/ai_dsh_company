@@ -22,7 +22,7 @@ import {
   tokenizeDeliveryBarrier,
   verifyReplayFixtureVersion,
   webUrlFromPrompt,
-} from '../../checks/lib/replay-logic.mjs'
+} from '../../checks/lib/replay-logic.ts'
 
 describe('replay fixture normalization and judgements', () => {
   it('stabilizes volatile time and posture values while retaining posture source', () => {

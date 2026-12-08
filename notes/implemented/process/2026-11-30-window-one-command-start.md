@@ -55,8 +55,8 @@ Status: implemented
 
 ## 未覆盖轴
 
-- [covered] preset 的**真挂载**（行 config 校验）不归开门判据 → [`checks/lanes/preset.entry.mjs`](../../../checks/lanes/preset.entry.mjs)：改 presets/组合行后仍由该车道建会话验证。
-- [covered] client 入口 apply 抛错的独立冒烟 → [`checks/lanes/client-load.entry.mjs`](../../../checks/lanes/client-load.entry.mjs)：改 client 面时跑它；window 的真页面断言只覆盖开门路径。
+- [covered] preset 的**真挂载**（行 config 校验）不归开门判据 → [`checks/lanes/preset.entry.ts`](../../../checks/lanes/preset.entry.ts)：改 presets/组合行后仍由该车道建会话验证。
+- [covered] client 入口 apply 抛错的独立冒烟 → [`checks/lanes/client-load.entry.ts`](../../../checks/lanes/client-load.entry.ts)：改 client 面时跑它；window 的真页面断言只覆盖开门路径。
 - [environment-gap] 无 Chrome/Playwright 时 `pnpm window` 会红（探针起不来）→ [`probes/browser-visual/cdp-probe.mjs`](../../../probes/browser-visual/cdp-probe.mjs)：与既有真页面车道同一前置，`--no-probe` 只是调试口，不冒充验证。
 - [unprovable] 真模型回合与交付物内容不在开门面（不建会话）→ [`docs/contracts/demo.md`](../../../docs/contracts/demo.md)：交付质量看 demo 场景与 `deliverables-check`。
 

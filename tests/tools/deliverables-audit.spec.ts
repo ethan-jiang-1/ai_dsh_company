@@ -14,7 +14,7 @@ import {
   presentResultRows,
   resolveRunRoots,
   uncoveredPendingMaterial,
-} from '../../checks/lib/deliverables-audit.mjs'
+} from '../../checks/lib/deliverables-audit.ts'
 
 /**
  * 交付物**声明对账**面的回归层（R4「成品流程」轮；2026-10-16 第三轮结构收敛自
@@ -29,7 +29,7 @@ import {
  * ./deliverables.spec.ts——两侧一一对应 lib 的基座与对账模块。
  *
  * 分层（guides/dev-loop §9.1）：本层 keyless、秒级、不碰模型与浏览器——只读**明文**归档日志。
- * 运行场那份（读 `$DSH_HOME` 的多帧 zstd 日志）是认证档，归 `checks/audit/deliverables-check.mjs`。
+ * 运行场那份（读 `$DSH_HOME` 的多帧 zstd 日志）是认证档，归 `checks/audit/deliverables-check.ts`。
  */
 
 // 2026-10-25：真实 r1/r2 快照已移出产品仓；用合成夹具（无客户/动议数据）保同一判据。
@@ -543,13 +543,21 @@ describe('证据可得性：声明给「这段时期拿不到」时，判据不�
     expect(r.warnings.filter(w => w.code === WARNING.PRESENT_EVIDENCE_MISSING)).toEqual([])
   })
 
-  it('守卫：声明期**之后**的件照旧判红（声明不是万能豁免）', () => {
+  it('守卫：声明期**之后**或无日期归属的件照旧判红（声明不是万能豁免）', () => {
     const r = auditDeliverables({
       workspaceFiles: ['deliverables/2026-10-20-late/final.md'],
       sessions: [],
       evidenceMissingBefore: '2026-10-16',
     })
     expect(r.violations.map(v => v.code)).toEqual([VIOLATION.FINAL_NOT_PRESENTED])
+
+    const fallbackDated = auditDeliverables({
+      workspaceFiles: ['deliverables/pilot-2026-09/final.md', 'deliverables/undated-motion/final.md'],
+      sessions: [],
+      evidenceMissingBefore: '2026-10-16',
+    })
+    expect(fallbackDated.warnings.map(w => w.slug)).toEqual(['pilot-2026-09'])
+    expect(fallbackDated.violations.map(v => v.path)).toEqual(['deliverables/undated-motion/final.md'])
   })
 })
 
@@ -591,7 +599,7 @@ describe('让位行的机器可查面（BUG-004，2026-10-06 修复轮立——�
 // ── v3 布局把「文件根」与「会话根」拆开了（BUG-286）────────────────────────────────
 // 数据在 `<ws>/.dsh-company/deliverables/`，而 DSH 的会话目录仍按**外层 workspace** 分组。
 // 规则 = `resolveRunRoots`（纯函数）；present 事件里的 `.dsh-company/` 前缀 = `presentPrefix`。
-// 运行场入口（`checks/audit/deliverables-check.mjs`）只负责把这两个返回值接到 listFiles/sessions 上；
+// 运行场入口（`checks/audit/deliverables-check.ts`）只负责把这两个返回值接到 listFiles/sessions 上；
 // 它的红→绿在真盘上验（回归层禁子进程，见 tests/repo/structure/layering.spec.ts）。
 // 负例留证 2026-11-21：撤掉 checks/lib 与 checks/audit 两处源码改动后 `vitest run tests/tools/deliverables-audit.spec.ts` 4/45 失败（resolveRunRoots
 // 不在导出面、presentPrefix 不生效）；接回后 45/45 绿。BUG-286
@@ -641,7 +649,7 @@ describe('v3 布局双根与 present 前缀（BUG-286）', () => {
 // 负例留证 2026-11-28：去掉 normalizeOnlySlug 与 parseAuditCliArgs 的日期前缀归一/未知参数拒绝 ⇒ 本组红；修复后绿。BUG-422
 describe('BUG-422：审计日期目录名 --only 归一与严格 CLI 参数解析', () => {
   it('CLI normalizeOnlySlug 将 YYYY-MM-DD-<slug> 归一为裸 slug 喂给 auditDeliverables，且严格解析 CLI 参数', async () => {
-    const { normalizeOnlySlug, parseAuditCliArgs } = await import('../../checks/lib/deliverables-audit.mjs')
+    const { normalizeOnlySlug, parseAuditCliArgs } = await import('../../checks/lib/deliverables-audit.ts')
     const normalized = normalizeOnlySlug('2026-11-28-smart-power-monitoring')
     expect(normalized).toBe('smart-power-monitoring')
     expect(normalizeOnlySlug('smart-power-monitoring')).toBe('smart-power-monitoring')
@@ -680,7 +688,7 @@ describe('BUG-422：审计日期目录名 --only 归一与严格 CLI 参数解�
     expect(helped.ok).toBe(true)
     expect(helped.help).toBe(true)
 
-    const { metaLedgerFindings, parseSessionLog } = await import('../../checks/lib/deliverables-audit.mjs')
+    const { metaLedgerFindings, parseSessionLog } = await import('../../checks/lib/deliverables-audit.ts')
     const parsedLog = parseSessionLog([
       '',
       '{bad-json',

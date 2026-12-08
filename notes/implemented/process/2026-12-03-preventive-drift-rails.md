@@ -2,20 +2,20 @@
 
 Status: implemented
 
-> Owns: `checks/gates/notes-supersession.mjs#notesSupersessionProblems`
+> Owns: `checks/gates/notes-supersession.ts#notesSupersessionProblems`
 > Pin: `tests/checks/notes-supersession.test.ts`
 > Supersedes: 无
 
 ## 问题
 
 2026-12-03 完成 12 维全绿恢复后复盘发现三类「平时本地 PASS、一换人或到 CI/发版阶段才突然转黄转红」的机制断点（追踪于[问题卡](../../../_backlog/_archive/settled_issues/2026-12-03-preventive-drift-rail-hardening.md)）：
-1. `notes:audit` 的活区零入链检查（`orphansAnyDoc`）未进 `pnpm verify`，文档改名/删除或新增 Note 漏挂入链时，平时本地提交完全无感，直到人工审计才暴露；同时 `checks/gates/notes-supersession.mjs` 头注点名的自测文件尚未落盘。
+1. `notes:audit` 的活区零入链检查（`orphansAnyDoc`）未进 `pnpm verify`，文档改名/删除或新增 Note 漏挂入链时，平时本地提交完全无感，直到人工审计才暴露；同时 `checks/gates/notes-supersession.ts` 头注点名的自测文件尚未落盘。
 2. `pnpm release --bump` 只更新 `package.json`、`CHANGELOG.md` 与 `market-index.json`，未同步刷新 `market-index.staged.json` 与 `docs/reference/package-catalog.generated.md`；`pnpm release --prepare` 未调用 `writeClientBuildFingerprint`，紧接着跑 `pnpm release --verify` 时会在 `client-load-smoke` 意外拦停。
 3. `tests/repo/structure/layering.spec.ts` 只扫 `tests/**/*.spec.ts(x)` 而漏扫 `tests/checks/*.test.mjs`，且未禁止测试读取仓库根 gitignored `_dist/` 产物（`release-manifest.json` / tarball），导致本地暖树全绿的测试一进 fresh clone / CI 就因 `_dist/` 缺席而炸。
 
 ## 决定
 
-1. **孤儿 Note 与取代回链合一进 `pnpm verify`（零新增 gate 文件）**：在 [`checks/gates/notes-supersession.mjs`](../../../checks/gates/notes-supersession.mjs) 导出 `notesSupersessionProblems(root)`，在取代回链检查之外直接复用 `auditNotes` + `collectCurrentDocs(root)` 对 `orphansAnyDoc` 判红，守住 `MAX_GATES` 不胀；同步补齐 [`tests/checks/notes-supersession.test.ts`](../../../tests/checks/notes-supersession.test.ts) 并刷新生成盘面。
+1. **孤儿 Note 与取代回链合一进 `pnpm verify`（零新增 gate 文件）**：在 [`checks/gates/notes-supersession.ts`](../../../checks/gates/notes-supersession.ts) 导出 `notesSupersessionProblems(root)`，在取代回链检查之外直接复用 `auditNotes` + `collectCurrentDocs(root)` 对 `orphansAnyDoc` 判红，守住 `MAX_GATES` 不胀；同步补齐 [`tests/checks/notes-supersession.test.ts`](../../../tests/checks/notes-supersession.test.ts) 并刷新生成盘面。
 2. **发布链 `--bump` / `--prepare` 自动联动**：在 [`tools/lib/release/market-index.ts`](../../../tools/lib/release/market-index.ts) 新增纯函数 `updateStagedMarketIndex`，使 [`tools/release/release.mjs`](../../../tools/release/release.mjs) 的 `bump()` 在存在 `market-index.staged.json` 时同步更新版本/日期/reason 并执行 `tools/repo/gen-catalog.mjs --write`；`build()` 在 `export-dist.mjs` 后调用 `writeClientBuildFingerprint(ROOT)` 与 `tools/dev/build-client.mjs` 对齐。
 3. **封死测试面读取仓库根 gitignored `_dist/`**：在 [`tests/repo/structure/layering.spec.ts`](../../../tests/repo/structure/layering.spec.ts) 新增 `gitignoredDistReadProblems` 扫全量 `tests/**/*.spec.ts(x)` 与 `tests/checks/*.test.mjs`，拒绝向仓库根 gitignored `_dist/` 的读取或复制（唯一豁免 tracked `_dist/安装手册.md` 与 `mkdtempSync` 临时夹具）。
 
@@ -32,5 +32,5 @@ Status: implemented
 
 ## 验证
 
-- 门禁负例与自测：`pnpm test:checks` 执行 [`tests/checks/notes-supersession.test.ts`](../../../tests/checks/notes-supersession.test.ts) 验证空目录闭门、孤儿 Note 判红、活文档入链豁免与 `archived` 目标豁免；真树对 `docs/contracts/presets.md` 移除 `notes/implemented/` 入链时 `node checks/run-gates.mjs` 报 `FAIL notes-supersession`。
+- 门禁负例与自测：`pnpm test:checks` 执行 [`tests/checks/notes-supersession.test.ts`](../../../tests/checks/notes-supersession.test.ts) 验证空目录闭门、孤儿 Note 判红、活文档入链豁免与 `archived` 目标豁免；真树对 `docs/contracts/presets.md` 移除 `notes/implemented/` 入链时 `tsx checks/run-gates.ts` 报 `FAIL notes-supersession`。
 - 全量质量环与发布链：`pnpm verify`、`pnpm notes:audit --strict`、`pnpm typecheck`、`pnpm lint`、`pnpm dup`、`pnpm test`、`pnpm coverage:ratchet`、`pnpm release --prepare --force && pnpm release --verify && pnpm release --check --allow-pre-publish-index` 均作为收口门，任一退化即阻断。

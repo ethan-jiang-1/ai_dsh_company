@@ -13,9 +13,9 @@
 | `rehearsal-workspace/` | 受控排练参考盘：仅保留 `.dsh-company/` 状态与排练产物，绝不触碰 `company-workspace/` | [rehearsal-init.mjs](../../tools/dev/rehearsal-init.mjs) | 随时可幂等刷新或 `--reset-rehearsal` 重建干净参考盘 |
 | `pw-browsers/` | Playwright 浏览器二进制与 profile（`PLAYWRIGHT_BROWSERS_PATH` 重定向落点；UI 布局记忆按 origin 隔离） | CI 与本地探针 | 工具二进制缓存；仅显式 `--include-browsers` 时清理 |
 | `tmp/` | 唯一临时沙盒、smoke 与一次性探索脚本目录（`explore-drive-*`、`ui-scene-*`、`*-smoke*` 等） | `checks/lanes/*`、`probes/*`、`tests/*` | 脚本 `finally` 自清；漏网残留 **>1 天**自动清 |
-| `cache/` | 可随时整删再生的工具缓存（`tsc/` 增量编译缓存、`coverage-ratchet/` 与 `pre-push-coverage/`） | `tsconfig.test-*.json`、[coverage-ratchet](../../checks/audit/coverage-ratchet.mjs) | 随时可清；传入 `--include-cache` 时全清 |
+| `cache/` | 可随时整删再生的工具缓存（`tsc/` 增量编译缓存、`coverage-ratchet/` 与 `pre-push-coverage/`） | `tsconfig.test-*.json`、[coverage-ratchet](../../checks/audit/coverage-ratchet.ts) | 随时可清；传入 `--include-cache` 时全清 |
 | `web-logs/` | `pnpm company` 自动 tee 的脱敏启动日志（横幅 token 已替换） | [company.mjs](../../tools/dev/company.mjs) | **>7 天**自动清 |
-| `reports/` | 脱敏输出物：`eval/`（行为评估与校准报告）、`feedback-drafts/`（负向反馈草稿） | [behavior-eval](../../checks/lanes/behavior-eval.entry.mjs)、[verifier-calibration](../../checks/audit/verifier-calibration-audit.mjs)、[feedback-trace-export](../../tools/repo/feedback-trace-export.mjs) | **>7 天且无 tracked Markdown 引用**自动清 |
+| `reports/` | 脱敏输出物：`eval/`（行为评估与校准报告）、`feedback-drafts/`（负向反馈草稿） | [behavior-eval](../../checks/lanes/behavior-eval.entry.ts)、[verifier-calibration](../../checks/audit/verifier-calibration-audit.ts)、[feedback-trace-export](../../tools/repo/feedback-trace-export.mjs) | **>7 天且无 tracked Markdown 引用**自动清 |
 
 ## 二、隔离与归档四条不变量
 
@@ -42,5 +42,5 @@
 
 | 出口 | 写入者 | 策略 |
 |---|---|---|
-| `tmpdir()/dsh-replay-<场景>-*` | [replay.e2e.mjs](../../checks/lanes/replay.e2e.mjs) | 进程级 `mkdtemp`，退出自清 |
+| `tmpdir()/dsh-replay-<场景>-*` | [replay.e2e.mjs](../../checks/lanes/replay.e2e.ts) | 进程级 `mkdtemp`，退出自清 |
 | `tmpdir()/dsh-export-dist-*` | [export-dist.mjs](../../tools/release/export-dist.mjs) | 打包临时解包校验，退出自清 |

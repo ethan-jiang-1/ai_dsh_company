@@ -67,7 +67,7 @@ Status: implemented
 
 - [covered] tarball 字节/元数据/文本：`pnpm release:shape` 对 `_dist` 逐条判 → `tools/release/shipped-shape.mjs`
 - [covered] client 组合：`tests/client/company-client-composition.spec.ts`（删 8 条 inject 会红） → `tests/client/company-client-composition.spec.ts`
-- [covered] 真安装/真页面：`checks/lanes/company-entry.entry.mjs` + `checks/lanes/client-load.entry.mjs` → `checks/lanes/company-entry.entry.mjs`
+- [covered] 真安装/真页面：`checks/lanes/company-entry.entry.ts` + `checks/lanes/client-load.entry.ts` → `checks/lanes/company-entry.entry.ts`
 - [unprovable] `npm install --dry-run --omit=peer` 不覆盖完整 peer 解析（网络/registry 依赖另记） → `tests/repo/release/shipped-shape.spec.ts`
 - [environment-gap] `release:shape` 只在发布期生效：需要 `_dist` 在场；fresh clone/CI 不导出 `_dist` 时只能跳过 → `tools/release/shipped-shape.mjs`
 - [policy] source map 关闭降低安装面可调试性；需要时在仓库构建临时改回 → `packages/company-pack/tsdown.config.ts`

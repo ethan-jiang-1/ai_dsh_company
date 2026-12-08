@@ -53,7 +53,7 @@ export function errorMessage(error: unknown): string {
  * roster 判据：公司角色与 support preset 全部在场且零 broken。
  *
  * 只判「列得出来且没被标坏」——preset 的 config 校验发生在会话创建时，那一步不在这里做
- * （开门不建会话；真挂载归 checks/lanes/preset.entry.mjs）。
+ * （开门不建会话；真挂载归 checks/lanes/preset.entry.ts）。
  *
  * @param presets `agentPresets/list` 的 presets（非数组按空处理）
  * @param ids 期望在场的 preset id（顺序即报错顺序）

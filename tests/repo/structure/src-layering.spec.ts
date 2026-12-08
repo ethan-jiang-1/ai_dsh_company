@@ -13,9 +13,9 @@ import {
   isNodeBuiltinSpecifier,
   layerOf,
   stripComments,
-} from '../../../checks/lib/src-layering.mjs'
+} from '../../../checks/lib/src-layering.ts'
 
-// 2026-10-27 R3-01：分层判据的纯逻辑（门禁消费它；真树的反向红证见 checks/gates/src-layering.mjs 头注）。
+// 2026-10-27 R3-01：分层判据的纯逻辑（门禁消费它；真树的反向红证见 checks/gates/src-layering.ts 头注）。
 describe('pack 源码面分层判据', () => {
   it('相对路径 → 层（root 只有 src 顶层文件）', () => {
     expect(layerOf('index.ts')).toBe('root')
@@ -34,6 +34,7 @@ describe('pack 源码面分层判据', () => {
     expect(edgeProblem('root', 'host')).toBeNull()
     expect(edgeProblem('root', 'client')).toContain('root → client')
     expect(edgeProblem('client', null)).toBeNull()
+    expect(edgeProblem('unknown', 'lib')).toContain('未知层')
   })
 
   it('取引用：from / 动态 import / 裸 import，行号可用', () => {

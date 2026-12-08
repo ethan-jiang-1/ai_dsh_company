@@ -2,7 +2,7 @@
 
 Status: implemented
 
-> Owns: `checks/gates/doc-budget.mjs#SKILL_BYTE_CAP`
+> Owns: `checks/gates/doc-budget.ts#SKILL_BYTE_CAP`
 > Pin: `tests/checks/gates-negative.test.ts`
 > Supersedes: 无
 
@@ -12,7 +12,7 @@ Status: implemented
 
 ## 决定
 
-1. **并入既有 `checks/gates/doc-budget.mjs`**：在原文档预算门禁内增加 `.agents/skills/*/SKILL.md` 字节上限 `SKILL_BYTE_CAP = 8192`（不新建 gate 文件，守住 `policy §P2` 门禁总数封顶）。
+1. **并入既有 `checks/gates/doc-budget.ts`**：在原文档预算门禁内增加 `.agents/skills/*/SKILL.md` 字节上限 `SKILL_BYTE_CAP = 8192`（不新建 gate 文件，守住 `policy §P2` 门禁总数封顶）。
 2. **目录缺失与空目录均 fail-closed**：`.agents/skills` 不存在或未扫到任何 `SKILL.md` 时直接报红，不静默跳过；`budgets` 为测试局部传入时默认通过 `checkSkills` 参数显式开关，避免误伤无关临时夹具。
 3. **压缩复述而非删规则**：将 `.agents/skills/close-out-definition/SKILL.md` 中与 `docs/policy.md` §P5、`notes/README.md` 重复的细则收束为单跳链接，同时保留 `vendor/dsh` P0 铁律、8 步走查、5 项硬自查、独立盲审与六行回执等全部契约。
 

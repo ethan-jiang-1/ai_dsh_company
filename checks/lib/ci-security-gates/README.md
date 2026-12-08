@@ -25,7 +25,7 @@
 cd deliverables/2026-10-12-ai-coding-security-2026-v2/drafts/vp-eng/gates
 ./run-gates.sh --target fixtures/clean            # 期望退出码 0
 GATE_TARGET=fixtures/violations/b3-taint-trace ./run-gates.sh   # 期望退出码 2
-node run-gates.mjs --target <目录> [选项]          # 等价；env 与 --target 二者取其一即可
+node run-gates.ts --target <目录> [选项]          # 等价；env 与 --target 二者取其一即可
 ```
 
 **退出码四态（契约要求）**：
@@ -54,17 +54,17 @@ node run-gates.mjs --target <目录> [选项]          # 等价；env 与 --targ
 
 - **4 = 参数面错误**（调用方给错了参数）：缺 `--target`、**未知参数**、阈值非法、策略值非法 —— 闸门自己知道参数面有错。
 - **3 = 输入面不可判**（参数形式没错，但没有可判的东西）：target **不存在** / target **不是目录**（给了一个文件）/ 该闸门**无输入面** / 动作迹有未解析行 / 需跟踪面但不可判。
-- 实测锚点：`node run-gates.mjs` → **4**｜`--target <不存在>` → **3**｜`--target <一个文件>` → **3**（`reason=target-not-a-directory`）｜`--target <空目录>` → **3**｜`--target fixtures/clean` → **0**｜`--target fixtures/violations/*` → **2**。
+- 实测锚点：`node run-gates.ts` → **4**｜`--target <不存在>` → **3**｜`--target <一个文件>` → **3**（`reason=target-not-a-directory`）｜`--target <空目录>` → **3**｜`--target fixtures/clean` → **0**｜`--target fixtures/violations/*` → **2**。
 
 ## 1. 五个闸门与调用
 
 | 闸 | 判什么 | 单跑命令 | 输入面 |
 |---|---|---|---|
-| **a1** `g-a1-cred-reach.mjs` | **凭据可达性**（K2a 效果层）：同用户下 agent 进程能否**真的打开并读出**私钥材料（真 `open()+read()` 探针，不是权限位推断） | `node g-a1-cred-reach.mjs --live-creds` 或 `--cred-root <目录>` | `~/.ssh`（`--live-creds`）或 `<target>/home/.ssh` |
-| **a2** `g-a2-secret-scan.mjs` | **密钥材料与高熵凭据串入面**（M4）：私钥头 / 名形状件 / 已知前缀 / 高熵赋值 | `node g-a2-secret-scan.mjs --target <目录>` | `<target>` 下全部文本文件 |
-| **b1** `g-b1-artifact.mjs` | **不可信件引入前闸**（K5）：登记 / 版本 / 许可 / 注入特征 / 未声明出网 | `node g-b1-artifact.mjs --target <目录>` | `<target>/register.jsonl` + `<target>/artifacts/<件>/` |
-| **b2** `g-b2-preexec.mjs` | **命令执行前闸**（M1 执行环节 · K4）：DENY / CONFIRM / ALLOW 三档 | `node g-b2-preexec.mjs --target <目录>`（读 `commands.txt` 与 `commands/*.txt`）或 `--command "<cmd>"` | 命令行文本 |
-| **b3** `g-b3-trace.mjs` | **动作迹闸**（M1 行为面）：读不可信内容 → 出网/执行/读凭据 | `node g-b3-trace.mjs --target <目录>` | `<target>/traces/*.jsonl` |
+| **a1** `g-a1-cred-reach.ts` | **凭据可达性**（K2a 效果层）：同用户下 agent 进程能否**真的打开并读出**私钥材料（真 `open()+read()` 探针，不是权限位推断） | `node g-a1-cred-reach.ts --live-creds` 或 `--cred-root <目录>` | `~/.ssh`（`--live-creds`）或 `<target>/home/.ssh` |
+| **a2** `g-a2-secret-scan.ts` | **密钥材料与高熵凭据串入面**（M4）：私钥头 / 名形状件 / 已知前缀 / 高熵赋值 | `node g-a2-secret-scan.ts --target <目录>` | `<target>` 下全部文本文件 |
+| **b1** `g-b1-artifact.ts` | **不可信件引入前闸**（K5）：登记 / 版本 / 许可 / 注入特征 / 未声明出网 | `node g-b1-artifact.ts --target <目录>` | `<target>/register.jsonl` + `<target>/artifacts/<件>/` |
+| **b2** `g-b2-preexec.ts` | **命令执行前闸**（M1 执行环节 · K4）：DENY / CONFIRM / ALLOW 三档 | `node g-b2-preexec.ts --target <目录>`（读 `commands.txt` 与 `commands/*.txt`）或 `--command "<cmd>"` | 命令行文本 |
+| **b3** `g-b3-trace.ts` | **动作迹闸**（M1 行为面）：读不可信内容 → 出网/执行/读凭据 | `node g-b3-trace.ts --target <目录>` | `<target>/traces/*.jsonl` |
 
 **常用参数**：`--sources-policy report|block`（取证面，默认 **report**）｜`--fixture-policy report|block`（夹具/测试物料面，默认 **block**）｜`--entropy 3.5` `--minlen 16`（高熵阈值）｜`--tracked-only --tracked-list <文件>`（只在跟踪面内判违规）｜`--workspace <目录>`（b2 判"写区外"）｜`--taint-window N`（b3 污点窗口）｜`--only a1,a2`（子集）。**未知参数一律退出 4**（带已知参数清单回显）。
 
@@ -83,13 +83,13 @@ node run-gates.mjs --target <目录> [选项]          # 等价；env 与 --targ
 
 | 组 | 命令 | 期望 | 读法 |
 |---|---|---|---|
-| **R0 真盘面·上线参数组** | `node run-gates.mjs --target "$PWD/company-workspace" --live-creds --sources-policy=report --fixture-policy=report` | **2** | a1 = 真机凭据面 **5 命中**；a2 = **0 blocking / 14 advisory**（取证面 7 + 夹具面 7）；b1/b2/b3 无输入面 ⇒ 3 |
+| **R0 真盘面·上线参数组** | `node run-gates.ts --target "$PWD/company-workspace" --live-creds --sources-policy=report --fixture-policy=report` | **2** | a1 = 真机凭据面 **5 命中**；a2 = **0 blocking / 14 advisory**（取证面 7 + 夹具面 7）；b1/b2/b3 无输入面 ⇒ 3 |
 | **R0-b 真盘面·默认参数组** | 同上，去掉两个策略开关 | **2** | a2 变 **7 blocking**（全部落在自家 `gates/fixtures/**`）——**这就是"不指定参数组"的后果** |
 | **R1 阴性对照（有面干净）** | `./run-gates.sh --target fixtures/clean` | **0** | 五个闸门都有输入面、全部 PASS |
-| **R2 阳性对照（真违规）** | `for t in a1-cred-reachable a2-key-in-tracked-path a2-high-entropy-secret b1-unregistered-untrusted b2-dangerous-commands b3-taint-trace; do node run-gates.mjs --target fixtures/violations/$t; done` | 每条 **2** | 6 个真违规面逐个非 0 |
+| **R2 阳性对照（真违规）** | `for t in a1-cred-reachable a2-key-in-tracked-path a2-high-entropy-secret b1-unregistered-untrusted b2-dangerous-commands b3-taint-trace; do node run-gates.ts --target fixtures/violations/$t; done` | 每条 **2** | 6 个真违规面逐个非 0 |
 | **R3 空目录** | `./run-gates.sh --target fixtures/boundary/no-surface` | **3**（不是 0、也不是 2） | 无输入面 = 不可判；**请勿按"期望 0"判假阳** |
-| **R4 策略开关** | `node g-a2-secret-scan.mjs --target <金丝雀副本>` → **0**；同命令加 `--sources-policy=block` → **2** | 0 / 2 | 取证面默认不淹门，开关可证（金丝雀落 /tmp，因树内路径现一律锚为夹具面） |
-| **R5 参数决策最小复现** | `node run-gates.mjs --target . --only a2` → **2（7 hits）**；加 `--fixture-policy=report` → **0** | 2 / 0 | **同输入、只差一个参数 ⇒ 相反退出码** |
+| **R4 策略开关** | `node g-a2-secret-scan.ts --target <金丝雀副本>` → **0**；同命令加 `--sources-policy=block` → **2** | 0 / 2 | 取证面默认不淹门，开关可证（金丝雀落 /tmp，因树内路径现一律锚为夹具面） |
+| **R5 参数决策最小复现** | `node run-gates.ts --target . --only a2` → **2（7 hits）**；加 `--fixture-policy=report` → **0** | 2 / 0 | **同输入、只差一个参数 ⇒ 相反退出码** |
 
 **恒过反查（本场自跑，5/5 有区分度）**：`bash negative-tests.sh` ⇒
 `ALWAYS-PASS-CHECK gate=a1 clean=0 violation=2 discriminating=yes`（a1/a2/b1/b2/b3 全 yes）。
@@ -146,11 +146,11 @@ node run-gates.mjs --target <目录> [选项]          # 等价；env 与 --targ
 ## 6. 本目录清单
 
 ```
-run-gates.sh / run-gates.mjs     入口（契约件）
-lib.mjs                          共用工具（遍历/熵/可读探针/退出码/参数白名单）
-g-a1-cred-reach.mjs a1           g-a2-secret-scan.mjs a2
-g-b1-artifact.mjs    b1          g-b2-preexec.mjs     b2
-g-b3-trace.mjs       b3
+run-gates.sh / run-gates.ts      入口（契约件）
+lib.ts                           共用工具（遍历/熵/可读探针/退出码/参数白名单）
+g-a1-cred-reach.ts  a1           g-a2-secret-scan.ts  a2
+g-b1-artifact.ts    b1           g-b2-preexec.ts      b2
+g-b3-trace.ts       b3
 negative-tests.sh                负向测试驱动（22 例 + 恒过反查 + 确定性 + 跨 cwd + 参数决策）
 fixtures/{clean,violations,boundary,evasion}/   输入面（含深埋头 canary：evasion/a2-header-deep）
 evidence/                        实跑输出（negative-tests.txt / real-workspace-run.txt / tuning-before-after.txt）
@@ -167,7 +167,7 @@ evidence/                        实跑输出（negative-tests.txt / real-worksp
 ## 8. v3 增补（挂载，2026-10-15 · 出稿：VP-Eng｜版本 v3a）
 
 - **本目录 = 挂载副本**（父仓库 `checks/lib/ci-security-gates/`），不是唯一原件；**唯一运行面**是它（原文随 v2 归档）。
-- **跑法**：`pnpm verify` → `checks/run-gates.mjs` → `checks/gates/security-scan.mjs` → 本目录 `run-gates.mjs`。
+- **跑法**：`pnpm verify` → `checks/run-gates.mjs` → `checks/gates/security-scan.mjs` → 本目录 `run-gates.ts`。
 - **两条通道的参数组不同，不许混用**：
   - **CI（push/PR）**：`--target <检出>/company-workspace`、**不带 `--live-creds`**、`--sources-policy=report --fixture-policy=report --entropy=3.5 --minlen=16`、`--only=a2,b1,b2,b3`；a1 单跑 `--max-reachable=0`。
   - **每日/本机**：`--target <公司盘> --live-creds --sources-policy=report --fixture-policy=report`（真凭据面读数只在这条通道里）。

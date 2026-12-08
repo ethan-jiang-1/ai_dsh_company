@@ -25,14 +25,14 @@
 | 名字 | 证据类型 / 命令 |
 |---|---|
 | `tests/**/*.spec.{ts,tsx}` | 进程内 keyless（`pnpm test:spec`；`pnpm test` 兼容）；目录 = 被测面 |
-| `checks/lanes/*.e2e.mjs` | 真进程（`pnpm test:e2e`；含 keyless process/built 与自行 spawn vitest 的 meta-lane） |
-| `checks/lanes/*.entry.mjs` | 真浏览器 / 真 profile / 真 tarball（`pnpm test:entry`） |
-| `checks/lanes/*-lane.mjs` | lane runner（只调度） |
+| `checks/lanes/*.e2e.ts` | 真进程（`pnpm test:e2e`；含 keyless process/built 与自行 spawn vitest 的 meta-lane） |
+| `checks/lanes/*.entry.ts` | 真浏览器 / 真 profile / 真 tarball（`pnpm test:entry`） |
+| `checks/lanes/*-lane.ts` | lane runner（只调度） |
 | `tests/checks/*.test.ts` | 门禁自身（`pnpm test:checks`） |
 | `probes/**/*-probe.mjs` | 手动诊断证据，不进 `test:*`（fixture 入口只允许 `<域>/<fixture>/index.mjs`） |
-| `checks/audit/*-(audit\|check\|eval\|ratchet).mjs` | 只读判据/报告 |
+| `checks/audit/*-(audit\|check\|eval\|ratchet).ts` | 只读判据/报告 |
 
-**纪律**：`generative.e2e` 这类 meta-lane 仍是 asset；`*-lane.mjs` 只调度不自证。后缀由证据类型定，目录由 lane/被测面定，**名字不编码失败类或 owner**（依据 = [test-asset-naming](../notes/implemented/testing/2026-11-13-test-asset-naming.md)）。
+**纪律**：`generative.e2e` 这类 meta-lane 仍是 asset；`*-lane.ts` 只调度不自证。后缀由证据类型定，目录由 lane/被测面定，**名字不编码失败类或 owner**（依据 = [test-asset-naming](../notes/implemented/testing/2026-11-13-test-asset-naming.md)）。
 禁词：`golden`/`util`/`misc`/`helper`/`common`/`tmp`/`temp`/`new`/`old`/`copy`/`backup`；机械判据 = `naming-contract`，未登记 lane/失败类 = `asset-lanes.spec` 红。用例名用现在时行为命题、不写 "should"。
 ## 2. 改动面 → 最小证据（同 diff 交付）
 
@@ -78,7 +78,7 @@
   [探索增强](../notes/implemented/testing/2026-12-07-dsh-022-testing-and-probe-ergonomics.md) ·
   [二轮收口](../notes/implemented/testing/2026-12-07-dsh-022-testing-harvest-round2.md) ·
   [TS对齐1](../notes/implemented/process/2026-12-08-ts-align-phase1-toolchain-lint-guards.md)。
-- **矩阵与旅程**：`host-world-matrix` + 23 槽 `company-panel-contract-generator` + `company-ui-journeys`；指标 = `escape-rate-audit.mjs`。
+- **矩阵与旅程**：`host-world-matrix` + 23 槽 `company-panel-contract-generator` + `company-ui-journeys`；指标 = `escape-rate-audit.ts`。
 - **覆盖与失败类**：`pnpm coverage:ratchet` 在收口/CI 跑；失败类 = [failure-classes](../tests/failure-classes.md)。
 - **类型与静态**：`tsconfig.{test-*,scripts}.json` 盖全 spec/脚本；`pnpm lint`/`dup`；预算 = [policy §P3](./policy.md)。
 - **已知未覆盖**：多人协作 UX（[probe-evidence](../notes/archived/testing/2026-10-09-collaboration-probe-evidence.md)，并发写由 `company-root-process.e2e` 承接）。

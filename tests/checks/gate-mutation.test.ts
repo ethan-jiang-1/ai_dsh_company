@@ -1,6 +1,6 @@
 // 状态：常驻
 // 何时跑：改七个高风险门禁（naming-contract / company-root-carriers / fix-evidence / notes-tree / notes-format /
-//         backlog-liveness / vendor-pin）及 notes-supersession 判据后；`pnpm test:checks` 与 `node checks/lanes/generative.e2e.mjs`。
+//         backlog-liveness / vendor-pin）及 notes-supersession 判据后；`pnpm test:checks` 与 `tsx checks/lanes/generative.e2e.ts`。
 // 跑法：`pnpm exec vitest run --config vitest.checks.config.ts tests/checks/gate-mutation.test.ts`
 // 这是**分支级定向 mutation**：逐条阉割门禁的核心拒绝分支（或浅克隆跳过分支），坏夹具必须当场漏过（或浅克隆分支翻转）；
 // 证明夹具真正踩在该条规则上，而不是靠别的分支顺带变红。
@@ -11,15 +11,15 @@ import { tmpdir } from 'node:os'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
 import { test } from 'vitest'
-import * as naming from '../../checks/gates/naming-contract.mjs'
-import * as carrier from '../../checks/gates/company-root-carriers.mjs'
-import * as fixEvidence from '../../checks/gates/fix-evidence.mjs'
-import * as notesTree from '../../checks/gates/notes-tree.mjs'
-import * as notesFormat from '../../checks/gates/notes-format.mjs'
-import * as notesArchiveSeal from '../../checks/gates/notes-archive-seal.mjs'
-import * as notesSupersession from '../../checks/gates/notes-supersession.mjs'
-import * as vendorPin from '../../checks/gates/vendor-pin.mjs'
-import { backlogLivenessProblems } from '../../checks/lib/backlog-liveness.mjs'
+import * as naming from '../../checks/gates/naming-contract.ts'
+import * as carrier from '../../checks/gates/company-root-carriers.ts'
+import * as fixEvidence from '../../checks/gates/fix-evidence.ts'
+import * as notesTree from '../../checks/gates/notes-tree.ts'
+import * as notesFormat from '../../checks/gates/notes-format.ts'
+import * as notesArchiveSeal from '../../checks/gates/notes-archive-seal.ts'
+import * as notesSupersession from '../../checks/gates/notes-supersession.ts'
+import * as vendorPin from '../../checks/gates/vendor-pin.ts'
+import { backlogLivenessProblems } from '../../checks/lib/backlog-liveness.ts'
 
 const ROOT_DIR = join(dirname(fileURLToPath(import.meta.url)), '../..')
 const GATES = join(ROOT_DIR, 'checks/gates')
@@ -38,7 +38,7 @@ interface GateModule {
 }
 
 function rewriteMutantSource(source: string, dir: string, baseName: string): string {
-  const originalUrl = JSON.stringify(pathToFileURL(join(dir, `${baseName}.mjs`)).href)
+  const originalUrl = JSON.stringify(pathToFileURL(join(dir, `${baseName}.ts`)).href)
   return source
     .replace(
       /((?:import|export)\s+(?:[^'"]*?\s+from\s+|type\s+[^'"]*?\s+from\s+)?|import\s*\(\s*)(['"])(\.\.?\/[^'"]+)\2/g,
@@ -48,7 +48,7 @@ function rewriteMutantSource(source: string, dir: string, baseName: string): str
     .replaceAll('import.meta.url', originalUrl)
 }
 
-const MUTANT_CACHE = join(ROOT_DIR, 'node_modules/.cache/gate-mutations')
+const MUTANT_CACHE = join(ROOT_DIR, 'runtime/tmp/gate-mutations')
 
 async function mutantInDir(
   dir: string,
@@ -56,11 +56,11 @@ async function mutantInDir(
   from: string,
   to: string,
 ): Promise<{ readonly mod: GateModule; readonly cleanup: () => void }> {
-  const source = readFileSync(join(dir, `${baseName}.mjs`), 'utf8')
+  const source = readFileSync(join(dir, `${baseName}.ts`), 'utf8')
   assert.ok(source.includes(from), `${baseName} 的 mutation 锚点不在了——先同步本测试`)
   mkdirSync(MUTANT_CACHE, { recursive: true })
   const tempDir = mkdtempSync(join(MUTANT_CACHE, `${baseName}-`))
-  const path = join(tempDir, `${baseName}.mjs`)
+  const path = join(tempDir, `${baseName}.ts`)
   writeFileSync(path, rewriteMutantSource(source.replace(from, to), dir, baseName))
   const mod = await import(/* @vite-ignore */ `${pathToFileURL(path).href}?v=${String(Date.now())}`) as GateModule
   return { mod, cleanup: () => { rmSync(tempDir, { recursive: true, force: true }) } }
@@ -577,7 +577,7 @@ test('backlog-liveness：删「待落地可执行标记」与「归档去向=not
   }))
   const mutExec = await libMutant(
     'backlog-liveness',
-    "else if (String(data.opened ?? '') >= '2026-11-14' && !EXECUTABLE.test(acceptance))",
+    'else if (unknownText(data.opened) >= \'2026-11-14\' && !EXECUTABLE.test(acceptance))',
     'else if (false)',
   )
   try {
@@ -669,7 +669,7 @@ test('backlog-liveness：删「待落地可执行标记」与「归档去向=not
 // ── 7. keyless-lane 零命中防假绿（真实子进程退出码断言）────────────────────────
 
 test('keyless-lane：--filter zz-none 选中 0 个资产必须非零退出（拒绝 0 命中假绿）', () => {
-  const res = spawnSync(process.execPath, [join(ROOT_DIR, 'checks/lanes/keyless-lane.mjs'), '--filter', 'zz-none'], {
+  const res = spawnSync(process.execPath, ['--import', 'tsx/esm', join(ROOT_DIR, 'checks/lanes/keyless-lane.ts'), '--filter', 'zz-none'], {
     cwd: ROOT_DIR,
     encoding: 'utf8',
   })

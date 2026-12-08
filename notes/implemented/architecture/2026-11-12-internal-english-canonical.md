@@ -26,7 +26,7 @@ Status: implemented
 ## 后果与现行载体
 
 - 模型侧常驻提示面（persona / methods / templates / state）全部为单份英文 canonical，避免中英混杂并显著降低常驻 token 占用。
-- 现行机械守卫：`tests/presets/persona-english.spec.ts`、`tests/presets/internal-english.spec.ts`、`tests/content/methods-english.spec.ts`、`tests/content/template-english.spec.ts`、`tests/content/state-english.spec.ts`，以及 [company-static-audit.mjs](../../../checks/lib/company-static-audit.mjs) R2（`src/client` 零硬编码 CJK + `src/lib`/`src/host` 棘轮）。
+- 现行机械守卫：`tests/presets/persona-english.spec.ts`、`tests/presets/internal-english.spec.ts`、`tests/content/methods-english.spec.ts`、`tests/content/template-english.spec.ts`、`tests/content/state-english.spec.ts`，以及 [company-static-audit.mjs](../../../checks/lib/company-static-audit.ts) R2（`src/client` 零硬编码 CJK + `src/lib`/`src/host` 棘轮）。
 
 ## 验证
 

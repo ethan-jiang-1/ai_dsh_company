@@ -1,5 +1,5 @@
 // 纯逻辑：基于本地会话日志与 preset 声明做工具使用频次审计，并核对 DSH 原生循环防护（repeat-tool-reminder / timeout-policy）。
-// 只读、零子进程、零网络；供 `checks/audit/tool-usage-audit.mjs` 与 keyless 单测共用。
+// 只读、零子进程、零网络；供 `checks/audit/tool-usage-audit.ts` 与 keyless 单测共用。
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { createRequire } from 'node:module'

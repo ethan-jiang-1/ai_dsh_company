@@ -3,7 +3,7 @@
 Status: implemented
 
 > Owns: `docs/policy.md#p1-b-缺陷材料性与修复自授权边界唯一定义家`
-> Pin: `checks/gates/backlog-liveness.mjs`
+> Pin: `checks/gates/backlog-liveness.ts`
 > Supersedes: 无
 
 > （2026-11-10 交付；材料性定义唯一家于 2026-11-27 迁至 `docs/policy.md §P1-B`，部分被 [2026-11-27-docs-architecture-and-dependency-alignment.md](../../archived/process/2026-11-27-docs-architecture-and-dependency-alignment.md) 演进；上游 = [卡](../../../_backlog/_archive/settled_issues/2026-11-10-materiality-and-trace-decision.md)）
@@ -54,7 +54,7 @@ Status: implemented
 
 | 检查 | 命令 | 红 | 绿 |
 |---|---|---|---|
-| 落点解析门（真树反证） | 植入 `_backlog/_archive/settled_issues/zz-probe-note-selflink.md`（`去向：note — [Note](./同名卡.md)`）+ 归档索引加行 → `node checks/run-gates.mjs` | `FAIL backlog-liveness: _backlog/_archive/settled_issues/zz-probe-note-selflink.md:10 归档「去向=note」的落点未解析到 notes/ 下的真实文件——写 Markdown 链接到 Note（链到卡自己/inline code/散文都顺不上理由）`（且只有这一条，说明索引行只触发落点检查） | 删卡与索引行 → `verify: 全绿；2 门无对象（replay-fixture-freshness / replay-ui-freshness）` |
+| 落点解析门（真树反证） | 植入 `_backlog/_archive/settled_issues/zz-probe-note-selflink.md`（`去向：note — [Note](./同名卡.md)`）+ 归档索引加行 → `tsx checks/run-gates.ts` | `FAIL backlog-liveness: _backlog/_archive/settled_issues/zz-probe-note-selflink.md:10 归档「去向=note」的落点未解析到 notes/ 下的真实文件——写 Markdown 链接到 Note（链到卡自己/inline code/散文都顺不上理由）`（且只有这一条，说明索引行只触发落点检查） | 删卡与索引行 → `verify: 全绿；2 门无对象（replay-fixture-freshness / replay-ui-freshness）` |
 | 豁免方向（旧卡不回填） | `npx vitest run tests/tools/backlog-liveness.spec.ts` | — | 夹具 `2026-11-02-old-self-link`（`opened < 2026-11-03` + self-link）不红；真树旧卡（如 `2026-11-02-remove-trajectory-terminal-ui.md`）在全量里仍绿 |
 | keyless 覆盖 | `npx vitest run tests/tools/backlog-liveness.spec.ts` | 先把 lib 的新检查改成 `if (false && dest === 'note')` → `Tests 失败 \| 通过 (33)` | 还原 → `Tests 通过 (33)`；新增用例覆盖 self-link / inline code / 文件不存在三种红与真链接、旧卡两种绿 |
 | `留痕：` 形状可过门 | 植入 `_backlog/_archive/fixed_bugs/zz-probe-trace-line.md`（卡顶 `留痕：none — 探针卡…`）+ 索引行 → `pnpm verify` | — | `verify: 全绿`（形状不撞现有门禁）；删卡与索引行后仍 全绿 |

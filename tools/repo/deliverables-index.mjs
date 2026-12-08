@@ -3,7 +3,7 @@
 // 何时跑：新增/归档成品、改 meta.md 后，或一轮收敛末尾；维护者跑（生成物，不手改）。
 // 作用：扫描 `company-workspace/.dsh-company/deliverables/` 与 `deliverables-archive/` 的 final.md + meta.md，
 //   生成 `company-workspace/.dsh-company/kb/deliverables-index.json`；公司页签「成品」只读这份索引。
-// 口径：成品 = 有 final.md；present 状态**复用** checks/audit/deliverables-check.mjs --json 的判据（不另写一套）；
+// 口径：成品 = 有 final.md；present 状态**复用** checks/audit/deliverables-check.ts --json 的判据（不另写一套）；
 //   审计不可得（未 source tools/dev/env.sh 等）时 presented=null，面板显示「未核」，不冒充已 present。
 // 用法：node tools/repo/deliverables-index.mjs
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -20,12 +20,12 @@ const WORKSPACE = join(ROOT, process.env.DELIVERABLES_WS_REL ?? 'company-workspa
 const OUT = join(WORKSPACE, '.dsh-company', 'kb', 'deliverables-index.json')
 
 /**
- * 跑审计档拿 present 背书集合（单一判据 = checks/audit/deliverables-check.mjs）。
+ * 跑审计档拿 present 背书集合（单一判据 = checks/audit/deliverables-check.ts）。
  * 审计输出人类报告 + 最后一行 `JSON:{...}`；这里只取 presented。不可得 ⇒ null（未核，不冒充）。
  * @returns {Set<string>|null} Lead present 过的 slug；null = 审计不可得。
  */
 function presentedSlugs() {
-  const r = spawnSync(process.execPath, [join(ROOT, 'checks', 'audit', 'deliverables-check.mjs'), '--json'], { cwd: ROOT, encoding: 'utf8' })
+  const r = spawnSync(process.execPath, ['--import', 'tsx/esm', join(ROOT, 'checks', 'audit', 'deliverables-check.ts'), '--json'], { cwd: ROOT, encoding: 'utf8' })
   const payload = parseAuditVerdict(r.stdout ?? '')
   if (payload === null || payload.assessed === false) {
     console.warn('⚠ 成品 present 未核：deliverables-check --json 无可用判词（先 source tools/dev/env.sh）；索引继续生成，presented=null')

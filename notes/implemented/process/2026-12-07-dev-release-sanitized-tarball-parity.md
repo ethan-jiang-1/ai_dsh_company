@@ -8,12 +8,12 @@ Status: implemented
 
 ## 问题
 
-此前只有 `tools/release/export-dist.mjs` 会对 `npm pack` 原始产物执行 `sanitizePackage`（清除 `scripts`、`workspace:*` `devDependencies` 与模板 `README.shipped.md` 并替换为 `README.md`）；`tools/dev/company.mjs` 与无 `--tarball` 的 `checks/lanes/release.entry.mjs` 直接安装未清洗原始包，导致 dev 与 `_dist` 产物出现条目数与 manifest 双形态差异；人工在 `packages/company-pack/` 执行 `npm pack` 也无提醒。
+此前只有 `tools/release/export-dist.mjs` 会对 `npm pack` 原始产物执行 `sanitizePackage`（清除 `scripts`、`workspace:*` `devDependencies` 与模板 `README.shipped.md` 并替换为 `README.md`）；`tools/dev/company.mjs` 与无 `--tarball` 的 `checks/lanes/release.entry.ts` 直接安装未清洗原始包，导致 dev 与 `_dist` 产物出现条目数与 manifest 双形态差异；人工在 `packages/company-pack/` 执行 `npm pack` 也无提醒。
 
 ## 决定
 
 1. **抽出单一清洗重打包入口**：在 `tools/release/shipped-shape.mjs` 导出 `repackSanitizedTarball`，统一完成解包、`sanitizePackage`、重打包与 `checkShippedPackage` 校验。
-2. **三处消费者同源对齐**：`tools/release/export-dist.mjs`、`tools/dev/company.mjs` 与 `checks/lanes/release.entry.mjs`（现场构建分支）全部复用 `repackSanitizedTarball`，使 dev 安装副本与 `_dist` 发布包字节形状完全一致。
+2. **三处消费者同源对齐**：`tools/release/export-dist.mjs`、`tools/dev/company.mjs` 与 `checks/lanes/release.entry.ts`（现场构建分支）全部复用 `repackSanitizedTarball`，使 dev 安装副本与 `_dist` 发布包字节形状完全一致。
 3. **裸 `npm pack` 显式告警**：`packages/company-pack/scripts/prepack-check.mjs` 在未设 `DSH_SANITIZED_PACK=1` 时向 stderr 提示原始包未清洗、正式交付须经 `pnpm release --prepare` 或 `export-dist.mjs`；上述三处清洗调用链传 `DSH_SANITIZED_PACK=1` 保持静默。
 
 ## 备选方案

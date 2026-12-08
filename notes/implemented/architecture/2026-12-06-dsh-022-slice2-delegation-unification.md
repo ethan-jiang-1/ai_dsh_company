@@ -37,4 +37,4 @@ DSH `0.2.2` 将 Agent Teams 毕业转正并与标准具名 `subagent` 运行时�
 ## 验证
 
 - 单元测试与红→绿回归：`tests/host/delegation/company-session-pulse.spec.ts`、`tests/host/delegation/company-team-mode.spec.ts`、`tests/host/delegation/compliance-guards.spec.ts`、`tests/host/delegation/seat.spec.ts`、`tests/host/delegation/subagent-retry.spec.ts`、`tests/host/delegation/delegation-terminal.spec.ts`、`tests/host/prompt/delegation-contracts.spec.ts`、`tests/contract/session-persistence-terminal.spec.ts`、`tests/presets/tool-surface-consistency.spec.ts`、`tests/session/motion-trajectory-oracle.spec.ts`；
-- 真挂载验证：`checks/lanes/preset.entry.mjs`（11 preset 零 broken、8 技能 preset 零 `office*` 泄漏、6 高管自动开 Team vs 5 support 关闭）与 `pnpm typecheck && pnpm test && pnpm verify`。
+- 真挂载验证：`checks/lanes/preset.entry.ts`（11 preset 零 broken、8 技能 preset 零 `office*` 泄漏、6 高管自动开 Team vs 5 support 关闭）与 `pnpm typecheck && pnpm test && pnpm verify`。

@@ -5,7 +5,7 @@
  * 唯一事实源仍是本函数；手册永不手改。
  *
  * 受众与 owner（2026-11-02 拍板、2026-11-08 落实）：手册 = 收件人唯一的完整安装与使用路径；
- * 根 README / pack README 只留首屏 + 指针。命令契约由 `checks/gates/readme-manual-commands.mjs` 对账。
+ * 根 README / pack README 只留首屏 + 指针。命令契约由 `checks/gates/readme-manual-commands.ts` 对账。
  *
  * 安装纪律（严格跟随 DSH）：
  * - 默认 = DSH 应用内 Plugins 页安装（web/Desktop 同一句）；用户只需要一个已安装的 DSH，且版本在窗口内；

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseNameStatus, retiredDirectoryPrefixes } from '../../checks/lib/retired-paths.mjs'
+import { parseNameStatus, retiredDirectoryPrefixes } from '../../checks/lib/retired-paths.ts'
 
 // 负例留证 2026-11-17：向脚本注释注入旧 observe 路径，`pnpm verify` 的 retired-path 红（BUG-207）；删除 → 绿。
 

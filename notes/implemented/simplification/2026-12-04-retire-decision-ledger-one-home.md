@@ -2,11 +2,11 @@
 
 Status: implemented
 
-> Owns: `checks/gates/retired-path.mjs#RETIRED_PATH_PREFIXES`
+> Owns: `checks/gates/retired-path.ts#RETIRED_PATH_PREFIXES`
 > Pin: `tests/checks/adr-lookup-consistency.test.ts`
 > Supersedes: notes/archived/process/2026-11-14-decision-ledger-unification.md（完整取代并归档；同时部分取代 notes/implemented/process/2026-12-04-adr-lineage-dsh-native-ssot.md 中保留 6 域决策台账与 ledger-routing 门禁的部分）
 
-> 现行载体 = [docs/AGENTS.md](../../../docs/AGENTS.md) · [docs/README.md](../../../docs/README.md) · [checks/gates/retired-path.mjs](../../../checks/gates/retired-path.mjs) · [否决护栏](../../rejected/process/2026-10-04-parallel-adr-dir-and-generated-note-index.md)。
+> 现行载体 = [docs/AGENTS.md](../../../docs/AGENTS.md) · [docs/README.md](../../../docs/README.md) · [checks/gates/retired-path.ts](../../../checks/gates/retired-path.ts) · [否决护栏](../../rejected/process/2026-10-04-parallel-adr-dir-and-generated-note-index.md)。
 
 ## 问题
 
@@ -21,7 +21,7 @@ Status: implemented
 彻底删除原决策台账与 `D#` 编号路由体系，完整回归 `vendor/dsh` **one home per fact**（顶层 5 文件 + 三分区合同/指南/参考 + `notes/` 唯一 ADR 正本 + `pnpm notes:for` 动态点查）：
 
 1. **完整移除原台账与专用门禁**：
-   - 删除原决策台账文件及其专用门禁与单测（原 `ledger-routing` 门禁与单测、变异分支全量移除），活跃门禁总数净减 1，同步将 [gate-wiring.mjs](../../../checks/gates/gate-wiring.mjs) 的 `MAX_GATES` 棘轮收紧至现行门数（只降不升）；
+   - 删除原决策台账文件及其专用门禁与单测（原 `ledger-routing` 门禁与单测、变异分支全量移除），活跃门禁总数净减 1，同步将 [gate-wiring.mjs](../../../checks/gates/gate-wiring.ts) 的 `MAX_GATES` 棘轮收紧至现行门数（只降不升）；
    - `docs/` 顶层文档由 6 文件收束为 5 文件（[docs/README.md](../../../docs/README.md)、[docs/AGENTS.md](../../../docs/AGENTS.md)、[docs/architecture.md](../../../docs/architecture.md)、[docs/policy.md](../../../docs/policy.md)、[docs/testing.md](../../../docs/testing.md)）。
 2. **孤语义吸收并升格为确定性守卫**：
    - 逐条核查全部 72 条现行条目的现行归属，确认 71 条已在各自活合同、总纲、活 `implemented/` Note 或门禁头注中完整承载；
@@ -31,7 +31,7 @@ Status: implemented
    - 归档封存被完整取代的 [decision-ledger-unification](../../archived/process/2026-11-14-decision-ledger-unification.md) 与已无本仓现行交付面的 [surface-root-unification-direction](../../archived/process/2026-11-16-surface-root-unification-direction.md)；将 [adr-lineage-dsh-native-ssot](../process/2026-12-04-adr-lineage-dsh-native-ssot.md) 的 `Owns` 改锚为 `notes/rejected/AGENTS.md` 并与本 Note 双向互链；
    - 活区 18 处台账锚点全部改写为直链对应活合同或活 Note（少跳一次），活文档、skill、活跃 `notes/rejected/`、preset 与源码注释里的台账 `D#` 密码黑话改写为自解释语义或直链唯一家；既有 `notes/archived/` 封存件正文与 `snapshots/` 零改动，`_backlog/_archive/` 正文零改动（仅同步归档卡 `2026-11-14-decision-ledger-unification.md` 的 1 行 `结论/去向` 落点路径至 `notes/archived/process/` 以满足 `backlog-liveness`）。
 4. **双层防回潮闭环**：
-   - 在 [checks/gates/retired-path.mjs](../../../checks/gates/retired-path.mjs) 的 `RETIRED_PATH_PREFIXES` 登记原决策台账路径退役规则，任何活文档、skill 或脚本注释再写回该路径即刻报红；
+   - 在 [checks/gates/retired-path.ts](../../../checks/gates/retired-path.ts) 的 `RETIRED_PATH_PREFIXES` 登记原决策台账路径退役规则，任何活文档、skill 或脚本注释再写回该路径即刻报红；
    - 升级 [tests/checks/adr-lookup-consistency.test.ts](../../../tests/checks/adr-lookup-consistency.test.ts) 反向断言原决策台账不存在，并统一全仓入口的 ADR 两步找法（① 所属域合同挂链 + `pnpm notes:for <path>`；② 扫 `notes/rejected/` 目录树 + `.rgignore` 默认搜活跃 `notes/`）；
    - 升级否决护栏 [parallel-adr-dir-and-generated-note-index](../../rejected/process/2026-10-04-parallel-adr-dir-and-generated-note-index.md)，永久封死“再建集中手写决策台账或自增 D# 编号表”，并删除 [_backlog/triggers.md](../../../_backlog/triggers.md) 中的 32 KB 拆表触发器。
 
@@ -50,6 +50,6 @@ Status: implemented
 
 ## 验证
 
-- **原台账已清零与防回潮**：[checks/gates/retired-path.mjs](../../../checks/gates/retired-path.mjs)（`RETIRED_PATH_PREFIXES` 登记退役路径；任一活文档或脚本注释再出现该路径即报红）+ [tests/checks/adr-lookup-consistency.test.ts](../../../tests/checks/adr-lookup-consistency.test.ts)（反向断言原台账文件不在盘上且全仓入口维持统一 ADR 两步找法）。
+- **原台账已清零与防回潮**：[checks/gates/retired-path.ts](../../../checks/gates/retired-path.ts)（`RETIRED_PATH_PREFIXES` 登记退役路径；任一活文档或脚本注释再出现该路径即报红）+ [tests/checks/adr-lookup-consistency.test.ts](../../../tests/checks/adr-lookup-consistency.test.ts)（反向断言原台账文件不在盘上且全仓入口维持统一 ADR 两步找法）。
 - **孤语义 D16 升格守卫**：[tests/presets/presets.spec.ts](../../../tests/presets/presets.spec.ts)（任一角色或 support preset 声明 `agentOptions` 时 YAML 递归断言必红）。
 - **门禁减负、Note 孤儿与封存完整性**：`pnpm verify`（`gate-wiring`、`doc-taxonomy`、`doc-budget`、`md-links`、`bare-path`、`retired-path`、`notes-format`、`notes-supersession`、`notes-archive-seal`）、`pnpm test:checks`、`pnpm notes:audit --strict`、`pnpm test`、`pnpm typecheck`、`pnpm lint`、`pnpm dup` 及 `preset.entry.mjs` 真挂载检查。

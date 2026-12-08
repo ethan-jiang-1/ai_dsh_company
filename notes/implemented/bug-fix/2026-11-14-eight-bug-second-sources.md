@@ -32,7 +32,7 @@ Status: implemented
    projection，header.cwd 是会话创建时的快照，`cd` 后过期）；读文件改读
    `host/run-bundle/company-root.ts` 的 `readCompanyFileAt()` 三态（text / missing / unsafe）。
    语义由此固定：**missing 才是旧动议豁免，unsafe（symlink / 越界 / 非普通文件 / 根坏）一律 deny**。
-3. **push 范围按 zero-SHA 语义分派**（158）：`checks/pre-push-surfaces.mjs` 的 `pathsOfRef()` 三支——
+3. **push 范围按 zero-SHA 语义分派**（158）：`checks/pre-push-surfaces.ts` 的 `pathsOfRef()` 三支——
    remote 非零 = `git diff <remote> <local>`；remote 全零（新分支）= `git rev-list <local> --not --remotes`
    取整条出站提交集再逐个 `diff-tree --root`（只 diff tip 会漏分支里更早的提交 = 假绿）；
    local 全零（删除 ref）= 跳过、不调 diff（对 `000…` 做 diff 是 `bad object` 假红）。
@@ -75,7 +75,7 @@ hook 没有第二套范围语义，错误环没有第二套取文顺序**。
 
 ## 未覆盖轴
 
-- [environment-gap] **真浏览器跨 realm 错误源**（iframe / worker 抛错）：五种形状已由 keyless 覆盖，等有跨 realm 页面场景时跑 UI 冒烟 → `tests/client/wiring/error-ring.spec.ts`、`checks/lanes/ui-scene.entry.mjs`
+- [environment-gap] **真浏览器跨 realm 错误源**（iframe / worker 抛错）：五种形状已由 keyless 覆盖，等有跨 realm 页面场景时跑 UI 冒烟 → `tests/client/wiring/error-ring.spec.ts`、`checks/lanes/ui-scene.entry.ts`
 - [environment-gap] **真实远端新分支 pre-push 横幅**：三条形状已由临时 git 仓库 + 真脚本子进程覆盖 → `tests/checks/pre-push-surfaces.test.ts`、`.githooks/pre-push`
 - [covered] **`/prd check` 命令面 CRLF/BOM**：命令与闸门共用同一 `validateProductDocs` 实现 → `packages/company-pack/src/lib/docs/prd-check.ts`、`tests/lib/docs/prd-check.spec.ts`
 - [policy] **`parsePrdSlices` 在首个 `## ` 标题处截断**：现行模板在 `## ` 之后不放 slice 行 → `packages/company-pack/src/lib/docs/prd-check.ts`

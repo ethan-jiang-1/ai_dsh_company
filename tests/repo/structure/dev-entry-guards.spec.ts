@@ -43,7 +43,7 @@ describe('dev 入口与车道：修法不回退（行为证据归真入口车道
   })
 
   it('BUG-285：升级守卫断言现行身份语义（id/createdAt 保留 + pack.version 跟随 + v3 备份）', () => {
-    const lane = read('checks/lanes/install-lifecycle.entry.mjs')
+    const lane = read('checks/lanes/install-lifecycle.entry.ts')
     expect(lane).toContain('bundle 身份保留 id/createdAt')
     expect(lane).toContain('bundle pack.version 跟到')
     expect(lane).toContain('bundle.json.v3-')
@@ -52,7 +52,7 @@ describe('dev 入口与车道：修法不回退（行为证据归真入口车道
 
   it('BUG-287：探针/车道不得再写死英文可访问名（默认 zh 产品档会整批超时）', () => {
     const offenders: string[] = []
-    for (const rel of ['probes/lib/probe-window.mjs', 'checks/lanes/attention-e2e.entry.mjs', 'checks/lanes/human-loop-e2e.entry.mjs']) {
+    for (const rel of ['probes/lib/probe-window.mjs', 'checks/lanes/attention-e2e.entry.ts', 'checks/lanes/human-loop-e2e.entry.ts']) {
       const text = read(rel)
       for (const literal of ["'Search sessions'", "'Chat'", "'Open right sidebar'", "'Allow once'"]) {
         if (text.includes(`name: ${literal}`)) offenders.push(`${rel}: ${literal}`)
@@ -63,7 +63,7 @@ describe('dev 入口与车道：修法不回退（行为证据归真入口车道
   })
 
   it('BUG-289：human-loop 的 journal 判据指向 v3 公司盘（产品写对、判据看对地方）', () => {
-    const lane = read('checks/lanes/human-loop-e2e.entry.mjs')
+    const lane = read('checks/lanes/human-loop-e2e.entry.ts')
     const line = lane.split('\n').find(text => text.includes('const JOURNAL_GAP')) ?? ''
     expect(line, 'journal 判据行还在').not.toBe('')
     expect(line).toContain("'.dsh-company'")
@@ -77,10 +77,10 @@ describe('dev 入口与车道：修法不回退（行为证据归真入口车道
     const probeWeb = read('tools/lib/probe/probe-web.ts')
     expect(probeWeb).toContain("profile = 'company'")
     for (const lanePath of [
-      'checks/lanes/delegation.entry.mjs',
-      'checks/lanes/probe.entry.mjs',
-      'checks/lanes/attention-e2e.entry.mjs',
-      'checks/lanes/human-loop-e2e.entry.mjs',
+      'checks/lanes/delegation.entry.ts',
+      'checks/lanes/probe.entry.ts',
+      'checks/lanes/attention-e2e.entry.ts',
+      'checks/lanes/human-loop-e2e.entry.ts',
     ]) {
       expect(read(lanePath), `${lanePath} must boot company profile`).toContain("profile: 'company'")
     }
@@ -89,26 +89,26 @@ describe('dev 入口与车道：修法不回退（行为证据归真入口车道
     expect(cdpProbe).toContain("if (val === 'REQ-001')")
     expect(cdpProbe).toContain('未命名|Untitled')
 
-    const attentionLane = read('checks/lanes/attention-e2e.entry.mjs')
+    const attentionLane = read('checks/lanes/attention-e2e.entry.ts')
     expect(attentionLane).toContain("getByRole('tab', { name: /^作战室$|^War Room$|^Ops Hub$/i })")
     expect(attentionLane).toContain("getByRole('list', { name: /待办事项|Waiting/i })")
     expect(attentionLane).not.toContain("getByRole('button', { name: /^待办/ })")
 
-    const humanLoopLane = read('checks/lanes/human-loop-e2e.entry.mjs')
+    const humanLoopLane = read('checks/lanes/human-loop-e2e.entry.ts')
     expect(humanLoopLane).toContain('rmSync(JOURNAL_GAP, { force: true })')
-    expect(humanLoopLane).toContain("evs.filter(e => e?.type === 'turn/end').length >= 4")
+    expect(humanLoopLane).toContain("evs.filter(e => e.type === 'turn/end').length >= 4")
     expect(humanLoopLane).toContain("'Internal Testing Notice', 'Preview Notice'")
   })
 
   // 负例留证 2026-12-07：BUG-580 —— attention-e2e/human-loop-e2e 若退回等待已消失的 `getByRole('tab', { name: /^Chat$|^对话$/ })` 则 15s 超时红；
   // isolation-matrix 若不清除 `DSH_COMPANY_BROWSER` 则污染全局 dsh 刷出 `browser-use-def: never started` 告警；修复后绿。
   it('BUG-580：审批/人机 E2E 车道改等空白 Hero 退场且 isolation-matrix 清理 DSH_COMPANY_BROWSER', () => {
-    for (const lanePath of ['checks/lanes/attention-e2e.entry.mjs', 'checks/lanes/human-loop-e2e.entry.mjs']) {
+    for (const lanePath of ['checks/lanes/attention-e2e.entry.ts', 'checks/lanes/human-loop-e2e.entry.ts']) {
       const text = read(lanePath)
       expect(text, `${lanePath} must not wait on removed Chat tab`).not.toContain("getByRole('tab', { name: /^Chat$|^对话$/ })")
       expect(text, `${lanePath} must wait for blank hero detach`).toContain("'[data-company-hero-brand]'")
     }
-    const iso = read('checks/lanes/isolation-matrix.entry.mjs')
+    const iso = read('checks/lanes/isolation-matrix.entry.ts')
     expect(iso).toContain('delete env.DSH_COMPANY_BROWSER')
   })
 })

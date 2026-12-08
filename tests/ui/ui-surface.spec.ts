@@ -11,7 +11,7 @@
  *   6 高管不含 `tool-jobs`，CEO 不含 `command-goal` / `tool-goal` / `tool-cordis`。
  *
  * 不证明什么：真 DSH Loader 组合与浏览态加载由 `tests/client/company-client-lifecycle-and-surface.spec.ts`
- * 与 `checks/lanes/preset.entry.mjs` + `client-load.entry.mjs` 证明。
+ * 与 `checks/lanes/preset.entry.ts` + `client-load.entry.ts` 证明。
  */
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'

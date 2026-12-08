@@ -2,7 +2,7 @@
 
 Status: implemented
 
-> Owns: `checks/run-gates.mjs#verifyPreflightProblems`
+> Owns: `checks/run-gates.ts#verifyPreflightProblems`
 > Pin: `tests/checks/gates-negative.test.ts`
 > Supersedes: 无
 
@@ -12,13 +12,13 @@ Status: implemented
 全量 `pnpm test` 因 `repo-markdown` 重复解析 `mdast` 与客户端重型 spec 测试期内动态 `import` / 多次微任务刷新而并发超时；
 `packages/company-pack/src/` 改动后 `_dist` 未同步重打，而 `dist-freshness` 门禁只核 `_dist` 内部 SHA 对齐导致 `pnpm verify` 仍报 PASS、直到 `pnpm release --check` 才红；
 `notes:audit` 积累了带 `## 验证` 收据的存量 Note、零入链 Note 与 208KB 的 `_backlog/bugs/README.md` 历史流水；`R4` `silentCatch` 棘轮长期停在较高封顶只堵不降；
-冷启动缺 `vendor/dsh` 解析依赖时 `checks/run-gates.mjs` 直接抛出裸 `MODULE_NOT_FOUND`。
+冷启动缺 `vendor/dsh` 解析依赖时 `checks/run-gates.ts` 直接抛出裸 `MODULE_NOT_FOUND`。
 
 ## 决定
 
 1. **防全量并发退化**：在 [`tools/lib/core/repo-markdown.ts`](../../../tools/lib/core/repo-markdown.ts) 对 `parseStructuralView` 增加有界只读缓存（不保留 AST），避免 `notes:audit` 等批量审计重复解析同一文件；在测试纪律与重型 client spec 消除测试期内动态 `import()` 与冗余多次渲染 `act()`；撤掉 [`tests/README.md`](../../../tests/README.md) 中易腐的手工秒数快照，改为并发稳定性预算口径。
-2. **防局部绿灯掩盖过期产物**：[`checks/gates/dist-freshness.mjs`](../../../checks/gates/dist-freshness.mjs) 在 `_dist/release-manifest.json` 存在且内部 SHA 一致时，对比当前 `sourceFingerprint` 并在落后时直接在 PASS 行打印明确过期警示；[`checks/run-gates.mjs`](../../../checks/run-gates.mjs) 在动态装配门禁前先执行 `verifyPreflightProblems`，缺失 `vendor/dsh` 或解析器依赖时立即给出可执行引导；[`tools/repo/sync-dsh.mjs`](../../../tools/repo/sync-dsh.mjs) 同步输出 `tsdown.client.ts` 与 `snapshots/` 对齐复核提示。
-3. **清零存量历史免检切片并压降静态债务**：清洗全部 `implemented` Note 的 `## 验证` 节使之仅保留可复核指针，随后在 [`checks/gates/notes-format.mjs`](../../../checks/gates/notes-format.mjs) 退去 `## 验证` 收据的 `FORMAT_ADOPTED` 日期切片豁免（全量强制）；归档 `_backlog/bugs/README.md` 已结批次历史至 `_backlog/_archive/fixed_bugs/README.md`；逐一审计 `packages/company-pack/src/` 空 catch 并标注 `intentional-fallback:`，将 [`checks/lib/company-static-audit.mjs`](../../../checks/lib/company-static-audit.mjs) 的 `R4_RATCHET_CAPS.silentCatch` 下压至 `0`；同步精简 `AGENTS.md` 与 `packages/company-pack/AGENTS.md` 重复规则并收紧 [`checks/gates/doc-budget.mjs`](../../../checks/gates/doc-budget.mjs) 字节上限。
+2. **防局部绿灯掩盖过期产物**：[`checks/gates/dist-freshness.ts`](../../../checks/gates/dist-freshness.ts) 在 `_dist/release-manifest.json` 存在且内部 SHA 一致时，对比当前 `sourceFingerprint` 并在落后时直接在 PASS 行打印明确过期警示；[`checks/run-gates.ts`](../../../checks/run-gates.ts) 在动态装配门禁前先执行 `verifyPreflightProblems`，缺失 `vendor/dsh` 或解析器依赖时立即给出可执行引导；[`tools/repo/sync-dsh.mjs`](../../../tools/repo/sync-dsh.mjs) 同步输出 `tsdown.client.ts` 与 `snapshots/` 对齐复核提示。
+3. **清零存量历史免检切片并压降静态债务**：清洗全部 `implemented` Note 的 `## 验证` 节使之仅保留可复核指针，随后在 [`checks/gates/notes-format.ts`](../../../checks/gates/notes-format.ts) 退去 `## 验证` 收据的 `FORMAT_ADOPTED` 日期切片豁免（全量强制）；归档 `_backlog/bugs/README.md` 已结批次历史至 `_backlog/_archive/fixed_bugs/README.md`；逐一审计 `packages/company-pack/src/` 空 catch 并标注 `intentional-fallback:`，将 [`checks/lib/company-static-audit.ts`](../../../checks/lib/company-static-audit.ts) 的 `R4_RATCHET_CAPS.silentCatch` 下压至 `0`；同步精简 `AGENTS.md` 与 `packages/company-pack/AGENTS.md` 重复规则并收紧 [`checks/gates/doc-budget.ts`](../../../checks/gates/doc-budget.ts) 字节上限。
 
 ## 备选方案
 
@@ -33,5 +33,5 @@ Status: implemented
 
 ## 验证
 
-- 冷启动与过期产物负例：`pnpm test:checks` 执行 `tests/checks/gates-negative.test.ts` 与 `tests/checks/notes-format.test.ts`，缺 `vendor/dsh` / 缺解析依赖 / 过期 `sourceFingerprint` 警告 / 旧日期 `implemented` Note 插入 `## 验证` 收据均各自准确判红或标示；`node checks/gates/notes-format.mjs` 对真树历史 Note 插入收据时明确报 `收据不是指针` 失败。
+- 冷启动与过期产物负例：`pnpm test:checks` 执行 `tests/checks/gates-negative.test.ts` 与 `tests/checks/notes-format.test.ts`，缺 `vendor/dsh` / 缺解析依赖 / 过期 `sourceFingerprint` 警告 / 旧日期 `implemented` Note 插入 `## 验证` 收据均各自准确判红或标示；`tsx checks/gates/notes-format.ts` 对真树历史 Note 插入收据时明确报 `收据不是指针` 失败。
 - 全量门禁与无退化回归：`pnpm verify`（含 `gate-wiring`、`doc-budget`、`notes-format`、`dist-freshness`）与 `pnpm notes:audit --strict`、`pnpm lint`（含 `company-static-audit --strict` 校验 `silentCatch` 上限为 `0`）、`pnpm typecheck`、`pnpm dup`、`pnpm test`、`pnpm coverage:ratchet`、`preset.entry.mjs`、`client-load.entry.mjs`、`ui-scene.entry.mjs --isolated --expected`、`pnpm release --verify`、`pnpm release --check --allow-pre-publish-index` 均作为收口门；任一退化即阻断。

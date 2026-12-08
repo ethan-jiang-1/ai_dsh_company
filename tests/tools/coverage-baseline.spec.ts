@@ -12,7 +12,7 @@ import {
   isInstrumentedSource,
   nextBaseline,
   resolveCoverageWorkers,
-} from '../../checks/lib/coverage-baseline.mjs'
+} from '../../checks/lib/coverage-baseline.ts'
 
 /**
  * 覆盖率棘轮的判据（研究 C 件）。五条规则各有负例——没有负例的阈值等于装饰：

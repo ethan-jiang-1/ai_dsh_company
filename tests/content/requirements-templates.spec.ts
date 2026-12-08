@@ -129,11 +129,11 @@ describe('headings 模板的追溯字段', () => {
 
 describe('门禁形态', () => {
   it('company-skeleton 把六个模板纳入随包在场检查；base-clean 纳入只读扫描', () => {
-    const skeleton = readFileSync(join(ROOT, 'checks/gates/company-skeleton.mjs'), 'utf8')
+    const skeleton = readFileSync(join(ROOT, 'checks/gates/company-skeleton.ts'), 'utf8')
     for (const name of ['mrd', 'strs', 'prd', 'syrs', 'irs', 'allocation']) {
       expect(skeleton, `company-skeleton 缺模板 ${name}.md`).toContain(`'${name}.md'`)
     }
-    const baseClean = readFileSync(join(ROOT, 'checks/gates/base-clean.mjs'), 'utf8')
+    const baseClean = readFileSync(join(ROOT, 'checks/gates/base-clean.ts'), 'utf8')
     for (const name of ['strs', 'syrs', 'irs', 'allocation']) {
       expect(baseClean, `base-clean 缺模板 ${name}.md`).toContain(`'${name}.md'`)
     }

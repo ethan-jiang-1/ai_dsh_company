@@ -11,7 +11,7 @@
  *
  * 不证明什么：
  * - 真 `dsh-web-app` 多包整合由 `tests/client/company-client-lifecycle-and-surface.spec.ts` 证明；
- * - 真 Chromium 设置弹窗与会话顶栏/菜单视觉效果由 `checks/lanes/ui-scene.entry.mjs --isolated --audit-layout` 证明。
+ * - 真 Chromium 设置弹窗与会话顶栏/菜单视觉效果由 `checks/lanes/ui-scene.entry.ts --isolated --audit-layout` 证明。
  */
 import { act, createElement } from 'react'
 import { describe, expect, it } from 'vitest'

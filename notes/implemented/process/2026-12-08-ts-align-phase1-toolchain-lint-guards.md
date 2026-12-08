@@ -2,7 +2,7 @@
 
 Status: implemented
 
-> Owns: `checks/audit/oxlint-check.mjs`
+> Owns: `checks/audit/oxlint-check.ts`
 > Pin: `naming-contract`
 > Supersedes: 部分 notes/implemented/process/2026-11-27-prepush-fast-path-and-test-budget.md
 
@@ -14,14 +14,14 @@ Status: implemented
 
 ## 决定
 
-1. **工具链与脚本边界扩展**：升级本地静态检查链，使 `.oxlintrc.json` 对齐 `vendor/dsh/.oxlintrc.json` 启用 `typeAware: true` 与严格插件/TypeScript 规则（由 `checks/audit/oxlint-check.mjs` 执行，排除 `packages/company-pack/lib/**`、已关闭 `vendor/` 与未迁过渡区）；新增 `.jscpd.json` 零重复检测（`pnpm dup`）；新增 `tsconfig.scripts.json` 覆盖剩余 `.ts` 工具脚本与 `tests/checks/**/*.test.ts` 并加入 `pnpm typecheck`。
+1. **工具链与脚本边界扩展**：升级本地静态检查链，使 `.oxlintrc.json` 对齐 `vendor/dsh/.oxlintrc.json` 启用 `typeAware: true` 与严格插件/TypeScript 规则（由 `checks/audit/oxlint-check.ts` 执行，排除 `packages/company-pack/lib/**`、已关闭 `vendor/` 与未迁过渡区）；新增 `.jscpd.json` 零重复检测（`pnpm dup`）；新增 `tsconfig.scripts.json` 覆盖剩余 `.ts` 工具脚本与 `tests/checks/**/*.test.ts` 并加入 `pnpm typecheck`。
 2. **门禁测试迁入 TypeScript + 统一 Vitest**：将 `tests/checks/*.test.mjs` 全部迁移为 `tests/checks/*.test.ts`（保留原有断言并补充回归用例），由 `vitest.checks.config.ts` 独立编排执行、`tsconfig.scripts.json` 纳入类型校验。
 3. **7 项防漂移守卫共栖于既有门禁（零突破 `MAX_GATES = 72`）**：
-   - 零新增 `.mjs/.js/.cjs` 闭集双向白名单（`checks/gates/lib/js-mjs-allowlist.json`，新增即红、已迁未删即红）并入 `checks/gates/naming-contract.mjs`；
-   - `client` 域强分层依赖图校验并入 `checks/gates/src-layering.mjs` + `checks/lib/src-layering.mjs`；
-   - `NodeNext` 类型解析与包导出契约检查并入 `checks/gates/pack-shape.mjs`（与 `checks/lanes/release.entry.mjs` 外部 `NodeNext` 消费编译）；
-   - `R3:no-unknown-casts`、`R6a:plugin-entry-exports`（函数式插件入口禁 `export default`）、`R6b:export-jsdoc`（公开导出须带 JSDoc）并入 `checks/lib/company-static-audit.mjs`（保留既有 `R3:test-type-escape-ratchet` 与 `checks/lib/static-audit-baselines.json`）；
-   - 以上校验统一纳入 `checks/pre-push-surfaces.mjs` 按面调度，不放水既有 `checks/lib/coverage-baseline.json` 与 `checks/lib/static-audit-baselines.json`。
+   - 零新增 `.mjs/.js/.cjs` 闭集双向白名单（`checks/gates/lib/js-mjs-allowlist.json`，新增即红、已迁未删即红）并入 `checks/gates/naming-contract.ts`；
+   - `client` 域强分层依赖图校验并入 `checks/gates/src-layering.ts` + `checks/lib/src-layering.ts`；
+   - `NodeNext` 类型解析与包导出契约检查并入 `checks/gates/pack-shape.ts`（与 `checks/lanes/release.entry.ts` 外部 `NodeNext` 消费编译）；
+   - `R3:no-unknown-casts`、`R6a:plugin-entry-exports`（函数式插件入口禁 `export default`）、`R6b:export-jsdoc`（公开导出须带 JSDoc）并入 `checks/lib/company-static-audit.ts`（保留既有 `R3:test-type-escape-ratchet` 与 `checks/lib/static-audit-baselines.json`）；
+   - 以上校验统一纳入 `checks/pre-push-surfaces.ts` 按面调度，不放水既有 `checks/lib/coverage-baseline.json` 与 `checks/lib/static-audit-baselines.json`。
 4. **清除违规与覆盖率棘轮收口**：按新 type-aware `oxlint`、`jscpd` 与 R3/R6 规则清除 `packages/company-pack/src/` 与 `tests/` 全部违规（`no-floating-promises`、`sonarjs`、`unbound-method`、`no-unsafe-*`、`@stylistic`、`no-unknown-casts`、插件入口签名/导出 JSDoc，并严守 `failOpenUndefined` 与 `testAsNever`/`testAsUnknownAs` 现有棘轮不增量）与覆盖率回退，使全仓覆盖棘轮零失败收口。
 
 ## 备选方案
@@ -38,6 +38,6 @@ Status: implemented
 ## 验证
 
 - **编译与类型覆盖**：`pnpm typecheck` 对齐 `packages/company-pack`、`tsconfig.test-{client,company,harness,vendor-bridge}.json` 与 `tsconfig.scripts.json`；任何类型错误或缺漏脚本即红。
-- **静态 lint、重复与审计守卫**：`pnpm lint`（`checks/audit/oxlint-check.mjs`）、`pnpm dup`（`.jscpd.json`）与 `node checks/audit/company-static-audit.mjs --strict`；红形态分别为未绑定方法/类型规则报错、重复克隆、以及 `R3:no-unknown-casts` / `R3:test-type-escape-ratchet` / `R6a:plugin-entry-exports` / `R6b:export-jsdoc` 违规阻断。
+- **静态 lint、重复与审计守卫**：`pnpm lint`（`checks/audit/oxlint-check.ts`）、`pnpm dup`（`.jscpd.json`）与 `tsx checks/audit/company-static-audit.ts --strict`；红形态分别为未绑定方法/类型规则报错、重复克隆、以及 `R3:no-unknown-casts` / `R3:test-type-escape-ratchet` / `R6a:plugin-entry-exports` / `R6b:export-jsdoc` 违规阻断。
 - **门禁与结构契约**：`pnpm verify`、`pnpm test:checks`、`pnpm test`、`pnpm coverage:ratchet` 与 `pnpm notes:audit --strict`；红形态分别为 `naming-contract`（闭集白名单漂移）、`src-layering`（`client` 域环依赖）、`pack-shape`（`NodeNext` 类型解析失败）、门禁单测失败及覆盖率低于基线报错。
-- **真入口与回归边界**：`node checks/lanes/generative.e2e.mjs`、`node checks/lanes/release.entry.mjs` 与 `pnpm smoke:fast`；对应端到端与发布形态回归时直接报错。
+- **真入口与回归边界**：`tsx checks/lanes/generative.e2e.ts`、`tsx checks/lanes/release.entry.ts` 与 `pnpm smoke:fast`；对应端到端与发布形态回归时直接报错。

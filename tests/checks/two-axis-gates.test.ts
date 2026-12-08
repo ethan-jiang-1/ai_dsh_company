@@ -1,5 +1,5 @@
 // 状态：常驻
-// 何时跑：改 `checks/gates/{product-type,delivery-mode}-sources.mjs`、对应的 content 枚举/包形状后；
+// 何时跑：改 `checks/gates/{product-type,delivery-mode}-sources.ts`、对应的 content 枚举/包形状后；
 //   发布前。跑法 = `pnpm exec vitest run --config vitest.checks.config.ts tests/checks/two-axis-gates.test.ts`（keyless，秒级，不进 pnpm test）。
 //
 // 为什么在 checks 而在 tests/repo 外：这两个门禁读的是根驱动面（checks/gates），tests/*.spec.ts 的 layering 守卫
@@ -15,8 +15,8 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import assert from 'node:assert/strict'
 import { test } from 'vitest'
-import * as productGate from '../../checks/gates/product-type-sources.mjs'
-import * as deliveryGate from '../../checks/gates/delivery-mode-sources.mjs'
+import * as productGate from '../../checks/gates/product-type-sources.ts'
+import * as deliveryGate from '../../checks/gates/delivery-mode-sources.ts'
 import { mutateFile } from '../support/mutation.ts'
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url))

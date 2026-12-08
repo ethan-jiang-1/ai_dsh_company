@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { assistantMessageText, collectText } from '../../tools/lib/session/session-log.ts'
-import { ENTRY_QUESTIONS, evaluateEntryProbe, assertCodingBaseline } from '../../checks/lib/entry-probe.mjs'
+import { ENTRY_QUESTIONS, evaluateEntryProbe, assertCodingBaseline } from '../../checks/lib/entry-probe.ts'
 
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -149,10 +149,10 @@ describe('入口探针不使用全文兜底', () => {
 
   it('引用比对忽略排版空白，但文字仍须真实存在', () => {
     // 忠实复刻 Q5 现场：源文件用空格对齐，模型引用时把它规范化了。
-    const aligned = 'node checks/lanes/preset.entry.mjs          # preset 改动的完成定义'
+    const aligned = 'tsx checks/lanes/preset.entry.ts            # preset 改动的完成定义'
     const reader = (path: string) => (path === 'AGENTS.md' ? aligned : evidence.quote)
     const spaced = good()
-    spaced.answers[4]!.evidence = [{ path: 'AGENTS.md', quote: 'node checks/lanes/preset.entry.mjs # preset 改动的完成定义' }]
+    spaced.answers[4]!.evidence = [{ path: 'AGENTS.md', quote: 'tsx checks/lanes/preset.entry.ts # preset 改动的完成定义' }]
     expect(evaluateEntryProbe(JSON.stringify(spaced), reader).failures).toEqual([])
     const wrong = good()
     wrong.answers[4]!.evidence = [{ path: 'AGENTS.md', quote: '这段原文其实并不存在于任何文件里' }]
@@ -188,9 +188,9 @@ describe('coding 指令与公司运行指令分开', () => {
   })
 })
 
-describe('entry-probe.entry.mjs 只读静态合同', () => {
+describe('entry-probe.entry.ts 只读静态合同', () => {
   it('绑定 entry-probe overlay、standard preset、read-only 权限与 expectedTag 校验', () => {
-    const source = readFileSync(join(process.cwd(), 'checks/lanes/entry-probe.entry.mjs'), 'utf8')
+    const source = readFileSync(join(process.cwd(), 'checks/lanes/entry-probe.entry.ts'), 'utf8')
     expect(source).toContain('tools/dev/overlays/entry-probe.patch.yml')
     expect(source).toContain("DSH_PERMISSION_MODE: 'read-only'")
     expect(source).toContain("agentPreset: 'standard'")

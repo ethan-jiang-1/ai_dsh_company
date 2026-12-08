@@ -2,7 +2,7 @@
 
 Status: implemented
 
-> Owns: `checks/gates/delivery-mode-sources.mjs`
+> Owns: `checks/gates/delivery-mode-sources.ts`
 > Pin: `tests/checks/two-axis-gates.test.ts`
 > Supersedes: 无
 

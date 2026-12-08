@@ -59,13 +59,13 @@ Status: implemented
 - `pnpm test`：121 个 spec、回归通过（含环境跳过）（domain 可选档）。
 - `pnpm verify`：全绿（含 dist-manual 0.6.0 + content + 无 bin/workspace、base-clean v3、
   company-skeleton v3、handbook-budget content）。
-- `node checks/lanes/company-entry.entry.mjs`：全绿（干净 home + 真 tarball → roster → 直接
+- `tsx checks/lanes/company-entry.entry.ts`：全绿（干净 home + 真 tarball → roster → 直接
   `dsh --profile company` → v3 身份/`.dsh-company/kb`/根零产品文件/登记 → 同 home 第二 workspace 可起）。
-- `node checks/lanes/release.entry.mjs`：全绿（plain Node built CLI → npm pack → 干净 profile 真安装 →
+- `tsx checks/lanes/release.entry.ts`：全绿（plain Node built CLI → npm pack → 干净 profile 真安装 →
   RPC → 首启落盘/二启零变更）。
-- `node checks/lanes/client-load.entry.mjs`：全绿（真浏览器零挂载失败 + 品牌槽）。
-- `node checks/lanes/preset.entry.mjs`：全绿（五角色 + researcher 可挂载；排练场 v3 镜像）。
-- `node checks/lanes/present-catalog.e2e.mjs`：全绿（present 事件 → `.dsh-company/kb` catalog +
+- `tsx checks/lanes/client-load.entry.ts`：全绿（真浏览器零挂载失败 + 品牌槽）。
+- `tsx checks/lanes/preset.entry.ts`：全绿（五角色 + researcher 可挂载；排练场 v3 镜像）。
+- `tsx checks/lanes/present-catalog.e2e.ts`：全绿（present 事件 → `.dsh-company/kb` catalog +
   host-only 账本；workspace 不写旧 W 账本）。
 - `node tools/release/release.mjs --verify`：全绿（verify/test/release-smoke/client-load/preset/present-catalog）。
 - `_dist/dsh-company-pack-0.6.0.tgz` + 安装手册：`node tools/release/export-dist.mjs` 生成；sha256 与 manifest 一致。

@@ -65,7 +65,7 @@ Status: implemented
 
 **门禁**
 
-- `pnpm test` → **全量通过**；`pnpm typecheck` 绿；`pnpm lint` 0 warnings/errors；`pnpm dup` 0 clones；`pnpm verify` 全绿；`source tools/dev/env.sh && node checks/lanes/preset.entry.mjs` → **全绿（6 角色 + 5 非角色）**；`product-team-e2e-smoke` → **全绿（295s）**。
+- `pnpm test` → **全量通过**；`pnpm typecheck` 绿；`pnpm lint` 0 warnings/errors；`pnpm dup` 0 clones；`pnpm verify` 全绿；`source tools/dev/env.sh && tsx checks/lanes/preset.entry.ts` → **全绿（6 角色 + 5 非角色）**；`product-team-e2e-smoke` → **全绿（295s）**。
 
 ## 现行语义（canonical）
 

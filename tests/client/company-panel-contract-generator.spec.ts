@@ -25,7 +25,7 @@
  *    contributions while preserving all neighbor built-in slot registrations.
  *
  * Does NOT prove: real Chromium CSS geometry, contrast, or narrow-viewport overflow
- * (covered by `checks/lanes/ui-scene.entry.mjs --audit-layout`).
+ * (covered by `checks/lanes/ui-scene.entry.ts --audit-layout`).
  */
 // 负例留证 2026-12-05：向 `company-tab-registration.ts` `baseHubInject` 临时注入静态 `t: data.t`（复现 BUG-483）
 // ⇒ 真 `SlotRenderer` 按 `{ ...kit, ...injected }` 覆盖 `kit.t`，`observedT` 在 `zh → en` 热切语言前后引用恒等（`tEn === tZh`），本 generator 立即报红；

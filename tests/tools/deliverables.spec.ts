@@ -11,7 +11,7 @@ import { classifyDeliverable, deliverableId, parseMeta, slugFromDirName, validat
  *
  * 判据的合同家 = `company-workspace/AGENTS.md`；动机 = `notes/archived/architecture/2026-10-16-deliverables-audit-seam.md`。
  * 分层（guides/dev-loop §9.1）：本层 keyless、秒级、不碰模型与浏览器。运行场那份
- * （读 `$DSH_HOME` 的多帧 zstd 日志）是认证档，归 `checks/audit/deliverables-check.mjs`。
+ * （读 `$DSH_HOME` 的多帧 zstd 日志）是认证档，归 `checks/audit/deliverables-check.ts`。
  */
 
 // 本块原为「交付物三态判据（R4）」主 describe 的形状半边：2026-10-16 第三轮结构收敛把

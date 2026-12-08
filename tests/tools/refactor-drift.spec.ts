@@ -5,7 +5,7 @@ import { afterAll, describe, expect, it } from 'vitest'
 import {
   DEFAULT_DESCRIBE_MAP, diffManifests, manifestFromReport, normalizeName, parseDescribeMap,
   parseManifest, renderManifest, sourceBodyHashes,
-} from '../../checks/lib/refactor-drift.mjs'
+} from '../../checks/lib/refactor-drift.ts'
 
 /**
  * 纯搬移等价 oracle 的判别面（BUG-202）。

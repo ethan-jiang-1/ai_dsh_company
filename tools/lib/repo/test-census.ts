@@ -15,11 +15,11 @@ export interface ProjectSurfaceCount {
 }
 
 /**
- * 盘上计数：门禁目录的 .mjs 与 tests/ 下的 spec 文件（census 的「有什么」侧）。
+ * 盘上计数：门禁目录的 .ts 与 tests/ 下的 spec 文件（census 的「有什么」侧）。
  */
 export function countProjectSurface(repoRoot: string): ProjectSurfaceCount {
   const gateCount = readdirSync(join(repoRoot, 'checks/gates'), { withFileTypes: true })
-    .filter(entry => entry.isFile() && entry.name.endsWith('.mjs')).length
+    .filter(entry => entry.isFile() && entry.name.endsWith('.ts')).length
   const walk = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const path = join(dir, entry.name)
     if (entry.isDirectory()) return entry.name === 'node_modules' ? [] : walk(path)

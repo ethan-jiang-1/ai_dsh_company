@@ -3,7 +3,7 @@
 Status: implemented
 
 > Owns: `packages/company-pack/README.md#交付形态`
-> Pin: `checks/gates/dev-product-parity.mjs`
+> Pin: `checks/gates/dev-product-parity.ts`
 > Supersedes: 无
 
 > （2026-11-02；0.7.1 发布字节与验证证据见下）
@@ -53,10 +53,10 @@ Status: implemented
 |---|---|---|
 | 1 | `node tools/release/release.mjs --prepare --force` | `export-dist: 全绿`；0.7.1 tarball sha256 `bd77facf6ea1b86fbccb348ac4fffe8f5e83ec4c2ef9891d80947284079cd2de`；manifest 写 `sourceFingerprint` |
 | 2 | 临时在 `packages/company-pack/cordis.patch.yml` 追加注释 → `node tools/release/release.mjs --check --allow-dirty` → 还原 | 红原话：`release: pack 源码面已变但 _dist 没重打；先重跑 --prepare`；还原后 fingerprint 通过（脏树检查按预期） |
-| 3 | `source tools/dev/env.sh && node checks/lanes/release.entry.mjs --tarball _dist/dsh-company-pack-0.7.1.tgz --expect-sha <sha>` | `release-smoke: 全绿`；装的是 `_dist` 同一份，未重打 |
-| 4 | `source tools/dev/env.sh && node checks/lanes/company-entry.entry.mjs` | `company-entry-smoke: 全绿`（含同 home 第二个 workspace） |
-| 5 | `source tools/dev/env.sh && node checks/lanes/multi-install.entry.mjs` | `multi-install-smoke: 全绿`（官方 `--from-default-profile web` 重建、无手写 roster） |
-| 6 | `source tools/dev/env.sh && node checks/lanes/revoke-recovery.entry.mjs` | `revoke-recovery-smoke: 全绿`（v3 `.dsh-company/cultivation/` 路径） |
+| 3 | `source tools/dev/env.sh && tsx checks/lanes/release.entry.ts --tarball _dist/dsh-company-pack-0.7.1.tgz --expect-sha <sha>` | `release-smoke: 全绿`；装的是 `_dist` 同一份，未重打 |
+| 4 | `source tools/dev/env.sh && tsx checks/lanes/company-entry.entry.ts` | `company-entry-smoke: 全绿`（含同 home 第二个 workspace） |
+| 5 | `source tools/dev/env.sh && tsx checks/lanes/multi-install.entry.ts` | `multi-install-smoke: 全绿`（官方 `--from-default-profile web` 重建、无手写 roster） |
+| 6 | `source tools/dev/env.sh && tsx checks/lanes/revoke-recovery.entry.ts` | `revoke-recovery-smoke: 全绿`（v3 `.dsh-company/cultivation/` 路径） |
 | 7 | `pnpm verify` | `verify: 全绿；2 门无对象（replay-fixture-freshness / replay-ui-freshness）`；新退役词门禁、dist-manual 前置、optional peer、doc-budget 均绿 |
 | 8 | `pnpm test` | `回归通过（含环境跳过）`（多条；release --verify 日志） |
 | 9 | `pnpm release --verify` | 最终全绿（verify/test/release-smoke/company-entry/client-load/preset/present-catalog） |
@@ -84,7 +84,7 @@ Status: implemented
 - 读者面：`README.md`、`AGENTS.md`、`docs/README.md`、`docs/contracts/profile.md`、`docs/contracts/release.md`、
   `docs/architecture.md`、`docs/contracts/data-model.md`、`docs/README.md`、`docs/guides/orient.md`、
   `docs/reference/external.md`、`docs/reference/glossary.md`、`tools/README.md`、`packages/company-pack/README.md`。
-- 发布链：`tools/release/release.mjs`、`checks/lanes/release.entry.mjs`、`docs/guides/release-runbook.md`、
-  `docs/guides/publish-handoff.md`、`checks/gates/dist-manual.mjs`、`checks/gates/pack-shape.mjs`。
-- 门禁：`checks/gates/dev-product-parity.mjs`（退役词 + 市场 staged + optional peer 邻接）。
+- 发布链：`tools/release/release.mjs`、`checks/lanes/release.entry.ts`、`docs/guides/release-runbook.md`、
+  `docs/guides/publish-handoff.md`、`checks/gates/dist-manual.ts`、`checks/gates/pack-shape.ts`。
+- 门禁：`checks/gates/dev-product-parity.ts`（退役词 + 市场 staged + optional peer 邻接）。
 - 历史：原台账曾登记为 D55（原决策台账已退役）；本 Note 不取代 v3 Note 的入口/数据边界。

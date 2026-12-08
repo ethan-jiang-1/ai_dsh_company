@@ -14,7 +14,7 @@ import {
 /**
  * 「空间完备」的机械门（DSH M1 的本仓形状）。
  *
- * 判据：`checks/lanes/*.e2e.mjs|*.entry.mjs` 与 `tools/lib/core/asset-lanes.ts` 的 ASSETS **双向一致**：
+ * 判据：`checks/lanes/*.e2e.ts|*.entry.ts` 与 `tools/lib/core/asset-lanes.ts` 的 ASSETS **双向一致**：
  *   盘上有文件 → 必须登记；登记了 → 盘上必须有文件；手动条目必须写明理由。
  * 这个 spec 是唯一能挡住"新资产生下来就没人跑"的地方；runner 只消费注册表，不复判。
  *
@@ -27,8 +27,8 @@ import {
 
 function smokeNames() {
   return readdirSync(join(ROOT, 'checks/lanes'), { withFileTypes: true })
-    .filter(entry => entry.isFile() && /\.(e2e|entry)\.mjs$/.test(entry.name))
-    .map(entry => entry.name.replace(/\.(e2e|entry)\.mjs$/, ''))
+    .filter(entry => entry.isFile() && /\.(e2e|entry)\.ts$/.test(entry.name))
+    .map(entry => entry.name.replace(/\.(e2e|entry)\.ts$/, ''))
 }
 
 /** 每个改动面的代表路径（真实存在的路径；覆盖 = 规则命中或 coveredBy 申报）。 */
@@ -37,7 +37,7 @@ const SURFACE_SAMPLES = [
   'README.md',
   '.agents/skills/close-out-definition/SKILL.md',
   '_backlog/bugs/README.md',
-  'checks/pre-push-surfaces.mjs',
+  'checks/pre-push-surfaces.ts',
   'checks/README.md',
   'checks/lib/coverage-baseline.json',
   'docs/testing.md',
@@ -75,7 +75,7 @@ describe('资产 lane 注册表（空间完备）', () => {
     const registered = ASSETS.map(asset => asset.name).sort()
     const unregistered = files.filter(name => !registered.includes(name))
     const ghosts = registered.filter(name => !files.includes(name))
-    expect(unregistered, '这些 checks/lanes/*.e2e|entry.mjs 没进 tools/lib/core/asset-lanes.ts——新资产必须选 lane（或写 manualReason）').toEqual([])
+    expect(unregistered, '这些 checks/lanes/*.e2e|entry.ts 没进 tools/lib/core/asset-lanes.ts——新资产必须选 lane（或写 manualReason）').toEqual([])
     expect(ghosts, '注册表里有名字但盘上没有文件——删资产要同 diff 退登记').toEqual([])
     expect(new Set(registered).size, '同一个资产只能登记一次').toBe(registered.length)
   })
@@ -96,7 +96,7 @@ describe('资产 lane 注册表（空间完备）', () => {
     for (const name of FAST) expect(assetByName(name), `fast 指向未登记资产 ${name}`).toBeTruthy()
   })
 
-  it('每个资产的文件名 = <name>.<suffix>.mjs，且后缀在注册表里', () => {
+  it('每个资产的文件名 = <name>.<suffix>.ts，且后缀在注册表里', () => {
     for (const asset of ASSETS) {
       expect(['e2e', 'entry'], `${asset.name} 的 suffix 非法`).toContain(suffixOf(asset.name))
     }
@@ -140,7 +140,7 @@ describe('资产 lane 注册表（空间完备）', () => {
   })
 
   it('全 tracked 代表路径都有证据（全集判据 = verify 的 surface-coverage 门禁，BUG-192）', () => {
-    // 全集由 checks/gates/surface-coverage.mjs 用 git ls-files 判；这里守它依赖的代表路径不退登记
+    // 全集由 checks/gates/surface-coverage.ts 用 git ls-files 判；这里守它依赖的代表路径不退登记
     //（第二轮实证：19 条 tracked 路径 unseen 时，样本判据仍绿）。
     const trackedSamples = [
       '.gitignore', '_dist/安装手册.md', 'market-index.staged.json',
@@ -175,19 +175,19 @@ describe('资产 lane 注册表（空间完备）', () => {
     const hook = readFileSync(join(ROOT, '.githooks/pre-push'), 'utf8')
     const executed = hook.split('\n').filter(line => !/^\s*#/.test(line)).join('\n')
     const unconditionalCommands: Record<string, string> = {
-      verify: 'node checks/run-gates.mjs',
+      verify: 'node --import tsx/esm checks/run-gates.ts',
     }
     for (const step of UNCONDITIONAL_STEPS) {
       const expected = unconditionalCommands[step]
       expect(expected, `UNCONDITIONAL_STEPS 里的「${step}」缺 hook 命令映射`).toBeTruthy()
       expect(executed, `「${step}」在 .githooks/pre-push 的可执行行里找不到——词表与 hook 已漂`).toContain(expected)
     }
-    expect(executed, '.githooks/pre-push 必须调用 pre-push-surfaces --exec-plan 执行按面计划').toContain('node checks/pre-push-surfaces.mjs --stdin "$refs_file" --exec-plan')
-    expect(executed, 'pre-push 热路径不再无条件全量跑 coverage-ratchet（BUG-406）').not.toContain('checks/audit/coverage-ratchet.mjs')
+    expect(executed, '.githooks/pre-push 必须调用 pre-push-surfaces --exec-plan 执行按面计划').toContain('node --import tsx/esm checks/pre-push-surfaces.ts --stdin "$refs_file" --exec-plan')
+    expect(executed, 'pre-push 热路径不再无条件全量跑 coverage-ratchet（BUG-406）').not.toContain('checks/audit/coverage-ratchet.ts')
     // 真入口面（SURFACE_LANE_ASSETS 动态派生）从 push 热路径解耦后，必须全部由 release --verify 强制兜底。
     const releaseScript = readFileSync(join(ROOT, 'tools/release/release.mjs'), 'utf8')
     for (const name of SURFACE_LANE_ASSETS) {
-      const file = `checks/lanes/${name}.${suffixOf(name)}.mjs`
+      const file = `checks/lanes/${name}.${suffixOf(name)}.ts`
       expect(releaseScript, `tools/release/release.mjs --verify 必须覆盖 ${file}`).toContain(file)
     }
 

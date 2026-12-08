@@ -11,7 +11,7 @@ Status: implemented
 
 > 关联：日常入口 = [tools/dev/env.sh](../../../tools/dev/env.sh)；启动 overlay = [tools/dev/overlays/](../../../tools/dev/overlays)；
 > 运行环境语义 = [run-ops §1](../../../docs/guides/run-ops.md#1-运行环境双-home-与双-dsh-隔离)；工具面规则 = [tools/README](../../../tools/README.md)；
-> 退役前缀表 = [retired-path.mjs](../../../checks/gates/retired-path.mjs)；布局断言 = [runtime-layout.spec.ts](../../../tests/repo/structure/runtime-layout.spec.ts)。
+> 退役前缀表 = [retired-path.mjs](../../../checks/gates/retired-path.ts)；布局断言 = [runtime-layout.spec.ts](../../../tests/repo/structure/runtime-layout.spec.ts)。
 
 ## 决定
 
@@ -25,7 +25,7 @@ Status: implemented
 
 为什么：旧顶层目录与 `runtime/` 并排，一个是 tracked 启动配置、一个是 gitignored 运行残留，旧 README 第一句就得先解释「这俩不是一回事」——需要立刻加免责声明的名字就是坏名字。旧顶层化的目标（让「怎么起」在顶层可见）改由 `tools/` 行的职责句承担：`tools/` = operate，日常入口 `source tools/dev/env.sh` 写进布局行与命令表，可见性不减，撞名消失。
 
-**与姊妹仓的偏差（有意）**：`ai_dsh_deep_research`（仓外只读宿主）的启动配置住在它自己的 tools/ 顶层；本仓不能照抄——[script-index](../../../checks/gates/script-index.mjs) 明令 `tools/` 顶层只许三个用途组，同名散件会被判红（本轮实跑见验证表），所以入口落到 `tools/dev/env.sh`，与「把仓库跑起来」同组。姊妹仓那份文件头注「company tools/env.sh 同款机制」是改名前的旧指针，属另一仓，本 Note 不动它。
+**与姊妹仓的偏差（有意）**：`ai_dsh_deep_research`（仓外只读宿主）的启动配置住在它自己的 tools/ 顶层；本仓不能照抄——[script-index](../../../checks/gates/script-index.ts) 明令 `tools/` 顶层只许三个用途组，同名散件会被判红（本轮实跑见验证表），所以入口落到 `tools/dev/env.sh`，与「把仓库跑起来」同组。姊妹仓那份文件头注「company tools/env.sh 同款机制」是改名前的旧指针，属另一仓，本 Note 不动它。
 
 ## 备选方案
 
@@ -37,12 +37,12 @@ Status: implemented
 
 ## 未覆盖轴
 
-- [covered] 门禁面：退役前缀与工具面散件均有门禁把守 → [`checks/gates/retired-path.mjs`](../../../checks/gates/retired-path.mjs) + [`checks/gates/script-index.mjs`](../../../checks/gates/script-index.mjs)；再出现旧写法即红。
+- [covered] 门禁面：退役前缀与工具面散件均有门禁把守 → [`checks/gates/retired-path.ts`](../../../checks/gates/retired-path.ts) + [`checks/gates/script-index.ts`](../../../checks/gates/script-index.ts)；再出现旧写法即红。
 - [covered] 布局守卫：`tools/dev/overlays/` 只收 tracked overlay、旧目录不存在 → [`tests/repo/structure/runtime-layout.spec.ts`](../../../tests/repo/structure/runtime-layout.spec.ts)（红→绿见验证表）。
-- [covered] 生成索引：`env.sh` 与 overlay 都不是 `.mjs` 公开入口，`checks/INDEX.generated.md` 无需重生成 → [`checks/gates/script-index.mjs`](../../../checks/gates/script-index.mjs) 的新鲜度校验继续把守该不变式。
-- [policy] 真入口车道（preset 真挂载 / client-load）本轮未跑：本改动只搬启动配置与 overlay 路径，不动任何组合行 → [`checks/lanes/preset.entry.mjs`](../../../checks/lanes/preset.entry.mjs) 在下次碰组合面时复跑（`source tools/dev/env.sh` 前置已随本改动更新）。
-- [environment-gap] 真模型/浏览器车道需要 `DEEPSEEK_API_KEY` 与本机浏览器，本会话未跑 → [`checks/lanes/client-load.entry.mjs`](../../../checks/lanes/client-load.entry.mjs)；`pnpm window` 的真相机检同属该前置。
-- [unprovable] 用户侧安装形状不受影响：该目录从不进 tarball（随包 content 禁仓库顶层路径）→ [`checks/gates/shipped-links.mjs`](../../../checks/gates/shipped-links.mjs)；因此本改动对已安装用户零字节影响。
+- [covered] 生成索引：`env.sh` 与 overlay 都不是 `.mjs` 公开入口，`checks/INDEX.generated.md` 无需重生成 → [`checks/gates/script-index.ts`](../../../checks/gates/script-index.ts) 的新鲜度校验继续把守该不变式。
+- [policy] 真入口车道（preset 真挂载 / client-load）本轮未跑：本改动只搬启动配置与 overlay 路径，不动任何组合行 → [`checks/lanes/preset.entry.ts`](../../../checks/lanes/preset.entry.ts) 在下次碰组合面时复跑（`source tools/dev/env.sh` 前置已随本改动更新）。
+- [environment-gap] 真模型/浏览器车道需要 `DEEPSEEK_API_KEY` 与本机浏览器，本会话未跑 → [`checks/lanes/client-load.entry.ts`](../../../checks/lanes/client-load.entry.ts)；`pnpm window` 的真相机检同属该前置。
+- [unprovable] 用户侧安装形状不受影响：该目录从不进 tarball（随包 content 禁仓库顶层路径）→ [`checks/gates/shipped-links.ts`](../../../checks/gates/shipped-links.ts)；因此本改动对已安装用户零字节影响。
 
 ## 验证
 

@@ -2,7 +2,7 @@
  * content 包的合同（纯逻辑；**唯一家**）。
  *
  * 为什么有本文件（2026-11-19，BUG-265..270/273/274）：同一份 `content/` 合同此前有**两份实现**——
- * `checks/gates/content-manifest.mjs`（源树，`pnpm verify`）与 `tools/lib/release/shipped-shape.ts`
+ * `checks/gates/content-manifest.ts`（源树，`pnpm verify`）与 `tools/lib/release/shipped-shape.ts`
  * 的 `contentManifestProblems`/`jsonSchemaProblem`（tarball，`release:shape`）。两份各长各的洞：
  * 一份判重复一份不判、一份认 symlink 一份看不见；跨引用判据（seed 的 target、delivery 的 template）
  * 只活在源树门禁里，于是**同一个包从仓库装是红的、从 tarball 装是绿的**。

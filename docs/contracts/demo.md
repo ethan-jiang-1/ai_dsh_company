@@ -22,7 +22,7 @@
 
 **交付物三态判据（整场通用，机器判）**：
 
-- 收场跑 `node checks/audit/deliverables-check.mjs` 必须 **0 违规**——即 `deliverables/` 下每个
+- 收场跑 `tsx checks/audit/deliverables-check.ts` 必须 **0 违规**——即 `deliverables/` 下每个
   `<slug>/final.md` 都能回溯到**一次 CEO 的 `present`**；`drafts/` 里的稿子不算成品；
   `kb/**` 不在判据射程内。判据语义与三个设计决定见 `notes/archived/process/2026-09-22-r4-workshop-flow.md`。
   「CEO 的 present」按**会话形状**核 = Lead 根会话（`agentPreset=ceo` 且 `delegationDepth=0`）的
@@ -40,5 +40,5 @@
   要让团队内成员拿到完整 preset 面，走命名委托（`spawn`）或上游 seam（[roles-isolation Note](../../notes/implemented/architecture/2026-11-10-roles-isolation-rationale.md)）。
 - 五人同时在线时模型调用量上升；预算口径见 `kb/org.md`（AI 试点每案 $200/月硬顶）。
 - **交付物三态是硬约定，不是习惯**：`packages/company-pack/content/AGENTS.md` 的「交付物三态」一节随每个成员
-  会话首帧注入，`node checks/audit/deliverables-check.mjs` 机器核对。写错位置（比如职能自己写 `final.md`、
+  会话首帧注入，`tsx checks/audit/deliverables-check.ts` 机器核对。写错位置（比如职能自己写 `final.md`、
   或把排练产物平铺在 `deliverables/` 根下）会被判据报出来。

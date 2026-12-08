@@ -1,5 +1,5 @@
 // 状态：常驻
-// 何时跑：改 `checks/gates/notes-archive-seal.mjs` 或 `tools/lib/core/note-archive.ts` 后；`pnpm test:checks`。
+// 何时跑：改 `checks/gates/notes-archive-seal.ts` 或 `tools/lib/core/note-archive.ts` 后；`pnpm test:checks`。
 // 跑法：`pnpm exec vitest run --config vitest.checks.config.ts tests/checks/notes-archive-seal.test.ts`
 //
 // 为什么：封存是「冻结」从承诺变成事实的唯一证据。这里用临时树把三类漂移钉死：
@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import assert from 'node:assert/strict'
 import { test } from 'vitest'
-import { archiveSealProblems } from '../../checks/gates/notes-archive-seal.mjs'
+import { archiveSealProblems } from '../../checks/gates/notes-archive-seal.ts'
 import { renderArchiveManifest, sha256Text } from '../../tools/lib/core/note-archive.ts'
 
 const NOTE_REL = 'process/2026-11-30-sealed-note.md'

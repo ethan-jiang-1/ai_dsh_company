@@ -6,7 +6,7 @@
 // 与 pre-push-surfaces.test.ts / notes-audit-cli.test.ts 同住 tests/checks/。
 //
 // 证明什么：
-//   1. `probes/analyze/`、`probes/browser-visual/`、`tools/dev/` 与 `checks/lanes/ui-scene.entry.mjs`
+//   1. `probes/analyze/`、`probes/browser-visual/`、`tools/dev/` 与 `checks/lanes/ui-scene.entry.ts`
 //      全量入口支持无副作用 `--help`（exit 0、输出含用法、stderr 零 ReferenceError/SyntaxError/TypeError）。
 //   2. 解压会话日志的探针（explore-evidence-probe / ask-latency-probe）声明有界扫描上限（防老 home OOM）。
 // 不证明什么：各工具的端到端网络/浏览器/真模型运行态行为。
@@ -29,7 +29,7 @@ const CLI_ENTRIES = [
   ...collectMjs(join(ROOT, 'probes/analyze')),
   ...collectMjs(join(ROOT, 'probes/browser-visual')),
   ...collectMjs(join(ROOT, 'tools/dev')),
-  join(ROOT, 'checks/lanes/ui-scene.entry.mjs'),
+  join(ROOT, 'checks/lanes/ui-scene.entry.ts'),
 ]
 
 test('自动发现全量 probe 与 dev CLI 入口（fail-closed >= 15）', () => {
@@ -40,7 +40,8 @@ test('全量 probe 与 dev CLI 入口无副作用通过 --help（exit 0 + 用法
   const failures: string[] = []
   for (const file of CLI_ENTRIES) {
     const rel = relative(ROOT, file)
-    const res = spawnSync(process.execPath, [file, '--help'], {
+    const execArgs = file.endsWith('.ts') ? ['--import', 'tsx/esm', file, '--help'] : [file, '--help']
+    const res = spawnSync(process.execPath, execArgs, {
       cwd: ROOT,
       encoding: 'utf8',
       timeout: 10_000,

@@ -12,7 +12,7 @@ import { repositoryRoot as ROOT } from '../lib/core/repository-layout.ts'
 
 const OUT = join(ROOT, 'checks/INDEX.generated.md')
 const gateCount = readdirSync(join(ROOT, 'checks/gates'), { withFileTypes: true })
-  .filter(entry => entry.isFile() && entry.name.endsWith('.mjs')).length
+  .filter(entry => entry.isFile() && entry.name.endsWith('.ts')).length
 const expected = renderScriptInventory(scanPublicScripts(ROOT), {
   gateCount,
   assetNames: ASSETS.map(asset => asset.name),

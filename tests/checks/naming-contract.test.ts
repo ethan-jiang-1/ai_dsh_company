@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import assert from 'node:assert/strict'
 import { test } from 'vitest'
-import { run } from '../../checks/gates/naming-contract.mjs'
+import { run } from '../../checks/gates/naming-contract.ts'
 
 function fixture(files: Record<string, string>): string {
   const root = mkdtempSync(join(tmpdir(), 'naming-contract-'))

@@ -3,7 +3,7 @@
 Status: implemented
 
 > Owns: `docs/contracts/delegation.md`
-> Pin: `checks/lanes/delegation.entry.mjs`
+> Pin: `checks/lanes/delegation.entry.ts`
 > Supersedes: 无
 
 > （2026-11-10 由原 design/roles-isolation 稿转为 Note；现行语义以 `contracts/` 与 `presets/` 为准）
@@ -31,7 +31,7 @@ Status: implemented
 ## 证据 / 历史
 
 - 完整原稿：`git show ab0fd622^:docs/design/roles-isolation.md`。
-- 0.2.1 源码核对：`packages/subagent/subagent/src/child-agent.ts`、`manager.ts`；活体探针 = `checks/lanes/delegation.entry.mjs`，身份字段 = `list_subagents`。
+- 0.2.1 源码核对：`packages/subagent/subagent/src/child-agent.ts`、`manager.ts`；活体探针 = `checks/lanes/delegation.entry.ts`，身份字段 = `list_subagents`。
 - 现行合同：[delegation.md](../../../docs/contracts/delegation.md) · [client-ui.md](../../../docs/contracts/client-ui.md)。
 
 ## 现行语义（canonical）

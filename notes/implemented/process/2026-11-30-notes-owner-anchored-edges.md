@@ -51,7 +51,7 @@ persona `prefix` 字符串是模型可见面，不写维护指针或 `notes/` �
 `tools/lib/core/agent-note-edges.ts` 是唯一解析与判据：只读 `Status:` 之后、第一个二级标题之前的结构 blockquote
 （正文/代码块示例不算）；`Owns` 查路径存在、锚点三种写法（ASCII 词边界 / 标题原文 / 标题 slug）、活跃 implemented 内唯一；
 `Pin` 查门禁 id 或 `checks/ tests/ snapshots/` 下的文件，`无 — 代价` 拒占位词；`Supersedes` 查目标 Note 文件名合法且存在。
-`checks/gates/notes-format.mjs` 对**全部** implemented 调用它，并通过语打出实际判了几篇（`三边 ×N`，×0 即红）。
+`checks/gates/notes-format.ts` 对**全部** implemented 调用它，并通过语打出实际判了几篇（`三边 ×N`，×0 即红）。
 
 ## 备选方案
 

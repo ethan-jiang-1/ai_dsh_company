@@ -18,7 +18,7 @@
  * `notes/`、`snapshots/`、`vendor/`：推敲卡与决策记忆会**故意引用**旧字面量做负例。
  * 不判 `lib/client.js`：那是 tsdown 打包入口，构建前本来就不在盘上。
  *
- * 证明不了：车道真的跑通——那是车道自己的判据（本卡 = `node checks/lanes/replay.e2e.mjs`）。
+ * 证明不了：车道真的跑通——那是车道自己的判据（本卡 = `tsx checks/lanes/replay.e2e.ts`）。
  */
 // 负例留证 2026-11-16：把 replay.e2e.mjs 的动态 import 改回旧扁平 `lib/types/lib/presence.js` → 「每个 lib/types 字面量都对到现行源码与产物（BUG-185）」红（无现行源码对应）；还原 → 绿。
 // 负例留证 2026-11-16（二轮）：向 docs/testing.md 注入一条不存在的 lib/types 字面量，修复前本 spec 绿（BUG-197）；扩面后红。
@@ -107,6 +107,6 @@ describe('构建产物路径字面量（live 文本面）', () => {
   it('扫描面非空（判据没有对象 = 通过是假的）', () => {
     const files = scannedFiles()
     expect(files.length).toBeGreaterThan(0)
-    expect(files.some(file => /\.e2e\.mjs$|\.entry\.mjs$/.test(file)), 'checks 车道应当在这个面内').toBe(true)
+    expect(files.some(file => /\.e2e\.ts$|\.entry\.ts$/.test(file)), 'checks 车道应当在这个面内').toBe(true)
   })
 })

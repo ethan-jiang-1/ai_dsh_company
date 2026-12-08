@@ -1,6 +1,6 @@
 // 状态：常驻
 // 何时跑：改 packages/company-pack/src/lib/{deliverables/deliverables-catalog,accounting/signoff,presence/doors}.ts 后；
-//         `pnpm test:checks` 与 `node checks/lanes/generative.e2e.mjs`（Eval Wave 4 Slice 4C）。
+//         `pnpm test:checks` 与 `tsx checks/lanes/generative.e2e.ts`（Eval Wave 4 Slice 4C）。
 // 跑法：`pnpm exec vitest run --config vitest.checks.config.ts tests/checks/src-lib-mutation.test.ts`
 // 证明什么：打破纯行覆盖率幻觉——对 src/lib 3 个核心纯逻辑模块注入 7 组真实 BUG 级变异体（BUG-002/232/362/369/371、
 //         fail-closed 漏放、en roundtrip 破坏），基线全绿且全部 7 个变异体必须当场失败被捕获（killed = 7/7）。

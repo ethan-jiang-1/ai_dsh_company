@@ -310,15 +310,15 @@ function verify() {
     // BUG-406：覆盖率棘轮下沉至发布前验收与每周 CI，不再塞进 pre-push 热路径；
     // coverage:ratchet 本身执行全量 vitest + 覆盖率基线比对（同 HEAD 干净树自动复用缓存）。
     ['test', ['pnpm', ['coverage:ratchet'], false]],
-    ['release-smoke', [process.execPath, ['checks/lanes/release.entry.mjs', '--tarball',
+    ['release-smoke', [process.execPath, ['--import', 'tsx/esm', 'checks/lanes/release.entry.ts', '--tarball',
       join(DIST, artifact.file), '--expect-sha', artifact.sha256], true]],
-    ['company-entry-smoke', [process.execPath, ['checks/lanes/company-entry.entry.mjs'], true]],
-    ['client-load-smoke', [process.execPath, ['checks/lanes/client-load.entry.mjs'], true]],
-    ['preset-smoke', [process.execPath, ['checks/lanes/preset.entry.mjs'], true]],
-    ['replay-smoke', [process.execPath, ['checks/lanes/replay.e2e.mjs'], true]],
+    ['company-entry-smoke', [process.execPath, ['--import', 'tsx/esm', 'checks/lanes/company-entry.entry.ts'], true]],
+    ['client-load-smoke', [process.execPath, ['--import', 'tsx/esm', 'checks/lanes/client-load.entry.ts'], true]],
+    ['preset-smoke', [process.execPath, ['--import', 'tsx/esm', 'checks/lanes/preset.entry.ts'], true]],
+    ['replay-smoke', [process.execPath, ['--import', 'tsx/esm', 'checks/lanes/replay.e2e.ts'], true]],
     // 源码面 smoke：import src/**.ts，plain node 的 strip-only 不支持参数属性等 TS-only 语法；
     // 用仓库源码面 loader（tsx）跑，别让一条静默红冒充发布验收。
-    ['present-catalog-smoke', [process.execPath, ['--import', 'tsx/esm', 'checks/lanes/present-catalog.e2e.mjs'], false]],
+    ['present-catalog-smoke', [process.execPath, ['--import', 'tsx/esm', 'checks/lanes/present-catalog.e2e.ts'], false]],
   ]
   const checks = {}
   for (const [name, [command, argv, needsEnv]] of commands) {

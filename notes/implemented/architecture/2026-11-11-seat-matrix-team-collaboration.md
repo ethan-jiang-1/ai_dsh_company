@@ -49,7 +49,7 @@ Status: implemented
 - 078：去掉 teammate 的“无通用 child 通道”判据 → 「teammate without a generic child」**部分用例红后修绿**；还原 **通过**。
 
 **全量**：`pnpm test` → **全量通过**；`pnpm typecheck` 绿；`pnpm lint` 0 warnings/0 errors；
-`pnpm dup` 0 clones；`pnpm verify` 全绿；`source tools/dev/env.sh && node checks/lanes/preset.entry.mjs` → **全绿（6 角色 + 5 非角色）**。
+`pnpm dup` 0 clones；`pnpm verify` 全绿；`source tools/dev/env.sh && tsx checks/lanes/preset.entry.ts` → **全绿（6 角色 + 5 非角色）**。
 
 **未跑/未证**：真模型 worker root / teammate 会话复跑（keyless + preset-smoke 为准）；模型是否先尝试一次 team 工具属行为面，单场不证。vendor `team:policy`/`team:identity` 文本仍在（无 host 删除 seam），seat note 是纠正不是删除。
 

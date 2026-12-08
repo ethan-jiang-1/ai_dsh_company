@@ -105,10 +105,10 @@ function pinProblem(value: string, root: string): string | undefined {
   }
   if (pin.includes('..')) return `\`> Pin:\` 不能含 \`..\`（越界路径不是检查）：${pin}`
   if (/^[a-z0-9][a-z0-9-]*$/.test(pin)) {
-    const gate = join(root, 'checks/gates', `${pin}.mjs`)
+    const gate = join(root, 'checks/gates', `${pin}.ts`)
     return existsSync(gate) && statSync(gate).isFile()
       ? undefined
-      : `\`> Pin:\` 找不到门禁 id \`${pin}\`（checks/gates/${pin}.mjs）；不是门禁就写 spec/场景路径`
+      : `\`> Pin:\` 找不到门禁 id \`${pin}\`（checks/gates/${pin}.ts）；不是门禁就写 spec/场景路径`
   }
   const allowed = ['checks/gates/', 'checks/lanes/', 'tests/', 'snapshots/']
   if (!allowed.some(prefix => pin.startsWith(prefix))) {

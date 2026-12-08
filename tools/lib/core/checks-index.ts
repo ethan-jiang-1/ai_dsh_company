@@ -194,7 +194,7 @@ export function renderScriptInventory(
   out.push(
     `## 结构门禁（checks/gates/，${String(gateCount ?? '?')} 个模块）`,
     '',
-    '清单唯一源 = 目录本身；装配 = [run-gates](run-gates.mjs)，接线一致性由 `gate-wiring` 门禁强制。',
+    '清单唯一源 = 目录本身；装配 = [run-gates](run-gates.ts)，接线一致性由 `gate-wiring` 门禁强制。',
     '',
   )
   return out.join('\n')

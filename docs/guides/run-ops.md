@@ -24,7 +24,7 @@
 | 3.6 表面层 | 角色没入戏 / persona 不生效 | preset 只在 Web 面挂载（`web-app` 组合 `session-controller`）；headless/sdk/acp 绕过 preset，验证角色必须走 Web 会话 |
 | 3.7 工具面层 | 角色不能读写文件 / 加载 skill / 写交付物 | preset composition 自包含（不继承 profile）；核对会话日志 `request/header.tools`（多帧 zstd 用 `zstd -d -c` 读全量） |
 | 3.8 Web RPC 层 | 新建会话 UI 静默无反应 | 直接调 `session/create` RPC（见 [web-rpc](./web-rpc.md)）拿 `agent-preset/invalid` 与缺失必填 config 字段 |
-| 3.9 客户端模块层 | 整窗只剩 HARNESS / Failed to load plugins | 先跑 `node checks/lanes/client-load.entry.mjs` 定位失败入口，按下方客户端排障要点核对 |
+| 3.9 客户端模块层 | 整窗只剩 HARNESS / Failed to load plugins | 先跑 `tsx checks/lanes/client-load.entry.ts` 定位失败入口，按下方客户端排障要点核对 |
 | 4 会话层 | 先跑 `pnpm diagnose`，再读 `$DSH_HOME/sessions/` JSONL | `model-visible ⟺ logged`，上下文从日志重建；headless 会话收尾会删目录，分析趁进程存活时进行 |
 | 5 回归层 | `snapshots/` 回放对比 | 回答「行为为什么变了」的最快路径 |
 
@@ -59,8 +59,8 @@
 
 | 症状 | 判断 | 动作 |
 |---|---|---|
-| **面板空白 / 页签点不开 / 按钮无反应** | 区分环境未就绪与渲染失败 | 跑 `node checks/lanes/ui-scene.entry.mjs`（exit 2 = 未登录，exit 1 = 真断言失败）；加 `--steps <file>` 复现交互；证据落 `runtime/harness-home/diagnosis/` |
-| **用户报「页面报错了」或查闸门/租约/宿主** | `$DSH_HOME/logs/` 存 `company-client-errors.log`、`company-host.log`、`dev-blackbox.jsonl`（含弹窗/非 2xx fetch） | `pnpm diagnose --live`；`/company-diagnostics`；`node checks/lanes/ui-scene.entry.mjs --isolated` |
+| **面板空白 / 页签点不开 / 按钮无反应** | 区分环境未就绪与渲染失败 | 跑 `tsx checks/lanes/ui-scene.entry.ts`（exit 2 = 未登录，exit 1 = 真断言失败）；加 `--steps <file>` 复现交互；证据落 `runtime/harness-home/diagnosis/` |
+| **用户报「页面报错了」或查闸门/租约/宿主** | `$DSH_HOME/logs/` 存 `company-client-errors.log`、`company-host.log`、`dev-blackbox.jsonl`（含弹窗/非 2xx fetch） | `pnpm diagnose --live`；`/company-diagnostics`；`tsx checks/lanes/ui-scene.entry.ts --isolated` |
 | **需要实时看每步耗时/Token/原始事件或抓 API 请求** | 产品包默认禁 `ui-trajectory`；DSH 原生自带 Trajectory / Session Inspector / NodeJS Inspector | 开发态附 `--patch tools/dev/overlays/debug.overlay.yml`（或开 Developer Tools）：看 Trajectory、`plugin:company` 日志、`Ctrl/Cmd+Shift+.` 开 NodeJS Inspector |
 | **会话卡住 / 多角色跑测复盘与留档** | 多在等人回答/审批；多角色分布于 Lead + 同 bucket 子会话 | 单会话 `pnpm diagnose --session <slug>/<id>`；整场总账与反模式体检加 `--tree`；Lead 敲 `/export` 打包带走 |
 | **重启时仍有 subagent 在跑** | 退出把 in-flight child 记为 `interrupted`，父侧无补发通知 | 重启前先等终态；重启后 `list_agents` 查，`send_message({ agent })` 冷恢复 |

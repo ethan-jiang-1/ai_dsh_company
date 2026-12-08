@@ -12,7 +12,7 @@ Status: implemented
 
 12-03 前道防逃逸落地后的 48 小时内仍集中暴露 112 张缺陷卡（`BUG-432`–`543`），三处活跃防线漏口被直接击穿：
 1. [company-panel-contract-generator.spec.ts](../../../tests/client/company-panel-contract-generator.spec.ts) 原实现绕过真实 DSH `SlotRenderer`，手拼 `{ ...injected, t: options.t }` 反转了上游 `{ ...kit, ...injected }` 优先级，亲手掩盖 `BUG-483`（右栏热切语言失灵），且未覆盖 `keepMounted` 切会话/切动议状态重置（`BUG-489/517`）；
-2. [ui-scene.entry.mjs](../../../checks/lanes/ui-scene.entry.mjs) 在 `pre-push`、[ci.yml](../../../.github/workflows/ci.yml)（仅跑无报错横幅的 `client-load`）与 [fresh-clone.yml](../../../.github/workflows/fresh-clone.yml)（`keyless-lane --ci` 漏传 `--browser`）中自动运行次数为 **0**，导致 12 个 Light 对比度/窄屏溢出/弹窗缺陷与 4 条 E2E 车道腐烂（`BUG-531/537/538/539`）静默入主干；
+2. [ui-scene.entry.mjs](../../../checks/lanes/ui-scene.entry.ts) 在 `pre-push`、[ci.yml](../../../.github/workflows/ci.yml)（仅跑无报错横幅的 `client-load`）与 [fresh-clone.yml](../../../.github/workflows/fresh-clone.yml)（`keyless-lane --ci` 漏传 `--browser`）中自动运行次数为 **0**，导致 12 个 Light 对比度/窄屏溢出/弹窗缺陷与 4 条 E2E 车道腐烂（`BUG-531/537/538/539`）静默入主干；
 3. `content/AGENTS.md` 与模板示例脱离真实解析器（`BUG-519`），[tool-surface-consistency.spec.ts](../../../tests/presets/tool-surface-consistency.spec.ts) 仅扫反引号工具名而漏掉自然语言/命令行承诺（`BUG-496/520`）。
 
 ## 决定
@@ -37,5 +37,5 @@ Status: implemented
 ## 验证
 
 - Slice 1A 真 `SlotRenderer` 与 `keepMounted` 生成器：[company-panel-contract-generator.spec.ts](../../../tests/client/company-panel-contract-generator.spec.ts)（向 `baseHubInject` 临时注入常量 `t` 报 stale `t` 引用红；注释 `company-resources.tsx` `setCheckState(null)` 或 `workspace-text.ts` + `DeliverablesTab.tsx` 切会话重置在 `mountCounts === 1` 往返切换下必红）。
-- Slice 1B 真浏览器 CI 热路径：[ui-scene.entry.mjs](../../../checks/lanes/ui-scene.entry.mjs) `--isolated --audit-layout --slash-check` 与 `--isolated --lang en`（含双主题全解色 WCAG AA 对比度、`OpsHub → Attention/Inbox` `role="tab"` 选择器心跳与 390px 几何，已接入 [ci.yml](../../../.github/workflows/ci.yml) 与 [fresh-clone.yml](../../../.github/workflows/fresh-clone.yml)）。
+- Slice 1B 真浏览器 CI 热路径：[ui-scene.entry.mjs](../../../checks/lanes/ui-scene.entry.ts) `--isolated --audit-layout --slash-check` 与 `--isolated --lang en`（含双主题全解色 WCAG AA 对比度、`OpsHub → Attention/Inbox` `role="tab"` 选择器心跳与 390px 几何，已接入 [ci.yml](../../../.github/workflows/ci.yml) 与 [fresh-clone.yml](../../../.github/workflows/fresh-clone.yml)）。
 - Slice 1C Doc-as-Test 与自然语言已摘能力守卫：[doc-examples-contract.spec.ts](../../../tests/content/doc-examples-contract.spec.ts) 与 [tool-surface-consistency.spec.ts](../../../tests/presets/tool-surface-consistency.spec.ts)（将 `content/AGENTS.md` 字段名改回 `type` 或在正文/`sh` 围栏写已摘命令行即红）。

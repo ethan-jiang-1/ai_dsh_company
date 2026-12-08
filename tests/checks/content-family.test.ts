@@ -7,7 +7,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { dirname, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { afterAll, test } from 'vitest'
-import { contentProblems } from '../../checks/gates/content-manifest.mjs'
+import { contentProblems } from '../../checks/gates/content-manifest.ts'
 import { checkShippedPackage } from '../../tools/lib/release/shipped-shape.ts'
 import {
   caseCounts,
@@ -26,7 +26,7 @@ const arena = mkdtempSync(join(workspaceTmp, 'content-family-'))
 const sourceRoot = join(arena, 'source')
 const contentDir = join(sourceRoot, 'packages/company-pack/content')
 const contractFile = join(ROOT, 'tools/lib/company/content-contract.ts')
-const gateFile = join(ROOT, 'checks/gates/content-manifest.mjs')
+const gateFile = join(ROOT, 'checks/gates/content-manifest.ts')
 const shippedFile = join(ROOT, 'tools/lib/release/shipped-shape.ts')
 let previousFiles: Record<string, string> = {}
 let generation = 0
@@ -132,7 +132,7 @@ async function adapters({
   let shipped = readFileSync(shippedFile, 'utf8')
   if (gateFrom !== undefined && gateTo !== undefined) gate = replaceOnce(gate, gateFrom, gateTo)
   if (shippedFrom !== undefined && shippedTo !== undefined) shipped = replaceOnce(shipped, shippedFrom, shippedTo)
-  const gatePath = join(dir, 'gate.mjs')
+  const gatePath = join(dir, 'gate.ts')
   const shippedPath = join(dir, 'shipped.ts')
   const markerExport = `\nexport { qualityMarker } from ${JSON.stringify(url)}\n`
   writeFileSync(gatePath, rewrite(gate, gateFile, url) + markerExport)

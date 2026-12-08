@@ -1,0 +1,400 @@
+/**
+ * 覆盖率基线与棘轮判据（纯逻辑，唯一家）。
+ *
+ * 为什么：本仓覆盖率此前是「10 个手选模块的百分比阈值 + 手动跑」——低于阈值不挡任何提交，
+ * 188 个插桩文件里 3 个 0%、30 个 <80%（2026-11-13 实测）。DSH 的 per-file 100% 是闸门，
+ * 我们借的是**棘轮**：从今天的实测值起步，只许变好；新文件有下限；已知空洞必须显式声明。
+ *
+ * 判据五条（全部机械可判）：
+ * 1. 回归 —— 任何文件低于基线 → 红。
+ * 2. 新文件 —— 基线里没有的文件，statements < 80 或 branches < 70 → 红（除非在 exemptions 里）。
+ * 3. 已知空洞 —— 任何文件 statements < 50，必须在 exemptions 里（写 reason + removeWhen）。
+ * 4. 过期豁免 —— 豁免指向的文件不存在，或已到 50% → 红（要求删掉豁免）。
+ * 5. 基线键消失 —— 不在本次统计、又不是显式改名/删除 → 红。2026-11-17 BUG-203：
+ *    此前只发 note，一次 `git mv` 就能把 100/100 重置成「新文件」下限；现在改名必须给
+ *    `--rename old=new`（地板随键迁移），确认删除必须给 `--drop old`，否则地板不会静默消失。
+ *    `--drop` 对「当前统计里有同名新键」也判红（盲审 S1：否则 `git mv + --drop` 仍能把地板重置）。
+ *
+ * `--update` 只在没有红项时重写基线；基线只升不降（每个文件取 max(旧, 新)，改名键取旧地板）。
+ */
+
+export interface CoverageMetrics {
+  statements: number
+  branches: number
+}
+
+export interface CoverageExemption {
+  path: string
+  reason: string
+  removeWhen: string
+}
+
+export interface CoverageBaseline {
+  generatedAt?: string
+  files?: Record<string, CoverageMetrics>
+  exemptions?: CoverageExemption[]
+}
+
+export interface CoverageViolation {
+  kind: string
+  path: string
+  detail: string
+}
+
+export interface CoverageRename {
+  from: string
+  to: string
+}
+
+export interface CoverageCacheMeta {
+  headSha?: string
+  dirty?: boolean
+  summarySha256?: string
+}
+
+export interface UncoveredLocation {
+  path: string
+  line: number
+  column: number
+  kind: 'statement' | 'branch' | 'function'
+}
+
+interface RawSummaryEntry {
+  statements?: { pct?: number }
+  branches?: { pct?: number }
+}
+
+interface RawLocPos {
+  line?: number
+  column?: number
+}
+
+interface RawFinalEntry {
+  s?: Record<string, number>
+  statementMap?: Record<string, { start?: RawLocPos }>
+  b?: Record<string, number[]>
+  branchMap?: Record<string, { loc?: { start?: RawLocPos }; locations?: Array<{ start?: RawLocPos }> }>
+  f?: Record<string, number>
+  fnMap?: Record<string, { decl?: { start?: RawLocPos }; loc?: { start?: RawLocPos } }>
+}
+
+export const NEW_FILE_FLOOR = { statements: 80, branches: 70 }
+export const HOLE_FLOOR = 50
+
+/** 与 `vitest.config.ts` `coverage.include` 对齐的插桩源码路径判定（排除 `.d.ts` 声明文件）。 */
+export function isInstrumentedSource(relPath: unknown): boolean {
+  if (typeof relPath !== 'string' || relPath === '' || relPath.endsWith('.d.ts')) return false
+  if (/^packages\/company-pack\/src\/.+\.(?:ts|tsx)$/.test(relPath)) return true
+  if (/^tools\/lib\/.+\.(?:mjs|ts)$/.test(relPath)) return true
+  if (/^checks\/lib\/[^/]+\.(?:mjs|ts)$/.test(relPath)) return true
+  if (/^probes\/lib\/[^/]+\.(?:mjs|ts)$/.test(relPath)) return true
+  return false
+}
+
+/**
+ * pre-push 增量覆盖率判据（只判本次改动/新增的插桩源码文件，复用基线与新文件下限单一真相源）：
+ * - 新增文件（基线无记录且未豁免）：必须达到 `NEW_FILE_FLOOR`（80/70）；若未进本次统计按 0/0 判红（fail-closed）；
+ * - 既有文件（基线有记录且未豁免）：不得低于基线 statements / branches；
+ * - 显式豁免文件（`baseline.exemptions`）：放行（与全量棘轮同口径）。
+ */
+export function checkIncrementalCoverage(
+  current: Readonly<Record<string, CoverageMetrics>>,
+  baseline: CoverageBaseline = {},
+  touchedFiles: readonly string[] = [],
+): { checked: string[]; violations: CoverageViolation[] } {
+  const baseFiles = baseline.files ?? {}
+  const exemptPaths = new Set((baseline.exemptions ?? []).map(entry => entry.path))
+  const targets = [...new Set(touchedFiles.filter(isInstrumentedSource))]
+  const checked: string[] = []
+  const violations: CoverageViolation[] = []
+  for (const path of targets) {
+    if (exemptPaths.has(path)) continue
+    checked.push(path)
+    const measured = current[path] ?? { statements: 0, branches: 0 }
+    const base = baseFiles[path]
+    if (base) {
+      if (measured.statements < base.statements) {
+        violations.push({
+          kind: 'regressed',
+          path,
+          detail: `增量覆盖回退：statements ${measured.statements}% < 基线 ${base.statements}%`,
+        })
+      }
+      if (measured.branches < base.branches) {
+        violations.push({
+          kind: 'regressed',
+          path,
+          detail: `增量覆盖回退：branches ${measured.branches}% < 基线 ${base.branches}%`,
+        })
+      }
+      continue
+    }
+    if (measured.statements < NEW_FILE_FLOOR.statements || measured.branches < NEW_FILE_FLOOR.branches) {
+      violations.push({
+        kind: 'new-below-floor',
+        path,
+        detail: `新文件 statements ${measured.statements}% / branches ${measured.branches}%（下限 ${NEW_FILE_FLOOR.statements}/${NEW_FILE_FLOOR.branches}）`,
+      })
+    }
+  }
+  return { checked, violations }
+}
+
+/**
+ * 计算 Vitest 覆盖率运行的安全并发上限（BUG-406）：
+ * - 显式传入合法正整数（命令行 `--maxWorkers` 或环境变量 `VITEST_MAX_WORKERS`）时直接采用；
+ * - 否则默认取 `clamp(floor(cpuCount / 2), 2, 4)`，避免全核打满导致同机卡顿与超时假红。
+ */
+export function resolveCoverageWorkers(cpuCount: number, explicit?: number | string): number {
+  const parsed = typeof explicit === 'number' ? explicit : Number(explicit)
+  if (Number.isInteger(parsed) && parsed > 0) return parsed
+  const safeCpus = Number.isFinite(cpuCount) && cpuCount > 0 ? Math.floor(cpuCount) : 4
+  return Math.min(4, Math.max(2, Math.floor(safeCpus / 2)))
+}
+
+/**
+ * 同 `HEAD` 干净工作树覆盖率缓存复用判据（BUG-406）：
+ * 仅当未传 `--force`、摘要文件存在、当前工作树完全干净、`HEAD` 与缓存元数据的 `headSha` 精确一致、
+ * 且盘上 `coverage-summary.json` 的 sha256 与元数据记录的 `summarySha256` 一致时允许复用。
+ * 任何未提交改动（`dirty === true`）或摘要被脏树运行覆写后一律拒绝复用，杜绝缓存假绿。
+ */
+export function canReuseCoverageCache({ meta, headSha, dirty, summaryExists, summarySha256, force = false }: {
+  meta?: CoverageCacheMeta | null
+  headSha: string
+  dirty: boolean
+  summaryExists: boolean
+  summarySha256?: string
+  force?: boolean
+}): boolean {
+  if (force || !summaryExists || dirty || typeof headSha !== 'string' || headSha === '') return false
+  if (meta?.dirty !== false || meta.headSha !== headSha) return false
+  if (typeof meta.summarySha256 !== 'string' || meta.summarySha256 === '') return false
+  return summarySha256 === meta.summarySha256
+}
+
+/** coverage-summary.json 的绝对路径键 → 仓库相对路径；跳过 total。 */
+export function indexCoverage(summary: Readonly<Record<string, RawSummaryEntry>>, root: string): Record<string, CoverageMetrics> {
+  const files: Record<string, CoverageMetrics> = {}
+  for (const [key, value] of Object.entries(summary)) {
+    if (key === 'total' || key.endsWith('/total')) continue
+    const rel = key.replace(`${root}/`, '')
+    files[rel] = {
+      statements: value.statements?.pct ?? 0,
+      branches: value.branches?.pct ?? 0,
+    }
+  }
+  return files
+}
+
+export function compareCoverage(
+  current: Readonly<Record<string, CoverageMetrics>>,
+  baseline: CoverageBaseline = {},
+  options: { renames?: readonly CoverageRename[]; drops?: readonly string[] } = {},
+): { violations: CoverageViolation[]; notes: string[] } {
+  const baseFiles = baseline.files ?? {}
+  const exemptions = baseline.exemptions ?? []
+  const exemptPaths = new Set(exemptions.map(entry => entry.path))
+  const violations: CoverageViolation[] = []
+  const notes: string[] = []
+  const renames = options.renames ?? []
+  const drops = new Set(options.drops ?? [])
+  const renamedFrom = new Map<string, string>()
+  const renamedTo = new Map<string, string>()
+
+  for (const { from, to } of renames) {
+    if (renamedFrom.has(from)) {
+      violations.push({ kind: 'invalid-rename', path: from, detail: `--rename ${from}=… 重复：同一条基线键只能迁移一次` })
+      continue
+    }
+    if (renamedTo.has(to)) {
+      violations.push({ kind: 'invalid-rename', path: to, detail: `--rename …=${to} 重复：同一个新键只能接收一次地板` })
+      continue
+    }
+    renamedFrom.set(from, to)
+    renamedTo.set(to, from)
+    if (!baseFiles[from]) violations.push({ kind: 'invalid-rename', path: from, detail: `--rename ${from}=${to}：基线里没有 ${from}` })
+    if (!current[to]) violations.push({ kind: 'invalid-rename', path: to, detail: `--rename ${from}=${to}：当前统计里没有 ${to}` })
+    if (current[from]) violations.push({ kind: 'invalid-rename', path: from, detail: `--rename ${from}=${to}：旧键仍在当前统计里（改名未完成？）——确认只是新增请删掉这条映射` })
+  }
+  for (const path of drops) {
+    if (!baseFiles[path]) violations.push({ kind: 'invalid-drop', path, detail: `--drop ${path}：基线里没有这个键` })
+    if (current[path]) violations.push({ kind: 'invalid-drop', path, detail: `--drop ${path}：文件仍在本次统计里——不能删除活文件的地板` })
+    // 2026-11-17 盲审 S1：`git mv old new` + `--drop old` 会让新键按 80/70 重新起算。
+    // 同名新键出现时，删除不再被接受——改名必须走 --rename（地板随键迁移）。
+    const baseName = path.slice(path.lastIndexOf('/') + 1)
+    const sameName = Object.keys(current).find(candidate => candidate !== path && candidate.slice(candidate.lastIndexOf('/') + 1) === baseName)
+    if (sameName !== undefined) {
+      violations.push({ kind: 'invalid-drop', path, detail: `--drop ${path}：当前统计里有同名新键 ${sameName}——疑似改名，请用 --rename ${path}=${sameName}（地板迁移，不许按新文件重新起算）` })
+    }
+  }
+
+  for (const [path, value] of Object.entries(current)) {
+    const renameFromPath = renamedTo.get(path)
+    const base = renameFromPath === undefined ? baseFiles[path] : baseFiles[renameFromPath]
+    if (base) {
+      if (value.statements < base.statements) {
+        violations.push({ kind: 'regressed', path, detail: `statements ${value.statements}% < 基线 ${base.statements}%${renameFromPath === undefined ? '' : `（继承自 ${renameFromPath}）`}` })
+      }
+      if (value.branches < base.branches) {
+        violations.push({ kind: 'regressed', path, detail: `branches ${value.branches}% < 基线 ${base.branches}%${renameFromPath === undefined ? '' : `（继承自 ${renameFromPath}）`}` })
+      }
+      continue
+    }
+    if (renameFromPath !== undefined) continue // 已在上面报 invalid-rename（基线缺旧键）
+    if (exemptPaths.has(path)) continue
+    if (value.statements < NEW_FILE_FLOOR.statements || value.branches < NEW_FILE_FLOOR.branches) {
+      violations.push({
+        kind: 'new-below-floor',
+        path,
+        detail: `新文件 statements ${value.statements}% / branches ${value.branches}%（下限 ${NEW_FILE_FLOOR.statements}/${NEW_FILE_FLOOR.branches}）`,
+      })
+    }
+  }
+
+  for (const [path, value] of Object.entries(current)) {
+    if (value.statements >= HOLE_FLOOR) continue
+    if (exemptPaths.has(path)) continue
+    violations.push({
+      kind: 'hole',
+      path,
+      detail: `statements ${value.statements}% < ${HOLE_FLOOR}%：已知空洞要显式豁免（写 reason + removeWhen），不许静默留着`,
+    })
+  }
+
+  for (const exemption of exemptions) {
+    const value = current[exemption.path]
+    if (!value) {
+      violations.push({ kind: 'stale-exemption', path: exemption.path, detail: '豁免指向的文件已不存在——删掉这条豁免' })
+      continue
+    }
+    if (value.statements >= HOLE_FLOOR) {
+      violations.push({ kind: 'stale-exemption', path: exemption.path, detail: `已到 ${value.statements}%（≥${HOLE_FLOOR}%）——删掉这条豁免` })
+    }
+    if (!exemption.reason || !exemption.removeWhen) {
+      violations.push({ kind: 'stale-exemption', path: exemption.path, detail: '豁免缺 reason 或 removeWhen' })
+    }
+  }
+
+  for (const [path, base] of Object.entries(baseFiles)) {
+    const value = current[path]
+    if (!value) {
+      if (renamedFrom.has(path) || drops.has(path)) continue
+      violations.push({
+        kind: 'missing-baseline',
+        path,
+        detail: `基线里的 ${path} 不在本次统计：确认删除请给 --drop ${path}；改名请给 --rename ${path}=<新路径>（地板随键迁移，不许按新文件重新起算）`,
+      })
+      continue
+    }
+    if (value.statements > base.statements || value.branches > base.branches) notes.push(`${path} 变好：${base.statements}/${base.branches} → ${value.statements}/${value.branches}`)
+  }
+  for (const { from, to } of renames) {
+    const base = baseFiles[from]
+    const next = current[to]
+    if (base && next) notes.push(`基线键 ${from} → ${to}（地板迁移 ${base.statements}/${base.branches}；实测 ${next.statements}/${next.branches}）`)
+  }
+  for (const path of drops) {
+    if (baseFiles[path] && !current[path]) notes.push(`基线键 ${path} 已显式删除（--drop）`)
+  }
+
+  return { violations, notes }
+}
+
+/** 重写基线：只升不降；保留仍然有效的豁免（调用方保证没有 violations）。 */
+export function nextBaseline(
+  current: Readonly<Record<string, CoverageMetrics>>,
+  baseline: CoverageBaseline = {},
+  today = new Date().toISOString().slice(0, 10),
+  options: { renames?: readonly CoverageRename[]; drops?: readonly string[] } = {},
+): { generatedAt: string; files: Record<string, CoverageMetrics>; exemptions: CoverageExemption[] } {
+  const merged: Record<string, CoverageMetrics> = {}
+  const renamedTo = new Map((options.renames ?? []).map(({ from, to }) => [to, from]))
+  const dropped = new Set(options.drops ?? [])
+  const consumedBase = new Set<string>()
+  for (const [path, value] of Object.entries(current)) {
+    const from = renamedTo.get(path)
+    if (from !== undefined) consumedBase.add(from)
+    const previous = baseline.files?.[from ?? path]
+    merged[path] = {
+      statements: Math.max(previous?.statements ?? 0, value.statements),
+      branches: Math.max(previous?.branches ?? 0, value.branches),
+    }
+  }
+  // 未消费的基线键保留地板：删除/改名必须先显式 --drop / --rename，否则下一次仍是红，
+  // 不许靠一次 --update 把旧地板静默抹掉（BUG-203）。
+  for (const [path, value] of Object.entries(baseline.files ?? {})) {
+    if (current[path] || consumedBase.has(path) || dropped.has(path)) continue
+    merged[path] = { statements: value.statements, branches: value.branches }
+  }
+  const exemptions = (baseline.exemptions ?? []).filter((entry) => {
+    const measured = current[entry.path]
+    return measured !== undefined && measured.statements < HOLE_FLOOR
+  })
+  return { generatedAt: today, files: merged, exemptions }
+}
+
+/**
+ * 零外部依赖从 Vitest 原生 Istanbul `coverage-final.json` 抽取目标文件的未覆盖坐标（`statement` / `branch` / `function`）。
+ * 仅处理命中 `targetRelPaths` 的文件，按 `(line, column, kind)` 排序并去重，单文件最多保留 `maxPerFile` 条。
+ */
+export function extractUncoveredLocations(
+  coverageFinal: Record<string, unknown> | null | undefined,
+  root: string,
+  targetRelPaths: readonly string[],
+  { maxPerFile = 12 }: { maxPerFile?: number } = {},
+): { byFile: Record<string, { locations: UncoveredLocation[]; omitted: number }> } {
+  const byFile: Record<string, { locations: UncoveredLocation[]; omitted: number }> = {}
+  if (!coverageFinal || typeof coverageFinal !== 'object' || !Array.isArray(targetRelPaths) || targetRelPaths.length === 0) {
+    return { byFile }
+  }
+  const normRoot = root.replace(/\\/g, '/').replace(/\/+$/, '')
+  const rootPrefix = `${normRoot}/`
+  const targets = new Set(targetRelPaths.map(p => String(p).replace(/\\/g, '/')))
+  const cap = Number.isInteger(maxPerFile) && maxPerFile > 0 ? maxPerFile : 12
+
+  const pushLoc = (
+    seen: Set<string>,
+    list: UncoveredLocation[],
+    rel: string,
+    start: RawLocPos | undefined,
+    kind: UncoveredLocation['kind'],
+  ): void => {
+    const line = start?.line
+    if (typeof line !== 'number' || !Number.isInteger(line) || line <= 0) return
+    const column = typeof start?.column === 'number' && Number.isInteger(start.column) && start.column >= 0 ? start.column : 0
+    const dedupKey = `${String(line)}:${String(column)}:${kind}`
+    if (seen.has(dedupKey)) return
+    seen.add(dedupKey)
+    list.push({ path: rel, line, column, kind })
+  }
+
+  for (const [rawKey, rawEntry] of Object.entries(coverageFinal)) {
+    if (!rawEntry || typeof rawEntry !== 'object') continue
+    const entry = rawEntry as RawFinalEntry
+    const normKey = rawKey.replace(/\\/g, '/')
+    const rel = normKey.startsWith(rootPrefix) ? normKey.slice(rootPrefix.length) : normKey
+    if (!targets.has(rel)) continue
+
+    const seen = new Set<string>()
+    const list: UncoveredLocation[] = []
+    for (const [id, hits] of Object.entries(entry.s ?? {})) {
+      if (hits === 0) pushLoc(seen, list, rel, entry.statementMap?.[id]?.start, 'statement')
+    }
+    for (const [id, branchHits] of Object.entries(entry.b ?? {})) {
+      if (!Array.isArray(branchHits)) continue
+      const meta = entry.branchMap?.[id]
+      branchHits.forEach((hits, index) => {
+        if (hits === 0) pushLoc(seen, list, rel, meta?.locations?.[index]?.start ?? meta?.loc?.start, 'branch')
+      })
+    }
+    for (const [id, hits] of Object.entries(entry.f ?? {})) {
+      if (hits === 0) pushLoc(seen, list, rel, entry.fnMap?.[id]?.decl?.start ?? entry.fnMap?.[id]?.loc?.start, 'function')
+    }
+
+    list.sort((a, b) => a.line - b.line || a.column - b.column || a.kind.localeCompare(b.kind))
+    const locations = list.slice(0, cap)
+    byFile[rel] = { locations, omitted: Math.max(0, list.length - locations.length) }
+  }
+
+  return { byFile }
+}

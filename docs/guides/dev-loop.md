@@ -31,7 +31,7 @@
 3. **恢复未完成项**：读原工作记录，核对相关合同、未提交 diff 与必要现场，从已证实缺口继续。若恢复的是 `_backlog/` 问题推敲，先读该区章程、问题卡和内部作业手册（`_backlog/README.md`、`_backlog/issues/README.md`、`_backlog/methods/README.md`）；卡片状态或结论不扩大用户授权。
 
 - **四类常设规则** = [policy.md §P1](../policy.md)。
-- **最小样例**：改 `presets/ceo/agent.cordis.yml` → `pnpm test tests/presets` → `source tools/dev/env.sh && node checks/lanes/preset.entry.mjs` → `node checks/lanes/ui-scene.entry.mjs --isolated --expected` → `pnpm verify`。
+- **最小样例**：改 `presets/ceo/agent.cordis.yml` → `pnpm test tests/presets` → `source tools/dev/env.sh && tsx checks/lanes/preset.entry.ts` → `tsx checks/lanes/ui-scene.entry.ts --isolated --expected` → `pnpm verify`。
 
 ## 2. 执行链：从授权到有证据交接
 
@@ -52,7 +52,7 @@
 
 ## 3. 设计四问（写第一行代码前必答）
 
-**前置问题**：这次改动的事实是什么？唯一入口是谁？谁读它？哪条环境轴会坏？答案落在 RFC 的 `## 事实与载体` 或 Note 的 `## 决定`/`## 后果` 正文（点名唯一入口与读/写载体）；载体登记 = [carrier-registry](../../checks/lib/carrier-registry.mjs)。
+**前置问题**：这次改动的事实是什么？唯一入口是谁？谁读它？哪条环境轴会坏？答案落在 RFC 的 `## 事实与载体` 或 Note 的 `## 决定`/`## 后果` 正文（点名唯一入口与读/写载体）；载体登记 = [carrier-registry](../../checks/lib/carrier-registry.ts)。
 
 | 问 | 判据 | 本 repo 落点 |
 |---|---|---|
@@ -63,7 +63,7 @@
 
 ## 4. 门禁分层：连通档（秒级）与行为评估分治
 
-会话级连通冒烟只跑轻量 ping 档（范例 = [`checks/lanes/probe.entry.mjs`](../../checks/lanes/probe.entry.mjs)，设计要点住该脚本头注）：
+会话级连通冒烟只跑轻量 ping 档（范例 = [`checks/lanes/probe.entry.ts`](../../checks/lanes/probe.entry.ts)，设计要点住该脚本头注）：
 
 | 档 | 判据 | 成本 |
 |---|---|---|
@@ -87,4 +87,4 @@
 - **pre-push 强制校验**（`source tools/dev/env.sh` 接线 `.githooks`，口径与 [testing.md §5](../testing.md) 一致）：免浏览器/免 `DSH_HOME` 安全网——无条件 `verify` + 按改动面精准分派增量检查与单次去重 `vitest`（规则 = `tools/lib/core/asset-lanes.ts`）。
   真入口面（`client-load`/`preset`/`replay`）由收口 `pnpm smoke:surface` 与发版 `pnpm release --verify` 兜底；用 `--no-verify` 绕过须记入收尾 Note。
 - **工作区收敛**：收尾跑 `node tools/repo/converge.mjs`（无参计划 / `--slug` 收敛 + `--charter-backfill`）；证据 = `deliverables-archive/<dir>/journal/`（[依据](../../notes/implemented/process/2026-10-30-converge-evidence-home.md)）。
-- **防复发与二次复发收敛法则**：同一模块或同一不变量 14 天内第 2 次逃逸时，禁交第 3 个局部补丁，必须收敛单一架构缝或升级六维矩阵/适应度函数（北极星复盘 = `node checks/audit/escape-rate-audit.mjs --window-days 14`）；防绿转黄红纪律 = [防漂移 Note](../../notes/implemented/process/2026-12-03-twelve-dim-drift-prevention.md)。
+- **防复发与二次复发收敛法则**：同一模块或同一不变量 14 天内第 2 次逃逸时，禁交第 3 个局部补丁，必须收敛单一架构缝或升级六维矩阵/适应度函数（北极星复盘 = `tsx checks/audit/escape-rate-audit.ts --window-days 14`）；防绿转黄红纪律 = [防漂移 Note](../../notes/implemented/process/2026-12-03-twelve-dim-drift-prevention.md)。

@@ -57,7 +57,7 @@ Status: implemented
 | 全量回归 | `pnpm test` | 全量通过 |
 | 类型/静态 | `pnpm typecheck`；`pnpm lint`；`pnpm dup` | 全绿；0 clones |
 | 结构 | `pnpm verify` | 全绿（product-definition 与 decisions 门禁通过） |
-| 覆盖率 | `node checks/audit/coverage-ratchet.mjs` | PASS（192 文件；`prd-check.ts` 覆盖率提升 ↑） |
+| 覆盖率 | `tsx checks/audit/coverage-ratchet.ts` | PASS（192 文件；`prd-check.ts` 覆盖率提升 ↑） |
 | 真实例 | `pnpm company` 重启 → `cdp-probe` + `client-load` | 新 URL 起服务、全部页签正常、`clientErrors=[]`；client-load 全绿 |
 | 真实规模迁移演练 | 把现场 JSON 账本机械转成 headings（只写 `/tmp`，不动交付物）再跑同一校验器 | **74.5KB → 40.8KB**；全部 REQ/AC 可解析；33 红 → **2 红**（MRD `confidence: medium-low` 取值非法、REQ-031↔032 真实依赖环）——旧枚举/级联噪声消失，剩下的才是真内容缺陷 |
 

@@ -1,7 +1,7 @@
 # 命令参考（根 `package.json` 脚本全集）
 
 > 什么时候读：查找本仓库所有可执行的 `pnpm <script>` 命令、用途与对应入口脚本时。
-> 机械一致性：`checks/gates/command-refs.mjs` 双向校验本文件与根 [`package.json`](../../package.json) `scripts` 键一一对应（新增或删除脚本须同 diff 更新本表）；非 `package.json` 的独立 `node` 检查/探针/工具入口清单见 [`checks/INDEX.generated.md`](../../checks/INDEX.generated.md)。
+> 机械一致性：`checks/gates/command-refs.ts` 双向校验本文件与根 [`package.json`](../../package.json) `scripts` 键一一对应（新增或删除脚本须同 diff 更新本表）；非 `package.json` 的独立 `node` 检查/探针/工具入口清单见 [`checks/INDEX.generated.md`](../../checks/INDEX.generated.md)。
 
 ## 1. 环境初始化与本地运行
 
@@ -20,20 +20,20 @@
 
 | 命令 | 用途 | 实现入口 |
 |---|---|---|
-| `pnpm verify` | 执行全量结构门禁（`checks/gates/` 全集） | `checks/run-gates.mjs` |
+| `pnpm verify` | 执行全量结构门禁（`checks/gates/` 全集） | `checks/run-gates.ts` |
 | `pnpm test` | 运行 Vitest keyless 回归测试全集 | `vitest run` |
 | `pnpm test:spec` | 运行 Vitest 单元/契约 spec（`pnpm test` 别名） | `vitest run` |
 | `pnpm test:checks` | 运行 `tests/checks/*.test.ts` 门禁自测与变异断言 | `vitest.checks.config.ts` |
 | `pnpm test:coverage` | 运行 Vitest 并产出 V8 覆盖率报告 | `vitest run --coverage` |
-| `pnpm test:e2e` | 运行 keyless `*.e2e.mjs` 端到端车道 | `checks/lanes/keyless-lane.mjs` |
-| `pnpm test:entry` | 运行 keyless `*.entry.mjs` 真实入口车道 | `checks/lanes/keyless-lane.mjs` |
-| `pnpm smoke:fast` | 运行 pre-push 快速无头车道（4 项核心烟测） | `checks/lanes/fast-lane.mjs` |
-| `pnpm smoke:surface` | 按改动面一键运行真入口车道（`client-load`/`preset`/`replay`；支持 `--all`/`--paths`） | `checks/pre-push-surfaces.mjs` |
-| `pnpm smoke:all` | 运行全量 keyless 周检车道 | `checks/lanes/keyless-lane.mjs` |
-| `pnpm coverage:ratchet` | 执行覆盖率棘轮检查（只升不降 + 新文件下限） | `checks/audit/coverage-ratchet.mjs` |
+| `pnpm test:e2e` | 运行 keyless `*.e2e.mjs` 端到端车道 | `checks/lanes/keyless-lane.ts` |
+| `pnpm test:entry` | 运行 keyless `*.entry.mjs` 真实入口车道 | `checks/lanes/keyless-lane.ts` |
+| `pnpm smoke:fast` | 运行 pre-push 快速无头车道（4 项核心烟测） | `checks/lanes/fast-lane.ts` |
+| `pnpm smoke:surface` | 按改动面一键运行真入口车道（`client-load`/`preset`/`replay`；支持 `--all`/`--paths`） | `checks/pre-push-surfaces.ts` |
+| `pnpm smoke:all` | 运行全量 keyless 周检车道 | `checks/lanes/keyless-lane.ts` |
+| `pnpm coverage:ratchet` | 执行覆盖率棘轮检查（只升不降 + 新文件下限） | `checks/audit/coverage-ratchet.ts` |
 | `pnpm typecheck` | 检查 `packages/company-pack` 双面、四套 `tsconfig.test-*.json` 与 `tsconfig.scripts.json` | `tsc -b` / `tsc -p` |
-| `pnpm lint` | 运行 oxlint 与 `company-static-audit --strict` | `checks/audit/oxlint-check.mjs` |
-| `pnpm lint:fix` | 运行 oxlint `--fix` 自动修复风格规则 | `checks/audit/oxlint-check.mjs` |
+| `pnpm lint` | 运行 oxlint 与 `company-static-audit --strict` | `checks/audit/oxlint-check.ts` |
+| `pnpm lint:fix` | 运行 oxlint `--fix` 自动修复风格规则 | `checks/audit/oxlint-check.ts` |
 | `pnpm lint:staged` | 对暂存 TS/TSX 跑快速无类型感知 oxlint（`.oxlintrc.staged.json`） | `oxlint` |
 | `pnpm dup` | 运行 jscpd 重复代码扫描（0 克隆门禁） | `.jscpd.json` |
 

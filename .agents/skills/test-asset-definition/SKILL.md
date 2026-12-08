@@ -21,7 +21,7 @@ description: Use when adding, refactoring, or harvesting test assets (unit/slot/
    - 新包入口 / 改 `inject` → 阶 1（本仓入口 = [pack-exports.spec](../../../tests/repo/pack/pack-exports.spec.ts)）；
    - 新 registry 贡献（`ctx.on` / `ctx.tools` / `ctx.effect` / slot 注册）→ 阶 3 两半（贡献消失 + 邻居 built-in 仍在）；
    - 新 host config 键 → 阶 4 level 1 真 Loader boot + **两脸**（样板 = [host-loader-composition.spec](../../../tests/host/index/host-loader-composition.spec.ts)）；
-   - 改 preset / bundle 组合行 → 阶 4 **level 2**（真 profile 子进程：[preset.entry](../../../checks/lanes/preset.entry.mjs) / [replay.e2e](../../../checks/lanes/replay.e2e.mjs)），进程内 boot 只到包入口；
+   - 改 preset / bundle 组合行 → 阶 4 **level 2**（真 profile 子进程：[preset.entry](../../../checks/lanes/preset.entry.ts) / [replay.e2e](../../../checks/lanes/replay.e2e.ts)），进程内 boot 只到包入口；
    - 模型可见面变（persona / skill / prompt 注入 / 工具 schema / 描述）→ 阶 5：[snapshots/replay](../../../snapshots/replay/) 场景同 diff 刷新或新增并目检 diff（`workspace.expected/` 独立编写，refresh 不改写）。
    对表里标「缺 / 部分」的阶 = 已登记缺口；补齐时同 diff 把状态翻「有」。
 3. **探索脚本用完即删。** 一次性端到端探索放 `runtime/tmp/`（gitignored）当发现雷达；确认真问题后按步骤 1 向下沉淀，**删掉探索脚本，绝不留成常驻 E2E 债**。

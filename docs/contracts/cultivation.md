@@ -39,8 +39,8 @@ truncated）写进记录 frontmatter；客户端只做预览。有背景或 `--w
 | skill 条目（增删改名，含方法层） | 下一轮（pre-step digest 重算 → 替换目录注入）；2026-10-13 实测 watcher 连**运行中会话**的 catalog 都会刷新（探针 NOTE 行） | vendor skill digest；培养决定 = [twin-cultivation](../../notes/archived/feature/2026-09-24-twin-cultivation.md) |
 | 方法层撤回（`revoke` 删目录） | 删除后新会话不再加载；已加载进历史的正文不回改（append-only） | 2026-10-13 机制探针 |
 
-**培养验收**：完整完成定义 = [preset-change-definition skill](../../.agents/skills/preset-change-definition/SKILL.md)（次序/最小证据/场景义务的唯一家；`pnpm test`/`preset-smoke`/场景义务都在那里）。本段只补“培养内容”特有的一条：最小证据按 skill + [tests/README](../../tests/README.md) 的改动面选择，行为质量抽检走 Eval 车道与 [probe-smoke](../../checks/lanes/probe.entry.mjs) 连通档（~6s）。方法层机制改动另跑
-`tests/host/cultivation/` 与 `checks/lanes/ui-scene.entry.mjs`（keyless 真 boot；
+**培养验收**：完整完成定义 = [preset-change-definition skill](../../.agents/skills/preset-change-definition/SKILL.md)（次序/最小证据/场景义务的唯一家；`pnpm test`/`preset-smoke`/场景义务都在那里）。本段只补“培养内容”特有的一条：最小证据按 skill + [tests/README](../../tests/README.md) 的改动面选择，行为质量抽检走 Eval 车道与 [probe-smoke](../../checks/lanes/probe.entry.ts) 连通档（~6s）。方法层机制改动另跑
+`tests/host/cultivation/` 与 `checks/lanes/ui-scene.entry.ts`（keyless 真 boot；
 判写隔离前先钉 `DSH_PERMISSION_MODE=workspace-write`——本机 Seatbelt 禁用时 env.sh 的
 danger-full-access 处方会让围栏缺席，这是机器条件不是机制缺口）。
 

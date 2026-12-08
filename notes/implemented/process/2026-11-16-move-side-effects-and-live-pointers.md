@@ -57,10 +57,10 @@ Status: implemented
 | 层 | 失败类 | 负控（见过红） |
 |---|---|---|
 | keyless unit（4 份新 spec + 扩展的 asset-lanes = 通过；lane-match 通过；backlog-liveness 通过） | 配置组合 / 导出形态 / 文档指针 | 阈值键留旧路径 → 5 `MISSING`；replay 留旧字面量 → `MODULE_NOT_FOUND` + spec 红；`src/**` 5 条 + notes 2 条 + audit 1 条旧指针 → 红；两份文档分数 → 2 条红；删 `src/lib` 规则 → `unseen` 非空 + spec 红 |
-| 真入口 `node checks/lanes/replay.e2e.mjs` | 导出形态 | 修前 `1 FAILURE(S)`（`Cannot find module …/lib/types/lib/presence.js`）；修后 `全绿`（11s，归一化日志零 diff） |
+| 真入口 `tsx checks/lanes/replay.e2e.ts` | 导出形态 | 修前 `1 FAILURE(S)`（`Cannot find module …/lib/types/lib/presence.js`）；修后 `全绿`（11s，归一化日志零 diff） |
 | pre-push dry-run `--paths` | 配置组合 | `src/lib/presence/presence.ts` → 修前「未触发」、修后 `→ replay`；`tools/dev/company.mjs` → 「无额外 lane；证据 = 无条件 test:checks + coverage-ratchet + verify」 |
 | 全量 `pnpm test` | — | 全量通过；`pnpm verify` 全绿；`pnpm typecheck` exit 0；`pnpm lint` / `pnpm dup` / `pnpm smoke:fast` / `pnpm test:checks` 全绿 |
-| `pnpm coverage:ratchet` | — | PASS（197 文件）；`tools/lib/core/asset-lanes.ts` 覆盖率提升、`checks/lib/backlog-liveness.mjs` 覆盖率提升 均高于基线（后者顺带补了 2026-11-15 新增分支的负例） |
+| `pnpm coverage:ratchet` | — | PASS（197 文件）；`tools/lib/core/asset-lanes.ts` 覆盖率提升、`checks/lib/backlog-liveness.ts` 覆盖率提升 均高于基线（后者顺带补了 2026-11-15 新增分支的负例） |
 
 ## 未覆盖轴
 

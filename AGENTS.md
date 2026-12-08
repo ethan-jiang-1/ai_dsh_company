@@ -46,7 +46,7 @@ pnpm release --check                   # 发布就绪（dist 与源码指纹）
 source tools/dev/env.sh && pnpm orient # 运行态全景（keyless；凭据住 <home>/.credentials.yaml）
 pnpm diagnose --session <slug>/<id>    # 会话失败摘要
 pnpm notes:for <path>                  # 按路径查活跃主 owner 与 rejected 护栏（考古加 --archived）
-source tools/dev/env.sh && node checks/lanes/preset.entry.mjs  # preset 真挂载检查
+source tools/dev/env.sh && tsx checks/lanes/preset.entry.ts  # preset 真挂载检查
 ```
 
 - 全部脚本 = [命令参考](docs/reference/commands.md)；触发/成本/状态 = [checks/README.md](checks/README.md)；观察窗排障 = [run-ops](docs/guides/run-ops.md)；**push 走 `ssh.github.com:443`**。

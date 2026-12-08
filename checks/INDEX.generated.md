@@ -5,29 +5,28 @@
 
 ## 冒烟 / 真实入口（checks/lanes/，22 = 20 assets + 2 runners）
 
-[attention-e2e.entry](lanes/attention-e2e.entry.mjs) · [behavior-eval.entry](lanes/behavior-eval.entry.mjs)
-[channel-matrix.entry](lanes/channel-matrix.entry.mjs) · [client-load.entry](lanes/client-load.entry.mjs)
-[company-entry.entry](lanes/company-entry.entry.mjs)
-[company-root-process.e2e](lanes/company-root-process.e2e.mjs)
-[delegation.entry](lanes/delegation.entry.mjs) · [entry-probe.entry](lanes/entry-probe.entry.mjs)
-[fast-lane](lanes/fast-lane.mjs) · [generative.e2e](lanes/generative.e2e.mjs)
-[human-loop-e2e.entry](lanes/human-loop-e2e.entry.mjs)
-[install-lifecycle.entry](lanes/install-lifecycle.entry.mjs)
-[isolation-matrix.entry](lanes/isolation-matrix.entry.mjs) · [keyless-lane](lanes/keyless-lane.mjs)
-[present-catalog.e2e](lanes/present-catalog.e2e.mjs) · [preset.entry](lanes/preset.entry.mjs)
-[probe.entry](lanes/probe.entry.mjs) · [release.entry](lanes/release.entry.mjs)
-[replay.e2e](lanes/replay.e2e.mjs) · [snapshot-motion.e2e](lanes/snapshot-motion.e2e.mjs)
-[ui-scene.entry](lanes/ui-scene.entry.mjs) · [workflow-contract.e2e](lanes/workflow-contract.e2e.mjs)
+[attention-e2e.entry](lanes/attention-e2e.entry.ts) · [behavior-eval.entry](lanes/behavior-eval.entry.ts)
+[channel-matrix.entry](lanes/channel-matrix.entry.ts) · [client-load.entry](lanes/client-load.entry.ts)
+[company-entry.entry](lanes/company-entry.entry.ts)
+[company-root-process.e2e](lanes/company-root-process.e2e.ts) · [delegation.entry](lanes/delegation.entry.ts)
+[entry-probe.entry](lanes/entry-probe.entry.ts) · [fast-lane](lanes/fast-lane.ts)
+[generative.e2e](lanes/generative.e2e.ts) · [human-loop-e2e.entry](lanes/human-loop-e2e.entry.ts)
+[install-lifecycle.entry](lanes/install-lifecycle.entry.ts)
+[isolation-matrix.entry](lanes/isolation-matrix.entry.ts) · [keyless-lane](lanes/keyless-lane.ts)
+[present-catalog.e2e](lanes/present-catalog.e2e.ts) · [preset.entry](lanes/preset.entry.ts)
+[probe.entry](lanes/probe.entry.ts) · [release.entry](lanes/release.entry.ts)
+[replay.e2e](lanes/replay.e2e.ts) · [snapshot-motion.e2e](lanes/snapshot-motion.e2e.ts)
+[ui-scene.entry](lanes/ui-scene.entry.ts) · [workflow-contract.e2e](lanes/workflow-contract.e2e.ts)
 
 ## 盘面审计（checks/audit/，12）
 
-[authorship-audit](audit/authorship-audit.mjs) · [company-static-audit](audit/company-static-audit.mjs)
-[coverage-ratchet](audit/coverage-ratchet.mjs) · [deliverables-check](audit/deliverables-check.mjs)
-[escape-rate-audit](audit/escape-rate-audit.mjs) · [journal-audit](audit/journal-audit.mjs)
-[oxlint-check](audit/oxlint-check.mjs) · [quality-loop-audit](audit/quality-loop-audit.mjs)
-[refactor-drift-audit](audit/refactor-drift-audit.mjs)
-[surface-matrix-audit](audit/surface-matrix-audit.mjs) · [tool-usage-audit](audit/tool-usage-audit.mjs)
-[verifier-calibration-audit](audit/verifier-calibration-audit.mjs)
+[authorship-audit](audit/authorship-audit.ts) · [company-static-audit](audit/company-static-audit.ts)
+[coverage-ratchet](audit/coverage-ratchet.ts) · [deliverables-check](audit/deliverables-check.ts)
+[escape-rate-audit](audit/escape-rate-audit.ts) · [journal-audit](audit/journal-audit.ts)
+[oxlint-check](audit/oxlint-check.ts) · [quality-loop-audit](audit/quality-loop-audit.ts)
+[refactor-drift-audit](audit/refactor-drift-audit.ts) · [surface-matrix-audit](audit/surface-matrix-audit.ts)
+[tool-usage-audit](audit/tool-usage-audit.ts)
+[verifier-calibration-audit](audit/verifier-calibration-audit.ts)
 
 ## 窄机制与视觉探针（probes/，6 = 6 probes）
 
@@ -70,4 +69,4 @@
 
 ## 结构门禁（checks/gates/，72 个模块）
 
-清单唯一源 = 目录本身；装配 = [run-gates](run-gates.mjs)，接线一致性由 `gate-wiring` 门禁强制。
+清单唯一源 = 目录本身；装配 = [run-gates](run-gates.ts)，接线一致性由 `gate-wiring` 门禁强制。

@@ -2,7 +2,7 @@
 
 Status: implemented
 
-> Owns: `checks/gates/method-contract.mjs`
+> Owns: `checks/gates/method-contract.ts`
 > Pin: `method-contract`
 > Supersedes: 无
 
@@ -67,7 +67,7 @@ Status: implemented
 
 - 新文件/种子：`content/company/rates.md`、`content/state/roster.md`；`seed.json` 增两条；
   `kb-setup/guide.md` 增两行；`content/manifest.json` 登记（rates t2 / roster legacy）。
-- 新门禁 `checks/gates/method-contract.mjs`；`pnpm verify` 多一道。
+- 新门禁 `checks/gates/method-contract.ts`；`pnpm verify` 多一道。
 - 三个经营角色的 10 个 skill 全部带契约；VP-Sales 新增 `pricing` skill（目录自动发现，无需改 yml）。
 - `docs/contracts/presets.md` 补“方法契约惯例”，角色 KB 的政策数字改成指针。
 - CFO/COO/VP-Sales charter 改成指针 + 类型条件；CFO 的“服务类附赠 / 服务信用”整块搬进
@@ -95,7 +95,7 @@ Status: implemented
 - `pnpm test`：**全量通过**（`tests/presets` 46 项，含新契约钉；bootstrap /
   kb-seeds / product-types 全绿）。
 - `pnpm typecheck`：绿。
-- `source tools/dev/env.sh && node checks/lanes/preset.entry.mjs`：
+- `source tools/dev/env.sh && tsx checks/lanes/preset.entry.ts`：
   `preset-smoke: 全绿（6 个角色 + 5 个非角色 preset 全部可挂载）`（含新 `pricing` skill）。
 - E6 复跑：`business-software` 列不再是全 0——命中都在明确“不适用 / fail-closed”的句子里
   （project-economics / ops-feasibility / pricing / sales-workflow）。

@@ -21,7 +21,7 @@ DSH `0.2.2` 对浏览器客户端带来四项实质性变更：
    - 在 `packages/company-pack/src/lib/presence/presence.ts` 新增 `synthesizeTeamViewFromCatalog`，当 `agentTeam.members` 缺席时从 Lead 的 `subagentCatalog` v3 与 `sessions.byId` 合成 Lead + 子代理在场名册（保留历史 `agentTeam.members` 快照兼容）；`board.ts` 与 `teamWithEventTasks` 同步读取 `ownerName`/`ownerId` 并防泄漏自动生成的 `agent-1`；
    - `use-company-data.ts` 保持 `@deepseek-ai/dsh-agent-team/client` 仅 `import type`（零新增 runtime value 导入，守住 `tsdown` 浏览器模块表边界），从 `sessions` store 结构化读取 `subagentCatalog` 与 `byId`；
    - `delegation-tree.ts`、`live-matter-desk.tsx`、`cultivation-context-data.ts`、`contextual-actions.tsx` 统一以子会话真实 `agentPreset` 与 `subagentCatalog` v3 `name` 为权威身份源（自动 `agent-N` 不外泄，保留历史 `agentTeam.members` 降级）。
-2. **`TeamToolCard` 优先读 `args.agent` 并兼容历史日志**：`send_message` / `interrupt_agent` 优先读 `args.agent`，回退 `args.target`/`args.name`；`checks/lanes/ui-scene.entry.mjs` 补齐 `args.agent` 种子覆盖。
+2. **`TeamToolCard` 优先读 `args.agent` 并兼容历史日志**：`send_message` / `interrupt_agent` 优先读 `args.agent`，回退 `args.target`/`args.name`；`checks/lanes/ui-scene.entry.ts` 补齐 `args.agent` 种子覆盖。
 3. **Layer 0 精准瘦身（D2-UI · D3）**：
    - `packages/company-pack/cordis.patch.yml` 显式禁用 `ui-agent-team`（零下游 `inject` 依赖，Host `agent-team` 服务与 `agentTeam` 投影不受影响）；
    - `packages/company-pack/src/client/ux/surface-purification.ts` 撤除已空转的 #3/#4 两条死遮蔽，仅保留真实生效的 #1（`settings.action/open-document`）与 #2（`settings.general.item/developer-tools`），继续保留 `ui-open-in-app` 服务右栏交付物预览并严守零 CSS 遮蔽红线。
@@ -41,4 +41,4 @@ DSH `0.2.2` 对浏览器客户端带来四项实质性变更：
 
 - 合成名册与数据面生命周期：`tests/client/contract/company-data-lifecycle.spec.ts`、`tests/lib/delegation/delegation-tree.spec.ts`、`tests/client/cultivation/cultivation-context-data.spec.ts`、`tests/client/ux/contextual-actions.spec.ts`。
 - 工具卡与 Layer 0 净身：`tests/client/ui/team-tool-card.spec.ts`、`tests/client/ux/surface-purification.spec.ts`、`tests/ui/ui-surface.spec.ts`、`tests/client/company-client-composition.spec.ts`、`tests/client/company-client-lifecycle-and-surface.spec.ts`。
-- 真实浏览器加载与双语双主题布局：`checks/lanes/client-load.entry.mjs`、`checks/lanes/ui-scene.entry.mjs`。
+- 真实浏览器加载与双语双主题布局：`checks/lanes/client-load.entry.ts`、`checks/lanes/ui-scene.entry.ts`。

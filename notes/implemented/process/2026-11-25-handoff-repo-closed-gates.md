@@ -11,13 +11,13 @@ Status: implemented
 
 ## 决定
 
-1. **链接判据改为 repo-closed**（`tools/lib/core/markdown-links.ts` + `checks/gates/md-links.mjs`）。
+1. **链接判据改为 repo-closed**（`tools/lib/core/markdown-links.ts` + `checks/gates/md-links.ts`）。
    以前 `existsSync` 放行两类目标，导致门禁的绿依赖作者磁盘：①相对链接逃出仓库根
    （`../../../../../deepseek-harness/…`，只在作者机器上与相邻研究树重合）；②目标存在但被 git 忽略
    （`packages/company-pack/lib/**` 构建产物——本机有、干净 clone 无）。新增 `outside` / `ignored` 两个
-   reason；git 忽略查询住 judge 层（`checks/gates/md-links.mjs`），`tools/lib` 只收注入的 `isIgnored`——
+   reason；git 忽略查询住 judge 层（`checks/gates/md-links.ts`），`tools/lib` 只收注入的 `isIgnored`——
    `tests/repo/structure/layering.spec.ts` 不许 `node:child_process` 进 tools/lib（实测第一次实现就被它拦下）。
-   同轮 `checks/gates/bare-path.mjs` 对 `packages/company-pack/lib/**` **存在也判红**（构建产物不是活指针），
+   同轮 `checks/gates/bare-path.ts` 对 `packages/company-pack/lib/**` **存在也判红**（构建产物不是活指针），
    `BUILD_OUTPUT_PREFIXES` 是唯一判据。修掉 4 个归档/Note 文件的 18 条仓库外链接、2 条 `lib/client.js`
    链接与 1 条 Note 里的构建指纹路径。证据面口径（runtime/company-workspace/snapshots 的目录本身与树下
    文件同判）唯一家 = `markdown-links.mjs` 导出的 `isEvidencePath`；`link-debt` 直接消费它，不再抄一份前缀表
@@ -26,7 +26,7 @@ Status: implemented
 2. **计数/深度字面量去重**。9 处 preset 计数（`AGENTS.md`×2 / architecture / presets / repo-handoff /
    bootstrap×2 / project-map×2 / profile）改成「清单 = `presets/` 目录」；`docs/contracts/delegation.md`
    的 maxDepth 表格与散文改成「值见 `presets/<role>/agent.cordis.yml`」（本章不再复制数字）。
-   `checks/gates/nav-count-claims.mjs` 增 `PRESET_COUNT_PHRASE` 分支，负例进 `tests/checks/gates-negative.test.ts`。
+   `checks/gates/nav-count-claims.ts` 增 `PRESET_COUNT_PHRASE` 分支，负例进 `tests/checks/gates-negative.test.ts`。
 
 3. **preset 挂载健康面**（`packages/company-pack/src/host/startup/preset-health.ts`）。preset 行的 config
    校验发生在会话创建时，UI 会把失败吞成“点了没反应”。现在启动时软 inject `agentPresets`，把 broken 行
@@ -59,7 +59,7 @@ Status: implemented
 | 静态门（裸路径） | 12 | 在构建输出目录真造一个探针文件（存在）+ `docs/README.md` 加一行 → `FAIL bare-path docs/README.md:46 → … 是构建产物（gitignored：本机有、干净 clone 无…）`；还原 → `OK` |
 | 静态门（计数） | 12 | `node tests/checks/gates-negative.test.ts` → `PASS nav-count-claims：preset 计数（6 个 preset）→ 红`（`preset 计数声明「六公司角色」`）；真盘改完 → `OK nav-count-claims` |
 | 全量 | 3 导出/入口 + 12 | `npm_config_verify_deps_before_run=false pnpm verify` → `verify: 全绿；2 门无对象`（全绿）；`validateMarkdownLinks(process.cwd()).violations` = `0`（8150 链接 / 951 文件） |
-| 真挂载 | 10 配置/组合 | `source tools/dev/env.sh && node checks/lanes/preset.entry.mjs` → `preset-smoke: 全绿（6 个角色 + 5 个非角色 preset 全部可挂载）`，25s；含 11 次 `session/create`、session-search 隔离组、skills 隔离 |
+| 真挂载 | 10 配置/组合 | `source tools/dev/env.sh && tsx checks/lanes/preset.entry.ts` → `preset-smoke: 全绿（6 个角色 + 5 个非角色 preset 全部可挂载）`，25s；含 11 次 `session/create`、session-search 隔离组、skills 隔离 |
 | CI（真干净 checkout） | 失败类 #3·#12 | run `<sha>` **红**：`link-debt: archived 5 > 基线 4`（`company-workspace` 目录本身没被当证据面；两处前缀表分叉）→ 同源后 run `<sha>` 绿（`Run pnpm verify` 通过）；doc-sync 复跑 `<sha>`、最终树 `<sha>` 三连绿 |
 | 干净 clone（CI fresh-clone） | 失败类 #4·#7 | run `<sha>`（HEAD `<sha>`）四 job 全绿：`install-verify` ubuntu+macos（干净 checkout → install → bundle:init → verify）、`setup-macos`（全量 `pnpm setup` 构建 + verify + test + keyless lane + coverage）、`install-channel`（真实 npm 发布版 DSH 通道） |
 | 干净路径 | 12 | `/tmp/dsh-diag`（rsync 副本、`git add -A` 后；父目录无 `../deepseek-harness`）`pnpm verify` → `全绿`；修复前同一路径 `26 FAILURE(S)`（25 link + 1 link-debt） |
@@ -69,6 +69,6 @@ Status: implemented
 ## 未覆盖轴
 
 - [covered] tools/lib 不得出现运行时调用（`node:child_process` 等）→ `tests/repo/structure/layering.spec.ts`
-- [covered] preset 真挂载失败会红（R1 反证：去掉必填 config 即红） → `checks/lanes/preset.entry.mjs`
+- [covered] preset 真挂载失败会红（R1 反证：去掉必填 config 即红） → `checks/lanes/preset.entry.ts`
 - [covered] 干净 clone 全量 `pnpm setup` = fresh-clone CI 的 `setup-macos` job（见上表 run `45527467681`）→ `.github/workflows/fresh-clone.yml`
 - [policy] CI verify 转绿需 push 后观察（run 列表 = 外部状态，仓内不可断言）→ `.github/workflows/ci.yml`

@@ -2,7 +2,7 @@
 
 Status: implemented
 
-> Owns: `checks/lib/coverage-baseline.mjs#checkIncrementalCoverage`
+> Owns: `checks/lib/coverage-baseline.ts#checkIncrementalCoverage`
 > Pin: `tests/tools/coverage-baseline.spec.ts`
 > Supersedes: 部分 notes/implemented/process/2026-11-27-prepush-fast-path-and-test-budget.md
 
@@ -15,8 +15,8 @@ Status: implemented
 ## 决定
 
 1. **改动/新增源码的增量覆盖底线前移到 `pre-push` 单次 Vitest 热路径**：
-   - 在 [coverage-baseline.mjs](../../../checks/lib/coverage-baseline.mjs) 新增 `isInstrumentedSource()`（对齐 `vitest.config.ts` 插桩路径集合并排除 `.d.ts`）与 `checkIncrementalCoverage()`，直接复用 `NEW_FILE_FLOOR` 与 `coverage-baseline.json`（含 `exemptions`）单一真相源；
-   - [pre-push-surfaces.mjs](../../../checks/pre-push-surfaces.mjs) 在 `--exec-plan` 的单次 Vitest 调用中仅对本次出站 diff 触碰且未豁免的插桩源码附带 `--coverage.include=<file>`，既零额外冷启，又拦截零覆盖新模块与覆盖率回退；若基线文件缺失则 fail-closed 拦下。
+   - 在 [coverage-baseline.mjs](../../../checks/lib/coverage-baseline.ts) 新增 `isInstrumentedSource()`（对齐 `vitest.config.ts` 插桩路径集合并排除 `.d.ts`）与 `checkIncrementalCoverage()`，直接复用 `NEW_FILE_FLOOR` 与 `coverage-baseline.json`（含 `exemptions`）单一真相源；
+   - [pre-push-surfaces.mjs](../../../checks/pre-push-surfaces.ts) 在 `--exec-plan` 的单次 Vitest 调用中仅对本次出站 diff 触碰且未豁免的插桩源码附带 `--coverage.include=<file>`，既零额外冷启，又拦截零覆盖新模块与覆盖率回退；若基线文件缺失则 fail-closed 拦下。
 2. **劳动纪律与防假绿四条规则写进现行开发与收尾文档**：
    - [dev-loop.md](../../../docs/guides/dev-loop.md)、[testing.md](../../../docs/testing.md) 与 [close-out-definition](../../../.agents/skills/close-out-definition/SKILL.md) 固化：① 动手前真实契约核对 + 删改旧名全仓 `git grep`；② 零计数/反向断言必须带非空全集前置（fail-closed）且安全/围栏 spec 保留至少一条零 `overrides` 生产默认路径用例；③ 提审前 60 秒五项硬自查与先盲审后 `git mv` 归档；④ 非 docs-only 改动收口前实跑受影响面 `smoke:surface` 与改动面增量覆盖。
 

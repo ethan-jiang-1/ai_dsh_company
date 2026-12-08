@@ -3,7 +3,7 @@
 Status: implemented
 
 > Owns: `docs/contracts/client-ui.md`
-> Pin: `checks/lanes/client-load.entry.mjs`
+> Pin: `checks/lanes/client-load.entry.ts`
 > Supersedes: 无
 
 > （2026-11-10 由原 design/ui-demo 稿转为 Note；现行 UI 语义以 `contracts/profile.md` 与 `packages/company-pack/src/README.md` 为准）

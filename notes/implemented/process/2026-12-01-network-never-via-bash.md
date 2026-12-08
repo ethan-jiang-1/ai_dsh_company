@@ -50,6 +50,6 @@ Status: implemented
 
 - 内容面（Pin）：`pnpm test tests/presets` 的 `network-channel.spec.ts`（断言清单与红配方见 spec 头注）；红样 = 把旧文案放回真树后的 `AssertionError … to deeply equal []`，报出命中的文件与原文片段。
 - 注入面：`pnpm verify` 的 `replay-fixture-freshness`——手册一改它就报「注入手册第 N 行与现行不一致」（逐场景点名），刷新录制后绿；`replay-smoke` 的 full 档零 diff 是最终判据。
-- 挂载面：`node checks/lanes/preset.entry.mjs`，红样 = `preset-smoke: … FAIL`（任一 preset 行或 skills 组合坏掉）；它只证明挂得上，不证明模型换路。
+- 挂载面：`tsx checks/lanes/preset.entry.ts`，红样 = `preset-smoke: … FAIL`（任一 preset 行或 skills 组合坏掉）；它只证明挂得上，不证明模型换路。
 - 结构面：`pnpm verify` 的 `content-contract` / `doc-taxonomy` 在 skill 文件缺 frontmatter 或被误链时红。
 - 行为面：没有 keyless 判据（Pin 只到内容面）——可观察的失败是会话日志里再次出现 bash 网络审批，只能人工复核。

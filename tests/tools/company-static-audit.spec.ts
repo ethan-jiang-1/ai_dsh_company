@@ -1,9 +1,9 @@
 /**
- * Domain static audit tests (`checks/lib/company-static-audit.mjs`):
+ * Domain static audit tests (`checks/lib/company-static-audit.ts`):
  * proves R1 (TypeChecker boundary consumption), R2 (CJK/punct AST guard + lib ratchet),
  * R3 (`undefined/null as never` ban + baseline metrics), R4 (read-only hygiene counts),
  * and R5 (Cordis lifecycle guards) on real tsconfig loading + injected negative controls.
- * Full-repo 178-file scan is enforced by `pnpm lint` (`checks/audit/company-static-audit.mjs --strict`)
+ * Full-repo 178-file scan is enforced by `pnpm lint` (`checks/audit/company-static-audit.ts --strict`)
  * and `pre-push`, keeping this Vitest spec sub-second.
  */
 import {
@@ -27,7 +27,7 @@ import {
   loadTsProgram,
   runStaticAudit,
   scanUnknownCasts,
-} from '../../checks/lib/company-static-audit.mjs'
+} from '../../checks/lib/company-static-audit.ts'
 import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.ts'
 
 const V_TYPES = resolve(ROOT, 'packages/company-pack/src/client/virtual-types.ts')
@@ -1042,7 +1042,9 @@ describe('company-static-audit · R3 no-unknown-casts / R6a entry exports / R6b 
         'export class UndocClass {',
         '  constructor() {}',
         '  undocMethod() { return 1 }',
+        '  ["computedMethod"]() { return 1 }',
         '  undocProp = 1',
+        '  ["computedProp"] = 1',
         '}',
         'export const undocVal = 1',
         '/** @deprecated only tag */',
@@ -1169,5 +1171,20 @@ describe('company-static-audit · R3 no-unknown-casts / R6a entry exports / R6b 
       }
     `, { r4Caps: {} })
     expect(res.violations.some(v => v.rule === 'R1:must-use-boundary' && v.message.includes('capped'))).toBe(true)
+  })
+
+  it('R5:scoped-inject-escape skips non-callback, parameterless, and shadowed inject calls', () => {
+    const res = runVirtual('packages/company-pack/src/host/inject-guard-edges.ts', `
+      declare const ctx: {
+        inject: (deps: string[], cb?: (c: { effect: (f: () => void) => void }) => void) => void
+        effect: (f: () => void) => void
+      }
+      export function apply() {
+        ctx.inject(['tools'])
+        ctx.inject(['tools'], () => {})
+        ctx.inject(['tools'], (ctx) => { ctx.effect(() => {}) })
+      }
+    `, { r4Caps: {} })
+    expect(res.violations.filter(v => v.rule === 'R5:scoped-inject-escape')).toEqual([])
   })
 })

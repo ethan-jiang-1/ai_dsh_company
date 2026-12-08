@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildGolden, compareGolden, firstTextDiff, goldenProblems, normalizeText } from '../../checks/lib/ui-expected.mjs'
+import { buildGolden, compareGolden, firstTextDiff, goldenProblems, normalizeText } from '../../checks/lib/ui-expected.ts'
 
 // 六维提分 D5：UI 金样纯逻辑（门禁与 ui-scene-smoke 共用；真页面车道另验）。
 describe('UI 金样：归一化、构造与比较', () => {
@@ -27,6 +27,7 @@ describe('UI 金样：归一化、构造与比较', () => {
   })
 
   it('金样形状：schema/scene 错、空文本、多余页签都报', () => {
+    expect(goldenProblems(null, ['待办'])).toEqual(['金样不是对象'])
     const problems = goldenProblems({ schema: 2, scene: 'x', catalog: [], tabs: { 多出来: 'x' } }, ['待办'])
     expect(problems.join('\n')).toContain('schema 应为 1')
     expect(problems.join('\n')).toContain('scene 应为 company-shell')

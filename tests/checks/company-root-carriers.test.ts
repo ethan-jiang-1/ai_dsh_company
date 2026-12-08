@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import assert from 'node:assert/strict'
 import { test } from 'vitest'
-import { run } from '../../checks/gates/company-root-carriers.mjs'
+import { run } from '../../checks/gates/company-root-carriers.ts'
 
 const MODULE = 'packages/company-pack/src/host/writer.ts'
 

@@ -48,12 +48,12 @@ const SOURCE_SUFFIXES = ['.ts', '.tsx']
 const FACES = [
   { dir: 'packages/company-pack/src', suffixes: SOURCE_SUFFIXES },
   { dir: 'notes/implemented', suffixes: ['.md'] },
-  { dir: 'checks/audit', suffixes: ['.mjs'] },
+  { dir: 'checks/audit', suffixes: ['.ts'] },
   { dir: 'packages/company-pack/presets', suffixes: ['.md', '.yml', '.yaml'] },
   { dir: '.agents/skills', suffixes: ['.md'] },
   // 2026-11-17 BUG-205：归属波次后的四个 lib/support 新家。
   { dir: 'tools/lib', suffixes: ['.ts'] },
-  { dir: 'checks/lib', suffixes: ['.mjs'] },
+  { dir: 'checks/lib', suffixes: ['.ts'] },
   { dir: 'probes/lib', suffixes: ['.mjs'] },
   { dir: 'tests/support', suffixes: ['.mjs', '.ts'] },
 ]
@@ -114,7 +114,7 @@ describe('live 指针：tests/*.spec.ts 字面量必须现行', () => {
   })
 
   it('审计脚本注释（checks/audit/**）里的 spec 路径（BUG-190）', () => {
-    expect(stalePointers('checks/audit', ['.mjs']), '审计脚本注释里的测试路径要能直接跑（2026-11-15 candidate-scan 实例）').toEqual([])
+    expect(stalePointers('checks/audit', ['.ts']), '审计脚本注释里的测试路径要能直接跑（2026-11-15 candidate-scan 实例）').toEqual([])
   })
 
   it('源码面扫到可擦除 TS 源码（markdown-shape-core.ts 已收口，BUG-194）', () => {

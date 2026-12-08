@@ -10,7 +10,7 @@
  * 文档只链接本文件。手抄第二份清单必漂。
  *
  * 字段：
- * - name          冒烟文件名去掉 `.<suffix>.mjs`（对应 `checks/lanes/<name>.<suffix>.mjs`）或探针名
+ * - name          冒烟文件名去掉 `.<suffix>.ts`（对应 `checks/lanes/<name>.<suffix>.ts`）或探针名
  * - kind          classic（纯 node）| browser（playwright）| model（要 DEEPSEEK_API_KEY）| tool（非自跑检查）| probe
  * - lanes         参与的自动 lane：fast | surface | weekly；空数组 = 明确手动
  * - nodeArgs      启动参数（要读 TS 源码/workspace 包时带 --import tsx/esm）
@@ -373,7 +373,7 @@ export const SURFACE_RULES: SurfaceRule[] = [
     // 2026-11-18 BUG-228：源码侧 shipped 面由 shipped-links 门禁在 verify 下检查；真实 tarball 由 release:shape 判。
     globs: ['packages/company-pack/README.shipped.md'],
     coveredBy: ['verify'],
-    why: '源码侧 shipped shape（README.shipped 链接/pnpm、presets/cordis/content dev 限定、patch 目标）由 checks/gates/shipped-links.mjs 在 verify/run-gates 下检查；真实 tarball 由 release:shape 判',
+    why: '源码侧 shipped shape（README.shipped 链接/pnpm、presets/cordis/content dev 限定、patch 目标）由 checks/gates/shipped-links.ts 在 verify/run-gates 下检查；真实 tarball 由 release:shape 判',
   },
   {
     // 退役前缀（2026-11-30 启动配置并入 tools/）：这条 glob 留着只为分类**删除旧路径**的改动面，
@@ -625,7 +625,7 @@ export function planPrePush(paths: readonly string[]): PrePushPlan {
         relatedFiles.add(path)
         if (path.endsWith('.json')) targetedSpecs.add('tests/tools')
       }
-      if (path === 'checks/pre-push-surfaces.mjs' || path.startsWith('checks/lanes/')) {
+      if (path === 'checks/pre-push-surfaces.ts' || path.startsWith('checks/lanes/')) {
         targetedSpecs.add('tests/repo/budget/asset-lanes.spec.ts')
       }
       continue
@@ -737,7 +737,7 @@ export function allAssets(): AssetDefinition[] {
   return [...ASSETS, ...PROBES]
 }
 
-/** 资产后缀 → lane（后缀是证据类型的唯一声明；file = <name>.<suffix>.mjs）。 */
+/** 资产后缀 → lane（后缀是证据类型的唯一声明；file = <name>.<suffix>.ts）。 */
 export const SUFFIX_BY_NAME: Readonly<Record<string, string>> = {
   'attention-e2e': 'entry',
   'channel-matrix': 'entry',

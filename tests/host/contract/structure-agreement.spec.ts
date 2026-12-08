@@ -28,7 +28,7 @@ import { headingSections, parseFrontmatter, sectionBody } from '../../../tools/l
 import { makeDeliverableBundle, makeDocDetailed } from '../../support/doc-grammar'
 
 // 日常 keyless 回归用轻量抽样（覆盖全部语法分支、历史回归 seed=0/1/3 与 9 类故障 × 3 轮）；
-// 全量 1000 文档 / 90 组语料由周跑 checks/lanes/generative.e2e.mjs 显式注入环境变量执行（BUG-406）。
+// 全量 1000 文档 / 90 组语料由周跑 checks/lanes/generative.e2e.ts 显式注入环境变量执行（BUG-406）。
 const CASES = Number(process.env.MARKDOWN_SHAPE_CASES ?? 60)
 const BUNDLE_CASES = Number(process.env.MARKDOWN_BUNDLE_CASES ?? 27)
 const HEADINGS = ['修复证据', '验收', '决定', '其它', '状态事实与载体', '未覆盖轴'] as const

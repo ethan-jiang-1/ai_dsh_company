@@ -48,7 +48,7 @@ Status: implemented
 **新增守卫**：`tests/host/delegation/team-seat-guard.spec.ts` **通过**（worker 拒、ceo 不装、无 preset 不猜、纯理由函数）。
 
 **全量**：`pnpm test` → **全量通过**；`pnpm typecheck` 绿；`pnpm lint` 0 warnings/0 errors；
-`pnpm verify` 全绿；`source tools/dev/env.sh && node checks/lanes/preset.entry.mjs` → **全绿（6 角色 + 5 非角色）**。
+`pnpm verify` 全绿；`source tools/dev/env.sh && tsx checks/lanes/preset.entry.ts` → **全绿（6 角色 + 5 非角色）**。
 
 **未跑/未证**：真模型会话里 support root 仍可能先尝试一次 `spawn_teammate` 再被 guard 拒（执行面成立；
 “模型不尝试”是行为面，单场不证）。`delegation-smoke --delegate` 未重跑（child 组合未改）。

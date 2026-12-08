@@ -36,5 +36,5 @@ Status: implemented
 ## 验证
 
 - `pnpm vitest run tests/host/delegation/company-session-pulse.spec.ts tests/client/wiring/attention.spec.ts tests/client/wiring/attention-source.spec.ts tests/client/ux/session-chrome.spec.ts tests/client/ui/role-badge.spec.ts tests/client/ux/company-hq.spec.ts tests/presets tests/tools/behavior-eval-corpus.spec.ts`
-- `source tools/dev/env.sh && node checks/lanes/preset.entry.mjs && node checks/lanes/replay.e2e.mjs && node checks/lanes/ui-scene.entry.mjs --isolated --audit-layout && node checks/lanes/behavior-eval.entry.mjs --preflight-only`
+- `source tools/dev/env.sh && tsx checks/lanes/preset.entry.ts && tsx checks/lanes/replay.e2e.ts && tsx checks/lanes/ui-scene.entry.ts --isolated --audit-layout && tsx checks/lanes/behavior-eval.entry.ts --preflight-only`
 - `set -o pipefail && pnpm verify && pnpm typecheck && pnpm lint && pnpm dup && pnpm test`

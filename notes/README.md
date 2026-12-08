@@ -73,7 +73,7 @@
 
 ## 五、文件格式
 
-活跃 Note 统一格式，由 `notes-format` 门禁执行（[checks/gates/notes-format.mjs](../checks/gates/notes-format.mjs)，
+活跃 Note 统一格式，由 `notes-format` 门禁执行（[checks/gates/notes-format.ts](../checks/gates/notes-format.ts)，
 `pnpm verify` 的一部分）。
 
 ### 头部

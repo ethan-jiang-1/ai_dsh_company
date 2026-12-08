@@ -40,8 +40,8 @@ pnpm verify && pnpm test && pnpm typecheck
 ```sh
 source tools/dev/env.sh
 pnpm company --no-open                  # dev-only：构建 + npm pack + plugin add file: + exec dsh --profile company
-node checks/lanes/preset.entry.mjs      # preset 真挂载（零 broken + 逐个 session/create）
-node checks/lanes/client-load.entry.mjs # client 真页面加载（需先 pnpm dlx playwright install chromium）
+tsx checks/lanes/preset.entry.ts      # preset 真挂载（零 broken + 逐个 session/create）
+tsx checks/lanes/client-load.entry.ts # client 真页面加载（需先 pnpm dlx playwright install chromium）
 ```
 
 > 改 `presets/**` 后需重启 `pnpm company`（默认 tarball 安装副本）；快速迭代可用 `pnpm company --link`（显式快速通道，不验打包面）。
@@ -104,7 +104,7 @@ node tools/dev/setup.mjs --step pack           # company-pack tsc -b + tsdown + 
   因此 preset 里的 `customSkillDirs` 与 `cordis.patch.yml` 的 `cultivationRoot` 必须按 profile 目录写相对路径
   （如 `node_modules/dsh-company-pack/presets/<role>/skills/` 或 `../../company/methods/`）；写错路径会触发
   ENOENT 导致技能/方法层静默缺席。
-- **preset 行的插件必须在 pack `peerDependencies` 里**（由 `checks/gates/preset-row-deps.mjs` 强守）：
+- **preset 行的插件必须在 pack `peerDependencies` 里**（由 `checks/gates/preset-row-deps.ts` 强守）：
   preset 的 `agent.cordis.yml` 里 `name:` 写的裸插件（如 `@deepseek-ai/dsh-persona`、
   `dsh-skill-filesystem`）会**按安装域解析**——不在 pack `peerDependencies`（profile 安装）或根
   devDeps workspace 链接（源码域）里，行就解析不到 → **preset 被标记 broken → UI 给不出可用角色**
@@ -118,7 +118,7 @@ node tools/dev/setup.mjs --step pack           # company-pack tsc -b + tsdown + 
 - **上线前必跑 preset 冒烟**（两道防线）：
   1. **防线一（快，`pnpm test`）**：已知必填 config 字段必须随工具行给出（如
      `tool-fs-search.sampleOverCapGlobResults`、`tool-todo.allowParallelInProgress`）。
-  2. **防线二（真，`node checks/lanes/preset.entry.mjs`）**：boot 真 company profile（`pnpm company` 默认安装目标）→ `agentPresets/list`
+  2. **防线二（真，`tsx checks/lanes/preset.entry.ts`）**：boot 真 company profile（`pnpm company` 默认安装目标）→ `agentPresets/list`
      断言全部 preset（公司角色 + support）零 broken → **逐个 `session/create` 真挂一次**。
   **只有防线二能抓"preset 挂载失败"**：行 config 校验发生在挂载时，roster 扫描与 `--dump-config`
   都看不到，UI 还会吞掉错误（症状就是"新建会话点了没反应"）。

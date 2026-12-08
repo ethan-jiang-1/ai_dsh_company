@@ -1,5 +1,5 @@
 // 状态：常驻
-// 何时跑：改 `checks/gates/fix-evidence.mjs` 的判据后；`pnpm test:checks`（pre-push 也跑）。keyless，秒级。
+// 何时跑：改 `checks/gates/fix-evidence.ts` 的判据后；`pnpm test:checks`（pre-push 也跑）。keyless，秒级。
 // 跑法：`pnpm exec vitest run --config vitest.checks.config.ts tests/checks/fix-evidence.test.ts`
 //
 // 为什么：真树红证（门禁头注四形状）只证明「今天会红一次」。本文件用临时 git 仓库把四行形状与
@@ -13,7 +13,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import assert from 'node:assert/strict'
 import { test } from 'vitest'
-import { run } from '../../checks/gates/fix-evidence.mjs'
+import { run } from '../../checks/gates/fix-evidence.ts'
 
 const OPENED = '2026-11-14'
 
@@ -379,5 +379,30 @@ test('已迁扩展名的历史脚本：脚本在提交 sha 时存在、HEAD 已�
       evidence: evidence(sha, 'tests/checks/old-check.test.mjs', `- 红：拆守卫 → ${missingCmd} 红`, `- 绿：接回 → ${missingCmd} 绿`),
     })
     assert.match(gate(dir).problems.join(), /node 目标不存在：tests\/demo\/never-existed\.mjs/)
+  } finally { cleanup() }
+})
+
+test('归档卡引迁移后的 .ts 兄弟脚本或使用 tsx 前缀：有对应 .ts 则绿，真正缺失则红', () => {
+  const { dir, commit, cleanup } = repo()
+  try {
+    const sha = commit('checks/lanes/demo-lane.entry.ts', '// migrated entry\n', 'feat: add demo lane ts')
+    const staleMjsCmd = '`node checks/lanes/demo-lane.entry.mjs`'
+    card(dir, {
+      name: 'BUG-932-mjs-to-ts.md',
+      evidence: evidence(sha, 'checks/lanes/demo-lane.entry.ts', `- 红：拆守卫 → ${staleMjsCmd} 红`, `- 绿：接回 → ${staleMjsCmd} 绿`),
+    })
+    const tsxCmd = '`tsx checks/lanes/demo-lane.entry.ts`'
+    card(dir, {
+      name: 'BUG-933-tsx-cmd.md',
+      evidence: evidence(sha, 'checks/lanes/demo-lane.entry.ts', `- 红：拆守卫 → ${tsxCmd} 红`, `- 绿：接回 → ${tsxCmd} 绿`),
+    })
+    assert.deepEqual(gate(dir).problems, [])
+
+    const missingTsxCmd = '`tsx checks/lanes/missing-lane.entry.ts`'
+    card(dir, {
+      name: 'BUG-934-missing-tsx.md',
+      evidence: evidence(sha, 'checks/lanes/demo-lane.entry.ts', `- 红：拆守卫 → ${missingTsxCmd} 红`, `- 绿：接回 → ${missingTsxCmd} 绿`),
+    })
+    assert.match(gate(dir).problems.join(), /tsx 目标不存在：checks\/lanes\/missing-lane\.entry\.ts/)
   } finally { cleanup() }
 })

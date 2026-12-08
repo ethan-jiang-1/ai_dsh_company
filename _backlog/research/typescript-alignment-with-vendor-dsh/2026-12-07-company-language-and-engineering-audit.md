@@ -48,7 +48,7 @@ intent: 基于 2026-12-07 一手实盘干跑全面审计 ai_dsh_company 语言�
 - **双编译面 + TSC-first + 产物不入库**：[`packages/company-pack/tsconfig.json`](../../../packages/company-pack/tsconfig.json) 已拆 `tsconfig.host.json`（`paths: {}` + `types: ["node"]`）与 `tsconfig.client.json`（`paths: {}`），[`tsdown.config.ts`](../../../packages/company-pack/tsdown.config.ts) 复刻了 ESM Host + CJS `window.__ModuleLoader__.load` Client 契约，`packages/company-pack/lib/**` 已在 `.gitignore` 且未入库。
 - **插件入口极简（0 债务）**：[`src/index.ts`](../../../packages/company-pack/src/index.ts) 仅导出 `{ inject, type HostConfig, apply }`；[`src/client/index.ts`](../../../packages/company-pack/src/client/index.ts) 仅导出 `{ inject, apply }`，0 `export default`、0 多余值导出。
 - **`NodeNext` 消费端 `.d.ts` 实测可用**：实测 `packages/company-pack/lib/**` 下的 201 份 `.d.ts` **0 处**缺扩展名相对引用；在隔离临时目录用 `module: NodeNext` / `moduleResolution: NodeNext`（`skipLibCheck: true`，对齐 [`verify-node-next-types.ts`](../../../vendor/dsh/scripts/verify-node-next-types.ts)）消费 `dsh-company-pack` 与 `dsh-company-pack/client` 顺利通过且正确报出 `HostConfig` 类型的 `TS2322`。（注：`skipLibCheck: false` 时 `@types/node` 因未单独 symlink `undici-types` 报缺包，与上游一致需设 `skipLibCheck: true`。）
-- **强领域静态审计与覆盖率棘轮**：[`company-static-audit.mjs`](../../../checks/lib/company-static-audit.mjs)（`ts.Program` R1–R5：边界字段必用、UI 禁硬编码中文、逃逸计数、零静默 catch/Promise catch、Cordis scoped inject/singleton/静态 `t` 拦截）与 [`coverage-ratchet.mjs`](../../../checks/audit/coverage-ratchet.mjs)（支持 `--rename` / `--drop`）均比 `vendor/dsh` 的插件业务约束更细。
+- **强领域静态审计与覆盖率棘轮**：[`company-static-audit.ts`](../../../checks/lib/company-static-audit.ts)（`ts.Program` R1–R5：边界字段必用、UI 禁硬编码中文、逃逸计数、零静默 catch/Promise catch、Cordis scoped inject/singleton/静态 `t` 拦截）与 [`coverage-ratchet.mjs`](../../../checks/audit/coverage-ratchet.ts)（支持 `--rename` / `--drop`）均比 `vendor/dsh` 的插件业务约束更细。
 
 ---
 
@@ -77,7 +77,7 @@ intent: 基于 2026-12-07 一手实盘干跑全面审计 ai_dsh_company 语言�
    - `packages/company-pack/src/` 实测 **`22` 处克隆**（`tsx` 11 处 / 93L / 0.61% + `typescript` 11 处 / 108L / 0.29%，不是外部表估计的 11 处！集中在 `cultivation-actions.ts`、`client/index.ts`、`StrategyButton`/`StrategyPanel`、`company-tabs`/`company-hub-tabs`、`board-decision-card`、`company-hq`/`inline-coaching-overlay`、`delivery-command`/`req-command`/`prd-command`、`cultivation.ts`）；
    - `checks/` + `tools/` + `probes/`（242 文件，45,907L）实测 **`30` 处克隆**（296L / 0.64%，仅耗时 34ms，集中在 `company-static-audit.mjs` 3 处、`delegation-model.mjs` 3 处、`ci-security-gates/` 2 处、`attention-e2e`/`human-loop-e2e`、`client-load`/`preset`、`dev-process`/`seed-session` 等）。
 2. **`verify-no-unknown-casts` 精确 AST 盘点**：全仓共 **`275` 处 / `105` 文件**（`packages/company-pack/src/` 89 处、`tests/` 186 处；Top 5：`session-chrome.spec.ts` 18、`company-resources.spec.ts` 17、`company-hq.tsx` 10、`AttentionTab.tsx` 9、`error-ring.spec.ts` 9）。现有 `company-static-audit.mjs` R3 仅对 `as unknown as`（双断言）按文件整数计数，**漏掉了单 `as unknown`、`<unknown>` 与联合类型里的 `unknown`**，且缺少 AST 词法指纹防掉包。
-3. **`MAX_GATES = 72` 硬封顶约束**：[`docs/policy.md §P2`](../../../docs/policy.md) 与 [`checks/gates/gate-wiring.mjs`](../../../checks/gates/gate-wiring.mjs) 明确锁死 `MAX_GATES = 72`（当前已 72/72 满额，另 [`asset-lanes.mjs`](../../../tools/lib/core/asset-lanes.ts) 锁死 `MAX_SMOKES = 20` / `MAX_PROBES = 6`）。因此新引入的语言纪律、`as unknown` 指纹、`verify-plugin-entry-exports`、`verify-export-jsdoc`、`verify-client-domain-graph`、`verify-node-next-types` **绝不能新建散装 `checks/gates/*.mjs` 文件**，必须并入既有 owner 门禁/审计（`naming-contract.mjs`、`company-static-audit.mjs`、`src-layering.mjs`、`pack-shape.mjs` + `release.entry.mjs`）。
+3. **`MAX_GATES = 72` 硬封顶约束**：[`docs/policy.md §P2`](../../../docs/policy.md) 与 [`checks/gates/gate-wiring.ts`](../../../checks/gates/gate-wiring.ts) 明确锁死 `MAX_GATES = 72`（当前已 72/72 满额，另 [`asset-lanes.mjs`](../../../tools/lib/core/asset-lanes.ts) 锁死 `MAX_SMOKES = 20` / `MAX_PROBES = 6`）。因此新引入的语言纪律、`as unknown` 指纹、`verify-plugin-entry-exports`、`verify-export-jsdoc`、`verify-client-domain-graph`、`verify-node-next-types` **绝不能新建散装 `checks/gates/*.mjs` 文件**，必须并入既有 owner 门禁/审计（`naming-contract.ts`、`company-static-audit.mjs`、`src-layering.ts`、`pack-shape.ts` + `release.entry.mjs`）。
 
 ---
 
@@ -87,7 +87,7 @@ intent: 基于 2026-12-07 一手实盘干跑全面审计 ai_dsh_company 语言�
 
 1. **`src/client/` 域分层实测红灯（精确按 `vendor/dsh` `verify-client-domain-graph` 口径）**：
    - `packages/company-pack/src/client/` 共 96 个 `.ts`/`.tsx` 文件，分布在 9 个域目录（`ux` 21、`wiring` 16、`tabs` 14、`cultivation` 12、`data` 9、`ui` 8、`preset-picker` 6、`startup` 6、`presence` 1）+ 顶层 3 文件（`index.ts`、`locales.ts`、`roles.ts`）。
-   - 现行 [`checks/gates/src-layering.mjs`](../../../checks/gates/src-layering.mjs) 只管 `host` / `lib` / `client` 粗层，完全不管 `client/` 内部。按上游门禁扫描实测：
+   - 现行 [`checks/gates/src-layering.ts`](../../../checks/gates/src-layering.ts) 只管 `host` / `lib` / `client` 粗层，完全不管 `client/` 内部。按上游门禁扫描实测：
      - **顶层非装配文件向域导入**：`0` 条（`locales.ts` / `roles.ts` 干净）；
      - **跨兄弟域导入语句**：高达 **`151` 条**（其中 **`50` 条纯 `import type`** + **`101` 条运行时值导入**）；
      - **直接双向环依赖**：高达 **`10` 对**（`cultivation <-> tabs`、`cultivation <-> data`、`cultivation <-> ux`、`data <-> wiring`、`data <-> ux`、`startup <-> ux`、`tabs <-> ui`、`tabs <-> ux`、`ui <-> ux`、`ux <-> wiring`）。
@@ -108,7 +108,7 @@ intent: 基于 2026-12-07 一手实盘干跑全面审计 ai_dsh_company 语言�
    - **硬暗坑**：[`tests/repo/structure/layering.spec.ts`](../../../tests/repo/structure/layering.spec.ts) 严格禁止 `tests/**/*.spec.ts` 出现 `node:child_process`（守护 `pnpm test` 秒级 keyless）。因此 `tests/checks/*.test.ts` **绝不能并入 `vitest.config.ts` 的 `include`**，而必须建立独立 `vitest.checks.config.ts` 承接 `pnpm test:checks`——既统一到 Vitest 4 + TS，又保持 0 秒污染 `pnpm test`！
 2. **249 `.mjs` + 2 `.js` 维护脚本体量是 BizSim（109 份）的 2.3 倍**：
    - 分布：`checks/` 134 `.mjs`（20,909L）、`tools/` 104 `.mjs` + 2 `.js`（21,211L）、`probes/` 11 `.mjs`（4,183L）。
-   - 多处门禁/核心库硬编码 `.mjs` 后缀：[`naming-contract.mjs`](../../../checks/gates/naming-contract.mjs)、[`gate-wiring.mjs`](../../../checks/gates/gate-wiring.mjs)、[`script-index.mjs`](../../../checks/gates/script-index.mjs)、[`checks-index.mjs`](../../../tools/lib/core/checks-index.ts)、[`asset-lanes.mjs`](../../../tools/lib/core/asset-lanes.ts)、[`pack-source.mjs`](../../../tools/lib/core/pack-source.ts)（`releasePipelineFiles`）、[`layering.spec.ts`](../../../tests/repo/structure/layering.spec.ts)（`tools/lib/*.mjs`）。
+   - 多处门禁/核心库硬编码 `.mjs` 后缀：[`naming-contract.ts`](../../../checks/gates/naming-contract.ts)、[`gate-wiring.ts`](../../../checks/gates/gate-wiring.ts)、[`script-index.ts`](../../../checks/gates/script-index.ts)、[`checks-index.mjs`](../../../tools/lib/core/checks-index.ts)、[`asset-lanes.mjs`](../../../tools/lib/core/asset-lanes.ts)、[`pack-source.mjs`](../../../tools/lib/core/pack-source.ts)（`releasePipelineFiles`）、[`layering.spec.ts`](../../../tests/repo/structure/layering.spec.ts)（`tools/lib/*.mjs`）。
    - [`tools/dev/hooks-install.mjs`](../../../tools/dev/hooks-install.mjs)（`prepare` 钩子）当前导入了 [`tools/lib/core/repository-layout.ts`](../../../tools/lib/core/repository-layout.ts)，迁 `tools/lib/` 为 `.ts` 前必须先让 `hooks-install.mjs` 彻底零内部依赖（自算根路径）。
 
 ---
@@ -118,13 +118,13 @@ intent: 基于 2026-12-07 一手实盘干跑全面审计 ai_dsh_company 语言�
 1. **`tests/checks/*.test.ts` 不可并入主 `vitest.config.ts`**：9/19 含 `child_process`，会触发 `layering.spec.ts` 红灯，须用独立 `vitest.checks.config.ts`。
 2. **根 [`tsconfig.json`](../../../tsconfig.json) 必须保留 `extends: "./vendor/dsh/tsconfig.base.json"`**：`pnpm dsh` 依赖它通过 `tsx` 解析 `@deepseek-ai/*` 源码面；同时需理顺其与 4 份 `tsconfig.test-*.json` 的引用关系以治好 `tsgolint` 在 `tests/` 下的 18,537 假阳，且不破坏 [`typecheck-coverage-claim.spec.ts`](../../../tests/repo/docs/typecheck-coverage-claim.spec.ts) 的四套配置并集断言。
 3. **`MAX_GATES = 72`（已满 72/72）、`MAX_SMOKES = 20`、`MAX_PROBES = 6`**：所有新检查必须合入既有 owner，不可新增独立门禁文件。
-4. **[`doc-budget.mjs`](../../../checks/gates/doc-budget.mjs) 双向预算 + 350 字符单行墙**：改 `docs/`/`AGENTS.md`/`checks/README.md` 必须严守 headroom `>= 5%`、slack `<= 20%`、单行 `<= 350` 字符（且禁止回链 `_backlog/`）。
+4. **[`doc-budget.ts`](../../../checks/gates/doc-budget.ts) 双向预算 + 350 字符单行墙**：改 `docs/`/`AGENTS.md`/`checks/README.md` 必须严守 headroom `>= 5%`、slack `<= 20%`、单行 `<= 350` 字符（且禁止回链 `_backlog/`）。
 5. **[`tsdown.config.ts`](../../../packages/company-pack/tsdown.config.ts) `sourcemap: false`（BUG-220）**：接 `lightningcss` 时切忌照抄上游 `sourcemap: true`，否则 tarball 尾部带指向缺失 `.map` 的注释。
 6. **[`client-bundle.mjs`](../../../tools/lib/core/client-bundle.ts) 指纹仅扫 `.ts/.tsx`**：卡 2 抽 `*.module.css` / `global.css` 时必须把 `.css` 纳入 `walkSources`，否则改 CSS 不触发重构建（BUG-296 复发）。
 7. **[`pack-source.mjs`](../../../tools/lib/core/pack-source.ts) `releasePipelineFiles` 硬编码 `.mjs`**：卡 3 迁 `tools/release/` & `tools/lib/release/` 时须同步切 `.ts`。
 8. **[`hooks-install.mjs`](../../../tools/dev/hooks-install.mjs) 跨边界导入 `tools/lib/`**：须在卡 3 迁 `tools/lib/` 前剥离成零依赖纯脚本（Class A `prepare`）。
 9. **5 处门禁 + 索引器硬编码 `.mjs` 扩展名**：`naming-contract`、`gate-wiring`、`script-index`、`checks-index`、`asset-lanes` 须在卡 1 升级兼容 `.mjs`/`.ts` 双后缀。
-10. **[`coverage-ratchet.mjs`](../../../checks/audit/coverage-ratchet.mjs) 纳管 `tools/lib`(66) / `checks/lib`(17) / `probes/lib`(5)**：任何 `.mjs → .ts` 改名必须带 `--rename old=new` 与 `vitest.config.ts` `coverage.include` 同步扩展，绝不允许借改名归零旧地板。
+10. **[`coverage-ratchet.mjs`](../../../checks/audit/coverage-ratchet.ts) 纳管 `tools/lib`(66) / `checks/lib`(17) / `probes/lib`(5)**：任何 `.mjs → .ts` 改名必须带 `--rename old=new` 与 `vitest.config.ts` `coverage.include` 同步扩展，绝不允许借改名归零旧地板。
 
 ---
 

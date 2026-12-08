@@ -50,7 +50,7 @@ fresh-context 走查暴露的不是一处缺口，而是四层：
 - 唯一入口：`_backlog/AGENTS.md`（入口）+ `docs/guides/dev-loop.md` §1/§3（执行）+
   `notes/AGENTS.md`（写 Note 的门）+ 根 `AGENTS.md`（任务源一句）。
 - 读载体：fresh agent、卡/RFC/Note 作者、门禁维护者。
-- 写载体：同上 + `checks/lib/backlog-liveness.mjs`、`checks/gates/proposals.mjs`。
+- 写载体：同上 + `checks/lib/backlog-liveness.ts`、`checks/gates/proposals.ts`。
 - 一致性判据：同一规则只住一个 owner；门牌只指路；模板与门禁同 diff；允许的偏离（`implementation` 不建 Note）
   必须在入口处写明。
 
@@ -83,5 +83,5 @@ fresh-context 走查暴露的不是一处缺口，而是四层：
 - 可执行验收的负例（真树实跑）：临时建一篇 `zz-prose` RFC（`## 验收标准` 写「测试通过即可。」）
   → `FAIL proposal-scheduled: … 的「## 验收标准」没有可执行标记 …`；删文件 → `OK proposal-scheduled`。
 - 判据回归：`tests/checks/proposals.test.ts`（5 例：prose 红 / 命令绿 / 缺批准红 / 状态错位红 / 空目录绿）。
-- 卡的验收可执行判据回归 = `checks/lib/backlog-liveness.mjs` 的 `EXECUTABLE` 与负例（见该门禁头注）。
+- 卡的验收可执行判据回归 = `checks/lib/backlog-liveness.ts` 的 `EXECUTABLE` 与负例（见该门禁头注）。
 - `pnpm verify` 全绿；`pnpm test:checks` 全数。

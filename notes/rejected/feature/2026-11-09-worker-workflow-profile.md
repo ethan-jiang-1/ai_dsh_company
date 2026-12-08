@@ -25,7 +25,7 @@ Status: rejected — worker-workflow 子档在真模型 P-K 实测中采用不�
 同时满足以下条件才可重新评估 `worker-workflow` 子档：
 
 1. DSH 上游提供强制工具调用/结构化阶段门控机制（使子代理在未触发 workflow 扇出时可机械拦截或确定性路由），或目标基座模型在离线 `pass^k` 行为评估中对子代理 workflow 采用率达到稳定可控门槛；
-2. 新方案在 `checks/lanes/behavior-eval.entry.mjs` 或独立可复跑多轮实测中给出连续多轮无静默回文本退化的实测证据；
+2. 新方案在 `checks/lanes/behavior-eval.entry.ts` 或独立可复跑多轮实测中给出连续多轮无静默回文本退化的实测证据；
 3. 明确证明 `vp-eng` 原生 `workflow` 通道与 `worker-orchestrator` 无法覆盖的真实业务缺口。
 
 ## 历史出处

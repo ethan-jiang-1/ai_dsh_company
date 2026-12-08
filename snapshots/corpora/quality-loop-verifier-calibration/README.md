@@ -13,5 +13,5 @@
 ## 消费入口
 
 - [`tools/lib/eval/verifier-calibration.ts`](../../../tools/lib/eval/verifier-calibration.ts)（Agresti-Coull 95% CI / Youden J / ΔTPR·ΔTNR 防抵消门禁 + zero-multiplier 审计）；
-- [`checks/audit/verifier-calibration-audit.mjs`](../../../checks/audit/verifier-calibration-audit.mjs)（`--self-test` / `--predictions` / `--baseline`）；
+- [`checks/audit/verifier-calibration-audit.ts`](../../../checks/audit/verifier-calibration-audit.ts)（`--self-test` / `--predictions` / `--baseline`）；
 - [`tests/tools/verifier-calibration.spec.ts`](../../../tests/tools/verifier-calibration.spec.ts)。

@@ -26,6 +26,10 @@
     "tests/support/*.ts"
   ],
   "exclude": [
+    // `present-catalog.e2e.ts` imports host `src/index.ts` (uses `tsconfig.test-company.json`);
+    // `workflow-contract.e2e.ts` imports internal vendor workspace packages (uses `tsconfig.test-vendor-bridge.json`).
+    "checks/lanes/present-catalog.e2e.ts",
+    "checks/lanes/workflow-contract.e2e.ts",
     "tests/support/company-slot-runtime.ts",
     "tests/support/dsh-client-contract-fixtures.ts",
     "tests/support/dsh-contract-fixtures.ts",

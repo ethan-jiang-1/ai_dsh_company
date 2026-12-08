@@ -45,7 +45,7 @@ Status: implemented
 - 真页面两盘对照（同一份代码，只换 `--workspace`，隔离 home）：
   `company-workspace` → 标题 `培养对象 = company-workspace × CEO`，列出盘上 2 条记录；
   `runtime/rehearsal-workspace` → 标题点名，正文「这个工作区（rehearsal-workspace）下还没有培养记录。」
-- `node checks/lanes/attention-e2e.entry.mjs`：**红**，原因不在面板——见「未覆盖轴」第一条。
+- `tsx checks/lanes/attention-e2e.entry.ts`：**红**，原因不在面板——见「未覆盖轴」第一条。
 
 ## 未覆盖轴
 

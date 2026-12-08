@@ -66,7 +66,7 @@ Status: implemented
 - 修复前同探针：CEO teammate header 为 `spawn, team collaboration`，控件为 false（BUG-079 症状）。
 
 **全量**：`pnpm test` → **全量通过**；`pnpm typecheck` 绿；
-`pnpm lint` 0 warnings / 0 errors；`source tools/dev/env.sh && node checks/lanes/preset.entry.mjs` →
+`pnpm lint` 0 warnings / 0 errors；`source tools/dev/env.sh && tsx checks/lanes/preset.entry.ts` →
 **全绿（6 角色 + 5 非角色）**；`pnpm verify` 全绿。
 
 ## 现行语义（canonical）

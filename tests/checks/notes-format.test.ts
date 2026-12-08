@@ -1,5 +1,5 @@
 // 状态：常驻
-// 何时跑：改 `checks/gates/notes-format.mjs` 的判据后；`pnpm test:checks`。
+// 何时跑：改 `checks/gates/notes-format.ts` 的判据后；`pnpm test:checks`。
 // 跑法：`pnpm exec vitest run --config vitest.checks.config.ts tests/checks/notes-format.test.ts`
 //
 // 为什么：格式是机器语法（对齐 vendor verify-agent-note-format.ts）。2026-11-30 迁移前实测
@@ -11,7 +11,7 @@ import {
   ALTERNATIVES_GRANDFATHER,
   FORMAT_ADOPTED,
   noteFormatProblems,
-} from '../../checks/gates/notes-format.mjs'
+} from '../../checks/gates/notes-format.ts'
 
 /** 合法三边：目标都在真仓里存在（门禁按 cwd 解析）。 */
 const VALID_EDGES = '> Owns: `notes/README.md`\n> Pin: `notes-format`\n> Supersedes: 无'
@@ -200,7 +200,7 @@ test('同一 Owns 两篇 → 重复 owner 红', () => {
 })
 
 test('Pin 必须是门禁 id / 存在的路径 / 无 — 代价', () => {
-  for (const pin of ['`pnpm verify`', '`checks/gates/nope.mjs`', '无']) {
+  for (const pin of ['`pnpm verify`', '`checks/gates/nope.ts`', '无']) {
     const edges = VALID_EDGES.replace('`notes-format`', pin)
     assert.ok(hasProblem(makeNote({ body: FULL_IMPLEMENTED, edges }), '`> Pin:`'), pin)
   }

@@ -11,7 +11,7 @@
  *
  * Does NOT prove:
  *  - preset 级组合（`presets/<role>/agent.cordis.yml` 含 persona / skills / 工具行）能 boot——那是 level 2
- *    `checks/lanes/preset.entry.mjs` 的子进程真 profile 证据；
+ *    `checks/lanes/preset.entry.ts` 的子进程真 profile 证据；
  *  - 真 `agentPresets.composedPreset` 的 preset 挂载语义——preset id 来源是测试在真 Context 上 `provide` 的
  *    最小替身（DSH tool-todo 样板同款边界：只有 agent 包装与其 preset id 来源是替身，Loader / SystemPrompt /
  *    Tools / 本包 apply 全是发布代码）；

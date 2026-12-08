@@ -47,7 +47,7 @@ Status: implemented
 | keyless | `npx vitest run tests/client/wiring/error-ring.spec.ts` | 通过（新增两条：`error=null` 用 message、通知不入环） |
 | 类型面 | `node ./node_modules/typescript/bin/tsc -b packages/company-pack` | exit 0 |
 | 绿（修后真页面） | `node probes/browser-visual/cdp-probe.mjs '<URL>'` | `exit=0`；`clientErrors=[]`、`tabFailures=[]`、全数、`consoleProblems=[]`、`exceptions=[]` |
-| 零挂载 | `node checks/lanes/client-load.entry.mjs` | 全绿（无 banner / 零 loader 错误 / 品牌槽在场） |
+| 零挂载 | `tsx checks/lanes/client-load.entry.ts` | 全绿（无 banner / 零 loader 错误 / 品牌槽在场） |
 | 结构 | `pnpm verify` | 全绿 |
 | 回归 | `pnpm test` | 全量通过 |
 

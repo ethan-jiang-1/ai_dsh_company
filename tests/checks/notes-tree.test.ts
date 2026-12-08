@@ -1,5 +1,5 @@
 // 状态：常驻
-// 何时跑：改 `checks/gates/notes-tree.mjs` 或 `tools/lib/core/agent-note-tree.ts` 的判据后；`pnpm test:checks`。
+// 何时跑：改 `checks/gates/notes-tree.ts` 或 `tools/lib/core/agent-note-tree.ts` 的判据后；`pnpm test:checks`。
 // 跑法：`pnpm exec vitest run --config vitest.checks.config.ts tests/checks/notes-tree.test.ts`
 //
 // 为什么：真树红证在门禁头注，但那只证明「今天会红一次」。本文件用临时树把每条判据钉成可回归形状——
@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import assert from 'node:assert/strict'
 import { test } from 'vitest'
-import * as gate from '../../checks/gates/notes-tree.mjs'
+import * as gate from '../../checks/gates/notes-tree.ts'
 
 const LIFECYCLES = ['proposed', 'implemented', 'rejected', 'archived']
 

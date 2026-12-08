@@ -2,7 +2,7 @@
 
 Status: implemented
 
-> Owns: `checks/gates/fix-evidence.mjs#opened`
+> Owns: `checks/gates/fix-evidence.ts#opened`
 > Pin: `fix-evidence`
 > Supersedes: 无
 
@@ -16,7 +16,7 @@ Status: implemented
 ## 决定
 
 **缺陷轨沿用「落地语义」的同一判据，并把它做成机械门**：归档的 `status: 已修` 卡（`opened` ≥ 2026-11-14）
-必须有非空 `## 修复证据`，四行缺一即 `pnpm verify` 红（门禁 = `checks/gates/fix-evidence.mjs`；状态机自查 = [边界 Note](../bug-fix/2026-11-14-shape-state-machine-and-gate-edges.md)）：
+必须有非空 `## 修复证据`，四行缺一即 `pnpm verify` 红（门禁 = `checks/gates/fix-evidence.ts`；状态机自查 = [边界 Note](../bug-fix/2026-11-14-shape-state-machine-and-gate-edges.md)）：
 
 1. `- 改动面：` 至少一个仓库相对反引号路径；不越界且不落在 `_backlog/`、`notes/`、`vendor/`——证据必须指向
    系统面（代码/门禁/测试/文档/内容），只改卡与 Note 不算修复；路径真伪由第 3 步与证据提交 changed files 求交集验证（纯删除型修复在 HEAD 已不在盘上同样可对账，BUG-171）。
@@ -60,8 +60,8 @@ Status: implemented
 
 ## 未覆盖轴
 
-- [policy] **证据强度只到“对账 + 形状”**：门禁只验提交交集与命令可解析，不在 `verify` 内重跑测试 → `checks/gates/fix-evidence.mjs`、`.githooks/pre-push`
-- [environment-gap] **浅克隆不可达提交**：`--is-shallow-repository` 为 true 且 sha 不可达时显式计入跳过数，完整历史归本地与 CI → `checks/gates/fix-evidence.mjs`、`tests/checks/gate-mutation.test.ts`
-- [policy] **存量祖父豁免**：`opened < 2026-11-14` 的历史已修卡不追补，新卡从严 → `checks/gates/fix-evidence.mjs`
-- [policy] **多提交修复只对账主提交**：卡面 `- 提交：` 锚定主证据 SHA，不逐笔枚举辅助提交 → `checks/gates/fix-evidence.mjs`
-- [policy] **文档型缺陷修复允许指向 `docs/`**：只拦截纯 `_backlog/` / `notes/` / `vendor/` 伪修复 → `checks/gates/fix-evidence.mjs`
+- [policy] **证据强度只到“对账 + 形状”**：门禁只验提交交集与命令可解析，不在 `verify` 内重跑测试 → `checks/gates/fix-evidence.ts`、`.githooks/pre-push`
+- [environment-gap] **浅克隆不可达提交**：`--is-shallow-repository` 为 true 且 sha 不可达时显式计入跳过数，完整历史归本地与 CI → `checks/gates/fix-evidence.ts`、`tests/checks/gate-mutation.test.ts`
+- [policy] **存量祖父豁免**：`opened < 2026-11-14` 的历史已修卡不追补，新卡从严 → `checks/gates/fix-evidence.ts`
+- [policy] **多提交修复只对账主提交**：卡面 `- 提交：` 锚定主证据 SHA，不逐笔枚举辅助提交 → `checks/gates/fix-evidence.ts`
+- [policy] **文档型缺陷修复允许指向 `docs/`**：只拦截纯 `_backlog/` / `notes/` / `vendor/` 伪修复 → `checks/gates/fix-evidence.ts`

@@ -3,7 +3,7 @@
 Status: implemented
 
 > Owns: `_backlog/README.md`
-> Pin: `checks/gates/backlog-liveness.mjs`
+> Pin: `checks/gates/backlog-liveness.ts`
 > Supersedes: 无
 
 > （2026-11-02；用户授权「set up goal 推进落地」；`pnpm verify` ALL PASS；红/绿原话见验证节）
@@ -15,7 +15,7 @@ Status: implemented
 三件事同时不成立：
 
 1. **状态说不出「已就绪」**。issue 轨活跃值只有 `推敲中` / `等人拍板`，于是「结论 = 做、门票写好、等着实施」只能靠状态行的 `毕业：做` 表达；两张活卡都是这个形状，一张已落地、一张落地中途，frontmatter 看不出来。
-2. **门票是半句空话**。门牌写「两张门票由格式承载，门禁查形状」，但 `checks/lib/backlog-liveness.mjs` 的注释自己写着「修复就绪卡缺 `## 已修判定` → 不报警（如实不查）」——`## 验收标准` / `## 已修判定` 全靠自觉。
+2. **门票是半句空话**。门牌写「两张门票由格式承载，门禁查形状」，但 `checks/lib/backlog-liveness.ts` 的注释自己写着「修复就绪卡缺 `## 已修判定` → 不报警（如实不查）」——`## 验收标准` / `## 已修判定` 全靠自觉。
 3. **去向是散文**。D47 的 `rfc｜note｜implementation｜pending｜none` 只活在正文和一条正则里，卡顶没有可枚举的值，机器不知道卡该去哪；研究题名页则完全没有状态。
 
 ## 决定
@@ -50,7 +50,7 @@ Status: implemented
 
 ## 验证
 
-红 → 还原 → 绿，2026-11-02 实跑。真树植入四张 `zz-probe` 卡后 `node checks/run-gates.mjs` 原话：
+红 → 还原 → 绿，2026-11-02 实跑。真树植入四张 `zz-probe` 卡后 `tsx checks/run-gates.ts` 原话：
 
 ```text
 _backlog/issues/zz-probe-ready.md:1 「待落地」卡缺非空 ## 验收标准——门票由格式承载，写不出就不许进落地

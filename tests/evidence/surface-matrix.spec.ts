@@ -10,7 +10,7 @@ import {
   observationOf,
   observationProblems,
   surfaceProblems,
-} from '../../checks/lib/surface-matrix.mjs'
+} from '../../checks/lib/surface-matrix.ts'
 
 const base = (overrides = {}) => ({
   id: 's-1',

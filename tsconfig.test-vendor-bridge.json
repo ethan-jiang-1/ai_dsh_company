@@ -28,6 +28,7 @@
     "tests/host/logging/host-observability-real-persistence.spec.ts",
     "tests/session/motion-trajectory-vendor-bridge.spec.ts",
     "tests/contract/**/*.spec.ts",
+    "checks/lanes/workflow-contract.e2e.ts",
     "tests/support/temp-env.ts",
     "tests/support/dsh-contract-fixtures.ts"
   ],

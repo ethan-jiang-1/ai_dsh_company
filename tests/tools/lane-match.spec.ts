@@ -167,7 +167,7 @@ describe('planPrePush 按改动面精准选步', () => {
     expect(baselineJson.targetedSpecs).toContain('tests/tools/coverage-baseline.spec.ts')
     expect(planPrePush(['tools/lib/core/compat-tags.json']).targetedSpecs).toContain('tests/tools')
 
-    const prepushScript = planPrePush(['checks/pre-push-surfaces.mjs'])
+    const prepushScript = planPrePush(['checks/pre-push-surfaces.ts'])
     expect(prepushScript.targetedSpecs).toContain('tests/repo/structure/entry-import-graph.spec.ts')
     expect(prepushScript.targetedSpecs).toContain('tests/repo/budget/asset-lanes.spec.ts')
 

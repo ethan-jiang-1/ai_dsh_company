@@ -67,7 +67,7 @@ Status: implemented
 
 ## 后果
 
-- 新增 `checks/gates/product-type-sources.mjs`；`seed-integrity` 扩判据；`pnpm verify` 多一道门。
+- 新增 `checks/gates/product-type-sources.ts`；`seed-integrity` 扩判据；`pnpm verify` 多一道门。
 - `content/state/company.md` 默认 `business-software`；`/req check` 回执多来源括注。
 - `content/kb-setup/seed.json` 的 process-docs source 变成
   `product-types/{productType}/requirements-model.md`；`bootstrap.ts` 新增
@@ -105,7 +105,7 @@ Status: implemented
   `tests/host/commands/req-command.spec.ts` 17 项、`tests/lib/docs/yaml-scalar.spec.ts` 2 项）。
 - `pnpm typecheck`：绿（pack + tests/client + tests/company + tests/harness；当轮旧分区名）。
 - `pnpm lint`：0 warnings / 0 errors；`pnpm dup`：0 clones。
-- `source tools/dev/env.sh && node checks/lanes/preset.entry.mjs`：
+- `source tools/dev/env.sh && tsx checks/lanes/preset.entry.ts`：
   `preset-smoke: 全绿（6 个角色 + 5 个非角色 preset 全部可挂载）`。
 - E1/E2/E4 复跑：
   - E1：`project-services` 在 skill / CMO / meta / mrd / CEO / docs 全是 `—`；类型目录 = 2。

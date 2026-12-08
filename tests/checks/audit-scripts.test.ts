@@ -1,5 +1,5 @@
 // 状态：常驻
-// 何时跑：改 checks/audit/*.mjs 作用域/参数/v3 布局判据后；`pnpm test:checks`（秒级、keyless）。
+// 何时跑：改 checks/audit/*.ts 作用域/参数/v3 布局判据后；`pnpm test:checks`（秒级、keyless）。
 // 跑法：`pnpm exec vitest run --config vitest.checks.config.ts tests/checks/audit-scripts.test.ts`
 //
 // 负例留证 2026-11-28：回退 deliverables-check --only 0 命中 exit 1 / 日期前缀归一、
@@ -31,8 +31,9 @@ function bufferText(value: string | Buffer | null | undefined): string {
 
 function runScript(scriptRel: string, args: readonly string[], envExtra: Record<string, string> = {}): ScriptRunResult {
   const full = join(ROOT, scriptRel)
+  const execArgs = scriptRel.endsWith('.ts') ? ['--import', 'tsx/esm', full, ...args] : [full, ...args]
   try {
-    const stdout = execFileSync(process.execPath, [full, ...args], {
+    const stdout = execFileSync(process.execPath, execArgs, {
       cwd: ROOT,
       env: { ...process.env, ...envExtra },
       encoding: 'utf8',
@@ -122,40 +123,40 @@ test('BUG-422：deliverables-check / authorship-audit / journal-audit 在 v3 自
     writeFileSync(join(plainSessions, 'lead.jsonl'), `${sessionLines.map(x => JSON.stringify(x)).join('\n')}\n`)
 
     // 1. deliverables-check --only 带日期目录名正常命中并 ALL PASS
-    const dcOk = runScript('checks/audit/deliverables-check.mjs', ['--workspace', ws, '--sessions', plainSessions, '--only', slugDir, '--json'])
+    const dcOk = runScript('checks/audit/deliverables-check.ts', ['--workspace', ws, '--sessions', plainSessions, '--only', slugDir, '--json'])
     assert.equal(dcOk.code, 0, dcOk.stdout + dcOk.stderr)
     assert.match(dcOk.stdout, /成品 1 份/)
 
     // 2. deliverables-check --only 不存在 slug 必须 exit 1（禁 ALL PASS 假绿）
-    const dcZero = runScript('checks/audit/deliverables-check.mjs', ['--workspace', ws, '--sessions', plainSessions, '--only', 'no-such-motion'])
+    const dcZero = runScript('checks/audit/deliverables-check.ts', ['--workspace', ws, '--sessions', plainSessions, '--only', 'no-such-motion'])
     assert.equal(dcZero.code, 1, dcZero.stdout + dcZero.stderr)
     assert.match(dcZero.stdout, /only-slug-not-found/)
     assert.doesNotMatch(dcZero.stdout, /ALL PASS/)
 
     // 3. deliverables-check 未知参数必须 exit 2
-    const dcBadFlag = runScript('checks/audit/deliverables-check.mjs', ['--bogus'])
+    const dcBadFlag = runScript('checks/audit/deliverables-check.ts', ['--bogus'])
     assert.equal(dcBadFlag.code, 2)
 
     // 4. authorship-audit 识别 v3 .dsh-company + 队友映射 + bash 疑似写盘 + --only 0 命中 exit 1 + 未知参数 exit 2
-    const aaOk = runScript('checks/audit/authorship-audit.mjs', ['--workspace', ws, '--only', slugDir], { DSH_HOME: dshHome })
+    const aaOk = runScript('checks/audit/authorship-audit.ts', ['--workspace', ws, '--only', slugDir], { DSH_HOME: dshHome })
     assert.equal(aaOk.code, 0, aaOk.stdout + aaOk.stderr)
     assert.match(aaOk.stdout, /2 份稿/)
     assert.match(aaOk.stdout, /bash 疑似写盘 1 条/)
 
-    const aaZero = runScript('checks/audit/authorship-audit.mjs', ['--workspace', ws, '--only', 'no-such-motion'], { DSH_HOME: dshHome })
+    const aaZero = runScript('checks/audit/authorship-audit.ts', ['--workspace', ws, '--only', 'no-such-motion'], { DSH_HOME: dshHome })
     assert.equal(aaZero.code, 1)
 
-    const aaBadFlag = runScript('checks/audit/authorship-audit.mjs', ['--bogus'], { DSH_HOME: dshHome })
+    const aaBadFlag = runScript('checks/audit/authorship-audit.ts', ['--bogus'], { DSH_HOME: dshHome })
     assert.equal(aaBadFlag.code, 2)
 
     // 5. journal-audit --workspace 自定义非 company-workspace 目录不跳过且正常审计
-    const jaOk = runScript('checks/audit/journal-audit.mjs', ['--workspace', ws], { DSH_HOME: dshHome })
+    const jaOk = runScript('checks/audit/journal-audit.ts', ['--workspace', ws], { DSH_HOME: dshHome })
     assert.equal(jaOk.code, 0, jaOk.stdout + jaOk.stderr)
     assert.match(jaOk.stdout, /扫 2 个真盘会话/)
     assert.match(jaOk.stdout, /审计 1 场/)
     assert.match(jaOk.stdout, /cmo:确认/)
 
-    const jaBadFlag = runScript('checks/audit/journal-audit.mjs', ['--bogus'], { DSH_HOME: dshHome })
+    const jaBadFlag = runScript('checks/audit/journal-audit.ts', ['--bogus'], { DSH_HOME: dshHome })
     assert.equal(jaBadFlag.code, 2)
   } finally {
     rmSync(tmp, { recursive: true, force: true })
@@ -230,14 +231,14 @@ test('Eval Wave 3 CLI：feedback-trace-export / behavior-eval --preflight-only /
     assert.equal(writeRes.code, 0, writeRes.stdout + writeRes.stderr)
     assert.equal((JSON.parse(writeRes.stdout) as ExportReport).writtenCount, 1)
 
-    // 2. behavior-eval.entry.mjs --preflight-only across 18 behavioral cases
-    const preflightRes = runScript('checks/lanes/behavior-eval.entry.mjs', ['--preflight-only'])
+    // 2. behavior-eval.entry.ts --preflight-only across 18 behavioral cases
+    const preflightRes = runScript('checks/lanes/behavior-eval.entry.ts', ['--preflight-only'])
     assert.equal(preflightRes.code, 0, preflightRes.stdout + preflightRes.stderr)
     assert.match(preflightRes.stdout, /preflight PASS: 18 case\(s\) verified/)
     assert.match(preflightRes.stdout, /behavior-eval: PREFLIGHT PASS/)
 
-    // 3. verifier-calibration-audit.mjs --self-test & --predictions
-    const selfRes = runScript('checks/audit/verifier-calibration-audit.mjs', ['--self-test', '--json'])
+    // 3. verifier-calibration-audit.ts --self-test & --predictions
+    const selfRes = runScript('checks/audit/verifier-calibration-audit.ts', ['--self-test', '--json'])
     assert.equal(selfRes.code, 0, selfRes.stdout + selfRes.stderr)
     const selfJson = JSON.parse(selfRes.stdout) as CalSelfJson
     assert.equal(selfJson.promptAuditsOk, true)
@@ -251,7 +252,7 @@ test('Eval Wave 3 CLI：feedback-trace-export / behavior-eval --preflight-only /
     ]
     const perfectMap = Object.fromEntries(perfectPairs)
     writeFileSync(predsPath, JSON.stringify(perfectMap), 'utf8')
-    const predRes = runScript('checks/audit/verifier-calibration-audit.mjs', ['--predictions', predsPath, '--json'])
+    const predRes = runScript('checks/audit/verifier-calibration-audit.ts', ['--predictions', predsPath, '--json'])
     assert.equal(predRes.code, 0, predRes.stdout + predRes.stderr)
     assert.equal((JSON.parse(predRes.stdout) as { readonly passed: boolean }).passed, true)
   } finally {
@@ -260,7 +261,7 @@ test('Eval Wave 3 CLI：feedback-trace-export / behavior-eval --preflight-only /
 })
 
 test('Eval Wave 4 CLI：tool-usage-audit --self-test & escape-rate-audit --self-test/--window-days', () => {
-  const tuRes = runScript('checks/audit/tool-usage-audit.mjs', ['--self-test', '--json'])
+  const tuRes = runScript('checks/audit/tool-usage-audit.ts', ['--self-test', '--json'])
   assert.equal(tuRes.code, 0, tuRes.stdout + tuRes.stderr)
   const tuJson = JSON.parse(tuRes.stdout) as ToolUsageJson
   assert.equal(tuJson.ok, true)
@@ -268,7 +269,7 @@ test('Eval Wave 4 CLI：tool-usage-audit --self-test & escape-rate-audit --self-
   assert.deepEqual(tuJson.guards?.baseGuards?.repeatToolReminderThresholds, [3, 5, 8])
   assert.ok(tuJson.comparison?.cfo?.safePruneCandidates?.includes('cordis_inspect_list'))
 
-  const esRes = runScript('checks/audit/escape-rate-audit.mjs', ['--self-test', '--json'])
+  const esRes = runScript('checks/audit/escape-rate-audit.ts', ['--self-test', '--json'])
   assert.equal(esRes.code, 0, esRes.stdout + esRes.stderr)
   const esJson = JSON.parse(esRes.stdout) as EscapeJson
   assert.equal(esJson.ok, true)
@@ -278,7 +279,7 @@ test('Eval Wave 4 CLI：tool-usage-audit --self-test & escape-rate-audit --self-
   assert.equal(esJson.synthetic?.recurrenceHotspots?.length, 1)
   assert.ok((esJson.synthetic?.typeEscapeInventory?.totalTestEscapes ?? 0) > 0)
 
-  const liveWindowRes = runScript('checks/audit/escape-rate-audit.mjs', ['--window-days', '30', '--json'])
+  const liveWindowRes = runScript('checks/audit/escape-rate-audit.ts', ['--window-days', '30', '--json'])
   assert.equal(liveWindowRes.code, 0, liveWindowRes.stdout + liveWindowRes.stderr)
   const liveWindow = JSON.parse(liveWindowRes.stdout) as LiveEscapeJson
   assert.ok(liveWindow.totalCommits > 0 && liveWindow.totalPoolBugs > 0)

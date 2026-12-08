@@ -17,7 +17,7 @@
 // 成本：秒级~十秒级、无模型；交付物走 fs rename（不再 git add）；journal 已跟踪的走 git rm、**未跟踪的走 rmSync**
 //   （角色刚写、尚未入库的 journal 是常态；2026-10-16 实测 git rm 会以 pathspec 不匹配中断收敛）。
 // ⚠ 环境：需 **`source tools/dev/env.sh`**（DSH_HOME 指向开发 home）——「无未结审计发现」这道前置要调
-//   `checks/audit/deliverables-check.mjs --only <slug>`（判据单一来源 = 那个审计档，收敛器不重写）。
+//   `checks/audit/deliverables-check.ts --only <slug>`（判据单一来源 = 那个审计档，收敛器不重写）。
 //   环境不可用时 fail-closed（报一条不可评估的发现），不放行。
 // 退出码：0 = 成功（计划或执行）；1 = 前置不满足/用法错误。
 import { readFileSync, writeFileSync, readdirSync, existsSync, mkdirSync, cpSync, renameSync, rmSync } from 'node:fs'
@@ -68,7 +68,7 @@ const git = (args_, opts = {}) => {
 }
 const metaField = (dir, field) => metaFieldFromText(readFileSync(join(dir, 'meta.md'), 'utf8'), field)
 /**
- * 本 slug 的**未结审计发现**（复用 `checks/audit/deliverables-check.mjs --only <slug>` 的裁决）。
+ * 本 slug 的**未结审计发现**（复用 `checks/audit/deliverables-check.ts --only <slug>` 的裁决）。
  *
  * 为什么不在这里重写判据：`present` 背书 / meta 形状 / 占位抢注这些裁决的单一来源是那个审计档；
  * 在收敛器里复述一遍 = 两处判据必然漂移。收敛只要一个「通过/未通过 + 为什么」。
@@ -76,7 +76,7 @@ const metaField = (dir, field) => metaFieldFromText(readFileSync(join(dir, 'meta
  * @returns `{ ok, detail, violations }`
  */
 const checkSlugFindings = slug => {
-  const r = spawnSync(process.execPath, [join(ROOT, 'checks', 'audit', 'deliverables-check.mjs'), '--only', slug, '--workspace', WS_REL, '--json'], { encoding: 'utf8' })
+  const r = spawnSync(process.execPath, ['--import', 'tsx/esm', join(ROOT, 'checks', 'audit', 'deliverables-check.ts'), '--only', slug, '--workspace', WS_REL, '--json'], { encoding: 'utf8' })
   // 判词结构化后只读机器行：exit 2 / 无判词 / assessed:false = 无法判定，一律 fail-closed。
   const verdict = parseAuditVerdict(r.stdout ?? '')
   if (r.status === 2 || verdict === null || verdict.assessed === false) {

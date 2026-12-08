@@ -297,7 +297,7 @@
 | 283 | 2026-11-20 | tests/repo/structure/dev-entry-guards.spec.ts:26 |
 | 284 | 2026-11-20 | tests/repo/structure/dev-entry-guards.spec.ts:37 |
 | 285 | 2026-11-20 | tests/repo/structure/dev-entry-guards.spec.ts:45 |
-| 286 | 2026-11-20 | tests/tools/deliverables-audit.spec.ts:598 |
+| 286 | 2026-11-20 | tests/tools/deliverables-audit.spec.ts:606 |
 | 287 | 2026-11-20 | tests/repo/structure/dev-entry-guards.spec.ts:53 |
 | 289 | 2026-11-20 | tests/repo/structure/dev-entry-guards.spec.ts:65 |
 | 290 | 2026-11-20 | tests/client/startup/command-scope-hint.spec.ts:38 |
@@ -432,7 +432,7 @@
 | 419 | 2026-11-28 | tests/client/startup/strategy-panel.spec.ts:239；tests/client/startup/strategy-panel.spec.ts:403；tests/client/ui/client-css.spec.ts:523；tests/client/ux/signoff-card.spec.ts:430 |
 | 420 | 2026-11-28 | tests/host/commands/req-command.spec.ts:525；tests/lib/docs/prd-check.spec.ts:443；tests/lib/docs/requirements-check.spec.ts:436 |
 | 421 | 2026-11-28 | tests/host/commands/delivery-command.spec.ts:372；tests/host/commands/prd-gate.spec.ts:248 |
-| 422 | 2026-11-28 | tests/checks/audit-scripts.test.ts:52；tests/tools/authorship.spec.ts:154；tests/tools/deliverables-audit.spec.ts:642 |
+| 422 | 2026-11-28 | tests/checks/audit-scripts.test.ts:53；tests/tools/authorship.spec.ts:154；tests/tools/deliverables-audit.spec.ts:650 |
 | 423 | 2026-11-28 | tests/session/session-diagnose.spec.ts:171 |
 | 424 | 2026-11-28 | tests/repo/release/dev-install.spec.ts:142 |
 | 425 | 2026-12-01 | tests/presets/network-channel.spec.ts:117；tests/presets/network-channel.spec.ts:121；tests/presets/network-channel.spec.ts:135；tests/presets/network-channel.spec.ts:150 |

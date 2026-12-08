@@ -50,7 +50,7 @@ export interface ConvergenceSliceScene {
  * 为什么住这里：**收敛切片的命名有两代**——旧 `memory-convergence-<日期>[-N]`（至 2026-10-07）、
  * 新 `convergence-<日期>`（2026-10-30 起不再新写：证据随归档件走 `deliverables-archive/<dir>/journal/`；
  * 本判据只为存量与预算口径保留）。命名知识属收敛面，
- * 所以过滤器住这里、由预算门禁（`checks/gates/snapshots-budget.mjs`）消费；判据单一来源，
+ * 所以过滤器住这里、由预算门禁（`checks/gates/snapshots-budget.ts`）消费；判据单一来源，
  * 且可被 keyless 单测直接钉（`checks/**` 不许被 tests 导入 ⇒ 住在门禁里就测不到）。
  */
 export function convergenceSlices(input: {
@@ -129,7 +129,7 @@ export function pickArchivedJournal(input: { dirs?: readonly string[]; slug: str
 }
 
 /**
- * 台账「参与」列的规范写法（2026-10-16 立；口径唯一家 = 门禁 `checks/gates/ledger-participation.mjs` 注释）。
+ * 台账「参与」列的规范写法（2026-10-16 立；口径唯一家 = 门禁 `checks/gates/ledger-participation.ts` 注释）。
  *
  * 为什么住这里：**写入点（`converge.mjs` 追加台账行）与守卫（门禁）必须同一把尺**——否则
  * 收敛写进去的行会被自家门禁判红（2026-10-16 实测：真动议收敛后新增一行即触发

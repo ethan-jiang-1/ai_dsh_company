@@ -2,7 +2,7 @@
 
 Status: implemented
 
-> Owns: `checks/gates/replay-scene-liveness.mjs`
+> Owns: `checks/gates/replay-scene-liveness.ts`
 > Pin: `replay-scene-liveness`
 > Supersedes: 无
 

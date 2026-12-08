@@ -1,5 +1,5 @@
 // 状态：常驻
-// 何时跑：改 `checks/pre-push-surfaces.mjs`（push 范围计算）或 `tools/lib/core/asset-lanes.ts` SURFACE_RULES 后；
+// 何时跑：改 `checks/pre-push-surfaces.ts`（push 范围计算）或 `tools/lib/core/asset-lanes.ts` SURFACE_RULES 后；
 //   `pnpm test:checks`（pre-push 也跑）。keyless，秒级，不进 pnpm test。
 // 跑法：`pnpm exec vitest run --config vitest.checks.config.ts tests/checks/pre-push-surfaces.test.ts`
 //
@@ -24,7 +24,7 @@ import { fileURLToPath } from 'node:url'
 import assert from 'node:assert/strict'
 import { test } from 'vitest'
 
-const SCRIPT = fileURLToPath(new URL('../../checks/pre-push-surfaces.mjs', import.meta.url))
+const SCRIPT = fileURLToPath(new URL('../../checks/pre-push-surfaces.ts', import.meta.url))
 const ZERO = '0000000000000000000000000000000000000000'
 const CLIENT_FILE = 'packages/company-pack/src/client/wiring/error-ring.ts'
 const DOC_FILE = 'docs/README.md'
@@ -58,7 +58,7 @@ function repo(): TempGitRepo {
 function run(workdir: string, refs: readonly string[]): { readonly status: number | null; readonly out: string } {
   const stdinPath = join(workdir, 'refs.txt')
   writeFileSync(stdinPath, `${refs.join('\n')}\n`)
-  const result = spawnSync(process.execPath, [SCRIPT, '--root', workdir, '--stdin', stdinPath, '--dry-run'], { encoding: 'utf8' })
+  const result = spawnSync(process.execPath, ['--import', 'tsx/esm', SCRIPT, '--root', workdir, '--stdin', stdinPath, '--dry-run'], { encoding: 'utf8' })
   return { status: result.status, out: `${result.stdout}${result.stderr}` }
 }
 
@@ -128,7 +128,7 @@ test('merge 提交（remote 全零）：合并结果里的 surface 改动必须�
 // 负例留证 2026-11-16（二轮）：删掉 unseen → exitCode 1 的分支 → ⑤ 红（exit 0）；
 //   去掉 normalizePath → ⑥ 红（`./` 打印未分类、无反斜杠命中）。
 test('未登记改动面：--dry-run 退出非零并点名登记（2026-11-16 二轮，BUG-199）', () => {
-  const result = spawnSync(process.execPath, [SCRIPT, '--dry-run', '--paths', 'zz-unregistered/file.txt'], { encoding: 'utf8' })
+  const result = spawnSync(process.execPath, ['--import', 'tsx/esm', SCRIPT, '--dry-run', '--paths', 'zz-unregistered/file.txt'], { encoding: 'utf8' })
   const out = `${result.stdout}${result.stderr}`
   assert.notEqual(result.status, 0, `未分类必须阻断（不能只打印）：${out}`)
   assert.match(out, /未分类改动面/, out)
@@ -137,7 +137,7 @@ test('未登记改动面：--dry-run 退出非零并点名登记（2026-11-16 �
 
 test('--paths 归一 ./ 与反斜杠：与裸路径同一结论（2026-11-16 二轮，BUG-201）', () => {
   const runPaths = (paths: string): SpawnSyncReturns<string> =>
-    spawnSync(process.execPath, [SCRIPT, '--dry-run', '--paths', paths], { encoding: 'utf8' })
+    spawnSync(process.execPath, ['--import', 'tsx/esm', SCRIPT, '--dry-run', '--paths', paths], { encoding: 'utf8' })
   const bare = runPaths('packages/company-pack/src/lib/presence/presence.ts')
   const dot = runPaths('./packages/company-pack/src/lib/presence/presence.ts')
   const win = runPaths('packages\\company-pack\\src\\lib\\presence\\presence.ts')
@@ -210,7 +210,7 @@ test('--exec-plan --dry-run：docs-only 走快速路径，代码/探针改动按
 // 负例留证 2026-11-27（BUG-407）：把 localSurfacePaths 改回退化 HEAD~1..HEAD → 单 commit 仓报 bad object 崩红、
 //   无 upstream 多提交分支漏掉父提交 client-load 红；把 --exec-plan 的 planVitestRun 拆回两次调用 → merged/full 断言红。
 test('--lanes-only --dry-run：收口命令精准列出命中面、--all 全量、自动嗅探未推送/单提交仓，且 unseen 仍 fail-closed（BUG-407）', () => {
-  const all = spawnSync(process.execPath, [SCRIPT, '--lanes-only', '--all', '--dry-run'], { encoding: 'utf8' })
+  const all = spawnSync(process.execPath, ['--import', 'tsx/esm', SCRIPT, '--lanes-only', '--all', '--dry-run'], { encoding: 'utf8' })
   assert.equal(all.status, 0, all.stdout + all.stderr)
   assert.match(all.stdout, /应跑 client-load、preset、replay/, all.stdout)
 
@@ -222,7 +222,7 @@ test('--lanes-only --dry-run：收口命令精准列出命中面、--all 全量�
   assert.equal(one.status, 0, one.stdout + one.stderr)
   assert.match(one.stdout, /应跑 client-load/, one.stdout)
 
-  const unseen = spawnSync(process.execPath, [SCRIPT, '--lanes-only', '--dry-run', '--paths', 'zz-unseen/file.txt'], { encoding: 'utf8' })
+  const unseen = spawnSync(process.execPath, ['--import', 'tsx/esm', SCRIPT, '--lanes-only', '--dry-run', '--paths', 'zz-unseen/file.txt'], { encoding: 'utf8' })
   assert.notEqual(unseen.status, 0, unseen.stdout + unseen.stderr)
   assert.match(unseen.stdout, /未分类改动面/, unseen.stdout)
 
@@ -230,7 +230,7 @@ test('--lanes-only --dry-run：收口命令精准列出命中面、--all 全量�
   const single = repo()
   try {
     single.commit(CLIENT_FILE, 'export const rootOnly = 1\n', 'feat: initial client')
-    const res = spawnSync(process.execPath, [SCRIPT, '--root', single.dir, '--lanes-only', '--dry-run'], { encoding: 'utf8' })
+    const res = spawnSync(process.execPath, ['--import', 'tsx/esm', SCRIPT, '--root', single.dir, '--lanes-only', '--dry-run'], { encoding: 'utf8' })
     const out = `${res.stdout}${res.stderr}`
     assert.equal(res.status, 0, `单 commit 仓不许崩：${out}`)
     assert.match(out, /应跑 client-load/, `单 commit 根提交 client 改动必须命中 client-load：${out}`)
@@ -241,7 +241,7 @@ test('--lanes-only --dry-run：收口命令精准列出命中面、--all 全量�
   try {
     multi.commit(CLIENT_FILE, 'export const parentClient = 1\n', 'feat: client')
     multi.commit(DOC_FILE, '# docs\n', 'docs: follow-up')
-    const res = spawnSync(process.execPath, [SCRIPT, '--root', multi.dir, '--lanes-only', '--dry-run'], { encoding: 'utf8' })
+    const res = spawnSync(process.execPath, ['--import', 'tsx/esm', SCRIPT, '--root', multi.dir, '--lanes-only', '--dry-run'], { encoding: 'utf8' })
     const out = `${res.stdout}${res.stderr}`
     assert.equal(res.status, 0, out)
     assert.match(out, /应跑 client-load/, `无 upstream 多提交分支不能静默漏掉父提交 client-load：${out}`)

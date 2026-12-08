@@ -2,7 +2,7 @@
 
 Status: implemented
 
-> Owns: `checks/gates/bare-path.mjs`
+> Owns: `checks/gates/bare-path.ts`
 > Pin: `bare-path`
 > Supersedes: 无
 
@@ -12,7 +12,7 @@ Status: implemented
 
 一条写进注释的政策，在批量生产死指针
 
-`checks/gates/bare-path.mjs` 的 `bare-path` 门禁把 `notes/implemented/` 划进「**观察档**」，注释原文：
+`checks/gates/bare-path.ts` 的 `bare-path` 门禁把 `notes/implemented/` 划进「**观察档**」，注释原文：
 
 > **观察档**（`implemented/` `postmortem/`）= **记录当时事实**的档案——里面引的路径**当时是对的**
 > （实测 36/39 条是 vendor 上游改过名）。**改它就是篡改记录** ⇒ 每次提醒、不判红。
@@ -104,7 +104,7 @@ Status: implemented
   2. **豁免仍生效**：给生效日前的 Note 追加死路径 → **仍然 全绿**
      （当时样本是一篇 2026-09-21 的日记，该文件已在同日清扫中删除；豁免按文件名日期，不绑定某一篇）→ 还原 → 绿。
   3. `zz-` 记号：负例假路径不再命中（N1/N3 的两条 Note 由红转绿即是证据）。
-- 注释与本条 Note 一致：`checks/gates/bare-path.mjs` 里那句「改它就是篡改记录」已删除并写明为什么错。
+- 注释与本条 Note 一致：`checks/gates/bare-path.ts` 里那句「改它就是篡改记录」已删除并写明为什么错。
 
 ## 验证记录（2026-10-09 实施）
 

@@ -48,9 +48,9 @@ quality-loop/{brief.md, handoff-r<N>.md, verdict-r<N>.md, dispositions-r<N>.md}
 
 ```sh
 source tools/dev/env.sh
-node checks/audit/quality-loop-audit.mjs --self-test                      # 判据自证：红→还原→绿
-node checks/audit/quality-loop-audit.mjs --workspace company-workspace    # 扫全部交付目录
-node checks/audit/quality-loop-audit.mjs --deliverable <交付目录>          # 点名一份
+tsx checks/audit/quality-loop-audit.ts --self-test                      # 判据自证：红→还原→绿
+tsx checks/audit/quality-loop-audit.ts --workspace company-workspace    # 扫全部交付目录
+tsx checks/audit/quality-loop-audit.ts --deliverable <交付目录>          # 点名一份
 ```
 
 它核七件事（实现 = `tools/lib/company/quality-loop.ts`）：两个独立 activation（session/preset/depth）、

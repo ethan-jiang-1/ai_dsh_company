@@ -3,7 +3,7 @@
 // 为什么：我们的「冻结」此前只是散文承诺。2026-11-30 实测：60 天内 `notes/archived/*.md` 被改了
 //   44 次（多为追移动后的链接），而门禁 `notes-archived-links` 还逼着继续修。冻结层越硬，活跃区越敢删；
 //   软冻结两边都吃亏。这里把封存做成**事实**：逐文件 sha256 + append-only 清单。
-// 边界：纯逻辑（不读盘、不跑 git），盘面走查住 checks/gates/notes-archive-seal.mjs，写入住
+// 边界：纯逻辑（不读盘、不跑 git），盘面走查住 checks/gates/notes-archive-seal.ts，写入住
 //   tools/repo/notes-seal.mjs。清单一旦写下，只许追加，不许改值与删行。
 import { createHash } from 'node:crypto'
 import { errorMessage } from './window-contract.ts'

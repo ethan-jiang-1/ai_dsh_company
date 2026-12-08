@@ -2,7 +2,7 @@
 
 Status: implemented
 
-> Owns: `checks/gates/surface-coverage.mjs#SURFACE_RULES`
+> Owns: `checks/gates/surface-coverage.ts#SURFACE_RULES`
 > Pin: `surface-coverage`
 > Supersedes: 无
 
@@ -18,7 +18,7 @@ Status: implemented
 上一轮的守卫修的是「旧搬移残留」，但每条判据的**面**都是按当时出事的样本/后缀/文件清单写的；Round 93 用同样的注入/变异手法证明它们仍是样本级判据。本批把五类判据的面各自推到载体全集：
 
 1. **面规则完备性**（192/199/201）。`asset-lanes.spec` 的完备性只查 20 条样本 + 顶层目录，19 条 tracked 路径既无 asset 也无 `coveredBy` 仍绿；选择器对 `unseen` 只打印不阻断；`--paths` 不归一 `./`。新增结构门禁
-   `checks/gates/surface-coverage.mjs`：`git ls-files -z` 全集逐条过 `selectSurfaces`，`unseen` 非空即红（修复提交 1924 条，零写入）。19 条路径按语义登记：`locale/** → client-load`（用户可见文案）、包 `package.json`/`tsconfig*`/`tsdown.config.ts`/`scripts/**` → 全量 test + 类型面 + verify、
+   `checks/gates/surface-coverage.ts`：`git ls-files -z` 全集逐条过 `selectSurfaces`，`unseen` 非空即红（修复提交 1924 条，零写入）。19 条路径按语义登记：`locale/** → client-load`（用户可见文案）、包 `package.json`/`tsconfig*`/`tsdown.config.ts`/`scripts/**` → 全量 test + 类型面 + verify、
    `LICENSE`/`icon.svg` → verify、根 dotfile / `_dist` 手册 / market 暂存 / runtime 白名单 → lint + dup + verify。`pre-push-surfaces.mjs` 对 `unseen` 一律退出非零（含 `--dry-run`），`--paths` 先做反斜杠/`./`/`a//b` 归一。
 2. **「命中」必须是普通文件**（193）。阈值键、活指针、构建产物三处判据都从 `existsSync` 换成 `statSync().isFile()`——目录键在 vitest 里同样静默失效，目录名伪装成 spec 文件也不是可跑的 spec。
 3. **活指针的载体面**（194/195）。源码面补 `.js/.mjs`（`markdown-shape-core.js` 是产品源码）；新增 `packages/company-pack/presets/**` 与 `.agents/skills/**` 两个面（随包分发、模型可读的 SKILL 是活指令）；`FACES` 成为单一表，面内一起判。

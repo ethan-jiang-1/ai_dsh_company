@@ -1,73 +1,73 @@
 {
-  "generatedAt": "2026-12-07",
+  "generatedAt": "2026-12-08",
   "files": {
-    "checks/lib/authorship.mjs": {
+    "checks/lib/authorship.ts": {
       "statements": 100,
       "branches": 100
     },
-    "checks/lib/backlog-liveness.mjs": {
-      "statements": 98.39,
-      "branches": 94.22
+    "checks/lib/backlog-liveness.ts": {
+      "statements": 98.41,
+      "branches": 95.29
     },
-    "checks/lib/carrier-registry.mjs": {
+    "checks/lib/carrier-registry.ts": {
       "statements": 0,
       "branches": 100
     },
-    "checks/lib/company-static-audit.mjs": {
-      "statements": 96.33,
-      "branches": 90.6
+    "checks/lib/company-static-audit.ts": {
+      "statements": 96.53,
+      "branches": 90.97
     },
-    "checks/lib/coverage-baseline.mjs": {
+    "checks/lib/coverage-baseline.ts": {
       "statements": 100,
-      "branches": 97.29
+      "branches": 97.32
     },
-    "checks/lib/deliverables-audit.mjs": {
-      "statements": 94.65,
-      "branches": 84.74
+    "checks/lib/deliverables-audit.ts": {
+      "statements": 97.96,
+      "branches": 89.22
     },
-    "checks/lib/entry-probe.mjs": {
-      "statements": 94.64,
+    "checks/lib/entry-probe.ts": {
+      "statements": 94.91,
       "branches": 96.15
     },
-    "checks/lib/refactor-drift.mjs": {
-      "statements": 99.26,
-      "branches": 92.38
+    "checks/lib/refactor-drift.ts": {
+      "statements": 99.27,
+      "branches": 93.39
     },
-    "checks/lib/replay-fixture-freshness.mjs": {
+    "checks/lib/replay-fixture-freshness.ts": {
       "statements": 95.45,
+      "branches": 86.36
+    },
+    "checks/lib/replay-logic.ts": {
+      "statements": 100,
+      "branches": 98.51
+    },
+    "checks/lib/retired-paths.ts": {
+      "statements": 92.85,
       "branches": 84.61
     },
-    "checks/lib/replay-logic.mjs": {
-      "statements": 100,
-      "branches": 96.37
-    },
-    "checks/lib/retired-paths.mjs": {
-      "statements": 92.3,
-      "branches": 83.33
-    },
-    "checks/lib/snapshot-index.mjs": {
+    "checks/lib/snapshot-index.ts": {
       "statements": 100,
       "branches": 100
     },
-    "checks/lib/src-layering.mjs": {
-      "statements": 96.95,
-      "branches": 89.65
+    "checks/lib/src-layering.ts": {
+      "statements": 97.54,
+      "branches": 93.51
     },
-    "checks/lib/surface-matrix.mjs": {
-      "statements": 88.23,
-      "branches": 73.11
+    "checks/lib/surface-matrix.ts": {
+      "statements": 88.37,
+      "branches": 74.15
     },
-    "checks/lib/tracked-secrets.mjs": {
+    "checks/lib/tracked-secrets.ts": {
       "statements": 92.85,
       "branches": 75
     },
-    "checks/lib/tracked-token.mjs": {
+    "checks/lib/tracked-token.ts": {
       "statements": 100,
       "branches": 100
     },
-    "checks/lib/ui-expected.mjs": {
-      "statements": 97.5,
-      "branches": 71.87
+    "checks/lib/ui-expected.ts": {
+      "statements": 100,
+      "branches": 75
     },
     "packages/company-pack/src/index.ts": {
       "statements": 76.61,
@@ -1121,6 +1121,10 @@
       "statements": 0,
       "branches": 100
     },
+    "tools/lib/probe/playwright-types.d.ts": {
+      "statements": 100,
+      "branches": 100
+    },
     "tools/lib/probe/probe-kit.ts": {
       "statements": 100,
       "branches": 93.33
@@ -1216,7 +1220,7 @@
   },
   "exemptions": [
     {
-      "path": "checks/lib/carrier-registry.mjs",
+      "path": "checks/lib/carrier-registry.ts",
       "reason": "写入口登记表：由 company-root-carriers 门禁间接消费，尚无直接 spec",
       "removeWhen": "改这个文件时同 diff 补 spec，或删除/合并进 safe-file"
     },

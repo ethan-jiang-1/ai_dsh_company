@@ -37,8 +37,8 @@
 | 现象 | 从哪一层查 | 下一步证据 |
 |---|---|---|
 | 公司角色没出现 / 组合不对 | profile 与最终组合 | `pnpm dsh --profile company --dump-config`；见 [run-ops.md §2](./guides/run-ops.md#2-调试阶梯组合层--会话层不跳层) |
-| 名册有角色但创建失败 | 实际 preset 挂载 | `node checks/lanes/preset.entry.mjs`（dump/扫描不能替代挂载） |
-| 改动没生效 / 页面加载失败 | 构建产物与 client 装配 | `node checks/lanes/client-load.entry.mjs` · [run-ops.md §4](./guides/run-ops.md#4-现场排障-runbook症状--动作) |
+| 名册有角色但创建失败 | 实际 preset 挂载 | `tsx checks/lanes/preset.entry.ts`（dump/扫描不能替代挂载） |
+| 改动没生效 / 页面加载失败 | 构建产物与 client 装配 | `tsx checks/lanes/client-load.entry.ts` · [run-ops.md §4](./guides/run-ops.md#4-现场排障-runbook症状--动作) |
 | 交付物、作者或 journal 不对 | 会话日志与工作区审计 | [checks/README.md](../checks/README.md) 对应审计脚本 |
 
 ## 三层依赖纪律（`notes/` 与 `_backlog/` 的分界）

@@ -1,6 +1,6 @@
 // 基于 DSH 原生 `JsonlSessionPersistence` 的确定性会话种盘驱动（tools/drivers/）。
 //
-// 为什么存在：此前 `ui-scene.entry.mjs` 手算目录 bucket 编码并手拼裸 `zstdCompressSync` 帧，
+// 为什么存在：此前 `ui-scene.entry.ts` 手算目录 bucket 编码并手拼裸 `zstdCompressSync` 帧，
 // 一旦上游容器格式或投影演进就静默漂移；现在改走真 `Context` + `@deepseek-ai/dsh-session-persistence-jsonl`
 // 写入真实 v4 持久化日志（支持父/子会话、已中断终态、`subagent/catalog` v3 与 `standard` 会话），
 // 让免 LLM Key 的真浏览器场景可直接冷读真实 `session/list` 与 `byId[id].projectionValues`。

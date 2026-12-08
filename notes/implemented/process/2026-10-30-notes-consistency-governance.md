@@ -77,7 +77,7 @@ npx vitest run tests/tools/notes-audit.spec.ts
 #   16 passed（解析/收据/死路径/取代回链/活引用/状态行 + 否定句豁免）
 pnpm notes:audit
 #   implemented 74 / archived 69 / receipts 21（均不含 README）；收据候选 0 / 无决定节 0 / 死路径 0 / 取代缺回链 0 / 零入链 41
-node checks/run-gates.mjs
+tsx checks/run-gates.ts
 #   负例：临时 zz note 说“取代”且目标无回链 → FAIL notes-supersession: …:5 → … 缺 `…` 指针
 #   删临时 note → PASS notes-supersession ×74；ALL PASS（52 门，2 门无对象）
 pnpm test

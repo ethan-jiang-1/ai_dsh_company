@@ -1,5 +1,5 @@
 // 状态：常驻
-// 何时跑：改 `checks/gates/proposals.mjs` 或 proposed/ 的格式后；`pnpm test:checks`。
+// 何时跑：改 `checks/gates/proposals.ts` 或 proposed/ 的格式后；`pnpm test:checks`。
 // 跑法：`pnpm exec vitest run --config vitest.checks.config.ts tests/checks/proposals.test.ts`
 //
 // 为什么：proposal-scheduled 只查「验收标准非空」时，「测试通过」也能绿——2026-11-30 把可执行标记
@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import assert from 'node:assert/strict'
 import { test } from 'vitest'
-import * as gate from '../../checks/gates/proposals.mjs'
+import * as gate from '../../checks/gates/proposals.ts'
 
 const LIFECYCLES = ['proposed', 'implemented', 'rejected', 'archived']
 
@@ -66,7 +66,7 @@ test('验收标准写成「测试通过」→ 红（无可执行标记）', () =
 
 test('验收标准带命令 / Given-When-Then / assert → 绿', () => {
   withTree((root) => {
-    writeProposal(root, note({ acceptance: '`node checks/gates/proposals.mjs`；Given/When/Then；assert.equal' }))
+    writeProposal(root, note({ acceptance: '`node --import tsx/esm checks/gates/proposals.ts`；Given/When/Then；assert.equal' }))
     assert.deepEqual(messagesOf(root).filter(line => line.startsWith('FAIL')), [])
   })
 })

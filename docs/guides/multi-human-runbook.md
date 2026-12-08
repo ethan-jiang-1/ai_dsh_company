@@ -83,7 +83,7 @@ CEO 门、人应答 → final + present）。证据快照已随真实部署证�
    - **没有**：**跨进程 / 跨 `$DSH_HOME` / 外部编辑器**的共享租约——**E2 实测（真 fs-local × 2 进程）**：
      同版本守卫写 ×20 轮 20/20 双双成功互踩（守卫检查与发布间无跨进程原子性）⇒ 跨进程互斥的正解 =
      `dsh-atomic-write`（维护者/脚本侧）；**无版本期望的写仍是无条件原子覆盖**。
-    - **分野（2026-10-05 T3/T4 实测，原 `cross-process-fs-probe.mjs` 已退役，现由 `checks/lanes/company-root-process.e2e.mjs` 守卫）**：覆盖写
+    - **分野（2026-10-05 T3/T4 实测，原 `cross-process-fs-probe.mjs` 已退役，现由 `checks/lanes/company-root-process.e2e.ts` 守卫）**：覆盖写
       （replaceIfVersion）跨进程竞态窗 20/20 命中；**创建（createIfAbsent）= hard-link no-replace
       原子发布、20/20 一胜一拒**（fsio.ts:584 硬链接不可替换发布，内核级原子）⇒ **`claim=acknowledged`的
       机器可查抢注跨进程闭合**——竞态窗只在覆盖写路径（由先读再写 + 单写进程约定覆盖）。
@@ -106,7 +106,7 @@ CEO 门、人应答 → final + present）。证据快照已随真实部署证�
    若稿经他人代笔后由本人复核收回署名，**必须**加一行
    `本稿由 <角色> 根会话复核并署名（首版系 <谁的会话> 代笔）`——
    真实先例：`deliverables-archive/2026-09-26-sea-reconcile-2026/drafts/cfo.md`（已归档；live `deliverables/` 不留旧稿）。
-   **机器核对** = `checks/audit/authorship-audit.mjs`（比对署名行与实际写入会话的 preset）。
+   **机器核对** = `checks/audit/authorship-audit.ts`（比对署名行与实际写入会话的 preset）。
 
 ## 5. 迁移清单（搬共享目录到真实多人环境）
 

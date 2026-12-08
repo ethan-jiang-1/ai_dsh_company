@@ -32,5 +32,5 @@ description: Use when adding or changing any company Web UI string, panel, tab, 
 
 1. `set -o pipefail && pnpm lint && pnpm typecheck`（覆盖 R2/R3/R4/R5 架构缝与 TS 契约）。
 2. `set -o pipefail && pnpm test tests/client`（含 `client-css.spec.ts`、`company-panel-contract-generator.spec.ts`、`company-ui-journeys.spec.ts`）。
-3. 触及布局/交互/页签时实跑隔离真浏览器：`source tools/dev/env.sh && node checks/lanes/ui-scene.entry.mjs --isolated --audit-layout --slash-check && node checks/lanes/ui-scene.entry.mjs --isolated --lang en`。
+3. 触及布局/交互/页签时实跑隔离真浏览器：`source tools/dev/env.sh && tsx checks/lanes/ui-scene.entry.ts --isolated --audit-layout --slash-check && tsx checks/lanes/ui-scene.entry.ts --isolated --lang en`。
 4. 修改注册/文案若涉及 `ui-expected` 金样，同 diff 核对 `--isolated --expected`；只报告实际跑通的命令。

@@ -2,7 +2,7 @@
 
 Status: implemented
 
-> Owns: `checks/gates/naming-contract.mjs`
+> Owns: `checks/gates/naming-contract.ts`
 > Pin: `tests/checks/naming-contract.test.ts`
 > Supersedes: 无
 
@@ -29,10 +29,10 @@ Status: implemented
    - `golden → expected`：`ui.expected.json`、`ui-expected-freshness.mjs`、`ui-expected.mjs`、`ui-expected.spec.ts`、
      `--expected` / `--refresh-expected`。理由 = 同仓 `workspace.expected/` 已用 expected；DSH 亦有禁 golden 的门。
    - runner 正名：`fast-lane.mjs` / `keyless-lane.mjs`（名字说明"只调度"）。
-   - `refactor-drift-oracle.mjs` → `checks/audit/refactor-drift-audit.mjs`（工具，不是冒烟；移出注册表；2026-11-16 随后续面整理迁 checks/audit）。
-   - probes/team/quality-loop-audit.mjs（旧名） → `checks/audit/quality-loop-audit.mjs`（只读审计归位）。
+   - `refactor-drift-oracle.mjs` → `checks/audit/refactor-drift-audit.ts`（工具，不是冒烟；移出注册表；2026-11-16 随后续面整理迁 checks/audit）。
+   - probes/team/quality-loop-audit.mjs（旧名） → `checks/audit/quality-loop-audit.ts`（只读审计归位）。
    - 三个浏览器探针 → `*-probe.mjs`；`read-barrier/index.mjs` 是 fixture 入口，不再是"第 69 个探针"（从 PROBES/census 摘出）。
-6. **`naming-contract` 门禁**（`checks/gates/naming-contract.mjs`，已接线）：smoke 根文件只许 `-smoke` / `-lane`；
+6. **`naming-contract` 门禁**（`checks/gates/naming-contract.ts`，已接线）：smoke 根文件只许 `-smoke` / `-lane`；
    probes 只许 `-probe`（`<域>/<fixture>/index.mjs` 例外）；audit 只许 `-(audit|check|eval|ratchet)`；
    **资产面**文件名禁词（golden/util/misc/helper/common/tmp/temp/new/old/copy/backup）。
    禁词只扫资产面，不扫 `tests/**` 与 `docs/`——那里的 `copy`（文案）、`temp-env`（临时环境）是准确用词。
@@ -67,11 +67,11 @@ Status: implemented
 | 静态质量 | lint / dup / coverage-ratchet | 0 clones / `PASS（191 文件；5 豁免）` |
 
 | Phase 2 改名 | `git mv` 9 组 + 文本引用重写 | 41 个活文件改写；非归档的旧名引用只剩历史叙述 |
-| naming-contract 负例① | checks/lanes/foo-oracle.mjs（负例假路径） 临时落盘 + verify | `FAIL naming-contract: checks/lanes/foo-oracle.mjs → 期望 -smoke.mjs（资产）或 -lane.mjs（runner）`；删除 → 绿 |
+| naming-contract 负例① | checks/lanes/foo-oracle.ts（负例假路径） 临时落盘 + verify | `FAIL naming-contract: checks/lanes/foo-oracle.ts → 期望 -smoke.mjs（资产）或 -lane.mjs（runner）`；删除 → 绿 |
 | 负例② | probes/bar-e2e.mjs（负例假路径） | `FAIL naming-contract: probes/bar-e2e.mjs → 期望 -probe.mjs（fixture 入口只允许 <域>/<fixture>/index.mjs）`；删除 → 绿 |
-| 负例③ | checks/lanes/golden-thing-smoke.mjs（负例假路径） | `FAIL naming-contract: … 文件名含禁用词 golden（改用准确的词，如 expected）`；删除 → 绿 |
+| 负例③ | checks/lanes/golden-thing-smoke.ts（负例假路径） | `FAIL naming-contract: … 文件名含禁用词 golden（改用准确的词，如 expected）`；删除 → 绿 |
 | 注册表/census | `node tools/repo/test-census.mjs --write` | 冒烟 31 / 探针 67（工具移出、审计移出、fixture 摘出） |
-| 执行下限 | `node checks/audit/coverage-ratchet.mjs --update` | 191 文件、5 豁免；新路径进入基线，PASS |
+| 执行下限 | `tsx checks/audit/coverage-ratchet.ts --update` | 191 文件、5 豁免；新路径进入基线，PASS |
 | 全链 | test / typecheck / lint / dup / verify | 通过；0；0；0 clones；全绿 |
 
 ## 未覆盖轴

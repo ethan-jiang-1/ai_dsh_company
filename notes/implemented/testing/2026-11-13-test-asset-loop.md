@@ -15,7 +15,7 @@ Status: implemented
 
 ## 决定
 
-1. **lane 注册表住 `tools/lib/core/asset-lanes.ts`，不是卡里计划的 checks/lanes/lanes.mjs。**
+1. **lane 注册表住 `tools/lib/core/asset-lanes.ts`，不是卡里计划的 checks/lanes/lanes.ts。**
    理由：`tests/repo/structure/layering.spec.ts` 禁止 spec import `checks|probes|tools` 下的驱动脚本，
    而注册表必须被 spec 机械校验；`tools/lib/` 是唯一允许的 keyless seam。注册表是纯数据 + 纯函数，
    import 无副作用、不起进程、不读盘。
@@ -30,7 +30,7 @@ Status: implemented
    local sha 全零（删除 ref）= 跳过该 ref，不调 diff。只有手动直跑（无 stdin）才退化 `HEAD~1` 并**打印退化**。
    `--dry-run` 只选不跑。修正的判据与红证 = [八缺陷 Note](../bug-fix/2026-11-14-eight-bug-second-sources.md)。
 4. **每周 lane = classic keyless，skip 清单每次打印。**
-   `checks/lanes/keyless-lane.mjs --ci` 跑 18 条 classic（browser/model 逐条打印 SKIP 与原因）；
+   `checks/lanes/keyless-lane.ts --ci` 跑 18 条 classic（browser/model 逐条打印 SKIP 与原因）；
    CI 挂在 `fresh-clone.yml` 的 macOS 全量 setup 之后（每周一 + 手动）。首几周允许红——那是环境诊断信号，
    处置是修环境或把资产标 `ciSafe:false` + 理由，不删资产。skip 清单每次打印：资产可以手动，但不许静默消失。
 5. **空间完备做成 spec，而不是靠自觉。**
@@ -39,8 +39,8 @@ Status: implemented
 
 
 6. **C 件：覆盖率从「手选阈值」升级为棘轮，并进 pre-push。**
-   pre-push 最后一步从 `pnpm test` 换成 `node checks/audit/coverage-ratchet.mjs`（跑全量测试 + 覆盖率 + 比基线）；
-   实测覆盖率运行 24s，与 test 同量级，不额外花时间。判据纯逻辑 = `checks/lib/coverage-baseline.mjs`：
+   pre-push 最后一步从 `pnpm test` 换成 `tsx checks/audit/coverage-ratchet.ts`（跑全量测试 + 覆盖率 + 比基线）；
+   实测覆盖率运行 24s，与 test 同量级，不额外花时间。判据纯逻辑 = `checks/lib/coverage-baseline.ts`：
    ① 任何文件低于基线 → 红；② 新文件 statements<80 / branches<70 → 红；③ statements<50 的已知空洞必须显式豁免；
    ④ 豁免过期（文件没了或已到 50%）→ 红，逼人删配对。基线 = `checks/lib/coverage-baseline.json`，只升不降。
 7. **现有 5 个低覆盖文件登记为「已知空洞」而不是假装没看见。** 3 个 0% 的 tools/lib 文件
@@ -63,7 +63,7 @@ Status: implemented
 
 ## 备选方案
 
-- **注册表放 checks/lanes/lanes.mjs（卡里原计划）**：spec 只能读文本/正则，改一个字段就假红或漏判；改住 `tools/lib`。
+- **注册表放 checks/lanes/lanes.ts（卡里原计划）**：spec 只能读文本/正则，改一个字段就假红或漏判；改住 `tools/lib`。
 - **surface 列全部七个面**：fast 已覆盖的面重复跑，push 变慢且失败归因重复；删到三条。
 - **每周 job 先做观察性（continue-on-error）**：没有通知就没有可见性，等于又一个"没人看"的资产；
   改为让 schedule 失败（不挡 PR）——失败本身就是诊断信号。
@@ -88,16 +88,16 @@ Status: implemented
 |---|---|---|
 | 空间完备负例（红） | 临时建 checks/lanes/zz-unregistered.mjs + `pnpm vitest run tests/repo/budget/asset-lanes.spec.ts` | `AssertionError: 这些 checks/lanes/*.mjs 没进 tools/lib/core/asset-lanes.ts——新资产必须选 lane（或写 manualReason）: expected [ 'zz-unregistered' ] to deeply equal []` |
 | 还原（绿） | 删除临时文件 + 重跑 | `Tests 通过 (5)` |
-| 按面选面（命中） | `node checks/pre-push-surfaces.mjs --stdin /tmp/refs-client --dry-run`（真实历史 commit `<sha>` 的 parent..commit） | `因为改了 packages/company-pack/src/client/contract/use-company-data.ts（命中 packages/company-pack/src/client/**；client 装配/入口改动 → 真页面零挂载失败）→ client-load-smoke` |
+| 按面选面（命中） | `tsx checks/pre-push-surfaces.ts --stdin /tmp/refs-client --dry-run`（真实历史 commit `<sha>` 的 parent..commit） | `因为改了 packages/company-pack/src/client/contract/use-company-data.ts（命中 packages/company-pack/src/client/**；client 装配/入口改动 → 真页面零挂载失败）→ client-load-smoke` |
 | 按面选面（不命中） | 同上换 docs-only 范围 | `本次未触发面级检查（规则表 = tools/lib/core/asset-lanes.ts SURFACE_RULES）` |
 | fast 迁移后不变 | `pnpm -s smoke:fast` | `全绿（6 条，2.95s）` |
-| 全量成员 | `node checks/lanes/keyless-lane.mjs --list` | 18 条 |
-| 全量 runner | `node checks/lanes/keyless-lane.mjs --ci --filter gates-negative-smoke` | `全绿 / 零失败 / 31 SKIP`（SKIP 逐条打印，含真模型/浏览器/手动理由） |
+| 全量成员 | `tsx checks/lanes/keyless-lane.ts --list` | 18 条 |
+| 全量 runner | `tsx checks/lanes/keyless-lane.ts --ci --filter gates-negative-smoke` | `全绿 / 零失败 / 31 SKIP`（SKIP 逐条打印，含真模型/浏览器/手动理由） |
 | 纯逻辑 | `pnpm vitest run tests/tools/lane-match.spec.ts` | 通过 |
 | 全链 | `pnpm test` / `pnpm typecheck` / `pnpm -s lint` / `pnpm -s dup` / `pnpm verify` | 全量通过；typecheck 0；lint 0；dup 0 clones；verify 全绿 |
 
 
-| 棘轮绿 | `node checks/audit/coverage-ratchet.mjs` | `coverage-ratchet: PASS（190 文件；基线 2026-11-13；豁免 5 条）` |
+| 棘轮绿 | `tsx checks/audit/coverage-ratchet.ts` | `coverage-ratchet: PASS（190 文件；基线 2026-11-13；豁免 5 条）` |
 | 棘轮回归（红） | 基线临时把 `src/lib/shared/run-bundle-paths.ts` 抬到 100 后重跑 | `FAIL [regressed] … statements 75% < 基线 100%` / `branches 0% < 基线 100%`；还原 → PASS |
 | 新文件下限（红） | 临时建 tools/lib/zz-new-untested.mjs 后 `--run` | `FAIL [new-below-floor] tools/lib/zz-new-untested.mjs — 新文件 statements 0% / branches 0%（下限 全数）`；删除 → PASS |
 | 过期豁免（红） | 基线临时加 `tools/lib/zz-gone.mjs` 豁免后重跑 | `FAIL [stale-exemption] tools/lib/zz-gone.mjs — 豁免指向的文件已不存在`；还原 → PASS |

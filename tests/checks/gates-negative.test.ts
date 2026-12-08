@@ -22,29 +22,29 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import assert from 'node:assert/strict'
 import { test } from 'vitest'
-import * as baseClean from '../../checks/gates/base-clean.mjs'
-import * as contentManifest from '../../checks/gates/content-manifest.mjs'
-import * as contentSingleHome from '../../checks/gates/content-single-home.mjs'
-import * as methodContract from '../../checks/gates/method-contract.mjs'
-import * as packContentPaths from '../../checks/gates/pack-content-paths.mjs'
-import * as navCountClaims from '../../checks/gates/nav-count-claims.mjs'
-import * as mdLinks from '../../checks/gates/md-links.mjs'
-import * as docTaxonomy from '../../checks/gates/doc-taxonomy.mjs'
-import * as docBudget from '../../checks/gates/doc-budget.mjs'
-import * as layoutBlock from '../../checks/gates/layout-block.mjs'
-import * as commandRefs from '../../checks/gates/command-refs.mjs'
-import * as scriptIndex from '../../checks/gates/script-index.mjs'
-import * as devProductParity from '../../checks/gates/dev-product-parity.mjs'
-import * as packShape from '../../checks/gates/pack-shape.mjs'
-import * as presetRowDeps from '../../checks/gates/preset-row-deps.mjs'
-import * as handbookBudget from '../../checks/gates/handbook-budget.mjs'
-import * as releaseReady from '../../checks/gates/release-ready.mjs'
-import * as gateWiring from '../../checks/gates/gate-wiring.mjs'
-import * as distFreshness from '../../checks/gates/dist-freshness.mjs'
-import * as gitignoreShape from '../../checks/gates/gitignore-shape.mjs'
-import * as vendorPin from '../../checks/gates/vendor-pin.mjs'
-import * as srcLayering from '../../checks/gates/src-layering.mjs'
-import { verifyPreflightProblems } from '../../checks/run-gates.mjs'
+import * as baseClean from '../../checks/gates/base-clean.ts'
+import * as contentManifest from '../../checks/gates/content-manifest.ts'
+import * as contentSingleHome from '../../checks/gates/content-single-home.ts'
+import * as methodContract from '../../checks/gates/method-contract.ts'
+import * as packContentPaths from '../../checks/gates/pack-content-paths.ts'
+import * as navCountClaims from '../../checks/gates/nav-count-claims.ts'
+import * as mdLinks from '../../checks/gates/md-links.ts'
+import * as docTaxonomy from '../../checks/gates/doc-taxonomy.ts'
+import * as docBudget from '../../checks/gates/doc-budget.ts'
+import * as layoutBlock from '../../checks/gates/layout-block.ts'
+import * as commandRefs from '../../checks/gates/command-refs.ts'
+import * as scriptIndex from '../../checks/gates/script-index.ts'
+import * as devProductParity from '../../checks/gates/dev-product-parity.ts'
+import * as packShape from '../../checks/gates/pack-shape.ts'
+import * as presetRowDeps from '../../checks/gates/preset-row-deps.ts'
+import * as handbookBudget from '../../checks/gates/handbook-budget.ts'
+import * as releaseReady from '../../checks/gates/release-ready.ts'
+import * as gateWiring from '../../checks/gates/gate-wiring.ts'
+import * as distFreshness from '../../checks/gates/dist-freshness.ts'
+import * as gitignoreShape from '../../checks/gates/gitignore-shape.ts'
+import * as vendorPin from '../../checks/gates/vendor-pin.ts'
+import * as srcLayering from '../../checks/gates/src-layering.ts'
+import { verifyPreflightProblems } from '../../checks/run-gates.ts'
 import { sourceFingerprint } from '../../tools/lib/core/pack-source.ts'
 import { mutateFile } from '../support/mutation.ts'
 
@@ -611,17 +611,17 @@ test('gate-wiring：孤儿门禁与门禁总数超 MAX_GATES → 红', () => {
   try {
     mkdirSync(join(root, 'checks'), { recursive: true })
     cpSync(join(ROOT, 'checks/gates'), join(root, 'checks/gates'), { recursive: true })
-    cpSync(join(ROOT, 'checks/run-gates.mjs'), join(root, 'checks/run-gates.mjs'))
-    writeFileSync(join(root, 'checks/gates/zz-extra-gate.mjs'), 'export function run() {}\n')
-    assertFail('gate-wiring：孤儿门禁 → 红', run(gateWiring, root), '未在 run-gates.mjs 接线')
-    const runnerPath = join(root, 'checks/run-gates.mjs')
-    let runner = `${readFileSync(runnerPath, 'utf8')}\nimport * as zzExtraGate from './gates/zz-extra-gate.mjs'\n`
+    cpSync(join(ROOT, 'checks/run-gates.ts'), join(root, 'checks/run-gates.ts'))
+    writeFileSync(join(root, 'checks/gates/zz-extra-gate.ts'), 'export function run() {}\n')
+    assertFail('gate-wiring：孤儿门禁 → 红', run(gateWiring, root), '未在 run-gates.ts 接线')
+    const runnerPath = join(root, 'checks/run-gates.ts')
+    let runner = `${readFileSync(runnerPath, 'utf8')}\nimport * as zzExtraGate from './gates/zz-extra-gate.ts'\n`
     // 封顶棘轮按当前门数推：够到 MAX_GATES 之上再判红，加/退役门都不必改本用例。
-    const gateFiles = readdirSync(join(root, 'checks/gates')).filter(name => name.endsWith('.mjs')).length
+    const gateFiles = readdirSync(join(root, 'checks/gates')).filter(name => /\.(?:mjs|ts)$/.test(name) && !name.endsWith('.d.ts')).length
     for (let extra = 2; extra <= gateWiring.MAX_GATES - gateFiles + 2; extra += 1) {
       const name = `zz-extra-gate-${String(extra)}`
-      writeFileSync(join(root, 'checks/gates', `${name}.mjs`), 'export function run() {}\n')
-      runner += `import * as ${name.replaceAll('-', '_')} from './gates/${name}.mjs'\n`
+      writeFileSync(join(root, 'checks/gates', `${name}.ts`), 'export function run() {}\n')
+      runner += `import * as ${name.replaceAll('-', '_')} from './gates/${name}.ts'\n`
     }
     writeFileSync(runnerPath, runner)
     assertFail(

@@ -37,7 +37,7 @@ describe('checks-index 纯逻辑', () => {
 
   it('扫描公开入口：含 smoke/audit/probes 全树 + tools 三组，排除内部实现', () => {
     const scripts = scanPublicScripts(ROOT)
-    expect(scripts).toContain('checks/lanes/client-load.entry.mjs')
+    expect(scripts).toContain('checks/lanes/client-load.entry.ts')
     expect(scripts).toContain('probes/browser-visual/cdp-probe.mjs')
     expect(scripts).toContain('tools/repo/checks-index.mjs')
     expect(scripts.some(rel => rel.startsWith('tools/lib/'))).toBe(false)
@@ -68,7 +68,7 @@ describe('checks-index 纯逻辑', () => {
     const probeFiles = scripts.filter(rel => rel.startsWith('probes/'))
     const toolFiles = scripts.filter(rel => rel.startsWith('tools/'))
     for (const asset of ASSETS) {
-      expect(laneFiles, `${asset.name} 未出现在 lanes 库存`).toContain(`checks/lanes/${asset.name}.${suffixOf(asset.name)}.mjs`)
+      expect(laneFiles, `${asset.name} 未出现在 lanes 库存`).toContain(`checks/lanes/${asset.name}.${suffixOf(asset.name)}.ts`)
     }
     for (const probe of PROBES) {
       expect(probeFiles, `${probe.name} 未出现在 probes 库存`).toContain(`probes/${probe.domain}/${probe.name}.mjs`)

@@ -1,7 +1,7 @@
 name: Drift Eval (opt-in real DeepSeek API)
 
-# Opt-in weekly & manual live drift evaluation (`checks/lanes/behavior-eval.entry.mjs` +
-# `checks/audit/verifier-calibration-audit.mjs --live`), modeling `vendor/dsh/.github/workflows/e2e.yml`.
+# Opt-in weekly & manual live drift evaluation (`checks/lanes/behavior-eval.entry.ts` +
+# `checks/audit/verifier-calibration-audit.ts --live`), modeling `vendor/dsh/.github/workflows/e2e.yml`.
 # Runs on `macos-latest` (matching `.github/workflows/fresh-clone.yml` `setup-macos`, because
 # full vendor host/runtime/native build depends on macOS setup rather than Linux musl-gcc).
 #
@@ -86,7 +86,7 @@ jobs:
           node tools/dev/setup.mjs --check
 
       # Keyed drift steps: secret is scoped exclusively to these steps (and preflight)
-      # and pinned to the official external API endpoint. `behavior-eval.entry.mjs` runs live
+      # and pinned to the official external API endpoint. `behavior-eval.entry.ts` runs live
       # mode by default when `--mock` is omitted, constructing an isolated temp SDK profile.
       - name: Run live behavior drift evaluation (opt-in)
         env:
@@ -95,7 +95,7 @@ jobs:
           DSH_HOME: ${{ github.workspace }}/runtime/harness-home
         run: |
           set -euo pipefail
-          node checks/lanes/behavior-eval.entry.mjs --repeat "${{ inputs.repeat || '3' }}"
+          pnpm exec tsx checks/lanes/behavior-eval.entry.ts --repeat "${{ inputs.repeat || '3' }}"
 
       - name: Run quality-loop-verifier Judge calibration drift check (opt-in)
         env:
@@ -104,4 +104,4 @@ jobs:
           DSH_HOME: ${{ github.workspace }}/runtime/harness-home
         run: |
           set -euo pipefail
-          node checks/audit/verifier-calibration-audit.mjs --live --json
+          pnpm exec tsx checks/audit/verifier-calibration-audit.ts --live --json

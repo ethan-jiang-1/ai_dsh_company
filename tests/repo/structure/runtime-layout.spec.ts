@@ -11,11 +11,11 @@ const LAUNCH_OVERLAYS = ['company.overlay.yml', 'debug.overlay.yml', 'dev-diag.o
 const RETIRED_RUNTIME_DOCS = ['standalone/', 'human-exits-evidence/', 'harness-home-b/', 'harness-home/b/', 'harness-home/bundle.json', 'runtime/ops']
 const FIXTURE_ALLOW = new Map<string, Set<string>>([
   // gitignore-shape 必须用未登记名证明「新残留目录默认 ignored」
-  ['checks/gates/gitignore-shape.mjs', new Set(['ops', 'e2e', 'probe-drill.mjs', 'README.md'])],
+  ['checks/gates/gitignore-shape.ts', new Set(['ops', 'e2e', 'probe-drill.mjs', 'README.md'])],
   // bare-path 的历史前缀白名单保留 harness-home-b 兼容历史文档
-  ['checks/gates/bare-path.mjs', new Set(['harness-home-b'])],
+  ['checks/gates/bare-path.ts', new Set(['harness-home-b'])],
   // retired-path 登记旧 runtime README 退役条目
-  ['checks/gates/retired-path.mjs', new Set(['README.md'])],
+  ['checks/gates/retired-path.ts', new Set(['README.md'])],
   // 单测纯字符串夹具（不触盘，只测路径解析/归一化/清扫判据）
   ['tests/tools/behavior-eval-cases.spec.ts', new Set(['base.json', 'out.json'])],
   ['tests/tools/session-store-key.spec.ts', new Set(['ws'])],

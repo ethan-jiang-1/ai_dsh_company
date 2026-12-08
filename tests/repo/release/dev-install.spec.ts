@@ -73,7 +73,7 @@ describe('dev 启动器安装规划（dev/产品路径 parity）', () => {
     expect(launcher, 'dev 缓存指纹须纳入 releasePipelineFingerprint（防改 sanitizer 命中旧缓存）').toContain('releasePipelineFingerprint(')
     expect(launcher, '缺 plugin add file:').toMatch(/'plugin', '--profile', 'company', 'add'/)
     expect(launcher, '默认模式必须从 resolveDevMode 来').toContain('resolveDevMode(args)')
-    for (const caller of ['tools/release/export-dist.mjs', 'checks/lanes/release.entry.mjs']) {
+    for (const caller of ['tools/release/export-dist.mjs', 'checks/lanes/release.entry.ts']) {
       expect(readFileSync(join(ROOT, caller), 'utf8'), `${caller} 须共用 repackSanitizedTarball`).toContain('repackSanitizedTarball(')
     }
   })
@@ -137,7 +137,7 @@ describe('dev 初始化工具与角色唯一事实家', () => {
     expect(launcher).toMatch(/\.\.\.launcherArgs,\s*'--',\s*\.\.\.childArgs/)
   })
 
-  // 负例留证 2026-11-28：把 tools/dev/company.mjs 或 checks/lanes/*.entry.mjs 退回失效的 npm_config_store_dir / 仅写 .npmrc ⇒ 本组回归红（pnpm v11
+  // 负例留证 2026-11-28：把 tools/dev/company.mjs 或 checks/lanes/*.entry.ts 退回失效的 npm_config_store_dir / 仅写 .npmrc ⇒ 本组回归红（pnpm v11
   // 忽略两者并报 ERR_PNPM_UNEXPECTED_STORE）；统一走 pnpmIsolationEnv 后绿。BUG-424
   it('BUG-424：pnpmIsolationEnv 走 pnpm v11 生效的 pnpm_config_* 且全仓 dev 启动器与隔离车道零残留失效的 npm_config_store_dir', () => {
     expect(pnpmIsolationEnv({
@@ -165,7 +165,7 @@ describe('dev 初始化工具与角色唯一事实家', () => {
       'tools/dev/company.mjs',
       'tools/repo/sync-dsh.mjs',
       ...readdirSync(join(ROOT, 'checks/lanes'))
-        .filter(f => f.endsWith('.mjs'))
+        .filter(f => f.endsWith('.ts'))
         .map(f => `checks/lanes/${f}`),
     ]
     for (const rel of checkedFiles) {

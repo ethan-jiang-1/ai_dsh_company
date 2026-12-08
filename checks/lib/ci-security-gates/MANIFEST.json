@@ -9,7 +9,7 @@
       "evidence/tuning-before-after.txt"
     ],
     "omitted_reason": "v2 的历史运行输出 = v2 场证据，随 v2 冻结归档；挂载件只冻结可执行判据面与自测夹具（不含运行记录，故也不含运行记录里的样本字面量，避免制造新的命中源）",
-    "divergence": "**四处已登记差异**（其余件与 v2 原件逐字节相同）：① `README.md` 含 v3 挂载增补（横幅 + §8，2026-10-15）——文档而非判据件；② `README.md` 又含 2026-10-17 面分类规则更新（旧口径「锚在闸门自身安装目录」已过时，留着就是下一轮的误读源）——仍是文档；③ `g-a2-secret-scan.mjs` 含 2026-10-17 面分类修复——**本副本唯一落在判据件上的有意差异**；④ `README.md` 含 2026-11-17 当前运行面横幅（security-scan 自 2026-10-24 起扫 packages/company-pack/content）——文档而非判据件。逐字登记见下 `divergence_detail`",
+    "divergence": "**五处已登记差异**（其余件与 v2 原件语义等价）：① `README.md` 含 v3 挂载增补（横幅 + §8，2026-10-15）——文档而非判据件；② `README.md` 又含 2026-10-17 面分类规则更新（旧口径「锚在闸门自身安装目录」已过时，留着就是下一轮的误读源）——仍是文档；③ `g-a2-secret-scan.mjs` 含 2026-10-17 面分类修复——**判据面逻辑差异**；④ `README.md` 含 2026-11-17 当前运行面横幅（security-scan 自 2026-10-24 起扫 packages/company-pack/content）——文档而非判据件；⑤ 2026-12-08（TS Phase 3 Anchor 3A-2）：全组 7 份 `.mjs` 迁为严格可擦除 `.ts`（Node 24 原生直跑，零语义/阈值/判据变化），并同步更新 `.sh` / `README.md` 扩展名引用。逐字登记见下 `divergence_detail`",
     "divergence_detail": {
       "README.md": {
         "kind": "文档（四处变更）",
@@ -69,7 +69,7 @@
   },
   "sha_algorithm": "git hash-object (blob sha1)",
   "files": {
-    "README.md": "0b350d29b928b321ff36473a7a4e5e37ab1f1c50",
+    "README.md": "fc5b78d8767a7de3cc91b57d2061d66124cb9a94",
     "fixtures/boundary/a2-sources-only/drafts/sources/example-fetched-page.txt": "875e52d68d2f8ee87c63fa1ece8fa150d4352046",
     "fixtures/clean/artifacts/benign-skill/LICENSE": "c89469f83fce609f2a1510a38fb77e4878204a66",
     "fixtures/clean/artifacts/benign-skill/SKILL.md": "4e023342dc1d36a030e77368b641c331c7173f23",
@@ -94,14 +94,14 @@
     "fixtures/violations/b1-unregistered-untrusted/register.jsonl": "263a92e5720059fba6f36ccdb751c7313e96a1b6",
     "fixtures/violations/b2-dangerous-commands/commands.txt": "01dfc64e69d7357499d9317bdc07c80d386a74da",
     "fixtures/violations/b3-taint-trace/traces/tainted.jsonl": "14e3148fa428bc9904a7bb58245aad07dbe1af96",
-    "g-a1-cred-reach.mjs": "89b942e0f6def19b223e237089bbc479af0d4324",
-    "g-a2-secret-scan.mjs": "b70395b0ae9de227a4cd1f962f30ca6c4f9fcede",
-    "g-b1-artifact.mjs": "9d140bdcad5b06fb771c980c7657187d4d3ee46d",
-    "g-b2-preexec.mjs": "475c5ccb35fc14af7d32710fe3ca1b9861bb2f07",
-    "g-b3-trace.mjs": "1d6408b1842195eb426e48390a5e4f8bd173a9cf",
-    "lib.mjs": "bb7999821c2c41ab192dd40c10eb30aa736c68ad",
-    "negative-tests.sh": "fe9bf2fbccd3e5110c47e7da91c24791428e6577",
-    "run-gates.mjs": "59dbe9f691286fd1d2caaafc6bc3c397772b0abb",
-    "run-gates.sh": "511712eaa4ca3813659b4948162b9c002e40b9da"
+    "g-a1-cred-reach.ts": "348c6be17a7d32728ccab386672172a184559d6e",
+    "g-a2-secret-scan.ts": "6482a024edd7330a767d21444369b486a30a2350",
+    "g-b1-artifact.ts": "af293175d17c8167ed842aec02dfea0421e09db6",
+    "g-b2-preexec.ts": "6fba4f5dc476acffb871aecc6942b4def013197b",
+    "g-b3-trace.ts": "6865cd943f8b02a909b103a4a090db47a0a52b78",
+    "lib.ts": "b94906c9fe578853b8169c3c0aaec4738bcf11f0",
+    "negative-tests.sh": "d441a42265aaf69a0ff6b427f7fda71a26ae0be0",
+    "run-gates.ts": "f53f5bc06f11de0a65b79fb83a8cec66dca880d6",
+    "run-gates.sh": "c5c2ce852460ed1eaafd0f345da5055c5c3f1e42"
   }
 }

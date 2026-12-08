@@ -89,12 +89,12 @@ describe('编号范围标记：meta 模板', () => {
 
 describe('门禁形态', () => {
   it('company-skeleton 把 process-docs 纳入随包在场检查', () => {
-    const gate = read(join(ROOT, 'checks/gates/company-skeleton.mjs'))
+    const gate = read(join(ROOT, 'checks/gates/company-skeleton.ts'))
     expect(gate, 'company-skeleton 的 required 缺编号合同').toContain('product-types/hardware-software/requirements-model.md')
   })
 
   it('base-clean 把 process-docs 纳入只读内容扫描', () => {
-    const gate = read(join(ROOT, 'checks/gates/base-clean.mjs'))
+    const gate = read(join(ROOT, 'checks/gates/base-clean.ts'))
     expect(gate, 'base-clean 的 TEXT_FILES 缺编号合同').toContain('product-types/hardware-software/requirements-model.md')
   })
 })

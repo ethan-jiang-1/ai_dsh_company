@@ -118,7 +118,7 @@ describe('orientState + renderOrient', () => {
   it('首屏带真页面与失败现场入口（页面 / 诊断 / 证据目录 / 客户端错误日志）', () => {
     const text = renderOrient(orientState({ env: { DSH_HOME: home }, dailyHome: daily, workspaceRoot: workspace }))
     expect(text).toContain('看到真页面 / 查失败现场')
-    expect(text).toContain('ui-scene.entry.mjs')
+    expect(text).toContain('ui-scene.entry.ts')
     expect(text).toContain('--isolated --expected')
     expect(text).toContain('--steps')
     expect(text).toContain('diagnosis/')
@@ -131,8 +131,8 @@ describe('orientState + renderOrient', () => {
   // 2026-11-03 第六轮 R6-04：`--scenario` 曾对所有场景给同一条 replay.e2e 命令；visual 场景没有
   // snapshot.yml，照抄即 ENOENT（实测 exit 1）。复跑入口按场景类型分派。
   it('--scenario 的验证命令按场景类型分派（replay / visual / 归档证据）', () => {
-    expect(scenarioVerification('replay', 'replay/x')).toBe('node checks/lanes/replay.e2e.mjs --scenario replay/x')
-    expect(scenarioVerification('visual', 'visual/x')).toContain('ui-scene.entry.mjs --isolated --expected')
+    expect(scenarioVerification('replay', 'replay/x')).toBe('tsx checks/lanes/replay.e2e.ts --scenario replay/x')
+    expect(scenarioVerification('visual', 'visual/x')).toContain('ui-scene.entry.ts --isolated --expected')
     expect(scenarioVerification('probes', 'probes/x')).toContain('无通用复跑入口')
     expect(runBundleView(ROOT, 'visual/company-shell').verification).toContain('ui-scene.entry')
     expect(runBundleView(ROOT, 'replay/foundation-workspace').verification).toContain('replay.e2e')

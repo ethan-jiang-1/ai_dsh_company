@@ -22,27 +22,27 @@
 
 ## 场景索引
 
-[`snapshot-index`](../checks/gates/snapshot-index.mjs) 门禁：盘上每个 `<kind>/<name>/` 目录必须在本表有 `(kind/name/)` 链接；
+[`snapshot-index`](../checks/gates/snapshot-index.ts) 门禁：盘上每个 `<kind>/<name>/` 目录必须在本表有 `(kind/name/)` 链接；
 新增**场景**同 diff 补行（`probes/` 下的日期子目录不算场景，不补行）。
 
 | 场景 | 现有资产与证明范围 | 消费入口 |
 |---|---|---|
-| [replay/foundation-workspace](replay/foundation-workspace/) | authored 文件工具回放：`workspace.before → expected` 完整树、`.v4.jsonl` + sidecars；无公司事实 | [replay-smoke](../checks/lanes/replay.e2e.mjs) |
-| [replay/company-handbook-smoke](replay/company-handbook-smoke/) | authored 公司包回放：真实挂载 `dsh-company-pack` + `ceo` 预设与公司手册注入面（full 档会话+sidecar 零 diff）；无客户事实 | [replay-smoke](../checks/lanes/replay.e2e.mjs) + [replay-fixture-freshness](../checks/gates/replay-fixture-freshness.mjs) |
-| [replay/company-vp-eng-prd-gate](replay/company-vp-eng-prd-gate/) | authored 公司包回放：`vp-eng` 预设 + 手册注入 + 真实 `prd-gate` pre-execute 拒绝（MR-999 断链）+ 独立 `workspace.expected/` 文件树 oracle；无客户事实 | [replay-smoke](../checks/lanes/replay.e2e.mjs) + [replay-fixture-freshness](../checks/gates/replay-fixture-freshness.mjs) |
-| [replay/company-cfo-signoff-surface](replay/company-cfo-signoff-surface/) | authored 公司包回放：`cfo` 预设 + 手册注入 + `request_signoff`/`present` 工具 schema sidecar 钉死；无客户事实 | [replay-smoke](../checks/lanes/replay.e2e.mjs) + [replay-fixture-freshness](../checks/gates/replay-fixture-freshness.mjs) |
-| [replay/company-support-isolation](replay/company-support-isolation/) | authored support 隔离回放：`worker-researcher` 仅委派短注、零公司手册注入、无 `write`/`edit`/`subagent` 工具面；无客户事实 | [replay-smoke](../checks/lanes/replay.e2e.mjs) + [replay-fixture-freshness](../checks/gates/replay-fixture-freshness.mjs) |
-| [visual/company-shell](visual/company-shell/) | UI 金样：隔离空壳（无会话；默认 workspace 指向隔离公司盘）下公司页签（数以 [ui-expected-freshness](../checks/gates/ui-expected-freshness.mjs) 输出为准）的归一化可见文本；断言外壳与空态，不覆盖会话数据面 | [ui-scene-smoke](../checks/lanes/ui-scene.entry.mjs)（`--isolated --expected`）+ [ui-expected-freshness](../checks/gates/ui-expected-freshness.mjs) |
-| [probes/entry-probe](probes/entry-probe/) | 认证档答卷归档：真模型对入口链 13 题的逐题答案 + 来源哈希（合成任务；无部署/客户数据） | [entry-probe-smoke](../checks/lanes/entry-probe.entry.mjs)（真模型，按日期追加） |
-| [probes/human-loop-e2e](probes/human-loop-e2e/) | 真浏览器回执截图：补料/建议/规矩缺口→裁决→回流三相的人机回路现场（合成任务；无客户数据） | [human-loop-e2e-smoke](../checks/lanes/human-loop-e2e.entry.mjs)（真模型+浏览器，按日期追加） |
-| [corpora/company-behavior-cases](corpora/company-behavior-cases/) | 脱敏合成行为题集（Regression 13 题 + Capability 5 题 + 4 组 1998 蜕变等价改写对，含独立 `before/` 快照，无客户/真实部署数据） | [behavior-eval-corpus](../tools/lib/eval/behavior-eval-corpus.ts) + [behavior-eval](../checks/lanes/behavior-eval.entry.mjs) |
-| [corpora/quality-loop-verifier-calibration](corpora/quality-loop-verifier-calibration/) | 合成 `quality-loop-verifier` 校准集（9 份合规好稿 + 9 份埋入真实缺陷坏稿，覆盖 SA/VV 检查项；无客户数据） | [verifier-calibration](../tools/lib/eval/verifier-calibration.ts) + [verifier-calibration-audit](../checks/audit/verifier-calibration-audit.mjs) |
+| [replay/foundation-workspace](replay/foundation-workspace/) | authored 文件工具回放：`workspace.before → expected` 完整树、`.v4.jsonl` + sidecars；无公司事实 | [replay-smoke](../checks/lanes/replay.e2e.ts) |
+| [replay/company-handbook-smoke](replay/company-handbook-smoke/) | authored 公司包回放：真实挂载 `dsh-company-pack` + `ceo` 预设与公司手册注入面（full 档会话+sidecar 零 diff）；无客户事实 | [replay-smoke](../checks/lanes/replay.e2e.ts) + [replay-fixture-freshness](../checks/gates/replay-fixture-freshness.ts) |
+| [replay/company-vp-eng-prd-gate](replay/company-vp-eng-prd-gate/) | authored 公司包回放：`vp-eng` 预设 + 手册注入 + 真实 `prd-gate` pre-execute 拒绝（MR-999 断链）+ 独立 `workspace.expected/` 文件树 oracle；无客户事实 | [replay-smoke](../checks/lanes/replay.e2e.ts) + [replay-fixture-freshness](../checks/gates/replay-fixture-freshness.ts) |
+| [replay/company-cfo-signoff-surface](replay/company-cfo-signoff-surface/) | authored 公司包回放：`cfo` 预设 + 手册注入 + `request_signoff`/`present` 工具 schema sidecar 钉死；无客户事实 | [replay-smoke](../checks/lanes/replay.e2e.ts) + [replay-fixture-freshness](../checks/gates/replay-fixture-freshness.ts) |
+| [replay/company-support-isolation](replay/company-support-isolation/) | authored support 隔离回放：`worker-researcher` 仅委派短注、零公司手册注入、无 `write`/`edit`/`subagent` 工具面；无客户事实 | [replay-smoke](../checks/lanes/replay.e2e.ts) + [replay-fixture-freshness](../checks/gates/replay-fixture-freshness.ts) |
+| [visual/company-shell](visual/company-shell/) | UI 金样：隔离空壳（无会话；默认 workspace 指向隔离公司盘）下公司页签（数以 [ui-expected-freshness](../checks/gates/ui-expected-freshness.ts) 输出为准）的归一化可见文本；断言外壳与空态，不覆盖会话数据面 | [ui-scene-smoke](../checks/lanes/ui-scene.entry.ts)（`--isolated --expected`）+ [ui-expected-freshness](../checks/gates/ui-expected-freshness.ts) |
+| [probes/entry-probe](probes/entry-probe/) | 认证档答卷归档：真模型对入口链 13 题的逐题答案 + 来源哈希（合成任务；无部署/客户数据） | [entry-probe-smoke](../checks/lanes/entry-probe.entry.ts)（真模型，按日期追加） |
+| [probes/human-loop-e2e](probes/human-loop-e2e/) | 真浏览器回执截图：补料/建议/规矩缺口→裁决→回流三相的人机回路现场（合成任务；无客户数据） | [human-loop-e2e-smoke](../checks/lanes/human-loop-e2e.entry.ts)（真模型+浏览器，按日期追加） |
+| [corpora/company-behavior-cases](corpora/company-behavior-cases/) | 脱敏合成行为题集（Regression 13 题 + Capability 5 题 + 4 组 1998 蜕变等价改写对，含独立 `before/` 快照，无客户/真实部署数据） | [behavior-eval-corpus](../tools/lib/eval/behavior-eval-corpus.ts) + [behavior-eval](../checks/lanes/behavior-eval.entry.ts) |
+| [corpora/quality-loop-verifier-calibration](corpora/quality-loop-verifier-calibration/) | 合成 `quality-loop-verifier` 校准集（9 份合规好稿 + 9 份埋入真实缺陷坏稿，覆盖 SA/VV 检查项；无客户数据） | [verifier-calibration](../tools/lib/eval/verifier-calibration.ts) + [verifier-calibration-audit](../checks/audit/verifier-calibration-audit.ts) |
 
 ## replay/ 与 vendor/dsh 的四处有意识分叉
 
 vendor 的 manifest 是封闭 schema（[`manifest.ts`](../vendor/dsh/packages/test-support/session-snapshot/src/manifest.ts) 的
 `exactKeys` 拒未知字段），本仓**不**走 vendor 的 `parseSnapshotManifest` / `defineXxxSnapshotSuite`（后者 import vitest，
-纯 Node 车道用不了；sidecar 由 [`replay.e2e.mjs`](../checks/lanes/replay.e2e.mjs) 照其源码自算）。分叉是取舍不是漂移——改前先读：
+纯 Node 车道用不了；sidecar 由 [`replay.e2e.ts`](../checks/lanes/replay.e2e.ts) 照其源码自算）。分叉是取舍不是漂移——改前先读：
 
 | 分叉 | vendor | 本仓 | 为什么 |
 |---|---|---|---|
@@ -60,7 +60,7 @@ vendor 的 manifest 是封闭 schema（[`manifest.ts`](../vendor/dsh/packages/te
   资格是判断、判断会过期——**无日期 = 红**；翻 `archived` 必须带当日理由。
 - 体积、索引与注入面由 `snapshots-budget` / `snapshot-index` / `replay-fixture-freshness` 守；UI 金样与注册面一致由
   `ui-expected-freshness` 守。
-- UI 金样的唯一更新入口 = `node checks/lanes/ui-scene.entry.mjs --isolated --refresh-expected`（手改金样 = 让回归网失真）；
+- UI 金样的唯一更新入口 = `tsx checks/lanes/ui-scene.entry.ts --isolated --refresh-expected`（手改金样 = 让回归网失真）；
   隔离场景预置 `home/storages/workspace.json`（`defaultWorkspaceId` → 公司盘）+ pack 骨架 + 空成品索引 / records，
   **不读用户 OS Documents 下的默认 workspace**。
 - `probes/` 按日期追加子目录、**不改写**旧目录（录制 / 归档时点原文按政策不追改）；消费它的 Note 在同 diff 指向新目录。

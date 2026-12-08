@@ -14,14 +14,14 @@ import { splitGfmTableCells, structuralLines } from '../../../tools/lib/core/rep
  * 判据：
  * 1. 每行路径存在，且是公开入口扫描面里的文件；
  * 2. 面类型与文件形状一致（runner / fixture / 已耗；查询只要求路径存在）；
- * 3. 每个 `*-lane.mjs` 都在表里（runner 不会静默漏登记）；
+ * 3. 每个 `*-lane.ts` 都在表里（runner 不会静默漏登记）；
  * 4. 每个 `probes/<domain>/<fixture>/index.mjs` fixture 都在表里；
  * 5. 除 tools/archive/ 外，任何头注 `状态：已耗` 的入口都必须在表里；
  * 6. 例外表里的文件不得同时被注册成 smoke/probe 资产。
  *
  * 不证明：某个入口“实际上”属于哪个面（那是语义审）；也不证明例外理由成立。
  *
- * 负例留证 2026-11-17：在例外表加一行 `checks/lanes/zz-fake.mjs`（非面 runner）
+ * 负例留证 2026-11-17：在例外表加一行 `checks/lanes/zz-fake.ts`（非面 runner）
  *   → 路径不存在 + runner 形状不符两条红；删除 → 绿。
  */
 
@@ -72,8 +72,8 @@ describe('surface-exceptions：例外表与实际文件对账', () => {
       const kind = kindOf(row.face)
       if (kind === undefined) { problems.push(`${row.path}：面列不是「非面（…）」（第 ${String(row.line)} 行）`); continue }
       if (kind === 'runner') {
-        if (!row.path.endsWith('-lane.mjs')) {
-          problems.push(`${row.path}：登记为 runner，但不是 *-lane.mjs`)
+        if (!row.path.endsWith('-lane.ts')) {
+          problems.push(`${row.path}：登记为 runner，但不是 *-lane.ts`)
         }
       } else if (kind === 'fixture') {
         if (basename(row.path) !== 'index.mjs') problems.push(`${row.path}：登记为 fixture，但文件不是 index.mjs`)
@@ -91,7 +91,7 @@ describe('surface-exceptions：例外表与实际文件对账', () => {
     const problems: string[] = []
     const laneDir = join(ROOT, 'checks/lanes')
     for (const entry of readdirSync(laneDir).sort()) {
-      if (!entry.endsWith('-lane.mjs')) continue
+      if (!entry.endsWith('-lane.ts')) continue
       const rel = `checks/lanes/${entry}`
       if (!paths.includes(rel)) problems.push(`${rel}：lane runner 未登记进 surface-exceptions`)
     }
@@ -119,7 +119,7 @@ describe('surface-exceptions：例外表与实际文件对账', () => {
     const problems: string[] = []
     for (const row of rows) {
       if (row.path.startsWith('checks/lanes/')) {
-        const name = basename(row.path).replace(/\.(e2e|entry)\.mjs$/, '')
+        const name = basename(row.path).replace(/\.(e2e|entry)\.ts$/, '')
         if (assetNames.has(name)) problems.push(`${row.path}：在 surface-exceptions，同时是 ASSETS 里的 ${name}`)
       }
       if (row.path.startsWith('probes/')) {

@@ -31,12 +31,12 @@ Status: implemented
    - 原先暂留的 6 域决策台账已由 [retire-decision-ledger-one-home](../simplification/2026-12-04-retire-decision-ledger-one-home.md) 彻底退役，不再维护第三本集中路由表。
 2. **激活 `notes/rejected/` 示范护栏与双向入链闭环**：
    - 从真实历史证据落盘首批历史否决示范件（Redis 写作锁、分身运行时自改 skill、DSH 账号权限层、`worker-workflow` no-go、集中索引/平行 ADR/集中台账），冻结 `notes/archived/` 原件零改动，全部挂回所属活合同；
-   - 在 `tools/lib/session/notes-audit.ts` 与 `checks/gates/notes-supersession.mjs` 同源新增 `rejectedOrphansDocs` 硬判据（`noteLinks` 改走 `mdast` 屏蔽行内反引号伪链接并兼容带 title/引用式链接；`statusMismatch` 复用 `agent-note-tree.mjs` 单一真源 `AGENT_NOTE_STATUS_GRAMMAR` 覆盖 `implemented`/`rejected`/`proposed`；`summary.receipts` 仅扫 `implemented`）：任一活跃 `notes/rejected/` 必须在活 `docs/**/*.md` 有 ≥1 条入链（仅自身/其它 Note/`_backlog/` 均不算）；删除旧 `rejected/` 而活合同未摘链由 `md-links` 咬红。
+   - 在 `tools/lib/session/notes-audit.ts` 与 `checks/gates/notes-supersession.ts` 同源新增 `rejectedOrphansDocs` 硬判据（`noteLinks` 改走 `mdast` 屏蔽行内反引号伪链接并兼容带 title/引用式链接；`statusMismatch` 复用 `agent-note-tree.mjs` 单一真源 `AGENT_NOTE_STATUS_GRAMMAR` 覆盖 `implemented`/`rejected`/`proposed`；`summary.receipts` 仅扫 `implemented`）：任一活跃 `notes/rejected/` 必须在活 `docs/**/*.md` 有 ≥1 条入链（仅自身/其它 Note/`_backlog/` 均不算）；删除旧 `rejected/` 而活合同未摘链由 `md-links` 咬红。
 3. **升级 `pnpm notes:for <path>` 与全仓统一 ADR 找法**：
    - `probes/analyze/notes-audit-probe.mjs` 纳入 `notes/rejected/` 与 `notes/proposed/`；`pnpm notes:for <path>` 默认仅查活跃树（历史考古显式加 `--archived`），支持文件与目录双态合同出链反查、目录前缀引用匹配、`#anchor` 与 `:行号` 剥离及非法/根路径防护，按 `Owns` 精确 → `Owns` 前缀 → `rejected/` 护栏 → 合同出链反查 → 活跃引用五档分层排序（不做广域目录反推单文件误命中）；`pnpm notes:audit --strict` 同步拦截孤儿 `rejected` 与三态状态行错位。
    - 根 `AGENTS.md`、`docs/{README,AGENTS}.md`、`docs/guides/{dev-loop,repo-handoff}.md`、`docs/contracts/repo-hygiene.md`、`docs/reference/commands.md`、`_backlog/AGENTS.md`、`notes/{AGENTS,README,rejected/AGENTS}.md` 统一声明 ADR 找法（合同挂链 + `pnpm notes:for` → `notes/rejected/` 目录树 + `.rgignore` 默认活跃检索）。
 4. **`_backlog/` 四出口负知识吐出与 `rejected/` 复活核销闭环**：
-   - `checks/lib/backlog-liveness.mjs` 自 `opened ≥ 2026-12-04` 起前向校验任意归档问题卡（`不做`/`消化`/`以后做`/`做`）的非空去向必落封闭集，声明 `去向=rejected` 时必须以 Markdown 链接指向真实的 `notes/rejected/<class>/YYYY-MM-DD-<slug>.md`（汇总卡头全部 `去向` 行防状态行镜像遮蔽）；
+   - `checks/lib/backlog-liveness.ts` 自 `opened ≥ 2026-12-04` 起前向校验任意归档问题卡（`不做`/`消化`/`以后做`/`做`）的非空去向必落封闭集，声明 `去向=rejected` 时必须以 Markdown 链接指向真实的 `notes/rejected/<class>/YYYY-MM-DD-<slug>.md`（汇总卡头全部 `去向` 行防状态行镜像遮蔽）；
    - `_backlog/{README,issues/README}.md`、`_backlog/methods/{README,requirements-elicitation,requirements-synthesis,issue-to-note}.md`、`.agents/skills/{agent-note-definition,notes-consistency-audit,close-out-definition}/SKILL.md` 及上游 owner Note（[handoff-boundary](2026-11-30-backlog-note-handoff-boundary.md)、[governance](2026-10-30-notes-consistency-governance.md)）同步补齐四出口吐出检视、三类不入 `rejected/` 边界反例、上游强留活红线与全量/局部复活核销协议。
 
 ## 备选方案
@@ -54,9 +54,9 @@ Status: implemented
 
 ## 验证
 
-- **`.rgignore` 屏蔽与守卫**：`checks/gates/gitignore-shape.mjs` + `tests/checks/gates-negative.test.ts`；红形态 = 删 `.rgignore`、删 `/notes/archived/` 行或加 `!/notes/archived/` 取消屏蔽时 `gitignore-shape` 报红。
-- **活跃 `rejected/` 活 `docs/` 入链闭环**：`checks/gates/notes-supersession.mjs` + `tests/checks/notes-supersession.test.ts` + `tests/checks/gate-mutation.test.ts` + `tests/tools/notes-audit.spec.ts`；红形态 = 活跃 `rejected/` 仅自身/其它 Note/`_backlog/` 或行内反引号假链接入链时 `notes-supersession` 报 `孤儿 rejected Note`，删除 `rejected/` 而活合同未摘链时 `md-links` 报断链。
+- **`.rgignore` 屏蔽与守卫**：`checks/gates/gitignore-shape.ts` + `tests/checks/gates-negative.test.ts`；红形态 = 删 `.rgignore`、删 `/notes/archived/` 行或加 `!/notes/archived/` 取消屏蔽时 `gitignore-shape` 报红。
+- **活跃 `rejected/` 活 `docs/` 入链闭环**：`checks/gates/notes-supersession.ts` + `tests/checks/notes-supersession.test.ts` + `tests/checks/gate-mutation.test.ts` + `tests/tools/notes-audit.spec.ts`；红形态 = 活跃 `rejected/` 仅自身/其它 Note/`_backlog/` 或行内反引号假链接入链时 `notes-supersession` 报 `孤儿 rejected Note`，删除 `rejected/` 而活合同未摘链时 `md-links` 报断链。
 - **`pnpm notes:for` / `notes:audit` CLI 行为**：`tests/checks/notes-audit-cli.test.ts`；红形态 = 默认混入 `archived/`、漏扫 `rejected/`、`Owns` 未置顶、合同出链未反查、目录查询漏 `rejected`、广域目录噪音误命中或 `--for "/"` 退化命中时 CLI 单测失败。
 - **全仓 ADR 找法与脆弱 Note 脱敏守卫**：`tests/checks/adr-lookup-consistency.test.ts`；红形态 = 删去任一核心入口 `pnpm notes:for` / `notes/rejected/` / `.rgignore` 指针或核心 Note 脱离活文档时测试失败。
-- **归档卡 `去向=rejected` 前向校验**：`checks/lib/backlog-liveness.mjs` + `tests/tools/backlog-liveness.spec.ts` + `tests/checks/gate-mutation.test.ts`；红形态 = `opened ≥ 2026-12-04` 的归档卡声明 `去向=rejected` 但无链/自链/错目录/目标不存在时 `backlog-liveness` 判红，生效日前历史卡豁免。
+- **归档卡 `去向=rejected` 前向校验**：`checks/lib/backlog-liveness.ts` + `tests/tools/backlog-liveness.spec.ts` + `tests/checks/gate-mutation.test.ts`；红形态 = `opened ≥ 2026-12-04` 的归档卡声明 `去向=rejected` 但无链/自链/错目录/目标不存在时 `backlog-liveness` 判红，生效日前历史卡豁免。
 - **全仓综合门禁与测试**：`pnpm verify` + `pnpm test:checks` + `pnpm test` + `pnpm typecheck` + `pnpm lint` + `pnpm dup`（严守 `vendor/dsh/` 零改动与 `gate-wiring` 门禁总数封顶）。

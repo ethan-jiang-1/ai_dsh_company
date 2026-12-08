@@ -2,7 +2,7 @@
  * preset 挂载健康面（2026-11-25，dim10 可诊断性）。
  *
  * 为什么：preset 行的 config 校验发生在**会话创建时**，UI 会把失败吞成“点了没反应”
- * （`checks/lanes/preset.entry.mjs` 头注的 R1 实证；仓库内，不随包分发）。此前唯一能把 broken 变可读的入口是
+ * （`checks/lanes/preset.entry.ts` 头注的 R1 实证；仓库内，不随包分发）。此前唯一能把 broken 变可读的入口是
  * 跑 preset-smoke——运维/用户都没有第二条路。这里把 registry 的 `broken` 在**启动时**点名，
  * 并让运维在启动日志里直接看到 id + 原因（不必先跑 preset-smoke）。
  *

@@ -22,7 +22,7 @@ opened: 2026-12-07
 1. **Wave 3A**：
    - 将永久例外 [hooks-install.mjs](../../tools/dev/hooks-install.mjs) 剥离内部导入改为零依赖自举脚本；
    - 自底向上将 `tools/lib/`（68 文件，14,612L）全部迁为严格可擦除 `.ts`（同步更新 `pack-source.mjs` `releasePipelineFiles`、`tests/repo/structure/`、全仓消费方与 `coverage-ratchet --rename`）；
-   - 分组将 `checks/`（`checks/lib/` 24、`checks/gates/` 73、`checks/audit/` 11、`checks/lanes/` 24、[checks/run-gates.mjs](../../checks/run-gates.mjs)、[checks/pre-push-surfaces.mjs](../../checks/pre-push-surfaces.mjs)，共 134 文件 / 20,909L）迁为 `.ts` 并统一通过 `tsx` / `node --import tsx/esm` 调用（更新 `package.json`、`.githooks/pre-push`、`.github/workflows/*`、`asset-lanes`、延续 `checks/lib/` 17 个覆盖率基线键并严守 `MAX_GATES = 72`）。
+   - 分组将 `checks/`（`checks/lib/` 24、`checks/gates/` 73、`checks/audit/` 11、`checks/lanes/` 24、[checks/run-gates.ts](../../checks/run-gates.ts)、[checks/pre-push-surfaces.ts](../../checks/pre-push-surfaces.ts)，共 134 文件 / 20,909L）迁为 `.ts` 并统一通过 `tsx` / `node --import tsx/esm` 调用（更新 `package.json`、`.githooks/pre-push`、`.github/workflows/*`、`asset-lanes`、延续 `checks/lib/` 17 个覆盖率基线键并严守 `MAX_GATES = 72`）。
 2. **Wave 3B**：
    - 迁移剩余 `tools/{dev,repo,release,drivers,archive}/`（35 `.mjs`）与 `probes/{lib,analyze,browser-visual}/`（11 `.mjs`，含 [cdp-probe.mjs](../../probes/browser-visual/cdp-probe.mjs) 1,873L，同步延续 `probes/lib/` 5 个覆盖率基线键）；
    - 扩展 `.jscpd.json` `path` 覆盖 `packages/company-pack/src`、`checks`、`tools`、`probes`（`60tok/6L`），清零实测的全部 **30 处脚本克隆**（全仓克隆归零）；
@@ -63,7 +63,7 @@ opened: 2026-12-07
 
 ### Step 2（Wave 3A）· `checks/` 全域（134 文件，20,909L）迁 `.ts` + `tsx` 调度
 1. **分目录顺序迁移 `checks/` 134 份 `.mjs` 为严格 `.ts`**：
-   - `checks/lib/`（24 文件，含 `backlog-liveness`、`company-static-audit`、`coverage-baseline`、`surface-matrix`、`retired-paths` 等）→ `checks/gates/lib/` → `checks/gates/`（**73 文件，严格守 `MAX_GATES = 72` 封顶不变**）→ `checks/audit/`（11 文件）→ `checks/lanes/`（24 文件）→ [checks/run-gates.mjs](../../checks/run-gates.mjs) & [checks/pre-push-surfaces.mjs](../../checks/pre-push-surfaces.mjs) 迁为 `run-gates.ts` & `pre-push-surfaces.ts`；
+   - `checks/lib/`（24 文件，含 `backlog-liveness`、`company-static-audit`、`coverage-baseline`、`surface-matrix`、`retired-paths` 等）→ `checks/gates/lib/` → `checks/gates/`（**73 文件，严格守 `MAX_GATES = 72` 封顶不变**）→ `checks/audit/`（11 文件）→ `checks/lanes/`（24 文件）→ [checks/run-gates.ts](../../checks/run-gates.ts) & [checks/pre-push-surfaces.ts](../../checks/pre-push-surfaces.ts) 迁为 `run-gates.ts` & `pre-push-surfaces.ts`；
    - 注意保留 `checks/lib/ci-security-gates/` 下的 4 份 `.sh` 夹具（永久 Class B）并对其余 `.mjs` 迁 `.ts`（同步更新内部 `run-gates.sh` / `negative-tests.sh` 调用为 `tsx` / Node 24 strip）。
 2. **统一切换 `tsx` 执行调度与路径引用**：
    - 更新根 [package.json](../../package.json) 中的 `verify`、`smoke:*`、`coverage:ratchet`、`typecheck`、`lint`、`release:*` 等命令以 `tsx` / `node --import tsx/esm` 调用新 `.ts`；
@@ -79,7 +79,7 @@ opened: 2026-12-07
    - 覆盖 `tools/dev/`（8 份，保留 `hooks-install.mjs`、`env.sh` 与 `dev-tab-diag/{index,client}.js`）、`tools/repo/`（13 份，更新 `gen:catalog`、`notes:seal` 等脚本入口）、`tools/release/`（4 份，同步 `release:*`、`market:hosted` 与 `pack-source.ts`）、`tools/drivers/`（9 份，如 `seed-session`、`explore-session`、`cdp-driver`、`sdk-eval-*`）、`tools/archive/`（1 份）。
 2. **迁移 `probes/` 11 份 `.mjs`**：
    - `probes/lib/`（5 份，同步 `--rename` 延续 5 个覆盖率基线键）→ `probes/analyze/`（5 份）→ [probes/browser-visual/cdp-probe.mjs](../../probes/browser-visual/cdp-probe.mjs) 迁为 `cdp-probe.ts`（1,873L，仅按架构内聚度清理明显结构坏味道并保持既有 G0–G6 / layout 审计契约零回归）；
-   - 更新 `package.json`（`orient`/`diagnose`/`notes:*`）、`checks/INDEX.generated.md`、[checks/gates/retired-path.mjs](../../checks/gates/retired-path.mjs)（迁后 `retired-path.ts`）与所有文档/测试中的脚本文件名引用（确保 `command-refs` / `bare-path` / `script-index` 全部绿灯）。
+   - 更新 `package.json`（`orient`/`diagnose`/`notes:*`）、`checks/INDEX.generated.md`、[checks/gates/retired-path.ts](../../checks/gates/retired-path.ts) 与所有文档/测试中的脚本文件名引用（确保 `command-refs` / `bare-path` / `script-index` 全部绿灯）。
 
 ### Step 5（Wave 3B）· `.jscpd.json` 扩展到全仓维护脚本并清零 `30` 处克隆
 1. 将 [`.jscpd.json`](../../.jscpd.json) 升级为覆盖 `packages/company-pack/src`、`checks`、`tools`、`probes`（`minTokens: 60, minLines: 6, mode: "mild"`，精确排除 `packages/company-pack/lib/**`、`**/tests/**`、`tools/dev/dev-tab-diag/**`、`**/node_modules/**`）；
@@ -89,7 +89,7 @@ opened: 2026-12-07
 ### Step 6（Wave 3B）· 核销过渡例外、收紧 5 项永久闭集并更新文档
 1. 清空语言纪律守卫过渡白名单中全部 `248` 条临时 `.mjs` 脚本条目，仅留 §3 登记的 **5 项永久闭集例外**；
 2. 跑负例单测验证：全仓除 5 项永久例外外，向 `checks/` / `tools/` / `probes/` / `tests/` / `packages/` 放入任何新旧 `.mjs` 或未登记 `.js` 时，`pnpm verify` 立即判红；
-3. 更新 [`docs/testing.md`](../../docs/testing.md)、[`docs/policy.md`](../../docs/policy.md)、[`docs/reference/commands.md`](../../docs/reference/commands.md)、[`checks/README.md`](../../checks/README.md)、[`tools/README.md`](../../tools/README.md) 及刷新 `checks/INDEX.generated.md`（守 [`doc-budget.mjs`](../../checks/gates/doc-budget.mjs) 与 `command-refs` 门禁）。
+3. 更新 [`docs/testing.md`](../../docs/testing.md)、[`docs/policy.md`](../../docs/policy.md)、[`docs/reference/commands.md`](../../docs/reference/commands.md)、[`checks/README.md`](../../checks/README.md)、[`tools/README.md`](../../tools/README.md) 及刷新 `checks/INDEX.generated.md`（守 [`doc-budget.ts`](../../checks/gates/doc-budget.ts) 与 `command-refs` 门禁）。
 
 ### Step 7（Tier A 终局闭环）· 全链回归 + Tier B 审计报告 + 归档研究题
 1. 运行终局全链验收（含 `pnpm release:check` 与隔离 `smoke:fast`）；
@@ -108,7 +108,7 @@ opened: 2026-12-07
 ## 事实与读者
 
 - **事实（新增/修改）**：`tools/dev/hooks-install.mjs` 去内部依赖、`tools/`(103 `.mjs`→`.ts`)、`checks/`(134 `.mjs`→`.ts`)、`probes/`(11 `.mjs`→`.ts`)、`package.json` scripts、`.githooks/pre-push`、`.github/workflows/*`、`.jscpd.json`、语言守卫清空过渡清单、`coverage-baseline.json`、`docs/` 与 `checks/INDEX.generated.md`、Tier B 缺口审计报告与 Note。
-- **唯一入口**：[checks/run-gates.mjs](../../checks/run-gates.mjs)（迁后 `run-gates.ts`）、`tools/lib/core/`（共享地基）、语言守卫唯一永久闭集（5 项）。
+- **唯一入口**：[checks/run-gates.ts](../../checks/run-gates.ts)、`tools/lib/core/`（共享地基）、语言守卫唯一永久闭集（5 项）。
 - **读载体 / 写载体**：所有门禁/工具/探针均由 `tsx` / `node --import tsx/esm` 执行，静态由 `tsconfig.scripts.json` 与 `.oxlintrc.json` 校验。
 - **环境坏法**：`hooks-install.mjs` 若未剥离内部依赖会在 `pnpm install` 阶段崩；`.mjs -> .ts` 若漏传 `--rename` 会触发 `coverage-ratchet` 红灯；`MAX_GATES = 72` 不可突破。
 

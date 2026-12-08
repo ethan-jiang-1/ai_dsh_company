@@ -2,7 +2,7 @@
 
 Status: implemented
 
-> Owns: `checks/gates/nav-count-claims.mjs`
+> Owns: `checks/gates/nav-count-claims.ts`
 > Pin: `nav-count-claims`
 > Supersedes: 无
 
@@ -10,12 +10,12 @@ Status: implemented
 
 > 教义上游 = [增长型清单退出导航文档（D28）](../../archived/process/2026-10-12-navigation-enumeration-retirement.md)（归档冻结，不回写；本 Note 单侧承载指针）。
 > 该归档 Note 的「输掉的方案」早已否决「把数字更新到现状」，并预判「第三次复发时的窄门候选」——本轮是同教义窄门的再落地（篇数类；D28 预判的 tests/README 四区表窄门已于 2026-10-12 落为 nav-enumeration）：
-> 页签计数门 [nav-count-claims](../../../checks/gates/nav-count-claims.mjs) 原只查「N 个页签」，漏了同教义的**文档篇数库存计数**，
+> 页签计数门 [nav-count-claims](../../../checks/gates/nav-count-claims.ts) 原只查「N 个页签」，漏了同教义的**文档篇数库存计数**，
 > 于是 [repo-handoff §4](../../../docs/guides/repo-handoff.md) 写死的 `notes/（332 篇）_backlog/（597 篇）` 活过了评估（实测 335/506，当天即过期）。
 
 ## 决定
 
-1. **扩既有门，不新建门**：在 [nav-count-claims](../../../checks/gates/nav-count-claims.mjs) 内增 `DOC_COUNT_PHRASE` 一类，与页签计数同门同扫描面（docs/** + content/** + AGENTS/README/包 README）。守住 gates/ 总量只降不升棘轮（先并后加）。
+1. **扩既有门，不新建门**：在 [nav-count-claims](../../../checks/gates/nav-count-claims.ts) 内增 `DOC_COUNT_PHRASE` 一类，与页签计数同门同扫描面（docs/** + content/** + AGENTS/README/包 README）。守住 gates/ 总量只降不升棘轮（先并后加）。
 2. **detector 锚在结构签名，不是弱计数**：命中 ① 括号裸篇数注解「（N 篇）」（篇紧邻闭括号）② 库存目录 `notes/`/`_backlog/` 相邻的阿拉伯篇数。豁免汉字数词（四篇/八篇/两篇）、操作叙述（本篇/长篇/一篇）、历史叙事（「（46 篇 journal 已于…）」篇后有散文）——勘界实测导航面 13 处合法「篇」用法零误伤。
 3. **事实家改现算公式**：[repo-handoff §4](../../../docs/guides/repo-handoff.md) 删两个死数，改「清单=目录本身（体量现算 `find notes -name '*.md' | wc -l` / `find _backlog -name '*.md' | wc -l`）」。家 = 命令，不是数字。
 4. **clean-clone 首跑序列单家锚点并入既有 owner**：[navigation-assets.spec](../../../tests/repo/docs/navigation-assets.spec.ts) 增「首跑序列单家锚点」describe——`INIT`/`ACCEPTANCE` 常量做漂移守卫锚点（散文家 = bootstrap，行为家 = [setup.mjs](../../../tools/dev/setup.mjs)），断言 handoff §1 与 bootstrap 共享 init 前缀同序、handoff 含完整验收尾。不新建 spec 文件（免 surface-coverage/naming 新件摩擦）。
@@ -33,7 +33,7 @@ Status: implemented
 
 - [covered] 篇数门红→绿两方向（病灶红 + 豁免绿）→ `tests/checks/gates-negative.test.ts`
 - [covered] 序列锚点漂移（改坏真实命令即红）→ `tests/repo/docs/navigation-assets.spec.ts`
-- [policy] 历史叙事/有界引用/汉字数词豁免边界 → `checks/gates/nav-count-claims.mjs`
+- [policy] 历史叙事/有界引用/汉字数词豁免边界 → `checks/gates/nav-count-claims.ts`
 - [environment-gap] Linux 全量构建缺口（CI 全量仅 macOS runner）→ `.github/workflows/fresh-clone.yml`
 - [unprovable] 真模型行为质量（keyless 真挂载/真页面不证模型配合）→ `docs/testing.md`
 - [policy] publish / 版本 bump 属用户裁决（本轮 staged 预发布）→ `market-index.staged.json`

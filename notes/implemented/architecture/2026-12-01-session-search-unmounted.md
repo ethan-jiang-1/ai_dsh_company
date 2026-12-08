@@ -2,7 +2,7 @@
 
 Status: implemented
 
-> Owns: `checks/lanes/preset.entry.mjs`
+> Owns: `checks/lanes/preset.entry.ts`
 > Pin: tests/presets/presets.spec.ts
 > Supersedes: 部分 notes/implemented/process/2026-11-01-plugin-lifecycle-publish.md
 
@@ -34,7 +34,7 @@ Status: implemented
 配套三条判据（都在 keyless 面，谁挂回去谁红）：
 1. `tests/presets/presets.spec.ts`：patch 的非注释行不得出现那三行声明；
 2. `tests/presets/network-channel.spec.ts`：presets + content 里 `session_search` 出现 0 次；
-3. `checks/lanes/preset.entry.mjs`：真挂载组合里这两行的条目数必须是 0。
+3. `checks/lanes/preset.entry.ts`：真挂载组合里这两行的条目数必须是 0。
 
 ## 备选方案
 
@@ -55,5 +55,5 @@ Status: implemented
 ## 验证
 
 - 钉住它的检查：`tests/presets/presets.spec.ts`（patch 形态）、`tests/presets/network-channel.spec.ts`（内容面承诺）、
-  `checks/lanes/preset.entry.mjs`（真挂载为 0）。
+  `checks/lanes/preset.entry.ts`（真挂载为 0）。
 - 红长什么样：把三行声明加回 `cordis.patch.yml`，前两条 keyless 用例即红、真挂载车道报「又被挂回」。
