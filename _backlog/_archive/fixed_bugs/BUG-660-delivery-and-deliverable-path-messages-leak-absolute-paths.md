@@ -1,14 +1,16 @@
 ---
-status: 修复就绪
+status: 已修
 severity: P2
 opened: 2026-12-09
 ---
 
 # BUG-660：`/delivery check` 缺 meta.md 时回执带主机绝对路径；共用 resolver 的三条形状错误同形
 
-> 严重级别：P2（`/delivery`、`/req`、`/prd` 三条命令的用户回执都会露出 `<home>/…/deliverables/<dir>`）｜发现：2026-12-09｜状态：修复就绪
+> 严重级别：P2（`/delivery`、`/req`、`/prd` 三条命令的用户回执都会露出 `<home>/…/deliverables/<dir>`）｜发现：2026-12-09｜状态：已修｜审查：agent — 真浏览器复现 + 用例
 >
 > 用户 2026-12-09 放宽口径到 P0–P2 后纳入本批。
+
+> **留痕**：commit `1623ff5d`（交付物回执相对路径）
 
 ## 症状
 
@@ -50,3 +52,15 @@ npx vitest run tests/host/commands/delivery-command.spec.ts   # BUG-660 用例�
 - 缺 meta.md 回执为「缺 meta.md：.dsh-company/deliverables/nonexistent-dir（交付模式写在动议户口）」；
 - `tests/host/commands/delivery-command.spec.ts` 的 BUG-660 用例：两文件内不得再出现 `${root}` 插值，且含相对位置；
 - `pnpm typecheck` / `lint` / `dup` / `test` / `verify` 全绿。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/host/commands/delivery-command.ts`、`packages/company-pack/src/host/commands/deliverable-path.ts`、`tests/host/commands/delivery-command.spec.ts`
+- 红：`npx vitest run tests/host/commands/delivery-command.spec.ts`
+- 绿：`npx vitest run tests/host/commands/delivery-command.spec.ts`
+- 提交：commit 1623ff5d
+
+真浏览器红证（修复前）：`/delivery check nonexistent-dir` 的回执为
+`未通过 缺 meta.md：<home>/company-workspace/.dsh-company/deliverables/nonexistent-dir（交付模式写在动议户口）`；
+绿 = 用例断言两文件内不再有 `${root}` 插值且含 `.dsh-company/deliverables/${slug}`。
+`pnpm test` 344 文件 3581 用例、typecheck/lint/dup/verify 全绿。
