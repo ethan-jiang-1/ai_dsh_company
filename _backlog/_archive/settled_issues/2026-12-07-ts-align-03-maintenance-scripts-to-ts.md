@@ -7,12 +7,12 @@ opened: 2026-12-07
 
 > 立卡：2026-12-07 ｜ 状态：已结 ｜ 类型：Task ｜ 毕业：做 ｜ 可关闭：是 ｜ 审查：agent — P5 独立只读盲审 APPROVE（0 Blocker / 0 Major）
 >
-> **结论/去向**：note — [2026-12-08-ts-align-phase3-scripts-convergence-and-tier-a-closure.md](../../../notes/implemented/process/2026-12-08-ts-align-phase3-scripts-convergence-and-tier-a-closure.md)（`e428ee12` → `390c8e45` → `8690d17b` → `48b67f99`；Tier B 账单随 Note 交付，是否立卡由 Owner 定夺）
+> **结论/去向**：note — [2026-12-08-ts-align-phase3-scripts-convergence-and-tier-a-closure.md](../../../notes/implemented/process/2026-12-08-ts-align-phase3-scripts-convergence-and-tier-a-closure.md)（`e428ee12` → `390c8e45` → `8690d17b` → `48b67f99`；Tier B 判决 = 不立卡，账单与理由见 Note）
 
 **问题与期望结果：** 本仓维护脚本层（`checks/` 134 `.mjs`、`tools/` 104 `.mjs` + 2 `.js`、`probes/` 11 `.mjs`，合计 `46,303` 行）停留在 `0%` TS 状态，体量是兄弟仓的 `2.3` 倍，虽在卡 1 通过语言守卫冻结了零新增 `.mjs` 并接入 `tsconfig.scripts.json` 兜底，但存量 `248` 份过渡 `.mjs` 脚本仍游离在严格 `tsc` 与 `oxlint-tsgolint` 类型感知检查之外，且实测积压了 `30` 处 `jscpd 60/6` 克隆（`296L`）。期望在**硬前置依赖 [1/3 卡（已结）](./2026-12-07-ts-align-01-toolchain-lint-guards-and-vitest.md) 与 [2/3 Client 卡（已结）](./2026-12-07-ts-align-02-client-css-modules-and-domain-graph.md)** 均已结归档的前提下，按 **Wave 3A（底座 `tools/lib` 68 + 控制面 `checks/` 134）→ Wave 3B（其余 `tools/` 35 + `probes/` 11 + 清 30 克隆 + 核销临时例外）**两波将全仓 `248` 份过渡脚本收敛为严格 `.ts` + `tsx`，仅锁定 5 项永久闭集例外，并输出 TS 瘦身后的 **Tier B（逐文件 100% 覆盖率）精确缺口报告**以闭环 Tier A。
 **当前情况：** 本卡源自已定性调研 [typescript-alignment-with-vendor-dsh](../research/typescript-alignment-with-vendor-dsh/README.md)（[实盘审计](../research/typescript-alignment-with-vendor-dsh/2026-12-07-company-language-and-engineering-audit.md) · [重构蓝图](../research/typescript-alignment-with-vendor-dsh/2026-12-07-company-alignment-architecture-and-roadmap.md)）；前置依赖 [1/3 卡](./2026-12-07-ts-align-01-toolchain-lint-guards-and-vitest.md)（`0fb44615`）与 [2/3 Client 卡](./2026-12-07-ts-align-02-client-css-modules-and-domain-graph.md)（`a2b971f6`）均已结归档，用户已授权自主全量落地。Wave 3A 已落盘提交（`e428ee12` + `390c8e45`），Wave 3B-1 全部 `45` 份过渡脚本与文档/测试/索引同步、覆盖率续表（304 文件零降格）、`VITEST_MAX_WORKERS=1 pnpm test` 338/338 (3551/3551)、`pnpm verify` 72/72 与 `smoke:fast` 4/4 均已绿，随本次提交收口。
 **已决边界：** D2 确认 [tools/dev/dev-tab-diag/index.js](../../../tools/dev/dev-tab-diag/index.js) 与 [client.js](../../../tools/dev/dev-tab-diag/client.js) 保留在 5 项永久闭集例外内（零新增构建管线）；原 3 个耦合点（[hooks-install.mjs](../../../tools/dev/hooks-install.mjs) 剥离 [repository-layout.ts](../../../tools/lib/core/repository-layout.ts) 依赖、[pack-source.ts](../../../tools/lib/core/pack-source.ts) `releasePipelineFiles`、[coverage-baseline.json](../../../checks/lib/coverage-baseline.json) 迁移）均已落地打通。
-**下一步：** 已结归档；Tier B（227 件未满 100/100）是否另立卡由 Owner 依 Note「Tier B 账单」定夺。
+**下一步：** 已结归档；Tier B 判决 = **不立卡**（227 件未满中 126 件仅差分支兜底，凑满是喂指标），仅 `session-log.ts` 与 `delegation-model.ts` 两个高扇出件登记为优先补测对象。
 
 ---
 
@@ -51,7 +51,7 @@ opened: 2026-12-07
    - 迁移剩余 `tools/{dev,repo,release,drivers,archive}/`（35 `.mjs`）与 `probes/{lib,analyze,browser-visual}/`（11 `.mjs`，含 [cdp-probe.ts](../../../probes/browser-visual/cdp-probe.ts) 1,873L，同步延续 `probes/lib/` 5 个覆盖率基线键）；
    - 扩展 `.jscpd.json` `path` 覆盖 `packages/company-pack/src`、`checks`、`tools`、`probes`（`60tok/6L`），清零实测的全部 **30 处脚本克隆**（全仓克隆归零）；
    - 核销语言守卫与常驻文档中的「存量维护脚本 `.mjs`」过渡例外，**全仓永久闭集收紧至仅 5 项合法例外**，以负例证明任何越界 `.mjs` 必红；
-   - 全链验收后输出 **Tier B（逐文件 100% 覆盖率）剩余精确未覆盖行账单**供 Owner 定夺是否另立 Tier B 卡。
+   - 全链验收后输出 **Tier B（逐文件 100% 覆盖率）剩余精确未覆盖行账单**；Owner 已判决不另立 Tier B 卡（见 Note「Tier B 账单与判决」）。
 
 ### 明确排除项
 - **严禁改动 `vendor/dsh/` 受控文件一字节**（[policy.md §P0](../../../docs/policy.md)）；

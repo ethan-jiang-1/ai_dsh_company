@@ -21,7 +21,7 @@ Status: implemented
    - `tools/drivers/{cli-args,tsx-runner,report-outputs,note-archive-git}.ts`（driver 层，可 spawn）：`--help`/键值参数读取、`--import tsx/esm` 资产启动、`--json-out`/`--md-out` 落盘、HEAD 归档清单读取（operate 与 judge 两面原本各抄 12 行 spawn git，受 `face-boundaries` 约束不能互 import，改共用 driver）；
    - `checks/gates/lib/worktree-files.ts` 增 `walkFilesByExt`/`collectWorktreeTextCandidates`（gate-local）；`checks/lanes/lib/lane-harness.ts`（lane-local）收 `createLaneRecorder`/`startCompanyWeb`/`dismissOnboardingAndWaitComposer`/`stopWebAndBrowser`；
    - `checks/lib/ci-security-gates/lib.ts` 抽 `requireTargetDir`，同步 `MANIFEST.json` 四条 blob 指纹与 `frozen.divergence` ⑥ 登记；`company-static-audit.ts` 文件内抽 `reportMissingBoundaryProps`/`requireJsDocDescription`（规则与文案不变）。
-4. **Tier B 不在本卡强制**：只输出逐文件 100% 缺口账单供 Owner 定夺（见下「Tier B 账单」）。
+4. **Tier B 判决为不立卡**：逐文件 100% 不作目标，只保留两个高扇出低覆盖件作优先补测对象（理由与分层账单见下「Tier B 账单与判决」）。
 
 ## 备选方案
 
@@ -29,15 +29,27 @@ Status: implemented
 - **保留 `.mjs`，只靠 JSDoc + `checkJs`**：type-aware `oxlint` 与 `R3/R6` 审计对 `.mjs` 覆盖不全，隐式 `any` 仍会漏网，且 29 处克隆无法在类型护栏下安全消冗，予以否决。
 - **把 5 项永久例外也强迁 `.ts`**：`hooks-install.mjs` 在 `pnpm install` 的 `prepare` 阶段运行，此时 `tsx` 尚未就绪；`dev-tab-diag/*.js` 是浏览器直载脚本无构建管线；`verdict-hash.mjs`/`prepack-check.mjs` 是随包分发的零依赖脚本。强迁即新增构建依赖，予以否决。
 - **克隆用 `// jscpd-ignore` 压掉**：掩盖重复而非收口，予以否决。
+- **另立 Tier B 卡把 227 件推到 100/100**：其中 126 件仅差分支兜底，凑满是喂指标；约 3–5 人日买数字不买缺陷，予以否决。
 
 ## 后果
 
 - **买到**：维护脚本层 100% 进 `tsconfig.scripts.json` + type-aware `oxlint` + `jscpd`；新建未登记 `.mjs/.js`、跨面 import（`tools/lib` → `checks`）、`checks/gates/lib` 被 `lanes` 消费均在提交前红；改一处 banner/参数解析/落盘逻辑只改一份。
 - **付出**：新脚本须写严格 TS 并带 JSDoc（`R6b:export-jsdoc`）；跨 `operate`/`judge` 两面的共享实现须住 `tools/lib/`（纯逻辑）或 `tools/drivers/`（可 spawn），不能塞进任一面的 `lib/`；改 `checks/lib/ci-security-gates/` 任一字节须同步 `MANIFEST.json` 指纹。
 
-## Tier B 账单（2026-12-08，`checks/lib/coverage-baseline.json`）
+## Tier B 账单与判决（2026-12-08，`checks/lib/coverage-baseline.json`）
 
-304 文件入棘轮、4 条豁免。**77 件已达 100/100**；**170 件语句未满、221 件分支未满**（227 件至少一项未满）。分布：`src/`（client+host+lib）共 220 件中 67 件满，缺口最大域 `ux` 16/20 未满、`delegation` 10/13、`commands` 12/14、`cultivation` 13/16、`startup` 7/12、`tabs` 8/12、`run-bundle` 9/11；`tools/lib` 56/69 未满；`checks/lib` 14/17 未满；`probes/lib` 5/5 未满（其中 `probe-window.ts`、`session-drive.ts` 为 0/0 纯支撑模块，无直接单测）。最低件：`session-log.ts` 64.86/61.36、`inline-coaching-overlay.tsx` 77.52/61.29、`delegation-model.ts` 74.74/69.86、`verdict-hash-tool.ts` 85.41/53.57、`src/index.ts` 76.61/72.41。是否立 Tier B 卡由 Owner 定夺；本卡只交账单。
+304 文件入棘轮、4 条豁免。**77 件已达 100/100**；**227 件未满**（170 件语句未满、221 件分支未满）。按缺口性质分层：
+
+| 层 | 件数 | 性质 | 处置 |
+|---|---|---|---|
+| 仅差分支（语句 ≥95%） | 126 | V8 对三元/`?.`/`catch`/默认参数的粒度计数，多为 `undefined` 兜底 | 不追；凑分支 = 喂指标不防缺陷 |
+| 中缺口（85–95%） | 81 | 有测试但未穷尽 | 现状棘轮守不退；bug 驱动补 |
+| 大缺口（<85%） | 14 | 真正薄弱件 | 高扇出者优先（见下），其余 bug 驱动 |
+| 零测支撑 | 4 | `probes/lib/probe-window.ts`、`session-drive.ts` 等 | 真入口 smoke 已覆盖；不单写 |
+
+**判决：不立 Tier B 卡。** 「逐文件 100%」是兄弟仓宪法，不是本仓问题；本仓真实风险是回归网（棘轮 + 真入口 smoke + 门禁测试，已全绿），不是 `dag.ts` 的分支百分比。把 126 件仅差分支推到 100% 约 3–5 人日，换来数字不换来缺陷。Tier B 作北极星保留，不作目标；TS 对齐三卡到此结束。
+
+**唯一例外（高扇出低覆盖，优先补测对象）**：`tools/lib/session/session-log.ts`（64.86/61.36）与 `tools/lib/company/delegation-model.ts`（74.74/69.86）是多个审计脚本与探针的共享地基，缺口是整条路径未测而非兜底分支——出错会让下游 journal/authorship/deliverables 审计一起静默判错。处置 = 下次动这两个文件时顺手补路径测试，`coverage-ratchet` 已守住其不退；不为此立流程。
 
 ## 验证
 
