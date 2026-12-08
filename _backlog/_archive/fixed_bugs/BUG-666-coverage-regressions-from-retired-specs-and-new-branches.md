@@ -10,7 +10,7 @@ opened: 2026-12-09
 >
 > 用户 2026-12-09 放宽口径到 P0–P2 后纳入本批。承接 BUG-662（覆盖棘轮回归，已归档）。
 
-> **留痕**：commit 待补（本轮补测批次）
+> **留痕**：commit 27768b3e（补测批次）
 
 ## 症状
 
@@ -65,7 +65,7 @@ pnpm coverage:ratchet --force --maxWorkers 1
 - 改动面：`tests/client/cultivation/cultivation-board.spec.ts`、`tests/client/cultivation/cultivation-data.spec.ts`、`tests/client/ux/company-guide.spec.ts`、`tests/host/fs/safe-file.spec.ts`、`tests/tools/browser-audit.spec.ts`
 - 红：`pnpm coverage:ratchet --force --maxWorkers 1`（补测前：2 处回归）
 - 绿：`pnpm coverage:ratchet --force --maxWorkers 1`（补测后：`coverage-ratchet: PASS（305 文件；基线 2026-12-08；豁免 4 条）`）
-- 提交：commit 待补
+- 提交：commit 27768b3e
 
 补测后用例数 3588 → **3601**；串行覆盖率判定由「2 FAILURE」转为 **PASS**（本轮同时修掉 BUG-665 让门禁可判定）。
 `pnpm typecheck` / `lint` / `dup` / `test` / `verify` 全绿。
