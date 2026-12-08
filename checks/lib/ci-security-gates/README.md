@@ -6,13 +6,13 @@
 
 
 > ## ⚠ 挂载状态（v3 增补，2026-10-15）
-> **本目录已作为挂载副本装到父仓库 `checks/lib/ci-security-gates/`**，由门禁模块 `checks/gates/security-scan.mjs`
+> **本目录已作为挂载副本装到父仓库 `checks/lib/ci-security-gates/`**，由门禁模块 `checks/gates/security-scan.ts`
 > 经 `pnpm verify` 在 **push 与 pull_request** 上跑（`ci.yml` 零改动）。
 > ⚠ 下面第 5 行那句「**本场不挂任何钩子**」是 **v2 场次**的事实陈述，**对当前挂载副本已不成立**——
 > 保留原文是为了让 v2 记录与本文档同源可核；**当前状态以本横幅与文末 §8 为准**。
 
 > ## ⚠ 当前运行面（2026-11-17）
-> 本 README 是 v2/v3 的交付记录。**当前运行面 = `checks/gates/security-scan.mjs`**：自 2026-10-24 起
+> 本 README 是 v2/v3 的交付记录。**当前运行面 = `checks/gates/security-scan.ts`**：自 2026-10-24 起
 > 它扫描 `packages/company-pack/content`（不是 §2/§8 写的 `company-workspace`）；§6 的 `evidence/`
 > 未随迁；§7 的“未挂 CI”是 v2 事实，v3 已挂 `pnpm verify`。
 
@@ -167,7 +167,7 @@ evidence/                        实跑输出（negative-tests.txt / real-worksp
 ## 8. v3 增补（挂载，2026-10-15 · 出稿：VP-Eng｜版本 v3a）
 
 - **本目录 = 挂载副本**（父仓库 `checks/lib/ci-security-gates/`），不是唯一原件；**唯一运行面**是它（原文随 v2 归档）。
-- **跑法**：`pnpm verify` → `checks/run-gates.mjs` → `checks/gates/security-scan.mjs` → 本目录 `run-gates.ts`。
+- **跑法**：`pnpm verify` → `checks/run-gates.ts` → `checks/gates/security-scan.ts` → 本目录 `run-gates.ts`。
 - **两条通道的参数组不同，不许混用**：
   - **CI（push/PR）**：`--target <检出>/company-workspace`、**不带 `--live-creds`**、`--sources-policy=report --fixture-policy=report --entropy=3.5 --minlen=16`、`--only=a2,b1,b2,b3`；a1 单跑 `--max-reachable=0`。
   - **每日/本机**：`--target <公司盘> --live-creds --sources-policy=report --fixture-policy=report`（真凭据面读数只在这条通道里）。

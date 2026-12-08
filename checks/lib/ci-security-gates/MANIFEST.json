@@ -69,7 +69,7 @@
   },
   "sha_algorithm": "git hash-object (blob sha1)",
   "files": {
-    "README.md": "fc5b78d8767a7de3cc91b57d2061d66124cb9a94",
+    "README.md": "0b43a025d14b1b65930170f7a76870fad4d1f3d8",
     "fixtures/boundary/a2-sources-only/drafts/sources/example-fetched-page.txt": "875e52d68d2f8ee87c63fa1ece8fa150d4352046",
     "fixtures/clean/artifacts/benign-skill/LICENSE": "c89469f83fce609f2a1510a38fb77e4878204a66",
     "fixtures/clean/artifacts/benign-skill/SKILL.md": "4e023342dc1d36a030e77368b641c331c7173f23",

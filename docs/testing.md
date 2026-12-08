@@ -45,7 +45,7 @@
 ## 3. 证据纪律（DSH 教义的本仓投影）
 
 1. **验证世界，不信自报**：断言从会话日志、在盘文件、RPC/外部观察取；agent 自述与模型正文不算证据。
-2. **mock 白名单**：只许替非确定边界（模型/网络/时钟），下游保持真实现；每个替身写明"证明不了什么"。本仓 keyless 层零未白名单模块 mock（现仅 `foundation-safety` 的 `vi.mock('node:os')`）；`company-client-composition` 与 `probe-web.spec` 的参数注入假件自述边界，不占模块白名单。
+2. **mock 白名单**：只许替非确定边界（模型/网络/时钟），下游保持真实现；每个替身写明"证明不了什么"。本仓 keyless 层零未白名单模块 mock（现两处：`foundation-safety` 的 `node:os`、下条 `node:fs` 例外）；`company-client-composition` 与 `probe-web.spec` 的参数注入假件自述边界，不占模块白名单。
    - **定点文件读取观察例外**：`tests/host/contract/file-shape-agreement.spec.ts` 可包装 `node:fs.readFileSync`，仅对用例显式指定的绝对路径计数或注入一次失败/读后变更，其余调用必须真实 call-through；不得扩为普通业务 spec 计数器。
 3. **真实入口**："能跑"的证据取自真实形态（`pnpm dsh`、真挂载、发布产物）；手搭组装不算数。
 4. **单向归因**：单跑才绿 = spec 自身缺陷，不赖环境；测试获取的资源自己负责到 teardown。

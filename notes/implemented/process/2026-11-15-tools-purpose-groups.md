@@ -32,7 +32,7 @@ Status: implemented
 ## 未覆盖轴
 
 - [covered] 路径、import、生成物、入口行为都验过（见 §验证）；目录规则与四问 → [tools/README.md](../../../tools/README.md)
-- [policy] 顶层散件由门禁守（新增工具必须进四组） → [script-index.mjs](../../../checks/gates/script-index.ts)
+- [policy] 顶层散件由门禁守（新增工具必须进四组） → [script-index.ts](../../../checks/gates/script-index.ts)
 - [policy] pack 源码注释里一处旧路径留到下次 bump（改它会动发布指纹） → [deliverables-address.ts](../../../packages/company-pack/src/lib/deliverables/deliverables-address.ts)
 - [environment-gap] 本轮没重跑 clean clone：改动全是仓库内路径/文档，无新增依赖或构建面 → [.github/workflows/fresh-clone.yml](../../../.github/workflows/fresh-clone.yml)
 - [unprovable] 仓库外的书签/引用仍可能指旧扁平路径，本仓观测不到 → [AGENTS.md](../../../AGENTS.md)

@@ -15,14 +15,14 @@ Status: implemented
 ## 决定
 
 在零修改 `vendor/dsh/` 前提下，将 `src/client/` 收敛为与 DSH 上游一致的三层结构与 CSS Modules 构建管线：
-1. **CSS Modules + 全局边界**：[tsdown.config.ts](../../../packages/company-pack/tsdown.config.ts) 在 client 构建半启用 `lightningcss`（`cssModules: { pattern: '[hash]_[local]' }`、`sourcemap: false` 防 BUG-220），为全部注入 `<style>` 打上 `data-plugin="dsh-company-pack"` 与 `data-plugin-css` 供 `entry-lifecycle.ts` `removeOwnedStyles` 热卸载；[client-bundle.mjs](../../../tools/lib/core/client-bundle.ts) 将 `.css` 纳入构建 SHA-256 指纹。
+1. **CSS Modules + 全局边界**：[tsdown.config.ts](../../../packages/company-pack/tsdown.config.ts) 在 client 构建半启用 `lightningcss`（`cssModules: { pattern: '[hash]_[local]' }`、`sourcemap: false` 防 BUG-220），为全部注入 `<style>` 打上 `data-plugin="dsh-company-pack"` 与 `data-plugin-css` 供 `entry-lifecycle.ts` `removeOwnedStyles` 热卸载；[client-bundle.ts](../../../tools/lib/core/client-bundle.ts) 将 `.css` 纳入构建 SHA-256 指纹。
 2. **Layer 0 契约下沉 + 跨域清零**：抽离 `src/client/contract/` 作为 Layer 0 共享基座（纯接口、`cx` 合并器、`RoleBadge`/`PanelFrame`/`tab-icons`、`global-style-mount`、`pane-role`、`scoped-store`、`workshop-sessions` 等横切原语，同时吸收 `read-limits.ts`/`team-tool-keys.ts` 与原 `data/`、`presence/` 共享模块；跨端纯逻辑仍留在 `src/lib/`）；`cultivation/`、`preset-picker/`、`startup/`、`tabs/`、`ui/`、`ux/`、`wiring/` 等 7 个互斥业务域仅依赖 `contract/` 与 `src/lib/`，跨兄弟域调度通过回调/句柄由 Layer 2 `src/client/index.ts` 装配，清零全部 151 条跨域边与 10 对双向环并永久删空 `src-layering` 豁免表。
 3. **样式拆解**：全局宿主选择器、`:root`、`@keyframes` 与防泄漏规则迁至 [global.css](../../../packages/company-pack/src/client/ui/global.css)，由 `global-style-mount.ts` 安装并同步保留 `data-company-pack="styles"` 与 `data-plugin="dsh-company-pack"`；组件私有 `.wk-*` 类拆入 29 份域级 `*.module.css` 并改由 `cx(s['wk-...'])` 引用；删除单体 `styles.ts` 与 `company-static-audit.mjs` 的 `styles.ts` 特判（历史 Note [2026-11-26-dsh-native-ux-upgrade](2026-11-26-dsh-native-ux-upgrade.md) 与 [2026-12-03-hero-headline-brand-customization](../feature/2026-12-03-hero-headline-brand-customization.md) 同 diff 更新样式指针）。
 
 ## 备选方案
 
 - **仅靠规则继续维护 `ui/styles.ts` 字符串拼接**：无法获得 `lightningcss` 作用域隔离、`*.module.css` 静态可追溯性与热重装清理保障，也无法剪断对 `ui/` 的集中耦合，予以否决。
-- **CSS Modules 改用纯粹短哈希类名（去掉 `_[local]`）**：会直接破坏 [browser-audit.mjs](../../../tools/lib/probe/browser-audit.ts) 与布局审计脚本通过 `[class*="wk-"]` 泛化扫查对比度/溢出的机制（注意 `[hash]_[local]` 下划线需用 `/(?:^|[\s_])wk-/` 匹配而非 `\bwk-`），予以否决。
+- **CSS Modules 改用纯粹短哈希类名（去掉 `_[local]`）**：会直接破坏 [browser-audit.ts](../../../tools/lib/probe/browser-audit.ts) 与布局审计脚本通过 `[class*="wk-"]` 泛化扫查对比度/溢出的机制（注意 `[hash]_[local]` 下划线需用 `/(?:^|[\s_])wk-/` 匹配而非 `\bwk-`），予以否决。
 - **启用 CSS/JS `sourcemap: true`**：违背 BUG-220 产物约束，会在发包物带入 `.map` 文件，予以否决。
 
 ## 后果

@@ -137,7 +137,7 @@ describe('心跳新鲜度双边窗口（BUG-364）', () => {
 
   // 负例留证 2026-12-05：BUG-551 —— 横幅把 `position:fixed; top:0` 与低对比旧令牌写在 DOM 内联样式里 ⇒ 本用例红（内联 top 遮挡侧栏开关/品牌栏，且样式绕过 styles.ts 令牌守卫）；
   // 迁入 styles.ts 底部浮层后绿。
-  it('BUG-551：多实例警告横幅不再内联遮挡顶栏，改由 styles.ts 底部高对比浮层承担', () => {
+  it('BUG-551：多实例警告横幅不再内联遮挡顶栏，改由 global.css 底部高对比浮层承担', () => {
     vi.useFakeTimers()
     localStorage.setItem(KEY, JSON.stringify({ 'tab-other': Date.now() }))
     const dispose = startInstanceGuard(document, translateWith(zh))

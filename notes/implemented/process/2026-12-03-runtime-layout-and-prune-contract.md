@@ -12,7 +12,7 @@ Status: implemented
 
 1. **规矩放在被忽略的子目录里**：为了保留 `runtime/` 根下及 `harness-home/` 下的两份 tracked README，`.gitignore` 不得不开出 `!` 白名单洞，多道门禁（`gitignore-shape`、`run-bundle-clean`、`bare-path`、`asset-lanes`）都要为它们单独开特例，而执行整树清理 `rm -rf runtime` 反而会让工作树变脏。
 2. **顶层目录无封闭注册表**：代码、tsconfig 与工具脚本随手往 `runtime/` 顶层新建目录（`tsc-cache/`、`coverage-ratchet/`、`eval-reports/`、`feedback-drafts/`、`company-root-process-smoke/`、`install-lifecycle-smoke/`），既未统一登记，也没有任何静态检查阻断继续平铺膨胀。
-3. **清扫射程滞后且存在 bucket mtime 缺陷**：[prune-runtime.mjs](../../../tools/repo/prune-runtime.ts) 的候选根漏掉 `runtime/tmp/`、`runtime/web-logs/`、`runtime/reports/`、`runtime/cache/` 等新落点，且对 `harness-home/sessions/` 只读第一级 `<workspace-slug>` 桶目录的 `mtime`——只要任一会话触及该工作区，整桶老会话就被判为 `fresh` 永远清不掉。
+3. **清扫射程滞后且存在 bucket mtime 缺陷**：[prune-runtime.ts](../../../tools/repo/prune-runtime.ts) 的候选根漏掉 `runtime/tmp/`、`runtime/web-logs/`、`runtime/reports/`、`runtime/cache/` 等新落点，且对 `harness-home/sessions/` 只读第一级 `<workspace-slug>` 桶目录的 `mtime`——只要任一会话触及该工作区，整桶老会话就被判为 `fresh` 永远清不掉。
 
 ## 决定
 
@@ -20,10 +20,10 @@ Status: implemented
    - 撤销 `runtime/` 内部的两份 tracked README（及其 `.gitignore` 白名单、`run-bundle-clean` 特例与历史指针，旧路径纳入 `retired-path` 退役表），`.gitignore` 简化为单一 `runtime/`，确保整删 `runtime/` 零 git 副作用。
    - [docs/contracts/runtime.md](../../../docs/contracts/runtime.md) 成为 `runtime/` 布局、隔离不变量与清扫策略的唯一合同（与 `data-model.md` 管整树忽略的 `company-workspace/` 同构）；[repo-hygiene.md](../../../docs/contracts/repo-hygiene.md) 只负责 git 边界与跨环境规则。
 2. **封闭七槽单源注册表与防漂移守卫**：
-   - 在 [repository-layout.mjs](../../../tools/lib/core/repository-layout.ts) 新增唯一闭集 `RUNTIME_SLOTS` / `RUNTIME_TOP_DIRS` 与 fail-closed 构造器 `runtimePath()`，顶层只允许 `harness-home`、`rehearsal-workspace`、`pw-browsers`、`tmp`、`cache`、`web-logs`、`reports`。
-   - 所有 smoke 沙盒收口到 `runtime/tmp/`，编译与覆盖率缓存收口到 `runtime/cache/`，评估与反馈草稿收口到 `runtime/reports/`；[runtime-layout.spec.ts](../../../tests/repo/structure/runtime-layout.spec.ts) 静态扫描代码、测试、tsconfig 与 CI 工作流，凡出现未登记 `runtime/<slot>` 或 `.gitignore` 恢复 `!runtime/` 例外即红灯；索引层零 tracked 则由 [run-bundle-clean.mjs](../../../checks/gates/run-bundle-clean.ts) 与 [no-tracked-ignored.mjs](../../../checks/gates/no-tracked-ignored.ts) 把守。
+   - 在 [repository-layout.ts](../../../tools/lib/core/repository-layout.ts) 新增唯一闭集 `RUNTIME_SLOTS` / `RUNTIME_TOP_DIRS` 与 fail-closed 构造器 `runtimePath()`，顶层只允许 `harness-home`、`rehearsal-workspace`、`pw-browsers`、`tmp`、`cache`、`web-logs`、`reports`。
+   - 所有 smoke 沙盒收口到 `runtime/tmp/`，编译与覆盖率缓存收口到 `runtime/cache/`，评估与反馈草稿收口到 `runtime/reports/`；[runtime-layout.spec.ts](../../../tests/repo/structure/runtime-layout.spec.ts) 静态扫描代码、测试、tsconfig 与 CI 工作流，凡出现未登记 `runtime/<slot>` 或 `.gitignore` 恢复 `!runtime/` 例外即红灯；索引层零 tracked 则由 [run-bundle-clean.ts](../../../checks/gates/run-bundle-clean.ts) 与 [no-tracked-ignored.ts](../../../checks/gates/no-tracked-ignored.ts) 把守。
 3. **四档分层清扫与叶子会话判定**：
-   - [prune-runtime.mjs](../../../tools/repo/prune-runtime.ts) 与 [tools/lib/core/prune-runtime.ts](../../../tools/lib/core/prune-runtime.ts) 改为四档策略：永久保留核心身份/配置、`--tmp-days 1` 清 `tmp/` 与易逝诊断/日志、`--days 7` 按**叶子 `<slug>/<session-id>` 目录**的 `mtime` 清会话并连带清理空桶、孤儿 `session_projcache`、`web-logs/` 与 `reports/`（仍受 tracked Markdown 引用与 git tracked 保护），以及显式 `--include-cache` / `--include-browsers` / `--reset-rehearsal` / `--prune-unregistered` 与未登记顶层项审计告警。
+   - [prune-runtime.ts](../../../tools/repo/prune-runtime.ts) 与 [tools/lib/core/prune-runtime.ts](../../../tools/lib/core/prune-runtime.ts) 改为四档策略：永久保留核心身份/配置、`--tmp-days 1` 清 `tmp/` 与易逝诊断/日志、`--days 7` 按**叶子 `<slug>/<session-id>` 目录**的 `mtime` 清会话并连带清理空桶、孤儿 `session_projcache`、`web-logs/` 与 `reports/`（仍受 tracked Markdown 引用与 git tracked 保护），以及显式 `--include-cache` / `--include-browsers` / `--reset-rehearsal` / `--prune-unregistered` 与未登记顶层项审计告警。
 
 ## 备选方案
 

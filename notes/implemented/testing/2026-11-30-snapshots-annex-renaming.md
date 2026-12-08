@@ -21,7 +21,7 @@ Status: implemented
 
 另三处实锤缺陷：① [docs/architecture.md](../../../docs/architecture.md) 与 [runtime 合同](../../../docs/contracts/runtime.md)（原 runtime README）
 指向 README 里已不存在的「Run trace 引用合同」节（`orient --scenario` 只把 README 当场景清单用）；② `SNAPSHOT_KINDS` 在
-[repository-layout.mjs](../../../tools/lib/core/repository-layout.ts) 与 [snapshot-index.mjs](../../../checks/lib/snapshot-index.ts) 各手抄一份；
+[repository-layout.ts](../../../tools/lib/core/repository-layout.ts) 与 [snapshot-index.ts](../../../checks/lib/snapshot-index.ts) 各手抄一份；
 ③ `snapshots/probes/`（探针产物）与顶层 `probes/`（探针脚本）同名异义。
 
 ## 决定
@@ -33,8 +33,8 @@ Status: implemented
    永远不能直接套 `defineXxxSnapshotSuite`——写出来，下次想「直接用 vendor 的 suite」的人不至于撞墙。
 3. **悬空指针改指真家**：run trace 四件套的定义与用法唯一家 = [docs/guides/orient.md](../../../docs/guides/orient.md)；
    architecture 与 runtime 合同两处改指它，并把 `snapshots/README` 降为「可算场景清单」。
-4. **`SNAPSHOT_KINDS` 收单源**：唯一家 = [repository-layout.mjs](../../../tools/lib/core/repository-layout.ts)，
-   [snapshot-index.mjs](../../../checks/lib/snapshot-index.ts) 只 re-export（场景发现与索引覆盖读同一张表）。
+4. **`SNAPSHOT_KINDS` 收单源**：唯一家 = [repository-layout.ts](../../../tools/lib/core/repository-layout.ts)，
+   [snapshot-index.ts](../../../checks/lib/snapshot-index.ts) 只 re-export（场景发现与索引覆盖读同一张表）。
 5. **[docs/testing.md](../../../docs/testing.md) §4「证据三分法」改为只指向 README**——不枚举、不写死计数（D28），不留第二本账。
 
 ## 备选方案

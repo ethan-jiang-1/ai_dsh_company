@@ -21,7 +21,7 @@ Status: implemented
 彻底删除原决策台账与 `D#` 编号路由体系，完整回归 `vendor/dsh` **one home per fact**（顶层 5 文件 + 三分区合同/指南/参考 + `notes/` 唯一 ADR 正本 + `pnpm notes:for` 动态点查）：
 
 1. **完整移除原台账与专用门禁**：
-   - 删除原决策台账文件及其专用门禁与单测（原 `ledger-routing` 门禁与单测、变异分支全量移除），活跃门禁总数净减 1，同步将 [gate-wiring.mjs](../../../checks/gates/gate-wiring.ts) 的 `MAX_GATES` 棘轮收紧至现行门数（只降不升）；
+   - 删除原决策台账文件及其专用门禁与单测（原 `ledger-routing` 门禁与单测、变异分支全量移除），活跃门禁总数净减 1，同步将 [gate-wiring.ts](../../../checks/gates/gate-wiring.ts) 的 `MAX_GATES` 棘轮收紧至现行门数（只降不升）；
    - `docs/` 顶层文档由 6 文件收束为 5 文件（[docs/README.md](../../../docs/README.md)、[docs/AGENTS.md](../../../docs/AGENTS.md)、[docs/architecture.md](../../../docs/architecture.md)、[docs/policy.md](../../../docs/policy.md)、[docs/testing.md](../../../docs/testing.md)）。
 2. **孤语义吸收并升格为确定性守卫**：
    - 逐条核查全部 72 条现行条目的现行归属，确认 71 条已在各自活合同、总纲、活 `implemented/` Note 或门禁头注中完整承载；

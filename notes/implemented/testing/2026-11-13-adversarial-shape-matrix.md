@@ -20,15 +20,15 @@ BUG-080..146 共 66 张卡，**66/66 由探索发现**；`pnpm test` 在缺陷�
 1. **世界形状库** = [world-shapes.ts](../../../tests/support/world-shapes.ts)：6 个根形状（missing / dir / file / symlink→外 / symlink→内 / 中间目录 symlink）+ 5 个叶形状（missing / file / dir / symlink→外 / symlink→内）+ 2 个内容形状（截断 JSON / 坏 JSON）；每个 shape 自带 `outside/` 快照，断言「外部零变化」。
 2. **Safety 矩阵** = [company-root-safety.spec.ts](../../../tests/host/contract/company-root-safety.spec.ts)：**10 个写入口**（company-root / catalog / presented / startup / bootstrap / export / cultivation.writeRecord / cultivation.pendingRevoke / bundle.write / log.append，外加 log.rotating 的通用入口）× 13 shape = 130 例，另 4 个零覆盖入口单测（`createCompanyDir` 越界、`*At` 读写、`*At` 根 symlink、TOCTOU）= 134 例；失败必须是 `UnsafeCompanyPathError` / `CompanyWriteBlockedError` / `UnsafeCultivationPathError`。
 3. **Agreement 矩阵** = [file-shape-agreement.spec.ts](../../../tests/host/contract/file-shape-agreement.spec.ts)：4 个读载体（`companyFileProblem` / `companyFileProblemAt` / `plainFileProblem` / `readCompanyText`）× 13 shape = 13 例；归一后 ok / not-ok 必须一致，`readCompanyText` 的「更粗」视图显式声明。
-4. **载体登记** = [carrier-registry.mjs](../../../checks/lib/carrier-registry.ts)：**15 个已收口载体、3 个 EXEMPT（home 锁/设置/域存储）、0 个 KNOWN_GAP**。
-5. **门禁** = [company-root-carriers.mjs](../../../checks/gates/company-root-carriers.ts)：`src/host` 里同时出现公司盘路径特征与写原语的模块，未登记即红并报 `file:line`；登记项的 module / symbol / KNOWN_GAP 卡逐项对账。
+4. **载体登记** = [carrier-registry.ts](../../../checks/lib/carrier-registry.ts)：**15 个已收口载体、3 个 EXEMPT（home 锁/设置/域存储）、0 个 KNOWN_GAP**。
+5. **门禁** = [company-root-carriers.ts](../../../checks/gates/company-root-carriers.ts)：`src/host` 里同时出现公司盘路径特征与写原语的模块，未登记即红并报 `file:line`；登记项的 module / symbol / KNOWN_GAP 卡逐项对账。
 6. **映射** = [tests/README.md](../../../tests/README.md)：host 逻辑行加「跨载体不变量 → `pnpm test tests/host/contract`」；目录镜像改成「九组 + `contract/`（不镜像单一源码组）」。
 7. **TOCTOU 收窄** = `writeAtomicAtRoot` 增加内部注入缝 `CompanyAtomicWriteDeps`（writeFile/rename/unlink/realpath），temp 写入后、rename 前重新证明父/根真实路径没变；变了抛 `UnsafeCompanyPathError`。测试在 `writeFile` 里把父目录换成 symlink，确定性复现。Node 没有 `renameat`/`openat`，rename 仍走路径，窗口只是收窄，不是完全关闭。
 8. **BUG-151（矩阵首跑）**：`appendUpgradeLog` 只保父目录，叶子目标 symlink 时跟随写外、目录时裸抛 EISDIR；改为先 `companyFileProblem` 预检，unsafe 跳过。
 9. **P1 startup** = [startup-state-agreement.spec.ts](../../../tests/host/contract/startup-state-agreement.spec.ts)：settings 9 形状（missing/valid/empty/corrupt/truncated/unsupported/dir/symlink/root-symlink）+ options 3 形状；unsafe/corrupt 时不得采用外部或坏内容里的值。
 10. **P1 ledger** = [ledger-state-agreement.spec.ts](../../../tests/host/contract/ledger-state-agreement.spec.ts)：presented 7 形状 → status；Non-destruction：账本 corrupt 时导出沿用旧 ledger/methods，不整目录删。
 11. **P1 cultivation** = 既有 [cultivation-command.spec.ts](../../../tests/host/cultivation/cultivation-command.spec.ts) 已覆盖 records 不可达/revoked/坏记录/根 symlink；本轮把 `cultivation.writeRecord` / `cultivation.pendingRevoke` 升进 Safety 矩阵。
-12. **P2 进程矩阵** = [company-root-process.e2e.mjs](../../../checks/lanes/company-root-process.e2e.ts)：同文件两进程并发写、残留 temp、根 symlink、进程重启读回、lease stale 接管 / 新鲜锁拒绝；子进程用 `tsx` 直接加载 src，不依赖 tarball。
+12. **P2 进程矩阵** = [company-root-process.e2e.ts](../../../checks/lanes/company-root-process.e2e.ts)：同文件两进程并发写、残留 temp、根 symlink、进程重启读回、lease stale 接管 / 新鲜锁拒绝；子进程用 `tsx` 直接加载 src，不依赖 tarball。
 
 ## 备选方案
 

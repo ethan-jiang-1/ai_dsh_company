@@ -15,7 +15,7 @@ import { splitGfmTableCells, structuralLines } from '../../../tools/lib/core/rep
  * 1. 每行路径存在，且是公开入口扫描面里的文件；
  * 2. 面类型与文件形状一致（runner / fixture / 已耗；查询只要求路径存在）；
  * 3. 每个 `*-lane.ts` 都在表里（runner 不会静默漏登记）；
- * 4. 每个 `probes/<domain>/<fixture>/index.mjs` fixture 都在表里；
+ * 4. 每个 `probes/<domain>/<fixture>/index.(mjs|ts)` fixture 都在表里；
  * 5. 除 tools/archive/ 外，任何头注 `状态：已耗` 的入口都必须在表里；
  * 6. 例外表里的文件不得同时被注册成 smoke/probe 资产。
  *
@@ -76,7 +76,7 @@ describe('surface-exceptions：例外表与实际文件对账', () => {
           problems.push(`${row.path}：登记为 runner，但不是 *-lane.ts`)
         }
       } else if (kind === 'fixture') {
-        if (basename(row.path) !== 'index.mjs') problems.push(`${row.path}：登记为 fixture，但文件不是 index.mjs`)
+        if (!/^index\.(?:mjs|ts)$/.test(basename(row.path))) problems.push(`${row.path}：登记为 fixture，但文件不是 index.(mjs|ts)`)
       } else if (kind === '已耗') {
         const head = readFileSync(join(ROOT, row.path), 'utf8').split('\n').slice(0, 8).join('\n')
         if (!/^\/\/ 状态：已耗（\d{4}-\d{2}-\d{2}/m.test(head)) problems.push(`${row.path}：登记为已耗，但头注没有「状态：已耗（YYYY-MM-DD…）」`)
@@ -96,7 +96,7 @@ describe('surface-exceptions：例外表与实际文件对账', () => {
       if (!paths.includes(rel)) problems.push(`${rel}：lane runner 未登记进 surface-exceptions`)
     }
     for (const rel of publicScripts) {
-      if (!rel.startsWith('probes/') || !rel.endsWith('/index.mjs')) continue
+      if (!rel.startsWith('probes/') || !/\/index\.(?:mjs|ts)$/.test(rel)) continue
       if (!paths.includes(rel)) problems.push(`${rel}：probe fixture 未登记进 surface-exceptions`)
     }
     expect(problems).toEqual([])
@@ -123,7 +123,7 @@ describe('surface-exceptions：例外表与实际文件对账', () => {
         if (assetNames.has(name)) problems.push(`${row.path}：在 surface-exceptions，同时是 ASSETS 里的 ${name}`)
       }
       if (row.path.startsWith('probes/')) {
-        const name = basename(row.path).replace(/-probe\.mjs$/, '')
+        const name = basename(row.path).replace(/-probe\.(?:mjs|ts)$/, '')
         if (probeNames.has(name)) problems.push(`${row.path}：在 surface-exceptions，同时是 PROBES 里的 ${name}`)
       }
     }

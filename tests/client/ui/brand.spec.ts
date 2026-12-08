@@ -131,7 +131,7 @@ describe('Brand', () => {
     expect(quoted?.sample).toBeUndefined()
   })
 
-  it('BUG-472：DreamTeamBrandName 带单行省略类名与完整 title，且 styles.ts 声明 ellipsis 约束', () => {
+  it('BUG-472：DreamTeamBrandName 带单行省略类名与完整 title，且 global.css 声明 ellipsis 约束', () => {
     const longProduct = 'Beta Super Long Enterprise Workspace Platform Name 2026'
     identityStore.set({ company: 'Beta Corp', productName: longProduct, productType: '', timeZone: '' })
     const html = renderToStaticMarkup(createElement(DreamTeamBrandName, { t, identityStore }))

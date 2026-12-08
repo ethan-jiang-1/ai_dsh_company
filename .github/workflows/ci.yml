@@ -47,13 +47,15 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # verify 的 YAML/MD 解析原语经 vendor/dsh/package.json 锚解析 js-yaml/mdast（setup.ts install() 同款命令）。
       - run: pnpm -C vendor/dsh install --frozen-lockfile --ignore-scripts
-      - run: pnpm verify
-      - run: pnpm test:checks
       - run: pnpm exec tsx tools/dev/setup.ts --types --skip-install
         env:
           NODE_OPTIONS: --max-old-space-size=6144
       - run: node ./node_modules/typescript/bin/tsc -b packages/company-pack
       - run: ./node_modules/.bin/tsdown --config packages/company-pack/tsdown.config.ts
+      # `pnpm verify` 必须在构建之后：pack-shape 的 NodeNext 导出守卫读 packages/company-pack/lib/types/**.d.ts，
+      # 而 lib/ 是 gitignored 构建产物——verify 跑在构建前，该守卫在 fresh clone 上静默跳过（2026-12-08 审计实证）。
+      - run: pnpm verify
+      - run: pnpm test:checks
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm dup

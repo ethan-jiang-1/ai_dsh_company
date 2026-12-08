@@ -16,7 +16,7 @@ Status: implemented
 ## 决定
 
 1. **独立零依赖 dev-only 黑匣子侧挂包**：在 `tools/dev/dev-tab-diag/`（[index.js](../../../tools/dev/dev-tab-diag/index.js) + [client.js](../../../tools/dev/dev-tab-diag/client.js)）与 [dev-diag.overlay.yml](../../../tools/dev/overlays/dev-diag.overlay.yml) 实现仅开发态经 `--patch` 挂载的观测插件：浏览器侧捕获 `role="alert"` 弹窗（含 `characterData` 文本填充）、非 2xx `fetch`（固定回退 `window` 上下文避免解构 `Illegal invocation`）、`window.error`/`unhandledrejection` 并前缀 `[dev:<port>]`（卸载时剥离前缀并清理全局挂载键与 dedupe 缓冲）；Host 侧通过全子系统 Cordis `levels: { default: 2 }` exporter 捕获 WARN/ERROR，经受 DSH token/cookie 鉴权保护的 `/api/dev-diag/{event,snapshot}` 收发事件并对 token URL、Bearer、`sk-` 及 JSON 引号键值脱敏轮转落盘至 `<DSH_HOME>/logs/dev-blackbox.jsonl`（256 KiB 上限，`.1` 备份）。
-2. **复用现有入口挂载与探针**：[window.mjs](../../../tools/dev/window.ts) 默认传 `--diag` 挂载（`--no-diag` 可关），[company.mjs](../../../tools/dev/company.ts) 在 `plugin add` 后幂等软链 `@dsh-dev/tab-diag` 到 dev profile `node_modules`，保持 `packages/company-pack/` 与核心 `cordis.patch.yml` 零改动；实时探测收进 `pnpm diagnose --live [--json] [--strict]`（[diagnose-probe.mjs](../../../probes/analyze/diagnose-probe.ts)），支持 `.1` 轮转尾部衔接与 >2 MiB 明文日志头尾扫描，参数缺值/冲突即 fail-loud，`--live --strict` 在 `lsof` 降级时亦退出 `1`。
+2. **复用现有入口挂载与探针**：[window.ts](../../../tools/dev/window.ts) 默认传 `--diag` 挂载（`--no-diag` 可关），[company.ts](../../../tools/dev/company.ts) 在 `plugin add` 后幂等软链 `@dsh-dev/tab-diag` 到 dev profile `node_modules`，保持 `packages/company-pack/` 与核心 `cordis.patch.yml` 零改动；实时探测收进 `pnpm diagnose --live [--json] [--strict]`（[diagnose-probe.ts](../../../probes/analyze/diagnose-probe.ts)），支持 `.1` 轮转尾部衔接与 >2 MiB 明文日志头尾扫描，参数缺值/冲突即 fail-loud，`--live --strict` 在 `lsof` 降级时亦退出 `1`。
 
 ## 备选方案
 

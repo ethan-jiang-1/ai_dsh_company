@@ -328,7 +328,7 @@ export const SURFACE_RULES: SurfaceRule[] = [
   {
     globs: ['tests/checks/**'],
     coveredBy: ['test:checks', 'verify'],
-    why: '门禁自测文件改动由按面触发的 test:checks（node:test）+ verify 覆盖',
+    why: '门禁自测文件改动由按面触发的 test:checks（vitest.checks.config.ts）+ verify 覆盖',
   },
   {
     globs: ['tests/**'],

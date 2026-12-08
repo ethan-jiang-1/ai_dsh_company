@@ -13,7 +13,7 @@
  *    的 `.slot`），占用者声明宽度超过它就会两侧溢出——3 字药丸（32.45px）实际把标记推出行框、
  *    压到标题首字上（真几何判据 = `probes/browser-visual/cdp-probe.ts --audit-layout`）。
  *
- * 反证：把 `styles.ts` 里的 `state-warn-primary` 改回 `state-warning-primary` ⇒ ① 红；
+ * 反证：把 client CSS 里的 `state-warn-primary` 改回 `state-warning-primary` ⇒ ① 红；
  *       把完成态降透明写回 `.wk-node { opacity: .55 }` ⇒ ② 红；
  *       把 `.wk-role-badge` 的 `width` 改成 32px ⇒ ③ 红。
  */
@@ -185,7 +185,7 @@ describe('客户端 CSS：角色色调（字母之外的第二个通道，2026-1
 })
 
 describe('客户端 CSS 与源码脆债反回归守卫（Wave S4）', () => {
-  it('styles.ts 不含裸十六进制色值、>500 字重、1px 中性边框及旧黑客选择器', () => {
+  it('全部 client CSS 不含裸十六进制色值、>500 字重、1px 中性边框及旧黑客选择器', () => {
     expect(STYLES).not.toMatch(/#[0-9a-fA-F]{3,8}\b/)
     expect(STYLES).not.toMatch(/data-composer-seat|data-dsh-cultivation-view|dockkit-float/)
     expect(STYLES).not.toMatch(/border[^;]*\b1px\s+(?:solid|dashed)\s+var\(--dsw-alias-border-/)
@@ -308,7 +308,7 @@ describe('客户端 CSS：窄栏不换行护栏与响应式折叠（BUG-386 / BU
 })
 
 describe('客户端 CSS 与原语标尺反回归守卫（W1/W2）', () => {
-  it('styles.ts 不含离标或未令牌化像素圆角（除 6px 微进度条 .wk-bar 3px 豁免）且已撤掉 .wk-pane-strip', () => {
+  it('全部 client CSS 不含离标或未令牌化像素圆角（除 6px 微进度条 .wk-bar 3px 豁免）且已撤掉 .wk-pane-strip', () => {
     const offScaleRadii = [...STYLES.matchAll(/border-radius:\s*(6|7|9|10)px\b/g)].map(m => m[0])
     expect(offScaleRadii).toEqual([])
     const nonTokenPxRadii = [...STYLES.matchAll(/border-radius:\s*(\d+)px\b/g)]
@@ -490,7 +490,7 @@ describe('客户端 CSS 与原语标尺反回归守卫（W1/W2）', () => {
   })
 
   // 负例留证 2026-12-05：BUG-551 —— 实例横幅把 `position:fixed; top:0` 与低对比旧令牌写在 DOM 内联样式里 ⇒ 遮挡顶栏且对比度 2.75:1；本用例红；迁入 styles.ts 底部浮层后绿。
-  it('BUG-551：实例横幅由 styles.ts 的底部高对比浮层承担', () => {
+  it('BUG-551：实例横幅由 global.css 的底部高对比浮层承担', () => {
     const parsed = rules(STYLES)
     const banner = parsed.find(r => r.selector === '#dsh-instance-guard-banner')
     expect(banner?.body).toContain('position: fixed')
@@ -608,7 +608,7 @@ describe('客户端 CSS 与原语标尺反回归守卫（W1/W2）', () => {
   // 负例留证 2026-12-05：从 src/client/**/*.tsx 动态收集所有传给 <Tag>/<Modal>/<HoverCard> 的 className，
   // 向 styles.ts 写入裸单类 `.wk-session-pulse-tag-outline { color: red; }` 企图覆写上游 Tag[data-tone]（复现 BUG-488）
   // ⇒ findBarePrimitiveOverrideViolations 必红；改写为含容器或 [data-tone] 的 (0,2,0)+ 规则后绿。BUG-488
-  it('BUG-488：全量 styles.ts 禁止用裸单类 (0,1,0) 覆写上游 ui-primitives（Tag[data-tone] / Modal / HoverCard）样式', () => {
+  it('BUG-488：全量 client CSS 禁止用裸单类 (0,1,0) 覆写上游 ui-primitives（Tag[data-tone] / Modal / HoverCard）样式', () => {
     const walkTsx = (dir: string, out: string[] = []): string[] => {
       for (const entry of readdirSync(dir, { withFileTypes: true })) {
         const full = join(dir, entry.name)
@@ -704,7 +704,7 @@ describe('客户端 CSS 与原语标尺反回归守卫（W1/W2）', () => {
   // 负例留证 2026-12-05：内联 style={{ position: 'fixed', zIndex: 2000 }} 或 el.style.cssText = 'position:fixed;top:0;color:#fff' 逃过
   // styles.ts 审计（BUG-551）⇒ findInlineStyleViolations 必红；全局 z-index >= 1000 或 .wk-hub-bar 缺 flex:none / flex-shrink:0 必红。
   // BUG-551 BUG-559
-  it('通用布局与内联样式防逃逸：src/client 禁内联 fixed/hex/高z-index，styles.ts 全量 z-index < 1000 且 flex 头部不可收缩', () => {
+  it('通用布局与内联样式防逃逸：src/client 禁内联 fixed/hex/高z-index，全部 client CSS 全量 z-index < 1000 且 flex 头部不可收缩', () => {
     const findInlineStyleViolations = (file: string, src: string): string[] => {
       const sf = ts.createSourceFile(file, src, ts.ScriptTarget.Latest, false, file.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS)
       const offenders: string[] = []
@@ -746,7 +746,7 @@ describe('客户端 CSS 与原语标尺反回归守卫（W1/W2）', () => {
     const inlineViolations = allClientFiles.flatMap(file => findInlineStyleViolations(file, readFileSync(file, 'utf8')))
     expect(inlineViolations).toEqual([])
 
-    // Global z-index ceiling across ALL rules in styles.ts (< 1000, below vendor Modal)
+    // Global z-index ceiling across ALL client CSS rules (< 1000, below vendor Modal)
     const highZ = [...STYLES.matchAll(/\bz-index\s*:\s*(\d+)/g)]
       .map(m => Number(m[1]))
       .filter(z => z >= 1000)

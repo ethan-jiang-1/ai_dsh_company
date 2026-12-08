@@ -35,8 +35,8 @@ if (missing.length > 0) {
 }
 
 // 源目录直接 `npm pack` 仅作原始打包（保留 scripts/devDependencies 与模板 README.shipped.md）。
-// export-dist / company.mjs / release.entry 在外层清洗链路中显式传 DSH_SANITIZED_PACK=1 保持静默；
+// export-dist.ts / company.ts / release.entry.ts 在外层清洗链路中显式传 DSH_SANITIZED_PACK=1 保持静默；
 // 人工直接在包目录跑 `npm pack` 时显式告警，防止把未清洗脏包当作交付物。
 if (process.env.DSH_SANITIZED_PACK !== '1' && !process.argv.includes('--publish')) {
-  console.error('pack: 注意——源码目录直接 `npm pack` 产出未清洗原始包（含 devDependencies/scripts 与模板 README.shipped.md）；正式交付请跑 `pnpm release --prepare`（或 `node tools/release/export-dist.mjs`）生成清洗后的 `_dist/dsh-company-pack-<version>.tgz`。')
+  console.error('pack: 注意——源码目录直接 `npm pack` 产出未清洗原始包（含 devDependencies/scripts 与模板 README.shipped.md）；正式交付请跑 `pnpm release --prepare`（或 `pnpm exec tsx tools/release/export-dist.ts`）生成清洗后的 `_dist/dsh-company-pack-<version>.tgz`。')
 }

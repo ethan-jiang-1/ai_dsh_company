@@ -21,7 +21,7 @@ const VENDOR_SETTINGS_CSS = readFileSync(
 )
 
 describe('设置弹窗窄视口布局（BUG-586：退役 0.2.1 BUG-571 覆写，交由 0.2.2 原生 Grid）', () => {
-  it('BUG-586：styles.ts 不再保留与 0.2.2 Grid 冲突的 [data-shortcut-modal=settings] 旧覆写', () => {
+  it('BUG-586：全部 client CSS 不再保留与 0.2.2 Grid 冲突的 [data-shortcut-modal=settings] 旧覆写', () => {
     const css = STYLES.replace(/\/\*[\s\S]*?\*\//g, '')
     expect(css).not.toContain("[data-shortcut-modal='settings']")
     expect(css).not.toContain('[data-shortcut-modal="settings"]')

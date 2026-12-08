@@ -18,7 +18,7 @@ Status: implemented
 
 1. **同源身份渲染**：[`client/index.ts`](../../../packages/company-pack/src/client/index.ts#L411-L416) 为 `conversation.hero.brand.mark` 注入 `identityStore`（已有 `locale: COMPANY_NS`）；[`Brand.tsx`](../../../packages/company-pack/src/client/ui/Brand.tsx) 抽取共享 `useBrandLabel` hook，使 `DreamTeamHeroMark` 与 `DreamTeamBrandName` 同源消费 `identity.productName || t('brand.name')`，在 React Fragment 中保留 `[data-company-hero-brand]` 徽标并在其后直接渲染 `<span className="wk-hero-title-group" data-company-hero-title="">`（不渲染上游「预览版」角标）。
 2. **纯 CSS 邻接隐藏上游标语**：[`global.css`](../../../packages/company-pack/src/client/ui/global.css)（原 `ui/styles.ts`）利用 `ui-renderer` 暴露的稳定官方样式缝 `[data-slot='conversation.hero.brand.mark']`（见 [`scoped-slots.tsx`](../../../vendor/dsh/packages/client/ui-renderer/src/client/scoped-slots.tsx#L1089-L1096)）与我方自有标记 `[data-company-hero-brand]`，以 `span:has(> [data-slot='conversation.hero.brand.mark'] > [data-company-hero-brand]) + span { display: none; }` 隐藏紧邻的上游 `titleGroup` 兄弟元素（同时从无障碍树移除），并在父容器补齐居中与窄屏换行规则。
-3. **真浏览器不漏防线**：[`cdp-probe.mjs`](../../../probes/browser-visual/cdp-probe.ts) 在 `--audit-layout` Hero 阶段新增 `heroTitleBroken` 与 `upstreamHeroLeaked` 实时断言，确保未来 `vendor/dsh` 升 pin 若调整 `EmptyHero.tsx` 结构时立即报红。
+3. **真浏览器不漏防线**：[`cdp-probe.ts`](../../../probes/browser-visual/cdp-probe.ts) 在 `--audit-layout` Hero 阶段新增 `heroTitleBroken` 与 `upstreamHeroLeaked` 实时断言，确保未来 `vendor/dsh` 升 pin 若调整 `EmptyHero.tsx` 结构时立即报红。
 
 ## 备选方案
 
@@ -34,6 +34,6 @@ Status: implemented
 ## 验证
 
 - [`tests/client/ui/brand.spec.ts`](../../../tests/client/ui/brand.spec.ts)：验证 `DreamTeamHeroMark` 渲染 `data-company-hero-title`、遵循 `zh`/`en` 与部署身份覆写、缺省安全回退且不含上游标语；还原为仅返回图标即红。
-- [`tests/client/ui/client-css.spec.ts`](../../../tests/client/ui/client-css.spec.ts)：验证 `styles.ts` 存在 `span:has(> [data-slot='conversation.hero.brand.mark'] > [data-company-hero-brand]) + span` `display: none`、换行与 `.wk-hero-title-group` 规则；删除对应 CSS 规则即红。
+- [`tests/client/ui/client-css.spec.ts`](../../../tests/client/ui/client-css.spec.ts)：验证 `global.css` 存在 `span:has(> [data-slot='conversation.hero.brand.mark'] > [data-company-hero-brand]) + span` `display: none`、换行与 `.wk-hero-title-group` 规则；删除对应 CSS 规则即红。
 - [`tests/client/company-client-composition.spec.ts`](../../../tests/client/company-client-composition.spec.ts) 与 [`tests/client/company-client-lifecycle-and-surface.spec.ts`](../../../tests/client/company-client-lifecycle-and-surface.spec.ts)：验证真 `bootClient` 注册注入与 `dispose()` 卸载零残留。
 - [`checks/lanes/ui-scene.entry.ts`](../../../checks/lanes/ui-scene.entry.ts)（`--isolated --expected --audit-layout` 与 `--isolated --lang en --audit-layout`）及 [`probes/browser-visual/cdp-probe.ts`](../../../probes/browser-visual/cdp-probe.ts)：真 Chromium 多视口双主题实测 `heroTitleBroken=false`、`upstreamHeroLeaked=false`（若漏掉 `[data-slot='conversation.hero.brand.mark']` 中间层，本检查已实证捕获 `upstreamHeroLeaked` 红灯）。

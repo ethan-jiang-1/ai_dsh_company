@@ -11,7 +11,7 @@ Status: implemented
 
 > 关联：日常入口 = [tools/dev/env.sh](../../../tools/dev/env.sh)；启动 overlay = [tools/dev/overlays/](../../../tools/dev/overlays)；
 > 运行环境语义 = [run-ops §1](../../../docs/guides/run-ops.md#1-运行环境双-home-与双-dsh-隔离)；工具面规则 = [tools/README](../../../tools/README.md)；
-> 退役前缀表 = [retired-path.mjs](../../../checks/gates/retired-path.ts)；布局断言 = [runtime-layout.spec.ts](../../../tests/repo/structure/runtime-layout.spec.ts)。
+> 退役前缀表 = [retired-path.ts](../../../checks/gates/retired-path.ts)；布局断言 = [runtime-layout.spec.ts](../../../tests/repo/structure/runtime-layout.spec.ts)。
 
 ## 决定
 

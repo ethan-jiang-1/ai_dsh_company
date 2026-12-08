@@ -58,7 +58,7 @@ describe('ROLE_MARK（座位标记字母；16px 格里放得下）', () => {
     expect(Object.keys(ROLE_MARK).sort()).toEqual(Object.keys(ROLE_SHORT).sort())
     expect(ROLE_MARK.cmo).toBe('M')
   })
-  it('每个标记都是单字母且互不相同（三字缩写 32.45px 塞不进 16px 座位——见 styles.ts 注释）', () => {
+  it('每个标记都是单字母且互不相同（三字缩写 32.45px 塞不进 16px 座位——见 RoleBadge.module.css 注释）', () => {
     const marks = Object.values(ROLE_MARK)
     expect(marks.every(mark => mark.length === 1)).toBe(true)
     expect(new Set(marks).size).toBe(marks.length)

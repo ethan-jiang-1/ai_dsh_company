@@ -18,7 +18,7 @@ Status: implemented
 1. **扩既有门，不新建门**：在 [nav-count-claims](../../../checks/gates/nav-count-claims.ts) 内增 `DOC_COUNT_PHRASE` 一类，与页签计数同门同扫描面（docs/** + content/** + AGENTS/README/包 README）。守住 gates/ 总量只降不升棘轮（先并后加）。
 2. **detector 锚在结构签名，不是弱计数**：命中 ① 括号裸篇数注解「（N 篇）」（篇紧邻闭括号）② 库存目录 `notes/`/`_backlog/` 相邻的阿拉伯篇数。豁免汉字数词（四篇/八篇/两篇）、操作叙述（本篇/长篇/一篇）、历史叙事（「（46 篇 journal 已于…）」篇后有散文）——勘界实测导航面 13 处合法「篇」用法零误伤。
 3. **事实家改现算公式**：[repo-handoff §4](../../../docs/guides/repo-handoff.md) 删两个死数，改「清单=目录本身（体量现算 `find notes -name '*.md' | wc -l` / `find _backlog -name '*.md' | wc -l`）」。家 = 命令，不是数字。
-4. **clean-clone 首跑序列单家锚点并入既有 owner**：[navigation-assets.spec](../../../tests/repo/docs/navigation-assets.spec.ts) 增「首跑序列单家锚点」describe——`INIT`/`ACCEPTANCE` 常量做漂移守卫锚点（散文家 = bootstrap，行为家 = [setup.mjs](../../../tools/dev/setup.ts)），断言 handoff §1 与 bootstrap 共享 init 前缀同序、handoff 含完整验收尾。不新建 spec 文件（免 surface-coverage/naming 新件摩擦）。
+4. **clean-clone 首跑序列单家锚点并入既有 owner**：[navigation-assets.spec](../../../tests/repo/docs/navigation-assets.spec.ts) 增「首跑序列单家锚点」describe——`INIT`/`ACCEPTANCE` 常量做漂移守卫锚点（散文家 = bootstrap，行为家 = [setup.ts](../../../tools/dev/setup.ts)），断言 handoff §1 与 bootstrap 共享 init 前缀同序、handoff 含完整验收尾。不新建 spec 文件（免 surface-coverage/naming 新件摩擦）。
 5. **运行面全绿重钉**：`pnpm setup` 重建 lib 随 HEAD src → `release --prepare --force` 同版重生 _dist（新 sha）→ company profile 从 0.11.6 升装当前 0.11.8 → `release --verify` 七项真冒烟全 pass。**staged 预发布，不 npm publish**（publish/版本 bump 是用户决定）。
 
 ## 备选方案

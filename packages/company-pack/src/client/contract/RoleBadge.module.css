@@ -3,7 +3,7 @@
    ⚠ 尺寸由**座位**定，不由审美定：座位是 16px 格，且是 list 座位（与 12px 的计划任务
    时钟图标同格共存），故标记按 12px 设计 —— 3 字药丸（32.45px）实测左溢 8.22px /
    右溢 8.23px：左溢把标记推出行框（窄窗被容器切字）、右溢吃掉 4px 标题间隙压到
-   标题首字盒上（2026-10-13 修，真 DOM 判据 = cdp-probe.mjs --audit-layout 的 sidebar-role-mark 守卫；
+   标题首字盒上（2026-10-13 修，真 DOM 判据 = cdp-probe.ts --audit-layout 的 sidebar-role-mark 守卫；
    守卫 = tests/client/ui/client-css.spec.ts「座位上限」）。
    颜色纪律见下方「角色色调」块（只用平台令牌；feature 包不写字面色）。 */
 .wk-role-badge {

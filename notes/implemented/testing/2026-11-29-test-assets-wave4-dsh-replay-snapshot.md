@@ -17,10 +17,10 @@ Status: implemented
 1. **规范 `.v4.jsonl` 世代命名与双门禁真校验（Slice 4A）**：
    - 使用 `git mv` 将 [foundation-workspace](../../../snapshots/replay/foundation-workspace/replay/session.v4.jsonl) 与 [company-handbook-smoke](../../../snapshots/replay/company-handbook-smoke/replay/session.v4.jsonl) 统一迁为 `session.v4.jsonl`（并用 `--refresh` 对齐 `foundation-workspace` 的 Wave 0 技能目录，保持其独立 `workspace.expected/` 不变）；
    - 在 [checks/lib/replay-logic.ts](../../../checks/lib/replay-logic.ts) 新增 `parseReplayFixtureName`、`verifyReplayFixtureVersion`、`parseJsonlRecords`、`headerOfSessionLog`、`runSessionCtx`、`modelFromSessionLog`、`tasksFromSessionLog`、`webUrlFromPrompt`、`tokenizeDeliveryBarrier`、`splitDeliveryPlumbing`、`firstTextDiff`、`charTextDiff`，并在 `normalizeReplayTimeContext` 增加 `plugin:company/*` 控制面审计事件 `durationMs` 时长归一化（保留 `outcome`、`slug`、`reason`、`errorsCount` 全量断言）；
-   - 加固 [replay-scene-liveness](../../../checks/gates/replay-scene-liveness.ts)（强制磁盘 `.v<N>.jsonl` 文件名世代号 === 首行 `version` 字段）、[replay-fixture-freshness](../../../checks/gates/replay-fixture-freshness.ts)（识别任意 `.v<N>.jsonl`，并依据 `agentPreset` 与 `COMPANY_SUPPORT_PRESET_IDS` 静态守卫 support preset **零公司手册泄漏**）与 `replay-ui-freshness`（已于 2026-11-30 退役）；在 [asset-lanes.mjs](../../../tools/lib/core/asset-lanes.ts) 为 `replay` 车道补齐 `nodeArgs: ['--import', 'tsx/esm']`。
+   - 加固 [replay-scene-liveness](../../../checks/gates/replay-scene-liveness.ts)（强制磁盘 `.v<N>.jsonl` 文件名世代号 === 首行 `version` 字段）、[replay-fixture-freshness](../../../checks/gates/replay-fixture-freshness.ts)（识别任意 `.v<N>.jsonl`，并依据 `agentPreset` 与 `COMPANY_SUPPORT_PRESET_IDS` 静态守卫 support preset **零公司手册泄漏**）与 `replay-ui-freshness`（已于 2026-11-30 退役）；在 [asset-lanes.ts](../../../tools/lib/core/asset-lanes.ts) 为 `replay` 车道补齐 `nodeArgs: ['--import', 'tsx/esm']`。
 
 2. **瘦身 `checks/lanes/replay.e2e.ts` 驱动（793 → 512 行，Slice 4A）**：
-   - 将 [replay.e2e.mjs](../../../checks/lanes/replay.e2e.ts) 从 793 行压缩至 **512 行**（< 600 行），直接复用 `vendor/dsh` 原生 `@deepseek-ai/dsh-session-snapshot/src/{normalize,identity,launcher,session-files}.ts`、`@deepseek-ai/dsh-llm-replay` 及 [presence.ts](../../../packages/company-pack/src/lib/presence/presence.ts)；
+   - 将 [replay.e2e.ts](../../../checks/lanes/replay.e2e.ts) 从 793 行压缩至 **512 行**（< 600 行），直接复用 `vendor/dsh` 原生 `@deepseek-ai/dsh-session-snapshot/src/{normalize,identity,launcher,session-files}.ts`、`@deepseek-ai/dsh-llm-replay` 及 [presence.ts](../../../packages/company-pack/src/lib/presence/presence.ts)；
    - 为子进程启动传递 `metadata.agentPreset ?? 'ceo'`，当带独立 `workspace.expected/` 时隔离 `DSH_COMPANY_HOME` 至独立临时目录（防止 `bundle.json` 随机 UUID 污染 oracle），使用 `realpathSync(tmpdir())` 规避 macOS `/var -> /private/var` 符号链接误拒，并仅过滤 `company-pack` 启动派生缓存 `.dsh-company/startup-options.json`（含本机绝对路径）；把短轮询/收尾等待收敛到 250ms/300ms，全套 5 场景墙钟压在 **~14.6s**（≤ 30s）。
 
 3. **4 类角色原型 + 真实 `prd-gate` + support 隔离 keyless 组装矩阵（Slice 4B & 4C）**：
@@ -31,8 +31,8 @@ Status: implemented
 
 ## 备选方案
 
-- **在 `replay.e2e.mjs` 顶部直接导入 `@deepseek-ai/dsh-session-snapshot` 根入口**：上游 `index.ts` 重导出依赖 `vitest` 的 `./suite.ts`，脱离 Vitest 在纯 Node/tsx 车道运行会立即报错；改用清晰的 `dsh-session-snapshot/src/{normalize,identity,launcher,session-files}.ts` 原语子入口 + 本仓 [replay-logic.mjs](../../../checks/lib/replay-logic.ts) 纯 Node 辅助函数。
-- **为 11 个 preset 各建一条回放场景**：4 类原型（`ceo` 52 工具、`vp-eng` 54 工具 + `prd-gate` + `workspace.expected/`、`cfo` 49 工具、`worker-researcher` 26 个受限工具 schema + 零手册隔离）已覆盖全部 4 条不同的注入、门禁与隔离分支，兼顾 [snapshots-budget.mjs](../../../checks/gates/snapshots-budget.ts) 与全套 `≤ 30s` 预算。
+- **在 `replay.e2e.mjs` 顶部直接导入 `@deepseek-ai/dsh-session-snapshot` 根入口**：上游 `index.ts` 重导出依赖 `vitest` 的 `./suite.ts`，脱离 Vitest 在纯 Node/tsx 车道运行会立即报错；改用清晰的 `dsh-session-snapshot/src/{normalize,identity,launcher,session-files}.ts` 原语子入口 + 本仓 [replay-logic.ts](../../../checks/lib/replay-logic.ts) 纯 Node 辅助函数。
+- **为 11 个 preset 各建一条回放场景**：4 类原型（`ceo` 52 工具、`vp-eng` 54 工具 + `prd-gate` + `workspace.expected/`、`cfo` 49 工具、`worker-researcher` 26 个受限工具 schema + 零手册隔离）已覆盖全部 4 条不同的注入、门禁与隔离分支，兼顾 [snapshots-budget.ts](../../../checks/gates/snapshots-budget.ts) 与全套 `≤ 30s` 预算。
 - **把 `web` 场景临时目录放到 `runtime/` 仓库目录树内解决 macOS `/var` 符号链接**：放在仓库树内会让 `dsh-agent-instructions` 沿目录向上捡到开发仓自身的 `.agents/skills/`；继续使用 `realpathSync(tmpdir())` 隔离临时目录即可既消 `/var` 符号链接又保目录隔离。
 
 ## 验证
@@ -51,6 +51,6 @@ Status: implemented
 
 ## 未覆盖轴
 
-- [covered] `.v3.jsonl` 装 `v4` 错配消除 + 512 行 `replay.e2e.mjs` 瘦身与 `dsh-session-snapshot` / `llm-replay` 原语复用 → [replay-logic.mjs](../../../checks/lib/replay-logic.ts) / [replay.e2e.mjs](../../../checks/lanes/replay.e2e.ts) / [replay-scene-liveness.mjs](../../../checks/gates/replay-scene-liveness.ts)
+- [covered] `.v3.jsonl` 装 `v4` 错配消除 + 512 行 `replay.e2e.mjs` 瘦身与 `dsh-session-snapshot` / `llm-replay` 原语复用 → [replay-logic.ts](../../../checks/lib/replay-logic.ts) / [replay.e2e.ts](../../../checks/lanes/replay.e2e.ts) / [replay-scene-liveness.ts](../../../checks/gates/replay-scene-liveness.ts)
 - [covered] 4 类角色原型（CEO / VP-Eng+`prd-gate`+独立 `workspace.expected/` / CFO / support `worker-researcher` 隔离）100% keyless 回放与 [tests/failure-classes.md](../../../tests/failure-classes.md) #5 翻「有」 → [snapshots/README.md](../../../snapshots/README.md) / [tests/failure-classes.md](../../../tests/failure-classes.md)
 - [policy] 全 11 preset 其余 7 个岗位（CMO / VP-Sales / VP-Ops / VP-HR 及其余 worker/quality-loop 变体）未再各建独立 fixture（4 类原型已覆盖全部注入/门禁/隔离代码分支）；真实模型端到端语用质量仍属第 7 档真模型手动冒烟范围 → [snapshots/README.md](../../../snapshots/README.md) / [docs/testing.md](../../../docs/testing.md)

@@ -43,3 +43,15 @@ Status: implemented
 - **静态 lint、重复与审计守卫**：`pnpm lint`（`checks/audit/oxlint-check.ts`）、`pnpm dup`（`.jscpd.json`）与 `tsx checks/audit/company-static-audit.ts --strict`；红形态分别为未绑定方法/类型规则报错、重复克隆、以及 `R3:no-unknown-casts` / `R3:test-type-escape-ratchet` / `R6a:plugin-entry-exports` / `R6b:export-jsdoc` 违规阻断。
 - **门禁与结构契约**：`pnpm verify`、`pnpm test:checks`、`pnpm test`、`pnpm coverage:ratchet` 与 `pnpm notes:audit --strict`；红形态分别为 `naming-contract`（闭集白名单漂移）、`src-layering`（`client` 域环依赖）、`pack-shape`（`NodeNext` 类型解析失败）、门禁单测失败及覆盖率低于基线报错。
 - **真入口与回归边界**：`tsx checks/lanes/generative.e2e.ts`、`tsx checks/lanes/release.entry.ts` 与 `pnpm smoke:fast`；对应端到端与发布形态回归时直接报错。
+
+## 口径校准（2026-12-08 审计后）
+
+> 清扫记录与证据 = [三卡落地后审计清扫](2026-12-08-ts-align-post-audit-hygiene-sweep.md)。卡面已归档冻结，下列以本 Note 为准。
+
+- `R3:no-unknown-casts` 基线：卡文写「冻结当前 275 处 / 105 文件」，**实际交付冻结 240 处 / 97 文件**（现 235 / 95，棘轮只降）；275/105 是清理前的测量值。
+- 「7 项守卫」按**落点**计 7（零新增 `.mjs` 闭集、`R3`、`R6a`、`R6b`、client 域图、`pack-shape` 的 NodeNext、`release.entry` 的外部 NodeNext 编译）；按**组**计只有 6 条。
+- `tsconfig.scripts.json` 实际只纳 `.ts` 面（`allowJs: true` 是过渡余量），并**显式排除** `vitest*.config.ts`（上游 `vitest.shared.ts` 在 `exactOptionalPropertyTypes` 下报 `TS2375`）；卡文「纳管存量 `.mjs` 与 `vitest*.config.ts`」未随实现修正。
+- 测试放宽组未落地卡文点名的 `react/globals`、`react/no-children-prop` 两条（当前 lint 全绿，无须放宽）；`lint:fix` / `lint:staged` 实际是 `checks/audit/oxlint-check.ts` wrapper（7 路 tsconfig + 两遍 fix），不是卡文的裸 `oxlint` 命令行。
+- `docs/reference/package-catalog.generated.md` 在该提交无 diff（生成物本无变化，无法证明跑过生成命令）。
+
+> **后续校准**：[2026-12-08-ts-align-post-audit-hygiene-sweep](2026-12-08-ts-align-post-audit-hygiene-sweep.md)（数字回写、后缀守卫补洞、CI 门禁顺序修正）。
