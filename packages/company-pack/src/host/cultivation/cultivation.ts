@@ -409,9 +409,11 @@ export function cultivationWriteErrnoText(error: unknown, t: CultivationText): s
   const code = cultivationErrnoCodeOf(error)
   if (code === undefined) return undefined
   if (!WRITE_ERRNO_CODES.includes(code)) return undefined
+  // 措辞用"培养数据"而不是"培养记录"：同一层也接住方法层（adopt/revoke 写 SKILL.md）的失败，
+  // 说成"记录"会让用户误判是哪一半没写成（BUG-649）。
   return t(
-    `写入培养记录失败（${code}）：工作区目录不可写或磁盘已满。修好权限/空间后重试。`,
-    `Failed to write the cultivation record (${code}): the workspace directory is not writable or the disk is full. Fix permissions or free space and retry.`,
+    `写入培养数据失败（${code}）：工作区或方法层目录不可写、磁盘已满。修好权限/空间后重试。`,
+    `Failed to write cultivation data (${code}): the workspace or methods directory is not writable, or the disk is full. Fix permissions or free space and retry.`,
   )
 }
 

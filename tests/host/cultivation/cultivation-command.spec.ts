@@ -796,7 +796,7 @@ describe('BUG-647：写入类 errno 走本地化回执', () => {
     const text = cultivationWriteErrnoText(raw, zhT)
     expect(text).toBeDefined()
     expect(text).toContain('EACCES')
-    expect(text).toContain('工作区目录不可写')
+    expect(text).toContain('工作区或方法层目录不可写')
     expect(text).not.toContain('/Users/')
     expect(text).not.toContain('.tmp')
     expect(cultivationWriteErrnoText(Object.assign(new Error('x'), { code: 'ENOSPC' }), zhT)).toContain('ENOSPC')
