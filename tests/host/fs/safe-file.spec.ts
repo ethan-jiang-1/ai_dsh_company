@@ -113,3 +113,29 @@ describe('BUG-664：safe-file 的不安全/不可读文案不含主机路径', (
     }
   })
 })
+
+// 负例留证 2026-12-09：BUG-666（覆盖回归）。`displayPath` 的两个分支（根带尾分隔符 / 目标是非普通文件的目录）
+// 与 label 的 not-file 分支缺用例——它们正是 BUG-664 去路径改动的验收面。
+describe('BUG-666：safe-file 的 not-file 与尾分隔符分支', () => {
+  it('BUG-666：目录目标走 not-file 文案；root 带尾斜杠也能给出相对位置', () => {
+    const home = mkdtempSync(join(tmpdir(), 'safe-file-666-'))
+    try {
+      const root = join(home, '.dsh-company')
+      const sub = join(root, 'kb', 'dir-target')
+      mkdirSync(sub, { recursive: true })
+      const asDir = readFileInsideState(root, sub)
+      expect(asDir.kind).toBe('unsafe')
+      if (asDir.kind === 'unsafe') {
+        expect(asDir.reasonZh).toContain('非普通文件')
+        expect(asDir.reasonZh).not.toContain(home)
+      }
+      // root 带尾分隔符
+      const file = join(root, 'kb', 'plain2.md')
+      writeFileSync(file, 'x')
+      const withTrailing = readFileInsideState(`${root}/`, file)
+      expect(withTrailing.kind).toBe('text')
+    } finally {
+      rmSync(home, { recursive: true, force: true })
+    }
+  })
+})

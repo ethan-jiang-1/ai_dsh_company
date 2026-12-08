@@ -290,3 +290,16 @@ describe('BUG-655：EN 清洁度视图去重', () => {
       .toEqual(['War Room', 'HQ:Briefing'])
   })
 })
+
+// 负例留证 2026-12-09：BUG-666（覆盖回归）。`parseCssColor` 的 srgb/百分比 alpha/8 位 hex 分支缺用例：
+// 改错解析会让对比度审计在所有现代颜色语法上静默失明。
+describe('BUG-666：parseCssColor 的现代颜色语法分支', () => {
+  it('BUG-666：srgb / 百分比 alpha / 8 位 hex 都能解析', () => {
+    expect(parseCssColor('color(srgb 1 0 0 / 50%)')).toEqual({ r: 255, g: 0, b: 0, a: 0.5 })
+    expect(parseCssColor('rgba(10, 20, 30, 25%)')).toEqual({ r: 10, g: 20, b: 30, a: 0.25 })
+    expect(parseCssColor('#ff000080')?.a).toBeCloseTo(128 / 255, 3)
+    expect(parseCssColor('#0f0')?.g).toBe(255)
+    expect(parseCssColor('transparent')).toEqual({ r: 0, g: 0, b: 0, a: 0 })
+    expect(parseCssColor('not-a-color')).toBeNull()
+  })
+})

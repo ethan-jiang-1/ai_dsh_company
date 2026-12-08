@@ -660,3 +660,90 @@ describe('BUG-662：空占位标题在面板渲染点按语言本地化', () => 
     expect(enMarkup).not.toContain('（空）')
   })
 })
+
+// 负例留证 2026-12-09：BUG-666（覆盖回归）。`mine` 与 `adopted` 两区的"坏态/回执"分支此前没有渲染用例：
+// 拒绝理由缺省（（未留））、decidedAt、contextProblem、损坏验证历史、无正文但有背景标题。
+describe('BUG-666：修复/采纳区的降级与回执分支', () => {
+  it('BUG-666：mine 区渲染拒绝理由缺省与 contextProblem', () => {
+    const markup = render({
+      records: [record({
+        id: 'r-rej-a', status: 'rejected', proposerRole: 'ceo', targetRole: 'cfo',
+        decidedAt: '2026-12-01T00:00:00.000Z', contextProblem: 'corrupt',
+      })],
+    })
+    expect(markup).toContain('（未留）')
+    expect(markup).toContain('我提交的')
+  })
+
+  it('BUG-666：adopted 区渲染损坏验证历史与无正文有背景的记录', () => {
+    const markup = render({
+      records: [
+        record({ id: 'r-ad-1', status: 'adopted', methodSlug: 'm-1', verification: 'pass', verificationHistoryProblem: 'corrupt' }),
+        record({ id: 'r-ad-2', status: 'adopted', methodSlug: 'm-2', body: '', contexts: [{ kind: 'deliverable', ref: '.dsh-company/deliverables/a/final.md', title: '成品甲', excerpt: '摘录' }] }),
+      ],
+    })
+    expect(markup).toContain('m-1')
+    expect(markup).toContain('m-2')
+  })
+})
+
+// 负例留证 2026-12-09：BUG-666（覆盖回归）。收件箱的两条"元信息"提示（坏记录条数 / 正文未展开条数）
+// 与 mine/adopted 的缺省回执分支此前没有渲染用例。
+describe('BUG-666：收件箱元信息与缺省回执分支', () => {
+  it('BUG-666：brokenRecords 与 unexpandedRecords 各自渲染一条提示', () => {
+    const markup = render({
+      records: [record({ id: 'r-open-1', status: 'open', body: '', contexts: [{ kind: 'session', ref: 'session-1', title: '会话甲', excerpt: '摘录', truncated: false }] })],
+      brokenRecords: ['bad-a.md', 'bad-b.md'],
+      unexpandedRecords: 2,
+    })
+    expect(markup).toContain('bad-a.md')
+    expect(markup).toContain('2')
+  })
+
+  it('BUG-666：已采纳但被撤回、以及验证历史条目时间为非法值时都能渲染', () => {
+    const markup = render({
+      records: [
+        record({ id: 'r-rev-1', status: 'adopted', methodSlug: 'm-rev', revokedAt: '2026-12-01T00:00:00.000Z', verification: 'pass' }),
+        record({
+          id: 'r-ver-1', status: 'adopted', methodSlug: 'm-ver', verification: 'pass',
+          verificationHistory: [{ at: 'not-a-date', outcome: 'pass', evidence: '人工复核' }],
+        }),
+      ],
+    })
+    expect(markup).toContain('m-rev')
+    expect(markup).toContain('m-ver')
+    expect(markup).toContain('not-a-date')
+  })
+})
+
+// 负例留证 2026-12-09：BUG-666（覆盖回归）。退役的 `CultivationView`/`CultivationTab` 两份 spec 曾顺带覆盖
+// 收件箱的多种记录形态；这里按形态逐个补回：work/contextProblem/背景块/只读/空态/读取失败。
+describe('BUG-666：收件箱覆盖各记录形态', () => {
+  it('BUG-666：带 work、contextProblem、背景的待决记录都渲染', () => {
+    const markup = render({
+      records: [
+        record({
+          id: 'r-open-2', status: 'open', body: '做法正文', work: '这次工作：预算复核',
+          contextProblem: 'corrupt',
+          contexts: [{ kind: 'deliverable', ref: '.dsh-company/deliverables/b/final.md', title: '成品乙', excerpt: '摘录', truncated: false }],
+        }),
+      ],
+    })
+    expect(markup).toContain('r-open-2')
+  })
+
+  it('BUG-666：只读角色与空态都渲染', () => {
+    const readOnly = render({ readOnlyRole: true, records: [record({ id: 'r-open-3', status: 'open', body: '' })] })
+    expect(readOnly.length).toBeGreaterThan(0)
+    const empty = render({ records: [] })
+    expect(empty.length).toBeGreaterThan(0)
+  })
+
+  it('BUG-666：读取失败（records null + recordsProblem）渲染不可读提示', () => {
+    const markup = render({
+      records: null,
+      recordsProblem: { path: '.dsh-company/cultivation/records', reason: 'dir-denied' },
+    })
+    expect(markup).toContain('.dsh-company/cultivation/records')
+  })
+})

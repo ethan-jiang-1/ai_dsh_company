@@ -390,3 +390,36 @@ describe('公司指南：非公司会话判据单一事实源（BUG-644）', () 
     expect(source, '不允许再出现内联判据副本').not.toContain("typeof presetRaw === 'string' && presetRaw !== ''")
   })
 })
+
+// 负例留证 2026-12-09：BUG-666（覆盖回归）。`partitionGuideEntries` / `selectRecentDeliverablesWithMeta` 的分支
+// （缺 order、presented 排序、同 kickoff、空文本）此前没有用例——它们决定指南页签顺序与"最近成品"裁剪。
+
+// 负例留证 2026-12-09：BUG-666（覆盖回归）。`partitionGuideEntries` / `selectRecentDeliverablesWithMeta` 的分支
+// （公司 vs 上游来源、presented 优先、kickoff 倒序、缺 kickoff、坏文本）此前没有用例。
+describe('BUG-666：指南分区与最近成品的分支', () => {
+  it('BUG-666：按 providerId 分公司/上游两组', () => {
+    // SidebarRightGuideBox 的最小合法形状（id/order/title 必填；providerId/kind 用于分流）
+    const entry = (providerId: string, id: string) => ({ providerId, kind: 'company-ops', id, order: 1, title: () => id })
+    const companyEntry = entry('dsh-company-pack/ops', 'a')
+    const upstreamEntry = entry('dsh-client-ui-sidebar-right', 'b')
+    const partitioned = partitionGuideEntries([companyEntry, upstreamEntry])
+    expect(partitioned.company.length).toBe(1)
+    expect(partitioned.upstream.length).toBe(1)
+  })
+
+  it('BUG-666：最近成品按 presented 优先、kickoff 倒序；坏文本返回空', () => {
+    const catalog = JSON.stringify({
+      schema: 1,
+      // parseCatalog 要求 slug 与 path 都非空，否则整条被 skipped（BUG-324 的字段形状规则）
+      entries: [
+        { slug: 'alpha', path: '.dsh-company/deliverables/a/final.md', kickoff: '2026-12-01', presented: false },
+        { slug: 'beta', path: '.dsh-company/deliverables/b/final.md', kickoff: '2026-12-02', presented: true },
+        { slug: 'gamma', path: '.dsh-company/deliverables/c/final.md', kickoff: '', presented: false },
+      ],
+    })
+    const out = selectRecentDeliverablesWithMeta(catalog, 3)
+    expect(out.items.map(i => i.slug)).toEqual(['beta', 'alpha', 'gamma'])
+    expect(selectRecentDeliverablesWithMeta('', 3).items).toEqual([])
+    expect(selectRecentDeliverablesWithMeta('not-json', 3)).toEqual({ items: [], skipped: 0 })
+  })
+})

@@ -565,3 +565,14 @@ describe('BUG-662：journal 补读失败的降级分支', () => {
     container.remove()
   })
 })
+
+// 负例留证 2026-12-09：BUG-666（覆盖回归）。`splitSourcePathAndNote` 的"只有备注没有路径"分支
+// 与收件箱的坏记录/未展开提示一样属于"坏输入不静默"的边界。
+describe('BUG-666：来源串拆分只有备注的分支', () => {
+  it('BUG-666：只有备注（无路径）时原样返回、note 为 null', async () => {
+    const { splitSourcePathAndNote } = await import('../../../packages/company-pack/src/client/cultivation/CultivationInbox.tsx')
+    expect(splitSourcePathAndNote('（人工补充）')).toEqual({ path: '（人工补充）', note: null })
+    expect(splitSourcePathAndNote('deliverables/x/final.md（审阅）')).toEqual({ path: 'deliverables/x/final.md', note: '（审阅）' })
+    expect(splitSourcePathAndNote('plain.md')).toEqual({ path: 'plain.md', note: null })
+  })
+})

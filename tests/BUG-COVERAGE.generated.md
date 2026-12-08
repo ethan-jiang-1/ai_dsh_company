@@ -7,10 +7,10 @@
 
 | 指标 | 数量 |
 |---|---|
-| 已修卡 | 654 |
-| 有具名守卫 | 549 |
+| 已修卡 | 655 |
+| 有具名守卫 | 550 |
 | 无具名守卫 | 105 |
-| 覆盖率 | 83.9% |
+| 覆盖率 | 84.0% |
 
 ## 无具名守卫（候选缺口，按 opened 倒序）
 
@@ -675,3 +675,4 @@
 | 663 | 2026-12-09 | tests/host/cultivation/cultivation-command.spec.ts:962；tests/host/cultivation/cultivation-command.spec.ts:963 |
 | 664 | 2026-12-09 | tests/host/fs/safe-file.spec.ts:76；tests/host/fs/safe-file.spec.ts:77 |
 | 665 | 2026-12-09 | tests/tools/coverage-ratchet-retry.spec.ts:17；tests/tools/coverage-ratchet-retry.spec.ts:20 |
+| 666 | 2026-12-09 | tests/client/cultivation/cultivation-board.spec.ts:666；tests/client/cultivation/cultivation-board.spec.ts:667；tests/client/cultivation/cultivation-board.spec.ts:678；tests/client/cultivation/cultivation-board.spec.ts:692；tests/client/cultivation/cultivation-board.spec.ts:693；tests/client/cultivation/cultivation-board.spec.ts:703；tests/client/cultivation/cultivation-board.spec.ts:721；tests/client/cultivation/cultivation-board.spec.ts:722；tests/client/cultivation/cultivation-board.spec.ts:735；tests/client/cultivation/cultivation-board.spec.ts:742；tests/client/cultivation/cultivation-data.spec.ts:571；tests/client/cultivation/cultivation-data.spec.ts:572；tests/client/ux/company-guide.spec.ts:399；tests/client/ux/company-guide.spec.ts:400；tests/client/ux/company-guide.spec.ts:410；tests/host/fs/safe-file.spec.ts:119；tests/host/fs/safe-file.spec.ts:120；tests/tools/browser-audit.spec.ts:296；tests/tools/browser-audit.spec.ts:297 |
