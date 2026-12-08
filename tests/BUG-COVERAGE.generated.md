@@ -602,7 +602,7 @@
 | 590 | 2026-12-07 | tests/client/ui/client-css.spec.ts:837 |
 | 591 | 2026-12-07 | tests/client/cultivation/cultivation-board.spec.ts:629；tests/client/ui/client-css.spec.ts:837 |
 | 592 | 2026-12-07 | tests/client/ui/brand.spec.ts:150；tests/lib/company/charter-docs.spec.ts:142 |
-| 593 | 2026-12-07 | tests/client/ux/company-guide.spec.ts:239；tests/client/ux/register-s2-ux.spec.ts:129 |
+| 593 | 2026-12-07 | tests/client/ux/company-guide.spec.ts:238；tests/client/ux/register-s2-ux.spec.ts:129 |
 | 594 | 2026-12-07 | tests/client/ux/company-hq.spec.ts:2720 |
 | 595 | 2026-12-07 | tests/client/ux/company-hq.spec.ts:2720 |
 | 596 | 2026-12-07 | tests/client/ux/company-hub-tabs.spec.ts:645 |
@@ -627,7 +627,7 @@
 | 615 | 2026-12-07 | tests/client/ui/client-css.spec.ts:497；tests/client/ui/client-css.spec.ts:864 |
 | 616 | 2026-12-07 | tests/client/ui/delegation-card.spec.ts:129 |
 | 617 | 2026-12-07 | tests/client/ui/team-tool-card.spec.ts:240 |
-| 618 | 2026-12-07 | tests/client/ux/company-guide.spec.ts:291；tests/client/ux/company-triggers-shortcuts.spec.ts:369 |
+| 618 | 2026-12-07 | tests/client/ux/company-guide.spec.ts:290；tests/client/ux/company-triggers-shortcuts.spec.ts:369 |
 | 619 | 2026-12-07 | tests/client/ux/company-hq.spec.ts:2967 |
 | 620 | 2026-12-07 | tests/client/wiring/session-archive-fallback.spec.ts:149；tests/client/wiring/sidebar-tree-keyboard.spec.ts:217 |
 | 621 | 2026-12-07 | tests/client/contract/attention-history.spec.ts:360；tests/client/ux/delegation-invariants.spec.ts:344；tests/client/wiring/attention-source.spec.ts:462；tests/client/wiring/member-navigation.spec.ts:92；tests/lib/delegation/delegation-tree.spec.ts:273 |
