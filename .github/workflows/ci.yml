@@ -1,7 +1,7 @@
 # CI 穷举与增量质量档（enforcement 通道第二档，2026-09-27 立；2026-11-28 补齐类型/lint/测试与真挂载）：
 # - verify-and-typecheck（Ubuntu，每次 push/PR）：全量结构门禁 + 门禁自测 + vendor 类型构建 + pack 构建 + 全量 typecheck + lint + dup；
 # - macos-test-and-mount（macOS）：跑全量 setup + keyless 回归（pnpm test），且当改动触及 packages/company-pack/**、checks/lanes/**、probes/browser-visual/** 或工作流自身时，
-#   安装 Chromium 并经 company --install-only 实跑 preset.entry.ts + client-load.entry.ts + ui-scene.entry.ts（--isolated --audit-layout --slash-check 与 --lang en）。
+#   安装 Chromium 并经 company --install-only 实跑 preset.entry.ts + client-load.entry.ts + ui-scene.entry.ts（--isolated --audit-layout --slash-check、--seeded、--seeded --audit-layout --lang en）。
 name: ci
 on:
   push:
@@ -89,4 +89,4 @@ jobs:
         run: |
           ./node_modules/.pnpm/node_modules/.bin/playwright install chromium
           pnpm exec tsx tools/dev/build-client.ts
-          bash -c 'set -o pipefail && source tools/dev/env.sh && pnpm exec tsx tools/dev/company.ts --install-only && pnpm exec tsx checks/lanes/preset.entry.ts && pnpm exec tsx checks/lanes/client-load.entry.ts && pnpm exec tsx checks/lanes/ui-scene.entry.ts --isolated --audit-layout --slash-check && pnpm exec tsx checks/lanes/ui-scene.entry.ts --isolated --seeded && pnpm exec tsx checks/lanes/ui-scene.entry.ts --isolated --seeded --lang en'
+          bash -c 'set -o pipefail && source tools/dev/env.sh && pnpm exec tsx tools/dev/company.ts --install-only && pnpm exec tsx checks/lanes/preset.entry.ts && pnpm exec tsx checks/lanes/client-load.entry.ts && pnpm exec tsx checks/lanes/ui-scene.entry.ts --isolated --audit-layout --slash-check && pnpm exec tsx checks/lanes/ui-scene.entry.ts --isolated --seeded && pnpm exec tsx checks/lanes/ui-scene.entry.ts --isolated --seeded --audit-layout --lang en'
