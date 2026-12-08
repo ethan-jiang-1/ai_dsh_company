@@ -8,7 +8,7 @@
 
 ## 活跃清单
 
-- [BUG-634](BUG-634-evidence-shots-skips-demo-seeding-and-fails-on-empty-shell.md) · [BUG-636](BUG-636-subagent-chat-tab-falls-back-to-raw-session-id.md) — 待修（2026-12-08 批；同批 `BUG-630/631/632/633/635` 已修并归档，commit `d76e6c2f`）
+- [BUG-636](BUG-636-subagent-chat-tab-falls-back-to-raw-session-id.md) — 待修（2026-12-08 批；同批 `BUG-630/631/632/633/635` 已修并归档，commit `d76e6c2f`；`BUG-634` 已修并归档，commit `b8539a53`）
 
 ## 修复交接 · 2026-12-08 TS 对齐后探索工具链与 CSS 迁移缺陷批（5 张，未实施）
 

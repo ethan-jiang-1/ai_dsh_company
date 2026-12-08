@@ -1,14 +1,16 @@
 ---
-status: 修复就绪
+status: 已修
 severity: P1
 opened: 2026-12-08
 ---
 
 # BUG-634：`--evidence-shots` 隐式开启布局审计，但截图档在隔离盘上缺少审计所需的前置现场 ⇒ 文档化组合 `ui-scene --isolated --evidence-shots` 必红
 
-> 严重级别：P1（升级后新增的取证档不可用）｜发现：2026-12-08｜状态：修复就绪
+> 严重级别：P1（升级后新增的取证档不可用）｜发现：2026-12-08｜状态：已修｜审查：agent — 车道实跑 + 具名守卫
 >
 > **场景**：DSH 0.2.2 二轮探索工具升级给 `ui-scene`/`cdp-probe` 加了 `--evidence-shots <dir>`（多视口 × 双主题截图取证）。
+
+> **留痕**：commit `b8539a53`（Phase B 前置卫生）
 
 ## 症状
 
@@ -79,3 +81,16 @@ pnpm exec tsx checks/lanes/ui-scene.entry.ts --isolated --audit-layout --slash-c
 - `pnpm exec tsx checks/lanes/ui-scene.entry.ts --isolated --evidence-shots /tmp/ev-shots` ALL PASS 且产出多视口/双主题截图；
 - 其余四档组合（`--seeded` / `--seeded --lang en` / `--audit-layout --slash-check` / `--expected`）仍全 PASS；
 - 截图目录里的 hero/HQ/dark 三张仍在（取证能力不变）。
+
+## 修复证据
+
+- 改动面：`probes/browser-visual/cdp-probe.ts`、`tests/tools/cdp-probe-phase-b-preflight.spec.ts`
+- 红：`pnpm exec tsx checks/lanes/ui-scene.entry.ts --isolated --evidence-shots /tmp/ev-shots`
+- 绿：`pnpm exec tsx checks/lanes/ui-scene.entry.ts --isolated --evidence-shots /tmp/ev-shots`
+- 提交：commit b8539a53
+
+红 = 2/2 稳定失败在 `active-chat: failed to open an active non-blank conversation` + 三条 `vendor-dom-hook: missing …`；
+绿 = 同档 2/2 ALL PASS 并产出 4 张截图（01-hero / 02-chat-warroom / 03-hq-executives / 04-hq-dark）。
+根因是"截图档多跑几次 Page.captureScreenshot 往返"改变了 Phase B 起点的页面状态：窄屏块把左栏收进抽屉后没恢复，
+`[data-row-key]` 实测 0（同参 `--audit-layout` 同刻 = 7）。修法 = Phase B 前置卫生（关弹层 + 清草稿 + UI 自愈展开侧栏），
+reload 仅兜底（先试 reload 的版本会把重连浮层盖到页签条上，反而让 `hub-subtabs` 命中测试假红）。
