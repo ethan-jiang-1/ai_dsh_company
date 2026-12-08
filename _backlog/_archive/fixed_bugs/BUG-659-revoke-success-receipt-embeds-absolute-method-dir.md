@@ -1,14 +1,16 @@
 ---
-status: 修复就绪
+status: 已修
 severity: P2
 opened: 2026-12-09
 ---
 
 # BUG-659：撤回**成功**的回执把方法层绝对目录拼进去，与同族已去路径的失败文案不一致
 
-> 严重级别：P2（成功回执泄漏主机绝对路径；与 archive 的相对位置口径不一致）｜发现：2026-12-09｜状态：修复就绪
+> 严重级别：P2（成功回执泄漏主机绝对路径；与 archive 的相对位置口径不一致）｜发现：2026-12-09｜状态：已修｜审查：agent — 单测先红后绿
 >
 > 用户 2026-12-09 放宽口径到 P0–P2 后纳入本批。
+
+> **留痕**：commit `1455cd30`（撤回成功回执相对路径）
 
 ## 症状
 
@@ -50,3 +52,14 @@ npx vitest run tests/host/cultivation/cultivation-command.spec.ts   # BUG-659 �
 - 成功回执为「已撤回方法 <slug>（删除 company/methods/vp-eng/<slug>；标记 N 条记录）」且不含 `<home>`；
 - `tests/host/cultivation/cultivation-command.spec.ts` 的 BUG-659 用例：源内不得再出现 `删除 ${methodDir}` / `deleted ${methodDir}`；
 - 修复前同用例红；`pnpm typecheck` / `lint` / `dup` / `test` / `verify` 全绿。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/host/cultivation/cultivation.ts`、`tests/host/cultivation/cultivation-command.spec.ts`
+- 红：`npx vitest run tests/host/cultivation/cultivation-command.spec.ts`
+- 绿：`npx vitest run tests/host/cultivation/cultivation-command.spec.ts`
+- 提交：commit 1455cd30
+
+红 = 把成功回执改回 `删除 ${methodDir}` ⇒ 用例里 `not.toContain('删除 ${methodDir}')` 失败；
+绿 = 改为 `company/methods/${targetRole}/${slug}` 后通过（zh/en 两处同步）。
+`pnpm test` 344 文件 3580 用例、typecheck/lint/dup/verify 全绿。

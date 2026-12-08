@@ -1,4 +1,5 @@
 # _archive/ · 离开活跃区
+- [BUG-659](fixed_bugs/BUG-659-revoke-success-receipt-embeds-absolute-method-dir.md) — 已修（`1455cd30`）：撤回成功回执用相对位置，不再回显绝对方法目录。
 - [BUG-658](fixed_bugs/BUG-658-boundary-errno-copy-says-write-when-read-failed.md) — 已修（`24b3f410`）：边界 errno 文案改为「读写」，读失败不再被说成写入失败。
 - [BUG-657](fixed_bugs/BUG-657-cultivation-check-leaks-records-dir-and-method-read-paths.md) — 已修（`3cd9f17c`）：check/revoke 的目录不可达与方法读取失败都不再回显主机路径。
 - [BUG-656](fixed_bugs/BUG-656-audit-receipt-leaks-internal-ledger-store-kind.md) — 已修（`9115d418`）：审计回执用「应用存储/工作区文件」描述账本存法，不再吐内部 `kind`。
