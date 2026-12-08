@@ -375,13 +375,40 @@ function cultivationCommandHandlerInner(deps: CultivationHandlerDeps) {
  * @param t - 本地化文本构造器。
  * @returns 本地化回执；不是写入类 errno 时返回 `undefined`。
  */
-export function cultivationWriteErrnoText(error: unknown, t: CultivationText): string | undefined {
+/** 写入语义的 errno 码（越界/权限/空间）——用于把系统错误收敛成本地化回执。 */
+const WRITE_ERRNO_CODES: readonly string[] = ['EACCES', 'EPERM', 'EROFS', 'ENOSPC', 'EDQUOT']
+
+/** 取 errno 码（不是 errno 形状返回 `undefined`）。 */
+export function cultivationErrnoCodeOf(error: unknown): string | undefined {
   const code = typeof error === 'object' && error !== null && 'code' in error
     ? (error as { readonly code?: unknown }).code
     : undefined
-  if (typeof code !== 'string') return undefined
-  const known: readonly string[] = ['EACCES', 'EPERM', 'EROFS', 'ENOSPC', 'EDQUOT']
-  if (!known.includes(code)) return undefined
+  return typeof code === 'string' ? code : undefined
+}
+
+/**
+ * 失败原因的**无路径**短句（BUG-648）。
+ *
+ * 撤回等动作原来把 `(error as Error).message` 直接拼进回执，Node 的消息里带主机绝对路径
+ * （`Permission denied: '<home>/…/methods/vp-eng/method-…'`）——产品面不该出现内部路径。
+ * 这里只留 errno 码或错误类名，足够定位又不泄漏内部结构。
+ * @param error - 捕获到的异常。
+ * @param t - 本地化文本构造器。
+ * @returns 本地化短句（不含路径/原始消息）。
+ */
+export function cultivationFailureReason(error: unknown, t: CultivationText): string {
+  const code = cultivationErrnoCodeOf(error)
+  if (code !== undefined && WRITE_ERRNO_CODES.includes(code)) {
+    return t(`目录不可写或磁盘已满（${code}）`, `directory not writable or disk full (${code})`)
+  }
+  const name = error instanceof Error && error.name !== '' ? error.name : typeof error
+  return t(`意外错误（${name}）`, `unexpected error (${name})`)
+}
+
+export function cultivationWriteErrnoText(error: unknown, t: CultivationText): string | undefined {
+  const code = cultivationErrnoCodeOf(error)
+  if (code === undefined) return undefined
+  if (!WRITE_ERRNO_CODES.includes(code)) return undefined
   return t(
     `写入培养记录失败（${code}）：工作区目录不可写或磁盘已满。修好权限/空间后重试。`,
     `Failed to write the cultivation record (${code}): the workspace directory is not writable or the disk is full. Fix permissions or free space and retry.`,
@@ -913,7 +940,7 @@ function commandRevoke(command: CultivationCommandContext, tokens: readonly stri
     if (error instanceof UnsafeCultivationPathError) return { kind: 'error', text: t(error.message, error.messageEn) }
     return {
       kind: 'error',
-      text: t(`撤回 ${slug} 失败（${(error as Error).message}）；${note.zh}。`, `Revoke of ${slug} failed (${(error as Error).message}); ${note.en}.`),
+      text: t(`撤回 ${slug} 失败（${cultivationFailureReason(error, t)}）；${note.zh}。`, `Revoke of ${slug} failed (${cultivationFailureReason(error, t)}); ${note.en}.`),
     }
   }
   if (methodDir === null) {

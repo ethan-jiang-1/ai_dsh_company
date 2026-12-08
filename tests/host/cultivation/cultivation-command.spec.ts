@@ -1,4 +1,4 @@
-import { cultivationWriteErrnoText } from '../../../packages/company-pack/src/host/cultivation/cultivation.ts'
+import { cultivationWriteErrnoText, cultivationFailureReason, cultivationErrnoCodeOf } from '../../../packages/company-pack/src/host/cultivation/cultivation.ts'
 // 负例留证 2026-11-13：adopt 把 `as` 缺 slug 当默认 ⇒「adopt id as」写方法（BUG-117）；严格解析即红转绿。
 // 负例留证 2026-11-13：verify 不判 revokedAt ⇒ revoke 后 verify success（BUG-139）；加判断即绿。
 // 负例留证 2026-11-23：撤回筛选漏判 revokedAt ⇒ 历史已撤回记录的 revokedAt 被覆盖（BUG-349）；接入共享谓词即绿。
@@ -809,5 +809,35 @@ describe('BUG-647：写入类 errno 走本地化回执', () => {
   it('BUG-647：命令边界确实接住了这条归一', () => {
     const source = readFileSync('packages/company-pack/src/host/cultivation/cultivation.ts', 'utf8')
     expect(source).toContain('const writeErrnoText = cultivationWriteErrnoText(error, t)')
+  })
+})
+
+// 负例留证 2026-12-09：BUG-648。撤回失败若把 `(error as Error).message` 直接拼进回执，
+// 只读方法盘下会渲染 `Permission denied: '<home>/…/methods/<role>/<slug>'`（主机绝对路径）；
+// 改走 `cultivationFailureReason` 后只留 errno 码/错误类名。
+describe('BUG-648：撤回失败原因不含内部路径', () => {
+  const zhT: Parameters<typeof cultivationFailureReason>[1] = (zh: string): string => zh
+
+  it('BUG-648：errno 归一为码，非 errno 给类名，均不含路径与原始消息', () => {
+    const raw = Object.assign(
+      new Error("EACCES: permission denied, rmdir '<home>/company/methods/vp-eng/method-20261209-025650-3por'"),
+      { code: 'EACCES' },
+    )
+    const reason = cultivationFailureReason(raw, zhT)
+    expect(reason).toContain('EACCES')
+    expect(reason).not.toContain('/')
+    expect(reason).not.toContain('methods')
+    // 非 errno：只给错误类名，不带 message
+    const plain = cultivationFailureReason(new TypeError('boom at /abs/path/x.ts'), zhT)
+    expect(plain).toContain('TypeError')
+    expect(plain).not.toContain('boom')
+    expect(cultivationErrnoCodeOf({ code: 'ENOSPC' })).toBe('ENOSPC')
+    expect(cultivationErrnoCodeOf(new Error('x'))).toBeUndefined()
+  })
+
+  it('BUG-648：撤回失败回执确实走了归一（源码形状）', () => {
+    const source = readFileSync('packages/company-pack/src/host/cultivation/cultivation.ts', 'utf8')
+    expect(source).toContain('撤回 ${slug} 失败（${cultivationFailureReason(error, t)}）')
+    expect(source).not.toContain('撤回 ${slug} 失败（${(error as Error).message}）')
   })
 })
