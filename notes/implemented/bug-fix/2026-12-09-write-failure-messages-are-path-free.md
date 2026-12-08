@@ -33,6 +33,8 @@ Status: implemented
 
 只进**主机日志**的插值（`governance-export.ts`、`index.ts` 的 `logHost(...,'warn',…)`）**保留原文**——排障需要路径与 errno。
 
+这一族后来扩到十处站点（含成功回执与交付物命令族），收口成一条更宽的规则：见 [用户可见回执绝不回显主机路径](./2026-12-09-user-facing-receipts-never-echo-host-paths.md)。
+
 ## 备选方案
 
 - **在 UI 层遮罩路径（正则替换）**：被否。遮罩只作用于渲染，日志与第三方消费方仍拿到脏字符串，且容易遮掉有用信息；根因在文案构造处。
