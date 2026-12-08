@@ -42,11 +42,11 @@ Status: implemented
 
 | 层 | 命令 | 红 / 绿形态 |
 |---|---|---|
-| 红（修前） | `node probes/browser-visual/cdp-probe.mjs '<URL>'`（两次） | `exit=1`；`clientErrors=[{"kind":"error","message":"null",...}]`；证据目录 `runtime/harness-home/diagnosis/cdp-probe-*-{09-57-53,09-59-37}/` |
+| 红（修前） | `node probes/browser-visual/cdp-probe.ts '<URL>'`（两次） | `exit=1`；`clientErrors=[{"kind":"error","message":"null",...}]`；证据目录 `runtime/harness-home/diagnosis/cdp-probe-*-{09-57-53,09-59-37}/` |
 | 定位（修前） | 两段式导航（先 origin 再带 token）+ 点「打开右侧边栏」，捕获阶段听 `window` error | `message: "ResizeObserver loop completed with undelivered notifications."`，`error: null`，`lineno/colno=0`——确认不是插件异常 |
 | keyless | `npx vitest run tests/client/wiring/error-ring.spec.ts` | 通过（新增两条：`error=null` 用 message、通知不入环） |
 | 类型面 | `node ./node_modules/typescript/bin/tsc -b packages/company-pack` | exit 0 |
-| 绿（修后真页面） | `node probes/browser-visual/cdp-probe.mjs '<URL>'` | `exit=0`；`clientErrors=[]`、`tabFailures=[]`、全数、`consoleProblems=[]`、`exceptions=[]` |
+| 绿（修后真页面） | `node probes/browser-visual/cdp-probe.ts '<URL>'` | `exit=0`；`clientErrors=[]`、`tabFailures=[]`、全数、`consoleProblems=[]`、`exceptions=[]` |
 | 零挂载 | `tsx checks/lanes/client-load.entry.ts` | 全绿（无 banner / 零 loader 错误 / 品牌槽在场） |
 | 结构 | `pnpm verify` | 全绿 |
 | 回归 | `pnpm test` | 全量通过 |

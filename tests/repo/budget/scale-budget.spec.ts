@@ -13,7 +13,7 @@
  * 4. 1,000 cultivation records round-trip (`recordText` → `parseRecord`) stays within budget.
  * 5. 1,000-event session log (500 tool call/result pairs) evidence & summary extraction stays within budget.
  * 6. 300-note cross-linked `auditNotes` graph traversal stays within budget.
- * 7. `probes/analyze/explore-evidence-probe.mjs` maintains an explicit bounded `RECENT_CANDIDATES` cap
+ * 7. `probes/analyze/explore-evidence-probe.ts` maintains an explicit bounded `RECENT_CANDIDATES` cap
  *    (preventing unbounded full-home zstd decompression OOM regressions).
  *
  * Does NOT prove: real Chromium layout/render FPS or real SQLite disk I/O throughput on multi-GB homes.
@@ -224,9 +224,9 @@ describe('Failure Class #11: synthetic scale-budget baseline', () => {
   })
 
   it('explore-evidence-probe enforces a bounded recent-session scan cap (prevents full-home OOM)', () => {
-    const probeText = readFileSync(join(ROOT, 'probes/analyze/explore-evidence-probe.mjs'), 'utf8')
+    const probeText = readFileSync(join(ROOT, 'probes/analyze/explore-evidence-probe.ts'), 'utf8')
     const m = /const\s+RECENT_CANDIDATES\s*=\s*(\d+)/.exec(probeText)
-    expect(m, 'explore-evidence-probe.mjs must declare bounded RECENT_CANDIDATES').not.toBeNull()
+    expect(m, 'explore-evidence-probe.ts must declare bounded RECENT_CANDIDATES').not.toBeNull()
     const cap = Number(m![1])
     expect(cap).toBeGreaterThan(0)
     expect(cap).toBeLessThanOrEqual(SCALE_BUDGETS.maxRecentSessionCandidates)

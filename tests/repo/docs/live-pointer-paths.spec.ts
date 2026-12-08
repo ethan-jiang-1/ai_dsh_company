@@ -54,8 +54,8 @@ const FACES = [
   // 2026-11-17 BUG-205：归属波次后的四个 lib/support 新家。
   { dir: 'tools/lib', suffixes: ['.ts'] },
   { dir: 'checks/lib', suffixes: ['.ts'] },
-  { dir: 'probes/lib', suffixes: ['.mjs'] },
-  { dir: 'tests/support', suffixes: ['.mjs', '.ts'] },
+  { dir: 'probes/lib', suffixes: ['.ts'] },
+  { dir: 'tests/support', suffixes: ['.ts'] },
 ]
 
 /** 相对路径是否是仓库内的普通文件（目录不算：`tests/x.spec.ts/` 不是可跑的 spec）。 */

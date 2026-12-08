@@ -18,7 +18,7 @@ import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { plainNodeEnv } from '../../tools/drivers/release-process.mjs'
+import { plainNodeEnv } from '../../tools/drivers/release-process.ts'
 import { pnpmIsolationEnv } from '../../tools/lib/core/dev-install.ts'
 import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.ts'
 import { companyCookie, companyRpc } from '../../tools/lib/probe/probe-web.ts'
@@ -322,7 +322,7 @@ async function moveHomeCase(): Promise<void> {
 }
 
 try {
-  if (!existsSync(PACK)) throw new Error(`缺 tarball：${PACK}（先 pnpm release --prepare 或 tools/release/export-dist.mjs）`)
+  if (!existsSync(PACK)) throw new Error(`缺 tarball：${PACK}（先 pnpm release --prepare 或 pnpm exec tsx tools/release/export-dist.ts）`)
   const version = spawnSync('dsh', ['--version'], { encoding: 'utf8' })
   console.log(`isolation-matrix-smoke：base=${BASE} pack=${String(PACK.split('/').pop())} dsh=${version.stdout.trim()}`)
   check('global dsh present', version.status === 0)

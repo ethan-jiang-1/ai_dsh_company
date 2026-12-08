@@ -24,7 +24,7 @@ notes/ 已经历多轮产品演进，三类东西混在同一层：
 
 ## 决定
 
-1. **机械面 `pnpm notes:audit`**（[probes/analyze/notes-audit-probe.mjs](../../../probes/analyze/notes-audit-probe.mjs) +
+1. **机械面 `pnpm notes:audit`**（[probes/analyze/notes-audit-probe.ts](../../../probes/analyze/notes-audit-probe.ts) +
    [lib](../../../tools/lib/session/notes-audit.ts)）：只读工作表，枚举死路径、取代缺回链、收据特征、
    零活引用、状态行异常。**不是门禁**——它只出候选，不判语义、不删东西。
 2. **语义面 [notes-consistency-audit skill](../../../.agents/skills/notes-consistency-audit/SKILL.md)**：

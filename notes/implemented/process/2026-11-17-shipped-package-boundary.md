@@ -14,7 +14,7 @@ Status: implemented
 
 1. **发布面有自己的构建产物**：`export-dist` 不再直接 `npm pack` 源码 manifest；先打包、解包、`sanitizePackage()` 成运行时形状，再从 sanitized 目录重打。判据纯逻辑 =
    [`tools/lib/release/shipped-shape.ts`](../../../tools/lib/release/shipped-shape.ts)，
-   管线 = [`tools/release/export-dist.mjs`](../../../tools/release/export-dist.mjs)，
+   管线 = [`tools/release/export-dist.ts`](../../../tools/release/export-dist.ts)，
    手动/CI 入口 = `pnpm release:shape`。
 2. **类型只 ship `exports.types` 可达闭包**（BUG-213）：两个入口 `.d.ts` 引用了
    `host/cultivation/cultivation.d.ts` 一个内部声明；闭包 = 3 个 `.d.ts`（原 135 个），
@@ -65,9 +65,9 @@ Status: implemented
 
 ## 未覆盖轴
 
-- [covered] tarball 字节/元数据/文本：`pnpm release:shape` 对 `_dist` 逐条判 → `tools/release/shipped-shape.mjs`
+- [covered] tarball 字节/元数据/文本：`pnpm release:shape` 对 `_dist` 逐条判 → `tools/release/shipped-shape.ts`
 - [covered] client 组合：`tests/client/company-client-composition.spec.ts`（删 8 条 inject 会红） → `tests/client/company-client-composition.spec.ts`
 - [covered] 真安装/真页面：`checks/lanes/company-entry.entry.ts` + `checks/lanes/client-load.entry.ts` → `checks/lanes/company-entry.entry.ts`
 - [unprovable] `npm install --dry-run --omit=peer` 不覆盖完整 peer 解析（网络/registry 依赖另记） → `tests/repo/release/shipped-shape.spec.ts`
-- [environment-gap] `release:shape` 只在发布期生效：需要 `_dist` 在场；fresh clone/CI 不导出 `_dist` 时只能跳过 → `tools/release/shipped-shape.mjs`
+- [environment-gap] `release:shape` 只在发布期生效：需要 `_dist` 在场；fresh clone/CI 不导出 `_dist` 时只能跳过 → `tools/release/shipped-shape.ts`
 - [policy] source map 关闭降低安装面可调试性；需要时在仓库构建临时改回 → `packages/company-pack/tsdown.config.ts`

@@ -1,4 +1,4 @@
-// 运行时数据清扫的**纯判据**（2026-10-23 P7；2026-12-03 升级分层 TTL 与未登记审计，撤销 README 豁免）。IO 留给 tools/repo/prune-runtime.mjs。
+// 运行时数据清扫的**纯判据**（2026-10-23 P7；2026-12-03 升级分层 TTL 与未登记审计，撤销 README 豁免）。IO 留给 tools/repo/prune-runtime.ts。
 //
 // 口径：默认 >7 天会话/输出与 >1 天临时/日志且**无 tracked markdown 引用**、**非 tracked** 才删。
 // 2026-10-23 实证：删 runtime 证据目录不查引用会直接打红 `md-links` 门禁，因此引用检查是前置硬条件。

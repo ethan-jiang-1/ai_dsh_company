@@ -86,5 +86,5 @@ jobs:
           PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/runtime/pw-browsers
         run: |
           ./node_modules/.pnpm/node_modules/.bin/playwright install chromium
-          node tools/dev/build-client.mjs
-          bash -c 'set -o pipefail && source tools/dev/env.sh && node tools/dev/company.mjs --install-only && pnpm exec tsx checks/lanes/preset.entry.ts && pnpm exec tsx checks/lanes/client-load.entry.ts && pnpm exec tsx checks/lanes/ui-scene.entry.ts --isolated --audit-layout --slash-check && pnpm exec tsx checks/lanes/ui-scene.entry.ts --isolated --seeded && pnpm exec tsx checks/lanes/ui-scene.entry.ts --isolated --seeded --lang en'
+          pnpm exec tsx tools/dev/build-client.ts
+          bash -c 'set -o pipefail && source tools/dev/env.sh && pnpm exec tsx tools/dev/company.ts --install-only && pnpm exec tsx checks/lanes/preset.entry.ts && pnpm exec tsx checks/lanes/client-load.entry.ts && pnpm exec tsx checks/lanes/ui-scene.entry.ts --isolated --audit-layout --slash-check && pnpm exec tsx checks/lanes/ui-scene.entry.ts --isolated --seeded && pnpm exec tsx checks/lanes/ui-scene.entry.ts --isolated --seeded --lang en'

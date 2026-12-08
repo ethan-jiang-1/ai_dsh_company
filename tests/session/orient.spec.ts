@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.ts'
-import { CACHE_WARN_BYTES, CHECKS, CREDENTIALS_FILE, DEEPSEEK_CREDENTIAL, LIVE_SURFACES, cacheState, credentialsState, homeStatus, listProfiles, listSessions, listSlugSessions, orientState, parseCredentialKeys, parseSessionHead, parseSessionPreset, renderOrient, renderSessionView, runBundleView, scanDeliverables, scenarioVerification, workspaceOverview } from '../../probes/lib/orient.mjs'
+import { CACHE_WARN_BYTES, CHECKS, CREDENTIALS_FILE, DEEPSEEK_CREDENTIAL, LIVE_SURFACES, cacheState, credentialsState, homeStatus, listProfiles, listSessions, listSlugSessions, orientState, parseCredentialKeys, parseSessionHead, parseSessionPreset, renderOrient, renderSessionView, runBundleView, scanDeliverables, scenarioVerification, workspaceOverview } from '../../probes/lib/orient.ts'
 
 // 条目 B 判据（RFC driver-surface-package）：pnpm orient 的 keyless 只读核心——
 // home 判定（requireDevHome 同款但只警告不抛）/ profiles / 会话清单 / 公司盘概览 /
@@ -51,6 +51,7 @@ const headerLine = (preset?: string) =>
 describe('home status（日用 home 判定，只警告不抛）', () => {
   it('未设置 / 正常 / 双向重叠 三态', () => {
     expect(homeStatus({}, { dailyHome: daily }).kind).toBe('unset')
+    expect(homeStatus({}).kind).toBe('unset')
     expect(homeStatus({ DSH_HOME: home }, { dailyHome: daily }).kind).toBe('ok')
     expect(homeStatus({ DSH_HOME: join(daily, 'nested') }, { dailyHome: daily }).kind).toBe('daily')
     expect(homeStatus({ DSH_HOME: daily }, { dailyHome: join(daily, 'nested') }).kind).toBe('daily')
@@ -74,21 +75,27 @@ describe('profiles 与会话清单', () => {
     expect(listProfiles(home)).toEqual(['headless', 'web'])
   })
 
-  it('会话按 slug 汇总：计数、最新时间、近序排列', () => {
+  it('会话按 slug 汇总：计数、最新时间、近序排列；缺失目录与空 slug 安全处理', () => {
+    dir(join(home, 'sessions/.hidden'))
+    dir(join(home, 'sessions/empty-slug'), '2026-10-04T08:00:00Z')
     const sessions = listSessions(home, 5)
-    expect(sessions.total).toBe(2)
+    expect(sessions.total).toBe(3)
     expect(sessions.recent[0]!.slug).toBe('slug-company')
     expect(sessions.recent[0]!.sessions).toBe(2)
     expect(new Date(sessions.recent[0]!.latest).getTime()).toBe(new Date('2026-10-06T12:00:00Z').getTime())
     expect(sessions.recent[1]!.slug).toBe('slug-rehearsal')
+    expect(sessions.recent[2]).toMatchObject({ slug: 'empty-slug', sessions: 0 })
+    expect(listSessions(join(home, 'missing'))).toEqual({ total: 0, recent: [] })
   })
 })
 
 describe('公司盘概览', () => {
-  it('deliverables 按 mtime 近序', () => {
+  it('deliverables 按 mtime 近序，未传或缺失目录安全返回空列表', () => {
     const overview = workspaceOverview(workspace)
     expect(overview.deliverables).toEqual(['new-motion', 'old-motion'])
     expect(workspaceOverview(join(workspace, 'none')).deliverables).toEqual([])
+    expect(workspaceOverview(undefined).deliverables).toEqual([])
+    expect(scanDeliverables(undefined)).toEqual({})
   })
 })
 
@@ -258,7 +265,11 @@ describe('待核工作候选扫描（RFC orient-scan-view，R3′ 口径）', ()
     motion(ws, 'motion-closed', { final: true, ceo: brief([assign('T1', 'vp-sales', 'none')]) })
     motion(ws, 'motion-open', { ceo: brief([assign('T1', 'vp-sales', 'none'), assign('T2', 'cfo', 'T9')]) })
     motion(ws, 'motion-drift', { ceo: brief([assign('T1', 'vp-eng', 'none'), assign('T2', 'coo', 'T1'), assign('T3', 'vp-sales', 'T5')]), drafts: ['vp-eng.md'] })
+    dir(join(ws, 'deliverables/.hidden'))
+    motion(ws, 'motion-nobrief', {})
     const scan = scanDeliverables(ws)
+    expect(scan['.hidden']).toBeUndefined()
+    expect(scan['motion-nobrief']?.closed).toBe(false)
     expect(scan['motion-closed']).toEqual({ closed: true, candidates: [], blocked: [] })
     const open = scan['motion-open']
     if (open === undefined || open.closed) throw new Error('expected open motion')

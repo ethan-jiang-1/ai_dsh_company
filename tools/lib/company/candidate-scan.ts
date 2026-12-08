@@ -1,7 +1,7 @@
 // 「共享盘中的待核工作候选」扫描的纯逻辑（2026-09-26 立；实验 B 的仪器）。
 // 为什么存在：独立评审指出"扫盘推待办"的三种误报（把已关闭动议的历史缺稿报成新待办 /
 // 把已出首稿但仍有依赖的角色报成完成 / 漏掉互审、返工、取消、审批等不产生 drafts/<角色>.md 的任务）。
-// 本模块实现**三条规则**供对照实验，判据与实现在这里单一来源；IO 与打分在 tools/archive/candidate-scan-eval.mjs。
+// 本模块实现**三条规则**供对照实验，判据与实现在这里单一来源；IO 与打分在 tools/archive/candidate-scan-eval.ts。
 //
 // ⚠ 命名纪律（评审 §五 B 的零容忍条款）：未达判据前，输出只能叫「**待核工作候选**」，
 // 不叫"我的待办"，不自动通知。候选项必须带「待核实」标记。
@@ -190,7 +190,7 @@ export function scanR3(briefText: string, draftFiles: readonly string[], motionH
   return { candidates, blocked, closed: false }
 }
 
-// ═══════════════ 金标准标注（实验 B 打分腿；纯逻辑，IO 在 tools/archive/candidate-scan-eval.mjs）═══════════════
+// ═══════════════ 金标准标注（实验 B 打分腿；纯逻辑，IO 在 tools/archive/candidate-scan-eval.ts）═══════════════
 
 /**
  * R2′ · 关闭检查（RFC scan-rule-iteration 2026-10-06）：final.md 在场即不报——修 R2 在

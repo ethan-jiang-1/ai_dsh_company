@@ -1,0 +1,46 @@
+// Structural ambient types for runtime built artifacts inside `vendor/dsh/*/lib/index.js`
+// (loaded dynamically via createRequire so scripts typecheck cleanly without editing read-only `vendor/dsh/`).
+
+export interface VendorDeepSeekHarnessOptions {
+  readonly dshBin?: string
+  readonly profile?: string
+  readonly patches?: string[]
+  readonly dshHome?: string
+  readonly cwd?: string
+  readonly processCwd?: string
+  readonly provider?: string
+  readonly model?: string
+  readonly reasoningEffort?: string
+  readonly initializeTimeoutMs?: number
+  readonly requestTimeoutMs?: number
+  readonly env?: NodeJS.ProcessEnv
+}
+
+export interface VendorDeepSeekHarnessInstance {
+  start(): Promise<void>
+  run(prompt: string): Promise<unknown>
+  close(): Promise<void>
+}
+
+export interface VendorSdkClientModule {
+  readonly DeepSeekHarness: new (options?: VendorDeepSeekHarnessOptions) => VendorDeepSeekHarnessInstance
+}
+
+export interface VendorSessionPersistenceHandle {
+  append(events: readonly Record<string, unknown>[]): Promise<void>
+  close(): Promise<void>
+}
+
+export interface VendorCordisContext {
+  plugin(mod: unknown, config: { readonly root: string }): Promise<void>
+  readonly sessionPersistence: {
+    create(header: Record<string, unknown>): Promise<VendorSessionPersistenceHandle>
+  }
+  readonly fiber: {
+    dispose(): Promise<void>
+  }
+}
+
+export interface VendorCordisModule {
+  readonly Context: new () => VendorCordisContext
+}

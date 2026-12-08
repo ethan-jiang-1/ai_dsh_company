@@ -67,13 +67,13 @@ describe('dev 启动器安装规划（dev/产品路径 parity）', () => {
   })
 
   it('dev 启动器默认路径包含 pack + sanitize + plugin add file:（门禁同判据）', () => {
-    const launcher = readFileSync(join(ROOT, 'tools/dev/company.mjs'), 'utf8')
+    const launcher = readFileSync(join(ROOT, 'tools/dev/company.ts'), 'utf8')
     expect(launcher, '缺 npm pack').toMatch(/npm'\s*,\s*\['pack'/)
     expect(launcher, '缺 repackSanitizedTarball（dev 与 release 打包面必须同形）').toContain('repackSanitizedTarball(')
     expect(launcher, 'dev 缓存指纹须纳入 releasePipelineFingerprint（防改 sanitizer 命中旧缓存）').toContain('releasePipelineFingerprint(')
     expect(launcher, '缺 plugin add file:').toMatch(/'plugin', '--profile', 'company', 'add'/)
     expect(launcher, '默认模式必须从 resolveDevMode 来').toContain('resolveDevMode(args)')
-    for (const caller of ['tools/release/export-dist.mjs', 'checks/lanes/release.entry.ts']) {
+    for (const caller of ['tools/release/export-dist.ts', 'checks/lanes/release.entry.ts']) {
       expect(readFileSync(join(ROOT, caller), 'utf8'), `${caller} 须共用 repackSanitizedTarball`).toContain('repackSanitizedTarball(')
     }
   })
@@ -109,8 +109,8 @@ describe('构建缓存判据（源未变才复用 tarball）', () => {
     expect(shouldReuseBuild({ ...ok, force: true })).toBe(false)
   })
 
-  it('company.mjs 真的调用了判据与指纹（wiring）', () => {
-    const launcher = readFileSync(join(ROOT, 'tools/dev/company.mjs'), 'utf8')
+  it('company.ts 真的调用了判据与指纹（wiring）', () => {
+    const launcher = readFileSync(join(ROOT, 'tools/dev/company.ts'), 'utf8')
     expect(launcher).toContain('shouldReuseBuild')
     expect(launcher).toContain('devBuildFingerprint')
     expect(launcher).toContain('--rebuild')
@@ -119,11 +119,11 @@ describe('构建缓存判据（源未变才复用 tarball）', () => {
 
 describe('dev 初始化工具与角色唯一事实家', () => {
   it('bundle:init 覆盖全部公司角色（含 2026-11-05 新增的 CMO）', () => {
-    const launcher = readFileSync(join(ROOT, 'tools/dev/bundle-init.mjs'), 'utf8')
+    const launcher = readFileSync(join(ROOT, 'tools/dev/bundle-init.ts'), 'utf8')
     for (const role of COMPANY_ROLE_IDS) expect(launcher, role).toContain(`'${role}'`)
   })
 
-  it('B2 回归：company.mjs 把 --patch 转绝对路径并拼在 -- 之前（launcher 旗标不落入 web-app）', () => {
+  it('B2 回归：company.ts 把 --patch 转绝对路径并拼在 -- 之前（launcher 旗标不落入 web-app）', () => {
     const split = splitLauncherPatchArgs(
       ['--no-open', '--patch', 'tools/dev/overlays/debug.overlay.yml', '--patch=overlays/extra.yml', '--port', '4123'],
       '/repo',
@@ -132,12 +132,12 @@ describe('dev 初始化工具与角色唯一事实家', () => {
       launcherArgs: ['--patch', '/repo/tools/dev/overlays/debug.overlay.yml', '--patch', '/repo/overlays/extra.yml'],
       passthrough: ['--no-open', '--port', '4123'],
     })
-    const launcher = readFileSync(join(ROOT, 'tools/dev/company.mjs'), 'utf8')
+    const launcher = readFileSync(join(ROOT, 'tools/dev/company.ts'), 'utf8')
     expect(launcher).toContain('splitLauncherPatchArgs')
     expect(launcher).toMatch(/\.\.\.launcherArgs,\s*'--',\s*\.\.\.childArgs/)
   })
 
-  // 负例留证 2026-11-28：把 tools/dev/company.mjs 或 checks/lanes/*.entry.ts 退回失效的 npm_config_store_dir / 仅写 .npmrc ⇒ 本组回归红（pnpm v11
+  // 负例留证 2026-11-28：把 tools/dev/company.ts 或 checks/lanes/*.entry.ts 退回失效的 npm_config_store_dir / 仅写 .npmrc ⇒ 本组回归红（pnpm v11
   // 忽略两者并报 ERR_PNPM_UNEXPECTED_STORE）；统一走 pnpmIsolationEnv 后绿。BUG-424
   it('BUG-424：pnpmIsolationEnv 走 pnpm v11 生效的 pnpm_config_* 且全仓 dev 启动器与隔离车道零残留失效的 npm_config_store_dir', () => {
     expect(pnpmIsolationEnv({
@@ -162,8 +162,8 @@ describe('dev 初始化工具与角色唯一事实家', () => {
 
     // 全仓扫描：dev 启动器、sync-dsh 与所有隔离车道不得再使用被 pnpm v11 忽略的 npm_config_store_dir / npm_config_verify_deps_before_run
     const checkedFiles = [
-      'tools/dev/company.mjs',
-      'tools/repo/sync-dsh.mjs',
+      'tools/dev/company.ts',
+      'tools/repo/sync-dsh.ts',
       ...readdirSync(join(ROOT, 'checks/lanes'))
         .filter(f => f.endsWith('.ts'))
         .map(f => `checks/lanes/${f}`),
@@ -173,7 +173,7 @@ describe('dev 初始化工具与角色唯一事实家', () => {
       expect(content, `${rel} 不得使用被 pnpm v11 忽略的 npm_config_store_dir`).not.toContain('npm_config_store_dir')
       expect(content, `${rel} 不得使用被 pnpm v11 忽略的 npm_config_verify_deps_before_run`).not.toContain('npm_config_verify_deps_before_run')
     }
-    expect(readFileSync(join(ROOT, 'tools/dev/company.mjs'), 'utf8')).toContain('pnpmIsolationEnv(')
-    expect(readFileSync(join(ROOT, 'tools/repo/sync-dsh.mjs'), 'utf8')).toContain('pnpmIsolationEnv(')
+    expect(readFileSync(join(ROOT, 'tools/dev/company.ts'), 'utf8')).toContain('pnpmIsolationEnv(')
+    expect(readFileSync(join(ROOT, 'tools/repo/sync-dsh.ts'), 'utf8')).toContain('pnpmIsolationEnv(')
   })
 })

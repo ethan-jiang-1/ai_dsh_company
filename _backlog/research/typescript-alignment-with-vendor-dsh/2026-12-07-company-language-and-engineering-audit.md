@@ -31,7 +31,7 @@ intent: 基于 2026-12-07 一手实盘干跑全面审计 ai_dsh_company 语言�
 | `tests/` | 347 (80,796L) | 0 | 22 (5,304L) | 0 | 0 | 347 份 `.spec.ts` 跑 Vitest 4；余 **19** `tests/checks/*.test.mjs` 跑 `node:test` + 3 `tests/support/*.mjs` |
 | `checks/` | 0 | 0 | 134 (20,909L) | 0 | 4 `.sh` (151L) + 5 无后缀 | 0% TS：根 2 (645L)、`audit/` 11 (2,277L)、`gates/` 73 (6,754L)、`lanes/` 24 (5,656L)、`lib/` 24 (5,577L) |
 | `tools/` | 0 | 0 | 104 (20,641L) | 2 (570L) | 1 `.sh` (68L) | 0% TS：`archive/` 1 (223L)、`dev/` 9 (1,091L)、`drivers/` 9 (2,559L)、`lib/` 68 (14,612L)、`release/` 4 (799L)、`repo/` 13 (1,357L)；另 `dev-tab-diag/{index,client}.js` 2 (570L) |
-| `probes/` | 0 | 0 | 11 (4,183L) | 0 | 0 | 0% TS：`analyze/` 5 (1,395L)、`browser-visual/` 1 ([cdp-probe.mjs](../../../probes/browser-visual/cdp-probe.mjs) 1,873L)、`lib/` 5 (915L) |
+| `probes/` | 0 | 0 | 11 (4,183L) | 0 | 0 | 0% TS：`analyze/` 5 (1,395L)、`browser-visual/` 1 ([cdp-probe.ts](../../../probes/browser-visual/cdp-probe.ts) 1,873L)、`lib/` 5 (915L) |
 | `.githooks/` & 根配置 | 1 ([vitest.config.ts](../../../vitest.config.ts) 99L) | 0 | 0 | 0 | 2 (114L) + 5 无后缀 | [pre-commit](../../../.githooks/pre-commit)（仅查 `vendor/dsh`）、[pre-push](../../../.githooks/pre-push)（verify + 按面分派） |
 
 ### 2.1 产品包仅剩的 3 个非 TS 文件与 `src/` 最大文件分布

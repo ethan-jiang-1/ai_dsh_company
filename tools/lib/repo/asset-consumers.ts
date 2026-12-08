@@ -20,7 +20,7 @@ const isSupportDir = (rel: string): boolean => /^(?:checks|probes|tools)\/lib(?:
 const SELF = new Set([
   'tools/lib/core/asset-lanes.ts',
   'tools/lib/repo/test-census.ts',
-  'tools/repo/test-census.mjs',
+  'tools/repo/test-census.ts',
   'tests/CENSUS.generated.md',
   'checks/lanes/probe.entry.ts',
 ])

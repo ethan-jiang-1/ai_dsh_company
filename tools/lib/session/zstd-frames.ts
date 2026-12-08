@@ -1,7 +1,7 @@
 // 纯 Node 24 多帧 Zstandard 扫描与解码（tools/lib/session/，零子进程、零外部 zstd CLI 依赖）。
 //
 // 为什么存在：DSH 会话日志（session.v4.jsonl.zstd）采用串联多帧 Zstd 容器（frame 0 装 header，后续每批事件一帧），
-// 而 Node `zlib.zstdDecompressSync` 单次调用只解首帧。此前 `tools/drivers/zstd.mjs` 为此强依赖外部 `zstd -d -c` CLI；
+// 而 Node `zlib.zstdDecompressSync` 单次调用只解首帧。此前 `tools/drivers/zstd.ts` 为此强依赖外部 `zstd -d -c` CLI；
 // 借鉴 `vendor/dsh/packages/session/session-persistence-jsonl/src/zstd.ts` 的标准 Zstd 帧边界协议，
 // 本模块用纯 Node 24 内置 `node:zlib` 实现逐帧扫描与同步解码，免除外部二进制依赖且保持 keyless 可单测。
 import { zstdDecompressSync } from 'node:zlib'

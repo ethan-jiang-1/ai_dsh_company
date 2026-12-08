@@ -1,6 +1,6 @@
 # 公开入口库存（生成物，勿手改）
 
-> 生成：`node tools/repo/checks-index.mjs --write`；门禁 `script-index` 校验新鲜度。
+> 生成：`pnpm exec tsx tools/repo/checks-index.ts --write`；门禁 `script-index` 校验新鲜度。
 > 触发条件/成本/状态唯一源 = 各脚本头注；本文件只回答“有哪些公开入口、在哪”。
 
 ## 冒烟 / 真实入口（checks/lanes/，22 = 20 assets + 2 runners）
@@ -32,40 +32,39 @@
 
 ### analyze（5）
 
-[ask-latency-probe](../probes/analyze/ask-latency-probe.mjs)
-[diagnose-probe](../probes/analyze/diagnose-probe.mjs)
-[explore-evidence-probe](../probes/analyze/explore-evidence-probe.mjs)
-[notes-audit-probe](../probes/analyze/notes-audit-probe.mjs)
-[orient-probe](../probes/analyze/orient-probe.mjs)
+[ask-latency-probe](../probes/analyze/ask-latency-probe.ts)
+[diagnose-probe](../probes/analyze/diagnose-probe.ts)
+[explore-evidence-probe](../probes/analyze/explore-evidence-probe.ts)
+[notes-audit-probe](../probes/analyze/notes-audit-probe.ts)
+[orient-probe](../probes/analyze/orient-probe.ts)
 
 ### browser-visual（1）
 
-[cdp-probe](../probes/browser-visual/cdp-probe.mjs)
+[cdp-probe](../probes/browser-visual/cdp-probe.ts)
 
 ## 维护工具（tools/，25 = 24 tools + 1 query）
 
 ### dev/（9）
 
-[build-client](../tools/dev/build-client.mjs) · [bundle-init](../tools/dev/bundle-init.mjs)
-[company](../tools/dev/company.mjs) · [hooks-install](../tools/dev/hooks-install.mjs)
-[methods-init](../tools/dev/methods-init.mjs) · [rehearsal-init](../tools/dev/rehearsal-init.mjs)
-[setup](../tools/dev/setup.mjs) · [window](../tools/dev/window.mjs)
-[workspace-git-root](../tools/dev/workspace-git-root.mjs)
+[build-client](../tools/dev/build-client.ts) · [bundle-init](../tools/dev/bundle-init.ts)
+[company](../tools/dev/company.ts) · [hooks-install](../tools/dev/hooks-install.mjs)
+[methods-init](../tools/dev/methods-init.ts) · [rehearsal-init](../tools/dev/rehearsal-init.ts)
+[setup](../tools/dev/setup.ts) · [window](../tools/dev/window.ts)
+[workspace-git-root](../tools/dev/workspace-git-root.ts)
 
 ### release/（4）
 
-[export-dist](../tools/release/export-dist.mjs) · [market-index](../tools/release/market-index.mjs)
-[release](../tools/release/release.mjs) · [shipped-shape](../tools/release/shipped-shape.mjs)
+[export-dist](../tools/release/export-dist.ts) · [market-index](../tools/release/market-index.ts)
+[release](../tools/release/release.ts) · [shipped-shape](../tools/release/shipped-shape.ts)
 
 ### repo/（12）
 
-[bug-coverage](../tools/repo/bug-coverage.mjs) · [checks-index](../tools/repo/checks-index.mjs)
-[converge](../tools/repo/converge.mjs) · [deliverables-index](../tools/repo/deliverables-index.mjs)
-[feedback-trace-export](../tools/repo/feedback-trace-export.mjs)
-[gen-catalog](../tools/repo/gen-catalog.mjs) · [notes-seal](../tools/repo/notes-seal.mjs)
-[prune-runtime](../tools/repo/prune-runtime.mjs) · [snapshot-motion](../tools/repo/snapshot-motion.mjs)
-[snapshot-path](../tools/repo/snapshot-path.mjs) · [sync-dsh](../tools/repo/sync-dsh.mjs)
-[test-census](../tools/repo/test-census.mjs)
+[bug-coverage](../tools/repo/bug-coverage.ts) · [checks-index](../tools/repo/checks-index.ts)
+[converge](../tools/repo/converge.ts) · [deliverables-index](../tools/repo/deliverables-index.ts)
+[feedback-trace-export](../tools/repo/feedback-trace-export.ts) · [gen-catalog](../tools/repo/gen-catalog.ts)
+[notes-seal](../tools/repo/notes-seal.ts) · [prune-runtime](../tools/repo/prune-runtime.ts)
+[snapshot-motion](../tools/repo/snapshot-motion.ts) · [snapshot-path](../tools/repo/snapshot-path.ts)
+[sync-dsh](../tools/repo/sync-dsh.ts) · [test-census](../tools/repo/test-census.ts)
 
 ## 结构门禁（checks/gates/，72 个模块）
 

@@ -11,10 +11,10 @@ import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layou
  *
  * 为什么：`SURFACE_RULES` 对 `probes/**` / `tools/**` 写 `coveredBy`，旧实现只是**声明**某条
  * 无条件步骤「覆盖」这些面；pre-push 照此打印「证据 = verify」，而 verify 根本不加载探针。
- * 实测把一条不存在的 import 注入 `probes/analyze/explore-evidence-probe.mjs`，pre-push 与 verify
+ * 实测把一条不存在的 import 注入 `probes/analyze/explore-evidence-probe.ts`，pre-push 与 verify
  * 全绿，只有真跑探针才 `ERR_MODULE_NOT_FOUND`。
  *
- * 判据（机械、窄）：`tools/**`、`checks/**`、`probes/**` 的每个 `.mjs` 都解析本地静态 import /
+ * 判据（机械、窄）：`tools/**`、`checks/**`、`probes/**` 的每个 `.ts` / `.mjs`（排除 `.d.ts`）都解析本地静态 import /
  * 字面量动态 import / re-export，目标必须是盘上的普通文件；扫描面与边数非空。
  *
  * 不证明：运行时行为（导出形状、装配、真实进程）；非字面量动态路径（`unresolvedImports` 归
@@ -29,7 +29,8 @@ function walk(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     if (entry.name === 'node_modules' || entry.name === '.git') return []
     const path = join(dir, entry.name)
-    return entry.isDirectory() ? walk(path) : entry.name.endsWith('.mjs') ? [path] : []
+    if (entry.isDirectory()) return walk(path)
+    return (entry.name.endsWith('.ts') && !entry.name.endsWith('.d.ts')) || entry.name.endsWith('.mjs') ? [path] : []
   })
 }
 
@@ -54,7 +55,7 @@ for (const file of files) {
 
 describe('入口 import 图可解析（coveredBy 的执行证据，不是声明）（BUG-206）', () => {
   it('扫描面非空，且确实读到本地 import 边', () => {
-    expect(files.length, '三个入口面一个 .mjs 都没扫到——空集不是通过').toBeGreaterThan(0)
+    expect(files.length, '三个入口面一个 .ts/.mjs 脚本都没扫到——空集不是通过').toBeGreaterThan(0)
     expect(edges, '没有解析到任何本地 import 边——规则或解析器失效').toBeGreaterThan(0)
   })
 

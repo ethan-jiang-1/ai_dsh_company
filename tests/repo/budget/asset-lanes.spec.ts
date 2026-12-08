@@ -51,7 +51,7 @@ const SURFACE_SAMPLES = [
   'packages/company-pack/src/host/run-bundle/runtime-guard.ts',
   'packages/company-pack/src/index.ts',
   'packages/company-pack/src/lib/presence/presence.ts',
-  'probes/browser-visual/cdp-probe.mjs',
+  'probes/browser-visual/cdp-probe.ts',
   'tools/dev/env.sh',
   'snapshots/README.md',
   'tests/checks/fix-evidence.test.ts',
@@ -130,7 +130,7 @@ describe('资产 lane 注册表（空间完备）', () => {
   })
 
   it('probes 面由真解析入口图的步骤覆盖，不是只写 verify', () => {
-    const sample = 'probes/analyze/orient-probe.mjs'
+    const sample = 'probes/analyze/orient-probe.ts'
     const { covered } = selectSurfaces([sample])
     expect(covered, 'probes/** 没有 coveredBy 申报').toHaveLength(1)
     expect(covered[0]?.coveredBy, 'probes/** 须由按面 test:spec 跑 entry-import-graph.spec；verify 不加载探针').toContain('test:spec')
@@ -185,10 +185,10 @@ describe('资产 lane 注册表（空间完备）', () => {
     expect(executed, '.githooks/pre-push 必须调用 pre-push-surfaces --exec-plan 执行按面计划').toContain('node --import tsx/esm checks/pre-push-surfaces.ts --stdin "$refs_file" --exec-plan')
     expect(executed, 'pre-push 热路径不再无条件全量跑 coverage-ratchet（BUG-406）').not.toContain('checks/audit/coverage-ratchet.ts')
     // 真入口面（SURFACE_LANE_ASSETS 动态派生）从 push 热路径解耦后，必须全部由 release --verify 强制兜底。
-    const releaseScript = readFileSync(join(ROOT, 'tools/release/release.mjs'), 'utf8')
+    const releaseScript = readFileSync(join(ROOT, 'tools/release/release.ts'), 'utf8')
     for (const name of SURFACE_LANE_ASSETS) {
       const file = `checks/lanes/${name}.${suffixOf(name)}.ts`
-      expect(releaseScript, `tools/release/release.mjs --verify 必须覆盖 ${file}`).toContain(file)
+      expect(releaseScript, `tools/release/release.ts --verify 必须覆盖 ${file}`).toContain(file)
     }
 
     const validSteps = [...UNCONDITIONAL_STEPS, ...SCOPED_STEPS]

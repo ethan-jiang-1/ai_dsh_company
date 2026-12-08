@@ -171,8 +171,8 @@ describe('planPrePush 按改动面精准选步', () => {
     expect(prepushScript.targetedSpecs).toContain('tests/repo/structure/entry-import-graph.spec.ts')
     expect(prepushScript.targetedSpecs).toContain('tests/repo/budget/asset-lanes.spec.ts')
 
-    const probePlan = planPrePush(['probes/lib/x.mjs', 'probes/analyze/orient-probe.mjs'])
-    expect(probePlan.relatedFiles).toEqual(['probes/lib/x.mjs'])
+    const probePlan = planPrePush(['probes/lib/x.ts', 'probes/analyze/orient-probe.ts'])
+    expect(probePlan.relatedFiles).toEqual(['probes/lib/x.ts'])
     expect(probePlan.targetedSpecs).toEqual(['tests/repo/structure/entry-import-graph.spec.ts'])
 
     expect(planPrePush(['.oxlintrc.json']).steps).toEqual(['lint', 'dup'])

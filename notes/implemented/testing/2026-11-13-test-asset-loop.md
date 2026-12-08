@@ -54,7 +54,7 @@ Status: implemented
    （上一轮已否决「检查 Note 有没有某节」的重门禁）。
 
 10. **A 件：盘子是生成物，探针也登记，失败类先显式「未分类」。**
-    `tools/lib/repo/test-census.ts` 建模/渲染 + `tools/repo/test-census.mjs` 写 `tests/CENSUS.generated.md`；
+    `tools/lib/repo/test-census.ts` 建模/渲染 + `tools/repo/test-census.ts` 写 `tests/CENSUS.generated.md`；
     数据 = 注册表（32 冒烟 + 69 探针）+ 盘上目录计数（71 门禁 / 246 spec）。32 个冒烟的失败类人工判定进
     `FAILURE_CLASS_BY_NAME`；69 个探针显式记「未分类」并在汇总里报数——**不假装已分类**，下一轮收敛。
 11. **出生登记 = 注册表，不是头注。** 卡里原计划在头注加「失败类 / lane」两行；实作改为注册表字段：
@@ -104,8 +104,8 @@ Status: implemented
 | 判据纯逻辑 | `pnpm vitest run tests/tools/coverage-baseline.spec.ts` | 通过（回归/新文件/空洞/过期豁免/nextBaseline/index） |
 | pre-push 集成 | `sh .githooks/pre-push < /dev/null` | 全链实跑（verify + typecheck + lint + dup + smoke:fast + surface 未触发 + coverage 棘轮） |
 
-| census 漂移（红） | 手改 `tests/CENSUS.generated.md` 的「冒烟 32 → 99」后跑 spec | `AssertionError: census 是生成物：运行 node tools/repo/test-census.mjs --write`；重新生成 → `Tests 通过` |
-| census 一致性（绿） | `node tools/repo/test-census.mjs --write` | `已写 144 行（冒烟 32 / 探针 69 / 门禁 71 / spec 246；未分类 69 = 全部探针）` |
+| census 漂移（红） | 手改 `tests/CENSUS.generated.md` 的「冒烟 32 → 99」后跑 spec | `AssertionError: census 是生成物：运行 node tools/repo/test-census.ts --write`；重新生成 → `Tests 通过` |
+| census 一致性（绿） | `node tools/repo/test-census.ts --write` | `已写 144 行（冒烟 32 / 探针 69 / 门禁 71 / spec 246；未分类 69 = 全部探针）` |
 | 探针登记 | `pnpm vitest run tests/repo/budget/test-census.spec.ts` | 通过（探针双向一致、失败类词表、冒烟 0 未分类） |
 
 ## 未覆盖轴

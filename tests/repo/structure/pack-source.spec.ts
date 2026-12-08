@@ -62,7 +62,7 @@ describe('包源指纹（release 与 dev 缓存共用）', () => {
   })
 
   it('release 的唯一 owner 是 pack-source（不许再私藏第二份清单）', () => {
-    const release = readFileSync(join(ROOT, 'tools/release/release.mjs'), 'utf8')
+    const release = readFileSync(join(ROOT, 'tools/release/release.ts'), 'utf8')
     // 断言「依赖存在」而不是某一层深度：lib 内部分组（core/ 等）不该让这条不变量变红。
     expect(release).toMatch(/from '\.\.\/lib\/(?:[a-z]+\/)?pack-source\.ts'/)
     expect(release).not.toContain('const PACKAGE_SOURCE_DIRS')

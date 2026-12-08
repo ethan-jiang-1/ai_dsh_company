@@ -30,7 +30,7 @@ import { startWeb, companyCookie, companyRpc } from '../../tools/lib/probe/probe
 import { REHEARSAL_REL } from '../../tools/lib/core/rehearsal.ts'
 import { readRecords, type SessionPageResult } from '../../tools/lib/session/session-log.ts'
 import { requireDevHome } from '../../tools/lib/core/runtime-home.ts'
-import { launchChromium, loadChromium } from '../../tools/drivers/playwright.mjs'
+import { launchChromium, loadChromium } from '../../tools/drivers/playwright.ts'
 
 interface SessionEvent {
   type?: string

@@ -18,17 +18,21 @@ import { join, relative } from 'node:path'
 import { test } from 'vitest'
 import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.ts'
 
-function collectMjs(dir: string): string[] {
+function collectEntries(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true })
-    .filter(entry => entry.isFile() && entry.name.endsWith('.mjs'))
+    .filter(
+      entry =>
+        entry.isFile() &&
+        ((entry.name.endsWith('.ts') && !entry.name.endsWith('.d.ts')) || entry.name === 'hooks-install.mjs'),
+    )
     .map(entry => join(dir, entry.name))
     .sort()
 }
 
 const CLI_ENTRIES = [
-  ...collectMjs(join(ROOT, 'probes/analyze')),
-  ...collectMjs(join(ROOT, 'probes/browser-visual')),
-  ...collectMjs(join(ROOT, 'tools/dev')),
+  ...collectEntries(join(ROOT, 'probes/analyze')),
+  ...collectEntries(join(ROOT, 'probes/browser-visual')),
+  ...collectEntries(join(ROOT, 'tools/dev')),
   join(ROOT, 'checks/lanes/ui-scene.entry.ts'),
 ]
 
@@ -66,8 +70,8 @@ test('全量 probe 与 dev CLI 入口无副作用通过 --help（exit 0 + 用法
 
 test('解压会话日志的探针均声明有界扫描上限（防老 home 全量解压 OOM）', () => {
   const scanners = [
-    { file: 'probes/analyze/explore-evidence-probe.mjs', pattern: /const\s+RECENT_CANDIDATES\s*=\s*(\d+)/, maxCap: 100 },
-    { file: 'probes/analyze/ask-latency-probe.mjs', pattern: /const\s+DEFAULT_MAX_LOGS\s*=\s*(\d+)/, maxCap: 500 },
+    { file: 'probes/analyze/explore-evidence-probe.ts', pattern: /const\s+RECENT_CANDIDATES\s*=\s*(\d+)/, maxCap: 100 },
+    { file: 'probes/analyze/ask-latency-probe.ts', pattern: /const\s+DEFAULT_MAX_LOGS\s*=\s*(\d+)/, maxCap: 500 },
   ]
   assert.ok(scanners.length >= 2)
   for (const item of scanners) {
@@ -100,7 +104,7 @@ test('ask-latency-probe --limit 行为截断真实生效（5 份日志传 --limi
     }
     const res = spawnSync(
       process.execPath,
-      [join(ROOT, 'probes/analyze/ask-latency-probe.mjs'), '--home', dir, '--limit', '2', '--json'],
+      ['--import', 'tsx/esm', join(ROOT, 'probes/analyze/ask-latency-probe.ts'), '--home', dir, '--limit', '2', '--json'],
       { cwd: ROOT, encoding: 'utf8', timeout: 10_000 },
     )
     assert.equal(res.status, 0, res.stderr)

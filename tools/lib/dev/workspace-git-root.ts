@@ -1,5 +1,5 @@
-// 状态：常驻（dev 环境修复的判据与 I/O；入口 = tools/dev/workspace-git-root.mjs）
-// 何时跑：fresh clone / `pnpm bundle:init` 之后；也可单独 `node tools/dev/workspace-git-root.mjs`。
+// 状态：常驻（dev 环境修复的判据与 I/O；入口 = tools/dev/workspace-git-root.ts）
+// 何时跑：fresh clone / `pnpm bundle:init` 之后；也可单独 `pnpm exec tsx tools/dev/workspace-git-root.ts`。
 // 解决的问题（BUG-574）：dev 的 `company-workspace/` 嵌在本仓 git root 下，vendor 的回合
 //   文件卡（`workspace-changes`）按 **git work-tree** 取整棵仓库的快照差，于是父仓库
 //   `_backlog/**` 的并发改动会被算进某个回合的「已编辑 N 个文件」。
@@ -54,7 +54,7 @@ export function planWorkspaceGitRoot(
 
 /**
  * git 执行器合同：`(args, cwd) => stdout`；抛错 = 命令失败。
- * 默认执行器（child_process）住入口 `tools/dev/workspace-git-root.mjs`——`tools/lib` 保持 keyless。
+ * 默认执行器（child_process）住入口 `tools/dev/workspace-git-root.ts`——`tools/lib` 保持 keyless。
  */
 export type GitExec = (args: readonly string[], cwd: string) => string
 

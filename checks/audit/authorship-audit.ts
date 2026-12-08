@@ -31,7 +31,7 @@ import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.t
 import { pickSessionLog } from '../../tools/lib/session/session-log-generation.ts'
 import { sessionStoreKey } from '../../tools/lib/session/session-store-key.ts'
 import { ACTIVE_ROOT, ARCHIVE_ROOT, deliverableId, normalizeRel } from '../../tools/lib/company/deliverables.ts'
-import { zstdText } from '../../tools/drivers/zstd.mjs'
+import { zstdText } from '../../tools/drivers/zstd.ts'
 import { requireDevHome } from '../../tools/lib/core/runtime-home.ts'
 import {
   bashWriteSuspectsOf,

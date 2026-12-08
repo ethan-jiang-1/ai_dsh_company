@@ -212,7 +212,7 @@ export const RUNTIME_SLOTS = Object.freeze({
   }),
   'rehearsal-workspace': Object.freeze({
     kind: 'workspace',
-    owner: 'tools/dev/rehearsal-init.mjs',
+    owner: 'tools/dev/rehearsal-init.ts',
     retention: 'controlled reference workspace; resettable via rehearsal-init',
   }),
   'pw-browsers': Object.freeze({
@@ -232,7 +232,7 @@ export const RUNTIME_SLOTS = Object.freeze({
   }),
   'web-logs': Object.freeze({
     kind: 'output',
-    owner: 'tools/dev/company.mjs',
+    owner: 'tools/dev/company.ts',
     retention: 'redacted startup logs; TTL 7d',
   }),
   reports: Object.freeze({

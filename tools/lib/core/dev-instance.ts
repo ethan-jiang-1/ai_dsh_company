@@ -3,8 +3,8 @@
  *
  * 为什么单独收进 tools/lib/core/：`tests/` 的分层守卫（layering.spec.ts）禁止 Vitest spec
  * 引入 child_process 或驱动模块；把 lsof/ps 解析、PID 复用防误杀判据、实例复用判定、脱敏与
- * 报告格式化收在这里，即可在秒级 keyless 单测里钉死全部边界，由 tools/drivers/dev-process.mjs
- * 与 tools/dev/{window,company}.mjs、probes/analyze/diagnose-probe.mjs 统一消费。
+ * 报告格式化收在这里，即可在秒级 keyless 单测里钉死全部边界，由 tools/drivers/dev-process.ts
+ * 与 tools/dev/{window,company}.ts、probes/analyze/diagnose-probe.ts 统一消费。
  */
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, readdirSync, realpathSync } from 'node:fs'
@@ -28,9 +28,9 @@ const API_KEY_RE = /((?:[a-z0-9_-]*(?:api[_-]?key|secret|password))\s*[=:]\s*)[^
 /** 与 packages/company-pack/src/host/run-bundle/lease.ts 保持一致：超过此心跳年龄视同 stale。 */
 export const COMPANY_LEASE_STALE_MS = 120_000
 
-/** 识别 `ps -o command=` 输出是否为 DSH CLI / Web / company.mjs 进程。 */
+/** 识别 `ps -o command=` 输出是否为 DSH CLI / Web / company.ts 进程。 */
 export const DSH_COMMAND_RE =
-  /(?:^|[/\s])(?:dsh(?:\.mjs)?|apps\/cli\/(?:lib|src)\/bin\.[jt]s|tools\/dev\/company\.mjs)(?:\s|$)|\bdsh\s+web\b/u
+  /(?:^|[/\s])(?:dsh(?:\.mjs)?|apps\/cli\/(?:lib|src)\/bin\.[jt]s|tools\/dev\/company\.(?:mjs|ts))(?:\s|$)|\bdsh\s+web\b/u
 
 /** 脱敏 URL token、Bearer、sk- 密钥与常见凭据键值（含 JSON 引号形式），防止日志/诊断输出泄密。 */
 export function redactDiagText(text: unknown): string {
@@ -172,7 +172,7 @@ export function evaluateDshOpenNames(
   return hasDshArtifact && listeningPorts.length > 0
 }
 
-/** `window.mjs` 状态文件（兼容既有路径 `<DSH_HOME>/tmp/window/last.json`）。 */
+/** `window.ts` 状态文件（兼容既有路径 `<DSH_HOME>/tmp/window/last.json`）。 */
 export function windowStatePath(home: string): string {
   return join(resolve(home), 'tmp', 'window', 'last.json')
 }
@@ -319,6 +319,8 @@ export interface LiveProbeReport {
     alive?: boolean
     url?: string
     source?: string
+    startedAt?: unknown
+    pluginName?: unknown
   } | null
   lease?: { state?: string; pid?: unknown } | null
   lsofAvailable?: boolean
@@ -336,7 +338,7 @@ export interface LiveProbeReport {
   }[]
   lockedSessions?: {
     sessionId?: string
-    preset?: string
+    preset?: string | null
     contentionRisk?: boolean
     title?: string | null
     turns?: number
@@ -344,12 +346,12 @@ export interface LiveProbeReport {
   }[]
   recentSessions?: {
     sessionId?: string
-    preset?: string
+    preset?: string | null
     mtimeMs?: number
     turns?: number
     logBytes?: number
     title?: string | null
-    lastHumanText?: string
+    lastHumanText?: string | null
   }[]
   liveBlackbox?: {
     ok?: boolean

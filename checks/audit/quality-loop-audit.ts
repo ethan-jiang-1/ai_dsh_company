@@ -23,7 +23,7 @@ import { join, resolve } from 'node:path'
 import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.ts'
 import { pickSessionLog } from '../../tools/lib/session/session-log-generation.ts'
 import { requireDevHome } from '../../tools/lib/core/runtime-home.ts'
-import { zstdText } from '../../tools/drivers/zstd.mjs'
+import { zstdText } from '../../tools/drivers/zstd.ts'
 import {
   QUALITY_LOOP_DIR,
   auditQualityLoop,

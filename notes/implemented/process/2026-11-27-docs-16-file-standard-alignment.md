@@ -24,7 +24,7 @@ Status: implemented
    - 升级 [`checks/gates/doc-taxonomy.ts`](../../../checks/gates/doc-taxonomy.ts) 强守三分区、最大目录深度 2、分区禁建子 README 与禁链 `_backlog/`；同步 `charter-entry.mjs`、`dev-product-parity.mjs`（并将 `dev-product-parity` 缺失目标由静默跳过改为 fail-closed 报红）及全部测试与活跃 Note N5 路径。
 4. **Phase 4 · 子树 `AGENTS.md` + 自动包目录 + 双向命令表（`5e684beb`）**：
    - 新增 [`packages/company-pack/AGENTS.md`](../../../packages/company-pack/AGENTS.md)（不随包分发，已登记 `SURFACE_RULES`）与 [`checks/AGENTS.md`](../../../checks/AGENTS.md)（均 < 5 KiB）。
-   - 新增纯逻辑 [`tools/lib/repo/package-catalog.ts`](../../../tools/lib/repo/package-catalog.ts)、入口 [`tools/repo/gen-catalog.mjs`](../../../tools/repo/gen-catalog.mjs)（`pnpm gen:catalog`）与单测 [`tests/tools/package-catalog.spec.ts`](../../../tests/tools/package-catalog.spec.ts)，生成 [`docs/reference/package-catalog.generated.md`](../../../docs/reference/package-catalog.generated.md)，并将新鲜度校验并入既有 [`checks/gates/script-index.ts`](../../../checks/gates/script-index.ts)（门禁总数保持 `75/75` 不突破 `MAX_GATES`）。
+   - 新增纯逻辑 [`tools/lib/repo/package-catalog.ts`](../../../tools/lib/repo/package-catalog.ts)、入口 [`tools/repo/gen-catalog.ts`](../../../tools/repo/gen-catalog.ts)（`pnpm gen:catalog`）与单测 [`tests/tools/package-catalog.spec.ts`](../../../tests/tools/package-catalog.spec.ts)，生成 [`docs/reference/package-catalog.generated.md`](../../../docs/reference/package-catalog.generated.md)，并将新鲜度校验并入既有 [`checks/gates/script-index.ts`](../../../checks/gates/script-index.ts)（门禁总数保持 `75/75` 不突破 `MAX_GATES`）。
    - 新增 [`docs/reference/commands.md`](../../../docs/reference/commands.md)，将 [`checks/gates/command-refs.ts`](../../../checks/gates/command-refs.ts) 升级为与根 `package.json` `scripts` 的双向校验。
 
 ## 备选方案

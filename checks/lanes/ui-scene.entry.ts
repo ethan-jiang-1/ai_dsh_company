@@ -34,14 +34,14 @@ import {
   scanVerticalScrollTraps,
   scanVisibleCompanyContrast,
   withPageStyle,
-} from '../../tools/drivers/explore-session.mjs'
-import { launchChromium, loadChromium } from '../../tools/drivers/playwright.mjs'
+} from '../../tools/drivers/explore-session.ts'
+import { launchChromium, loadChromium } from '../../tools/drivers/playwright.ts'
 import {
   buildCeoDemoSessionSpec,
   buildSeededEscapeWorldSpecs,
   persistSeedSessions,
   type SeedSessionSpec,
-} from '../../tools/drivers/seed-session.mjs'
+} from '../../tools/drivers/seed-session.ts'
 import { clientBundleProblem } from '../../tools/lib/core/client-bundle.ts'
 import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.ts'
 import { requireDevHome } from '../../tools/lib/core/runtime-home.ts'
@@ -204,7 +204,7 @@ if (ISOLATED) {
   const now = new Date().toISOString()
   const seededSessionIds: string[] = []
   if (AUDIT_LAYOUT || SLASH_CHECK || SEEDED) {
-    // 统一通过真 `JsonlSessionPersistence`（tools/drivers/seed-session.mjs）落盘合规 v4 会话，
+    // 统一通过真 `JsonlSessionPersistence`（tools/drivers/seed-session.ts）落盘合规 v4 会话，
     // 消除手算 bucket 编码与手拼裸 zstd 帧导致的格式漂移。
     const nowMs = Date.now()
     const stressUrl = `https://stress.example.invalid/${'x'.repeat(120)}`
@@ -476,7 +476,8 @@ const effectiveStepsPath = (() => {
 function runProbe(jsonOut: string | undefined): Promise<{ code: number; output: string }> {
   return new Promise((resolveProbe) => {
     const child = spawn(process.execPath, [
-      join(ROOT, 'probes/browser-visual/cdp-probe.mjs'), url, '--evidence',
+      '--import', 'tsx/esm',
+      join(ROOT, 'probes/browser-visual/cdp-probe.ts'), url, '--evidence',
       ...(jsonOut === undefined ? [] : ['--texts', '--json-out', jsonOut]),
       ...(ASK === undefined ? [] : ['--ask', ASK]),
       ...(effectiveStepsPath === undefined ? [] : ['--steps', effectiveStepsPath]),
@@ -513,7 +514,7 @@ async function waitUntil(predicate: () => Promise<boolean> | boolean, timeoutMs:
 }
 
 /**
- * 合并自 client-error-chain.entry.mjs：在已启动的隔离 web 实例上实测
+ * 合并自 client-error-chain.entry.ts：在已启动的隔离 web 实例上实测
  * console.error → window.__DSH_COMPANY_ERRORS__ → /company-diagnostics client-error → company-client-errors.log。
  */
 async function runClientErrorChainSubcheck(targetUrl: string, dshHome: string): Promise<string[]> {

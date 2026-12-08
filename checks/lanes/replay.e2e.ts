@@ -42,8 +42,8 @@ import {
   sessionFixtureName,
 } from '@deepseek-ai/dsh-session-snapshot/src/session-files.ts'
 import { presenceFromEvents } from '../../packages/company-pack/src/lib/presence/presence.ts'
-import { launchChromium, loadChromium } from '../../tools/drivers/playwright.mjs'
-import { zstdText } from '../../tools/drivers/zstd.mjs'
+import { launchChromium, loadChromium } from '../../tools/drivers/playwright.ts'
+import { zstdText } from '../../tools/drivers/zstd.ts'
 import { COMPANY_ROLE_IDS } from '../../tools/lib/company/company-roles.ts'
 import { mirrorCompanyReference } from '../../tools/lib/core/rehearsal.ts'
 import { repositoryRoot as ROOT, snapshotScene } from '../../tools/lib/core/repository-layout.ts'

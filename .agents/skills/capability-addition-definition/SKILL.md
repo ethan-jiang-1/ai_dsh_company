@@ -43,7 +43,7 @@ description: "Use when adding or changing company content — a role, capability
 
 ## 完成判据
 
-- [ ] **绝对铁律：`vendor/dsh/` 零字节改动**（[policy §P0](../../../docs/policy.md#p0-绝对铁律严禁改动-vendordsh)：任何能力新增/搬动不得触碰 `vendor/dsh/`，仅人类显性指令可经 `sync-dsh.mjs` 与上游同步）。
+- [ ] **绝对铁律：`vendor/dsh/` 零字节改动**（[policy §P0](../../../docs/policy.md#p0-绝对铁律严禁改动-vendordsh)：任何能力新增/搬动不得触碰 `vendor/dsh/`，仅人类显性指令可经 `sync-dsh.ts` 与上游同步）。
 - [ ] 四槽点名了，且写得出「这段内容跟谁一起变」。
 - [ ] 卡的 `## 抽象度` 四问逐条有答案（不是一句「通用」）。
 - [ ] 两测**真在草案上跑过**：删过什么、垮没垮，说得出。

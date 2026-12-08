@@ -11,7 +11,7 @@
 // entry`；③ 品牌槽在场（`DSH_CLIENT_TITLE`，guides/bootstrap 的构建期品牌 = 本仓固定值）——
 // 它证明 app 渲染完成且本包 client 入口成功 apply。
 // R5b 起：驾驶舱页签（sidebarRightTabs 注册 + keyed 槽体）走同一条 apply 路径，注册抛错
-// 会被 ①② 抓到；**页签在场 + 行可点**的功能断言在 `probes/browser-visual/cdp-probe.mjs`
+// 会被 ①② 抓到；**页签在场 + 行可点**的功能断言在 `probes/browser-visual/cdp-probe.ts`
 // （活体页签扫）与 `tests/client`（渲染/交互断言）。
 //
 // 前置：与 preset-smoke 相同（DSH_HOME + 已装 pack 的 company profile——`pnpm company` 默认装这里；
@@ -28,7 +28,7 @@ import { companyCookie, companyRpc, startWeb } from '../../tools/lib/probe/probe
 import { inventoryProblems } from '../../tools/lib/core/window-contract.ts'
 import { shouldIgnoreTripwireHttpUrl, WIRE_RESYNC_TRIPWIRE_RE } from '../../tools/lib/probe/browser-audit.ts'
 import { requireDevHome } from '../../tools/lib/core/runtime-home.ts'
-import { launchChromium, loadChromium } from '../../tools/drivers/playwright.mjs'
+import { launchChromium, loadChromium } from '../../tools/drivers/playwright.ts'
 import { diagnosisDir } from '../../tools/lib/probe/diagnosis.ts'
 
 function errorMessage(error: unknown): string {

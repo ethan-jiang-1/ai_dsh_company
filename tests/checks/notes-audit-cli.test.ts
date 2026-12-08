@@ -1,17 +1,22 @@
 // 状态：常驻
-// 何时跑：改 `probes/analyze/notes-audit-probe.mjs` 或 notes/ 的树形后；`pnpm test:checks`。
+// 何时跑：改 `probes/analyze/notes-audit-probe.ts` 或 notes/ 的树形后；`pnpm test:checks`。
 // 跑法：`pnpm exec vitest run --config vitest.checks.config.ts tests/checks/notes-audit-cli.test.ts`
 //
 // 为什么：2026-11-30 迁移到 `{lifecycle}/{class}/` 后，audit 探针仍平铺读目录，`pnpm notes:audit`
 //   直接退出 2——它是 notes 宪章的机械面，却在 `pnpm verify` 之外没人守。这里用临时树把 CLI 路径钉住。
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { spawnSync } from 'node:child_process'
+import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
 import { test } from 'vitest'
 
-const PROBE = join(process.cwd(), 'probes/analyze/notes-audit-probe.mjs')
+const TSX_LOADER = pathToFileURL(createRequire(import.meta.url).resolve('tsx/esm')).href
+const PROBE = join(process.cwd(), 'probes/analyze/notes-audit-probe.ts')
+const runProbe = (cliArgs: readonly string[], cwd: string) =>
+  spawnSync(process.execPath, ['--import', TSX_LOADER, PROBE, ...cliArgs], { cwd, encoding: 'utf8' })
 
 const write = (root: string, rel: string, text: string): void => {
   mkdirSync(dirname(join(root, rel)), { recursive: true })
@@ -54,7 +59,7 @@ test('notes:audit CLI 能读双轴树（含 rejected/proposed）、收据区并�
     write(root, 'docs/index.md', '# idx\n\n[a](../notes/implemented/process/2026-11-30-a.md)\n')
     write(root, 'snapshots/receipts/2026-10-02-c.md', '# receipt\n')
 
-    const result = spawnSync(process.execPath, [PROBE, '--root', root, '--json'], { cwd: root, encoding: 'utf8' })
+    const result = runProbe(['--root', root, '--json'], root)
     assert.equal(result.status, 0, result.stderr)
     const { summary } = JSON.parse(result.stdout) as AuditSummaryJson
     assert.equal(summary.implemented, 1)
@@ -66,13 +71,13 @@ test('notes:audit CLI 能读双轴树（含 rejected/proposed）、收据区并�
     assert.deepEqual(summary.rejectedOrphansDocs, ['notes/rejected/architecture/2026-12-04-r.md'])
 
     // --strict 必须拦截零活 docs 入链的 rejected
-    const strictRed = spawnSync(process.execPath, [PROBE, '--root', root, '--strict'], { cwd: root, encoding: 'utf8' })
+    const strictRed = runProbe(['--root', root, '--strict'], root)
     assert.equal(strictRed.status, 1)
     assert.match(strictRed.stdout, /零活 docs\/ 入链 rejected/)
 
     // 挂入 docs/ 后 --strict 转绿
     write(root, 'docs/contracts/demo.md', '# demo\n\n[r](../../notes/rejected/architecture/2026-12-04-r.md)\n')
-    const strictGreen = spawnSync(process.execPath, [PROBE, '--root', root, '--strict'], { cwd: root, encoding: 'utf8' })
+    const strictGreen = runProbe(['--root', root, '--strict'], root)
     assert.equal(strictGreen.status, 0, strictGreen.stdout + strictGreen.stderr)
   } finally {
     rmSync(root, { recursive: true, force: true })
@@ -145,11 +150,7 @@ test('notes:for 默认仅查活跃树、Owns 精确置顶、含 rejected 与合�
     )
 
     // 1. 查代码路径：默认仅活跃，排序 = Owns 精确 → rejected → 活跃 ref（广域 `packages/` 噪音不得命中）
-    const codeRes = spawnSync(
-      process.execPath,
-      [PROBE, '--root', root, '--for', 'packages/app/index.ts#sym', '--json'],
-      { cwd: root, encoding: 'utf8' },
-    )
+    const codeRes = runProbe(['--root', root, '--for', 'packages/app/index.ts#sym', '--json'], root)
     assert.equal(codeRes.status, 0, codeRes.stderr)
     const codeHits = JSON.parse(codeRes.stdout) as NotesForHit[]
     assert.deepEqual(codeHits.map(item => item.file), [
@@ -160,11 +161,7 @@ test('notes:for 默认仅查活跃树、Owns 精确置顶、含 rejected 与合�
     assert.deepEqual(codeHits.map(item => item.match), ['owns-exact', 'ref', 'ref'])
 
     // 2. 加 --archived 后应附带归档记录在末尾
-    const archRes = spawnSync(
-      process.execPath,
-      [PROBE, '--root', root, '--for', 'packages/app/index.ts', '--archived', '--json'],
-      { cwd: root, encoding: 'utf8' },
-    )
+    const archRes = runProbe(['--root', root, '--for', 'packages/app/index.ts', '--archived', '--json'], root)
     assert.equal(archRes.status, 0, archRes.stderr)
     const archHits = JSON.parse(archRes.stdout) as NotesForHit[]
     assert.equal(archHits.length, 4)
@@ -172,11 +169,7 @@ test('notes:for 默认仅查活跃树、Owns 精确置顶、含 rejected 与合�
     assert.equal(archHits[3]?.lifecycle, 'archived')
 
     // 3. 查合同页：Owns 置顶 → rejected → contract-link → 普通 ref（广域 `docs/` 噪音不得命中）
-    const docRes = spawnSync(
-      process.execPath,
-      [PROBE, '--root', root, '--for', 'docs/contracts/demo.md', '--json'],
-      { cwd: root, encoding: 'utf8' },
-    )
+    const docRes = runProbe(['--root', root, '--for', 'docs/contracts/demo.md', '--json'], root)
     assert.equal(docRes.status, 0, docRes.stderr)
     const docHits = JSON.parse(docRes.stdout) as NotesForHit[]
     assert.deepEqual(docHits.map(item => item.file), [
@@ -189,11 +182,7 @@ test('notes:for 默认仅查活跃树、Owns 精确置顶、含 rejected 与合�
     assert.deepEqual(docHits.map(item => item.match), ['owns-exact', 'contract-link', 'ref', 'contract-link', 'ref'])
 
     // 4. 查合同目录：必须命中所有靠合同出链反查或 Markdown 链接引用子合同的 rejected 与 core Note
-    const contractsDirRes = spawnSync(
-      process.execPath,
-      [PROBE, '--root', root, '--for', 'docs/contracts', '--json'],
-      { cwd: root, encoding: 'utf8' },
-    )
+    const contractsDirRes = runProbe(['--root', root, '--for', 'docs/contracts', '--json'], root)
     assert.equal(contractsDirRes.status, 0, contractsDirRes.stderr)
     const contractsDirFiles = (JSON.parse(contractsDirRes.stdout) as NotesForHit[]).map(item => item.file)
     assert.ok(contractsDirFiles.includes('notes/rejected/architecture/2026-12-04-no-redis.md'))
@@ -201,23 +190,11 @@ test('notes:for 默认仅查活跃树、Owns 精确置顶、含 rejected 与合�
     assert.ok(contractsDirFiles.includes('notes/implemented/feature/2026-11-10-z-contract-core.md'))
 
     // 5. 目录带尾斜杠查询与不带尾斜杠结果完全一致；./ 相对前缀同结果；`/` 与不存在路径返回 0 命中
-    const dirNoSlash = spawnSync(process.execPath, [PROBE, '--root', root, '--for', 'packages/app', '--json'], { cwd: root, encoding: 'utf8' })
-    const dirWithSlash = spawnSync(
-      process.execPath,
-      [PROBE, '--root', root, '--for', 'packages/app/', '--json'],
-      { cwd: root, encoding: 'utf8' },
-    )
-    const dotSlash = spawnSync(
-      process.execPath,
-      [PROBE, '--root', root, '--for', './packages/app/index.ts', '--json'],
-      { cwd: root, encoding: 'utf8' },
-    )
-    const rootSlash = spawnSync(process.execPath, [PROBE, '--root', root, '--for', '/', '--json'], { cwd: root, encoding: 'utf8' })
-    const ghostRes = spawnSync(
-      process.execPath,
-      [PROBE, '--root', root, '--for', 'docs/nonexistent.md', '--json'],
-      { cwd: root, encoding: 'utf8' },
-    )
+    const dirNoSlash = runProbe(['--root', root, '--for', 'packages/app', '--json'], root)
+    const dirWithSlash = runProbe(['--root', root, '--for', 'packages/app/', '--json'], root)
+    const dotSlash = runProbe(['--root', root, '--for', './packages/app/index.ts', '--json'], root)
+    const rootSlash = runProbe(['--root', root, '--for', '/', '--json'], root)
+    const ghostRes = runProbe(['--root', root, '--for', 'docs/nonexistent.md', '--json'], root)
     assert.equal(dirNoSlash.status, 0, dirNoSlash.stderr)
     assert.equal(dirWithSlash.status, 0, dirWithSlash.stderr)
     assert.equal(dotSlash.status, 0, dotSlash.stderr)
@@ -233,7 +210,7 @@ test('notes:for 默认仅查活跃树、Owns 精确置顶、含 rejected 与合�
     assert.deepEqual(JSON.parse(ghostRes.stdout) as NotesForHit[], [])
 
     // 6. --help 正常退出 0 且包含 --archived
-    const helpRes = spawnSync(process.execPath, [PROBE, '--help'], { cwd: root, encoding: 'utf8' })
+    const helpRes = runProbe(['--help'], root)
     assert.equal(helpRes.status, 0)
     assert.match(helpRes.stdout, /--archived/)
   } finally {

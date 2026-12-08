@@ -63,16 +63,17 @@ describe('dev-instance 纯判据与 live 诊断格式化', () => {
     expect(isPermissionError(null)).toBe(false)
   })
 
-  it('matchesDshCommandLine 识别 DSH CLI/Web/company.mjs 进程并拒绝无关命令', () => {
+  it('matchesDshCommandLine 识别 DSH CLI/Web/company.{mjs,ts} 进程并拒绝无关命令', () => {
     expect(matchesDshCommandLine('node vendor/dsh/apps/cli/lib/bin.js --profile company --port 0')).toBe(true)
     expect(matchesDshCommandLine('node tools/dev/company.mjs --no-open')).toBe(true)
+    expect(matchesDshCommandLine('tsx tools/dev/company.ts --no-open')).toBe(true)
     expect(matchesDshCommandLine('/usr/local/bin/dsh web --port 3080')).toBe(true)
     expect(matchesDshCommandLine('node /other-app/bin.js --port 8080')).toBe(false)
     expect(matchesDshCommandLine('vitest run tests/tools/dev-instance.spec.ts')).toBe(false)
     expect(matchesDshCommandLine(undefined)).toBe(false)
 
-    expect(classifyHomeArgInCommand('node tools/dev/company.mjs --home /tmp/home-a', '/tmp/home-a')).toBe('match')
-    expect(classifyHomeArgInCommand('node tools/dev/company.mjs --home=/tmp/home-b', '/tmp/home-a')).toBe('mismatch')
+    expect(classifyHomeArgInCommand('tsx tools/dev/company.ts --home /tmp/home-a', '/tmp/home-a')).toBe('match')
+    expect(classifyHomeArgInCommand('tsx tools/dev/company.ts --home=/tmp/home-b', '/tmp/home-a')).toBe('mismatch')
     expect(classifyHomeArgInCommand('node vendor/dsh/apps/cli/lib/bin.js --profile company', '/tmp/home-a')).toBe('none')
 
     expect(openNamesTouchHome(['/tmp/home-a/sessions/w1/s1/session.lock'], '/tmp/home-a')).toBe(true)

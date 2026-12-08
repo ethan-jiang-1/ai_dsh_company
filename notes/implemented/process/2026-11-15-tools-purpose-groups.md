@@ -47,9 +47,9 @@ Status: implemented
 | lint / dup | `pnpm lint` | 干净 |
 | 快车道 | `pnpm smoke:fast` | 全绿（4 条） |
 | 门禁自测 | `pnpm test:checks` | 全绿 / 零失败 |
-| 生成物 | `node tools/repo/checks-index.mjs --check`；test-census / bug-coverage | 三处与盘一致 |
+| 生成物 | `node tools/repo/checks-index.ts --check`；test-census / bug-coverage | 三处与盘一致 |
 | 真入口（client） | `tsx checks/lanes/snapshot-motion.e2e.ts` | PASS（重放夹具 + 真 CLI） |
-| 发布面 | `node tools/release/release.mjs --check --allow-pre-publish-index` | READY 0.11.8（源码指纹未变） |
+| 发布面 | `node tools/release/release.ts --check --allow-pre-publish-index` | READY 0.11.8（源码指纹未变） |
 | 行为抽查 | `setup --check` / `company --help` / `orient` / `notes-audit` / `market-index --check` / `ask-latency` / `propose-sampler` / `explore-evidence` / `methods-init` / `rehearsal-init` / `bundle:init` / `hooks-install` / `prune-runtime`（dry-run）/ `converge`（计划模式）/ `snapshot-path foundation-workspace` / `run-check-tests` | 全部按设计返回（用法/检查/计划/幂等），无路径异常 |
 | 独立盲审 | 只读子代理复核 对应提交 | **blocker 1**：`.agents/skills/close-out-definition` 仍教旧扁平路径的发布检查命令（verify 不扫 skills）→ 已修并把 `.agents` 纳入 `command-refs`；**建议 6 条全收**：顶层散件移进门禁、spec 去组名字面量（census 消费者 7→6）、`sync-dsh` 归 repo、README 的 lib「不读盘」措辞、checks-index 自述、refactor-drift 用法 |
 | 迁移中抓到并修掉的真回归 | ① `market-index` 的动态 `import('../vendor/...')` 未被静态扫描覆盖 → 修成 `../../`；② `converge-rules` 分段拼的 `join(root,'tools','deliverables-index.mjs')` → 插入 `'repo'`（被 `converge-rules.spec` 当场抓红）；③ `pack-source.spec` 的 import 字面量；④ 原 runtime README 的 tracked 链接（`link-debt` 抓红） | 修完各自复跑绿 |

@@ -1,7 +1,7 @@
 // 状态：常驻（门禁模块，由 run-gates.ts 装配；跑法 = pnpm verify）
 // 发布就绪的**源码面**判据（FAQ 24 §6/§9.2）：版本必须有 CHANGELOG 条目，且 package 不再携带
 // DSH 不读的 `dsh.compatibility`；并校验根 README 与 `engines.dsh` 窗口一致、及 `ui-plugin-manager`
-// 禁用态与安装文档口径一致（2026-11-29 扩）。制品/手册/sha 的核对在 `node tools/release/release.mjs --check`（需要 _dist），
+// 禁用态与安装文档口径一致（2026-11-29 扩）。制品/手册/sha 的核对在 `pnpm exec tsx tools/release/release.ts --check`（需要 _dist），
 // 这里不依赖 _dist，所以每次 verify 都能跑。
 // 负例留证 2026-10-26：删掉 `## 0.3.3` 整段 → release-ready 红；还原 → 绿。
 // 负例留证 2026-11-29：README.md 写 `<0.3.0` 与 `engines.dsh` 冲突，或 `README.shipped.md` 仍称 Plugins 页验装 → 红；对齐 → 绿。

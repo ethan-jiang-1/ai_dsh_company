@@ -8,7 +8,7 @@
  * 2. Fails loudly on corrupt magic or truncated frames instead of silently returning partial frame 0.
  * 3. Enforces `maxBuffer` guard against oversized decoded output.
  *
- * Does NOT prove: filesystem I/O permissions (handled by callers via `tools/drivers/zstd.mjs`).
+ * Does NOT prove: filesystem I/O permissions (handled by callers via `tools/drivers/zstd.ts`).
  */
 import { constants, zstdCompressSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'

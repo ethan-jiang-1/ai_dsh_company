@@ -91,7 +91,7 @@ export function run({ root, ok, fail }: GateContext): void {
   if (compat !== undefined && (!Array.isArray(compatReleases) || !compatReleases.includes(expectedTag))) {
     fail(
       'pack-compat',
-      `tools/lib/core/compat-tags.json 的 dshReleases 必须包含当前钉住的 ${expectedTag}（升 pin 走 tools/repo/sync-dsh.mjs 并同步加列）`,
+      `tools/lib/core/compat-tags.json 的 dshReleases 必须包含当前钉住的 ${expectedTag}（升 pin 走 tools/repo/sync-dsh.ts 并同步加列）`,
     )
   } else if (compat !== undefined && Array.isArray(compatReleases)) {
     ok(`pack-compat (${expectedTag} ×${String(compatReleases.length)})`)

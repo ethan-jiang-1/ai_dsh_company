@@ -40,7 +40,7 @@ describe('client 构建新鲜度（BUG-296）', () => {
     try {
       const problem = clientBundleProblem(root)
       expect(problem?.kind).toBe('missing')
-      expect(problem?.detail).toContain('build-client.mjs')
+      expect(problem?.detail).toContain('build-client.ts')
     } finally { rmSync(root, { recursive: true, force: true }) }
   })
 

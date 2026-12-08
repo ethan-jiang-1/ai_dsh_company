@@ -20,7 +20,7 @@ Status: implemented
    - `checks/pre-push-surfaces.ts --exec-plan` 仍保留 `SURFACE_RULES` 全集分类与 `unseen` fail-closed（BUG-199），命中真入口面时输出清晰的非阻塞收口提醒（`source tools/dev/env.sh && pnpm smoke:surface`），不再因本地环境或浏览器冷启卡死小步提交推送。
 2. **真入口面归位「开发收口一键命令 + 发版前强制门」（并如实界定每周 CI 射程）**：
    - 根 `package.json` 新增 `pnpm smoke:surface`（`tsx checks/pre-push-surfaces.ts --lanes-only`，支持 `--all`、`--paths` 及自动嗅探工作树 + 未推送提交 + 单提交仓安全退化），与 `docs/reference/commands.md`（已由 `50e64d4c` 同步登记）双向对齐；
-   - `tools/release/release.mjs` `--verify` 补齐 `replay-smoke`（与已有 `client-load-smoke`、`preset-smoke` 构成全三项 `SURFACE_LANE_ASSETS` 强制兜底，由 `asset-lanes.spec.ts` 动态派生机械守卫）；
+   - `tools/release/release.ts` `--verify` 补齐 `replay-smoke`（与已有 `client-load-smoke`、`preset-smoke` 构成全三项 `SURFACE_LANE_ASSETS` 强制兜底，由 `asset-lanes.spec.ts` 动态派生机械守卫）；
    - 如实边界：每周 CI（`.github/workflows/fresh-clone.yml` 的 `keyless-lane.mjs --ci`）覆盖 `replay`、`coverage:ratchet` 及全局通道 `channel-matrix`，`client-load`（需 `--browser`）与 `preset`（`ciSafe: false`）在 `--ci` 中显式跳过，故这两项的硬兜底在 `pnpm smoke:surface` 与 `pnpm release --verify`。
 3. **消灭 `vitest related` + `vitest targeted` 双次冷启与倒挂**：
    - `tools/lib/core/asset-lanes.ts` 新增纯函数 `planVitestRun({ existingRelated, expandedTargeted })`（阈值 `VITEST_FULL_FALLBACK_RELATED = 10` / `VITEST_FULL_FALLBACK_TARGETED = 20`），`checks/pre-push-surfaces.ts` 先将目录型 targeted 展开为具体 `.spec.ts` 文件；

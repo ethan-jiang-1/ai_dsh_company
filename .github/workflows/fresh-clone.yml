@@ -64,7 +64,7 @@ jobs:
       - run: pnpm run setup
         env:
           NODE_OPTIONS: --max-old-space-size=6144
-      - run: node tools/dev/setup.mjs --check
+      - run: pnpm exec tsx tools/dev/setup.ts --check
       - run: pnpm verify
       - run: pnpm test
       # 真挂载与真浏览器闭环：在干净 macOS runner 上装 Chromium、建 company profile 并实跑
@@ -74,10 +74,10 @@ jobs:
           PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/runtime/pw-browsers
         run: |
           ./node_modules/.pnpm/node_modules/.bin/playwright install chromium
-          node tools/dev/build-client.mjs
-          node tools/release/export-dist.mjs
+          pnpm exec tsx tools/dev/build-client.ts
+          pnpm exec tsx tools/release/export-dist.ts
           git checkout -- _dist/安装手册.md
-          bash -c 'set -o pipefail && source tools/dev/env.sh && node tools/dev/company.mjs --install-only && pnpm exec tsx checks/lanes/preset.entry.ts && pnpm exec tsx checks/lanes/client-load.entry.ts && pnpm exec tsx checks/lanes/company-entry.entry.ts && pnpm exec tsx checks/lanes/ui-scene.entry.ts --isolated --audit-layout --slash-check && pnpm exec tsx checks/lanes/ui-scene.entry.ts --isolated --seeded && pnpm exec tsx checks/lanes/ui-scene.entry.ts --isolated --seeded --lang en'
+          bash -c 'set -o pipefail && source tools/dev/env.sh && pnpm exec tsx tools/dev/company.ts --install-only && pnpm exec tsx checks/lanes/preset.entry.ts && pnpm exec tsx checks/lanes/client-load.entry.ts && pnpm exec tsx checks/lanes/company-entry.entry.ts && pnpm exec tsx checks/lanes/ui-scene.entry.ts --isolated --audit-layout --slash-check && pnpm exec tsx checks/lanes/ui-scene.entry.ts --isolated --seeded && pnpm exec tsx checks/lanes/ui-scene.entry.ts --isolated --seeded --lang en'
       # 2026-11-13（研究 B 件）：环外资产的每周新鲜度回路。真入口证据不在 push 时必跑链里，
       # 最多陈旧 7 天；成员 = tools/lib/core/asset-lanes.ts（skip 清单每次都打印，资产不许静默消失）。
       # 首几周若因干净环境差异红，按实际结果修环境或把对应资产标 ciSafe:false + 理由，不删资产。
@@ -101,8 +101,8 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: node tools/dev/setup.mjs --types
+      - run: pnpm exec tsx tools/dev/setup.ts --types
       # 固定已实测的 npm 发布版（与 tools/lib/core/pin.ts expectedTag 同源对齐）；pack 的 install 锚必须走全局包，而不是 repo vendor。
       - run: npm install -g @deepseek-ai/dsh@0.2.2-rc.5
-      - run: node tools/release/export-dist.mjs
+      - run: pnpm exec tsx tools/release/export-dist.ts
       - run: pnpm exec tsx checks/lanes/channel-matrix.entry.ts --channel global --browser auto

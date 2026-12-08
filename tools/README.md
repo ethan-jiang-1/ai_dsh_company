@@ -14,7 +14,7 @@
 | [`repo/`](./repo/) | 维护仓库自身：收敛、索引 / census / 覆盖生成物、清理、**升 pin 簿记（`sync-dsh`）** | 会改仓库文件（tracked 或 gitignored） |
 | [`release/`](./release/) | 产出仓库外的字节：tarball、安装手册、市场索引 | `_dist/` 与发布 manifest |
 
-`dev/`、`repo/`、`release/` 都会留下东西（环境 / 仓库文件 / `_dist`）；`archive/` 只保留已耗仪器。拿不准时先看工具头注的「何时跑」，再决定进哪个门；只读视图（运行态、诊断、notes 审计、证据导出）不在这里，走 `probes/analyze/`（例外：纯查询 `repo/snapshot-path.mjs` 已在例外表登记）。
+`dev/`、`repo/`、`release/` 都会留下东西（环境 / 仓库文件 / `_dist`）；`archive/` 只保留已耗仪器。拿不准时先看工具头注的「何时跑」，再决定进哪个门；只读视图（运行态、诊断、notes 审计、证据导出）不在这里，走 `probes/analyze/`（例外：纯查询 `repo/snapshot-path.ts` 已在例外表登记）。
 
 **启动配置也在本面**：日常入口 = `source tools/dev/env.sh`（双 home + 裸 `dsh` 拦截 + pre-push 接线，见 [run-ops §1](../docs/guides/run-ops.md#1-运行环境双-home-与双-dsh-隔离)）；启动 overlay 住 [`dev/overlays/`](./dev/overlays/)，用 `--patch` 一次性叠加。跑过留下的状态不在这里，一律住顶层 `runtime/`（合同见 [runtime.md](../docs/contracts/runtime.md)）。
 
@@ -27,7 +27,7 @@
 
 ## 新增一件工具：四问
 
-1. **是入口还是纯逻辑？** 会被别的脚本 import 的判据/解析 → `lib/`；只有 `node tools/...` 才跑的 → 三组之一。
+1. **是入口还是纯逻辑？** 会被别的脚本 import 的判据/解析 → `lib/`；只有 `tsx tools/...` 才跑的 → 三组之一。
 2. **它属于哪一步？** 装环境 → `dev/`；改仓库 → `repo/`；往外发 → `release/`。三步都不像 = 先别加工具，问是不是该进 `checks/` 或 `probes/`。
-3. **它默认安全吗？** 会删/会改的必须默认 dry-run（范本 = `repo/prune-runtime.mjs`），确认旗标显式（`--apply` / `--write`）。
+3. **它默认安全吗？** 会删/会改的必须默认 dry-run（范本 = `repo/prune-runtime.ts`），确认旗标显式（`--apply` / `--write`）。
 4. **头注齐吗？** 第一屏必须有 `// 状态：` 与 `// 何时跑：`（`script-status` / `script-triggers` 门禁会查），自述里点名自己的新路径。

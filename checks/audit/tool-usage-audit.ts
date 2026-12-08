@@ -7,7 +7,7 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.ts'
 import { requireDevHome } from '../../tools/lib/core/runtime-home.ts'
-import { zstdText } from '../../tools/drivers/zstd.mjs'
+import { zstdText } from '../../tools/drivers/zstd.ts'
 import {
   auditDeclaredVsObservedTools,
   auditDshLoopGuards,

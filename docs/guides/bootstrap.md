@@ -27,11 +27,11 @@ corepack enable pnpm                    # 一次性：启用根 packageManager �
 pnpm install                            # 安装根 workspace 并经 prepare 接好 .githooks/pre-push
 pnpm bundle:init                        # 建 dev 公司盘 .dsh-company/；幂等把它收成自己的 git root（BUG-574）
 pnpm run setup                          # 全量构建：vendor host/client/native/web + company-pack（须带 run，避免 pnpm 内建 setup 遮蔽）
-node tools/dev/setup.mjs --check        # 核对全部构建产物在场
+tsx tools/dev/setup.ts --check        # 核对全部构建产物在场
 pnpm verify && pnpm test && pnpm typecheck
 ```
 
-> **dev 公司盘的 git 作用域**：`company-workspace/` 嵌在本仓 git root 下时，vendor 回合文件卡会把父仓库的并发改动算进本回合；`bundle:init` 幂等建 `company-workspace/.git` 并在盘内忽略 `.dsh-company/`，使回合只由 recorder 的逐写捕获供给（工具 = `tools/dev/workspace-git-root.mjs --check`，判据 = BUG-574 卡内的 `## 已修判定`）。
+> **dev 公司盘的 git 作用域**：`company-workspace/` 嵌在本仓 git root 下时，vendor 回合文件卡会把父仓库的并发改动算进本回合；`bundle:init` 幂等建 `company-workspace/.git` 并在盘内忽略 `.dsh-company/`，使回合只由 recorder 的逐写捕获供给（工具 = `tools/dev/workspace-git-root.ts --check`，判据 = BUG-574 卡内的 `## 已修判定`）。
 >
 > **前置边界**：仅跑 `pnpm verify`（跳过全量构建）时需先执行 `pnpm -C vendor/dsh install --frozen-lockfile --ignore-scripts`（门禁经 vendor 锚解析 `js-yaml`/`mdast`）；全量构建当前仅认证 macOS（Linux 缺口见下）。
 
@@ -49,18 +49,18 @@ tsx checks/lanes/client-load.entry.ts # client 真页面加载（需先 pnpm dlx
 
 ## 二、内部步骤与单步排障（`pnpm run setup` 失败时才手跑）
 
-`pnpm run setup` 的构建图唯一真源为 [`tools/dev/setup.mjs`](../../tools/dev/setup.mjs)（`vendorTsc` 已内置 `--max-old-space-size=6144` 防默认 2GB 堆 OOM，且 `pack` 步自动写入 `lib/.build-fingerprint`）。某一步失败时按 `--step` 单独重跑定位，不在本文档手抄易漂移的第二份构建参数：
+`pnpm run setup` 的构建图唯一真源为 [`tools/dev/setup.ts`](../../tools/dev/setup.ts)（`vendorTsc` 已内置 `--max-old-space-size=6144` 防默认 2GB 堆 OOM，且 `pack` 步自动写入 `lib/.build-fingerprint`）。某一步失败时按 `--step` 单独重跑定位，不在本文档手抄易漂移的第二份构建参数：
 
 ```sh
-node tools/dev/setup.mjs --step install        # 根与 vendor 双 lock 依赖收敛
-node tools/dev/setup.mjs --step types          # 委托 vendor `pnpm run typecheck`（Typert 先行 + Host/Client 编译检查）
-node tools/dev/setup.mjs --step vendor-runtime # 委托 vendor `pnpm run build:artifacts`（native + typert + host/client + web，含 DSH_CLIENT_TITLE="DSH 梦之队"）
-node tools/dev/setup.mjs --step native         # 委托 vendor `pnpm run build:native-system`（`--host-addon-only`）
-node tools/dev/setup.mjs --step web            # 委托 vendor `pnpm run build:web`（前端 dist，含 DSH_CLIENT_TITLE="DSH 梦之队"）
-node tools/dev/setup.mjs --step pack           # company-pack tsc -b + tsdown + client 构建指纹
+tsx tools/dev/setup.ts --step install        # 根与 vendor 双 lock 依赖收敛
+tsx tools/dev/setup.ts --step types          # 委托 vendor `pnpm run typecheck`（Typert 先行 + Host/Client 编译检查）
+tsx tools/dev/setup.ts --step vendor-runtime # 委托 vendor `pnpm run build:artifacts`（native + typert + host/client + web，含 DSH_CLIENT_TITLE="DSH 梦之队"）
+tsx tools/dev/setup.ts --step native         # 委托 vendor `pnpm run build:native-system`（`--host-addon-only`）
+tsx tools/dev/setup.ts --step web            # 委托 vendor `pnpm run build:web`（前端 dist，含 DSH_CLIENT_TITLE="DSH 梦之队"）
+tsx tools/dev/setup.ts --step pack           # company-pack tsc -b + tsdown + client 构建指纹
 ```
 
-> 决策理由（`setup.mjs` 委托上游官方构建入口、React 单例 alias 与 `0.2.2` 底座对齐）：见 [DSH 0.2.2 Slice 1 Note](../../notes/implemented/process/2026-12-06-dsh-022-slice1-toolchain-and-baseline.md)。
+> 决策理由（`setup.ts` 委托上游官方构建入口、React 单例 alias 与 `0.2.2` 底座对齐）：见 [DSH 0.2.2 Slice 1 Note](../../notes/implemented/process/2026-12-06-dsh-022-slice1-toolchain-and-baseline.md)。
 
 - **凭据与隔离**：`pnpm company` 与隔离车道通过 `pnpm_config_store_dir` / `pnpm_config_cache_dir` 将 store/cache 钉在仓库内（pnpm v11 不再读 `.npmrc`），不碰系统目录；日期通道（`time-context` + `tool-schedule`）已由公司角色 preset 各自声明，无需额外 schedule bundle。
 - **真实安装形状验证**：归 `release-smoke`（干净 profile 执行 `plugin --profile company add file:<tgz>` → `dsh --profile company`）。
@@ -113,7 +113,7 @@ node tools/dev/setup.mjs --step pack           # company-pack tsc -b + tsdown + 
   `hmr` row 设为 `disabled: true`（见 [run-ops.md §2](./run-ops.md#2-调试阶梯组合层--会话层不跳层)）。
 - **品牌（皮肤入口）**：`DSH_CLIENT_TITLE` 是构建期环境变量，同时决定**浏览器标签页标题**
   （`apps/web/vite.config.ts`）与**应用内主标题**（`ui-layout/src/client/AppFrame.tsx:192`）——
-  `tools/dev/setup.mjs` 的 `vendor-runtime` 与 `web` 两步均注入该变量。侧栏品牌名走插槽
+  `tools/dev/setup.ts` 的 `vendor-runtime` 与 `web` 两步均注入该变量。侧栏品牌名走插槽
   `sidebar.brand.name`，由 pack 自己的 client 面接管。
 - **上线前必跑 preset 冒烟**（两道防线）：
   1. **防线一（快，`pnpm test`）**：已知必填 config 字段必须随工具行给出（如
@@ -134,7 +134,7 @@ node tools/dev/setup.mjs --step pack           # company-pack tsc -b + tsdown + 
 | **公司 overlay（headless 动议）** | `pnpm dsh --profile headless --patch ./tools/dev/overlays/company.overlay.yml "…"` | 无 web-app 行的组合里补公司行（insert 语法） |
 | profile 内持久（dev 默认，tarball） | `pnpm company`（包装器：构建 + `npm pack` + `sanitizePackage` + `plugin add file:<tgz>`；首启 stderr 透传见 [init-stderr Note](../../notes/implemented/bug-fix/2026-11-17-fresh-checkout-pointer-and-init-stderr.md)） | **日常开发**：与 `_dist` 发布包字节同形；store/cache 由 `pnpm_config_*` 钉在 repo 内 |
 | profile 内持久（link 快速通道） | `pnpm company --link`（或 `pnpm dsh plugin --profile company add link:./packages/company-pack`） | 改 `presets/**` 即刻生效；**不验打包面**，只做快速迭代 |
-| profile 内持久（真实形状） | `node tools/release/export-dist.mjs && pnpm dsh plugin --profile <p> add file:./_dist/dsh-company-pack-<version>.tgz` | 验证清洗后的真实交付 tarball——归 `release-smoke`（勿直接装源目录，源 manifest 含 `workspace:*`） |
+| profile 内持久（真实形状） | `tsx tools/release/export-dist.ts && pnpm dsh plugin --profile <p> add file:./_dist/dsh-company-pack-<version>.tgz` | 验证清洗后的真实交付 tarball——归 `release-smoke`（勿直接装源目录，源 manifest 含 `workspace:*`） |
 | 正式分发 | `pnpm dsh plugin --profile <p> add <npm-name>` | 用户视角；CI 测兼容矩阵 |
 
 ⚠ overlay 语法：`- id:` **只替换已有行**（not found 会警告丢弃）；**新增行必须

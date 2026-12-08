@@ -74,7 +74,7 @@ export function devBuildFingerprint(
 
 
 /**
- * 发布管线的**目录**（相对仓库根）：目录里每个 `.mjs` 都是发布字节/判据的决定者。
+ * 发布管线的**目录**（相对仓库根）：目录里每个 `.ts` 都是发布字节/判据的决定者。
  * 2026-11-19（BUG-263/264）：此前是手写 5 条，install-manual/market-index 后来加入管线却没进清单，
  * 改它们 `_dist` 不重打也能绿。输入集必须随目录增长，不靠人记得改清单。
  */
@@ -82,8 +82,8 @@ export const RELEASE_PIPELINE_DIRS = ['tools/release', 'tools/lib/release']
 
 /**
  * 跨目录的发布字节决定者（这些目录之外、但改了就改变 `_dist` 字节或手册表头）：
- * - `pack-source.mjs` 定义源指纹本身；
- * - `pin.mjs` 的 expectedTag 写进安装手册表头。
+ * - `pack-source.ts` 定义源指纹本身；
+ * - `pin.ts` 的 expectedTag 写进安装手册表头。
  */
 export const RELEASE_PIPELINE_FILES = ['tools/lib/core/pack-source.ts', 'tools/lib/core/pin.ts']
 

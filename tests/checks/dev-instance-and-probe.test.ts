@@ -1,13 +1,13 @@
 // 状态：常驻
-// 何时跑：改动 tools/drivers/dev-process.mjs、tools/dev/{window,company,dev-tab-diag}/ 或
-//   probes/analyze/diagnose-probe.mjs --live 后（`pnpm test:checks`，pre-push 也跑）。
+// 何时跑：改动 tools/drivers/dev-process.ts、tools/dev/{window,company,dev-tab-diag}/ 或
+//   probes/analyze/diagnose-probe.ts --live 后（`pnpm test:checks`，pre-push 也跑）。
 // 跑法：`pnpm exec vitest run --config vitest.checks.config.ts tests/checks/dev-instance-and-probe.test.ts`
 //
 // 证明什么：
 //   1. `verifyPidIsDshInstance` 在正常 `ps` 与模拟 `ps` 抛 `EPERM` 沙箱环境下均能识别真实隔离 home 的
 //      DSH-like 监听进程，同时拒绝误判当前测试进程（防 PID 复用误杀）。
 //   2. `findLiveHomeHolders` / `stopHomeDshHolders` 严格按隔离 temp home 识别与收掉持锁进程，且拒绝操作 `~/.dsh`。
-//   3. `diagnose-probe.mjs --live --json` 在隔离 temp home 上准确报告幽灵持锁进程、`LOCK CONTENTION` 与 `dev-blackbox.jsonl`。
+//   3. `diagnose-probe.ts --live --json` 在隔离 temp home 上准确报告幽灵持锁进程、`LOCK CONTENTION` 与 `dev-blackbox.jsonl`。
 //   4. `@dsh-dev/tab-diag` Host 插件捕获 Cordis WARN/ERROR、注册 `/api/dev-diag/{event,snapshot}` 并脱敏轮转落盘。
 import assert from 'node:assert/strict'
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
@@ -20,7 +20,7 @@ import { test } from 'vitest'
 import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.ts'
 import { buildInstanceRecord, devInstanceLedgerPath, formatLiveProbeText, windowStatePath } from '../../tools/lib/core/dev-instance.ts'
 import { COMPANY_ROLE_IDS, COMPANY_SUPPORT_PRESET_IDS } from '../../tools/lib/company/company-roles.ts'
-import { fetchLiveBlackbox, findLiveHomeHolders, stopHomeDshHolders, verifyPidIsDshInstance } from '../../tools/drivers/dev-process.mjs'
+import { fetchLiveBlackbox, findLiveHomeHolders, stopHomeDshHolders, verifyPidIsDshInstance } from '../../tools/drivers/dev-process.ts'
 import { apply as applyTabDiag } from '../../tools/dev/dev-tab-diag/index.js'
 
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => { setTimeout(resolve, ms) })
@@ -245,7 +245,7 @@ test('verifyPidIsDshInstance 与 EPERM 沙箱回退：识别真持锁进程、�
     assert.equal(hit.isDsh, true)
     assert.deepEqual(hit.lockedSessions.map(s => s.sessionId), ['session-1111'])
 
-    // 4. diagnose-probe.mjs --live --json 精确报告幽灵持锁进程与 LOCK CONTENTION
+    // 4. diagnose-probe.ts --live --json 精确报告幽灵持锁进程与 LOCK CONTENTION
     mkdirSync(join(home, 'logs'), { recursive: true })
     writeFileSync(
       join(home, 'logs', 'dev-blackbox.jsonl'),
@@ -263,8 +263,8 @@ test('verifyPidIsDshInstance 与 EPERM 沙箱回退：识别真持锁进程、�
 
     const diagRes = spawnSync(
       process.execPath,
-      [join(ROOT, 'probes/analyze/diagnose-probe.mjs'), '--live', '--no-fetch', '--home', home, '--json'],
-      { cwd: ROOT, encoding: 'utf8', timeout: 10_000 },
+      ['--import', 'tsx/esm', join(ROOT, 'probes/analyze/diagnose-probe.ts'), '--live', '--no-fetch', '--home', home, '--json'],
+      { cwd: ROOT, encoding: 'utf8', timeout: 30_000 },
     )
     assert.equal(diagRes.status, 0, diagRes.stderr)
     const report = JSON.parse(diagRes.stdout) as DiagJsonReport
@@ -280,8 +280,8 @@ test('verifyPidIsDshInstance 与 EPERM 沙箱回退：识别真持锁进程、�
     }), 'utf8')
     const currentRes = spawnSync(
       process.execPath,
-      [join(ROOT, 'probes/analyze/diagnose-probe.mjs'), '--live', '--no-fetch', '--home', home, '--json'],
-      { cwd: ROOT, encoding: 'utf8', timeout: 10_000 },
+      ['--import', 'tsx/esm', join(ROOT, 'probes/analyze/diagnose-probe.ts'), '--live', '--no-fetch', '--home', home, '--json'],
+      { cwd: ROOT, encoding: 'utf8', timeout: 30_000 },
     )
     assert.equal(currentRes.status, 0, currentRes.stderr)
     const currentReport = JSON.parse(currentRes.stdout) as DiagJsonReport
@@ -301,8 +301,8 @@ test('verifyPidIsDshInstance 与 EPERM 沙箱回退：识别真持锁进程、�
     assert.equal(degradedStop.available, false)
     const degradedDiag = spawnSync(
       process.execPath,
-      [join(ROOT, 'probes/analyze/diagnose-probe.mjs'), '--live', '--no-fetch', '--home', home, '--json'],
-      { cwd: ROOT, encoding: 'utf8', env: { ...process.env, PATH: `${shimDir}:${origPath}` }, timeout: 10_000 },
+      ['--import', 'tsx/esm', join(ROOT, 'probes/analyze/diagnose-probe.ts'), '--live', '--no-fetch', '--home', home, '--json'],
+      { cwd: ROOT, encoding: 'utf8', env: { ...process.env, PATH: `${shimDir}:${origPath}` }, timeout: 30_000 },
     )
     assert.equal(degradedDiag.status, 0, degradedDiag.stderr)
     const degradedJson = JSON.parse(degradedDiag.stdout) as DiagJsonReport
@@ -491,7 +491,7 @@ test('fetchLiveBlackbox 与 diagnose-probe --live（含 HTTP 快照拉取与 404
     assert.equal(missingSnap.status, 404)
     assert.match(missingSnap.reason ?? '', /not mounted/)
 
-    // 3. diagnose-probe.mjs --live --json 不带 --no-fetch，针对真实子进程 + 同一端口 server 拉取快照
+    // 3. diagnose-probe.ts --live --json 不带 --no-fetch，针对真实子进程 + 同一端口 server 拉取快照
     server.close()
     const srvScript = `
       import { openSync } from 'node:fs'
@@ -524,8 +524,8 @@ test('fetchLiveBlackbox 与 diagnose-probe --live（含 HTTP 快照拉取与 404
       }), 'utf8')
       const liveDiag = spawnSync(
         process.execPath,
-        [join(ROOT, 'probes/analyze/diagnose-probe.mjs'), '--live', '--home', home, '--json'],
-        { cwd: ROOT, encoding: 'utf8', timeout: 10_000 },
+        ['--import', 'tsx/esm', join(ROOT, 'probes/analyze/diagnose-probe.ts'), '--live', '--home', home, '--json'],
+        { cwd: ROOT, encoding: 'utf8', timeout: 30_000 },
       )
       assert.equal(liveDiag.status, 0, liveDiag.stderr)
       const report = JSON.parse(liveDiag.stdout) as DiagJsonReport
@@ -633,8 +633,8 @@ test('回归守卫：无监听端口拒绝、跨 home 隔离、无 fd company-pa
 
       const liveRes = spawnSync(
         process.execPath,
-        [join(ROOT, 'probes/analyze/diagnose-probe.mjs'), '--live', '--no-fetch', '--home', homeA, '--limit', '5', '--json'],
-        { cwd: ROOT, encoding: 'utf8', timeout: 10_000 },
+        ['--import', 'tsx/esm', join(ROOT, 'probes/analyze/diagnose-probe.ts'), '--live', '--no-fetch', '--home', homeA, '--limit', '5', '--json'],
+        { cwd: ROOT, encoding: 'utf8', timeout: 30_000 },
       )
       assert.equal(liveRes.status, 0, liveRes.stderr)
       const liveReport = JSON.parse(liveRes.stdout) as DiagJsonReport
@@ -649,14 +649,14 @@ test('回归守卫：无监听端口拒绝、跨 home 隔离、无 fd company-pa
       // 4. diagnose-probe 参数缺失/冲突 fail-loud & --live --strict 在 lsof EPERM 下退出 1
       const badFlag = spawnSync(
         process.execPath,
-        [join(ROOT, 'probes/analyze/diagnose-probe.mjs'), '--limit', '--json'],
-        { cwd: ROOT, encoding: 'utf8', timeout: 5_000 },
+        ['--import', 'tsx/esm', join(ROOT, 'probes/analyze/diagnose-probe.ts'), '--limit', '--json'],
+        { cwd: ROOT, encoding: 'utf8', timeout: 10_000 },
       )
       assert.equal(badFlag.status, 2)
       const conflictFlag = spawnSync(
         process.execPath,
-        [join(ROOT, 'probes/analyze/diagnose-probe.mjs'), '--live', '--tree', '--home', homeA],
-        { cwd: ROOT, encoding: 'utf8', timeout: 5_000 },
+        ['--import', 'tsx/esm', join(ROOT, 'probes/analyze/diagnose-probe.ts'), '--live', '--tree', '--home', homeA],
+        { cwd: ROOT, encoding: 'utf8', timeout: 10_000 },
       )
       assert.equal(conflictFlag.status, 2)
 
@@ -667,8 +667,8 @@ test('回归守卫：无监听端口拒绝、跨 home 隔离、无 fd company-pa
       chmodSync(lsofShim, 0o755)
       const strictEperm = spawnSync(
         process.execPath,
-        [join(ROOT, 'probes/analyze/diagnose-probe.mjs'), '--live', '--no-fetch', '--strict', '--home', homeA],
-        { cwd: ROOT, encoding: 'utf8', env: { ...process.env, PATH: `${shimDir}:${process.env.PATH ?? ''}` }, timeout: 10_000 },
+        ['--import', 'tsx/esm', join(ROOT, 'probes/analyze/diagnose-probe.ts'), '--live', '--no-fetch', '--strict', '--home', homeA],
+        { cwd: ROOT, encoding: 'utf8', env: { ...process.env, PATH: `${shimDir}:${process.env.PATH ?? ''}` }, timeout: 30_000 },
       )
       assert.equal(strictEperm.status, 1)
 
@@ -685,8 +685,8 @@ test('回归守卫：无监听端口拒绝、跨 home 隔离、无 fd company-pa
       const t0 = Date.now()
       const winStop = spawnSync(
         process.execPath,
-        [join(ROOT, 'tools/dev/window.mjs'), '--home', homeA, '--stop'],
-        { cwd: ROOT, encoding: 'utf8', timeout: 10_000 },
+        ['--import', 'tsx/esm', join(ROOT, 'tools/dev/window.ts'), '--home', homeA, '--stop'],
+        { cwd: ROOT, encoding: 'utf8', timeout: 30_000 },
       )
       const elapsed = Date.now() - t0
       assert.equal(winStop.status, 0, winStop.stderr)
@@ -829,8 +829,8 @@ test('BUG-575：window --detach 启动后父进程退出仍独立常驻，抗 SI
     // 1. 首次 --detach：完成自检后输出 READY 并退出 0，服务继续常驻
     const startRes = spawnSync(
       process.execPath,
-      [join(ROOT, 'tools/dev/window.mjs'), '--detach', '--no-probe', '--home', home],
-      { cwd: ROOT, env: testEnv, encoding: 'utf8', timeout: 15_000 },
+      ['--import', 'tsx/esm', join(ROOT, 'tools/dev/window.ts'), '--detach', '--no-probe', '--home', home],
+      { cwd: ROOT, env: testEnv, encoding: 'utf8', timeout: 30_000 },
     )
     assert.equal(startRes.status, 0, `expected --detach exit 0:\nstdout=${startRes.stdout}\nstderr=${startRes.stderr}`)
     const readyMatch = /^READY (http:\/\/127\.0\.0\.1:\d+\/\?token=tok-575)$/m.exec(startRes.stdout)
@@ -851,8 +851,8 @@ test('BUG-575：window --detach 启动后父进程退出仍独立常驻，抗 SI
 
     const diagRes = spawnSync(
       process.execPath,
-      [join(ROOT, 'probes/analyze/diagnose-probe.mjs'), '--live', '--no-fetch', '--home', home, '--json'],
-      { cwd: ROOT, encoding: 'utf8', timeout: 10_000 },
+      ['--import', 'tsx/esm', join(ROOT, 'probes/analyze/diagnose-probe.ts'), '--live', '--no-fetch', '--home', home, '--json'],
+      { cwd: ROOT, encoding: 'utf8', timeout: 30_000 },
     )
     assert.equal(diagRes.status, 0, diagRes.stderr)
     const diag = JSON.parse(diagRes.stdout) as DiagJsonReport
@@ -862,8 +862,8 @@ test('BUG-575：window --detach 启动后父进程退出仍独立常驻，抗 SI
     // 3. 再次执行 --detach 应秒级幂等复用同一个 URL
     const reuseRes = spawnSync(
       process.execPath,
-      [join(ROOT, 'tools/dev/window.mjs'), '--detach', '--no-probe', '--home', home],
-      { cwd: ROOT, env: testEnv, encoding: 'utf8', timeout: 10_000 },
+      ['--import', 'tsx/esm', join(ROOT, 'tools/dev/window.ts'), '--detach', '--no-probe', '--home', home],
+      { cwd: ROOT, env: testEnv, encoding: 'utf8', timeout: 30_000 },
     )
     assert.equal(reuseRes.status, 0, reuseRes.stderr)
     assert.ok(reuseRes.stdout.includes('复用已在跑的窗口'), reuseRes.stdout)
@@ -872,8 +872,8 @@ test('BUG-575：window --detach 启动后父进程退出仍独立常驻，抗 SI
     // 4. --stop 优雅停掉独立常驻进程并清理 state + detached.log
     const stopRes = spawnSync(
       process.execPath,
-      [join(ROOT, 'tools/dev/window.mjs'), '--stop', '--home', home],
-      { cwd: ROOT, encoding: 'utf8', timeout: 10_000 },
+      ['--import', 'tsx/esm', join(ROOT, 'tools/dev/window.ts'), '--stop', '--home', home],
+      { cwd: ROOT, encoding: 'utf8', timeout: 30_000 },
     )
     assert.equal(stopRes.status, 0, stopRes.stderr)
     assert.equal(existsSync(stateFile), false, 'state file must be removed by --stop')
@@ -1009,7 +1009,7 @@ test('Round 2 live 诊断增强：dev-tab-diag console/rpc-error/title-loop 熔�
   assert.ok(formatted.includes('Plugin Inventory: entries=9/10 active'))
   assert.ok(formatted.includes('Service Scope Visibility Hints'))
 
-  const helpOut = spawnSync(process.execPath, [join(ROOT, 'tools/dev/window.mjs'), '--help'], { cwd: ROOT, encoding: 'utf8' })
+  const helpOut = spawnSync(process.execPath, ['--import', 'tsx/esm', join(ROOT, 'tools/dev/window.ts'), '--help'], { cwd: ROOT, encoding: 'utf8' })
   assert.equal(helpOut.status, 0)
   assert.ok(helpOut.stdout.includes('--debug'))
 })

@@ -22,7 +22,7 @@ function probeFiles() {
   const walk = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const path = join(dir, entry.name)
     if (entry.isDirectory()) return walk(path)
-    return entry.name.endsWith('-probe.mjs') ? [entry.name.replace(/\.mjs$/, '')] : []
+    return entry.name.endsWith('-probe.ts') ? [entry.name.replace(/\.ts$/, '')] : []
   })
   return walk(join(ROOT, 'probes')).sort()
 }
@@ -35,13 +35,13 @@ describe('资产盘子与负债上限棘轮（census + P2 硬顶）', () => {
       buildCensus({ smokes: ASSETS, probes: PROBES, gateCount, specCount, gateTestCount, failureClassOf, consumers }),
     )
     const current = readFileSync(join(ROOT, 'tests/CENSUS.generated.md'), 'utf8')
-    expect(current, 'census 是生成物：运行 node tools/repo/test-census.mjs --write').toBe(expected)
+    expect(current, 'census 是生成物：运行 pnpm exec tsx tools/repo/test-census.ts --write').toBe(expected)
   })
 
   it('每个探针都登记且只登记一次', () => {
     const files = probeFiles()
     const registered = PROBES.map(probe => probe.name).sort()
-    expect(files.filter((name: string) => !registered.includes(name)), '这些 probes/**/*.mjs 没进 tools/lib/core/asset-lanes.ts（新探针也要登记）').toEqual([])
+    expect(files.filter((name: string) => !registered.includes(name)), '这些 probes/**/*.ts 没进 tools/lib/core/asset-lanes.ts（新探针也要登记）').toEqual([])
     expect(registered.filter((name: string) => !files.includes(name)), '注册表里的探针在盘上不存在——删探针要同 diff 退登记').toEqual([])
     expect(new Set(registered).size).toBe(registered.length)
   })

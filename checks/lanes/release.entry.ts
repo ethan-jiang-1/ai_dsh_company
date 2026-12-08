@@ -17,8 +17,8 @@ import { REHEARSAL_REL } from '../../tools/lib/core/rehearsal.ts'
 import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.ts'
 import { requireDevHome } from '../../tools/lib/core/runtime-home.ts'
 import { unknownText } from '../../tools/lib/core/window-contract.ts'
-import { plainNodeEnv, releaseProcesses } from '../../tools/drivers/release-process.mjs'
-import { repackSanitizedTarball } from '../../tools/release/shipped-shape.mjs'
+import { plainNodeEnv, releaseProcesses } from '../../tools/drivers/release-process.ts'
+import { repackSanitizedTarball } from '../../tools/release/shipped-shape.ts'
 
 type ProcessSupervisor = ReturnType<typeof releaseProcesses>
 

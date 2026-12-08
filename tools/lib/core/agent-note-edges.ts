@@ -1,6 +1,6 @@
 // Agent Note 的「三条边」：Owns / Pin / Supersedes（2026-11-30 立，同日回填收口后全量生效）。
 //
-// 为什么住这里：`notes-format` 门禁与 `probes/analyze/notes-audit-probe.mjs` 都要读同一套语法。
+// 为什么住这里：`notes-format` 门禁与 `probes/analyze/notes-audit-probe.ts` 都要读同一套语法。
 // 一份解析两份消费；门禁只查可机械判的部分（存在性 / 唯一性 / 语法），语义对错仍归人读。
 //
 // 设计来源（2026-11-30 对齐轮）：DSH 的 Note 制度把「形状」做硬、把「判断」留给人；

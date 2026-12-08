@@ -377,7 +377,7 @@ test('layout-block：布局表存在性绿；死路径与缺 ## 布局节（×0 
     writeFileSync(join(root, 'AGENTS.md'), '# AGENTS\n\n## 布局\n\n| 目录 | 用途 |\n|---|---|\n| [`docs/no-such-file.md`](./docs/no-such-file.md) | 死路径 |\n')
     assertFail('layout-block：布局表死路径 → 红', run(layoutBlock, root), '不存在')
 
-    writeFileSync(join(root, 'AGENTS.md'), '# AGENTS\n\n## 命令表\n\n```sh\ntools/dev/setup.mjs\n```\n')
+    writeFileSync(join(root, 'AGENTS.md'), '# AGENTS\n\n## 命令表\n\n```sh\ntools/dev/setup.ts\n```\n')
     assertFail('layout-block：无 ## 布局节（×0 防空转）→ 红', run(layoutBlock, root), '未解析到任何布局路径')
   } finally { rmSync(root, { recursive: true, force: true }) }
 })
@@ -392,7 +392,7 @@ test('dev-product-parity：退役词目标 docs/guides/orient.md 缺失 → fail
     mkdirSync(join(root, 'packages/company-pack'), { recursive: true })
     mkdirSync(join(root, '_dist'), { recursive: true })
     cpSync(join(ROOT, 'docs/guides/run-ops.md'), join(root, 'docs/guides/run-ops.md'))
-    cpSync(join(ROOT, 'tools/dev/company.mjs'), join(root, 'tools/dev/company.mjs'))
+    cpSync(join(ROOT, 'tools/dev/company.ts'), join(root, 'tools/dev/company.ts'))
     cpSync(join(ROOT, 'tools/lib/core/dev-install.ts'), join(root, 'tools/lib/core/dev-install.ts'))
     cpSync(join(ROOT, 'docs/guides/dev-product-parity.md'), join(root, 'docs/guides/dev-product-parity.md'))
     cpSync(join(ROOT, 'docs/guides/bootstrap.md'), join(root, 'docs/guides/bootstrap.md'))
@@ -704,7 +704,7 @@ test('vendor-charter 与 .githooks/pre-commit 真 git 子模块拦截闭环', ()
       '.gitmodules',
       '.githooks/pre-commit',
       'docs/policy.md',
-      'tools/repo/sync-dsh.mjs',
+      'tools/repo/sync-dsh.ts',
       'AGENTS.md',
       'packages/company-pack/AGENTS.md',
       '_backlog/AGENTS.md',
@@ -859,7 +859,7 @@ test('vendor-charter 与 .githooks/pre-commit 真 git 子模块拦截闭环', ()
 
   const alphaSync = spawnSync(
     process.execPath,
-    [join(ROOT, 'tools/repo/sync-dsh.mjs'), '--pin', 'dsh-v0.2.1-alpha.1', '--process-review', 'notes/README.md'],
+    ['--import', 'tsx/esm', join(ROOT, 'tools/repo/sync-dsh.ts'), '--pin', 'dsh-v0.2.1-alpha.1', '--process-review', 'notes/README.md'],
     { cwd: ROOT, encoding: 'utf8', timeout: 10_000 },
   )
   assert.ok(alphaSync.status !== 0 && alphaSync.stderr.includes('升 pin 渠道只认 RC 或正式版'))

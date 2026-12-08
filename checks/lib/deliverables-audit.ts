@@ -1,5 +1,5 @@
 // 交付物**声明对账**的纯逻辑实现（R4「成品流程」轮；2026-10-16 第三轮结构收敛自
-// deliverables.mjs 按「形状与身份 / 声明对账」拆出——本文件只做会话声明与盘上比对）。
+// deliverables.ts 按「形状与身份 / 声明对账」拆出——本文件只做会话声明与盘上比对）。
 //
 // 判据的合同家 = `company-workspace/AGENTS.md`「交付物三态」一节；动机与依据 =
 // `notes/archived/architecture/2026-10-16-deliverables-audit-seam.md`（验收判据 1）。
@@ -17,7 +17,7 @@
 // CEO 在 R1 声明的 `deliverables/kb-rag-assessment.md` 搬家成
 // `deliverables/kb-rag-assessment/final.md` 之后，**那次声明依然成立**（同一份交付物、同一个
 // 作者、同一个声明），否则迁移一次就把历史证据全判成 dangling——那是假阳性，不是违规。
-// 身份解析（`deliverableId`）与盘上形状合法性（`classifyDeliverable`）住 ./deliverables.mjs。
+// 身份解析（`deliverableId`）与盘上形状合法性（`classifyDeliverable`）住 ./deliverables.ts。
 //
 // 本模块**不做 I/O**：调用方把"工作区文件清单"与"会话日志文本"喂进来。于是同一份逻辑
 // 既能在回归层（`tests/`，秒级、无 key）被直接断言，也能被运行场脚本（`checks/`，可起进程）

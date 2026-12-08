@@ -24,7 +24,7 @@ const read = (rel: string): string => readFileSync(join(ROOT, rel), 'utf8')
 
 describe('dev 入口与车道：修法不回退（行为证据归真入口车道）', () => {
   it('BUG-283：--home 缺失时先建目录，并点名 spawn 失败（行为证据 = 真起一个不存在的 home）', () => {
-    const source = read('tools/dev/company.mjs')
+    const source = read('tools/dev/company.ts')
     const init = source.indexOf("console.log('company(dev): 缺 company profile")
     const mkdir = source.indexOf('mkdirSync(home, { recursive: true })')
     const spawnCall = source.indexOf("[cli, '--profile', 'company', '--from-default-profile', 'web'")
@@ -35,8 +35,10 @@ describe('dev 入口与车道：修法不回退（行为证据归真入口车道
   })
 
   it('BUG-284：包装进程把 SIGINT/SIGTERM/SIGHUP 转给 dsh 子进程（行为证据 = kill wrapper 后子进程随之退出）', () => {
-    const source = read('tools/dev/company.mjs')
-    const handler = source.slice(source.indexOf("for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'])"), source.indexOf('const tee ='))
+    const source = read('tools/dev/company.ts')
+    const start = source.indexOf("for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']")
+    const end = source.indexOf('const tee =', start)
+    const handler = start >= 0 && end > start ? source.slice(start, end) : ''
     expect(handler, '信号转发块还在').not.toBe('')
     expect(handler).toContain('child.kill(signal)')
     expect(source, '注释必须说明孤儿会持 writer lease').toContain('writer lease')
@@ -52,14 +54,14 @@ describe('dev 入口与车道：修法不回退（行为证据归真入口车道
 
   it('BUG-287：探针/车道不得再写死英文可访问名（默认 zh 产品档会整批超时）', () => {
     const offenders: string[] = []
-    for (const rel of ['probes/lib/probe-window.mjs', 'checks/lanes/attention-e2e.entry.ts', 'checks/lanes/human-loop-e2e.entry.ts']) {
+    for (const rel of ['probes/lib/probe-window.ts', 'checks/lanes/attention-e2e.entry.ts', 'checks/lanes/human-loop-e2e.entry.ts']) {
       const text = read(rel)
       for (const literal of ["'Search sessions'", "'Chat'", "'Open right sidebar'", "'Allow once'"]) {
         if (text.includes(`name: ${literal}`)) offenders.push(`${rel}: ${literal}`)
       }
     }
     expect(offenders, '可访问名必须双语正则').toEqual([])
-    expect(read('probes/lib/probe-window.mjs')).toContain('Search sessions|搜索会话')
+    expect(read('probes/lib/probe-window.ts')).toContain('Search sessions|搜索会话')
   })
 
   it('BUG-289：human-loop 的 journal 判据指向 v3 公司盘（产品写对、判据看对地方）', () => {
@@ -85,7 +87,7 @@ describe('dev 入口与车道：修法不回退（行为证据归真入口车道
       expect(read(lanePath), `${lanePath} must boot company profile`).toContain("profile: 'company'")
     }
 
-    const cdpProbe = read('probes/browser-visual/cdp-probe.mjs')
+    const cdpProbe = read('probes/browser-visual/cdp-probe.ts')
     expect(cdpProbe).toContain("if (val === 'REQ-001')")
     expect(cdpProbe).toContain('未命名|Untitled')
 

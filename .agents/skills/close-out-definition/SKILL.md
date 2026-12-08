@@ -16,7 +16,7 @@ description: Use when finishing any non-trivial change before reporting it done,
 1. **对照授权原文。** 逐条回读用户/条目原话，确认每条验收已实质完成；范围外多做项亦须显式点名。
 2. **证据四链点名**（挂得上 / 行为对 / 装得上〔适用时〕/ 批准）：每条点名**实跑检查**并附三列——**层 / 失败类 / 负控（见过红）**（词表 = [tests/failure-classes.md](../../../tests/failure-classes.md)）；未跑如实标「未执行」，无证据的失败类写入「未覆盖」。
    - 涉共享规则、成员增长或同类逃逸时，按[验收设计 §3](../../../_backlog/methods/validation-design.md#3-design-protection-for-a-changing-input-family)核对合同族（输入源与独立期望、适用消费者、互补结果、非空枚举与未来成员见证、实跑负控）；单点机械修正按最窄检查。
-   - **发布类声明**：声称 READY/已发布必须贴 `node tools/release/release.mjs --check` 原始 READY 行 + commit SHA，缺输出不算证据。
+   - **发布类声明**：声称 READY/已发布必须贴 `tsx tools/release/release.ts --check` 原始 READY 行 + commit SHA，缺输出不算证据。
 3. **语义审（验收权分立，四输入 = [policy.md §P5](../../../docs/policy.md)）**：
    - **提审前 5 项硬自查**：① 全仓 `git grep` 影响面清零（代码/活文档/`README.shipped`/preset/注释）；② 反向/零计数断言带非空前置（`> 0`）；③ 新边界/阻断均有实跑红→绿用例，命令/计数核自真实输出；④ 新改 Note 含 `## 验证` 与 `Supersedes` 双向链；⑤ 改动的 CLI/脚本至少实跑 `--help` 或真入口。
    - **分级执行**：仅机械单步修正可自查；凡**问题卡归档、门禁增改、跨模块/共享原语收口**，严禁作者同上下文自签 `审查：agent`，必须拉起**无历史上下文的只读独立子代理（`research`）盲审**，且**先盲审（blocker=0）再 `git mv` 归档**。
@@ -40,7 +40,7 @@ description: Use when finishing any non-trivial change before reporting it done,
 
 ## 完成判据
 
-- [ ] **绝对铁律：`vendor/dsh/` 零字节改动**（[policy §P0](../../../docs/policy.md#p0-绝对铁律严禁改动-vendordsh)：仅人类显性指令经 `sync-dsh.mjs` 与上游同步；`git diff --name-only vendor/dsh` 与 `git -C vendor/dsh status --porcelain` 均空，`vendor-pin`/`vendor-clean`/`vendor-charter` 绿）。
+- [ ] **绝对铁律：`vendor/dsh/` 零字节改动**（[policy §P0](../../../docs/policy.md#p0-绝对铁律严禁改动-vendordsh)：仅人类显性指令经 `sync-dsh.ts` 与上游同步；`git diff --name-only vendor/dsh` 与 `git -C vendor/dsh status --porcelain` 均空，`vendor-pin`/`vendor-clean`/`vendor-charter` 绿）。
 - [ ] 已逐条对照授权原文（含范围外多做项），原定验收实质完成、无改写销账，缺口已点名。
 - [ ] 四链证据均点名实跑检查（未跑标「未执行」）；发布声明附 `release --check` READY 行 + SHA。
 - [ ] 已按分级过语义审（5 项自查 + 需盲审项由独立只读子代理盲审且 blocker=0，先审后归档）。

@@ -144,5 +144,6 @@ export interface PlaywrightBrowser {
 }
 
 export interface PlaywrightChromium {
+  executablePath(): string
   launch(options?: { readonly executablePath?: string; readonly headless?: boolean }): Promise<PlaywrightBrowser>
 }

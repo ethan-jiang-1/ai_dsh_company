@@ -921,23 +921,23 @@
       "statements": 100,
       "branches": 99.28
     },
-    "probes/lib/orient.mjs": {
-      "statements": 96.12,
-      "branches": 89
+    "probes/lib/orient.ts": {
+      "statements": 96.74,
+      "branches": 89.68
     },
-    "probes/lib/probe-steps.mjs": {
-      "statements": 94.73,
-      "branches": 92.45
+    "probes/lib/probe-steps.ts": {
+      "statements": 100,
+      "branches": 98.24
     },
-    "probes/lib/probe-window.mjs": {
+    "probes/lib/probe-window.ts": {
       "statements": 0,
       "branches": 0
     },
-    "probes/lib/question-stop.mjs": {
-      "statements": 96.61,
-      "branches": 84.48
+    "probes/lib/question-stop.ts": {
+      "statements": 100,
+      "branches": 93.54
     },
-    "probes/lib/session-drive.mjs": {
+    "probes/lib/session-drive.ts": {
       "statements": 0,
       "branches": 0
     },
@@ -1067,7 +1067,7 @@
     },
     "tools/lib/core/runtime-home.ts": {
       "statements": 92.3,
-      "branches": 90.32
+      "branches": 93.54
     },
     "tools/lib/core/window-contract.ts": {
       "statements": 100,
@@ -1226,16 +1226,16 @@
     },
     {
       "path": "tools/lib/probe/diagnosis.ts",
-      "reason": "诊断工具的纯逻辑，当前只被 probes/analyze/diagnose-probe.mjs 调用，无直接 spec",
+      "reason": "诊断工具的纯逻辑，当前只被 probes/analyze/diagnose-probe.ts 调用，无直接 spec",
       "removeWhen": "下一次改诊断面时补 spec"
     },
     {
-      "path": "probes/lib/probe-window.mjs",
+      "path": "probes/lib/probe-window.ts",
       "reason": "探针窗口 helpers，当前无直接 spec",
       "removeWhen": "下一次动 probe 基础设施时补 spec 或删掉该文件"
     },
     {
-      "path": "probes/lib/session-drive.mjs",
+      "path": "probes/lib/session-drive.ts",
       "reason": "真模型驱动库：只有真 web 实例 + 真模型才跑得动，keyless 单测覆盖不到接线（同 probe-window 的先例）",
       "removeWhen": "出现 fake provider 可在 keyless 面驱动完整 searchSessions 等价链路时"
     }

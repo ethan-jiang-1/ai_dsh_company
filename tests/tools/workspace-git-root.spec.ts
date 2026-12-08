@@ -3,7 +3,7 @@
  * dev 公司盘的 git 作用域（BUG-574 的环境侧修复）：自己的 git root + 盘内忽略内容。
  *
  * 本 spec 用**注入的 git 执行器**钉「建不建仓 / 写不写忽略」的判据（分层守卫禁止 spec 直起子进程）；
- * 真 git 的端到端由收口车道实跑 `node tools/dev/workspace-git-root.mjs --check` 记录。
+ * 真 git 的端到端由收口车道实跑 `pnpm exec tsx tools/dev/workspace-git-root.ts --check` 记录。
  */
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -105,10 +105,10 @@ describe('scopeWorkspaceGitRoot（BUG-574）', () => {
 // 负例留证 2026-12-05：把 `bundle-init.mjs` 的 `{ runGit: gitExec }` 键改回 `exec` ⇒ 本条红。BUG-574
 describe('bootstrap 接线（BUG-574）', () => {
   it('bundle:init 与 CLI 按 runGit 注入执行器（键名漂移会让 bootstrap 直接抛错）', () => {
-    const init = readFileSync(join(repositoryRoot, 'tools', 'dev', 'bundle-init.mjs'), 'utf8')
+    const init = readFileSync(join(repositoryRoot, 'tools', 'dev', 'bundle-init.ts'), 'utf8')
     expect(init).toContain('{ runGit: gitExec }')
     expect(init).not.toMatch(/\{\s*exec:/)
-    const cli = readFileSync(join(repositoryRoot, 'tools', 'dev', 'workspace-git-root.mjs'), 'utf8')
+    const cli = readFileSync(join(repositoryRoot, 'tools', 'dev', 'workspace-git-root.ts'), 'utf8')
     expect(cli).toContain('{ runGit }')
     expect(cli).toContain('const runGit =')
   })

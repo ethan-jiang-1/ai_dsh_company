@@ -222,12 +222,12 @@ test('Eval Wave 3 CLI：feedback-trace-export / behavior-eval --preflight-only /
     writeFileSync(join(sessDir, 'session.v4.jsonl'), `${lines.map(x => JSON.stringify(x)).join('\n')}\n`, 'utf8')
 
     // 1. feedback-trace-export dry-run + --write
-    const dryRes = runScript('tools/repo/feedback-trace-export.mjs', ['--home', fakeHome, '--out', outDir, '--json'])
+    const dryRes = runScript('tools/repo/feedback-trace-export.ts', ['--home', fakeHome, '--out', outDir, '--json'])
     assert.equal(dryRes.code, 0, dryRes.stdout + dryRes.stderr)
     assert.equal((JSON.parse(dryRes.stdout) as ExportReport).dryRun, true)
     assert.equal((JSON.parse(dryRes.stdout) as ExportReport).writtenCount, 0)
 
-    const writeRes = runScript('tools/repo/feedback-trace-export.mjs', ['--home', fakeHome, '--out', outDir, '--write', '--json'])
+    const writeRes = runScript('tools/repo/feedback-trace-export.ts', ['--home', fakeHome, '--out', outDir, '--write', '--json'])
     assert.equal(writeRes.code, 0, writeRes.stdout + writeRes.stderr)
     assert.equal((JSON.parse(writeRes.stdout) as ExportReport).writtenCount, 1)
 

@@ -36,14 +36,14 @@ description: Use when adding or changing a gate in checks/gates/ (one gate per m
 
 ## 完成判据
 
-- [ ] **绝对铁律：`vendor/dsh/` 零字节改动**（[policy §P0](../../../docs/policy.md#p0-绝对铁律严禁改动-vendordsh)：门禁修改与反证红绿测试均不得改动或绕过 `vendor/dsh/`，调整仅限人类显性指令经 `sync-dsh.mjs` 与上游同步）。
+- [ ] **绝对铁律：`vendor/dsh/` 零字节改动**（[policy §P0](../../../docs/policy.md#p0-绝对铁律严禁改动-vendordsh)：门禁修改与反证红绿测试均不得改动或绕过 `vendor/dsh/`，调整仅限人类显性指令经 `sync-dsh.ts` 与上游同步）。
 - [ ] 见过这道门禁**真的红**，且红来自破坏真东西。
 - [ ] 失败信息点名具体文件/行号，实施者不看对话能复现。
 - [ ] 若分档：**两个方向都跑过**（该红的红 + 该豁免的绿）。
 - [ ] 若依赖文档形状：锚在表头/结构标记上，不是弱计数条件。
 - [ ] 被检查文件缺失时报「缺失」而非抛异常中断整个 run。
 - [ ] 总量封顶已守住（并入既有 owner 门禁或同 diff 合并旧门禁），且未手写裸 Markdown/YAML/路径解析正则。
-- [ ] 核心/高风险门禁的新增拒绝分支与静默跳过分支（如 shallow-clone）已补 `tests/checks/` conformance 及 `gate-mutation.test.mjs` 定向变异必漏断言（`pnpm test:checks` 绿）。
+- [ ] 核心/高风险门禁的新增拒绝分支与静默跳过分支（如 shallow-clone）已补 `tests/checks/` conformance 及 `gate-mutation.test.ts` 定向变异必漏断言（`pnpm test:checks` 绿）。
 - [ ] 「负例留证 <日期>：<怎么破的> → 红」写进门禁块注释头。
 - [ ] 同 diff Note 记录了红的原话；`pnpm verify` 全绿。
 

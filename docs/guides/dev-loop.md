@@ -86,5 +86,5 @@
 - **push 落点与 pre-push 门禁**：`origin` 走 `ssh.github.com:443`，`git push origin master` 直接用；命令链须 `set -o pipefail`。
 - **pre-push 强制校验**（`source tools/dev/env.sh` 接线 `.githooks`，口径与 [testing.md §5](../testing.md) 一致）：免浏览器/免 `DSH_HOME` 安全网——无条件 `verify` + 按改动面精准分派增量检查与单次去重 `vitest`（规则 = `tools/lib/core/asset-lanes.ts`）。
   真入口面（`client-load`/`preset`/`replay`）由收口 `pnpm smoke:surface` 与发版 `pnpm release --verify` 兜底；用 `--no-verify` 绕过须记入收尾 Note。
-- **工作区收敛**：收尾跑 `node tools/repo/converge.mjs`（无参计划 / `--slug` 收敛 + `--charter-backfill`）；证据 = `deliverables-archive/<dir>/journal/`（[依据](../../notes/implemented/process/2026-10-30-converge-evidence-home.md)）。
+- **工作区收敛**：收尾跑 `tsx tools/repo/converge.ts`（无参计划 / `--slug` 收敛 + `--charter-backfill`）；证据 = `deliverables-archive/<dir>/journal/`（[依据](../../notes/implemented/process/2026-10-30-converge-evidence-home.md)）。
 - **防复发与二次复发收敛法则**：同一模块或同一不变量 14 天内第 2 次逃逸时，禁交第 3 个局部补丁，必须收敛单一架构缝或升级六维矩阵/适应度函数（北极星复盘 = `tsx checks/audit/escape-rate-audit.ts --window-days 14`）；防绿转黄红纪律 = [防漂移 Note](../../notes/implemented/process/2026-12-03-twelve-dim-drift-prevention.md)。

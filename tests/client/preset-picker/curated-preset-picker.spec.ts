@@ -10,7 +10,7 @@
  *
  * 不证明什么：
  * - 真 `dsh-web-app` + `@deepseek-ai/dsh-client-ui-agent-preset` 全包组合由 `tests/client/company-client-lifecycle-and-surface.spec.ts` 证明；
- * - 真 Chromium 几何/对比度与点击实况由 `probes/browser-visual/cdp-probe.mjs` 与 `ui-scene.entry.mjs` 证明。
+ * - 真 Chromium 几何/对比度与点击实况由 `probes/browser-visual/cdp-probe.ts` 与 `ui-scene.entry.ts` 证明。
  */
 import { act, createElement } from 'react'
 import { describe, expect, it, vi } from 'vitest'

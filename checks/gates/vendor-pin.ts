@@ -16,7 +16,7 @@ import type { GateContext } from './lib/worktree-files.ts'
 // （expectedTag / expectedSha 的唯一事实家 = tools/lib/core/pin.ts；此处不再重复声明。）
 const CHARTER_POLICY = 'docs/policy.md'
 const CHARTER_HOOK = '.githooks/pre-commit'
-const CHARTER_SYNC = 'tools/repo/sync-dsh.mjs'
+const CHARTER_SYNC = 'tools/repo/sync-dsh.ts'
 const CHARTER_ENTRIES = [
   'AGENTS.md',
   'packages/company-pack/AGENTS.md',
@@ -45,7 +45,7 @@ function vendorCharterProblems(root: string): string[] {
     problems.push(`${CHARTER_POLICY} 缺失`)
   } else {
     const policyText = readFileSync(policyPath, 'utf8')
-    for (const marker of ['## P0 绝对铁律', 'vendor/dsh', '人类', 'sync-dsh.mjs']) {
+    for (const marker of ['## P0 绝对铁律', 'vendor/dsh', '人类', 'sync-dsh.ts']) {
       if (!policyText.includes(marker)) problems.push(`${CHARTER_POLICY} 缺 P0 宪章条款「${marker}」`)
     }
   }

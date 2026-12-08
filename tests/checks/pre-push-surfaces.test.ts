@@ -180,7 +180,7 @@ test('--exec-plan --dry-run：docs-only 走快速路径，代码/探针改动按
   assert.match(client.stdout, /vitest = related/, client.stdout)
   assert.match(client.stdout, /incrementalCoverage = packages\/company-pack\/src\/client\/wiring\/error-ring\.ts/, client.stdout)
 
-  const probe = runPlan('probes/analyze/orient-probe.mjs')
+  const probe = runPlan('probes/analyze/orient-probe.ts')
   assert.equal(probe.status, 0, probe.stdout + probe.stderr)
   assert.match(probe.stdout, /entry-import-graph\.spec\.ts/, probe.stdout)
   assert.match(probe.stdout, /vitest = targeted/, probe.stdout)

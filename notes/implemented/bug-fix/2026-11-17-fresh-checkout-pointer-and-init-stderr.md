@@ -2,7 +2,7 @@
 
 Status: implemented
 
-> Owns: `tools/dev/company.mjs`
+> Owns: `tools/dev/company.ts`
 > Pin: 无 — stderr 回放只在 init 真失败时才可观察，本地没有能复现该失败的 fixture；`dev-entry-guards` 守的是 spawn 失败路径（BUG-283），不是 init 失败
 > Supersedes: 无
 
@@ -14,7 +14,7 @@ Status: implemented
    gitignored 构建输出、fresh checkout 上不存在。** 依据：`lib/**` 是产物，rebuild/rename 都会动它——
    「怎么重建」的导航指针语义就该指入口；bare-path 门禁在新鲜 checkout 上判「活指针腐化」是正确行为
    （CI run 44004329410 三 FAIL 实证，本地绿只因暖树 lib 在场）。
-2. **[tools/dev/company.mjs](../../../tools/dev/company.mjs) 的 web 模板 profile 初始化从 `stdio:'ignore'`
+2. **[tools/dev/company.ts](../../../tools/dev/company.ts) 的 web 模板 profile 初始化从 `stdio:'ignore'`
    改为捕获 stderr 并在失败时回放后退出非零。** 依据：clean clone 首跑 `pnpm company --no-open` 曾
    exit 1 于初始化步而 stderr 全吞（2026-11-17 10:34 现场，重试即绿、根因未复现）——失败必须点名；
    成功路径依旧安静。归可诊断性缺口（失败指向具体步骤 + 现场），非产品行为改动。
@@ -32,11 +32,11 @@ Status: implemented
 | 层 | 失败类 | 负控（见过红） |
 |---|---|---|
 | 指针 · 新鲜 checkout | install/CI（活指针腐化） | CI run <sha> bare-path 三 FAIL 点名 bug-fix.md:31·120·193 的 client 产物指针（lib/client.js，双树均无——红态引用不带反引号，防本门禁自伤）；修复后本地 verify 全绿（CI 绿收据 → receipts） |
-| init 可诊断性 | 静默失败（typed 输出缺失） | 负控：`DSH_HOME` 指向只读目录跑 `node tools/dev/company.mjs --no-open` → init 必败且 stderr 回放可见（本 Note 同轮实跑）；此前同场景 `stdio:'ignore'` 只剩一行「步骤失败」 |
+| init 可诊断性 | 静默失败（typed 输出缺失） | 负控：`DSH_HOME` 指向只读目录跑 `node tools/dev/company.ts --no-open` → init 必败且 stderr 回放可见（本 Note 同轮实跑）；此前同场景 `stdio:'ignore'` 只剩一行「步骤失败」 |
 | clone 首跑恢复 | — | clone 树 `/tmp/dsh-company-cleanclone`：重跑 init 成功建 profile（PROFILE_CREATED）；后续 `release --verify` 全链收口（同轮实跑） |
 
 ## 未覆盖轴
 
-- [environment-gap] clone 首跑 init exit 1 的原始根因未复现（单次现场，重试即绿；EPERM 复现路径为错 home 撞沙箱非同因）→ 证据通道 = [tools/dev/company.mjs](../../../tools/dev/company.mjs) 的 stderr 回放（下次再咬会自带现场）
+- [environment-gap] clone 首跑 init exit 1 的原始根因未复现（单次现场，重试即绿；EPERM 复现路径为错 home 撞沙箱非同因）→ 证据通道 = [tools/dev/company.ts](../../../tools/dev/company.ts) 的 stderr 回放（下次再咬会自带现场）
 - [covered] `tsdown.config.ts` 是 pack 两面的构建入口 → 锚 = [packages/company-pack/tsdown.config.ts](../../../packages/company-pack/tsdown.config.ts)
 - [policy] 本轮独立机械修复走 commit 载体（bug-fix.md §7 无卡快修判据；两处均不触材料面）→ 锚 = [_backlog/AGENTS.md](../../../_backlog/AGENTS.md)

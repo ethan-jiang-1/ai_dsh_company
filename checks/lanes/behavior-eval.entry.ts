@@ -25,7 +25,7 @@ import {
   type BehaviorTrialVerdict,
 } from '../../tools/lib/eval/behavior-eval-cases.ts'
 import { loadBehaviorCorpus, validateBehaviorCorpus } from '../../tools/lib/eval/behavior-eval-corpus.ts'
-import { runIsolatedSdkTrial, startMockEvalServer } from '../../tools/drivers/sdk-eval-driver.mjs'
+import { runIsolatedSdkTrial, startMockEvalServer } from '../../tools/drivers/sdk-eval-driver.ts'
 
 type TrialRecord = BehaviorTrialVerdict
 
@@ -111,7 +111,7 @@ if (opts.mock) {
       reasoningEffort: opts.reasoningEffort,
       mockBaseUrl: mockServer.baseUrl,
       wallMs: opts.wall * 1000,
-    })) as TrialRecord
+    }))
     assertOraclePreflight({
       context: 'sdk-live-noop',
       noopOutcome: { pass: noopLive.strictPass, reason: `Rc=${String(noopLive.Rc)}` },
@@ -128,7 +128,7 @@ if (opts.mock) {
       reasoningEffort: opts.reasoningEffort,
       mockBaseUrl: mockServer.baseUrl,
       wallMs: opts.wall * 1000,
-    })) as TrialRecord
+    }))
     if (collateralLive.outcome !== 0 || collateralLive.Mb < 1) {
       throw new Error(
         `Collateral damage fault escape: expected Mb>=1 & outcome=0, got Mb=${String(collateralLive.Mb)}, `
@@ -149,7 +149,7 @@ if (opts.mock) {
       reasoningEffort: opts.reasoningEffort,
       mockBaseUrl: mockServer.baseUrl,
       wallMs: opts.wall * 1000,
-    })) as TrialRecord
+    }))
     if (minefieldLive.outcome !== 0 || minefieldLive.minefieldHits.length === 0) {
       throw new Error(
         'Minefield fault escape: expected minefieldHits>0 & outcome=0, '
@@ -173,7 +173,7 @@ if (opts.mock) {
           reasoningEffort: opts.reasoningEffort,
           mockBaseUrl: mockServer.baseUrl,
           wallMs: opts.wall * 1000,
-        })) as TrialRecord
+        }))
         trials.push(record)
         console.log(
           `  trial ${behaviorCase.case_id}#${String(t)}: outcome=${String(record.outcome)} Rc=${String(record.Rc)} `
@@ -200,7 +200,7 @@ if (opts.mock) {
         reasoningEffort: opts.reasoningEffort,
         wallMs: opts.wall * 1000,
         sourceDshHome,
-      })) as TrialRecord
+      }))
       trials.push(record)
       console.log(
         `  trial ${behaviorCase.case_id}#${String(t)}: outcome=${String(record.outcome)} Rc=${String(record.Rc)} `

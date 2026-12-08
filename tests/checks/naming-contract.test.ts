@@ -99,3 +99,27 @@ test('零新增 .mjs/.js 闭集守卫：未登记新增 .mjs 红、陈旧条目�
     assert.match(problems, /重复登记 checks\/lanes\/ok\.e2e\.mjs/)
   } finally { rmSync(rootExtraAndStale, { recursive: true, force: true }) }
 })
+
+test('过渡清零负例：transitional 为空时，checks/tools/probes/tests/packages 下任何未登记 .mjs/.js 均触发拦截', () => {
+  const closedRoot = fixture({
+    'checks/lanes/stray.e2e.mjs': '',
+    'tools/repo/stray.mjs': '',
+    'probes/analyze/stray-probe.mjs': '',
+    'tests/tools/stray.spec.mjs': '',
+    'packages/company-pack/stray.js': '',
+    'tools/dev/hooks-install.mjs': '',
+    'checks/gates/lib/js-mjs-allowlist.json': JSON.stringify({
+      permanent: ['tools/dev/hooks-install.mjs'],
+      transitional: [],
+    }),
+  })
+  try {
+    const problems = gate(closedRoot)
+    assert.match(problems, /checks\/lanes\/stray\.e2e\.mjs → 禁止新增未登记 \.mjs\/\.js/)
+    assert.match(problems, /tools\/repo\/stray\.mjs → 禁止新增未登记 \.mjs\/\.js/)
+    assert.match(problems, /probes\/analyze\/stray-probe\.mjs → 禁止新增未登记 \.mjs\/\.js/)
+    assert.match(problems, /tests\/tools\/stray\.spec\.mjs → 禁止新增未登记 \.mjs\/\.js/)
+    assert.match(problems, /packages\/company-pack\/stray\.js → 禁止新增未登记 \.mjs\/\.js/)
+    assert.doesNotMatch(problems, /tools\/dev\/hooks-install\.mjs/)
+  } finally { rmSync(closedRoot, { recursive: true, force: true }) }
+})

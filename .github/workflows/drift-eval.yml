@@ -83,7 +83,7 @@ jobs:
           NODE_OPTIONS: --max-old-space-size=6144
         run: |
           pnpm run setup
-          node tools/dev/setup.mjs --check
+          pnpm exec tsx tools/dev/setup.ts --check
 
       # Keyed drift steps: secret is scoped exclusively to these steps (and preflight)
       # and pinned to the official external API endpoint. `behavior-eval.entry.ts` runs live

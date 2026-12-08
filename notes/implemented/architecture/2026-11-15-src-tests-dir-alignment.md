@@ -45,7 +45,7 @@ Status: implemented
 | 全量 keyless | `pnpm test` | 全量通过 |
 | 类型面 | `pnpm typecheck` | 四面 tsc 全绿（127 处 import 全解析） |
 | 结构门禁 | `pnpm verify` | 全绿（2 门无对象） |
-| 生成物 | `node tools/repo/test-census.mjs --write` + `node tools/repo/bug-coverage.mjs --write` | census 多条 |
+| 生成物 | `node tools/repo/test-census.ts --write` + `node tools/repo/bug-coverage.ts --write` | census 多条 |
 | lint | `pnpm lint` | 干净（盲审后补跑抓到 `mirror.spec.ts` 一个未用 helper，已删） |
 | 门禁自测 | `pnpm test:checks` | 全绿 / 零失败 |
 | 快车道 | `pnpm smoke:fast` | 全绿（5.86s） |

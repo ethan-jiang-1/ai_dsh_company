@@ -36,6 +36,7 @@ export interface SpawnedChildLike {
   stderr: SpawnedStreamLike
   on: (event: 'exit', listener: (code: number | null) => void) => void
   once: (event: 'error', listener: (error: Error) => void) => void
+  kill?: (signal?: NodeJS.Signals | number) => unknown
 }
 
 export type SpawnProcessFn = (

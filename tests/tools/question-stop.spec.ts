@@ -5,10 +5,10 @@
  * 补了 timed 默认后又被模型的单次 `timeout: -1` 打回无界（BUG-022）。判定必须只看**会话日志可观测面**
  * （`tool/call name=ask_user_question` 与配对的 `tool/result`），不依赖 UI 或投影私有面——
  * 驱动手里只有日志，判据也得只用日志。
- * 红证（先红后绿）：本 spec 在 `probes/lib/question-stop.mjs` 存在前 import 即红。
+ * 红证（先红后绿）：本 spec 在 `probes/lib/question-stop.ts` 存在前 import 即红。
  */
 import { describe, expect, it } from 'vitest'
-import { questionStopOf } from '../../probes/lib/question-stop.mjs'
+import { questionStopOf } from '../../probes/lib/question-stop.ts'
 
 const T0 = 1_700_000_000_000
 /** 一条 tool/call（`arguments` 是 JSON 字符串——实测形状）。 */
@@ -113,5 +113,16 @@ describe('questionStopOf：停在问询上吗？这个停点驱动能不能自�
   it('非问询工具的未配对调用不算停点（别的工具挂住是别的问题）', () => {
     const other = { type: 'tool/call', seq: 1, time: T0, data: { callId: 'x', name: 'bash', arguments: '{}' } }
     expect(questionStopOf([other], { now: T0 + 600_000 })).toBeNull()
+  })
+
+  it('非数组输入、非字符串或数组形 arguments、旧 data.callId 结果与缺失时间戳排序按边界收口', () => {
+    expect(questionStopOf(null, { now: T0 })).toBeNull()
+    const nonStrArgs = { type: 'tool/call', seq: 1, time: T0, data: { callId: 'c1', name: 'ask_user_question', arguments: 123 } }
+    expect(questionStopOf([nonStrArgs], { now: T0 })).toMatchObject({ window: 'unknown', action: 'stop' })
+    const arrArgs = { type: 'tool/call', seq: 1, time: T0, data: { callId: 'c1', name: 'ask_user_question', arguments: '[]' } }
+    expect(questionStopOf([arrArgs], { now: T0 })).toMatchObject({ window: 'unknown', action: 'stop' })
+    expect(questionStopOf([call('c1'), { type: 'tool/result', seq: 2, data: { callId: 'c1' } }], { now: T0 + 1000 })).toBeNull()
+    const missingTimeCall = { type: 'tool/call', seq: 2, data: { callId: 'c0', name: 'ask_user_question', arguments: '{}' } }
+    expect(questionStopOf([call('c1', { at: T0 + 5000 }), missingTimeCall], { now: T0 + 6000 })?.callId).toBe('c0')
   })
 })

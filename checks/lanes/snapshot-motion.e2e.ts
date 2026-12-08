@@ -49,10 +49,10 @@ try {
   const compressed = zstdCompressSync(Buffer.from('{"type":"session","version":3,"agentPreset":"ceo"}\n', 'utf8'))
   writeFileSync(join(sessionDir, 'session.v3.jsonl.zstd'), compressed)
 
-  const cli = join(ROOT, 'tools/repo/snapshot-motion.mjs')
+  const cli = join(ROOT, 'tools/repo/snapshot-motion.ts')
   const cliArgs = ['--session', sessionId, '--cwd', cwd, '--out', out]
   const env = { ...process.env, DSH_HOME: home }
-  run(process.execPath, [cli, ...cliArgs], { cwd: ROOT, env })
+  run(process.execPath, ['--import', 'tsx/esm', cli, ...cliArgs], { cwd: ROOT, env })
 
   assert.equal(readFileSync(join(out, 'workspace.actual/nested/file.txt'), 'utf8'), 'live')
   assert.deepEqual(yaml.load(readFileSync(join(out, 'snapshot.yml'), 'utf8')).workspace, {
@@ -60,7 +60,7 @@ try {
     actual: 'workspace.actual/',
   })
 
-  run(process.execPath, [cli, ...cliArgs, '--no-workspace'], { cwd: ROOT, env })
+  run(process.execPath, ['--import', 'tsx/esm', cli, ...cliArgs, '--no-workspace'], { cwd: ROOT, env })
   assert.equal(readFileSync(join(out, 'workspace.expected/nested/file.txt'), 'utf8'), 'independent')
   console.log('snapshot-motion-smoke: PASS (actual captured; independent expected preserved on rerun)')
 } finally {

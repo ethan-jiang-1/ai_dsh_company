@@ -6,7 +6,7 @@
 // 真进程验证，vendor 一改横幅或 pnpm 一改输出就静默漂移；收在这里即可单测（tests/tools/window-contract.spec.ts）。
 //
 // 分层：本文件零 import（tools/lib 是 keyless 纯逻辑缝，禁 child_process/http），
-//   进程与浏览器由 tools/dev/window.mjs 编排。
+//   进程与浏览器由 tools/dev/window.ts 编排。
 
 /** 启动横幅唯一要认的那段：`dsh web: http://127.0.0.1:<port>/?token=<token>`。 */
 const BANNER_RE = /dsh web: (http:\/\/127\.0\.0\.1:(\d+)\/\?token=(\S+))/

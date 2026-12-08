@@ -10,7 +10,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.ts'
 import { requireDevHome } from '../../tools/lib/core/runtime-home.ts'
-import { runIsolatedPresetSession } from '../../tools/drivers/sdk-eval-driver.mjs'
+import { runIsolatedPresetSession } from '../../tools/drivers/sdk-eval-driver.ts'
 import {
   auditVerifierPromptNoPenaltyMultipliers,
   compareVerifierCalibrations,

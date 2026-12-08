@@ -27,7 +27,7 @@ import { requireDevHome } from '../../tools/lib/core/runtime-home.ts'
 import { unknownText } from '../../tools/lib/core/window-contract.ts'
 import { COMPANY_ROLE_IDS } from '../../tools/lib/company/company-roles.ts'
 import { COMPANY_BUNDLE_DIRNAME, resolveCompanyRoots } from '../../tools/lib/company/workspace-roots.ts'
-import { zstdText } from '../../tools/drivers/zstd.mjs'
+import { zstdText } from '../../tools/drivers/zstd.ts'
 import { parseAuditCliArgs } from '../lib/deliverables-audit.ts'
 
 interface CandidateEntry {

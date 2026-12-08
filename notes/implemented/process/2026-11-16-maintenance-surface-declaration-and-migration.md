@@ -35,7 +35,7 @@ Status: implemented
 
 - [covered] 结构门禁 + 生成物：`pnpm verify` 全绿（含 link / bare-path / script-index / script-triggers / doc-budget） → `checks/run-gates.ts`
 - [covered] 资产对齐与棘轮：census 双向对齐、cap 66、失败类零未分类 → `tests/repo/budget/test-census.spec.ts`
-- [covered] 行为面：`pnpm orient` / `pnpm diagnose` / `pnpm notes:audit` 均 exit 0；orient 首跑暴露的 import 深度错已修 → `probes/analyze/orient-probe.mjs`
+- [covered] 行为面：`pnpm orient` / `pnpm diagnose` / `pnpm notes:audit` 均 exit 0；orient 首跑暴露的 import 深度错已修 → `probes/analyze/orient-probe.ts`
 - [covered] 覆盖率：`pnpm coverage:ratchet` PASS（197 文件；asset-lanes 覆盖变好） → `checks/lib/coverage-baseline.json`
 - [policy] `MAX_PROBES` 抬顶属 P2 口径变更：按 handoff §4.2 建议取 A（用户未对 A/B 作答，授权依据见状态行）；B（退役换 cap）未取，理由见「输掉的方案」 → `tests/repo/budget/test-census.spec.ts`
 - [environment-gap] 未跑真模型 / 浏览器 / 真页面：本轮只动维护面文件与文档，不触 preset、host、client 面 → `checks/lanes/preset.entry.ts`
@@ -53,7 +53,7 @@ Status: implemented
 | 判据 | 命令 | 层 / 失败类 / 负控（见过红） | 原话 |
 |---|---|---|---|
 | 搬完只改实现、不补引用 | `pnpm verify` | 结构 / 文档指针 / 红 | `FAIL link: checks/INDEX.generated.md:121 → ../tools/observe/ask-latency.mjs (target)`；`FAIL bare-path: _backlog/research/…/2026-11-16-reorg-company.md:20 → tools/observe 不存在` |
-| orient 头注触发条件位置 | `tsx checks/run-gates.ts` | 结构 / 文档指针 / 红 | 临时去掉 `// 何时跑：` 前缀 → `FAIL script-triggers: … probes/analyze/orient-probe.mjs`；还原 → 绿 |
+| orient 头注触发条件位置 | `tsx checks/run-gates.ts` | 结构 / 文档指针 / 红 | 临时去掉 `// 何时跑：` 前缀 → `FAIL script-triggers: … probes/analyze/orient-probe.ts`；还原 → 绿 |
 | 新合同行预算 | `tsx checks/run-gates.ts` | 结构 / 文档指针 / 红 | 上限临时 23 → `FAIL doc-budget: docs/policy.md 24 行超上限 23`；还原 28 → `PASS doc-budget docs/policy.md (全数)` |
 | 探针棘轮 | `npx vitest run tests/repo/budget/test-census.spec.ts` | 回归 / 注册生命周期 / 红 | `MAX_PROBES` 临时 59 → `AssertionError: 活跃探针总数不得超过 59…: expected 66 to be less than or equal to 59`；还原 66 → 通过 |
 | 结构门禁 | `pnpm verify` | 结构 / 全 12 类 / 红已见 | `verify: 全绿；2 门无对象（replay-fixture-freshness / replay-ui-freshness）` |
@@ -63,5 +63,5 @@ Status: implemented
 | 行为面（读） | `source tools/dev/env.sh && pnpm orient` | 行为 / 会话持久化 / 红→绿 | 首跑 `ERR_MODULE_NOT_FOUND … probes/lib/repository-layout.mjs`（exit 1）；修 import 后 exit 0，输出开发环境/会话/公司盘/待核节 |
 | 行为面（读） | `source tools/dev/env.sh && pnpm diagnose` | 行为 / 会话持久化 / 无 | `EVENTS total=4 turns=0 interrupted=0 … FAILURES none`，exit 0 |
 | 行为面（读） | `source tools/dev/env.sh && pnpm notes:audit` | 行为 / 文档指针 / 无 | 输出候选表，`死路径 0`，exit 0 |
-| 生成物新鲜度 | `node tools/repo/checks-index.mjs --check`；`node tools/repo/test-census.mjs` | 结构 / 文档指针 / 红（搬完未生成时 script-index 红） | 两处 `与目录/盘上一致`（census spec 首条同时守） |
+| 生成物新鲜度 | `node tools/repo/checks-index.ts --check`；`node tools/repo/test-census.ts` | 结构 / 文档指针 / 红（搬完未生成时 script-index 红） | 两处 `与目录/盘上一致`（census spec 首条同时守） |
 | 类型面 | `pnpm typecheck` | 类型 / 工具定义 / 无 | 四面 tsc 全绿（含 tests/repo 注释改动） |

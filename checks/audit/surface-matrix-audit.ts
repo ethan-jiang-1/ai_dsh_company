@@ -16,7 +16,7 @@
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
-import { zstdText } from '../../tools/drivers/zstd.mjs'
+import { zstdText } from '../../tools/drivers/zstd.ts'
 import {
   buildSessionEvidence,
   parseSessionRecords,

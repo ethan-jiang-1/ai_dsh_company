@@ -22,12 +22,12 @@ corepack enable pnpm
 pnpm install
 pnpm bundle:init
 pnpm run setup             # vendor host/client/native/web + pack；首次分钟级（须带 run，避 pnpm 内建 setup）
-node tools/dev/setup.mjs --check
+pnpm exec tsx tools/dev/setup.ts --check
 pnpm verify && pnpm test
 pnpm typecheck
 ```
 
-- `pnpm run setup` 无参数（须带 `run` 避 pnpm 内建 `setup` 遮蔽）；`--check/--types` 用 `node tools/dev/setup.mjs ...`。仅跑 `pnpm verify` 需先 `pnpm -C vendor/dsh install --frozen-lockfile --ignore-scripts`。
+- `pnpm run setup` 无参数；`--check/--types` 用 `tsx tools/dev/setup.ts ...`。仅跑 `pnpm verify` 需先 `pnpm -C vendor/dsh install --frozen-lockfile --ignore-scripts`。
 - `lib/`、`_dist/*.tgz`、`runtime/` 都是 gitignored：clean clone 没有它们，`npm pack` 会被
   `prepack-check` 拒绝空包。
 - 链接/裸路径门禁是 **repo-closed**（[Note](../../notes/implemented/process/2026-11-25-handoff-repo-closed-gates.md)）：只认仓内可追踪目标，不依赖本机相邻目录（外部研究写代码跨度或 URL）。

@@ -70,7 +70,7 @@ Status: implemented
 | naming-contract 负例① | checks/lanes/foo-oracle.ts（负例假路径） 临时落盘 + verify | `FAIL naming-contract: checks/lanes/foo-oracle.ts → 期望 -smoke.mjs（资产）或 -lane.mjs（runner）`；删除 → 绿 |
 | 负例② | probes/bar-e2e.mjs（负例假路径） | `FAIL naming-contract: probes/bar-e2e.mjs → 期望 -probe.mjs（fixture 入口只允许 <域>/<fixture>/index.mjs）`；删除 → 绿 |
 | 负例③ | checks/lanes/golden-thing-smoke.ts（负例假路径） | `FAIL naming-contract: … 文件名含禁用词 golden（改用准确的词，如 expected）`；删除 → 绿 |
-| 注册表/census | `node tools/repo/test-census.mjs --write` | 冒烟 31 / 探针 67（工具移出、审计移出、fixture 摘出） |
+| 注册表/census | `node tools/repo/test-census.ts --write` | 冒烟 31 / 探针 67（工具移出、审计移出、fixture 摘出） |
 | 执行下限 | `tsx checks/audit/coverage-ratchet.ts --update` | 191 文件、5 豁免；新路径进入基线，PASS |
 | 全链 | test / typecheck / lint / dup / verify | 通过；0；0；0 clones；全绿 |
 

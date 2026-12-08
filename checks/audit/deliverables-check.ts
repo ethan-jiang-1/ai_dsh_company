@@ -6,7 +6,7 @@
 // 与 `tests/tools/deliverables.spec.ts` 的分工（guides/dev-loop §9.1 分层纪律）：
 //   - 回归层（vitest）守判据本身，只读**明文**归档日志，秒级、无 key；
 //   - 本脚本跑**运行场**——`company-workspace/` + `$DSH_HOME/sessions/`，那里的日志是
-//     多帧 zstd，由 `tools/drivers/zstd.mjs` 的 Node 24 原生多帧解码器读取（零外部CLI依赖）。
+//     多帧 zstd，由 `tools/drivers/zstd.ts` 的 Node 24 原生多帧解码器读取（零外部CLI依赖）。
 //   判据逻辑一份，两处复用：形状与身份 = `tools/lib/company/deliverables.ts`，
 //   声明对账 = `checks/lib/deliverables-audit.ts`（2026-10-16 第三轮结构收敛按域拆出）。
 //
@@ -30,7 +30,7 @@ import { join, resolve } from 'node:path'
 import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.ts'
 import { pickSessionLog } from '../../tools/lib/session/session-log-generation.ts'
 import { sessionStoreKey } from '../../tools/lib/session/session-store-key.ts'
-import { zstdText } from '../../tools/drivers/zstd.mjs'
+import { zstdText } from '../../tools/drivers/zstd.ts'
 import { requireDevHome } from '../../tools/lib/core/runtime-home.ts'
 import {
   WARNING,

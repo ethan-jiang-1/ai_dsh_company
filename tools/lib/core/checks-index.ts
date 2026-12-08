@@ -158,7 +158,7 @@ export function renderScriptInventory(
   const out = [
     '# 公开入口库存（生成物，勿手改）',
     '',
-    '> 生成：`node tools/repo/checks-index.mjs --write`；门禁 `script-index` 校验新鲜度。',
+    '> 生成：`pnpm exec tsx tools/repo/checks-index.ts --write`；门禁 `script-index` 校验新鲜度。',
     '> 触发条件/成本/状态唯一源 = 各脚本头注；本文件只回答“有哪些公开入口、在哪”。',
     '',
     `## 冒烟 / 真实入口（checks/lanes/，${String(laneFiles.length)}${summaryOf(laneFiles, laneKind, labels)}）`,

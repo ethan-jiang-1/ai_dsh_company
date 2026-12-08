@@ -86,9 +86,9 @@ export default defineConfig({
       provider: 'v8',
       include: [
         'packages/company-pack/src/**/*.{ts,tsx}',
-        'tools/lib/**/*.{ts,mjs}',
-        'checks/lib/*.{ts,mjs}',
-        'probes/lib/*.{ts,mjs}',
+        'tools/lib/**/*.ts',
+        'checks/lib/*.ts',
+        'probes/lib/*.ts',
       ],
       reporter: ['text'],
       thresholds: {

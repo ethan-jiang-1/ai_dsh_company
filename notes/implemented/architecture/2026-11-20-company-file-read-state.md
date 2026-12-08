@@ -35,7 +35,7 @@ Startup settings/options、bundle manifest、catalog state、presented ledger �
 | `pnpm typecheck` — 最终通过（含单次故障观察器修正） | type/import | 首次fixture path tuple的两个 `string | undefined`及临时unused import已修复 |
 | `pnpm lint && pnpm dup` — 最终0 warnings/errors（多条），0 clones（多条） | source conventions | 临时unused import被lint抓红；删除后全绿 |
 | `pnpm verify && pnpm notes:audit` — 最终全绿；2个无对象replay freshness门skip；audit死路径/取代缺回链/状态行不符均0 | structural/ownership | 归档中间态曾因未搬路径/已结仍活跃及pack README超1行失败；完成迁移、链接修复、原文合行后全绿 |
-| `pnpm test --reporter=dot` — 最终全量通过，24.74s | keyless regression | 前一次2400通过、1失败为BUG覆盖生成表的两处行号过期；用 `node tools/repo/bug-coverage.mjs --write` 刷新后同命令全绿 |
+| `pnpm test --reporter=dot` — 最终全量通过，24.74s | keyless regression | 前一次2400通过、1失败为BUG覆盖生成表的两处行号过期；用 `node tools/repo/bug-coverage.ts --write` 刷新后同命令全绿 |
 | 当前工作树的 `git diff --check` | worktree integrity | trailing whitespace检查通过；保留既有外部HEAD <sha>，不创建/改写提交 |
 
 ## 独立语义审与后果

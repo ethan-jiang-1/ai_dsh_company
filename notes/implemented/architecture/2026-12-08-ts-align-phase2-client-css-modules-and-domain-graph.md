@@ -33,6 +33,6 @@ Status: implemented
 ## 验证
 
 - **域分层与禁环守卫**：`checks/gates/src-layering.ts`（实测向任意 `src/client/` 业务域加入跨兄弟域 `import` 或两文件互导环即阻断）。
-- **CSS 指纹与打包产物**：`tools/lib/core/client-bundle.ts`（由 `checks/lanes/client-load.entry.ts` 与 `checks/lanes/ui-scene.entry.ts` 消费）及 `tests/tools/client-bundle.spec.ts`（改动任意 `.css` 而未重跑 `node tools/dev/build-client.mjs` 即报 `stale`；`lib/` 无 `.map`）。
+- **CSS 指纹与打包产物**：`tools/lib/core/client-bundle.ts`（由 `checks/lanes/client-load.entry.ts` 与 `checks/lanes/ui-scene.entry.ts` 消费）及 `tests/tools/client-bundle.spec.ts`（改动任意 `.css` 而未重跑 `node tools/dev/build-client.ts` 即报 `stale`；`lib/` 无 `.map`）。
 - **样式生命周期、CSS 不变量与热卸载**：`tests/client/contract/global-style-mount.spec.ts`、`tests/client/ui/style-lifecycle.spec.ts`（直接运行 `packages/company-pack/tsdown.config.ts` 的 3 枚 CSS 内联插件并调用 `vendor/dsh/packages/client/modules/src/client/entry-lifecycle.ts` `removeOwnedStyles('dsh-company-pack')`）、`tests/client/ui/client-css.spec.ts`、`tests/client/company-client-lifecycle-and-surface.spec.ts` 与 `checks/lanes/client-load.entry.ts`（真浏览器验证 `style[data-plugin="dsh-company-pack"]`；移除 `data-plugin` 标或破坏 `removeOwnedStyles` / CSS 规则即红）。
 - **浏览器双主题对比度与真挂载**：`tests/tools/browser-audit.spec.ts` 与隔离态 `checks/lanes/ui-scene.entry.ts`（覆盖 `[hash]_[local]` 下 `[data-tone]` 对比度、`--audit-layout --slash-check` 及 `--seeded` 纵滚与双语开关）。

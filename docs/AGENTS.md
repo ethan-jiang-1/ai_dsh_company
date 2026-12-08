@@ -28,7 +28,7 @@
 
 ## 长度：UTF-8 字节预算与反正文墙
 
-字节上限唯一源 = [`doc-budget.mjs`](../checks/gates/doc-budget.ts)（`DOC_BYTE_BUDGETS` 与 `SKILL_BYTE_CAP`），并禁 `AGENTS.md` 与 `docs/**` 出现单行超 350 字符的非表格/非代码块正文墙（按语义拆段或列表）。
+字节上限唯一源 = [`doc-budget.ts`](../checks/gates/doc-budget.ts)（`DOC_BYTE_BUDGETS` 与 `SKILL_BYTE_CAP`），并禁 `AGENTS.md` 与 `docs/**` 出现单行超 350 字符的非表格/非代码块正文墙（按语义拆段或列表）。
 
 - **棘轮语义**：只降不升；上限长期高于内容 20% 由反向棘轮报红；`docs/`（除 `docs/reference/`）保留 ≥5% headroom。
 - **超限处置次序**：**① 搬**（内容属别层 → 迁走，原处留指针）→ **② 压**（确属本层但可更短）→ **③ 提额**（仅前两步不成立时，在 Note 论证）。

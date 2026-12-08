@@ -2,7 +2,7 @@
 
 > **读法**：发布、打包、装进真实 profile 或升 vendor pin 时读。
 > 本仓交付 **Harness 发行版**（bundle + `company` profile + workspace 状态 + home 策略 + 生命周期）；发布物 = tarball + 安装手册。
-> 操作步骤 = [release-runbook.md](../guides/release-runbook.md)；入口 = `pnpm release`；执行器 = `release-smoke` / `tools/repo/sync-dsh.mjs`；最新升 pin = [0.2.2 Note](../../notes/implemented/process/2026-12-06-dsh-022-pin-graduation-and-release.md)。DSH 合同以 `vendor/dsh` 钉住 tag 为准。
+> 操作步骤 = [release-runbook.md](../guides/release-runbook.md)；入口 = `pnpm release`；执行器 = `release-smoke` / `tools/repo/sync-dsh.ts`；最新升 pin = [0.2.2 Note](../../notes/implemented/process/2026-12-06-dsh-022-pin-graduation-and-release.md)。DSH 合同以 `vendor/dsh` 钉住 tag 为准。
 
 ## 六轴 owner
 
@@ -46,7 +46,7 @@
 
 FAQ 24 §9.2：`dsh.compatibility` 不是 DSH 字段，安装器/启动器不读；它已从 package manifest 移除，
 台账只住 repo、不随包分发。运行时硬门只有 `engines.dsh`。语义 = 每个列名都是真实验证过的 vendor pin
-tag（升 pin 走 sync-dsh，冒烟过了才加列）；`sync-dsh` 检查模式核对 submodule HEAD / `pin.mjs` 常量 /
+tag（升 pin 走 sync-dsh，冒烟过了才加列）；`sync-dsh` 检查模式核对 submodule HEAD / `pin.ts` 常量 /
 `AGENTS.md` 簿记行 / 台账四处一致。
 
 ## vendor 政策（钉住的上游）
@@ -58,7 +58,7 @@ tag（升 pin 走 sync-dsh，冒烟过了才加列）；`sync-dsh` 检查模式�
 | 想要 | 正路 |
 |---|---|
 | 组合/配置差异 | 本 pack 的 bundle `cordis.patch.yml`（`- id:` 替换 / `- insert:` 新增）或 profile patch |
-| 需要上游修 | 改 **DSH upstream** → 升 pin（`tools/repo/sync-dsh.mjs`）；期间记入 `notes/` |
+| 需要上游修 | 改 **DSH upstream** → 升 pin（`tools/repo/sync-dsh.ts`）；期间记入 `notes/` |
 | 上游功能在本形态不可用 | **先证伪“不可用”再自建**（postmortem 0003；`dsh.client.inject` 不排 Cordis 激活，但排浏览器模块 factory arrival——准确语义见 [pack README](../../packages/company-pack/README.md)）。确属不可用才在本 pack 实现等价面 |
 
 - **为什么用 SHA 而不用 tag**：tag 可被移动/别名，SHA 才是钉住的合同。
@@ -90,12 +90,12 @@ roster 与 `session/create`；`--with-browser` 另验 browser 两包后自动启
 落点不安全、相对/`~` 归一、旧布局告警不迁移。它不证明搬家后 DSH 的 `storages/workspace.json`/session
 cwd 会自动迁移。
 
-## 升 pin 程序（`node tools/repo/sync-dsh.mjs`，认证档）
+## 升 pin 程序（`tsx tools/repo/sync-dsh.ts`，认证档）
 
 **触发政策**：升 pin = **用户策动制**——agent 不主动盯上游 tag、不评估、不建议、不记录候选；只有用户
 明确指示升 pin 才进本节程序。渠道只认 RC 与正式版；alpha/beta 及其他预发布 tag 通通不管（改政策须新 Note，见 [pin-upgrade-policy](../../notes/archived/process/2026-10-12-pin-upgrade-policy.md)）。
 
-默认只读核对四处簿记，不做流程语义审计。升级使用 `source tools/dev/env.sh && node tools/repo/sync-dsh.mjs --pin <tag>
+默认只读核对四处簿记，不做流程语义审计。升级使用 `source tools/dev/env.sh && tsx tools/repo/sync-dsh.ts --pin <tag>
 --process-review <repo-relative.json>`；证据文件先经人审提交，两个工作树须干净。
 
 **证据文件** = `notes/archived/process/<YYYY-MM-DD>-pin-review-<目标 tag>.json`（与 Note 同目录的机器证据伴生件；入 `archived/manifest.json` 封存）；人审 JSON 必含 `fromSha`、
@@ -107,7 +107,7 @@ cwd 会自动迁移。
 1. **experimental 行重校**：本 pack 直插的 experimental 行逐字段对照 vendor 同 tag 的官方 optional
    bundle patch；差异须是有意识偏离并写明理由。
 2. **货架过账**：对照外部研究树当轮 `_digested/plugin-inventory`；新增/退役能力按判收四档记入收割台账 Note。
-3. **合成回放与窗口同步**：vendor 换 tag 后先跑 `replay-smoke` 再谈语义结论；跨 minor 升 pin（如升 `0.2.2`）时须同步更新 `packages/company-pack/package.json`、`README.shipped.md`、`README.md` 与 `install-manual.mjs` 的 `engines.dsh` 上界（`pack-engines` 强制覆盖当前 pin）。
+3. **合成回放与窗口同步**：vendor 换 tag 后先跑 `replay-smoke` 再谈语义结论；跨 minor 升 pin（如升 `0.2.2`）时须同步更新 `packages/company-pack/package.json`、`README.shipped.md`、`README.md` 与 `install-manual.ts` 的 `engines.dsh` 上界（`pack-engines` 强制覆盖当前 pin）。
 4. **规则代谢 `Stress-test & Strip`（policy §P2）**：新文本拐杖写清依据与退役条件；换 pin 或换模型时先跑 `behavior-eval` 与 `replay` 压测——能代码化者下沉 `tools.guard()`，失效拐杖直接删除；安全/合规底线禁自动剪枝，不建双文件编译链。
 
 程序：验证旧簿记及 `verify` → fetch tag 并核对证据 SHA → 暂存新簿记/台账 → checkout 候选 →
@@ -138,7 +138,7 @@ reset/clean，不覆盖并发修改。安装限 180 秒、vendor build 与 relea
   **不跑 `release --verify` 全集**（`release --verify` 的 tsx 加载器与 staged 索引契约见 [0.11.6 Note](../../notes/archived/process/2026-11-13-release-0.11.6-refresh.md)）。干净 clone 上重放完整 release 仍是已知缺口，不冒充 READY 的承诺。
 - **升级既有 workspace**：新增的状态默认值（如 `.dsh-company/kb/process-docs.md`）只在缺失时补种，用户改过的版本一个字节不覆盖；旧动议无 `编号体系:` 标记 = `/req check` 只读豁免（`skipped`），不回溯改历史。
 
-## 手动分发（`node tools/release/export-dist.mjs`）
+## 手动分发（`tsx tools/release/export-dist.ts`）
 
 一条命令产出仓库外可装的两件套到 `_dist/`：`dsh-company-pack-<version>.tgz` + 生成式《安装手册》。
 `_dist/` 是导出目的地不是源：tgz 全 gitignore；手册是唯一 tracked 例外，由脚本生成、永不手改；

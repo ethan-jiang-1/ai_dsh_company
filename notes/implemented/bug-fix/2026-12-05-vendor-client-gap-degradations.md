@@ -27,7 +27,7 @@ Status: implemented
 2. **键盘**：`wiring/sidebar-tree-keyboard.ts` 只接管「带 `data-row-key` 的行或 `_searchResultRow`」的 `role=tree` 容器：roving tabindex（整树一个 Tab 位）+ `↑↓/Home/End/←→/Enter`；搜索框（`workspace` 字典的 `search.placeholder`）按 ↓ 进入结果；行获得焦点时显形行内动作（`styles.ts` 的 `:focus-within [class*='_rowActions']`）。JsonTree/子代理谱系树不接管。
 3. **焦点**：`wiring/new-session-focus-return.ts` 从 `sidebar` 字典取「新建会话」无障碍名，点击后仅在「会话 id 未变 + 焦点仍在触发按钮」时经公开 `conversation.input.for(...).focus()` 交还 composer。
 4. **撤销**：`wiring/session-archive-fallback.ts` 订阅 `sessions.list`/`workspaces.list` 公开快照：归档当前会话 ⇒ 选中同工作区下一条（没有候选就保持原状，**不替用户新建会话**）；撤销后主区仍空、或仍停在本兜底自己选中的那条 ⇒ 重新选中；归档前是置顶 ⇒ 重新 `pinSession`。恢复窗口 5 分钟（撤销 toast 的生命期），窗口外清掉记忆。
-5. **归属（环境侧）**：dev 的 `company-workspace/` 收成自己的 git root，并在盘内忽略 `.dsh-company/`；回合快照因此只看空壳，摘要由 recorder 的逐写捕获供给。`tools/dev/workspace-git-root.mjs` 幂等执行（`--check` 可判定），`pnpm bundle:init` 接线；产品安装不走本脚本。
+5. **归属（环境侧）**：dev 的 `company-workspace/` 收成自己的 git root，并在盘内忽略 `.dsh-company/`；回合快照因此只看空壳，摘要由 recorder 的逐写捕获供给。`tools/dev/workspace-git-root.ts` 幂等执行（`--check` 可判定），`pnpm bundle:init` 接线；产品安装不走本脚本。
 
 `BUG-568`（旧盘 meta 归一）是同批的另一条决定，住 [legacy-meta-key-normalization](./2026-12-05-legacy-meta-key-normalization.md)，不进本层。
 
@@ -58,5 +58,5 @@ Status: implemented
 - 键盘：[sidebar-tree-keyboard.spec.ts](../../../tests/client/wiring/sidebar-tree-keyboard.spec.ts)（roving tabindex、方向键/Enter、搜索 ↓ 入口、非公司树不接管、行内动作 CSS 形状；红 = roving 恒 -1）；真浏览器 = 树行 `tabindex` 0/-1、↑↓ 换行、Enter 换会话。
 - 焦点：[new-session-focus-return.spec.ts](../../../tests/client/wiring/new-session-focus-return.spec.ts)（判据矩阵 + 点击还焦；红 = 判据恒 false）；真浏览器 = 空白会话点「新建会话」后 `activeElement` 为 composer、键入落入编辑器。
 - 撤销：[session-archive-fallback.spec.ts](../../../tests/client/wiring/session-archive-fallback.spec.ts)（落点绕回、用户另选不抢、撤销恢复选中+pin、窗口外不恢复；红 = 去掉落点分支）；真浏览器 = 归档当前会话后主区落到同工作区下一条、撤销后重新选中且菜单回到「取消置顶」。
-- 归属：[workspace-git-root.spec.ts](../../../tests/tools/workspace-git-root.spec.ts)（建仓/忽略/幂等/仓外不建；红 = `needsInit` 恒 false）+ 收口车道 `node tools/dev/workspace-git-root.mjs --check`。
+- 归属：[workspace-git-root.spec.ts](../../../tests/tools/workspace-git-root.spec.ts)（建仓/忽略/幂等/仓外不建；红 = `needsInit` 恒 false）+ 收口车道 `node tools/dev/workspace-git-root.ts --check`。
 - 设置弹窗：[settings-narrow-layout.spec.ts](../../../tests/client/ui/settings-narrow-layout.spec.ts) 是 CSS 形状守卫（红 = 删掉 480px 块）；真实几何 = 390px 视口下设置正文列宽 ≥280px。

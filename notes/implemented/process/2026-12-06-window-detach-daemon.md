@@ -2,7 +2,7 @@
 
 Status: implemented
 
-> Owns: `tools/dev/window.mjs#syncDetachedOutput`
+> Owns: `tools/dev/window.ts#syncDetachedOutput`
 > Pin: `tests/checks/dev-instance-and-probe.test.ts`
 > Supersedes: 部分 notes/implemented/process/2026-11-30-window-one-command-start.md
 
@@ -14,7 +14,7 @@ Status: implemented
 
 ## 决定
 
-在 [`tools/dev/window.mjs`](../../../tools/dev/window.mjs) 增加 `--detach` 模式并作为 Agent / SKILL 默认交付路径（不加 `--detach` 时保留无参前台 Ctrl-C 模式给人类终端）：
+在 [`tools/dev/window.ts`](../../../tools/dev/window.ts) 增加 `--detach` 模式并作为 Agent / SKILL 默认交付路径（不加 `--detach` 时保留无参前台 Ctrl-C 模式给人类终端）：
 
 1. **无管道 `detached: true` + `0o600` 文件重定向**：`--detach` 下先以 `0o600` 打开 `<DSH_HOME>/tmp/window/detached.log`，使用 `detached: true` 与 `stdio: ['ignore', logFd, logFd]` 启动子进程并立即在父进程 `closeSync(logFd)`，彻底避免父进程退出后因管道破裂触发 `SIGPIPE`/`EPIPE`。
 2. **UTF-8 流式边界安全读取**：`syncDetachedOutput` 与前台 `forward` 统一使用 `StringDecoder('utf8')` 增量读取启动输出并同步至 `bootOutput` / `stdout`，避免多字节中文停写信号或横幅跨块切分时解码损坏。
@@ -34,4 +34,4 @@ Status: implemented
 ## 验证
 
 - [`tests/checks/dev-instance-and-probe.test.ts`](../../../tests/checks/dev-instance-and-probe.test.ts)（`BUG-575` 回归用例）：隔离 temp home 下以独立子进程验证 `--detach` 后父进程退出、子进程持续写 stdout 无 `EPIPE`/`SIGPIPE`、`0o600` `detached.log`、`diagnose-probe --live --json` 报告 `ALIVE` 与零孤儿、二次 `--detach` 幂等复用及 `--stop` 停止进程并清状态/日志；未实现 `--detach` 时该用例因超期/未拦截参数直接 `exit 1` 报红。
-- `node tools/dev/window.mjs --detach` 配合独立后续 Shell 执行 `pnpm diagnose --live`、`pnpm window --detach` 与 `pnpm window --stop`：实测真 `company-pack` 实例跨越进程边界存活、持锁归属当前实例且可完整停窗。
+- `node tools/dev/window.ts --detach` 配合独立后续 Shell 执行 `pnpm diagnose --live`、`pnpm window --detach` 与 `pnpm window --stop`：实测真 `company-pack` 实例跨越进程边界存活、持锁归属当前实例且可完整停窗。

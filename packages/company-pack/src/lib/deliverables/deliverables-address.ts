@@ -5,7 +5,7 @@
  * - 文件资源地址：把 `kb/deliverables-index.json` 里的 workspace 相对路径变成右栏可打开的
  *   `dsh-resource://file/session/<sessionId>/<path>` 地址（与 `ui-deliverables` 同一套地址语法，
  *   不引入新依赖）。
- * - 目录类型只从数据面消费；生成器 = `tools/repo/deliverables-index.mjs`（不随包分发）。
+ * - 目录类型只从数据面消费；生成器 = `tools/repo/deliverables-index.ts`（不随包分发）。
  */
 
 /**

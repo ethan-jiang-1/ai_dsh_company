@@ -1,6 +1,6 @@
 # 测试资产盘子（生成物，勿手改）
 
-> 生成 = `node tools/repo/test-census.mjs --write`；一致性门 = `tests/repo/budget/test-census.spec.ts`（不一致即红）。
+> 生成 = `pnpm exec tsx tools/repo/test-census.ts --write`；一致性门 = `tests/repo/budget/test-census.spec.ts`（不一致即红）。
 > 数据源 = `tools/lib/core/asset-lanes.ts`（登记 + lane）+ 盘上目录计数；失败类词表 = `tests/failure-classes.md`。
 
 ## 汇总

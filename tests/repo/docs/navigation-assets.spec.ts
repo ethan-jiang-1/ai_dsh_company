@@ -89,7 +89,7 @@ describe('snapshots 场景元数据政策', () => {
 })
 
 describe('clean-clone 首跑序列单家锚点（防 handoff/bootstrap 漂移）', () => {
-  // 散文家 = bootstrap（AGENTS「fresh clone 顺序唯一家」）；行为家 = tools/dev/setup.mjs（内部含
+  // 散文家 = bootstrap（AGENTS「fresh clone 顺序唯一家」）；行为家 = tools/dev/setup.ts（内部含
   // vendor 自身 lock install + typert pass）。本常量只做**漂移守卫锚点**（同 navigation-assets 钉骨架
   // 教义：复述清单必漂，故只钉命令在场+顺序，不抄全文）。handoff §1 是入口自足复述，必须与 bootstrap
   // 共享 init 前缀同序；改序/删步/两家分叉 → 红。2026-11-16 立（接手评估 Top3：序列三家无同步守卫）。
@@ -97,7 +97,7 @@ describe('clean-clone 首跑序列单家锚点（防 handoff/bootstrap 漂移）
   // 前文早提同命令会致假红（保守方向，安全）；邻位窗口提及理论上可掩盖 §1 删步——现盘无此形，
   // 若将来 handoff 前文引入同命令再收窄到块提取（仿本文件「AGENTS 命令表」的块抽取）。
   const INIT = ['git submodule update --init', 'corepack enable pnpm', 'pnpm install', 'pnpm bundle:init', 'pnpm run setup']
-  const ACCEPTANCE = ['node tools/dev/setup.mjs --check', 'pnpm verify', 'pnpm test', 'pnpm typecheck']
+  const ACCEPTANCE = ['pnpm exec tsx tools/dev/setup.ts --check', 'pnpm verify', 'pnpm test', 'pnpm typecheck']
   const ordered = (text: string, cmds: string[]) => {
     let last = -1
     for (const cmd of cmds) {

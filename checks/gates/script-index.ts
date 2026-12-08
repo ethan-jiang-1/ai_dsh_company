@@ -3,7 +3,7 @@
 // 为什么：2026-10-20 审计发现 checks/README 手维护漏 5 个公开入口；先做「入口 → README 链接」覆盖。
 // 2026-11-03（A- D1）：覆盖门禁反过来强制 README 手工枚举（违反 D28「枚举的家 = 实现自己」）。
 // 现在改成「扫描目录 → 渲染生成物 → 校验新鲜度」：README 只链接 checks/INDEX.generated.md，
-// 目录一变生成物就红，提示跑 `node tools/repo/checks-index.mjs --write`。
+// 目录一变生成物就红，提示跑 `pnpm exec tsx tools/repo/checks-index.ts --write`。
 // 2026-11-27（16 文件标准骨架）：受 policy §P2 门禁封顶约束，将 `docs/reference/package-catalog.generated.md`
 // 新鲜度校验并入本「生成索引新鲜度」门禁（不新增独立 gate 文件）。
 // 负例留证 2026-11-03：临时建 checks/lanes/zz-index-probe.mjs → 生成物未更新 ⇒
@@ -27,7 +27,7 @@ export function run({ root, ok, fail }: GateContext): void {
   }
   const generatedPath = join(root, 'checks', 'INDEX.generated.md')
   if (!existsSync(generatedPath)) {
-    fail('script-index', 'checks/INDEX.generated.md 不在盘上——先跑 node tools/repo/checks-index.mjs --write')
+    fail('script-index', 'checks/INDEX.generated.md 不在盘上——先跑 pnpm exec tsx tools/repo/checks-index.ts --write')
     return
   }
   const gateCount = readdirSync(join(root, 'checks', 'gates'), { withFileTypes: true })
@@ -43,7 +43,7 @@ export function run({ root, ok, fail }: GateContext): void {
     fail(
       'script-index',
       `checks/INDEX.generated.md 与目录不一致（${String(scripts.length)} 个公开入口 / ${String(gateCount)} 门）`
-      + '——运行 node tools/repo/checks-index.mjs --write（生成物勿手改）',
+      + '——运行 pnpm exec tsx tools/repo/checks-index.ts --write（生成物勿手改）',
     )
     return
   }

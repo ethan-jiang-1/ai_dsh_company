@@ -1,5 +1,5 @@
 /**
- * shipped package 形状的纯逻辑（唯一家；CLI/解包 = tools/release/shipped-shape.mjs）。
+ * shipped package 形状的纯逻辑（唯一家；CLI/解包 = tools/release/shipped-shape.ts）。
  *
  * 为什么：`packages/company-pack` 的运行时面是**构造出来的**，不是仓库树的子集。
  * `files` / manifest / README / 注释 / client 声明各自手写，于是 dev 字节（类型树、source map）、
@@ -172,7 +172,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-/** content 相对路径的安全判据 / JSON 跨引用 / 清单判据的唯一家 = ./content-contract.mjs 之上（见该文件）。 */
+/** content 相对路径的安全判据 / JSON 跨引用 / 清单判据的唯一家 = ./content-contract.ts 之上（见该文件）。 */
 
 /** tarball 条目里的 content 相对文件列表（不含清单本体）。 */
 function contentFilesOf(entries: readonly string[]): string[] {

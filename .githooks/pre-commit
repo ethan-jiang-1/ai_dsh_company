@@ -2,9 +2,9 @@
 # pre-commit：绝对铁律硬拦截——严禁改动 vendor/dsh/ 一字节（提交前即时阻断）。
 # 为什么：vendor/dsh 是钉 SHA 只读上游子模块；仅靠 pre-push / verify 拦截太晚，
 #   把闸门前移到 pre-commit，让任何 agent/人连本地提交都无法把 vendor/dsh 改动带入历史。
-# 调整前提：只能由人类显性指令触发，且唯一合法手段是经 `tools/repo/sync-dsh.mjs` 与上游 RC/正式版 tag 同步。
+# 调整前提：只能由人类显性指令触发，且唯一合法手段是经 `tools/repo/sync-dsh.ts` 与上游 RC/正式版 tag 同步。
 # 允许面：只读 + vendor 内被 .gitignore 覆盖的构建产物（lib/、dist/、node_modules/）。
-# 唯一合法升 pin 逃生阀：仅限官方 `tools/repo/sync-dsh.mjs` 升 pin 流程显式传 `DSH_ALLOW_VENDOR_PIN_BUMP=1`，
+# 唯一合法升 pin 逃生阀：仅限官方 `tools/repo/sync-dsh.ts` 升 pin 流程显式传 `DSH_ALLOW_VENDOR_PIN_BUMP=1`，
 #   且必须同时满足 index 内 `tools/lib/core/pin.ts`、`AGENTS.md`、`tools/lib/core/compat-tags.json` 与暂存 gitlink SHA 对齐。
 set -eu
 
@@ -17,11 +17,11 @@ if [ -n "$staged_vendor" ]; then
   if [ "${DSH_ALLOW_VENDOR_PIN_BUMP:-0}" != "1" ]; then
     echo "BLOCK pre-commit: 禁止提交 vendor/dsh 改动（P0 绝对铁律：vendor/dsh 零字节只读）。" >&2
     echo "  暂存命中：$staged_vendor" >&2
-    echo "  正路：本包扩展 / 登记反哺；仅人类显性指令下可经 tools/repo/sync-dsh.mjs 与上游同步，并在提交时传 DSH_ALLOW_VENDOR_PIN_BUMP=1。" >&2
+    echo "  正路：本包扩展 / 登记反哺；仅人类显性指令下可经 tools/repo/sync-dsh.ts 与上游同步，并在提交时传 DSH_ALLOW_VENDOR_PIN_BUMP=1。" >&2
     exit 1
   fi
 
-  # 即使显式传了 DSH_ALLOW_VENDOR_PIN_BUMP=1，也必须核验与 sync-dsh 产物（pin.mjs / AGENTS.md / compat-tags.json）完全对齐
+  # 即使显式传了 DSH_ALLOW_VENDOR_PIN_BUMP=1，也必须核验与 sync-dsh 产物（pin.ts / AGENTS.md / compat-tags.json）完全对齐
   staged_sha="$(git ls-files --stage -- vendor/dsh | awk 'NR==1 { print $2 }')"
   if ! printf '%s\n' "$staged_sha" | grep -Eq '^[0-9a-f]{40}$'; then
     echo "BLOCK pre-commit: vendor/dsh 暂存条目不是有效 40 位 gitlink SHA（got: '$staged_sha'）。" >&2

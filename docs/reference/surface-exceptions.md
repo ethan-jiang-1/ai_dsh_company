@@ -7,4 +7,4 @@
 |---|---|---|
 | `checks/lanes/fast-lane.ts` | 非面（runner） | 只调度 FAST 4 条，自身不证明行为。 |
 | `checks/lanes/keyless-lane.ts` | 非面（runner） | 只调度 weekly 全量。 |
-| `tools/repo/snapshot-path.mjs` | 非面（查询） | 解析引用、打印路径，不读不写证据。 |
+| `tools/repo/snapshot-path.ts` | 非面（查询） | 解析引用、打印路径，不读不写证据。 |

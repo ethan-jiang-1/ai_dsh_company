@@ -29,7 +29,7 @@
 | `checks/lanes/*.entry.ts` | 真浏览器 / 真 profile / 真 tarball（`pnpm test:entry`） |
 | `checks/lanes/*-lane.ts` | lane runner（只调度） |
 | `tests/checks/*.test.ts` | 门禁自身（`pnpm test:checks`） |
-| `probes/**/*-probe.mjs` | 手动诊断证据，不进 `test:*`（fixture 入口只允许 `<域>/<fixture>/index.mjs`） |
+| `probes/**/*-probe.ts` | 手动诊断证据，不进 `test:*`（fixture 入口只允许 `<域>/<fixture>/index.ts`） |
 | `checks/audit/*-(audit\|check\|eval\|ratchet).ts` | 只读判据/报告 |
 
 **纪律**：`generative.e2e` 这类 meta-lane 仍是 asset；`*-lane.ts` 只调度不自证。后缀由证据类型定，目录由 lane/被测面定，**名字不编码失败类或 owner**（依据 = [test-asset-naming](../notes/implemented/testing/2026-11-13-test-asset-naming.md)）。

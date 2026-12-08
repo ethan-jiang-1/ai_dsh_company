@@ -17,14 +17,14 @@ export function run({ root, ok, fail }: GateContext): void {
   const packVersion = unknownText(pkg.version)
   const manualPath = join(root, '_dist', '安装手册.md')
   if (!existsSync(manualPath)) {
-    fail('dist-manual', '_dist/安装手册.md 缺失——跑 `node tools/release/export-dist.mjs` 生成（tracked 生成物，随版本变更同 diff 重导）')
+    fail('dist-manual', '_dist/安装手册.md 缺失——跑 `pnpm exec tsx tools/release/export-dist.ts` 生成（tracked 生成物，随版本变更同 diff 重导）')
     return
   }
   const manual = readFileSync(manualPath, 'utf8')
   const header = manual.split('| 版本 |')[1]?.split('|')[0]?.trim()
   const problems: string[] = []
   if (header !== packVersion) {
-    problems.push(`表头版本（${header ?? '解析不到'}）≠ pack package.json（${packVersion}）——重跑 \`node tools/release/export-dist.mjs\` 再提交，别手改手册`)
+    problems.push(`表头版本（${header ?? '解析不到'}）≠ pack package.json（${packVersion}）——重跑 \`pnpm exec tsx tools/release/export-dist.ts\` 再提交，别手改手册`)
   }
   const required = [
     'Plugins', 'dsh --profile company', '.dsh-company/bundle.json', 'content/', 'kb/',
@@ -45,17 +45,17 @@ export function run({ root, ok, fail }: GateContext): void {
   if (!/仅 `dsh web`/.test(manual)) problems.push('手册的 CLI 段缺「仅 `dsh web`」边界')
   if (!manual.includes(expectedTag)) problems.push(`手册缺验证基线 \`${expectedTag}\`（pin 漂了或没重导）`)
   const manualHash = /[0-9a-f]{64}/.exec(manual)?.[0]
-  if (manualHash === undefined) problems.push('手册缺 tgz 的 sha256（64 位十六进制）——重跑 `node tools/release/export-dist.mjs`')
+  if (manualHash === undefined) problems.push('手册缺 tgz 的 sha256（64 位十六进制）——重跑 `pnpm exec tsx tools/release/export-dist.ts`')
   const tarball = join(root, '_dist', `dsh-company-pack-${packVersion}.tgz`)
   if (existsSync(tarball) && manualHash !== undefined) {
     const digest = createHash('sha256').update(readFileSync(tarball)).digest('hex')
     if (digest !== manualHash) {
-      problems.push(`手册 sha256（${manualHash}）≠ tgz 本体（${digest}）——重跑 \`node tools/release/export-dist.mjs\``)
+      problems.push(`手册 sha256（${manualHash}）≠ tgz 本体（${digest}）——重跑 \`pnpm exec tsx tools/release/export-dist.ts\``)
     }
     const sidecar = `${tarball}.sha256`
-    if (!existsSync(sidecar)) problems.push('_dist 缺 tgz 的 .sha256 旁文件——重跑 `node tools/release/export-dist.mjs`')
+    if (!existsSync(sidecar)) problems.push('_dist 缺 tgz 的 .sha256 旁文件——重跑 `pnpm exec tsx tools/release/export-dist.ts`')
     else if (!readFileSync(sidecar, 'utf8').trim().startsWith(digest)) {
-      problems.push('_dist 的 .sha256 旁文件与 tgz 本体不一致——重跑 `node tools/release/export-dist.mjs`')
+      problems.push('_dist 的 .sha256 旁文件与 tgz 本体不一致——重跑 `pnpm exec tsx tools/release/export-dist.ts`')
     }
   }
   const packReadmePath = join(root, 'packages/company-pack/README.md')
@@ -71,7 +71,7 @@ export function run({ root, ok, fail }: GateContext): void {
   // 2026-11-19：判据唯一家 = lib/release/readiness.ts（release --check/--stamp 同调一份，BUG-280/282）。
   const productProblem = manualProductProblem({ manual, version: packVersion, expectedTag })
   if (productProblem !== undefined) {
-    problems.push(`${productProblem}——重跑 \`node tools/release/export-dist.mjs\`（或 release --prepare）`)
+    problems.push(`${productProblem}——重跑 \`pnpm exec tsx tools/release/export-dist.ts\`（或 release --prepare）`)
   }
   if (problems.length === 0) {
     ok(`dist-manual（版本 ${packVersion} + DSH 安装形状 + sha256 + 模板同源 + pin ${expectedTag}）`)

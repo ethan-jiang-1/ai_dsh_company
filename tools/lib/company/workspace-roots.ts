@@ -2,7 +2,7 @@
  * 工作区双根解析（BUG-353）：v3 run-bundle 把公司数据搬进 `<workspace>/.dsh-company/`，
  * 但维护/审计脚本仍要按**外层 workspace** 找会话与仓库相对路径。
  *
- * 为什么单独成件：`converge.mjs` 与 `journal-audit.ts` 各自拼根会再次漂移；判据是
+ * 为什么单独成件：`converge.ts` 与 `journal-audit.ts` 各自拼根会再次漂移；判据是
  * 「有没有 bundle 目录」，文件操作走 `companyRoot`，会话/仓库相对路径走 `workspaceRoot`。
  */
 import { join } from 'node:path'

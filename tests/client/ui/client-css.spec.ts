@@ -11,7 +11,7 @@
  *    transform 覆盖 SVG 定位（2026-09-25 堆叠事故）、opacity 覆盖"完成态降透明"。
  * ③ **行首座位的尺寸上限**（2026-10-13 立）：官方行首座位是 16px 格（vendor `Rows.module.css`
  *    的 `.slot`），占用者声明宽度超过它就会两侧溢出——3 字药丸（32.45px）实际把标记推出行框、
- *    压到标题首字上（真几何判据 = `probes/browser-visual/cdp-probe.mjs --audit-layout`）。
+ *    压到标题首字上（真几何判据 = `probes/browser-visual/cdp-probe.ts --audit-layout`）。
  *
  * 反证：把 `styles.ts` 里的 `state-warn-primary` 改回 `state-warning-primary` ⇒ ① 红；
  *       把完成态降透明写回 `.wk-node { opacity: .55 }` ⇒ ② 红；

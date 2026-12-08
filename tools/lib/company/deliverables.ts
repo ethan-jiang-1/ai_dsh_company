@@ -1,12 +1,12 @@
 // 交付物判据的**形状与身份**基座（R4「成品流程」轮；2026-10-16 第三轮结构收敛按
-// 「形状与身份 / 声明对账」自原 deliverables.mjs 拆出）。
+// 「形状与身份 / 声明对账」自原 deliverables.ts 拆出）。
 //
 // 本文件管：一份交付物是什么（`deliverableId` 的身份解析，认新形状与平铺旧形状）、
 // 住在盘上哪（活跃根 / 归档根 / drafts / sources / sources 子目录）、形状合不合法
 // （`classifyDeliverable`）、meta.md 的行形状与词表（`parseMeta` / `validateMeta`）、
 // 占位/让位首行判定，以及观察项与 meta 词表（`WARNING` / `META_TYPES` / `META_RESULTS`）。
 // **会话声明与盘上对账**（`auditDeliverables`、`parseSessionLog`、`presentResultRows`、
-// `VIOLATION`）住 ./deliverables-audit.mjs，依赖方向单向：audit → 本文件，本文件不反向 import。
+// `VIOLATION`）住 ./deliverables-audit.ts，依赖方向单向：audit → 本文件，本文件不反向 import。
 //
 // 本模块**不做 I/O**、不读文件系统：调用方把"工作区文件清单"喂进来——分层纪律见
 // `docs/guides/dev-loop.md` §9.1。

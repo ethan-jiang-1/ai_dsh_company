@@ -1,5 +1,5 @@
 // 成品目录的**形状**（纯逻辑，无 I/O）：把 `deliverables/` + `deliverables-archive/` 的
-// meta/final 折成一份可供页签渲染的目录。生成器 = `tools/repo/deliverables-index.mjs`；
+// meta/final 折成一份可供页签渲染的目录。生成器 = `tools/repo/deliverables-index.ts`；
 // 消费方 = `packages/company-pack/src/client/tabs/DeliverablesTab.tsx`（只读生成结果，不自己扫盘）。
 //
 // 口径（2026-10-19 成品台账卡）：
@@ -16,7 +16,7 @@ import {
   slugFromDirName,
 } from './deliverables.ts'
 
-// 形状判据唯一实现住 deliverables.mjs（与 validateMeta 同文件），本模块只再导出（BUG-371/dedup）。
+// 形状判据唯一实现住 deliverables.ts（与 validateMeta 同文件），本模块只再导出（BUG-371/dedup）。
 export { metaProblemsOf }
 
 export type CatalogRoot = '.dsh-company/deliverables' | '.dsh-company/deliverables-archive'

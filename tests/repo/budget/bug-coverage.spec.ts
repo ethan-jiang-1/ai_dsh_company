@@ -13,7 +13,7 @@ describe('历史缺陷 → 具名守卫覆盖（生成物）', () => {
   it('tests/BUG-COVERAGE.generated.md 与盘面一致（漂了就跑 --write）', () => {
     const expected = renderCoverage(getReport())
     const current = readFileSync(join(ROOT, 'tests/BUG-COVERAGE.generated.md'), 'utf8')
-    expect(current, 'bug-coverage 是生成物：运行 node tools/repo/bug-coverage.mjs --write').toBe(expected)
+    expect(current, 'bug-coverage 是生成物：运行 pnpm exec tsx tools/repo/bug-coverage.ts --write').toBe(expected)
   }, 120_000)
 
   it('覆盖率是保守下界：已修卡与守卫两向都能解析', () => {

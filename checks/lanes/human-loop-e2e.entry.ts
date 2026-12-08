@@ -24,7 +24,7 @@ import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.t
 import { requireDevHome } from '../../tools/lib/core/runtime-home.ts'
 import { companyCookie, companyRpc, startWeb } from '../../tools/lib/probe/probe-web.ts'
 import { readRecords, type SessionPageResult } from '../../tools/lib/session/session-log.ts'
-import { launchChromium, loadChromium } from '../../tools/drivers/playwright.mjs'
+import { launchChromium, loadChromium } from '../../tools/drivers/playwright.ts'
 
 interface LoopEvent {
   type?: string

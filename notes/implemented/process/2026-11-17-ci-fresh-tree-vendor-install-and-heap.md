@@ -2,7 +2,7 @@
 
 Status: implemented
 
-> Owns: `tools/dev/setup.mjs`
+> Owns: `tools/dev/setup.ts`
 > Pin: 无 — 守的是 `.github/workflows/*.yml` 里的 install 步，只有 CI 冷树本身能观察；本地没有读 workflow 文件该行的 spec
 > Supersedes: 无
 
@@ -19,7 +19,7 @@ Status: implemented
    `vendor/dsh/package.json` 锚解析 `js-yaml`/`mdast`；vendor 根不是 workspace 项目
    （[pnpm-workspace.yaml](../../../pnpm-workspace.yaml) 只收 `vendor/dsh` 的子树 glob），根 install 不装它的依赖；
    本地不红只因暖树里 [vendor/dsh/node_modules](../../../vendor/dsh) 在场（bootstrap 的 vendor install 步跑过）。
-   该步与 [tools/dev/setup.mjs](../../../tools/dev/setup.mjs) `install()` 同款命令 = bootstrap「标准引导」的一步，非新依赖面。
+   该步与 [tools/dev/setup.ts](../../../tools/dev/setup.ts) `install()` 同款命令 = bootstrap「标准引导」的一步，非新依赖面。
 2. **fresh-clone.yml `setup-macos` 的 `pnpm run setup` 显式 `NODE_OPTIONS: --max-old-space-size=6144`。**
    OOM 点名：`setup: vendor host types`（vendor `tsc -b tsconfig.host.json`）在 arm64 runner 2GB 默认
    old-space 下 120s 打满（run 43852645841 / job 133248855109）。
@@ -74,5 +74,5 @@ Status: implemented
 ## 未覆盖轴
 
 - [environment-gap] GitHub runner 的内存/队列形状本机无法复现（含 ubuntu-latest→26 迁移通告）→ 证据通道 = [.github/workflows/fresh-clone.yml](../../../.github/workflows/fresh-clone.yml) 的每周 schedule + 手动 dispatch
-- [covered] `pnpm -C` 与 setup.mjs 的 `cwd:` 形式等价性 → 已由同款 vendor install 在本地树的既有在场产物背书 → 锚 = [tools/dev/setup.mjs](../../../tools/dev/setup.mjs)
+- [covered] `pnpm -C` 与 setup.mjs 的 `cwd:` 形式等价性 → 已由同款 vendor install 在本地树的既有在场产物背书 → 锚 = [tools/dev/setup.ts](../../../tools/dev/setup.ts)
 - [policy] push 的 enforcement 通道（pre-push 全量 verify）在本次提交上实际执行 → 锚 = [.githooks/pre-push](../../../.githooks/pre-push)

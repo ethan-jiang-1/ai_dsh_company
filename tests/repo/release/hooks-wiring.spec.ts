@@ -43,8 +43,8 @@ describe('pre-push 与 pre-commit hook 接线', () => {
     expect(text).toContain('status --porcelain')
   })
 
-  it('tools/repo/sync-dsh.mjs 强守 RC/正式版渠道正则与人审声明', () => {
-    const text = read('tools/repo/sync-dsh.mjs')
+  it('tools/repo/sync-dsh.ts 强守 RC/正式版渠道正则与人审声明', () => {
+    const text = read('tools/repo/sync-dsh.ts')
     expect(text).toContain('PIN_CHANNEL_PATTERN')
     expect(text).toContain('assertProcessReview')
     expect(text).toContain('DSH_ALLOW_VENDOR_PIN_BUMP=1')

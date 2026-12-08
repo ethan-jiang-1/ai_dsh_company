@@ -21,7 +21,7 @@ import { tmpdir } from 'node:os'
 import { companyCookie, companyRpc } from '../../tools/lib/probe/probe-web.ts'
 import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.ts'
 import { pnpmIsolationEnv } from '../../tools/lib/core/dev-install.ts'
-import { plainNodeEnv } from '../../tools/drivers/release-process.mjs'
+import { plainNodeEnv } from '../../tools/drivers/release-process.ts'
 import { COMPANY_SUPPORT_PRESET_IDS } from '../../tools/lib/company/company-roles.ts'
 
 interface BootInstance {
@@ -199,7 +199,7 @@ async function runCase(name: string, channel: string, browser: string): Promise<
 }
 
 try {
-  if (!existsSync(PACK)) throw new Error(`缺 tarball：${PACK}（先 pnpm release --prepare 或 tools/release/export-dist.mjs）`)
+  if (!existsSync(PACK)) throw new Error(`缺 tarball：${PACK}（先 pnpm release --prepare 或 pnpm exec tsx tools/release/export-dist.ts）`)
   console.log(
     `channel-matrix-smoke：base=${BASE} pack=${PACK.split('/').pop()} channel=${CHANNEL} `
     + `browser=${BROWSER}${WITH_BROWSER ? ' +with-browser' : ''}`,

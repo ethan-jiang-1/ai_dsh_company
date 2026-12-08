@@ -2,7 +2,7 @@
  * 纯无副作用的浏览器视觉对比度、布局溢出、绊线过滤与活实例状态解析库（tools/lib/probe/）。
  *
  * 为什么单独收进 `tools/lib/probe/`：
- * 1) 供 `probes/browser-visual/cdp-probe.mjs`（`--audit-layout`）与 `tools/drivers/explore-session.mjs`
+ * 1) 供 `probes/browser-visual/cdp-probe.ts`（`--audit-layout`）与 `tools/drivers/explore-session.ts`
  *    共享唯一权威实现，消灭多份手写 WCAG 公式与选择器清单漂移；
  * 2) 不依赖 Playwright 或 `node:child_process`，可被 `tests/tools/browser-audit.spec.ts` 秒级单测（`layering.spec.ts` 绿灯）。
  */

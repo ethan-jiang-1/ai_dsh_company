@@ -7,12 +7,12 @@
 
 | 命令 | 用途 | 实现入口 |
 |---|---|---|
-| `pnpm run setup` | fresh clone 一键配置与构建验证（须带 `run` 避 pnpm 内建 `setup`；带参用 `node tools/dev/setup.mjs`） | `tools/dev/setup.mjs` |
+| `pnpm run setup` | fresh clone 一键配置与构建验证（须带 `run` 避 pnpm 内建 `setup`；带参用 `tsx tools/dev/setup.ts`） | `tools/dev/setup.ts` |
 | `pnpm prepare` | 安装仓库 git hooks（pre-push 接线） | `tools/dev/hooks-install.mjs` |
-| `pnpm bundle:init` | 初始化 dev 盘 `company-workspace/.dsh-company/`（不覆盖已有盘） | `tools/dev/bundle-init.mjs` |
-| `pnpm methods:init` | 初始化或同步公司方法层目录 | `tools/dev/methods-init.mjs` |
-| `pnpm company` | repo dev-only：打包 + `plugin add file:` + 启动 Web 观察窗（支持 `--no-open` / `--link` / `--install-only`） | `tools/dev/company.mjs` |
-| `pnpm window` | 起观察窗 + 自检，尾行 `READY <token URL>`；支持 `--detach` / `--stop` / `--no-probe` | `tools/dev/window.mjs` |
+| `pnpm bundle:init` | 初始化 dev 盘 `company-workspace/.dsh-company/`（不覆盖已有盘） | `tools/dev/bundle-init.ts` |
+| `pnpm methods:init` | 初始化或同步公司方法层目录 | `tools/dev/methods-init.ts` |
+| `pnpm company` | repo dev-only：打包 + `plugin add file:` + 启动 Web 观察窗（支持 `--no-open` / `--link` / `--install-only`） | `tools/dev/company.ts` |
+| `pnpm window` | 起观察窗 + 自检，尾行 `READY <token URL>`；支持 `--detach` / `--stop` / `--no-probe` | `tools/dev/window.ts` |
 | `pnpm dev:pack` | 监听 `packages/company-pack/src` 增量重编类型、双半产物并刷新 `.build-fingerprint`（配合 `pnpm company --link` 迭代） | `tsc -b --watch` / `tsdown --watch` |
 | `pnpm dsh` | 从钉 SHA 的 `vendor/dsh` 源码运行 DSH CLI（先 `source tools/dev/env.sh`） | `vendor/dsh/apps/cli/src/bin.ts` |
 
@@ -25,8 +25,8 @@
 | `pnpm test:spec` | 运行 Vitest 单元/契约 spec（`pnpm test` 别名） | `vitest run` |
 | `pnpm test:checks` | 运行 `tests/checks/*.test.ts` 门禁自测与变异断言 | `vitest.checks.config.ts` |
 | `pnpm test:coverage` | 运行 Vitest 并产出 V8 覆盖率报告 | `vitest run --coverage` |
-| `pnpm test:e2e` | 运行 keyless `*.e2e.mjs` 端到端车道 | `checks/lanes/keyless-lane.ts` |
-| `pnpm test:entry` | 运行 keyless `*.entry.mjs` 真实入口车道 | `checks/lanes/keyless-lane.ts` |
+| `pnpm test:e2e` | 运行 keyless `*.e2e.ts` 端到端车道 | `checks/lanes/keyless-lane.ts` |
+| `pnpm test:entry` | 运行 keyless `*.entry.ts` 真实入口车道 | `checks/lanes/keyless-lane.ts` |
 | `pnpm smoke:fast` | 运行 pre-push 快速无头车道（4 项核心烟测） | `checks/lanes/fast-lane.ts` |
 | `pnpm smoke:surface` | 按改动面一键运行真入口车道（`client-load`/`preset`/`replay`；支持 `--all`/`--paths`） | `checks/pre-push-surfaces.ts` |
 | `pnpm smoke:all` | 运行全量 keyless 周检车道 | `checks/lanes/keyless-lane.ts` |
@@ -41,23 +41,23 @@
 
 | 命令 | 用途 | 实现入口 |
 |---|---|---|
-| `pnpm orient` | keyless 只读运行态全景（home、凭据、profiles、run trace） | `probes/analyze/orient-probe.mjs` |
-| `pnpm diagnose` | 读取会话日志输出失败摘要（支持 `--session <slug>/<id>`） | `probes/analyze/diagnose-probe.mjs` |
-| `pnpm notes:audit` | `notes/` 审计：死路径、取代回链、孤儿 `rejected`、收据与三边 | `probes/analyze/notes-audit-probe.mjs` |
-| `pnpm notes:for` | 按 `<path>` 查活跃 Note（`Owns` 置顶 + `rejected` + 合同反查；考古 `--archived`） | `probes/analyze/notes-audit-probe.mjs` |
-| `pnpm notes:drift` | 漂移候选：owner 面晚于 Note 最后编辑（git 待读队列） | `probes/analyze/notes-audit-probe.mjs` |
-| `pnpm notes:seal` | 归档封条校验/追加（只追加） | `tools/repo/notes-seal.mjs` |
-| `pnpm gen:catalog` | 校验或生成 `docs/reference/package-catalog.generated.md`（`-- --write` 写入） | `tools/repo/gen-catalog.mjs` |
+| `pnpm orient` | keyless 只读运行态全景（home、凭据、profiles、run trace） | `probes/analyze/orient-probe.ts` |
+| `pnpm diagnose` | 读取会话日志输出失败摘要（支持 `--session <slug>/<id>`） | `probes/analyze/diagnose-probe.ts` |
+| `pnpm notes:audit` | `notes/` 审计：死路径、取代回链、孤儿 `rejected`、收据与三边 | `probes/analyze/notes-audit-probe.ts` |
+| `pnpm notes:for` | 按 `<path>` 查活跃 Note（`Owns` 置顶 + `rejected` + 合同反查；考古 `--archived`） | `probes/analyze/notes-audit-probe.ts` |
+| `pnpm notes:drift` | 漂移候选：owner 面晚于 Note 最后编辑（git 待读队列） | `probes/analyze/notes-audit-probe.ts` |
+| `pnpm notes:seal` | 归档封条校验/追加（只追加） | `tools/repo/notes-seal.ts` |
+| `pnpm gen:catalog` | 校验或生成 `docs/reference/package-catalog.generated.md`（`-- --write` 写入） | `tools/repo/gen-catalog.ts` |
 
 ## 4. 发布与分发
 
 | 命令 | 用途 | 实现入口 |
 |---|---|---|
-| `pnpm release` | 发布主入口（按子参数执行 check/prepare/verify/stamp/all） | `tools/release/release.mjs` |
-| `pnpm release:check` | 检查 `_dist/` 与源码指纹的发布就绪状态 | `tools/release/release.mjs` |
-| `pnpm release:prepare` | 生成 `_dist/` tarball 与安装手册两件套 | `tools/release/release.mjs` |
-| `pnpm release:verify` | 全套发布验收（`verify`、`coverage:ratchet`、真实 tarball 安装与入口冒烟） | `tools/release/release.mjs` |
-| `pnpm release:stamp` | 为当前发布版本打指纹戳与清单记录 | `tools/release/release.mjs` |
-| `pnpm release:shape` | 校验已导出 tarball 的 shipped 文件形状与链接 | `tools/release/shipped-shape.mjs` |
-| `pnpm release:all` | 串行执行准备、校验与落戳完整发布流 | `tools/release/release.mjs` |
-| `pnpm market:hosted` | 检查托管市场索引与发布包一致性 | `tools/release/market-index.mjs` |
+| `pnpm release` | 发布主入口（按子参数执行 check/prepare/verify/stamp/all） | `tools/release/release.ts` |
+| `pnpm release:check` | 检查 `_dist/` 与源码指纹的发布就绪状态 | `tools/release/release.ts` |
+| `pnpm release:prepare` | 生成 `_dist/` tarball 与安装手册两件套 | `tools/release/release.ts` |
+| `pnpm release:verify` | 全套发布验收（`verify`、`coverage:ratchet`、真实 tarball 安装与入口冒烟） | `tools/release/release.ts` |
+| `pnpm release:stamp` | 为当前发布版本打指纹戳与清单记录 | `tools/release/release.ts` |
+| `pnpm release:shape` | 校验已导出 tarball 的 shipped 文件形状与链接 | `tools/release/shipped-shape.ts` |
+| `pnpm release:all` | 串行执行准备、校验与落戳完整发布流 | `tools/release/release.ts` |
+| `pnpm market:hosted` | 检查托管市场索引与发布包一致性 | `tools/release/market-index.ts` |

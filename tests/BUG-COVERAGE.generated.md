@@ -1,6 +1,6 @@
 # 历史缺陷 → 具名守卫覆盖（生成物，勿手改）
 
-> 生成 = `node tools/repo/bug-coverage.mjs --write`；一致门 = `tests/repo/budget/bug-coverage.spec.ts`。
+> 生成 = `pnpm exec tsx tools/repo/bug-coverage.ts --write`；一致门 = `tests/repo/budget/bug-coverage.spec.ts`。
 > 口径 = `it/test/describe` 标题里的 `BUG-<nnn>`；标题没写 BUG 的守卫不计入——「无守卫」是候选缺口，不是「一定没测」。
 
 ## 汇总
@@ -218,7 +218,7 @@
 | 203 | 2026-11-17 | tests/tools/coverage-baseline.spec.ts:82 |
 | 204 | 2026-11-17 | tests/lib/accounting/ledger.spec.ts:28 |
 | 205 | 2026-11-17 | tests/repo/docs/live-pointer-paths.spec.ts:132 |
-| 206 | 2026-11-17 | tests/repo/structure/entry-import-graph.spec.ts:55 |
+| 206 | 2026-11-17 | tests/repo/structure/entry-import-graph.spec.ts:56 |
 | 207 | 2026-11-17 | tests/tools/retired-paths.spec.ts:14 |
 | 208 | 2026-11-17 | tests/repo/structure/face-boundaries.spec.ts:93 |
 | 209 | 2026-11-17 | tests/repo/docs/live-declarations.spec.ts:27；tests/repo/docs/live-declarations.spec.ts:32 |
@@ -296,10 +296,10 @@
 | 282 | 2026-11-19 | tests/repo/release/docs-only.spec.ts:58；tests/repo/release/docs-only.spec.ts:78 |
 | 283 | 2026-11-20 | tests/repo/structure/dev-entry-guards.spec.ts:26 |
 | 284 | 2026-11-20 | tests/repo/structure/dev-entry-guards.spec.ts:37 |
-| 285 | 2026-11-20 | tests/repo/structure/dev-entry-guards.spec.ts:45 |
+| 285 | 2026-11-20 | tests/repo/structure/dev-entry-guards.spec.ts:47 |
 | 286 | 2026-11-20 | tests/tools/deliverables-audit.spec.ts:606 |
-| 287 | 2026-11-20 | tests/repo/structure/dev-entry-guards.spec.ts:53 |
-| 289 | 2026-11-20 | tests/repo/structure/dev-entry-guards.spec.ts:65 |
+| 287 | 2026-11-20 | tests/repo/structure/dev-entry-guards.spec.ts:55 |
+| 289 | 2026-11-20 | tests/repo/structure/dev-entry-guards.spec.ts:67 |
 | 290 | 2026-11-20 | tests/client/startup/command-scope-hint.spec.ts:38 |
 | 291 | 2026-11-21 | tests/client/cultivation/cultivation-board.spec.ts:241；tests/client/cultivation/cultivation-board.spec.ts:284；tests/client/cultivation/cultivation-board.spec.ts:319 |
 | 292 | 2026-11-21 | tests/client/contract/attention-history.spec.ts:42；tests/client/tabs/attention-tab.spec.ts:100；tests/client/tabs/attention-tab.spec.ts:195 |
@@ -540,15 +540,15 @@
 | 528 | 2026-12-05 | tests/host/commands/prd-gate.spec.ts:431 |
 | 529 | 2026-12-05 | tests/host/delegation/compliance-guards.spec.ts:683；tests/host/run-bundle/runtime-guard.spec.ts:137 |
 | 530 | 2026-12-05 | tests/host/ledger/catalog.spec.ts:355 |
-| 531 | 2026-12-05 | tests/repo/structure/dev-entry-guards.spec.ts:76 |
+| 531 | 2026-12-05 | tests/repo/structure/dev-entry-guards.spec.ts:78 |
 | 532 | 2026-12-05 | tests/host/startup/startup-prompt.spec.ts:366；tests/host/startup/startup-watch.spec.ts:150 |
 | 533 | 2026-12-05 | tests/client/ux/company-hq.spec.ts:2456；tests/host/contract/dsh-producer-consumer-contract.spec.ts:232 |
 | 534 | 2026-12-05 | tests/client/ux/company-hq.spec.ts:2456 |
 | 535 | 2026-12-05 | tests/client/tabs/attention-tab.spec.ts:634；tests/client/wiring/attention-source.spec.ts:418 |
 | 536 | 2026-12-05 | tests/host/delegation/compliance-guards.spec.ts:629 |
-| 537 | 2026-12-05 | tests/repo/structure/dev-entry-guards.spec.ts:76 |
-| 538 | 2026-12-05 | tests/repo/structure/dev-entry-guards.spec.ts:76 |
-| 539 | 2026-12-05 | tests/repo/structure/dev-entry-guards.spec.ts:76 |
+| 537 | 2026-12-05 | tests/repo/structure/dev-entry-guards.spec.ts:78 |
+| 538 | 2026-12-05 | tests/repo/structure/dev-entry-guards.spec.ts:78 |
+| 539 | 2026-12-05 | tests/repo/structure/dev-entry-guards.spec.ts:78 |
 | 540 | 2026-12-05 | tests/client/contract/attention-history.spec.ts:321；tests/client/tabs/attention-tab.spec.ts:634；tests/client/ux/company-hq.spec.ts:2359；tests/host/contract/dsh-producer-consumer-contract.spec.ts:232 |
 | 541 | 2026-12-05 | tests/client/cultivation/cultivation-compose-context.spec.ts:506；tests/client/ux/contextual-actions.spec.ts:391 |
 | 542 | 2026-12-05 | tests/host/cultivation/cultivation-command.spec.ts:731 |
@@ -589,7 +589,7 @@
 | 577 | 2026-12-07 | tests/repo/pack/pack-engines.spec.ts:30 |
 | 578 | 2026-12-07 | tests/repo/pack/pack-engines.spec.ts:38；tests/repo/release/install-manual.spec.ts:83 |
 | 579 | 2026-12-07 | tests/client/cultivation/cultivation-board.spec.ts:184；tests/client/cultivation/cultivation-copy.spec.ts:30 |
-| 580 | 2026-12-07 | tests/repo/structure/dev-entry-guards.spec.ts:105 |
+| 580 | 2026-12-07 | tests/repo/structure/dev-entry-guards.spec.ts:107 |
 | 581 | 2026-12-07 | tests/client/ui/role-badge.spec.ts:157；tests/client/ux/session-chrome.spec.ts:344 |
 | 582 | 2026-12-07 | tests/client/contract/company-data-lifecycle.spec.ts:245；tests/client/startup/strategy-panel.spec.ts:725；tests/client/tabs/company-tabs-body.spec.ts:339 |
 | 583 | 2026-12-07 | tests/client/ux/company-hub-tabs.spec.ts:557；tests/client/ux/delegation-invariants.spec.ts:69；tests/client/ux/huddle-ribbon.spec.ts:271 |

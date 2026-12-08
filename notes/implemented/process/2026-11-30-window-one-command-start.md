@@ -8,12 +8,12 @@ Status: implemented
 
 > （2026-11-30）
 
-> 关联：启动判据 owner = [demo-scenes §前置](../../../docs/guides/demo-scenes.md#前置本机)；触发面 = [web-window-ops skill](../../../.agents/skills/web-window-ops/SKILL.md)；命令登记 = [commands.md](../../../docs/reference/commands.md)；编排入口 = [window.mjs](../../../tools/dev/window.mjs)；部分取代 = [2026-12-06-window-detach-daemon.md](2026-12-06-window-detach-daemon.md)（Agent 侧改为 `--detach` 独立常驻）。
+> 关联：启动判据 owner = [demo-scenes §前置](../../../docs/guides/demo-scenes.md#前置本机)；触发面 = [web-window-ops skill](../../../.agents/skills/web-window-ops/SKILL.md)；命令登记 = [commands.md](../../../docs/reference/commands.md)；编排入口 = [window.mjs](../../../tools/dev/window.ts)；部分取代 = [2026-12-06-window-detach-daemon.md](2026-12-06-window-detach-daemon.md)（Agent 侧改为 `--detach` 独立常驻）。
 
 ## 决定
 
 把「启动一下这个插件给我看看」压成一条命令：`pnpm window --detach`（Agent 默认，输出 `READY <token URL>` 后父进程退出 0、观察窗独立常驻；人类终端观日志时可不加 `--detach` 走前台 Ctrl-C）。
-命令内部按原生次序走 `tools/dev/company.mjs`（同形安装：构建缓存 + `npm pack` + `plugin add file:` → exec），
+命令内部按原生次序走 `tools/dev/company.ts`（同形安装：构建缓存 + `npm pack` + `plugin add file:` → exec），
 在**同一个实例**上做只读自检（roster 6 角色 + 5 support 零 broken → 真浏览器品牌/composer/公司页签/console/error-ring
 → 扫启动输出里的「落点不安全/公司数据已停写」），全绿才打印 READY；失败即 exit 1 并给证据目录。
 
@@ -46,7 +46,7 @@ Status: implemented
 
 - **只写一份 playbook 文档，不改命令**：发现面已经通了（web-window-ops 由「启动一下」触发，AGENTS.md 必读），
   慢的是串行编排与重复验证；文档无法把四步压成一步，也拿不掉「等两个车道各 boot 一次」的成本。
-- **把自检塞进 `tools/dev/company.mjs`**：它的合同只做定位、pack/add、exec（[dev-product-parity](../../../docs/guides/dev-product-parity.md) 面）；
+- **把自检塞进 `tools/dev/company.ts`**：它的合同只做定位、pack/add、exec（[dev-product-parity](../../../docs/guides/dev-product-parity.md) 面）；
   把验证并进去会让「dev 启动器」与产品同形安装面互相拖累，且 `--install-only` 等既有语义要重新定义。
 - **detached daemon / supervisor 保活（2026-11-30 暂拒，现已部分取代 → [`2026-12-06-window-detach-daemon.md`](2026-12-06-window-detach-daemon.md)）**：
   早期曾因担心留下无人管理的孤儿 writer lease 而暂采用前台后台任务；[单实例与锁守卫](2026-12-05-dev-single-instance-and-lock-guard.md) 落地后孤儿持锁核验与清理已就绪，`pnpm window --detach` 遂成 Agent 默认交付路径，同时保留无参前台模式给人类终端 Ctrl-C。
@@ -57,7 +57,7 @@ Status: implemented
 
 - [covered] preset 的**真挂载**（行 config 校验）不归开门判据 → [`checks/lanes/preset.entry.ts`](../../../checks/lanes/preset.entry.ts)：改 presets/组合行后仍由该车道建会话验证。
 - [covered] client 入口 apply 抛错的独立冒烟 → [`checks/lanes/client-load.entry.ts`](../../../checks/lanes/client-load.entry.ts)：改 client 面时跑它；window 的真页面断言只覆盖开门路径。
-- [environment-gap] 无 Chrome/Playwright 时 `pnpm window` 会红（探针起不来）→ [`probes/browser-visual/cdp-probe.mjs`](../../../probes/browser-visual/cdp-probe.mjs)：与既有真页面车道同一前置，`--no-probe` 只是调试口，不冒充验证。
+- [environment-gap] 无 Chrome/Playwright 时 `pnpm window` 会红（探针起不来）→ [`probes/browser-visual/cdp-probe.ts`](../../../probes/browser-visual/cdp-probe.ts)：与既有真页面车道同一前置，`--no-probe` 只是调试口，不冒充验证。
 - [unprovable] 真模型回合与交付物内容不在开门面（不建会话）→ [`docs/contracts/demo.md`](../../../docs/contracts/demo.md)：交付质量看 demo 场景与 `deliverables-check`。
 
 ## 验证

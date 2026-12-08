@@ -1,5 +1,5 @@
 /**
- * converge.mjs 的纯判定规则（判据单一来源；IO 留在驱动脚本，tests/tools/converge-rules.spec.ts 消费）。
+ * converge.ts 的纯判定规则（判据单一来源；IO 留在驱动脚本，tests/tools/converge-rules.spec.ts 消费）。
  * 两条规则各有自己的事故卡：journal 归属 = 2026-10-12 前缀误吞教训（BUG-014 卡引用）；
  * 查重锚 = BUG-014（子串查重假跳过）。证据目录解析（BUG-015）已随 2026-10-30 证据家迁移删除。
  */
@@ -19,7 +19,7 @@ export function journalSlug(fileName: string, slug: string, allSlugs: readonly s
 /**
  * 收敛前置：本动议**是否有可收割的 journal**（2026-10-16 立，事故 = ai-transformation-2026-v4）。
  *
- * 为什么需要它：`converge.mjs` 的 journal 收割预览**只报数、不设前置**——一场动议即使
+ * 为什么需要它：`converge.ts` 的 journal 收割预览**只报数、不设前置**——一场动议即使
  * 五职零留痕也照样「可收敛」，收敛动作把 live journal 清掉（`git rm`）之后，**没有任何
  * 痕迹**能证明它曾经缺留痕。实测现场：`ai-transformation-2026-v4`（10-10 kickoff、10-11
  * closed、已归档）在 live 与 `kb/archive/` 两处**都没有任何 journal**，而 `journal-audit`
@@ -95,7 +95,7 @@ export function convergenceResume(input: {
 /**
  * 归档区里找一场动议的 journal（converge 的证据副本形状）。
  *
- * 事故（2026-10-16）：`converge.mjs` 把 journal 留底到 `<场景>/<dirName>/journal/<role>/`，
+ * 事故（2026-10-16）：`converge.ts` 把 journal 留底到 `<场景>/<dirName>/journal/<role>/`，
  * 而 `journal-audit` 只查老形状 `<场景>/workspace.actual/kb/<role>/journal/`（那是
  * `memory-convergence-*` 时代的整盘拷贝形状）⇒ **命名换代时这条链接断了**：收敛过的场次
  * 明明有证据在盘，审计却报「五职全缺席」。实测 16 条缺席里 9 场有证据。
@@ -131,7 +131,7 @@ export function pickArchivedJournal(input: { dirs?: readonly string[]; slug: str
 /**
  * 台账「参与」列的规范写法（2026-10-16 立；口径唯一家 = 门禁 `checks/gates/ledger-participation.ts` 注释）。
  *
- * 为什么住这里：**写入点（`converge.mjs` 追加台账行）与守卫（门禁）必须同一把尺**——否则
+ * 为什么住这里：**写入点（`converge.ts` 追加台账行）与守卫（门禁）必须同一把尺**——否则
  * 收敛写进去的行会被自家门禁判红（2026-10-16 实测：真动议收敛后新增一行即触发
  * `ledger-participation` 红，因为写入点照抄 meta 的「参与」原文 `CEO+VP-Eng+VP-Sales+COO+CFO`）。
  */
@@ -167,7 +167,7 @@ export interface ConvergeFlags {
   resume: string | undefined
 }
 
-/** CLI 旗标解析（纯函数）——参数唯一源在 converge.mjs 头注（BUG-016：未知旗标曾静默收下）。 */
+/** CLI 旗标解析（纯函数）——参数唯一源在 converge.ts 头注（BUG-016：未知旗标曾静默收下）。 */
 const KNOWN_FLAGS = [
   '--slug', '--dry-run', '--charter-backfill', '--resume', '--allow-no-journal', '--allow-open-findings', '--rebuild-index',
 ]
@@ -220,7 +220,7 @@ export function archiveMovePlan(dirName: string, wsRel = 'company-workspace'): {
 /**
  * 收敛/续跑后重建成品索引的**命令形状**（2026-10-20；成品目录卡的「未接 converge」）。
  * 为什么只给形状、不在这里起进程：回归层不许起子进程（layering 守卫），真执行留在
- * `tools/repo/converge.mjs` 驱动层；生成器是单一来源（`tools/repo/deliverables-index.mjs`），
+ * `tools/repo/converge.ts` 驱动层；生成器是单一来源（`tools/repo/deliverables-index.ts`），
  * 收敛器不重写扫描逻辑。
  */
 export function catalogIndexInvocation({
@@ -230,7 +230,7 @@ export function catalogIndexInvocation({
   root: string
   execPath?: string | undefined
 }): { command: string; args: string[]; cwd: string } {
-  return { command: execPath, args: [join(root, 'tools', 'repo', 'deliverables-index.mjs')], cwd: root }
+  return { command: execPath, args: ['--import', 'tsx/esm', join(root, 'tools', 'repo', 'deliverables-index.ts')], cwd: root }
 }
 
 /**
@@ -331,10 +331,10 @@ export function steps(state: {
       entry,
     })),
     { kind: 'ledger-append', label: `台账追加一行（逐字取 meta：${state.conclusion.slice(0, 40)}…）` },
-    { kind: 'rebuild-index', label: '成品索引重建（node tools/repo/deliverables-index.mjs）' },
+    { kind: 'rebuild-index', label: '成品索引重建（tsx tools/repo/deliverables-index.ts）' },
     {
       kind: 'backfill-hint',
-      label: `CHARTER 历史纪要补登：node tools/repo/converge.mjs --charter-backfill ${state.dirName}（结论逐字取 meta）`,
+      label: `CHARTER 历史纪要补登：tsx tools/repo/converge.ts --charter-backfill ${state.dirName}（结论逐字取 meta）`,
     },
   ]
 }

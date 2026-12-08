@@ -16,7 +16,7 @@ Status: implemented
 ## 决定
 
 1. **Vitest 运行底座设默认并发上限并切换 `threads` 池**：`vitest.config.ts` 启用 `pool: 'threads'` 与默认 `maxWorkers = clamp(floor(cpus/2), 2, 4)`（支持 `VITEST_MAX_WORKERS` 或 `--maxWorkers` 覆盖），消除 Vitest 4 默认 `forks` 池为 305 份 spec 反复派生 OS 进程、打满 10 核 CPU 触发 30s/90s 超时假红的根因。
-2. **覆盖率棘轮下沉并加并发上限与同 `HEAD` 干净缓存复用**：`checks/audit/coverage-ratchet.ts` 强制传入 `resolveCoverageWorkers` 上限，在工作树干净且 `HEAD` 与 `runtime/cache/coverage-ratchet/` 缓存元数据（`cache-meta.json`）一致时复用上次 `coverage-summary.json`（`--force` 强制重跑；任何脏树改动绝不复用）。覆盖率棘轮从 `.githooks/pre-push` 移出，接进 `tools/release/release.mjs`（`--verify`）、`.github/workflows/fresh-clone.yml`（每周 CI）与阶段收口手动 `pnpm coverage:ratchet`。
+2. **覆盖率棘轮下沉并加并发上限与同 `HEAD` 干净缓存复用**：`checks/audit/coverage-ratchet.ts` 强制传入 `resolveCoverageWorkers` 上限，在工作树干净且 `HEAD` 与 `runtime/cache/coverage-ratchet/` 缓存元数据（`cache-meta.json`）一致时复用上次 `coverage-summary.json`（`--force` 强制重跑；任何脏树改动绝不复用）。覆盖率棘轮从 `.githooks/pre-push` 移出，接进 `tools/release/release.ts`（`--verify`）、`.github/workflows/fresh-clone.yml`（每周 CI）与阶段收口手动 `pnpm coverage:ratchet`。
 3. **`.githooks/pre-push` 收敛为「无条件 `verify` + 按出站改动面精准分派」**：`tools/lib/core/asset-lanes.ts` 将步骤拆分为 `UNCONDITIONAL_STEPS = ['verify']` 与 `SCOPED_STEPS = ['typecheck', 'lint', 'dup', 'smoke:fast', 'test:checks', 'test:spec']`，新增纯函数 `planPrePush(paths)` 由 `checks/pre-push-surfaces.ts --exec-plan` 执行：
    - docs-only 变更仅跑无条件 `verify`（跳过 `typecheck` / `lint` / `dup` / `vitest`）；
    - 代码 / 测试 / 工具 / 门禁 / 探针变更仅跑受影响面检查 + `vitest related`（或定向 spec）+ 按面真入口；
@@ -30,7 +30,7 @@ Status: implemented
    - `tests/client/company-client-composition.spec.ts` 用微任务 flush 替代 40 次 `setTimeout(0)`；
    - 三个 `tsconfig.test-*.json` 开启 `incremental: true` 并把 `.tsbuildinfo` 重定向至 `runtime/cache/tsc/`（符合 `policy §P4`）；
    - 原 check 跑器退役，改由 `vitest.checks.config.ts` 按 `pool: 'forks'` 并发上限汇总执行；`tests/support/content-worlds.ts` 缓存 `package.json` 读取；
-   - `checks/lanes/{client-load,multi-window-banner,client-error-chain}.entry.mjs` 与 `probes/browser-visual/cdp-probe.mjs` 用 DOM/状态条件等待替代固定 1.5s–12s 硬睡。
+   - `checks/lanes/{client-load,multi-window-banner,client-error-chain}.entry.mjs` 与 `probes/browser-visual/cdp-probe.ts` 用 DOM/状态条件等待替代固定 1.5s–12s 硬睡。
 
 ## 备选方案
 
@@ -66,5 +66,5 @@ Status: implemented
 
 - [covered] Vitest 并发上限、同 `HEAD` + `summarySha256` 缓存复用判据与 `planPrePush` 按面规则 → `tests/tools/coverage-baseline.spec.ts`、`tests/tools/lane-match.spec.ts`、`tests/repo/budget/asset-lanes.spec.ts`、`tests/checks/pre-push-surfaces.test.ts`
 - [covered] `fix-evidence` 批量 git 索引（含 7 位短 SHA 与 merge 回落）与 5 分支拒绝语义 → `tests/checks/fix-evidence.test.ts`、`tests/checks/gate-mutation.test.ts`
-- [covered] 4 条改写等待逻辑的浏览器车道与探针（`client-load`、`multi-window-banner`〔Wave 3 下沉〕、`client-error-chain`〔Wave 3 合并进 `ui-scene`〕、`ui-scene` + `cdp-probe`）均已真 Chromium 实跑 PASS → `checks/lanes/client-load.entry.ts`、`tests/client/wiring/instance-guard.spec.ts`、`checks/lanes/ui-scene.entry.ts`、`probes/browser-visual/cdp-probe.mjs`
+- [covered] 4 条改写等待逻辑的浏览器车道与探针（`client-load`、`multi-window-banner`〔Wave 3 下沉〕、`client-error-chain`〔Wave 3 合并进 `ui-scene`〕、`ui-scene` + `cdp-probe`）均已真 Chromium 实跑 PASS → `checks/lanes/client-load.entry.ts`、`tests/client/wiring/instance-guard.spec.ts`、`checks/lanes/ui-scene.entry.ts`、`probes/browser-visual/cdp-probe.ts`
 - [policy] 全仓覆盖率棘轮在 `pre-push` 不再逐次触发，改由发布前 `release:verify`、每周 `fresh-clone.yml` CI 与阶段收口手动 `pnpm coverage:ratchet` 守底线 → `docs/testing.md`

@@ -211,13 +211,13 @@ describe('pre-push 增量覆盖率判据（isInstrumentedSource + checkIncrement
   it('isInstrumentedSource 严格对齐 vitest coverage.include 四组 glob 并排除 .d.ts 与非源码', () => {
     expect(isInstrumentedSource('packages/company-pack/src/index.ts')).toBe(true)
     expect(isInstrumentedSource('packages/company-pack/src/client/ui/Brand.tsx')).toBe(true)
-    expect(isInstrumentedSource('tools/lib/core/asset-lanes.mjs')).toBe(true)
-    expect(isInstrumentedSource('checks/lib/coverage-baseline.mjs')).toBe(true)
-    expect(isInstrumentedSource('probes/lib/session-drive.mjs')).toBe(true)
+    expect(isInstrumentedSource('tools/lib/core/asset-lanes.ts')).toBe(true)
+    expect(isInstrumentedSource('checks/lib/coverage-baseline.ts')).toBe(true)
+    expect(isInstrumentedSource('probes/lib/session-drive.ts')).toBe(true)
 
     expect(isInstrumentedSource('packages/company-pack/src/types.d.ts')).toBe(false)
-    expect(isInstrumentedSource('checks/lib/nested/deep.mjs')).toBe(false)
-    expect(isInstrumentedSource('probes/analyze/orient-probe.mjs')).toBe(false)
+    expect(isInstrumentedSource('checks/lib/nested/deep.ts')).toBe(false)
+    expect(isInstrumentedSource('probes/analyze/orient-probe.ts')).toBe(false)
     expect(isInstrumentedSource('docs/testing.md')).toBe(false)
     expect(isInstrumentedSource('')).toBe(false)
     expect(isInstrumentedSource(null)).toBe(false)
@@ -225,50 +225,50 @@ describe('pre-push 增量覆盖率判据（isInstrumentedSource + checkIncrement
 
   it('checkIncrementalCoverage：新增裸奔 0% 红、达标新文件绿、既有回退红、豁免放行、非源码忽略', () => {
     const base = {
-      files: { 'tools/lib/core/a.mjs': { statements: 90, branches: 80 } },
-      exemptions: [{ path: 'probes/lib/session-drive.mjs', reason: 'live', removeWhen: 'mocked' }],
+      files: { 'tools/lib/core/a.ts': { statements: 90, branches: 80 } },
+      exemptions: [{ path: 'probes/lib/session-drive.ts', reason: 'live', removeWhen: 'mocked' }],
     }
     // 1) 新文件完全没进统计（0/0）→ fail-closed 红
-    const missingNew = checkIncrementalCoverage({}, base, ['tools/lib/core/brand-new.mjs'])
-    expect(missingNew.checked).toEqual(['tools/lib/core/brand-new.mjs'])
+    const missingNew = checkIncrementalCoverage({}, base, ['tools/lib/core/brand-new.ts'])
+    expect(missingNew.checked).toEqual(['tools/lib/core/brand-new.ts'])
     expect(missingNew.violations.map(v => v.kind)).toEqual(['new-below-floor'])
 
     // 2) 新文件 statements 或 branches 低于 80/70 → 红；达标 → 绿
     const lowNew = checkIncrementalCoverage(
-      { 'tools/lib/core/brand-new.mjs': { statements: 85, branches: 65 } },
+      { 'tools/lib/core/brand-new.ts': { statements: 85, branches: 65 } },
       base,
-      ['tools/lib/core/brand-new.mjs'],
+      ['tools/lib/core/brand-new.ts'],
     )
     expect(lowNew.violations.map(v => v.kind)).toEqual(['new-below-floor'])
     const okNew = checkIncrementalCoverage(
-      { 'tools/lib/core/brand-new.mjs': { statements: 80, branches: 70 } },
+      { 'tools/lib/core/brand-new.ts': { statements: 80, branches: 70 } },
       base,
-      ['tools/lib/core/brand-new.mjs'],
+      ['tools/lib/core/brand-new.ts'],
     )
     expect(okNew.violations).toEqual([])
 
     // 3) 既有文件 statements 或 branches 回退 → 红；保持/提升 → 绿
     const regStmt = checkIncrementalCoverage(
-      { 'tools/lib/core/a.mjs': { statements: 89.9, branches: 80 } },
+      { 'tools/lib/core/a.ts': { statements: 89.9, branches: 80 } },
       base,
-      ['tools/lib/core/a.mjs'],
+      ['tools/lib/core/a.ts'],
     )
     expect(regStmt.violations.map(v => v.kind)).toEqual(['regressed'])
     const regBranch = checkIncrementalCoverage(
-      { 'tools/lib/core/a.mjs': { statements: 90, branches: 79 } },
+      { 'tools/lib/core/a.ts': { statements: 90, branches: 79 } },
       base,
-      ['tools/lib/core/a.mjs'],
+      ['tools/lib/core/a.ts'],
     )
     expect(regBranch.violations.map(v => v.kind)).toEqual(['regressed'])
     const okExisting = checkIncrementalCoverage(
-      { 'tools/lib/core/a.mjs': { statements: 92, branches: 82 } },
+      { 'tools/lib/core/a.ts': { statements: 92, branches: 82 } },
       base,
-      ['tools/lib/core/a.mjs'],
+      ['tools/lib/core/a.ts'],
     )
     expect(okExisting.violations).toEqual([])
 
     // 4) 显式豁免文件与非插桩文档不计入 checked / violations；空默认值安全
-    const skipped = checkIncrementalCoverage({}, base, ['probes/lib/session-drive.mjs', 'docs/testing.md'])
+    const skipped = checkIncrementalCoverage({}, base, ['probes/lib/session-drive.ts', 'docs/testing.md'])
     expect(skipped).toEqual({ checked: [], violations: [] })
     expect(checkIncrementalCoverage({})).toEqual({ checked: [], violations: [] })
   })

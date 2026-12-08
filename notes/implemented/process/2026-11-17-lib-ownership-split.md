@@ -38,7 +38,7 @@ Status: implemented
 - [covered] 回归与门禁自测：`pnpm test` 253 文件 / 2159 tests 全绿 → `tests/repo/structure/layering.spec.ts`
 - [covered] 类型面：`pnpm typecheck` exit 0（pack 两面 + 三个 test 配置） → `tsconfig.test-harness.json`
 - [covered] 覆盖率：`pnpm coverage:ratchet` PASS（196 文件） → `checks/lib/coverage-baseline.ts`
-- [covered] 行为面：`pnpm orient` / `diagnose` / `notes:audit` 均 exit 0 → `probes/lib/orient.mjs`
+- [covered] 行为面：`pnpm orient` / `diagnose` / `notes:audit` 均 exit 0 → `probes/lib/orient.ts`
 - [covered] 真挂载：`preset.entry` ALL PASS（6 角色 + 5 support） → `checks/lanes/preset.entry.ts`
 - [covered] 真启动 + 零挂载失败：`pnpm company` 起在 `127.0.0.1:60600`，`client-load.entry` ALL PASS → `checks/lanes/client-load.entry.ts`
 - [policy] 另两仓的 lib 归属各自决定（用户 2026-11-17：另两仓不归本仓管）；本仓只保证根名与面骨架同形 → `_backlog/_archive/research/maintenance-surface-taxonomy/README.md`
@@ -51,7 +51,7 @@ Status: implemented
 |---|---|---|---|
 | 依赖方向（共享地基自包含） | `pnpm test tests/repo/structure/layering.spec.ts` | 结构 / 服务装配 / 红 | 首轮红：`tools/lib 只能保持 keyless 纯逻辑…: ["checks/lib/repo-markdown.ts → local dependency leaves tools/lib [tools/lib/bug-coverage.mjs → checks/lib/repo-markdown.ts]"]` → 回滚 `repo-markdown`/`markdown-links` 到共享地基 → 绿 |
 | 仓库根与深度解耦 | `pnpm verify` | 结构 / 纯逻辑 / 红 | 红 1：`ERR_MODULE_NOT_FOUND … tools/lib/session/repo-markdown.mjs`；红 2：`Error: mdast-util-from-markdown 在 vendor 根包与 ui-primitives 成员处都解析不到` → 改 `findRepositoryRoot` 向上找根 → 全绿 |
-| 消费者统计口径 | `node tools/repo/test-census.mjs --write` | 结构 / 注册生命周期 / 红 | 红：`无消费者资产 57 → 53`（`probes/lib` 未被跳过，库文件被误算成探针消费者）→ `isSupportDir` 通用规则 → 回到 57 |
+| 消费者统计口径 | `node tools/repo/test-census.ts --write` | 结构 / 注册生命周期 / 红 | 红：`无消费者资产 57 → 53`（`probes/lib` 未被跳过，库文件被误算成探针消费者）→ `isSupportDir` 通用规则 → 回到 57 |
 | 覆盖率面 | `pnpm coverage:ratchet` | 回归 / 纯逻辑 / 红 | 红：`coverage-ratchet: 20 FAILURE(S)`（`checks/lib/ci-security-gates/*` 0% + `keyless-imports` 回退 + 两模块新增分支）→ 收窄 include / 移测试专属 / 抽纯函数补 spec → `PASS（196 文件）` |
 | 不变量测试不锁深度 | `pnpm test tests/repo/structure/pack-source.spec.ts` | 回归 / 工具定义 / 红 | 红：`expected … to contain "from '../lib/pack-source.mjs'"` → 改正则 → 绿 |
 | 全量结构 | `pnpm verify` | 结构 / 全类 / 红已见 | `verify: 全绿；2 门无对象（replay-fixture-freshness / replay-ui-freshness）` |

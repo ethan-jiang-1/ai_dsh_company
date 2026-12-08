@@ -682,14 +682,14 @@ describe('sanitizer 与字节工具', () => {
 
   // 负例留证 2026-11-19：install-manual.mjs 改字节，pipeline 指纹不变（BUG-263）；目录派生后必变。
   // 负例留证 2026-11-19：market-index.mjs 不在手写 5 条清单里，改它不触发重打（BUG-264）。
-  it('改发布面任一 .mjs 字节 → pipeline 指纹必变（BUG-263/264）', () => {
-    const MUTATE = ['tools/lib/release/install-manual.ts', 'tools/lib/release/market-index.ts', 'tools/release/market-index.mjs']
+  it('改发布面任一 .ts 字节 → pipeline 指纹必变（BUG-263/264）', () => {
+    const MUTATE = ['tools/lib/release/install-manual.ts', 'tools/lib/release/market-index.ts', 'tools/release/market-index.ts']
     const temp = mkdtempSync(join(tmpdir(), 'pipeline-inputs-'))
     try {
       for (const dir of ['tools/release', 'tools/lib/release']) {
         mkdirSync(join(temp, dir), { recursive: true })
         for (const name of readdirSync(join(ROOT, dir))) {
-          if (name.endsWith('.mjs')) copyFileSync(join(ROOT, dir, name), join(temp, dir, name))
+          if (name.endsWith('.ts') && !name.endsWith('.d.ts')) copyFileSync(join(ROOT, dir, name), join(temp, dir, name))
         }
       }
       mkdirSync(join(temp, 'tools/lib/core'), { recursive: true })
@@ -750,7 +750,7 @@ describe('sanitizer 与字节工具', () => {
   })
 
   it('market-index 也在发布输入集内（BUG-264）', () => {
-    expect(releasePipelineFiles(ROOT)).toContain('tools/release/market-index.mjs')
+    expect(releasePipelineFiles(ROOT)).toContain('tools/release/market-index.ts')
     expect(releasePipelineFiles(ROOT)).toContain('tools/lib/release/market-index.ts')
     expect(releasePipelineFiles(ROOT)).not.toContain('tools/lib/core/repository-layout.ts')
   })

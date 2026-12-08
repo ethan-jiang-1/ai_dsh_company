@@ -107,21 +107,21 @@ export function clientBundleProblem(root: string): ClientBundleProblem | undefin
   if (!existsSync(built)) {
     return {
       kind: 'missing',
-      detail: `pack client 未构建（${CLIENT_BUILD_FINGERPRINT_PATH.replace(/\/\.build-fingerprint$/, '')}/client.js 缺失）——先构建：node tools/dev/build-client.mjs`,
+      detail: `pack client 未构建（${CLIENT_BUILD_FINGERPRINT_PATH.replace(/\/\.build-fingerprint$/, '')}/client.js 缺失）——先构建：pnpm exec tsx tools/dev/build-client.ts`,
     }
   }
   const recorded = readClientBuildFingerprint(root)
   if (recorded === undefined) {
     return {
       kind: 'missing',
-      detail: `pack client 产物没有构建指纹（${CLIENT_BUILD_FINGERPRINT_PATH} 缺失）——无法判断是否由当前源码构建；先构建：node tools/dev/build-client.mjs`,
+      detail: `pack client 产物没有构建指纹（${CLIENT_BUILD_FINGERPRINT_PATH} 缺失）——无法判断是否由当前源码构建；先构建：pnpm exec tsx tools/dev/build-client.ts`,
     }
   }
   const current = clientSourceFingerprint(root)
   if (recorded !== current) {
     return {
       kind: 'stale',
-      detail: `pack client 产物过期（指纹 ${recorded.slice(0, 12)} ≠ 源码 ${current.slice(0, 12)}）——真页面断言会跑在旧字节上；先构建：node tools/dev/build-client.mjs`,
+      detail: `pack client 产物过期（指纹 ${recorded.slice(0, 12)} ≠ 源码 ${current.slice(0, 12)}）——真页面断言会跑在旧字节上；先构建：pnpm exec tsx tools/dev/build-client.ts`,
     }
   }
   return undefined

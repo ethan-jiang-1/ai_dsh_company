@@ -7,8 +7,8 @@
 ## P0 绝对铁律：严禁改动 `vendor/dsh/`
 
 - **零字节底线**：`vendor/dsh/` 是只读上游子模块，受控内容**绝对零字节改动**（仅允许 `.gitignore` 覆盖的构建产物）。
-- **唯一授权与手段**：对 `vendor/dsh` 的调整**只能由人类下达确定性、显性化指令触发**，且**唯一手段是经 [`tools/repo/sync-dsh.mjs`](../tools/repo/sync-dsh.mjs) 与上游同步**（[release.md](./contracts/release.md)）；Agent 禁擅改、写非上游提交或主动提议升 pin。撞限制只在 `packages/company-pack/` 扩展或反哺（[Note](../notes/implemented/process/2026-12-05-vendor-charter-and-upstream-sync-only.md)）。
-- **机械硬闸**：[`.githooks/pre-commit`](../.githooks/pre-commit)（禁改且校 `pin.mjs` 对齐）、`pnpm verify`（`vendor-pin`/`vendor-clean`/`vendor-charter`）与 [`.githooks/pre-push`](../.githooks/pre-push) 强制拦截；严禁绕过或删改闸门。
+- **唯一授权与手段**：对 `vendor/dsh` 的调整**只能由人类下达确定性、显性化指令触发**，且**唯一手段是经 [`tools/repo/sync-dsh.ts`](../tools/repo/sync-dsh.ts) 与上游同步**（[release.md](./contracts/release.md)）；Agent 禁擅改、写非上游提交或主动提议升 pin。撞限制只在 `packages/company-pack/` 扩展或反哺（[Note](../notes/implemented/process/2026-12-05-vendor-charter-and-upstream-sync-only.md)）。
+- **机械硬闸**：[`.githooks/pre-commit`](../.githooks/pre-commit)（禁改且校 `pin.ts` 对齐）、`pnpm verify`（`vendor-pin`/`vendor-clean`/`vendor-charter`）与 [`.githooks/pre-push`](../.githooks/pre-push) 强制拦截；严禁绕过或删改闸门。
 
 ## P1 任务入口与授权
 

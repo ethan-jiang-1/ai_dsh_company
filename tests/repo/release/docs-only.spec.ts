@@ -81,7 +81,7 @@ describe('就绪判据（BUG-282）', () => {
     expect(artifactAlignmentProblems({ manifest: { version: '9', sourceFingerprint: 's', pipelineFingerprint: 'p', artifact: { sha256: 'a' } }, ...expected })).toHaveLength(1)
     expect(readinessProblems({ manifest: { version: '0.0.0', sourceFingerprint: 's', pipelineFingerprint: 'p', artifact: { sha256: 'a' }, dirty: false, checks: { verify: 'pass', test: 'pass' } }, ...expected })).toEqual([])
     // 结构面：入口不再自带第二份比较（注释行不算）。去注释后统计调用点。
-    const code = readFileSync(join(ROOT, 'tools/release/release.mjs'), 'utf8')
+    const code = readFileSync(join(ROOT, 'tools/release/release.ts'), 'utf8')
       .split('\n').filter(line => !line.trim().startsWith('//')).join('\n')
     expect(code.match(/sharedReadinessProblems\(/g)?.length).toBe(3)   // 定义 + stamp + check
     expect(code.match(/artifactAlignmentProblems\(/g)?.length).toBe(1) // verify 的入口前置
@@ -103,11 +103,11 @@ describe('手册同源判据（BUG-280）', () => {
 })
 
 describe('bump/prepare 自动联动契约', () => {
-  it('release.mjs 的 bump/build 接线了 staged index、gen-catalog 与 client 指纹', () => {
-    const code = readFileSync(join(ROOT, 'tools/release/release.mjs'), 'utf8')
+  it('release.ts 的 bump/build 接线了 staged index、gen-catalog 与 client 指纹', () => {
+    const code = readFileSync(join(ROOT, 'tools/release/release.ts'), 'utf8')
       .split('\n').filter(line => !line.trim().startsWith('//')).join('\n')
     expect(code).toContain('updateStagedMarketIndex(')
-    expect(code).toContain("gen-catalog.mjs', '--write'")
+    expect(code).toContain("gen-catalog.ts', '--write'")
     expect(code).toContain('writeClientBuildFingerprint(ROOT)')
   })
 })

@@ -707,8 +707,8 @@ test('vendor-pin：删「未声明 vendor/dsh 铁律或未链接 policy §P0」�
     '.gitmodules': '[submodule "vendor/dsh"]\n\turl = https://github.com/deepseek-ai/deepseek-harness\n',
     '.githooks/pre-commit':
       '#!/bin/sh\nvendor/dsh\nDSH_ALLOW_VENDOR_PIN_BUMP\nexpectedSha\nstatus --porcelain\nunset GIT_DIR GIT_INDEX_FILE\n',
-    'docs/policy.md': '## P0 绝对铁律\nvendor/dsh 人类 sync-dsh.mjs\n',
-    'tools/repo/sync-dsh.mjs': 'PIN_CHANNEL_PATTERN.test(pin) assertProcessReview(review,\n',
+    'docs/policy.md': '## P0 绝对铁律\nvendor/dsh 人类 sync-dsh.ts\n',
+    'tools/repo/sync-dsh.ts': 'PIN_CHANNEL_PATTERN.test(pin) assertProcessReview(review,\n',
     'AGENTS.md': '# broken\n',
     'packages/company-pack/AGENTS.md': 'vendor/dsh [p](../../docs/policy.md#p0-x)\n',
     '_backlog/AGENTS.md': 'vendor/dsh [p](../docs/policy.md#p0-x)\n',
