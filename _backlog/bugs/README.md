@@ -10,21 +10,23 @@
 
 （无）— 2026-12-08 批 7 张全部已修并归档：`BUG-630/631/632/633/635`（commit `d76e6c2f`）、`BUG-634`（`b8539a53`）、`BUG-636`（`850e99e4`）。
 
-## 修复交接 · 2026-12-08 TS 对齐后探索工具链与 CSS 迁移缺陷批（5 张，未实施）
+## 修复交接 · 2026-12-08 TS 对齐后探索工具链与 CSS 迁移缺陷批（7 张，已结）
 
-**授权边界（唯一）**：用户 2026-12-08 指令 = **只报不修**（「别修bug，只要报就行了。除了报bug之外，不要动代码」）。
-本批卡停 `修复就绪`，**不实施、不提交**；实施需用户另行点名。
+**授权与流转**：用户 2026-12-08 先令「只报不修」，随后改为「先修后报」（因 `BUG-630/631` 挡住整条真浏览器观测链，
+不修则后续探索全盲）。本批 7 张**全部落修并归档**，证据提交 `d76e6c2f` / `b8539a53` / `850e99e4`。
 
-**为什么这一批值得先看**：`BUG-630` + `BUG-631` 让"真浏览器 UI 守卫"这条链**整条失明**——车道起不来（630），
-起来了对比度也是零检查（631）。这两条不修，`BUG-609/611/613/614/615/616/617` 那一整批守卫都只是纸面防线，
-本批其余三条也是在这条失明的链上补洞。
+| 组 | 卡 | 共同根因（证据） | 落修（唯一事实源） | 提交 |
+|---|---|---|---|---|
+| A 加载/序列化语义 | [630](../_archive/fixed_bugs/BUG-630-ui-scene-lane-dies-on-vendor-cjs-require-under-tsx.md) / [631](../_archive/fixed_bugs/BUG-631-contrast-audit-script-carries-transpiler-name-helper.md) | `.mjs→.ts` 后加载器换成 tsx：① `createRequire` 载入的 vendor 构建产物被 tsconfig `paths` 换成 vendor TS 源并按 CJS 编译（`rrule` default 互操作崩）；② `fn.toString()` 序列化进页面的脚本带上 esbuild `keepNames` 的 `__name` helper（页面 ReferenceError ⇒ 对比度零检查） | ① `seed-session` 改惰性动态 ESM `import()`；② `browser-audit` 去掉具名内层函数（内联算式）+ 构建期 `assertNoTranspilerHelpers` fail-loud + spec 反例守卫 | `d76e6c2f` |
+| B 0.2.2 扩展面 | [633](../_archive/fixed_bugs/BUG-633-session-menu-session-id-leak-and-unsatisfiable-layer0-assertion.md) | `session-id` 迁进 additive-only `ctx.contextMenus`（无 priority/shadow，重复 id 即 throw），本包层不可再抑制 ⇒ 旧「零泄漏」断言恒红 | 断言降为遥测 + 换成可满足的 fail-closed 正向断言（菜单必须带 Pin/Rename/Archive） | `d76e6c2f` |
+| C 夹具保真 | [635](../_archive/fixed_bugs/BUG-635-seeded-subagent-headers-miss-origin-so-history-never-loads.md) | 种子子代理缺 `origin: 'subagent'`（→ `subagent/unauthorized`）与 `subagent/descriptor` v3（→ `descriptor is corrupt`）；普通 fork 不能写 origin | `makeSessionHeader` 显式 `origin` 参数 + `withSubagentDescriptor`；one-shot 目录条目保持 v1（v3 需 `name`） | `d76e6c2f` |
+| D 迁移残留 | [632](../_archive/fixed_bugs/BUG-632-css-double-escape-leaks-literal-25b8-text.md) | `styles.ts`（JS 模板串）→ `.module.css` 时转义未降档，页面露出字面 `\25B8` | `content: '\25B8'` + 「真实 .css 不许出现 JS 双反斜杠转义」守卫 | `d76e6c2f` |
+| E 探针前置 | [634](../_archive/fixed_bugs/BUG-634-evidence-shots-skips-demo-seeding-and-fails-on-empty-shell.md) | 截图档在窄屏块之后回到 1440 时左栏仍是收起态（`[data-row-key]`=0）⇒ `active-chat` + 三条 `vendor-dom-hook` 假红 | Phase B 前置卫生：关弹层/清草稿/UI 自愈展开侧栏（reload 仅兜底，reload 的重连浮层会压住页签命中测试） | `b8539a53` |
+| F 标题回退 | [636](../_archive/fixed_bugs/BUG-636-subagent-chat-tab-falls-back-to-raw-session-id.md) | 上游 `subagentchat` 标题 `?? childSessionId`，冷启时页签标题永久裸 id | 用上游 `sidebarRightTabs` 的 `extension` 覆盖 `builtin` 同 kind，四级回退 + 中性词 | `850e99e4` |
 
-| 组 | 卡 | 共同根因（证据） | 修法（唯一事实源，未实施） | 顺序 | 证据 |
-|---|---|---|---|---|---|
-| A | BUG-630 / BUG-631 | TS 对齐第 3 阶段把车道从 `node *.entry.mjs` 换成 `tsx *.entry.ts` 后，**加载与转译语义**没跟上：① `createRequire` 载入的 vendor 构建产物被 tsconfig `paths` 换成 vendor TS 源并按 CJS 编译（`rrule` default 互操作崩）；② `fn.toString()` 序列化进浏览器的审计脚本带上 esbuild `keepNames` 的 `__name` helper（页面 ReferenceError） | ① `seed-session.ts` 顶层 `requireVendor(...)` → 惰性动态 ESM `import()`（进程内缓存）；② `browser-audit.ts` 去掉具名内层函数（`clamp255`/`linearize` 内联）+ 新增 `assertNoTranspilerHelpers()` 构建期 fail-loud + spec 守卫（注意：helper **在 vitest 下复现不出**，判据必须落在构建期运行时/车道） | 1 | `tsx checks/lanes/ui-scene.entry.ts --help` 崩（630）；`tsx -e` 自检 `__name=2`（631） |
-| B | BUG-633 | 0.2.2 把 `session-id` 迁到 **additive-only** `ctx.contextMenus`（`MenuRegistry.register` 无 priority/shadow、重复 id 即 throw），本包已按 D3 退役 shadow ⇒ 产品面泄漏不可在本包层消除；但 cdp-probe 仍断言"零泄漏"⇒ 车道从升 pin 起恒红 | 断言降级为**遥测**（`leaked` 保留在 `layoutChecks`）+ 换成可满足的 fail-closed 正向断言（菜单必须带 Pin/Rename/Archive）；不引入 CSS 遮蔽（违反零 CSS 净化） | 2 | `--isolated --audit-layout --slash-check` 唯一失败项 = `layer0-session-menu: leaked session-id action`（zh/en 双档） |
-| C | BUG-634 | `--evidence-shots` 在 cdp-probe 里隐式开启整套布局审计（`auditLayout = flag('--audit-layout') || evidenceShotsDir !== undefined`），而入口的隔离盘 seeding 条件不含该参数 ⇒ 截图档起在无现场的空壳盘，`active-chat` 前置必然不成立；**实测：只补 seeding 仍不够**（第 3 条实验），还有一处未定位的页面状态差异 | 先定位截图步骤改变了哪些页面状态；入口层把"截图 ⇒ 审计"显式化；可选把截图档与判红解耦 | 3 | `--isolated --evidence-shots` exit 1（`active-chat` + 3 条 `vendor-dom-hook`）；同参 `--isolated --audit-layout` PASS |
-| D | BUG-632 | `styles.ts`（JS 模板串）→ 真实 `.module.css` 时 CSS 转义未降档：JS 侧 `'\\25B8'` 等于 CSS 侧 `'\25B8'`，原样抄进 `.css` 后变成"转义反斜杠 + 文本 25B8" | `content: '\\25B8'` → `content: '\25B8'` + `client-css.spec.ts` 增加"真实 .css 不许出现 JS 双反斜杠转义"守卫（报红点名 `file:line`） | 4 | 真页面 `\25B8 任务拆解、委派依赖与协作动态`（作战室）与规则弹窗「补充具体做法」头；全仓仅此一处双反斜杠 |
+**本批核验**：`pnpm typecheck` / `lint` / `dup` / `test`（342 文件 3559 用例）/ `verify`（72/72）全绿；真浏览器
+`ui-scene --isolated --seeded`、`--seeded --lang en`、`--audit-layout --slash-check`、`--evidence-shots`、`client-load` 全绿；
+`vendor/dsh` 零字节改动。新增具名守卫 4 份（seed-session 加载/夹具、cdp-probe 会话菜单与 Phase B 前置、subagentchat 标题）。
 
 （历史已修批次：`BUG-610..629`（DSH 0.2.2 升级后 UI/UX 探索三轮缺陷批 20 张 / 3 P0 + 17 P1，commits `35239a81` / `34644c26` / `604409a4` / `2a48e001` / `6cf19a2b` / `30c571c6`，2026-12-07）、`BUG-597..609`（DSH 0.2.2 升级后 UI/UX 探索二轮缺陷批 13 张 / 1 P0 + 12 P1，commit `01319ad8`，2026-12-07）、`BUG-581..596`（DSH 0.2.2 升级后 UI/UX 探索缺陷批 16 张全 P1，commit `b0114c90`，2026-12-07）、`BUG-576..580`（DSH 0.2.2 迁移后全量测试资产与打包对账缺陷批，commit `a425fe02`，2026-12-07）、`BUG-575`（`pnpm window --detach` 独立常驻观察窗，commit `21b71132`，2026-12-06）、`BUG-574..568`（vendor 客户端缺口批，2026-12-05）、`BUG-567`、`BUG-566`、`BUG-544..565`、`BUG-523..543`、`BUG-473..522`、`BUG-448..472`、`BUG-432..447` 已修毕归档至 [`_archive/fixed_bugs/`](../_archive/fixed_bugs/README.md)。）
 
