@@ -160,8 +160,15 @@ export interface CatalogResult {
   readonly written: boolean
   readonly catalog: DeliverablesCatalog | null
   readonly path: string
-  /** 扫描时跳过的坏形状（目录冒充文件等）；调用方负责 warn，不静默。 */
+  /** 全部告警（坏形状 + 旧索引不可读/备份失败等）；调用方负责记录，不静默。 */
   readonly warnings: readonly string[]
+  /**
+   * 其中真正属于「扫描时跳过的坏形状」的条数（BUG-654）。
+   *
+   * 为什么与 {@link warnings} 分开：审计回执会把这一类说成「另有 N 条坏形状被跳过」，而 warnings 里还混着
+   * 「旧索引不可读」「备份失败」等**不是坏形状**的告警——直接用 `warnings.length` 会把它们一起算进去。
+   */
+  readonly badShapeCount: number
   /** 需要写盘时实际发生的写盘/安全错误（BUG-477：与「内容未变跳过」区分）。 */
   readonly writeError?: string
 }
@@ -178,7 +185,7 @@ export function regenerateCatalog(
 ): CatalogResult {
   const tr = (zh: string, en: string): string => ledgerText(lang, zh, en)
   const path = catalogPath(companyHome)
-  if (!existsSync(companyHome)) return { written: false, catalog: null, path, warnings: [] }
+  if (!existsSync(companyHome)) return { written: false, catalog: null, path, warnings: [], badShapeCount: 0 }
   let ledger = presented
   if (ledger === undefined) {
     const state = readPresentedLedger(companyHome)
@@ -188,6 +195,8 @@ export function regenerateCatalog(
   const previous = previousState.status === 'ok' ? previousState.catalog : null
   const scanned = scanCatalogEntries(companyHome, ledger, lang)
   const warnings = [...scanned.warnings]
+  // 先记下扫描阶段的坏形状条数：后面往 warnings 里追加的旧索引/备份告警不算坏形状（BUG-654）。
+  const badShapeCount = scanned.warnings.length
   // BUG-276：旧索引 corrupt/unsupported 不能静默当「没有历史」覆盖；先告警，再尽力留下旧字节。
   if (previousState.status === 'corrupt' || previousState.status === 'unsupported') {
     const rebuiltZh = `${path} 旧索引不可读或不受信（${previousState.error}），按重建处理`
@@ -214,14 +223,14 @@ export function regenerateCatalog(
     generatedAt: new Date().toISOString(),
   })
   if (previous !== null && JSON.stringify(previous.entries) === JSON.stringify(catalog.entries)) {
-    return { written: false, catalog: previous, path, warnings }
+    return { written: false, catalog: previous, path, warnings, badShapeCount }
   }
   try {
     ensureCompanyDir(companyHome, 'kb', { create: true })
   } catch (error) {
     const message = tr(`catalog 输出目录不安全：${(error as Error).message}`, `The catalog output directory is unsafe: ${(error as Error).message}`)
     warnings.push(message)
-    return { written: false, catalog: previous, path, warnings, writeError: message }
+    return { written: false, catalog: previous, path, warnings, badShapeCount, writeError: message }
   }
   let targetInfo
   try { targetInfo = lstatSync(path) } catch { targetInfo = null }
@@ -229,12 +238,12 @@ export function regenerateCatalog(
     // BUG-260：不静默替换 catalog 链接（不跟随写外/丢用户链接）。
     const message = tr(`${path} 是 symlink，拒绝写 catalog`, `${path} is a symlink; refusing to write the catalog`)
     warnings.push(message)
-    return { written: false, catalog: previous, path, warnings, writeError: message }
+    return { written: false, catalog: previous, path, warnings, badShapeCount, writeError: message }
   }
   if (targetInfo !== null && targetInfo.isDirectory()) {
     const message = tr(`${path} 被目录占用，未写 catalog`, `${path} is occupied by a directory; the catalog was not written`)
     warnings.push(message)
-    return { written: false, catalog: previous, path, warnings, writeError: message }
+    return { written: false, catalog: previous, path, warnings, badShapeCount, writeError: message }
   }
   try {
     writeCompanyAtomic(companyHome, RUN_BUNDLE_PATHS.catalog, `${JSON.stringify(catalog, null, 2)}\n`)
@@ -242,9 +251,9 @@ export function regenerateCatalog(
     // BUG-650：不把 Node 原始消息（含主机绝对路径与临时文件名）拼进用户回执。
     const message = tr(`catalog 写入失败：${writeFailureClause(error, tr)}`, `Writing the catalog failed: ${writeFailureClause(error, tr)}`)
     warnings.push(message)
-    return { written: false, catalog: previous, path, warnings, writeError: message }
+    return { written: false, catalog: previous, path, warnings, badShapeCount, writeError: message }
   }
-  return { written: true, catalog, path, warnings }
+  return { written: true, catalog, path, warnings, badShapeCount }
 }
 
 function isRealDirectory(dirPath: string): boolean {

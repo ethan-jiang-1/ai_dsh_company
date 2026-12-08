@@ -13,7 +13,7 @@
  * ⑤一个 workspace 的扫描不读另一个。
  */
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
@@ -661,5 +661,32 @@ describe('BUG-651：presented 账本写失败原因不含内部路径', () => {
     } finally {
       chmodSync(kb, 0o755)
     }
+  })
+})
+
+// 负例留证 2026-12-09：BUG-654。旧索引不可读/备份失败的告警会被 push 进同一个 warnings 数组；
+// 若调用方拿 `warnings.length` 当坏形状条数，审计回执会把它们误报成「N 条坏形状被跳过」。
+describe('BUG-654：坏形状条数与其它告警分开计', () => {
+  it('BUG-654：旧索引不可读时 badShapeCount 只数扫描阶段的坏形状', () => {
+    const root = workspaceKeepingKb()
+    deliverable(root)
+    // 旧索引损坏 + 备份目标被目录占用（不是坏形状，是"旧字节留不下来"的告警）
+    const path = catalogPath(root)
+    mkdirSync(dirname(path), { recursive: true })
+    writeFileSync(path, '{ definitely not json')
+    mkdirSync(`${path}.bak`)
+    const result = regenerateCatalog(root)
+    expect(result.warnings.length).toBeGreaterThan(0)
+    expect(result.badShapeCount).toBe(0)
+  })
+
+  it('BUG-654：扫描到坏形状时 badShapeCount 与坏形状告警数一致', () => {
+    const root = workspaceKeepingKb()
+    const dir = deliverable(root)
+    // meta.md 换成目录 ⇒ 扫描阶段判为坏形状
+    rmSync(join(dir, 'meta.md'), { force: true })
+    mkdirSync(join(dir, 'meta.md'))
+    const result = regenerateCatalog(root)
+    expect(result.badShapeCount).toBeGreaterThan(0)
   })
 })

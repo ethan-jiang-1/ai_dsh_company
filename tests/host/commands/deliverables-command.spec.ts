@@ -31,7 +31,7 @@ function mount(options = {}) {
   disposers.push(() => ctx.fiber.dispose())
   ctx.provide('commands', { register: (def: Def) => { definition = def; return () => {} } } as never)
   const audit = vi.fn(async () => ({ ledger: { schema: 1, updatedAt: '', paths: {}, slugs: {} }, path: 'p' }))
-  const regenerate = vi.fn(() => ({ warnings: [], written: false, catalog: null, path: 'x' }))
+  const regenerate = vi.fn(() => ({ warnings: [], badShapeCount: 0, written: false, catalog: null, path: 'x' }))
   const exportNow = vi.fn()
   registerDeliverablesCommand(ctx, {
     dataBlocked: false,
@@ -148,9 +148,26 @@ describe('registerDeliverablesCommand', () => {
     expect(exportNow).toHaveBeenCalled()
   })
 
+  // 负例留证 2026-12-09：BUG-654。回执原来用 `warnings.length` 当"坏形状条数"，而 warnings 里还混着
+  // 「旧索引不可读」「备份失败」等告警 ⇒ 会把它们一起说成"坏形状被跳过"。
+  it('BUG-654：只有坏形状条数才进回执，其它告警不冒充坏形状', async () => {
+    const { definition } = mount({
+      regenerate: vi.fn(() => ({
+        warnings: ['<kb>/deliverables-index.json 旧索引不可读（corrupt record），按重建处理', '旧索引备份失败：EACCES'],
+        badShapeCount: 0,
+        written: true,
+        catalog: null,
+        path: 'x',
+      })),
+    })
+    const result = await definition.handler({ rawInput: 'audit x true' })
+    expect(result.kind).toBe('success')
+    expect(result.text).not.toContain('坏形状被跳过')
+  })
+
   it('坏形状被跳过时回执点名数量', async () => {
     const { definition } = mount({
-      regenerate: vi.fn(() => ({ warnings: ['bad meta', 'bad final'], written: true, catalog: null, path: 'x' })),
+      regenerate: vi.fn(() => ({ warnings: ['bad meta', 'bad final'], badShapeCount: 2, written: true, catalog: null, path: 'x' })),
     })
     const result = await definition.handler({ rawInput: 'audit x true' })
     expect(result.kind).toBe('success')

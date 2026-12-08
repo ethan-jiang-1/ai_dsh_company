@@ -60,11 +60,17 @@ export interface DeliverablesCommandOptions {
 }
 
 function regenerationOutcome(
-  result: { readonly writeError?: string; readonly warnings?: readonly string[] } | undefined,
+  result: {
+    readonly writeError?: string
+    readonly warnings?: readonly string[]
+    readonly badShapeCount?: number
+  } | undefined,
 ): { readonly writeError: string | undefined; readonly skipped: number } {
+  // BUG-654：只把「扫描时跳过的坏形状」当成 skipped；warnings 里还混着旧索引不可读/备份失败等，
+  // 用 `warnings.length` 会把它们一起说成「坏形状被跳过」。
   return {
     writeError: result?.writeError,
-    skipped: result?.warnings?.length ?? 0,
+    skipped: result?.badShapeCount ?? 0,
   }
 }
 

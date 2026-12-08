@@ -474,7 +474,7 @@
 | 462 | 2026-12-04 | tests/host/workspace/workspace-doors.spec.ts:123 |
 | 463 | 2026-12-04 | tests/lib/presence/presence-board.spec.ts:516 |
 | 464 | 2026-12-04 | tests/client/tabs/company-tab-registration.spec.ts:396；tests/client/wiring/member-navigation.spec.ts:60 |
-| 465 | 2026-12-04 | tests/host/commands/deliverables-command.spec.ts:162 |
+| 465 | 2026-12-04 | tests/host/commands/deliverables-command.spec.ts:179 |
 | 466 | 2026-12-04 | tests/host/index/host-loader-composition.spec.ts:307；tests/host/ledger/presented-domain.spec.ts:208 |
 | 467 | 2026-12-04 | tests/host/commands/prd-gate.spec.ts:364；tests/host/delegation/compliance-guards.spec.ts:360 |
 | 468 | 2026-12-04 | tests/client/cultivation/cultivation-compose-context.spec.ts:406；tests/client/cultivation/cultivation-context-data.spec.ts:296；tests/client/cultivation/cultivation-context-data.spec.ts:297 |
@@ -486,7 +486,7 @@
 | 474 | 2026-12-04 | tests/host/index/host-loader-composition.spec.ts:371 |
 | 475 | 2026-12-04 | tests/host/workspace/workspace-doors.spec.ts:163 |
 | 476 | 2026-12-04 | tests/host/delegation/compliance-guards.spec.ts:386 |
-| 477 | 2026-12-04 | tests/host/commands/deliverables-command.spec.ts:186；tests/host/commands/deliverables-command.spec.ts:196；tests/host/ledger/presented-domain.spec.ts:287；tests/host/run-bundle/runtime-guard.spec.ts:157 |
+| 477 | 2026-12-04 | tests/host/commands/deliverables-command.spec.ts:203；tests/host/commands/deliverables-command.spec.ts:213；tests/host/ledger/presented-domain.spec.ts:287；tests/host/run-bundle/runtime-guard.spec.ts:157 |
 | 478 | 2026-12-04 | tests/host/ledger/presented-domain.spec.ts:267 |
 | 479 | 2026-12-04 | tests/host/ledger/presented-domain.spec.ts:304 |
 | 480 | 2026-12-04 | tests/host/cultivation/cultivation-command.spec.ts:621 |
