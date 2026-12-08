@@ -111,19 +111,32 @@ if (!has('--summary') && !has('--from-existing')) {
     // 清理工作树回来误命中旧 cache-meta.json 导致假绿。
     rmSync(cacheMetaPath, { force: true })
     console.log(`coverage-ratchet: 运行全量覆盖率（maxWorkers=${String(maxWorkers)}）`)
-    const result = spawnSync(
+    /**
+     * 跑一次全量覆盖率。
+     * @param workers - 并发 worker 数。
+     * @returns 子进程退出码（0 = 通过）。
+     */
+    const runCoverage = (workers: number): number | null => spawnSync(
       'pnpm',
       [
         '-s', 'exec', 'vitest', 'run',
-        `--maxWorkers=${String(maxWorkers)}`,
+        `--maxWorkers=${String(workers)}`,
         '--coverage',
         '--coverage.reporter=json-summary',
         '--coverage.reporter=json',
         `--coverage.reportsDirectory=${reportsDir}`,
       ],
       { cwd: root, stdio: 'inherit' },
-    )
-    if (result.status !== 0) {
+    ).status
+    let status = runCoverage(maxWorkers)
+    // BUG-665：并行 worker 下套件里有一处到 `localhost:3000` 的连接尝试会让某个 worker 以非零退出
+    // （串行跑同树全绿，实测 344 文件 3588 用例）。覆盖率门禁必须可判定，故失败时用**单 worker** 重试一次。
+    if (status !== 0 && maxWorkers > 1) {
+      console.error(`coverage-ratchet: 并行（maxWorkers=${String(maxWorkers)}）覆盖率运行失败，改用单 worker 重试一次（BUG-665）。`)
+      status = runCoverage(1)
+      if (status === 0) console.error('coverage-ratchet: 单 worker 重试通过——本次判据按串行结果。')
+    }
+    if (status !== 0) {
       console.error('coverage-ratchet: 覆盖率运行本身失败（测试红/构建问题）——先修测试，棘轮不判。')
       process.exit(1)
     }
