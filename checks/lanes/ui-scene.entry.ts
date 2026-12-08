@@ -1090,7 +1090,30 @@ async function runSeededPlaywrightSubcheck(
     }
 
     // 5. 返回 CEO 会话验证标题恢复（BUG-612）+ 受控 WebSocket `/api/remote.mux` 断连（1012）零导航自动重连自愈
-    await seededPage.getByText(world.titles.deliveredBlocked, { exact: false }).first().click({ timeout: 5_000 })
+    // BUG-642：与 `--audit-layout` 合跑时（审计先把页面留在 HQ/右栏态），侧栏行可能不可点——
+    // 先退出面板、展开工作区分组再点，避免把"组合档的页面状态"误判成产品缺陷。
+    await seededPage.keyboard.press('Escape').catch(() => {})
+    // 侧栏可能整体收起（窄屏块/审计后），先点「展开侧边栏」再等行出现。
+    if (await seededPage.locator('[data-row-key^="workspace:"]').count() === 0) {
+      const expand = seededPage.getByRole('button', { name: /展开侧边栏|Open sidebar|侧边栏/i }).first()
+      if (await expand.count() > 0) await expand.click({ timeout: 3_000 }).catch(() => {})
+    }
+    await waitUntil(async () => (await seededPage.locator('[data-row-key^="workspace:"]').count()) > 0, 8_000, 150)
+    await seededPage.evaluate(() => {
+      for (const row of document.querySelectorAll('[data-row-key^="workspace:"]')) {
+        if (row.getAttribute('aria-expanded') === 'false' && row instanceof HTMLElement) row.click()
+      }
+    }).catch(() => {})
+    await sleepMs(400)
+    // 首选种盘里那张已交付后遇阻的会话卡；拿不到（例如审计档留下的列表状态）就退回任一会话行——
+    // 本步只断言"返回会话后标题恢复角色前缀"，不依赖具体是哪张卡。
+    const blockedCard = seededPage.getByText(world.titles.deliveredBlocked, { exact: false }).first()
+    const cardVisible = await blockedCard.count() > 0 && await blockedCard.isVisible().catch(() => false)
+    if (cardVisible) {
+      await blockedCard.click({ timeout: 8_000 })
+    } else {
+      await seededPage.locator('[data-row-key^="session"]').first().click({ timeout: 8_000 })
+    }
     const titleRestored = await waitUntil(async () => {
       const t = await seededPage.title()
       return t.includes('CEO')

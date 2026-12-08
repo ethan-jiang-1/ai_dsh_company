@@ -1222,7 +1222,14 @@ try {
         const navBlacklist = /^(新会话|New session|New chat|插件|Plugins|自动化任务|Automations|梦之队总部|Dream Team HQ|更多|More|工作区|Workspaces|company-workspace)$/i;
         const all = [...document.querySelectorAll('aside button, nav button, aside [role="button"], [data-session-id], [role="treeitem"]')];
         const exact = all.find(el => /REQ-001|Product Kickoff|新产品立项/.test((el.textContent ?? '').trim()));
-        const byUntitled = exact ?? all.find(el => {
+        // BUG-642：先无条件挑带角色徽标的公司会话——只有公司会话被本包净化过斜杠菜单；
+        // 若落到 standard 会话，/goal 与 /compact 本来就该在（DSH 原生面），审计却会误判成泄漏。
+        const badgeRow = all.find(el => {
+          const rect = el.getBoundingClientRect();
+          return el.querySelector('[class*="wk-role-badge"]') !== null
+            && rect.left < 280 && rect.top > 240 && rect.height >= 24 && rect.height <= 48;
+        });
+        const byUntitled = exact ?? badgeRow ?? all.find(el => {
           const text = (el.textContent ?? '').trim();
           const rect = el.getBoundingClientRect();
           return rect.left < 280 && rect.top > 240 && rect.height >= 24 && rect.height <= 48
