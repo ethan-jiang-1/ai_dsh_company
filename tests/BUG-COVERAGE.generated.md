@@ -7,10 +7,10 @@
 
 | 指标 | 数量 |
 |---|---|
-| 已修卡 | 646 |
-| 有具名守卫 | 541 |
+| 已修卡 | 647 |
+| 有具名守卫 | 542 |
 | 无具名守卫 | 105 |
-| 覆盖率 | 83.7% |
+| 覆盖率 | 83.8% |
 
 ## 无具名守卫（候选缺口，按 opened 倒序）
 
@@ -667,3 +667,4 @@
 | 655 | 2026-12-09 | tests/tools/browser-audit.spec.ts:276；tests/tools/browser-audit.spec.ts:277 |
 | 656 | 2026-12-09 | tests/host/commands/deliverables-command.spec.ts:143 |
 | 657 | 2026-12-09 | tests/host/cultivation/cultivation-command.spec.ts:883；tests/host/cultivation/cultivation-command.spec.ts:886；tests/host/cultivation/cultivation-command.spec.ts:897 |
+| 658 | 2026-12-09 | tests/host/cultivation/cultivation-command.spec.ts:907；tests/host/cultivation/cultivation-command.spec.ts:910；tests/host/cultivation/cultivation-command.spec.ts:917 |

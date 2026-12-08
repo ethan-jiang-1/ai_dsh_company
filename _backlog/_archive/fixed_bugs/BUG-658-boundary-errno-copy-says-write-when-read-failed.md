@@ -1,14 +1,16 @@
 ---
-status: 修复就绪
+status: 已修
 severity: P2
 opened: 2026-12-09
 ---
 
 # BUG-658：命令边界的 errno 兜底说「写入培养数据失败…磁盘已满」，读失败时把人引错方向
 
-> 严重级别：P2（文案与失败面不符：`check`/`archive` 的读取失败被报成"写入失败 + 磁盘满"）｜发现：2026-12-09｜状态：修复就绪
+> 严重级别：P2（文案与失败面不符：`check`/`archive` 的读取失败被报成"写入失败 + 磁盘满"）｜发现：2026-12-09｜状态：已修｜审查：agent — 单测守卫 + 全链
 >
 > 用户 2026-12-09 放宽口径到 P0–P2 后纳入本批。
+
+> **留痕**：commit `24b3f410`（边界文案读写中性）
 
 ## 症状
 
@@ -51,3 +53,14 @@ npx vitest run tests/host/cultivation/cultivation-command.spec.ts   # BUG-658 �
 - `tests/host/cultivation/cultivation-command.spec.ts` 的 BUG-658 用例：文案含「读写」「不可读或不可写」、不再单说「写入培养数据失败（」；
   边界调用点用新名，旧名仅作别名；
 - `pnpm typecheck` / `lint` / `dup` / `test` / `verify` 全绿。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/host/cultivation/cultivation.ts`、`tests/host/cultivation/cultivation-command.spec.ts`
+- 红：`npx vitest run tests/host/cultivation/cultivation-command.spec.ts`
+- 绿：`npx vitest run tests/host/cultivation/cultivation-command.spec.ts`
+- 提交：commit 24b3f410
+
+红 = 文案仍为「写入培养数据失败（EACCES）：…不可写、磁盘已满」（`toContain('读写培养数据失败')` 失败）；
+绿 = 「读写培养数据失败（EACCES）：工作区或方法层目录不可读或不可写、磁盘已满…」，边界调用点改用 `cultivationIoErrnoText`。
+`pnpm test` 344 文件 3579 用例、typecheck/lint/dup/verify 全绿。
