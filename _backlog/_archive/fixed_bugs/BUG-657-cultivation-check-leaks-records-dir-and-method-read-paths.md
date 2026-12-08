@@ -1,14 +1,16 @@
 ---
-status: 修复就绪
+status: 已修
 severity: P2
 opened: 2026-12-09
 ---
 
 # BUG-657：`/cultivation check|revoke` 的「记录目录不可达」把绝对路径写进回执；读方法失败还拼原始 errno
 
-> 严重级别：P2（用户可见回执泄漏主机绝对路径：记录目录、方法 `SKILL.md` 路径；写入失败家族第八处站点）｜发现：2026-12-09｜状态：修复就绪
+> 严重级别：P2（用户可见回执泄漏主机绝对路径：记录目录、方法 `SKILL.md` 路径；写入失败家族第八处站点）｜发现：2026-12-09｜状态：已修｜审查：agent — 单测守卫 + 全链
 >
 > 用户 2026-12-09 放宽口径到 P0–P2 后纳入本批。
+
+> **留痕**：commit `3cd9f17c`（check/revoke 去路径）
 
 ## 症状
 
@@ -59,3 +61,14 @@ BUG-647/648/650/651/652/653/656 已把「写入失败」与「存法术语」收
 
 `listMethods` 抛错时仍走命令边界的兜底归一，措辞是「写入培养数据失败」——读失败说成"写入"不精确；属 BUG-649 同族的措辞问题，
 留待下一轮确认是否单列。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/host/cultivation/cultivation.ts`、`tests/host/cultivation/cultivation-command.spec.ts`
+- 红：`npx vitest run tests/host/cultivation/cultivation-command.spec.ts`
+- 绿：`npx vitest run tests/host/cultivation/cultivation-command.spec.ts`
+- 提交：commit 3cd9f17c
+
+红 = 源内仍有两处 `记录目录不可达：${recordsDir}` 与一处 `读方法 ${slug} 失败：${(error as Error).message}`；
+绿 = 三处全部改为无路径文案 + `cultivationFailureReason`，且该函数对带 `<home>` 路径的 EACCES 只返回 errno 码。
+`pnpm test` 344 文件 3577 用例、typecheck/lint/dup/verify 全绿。
