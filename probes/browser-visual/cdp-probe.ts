@@ -1683,6 +1683,38 @@ try {
     await handle.setViewport(1440, 900)
     await applyTheme('light')
     await setRightSidebar(false)
+    // BUG-634：Phase B 前置卫生。窄屏块（390x844）会把左栏收进抽屉、并在 composer 里留下 `/req`
+    // 与斜杠弹层；`--evidence-shots` 档因为多跑了几次 `Page.captureScreenshot` 往返，回到 1440x900
+    // 时左栏仍处于未展开态（实测 `[data-row-key]` = 0，而 `--audit-layout` 同刻 = 7），Phase B 的
+    // `enterActiveSessionKeyless` 于是找不到可点会话，连带三条 vendor-dom-hook 断言全部落空。
+    // 这里先关弹层/清草稿，再走 UI 自愈（展开侧栏）；仍无行才重载一次页面。
+    await handle.pressKey('Escape')
+    await handle.pressKey('Escape')
+    await evaluate(`(() => {
+      const editable = document.querySelector('[data-composer-input][contenteditable="true"]');
+      if (editable !== null) {
+        editable.focus();
+        document.execCommand('selectAll', false);
+        document.execCommand('delete', false);
+      }
+      return true;
+    })()`)
+    let rowsBeforePhaseB = Number(await evaluate('(() => document.querySelectorAll(\'[data-row-key]\').length)()'))
+    if (!(rowsBeforePhaseB > 0)) {
+      await evaluate(`(() => {
+        const btn = [...document.querySelectorAll('button')].find(b => /展开侧边栏|打开侧边栏|Open sidebar|侧边栏/i.test(b.getAttribute('aria-label') ?? ''));
+        if (btn instanceof HTMLElement) btn.click();
+        return true;
+      })()`)
+      await sleep(400)
+      rowsBeforePhaseB = Number(await evaluate('(() => document.querySelectorAll(\'[data-row-key]\').length)()'))
+    }
+    if (!(rowsBeforePhaseB > 0)) {
+      await evaluate('(() => { location.reload(); return true })()')
+      await waitForCondition('document.querySelectorAll(\'[data-row-key]\').length > 0', 8000, 120)
+      await closeGetStarted()
+      await sleep(600)
+    }
     const activeEntered = await enterActiveSessionKeyless()
     if (!activeEntered) {
       layoutFailures.push('active-chat: failed to open an active non-blank conversation')
