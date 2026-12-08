@@ -1,14 +1,16 @@
 ---
-status: 修复就绪
+status: 已修
 severity: P1
 opened: 2026-12-08
 ---
 
 # BUG-637：右栏指南入口（War Room / Archives 卡片）的 `openTab` 绕过 `openOnSessionSurface` 守卫 ⇒ 无会话面时点击抛未捕获错误、页签不打开
 
-> 严重级别：P1（用户可见：点卡片没反应 + 控制台未捕获 pageerror）｜发现：2026-12-08｜状态：修复就绪
+> 严重级别：P1（用户可见：点卡片没反应 + 控制台未捕获 pageerror）｜发现：2026-12-08｜状态：已修｜审查：agent — 守卫红→绿 + 探索扫描定位
 >
 > **场景**：右栏「今日案头」指南里点「作战室 / 档案室」卡片；`sidebarRight.mounted` 为 `undefined` 的时段（HQ 面板占位、刚切回会话、切换中的过渡帧）就会命中。
+
+> **留痕**：commit `34dd2a74`（指南入口 openTab 补守卫）
 
 ## 症状
 
@@ -56,3 +58,16 @@ const openTab = (kind: string): void => { scoped.sidebarRight.openTab(kind) }
 - 在册复现序列下不再出现 `sidebarRight: no session surface is mounted` pageerror，且指南卡片在无会话面时也能在 1.5s 内打开页签（或走 `returnToMain` 后打开）；
 - `ui-scene --isolated --seeded` / `--audit-layout --slash-check` 仍 ALL PASS；
 - 新增具名守卫断言"指南入口注入的 openTab 走守卫"。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/client/tabs/company-tab-registration.ts`、`tests/client/tabs/company-tab-registration.spec.ts`
+- 红：`npx vitest run tests/client/tabs/company-tab-registration.spec.ts`
+- 绿：`npx vitest run tests/client/tabs/company-tab-registration.spec.ts`
+- 提交：commit 34dd2a74
+
+红 = 把 `openTab` 改回裸调用后新用例立刻红（`expected "vi.fn()" to not be called at all, but actually been called 1 times`，
+即"无会话面也直接开、且真实服务在该状态抛 `no session surface is mounted`"）；绿 = 同档 10/10 通过，
+`openTab` 在 mounted 就绪后只被调用一次。
+真浏览器侧证据 = 探索扫描在「HQ → 返回会话 → 立刻点指南卡片」序列上命中
+`pageerror: sidebarRight: no session surface is mounted`（本批修复前的扫描日志）。
