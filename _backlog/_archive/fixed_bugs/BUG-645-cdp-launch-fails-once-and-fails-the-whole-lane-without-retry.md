@@ -1,14 +1,16 @@
 ---
-status: 修复就绪
+status: 已修
 severity: P2
 opened: 2026-12-09
 ---
 
 # BUG-645：CDP 驱动拉 Chrome 只有一次机会——偶发 `DevToolsActivePort never appeared` 会让整档真浏览器车道红在启动阶段，且错误里没有任何诊断信息
 
-> 严重级别：P2（门禁稳定性：环境抖动被当成产品失败，且无从定位）｜发现：2026-12-09｜状态：修复就绪
+> 严重级别：P2（门禁稳定性：环境抖动被当成产品失败，且无从定位）｜发现：2026-12-09｜状态：已修｜审查：agent — 具名守卫 + 两档车道
 >
 > 用户 2026-12-09 放宽口径到 P0–P2 后纳入本批。
+
+> **留痕**：commit `8881a0d7`（CDP 拉起重试）
 
 ## 症状
 
@@ -57,3 +59,15 @@ pnpm exec tsx checks/lanes/ui-scene.entry.ts --isolated --audit-layout --slash-c
 
 - `tests/tools/cdp-driver-launch-retry.spec.ts` 具名守卫（重试存在 + 退出信息进错误）；
 - 四档真浏览器车道连跑不再因启动阶段偶发失败而红；`typecheck`/`lint`/`dup`/`test`/`verify` 全绿。
+
+## 修复证据
+
+- 改动面：`tools/drivers/cdp-driver.ts`、`tests/tools/cdp-driver-launch-retry.spec.ts`
+- 红：`npx vitest run tests/tools/cdp-driver-launch-retry.spec.ts`
+- 绿：`npx vitest run tests/tools/cdp-driver-launch-retry.spec.ts`
+- 提交：commit 8881a0d7
+
+红 = 把 `startChrome` 的重试与 `exitInfo` 去掉 ⇒ 守卫红（`started = await startChrome(profileDir)` 重试分支与
+`chrome exit=${...}` 诊断都在断言里）；绿 = 守卫通过 + `--isolated --seeded` 与
+`--isolated --audit-layout --slash-check` 两档真浏览器 ALL PASS，`pnpm test` 343 文件 3561 用例全绿。
+真实现象证据：2026-12-09 四档连跑时第三档 `"error":"DevToolsActivePort never appeared"`，单跑同档 ALL PASS。
