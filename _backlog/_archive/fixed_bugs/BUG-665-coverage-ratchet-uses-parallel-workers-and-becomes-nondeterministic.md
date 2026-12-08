@@ -1,14 +1,16 @@
 ---
-status: 修复就绪
+status: 已修
 severity: P2
 opened: 2026-12-09
 ---
 
 # BUG-665：`coverage:ratchet` 并行 worker 下不可判定——同一树串行全绿、并行报「覆盖率运行本身失败」
 
-> 严重级别：P2（发布门无法给出判据：要么红得莫名，要么得手工加参数才跑得下去）｜发现：2026-12-09｜状态：修复就绪
+> 严重级别：P2（发布门无法给出判据：要么红得莫名，要么得手工加参数才跑得下去）｜发现：2026-12-09｜状态：已修｜审查：agent — 对照实验 + 全链
 >
 > 用户 2026-12-09 放宽口径到 P0–P2 后纳入本批。
+
+> **留痕**：commit `6b18c5bb`（覆盖率棘轮串行重试）
 
 ## 症状
 
@@ -62,3 +64,14 @@ pnpm coverage:ratchet --force --maxWorkers 1  # 串行：正常给出判据
 
 重试只是让门禁可判定；**根因**（哪段客户端代码在默认源上连 3000）未定位，且本次串行判定仍报 5 处覆盖回归
 （`CultivationBoardSections` / `CultivationInbox` / `company-guide` / `safe-file` / `browser-audit`）——补测属 BUG-662 的延续。
+
+## 修复证据
+
+- 改动面：`checks/audit/coverage-ratchet.ts`
+- 红：`pnpm coverage:ratchet --force`（修复前：`覆盖率运行本身失败`，无判据）
+- 绿：`pnpm coverage:ratchet --force`（修复后：自动单 worker 重试并给出判据）
+- 提交：commit 6b18c5bb
+
+对照实验（决定性）：同树同参只改并发度——串行 `vitest run --coverage --maxWorkers=1` exit 0（344 文件 3588 用例），
+并行档整轮失败。修复后并行档失败会自动串行重试并打印 `改用单 worker 重试一次（BUG-665）`。
+`pnpm test` / typecheck / lint / dup / verify 全绿。

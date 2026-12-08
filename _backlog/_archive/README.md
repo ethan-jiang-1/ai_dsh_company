@@ -1,5 +1,6 @@
 # _archive/ · 离开活跃区
 - [BUG-662](fixed_bugs/BUG-662-coverage-ratchet-regressed-because-new-branches-had-no-tests.md) — 已修（`56ad523e`）：补五组用例把覆盖回归拉回（覆盖率运行本身受 `:3000` 环境问题未复跑，卡内有记录）。
+- [BUG-665](fixed_bugs/BUG-665-coverage-ratchet-uses-parallel-workers-and-becomes-nondeterministic.md) — 已修（`6b18c5bb`）：覆盖率棘轮并行失败时自动单 worker 重试，门禁恢复可判定。
 - [BUG-664](fixed_bugs/BUG-664-safe-file-reasons-embed-absolute-path-and-raw-errno.md) — 已修（`f4801307`）：safe-file 的不安全/不可读文案只给相对位置或文件名，不再带主机路径与 errno 原文。
 - [BUG-663](fixed_bugs/BUG-663-unsafe-path-typed-errors-render-host-prefix-in-receipts.md) — 已修（`56ad523e`）：typed 不安全路径错误的回执去主机前缀。
 - [BUG-661](fixed_bugs/BUG-661-req-check-missing-docs-receipt-leaks-absolute-drafts-path.md) — 已修（`691e545f`）：`/req check` 缺文档回执改用相对 drafts 位置。
