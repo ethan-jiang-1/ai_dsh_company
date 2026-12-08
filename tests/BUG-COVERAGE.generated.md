@@ -8,15 +8,14 @@
 | 指标 | 数量 |
 |---|---|
 | 已修卡 | 654 |
-| 有具名守卫 | 548 |
-| 无具名守卫 | 106 |
-| 覆盖率 | 83.8% |
+| 有具名守卫 | 549 |
+| 无具名守卫 | 105 |
+| 覆盖率 | 83.9% |
 
 ## 无具名守卫（候选缺口，按 opened 倒序）
 
 | BUG | opened | slug |
 |---|---|---|
-| 665 | 2026-12-09 | coverage-ratchet-uses-parallel-workers-and-becomes-nondeterministic |
 | 183 | 2026-11-14 | notes-root-symlink-followed |
 | 180 | 2026-11-14 | walk-company-dirs-windows-dotdot |
 | 179 | 2026-11-14 | internal-dotdot-over-rejected |
@@ -675,3 +674,4 @@
 | 662 | 2026-12-09 | tests/client/cultivation/cultivation-board.spec.ts:653；tests/client/cultivation/cultivation-data.spec.ts:516；tests/host/cultivation/cultivation-command.spec.ts:939；tests/host/cultivation/cultivation-command.spec.ts:940 |
 | 663 | 2026-12-09 | tests/host/cultivation/cultivation-command.spec.ts:962；tests/host/cultivation/cultivation-command.spec.ts:963 |
 | 664 | 2026-12-09 | tests/host/fs/safe-file.spec.ts:76；tests/host/fs/safe-file.spec.ts:77 |
+| 665 | 2026-12-09 | tests/tools/coverage-ratchet-retry.spec.ts:17；tests/tools/coverage-ratchet-retry.spec.ts:20 |
