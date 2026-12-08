@@ -7,8 +7,8 @@
 
 | 指标 | 数量 |
 |---|---|
-| 已修卡 | 652 |
-| 有具名守卫 | 547 |
+| 已修卡 | 653 |
+| 有具名守卫 | 548 |
 | 无具名守卫 | 105 |
 | 覆盖率 | 83.9% |
 
@@ -673,3 +673,4 @@
 | 661 | 2026-12-09 | tests/host/commands/req-command.spec.ts:619；tests/host/commands/req-command.spec.ts:620 |
 | 662 | 2026-12-09 | tests/client/cultivation/cultivation-board.spec.ts:653；tests/client/cultivation/cultivation-data.spec.ts:516；tests/host/cultivation/cultivation-command.spec.ts:939；tests/host/cultivation/cultivation-command.spec.ts:940 |
 | 663 | 2026-12-09 | tests/host/cultivation/cultivation-command.spec.ts:962；tests/host/cultivation/cultivation-command.spec.ts:963 |
+| 664 | 2026-12-09 | tests/host/fs/safe-file.spec.ts:76；tests/host/fs/safe-file.spec.ts:77 |
