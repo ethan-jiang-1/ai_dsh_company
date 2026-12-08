@@ -1,0 +1,56 @@
+# Agent Note: 探索底座的判据必须锚在产品态上，失败必须自诊断
+
+Status: implemented
+
+> Owns: `checks/lanes/ui-scene.entry.ts`
+> Pin: `tests/tools/ui-scene-seeded-session-click.spec.ts`
+> Supersedes: 无
+
+> （2026-12-09）
+
+## 问题
+
+TS 对齐后的一轮探索（缺陷卡 `BUG-630..646`）在真浏览器链上连续撞到八种同形的错：**门禁/探针把判据或入口锚在"碰巧的状态"上**，于是产品是对的、门禁是红的，或者反过来——产品坏了、门禁是绿的：
+
+1. **加载语义错位**：车道用 `createRequire` 载 vendor 构建产物，tsconfig `paths` 把它换成了 TS 源并按 CJS 编译（`rrule` default 互操作崩），整条链在 import 期就死。
+2. **序列化脚本带转译器 helper**：`fn.toString()` 进页面的对比度脚本带上 esbuild `keepNames` 的 `__name`，页面 `ReferenceError` ⇒ 对比度检查恒零命中（假绿）。
+3. **夹具与真运行态不对齐**：种子子代理缺 `origin: 'subagent'` 与 `subagent/descriptor` v3，历史永远读不出来（`subagent/unauthorized` / `descriptor is corrupt`），探针却在断言别的东西。
+4. **判据锚在错误会话上**：审计"进哪个会话"落到 standard 会话，用公司会话的斜杠净化判据去审 DSH 原生面（`/goal`、`/compact` 本就该在）⇒ EN 审计恒红、zh 只是碰巧同色。
+5. **入口状态没清**：截图档在窄屏块之后回到宽屏，左栏仍是抽屉态（`[data-row-key]` 实为零）；晚弹 onboarding 遮罩在新建会话后盖住页面 ⇒ 点击静默落空，脚本却继续取样。
+6. **种子世界与语言不同源**：`--lang en` 的隔离盘照写中文底牌，EN 清洁度只抓两个页签 ⇒ 同一实例的 HQ「底牌与规矩」满屏中文仍全绿。
+7. **入口进程起不来**：CDP 拉 Chrome 只有一次机会，`DevToolsActivePort never appeared` 让整档红在启动阶段，且 `stdio: 'ignore'` 不收集退出码。
+8. **能力修了却没接到门禁上**：判据已扩到 HQ 四空间，CI 仍跑只覆盖两个页签的旧组合档。
+
+## 决定
+
+把「判据锚在产品态 + 失败即诊断」写成探索底座的四条硬规则（都已在 `checks/`、`probes/`、`tools/` 落地）：
+
+1. **入口先自愈再取样**：进 Phase B / 点会话卡之前先关弹层、清草稿、展开侧栏与工作区分组；拿不到目标卡就退回"任一会话行"这类等价目标，绝不让"点不到"伪装成产品失败（`BUG-634`、`BUG-643`）。
+2. **判据锚定产品态**：要求公司会的判据就**先挑带角色徽标的公司会话**（`BUG-642`）；只有产品态成立时才判红，否则明确记为跳过并写理由。
+3. **种子世界与语言/判据同源**：种盘底牌按 `LANG` 给（`BUG-641`），判据要覆盖哪一面就必须**实测抓那一面的文本**（HQ 四空间），不靠"另一个开关可能抓到了"。
+4. **失败要能自诊断**：拉起失败换一次性 profile 重试一次，并把子进程退出码/信号写进错误（`BUG-645`）；新能力落地后同步升级 CI 调用档（`BUG-646`），否则能力空转。
+
+`vendor/dsh/` 仍零字节改动：以上全部落在本仓的车道、探针、驱动与夹具上。
+
+## 备选方案
+
+- **改 vendor 客户端补 `data-*` 钩子或改斜杠菜单**：被否——`policy §P0` 绝对铁律，且上游行为（standard 会话保留 `/goal`、`/compact`）本身是对的，错的是我们的判据范围。
+- **放宽/跳过判据换绿**：被否。跳过会让"EN 清洁度"退化成口号；正确做法是把判据锚到产品态上并加实测抓取（`BUG-641/642`）。
+- **只在本地跑组合档、不进 CI**：被否。组合档能力不进 CI 就是空转（`BUG-646` 的教训），CI 才是这条判据的常驻执行者。
+- **给每个失败点加超时**：被否。`BUG-643` 实测把超时从 5s 提到 8s 仍红——元素不在 DOM，加时间治不了锚错。
+
+## 后果
+
+付出的代价：EN 档多跑一次布局审计（CI 时长增加）；种盘夹具要按语言维护两份底牌内容；驱动多一层重试分支，启动路径不再是"一条直线"。
+
+买到的：EN 清洁度从两个页签扩到十个页签/HQ 视图且真跑在 CI 上；`--seeded` 与 `--audit-layout` 的组合档从"永远红"变成可用的常驻档；启动失败有可读诊断而不是一句"没出现"；八张卡的具名守卫把这些形状钉住，回归时红在具体判据上而不是红在"莫名超时"。
+
+上游仍有一处不归我们修：DSH 原生会话行的标题元素是 `overflow:hidden + text-overflow:ellipsis`，整条祖先链没有 `title`/`aria-label`，长会话名在侧栏读不全——属 `ui-reference` 供应商代码，按铁律只记录不改。
+
+## 验证
+
+- `checks/lanes/ui-scene.entry.ts` 的 EN 档若退回两视图档，日志会打印 `en 页面无中文残留（2 个页签/HQ 视图）` 而不再覆盖 HQ；三档组合档才会打印十个视图——守卫 `tests/repo/ci-en-lane-coverage.spec.ts` 在 CI 行被改回旧档时红。
+- `tools/drivers/cdp-driver.ts` 若去掉重试与退出诊断，`tests/tools/cdp-driver-launch-retry.spec.ts` 红。
+- 种盘底牌若改回无条件中文，`tests/tools/seed-session.spec.ts` 的 BUG-641 用例红。
+- 种盘子检查若改回按标题直点，`tests/tools/ui-scene-seeded-session-click.spec.ts` 红。
+- 审计会话挑选若删掉"先挑公司会话"一档，`tests/tools/cdp-probe-company-session-pick.spec.ts` 红。
