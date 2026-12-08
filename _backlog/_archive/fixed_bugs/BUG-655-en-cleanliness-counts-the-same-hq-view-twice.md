@@ -1,14 +1,16 @@
 ---
-status: 修复就绪
+status: 已修
 severity: P2
 opened: 2026-12-09
 ---
 
 # BUG-655：三档组合档的 EN 清洁度把同一个 HQ 空间算两次——日志声称「10 个页签/HQ 视图」，唯一视图只有 6 个
 
-> 严重级别：P2（门禁输出口径失真：覆盖数字虚高，读日志的人会以为覆盖面更大）｜发现：2026-12-09｜状态：修复就绪
+> 严重级别：P2（门禁输出口径失真：覆盖数字虚高，读日志的人会以为覆盖面更大）｜发现：2026-12-09｜状态：已修｜审查：agent — 三档车道实跑 + 用例
 >
 > 用户 2026-12-09 放宽口径到 P0–P2 后纳入本批。
+
+> **留痕**：commit `b4d59beb`（EN 视图去重）
 
 ## 症状
 
@@ -59,3 +61,14 @@ pnpm exec tsx checks/lanes/ui-scene.entry.ts --isolated --seeded --audit-layout 
 - 三档组合档日志由「10 个页签/HQ 视图」变为「6 个页签/HQ 视图」且仍 ALL PASS；
 - `tests/tools/browser-audit.spec.ts` 的 BUG-655 用例：两路同名只算一次、后到覆盖先到、`(attached)` 被忽略、只有审计一路时也正确；
 - `pnpm typecheck` / `lint` / `dup` / `test` / `verify` 全绿。
+
+## 修复证据
+
+- 改动面：`tools/lib/probe/browser-audit.ts`、`checks/lanes/ui-scene.entry.ts`、`tests/tools/browser-audit.spec.ts`
+- 红：`npx vitest run tests/tools/browser-audit.spec.ts`
+- 绿：`npx vitest run tests/tools/browser-audit.spec.ts`
+- 提交：commit b4d59beb
+
+红 = 去掉 `mergeEnViews` 的去重（直接拼两路数组）⇒ 用例拿到重复的 `HQ:Briefing` 两条、`texts.length` 不等于唯一视图数；
+绿 = 去重后标题列表唯一且后到覆盖先到。真浏览器：`--isolated --seeded --audit-layout --lang en` 同档日志由
+「10 个页签/HQ 视图」变为「6 个页签/HQ 视图」且 ALL PASS；`pnpm test` 344 文件 3575 用例、typecheck/lint/dup/verify 全绿。
