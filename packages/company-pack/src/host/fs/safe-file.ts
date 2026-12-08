@@ -7,6 +7,8 @@
  */
 import { lstatSync, readFileSync, realpathSync } from 'node:fs'
 import { isAbsolute, relative, resolve } from 'node:path'
+import { basename, sep } from 'node:path'
+import { writeFailureClause } from './write-failure.ts'
 
 export type PlainFileProblem = 'missing' | 'symlink' | 'not-file' | 'outside' | null
 
@@ -47,6 +49,18 @@ export type CompanySafeRead =
     readonly reasonEn: string
   }
 
+/**
+ * 回执里的安全展示路径（BUG-664）：在公司盘根内给 `.dsh-company/<相对>`，根外只给文件名。
+ * @param root - 公司盘根（`…/.dsh-company`）。
+ * @param path - 目标绝对路径。
+ * @returns 不含主机前缀的展示串。
+ */
+function displayPath(root: string, path: string): string {
+  const prefix = root.endsWith(sep) ? root : `${root}${sep}`
+  if (path.startsWith(prefix)) return `.dsh-company/${path.slice(prefix.length)}`
+  return basename(path)
+}
+
 /** 读取普通文件并保留 missing 与 unsafe（symlink/非普通文件/越界）区分（BUG-512/BUG-513）。 */
 export function readFileInsideState(root: string, path: string): CompanySafeRead {
   const problem = plainFileProblem(root, path)
@@ -57,8 +71,9 @@ export function readFileInsideState(root: string, path: string): CompanySafeRead
     return {
       kind: 'unsafe',
       problem,
-      reasonZh: `路径不安全（${labelZh}）：${path}`,
-      reasonEn: `Unsafe path (${labelEn}): ${path}`,
+      // BUG-664：回执只给相对位置，不回显主机绝对路径。
+      reasonZh: `路径不安全（${labelZh}）：${displayPath(root, path)}`,
+      reasonEn: `Unsafe path (${labelEn}): ${displayPath(root, path)}`,
     }
   }
   try {
@@ -67,8 +82,8 @@ export function readFileInsideState(root: string, path: string): CompanySafeRead
     return {
       kind: 'unsafe',
       problem: 'not-file',
-      reasonZh: `文件不可读（${(error as Error).message}）：${path}`,
-      reasonEn: `Unreadable file (${(error as Error).message}): ${path}`,
+      reasonZh: `文件不可读（${writeFailureClause(error, zh => zh)}）：${displayPath(root, path)}`,
+      reasonEn: `Unreadable file (${writeFailureClause(error, (_zh, en) => en)}): ${displayPath(root, path)}`,
     }
   }
 }

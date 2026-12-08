@@ -1,3 +1,5 @@
+import { readFileInsideState } from '../../../packages/company-pack/src/host/fs/safe-file.ts'
+import { chmodSync } from 'node:fs'
 /**
  * workspace 可写目录里「可读普通文件」的判据（2026-11-15，src↔tests 目录对齐卡：host 例外清零）。
  *
@@ -66,5 +68,48 @@ describe('可读普通文件判据', () => {
     expect(isInside(root, outside)).toBe(false)
     expect(plainFileProblem(root, outside)).toBe('outside')
     expect(readTextInside(root, outside)).toBeUndefined()
+  })
+})
+
+// 负例留证 2026-12-09：BUG-664。`readFileInsideState` 的 reasonZh/reasonEn 原来直接拼 `path` 与原始 errno 消息，
+// 而 /req、/prd、/delivery 把这段文案原样当回执 ⇒ 用户可见主机绝对路径。收敛成相对位置 + errno 码后绿。
+describe('BUG-664：safe-file 的不安全/不可读文案不含主机路径', () => {
+  it('BUG-664：symlink/越界/不可读三类文案都不回显绝对路径', () => {
+    const home = mkdtempSync(join(tmpdir(), 'safe-file-664-'))
+    try {
+      const root = join(home, '.dsh-company')
+      mkdirSync(join(root, 'kb'), { recursive: true })
+      const outside = join(home, 'outside.md')
+      writeFileSync(outside, 'x')
+      // symlink 指向 root 外
+      const link = join(root, 'kb', 'link.md')
+      symlinkSync(outside, link)
+      const unsafe = readFileInsideState(root, link)
+      expect(unsafe.kind).toBe('unsafe')
+      if (unsafe.kind !== 'unsafe') return
+      expect(unsafe.reasonZh).toContain('symlink')
+      expect(unsafe.reasonZh).not.toContain(home)
+      expect(unsafe.reasonEn).not.toContain(home)
+      // 越界
+      const beyond = readFileInsideState(root, outside)
+      expect(beyond.kind).toBe('unsafe')
+      if (beyond.kind === 'unsafe') expect(beyond.reasonZh).not.toContain(home)
+      // 不可读：普通文件但权限 0
+      const plain = join(root, 'kb', 'plain.md')
+      writeFileSync(plain, 'x')
+      chmodSync(plain, 0o000)
+      try {
+        const unreadable = readFileInsideState(root, plain)
+        if (unreadable.kind === 'unsafe') {
+          expect(unreadable.reasonZh).toContain('文件不可读')
+          expect(unreadable.reasonZh).not.toContain(home)
+          expect(unreadable.reasonZh).not.toContain('EACCES: permission denied')
+        }
+      } finally {
+        chmodSync(plain, 0o644)
+      }
+    } finally {
+      rmSync(home, { recursive: true, force: true })
+    }
   })
 })
