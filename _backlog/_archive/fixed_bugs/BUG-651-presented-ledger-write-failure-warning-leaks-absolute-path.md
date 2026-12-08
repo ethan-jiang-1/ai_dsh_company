@@ -1,14 +1,16 @@
 ---
-status: 修复就绪
+status: 已修
 severity: P2
 opened: 2026-12-09
 ---
 
 # BUG-651：presented 账本写失败的 warning 把 Node 原始 errno + 主机绝对路径 + 临时文件名拼进审计回执
 
-> 严重级别：P2（用户可见回执泄漏主机绝对路径与内部临时文件名；写入失败家族第四处站点）｜发现：2026-12-09｜状态：修复就绪
+> 严重级别：P2（用户可见回执泄漏主机绝对路径与内部临时文件名；写入失败家族第四处站点）｜发现：2026-12-09｜状态：已修｜审查：agent — 单测先红后绿
 >
 > 用户 2026-12-09 放宽口径到 P0–P2 后纳入本批。
+
+> **留痕**：commit `6374f25d`（presented 账本写失败归一）
 
 ## 症状
 
@@ -57,3 +59,15 @@ warning 又被 `/deliverables audit` 直接当回执文本返回。这是 BUG-64
 - `tests/host/ledger/catalog.spec.ts` 的 BUG-651 用例：kb 不可写时 warning 含 `EACCES` 且**不含**公司根路径与 `.tmp`；
 - 修复前同用例红（实测收到含 `/var/folders/…/deliverables-presented.json.<uuid>.tmp` 的原文）；
 - `pnpm typecheck` / `lint` / `dup` / `test` / `verify` 全绿。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/host/ledger/presented-ledger.ts`、`tests/host/ledger/catalog.spec.ts`
+- 红：`npx vitest run tests/host/ledger/catalog.spec.ts`
+- 绿：`npx vitest run tests/host/ledger/catalog.spec.ts`
+- 提交：commit 6374f25d
+
+红 = 把 catch 改回 `(error as Error).message` ⇒ 用例实测收到
+`审计未写账本：EACCES: permission denied, open '<公司根>/.dsh-company/kb/deliverables-presented.json.<uuid>.tmp'`
+（`not.toContain(公司根)` 断言失败）；绿 = 改走 `writeFailureClause` 后 warning 为
+`审计未写账本：目录不可写或磁盘已满（EACCES）`。`pnpm test` 344 文件 3569 用例、typecheck/lint/dup/verify 全绿。
