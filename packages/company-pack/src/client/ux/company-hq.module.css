@@ -150,7 +150,7 @@
   display: flex;
   flex-direction: column;
 }
-/* BUG-545 & BUG-613：空白培养会话没有 .viewArea，滚动列里只剩 composer 座；用子座 margin-top: auto
+/* BUG-545 & BUG-613：空白培养会话没有内容列（对话区），滚动列里只剩 composer 座；用子座 margin-top: auto
    压到底部（禁止 justify-content: flex-end，否则多轮消息溢出时顶部历史会掉进 scrollTop < 0 不可滚区）。 */
 .wk-hq-cultivation-chat [data-conversation-scroll] > [data-conversation-region='composer'] {
   margin-top: auto;

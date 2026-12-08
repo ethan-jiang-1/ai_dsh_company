@@ -12,13 +12,13 @@ import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-cli
 import type { SidebarRightGuideBox } from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
 import type { AttentionItem } from '../../lib/presence/attention.ts'
 import { asOptional } from '../../lib/shared/guards.ts'
-import { isRoleId } from '../../lib/shared/role-copy.ts'
 import { sessionFileAddress } from '../../lib/deliverables/deliverables-address.ts'
 import type { WorkspaceTextRead } from '../contract/cultivation-data.ts'
 import type { CompanyIdentity } from '../contract/company-identity.ts'
 import { parseCatalog, type DeliverablesCatalogEntry } from '../contract/deliverables-index.ts'
 import { CATALOG_READ_LIMIT } from '../contract/read-limits.ts'
 import {
+  isNonCompanyPreset,
   mergeSessionProjectionValues,
   readCompanyPulse,
   resolveRootSessionId,
@@ -192,7 +192,8 @@ function CompanyGuideBody({
       setEmbedded(isEmbeddedWorkshopSession(sessionId))
     })
   }, [sessionId])
-  const isNonCompanySession = typeof presetRaw === 'string' && presetRaw !== '' && !isRoleId(presetRaw)
+  // 与 `workspace-text.isNonCompanyPreset` 同一判据（BUG-644：此前内联复制，改一处漏一处）。
+  const isNonCompanySession = isNonCompanyPreset(presetRaw)
 
   const [deliverablesState, setDeliverablesState] = useState<{
     readonly sessionId: string | undefined

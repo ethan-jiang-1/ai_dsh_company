@@ -5,6 +5,7 @@
 import { act, createElement, type ComponentProps } from 'react'
 import { createRoot } from 'react-dom/client'
 import { describe, expect, it, vi } from 'vitest'
+import { readFileSync } from 'node:fs'
 import type { SidebarRightGuideBox } from '../../../vendor/dsh/packages/client/ui-sidebar-right/src/client/tab-registry.ts'
 import { zh, en, type CompanyKey } from '../../../packages/company-pack/src/client/locales.ts'
 import {
@@ -375,5 +376,17 @@ describe('Wave S2 CompanyGuideHub', () => {
 
     act(() => { root.unmount() })
     host.remove()
+  })
+})
+
+// 负例留证 2026-12-09：BUG-644。把 `isNonCompanyPreset` 换回内联表达式（`typeof presetRaw === 'string' && …`）
+// ⇒ 本用例红：同一判据出现两份，改一处漏一处。
+describe('公司指南：非公司会话判据单一事实源（BUG-644）', () => {
+  it('BUG-644：company-guide 复用 isNonCompanyPreset，不再内联复制判据', () => {
+    // happy-dom 档既不能用 repository-layout（它走 new URL(import.meta.url)），也没有 node 的 process.cwd()；
+    // vitest 的工作目录即仓根，直接用相对路径读。
+    const source = readFileSync('packages/company-pack/src/client/ux/company-guide.tsx', 'utf8')
+    expect(source).toContain('isNonCompanyPreset(presetRaw)')
+    expect(source, '不允许再出现内联判据副本').not.toContain("typeof presetRaw === 'string' && presetRaw !== ''")
   })
 })

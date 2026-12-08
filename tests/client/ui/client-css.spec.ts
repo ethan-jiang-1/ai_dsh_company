@@ -184,7 +184,19 @@ describe('客户端 CSS：角色色调（字母之外的第二个通道，2026-1
   })
 })
 
+// 负例留证 2026-12-09：BUG-644。把 `.wk-view` / `.wk-tab` 这些随培养全页壳退役的规则放回
+// primitives.module.css ⇒ 本用例红（死规则会随全页壳一起"复活"成第二套布局事实）。
+describe('客户端 CSS：退役的全页壳类不得回归（BUG-644）', () => {
+  it('BUG-644：primitives.module.css 不再定义已退役的整页壳类', () => {
+    const primitives = readFileSync(join(ROOT, 'packages/company-pack/src/client/contract/primitives.module.css'), 'utf8')
+    for (const cls of ['wk-view', 'wk-view-tabs', 'wk-view-body', 'wk-tab', 'wk-motion', 'wk-visually-hidden']) {
+      expect(primitives.includes(`.${cls}{`) || primitives.includes(`.${cls} {`) || primitives.includes(`.${cls}:`), `${cls} 已退役，不得回归`).toBe(false)
+    }
+  })
+})
+
 describe('客户端 CSS 与源码脆债反回归守卫（Wave S4）', () => {
+
   it('全部 client CSS 不含裸十六进制色值、>500 字重、1px 中性边框及旧黑客选择器', () => {
     expect(STYLES).not.toMatch(/#[0-9a-fA-F]{3,8}\b/)
     expect(STYLES).not.toMatch(/data-composer-seat|data-dsh-cultivation-view|dockkit-float/)
