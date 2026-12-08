@@ -1,4 +1,5 @@
 # _archive/ · 离开活跃区
+- [BUG-646](fixed_bugs/BUG-646-ci-en-lane-still-runs-two-tab-coverage-not-hq.md) — 已修（`dd47c862`）：CI 的 EN 门禁升为三档组合，EN 覆盖从 2 个页签扩到 10 个页签/HQ 视图。
 - [BUG-645](fixed_bugs/BUG-645-cdp-launch-fails-once-and-fails-the-whole-lane-without-retry.md) — 已修（`8881a0d7`）：CDP 拉起失败可重试一次并带 Chrome 退出诊断，环境抖动不再让整档车道红在启动阶段。
 - [BUG-644](fixed_bugs/BUG-644-dead-page-shell-css-and-duplicated-noncompany-predicate-residue.md) — 已修（`19deb16f`）：死整页壳 CSS、复制判据与 `.mjs` 注释指针清账；两条具名守卫，四档车道全绿。
 - [BUG-643](fixed_bugs/BUG-643-seeded-subcheck-clicks-virtualized-session-card-by-text-and-times-out.md) — 已修（`09a5d3cf`）：`--seeded --audit-layout` 组合档不再因"点不到虚拟化会话卡"恒红；搜索筛选定位 + 三处统一 + 具名守卫。

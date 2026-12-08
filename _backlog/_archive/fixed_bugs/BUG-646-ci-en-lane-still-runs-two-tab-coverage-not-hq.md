@@ -1,14 +1,16 @@
 ---
-status: 修复就绪
+status: 已修
 severity: P2
 opened: 2026-12-09
 ---
 
 # BUG-646：BUG-641 把 EN 清洁度扩到 HQ 四空间后，CI 的 EN 档仍跑不抓 HQ 文本的两视图档——覆盖修复没吃到门禁上
 
-> 严重级别：P2（安全网弱于声称：本地能跑到 10 视图，CI 只跑 2 视图）｜发现：2026-12-09｜状态：修复就绪
+> 严重级别：P2（安全网弱于声称：本地能跑到 10 视图，CI 只跑 2 视图）｜发现：2026-12-09｜状态：已修｜审查：agent — 三档实跑 + 守卫
 >
 > 用户 2026-12-09 放宽口径到 P0–P2 后纳入本批。
+
+> **留痕**：commit `dd47c862`（CI EN 档升级三档组合）
 
 ## 症状
 
@@ -53,3 +55,15 @@ BUG-641 修的是**判据**（把 HQ 四空间并入 EN 清洁度）与**种子�
 - 守卫断言两个 workflow 都含三档组合；
 - 本地实跑同档 ALL PASS（10 视图），zh 两档（`--audit-layout --slash-check`、`--seeded`）不受影响；
 - `pnpm typecheck` / `lint` / `dup` / `test` / `verify` 全绿。
+
+## 修复证据
+
+- 改动面：`.github/workflows/ci.yml`、`.github/workflows/fresh-clone.yml`、`tests/repo/ci-en-lane-coverage.spec.ts`
+- 红：`npx vitest run tests/repo/ci-en-lane-coverage.spec.ts`
+- 绿：`npx vitest run tests/repo/ci-en-lane-coverage.spec.ts`
+- 提交：commit dd47c862
+
+红 = 把任一 workflow 的 EN 档改回 `--seeded --lang en` ⇒ 守卫红；绿 = 两档都含三档组合后通过。
+真实验证：本地同档 `pnpm exec tsx checks/lanes/ui-scene.entry.ts --isolated --seeded --audit-layout --lang en`
+→ ALL PASS + `en 页面无中文残留（10 个页签/HQ 视图）`（两视图档为 2 个）；zh 两档
+（`--audit-layout --slash-check`、`--seeded`）仍 ALL PASS；`pnpm test` 344 文件 3562 用例全绿。
