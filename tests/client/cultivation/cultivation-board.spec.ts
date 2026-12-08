@@ -7,8 +7,11 @@
  * 反证（红→绿）：实现前 `CultivationBoard` 不存在，本 spec import 即红。
  */
 import { createElement } from 'react'
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
+import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layout.ts'
 import { CultivationBoard } from '../../../packages/company-pack/src/client/cultivation/CultivationBoard.tsx'
 import type { CultivationRecord, CultivationRow } from '../../../packages/company-pack/src/lib/cultivation/cultivation.ts'
 import type { CultivationContext } from '../../../packages/company-pack/src/lib/cultivation/cultivation-context.ts'
@@ -36,6 +39,33 @@ const render = (over: Record<string, unknown> = {}) => renderToStaticMarkup(crea
   feedbackReachable: true,
   ...over,
 }))
+
+// 负例留证 2026-12-09：BUG-334（原守卫随死件 `CultivationTab` 删除后**重新落到存活组件**上）——
+// 把 adopted 行的损坏历史告警改回中文串（或删掉 rendering）⇒ 本用例在 en 档红（CJK 泄漏 / 告警消失）。
+// 负例留证 2026-12-09：BUG-315（原 `splitLayout` 分隔条下限守卫的**退役登记**）——全页壳
+// `CultivationView`/`CultivationTab` 已随 HQ 收归删除（BUG-640），本用例钉住"退役件不得回归"。
+describe('退役与重落守卫（BUG-334 / BUG-315）', () => {
+  it('BUG-334：en 档损坏的 verificationHistory 给出英文告警且零中文', () => {
+    const markup = render({
+      language: 'en',
+      records: [record({ status: 'adopted', methodSlug: 'm-1', verification: 'pass', verificationHistoryProblem: 'corrupt' })],
+      workspaceLabel: 'company-workspace',
+    })
+    // 整页含用户数据（记录标题/期望是中文样本），所以只钉"损坏告警"这一条 UI 文案的语言。
+    expect(markup).toContain('Verification history is malformed')
+    expect(markup).not.toContain('验证历史格式损坏')
+    expect(markup).toContain('Adopted methods')
+  })
+
+  it('BUG-315：已退役的全页壳不得回归（CultivationView / CultivationTab 文件不存在）', () => {
+    for (const rel of [
+      'packages/company-pack/src/client/cultivation/CultivationView.tsx',
+      'packages/company-pack/src/client/tabs/CultivationTab.tsx',
+    ]) {
+      expect(existsSync(join(ROOT, rel)), `${rel} 已退役，不得回归`).toBe(false)
+    }
+  })
+})
 
 describe('CultivationBoard：本人收件与操作指引（V1/V7）', () => {
   it('待处理记录展示来源与期望，并给出人侧采纳命令（产品命令，非开发命令）', () => {

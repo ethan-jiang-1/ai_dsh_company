@@ -35,7 +35,7 @@
     - `company-user-text`（`@role`/`REQ-###`/`MR-###` 语义芯片）、`company-resources`（`company-motion://` 置顶一分钟摘要/草稿溯源切稿高亮/一键复制/修订/合一交付前复核/缺料恢复与折叠技术元信息 + `company-role://`）；
     - `session-chrome`（左侧会话按组织信号显形的悬停卡 + 总部入口菜单；培养已收归 HQ）、`company-hq`（960px 董事长四正交经营空间：今日早报[Day 0 软引导 + 跨盘防漏计数]/决策档案/公司底牌与红线+人话策略+规矩库/高管班子工坊）、`inline-coaching-overlay`（`shell.overlay` 一句话直立 `/cultivation enact` + Toast 一键撤销）；
     - `company-turn-tail`（R16 里程碑卡，含 `present` 交付回合收敛单行胶囊）、`command-views`、`contextual-actions`、`company-toast`、`company-triggers-shortcuts`。
-  - `cultivation/` —— 培养域：`CultivationView` / `CultivationTab` 壳、看板/收件箱/创作（`PathLabel` + 原生 `Modal` 撤回确认）/背景选择器、`use-cultivation-board`、`CultivationView.module.css`、`cultivation.module.css`。
+  - `cultivation/` —— 培养域：看板/收件箱/创作（`PathLabel` + 原生 `Modal` 撤回确认）/背景选择器、`use-cultivation-board`、`cultivation.module.css`（全页壳 `CultivationView`/`CultivationTab` 已随 HQ 收归删除，BUG-640）。
   - `preset-picker/` —— **精选角色选择器**：数据驱动（`CuratedPresetPickerConfig`）经 `ui-slots` `priority: -1` 遮蔽 `conversation.hero.agentPreset`、`conversation.session.header.actions`（`id: 'agent-preset'`）与 `settings.section`（`id: 'agent-presets'`，配合 `cordis.patch.yml` 禁用 `ui-agent-preset` 零冲突接管），分组展示 CEO 统筹与 5 位高管直聊并对白名单外既有会话只读回退。
   - `startup/` —— 启动策略面：`StrategyPanel` / `StrategyButton` / `CommandScopeHint`（纯 `ui-primitives` `Menu`/`Input`/`Button`，零 `<select>`）、`startup-handlers`、`startup-load`（健康面住 `host/startup/preset-health.ts`）。
   Cordis 各槽仍各自等待声明并负责卸载/重装；构建走 tsdown client 半（产物 `lib/client.js`）。
