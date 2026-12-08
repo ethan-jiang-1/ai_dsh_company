@@ -447,3 +447,18 @@ describe('delivery-rules 注释与在线校验一致性（BUG-421）', () => {
     }
   })
 })
+
+// 负例留证 2026-12-09：BUG-660。`/delivery check` 缺 meta.md 时回执拼 `root`（<home>/…/deliverables/<dir>），
+// `/delivery`、`/req`、`/prd` 共用的 `resolveDeliverablePath` 三条形状错误也拼绝对路径；改相对位置后绿。
+describe('BUG-660：交付物相关回执不泄漏主机绝对路径', () => {
+  it('BUG-660：缺 meta.md 与三条形状错误都用 .dsh-company/deliverables/<slug>', () => {
+    const delivery = readFileSync('packages/company-pack/src/host/commands/delivery-command.ts', 'utf8')
+    expect(delivery).not.toContain('缺 meta.md：${root}')
+    expect(delivery).toContain('缺 meta.md：.dsh-company/deliverables/${parsed.slug}')
+    const resolver = readFileSync('packages/company-pack/src/host/commands/deliverable-path.ts', 'utf8')
+    expect(resolver).not.toContain('拒绝读取：${root}')
+    expect(resolver).not.toContain('不是目录：${root}')
+    expect(resolver).not.toContain('越出 company root：${root}')
+    expect(resolver).toContain('.dsh-company/deliverables/${slug}')
+  })
+})

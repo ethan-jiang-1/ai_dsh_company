@@ -154,7 +154,7 @@ export function registerDeliveryCommand(ctx: Context, options: DeliveryCommandOp
           return { kind: 'error' as const, text: tr(metaRead.reasonZh, metaRead.reasonEn) }
         }
         if (metaRead.kind === 'missing') {
-          return { kind: 'error' as const, text: tr(`缺 meta.md：${root}（交付模式写在动议户口）`, `Missing meta.md: ${root} (the delivery mode lives with the motion)`) }
+          return { kind: 'error' as const, text: tr(`缺 meta.md：.dsh-company/deliverables/${parsed.slug}（交付模式写在动议户口）`, `Missing meta.md: .dsh-company/deliverables/${parsed.slug} (the delivery mode lives with the motion)`) }
         }
         const mode = parseDeliveryMode(metaRead.text)
         if (mode === 'productized') {

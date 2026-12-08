@@ -52,9 +52,9 @@ export function resolveDeliverablePath(
   // 交付物目录本身是 symlink / 真实目标在 company root 外 → 不读（BUG-113）。
   try {
     const info = lstatSync(root)
-    if (info.isSymbolicLink()) return { ok: false, text: text(`交付物目录是 symlink，拒绝读取：${root}`, `The deliverable directory is a symlink; refusing to read: ${root}`) }
-    if (!info.isDirectory()) return { ok: false, text: text(`交付物目录不是目录：${root}`, `The deliverable path is not a directory: ${root}`) }
-    if (!isInside(companyRoot, root)) return { ok: false, text: text(`交付物目录真实路径越出 company root：${root}`, `The deliverable directory resolves outside the company root: ${root}`) }
+    if (info.isSymbolicLink()) return { ok: false, text: text(`交付物目录是 symlink，拒绝读取：.dsh-company/deliverables/${slug}`, `The deliverable directory is a symlink; refusing to read: .dsh-company/deliverables/${slug}`) }
+    if (!info.isDirectory()) return { ok: false, text: text(`交付物目录不是目录：.dsh-company/deliverables/${slug}`, `The deliverable path is not a directory: .dsh-company/deliverables/${slug}`) }
+    if (!isInside(companyRoot, root)) return { ok: false, text: text(`交付物目录真实路径越出 company root：.dsh-company/deliverables/${slug}`, `The deliverable directory resolves outside the company root: .dsh-company/deliverables/${slug}`) }
   } catch { /* intentional-fallback: 目录缺失交给命令报缺文档 */ }
   return { ok: true, root, dir }
 }
