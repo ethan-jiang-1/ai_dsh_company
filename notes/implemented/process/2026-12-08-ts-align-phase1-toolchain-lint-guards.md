@@ -6,6 +6,8 @@ Status: implemented
 > Pin: `naming-contract`
 > Supersedes: 部分 notes/implemented/process/2026-11-27-prepush-fast-path-and-test-budget.md
 
+> **被部分取代**：[2026-12-08-ts-align-phase3-scripts-convergence-and-tier-a-closure](2026-12-08-ts-align-phase3-scripts-convergence-and-tier-a-closure.md) 接手第 1 项与第 3 项首条的过渡态（`js-mjs-allowlist.json` 的 `transitional` 248 条存量 `.mjs` 已全部迁 `.ts` 并清空；`.jscpd.json` 扩到全仓维护脚本）。
+
 > **部分取代**：[2026-11-27-prepush-fast-path-and-test-budget](2026-11-27-prepush-fast-path-and-test-budget.md) 第 4 项末端（`tests/checks/*.test.*` 从原 `.test.mjs` / 混合节点运行时全面迁入类型化 `tests/checks/*.test.ts` 与统一 `vitest.checks.config.ts`，并补齐 type-aware `oxlint` + `jscpd` 与 7 项结构/类型守卫）；[2026-11-13-suffix-lane-alignment](../testing/2026-11-13-suffix-lane-alignment.md) 第 1 项与第 4 项末端（`tests/checks/*.test.ts` 正式成为唯一门禁自测后缀，并纳入 `tsconfig.scripts.json` 与增量门禁预算）。
 
 ## 问题
