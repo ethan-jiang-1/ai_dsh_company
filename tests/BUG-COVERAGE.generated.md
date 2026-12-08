@@ -7,8 +7,8 @@
 
 | 指标 | 数量 |
 |---|---|
-| 已修卡 | 624 |
-| 有具名守卫 | 519 |
+| 已修卡 | 625 |
+| 有具名守卫 | 520 |
 | 无具名守卫 | 105 |
 | 覆盖率 | 83.2% |
 
@@ -645,3 +645,4 @@
 | 633 | 2026-12-08 | tests/tools/cdp-probe-session-menu-assertion.spec.ts:19；tests/tools/cdp-probe-session-menu-assertion.spec.ts:23 |
 | 634 | 2026-12-08 | tests/tools/cdp-probe-phase-b-preflight.spec.ts:20；tests/tools/cdp-probe-phase-b-preflight.spec.ts:24 |
 | 635 | 2026-12-08 | tests/tools/seed-session.spec.ts:29；tests/tools/seed-session.spec.ts:42 |
+| 636 | 2026-12-08 | tests/client/ux/subagent-chat-title.spec.ts:43；tests/client/ux/subagent-chat-title.spec.ts:46 |

@@ -1,14 +1,16 @@
 ---
-status: 修复就绪
+status: 已修
 severity: P2
 opened: 2026-12-08
 ---
 
 # BUG-636：子代理对话页签在标题投影缺失时把**裸 session id** 当标题，正文首行再重复一次
 
-> 严重级别：P2（信息卫生；与 BUG-635 同现场，但属可独立修的回退策略）｜发现：2026-12-08｜状态：修复就绪
+> 严重级别：P1（真实页面页签标题永久显示内部 id；原判 P2，实测"等 10s 不收敛"后上调）｜发现：2026-12-08｜状态：已修｜审查：agent — 真浏览器实测 + 单测守卫
 >
 > **场景**：从作战室「推门直聊 ↗」打开成员/子代理对话（右栏 `subagentchat` 资源页签）。
+
+> **留痕**：commit `850e99e4`（subagentchat 标题接管）
 
 ## 症状
 
@@ -49,3 +51,15 @@ pnpm exec tsx checks/lanes/ui-scene.entry.ts --isolated --seeded --keep
 
 - 子代理页签标题在 `subagent` 投影缺失时显示人类标题或中性词（如「成员对话」），不再出现裸 `session-<uuid>`；
 - 页签正文首行不再重复裸 id。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/client/ux/subagent-chat-title.ts`、`packages/company-pack/src/client/index.ts`、`packages/company-pack/src/client/locales.ts`、`tests/client/ux/subagent-chat-title.spec.ts`、`tests/client/company-client-composition.spec.ts`、`tests/client/company-client-lifecycle-and-surface.spec.ts`
+- 红：`pnpm exec tsx checks/lanes/ui-scene.entry.ts --isolated --seeded --keep`
+- 绿：`pnpm exec tsx checks/lanes/ui-scene.entry.ts --isolated --seeded --keep`
+- 提交：commit 850e99e4
+
+红 = 种盘实例点「推门直聊」后页签标题为裸 session id（`9bae5478-…`），+10s 仍是裸 id；
+绿 = 同一步显示 `VP-Eng Follow-up Audit`（父会话 catalog label），+10s 稳定；单测覆盖四级回退与"永不返回 id"。
+修法 = 用上游 `sidebarRightTabs` 的 extension 覆盖 builtin 同 kind（`tab-registry.ts:245`），只接管
+title/canOpen/patterns，body 沿用上游 `sidebar.chat.conversation`。
