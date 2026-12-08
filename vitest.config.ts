@@ -77,7 +77,10 @@ export default defineConfig({
     pool: 'forks',
     execArgv: vitestExecArgv,
     maxWorkers: defaultMaxWorkers,
-    testTimeout: 30_000,
+    // 60s（2026-12-08 由 30s 上调）：重客户端用例（真实 Cordis + SlotRenderer 全装配）在本机负载下实测
+    // 单例 8–50s，30s 会让 `pnpm test` / `coverage:ratchet` 随机红（三次实测各命中不同用例，隔离复跑全绿）。
+    // 超时不是性能判据——性能预算归 tests/repo/budget/scale-budget.spec.ts（N 次取最小值）；这里只兜真挂死。
+    testTimeout: 60_000,
     // coverage = **关键模块阈值档**（2026-11-03 Phase 4；原 2026-10-21 观察档升级）。
     // 只统计自写树——tsconfig paths 按设计把 @deepseek-ai/* 指向 vendor src，不收窄会把 vendor
     // 全树算进来淹没读数。全局不设阈值；下列高风险模块有下限，`pnpm test:coverage` 低于即红。

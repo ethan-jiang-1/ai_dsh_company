@@ -6,7 +6,7 @@
  * previously had zero performance/scale tests, allowing O(N^2) regressions and unbounded full-home
  * decompression OOMs (`c911b715`, BUG-430) to escape unit tests.
  *
- * Proves (keyless, deterministic, <1s total):
+ * Proves (keyless, deterministic, sub-second on an idle machine; budget 判的是数量级，不是某个毫秒值):
  * 1. Explicit budget constants (`SCALE_BUDGETS`) are self-tested (positive, finite, sensible caps).
  * 2. 1,000-row motion ledger parsing + stats stays within budget with 0 bad rows.
  * 3. 1,000-entry deliverables catalog parsing + all 5 filter passes stay within budget with 0 skipped.
@@ -49,6 +49,25 @@ export const SCALE_BUDGETS = {
   maxRecentSessionCandidates: 100,
 } as const
 
+/**
+ * 墙钟采样取「N 次最小值」。预算判的是**复杂度增长**（O(N) vs O(N²)、有无无界扫描），不是本机瞬时负载：
+ * 单次采样会被邻居进程/GC/CI 共享核污染（2026-12-08 实测 `auditNotes(300)` 单次 3,642ms > 2,500ms 预算，
+ * 隔离复跑远低于预算）。最小值是最干净的样本，且真变慢时 N 次都慢、照样红。
+ *
+ * **检测下限（不谎报灵敏度）**：现有常量（1,000 行 ~1.5s）相对最小值实测有 2–3 个数量级余量，
+ * 因此本 spec 抓的是「O(N²) / 无界扫描」这类**数量级**回归，抓不住 2–5 倍的小幅退化；
+ * 小幅退化归 `coverage:ratchet` 与真入口车道的墙钟预算。
+ */
+function minMs(run: () => void, runs = 3): number {
+  let best = Number.POSITIVE_INFINITY
+  for (let i = 0; i < runs; i += 1) {
+    const startedAt = performance.now()
+    run()
+    best = Math.min(best, performance.now() - startedAt)
+  }
+  return best
+}
+
 describe('Failure Class #11: synthetic scale-budget baseline', () => {
   it('budget constants themselves are positive, finite, and bounded (no vacuous Infinity caps)', () => {
     for (const [key, value] of Object.entries(SCALE_BUDGETS)) {
@@ -73,10 +92,9 @@ describe('Failure Class #11: synthetic scale-budget baseline', () => {
     })
     const md = [...header, ...rows, ''].join('\n')
 
-    const t0 = performance.now()
     const parsed = parseMotionLedger(md)
     const stats = ledgerStats(parsed.rows)
-    const elapsedMs = performance.now() - t0
+    const elapsedMs = minMs(() => { ledgerStats(parseMotionLedger(md).rows) })
 
     expect(parsed.headerOk).toBe(true)
     expect(parsed.badRows).toEqual([])
@@ -106,7 +124,6 @@ describe('Failure Class #11: synthetic scale-budget baseline', () => {
     })
     const rawJson = JSON.stringify({ schema: 1, generatedAt: '2026-12-01T10:00:00Z', entries })
 
-    const t0 = performance.now()
     const catalog = parseCatalog(rawJson)
     expect(catalog).not.toBeNull()
     const all = filterCatalog(catalog!.entries, 'all')
@@ -114,7 +131,13 @@ describe('Failure Class #11: synthetic scale-budget baseline', () => {
     const archive = filterCatalog(catalog!.entries, 'archive')
     const unledgered = filterCatalog(catalog!.entries, 'unledgered')
     const unpresented = filterCatalog(catalog!.entries, 'unpresented')
-    const elapsedMs = performance.now() - t0
+    const elapsedMs = minMs(() => {
+      const c = parseCatalog(rawJson)
+      if (c === null) return
+      for (const kind of ['all', 'active', 'archive', 'unledgered', 'unpresented'] as const) {
+        filterCatalog(c.entries, kind)
+      }
+    })
 
     expect(catalog!.skipped).toBe(0)
     expect(all).toHaveLength(SCALE_BUDGETS.recordCount)
@@ -139,13 +162,14 @@ describe('Failure Class #11: synthetic scale-budget baseline', () => {
       }),
     }))
 
-    const t0 = performance.now()
     let validCount = 0
     for (const item of fixtures) {
       const parsed = parseRecord(item.id, item.text)
       if (parsed !== null) validCount += 1
     }
-    const elapsedMs = performance.now() - t0
+    const elapsedMs = minMs(() => {
+      for (const item of fixtures) parseRecord(item.id, item.text)
+    })
 
     expect(validCount).toBe(SCALE_BUDGETS.recordCount)
     expect(elapsedMs, `parseRecord(1000) took ${elapsedMs.toFixed(1)}ms`).toBeLessThanOrEqual(SCALE_BUDGETS.cultivation1000Ms)
@@ -173,11 +197,14 @@ describe('Failure Class #11: synthetic scale-budget baseline', () => {
     lines.push(JSON.stringify({ type: 'turn/end', seq: pairs * 2 + 4, data: { turn: 1, reason: { kind: 'completed' } } }))
     const jsonl = `${lines.join('\n')}\n`
 
-    const t0 = performance.now()
     const records = parseSessionRecords(jsonl)
     const evidence = buildSessionEvidence(records, { id: 'sess-scale-1000' })
     const summary = sessionRunSummary(records)
-    const elapsedMs = performance.now() - t0
+    const elapsedMs = minMs(() => {
+      const r = parseSessionRecords(jsonl)
+      buildSessionEvidence(r, { id: 'sess-scale-1000' })
+      sessionRunSummary(r)
+    })
 
     expect(evidence.calls).toHaveLength(pairs)
     expect(summary.tools).toHaveLength(pairs)
@@ -215,9 +242,8 @@ describe('Failure Class #11: synthetic scale-budget baseline', () => {
       }
     })
 
-    const t0 = performance.now()
     const report = auditNotes(notes, { exists: () => true })
-    const elapsedMs = performance.now() - t0
+    const elapsedMs = minMs(() => { auditNotes(notes, { exists: () => true }) })
 
     expect(report.rows).toHaveLength(SCALE_BUDGETS.notesCount)
     expect(elapsedMs, `auditNotes(300) took ${elapsedMs.toFixed(1)}ms`).toBeLessThanOrEqual(SCALE_BUDGETS.notesAudit300Ms)

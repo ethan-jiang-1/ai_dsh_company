@@ -35,7 +35,7 @@ Status: implemented
 
 - **买到**：维护脚本层 100% 进 `tsconfig.scripts.json` + type-aware `oxlint` + `jscpd`；新建未登记 `.mjs/.js`、跨面 import（`tools/lib` → `checks`）、`checks/gates/lib` 被 `lanes` 消费均在提交前红；改一处 banner/参数解析/落盘逻辑只改一份。
 - **付出**：新脚本须写严格 TS 并带 JSDoc（`R6b:export-jsdoc`）；跨 `operate`/`judge` 两面的共享实现须住 `tools/lib/`（纯逻辑）或 `tools/drivers/`（可 spawn），不能塞进任一面的 `lib/`；改 `checks/lib/ci-security-gates/` 任一字节须同步 `MANIFEST.json` 指纹。
-- **迁移教训（批量改后缀的盲区）**：按后缀扫描的守卫会随迁移**静默空转**——`tests/repo/structure/runtime-layout.spec.ts` 只收 `.mjs`，迁 TS 后 tools、checks、probes 三面同时变空集而总数仍 >20，守卫名义在跑实为假绿；其 `rehearsal seam` 子项只读目录顶层，对 `probes/` 自立卡起就从未扫到。修法 = 每个面各自断言非空（不靠总数）+ 递归 + 后缀列表含 `.ts`，并造红证明（向 `tools/repo/snapshot-path.ts` 注入未登记 `runtime/` 字面量 → 红点名单）。以后任何批量改后缀的迁移，须同步 `rg "endsWith\('\.<旧后缀>'\)|\['\.<旧后缀>'\]" tests/`。
+- **迁移教训（批量改后缀的盲区）**：按后缀扫描的守卫会随迁移**静默空转**——`tests/repo/structure/runtime-layout.spec.ts` 只收 `.mjs`，迁 TS 后 tools、checks、probes 三面同时变空集而总数仍 >20，守卫名义在跑实为假绿；其 `rehearsal seam` 子项只读目录顶层，对 `probes/` 自立卡起就从未扫到。修法 = 每个面各自断言非空（不靠总数）+ 递归 + 后缀列表含 `.ts`，并造红证明（向 `tools/repo/snapshot-path.ts` 注入未登记 `runtime/` 字面量 → 红点名单）。以后任何批量改后缀的迁移，须同步 `rg "endsWith\('\.<旧后缀>'\)|\['\.<旧后缀>'\]" tests/`。同一盲区的第二面 = 配置/入口面（`.yml`/`.githooks`/`*.sh` 当时零门禁覆盖，迁移后静默留下三处死指针），修法见 [配置/入口面死指针守门](2026-12-08-config-face-dead-pointer-guard.md)。
 
 ## Tier B 账单与判决（2026-12-08，`checks/lib/coverage-baseline.json`）
 

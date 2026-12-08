@@ -6,13 +6,20 @@ import { NOW_FILES, RETIRED_PATHS } from './bare-path.ts'
 import { parseNameStatus, retiredDirectoryPrefixes } from '../lib/retired-paths.ts'
 import type { GateContext } from './lib/worktree-files.ts'
 
-// ── 2d-ter. 退役路径门禁（retired-path，2026-10-10 立；2026-11-17 加自动推导）─────────────
+// ── 2d-ter. 退役路径门禁（retired-path，2026-10-10 立；2026-11-17 加自动推导；2026-12-08 加配置面）──
 // 规则：
 //   A. **手工表**（`RETIRED_PATH_PREFIXES`，唯一家 = 本文件）：活跃 Markdown 的反引号内容 + 脚本注释行命中退役前缀 → 红。
 //   B. **自动推导**（2026-11-17 BUG-207）：`git log -n 300 --diff-filter=RD -M --name-status`
 //      取近期 rename/delete 的旧路径，扫**脚本注释行**的路径 token。
-// 负例留证 2026-10-10 / 2026-11-17 / 2026-12-04：
-//   向活文档或脚本注释注入退役路径 → FAIL retired-path；还原 → PASS。
+//   C. **配置/入口面死指针**（2026-12-08 立）：`.yml`/`.yaml`/`.githooks/*`/`*.sh` 的**任意行**
+//      不得引用盘上不存在的仓内路径；命中自动推导表时报「已退役 → 现家」，否则报「不存在」。
+//      为什么必须按文本行扫而不能解析 YAML：YAML 解析器丢弃注释，而失效指针常常正住在注释与
+//      命令行里（2026-12-08 卡 3 迁移实证三处：`.github/workflows/ci.yml` 的 `node .../setup.mjs`、
+//      `presets/ceo/agent.cordis.yml` 的 `delegation.entry.mjs`、`cordis.patch.yml` 的已退役探针，
+//      三处全部逃过了当时所有门禁——没有门禁扫配置面）。判据是**存在性**，不是结构，故不违「禁裸解析」。
+// 负例留证 2026-10-10 / 2026-11-17 / 2026-12-04 / 2026-12-08：
+//   向活文档或脚本注释注入退役路径、或把 `ci.yml` 的命令行改回 `node tools/dev/setup.mjs`
+//   → FAIL retired-path；还原 → PASS。
 const RETIRED_PATH_PREFIXES: ReadonlyArray<readonly [string, string]> = [
   ['_backlog/_done', '_backlog/_archive'],
   ['_backlog/plans/', '_backlog/issues/'],
@@ -48,6 +55,31 @@ const FROZEN_MD = /^(?:_backlog\/|notes\/archived\/|snapshots\/)/
 const TOKEN = /[A-Za-z0-9_.@+-]+(?:\/[A-Za-z0-9_.@+-]+)+/g
 const COMMENT_LINE = /^\s*(\/\/|\*|\/\*)/
 const NEGATIVE_START = /^\s*(?:\/\/|\*|\/\*)\s*负例留证/
+
+// 规则 C 的扫描面：配置/入口面（YAML 的注释与 shell/hook 的命令行都是「活指针」，改路径必须跟着改）。
+const CONFIG_FACE_SKIP = ['vendor/', 'node_modules/', 'runtime/', '_dist/', '_backlog/_archive/', 'notes/archived/']
+// 只认「仓根顶层面开头」的路径 token。左边界用零宽否定回看（2026-12-08 盲审修正）：不消费边界字符，
+// 因此同一行相邻的多个指针都能采到；同时避免把 `xtools/…` 这类词内子串误当路径。
+// ⚠ 已知边界（不谎报）：散文里的 `vendor packages/AGENTS.md` 仍会命中 `packages/AGENTS.md`（前置是空格）；
+// 而 shell 里的 `"$_repo_root/tools/dev/x.ts"` 因前置是 `/` 不会被采——两者都登记在 Note 的未覆盖轴。
+const CONFIG_FACE_TOPS = ['tools', 'checks', 'probes', 'tests', 'packages', 'docs', 'notes', '_backlog', 'snapshots']
+const CONFIG_FACE_EXTS = ['mjs', 'js', 'cjs', 'mts', 'cts', 'ts', 'tsx', 'md', 'json', 'sh', 'ya?ml']
+const CONFIG_PATH_BODY = `[A-Za-z0-9._/-]*[A-Za-z0-9_-]\\.(?:${CONFIG_FACE_EXTS.join('|')})`
+const CONFIG_PATH_TOKEN = new RegExp(
+  `(?<![A-Za-z0-9._/-])((?:${CONFIG_FACE_TOPS.join('|')})/${CONFIG_PATH_BODY})(?![A-Za-z0-9])`,
+  'g',
+)
+
+/** 配置/入口面文件（tracked，按 git pathspec 递归匹配；门禁只判存在性，不看内容结构）。 */
+function configFaceFiles(root: string): string[] {
+  const listed = spawnSync('git', ['ls-files', '-z', '--', '*.yml', '*.yaml', '*.sh', '.githooks'], {
+    cwd: root,
+    encoding: 'utf8',
+    maxBuffer: 8 * 1024 * 1024,
+  })
+  if (listed.status !== 0) return []
+  return listed.stdout.split('\0').filter(rel => rel !== '' && !CONFIG_FACE_SKIP.some(prefix => rel.startsWith(prefix)))
+}
 
 function autoRetired(root: string): {
   map: Map<string, string>
@@ -120,6 +152,35 @@ export function run({ root, ok, fail }: GateContext): void {
     report('git 近期历史没有推导出任何 rename/delete——判据没有对象，不许当成通过')
   }
 
+  // ── 规则 C：配置/入口面死指针（2026-12-08）──
+  const configFiles = configFaceFiles(root)
+  if (configFiles.length === 0) {
+    report('配置/入口面没有对象：`.yml`/`.yaml`/`.githooks`/`*.sh` 一个都没扫到——判据失败，不许当成通过')
+  }
+  let configTokenCount = 0
+  for (const rel of configFiles) {
+    // `git ls-files` 读的是 index：`git mv`/`rm` 后尚未 `git add`/`git rm` 的中间态会列出一条盘上已消失的路径。
+    // 必须像规则 A 那样跳过并显式报「不在盘上」，绝不让 readFileSync 抛 ENOENT 打断整轮 run（2026-12-08 盲审 BLOCKER）。
+    if (!existsSync(join(root, rel))) {
+      report(`retired-path ${rel} → 配置/入口面文件在 index 里但工作树不存在（先 git add / git rm 同步 index）`)
+      continue
+    }
+    readFileSync(join(root, rel), 'utf8').split('\n').forEach((line, i) => {
+      CONFIG_PATH_TOKEN.lastIndex = 0
+      let match: RegExpExecArray | null
+      while ((match = CONFIG_PATH_TOKEN.exec(line)) !== null) {
+        const token = match[1] ?? ''
+        if (token === '') continue
+        configTokenCount += 1
+        if (existsSync(join(root, token))) continue
+        const next = auto.map.get(token)
+        report(next === undefined
+          ? `retired-path ${rel}:${String(i + 1)} → 配置/入口面引用不存在的路径 \`${token}\`（改指实物，或删掉这条指针）`
+          : `retired-path ${rel}:${String(i + 1)} → 配置/入口面引用近期已退役路径 \`${token}\`（git 记为 ${next === '' ? '删除；无现家' : `→ ${next}`}）`)
+      }
+    })
+  }
+
   const walkScripts = (dir: string): string[] => (!existsSync(dir) || !lstatSync(dir).isDirectory()
     ? []
     : readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -175,7 +236,7 @@ export function run({ root, ok, fail }: GateContext): void {
   if (problems.length > 0) {
     fail(
       'retired-path',
-      `${String(problems.length)} 处（退役表自检 + 活跃 Markdown + 脚本注释自动面）：`
+      `${String(problems.length)} 处（退役表自检 + 活跃 Markdown + 脚本注释自动面 + 配置/入口面）：`
       + `${problems.slice(0, 20).join('；')}${problems.length > 20 ? ` …共 ${String(problems.length)} 处` : ''}`,
     )
     return
@@ -185,6 +246,7 @@ export function run({ root, ok, fail }: GateContext): void {
     : `git 自动推导 ${String(auto.map.size)} 条旧路径 / ${String(auto.dirs.size)} 个退役目录（最近 300 个含 rename/delete 的提交）`
   ok(
     `retired-path ×${String(retiredScanFiles.length)} 文件 + ${String(retiredScriptCount)} 脚本注释面`
+    + ` + ${String(configFiles.length)} 配置/入口面文件（${String(configTokenCount)} 个路径 token）`
     + `（手工前缀 ${String(RETIRED_PATH_PREFIXES.length)} 条；${autoNote}；活跃面零残留）`,
   )
 }

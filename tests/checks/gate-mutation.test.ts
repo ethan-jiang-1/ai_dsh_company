@@ -1,6 +1,7 @@
 // 状态：常驻
 // 何时跑：改七个高风险门禁（naming-contract / company-root-carriers / fix-evidence / notes-tree / notes-format /
-//         backlog-liveness / vendor-pin）及 notes-supersession 判据后；`pnpm test:checks` 与 `tsx checks/lanes/generative.e2e.ts`。
+//         backlog-liveness / vendor-pin）及 notes-supersession、retired-path 判据后；
+//         `pnpm test:checks` 与 `tsx checks/lanes/generative.e2e.ts`。
 // 跑法：`pnpm exec vitest run --config vitest.checks.config.ts tests/checks/gate-mutation.test.ts`
 // 这是**分支级定向 mutation**：逐条阉割门禁的核心拒绝分支（或浅克隆跳过分支），坏夹具必须当场漏过（或浅克隆分支翻转）；
 // 证明夹具真正踩在该条规则上，而不是靠别的分支顺带变红。
@@ -19,6 +20,7 @@ import * as notesFormat from '../../checks/gates/notes-format.ts'
 import * as notesArchiveSeal from '../../checks/gates/notes-archive-seal.ts'
 import * as notesSupersession from '../../checks/gates/notes-supersession.ts'
 import * as vendorPin from '../../checks/gates/vendor-pin.ts'
+import * as retiredPath from '../../checks/gates/retired-path.ts'
 import { backlogLivenessProblems } from '../../checks/lib/backlog-liveness.ts'
 
 const ROOT_DIR = join(dirname(fileURLToPath(import.meta.url)), '../..')
@@ -728,5 +730,58 @@ test('vendor-pin：删「未声明 vendor/dsh 铁律或未链接 policy §P0」�
   } finally {
     mutated.cleanup()
     rmSync(root, { recursive: true, force: true })
+  }
+})
+
+// ── 10. retired-path（配置/入口面死指针拒绝分支，2026-12-08）────────────────────────
+
+test('retired-path：删「配置面路径存在性」判据 → 配置里指向不存在脚本的指针漏过', async () => {
+  // 独立 git 仓：规则 C 用 `git ls-files` 取配置面，非 git 目录会走 fail-closed 分支而非判据分支。
+  const root = mkdtempSync(join(tmpdir(), 'gate-mutation-'))
+  initGitRepo(root, {
+    '.github/workflows/ci.yml': 'jobs:\n  verify:\n    steps:\n      - run: node tools/dev/setup.mjs --types\n',
+    'tools/dev/setup.ts': '// 迁移后的真身：同目录 .mjs 已不存在\n',
+  })
+  const mutated = await mutant(
+    'retired-path',
+    'if (existsSync(join(root, token))) continue',
+    'if (true) continue',
+  )
+  try {
+    assert.match(
+      invoke(retiredPath, root).problems.join(),
+      /配置\/入口面引用不存在的路径 `tools\/dev\/setup\.mjs`/,
+    )
+    assert.ok(!invoke(mutated.mod, root).problems.some(p => p.includes('配置/入口面引用不存在的路径')))
+  } finally {
+    mutated.cleanup()
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('retired-path：配置面的「已退役→现家」「没有对象」「index 有盘上无」三分支各自可观测', () => {
+  // 分支 1：命中 git 自动推导表 → 报「已退役」并给出 git 记录的现家（不能只报「不存在」）。
+  const rootRenamed = mkdtempSync(join(tmpdir(), 'gate-mutation-'))
+  const { runGit } = initGitRepo(rootRenamed, {
+    '.github/workflows/ci.yml': 'jobs:\n  verify:\n    steps:\n      - run: node tools/dev/setup.mjs --types\n',
+    'tools/dev/setup.mjs': '// 迁移前的旧文件\n',
+  })
+  runGit(['mv', 'tools/dev/setup.mjs', 'tools/dev/setup.ts'])
+  runGit(['commit', '-q', '-m', 'rename setup to ts'])
+  // 分支 2：配置面一个文件都没有 → fail-closed 判红（不是静默通过）。
+  const rootNoFace = mkdtempSync(join(tmpdir(), 'gate-mutation-'))
+  initGitRepo(rootNoFace, { 'tools/dev/only-script.ts': '// 无任何配置/入口面文件\n' })
+  // 分支 3：index 与工作树不同步（rm 后未 git rm）→ 报「不在盘上」而非抛 ENOENT 中断整轮。
+  const rootStale = mkdtempSync(join(tmpdir(), 'gate-mutation-'))
+  initGitRepo(rootStale, { '.github/workflows/ci.yml': 'jobs: {}\n' })
+  rmSync(join(rootStale, '.github/workflows/ci.yml'))
+  try {
+    const retired = invoke(retiredPath, rootRenamed).problems.join()
+    assert.match(retired, /配置\/入口面引用近期已退役路径 `tools\/dev\/setup\.mjs`/)
+    assert.match(retired, /git 记为 → tools\/dev\/setup\.ts/)
+    assert.match(invoke(retiredPath, rootNoFace).problems.join(), /配置\/入口面没有对象/)
+    assert.match(invoke(retiredPath, rootStale).problems.join(), /在 index 里但工作树不存在/)
+  } finally {
+    for (const dir of [rootRenamed, rootNoFace, rootStale]) rmSync(dir, { recursive: true, force: true })
   }
 })

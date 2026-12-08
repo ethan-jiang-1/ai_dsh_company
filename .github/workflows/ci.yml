@@ -45,11 +45,11 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      # verify 的 YAML/MD 解析原语经 vendor/dsh/package.json 锚解析 js-yaml/mdast（setup.mjs install() 同款命令）。
+      # verify 的 YAML/MD 解析原语经 vendor/dsh/package.json 锚解析 js-yaml/mdast（setup.ts install() 同款命令）。
       - run: pnpm -C vendor/dsh install --frozen-lockfile --ignore-scripts
       - run: pnpm verify
       - run: pnpm test:checks
-      - run: node tools/dev/setup.mjs --types --skip-install
+      - run: pnpm exec tsx tools/dev/setup.ts --types --skip-install
         env:
           NODE_OPTIONS: --max-old-space-size=6144
       - run: node ./node_modules/typescript/bin/tsc -b packages/company-pack

@@ -173,7 +173,8 @@
         # 培养方法层根（2026-10-28 M3：公司级）：!!js 锚 baseUrl = loader 树根（profile 目录）。
         # `<home>/profiles/<p>/../../company/methods/` = `<DSH_HOME>/company/methods/`；与各角色
         # preset 的第二 customSkillDirs（../../company/methods/<role>/）同一前缀，host 写入与
-        # preset 加载构造上对齐；端到端实证 = probes/session-context/cultivation-method-layer-probe.mjs（仓库内，不随包）。
+        # preset 加载构造上对齐；守卫 = tests/presets/quality-loop.spec.ts 的 customSkillDirs 断言（仓库内，不随包）。
+        # 真挂载读根 = checks/lanes/preset.entry.ts（仓库内，不随包）。
         # 旧 `<profile>/company-cultivation/` 只读留一版，host 启动一次性迁移（含冲突备份）。
         cultivationRoot: !!js "process.getBuiltinModule('node:url').fileURLToPath(new URL('../../company/methods/', baseUrl))"
         # 非公司角色（worker family 执行手 + 质量环能力档 producer/verifier）默认不注入角色/汇报线/编制手册。
