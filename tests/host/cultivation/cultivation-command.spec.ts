@@ -841,3 +841,16 @@ describe('BUG-648：撤回失败原因不含内部路径', () => {
     expect(source).not.toContain('撤回 ${slug} 失败（${(error as Error).message}）')
   })
 })
+
+// 负例留证 2026-12-09：BUG-649。把归一文案改回「写入培养记录失败…工作区目录不可写」⇒ 本用例红：
+// 同一层同时接住记录写入与方法层写入（adopt/revoke），只说"记录"会让用户误判失败面。
+describe('BUG-649：写入失败文案区分记录与方法层', () => {
+  const zhT: Parameters<typeof cultivationWriteErrnoText>[1] = (zh: string): string => zh
+
+  it('BUG-649：文案说「培养数据」并点明方法层，不再只说「记录」', () => {
+    const text = cultivationWriteErrnoText(Object.assign(new Error('EACCES: nope'), { code: 'EACCES' }), zhT) ?? ''
+    expect(text).toContain('培养数据')
+    expect(text).toContain('方法层')
+    expect(text).not.toContain('写入培养记录失败')
+  })
+})
