@@ -1,3 +1,4 @@
+import { cultivationWriteErrnoText } from '../../../packages/company-pack/src/host/cultivation/cultivation.ts'
 // 负例留证 2026-11-13：adopt 把 `as` 缺 slug 当默认 ⇒「adopt id as」写方法（BUG-117）；严格解析即红转绿。
 // 负例留证 2026-11-13：verify 不判 revokedAt ⇒ revoke 后 verify success（BUG-139）；加判断即绿。
 // 负例留证 2026-11-23：撤回筛选漏判 revokedAt ⇒ 历史已撤回记录的 revokedAt 被覆盖（BUG-349）；接入共享谓词即绿。
@@ -778,5 +779,35 @@ describe('cultivation 动态会话面：composedPresetOf 与 workingDirectory（
       expect(revokeRes).toMatchObject({ kind: 'error' })
       expect(revokeRes.text).not.toMatch(/[\u4e00-\u9fff]/)
     })
+  })
+})
+
+// 负例留证 2026-12-09：BUG-647。把 `cultivationWriteErrnoText` 从命令边界去掉后，只读工作区下的
+// `/cultivation correct` 会把 `EACCES: permission denied, open '/…/records/2026…md.<uuid>.tmp'` 原样
+// 渲染进用户回执（zh 界面夹英文 errno + 绝对路径 + 临时文件名）；接住后给本地化建议、不回显路径。
+describe('BUG-647：写入类 errno 走本地化回执', () => {
+  const zhT: Parameters<typeof cultivationWriteErrnoText>[1] = (zh: string): string => zh
+
+  it('BUG-647：EACCES/ENOSPC/EROFS 归一为本地化建议，且不回显绝对路径与临时文件名', () => {
+    const raw = Object.assign(
+      new Error("EACCES: permission denied, open '/Users/someone/ws/.dsh-company/cultivation/records/20261209-024056-2ktu.md.554a068c.tmp'"),
+      { code: 'EACCES' },
+    )
+    const text = cultivationWriteErrnoText(raw, zhT)
+    expect(text).toBeDefined()
+    expect(text).toContain('EACCES')
+    expect(text).toContain('工作区目录不可写')
+    expect(text).not.toContain('/Users/')
+    expect(text).not.toContain('.tmp')
+    expect(cultivationWriteErrnoText(Object.assign(new Error('x'), { code: 'ENOSPC' }), zhT)).toContain('ENOSPC')
+    // 非写入类异常仍返回 undefined（保持 fail-loud，不被友好文案盖住）
+    expect(cultivationWriteErrnoText(Object.assign(new Error('boom'), { code: 'EINVAL' }), zhT)).toBeUndefined()
+    expect(cultivationWriteErrnoText(new Error('boom'), zhT)).toBeUndefined()
+    expect(cultivationWriteErrnoText('boom', zhT)).toBeUndefined()
+  })
+
+  it('BUG-647：命令边界确实接住了这条归一', () => {
+    const source = readFileSync('packages/company-pack/src/host/cultivation/cultivation.ts', 'utf8')
+    expect(source).toContain('const writeErrnoText = cultivationWriteErrnoText(error, t)')
   })
 })

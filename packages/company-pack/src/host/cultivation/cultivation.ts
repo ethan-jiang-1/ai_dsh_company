@@ -364,6 +364,30 @@ function cultivationCommandHandlerInner(deps: CultivationHandlerDeps) {
   }
 }
 
+/**
+ * 文件系统写入失败的 errno 归一（BUG-647）。
+ *
+ * 为什么单独成函数：命令边界原来只接三类 typed error，`EACCES`/`ENOSPC`/`EROFS` 这类写入失败会一路抛到
+ * 命令面，把 **Node 原始错误串 + 绝对路径 + 临时文件名** 直接渲染进用户回执（zh 界面里夹英文 errno）。
+ * 这里只认写入语义的 errno 码，给本地化的一句话建议；**不回显路径**（临时文件名含 UUID，属内部细节）。
+ * 其它未知异常仍原样抛出——那是 bug，不该被"友好文案"盖住。
+ * @param error - 捕获到的异常。
+ * @param t - 本地化文本构造器。
+ * @returns 本地化回执；不是写入类 errno 时返回 `undefined`。
+ */
+export function cultivationWriteErrnoText(error: unknown, t: CultivationText): string | undefined {
+  const code = typeof error === 'object' && error !== null && 'code' in error
+    ? (error as { readonly code?: unknown }).code
+    : undefined
+  if (typeof code !== 'string') return undefined
+  const known: readonly string[] = ['EACCES', 'EPERM', 'EROFS', 'ENOSPC', 'EDQUOT']
+  if (!known.includes(code)) return undefined
+  return t(
+    `写入培养记录失败（${code}）：工作区目录不可写或磁盘已满。修好权限/空间后重试。`,
+    `Failed to write the cultivation record (${code}): the workspace directory is not writable or the disk is full. Fix permissions or free space and retry.`,
+  )
+}
+
 function unsafeCultivationErrorText(error: unknown, t: CultivationText): string | undefined {
   if (error instanceof UnsafeCultivationPathError) {
     return t(
@@ -413,6 +437,9 @@ function cultivationCommandHandler(
     } catch (error) {
       const unsafeText = unsafeCultivationErrorText(error, t)
       if (unsafeText !== undefined) return { kind: 'error', text: unsafeText }
+      // BUG-647：写入类 errno 也走本地化回执，别把 Node 原始错误串（含绝对路径与临时文件名）抛给用户。
+      const writeErrnoText = cultivationWriteErrnoText(error, t)
+      if (writeErrnoText !== undefined) return { kind: 'error', text: writeErrnoText }
       if (error instanceof CompanyWriteBlockedError) {
         // en 下给「停写」这句的英文（reason 原文原样附上，不伪造翻译，BUG-326）。
         return { kind: 'error', text: t(error.message, error.messageEn) }
