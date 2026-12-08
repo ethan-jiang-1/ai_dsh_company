@@ -1,14 +1,16 @@
 ---
-status: 修复就绪
+status: 已修
 severity: P2
 opened: 2026-12-09
 ---
 
 # BUG-644：TS 迁移残留三件——整页壳死 CSS 规则、官方指南里复制第二份「非公司会话」判据、活面 `.mjs` 注释指针
 
-> 严重级别：P2（维护债：死规则会让退役布局被"复活"成第二套事实，复制判据改一处漏一处）｜发现：2026-12-09｜状态：修复就绪
+> 严重级别：P2（维护债：死规则会让退役布局被"复活"成第二套事实，复制判据改一处漏一处）｜发现：2026-12-09｜状态：已修｜审查：agent — 全链 + 四档车道
 >
 > 用户 2026-12-09 放宽口径到 P0–P2 后纳入本批。
+
+> **留痕**：commit `19deb16f`（TS 迁移残留清理）
 
 ## 症状
 
@@ -47,3 +49,15 @@ rg -n "typeof presetRaw === 'string'" packages/company-pack/src
 
 - `pnpm typecheck` / `lint` / `dup` / `test` / `verify` 全绿，且 `client-css.spec.ts` 的「退役整页壳类不得回归」与 `company-guide.spec.ts` 的「判据单一事实源」两条具名守卫在册；
 - 真浏览器四档车道（`--seeded`、`--seeded --lang en`、`--seeded --audit-layout`、`--audit-layout --slash-check`）全绿（CSS 删除未影响实际布局）。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/client/contract/primitives.module.css`、`packages/company-pack/src/client/ux/company-guide.tsx`、`packages/company-pack/src/client/ux/company-hq.module.css`、`tools/release/export-dist.ts`、`tests/client/ui/client-css.spec.ts`、`tests/client/ux/company-guide.spec.ts`
+- 红：`npx vitest run tests/client/ui/client-css.spec.ts`
+- 绿：`npx vitest run tests/client/ui/client-css.spec.ts`
+- 提交：commit 19deb16f
+
+红 = 把 `.wk-view`/`.wk-tab` 等退役规则放回 `primitives.module.css` ⇒ 「退役整页壳类不得回归」用例红；
+把 `guide` 的 `isNonCompanyPreset(presetRaw)` 换回内联表达式 ⇒ 「判据单一事实源」用例红。
+绿 = 两条用例随全量 342 文件 3560 用例通过；`typecheck`/`lint`/`dup`/`verify` 全绿；
+真浏览器 `--seeded`、`--seeded --lang en`、`--seeded --audit-layout`、`--audit-layout --slash-check` 四档全绿。
