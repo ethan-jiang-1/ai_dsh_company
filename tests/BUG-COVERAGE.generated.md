@@ -7,15 +7,16 @@
 
 | 指标 | 数量 |
 |---|---|
-| 已修卡 | 637 |
+| 已修卡 | 638 |
 | 有具名守卫 | 532 |
-| 无具名守卫 | 105 |
-| 覆盖率 | 83.5% |
+| 无具名守卫 | 106 |
+| 覆盖率 | 83.4% |
 
 ## 无具名守卫（候选缺口，按 opened 倒序）
 
 | BUG | opened | slug |
 |---|---|---|
+| 649 | 2026-12-09 | write-failure-message-names-record-when-method-layer-failed |
 | 183 | 2026-11-14 | notes-root-symlink-followed |
 | 180 | 2026-11-14 | walk-company-dirs-windows-dotdot |
 | 179 | 2026-11-14 | internal-dotdot-over-rejected |
