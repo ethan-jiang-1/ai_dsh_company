@@ -512,6 +512,40 @@ async function waitUntil(predicate: () => Promise<boolean> | boolean, timeoutMs:
   return await predicate()
 }
 
+/**
+ * 点开种盘世界里的某张会话卡（BUG-643）。
+ *
+ * 为什么不是一句 `getByText(title).click()`：与 `--audit-layout` 合跑时入口会多写 2 张 demo 会话，
+ * 侧栏列表变长、目标卡被虚拟化/滚出可视区 ⇒ 该文本根本不在 DOM 里，点击只能超时。
+ * 这里先走侧栏的会话搜索框把目标筛出来（没有搜索框就退回直接点），再点、再清空搜索。
+ * @param title - 会话标题（种盘世界给的语言化标题）。
+ */
+/** 展开侧栏里所有工作区分组（虚拟化列表里目标卡不可见时的前置动作，BUG-643）。 */
+async function expandSidebarWorkspaceGroups(page: PlaywrightPage): Promise<void> {
+  await page.evaluate(() => {
+    for (const row of document.querySelectorAll('[data-row-key^="workspace:"]')) {
+      if (row.getAttribute('aria-expanded') === 'false' && row instanceof HTMLElement) row.click()
+    }
+  }).catch(() => {})
+  await sleepMs(350)
+}
+
+async function clickSeededSession(page: PlaywrightPage, title: string): Promise<void> {
+  const search = page.locator(
+    'input[placeholder*="搜索会话"], input[placeholder*="Search session"], input[aria-label*="搜索会话"], input[aria-label*="Search sessions"]',
+  ).first()
+  const usedSearch = await search.count() > 0
+  if (usedSearch) {
+    await search.fill('').catch(() => {})
+    await search.fill(title).catch(() => {})
+    await sleepMs(400)
+  }
+  const row = page.getByText(title, { exact: false }).first()
+  await row.waitFor({ state: 'visible', timeout: 8_000 }).catch(() => {})
+  await row.click({ timeout: 8_000 })
+  if (usedSearch) await search.fill('').catch(() => {})
+}
+
 async function waitForErrorRing(currentPage: PlaywrightPage, marker: string): Promise<boolean> {
   return waitUntil(async () => {
     const ring = await currentPage.evaluate(() => {
@@ -738,8 +772,10 @@ async function runSeededPlaywrightSubcheck(
     const expandRightBtn = seededPage.locator('button[aria-label="打开右侧边栏"], button[aria-label="Open right sidebar"]').first()
 
     await dismissOnboardingOverlays(seededPage)
-    const interruptedRow = seededPage.getByText(world.titles.interruptedCeo, { exact: false }).first()
-    await interruptedRow.click({ timeout: 5_000 })
+    // BUG-643：与 `--audit-layout` 合跑时入口会多写 demo 会话，工作区分组可能是收起态 ⇒ 目标卡片没渲染，
+    // 直接点会 5s 超时。先展开侧栏与所有工作区分组（与探针 Phase B 前置卫生同形）。
+    await expandSidebarWorkspaceGroups(seededPage)
+    await clickSeededSession(seededPage, world.titles.interruptedCeo)
     const paneReady = await waitUntil(async () => {
       return await seededPage.locator('[data-conversation-content]').count() > 0
     }, 10_000, 150)
@@ -852,8 +888,15 @@ async function runSeededPlaywrightSubcheck(
       //     右栏收起态 HuddleRibbon（BUG-598）、指针态 hover 防粘连（BUG-614）、标题守卫（BUG-612）、
       //     右栏卷宗纵向滚动（BUG-611 + 内联 withPageStyle 负控）与亮/暗双主题泛化对比度（BUG-609）
       await dismissOnboardingOverlays(seededPage)
-      const deliveredRow = seededPage.getByText(world.titles.deliveredBlocked, { exact: false }).first()
-      await deliveredRow.click({ timeout: 5_000 })
+      // BUG-643：与 `--audit-layout` 合跑时入口会多写 demo 会话，工作区分组可能是收起态 ⇒ 目标卡片没渲染，
+      // 直接点会 5s 超时。先展开侧栏与所有工作区分组（与探针 Phase B 前置卫生同形），再点。
+      await seededPage.evaluate(() => {
+        for (const row of document.querySelectorAll('[data-row-key^="workspace:"]')) {
+          if (row.getAttribute('aria-expanded') === 'false' && row instanceof HTMLElement) row.click()
+        }
+      }).catch(() => {})
+      await sleepMs(350)
+      await clickSeededSession(seededPage, world.titles.deliveredBlocked)
       await seededPage.mouse.move(0, 0)
       await sleepMs(350)
       // Pointer-hover sticky guard (BUG-614): after clicking row and moving pointer away, rowActions must not stay visibly stuck
@@ -1107,12 +1150,9 @@ async function runSeededPlaywrightSubcheck(
     await sleepMs(400)
     // 首选种盘里那张已交付后遇阻的会话卡；拿不到（例如审计档留下的列表状态）就退回任一会话行——
     // 本步只断言"返回会话后标题恢复角色前缀"，不依赖具体是哪张卡。
-    const blockedCard = seededPage.getByText(world.titles.deliveredBlocked, { exact: false }).first()
-    const cardVisible = await blockedCard.count() > 0 && await blockedCard.isVisible().catch(() => false)
-    if (cardVisible) {
-      await blockedCard.click({ timeout: 8_000 })
-    } else {
-      await seededPage.locator('[data-row-key^="session"]').first().click({ timeout: 8_000 })
+    await clickSeededSession(seededPage, world.titles.deliveredBlocked).catch(() => {})
+    if (await seededPage.getByText(world.titles.deliveredBlocked, { exact: false }).count() === 0) {
+      await seededPage.locator('[data-row-key^="session"]').first().click({ timeout: 8_000 }).catch(() => {})
     }
     const titleRestored = await waitUntil(async () => {
       const t = await seededPage.title()
