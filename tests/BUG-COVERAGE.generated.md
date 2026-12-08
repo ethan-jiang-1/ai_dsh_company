@@ -7,15 +7,16 @@
 
 | 指标 | 数量 |
 |---|---|
-| 已修卡 | 628 |
+| 已修卡 | 629 |
 | 有具名守卫 | 523 |
-| 无具名守卫 | 105 |
-| 覆盖率 | 83.3% |
+| 无具名守卫 | 106 |
+| 覆盖率 | 83.1% |
 
 ## 无具名守卫（候选缺口，按 opened 倒序）
 
 | BUG | opened | slug |
 |---|---|---|
+| 640 | 2026-12-09 | dead-cultivation-view-and-tab-shells-never-shipped |
 | 183 | 2026-11-14 | notes-root-symlink-followed |
 | 180 | 2026-11-14 | walk-company-dirs-windows-dotdot |
 | 179 | 2026-11-14 | internal-dotdot-over-rejected |

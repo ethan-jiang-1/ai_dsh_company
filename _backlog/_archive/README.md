@@ -1,4 +1,5 @@
 # _archive/ · 离开活跃区
+- [BUG-640](fixed_bugs/BUG-640-dead-cultivation-view-and-tab-shells-never-shipped.md) — 已修（`279e1f72`）：死培养全页壳与其基线幽灵键退役，原 BUG-334/315 守卫重落存活面；全链与两档真浏览器车道绿。
 - [BUG-639](fixed_bugs/BUG-639-cultivation-journal-row-shows-hardcoded-chinese-empty-marker.md) — 已修（`ab4b54d5`）：培养面板空占位标题不再在 EN 下泄漏中文「（空）」（lib 常量 + 客户端本地化 + 守卫）。
 - [BUG-638](fixed_bugs/BUG-638-explore-session-onboarding-dismiss-one-shot-leaves-later-modal-blocking.md) — 已修（`49ecfa7c`）：探索会话底座的晚弹 onboarding 遮罩不再永久盖住页面（常驻观察者 + 定时补扫），点击静默失效消失；四档真浏览器车道全绿。
 - [BUG-637](fixed_bugs/BUG-637-guide-entry-opentab-bypasses-session-surface-guard.md) — 已修（`34dd2a74`）：右栏指南入口 `openTab` 绕过会话面守卫导致未捕获 `no session surface is mounted` + 页签不开；改走 `openOnSessionSurface` 并补红→绿守卫。
