@@ -1,14 +1,16 @@
 ---
-status: 修复就绪
+status: 已修
 severity: P2
 opened: 2026-12-09
 ---
 
 # BUG-642：布局审计"进哪个会话"不确定——落到 standard 会话后把 DSH 原生 `/goal` `/compact` 误判成「泄漏」，EN 审计全档不可绿
 
-> 严重级别：P2（门禁判据落到错误会话上：只因语言不同就判红/判绿）｜发现：2026-12-09｜状态：修复就绪
+> 严重级别：P2（门禁判据落到错误会话上：只因语言不同就判红/判绿）｜发现：2026-12-09｜状态：已修｜审查：agent — EN 审计 exit 0 + 三档车道
 >
 > 用户 2026-12-09 放宽口径到 P0–P2 后纳入本批。
+
+> **留痕**：commit `3125f0ad`（审计会话挑选确定性）
 
 ## 症状
 
@@ -56,3 +58,16 @@ pnpm exec tsx probes/browser-visual/cdp-probe.ts "<url>" --evidence --lang en --
 - `ui-scene --isolated --audit-layout --slash-check`（zh）仍 ALL PASS；`ui-scene --isolated --seeded`（zh）与 `--seeded --lang en` 仍 ALL PASS。
 - 已知仍不支持：`--seeded` 与 `--audit-layout` 同档合跑（审计把页面留在右栏/HQ 态后 Phase B 找不到 active 会话，
   与 BUG-634 同族但属于另一条路径，见 `## 失败类与同类排查`，另卡跟进）。
+
+## 修复证据
+
+- 改动面：`probes/browser-visual/cdp-probe.ts`、`checks/lanes/ui-scene.entry.ts`、`tests/tools/cdp-probe-company-session-pick.spec.ts`
+- 红：`pnpm exec tsx probes/browser-visual/cdp-probe.ts "<seed-en-url>" --evidence --lang en --audit-layout`
+- 绿：`pnpm exec tsx probes/browser-visual/cdp-probe.ts "<seed-en-url>" --evidence --lang en --audit-layout`
+- 提交：commit 3125f0ad
+
+红 = 修复前同档 exit 1、`failures` 含 `layer0-slash-menu: leaked engineering commands/skills ["Goal","Compact"]`
+以及同因的 `sidebar-role-mark: G0 checked=0` / `ops-live-desk … missing single-axis` / `e2e-selector-heartbeat …`；
+绿 = 修复后同档 **exit 0、`failures: []`**，`catalog` 与 `hqTabTexts` 四空间齐全。
+配套：`ui-scene --isolated --seeded`（zh）、`--seeded --lang en`、`--audit-layout --slash-check`（zh）三档 ALL PASS；
+`pnpm test` 341 文件 3557 用例、typecheck/lint、`verify` 全绿。
