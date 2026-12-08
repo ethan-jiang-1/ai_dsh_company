@@ -1,4 +1,5 @@
 # _archive/ · 离开活跃区
+- [BUG-656](fixed_bugs/BUG-656-audit-receipt-leaks-internal-ledger-store-kind.md) — 已修（`9115d418`）：审计回执用「应用存储/工作区文件」描述账本存法，不再吐内部 `kind`。
 - [BUG-655](fixed_bugs/BUG-655-en-cleanliness-counts-the-same-hq-view-twice.md) — 已修（`b4d59beb`）：EN 清洁度视图去重，覆盖数字不再虚高（10 → 唯一 6）。
 - [BUG-654](fixed_bugs/BUG-654-audit-receipt-counts-all-warnings-as-skipped-bad-shapes.md) — 已修（`f0462b96`）：审计回执的"坏形状条数"改用结构化计数，不再把旧索引/备份告警算进去。
 - [BUG-653](fixed_bugs/BUG-653-writer-lease-failure-reason-leaks-absolute-lock-path.md) — 已修（`460d0503`）：writer lease 失败原因只给 errno 码，blocked 回执不再带绝对锁路径。
