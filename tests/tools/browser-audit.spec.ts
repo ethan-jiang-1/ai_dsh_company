@@ -18,6 +18,7 @@ import { join } from 'node:path'
 import vm from 'node:vm'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
+  assertNoTranspilerHelpers,
   blendRgba,
   buildContainerClipAuditScript,
   buildContrastAuditScript,
@@ -82,6 +83,27 @@ describe('pure browser audit & exploration helpers (tools/lib/probe/browser-audi
     const overflowSrc = buildOverflowAuditScript({ tolerancePx: 2 })
     expect(() => new vm.Script(`(${overflowSrc})`)).not.toThrow()
     expect(overflowSrc).toContain('docOverflowPx')
+  })
+
+  it('BUG-631：序列化脚本的转译器 helper 在构建期 fail-loud（`__name` 会让对比度守卫在页面里 ReferenceError）', () => {
+    // `buildContrastAuditScript` 用 `fn.toString()` 把纯函数源码嵌进页面 IIFE，而 `.toString()` 拿到的是
+    // **转译后**源码：tsx/esbuild `keepNames` 会给具名内层函数包 `__name(...)`，页面没有该 helper
+    // ⇒ 整段脚本 ReferenceError ⇒ `checkedCount=0`，亮/暗对比度守卫从"断言"退化成"永远无检查"。
+    // 注意：**vitest 下复现不出**该 helper（vite transform 不注入），所以判据落在构建期的运行时守卫上。
+    expect(() => { assertNoTranspilerHelpers('const f = __name(x => x, "x")', 'probe') }).toThrow(/__name/)
+    expect(() => { assertNoTranspilerHelpers('const f = __publicField(o, "k")', 'probe') }).toThrow()
+    expect(() => { assertNoTranspilerHelpers('const ok = (x) => x + 1', 'probe') }).not.toThrow()
+
+    // 五个构建器自带守卫后仍必须产出干净脚本（构建期不抛 = 页面不需要任何转译器 helper）。
+    for (const [name, src] of Object.entries({
+      contrast: buildContrastAuditScript({}),
+      overflow: buildOverflowAuditScript({}),
+      scrollTrap: buildVerticalScrollTrapAuditScript({}),
+      containerClip: buildContainerClipAuditScript({}),
+      pinClock: buildPinBrowserClockInitScript(0),
+    })) {
+      expect(src, `${name} script leaked a transpiler helper`).not.toMatch(/\b__(?:name|publicField|pow|spreadValues|toESM|toCommonJS)\b/)
+    }
   })
 
   it('reads live window state safely from DSH_HOME and rejects corrupt or non-HTTP records', () => {

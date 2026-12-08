@@ -196,6 +196,19 @@ describe('客户端 CSS 与源码脆债反回归守卫（Wave S4）', () => {
     expect(heavyWeights).toEqual([])
   })
 
+  it('BUG-632：真实 .css 文件里不出现 JS 模板串时代的双反斜杠转义（会把转义符本身渲染成字面文本）', () => {
+    // `styles.ts`（JS 模板串）时代 CSS 转义要写两档：源码 `'\\\\25B8'` == CSS `'\25B8'`。
+    // 迁成真实 `.css` 后必须降为一档，否则浏览器把 `\\25B8` 读成"转义反斜杠 + 文本 25B8"并在 UI 里
+    // 原样显示（实测 = 作战室「任务拆解、委派依赖与协作动态」折叠头与规则弹窗的「补充做法」头）。
+    const offenders: string[] = []
+    for (const file of collect(CLIENT_SRC, '.css')) {
+      readFileSync(file, 'utf8').split('\n').forEach((line, index) => {
+        if (line.includes('\\\\')) offenders.push(`${file}:${String(index + 1)} → ${line.trim()}`)
+      })
+    }
+    expect(offenders).toEqual([])
+  })
+
   it('client/src 不含 L2/L3 禁区占坑与 cultivation/startup 违规 useSyncExternalStore', () => {
     const clientFiles = collect(CLIENT_SRC, '.ts').concat(collect(CLIENT_SRC, '.tsx'))
     for (const file of clientFiles) {

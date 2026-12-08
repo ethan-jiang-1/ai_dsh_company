@@ -172,7 +172,7 @@
   list-style: none;
 }
 .wk-ops-details-summary::before {
-  content: '\\25B8';
+  content: '\25B8';
   font-size: 10px;
   line-height: 1;
   transition: transform 0.15s ease;

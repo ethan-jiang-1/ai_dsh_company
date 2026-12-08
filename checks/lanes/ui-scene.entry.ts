@@ -204,13 +204,20 @@ if (ISOLATED) {
   const workspaceId = randomUUID()
   const now = new Date().toISOString()
   const seededSessionIds: string[] = []
-  if (AUDIT_LAYOUT || SLASH_CHECK || SEEDED) {
+  // BUG-634：`--evidence-shots` 在 cdp-probe 里隶属于布局审计流程（`auditLayout = flag('--audit-layout')
+  // || evidenceShotsDir !== undefined`，截图取自审计各步），但本入口原先只在 `AUDIT_LAYOUT/SLASH_CHECK/SEEDED`
+  // 时灌演示会话 ⇒ 截图档起在空壳盘上，审计的 `active-chat` 前置不成立。
+  // 判据 = 谁会把 cdp-probe 的审计步骤跑起来，谁就得有可点的非空会话与成品/台账样本。
+  // ⚠ 两处条件必须同源：外层（会不会写盘）与 `DEMO_SESSIONS`（写不写 demo 会话）。只改外层会得到
+  // "有成品、无会话"的半空盘——审计仍在 `active-chat` 上红（2026-12-08 实测过一次）。
+  const DEMO_SESSIONS = AUDIT_LAYOUT || SLASH_CHECK || EVIDENCE_SHOTS !== undefined
+  if (DEMO_SESSIONS || SEEDED) {
     // 统一通过真 `JsonlSessionPersistence`（tools/drivers/seed-session.ts）落盘合规 v4 会话，
     // 消除手算 bucket 编码与手拼裸 zstd 帧导致的格式漂移。
     const nowMs = Date.now()
     const stressUrl = `https://stress.example.invalid/${'x'.repeat(120)}`
     const sessionSpecs: SeedSpec[] = []
-    if (AUDIT_LAYOUT || SLASH_CHECK) {
+    if (DEMO_SESSIONS) {
       const demo1 = buildCeoDemoSessionSpec({
         cwd: company,
         title: LANG === 'en' ? 'Product Kickoff REQ-001' : '新产品立项动议 REQ-001',

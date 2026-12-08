@@ -40,6 +40,29 @@ export interface RgbaColor {
   readonly a: number
 }
 
+/** tsx/esbuild `keepNames` 等转译器可能注入的运行时 helper（页面上下文没有它们）。 */
+const TRANSPILER_HELPER_RE = /\b__(?:name|publicField|pow|spreadValues|toESM|toCommonJS)\b/
+
+/**
+ * 断言"要拼进浏览器上下文的脚本源码"不含转译器 helper（BUG-631）。
+ *
+ * `buildContrastAuditScript` 用 `fn.toString()` 嵌入纯函数源码，而 `.toString()` 拿到的是**转译后**源码：
+ * tsx（esbuild `keepNames`）会给具名内层函数包 `__name(fn, "name")`；页面里没有该 helper ⇒ 整段脚本
+ * `ReferenceError` ⇒ `checkedCount=0`，亮/暗对比度守卫从"断言"退化成"永远无检查"。
+ * 构建期 fail-loud 把页面里的 ReferenceError 变成调用方可见的明确错误。
+ * @param source - 生成的脚本源码。
+ * @param label - 报错里点名的构建器。
+ */
+export function assertNoTranspilerHelpers(source: string, label: string): void {
+  if (!TRANSPILER_HELPER_RE.test(source)) return
+  const hit = TRANSPILER_HELPER_RE.exec(source)?.[0] ?? '__name'
+  throw new Error(
+    `${label}: serialized script carries the transpiler helper ${hit} (esbuild keepNames); `
+    + 'the page context has no such helper, so the audit would throw ReferenceError. '
+    + 'Remove the named inner function from the serialized helpers (see BUG-631).',
+  )
+}
+
 /**
  * 解析 CSS 颜色字符串为 RGBA 0..255 + 0..1 通道对象；无法识别返回 null。
  */
@@ -55,10 +78,16 @@ export function parseCssColor(raw: string | undefined | null): RgbaColor | null 
   }
   const srgb = /^color\(\s*srgb\s+(-?\d+(?:\.\d+)?)\s+(-?\d+(?:\.\d+)?)\s+(-?\d+(?:\.\d+)?)(?:\s*\/\s*(\d+(?:\.\d+)?%?))?\s*\)$/i.exec(str)
   if (srgb) {
-    const clamp255 = (v: unknown): number => Math.max(0, Math.min(255, Number(v) * 255))
+    // 通道归一化必须写成**匿名内联算式**：本函数会被 `.toString()` 序列化进浏览器上下文
+    // （`buildContrastAuditScript`），具名内层函数会被 keepNames 包成 `__name(...)`（BUG-631）。
     const aRaw = srgb[4]
     const a = aRaw === undefined ? 1 : aRaw.endsWith('%') ? Number(aRaw.slice(0, -1)) / 100 : Number(aRaw)
-    return { r: clamp255(srgb[1]), g: clamp255(srgb[2]), b: clamp255(srgb[3]), a }
+    return {
+      r: Math.max(0, Math.min(255, Number(srgb[1]) * 255)),
+      g: Math.max(0, Math.min(255, Number(srgb[2]) * 255)),
+      b: Math.max(0, Math.min(255, Number(srgb[3]) * 255)),
+      a,
+    }
   }
   const hex = /^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.exec(str)
   if (hex) {
@@ -96,11 +125,13 @@ export function blendRgba(fg: RgbaColor, bg: RgbaColor): RgbaColor {
  * 计算 WCAG 2.1 相对亮度。
  */
 export function relativeLuminance({ r, g, b }: Pick<RgbaColor, 'r' | 'g' | 'b'>): number {
-  const linearize = (channel: number): number => {
-    const s = channel / 255
-    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4
-  }
-  return 0.2126 * linearize(r) + 0.7152 * linearize(g) + 0.0722 * linearize(b)
+  // 同 `parseCssColor`：不得引入具名内层函数（序列化后会被 keepNames 包成 `__name`，BUG-631）。
+  const sr = r / 255
+  const sg = g / 255
+  const sb = b / 255
+  return 0.2126 * (sr <= 0.03928 ? sr / 12.92 : ((sr + 0.055) / 1.055) ** 2.4)
+    + 0.7152 * (sg <= 0.03928 ? sg / 12.92 : ((sg + 0.055) / 1.055) ** 2.4)
+    + 0.0722 * (sb <= 0.03928 ? sb / 12.92 : ((sb + 0.055) / 1.055) ** 2.4)
 }
 
 /**
@@ -184,7 +215,7 @@ export function buildContrastAuditScript({
   readonly minRatio?: number
 } = {}): string {
   const isDark = themeName === 'dark'
-  return `(() => {
+  const script = `(() => {
     const parseCssColor = ${parseCssColor.toString()};
     const blendRgba = ${blendRgba.toString()};
     const relativeLuminance = ${relativeLuminance.toString()};
@@ -314,6 +345,8 @@ export function buildContrastAuditScript({
     }
     return { checkedCount: checked.length, issues, upstreamTagTelemetry, unparsed };
   })()`
+  assertNoTranspilerHelpers(script, 'buildContrastAuditScript')
+  return script
 }
 
 /**

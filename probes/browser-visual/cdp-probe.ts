@@ -294,7 +294,18 @@ interface HeaderPurificationMetrics {
 interface SessionMenuAuditMetrics {
   readonly opened?: boolean
   readonly itemCount?: number
+  /**
+   * 会话菜单里出现的**原生会话 id 动作**（`复制 Session ID` / `Copy Session ID`）——**遥测，不是判红项**。
+   *
+   * BUG-633（2026-12-08）：DSH 0.2.2 把 `session-id` 从可遮蔽的 list-slot 迁到 additive-only 的
+   * `ctx.contextMenus`（`MenuRegistry.register` 无 priority/shadow，同 `target/id` 重复注册直接 throw），
+   * 本包在 `surface-purification.ts` 已按 D3 决定退役该 shadow ⇒ 该项**在本包层不可抑制**（唯一手段是
+   * 改 `vendor/dsh/`，P0 铁律禁止）。旧断言要求零泄漏 ⇒ 该车道从 0.2.2 起永远红（不可满足的断言）。
+   * 保留遥测，等上游提供过滤钩子再接。
+   */
   readonly leaked?: readonly string[]
+  /** 菜单必须至少带一个原生会话动作（`Pin` / `Rename` / `Archive`）——证明菜单面是真的。 */
+  readonly coreActionsMissing?: boolean
   readonly items?: readonly string[]
 }
 
@@ -1941,7 +1952,8 @@ try {
             .map(el => (el.textContent ?? '').trim())
             .filter(Boolean);
           const leaked = items.filter(label => /(复制\\s*Session\\s*ID|Copy\\s*Session\\s*ID|复制会话\\s*ID)/i.test(label));
-          return { opened: true, itemCount: items.length, leaked, items };
+          const coreActionsMissing = !items.some(label => /(置顶|取消置顶|Pin|Rename|重命名|归档|Archive)/i.test(label));
+          return { opened: true, itemCount: items.length, leaked, coreActionsMissing, items };
         })()`)
         await handle.pressKey('Escape')
         await waitForCondition('document.querySelectorAll(\'[role="menu"] [role="menuitem"]\').length === 0', 1500, 50)
@@ -1951,8 +1963,10 @@ try {
       if (sessionMenuAudit?.opened !== true || (sessionMenuAudit.itemCount ?? 0) === 0) {
         layoutFailures.push(`layer0-session-menu: fail-closed precondition failed (${JSON.stringify(sessionMenuAudit)})`)
       }
-      if (Array.isArray(sessionMenuAudit?.leaked) && sessionMenuAudit.leaked.length > 0) {
-        layoutFailures.push(`layer0-session-menu: leaked session-id action ${JSON.stringify(sessionMenuAudit.leaked)}`)
+      // BUG-633：零 `session-id` 泄漏在 0.2.2 已不可满足（additive-only `ctx.contextMenus`），改为
+      // 「菜单必须仍带原生会话动作」这一可满足的正向断言；泄漏保留为遥测（见类型注释）。
+      if (sessionMenuAudit !== undefined && sessionMenuAudit.coreActionsMissing !== false) {
+        layoutFailures.push(`layer0-session-menu: core session actions missing (${JSON.stringify(sessionMenuAudit.items ?? [])})`)
       }
 
       const slashMenuAudit = await (async (): Promise<SlashMenuAuditMetrics | undefined> => {

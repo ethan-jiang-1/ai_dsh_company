@@ -5,12 +5,42 @@
 // 写入真实 v4 持久化日志（支持父/子会话、已中断终态、`subagent/catalog` v3 与 `standard` 会话），
 // 让免 LLM Key 的真浏览器场景可直接冷读真实 `session/list` 与 `byId[id].projectionValues`。
 import { randomUUID } from 'node:crypto'
-import { createRequire } from 'node:module'
 import type { VendorCordisModule } from './vendor-sdk-client.d.ts'
 
-const requireVendor = createRequire(import.meta.url)
-const { Context } = requireVendor('../../vendor/dsh/vendor/cordis/lib/index.js') as VendorCordisModule
-const jsonlPersistence: unknown = requireVendor('../../vendor/dsh/packages/session/session-persistence-jsonl/lib/index.js')
+/**
+ * vendor 构建产物一律走**动态 ESM import**，不用 `createRequire`（BUG-630）。
+ *
+ * 根 `tsconfig.json` extends 上游 base，`paths` 把 `@deepseek-ai/*` 指到 `vendor/dsh/packages/<pkg>/src/`；
+ * tsx 尊重该映射。`createRequire` 载入的 `lib/index.js`（CJS）内部再 `require('@deepseek-ai/dsh-util-time')`
+ * 时被换成上游 **TS 源**并按 CJS 编译，`rrule` 的 default 互操作在无 esModuleInterop 的 CJS 输出下取到
+ * `undefined`，整个入口模块在导入期抛 `TypeError: Cannot destructure property 'Weekday' ...`
+ * ⇒ `ui-scene` 全档不可用。ESM `import()` 走另一条加载链（`vendor/dsh/package.json` 是 `"type": "module"`），
+ * 实测正常。
+ */
+interface VendorSeedModules {
+  readonly Context: VendorCordisModule['Context']
+  readonly jsonlPersistence: unknown
+}
+
+let vendorModules: Promise<VendorSeedModules> | undefined
+
+/** 载入 vendor 的 Cordis `Context` 与 jsonl 持久化实现（进程内缓存，失败不缓存）。 */
+function loadVendorModules(): Promise<VendorSeedModules> {
+  vendorModules ??= (async () => {
+    const cordisUrl = new URL('../../vendor/dsh/vendor/cordis/lib/index.js', import.meta.url).href
+    const persistenceUrl = new URL(
+      '../../vendor/dsh/packages/session/session-persistence-jsonl/lib/index.js',
+      import.meta.url,
+    ).href
+    const cordis = await import(cordisUrl) as VendorCordisModule
+    const jsonlPersistence: unknown = await import(persistenceUrl)
+    return { Context: cordis.Context, jsonlPersistence }
+  })().catch((error: unknown) => {
+    vendorModules = undefined
+    throw error
+  })
+  return vendorModules
+}
 
 export interface SeedSessionSpec {
   readonly header: Record<string, unknown> & { readonly id: string }
@@ -78,6 +108,7 @@ export interface SeededEscapeWorldResult {
 
 /** 通过真实 `@deepseek-ai/dsh-session-persistence-jsonl` 将一组会话规格落盘。 */
 export async function persistSeedSessions(sessionsRoot: string, specs: readonly SeedSessionSpec[]): Promise<string[]> {
+  const { Context, jsonlPersistence } = await loadVendorModules()
   const ctx = new Context()
   const ids: string[] = []
   try {
@@ -104,6 +135,7 @@ function makeSessionHeader({
   createdAt,
   cwd,
   parentSession,
+  origin,
   delegationDepth = 0,
   agentPreset,
 }: {
@@ -111,6 +143,8 @@ function makeSessionHeader({
   readonly createdAt: number
   readonly cwd: string
   readonly parentSession?: string
+  /** 仅**真子代理**填 `'subagent'`；普通 fork 留空（见函数体注释）。 */
+  readonly origin?: 'subagent'
   readonly delegationDepth?: number
   readonly agentPreset: string
 }): Record<string, unknown> & { readonly id: string } {
@@ -121,8 +155,48 @@ function makeSessionHeader({
     cwd,
     isSeeded: false,
     ...(parentSession === undefined ? {} : { parentSession }),
+    // BUG-635：**真子代理**必须写 `origin: 'subagent'`。上游
+    // `session-controller/history.ts::validateAddress` 对 subagent 地址先判
+    // `header.origin !== 'subagent' || header.parentSession !== address.parentSessionId`
+    // ⇒ 缺 origin 时每一次历史读取都抛 `subagent/unauthorized`（实测：种盘世界里三条子代理会话
+    // 在主视图/右栏/待办扫描全部永久读不到）。真实子代理由 `subagent/src/child-agent.ts:150` 写同一标记。
+    // ⚠ 普通 fork 也带 `parentSession`，但它**不是**子代理（`BUG-621`）——fork 绝不能写 origin，
+    // 否则宿主按 subagent routing 接管，连 `session/rename` 都会拒（实测原话：
+    // `session "…" is owned by subagent routing`）。故用显式参数，不做 `parentSession` 自动推导。
+    ...(origin === undefined ? {} : { origin }),
     delegationDepth,
     agentPreset,
+  }
+}
+
+/**
+ * 给**真子代理**子会话补一条 `subagent/descriptor`（BUG-635）。
+ *
+ * 为什么必须在子会话自己的日志里：`subagent` 投影（`vendor/dsh/packages/subagent/subagent/src/projection.ts`）
+ * 只 fold 子会话自己的 `subagent/descriptor` 事件；缺它 ⇒ 投影视图为 `null` ⇒ 历史地址校验
+ * `history.ts::validateAddress` 判 `identity === null` 并抛 `subagent/catalog-diagnostic`
+ * （`subagent descriptor is corrupt`）。父会话的 `subagent/catalog` 只是父侧的目录记录，不能替代。
+ * @param spec - 子会话规格（header 已带 `parentSession` + `origin: 'subagent'`）。
+ * @param descriptor - 真实运行期写进子会话的模式/提供方/标签。
+ * @returns 追加了描述符事件的新规格。
+ */
+function withSubagentDescriptor(
+  spec: SeedSessionSpec,
+  descriptor: { readonly mode: 'one-shot' | 'continuable'; readonly provider: string; readonly label: string },
+): SeedSessionSpec {
+  const lastSeq = spec.events.reduce((max, event) => Math.max(max, Number(event['seq']) || 0), -1)
+  const lastTime = spec.events.reduce((max, event) => Math.max(max, Number(event['time']) || 0), 0)
+  return {
+    header: spec.header,
+    events: [
+      ...spec.events,
+      {
+        type: 'subagent/descriptor',
+        seq: lastSeq + 1,
+        time: lastTime + 1,
+        data: { version: 3, mode: descriptor.mode, provider: descriptor.provider, label: descriptor.label },
+      },
+    ],
   }
 }
 
@@ -401,12 +475,13 @@ export function buildDeliveredThenBlockedSessionSpecs({
     ],
   }
 
-  const vpEngChildSpec: SeedSessionSpec = {
+  const vpEngChildSpec: SeedSessionSpec = withSubagentDescriptor({
     header: makeSessionHeader({
       id: vpEngChildId,
       createdAt: baseMs + 17,
       cwd,
       parentSession: deliveredBlockedId,
+      origin: 'subagent',
       delegationDepth: 1,
       agentPreset: 'vp-eng',
     }),
@@ -422,14 +497,16 @@ export function buildDeliveredThenBlockedSessionSpecs({
       },
       { type: 'turn/end', seq: 4, time: baseMs + 22, data: { turn: 1, reason: { kind: 'interrupted' } } },
     ],
-  }
+  },    { mode: 'continuable', provider: 'vp-eng', label: 'VP-Eng Follow-up Audit' },
+  )
 
-  const oneShotChildSpec: SeedSessionSpec = {
+  const oneShotChildSpec: SeedSessionSpec = withSubagentDescriptor({
     header: makeSessionHeader({
       id: oneShotChildId,
       createdAt: baseMs + 18,
       cwd,
       parentSession: deliveredBlockedId,
+      origin: 'subagent',
       delegationDepth: 1,
       agentPreset: 'ceo',
     }),
@@ -438,14 +515,16 @@ export function buildDeliveredThenBlockedSessionSpecs({
       makeUserMessageEvent({ seq: 1, time: baseMs + 20, text: 'Run one-shot market audit.' }),
       { type: 'turn/end', seq: 2, time: baseMs + 21, data: { turn: 1, reason: { kind: 'completed' } } },
     ],
-  }
+  },    { mode: 'one-shot', provider: 'ceo', label: 'One-shot Market Audit' },
+  )
 
-  const grandchildSpec: SeedSessionSpec = {
+  const grandchildSpec: SeedSessionSpec = withSubagentDescriptor({
     header: makeSessionHeader({
       id: grandchildId,
       createdAt: baseMs + 21,
       cwd,
       parentSession: vpEngChildId,
+      origin: 'subagent',
       delegationDepth: 2,
       agentPreset: 'ceo',
     }),
@@ -454,7 +533,8 @@ export function buildDeliveredThenBlockedSessionSpecs({
       makeUserMessageEvent({ seq: 1, time: baseMs + 23, text: 'Verify depth-2 delegation chain.' }),
       { type: 'turn/end', seq: 2, time: baseMs + 24, data: { turn: 1, reason: { kind: 'completed' } } },
     ],
-  }
+  },    { mode: 'one-shot', provider: 'vp-eng', label: 'Depth-2 Worker' },
+  )
 
   return {
     specs: [rootSpec, vpEngChildSpec, oneShotChildSpec, grandchildSpec],
@@ -549,12 +629,13 @@ export function buildSeededEscapeWorldSpecs({
     ],
   }
 
-  const cmoChildSpec: SeedSessionSpec = {
+  const cmoChildSpec: SeedSessionSpec = withSubagentDescriptor({
     header: makeSessionHeader({
       id: cmoChildId,
       createdAt: staleMs + 8,
       cwd,
       parentSession: interruptedCeoId,
+      origin: 'subagent',
       delegationDepth: 1,
       agentPreset: 'ceo',
     }),
@@ -563,7 +644,8 @@ export function buildSeededEscapeWorldSpecs({
       makeUserMessageEvent({ seq: 1, time: staleMs + 10, text: 'Draft MRD for seeded escape test.' }),
       { type: 'turn/end', seq: 2, time: staleMs + 11, data: { turn: 1, reason: { kind: 'interrupted' } } },
     ],
-  }
+  },    { mode: 'continuable', provider: 'vp-cmo', label: 'CMO MRD Draft' },
+  )
 
   const vpEngSpec: SeedSessionSpec = {
     header: makeSessionHeader({ id: vpEngId, createdAt: nowMs - 60_000, cwd, delegationDepth: 0, agentPreset: 'vp-eng' }),
