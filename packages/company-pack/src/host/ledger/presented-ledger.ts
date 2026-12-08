@@ -12,6 +12,7 @@ import { isRecord } from '../../lib/shared/guards.ts'
 import { readCompanyFile, companyFileProblem, writeCompanyAtomic } from '../run-bundle/company-root.ts'
 import { canonicalPath } from '../run-bundle/paths.ts'
 import { readCatalog } from './catalog-state.ts'
+import { writeFailureClause } from '../fs/write-failure.ts'
 
 export const PRESENTED_LEDGER_REL = RUN_BUNDLE_PATHS.presented
 export const presentedLedgerPath = (workspace: string): string => join(workspace, PRESENTED_LEDGER_REL)
@@ -366,7 +367,8 @@ export function setPresentedAudit(
   try {
     writePresentedLedger(companyHome, next)
   } catch (error) {
-    return { warning: `审计未写账本：${(error as Error).message}` }
+    // BUG-651：不把 Node 原始消息（含主机绝对路径与临时文件名）拼进用户可见回执。
+    return { warning: `审计未写账本：${writeFailureClause(error, zh => zh)}` }
   }
   return { ledger: next, path: rel }
 }

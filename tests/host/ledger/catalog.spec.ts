@@ -42,6 +42,16 @@ import { RUN_BUNDLE_PATHS } from '../../../packages/company-pack/src/lib/shared/
 import { makeTempDir } from '../../support/temp-env.ts'
 
 const roots: string[] = []
+/**
+ * 与 {@link workspace} 相同，但**先把 kb 目录准备好**（BUG-651 用例要在它上面 chmod）。
+ * @returns 临时公司根（已含 `.dsh-company/kb`）。
+ */
+function workspaceKeepingKb(): string {
+  const root = workspace()
+  mkdirSync(join(root, RUN_BUNDLE_PATHS.kb), { recursive: true })
+  return root
+}
+
 function workspace(): string {
   const dir = makeTempDir('catalog-')
   roots.push(dir)
@@ -629,5 +639,27 @@ describe('presented 结论反转随归档延续（BUG-383）', () => {
     const ledger = setPresentedAudit(root, b, false).ledger!
     expect(presentedOf(ledger, `${RUN_BUNDLE_PATHS.archive}/2026-11-20-a/final.md`, 'a')).toBe(false)
     expect(presentedOf(ledger, `${RUN_BUNDLE_PATHS.archive}/2026-11-21-b/final.md`, 'b')).toBe(false)
+  })
+})
+
+// 负例留证 2026-12-09：BUG-651。`setPresentedAudit` 原来把 `(error as Error).message` 直接拼进 warning，
+// kb 只读时回执是 `审计未写账本：EACCES: permission denied, open '<home>/…/deliverables-presented.json.<uuid>.tmp'`
+// （主机绝对路径 + 临时文件名）；改走共享 `writeFailureClause` 后只留 errno 码。
+describe('BUG-651：presented 账本写失败原因不含内部路径', () => {
+  it('BUG-651：kb 不可写时 warning 只给 errno 码，不泄漏路径与临时文件名', () => {
+    const root = workspaceKeepingKb()
+    deliverable(root)
+    const kb = join(root, RUN_BUNDLE_PATHS.kb)
+    chmodSync(kb, 0o500)
+    try {
+      const out = setPresentedAudit(root, `${RUN_BUNDLE_PATHS.deliverables}/2026-10-25-alpha/final.md`, true)
+      const warning = out.warning ?? ''
+      expect(warning).toContain('审计未写账本')
+      expect(warning).toContain('EACCES')
+      expect(warning).not.toContain(root)
+      expect(warning).not.toContain('.tmp')
+    } finally {
+      chmodSync(kb, 0o755)
+    }
   })
 })
