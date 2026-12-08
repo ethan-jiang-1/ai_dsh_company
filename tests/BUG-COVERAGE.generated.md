@@ -7,8 +7,8 @@
 
 | 指标 | 数量 |
 |---|---|
-| 已修卡 | 629 |
-| 有具名守卫 | 524 |
+| 已修卡 | 630 |
+| 有具名守卫 | 525 |
 | 无具名守卫 | 105 |
 | 覆盖率 | 83.3% |
 
@@ -650,3 +650,4 @@
 | 638 | 2026-12-08 | tests/tools/browser-audit.spec.ts:95 |
 | 639 | 2026-12-09 | tests/client/cultivation/cultivation-copy.spec.ts:25 |
 | 640 | 2026-12-09 | tests/client/cultivation/cultivation-board.spec.ts:62 |
+| 641 | 2026-12-09 | tests/tools/seed-session.spec.ts:32；tests/tools/seed-session.spec.ts:33 |

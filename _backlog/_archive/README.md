@@ -1,4 +1,5 @@
 # _archive/ · 离开活跃区
+- [BUG-641](fixed_bugs/BUG-641-seeded-en-world-carries-chinese-company-data-so-en-parity-covers-only-two-tabs.md) — 已修（`317e9536`）：EN 种盘底牌改英文、EN 清洁度覆盖 HQ 四空间（2 视图 → 6 视图），不再有「满屏中文也全绿」的假绿。
 - [BUG-640](fixed_bugs/BUG-640-dead-cultivation-view-and-tab-shells-never-shipped.md) — 已修（`279e1f72`）：死培养全页壳与其基线幽灵键退役，原 BUG-334/315 守卫重落存活面；全链与两档真浏览器车道绿。
 - [BUG-639](fixed_bugs/BUG-639-cultivation-journal-row-shows-hardcoded-chinese-empty-marker.md) — 已修（`ab4b54d5`）：培养面板空占位标题不再在 EN 下泄漏中文「（空）」（lib 常量 + 客户端本地化 + 守卫）。
 - [BUG-638](fixed_bugs/BUG-638-explore-session-onboarding-dismiss-one-shot-leaves-later-modal-blocking.md) — 已修（`49ecfa7c`）：探索会话底座的晚弹 onboarding 遮罩不再永久盖住页面（常驻观察者 + 定时补扫），点击静默失效消失；四档真浏览器车道全绿。

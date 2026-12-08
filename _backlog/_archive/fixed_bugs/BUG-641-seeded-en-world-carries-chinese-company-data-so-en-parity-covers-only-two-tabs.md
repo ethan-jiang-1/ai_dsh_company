@@ -1,14 +1,16 @@
 ---
-status: 修复就绪
+status: 已修
 severity: P2
 opened: 2026-12-09
 ---
 
 # BUG-641：`--lang en` 种盘世界仍写中文公司底牌，且 EN 清洁度只抓 2 个页签 —— 同一实例的 HQ「底牌与规矩」实测 440 个汉字却全绿
 
-> 严重级别：P2（门禁假绿：EN parity 声称覆盖不全 + 种子数据语言失真）｜发现：2026-12-09｜状态：修复就绪
+> 严重级别：P2（门禁假绿：EN parity 声称覆盖不全 + 种子数据语言失真）｜发现：2026-12-09｜状态：已修｜审查：agent — 三档车道 + 单测守卫
 >
 > 用户 2026-12-09 放宽口径到 P0–P2 后纳入本批。
+
+> **留痕**：commit `317e9536`（EN 种盘底牌与清洁度覆盖）
 
 ## 症状
 
@@ -54,3 +56,16 @@ pnpm exec tsx probes/browser-visual/cdp-probe.ts "<keep URL>" --evidence --lang 
 - `--isolated --seeded --lang en` 输出「en 页面无中文残留（**6 个页签/HQ 视图**）」且 ALL PASS（HQ 四空间进入判据）；
 - 同一实例用 `cdp-probe --audit-layout --lang en` 复核：`hqTabTexts` 四个空间 CJK 字符数 **0**；
 - `--isolated --seeded`（zh）与 `--audit-layout --slash-check` 仍 ALL PASS（zh 底牌断言未被削弱）。
+
+## 修复证据
+
+- 改动面：`tools/lib/session/seeded-company-kb.ts`、`checks/lanes/ui-scene.entry.ts`、`tests/tools/seed-session.spec.ts`
+- 红：`pnpm exec tsx checks/lanes/ui-scene.entry.ts --isolated --seeded --lang en`
+- 绿：`pnpm exec tsx checks/lanes/ui-scene.entry.ts --isolated --seeded --lang en`
+- 提交：commit 317e9536
+
+红 = 修复前车道打印「en 页面无中文残留（**2 个页签/HQ 视图**）」且全绿，而同一实例用
+`cdp-probe --audit-layout --lang en` 读到的 `hqTabTexts["Charter & Rules"]` 有 **440** 个 CJK 字符
+（中文底牌数据）；修复后同档打印「**6 个页签/HQ 视图**」且 ALL PASS，HQ 四空间 CJK = 0。
+配套：`--isolated --seeded`（zh）与 `--audit-layout --slash-check` 仍 ALL PASS；`pnpm test` 340 文件 3556 用例、
+typecheck/lint/dup、`verify` 全绿。
