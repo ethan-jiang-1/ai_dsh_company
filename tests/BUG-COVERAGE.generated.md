@@ -7,10 +7,10 @@
 
 | 指标 | 数量 |
 |---|---|
-| 已修卡 | 642 |
-| 有具名守卫 | 537 |
+| 已修卡 | 643 |
+| 有具名守卫 | 538 |
 | 无具名守卫 | 105 |
-| 覆盖率 | 83.6% |
+| 覆盖率 | 83.7% |
 
 ## 无具名守卫（候选缺口，按 opened 倒序）
 
@@ -663,3 +663,4 @@
 | 651 | 2026-12-09 | tests/host/ledger/catalog.spec.ts:648；tests/host/ledger/catalog.spec.ts:649 |
 | 652 | 2026-12-09 | tests/host/ledger/presented-domain.spec.ts:382；tests/host/ledger/presented-domain.spec.ts:383 |
 | 653 | 2026-12-09 | tests/host/run-bundle/lease.spec.ts:162；tests/host/run-bundle/lease.spec.ts:163 |
+| 654 | 2026-12-09 | tests/host/commands/deliverables-command.spec.ts:153；tests/host/ledger/catalog.spec.ts:669；tests/host/ledger/catalog.spec.ts:670；tests/host/ledger/catalog.spec.ts:683 |

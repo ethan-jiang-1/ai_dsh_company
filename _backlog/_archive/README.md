@@ -1,4 +1,5 @@
 # _archive/ · 离开活跃区
+- [BUG-654](fixed_bugs/BUG-654-audit-receipt-counts-all-warnings-as-skipped-bad-shapes.md) — 已修（`f0462b96`）：审计回执的"坏形状条数"改用结构化计数，不再把旧索引/备份告警算进去。
 - [BUG-653](fixed_bugs/BUG-653-writer-lease-failure-reason-leaks-absolute-lock-path.md) — 已修（`460d0503`）：writer lease 失败原因只给 errno 码，blocked 回执不再带绝对锁路径。
 - [BUG-652](fixed_bugs/BUG-652-presented-domain-warnings-leak-ledger-absolute-path-and-raw-errno.md) — 已修（`dbf788a8`）：presented 账本告警去路径化，写入/损坏两类文案都只给 errno 码或错误类名。
 - [BUG-651](fixed_bugs/BUG-651-presented-ledger-write-failure-warning-leaks-absolute-path.md) — 已修（`6374f25d`）：presented 账本写失败 warning 只给 errno 码，不再泄漏主机路径与临时文件名。

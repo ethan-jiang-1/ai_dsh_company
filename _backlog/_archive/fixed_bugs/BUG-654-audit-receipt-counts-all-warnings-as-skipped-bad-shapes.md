@@ -1,14 +1,16 @@
 ---
-status: 修复就绪
+status: 已修
 severity: P2
 opened: 2026-12-09
 ---
 
 # BUG-654：`/deliverables audit` 回执把"任意告警条数"说成「N 条坏形状被跳过」
 
-> 严重级别：P2（用户可见计数张冠李戴：旧索引不可读/备份失败也被算成"坏形状"）｜发现：2026-12-09｜状态：修复就绪
+> 严重级别：P2（用户可见计数张冠李戴：旧索引不可读/备份失败也被算成"坏形状"）｜发现：2026-12-09｜状态：已修｜审查：agent — 单测先红后绿
 >
 > 用户 2026-12-09 放宽口径到 P0–P2 后纳入本批。
+
+> **留痕**：commit `f0462b96`（审计回执坏形状计数结构化）
 
 ## 症状
 
@@ -57,3 +59,15 @@ npx vitest run tests/host/commands/deliverables-command.spec.ts   # BUG-654 用�
 - `tests/host/ledger/catalog.spec.ts`：旧索引损坏 + 备份目标被目录占用 ⇒ `warnings.length > 0` 而 `badShapeCount === 0`；
   `meta.md` 换成目录 ⇒ `badShapeCount > 0`；
 - 修复前同用例红（`skipped` 回落 `warnings.length`），修复后绿；`pnpm typecheck` / `lint` / `dup` / `test` / `verify` 全绿。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/host/ledger/catalog.ts`、`packages/company-pack/src/host/commands/deliverables-command.ts`、`tests/host/commands/deliverables-command.spec.ts`、`tests/host/ledger/catalog.spec.ts`
+- 红：`npx vitest run tests/host/commands/deliverables-command.spec.ts`
+- 绿：`npx vitest run tests/host/commands/deliverables-command.spec.ts`
+- 提交：commit f0462b96
+
+红 = 把 `skipped` 改回 `result?.warnings?.length ?? 0` ⇒ 「BUG-654：只有坏形状条数才进回执」用例红
+（回执在只有旧索引/备份告警时也写了「坏形状被跳过」）；绿 = 只用 `badShapeCount` 后同用例通过，
+catalog 侧另两条用例分别钉住「告警非坏形状 ⇒ badShapeCount 为 0」与「meta.md 换成目录 ⇒ badShapeCount > 0」。
+`pnpm test` 344 文件 3574 用例、typecheck/lint/dup/verify 全绿。
