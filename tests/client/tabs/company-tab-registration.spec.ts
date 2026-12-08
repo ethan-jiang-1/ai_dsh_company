@@ -103,7 +103,11 @@ function mountKeyedDeclaration(ctx: Context, owner: string, slot: string) {
   })
 }
 
-async function mountHarness(t?: CompanyTabRegistrationData['t'], withSplit = false) {
+async function mountHarness(
+  t?: CompanyTabRegistrationData['t'],
+  withSplit = false,
+  mounted?: { readonly getSnapshot: () => string | undefined; readonly subscribe: (listener: () => void) => () => void },
+) {
   const ctx = new Context()
   const slots = new SlotRegistry(ctx)
   const sidebarRightTabs = new SidebarRightTabRegistry(ctx)
@@ -112,7 +116,11 @@ async function mountHarness(t?: CompanyTabRegistrationData['t'], withSplit = fal
   const openResource = vi.fn()
   const openSession = vi.fn()
   ctx.provide('sidebarRightTabs', sidebarRightTabs)
-  ctx.provide('sidebarRight', { openTab, openResource })
+  ctx.provide('sidebarRight', {
+    openTab,
+    openResource,
+    ...(mounted === undefined ? {} : { mounted }),
+  })
   ctx.provide('uiWorkspace', { openSession })
   onTestFinished(async () => { await ctx.fiber.dispose() })
   const companyFiber = mountCompanyTabs(ctx, data)
@@ -292,6 +300,33 @@ describe('company tab registration', () => {
     await bodyFiber.dispose()
     await titleFiber.dispose()
     await guideFiber.dispose()
+  })
+
+  // 负例留证 2026-12-08：BUG-637。真树把 `openTab` 改回裸 `scoped.sidebarRight.openTab(kind)` 后，
+  // 本用例在"会话面未挂载"档直接抛 `sidebarRight: no session surface is mounted`（探索扫描里成 pageerror）；
+  // 改走 `openOnSessionSurface` 后不抛、并在 `mounted` 就绪后补开页签。
+  it('BUG-637：指南入口 openTab 走右栏守卫（无会话面时不抛同步错误，挂载就绪后再开）', async () => {
+    const surface: { ready: string | undefined } = { ready: undefined }
+    const listeners = new Set<() => void>()
+    const mounted = {
+      getSnapshot: (): string | undefined => surface.ready,
+      subscribe: (listener: () => void): (() => void) => {
+        listeners.add(listener)
+        return () => { listeners.delete(listener) }
+      },
+    }
+    const harness = await mountHarness(undefined, false, mounted)
+    await declareRoot(harness)
+    await declareSlot(harness, GUIDE_OWNER, GUIDE_SLOT)
+    const injected = harness.slots.entries(GUIDE_SLOT)[0]?.inject?.() ?? {}
+    expect(injected.openTab).toBeDefined()
+    expect(() => { (injected.openTab as (kind: string) => void)(EXPECTED_TYPES[0].kind) }).not.toThrow()
+    expect(harness.openTab).not.toHaveBeenCalled()
+
+    surface.ready = 'session-surface'
+    for (const listener of listeners) listener()
+    await new Promise(resolve => setTimeout(resolve, 0))
+    expect(harness.openTab).toHaveBeenCalledWith(EXPECTED_TYPES[0].kind)
   })
 
   it('全部 13 项页签/分段壳的 zh/en copy 与 Title/GuideEntry 组件均无中文泄漏且映射正确（真 LocaleRuntime）', () => {

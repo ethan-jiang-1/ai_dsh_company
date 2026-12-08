@@ -155,7 +155,12 @@ export function registerCompanyTabs(scoped: CompanyTabContext, data: CompanyTabR
   scoped.slots.inject('sidebar.right.pane.tab.title', () =>
     TAB_REGISTRATIONS.map(tab => scoped.slots.register({ name: 'sidebar.right.pane.tab.title', key: tab.id, locale: COMPANY_NS }, TAB_IDENTITY[tab.face].Title)))
 
-  const openTab = (kind: string): void => { scoped.sidebarRight.openTab(kind) }
+  // BUG-637：指南卡片入口同样要过右栏守卫。`mounted === undefined`（HQ 占位/切换过渡）时上游会直接抛
+  // `sidebarRight: no session surface is mounted`；这里与 `openFinal`/`openMotion` 同形，先 `returnToMain()`
+  // 并等会话面就绪（1.5s 超时）再开页签，异常走 toast 而不是冒出成未捕获 pageerror。
+  const openTab = (kind: string): void => {
+    void openOnSessionSurface(scoped.sidebarRight, data.returnToMain, () => { scoped.sidebarRight.openTab(kind) })
+  }
   scoped.slots.inject('sidebar.right.tab.guide.entry', () =>
     TAB_REGISTRATIONS.map(tab => scoped.slots.register({ name: 'sidebar.right.tab.guide.entry', key: tab.id, locale: COMPANY_NS, inject: () => ({ openTab }) }, TAB_IDENTITY[tab.face].Entry)))
 

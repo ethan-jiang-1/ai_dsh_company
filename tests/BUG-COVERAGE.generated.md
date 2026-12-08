@@ -469,11 +469,11 @@
 | 457 | 2026-12-04 | tests/host/ledger/presented-domain.spec.ts:230 |
 | 458 | 2026-12-04 | tests/client/contract/attention-history.spec.ts:208 |
 | 459 | 2026-12-04 | tests/host/fs/workspace-fence.spec.ts:278 |
-| 460 | 2026-12-04 | tests/client/tabs/company-tab-registration.spec.ts:329 |
+| 460 | 2026-12-04 | tests/client/tabs/company-tab-registration.spec.ts:364 |
 | 461 | 2026-12-04 | tests/client/wiring/company-context-wiring.spec.ts:264 |
 | 462 | 2026-12-04 | tests/host/workspace/workspace-doors.spec.ts:123 |
 | 463 | 2026-12-04 | tests/lib/presence/presence-board.spec.ts:516 |
-| 464 | 2026-12-04 | tests/client/tabs/company-tab-registration.spec.ts:361；tests/client/wiring/member-navigation.spec.ts:60 |
+| 464 | 2026-12-04 | tests/client/tabs/company-tab-registration.spec.ts:396；tests/client/wiring/member-navigation.spec.ts:60 |
 | 465 | 2026-12-04 | tests/host/commands/deliverables-command.spec.ts:162 |
 | 466 | 2026-12-04 | tests/host/index/host-loader-composition.spec.ts:307；tests/host/ledger/presented-domain.spec.ts:207 |
 | 467 | 2026-12-04 | tests/host/commands/prd-gate.spec.ts:364；tests/host/delegation/compliance-guards.spec.ts:360 |
@@ -492,7 +492,7 @@
 | 480 | 2026-12-04 | tests/host/cultivation/cultivation-command.spec.ts:619 |
 | 481 | 2026-12-04 | tests/host/cultivation/cultivation-command.spec.ts:669 |
 | 482 | 2026-12-04 | tests/client/ux/company-hq.spec.ts:2254；tests/client/wiring/company-context-wiring.spec.ts:334 |
-| 483 | 2026-12-04 | tests/client/tabs/company-tab-registration.spec.ts:398；tests/client/wiring/company-slot-register.spec.ts:44 |
+| 483 | 2026-12-04 | tests/client/tabs/company-tab-registration.spec.ts:433；tests/client/wiring/company-slot-register.spec.ts:44 |
 | 484 | 2026-12-04 | tests/client/ux/company-hq.spec.ts:2254 |
 | 485 | 2026-12-04 | tests/client/cultivation/cultivation-compose-context.spec.ts:432；tests/client/cultivation/cultivation-context-data.spec.ts:337 |
 | 486 | 2026-12-04 | tests/client/ux/company-triggers-shortcuts.spec.ts:348 |
@@ -614,7 +614,7 @@
 | 602 | 2026-12-07 | tests/client/tabs/company-tabs-body.spec.ts:370；tests/client/ux/company-triggers-shortcuts.spec.ts:360；tests/client/wiring/member-navigation.spec.ts:75 |
 | 603 | 2026-12-07 | tests/client/ux/company-hub-tabs.spec.ts:716 |
 | 604 | 2026-12-07 | tests/client/ux/board-decision-card.spec.ts:409 |
-| 605 | 2026-12-07 | tests/client/tabs/company-tab-registration.spec.ts:426 |
+| 605 | 2026-12-07 | tests/client/tabs/company-tab-registration.spec.ts:461 |
 | 606 | 2026-12-07 | tests/client/wiring/new-session-focus-return.spec.ts:98；tests/client/wiring/sidebar-tree-keyboard.spec.ts:172 |
 | 607 | 2026-12-07 | tests/client/ux/company-hq.spec.ts:2814 |
 | 608 | 2026-12-07 | tests/client/ui/brand.spec.ts:169 |
