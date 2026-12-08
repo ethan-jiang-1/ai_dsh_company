@@ -1,14 +1,16 @@
 ---
-status: 修复就绪
+status: 已修
 severity: P2
 opened: 2026-12-09
 ---
 
 # BUG-650：`/deliverables audit` 在索引写回失败时把 Node 原始 errno + 主机绝对路径 + 临时文件名拼进回执
 
-> 严重级别：P2（用户可见回执泄漏主机绝对路径与内部临时文件名；与 BUG-647/648 同族，第三处站点）｜发现：2026-12-09｜状态：修复就绪
+> 严重级别：P2（用户可见回执泄漏主机绝对路径与内部临时文件名；与 BUG-647/648 同族，第三处站点）｜发现：2026-12-09｜状态：已修｜审查：agent — 只读 kb 真浏览器复跑 + 用例
 >
 > 用户 2026-12-09 放宽口径到 P0–P2 后纳入本批。
+
+> **留痕**：commit `bb0a252a`（索引写回失败归一）
 
 ## 症状
 
@@ -64,3 +66,14 @@ BUG-647/648 只在 `host/cultivation` 内做了归一，ledger 目录没接上�
   （无路径、无临时文件名）；
 - `tests/host/cultivation/cultivation-command.spec.ts` 的 BUG-650 用例覆盖归一函数与 catalog 接线；
 - `pnpm typecheck` / `lint` / `dup` / `test` / `verify` 全绿。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/host/fs/write-failure.ts`（新）、`packages/company-pack/src/host/ledger/catalog.ts`、`packages/company-pack/src/host/cultivation/cultivation.ts`、`checks/lib/company-static-audit.ts`（CJK 棘轮登记）、`tests/host/cultivation/cultivation-command.spec.ts`
+- 红：`npx vitest run tests/host/cultivation/cultivation-command.spec.ts`
+- 绿：`npx vitest run tests/host/cultivation/cultivation-command.spec.ts`
+- 提交：commit bb0a252a
+
+红 = 把 `catalog.ts` 的写失败分支改回 `(error as Error).message` ⇒ 只读 kb 下回执含绝对路径与 `.tmp` 文件名；
+绿 = 同档回执为「审计已写入账本，但成品索引写入失败：catalog 写入失败：目录不可写或磁盘已满（EACCES）」，
+真浏览器（重建 host 后新实例 + 只读 kb）实测无路径；`pnpm test` 344 文件 3568 用例、typecheck/lint/dup/verify 全绿。

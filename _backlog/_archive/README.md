@@ -1,4 +1,5 @@
 # _archive/ · 离开活跃区
+- [BUG-650](fixed_bugs/BUG-650-deliverables-index-writeback-leaks-raw-errno-and-absolute-path.md) — 已修（`bb0a252a`）：成品索引写回失败不再回显绝对路径与临时文件名；归一逻辑下沉到 `host/fs` 共享。
 - [BUG-649](fixed_bugs/BUG-649-write-failure-message-names-record-when-method-layer-failed.md) — 已修（`6900600d`）：写入失败文案不再把方法层说成「记录」，区分两个失败面。
 - [BUG-648](fixed_bugs/BUG-648-revoke-failure-receipt-embeds-absolute-method-path.md) — 已修（`8abe25f2`）：撤回失败不再把主机绝对路径拼进回执，errno 归一为无路径短句。
 - [BUG-647](fixed_bugs/BUG-647-write-errno-leaks-raw-node-error-and-absolute-path-into-receipt.md) — 已修（`7cf97bb3`）：培养写入失败的 errno 归一为本地化回执，不再回显主机绝对路径与临时文件名。
