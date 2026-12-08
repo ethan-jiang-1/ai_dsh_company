@@ -7,7 +7,7 @@
  * 反证（红→绿）：实现前 `CultivationBoard` 不存在，本 spec import 即红。
  */
 import { createElement } from 'react'
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
@@ -55,6 +55,22 @@ describe('退役与重落守卫（BUG-334 / BUG-315）', () => {
     expect(markup).toContain('Verification history is malformed')
     expect(markup).not.toContain('验证历史格式损坏')
     expect(markup).toContain('Adopted methods')
+  })
+
+  // 负例留证 2026-12-09：BUG-640。把三件退役件（组件/CSS/Tab 壳）任一放回源码树 ⇒ 本用例红；
+  // 同时 `coverage/no-unknown-casts/static-audit` 三份基线会因幽灵键与盘面不一致而红。
+  it('BUG-640：退役的培养全页壳三件不得回归，且 tab-icons 不再导出其专用别名', () => {
+    for (const rel of [
+      'packages/company-pack/src/client/cultivation/CultivationView.tsx',
+      'packages/company-pack/src/client/cultivation/CultivationView.module.css',
+      'packages/company-pack/src/client/tabs/CultivationTab.tsx',
+    ]) {
+      expect(existsSync(join(ROOT, rel)), `${rel} 已退役（BUG-640），不得回归`).toBe(false)
+    }
+    const tabIcons = readFileSync(join(ROOT, 'packages/company-pack/src/client/contract/tab-icons.tsx'), 'utf8')
+    for (const name of ['CultivationTabTitle', 'CultivationGuideEntry', 'CultivationGuideIcon']) {
+      expect(tabIcons.includes(`export const ${name}`), `${name} 只服务已删除的死件，不得回归`).toBe(false)
+    }
   })
 
   it('BUG-315：已退役的全页壳不得回归（CultivationView / CultivationTab 文件不存在）', () => {
