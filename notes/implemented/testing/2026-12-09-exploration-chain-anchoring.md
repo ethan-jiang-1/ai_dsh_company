@@ -32,6 +32,21 @@ TS 对齐后的一轮探索（缺陷卡 `BUG-630..646`）在真浏览器链上�
 
 `vendor/dsh/` 仍零字节改动：以上全部落在本仓的车道、探针、驱动与夹具上。
 
+## 已验清单（2026-12-09 第二轮，别再重复打）
+
+这批是**实测过且干净**的面，附可复跑入口；只有"新增/改动"碰过它们时才需要重跑。
+
+| 面 | 怎么打 | 结果 |
+|---|---|---|
+| 回执去路径族（十处站点） | 真浏览器跑 `/deliverables audit`、`/delivery check`、`/req check`、`/cultivation check|revoke` | 零主机路径、零内部术语（`presented 账本存于应用存储`、`.dsh-company/…`） |
+| 培养状态机边界 | 跨角色 `adopt/verify/reject`、未采纳 `verify`、不存在 id | 四种情形都给针对性回执，无静默通过、无越权写 |
+| 归档搬运 | 手移成品目录到 `deliverables-archive/` → 跑一次审计 → 读索引 + HQ 决策档案 | `active 15→14`、`archive 0→1`、条目 `root` 切换、UI「活跃 14 / 归档 1」与索引一致 |
+| 索引值一致性 | 比 `counts` 与 `entries`、与盘面目录数 | 只收有 `final.md` 的成品，WIP 目录不计入（语义正确） |
+| 写入幂等 | 同路径连跑 `audit true` ×2 + `false` ×1 | 账本字节不变、无重复条目 |
+| 设置并发写 | 两个浏览器同时 `set productType` / `set deliveryMode` | 两个字段都留存、文件合法 JSON |
+
+未验（打不到）：真模型侧（长会话/失败重试/子代理运行时）——无凭据。上游两处已知缺口（会话行无 tooltip、页签拖出得 `0×0` 浮窗）按 `policy §P0` 只记录不改。
+
 ## 备选方案
 
 - **改 vendor 客户端补 `data-*` 钩子或改斜杠菜单**：被否——`policy §P0` 绝对铁律，且上游行为（standard 会话保留 `/goal`、`/compact`）本身是对的，错的是我们的判据范围。
