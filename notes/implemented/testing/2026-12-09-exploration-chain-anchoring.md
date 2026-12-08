@@ -45,6 +45,8 @@ TS 对齐后的一轮探索（缺陷卡 `BUG-630..646`）在真浏览器链上�
 
 买到的：EN 清洁度从两个页签扩到十个页签/HQ 视图且真跑在 CI 上；`--seeded` 与 `--audit-layout` 的组合档从"永远红"变成可用的常驻档；启动失败有可读诊断而不是一句"没出现"；八张卡的具名守卫把这些形状钉住，回归时红在具体判据上而不是红在"莫名超时"。
 
+同一轮还收出一族「写入失败文案」的共同规则（七个站点统一经 `host/fs/write-failure.ts`，不回显路径）：见 [失败文案不回显路径](../bug-fix/2026-12-09-write-failure-messages-are-path-free.md)。
+
 上游仍有一处不归我们修：DSH 原生会话行的标题元素是 `overflow:hidden + text-overflow:ellipsis`，整条祖先链没有 `title`/`aria-label`，长会话名在侧栏读不全——属 `ui-reference` 供应商代码，按铁律只记录不改。
 
 ## 验证
