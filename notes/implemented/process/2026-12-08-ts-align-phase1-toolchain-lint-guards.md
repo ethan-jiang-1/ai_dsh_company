@@ -35,7 +35,7 @@ Status: implemented
 ## 后果
 
 - **买到**：`pnpm typecheck`、`pnpm lint`、`pnpm dup`、`pnpm test:checks` 与 `pnpm verify` 构成与 `vendor/dsh/` 同口径的编译 + 静态 + 结构闭环；新建 `.mjs/.js` 文件、`client` 域环依赖、`export default` 插件入口及未受控 `as unknown` / 无 JSDoc 导出在进入提交前即被机械阻断；卡 2 与卡 3 获得安全的类型重构护栏。
-- **付出与过渡成本**：维护者改动 `packages/company-pack/src/` 与 `tests/` 时必须严格遵守 type-aware 规则（不得新增 `as never` / `as unknown` 或未绑定方法引用）；过渡白名单 `checks/gates/lib/js-mjs-allowlist.json` 仍保留既有待迁 `.mjs` 脚本列表，须在卡 3 迁移完成时逐项清空；`tsconfig.scripts.json` 显式排除 `vitest*.config.ts`（两者导入只读的 `vendor/dsh/vitest.shared.ts` 会在 `exactOptionalPropertyTypes: true` 下触发上游 `TS2375`）；Client JSX 内联样式迁移与纯 CSS Module 化仍留待卡 2 完成。
+- **付出与过渡成本**：维护者改动 `packages/company-pack/src/` 与 `tests/` 时必须严格遵守 type-aware 规则（不得新增 `as never` / `as unknown` 或未绑定方法引用）；零新增 `.mjs/.js` 闭集白名单 `checks/gates/lib/js-mjs-allowlist.json` 现只剩 5 项永久例外（`transitional` 已清空，见 Phase 3 Note）；`tsconfig.scripts.json` 显式排除 `vitest*.config.ts`（两者导入只读的 `vendor/dsh/vitest.shared.ts` 会在 `exactOptionalPropertyTypes: true` 下触发上游 `TS2375`）；Client 侧 CSS Modules 与域分层由 Phase 2 Note 接手。
 
 ## 验证
 

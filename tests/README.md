@@ -18,7 +18,7 @@
 | [tests/client](./client/) | client 面板视图模型 + 静态渲染 + CSS 守卫；Lead/follow 适配器与 tab 注册目录（真实 Cordis `Context`/`SlotRegistry`）；多实例探活 disposer 契约；whole-client 档（真 `bootClient` × web profile bundle roster）覆盖 `apply` 组合与 fiber 卸载/重载。**目录名镜像 `src/client` 的组名**（同名对应；根只留 whole-client 组合 spec）；另有 `i18n/` 快速回归（字典/页签壳/缺省 locale），属性区，不镜像源码组 | 真浏览器渲染交互（→ client-load-smoke；真页面页签/错误环 → ui-scene-smoke） |
 | [tests/presets](./presets/) | persona / skills 声明内容；两轴 coverage（product-type 五件齐 + playbook + fixture / delivery-mode 经营侧方法 + workflow 分派 + awareness） | 组合装配与工具行实际生效（→ preset-smoke + 会话日志证据） |
 | [tests/repo](./repo/) · [tests/contract](./contract/) · [tests/tools](./tools/) · [tests/session](./session/) · [tests/evidence](./evidence/) · [tests/ui](./ui/) | 仓库合同（**按 owner 分六个子目录**：structure、pack、release、docs、budget、security——钉的是 `docs/`、`package.json`、`checks/` 与生成物，**没有单一的源码对象，所以不按源码分**；清单 = 目录本身）· 引擎合同与真值表 · 维护面纯逻辑（`tools/lib` 为主，兼 `checks`/`probes` 的纯函数） · 会话日志/诊断/探针驱动 · 协作与证据判据 · 页签目录（金样 = expected） | 运行时或 CLI 端到端行为 |
-| [tests/checks](./checks/) | 门禁自测（node:test，`pnpm test:checks`）：每个 guard 的拒绝分支/负例；不是 vitest spec | 产品行为（→ checks/lanes 或 probes） |
+| [tests/checks](./checks/) | 门禁自测（`*.test.ts`，Vitest 独立配置，`pnpm test:checks`）：每个 guard 的拒绝分支/负例；不是产品 spec | 产品行为（→ checks/lanes 或 probes） |
 | [tests/support](./support/) · [tests/fixtures](./fixtures/) | 共享夹具/合成输入与 provenance（不是 spec；`fixture-provenance` spec 守卫，pnpm test） | 产品行为或运行时行为 |
 
 spec 清单 = 各区**目录本身**（DSH no-index 教义——清单随仓库增长，写进文档必过期）；导航到区，不到件。

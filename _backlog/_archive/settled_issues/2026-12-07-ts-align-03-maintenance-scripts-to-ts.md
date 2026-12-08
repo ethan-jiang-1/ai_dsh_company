@@ -94,7 +94,7 @@ opened: 2026-12-07
 
 ### Step 5（Wave 3B-2 · ✅ 已完成，随 Anchor 3B-2 提交）· `.jscpd.json` 扩展到全仓维护脚本并清零脚本克隆
 - [x] 将 [`.jscpd.json`](../../../.jscpd.json) 升级为覆盖 `packages/company-pack/src`、`checks`、`tools`、`probes`（`minTokens: 60, minLines: 6, mode: "mild"`，精确排除 `packages/company-pack/lib/**`、`**/tests/**`、`tools/dev/dev-tab-diag/**`、`**/node_modules/**`）。
-- [x] 消冗收口全仓扩展范围后的全部脚本克隆 → `pnpm dup` 全仓 `0` 克隆（29 → 0）并跑通全量验证、落 Anchor 3B-2 提交。
+- [x] 消冗收口全仓扩展范围后的全部脚本克隆 → `pnpm dup` 全仓 `0` 克隆并跑通全量验证、落 Anchor 3B-2 提交。口径校准：研究题审计值 30 为迁移前 `.mjs` 实测；迁 `.ts` 后（`48b67f99~1` 隔离 worktree 以现行 60/6 口径复跑）权威值 = **29**，29 → 0 全清，其中 1 处（`sdk-eval-driver` 复用 `parseSessionRecords`）在 3B-1 迁移时已消。
 
 ### Step 6（Wave 3B-1 · ✅ 闭集与文档已落地，随 3B-1 提交）· 核销过渡例外、收紧 5 项永久闭集并更新文档
 - [x] 清空语言纪律守卫过渡白名单 `checks/gates/lib/js-mjs-allowlist.json` `transitional: []`，全仓仅留 §3 登记的 5 项永久闭集例外（`find` 实测精确 5 文件）。
