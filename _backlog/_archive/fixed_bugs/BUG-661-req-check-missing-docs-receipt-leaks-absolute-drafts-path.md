@@ -1,14 +1,16 @@
 ---
-status: 修复就绪
+status: 已修
 severity: P2
 opened: 2026-12-09
 ---
 
 # BUG-661：`/req check` 缺需求文档时回执拼 drafts 目录的绝对路径
 
-> 严重级别：P2（用户可见回执泄漏 `<home>/…/deliverables/<slug>/drafts`；同族第十处）｜发现：2026-12-09｜状态：修复就绪
+> 严重级别：P2（用户可见回执泄漏 `<home>/…/deliverables/<slug>/drafts`；同族第十处）｜发现：2026-12-09｜状态：已修｜审查：agent — 用例 + 全链
 >
 > 用户 2026-12-09 放宽口径到 P0–P2 后纳入本批。
+
+> **留痕**：commit `691e545f`（req 回执相对路径）
 
 ## 症状
 
@@ -47,3 +49,14 @@ npx vitest run tests/host/commands/req-command.spec.ts   # BUG-661 用例在本�
 - 回执为「缺需求文档：.dsh-company/deliverables/<slug>/drafts（至少要有 mrd.md / strs.md / prd.md）」；
 - `tests/host/commands/req-command.spec.ts` 的 BUG-661 用例：源内不得再出现 `缺需求文档：${dir}`；
 - `pnpm typecheck` / `lint` / `dup` / `test` / `verify` 全绿。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/host/commands/req-command.ts`、`tests/host/commands/req-command.spec.ts`
+- 红：`npx vitest run tests/host/commands/req-command.spec.ts`
+- 绿：`npx vitest run tests/host/commands/req-command.spec.ts`
+- 提交：commit 691e545f
+
+红 = 源内仍有 `缺需求文档：${dir}`（真浏览器实测回执含 `<home>/…/deliverables/2026-12-05-wip-draft-only/drafts`）；
+绿 = 改为 `.dsh-company/deliverables/${parsed.slug}/drafts` 后用例通过。`pnpm test` 344 文件 3582 用例、
+typecheck/lint/dup/verify 全绿。

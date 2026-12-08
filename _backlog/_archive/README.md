@@ -1,4 +1,5 @@
 # _archive/ · 离开活跃区
+- [BUG-661](fixed_bugs/BUG-661-req-check-missing-docs-receipt-leaks-absolute-drafts-path.md) — 已修（`691e545f`）：`/req check` 缺文档回执改用相对 drafts 位置。
 - [BUG-660](fixed_bugs/BUG-660-delivery-and-deliverable-path-messages-leak-absolute-paths.md) — 已修（`1623ff5d`）：`/delivery` 与共用 resolver 的回执改用相对交付物路径。
 - [BUG-659](fixed_bugs/BUG-659-revoke-success-receipt-embeds-absolute-method-dir.md) — 已修（`1455cd30`）：撤回成功回执用相对位置，不再回显绝对方法目录。
 - [BUG-658](fixed_bugs/BUG-658-boundary-errno-copy-says-write-when-read-failed.md) — 已修（`24b3f410`）：边界 errno 文案改为「读写」，读失败不再被说成写入失败。
