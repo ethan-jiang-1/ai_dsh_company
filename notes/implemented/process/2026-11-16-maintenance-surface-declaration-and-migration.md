@@ -46,7 +46,7 @@ Status: implemented
 ## 独立盲审
 
 - 无历史上下文的只读子代理审 `b396d051..bfc44ede`（P0 + P1 + policy + 文档收口 + 预算注释），实跑 verify / test / test:checks / coverage / 三行为面 / 两生成物核对；**BLOCKER = 0**。
-- 8 条建议，处置：①授权措辞写死「用户未对 A/B 作答」；②合同 oracle 改绑 `pnpm test`（vitest）与 `pnpm test:checks`（node:test）；③checks/README 标题「三面」改 judge/show/operate；④`[unprovable]` 锚点改外部材料登记；⑤研究材料 `orient.mjs` 旧文件名的反引号去掉；⑥spec 标题改成「smoke/audit/probes 全树 + tools 三组」；⑦例外表补 doc-budget cap 16（含红证）。**未取 ⑧**：归档链接标签仍写旧名——`notes/archived/AGENTS.md` 只许改链接那一行路径、正文与标签不动（冻结层）。
+- 8 条建议，处置：①授权措辞写死「用户未对 A/B 作答」；②合同 oracle 改绑 `pnpm test`（vitest）与 `pnpm test:checks`（Vitest 独立配置）；③checks/README 标题「三面」改 judge/show/operate；④`[unprovable]` 锚点改外部材料登记；⑤研究材料 `orient.mjs` 旧文件名的反引号去掉；⑥spec 标题改成「smoke/audit/probes 全树 + tools 三组」；⑦例外表补 doc-budget cap 16（含红证）。**未取 ⑧**：归档链接标签仍写旧名——`notes/archived/AGENTS.md` 只许改链接那一行路径、正文与标签不动（冻结层）。
 
 ## 验证
 
