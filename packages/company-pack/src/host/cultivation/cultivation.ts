@@ -967,7 +967,8 @@ function commandRevoke(command: CultivationCommandContext, tokens: readonly stri
     : { zh: '', en: '' }
   return {
     kind: 'success',
-    text: t(`已撤回方法 ${slug}（删除 ${methodDir}；标记 ${String(updated.length)} 条记录${orphanNote.zh}）。新开的 ${command.roleLabel(targetRole)} 会话不再加载它。`, `Revoked method ${slug} (deleted ${methodDir}; marked ${String(updated.length)} record(s)${orphanNote.en}). New ${command.roleLabel(targetRole)} sessions will no longer load it.`),
+    // BUG-659：与 archive 的成功回执同一族——用工作区内的相对位置，不回显主机绝对路径。
+    text: t(`已撤回方法 ${slug}（删除 company/methods/${targetRole}/${slug}；标记 ${String(updated.length)} 条记录${orphanNote.zh}）。新开的 ${command.roleLabel(targetRole)} 会话不再加载它。`, `Revoked method ${slug} (removed company/methods/${targetRole}/${slug}; marked ${String(updated.length)} record(s)${orphanNote.en}). New ${command.roleLabel(targetRole)} sessions will no longer load it.`),
   }
 }
 

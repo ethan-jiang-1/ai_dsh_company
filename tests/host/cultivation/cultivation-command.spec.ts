@@ -921,3 +921,14 @@ describe('BUG-658：命令边界 errno 文案对读/写都成立', () => {
     expect(source).toContain('@deprecated 用 {@link cultivationIoErrnoText}')
   })
 })
+
+// 负例留证 2026-12-09：BUG-659。撤回成功的回执把 `methodDir`（`<dshHome>/company/methods/<role>/<slug>`）
+// 整条拼进去，与同族已去路径的失败文案不一致；archive 的成功回执用的是相对位置，本卡对齐它。
+describe('BUG-659：撤回成功回执用相对位置', () => {
+  it('BUG-659：不再回显绝对 methodDir，改用 company/methods/<role>/<slug>', () => {
+    const source = readFileSync('packages/company-pack/src/host/cultivation/cultivation.ts', 'utf8')
+    expect(source).not.toContain('删除 ${methodDir}')
+    expect(source).not.toContain('deleted ${methodDir}')
+    expect(source).toContain('company/methods/${targetRole}/${slug}')
+  })
+})
