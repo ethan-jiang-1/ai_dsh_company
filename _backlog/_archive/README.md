@@ -1,4 +1,6 @@
 # _archive/ · 离开活跃区
+- [BUG-662](fixed_bugs/BUG-662-coverage-ratchet-regressed-because-new-branches-had-no-tests.md) — 已修（`56ad523e`）：补五组用例把覆盖回归拉回（覆盖率运行本身受 `:3000` 环境问题未复跑，卡内有记录）。
+- [BUG-663](fixed_bugs/BUG-663-unsafe-path-typed-errors-render-host-prefix-in-receipts.md) — 已修（`56ad523e`）：typed 不安全路径错误的回执去主机前缀。
 - [BUG-661](fixed_bugs/BUG-661-req-check-missing-docs-receipt-leaks-absolute-drafts-path.md) — 已修（`691e545f`）：`/req check` 缺文档回执改用相对 drafts 位置。
 - [BUG-660](fixed_bugs/BUG-660-delivery-and-deliverable-path-messages-leak-absolute-paths.md) — 已修（`1623ff5d`）：`/delivery` 与共用 resolver 的回执改用相对交付物路径。
 - [BUG-659](fixed_bugs/BUG-659-revoke-success-receipt-embeds-absolute-method-dir.md) — 已修（`1455cd30`）：撤回成功回执用相对位置，不再回显绝对方法目录。

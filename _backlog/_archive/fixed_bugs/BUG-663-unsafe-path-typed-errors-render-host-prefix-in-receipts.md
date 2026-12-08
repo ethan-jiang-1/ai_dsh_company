@@ -1,14 +1,16 @@
 ---
-status: 修复就绪
+status: 已修
 severity: P2
 opened: 2026-12-09
 ---
 
 # BUG-663：`UnsafeCultivationPathError` / `UnsafeCompanyPathError` 的 message 带主机绝对路径，命令边界原样渲染给用户
 
-> 严重级别：P2（用户回执出现 `<home>/…`；同族第十一处站点，且这两个 typed error 被多处共用）｜发现：2026-12-09｜状态：修复就绪
+> 严重级别：P2（用户回执出现 `<home>/…`；同族第十一处站点，且这两个 typed error 被多处共用）｜发现：2026-12-09｜状态：已修｜审查：agent — 用例 + 全链
 >
 > 用户 2026-12-09 放宽口径到 P0–P2 后纳入本批。
+
+> **留痕**：commit `56ad523e`（本轮修复批）
 
 ## 症状
 
@@ -22,7 +24,7 @@ opened: 2026-12-09
 
 ## 运行面
 
-`packages/company-pack/src/host/cultivation/cultivation.ts::unsafeCultivationErrorText`（渲染 `error.message` / `error.messageEn`）、
+`packages/company-pack/src/host/cultivation/cultivation.ts` 的 `unsafeCultivationErrorText`（渲染 `error.message` / `error.messageEn`）、
 错误类 `cultivation-storage.ts::UnsafeCultivationPathError`、`run-bundle/company-root.ts::UnsafeCompanyPathError`。
 
 ## 复现
@@ -54,3 +56,14 @@ npx vitest run tests/host/cultivation/cultivation-command.spec.ts   # BUG-662/66
 - `tests/host/cultivation/cultivation-command.spec.ts` 的 BUG-662/663 用例：行为面断言回执不含 workspace 路径；
   函数面断言两处前缀收敛、`company/methods/…` 同样收敛；
 - `pnpm typecheck` / `lint` / `dup` / `test` 全绿。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/host/fs/write-failure.ts`、`packages/company-pack/src/host/cultivation/cultivation.ts`、`tests/host/cultivation/cultivation-command.spec.ts`
+- 红：`npx vitest run tests/host/cultivation/cultivation-command.spec.ts`
+- 绿：`npx vitest run tests/host/cultivation/cultivation-command.spec.ts`
+- 提交：commit 56ad523e
+
+红 = records 被同名文件占坑时回执含 `<workspace>` 绝对路径（`not.toContain(workspace)` 失败）；
+绿 = `redactHostPaths` 后为「…：.dsh-company/cultivation/records；请修复后重试。」，函数面另钉两类前缀收敛。
+`pnpm test` 344 文件 3587 用例、typecheck/lint/dup/verify 全绿。
