@@ -37,6 +37,7 @@ import {
   type PresentedObservation,
 } from './presented-ledger.ts'
 import { ledgerText, type LedgerLang } from './ledger-language.ts'
+import { writeFailureClause } from '../fs/write-failure.ts'
 
 /** 新 domain 的存储文件名。 */
 export const PRESENTED_DOMAIN_FILE = 'company_run_bundle_ledger.json'
@@ -134,7 +135,7 @@ function fileStore(dshHome: string, workspace: string): PresentedLedgerStore {
         if (!existsSync(path)) return { status: 'missing', path }
         return stateFromRecord(JSON.parse(readFileSync(path, 'utf8')), path)
       } catch (error) {
-        return { status: 'corrupt', path, error: (error as Error).message }
+        return { status: 'corrupt', path, error: writeFailureClause(error, zh => zh) }
       }
     },
     write(ledger) {
@@ -152,8 +153,9 @@ function fileStore(dshHome: string, workspace: string): PresentedLedgerStore {
         return Promise.resolve({ ledger })
       } catch (error) {
         return Promise.resolve({
-          warning: `presented 账本文件写入失败（${(error as Error).message}）`,
-          warningEn: `Writing the presented ledger file failed (${(error as Error).message})`,
+          // BUG-652：只留 errno 码，不回显主机绝对路径与临时文件名。
+          warning: `presented 账本文件写入失败（${writeFailureClause(error, zh => zh)}）`,
+          warningEn: `Writing the presented ledger file failed (${writeFailureClause(error, (_zh, en) => en)})`,
         })
       }
     },
@@ -178,7 +180,7 @@ function domainStore(
         const record = table.get(key)
         return record === undefined ? { status: 'missing', path } : stateFromRecord(record, path)
       } catch (error) {
-        return { status: 'corrupt', path, error: (error as Error).message }
+        return { status: 'corrupt', path, error: writeFailureClause(error, zh => zh) }
       }
     },
     async write(ledger) {
@@ -188,8 +190,8 @@ function domainStore(
         return { ledger }
       } catch (error) {
         return {
-          warning: `presented 账本 domain 写入失败（${(error as Error).message}）`,
-          warningEn: `Writing the presented ledger domain failed (${(error as Error).message})`,
+          warning: `presented 账本 domain 写入失败（${writeFailureClause(error, zh => zh)}）`,
+          warningEn: `Writing the presented ledger domain failed (${writeFailureClause(error, (_zh, en) => en)})`,
         }
       }
     },
@@ -326,7 +328,8 @@ async function ensureLedgerUnlocked(
     ledger: emptyPresentedLedger(now),
     needsScan: false,
     migrated: false,
-    warning: `presented 审计账本损坏（${state.path}：${state.error}）；已保留原文件，presented 暂按未核处理`,
+    // BUG-652：不回显 DSH_HOME 下的绝对账本路径；错误原因已归一为无路径短句。
+    warning: `presented 审计账本损坏（${state.error}）；已保留原文件，presented 暂按未核处理`,
   }
 }
 

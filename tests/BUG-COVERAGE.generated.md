@@ -356,7 +356,7 @@
 | 343 | 2026-11-23 | tests/host/commands/req-command.spec.ts:239 |
 | 344 | 2026-11-23 | tests/host/delegation/subagent-retry.spec.ts:231 |
 | 345 | 2026-11-23 | tests/host/run-bundle/lease.spec.ts:137 |
-| 346 | 2026-11-23 | tests/host/ledger/presented-domain.spec.ts:153 |
+| 346 | 2026-11-23 | tests/host/ledger/presented-domain.spec.ts:154 |
 | 347 | 2026-11-23 | tests/tools/deliverables-catalog-tools.spec.ts:79 |
 | 348 | 2026-11-23 | tests/client/ux/company-hq.spec.ts:292 |
 | 349 | 2026-11-23 | tests/host/cultivation/cultivation-command.spec.ts:223 |
@@ -466,7 +466,7 @@
 | 454 | 2026-12-04 | tests/client/ux/company-hq.spec.ts:2136 |
 | 455 | 2026-12-04 | tests/client/wiring/attention-source.spec.ts:296 |
 | 456 | 2026-12-04 | tests/host/delegation/company-session-pulse.spec.ts:322 |
-| 457 | 2026-12-04 | tests/host/ledger/presented-domain.spec.ts:230 |
+| 457 | 2026-12-04 | tests/host/ledger/presented-domain.spec.ts:231 |
 | 458 | 2026-12-04 | tests/client/contract/attention-history.spec.ts:208 |
 | 459 | 2026-12-04 | tests/host/fs/workspace-fence.spec.ts:278 |
 | 460 | 2026-12-04 | tests/client/tabs/company-tab-registration.spec.ts:364 |
@@ -475,7 +475,7 @@
 | 463 | 2026-12-04 | tests/lib/presence/presence-board.spec.ts:516 |
 | 464 | 2026-12-04 | tests/client/tabs/company-tab-registration.spec.ts:396；tests/client/wiring/member-navigation.spec.ts:60 |
 | 465 | 2026-12-04 | tests/host/commands/deliverables-command.spec.ts:162 |
-| 466 | 2026-12-04 | tests/host/index/host-loader-composition.spec.ts:307；tests/host/ledger/presented-domain.spec.ts:207 |
+| 466 | 2026-12-04 | tests/host/index/host-loader-composition.spec.ts:307；tests/host/ledger/presented-domain.spec.ts:208 |
 | 467 | 2026-12-04 | tests/host/commands/prd-gate.spec.ts:364；tests/host/delegation/compliance-guards.spec.ts:360 |
 | 468 | 2026-12-04 | tests/client/cultivation/cultivation-compose-context.spec.ts:406；tests/client/cultivation/cultivation-context-data.spec.ts:296；tests/client/cultivation/cultivation-context-data.spec.ts:297 |
 | 469 | 2026-12-04 | tests/client/ux/contextual-actions.spec.ts:352 |
@@ -486,9 +486,9 @@
 | 474 | 2026-12-04 | tests/host/index/host-loader-composition.spec.ts:371 |
 | 475 | 2026-12-04 | tests/host/workspace/workspace-doors.spec.ts:163 |
 | 476 | 2026-12-04 | tests/host/delegation/compliance-guards.spec.ts:386 |
-| 477 | 2026-12-04 | tests/host/commands/deliverables-command.spec.ts:186；tests/host/commands/deliverables-command.spec.ts:196；tests/host/ledger/presented-domain.spec.ts:286；tests/host/run-bundle/runtime-guard.spec.ts:157 |
-| 478 | 2026-12-04 | tests/host/ledger/presented-domain.spec.ts:266 |
-| 479 | 2026-12-04 | tests/host/ledger/presented-domain.spec.ts:303 |
+| 477 | 2026-12-04 | tests/host/commands/deliverables-command.spec.ts:186；tests/host/commands/deliverables-command.spec.ts:196；tests/host/ledger/presented-domain.spec.ts:287；tests/host/run-bundle/runtime-guard.spec.ts:157 |
+| 478 | 2026-12-04 | tests/host/ledger/presented-domain.spec.ts:267 |
+| 479 | 2026-12-04 | tests/host/ledger/presented-domain.spec.ts:304 |
 | 480 | 2026-12-04 | tests/host/cultivation/cultivation-command.spec.ts:621 |
 | 481 | 2026-12-04 | tests/host/cultivation/cultivation-command.spec.ts:671 |
 | 482 | 2026-12-04 | tests/client/ux/company-hq.spec.ts:2254；tests/client/wiring/company-context-wiring.spec.ts:334 |
@@ -585,7 +585,7 @@
 | 573 | 2026-12-05 | tests/client/company-ui-journeys.spec.ts:676；tests/client/wiring/session-archive-fallback.spec.ts:50；tests/client/wiring/session-archive-fallback.spec.ts:69；tests/client/wiring/session-archive-fallback.spec.ts:80 |
 | 574 | 2026-12-05 | tests/tools/workspace-git-root.spec.ts:52；tests/tools/workspace-git-root.spec.ts:74；tests/tools/workspace-git-root.spec.ts:106 |
 | 575 | 2026-12-06 | tests/checks/dev-instance-and-probe.test.ts:742 |
-| 576 | 2026-12-07 | tests/host/commands/command-language.spec.ts:118；tests/host/ledger/presented-domain.spec.ts:344 |
+| 576 | 2026-12-07 | tests/host/commands/command-language.spec.ts:118；tests/host/ledger/presented-domain.spec.ts:345 |
 | 577 | 2026-12-07 | tests/repo/pack/pack-engines.spec.ts:30 |
 | 578 | 2026-12-07 | tests/repo/pack/pack-engines.spec.ts:38；tests/repo/release/install-manual.spec.ts:83 |
 | 579 | 2026-12-07 | tests/client/cultivation/cultivation-board.spec.ts:230；tests/client/cultivation/cultivation-copy.spec.ts:46 |

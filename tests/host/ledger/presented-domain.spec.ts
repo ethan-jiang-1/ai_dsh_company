@@ -10,10 +10,11 @@
 // already-open，BUG-466 红；共享句柄按 workspace 分仓后绿。BUG-466
 // 负例留证 2026-12-04：若 presented-domain 的 ledgerRecordSchema/stateFromRecord/auditLedger/mergePresented 丢弃 dirVeto/dirSlugs/meta 自定义
 // slug ⇒ 人工审计 false 归档翻案与 mergePresented 抹除旧否决，BUG-457 红；统一透传后绿。BUG-457
-import { existsSync, mkdirSync, renameSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { chmodSync, existsSync, mkdirSync, renameSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
+import { emptyPresentedLedger } from '../../../packages/company-pack/src/host/ledger/presented-ledger.ts'
 import { blockCompanyWrites, unblockCompanyWrites } from '../../../packages/company-pack/src/host/run-bundle/write-gate.ts'
 import { regenerateCatalog } from '../../../packages/company-pack/src/host/ledger/catalog.ts'
 import {
@@ -368,5 +369,38 @@ describe('presented domain v3', () => {
     holdApply()
     expect(storeKind).toBe('domain')
     expect(domain.records.has(ledgerKey(env.workspace))).toBe(true)
+  })
+})
+
+// 负例留证 2026-12-09：BUG-652。presented 账本的写入/读取失败若不归一，回执里会出现
+// `presented 账本文件写入失败（EACCES: permission denied, open '<abs>.tmp'）` 或
+// `presented 审计账本损坏（<dshHome 绝对路径>：<原始 errno>）`——主机路径 + 临时文件名泄漏。
+
+// 负例留证 2026-12-09：BUG-652。presented 账本的写入/读取失败若不归一，回执里会出现
+// `presented 账本文件写入失败（EACCES: permission denied, open '<abs>.tmp'）` 或
+// `presented 审计账本损坏（<dshHome 绝对路径>：<原始 errno>）`——主机路径 + 临时文件名泄漏。
+describe('BUG-652：presented 账本失败文案不含主机路径', () => {
+  it('BUG-652：写入失败 warning 只给 errno 码；损坏 warning 不回显绝对路径', async () => {
+    const ledgerPath = ledgerFilePath(env.home, env.workspace)
+    const ledgerDir = dirname(ledgerPath)
+    mkdirSync(ledgerDir, { recursive: true })
+    chmodSync(ledgerDir, 0o500)
+    try {
+      const store = await createPresentedLedgerStore(ctxWith(undefined).ctx, env.home, env.workspace)
+      const written = await store.write(emptyPresentedLedger(new Date('2026-12-09T00:00:00Z')))
+      const warning = written.warning ?? ''
+      expect(warning).toContain('presented 账本文件写入失败')
+      expect(warning).toContain('EACCES')
+      expect(warning).not.toContain(env.home)
+      expect(warning).not.toContain('.tmp')
+      expect(written.warningEn ?? '').not.toContain(env.home)
+    } finally {
+      chmodSync(ledgerDir, 0o755)
+    }
+    writeFileSync(ledgerPath, '{not-json')
+    const boot = await ensureLedger(await createPresentedLedgerStore(ctxWith(undefined).ctx, env.home, env.workspace))
+    const warnText = boot.warning ?? ''
+    expect(warnText).toContain('presented 审计账本损坏')
+    expect(warnText).not.toContain(env.home)
   })
 })
