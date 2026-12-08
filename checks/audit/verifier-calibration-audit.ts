@@ -8,6 +8,7 @@
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
+import { exitOnHelp, readFlagValue } from '../../tools/drivers/cli-args.ts'
 import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.ts'
 import { requireDevHome } from '../../tools/lib/core/runtime-home.ts'
 import { runIsolatedPresetSession } from '../../tools/drivers/sdk-eval-driver.ts'
@@ -39,20 +40,9 @@ const USAGE = `用法：
   + '[--model deepseek-chat] [--wall 240] [--concurrency 3] [--limit 18] '
   + '[--out runtime/reports/eval/wave3-verifier-live.json] [--json]'
 
-if (args.includes('--help') || args.includes('-h')) {
-  console.log(USAGE)
-  process.exit(0)
-}
+exitOnHelp(args, USAGE)
 
-function readArg(flag: string): string | undefined {
-  const idx = args.indexOf(flag)
-  if (idx === -1) return undefined
-  const val = args[idx + 1]
-  if (typeof val !== 'string' || val === '' || val.startsWith('--')) {
-    throw new RangeError(`${flag} requires a value`)
-  }
-  return val
-}
+const readArg = (flag: string): string | undefined => readFlagValue(args, flag)
 
 const jsonMode = args.includes('--json')
 const liveMode = args.includes('--live')

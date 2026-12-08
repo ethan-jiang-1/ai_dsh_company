@@ -32,6 +32,7 @@ import { pickSessionLog } from '../../tools/lib/session/session-log-generation.t
 import { sessionStoreKey } from '../../tools/lib/session/session-store-key.ts'
 import { zstdText } from '../../tools/drivers/zstd.ts'
 import { requireDevHome } from '../../tools/lib/core/runtime-home.ts'
+import { asRecord, errorMessage } from '../../tools/lib/core/window-contract.ts'
 import {
   WARNING,
   ACTIVE_ROOT,
@@ -58,16 +59,6 @@ interface ScheduleTaskRow {
   readonly record?: { readonly title?: unknown; readonly prompt?: unknown }
   readonly title?: unknown
   readonly prompt?: unknown
-}
-
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
-}
-
-function asRecord(value: unknown): Record<string, unknown> | null {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : null
 }
 
 const CLI = parseAuditCliArgs(process.argv.slice(2), {

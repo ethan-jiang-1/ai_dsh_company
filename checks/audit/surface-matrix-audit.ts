@@ -14,8 +14,9 @@
 // 不证明：模型行为、深度预算是否拒绝、UI、生命周期；缺 session 首帧显式 unknown，不默认 worker/0。
 // 注意：历史日志必须 `--since` 到当前基线之后；否则旧状态（coo/cfo 缺行、worker control）会被误报。
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { writeReportOutputs } from '../../tools/drivers/report-outputs.ts'
 import { zstdText } from '../../tools/drivers/zstd.ts'
 import {
   buildSessionEvidence,
@@ -277,13 +278,12 @@ if (problems.length > 0) {
 }
 
 const jsonOut = valueOf('json-out')
-if (jsonOut !== undefined) {
-  mkdirSync(dirname(resolve(jsonOut)), { recursive: true })
-  writeFileSync(resolve(jsonOut), `${JSON.stringify(payload, null, 2)}\n`, 'utf8')
-}
 const mdOut = valueOf('md-out')
-if (mdOut !== undefined) {
-  const lines = [
+writeReportOutputs({
+  jsonOut,
+  mdOut,
+  payload,
+  renderMarkdown: () => [
     `# 运行时面矩阵 · ${payload.generatedAt}`,
     '',
     `- home：\`${home}\``,
@@ -299,9 +299,7 @@ if (mdOut !== undefined) {
     ),
     '',
     problems.length > 0 ? problems.map(problem => `- ${problem}`).join('\n') : '0 问题（只证声明面 ↔ 运行时面）',
-  ]
-  mkdirSync(dirname(resolve(mdOut)), { recursive: true })
-  writeFileSync(resolve(mdOut), `${lines.join('\n')}\n`, 'utf8')
-}
+  ].join('\n'),
+})
 
 if (problems.length > 0) process.exit(1)

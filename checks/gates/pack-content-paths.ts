@@ -7,27 +7,16 @@
 // 边界：带 `<...>` / `{...}` / `*` / `...` 的占位路径跳过；只扫 `packages/company-pack/**/*.md`。
 // 负例留证 2026-11-11（实地造红→还原→绿）：把 `content/templates/meta.md` 的合同指针改回
 //   `content/state/process-docs.md` → 红（`死指针`）；还原 → 绿。
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import type { GateContext } from './lib/worktree-files.ts'
+import { walkFilesByExt, type GateContext } from './lib/worktree-files.ts'
 
 const PACK = 'packages/company-pack'
-
-function markdownFiles(absDir: string, prefix = ''): string[] {
-  if (!existsSync(absDir)) return []
-  const out: string[] = []
-  for (const entry of readdirSync(absDir, { withFileTypes: true })) {
-    const rel = prefix === '' ? entry.name : `${prefix}/${entry.name}`
-    if (entry.isDirectory()) out.push(...markdownFiles(join(absDir, entry.name), rel))
-    else if (entry.name.endsWith('.md')) out.push(rel)
-  }
-  return out
-}
 
 export function run({ root, ok, fail }: GateContext): void {
   const pack = join(root, PACK)
   if (!existsSync(pack)) { fail('pack-content-paths', `${PACK} 不在盘上`); return }
-  const files = markdownFiles(pack)
+  const files = walkFilesByExt(pack, ['.md'])
   const problems: string[] = []
   let checked = 0
   for (const rel of files) {

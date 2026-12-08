@@ -12,7 +12,8 @@
 //   把 company.md 的 productType 改成 `nope` → 红；删 references/project-services.md 的「未来类型」字样 → 红；还原 → 绿。
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
-import type { GateContext } from './lib/worktree-files.ts'
+import { yamlScalar } from '../../tools/lib/core/kb-seeds.ts'
+import { walkFilesByExt, type GateContext } from './lib/worktree-files.ts'
 
 const CONTENT = 'packages/company-pack/content'
 const PRESETS = 'packages/company-pack/presets'
@@ -33,31 +34,8 @@ const SELECT_FILES = [
 
 const escapeRe = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
-function yamlScalar(raw: string): string {
-  const value = raw.trim()
-  if (value === '') return ''
-  const quote = value[0]
-  if (quote === '"' || quote === "'") {
-    const end = value.indexOf(quote, 1)
-    if (end !== -1) return value.slice(1, end)
-  }
-  const comment = value.indexOf(' #')
-  return (comment === -1 ? value : value.slice(0, comment)).trim()
-}
-
-function markdownFiles(absDir: string, prefix = ''): string[] {
-  if (!existsSync(absDir)) return []
-  const out: string[] = []
-  for (const entry of readdirSync(absDir, { withFileTypes: true })) {
-    const rel = prefix === '' ? entry.name : `${prefix}/${entry.name}`
-    if (entry.isDirectory()) out.push(...markdownFiles(join(absDir, entry.name), rel))
-    else if (entry.name.endsWith('.md')) out.push(rel)
-  }
-  return out
-}
-
 function filesUnder(root: string, relDir: string): string[] {
-  return markdownFiles(join(root, relDir)).map(rel => `${relDir}/${rel}`)
+  return walkFilesByExt(join(root, relDir), ['.md']).map(rel => `${relDir}/${rel}`)
 }
 
 export function run({ root, ok, fail }: GateContext): void {

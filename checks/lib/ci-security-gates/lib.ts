@@ -78,6 +78,17 @@ export function flag(flags: FlagMap, k: string, d: string | null = null): string
 export const flagAll = (flags: FlagMap, k: string): string[] => flags.get(k) ?? []
 export const has = (flags: FlagMap, k: string): boolean => flags.has(k)
 
+/** 校验 `--target <目录>`（或 `GATE_TARGET`）存在且为合法目录，否则按 USAGE/UNDECIDABLE 退出。 */
+export function requireTargetDir(flags: FlagMap, gate: string): string {
+  const target = flag(flags, 'target', null) ?? process.env.GATE_TARGET ?? null
+  if (!target) process.exit(usageError(gate, '缺少 --target <目录>（或 GATE_TARGET）'))
+  if (!isDir(target)) {
+    console.log(`GATE ${gate} verdict=${VERDICT.UNDECIDABLE} hits=0 target=${target} reason=target-not-a-directory`)
+    process.exit(EXIT.UNDECIDABLE)
+  }
+  return target
+}
+
 /** 递归列文件；跳过 .git/node_modules 等；符号链接不跟随；结果排序（确定性） */
 export function walkFiles(root: string, opts: WalkOptions = {}): WalkedFile[] {
   const {

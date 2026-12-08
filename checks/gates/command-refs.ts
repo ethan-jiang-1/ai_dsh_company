@@ -1,8 +1,8 @@
 // 状态：常驻（门禁模块，由 run-gates.ts 装配；跑法 = pnpm verify）
-import { existsSync, readFileSync, readdirSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { splitGfmTableCells } from '../../tools/lib/core/repo-markdown.ts'
-import type { GateContext } from './lib/worktree-files.ts'
+import { walkFilesByExt, type GateContext } from './lib/worktree-files.ts'
 
 // ── 文档命令引用门（command-refs，2026-11-03 第六轮 D4）────────────────────────────
 // 为什么：文档里的 `pnpm <script>` 与 `node <仓内路径>` 此前与实现**零机械联系**。实测：
@@ -45,19 +45,7 @@ function activeDocs(root: string): string[] {
     'packages/company-pack/README.md', 'packages/company-pack/AGENTS.md',
     'packages/company-pack/src/README.md',
   ]
-  const walk = (rel: string): void => {
-    const dir = join(root, rel)
-    if (!existsSync(dir)) return
-    for (const entry of readdirSync(dir, { withFileTypes: true })) {
-      const child = `${rel}/${entry.name}`
-      if (entry.isDirectory()) walk(child)
-      else if (entry.name.endsWith('.md')) files.push(child)
-    }
-  }
-  walk('docs')
-  // 2026-11-15：skills 是 live 指令（模型会照做），工具面重排后 close-out-definition 里一条旧
-  // 发布检查命令就是这么漏掉的（verify 全绿、照做即 MODULE_NOT_FOUND）。
-  walk('.agents')
+  for (const rel of ['docs', '.agents']) files.push(...walkFilesByExt(join(root, rel), ['.md'], rel))
   return files.filter(rel => existsSync(join(root, rel)))
 }
 

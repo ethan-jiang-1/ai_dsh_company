@@ -17,6 +17,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync 
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.ts'
+import { createLaneRecorder, sleep } from './lib/lane-harness.ts'
 
 interface BootHandle {
   child: ChildProcess
@@ -30,12 +31,7 @@ const PACK_PKG = JSON.parse(readFileSync(join(ROOT, 'packages/company-pack/packa
 }
 const PACK_VERSION = PACK_PKG.version
 const TARBALL = join(ROOT, '_dist', `dsh-company-pack-${PACK_VERSION}.tgz`)
-const failures: string[] = []
-const check = (label: string, ok: boolean, detail = ''): void => {
-  console.log(`  ${ok ? 'PASS' : 'FAIL'} ${label}${detail === '' ? '' : `（${detail}）`}`)
-  if (!ok) failures.push(label)
-}
-const sleep = (ms: number): Promise<void> => new Promise(resolve => setTimeout(resolve, ms))
+const { failures, check } = createLaneRecorder()
 
 if (!existsSync(CLI)) {
   console.error(`company-entry-smoke: vendor CLI 未构建：${CLI}（先按 docs/guides/bootstrap 构建）`)

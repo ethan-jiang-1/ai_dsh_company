@@ -1,8 +1,9 @@
 {
   "path": [
     "packages/company-pack/src",
-    "tools/lib",
-    "tools/drivers"
+    "checks",
+    "tools",
+    "probes"
   ],
   "minTokens": 60,
   "minLines": 6,
@@ -16,7 +17,8 @@
   "ignore": [
     "**/node_modules/**",
     "packages/company-pack/lib/**",
-    "**/tests/**"
+    "**/tests/**",
+    "tools/dev/dev-tab-diag/**"
   ],
   "reporters": [
     "console"

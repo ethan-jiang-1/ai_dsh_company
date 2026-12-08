@@ -17,6 +17,7 @@ import { pnpmIsolationEnv } from '../../tools/lib/core/dev-install.ts'
 import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.ts'
 import { unknownText } from '../../tools/lib/core/window-contract.ts'
 import { companyCookie, companyRpc, type CompanyRpcClient } from '../../tools/lib/probe/probe-web.ts'
+import { createLaneRecorder } from './lib/lane-harness.ts'
 
 interface BootedInstance {
   readonly child: ChildProcess
@@ -62,12 +63,8 @@ const V2_VERSION = (() => {
   }
   return `${parts[0]}.${parts[1]}.${String(patch + 1)}`
 })()
-const failures: string[] = []
+const { failures, check } = createLaneRecorder()
 const active = new Set<ChildProcess>()
-const check = (label: string, ok: boolean, detail = ''): void => {
-  console.log(`  ${ok ? 'PASS' : 'FAIL'} ${label}${detail === '' ? '' : `（${detail}）`}`)
-  if (!ok) failures.push(label)
-}
 const sha = (p: string): string => createHash('sha256').update(readFileSync(p)).digest('hex')
 const envFor = (home: string, workspace: string): Record<string, string | undefined> => ({
   HOME: join(home, 'user'),

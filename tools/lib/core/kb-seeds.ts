@@ -23,7 +23,7 @@ export interface KbSeedEntry {
 }
 
 /** 取 YAML 标量：去成对引号、去行尾 ` #` 注释。 */
-function yamlScalar(raw: string): string {
+export function yamlScalar(raw: string): string {
   const value = raw.trim()
   if (value === '') return ''
   const quote = value[0]

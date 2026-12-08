@@ -18,6 +18,8 @@ import { spawnSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join, posix, relative, resolve, sep } from 'node:path'
+import { createArgReader } from '../tools/drivers/cli-args.ts'
+import { runTsxAsset } from '../tools/drivers/tsx-runner.ts'
 import {
   SURFACE_LANE_ASSETS,
   assetByName,
@@ -40,12 +42,7 @@ import {
 type RawSummary = Record<string, { statements?: { pct?: number }; branches?: { pct?: number } }>
 
 const here = dirname(fileURLToPath(import.meta.url))
-const argv = process.argv.slice(2)
-const has = (flag: string): boolean => argv.includes(flag)
-const valueOf = (flag: string): string | undefined => {
-  const index = argv.indexOf(flag)
-  return index >= 0 ? argv[index + 1] : undefined
-}
+const { has, valueOf } = createArgReader(process.argv.slice(2))
 const rootFlag = valueOf('--root')
 const root = rootFlag === undefined ? resolve(here, '..') : resolve(process.cwd(), rootFlag)
 const dryRun = has('--dry-run')
@@ -435,11 +432,8 @@ if (shouldRunLanes && failures.length === 0) {
       console.log(`pre-push surfaces FAIL ${name} — 文件不存在：${file}`)
       continue
     }
-    const t0 = Date.now()
-    const rawArgs = asset.nodeArgs ?? []
-    const nodeArgs = rawArgs.includes('tsx/esm') ? [...rawArgs] : ['--import', 'tsx/esm', ...rawArgs]
-    const result = spawnSync(process.execPath, [...nodeArgs, file], { cwd: root, stdio: 'inherit', timeout: 300_000 })
-    const elapsed = ((Date.now() - t0) / 1000).toFixed(2)
+    const result = runTsxAsset(file, { nodeArgs: asset.nodeArgs, cwd: root, timeoutMs: 300_000 })
+    const elapsed = result.elapsedSec
     console.log(`pre-push surfaces ${result.status === 0 ? 'PASS' : 'FAIL'} ${name} (${elapsed}s)`)
     if (result.status !== 0) failures.push(`${name}（exit=${String(result.status)}）`)
   }

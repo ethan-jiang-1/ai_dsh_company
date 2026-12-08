@@ -49,6 +49,23 @@ export function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : unknownText(error)
 }
 
+/** 将 unknown 窄化为非数组纯对象；其余返回 null。 */
+export function asRecord(value: unknown): Record<string, unknown> | null {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null
+}
+
+/** 安全解析 JSON 文本并返回对象记录；语法非法或非对象时返回 null。 */
+export function parseJsonRecord(raw: string): Record<string, unknown> | null {
+  try {
+    const parsed: unknown = JSON.parse(raw)
+    return asRecord(parsed)
+  } catch {
+    return null
+  }
+}
+
 /**
  * roster 判据：公司角色与 support preset 全部在场且零 broken。
  *

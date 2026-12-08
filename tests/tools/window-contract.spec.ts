@@ -7,9 +7,11 @@
 import { describe, expect, it } from 'vitest'
 import {
   WINDOW_BUDGETS,
+  asRecord,
   errorMessage,
   inventoryProblems,
   parseBanner,
+  parseJsonRecord,
   readyLine,
   rosterProblems,
   unknownText,
@@ -92,5 +94,15 @@ describe('window 交付合同', () => {
     expect(unknownText({ ok: true })).toBe('{"ok":true}')
     expect(errorMessage(new Error('boom'))).toBe('boom')
     expect(errorMessage('raw')).toBe('raw')
+  })
+
+  it('asRecord / parseJsonRecord：纯对象窄化与安全 JSON 记录解析', () => {
+    expect(asRecord({ a: 1 })).toEqual({ a: 1 })
+    expect(asRecord(null)).toBeNull()
+    expect(asRecord([1, 2])).toBeNull()
+    expect(asRecord('str')).toBeNull()
+    expect(parseJsonRecord('{"ok":true}')).toEqual({ ok: true })
+    expect(parseJsonRecord('[1,2]')).toBeNull()
+    expect(parseJsonRecord('{bad-json')).toBeNull()
   })
 })

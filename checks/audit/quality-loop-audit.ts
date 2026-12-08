@@ -23,6 +23,7 @@ import { join, resolve } from 'node:path'
 import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.ts'
 import { pickSessionLog } from '../../tools/lib/session/session-log-generation.ts'
 import { requireDevHome } from '../../tools/lib/core/runtime-home.ts'
+import { asRecord, errorMessage, parseJsonRecord } from '../../tools/lib/core/window-contract.ts'
 import { zstdText } from '../../tools/drivers/zstd.ts'
 import {
   QUALITY_LOOP_DIR,
@@ -40,25 +41,6 @@ type SessionFacts = QualityLoopSessions[string]
 type MethodPackEntry = NonNullable<NonNullable<QualityLoopAuditInput['methods']>['producer']>
 type RoundEntry = NonNullable<QualityLoopAuditInput['rounds']>[number]
 type Side = 'producer' | 'verifier'
-
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
-}
-
-function asRecord(value: unknown): Record<string, unknown> | null {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : null
-}
-
-function parseJsonRecord(raw: string): Record<string, unknown> | null {
-  try {
-    const parsed: unknown = JSON.parse(raw)
-    return asRecord(parsed)
-  } catch {
-    return null
-  }
-}
 
 const args = process.argv.slice(2)
 const flag = (name: string): boolean => args.includes(`--${name}`)

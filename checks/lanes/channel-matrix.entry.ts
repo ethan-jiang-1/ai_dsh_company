@@ -23,6 +23,7 @@ import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.t
 import { pnpmIsolationEnv } from '../../tools/lib/core/dev-install.ts'
 import { plainNodeEnv } from '../../tools/drivers/release-process.ts'
 import { COMPANY_SUPPORT_PRESET_IDS } from '../../tools/lib/company/company-roles.ts'
+import { createLaneRecorder } from './lib/lane-harness.ts'
 
 interface BootInstance {
   readonly child: ChildProcess
@@ -56,13 +57,8 @@ const ROLES = ['ceo', 'vp-eng', 'vp-sales', 'coo', 'cfo', 'cmo']
 // （2026-11-10：stale `_dist` 缺 quality-loop 两档，六角色全绿也看不出来）。
 const SUPPORT_PRESETS = COMPANY_SUPPORT_PRESET_IDS
 const ALL_PRESETS = [...ROLES, ...SUPPORT_PRESETS]
-const failures: string[] = []
+const { failures, check } = createLaneRecorder()
 const active = new Set<BootInstance>()
-
-const check = (label: string, ok: boolean, detail = ''): void => {
-  console.log(`  ${ok ? 'PASS' : 'FAIL'} ${label}${detail === '' ? '' : `（${detail}）`}`)
-  if (!ok) failures.push(label)
-}
 const stop = (item: BootInstance): Promise<void> => new Promise((done) => {
   active.delete(item)
   if (item.child.exitCode !== null) {

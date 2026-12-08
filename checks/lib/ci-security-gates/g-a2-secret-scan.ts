@@ -15,7 +15,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
-  EXIT, VERDICT, parseArgv, flag, has, walkFiles, probeRead, entropy, isText, rel, isDir, finish, usageError, rejectUnknownFlags,
+  EXIT, VERDICT, parseArgv, flag, has, walkFiles, probeRead, entropy, isText, rel, isDir, finish, usageError,
+  rejectUnknownFlags, requireTargetDir,
 } from './lib.ts'
 
 const GATE = 'a2'
@@ -31,12 +32,7 @@ if (has(flags, 'help')) {
   process.exit(EXIT.PASS)
 }
 
-const target = flag(flags, 'target', null) ?? process.env.GATE_TARGET ?? null
-if (!target) process.exit(usageError(GATE, '缺少 --target <目录>（或 GATE_TARGET）'))
-if (!isDir(target)) {
-  console.log(`GATE ${GATE} verdict=${VERDICT.UNDECIDABLE} hits=0 target=${target} reason=target-not-a-directory`)
-  process.exit(EXIT.UNDECIDABLE)
-}
+const target = requireTargetDir(flags, GATE)
 const entropyMin = Number(flag(flags, 'entropy', '3.5'))
 const minLen = Number(flag(flags, 'minlen', '16'))
 if (!Number.isFinite(entropyMin) || !Number.isInteger(minLen)) process.exit(usageError(GATE, '阈值参数非法'))

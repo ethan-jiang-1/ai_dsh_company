@@ -15,7 +15,10 @@
 // 退出码：0 通过｜2 违规｜3 无法判定（无 artifacts 面）｜4 用法错
 import fs from 'node:fs'
 import path from 'node:path'
-import { EXIT, VERDICT, parseArgv, flag, has, walkFiles, probeRead, isText, rel, isDir, finish, usageError, rejectUnknownFlags } from './lib.ts'
+import {
+  EXIT, VERDICT, parseArgv, has, walkFiles, probeRead, isText, rel, isDir, finish,
+  rejectUnknownFlags, requireTargetDir,
+} from './lib.ts'
 
 const GATE = 'b1'
 const ALLOWED_FLAGS = ['target', 'help']
@@ -29,12 +32,7 @@ if (has(flags, 'help')) {
   console.log('用法: node g-b1-artifact.ts --target <目录>（含 register.jsonl 与 artifacts/<件>/）')
   process.exit(EXIT.PASS)
 }
-const target = flag(flags, 'target', null) ?? process.env.GATE_TARGET ?? null
-if (!target) process.exit(usageError(GATE, '缺少 --target <目录>（或 GATE_TARGET）'))
-if (!isDir(target)) {
-  console.log(`GATE ${GATE} verdict=${VERDICT.UNDECIDABLE} hits=0 target=${target} reason=target-not-a-directory`)
-  process.exit(EXIT.UNDECIDABLE)
-}
+const target = requireTargetDir(flags, GATE)
 const artRoot = path.join(target, 'artifacts')
 if (!isDir(artRoot)) {
   console.log(`GATE ${GATE} verdict=${VERDICT.UNDECIDABLE} hits=0 target=${target} reason=no-artifact-surface（无 artifacts/ 面：不代表通过）`)

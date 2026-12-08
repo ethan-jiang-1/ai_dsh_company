@@ -12,21 +12,21 @@ opened: 2026-12-07
 **问题与期望结果：** 本仓维护脚本层（`checks/` 134 `.mjs`、`tools/` 104 `.mjs` + 2 `.js`、`probes/` 11 `.mjs`，合计 `46,303` 行）停留在 `0%` TS 状态，体量是兄弟仓的 `2.3` 倍，虽在卡 1 通过语言守卫冻结了零新增 `.mjs` 并接入 `tsconfig.scripts.json` 兜底，但存量 `248` 份过渡 `.mjs` 脚本仍游离在严格 `tsc` 与 `oxlint-tsgolint` 类型感知检查之外，且实测积压了 `30` 处 `jscpd 60/6` 克隆（`296L`）。期望在**硬前置依赖 [1/3 卡（已结）](../_archive/settled_issues/2026-12-07-ts-align-01-toolchain-lint-guards-and-vitest.md) 与 [2/3 Client 卡（已结）](../_archive/settled_issues/2026-12-07-ts-align-02-client-css-modules-and-domain-graph.md)** 均已结归档的前提下，按 **Wave 3A（底座 `tools/lib` 68 + 控制面 `checks/` 134）→ Wave 3B（其余 `tools/` 35 + `probes/` 11 + 清 30 克隆 + 核销临时例外）**两波将全仓 `248` 份过渡脚本收敛为严格 `.ts` + `tsx`，仅锁定 5 项永久闭集例外，并输出 TS 瘦身后的 **Tier B（逐文件 100% 覆盖率）精确缺口报告**以闭环 Tier A。
 **当前情况：** 本卡源自已定性调研 [typescript-alignment-with-vendor-dsh](../research/typescript-alignment-with-vendor-dsh/README.md)（[实盘审计](../research/typescript-alignment-with-vendor-dsh/2026-12-07-company-language-and-engineering-audit.md) · [重构蓝图](../research/typescript-alignment-with-vendor-dsh/2026-12-07-company-alignment-architecture-and-roadmap.md)）；前置依赖 [1/3 卡](../_archive/settled_issues/2026-12-07-ts-align-01-toolchain-lint-guards-and-vitest.md)（`0fb44615`）与 [2/3 Client 卡](../_archive/settled_issues/2026-12-07-ts-align-02-client-css-modules-and-domain-graph.md)（`a2b971f6`）均已结归档，用户已授权自主全量落地。Wave 3A 已落盘提交（`e428ee12` + `390c8e45`），Wave 3B-1 全部 `45` 份过渡脚本与文档/测试/索引同步、覆盖率续表（304 文件零降格）、`VITEST_MAX_WORKERS=1 pnpm test` 338/338 (3551/3551)、`pnpm verify` 72/72 与 `smoke:fast` 4/4 均已绿，随本次提交收口。
 **已决边界：** D2 确认 [tools/dev/dev-tab-diag/index.js](../../tools/dev/dev-tab-diag/index.js) 与 [client.js](../../tools/dev/dev-tab-diag/client.js) 保留在 5 项永久闭集例外内（零新增构建管线）；原 3 个耦合点（[hooks-install.mjs](../../tools/dev/hooks-install.mjs) 剥离 [repository-layout.ts](../../tools/lib/core/repository-layout.ts) 依赖、[pack-source.ts](../../tools/lib/core/pack-source.ts) `releasePipelineFiles`、[coverage-baseline.json](../../checks/lib/coverage-baseline.json) 迁移）均已落地打通。
-**下一步：** 完成 Anchor 3B-1 提交并复跑提交后 `pnpm verify`（校验 `retired-path`）；随后推进 Anchor 3B-2（扩展 `.jscpd.json` 并清零脚本克隆）与 Anchor 3B-3（Tier B 精确缺口账单 → P5 独立盲审 → Note 落盘 → 双归档），预计全部剩余工作耗时 **25–40 分钟**。
+**下一步：** 完成 Anchor 3B-2 提交（`.jscpd.json` 已扩至 `src`/`checks`/`tools`/`probes`，29 处克隆全清零，`dup` 0 / `verify` 72/72 / `test:checks` 19/19 / `smoke:fast` 4/4 已绿）；随后 Anchor 3B-3（Tier B 账单已算出：304 文件中 77 件 100/100、227 件未满 → P5 独立盲审 → Note 落盘 → 双归档），预计剩余 **15–25 分钟**。
 
 ---
 
 ## 实时推进状态与切片台账
 
-> 总体进度：**248 / 248** 份过渡 `.mjs` 脚本已全部迁为 `.ts`（203 份已提交，45 份随 Anchor 3B-1 提交收口）；当前节点 = **Anchor 3B-1 验收全绿并随本次提交落地 → 即将进入 Anchor 3B-2（`.jscpd.json` 消冗）**；预计剩余总耗时 **25–40 分钟**（制度注：归档前 frontmatter 依 `backlog-liveness` 规则保持 `待落地`）。
+> 总体进度：**248 / 248** 份过渡 `.mjs` 脚本已全部迁为 `.ts` 并提交（`e428ee12` + `390c8e45` + `8690d17b`）；**29 / 29** 处脚本克隆已清零；当前节点 = **Anchor 3B-2 验收全绿待提交 → 随后 Anchor 3B-3 收口归档**；预计剩余总耗时 **15–25 分钟**（制度注：归档前 frontmatter 依 `backlog-liveness` 规则保持 `待落地`）。
 
 | 切片 | 范围 | 状态 | 提交 SHA | 核心验收实况 |
 |---|---|---|---|---|
 | **Anchor 3A-1** | `hooks-install.mjs` 去依赖 + `tools/lib/`（68 文件）迁严格 `.ts` | ✅ 已提交 | `e428ee12` | `66` 个覆盖基线键 `--rename` 延续、`typecheck`/`lint`/`verify`/`test`/`smoke:fast` 全绿 |
 | **Anchor 3A-2** | `checks/` 全域（135 文件）迁严格 `.ts` + `tsx` 控制面自举 | ✅ 已提交 | `390c8e45` | `17` 个覆盖基线键 `--rename` 延续、`MAX_GATES=72` 不变、`test` 338/338、`test:checks` 19/19、`verify` 72/72、`smoke:fast` 4/4 |
-| **Anchor 3B-1** | 剩余 `tools/` 34 + `probes/` 11（含 `cdp-probe.ts`）迁 `.ts`、清空 `js-mjs-allowlist.json` `transitional: []`、全仓文档/测试/索引同步 | ✅ 已随本提交落地 | `Anchor 3B-1` | 248/248 过渡脚本清零（闭集仅余 5 文件）；`coverage-ratchet` **304** 文件零降格、`test` **338/338 (3551/3551)**、`test:checks` **19/19 (180/180)**、`verify` **72/72**、`typecheck` **6/6**、`lint` **0/0**（静态审计 `violations=0`）、`dup` **0**、`notes:audit --strict` exit 0、`smoke:fast` **4/4** |
-| **Anchor 3B-2** | 扩展 `.jscpd.json` 覆盖 `src`/`checks`/`tools`/`probes` 并清零全部脚本克隆（`pnpm dup` 0 克隆） | 🔄 进行中 | — | 预计 **15–20 分钟** |
-| **Anchor 3B-3** | 输出 Tier B 100% 覆盖率精确缺口账单 → P5 只读子代理盲审 → 写 `notes/implemented/process/` Note → 归档本卡与研究题 | ⏳ 待执行 | — | 预计 **10–20 分钟** |
+| **Anchor 3B-1** | 剩余 `tools/` 34 + `probes/` 11（含 `cdp-probe.ts`）迁 `.ts`、清空 `js-mjs-allowlist.json` `transitional: []`、全仓文档/测试/索引同步 | ✅ 已提交 | `8690d17b` | 248/248 过渡脚本清零（闭集仅余 5 文件）；`coverage-ratchet` **304** 文件零降格、`test` **338/338 (3551/3551)**、`test:checks` **19/19 (180/180)**、`verify` **72/72**、`typecheck` **6/6**、`lint` **0/0**（静态审计 `violations=0`）、`dup` **0**、`notes:audit --strict` exit 0、`smoke:fast` **4/4** |
+| **Anchor 3B-2** | 扩展 `.jscpd.json` 覆盖 `src`/`checks`/`tools`/`probes` 并清零全部脚本克隆（`pnpm dup` 0 克隆） | ✅ 已随本提交落地 | `Anchor 3B-2` | 454 文件 **0 克隆**（原 29 处：审计/gate 共享助手下沉 `tools/drivers/{cli-args,tsx-runner,report-outputs,note-archive-git}.ts` + `checks/{gates,lanes}/lib/`，ci-security-gates 抽 `requireTargetDir` 并同步 MANIFEST 指纹）；`verify` **72/72**、`typecheck` **6/6**、`lint` **0/0**（841 文件）、`test:checks` **19/19 (180/180)**、`smoke:fast` **4/4** |
+| **Anchor 3B-3** | 输出 Tier B 100% 覆盖率精确缺口账单 → P5 只读子代理盲审 → 写 `notes/implemented/process/` Note → 归档本卡与研究题 | 🔄 进行中 | — | Tier B 账单已出：**304** 文件中 **77** 件已达 100/100，**170** 件语句未满、**221** 件分支未满；预计 **10–15 分钟** |
 
 ### 细粒度步骤检查表
 - [x] **Step 1（Wave 3A）**：`hooks-install.mjs` 剥离内部依赖 + `tools/lib/` 68 份迁 `.ts`（`e428ee12`）
@@ -35,7 +35,7 @@ opened: 2026-12-07
 - [x] **Step 4（Wave 3B-1 代码/测试/门禁）**：剩余 `tools/` 34 + `probes/` 11（含 `cdp-probe.ts`）迁 `.ts`，配置/CI/hooks/测试/文档/4 份索引同步，`verify` 72/72、`typecheck` 6/6、`lint` 0/0、`dup` 0、`test:checks` 19/19 全绿
 - [x] **Step 6（Wave 3B-1 闭集锁定）**：`js-mjs-allowlist.json` `transitional: []` 清零并锁 5 项永久例外 + 负例单测
 - [x] **Anchor 3B-1 覆盖率续表与全链验收**：单 worker `coverage-ratchet --force --maxWorkers 1 --update --rename ...`（304 文件零降格）+ `VITEST_MAX_WORKERS=1 pnpm test` 338/338 + `verify` 72/72 + `smoke:fast` 4/4（随 3B-1 提交并复跑提交后 `pnpm verify`）
-- [ ] **Step 5（Anchor 3B-2）**：扩展 `.jscpd.json` 并清零全仓脚本克隆（`pnpm dup` 0 克隆）
+- [x] **Step 5（Anchor 3B-2）**：扩展 `.jscpd.json` 并清零全仓脚本克隆（454 文件 0 克隆；`verify` 72/72、`test:checks` 19/19、`smoke:fast` 4/4）
 - [ ] **Step 7（Anchor 3B-3）**：Tier B 逐文件 100% 覆盖率缺口账单 + P5 独立盲审 + 落 Note + 双归档
 
 ---
@@ -92,16 +92,16 @@ opened: 2026-12-07
 - [x] **迁移 `probes/` 11 份 `.mjs` → `.ts`**：`probes/lib/`（5 份）→ `probes/analyze/`（5 份）→ [probes/browser-visual/cdp-probe.ts](../../probes/browser-visual/cdp-probe.ts)（1,873L），同步更新 `package.json`、CI、`.githooks/pre-commit`、测试/文档/活跃 Note 与 4 份生成索引（`verify` 72/72、`typecheck` 6/6、`lint` 0/0、`dup` 0、`test:checks` 19/19 全绿）。
 - [x] **Anchor 3B-1 覆盖率续表与全链验收**：单 worker 跑通 `coverage-ratchet --force --maxWorkers 1 --update --rename probes/lib/*.mjs=probes/lib/*.ts`（304 文件零降格）→ `VITEST_MAX_WORKERS=1 pnpm test` 338/338 (3551/3551) + `verify` 72/72 + `smoke:fast` 4/4（随本提交落盘并复跑提交后 `pnpm verify`）。
 
-### Step 5（Wave 3B-2 · 🔄 进行中）· `.jscpd.json` 扩展到全仓维护脚本并清零脚本克隆
-- [ ] 将 [`.jscpd.json`](../../.jscpd.json) 升级为覆盖 `packages/company-pack/src`、`checks`、`tools`、`probes`（`minTokens: 60, minLines: 6, mode: "mild"`，精确排除 `packages/company-pack/lib/**`、`**/tests/**`、`tools/dev/dev-tab-diag/**`、`**/node_modules/**`）。
-- [ ] 消冗收口全仓扩展范围后的全部脚本克隆 → `pnpm dup` 全仓 `0` 克隆并跑通全量验证、落 Anchor 3B-2 提交。
+### Step 5（Wave 3B-2 · ✅ 已完成，随 Anchor 3B-2 提交）· `.jscpd.json` 扩展到全仓维护脚本并清零脚本克隆
+- [x] 将 [`.jscpd.json`](../../.jscpd.json) 升级为覆盖 `packages/company-pack/src`、`checks`、`tools`、`probes`（`minTokens: 60, minLines: 6, mode: "mild"`，精确排除 `packages/company-pack/lib/**`、`**/tests/**`、`tools/dev/dev-tab-diag/**`、`**/node_modules/**`）。
+- [x] 消冗收口全仓扩展范围后的全部脚本克隆 → `pnpm dup` 全仓 `0` 克隆（29 → 0）并跑通全量验证、落 Anchor 3B-2 提交。
 
 ### Step 6（Wave 3B-1 · ✅ 闭集与文档已落地，随 3B-1 提交）· 核销过渡例外、收紧 5 项永久闭集并更新文档
 - [x] 清空语言纪律守卫过渡白名单 `checks/gates/lib/js-mjs-allowlist.json` `transitional: []`，全仓仅留 §3 登记的 5 项永久闭集例外（`find` 实测精确 5 文件）。
 - [x] 补齐并跑通 [`tests/checks/naming-contract.test.ts`](../../tests/checks/naming-contract.test.ts) `transitional: []` 越界 `.mjs/.js` 拦截负例测试（含 `pnpm test:checks` 19/19 PASS）。
 - [x] 更新 [`docs/testing.md`](../../docs/testing.md)、[`docs/policy.md`](../../docs/policy.md)、[`docs/reference/commands.md`](../../docs/reference/commands.md)、[`checks/README.md`](../../checks/README.md)、[`tools/README.md`](../../tools/README.md)、56 篇活跃 `implemented/` Note 及 4 份生成索引，`pnpm verify` 72/72 全绿。
 
-### Step 7（Wave 3B-3 Tier A 终局闭环 · ⏳ 待执行）· 全链回归 + Tier B 审计报告 + 归档研究题
+### Step 7（Wave 3B-3 Tier A 终局闭环 · 🔄 进行中）· 全链回归 + Tier B 审计报告 + 归档研究题
 - [ ] 运行终局全链验收（`typecheck` / `lint` / `dup` / `verify` / `test` / `test:checks` / `coverage:ratchet` / `notes:audit --strict` / `release:check` / `smoke:fast`）。
 - [ ] 输出 TS 消冗后 `checks/lib/coverage-baseline.json` 中距 `vendor/dsh` **Tier B（逐文件 100% 覆盖率）的精确剩余未覆盖行账单**（更新后的文件数、语句/分支缺口及建议立卡范围）。
 - [ ] 拉起无历史上下文独立只读 `research` 子代理 P5 盲审 0 Blocker → 落 `notes/implemented/process/` Note → 归档本卡并随最后一张活跃消费者将研究题 `_backlog/research/typescript-alignment-with-vendor-dsh/` 整目录归档。

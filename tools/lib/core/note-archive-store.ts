@@ -2,8 +2,8 @@
 //
 // 为什么单列一个模块：`tools/repo/notes-seal.ts`（operate 面）与 `checks/gates/notes-archive-seal.ts`
 // （judge 面）都要走查归档件，而 operate 不得依赖 judge（tests/repo/structure/face-boundaries 硬守）。
-// 本仓 tools/lib 必须保持 keyless 纯逻辑（tests/repo/structure/layering 硬守）⇒ **git 基线读取不进本模块**：
-// 两个面各自实现那 12 行（各自允许 spawn git），共享的只有「盘上有哪些件」。
+// 本仓 tools/lib 必须保持 keyless 纯逻辑（tests/repo/structure/layering 硬守）⇒ **git 基线读取住 tools/drivers/note-archive-git.ts**：
+// operate 与 judge 共用驱动层按需 spawn git，tools/lib 只持盘面遍历。
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { walkAgentNoteTree } from './agent-note-tree.ts'

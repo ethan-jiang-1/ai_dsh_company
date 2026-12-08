@@ -22,6 +22,7 @@ import { plainNodeEnv } from '../../tools/drivers/release-process.ts'
 import { pnpmIsolationEnv } from '../../tools/lib/core/dev-install.ts'
 import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.ts'
 import { companyCookie, companyRpc } from '../../tools/lib/probe/probe-web.ts'
+import { createLaneRecorder } from './lib/lane-harness.ts'
 
 interface BundleManifest {
   v?: unknown
@@ -49,12 +50,25 @@ const PACK = packArgIndex !== -1
   ? (process.argv[packArgIndex + 1] ?? join(ROOT, '_dist', `dsh-company-pack-${PACK_VERSION}.tgz`))
   : join(ROOT, '_dist', `dsh-company-pack-${PACK_VERSION}.tgz`)
 const BASE = mkdtempSync(join(tmpdir(), 'dsh-isolation-matrix-'))
-const failures: string[] = []
-const check = (label: string, ok: boolean, detail = ''): void => {
-  console.log(`  ${ok ? 'PASS' : 'FAIL'} ${label}${detail === '' ? '' : `（${detail}）`}`)
-  if (!ok) failures.push(label)
-}
+const { failures, check } = createLaneRecorder()
 const hash = (path: string): string => createHash('sha256').update(readFileSync(path)).digest('hex')
+
+function spawnWebCapturing(
+  caseDir: string,
+  home: string,
+  company: string | undefined,
+  extra: Record<string, string | undefined> = {},
+) {
+  const child = spawn('dsh', ['--profile', 'web', '--', '--port', '0', '--no-open'], {
+    cwd: caseDir,
+    env: envFor(caseDir, home, company, extra),
+    stdio: ['ignore', 'pipe', 'pipe'],
+  })
+  let buf = ''
+  child.stdout.on('data', (chunk: string | Buffer) => { buf += String(chunk) })
+  child.stderr.on('data', (chunk: string | Buffer) => { buf += String(chunk) })
+  return { child, output: () => buf }
+}
 
 function envFor(
   caseDir: string,
@@ -99,16 +113,9 @@ function boot(
   options: { waitPath?: string | null; settleMs?: number; extra?: Record<string, string | undefined> } = {},
 ): Promise<BootHandle> {
   const { waitPath = null, settleMs = 1200, extra = {} } = options
-  const child = spawn('dsh', ['--profile', 'web', '--', '--port', '0', '--no-open'], {
-    cwd: caseDir,
-    env: envFor(caseDir, home, company, extra),
-    stdio: ['ignore', 'pipe', 'pipe'],
-  })
-  let output = ''
-  child.stdout.on('data', (chunk: string | Buffer) => { output += String(chunk) })
-  child.stderr.on('data', (chunk: string | Buffer) => { output += String(chunk) })
+  const { child, output } = spawnWebCapturing(caseDir, home, company, extra)
   return new Promise((resolveBoot) => {
-    const item: BootHandle = { base: '', token: '', output: () => output }
+    const item: BootHandle = { base: '', token: '', output }
     const timer = setTimeout(() => { child.kill('SIGKILL'); resolveBoot(item) }, 60_000)
     let settled = false
     const finish = (): void => {
@@ -119,7 +126,7 @@ function boot(
       setTimeout(() => { child.kill('SIGKILL'); resolveBoot(item) }, 1000)
     }
     const scan = (): void => {
-      const match = /http:\/\/127\.0\.0\.1:(\d+)\/\?token=(\S+)/.exec(output)
+      const match = /http:\/\/127\.0\.0\.1:(\d+)\/\?token=(\S+)/.exec(output())
       if (match === null) return
       item.base = `http://127.0.0.1:${String(match[1])}`
       item.token = String(match[2])
@@ -284,23 +291,16 @@ async function moveHomeCase(): Promise<void> {
   const id = (JSON.parse(readFileSync(join(ws, '.dsh-company/bundle.json'), 'utf8')) as BundleManifest).id
   renameSync(home, moved)
   // 合并自 external-workspace：搬 home 后同步以 RPC 核对 agentPresets/list 含 ceo 且数据不丢。
-  const child = spawn('dsh', ['--profile', 'web', '--', '--port', '0', '--no-open'], {
-    cwd: caseDir,
-    env: envFor(caseDir, moved, ws),
-    stdio: ['ignore', 'pipe', 'pipe'],
-  })
-  let output = ''
-  child.stdout.on('data', (chunk: string | Buffer) => { output += String(chunk) })
-  child.stderr.on('data', (chunk: string | Buffer) => { output += String(chunk) })
+  const { child, output } = spawnWebCapturing(caseDir, moved, ws)
   try {
     const deadline = Date.now() + 60_000
     let match: RegExpExecArray | null = null
     while (Date.now() < deadline) {
-      match = /http:\/\/127\.0\.0\.1:(\d+)\/\?token=(\S+)/.exec(output)
+      match = /http:\/\/127\.0\.0\.1:(\d+)\/\?token=(\S+)/.exec(output())
       if (match !== null) break
       await new Promise<void>(resolveWait => setTimeout(resolveWait, 100))
     }
-    check('搬 home 后 boot 成功', match !== null, output.slice(-300))
+    check('搬 home 后 boot 成功', match !== null, output().slice(-300))
     if (match !== null) {
       const base = `http://127.0.0.1:${String(match[1])}`
       const cookie = await companyCookie({ fetch: globalThis.fetch, base, token: String(match[2]) })

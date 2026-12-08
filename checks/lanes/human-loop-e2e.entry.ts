@@ -16,15 +16,21 @@
 // 分层（guides/dev-loop §9.1）：认证档——真模型 + 真浏览器 + 起进程，不进 `pnpm test`。
 // 预算：CEO 三轮 + 一次问询应答 ≈ $1–2 / 3–6 分钟。排练场 cwd，真盘零接触。
 // 用法：source tools/dev/env.sh && tsx checks/lanes/human-loop-e2e.entry.ts
-import { spawn, type ChildProcess } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { REHEARSAL_REL } from '../../tools/lib/core/rehearsal.ts'
 import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.ts'
 import { requireDevHome } from '../../tools/lib/core/runtime-home.ts'
-import { companyCookie, companyRpc, startWeb } from '../../tools/lib/probe/probe-web.ts'
+import { companyCookie, companyRpc } from '../../tools/lib/probe/probe-web.ts'
 import { readRecords, type SessionPageResult } from '../../tools/lib/session/session-log.ts'
 import { launchChromium, loadChromium } from '../../tools/drivers/playwright.ts'
+import {
+  createLaneRecorder,
+  dismissOnboardingAndWaitComposer,
+  sleep,
+  startCompanyWeb,
+  stopWebAndBrowser,
+} from './lib/lane-harness.ts'
 
 interface LoopEvent {
   type?: string
@@ -43,12 +49,7 @@ const INPUTS = join(REHEARSAL, 'inputs')
 const JOURNAL_GAP = join(REHEARSAL, '.dsh-company', 'kb', 'ceo', 'journal', 'gift-rule-gap.md')
 const SHOTS = join(ROOT, 'snapshots/probes/human-loop-e2e', new Date().toISOString().slice(0, 10))
 mkdirSync(SHOTS, { recursive: true })
-const sleep = (ms: number): Promise<void> => new Promise(r => setTimeout(r, ms))
-const results: Array<{ readonly label: string; readonly ok: boolean }> = []
-const check = (label: string, ok: boolean, detail = ''): void => {
-  results.push({ label, ok })
-  console.log(`  ${ok ? 'PASS' : 'FAIL'} ${label}${detail === '' ? '' : `（${detail}）`}`)
-}
+const { results, check } = createLaneRecorder()
 
 let home: string
 try {
@@ -65,19 +66,7 @@ const MAGIC = '42719'
 const MAGIC2 = '18340'
 writeFileSync(join(INPUTS, 'b2-material.md'), `# 补料素材（e2e 生成）\n\n关键数字 A：${MAGIC}\n关键数字 B：${MAGIC2}\n`, 'utf8')
 
-// 启动块收成 tools/lib/probe/probe-web.ts（2026-10-10 卡）：spawn/fetch 注入（tools/lib 是 keyless
-// 纯逻辑缝）；rpcId 前缀 `e2e-` 由调用方传入，不推导。
-let webChild: ChildProcess | undefined
-const { base, token } = await startWeb({
-  spawn: (cmd, args, opts) => {
-    const proc = spawn(cmd, args, opts)
-    webChild = proc
-    return proc
-  },
-  root: ROOT,
-  home,
-  profile: 'company',
-})
+const { base, token, child: webChild } = await startCompanyWeb({ root: ROOT, home, profile: 'company' })
 console.log(`web up: ${base}`)
 let browser: BrowserInstance | undefined
 try {
@@ -206,19 +195,7 @@ try {
   const page = await browser.newPage()
   await page.goto(`${base}/?token=${token}`)
   await page.locator('[role="dialog"]').first().waitFor({ state: 'visible', timeout: 8_000 }).catch(() => {})
-  for (const name of ['Internal Testing Notice', 'Preview Notice']) {
-    const notice = page.getByRole('dialog', { name })
-    if (await notice.isVisible().catch(() => false)) {
-      await notice.getByRole('button', { name: /^Continue$|^继续$/ }).click()
-      await notice.waitFor({ state: 'detached', timeout: 10_000 })
-    }
-  }
-  await page.locator('[data-composer-input][contenteditable="true"]').waitFor({ timeout: 20_000 })
-  const welcome = page.locator('[class*="onboardingOverlay"]')
-  if (await welcome.count() > 0 && await welcome.isVisible()) {
-    await welcome.getByRole('button').click()
-    await welcome.waitFor({ state: 'detached', timeout: 15_000 })
-  }
+  await dismissOnboardingAndWaitComposer(page, ['Internal Testing Notice', 'Preview Notice'])
   const searchButton = page.getByRole('button', { name: /Search sessions|搜索会话/ })
   if (await searchButton.getAttribute('aria-expanded') !== 'true') await searchButton.click()
   await page.getByPlaceholder(/Search session names|搜索会话名称/).fill(TITLE)
@@ -270,8 +247,5 @@ try {
     : `\nhuman-loop-e2e: ${String(failed.length)} FAILURE(S)`)
   process.exitCode = failed.length === 0 ? 0 : 1
 } finally {
-  if (browser !== undefined) await browser.close().catch(() => {})
-  webChild?.kill('SIGTERM')
-  await sleep(1_000)
-  webChild?.kill('SIGKILL')
+  await stopWebAndBrowser(browser, webChild)
 }

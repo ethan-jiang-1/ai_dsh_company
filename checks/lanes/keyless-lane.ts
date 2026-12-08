@@ -9,19 +9,15 @@
 //   - 过滤条件选出 0 个资产（如 `--filter zz-none`）= 红（拒绝 0 命中假绿）。
 //
 // 它不是行为门：真模型/真浏览器档不进 `--ci`（成本与凭据边界），只证明「这些资产还活着」。
-import { spawnSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
+import { createArgReader } from '../../tools/drivers/cli-args.ts'
+import { runTsxAsset } from '../../tools/drivers/tsx-runner.ts'
 import { ASSETS, selectWeeklyAssets, suffixOf } from '../../tools/lib/core/asset-lanes.ts'
 
 const here = dirname(fileURLToPath(import.meta.url))
-const argv = process.argv.slice(2)
-const has = (flag: string): boolean => argv.includes(flag)
-const valueOf = (flag: string): string | undefined => {
-  const index = argv.indexOf(flag)
-  return index >= 0 ? argv[index + 1] : undefined
-}
+const { has, valueOf } = createArgReader(process.argv.slice(2))
 
 const ci = has('--ci')
 const withBrowser = has('--browser')
@@ -72,11 +68,8 @@ for (const asset of selected) {
     console.log(`FAIL ${asset.name} — 文件不存在：${file}`)
     continue
   }
-  const t0 = Date.now()
-  const rawArgs = asset.nodeArgs ?? []
-  const nodeArgs = rawArgs.includes('tsx/esm') ? [...rawArgs] : ['--import', 'tsx/esm', ...rawArgs]
-  const result = spawnSync(process.execPath, [...nodeArgs, file], { stdio: 'inherit', timeout: timeoutMs })
-  const elapsed = ((Date.now() - t0) / 1000).toFixed(2)
+  const result = runTsxAsset(file, { nodeArgs: asset.nodeArgs, timeoutMs })
+  const elapsed = result.elapsedSec
   const ok = result.status === 0
   console.log(`smoke:all ${ok ? 'PASS' : 'FAIL'} ${asset.name} (${elapsed}s)`)
   if (!ok) {

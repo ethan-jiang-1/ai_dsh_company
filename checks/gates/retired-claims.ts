@@ -1,7 +1,7 @@
 // 状态：常驻（门禁模块，由 run-gates.ts 装配；跑法 = pnpm verify）
-import { existsSync, readFileSync, readdirSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import type { GateContext } from './lib/worktree-files.ts'
+import { walkFilesByExt, type GateContext } from './lib/worktree-files.ts'
 
 // ── 已证伪断言的禁写门（retired-claims，2026-11-03 第六轮 D4）──────────────────────
 // 为什么：`bare-path` 只认「以顶层目录开头的反引号路径」，`md-links` 只认链接——**散文里的
@@ -27,16 +27,7 @@ const CLAIMS = [
 
 function activeDocs(root: string): string[] {
   const files = ['AGENTS.md', 'README.md', 'tests/README.md', 'checks/README.md', 'packages/company-pack/README.md']
-  const walk = (rel: string): void => {
-    const dir = join(root, rel)
-    if (!existsSync(dir)) return
-    for (const entry of readdirSync(dir, { withFileTypes: true })) {
-      const child = `${rel}/${entry.name}`
-      if (entry.isDirectory()) walk(child)
-      else if (entry.name.endsWith('.md')) files.push(child)
-    }
-  }
-  walk('docs')
+  files.push(...walkFilesByExt(join(root, 'docs'), ['.md'], 'docs'))
   return files.filter(rel => existsSync(join(root, rel)))
 }
 

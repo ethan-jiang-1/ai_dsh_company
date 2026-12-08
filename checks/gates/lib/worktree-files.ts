@@ -6,6 +6,9 @@
 // `--exclude-standard` 仍排除 .gitignore 的产物（lib/、runtime/、node_modules/ 等），
 // 所以不会把构建残留当源码扫；CI/fresh clone 下与 `git ls-files` 等价。
 import { execFileSync } from 'node:child_process'
+import { existsSync, readdirSync, statSync, type Stats } from 'node:fs'
+import { extname, join } from 'node:path'
+import { errorMessage } from '../../../tools/lib/core/window-contract.ts'
 
 export interface GateContext {
   readonly root: string
@@ -32,4 +35,57 @@ export function indexFiles(root: string): string[] {
     encoding: 'utf8',
     maxBuffer: 32 * 1024 * 1024,
   }).split('\0').filter(Boolean)
+}
+
+/**
+ * 递归枚举目录树中匹配指定扩展名列表（小写）的普通文件，返回 POSIX 相对路径数组。
+ */
+export function walkFilesByExt(absDir: string, extensions: readonly string[], prefix = ''): string[] {
+  if (!existsSync(absDir)) return []
+  const wanted = new Set(extensions.map(ext => ext.toLowerCase()))
+  const out: string[] = []
+  for (const entry of readdirSync(absDir, { withFileTypes: true })) {
+    const child = prefix === '' ? entry.name : `${prefix}/${entry.name}`
+    const full = join(absDir, entry.name)
+    if (entry.isDirectory()) out.push(...walkFilesByExt(full, extensions, child))
+    else if (entry.isFile() && wanted.has(extname(entry.name).toLowerCase())) out.push(child)
+  }
+  return out
+}
+
+export type WorktreeTextCandidatesResult =
+  | { readonly ok: true; readonly files: Array<{ readonly rel: string; readonly abs: string }>; readonly skipped: number }
+  | { readonly ok: false; readonly error: string }
+
+/**
+ * 枚举工作树中未超字节上限且非跳过前缀的普通文本候选文件，并统计跳过条目数。
+ */
+export function collectWorktreeTextCandidates(
+  root: string,
+  options: { readonly maxBytes: number; readonly skipPrefixes: readonly string[] },
+): WorktreeTextCandidatesResult {
+  let rawFiles: string[]
+  try {
+    rawFiles = worktreeFiles(root)
+  } catch (error) {
+    return { ok: false, error: errorMessage(error) }
+  }
+  const files: Array<{ readonly rel: string; readonly abs: string }> = []
+  let skipped = 0
+  for (const rel of rawFiles) {
+    if (options.skipPrefixes.some(prefix => rel.startsWith(prefix))) continue
+    const abs = join(root, rel)
+    let stat: Stats
+    try {
+      stat = statSync(abs)
+    } catch {
+      continue
+    }
+    if (!stat.isFile() || stat.size > options.maxBytes) {
+      skipped++
+      continue
+    }
+    files.push({ rel, abs })
+  }
+  return { ok: true, files, skipped }
 }

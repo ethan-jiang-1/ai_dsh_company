@@ -24,7 +24,7 @@ import { pickArchivedJournal } from '../../tools/lib/company/converge-rules.ts'
 import { pickSessionLog } from '../../tools/lib/session/session-log-generation.ts'
 import { sessionStoreKey } from '../../tools/lib/session/session-store-key.ts'
 import { requireDevHome } from '../../tools/lib/core/runtime-home.ts'
-import { unknownText } from '../../tools/lib/core/window-contract.ts'
+import { asRecord, errorMessage, parseJsonRecord, unknownText } from '../../tools/lib/core/window-contract.ts'
 import { COMPANY_ROLE_IDS } from '../../tools/lib/company/company-roles.ts'
 import { COMPANY_BUNDLE_DIRNAME, resolveCompanyRoots } from '../../tools/lib/company/workspace-roots.ts'
 import { zstdText } from '../../tools/drivers/zstd.ts'
@@ -48,25 +48,6 @@ interface MotionInfo {
 interface PresenceResult {
   readonly level: 'archived' | 'confirmed' | 'suspect' | 'missing'
   readonly hit: string | null
-}
-
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
-}
-
-function asRecord(value: unknown): Record<string, unknown> | null {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : null
-}
-
-function parseJsonRecord(raw: string): Record<string, unknown> | null {
-  try {
-    const parsed: unknown = JSON.parse(raw)
-    return asRecord(parsed)
-  } catch {
-    return null
-  }
 }
 
 const CLI = parseAuditCliArgs(process.argv.slice(2), {

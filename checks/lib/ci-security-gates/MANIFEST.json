@@ -9,7 +9,7 @@
       "evidence/tuning-before-after.txt"
     ],
     "omitted_reason": "v2 的历史运行输出 = v2 场证据，随 v2 冻结归档；挂载件只冻结可执行判据面与自测夹具（不含运行记录，故也不含运行记录里的样本字面量，避免制造新的命中源）",
-    "divergence": "**五处已登记差异**（其余件与 v2 原件语义等价）：① `README.md` 含 v3 挂载增补（横幅 + §8，2026-10-15）——文档而非判据件；② `README.md` 又含 2026-10-17 面分类规则更新（旧口径「锚在闸门自身安装目录」已过时，留着就是下一轮的误读源）——仍是文档；③ `g-a2-secret-scan.mjs` 含 2026-10-17 面分类修复——**判据面逻辑差异**；④ `README.md` 含 2026-11-17 当前运行面横幅（security-scan 自 2026-10-24 起扫 packages/company-pack/content）——文档而非判据件；⑤ 2026-12-08（TS Phase 3 Anchor 3A-2）：全组 7 份 `.mjs` 迁为严格可擦除 `.ts`（Node 24 原生直跑，零语义/阈值/判据变化），并同步更新 `.sh` / `README.md` 扩展名引用。逐字登记见下 `divergence_detail`",
+    "divergence": "**六处已登记差异**（其余件与 v2 原件语义等价）：① `README.md` 含 v3 挂载增补（横幅 + §8，2026-10-15）——文档而非判据件；② `README.md` 又含 2026-10-17 面分类规则更新（旧口径「锚在闸门自身安装目录」已过时，留着就是下一轮的误读源）——仍是文档；③ `g-a2-secret-scan.mjs` 含 2026-10-17 面分类修复——**判据面逻辑差异**；④ `README.md` 含 2026-11-17 当前运行面横幅（security-scan 自 2026-10-24 起扫 packages/company-pack/content）——文档而非判据件；⑤ 2026-12-08（TS Phase 3 Anchor 3A-2）：全组 7 份 `.mjs` 迁为严格可擦除 `.ts`（Node 24 原生直跑，零语义/阈值/判据变化），并同步更新 `.sh` / `README.md` 扩展名引用；⑥ 2026-12-08（TS Phase 3 Anchor 3B-2）：三闸共用 `--target` 校验抽入 `lib.ts` `requireTargetDir`，零语义/退出码/判据变化。逐字登记见下 `divergence_detail`",
     "divergence_detail": {
       "README.md": {
         "kind": "文档（四处变更）",
@@ -95,11 +95,11 @@
     "fixtures/violations/b2-dangerous-commands/commands.txt": "01dfc64e69d7357499d9317bdc07c80d386a74da",
     "fixtures/violations/b3-taint-trace/traces/tainted.jsonl": "14e3148fa428bc9904a7bb58245aad07dbe1af96",
     "g-a1-cred-reach.ts": "348c6be17a7d32728ccab386672172a184559d6e",
-    "g-a2-secret-scan.ts": "6482a024edd7330a767d21444369b486a30a2350",
-    "g-b1-artifact.ts": "af293175d17c8167ed842aec02dfea0421e09db6",
+    "g-a2-secret-scan.ts": "b2bea5fa56e8b19f7f4a549e4fca5fedab637143",
+    "g-b1-artifact.ts": "9eaad2c97f8c906a8d6c4577dd62df121b0cccaf",
     "g-b2-preexec.ts": "6fba4f5dc476acffb871aecc6942b4def013197b",
-    "g-b3-trace.ts": "6865cd943f8b02a909b103a4a090db47a0a52b78",
-    "lib.ts": "b94906c9fe578853b8169c3c0aaec4738bcf11f0",
+    "g-b3-trace.ts": "8aa4c0f0b3c6f8d98ead21d47f6cd0524a79413c",
+    "lib.ts": "f8bb4a53a72e6fa44a1c2682f1fdccf0a19a0457",
     "negative-tests.sh": "d441a42265aaf69a0ff6b427f7fda71a26ae0be0",
     "run-gates.ts": "f53f5bc06f11de0a65b79fb83a8cec66dca880d6",
     "run-gates.sh": "c5c2ce852460ed1eaafd0f345da5055c5c3f1e42"

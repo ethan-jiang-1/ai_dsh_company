@@ -2,9 +2,9 @@
 // 何时跑：归档一篇 Notes（implemented → archived）之后，`pnpm notes:seal --write`；平时由 verify 的门禁守。
 // 干什么：校验 `notes/archived/` 的 sha256 封条并 append-only 追加新件（对齐 vendor verify-archived-agent-notes.ts）。
 // 边界：只写 `notes/archived/manifest.json`；不改任何 Note 正文；拒绝改写已封存条目。
-import { spawnSync } from 'node:child_process'
-import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { readGitArchiveBaseline } from '../drivers/note-archive-git.ts'
 import { collectArchiveArtifacts } from '../lib/core/note-archive-store.ts'
 import {
   ARCHIVE_MANIFEST_REL,
@@ -14,25 +14,6 @@ import {
   sha256Text,
   type ArchiveManifest,
 } from '../lib/core/note-archive.ts'
-
-/** HEAD 里的清单（本面自己 spawn git：operate 不得反向依赖 judge，tools/lib 保持纯逻辑）。 */
-function readBaselineManifest(root: string): ArchiveManifest | null {
-  const top = spawnSync('git', ['rev-parse', '--show-toplevel'], { cwd: root, encoding: 'utf8' })
-  if (top.error !== undefined || top.status !== 0) return null
-  try {
-    if (realpathSync(top.stdout.trim()) !== realpathSync(root)) return null
-  } catch {
-    return null
-  }
-  const listed = spawnSync('git', ['ls-tree', '--name-only', 'HEAD', '--', ARCHIVE_MANIFEST_REL], { cwd: root, encoding: 'utf8' })
-  if (listed.error !== undefined) throw listed.error
-  if (listed.status !== 0) throw new Error(`git ls-tree 读不出 HEAD（${listed.stderr.trim().slice(0, 120)}）`)
-  if (listed.stdout.trim() === '') return { version: 1, files: {} }
-  const show = spawnSync('git', ['show', `HEAD:${ARCHIVE_MANIFEST_REL}`], { cwd: root, encoding: 'utf8' })
-  if (show.error !== undefined) throw show.error
-  if (show.status !== 0) throw new Error('HEAD 里有清单但读不出内容——append-only 无法确认，拒绝写入')
-  return parseArchiveManifest(show.stdout)
-}
 
 const root = process.cwd()
 const args = process.argv.slice(2)
@@ -83,7 +64,7 @@ if (problems.length > 0) {
   process.exit(1)
 }
 
-const baseline = readBaselineManifest(root)
+const baseline = readGitArchiveBaseline(root, '拒绝写入')
 if (baseline !== null) {
   for (const [rel, sealed] of Object.entries(baseline.files)) {
     if (manifest.files[rel] === undefined) problems.push(`archived/${rel} 的封条在 HEAD 里存在、现在不见了`)

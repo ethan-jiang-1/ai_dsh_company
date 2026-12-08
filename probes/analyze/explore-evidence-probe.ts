@@ -26,6 +26,7 @@ import {
   type DriveCompanyResult,
   type ProvisionedCompany,
 } from '../lib/session-drive.ts'
+import { writeReportOutputs } from '../../tools/drivers/report-outputs.ts'
 import { zstdText } from '../../tools/drivers/zstd.ts'
 import { pickSessionLog } from '../../tools/lib/session/session-log-generation.ts'
 import {
@@ -288,45 +289,45 @@ const payload = {
   matrix: renderSessionTreeMarkdown(tree),
 }
 const jsonOut = valueOf('json-out')
-if (jsonOut !== undefined) {
-  mkdirSync(dirname(resolve(jsonOut)), { recursive: true })
-  writeFileSync(resolve(jsonOut), `${JSON.stringify(payload, null, 2)}\n`, 'utf8')
-}
 const mdOut = valueOf('md-out')
-if (mdOut !== undefined) {
-  const lines = [
-    `# 会话证据包 · ${rootId}`,
-    '',
-    `- home：\`${home}\``,
-    `- 生成：${payload.generatedAt}`,
-    `- 子代：${String(children.length)} 个（depth ≤ ${String(depthLimit)}）`,
-    '',
-    payload.matrix,
-    '',
-    '## 工具调用',
-    '',
-  ]
-  const all = [root, ...children]
-  for (const item of all) {
-    const evidence = item.evidence
-    if (evidence.calls.length === 0) continue
-    lines.push(`### \`${shortSessionId(evidence.id)}\`（${evidence.header.preset}）`)
-    for (const call of evidence.calls) {
-      lines.push(
-        `- turn ${String(call.turn)} \`${call.name}\`${call.isError ? ' **error**' : ''}`
-        + call.resultText === '' ? '' : `：${call.resultText.replace(/\s+/g, ' ').slice(0, 160)}`,
-      )
+writeReportOutputs({
+  jsonOut,
+  mdOut,
+  payload,
+  renderMarkdown: () => {
+    const lines = [
+      `# 会话证据包 · ${rootId}`,
+      '',
+      `- home：\`${home}\``,
+      `- 生成：${payload.generatedAt}`,
+      `- 子代：${String(children.length)} 个（depth ≤ ${String(depthLimit)}）`,
+      '',
+      payload.matrix,
+      '',
+      '## 工具调用',
+      '',
+    ]
+    const all = [root, ...children]
+    for (const item of all) {
+      const evidence = item.evidence
+      if (evidence.calls.length === 0) continue
+      lines.push(`### \`${shortSessionId(evidence.id)}\`（${evidence.header.preset}）`)
+      for (const call of evidence.calls) {
+        lines.push(
+          `- turn ${String(call.turn)} \`${call.name}\`${call.isError ? ' **error**' : ''}`
+          + call.resultText === '' ? '' : `：${call.resultText.replace(/\s+/g, ' ').slice(0, 160)}`,
+        )
+      }
+      lines.push('')
     }
+    lines.push('## 显式写盘', '')
+    const writes = all.flatMap(item => item.evidence.writes)
+    if (writes.length === 0) lines.push('（无 write/edit 调用）')
+    for (const write of writes) lines.push(`- \`${write.tool}\` \`${write.path}\`${write.isError ? ' **error**' : ''}`)
     lines.push('')
-  }
-  lines.push('## 显式写盘', '')
-  const writes = all.flatMap(item => item.evidence.writes)
-  if (writes.length === 0) lines.push('（无 write/edit 调用）')
-  for (const write of writes) lines.push(`- \`${write.tool}\` \`${write.path}\`${write.isError ? ' **error**' : ''}`)
-  lines.push('')
-  mkdirSync(dirname(resolve(mdOut)), { recursive: true })
-  writeFileSync(resolve(mdOut), `${lines.join('\n')}\n`, 'utf8')
-}
+    return lines.join('\n')
+  },
+})
 
 console.log(payload.matrix)
 console.log(

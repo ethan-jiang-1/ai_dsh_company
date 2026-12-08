@@ -5,6 +5,7 @@
 // 何时跑：人工试用公司角色点踩或留 /feedback 后需沉淀脱敏回归题时。
 import { existsSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
+import { exitOnHelp, readFlagValue } from '../drivers/cli-args.ts'
 import { zstdText } from '../drivers/zstd.ts'
 import { repositoryRoot as ROOT } from '../lib/core/repository-layout.ts'
 import { requireDevHome } from '../lib/core/runtime-home.ts'
@@ -15,20 +16,9 @@ const USAGE = '用法：\n'
   + '  pnpm exec tsx tools/repo/feedback-trace-export.ts [--home <dir>] [--session <slug/id|id>] '
   + '[--out <dir>] [--include-positive] [--write] [--json]'
 
-if (args.includes('--help') || args.includes('-h')) {
-  console.log(USAGE)
-  process.exit(0)
-}
+exitOnHelp(args, USAGE)
 
-function readArg(flag: string): string | undefined {
-  const idx = args.indexOf(flag)
-  if (idx === -1) return undefined
-  const val = args[idx + 1]
-  if (typeof val !== 'string' || val === '' || val.startsWith('--')) {
-    throw new RangeError(`${flag} 需要非空参数值`)
-  }
-  return val
-}
+const readArg = (flag: string): string | undefined => readFlagValue(args, flag, `${flag} 需要非空参数值`)
 
 const explicitHome = readArg('--home')
 const envHome = process.env.DSH_HOME

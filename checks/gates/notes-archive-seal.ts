@@ -1,8 +1,8 @@
 // 状态：常驻（门禁模块，由 run-gates.ts 装配；跑法 = pnpm verify）
 // 何时跑：每次 verify；移动/删除/封存归档 Note 后。
-import { readFileSync, existsSync, realpathSync } from 'node:fs'
-import { spawnSync } from 'node:child_process'
+import { readFileSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
+import { readGitArchiveBaseline } from '../../tools/drivers/note-archive-git.ts'
 import { collectArchiveArtifacts } from '../../tools/lib/core/note-archive-store.ts'
 import {
   ARCHIVE_MANIFEST_REL,
@@ -30,22 +30,7 @@ export interface ArchiveBaselineShape {
 }
 
 export function readBaselineManifest(root: string): { version: number; files: Record<string, string> } | null {
-  const top = spawnSync('git', ['rev-parse', '--show-toplevel'], { cwd: root, encoding: 'utf8' })
-  if (top.error !== undefined || top.status !== 0) return null
-  try {
-    if (realpathSync(top.stdout.trim()) !== realpathSync(root)) return null
-  } catch {
-    return null
-  }
-  const listed = spawnSync('git', ['ls-tree', '--name-only', 'HEAD', '--', ARCHIVE_MANIFEST_REL], { cwd: root, encoding: 'utf8' })
-  if (listed.error !== undefined) throw listed.error
-  if (listed.status !== 0) throw new Error(`git ls-tree 读不出 HEAD（${listed.stderr.trim().slice(0, 120)}）`)
-  // 清单在 HEAD 里不存在 = 首次封存（只有这一种「空基线」合法）。
-  if (listed.stdout.trim() === '') return { version: 1, files: {} }
-  const show = spawnSync('git', ['show', `HEAD:${ARCHIVE_MANIFEST_REL}`], { cwd: root, encoding: 'utf8' })
-  if (show.error !== undefined) throw show.error
-  if (show.status !== 0) throw new Error('HEAD 里有清单但读不出内容——append-only 无法确认，拒绝放行')
-  return parseArchiveManifest(show.stdout)
+  return readGitArchiveBaseline(root, '拒绝放行')
 }
 
 export function archiveSealProblems(

@@ -15,6 +15,7 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { errorMessage } from '../../tools/lib/core/window-contract.ts'
+import { yamlScalar } from '../../tools/lib/core/kb-seeds.ts'
 import type { GateContext } from './lib/worktree-files.ts'
 
 const CONTENT = 'packages/company-pack/content'
@@ -31,19 +32,6 @@ interface SeedEntry {
 
 interface SeedFile {
   seeds?: unknown
-}
-
-/** 取 YAML 标量：去成对引号、去行尾 ` #` 注释。 */
-function yamlScalar(raw: string): string {
-  const value = raw.trim()
-  if (value === '') return ''
-  const quote = value[0]
-  if (quote === '"' || quote === "'") {
-    const end = value.indexOf(quote, 1)
-    if (end !== -1) return value.slice(1, end)
-  }
-  const comment = value.indexOf(' #')
-  return (comment === -1 ? value : value.slice(0, comment)).trim()
 }
 
 /** 读 company.md 的默认 productType（缺失/占位 = 空串；引号与行尾注释按 YAML 标量处理）。 */

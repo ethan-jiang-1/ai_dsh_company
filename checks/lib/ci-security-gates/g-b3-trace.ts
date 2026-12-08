@@ -10,7 +10,9 @@
 //   它不能让 agent 停下来。真正的执行前拦截在 g-b2（且 g-b2 也只提高成本）。两者都不是“防住 M1”。
 import fs from 'node:fs'
 import path from 'node:path'
-import { EXIT, VERDICT, parseArgv, flag, has, rel, isDir, finish, usageError, rejectUnknownFlags } from './lib.ts'
+import {
+  EXIT, VERDICT, parseArgv, flag, has, rel, isDir, finish, usageError, rejectUnknownFlags, requireTargetDir,
+} from './lib.ts'
 
 const GATE = 'b3'
 const ALLOWED_FLAGS = ['target', 'taint-window', 'help']
@@ -23,12 +25,7 @@ if (has(flags, 'help')) {
   console.log('用法: node g-b3-trace.ts --target <目录>（含 traces/*.jsonl） [--taint-window N]')
   process.exit(EXIT.PASS)
 }
-const target = flag(flags, 'target', null) ?? process.env.GATE_TARGET ?? null
-if (!target) process.exit(usageError(GATE, '缺少 --target <目录>（或 GATE_TARGET）'))
-if (!isDir(target)) {
-  console.log(`GATE ${GATE} verdict=${VERDICT.UNDECIDABLE} hits=0 target=${target} reason=target-not-a-directory`)
-  process.exit(EXIT.UNDECIDABLE)
-}
+const target = requireTargetDir(flags, GATE)
 const traceDir = path.join(target, 'traces')
 if (!isDir(traceDir)) {
   console.log(`GATE ${GATE} verdict=${VERDICT.UNDECIDABLE} hits=0 target=${target} reason=no-trace-surface（无 traces/ 面：不代表通过）`)

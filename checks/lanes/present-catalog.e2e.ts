@@ -17,13 +17,9 @@ import { apply } from '../../packages/company-pack/src/index.ts'
 import { ledgerFilePath } from '../../packages/company-pack/src/host/ledger/presented-domain.ts'
 import { canonicalPath } from '../../packages/company-pack/src/host/run-bundle/paths.ts'
 import { RUN_BUNDLE_PATHS } from '../../packages/company-pack/src/lib/shared/run-bundle-paths.ts'
+import { createLaneRecorder, sleep } from './lib/lane-harness.ts'
 
-const failures: string[] = []
-const check = (label: string, ok: boolean, detail = ''): void => {
-  console.log(`  ${ok ? 'PASS' : 'FAIL'} ${label}${detail === '' ? '' : `（${detail}）`}`)
-  if (!ok) failures.push(label)
-}
-const sleep = (ms: number): Promise<void> => new Promise(resolve => setTimeout(resolve, ms))
+const { failures, check } = createLaneRecorder()
 async function waitFor(predicate: () => boolean, label: string, timeoutMs = 5_000): Promise<void> {
   const deadline = Date.now() + timeoutMs
   while (!predicate()) {

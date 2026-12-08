@@ -42,6 +42,7 @@ import {
   type BashWriteSuspect,
   type VersionCrossCheckRow,
 } from '../lib/authorship.ts'
+import { errorMessage, asRecord, parseJsonRecord } from '../../tools/lib/core/window-contract.ts'
 import { normalizeOnlySlug, parseAuditCliArgs, resolveRunRoots, RUN_BUNDLE_DIRNAME } from '../lib/deliverables-audit.ts'
 
 interface SessionSource {
@@ -57,25 +58,6 @@ interface WriterEntry {
 }
 
 type AuthorshipLevel = AuthorshipClassification['level']
-
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
-}
-
-function asRecord(value: unknown): Record<string, unknown> | null {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : null
-}
-
-function parseJsonRecord(raw: string): Record<string, unknown> | null {
-  try {
-    const parsed: unknown = JSON.parse(raw)
-    return asRecord(parsed)
-  } catch {
-    return null
-  }
-}
 
 const CLI = parseAuditCliArgs(process.argv.slice(2), {
   valueFlags: ['--workspace', '--sessions', '--only'],

@@ -681,22 +681,7 @@ function checkCallBoundaryUse(
     const forwarded = valueBindings.length > 0 && spec.viaValueWrapper
       ? scanSymbolProps(checker, scope, valueBindings, spec, accessedProps)
       : false
-    if (forwarded) return
-    const readsData = spec.dataProps.some(p => accessedProps.has(p))
-    const readsBoundary = (spec.requireAllBoundaryProps === true
-      ? spec.boundaryProps.every(p => accessedProps.has(p))
-      : spec.boundaryProps.some(p => accessedProps.has(p)))
-      && (spec.requiredBoundaryProps ?? []).every(p => accessedProps.has(p))
-    if (readsData && !readsBoundary) {
-      const { line, col } = lineOf(sf, callExpr)
-      violations.push({
-        rule: 'R1:must-use-boundary',
-        file: relFile,
-        line,
-        col,
-        message: `${spec.name} destructures data without ${spec.boundaryProps.join('/')}`,
-      })
-    }
+    if (!forwarded) reportMissingBoundaryProps(spec, accessedProps, sf, relFile, callExpr, ' destructures data without ', violations)
     return
   }
 
@@ -707,47 +692,39 @@ function checkCallBoundaryUse(
     // 盲审 finding 3：`const [{ rows }] = await Promise.all([...])` 也要按对象解构判。
     if (ts.isObjectBindingPattern(element.name)) {
       collectObjectBindingProps(element.name, accessedProps)
-      const readsDataNested = spec.dataProps.some(p => accessedProps.has(p))
-      const readsBoundaryNested = (spec.requireAllBoundaryProps === true
-        ? spec.boundaryProps.every(p => accessedProps.has(p))
-        : spec.boundaryProps.some(p => accessedProps.has(p)))
-        && (spec.requiredBoundaryProps ?? []).every(p => accessedProps.has(p))
-      if (readsDataNested && !readsBoundaryNested) {
-        const { line, col } = lineOf(sf, callExpr)
-        violations.push({
-          rule: 'R1:must-use-boundary',
-          file: relFile,
-          line,
-          col,
-          message: `${spec.name} destructures data from Promise.all without ${spec.boundaryProps.join('/')}`,
-        })
-      }
+      reportMissingBoundaryProps(spec, accessedProps, sf, relFile, callExpr, ' destructures data from Promise.all without ', violations)
       return
     }
     if (!ts.isIdentifier(element.name)) return
     const forwardedArray = scanSymbolProps(checker, scope, [element.name], spec, accessedProps)
-    if (forwardedArray) return
-    const readsDataArray = spec.dataProps.some(p => accessedProps.has(p))
-    const readsBoundaryArray = (spec.requireAllBoundaryProps === true
-      ? spec.boundaryProps.every(p => accessedProps.has(p))
-      : spec.boundaryProps.some(p => accessedProps.has(p)))
-      && (spec.requiredBoundaryProps ?? []).every(p => accessedProps.has(p))
-    if (readsDataArray && !readsBoundaryArray) {
-      const { line, col } = lineOf(sf, callExpr)
-      violations.push({
-        rule: 'R1:must-use-boundary',
-        file: relFile,
-        line,
-        col,
-        message: `${spec.name} destructures data from Promise.all without ${spec.boundaryProps.join('/')}`,
-      })
-    }
+    if (!forwardedArray) reportMissingBoundaryProps(spec, accessedProps, sf, relFile, callExpr, ' destructures data from Promise.all without ', violations)
     return
   }
 
   if (!ts.isIdentifier(varDeclName)) return
   const forwarded = scanSymbolProps(checker, scope, [varDeclName], spec, accessedProps)
-  if (forwarded) return
+  if (!forwarded) {
+    reportMissingBoundaryProps(
+      spec,
+      accessedProps,
+      sf,
+      relFile,
+      callExpr,
+      ` reads data (${spec.dataProps.filter(p => accessedProps.has(p)).join(', ')}) without reading `,
+      violations,
+    )
+  }
+}
+
+function reportMissingBoundaryProps(
+  spec: BoundarySpec,
+  accessedProps: ReadonlySet<string>,
+  sf: ts.SourceFile,
+  relFile: string,
+  callExpr: ts.CallExpression,
+  detailConnector: string,
+  violations: StaticAuditViolation[],
+): void {
   const readsData = spec.dataProps.some(p => accessedProps.has(p))
   const readsBoundary = (spec.requireAllBoundaryProps === true
     ? spec.boundaryProps.every(p => accessedProps.has(p))
@@ -760,7 +737,7 @@ function checkCallBoundaryUse(
       file: relFile,
       line,
       col,
-      message: `${spec.name} reads data (${spec.dataProps.filter(p => accessedProps.has(p)).join(', ')}) without reading ${spec.boundaryProps.join('/')}`,
+      message: `${spec.name}${detailConnector}${spec.boundaryProps.join('/')}`,
     })
   }
 }
@@ -2258,6 +2235,26 @@ function parseJsDocInfo(raw: string): { doc: string; params: Map<string, string>
   return { doc: docLines.join(' ').trim(), params, returns }
 }
 
+function requireJsDocDescription(
+  rel: string,
+  sf: ts.SourceFile,
+  raw: string,
+  label: string,
+  node: ts.Node,
+  violations: StaticAuditViolation[],
+): ReturnType<typeof parseJsDocInfo> | null {
+  const { line, col } = lineOf(sf, node)
+  if (!raw) {
+    violations.push({ rule: 'R6b:export-jsdoc', file: rel, line, col, message: `${label} has no JSDoc.` })
+    return null
+  }
+  const info = parseJsDocInfo(raw)
+  if (!info.doc) {
+    violations.push({ rule: 'R6b:export-jsdoc', file: rel, line, col, message: `${label} has no description prose above block tags.` })
+  }
+  return info
+}
+
 function checkJsDocParamsAndReturns(
   rel: string,
   sf: ts.SourceFile,
@@ -2269,15 +2266,9 @@ function checkJsDocParamsAndReturns(
   node: ts.Node,
   violations: StaticAuditViolation[],
 ): void {
+  const info = requireJsDocDescription(rel, sf, raw, label, node, violations)
+  if (info === null) return
   const { line, col } = lineOf(sf, node)
-  if (!raw) {
-    violations.push({ rule: 'R6b:export-jsdoc', file: rel, line, col, message: `${label} has no JSDoc.` })
-    return
-  }
-  const info = parseJsDocInfo(raw)
-  if (!info.doc) {
-    violations.push({ rule: 'R6b:export-jsdoc', file: rel, line, col, message: `${label} has no description prose above block tags.` })
-  }
   for (const p of parameters) {
     if (!ts.isIdentifier(p.name)) {
       violations.push({
@@ -2320,12 +2311,7 @@ function checkJsDocDescribed(
   node: ts.Node,
   violations: StaticAuditViolation[],
 ): void {
-  const { line, col } = lineOf(sf, node)
-  if (!raw) {
-    violations.push({ rule: 'R6b:export-jsdoc', file: rel, line, col, message: `${label} has no JSDoc.` })
-  } else if (!parseJsDocInfo(raw).doc) {
-    violations.push({ rule: 'R6b:export-jsdoc', file: rel, line, col, message: `${label} has no description prose above block tags.` })
-  }
+  requireJsDocDescription(rel, sf, raw, label, node, violations)
 }
 
 function exportedSourceEntriesFromManifest(manifestPath: string): string[] {

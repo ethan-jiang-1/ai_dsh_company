@@ -36,6 +36,7 @@ import {
   withPageStyle,
 } from '../../tools/drivers/explore-session.ts'
 import { launchChromium, loadChromium } from '../../tools/drivers/playwright.ts'
+import type { PlaywrightBrowser, PlaywrightPage } from '../../tools/lib/probe/playwright-types.d.ts'
 import {
   buildCeoDemoSessionSpec,
   buildSeededEscapeWorldSpecs,
@@ -513,6 +514,32 @@ async function waitUntil(predicate: () => Promise<boolean> | boolean, timeoutMs:
   return await predicate()
 }
 
+async function waitForErrorRing(currentPage: PlaywrightPage, marker: string): Promise<boolean> {
+  return waitUntil(async () => {
+    const ring = await currentPage.evaluate(() => {
+      const hostWin = globalThis as typeof globalThis & {
+        __DSH_COMPANY_ERRORS__?: { list?: () => Array<{ message?: unknown }> }
+      }
+      return hostWin.__DSH_COMPANY_ERRORS__?.list?.() ?? []
+    })
+    return ring.some((entry: { message?: unknown }) => String(entry.message).includes(marker))
+  }, 3_000, 100)
+}
+
+async function cleanupProbeBrowser(
+  browser: PlaywrightBrowser,
+  page: PlaywrightPage | undefined,
+  failures: readonly string[],
+  diagName: string,
+): Promise<void> {
+  if (failures.length > 0 && page !== undefined) {
+    const errDir = diagnosisDir(ROOT, diagName)
+    await page.screenshot({ path: join(errDir, 'page.png'), fullPage: false }).catch(() => {})
+    writeFileSync(join(errDir, 'body.txt'), await page.locator('body').innerText().catch(() => ''), 'utf8')
+  }
+  await browser.close().catch(() => {})
+}
+
 /**
  * 合并自 client-error-chain.entry.ts：在已启动的隔离 web 实例上实测
  * console.error → window.__DSH_COMPANY_ERRORS__ → /company-diagnostics client-error → company-client-errors.log。
@@ -542,15 +569,7 @@ async function runClientErrorChainSubcheck(targetUrl: string, dshHome: string): 
     const logPath = join(dshHome, 'logs/company-client-errors.log')
     const earlyMarker = `client-error-early-${String(Date.now())}`
     await currentPage.evaluate((m: string) => { console.error(m) }, earlyMarker)
-    const earlyRingOk = await waitUntil(async () => {
-      const ring = await currentPage.evaluate(() => {
-        const hostWin = globalThis as typeof globalThis & {
-          __DSH_COMPANY_ERRORS__?: { list?: () => Array<{ message?: unknown }> }
-        }
-        return hostWin.__DSH_COMPANY_ERRORS__?.list?.() ?? []
-      })
-      return ring.some((entry: { message?: unknown }) => String(entry.message).includes(earlyMarker))
-    }, 3_000, 100)
+    const earlyRingOk = await waitForErrorRing(currentPage, earlyMarker)
     if (!earlyRingOk) failures.push(`加载即报错未入 __DSH_COMPANY_ERRORS__ (${earlyMarker})`)
 
     if (!(await currentPage.title()).includes('】')) {
@@ -573,15 +592,7 @@ async function runClientErrorChainSubcheck(targetUrl: string, dshHome: string): 
 
     const marker = `client-error-chain-${String(Date.now())}`
     await currentPage.evaluate((m: string) => { console.error(m) }, marker)
-    const ringOk = await waitUntil(async () => {
-      const ring = await currentPage.evaluate(() => {
-        const hostWin = globalThis as typeof globalThis & {
-          __DSH_COMPANY_ERRORS__?: { list?: () => Array<{ message?: unknown }> }
-        }
-        return hostWin.__DSH_COMPANY_ERRORS__?.list?.() ?? []
-      })
-      return ring.some((entry: { message?: unknown }) => String(entry.message).includes(marker))
-    }, 3_000, 100)
+    const ringOk = await waitForErrorRing(currentPage, marker)
     if (!ringOk) failures.push(`会话内报错未入 __DSH_COMPANY_ERRORS__ (${marker})`)
 
     if (devDiagnosticsEnabled) {
@@ -602,12 +613,7 @@ async function runClientErrorChainSubcheck(targetUrl: string, dshHome: string): 
   } catch (error: unknown) {
     failures.push(`client-error-chain 异常: ${errorMessage(error).slice(0, 240)}`)
   } finally {
-    if (failures.length > 0 && page !== undefined) {
-      const errDir = diagnosisDir(ROOT, 'ui-scene-error-chain')
-      await page.screenshot({ path: join(errDir, 'page.png'), fullPage: false }).catch(() => {})
-      writeFileSync(join(errDir, 'body.txt'), await page.locator('body').innerText().catch(() => ''), 'utf8')
-    }
-    await browser.close().catch(() => {})
+    await cleanupProbeBrowser(browser, page, failures, 'ui-scene-error-chain')
   }
   return failures
 }
@@ -1119,12 +1125,7 @@ async function runSeededPlaywrightSubcheck(
   } finally {
     rpcBudget?.detach()
     detachTripwires?.()
-    if (failures.length > 0 && page !== undefined) {
-      const errDir = diagnosisDir(ROOT, 'ui-scene-seeded')
-      await page.screenshot({ path: join(errDir, 'page.png'), fullPage: false }).catch(() => {})
-      writeFileSync(join(errDir, 'body.txt'), await page.locator('body').innerText().catch(() => ''), 'utf8')
-    }
-    await browser.close().catch(() => {})
+    await cleanupProbeBrowser(browser, page, failures, 'ui-scene-seeded')
   }
   return failures
 }

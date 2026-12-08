@@ -1,10 +1,10 @@
 // 状态：常驻（门禁模块，由 run-gates.ts 装配；跑法 = pnpm verify）
 // 何时跑：改 pack 的 `content/**` 或 `presets/**/skills/**` Markdown 后；发布/导出前。
-import { existsSync, readFileSync, readdirSync } from 'node:fs'
-import { dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { existsSync, readFileSync } from 'node:fs'
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { errorMessage } from '../../tools/lib/core/window-contract.ts'
 import { checkSourceShape } from '../../tools/lib/release/shipped-shape.ts'
-import type { GateContext } from './lib/worktree-files.ts'
+import { walkFilesByExt, type GateContext } from './lib/worktree-files.ts'
 
 // ── 安装形状的出厂内容（shipped-links，2026-10-25，RFC installed-shape-self-sufficient）──
 // 为什么：workspace/ + skills 的 Markdown 会随包落到别人的 home；`../docs`、`checks/`、`tools/`、
@@ -31,30 +31,6 @@ interface ShippedFile {
   rel: string
   file: string
   kind: ShippedKind
-}
-
-const mdFiles = (root: string, rel = ''): string[] => {
-  const dir = join(root, rel)
-  if (!existsSync(dir)) return []
-  const out: string[] = []
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    const child = rel === '' ? entry.name : `${rel}/${entry.name}`
-    if (entry.isDirectory()) out.push(...mdFiles(root, child))
-    else if (entry.isFile() && extname(entry.name).toLowerCase() === '.md') out.push(child)
-  }
-  return out
-}
-
-const yamlFiles = (root: string, rel = ''): string[] => {
-  const dir = join(root, rel)
-  if (!existsSync(dir)) return []
-  const out: string[] = []
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    const child = rel === '' ? entry.name : `${rel}/${entry.name}`
-    if (entry.isDirectory()) out.push(...yamlFiles(root, child))
-    else if (entry.isFile() && ['.yml', '.yaml'].includes(extname(entry.name).toLowerCase())) out.push(child)
-  }
-  return out
 }
 
 const isFence = (line: string): boolean => /^\s*(```|~~~)/.test(line)
@@ -100,12 +76,12 @@ export function run({ root, ok, fail }: GateContext): void {
   // 才允许不判（拷贝后的 wiki 根未知）。2026-11-12 之前整目录排除，模板内坏链接两处门禁都
   // 抓不到（BUG-088），这里改成换基准而不是关扫描。
   const files: ShippedFile[] = [
-    ...mdFiles(contentRoot).map((rel): ShippedFile => ({
+    ...walkFilesByExt(contentRoot, ['.md']).map((rel): ShippedFile => ({
       rel: `${CONTENT}/${rel}`,
       file: join(contentRoot, rel),
       kind: rel.startsWith('wiki-template/') ? 'template' : 'content',
     })),
-    ...mdFiles(presetsRoot)
+    ...walkFilesByExt(presetsRoot, ['.md'])
       .filter(rel => rel.split('/').includes('skills'))
       .map((rel): ShippedFile => ({ rel: `${PRESETS}/${rel}`, file: join(presetsRoot, rel), kind: 'skill' })),
   ]
@@ -178,7 +154,7 @@ export function run({ root, ok, fail }: GateContext): void {
     })
   }
   // persona 文本也进会话（agent.cordis.yml 的非注释行）；注释里的设计依据不算注入面。
-  const personas = yamlFiles(presetsRoot).filter(rel => rel.endsWith('agent.cordis.yml'))
+  const personas = walkFilesByExt(presetsRoot, ['.yml', '.yaml']).filter(rel => rel.endsWith('agent.cordis.yml'))
   for (const rel of personas) {
     const file = join(presetsRoot, rel)
     readFileSync(file, 'utf8').split('\n').forEach((line, index) => {

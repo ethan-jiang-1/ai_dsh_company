@@ -8,33 +8,24 @@
 //   `const TOKEN = '<value>'` + `git add` → 红：
 //   `FAIL tracked-secrets: 1 件 tracked 文本含硬编码凭据赋值：notes/zz-secret-test.md:1 key=TOKEN len=32`；
 //   `git rm --cached` + `rm` → 绿。
-import { readFileSync, statSync, type Stats } from 'node:fs'
-import { join } from 'node:path'
-import { errorMessage } from '../../tools/lib/core/window-contract.ts'
+import { readFileSync } from 'node:fs'
 import { findSecretAssignments } from '../lib/tracked-secrets.ts'
-import { worktreeFiles, type GateContext } from './lib/worktree-files.ts'
+import { collectWorktreeTextCandidates, type GateContext } from './lib/worktree-files.ts'
 
 const MAX_BYTES = 2 * 1024 * 1024
 const SKIP_PREFIXES = ['vendor/', 'checks/lib/ci-security-gates/fixtures/', 'checks/lib/ci-security-gates/evidence/']
 
 export function run({ root, ok, fail }: GateContext): void {
-  let files: string[]
-  try {
-    files = worktreeFiles(root)
-  } catch (error) {
-    fail('tracked-secrets', `git ls-files 失败，无法判定 working-tree：${errorMessage(error)}`)
+  const candidates = collectWorktreeTextCandidates(root, { maxBytes: MAX_BYTES, skipPrefixes: SKIP_PREFIXES })
+  if (!candidates.ok) {
+    fail('tracked-secrets', `git ls-files 失败，无法判定 working-tree：${candidates.error}`)
     return
   }
 
   const hits: string[] = []
   let scanned = 0
-  let skipped = 0
-  for (const rel of files) {
-    if (SKIP_PREFIXES.some(prefix => rel.startsWith(prefix))) continue
-    const abs = join(root, rel)
-    let stat: Stats
-    try { stat = statSync(abs) } catch { continue }
-    if (!stat.isFile() || stat.size > MAX_BYTES) { skipped++; continue }
+  let skipped = candidates.skipped
+  for (const { rel, abs } of candidates.files) {
     const buffer = readFileSync(abs)
     if (buffer.includes(0)) { skipped++; continue }
     scanned++
