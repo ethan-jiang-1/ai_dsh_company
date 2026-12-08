@@ -25,7 +25,7 @@
  * 5. Every CDP evaluate races a timeout: a dropped socket must fail the call,
  *    not hang the probe forever.
  */
-import { spawn } from 'node:child_process'
+import { spawn, type ChildProcess } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -245,43 +245,67 @@ export async function launchCdpBrowser({
 }: CdpLaunchOptions): Promise<CdpBrowserHandle> {
   const bin = chromeBin ?? findChromeBinary()
   if (bin === undefined) throw new Error('no Chrome/Edge binary found (set DSH_PROBE_CHROME)')
-  const profileDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cdp-driver-'))
-  const chrome = spawn(bin, [
-    '--headless=new',
-    '--no-sandbox',
-    '--disable-gpu',
-    '--disable-software-rasterizer',
-    '--disable-dev-shm-usage',
-    '--disable-crash-reporter',
-    `--crash-dumps-dir=${profileDir}`,
-    `--user-data-dir=${profileDir}`,
-    '--no-first-run',
-    // macOS 钥匙串：Chrome 默认用系统 keychain 存 "Chrome Safe Storage"。本驱动从 DSH 的
-    // 沙箱化 bash 里拉起 Chrome（seatbelt 挡掉 securityd；同类证据：本 shell 里 `log show`
-    // 直接报 "Cannot run while sandboxed"），Chrome 找不到可用钥匙串就弹系统框
-    // 「A keychain cannot be found to store "Chrome"」并索要密码（Reset To Defaults）——
-    // 2026-11-06 用户报「老是弹、修很多次没用」。这两枚开关 = Playwright 自家 launcher 的
-    // 默认参数（playwright-core coreBundle 的 chromium args），让 Chrome 完全不碰 OS 钥匙串：
-    // 一次性 profile 改用内置 basic store + mock keychain。
-    '--password-store=basic',
-    '--use-mock-keychain',
-    '--remote-debugging-port=0',
-    `--window-size=${windowSize}`,
-    url,
-  ], { stdio: 'ignore' })
-
   const sleep = (ms: number): Promise<void> => new Promise((resolvePromise) => { setTimeout(resolvePromise, ms) })
 
-  // Port 0: the OS picks the debugging port and Chrome writes it here.
-  let cdpPort: number | null = null
-  for (let i = 0; i < 40 && cdpPort === null; i++) {
-    try {
-      const firstLine = fs.readFileSync(path.join(profileDir, 'DevToolsActivePort'), 'utf8').split('\n')[0] ?? ''
-      cdpPort = Number(firstLine)
-    } catch { /* DevToolsActivePort not yet flushed */ }
-    if (cdpPort === null) await sleep(250)
+  /**
+   * 拉起一次 Chrome 并等 `DevToolsActivePort` 落盘（BUG-645）。
+   * @param profileDir - 本次启动的一次性 profile。
+   * @returns Chrome 子进程与 CDP 端口。
+   * @throws 端口始终不出现——错误里带 Chrome 的退出码/信号，别只留一句"没出现"。
+   */
+  const startChrome = async (profileDir: string): Promise<{ chrome: ChildProcess; cdpPort: number }> => {
+    const chrome = spawn(bin, [
+      '--headless=new',
+      '--no-sandbox',
+      '--disable-gpu',
+      '--disable-software-rasterizer',
+      '--disable-dev-shm-usage',
+      '--disable-crash-reporter',
+      `--crash-dumps-dir=${profileDir}`,
+      `--user-data-dir=${profileDir}`,
+      '--no-first-run',
+      // macOS 钥匙串：Chrome 默认用系统 keychain 存 "Chrome Safe Storage"。本驱动从 DSH 的
+      // 沙箱化 bash 里拉起 Chrome（seatbelt 挡掉 securityd；同类证据：本 shell 里 `log show`
+      // 直接报 "Cannot run while sandboxed"），Chrome 找不到可用钥匙串就弹系统框
+      // 「A keychain cannot be found to store "Chrome"」并索要密码（Reset To Defaults）——
+      // 2026-11-06 用户报「老是弹、修很多次没用」。这两枚开关 = Playwright 自家 launcher 的
+      // 默认参数（playwright-core coreBundle 的 chromium args），让 Chrome 完全不碰 OS 钥匙串：
+      // 一次性 profile 改用内置 basic store + mock keychain。
+      '--password-store=basic',
+      '--use-mock-keychain',
+      '--remote-debugging-port=0',
+      `--window-size=${windowSize}`,
+      url,
+    ], { stdio: 'ignore' })
+    let exitInfo: { code: number | null; signal: NodeJS.Signals | null } | null = null
+    chrome.once('exit', (code, signal) => { exitInfo = { code, signal } })
+    // Port 0: the OS picks the debugging port and Chrome writes it here.
+    let cdpPort: number | null = null
+    for (let i = 0; i < 40 && cdpPort === null; i++) {
+      try {
+        const firstLine = fs.readFileSync(path.join(profileDir, 'DevToolsActivePort'), 'utf8').split('\n')[0] ?? ''
+        cdpPort = Number(firstLine)
+      } catch { /* DevToolsActivePort not yet flushed */ }
+      if (cdpPort === null) await sleep(250)
+    }
+    if (cdpPort === null) {
+      chrome.kill()
+      throw new Error(`DevToolsActivePort never appeared (chrome exit=${JSON.stringify(exitInfo)})`)
+    }
+    return { chrome, cdpPort }
   }
-  if (cdpPort === null) throw new Error('DevToolsActivePort never appeared')
+
+  const profileDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cdp-driver-'))
+  // BUG-645：Chrome 偶发启动失败（连跑多档车道时实测过 `DevToolsActivePort never appeared`）——
+  // 一次性 profile 相互独立，直接换一个 profile 重试一次即可，不必让整条车道红在启动阶段。
+  let started: { chrome: ChildProcess; cdpPort: number }
+  try {
+    started = await startChrome(profileDir)
+  } catch {
+    await sleep(600)
+    started = await startChrome(profileDir)
+  }
+  const { chrome, cdpPort } = started
 
   let target: (CdpTargetEntry & { webSocketDebuggerUrl: string }) | undefined
   for (let i = 0; i < 20 && target === undefined; i++) {
