@@ -16,6 +16,7 @@ import {
 } from '../contract/cultivation-actions.ts'
 import { BODY_PREVIEW_LINES, type CultivationBoardState } from './use-cultivation-board.tsx'
 import { cx } from '../contract/cx.ts'
+import { localizeJournalTitle } from '../contract/cultivation-copy.ts'
 import primitivesCss from '../contract/primitives.module.css'
 import s from './cultivation.module.css'
 
@@ -138,7 +139,7 @@ export function CultivationInbox({ board, roleLabel = defaultRoleLabel, readOnly
                         {highlightId === record.id && <Tag tone="success">{CULTIVATION_COPY.justSaved}</Tag>}
                       </span>
                       {/* 首句只在正文**没显示**时当摘要用；正文在下面就地展开时不再重复（走查抓到的重复行）。 */}
-                      {record.body === '' && (record.contexts?.length ?? 0) === 0 && <span className={cx(primitivesCss['wk-row-task'], s['wk-cultivation-row-task'])}>{record.title}</span>}
+                      {record.body === '' && (record.contexts?.length ?? 0) === 0 && <span className={cx(primitivesCss['wk-row-task'], s['wk-cultivation-row-task'])}>{localizeJournalTitle(record.title, CULTIVATION_COPY)}</span>}
                       {record.body === '' && (record.contexts?.length ?? 0) > 0 && (
                         <span className={cx(primitivesCss['wk-meta'])}>{CULTIVATION_COPY.bodyEmptyWithContext}</span>
                       )}

@@ -46,9 +46,12 @@ export function hasHeading(text: string): boolean {
   return text.split('\n').some(line => /^#{1,3}\s+\S/.test(line.trim()))
 }
 
+/** 空 journal 的占位标题（BUG-639：客户端按语言本地化，lib 保持语言无关的常量）。 */
+export const JOURNAL_EMPTY_TITLE = '（空）'
+
 /**
  * 从 journal 文本提取一句话标题：优先首个 `#`/`##` 标题行，退回首段首个非空行；截断到
- * {@link TITLE_CLIP} 字。空文本给「（空）」。
+ * {@link TITLE_CLIP} 字。空文本给 {@link JOURNAL_EMPTY_TITLE}。
  */
 export function journalTitle(text: string): string {
   const lines = text.split('\n')
@@ -60,7 +63,7 @@ export function journalTitle(text: string): string {
     const trimmed = line.trim()
     if (trimmed !== '') return clip(trimmed, TITLE_CLIP)
   }
-  return '（空）'
+  return JOURNAL_EMPTY_TITLE
 }
 
 /**

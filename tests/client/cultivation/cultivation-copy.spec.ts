@@ -12,11 +12,27 @@ import {
 import { decidedTime } from '../../../packages/company-pack/src/client/cultivation/CultivationBoardSections.tsx'
 import { timeParts } from '../../../packages/company-pack/src/lib/cultivation/cultivation-record.ts'
 import { assertEnglishUiClean } from '../../support/i18n-assertions.ts'
+import { localizeJournalTitle } from '../../../packages/company-pack/src/client/contract/cultivation-copy.ts'
+import { JOURNAL_EMPTY_TITLE } from '../../../packages/company-pack/src/lib/cultivation/cultivation-inbox.ts'
 import {
   cultivationListSeparator as listSepFromCopy,
   cultivationTimeLabel as timeLabelFromCopy,
   CULTIVATION_COPY_ZH_FOR_TEST,
 } from '../../../packages/company-pack/src/client/contract/cultivation-copy.ts'
+
+// 负例留证 2026-12-09：BUG-639。真树把 `record.title` 直接渲染（不过 localizeJournalTitle）时，
+// 英文实例的培养面板在"条目首段为空"的行上显示中文「（空）」；过一层本地化后同行为 `(empty)`。
+describe('BUG-639：空占位标题按语言本地化', () => {
+  it('zh 保持「（空）」，en 走 (empty) 且不混中文', () => {
+    const zh = cultivationCopyFor('zh')
+    const en = cultivationCopyFor('en')
+    expect(localizeJournalTitle(JOURNAL_EMPTY_TITLE, zh)).toBe('（空）')
+    expect(localizeJournalTitle(JOURNAL_EMPTY_TITLE, en)).toBe('(empty)')
+    assertEnglishUiClean(localizeJournalTitle(JOURNAL_EMPTY_TITLE, en), 'en empty title')
+    // 非空标题原样透传（不做无谓改写）
+    expect(localizeJournalTitle('收口前逐项列出未决项', en)).toBe('收口前逐项列出未决项')
+  })
+})
 
 describe('cultivationCopyFor 纯函数多语言表', () => {
   it('zh 缺省：采纳 / 处理中 / 从句分隔符', () => {

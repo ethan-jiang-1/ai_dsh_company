@@ -5,7 +5,7 @@
 import { Button, Modal, PathLabel, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
 import { useState, type ReactNode } from 'react'
 import { isInSessionSource, roleLabel as defaultRoleLabel, timeParts, VERIFICATION_EVIDENCE_LIMIT, type CultivationRecord, type CultivationRow, type CultivationVerification, type FeedbackItem } from '../../lib/cultivation/cultivation.ts'
-import { formatCultivationReadReason } from '../contract/cultivation-copy.ts'
+import { localizeJournalTitle, formatCultivationReadReason } from '../contract/cultivation-copy.ts'
 import type { CultivationReadProblem } from '../contract/cultivation-data.ts'
 import {
   cultivationClauseSeparator,
@@ -112,7 +112,7 @@ export function CultivationMine({ inbox, roleLabel = defaultRoleLabel, capList, 
                 <span className={cx(primitivesCss['wk-row-task'], s['wk-cultivation-row-task'])}>
                   {record.status === 'rejected'
                     ? CULTIVATION_COPY.mineReason(record.reason ?? CULTIVATION_COPY.inboxNoReason)
-                    : record.body === '' && record.contexts?.[0] !== undefined ? record.contexts[0].title : record.title}
+                    : record.body === '' && record.contexts?.[0] !== undefined ? record.contexts[0].title : localizeJournalTitle(record.title, CULTIVATION_COPY)}
                 </span>
                 {record.work !== undefined && record.work !== '' && <span className={cx(primitivesCss['wk-meta'])}>{CULTIVATION_COPY.mineWork(record.work)}</span>}
                 {record.contexts?.[0] !== undefined && (
@@ -433,7 +433,9 @@ export function CultivationJournal({ rows, roleLabel, defaultCollapsed = false }
                           ? '—'
                           : row.entries.length === 0
                             ? '—'
-                            : row.entries.map(entry => entry.title).join(cultivationClauseSeparator(lang))}
+                            : row.entries
+                              .map(entry => localizeJournalTitle(entry.title, CULTIVATION_COPY))
+                              .join(cultivationClauseSeparator(lang))}
                         {row.reach === 'ok' && row.count > row.entries.length ? CULTIVATION_COPY.journalMore(row.count) : ''}
                       </span>
                     </div>

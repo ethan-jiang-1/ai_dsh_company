@@ -7,6 +7,7 @@
  */
 import { createContext, useContext } from 'react'
 import { CULTIVATION_ROLES, WORK_TEXT_LIMIT, type TimeParts } from '../../lib/cultivation/cultivation.ts'
+import { JOURNAL_EMPTY_TITLE } from '../../lib/cultivation/cultivation-inbox.ts'
 
 const CULTIVATION_COPY_ZH = {
   // ── 治理动作 ─────────────────────────────────────────────────────────────
@@ -175,6 +176,7 @@ const CULTIVATION_COPY_ZH = {
   journalUnreachable: '目录不可达',
   journalPending: (count: number): string => `${String(count)} 待审`,
   journalNone: '无待审',
+  journalEmpty: '（空）',
   journalMore: (count: number): string => ` …（共 ${String(count)} 条）`,
   journalNote: '各角色的工作笔记 = 角色自己攒的素材：轮末收敛时由该角色压缩进角色宪章历史纪要，这里不用你操作。',
   feedbackTitle: '人的赞/踩（本会话）',
@@ -465,6 +467,7 @@ const CULTIVATION_COPY_EN = {
   journalUnreachable: 'Directory unreachable',
   journalPending: (count: number): string => `${String(count)} awaiting review`,
   journalNone: 'None pending',
+  journalEmpty: '(empty)',
   journalMore: (count: number): string => ` … (${String(count)} total)`,
   journalNote: 'Each role\'s journal is material the role accumulates: at convergence its owner compresses it into the CHARTER history. No action needed here.',
   feedbackTitle: 'Human ratings (this session)',
@@ -613,6 +616,19 @@ export function useCultivationLanguage(): CultivationLanguage {
 }
 
 /** 纯函数取指定语言的培养文案表（不读写模块级状态）。 */
+/**
+ * 把 lib 里语言无关的空占位标题本地化（BUG-639）。
+ *
+ * `journalTitle` / 记录标题在 lib 层用一个常量占位（`（空）`），客户端渲染前过这一层：
+ * 中文环境原样显示，英文环境换成 `(empty)`——不再把中文字面量漏进非中文界面。
+ * @param title - lib 产出的标题。
+ * @param copy - 当前语言的培养文案表。
+ * @returns 本地化后的标题。
+ */
+export function localizeJournalTitle(title: string, copy: CultivationCopyTable): string {
+  return title === JOURNAL_EMPTY_TITLE ? copy.journalEmpty : title
+}
+
 export function cultivationCopyFor(language: CultivationLanguage = 'zh'): CultivationCopyTable {
   return language === 'en' ? CULTIVATION_COPY_EN : CULTIVATION_COPY_ZH
 }
