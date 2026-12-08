@@ -271,6 +271,8 @@ export const HOST_CJK_RATCHET = new Map<string, number>([
   // 214（2026-11-24）：BUG-351 采纳前自检新增一条成对错误句（zh+en）。
   // 218（2026-12-09）：BUG-647 写入失败 errno 归一 + BUG-648 撤回失败原因归一，各补一条成对提示（zh+en）。
   ['packages/company-pack/src/host/cultivation/cultivation.ts', 218],
+  // 4（2026-12-09）：BUG-647/648/650 的写入失败归一（errno 码 + 建议）下沉到 host/fs 共享（zh+en 成对）。
+  ['packages/company-pack/src/host/fs/write-failure.ts', 4],
   ['packages/company-pack/src/host/cultivation/revoke-journal.ts', 10],
   ['packages/company-pack/src/host/delegation/subagent-retry.ts', 11],
   // 6（2026-12-04）：BUG-512/513 `readFileInsideState` unsafe/unreadable 诊断（zh+en 成对）。

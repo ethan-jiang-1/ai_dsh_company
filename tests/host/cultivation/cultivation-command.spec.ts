@@ -1,3 +1,4 @@
+import { writeFailureClause } from '../../../packages/company-pack/src/host/fs/write-failure.ts'
 import { cultivationWriteErrnoText, cultivationFailureReason, cultivationErrnoCodeOf } from '../../../packages/company-pack/src/host/cultivation/cultivation.ts'
 // 负例留证 2026-11-13：adopt 把 `as` 缺 slug 当默认 ⇒「adopt id as」写方法（BUG-117）；严格解析即红转绿。
 // 负例留证 2026-11-13：verify 不判 revokedAt ⇒ revoke 后 verify success（BUG-139）；加判断即绿。
@@ -852,5 +853,27 @@ describe('BUG-649：写入失败文案区分记录与方法层', () => {
     expect(text).toContain('培养数据')
     expect(text).toContain('方法层')
     expect(text).not.toContain('写入培养记录失败')
+  })
+})
+
+// 负例留证 2026-12-09：BUG-650。`/deliverables audit` 的索引写回原来把 `(error as Error).message` 直接拼进回执，
+// 只读 kb 下渲染 `…EACCES: permission denied, open '<home>/…/kb/deliverables-index.json.1234.<uuid>.tmp'`；
+// 改走共享 `writeFailureClause` 后只留 errno 码。
+describe('BUG-650：索引写回失败原因不含内部路径', () => {
+  const zh = (z: string): string => z
+
+  it('BUG-650：共享归一函数不回显路径，catalog 写回确实用它', () => {
+    const raw = Object.assign(
+      new Error("EACCES: permission denied, open '<home>/.dsh-company/kb/deliverables-index.json.20854.abc.tmp'"),
+      { code: 'EACCES' },
+    )
+    const clause = writeFailureClause(raw, zh)
+    expect(clause).toContain('EACCES')
+    expect(clause).not.toContain('/')
+    expect(clause).not.toContain('.tmp')
+    expect(writeFailureClause(new RangeError('boom at /abs'), zh)).toContain('RangeError')
+    const catalogSource = readFileSync('packages/company-pack/src/host/ledger/catalog.ts', 'utf8')
+    expect(catalogSource).toContain('writeFailureClause(error, tr)')
+    expect(catalogSource).not.toContain('catalog 写入失败：${(error as Error).message}')
   })
 })

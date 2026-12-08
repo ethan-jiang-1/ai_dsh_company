@@ -19,6 +19,7 @@ import {
 import { RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
 import { catalogPath, readCatalogState } from './catalog-state.ts'
 import { plainFileProblem } from '../fs/safe-file.ts'
+import { writeFailureClause } from '../fs/write-failure.ts'
 import { ensureCompanyDir, writeCompanyAtomic } from '../run-bundle/company-root.ts'
 import { canonicalPath } from '../run-bundle/paths.ts'
 import { emptyPresentedLedger, presentedOf, readPresentedLedger, type PresentedLedger } from './presented-ledger.ts'
@@ -238,7 +239,8 @@ export function regenerateCatalog(
   try {
     writeCompanyAtomic(companyHome, RUN_BUNDLE_PATHS.catalog, `${JSON.stringify(catalog, null, 2)}\n`)
   } catch (error) {
-    const message = tr(`catalog 写入失败：${(error as Error).message}`, `Writing the catalog failed: ${(error as Error).message}`)
+    // BUG-650：不把 Node 原始消息（含主机绝对路径与临时文件名）拼进用户回执。
+    const message = tr(`catalog 写入失败：${writeFailureClause(error, tr)}`, `Writing the catalog failed: ${writeFailureClause(error, tr)}`)
     warnings.push(message)
     return { written: false, catalog: previous, path, warnings, writeError: message }
   }

@@ -72,6 +72,7 @@ import { currentPackMetadata, readBundleManifestState } from '../run-bundle/bund
 import { CompanyWriteBlockedError, companyWriteBlockReason, companyWriteBlockReasonEn } from '../run-bundle/write-gate.ts'
 import { composedPresetOf } from '../prompt/handbook.ts'
 import { isDangerousRoot } from '../workspace/dangerous-roots.ts'
+import { WRITE_ERRNO_CODES, errnoCodeOf, writeFailureClause } from '../fs/write-failure.ts'
 import { RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
 
 /** bundle patch 行注入的 host config（cordis.patch.yml `company-client` 行）。 */
@@ -375,15 +376,9 @@ function cultivationCommandHandlerInner(deps: CultivationHandlerDeps) {
  * @param t - 本地化文本构造器。
  * @returns 本地化回执；不是写入类 errno 时返回 `undefined`。
  */
-/** 写入语义的 errno 码（越界/权限/空间）——用于把系统错误收敛成本地化回执。 */
-const WRITE_ERRNO_CODES: readonly string[] = ['EACCES', 'EPERM', 'EROFS', 'ENOSPC', 'EDQUOT']
-
-/** 取 errno 码（不是 errno 形状返回 `undefined`）。 */
+/** 取 errno 码（共享实现住 `host/fs/write-failure.ts`；保留导出名以稳住既有单测）。 */
 export function cultivationErrnoCodeOf(error: unknown): string | undefined {
-  const code = typeof error === 'object' && error !== null && 'code' in error
-    ? (error as { readonly code?: unknown }).code
-    : undefined
-  return typeof code === 'string' ? code : undefined
+  return errnoCodeOf(error)
 }
 
 /**
@@ -397,12 +392,7 @@ export function cultivationErrnoCodeOf(error: unknown): string | undefined {
  * @returns 本地化短句（不含路径/原始消息）。
  */
 export function cultivationFailureReason(error: unknown, t: CultivationText): string {
-  const code = cultivationErrnoCodeOf(error)
-  if (code !== undefined && WRITE_ERRNO_CODES.includes(code)) {
-    return t(`目录不可写或磁盘已满（${code}）`, `directory not writable or disk full (${code})`)
-  }
-  const name = error instanceof Error && error.name !== '' ? error.name : typeof error
-  return t(`意外错误（${name}）`, `unexpected error (${name})`)
+  return writeFailureClause(error, t)
 }
 
 export function cultivationWriteErrnoText(error: unknown, t: CultivationText): string | undefined {
