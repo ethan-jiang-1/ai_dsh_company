@@ -15,6 +15,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.ts'
+import { buildSeededCompanyKb } from '../../tools/lib/session/seeded-company-kb.ts'
 
 const SOURCE = readFileSync(join(ROOT, 'tools', 'drivers', 'seed-session.ts'), 'utf8')
 
@@ -25,6 +26,26 @@ function specBlock(name: string): string {
   const next = SOURCE.indexOf('\n  const ', start + 1)
   return SOURCE.slice(start, next === -1 ? undefined : next)
 }
+
+// 负例留证 2026-12-09：BUG-641。把 `buildSeededCompanyKb('en')` 改回中文底牌 ⇒ 本用例红（CJK 泄漏），
+// 且 `--isolated --seeded --lang en` 会把 HQ 四空间的中文带进 EN 清洁度判据。
+describe('种盘底牌按语言（BUG-641）', () => {
+  it('BUG-641：EN 底牌零中文且键位可被 charter 解析；zh 保留旧中文键', () => {
+    const en = buildSeededCompanyKb('en')
+    expect(en.companyMd).not.toMatch(/[\u3400-\u9fff]/u)
+    expect(en.policyLinesMd).not.toMatch(/[\u3400-\u9fff]/u)
+    // 键位可被 charter 解析（`company` 与 `sample`），不写死公司名（tests-literals 门禁）。
+    expect(en.companyMd).toMatch(/^company: .+$/m)
+    expect(en.companyMd).toMatch(/^sample: true$/m)
+    expect(en.policyLinesMd.split('\n').filter(line => line.startsWith('- **Red line ')).length).toBe(28)
+
+    const zh = buildSeededCompanyKb('zh')
+    // zh 档保留旧版中文键（BUG-592 兼容实跑）；同样不写死公司名。
+    expect(zh.companyMd).toMatch(/^公司名: .+$/m)
+    expect(zh.companyMd).toMatch(/^样例: true$/m)
+    expect(zh.policyLinesMd.split('\n').filter(line => line.startsWith('- **红线 ')).length).toBe(28)
+  })
+})
 
 describe('种盘驱动夹具保真（BUG-630 / BUG-635）', () => {
   // 负例留证 2026-12-08：BUG-630。真树把 `loadVendorModules` 换回 `createRequire('../../vendor/…/lib/index.js')`

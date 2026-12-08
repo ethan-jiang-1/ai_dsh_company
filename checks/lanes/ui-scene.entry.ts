@@ -45,6 +45,7 @@ import {
 } from '../../tools/drivers/seed-session.ts'
 import { clientBundleProblem } from '../../tools/lib/core/client-bundle.ts'
 import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.ts'
+import { buildSeededCompanyKb } from '../../tools/lib/session/seeded-company-kb.ts'
 import { requireDevHome } from '../../tools/lib/core/runtime-home.ts'
 import { unknownText } from '../../tools/lib/core/window-contract.ts'
 import { diagnosisDir } from '../../tools/lib/probe/diagnosis.ts'
@@ -262,22 +263,12 @@ if (ISOLATED) {
     mkdirSync(kbDir, { recursive: true })
     mkdirSync(delivRoot, { recursive: true })
     if (SEEDED) {
-      // 旧版无 YAML frontmatter 中文键 company.md 兼容压测（BUG-592）+ >24 条政策红线（BUG-628）
-      writeFileSync(join(kbDir, 'company.md'), [
-        '# 公司身份（部署配置——出厂样例）',
-        '',
-        '公司名: 梦之队（样例）',
-        '产品名：DSH 梦之队',
-        '产品类型: business-software',
-        '时区: Asia/Shanghai',
-        '样例: true',
-        '',
-      ].join('\n'), 'utf8')
-      const policyLines = Array.from(
-        { length: 28 },
-        (_, i) => `- **红线 ${String(i + 1).padStart(2, '0')}**: 关键阈值需留存书面审批与对账口径（<= ${String(20 + i)}%）`,
-      )
-      writeFileSync(join(kbDir, 'policy-lines.md'), ['# 公司红线与授权底线', '', ...policyLines, ''].join('\n'), 'utf8')
+      // 旧版无 YAML frontmatter 中文键 company.md 兼容压测（BUG-592）+ >24 条政策红线（BUG-628）。
+      // BUG-641：底牌按语言给——EN 档写英文底牌，否则 EN 实例的 HQ「底牌与规矩」满是中文种子数据，
+      // EN parity 只能靠"不抓 HQ 文本"维持绿色（假绿）。zh 档保留中文键版（BUG-592 覆盖在 zh）。
+      const kb = buildSeededCompanyKb(LANG === 'en' ? 'en' : 'zh')
+      writeFileSync(join(kbDir, 'company.md'), kb.companyMd, 'utf8')
+      writeFileSync(join(kbDir, 'policy-lines.md'), kb.policyLinesMd, 'utf8')
       const wipDir = join(delivRoot, '2026-12-05-wip-draft-only')
       mkdirSync(join(wipDir, 'drafts'), { recursive: true })
       writeFileSync(
@@ -1069,17 +1060,31 @@ async function runSeededPlaywrightSubcheck(
       if (await charterTab.count() > 0) {
         await charterTab.click({ timeout: 5_000 })
       }
+      // BUG-641：底牌种子数据按语言给（EN 档写英文 company.md / policy-lines.md），断言随语言走。
+      const sampleCompany = LANG === 'en' ? 'Dream Team (sample)' : '梦之队（样例）'
+      const lastRedline = LANG === 'en' ? 'Red line 24' : '红线 24'
       const charterOk = await waitUntil(async () => {
         const text = await seededPage.locator('body').innerText()
         const hasSampleTag = LANG === 'en' ? text.includes('Sample') : text.includes('出厂示例')
         const hasTruncBanner = await seededPage.locator('[data-hq-policy-truncated]').count() > 0
-        return text.includes('梦之队（样例）')
-          && text.includes('红线 24')
+        return text.includes(sampleCompany)
+          && text.includes(lastRedline)
           && hasTruncBanner
           && hasSampleTag
           && !text.includes('暂未读到公司底牌文件')
       }, 10_000, 150)
       if (!charterOk) failures.push('seeded-legacy-charter(BUG-592/628): HQ 未能从旧版 company.md 读出底牌或漏读 >24 条政策红线')
+      // BUG-641：EN 清洁度需要 HQ 文本（此前默认档不抓 HQ，EN 实例的「底牌与规矩」满屏中文也能全绿）。
+      if (LANG === 'en') {
+        for (const space of ['Briefing', 'Outcomes', 'Charter & Rules', 'Executive Bench']) {
+          const tab = seededPage.getByRole('tab', { name: new RegExp(space.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i') }).first()
+          if (await tab.count() === 0) continue
+          await tab.click({ timeout: 5_000 }).catch(() => {})
+          await waitUntil(async () => (await seededPage.locator('[data-company-hq]').count()) > 0, 5_000, 100)
+          const text = await seededPage.locator('[data-company-hq]').first().innerText().catch(() => '')
+          seededEnHqTexts[space] = text
+        }
+      }
     } else {
       failures.push('seeded-hq-entry: 侧栏找不到 HQ 入口按钮')
     }
@@ -1144,6 +1149,8 @@ let verdict: UiProbeVerdict | null = null
 const hostLogProblems: string[] = []
 let errorChainProblems: string[] = []
 let seededProblems: string[] = []
+/** BUG-641：EN 档的 HQ 四空间文本（EN 清洁度必须覆盖 HQ，此前只覆盖 2 个页签）。 */
+const seededEnHqTexts: Record<string, string> = {}
 try {
   const wantVerdict = EXPECTED || REFRESH_EXPECTED || LANG === 'en'
   const result = await runProbe(wantVerdict ? verdictPath : undefined)
@@ -1292,6 +1299,8 @@ if (LANG === 'en') {
   const texts: Array<[string, unknown]> = [
     ...Object.entries(verdict?.tabTexts ?? {}).filter(([title]) => title !== '(attached)'),
     ...Object.entries(verdict?.hqTabTexts ?? {}).map(([title, text]): [string, unknown] => [`HQ:${title}`, text]),
+    // BUG-641：种盘 EN 档的 HQ 四空间由 seeded 子检查实测抓取（默认档不跑 layout audit，hqTabTexts 为空）。
+    ...Object.entries(seededEnHqTexts).map(([title, text]): [string, unknown] => [`HQ:${title}`, text]),
   ]
   const cjk = texts.filter(([title, text]) => {
     const raw = unknownText(text ?? '')
