@@ -12,7 +12,7 @@ import { Context } from '@deepseek-ai/cordis'
 import { auditLedger } from '../../../packages/company-pack/src/host/ledger/presented-domain.ts'
 import { regenerateCatalog } from '../../../packages/company-pack/src/host/ledger/catalog.ts'
 import { createCompanyLanguageState } from '../../../packages/company-pack/src/host/language/company-language.ts'
-import { parseDeliverablesAudit, registerDeliverablesCommand } from '../../../packages/company-pack/src/host/commands/deliverables-command.ts'
+import { ledgerStoreLabel, parseDeliverablesAudit, registerDeliverablesCommand } from '../../../packages/company-pack/src/host/commands/deliverables-command.ts'
 import { commandWorkspace } from '../../../packages/company-pack/src/host/commands/command-workspace.ts'
 import { blockCompanyWrites, unblockCompanyWrites } from '../../../packages/company-pack/src/host/run-bundle/write-gate.ts'
 
@@ -138,14 +138,23 @@ describe('registerDeliverablesCommand', () => {
     }
   })
 
-  it('成功 → audit → regenerate → export，回执带账本 kind', async () => {
+  // 负例留证 2026-12-09：BUG-656。回执原来直接拼 `store.kind`（`domain`/`file` 是内部存法术语），
+  // 用户看到「presented 账本 = domain」不知道是什么；映射成「应用存储 / 工作区文件」后绿。
+  it('BUG-656：成功回执用用户话术描述账本存法，不吐内部 kind', async () => {
     const { definition, audit, regenerate, exportNow } = mount()
     const result = await definition.handler({ rawInput: 'audit x true' })
     expect(result.kind).toBe('success')
-    expect(result.text).toContain('presented 账本 = domain')
+    expect(result.text).toContain('presented 账本存于应用存储')
+    expect(result.text).not.toContain('= domain')
     expect(audit).toHaveBeenCalledWith('/w', { kind: 'domain' }, 'x', true, expect.any(Date), 'zh')
     expect(regenerate).toHaveBeenCalled()
     expect(exportNow).toHaveBeenCalled()
+    // 工作区文件存法
+    expect(ledgerStoreLabel('file', zh => zh)).toBe('工作区文件')
+    // 未知存法原样保留（fail-visible）
+    expect(ledgerStoreLabel('sqlite', zh => zh)).toBe('sqlite')
+    // en 面
+    expect(ledgerStoreLabel('domain', (_zh, en) => en)).toBe('app storage')
   })
 
   // 负例留证 2026-12-09：BUG-654。回执原来用 `warnings.length` 当"坏形状条数"，而 warnings 里还混着

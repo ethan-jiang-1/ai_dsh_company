@@ -256,7 +256,8 @@ export const HOST_CJK_RATCHET = new Map<string, number>([
   ['packages/company-pack/src/host/commands/client-diagnostics.ts', 31],
   ['packages/company-pack/src/host/commands/deliverable-path.ts', 7],
   // 13（2026-12-04）：BUG-478 补齐 catalog 写回失败的成对提示（zh+en）。
-  ['packages/company-pack/src/host/commands/deliverables-command.ts', 13],
+  // 15（2026-12-09）：BUG-656 账本存法映射成用户话术（应用存储 / 工作区文件，zh+en 各一组）。
+  ['packages/company-pack/src/host/commands/deliverables-command.ts', 15],
   // 36（2026-12-04）：BUG-512/513 readFileInsideState unsafe 路径提示成对化（zh+en）。
   ['packages/company-pack/src/host/commands/delivery-command.ts', 36],
   ['packages/company-pack/src/host/commands/prd-command.ts', 14],

@@ -74,6 +74,24 @@ function regenerationOutcome(
   }
 }
 
+/**
+ * 账本存储的用户话术（BUG-656）。
+ *
+ * `store.kind` 是内部存法（`domain` = Cordis 存储域、`file` = 工作区文件），直接拼进回执等于把实现术语
+ * 当产品语言；这里映射成人话，未知值原样保留（fail-visible，便于发现新增存法没配话术）。
+ * @param kind - 存储种类。
+ * @param text - 本地化文本构造器。
+ * @returns 面向用户的短语。
+ */
+export function ledgerStoreLabel(
+  kind: string,
+  text: (zh: string, en: string) => string,
+): string {
+  const zh: Readonly<Record<string, string>> = { domain: '应用存储', file: '工作区文件' }
+  const en: Readonly<Record<string, string>> = { domain: 'app storage', file: 'workspace file' }
+  return text(zh[kind] ?? kind, en[kind] ?? kind)
+}
+
 /** 注册 `/deliverables` 命令；行为与抽取前逐字一致。 */
 export function registerDeliverablesCommand(ctx: Context, options: DeliverablesCommandOptions): void {
   const audit = options.audit ?? auditLedger
@@ -128,8 +146,8 @@ export function registerDeliverablesCommand(ctx: Context, options: DeliverablesC
       return {
         kind: 'success' as const,
         text: text(
-          `已审计 ${result.path ?? parsed.path} = ${String(parsed.value)}（presented 账本 = ${store.kind}；索引已重生成${skipped > 0 ? `；另有 ${String(skipped)} 条坏形状被跳过` : ''}）。`,
-          `Audited ${result.path ?? parsed.path} = ${String(parsed.value)} (presented ledger = ${store.kind}; the index was regenerated${skipped > 0 ? `; ${String(skipped)} malformed entries were skipped` : ''}).`,
+          `已审计 ${result.path ?? parsed.path} = ${String(parsed.value)}（presented 账本存于${ledgerStoreLabel(store.kind, text)}；索引已重生成${skipped > 0 ? `；另有 ${String(skipped)} 条坏形状被跳过` : ''}）。`,
+          `Audited ${result.path ?? parsed.path} = ${String(parsed.value)} (presented ledger stored in the ${ledgerStoreLabel(store.kind, text)}; the index was regenerated${skipped > 0 ? `; ${String(skipped)} malformed entries were skipped` : ''}).`,
         ),
       }
     },
