@@ -72,7 +72,7 @@ import { currentPackMetadata, readBundleManifestState } from '../run-bundle/bund
 import { CompanyWriteBlockedError, companyWriteBlockReason, companyWriteBlockReasonEn } from '../run-bundle/write-gate.ts'
 import { composedPresetOf } from '../prompt/handbook.ts'
 import { isDangerousRoot } from '../workspace/dangerous-roots.ts'
-import { WRITE_ERRNO_CODES, errnoCodeOf, writeFailureClause } from '../fs/write-failure.ts'
+import { WRITE_ERRNO_CODES, errnoCodeOf, redactHostPaths, writeFailureClause } from '../fs/write-failure.ts'
 import { RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
 
 /** bundle patch 行注入的 host config（cordis.patch.yml `company-client` 行）。 */
@@ -420,15 +420,16 @@ export const cultivationWriteErrnoText = cultivationIoErrnoText
 
 function unsafeCultivationErrorText(error: unknown, t: CultivationText): string | undefined {
   if (error instanceof UnsafeCultivationPathError) {
+    // BUG-663：message 里是 <home>/… 绝对路径，渲染前收敛成相对位置。
     return t(
-      `培养记录目录不是安全目录（文件/symlink）：${error.message}；请修复后重试。`,
-      `The cultivation records directory is not a safe directory (file/symlink): ${error.messageEn}; fix it and retry.`,
+      `培养记录目录不是安全目录（文件/symlink）：${redactHostPaths(error.message)}；请修复后重试。`,
+      `The cultivation records directory is not a safe directory (file/symlink): ${redactHostPaths(error.messageEn)}; fix it and retry.`,
     )
   }
   if (error instanceof UnsafeCompanyPathError) {
     return t(
-      `公司盘培养路径不安全（symlink/非目录/越界）：${error.message}；请修复后重试。`,
-      `Company cultivation path is unsafe (symlink/non-directory/out-of-bounds): ${error.messageEn}; fix it and retry.`,
+      `公司盘培养路径不安全（symlink/非目录/越界）：${redactHostPaths(error.message)}；请修复后重试。`,
+      `Company cultivation path is unsafe (symlink/non-directory/out-of-bounds): ${redactHostPaths(error.messageEn)}; fix it and retry.`,
     )
   }
   return undefined

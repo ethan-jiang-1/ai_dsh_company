@@ -647,3 +647,16 @@ describe('CultivationBoard · 跨角色只读巡检计数真相与人称一致�
     expect(noteOnlyMarkup).toContain('(审阅稿)')
   })
 })
+
+// 负例留证 2026-12-09：BUG-662（覆盖棘轮回归）。`localizeJournalTitle` 在渲染点的空标题分支：
+// zh 原样「（空）」、en 换成 `(empty)`；两条都要走渲染，而不只是单测 helper。
+describe('BUG-662：空占位标题在面板渲染点按语言本地化', () => {
+  it('zh 渲染「（空）」，en 渲染 `(empty)`', () => {
+    const withEmptyTitle = record({ status: 'open', title: '（空）', body: '' })
+    const zhMarkup = render({ records: [withEmptyTitle] })
+    expect(zhMarkup).toContain('（空）')
+    const enMarkup = render({ language: 'en', records: [withEmptyTitle], workspaceLabel: 'company-workspace' })
+    expect(enMarkup).toContain('(empty)')
+    expect(enMarkup).not.toContain('（空）')
+  })
+})

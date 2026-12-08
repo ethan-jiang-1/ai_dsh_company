@@ -510,3 +510,58 @@ describe('useCultivationFeedback & useCultivationPanelData 切换与竞态（BUG
     }
   })
 })
+
+// 负例留证 2026-12-09：BUG-662（覆盖棘轮回归）。这几个分支是 hook 的"缺数据"路径：
+// `readHead` 返回 null（读不到头）、`readJournalMore` 也返回 null（补读失败）——两条都不该崩、不该伪造标题。
+describe('BUG-662：journal 补读失败的降级分支', () => {
+  it('readHead 为 null ⇒ 该角色不产出行条目，仍不崩', async () => {
+    const files = {
+      listJournal: async () => ['2026-11-22-headless.md'],
+      readHead: async () => null,
+      readJournalMore: async () => null,
+      listRecords: async () => ({ ok: true as const, names: [] }),
+      readRecordHead: async () => null,
+      readRecord: async () => ({ ok: false as const, reason: 'x' }),
+    }
+    let data: CultivationPanelData | undefined
+    function Probe(): null {
+      data = useCultivationPanelData(files, 'session-1' as never)
+      return null
+    }
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    await act(async () => { root.render(createElement(Probe)) })
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 30)) })
+    const row = data?.journalRows?.find(entry => entry.role === 'ceo')
+    // 读不到头 → 标题降级为文件名（去掉 .md），不是空白也不是崩溃
+    expect(row?.entries?.[0]?.title).toBe('2026-11-22-headless')
+    await act(async () => { root.unmount() })
+    container.remove()
+  })
+
+  it('补读失败（null）⇒ 保留原预览文本，不丢条目', async () => {
+    const files = {
+      listJournal: async () => ['2026-11-22-more-fails.md'],
+      readHead: async () => '一段没有标题的长前言……',
+      readJournalMore: async () => null,
+      listRecords: async () => ({ ok: true as const, names: [] }),
+      readRecordHead: async () => null,
+      readRecord: async () => ({ ok: false as const, reason: 'x' }),
+    }
+    let data: CultivationPanelData | undefined
+    function Probe(): null {
+      data = useCultivationPanelData(files, 'session-1' as never)
+      return null
+    }
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    await act(async () => { root.render(createElement(Probe)) })
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 30)) })
+    const row = data?.journalRows?.find(entry => entry.role === 'ceo')
+    expect(row?.entries?.[0]?.title ?? '').toContain('一段没有标题的长前言')
+    await act(async () => { root.unmount() })
+    container.remove()
+  })
+})

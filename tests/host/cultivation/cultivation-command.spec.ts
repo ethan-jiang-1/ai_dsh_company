@@ -1,3 +1,4 @@
+import { redactHostPaths } from '../../../packages/company-pack/src/host/fs/write-failure.ts'
 import { writeFailureClause } from '../../../packages/company-pack/src/host/fs/write-failure.ts'
 import { cultivationIoErrnoText, cultivationFailureReason, cultivationErrnoCodeOf } from '../../../packages/company-pack/src/host/cultivation/cultivation.ts'
 // 负例留证 2026-11-13：adopt 把 `as` 缺 slug 当默认 ⇒「adopt id as」写方法（BUG-117）；严格解析即红转绿。
@@ -5,7 +6,7 @@ import { cultivationIoErrnoText, cultivationFailureReason, cultivationErrnoCodeO
 // 负例留证 2026-11-23：撤回筛选漏判 revokedAt ⇒ 历史已撤回记录的 revokedAt 被覆盖（BUG-349）；接入共享谓词即绿。
 /** 培养 /cultivation 命令与 propose 的 host 行为（R5-23 从 640 行 spec 拆族；临时真实盘）。 */
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { parseRecord, recordText } from '../../../packages/company-pack/src/lib/cultivation/cultivation.ts'
 import { parseFrontmatter } from '../../../tools/lib/core/repo-markdown.ts'
@@ -930,5 +931,43 @@ describe('BUG-659：撤回成功回执用相对位置', () => {
     expect(source).not.toContain('删除 ${methodDir}')
     expect(source).not.toContain('deleted ${methodDir}')
     expect(source).toContain('company/methods/${targetRole}/${slug}')
+  })
+})
+
+// 负例留证 2026-12-09：BUG-662（覆盖棘轮回归）。check/revoke 的「记录目录不可达」守卫是 BUG-657 新增的分支：
+// 把 records 目录换成同名文件即可让 `loaded.reachable === false`，两条都要给出无路径文案。
+describe('BUG-662：records 不可达时 check/revoke 的守卫分支', () => {
+  it('BUG-662：check 与 revoke 都回可读文案，且不含绝对路径', async () => {
+    await withCultivationWorkspace(async (workspace, methods) => {
+      const records = join(workspace, '.dsh-company', 'cultivation', 'records')
+      mkdirSync(dirname(records), { recursive: true })
+      rmSync(records, { recursive: true, force: true })
+      writeFileSync(records, '不是目录')
+      const { command } = cultivationRegistrations({ cultivationRoot: methods }, undefined, workspace)
+      const checked = await invokeCultivation(command, 'ceo', workspace, 'check')
+      expect(checked.kind).toBe('error')
+      // records 被同名文件占坑 ⇒ 走"不是安全目录"分支（BUG-663 已对 message 去主机前缀）
+      expect(String(checked.text)).toContain('不是安全目录')
+      expect(String(checked.text)).toContain('.dsh-company/cultivation/records')
+      expect(String(checked.text)).not.toContain(workspace)
+      const revoked = await invokeCultivation(command, 'ceo', workspace, 'revoke method-does-not-exist')
+      expect(revoked.kind).toBe('error')
+      expect(String(revoked.text)).not.toContain(workspace)
+    })
+  })
+})
+// 负例留证 2026-12-09：BUG-663。`UnsafeCultivationPathError` / `UnsafeCompanyPathError` 的 message 里带
+// `<home>/…` 绝对路径，命令边界原来直接渲染 ⇒ 用户回执出现主机路径；现在两处都过 `redactHostPaths`。
+// 行为面由上面的 BUG-662 用例（records 被同名文件占坑 → 回执不含 workspace 路径）钉住。
+describe('BUG-663：不安全路径回执不含主机前缀', () => {
+  it('BUG-663：边界两处 typed error 文案都经 redactHostPaths，且函数把已知前缀收敛成相对位置', () => {
+    const source = readFileSync('packages/company-pack/src/host/cultivation/cultivation.ts', 'utf8')
+    expect(source).toContain('${redactHostPaths(error.message)}')
+    expect(source).toContain('${redactHostPaths(error.messageEn)}')
+    expect(source).not.toContain('（文件/symlink）：${error.message}')
+    const redacted = redactHostPaths('拒绝不安全的培养路径：/Users/someone/ws/.dsh-company/cultivation/records')
+    expect(redacted).toBe('拒绝不安全的培养路径：.dsh-company/cultivation/records')
+    expect(redactHostPaths('已删除 /Users/someone/ws/company/methods/ceo/m-1/SKILL.md'))
+      .toContain('company/methods/ceo/m-1/SKILL.md')
   })
 })

@@ -34,3 +34,19 @@ export function writeFailureClause(error: unknown, tr: (zh: string, en: string) 
   const name = error instanceof Error && error.name !== '' ? error.name : typeof error
   return tr(`意外错误（${name}）`, `unexpected error (${name})`)
 }
+
+/**
+ * 把文本里的主机绝对路径收敛成工作区内相对位置（BUG-663）。
+ *
+ * `UnsafeCultivationPathError` / `UnsafeCompanyPathError` 的 message 里带的是 `<home>/…/.dsh-company/…`、
+ * `<home>/company/methods/…` 这类绝对路径；命令面把它们当用户文案渲染时就会泄漏主机路径。
+ * 这里只保留可定位的尾部（`.dsh-company/…`、`company/methods/…`），其余原样。
+ * @param text - 待收敛的文案。
+ * @returns 去除主机前缀后的文案。
+ */
+export function redactHostPaths(text: string): string {
+  return text
+    // 从第一个 "/" 起、到已知锚点为止（用于吃掉 `<home>/…/` 前缀）；不含空白/引号/中文标点，避免吃掉叙述文字。
+    .replace(/\/[^\s'"()（）:：,，。]*\/\.dsh-company\//g, '.dsh-company/')
+    .replace(/\/[^\s'"()（）:：,，。]*\/company\/methods\//g, 'company/methods/')
+}
