@@ -1,14 +1,16 @@
 ---
-status: 修复就绪
+status: 已修
 severity: P2
 opened: 2026-12-09
 ---
 
 # BUG-652：presented 账本的写入/损坏告警把主机绝对路径与原始 errno 拼进用户可见文案
 
-> 严重级别：P2（用户可见文案泄漏 DSH_HOME 绝对账本路径、临时文件名与原始 errno；同族第五、六处站点）｜发现：2026-12-09｜状态：修复就绪
+> 严重级别：P2（用户可见文案泄漏 DSH_HOME 绝对账本路径、临时文件名与原始 errno；同族第五、六处站点）｜发现：2026-12-09｜状态：已修｜审查：agent — 单测先红后绿
 >
 > 用户 2026-12-09 放宽口径到 P0–P2 后纳入本批。
+
+> **留痕**：commit `dbf788a8`（presented 账本告警去路径化）
 
 ## 症状
 
@@ -53,3 +55,16 @@ npx vitest run tests/host/ledger/presented-domain.spec.ts   # BUG-652 用例在�
   损坏 warning 含「presented 审计账本损坏」且不含 `env.home`；
 - 修复前同用例红（实测收到含 `<env.home>/company/ledger/<hash>.json.<pid>.<uuid>.tmp` 的原文）；
 - `pnpm typecheck` / `lint` / `dup` / `test` / `verify` 全绿。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/host/ledger/presented-domain.ts`、`tests/host/ledger/presented-domain.spec.ts`
+- 红：`npx vitest run tests/host/ledger/presented-domain.spec.ts`
+- 绿：`npx vitest run tests/host/ledger/presented-domain.spec.ts`
+- 提交：commit dbf788a8
+
+红 = 把 `fileStore.write` 的文案改回 `(error as Error).message` ⇒ 用例实测收到
+`presented 账本文件写入失败（EACCES: permission denied, open '<env.home>/company/ledger/<hash>.json.<pid>.<uuid>.tmp'）`
+（`not.toContain(env.home)` 失败）；绿 = 改走 `writeFailureClause` 后为
+`presented 账本文件写入失败（目录不可写或磁盘已满（EACCES））`，损坏告警也不再带绝对路径。
+`pnpm test` 344 文件 3570 用例、typecheck/lint/dup/verify 全绿。
