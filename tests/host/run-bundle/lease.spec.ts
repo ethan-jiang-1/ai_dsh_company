@@ -3,8 +3,9 @@
 // 负例留证 2026-11-23：重入分支 release 漏掉 clearInterval ⇒ BUG-345（first 先释放、second 后释放时心跳定时器永久泄漏）红；抽出共享 releaseLease 即绿。BUG-345
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
+import { blockedCompanyText } from '../../../packages/company-pack/src/host/commands/blocked-text.ts'
 import { acquireCompanyLease, leasePath, touchLease } from '../../../packages/company-pack/src/host/run-bundle/lease.ts'
 
 describe('同 home writer lease（2026-10-27 R2）', () => {
@@ -150,6 +151,34 @@ describe('同 home writer lease（2026-10-27 R2）', () => {
       expect(existsSync(leasePath(home))).toBe(false)
     } finally {
       clearSpy.mockRestore()
+      rmSync(home, { recursive: true, force: true })
+    }
+  })
+})
+
+// 负例留证 2026-12-09：BUG-653。lease 写不进去时 `reason` 直接拼 `(error as Error).message`，
+// 而 status/blocked 文案会把它渲染给用户：`无法写 writer lease：EACCES: permission denied, open '<home>/company-pack.lock'`
+// ——主机绝对路径 + 锁文件名。改走共享 `writeFailureClause` 后只留 errno 码。
+describe('BUG-653：lease 失败原因不含主机路径', () => {
+  it('BUG-653：reason/reasonEn 只给 errno 码，且用户可见的 blocked 文案也被归一', () => {
+    const home = mkdtempSync(join(tmpdir(), 'lease-653-'))
+    const path = leasePath(home)
+    mkdirSync(dirname(path), { recursive: true })
+    chmodSync(dirname(path), 0o500)
+    try {
+      const out = acquireCompanyLease(home)
+      expect(out.acquired).toBe(false)
+      if (out.acquired) return
+      expect(out.reason).toContain('无法写 writer lease')
+      expect(out.reason).toContain('EACCES')
+      expect(out.reason).not.toContain(home)
+      expect(out.reason).not.toContain('company-pack.lock')
+      expect(out.reasonEn).not.toContain(home)
+      const blocked = blockedCompanyText(out.reason, '写账本')
+      expect(blocked).toContain('EACCES')
+      expect(blocked).not.toContain(home)
+    } finally {
+      chmodSync(dirname(path), 0o755)
       rmSync(home, { recursive: true, force: true })
     }
   })

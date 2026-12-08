@@ -12,6 +12,7 @@ import { randomUUID } from 'node:crypto'
 import { lstatSync, readFileSync, statSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { blockCompanyWrites, unblockCompanyWrites } from './write-gate.ts'
+import { writeFailureClause } from '../fs/write-failure.ts'
 
 export const LEASE_FILENAME = 'company-pack.lock'
 
@@ -190,7 +191,13 @@ export function acquireCompanyLease(
       }
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'EEXIST') {
-        return { acquired: false, path, reason: `无法写 writer lease：${(error as Error).message}`, reasonEn: `Cannot write writer lease: ${(error as Error).message}` }
+        // BUG-653：不回显主机绝对路径（锁文件名也在原文里）；只留 errno 码。
+        return {
+          acquired: false,
+          path,
+          reason: `无法写 writer lease：${writeFailureClause(error, zh => zh)}`,
+          reasonEn: `Cannot write writer lease: ${writeFailureClause(error, (_zh, en) => en)}`,
+        }
       }
     }
     // 锁路径可能是目录/symlink（BUG-124）：形状先 fail loud，不把「读不了」当竞争。

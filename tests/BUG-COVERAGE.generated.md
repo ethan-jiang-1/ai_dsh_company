@@ -164,7 +164,7 @@
 | 119 | 2026-11-13 | tests/host/startup/startup-prompt.spec.ts:220 |
 | 121 | 2026-11-13 | tests/host/commands/settings-command.spec.ts:243 |
 | 123 | 2026-11-13 | tests/host/startup/startup-store.spec.ts:180 |
-| 124 | 2026-11-13 | tests/host/run-bundle/lease.spec.ts:106 |
+| 124 | 2026-11-13 | tests/host/run-bundle/lease.spec.ts:107 |
 | 126 | 2026-11-13 | tests/host/delegation/workflow-runs.spec.ts:198 |
 | 128 | 2026-11-13 | tests/host/run-bundle/bootstrap.spec.ts:455 |
 | 133 | 2026-11-13 | tests/host/commands/settings-command.spec.ts:259 |
@@ -265,7 +265,7 @@
 | 251 | 2026-11-18 | tests/repo/release/shipped-shape.spec.ts:533 |
 | 252 | 2026-11-18 | tests/repo/release/shipped-shape.spec.ts:542 |
 | 253 | 2026-11-18 | tests/repo/release/shipped-shape.spec.ts:395 |
-| 254 | 2026-11-18 | tests/host/run-bundle/lease.spec.ts:62；tests/host/run-bundle/lease.spec.ts:76 |
+| 254 | 2026-11-18 | tests/host/run-bundle/lease.spec.ts:63；tests/host/run-bundle/lease.spec.ts:77 |
 | 255 | 2026-11-18 | tests/host/run-bundle/bundle-manifest.spec.ts:216 |
 | 256 | 2026-11-18 | tests/host/run-bundle/bundle-manifest.spec.ts:229；tests/host/run-bundle/bundle-manifest.spec.ts:249；tests/host/run-bundle/bundle-manifest.spec.ts:328；tests/repo/release/shipped-shape.spec.ts:527 |
 | 257 | 2026-11-18 | tests/lib/presence/presence-board.spec.ts:254；tests/lib/presence/presence-board.spec.ts:255 |
@@ -355,7 +355,7 @@
 | 342 | 2026-11-23 | tests/host/prompt/handbook.spec.ts:51；tests/host/prompt/handbook.spec.ts:125 |
 | 343 | 2026-11-23 | tests/host/commands/req-command.spec.ts:239 |
 | 344 | 2026-11-23 | tests/host/delegation/subagent-retry.spec.ts:231 |
-| 345 | 2026-11-23 | tests/host/run-bundle/lease.spec.ts:137 |
+| 345 | 2026-11-23 | tests/host/run-bundle/lease.spec.ts:138 |
 | 346 | 2026-11-23 | tests/host/ledger/presented-domain.spec.ts:154 |
 | 347 | 2026-11-23 | tests/tools/deliverables-catalog-tools.spec.ts:79 |
 | 348 | 2026-11-23 | tests/client/ux/company-hq.spec.ts:292 |
