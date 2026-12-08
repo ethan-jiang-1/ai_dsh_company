@@ -1,14 +1,16 @@
 ---
-status: 调查中
+status: 已修
 severity: P2
 opened: 2026-12-09
 ---
 
 # BUG-639：培养面板的 journal 行在非中文语言下会显示硬编码中文「（空）」
 
-> 严重级别：P2（信息卫生 / 多语泄漏；只在"条目首段为空"的窄条件下命中）｜发现：2026-12-09｜状态：调查中
+> 严重级别：P2（信息卫生 / 多语泄漏；只在"条目首段为空"的窄条件下命中）｜发现：2026-12-09｜状态：已修｜审查：agent — 车道 + 单测守卫
 >
-> **不计入本批 P0/P1 目标**；登记以免丢失。
+> 用户 2026-12-09 放宽口径到 P0–P2 后纳入本批并已修（见 `## 修复证据`）。
+
+> **留痕**：commit `ab4b54d5`（培养空占位标题本地化）
 
 ## 症状
 
@@ -39,3 +41,14 @@ return '（空）'
 - 方案 A（推荐）：`journalTitle(text, emptyMarker)` 增可选参数，lib 保持语言无关；客户端调用处用 `CULTIVATION_COPY.journalEmpty`（zh `（空）` / en `(empty)`）传入；host 侧沿用默认值。
 - 方案 B：客户端在渲染前把 `'（空）'` 映射成本地化词（脆，依赖字面量相等）。
 - 判据：`--lang en` 下同一行渲染 `(empty)`；zh 仍 `（空）`；`tests/lib/cultivation/*` 与 `tests/client/cultivation/*` 全绿。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/lib/cultivation/cultivation-inbox.ts`、`packages/company-pack/src/client/contract/cultivation-copy.ts`、`packages/company-pack/src/client/cultivation/CultivationBoardSections.tsx`、`packages/company-pack/src/client/cultivation/CultivationInbox.tsx`、`tests/client/cultivation/cultivation-copy.spec.ts`
+- 红：`npx vitest run tests/client/cultivation/cultivation-copy.spec.ts`
+- 绿：`npx vitest run tests/client/cultivation/cultivation-copy.spec.ts`
+- 提交：commit ab4b54d5
+
+红 = 不加 `localizeJournalTitle` 时该用例拿不到 `(empty)`（会拿到中文 `（空）` 并被 `assertEnglishUiClean` 的 CJK 断言拦下）；
+绿 = 9/9 通过：zh 保持 `（空）`、en 为 `(empty)` 且不混中文、非空标题原样透传。
+真浏览器侧：`ui-scene --isolated --seeded`（zh）与 `--isolated --seeded --lang en` 两档 ALL PASS，`client-load` ALL PASS。

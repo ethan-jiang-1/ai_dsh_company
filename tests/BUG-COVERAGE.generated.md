@@ -7,8 +7,8 @@
 
 | 指标 | 数量 |
 |---|---|
-| 已修卡 | 627 |
-| 有具名守卫 | 522 |
+| 已修卡 | 628 |
+| 有具名守卫 | 523 |
 | 无具名守卫 | 105 |
 | 覆盖率 | 83.3% |
 
@@ -648,3 +648,4 @@
 | 636 | 2026-12-08 | tests/client/ux/subagent-chat-title.spec.ts:43；tests/client/ux/subagent-chat-title.spec.ts:46 |
 | 637 | 2026-12-08 | tests/client/tabs/company-tab-registration.spec.ts:308 |
 | 638 | 2026-12-08 | tests/tools/browser-audit.spec.ts:95 |
+| 639 | 2026-12-09 | tests/client/cultivation/cultivation-copy.spec.ts:25 |

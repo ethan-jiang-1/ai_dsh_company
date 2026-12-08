@@ -1,4 +1,5 @@
 # _archive/ · 离开活跃区
+- [BUG-639](fixed_bugs/BUG-639-cultivation-journal-row-shows-hardcoded-chinese-empty-marker.md) — 已修（`ab4b54d5`）：培养面板空占位标题不再在 EN 下泄漏中文「（空）」（lib 常量 + 客户端本地化 + 守卫）。
 - [BUG-638](fixed_bugs/BUG-638-explore-session-onboarding-dismiss-one-shot-leaves-later-modal-blocking.md) — 已修（`49ecfa7c`）：探索会话底座的晚弹 onboarding 遮罩不再永久盖住页面（常驻观察者 + 定时补扫），点击静默失效消失；四档真浏览器车道全绿。
 - [BUG-637](fixed_bugs/BUG-637-guide-entry-opentab-bypasses-session-surface-guard.md) — 已修（`34dd2a74`）：右栏指南入口 `openTab` 绕过会话面守卫导致未捕获 `no session surface is mounted` + 页签不开；改走 `openOnSessionSurface` 并补红→绿守卫。
 - [BUG-636](fixed_bugs/BUG-636-subagent-chat-tab-falls-back-to-raw-session-id.md) — 已修（`850e99e4`）：子代理对话页签标题不再回退到裸 session id（extension 覆盖 builtin 同 kind，四级回退 + 中性词），单测守卫 + 种盘实例实测 10s 稳定。
