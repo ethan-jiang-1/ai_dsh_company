@@ -6,7 +6,7 @@ Status: implemented
 > Pin: `tests/client/ux/company-hq.spec.ts`
 > Supersedes: 部分 notes/implemented/feature/2026-12-09-hq-tab-vocabulary-and-native-page-tabs.md（其「为什么不选班子卡下钻」论证——该论证针对「只改入口、不改绑定」；本卡入口与绑定一起改）· 部分 notes/implemented/feature/2026-12-06-v65-slice4-chairman-hq-charter-and-inline-coaching.md（四条只读态文案随「只读视角」状态退役；`/cultivation enact`、Toast 撤销与浮层决定不受影响）
 
-> （2026-12-09）；现行合同 = [`docs/contracts/client-ui.md`](../../../docs/contracts/client-ui.md) · [`docs/contracts/cultivation.md`](../../../docs/contracts/cultivation.md)。问题卡 = `_backlog/issues/2026-12-09-cultivation-drilldown-and-scene-bubble.md`（研究题 `cultivation-clarity-for-chairman`，含可行性调查与已淘汰方案）。
+> （2026-12-09）；现行合同 = [`docs/contracts/client-ui.md`](../../../docs/contracts/client-ui.md) · [`docs/contracts/cultivation.md`](../../../docs/contracts/cultivation.md)。问题卡 = `_backlog/_archive/settled_issues/2026-12-09-cultivation-drilldown-and-scene-bubble.md`（研究题 `cultivation-clarity-for-chairman`，含可行性调查与已淘汰方案）。
 
 ## 问题
 

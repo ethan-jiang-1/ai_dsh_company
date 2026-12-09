@@ -16,6 +16,7 @@
 
 ## 题名索引
 
+| [cultivation-clarity-for-chairman/](cultivation-clarity-for-chairman/README.md) · HQ 培养区「在培养谁」四角色概念解剖与方案比较：收拢为班子卡下钻专页 + 事故现场划选 / 气泡入口（含 `--work=` 指针口径与可行性调查），附可点击 HTML 原型 | 2 份（含 HTML 原型） | 用户 2026-12-09 观察窗点名（截图圈出培养区）；[培养下钻专页卡](../settled_issues/2026-12-09-cultivation-drilldown-and-scene-bubble.md) | 同卡（[Note](../../../notes/implemented/feature/2026-12-09-cultivation-drilldown-and-scene-bubble.md)） | 2026-12-09 |
 | [hq-tabs-promise-vs-content/](hq-tabs-promise-vs-content/README.md) · HQ 四页签的「名字承诺 vs 页内内容」逐条对照与二轮读码修正：唯一真错位是班子卡住在要务页、只改两格页签名、页面级页签用上游 `SegmentedTabs`；附可点击 HTML 原型 | 3 份（含 HTML 原型） | 用户 2026-12-09 观察窗点名（截图圈出页签行）；[HQ 页签名实对齐卡](../settled_issues/2026-12-09-hq-tabs-promise-vs-content.md) | 同卡（[Note](../../../notes/implemented/feature/2026-12-09-hq-tab-vocabulary-and-native-page-tabs.md)） | 2026-12-09 |
 | 名头 | 材料 | 历史消费者 | 产出的卡 | 归档 |
 |---|---|---|---|---|
