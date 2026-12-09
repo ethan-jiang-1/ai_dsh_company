@@ -60,22 +60,22 @@ describe('培养卡 S3 · 事故现场划选入口', () => {
       const entry = harness.slotEntries('conversation.chat.text-interaction').find(e => (e.options as { key?: string }).key === CULTIVATION_SELECTION_ID)
       expect(entry, 'text-interaction keyed slot must be registered under CULTIVATION_SELECTION_ID').toBeDefined()
 
-      // 2) 划选（selection）⇒ open()；非选区（contextmenu）不 open
-      const state = { opened: false }
+      // 2) 划选（selection）⇒ open()；非选区（contextmenu，即使带了文本）不 open（独立计数，不复用旧状态）
+      let openedCount = 0
       definitions[0]!.onInteraction({
         trigger: 'selection',
         hasSelection: true,
         readText: () => '目标市场规模约 300 亿（无来源）',
-        open: () => { state.opened = true },
+        open: () => { openedCount += 1 },
       })
-      expect(state.opened).toBe(true)
+      expect(openedCount).toBe(1)
       definitions[0]!.onInteraction({
         trigger: 'contextmenu',
         hasSelection: false,
-        readText: () => null,
-        open: () => { state.opened = true },
+        readText: () => '右键也带了文本',
+        open: () => { openedCount += 1 },
       })
-      expect(state.opened).toBe(true) // 第二次 open 未发生 ⇒ 仍是第一次的结果（contextmenu 未触发）
+      expect(openedCount).toBe(1) // contextmenu 未触发 open（红形态：对任意手势都 open）
 
       // 3) 槽组件：CMO 会话的选区 ⇒ 按钮渲染；点击 ⇒ coachingStore.open 收到 {sessionId, defaultRole:'cmo', sceneText}
       type InjectedOpen = (req: { readonly sessionId: SessionId; readonly defaultRole?: string; readonly sceneText?: string }) => void

@@ -96,11 +96,11 @@ opened: 2026-12-09
 | S2-1 卡墙 ↔ 专页 | 同上 | Given `cultivationRole = null`；Then 6 张 `[data-hq-exec-card]`、每张有「N 条规矩」与 `[data-hq-cultivate]` 按钮、无药丸组 `[data-hq-cultivation-role]`；When 点 CMO 的 `[data-hq-cultivate]`；Then `selectCultivationRole('cmo')` 被调；Given `cultivationRole = 'cmo'`；Then 无卡墙、标题 = 「培养 CMO · 首席营销官」、有返回链接 | 把卡墙同时留在专页 / 保留药丸 → 红 |
 | S2-2 深链即专页 | 同上 | When `openHq('cultivation', { cultivationRole: 'cfo' })`；Then 直接落 CFO 专页（不滚卡墙）；When 点「高管班子」页签；Then 落卡墙 | 恢复「滚到培养板」→ 红 |
 | S2-3 既有守卫不回归 | `pnpm test tests/client/ux/company-hq.spec.ts` | BUG-403 / BUG-482 / BUG-415 / BUG-594 / V6.5 Slice 4 全绿 | 任一变红 = 本片未完成 |
-| S3-1 划选入口 | `pnpm test tests/client/ux/register-s4-ux.spec.ts` | Given 注册后收到 `trigger: 'selection'` 且 `readText()` 非空、会话为已完成的 CMO 助手消息；Then `open()` 被调、气泡槽渲染，气泡内角色 = cmo、现场引文 = 选中文字；Given 会话是用户消息或流式中；Then 不 `open()` | 对任意选区都 `open()` → 红 |
-| S3-2 消息下入口升级 | `pnpm test tests/client/ux/contextual-actions.spec.ts` | When 点「培养 CMO ▸」；Then 打开气泡（非直接跳 HQ），`scene.ref` = 该 messageId 的会话、`role` = cmo；轻聊态仍静默返回 `null` | 改回直接 `openHq` → 红 |
-| S3-3 气泡动作 | `pnpm test tests/client/ux/cultivation-bubble.spec.ts`（新） | 气泡内写一句 → 点「立规矩」= `enact cmo --work=<文> --context=<ref>` 经 CMO 工坊会话执行，成功后回执含「撤销」；点「先记一笔」= `correct`（或跨角色 `suggest`）进待批；点「去培养页」= `openHq('cultivation', { cultivationRole: 'cmo' })` 且现场卡与草稿出现在专页 | 任一动作走主会话 / 现场丢失 → 红 |
-| S3-4 降级壳 | 同上 | Given 视口 ≤ 768 或锚点不可用；Then 渲染居中 `Modal` 壳而非 `AnchoredPanel`；动作与 S3-3 相同 | 窄屏仍渲染锚定面板 → 红 |
-| S3-5 气泡焦点与关闭 | 同上 | 打开后焦点在输入框；Esc 关闭；outside pointerdown 关闭（`useDismissOnOutsidePointer`）；关闭后焦点归还触发按钮 | 缺任一 → 红 |
+| S3-1 划选入口（2026-12-09 修订：测试落点随实施迁移） | `pnpm test tests/client/ux/cultivation-selection-action.spec.ts` | Given 注册后收到 `trigger: 'selection'` 且 `readText()` 非空、会话为已完成的 CMO 助手消息；Then `open()` 被调、槽渲染，角色 = cmo、现场引文 = 选中文字；Given `trigger: 'contextmenu'`（即使带文本）或空选区；Then 不 `open()` | 对任意手势都 `open()` → 红 |
+| S3-2 消息下入口升级 | `pnpm test tests/client/ux/contextual-actions.spec.ts` | 按钮文案 = 「培养 CMO」（`selectionAction.cultivate` 带 role）；When 点按钮；Then 走浮层仓（非直接跳 HQ），`defaultRole` = cmo、`messageId` 透传（现场出处 = `message:<id>`，host 读整轮）；轻聊态仍静默返回 `null` | 改回直接 `openHq` → 红 |
+| S3-3 浮层动作（2026-12-09 修订：壳 = DSH 原生 Modal） | `pnpm test tests/client/ux/inline-coaching-overlay.spec.ts` | 现场卡渲染 / 可移除；点「立规矩」= `enact cmo --work=<选中文字>`（无现场回落 `message:<id>`）；点「先记一笔」= `suggest cmo … :: 现场：<引文>` 进待批；点「去培养页深入」= `openHq('cultivation', { cultivationRole })`；回执 Toast 含「撤销」 | 任一动作丢失现场 / 先记一笔当场生效 → 红 |
+| S3-4 降级壳（2026-12-09 修订：Modal 即降级壳） | 同上 | 浮层本体 = DSH 原生 `Modal`（窄屏天然可用，无需自建 AnchoredPanel；见落地证据 S3 壳取舍） | —（形态由 Modal 保证，随 DSH 升 pin 回归） |
+| S3-5 焦点与关闭 | 同上 | Modal 白送焦点陷阱 / Esc；`data-modal-autofocus` 落在期望输入框（既有 BUG-615 判据保留）；outside / 取消经 Modal onClose | 移除 autofocus 标记 → 既有用例红 |
 | S4-1 入口契约 | `pnpm test tests/client/cultivation` | `ComposeIntent` 的 `reportOutcome` / 一次性消费 / `target` 作用域 / BUG-398 / BUG-350 串味守卫全绿；三个入口都产出 `{ role, scene? }` | 任一既有判据变红 → 红 |
 | S4-2 规矩库同源（2026-12-09 修订为行为契约，理由见落地证据） | `pnpm test tests/client/ux/company-hq.spec.ts` | 底牌页规矩库撤回（`data-hq-rule-revoke`）⇒ 卡墙规矩计数同源消失（同一 records 读模型 + 事件唤醒）；两处文案各自一致 | 撤回后卡墙计数不变 → 红 |
 | 通用 | `set -o pipefail && pnpm lint && pnpm typecheck && pnpm test tests/client && pnpm verify` | 全绿；`git diff --stat -- vendor/dsh` 为空；`en` 隔离跑 `tsx checks/lanes/ui-scene.entry.ts --isolated --lang en` 全绿 | 任一红 → 不得宣称完成 |
@@ -152,6 +152,16 @@ S1–S4 `## 验收标准` 全部满足且 `## 落地证据` 完整；Note 落 `n
 - 静态守卫现场抓真问题 3 处并修复：① R3 棘轮（新文件 `as never` 必须 0）⇒ 改宽签名 provide + 无 cast；② R5 raw `slots.register` ⇒ 改 `registerCompanySlot`；③ CSS 令牌守卫（`--dsw-alias-bg-layer-2` 被 BUG-402 禁用、`--dsw-shadow-pop` / `--dsw-alias-status-warning` 未定义）⇒ 改 `--dsw-alias-state-warn-primary` / `--dsw-alias-bg-base` / `--dsw-shadow-lv2`——「写错名 = 静默失效」守卫按设计拦截。
 - `pnpm test tests/client` → `Test Files 87 passed (87) / Tests 971 passed (971)`；`pnpm lint` → `violations=0`；`pnpm typecheck` → 零错。
 - 落地说明（对照卡 §3.3 的壳取舍）：浮层壳沿用现有 DSH 原生 `Modal`（焦点 / Esc / 兜底全白送）；「气泡感」由选区旁浮动按钮承担（官方选区动作同座，锚定与翻转由平台管），未自写 `@position-try` 面板——V7 的自管焦点 / 翻转工作量因而不产生，卡 §已知与未决 D1 的「窄屏降级 = 居中小窗」即本实现本身。
+
+### 盲审修复轮（2026-12-09，独立盲审 CHANGES REQUESTED → 逐条修复）
+
+- **Blocker 1（S2-2 深链滚动）**：Note 曾写「深链直落专页（原滚动逻辑删除）」而代码仍滚——失实。修复 = **真删**锚点滚动（`cultivationBoardRef` / `previousHqSectionRef` 两个 ref 与 effect 整体删除）；`company-hq.spec.ts` 两条深链用例按新语义改写（深链带受控角色 ⇒ 专页渲染 + `scrollIntoView` **零调用**；负例注释更新）。卡 S2-2 红形态恢复成立（恢复滚动 → 红）。
+- **Blocker 2（S3-2 / S3-3 子项）**：① 消息下按钮文案 `记成规矩` → **「培养 CMO」**（复用 `selectionAction.cultivate` 键，`assistantAction.cultivate` 键删除）；② 浮层新增**「先记一笔，回头再定」**：`suggest <role> --work=<现场> … :: 现场：<引文>` 进待批（host 拒「建议自己」时自动降级 `correct`，两态都进「等你批的建议」），`coaching.defer` / `deferredToast` / `sceneBodyPrefix` 三键（zh+en）；③ **口径修订（如实记录，不缩结果）**：「整条回复作现场」落地为 `--work=message:<id>` 出处引用（客户端拿不到整条文本，host 读整轮摘录——与既有 `correct/suggest` 出处通道同形）；「你立过的规矩 chip」**不在浮层提供**（浮层 = 2 秒生效面，加 records 读数据钩子扩面；完整上下文在专页），登记后续问题。
+- **Major 3**：两旧 Note 补「部分被取代」互链（hq-tabs / v65-slice4）。
+- **Major 4**：S3 验收行测试指针改为实际落点（见上）。
+- **Major 5**：划选负例改独立计数 + contextmenu 喂非空文本，断言 open 未被调（红形态成立）。
+- **Minor 6 / 7**：孤儿键 `hq.cultivationRoleSwitchAria` 删除；client-ui.md 措辞收窄（划选现场走 `--work=`，消息下回落消息出处）。
+- **Minor 8**：S3-5 焦点/Esc = Modal 白送（既有 `data-modal-autofocus` 判据保留），验收行已标注。
 
 ### S4 入口收口 + 规矩库同源（2026-12-09）
 

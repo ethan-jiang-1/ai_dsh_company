@@ -236,6 +236,24 @@ describe('V6.5 Slice 4 · InlineCoachingOverlay (shell.overlay 一句话立规�
       await act(async () => { submit2.click(); await Promise.resolve(); await Promise.resolve() })
       expect(executed.at(-1)).toBe(`/cultivation enact cmo --work=${encodeURIComponent('目标市场规模约 300 亿（无来源）')} 市场数据必须标注来源与日期`)
 
+      // 「先记一笔，回头再定」：跨角色 suggest 进待批（不当场生效），现场引文随正文递交
+      await act(async () => {
+        coachingStore.open({ sessionId: 's-1' as SessionId, defaultRole: 'cmo', sceneText: '目标市场规模约 300 亿（无来源）' })
+      })
+      const input3 = document.body.querySelector('[data-coaching-expectation]') as HTMLInputElement
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input3, '市场数据必须标注来源与日期')
+        input3.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+      const deferBtn = document.body.querySelector('[data-coaching-defer]') as HTMLButtonElement
+      expect(deferBtn).not.toBeNull()
+      const callsBeforeDefer = executed.length
+      await act(async () => { deferBtn.click(); await Promise.resolve(); await Promise.resolve() })
+      expect(executed.length).toBe(callsBeforeDefer + 1)
+      expect(executed.at(-1)).toBe(`/cultivation suggest cmo --work=${encodeURIComponent('目标市场规模约 300 亿（无来源）')} 市场数据必须标注来源与日期 :: 现场：目标市场规模约 300 亿（无来源）`)
+      expect(coachingStore.store.getSnapshot()).toBeNull()
+      expect(toastSource.store.getSnapshot()?.text).toContain('等你批的建议')
+
       // 「去培养页深入」：关闭浮层并带所选角色深链进 HQ 培养专页
       await act(async () => {
         coachingStore.open({ sessionId: 's-1' as SessionId, defaultRole: 'cmo' })

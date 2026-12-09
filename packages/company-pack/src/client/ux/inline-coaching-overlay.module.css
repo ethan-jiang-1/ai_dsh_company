@@ -59,6 +59,12 @@
   width: 100%;
   flex-wrap: wrap;
 }
+.wk-coaching-footer-left {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
 .wk-coaching-footer-right {
   display: flex;
   align-items: center;

@@ -867,10 +867,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
   const requestedCultivationRole = useCultivationRole(value => value)
   const hqFocus = useHqFocus(value => value)
   const strategySectionRef = useRef<HTMLElement | null>(null)
-  const cultivationBoardRef = useRef<HTMLDivElement | null>(null)
   // null = 尚未有上一帧：首次挂载就落在本页且带受控角色时也算一次「切入」，必须滚。
-  const previousHqSectionRef = useRef<HqSection | null>(null)
-  const previousCultivationRoleRef = useRef<RoleId | null | undefined>(undefined)
   const livePendingItems = useAttentionItems(value => value)
   const archivedSet = useArchivedSessionSet(useWorkspaces)
   const workspaceItems = useWorkspaceItems(useWorkspaces)
@@ -934,19 +931,6 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     clearHqFocus?.()
   }, [section, hqFocus?.nonce, hqFocus?.target, primarySession?.id, clearHqFocus])
 
-  // 2026-12-09：高管班子页顶新增班子卡墙（6 张卡约 350px），会把培养板与对话工坊推到首屏之下。
-  // 从聊天里的培养入口 `openHq('cultivation', { cultivationRole })` 深链进来时必须直达培养板，
-  // 否则用户点了「培养」却先看到一堵名片墙。只在「切入本页的那一次且带受控角色」滚动：
-  // 直接点页签（无角色）不滚，页内切角色也不滚（section 未变）。
-  useEffect(() => {
-    const enteredCultivation = previousHqSectionRef.current !== 'cultivation'
-    const roleChanged = previousCultivationRoleRef.current !== requestedCultivationRole
-    previousHqSectionRef.current = section
-    previousCultivationRoleRef.current = requestedCultivationRole
-    if (!enteredCultivation || section !== 'cultivation') return
-    if (requestedCultivationRole === null || !roleChanged) return
-    scrollSectionIntoView(cultivationBoardRef.current)
-  }, [section, requestedCultivationRole])
   // BUG-547/565：HQ 已锚定 primarySession，其工作区必须随「以此角色开会」一起下发，
   // 否则主视图停在异盘时会新开在错误工作区；零工作区由 S3 守卫阻止清空主视图。
   const primaryWorkspaceId = useMemo(() => {
@@ -2057,7 +2041,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                       </section>
                     )}
 
-                    <div ref={cultivationBoardRef} data-hq-cultivation-anchor="">
+                    <div data-hq-cultivation-anchor="">
                       <HqCultivationWorkshop
                         CultivationBoard={CultivationBoard}
                         mainSessionId={primarySession?.id}

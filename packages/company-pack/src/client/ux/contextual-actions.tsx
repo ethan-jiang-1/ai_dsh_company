@@ -15,6 +15,7 @@ import { normalizeSeatRoleId } from '../../lib/presence/session-events.ts'
 import { deriveCompanySessionStage, type ProjectionBag } from '../contract/workspace-text.ts'
 import type { COMPANY_NS } from '../locales.ts'
 import { isEmbeddedWorkshopSession, subscribeEmbeddedWorkshopSessions } from '../contract/workshop-sessions.ts'
+import { roleText } from '../roles.ts'
 import { cx } from '../contract/cx.ts'
 import uxSharedCss from './ux-shared.module.css'
 
@@ -151,7 +152,7 @@ export function AssistantCultivateAction({
           })
         }}
       >
-        {t('assistantAction.cultivate')}
+        {t('selectionAction.cultivate', { role: roleText(roleId, 'short', t) })}
       </Button>
     </span>
   )

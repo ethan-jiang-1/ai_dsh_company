@@ -15,10 +15,12 @@ import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type {} from '@deepseek-ai/dsh-client-ui-layout/client'
 import { isRoleId, ROLE_IDS, type RoleId } from '../../lib/shared/role-copy.ts'
 import {
+  correctLine,
   enactLine,
   parseEnactedSlug,
   resolveDraftProblem,
   revokeLine,
+  suggestLine,
   type CultivationActionsFactory,
 } from '../contract/cultivation-actions.ts'
 import type { COMPANY_NS } from '../locales.ts'
@@ -128,18 +130,21 @@ function InlineCoachingOverlayBody({
   const lang = t('meta.language') === 'en' ? 'en' : 'zh'
   const sessionId = request.sessionId
 
+  // 培养卡 S3：现场引文优先作为依据（选中的那几句就是事故点），无现场时回落既有的文件 / 消息出处。
+  const derivedWork = (): string | undefined => {
+    if (scene !== undefined && scene.trim() !== '') return scene.trim()
+    return request.work
+      ?? (typeof request.filePath === 'string' && request.filePath.trim() !== ''
+        ? request.filePath.trim()
+        : typeof request.messageId === 'string' && request.messageId.trim() !== ''
+          ? `message:${request.messageId.trim()}`
+          : undefined)
+  }
+
   const handleSubmit = async (): Promise<void> => {
     if (submittingRef.current || submitting) return
-    // 培养卡 S3：现场引文优先作为依据（选中的那几句就是事故点），无现场时回落既有的文件 / 消息出处。
-    const derivedWork = scene?.trim() !== '' && scene !== undefined && scene.trim() !== ''
-      ? scene.trim()
-      : request.work
-        ?? (typeof request.filePath === 'string' && request.filePath.trim() !== ''
-          ? request.filePath.trim()
-          : typeof request.messageId === 'string' && request.messageId.trim() !== ''
-            ? `message:${request.messageId.trim()}`
-            : undefined)
-    const draft = enactLine(role, expectation, detail, request.contextToken, derivedWork, lang)
+    const derivedWork0 = derivedWork()
+    const draft = enactLine(role, expectation, detail, request.contextToken, derivedWork0, lang)
     if (!draft.ok) {
       setErrorText(resolveDraftProblem(draft.problem, lang))
       return
@@ -194,6 +199,50 @@ function InlineCoachingOverlayBody({
     }
   }
 
+  // 培养卡 2026-12-09 S3：「先记一笔，回头再定」——不当场生效，存为待批记录进培养专页。
+  // 跨角色走 suggest（目标 = 所选角色）；host 拒「建议自己」（face = 目标会话角色）时自动降级
+  // correct（目标 = face.role，即同一角色的本人纠正），两态都进「等你批的建议」。
+  const handleDefer = async (): Promise<void> => {
+    if (submittingRef.current || submitting) return
+    submittingRef.current = true
+    setSubmitting(true)
+    setErrorText(null)
+    try {
+      const work = derivedWork()
+      const body = [detail.trim(), scene !== undefined && scene.trim() !== '' ? `${t('coaching.sceneBodyPrefix')}${scene.trim()}` : ''].filter(part => part !== '').join('\n')
+      const primary = suggestLine(role, expectation, body, undefined, request.contextToken, work, lang)
+      const draft = primary.ok ? primary : correctLine(expectation, body, request.contextToken, work, lang)
+      if (!draft.ok) {
+        submittingRef.current = false
+        setSubmitting(false)
+        setErrorText(resolveDraftProblem(draft.problem, lang))
+        return
+      }
+      const actions = cultivationActions(sessionId)
+      let outcome = await actions.run(draft.line)
+      if (primary.ok && !outcome.ok && /自己/.test(outcome.text)) {
+        const fallback = correctLine(expectation, body, request.contextToken, work, lang)
+        if (fallback.ok) outcome = await actions.run(fallback.line)
+      }
+      if (!mountedRef.current) return
+      if (!outcome.ok) {
+        submittingRef.current = false
+        setSubmitting(false)
+        setErrorText(outcome.text)
+        return
+      }
+      submittingRef.current = false
+      setSubmitting(false)
+      close()
+      toastSource.notify(t('coaching.deferredToast', { role: roleText(role, 'short', t) }), 'success')
+    } catch (error) {
+      if (!mountedRef.current) return
+      submittingRef.current = false
+      setSubmitting(false)
+      setErrorText(error instanceof Error ? error.message : String(error))
+    }
+  }
+
   return (
     <div data-company-inline-coaching="">
       <Modal
@@ -205,21 +254,32 @@ function InlineCoachingOverlayBody({
         closeLabel={t('coaching.cancel')}
         footer={(
           <div className={cx(s['wk-coaching-footer'])}>
-            {openWorkshop !== undefined ? (
+            <div className={cx(s['wk-coaching-footer-left'])}>
               <Button
                 size="sm"
                 variant="ghost"
-                disabled={submitting}
-                data-coaching-open-workshop=""
-                onClick={() => {
-                  const chosen = role
-                  close()
-                  openWorkshop(chosen)
-                }}
+                disabled={submitting || expectation.trim() === ''}
+                data-coaching-defer=""
+                onClick={() => { void handleDefer() }}
               >
-                {t('coaching.openWorkshop')}
+                {t('coaching.defer')}
               </Button>
-            ) : <span />}
+              {openWorkshop !== undefined ? (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  disabled={submitting}
+                  data-coaching-open-workshop=""
+                  onClick={() => {
+                    const chosen = role
+                    close()
+                    openWorkshop(chosen)
+                  }}
+                >
+                  {t('coaching.openWorkshop')}
+                </Button>
+              ) : null}
+            </div>
             <div className={cx(s['wk-coaching-footer-right'])}>
               <Button size="sm" variant="ghost" disabled={submitting} onClick={close}>
                 {t('coaching.cancel')}

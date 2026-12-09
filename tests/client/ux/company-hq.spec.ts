@@ -3560,9 +3560,9 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
   })
 
   // 负例留证 2026-12-09：HQ 页签名不兑现页内。把班子卡墙放回 overview 面板 ⇒ 本用例第 1/2 步红（overview 出现 6 张卡、
-  // cultivation 为 0）；hq.tab.overview 改回「今日早报」或 hq.outcomes.title 改回「决策与成品档案」⇒ 页签名/页内标题断言红；
-  // 删掉切入培养页的锚点滚动 ⇒ 深链断言红。接回后绿。
-  it('HQ 页签名实对齐：班子卡归位「高管班子」、页签名 = 页内标题、深链直达培养板', async () => {
+  // cultivation 为 0）；hq.tab.overview 改回「今日早报」或 hq.outcomes.title 改回「决策与成品档案」⇒ 页签名/页内标题断言红。
+  // 2026-12-09 培养卡 S2 修订：深链带受控角色 ⇒ 直落培养专页（卡墙退场、锚点滚动删除）——恢复滚动或让深链落卡墙都红。
+  it('HQ 页签名实对齐：班子卡归位「高管班子」、页签名 = 页内标题、深链直落培养专页（不滚动）', async () => {
     const hqStore = createHqSectionStore()
     const startupStore = createStartupStore()
     const startRoleSession = vi.fn()
@@ -3643,28 +3643,25 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
       act(() => { (host.querySelector('[data-hq-role-profile="cfo"]') as HTMLButtonElement).click() })
       expect(openRoleProfile).toHaveBeenCalledWith('cfo', 'lead-a')
 
-      // 4) 深链（带受控角色）进本页 → 只滚一次到培养板；直接点页签 / 页内切角色都不滚
+      // 4) 培养卡 S2：深链（带受控角色）进本页 ⇒ 直落培养专页（卡墙退场），全程零滚动；
+      // 返回 = 卡墙；残留角色时用户点回页签也不被拽动（滚动逻辑已删，锚点留着仅供探针定位）。
       ;(anchor as HTMLElement).scrollIntoView = scrollIntoView
-      hqStore.select('overview')
-      await render()
       hqStore.select('cultivation')
       await render(zh, 'cfo')
-      expect(scrollIntoView).toHaveBeenCalledTimes(1)
+      expect(host.querySelector('[data-hq-cultivation-detail]')).not.toBeNull()
+      expect(host.querySelector('[data-hq-executives]')).toBeNull()
+      expect(scrollIntoView).toHaveBeenCalledTimes(0)
       await render(zh, 'cfo')
-      expect(scrollIntoView).toHaveBeenCalledTimes(1)
-      // 页内切换角色（section 未变）不重复滚动
+      expect(scrollIntoView).toHaveBeenCalledTimes(0)
       await render(zh, null)
-      expect(scrollIntoView).toHaveBeenCalledTimes(1)
-
-      // 受控角色残留（用过培养深链后没清）时，用户自己点回页签不应被拽到培养板：
-      // 只有「切入本页」与「角色变化」同一帧发生才算深链。
-      await render(zh, 'cfo')
-      expect(scrollIntoView).toHaveBeenCalledTimes(1)
+      expect(host.querySelector('[data-hq-executives]')).not.toBeNull()
+      expect(scrollIntoView).toHaveBeenCalledTimes(0)
       hqStore.select('overview')
       await render(zh, 'cfo')
       hqStore.select('cultivation')
       await render(zh, 'cfo')
-      expect(scrollIntoView).toHaveBeenCalledTimes(1)
+      expect(host.querySelector('[data-hq-cultivation-detail]')).not.toBeNull()
+      expect(scrollIntoView).toHaveBeenCalledTimes(0)
 
       // 5) 页签名：zh / en 各自成对，且 en 零 CJK
       // 字面量钉住（拿词典自比等于没钉）：改名 / 回退旧文案都必须红。
@@ -3686,9 +3683,9 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     }
   })
 
-  // 负例留证 2026-12-09：从聊天点「培养」而 HQ 尚未打开时，mount 时 section 已是 cultivation——若只认
-  // 「上一帧到本帧」的跃迁，首次挂载（上一帧不存在）会被当成非切入而不滚，培养板被卡墙挡在首屏外。用 null 初值后绿。
-  it('HQ 深链：首次挂载即落在高管班子页且带受控角色时，也滚到培养板一次', async () => {
+  // 负例留证 2026-12-09（培养卡 S2 修订）：从聊天点「培养」而 HQ 尚未打开时冷挂载——深链直落培养专页
+  //（卡墙退场）且零滚动（锚点滚动已随专页删除；恢复滚动即红）。
+  it('HQ 深链：首次冷挂载带受控角色 ⇒ 直落培养专页且零滚动', async () => {
     const hqStore = createHqSectionStore()
     hqStore.select('cultivation')
     hqStore.selectCultivationRole('cfo')
@@ -3743,8 +3740,9 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
           SessionProvider: passthroughSessionProvider,
         })))
       })
-      expect(host.querySelector('[data-hq-cultivation-anchor]')).not.toBeNull()
-      expect(mountScroll).toHaveBeenCalledTimes(1)
+      expect(host.querySelector('[data-hq-cultivation-detail]')).not.toBeNull()
+      expect(host.querySelector('[data-hq-executives]')).toBeNull()
+      expect(mountScroll).toHaveBeenCalledTimes(0)
     } finally {
       if (hadOwnScroll) Object.defineProperty(Element.prototype, 'scrollIntoView', { value: originalScroll, configurable: true, writable: true })
       else Reflect.deleteProperty(Element.prototype, 'scrollIntoView')

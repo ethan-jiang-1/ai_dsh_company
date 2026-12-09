@@ -28,7 +28,7 @@
 - **0s · Hero/净化/选角**：`brand.*` 接管 3 槽（禁 `ui-brand-official`），`hero.options` 留白；`cordis.patch.yml` 关 23 项工程面；`surface-purification.ts` 遮 2 入口（守零 CSS）；`preset-picker/` `shadow-default-only` 独占选角。
 - **10s · 主对话流**：`company-user-text` 染 `@role`/`REQ-###`；委派/团队卡收 1 行胶囊（`TeamToolCard` 优先 `args.agent` 兼容 `target`）；`huddle-ribbon` 互斥 32px 丝带；`board-decision-card`（`-1`）与 `signoff-card`（`0`）双闸可折叠；`turn-tail` 含交付收单行。
 - **30s · 右栏与左栏**：`live-matter-desk` 单纵轴「本案现场」+ `ArchiveHubTab`；`company-guide`「今日案头」；`company-resources` 阅卷溯源/复制/修订/合一复核；`RoleBadge` 静默常态。
-- **60s · 总部 HQ 与立规矩**：`company-hq.tsx` 挂 `sidebar.panellist` + `main` 四空间；`inline-coaching-overlay.tsx` 挂 `shell.overlay` 调 `/cultivation enact` 并经 Toast 撤销。
+- **60s · 总部 HQ 与立规矩**：`company-hq.tsx` 挂 `sidebar.panellist` + `main` 四空间；「高管班子」页 = 班子卡墙（每卡「培养」+ 待批数）↔ 按所选角色下钻的培养专页（工坊会话随所选角色，培养动作经该会话执行过 host 角色闸；无「只读视角」状态）；划选已完成回复（现场引文走 `--work=`）/ 消息下按钮（回落消息出处）经 `inline-coaching-overlay.tsx` 调 `/cultivation enact` 并经 Toast 撤销（[v65-cultivation-drilldown](../../notes/implemented/feature/2026-12-09-cultivation-drilldown-and-scene-bubble.md)）。
 
 ## 3. 安全红线、平台红区外挂登记与设计语言守卫
 
