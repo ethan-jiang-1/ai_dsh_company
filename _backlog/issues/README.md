@@ -6,6 +6,7 @@
 
 | 问题卡 | 状态 | 类型 | 毕业 | 摘要 |
 |---|---|---|---|---|
+| [培养区改班子卡下钻专页 + 事故现场气泡](2026-12-09-cultivation-drilldown-and-scene-bubble.md) | 待落地 | Feature | 做 | 老板在培养面一眼知道在培养谁：工坊会话当座位（host 零改）、药丸 / 只读态退场、卡墙 ↔ 专页、划选 / 消息下弹气泡带现场进专页（窄屏退居中小窗） |
 
 （2026-12-09 质量门禁债务天花板与入口指纹加固卡已结归档：零新增门禁（72/72）、零改 `vendor/dsh/`、零上调既有基线——A1 新增债务天花板 spec（JSON 上限只降不升 + 覆盖率地板总和下限 + 双 oxlint 配置全键指纹 + 全形态抑制格式）；A2 补零语料 / 零 client 半 / 台账 0 行 / `it.todo` 四处 fail-closed 与跳过改道；A3 把「每门一条可复现红配方」并入既有 `gate-wiring` 并为 4 门补真配方；A4 守卫→事故反查表与窗口具名守卫率（仅做账）；两轮独立只读盲审 4B/4M → 2B/2M 全部修复并实跑反证；去向 = [Note](../../notes/implemented/process/2026-12-09-quality-gate-debt-ceiling-and-fingerprint.md)，卡片见[归档](../_archive/settled_issues/2026-12-09-quality-gate-debt-ceiling-and-fingerprint.md)，研究题随唯一消费者整目录迁入[研究归档](../_archive/research/README.md)。）
 

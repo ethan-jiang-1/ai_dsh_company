@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>现状复刻 · 培养区</title><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="proto.css"></head><body><div id="root"></div>
+<script src="proto-common.js"></script><script src="proto-legacy.js"></script>
+<script>
+
+P.boot({
+  title:'现状复刻：培养区（今天的样子）',
+  lead:'先把问题复现：试试切换「活动会话」与点药丸，看左右两栏什么时候对不上。',
+  state:{active:'ceo',pill:'cmo'},
+  controls:[{label:'活动会话（你正站在哪个会话）',key:'active',opts:[['ceo','CEO'],['cmo','CMO'],['cfo','CFO']]}],
+  verdict:[['怎么玩','活动会话=CEO，点药丸 CMO：左边变只读、右边仍是 CEO，且无从判断「我在培养谁」。再把活动会话切成 CMO，才有按钮。','bad'],['问题','四个角色概念叠在一屏：卡墙 / 药丸 / 操作座位 / 右栏。看得到却点不了。','bad']],
+  render:(st)=>P.legacy(st,false),
+  actions:P.legacyActions,
+});
+</script></body></html>

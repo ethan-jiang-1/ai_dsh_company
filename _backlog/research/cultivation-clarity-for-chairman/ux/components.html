@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>培养控件清单</title><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="proto.css"></head><body><div id="root"></div>
+<script src="proto-common.js"></script>
+<script>
+
+const st=P.seed();
+const cell=(h,sig,body,use)=>`<div class="gal"><h3>${h}</h3><div class="sig">${sig}</div>${body}<div class="use">${use}</div></div>`;
+document.getElementById('root').innerHTML=`<div class="lab"><h1>培养控件清单（把培养区拆成可复用件）</h1><p class="lead">每个件只认「角色 + 可选现场」，在哪放都一样：班子页、原位小窗、对话消息下、成品页。<a href="index.html">← 全部方案</a></p>
+<div class="gallery">`
++cell('① CultivateButton <span class="tag rec">入口件</span>','props: { role, scene? }\n→ 发布 CultivationEntry，打开该角色的培养专页',
+  `<button class="btn sm acc">培养 CMO ▸</button> &nbsp; <button class="btn sm">培养 ▸</button>`,
+  '放在：对话消息下（现有「记成规矩」位）· 成品页 · 班子卡。另有「划选入口」见 ⑦。')
++cell('② SceneCard <span class="tag rec">现场件</span>','props: { scene: {kind:"session"|"deliverable", ref, turn?, label?}, removable }\n只带引用；摘录由 host 读后写入记录',
+  `<div class="scene"><b>事故现场 · 随这条规矩一起存档，作为依据</b><button class="btn ghost sm x">移除</button><q>对话「委派 CMO 起草 MRD 并评审」· 第 12 轮 · CMO：“……目标市场规模约 300 亿……”</q></div>`,
+  '放在：专页顶部 / 原位小窗顶部。同一张卡，两处共用。')
++cell('③ RuleComposer <span class="tag rec">就是你说的「弹出来那个框框」</span>','props: { role, scene?, onDone }\n一句话 + 常用句 chip + 立规矩',
+  `<div class="chips"><button class="btn sm">写 MRD 前先做竞品对比</button><button class="btn sm">市场数据必须标注来源与日期</button></div>${P.enactBox('cmo')}`,
+  '三个壳，同一个件：气泡（默认，锚定在划选 / 按钮旁）· 居中小窗（窄屏降级，现有 Modal）· 专页（内联）。')
++cell('④ ProposalList','props: { role, scope: "role" | "all" }\n采纳 / 拒绝',
+  P.propsOf(st,'cmo').map(p=>P.propRow(p)).join(''),'放在：专页；方案 3 的跨角色总览用 scope="all"。')
++cell('⑤ RuleList','props: { role | "all" }\n有效 / 撤回；带「附现场」可回溯',
+  P.rulesOf(st,'cmo').map(r=>P.ruleRow(r)).join(''),'放在：专页；底牌与规矩页的规矩库用 role="all"，数据同源，不再两个家。')
++cell('⑥ RoleHeader','props: { role, counts }\n专页标题：这一页只有这一个人',
+  `<div style="display:flex;gap:10px;align-items:center">${P.av('cmo','lg')}<div><b style="font-size:16px">培养 ${P.ROLES.cmo.n}</b><div class="meta">2 条规矩 · 1 条待你批</div></div></div>`,'放在：专页顶；班子卡也用同一份计数。')
++cell('⑦ SelectionAction <span class="tag rec">划选入口</span>','注册：uiConversation.interactions.register({ id, onInteraction })\n槽：conversation.chat.text-interaction（与官方「引用」同构）',`<button class="btn sm acc">培养 CMO</button>`,'划选 CMO 的回复 → 选区旁浮出；点开 = 气泡，选中文字作现场。')
++`</div></div>`;
+</script></body></html>

@@ -89,7 +89,7 @@ import type {
 } from '../contract/hq-views.ts'
 import { SegmentedTabPanels } from '../contract/SegmentedTabPanels.tsx'
 import { ATTENTION_KEYS, formatAttentionWhat } from '../contract/attention-format.ts'
-import { ROLE_MARK, RolePillContent, readPresetFromSnapshot } from '../contract/RoleBadge.tsx'
+import { ROLE_MARK, readPresetFromSnapshot } from '../contract/RoleBadge.tsx'
 import { cx } from '../contract/cx.ts'
 import roleBadgeCss from '../contract/RoleBadge.module.css'
 import primitivesCss from '../contract/primitives.module.css'
@@ -422,9 +422,6 @@ function HqCultivationWorkshop({
   archivedSet,
   requestedRole,
   onSelectRole,
-  onEnactRule,
-  startRoleSession,
-  workspaceId,
   sessions,
   cultivationFiles,
   cultivationActions,
@@ -447,9 +444,6 @@ function HqCultivationWorkshop({
   readonly archivedSet: ReadonlySet<string>
   readonly requestedRole?: RoleId | null | undefined
   readonly onSelectRole?: ((role: RoleId | null) => void) | undefined
-  readonly onEnactRule?: ((role: RoleId) => void) | undefined
-  readonly startRoleSession?: ((roleId: RoleId, workspaceId?: string) => void) | undefined
-  readonly workspaceId?: string | undefined
   readonly sessions: ISessions
   readonly cultivationFiles: CultivationFiles
   readonly cultivationActions: CultivationActionsFactory
@@ -472,7 +466,6 @@ function HqCultivationWorkshop({
   // BUG-453：无公司主会话时不传假 'hq-none' ID 触发后端 read/follow RPC 与轮询。
   const panelData = useCultivationPanelData(cultivationFiles, effectiveSessionId, { enabled: hasMainSession })
   const feedback = useCultivationFeedback(followEvents, effectiveSessionId, hasMainSession)
-  const actions = useMemo(() => cultivationActions(effectiveSessionId), [cultivationActions, effectiveSessionId])
   const scopedSources = useMemo(() => contextSources(effectiveSessionId), [contextSources, effectiveSessionId])
 
   const [localRole, setLocalRole] = useState<RoleId | null>(null)
@@ -497,15 +490,10 @@ function HqCultivationWorkshop({
     ? (requestedRole ?? viewerRole)
     : (localRole ?? requestedRole ?? viewerRole)
   const effectiveRoleId: RoleId | null = effectiveRole !== null && isRoleId(effectiveRole) ? effectiveRole : null
-  const workshopRoleId: RoleId | null = viewerRole !== null && isRoleId(viewerRole) ? viewerRole : null
-  const isReadOnlyInspection = effectiveRole !== null && effectiveRole !== viewerRole
-  const pickRole = (role: RoleId): void => {
-    if (isControlledRole) {
-      onSelectRole(role)
-      return
-    }
-    setLocalRole(role)
-  }
+  // 培养卡 2026-12-09 S1（座位机制）：工坊会话跟随**所选角色**，不再绑 viewerRole。
+  // 培养动作（adopt / reject / verify / revoke）经该角色的工坊会话执行，host 角色闸
+  // （认执行会话的 agentPreset）天然通过——host 零改动。药丸 ≠ 座位导致的「只读视角」随之消失。
+  const workshopRoleId: RoleId | null = effectiveRoleId
 
   const hasCwd = cwd !== undefined && cwd.trim() !== ''
   const key = mainSessionId !== undefined && workshopRoleId !== null
@@ -516,8 +504,23 @@ function HqCultivationWorkshop({
   const started = mainSessionId !== undefined && hasCwd && workshopRoleId !== null && startedSession === startScopeKey
   const rawStoredId = key === null ? null : safeStorageGet(key)
   const hasStoredKey = rawStoredId !== null && rawStoredId !== ''
-  const shouldConnect = workshopRoleId !== null && (started || (hasCwd && hasStoredKey && !archivedSet.has(rawStoredId)))
-
+  // 显式选中某角色（卡墙「培养」/ 深链 / 页内点选）= 用户已表态要培养这个人 ⇒ 工坊自动起，不再要他点「启动」。
+  const explicitRole = isControlledRole ? requestedRole !== null : localRole !== null
+  const shouldConnect = workshopRoleId !== null
+    && (started || (hasCwd && hasStoredKey && !archivedSet.has(rawStoredId)) || (hasCwd && explicitRole))
+  // 工坊未就绪 ≠ 角色不对：就绪前动作面暂不可用（显示准备中），就绪后一律可写。
+  const workshopReady = workshop.status === 'ready' && workshop.scopeKey === effectScopeKey
+  // S1 座位回落：effectiveRole === viewerRole 时主会话本身就是合格座位（同角色 ⇒ host 闸等价过），
+  // 工坊未起也能立规矩 / 采纳（默认视图零回归）；跨角色（药丸 ≠ 座位）必须等该角色的工坊就绪。
+  const seatSessionId: SessionId | undefined = workshopReady
+    ? workshop.sessionId
+    : effectiveRole !== null && effectiveRole === viewerRole
+      ? effectiveSessionId
+      : undefined
+  const actions = useMemo(
+    () => (seatSessionId === undefined ? undefined : cultivationActions(seatSessionId)),
+    [cultivationActions, seatSessionId],
+  )
   const archivedSetRef = useRef(archivedSet)
   archivedSetRef.current = archivedSet
   const byIdRef = useRef(byId)
@@ -698,51 +701,17 @@ function HqCultivationWorkshop({
           <div className={cx(s['wk-hq-empty'])}>{t('hq.cultivationWaiting')}</div>
         ) : (
           <>
-            <div className={cx(uxSharedCss['wk-hq-role-switcher'])} role="group" aria-label={t('hq.cultivationRoleSwitchAria')}>
-              {ROLE_IDS.map(roleId => (
-                <Pill
-                  key={roleId}
-                  active={effectiveRole === roleId}
-                  aria-pressed={effectiveRole === roleId}
-                  data-hq-cultivation-role={roleId}
-                  onClick={() => { pickRole(roleId) }}
-                >
-                  <RolePillContent roleId={roleId} t={t} />
-                </Pill>
-              ))}
-              {onEnactRule !== undefined ? (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  data-hq-bench-enact=""
-                  onClick={() => { onEnactRule(effectiveRoleId ?? 'ceo') }}
-                >
-                  {t('hq.rules.newRule')}
-                </Button>
-              ) : null}
-            </div>
-            {isReadOnlyInspection && effectiveRoleId !== null ? (
-              <div className={cx(s['wk-hq-readonly-banner'])} data-hq-cultivation-readonly="">
+            {actions === undefined && effectiveRoleId !== null && workshop.status !== 'error' ? (
+              <div className={cx(s['wk-hq-readonly-banner'])} data-hq-cultivation-preparing="">
                 <span className={cx(primitivesCss['wk-meta'])}>
-                  {viewerRole === null
-                    ? t('hq.cultivationReadOnlyNoViewer', { role: roleText(effectiveRoleId, 'short', t) })
-                    : t('hq.cultivationReadOnlyRole', {
-                      role: roleText(effectiveRoleId, 'short', t),
-                      current: roleText(viewerRole, 'short', t, roleLabel(viewerRole)),
-                    })}
+                  {t('hq.cultivationPreparingSeat', { role: roleText(effectiveRoleId, 'short', t) })}
                 </span>
-                {startRoleSession !== undefined ? (
-                  <Button size="sm" variant="outline" onClick={() => { if (workspaceId === undefined) startRoleSession(effectiveRoleId); else startRoleSession(effectiveRoleId, workspaceId) }}>
-                    {t('hq.cultivationStartRoleSession', { role: roleText(effectiveRoleId, 'short', t) })}
-                  </Button>
-                ) : null}
               </div>
             ) : null}
             <CultivationBoard
               language={lang}
               intentScope="hq"
               defaultCollapseJournal
-              readOnlyRole={isReadOnlyInspection}
               viewerRole={effectiveRole}
               viewerLabel={effectiveRole === null ? null : roleText(effectiveRole, 'label', t, roleLabel(effectiveRole))}
               workspaceLabel={workspaceLabelOf(cwd)}
@@ -754,7 +723,7 @@ function HqCultivationWorkshop({
               unexpandedRecords={panelData.unexpandedRecords}
               feedback={feedback}
               feedbackReachable
-              actions={isReadOnlyInspection ? undefined : actions}
+              actions={actions}
               onRefresh={panelData.refresh}
               contextSources={scopedSources}
               currentSessionId={mainSessionId}
@@ -766,11 +735,6 @@ function HqCultivationWorkshop({
         )}
       </div>
       <section className={cx(s['wk-hq-cultivation-chat'])} aria-label={t('hq.tab.cultivation')}>
-        {isReadOnlyInspection && workshopRoleId !== null ? (
-          <div className={cx(primitivesCss['wk-meta'])} data-hq-workshop-owner="">
-            {t('hq.cultivationWorkshopOwner', { role: roleText(workshopRoleId, 'short', t) })}
-          </div>
-        ) : null}
         {mainSessionId === undefined ? (
           <div className={cx(s['wk-hq-cultivation-empty'])}>
             <p className={cx(s['wk-hq-subtitle'])}>{t('hq.cultivationWaiting')}</p>
@@ -1170,6 +1134,16 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     () => (hqRulesData.records ?? []).filter(rec => rec.status === 'open').length,
     [hqRulesData.records],
   )
+  // 培养卡 S2：卡墙每卡的「待你批」数（open 记录按目标角色计），让老板不点进去也知道哪位有事。
+  const pendingByRole = useMemo(() => {
+    const counts = new Map<RoleId, number>()
+    for (const rec of hqRulesData.records ?? []) {
+      if (rec.status === 'open' && isRoleId(rec.targetRole)) {
+        counts.set(rec.targetRole, (counts.get(rec.targetRole) ?? 0) + 1)
+      }
+    }
+    return counts
+  }, [hqRulesData.records])
   const triggerInlineEnact = useCallback((defaultRole?: RoleId) => {
     if (primaryId === undefined) return
     if (openInlineCoaching !== undefined) {
@@ -1990,69 +1964,98 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                 keepAliveVisited: true,
                 render: () => (
                   <div data-hq-space="bench">
-                    <section className={cx(s['wk-hq-section'])} data-hq-executives="">
-                      <div className={cx(s['wk-hq-section-head'])}>
-                        <h2 className={cx(s['wk-hq-section-title'])}>{t('hq.execWallHeading')}</h2>
-                        <p className={cx(s['wk-hq-subtitle'])}>{t('hq.execWallSubtitle')}</p>
+                    {requestedCultivationRole !== null ? (
+                      <div className={cx(s['wk-hq-section-head'])} data-hq-cultivation-detail="">
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          data-hq-cultivation-back=""
+                          onClick={() => { selectCultivationRole?.(null) }}
+                        >
+                          {t('hq.cultivationBack')}
+                        </Button>
+                        <h2 className={cx(s['wk-hq-section-title'])}>
+                          {isRoleId(requestedCultivationRole) ? t('hq.cultivateHeading', { role: roleText(requestedCultivationRole, 'label', t) }) : ''}
+                        </h2>
                       </div>
-                      <div className={cx(s['wk-hq-exec-grid'])}>
-                        {ROLE_IDS.map((roleId) => {
-                          const status = roleStatusMap.get(roleId) ?? 'ready'
-                          const statusTone = status === 'running' ? 'info' : status === 'active' ? 'success' : 'outline'
-                          const statusKey: CompanyKey = status === 'running'
-                            ? 'hq.execStatusRunning'
-                            : status === 'active'
-                              ? 'hq.execStatusActive'
-                              : 'hq.execStatusReady'
-                          const activeRuleCount = activeRulesByRole.get(roleId) ?? 0
-                          return (
-                            <article key={roleId} className={cx(s['wk-hq-exec-card'])} data-hq-exec-card={roleId}>
-                              <div className={cx(s['wk-hq-exec-head'])}>
-                                <span className={cx(uxSharedCss['wk-role-avatar'])} data-role={roleId}>{roleText(roleId, 'short', t)}</span>
-                                <div className={cx(s['wk-hq-exec-id'])}>
-                                  <div className={cx(s['wk-hq-exec-name'])}>{roleText(roleId, 'label', t)}</div>
-                                  <div className={cx(s['wk-hq-exec-tags'])}>
-                                    <Tag tone={statusTone}>{t(statusKey)}</Tag>
-                                    {activeRuleCount > 0 ? (
-                                      <span className={cx(primitivesCss['wk-meta'], uxSharedCss['wk-tabular'])}>{t('hq.execActiveRules', { count: activeRuleCount })}</span>
-                                    ) : null}
+                    ) : (
+                      <section className={cx(s['wk-hq-section'])} data-hq-executives="">
+                        <div className={cx(s['wk-hq-section-head'])}>
+                          <h2 className={cx(s['wk-hq-section-title'])}>{t('hq.execWallHeading')}</h2>
+                          <p className={cx(s['wk-hq-subtitle'])}>{t('hq.execWallSubtitle')}</p>
+                        </div>
+                        <div className={cx(s['wk-hq-exec-grid'])}>
+                          {ROLE_IDS.map((roleId) => {
+                            const status = roleStatusMap.get(roleId) ?? 'ready'
+                            const statusTone = status === 'running' ? 'info' : status === 'active' ? 'success' : 'outline'
+                            const statusKey: CompanyKey = status === 'running'
+                              ? 'hq.execStatusRunning'
+                              : status === 'active'
+                                ? 'hq.execStatusActive'
+                                : 'hq.execStatusReady'
+                            const activeRuleCount = activeRulesByRole.get(roleId) ?? 0
+                            return (
+                              <article key={roleId} className={cx(s['wk-hq-exec-card'])} data-hq-exec-card={roleId}>
+                                <div className={cx(s['wk-hq-exec-head'])}>
+                                  <span className={cx(uxSharedCss['wk-role-avatar'])} data-role={roleId}>{roleText(roleId, 'short', t)}</span>
+                                  <div className={cx(s['wk-hq-exec-id'])}>
+                                    <div className={cx(s['wk-hq-exec-name'])}>{roleText(roleId, 'label', t)}</div>
+                                    <div className={cx(s['wk-hq-exec-tags'])}>
+                                      <Tag tone={statusTone}>{t(statusKey)}</Tag>
+                                      {activeRuleCount > 0 ? (
+                                        <span className={cx(primitivesCss['wk-meta'], uxSharedCss['wk-tabular'])}>{t('hq.execActiveRules', { count: activeRuleCount })}</span>
+                                      ) : null}
+                                      {(pendingByRole.get(roleId) ?? 0) > 0 ? (
+                                        <span className={cx(primitivesCss['wk-meta'], uxSharedCss['wk-tabular'])} data-hq-pending={roleId}>{t('hq.execPendingSuggestions', { count: pendingByRole.get(roleId) ?? 0 })}</span>
+                                      ) : null}
+                                    </div>
                                   </div>
                                 </div>
-                              </div>
-                              <p className={cx(s['wk-hq-exec-charter'])}>{t(`roleProfile.${roleId}.charter`)}</p>
-                              <div className={cx(s['wk-hq-exec-actions'])}>
-                                <Button
-                                  size="sm"
-                                  variant="primary"
-                                  data-hq-start-role={roleId}
-                                  onClick={() => { startRoleSession?.(roleId, primaryWorkspaceId) }}
-                                >
-                                  {t('hq.execStartSession')}
-                                </Button>
-                                <Button
-                                  size="sm"
-                                  variant="ghost"
-                                  data-hq-role-profile={roleId}
-                                  onClick={() => { openRoleProfile?.(roleId, primarySession?.id) }}
-                                >
-                                  {t('hq.execViewProfile')}
-                                </Button>
-                                {primaryId !== undefined ? (
+                                <p className={cx(s['wk-hq-exec-charter'])}>{t(`roleProfile.${roleId}.charter`)}</p>
+                                <div className={cx(s['wk-hq-exec-actions'])}>
+                                  <Button
+                                    size="sm"
+                                    variant="primary"
+                                    data-hq-start-role={roleId}
+                                    onClick={() => { startRoleSession?.(roleId, primaryWorkspaceId) }}
+                                  >
+                                    {t('hq.execStartSession')}
+                                  </Button>
                                   <Button
                                     size="sm"
                                     variant="ghost"
-                                    data-hq-enact-role={roleId}
-                                    onClick={() => { triggerInlineEnact(roleId) }}
+                                    data-hq-role-profile={roleId}
+                                    onClick={() => { openRoleProfile?.(roleId, primarySession?.id) }}
                                   >
-                                    {t('hq.execEnactRule')}
+                                    {t('hq.execViewProfile')}
                                   </Button>
-                                ) : null}
-                              </div>
-                            </article>
-                          )
-                        })}
-                      </div>
-                    </section>
+                                  {primaryId !== undefined ? (
+                                    <Button
+                                      size="sm"
+                                      variant="ghost"
+                                      data-hq-enact-role={roleId}
+                                      onClick={() => { triggerInlineEnact(roleId) }}
+                                    >
+                                      {t('hq.execEnactRule')}
+                                    </Button>
+                                  ) : null}
+                                  {primaryId !== undefined ? (
+                                    <Button
+                                      size="sm"
+                                      variant="primary"
+                                      data-hq-cultivate={roleId}
+                                      onClick={() => { selectCultivationRole?.(roleId) }}
+                                    >
+                                      {t('hq.cultivateRole')}
+                                    </Button>
+                                  ) : null}
+                                </div>
+                              </article>
+                            )
+                          })}
+                        </div>
+                      </section>
+                    )}
 
                     <div ref={cultivationBoardRef} data-hq-cultivation-anchor="">
                       <HqCultivationWorkshop
@@ -2065,9 +2068,6 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                         archivedSet={expandedArchivedSet}
                         requestedRole={requestedCultivationRole}
                         onSelectRole={selectCultivationRole}
-                        onEnactRule={primaryId === undefined ? undefined : (roleId) => { triggerInlineEnact(roleId) }}
-                        startRoleSession={startRoleSession}
-                        workspaceId={primaryWorkspaceId}
                         sessions={sessions}
                         cultivationFiles={cultivationFiles}
                         cultivationActions={cultivationActions}

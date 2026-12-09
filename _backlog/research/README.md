@@ -60,6 +60,7 @@ opened: YYYY-MM-DD
 
 | 研究题 | 状态 | 开题日 | 一句话说明 |
 |---|---|---|---|
+| [cultivation-clarity-for-chairman](cultivation-clarity-for-chairman/README.md) | 调研中 | 2026-12-09 | HQ 培养区让老板分不清「在培养谁」：已收拢为下钻专页 + 事故现场气泡的定稿方案，产出[落地卡](../issues/2026-12-09-cultivation-drilldown-and-scene-bubble.md) |
 
 （2026-12-09 quality-gate-decay-and-bypass-economics 随其唯一消费者卡结项，整目录迁入[研究归档](../_archive/research/README.md)；结论已成为债务天花板 spec、`gate-wiring` 留证与守卫反查的现行机械面。）
 

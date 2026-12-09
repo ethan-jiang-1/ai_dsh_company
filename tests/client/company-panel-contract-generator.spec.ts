@@ -916,6 +916,8 @@ describe('company panel contract generator (all registered panels × real SlotRe
       unary: {
         'workspaceFiles/read': { ok: false, error: 'permission denied' },
         'workspaceFiles/list': { ok: false, error: 'permission denied' },
+        // 培养卡 S1：选中非当前会话角色时工坊会话自动起（真 RPC），在此给确定性应答
+        'session/create': ok({ sessionId: 'sess-cult-seat' }),
         'session/page': ok({ records: [], hasMore: false }),
         'settings/mutate': ok({
           autoGenerate: false, ns: 'locale', schema: {}, value: { preference: 'en' },
@@ -950,9 +952,10 @@ describe('company panel contract generator (all registered panels × real SlotRe
     expect(hqTabs.length).toBeGreaterThanOrEqual(4)
     await act(async () => { hqTabs[3]!.click() })
     await flushMicrotasks()
-    const cfoPill = hqView.container.querySelector<HTMLElement>('[data-hq-cultivation-role="cfo"]')
-    expect(cfoPill, 'HQ cultivation role switcher must expose non-viewer CFO pill').not.toBeNull()
-    await act(async () => { cfoPill!.click() })
+    // 培养卡 S2：药丸退场，跨角色走卡墙「培养」按钮下钻（同一只读与 loading 卫生判据改在专页上验）
+    const cultivateBtn = hqView.container.querySelector<HTMLElement>('[data-hq-cultivate="cfo"]')
+    expect(cultivateBtn, 'HQ bench wall must expose cross-role cultivate button (CFO)').not.toBeNull()
+    await act(async () => { cultivateBtn!.click() })
     await flushMicrotasks()
     const loadingStrings = [...new Set(
       [...Object.entries(companyZh), ...Object.entries(companyEn)]
@@ -967,12 +970,12 @@ describe('company panel contract generator (all registered panels × real SlotRe
       }
     }
 
-    expect(hqView.container.querySelector('[data-hq-cultivation-readonly]'), 'inspecting another role must show read-only banner').not.toBeNull()
-    assertNotStuckLoading(hqView.container.textContent ?? '', 'HQ read-only cultivation zh')
-    assertNoRawI18nKeys(hqView.container.textContent ?? '', 'HQ read-only cultivation zh')
+    expect(hqView.container.querySelector('[data-hq-cultivation-detail]'), 'cultivating another role must land on the drilldown detail page').not.toBeNull()
+    assertNotStuckLoading(hqView.container.textContent ?? '', 'HQ cultivation detail zh')
+    assertNoRawI18nKeys(hqView.container.textContent ?? '', 'HQ cultivation detail zh')
     await act(async () => { locale.setLocale('en') })
     await flushMicrotasks()
-    assertNotStuckLoading(hqView.container.textContent ?? '', 'HQ read-only cultivation en')
+    assertNotStuckLoading(hqView.container.textContent ?? '', 'HQ cultivation detail en')
     assertEnglishUiClean(hqView.container.textContent ?? '', 'HQ read-only cultivation en')
     assertNoRawI18nKeys(hqView.container.textContent ?? '', 'HQ read-only cultivation en')
     await hqHarness.rt.dispose()

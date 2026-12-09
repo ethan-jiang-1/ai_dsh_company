@@ -1453,7 +1453,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
           openSession: vi.fn(),
           startRoleSession,
           useSessions: <S>(sel: (v: typeof sessionsState) => S) => sel(sessionsState),
-          sessions: { retain: vi.fn(), create: vi.fn() },
+          sessions: { retain: vi.fn((id: SessionId) => ({ id, ready: Promise.resolve({}), release: vi.fn() })), create: vi.fn(async () => 'cult-cfo-x' as SessionId) },
           cultivationFiles: {
             listJournal: vi.fn(async () => []),
             readHead: vi.fn(async () => null),
@@ -1487,40 +1487,24 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     }
 
     await renderHq()
-    // Pre-focused on CFO (read-only since active session is CEO): shows CFO adopted method & zero write buttons!
-    // Right-hand empty workshop honestly shows viewerRole (CEO) avatar because launching starts a CEO cultivation thread.
-    expect(host.textContent).toContain(zh['hq.cultivationStart'])
-    expect(host.querySelector('[data-role="ceo"]')).not.toBeNull()
-    expect(host.querySelectorAll('[data-hq-cultivation-role]')).toHaveLength(6)
+    // 培养卡 S1（座位机制）：主会话 CEO + 选中 CFO = 显式表态 ⇒ 工坊以 cfo 自动起且就绪（retain stub 立即 ready），
+    // 不再有只读视角；动作面（采纳 / 拒绝）直出。药丸已退场（S2 下钻专页的契约，见 S2 用例）。
     expect(host.textContent).toContain('discount-ltv-check')
-    expect(host.querySelector('[data-hq-cultivation-readonly]')).not.toBeNull()
+    expect(host.querySelector('[data-hq-cultivation-readonly]')).toBeNull()
+    expect(host.textContent).not.toContain(zh['hq.cultivationReadOnlyRole'].slice(0, 12))
     const btnLabels = [...host.querySelectorAll('button')].map(b => b.textContent?.trim())
-    expect(btnLabels).not.toContain(CULTIVATION_COPY.adopt)
-    expect(btnLabels).not.toContain(CULTIVATION_COPY.reject)
-    expect(btnLabels).not.toContain(CULTIVATION_COPY.revoke)
-    expect(btnLabels).not.toContain(CULTIVATION_COPY.verifyPass)
-    expect(btnLabels).not.toContain(CULTIVATION_COPY.verifyFail)
-    expect(btnLabels).not.toContain(CULTIVATION_COPY.composeOpen)
-    // Cross-role read-only inspection hides orphaned compose heading, current-session ratings, and misleading slash command fallback
-    expect(host.textContent).not.toContain('/cultivation adopt cfo-open')
-    expect(host.textContent).not.toContain(CULTIVATION_COPY.boardMainTitle)
-    expect(host.textContent).not.toContain(CULTIVATION_COPY.feedbackTitle)
-    const startRoleBtn = host.querySelector('[data-hq-cultivation-readonly] button') as HTMLButtonElement
-    await act(async () => { startRoleBtn.click() })
-    expect(startRoleSession).toHaveBeenCalledWith('cfo')
+    expect(btnLabels).toContain(CULTIVATION_COPY.adopt)
+    expect(btnLabels).toContain(CULTIVATION_COPY.reject)
+    // 旧「开启 CFO 会话以治理」跳转按钮已不存在（工坊自动起，不再要求用户离开 HQ）
+    expect(host.textContent).not.toContain(zh['hq.cultivationStartRoleSession'].replace('{role}', 'CFO'))
 
-    // Click VP-Eng pill then reset requestedRole -> null externally (e.g. openHq('cultivation')): MUST return to viewerRole (CEO)
-    // without localRole shadowing
-    const vpEngPill = host.querySelector('[data-hq-cultivation-role="vp-eng"]') as HTMLButtonElement
-    await act(async () => { vpEngPill.click() })
-    await renderHq()
-    expect(host.querySelector('[data-hq-cultivation-readonly]')).not.toBeNull()
+    // 培养卡 S2：跨角色切换走「卡墙 → 培养」下钻（见 S2 用例），不再有页内药丸；
+    // 复位（openHq('cultivation') / 返回）= 回 viewerRole（CEO）座位：主会话即座位，动作面立即回落可用。
     hqStore.selectCultivationRole(null)
     await renderHq()
-    expect(host.querySelector('[data-hq-cultivation-readonly]')).toBeNull()
     expect([...host.querySelectorAll('button')].map(b => b.textContent?.trim())).toContain(CULTIVATION_COPY.composeOpen)
 
-    // Uncontrolled mode (no selectCultivationRole callback): clicking pills switches locally cleanly
+    // Uncontrolled mode: requestedRole 固定 cfo（深链形态）⇒ 座位按所选角色处理，无只读态
     await act(async () => {
       root.render(createElement(CompanyHqPage, hqPageProps({
         t: makeT(zh),
@@ -1549,10 +1533,119 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
         SessionProvider: passthroughSessionProvider,
       })))
     })
-    expect(host.querySelector('[data-hq-cultivation-readonly]')).not.toBeNull()
-    const uncontrolledCeoPill = host.querySelector('[data-hq-cultivation-role="ceo"]') as HTMLButtonElement
-    await act(async () => { uncontrolledCeoPill.click() })
     expect(host.querySelector('[data-hq-cultivation-readonly]')).toBeNull()
+    // 深链固定角色时同样无只读态（无页内切换按钮可点；切角色走卡墙）
+
+    act(() => { root.unmount() })
+    host.remove()
+  })
+
+  it('S1 座位机制：主会话 CEO + 选中 CMO ⇒ 无只读横幅、写按钮在场；采纳经 CMO 工坊会话（agentPreset=cmo）执行而非主会话', async () => {
+    // 培养卡 2026-12-09 S1：动作面绑「所选角色的工坊会话」，host 角色闸（认执行会话的 preset）天然通过；
+    // 旧行为（绑主会话 + 角色≠viewerRole 即只读）必须消失。
+    const hqStore = createHqSectionStore()
+    hqStore.select('cultivation')
+    hqStore.selectCultivationRole('cmo')
+    const startupStore = createStartupStore()
+    const sessionsState = {
+      byId: {
+        's-ceo': { id: 's-ceo' as SessionId, origin: 'human', cwd: '/tmp/ws', updatedAt: 100, displayTitle: 'CEO Main', retainedBy: { mainView: 1 } },
+      },
+      projectionsBySession: {
+        's-ceo': { values: { agentPreset: 'ceo' } },
+      },
+    }
+    const useSessionsMock = <S>(sel: (v: typeof sessionsState) => S) => sel(sessionsState)
+    const release = vi.fn()
+    const retain = vi.fn((id: SessionId) => ({ id, ready: Promise.resolve({}), release }))
+    let createSeq = 0
+    const create = vi.fn(async (opts: { agentPreset?: string }) => {
+      createSeq += 1
+      // 上限保护：回归时防止 act() 内无限微任务挂死（沿 BUG-384 用例写法）
+      if (createSeq > 5) throw new Error('create loop guard')
+      const newId = `cult-cmo-${String(createSeq)}` as SessionId
+      ;(sessionsState.byId as Record<string, unknown>)[newId] = { id: newId, origin: 'human', cwd: '/tmp/ws', updatedAt: 200, displayTitle: '[培养工坊] CMO' }
+      ;(sessionsState.projectionsBySession as Record<string, unknown>)[newId] = { values: { agentPreset: opts.agentPreset ?? '' } }
+      return newId
+    })
+    const actionCalls: { sessionId: SessionId; line: string }[] = []
+    const actionsBySession = vi.fn((sessionId: SessionId) => ({
+      run: vi.fn(async (line: string) => { actionCalls.push({ sessionId, line }); return { ok: true as const, text: 'ok' } }),
+    }))
+    const recordsText: Record<string, string> = {
+      'cmo-open.md': [
+        '---', 'schema: 2', 'kind: correction', 'targetRole: cmo', 'proposerRole: cmo', 'proposerKind: human',
+        'expectation: MRD 前先做竞品对比', 'status: open', '---', '正文',
+      ].join('\n'),
+    }
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    const renderHq = async () => {
+      await act(async () => {
+        root.render(createElement(CompanyHqPage, hqPageProps({
+          t: makeT(zh),
+          useHqSection: <S>(sel: (v: HqSection) => S) => sel(hqStore.store.getSnapshot()),
+          useCultivationRole: <S>(sel: (v: string | null) => S) => sel(hqStore.cultivationRole.getSnapshot()),
+          selectCultivationRole: (role: 'ceo' | 'cfo' | 'coo' | 'vp-eng' | 'vp-sales' | 'cmo' | null) => { hqStore.selectCultivationRole(role) },
+          useAttentionItems: <S>(sel: (v: readonly unknown[]) => S) => sel([]),
+          selectSection: (s: HqSection) => { hqStore.select(s) },
+          returnToChat: vi.fn(),
+          openSession: vi.fn(),
+          startRoleSession: vi.fn(),
+          useSessions: useSessionsMock,
+          sessions: { retain, create },
+          cultivationFiles: {
+            listJournal: vi.fn(async () => []),
+            readHead: vi.fn(async () => null),
+            listRecords: vi.fn(async () => ({ ok: true as const, names: Object.keys(recordsText) })),
+            readRecordHead: vi.fn(async (_sid: SessionId, path: string) => {
+              const name = path.split('/').at(-1) ?? ''
+              return recordsText[name] ?? null
+            }),
+            readRecord: vi.fn(async (_sid: SessionId, path: string) => {
+              const name = path.split('/').at(-1) ?? ''
+              const text = recordsText[name]
+              return text === undefined ? { ok: false as const, reason: 'unavailable' as const } : { ok: true as const, text, eof: true }
+            }),
+          },
+          cultivationActions: actionsBySession,
+          followEvents: async function* () {},
+          readLedger: vi.fn(async () => ({ ok: true as const, text: '' })),
+          readCatalog: vi.fn(async () => ({ ok: true as const, text: '' })),
+          contextSources: vi.fn(emptyContextSources),
+          openContext: vi.fn(async () => ({ ok: true as const })),
+          openFinal: vi.fn(),
+          startupStore,
+          loadStartup: vi.fn(async () => {}),
+          saveStartup: vi.fn(async () => ({ ok: true as const })),
+          resetStartup: vi.fn(async () => ({ ok: true as const })),
+          renderSlot: () => null,
+          SessionProvider: passthroughSessionProvider,
+        })))
+        await new Promise((resolve) => { setTimeout(resolve, 10) })
+      })
+    }
+    await renderHq()
+    for (let i = 0; i < 3; i++) await renderHq()
+
+    // 工坊会话以 cmo 建（而非 ceo），且无只读横幅
+    expect(create).toHaveBeenCalledTimes(1)
+    expect(create.mock.calls[0]?.[0]).toMatchObject({ agentPreset: 'cmo' })
+    expect(host.querySelector('[data-hq-cultivation-readonly]')).toBeNull()
+    const btnLabels = [...host.querySelectorAll('button')].map(b => b.textContent?.trim())
+    expect(btnLabels).toContain(CULTIVATION_COPY.adopt)
+    expect(btnLabels).toContain(CULTIVATION_COPY.reject)
+
+    // 点「采纳」⇒ 命令经 CMO 工坊会话执行（sessionId = cult-cmo-1），不是主会话 s-ceo
+    const adoptBtn = [...host.querySelectorAll('button')].find(b => b.textContent?.trim() === CULTIVATION_COPY.adopt) as HTMLButtonElement
+    await act(async () => { adoptBtn.click() })
+    await renderHq()
+    expect(actionCalls.length).toBeGreaterThanOrEqual(1)
+    const adoptCall = actionCalls.find(c => c.line.startsWith('/cultivation adopt '))!
+    expect(adoptCall?.sessionId).toBe('cult-cmo-1')
+    expect(adoptCall?.line).toBe('/cultivation adopt cmo-open')
+    expect(actionsBySession).not.toHaveBeenCalledWith('s-ceo')
 
     act(() => { root.unmount() })
     host.remove()
@@ -1872,6 +1965,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     // 2026-12-09：班子卡墙已搬到「高管班子」页，运行态断言随之在该页渲染后检查（见 hq-tabs-promise-vs-content）。
     expect(host.textContent).not.toContain('Archived Lead')
     hqStore.select('cultivation')
+    hqStore.selectCultivationRole(null)
     await renderPage()
     // 已归档的 coo 不出现在活体名册；运行中子代理 vp-eng 显示为「执行中」；已归档 coo 保持「待命」
     expect(host.querySelector('[data-hq-exec-card="vp-eng"]')?.textContent).toContain(zh['hq.execStatusRunning'])
@@ -1892,11 +1986,14 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     expect(host.textContent).toContain(zh['hq.cultivationMissingCwd'])
     expect([...host.querySelectorAll('button')].some(b => b.textContent?.trim() === zh['hq.cultivationStart'])).toBe(false)
 
-    // 无角色会话下点击 CFO 药丸进入只读时，不出现「活动会话为 —」
+    // 培养卡 S1：无 viewer 角色时选中 CFO = 显式表态 ⇒ 不再读「活动会话为 —」，也不再有「开启 CFO 会话以治理」；
+    // 缺 cwd 时工坊起不来，动作面等待，显示「正在准备 CFO 的培养会话…」而不是假按钮
     hqStore.selectCultivationRole('cfo')
     await renderPage()
     expect(host.textContent).not.toContain('活动会话为 —')
-    expect(host.textContent).toContain('开启 CFO 会话')
+    expect(host.textContent).toContain(zh['hq.cultivationPreparingSeat'].replace('{role}', 'CFO'))
+    expect(host.textContent).toContain(zh['hq.cultivationMissingCwd'])
+    expect(host.querySelector('[data-hq-cultivation-readonly]')).toBeNull()
 
     act(() => { root.unmount() })
     host.remove()
@@ -2819,14 +2916,103 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     await renderSection('strategy')
     expect(scrollIntoView).toHaveBeenCalledTimes(1)
 
-    // BUG-595: HqCultivationWorkshop read-only startRoleSession forwards primaryWorkspaceId ('ws-beta')
-    await renderSection('cultivation', 'cfo')
-    const startBtn = [...host.querySelectorAll('[data-hq-cultivation-readonly] button')][0] as HTMLButtonElement | undefined
+    // 培养卡 S2：卡墙「以此角色开会」按钮接原 BUG-595 判据——透传 primaryWorkspaceId（'ws-beta'）
+    // 旧「只读横幅内的开启 CFO 会话」已随座位机制退场；开会入口回到卡上（对齐「以此角色开会」既有语义）。
+    await renderSection('cultivation', null)
+    const startBtn = host.querySelector('[data-hq-start-role="cfo"]') as HTMLButtonElement | undefined
     expect(startBtn).toBeDefined()
     await act(async () => { startBtn!.click() })
     expect(startRoleSession).toHaveBeenCalledWith('cfo', 'ws-beta')
 
     await act(async () => { root.unmount() })
+    host.remove()
+  })
+
+  it('S2 下钻专页：角色 = null ⇒ 卡墙（每卡「培养」+ 待批数）且无药丸；选中角色 ⇒ 专页标题 + 返回、无卡墙；深链直落专页', async () => {
+    const hqStore = createHqSectionStore()
+    const startupStore = createStartupStore()
+    const startRoleSession = vi.fn()
+    const sessionsState = {
+      byId: {
+        'lead-2': { id: 'lead-2' as SessionId, origin: 'human', cwd: '/tmp/ws', updatedAt: 100, displayTitle: 'CEO Main', retainedBy: { mainView: 1 }, projectionValues: { agentPreset: 'ceo' } },
+      },
+    }
+    const recordsText: Record<string, string> = {
+      'cmo-open.md': ['---', 'schema: 2', 'kind: correction', 'targetRole: cmo', 'proposerRole: cmo', 'proposerKind: human', 'expectation: MRD 前先做竞品对比', 'status: open', '---', '正文'].join('\n'),
+      'cmo-rule.md': ['---', 'schema: 2', 'kind: suggestion', 'targetRole: cmo', 'proposerRole: ceo', 'proposerKind: human', 'expectation: 数据标注来源', 'status: adopted', 'methodSlug: cite-sources', '---', '正文'].join('\n'),
+    }
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    const renderBench = async (role: 'cmo' | null) => {
+      hqStore.select('cultivation')
+      hqStore.selectCultivationRole(role)
+      await act(async () => {
+        root.render(createElement(CompanyHqPage, hqPageProps({
+          t: makeT(zh),
+          useHqSection: <S>(sel: (v: HqSection) => S) => sel(hqStore.store.getSnapshot()),
+          useCultivationRole: <S>(sel: (v: 'cmo' | null) => S) => sel(hqStore.cultivationRole.getSnapshot() as 'cmo' | null),
+          useAttentionItems: <S>(sel: (v: readonly unknown[]) => S) => sel([]),
+          selectSection: (s: HqSection) => { hqStore.select(s) },
+          selectCultivationRole: (r: Parameters<typeof hqStore.selectCultivationRole>[0]) => { hqStore.selectCultivationRole(r) },
+          returnToChat: vi.fn(),
+          openSession: vi.fn(),
+          startRoleSession,
+          useSessions: <S>(sel: (v: typeof sessionsState) => S) => sel(sessionsState),
+          sessions: { retain: vi.fn((id: SessionId) => ({ id, ready: Promise.resolve({}), release: vi.fn() })), create: vi.fn(async () => 'cult-x' as SessionId) },
+          cultivationFiles: {
+            listJournal: vi.fn(async () => []),
+            readHead: vi.fn(async () => null),
+            listRecords: vi.fn(async () => ({ ok: true as const, names: Object.keys(recordsText) })),
+            readRecordHead: vi.fn(async (_sid: SessionId, path: string) => recordsText[path.split('/').at(-1) ?? ''] ?? null),
+            readRecord: vi.fn(async (_sid: SessionId, path: string) => {
+              const text = recordsText[path.split('/').at(-1) ?? '']
+              return text === undefined ? { ok: false as const, reason: 'unavailable' as const } : { ok: true as const, text, eof: true }
+            }),
+          },
+          cultivationActions: () => ({ run: vi.fn(async () => ({ ok: true as const, text: 'ok' })) }),
+          followEvents: async function* () {},
+          readLedger: vi.fn(async () => ({ ok: true as const, text: '' })),
+          readCatalog: vi.fn(async () => ({ ok: true as const, text: '' })),
+          contextSources: vi.fn(emptyContextSources),
+          openContext: vi.fn(async () => ({ ok: true as const })),
+          openFinal: vi.fn(),
+          startupStore,
+          loadStartup: vi.fn(async () => {}),
+          saveStartup: vi.fn(async () => ({ ok: true as const })),
+          resetStartup: vi.fn(async () => ({ ok: true as const })),
+          renderSlot: () => null,
+          SessionProvider: passthroughSessionProvider,
+        })))
+        await new Promise((resolve) => { setTimeout(resolve, 10) })
+      })
+    }
+
+    // 角色为 null：卡墙在场（6 卡），每卡有「培养」；无药丸组
+    await renderBench(null)
+    expect(host.querySelectorAll('[data-hq-exec-card]')).toHaveLength(6)
+    expect(host.querySelector('[data-hq-cultivate="cmo"]')).not.toBeNull()
+    expect(host.querySelectorAll('[data-hq-cultivation-role]')).toHaveLength(0)
+    // 卡上显示待批数（CMO 有 1 条 open）
+    const cmoCard = host.querySelector('[data-hq-exec-card="cmo"]')
+    expect(cmoCard?.textContent).toContain(zh['hq.execPendingSuggestions'].replace('{count}', '1'))
+
+    // 点 CMO 的「培养」⇒ selectCultivationRole('cmo')；随后专页渲染：标题 + 返回，卡墙与药丸退场
+    const cultivateBtn = host.querySelector('[data-hq-cultivate="cmo"]') as HTMLButtonElement
+    await act(async () => { cultivateBtn.click() })
+    await renderBench('cmo')
+    expect(host.querySelector('[data-hq-cultivation-detail]')).not.toBeNull()
+    expect(host.textContent).toContain(zh['hq.cultivateHeading'].replace('{role}', 'CMO · 首席营销官'))
+    expect(host.querySelector('[data-hq-cultivation-back]')).not.toBeNull()
+    expect(host.querySelector('[data-hq-executives]')).toBeNull()
+    expect(host.querySelectorAll('[data-hq-cultivation-role]')).toHaveLength(0)
+    await act(async () => {
+      (host.querySelector('[data-hq-cultivation-back]') as HTMLButtonElement).click()
+    })
+    await renderBench(null)
+    expect(host.querySelector('[data-hq-executives]')).not.toBeNull()
+
+    act(() => { root.unmount() })
     host.remove()
   })
 

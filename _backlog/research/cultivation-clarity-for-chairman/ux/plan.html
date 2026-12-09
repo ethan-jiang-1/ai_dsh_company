@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>定稿方案 · 下钻专页 + 事故现场气泡</title><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="proto.css"></head><body><div id="root"></div>
+<script src="proto-common.js"></script>
+<script>
+let T='', H;
+const SRC='MRD 初稿已完成。本 MRD 面向中小企业，目标市场规模约 300 亿，增长迅速，建议立项。主要功能：A、B、C。';
+const reuse=(st)=>st.rules.filter(r=>r.role!=='cmo'&&!st.rules.some(x=>x.role==='cmo'&&x.text===r.text));
+const sceneCard=(st,removable)=>{const s=st.scene; if(!s) return '';
+  return `<div class="scn"><b>事故现场</b> · 对话「委派 CMO 起草 MRD 并评审」· CMO 的回复${removable?'<button class="btn ghost sm" style="float:right" data-act="dropScene">移除</button>':''}<div class="q">${s.text?'<i>“'+P.esc(s.text)+'”</i>':'整条回复'}</div></div>`};
+const bubbleBody=(st)=>{
+  if(st.step==='done') return `<div class="ok"><div class="tick">✓</div><div style="flex:1"><b>已立规矩 → CMO</b><div class="q">“${P.esc(st.last)}”${st.hadScene?'<br>现场已作为依据附在记录上。':''}</div><div class="foot"><button class="btn sm" data-act="undo">撤销</button><button class="btn ghost sm" data-act="page">去培养 CMO 页看看 ›</button><span class="sp"></span><button class="btn pri sm" data-act="close">好</button></div></div></div>`;
+  const rs=reuse(st);
+  return `<div class="hd2">${P.av('cmo')}<div><b>培养 CMO</b><div class="meta">这条只对 CMO 生效 · 立完可撤销</div></div><span class="sp"></span><button class="btn ghost sm" data-act="close">✕</button></div>`
+   +sceneCard(st,false)
+   +`<div class="meta" style="margin-bottom:4px">想让 CMO 今后怎么做？</div>`
+   +(rs.length?`<div class="meta" style="font-size:11.5px">你立过的规矩，可直接用在 CMO 身上：</div><div class="chips">${rs.map(r=>`<button class="btn sm" data-act="fill" data-text="${P.esc(r.text)}">${P.esc(r.text)}</button>`).join('')}</div>`:'')
+   +`<textarea data-t placeholder="一句话，例如：写 MRD 前先做竞品对比">${P.esc(T)}</textarea>`
+   +`<div class="foot"><button class="btn ghost sm" data-act="note">先记一笔，回头再定</button><button class="btn ghost sm" data-act="page">去培养页深入 ›</button><span class="sp"></span><button class="btn acc" data-act="enact2">立规矩</button></div>`;
+};
+function openBubble(st,text,rect){
+  const a=document.getElementById('app').getBoundingClientRect();
+  st.scene={text:text||''}; st.bub={open:true,ax:rect.left-a.left,ay:rect.bottom-a.top}; st.step='form'; T=''; H.render();
+}
+document.addEventListener('input',e=>{if(e.target.matches('[data-t]'))T=e.target.value});
+document.addEventListener('mouseup',()=>{ setTimeout(()=>{
+  document.getElementById('selbtn')?.remove();
+  if(!H||H.st.view!=='chat'||H.st.bub.open) return;
+  const s=getSelection(); const txt=s&&s.toString().trim(); if(!txt||!s.anchorNode) return;
+  const el=s.anchorNode.nodeType===1?s.anchorNode:s.anchorNode.parentElement; if(!el||!el.closest('[data-src]')) return;
+  const r=s.getRangeAt(0).getBoundingClientRect();
+  const b=document.createElement('button'); b.id='selbtn'; b.className='btn sm acc selfloat'; b.textContent='培养 CMO';
+  b.style.cssText=`position:fixed;left:${Math.max(8,r.left+r.width/2-44)}px;top:${r.top-36}px;z-index:60`;
+  b.onmousedown=ev=>ev.preventDefault();
+  b.onclick=()=>{b.remove(); getSelection().removeAllRanges(); openBubble(H.st,txt,r)};
+  document.body.appendChild(b);
+},0)});
+
+H=P.boot({
+  title:'定稿方案：下钻专页 + 事故现场的气泡',
+  lead:'两个入口、一个专页：① 在对话里划选一段话（或点消息下的按钮）→ 气泡；② 在班子页点「培养」→ 专页。气泡里点「去培养页深入」会把现场与已写的话一起带进专页。',
+  state:{entry:'chat',width:'wide',view:'chat',role:'cmo',scene:null,from:'chat',step:'form',last:'',hadScene:false,done:false,bub:{open:false,ax:0,ay:0}},
+  controls:[{label:'入口',key:'entry',opts:[['chat','对话里出事了'],['list','班子页']]},{label:'窗口',key:'width',opts:[['wide','宽（气泡）'],['narrow','窄（退回居中小窗）']]}],
+  onControl:(st,k,v)=>{ if(k==='entry'){st.view=v;st.scene=null;st.bub.open=false;st.from=v;T=''} },
+  verdict:[['入口一 · 划选','用鼠标划选 CMO 回复里的一段话，选区旁浮出「培养 CMO」；也可点消息下的「培养 CMO ▸」（整条回复作现场）。','good'],['入口二 · 班子卡','每张卡显示「N 条规矩 · M 条待你批」；点「培养」进专页，药丸与只读视角不再存在。','good'],['降级','窄屏 / 无法锚定时，同一个控件换成居中小窗，功能不变。']],
+  render:(st)=>{
+    const app=document.getElementById('app');
+    if(st.view==='list'){
+      return `${P.hqHeader()}<div class="body">${P.wall(st,i=>({counts:true,actions:[['startRole','以此角色开会','pri'],['open','培养','acc'],['profile','查看档案','ghost']]}))}</div>`;
+    }
+    if(st.view==='detail'){
+      const r=st.role;
+      const left=`<div class="panel rc" style="--rc:${P.ROLES[r].c}">${sceneCard(st,true)}`
+       +`<div class="sec"><div class="sec-h"><h3>一句话立规矩</h3><p>${st.scene?'现场已附上，只写「以后怎么做」。':'告诉 '+P.short(r)+' 今后怎么做；立完可随时撤回。'}</p></div><div class="enact"><input data-enact-text data-t value="${P.esc(T)}" placeholder="一句话，例如：写 MRD 前先做竞品对比"><button class="btn acc" data-act="enact" data-role="${r}">立规矩</button></div></div>`
+       +`<div class="sec"><div class="sec-h"><h3>等你批的建议（${P.propsOf(st,r).length}）</h3></div>${P.propsOf(st,r).map(p=>P.propRow(p)).join('')||'<div class="meta">暂无。</div>'}</div>`
+       +`<div class="sec"><div class="sec-h"><h3>现行规矩（${P.rulesOf(st,r).length}）</h3></div>${P.rulesOf(st,r).map(x=>P.ruleRow(x)+(x.scene?'<div class="note" style="margin:-2px 0 8px 12px">附现场'+(x.scene.text?'：“'+P.esc(x.scene.text)+'”':'：整条回复')+'</div>':'')).join('')}</div>`
+       +P.workRecord()+P.journalFold(st)+'</div>';
+      const right=`<div class="panel rc" style="--rc:${P.ROLES[r].c}"><div class="ph">${P.av(r,'sm')}<b>和 ${P.short(r)} 聊着调</b></div>${P.chatPane(st,r)}</div>`;
+      return `${P.hqHeader({back:'back',backText:st.from==='chat'?'返回对话':'返回高管班子'})}<div class="body"><div style="display:flex;gap:10px;align-items:center;margin-bottom:12px">${P.av(r,'lg')}<div><b style="font-size:16px">培养 ${P.ROLES[r].n}</b><div class="meta">${P.rulesOf(st,r).length} 条规矩 · ${P.propsOf(st,r).length} 条待你批</div></div></div><div class="split">${left}${right}</div></div>`;
+    }
+    const chat=`<div class="hd"><div class="hd-row"><span class="meta">梦之队总部 › 委派 CMO 起草 MRD 并评审</span></div></div><div class="body">`
+      +`<div class="msgrow"><div class="av" style="background:#555">我</div><div class="bubble">请 CMO 起草 MRD 并评审。</div></div>`
+      +`<div class="msgrow">${P.av('cmo')}<div><div class="bubble" data-src><b>CMO</b><br>${P.esc(SRC)}</div>`
+      +`<div class="acts"><button class="btn ghost sm">复制</button><button class="btn sm acc ${st.bub.open?'':'pulse'}" data-act="openMsg">培养 CMO ▸</button>${st.done?'<span class="done-tag">已因此立 1 条规矩</span>':''}</div></div></div>`
+      +`<div class="cap"><b>试试</b>：用鼠标<b>划选</b>上面 CMO 回复里的一段话（例如「目标市场规模约 300 亿」），选区旁会浮出「培养 CMO」；或点「培养 CMO ▸」把整条回复当现场。</div></div>`;
+    let layer='';
+    if(st.bub.open){
+      if(st.width==='narrow') layer=`<div class="ov"><div class="pu">${bubbleBody(st)}</div></div>`;
+      else{const W=app?app.clientWidth:900; const left=Math.max(12,Math.min(st.bub.ax-30,W-380)); layer=`<div class="pop pu big" style="top:${st.bub.ay+10}px;left:${left}px;--ax:${Math.max(16,st.bub.ax-left-6)}px">${bubbleBody(st)}</div>`}
+    }
+    return chat+layer;
+  },
+  actions:{
+    openMsg(st,d,root){const b=root.querySelector('[data-act=openMsg]'); const r=b.getBoundingClientRect(); openBubble(st,'',r); return false},
+    close(st){st.bub.open=false;st.step='form';st.scene=st.view==='chat'?null:st.scene;T=''},
+    fill(st,d){T=d.text},
+    enact2(st){if(!T.trim()){P.toast('先写一句，或点一句你立过的');return false}
+      st.rules.push({id:'r'+(st.n++),role:'cmo',text:T.trim(),scene:st.scene}); st.last=T.trim(); st.hadScene=!!st.scene; st.step='done'; st.done=true; T=''},
+    undo(st){const r=st.rules[st.rules.length-1]; if(r&&r.text===st.last) st.rules.pop(); st.bub.open=false;st.step='form';st.done=false;st.scene=null;P.toast('已撤销，规矩已撤回')},
+    note(st){st.props.push({id:'p'+(st.n++),role:'cmo',text:T.trim()||'（待补充）'+(st.scene&&st.scene.text?'：针对「'+st.scene.text+'」':''),from:'你在对话里记下的一笔'});st.bub.open=false;T='';st.scene=null;P.toast('已记一笔：放进「培养 CMO › 等你批的建议」')},
+    page(st){st.view='detail';st.role='cmo';st.from='chat';st.bub.open=false;st.step='form'},
+    open(st,d){st.view='detail';st.role=d.role;st.scene=null;st.from='list';T=''},
+    back(st){st.view=st.from==='chat'?'chat':'list';st.scene=null;T=''},
+    dropScene(st){st.scene=null;P.toast('已移除现场（只立规矩，不附依据）')},
+    startRole(st,d){P.toast('已以 '+P.short(d.role)+' 开会');return false},
+    profile(){P.toast('（右栏打开档案）');return false},
+    enact(st,d,root){const t=root.querySelector('[data-enact-text]');const text=t&&t.value.trim(); if(!text){P.toast('先写一句话');return false}
+      const had=!!st.scene; st.rules.push({id:'r'+(st.n++),role:d.role,text,scene:st.scene}); st.scene=null; T=''; P.toast(had?'已立规矩，现场已作为依据附上':'已立规矩')},
+  },
+});
+</script></body></html>
