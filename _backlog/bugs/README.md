@@ -8,7 +8,6 @@
 
 ## 活跃清单
 
-- [BUG-667](BUG-667-preset-lane-skills-rpc-fetch-failed.md) — preset-smoke 的角色 skills 冷读偶发连接级 `fetch failed`，`release --verify` 随机红（2026-12-09 开卡，`调查中`；串行/重试属掩盖黑名单，需先取证再修）
 
 （历史）— 2026-12-08/09 批 24 张全部已修并归档（`BUG-637` 见 `34dd2a74`、`BUG-638` 见 `49ecfa7c`、`BUG-639` 见 `ab4b54d5`、`BUG-640` 见 `279e1f72`、`BUG-641` 见 `317e9536`、`BUG-642` 见 `3125f0ad`、`BUG-643` 见 `09a5d3cf`、`BUG-644` 见 `19deb16f`、`BUG-645` 见 `8881a0d7`、`BUG-646` 见 `dd47c862`、`BUG-647` 见 `7cf97bb3`、`BUG-648` 见 `8abe25f2`、`BUG-649` 见 `6900600d`、`BUG-650` 见 `bb0a252a`、`BUG-651` 见 `6374f25d`、`BUG-652` 见 `dbf788a8`、`BUG-653` 见 `460d0503`；上一批 7 张见下）：`BUG-630/631/632/633/635`（commit `d76e6c2f`）、`BUG-634`（`b8539a53`）、`BUG-636`（`850e99e4`）。
 

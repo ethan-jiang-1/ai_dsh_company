@@ -1,12 +1,12 @@
 ---
-status: 修复已落地
+status: 已修
 severity: P2
 opened: 2026-12-09
 ---
 
 # BUG-667：preset-smoke 的角色 skills 冷读偶发 `fetch failed`——发布验收随机红在一条与环境耦合的断言上
 
-> 严重级别：P2（发布验收不可复现：同一棵树、同一命令，`preset-smoke` 有时全绿、有时折在 1–6 个角色上）｜发现：2026-12-09｜状态：修复已落地
+> 严重级别：P2（发布验收不可复现：同一棵树、同一命令，`preset-smoke` 有时全绿、有时折在 1–6 个角色上）｜发现：2026-12-09｜状态：已修 ｜ 审查：agent（自审 + 实跑反证，无独立盲审：非材料性 P2 车道前置）
 >
 > 发现场景：2026-12-09 收口 `release --verify` 与 `verify` WARN 通道改动时各撞到一次。
 
@@ -105,3 +105,10 @@ home」这个真问题盖住；`docs/testing.md` §3.5 明令 retry 与整文件
 
 - 让车道自带隔离 home（像 `ui-scene --isolated` 那样在临时 home 装包），彻底不依赖「人记得关窗」。这是更大的改动，另开卡再做。
 - 服务端在「响应头发出后失败 ⇒ destroy」路径上的 warn 没进 stderr，仍不可观测；下次复现时值得单独查。
+
+## 修复证据
+
+- 改动面：`checks/lanes/preset.entry.ts`（入口前置）、`tools/lib/core/dev-instance.ts`（`readForeignWriterLease` 纯判据）、`tests/tools/dev-instance.spec.ts`（六种不进 writer 的判据）。
+- 红：`pnpm exec tsx checks/lanes/preset.entry.ts`（同一 dev home 上先 `pnpm window --detach --no-probe` 起第二个 writer）→ 修前 `FAIL vp-sales/cmo … fetch failed；cause=read ECONNRESET`，车道 exit 1。
+- 绿：同一条命令 `pnpm exec tsx checks/lanes/preset.entry.ts`（同上场景）→ 打印 `preset-smoke: 该 home 已有另一个 writer（pid …）…` 并 exit 2，不进入 boot/skills；停掉 writer 后同一条命令 `preset-smoke: ALL PASS`。
+- 提交：commit 0b17deb4

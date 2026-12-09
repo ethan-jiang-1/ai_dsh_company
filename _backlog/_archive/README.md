@@ -541,6 +541,8 @@
 
 ## 已修缺陷
 
+- [BUG-667-preset-lane-skills-rpc-fetch-failed.md](fixed_bugs/BUG-667-preset-lane-skills-rpc-fetch-failed.md) — 已修（非材料性前置硬化）：preset 车道的「独占 dev home」从注释变成可执行前置——`readForeignWriterLease` 与 pack 的 `lease.ts` 同口径（schema=1 ∧ pid 存活 ∧ 心跳 ≤120s ∧ 非本进程），命中即 exit 2 并指名 pid，不再随机红在 `vp-sales`/`cmo` 的 `fetch failed；cause=read ECONNRESET`；不重试、不串行化。
+
 | 卡 | 标题 | 日期 |
 |---|---|---|
 | [BUG-001-manual-truncation.md](fixed_bugs/BUG-001-manual-truncation.md) | 公司手册超出注入预算导致尾部截断 | 2026-10-02 |
