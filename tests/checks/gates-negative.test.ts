@@ -45,7 +45,7 @@ import * as gitignoreShape from '../../checks/gates/gitignore-shape.ts'
 import * as vendorPin from '../../checks/gates/vendor-pin.ts'
 import * as srcLayering from '../../checks/gates/src-layering.ts'
 import { verifyPreflightProblems } from '../../checks/run-gates.ts'
-import { sourceFingerprint } from '../../tools/lib/core/pack-source.ts'
+import { releasePipelineFingerprint, sourceFingerprint } from '../../tools/lib/core/pack-source.ts'
 import { mutateFile } from '../support/mutation.ts'
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url))
@@ -56,6 +56,7 @@ interface GateModule {
     ok: (msg: string) => void
     fail: (name: string, msg: string) => void
     skip: (msg: string) => void
+    warn?: (name: string, msg: string) => void
     budgets?: Array<[string, number]>
     checkSkills?: boolean
     skillCap?: number
@@ -70,6 +71,19 @@ function makeRoot(): string {
 }
 
 function run(gate: GateModule, root: string): string[] {
+  const messages: string[] = []
+  gate.run({
+    root,
+    ok: (msg: string) => messages.push(`OK ${msg}`),
+    fail: (name: string, msg: string) => messages.push(`FAIL ${name}: ${msg}`),
+    skip: (msg: string) => messages.push(`SKIP ${msg}`),
+    warn: (name: string, msg: string) => messages.push(`WARN ${name}: ${msg}`),
+  })
+  return messages
+}
+
+/** 旧宿主：不提供 `warn` 接口。门禁必须 fail-closed，不得把缺口吞成绿。 */
+function runWithoutWarn(gate: GateModule, root: string): string[] {
   const messages: string[] = []
   gate.run({
     root,
@@ -722,7 +736,7 @@ test('gate-wiring：孤儿门禁与门禁总数超 MAX_GATES → 红', () => {
   } finally { rmSync(root, { recursive: true, force: true }) }
 })
 
-test('verify-preflight 与 dist-freshness stale sourceFingerprint 警示', () => {
+test('verify-preflight 与 dist-freshness 落后源码的 WARN（宿主无 warn 接口时 fail-closed）', () => {
   const emptyRoot = mkdtempSync(join(tmpdir(), 'gates-preflight-empty-'))
   try {
     const problems = verifyPreflightProblems(emptyRoot).map(msg => `FAIL preflight: ${msg}`)
@@ -750,20 +764,55 @@ test('verify-preflight 与 dist-freshness stale sourceFingerprint 警示', () =>
     if (tarRes.status !== 0) throw new Error(`tar 建夹具失败：${tarRes.stderr}`)
     const tgzSha = createHash('sha256').update(readFileSync(tgzPath)).digest('hex')
     const realFp = sourceFingerprint(join(staleRoot, 'packages/company-pack'))
+    const realPipelineFp = releasePipelineFingerprint(staleRoot)
     const baseManifest = {
       schema: 1,
       version: '0.1.0',
       sourceFingerprint: realFp,
+      pipelineFingerprint: realPipelineFp,
       artifact: { file: 'dsh-company-pack-0.1.0.tgz', sha256: tgzSha },
     }
-    writeFileSync(join(staleRoot, '_dist/release-manifest.json'), `${JSON.stringify(baseManifest, null, 2)}\n`)
+    const writeManifestFixture = (manifest: Record<string, unknown>): void => {
+      writeFileSync(join(staleRoot, '_dist/release-manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`)
+    }
+    writeManifestFixture(baseManifest)
+    // 双指纹同代：只发通过行且说明同代，不得产生 WARN（警告只在真有落差时出现）
     const cleanMsgs = run(distFreshness, staleRoot)
-    assert.ok(cleanMsgs.some(msg => msg.startsWith('OK ') && !msg.includes('⚠ sourceFingerprint')))
+    assert.ok(cleanMsgs.some(msg => msg.startsWith('OK ') && msg.includes('与当前源码+发布管线同代')))
+    assert.equal(cleanMsgs.some(msg => msg.startsWith('WARN')), false)
 
-    const staleManifest = { ...baseManifest, sourceFingerprint: '0'.repeat(64) }
-    writeFileSync(join(staleRoot, '_dist/release-manifest.json'), `${JSON.stringify(staleManifest, null, 2)}\n`)
+    // ① 包源落后：必须走 WARN（不是被淹没在 PASS 行里的 ⚠），点名权威，且**不再先发一条 PASS**（盲审 S1）
+    writeManifestFixture({ ...baseManifest, sourceFingerprint: '0'.repeat(64) })
     const staleMsgs = run(distFreshness, staleRoot)
-    assert.ok(staleMsgs.some(msg => msg.startsWith('OK ') && msg.includes('⚠ sourceFingerprint')))
+    assert.ok(
+      staleMsgs.some(msg => msg.startsWith('WARN dist-freshness: RELEASE NOT READY') && msg.includes('release --check')),
+      `落后源码必须发 WARN 并点权威，实得：\n${staleMsgs.join('\n')}`,
+    )
+    assert.equal(staleMsgs.some(msg => msg.startsWith('OK ')), false, '缺口态不许同时印通过行（自相矛盾）')
+
+    // ② 只改发布管线（盲审 B2）：源码轴相同、管线轴漂移 → 同样必须 WARN，不许「同代」绿行
+    writeManifestFixture({ ...baseManifest, pipelineFingerprint: '0'.repeat(64) })
+    const pipelineMsgs = run(distFreshness, staleRoot)
+    assert.ok(
+      pipelineMsgs.some(msg => msg.startsWith('WARN dist-freshness: RELEASE NOT READY') && msg.includes('pipelineFingerprint')),
+      `发布管线漂移必须发 WARN，实得：\n${pipelineMsgs.join('\n')}`,
+    )
+    assert.equal(pipelineMsgs.some(msg => msg.startsWith('OK ')), false)
+
+    // ③ 字段缺失 = 无法判定（盲审 B1）：删掉源码指纹后**不许**印「同代」的绿行
+    const { sourceFingerprint: _drop, ...withoutFp } = baseManifest
+    writeManifestFixture(withoutFp)
+    const unknownMsgs = run(distFreshness, staleRoot)
+    assert.ok(
+      unknownMsgs.some(msg => msg.startsWith('WARN dist-freshness:') && msg.includes('无法判定')),
+      `缺指纹必须报无法判定，实得：\n${unknownMsgs.join('\n')}`,
+    )
+    assert.equal(unknownMsgs.some(msg => msg.startsWith('OK ')), false, '无法判定不许被印成同代绿行')
+    assert.equal(unknownMsgs.some(msg => msg.includes('无法判定是否同代')), true)
+
+    // ④ 旧宿主不给 warn 接口 → 同一份缺口必须红（宁可误阻，不可静默放行）
+    writeManifestFixture({ ...baseManifest, sourceFingerprint: '0'.repeat(64) })
+    assertFail('dist-freshness：无 warn 接口时落后源码 → 红', runWithoutWarn(distFreshness, staleRoot), 'RELEASE NOT READY')
   } finally { rmSync(staleRoot, { recursive: true, force: true }) }
 })
 

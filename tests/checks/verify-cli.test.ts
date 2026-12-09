@@ -11,7 +11,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import assert from 'node:assert/strict'
 import { test } from 'vitest'
-import { parseVerifyArgs, runGateSelection } from '../../checks/run-gates.ts'
+import { formatVerifySummary, parseVerifyArgs, runGateSelection } from '../../checks/run-gates.ts'
 
 const ROOT = join(fileURLToPath(new URL('.', import.meta.url)), '..', '..')
 const RUNNER = join(ROOT, 'checks/run-gates.ts')
@@ -44,6 +44,41 @@ test('parseVerifyArgs：--only 可重复/逗号分隔，未知参数、空值与
   // 只见分隔符：解析出 0 个 id 必须判错，否则 `--only ,` 会静默退回全量 72 门
   assert.throws(() => parseVerifyArgs(['--only', ',']), /没有有效门禁 id/)
   assert.throws(() => parseVerifyArgs(['--only=, ,']), /没有有效门禁 id/)
+})
+
+test('formatVerifySummary：警告必须进汇总行并排在末行（ALL PASS 不许被读成可交付）', () => {
+  const clean = formatVerifySummary({ failures: [], warns: [], skips: [], scopeNote: '' })
+  assert.equal(clean.failed, false)
+  assert.deepEqual(clean.lines, ['\nverify: ALL PASS'])
+
+  // 整段顺序断言：首行点名门禁 → 复跑提示（仅失败时）→ 警告明细压轴。
+  const warned = formatVerifySummary({
+    failures: [],
+    warns: [{ name: 'dist-freshness', detail: 'RELEASE NOT READY：_dist 产物落后（pipelineFingerprint …）' }],
+    skips: [],
+    scopeNote: '（--only 1/72 门：dist-freshness）',
+    rerunHints: ['pnpm verify --only dist-freshness'],
+  })
+  assert.equal(warned.failed, false)
+  assert.deepEqual(warned.lines, [
+    '\nverify: ALL PASS（--only 1/72 门：dist-freshness）；⚠ 1 条警告（dist-freshness）——不是通过，见末行',
+    '  ⚠ dist-freshness: RELEASE NOT READY：_dist 产物落后（pipelineFingerprint …）',
+  ])
+
+  // 失败 + 警告同场：警告仍压轴，复跑提示夹在中间（盲审 S3：这条组合以前没钉子）。
+  const both = formatVerifySummary({
+    failures: ['x: y'],
+    warns: [{ name: 'dist-freshness', detail: 'RELEASE NOT READY' }],
+    skips: [{ name: 'pack-closure', reason: '无 packed 产物' }],
+    scopeNote: '',
+    rerunHints: ['pnpm verify --only pack-shape'],
+  })
+  assert.equal(both.failed, true)
+  assert.deepEqual(both.lines, [
+    '\nverify: 1 FAILURE(S)；1 门无对象（pack-closure）；⚠ 1 条警告（dist-freshness）——不是通过，见末行',
+    '  单门复跑：pnpm verify --only pack-shape',
+    '  ⚠ dist-freshness: RELEASE NOT READY',
+  ])
 })
 
 test('--list：与 checks/gates/ 目录逐项一致（不是手抄清单）', () => {

@@ -5,6 +5,10 @@ Status: implemented
 > Owns: `checks/run-gates.ts#verifyPreflightProblems`
 > Pin: `tests/checks/gates-negative.test.ts`
 > Supersedes: 无
+>
+> **部分取代**：本决定第 2 项里「`dist-freshness` 在 PASS 行打印滞后警示」的呈现方式已被
+> [verify WARN 通道 Note](./2026-12-09-verify-warn-channel.md) 部分取代（2026-12-09：⚠ 移入 `WARN` 行并在
+> `verify` 汇总点名、宿主无 `warn` 接口时 fail-closed；仍不硬红，`release --check` 仍是点态权威）。
 
 ## 问题
 

@@ -15,6 +15,11 @@ export interface GateContext {
   readonly ok: (message: string) => void
   readonly fail: (name: string, detail: string) => void
   readonly skip?: ((name: string, reason: string) => void) | undefined
+  /**
+   * 门禁自洽但交付/环境面有待办的警示（2026-12-09）：必须进 `verify` 汇总行，否则会被 PASS 行淹没。
+   * 接口缺席（旧宿主）时门禁须 fail-closed，不得把警示吞成绿。
+   */
+  readonly warn?: ((name: string, detail: string) => void) | undefined
 }
 
 export function worktreeFiles(root: string): string[] {

@@ -5,6 +5,9 @@
 // （D28：枚举型事实的家 = 实现自己）。要全表就跑一次看 PASS 行——「跑一次看 PASS 行即得全表」
 // 的性质不因切分而变。
 // 纪律：只报告实际跑过的检查（dev-loop §1）；结构门禁不证明运行行为（testing.md §1）。
+// 输出四行语义（2026-12-09 加 WARN；判据与理由住各门禁头注，这里只给读者地图）：
+//   PASS = 该门自洽；FAIL = 有硬缺陷（exit 1）；SKIP = 本该有对象但盘上没有（须登记 EXPECTED_SKIPS）；
+//   WARN = 自洽但交付/环境面有待办，**必进汇总行**——`ALL PASS` 不等于可以交付，点态权威 = `pnpm release --check`。
 // 切分（2026-10-14，兑现 2026-10-05 立的触发线「>800 行或 >30 个门禁时，切成 gates/*.ts +
 // 本文件做薄 runner」）：每道门禁 = checks/gates/<名>.ts 一个文件，注释与判据逐字随门禁搬走
 // （跨门禁共享的常量由后来的门禁 import 先到的门禁模块，如 pin 常量 = tools/lib/core/pin.ts）；
@@ -147,6 +150,50 @@ export async function runGateSelection<Ctx>(
     if (options.failFast && failed.length > 0) return { ran, failed, stoppedByFailFast: id }
   }
   return { ran, failed, stoppedByFailFast: undefined }
+}
+
+export interface VerifyWarn {
+  readonly name: string
+  readonly detail: string
+}
+
+export interface VerifySummaryInput {
+  readonly failures: readonly string[]
+  readonly warns: readonly VerifyWarn[]
+  readonly skips: ReadonlyArray<{ readonly name: string; readonly reason: string }>
+  readonly scopeNote: string
+  /** 失败时的单门复跑提示（由调用方从 `selection.failed` 生成，纯函数不碰 IO）。 */
+  readonly rerunHints?: readonly string[]
+}
+
+export interface VerifySummaryOutput {
+  /** 要打印的**完整**输出块（首行 → 复跑提示 → 警告明细）；调用方只许逐行 `console.log`。 */
+  readonly lines: readonly string[]
+  readonly failed: boolean
+}
+
+/**
+ * 输出块唯一渲染函数（纯函数，供 `tests/checks/verify-cli.test.ts` 直接断言整段顺序）。
+ * 三条不变量：① 有警告时汇总首行必须点名门禁（否则 `ALL PASS` 会被读成可交付）；
+ * ② 警告明细必须排在**最后**（读者最后一眼落在缺口上）；③ 失败提示夹在两者之间，不与缺口抢位。
+ */
+export function formatVerifySummary(summary: VerifySummaryInput): VerifySummaryOutput {
+  const skippedNote = summary.skips.length === 0
+    ? ''
+    : `；${String(summary.skips.length)} 门无对象（${summary.skips.map(entry => entry.name).join(' / ')}）`
+  const warnNote = summary.warns.length === 0
+    ? ''
+    : `；⚠ ${String(summary.warns.length)} 条警告（${summary.warns.map(entry => entry.name).join(' / ')}）——不是通过，见末行`
+  const head = summary.failures.length === 0
+    ? `\nverify: ALL PASS${summary.scopeNote}${skippedNote}${warnNote}`
+    : `\nverify: ${String(summary.failures.length)} FAILURE(S)${summary.scopeNote}${skippedNote}${warnNote}`
+  const rerun = summary.failures.length === 0 || (summary.rerunHints ?? []).length === 0
+    ? []
+    : [`  单门复跑：${(summary.rerunHints ?? []).join(' / ')}`]
+  return {
+    lines: [head, ...rerun, ...summary.warns.map(entry => `  ⚠ ${entry.name}: ${entry.detail}`)],
+    failed: summary.failures.length > 0,
+  }
 }
 
 async function main(): Promise<void> {
@@ -366,8 +413,21 @@ async function main(): Promise<void> {
     console.log(`  SKIP ${name}: ${reason}`)
   }
   const EXPECTED_SKIPS = new Set(['dist-freshness', 'pack-closure'])
+  // ── 警告通道（warn，2026-12-09）────────────────────────────────────────────────────
+  // 为什么：判据写在各门禁 PASS 行里的 ⚠ 会被 72 行 PASS 淹掉——2026-12-09 L1 接手体检实测：
+  //   同一棵树上 `verify: ALL PASS` 与 `release --check` 红同时成立，读者只看见前者，
+  //   于是「verify 全绿」被读成「可以发版」。
+  // 语义：warn = 门禁自身自洽，但**交付/环境面还有待办**（如 `_dist` 落后源码）。它不是通过，
+  //   也不阻断 WIP（`_dist` gitignored、CI 无 `_dist`，硬红会把 pre-push 变成常年红）；
+  //   点态发布权威仍是 `pnpm release --check`。与 skip 的区别：skip = 无对象，warn = 有对象但有缺口。
+  // 纪律：警告必须出现在最终汇总行（`formatVerifySummary`），只印在中间行 = 等于没提示。
+  const warns: Array<{ name: string; detail: string }> = []
+  const warn = (name: string, detail: string): void => {
+    warns.push({ name, detail })
+    console.log(`  WARN ${name}: ${detail}`)
+  }
 
-  const ctx = { root, ok, fail, skip }
+  const ctx = { root, ok, fail, skip, warn }
   const selected = args.only.size === 0 ? GATE_MODULES : GATE_MODULES.filter(([id]) => args.only.has(id))
   const selection = await runGateSelection(selected, ctx, args, () => failures.length)
   if (selection.stoppedByFailFast !== undefined) {
@@ -381,19 +441,18 @@ async function main(): Promise<void> {
   for (const entry of unexpected) {
     failures.push(`skip ${entry.name}: ${entry.reason}（不在 EXPECTED_SKIPS——新增跳过必须显式登记）`)
   }
-  const skippedNote = skips.length === 0 ? '' : `；${String(skips.length)} 门无对象（${skips.map(entry => entry.name).join(' / ')}）`
-  if (failures.length === 0) {
-    console.log(`\nverify: ALL PASS${scopeNote}${skippedNote}`)
-    process.exit(0)
-  }
   // 单门复跑提示（2026-12-08）：按「失败来自哪个门禁模块」给出复制即用的窄命令，
   // 而不是让实施者自己把 FAIL 行里的 check 名猜成模块 id（pack-files → pack-shape）。
-  const rerun = selection.failed.map(id => `pnpm verify --only ${id}`)
-  console.log(`\nverify: ${String(failures.length)} FAILURE(S)${scopeNote}`)
-  if (rerun.length > 0) {
-    console.log(`  单门复跑：${rerun.join(' / ')}`)
-  }
-  process.exit(1)
+  const summary = formatVerifySummary({
+    failures,
+    warns,
+    skips,
+    scopeNote,
+    rerunHints: selection.failed.map(id => `pnpm verify --only ${id}`),
+  })
+  // 单一渲染点：输出块已按「首行 → 复跑 → 警告明细」排好序，这里只逐行打印。
+  for (const line of summary.lines) console.log(line)
+  process.exit(summary.failed ? 1 : 0)
 }
 
 const entryArg = process.argv[1]
