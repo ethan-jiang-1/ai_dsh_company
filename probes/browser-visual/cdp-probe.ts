@@ -237,6 +237,7 @@ interface HqTabAfterState {
   readonly hasCharterCard?: boolean
   readonly hasPolicyCard?: boolean
   readonly hasRulesLibrary?: boolean
+  readonly execCount?: number
   readonly panelText?: string
 }
 
@@ -1076,8 +1077,8 @@ try {
       return { vw, docOverflow, hqPresent: container !== null, containerWidth, execCount, starterCount };
     })()`)
     const measureHqSegments = (): Promise<HqSegmentsMetrics | undefined> => evalAs<HqSegmentsMetrics | undefined>(`(() => {
-      const tl = document.querySelector('[class*="wk-hq-header-actions"] [role="tablist"]');
-      const wrap = document.querySelector('[class*="wk-hq-header-actions"] [class*="wk-tablist-scroll"]');
+      const tl = document.querySelector('[data-company-hq] [role="tablist"]');
+      const wrap = document.querySelector('[data-company-hq] [class*="wk-tablist-scroll"]');
       const active = tl ? tl.querySelector('[aria-selected="true"]') : null;
       const ind = tl ? [...tl.querySelectorAll('span[aria-hidden="true"]')].find(el => getComputedStyle(el).position === 'absolute') : null;
       const a = active ? active.getBoundingClientRect() : null;
@@ -1430,7 +1431,8 @@ try {
         if (!openedHq || hq?.hqPresent !== true) layoutFailures.push(`hq ${vp.label} ${theme}: missing [data-hq-container="960"]`)
         if (hq?.docOverflow === true) layoutFailures.push(`hq ${vp.label} ${theme}: docOverflow`)
         if ((hq?.containerWidth ?? 0) > 964) layoutFailures.push(`hq ${vp.label} ${theme}: containerWidth=${String(hq?.containerWidth)} > 964`)
-        if (hq?.execCount !== 6) layoutFailures.push(`hq ${vp.label} ${theme}: execCount=${String(hq?.execCount)} !== 6`)
+        // 2026-12-09：班子卡墙归「高管班子」页（hq-tabs-promise-vs-content）——首屏（要务）不得再有班子卡。
+        if (hq?.execCount !== 0) layoutFailures.push(`hq ${vp.label} ${theme}: execCount=${String(hq?.execCount)} !== 0 (bench cards must live in the cultivation tab)`)
         if (hq?.starterCount !== 3) layoutFailures.push(`hq ${vp.label} ${theme}: starterCount=${String(hq?.starterCount)} !== 3`)
         const segments = await measureHqSegments()
         layoutChecks.push({ surface: 'hq-segments', viewport: vp.label, theme, ...segments })
@@ -1455,6 +1457,7 @@ try {
             readonly hasCharterCard: boolean
             readonly hasPolicyCard: boolean
             readonly hasRulesLibrary: boolean
+            readonly execCount: number
           }[] = []
           let cultivationPanelSeen = false
           let cultivationComposerVisible = false
@@ -1488,6 +1491,14 @@ try {
               const isCult = await evaluate('document.querySelector(\'[data-hq-cultivation-role]\') !== null') === true
               if (isCult) {
                 cultivationPanelSeen = true
+                // 2026-12-09（D1）：班子卡墙在培养面之上，培养 composer 不再保证首屏可见；
+                // 判据改为「可滚动抵达」——先滚到 composer，再断言落在视口内且页面无横向溢出。
+                await evaluate(`(() => {
+                  const chat = document.querySelector('[class*="wk-hq-cultivation-chat"]');
+                  const target = chat ? chat.querySelector('[data-composer-input], [class*="wk-cultivation-compose"], [class*="wk-hq-cultivation-empty"]') : null;
+                  if (target instanceof HTMLElement) target.scrollIntoView({ block: 'center' });
+                  return true;
+                })()`)
                 await waitForCondition(`(() => {
                   const chat = document.querySelector('[class*="wk-hq-cultivation-chat"]');
                   if (chat === null) return false;
@@ -1504,7 +1515,9 @@ try {
               const panel = document.querySelectorAll('[data-company-hq] [role="tabpanel"]')[${String(idx)}];
               return {
                 docOverflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
-                cultVisible: cultRect !== null && cultRect.width > 0 && cultRect.bottom <= window.innerHeight + 2,
+                // 滚到 composer 之后要求它完整落在视口内（不是「露一点头就算到」）。
+                cultVisible: cultRect !== null && cultRect.width > 0 && cultRect.top >= -2 && cultRect.bottom <= window.innerHeight + 2,
+                execCount: document.querySelectorAll('[data-company-hq] [data-hq-exec-card]').length,
                 hasCharterCard: document.querySelector('[data-hq-charter-card]') !== null,
                 hasPolicyCard: document.querySelector('[data-hq-policy-lines-card]') !== null,
                 hasRulesLibrary: document.querySelector('[data-hq-rules-library]') !== null,
@@ -1543,6 +1556,7 @@ try {
               hasCharterCard: Boolean(after?.hasCharterCard),
               hasPolicyCard: Boolean(after?.hasPolicyCard),
               hasRulesLibrary: Boolean(after?.hasRulesLibrary),
+              execCount: typeof after?.execCount === 'number' ? after.execCount : -1,
             })
           }
           const charterTab = hqTabs[2]
@@ -1571,6 +1585,10 @@ try {
             }
             if (!t.committed) layoutFailures.push(`hq-tabs ${theme} "${t.label}": tabpanel did not commit after click`)
             if (t.docOverflow) layoutFailures.push(`hq-tabs ${theme} "${t.label}": docOverflow`)
+            // 2026-12-09：高管班子页必须真有 6 张班子卡（名字兑现页内内容）
+            if (t.label.includes('高管班子') || t.label.includes('Executive Bench')) {
+              if (t.execCount !== 6) layoutFailures.push(`hq-tabs ${theme} "${t.label}": execCount=${String(t.execCount)} !== 6`)
+            }
           }
           if (!hqTabAudit.cultivationComposerVisible) {
             layoutFailures.push(`hq-tabs ${theme}: cultivation panel/composer missing or overflows viewport`)

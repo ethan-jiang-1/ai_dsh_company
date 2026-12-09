@@ -5,6 +5,9 @@ Status: implemented
 > Owns: `packages/company-pack/src/client/ux/inline-coaching-overlay.tsx#InlineCoachingOverlay`
 > Pin: `tests/client/ux/inline-coaching-overlay.spec.ts`
 > Supersedes: 无
+>
+> **2026-12-09 部分取代**：HQ 四空间的页签命名与内容归属（「今日早报」→「要务」、「决策档案」→「决策与成品」、班子卡由要务页搬到「高管班子」页顶、页签控件换上游 `SegmentedTabs`）见
+> [HQ 页签名 = 页内承诺](2026-12-09-hq-tab-vocabulary-and-native-page-tabs.md)；本 Note 的 `/cultivation enact`、底牌活读与规矩库决定继续有效。
 
 > （2026-12-06）；承接 V6.5 Slice 4；现行合同 = [`docs/contracts/client-ui.md`](../../../docs/contracts/client-ui.md) · [`docs/contracts/cultivation.md`](../../../docs/contracts/cultivation.md)。
 

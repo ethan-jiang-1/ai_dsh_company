@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>HQ 页签方案原型 · 推荐方案（DSH 原生 SegmentedTabs）</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{
+  --bg-base:#f4f5f7; --bg-1:#fff; --bg-2:#f7f8fa; --module:#eceef2; --layer3:#fff; --hover:rgba(15,23,42,.05);
+  --l1:#e6e8ec; --l2:#dfe2e7; --l3:#cdd2da;
+  --t1:#16181d; --t2:#5b6270; --t3:#8a909c;
+  --accent:#4176e6; --accent-bg:rgba(65,118,230,.10);
+  --warn:#c77700; --warn-bg:rgba(245,166,35,.14); --ok:#1f9d55; --ok-bg:rgba(31,157,85,.12); --info:#2f6fe0; --info-bg:rgba(65,118,230,.12); --danger:#cf3b3b; --danger-bg:rgba(220,60,60,.12);
+  --r-sm:6px; --r-md:8px; --r-lg:12px;
+}
+:root[data-theme=dark]{
+  --bg-base:#16181c; --bg-1:#1e2126; --bg-2:#23272d; --module:#272b32; --layer3:#343942; --hover:rgba(255,255,255,.07);
+  --l1:#2b2f36; --l2:#343942; --l3:#454b56;
+  --t1:#eceef2; --t2:#a3a9b5; --t3:#767d8a;
+  --accent:#7aaaff; --accent-bg:rgba(122,170,255,.14);
+  --warn:#f0b04a; --warn-bg:rgba(240,176,74,.14); --ok:#4cc486; --ok-bg:rgba(76,196,134,.14); --info:#7aaaff; --info-bg:rgba(122,170,255,.14); --danger:#ff7b7b; --danger-bg:rgba(255,123,123,.14);
+}
+*{box-sizing:border-box}
+body{margin:0;background:#e9ebef;color:var(--t1);font:14px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue",sans-serif}
+:root[data-theme=dark] body{background:#0e0f12}
+.lab{max-width:1040px;margin:0 auto;padding:20px 16px 60px}
+.lab h1{font-size:18px;margin:6px 0 2px}
+.lab .lead{color:var(--t2);margin:0 0 14px;font-size:13px}
+.toolbar{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;padding:10px 12px;background:var(--bg-1);border:.5px solid var(--l2);border-radius:var(--r-lg);margin-bottom:14px;position:sticky;top:8px;z-index:20}
+.toolbar .grp{display:flex;align-items:center;gap:6px}
+.toolbar .grp>b{font-size:12px;color:var(--t3);font-weight:500;margin-right:2px}
+.chip{border:.5px solid var(--l3);background:var(--bg-1);color:var(--t2);border-radius:999px;padding:3px 12px;font:inherit;font-size:12.5px;cursor:pointer}
+.chip[aria-pressed=true]{background:var(--t1);color:var(--bg-1);border-color:var(--t1)}
+.verdict{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));margin-bottom:14px}
+.verdict div{background:var(--bg-1);border:.5px solid var(--l2);border-radius:var(--r-md);padding:10px 12px;font-size:12.5px;color:var(--t2)}
+.verdict b{display:block;color:var(--t1);font-size:13px;margin-bottom:2px}
+
+/* ===== mock window ===== */
+.win{background:var(--bg-base);border-radius:14px;box-shadow:0 10px 30px rgba(15,23,42,.18),0 0 0 .5px rgba(15,23,42,.18);overflow:hidden;color:var(--t1)}
+.page{display:flex;flex-direction:column;min-height:640px}
+.hd{background:var(--bg-1);border-bottom:.5px solid var(--l1);padding:14px 20px 14px}
+.hd-in{max-width:960px;margin:0 auto}
+.hd-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.hd-title h2{margin:0;font-size:15px;font-weight:500}
+.hd-title p{margin:0;font-size:12px;color:var(--t2)}
+.hd-meta{display:flex;gap:8px;align-items:center;font-size:12px;color:var(--t2);flex-wrap:wrap;margin-top:2px}
+.body{flex:1;padding:16px 20px 28px}
+.container{max-width:960px;margin:0 auto}
+.btn{font:inherit;font-size:12.5px;height:28px;padding:0 12px;border-radius:var(--r-sm);border:.5px solid var(--l3);background:var(--bg-1);color:var(--t1);cursor:pointer;display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.btn:hover{background:var(--hover)}
+.btn.pri{background:var(--accent);color:#fff;border-color:var(--accent)}
+:root[data-theme=dark] .btn.pri{color:#0b1220}
+.btn.ghost{border-color:transparent;background:transparent;color:var(--t2)}
+.btn.ghost:hover{background:var(--hover);color:var(--t1)}
+.btn.sm{height:26px;font-size:12px;padding:0 10px}
+
+/* --- emulates vendor SegmentedTabs (size=sm): track = bg-module-platform, indicator = bordered layer-3, selected weight 600 --- */
+.stabs{--inset:2px;position:relative;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));width:fit-content;min-width:min(100%,420px);padding:var(--inset);border-radius:calc(var(--r-md) + var(--inset));background:var(--module)}
+.stabs .ind{position:absolute;top:var(--inset);bottom:var(--inset);left:var(--inset);width:calc((100% - 2*var(--inset))/4);border:.5px solid var(--l3);border-radius:var(--r-md);background:var(--layer3);transition:transform 180ms ease;pointer-events:none}
+.stabs button{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:6px;height:30px;padding:0 14px;border:0;border-radius:var(--r-md);background:transparent;color:var(--t2);font:inherit;font-size:14px;line-height:20px;cursor:pointer;white-space:nowrap}
+.stabs button:hover{color:var(--t1)}
+.stabs button[aria-selected=true]{color:var(--t1);font-weight:600}
+.badge{min-width:18px;height:18px;padding:0 6px;border-radius:9px;font-size:11px;font-weight:600;line-height:18px;text-align:center;background:var(--warn-bg);color:var(--warn)}
+.back{display:inline-flex;align-items:center;gap:2px;font-size:13px;color:var(--t2);background:none;border:0;padding:4px 8px 4px 2px;margin-left:-4px;border-radius:var(--r-sm);cursor:pointer;font-family:inherit}
+.back:hover{color:var(--t1);background:var(--hover)}
+.back svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+/* --- content primitives (mirrors company-hq real shapes) --- */
+.sec{margin:0 0 20px}
+.sec-h{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:0 0 8px}
+.sec-h h3{margin:0;font-size:14px;font-weight:600}
+.sec-h p{margin:0;font-size:12px;color:var(--t2)}
+.card{background:var(--bg-1);border:.5px solid var(--l2);border-radius:var(--r-md);padding:12px 14px}
+.row{display:flex;gap:10px;align-items:center;padding:9px 14px;background:var(--bg-1);border:.5px solid var(--l2);border-radius:var(--r-md);margin-bottom:8px}
+.row .lbl{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rb{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:9px;font-weight:700;color:#fff;flex:none}
+.tag{display:inline-block;font-size:11px;padding:1px 8px;border-radius:999px;border:.5px solid var(--l3);color:var(--t2);white-space:nowrap}
+.tag.warn{background:var(--warn-bg);color:var(--warn);border-color:transparent}
+.tag.ok{background:var(--ok-bg);color:var(--ok);border-color:transparent}
+.tag.info{background:var(--info-bg);color:var(--info);border-color:transparent}
+.tag.danger{background:var(--danger-bg);color:var(--danger);border-color:transparent}
+.banner{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:12px 14px;border-radius:var(--r-md);background:var(--warn-bg);margin-bottom:16px;flex-wrap:wrap}
+.banner b{display:block}.banner span{font-size:12.5px;color:var(--t2)}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr))}
+.exec{display:flex;flex-direction:column;gap:8px;background:var(--bg-1);border:.5px solid var(--l2);border-radius:var(--r-md);padding:12px}
+.exec .h{display:flex;gap:10px;align-items:center}
+.av{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:700;color:#fff;flex:none}
+.exec .nm{font-weight:600}
+.exec .ch{font-size:12.5px;color:var(--t2);margin:0;min-height:38px}
+.exec .ac{display:flex;gap:6px;flex-wrap:wrap}
+.meta{font-size:12px;color:var(--t2)}
+.starter{border:.5px dashed var(--l3);background:transparent}
+.empty{padding:14px;color:var(--t2);background:var(--bg-1);border:.5px dashed var(--l3);border-radius:var(--r-md)}
+.kv{margin:0;display:grid;grid-template-columns:120px 1fr;gap:6px 12px;font-size:13px}
+.kv dt{color:var(--t2)}.kv dd{margin:0}
+.sub{display:flex;gap:4px;margin-bottom:10px;border-bottom:.5px solid var(--l1)}
+.sub span{font-size:13px;color:var(--t2);padding:6px 10px}
+.sub span.on{color:var(--t1);font-weight:600;border-bottom:2px solid var(--accent)}
+.cult{display:grid;gap:14px;grid-template-columns:1fr 1fr}
+@media(max-width:760px){.cult{grid-template-columns:1fr}}
+.chat{background:var(--bg-2);border:.5px solid var(--l2);border-radius:var(--r-md);padding:12px;font-size:13px;display:flex;flex-direction:column;gap:8px;min-height:160px}
+.bubble{background:var(--bg-1);border:.5px solid var(--l2);border-radius:10px;padding:8px 10px;max-width:92%}
+.bubble.me{align-self:flex-end;background:var(--accent-bg);border-color:transparent}
+.moved{outline:1.5px dashed var(--accent);outline-offset:4px;border-radius:var(--r-md);position:relative}
+.moved::before{content:"从「要务」页搬来（原样平移）";position:absolute;top:-11px;left:12px;background:var(--accent);color:#fff;font-size:10.5px;padding:0 8px;border-radius:9px;line-height:18px;z-index:2}
+:root[data-theme=dark] .moved::before{color:#0b1220}
+
+/* --- annotations --- */
+.note{margin-top:14px;display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
+.note .box{background:var(--bg-1);border:.5px solid var(--l2);border-radius:var(--r-md);padding:12px 14px;font-size:13px}
+.note h4{margin:0 0 6px;font-size:13px}
+.note ul{margin:0;padding-left:18px;color:var(--t2)}
+.note li{margin:2px 0}
+.note code{background:var(--hover);padding:0 5px;border-radius:4px;font-size:12px}
+</style>
+</head>
+<body>
+<div class="lab">
+  <h1>总部 HQ 页签 · 推荐方案原型（可点击）</h1>
+  <p class="lead">静态示意，不是线上代码。页签外观按上游 <code>SegmentedTabs</code>（DSH 自带的页面级页签，插件管理页同款）近似绘制；页内行形状按现行 <code>company-hq.tsx</code> 的真实结构（会话行 = 角色徽标 + 标题 + 状态标签 + 打开会话），不再用设计稿里尚未实现的字段。虚线框 = 从别的页签原样搬来的块。</p>
+
+  <div class="toolbar">
+    <div class="grp"><b>公司状态</b>
+      <button class="chip" data-state="busy" aria-pressed="true">有待办</button>
+      <button class="chip" data-state="new" aria-pressed="false">全新公司（出厂示例）</button>
+    </div>
+    <div class="grp"><b>主题</b>
+      <button class="chip" data-th="light" aria-pressed="true">亮</button>
+      <button class="chip" data-th="dark" aria-pressed="false">暗</button>
+    </div>
+  </div>
+
+  <div class="verdict">
+    <div><b>一眼是页签</b>页签独占一行、与标题分开；「返回对话」变成左上角返回链接，不再与页签同排同形。</div>
+    <div><b>名与内容对得上</b>「要务」只放待拍板与进行中；高管班子页真有班子卡。</div>
+    <div><b>改动面小</b>四个内部键、四块面板、培养工坊逻辑原样不动；只搬一块、改标签、换页签行外观。</div>
+  </div>
+
+  <div class="win"><div class="page" id="page"></div></div>
+  <div class="note" id="note"></div>
+</div>
+
+<script>
+const ROLES = {
+  ceo:{n:'CEO · 首席执行官',s:'CEO',c:'#5b6cf0',ch:'统筹战略与跨部门协同，牵头立项与最终收敛。',st:'active'},
+  cmo:{n:'CMO · 首席市场官',s:'CMO',c:'#e0698a',ch:'市场机会、目标客群、品牌与增长策略。',st:'running'},
+  'vp-eng':{n:'VP-Eng · 研发副总裁',s:'ENG',c:'#2f9e8f',ch:'技术边界、排期估算与交付质量。',st:'running'},
+  coo:{n:'COO · 首席运营官',s:'COO',c:'#c98a1e',ch:'运营承接、交付风险与流程效率。',st:'ready'},
+  'vp-sales':{n:'VP-Sales · 销售副总裁',s:'SAL',c:'#d8613c',ch:'商机价值、客户沟通与签约推进。',st:'active'},
+  cfo:{n:'CFO · 首席财务官',s:'CFO',c:'#7b5fc9',ch:'毛利底线、预算与财务红线核算。',st:'active'}
+};
+const RULES = {ceo:3,cmo:1,'vp-eng':2,coo:0,'vp-sales':1,cfo:4};
+const BACK = '<svg viewBox="0 0 16 16"><path d="M10 3L5 8l5 5"/></svg>';
+const TABS = [['focus','要务'],['ledger','决策与成品'],['charter','底牌与规矩'],['bench','高管班子']];
+let S = {state:'busy', tab:'focus', role:'cfo'};
+
+const av = id=>`<span class="av" style="background:${ROLES[id].c}">${ROLES[id].s}</span>`;
+const rb = id=>`<span class="rb" style="background:${ROLES[id].c}">${ROLES[id].s[0]}</span>`;
+const stTag = st=> st==='running'?'<span class="tag info">执行中</span>':st==='active'?'<span class="tag ok">在线</span>':'<span class="tag">待命</span>';
+const pendingCount = ()=> S.state==='busy'?2:0;
+
+function dayZero(){
+  if(S.state!=='new') return '';
+  return `<div class="banner"><div><b>当前公司底牌仍是出厂示例 <span class="tag warn">出厂示例</span></b><span>花 1 分钟把真实公司业务、客群与红线告诉 CEO，之后所有高管都会按您的真实口径出方案。</span></div><div style="display:flex;gap:8px"><button class="btn pri sm">告诉 CEO 真实业务</button><button class="btn sm" data-goto="charter">查看底牌与红线</button></div></div>`;
+}
+function focusPage(){
+  const pending = S.state==='busy'
+   ? `<div class="row"><span class="tag danger">审批</span><span class="lbl">8.8 折年度合同：CFO 核算毛利 27%，低于 30% 底线，请拍板</span><button class="btn ghost sm">打开会话</button></div>
+      <div class="row"><span class="tag warn">待回复</span><span class="lbl">周五上线范围：VP-Eng 需要「客户验收清单」</span><button class="btn ghost sm">打开会话</button></div>`
+   : `<div class="empty">当前没有需要你拍板的事项，团队都在按既定口径推进。</div>`;
+  const sess = S.state==='busy'
+   ? `<div class="row">${rb('cmo')}<span class="lbl">新产品立项（MRD → PRD）</span><span class="tag info">执行中</span><button class="btn ghost sm">打开会话</button></div>
+      <div class="row">${rb('vp-sales')}<span class="lbl">周五硬期限三角色拍板</span><span class="tag">推进中</span><button class="btn ghost sm">打开会话</button></div>
+      <div class="row">${rb('cmo')}<span class="lbl">Q4 渠道政策终稿</span><span class="tag ok">已交付</span><button class="btn ghost sm">打开会话</button></div>`
+   : `<div class="empty">还没有正在推进的正式事项——直接在对话框交办任务，团队会自动拉起分工并汇总到这里。</div>`;
+  const hidden = S.state==='busy' ? '<span class="meta">已自动收起 5 条日常对话</span>' : '';
+  const starters = ['新产品立项（MRD → PRD）','周五硬期限三角色拍板','8.8 折红线拍板测验'].map(t=>`<div class="exec starter"><div class="nm">${t}</div><div class="ac"><button class="btn sm">试用此场景</button></div></div>`).join('');
+  const st = S.state==='new'
+    ? `<section class="sec"><div class="sec-h"><h3>快速发起示范场景</h3><p>一键体验梦之队完整协作流</p></div><div class="grid">${starters}</div></section>`
+    : `<section class="sec"><details><summary class="meta" style="cursor:pointer">查看示例场景（3）</summary><div class="grid" style="margin-top:8px">${starters}</div></details></section>`;
+  return `${dayZero()}<section class="sec"><div class="sec-h"><h3>需要你拍板</h3></div>${pending}</section>
+   <section class="sec"><div class="sec-h"><h3>正在推进与近期成品</h3>${hidden}</div>${sess}</section>${st}`;
+}
+function ledgerPage(){
+  return `<section class="sec"><div class="sec-h"><h3>决策与成品</h3><p>已沉淀的业务动议、最终结论与可直达阅卷的交付文档。</p></div>
+   <div class="grid">
+    <div class="card"><div style="font-weight:600;margin-bottom:6px">成品目录</div><div class="row" style="margin:0 0 6px"><span class="lbl">Q4 渠道政策终稿.md</span><button class="btn sm">阅卷</button></div><div class="row" style="margin:0"><span class="lbl">华东大客户报价方案.md</span><button class="btn sm">阅卷</button></div></div>
+    <div class="card"><div style="font-weight:600;margin-bottom:6px">动议台账</div><div class="row" style="margin:0 0 6px"><span class="lbl">降价 5% 换年框</span><span class="tag ok">已决</span></div><div class="row" style="margin:0"><span class="lbl">试点新渠道 A</span><span class="tag">已决</span></div></div></div></section>`;
+}
+function charterPage(){
+  const sample = S.state==='new' ? ' <span class="tag warn">出厂示例</span>' : '';
+  return `<section class="sec"><div class="sec-h"><h3>公司底牌${sample}</h3><div><button class="btn sm">打开原文件</button> <button class="btn sm">让 CEO 协助更新</button></div></div>
+   <div class="card"><dl class="kv"><dt>公司名称</dt><dd>${S.state==='new'?'梦之队示例公司':'华东梦之队科技'}</dd><dt>默认业务形态</dt><dd>商业软件与项目交付</dd><dt>时区</dt><dd>Asia/Shanghai</dd></dl></div></section>
+   <section class="sec"><div class="sec-h"><h3>签字红线</h3><p>触线的事必须经你拍板</p></div>
+   <div class="grid"><div class="card"><div class="meta">毛利底线</div><div style="font-size:20px;font-weight:600">30%</div></div><div class="card"><div class="meta">折扣底线</div><div style="font-size:20px;font-weight:600">10% off</div></div><div class="card"><div class="meta">固定支出双签</div><div style="font-size:20px;font-weight:600">$500 / 月</div></div></div></section>
+   <section class="sec"><div class="sec-h"><h3>项目默认口径</h3></div><div class="card"><dl class="kv"><dt>产品类型</dt><dd>自动识别</dd><dt>交付方式</dt><dd>项目制实施交付</dd></dl></div></section>
+   <section class="sec"><div class="sec-h"><h3>已立规矩与待确认建议</h3><button class="btn sm">一句话立规矩</button></div>
+   <div class="row"><span class="rb" style="background:#7b5fc9">C</span><span class="lbl">任何折扣先过毛利底线再回复客户</span><span class="tag ok">已生效</span><button class="btn ghost sm">撤回</button></div>
+   <div class="meta">另有 2 条待确认建议，可在「高管班子」工坊处理。</div></section>`;
+}
+function benchPage(){
+  const cards = Object.keys(ROLES).map(id=>{const r=ROLES[id];
+    return `<article class="exec"><div class="h">${av(id)}<div><div class="nm">${r.n}</div><div>${stTag(r.st)} ${RULES[id]?`<span class="meta">${RULES[id]} 条生效规矩</span>`:''}</div></div></div><p class="ch">${r.ch}</p>
+    <div class="ac"><button class="btn pri sm">以此角色开会</button><button class="btn ghost sm">查看档案</button><button class="btn ghost sm">立规矩</button></div></article>`}).join('');
+  const strip = Object.keys(ROLES).map(id=>`<span class="av" style="background:${ROLES[id].c};opacity:${S.role===id?1:.4};cursor:pointer" data-role="${id}">${ROLES[id].s}</span>`).join('');
+  const r = ROLES[S.role];
+  return `<section class="sec moved"><div class="sec-h"><h3>核心高管团队</h3><p>按职能与签字权分工协同，随时点名单聊或发起跨职能会审</p></div><div class="grid">${cards}</div></section>
+   <section class="sec"><div class="sec-h"><h3>规矩与培养</h3><p>这部分是原「高管班子」页签的全部内容，原样保留</p></div>
+   <div style="display:flex;gap:8px;align-items:center;margin-bottom:12px">${strip}<button class="btn sm" style="margin-left:auto">新规矩</button></div>
+   <div class="cult"><div><div class="sub"><span class="on">收件箱</span><span>已采纳</span><span>工作笔记</span><span>反馈</span></div>
+     <div class="card meta">当前以只读视角查看 ${r.s} 的方法层（写操作仅在对应角色会话中开放）。</div></div>
+    <div><div class="sec-h"><h3>角色培养对话工坊</h3></div><div class="chat"><div class="bubble">在此通过自然对话调优角色的工作方法与习惯。</div></div></div></div></section>`;
+}
+function header(){
+  const idx = TABS.findIndex(t=>t[0]===S.tab);
+  const bar = TABS.map(t=>`<button role="tab" aria-selected="${S.tab===t[0]}" data-tab="${t[0]}">${t[1]}${t[0]==='focus'&&pendingCount()?`<span class="badge" title="待你拍板">${pendingCount()}</span>`:''}</button>`).join('');
+  return `<header class="hd"><div class="hd-in">
+    <div class="hd-row" style="margin-bottom:4px"><button class="back" data-back>${BACK}返回对话</button></div>
+    <div class="hd-row" style="margin-bottom:12px"><div class="hd-title"><h2>梦之队总部</h2><p>需要你拍板的事项、正在推进的重点工作、成品与团队管理</p>
+      <div class="hd-meta"><span>当前公司盘：华东大客户攻坚</span>${S.state==='busy'?'<span class="tag warn">另 1 个工作区有 1 项待处理</span>':''}</div></div></div>
+    <div class="stabs" role="tablist" aria-label="梦之队总部"><span class="ind" style="transform:translateX(${idx*100}%)"></span>${bar}</div></div></header>`;
+}
+function render(){
+  const body = {focus:focusPage,ledger:ledgerPage,charter:charterPage,bench:benchPage}[S.tab]();
+  document.getElementById('page').innerHTML = header()+`<div class="body"><div class="container">${body}</div></div>`;
+  document.getElementById('note').innerHTML = `
+   <div class="box"><h4>改了什么（对照现状）</h4><ul>
+    <li>页签：今日早报→<b>要务</b>；决策档案→<b>决策与成品</b>；其余两个名字不变</li>
+    <li>页签行：独占一行，换成上游 <code>SegmentedTabs</code>；「返回对话」移到左上</li>
+    <li>要务页签带「待拍板」数字角标（<code>SegmentedTabs</code> 的标签可放节点，<code>SegmentedControl</code> 不行）</li>
+    <li>6 张高管卡：从首页搬到「高管班子」页顶，原样平移</li>
+    </ul></div>
+   <div class="box"><h4>刻意没改（本轮不碰）</h4><ul>
+    <li>「底牌与规矩」页：它本来就含底牌 + 红线 + 已立规矩库，名字已对得上</li>
+    <li>HQ 副标题：它本来就在描述整个总部</li>
+    <li>培养工坊、角色只读切换、四个内部键、<code>openHq('strategy'|'cultivation')</code> 入口</li>
+    <li>示范场景折叠区、「已自动收起 N 条」（它是在告诉你有对话没列出，不是实现细节）</li>
+    <li>每页「承诺句」、班子页下钻、班子角标：留作后续（见 issue 未决）</li>
+    <li>注意：班子页卡墙在上会把培养板推下去，深链进来要自动滚到培养板（见 issue D1）</li></ul></div>`;
+}
+document.addEventListener('click',e=>{
+  const t=e.target.closest('[data-tab],[data-state],[data-th],[data-goto],[data-role],[data-back]');
+  if(!t) return;
+  if(t.dataset.th){document.documentElement.dataset.theme=t.dataset.th;document.querySelectorAll('[data-th]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.th===t.dataset.th));return}
+  if(t.dataset.state){S.state=t.dataset.state;document.querySelectorAll('[data-state]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.state===S.state))}
+  else if(t.dataset.tab) S.tab=t.dataset.tab;
+  else if(t.dataset.goto){S.tab=t.dataset.goto}
+  else if(t.dataset.role) S.role=t.dataset.role;
+  else if(t.hasAttribute('data-back')){alert('（示意）回到对话');return}
+  render();
+});
+// 深链：#tab=bench&state=new&theme=dark
+new URLSearchParams(location.hash.slice(1)).forEach((v,k)=>{
+  if(k==='tab'||k==='state'||k==='role') S[k]=v;
+  if(k==='theme') document.documentElement.dataset.theme=v;
+});
+document.querySelectorAll('[data-state]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.state===S.state));
+document.querySelectorAll('[data-th]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.th===(document.documentElement.dataset.theme||'light')));
+render();
+</script>
+</body>
+</html>

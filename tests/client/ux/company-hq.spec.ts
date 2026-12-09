@@ -885,10 +885,12 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     expect(overviewText).not.toContain('request_signoff:')
     // BUG-563：异盘活体待办不得出现在本盘 HQ（本盘条目仍正常渲染）。
     expect(overviewText).not.toContain('foreign')
-    // 顺序守卫：待拍板 + 重要事项在首屏（高管墙之前），且已有正式事项时示例区折叠进 <details>
+    // 顺序守卫：待拍板 + 重要事项在首屏（示例区之前），且已有正式事项时示例区折叠进 <details>。
+    // 2026-12-09：班子卡墙已搬到「高管班子」页（hq-tabs-promise-vs-content），本页不再有高管墙；
+    // 原「待拍板在高管墙之前」的顺序断言随之失去对象，改为守住仍在同页的示例区顺序。
     const pendingEl = host.querySelector('[data-hq-pending]')!
-    const execEl = host.querySelector('[data-hq-executives]')!
-    expect(pendingEl.compareDocumentPosition(execEl) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    const startersEl = host.querySelector('[data-hq-starter-motions]')!
+    expect(pendingEl.compareDocumentPosition(startersEl) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(host.querySelector('[data-hq-starter-motions] details')).not.toBeNull()
 
     act(() => { root.unmount() })
@@ -1266,8 +1268,13 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
 
     renderWith(zh)
     expect(host.querySelector('[data-hq-container="960"]')).not.toBeNull()
-    expect(host.querySelectorAll('[data-hq-exec-card]')).toHaveLength(6)
+    // 2026-12-09：班子卡墙已搬到「高管班子」页，总览只剩示例场景（见 hq-tabs-promise-vs-content）。
+    expect(host.querySelectorAll('[data-hq-exec-card]')).toHaveLength(0)
     expect(host.querySelectorAll('[data-hq-starter-card]')).toHaveLength(3)
+
+    hqStore.select('cultivation')
+    renderWith(zh)
+    expect(host.querySelectorAll('[data-hq-exec-card]')).toHaveLength(6)
 
     const startEngBtn = host.querySelector('[data-hq-start-role="vp-eng"]') as HTMLButtonElement
     act(() => { startEngBtn.click() })
@@ -1278,6 +1285,8 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     expect(openRoleProfile).toHaveBeenCalledWith('cfo', undefined)
 
     // 负例留证 2026-12-05：BUG-567 —— starter 带草稿时静默覆盖；本断言要求先弹确认框，覆盖只在显式确认后发生。
+    hqStore.select('overview')
+    renderWith(zh)
     startStarterMotion.mockReturnValueOnce('draft-blocked')
     const firstStarter = host.querySelector('[data-hq-starter-launch]') as HTMLButtonElement
     act(() => { firstStarter.click() })
@@ -1289,10 +1298,14 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     expect(startStarterMotion).toHaveBeenCalledTimes(2)
     expect(startStarterMotion).toHaveBeenLastCalledWith('ceo', expect.any(String), { force: true })
 
-    // English HQ overview renders cleanly with zero CJK
+    // English HQ：总览（示例场景）与高管班子（班子卡墙）都零 CJK
+    hqStore.select('overview')
+    renderWith(en)
+    expect(host.querySelectorAll('[data-hq-starter-card]')).toHaveLength(3)
+    expect(host.textContent).not.toMatch(/[\u3400-\u9fff]/u)
+    hqStore.select('cultivation')
     renderWith(en)
     expect(host.querySelectorAll('[data-hq-exec-card]')).toHaveLength(6)
-    expect(host.querySelectorAll('[data-hq-starter-card]')).toHaveLength(3)
     expect(host.textContent).not.toMatch(/[\u3400-\u9fff]/u)
 
     act(() => { root.unmount() })
@@ -1856,8 +1869,11 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     }
 
     await renderPage()
-    // 总览不出现已归档的 coo；运行中子代理 vp-eng 显示为「执行中」；已归档 coo 保持「待命」
+    // 2026-12-09：班子卡墙已搬到「高管班子」页，运行态断言随之在该页渲染后检查（见 hq-tabs-promise-vs-content）。
     expect(host.textContent).not.toContain('Archived Lead')
+    hqStore.select('cultivation')
+    await renderPage()
+    // 已归档的 coo 不出现在活体名册；运行中子代理 vp-eng 显示为「执行中」；已归档 coo 保持「待命」
     expect(host.querySelector('[data-hq-exec-card="vp-eng"]')?.textContent).toContain(zh['hq.execStatusRunning'])
     expect(host.querySelector('[data-hq-exec-card="coo"]')?.textContent).toContain(zh['hq.execStatusReady'])
 
@@ -2608,6 +2624,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
 
     let policyEof = true
     const listJournalSpy = vi.fn(async () => [])
+    const listRecordsSpy = vi.fn(async () => ({ ok: true as const, names: ['r-cfo-1.md'] }))
     const stableReadCompanyDoc = async () => ({ ok: true as const, text: sampleCompanyMd, eof: true })
     const stableReadPolicyLines = async () => ({ ok: true as const, text: policyLinesMd, eof: policyEof })
     const renderWith = async (dict: Record<CompanyKey, string>, section: HqSection) => {
@@ -2628,7 +2645,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
             listJournal: listJournalSpy,
             readHead: async () => null,
             readJournalMore: async () => null,
-            listRecords: async () => ({ ok: true as const, names: ['r-cfo-1.md'] }),
+            listRecords: listRecordsSpy,
             readRecordHead: async () => activeRecordMd,
             readRecord: async () => ({ ok: true as const, text: activeRecordMd, eof: true }),
           },
@@ -2665,8 +2682,14 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     expect(host.querySelector('[data-hq-pending]')?.textContent).toContain('Local signoff')
     expect(host.querySelector('[data-hq-pending]')?.textContent).not.toContain('Other workspace signoff')
     expect(host.querySelector('[data-hq-day0-banner]')).not.toBeNull()
-    expect(host.querySelector('[data-hq-exec-card="cfo"]')?.textContent).toContain('1 条生效规矩')
     expect(listJournalSpy).not.toHaveBeenCalled()
+
+    // 2026-12-09：班子卡墙已搬到「高管班子」页（hq-tabs-promise-vs-content）；生效规矩计数与一键立规矩在该页断言。
+    // 计数来自 records 汇总，不因 6 张卡多打 journal RPC（该页工坊自身读 journal 另计，故不再断 strict zero）。
+    await renderWith(zh, 'cultivation')
+    expect(host.querySelector('[data-hq-exec-card="cfo"]')?.textContent).toContain('1 条生效规矩')
+    // 规矩计数来自 records 汇总：两条 listRecords（页面摘要扫描 + 该页工坊自身），不随 6 张卡线性增长。
+    expect(listRecordsSpy.mock.calls.length).toBeLessThanOrEqual(2)
 
     const enactBtn = host.querySelector('[data-hq-enact-role="cfo"]') as HTMLButtonElement
     await act(async () => { enactBtn.click() })
@@ -2943,6 +2966,8 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
       const hqHeader = host.querySelector(`.${companyHqCss['wk-hq-header']}`)
       expect(hqHeader?.hasAttribute('data-window-drag')).toBe(true)
 
+      // 2026-12-09：班子卡墙已搬到「高管班子」页，名册断言在该页渲染后检查（见 hq-tabs-promise-vs-content）。
+      await renderSec('cultivation')
       const cmoRow = host.querySelector('[data-hq-exec-card="cmo"]')
       const ceoRow = host.querySelector('[data-hq-exec-card="ceo"]')
       const cfoRow = host.querySelector('[data-hq-exec-card="cfo"]')
@@ -3267,4 +3292,304 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
       host.remove()
     }
   })
+
+  // 负例留证 2026-12-09：HQ 页签名不兑现页内。把班子卡墙放回 overview 面板 ⇒ 本用例第 1/2 步红（overview 出现 6 张卡、
+  // cultivation 为 0）；hq.tab.overview 改回「今日早报」或 hq.outcomes.title 改回「决策与成品档案」⇒ 页签名/页内标题断言红；
+  // 删掉切入培养页的锚点滚动 ⇒ 深链断言红。接回后绿。
+  it('HQ 页签名实对齐：班子卡归位「高管班子」、页签名 = 页内标题、深链直达培养板', async () => {
+    const hqStore = createHqSectionStore()
+    const startupStore = createStartupStore()
+    const startRoleSession = vi.fn()
+    const openRoleProfile = vi.fn()
+    const scrollIntoView = vi.fn()
+    const sessionsState = {
+      byId: {
+        'lead-a': {
+          id: 'lead-a' as SessionId,
+          origin: 'human',
+          cwd: '/ws/alpha',
+          updatedAt: 400,
+          title: 'Alpha Lead',
+          retainedBy: { mainView: 1 },
+          projectionValues: { agentPreset: 'ceo' },
+        },
+      },
+      projectionsBySession: { 'lead-a': { values: { agentPreset: 'ceo' } } },
+    }
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    const render = async (dict: Record<CompanyKey, string> = zh, role: 'cfo' | null = null) => {
+      hqStore.selectCultivationRole(role)
+      await act(async () => {
+        root.render(createElement(CompanyHqPage, hqPageProps({
+          t: makeT(dict),
+          useHqSection: (sel: (v: HqSection) => unknown) => sel(hqStore.store.getSnapshot()),
+          useCultivationRole: (sel: (v: 'cfo' | null) => unknown) => sel(hqStore.cultivationRole.getSnapshot() as 'cfo' | null),
+          useAttentionItems: (sel: (v: readonly unknown[]) => unknown) => sel([]),
+          selectSection: (next: HqSection) => { hqStore.select(next) },
+          selectCultivationRole: (next: Parameters<typeof hqStore.selectCultivationRole>[0]) => { hqStore.selectCultivationRole(next) },
+          returnToChat: vi.fn(),
+          openSession: vi.fn(),
+          startRoleSession,
+          openRoleProfile,
+          useSessions: (sel: (v: typeof sessionsState) => unknown) => sel(sessionsState),
+          sessions: { retain: vi.fn(), create: vi.fn() },
+          cultivationFiles: emptyCultivationFiles(),
+          cultivationActions: () => ({ run: vi.fn(async () => ({ ok: true as const, text: 'ok' })) }),
+          followEvents: async function* () {},
+          readLedger: vi.fn(async () => ({ ok: true as const, text: '' })),
+          readCatalog: vi.fn(async () => ({ ok: true as const, text: '' })),
+          contextSources: vi.fn(emptyContextSources),
+          openContext: vi.fn(async () => ({ ok: true as const })),
+          openFinal: vi.fn(),
+          startupStore,
+          loadStartup: vi.fn(async () => {}),
+          saveStartup: vi.fn(async () => ({ ok: true as const })),
+          resetStartup: vi.fn(async () => ({ ok: true as const })),
+          renderSlot: () => null,
+          SessionProvider: passthroughSessionProvider,
+        })))
+      })
+    }
+
+    try {
+      // 1) 总览不再承接班子卡：只剩待拍板 / 进行中 / 示例场景
+      hqStore.select('overview')
+      await render()
+      expect(host.querySelectorAll('[data-hq-exec-card]')).toHaveLength(0)
+      expect(host.querySelector('[data-hq-executives]')).toBeNull()
+
+      // 2) 班子卡归「高管班子」页，且仍在培养板之前（卡墙 = 该页的名片头）
+      hqStore.select('cultivation')
+      await render()
+      const cards = [...host.querySelectorAll('[data-hq-exec-card]')]
+      expect(cards).toHaveLength(6)
+      const bench = host.querySelector('[data-hq-space="bench"]')!
+      expect(cards.every(card => bench.contains(card))).toBe(true)
+      const wall = host.querySelector('[data-hq-executives]')!
+      const anchor = host.querySelector('[data-hq-cultivation-anchor]')!
+      expect(wall.compareDocumentPosition(anchor) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+
+      // 3) 卡墙动作原样可用
+      act(() => { (host.querySelector('[data-hq-start-role="vp-eng"]') as HTMLButtonElement).click() })
+      expect(startRoleSession).toHaveBeenCalledWith('vp-eng', undefined)
+      act(() => { (host.querySelector('[data-hq-role-profile="cfo"]') as HTMLButtonElement).click() })
+      expect(openRoleProfile).toHaveBeenCalledWith('cfo', 'lead-a')
+
+      // 4) 深链（带受控角色）进本页 → 只滚一次到培养板；直接点页签 / 页内切角色都不滚
+      ;(anchor as HTMLElement).scrollIntoView = scrollIntoView
+      hqStore.select('overview')
+      await render()
+      hqStore.select('cultivation')
+      await render(zh, 'cfo')
+      expect(scrollIntoView).toHaveBeenCalledTimes(1)
+      await render(zh, 'cfo')
+      expect(scrollIntoView).toHaveBeenCalledTimes(1)
+      // 页内切换角色（section 未变）不重复滚动
+      await render(zh, null)
+      expect(scrollIntoView).toHaveBeenCalledTimes(1)
+
+      // 受控角色残留（用过培养深链后没清）时，用户自己点回页签不应被拽到培养板：
+      // 只有「切入本页」与「角色变化」同一帧发生才算深链。
+      await render(zh, 'cfo')
+      expect(scrollIntoView).toHaveBeenCalledTimes(1)
+      hqStore.select('overview')
+      await render(zh, 'cfo')
+      hqStore.select('cultivation')
+      await render(zh, 'cfo')
+      expect(scrollIntoView).toHaveBeenCalledTimes(1)
+
+      // 5) 页签名：zh / en 各自成对，且 en 零 CJK
+      // 字面量钉住（拿词典自比等于没钉）：改名 / 回退旧文案都必须红。
+      const tabTexts = () => [...host.querySelectorAll('[role="tab"]')].map(tab => (tab.textContent ?? '').trim())
+      expect(tabTexts()).toEqual(['要务', '决策与成品', '底牌与规矩', '高管班子'])
+      await render(en)
+      expect(tabTexts()).toEqual(['Priorities', 'Decisions & Outcomes', 'Charter & Rules', 'Executive Bench'])
+      expect(host.textContent).not.toMatch(/[\u3400-\u9fff]/u)
+      await render(zh)
+
+      // 6) 名 = 页内标题：决策与成品页的 H2 与页签名逐字一致
+      hqStore.select('ledger')
+      await render()
+      const ledgerHeading = host.querySelector('[data-hq-space="outcomes"] h2')
+      expect(ledgerHeading?.textContent).toBe('决策与成品')
+    } finally {
+      await act(async () => { root.unmount() })
+      host.remove()
+    }
+  })
+
+  // 负例留证 2026-12-09：从聊天点「培养」而 HQ 尚未打开时，mount 时 section 已是 cultivation——若只认
+  // 「上一帧到本帧」的跃迁，首次挂载（上一帧不存在）会被当成非切入而不滚，培养板被卡墙挡在首屏外。用 null 初值后绿。
+  it('HQ 深链：首次挂载即落在高管班子页且带受控角色时，也滚到培养板一次', async () => {
+    const hqStore = createHqSectionStore()
+    hqStore.select('cultivation')
+    hqStore.selectCultivationRole('cfo')
+    const startupStore = createStartupStore()
+    const mountScroll = vi.fn()
+    // happy-dom 的 Element 未实现 scrollIntoView：临时挂一个可观测实现，退出时按原状还原（不 cast 原型）。
+    const hadOwnScroll = Object.prototype.hasOwnProperty.call(Element.prototype, 'scrollIntoView')
+    const originalScroll: unknown = Reflect.get(Element.prototype, 'scrollIntoView')
+    Object.defineProperty(Element.prototype, 'scrollIntoView', { value: mountScroll, configurable: true, writable: true })
+    const sessionsState = {
+      byId: {
+        'lead-a': {
+          id: 'lead-a' as SessionId,
+          origin: 'human',
+          cwd: '/ws/alpha',
+          updatedAt: 400,
+          title: 'Alpha Lead',
+          retainedBy: { mainView: 1 },
+          projectionValues: { agentPreset: 'ceo' },
+        },
+      },
+      projectionsBySession: { 'lead-a': { values: { agentPreset: 'ceo' } } },
+    }
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    try {
+      await act(async () => {
+        root.render(createElement(CompanyHqPage, hqPageProps({
+          t: makeT(zh),
+          useHqSection: (sel: (v: HqSection) => unknown) => sel(hqStore.store.getSnapshot()),
+          useCultivationRole: (sel: (v: 'cfo' | null) => unknown) => sel(hqStore.cultivationRole.getSnapshot() as 'cfo' | null),
+          useAttentionItems: (sel: (v: readonly unknown[]) => unknown) => sel([]),
+          selectSection: (next: HqSection) => { hqStore.select(next) },
+          returnToChat: vi.fn(),
+          openSession: vi.fn(),
+          useSessions: (sel: (v: typeof sessionsState) => unknown) => sel(sessionsState),
+          sessions: { retain: vi.fn(), create: vi.fn() },
+          cultivationFiles: emptyCultivationFiles(),
+          cultivationActions: () => ({ run: vi.fn(async () => ({ ok: true as const, text: 'ok' })) }),
+          followEvents: async function* () {},
+          readLedger: vi.fn(async () => ({ ok: true as const, text: '' })),
+          readCatalog: vi.fn(async () => ({ ok: true as const, text: '' })),
+          contextSources: vi.fn(emptyContextSources),
+          openContext: vi.fn(async () => ({ ok: true as const })),
+          openFinal: vi.fn(),
+          startupStore,
+          loadStartup: vi.fn(async () => {}),
+          saveStartup: vi.fn(async () => ({ ok: true as const })),
+          resetStartup: vi.fn(async () => ({ ok: true as const })),
+          renderSlot: () => null,
+          SessionProvider: passthroughSessionProvider,
+        })))
+      })
+      expect(host.querySelector('[data-hq-cultivation-anchor]')).not.toBeNull()
+      expect(mountScroll).toHaveBeenCalledTimes(1)
+    } finally {
+      if (hadOwnScroll) Object.defineProperty(Element.prototype, 'scrollIntoView', { value: originalScroll, configurable: true, writable: true })
+      else Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
+      await act(async () => { root.unmount() })
+      host.remove()
+    }
+  })
+
+  // 负例留证 2026-12-09：页签不像页签。换回 SegmentedControl（无 data-size、标签只能纯文本）⇒ S2 用例红；
+  // 把「返回对话」放回页签行（tablist 同容器）⇒ 位置断言红；角标写死或忽略有界 ⇒ 角标断言红。接回后绿。
+  it('HQ 页签用上游页面级 SegmentedTabs：独占一行、返回链接前置、要务带待拍板角标', async () => {
+    const hqStore = createHqSectionStore()
+    const startupStore = createStartupStore()
+    const sessionsState = {
+      byId: {
+        'lead-a': {
+          id: 'lead-a' as SessionId,
+          origin: 'human',
+          cwd: '/ws/alpha',
+          updatedAt: 400,
+          title: 'Alpha Lead',
+          retainedBy: { mainView: 1 },
+          projectionValues: { agentPreset: 'ceo' },
+        },
+      },
+      projectionsBySession: { 'lead-a': { values: { agentPreset: 'ceo' } } },
+    }
+    const pendingItems = [
+      { kind: 'approval' as const, sessionId: 'lead-a', what: 'request_signoff: margin', whatToken: { kind: 'approval' as const, toolName: 'request_signoff', reason: 'margin' }, since: 10 },
+      { kind: 'approval' as const, sessionId: 'lead-a', what: 'request_signoff: budget', whatToken: { kind: 'approval' as const, toolName: 'request_signoff', reason: 'budget' }, since: 11 },
+    ]
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    const render = async (overrides: { readonly pageHistory?: unknown; readonly pendingItems?: readonly unknown[] } = {}) => {
+      await act(async () => {
+        root.render(createElement(CompanyHqPage, hqPageProps({
+          t: makeT(zh),
+          useHqSection: (sel: (v: HqSection) => unknown) => sel(hqStore.store.getSnapshot()),
+          useAttentionItems: (sel: (v: readonly unknown[]) => unknown) => sel(overrides.pendingItems ?? pendingItems),
+          selectSection: (next: HqSection) => { hqStore.select(next) },
+          returnToChat: vi.fn(),
+          openSession: vi.fn(),
+          useSessions: (sel: (v: typeof sessionsState) => unknown) => sel(sessionsState),
+          sessions: { retain: vi.fn(), create: vi.fn() },
+          cultivationFiles: emptyCultivationFiles(),
+          cultivationActions: () => ({ run: vi.fn(async () => ({ ok: true as const, text: 'ok' })) }),
+          followEvents: async function* () {},
+          readLedger: vi.fn(async () => ({ ok: true as const, text: '' })),
+          readCatalog: vi.fn(async () => ({ ok: true as const, text: '' })),
+          contextSources: vi.fn(emptyContextSources),
+          openContext: vi.fn(async () => ({ ok: true as const })),
+          openFinal: vi.fn(),
+          startupStore,
+          loadStartup: vi.fn(async () => {}),
+          saveStartup: vi.fn(async () => ({ ok: true as const })),
+          resetStartup: vi.fn(async () => ({ ok: true as const })),
+          renderSlot: () => null,
+          SessionProvider: passthroughSessionProvider,
+          ...overrides,
+        })))
+      })
+    }
+
+    try {
+      await render()
+      const tablist = host.querySelector('[role="tablist"]') as HTMLElement
+      // 1) 上游 SegmentedTabs：页面级页签（带 data-size），不是卡片内的模式开关
+      expect(tablist.getAttribute('data-size')).toBe('sm')
+      expect(tablist.parentElement?.querySelector('[data-hq-back]')).toBeNull()
+
+      // 2) 「返回对话」是头部左上返回链接，且排在标题与页签之前
+      const back = host.querySelector('[data-hq-back]') as HTMLButtonElement
+      expect(back.textContent?.trim()).toBe(zh['hq.returnToChat'])
+      const title = host.querySelector('header h1')!
+      expect(back.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      expect(title.compareDocumentPosition(tablist) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+
+      // 3) 每个页签的 id / aria-controls 与既有 tabpanel 命名保持一致
+      const tabs = [...host.querySelectorAll<HTMLElement>('[role="tab"]')]
+      expect(tabs.map(tab => tab.id)).toEqual([
+        'company-hq-segments-overview',
+        'company-hq-segments-ledger',
+        'company-hq-segments-strategy',
+        'company-hq-segments-cultivation',
+      ])
+      for (const tab of tabs) {
+        expect(host.querySelector(`#${tab.getAttribute('aria-controls')!}`)?.getAttribute('role')).toBe('tabpanel')
+      }
+
+      // 4) 要务角标 = 待拍板数；其它页签无角标
+      const overviewTab = tabs[0]!
+      const badge = overviewTab.querySelector('[data-hq-pending-badge]')
+      expect(badge?.textContent).toBe('2')
+      expect(badge?.parentElement?.getAttribute('title')).toBe('2 项待你拍板')
+      expect(tabs.slice(1).every(tab => tab.querySelector('[data-hq-pending-badge]') === null)).toBe(true)
+
+      // 5) 待拍板清零时角标消失
+      await render({ pendingItems: [] })
+      expect(host.querySelector('[data-hq-pending-badge]')).toBeNull()
+
+      // 6) 历史窗口被截断（有界）时角标只报下限，不假装精确
+      await render({ pageHistory: async () => { throw new Error('history unavailable') } })
+      await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)) })
+      const boundedBadge = host.querySelector('[data-hq-pending-badge]')
+      expect(boundedBadge?.textContent).toBe('2+')
+      expect(boundedBadge?.parentElement?.getAttribute('title')).toBe('至少 2 项待你拍板')
+    } finally {
+      await act(async () => { root.unmount() })
+      host.remove()
+    }
+  })
+
 })

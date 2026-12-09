@@ -1120,9 +1120,14 @@ async function runSeededPlaywrightSubcheck(
       if (!charterOk) failures.push('seeded-legacy-charter(BUG-592/628): HQ 未能从旧版 company.md 读出底牌或漏读 >24 条政策红线')
       // BUG-641：EN 清洁度需要 HQ 文本（此前默认档不抓 HQ，EN 实例的「底牌与规矩」满屏中文也能全绿）。
       if (LANG === 'en') {
-        for (const space of ['Briefing', 'Outcomes', 'Charter & Rules', 'Executive Bench']) {
+        // 2026-12-09：HQ 页签名随「要务 / 决策与成品」改名（见 CHANGELOG-of-UI: hq-tab-vocabulary Note），
+        // 且找不到页签不再静默 continue——否则改名后 EN 清洁度会悄悄少抓两个 HQ 视图而全绿（BUG-641 回退）。
+        for (const space of ['Priorities', 'Decisions & Outcomes', 'Charter & Rules', 'Executive Bench']) {
           const tab = seededPage.getByRole('tab', { name: new RegExp(space.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i') }).first()
-          if (await tab.count() === 0) continue
+          if (await tab.count() === 0) {
+            failures.push(`seeded-en-hq-tabs(BUG-641): 找不到英文页签「${space}」`)
+            continue
+          }
           await tab.click({ timeout: 5_000 }).catch(() => {})
           await waitUntil(async () => (await seededPage.locator('[data-company-hq]').count()) > 0, 5_000, 100)
           const text = await seededPage.locator('[data-company-hq]').first().innerText().catch(() => '')

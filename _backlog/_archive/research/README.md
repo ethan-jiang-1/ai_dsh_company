@@ -16,6 +16,7 @@
 
 ## 题名索引
 
+| [hq-tabs-promise-vs-content/](hq-tabs-promise-vs-content/README.md) · HQ 四页签的「名字承诺 vs 页内内容」逐条对照与二轮读码修正：唯一真错位是班子卡住在要务页、只改两格页签名、页面级页签用上游 `SegmentedTabs`；附可点击 HTML 原型 | 3 份（含 HTML 原型） | 用户 2026-12-09 观察窗点名（截图圈出页签行）；[HQ 页签名实对齐卡](../settled_issues/2026-12-09-hq-tabs-promise-vs-content.md) | 同卡（[Note](../../../notes/implemented/feature/2026-12-09-hq-tab-vocabulary-and-native-page-tabs.md)） | 2026-12-09 |
 | 名头 | 材料 | 历史消费者 | 产出的卡 | 归档 |
 |---|---|---|---|---|
 | [quality-gate-decay-and-bypass-economics/](quality-gate-decay-and-bypass-economics/README.md) · DSH FAQ 32「质量门禁能证明什么」对本仓十二条主张的逐条对照、底数实测与 A1–A4 借鉴边界 | 2 份 | 用户 2026-12-09 委托研究；[债务天花板与入口指纹卡](../settled_issues/2026-12-09-quality-gate-debt-ceiling-and-fingerprint.md) | 同卡（[Note](../../../notes/implemented/process/2026-12-09-quality-gate-debt-ceiling-and-fingerprint.md)） | 2026-12-09 |
