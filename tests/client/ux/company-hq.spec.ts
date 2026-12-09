@@ -44,7 +44,7 @@ import { registerWaveS1Ux } from '../../../packages/company-pack/src/client/ux/r
 import { createHubSubViewStore } from '../../../packages/company-pack/src/client/contract/hub-subview-store.ts'
 import { createAttentionRegistry } from '../../../packages/company-pack/src/client/contract/attention-registry.ts'
 import { createCompanyToastSource } from '../../../packages/company-pack/src/client/ux/company-toast.tsx'
-import { cultivationCopyFor } from '../../../packages/company-pack/src/client/contract/cultivation-actions.ts'
+import { CULTIVATION_CHANGED_EVENT, cultivationCopyFor } from '../../../packages/company-pack/src/client/contract/cultivation-actions.ts'
 import { contextPayloadText } from '../../../packages/company-pack/src/lib/cultivation/cultivation-context.ts'
 import { CultivationCompose } from '../../../packages/company-pack/src/client/cultivation/CultivationCompose.tsx'
 import { CultivationBoard } from '../../../packages/company-pack/src/client/cultivation/CultivationBoard.tsx'
@@ -1491,12 +1491,12 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     // 不再有只读视角；动作面（采纳 / 拒绝）直出。药丸已退场（S2 下钻专页的契约，见 S2 用例）。
     expect(host.textContent).toContain('discount-ltv-check')
     expect(host.querySelector('[data-hq-cultivation-readonly]')).toBeNull()
-    expect(host.textContent).not.toContain(zh['hq.cultivationReadOnlyRole'].slice(0, 12))
+    expect(host.textContent).not.toContain('只读视角')
     const btnLabels = [...host.querySelectorAll('button')].map(b => b.textContent?.trim())
     expect(btnLabels).toContain(CULTIVATION_COPY.adopt)
     expect(btnLabels).toContain(CULTIVATION_COPY.reject)
     // 旧「开启 CFO 会话以治理」跳转按钮已不存在（工坊自动起，不再要求用户离开 HQ）
-    expect(host.textContent).not.toContain(zh['hq.cultivationStartRoleSession'].replace('{role}', 'CFO'))
+    expect(host.textContent).not.toContain('开启 CFO 会话')
 
     // 培养卡 S2：跨角色切换走「卡墙 → 培养」下钻（见 S2 用例），不再有页内药丸；
     // 复位（openHq('cultivation') / 返回）= 回 viewerRole（CEO）座位：主会话即座位，动作面立即回落可用。
@@ -3016,8 +3016,88 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     host.remove()
   })
 
+  it('S4 规矩库同源：底牌页规矩库撤回后，高管班子卡墙的规矩计数同源更新（同一 records 读模型，CULTIVATION_CHANGED_EVENT 唤醒）', async () => {
+    const hqStore = createHqSectionStore()
+    const startupStore = createStartupStore()
+    const activeRecordMd = ['---', 'schema: 2', 'kind: suggestion', 'targetRole: cmo', 'proposerRole: ceo', 'proposerKind: human', 'expectation: 市场数据必须标注来源与日期', 'status: adopted', 'methodSlug: cite-sources', '---', '正文'].join('\n')
+    let revoked = false
+    const listRecordsSpy = vi.fn(async () => ({ ok: true as const, names: revoked ? [] : ['cmo-rule.md'] }))
+    const readRecordHeadSpy = vi.fn(async () => (revoked ? null : activeRecordMd))
+    const executedCmds: string[] = []
+    const sessionsState = {
+      byId: {
+        'lead-3': { id: 'lead-3' as SessionId, origin: 'human', cwd: '/tmp/ws', updatedAt: 100, displayTitle: 'CEO Main', retainedBy: { mainView: 1 }, projectionValues: { agentPreset: 'ceo' } },
+      },
+    }
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    const renderAt = async (section: HqSection) => {
+      hqStore.select(section)
+      hqStore.selectCultivationRole(null)
+      await act(async () => {
+        root.render(createElement(CompanyHqPage, hqPageProps({
+          t: makeT(zh),
+          useHqSection: <S>(sel: (v: HqSection) => S) => sel(hqStore.store.getSnapshot()),
+          useAttentionItems: <S>(sel: (v: readonly unknown[]) => S) => sel([]),
+          selectSection: (s: HqSection) => { hqStore.select(s) },
+          returnToChat: vi.fn(),
+          openSession: vi.fn(),
+          useSessions: <S>(sel: (v: typeof sessionsState) => S) => sel(sessionsState),
+          sessions: { retain: vi.fn((id: SessionId) => ({ id, ready: Promise.resolve({}), release: vi.fn() })), create: vi.fn(async () => 'cult-y' as SessionId) },
+          cultivationFiles: {
+            listJournal: vi.fn(async () => []),
+            readHead: vi.fn(async () => null),
+            listRecords: listRecordsSpy,
+            readRecordHead: readRecordHeadSpy,
+            readRecord: vi.fn(async () => ({ ok: true as const, text: activeRecordMd, eof: true })),
+          },
+          // 与生产 makeCultivationActions 同形：成功后广播 CULTIVATION_CHANGED_EVENT（cultivation-actions.ts L349）
+          cultivationActions: () => ({
+            run: vi.fn(async (line: string) => {
+              executedCmds.push(line)
+              if (line.startsWith('/cultivation revoke')) revoked = true
+              window.dispatchEvent(new Event(CULTIVATION_CHANGED_EVENT))
+              return { ok: true as const, text: '已撤回' }
+            }),
+          }),
+          followEvents: async function* () {},
+          readLedger: vi.fn(async () => ({ ok: true as const, text: '' })),
+          readCatalog: vi.fn(async () => ({ ok: true as const, text: '' })),
+          contextSources: vi.fn(emptyContextSources),
+          openContext: vi.fn(async () => ({ ok: true as const })),
+          openFinal: vi.fn(),
+          startupStore,
+          loadStartup: vi.fn(async () => {}),
+          saveStartup: vi.fn(async () => ({ ok: true as const })),
+          resetStartup: vi.fn(async () => ({ ok: true as const })),
+          renderSlot: () => null,
+          SessionProvider: passthroughSessionProvider,
+        })))
+        await new Promise((resolve) => { setTimeout(resolve, 10) })
+      })
+    }
+
+    // 卡墙：CMO 卡显示「1 条规矩」
+    await renderAt('cultivation')
+    expect(host.querySelector('[data-hq-exec-card="cmo"]')?.textContent).toContain(zh['hq.execActiveRules'].replace('{count}', '1'))
+
+    // 底牌页规矩库撤回（真入口）⇒ 命令 + 事件广播
+    await renderAt('strategy')
+    const revokeBtn = host.querySelector('[data-hq-rule-revoke="cite-sources"]') as HTMLButtonElement
+    expect(revokeBtn).not.toBeNull()
+    await act(async () => { revokeBtn.click(); await Promise.resolve(); await Promise.resolve() })
+    expect(executedCmds).toContain('/cultivation revoke --role=cmo cite-sources')
+
+    // 回卡墙：CMO 卡计数消失（同一 records 读模型，撤回互通）
+    await renderAt('cultivation')
+    expect(host.querySelector('[data-hq-exec-card="cmo"]')?.textContent).not.toContain(zh['hq.execActiveRules'].replace('{count}', '1'))
+
+    act(() => { root.unmount() })
+    host.remove()
+  })
+
   // 负例留证 2026-12-07：BUG-600 —— roleStatusMap 未优先解析子代理名册角色且漏按父链 cwd 隔离时，CMO/CEO/CFO 状态断言红；
-  // 接回 resolveSessionDisplayRole + resolveSessionEffectiveCwd 后绿。
   // 负例留证 2026-12-07：BUG-601 —— CompanyHqPage 传原始 archivedSet 给 HqCultivationWorkshop 时自动重连已归档父会话子会话红；改传 expandedArchivedSet 后绿。
   // 负例留证 2026-12-07：BUG-607 —— .wk-hq-header 缺失 data-window-drag 属性时本用例红；补齐 data-window-drag="" 后绿。
   it('BUG-600 & BUG-601 & BUG-607：HQ roleStatusMap 识别子代理真实角色并按工作区隔离运行态，工坊使用 expandedArchivedSet，且顶栏带 data-window-drag', async () => {

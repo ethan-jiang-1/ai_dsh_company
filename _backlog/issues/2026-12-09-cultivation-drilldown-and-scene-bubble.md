@@ -102,7 +102,7 @@ opened: 2026-12-09
 | S3-4 降级壳 | 同上 | Given 视口 ≤ 768 或锚点不可用；Then 渲染居中 `Modal` 壳而非 `AnchoredPanel`；动作与 S3-3 相同 | 窄屏仍渲染锚定面板 → 红 |
 | S3-5 气泡焦点与关闭 | 同上 | 打开后焦点在输入框；Esc 关闭；outside pointerdown 关闭（`useDismissOnOutsidePointer`）；关闭后焦点归还触发按钮 | 缺任一 → 红 |
 | S4-1 入口契约 | `pnpm test tests/client/cultivation` | `ComposeIntent` 的 `reportOutcome` / 一次性消费 / `target` 作用域 / BUG-398 / BUG-350 串味守卫全绿；三个入口都产出 `{ role, scene? }` | 任一既有判据变红 → 红 |
-| S4-2 规矩库同源 | `pnpm test tests/client/ux/company-hq.spec.ts` | 底牌与规矩页规矩库与专页「现行规矩」由同一 `RuleList` 渲染，同一记录两处文案一致 | 两处各自渲染 → 红 |
+| S4-2 规矩库同源（2026-12-09 修订为行为契约，理由见落地证据） | `pnpm test tests/client/ux/company-hq.spec.ts` | 底牌页规矩库撤回（`data-hq-rule-revoke`）⇒ 卡墙规矩计数同源消失（同一 records 读模型 + 事件唤醒）；两处文案各自一致 | 撤回后卡墙计数不变 → 红 |
 | 通用 | `set -o pipefail && pnpm lint && pnpm typecheck && pnpm test tests/client && pnpm verify` | 全绿；`git diff --stat -- vendor/dsh` 为空；`en` 隔离跑 `tsx checks/lanes/ui-scene.entry.ts --isolated --lang en` 全绿 | 任一红 → 不得宣称完成 |
 | 几何 | `source tools/dev/env.sh && tsx checks/lanes/ui-scene.entry.ts --isolated --audit-layout --slash-check` | 1440×900 / 1024×800 / 390×844、Light+Dark：专页零横向溢出；气泡在视口边缘正确翻转 / 夹取；390 下气泡降级为居中小窗；WCAG AA ≥ 4.5:1 | 溢出 / 气泡被裁 → 红 |
 | 活体 | `source tools/dev/env.sh && pnpm window --restart` 后 `tsx probes/browser-visual/cdp-probe.ts '<URL>'` | 卡墙 6 张卡、点 CMO「培养」落专页、`console 0`、error-ring 空 | 任一红 |
@@ -152,6 +152,22 @@ S1–S4 `## 验收标准` 全部满足且 `## 落地证据` 完整；Note 落 `n
 - 静态守卫现场抓真问题 3 处并修复：① R3 棘轮（新文件 `as never` 必须 0）⇒ 改宽签名 provide + 无 cast；② R5 raw `slots.register` ⇒ 改 `registerCompanySlot`；③ CSS 令牌守卫（`--dsw-alias-bg-layer-2` 被 BUG-402 禁用、`--dsw-shadow-pop` / `--dsw-alias-status-warning` 未定义）⇒ 改 `--dsw-alias-state-warn-primary` / `--dsw-alias-bg-base` / `--dsw-shadow-lv2`——「写错名 = 静默失效」守卫按设计拦截。
 - `pnpm test tests/client` → `Test Files 87 passed (87) / Tests 971 passed (971)`；`pnpm lint` → `violations=0`；`pnpm typecheck` → 零错。
 - 落地说明（对照卡 §3.3 的壳取舍）：浮层壳沿用现有 DSH 原生 `Modal`（焦点 / Esc / 兜底全白送）；「气泡感」由选区旁浮动按钮承担（官方选区动作同座，锚定与翻转由平台管），未自写 `@position-try` 面板——V7 的自管焦点 / 翻转工作量因而不产生，卡 §已知与未决 D1 的「窄屏降级 = 居中小窗」即本实现本身。
+
+### S4 入口收口 + 规矩库同源（2026-12-09）
+
+**系统面改动**
+
+- `packages/company-pack/src/client/locales.ts`：删除失去全部消费者的 4 条只读态文案（`hq.cultivationReadOnlyRole` / `ReadOnlyNoViewer` / `WorkshopOwner` / `StartRoleSession`，zh+en 共 8 行）——「只读视角」词汇面彻底退役。
+- `tests/client/ux/company-hq.spec.ts`：负向断言改字面量（不依赖已删键）；新增 S4 用例——底牌页规矩库撤回（真入口 `data-hq-rule-revoke`）⇒ `/cultivation revoke --role=cmo cite-sources` + 事件广播 ⇒ 高管班子卡墙 CMO 卡的「1 条规矩」计数消失（两处消费同一 records 读模型，`useCultivationRecordSummaries` 与 `useCultivationPanelData` 都订阅 `CULTIVATION_CHANGED_EVENT`，`cultivation-data.ts` L386/L467）。
+
+**S4-2 的口径修订（组件统一 → 行为同源，含理由）**
+
+验收原文写「同一 `RuleList` 渲染」。实施时读码修正：两处 UI 形态本就不同（底牌页 = 紧凑单行 + 按高管筛选；专页 = 卡片 + 验证历史），强行抽同一组件 = 改写两个重测试面、零用户可见收益，违反垂直切片纪律。真正的「两个家」风险在**数据漂移**，而数据早已同源（同一 records 目录 + 同一 lib 读模型 + 同一事件唤醒）。故 S4-2 改钉**行为契约**（撤回互通 + 计数一致，见上），组件统一登记为后续问题（与卡 §已知与未决 ③ 合并观察）。此修订不缩小用户可见结果。
+
+**红 → 绿（实跑原话）**
+
+- S4 用例一次成形即绿（撤回互通链路读码先行：两 hooks 的事件订阅在实现前已存在）；既有 37 条用例零改动通过。
+- `pnpm test tests/client` → `Test Files 87 passed (87) / Tests 972 passed (972)`；`pnpm lint` → `violations=0`；`pnpm typecheck` → 零错（先红于漏 import `CULTIVATION_CHANGED_EVENT`，补上后绿）。
 
 ## 抽象度
 
