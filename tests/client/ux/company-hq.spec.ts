@@ -3123,6 +3123,94 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     host.remove()
   })
 
+  it('S4b 规矩库 enact 回退与 verify 键盘分支：无浮层仓时「一句话立规矩」落到专页；Escape/Enter 驱动验证输入', async () => {
+    const hqStore = createHqSectionStore()
+    const startupStore = createStartupStore()
+    const selectCultivationRole = vi.fn((next: Parameters<typeof hqStore.selectCultivationRole>[0]) => {
+      hqStore.selectCultivationRole(next)
+    })
+    const activeRecordMd = ['---', 'schema: 2', 'kind: suggestion', 'targetRole: cmo', 'proposerRole: ceo', 'proposerKind: human', 'expectation: 市场数据必须标注来源与日期', 'status: adopted', 'methodSlug: cite-sources', '---', '正文'].join('\n')
+    const executedCmds: string[] = []
+    const sessionsState = {
+      byId: {
+        'lead-9': { id: 'lead-9' as SessionId, origin: 'human', cwd: '/tmp/ws', updatedAt: 100, displayTitle: 'CEO Main', retainedBy: { mainView: 1 }, projectionValues: { agentPreset: 'ceo' } },
+      },
+    }
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    const renderAt = async (section: HqSection) => {
+      hqStore.select(section)
+      await act(async () => {
+        root.render(createElement(CompanyHqPage, hqPageProps({
+          t: makeT(zh),
+          useHqSection: <S>(sel: (v: HqSection) => S) => sel(hqStore.store.getSnapshot()),
+          useCultivationRole: <S>(sel: (v: string | null) => S) => sel(hqStore.cultivationRole.getSnapshot()),
+          useAttentionItems: <S>(sel: (v: readonly unknown[]) => S) => sel([]),
+          selectSection: (s: HqSection) => { hqStore.select(s) },
+          selectCultivationRole,
+          returnToChat: vi.fn(),
+          openSession: vi.fn(),
+          useSessions: <S>(sel: (v: typeof sessionsState) => S) => sel(sessionsState),
+          sessions: { retain: vi.fn((id: SessionId) => ({ id, ready: Promise.resolve({}), release: vi.fn() })), create: vi.fn(async () => 'cult-9' as SessionId) },
+          cultivationFiles: {
+            listJournal: vi.fn(async () => []),
+            readHead: vi.fn(async () => null),
+            listRecords: vi.fn(async () => ({ ok: true as const, names: ['cmo-rule.md'] })),
+            readRecordHead: vi.fn(async () => activeRecordMd),
+            readRecord: vi.fn(async () => ({ ok: true as const, text: activeRecordMd, eof: true })),
+          },
+          cultivationActions: () => ({ run: vi.fn(async (line: string) => { executedCmds.push(line); return { ok: true as const, text: 'ok' } }) }),
+          followEvents: async function* () {},
+          readLedger: vi.fn(async () => ({ ok: true as const, text: '' })),
+          readCatalog: vi.fn(async () => ({ ok: true as const, text: '' })),
+          contextSources: vi.fn(emptyContextSources),
+          openContext: vi.fn(async () => ({ ok: true as const })),
+          openFinal: vi.fn(),
+          startupStore,
+          loadStartup: vi.fn(async () => {}),
+          saveStartup: vi.fn(async () => ({ ok: true as const })),
+          resetStartup: vi.fn(async () => ({ ok: true as const })),
+          renderSlot: () => null,
+          SessionProvider: passthroughSessionProvider,
+        })))
+        await new Promise((resolve) => { setTimeout(resolve, 10) })
+      })
+    }
+
+    // 底牌页「一句话立规矩」：无浮层仓 ⇒ 回退落专页（selectCultivationRole('ceo') + select('cultivation')）
+    await renderAt('strategy')
+    const enactBtn = host.querySelector('[data-hq-rules-new]') as HTMLButtonElement
+    expect(enactBtn).not.toBeNull()
+    await act(async () => { enactBtn.click() })
+    expect(selectCultivationRole).toHaveBeenCalledWith('ceo')
+    expect(hqStore.store.getSnapshot()).toBe('cultivation')
+
+    // 验证输入键盘分支：Escape 取消、Enter 提交
+    await renderAt('strategy')
+    const verifyBtn = host.querySelector('[data-hq-rule-verify="cmo-rule"]') as HTMLButtonElement
+    expect(verifyBtn).not.toBeNull()
+    await act(async () => { verifyBtn.click() })
+    const verifyInput = host.querySelector('[data-hq-rule-verify-input]') as HTMLInputElement
+    expect(verifyInput).not.toBeNull()
+    await act(async () => {
+      verifyInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    })
+    expect(host.querySelector('[data-hq-rule-verify-input]')).toBeNull()
+    await act(async () => { verifyBtn.click() })
+    const verifyInput2 = host.querySelector('[data-hq-rule-verify-input]') as HTMLInputElement
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(verifyInput2, '本轮方案已核对')
+      verifyInput2.dispatchEvent(new Event('input', { bubbles: true }))
+      verifyInput2.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+      await Promise.resolve(); await Promise.resolve()
+    })
+    expect(executedCmds).toContain('/cultivation verify --role=cmo cmo-rule pass :: 本轮方案已核对')
+
+    act(() => { root.unmount() })
+    host.remove()
+  })
+
   // 负例留证 2026-12-07：BUG-600 —— roleStatusMap 未优先解析子代理名册角色且漏按父链 cwd 隔离时，CMO/CEO/CFO 状态断言红；
   // 负例留证 2026-12-07：BUG-601 —— CompanyHqPage 传原始 archivedSet 给 HqCultivationWorkshop 时自动重连已归档父会话子会话红；改传 expandedArchivedSet 后绿。
   // 负例留证 2026-12-07：BUG-607 —— .wk-hq-header 缺失 data-window-drag 属性时本用例红；补齐 data-window-drag="" 后绿。

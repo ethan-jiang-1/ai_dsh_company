@@ -254,6 +254,81 @@ describe('V6.5 Slice 4 · InlineCoachingOverlay (shell.overlay 一句话立规�
       expect(coachingStore.store.getSnapshot()).toBeNull()
       expect(toastSource.store.getSnapshot()?.text).toContain('等你批的建议')
 
+      // defer 降级：suggest 被 host 拒（「自己」）→ 自动降级 correct 成功
+      executed.length = 0
+      let callSeq = 0
+      const scripted = vi.fn(async (_sid: SessionId, line: string) => {
+        executed.push(line)
+        callSeq += 1
+        if (line.startsWith('/cultivation suggest')) return { ok: true as const, value: { result: { kind: 'error' as const, text: '不能建议自己（target = face.role）' } } }
+        return { ok: true as const, value: { result: { kind: 'success' as const, text: '已记录，等你在专页采纳。' } } }
+      })
+      Reflect.set(rt.remote, 'commands', { execute: scripted })
+      await act(async () => {
+        coachingStore.open({ sessionId: 's-1' as SessionId, defaultRole: 'cmo', sceneText: '现场引文一段' })
+      })
+      const inputD = document.body.querySelector('[data-coaching-expectation]') as HTMLInputElement
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(inputD, '先记着回头再定')
+        inputD.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+      const deferBtn2 = document.body.querySelector('[data-coaching-defer]') as HTMLButtonElement
+      await act(async () => { deferBtn2.click(); await Promise.resolve(); await Promise.resolve() })
+      expect(executed.filter(l => l.startsWith('/cultivation suggest'))).toHaveLength(1)
+      expect(executed.filter(l => l.startsWith('/cultivation correct'))).toHaveLength(1)
+      expect(toastSource.store.getSnapshot()?.text).toContain('等你批的建议')
+
+      // defer 双失败：correct 也错 → 错误文本进浮层（不假成功）
+      executed.length = 0
+      Reflect.set(rt.remote, 'commands', { execute: vi.fn(async (_sid: SessionId, line: string) => {
+        executed.push(line)
+        return { ok: true as const, value: { result: { kind: 'error' as const, text: 'storage unavailable' } } }
+      }) })
+      await act(async () => {
+        coachingStore.open({ sessionId: 's-1' as SessionId, defaultRole: 'cmo' })
+      })
+      const inputE = document.body.querySelector('[data-coaching-expectation]') as HTMLInputElement
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(inputE, '再记一笔')
+        inputE.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+      const deferBtn3 = document.body.querySelector('[data-coaching-defer]') as HTMLButtonElement
+      await act(async () => { deferBtn3.click(); await Promise.resolve(); await Promise.resolve() })
+      expect(document.body.querySelector('[data-coaching-error]')?.textContent).toContain('正文不能为空')
+
+      // 运行期失败（correct 已过校验但 host 报错）→ 错误文本进浮层
+      executed.length = 0
+      Reflect.set(rt.remote, 'commands', { execute: vi.fn(async (_sid: SessionId, line: string) => {
+        executed.push(line)
+        return { ok: true as const, value: { result: { kind: 'error' as const, text: 'storage unavailable' } } }
+      }) })
+      await act(async () => {
+        coachingStore.open({ sessionId: 's-1' as SessionId, defaultRole: 'cmo', messageId: 'msg-8' })
+      })
+      const inputG = document.body.querySelector('[data-coaching-expectation]') as HTMLInputElement
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(inputG, '运行期失败也记')
+        inputG.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+      const deferBtn5 = document.body.querySelector('[data-coaching-defer]') as HTMLButtonElement
+      await act(async () => { deferBtn5.click(); await Promise.resolve(); await Promise.resolve() })
+      expect(document.body.querySelector('[data-coaching-error]')?.textContent).toContain('storage unavailable')
+
+      // defer 执行抛错 → catch 兜底，不假成功
+      executed.length = 0
+      Reflect.set(rt.remote, 'commands', { execute: vi.fn(async () => { throw new Error('wire down') }) })
+      await act(async () => {
+        coachingStore.open({ sessionId: 's-1' as SessionId, defaultRole: 'cmo', messageId: 'msg-9' })
+      })
+      const inputF = document.body.querySelector('[data-coaching-expectation]') as HTMLInputElement
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(inputF, '抛错也记')
+        inputF.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+      const deferBtn4 = document.body.querySelector('[data-coaching-defer]') as HTMLButtonElement
+      await act(async () => { deferBtn4.click(); await Promise.resolve(); await Promise.resolve() })
+      expect(document.body.querySelector('[data-coaching-error]')?.textContent).toContain('wire down')
+
       // 「去培养页深入」：关闭浮层并带所选角色深链进 HQ 培养专页
       await act(async () => {
         coachingStore.open({ sessionId: 's-1' as SessionId, defaultRole: 'cmo' })
