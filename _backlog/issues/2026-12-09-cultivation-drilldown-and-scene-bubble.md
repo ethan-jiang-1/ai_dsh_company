@@ -7,7 +7,7 @@ opened: 2026-12-09
 
 > 立卡：2026-12-09 ｜ 状态：待落地 ｜ 类型：Feature ｜ 毕业：做 ｜ 可关闭：否
 >
-> **结论/去向**：note — `notes/implemented/feature/2026-12-09-cultivation-drilldown-and-scene-bubble.md`
+> **结论/去向**：note — 落点 = 实施收口 Note（建立于 notes/implemented/feature/，随收口变更与合同同 diff）
 
 **问题与期望结果：** 用户 2026-12-09 在观察窗看总部 HQ「高管班子」页，圈出培养区（左板 + 右栏对话）说：「他都不知道培养哪一个……左边已经够难了，右边还有个对话，到底是在培养哪一个，又看不清楚。这个界面写出来意义不大……很容易做错。」期望：① 任何时刻屏幕上只有一个「正在培养的人」，两栏同属于他；② 看到的按钮都能点，不再有「只读视角」；③ 出了事故的地方点一下「培养 X」，直达该角色的培养页，**事故现场的上下文正好递过来**。
 
@@ -32,7 +32,7 @@ opened: 2026-12-09
 |---|---|---|---|
 | **S1 座位机制** | `company-hq.spec.ts` 新用例「S1：主会话 CEO + 选中 CMO ⇒ 无只读横幅、采纳 / 拒绝按钮在场；点采纳后 `commands.execute` 的 sessionId = CMO 工坊会话 id」 | `company-hq.tsx#HqCultivationWorkshop`：`workshopRoleId` 由 `effectiveRoleId` 派生（不再绑 `viewerRole`）；`actions` 以工坊会话 id 建（`useMemo`，随 `workshop.sessionId` 变）；`isReadOnlyInspection` 改为「工坊未就绪」而非「角色 ≠ viewerRole」；未就绪时动作面降级文案改为「正在准备 CMO 的培养会话…」而非「只读视角」 | `pnpm test tests/client/ux/company-hq.spec.ts` |
 | **S2 下钻专页** | 同文件新用例「S2：`cultivationRole=null` ⇒ 卡墙 + 每卡 `[data-hq-cultivate]`，无药丸；非 null ⇒ 专页标题 + 返回，无卡墙；深链直落专页不滚」 | `HqSection` 的 `cultivation` 面板：`requestedCultivationRole === null` 渲染卡墙（卡上「培养」= `selectCultivationRole(role)`），否则渲染专页（`RoleHeader` + 返回 = `selectCultivationRole(null)`）；删药丸组与 `scrollSectionIntoView(cultivationBoardRef)` 深链滚动；locale 增 `hq.cultivateRole` / `hq.cultivationBack` / `hq.cultivateHeading`，删 4 条只读文案 | 同上 + 既有 BUG-415 / S1-4 深链用例按新语义改写（判据：深链落专页而非滚动） |
-| **S3 入口 + 气泡** | 新 `tests/client/ux/cultivation-bubble.spec.ts`：注册后 `selection` 触发 → 气泡渲染、角色 = 会话角色、现场引文 = 选中文字；消息下按钮开气泡而非跳 HQ；立规矩走工坊会话 + `--work=`；窄屏渲染 `Modal` 壳；焦点 / Esc / outside | 新 `client/cultivation/RuleComposer.tsx`（从 `InlineCoachingOverlay` 抽输入区）、`SceneCard.tsx`、`AnchoredPanel.tsx`（`anchor-name` + `createPortal` + `useDismissOnOutsidePointer`，照官方 `PickerPopover`）、`CultivationBubble.tsx`（双壳）；`register-s4-ux.ts` 注册 `uiConversation.interactions`（id `cultivate`）+ 槽 `conversation.chat.text-interaction`；`AssistantCultivateAction` 改开气泡 | `pnpm test tests/client/ux/cultivation-bubble.spec.ts` + `tests/client/ux/contextual-actions.spec.ts` |
+| **S3 入口 + 现场卡** | 新 `tests/client/ux/cultivation-selection-action.spec.ts`（划选交互 + 槽递交现场）与 `tests/client/ux/inline-coaching-overlay.spec.ts` S3 用例（现场卡渲染 / 可移除 / `--work=` 递交 / 去培养页深链）；实施微调：浮层壳沿用 DSH 原生 `Modal`，气泡感由选区旁浮动按钮承担（官方选区动作同座），不自写 `@position-try` 面板（理由 = 焦点 / Esc / 翻转全由平台白送，V7 工作量不产生）；消息下入口与划选入口共用同一浮层仓 | `inline-coaching-overlay.tsx` 增 `sceneText` + 现场卡；新 `cultivation-selection-action.tsx`；`register-s4-ux.ts` 注册 `uiConversation.interactions`（id `company-cultivate-selection`）+ 槽 `conversation.chat.text-interaction`；`index.ts` 接线浮层仓 | `pnpm test tests/client/ux/cultivation-selection-action.spec.ts` + `tests/client/ux/inline-coaching-overlay.spec.ts` |
 | **S4 契约 + 同源** | `tests/client/cultivation`：三入口产出 `{ role, scene? }`；`company-hq.spec.ts`：规矩库与专页同 `RuleList` | `compose-intent-store.ts` 扩 `role`/`scene` 为一等字段（`roleId` → `role`，向后兼容别名）；`RuleList` 抽出，底牌页规矩库换用 | `pnpm test tests/client/cultivation tests/client/ux/company-hq.spec.ts` |
 
 **每片 commit 后**跑 `set -o pipefail && pnpm typecheck && pnpm lint`；S3 后跑 `ui-scene --isolated --audit-layout --slash-check` 与 `--lang en`；收口跑全量 + `pnpm verify` + 活体 `cdp-probe`。
