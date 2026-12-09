@@ -54,7 +54,19 @@ node --import tsx/esm checks/lanes/preset.entry.ts   # 连跑 3–4 次，看角
   一次都没出现；`fetch failed` 是 undici 的连接级 `TypeError`，发生在拿到响应之前。
 - 不是 server 死了——同轮后续断言（session/list、Team 模式、client 闭包 lint）全绿。
 
+**2026-12-09 追加取证（本轮已落地的诊断面）**：失败行现在带 undici 的 `cause`，实测为
+`fetch failed；cause=read ECONNRESET (ECONNRESET)`（[`checks/lanes/preset.entry.ts`](../../checks/lanes/preset.entry.ts)
+的 `failureText`）——即**客户端读响应途中对端 RST**，不是请求没发出去。同时：
+
+- **排除「纯 CPU 负载」**：4 个 CPU hog 压满核再跑车道，仍然全绿；
+- **不必然由并发触发**：空闲机器上连续 8 轮全绿（含带 `DSH_LANE_SERVER_LOG=1` 的 4 轮）；
+- **环境线索**：`runtime/harness-home/company-pack.lock` 记着一个 2026-12-08 起的长驻 writer
+  （pid 91257，cwd `company-workspace`，`kill -0` 存活）——本车道的设计前提是**独占 dev home**，
+  而实测它经常与另一个 live writer 共享同一个 home。红/绿与那个 writer 的活动时机高度吻合，
+  但未做隔离 home 的对照实验，故只作为首要嫌疑记在这里。
+
 **已收窄（2026-12-09 对照实验）**：并发度是触发条件。同一棵树、同一个 home：
+
 
 - **11 路并发（现状）**：`release --verify` 4 轮里 3 轮红（1–6 个角色），单跑 4 次里 2 次红；
 - **改成 `for..of` 串行（临时实验，已撤回）**：连续 2 轮全绿（单跑 + `release --verify` 内嵌调用）。

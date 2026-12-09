@@ -11,6 +11,9 @@
 //
 // 前置：DSH_HOME 指向已装本 pack 的 company profile（`source tools/dev/env.sh` 后 `pnpm company` 默认装这里），
 //       client 面与前端 dist 已构建（guides/bootstrap）。
+//       另：本车道**假定独占 dev home**。同一 home 上还有长驻 writer（例如昨天留下的 `pnpm company` /
+//       观察窗）时，角色 skills 冷读会偶发 `fetch failed；cause=read ECONNRESET`（BUG-667）——
+//       发布验收前先停掉其它 dev 实例；排查时置 `DSH_LANE_SERVER_LOG=1` 可透传服务端日志。
 // 用法：source tools/dev/env.sh && tsx checks/lanes/preset.entry.ts [--port 0] [--profile company]
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
@@ -19,6 +22,7 @@ import { COMPANY_ROLE_IDS, COMPANY_SUPPORT_PRESET_IDS } from '../../tools/lib/co
 import { ensureRehearsalWorkspace, REHEARSAL_REL } from '../../tools/lib/core/rehearsal.ts'
 import { loadCordisYaml } from '../../tools/lib/core/repo-markdown.ts'
 import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.ts'
+import { readFlagValue } from '../../tools/drivers/cli-args.ts'
 import { requireDevHome } from '../../tools/lib/core/runtime-home.ts'
 import { unknownText } from '../../tools/lib/core/window-contract.ts'
 import { companyCookie, companyRpc, startWeb } from '../../tools/lib/probe/probe-web.ts'
@@ -75,15 +79,39 @@ interface SessionSummary {
 
 const errorMessage = (error: unknown): string => (error instanceof Error ? error.message : String(error))
 
-const arg = (name: string, fallback: string): string => {
-  const i = process.argv.indexOf(`--${name}`)
-  return i === -1 ? fallback : (process.argv[i + 1] ?? fallback)
+// 失败文案要能分清「连接级抖动」与「隔离断言失败」（BUG-667）：undici 的 `TypeError: fetch failed`
+// 真正的原因在 `cause`（ECONNRESET / UND_ERR_SOCKET / socket hang up…）里，以前被 `.message` 吃掉，
+// 于是「服务端提前关连接」与「组合泄漏了技能」落在同一条 FAIL 行上，读者会去查不存在的泄漏。
+// 只加诊断后缀，不改判据与退出码。
+/** 把任意 cause 变成能读的一行（不许落到 `[object Object]`；oxlint no-base-to-string）。 */
+const describeCause = (cause: unknown): string => {
+  if (typeof cause === 'string') return cause
+  if (typeof cause === 'number' || typeof cause === 'boolean' || typeof cause === 'bigint') return String(cause)
+  try {
+    const text: unknown = JSON.stringify(cause)
+    return typeof text === 'string' ? text : Object.prototype.toString.call(cause)
+  } catch {
+    return Object.prototype.toString.call(cause)
+  }
 }
-const PORT = Number(arg('port', '0'))
-const PROFILE = arg('profile', 'company')
+
+const failureText = (error: unknown): string => {
+  if (!(error instanceof Error)) return String(error)
+  const cause = (error as { cause?: unknown }).cause
+  if (cause === undefined) return error.message
+  if (cause instanceof Error) {
+    const code = (cause as { code?: unknown }).code
+    return `${error.message}；cause=${cause.message}${typeof code === 'string' ? ` (${code})` : ''}`
+  }
+  return `${error.message}；cause=${describeCause(cause)}`
+}
+
+// 参数读取复用 `tools/drivers/cli-args.ts`（同一份 argv 语义；不再在车道里手抄第二份）。
+const PORT = Number(readFlagValue(process.argv, '--port') ?? '0')
+const PROFILE = readFlagValue(process.argv, '--profile') ?? 'company'
 // 练习场 ≠ 运行场（轮间待办②）：默认 cwd 在排练场，排练/探针产物不再积进真盘；
 // `--cwd` 可显式覆盖（确需指回真盘时）。
-const CWD = resolve(arg('cwd', join(ROOT, REHEARSAL_REL)))
+const CWD = resolve(readFlagValue(process.argv, '--cwd') ?? join(ROOT, REHEARSAL_REL))
 const ROLES = COMPANY_ROLE_IDS
 // 0.2.1：只读调研 worker（worker-researcher）也随包发布 ⇒ 它必须能真挂上（CEO 的 subagent_research 依赖它）。
 // 它不是职能 ⇒ 只断言 roster/挂载，不断言 skills 面（它没有专属 skills）。
@@ -209,6 +237,11 @@ const { base, token } = await startWeb({
     webChild = proc
     return proc
   },
+  // 诊断开关（BUG-667）：服务端 logger.warn（例如「响应头已发出后处理失败 ⇒ res.destroy()」）
+  // 默认被 startWeb 吞进 banner 缓冲里，车道红时看不到服务端为什么断连接。置 1 即透传 stderr。
+  ...(process.env.DSH_LANE_SERVER_LOG === '1'
+    ? { onOutput: (text: string) => { process.stderr.write(text) } }
+    : {}),
   root: ROOT,
   home,
   port: PORT,
@@ -405,7 +438,7 @@ try {
   for (const res of skillResults) {
     if (res.ok) console.log(`  PASS ${res.role} 只看见自己的 skills`)
     else {
-      const msg = errorMessage(res.error)
+      const msg = failureText(res.error)
       failures.push(`${res.role} 只看见自己的 skills: ${msg}`)
       console.log(`  FAIL ${res.role} 只看见自己的 skills: ${msg}`)
     }
