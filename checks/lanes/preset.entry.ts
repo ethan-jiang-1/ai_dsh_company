@@ -23,6 +23,7 @@ import { ensureRehearsalWorkspace, REHEARSAL_REL } from '../../tools/lib/core/re
 import { loadCordisYaml } from '../../tools/lib/core/repo-markdown.ts'
 import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.ts'
 import { readFlagValue } from '../../tools/drivers/cli-args.ts'
+import { readForeignWriterLease } from '../../tools/lib/core/dev-instance.ts'
 import { requireDevHome } from '../../tools/lib/core/runtime-home.ts'
 import { unknownText } from '../../tools/lib/core/window-contract.ts'
 import { companyCookie, companyRpc, startWeb } from '../../tools/lib/probe/probe-web.ts'
@@ -172,6 +173,19 @@ try {
   home = requireDevHome('preset-smoke')
 } catch (error: unknown) {
   console.error(errorMessage(error))
+  process.exit(2)
+}
+// BUG-667：本车道的前提是**独占** dev home（见文件头的「前置」）。另一个活着的 writer（观察窗 / 另一个
+// company 实例）占着同一个 home 时，pack 会停写公司数据（它自己会打印「另一个 writer 正在使用这个 home」），
+// 而角色 skills 冷读在 11 路并发下会被对端关连接——`FAIL vp-sales … fetch failed；cause=read ECONNRESET`，
+// 红的是环境而不是 preset。这里 fail-closed 并指名要关掉的 pid，把随机红变成一句可执行的话。
+const foreignWriter = readForeignWriterLease(home)
+if (foreignWriter !== null) {
+  console.error(
+    `preset-smoke: 该 home 已有另一个 writer（pid ${String(foreignWriter.pid)}，锁心跳 ${String(Math.round(foreignWriter.ageMs / 1000))} 秒前）——`
+    + '本车道要求独占 dev home（BUG-667）。\n'
+    + '  先停掉它（pnpm window --stop，或关掉那个 company 实例），再重跑本车道。',
+  )
   process.exit(2)
 }
 if (!process.argv.includes('--cwd')) ensureRehearsalWorkspace(ROOT)

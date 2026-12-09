@@ -7,7 +7,7 @@
  * 与 tools/dev/{window,company}.ts、probes/analyze/diagnose-probe.ts 统一消费。
  */
 import { createHash } from 'node:crypto'
-import { existsSync, readFileSync, readdirSync, realpathSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { unknownText } from './window-contract.ts'
 
@@ -57,6 +57,66 @@ export function openNamesTouchHome(openNames: unknown, home: unknown): boolean {
     const resolved = physicalOrResolve(name)
     return resolved === absHome || resolved.startsWith(`${absHome}/`)
   })
+}
+
+/** pack 的 writer lease 文件名（`<DSH_HOME>/company-pack.lock`；写者 = 本仓 pack 的 `host/run-bundle/lease.ts`）。 */
+export const COMPANY_PACK_LEASE_FILE = 'company-pack.lock'
+/** 与 `lease.ts` 同口径：持有者每 30s 心跳，mtime 超过 120s 视为 PID 复用留下的旧锁。 */
+const WRITER_LEASE_STALE_MS = 120_000
+
+/** 另一个活着的 writer：`pid` 与锁心跳距今毫秒。 */
+export interface ForeignWriterLease {
+  readonly pid: number
+  readonly ageMs: number
+}
+
+/** PID 是否存活（EPERM = 活着但属他人）。 */
+function pidAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === 'EPERM'
+  }
+}
+
+/**
+ * 读出该 `home` 上「另一个活着的 writer」（要求独占 home 的车道用它做前置判断，BUG-667）。
+ *
+ * 判据与 pack 的 `lease.ts` 一致：`schema === 1`、pid 为正整数且存活、锁文件 mtime 未过期；
+ * 本进程自己的 pid 不算。读不到 / 畸形 / 过期一律返回 `null`——这里只回答「有没有真 writer」，
+ * 不替 pack 做接管或清理（那是 lease 自己的事）。
+ */
+export function readForeignWriterLease(home: string, nowMs: number = Date.now()): ForeignWriterLease | null {
+  if (home.trim() === '') return null
+  const path = join(resolve(home), COMPANY_PACK_LEASE_FILE)
+  let text: string
+  try {
+    text = readFileSync(path, 'utf8')
+  } catch {
+    return null
+  }
+  let raw: unknown
+  try {
+    raw = JSON.parse(text)
+  } catch {
+    return null
+  }
+  if (typeof raw !== 'object' || raw === null) return null
+  const schema: unknown = Reflect.get(raw, 'schema')
+  const rawPid: unknown = Reflect.get(raw, 'pid')
+  if (schema !== 1) return null
+  if (typeof rawPid !== 'number' || !Number.isSafeInteger(rawPid) || rawPid <= 0) return null
+  if (rawPid === process.pid) return null
+  if (!pidAlive(rawPid)) return null
+  let ageMs: number
+  try {
+    ageMs = Math.max(0, nowMs - statSync(path).mtimeMs)
+  } catch {
+    return null
+  }
+  if (ageMs > WRITER_LEASE_STALE_MS) return null
+  return { pid: rawPid, ageMs }
 }
 
 /** 判断打开路径集合中是否持有着其它 `DSH_HOME` 的 `session.lock` 或 `company-pack.lock`。 */

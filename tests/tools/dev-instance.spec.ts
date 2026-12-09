@@ -22,6 +22,7 @@ import {
   openNamesTouchHome,
   parseListeningPortsByPid,
   parseLsofFieldNames,
+  readForeignWriterLease,
   readHomeInstanceLedgers,
   redactDiagText,
   resolvePhysicalPath,
@@ -176,6 +177,43 @@ describe('dev-instance 纯判据与 live 诊断格式化', () => {
       }).reasons.length).toBeGreaterThanOrEqual(4)
     } finally {
       rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  // 负例留证 2026-12-09：BUG-667 —— 把「另一个 writer 占着 dev home」当环境噪声重跑掉，preset 车道就在
+  // `vp-sales`/`cmo` 上随机红在 `fetch failed；cause=read ECONNRESET`（两个车道共用 home 时 2/2 复现）。
+  // 判据先红：让 readForeignWriterLease 对任意锁都返回 null ⇒ 本用例红；判据落地后绿。
+  // 真正把它变成可执行前置的是 checks/lanes/preset.entry.ts 的入口 fail-closed（exit 2 并指名 pid）。
+  it('readForeignWriterLease 只认「schema=1 ∧ pid 存活 ∧ 心跳未过期 ∧ 非本进程」的 writer（BUG-667）', () => {
+    const home = mkdtempSync(join(tmpdir(), 'dev-instance-lease-'))
+    const leasePath = join(home, 'company-pack.lock')
+    const writeLease = (payload: string): void => { writeFileSync(leasePath, payload) }
+    const holder = (pid: number): string => JSON.stringify({ schema: 1, pid, token: 'tok', startedAt: '2026-12-09T00:00:00.000Z' })
+    try {
+      // 锁缺席 / 畸形 / 版本不符：都不算 writer（fail-open 采样，接管判断归 pack 的 lease）
+      expect(readForeignWriterLease(home)).toBeNull()
+      writeLease('{')
+      expect(readForeignWriterLease(home)).toBeNull()
+      writeLease(JSON.stringify({ schema: 2, pid: 1, token: 'tok', startedAt: 'x' }))
+      expect(readForeignWriterLease(home)).toBeNull()
+      // pid 1 必然存活（EPERM 也算活）→ 认作 foreign writer
+      writeLease(holder(1))
+      const fresh = readForeignWriterLease(home)
+      expect(fresh?.pid).toBe(1)
+      expect(fresh?.ageMs ?? -1).toBeGreaterThanOrEqual(0)
+      // 本进程自己的 pid 不算
+      writeLease(holder(process.pid))
+      expect(readForeignWriterLease(home)).toBeNull()
+      // 心跳过期（>120s）视为 PID 复用留下的旧锁，不算 writer
+      writeLease(holder(1))
+      expect(readForeignWriterLease(home, Date.now() + 10 * 60_000)).toBeNull()
+      // 死 pid：正整数但不存在的 pid 不认（取一个明显不会存在的号段）
+      writeLease(holder(4_000_000))
+      expect(readForeignWriterLease(home)).toBeNull()
+      // 空 home 不做任何推断
+      expect(readForeignWriterLease('')).toBeNull()
+    } finally {
+      rmSync(home, { recursive: true, force: true })
     }
   })
 

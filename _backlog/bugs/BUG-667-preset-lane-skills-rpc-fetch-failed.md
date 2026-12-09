@@ -1,12 +1,12 @@
 ---
-status: 调查中
+status: 修复已落地
 severity: P2
 opened: 2026-12-09
 ---
 
 # BUG-667：preset-smoke 的角色 skills 冷读偶发 `fetch failed`——发布验收随机红在一条与环境耦合的断言上
 
-> 严重级别：P2（发布验收不可复现：同一棵树、同一命令，`preset-smoke` 有时全绿、有时折在 1–6 个角色上）｜发现：2026-12-09｜状态：调查中
+> 严重级别：P2（发布验收不可复现：同一棵树、同一命令，`preset-smoke` 有时全绿、有时折在 1–6 个角色上）｜发现：2026-12-09｜状态：修复已落地
 >
 > 发现场景：2026-12-09 收口 `release --verify` 与 `verify` WARN 通道改动时各撞到一次。
 
@@ -40,63 +40,68 @@ FAIL cmo 只看见自己的 skills: fetch failed
 
 ```sh
 source tools/dev/env.sh
-node --import tsx/esm checks/lanes/preset.entry.ts   # 连跑 3–4 次，看角色 skills 段
+# A（人值守一次）：另一个 writer 占着 dev home —— 观察窗是最常见的那个
+pnpm window --detach --no-probe
+pnpm exec tsx checks/lanes/preset.entry.ts     # 红：vp-sales / cmo 的 skills 段 fetch failed（本卡症状原样）
+pnpm window --stop                              # 停掉 writer，同一条命令转绿
+
+# B（无人值守，确定复现）：两个车道并发、共用同一个 dev home
+pnpm exec tsx checks/lanes/preset.entry.ts & pnpm exec tsx checks/lanes/preset.entry.ts & wait
 ```
 
-2026-12-09 实测：单跑 4 次里 2 次出现 1–2 个角色 `fetch failed`；`release --verify` 内嵌调用时概率更高
-（同一进程刚跑过 `pnpm verify` + `pnpm test`，机器更热）。
+2026-12-09 实测（同一棵树、同一个 dev home）：A 一轮 3 个角色红 / 6 条 `fetch failed`；B 两个进程各 2 个角色红；
+独占 home 时连跑 3 轮全绿；空转两次变异跑（去掉前置）全绿——这正是用户看到的那条「有时红有时绿」。
 
 ## 根因与证据
 
-**已排除**：
+**已证根因 = 同一个 home 上有第二个 writer（不是连接层随机抖动，也不是隔离断言失败）**：
 
-- 不是隔离断言失败——失败角色每轮不同，且 `extra`/`missing` 文案（「看见了非本角色的 skill」/「本角色 skill 缺席」）
-  一次都没出现；`fetch failed` 是 undici 的连接级 `TypeError`，发生在拿到响应之前。
-- 不是 server 死了——同轮后续断言（session/list、Team 模式、client 闭包 lint）全绿。
+- 服务端自己把它写在车道日志第一行：`dsh: company-pack：另一个 writer 正在使用这个 home（pid 976）；公司数据已停写（DSH 会话仍可用），先关掉另一个 writer`
+  （[`lease.ts`](../../packages/company-pack/src/host/run-bundle/lease.ts) 的 writer lease；锁 = `<DSH_HOME>/company-pack.lock`，心跳 30s、过期 120s）。
+  即：车道把「独占 dev home」写在前置里，但**没有任何东西强制它**，pack 只能降级停写。
+- 失败恒为连接级：undici `cause=read ECONNRESET`；隔离断言（「看见了非本角色的 skill」/「本角色 skill 缺席」）
+  一次都没出现，同轮 roster、11 路 `session/create`、Team 模式、client 闭包 lint 全绿。
+- 触发条件收敛：空闲 home 3/3 绿；加一个 writer 3 次红；两个 writer 并发 2/2 红。
+- 角色分布：多轮重现的都是 `vp-sales` / `cmo`——这两个角色合并「包内 + 共享 + 方法层」后的技能集最大，
+  `skills/list` 响应体最大；`coo`/`cfo`/`ceo`/`vp-eng` 只有在前一轮压力更大时才一起红。
+- **未定位**：对端具体在哪一行关的连接。`DSH_LANE_SERVER_LOG=1` 没能捕到服务端 warn/stack（注释里提到的
+  「响应头已发出后处理失败 ⇒ res.destroy()」路径没有落到 stderr）。本卡因此只声称已证的那一层，
+  不把「响应体大小 → 关闭点」写成结论。
 
-**2026-12-09 追加取证（本轮已落地的诊断面）**：失败行现在带 undici 的 `cause`，实测为
-`fetch failed；cause=read ECONNRESET (ECONNRESET)`（[`checks/lanes/preset.entry.ts`](../../checks/lanes/preset.entry.ts)
-的 `failureText`）——即**客户端读响应途中对端 RST**，不是请求没发出去。同时：
+**为什么这不是「加重试/串行化」能修的**：串行确实变绿（本卡早前实验），但那会把「第二个 writer 在抢同一个
+home」这个真问题盖住；`docs/testing.md` §3.5 明令 retry 与整文件串行化不是修法。本修法不碰判据、不重试，
+只把车道早就写明的前提变成可执行的前置检查。
 
-- **排除「纯 CPU 负载」**：4 个 CPU hog 压满核再跑车道，仍然全绿；
-- **不必然由并发触发**：空闲机器上连续 8 轮全绿（含带 `DSH_LANE_SERVER_LOG=1` 的 4 轮）；
-- **环境线索**：`runtime/harness-home/company-pack.lock` 记着一个 2026-12-08 起的长驻 writer
-  （pid 91257，cwd `company-workspace`，`kill -0` 存活）——本车道的设计前提是**独占 dev home**，
-  而实测它经常与另一个 live writer 共享同一个 home。红/绿与那个 writer 的活动时机高度吻合，
-  但未做隔离 home 的对照实验，故只作为首要嫌疑记在这里。
+## 为什么先不修（口径，已被本修法取代）
 
-**已收窄（2026-12-09 对照实验）**：并发度是触发条件。同一棵树、同一个 home：
-
-
-- **11 路并发（现状）**：`release --verify` 4 轮里 3 轮红（1–6 个角色），单跑 4 次里 2 次红；
-- **改成 `for..of` 串行（临时实验，已撤回）**：连续 2 轮全绿（单跑 + `release --verify` 内嵌调用）。
-
-串行能绿但**不是修法**（`docs/testing.md` §3.5 掩盖黑名单：整文件串行化 / 加重试都不是修法），
-所以实验代码已 revert，只把「并发 → 红、串行 → 绿」作为根因方向留在这里。
-
-**待证**：11 路并发冷读（含 `vp-sales`/`cmo` 这两个技能数最多的角色）时连接被对端关闭。
-候选方向（尚未收窄，按可能性排）：
-
-1. 服务端对该 RPC 的响应体较大 + 并发，触发 keep-alive/写超时或连接复用竞态；
-2. `runtime/harness-home` 反复跑同一车道后积累状态，抬高冷读延迟；
-3. macOS 侧 socket 行为（本轮 `sandbox-exec` 不可用，车道在无围栏模式下跑）。
-
-## 为什么先不修（口径）
-
-- **串行化 / 加重试都踩 `docs/testing.md` §3.5 掩盖黑名单**（「加重试、整文件串行化…都不是修法；retry 只许出现在真模型档」）。
-  本轮曾试过 11 路改串行：**确实变绿**，但按黑名单撤回——绿了会盖住「连接为什么被关」这个真问题。
-- 修需要先拿到服务端侧证据（哪个 RPC 处理路径关的连接、响应体多大、并发多少才复现），本轮没有该证据。
+- 串行化 / 加重试都踩 `docs/testing.md` §3.5 掩盖黑名单——本轮修法两者都不用。
+- 修需要先证明触发条件——已由上面的 A/B 复现坐实：**第二个 writer 在场**即触发，不必先定位服务端那一行。
 
 ## 失败类与同类排查
 
-- 失败类：#6 工具链（环境/传输抖动被当成断言失败）+ 可观测性（`fetch failed` 与隔离违例同形同一条 FAIL 行）。
-- 同类：`BUG-645`（CDP 拉 Chrome 一次性失败）是同一族「入口态抖动」，但那条的修法是**入口重试**且已判为环境侧；
-  本卡的区别是**对端**是自家 server，重试会掩盖产品侧问题，故不照搬。
-- 排查入口：车道日志 + `runtime/harness-home` 状态；先证明「响应体大小 / 并发度 → 复现率」的关系，再谈修法。
+- 失败类：#6 工具链（环境前提未强制 ⇒ 断言随机红）+ 可观测性（连接级抖动与隔离违例同形同一条 FAIL 行，后者已由 `failureText` 的 `cause` 后缀分开）。
+- 同类：`BUG-645`（CDP 拉 Chrome 一次性失败）修在入口重试——本卡不照搬，因为对端是自家 server，重试会掩盖真问题。
+- 需要同款前置的其它车道：凡 `requireDevHome` 且真起 server 的 keyless 车道（`preset.entry` / `client-load` / `smoke:surface`）。
+  本轮只修 preset 这条（复现最稳，且位于发布验收路径）；其余车道先留观察，复发即引用本卡。
 
 ## 施工建议（给接手者）
 
-1. 先把它做成**可诊断**：把连接级失败与断言失败分成两条文案（不改判据强度），并记录失败请求的 endpoint/角色/耗时——
-   这一步不掩盖任何东西，只是让下一次失败能定位。
-2. 再定量：固定并发度扫 1/2/4/8/11，记录复现率与角色；若与响应体大小相关，去 server 侧找关闭连接的位置。
-3. 修好后把「并发度 → 复现率」表贴进本卡的 `## 已修判定`，再翻 `修复就绪`。
+1. ~~先把它做成可诊断~~：已完成（`failureText` 带 `cause`；`DSH_LANE_SERVER_LOG=1` 透传服务端 stderr）。
+2. ~~再定量~~：已完成——「第二个 writer」= 触发条件，A/B 两种复现都稳定。
+3. ~~修好后把「并发度 → 复现率」贴进本卡~~ → 见 `## 已修判定`：修法改为「前置 fail-closed」，不是调并发度。
+
+## 已修判定
+
+- 在「另一个 writer 占着 home」时跑本车道：**立即 exit 2**，stderr 指名 pid 与「先 pnpm window --stop」，
+  且**不进入 boot / skills 阶段**——不再出现 `fetch failed`。
+- 独占 home 时行为完全不变：`preset-smoke: ALL PASS（6 个角色 + 5 个非角色 preset 全部可挂载）`。
+- 判据单测：`readForeignWriterLease` 对「锁缺席 / 畸形 JSON / `schema≠1` / 本进程 pid / 心跳过期 / 死 pid」
+  全部返回 `null`，对「活 pid + 新鲜心跳」返回 pid 与 age（[`tests/tools/dev-instance.spec.ts`](../../tests/tools/dev-instance.spec.ts)）。
+- 红证：把前置短路（`const foreignWriter = …` 置 `null`）后，同一场景回到 `fetch failed` 红（见 `## 复现` 的 A/B 实测）。
+- 非材料性判定：只动 `checks/lanes/preset.entry.ts` 的入口前置与 `tools/lib/core/dev-instance.ts` 的纯判据，
+  不触 `docs/` 合同、`company-pack` 公开行为或已记录决定 ⇒ 走 `修复就绪` 自授权。
+
+## 未覆盖（留给后续，不在本卡）
+
+- 让车道自带隔离 home（像 `ui-scene --isolated` 那样在临时 home 装包），彻底不依赖「人记得关窗」。这是更大的改动，另开卡再做。
+- 服务端在「响应头发出后失败 ⇒ destroy」路径上的 warn 没进 stderr，仍不可观测；下次复现时值得单独查。
