@@ -10,7 +10,7 @@
 | 冒烟 | 20 |
 | 探针 | 6 |
 | 结构门禁 | 72 |
-| keyless spec 文件 | 346 |
+| keyless spec 文件 | 347 |
 | 门禁自测（tests/checks） | 20 |
 | fast lane | 4 |
 | surface lane | 6 |
@@ -45,7 +45,7 @@
 | company-root-process | classic | fast + surface + weekly | 子进程并发 | example | 4 |
 | snapshot-motion | classic | fast + weekly | 会话持久化 | example | 3 |
 | client-load | browser | surface + weekly | client UI | example | 13 |
-| preset | classic | surface + weekly | 配置组合 | example | 18 |
+| preset | classic | surface + weekly | 配置组合 | example | 19 |
 | replay | classic | surface + weekly | 会话持久化 | example | 18 |
 | company-entry | classic | weekly | 配置组合 | example | 2 |
 | install-lifecycle | classic | weekly | 配置组合 | example | 2 |

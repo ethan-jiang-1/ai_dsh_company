@@ -1488,7 +1488,8 @@ try {
               return panel !== undefined && panel !== null && !panel.hidden && (panel.textContent ?? '').trim().length > 0;
             })()`, 2000, 50)
             if (committed) {
-              const isCult = await evaluate('document.querySelector(\'[data-hq-cultivation-role]\') !== null') === true
+              // 2026-12-09（培养卡 S2）：药丸组退场——培养面改由工坊分栏（左板 + 右栏对话）识别。
+              const isCult = await evaluate('document.querySelector(\'[class*="wk-hq-cultivation-split"]\') !== null') === true
               if (isCult) {
                 cultivationPanelSeen = true
                 // 2026-12-09（D1）：班子卡墙在培养面之上，培养 composer 不再保证首屏可见；
