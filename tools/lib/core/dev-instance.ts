@@ -109,12 +109,8 @@ export function readForeignWriterLease(home: string, nowMs: number = Date.now())
   if (typeof rawPid !== 'number' || !Number.isSafeInteger(rawPid) || rawPid <= 0) return null
   if (rawPid === process.pid) return null
   if (!pidAlive(rawPid)) return null
-  let ageMs: number
-  try {
-    ageMs = Math.max(0, nowMs - statSync(path).mtimeMs)
-  } catch {
-    return null
-  }
+  // 读得到正文却 stat 不到只可能是并发删除：按「刚写过」算，交给下面的过期判断。
+  const ageMs = Math.max(0, nowMs - (statSync(path, { throwIfNoEntry: false })?.mtimeMs ?? nowMs))
   if (ageMs > WRITER_LEASE_STALE_MS) return null
   return { pid: rawPid, ageMs }
 }

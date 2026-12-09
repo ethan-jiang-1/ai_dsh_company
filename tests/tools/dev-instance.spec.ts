@@ -194,6 +194,10 @@ describe('dev-instance 纯判据与 live 诊断格式化', () => {
       expect(readForeignWriterLease(home)).toBeNull()
       writeLease('{')
       expect(readForeignWriterLease(home)).toBeNull()
+      writeLease('42')
+      expect(readForeignWriterLease(home)).toBeNull()
+      writeLease(JSON.stringify({ schema: 1, pid: 0, token: 'tok', startedAt: 'x' }))
+      expect(readForeignWriterLease(home)).toBeNull()
       writeLease(JSON.stringify({ schema: 2, pid: 1, token: 'tok', startedAt: 'x' }))
       expect(readForeignWriterLease(home)).toBeNull()
       // pid 1 必然存活（EPERM 也算活）→ 认作 foreign writer
