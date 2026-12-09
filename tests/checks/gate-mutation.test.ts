@@ -19,6 +19,7 @@ import * as notesTree from '../../checks/gates/notes-tree.ts'
 import * as notesFormat from '../../checks/gates/notes-format.ts'
 import * as notesArchiveSeal from '../../checks/gates/notes-archive-seal.ts'
 import * as notesSupersession from '../../checks/gates/notes-supersession.ts'
+import * as layoutBlock from '../../checks/gates/layout-block.ts'
 import * as vendorPin from '../../checks/gates/vendor-pin.ts'
 import * as retiredPath from '../../checks/gates/retired-path.ts'
 import { backlogLivenessProblems } from '../../checks/lib/backlog-liveness.ts'
@@ -783,5 +784,29 @@ test('retired-path：配置面的「已退役→现家」「没有对象」「in
     assert.match(invoke(retiredPath, rootStale).problems.join(), /在 index 里但工作树不存在/)
   } finally {
     for (const dir of [rootRenamed, rootNoFace, rootStale]) rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+// ── 11. layout-block（根部目录准入的反向分支，2026-12-09）──────────────────────────
+
+test('layout-block：把「根部未登记目录」准入阉成恒真 → 飘出来的目录漏过', async () => {
+  // 独立 git 仓：反向校验走 `worktreeFiles`（tracked + untracked 非 ignored），非 git 目录会落到 fail-closed 分支。
+  const root = mkdtempSync(join(tmpdir(), 'gate-mutation-'))
+  initGitRepo(root, {
+    'AGENTS.md': '# AGENTS\n\n## 布局\n\n| 目录 | 用途 |\n|---|---|\n| [`docs/`](./docs/) | 文档 |\n',
+    'docs/a.md': 'x\n',
+    'weird/b.md': 'x\n',
+  })
+  const mutated = await mutant(
+    'layout-block',
+    'if (declaredTop.has(top)) return',
+    'if (true) return',
+  )
+  try {
+    assert.match(invoke(layoutBlock, root).problems.join(), /未登记目录[\s\S]*weird\//)
+    assert.deepEqual(invoke(mutated.mod, root).problems, [])
+  } finally {
+    mutated.cleanup()
+    rmSync(root, { recursive: true, force: true })
   }
 })

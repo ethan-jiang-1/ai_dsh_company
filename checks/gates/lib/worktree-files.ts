@@ -43,6 +43,25 @@ export function indexFiles(root: string): string[] {
 }
 
 /**
+ * 索引里的 gitlink（子模块）路径：`worktreeFiles` 只回路径、看不出条目类型，而 gitlink 在 `ls-files -co`
+ * 里可能是一条没有 `/` 的根级记录——只按「含 `/`」判目录会把它漏掉（2026-12-09 盲审指出）。
+ */
+export function indexGitlinks(root: string): string[] {
+  const out: string[] = []
+  for (const record of execFileSync('git', ['ls-files', '-sz'], {
+    cwd: root,
+    encoding: 'utf8',
+    maxBuffer: 32 * 1024 * 1024,
+  }).split('\0')) {
+    // 记录形如 `<mode> <sha> <stage>\t<path>`
+    const tab = record.indexOf('\t')
+    if (tab < 0 || !record.startsWith('160000 ')) continue
+    out.push(record.slice(tab + 1))
+  }
+  return out
+}
+
+/**
  * 递归枚举目录树中匹配指定扩展名列表（小写）的普通文件，返回 POSIX 相对路径数组。
  */
 export function walkFilesByExt(absDir: string, extensions: readonly string[], prefix = ''): string[] {

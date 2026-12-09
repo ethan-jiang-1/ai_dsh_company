@@ -383,6 +383,7 @@ test('doc-budget：字节窗口 / 反向棘轮 / 单行墙 / 表格代码豁免 
 test('layout-block：布局表存在性绿；死路径与缺 ## 布局节（×0 防空转）红', () => {
   const root = mkdtempSync(join(tmpdir(), 'gates-layout-'))
   try {
+    spawnSync('git', ['init', '-q'], { cwd: root })
     mkdirSync(join(root, 'docs'), { recursive: true })
     mkdirSync(join(root, '.agents/skills'), { recursive: true })
     writeFileSync(join(root, 'AGENTS.md'), '# AGENTS\n\n## 布局\n\n| 目录 | 用途 |\n|---|---|\n| [`docs/`](./docs/) | 文档 |\n')
@@ -393,6 +394,50 @@ test('layout-block：布局表存在性绿；死路径与缺 ## 布局节（×0 
 
     writeFileSync(join(root, 'AGENTS.md'), '# AGENTS\n\n## 命令表\n\n```sh\ntools/dev/setup.ts\n```\n')
     assertFail('layout-block：无 ## 布局节（×0 防空转）→ 红', run(layoutBlock, root), '未解析到任何布局路径')
+  } finally { rmSync(root, { recursive: true, force: true }) }
+})
+
+test('layout-block：根部未登记目录 → 红（反向准入）；登记后绿；ignored 目录豁免', () => {
+  const root = mkdtempSync(join(tmpdir(), 'gates-layout-root-'))
+  try {
+    spawnSync('git', ['init', '-q'], { cwd: root })
+    mkdirSync(join(root, 'docs'), { recursive: true })
+    mkdirSync(join(root, 'weird'), { recursive: true })
+    mkdirSync(join(root, 'ignored'), { recursive: true })
+    writeFileSync(join(root, '.gitignore'), 'ignored/\n')
+    writeFileSync(join(root, 'weird/a.md'), 'x\n')
+    writeFileSync(join(root, 'ignored/b.md'), 'x\n')
+    const layout = (rows: string): string => `# AGENTS\n\n## 布局\n\n| 目录 | 用途 |\n|---|---|\n${rows}`
+    writeFileSync(join(root, 'AGENTS.md'), layout('| [`docs/`](./docs/) | 文档 |\n'))
+
+    const unregistered = run(layoutBlock, root)
+    assertFail('layout-block：根部未登记目录 → 红', unregistered, '未登记目录')
+    assert.ok(
+      unregistered.some(m => m.includes('weird/（1 项，例 weird/a.md）')),
+      `失败信息须点名目录与样例文件，实际：${unregistered.join(' / ')}`,
+    )
+    assert.ok(
+      unregistered.every(m => !m.includes('ignored/')),
+      'ignored 根部目录（不进 git 的面）不参与准入校验',
+    )
+
+    writeFileSync(join(root, 'AGENTS.md'), layout('| [`docs/`](./docs/) | 文档 |\n| [`weird/`](./weird/) | 实验 |\n'))
+    assert.ok(run(layoutBlock, root).every(m => !m.startsWith('FAIL')), '登记后 → 绿')
+
+    // 根级 gitlink（新子模块）也算根部目录：`ls-files -co` 里它可能没有 `/`，只按含 `/` 判目录会漏掉。
+    mkdirSync(join(root, 'addon'), { recursive: true })
+    const staged = spawnSync(
+      'git',
+      ['update-index', '--add', '--cacheinfo', '160000,0123456789abcdef0123456789abcdef01234567,addon'],
+      { cwd: root },
+    )
+    assert.equal(staged.status, 0, `git update-index 失败：${String(staged.stderr)}`)
+    assertFail('layout-block：根级 gitlink（子模块）未登记 → 红', run(layoutBlock, root), 'addon/')
+    writeFileSync(
+      join(root, 'AGENTS.md'),
+      layout('| [`docs/`](./docs/) | 文档 |\n| [`weird/`](./weird/) | 实验 |\n| [`addon/`](./addon/) | 子模块 |\n'),
+    )
+    assert.ok(run(layoutBlock, root).every(m => !m.startsWith('FAIL')), '登记 gitlink 后 → 绿')
   } finally { rmSync(root, { recursive: true, force: true }) }
 })
 

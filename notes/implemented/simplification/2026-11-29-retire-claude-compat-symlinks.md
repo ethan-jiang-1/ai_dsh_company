@@ -7,6 +7,7 @@ Status: implemented
 > Supersedes: 无
 
 > （2026-11-29；部分取代 [2026-11-27-docs-16-file-standard-alignment.md](../process/2026-11-27-docs-16-file-standard-alignment.md) 中仓根双软链条款）
+> （2026-12-09；同一门禁增加反向根部目录准入，见 [root-layout-entry-gate](../process/2026-12-09-root-layout-entry-gate.md)）
 
 ## 决定
 

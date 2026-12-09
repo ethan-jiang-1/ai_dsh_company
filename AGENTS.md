@@ -9,12 +9,12 @@
 
 1. **地图**：[架构总纲](docs/architecture.md) · [文档入口](docs/README.md) · [源码 handoff](docs/guides/repo-handoff.md) · [文档规范](docs/AGENTS.md)（one home per fact）。
 2. **owner 合同**：角色 = [presets.md](./docs/contracts/presets.md)；host/Web = [src/README](packages/company-pack/src/README.md)；文档 = [docs/AGENTS.md](docs/AGENTS.md)；新增/搬内容 = [content-charter](./docs/contracts/content-charter.md)；机制/组合 = [profile.md](./docs/contracts/profile.md)。
-   - **改前查决策理由（ADR 两步）**：① 读受影响域合同看核心 `implemented/` 与全部 `rejected/` 禁区，改具体文件跑 `pnpm notes:for <path>`；② 扫 `notes/rejected/` 目录树并用默认 `rg` 搜活跃 `notes/`（仓根 `.rgignore` 屏蔽 `/notes/archived/`，考古才显式查 `notes/archived/` 或加 `--archived`）。
+   - **改前查决策理由（ADR 两步）**：① 读受影响域合同的核心 `implemented/` 与全部 `rejected/`，改文件跑 `pnpm notes:for <path>`；② 默认 `rg` 搜活跃 `notes/` 并扫 `notes/rejected/` 树（`.rgignore` 屏蔽 `/notes/archived/`，考古显式查）。
 3. **验证与任务源**：最窄验证 = [tests/README.md](tests/README.md)；任务源仅用户点名 / 已批 `notes/proposed/` / 缺陷 `修复就绪`（[policy §P1-B](docs/policy.md#p1-b-缺陷材料性与修复自授权边界唯一定义家)）；判据 = [_backlog 章程](_backlog/README.md)。
 4. **按需指南**：[开发环](docs/guides/dev-loop.md) · [环境排障](docs/guides/run-ops.md) · [测试宪法](docs/testing.md) · [脚本索引](checks/README.md) · [orient](docs/guides/orient.md) · [notes 规范](notes/README.md)。
-5. **首跑与观察窗**：fresh clone 唯一序 = [bootstrap](docs/guides/bootstrap.md)（仅跑 `pnpm verify` 需先 `pnpm -C vendor/dsh install --frozen-lockfile --ignore-scripts`）；全量构建（[setup.ts](tools/dev/setup.ts)，须 `pnpm run setup`）当前仅认证 macOS；观察窗 = `source tools/dev/env.sh && pnpm window --detach`。
+5. **首跑与观察窗**：fresh clone 唯一序 = [bootstrap](docs/guides/bootstrap.md)（仅跑 `pnpm verify` 的前置 install 见 bootstrap）；全量构建（[setup.ts](tools/dev/setup.ts)，须 `pnpm run setup`）当前仅认证 macOS；观察窗 = `source tools/dev/env.sh && pnpm window --detach`。
 
-## 布局
+## 布局（新增根部目录须先与维护者商定）
 
 | 目录 | 定位与职责 | 入口 |
 |---|---|---|
@@ -28,20 +28,22 @@
 | [`checks/`](checks/) | judge：会拦人的判断（`gates/`、`lanes/`、`audit/`、`lib/`） | [checks/AGENTS.md](checks/AGENTS.md) · [checks/README.md](checks/README.md) |
 | [`tests/`](tests/) | keyless 回归（真模型/浏览器不进；layering 守卫） | [tests/README.md](tests/README.md) |
 | [`probes/`](probes/) | show：给人看的证据（`analyze/`、`browser-visual/`、`lib/`） | [checks/README.md](checks/README.md) |
-| [`tools/`](tools/) | operate：改世界的操作（`dev/`、`repo/`、`release/`、`lib/`、`drivers/`）；日常入口 `source tools/dev/env.sh`，启动 overlay 住 `dev/overlays/` | [checks/README.md](checks/README.md) |
+| [`tools/`](tools/) | operate：改世界的操作（`dev/`、`repo/`、`release/`、`lib/`、`drivers/`）；日常入口 `source tools/dev/env.sh` | [checks/README.md](checks/README.md) |
 | [`_dist/`](_dist/) | 发布导出：tarball（gitignored）+ 生成式《安装手册》（唯一 tracked） | [release.md](docs/contracts/release.md) |
 | `runtime/` | 运行残留（整树 gitignored，零 tracked） | [runtime.md](docs/contracts/runtime.md) |
 | [`snapshots/`](snapshots/) | 回归证据资产与场景元数据 | [snapshots/README.md](snapshots/README.md) |
+| [`.githooks/`](.githooks/) | 本地硬闸：`pre-commit`（vendor 铁律）与 `pre-push`（verify + 面分派） | [checks/README.md](checks/README.md) |
+| [`.github/`](.github/) | CI：`fresh-clone` 等（Ubuntu + macOS） | [fresh-clone.yml](.github/workflows/fresh-clone.yml) |
 
 ## 命令表
 
 ```sh
 git submodule update --init && corepack enable pnpm && pnpm install  # 引导详单见 bootstrap.md
 source tools/dev/env.sh                # 双 home 兜底 + 裸 dsh 拦截 + pre-push 接线
-pnpm bundle:init && pnpm run setup     # 建 dev .dsh-company/ + 构建 vendor 与 pack（setup 须带 run；全量当前仅认证 macOS）
+pnpm bundle:init && pnpm run setup     # 建 dev 公司盘 + 构建 vendor/pack（须 run；全量仅认证 macOS）
 source tools/dev/env.sh && pnpm window --detach # dev 观察窗（READY 即 URL；--stop 停窗）
 pnpm verify && pnpm test
-pnpm typecheck                         # pack + tests/{client,host,lib,content,repo,contract,tools,session,evidence,ui,presets}
+pnpm typecheck                         # 全部 tsconfig 面（清单 = tests/README.md 验证分层）
 pnpm release --check                   # 发布就绪（dist 与源码指纹）
 source tools/dev/env.sh && pnpm orient # 运行态全景（keyless；凭据住 <home>/.credentials.yaml）
 pnpm diagnose --session <slug>/<id>    # 会话失败摘要
