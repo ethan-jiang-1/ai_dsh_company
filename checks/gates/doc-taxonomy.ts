@@ -20,6 +20,8 @@ import type { GateContext } from './lib/worktree-files.ts'
 //    任何 docs/ 下的 md 不在三分区或顶层 → 红（防新层长歪）；
 // ④ 目录深度 ≤ 2（禁止 `docs/<tier>/<sub>/<file>.md`）且分区内禁止子 `README.md`；
 // ⑤ `docs/**/*.md`（AST 扫描 link/definition/image）不得出现指向 `_backlog/` 的相对 Markdown 链接。
+// 负例留证 2026-12-09（A3）：在 docs/guides/ 放一份带 `_backlog` 相对链接的 md →
+//   `FAIL doc-taxonomy: docs/guides/zz-taxonomy-probe.md:1 → 禁止 docs/ 链接 _backlog/…`；删除 → 绿。
 const TIER_DIRS = new Set(['contracts', 'guides', 'reference'])
 
 function visitAst(node: MdastNode, fn: (n: MdastNode) => void): void {

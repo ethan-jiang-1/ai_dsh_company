@@ -16,8 +16,19 @@ interface PackManifestShape {
 }
 
 export function run({ root, ok, fail }: GateContext): void {
-  const ownPackages = readdirSync(join(root, 'packages'), { withFileTypes: true })
-    .filter(e => e.isDirectory() && existsSync(join(root, 'packages', e.name, 'package.json')))
+  const packagesDir = join(root, 'packages')
+  if (!existsSync(packagesDir)) {
+    fail('client-halves', 'packages/ 不在盘上——目录改名后门禁跑空就是假绿，应扫到 >0 个包')
+    return
+  }
+  const ownPackages = readdirSync(packagesDir, { withFileTypes: true })
+    .filter(e => e.isDirectory() && existsSync(join(packagesDir, e.name, 'package.json')))
+  // 零包 fail-closed（2026-12-09，FAQ 32 借鉴 A2）：`packages/` 改名或清空后本门会以 ×0 静默全绿。
+  // 负例留证 2026-12-09：临时空根目录调用 → 红；还原 → 绿。
+  if (ownPackages.length === 0) {
+    fail('client-halves', 'packages/ 下没有任何带 package.json 的包——目录改名后门禁跑空就是假绿，应扫到 >0 个包')
+    return
+  }
   const clientHalves: string[] = []
   for (const entry of ownPackages) {
     const dir = join(root, 'packages', entry.name)
@@ -45,6 +56,12 @@ export function run({ root, ok, fail }: GateContext): void {
     if (existsSync(join(dir, 'lib')) && typeof clientPath === 'string' && !existsSync(join(dir, clientPath))) {
       fail('client-half', `${pkgName} 的 "./client" 指向 ${clientPath}，但产物不存在（重新构建？guides/bootstrap）`)
     }
+  }
+  // 零 client 半 fail-closed（2026-12-09 盲审）：包都在但没有任何一个声明并导出 "./client"，
+  // 说明声明面被整体拿掉/改名——`×0` 必须是红，不是通过。
+  if (clientHalves.length === 0) {
+    fail('client-halves', '没有任何包同时声明 dsh.client 并导出 "./client"——零 client 半不是通过（检查导出面是否被改名/删除）')
+    return
   }
   ok(`client-halves ×${String(clientHalves.length)}`)
 }

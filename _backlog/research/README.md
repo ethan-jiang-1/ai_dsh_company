@@ -61,6 +61,8 @@ opened: YYYY-MM-DD
 | 研究题 | 状态 | 开题日 | 一句话说明 |
 |---|---|---|---|
 
+（2026-12-09 quality-gate-decay-and-bypass-economics 随其唯一消费者卡结项，整目录迁入[研究归档](../_archive/research/README.md)；结论已成为债务天花板 spec、`gate-wiring` 留证与守卫反查的现行机械面。）
+
 （2026-12-08 typescript-alignment-with-vendor-dsh 随 `[3/3 · Phase 3]` 维护脚本全迁 TS 卡结项整目录迁入[研究归档](../_archive/research/README.md)；三张产出卡 `ts-align-01/02/03` 均已结，结论已成现行工程纪律。）
 
 （2026-12-07 dsh-022-testing-harvest-round2 随 DSH 0.2.2 二轮测试、探针、诊断与防逃逸底座深化卡结项整目录迁入[研究归档](../_archive/research/README.md)。）

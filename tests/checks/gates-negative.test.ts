@@ -29,6 +29,8 @@ import * as methodContract from '../../checks/gates/method-contract.ts'
 import * as packContentPaths from '../../checks/gates/pack-content-paths.ts'
 import * as navCountClaims from '../../checks/gates/nav-count-claims.ts'
 import * as mdLinks from '../../checks/gates/md-links.ts'
+import * as mdUtf8 from '../../checks/gates/md-utf8.ts'
+import * as clientHalves from '../../checks/gates/client-halves.ts'
 import * as docTaxonomy from '../../checks/gates/doc-taxonomy.ts'
 import * as docBudget from '../../checks/gates/doc-budget.ts'
 import * as layoutBlock from '../../checks/gates/layout-block.ts'
@@ -1075,4 +1077,34 @@ test('src-layering：client 跨域边与文件级循环依赖永久判红', () =
     )
     assertFail('src-layering：同域循环 → 红', run(srcLayering, cycleRoot), 'client 循环依赖')
   } finally { rmSync(cycleRoot, { recursive: true, force: true }) }
+})
+
+test('零语料守卫：md-utf8 与 client-halves 不得把空语料印成通过（2026-12-09 A2）', () => {
+  const emptyRoot = mkdtempSync(join(tmpdir(), 'gates-empty-corpus-'))
+  try {
+    // 空根：没有 Markdown、没有 packages/ —— 两门都必须红，而不是 ×0 全绿。
+    assertFail('md-utf8：零语料 → 红', run(mdUtf8, emptyRoot), 'Markdown 语料为空')
+    assertFail('client-halves：目录缺失 → 红', run(clientHalves, emptyRoot), 'packages/ 不在盘上')
+
+    // 目录在但没有任何带 package.json 的包 → 仍是零语料，必须红（×0 不是通过）。
+    mkdirSync(join(emptyRoot, 'packages'))
+    assertFail('client-halves：零包 → 红', run(clientHalves, emptyRoot), '没有任何带 package.json 的包')
+
+    // 有 Markdown 但无结尾换行 → 仍按原判据红（证明守卫没有吞掉正常分支）。
+    writeFileSync(join(emptyRoot, 'doc.md'), '# no trailing newline')
+    assertFail('md-utf8：原判据仍生效', run(mdUtf8, emptyRoot), '需以单个换行结尾')
+
+    // 包在但零 client 半 → 仍是红（声明面被整体拿掉不是通过）。
+    mkdirSync(join(emptyRoot, 'packages/company-pack'), { recursive: true })
+    writeFileSync(join(emptyRoot, 'packages/company-pack/package.json'), JSON.stringify({ name: 'x' }))
+    assertFail('client-halves：零 client 半 → 红', run(clientHalves, emptyRoot), '零 client 半')
+
+    // 声明 dsh.client 且导出 "./client" → 绿（守卫只在零语料时触发）。
+    writeFileSync(
+      join(emptyRoot, 'packages/company-pack/package.json'),
+      JSON.stringify({ name: 'x', exports: { './client': './lib/client.js' }, dsh: { client: true } }),
+    )
+    const messages = run(clientHalves, emptyRoot)
+    assert.ok(messages.some(message => message.startsWith('OK client-halves')), messages.join('\n'))
+  } finally { rmSync(emptyRoot, { recursive: true, force: true }) }
 })

@@ -1,6 +1,8 @@
 // 状态：常驻（门禁模块，由 run-gates.ts 装配；跑法 = pnpm verify）
 // 何时跑：pnpm verify（每次）；新增/迁移 snapshots 场景后。
 // 为什么：2026-10-20 审计发现 README 43 行 vs 盘上 47 场景，4 个新场景未登记。
+// 负例留证 2026-12-09（A3）：从 snapshots/README.md 删掉 `visual/company-shell` 行 →
+//   `FAIL snapshot-index: 未登记的 snapshots 场景：visual/company-shell`；还原 → 绿。
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { missingSnapshotIndexRows, SNAPSHOT_KINDS, type SnapshotSceneRef } from '../lib/snapshot-index.ts'

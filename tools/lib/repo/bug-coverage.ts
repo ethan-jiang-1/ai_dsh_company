@@ -24,10 +24,18 @@ export interface BugCoverageRow extends FixedBugRecord {
   guards: string[]
 }
 
+/** 反查行：一个守卫资产（spec 文件）承接了哪些事故。 */
+export interface GuardAssetRow {
+  file: string
+  bugs: string[]
+}
+
 export interface BugCoverageModel {
   rows: BugCoverageRow[]
   covered: BugCoverageRow[]
   uncovered: BugCoverageRow[]
+  /** 守卫资产 → 事故（2026-12-09 A4；只做账，不阻塞）。 */
+  byGuard: GuardAssetRow[]
   total: number
 }
 
@@ -101,7 +109,20 @@ export function coverageReport(root: string): BugCoverageModel {
   const rows = bugs.map(bug => ({ ...bug, guards: guards.get(bug.id) ?? [] }))
   const covered = rows.filter(row => row.guards.length > 0)
   const uncovered = rows.filter(row => row.guards.length === 0)
-  return { rows, covered, uncovered, total: rows.length }
+  // 反查：守卫资产 → 事故集合（同一文件多条 BUG 标题只算一次）。
+  const byGuardMap = new Map<string, Set<string>>()
+  for (const row of covered) {
+    for (const site of row.guards) {
+      const file = site.replace(/:\d+$/, '')
+      const set = byGuardMap.get(file) ?? new Set<string>()
+      set.add(row.id)
+      byGuardMap.set(file, set)
+    }
+  }
+  const byGuard = [...byGuardMap.entries()]
+    .map(([file, bugs]) => ({ file, bugs: [...bugs].sort() }))
+    .sort((a, b) => b.bugs.length - a.bugs.length || a.file.localeCompare(b.file))
+  return { rows, covered, uncovered, byGuard, total: rows.length }
 }
 
 /** 渲染生成物。 */
@@ -120,6 +141,14 @@ export function renderCoverage(model: BugCoverageModel): string {
   lines.push(`| 有具名守卫 | ${model.covered.length} |`)
   lines.push(`| 无具名守卫 | ${model.uncovered.length} |`)
   lines.push(`| 覆盖率 | ${model.total === 0 ? '—' : `${((model.covered.length / model.total) * 100).toFixed(1)}%`} |`)
+  lines.push('')
+  lines.push('## 守卫 → 事故（反查，按承接事故数倒序）')
+  lines.push('')
+  lines.push('| 守卫资产 | 承接 BUG 数 | BUG |')
+  lines.push('|---|---|---|')
+  for (const guard of model.byGuard) {
+    lines.push(`| ${guard.file} | ${guard.bugs.length} | ${guard.bugs.join('、')} |`)
+  }
   lines.push('')
   lines.push('## 无具名守卫（候选缺口，按 opened 倒序）')
   lines.push('')

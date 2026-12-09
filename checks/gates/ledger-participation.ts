@@ -20,7 +20,7 @@ import type { GateContext } from './lib/worktree-files.ts'
 //   ① 把某行改成 `CEO+COO+CFO`（顺序非规范）→ 红；
 //   ② 改成 `CEO+VP-Eng+VP-Sales`（合法子集，仍绿）+ 追加一个 `CEO+CEO`（重复）→ 红；
 //   ③ 把某行改成 `全员` （集合不完整）→ 红。还原 → 全绿。
-export function run({ root, ok, fail }: GateContext): void {
+export function run({ root, ok, fail, skip }: GateContext): void {
   const LEDGER = join(root, 'company-workspace', 'kb', 'motion-ledger.md')
   // 判据单一来源 = lib `canonicalParticipation`（写入点 converge.mjs 与门禁同一把尺）；
   // 非角色名/空 ⇒ lib 给 `—`，在本门禁里视为不合规。
@@ -35,8 +35,14 @@ export function run({ root, ok, fail }: GateContext): void {
     text = readFileSync(LEDGER, 'utf8')
   } catch {
     // 2026-10-24：台账只住 dev run bundle（company-workspace 已整树去 tracked）——fresh clone/CI 没有它。
-    // 这是 live 数据审计，不是产品门禁；缺席时如实跳过，不把“没有盘”报成“台账消失”。
-    ok('ledger-participation 跳过（本机无 dev bundle workspace；台账只住 bundle）')
+    // 这是 live 数据审计，不是产品门禁；缺席时走**正式 SKIP 通道**（2026-12-09，FAQ 32 借鉴 A2：
+    // 旧写法用 ok() 印「跳过」，把「没对象」混成 PASS，汇总永远看不到）。名字已在 run-gates 的
+    // EXPECTED_SKIPS 精确登记；宿主缺 skip 通道时 fail-closed，不把缺席吞成绿。
+    if (skip === undefined) {
+      fail('ledger-participation', '宿主未提供 skip 通道：台账缺席时无法如实标记「无对象」，拒绝静默通过')
+      return
+    }
+    skip('ledger-participation', '本机无 dev bundle workspace（台账只住 bundle；fresh clone/CI 无此文件）')
     return
   }
   const offenders: string[] = []
@@ -53,6 +59,15 @@ export function run({ root, ok, fail }: GateContext): void {
     if (want !== raw.trim()) {
       offenders.push(`第 ${String(index + 1)} 行：参与列写法非规范——${JSON.stringify(raw.trim())} ⇒ 应为 ${JSON.stringify(want)}`)
     }
+  }
+  if (rows === 0) {
+    // 台账文件在但 0 数据行（新盘首场动议之前）：这是"没有对象"，不是"口径正确"，走 SKIP 才看得见。
+    if (skip === undefined) {
+      fail('ledger-participation', '台账 0 数据行且宿主无 skip 通道：无法如实标记「无对象」')
+      return
+    }
+    skip('ledger-participation', '台账存在但 0 数据行（新 bundle 首场动议之前）')
+    return
   }
   if (offenders.length === 0) {
     ok(`ledger-participation ×${String(rows)}（六角色集合、固定序；口径唯一家 = 本门禁注释）`)

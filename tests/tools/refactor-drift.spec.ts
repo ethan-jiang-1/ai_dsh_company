@@ -99,6 +99,8 @@ describe('多重集比较（不是集合差）', () => {
   })
 })
 
+// 下面夹具里的 todo 占位（`it.todo` + 参数）是**解析器输入字符串**，不是真用例：skip 预期：0 例。
+// 登记 = tests/repo/budget/skip-budget.spec.ts（`it.todo` 与 skip 同族，一并纳管）。
 describe('源码解析的兼容分支', () => {
   it('参数化/动态标题 / each / todo / 无回调 / 函数表达式：能索引的索引，其余如实计数', () => {
     const text = `${head}

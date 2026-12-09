@@ -1,8 +1,9 @@
 /**
  * skip 预算守卫（R5-16；2026-11-03 A- 批次）。
  *
- * 病类：`describe.skipIf` / `it.skip` 静默增长，跳过 = 假绿。规则（docs/testing.md §3.6）：
+ * 病类：`describe.skipIf` / `it.skip` / `it.todo` 静默增长，跳过 = 假绿。规则（docs/testing.md §3.6）：
  * 自跳过不是成本信号；新增 skip 须配「预期 N 个真跑」守卫，全跳 = 假绿。
+ * 2026-12-09（FAQ 32 借鉴 A2）：`it.todo` 与 skip 同族——没跑但看起来绿，一并纳管。
  * 本档是**声明守卫**：允许的 skip 文件必须登记在这里并写明预期；新 skip 未登记即红。
  * 它不证明被跳过用例真跑过——那由 dev home 的 `pnpm test`（0 skipped）与各 spec 头注负责。
  */
@@ -11,11 +12,17 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layout.ts'
 
-/** 唯一允许的 skip：dev-only live 台账；预期 dev home 真跑 3 例，fresh clone 0 例。 */
+/** 允许的 skip/todo：dev-only live 台账；另一条是源码解析夹具里的字符串（非真 todo，预期 0 例）。 */
 const ALLOWED = new Map([
   ['tests/lib/accounting/ledger.spec.ts', 'dev-only live 台账：预期 3 例（dev home）/ 0 例（fresh clone）'],
+  ['tests/tools/refactor-drift.spec.ts', '源码解析夹具字符串里的 it.todo（非真用例）：预期 0 例'],
 ])
-const TOKENS = [/\b(?:describe|it|test)\.(?:skipIf|skip)\(/]
+const TOKENS = [/\b(?:describe|it|test)\.(?:skipIf|skip|todo)\(/]
+/** 登记文件里 `it.todo(` 的**声明**出现次数（0 = 只允许夹具字符串那一处由 fixture 计数声明）。 */
+const DECLARED_TODO = new Map([
+  ['tests/lib/accounting/ledger.spec.ts', 0],
+  ['tests/tools/refactor-drift.spec.ts', 1],
+])
 
 function specFiles(): string[] {
   const out: string[] = []
@@ -55,12 +62,20 @@ describe('skip 预算（新增 skip 必须登记预期 N）', () => {
       const text = readFileSync(join(ROOT, rel), 'utf8')
       return TOKENS.some(token => token.test(text))
     })
-    expect(offenders).toEqual([...ALLOWED.keys()])
+    expect([...offenders].sort()).toEqual([...ALLOWED.keys()].sort())
     for (const [rel, expectation] of ALLOWED) {
       const text = readFileSync(join(ROOT, rel), 'utf8')
       expect(text, `${rel} 缺“skip 预期”注释`).toContain('skip 预期')
       expect(text, `${rel} 的 skip 预期注释缺“预期 N 例”`).toMatch(/skip 预期：[^\n]*?\d+\s*例/)
       expect(expectation.length).toBeGreaterThan(0)
+    }
+  })
+
+  it('todo 出现次数必须与声明一致（血统登记：夹具 1 处；往登记文件里加真 todo 会红）', () => {
+    for (const [rel, declared] of DECLARED_TODO) {
+      const text = readFileSync(join(ROOT, rel), 'utf8')
+      const occurrences = (text.match(/\b(?:describe|it|test)\.todo\(/g) ?? []).length
+      expect(occurrences, `${rel} 的 todo 出现次数从声明值 ${String(declared)} 变为 ${String(occurrences)}——新增/删除都要同步 DECLARED_TODO`).toBe(declared)
     }
   })
 

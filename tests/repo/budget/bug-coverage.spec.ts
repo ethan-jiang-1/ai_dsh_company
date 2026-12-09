@@ -23,6 +23,14 @@ describe('历史缺陷 → 具名守卫覆盖（生成物）', () => {
     expect(report.covered.length + report.uncovered.length).toBe(report.total)
   })
 
+  it('守卫→事故反查与正向覆盖一致（每条有守卫的卡至少出现在一个资产里）', () => {
+    const report = getReport()
+    expect(report.byGuard.length).toBeGreaterThan(0)
+    expect(new Set(report.byGuard.flatMap(row => row.bugs)).size).toBe(report.covered.length)
+    const sorted = [...report.byGuard].sort((a, b) => b.bugs.length - a.bugs.length || a.file.localeCompare(b.file))
+    expect(report.byGuard, '反查表必须按承接事故数倒序、同数按路径排序（生成物要不依赖 Map 插入序）').toEqual(sorted)
+  })
+
   it('具名守卫只升不降，新修 BUG 必须有具名守卫', () => {
     const report = getReport()
     expect(report.covered.length, `具名守卫从 ${String(baseline.covered)} 降到 ${String(report.covered.length)}`).toBeGreaterThanOrEqual(baseline.covered)

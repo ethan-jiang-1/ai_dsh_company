@@ -4,6 +4,8 @@
 // 已经发生过一次同类。上次只修了 runtime/e2e/ 路径，没有类级守卫；本门禁扫 working-tree
 // （tracked + untracked 非 ignored）的「带 token 的 URL」形状，值不打印。vendor/ 只读，不在射程；
 // snapshots/ 仍在射程（历史证据若含 token 也应被看见，而不是被目录名豁免）。
+// 负例留证 2026-12-09（A3）：在根目录写一份含 `?token=<≥20 字符>` URL 的未提交文件 →
+//   `FAIL tracked-token: working-tree 文件含 token URL（值不打印）：<file>（line 1 tokenLen=32）`；删除 → 绿。
 import { readFileSync } from 'node:fs'
 import { findTokenUrls } from '../lib/tracked-token.ts'
 import { collectWorktreeTextCandidates, type GateContext } from './lib/worktree-files.ts'

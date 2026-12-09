@@ -24,6 +24,12 @@ export function run({ root, ok, fail }: GateContext): void {
     }
   }
   walk(root)
+  // 零语料 fail-closed（2026-12-09，FAQ 32 借鉴 A2）：路径/忽略规则改名后，门禁会以 ×0 静默全绿；
+  // 「没有对象」与「全部通过」必须能区分。负例留证 2026-12-09：临时空根目录调用 → 红；还原 → 绿。
+  if (mdFiles.length === 0) {
+    fail('md-utf8', `全仓 Markdown 语料为空（扫描根 ${root}）——路径或忽略规则改名后门禁跑空就是假绿，应扫到 >0 份`)
+    return
+  }
   for (const p of mdFiles) {
     let buf: Buffer
     try { buf = readFileSync(p) } catch { continue }

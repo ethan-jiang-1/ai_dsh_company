@@ -1,0 +1,305 @@
+/**
+ * 债务天花板与入口指纹（2026-12-09，FAQ 32 借鉴 A1）。
+ *
+ * 病类：**上限钉在 JSON / 配置里时可被一次改数静默上调**。实测（研究题 §4 G1）：
+ *   static-audit 基线某个文件 2 → 7，`pnpm exec tsx checks/audit/company-static-audit.ts --strict` 仍 exit 0；
+ *   `.oxlintrc.json` 把 `typescript/no-explicit-any` 从 `error` 改 `off`，没有任何门禁或 spec 会红。
+ * 本档把「债务天花板」从建议变成机械棘轮：**只降不升**。下降无需改本表；上升必须改下面的常量，
+ * 并在同一 diff 里写明日期与理由（常量旁注释），让"上调"成为一次显眼的、可审查的决定。
+ *
+ * 边界（不证明）：不证明存量的每一处债务都合理；不替代覆盖率棘轮与 static-audit 的逐文件判据；
+ *   只钉聚合天花板与配置指纹，防止"改一个数/关一条规则"绕开既有棘轮。
+ * 残余风险（盲审 2026-12-09）：天花板是**聚合量**——同 metric 内一处 +5、另一处 −5 可保持总和不变；
+ *   要消掉它得逐文件镜像整份 JSON（第二事实源）或给整份基线做指纹（正常还债也会红）。取舍 = 保留聚合，
+ *   把"两处同时改"的成本与显形度当作摩擦；逐文件判据仍归各自门禁（static-audit / coverage-ratchet）。
+ *
+ * 反证（2026-12-09 实跑）：
+ *   ① static-audit 某文件 +5 → 本 spec 红（Aggregate 超天花板）；还原 → 绿。
+ *   ② 规则改 `off` → 指纹断言红；还原 → 绿。
+ *   ③ 无理由/文件级抑制 → 格式断言红；还原 → 绿。
+ */
+import { readFileSync, readdirSync } from 'node:fs'
+import { join } from 'node:path'
+import { createHash } from 'node:crypto'
+import { describe, expect, it } from 'vitest'
+import ts from 'typescript'
+import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layout.ts'
+
+// ── 钉住的天花板（只降不升；改动必须写日期 + 理由）──────────────────────────────
+// 2026-12-09 实测值。
+/** 计数型 metric：file → count，聚合量上限。 */
+const STATIC_AUDIT_CEILINGS = {
+  srcAsUnknownAs: 82,
+  srcRecordUnknown: 76,
+  testAsNever: 592,
+  testAsUnknownAs: 186,
+  frozenHeaderReadAllowlist: 13,
+  clientRawSlotRegisterAllowlist: 34,
+  clientTopLevelCollectionAllowlist: 3,
+} as const
+/** 清单型 metric：数组长度上限（host 裸 fs 白名单按条登记）。 */
+const STATIC_AUDIT_LIST_CEILINGS = {
+  hostDirectFsAllowlist: 31,
+} as const
+const UNKNOWN_CAST_CEILING = 234
+const COVERAGE_EXEMPTION_CEILING = 4
+/** 覆盖率地板总和的下限（2026-12-09 实测）：单个文件地板被下调会让总和下降 → 红；
+ *  删除/合并源文件带来的合法下降 = 一次性改这里并写理由。 */
+const COVERAGE_FLOOR_MINIMUMS = {
+  statements: 28568.36,
+  branches: 27095.28,
+} as const
+const EXPECTED_SKIPS_CEILING = 3
+const JS_MJS_PERMANENT_CEILING = 5
+const SUPPRESSION_CEILINGS = {
+  'oxlint-disable-next-line': 8,
+  'eslint-disable-next-line': 4,
+  '@ts-expect-error': 7,
+  '@ts-ignore': 0,
+  'jscpd:ignore-start': 3,
+} as const
+// 规则集指纹：任何规则增删/降级/override 面变化都会改变 SHA-256（剥注释、筛 off、严重度归一、键排序）。
+// 2026-12-09 实测值。更新指纹 = 一次显式决定（规则调整请在同 diff 里说明）。
+const LINT_CONFIG_PINS = {
+  mainSha256: '10b380daa4b032c3ab3129c23e92105ea8ea7390a28f183bf43f23be17a98ade',
+  stagedSha256: '17a38070cad1946bff36e7526a7f48c4e1e321c5745e717c76c4213c7cd754d1',
+  overrideRuleCounts: [69, 9, 7, 8, 10],
+} as const
+
+const SUPPRESSION_SCAN_ROOTS = ['packages', 'checks', 'tools', 'probes', 'tests'] as const
+const SUPPRESSION_SKIP_DIRS = new Set(['node_modules', '.git', 'dist', 'build', 'vendor'])
+
+type Json = Record<string, unknown>
+
+function readJson(rel: string): Json {
+  return JSON.parse(readFileSync(join(ROOT, rel), 'utf8')) as Json
+}
+
+/** 逐值求和（忽略非数值叶子；`_comment` 等说明字段不参与）。 */
+function sumCounts(value: Json): number {
+  let total = 0
+  for (const entry of Object.values(value)) {
+    if (typeof entry === 'number' && Number.isFinite(entry)) total += entry
+  }
+  return total
+}
+
+function sourceFiles(dir: string, out: string[] = []): string[] {
+  // 构建产物不是源码（`packages/company-pack/lib/**` 是 .gitignore 覆盖的 tsc 输出）。
+  if (dir === 'packages/company-pack/lib') return out
+  for (const entry of readdirSync(join(ROOT, dir), { withFileTypes: true })) {
+    if (entry.isDirectory()) {
+      if (SUPPRESSION_SKIP_DIRS.has(entry.name)) continue
+      sourceFiles(`${dir}/${entry.name}`, out)
+      continue
+    }
+    if (/\.(?:ts|tsx|mjs|js)$/.test(entry.name)) out.push(`${dir}/${entry.name}`)
+  }
+  return out
+}
+
+function normalizeSeverity(value: unknown): unknown {
+  if (typeof value === 'string') return value === 'error' ? 2 : value === 'warn' ? 1 : value === 'off' ? 0 : value
+  if (Array.isArray(value)) {
+    const list: unknown[] = value
+    return [normalizeSeverity(list[0]), ...list.slice(1)]
+  }
+  return value
+}
+
+function canonicalRules(rules: Json | undefined): Json {
+  const out: Json = {}
+  for (const key of Object.keys(rules ?? {}).sort()) {
+    const value = normalizeSeverity((rules ?? {})[key])
+    if (value === 0 || value === 'off') continue
+    out[key] = value
+  }
+  return out
+}
+
+/** 语义规范化（不看注释/格式）：规则、override 面、ignorePatterns、options 全部参与指纹。 */
+function canonicalConfig(config: Json): unknown {
+  const rest: Json = { ...config }
+  delete rest.$schema
+  const out: Json = {}
+  // 顶层每个键都参与指纹（`rules` / `settings` 等同样能放宽生效面），不白名单化。
+  for (const key of Object.keys(rest).sort()) {
+    if (key === 'overrides') {
+      out.overrides = ((rest.overrides ?? []) as Json[]).map((override) => {
+        const entry: Json = {}
+        for (const field of Object.keys(override).sort()) {
+          entry[field] = field === 'rules' ? canonicalRules(override.rules as Json | undefined) : override[field]
+        }
+        return entry
+      })
+    } else {
+      out[key] = key === 'rules' ? canonicalRules(rest.rules as Json | undefined) : rest[key]
+    }
+  }
+  return out
+}
+
+function lintConfig(rel: string): { sha256: string; ruleCounts: number[]; raw: Json } {
+  const result = ts.readConfigFile(join(ROOT, rel), path => readFileSync(path, 'utf8'))
+  if (result.error !== undefined) {
+    const message = ts.flattenDiagnosticMessageText(result.error.messageText, '\n')
+    throw new Error(`${rel} 不是可解析的 JSONC：${message}`)
+  }
+  const raw = result.config as Json
+  const sha256 = createHash('sha256').update(JSON.stringify(canonicalConfig(raw))).digest('hex')
+  const ruleCounts = ((raw.overrides ?? []) as Json[]).map(override => Object.keys((override.rules ?? {}) as Json).length)
+  return { sha256, ruleCounts, raw }
+}
+
+function expectedSkips(): string[] {
+  const runner = readFileSync(join(ROOT, 'checks/run-gates.ts'), 'utf8')
+  const block = /const EXPECTED_SKIPS = new Set\(\[([\s\S]*?)\]\)/.exec(runner)
+  if (block === null) throw new Error('checks/run-gates.ts 里找不到 EXPECTED_SKIPS 字面量——门禁形状变了，先更新本 spec')
+  return [...(block[1] ?? '').matchAll(/'([^']+)'/g)].map(match => match[1] ?? '')
+}
+
+interface SuppressionScan {
+  readonly counts: Record<string, number>
+  readonly problems: string[]
+}
+
+/**
+ * 扫描抑制指令：覆盖 `disable-line` / `disable-next-line` / 文件级 `disable` / 块注释，
+ * 以及 `@ts-ignore` / `@ts-nocheck`。只有「带具体规则名 + ≥10 字符理由的 disable-next-line」合法；
+ * 其余形态一律判红（它们要么吞掉整文件、要么无名、要么无理由）。
+ * 边界：行内字符串若写出指令形状会被计入（文本级检查的已知代价，已知一例用登记处理）。
+ */
+function scanSuppressions(): SuppressionScan {
+  const counts: Record<string, number> = {
+    'oxlint-disable-next-line': 0,
+    'eslint-disable-next-line': 0,
+    '@ts-expect-error': 0,
+    '@ts-ignore': 0,
+    'jscpd:ignore-start': 0,
+  }
+  const problems: string[] = []
+  const files = SUPPRESSION_SCAN_ROOTS.flatMap(root => sourceFiles(root))
+  const DISABLE = /(?:\/\/|\/\*)\s*((?:oxlint|eslint)-disable[a-z-]*)\b([^\n]*)/g
+  // 多行块注释：`/*` 与指令可能分行写；oxlint 的指令解析会把前导换行/空白吃掉，仍按文件级生效。
+  const BLOCK = /\/\*[\s\S]*?\*\//g
+  for (const rel of files) {
+    const lines = readFileSync(join(ROOT, rel), 'utf8').split('\n')
+    let jscpdStarts = 0
+    let jscpdEnds = 0
+    lines.forEach((line, index) => {
+      const where = `${rel}:${String(index + 1)}`
+      for (const match of line.matchAll(DISABLE)) {
+        const form = match[1] ?? ''
+        const rest = (match[2] ?? '').trim()
+        if (form === 'oxlint-disable-next-line' || form === 'eslint-disable-next-line') {
+          counts[form] = (counts[form] ?? 0) + 1
+          const shaped = /^(@?[A-Za-z0-9][\w@/.-]*)\s+--\s+(.+)$/.exec(rest)
+          if (shaped === null) {
+            problems.push(`${where}：${form} 必须写成「规则名 + -- 理由」（当前：${JSON.stringify(rest)}）`)
+          } else if ((shaped[2] ?? '').trim().length < 10) {
+            problems.push(`${where}：${form} 的理由少于 10 个字符（当前：${JSON.stringify(shaped[2])}）`)
+          }
+        } else {
+          problems.push(`${where}：禁 ${form}（只允许带规则名的 \`disable-next-line\`；文件级/行内块禁用会吞掉未来整片代码）`)
+        }
+      }
+      if (/\/\/\s*@ts-expect-error\b/.test(line)) {
+        counts['@ts-expect-error'] = (counts['@ts-expect-error'] ?? 0) + 1
+        const description = (/\/\/\s*@ts-expect-error\b(.*)$/.exec(line)?.[1] ?? '').trim()
+        if (description.length < 10) problems.push(`${where}：@ts-expect-error 缺 ≥10 字符的说明`)
+      }
+      if (/\/\/\s*@ts-ignore\b/.test(line)) {
+        counts['@ts-ignore'] = (counts['@ts-ignore'] ?? 0) + 1
+        problems.push(`${where}：禁 @ts-ignore（用 @ts-expect-error + 说明）`)
+      }
+      if (/\/\/\s*@ts-nocheck\b/.test(line)) problems.push(`${where}：禁 @ts-nocheck（整文件放弃类型检查）`)
+      if (/\/\*\s*jscpd:ignore-start\b/.test(line)) {
+        counts['jscpd:ignore-start'] = (counts['jscpd:ignore-start'] ?? 0) + 1
+        jscpdStarts += 1
+        const reason = line.slice(line.indexOf('jscpd:ignore-start') + 'jscpd:ignore-start'.length)
+        if (!/^\s+--\s+\S/.test(reason)) problems.push(`${where}：jscpd:ignore-start 缺 -- 理由`)
+      }
+      if (/\/\*\s*jscpd:ignore-end\b/.test(line)) jscpdEnds += 1
+    })
+    if (jscpdStarts !== jscpdEnds) problems.push(`${rel}：jscpd 豁免区间不成对（start ${String(jscpdStarts)} / end ${String(jscpdEnds)}）`)
+    const text = readFileSync(join(ROOT, rel), 'utf8')
+    for (const block of text.matchAll(BLOCK)) {
+      const directive = /((?:oxlint|eslint)-disable[a-z-]*)/.exec(block[0])
+      if (directive === null) continue
+      const line = text.slice(0, block.index).split('\n').length
+      problems.push(`${rel}:${String(line)}：禁块注释形式的 ${directive[1] ?? ''}（多行块同样会吞掉整片代码）`)
+    }
+  }
+  if (files.length === 0) problems.push('抑制扫描语料为空——路径改名后本 spec 会静默全绿')
+  return { counts, problems: [...new Set(problems)] }
+}
+
+describe('债务天花板（只降不升）', () => {
+  it('static-audit 各 metric 的聚合量不超天花板，且 metric 清单不漂移', () => {
+    const baseline = readJson('checks/lib/static-audit-baselines.json')
+    const expectedMetrics = [...Object.keys(STATIC_AUDIT_CEILINGS), ...Object.keys(STATIC_AUDIT_LIST_CEILINGS)].sort()
+    const metrics = Object.keys(baseline).filter(key => typeof baseline[key] === 'object' && baseline[key] !== null).sort()
+    expect(metrics, 'static-audit 的 metric 清单变了：新增债务族必须显式更新本 spec 的天花板').toEqual(expectedMetrics)
+    for (const [metric, ceiling] of Object.entries(STATIC_AUDIT_CEILINGS)) {
+      // 形状守卫：本 spec 只认「file → count」两层的 number 叶子；嵌套或非数值会让聚合量归零而静默变绿。
+      const malformed = Object.entries((baseline[metric] ?? {}) as Json)
+        .filter(([, value]) => typeof value !== 'number' || !Number.isFinite(value))
+        .map(([file]) => file)
+      expect(malformed, `${metric} 的基线结构变了（出现非 number 叶子）——先更新本 spec 的聚合口径，别让天花板静默失效`).toEqual([])
+      const actual = sumCounts((baseline[metric] ?? {}) as Json)
+      expect(actual, `${metric} 债务从天花板 ${String(ceiling)} 升到 ${String(actual)}——上调必须改本 spec 并写理由`).toBeLessThanOrEqual(ceiling)
+    }
+    for (const [metric, ceiling] of Object.entries(STATIC_AUDIT_LIST_CEILINGS)) {
+      const list = baseline[metric]
+      expect(Array.isArray(list), `${metric} 应为清单（数组）；形状变了先同步本 spec`).toBe(true)
+      const malformed = (list as unknown[]).filter(item => typeof item !== 'string')
+      expect(malformed, `${metric} 清单里出现非字符串条目——先更新本 spec 的聚合口径`).toEqual([])
+      expect((list as unknown[]).length, `${metric} 清单从天花板 ${String(ceiling)} 增到 ${String((list as unknown[]).length)}`).toBeLessThanOrEqual(ceiling)
+    }
+  })
+
+  it('unknown-cast 棘轮总数不超天花板', () => {
+    const baseline = readJson('checks/lib/no-unknown-casts-baseline.json')
+    const malformed = Object.entries(baseline)
+      .filter(([, entry]) => (entry ?? null) === null || typeof entry !== 'object'
+        || Object.values(entry as Json).some(value => typeof value !== 'number' || !Number.isFinite(value)))
+      .map(([file]) => file)
+    expect(malformed, 'unknown-cast 基线结构变了（应为 file → 指纹 → count）——本 spec 的聚合口径要同步').toEqual([])
+    const total = Object.values(baseline).reduce<number>((sum, entry) => sum + sumCounts((entry ?? {}) as Json), 0)
+    expect(total, `unknown-cast 从天花板 ${String(UNKNOWN_CAST_CEILING)} 升到 ${String(total)}`).toBeLessThanOrEqual(UNKNOWN_CAST_CEILING)
+  })
+
+  it('覆盖率豁免 / skip 白名单 / .mjs 闭集 / 死链天花板都不超上限', () => {
+    const coverage = readJson('checks/lib/coverage-baseline.json')
+    expect(((coverage.exemptions ?? []) as unknown[]).length).toBeLessThanOrEqual(COVERAGE_EXEMPTION_CEILING)
+    const floors = Object.values((coverage.files ?? {}) as Json)
+    const statements = floors.reduce<number>((sum, entry) => sum + Number((entry as Json).statements ?? 0), 0)
+    const branches = floors.reduce<number>((sum, entry) => sum + Number((entry as Json).branches ?? 0), 0)
+    expect(statements, `覆盖率地板总和从下限 ${COVERAGE_FLOOR_MINIMUMS.statements} 降到 ${statements}——单个文件地板被下调（或源文件被删且未登记理由）`).toBeGreaterThanOrEqual(COVERAGE_FLOOR_MINIMUMS.statements)
+    expect(branches, `覆盖率分支地板总和从下限 ${COVERAGE_FLOOR_MINIMUMS.branches} 降到 ${branches}`).toBeGreaterThanOrEqual(COVERAGE_FLOOR_MINIMUMS.branches)
+    expect(expectedSkips().length).toBeLessThanOrEqual(EXPECTED_SKIPS_CEILING)
+    const allowlist = readJson('checks/gates/lib/js-mjs-allowlist.json')
+    expect(((allowlist.permanent ?? []) as unknown[]).length).toBeLessThanOrEqual(JS_MJS_PERMANENT_CEILING)
+    expect(((allowlist.transitional ?? []) as unknown[]).length, '.mjs 过渡例外必须保持清零').toBe(0)
+    const linkDebt = readJson('checks/gates/lib/link-debt.json')
+    expect(Number(linkDebt.moved ?? 0)).toBeLessThanOrEqual(0)
+    expect(Number(linkDebt.live ?? 0), '活层死链必须为 0').toBeLessThanOrEqual(0)
+  })
+
+  it('lint 规则集指纹与 override 规则数（改规则必须显式更新指纹）', () => {
+    const main = lintConfig('.oxlintrc.json')
+    expect(main.sha256, '.oxlintrc.json 规则集变了（增删/降级/override 面变动）——确认不是削弱后更新指纹').toBe(LINT_CONFIG_PINS.mainSha256)
+    expect(main.ruleCounts).toEqual([...LINT_CONFIG_PINS.overrideRuleCounts])
+    const staged = lintConfig('.oxlintrc.staged.json')
+    expect(staged.sha256, '.oxlintrc.staged.json 变了——pre-commit 快检面同样不许被静默松绑').toBe(LINT_CONFIG_PINS.stagedSha256)
+  })
+
+  it('抑制指令：四族计数不超上限，且全部带规则名与理由', () => {
+    const scan = scanSuppressions()
+    expect(scan.problems, scan.problems.join('\n')).toEqual([])
+    for (const [family, ceiling] of Object.entries(SUPPRESSION_CEILINGS)) {
+      const actual = scan.counts[family] ?? 0
+      expect(actual, `${family} 从天花板 ${String(ceiling)} 增到 ${String(actual)}——新增抑制必须改本 spec 并写理由`).toBeLessThanOrEqual(ceiling)
+    }
+  })
+})

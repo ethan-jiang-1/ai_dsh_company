@@ -16,6 +16,8 @@ import type { GateContext } from './lib/worktree-files.ts'
 // 判据（前向生效：`opened` ≥ 2026-11-14 的已修卡；存量不追补）：
 //   ① 有非空 `## 修复证据` 节，含 `- 改动面：` / `- 红：` / `- 绿：` / `- 提交：commit <sha>`。
 //   ② 浅克隆（`git rev-parse --is-shallow-repository` = true）且 sha 不可达时，跳过该卡的提交解析并在 PASS 行点名跳过数。
+// 负例留证 2026-12-09（A3）：在 `_backlog/_archive/fixed_bugs/` 放一张 `status: 已修`、无 `## 修复证据` 的卡 →
+//   `FAIL fix-evidence: … 缺「## 修复证据」（已修卡必须给改动面/红/绿/提交…）`；删除 → 绿。
 const EFFECTIVE = '2026-11-14'
 const CARD = /^BUG-\d{3}-.*\.md$/
 const EVIDENCE_HEADING = '修复证据'

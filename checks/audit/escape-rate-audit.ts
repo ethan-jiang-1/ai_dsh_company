@@ -5,6 +5,7 @@
 // 分母 = `git log` 同周期 commit 数，绝不无分母裸报个数）；keyless、只读。
 // 何时跑：发版前复盘、季度/月度演化治理评审，或核对 `tests/failure-classes.md` 防线投入优先级时。
 import { execFileSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.ts'
 import {
@@ -13,6 +14,8 @@ import {
   loadBugRecords,
   loadTypeEscapeInventory,
 } from '../../tools/lib/repo/escape-ledger.ts'
+import { bugGuards } from '../../tools/lib/repo/bug-coverage.ts'
+import { parseFrontmatter } from '../../tools/lib/core/repo-markdown.ts'
 
 const args = process.argv.slice(2)
 if (args.includes('--help') || args.includes('-h')) {
@@ -101,9 +104,15 @@ const commitLines = execFileSync(
 ).trim().split('\n').filter(Boolean)
 
 const totalCommits = commitLines.length
+const fixedDir = join(ROOT, '_backlog', '_archive', 'fixed_bugs')
 const bugs = loadBugRecords({
-  fixedDir: join(ROOT, '_backlog', '_archive', 'fixed_bugs'),
+  fixedDir,
   openDir: join(ROOT, '_backlog', 'bugs'),
+}).filter((bug) => {
+  // `fixed_bugs/` 也住「撤回/非缺陷」的 `status: 已结` 卡；它们不是已修，分母与"已修"标签都不能含它们。
+  if (bug.pool !== 'fixed') return true
+  const fm = parseFrontmatter(readFileSync(join(fixedDir, bug.file), 'utf8'))
+  return fm.data?.status === '已修'
 })
 const typeEscapeInventory = loadTypeEscapeInventory(baselinesPath)
 
@@ -115,5 +124,28 @@ const ledger = computeEscapeRateLedger({
   typeEscapeInventory,
 })
 
-if (jsonFlag) console.log(JSON.stringify(ledger, null, 2))
-else process.stdout.write(formatEscapeRateLedger(ledger))
+// 具名守卫率（2026-12-09 A4，FAQ 32 借鉴）：窗口内新修的缺陷里，有多少张有可机械解析的具名守卫。
+// 口径 = `it/test/describe` 标题里的 `BUG-nnn`（保守下界；无具名守卫是候选缺口，不等于零测试）。
+// 这一行只做账、不判红：它给「防线投入是否跟上事故」一个带分母的读数，替代"零拦截资产"这种
+// 无法归因的指标（资产—事故不是一一对应，强算会造出假结论）。
+const guards = bugGuards(ROOT)
+const guardSites = (bugId: string): string[] => guards.get(bugId.replace(/^BUG-/, '')) ?? []
+// 只算真已修卡（上面的 filter 已排除撤回卡）；窗口口径 = 开卡日期（`opened`）。
+const windowFixed = bugs.filter(bug => bug.pool === 'fixed' && typeof bug.date === 'string' && bug.date >= sinceDate)
+const windowGuarded = windowFixed.filter(bug => guardSites(bug.bugId).length > 0)
+const guardAssets = new Set(windowFixed.flatMap(bug => guardSites(bug.bugId).map(site => site.replace(/:\d+$/, ''))))
+const guardCoverage = {
+  windowFixed: windowFixed.length,
+  windowGuarded: windowGuarded.length,
+  rate: windowFixed.length === 0 ? null : Number((windowGuarded.length / windowFixed.length).toFixed(4)),
+  guardAssets: guardAssets.size,
+}
+if (jsonFlag) console.log(JSON.stringify({ ...ledger, guardCoverage }, null, 2))
+else {
+  process.stdout.write(formatEscapeRateLedger(ledger))
+  console.log(
+    `guard-coverage: 窗口 ${String(windowDays)} 天内按开卡日期计的真已修 ${String(windowFixed.length)} 张，具名守卫 ${String(windowGuarded.length)} 张`
+    + `（${windowFixed.length === 0 ? '—' : (guardCoverage.rate ?? 0).toFixed(2)}）；承接窗口事故的守卫资产 ${String(guardAssets.size)} 个`
+    + '——口径 = it/test/describe 标题里的 BUG-nnn（保守下界）',
+  )
+}

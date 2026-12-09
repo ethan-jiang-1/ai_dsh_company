@@ -19,25 +19,62 @@ import type { GateContext } from './lib/worktree-files.ts'
 //   新规则优先并入既有 owner 门禁，确需新增先退役旧门。
 // 负例留证 2026-11-30：向临时根目录 checks/gates/ 注入超限门禁并接线 →
 //   `FAIL gate-wiring: checks/gates/ 门禁总数 … 超过封顶 …（policy §P2：新规则请并入既有 owner 门禁或先退役冗余门）`；还原 → 绿。
+// ── 门禁留证门（2026-12-09，FAQ 32 借鉴 A3）───────────────────────────────────────
+// 为什么：testing.md §3.7 与 gate-change-definition 都要求「守卫须制造回归看红、还原看绿留证」，
+//   但这条纪律只写在散文与门禁注释里——4 门完全没有留证行（2026-12-09 实测：doc-taxonomy /
+//   fix-evidence / snapshot-index / tracked-token），且没有任何机械面会问「这门禁红过吗」。
+//   本门禁补这一格：每个门禁模块里必须有「负例留证」配方行（带日期或「：/（」说明）。
+// 边界：留证行是**声明**（可以被写成假话），只算最低档证据；更强的是 tests/checks 的负例与
+//   gate-mutation 的分支级变异。本门只把"连配方都没写"拦下。
+// 负例留证 2026-12-09：删掉 `checks/gates/tracked-token.ts` 的留证行 →
+//   `FAIL gate-wiring: 这些门禁没有「负例留证 YYYY-MM-DD」…`；还原 → 绿。
 export const MAX_GATES = 72
 
 export function run({ root, ok, fail }: GateContext): void {
   const gatesDir = join(root, 'checks/gates')
   const runner = readFileSync(join(root, 'checks/run-gates.ts'), 'utf8')
   const wired = new Set([...runner.matchAll(/(?:from\s+|import\()\s*'\.\/gates\/([\w.-]+)\.(?:mjs|ts)'/g)].map(m => m[1] ?? ''))
-  const files = readdirSync(gatesDir, { withFileTypes: true })
+  const gateFiles = readdirSync(gatesDir, { withFileTypes: true })
     .filter(e => e.isFile() && /\.(?:mjs|ts)$/.test(e.name) && !e.name.endsWith('.d.ts'))
-    .map(e => e.name.replace(/\.(?:mjs|ts)$/, ''))
-  const orphans = files.filter(name => !wired.has(name))
+    .map(e => e.name)
+  const orphans = gateFiles.filter(name => !wired.has(name.replace(/\.(?:mjs|ts)$/, '')))
   const problems: string[] = []
   if (orphans.length > 0) {
-    problems.push(`这些门禁文件未在 run-gates.ts 接线（静默哑弹：门永远不跑；接线或删除二选一）：${orphans.map(n => `checks/gates/${n}.ts`).join('；')}`)
+    problems.push(`这些门禁文件未在 run-gates.ts 接线（静默哑弹：门永远不跑；接线或删除二选一）：${orphans.map(name => `checks/gates/${name}`).join('；')}`)
   }
-  if (files.length > MAX_GATES) {
-    problems.push(`checks/gates/ 门禁总数 ${String(files.length)} 超过封顶 ${String(MAX_GATES)}（policy §P2：新规则请并入既有 owner 门禁或先退役冗余门）`)
+  if (gateFiles.length > MAX_GATES) {
+    problems.push(`checks/gates/ 门禁总数 ${String(gateFiles.length)} 超过封顶 ${String(MAX_GATES)}（policy §P2：新规则请并入既有 owner 门禁或先退役冗余门）`)
+  }
+  // 每门一行红配方：认「负例留证：<配方>」「负例留证（<配方>）」「负例留证 YYYY-MM-DD：<配方>」三种既有写法；
+  // 逐行判（`\s` 不跨行），拒绝空配方（只有标记没有内容）与只提到四个字的引用行。
+  // 配方可以跨行（既有门禁多写成「负例留证 日期：」+ 续行），但必须给出可复现描述：
+  // 去掉日期与冒号后 ≥10 字，且含「→ / 红 / FAIL」之一。只有日期或只有「x」不算配方。
+  const hasRecord = (text: string): boolean => {
+    const lines = text.split('\n')
+    return lines.some((line, index) => {
+      const at = line.indexOf('负例留证')
+      if (at < 0) return false
+      let body = line.slice(at + '负例留证'.length)
+      for (let next = index + 1; next < lines.length && next <= index + 4; next += 1) {
+        const continuation = lines[next] ?? ''
+        if (!/^\s*\/\//.test(continuation)) break
+        body += `\n${continuation.replace(/^\s*\/\/\s?/, '')}`
+      }
+      body = body.replace(/^\s*\d{4}-\d{2}-\d{2}/, '').replace(/^[:：]\s*/, '').trim()
+      return body.length >= 10 && /(?:→|红|FAIL)/.test(body)
+    })
+  }
+  const missingRecords = gateFiles
+    .filter(name => !hasRecord(readFileSync(join(gatesDir, name), 'utf8')))
+    .map(name => `checks/gates/${name}`)
+  if (missingRecords.length > 0) {
+    problems.push(
+      '这些门禁没有「负例留证」配方行（testing.md §3.7：没见过红的门禁不算证据；'
+      + `写一行「负例留证 YYYY-MM-DD：<怎么破的> → 红」或删除该门）：${missingRecords.join('；')}`,
+    )
   }
   if (problems.length === 0) {
-    ok(`gate-wiring ×${String(files.length)}/${String(MAX_GATES)}（gates/ 目录与 run-gates.ts 接线一致，零静默哑弹，未超封顶）`)
+    ok(`gate-wiring ×${String(gateFiles.length)}/${String(MAX_GATES)}（接线一致，零静默哑弹，未超封顶，留证 ${String(gateFiles.length)}/${String(gateFiles.length)}）`)
   } else {
     fail('gate-wiring', problems.join('；'))
   }

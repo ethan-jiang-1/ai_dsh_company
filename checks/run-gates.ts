@@ -412,7 +412,7 @@ async function main(): Promise<void> {
     skips.push({ name, reason })
     console.log(`  SKIP ${name}: ${reason}`)
   }
-  const EXPECTED_SKIPS = new Set(['dist-freshness', 'pack-closure'])
+  const EXPECTED_SKIPS = new Set(['dist-freshness', 'pack-closure', 'ledger-participation'])
   // ── 警告通道（warn，2026-12-09）────────────────────────────────────────────────────
   // 为什么：判据写在各门禁 PASS 行里的 ⚠ 会被 72 行 PASS 淹掉——2026-12-09 L1 接手体检实测：
   //   同一棵树上 `verify: ALL PASS` 与 `release --check` 红同时成立，读者只看见前者，

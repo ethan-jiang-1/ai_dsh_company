@@ -32,7 +32,7 @@ Status: implemented
 
 ## 后果
 
-- **买到的保证**：`pnpm notes:audit` 全量收据与孤儿清零且 `notes-format` 永久封堵 `## 验证` 收据回流；`R4` 未标注空 catch 基线锁为 `0`；冷启动缺依赖报错可执行；`dist-freshness` 不再静默放行滞后源码指纹而不提示；`AGENTS.md` 入口链与 `_backlog/bugs/README.md` 保持精简可读。
+- **买到的保证**：`pnpm notes:audit` 全量收据与孤儿清零且 `notes-format` 永久封堵 `## 验证` 收据回流；`R4` 未标注空 catch 基线锁为 `0`；冷启动缺依赖报错可执行；`dist-freshness` 不再静默放行滞后源码指纹而不提示；`AGENTS.md` 入口链与 `_backlog/bugs/README.md` 保持精简可读；后续的债务天花板与配置指纹机械面见 [债务天花板与入口指纹](2026-12-09-quality-gate-debt-ceiling-and-fingerprint.md)。
 - **付出与未覆盖缺口**：仍保留 `R4` `failOpenUndefined` 基线棘轮（存量布尔判空保护未逐条重构，但上限锁死只降不升）；`packages/company-pack/src/host/prompt/handbook.ts` 首行绝对路径 `contentDir` 为保护既有回放夹具锚点而保留现状（单次安装内跨轮次仍复用 KV 前缀缓存）；真模型 LLM 端到端链路在本收口不自动触发，依赖部署后人工按需验证。
 
 ## 验证
