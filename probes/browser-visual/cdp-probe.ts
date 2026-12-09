@@ -1461,6 +1461,7 @@ try {
           }[] = []
           let cultivationPanelSeen = false
           let cultivationComposerVisible = false
+          let benchWallExecCount: number | null = null
           for (let idx = 0; idx < (typeof hqTabCount === 'number' ? hqTabCount : 0); idx += 1) {
             const pre = await evalAs<HqTabPreClick | undefined>(`(() => {
               const btn = document.querySelectorAll('[data-company-hq] [role="tab"]')[${String(idx)}];
@@ -1488,12 +1489,39 @@ try {
               return panel !== undefined && panel !== null && !panel.hidden && (panel.textContent ?? '').trim().length > 0;
             })()`, 2000, 50)
             if (committed) {
-              // 2026-12-09（培养卡 S2）：药丸组退场——培养面改由工坊分栏（左板 + 右栏对话）识别。
-              const isCult = await evaluate('document.querySelector(\'[class*="wk-hq-cultivation-split"]\') !== null') === true
-              if (isCult) {
-                cultivationPanelSeen = true
-                // 2026-12-09（D1）：班子卡墙在培养面之上，培养 composer 不再保证首屏可见；
+              // 2026-12-10（培养卡走查修正）：未选角色 = 只有卡墙（工坊不挂）。
+              // bench 页判据：有活动会话 ⇒ 点「培养」下钻进专页，再验工坊分栏与 composer。
+              // 卡墙挂载可能晚于 tab commit 一帧；keepAlive 会残留上一轮的专页态（深浅两轮共用面板）。
+              // 状态机：残留专页 → 先返回卡墙；卡墙 → 读卡数并点「培养」下钻（composer 判据在专页上做）。
+              for (let poll = 0; poll < 20 && benchWallExecCount === null; poll += 1) {
+                const cultState = await evalAs<'back' | 'drilled' | 'wall' | 'absent'>(`(() => {
+                  const detail = document.querySelector('[data-hq-cultivation-detail]');
+                  if (detail !== null) {
+                    const back = document.querySelector('[data-hq-cultivation-back]');
+                    if (back instanceof HTMLElement) back.click();
+                    return 'back';
+                  }
+                  const cards = document.querySelectorAll('[data-company-hq] [data-hq-exec-card]').length;
+                  const btn = document.querySelector('[data-hq-cultivate="cmo"]');
+                  if (cards > 0 && btn instanceof HTMLElement) { btn.click(); return 'drilled:' + String(cards); }
+                  if (cards > 0) return 'wall:' + String(cards);
+                  return 'absent';
+                })()`)
+                if (cultState.startsWith('drilled')) {
+                  benchWallExecCount = Number(cultState.slice('drilled:'.length)) || 0
+                  cultivationPanelSeen = true
+                  break
+                }
+                if (cultState.startsWith('wall:')) {
+                  benchWallExecCount = Number(cultState.slice('wall:'.length)) || 0
+                  break
+                }
+                await sleep(80)
+              }
+              if (cultivationPanelSeen) {
+                // 2026-12-09（D1）：专页里工坊分栏在页顶，composer 判据 = 可滚动抵达。
                 // 判据改为「可滚动抵达」——先滚到 composer，再断言落在视口内且页面无横向溢出。
+                await waitForCondition('document.querySelector(\'[class*="wk-hq-cultivation-split"]\') !== null', 2500, 60)
                 await evaluate(`(() => {
                   const chat = document.querySelector('[class*="wk-hq-cultivation-chat"]');
                   const target = chat ? chat.querySelector('[data-composer-input], [class*="wk-cultivation-compose"], [class*="wk-hq-cultivation-empty"]') : null;
@@ -1557,7 +1585,7 @@ try {
               hasCharterCard: Boolean(after?.hasCharterCard),
               hasPolicyCard: Boolean(after?.hasPolicyCard),
               hasRulesLibrary: Boolean(after?.hasRulesLibrary),
-              execCount: typeof after?.execCount === 'number' ? after.execCount : -1,
+              execCount: benchWallExecCount ?? (typeof after?.execCount === 'number' ? after.execCount : -1),
             })
           }
           const charterTab = hqTabs[2]

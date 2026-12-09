@@ -25,11 +25,12 @@ const makeT = (dict: Record<string, string>) =>
   ((key: CompanyKey) => dict[key] ?? key) as unknown as ComponentProps<typeof DeliverableFinalDocActions>['t']
 
 /** 带参数插值的 t（真实 LocaleRuntime 行为；本文件其余 makeT 不插值）。 */
-const makeTWithParams = (dict: Record<string, string>) =>
+type CompanyTranslator = ComponentProps<typeof DeliverableFinalDocActions>['t']
+const makeTWithParams = (dict: Record<string, string>): CompanyTranslator =>
   ((key: CompanyKey, params?: Record<string, string | number>) => {
     const template = dict[key] ?? key
     return params === undefined ? template : template.replace(/\{(\w+)\}/g, (_m, n: string) => String(params[n]))
-  }) as unknown as ComponentProps<typeof DeliverableFinalDocActions>['t']
+  }) as CompanyTranslator
 
 const mounted: Array<{ root: Root; container: HTMLDivElement }> = []
 

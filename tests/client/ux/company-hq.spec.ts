@@ -200,6 +200,8 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
         root.render(createElement(CompanyHqPage, hqPageProps({
           t: makeT(zh),
           useHqSection: (sel: (v: HqSection) => unknown) => sel(hqStore.store.getSnapshot()),
+          useCultivationRole: (sel: (v: string | null) => unknown) => sel(hqStore.cultivationRole.getSnapshot()),
+          selectCultivationRole: (next: Parameters<typeof hqStore.selectCultivationRole>[0]) => { hqStore.selectCultivationRole(next) },
           useAttentionItems: (sel: (v: readonly unknown[]) => unknown) => sel(pending),
           selectSection: (next: HqSection) => { hqStore.select(next) },
           returnToChat,
@@ -271,13 +273,11 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
 
     // Switch to Cultivation Workshop & start embedded session
     hqStore.select('cultivation')
+    hqStore.selectCultivationRole('ceo')
     await renderPage()
-    const startBtn = Array.from(host.querySelectorAll('button')).find(b => b.textContent?.trim() === zh['hq.cultivationStart'])!
-    await act(async () => {
-      startBtn.click()
-      await Promise.resolve()
-      await Promise.resolve()
-    })
+    // 培养卡 S2（走查修正）：显式选角色 ⇒ 工坊自动起（启动按钮只在错误重试态出现）
+    hqStore.selectCultivationRole('ceo')
+    await act(async () => { for (let i = 0; i < 6; i++) await Promise.resolve() })
     expect(create).toHaveBeenCalledOnce()
     expect(retain).toHaveBeenCalledWith('cult-s-1', { source: 'companyCultivation' })
     expect(renderSlot).toHaveBeenCalledWith(COMPANY_HQ_CULTIVATION_SLOT, {})
@@ -290,6 +290,9 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
   })
 
   it('BUG-348：unmount before stored retain rejects preserves storage key and avoids orphan create', async () => {
+    const hqStore348 = createHqSectionStore()
+    hqStore348.select('cultivation')
+    hqStore348.selectCultivationRole('ceo')
     localStorage.setItem('dsh-company-hq-cultivation:lead-1:ceo', 'stale-cult')
     let rejectReady!: (err: Error) => void
     const release = vi.fn()
@@ -299,8 +302,6 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
       release,
     }))
     const create = vi.fn(async () => 'orphan-never' as SessionId)
-    const hqStore = createHqSectionStore()
-    hqStore.select('cultivation')
     const startupStore = createStartupStore()
     const sessionState = {
       byId: { 'lead-1': { id: 'lead-1' as SessionId, origin: 'human', cwd: '/tmp/ws', updatedAt: 100 } },
@@ -313,9 +314,11 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     await act(async () => {
       root.render(createElement(CompanyHqPage, hqPageProps({
         t: makeT(zh),
-        useHqSection: (sel: (v: HqSection) => unknown) => sel(hqStore.store.getSnapshot()),
+        useHqSection: (sel: (v: HqSection) => unknown) => sel(hqStore348.store.getSnapshot()),
+        useCultivationRole: (sel: (v: string | null) => unknown) => sel(hqStore348.cultivationRole.getSnapshot()),
+        selectCultivationRole: (next: Parameters<typeof hqStore348.selectCultivationRole>[0]) => { hqStore348.selectCultivationRole(next) },
         useAttentionItems: (sel: (v: readonly unknown[]) => unknown) => sel([]),
-        selectSection: (next: HqSection) => { hqStore.select(next) },
+        selectSection: (next: HqSection) => { hqStore348.select(next) },
         returnToChat: vi.fn(),
         openSession: vi.fn(),
         useSessions: (sel: (v: typeof sessionState) => unknown) => sel(sessionState),
@@ -627,6 +630,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
   it('BUG-384：creating a cultivation session updates store updatedAt without bouncing primarySession or looping create', async () => {
     const hqStore = createHqSectionStore()
     hqStore.select('cultivation')
+    hqStore.selectCultivationRole('ceo')
     const startupStore = createStartupStore()
     let storeState: {
       byId: Record<string, { id: SessionId; origin: string; cwd: string; updatedAt: number; displayTitle?: string }>
@@ -693,6 +697,8 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     const renderCurrent = () => createElement(CompanyHqPage, hqPageProps({
       t: makeT(zh),
       useHqSection: (sel: (v: HqSection) => unknown) => sel(hqStore.store.getSnapshot()),
+      useCultivationRole: (sel: (v: string | null) => unknown) => sel(hqStore.cultivationRole.getSnapshot()),
+      selectCultivationRole: (next: Parameters<typeof hqStore.selectCultivationRole>[0]) => { hqStore.selectCultivationRole(next) },
       useAttentionItems: (sel: (v: readonly unknown[]) => unknown) => sel([]),
       selectSection: selectSectionStub,
       returnToChat: returnStub,
@@ -723,11 +729,8 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
       root.render(renderCurrent())
     })
 
-    const startBtn = Array.from(host.querySelectorAll('button')).find(b => b.textContent?.trim() === zh['hq.cultivationStart'])!
-    await act(async () => {
-      startBtn.click()
-      for (let i = 0; i < 10; i++) await Promise.resolve()
-    })
+    // 培养卡 S2（走查修正）：显式选角色 ⇒ 工坊自动起
+    await act(async () => { for (let i = 0; i < 10; i++) await Promise.resolve() })
 
     expect(create).toHaveBeenCalledTimes(1)
     expect(retain).toHaveBeenCalledWith('cult-new-1', { source: 'companyCultivation' })
@@ -742,6 +745,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
   it('BUG-385：opening HQ cultivation workshop directly in en locale renders English CultivationBoard without Chinese copy', async () => {
     const hqStore = createHqSectionStore()
     hqStore.select('cultivation')
+    hqStore.selectCultivationRole('ceo')
     const startupStore = createStartupStore()
     const sessionState = {
       byId: { 'lead-1': { id: 'lead-1' as SessionId, origin: 'human', cwd: '/tmp/ws', updatedAt: 100 } },
@@ -763,6 +767,8 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
         root.render(createElement(CompanyHqPage, hqPageProps({
           t: makeT(dict),
           useHqSection: (sel: (v: HqSection) => unknown) => sel(hqStore.store.getSnapshot()),
+          useCultivationRole: (sel: (v: string | null) => unknown) => sel(hqStore.cultivationRole.getSnapshot()),
+          selectCultivationRole: (next: Parameters<typeof hqStore.selectCultivationRole>[0]) => { hqStore.selectCultivationRole(next) },
           useAttentionItems: (sel: (v: readonly unknown[]) => unknown) => sel([]),
           selectSection: (next: HqSection) => { hqStore.select(next) },
           returnToChat: vi.fn(),
@@ -900,6 +906,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
   it('BUG-393：失败重试用 retryNonce 真正重试；切 mainSessionId 后 started 复位且不静默建会话；总览待办合并历史重建', async () => {
     const hqStore = createHqSectionStore()
     hqStore.select('cultivation')
+    hqStore.selectCultivationRole('ceo')
     const startupStore = createStartupStore()
     const createFn = vi.fn()
       .mockRejectedValueOnce(new Error('boom-create-failed'))
@@ -935,6 +942,8 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     const renderNode = () => createElement(CompanyHqPage, hqPageProps({
       t: makeT(zh),
       useHqSection: (sel: (v: HqSection) => unknown) => sel(hqStore.store.getSnapshot()),
+      useCultivationRole: (sel: (v: string | null) => unknown) => sel(hqStore.cultivationRole.getSnapshot()),
+      selectCultivationRole: (next: Parameters<typeof hqStore.selectCultivationRole>[0]) => { hqStore.selectCultivationRole(next) },
       useAttentionItems: (sel: (v: readonly unknown[]) => unknown) => sel([]),
       selectSection: (next: HqSection) => { hqStore.select(next) },
       returnToChat: vi.fn(),
@@ -959,8 +968,8 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     }))
 
     await act(async () => { root.render(renderNode()) })
-    const startBtn = [...host.querySelectorAll('button')].find(b => b.textContent?.trim() === zh['hq.cultivationStart'])!
-    await act(async () => { startBtn.click(); await Promise.resolve(); await Promise.resolve() })
+    // 培养卡 S2（走查修正）：显式选角色 ⇒ 自动起并撞注入的 create 失败 → 错误态
+    await act(async () => { for (let i = 0; i < 10; i++) await Promise.resolve() })
     expect(createFn).toHaveBeenCalledTimes(1)
     expect(host.textContent).toContain('boom-create-failed')
 
@@ -980,7 +989,10 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     }
     await act(async () => { root.render(renderNode()); await Promise.resolve(); await Promise.resolve() })
     expect(createFn).toHaveBeenCalledTimes(2)
-    expect([...host.querySelectorAll('button')].some(b => b.textContent?.trim() === zh['hq.cultivationStart'])).toBe(true)
+    // 培养卡 S2（走查修正）：切主会话复位受控角色 ⇒ 回卡墙（工坊不挂），无启动按钮、不静默重生
+    expect(host.querySelector('[data-hq-executives]')).not.toBeNull()
+    expect(host.querySelector('[data-hq-cultivation-anchor]')).toBeNull()
+    expect([...host.querySelectorAll('button')].some(b => b.textContent?.trim() === zh['hq.cultivationStart'])).toBe(false)
 
     // 总览页待办合并 pageHistory 历史重建项
     hqStore.select('overview')
@@ -1041,6 +1053,8 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
         root.render(createElement(CompanyHqPage, hqPageProps({
           t: makeT(zh),
           useHqSection: (sel: (v: HqSection) => unknown) => sel(hqStore.store.getSnapshot()),
+          useCultivationRole: (sel: (v: string | null) => unknown) => sel(hqStore.cultivationRole.getSnapshot()),
+          selectCultivationRole: (next: Parameters<typeof hqStore.selectCultivationRole>[0]) => { hqStore.selectCultivationRole(next) },
           useAttentionItems: (sel: (v: readonly unknown[]) => unknown) => sel([]),
           selectSection: (next: HqSection) => { hqStore.select(next) },
           returnToChat: vi.fn(),
@@ -1498,11 +1512,12 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     // 旧「开启 CFO 会话以治理」跳转按钮已不存在（工坊自动起，不再要求用户离开 HQ）
     expect(host.textContent).not.toContain('开启 CFO 会话')
 
-    // 培养卡 S2：跨角色切换走「卡墙 → 培养」下钻（见 S2 用例），不再有页内药丸；
-    // 复位（openHq('cultivation') / 返回）= 回 viewerRole（CEO）座位：主会话即座位，动作面立即回落可用。
+    // 培养卡 S2（走查修正）：跨角色切换走「卡墙 → 培养」下钻；复位 = 回卡墙（工坊不挂，compose 在专页）
     hqStore.selectCultivationRole(null)
     await renderHq()
-    expect([...host.querySelectorAll('button')].map(b => b.textContent?.trim())).toContain(CULTIVATION_COPY.composeOpen)
+    expect(host.querySelector('[data-hq-executives]')).not.toBeNull()
+    expect(host.querySelector('[data-hq-cultivation-anchor]')).toBeNull()
+    expect([...host.querySelectorAll('button')].map(b => b.textContent?.trim())).not.toContain(CULTIVATION_COPY.composeOpen)
 
     // Uncontrolled mode: requestedRole 固定 cfo（深链形态）⇒ 座位按所选角色处理，无只读态
     await act(async () => {
@@ -1983,8 +1998,10 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     }
     await renderPage()
     expect(selectCultivationRole).toHaveBeenCalledWith(null)
-    expect(host.textContent).toContain(zh['hq.cultivationMissingCwd'])
-    expect([...host.querySelectorAll('button')].some(b => b.textContent?.trim() === zh['hq.cultivationStart'])).toBe(false)
+    // 培养卡 S2（走查修正）：复位 = 回卡墙（工坊不挂，MissingCwd 只属专页态）
+    expect(host.querySelector('[data-hq-executives]')).not.toBeNull()
+    expect(host.querySelector('[data-hq-cultivation-anchor]')).toBeNull()
+    expect(host.textContent).not.toContain(zh['hq.cultivationMissingCwd'])
 
     // 培养卡 S1：无 viewer 角色时选中 CFO = 显式表态 ⇒ 不再读「活动会话为 —」，也不再有「开启 CFO 会话以治理」；
     // 缺 cwd 时工坊起不来，动作面等待，显示「正在准备 CFO 的培养会话…」而不是假按钮
@@ -2312,10 +2329,13 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     const host2 = document.createElement('div')
     document.body.append(host2)
     const root2 = createRoot(host2)
+    hqStore.selectCultivationRole('ceo')
     await act(async () => {
       root2.render(createElement(CompanyHqPage, hqPageProps({
         t: makeT(zh),
         useHqSection: (sel: (v: HqSection) => unknown) => sel(hqStore.store.getSnapshot()),
+        useCultivationRole: (sel: (v: string | null) => unknown) => sel(hqStore.cultivationRole.getSnapshot()),
+        selectCultivationRole: (next: Parameters<typeof hqStore.selectCultivationRole>[0]) => { hqStore.selectCultivationRole(next) },
         useAttentionItems: (sel: (v: readonly unknown[]) => unknown) => sel([]),
         selectSection: (next: HqSection) => { hqStore.select(next) },
         returnToChat: vi.fn(),
@@ -2405,6 +2425,8 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     const renderProps = (): ComponentProps<typeof CompanyHqPage> => hqPageProps(({
       t: makeT(zh),
       useHqSection: (sel: (v: HqSection) => unknown) => sel(hqStore.store.getSnapshot()),
+      useCultivationRole: (sel: (v: string | null) => unknown) => sel(hqStore.cultivationRole.getSnapshot()),
+      selectCultivationRole: (next: Parameters<typeof hqStore.selectCultivationRole>[0]) => { hqStore.selectCultivationRole(next) },
       useAttentionItems: (sel: (v: readonly unknown[]) => unknown) => sel([]),
       selectSection: (next: HqSection) => { hqStore.select(next) },
       returnToChat: vi.fn(),
@@ -2440,10 +2462,11 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
       root.render(createElement(CompanyHqPage, renderProps()))
       await Promise.resolve()
     })
-    const startBtn = [...host.querySelectorAll('button')].find(btn => btn.textContent?.includes('启动培养对话'))
+    // 培养卡 S2（走查修正）：显式选角色 ⇒ 自动起
+    hqStore.selectCultivationRole('ceo')
     await act(async () => {
-      startBtn?.click()
-      await Promise.resolve()
+      root.render(createElement(CompanyHqPage, renderProps()))
+      for (let i = 0; i < 6; i++) await Promise.resolve()
     })
     expect(create).toHaveBeenCalledTimes(1)
 
@@ -2608,6 +2631,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     })
     const hqStore = createHqSectionStore()
     hqStore.select('cultivation')
+    hqStore.selectCultivationRole('ceo')
     const startupStore = createStartupStore()
     const host = document.createElement('div')
     document.body.append(host)
@@ -2615,6 +2639,8 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     const renderProps = (): ComponentProps<typeof CompanyHqPage> => (hqPageProps({
       t: makeT(zh),
       useHqSection: (sel: (v: HqSection) => unknown) => sel(hqStore.store.getSnapshot()),
+      useCultivationRole: (sel: (v: string | null) => unknown) => sel(hqStore.cultivationRole.getSnapshot()),
+      selectCultivationRole: (next: Parameters<typeof hqStore.selectCultivationRole>[0]) => { hqStore.selectCultivationRole(next) },
       useAttentionItems: (sel: (v: readonly unknown[]) => unknown) => sel([]),
       selectSection: (next: HqSection) => { hqStore.select(next) },
       returnToChat: vi.fn(),
@@ -3350,6 +3376,8 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
         root.render(createElement(CompanyHqPage, hqPageProps({
           t: makeT(zh),
           useHqSection: (sel: (v: HqSection) => unknown) => sel(hqStore.store.getSnapshot()),
+          useCultivationRole: (sel: (v: string | null) => unknown) => sel(hqStore.cultivationRole.getSnapshot()),
+          selectCultivationRole: (next: Parameters<typeof hqStore.selectCultivationRole>[0]) => { hqStore.selectCultivationRole(next) },
           useAttentionItems: (sel: (v: readonly unknown[]) => unknown) => sel([]),
           selectSection: (next: HqSection) => { hqStore.select(next) },
           returnToChat: vi.fn(),
@@ -3375,6 +3403,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
       })
     }
 
+    hqStore.selectCultivationRole('ceo')
     await renderWithSessions()
     expect(createCalls).toEqual(['healed-cult-1'])
     expect(localStorage.getItem('dsh-company-hq-cultivation:lead-a:ceo')).toBe('healed-cult-1')
@@ -3633,9 +3662,8 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
       expect(cards).toHaveLength(6)
       const bench = host.querySelector('[data-hq-space="bench"]')!
       expect(cards.every(card => bench.contains(card))).toBe(true)
-      const wall = host.querySelector('[data-hq-executives]')!
-      const anchor = host.querySelector('[data-hq-cultivation-anchor]')!
-      expect(wall.compareDocumentPosition(anchor) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      // 培养卡 S2（走查修正）：null 态 = 只有卡墙，工坊锚点不挂载
+      expect(host.querySelector('[data-hq-cultivation-anchor]')).toBeNull()
 
       // 3) 卡墙动作原样可用
       act(() => { (host.querySelector('[data-hq-start-role="vp-eng"]') as HTMLButtonElement).click() })
@@ -3643,9 +3671,8 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
       act(() => { (host.querySelector('[data-hq-role-profile="cfo"]') as HTMLButtonElement).click() })
       expect(openRoleProfile).toHaveBeenCalledWith('cfo', 'lead-a')
 
-      // 4) 培养卡 S2：深链（带受控角色）进本页 ⇒ 直落培养专页（卡墙退场），全程零滚动；
-      // 返回 = 卡墙；残留角色时用户点回页签也不被拽动（滚动逻辑已删，锚点留着仅供探针定位）。
-      ;(anchor as HTMLElement).scrollIntoView = scrollIntoView
+      // 4) 培养卡 S2：深链（带受控角色）进本页 ⇒ 直落培养专页（卡墙退场），全程零滚动（滚动逻辑已删）。
+      ;(bench as HTMLElement).scrollIntoView = scrollIntoView
       hqStore.select('cultivation')
       await render(zh, 'cfo')
       expect(host.querySelector('[data-hq-cultivation-detail]')).not.toBeNull()

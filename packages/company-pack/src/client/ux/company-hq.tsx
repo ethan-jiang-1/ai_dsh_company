@@ -505,7 +505,12 @@ function HqCultivationWorkshop({
   const rawStoredId = key === null ? null : safeStorageGet(key)
   const hasStoredKey = rawStoredId !== null && rawStoredId !== ''
   // 显式选中某角色（卡墙「培养」/ 深链 / 页内点选）= 用户已表态要培养这个人 ⇒ 工坊自动起，不再要他点「启动」。
-  const explicitRole = isControlledRole ? requestedRole !== null : localRole !== null
+  // 显式选角色（卡墙「培养」/ 深链 / 页内点选）= 用户已表态要培养这个人 ⇒ 工坊自动起一次。
+  // 一次性武装：连接发生（含错误态）即解除——切主会话不静默重生（BUG-393 语义保留）；
+  // 错误重试按钮重新武装。再次进入（卡墙 → 培养）随 requestedRole 变化重新武装。
+  const [autoStartArmed, setAutoStartArmed] = useState(requestedRole !== null && requestedRole !== undefined)
+  useEffect(() => { setAutoStartArmed(requestedRole !== null && requestedRole !== undefined) }, [requestedRole])
+  const explicitRole = autoStartArmed
   const shouldConnect = workshopRoleId !== null
     && (started || (hasCwd && hasStoredKey && !archivedSet.has(rawStoredId)) || (hasCwd && explicitRole))
   // 工坊未就绪 ≠ 角色不对：就绪前动作面暂不可用（显示准备中），就绪后一律可写。
@@ -554,6 +559,10 @@ function HqCultivationWorkshop({
     let releaseEmbedded: (() => void) | undefined
     const mountedRefs = mountedRefsRef.current
     const storageKey = workshopStorageKey(mainSessionId, workshopRoleId)
+    // 武装一次性消费：startedSession 与手动启动同写——连接态在重渲染中保持稳定，
+    // 切主会话后 started 复位 + armed 已清 ⇒ 不静默重生（BUG-393 语义保留）。
+    setAutoStartArmed(false)
+    setStartedSession(startScopeKey)
     setWorkshop({ status: 'creating' })
 
     const releaseRef = (targetRef: SessionReference | undefined): void => {
@@ -692,6 +701,7 @@ function HqCultivationWorkshop({
     effectScopeKey,
     onCultivationSessionCreated,
     releaseWorkshopRefOnce,
+    startScopeKey,
   ])
 
   return (
@@ -765,7 +775,7 @@ function HqCultivationWorkshop({
         ) : workshop.status === 'error' ? (
           <div className={cx(s['wk-hq-cultivation-empty'])}>
             <p className={cx(primitivesCss['wk-error'])}>{workshop.message}</p>
-            <Button size="sm" variant="outline" onClick={() => { setRetryNonce(n => n + 1) }}>
+            <Button size="sm" variant="outline" onClick={() => { setAutoStartArmed(true); setRetryNonce(n => n + 1) }}>
               {t('hq.cultivationStart')}
             </Button>
           </div>
@@ -1319,6 +1329,21 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
       ?? (typeof primarySession.projectionValues?.agentPreset === 'string' ? primarySession.projectionValues.agentPreset : null)
     return typeof raw === 'string' && isRoleId(raw) ? raw : null
   })
+  // 培养卡 S2（走查修正 2026-12-10）：未选角色 = 只有卡墙。带培养意图的 fallback 深链
+  // （成品页 / 消息下在无浮层仓时 openHq('cultivation')，不带 roleId）不能落在卡墙上失去表单——
+  // 意图在场 ⇒ 自动落到当前会话角色的专页（compose 在那里消费意图并预填）。
+  const [intentTick, setIntentTick] = useState(0)
+  useEffect(() => {
+    if (composeIntentStore === undefined) return
+    return composeIntentStore.subscribe(() => { setIntentTick(v => v + 1) })
+  }, [composeIntentStore])
+  useEffect(() => {
+    if (requestedCultivationRole !== null || viewerRole === null) return
+    const intent = composeIntentStore?.get() ?? null
+    if (intent === null || (intent.filePath === undefined && intent.messageId === undefined)) return
+    selectCultivationRole?.(viewerRole)
+  }, [intentTick, requestedCultivationRole, viewerRole, composeIntentStore, selectCultivationRole])
+
   const formalSessionEntries = useMemo(() => {
     const entries: Array<{
       readonly item: (typeof sessionList)[number]
@@ -2041,31 +2066,36 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                       </section>
                     )}
 
-                    <div data-hq-cultivation-anchor="">
-                      <HqCultivationWorkshop
-                        CultivationBoard={CultivationBoard}
-                        mainSessionId={primarySession?.id}
-                        cwd={primarySession?.cwd}
-                        viewerRole={viewerRole}
-                        byId={byId}
-                        projectionsBySession={projectionsBySession}
-                        archivedSet={expandedArchivedSet}
-                        requestedRole={requestedCultivationRole}
-                        onSelectRole={selectCultivationRole}
-                        sessions={sessions}
-                        cultivationFiles={cultivationFiles}
-                        cultivationActions={cultivationActions}
-                        followEvents={followEvents}
-                        contextSources={contextSources}
-                        openContext={openContext}
-                        renderSlot={renderSlot}
-                        SessionProvider={SessionProvider}
-                        isKnownCultivationSession={isKnownCultivationSession}
-                        onCultivationSessionCreated={onCultivationSessionCreated}
-                        composeIntentStore={composeIntentStore}
-                        t={t}
-                      />
-                    </div>
+                    {/* 培养卡 S2（走查修正 2026-12-10）：未选角色 = 只有卡墙；工坊（左板 + 右栏对话）
+                        属于「正在培养某个人」的专页——挂在卡墙下面复刻旧双栏正是用户圈红的糊涂源。
+                        会话生命周期键按角色分存，进专页即恢复，不丢既有工坊会话。 */}
+                    {requestedCultivationRole !== null ? (
+                      <div data-hq-cultivation-anchor="">
+                        <HqCultivationWorkshop
+                          CultivationBoard={CultivationBoard}
+                          mainSessionId={primarySession?.id}
+                          cwd={primarySession?.cwd}
+                          viewerRole={viewerRole}
+                          byId={byId}
+                          projectionsBySession={projectionsBySession}
+                          archivedSet={expandedArchivedSet}
+                          requestedRole={requestedCultivationRole}
+                          onSelectRole={selectCultivationRole}
+                          sessions={sessions}
+                          cultivationFiles={cultivationFiles}
+                          cultivationActions={cultivationActions}
+                          followEvents={followEvents}
+                          contextSources={contextSources}
+                          openContext={openContext}
+                          renderSlot={renderSlot}
+                          SessionProvider={SessionProvider}
+                          isKnownCultivationSession={isKnownCultivationSession}
+                          onCultivationSessionCreated={onCultivationSessionCreated}
+                          composeIntentStore={composeIntentStore}
+                          t={t}
+                        />
+                      </div>
+                    ) : null}
                   </div>
                 ),
               },
