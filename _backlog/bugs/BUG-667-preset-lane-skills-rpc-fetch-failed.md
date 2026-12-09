@@ -54,6 +54,14 @@ node --import tsx/esm checks/lanes/preset.entry.ts   # 连跑 3–4 次，看角
   一次都没出现；`fetch failed` 是 undici 的连接级 `TypeError`，发生在拿到响应之前。
 - 不是 server 死了——同轮后续断言（session/list、Team 模式、client 闭包 lint）全绿。
 
+**已收窄（2026-12-09 对照实验）**：并发度是触发条件。同一棵树、同一个 home：
+
+- **11 路并发（现状）**：`release --verify` 4 轮里 3 轮红（1–6 个角色），单跑 4 次里 2 次红；
+- **改成 `for..of` 串行（临时实验，已撤回）**：连续 2 轮全绿（单跑 + `release --verify` 内嵌调用）。
+
+串行能绿但**不是修法**（`docs/testing.md` §3.5 掩盖黑名单：整文件串行化 / 加重试都不是修法），
+所以实验代码已 revert，只把「并发 → 红、串行 → 绿」作为根因方向留在这里。
+
 **待证**：11 路并发冷读（含 `vp-sales`/`cmo` 这两个技能数最多的角色）时连接被对端关闭。
 候选方向（尚未收窄，按可能性排）：
 
