@@ -1,0 +1,4 @@
+/* 培养卡 2026-12-09 S3：选区旁「培养 <角色>」浮动按钮（官方选区动作同座）。 */
+.wk-cultivate-selection {
+  box-shadow: var(--dsw-shadow-lv2, 0 4px 12px 0 rgba(0, 0, 0, 0.02), 0 2px 8px 0 rgba(0, 0, 0, 0.04));
+}

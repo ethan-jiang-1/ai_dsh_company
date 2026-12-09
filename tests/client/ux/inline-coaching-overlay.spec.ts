@@ -158,4 +158,96 @@ describe('V6.5 Slice 4 · InlineCoachingOverlay (shell.overlay 一句话立规�
     source.dismiss()
     expect(source.store.getSnapshot()).toBeNull()
   })
+
+  // 培养卡 2026-12-09 S3：事故现场 —— 划选 / 消息下入口带现场进浮层，现场卡可移除、随 enact 一起递交（--work=），浮层内可「去培养页深入」。
+  it('S3 事故现场：sceneText 渲染现场卡（可移除）、enact 递交选中文本、去培养页深入透传角色', async () => {
+    const rt = await createCompanySlotRuntime('zh')
+    try {
+      await rt.runtime.declare({
+        'shell.overlay': { kind: 'list', scope: 'root' },
+      })
+      const executed: string[] = []
+      const commandsRemote = {
+        execute: vi.fn(async (_sid: SessionId, line: string) => {
+          executed.push(line)
+          if (line.startsWith('/cultivation enact')) {
+            return {
+              ok: true as const,
+              value: {
+                result: {
+                  kind: 'success' as const,
+                  text: '已为 CMO 立下规矩 r-9（方法 method-r-9 已生效；随时可撤回：/cultivation revoke --role=cmo method-r-9）。',
+                },
+              },
+            }
+          }
+          return { ok: true as const, value: { result: { kind: 'success' as const, text: '已撤回' } } }
+        }),
+      }
+      Reflect.set(rt.remote, 'commands', commandsRemote)
+      ;(rt.ctx as { provide(name: string, impl: object): void }).provide('remote.commands', commandsRemote)
+
+      const coachingStore = createInlineCoachingStore()
+      const toastSource = createCompanyToastSource()
+      const openHq = vi.fn()
+      await rt.mountPlugin((ctx) => {
+        registerWaveS1Ux(ctx, {
+          attention: createAttentionRegistry(),
+          inlineCoachingStore: coachingStore,
+          toastSource,
+          openHq,
+        })
+      })
+
+      rt.runtime.renderSlot('shell.overlay', {})
+      await act(async () => {
+        coachingStore.open({ sessionId: 's-1' as SessionId, defaultRole: 'cmo', messageId: 'msg-7', sceneText: '目标市场规模约 300 亿（无来源）' })
+      })
+
+      // 现场卡：显示引文，可移除
+      const sceneCard = document.body.querySelector('[data-coaching-scene]')
+      expect(sceneCard, 'scene card must render when sceneText is provided').not.toBeNull()
+      expect(sceneCard!.textContent).toContain('目标市场规模约 300 亿')
+      const removeBtn = document.body.querySelector('[data-coaching-scene-remove]') as HTMLButtonElement
+      expect(removeBtn).not.toBeNull()
+      await act(async () => { removeBtn.click() })
+      expect(document.body.querySelector('[data-coaching-scene]')).toBeNull()
+
+      // 移除后递交：不带选中文本，--work= 仍带 messageId 出处
+      const input = document.body.querySelector('[data-coaching-expectation]') as HTMLInputElement
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, '写 MRD 前先做竞品对比')
+        input.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+      const submitBtn = document.body.querySelector('[data-coaching-submit]') as HTMLButtonElement
+      await act(async () => { submitBtn.click(); await Promise.resolve(); await Promise.resolve() })
+      expect(executed.at(-1)).toBe('/cultivation enact cmo --work=message%3Amsg-7 写 MRD 前先做竞品对比')
+
+      // 重新打开带现场：递交把选中文本作为依据（sceneText 优先于 messageId 出处）
+      await act(async () => {
+        coachingStore.open({ sessionId: 's-1' as SessionId, defaultRole: 'cmo', messageId: 'msg-7', sceneText: '目标市场规模约 300 亿（无来源）' })
+      })
+      const input2 = document.body.querySelector('[data-coaching-expectation]') as HTMLInputElement
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input2, '市场数据必须标注来源与日期')
+        input2.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+      const submit2 = document.body.querySelector('[data-coaching-submit]') as HTMLButtonElement
+      await act(async () => { submit2.click(); await Promise.resolve(); await Promise.resolve() })
+      expect(executed.at(-1)).toBe(`/cultivation enact cmo --work=${encodeURIComponent('目标市场规模约 300 亿（无来源）')} 市场数据必须标注来源与日期`)
+
+      // 「去培养页深入」：关闭浮层并带所选角色深链进 HQ 培养专页
+      await act(async () => {
+        coachingStore.open({ sessionId: 's-1' as SessionId, defaultRole: 'cmo' })
+      })
+      const deepBtn = document.body.querySelector('[data-coaching-open-workshop]') as HTMLButtonElement
+      expect(deepBtn).not.toBeNull()
+      expect(openHq).not.toHaveBeenCalled()
+      await act(async () => { deepBtn.click() })
+      expect(openHq).toHaveBeenCalledWith('cultivation', { cultivationRole: 'cmo' })
+      expect(coachingStore.store.getSnapshot()).toBeNull()
+    } finally {
+      await rt.dispose()
+    }
+  })
 })

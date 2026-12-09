@@ -133,6 +133,26 @@ S1–S4 `## 验收标准` 全部满足且 `## 落地证据` 完整；Note 落 `n
 - `pnpm lint` → `company-static-audit: scanned=220 violations=0`（先红于缩进/未用变量/尾逗号，`pnpm lint:fix` 后绿）。
 - `pnpm typecheck` → 零错。
 
+### S3 事故现场入口 + 浮层现场卡（2026-12-09）
+
+**系统面改动**
+
+- `packages/company-pack/src/client/ux/inline-coaching-overlay.tsx`：`InlineCoachingRequest` 增 `sceneText`；浮层顶部新增现场卡（`data-coaching-scene`，引文 + `data-coaching-scene-remove` 移除）；提交时 `--work=` 优先取现场引文（选中的那几句就是事故点），无现场回落既有 filePath / messageId 出处。
+- `packages/company-pack/src/client/ux/cultivation-selection-action.tsx`（新）+ 同名 CSS 模块：`conversation.chat.text-interaction` keyed 槽组件——已完成的助手回复里划选一段话 ⇒ 选区旁浮出「培养 <角色>」，点击经 `inlineCoachingStore.open` 递交 `{sessionId, defaultRole(由 resolveSessionDisplayRole 解析), sceneText(选中文字)}`；非公司角色会话与未接浮层仓时静默。
+- `packages/company-pack/src/client/ux/register-s4-ux.ts`：`WaveS4Deps` 增可选 `inlineCoachingStore`；注册 `uiConversation.interactions`（id `company-cultivate-selection`，`trigger: 'selection'`，官方 message-quotes 同构）+ `registerCompanySlot` 槽 `conversation.chat.text-interaction`。
+- `packages/company-pack/src/client/index.ts`：`registerWaveS4Ux(ctx, { hubStore, inlineCoachingStore })` 接线（消息下入口与划选入口共用同一浮层仓）。
+- `packages/company-pack/src/client/locales.ts`：新增 `coaching.sceneLabel` / `coaching.sceneRemove` / `selectionAction.cultivate`（zh+en）；`coaching.openWorkshop` 文案改「去培养页深入」（按钮本就带所选角色深链 `openHq('cultivation', { cultivationRole })` 直落专页）。
+- `tests/client/ux/inline-coaching-overlay.spec.ts`：新增 S3 用例（现场卡渲染 / 可移除、移除后 `--work=message%3A…`、带现场时 `--work=<选中文字>`、去培养页深链带角色）。
+- `tests/client/ux/cultivation-selection-action.spec.ts`（新）：注册面（interaction 定义 + keyed 槽）、`selection` 触发 `open()`、槽组件对 CMO 会话渲染按钮并把现场递交浮层仓、空选区不递交、未接浮层仓不注册。
+
+**红 → 绿（实跑原话）**
+
+- S3 浮层用例先红：`AssertionError: scene card must render when sceneText is provided: expected null not to be null` → 实现后 `Tests 3 passed (3)`。
+- 划选用例全程红→绿驱动：`expected "vi.fn()" to be called 1 times, but got 0 times`（inject 缺 sidebarRight）→ `Cannot read properties of undefined (reading 'renderSlot')`（误用 harness.rt）→ 真会话引用后绿。
+- 静态守卫现场抓真问题 3 处并修复：① R3 棘轮（新文件 `as never` 必须 0）⇒ 改宽签名 provide + 无 cast；② R5 raw `slots.register` ⇒ 改 `registerCompanySlot`；③ CSS 令牌守卫（`--dsw-alias-bg-layer-2` 被 BUG-402 禁用、`--dsw-shadow-pop` / `--dsw-alias-status-warning` 未定义）⇒ 改 `--dsw-alias-state-warn-primary` / `--dsw-alias-bg-base` / `--dsw-shadow-lv2`——「写错名 = 静默失效」守卫按设计拦截。
+- `pnpm test tests/client` → `Test Files 87 passed (87) / Tests 971 passed (971)`；`pnpm lint` → `violations=0`；`pnpm typecheck` → 零错。
+- 落地说明（对照卡 §3.3 的壳取舍）：浮层壳沿用现有 DSH 原生 `Modal`（焦点 / Esc / 兜底全白送）；「气泡感」由选区旁浮动按钮承担（官方选区动作同座，锚定与翻转由平台管），未自写 `@position-try` 面板——V7 的自管焦点 / 翻转工作量因而不产生，卡 §已知与未决 D1 的「窄屏降级 = 居中小窗」即本实现本身。
+
 ## 抽象度
 
 - 换公司要改吗？→ 不会：培养面结构是产品壳，不含公司业务内容。

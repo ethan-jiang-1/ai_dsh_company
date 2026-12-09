@@ -39,6 +39,8 @@ export interface InlineCoachingRequest {
   readonly work?: string | undefined
   readonly filePath?: string | undefined
   readonly messageId?: string | undefined
+  /** 培养卡 2026-12-09 S3（事故现场）：划选 / 消息下入口带进来的现场引文；提交时作为 --work= 依据（优先于 messageId 出处）。 */
+  readonly sceneText?: string | undefined
 }
 
 export interface InlineCoachingStore {
@@ -112,6 +114,7 @@ function InlineCoachingOverlayBody({
   const [role, setRole] = useState<RoleId>(initialRole)
   const [expectation, setExpectation] = useState('')
   const [detail, setDetail] = useState('')
+  const [scene, setScene] = useState<string | undefined>(request.sceneText)
   const [submitting, setSubmitting] = useState(false)
   const [errorText, setErrorText] = useState<string | null>(null)
   const mountedRef = useRef(true)
@@ -127,12 +130,15 @@ function InlineCoachingOverlayBody({
 
   const handleSubmit = async (): Promise<void> => {
     if (submittingRef.current || submitting) return
-    const derivedWork = request.work
-      ?? (typeof request.filePath === 'string' && request.filePath.trim() !== ''
-        ? request.filePath.trim()
-        : typeof request.messageId === 'string' && request.messageId.trim() !== ''
-          ? `message:${request.messageId.trim()}`
-          : undefined)
+    // 培养卡 S3：现场引文优先作为依据（选中的那几句就是事故点），无现场时回落既有的文件 / 消息出处。
+    const derivedWork = scene?.trim() !== '' && scene !== undefined && scene.trim() !== ''
+      ? scene.trim()
+      : request.work
+        ?? (typeof request.filePath === 'string' && request.filePath.trim() !== ''
+          ? request.filePath.trim()
+          : typeof request.messageId === 'string' && request.messageId.trim() !== ''
+            ? `message:${request.messageId.trim()}`
+            : undefined)
     const draft = enactLine(role, expectation, detail, request.contextToken, derivedWork, lang)
     if (!draft.ok) {
       setErrorText(resolveDraftProblem(draft.problem, lang))
@@ -232,6 +238,17 @@ function InlineCoachingOverlayBody({
         )}
       >
         <div className={cx(s['wk-coaching-body'])}>
+          {scene !== undefined && scene.trim() !== '' ? (
+            <div className={cx(s['wk-coaching-scene'])} data-coaching-scene="">
+              <div className={cx(s['wk-coaching-scene-head'])}>
+                <span className={cx(primitivesCss['wk-meta'])}>{t('coaching.sceneLabel')}</span>
+                <Button size="sm" variant="ghost" disabled={submitting} data-coaching-scene-remove="" onClick={() => { setScene(undefined) }}>
+                  {t('coaching.sceneRemove')}
+                </Button>
+              </div>
+              <blockquote className={cx(s['wk-coaching-scene-quote'])}>{scene}</blockquote>
+            </div>
+          ) : null}
           <p className={cx(primitivesCss['wk-meta'])}>{t('coaching.subtitle')}</p>
           <div className={cx(s['wk-coaching-field'])}>
             <span className={cx(s['wk-coaching-label'])}>{t('coaching.targetRole')}</span>

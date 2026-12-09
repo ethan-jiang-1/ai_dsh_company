@@ -379,7 +379,7 @@ export function apply(ctx: ClientContext): Promise<void> {
     },
   })
 
-  registerWaveS4Ux(ctx, { hubStore })
+  registerWaveS4Ux(ctx, { hubStore, inlineCoachingStore })
 
   registerWaveW2Showcase(ctx, {
     hubStore,
