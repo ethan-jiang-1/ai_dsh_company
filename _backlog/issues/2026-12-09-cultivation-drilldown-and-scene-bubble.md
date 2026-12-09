@@ -62,7 +62,7 @@ opened: 2026-12-09
 - **需部分取代的既有决定**：[HQ 页签名 Note](../../notes/implemented/feature/2026-12-09-hq-tab-vocabulary-and-native-page-tabs.md)「为什么不选班子卡下钻」——其理由「点了 CFO 却在和别的高管聊」针对的是**只改入口、不改绑定**；本卡入口与绑定一起改，且该错觉今天已存在（药丸点 CMO、右栏却是 CEO）。新 Note 的「备选方案」须写明这一点并挂 `Supersedes`。
 - **D1（默认已定）气泡为默认壳、居中小窗为降级**：依据 = 可行性调查（研究 §4）。阈值 = 锚点元素到视口边缘不足气泡最小宽，或 `matchMedia('(max-width: 768px)')`。
 - **D2（默认已定）划选的现场依据 = 选中文字本身**（走 `--work=`），不是轮次引用——`TextInteractionGesture` 契约原话「reading text does not imply source-data offsets」，拿不到 messageId / 轮次。若需精确轮次，另开卡。
-- 后续问题（不在本卡）：① 驳回事件入口（V10）；② 划选精确到轮次；③ 气泡里「AI 起草现成句」（需 eval）。
+- 后续问题（不在本卡）：① 驳回事件入口（V10）；② 划选精确到轮次；③ 气泡里「AI 起草现成句」（需 eval）；④ 浮层「先记一笔」的 host 拒「建议自己」降级靠回执文本 `/自己/` 匹配（`inline-coaching-overlay.tsx` handleDefer），降级分支无专测——待 host 暴露结构化错误码后改判并补测；⑤ 规矩库抽同一 `RuleList` 组件（与 ③ 同观察）。
 
 ## 方案与取舍
 
@@ -97,7 +97,7 @@ opened: 2026-12-09
 | S2-2 深链即专页 | 同上 | When `openHq('cultivation', { cultivationRole: 'cfo' })`；Then 直接落 CFO 专页（不滚卡墙）；When 点「高管班子」页签；Then 落卡墙 | 恢复「滚到培养板」→ 红 |
 | S2-3 既有守卫不回归 | `pnpm test tests/client/ux/company-hq.spec.ts` | BUG-403 / BUG-482 / BUG-415 / BUG-594 / V6.5 Slice 4 全绿 | 任一变红 = 本片未完成 |
 | S3-1 划选入口（2026-12-09 修订：测试落点随实施迁移） | `pnpm test tests/client/ux/cultivation-selection-action.spec.ts` | Given 注册后收到 `trigger: 'selection'` 且 `readText()` 非空、会话为已完成的 CMO 助手消息；Then `open()` 被调、槽渲染，角色 = cmo、现场引文 = 选中文字；Given `trigger: 'contextmenu'`（即使带文本）或空选区；Then 不 `open()` | 对任意手势都 `open()` → 红 |
-| S3-2 消息下入口升级 | `pnpm test tests/client/ux/contextual-actions.spec.ts` | 按钮文案 = 「培养 CMO」（`selectionAction.cultivate` 带 role）；When 点按钮；Then 走浮层仓（非直接跳 HQ），`defaultRole` = cmo、`messageId` 透传（现场出处 = `message:<id>`，host 读整轮）；轻聊态仍静默返回 `null` | 改回直接 `openHq` → 红 |
+| S3-2 消息下入口升级 | `pnpm test tests/client/ux/contextual-actions.spec.ts` | 按钮文案 = 「培养 CMO」（`selectionAction.cultivate` 带 role）；When 点按钮；Then 走浮层仓（非直接跳 HQ），`defaultRole` = cmo、`messageId` 透传（现场出处 = `--work=message:<id>` 指针，记录不含正文摘录）；轻聊态仍静默返回 `null` | 改回直接 `openHq` → 红 |
 | S3-3 浮层动作（2026-12-09 修订：壳 = DSH 原生 Modal） | `pnpm test tests/client/ux/inline-coaching-overlay.spec.ts` | 现场卡渲染 / 可移除；点「立规矩」= `enact cmo --work=<选中文字>`（无现场回落 `message:<id>`）；点「先记一笔」= `suggest cmo … :: 现场：<引文>` 进待批；点「去培养页深入」= `openHq('cultivation', { cultivationRole })`；回执 Toast 含「撤销」 | 任一动作丢失现场 / 先记一笔当场生效 → 红 |
 | S3-4 降级壳（2026-12-09 修订：Modal 即降级壳） | 同上 | 浮层本体 = DSH 原生 `Modal`（窄屏天然可用，无需自建 AnchoredPanel；见落地证据 S3 壳取舍） | —（形态由 Modal 保证，随 DSH 升 pin 回归） |
 | S3-5 焦点与关闭 | 同上 | Modal 白送焦点陷阱 / Esc；`data-modal-autofocus` 落在期望输入框（既有 BUG-615 判据保留）；outside / 取消经 Modal onClose | 移除 autofocus 标记 → 既有用例红 |
@@ -156,7 +156,7 @@ S1–S4 `## 验收标准` 全部满足且 `## 落地证据` 完整；Note 落 `n
 ### 盲审修复轮（2026-12-09，独立盲审 CHANGES REQUESTED → 逐条修复）
 
 - **Blocker 1（S2-2 深链滚动）**：Note 曾写「深链直落专页（原滚动逻辑删除）」而代码仍滚——失实。修复 = **真删**锚点滚动（`cultivationBoardRef` / `previousHqSectionRef` 两个 ref 与 effect 整体删除）；`company-hq.spec.ts` 两条深链用例按新语义改写（深链带受控角色 ⇒ 专页渲染 + `scrollIntoView` **零调用**；负例注释更新）。卡 S2-2 红形态恢复成立（恢复滚动 → 红）。
-- **Blocker 2（S3-2 / S3-3 子项）**：① 消息下按钮文案 `记成规矩` → **「培养 CMO」**（复用 `selectionAction.cultivate` 键，`assistantAction.cultivate` 键删除）；② 浮层新增**「先记一笔，回头再定」**：`suggest <role> --work=<现场> … :: 现场：<引文>` 进待批（host 拒「建议自己」时自动降级 `correct`，两态都进「等你批的建议」），`coaching.defer` / `deferredToast` / `sceneBodyPrefix` 三键（zh+en）；③ **口径修订（如实记录，不缩结果）**：「整条回复作现场」落地为 `--work=message:<id>` 出处引用（客户端拿不到整条文本，host 读整轮摘录——与既有 `correct/suggest` 出处通道同形）；「你立过的规矩 chip」**不在浮层提供**（浮层 = 2 秒生效面，加 records 读数据钩子扩面；完整上下文在专页），登记后续问题。
+- **Blocker 2（S3-2 / S3-3 子项）**：① 消息下按钮文案 `记成规矩` → **「培养 CMO」**（复用 `selectionAction.cultivate` 键，`assistantAction.cultivate` 键删除）；② 浮层新增**「先记一笔，回头再定」**：`suggest <role> --work=<现场> … :: 现场：<引文>` 进待批（host 拒「建议自己」时自动降级 `correct`，两态都进「等你批的建议」），`coaching.defer` / `deferredToast` / `sceneBodyPrefix` 三键（zh+en）；③ **口径修订（如实记录，不缩结果）**：「整条回复作现场」落地为 `--work=message:<id>` 指针引用——`--work=` 由 host 按纯文本解析存储（`cultivation.ts` L483-516），记录不含正文摘录、只有可溯源指针；要正文证据走划选现场引文或 `--context=` 通道；「你立过的规矩 chip」**不在浮层提供**（浮层 = 2 秒生效面，加 records 读数据钩子扩面；完整上下文在专页），登记后续问题。
 - **Major 3**：两旧 Note 补「部分被取代」互链（hq-tabs / v65-slice4）。
 - **Major 4**：S3 验收行测试指针改为实际落点（见上）。
 - **Major 5**：划选负例改独立计数 + contextmenu 喂非空文本，断言 open 未被调（红形态成立）。

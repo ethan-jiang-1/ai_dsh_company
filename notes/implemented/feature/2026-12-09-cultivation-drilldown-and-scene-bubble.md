@@ -4,7 +4,7 @@ Status: implemented
 
 > Owns: `packages/company-pack/src/client/ux/company-hq.tsx#HqCultivationWorkshop`
 > Pin: `tests/client/ux/company-hq.spec.ts`
-> Supersedes: 部分 [2026-12-09-hq-tab-vocabulary-and-native-page-tabs](./2026-12-09-hq-tab-vocabulary-and-native-page-tabs.md)（其「为什么不选班子卡下钻」论证——该论证针对「只改入口、不改绑定」；本卡入口与绑定一起改）· 部分 [2026-12-06-v65-slice4](./2026-12-06-v65-slice4-chairman-hq-charter-and-inline-coaching.md)（四条只读态文案随「只读视角」状态退役；`/cultivation enact`、Toast 撤销与浮层决定不受影响）
+> Supersedes: 部分 notes/implemented/feature/2026-12-09-hq-tab-vocabulary-and-native-page-tabs.md（其「为什么不选班子卡下钻」论证——该论证针对「只改入口、不改绑定」；本卡入口与绑定一起改）· 部分 notes/implemented/feature/2026-12-06-v65-slice4-chairman-hq-charter-and-inline-coaching.md（四条只读态文案随「只读视角」状态退役；`/cultivation enact`、Toast 撤销与浮层决定不受影响）
 
 > （2026-12-09）；现行合同 = [`docs/contracts/client-ui.md`](../../../docs/contracts/client-ui.md) · [`docs/contracts/cultivation.md`](../../../docs/contracts/cultivation.md)。问题卡 = `_backlog/issues/2026-12-09-cultivation-drilldown-and-scene-bubble.md`（研究题 `cultivation-clarity-for-chairman`，含可行性调查与已淘汰方案）。
 
@@ -16,7 +16,7 @@ Status: implemented
 
 1. **座位机制（host 零改动）**：`HqCultivationWorkshop` 的工坊会话跟随**所选角色**（`workshopRoleId = effectiveRoleId`，不再绑 `viewerRole`）；培养动作（adopt / reject / verify / revoke）经该角色的工坊会话执行，host 角色闸（认执行会话 `agentPreset`）天然通过——多人分权闸与既有 host 测试零改动。显式选角色（卡墙「培养」/ 深链）⇒ 工坊自动起；`effectiveRole === viewerRole` 时回落主会话座位（同角色 ⇒ 闸等价，默认视图零回归，BUG-398 保绿）。「只读视角」状态整个消失，替换为「工坊未就绪」的诚实准备中横幅。
 2. **下钻专页**：`cultivationRole = null` = 班子卡墙（每卡新增「培养」与「N 条待你批」计数）；非 `null` = 「培养 X」专页（标题 + 返回，卡墙与药丸退场）；深链 `openHq('cultivation', { cultivationRole })` 直落专页（原「滚到培养板」逻辑删除）。
-3. **事故现场入口（划选 + 消息下共用一仓）**：`uiConversation.interactions` 注册 selection 交互（id `company-cultivate-selection`，官方 message-quotes 同构）+ 槽 `conversation.chat.text-interaction`——已完成的助手回复里划选一段话 ⇒ 选区旁浮出「培养 <角色>」，选中文字作现场；消息下入口按钮同步改「培养 <角色>」走浮层仓（现场出处 = `message:<id>`，host 读整轮摘录）。`InlineCoachingRequest` 增 `sceneText`：浮层顶部现场卡（可移除），提交时 `--work=` 优先取现场引文（无现场回落 filePath / messageId 出处）；**「先记一笔，回头再定」**= `suggest <role>` 进待批（host 拒「建议自己」时自动降级 `correct`，两态都进「等你批的建议」）；「去培养页深入」沿用 openWorkshop 深链带所选角色直落专页。浮层壳沿用 DSH 原生 `Modal`（焦点 / Esc 白送），不自写锚定面板——「气泡感」由选区旁浮动按钮承担（锚定与翻转由平台管）。
+3. **事故现场入口（划选 + 消息下共用一仓）**：`uiConversation.interactions` 注册 selection 交互（id `company-cultivate-selection`，官方 message-quotes 同构）+ 槽 `conversation.chat.text-interaction`——已完成的助手回复里划选一段话 ⇒ 选区旁浮出「培养 <角色>」，选中文字作现场；消息下入口按钮同步改「培养 <角色>」走浮层仓（现场出处 = `--work=message:<id>`，存可溯源的指针引用、记录不含正文摘录；要正文证据走划选现场引文或 `--context=` 通道）。`InlineCoachingRequest` 增 `sceneText`：浮层顶部现场卡（可移除），提交时 `--work=` 优先取现场引文（无现场回落 filePath / messageId 出处）；**「先记一笔，回头再定」**= `suggest <role>` 进待批（host 拒「建议自己」时自动降级 `correct`，两态都进「等你批的建议」）；「去培养页深入」沿用 openWorkshop 深链带所选角色直落专页。浮层壳沿用 DSH 原生 `Modal`（焦点 / Esc 白送），不自写锚定面板——「气泡感」由选区旁浮动按钮承担（锚定与翻转由平台管）。
 4. **现场子片段零新数据模型**：选中文字走现成 `--work=` 文本通道；轮次引用降级为「该会话」（`TextInteractionGesture` 契约不给 messageId / 轮次）。
 
 ## 备选方案
@@ -40,5 +40,5 @@ Status: implemented
 - [`tests/client/ux/cultivation-selection-action.spec.ts`](../../../tests/client/ux/cultivation-selection-action.spec.ts)：注册面 + selection 触发 + 槽递交现场 + 空选区不递交 + 未接仓不注册。红形态：对任意选区 `open()` 即红。
 - [`tests/client/ux/inline-coaching-overlay.spec.ts`](../../../tests/client/ux/inline-coaching-overlay.spec.ts)：S3 用例（现场卡 / 移除后 `--work=message%3A…` / 带现场 `--work=<引文>` / **先记一笔 = `suggest … :: 现场：<引文>` 进待批 + Toast** / 去培养页深链带角色）。
 - [`tests/client/ux/company-hq.spec.ts`](../../../tests/client/ux/company-hq.spec.ts) 深链两条（盲审 Blocker 1 修复）：带受控角色 ⇒ 专页渲染 + `scrollIntoView` **零调用**（锚点滚动真删）；红形态 = 恢复滚动即红。
-- [`probes/browser-visual/cdp-probe.ts`](../../../probes/browser-visual/cdp-probe.ts)：培养面识别 `[data-hq-cultivation-role]` → `[class*="wk-hq-cultivation-split"]`（DOM 契约变更）；`--isolated --audit-layout --slash-check` 与 `--isolated --lang en` ALL PASS（红形态：培养 composer 缺失/溢出即红）。
-- 全量：`pnpm test` 347 文件 3,617 用例全绿；`pnpm lint` / `pnpm typecheck` / `pnpm verify` 72/72 ALL PASS；`git diff --stat -- vendor/dsh` 为空。
+- [`probes/browser-visual/cdp-probe.ts`](../../../probes/browser-visual/cdp-probe.ts)：培养面识别 `[data-hq-cultivation-role]` → `[class*="wk-hq-cultivation-split"]`（DOM 契约变更）；`ui-scene.entry.ts --isolated --audit-layout --slash-check` 与 `--isolated --lang en` 断言培养 composer 可达（红形态：composer 缺失/溢出视口、en 残中即红）。
+- 全量红形态：任一新增 spec 断言回退（座位回主会话 / 卡墙留在专页 / 现场丢失 / 撤回后计数不变）即红；`git diff -- vendor/dsh` 非空即红（pre-commit + vendor-pin 强守）。

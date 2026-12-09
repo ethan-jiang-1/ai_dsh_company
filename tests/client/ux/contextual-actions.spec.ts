@@ -24,6 +24,13 @@ import { createCompanySlotRuntime } from '../../support/company-slot-runtime.ts'
 const makeT = (dict: Record<string, string>) =>
   ((key: CompanyKey) => dict[key] ?? key) as unknown as ComponentProps<typeof DeliverableFinalDocActions>['t']
 
+/** 带参数插值的 t（真实 LocaleRuntime 行为；本文件其余 makeT 不插值）。 */
+const makeTWithParams = (dict: Record<string, string>) =>
+  ((key: CompanyKey, params?: Record<string, string | number>) => {
+    const template = dict[key] ?? key
+    return params === undefined ? template : template.replace(/\{(\w+)\}/g, (_m, n: string) => String(params[n]))
+  }) as unknown as ComponentProps<typeof DeliverableFinalDocActions>['t']
+
 const mounted: Array<{ root: Root; container: HTMLDivElement }> = []
 
 function mountDom(node: ReactNode) {
@@ -162,9 +169,11 @@ describe('DeliverableFinalDocActions & AssistantCultivateAction', () => {
       sessionId: 'child-coo',
       useSessions: useSessionsSubagent022,
       messageId: 'msg-sub-1',
-      t: makeT(zh),
+      t: makeTWithParams(zh),
       openCultivation: openCultivationSub,
     }))
+    // 培养卡 S3-2：按钮文案 = 「培养 <角色>」（角色短名插值），不再是旧「记成规矩」
+    expect(container.querySelector('button')?.textContent).toBe('培养 COO')
     act(() => { container.querySelector('button')!.click() })
     expect(openCultivationSub).toHaveBeenCalledWith({
       sessionId: 'child-coo',
