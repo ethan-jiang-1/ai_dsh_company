@@ -1,12 +1,12 @@
 ---
-status: 调查中
+status: 已修
 severity: P1
 opened: 2026-12-10
 ---
 
 # BUG-668：作战室「推门直聊 ↗」打开的子代理对话页签**正文空白**且页签不被选中
 
-> 严重级别：P1（核心协同入口失效：点「推门直聊」看似无反应，切到新页签是空白；BUG-636 修法引入的回归）｜发现：2026-12-10（用户观察窗点名：「推门直聊 有问题，点击后都是空内容」）｜状态：调查中
+> 严重级别：P1（核心协同入口失效：点「推门直聊」看似无反应，切到新页签是空白；BUG-636 修法引入的回归）｜发现：2026-12-10（用户观察窗点名：「推门直聊 有问题，点击后都是空内容」）｜状态：已修｜审查：agent — keyless 红→绿 + prove-it-red + 活体推门实测
 
 > **同模块 14 天内第 2 次逃逸**（BUG-636 → 本卡）：按 [dev-loop §5](../../docs/guides/dev-loop.md#5-记录与收尾)「二次复发收敛法则」，禁交第 3 个局部补丁，须收敛单一架构缝。
 
@@ -59,4 +59,11 @@ source tools/dev/env.sh && PLAYWRIGHT_BROWSERS_PATH="$PWD/runtime/ms-playwright"
 3. keyless：`tests/client/ux/subagent-chat-title.spec.ts` 新增「extension 接管后 `sidebar.right.pane.tab` 仍能解析到 body」断言（红形态 = 只注册 title 不注册 body → 红）。
 4. 活体：seeded 实例推门探针 `anySidebarChat: true` 且 `selectedTab` = 新页签。
 
-（修复落地后补 `## 修复证据` 四行。）
+## 修复证据
+
+- 改动面：`packages/company-pack/src/client/ux/subagent-chat-title.tsx`（撤销 `sidebarRightTabs` 的 `extension` kind 接管；改为在 `sidebar.right.pane.tab.title` 座位以上游 builtin id 为 key 注册标题组件）、`tests/client/ux/subagent-chat-title.spec.ts`（新增 BUG-668 两条守卫）、`tests/client/company-client-composition.spec.ts` 与 `tests/client/company-client-lifecycle-and-surface.spec.ts`（页签类型注册清单回到四个 hub 页签）。
+- 红：`pnpm test tests/client/ux/subagent-chat-title.spec.ts`（把 `sidebarRightTabs.register({ kind:'subagentchat', priority:'extension' })` 接回 = 还原修复）→ `接管后 kind 的 in-force 定义仍是上游 builtin ⇒ body 座位按上游 id 派发到真实 body 组件` 红：`expected 'dsh-company-pack/subagentchat-title' to be '@deepseek-ai/dsh-client-ui-subagent'`。
+- 绿：同一条命令 `pnpm test tests/client/ux/subagent-chat-title.spec.ts`（撤销接管 = 接回修复）→ `Tests 3 passed (3)`；`pnpm test tests/client` → `Test Files 87 passed (87) / Tests 975 passed (975)`；活体 seeded 实例推门后 `[data-sidebar-chat]` 存在、正文 138 字符、composer 在位。
+- 提交：commit cd630dee
+
+> **留痕**：commit `cd630dee`（规则面：`sidebarRightTabs` 的 kind 只能整体接管——要么同时给 body，要么不接管；写进 `subagent-chat-title.tsx` 文件头注）。

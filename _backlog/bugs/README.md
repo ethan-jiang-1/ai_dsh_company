@@ -10,7 +10,7 @@
 
 | 缺陷卡 | 严重级 | 状态 | 一句话 |
 |---|---|---|---|
-| [BUG-668](BUG-668-subagent-chat-blank-body-after-title-takeover.md) | P1 | 调查中 | 作战室「推门直聊」打开的子代理对话页签正文空白：BUG-636 的标题以 `extension` 接管 `subagentchat` kind，上游契约是整体接管（body 也按接管者 id 取 entry）⇒ body 座位落空。修法 = 不碰 kind，只在 title 座位按上游 builtin id 注册标题 |
+（2026-12-10 本轮唯一一张：BUG-668 已修归档——作战室「推门直聊」页签空白，根因 = `extension` 接管 `subagentchat` kind 时 body 也按接管者 id 派发；修法撤销接管、标题改走 title 座位，提交 `cd630dee`，卡见[已修缺陷](../_archive/fixed_bugs/BUG-668-subagent-chat-blank-body-after-title-takeover.md)。）
 
 
 （历史）— 2026-12-08/09 批 24 张全部已修并归档（`BUG-637` 见 `34dd2a74`、`BUG-638` 见 `49ecfa7c`、`BUG-639` 见 `ab4b54d5`、`BUG-640` 见 `279e1f72`、`BUG-641` 见 `317e9536`、`BUG-642` 见 `3125f0ad`、`BUG-643` 见 `09a5d3cf`、`BUG-644` 见 `19deb16f`、`BUG-645` 见 `8881a0d7`、`BUG-646` 见 `dd47c862`、`BUG-647` 见 `7cf97bb3`、`BUG-648` 见 `8abe25f2`、`BUG-649` 见 `6900600d`、`BUG-650` 见 `bb0a252a`、`BUG-651` 见 `6374f25d`、`BUG-652` 见 `dbf788a8`、`BUG-653` 见 `460d0503`；上一批 7 张见下）：`BUG-630/631/632/633/635`（commit `d76e6c2f`）、`BUG-634`（`b8539a53`）、`BUG-636`（`850e99e4`）。

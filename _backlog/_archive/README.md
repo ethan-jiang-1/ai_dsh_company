@@ -542,6 +542,7 @@
 
 ## 已修缺陷
 
+- [BUG-668-subagent-chat-blank-body-after-title-takeover.md](fixed_bugs/BUG-668-subagent-chat-blank-body-after-title-takeover.md) — 已修（P1，用户走查点名）：作战室「推门直聊 ↗」打开的子代理对话页签**正文空白**——BUG-636 为修标题以 `sidebarRightTabs.register({ kind:'subagentchat', priority:'extension' })` 接管该 kind，而上游 tab-registry 契约是 **extension 整体接管**（claims/get/guide/**body**/title 全按 `definition.id` 取 entry），本包只给 title 不给 body ⇒ body 座位落空。修法（收敛单一缝）：**不碰 kind 注册**，标题改在 `sidebar.right.pane.tab.title` 座位以上游 builtin id 为 key 注册，四级回退原样保留；keyless 红→绿 + prove-it-red + 活体推门实测（`[data-sidebar-chat]` 存在、正文 138 字符、composer 在位），提交 `cd630dee`。
 - [BUG-667-preset-lane-skills-rpc-fetch-failed.md](fixed_bugs/BUG-667-preset-lane-skills-rpc-fetch-failed.md) — 已修（非材料性前置硬化）：preset 车道的「独占 dev home」从注释变成可执行前置——`readForeignWriterLease` 与 pack 的 `lease.ts` 同口径（schema=1 ∧ pid 存活 ∧ 心跳 ≤120s ∧ 非本进程），命中即 exit 2 并指名 pid，不再随机红在 `vp-sales`/`cmo` 的 `fetch failed；cause=read ECONNRESET`；不重试、不串行化。
 
 | 卡 | 标题 | 日期 |
