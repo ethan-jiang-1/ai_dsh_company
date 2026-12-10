@@ -218,7 +218,8 @@ describe('company client runtime surface, HMR unload/reload, and scoped dependen
     expect(readRes).toEqual({ ok: true, text: sampleCatalog, eof: true })
     const beforeCounts = companySlotCounts(slots)
     const beforeTabs = tabs.entries().map(t => t.id).filter(id => id.startsWith('dsh-company-pack/'))
-    expect(beforeTabs).toEqual(['dsh-company-pack/ops', 'dsh-company-pack/archive', 'dsh-company-pack/subagentchat-title', MOTION_TAB_ID, ROLE_TAB_ID])
+    // BUG-668：kind 接管已撤（body 座位落空），页签类型注册面回到本包四个 hub 页签
+    expect(beforeTabs).toEqual(['dsh-company-pack/ops', 'dsh-company-pack/archive', MOTION_TAB_ID, ROLE_TAB_ID])
     expect(beforeCounts.userTextNode).toBe(2)
     expect(beforeCounts.sessionMenu).toBe(1)
     expect(beforeCounts.hqNav).toBe(1)

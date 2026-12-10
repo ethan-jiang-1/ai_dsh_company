@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 /**
  * 子代理对话页签标题回退守卫（BUG-636）。
  *
@@ -9,7 +10,16 @@
  */
 import { describe, expect, it } from 'vitest'
 import { defaultCompanyT } from '../../../packages/company-pack/src/client/locales.ts'
-import { subagentChatChildId, subagentChatTitle } from '../../../packages/company-pack/src/client/ux/subagent-chat-title.ts'
+import { subagentChatChildId, subagentChatTitle } from '../../../packages/company-pack/src/client/ux/subagent-chat-title.tsx'
+
+import type { SidebarRightTabInfo } from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
+
+/** `sidebar.right.pane.tab(.title)` 座位注入面替身（体组件/标题组件共用）。 */
+const tabInfoStub = (contentId: string): SidebarRightTabInfo => ({
+  tab: { id: 'tab-x', contentId },
+  panel: { id: 'sidebar-right' },
+  sidebar: { fullscreen: false },
+}) as SidebarRightTabInfo
 
 const CHILD = 'child-1'
 const PARENT = 'parent-1'
@@ -57,5 +67,97 @@ describe('subagentchat 页签标题回退（BUG-636）', () => {
     // 畸形地址 / 空快照：中性词兜底，绝不回退到 id
     expect(subagentChatTitle('dsh-resource://file/nope', snapshot({}), defaultCompanyT)).toBe('成员对话')
     expect(subagentChatTitle(ADDRESS, { getSnapshot: () => null }, defaultCompanyT)).toBe('成员对话')
+  })
+})
+
+// ── BUG-668：标题修法不得吃掉 body ─────────────────────────────────────────────
+// 负例留证 2026-12-10：早先的标题接管用 `sidebarRightTabs.register({ kind:'subagentchat',
+// priority:'extension' })`。上游契约 = extension **整体接管**（claims/get/guide/**body**/title 全部
+// 按 `definition.id` 取 entry，见 `tab-registry.ts` L18-21 与 `SidebarRight.tsx` TabSlot
+// `renderSlot(seat, {}, { entryKey: definition?.id ?? tab.kind })`）。本包只注册 title 不注册 body
+// ⇒ body 座位按本包 id 找 entry 落空 ⇒「推门直聊」页签正文空白（用户症状）。
+// 现行修法 = 不碰 kind，只在 title 座位按上游 builtin id 注册标题组件。本用例按上游派发口径复刻。
+describe('BUG-668：subagentchat 标题修法不得接管 kind（否则 body 座位落空）', () => {
+  const UPSTREAM_ID = '@deepseek-ai/dsh-client-ui-subagent'
+
+  it('接管后 kind 的 in-force 定义仍是上游 builtin ⇒ body 座位按上游 id 派发到真实 body 组件', async () => {
+    const { createElement } = await import('react')
+    const { createCompanySlotRuntime } = await import('../../support/company-slot-runtime.ts')
+    const { registerSubagentChatTitle } = await import('../../../packages/company-pack/src/client/ux/subagent-chat-title.tsx')
+    const harness = await createCompanySlotRuntime('zh')
+    try {
+      await harness.runtime.declare({
+        'sidebar.right.pane.tab': { kind: 'keyed', scope: 'session', inject: { hooks: { tabInfo: () => () => tabInfoStub(ADDRESS) } } },
+        'sidebar.right.pane.tab.title': { kind: 'keyed', scope: 'session', inject: { hooks: { tabInfo: () => () => tabInfoStub(ADDRESS) } } },
+      })
+      const sid = await harness.sessions.add({ id: 's-parent-1' })
+      const ref = harness.sessions.retain(sid, { source: 'testView' })
+
+      // 上游 body 槽（key = 上游定义 id）：真组件依赖会话链，这里以可断言标记替身复刻「落点」。
+      harness.slots.inject('sidebar.right.pane.tab', () => harness.slots.register(
+        { name: 'sidebar.right.pane.tab', key: UPSTREAM_ID }, () => createElement('div', { 'data-upstream-body': '' }),
+      ))
+
+      // 上游 registry 的最小复刻：extension 与 builtin 同 kind 时 **extension 是 in-force**，
+      // 其 id 即 body/title 座位的 entryKey（契约原文见用例头注释）。
+      const kindDefs: Array<{ readonly id: string; readonly kind: string; readonly priority?: string }> = [
+        { id: UPSTREAM_ID, kind: 'subagentchat', priority: 'builtin' },
+      ]
+      harness.ctx.provide('sidebarRightTabs', {
+        register(def: { id: string; kind: string; priority?: string }) {
+          kindDefs.push(def)
+          return () => {}
+        },
+      })
+      harness.ctx.provide('sidebarRight' as string, {})
+
+      registerSubagentChatTitle(harness.ctx, { getSnapshot: () => ({}) }, defaultCompanyT)
+
+      const inForce = kindDefs.find(d => d.priority === 'extension') ?? kindDefs.find(d => d.priority === 'builtin')
+      expect(
+        inForce?.id,
+        '标题修法不得以 extension 接管 subagentchat kind（接管后 body 座位按本包 id 派发 ⇒ 空白 = BUG-668）',
+      ).toBe(UPSTREAM_ID)
+
+      const view = harness.runtime.renderSlot(
+        'sidebar.right.pane.tab',
+        {},
+        { entryKey: inForce!.id, session: ref, hookContext: tabInfoStub(ADDRESS) },
+      )
+      expect(view.container.querySelector('[data-upstream-body]')).not.toBeNull()
+      ref.release()
+    } finally {
+      await harness.dispose()
+    }
+  })
+
+  it('标题仍由本包渲染（title 座位按上游 id 注册）：不显示裸 session id', async () => {
+    const { createCompanySlotRuntime } = await import('../../support/company-slot-runtime.ts')
+    const { registerSubagentChatTitle } = await import('../../../packages/company-pack/src/client/ux/subagent-chat-title.tsx')
+    const harness = await createCompanySlotRuntime('zh')
+    try {
+      await harness.runtime.declare({
+        'sidebar.right.pane.tab.title': { kind: 'keyed', scope: 'session', inject: { hooks: { tabInfo: () => () => tabInfoStub(ADDRESS) } } },
+      })
+      const sid = await harness.sessions.add({ id: 's-parent-2' })
+      const ref = harness.sessions.retain(sid, { source: 'testView' })
+      harness.ctx.provide('sidebarRightTabs' as string, { register: () => () => {} })
+      harness.ctx.provide('sidebarRight' as string, {})
+      // 快照带 catalog label（父侧目录在，冷会话也读得到）——标题应显示它而不是 child id
+      registerSubagentChatTitle(
+        harness.ctx,
+        { getSnapshot: () => ({ byId: {}, projectionsBySession: { p: { values: { subagentCatalog: [{ id: 'child-x', label: 'VP-Eng Follow-up Audit' }] } } } }) },
+        defaultCompanyT,
+      )
+      const entries = harness.slotEntries('sidebar.right.pane.tab.title')
+      expect(entries.some(e => e.options.key === '@deepseek-ai/dsh-client-ui-subagent')).toBe(true)
+      const injected = entries[0]?.inject?.() as { resolveSubagentChatTitle?: (a: string) => string } | undefined
+      const title = injected?.resolveSubagentChatTitle?.('dsh-resource://subagentchat/session/child-x?parent=p&mode=continuable')
+      expect(title).toBe('VP-Eng Follow-up Audit')
+      expect(title).not.toContain('child-x')
+      ref.release()
+    } finally {
+      await harness.dispose()
+    }
   })
 })

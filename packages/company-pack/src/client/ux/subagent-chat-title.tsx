@@ -1,27 +1,42 @@
 /**
- * 子代理对话页签标题接管（BUG-636）。
+ * 子代理对话页签标题（BUG-636）+ **不经 kind 接管**的座位修法（BUG-668）。
  *
  * 上游 `ui-subagent` 的 `subagentchat` 标题 = `byId[child].projectionValues.subagent.label ?? childSessionId`
- * ⇒ 冷启/投影未就绪时页签标题**直接变成裸 session id**（实测等 10s 不收敛：标题在开页签那刻被抓进
- * layout 记录）。上游 tab-registry 允许 `extension` 覆盖 `builtin` 同 kind（`tab-registry.ts:245`
- * 「An `extension` may register a kind a `builtin` already holds and takes it over」），本包据此接管
- * 标题，给出三级回退，最差也只是中性词而不是内部 id：
+ * ⇒ 冷启/投影未就绪时页签标题会变成裸 session id（标题在开页签那刻被抓进 layout 记录）。
+ *
+ * **BUG-668 教训（本文件现行做法的理由）**：早先的实现用 `sidebarRightTabs.register({ kind: 'subagentchat',
+ * priority: 'extension' })` 接管标题——但上游 tab-registry 契约是 **extension 整体接管**：
+ * 「the extension is the one in force — claims, `get`, the guide page, and **the body** and title,
+ * which the seat finds under **the definition's own `id`**」。接管后 body 座位也按本包 id 取 entry，
+ * 而本包没注册 body ⇒ 页签正文空白（用户症状：推门直聊点开是空的）。
+ *
+ * 现行做法：**不碰 kind 注册**（body 继续由上游 builtin 提供），改为在
+ * `sidebar.right.pane.tab.title` 座位上以**上游 builtin 的 definition id 为 key** 注册标题内容
+ * （该座位按 `entryKey = definition.id` 派发，见 `SidebarRight.tsx` TabSlot）；标题取四级回退，
+ * 最差是中性词、不会是内部 id：
  *
  * 1. 子会话自己的 `projectionValues.subagent.label`；
  * 2. 父会话 `subagentCatalog` 里该子会话的 `label`（父侧目录在，冷会话也读得到）；
  * 3. 子会话行标题（`byId[child].title`）；
  * 4. 字典中性词（成员对话 / Member chat）。
  *
- * 不改地址格式、不接管 body 槽位（body 仍由上游 `sidebar.chat.conversation` 提供），也不碰 `vendor/dsh/`。
+ * 不改地址格式、不碰 `vendor/dsh/`。⚠ 无新依赖：`sidebar.right.pane.tab.title` 与 `useTabInfo` 都来自
+ * `ui-sidebar-right`（本包既有 peer）。
  */
+import type { ReactNode } from 'react'
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
+import type { InjectFace, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
+import type {} from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
 import { COMPANY_NS, type CompanyT } from '../locales.ts'
+import { registerCompanySlot, type CompanySlotRegistryLike } from '../contract/company-slot-register.ts'
+import { cx } from '../contract/cx.ts'
+import tabIconsCss from '../contract/tab-icons.module.css'
 
 /** 地址前缀（与 `company-triggers-shortcuts.ts::buildSubagentChatAddress` 同源）。 */
 const SUBAGENT_CHAT_PREFIX = 'dsh-resource://subagentchat/'
 
-type Scope = Pick<ClientContext, 'effect' | 'sidebarRightTabs'>
+type Scope = Pick<ClientContext, 'effect' | 'slots'>
 
 /** 会话列表快照的形状（结构最小面；未知字段一律按 unknown 读，避免 `as unknown` 转型）。 */
 interface SessionsListLike {
@@ -79,16 +94,43 @@ export function subagentChatTitle(address: string, sessions: SessionsListLike, t
   return nonEmpty(field(row, 'title')) ?? fallback
 }
 
-/** 注册标题接管（随插件 dispose 退场；只覆盖标题/可打开判定，不动上游 body）。 */
+/** 上游 `ui-subagent` 的 builtin 定义 id（= body / title 座位的 entryKey；`ui-subagent` 未导出该常量）。 */
+const UPSTREAM_SUBAGENT_CHAT_ID = '@deepseek-ai/dsh-client-ui-subagent'
+
+/** 标题座位注入面：按地址算标题（纯函数，便于单测与真座位共用）。 */
+export interface SubagentChatTitleInjected {
+  readonly resolveSubagentChatTitle: (address: string) => string
+}
+
+/** `sidebar.right.pane.tab.title` 上的子代理对话标题（上游该座位原本没有条目，显示抓取时的标题）。 */
+export function SubagentChatTitleChip({
+  useTabInfo,
+  resolveSubagentChatTitle,
+}: PropsRuntime<'sidebar.right.pane.tab.title'> & InjectFace<SubagentChatTitleInjected>): ReactNode {
+  const { tab } = useTabInfo()
+  return <span className={cx(tabIconsCss['wk-tab-title'])} data-subagent-chat-title="">{resolveSubagentChatTitle(tab.contentId)}</span>
+}
+
+/**
+ * 注册子代理对话标题座位条目（随插件 dispose 退场）。
+ *
+ * **只注册 `sidebar.right.pane.tab.title`，绝不注册 `sidebarRightTabs` 的 kind 定义**——后者会让
+ * 本包成为该 kind 的 in-force 实现，body 座位改按本包 id 派发而落空（BUG-668）。
+ */
 export function registerSubagentChatTitle(scoped: Scope, sessions: SessionsListLike, t: CompanyT): void {
-  scoped.effect(() => scoped.sidebarRightTabs.register({
-    id: 'dsh-company-pack/subagentchat-title',
-    kind: 'subagentchat',
-    priority: 'extension',
-    patterns: [`${SUBAGENT_CHAT_PREFIX}**`],
-    canOpen: address => subagentChatChildId(address) !== undefined,
-    title: address => subagentChatTitle(address, sessions, t),
-  }), 'company-pack: subagent chat title')
+  const resolve = (address: string): string => subagentChatTitle(address, sessions, t)
+  scoped.slots.inject('sidebar.right.pane.tab.title', () => {
+    registerCompanySlot(
+      scoped.slots as CompanySlotRegistryLike,
+      {
+        name: 'sidebar.right.pane.tab.title',
+        key: UPSTREAM_SUBAGENT_CHAT_ID,
+        inject: () => ({ resolveSubagentChatTitle: resolve }),
+      },
+      SubagentChatTitleChip,
+    )
+    return []
+  })
 }
 
 export { COMPANY_NS }

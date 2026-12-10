@@ -54,13 +54,15 @@ const ALL_COMPANY_TAB_IDS = [
 ] as const
 
 /**
- * `sidebarRightTabs` 类型注册的完整清单（= 有 pane 槽位的四个 + BUG-636 的标题接管）。
- * 标题接管只覆盖 `subagentchat` 的上游 builtin，不注册自己的 pane 槽位，所以不进 `COMPANY_SLOTS` 对账。
+ * `sidebarRightTabs` 类型注册的完整清单（= 有 pane 槽位的四个）。
+ *
+ * 2026-12-10（BUG-668）：本包**不再注册任何 `subagentchat` 的 kind 定义**——早先为修标题用
+ * `extension` 接管该 kind，但上游契约是整体接管（body 也按接管者 id 取 entry）⇒ 页签正文空白。
+ * 现在标题改在 `sidebar.right.pane.tab.title` 座位按上游 builtin id 注册（见 `ALL_COMPANY_SLOTS`
+ * 的 `sidebar.right.pane.tab.title` 计数），kind 注册面回到四个 hub 页签。
  */
 const ALL_COMPANY_TAB_TYPES = [
   ...COMPANY_TAB_IDS,
-  // BUG-636：extension 覆盖 builtin 同 kind，注册顺序在 hub 页签之后。
-  'dsh-company-pack/subagentchat-title',
   MOTION_TAB_ID,
   ROLE_TAB_ID,
 ] as const
