@@ -659,7 +659,8 @@ async function runClientErrorChainSubcheck(targetUrl: string, dshHome: string): 
  * 4. 已中断历史 CEO 会话在右栏收起态停表零暴走计时器（`BUG-583`），在 `1440px` 右栏展开态顶栏角色标仍可见（`BUG-588`），
  *    并在 `390px` 窄屏下无横向溢出、无左裁切、无单字竖排塌陷；
  * 5. 非公司 `standard` 会话零 `[data-company-role]` 泄漏（`BUG-587`）且右栏不劫持原生指南（`BUG-593`）；
- * 6. HQ 正常读取旧版无 frontmatter 中文键 `company.md` 并亮 Day 0 样例横幅（`BUG-592`）。
+ * 6. HQ 正常读取旧版无 frontmatter 中文键 `company.md` 并亮 Day 0 样例横幅（`BUG-592`）；
+ * 7. 作战室「推门直聊 ↗」点开**必须有内容**（`BUG-668`：kind 被 extension 整体接管后 body 座位落空 ⇒ 空白页签）。
  */
 async function runSeededPlaywrightSubcheck(
   targetUrl: string,
@@ -668,6 +669,8 @@ async function runSeededPlaywrightSubcheck(
   tokenStr: string,
 ): Promise<string[]> {
   const failures: string[] = []
+  /** 跳过项（世界没有对应素材）：只打印原因，不判绿也不判红。 */
+  const seededSkips: string[] = []
   // 先走真实 Host `session/projections` RPC 预热并落盘冷投影缓存（不激活 Agent），
   // 模拟真实用户昨日跑完关闭浏览器、今日冷启/reload 后由 `session/list` 直供 `byId[id].projectionValues` 的场景。
   const cookie = await companyCookie({ fetch, base: baseUrl, token: tokenStr, onEmptyCookie: 'throw' })
@@ -1061,6 +1064,66 @@ async function runSeededPlaywrightSubcheck(
       await sleepMs(120)
     }
 
+    // 2c. 推门直聊活体验收（BUG-668）：作战室 continuable 席位点开必须**有内容**。
+    // 断言口径 = 用户可见结果（新页签内出现 composer 可打字 + 不是「无法查看」占位），不绑定 vendor 内部结构
+    // （`[data-sidebar-chat]` 只作可选佐证）；席位不存在时**跳过并写明原因**，不判绿（防假绿）。
+    if (!(await isRightSidebarOpen()) && await expandRightBtn.count() > 0) {
+      await expandRightBtn.click({ timeout: 3_000 })
+      await waitUntil(async () => await isRightSidebarOpen(), 5_000, 100)
+    }
+    await seededPage.evaluate(() => {
+      const rightRoot = document.querySelector('[data-sidebar-right-session]:not([hidden])') ?? document
+      if (rightRoot.querySelector('[data-company-hub="ops"]') !== null) return
+      const opsTab = [...rightRoot.querySelectorAll('[data-dockkit-tab]')].find(el => /作战室|War Room/i.test(el.textContent))
+      if (opsTab instanceof HTMLElement) {
+        opsTab.click()
+        return
+      }
+      const addTabBtn = rightRoot.querySelector('[data-dockkit-add-tab]')
+      if (addTabBtn instanceof HTMLElement) addTabBtn.click()
+    })
+    await waitUntil(async () => {
+      return await seededPage.evaluate(() => {
+        const rightRoot = document.querySelector('[data-sidebar-right-session]:not([hidden])') ?? document
+        if (rightRoot.querySelector('[data-company-hub="ops"]') !== null) return true
+        const guideBtn = [...rightRoot.querySelectorAll('button[class*="wk-guide-entry"]')].find(el => /作战室|War Room/i.test(el.textContent))
+        if (guideBtn instanceof HTMLElement) {
+          guideBtn.click()
+          return true
+        }
+        return false
+      })
+    }, 4_000, 100)
+    const opsReady = await waitUntil(async () => (await seededPage.locator('[data-company-hub="ops"]').count()) > 0, 5_000, 100)
+    if (!opsReady) {
+      seededSkips.push('seeded-knock(BUG-668): 右栏未能打开作战室，跳过推门直聊（不判绿）')
+    } else {
+      const seatOpened = await seededPage.evaluate(() => {
+        const btn = document.querySelector('[data-company-hub="ops"] [data-ops-seat-open]')
+        if (btn instanceof HTMLElement) {
+          btn.click()
+          return true
+        }
+        return false
+      })
+      if (!seatOpened) {
+        seededSkips.push('seeded-knock(BUG-668): 本世界无 continuable 席位，跳过推门直聊（不判绿）')
+      } else {
+        const chatOpened = await waitUntil(async () => {
+          return await seededPage.evaluate(() => {
+            const rightRoot = document.querySelector('[data-sidebar-right-session]:not([hidden])') ?? document
+            const composer = rightRoot.querySelector('[data-conversation-region="composer"]')
+            const text = rightRoot.textContent ?? ''
+            const placeholder = /无法查看|Nothing can view|cannot view this/i.test(text)
+            return composer !== null && !placeholder
+          })
+        }, 8_000, 120)
+        if (!chatOpened) {
+          failures.push('seeded-knock(BUG-668): 推门直聊点开后右栏无 composer 或落「无法查看」占位（页签空白 = body 未挂载）')
+        }
+      }
+    }
+
     // 3. 点击非公司 standard 会话：零 [data-company-role] 泄漏（BUG-587）、不劫持指南（BUG-593）、快捷键隔离（BUG-618）、
     //    且 TeamToolCard wait_agent 超时不标 completed / lead 不误映射为 CEO（BUG-617）
     await dismissOnboardingOverlays(seededPage)
@@ -1195,10 +1258,11 @@ async function runSeededPlaywrightSubcheck(
     if (tripwires.length > 0) {
       failures.push(`seeded-tripwire: 触发运行期异常/绊线（${tripwires.slice(0, 4).join(' | ')}）`)
     }
+    for (const skip of seededSkips) console.log(`  SKIP ${skip}`)
     if (failures.length === 0) {
       console.log(
         `  PASS seeded-escape-world（reload 冷读 + RPC 预算=${String(coldBudget.total)} + ariaSnapshot `
-        + '+ 纵滚/neg-control + 390/1024 裁剪 + hover 防粘 + 亮/暗对比度 + 卡片/Fork/政策28条 + WS断连零导航自愈）',
+        + '+ 纵滚/neg-control + 390/1024 裁剪 + hover 防粘 + 亮/暗对比度 + 卡片/Fork/政策28条 + 推门直聊 + WS断连零导航自愈）',
       )
     }
   } catch (error: unknown) {
