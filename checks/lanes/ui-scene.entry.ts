@@ -531,6 +531,43 @@ async function expandSidebarWorkspaceGroups(page: PlaywrightPage): Promise<void>
   await sleepMs(350)
 }
 
+/**
+ * 在右栏切到指定公司 Hub 页签（`作战室` / `档案室`…），返回 hub 根节点是否出现。
+ * 三种入口依次尝试：已在该 hub → 点 dockkit 页签 → 点 dockkit 「+」后点指南入口。
+ * @param page - 已登录的 seeded 页。
+ * @param hub - `data-company-hub` 值（`ops` / `archive`）。
+ * @param labelPattern - 页签与指南入口的人类可读名（中英都要匹配）。
+ * @returns hub 根节点是否在 4s 内出现。
+ */
+async function openRightHubTab(page: PlaywrightPage, hub: string, labelPattern: RegExp): Promise<boolean> {
+  await page.evaluate((payload: { hub: string; source: string }) => {
+    const rightRoot = document.querySelector('[data-sidebar-right-session]:not([hidden])') ?? document
+    if (rightRoot.querySelector(`[data-company-hub="${payload.hub}"]`) !== null) return
+    const label = new RegExp(payload.source, 'i')
+    const dockTab = [...rightRoot.querySelectorAll('[data-dockkit-tab]')].find(el => label.test(el.textContent))
+    if (dockTab instanceof HTMLElement) {
+      dockTab.click()
+      return
+    }
+    const addTabBtn = rightRoot.querySelector('[data-dockkit-add-tab]')
+    if (addTabBtn instanceof HTMLElement) addTabBtn.click()
+  }, { hub, source: labelPattern.source })
+  await waitUntil(async () => {
+    return await page.evaluate((payload: { hub: string; source: string }) => {
+      const rightRoot = document.querySelector('[data-sidebar-right-session]:not([hidden])') ?? document
+      if (rightRoot.querySelector(`[data-company-hub="${payload.hub}"]`) !== null) return true
+      const label = new RegExp(payload.source, 'i')
+      const guideBtn = [...rightRoot.querySelectorAll('button[class*="wk-guide-entry"]')].find(el => label.test(el.textContent))
+      if (guideBtn instanceof HTMLElement) {
+        guideBtn.click()
+        return true
+      }
+      return false
+    }, { hub, source: labelPattern.source })
+  }, 4_000, 100)
+  return await waitUntil(async () => (await page.locator(`[data-company-hub="${hub}"]`).count()) > 0, 5_000, 100)
+}
+
 async function clickSeededSession(page: PlaywrightPage, title: string): Promise<void> {
   const search = page.locator(
     'input[placeholder*="搜索会话"], input[placeholder*="Search session"], input[aria-label*="搜索会话"], input[aria-label*="Search sessions"]',
@@ -973,32 +1010,7 @@ async function runSeededPlaywrightSubcheck(
         await expandRightBtn.click({ timeout: 3_000 })
         await waitUntil(async () => await isRightSidebarOpen(), 5_000, 100)
       }
-      await seededPage.evaluate(() => {
-        const rightRoot = document.querySelector('[data-sidebar-right-session]:not([hidden])') ?? document
-        if (rightRoot.querySelector('[data-company-hub="archive"]') !== null) return
-        const archiveDockTab = [...rightRoot.querySelectorAll('[data-dockkit-tab]')].find(el =>
-          /档案室|Archives?/i.test(el.textContent))
-        if (archiveDockTab instanceof HTMLElement) {
-          archiveDockTab.click()
-          return
-        }
-        const addTabBtn = rightRoot.querySelector('[data-dockkit-add-tab]')
-        if (addTabBtn instanceof HTMLElement) addTabBtn.click()
-      })
-      await waitUntil(async () => {
-        return await seededPage.evaluate(() => {
-          const rightRoot = document.querySelector('[data-sidebar-right-session]:not([hidden])') ?? document
-          if (rightRoot.querySelector('[data-company-hub="archive"]') !== null) return true
-          const guideBtn = [...rightRoot.querySelectorAll('button[class*="wk-guide-entry"]')].find(el =>
-            /档案室|Archives?/i.test(el.textContent))
-          if (guideBtn instanceof HTMLElement) {
-            guideBtn.click()
-            return true
-          }
-          return false
-        })
-      }, 4_000, 100)
-      await waitUntil(async () => (await seededPage.locator('[data-company-hub="archive"]').count()) > 0, 4_000, 100)
+      await openRightHubTab(seededPage, 'archive', /档案室|Archives?/)
       const stressSlugBtn = seededPage
         .locator('[data-company-hub="archive"] button[class*="wk-deliverable-slug"]')
         .filter({ hasText: 'reconciliation-stress' })
@@ -1071,30 +1083,7 @@ async function runSeededPlaywrightSubcheck(
       await expandRightBtn.click({ timeout: 3_000 })
       await waitUntil(async () => await isRightSidebarOpen(), 5_000, 100)
     }
-    await seededPage.evaluate(() => {
-      const rightRoot = document.querySelector('[data-sidebar-right-session]:not([hidden])') ?? document
-      if (rightRoot.querySelector('[data-company-hub="ops"]') !== null) return
-      const opsTab = [...rightRoot.querySelectorAll('[data-dockkit-tab]')].find(el => /作战室|War Room/i.test(el.textContent))
-      if (opsTab instanceof HTMLElement) {
-        opsTab.click()
-        return
-      }
-      const addTabBtn = rightRoot.querySelector('[data-dockkit-add-tab]')
-      if (addTabBtn instanceof HTMLElement) addTabBtn.click()
-    })
-    await waitUntil(async () => {
-      return await seededPage.evaluate(() => {
-        const rightRoot = document.querySelector('[data-sidebar-right-session]:not([hidden])') ?? document
-        if (rightRoot.querySelector('[data-company-hub="ops"]') !== null) return true
-        const guideBtn = [...rightRoot.querySelectorAll('button[class*="wk-guide-entry"]')].find(el => /作战室|War Room/i.test(el.textContent))
-        if (guideBtn instanceof HTMLElement) {
-          guideBtn.click()
-          return true
-        }
-        return false
-      })
-    }, 4_000, 100)
-    const opsReady = await waitUntil(async () => (await seededPage.locator('[data-company-hub="ops"]').count()) > 0, 5_000, 100)
+    const opsReady = await openRightHubTab(seededPage, 'ops', /作战室|War Room/)
     if (!opsReady) {
       seededSkips.push('seeded-knock(BUG-668): 右栏未能打开作战室，跳过推门直聊（不判绿）')
     } else {
