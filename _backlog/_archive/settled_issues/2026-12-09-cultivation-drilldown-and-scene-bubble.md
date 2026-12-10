@@ -5,7 +5,7 @@ opened: 2026-12-09
 
 # 推敲：培养区改「班子卡下钻专页」+ 事故现场气泡（让老板一眼知道在培养谁）
 
-> 立卡：2026-12-09 ｜ 状态：已结 ｜ 类型：Feature ｜ 毕业：做 ｜ 可关闭：是 ｜ 审查：agent（独立盲审）— 首轮 CHANGES REQUESTED（2 Blocker / 3 Major / 3 Minor：S2-2 深链滚动未删且 Note 失实、S3-2/3-3 子项缺位未记录、互链/指针/负例/措辞）；逐条修复后复核仍剩 1 Blocker（`--work=message:<id>`「host 读整轮摘录」失实）→ 三处改真 + label 断言 + follow-up 登记；终判 APPROVE（A–E 全 PASS，vendor 双零字节、42/42 抽查实跑）。用户视觉验收留给用户复核（本轮授权静默自主收口，未回填 verified）
+> 立卡：2026-12-09 ｜ 状态：已结 ｜ 类型：Feature ｜ 毕业：做 ｜ 可关闭：是 ｜ 审查：agent（独立盲审）— 首轮 CHANGES REQUESTED（2 Blocker / 3 Major / 3 Minor：S2-2 深链滚动未删且 Note 失实、S3-2/3-3 子项缺位未记录、互链/指针/负例/措辞）；逐条修复后复核仍剩 1 Blocker（`--work=message:<id>`「host 读整轮摘录」失实）→ 三处改真 + label 断言 + follow-up 登记；终判 APPROVE（A–E 全 PASS，vendor 双零字节、42/42 抽查实跑）。用户视觉验收：2026-12-10 用户看三张实拍验收单后确认「感觉好像还行」，判通过（`审查：用户 — 2026-12-10 视觉验收通过`）
 >
 > **结论/去向**：note — [培养下钻专页与事故现场入口 Note](../../../notes/implemented/feature/2026-12-09-cultivation-drilldown-and-scene-bubble.md)
 
