@@ -7,7 +7,7 @@ Status: implemented
 > Supersedes: 无
 
 > （2026-12-11）
-> 上游卡：[2026-12-11-dev-experimental-isolation-hardening](../../../_backlog/issues/2026-12-11-dev-experimental-isolation-hardening.md)
+> 上游卡：[2026-12-11-dev-experimental-isolation-hardening](../../../_backlog/_archive/settled_issues/2026-12-11-dev-experimental-isolation-hardening.md)
 
 ## 问题
 

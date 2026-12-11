@@ -60,6 +60,9 @@ opened: YYYY-MM-DD
 
 | 研究题 | 状态 | 开题日 | 一句话说明 |
 |---|---|---|---|
+
+（2026-12-11 dev-experimental-isolation-borrowing 随其唯一消费者卡结项整目录迁入[研究归档](../_archive/research/README.md)；结论已落地为 S1 实例账本启动签名、S2 实验包四口动态守卫与 S3 文档对齐，去向 = [隔离加固 Note](../../notes/implemented/process/2026-12-11-dev-experimental-isolation-hardening.md)。）
+
 （2026-12-09 cultivation-clarity-for-chairman 随其落地卡结项整目录迁入[研究归档](../_archive/research/README.md)；结论已成培养区座位机制与事故现场入口的现行面，去向 = [培养下钻专页与事故现场入口 Note](../../notes/implemented/feature/2026-12-09-cultivation-drilldown-and-scene-bubble.md)。）
 
 （2026-12-09 quality-gate-decay-and-bypass-economics 随其唯一消费者卡结项，整目录迁入[研究归档](../_archive/research/README.md)；结论已成为债务天花板 spec、`gate-wiring` 留证与守卫反查的现行机械面。）
