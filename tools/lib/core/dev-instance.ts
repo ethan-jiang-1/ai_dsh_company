@@ -8,7 +8,7 @@
  */
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { basename, join, resolve } from 'node:path'
 import { unknownText } from './window-contract.ts'
 
 function physicalOrResolve(p: string): string {
@@ -240,6 +240,143 @@ export function devInstanceLedgerPath(home: string, profile = 'company'): string
   return join(absHome, 'tmp', 'dev-instances', `instance-${profile}-${tag}.json`)
 }
 
+export type DevLaunchMode = 'tarball' | 'link'
+
+export interface InstanceLaunchConfig {
+  readonly mode: DevLaunchMode
+  readonly debug: boolean
+  readonly diag: boolean
+  readonly overlays: readonly string[]
+  readonly workspace: string
+  readonly explicitPort?: number
+}
+
+/** 从参数数组中读取 `--flag value` / `--flag=value`（后者覆盖前者；跳过紧随其后的 `--*` 旗标）。 */
+export function parseFlagValue(argv: readonly string[], flag: string): string | undefined {
+  let found: string | undefined
+  const prefix = `${flag}=`
+  for (let i = 0; i < argv.length; i += 1) {
+    const token = argv[i]
+    if (token === flag) {
+      const next = argv[i + 1]
+      if (next !== undefined && next !== '' && !next.startsWith('--')) {
+        found = next
+        i += 1
+      }
+    } else if (typeof token === 'string' && token.startsWith(prefix)) {
+      const val = token.slice(prefix.length)
+      if (val !== '') found = val
+    }
+  }
+  return found
+}
+
+/** 解析显式正整数 `--port`（省略或 `--port 0` 返回 `undefined`，表示交系统分配）。 */
+export function parseExplicitPort(argv: readonly string[]): number | undefined {
+  const raw = parseFlagValue(argv, '--port')
+  if (raw === undefined) return undefined
+  const trimmed = raw.trim()
+  if (!/^\d+$/u.test(trimmed)) return undefined
+  const port = Number.parseInt(trimmed, 10)
+  return Number.isSafeInteger(port) && port > 0 ? port : undefined
+}
+
+/** 解析 `--workspace`（缺省回退 `defaultWorkspace`），并规范化为物理路径。 */
+export function resolveWorkspaceArg(argv: readonly string[], defaultWorkspace: string, cwd = process.cwd()): string {
+  const raw = parseFlagValue(argv, '--workspace')
+  return physicalOrResolve(raw === undefined ? defaultWorkspace : resolve(cwd, raw))
+}
+
+/** 从 launcher 参数中提取全部 `--patch` overlay 路径（保持原顺序，供后续规范化）。 */
+export function extractLauncherPatchPaths(launcherArgs: readonly string[]): string[] {
+  const paths: string[] = []
+  for (let i = 0; i < launcherArgs.length; i += 1) {
+    const token = launcherArgs[i]
+    if (token === '--patch') {
+      const next = launcherArgs[i + 1]
+      if (typeof next === 'string' && next !== '') {
+        paths.push(next)
+        i += 1
+      }
+    } else if (typeof token === 'string' && token.startsWith('--patch=')) {
+      const val = token.slice('--patch='.length)
+      if (val !== '') paths.push(val)
+    }
+  }
+  return paths
+}
+
+/** 将启动配置规范化为可比对签名（物理路径 + 去重排序 overlays + 剥离未显式指定的端口）。 */
+export function normalizeLaunchConfig(input: InstanceLaunchConfig): InstanceLaunchConfig {
+  const overlays = [...new Set(
+    input.overlays
+      .filter(item => item.trim() !== '')
+      .map(item => physicalOrResolve(item)),
+  )].sort()
+  const port = typeof input.explicitPort === 'number' && Number.isSafeInteger(input.explicitPort) && input.explicitPort > 0
+    ? input.explicitPort
+    : undefined
+  return {
+    mode: input.mode === 'link' ? 'link' : 'tarball',
+    debug: Boolean(input.debug),
+    diag: Boolean(input.diag),
+    overlays,
+    workspace: physicalOrResolve(input.workspace),
+    ...(port === undefined ? {} : { explicitPort: port }),
+  }
+}
+
+/** 从 `window.ts` / `company.ts` 解析后的启动参数构造规范化 `InstanceLaunchConfig`。 */
+export function buildInstanceLaunchConfig({
+  mode,
+  launcherArgs,
+  workspace,
+  passthroughArgs = [],
+  debug = false,
+  diag = false,
+}: {
+  mode: DevLaunchMode
+  launcherArgs: readonly string[]
+  workspace: string
+  passthroughArgs?: readonly string[]
+  debug?: boolean
+  diag?: boolean
+}): InstanceLaunchConfig {
+  const overlays = extractLauncherPatchPaths(launcherArgs).map(item => physicalOrResolve(item))
+  const explicitPort = parseExplicitPort(passthroughArgs)
+  return normalizeLaunchConfig({
+    mode,
+    debug: debug || overlays.some(p => basename(p) === 'debug.overlay.yml'),
+    diag: diag || overlays.some(p => basename(p) === 'dev-diag.overlay.yml'),
+    overlays,
+    workspace,
+    ...(explicitPort === undefined ? {} : { explicitPort }),
+  })
+}
+
+function parseRecordedLaunchConfig(raw: unknown): InstanceLaunchConfig | undefined {
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return undefined
+  const rec = raw as Record<string, unknown>
+  if (rec.mode !== 'tarball' && rec.mode !== 'link') return undefined
+  if (typeof rec.debug !== 'boolean' || typeof rec.diag !== 'boolean') return undefined
+  if (typeof rec.workspace !== 'string' || rec.workspace.trim() === '') return undefined
+  if (!Array.isArray(rec.overlays) || !rec.overlays.every((item): item is string => typeof item === 'string')) {
+    return undefined
+  }
+  const rawPort = rec.explicitPort
+  if (rawPort !== undefined && (typeof rawPort !== 'number' || !Number.isSafeInteger(rawPort) || rawPort <= 0)) {
+    return undefined
+  }
+  return normalizeLaunchConfig({
+    mode: rec.mode,
+    debug: rec.debug,
+    diag: rec.diag,
+    overlays: rec.overlays,
+    workspace: rec.workspace,
+    ...(rawPort === undefined ? {} : { explicitPort: rawPort }),
+  })
+}
+
 export interface InstanceRecordInput {
   repoRoot: string
   pluginName?: string
@@ -248,6 +385,7 @@ export interface InstanceRecordInput {
   url: string
   pid: number
   startedAt?: string
+  launchConfig?: InstanceLaunchConfig
 }
 
 export type InstanceRecord = {
@@ -260,6 +398,7 @@ export type InstanceRecord = {
   url: string
   pid: number
   startedAt: string
+  launchConfig?: InstanceLaunchConfig
 }
 
 /** 构造统一字段的实例账本载荷（兼容 `window/last.json` 与 `dev-instances/`）。 */
@@ -271,6 +410,7 @@ export function buildInstanceRecord({
   url,
   pid,
   startedAt = new Date().toISOString(),
+  launchConfig,
 }: InstanceRecordInput): InstanceRecord {
   const port = extractExpectedPort(url)
   return {
@@ -283,6 +423,7 @@ export function buildInstanceRecord({
     url,
     pid,
     startedAt,
+    ...(launchConfig === undefined ? {} : { launchConfig: normalizeLaunchConfig(launchConfig) }),
   }
 }
 
@@ -324,7 +465,12 @@ export interface InstanceReusableInput {
   entry: Record<string, unknown> | null | undefined
   pidAliveFn: (pid: unknown) => boolean
   newestArtifactMtimeMs?: number
+  expectedLaunchConfig?: InstanceLaunchConfig
+  overlayMtimeFn?: (overlayPath: string) => number | undefined
 }
+
+const defaultOverlayMtime = (overlayPath: string): number | undefined =>
+  statSync(overlayPath, { throwIfNoEntry: false })?.mtimeMs
 
 /**
  * 判断账本记录的实例是否仍可安全复用（纯逻辑；`pidAliveFn` 由调用方注入）。
@@ -335,6 +481,8 @@ export function instanceReusable({
   entry,
   pidAliveFn,
   newestArtifactMtimeMs = 0,
+  expectedLaunchConfig,
+  overlayMtimeFn = defaultOverlayMtime,
 }: InstanceReusableInput): { reusable: boolean; reasons: string[] } {
   if (!entry || typeof entry !== 'object') return { reusable: false, reasons: ['no instance recorded'] }
   const reasons: string[] = []
@@ -358,6 +506,47 @@ export function instanceReusable({
     reasons.push('recorded startedAt is not a valid timestamp')
   } else if (newestArtifactMtimeMs > startedMs) {
     reasons.push('artifacts changed after the instance started')
+  }
+  if (expectedLaunchConfig !== undefined) {
+    const expected = normalizeLaunchConfig(expectedLaunchConfig)
+    const recorded = parseRecordedLaunchConfig(entry.launchConfig)
+    if (recorded === undefined) {
+      const hasCustomOverlay = expected.overlays.some(p => basename(p) !== 'dev-diag.overlay.yml')
+      const nonDefaultWorkspace = typeof entry.repoRoot === 'string' && entry.repoRoot !== ''
+        && expected.workspace !== physicalOrResolve(join(entry.repoRoot, 'company-workspace'))
+      if (expected.mode !== 'tarball' || expected.debug || !expected.diag || expected.explicitPort !== undefined || hasCustomOverlay || nonDefaultWorkspace) {
+        reasons.push('recorded instance lacks launchConfig, refusing reuse for non-default launch options')
+      }
+    } else {
+      if (recorded.mode !== expected.mode) {
+        reasons.push(`launch mode mismatch (recorded=${recorded.mode}, expected=${expected.mode})`)
+      }
+      if (recorded.debug !== expected.debug) {
+        reasons.push(`launch debug mismatch (recorded=${String(recorded.debug)}, expected=${String(expected.debug)})`)
+      }
+      if (recorded.diag !== expected.diag) {
+        reasons.push(`launch diag mismatch (recorded=${String(recorded.diag)}, expected=${String(expected.diag)})`)
+      }
+      if (recorded.workspace !== expected.workspace) {
+        reasons.push(`launch workspace mismatch (recorded=${recorded.workspace}, expected=${expected.workspace})`)
+      }
+      if (recorded.explicitPort !== expected.explicitPort) {
+        reasons.push(`launch port mismatch (recorded=${String(recorded.explicitPort ?? 'auto')}, expected=${String(expected.explicitPort ?? 'auto')})`)
+      }
+      const overlaysMatch = recorded.overlays.length === expected.overlays.length
+        && recorded.overlays.every((val, idx) => val === expected.overlays[idx])
+      if (!overlaysMatch) {
+        reasons.push(`launch overlays mismatch (recorded=[${recorded.overlays.join(', ')}], expected=[${expected.overlays.join(', ')}])`)
+      }
+    }
+    for (const overlayPath of expected.overlays) {
+      const mtimeMs = overlayMtimeFn(overlayPath)
+      if (mtimeMs === undefined) {
+        reasons.push(`overlay missing: ${overlayPath}`)
+      } else if (Number.isFinite(startedMs) && Math.floor(mtimeMs) > startedMs) {
+        reasons.push(`overlay changed after instance started: ${overlayPath}`)
+      }
+    }
   }
   return { reusable: reasons.length === 0, reasons }
 }

@@ -1013,3 +1013,151 @@ test('Round 2 live 诊断增强：dev-tab-diag console/rpc-error/title-loop 熔�
   assert.equal(helpOut.status, 0)
   assert.ok(helpOut.stdout.includes('--debug'))
 })
+
+// 负例留证 2026-12-11：S1 互补集成守卫——若 window.ts 不传 expectedLaunchConfig，--debug 后跑普通启动会误复用调试窗导致本用例红。
+test('S1 互补集成：window --detach --debug 后再普通启动必须拒复并收旧起新，二次普通启动命中热复用', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'dsh-window-s1-'))
+  const home = join(dir, 'harness-home')
+  const ledgerPath = devInstanceLedgerPath(home, 'company')
+  const stateFile = windowStatePath(home)
+  const fakeCompany = join(dir, 'fake-company.mjs')
+  const presetIds = [...COMPANY_ROLE_IDS, ...COMPANY_SUPPORT_PRESET_IDS]
+  const pidsToClean: number[] = []
+
+  const dshServerCode = `
+    import { mkdirSync, writeFileSync } from 'node:fs'
+    import { createServer } from 'node:http'
+    import { dirname } from 'node:path'
+
+    const home = process.env.DSH_HOME
+    const ledgerPath = process.env.FAKE_LEDGER_PATH
+    const presetIds = JSON.parse(process.env.FAKE_PRESET_IDS)
+    const server = createServer((req, res) => {
+      if ((req.url ?? '').startsWith('/?token=')) {
+        res.statusCode = 200
+        res.setHeader('Set-Cookie', 'dsh_session=toks1; Path=/; HttpOnly')
+        res.end('ok')
+        return
+      }
+      if (req.url === '/api/agentPresets/list') {
+        res.statusCode = 200
+        res.setHeader('Content-Type', 'application/json')
+        res.end(JSON.stringify({ result: { ok: true, value: { presets: presetIds.map(id => ({ id })) } } }))
+        return
+      }
+      if (req.url === '/api/pluginInventory/list') {
+        res.statusCode = 200
+        res.setHeader('Content-Type', 'application/json')
+        res.end(JSON.stringify({ result: { ok: true, value: { entries: [{ entryId: 'pack', moduleName: 'dsh-company-pack', enabled: true, fiberPhase: 'active' }] } } }))
+        return
+      }
+      res.statusCode = 200
+      res.end('ok')
+    })
+    server.listen(0, '127.0.0.1', () => {
+      const port = server.address().port
+      const url = 'http://127.0.0.1:' + String(port) + '/?token=tok-s1-' + String(process.pid)
+      mkdirSync(dirname(ledgerPath), { recursive: true })
+      writeFileSync(ledgerPath, JSON.stringify({
+        repoRoot: process.cwd(),
+        pluginName: 'dsh-company-pack',
+        profile: 'company',
+        home,
+        url,
+        pid: process.pid,
+        startedAt: new Date().toISOString(),
+      }, null, 2) + '\\n', { mode: 0o600 })
+      console.log('dsh web: ' + url)
+    })
+    const shutdown = () => {
+      server.close(() => process.exit(0))
+      setTimeout(() => process.exit(0), 300).unref()
+    }
+    process.on('SIGTERM', shutdown)
+    process.on('SIGINT', shutdown)
+  `
+
+  writeFileSync(fakeCompany, `
+    import { spawn } from 'node:child_process'
+    const child = spawn(process.execPath, ['-e', ${JSON.stringify(dshServerCode)}, '--', 'dsh', 'web'], {
+      env: process.env,
+      stdio: ['ignore', 'inherit', 'inherit'],
+    })
+    for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
+      process.on(sig, () => { try { child.kill(sig) } catch {} })
+    }
+    child.on('close', code => process.exit(code ?? 0))
+  `, 'utf8')
+
+  const testEnv = {
+    ...process.env,
+    DSH_HOME: home,
+    DSH_WINDOW_COMPANY_SCRIPT: fakeCompany,
+    FAKE_LEDGER_PATH: ledgerPath,
+    FAKE_PRESET_IDS: JSON.stringify(presetIds),
+  }
+
+  try {
+    // 1. 起 --debug 窗口
+    const debugStart = spawnSync(
+      process.execPath,
+      ['--import', 'tsx/esm', join(ROOT, 'tools/dev/window.ts'), '--detach', '--debug', '--no-probe', '--home', home],
+      { cwd: ROOT, env: testEnv, encoding: 'utf8', timeout: 30_000 },
+    )
+    assert.equal(debugStart.status, 0, debugStart.stderr)
+    const debugState = JSON.parse(readFileSync(stateFile, 'utf8')) as {
+      readonly dshPid: number
+      readonly url: string
+      readonly launchConfig?: { readonly debug?: boolean; readonly overlays?: readonly string[] }
+    }
+    pidsToClean.push(debugState.dshPid)
+    assert.equal(debugState.launchConfig?.debug, true)
+    assert.ok(debugState.launchConfig?.overlays?.some(p => p.endsWith('/debug.overlay.yml')))
+
+    // 2. 切普通启动：必须拒复、收掉 debug 进程、起新进程
+    const normalStart = spawnSync(
+      process.execPath,
+      ['--import', 'tsx/esm', join(ROOT, 'tools/dev/window.ts'), '--detach', '--no-probe', '--home', home],
+      { cwd: ROOT, env: testEnv, encoding: 'utf8', timeout: 30_000 },
+    )
+    assert.equal(normalStart.status, 0, normalStart.stderr)
+    assert.ok(normalStart.stdout.includes('不复用已有窗口'), normalStart.stdout)
+    const normalState = JSON.parse(readFileSync(stateFile, 'utf8')) as {
+      readonly dshPid: number
+      readonly url: string
+      readonly launchConfig?: { readonly debug?: boolean; readonly overlays?: readonly string[] }
+    }
+    pidsToClean.push(normalState.dshPid)
+    assert.notEqual(normalState.dshPid, debugState.dshPid)
+    assert.notEqual(normalState.url, debugState.url)
+    assert.equal(normalState.launchConfig?.debug, false)
+    assert.equal(normalState.launchConfig?.overlays?.some(p => p.endsWith('/debug.overlay.yml')), false)
+
+    await sleep(100)
+    let oldDead = false
+    try { process.kill(debugState.dshPid, 0) } catch { oldDead = true }
+    assert.equal(oldDead, true, 'old --debug dshPid must be terminated when normal window replaces it')
+
+    // 3. 再次普通启动：秒级热复用
+    const reuseRes = spawnSync(
+      process.execPath,
+      ['--import', 'tsx/esm', join(ROOT, 'tools/dev/window.ts'), '--detach', '--no-probe', '--home', home],
+      { cwd: ROOT, env: testEnv, encoding: 'utf8', timeout: 30_000 },
+    )
+    assert.equal(reuseRes.status, 0, reuseRes.stderr)
+    assert.ok(reuseRes.stdout.includes('复用已在跑的窗口'), reuseRes.stdout)
+    assert.ok(reuseRes.stdout.includes(`READY ${normalState.url}`), reuseRes.stdout)
+
+    const stopRes = spawnSync(
+      process.execPath,
+      ['--import', 'tsx/esm', join(ROOT, 'tools/dev/window.ts'), '--stop', '--home', home],
+      { cwd: ROOT, encoding: 'utf8', timeout: 30_000 },
+    )
+    assert.equal(stopRes.status, 0, stopRes.stderr)
+  } finally {
+    for (const pid of pidsToClean) {
+      try { process.kill(pid, 'SIGKILL') } catch { /* exited */ }
+    }
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

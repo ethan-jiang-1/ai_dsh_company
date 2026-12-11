@@ -9,23 +9,29 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
+  buildInstanceLaunchConfig,
   buildInstanceRecord,
   classifyHomeArgInCommand,
   devInstanceLedgerPath,
   evaluateDshOpenNames,
   extractExpectedPort,
+  extractLauncherPatchPaths,
   formatLiveProbeText,
   instanceReusable,
   isPermissionError,
   matchesDshCommandLine,
+  normalizeLaunchConfig,
   openNamesTouchForeignDshLock,
   openNamesTouchHome,
+  parseExplicitPort,
+  parseFlagValue,
   parseListeningPortsByPid,
   parseLsofFieldNames,
   readForeignWriterLease,
   readHomeInstanceLedgers,
   redactDiagText,
   resolvePhysicalPath,
+  resolveWorkspaceArg,
   windowStatePath,
 } from '../../tools/lib/core/dev-instance.ts'
 
@@ -297,5 +303,217 @@ describe('dev-instance 纯判据与 live 诊断格式化', () => {
     expect(degraded).toContain('unknown: lsof unavailable')
     expect(degraded).toContain('HTTP 409')
     expect(degraded).toContain('Plugin Inventory: unavailable (http 500)')
+  })
+
+  // 负例留证 2026-12-11：移除 expectedLaunchConfig 或 overlay mtime 校验任一分支，下列双向互补用例即红。
+  it('launchConfig 解析、规范化与双向串用隔离判据（debug/diag/mode/workspace/overlays/mtime/旧账本）', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'dev-instance-launch-'))
+    try {
+      const wsDefault = join(dir, 'company-workspace')
+      const wsOther = join(dir, 'other-workspace')
+      const diagOverlay = join(dir, 'dev-diag.overlay.yml')
+      const debugOverlay = join(dir, 'debug.overlay.yml')
+      const customOverlay = join(dir, 'custom.overlay.yml')
+      mkdirSync(wsDefault, { recursive: true })
+      mkdirSync(wsOther, { recursive: true })
+      writeFileSync(diagOverlay, '- insert: []\n', 'utf8')
+      writeFileSync(debugOverlay, '- insert: []\n', 'utf8')
+      writeFileSync(customOverlay, '- insert: []\n', 'utf8')
+
+      expect(parseFlagValue(['--port', '--link', '--home=h1', '--home', 'h2'], '--home')).toBe('h2')
+      expect(parseFlagValue(['--port', '--link'], '--port')).toBeUndefined()
+      expect(parseExplicitPort([])).toBeUndefined()
+      expect(parseExplicitPort(['--port', '0'])).toBeUndefined()
+      expect(parseExplicitPort(['--port=abc'])).toBeUndefined()
+      expect(parseExplicitPort(['--port=4567'])).toBe(4567)
+      expect(resolveWorkspaceArg(['--workspace', 'other-workspace'], wsDefault, dir)).toBe(resolvePhysicalPath(wsOther))
+      expect(resolveWorkspaceArg([], wsDefault, dir)).toBe(resolvePhysicalPath(wsDefault))
+      expect(extractLauncherPatchPaths(['--patch', diagOverlay, `--patch=${customOverlay}`, '--patch', ''])).toEqual([
+        diagOverlay,
+        customOverlay,
+      ])
+
+      const baseLaunch = buildInstanceLaunchConfig({
+        mode: 'tarball',
+        launcherArgs: ['--patch', diagOverlay, `--patch=${customOverlay}`, '--patch', diagOverlay],
+        workspace: wsDefault,
+        passthroughArgs: ['--port', '0'],
+        debug: false,
+        diag: true,
+      })
+      expect(baseLaunch.overlays).toEqual([resolvePhysicalPath(customOverlay), resolvePhysicalPath(diagOverlay)].sort())
+      expect(baseLaunch.explicitPort).toBeUndefined()
+
+      const startedMs = Date.now() + 5_000
+      const startedAt = new Date(startedMs).toISOString()
+      const rec = buildInstanceRecord({
+        repoRoot: dir,
+        home: join(dir, 'home'),
+        url: 'http://127.0.0.1:51001/?token=t',
+        pid: 1001,
+        startedAt,
+        launchConfig: baseLaunch,
+      })
+      const baseInput = {
+        home: join(dir, 'home'),
+        entry: rec,
+        pidAliveFn: (pid: unknown) => pid === 1001,
+        overlayMtimeFn: () => startedMs - 1_000,
+      }
+
+      // 同参（不同 overlay 顺序 + 未归一化路径 + 真实盘面 overlay mtimeFn）命中热复用
+      const pastStartedMs = Date.now() + 10_000
+      const pastRec = buildInstanceRecord({
+        repoRoot: dir,
+        home: join(dir, 'home'),
+        url: 'http://127.0.0.1:51001/?token=t',
+        pid: 1001,
+        startedAt: new Date(pastStartedMs).toISOString(),
+        launchConfig: baseLaunch,
+      })
+      expect(instanceReusable({
+        home: join(dir, 'home'),
+        entry: pastRec,
+        pidAliveFn: pid => pid === 1001,
+        expectedLaunchConfig: normalizeLaunchConfig({
+          ...baseLaunch,
+          overlays: [customOverlay, diagOverlay],
+          workspace: wsDefault,
+        }),
+      }).reusable).toBe(true)
+
+      // 双向拒绝矩阵
+      const debugConfig = buildInstanceLaunchConfig({
+        mode: 'tarball',
+        launcherArgs: ['--patch', diagOverlay, '--patch', debugOverlay],
+        workspace: wsDefault,
+        debug: true,
+        diag: true,
+      })
+      const debugRec = buildInstanceRecord({
+        repoRoot: dir,
+        home: join(dir, 'home'),
+        url: 'http://127.0.0.1:51002/?token=t',
+        pid: 1002,
+        startedAt,
+        launchConfig: debugConfig,
+      })
+      // debug -> normal
+      const debugToNormal = instanceReusable({
+        home: join(dir, 'home'),
+        entry: debugRec,
+        pidAliveFn: pid => pid === 1002,
+        expectedLaunchConfig: { ...baseLaunch, overlays: [diagOverlay] },
+        overlayMtimeFn: () => startedMs - 1_000,
+      })
+      expect(debugToNormal.reusable).toBe(false)
+      expect(debugToNormal.reasons.some(r => r.includes('launch debug mismatch'))).toBe(true)
+
+      // normal -> debug
+      const normalToDebug = instanceReusable({
+        ...baseInput,
+        expectedLaunchConfig: debugConfig,
+      })
+      expect(normalToDebug.reusable).toBe(false)
+      expect(normalToDebug.reasons.some(r => r.includes('launch debug mismatch'))).toBe(true)
+
+      // diag -> no-diag
+      expect(instanceReusable({
+        ...baseInput,
+        expectedLaunchConfig: { ...baseLaunch, diag: false, overlays: [customOverlay] },
+      }).reasons.some(r => r.includes('launch diag mismatch'))).toBe(true)
+
+      // tarball -> link
+      expect(instanceReusable({
+        ...baseInput,
+        expectedLaunchConfig: { ...baseLaunch, mode: 'link' },
+      }).reasons.some(r => r.includes('launch mode mismatch'))).toBe(true)
+
+      // workspace 切换
+      expect(instanceReusable({
+        ...baseInput,
+        expectedLaunchConfig: { ...baseLaunch, workspace: wsOther },
+      }).reasons.some(r => r.includes('launch workspace mismatch'))).toBe(true)
+
+      // explicitPort 变更
+      expect(instanceReusable({
+        ...baseInput,
+        expectedLaunchConfig: { ...baseLaunch, explicitPort: 4567 },
+      }).reasons.some(r => r.includes('launch port mismatch'))).toBe(true)
+
+      // overlays 变更
+      expect(instanceReusable({
+        ...baseInput,
+        expectedLaunchConfig: { ...baseLaunch, overlays: [diagOverlay] },
+      }).reasons.some(r => r.includes('launch overlays mismatch'))).toBe(true)
+
+      // overlay mtime 晚于 startedAt & overlay 缺失
+      expect(instanceReusable({
+        ...baseInput,
+        expectedLaunchConfig: baseLaunch,
+        overlayMtimeFn: p => (p === resolvePhysicalPath(customOverlay) ? startedMs + 1_000 : startedMs - 1_000),
+      }).reasons.some(r => r.includes('overlay changed after instance started'))).toBe(true)
+      expect(instanceReusable({
+        ...baseInput,
+        expectedLaunchConfig: baseLaunch,
+        overlayMtimeFn: () => undefined,
+      }).reasons.some(r => r.includes('overlay missing'))).toBe(true)
+
+      // 旧格式账本（缺 launchConfig 或畸形 launchConfig）：默认普通启动兼容复用，非默认参数拒绝
+      const legacyRec = buildInstanceRecord({
+        repoRoot: dir,
+        home: join(dir, 'home'),
+        url: 'http://127.0.0.1:51003/?token=t',
+        pid: 1003,
+        startedAt,
+      })
+      const legacyDefault = {
+        mode: 'tarball' as const,
+        debug: false,
+        diag: true,
+        overlays: [diagOverlay],
+        workspace: wsDefault,
+      }
+      expect(instanceReusable({
+        home: join(dir, 'home'),
+        entry: legacyRec,
+        pidAliveFn: pid => pid === 1003,
+        expectedLaunchConfig: legacyDefault,
+        overlayMtimeFn: () => startedMs - 1_000,
+      }).reusable).toBe(true)
+
+      for (const nonDefault of [
+        { ...legacyDefault, debug: true },
+        { ...legacyDefault, diag: false, overlays: [] },
+        { ...legacyDefault, mode: 'link' as const },
+        { ...legacyDefault, explicitPort: 4567 },
+        { ...legacyDefault, overlays: [diagOverlay, customOverlay] },
+        { ...legacyDefault, workspace: wsOther },
+      ]) {
+        expect(instanceReusable({
+          home: join(dir, 'home'),
+          entry: { ...legacyRec, launchConfig: { mode: 'bad' } },
+          pidAliveFn: pid => pid === 1003,
+          expectedLaunchConfig: nonDefault,
+          overlayMtimeFn: () => startedMs - 1_000,
+        }).reusable).toBe(false)
+      }
+      for (const badShape of [
+        { mode: 'tarball', debug: 'yes', diag: true, overlays: [], workspace: wsDefault },
+        { mode: 'tarball', debug: false, diag: true, overlays: [], workspace: '' },
+        { mode: 'tarball', debug: false, diag: true, overlays: [123], workspace: wsDefault },
+        { mode: 'tarball', debug: false, diag: true, overlays: [], workspace: wsDefault, explicitPort: 0 },
+      ]) {
+        expect(instanceReusable({
+          home: join(dir, 'home'),
+          entry: { ...legacyRec, launchConfig: badShape },
+          pidAliveFn: pid => pid === 1003,
+          expectedLaunchConfig: { ...legacyDefault, debug: true },
+          overlayMtimeFn: () => startedMs - 1_000,
+        }).reusable).toBe(false)
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 })

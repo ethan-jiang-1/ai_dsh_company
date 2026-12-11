@@ -28,7 +28,13 @@ import {
 import type { Readable } from 'node:stream'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { buildInstanceRecord, devInstanceLedgerPath } from '../lib/core/dev-instance.ts'
+import {
+  buildInstanceLaunchConfig,
+  buildInstanceRecord,
+  devInstanceLedgerPath,
+  parseFlagValue,
+  resolveWorkspaceArg,
+} from '../lib/core/dev-instance.ts'
 import {
   devTarballName,
   ensureDefaultPort,
@@ -60,10 +66,6 @@ interface BuildStampShape {
 const here = fileURLToPath(import.meta.url)
 const root = resolve(dirname(here), '../..')
 const args = process.argv.slice(2)
-const valueOf = (name: string): string | undefined => {
-  const index = args.indexOf(name)
-  return index >= 0 ? args[index + 1] : undefined
-}
 if (args.includes('--help') || args.includes('-h')) {
   console.log('用法：pnpm company [--link] [--install-only] [--rebuild] [--diag] [--stop-home-holders] '
     + `[--patch <overlay.yml>] [--port <n>] [--no-open] [--home <DSH_HOME>] [--workspace <dir>]
@@ -80,7 +82,7 @@ dev-only：默认 tsc + tsdown + npm pack → \`dsh plugin --profile company add
   process.exit(0)
 }
 const mode = resolveDevMode(args)
-const home = resolve(valueOf('--home') ?? process.env.DSH_HOME ?? join(root, 'runtime/harness-home'))
+const home = resolve(parseFlagValue(args, '--home') ?? process.env.DSH_HOME ?? join(root, 'runtime/harness-home'))
 const homeCheck = devHomeStatus(home)
 if (homeCheck.kind !== 'ok') {
   console.error(`company(dev): ${homeCheck.warning}（--home=${home}）`)
@@ -88,7 +90,7 @@ if (homeCheck.kind !== 'ok') {
 }
 const diagMode = args.includes('--diag')
 const stopHoldersMode = args.includes('--stop-home-holders')
-const workspace = resolve(valueOf('--workspace') ?? join(root, 'company-workspace'))
+const workspace = resolveWorkspaceArg(args, join(root, 'company-workspace'), process.cwd())
 if (!existsSync(workspace)) {
   console.error(`company(dev): workspace 不存在：${workspace}；先 pnpm bundle:init`)
   process.exit(2)
@@ -110,6 +112,7 @@ const stateDir = join(home, 'tmp/dev-pack')
 const rawPassthrough: string[] = []
 for (let i = 0; i < args.length; i += 1) {
   if (args[i] === '--home' || args[i] === '--workspace') { i += 1; continue }
+  if (args[i]?.startsWith('--home=') || args[i]?.startsWith('--workspace=')) continue
   if (
     args[i] === '--link'
     || args[i] === '--rebuild'
@@ -129,6 +132,13 @@ if (diagMode && !launcherArgs.includes(devDiagOverlay)) {
   launcherArgs.push('--patch', devDiagOverlay)
 }
 const usesDevDiag = launcherArgs.some(arg => arg.endsWith('dev-diag.overlay.yml'))
+const expectedLaunchConfig = buildInstanceLaunchConfig({
+  mode,
+  launcherArgs,
+  workspace,
+  passthroughArgs: passthrough,
+  diag: diagMode,
+})
 // 端口是环境状态：没点名 --port 时交系统分配，避免撞上日常 GUI（通常 3080）。
 const childArgs = ensureDefaultPort(passthrough)
 const env: NodeJS.ProcessEnv = {
@@ -363,6 +373,7 @@ const tee = (stream: Readable, target: NodeJS.WriteStream, sink: NodeJS.Writable
           home,
           url: banner.url,
           pid: child.pid,
+          launchConfig: expectedLaunchConfig,
         }), null, 2)}\n`, { mode: 0o600 })
       }
     }

@@ -27,7 +27,16 @@ import { StringDecoder } from 'node:string_decoder'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { COMPANY_ROLE_IDS, COMPANY_SUPPORT_PRESET_IDS } from '../lib/company/company-roles.ts'
-import { buildInstanceRecord, devInstanceLedgerPath, instanceReusable, windowStatePath } from '../lib/core/dev-instance.ts'
+import {
+  buildInstanceLaunchConfig,
+  buildInstanceRecord,
+  devInstanceLedgerPath,
+  instanceReusable,
+  parseFlagValue,
+  resolveWorkspaceArg,
+  windowStatePath,
+} from '../lib/core/dev-instance.ts'
+import { resolveDevMode, splitLauncherPatchArgs } from '../lib/core/dev-install.ts'
 import { devHomeStatus } from '../lib/core/runtime-home.ts'
 import { companyCookie, companyRpc } from '../lib/probe/probe-web.ts'
 import { WINDOW_BUDGETS, inventoryProblems, parseBanner, readyLine, rosterProblems, unknownText } from '../lib/core/window-contract.ts'
@@ -94,7 +103,7 @@ READY <http://127.0.0.1:<port>/?token=…>。
 --home               = 用哪个 DSH_HOME（并行探索各用各的；缺省 runtime/harness-home）。`)
   process.exit(0)
 }
-const DSH_HOME = resolve(homeFlag ?? process.env.DSH_HOME ?? join(ROOT, 'runtime/harness-home'))
+const DSH_HOME = resolve(parseFlagValue(args, '--home') ?? process.env.DSH_HOME ?? join(ROOT, 'runtime/harness-home'))
 const homeCheck = devHomeStatus(DSH_HOME)
 if (homeCheck.kind !== 'ok') {
   console.error(`window: ${homeCheck.warning}（--home=${DSH_HOME}）`)
@@ -129,6 +138,19 @@ const hasHomeFlag = passthroughArgs.includes('--home') || passthroughArgs.some(a
 const debugOverlayArgs = debugMode && !passthroughArgs.some(arg => arg.endsWith('debug.overlay.yml'))
   ? ['--patch', join(ROOT, 'tools/dev/overlays/debug.overlay.yml')]
   : []
+const devDiagOverlay = join(ROOT, 'tools/dev/overlays/dev-diag.overlay.yml')
+const { launcherArgs: expectedLauncherArgs } = splitLauncherPatchArgs([...debugOverlayArgs, ...passthroughArgs], process.cwd())
+if (!noDiag && !expectedLauncherArgs.includes(devDiagOverlay)) {
+  expectedLauncherArgs.push('--patch', devDiagOverlay)
+}
+const expectedLaunchConfig = buildInstanceLaunchConfig({
+  mode: resolveDevMode(passthroughArgs),
+  launcherArgs: expectedLauncherArgs,
+  workspace: resolveWorkspaceArg(passthroughArgs, join(ROOT, 'company-workspace'), process.cwd()),
+  passthroughArgs,
+  debug: debugMode,
+  diag: !noDiag,
+})
 const companyArgs = [
   '--no-open',
   ...(noDiag ? [] : ['--diag']),
@@ -236,23 +258,29 @@ if (stopMode) {
   process.exit(0)
 }
 
-// 幂等：健康窗口直接复用同一个 URL（复用纯判据 `instanceReusable`）；--restart/--fresh 或状态失效才重新 boot。
+// 幂等：健康窗口且启动配置一致时直接复用同一个 URL（复用纯判据 `instanceReusable`）；--restart/--fresh 或配置/状态失效才停旧重起。
 {
   const state = readState()
   const reuseCheck = state === undefined
-    ? { reusable: false }
+    ? { reusable: false, reasons: [] as string[] }
     : instanceReusable({
       profile: 'company',
       home: DSH_HOME,
       entry: state,
       pidAliveFn: () => stateInstanceAlive(state),
+      expectedLaunchConfig,
     })
   if (!restartMode && reuseCheck.reusable && state !== undefined && typeof state.url === 'string' && await reachable(state.url)) {
     console.log(`window: 复用已在跑的窗口（pid ${unknownText(state.dshPid, unknownText(state.pid))}；--restart 可重起）`)
     console.log(readyLine(state.url))
     process.exit(0)
   }
-  if (state !== undefined) await stopExisting()
+  if (state !== undefined) {
+    if (!restartMode && !reuseCheck.reusable && reuseCheck.reasons.length > 0) {
+      console.log(`window: 不复用已有窗口（${reuseCheck.reasons.join('；')}），正在停旧重起`)
+    }
+    await stopExisting()
+  }
 }
 
 // 启动前同 home 幽灵持锁检查：--fresh/--stop-home-holders 主动清理；否则发现持锁残留即 fail-fast 报错提示。
@@ -496,6 +524,7 @@ const windowRecord = {
     home: DSH_HOME,
     url: banner.url,
     pid: childPid,
+    launchConfig: expectedLaunchConfig,
   }),
   ...(dshPid === undefined ? {} : { dshPid }),
 }
