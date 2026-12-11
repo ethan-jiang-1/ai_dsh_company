@@ -116,7 +116,6 @@
     "@deepseek-ai/dsh-tool-jobs": "^0.2.2-rc.5",
     "@deepseek-ai/dsh-tool-present": "^0.2.2-rc.5",
     "@deepseek-ai/dsh-tool-schedule": "^0.2.2-rc.5",
-    "@deepseek-ai/dsh-tool-session-query": "^0.2.2-rc.5",
     "@deepseek-ai/dsh-tool-skill": "^0.2.2-rc.5",
     "@deepseek-ai/dsh-tool-subagent": "^0.2.2-rc.5",
     "@deepseek-ai/dsh-tool-subagent-control": "^0.2.2-rc.5",

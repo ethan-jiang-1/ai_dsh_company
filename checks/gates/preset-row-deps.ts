@@ -3,6 +3,11 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { flattenCordisRows, loadCordisYaml } from '../../tools/lib/core/repo-markdown.ts'
 import { errorMessage, unknownText } from '../../tools/lib/core/window-contract.ts'
+import {
+  ALLOWED_PACK_EXPERIMENTAL_SET,
+  collectVendorExperimentalPackages,
+  findDisallowedExperimentalPackage,
+} from './lib/experimental-packages.ts'
 import type { GateContext } from './lib/worktree-files.ts'
 
 // ── 7. 依赖三向镜像门禁（R5a 起：preset/patch 行 ↔ pack peers ↔ 根 devDeps；src 导入 ↔ pack peers & devDeps）──
@@ -10,6 +15,8 @@ import type { GateContext } from './lib/worktree-files.ts'
 // 负例留证 2026-11-16：patch insert 行引用未声明依赖（@deepseek-ai/dsh-nonexistent-probe）→ patch-dep 红点名行 id；还原 → 绿。
 // 负例留证 2026-11-28：从根 package.json devDependencies 删 @deepseek-ai/dsh-tool-bash →
 //   `FAIL root-row-dep: … 缺 workspace 链接：@deepseek-ai/dsh-tool-bash`；还原 → 绿。
+// 负例留证 2026-12-11：向 cordis.patch.yml 或 presets/ceo/agent.cordis.yml（含 group:true 嵌套）插入未在白名单内的实验包
+//   `@deepseek-ai/dsh-cua`，或传入空 vendor/dsh/packages/experimental → `FAIL patch-experimental / preset-experimental`；还原 → 绿。
 const pkgName = (spec: string): string => /^(@[^/]+\/[^/]+)/.exec(spec)?.[1] ?? spec
 
 function walkSrc(dir: string): string[] {
@@ -46,12 +53,35 @@ export function run({ root, ok, fail }: GateContext): void {
     ? readdirSync(presetsRoot).filter(name => existsSync(join(presetsRoot, name, 'agent.cordis.yml'))).sort()
     : []
 
+  const expResult = collectVendorExperimentalPackages(root)
+  if (!expResult.ok) {
+    fail('preset-experimental', expResult.error)
+  }
+
   const rowPlugins = new Set<string>()
   const missingRootRows = new Set<string>()
   for (const role of presetNames) {
-    const text = readFileSync(join(presetsRoot, role, 'agent.cordis.yml'), 'utf8')
-    for (const m of text.matchAll(/name:\s*'(@deepseek-ai\/[^']+)'/g)) {
-      const spec = m[1] ?? ''
+    const presetPath = join(presetsRoot, role, 'agent.cordis.yml')
+    let presetOps: unknown = []
+    try {
+      presetOps = loadCordisYaml(readFileSync(presetPath, 'utf8'))
+    } catch (error: unknown) {
+      fail('preset-dep', `${role}/agent.cordis.yml 解析失败：${errorMessage(error)}`)
+      continue
+    }
+    const presetRows = [
+      ...(Array.isArray(presetOps)
+        ? presetOps.filter((op): op is { readonly id?: unknown; readonly name?: unknown; readonly disabled?: unknown } =>
+          op !== null && typeof op === 'object' && typeof (op as { readonly name?: unknown }).name === 'string')
+        : []),
+      ...flattenCordisRows(presetOps),
+    ]
+    const seenSpecs = new Set<string>()
+    for (const row of presetRows) {
+      if (typeof row.name !== 'string' || !row.name.startsWith('@deepseek-ai/')) continue
+      const spec = row.name
+      if (seenSpecs.has(spec)) continue
+      seenSpecs.add(spec)
       const pkg = pkgName(spec)
       rowPlugins.add(spec)
       if (!packDeps.has(pkg)) {
@@ -59,6 +89,15 @@ export function run({ root, ok, fail }: GateContext): void {
           'preset-dep',
           `${role} 的行引用 ${spec}，但 pack 依赖声明（dependencies ∪ peerDependencies）里没有 ${pkg}（安装后解析不到 → preset broken）`,
         )
+      }
+      if (expResult.ok) {
+        const badExp = findDisallowedExperimentalPackage(spec, expResult.packages)
+        if (badExp !== null) {
+          fail(
+            'preset-experimental',
+            `${role} 的组合行引用未在白名单内的实验包 ${badExp}（白名单仅限：${[...ALLOWED_PACK_EXPERIMENTAL_SET].join(', ')}）`,
+          )
+        }
       }
       if (!rootDevDeps.has(pkg)) missingRootRows.add(pkg)
     }
@@ -86,6 +125,27 @@ export function run({ root, ok, fail }: GateContext): void {
       )
     }
     if (!rootDevDeps.has(pkg)) missingRootRows.add(pkg)
+  }
+  const allPatchRows = [
+    ...(Array.isArray(patchOps)
+      ? patchOps.filter((op): op is { readonly id?: unknown; readonly name?: unknown; readonly disabled?: unknown } =>
+        op !== null && typeof op === 'object' && typeof (op as { readonly name?: unknown }).name === 'string')
+      : []),
+    ...flattenCordisRows(patchOps),
+  ]
+  for (const row of allPatchRows) {
+    if (row.disabled === true) continue
+    if (typeof row.name !== 'string' || !row.name.startsWith('@')) continue
+    if (expResult.ok) {
+      const badExp = findDisallowedExperimentalPackage(row.name, expResult.packages)
+      if (badExp !== null) {
+        const rowId = unknownText(row.id, '(无 id)')
+        fail(
+          'patch-experimental',
+          `cordis.patch.yml 行 ${rowId} 引用未在白名单内的实验包 ${badExp}（开发态实验插件请走 tools/dev/overlays/*.yml，严禁进发行 bundle）`,
+        )
+      }
+    }
   }
 
   if (missingRootRows.size > 0) {

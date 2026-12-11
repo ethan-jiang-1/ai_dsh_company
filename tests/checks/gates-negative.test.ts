@@ -1108,3 +1108,118 @@ test('零语料守卫：md-utf8 与 client-halves 不得把空语料印成通过
     assert.ok(messages.some(message => message.startsWith('OK client-halves')), messages.join('\n'))
   } finally { rmSync(emptyRoot, { recursive: true, force: true }) }
 })
+
+// 负例留证 2026-12-11：S2 动态实验包四口守卫 + 空语料负控（含非实验前缀 dsh-cua / dsh-tool-ralph / dsh-tool-session-query 与白名单放行）。
+test('S2 实验包四口守卫（preset-row-deps / pack-shape / src-layering）：动态扫描、非前缀实验包、白名单与空语料负控', () => {
+  // 1. 空语料 / 目录缺失 fail-closed（不得空集假绿）
+  const emptyVendorRoot = mkdtempSync(join(tmpdir(), 'gates-exp-empty-'))
+  try {
+    mkdirSync(join(emptyVendorRoot, 'vendor/dsh'), { recursive: true })
+    mkdirSync(join(emptyVendorRoot, 'packages/company-pack/src/host'), { recursive: true })
+    cpSync(join(ROOT, 'package.json'), join(emptyVendorRoot, 'package.json'))
+    cpSync(join(ROOT, 'packages/company-pack/package.json'), join(emptyVendorRoot, 'packages/company-pack/package.json'))
+    cpSync(join(ROOT, 'packages/company-pack/LICENSE'), join(emptyVendorRoot, 'packages/company-pack/LICENSE'))
+    cpSync(join(ROOT, 'packages/company-pack/cordis.patch.yml'), join(emptyVendorRoot, 'packages/company-pack/cordis.patch.yml'))
+    cpSync(join(ROOT, 'packages/company-pack/presets'), join(emptyVendorRoot, 'packages/company-pack/presets'), { recursive: true })
+    cpSync(join(ROOT, 'tools/lib/core/compat-tags.json'), join(emptyVendorRoot, 'tools/lib/core/compat-tags.json'))
+
+    assertFail('pack-shape：vendor experimental 目录缺失 → 红', run(packShape, emptyVendorRoot), '实验包目录缺失')
+    assertFail('preset-row-deps：vendor experimental 目录缺失 → 红', run(presetRowDeps, emptyVendorRoot), '实验包目录缺失')
+    assertFail('src-layering：vendor experimental 目录缺失 → 红', run(srcLayering, emptyVendorRoot), '实验包目录缺失')
+
+    mkdirSync(join(emptyVendorRoot, 'vendor/dsh/packages/experimental'), { recursive: true })
+    assertFail('pack-shape：vendor experimental 空目录 → 红', run(packShape, emptyVendorRoot), '实验包目录为空')
+    assertFail('preset-row-deps：vendor experimental 空目录 → 红', run(presetRowDeps, emptyVendorRoot), '实验包目录为空')
+    assertFail('src-layering：vendor experimental 空目录 → 红', run(srcLayering, emptyVendorRoot), '实验包目录为空')
+  } finally { rmSync(emptyVendorRoot, { recursive: true, force: true }) }
+
+  // 2. 四口负控与白名单正例（使用真实 vendor/dsh/packages/experimental 全集）
+  const root = mkdtempSync(join(tmpdir(), 'gates-exp-ports-'))
+  try {
+    mkdirSync(join(root, 'packages/company-pack'), { recursive: true })
+    mkdirSync(join(root, 'tools/lib/core'), { recursive: true })
+    cpSync(join(ROOT, 'package.json'), join(root, 'package.json'))
+    cpSync(join(ROOT, 'packages/company-pack/package.json'), join(root, 'packages/company-pack/package.json'))
+    cpSync(join(ROOT, 'packages/company-pack/LICENSE'), join(root, 'packages/company-pack/LICENSE'))
+    cpSync(join(ROOT, 'packages/company-pack/cordis.patch.yml'), join(root, 'packages/company-pack/cordis.patch.yml'))
+    cpSync(join(ROOT, 'packages/company-pack/presets'), join(root, 'packages/company-pack/presets'), { recursive: true })
+    cpSync(join(ROOT, 'packages/company-pack/src'), join(root, 'packages/company-pack/src'), { recursive: true })
+    cpSync(join(ROOT, 'tools/lib/core/compat-tags.json'), join(root, 'tools/lib/core/compat-tags.json'))
+
+    // 基线全绿（含白名单 playwright-mcp 的合法放行）
+    assert.equal(run(packShape, root).some(m => m.startsWith('FAIL')), false, '基线 packShape 应全绿')
+    assert.equal(run(presetRowDeps, root).some(m => m.startsWith('FAIL')), false, '基线 presetRowDeps 应全绿')
+    assert.equal(run(srcLayering, root).some(m => m.startsWith('FAIL')), false, '基线 srcLayering 应全绿')
+
+    // 口 1：presets/*/agent.cordis.yml（group: true 嵌套）注入非前缀实验包 @deepseek-ai/dsh-cua → 红
+    const ceoYamlPath = join(root, 'packages/company-pack/presets/ceo/agent.cordis.yml')
+    const origCeoYaml = readFileSync(ceoYamlPath, 'utf8')
+    writeFileSync(
+      ceoYamlPath,
+      origCeoYaml.replace(
+        "                name: '@deepseek-ai/dsh-browser-use'",
+        "                name: '@deepseek-ai/dsh-browser-use'\n              - id: bad-cua\n                name: '@deepseek-ai/dsh-cua'",
+      ),
+    )
+    assertFail('preset-row-deps：preset group 嵌套非前缀实验包 → 红', run(presetRowDeps, root), 'dsh-cua')
+    writeFileSync(ceoYamlPath, origCeoYaml)
+
+    // 口 2：cordis.patch.yml（insert 行 + 顶层替换行）注入实验包 → 红；disabled: true → 放行
+    const patchPath = join(root, 'packages/company-pack/cordis.patch.yml')
+    const origPatch = readFileSync(patchPath, 'utf8')
+    writeFileSync(patchPath, `${origPatch}\n    - id: bad-ralph\n      name: '@deepseek-ai/dsh-tool-ralph'\n`)
+    assertFail('preset-row-deps：cordis.patch insert 实验包 → 红', run(presetRowDeps, root), 'patch-experimental')
+    writeFileSync(patchPath, `- id: bad-top\n  name: '@deepseek-ai/dsh-cua'\n${origPatch}`)
+    assertFail('preset-row-deps：cordis.patch 顶层替换实验包 → 红', run(presetRowDeps, root), 'patch-experimental')
+    writeFileSync(patchPath, `- id: off-top\n  name: '@deepseek-ai/dsh-cua'\n  disabled: true\n${origPatch}`)
+    assert.equal(run(presetRowDeps, root).some(m => m.includes('patch-experimental')), false, 'disabled: true 行不应误报')
+    writeFileSync(patchPath, origPatch)
+
+    // 口 3：package.json（peerDependencies / optionalDependencies / dependencies / dsh.client.inject / optional 契约）
+    const packPath = join(root, 'packages/company-pack/package.json')
+    const origPack = readFileSync(packPath, 'utf8')
+    const mutatePack = (mutator: (p: Record<string, unknown>) => void): void => {
+      const parsed = JSON.parse(origPack) as Record<string, unknown>
+      mutator(parsed)
+      writeFileSync(packPath, JSON.stringify(parsed, null, 2))
+    }
+    mutatePack((p) => { (p.peerDependencies as Record<string, string>)['@deepseek-ai/dsh-tool-session-query'] = '^0.2.2-rc.5' })
+    assertFail('pack-shape：peerDependencies 含未白名单实验包 → 红', run(packShape, root), 'peerDependencies 禁止包含未在白名单内的实验包')
+
+    mutatePack((p) => { p.optionalDependencies = { '@deepseek-ai/dsh-cua': '^0.2.2-rc.5' } })
+    assertFail('pack-shape：optionalDependencies 含未白名单实验包 → 红', run(packShape, root), 'optionalDependencies 禁止包含未在白名单内的实验包')
+
+    mutatePack((p) => { p.dependencies = { '@deepseek-ai/dsh-cua': '^0.2.2-rc.5' } })
+    assertFail('pack-shape：dependencies 含未白名单实验包 → 红', run(packShape, root), 'dependencies 禁止包含未在白名单内的实验包')
+
+    mutatePack((p) => {
+      const dsh = p.dsh as { client: { inject: string[] } }
+      dsh.client.inject.push('@deepseek-ai/dsh-cua')
+    })
+    assertFail('pack-shape：dsh.client.inject 含未白名单实验包 → 红', run(packShape, root), 'dsh.client.inject 禁止注入未在白名单内的实验包')
+
+    mutatePack((p) => {
+      const meta = p.peerDependenciesMeta as Record<string, { optional: boolean }>
+      meta['@deepseek-ai/dsh-experimental-browser-use-playwright-mcp'] = { optional: false }
+    })
+    assertFail('pack-shape：白名单 playwright-mcp 失去 optional:true → 红', run(packShape, root), 'peerDependenciesMeta.optional')
+
+    mutatePack((p) => { p.optionalDependencies = { '@deepseek-ai/dsh-experimental-browser-use-playwright-mcp': '^0.2.2-rc.5' } })
+    assertFail('pack-shape：白名单 playwright-mcp 进 optionalDependencies → 红', run(packShape, root), '只允许作为 optional peerDependencies')
+    writeFileSync(packPath, origPack)
+
+    // 口 4：src/**（静态子路径 import / 动态 import / require / 注释豁免）
+    const probeSrc = join(root, 'packages/company-pack/src/host/zz-exp-probe.ts')
+    writeFileSync(probeSrc, "import '@deepseek-ai/dsh-cua/client'\n")
+    assertFail('src-layering：静态子路径导入实验包 → 红', run(srcLayering, root), 'dsh-cua')
+
+    writeFileSync(probeSrc, "export const load = () => import('@deepseek-ai/dsh-tool-ralph')\n")
+    assertFail('src-layering：动态 import 实验包 → 红', run(srcLayering, root), 'dsh-tool-ralph')
+
+    writeFileSync(probeSrc, "export const q = require('@deepseek-ai/dsh-tool-session-query')\n")
+    assertFail('src-layering：require 实验包 → 红', run(srcLayering, root), 'dsh-tool-session-query')
+
+    writeFileSync(probeSrc, "// import '@deepseek-ai/dsh-cua'\nexport const ok = 1\n")
+    assert.equal(run(srcLayering, root).some(m => m.startsWith('FAIL')), false, '注释中的实验包引用不应误报')
+  } finally { rmSync(root, { recursive: true, force: true }) }
+})

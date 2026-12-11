@@ -4,11 +4,18 @@ import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { expectedTag } from '../../tools/lib/core/pin.ts'
 import { errorMessage, unknownText } from '../../tools/lib/core/window-contract.ts'
+import {
+  ALLOWED_PACK_EXPERIMENTAL_SET,
+  collectVendorExperimentalPackages,
+  findDisallowedExperimentalPackage,
+} from './lib/experimental-packages.ts'
 import type { GateContext } from './lib/worktree-files.ts'
 
 // ── 6. pack 形状：dsh.bundle.patch 指向的文件存在 + 兼容矩阵覆盖钉住的 tag ──────
 // 负例留证 2026-09-27：patch 指向不存在文件 → pack-bundle 红；矩阵滤掉当前 tag → pack-compat 红。
 // 负例留证 2026-11-28：把 package.json files 改回 `lib/types/**/*.d.ts` → `FAIL pack-files: files 仍整树收 lib/types/**`；还原 → 绿。
+// 负例留证 2026-12-11：向 packages/company-pack/package.json peerDependencies / optionalDependencies / dsh.client.inject
+//   注入未白名单实验包 `@deepseek-ai/dsh-tool-session-query` 或 `@deepseek-ai/dsh-cua` → `FAIL pack-files`；还原 → 绿。
 const DTS_SPECIFIER_RE = /(?:from\s*|import\s*\(\s*|import\s+|declare\s+module\s*)["'](\.{0,2}(?:\/[^"']*)?)["']/g
 // 闭包用「import/from 全说明符」匹配：上面那条只捕获相对说明符（裸包名匹配成空串），而随包 d.ts 的
 // 裸包名同样必须能被消费端解析到；`declare module` 是环境声明、不是依赖，故不在此列。
@@ -16,7 +23,10 @@ const DTS_IMPORT_SPECIFIER_RE = /(?:from\s*|import\s*\(\s*|import\s+)["']([^"']+
 const HAS_EXTENSION_RE = /\.[^/.]+$/
 
 interface PackJsonShape {
-  readonly dsh?: { readonly bundle?: { readonly patch?: unknown } }
+  readonly dsh?: {
+    readonly bundle?: { readonly patch?: unknown }
+    readonly client?: { readonly inject?: unknown }
+  }
   readonly engines?: { readonly node?: unknown; readonly dsh?: unknown }
   readonly license?: unknown
   readonly repository?: unknown
@@ -30,6 +40,7 @@ interface PackJsonShape {
   readonly scripts?: { readonly prepublishOnly?: unknown }
   readonly bin?: unknown
   readonly dependencies?: Record<string, unknown>
+  readonly optionalDependencies?: Record<string, unknown>
   readonly peerDependencies?: Record<string, unknown>
   readonly peerDependenciesMeta?: Record<string, { readonly optional?: unknown } | undefined>
 }
@@ -308,7 +319,37 @@ export function run({ root, ok, fail, skip }: GateContext): void {
   if (pack.dependencies !== undefined && Object.keys(pack.dependencies).length > 0) {
     fileProblems.push('dependencies 非空（运行时依赖应走 peerDependencies；browser 两包也不进 dependencies）')
   }
-  for (const name of ['@deepseek-ai/dsh-browser-use', '@deepseek-ai/dsh-experimental-browser-use-playwright-mcp']) {
+  const expResult = collectVendorExperimentalPackages(root)
+  if (!expResult.ok) {
+    fileProblems.push(expResult.error)
+  } else {
+    for (const [section, deps] of [
+      ['dependencies', pack.dependencies],
+      ['optionalDependencies', pack.optionalDependencies],
+      ['peerDependencies', pack.peerDependencies],
+    ] as const) {
+      for (const dep of Object.keys(deps ?? {})) {
+        const badExp = findDisallowedExperimentalPackage(dep, expResult.packages)
+        if (badExp !== null) {
+          fileProblems.push(`package.json ${section} 禁止包含未在白名单内的实验包：${dep}（白名单仅限：${[...ALLOWED_PACK_EXPERIMENTAL_SET].join(', ')}）`)
+        }
+      }
+    }
+    const clientInject = pack.dsh?.client?.inject
+    if (Array.isArray(clientInject)) {
+      for (const item of clientInject) {
+        if (typeof item !== 'string') continue
+        const badExp = findDisallowedExperimentalPackage(item, expResult.packages)
+        if (badExp !== null) {
+          fileProblems.push(`package.json dsh.client.inject 禁止注入未在白名单内的实验包：${item}`)
+        }
+      }
+    }
+  }
+  for (const name of ['@deepseek-ai/dsh-browser-use', ...ALLOWED_PACK_EXPERIMENTAL_SET]) {
+    if (pack.optionalDependencies?.[name] !== undefined) {
+      fileProblems.push(`${name} 不得进 optionalDependencies，只允许作为 optional peerDependencies 声明`)
+    }
     if (pack.peerDependencies?.[name] !== undefined && pack.peerDependenciesMeta?.[name]?.optional !== true) {
       fileProblems.push(`${name} 是条件能力的 peer，必须标 peerDependenciesMeta.optional`)
     }
