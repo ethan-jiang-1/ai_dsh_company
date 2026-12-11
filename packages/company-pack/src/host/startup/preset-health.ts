@@ -65,6 +65,8 @@ function logPresetWarning(
   message: string,
 ): void {
   ctx.logger?.warn?.(message)
+  // logger 缺席或没有 warn 时，宿主仍要从 stderr 看见这行（dim12）。
+  process.stderr.write(`dsh: ${message}\n`)
 }
 
 /**
@@ -91,9 +93,7 @@ export function createPresetHealth(ctx: Context): PresetHealth {
     void report().then(({ ready, broken }) => {
       if (!ready || broken.length === 0 || warned) return
       warned = true
-      const message = presetHealthMessage(broken)
-      logPresetWarning(ctx, message)
-      process.stderr.write(`dsh: ${message}\n`)
+      logPresetWarning(ctx, presetHealthMessage(broken))
     })
   }
 
@@ -105,7 +105,10 @@ export function createPresetHealth(ctx: Context): PresetHealth {
       const inject = (ctx as unknown as {
         inject?: (deps: readonly string[], callback: (scoped: unknown) => void) => unknown
       }).inject
-      if (typeof inject !== 'function') return
+      if (typeof inject !== 'function') {
+        logPresetWarning(ctx, presetHealthAbsentMessage())
+        return
+      }
       inject.call(ctx, ['agentPresets'], (scoped) => {
         const candidate = (scoped as InjectedScoped).agentPresets
         if (candidate !== undefined) registry = candidate

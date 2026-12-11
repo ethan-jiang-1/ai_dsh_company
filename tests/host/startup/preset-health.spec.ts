@@ -71,17 +71,44 @@ describe('preset health', () => {
     expect(warnings[0]).toContain('1 preset(s) failed to mount')
   })
 
-  it('agentPresets 缺席超过宽限期时点名（不再静默 ready=false）', async () => {
+  it('agentPresets 缺席超过宽限期时点名（logger 与 stderr 都写）', async () => {
     vi.useFakeTimers()
+    const stderr: string[] = []
+    const spy = vi.spyOn(process.stderr, 'write').mockImplementation((chunk) => {
+      stderr.push(String(chunk))
+      return true
+    })
     try {
       const { ctx, warnings } = realCtx(undefined)
       createPresetHealth(ctx).start()
       await vi.advanceTimersByTimeAsync(PRESET_HEALTH_GRACE_MS - 1)
       expect(warnings).toEqual([])
+      expect(stderr.join('')).not.toContain('agentPresets')
       await vi.advanceTimersByTimeAsync(1)
       expect(warnings).toEqual([presetHealthAbsentMessage()])
-      expect(warnings[0]).toContain('agentPresets')
+      expect(stderr.join('')).toContain(presetHealthAbsentMessage())
     } finally {
+      spy.mockRestore()
+      vi.useRealTimers()
+    }
+  })
+
+  it('logger 没有 warn 时缺席仍写 stderr', async () => {
+    vi.useFakeTimers()
+    const stderr: string[] = []
+    const spy = vi.spyOn(process.stderr, 'write').mockImplementation((chunk) => {
+      stderr.push(String(chunk))
+      return true
+    })
+    try {
+      const ctx = new Context()
+      disposers.push(() => ctx.fiber.dispose())
+      ;(ctx.logger as unknown as { warn?: unknown }).warn = undefined
+      createPresetHealth(ctx).start()
+      await vi.advanceTimersByTimeAsync(PRESET_HEALTH_GRACE_MS)
+      expect(stderr.join('')).toContain(presetHealthAbsentMessage())
+    } finally {
+      spy.mockRestore()
       vi.useRealTimers()
     }
   })

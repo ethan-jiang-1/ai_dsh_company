@@ -3,7 +3,7 @@
 Status: implemented
 
 > Owns: `docs/guides/run-ops.md#1-运行环境双-home-与双-dsh-隔离`
-> Pin: `checks/lanes/preset.entry.ts`
+> Pin: 无 — 代价：车道只在活 home 被占时拒绝，不检查副本是不是同级。深一层的假红靠拒绝文案，keyless 规格看不出来。
 > Supersedes: 无
 
 ## 问题
@@ -26,7 +26,6 @@ Status: implemented
 
 ## 验证
 
-- `checks/lanes/preset.entry.ts`：pack 相对链接失效时，角色 skills 缺席即红；会话创建成功不能抵消这条。活 home 被 writer 占住时车道拒绝进入、不建会话。同级副本上，角色与 support preset 都能挂上，且各角色只看见自己的 skills。
-- keyless spec 不经过 profile 的相对链接，深一层拷贝在那里看不出来。
-- `checks/lanes/client-load.entry.ts`：产物指纹与源码不一致时拒绝跑页面；一致时真页面挂载失败会点名。实跑时挂载、控制台与样式注入都没有失败。
-- `pnpm smoke:surface` 在活 home 上停在同一把锁。把 `DSH_HOME` 指到同级副本后，client-load 与 preset 两条不再失败。
+- 活 home 被观察窗占住时，`tsx checks/lanes/preset.entry.ts` 拒绝进入、不建会话。pack 相对链接失效时，角色 skills 缺席即红；会话创建成功不能抵消这条。
+- 同级副本上，preset 车道挂上全部角色与 support，各角色只看见自己的 skills。`tsx checks/lanes/client-load.entry.ts` 真页面的挂载、控制台与样式注入都没有失败。
+- `pnpm smoke:surface` 在活 home 上停在同一把锁。`DSH_HOME` 指向同级副本后，client-load、preset、surface 三条都通过。副本用完已删除。keyless spec 不经过 profile 的相对链接，深一层拷贝在那里看不出来。

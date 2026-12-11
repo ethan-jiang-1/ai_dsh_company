@@ -22,6 +22,7 @@ import {
 } from '../contract/workspace-text.ts'
 import type { COMPANY_NS } from '../locales.ts'
 import { formatElapsedTimer, reconcilePulseDelegations } from '../contract/huddle-helpers.ts'
+import { elementInDocument } from '../contract/dom-anchors.ts'
 import { syncConversationPaneRole } from '../contract/pane-role.ts'
 import { useIsEmbeddedWorkshop } from '../contract/workshop-sessions.ts'
 import { cx } from '../contract/cx.ts'
@@ -55,8 +56,8 @@ export function createRightSidebarExpandedObservable(
     }
     if (typeof doc !== 'object' || doc === null) return false
     // 限定在未隐藏的当前会话右栏下查询，避免命中 RightbarRoot 保活的隐藏后台会话。
-    return doc.querySelector('[data-sidebar-right-session]:not([hidden]) [data-sidebar-right-open]') !== null
-      || (doc.querySelector('[data-sidebar-right-session]') === null && doc.querySelector('[data-sidebar-right-open]') !== null)
+    return elementInDocument(doc, '[data-sidebar-right-session]:not([hidden]) [data-sidebar-right-open]') !== null
+      || (elementInDocument(doc, '[data-sidebar-right-session]') === null && elementInDocument(doc, '[data-sidebar-right-open]') !== null)
   }
 
   let current = readExpanded()

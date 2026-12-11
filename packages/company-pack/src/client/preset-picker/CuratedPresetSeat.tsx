@@ -16,7 +16,6 @@ import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-cli
 import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type { COMPANY_NS } from '../locales.ts'
 import type { CuratedPresetSeatInjected, CuratedPresetSeatState } from './types.ts'
-import { composerCardOf } from '../contract/dom-anchors.ts'
 import { cx } from '../contract/cx.ts'
 import roleBadgeCss from '../contract/RoleBadge.module.css'
 import s from './CuratedPresetSeat.module.css'
@@ -168,7 +167,7 @@ export function CuratedPresetSeat({
           })}
           icon={<IconWarningOutlineRegular />}
           holdMs={REFUSAL_HOLD_MS}
-          anchor={composerCardOf(seatRef.current)}
+          anchor={seatRef.current}
           onDone={() => { dismissRefusal(toast.error) }}
         />
       )}

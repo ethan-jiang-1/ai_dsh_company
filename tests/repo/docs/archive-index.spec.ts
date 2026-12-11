@@ -44,6 +44,7 @@ const files = markdownUnder(ARCHIVE)
 
 describe('归档索引（_backlog/_archive）', () => {
   it('每个归档 README 的相对链接都能打开', () => {
+    expect(files.filter(file => file.endsWith('/README.md')).length).toBeGreaterThan(0)
     const dead: string[] = []
     for (const file of files) {
       if (!file.endsWith('/README.md')) continue
@@ -67,6 +68,7 @@ describe('归档索引（_backlog/_archive）', () => {
         queue.push(n)
       }
     }
+    expect(files.length).toBeGreaterThan(0)
     const orphans = files.map(f => normalize(f)).filter(f => !reached.has(f)).map(f => relative(ROOT, f))
     expect(orphans).toEqual([])
   })

@@ -186,7 +186,7 @@ Status: <状态>
 | `notes-archive-seal` | `archived/` 只许 class 目录 + `AGENTS.md` + `manifest.json`；每件 sha256 与 manifest 一致；**append-only**（相对 HEAD 不许改/删已封存项）。 |
 | `notes-supersession` | 说「取代/部分取代」的新文，旧文必须出现新文文件名（archived 豁免）；全部 `implemented` Note 须有活区或其它 `implemented` Note 入链（`orphansAnyDoc === 0`）；全部活跃 `rejected` Note 须有活 `docs/**/*.md` 入链（`rejectedOrphansDocs === 0`）。 |
 | `proposal-scheduled` | `proposed/` 只收已批 RFC：头部 12 个结构行内有「批准：」、`## 验收标准` 非空、状态仍是 `Status: proposed`。 |
-| `md-links` / `bare-path` | `md-links` 扫活跃树（含 `rejected/`）+ `docs/` + `_backlog` 活区；`bare-path` 扫 `proposed/` + `implemented/`（豁免 `rejected/` 兼容未构建路径）。`notes/archived/`、`_backlog/_archive/` 冻结层出链允许腐烂（`backlog-liveness` 另查归档卡 `去向=note/rejected` 落点）。 |
+| `md-links` / `bare-path` | `md-links` 扫活跃树（含 `rejected/`）+ `docs/` + `_backlog` 活区；`bare-path` 扫 `proposed/` + `implemented/`（豁免 `rejected/` 兼容未构建路径）。`notes/archived/` 与 `_backlog/_archive/` 里非索引正文的出链允许腐烂（`backlog-liveness` 另查归档卡 `去向=note/rejected` 落点）。`_backlog/_archive/**/README.md` 的相对链接必须能打开（`tests/repo/docs/archive-index.spec.ts`）。 |
 
 升级触发（不预铺）：同一类漂移第二次复发 → 升成门禁并同 diff 带负例；`Status:` 词表新增 → 词表与门禁同 diff 更新。
 

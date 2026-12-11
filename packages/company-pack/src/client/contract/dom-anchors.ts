@@ -22,13 +22,23 @@ export function composerCardOf(from: Element | null | undefined): HTMLElement | 
   return from?.closest<HTMLElement>(`[${UPSTREAM_DOM_ANCHORS.composerCard}]`) ?? null
 }
 
+/** 文档级查询的唯一实现。组件不得自己写 `document` / `doc` 的 querySelector。 */
+export function elementInDocument<T extends Element>(doc: ParentNode, selector: string): T | null {
+  return doc.querySelector<T>(selector)
+}
+
+/** 文档级 querySelectorAll 的唯一实现。 */
+export function elementsInDocument<T extends Element>(doc: ParentNode, selector: string): T[] {
+  return Array.from(doc.querySelectorAll<T>(selector))
+}
+
 /** 文档内所有同时带 content 与 session 属性的会话面板。 */
 export function conversationPanes(doc: Document): HTMLElement[] {
   const { conversationContent, conversationSession } = UPSTREAM_DOM_ANCHORS
-  return Array.from(doc.querySelectorAll<HTMLElement>(`[${conversationContent}][${conversationSession}]`))
+  return elementsInDocument<HTMLElement>(doc, `[${conversationContent}][${conversationSession}]`)
 }
 
 /** 带公司角色标记的会话内容面板（卸载清理；session 属性可能已经卸掉）。 */
 export function markedConversationPanes(doc: Document): HTMLElement[] {
-  return Array.from(doc.querySelectorAll<HTMLElement>(`[${UPSTREAM_DOM_ANCHORS.conversationContent}][data-company-role]`))
+  return elementsInDocument<HTMLElement>(doc, `[${UPSTREAM_DOM_ANCHORS.conversationContent}][data-company-role]`)
 }

@@ -12,7 +12,7 @@ Status: implemented
 
 ## 决定
 
-全局查询与上游属性名字面量只允许出现在 `dom-anchors.ts`。调用方只拿从自身元素出发的结果，或按会话 id 对上面板后再写 `data-company-role`。新增全局查询或散落属性名，结构守卫点名文件和行。
+全局查询与上游属性名字面量只允许出现在 `dom-anchors.ts`。`document.querySelector` 和 `doc.querySelector` 都算。调用方只拿从自身元素出发的结果，或按会话 id 对上面板后再写 `data-company-role`。拒选 toast 锚在座位自己的按钮上：座位不在 `data-composer-card` 里，向上找会得到 null。新增全局查询或散落属性名，结构守卫点名文件和行。
 
 ## 备选方案
 
@@ -25,4 +25,4 @@ Status: implemented
 
 ## 验证
 
-`tests/repo/structure/dom-seam.spec.ts`。在 `dom-anchors.ts` 以外的 client 源加 `document.querySelector` 或上游属性名字面量 → 点名该文件行；删掉 → 绿。
+`tests/repo/structure/dom-seam.spec.ts`。在 `dom-anchors.ts` 以外的 client 源加 `document.querySelector` 或 `doc.querySelector`，或散落上游属性名字面量 → 点名该文件行；删掉 → 绿。被扫的 client 源为空时也红。

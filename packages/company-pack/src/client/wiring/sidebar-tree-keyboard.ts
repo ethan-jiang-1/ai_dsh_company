@@ -10,6 +10,7 @@
  * 只接管「公司侧栏这一棵树」：带 `data-row-key` 的工作区/会话行，或搜索结果行
  * （`_searchResultRow`）。JsonTree、子代理谱系树等自带键盘语义的树不在范围内。
  */
+import { elementInDocument, elementsInDocument } from '../contract/dom-anchors.ts'
 
 /** 一次按键要执行的树动作。 */
 export type TreeKeyAction =
@@ -114,7 +115,7 @@ export interface SidebarTreeKeyboardDeps {
  * @returns 清理函数。
  */
 export function installSidebarTreeKeyboard(doc: Document, deps: Partial<SidebarTreeKeyboardDeps> = {}): () => void {
-  const trees = (): HTMLElement[] => Array.from(doc.querySelectorAll<HTMLElement>('[role="tree"]')).filter(ownedTree)
+  const trees = (): HTMLElement[] => elementsInDocument<HTMLElement>(doc, '[role="tree"]').filter(ownedTree)
   const roving = new WeakMap<Element, HTMLElement>()
   const sync = (): void => {
     for (const tree of trees()) {
@@ -156,7 +157,7 @@ export function installSidebarTreeKeyboard(doc: Document, deps: Partial<SidebarT
     if (!(target instanceof HTMLInputElement)) return false
     const placeholder = deps.searchPlaceholder?.() ?? ''
     if (placeholder === '' || target.placeholder !== placeholder) return false
-    const tree = doc.querySelector<HTMLElement>('[role="tree"] [class*="_searchResultRow"]')?.closest<HTMLElement>('[role="tree"]')
+    const tree = elementInDocument<HTMLElement>(doc, '[role="tree"] [class*="_searchResultRow"]')?.closest<HTMLElement>('[role="tree"]')
     if (tree === null || tree === undefined || !tree.hasAttribute(TREE_MARK)) return false
     const first = rowsOf(tree)[0]
     if (first === undefined) return false
@@ -220,8 +221,8 @@ export function installSidebarTreeKeyboard(doc: Document, deps: Partial<SidebarT
     mutations?.disconnect()
     doc.removeEventListener('focusin', onFocusIn, true)
     doc.removeEventListener('keydown', onKeyDown, true)
-    for (const row of Array.from(doc.querySelectorAll<HTMLElement>(`[${ROW_MARK}]`))) row.removeAttribute(ROW_MARK)
-    for (const tree of Array.from(doc.querySelectorAll<HTMLElement>(`[${TREE_MARK}]`))) tree.removeAttribute(TREE_MARK)
+    for (const row of elementsInDocument<HTMLElement>(doc, `[${ROW_MARK}]`)) row.removeAttribute(ROW_MARK)
+    for (const tree of elementsInDocument<HTMLElement>(doc, `[${TREE_MARK}]`)) tree.removeAttribute(TREE_MARK)
   }
 }
 

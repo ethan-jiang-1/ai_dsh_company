@@ -19,7 +19,7 @@
 | `worker` / `worker-researcher` / `worker-orchestrator` | 梦之队 Worker（执行手 / 只读调研 / 小工头） | system | — | support：不占编制、不组队/不 workflow、不注入公司手册、不装 control 工具；fan-out 件数由父代理 brief 决定 |
 | `quality-loop-producer` / `quality-loop-verifier` | 质量环能力档（产出者 / 验证者，验证者只读） | system | — | support：共享 `quality-loop-` 前缀，不占编制/不注入手册/不装 control；自带方法槽与 `quality-loop` skill，由 VP-Eng 命名行点名（见 [delegation.md §1](./delegation.md#1-命名委托工具)） |
 
-实测：`agentPresets/list`。
+实测：`agentPresets/list`。服务缺席时启动日志点名，见 [Note](../../notes/implemented/process/2026-12-11-absent-preset-service-is-logged.md)。
 
 - **`worker-researcher` 定位**：属于 worker family 的只读调研档（对应 CEO 的 `subagent_research`），不是公司角色；SyRS/IRS/V&V 由 CEO 按需指派 owner。
 - **worker family 注入与控制面边界**：不注入公司手册（公司事实按 brief 读 `.dsh-company/kb/company.md`，详见 [Note](../../notes/implemented/architecture/2026-11-09-handbook-worker-family.md)），不装 `tool-subagent-control` 且由 `tool-diet.ts` 隔离 `team_task_*`，且**[否决发布 worker-workflow](../../notes/rejected/feature/2026-11-09-worker-workflow-profile.md)**。
@@ -46,7 +46,7 @@
 
 - **persona 要点**：对全局结果负责；语气简短、决断、结论先行；接到动议先澄清目标/约束/验收
   再拆解；亲自组建会议、亲自分派、亲自收口；**不代笔**（稿子由职能出）；只有 CEO 能说
-  "这家公司不做了"（[Note](../../notes/implemented/process/2026-12-11-resident-prefix-is-a-stable-pointer.md)）。
+  "这家公司不做了"。
 - **工作流（1 号）**：`chairing-staff-meeting`——五步节奏：澄清 → 拆解分派（单一 owner + 可验收）→
   追进度（不抢活）→ 互审 → 收口（保留分歧、`present` 交付）→ 记账。
 - **KB**：`company-workspace/.dsh-company/kb/ceo/CHARTER.md`（决策原则：一页纸 / 分歧保留 / 不代笔；公司业务

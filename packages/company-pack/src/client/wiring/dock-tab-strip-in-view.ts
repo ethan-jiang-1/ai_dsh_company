@@ -8,6 +8,7 @@
  * 包内补的是「几何变化也是状态」这一半：监听每个页签滚动壳的尺寸变化，只在活动 chip 越界时
  * 调整 `scrollLeft`（与上游同一套 24px 渐隐带算法），其余情况一个像素都不动。
  */
+import { elementsInDocument } from '../contract/dom-anchors.ts'
 
 /** 与 dockkit 样式表一致的渐隐带宽（读侧常量；上游 `STRIP_FADE`）。 */
 export const TAB_STRIP_FADE = 24
@@ -96,7 +97,7 @@ export function installDockTabStripInView(
     for (const entry of entries) revealActiveChip(entry.target as HTMLElement)
   })
   const observeStrips = (): void => {
-    for (const strip of Array.from(doc.querySelectorAll<HTMLElement>('[data-dockkit-strip-tabs]'))) {
+    for (const strip of elementsInDocument<HTMLElement>(doc, '[data-dockkit-strip-tabs]')) {
       if (observed.has(strip)) continue
       observed.add(strip)
       strip.setAttribute(BOUND, 'true')
@@ -126,7 +127,7 @@ export function installDockTabStripInView(
     observer?.disconnect()
     mutations?.disconnect()
     win?.removeEventListener('resize', schedule)
-    for (const strip of Array.from(doc.querySelectorAll<HTMLElement>(`[${BOUND}]`))) {
+    for (const strip of elementsInDocument<HTMLElement>(doc, `[${BOUND}]`)) {
       strip.removeAttribute(BOUND)
     }
   }
