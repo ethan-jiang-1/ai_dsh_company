@@ -15,7 +15,7 @@
 | Harness home 与数据 | `<workspace>/.dsh-company/` 公司状态；`$DSH_HOME/company/` 治理；sessions/凭据归 DSH | [data-model.md](./data-model.md) |
 | 生命周期 | 应用内 Plugins 页默认；CLI 仅 `dsh web` 自动化；装完重启；无命令级回滚；卸载不删数据 | 安装三态 + 真启动 |
 
-**发布物 ≠ 发行版**：tgz 与手册只是发布物，完整发行版还含 profile 归属、patch 缺省、app surface、数据策略与生命周期（边界见 [发布边界](../../notes/implemented/process/2026-11-17-shipped-package-boundary.md) · [清洗同形](../../notes/implemented/process/2026-12-07-dev-release-sanitized-tarball-parity.md)）。
+**发布物 ≠ 发行版**：tgz 与手册只是发布物，完整发行版还含 profile 归属、patch 缺省、app surface、数据策略与生命周期（[边界](../../notes/implemented/process/2026-11-17-shipped-package-boundary.md) · [同形](../../notes/implemented/process/2026-12-07-dev-release-sanitized-tarball-parity.md) · [隔离](../../notes/implemented/process/2026-12-11-dev-experimental-isolation-hardening.md)）。
 
 ## 依赖姿态
 
@@ -28,8 +28,8 @@
   “已认证”；已认证 tag 台账住 repo，不随包分发。当前窗口与实测见 `package.json` 与
   `tools/lib/core/compat-tags.json`；`pack-engines` + `pack-compat` 各查一边。
 - **browser 两包条件启用**：npm 的 `@deepseek-ai/dsh` 不含 `dsh-browser-use` 与
-  `dsh-experimental-browser-use-playwright-mcp`；六角色 preset 的 browser 组在可解析时启用、
-  `DSH_COMPANY_BROWSER=on/off` 强制；两包不进 `dependencies`，保持离线/零 runtime 依赖姿态。
+  `dsh-experimental-browser-use-playwright-mcp`；四角色（`ceo`/`cmo`/`vp-eng`/`vp-sales`）preset 的 browser 组可解析即开、
+  `DSH_COMPANY_BROWSER=on/off` 强制；两包不进 `dependencies`，保离线零 runtime 依赖。
 - **许可与发布**：MIT + `LICENSE`、`author`/`homepage`/`keywords`/`publishConfig.access: public`；
   `private` 已移除。发布面 = npm + 自托管 market index；真实 `npm publish` 是人工 handoff。
 - **client 面自打包**：`lib/client.js` 由 tsdown 产出，react 与 `dsh-client-*`/`dsh-api-*` 留作浏览器

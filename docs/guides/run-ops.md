@@ -60,10 +60,10 @@
 
 | 症状 | 判断 | 动作 |
 |---|---|---|
-| **面板空白 / 页签点不开 / 按钮无反应** | 区分环境未就绪与渲染失败 | 跑 `tsx checks/lanes/ui-scene.entry.ts`（exit 2 = 未登录，exit 1 = 真断言失败）；加 `--steps <file>` 复现交互；证据落 `runtime/harness-home/diagnosis/` |
-| **用户报「页面报错了」或查闸门/租约/宿主** | `$DSH_HOME/logs/` 存 `company-client-errors.log`、`company-host.log`、`dev-blackbox.jsonl`（含弹窗/非 2xx fetch） | `pnpm diagnose --live`；`/company-diagnostics`；`tsx checks/lanes/ui-scene.entry.ts --isolated` |
-| **需要实时看每步耗时/Token/原始事件或抓 API 请求** | 产品包默认禁 `ui-trajectory`；DSH 原生自带 Trajectory / Session Inspector / NodeJS Inspector | 开发态附 `--patch tools/dev/overlays/debug.overlay.yml`（或开 Developer Tools）：看 Trajectory、`plugin:company` 日志、`Ctrl/Cmd+Shift+.` 开 NodeJS Inspector |
-| **会话卡住 / 多角色跑测复盘与留档** | 多在等人回答/审批；多角色分布于 Lead + 同 bucket 子会话 | 单会话 `pnpm diagnose --session <slug>/<id>`；整场总账与反模式体检加 `--tree`；Lead 敲 `/export` 打包带走 |
+| **面板空白 / 页签无反应** | 区分环境未就绪与渲染失败 | 跑 `tsx checks/lanes/ui-scene.entry.ts`（exit 2=未登录，exit 1=真失败）；`--steps <file>` 复现；证据落 `runtime/harness-home/diagnosis/` |
+| **页面报错或查闸门/租约/宿主** | `$DSH_HOME/logs/` 存 `company-client-errors.log`、`company-host.log`、`dev-blackbox.jsonl` | `pnpm diagnose --live`；`/company-diagnostics`；`tsx checks/lanes/ui-scene.entry.ts --isolated` |
+| **实时看耗时/Token/事件或抓包** | 产品包禁 `ui-trajectory`；原生含 Trajectory / Session Inspector / Client UI Stats / NodeJS Inspector | `pnpm window --detach --debug`（仅本地开发，含明文 `captureFetch`）或 `Ctrl/Cmd+Shift+.` 开 NodeJS Inspector |
+| **会话卡住 / 多角色复盘与留档** | 多在等人回答/审批；子会话分布同 bucket | 单会话 `pnpm diagnose --session <slug>/<id>`；整场加 `--tree`；原始日志在 `$DSH_HOME/sessions/` |
 | **重启时仍有 subagent 在跑** | 退出把 in-flight child 记为 `interrupted`，父侧无补发通知 | 重启前先等终态；重启后 `list_agents` 查，`send_message({ agent })` 冷恢复 |
 | **改了手册/CHARTER，进行中会话看不到** | 指令注入是触达驱动（无 watcher） | 让成员碰一次工作区文件（read/edit）或重开会话 |
 | **启动报错随终端消失** | `pnpm company` 自动 tee 到 `runtime/web-logs/company-<ts>.log`（已脱敏） | 看 `company(dev): 启动日志 → …`；vendor 直起手动 `2>&1 \| tee`（含 token 勿提交） |
@@ -87,5 +87,6 @@
 ## 5. 回放复盘与开工前检查单
 
 - **一切皆日志**：roster/task/mailbox 事件 log-only 存 Lead JSONL，`agentTeam` 投影可重放整场（`foldSubagentDescriptor`）。每场收尾由 CEO `present` 交付物，人将值得保留的教训追加进对应角色 journal。
-- 升级纪律见 [architecture Note](../../notes/implemented/architecture/2026-11-10-architecture-rationale.md) §8；dev 判活与黑匣子见 [单实例守卫](../../notes/implemented/process/2026-12-05-dev-single-instance-and-lock-guard.md)、[live 诊断](../../notes/implemented/process/2026-12-05-live-dev-tab-diagnostics.md)。
+- 升级纪律见 [architecture Note](../../notes/implemented/architecture/2026-11-10-architecture-rationale.md) §8。
+- dev 判活与隔离见 [单实例](../../notes/implemented/process/2026-12-05-dev-single-instance-and-lock-guard.md)、[诊断](../../notes/implemented/process/2026-12-05-live-dev-tab-diagnostics.md)、[实验隔离](../../notes/implemented/process/2026-12-11-dev-experimental-isolation-hardening.md)。
 - **开工前检查单**：① 按 demo 规模过一遍 §3 旋钮（冲刺类动议显式压 workflow 总量）；② 通读 §4 症状表，现场按表行动不临场发明。

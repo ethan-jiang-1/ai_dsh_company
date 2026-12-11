@@ -1,6 +1,6 @@
 # 开发态排障 overlay（dev-only；不进产品 bundle）：
 # 一键恢复 DSH 原生 Trajectory 面板并挂载官方 Developer Tools（Session Inspector + Statistics + NodeJS Inspector / Host Fetch 抓包）。
-# 用法：source tools/dev/env.sh && pnpm company --no-open --patch tools/dev/overlays/debug.overlay.yml
+# 用法：source tools/dev/env.sh && pnpm window --detach --debug（或 pnpm company --no-open --patch tools/dev/overlays/debug.overlay.yml）
 # 或核对组合：source tools/dev/env.sh && pnpm dsh --profile company --patch tools/dev/overlays/debug.overlay.yml --dump-config
 #
 # 安全边界：experimental-inspector 开启 captureFetch 与本地调试端口，仅限本机开发排障，
