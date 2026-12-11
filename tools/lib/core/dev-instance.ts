@@ -318,8 +318,8 @@ export function normalizeLaunchConfig(input: InstanceLaunchConfig): InstanceLaun
     : undefined
   return {
     mode: input.mode === 'link' ? 'link' : 'tarball',
-    debug: Boolean(input.debug),
-    diag: Boolean(input.diag),
+    debug: input.debug,
+    diag: input.diag,
     overlays,
     workspace: physicalOrResolve(input.workspace),
     ...(port === undefined ? {} : { explicitPort: port }),
@@ -509,8 +509,11 @@ export function instanceReusable({
   }
   if (expectedLaunchConfig !== undefined) {
     const expected = normalizeLaunchConfig(expectedLaunchConfig)
+    const hasRecordedField = entry.launchConfig !== undefined
     const recorded = parseRecordedLaunchConfig(entry.launchConfig)
-    if (recorded === undefined) {
+    if (hasRecordedField && recorded === undefined) {
+      reasons.push('recorded launchConfig is malformed')
+    } else if (recorded === undefined) {
       const hasCustomOverlay = expected.overlays.some(p => basename(p) !== 'dev-diag.overlay.yml')
       const nonDefaultWorkspace = typeof entry.repoRoot === 'string' && entry.repoRoot !== ''
         && expected.workspace !== physicalOrResolve(join(entry.repoRoot, 'company-workspace'))

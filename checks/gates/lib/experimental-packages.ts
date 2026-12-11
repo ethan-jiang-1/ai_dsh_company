@@ -11,7 +11,7 @@ const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
 
 /**
  * 发布契约显式放行的唯一条件实验 peer（`docs/contracts/release.md` §依赖姿态）：
- * 必须同步满足 `peerDependenciesMeta[name].optional === true`，且不得进入 `dependencies` 或 `src/`。
+ * 必须同步满足 `peerDependenciesMeta[name].optional === true`，且不得进入 `dependencies` 或 `optionalDependencies`。
  */
 export const ALLOWED_PACK_EXPERIMENTAL_PACKAGES: Readonly<Record<string, string>> = {
   '@deepseek-ai/dsh-experimental-browser-use-playwright-mcp':

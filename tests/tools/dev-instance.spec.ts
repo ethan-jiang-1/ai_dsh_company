@@ -492,25 +492,29 @@ describe('dev-instance 纯判据与 live 诊断格式化', () => {
       ]) {
         expect(instanceReusable({
           home: join(dir, 'home'),
-          entry: { ...legacyRec, launchConfig: { mode: 'bad' } },
+          entry: legacyRec,
           pidAliveFn: pid => pid === 1003,
           expectedLaunchConfig: nonDefault,
           overlayMtimeFn: () => startedMs - 1_000,
         }).reusable).toBe(false)
       }
+      // 畸形 launchConfig（存在但损坏）即使默认启动也必须拒绝复用
       for (const badShape of [
+        { mode: 'bad' },
         { mode: 'tarball', debug: 'yes', diag: true, overlays: [], workspace: wsDefault },
         { mode: 'tarball', debug: false, diag: true, overlays: [], workspace: '' },
         { mode: 'tarball', debug: false, diag: true, overlays: [123], workspace: wsDefault },
         { mode: 'tarball', debug: false, diag: true, overlays: [], workspace: wsDefault, explicitPort: 0 },
       ]) {
-        expect(instanceReusable({
+        const badRes = instanceReusable({
           home: join(dir, 'home'),
           entry: { ...legacyRec, launchConfig: badShape },
           pidAliveFn: pid => pid === 1003,
-          expectedLaunchConfig: { ...legacyDefault, debug: true },
+          expectedLaunchConfig: legacyDefault,
           overlayMtimeFn: () => startedMs - 1_000,
-        }).reusable).toBe(false)
+        })
+        expect(badRes.reusable).toBe(false)
+        expect(badRes.reasons).toContain('recorded launchConfig is malformed')
       }
     } finally {
       rmSync(dir, { recursive: true, force: true })
