@@ -13,6 +13,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { formatDeliveryProblems, loadDeliveryRulesForMode, registerDeliveryCommand } from '../../../packages/company-pack/src/host/commands/delivery-command.ts'
+import { resolveDeliverablePath } from '../../../packages/company-pack/src/host/commands/deliverable-path.ts'
 import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layout.ts'
 
 const CONTENT_DIR = join(ROOT, 'packages/company-pack/content')
@@ -243,13 +244,16 @@ describe('registerDeliveryCommand', () => {
     } finally { cleanup() }
   })
 
-  it('缺 meta.md → error', async () => {
+  // 负例留证 2026-12-09：BUG-660。缺 meta.md 时回执拼绝对 root ⇒ 本用例红；改为 `.dsh-company/deliverables/<slug>` 后绿。
+  it('缺 meta.md → 相对位置，不泄漏绝对路径', async () => {
     const { workspace, root, cleanup } = fixture('productized')
     try {
       rmSync(join(root, 'meta.md'))
       const result = await mount(workspace).handler({ rawInput: `check ${SLUG}` })
       expect(result.kind).toBe('error')
-      expect(result.text).toContain('缺 meta.md')
+      expect(result.text).toContain(`缺 meta.md：.dsh-company/deliverables/${SLUG}`)
+      expect(result.text).not.toContain(workspace)
+      expect(result.text).not.toContain(root)
     } finally { cleanup() }
   })
 })
@@ -448,17 +452,44 @@ describe('delivery-rules 注释与在线校验一致性（BUG-421）', () => {
   })
 })
 
-// 负例留证 2026-12-09：BUG-660。`/delivery check` 缺 meta.md 时回执拼 `root`（<home>/…/deliverables/<dir>），
-// `/delivery`、`/req`、`/prd` 共用的 `resolveDeliverablePath` 三条形状错误也拼绝对路径；改相对位置后绿。
-describe('BUG-660：交付物相关回执不泄漏主机绝对路径', () => {
-  it('BUG-660：缺 meta.md 与三条形状错误都用 .dsh-company/deliverables/<slug>', () => {
-    const delivery = readFileSync('packages/company-pack/src/host/commands/delivery-command.ts', 'utf8')
-    expect(delivery).not.toContain('缺 meta.md：${root}')
-    expect(delivery).toContain('缺 meta.md：.dsh-company/deliverables/${parsed.slug}')
-    const resolver = readFileSync('packages/company-pack/src/host/commands/deliverable-path.ts', 'utf8')
-    expect(resolver).not.toContain('拒绝读取：${root}')
-    expect(resolver).not.toContain('不是目录：${root}')
-    expect(resolver).not.toContain('越出 company root：${root}')
-    expect(resolver).toContain('.dsh-company/deliverables/${slug}')
+// 负例留证 2026-12-09：BUG-660。三条形状错误回执拼绝对路径 ⇒ 本用例红（回执含临时目录）；改为 `.dsh-company/deliverables/<slug>` 后绿。
+describe('BUG-660：交付物形状错误回执不泄漏主机绝对路径', () => {
+  it('symlink、非目录、真实路径越界都只给相对位置', () => {
+    const workspace = mkdtempSync(join(tmpdir(), 'delivery-path-'))
+    const outside = mkdtempSync(join(tmpdir(), 'delivery-outside-'))
+    try {
+      const company = join(workspace, '.dsh-company')
+      mkdirSync(company, { recursive: true })
+      mkdirSync(join(outside, 'escaped'), { recursive: true })
+      symlinkSync(outside, join(company, 'deliverables'))
+      const escaped = resolveDeliverablePath(workspace, 'escaped')
+      expect(escaped.ok).toBe(false)
+      if (!escaped.ok) {
+        expect(escaped.text).toContain('越出 company root：.dsh-company/deliverables/escaped')
+        expect(escaped.text).not.toContain(workspace)
+        expect(escaped.text).not.toContain(outside)
+      }
+
+      rmSync(join(company, 'deliverables'))
+      mkdirSync(join(company, 'deliverables'), { recursive: true })
+      symlinkSync(join(outside, 'escaped'), join(company, 'deliverables', 'linked'))
+      const linked = resolveDeliverablePath(workspace, 'linked')
+      expect(linked.ok).toBe(false)
+      if (!linked.ok) {
+        expect(linked.text).toContain('拒绝读取：.dsh-company/deliverables/linked')
+        expect(linked.text).not.toContain(workspace)
+      }
+
+      writeFileSync(join(company, 'deliverables', 'plain'), 'x')
+      const plain = resolveDeliverablePath(workspace, 'plain')
+      expect(plain.ok).toBe(false)
+      if (!plain.ok) {
+        expect(plain.text).toContain('不是目录：.dsh-company/deliverables/plain')
+        expect(plain.text).not.toContain(workspace)
+      }
+    } finally {
+      rmSync(workspace, { recursive: true, force: true })
+      rmSync(outside, { recursive: true, force: true })
+    }
   })
 })

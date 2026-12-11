@@ -1,8 +1,11 @@
 /**
- * 将单个会话面板 `[data-conversation-content][data-conversation-session]` 与公司角色绑定（BUG-587），
+ * 把单个会话面板与公司角色绑定（BUG-587），
  * 取代全局 `:root[data-wk-role]`，避免分屏中的非公司 `standard` 会话被公司级 CSS 误伤。
+ *
+ * 上游面板怎么找，只走 `dom-anchors.ts`（属性名不在这里出现）。
  */
 import { isRoleId } from '../../lib/shared/role-copy.ts'
+import { conversationPanes, markedConversationPanes, UPSTREAM_DOM_ANCHORS } from './dom-anchors.ts'
 
 /** 同步指定会话面板元素上的 `data-company-role` 属性；非公司角色时清除。 */
 export function syncConversationPaneRole(
@@ -11,8 +14,8 @@ export function syncConversationPaneRole(
   doc: Document | undefined = typeof document === 'undefined' ? undefined : document,
 ): void {
   if (!doc || sessionId === '') return
-  for (const el of Array.from(doc.querySelectorAll<HTMLElement>('[data-conversation-content][data-conversation-session]'))) {
-    if (el.getAttribute('data-conversation-session') !== sessionId) continue
+  for (const el of conversationPanes(doc)) {
+    if (el.getAttribute(UPSTREAM_DOM_ANCHORS.conversationSession) !== sessionId) continue
     if (typeof role === 'string' && isRoleId(role)) {
       el.dataset.companyRole = role
     } else {
@@ -26,7 +29,7 @@ export function clearConversationPaneRoles(
   doc: Document | undefined = typeof document === 'undefined' ? undefined : document,
 ): void {
   if (doc === undefined) return
-  for (const el of Array.from(doc.querySelectorAll<HTMLElement>('[data-conversation-content][data-company-role]'))) {
+  for (const el of markedConversationPanes(doc)) {
     delete el.dataset.companyRole
   }
 }

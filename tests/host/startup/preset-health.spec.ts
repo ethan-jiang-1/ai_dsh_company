@@ -1,8 +1,10 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import {
   brokenPresetLines,
   createPresetHealth,
+  PRESET_HEALTH_GRACE_MS,
+  presetHealthAbsentMessage,
   presetHealthMessage,
 } from '../../../packages/company-pack/src/host/startup/preset-health.ts'
 
@@ -67,5 +69,38 @@ describe('preset health', () => {
     await new Promise(resolve => setTimeout(resolve, 10))
     expect(warnings).toEqual([presetHealthMessage(['cfo: unknown plugin name'])])
     expect(warnings[0]).toContain('1 preset(s) failed to mount')
+  })
+
+  it('agentPresets 缺席超过宽限期时点名（不再静默 ready=false）', async () => {
+    vi.useFakeTimers()
+    try {
+      const { ctx, warnings } = realCtx(undefined)
+      createPresetHealth(ctx).start()
+      await vi.advanceTimersByTimeAsync(PRESET_HEALTH_GRACE_MS - 1)
+      expect(warnings).toEqual([])
+      await vi.advanceTimersByTimeAsync(1)
+      expect(warnings).toEqual([presetHealthAbsentMessage()])
+      expect(warnings[0]).toContain('agentPresets')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('宽限期内 registry 到场则不报缺席，且 dispose 后定时器不再触发', async () => {
+    vi.useFakeTimers()
+    try {
+      const withRegistry = realCtx({ list: async () => [] })
+      createPresetHealth(withRegistry.ctx).start()
+      await vi.advanceTimersByTimeAsync(PRESET_HEALTH_GRACE_MS + 1)
+      expect(withRegistry.warnings.filter(w => w.includes('absent'))).toEqual([])
+
+      const { ctx, warnings } = realCtx(undefined)
+      createPresetHealth(ctx).start()
+      await ctx.fiber.dispose()
+      await vi.advanceTimersByTimeAsync(PRESET_HEALTH_GRACE_MS + 1)
+      expect(warnings.filter(w => w.includes('absent'))).toEqual([])
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

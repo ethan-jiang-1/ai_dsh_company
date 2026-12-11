@@ -3,6 +3,7 @@
 > 什么时候读：需要 repo 外研究材料、核对吸收落点或 fork 边界时。
 > 性质：导航/参考——repo 外研究材料的登记与吸收落点。当前文档地图 = [docs/README.md](../README.md)；
 > 本页不承载合同事实，只回答「哪个外部想法落到了哪里」。研究树 HEAD 持续演进，引用以注册行为准、不追新提交。
+> [Note](../../notes/implemented/process/2026-12-11-digested-baseline-is-not-pin-sync.md)。
 
 本 repo 的形态与机制结论借鉴八处 repo 外材料（前三处在维护者本机的 vendor 研究树内，其余为独立外部仓，均不在本 repo 版本控制范围）：
 - `_faq_on_digested/`、`_digested/`、`_dsh_plugin_agent_ready_development/`
@@ -17,7 +18,7 @@
 | `…/dev-loop.md` | 开发过程生命周期（六步闭环/调试阶梯/设计四问/插拔速查） | guides/dev-loop（全文吸收）；AGENTS.md 纪律 |
 | `…/dual-home-isolation.md` | 双 home 机制、崩溃半径、迁移方向 | tools/dev/env.sh；[运行环境](../guides/run-ops.md) |
 | `…/research.md` | 第三方生态证据（peers/兼容矩阵/自包含/真实安装形状） | release.md（依赖姿态/兼容矩阵/发布冒烟）；[architecture Note](../../notes/implemented/architecture/2026-11-10-architecture-rationale.md) §8 |
-| `_digested/test-strategy/`（15 篇，审计基线同 pin） | DSH 测试策略全貌：七层分层与「后缀即层」、宽底窄塔尖分布、六面防漏、决策流（失败类→层→证据）、会话快照三模式与独立 `workspace.expected/`、插件五台阶与五类插件组合形状、probe 三产物 | [failure-classes.md](../../tests/failure-classes.md)（失败类→层、武器梯队、**插件五台阶对表**、可靠性/性能归因）；[test-asset-definition](../../.agents/skills/test-asset-definition/SKILL.md)（执行次序）；证明边界 = [testing.md](../testing.md) |
+| `_digested/test-strategy/`（15 篇，审计基线落后） | DSH 测试策略全貌：七层分层与「后缀即层」、宽底窄塔尖分布、六面防漏、决策流（失败类→层→证据）、会话快照三模式与独立 `workspace.expected/`、插件五台阶与五类插件组合形状、probe 三产物 | [failure-classes.md](../../tests/failure-classes.md)（失败类→层、武器梯队、**插件五台阶对表**、可靠性/性能归因）；[test-asset-definition](../../.agents/skills/test-asset-definition/SKILL.md)（执行次序）；证明边界 = [testing.md](../testing.md) |
 | `_digested/`（源码消化笔记） | DSH 源码机制笔记（含 `development-flow/` 的 notes 制度八篇；审计基线，版本唯一见 `AGENTS.md` §vendor 簿记——**基线可能落后当前钉住一代**，升 pin 未重审时以簿记注记为准） | notes/implemented/ 2026-11-10 四篇 Note（architecture / roles-isolation / ui-demo / role-content）的机制核对引文；**权威仍在 `vendor/dsh/` 本体**；notes 制度现行落点 = [notes/README.md](../../notes/README.md) |
 | `_dsh_plugin_agent_ready_development/sdlc-reference/01-agent-note-lifecycle.md`（语料更名前后路径同页） | DSH Agent Note 生命周期（状态/路径/格式/取代/归档；早期局部对齐现已由全量对齐 DSH 承接） | [notes/README.md](../../notes/README.md)（[对齐 Note](../../notes/implemented/process/2026-11-30-dsh-agent-note-alignment.md)；六条点选已收进本文件，吸收稿已删） |
 | `_dsh_plugin_agent_ready_development/`（三卷 + `_coverage` + `verify.mjs`；更名自 `_agent_ready_development`，0009–0013 轮演进后当时钉 `dsh-v0.2.1-rc.2`（历史；当前 pin 见 `AGENTS.md` §vendor 簿记）） | 插件仓视角开发语料：native-development-model（独立插件仓闭环——**直接以本仓这类 repo 为受众**）/ sdlc-reference / repo-harness 三卷 | 判定 = [plugin-corpus-realignment](../../notes/archived/process/2026-10-07-plugin-corpus-realignment.md)（不照搬清单在该 Note；全亲读零增量。体感不对的翻案 = 驾驶座缺仪表，见 orient 第七问与 dev-loop 轮次回执） |

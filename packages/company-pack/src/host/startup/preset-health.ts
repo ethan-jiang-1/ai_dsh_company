@@ -41,6 +41,17 @@ export function presetHealthMessage(lines: readonly string[]): string {
   return `company-pack: ${String(lines.length)} preset(s) failed to mount (new sessions will do nothing): ${lines.join('; ')}`
 }
 
+/**
+ * 宽限期（ms）：超过它仍未拿到 `agentPresets` 就点名缺席。
+ * 缺席服务时 inject 回调永不触发（不产生 PENDING），此前运行态对此完全静默（dim12 缺口）。
+ */
+export const PRESET_HEALTH_GRACE_MS = 5000
+
+/** 缺席告警文案：点名服务名 + 后果 + 排查方向（英文，同上）。 */
+export function presetHealthAbsentMessage(): string {
+  return `company-pack: agentPresets service absent after ${String(PRESET_HEALTH_GRACE_MS)}ms — preset mount health not checked (new sessions may fail silently; check that agent-preset-registry is in the composed bundle)`
+}
+
 interface PresetRegistryLike {
   list(): Promise<readonly PresetHealthRow[]>
 }
@@ -100,6 +111,12 @@ export function createPresetHealth(ctx: Context): PresetHealth {
         if (candidate !== undefined) registry = candidate
         warnBroken()
       })
+      // 缺席兜底：宽限期后仍无 registry ⇒ 点名（有 registry 则不报；dispose 时清定时器）。
+      const absentTimer = setTimeout(() => {
+        if (registry !== undefined) return
+        logPresetWarning(ctx, presetHealthAbsentMessage())
+      }, PRESET_HEALTH_GRACE_MS)
+      ctx.effect(() => () => { clearTimeout(absentTimer) })
     },
   }
 }

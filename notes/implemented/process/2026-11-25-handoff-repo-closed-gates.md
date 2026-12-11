@@ -30,8 +30,8 @@ Status: implemented
 
 3. **preset 挂载健康面**（`packages/company-pack/src/host/startup/preset-health.ts`）。preset 行的 config
    校验发生在会话创建时，UI 会把失败吞成“点了没反应”。现在启动时软 inject `agentPresets`，把 broken 行
-   （id + 原因）写 logger 与 stderr；registry 不在组合里（headless）时 `report()` 返回 `ready:false`，
-   不谎报“全好”。日志文案用英文：`src/host` 的 CJK 棘轮只降不升（`company-static-audit` R2），
+   （id + 原因）写 logger 与 stderr；宽限期后 inject 仍未到达，则点名 `agentPresets` 缺席。
+   registry 不在组合里（headless）时 `report()` 返回 `ready:false`，不谎报“全好”。日志文案用英文：`src/host` 的 CJK 棘轮只降不升（`company-static-audit` R2），
    新面不占额度；诊断信息给运维读，不冒充 UI 文案。
 
 ## 备选方案

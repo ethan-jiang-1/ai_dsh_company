@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs'
 /**
  * `/req check <slug>` 命令（A6）：解析、dataBlocked、缺文档、skipped（旧动议豁免）、
  * 成功回执（计数 + 层 + 索引规模）、失败回执（判红条目）与注册面。
@@ -179,12 +178,14 @@ describe('registerReqCommand', () => {
     }
   })
 
-  it('无需求文档 → 点名目录', async () => {
+  // 负例留证 2026-12-09：BUG-661。缺需求文档时回执拼绝对 drafts 路径 ⇒ 本用例红（回执含 workspace 绝对路径）；改为 `.dsh-company/deliverables/<slug>/drafts` 后绿。
+  it('BUG-661：无需求文档 → 点名相对 drafts，不泄漏绝对路径', async () => {
     const { workspace, cleanup } = fixture([])
     try {
       const result = await mount(workspace).handler({ rawInput: 'check 2026-11-07-demo' })
       expect(result.kind).toBe('error')
-      expect(result.text).toContain('缺需求文档')
+      expect(result.text).toContain('缺需求文档：.dsh-company/deliverables/2026-11-07-demo/drafts')
+      expect(result.text).not.toContain(workspace)
     } finally { cleanup() }
   })
 
@@ -614,13 +615,3 @@ describe('meta 字段结构感知与列表口径（BUG-374/375）', () => {
   })
 })
 
-// 负例留证 2026-12-09：BUG-661。`/req check` 在缺需求文档时回执拼 `dir`（<home>/…/deliverables/<slug>/drafts），
-// 与 /deliverables、/delivery 的相对位置口径不一致；改为 `.dsh-company/deliverables/<slug>/drafts` 后绿。
-describe('BUG-661：缺需求文档回执不泄漏绝对 drafts 路径', () => {
-  it('BUG-661：源内不再拼 ${dir}，改用相对 drafts 位置', () => {
-    const source = readFileSync('packages/company-pack/src/host/commands/req-command.ts', 'utf8')
-    expect(source).not.toContain('缺需求文档：${dir}')
-    expect(source).not.toContain('Missing requirement documents: ${dir}')
-    expect(source).toContain('.dsh-company/deliverables/${parsed.slug}/drafts')
-  })
-})

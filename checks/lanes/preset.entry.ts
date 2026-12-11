@@ -11,9 +11,10 @@
 //
 // 前置：DSH_HOME 指向已装本 pack 的 company profile（`source tools/dev/env.sh` 后 `pnpm company` 默认装这里），
 //       client 面与前端 dist 已构建（guides/bootstrap）。
-//       另：本车道**假定独占 dev home**。同一 home 上还有长驻 writer（例如昨天留下的 `pnpm company` /
-//       观察窗）时，角色 skills 冷读会偶发 `fetch failed；cause=read ECONNRESET`（BUG-667）——
-//       发布验收前先停掉其它 dev 实例；排查时置 `DSH_LANE_SERVER_LOG=1` 可透传服务端日志。
+//       另：本车道**假定独占 dev home**。同一 home 上还有长驻 writer 时，角色 skills 冷读会偶发
+//       `fetch failed；cause=read ECONNRESET`（BUG-667）。正在用的观察窗不要停：把 home 拷到与
+//       `runtime/harness-home` 同级的 `runtime/<name>/` 再跑（再深一层，profile 里指向 pack 的相对链接会失效，
+//       skills 列表假红）。排查时置 `DSH_LANE_SERVER_LOG=1` 可透传服务端日志。
 // 用法：source tools/dev/env.sh && tsx checks/lanes/preset.entry.ts [--port 0] [--profile company]
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
@@ -178,13 +179,15 @@ try {
 // BUG-667：本车道的前提是**独占** dev home（见文件头的「前置」）。另一个活着的 writer（观察窗 / 另一个
 // company 实例）占着同一个 home 时，pack 会停写公司数据（它自己会打印「另一个 writer 正在使用这个 home」），
 // 而角色 skills 冷读在 11 路并发下会被对端关连接——`FAIL vp-sales … fetch failed；cause=read ECONNRESET`，
-// 红的是环境而不是 preset。这里 fail-closed 并指名要关掉的 pid，把随机红变成一句可执行的话。
+// 红的是环境而不是 preset。这里 fail-closed 并指名 pid，给出同级副本或停掉该实例两条路。
 const foreignWriter = readForeignWriterLease(home)
 if (foreignWriter !== null) {
   console.error(
     `preset-smoke: 该 home 已有另一个 writer（pid ${String(foreignWriter.pid)}，锁心跳 ${String(Math.round(foreignWriter.ageMs / 1000))} 秒前）——`
-    + '本车道要求独占 dev home（BUG-667）。\n'
-    + '  先停掉它（pnpm window --stop，或关掉那个 company 实例），再重跑本车道。',
+    + '本车道要求独占这个 home（BUG-667）。\n'
+    + '  正在用的观察窗不要停：把 home 拷到与 runtime/harness-home 同级的 runtime/<name>/，\n'
+    + '  DSH_HOME 指过去再跑。再深一层，pack 相对链接失效，skills 列表假红。\n'
+    + '  这个 writer 若是该停的实例：pnpm window --stop。',
   )
   process.exit(2)
 }

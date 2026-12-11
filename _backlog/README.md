@@ -72,7 +72,7 @@
 | 不做 | 原因与适用范围；需下游保留或处理的提交申请 |
 | 结论已在别处 | 指向已有决定或当前合同，说明它回答了什么问题；agent 指认并引用，不需要用户新裁决（不确定是否足够时先问人）；若卡已在 `等人拍板`，由用户答复（程序性答复，不是新裁决）：答复为关闭时 agent 按答复写卡顶块并 `git mv`，答复为继续时回 `推敲中` |
 
-有结论的卡用 `git mv` 进 [已关闭问题](_archive/settled_issues/README.md)，保留文件名和讨论正文，frontmatter 的 `status` 改为 `已结`，卡顶补 `> **结论/去向**：<封闭值> — <落点>` 块（状态行只做镜像，另补 `审查：`），修相对链接并更新两边清单（活跃 = `issues/README.md`；归档 = `_archive/README.md`）。以后出现新问题，新开卡引用旧卡。
+有结论的卡用 `git mv` 进 [已关闭问题](_archive/settled_issues/README.md)，保留文件名和讨论正文，frontmatter 的 `status` 改为 `已结`，卡顶补 `> **结论/去向**：<封闭值> — <落点>` 块（状态行只做镜像，另补 `审查：`），修相对链接并更新两边清单（活跃 = `issues/README.md`；归档 = `_archive/README.md`）。归档索引链接见 [Note](../notes/implemented/process/2026-12-11-archive-index-links-stay-resolvable.md)。以后出现新问题，新开卡引用旧卡。
 
 用户明确叫停、尚无结论的，进 [叫停问题](_archive/suspended_issues/README.md)，`status` 改为 `叫停`；重启须用户明确的新决定。事实或答复尚缺的留活跃区，写清缺口与下一步；“决定延后”不是“问题尚未解决”。
 

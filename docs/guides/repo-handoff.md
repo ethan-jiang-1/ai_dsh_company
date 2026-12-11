@@ -16,18 +16,9 @@
 
 ## 1 clean clone 首跑
 
-```sh
-git submodule update --init
-corepack enable pnpm
-pnpm install
-pnpm bundle:init
-pnpm run setup             # vendor host/client/native/web + pack；首次分钟级（须带 run，避 pnpm 内建 setup）
-pnpm exec tsx tools/dev/setup.ts --check
-pnpm verify && pnpm test
-pnpm typecheck
-```
+首跑命令序列**只在** [bootstrap §一](./bootstrap.md#一fresh-clone-一条龙可直接执行) 维护（唯一权威，本页不复述，避免两份写法漂移）。
 
-- `pnpm run setup` 无参数；`--check/--types` 用 `tsx tools/dev/setup.ts ...`。仅跑 `pnpm verify` 需先 `pnpm -C vendor/dsh install --frozen-lockfile --ignore-scripts`。
+- 首跑序列的参数细节（`--check` / `--types` 的写法、仅跑 `pnpm verify` 的前置 vendor install）同样以 bootstrap 为准。
 - `lib/`、`_dist/*.tgz`、`runtime/` 都是 gitignored：clean clone 没有它们，`npm pack` 会被
   `prepack-check` 拒绝空包。
 - 链接/裸路径门禁是 **repo-closed**（[Note](../../notes/implemented/process/2026-11-25-handoff-repo-closed-gates.md)）：只认仓内可追踪目标，不依赖本机相邻目录（外部研究写代码跨度或 URL）。

@@ -38,9 +38,8 @@
 ## 命令表
 
 ```sh
-git submodule update --init && corepack enable pnpm && pnpm install  # 引导详单见 bootstrap.md
+# 首跑唯一序 = docs/guides/bootstrap.md §一（本表不复述，避免双份）
 source tools/dev/env.sh                # 双 home 兜底 + 裸 dsh 拦截 + pre-push 接线
-pnpm bundle:init && pnpm run setup     # 建 dev 公司盘 + 构建 vendor/pack（须 run；全量仅认证 macOS）
 source tools/dev/env.sh && pnpm window --detach # dev 观察窗（READY 即 URL；--stop 停窗）
 pnpm verify && pnpm test
 pnpm typecheck                         # 全部 tsconfig 面（清单 = tests/README.md 验证分层）
@@ -62,4 +61,4 @@ source tools/dev/env.sh && tsx checks/lanes/preset.entry.ts  # preset 真挂载�
 
 ## vendor 簿记
 
-- upstream `https://github.com/deepseek-ai/deepseek-harness.git`；当前钉住：tag `dsh-v0.2.2-rc.5` = `9c2670d3bce5275e0d1610272958121af87787bb`（`_digested` 审计基线同 pin）。
+- upstream `https://github.com/deepseek-ai/deepseek-harness.git`；当前钉住：tag `dsh-v0.2.2-rc.5` = `9c2670d3bce5275e0d1610272958121af87787bb`。`_digested/` 为仓外审计资料，不随 pin 同步：基线可能落后于当前 pin，机制以 `vendor/dsh/` 为准（口径见 [external](./docs/reference/external.md)）。

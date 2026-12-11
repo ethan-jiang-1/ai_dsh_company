@@ -47,6 +47,7 @@ import { DelegationCard } from './ui/DelegationCard.tsx'
 import globalCss from './ui/global.css?inline'
 import { installGlobalStyles } from './contract/global-style-mount.ts'
 import { clearConversationPaneRoles, syncConversationPaneRole } from './contract/pane-role.ts'
+import { conversationPanes, UPSTREAM_DOM_ANCHORS } from './contract/dom-anchors.ts'
 import { createStartupStore, type StartupStore } from './contract/startup-store.ts'
 import { createStartupHandlers } from './startup/startup-handlers.ts'
 import { StrategyButton } from './startup/StrategyButton.tsx'
@@ -734,8 +735,8 @@ function registerTitle(ctx: ClientContext): void {
         if (result.role === undefined) delete root.dataset.wkRole
         else root.dataset.wkRole = result.role
         // 按单个会话面板同步 data-company-role，避免全局 :root[data-wk-role] 污染分屏 standard 会话（BUG-587）。
-        for (const el of Array.from(document.querySelectorAll<HTMLElement>('[data-conversation-content][data-conversation-session]'))) {
-          const sid = el.getAttribute('data-conversation-session')
+        for (const el of conversationPanes(document)) {
+          const sid = el.getAttribute(UPSTREAM_DOM_ANCHORS.conversationSession)
           if (sid !== null && sid !== '') {
             syncConversationPaneRole(sid, readPresetOf(list, sid as SessionId), document)
           }

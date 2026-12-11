@@ -8,7 +8,7 @@ opened: 2026-11-09
 > 问题：六个角色 preset 的委派/控制行实际长什么样（工具行、persona 提及、skill 规模），哪些行重叠或成死行？
 > **延伸**：这套“九份自包含装配”在 DSH 的 subagent / workflow / agent-team 三通道下是否存在系统性、
 > 结构性设计问题？若有，优雅的调整方向是什么（组合形状、能力声明、合同归属、工作组合 vs 角色组合）？
-> 消费者：[委派面合同修复 Note](../../../../notes/implemented/bug-fix/2026-11-08-delegation-contract-repair.md)；
+> 消费者：[委派面合同修复 Note](../../../../notes/archived/bug-fix/2026-11-08-delegation-contract-repair.md)；
 > [BUG-037](../../../_archive/fixed_bugs/BUG-037-root-team-tool-shadowing.md)、
 > [BUG-042](../../../_archive/fixed_bugs/BUG-042-list-subagents-lastturnend-missing.md)、
 > [BUG-043](../../../_archive/fixed_bugs/BUG-043-list-subagents-includes-teammates.md)、

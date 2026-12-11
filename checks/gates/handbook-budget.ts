@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { flattenCordisRows, loadCordisYaml, parseFrontmatter } from '../../tools/lib/core/repo-markdown.ts'
 import { errorMessage, unknownText } from '../../tools/lib/core/window-contract.ts'
 import type { GateContext } from './lib/worktree-files.ts'
+import { perTurnVariableHits } from '../lib/persona-budget.ts'
 
 // ── 2c-bis. 公司手册注入预算（2026-10-02 立；2026-11-01 v3 改源）──────────────────
 // v3 起手册住 pack `content/AGENTS.md`，由 host 作为 system prompt section 注入（不再复制到
@@ -55,9 +56,12 @@ export function run({ root, ok, fail }: GateContext): void {
 
   // ── 2c-ter. persona 与 skills catalog 的常驻字节账本（2026-11-16 L1 审计 GAP：dim6 无 Model Experience 账本）──
   // 负例留证 2026-11-16：ceo persona prefix 追加 600B 文本 → persona-budget 红点名 ceo；还原 → 绿。
-  const PERSONA_MAX_BYTES = 3_328
+  // 负例留证 2026-12-11：组队步骤下沉到 assembling-the-team 后，棘轮收到实测峰值 2958B；再向 ceo prefix 追加 1 字节 → 红；还原 → 绿。
+  // 负例留证 2026-12-11：ceo prefix 注入 `as of 2026-12-11` → persona-stability 红；还原 → 绿。
+  const PERSONA_MAX_BYTES = 2_958
   const CATALOG_MAX_BYTES = 2_304
   const personaProblems: string[] = []
+  const variableProblems: string[] = []
   const catalogProblems: string[] = []
   let personaMax = 0
   let catalogMax = 0
@@ -76,6 +80,7 @@ export function run({ root, ok, fail }: GateContext): void {
     }
     let personaBytes = 0
     let planBytes = 0
+    const variableHits: string[] = []
     let hasWorkflowRow = false
     let hasSpawnRow = false
     let hasForkRow = false
@@ -85,7 +90,12 @@ export function run({ root, ok, fail }: GateContext): void {
       const cfg = row.config !== null && typeof row.config === 'object'
         ? (row.config as { prefix?: unknown; section?: unknown; provider?: unknown; toolName?: unknown; customSkillDirs?: unknown })
         : undefined
-      if (typeof cfg?.prefix === 'string') personaBytes += Buffer.byteLength(cfg.prefix, 'utf8')
+      if (typeof cfg?.prefix === 'string') {
+        personaBytes += Buffer.byteLength(cfg.prefix, 'utf8')
+        for (const hit of perTurnVariableHits(cfg.prefix)) {
+          if (!variableHits.includes(hit)) variableHits.push(hit)
+        }
+      }
       if (typeof cfg?.section === 'string') planBytes += Buffer.byteLength(cfg.section, 'utf8')
       if (row.name === '@deepseek-ai/dsh-tool-workflow' && row.disabled !== true) hasWorkflowRow = true
       if (row.name === '@deepseek-ai/dsh-tool-subagent' && row.disabled !== true) {
@@ -106,6 +116,9 @@ export function run({ root, ok, fail }: GateContext): void {
     if (personaBytes > personaMax) { personaMax = personaBytes; personaOwner = name }
     if (personaBytes > PERSONA_MAX_BYTES) {
       personaProblems.push(`${name} ${String(personaBytes)}B > ${String(PERSONA_MAX_BYTES)}B`)
+    }
+    if (variableHits.length > 0) {
+      variableProblems.push(`${name} prefix 含 ${variableHits.join(', ')}`)
     }
     let catalogBytes = 0
     for (const rel of skillDirs) {
@@ -131,6 +144,11 @@ export function run({ root, ok, fail }: GateContext): void {
     ok(`persona-budget 常驻 persona 最大 ${String(personaMax)}B（${personaOwner}）≤ ${String(PERSONA_MAX_BYTES)}B`)
   } else {
     fail('persona-budget', `常驻 persona 超预算（先瘦身，persona 细则挪 CHARTER/skill）：${personaProblems.join('；')}`)
+  }
+  if (variableProblems.length === 0) {
+    ok('persona-stability 常驻 prefix 无每轮变化字符串')
+  } else {
+    fail('persona-stability', `常驻 persona 含每轮变化字符串（会击穿前缀缓存）：${variableProblems.join('；')}`)
   }
   if (catalogProblems.length === 0) {
     ok(`skill-catalog-budget 常驻目录最大 ${String(catalogMax)}B（${catalogOwner}）≤ ${String(CATALOG_MAX_BYTES)}B`)

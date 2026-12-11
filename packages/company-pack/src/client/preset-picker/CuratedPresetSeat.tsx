@@ -16,6 +16,7 @@ import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-cli
 import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type { COMPANY_NS } from '../locales.ts'
 import type { CuratedPresetSeatInjected, CuratedPresetSeatState } from './types.ts'
+import { composerCardOf } from '../contract/dom-anchors.ts'
 import { cx } from '../contract/cx.ts'
 import roleBadgeCss from '../contract/RoleBadge.module.css'
 import s from './CuratedPresetSeat.module.css'
@@ -42,6 +43,7 @@ export function CuratedPresetSeat({
   const main = useSessionRetainInfo(info => (sessionId === undefined ? true : (info?.retainedBy.mainView ?? 0) > 0))
   const [open, setOpen] = useState(false)
   const toastSeq = useRef(0)
+  const seatRef = useRef<HTMLButtonElement>(null)
   const [toast, setToast] = useState<{
     readonly seq: number
     readonly error: Exclude<CuratedPresetSeatState['error'], string | null>
@@ -134,6 +136,7 @@ export function CuratedPresetSeat({
           className={cx(s['wk-preset-menu-anchor'])}
           anchor={(
             <button
+              ref={seatRef}
               type="button"
               className={cx(s['wk-preset-seat'])}
               data-company-preset-seat=""
@@ -165,7 +168,7 @@ export function CuratedPresetSeat({
           })}
           icon={<IconWarningOutlineRegular />}
           holdMs={REFUSAL_HOLD_MS}
-          anchor={document.querySelector<HTMLElement>('[data-composer-card]')}
+          anchor={composerCardOf(seatRef.current)}
           onDone={() => { dismissRefusal(toast.error) }}
         />
       )}

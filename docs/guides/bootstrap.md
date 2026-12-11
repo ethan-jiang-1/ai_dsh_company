@@ -21,6 +21,8 @@
 
 ## 一、fresh clone 一条龙（可直接执行）
 
+[Note](../../notes/implemented/process/2026-12-11-first-run-sequence-lives-in-bootstrap.md)
+
 ```sh
 git submodule update --init             # 拉下钉住 tag 的 vendor/dsh
 corepack enable pnpm                    # 一次性：启用根 packageManager 声明的 pnpm

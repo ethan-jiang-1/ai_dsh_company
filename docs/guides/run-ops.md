@@ -11,7 +11,8 @@
 4. **coding 会话继承陷阱**：coding 会话常继承日用 `DSH_HOME=~/.dsh`，“未设即报错”不会触发。因此判据/审计脚本统一接入 `tools/lib/core/runtime-home.ts`（拒绝日用 home、重叠路径与符号链接；接入清单由 `rg -l runtime-home checks tools -g '*.ts'` 现算）。
 5. **端口与交付形态**：headless 形态无端口，日志落 `$DSH_HOME/sessions/`；Web 形态起本地 HTTP 端口（以启动横幅为准），与日用实例完全独立。一个安装可顺序服务多个 workspace，公司状态落 `<workspace>/.dsh-company/`；dev 用 `pnpm company --no-open`。
 6. **排练场 ≠ 运行场**：排练默认 cwd = `runtime/rehearsal-workspace/`（`tsx tools/dev/rehearsal-init.ts` 刷新参考镜像）；真盘 `company-workspace/` 只收真实动议产物。槽位与清扫见 [runtime.md](../contracts/runtime.md)。
-7. **沙箱后端探测**：`env.sh` 启动时探测 `sandbox-exec`，不可用时默认保持 fail-closed（`workspace-write`，向 stderr 打明示告警），仅在显式指定 `DSH_ALLOW_UNCONFINED_DEV=1` 时导出 `DSH_PERMISSION_MODE=danger-full-access`；逃生阀 = `DSH_SKIP_SANDBOX_PROBE=1` 或显式设 `DSH_PERMISSION_MODE`（依据见 [sandbox-backend-probe](../../notes/archived/process/2026-10-10-sandbox-backend-probe.md)）。
+7. **沙箱后端探测**：`env.sh` 探测 `sandbox-exec`，不可用则 fail-closed。仅 `DSH_ALLOW_UNCONFINED_DEV=1` 时导出 `DSH_PERMISSION_MODE=danger-full-access`（[sandbox-backend-probe](../../notes/archived/process/2026-10-10-sandbox-backend-probe.md)）。
+8. **车道副本同级**：`runtime/<name>/` 与 `harness-home` 同级；更深则 pack 链接失效、skills 假红。见 [Note](../../notes/implemented/process/2026-12-11-lane-home-copy-stays-sibling.md)。
 
 ## 2. 调试阶梯（组合层 → 会话层，不跳层）
 

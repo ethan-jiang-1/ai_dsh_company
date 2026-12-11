@@ -19,7 +19,7 @@
 | `worker` / `worker-researcher` / `worker-orchestrator` | 梦之队 Worker（执行手 / 只读调研 / 小工头） | system | — | support：不占编制、不组队/不 workflow、不注入公司手册、不装 control 工具；fan-out 件数由父代理 brief 决定 |
 | `quality-loop-producer` / `quality-loop-verifier` | 质量环能力档（产出者 / 验证者，验证者只读） | system | — | support：共享 `quality-loop-` 前缀，不占编制/不注入手册/不装 control；自带方法槽与 `quality-loop` skill，由 VP-Eng 命名行点名（见 [delegation.md §1](./delegation.md#1-命名委托工具)） |
 
-实测方式：Web 观察窗 `agentPresets/list` RPC（DSH 出厂预设 + 本 pack 全部预设，零 broken）。
+实测：`agentPresets/list`。
 
 - **`worker-researcher` 定位**：属于 worker family 的只读调研档（对应 CEO 的 `subagent_research`），不是公司角色；SyRS/IRS/V&V 由 CEO 按需指派 owner。
 - **worker family 注入与控制面边界**：不注入公司手册（公司事实按 brief 读 `.dsh-company/kb/company.md`，详见 [Note](../../notes/implemented/architecture/2026-11-09-handbook-worker-family.md)），不装 `tool-subagent-control` 且由 `tool-diet.ts` 隔离 `team_task_*`，且**[否决发布 worker-workflow](../../notes/rejected/feature/2026-11-09-worker-workflow-profile.md)**。
@@ -37,7 +37,7 @@
 
 改哪一列 → 哪个文件：persona/工具/skills → `presets/<role>/`（owner 表 = [pack README](../../packages/company-pack/README.md)）；手册/模板/默认章程 → `packages/company-pack/content/`（只读；默认章程与状态首启只补缺到 `.dsh-company/`，实例才在 workspace）；生效边界按面见 [cultivation.md](./cultivation.md)。
 
-- **决策指针**：persona / skills 的**行为不变量**由 `notes/` 的 Note 拥有（[提示词面 Note 契约](../../notes/implemented/architecture/2026-11-30-prompt-surface-note-contract.md)）；Note 用 `Owns: presets/<role>/agent.cordis.yml#persona` 或 `content/<...>.md#<heading>` 指向本面，**不抄文案**。维护指针只写 `agent.cordis.yml` 的 `# 注释`（不进模型）；persona `prefix` 等**字符串值**是模型可见面，禁止。
+- **决策指针**：persona / skills 的**行为不变量**由 `notes/` 的 Note 拥有（[提示词面 Note 契约](../../notes/implemented/architecture/2026-11-30-prompt-surface-note-contract.md)）；Note 用 `Owns: presets/<role>/agent.cordis.yml#persona` 或 `content/<...>.md#<heading>` 指向本面，**不抄文案**。维护指针只写 `agent.cordis.yml` 的 `# 注释`；persona `prefix` 等**字符串值**是模型可见面，禁止。
   `content/**`（含 JSON/YAML 文本）、`SKILL.md` 与 persona 字符串禁止出现 `notes/` 路径或 `Agent Note`（`content-single-home` 门禁强守）。
 - **skill/工具实际生效的证据 = 会话日志**（`request/header.tools` 列实际工具名）——多帧 zstd 用 `zstd -d -c` 读（手段唯一家 = [run-ops.md §2](../guides/run-ops.md#2-调试阶梯组合层--会话层不跳层)，不复述）；`--dump-config` 只证组合层，不证会话实际全貌。
 - **agent loop 是 vendor 运行机制**：本仓负责四个面——preset 声明（`presets/`）、bundle 装配（`cordis.patch.yml`）、host+client 注册（`src/`）、workspace 约束（手册与模板）；**公司手册是给 DSH 会话里的公司角色的，不是 Coding Agent 指令**（两类主体的分界 = 根 [AGENTS.md](../../AGENTS.md) 入口）。
@@ -46,7 +46,7 @@
 
 - **persona 要点**：对全局结果负责；语气简短、决断、结论先行；接到动议先澄清目标/约束/验收
   再拆解；亲自组建会议、亲自分派、亲自收口；**不代笔**（稿子由职能出）；只有 CEO 能说
-  "这家公司不做了"。
+  "这家公司不做了"（[Note](../../notes/implemented/process/2026-12-11-resident-prefix-is-a-stable-pointer.md)）。
 - **工作流（1 号）**：`chairing-staff-meeting`——五步节奏：澄清 → 拆解分派（单一 owner + 可验收）→
   追进度（不抢活）→ 互审 → 收口（保留分歧、`present` 交付）→ 记账。
 - **KB**：`company-workspace/.dsh-company/kb/ceo/CHARTER.md`（决策原则：一页纸 / 分歧保留 / 不代笔；公司业务
