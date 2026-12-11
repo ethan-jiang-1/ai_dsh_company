@@ -74,13 +74,13 @@
           "multi-agent"
         ],
         "sortKeys": {
-          "published": 1796575612
+          "published": 1796950951
         }
       },
       "versions": [
         {
-          "version": "0.12.0",
-          "publishTimestamp": 1796575612,
+          "version": "0.13.0",
+          "publishTimestamp": 1796950951,
           "source": {
             "type": "npm"
           },
