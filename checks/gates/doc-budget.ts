@@ -20,6 +20,9 @@ import type { GateContext } from './lib/worktree-files.ts'
 // 负例留证 2026-12-07（实地造红→压缩→绿）：
 //   ④ 新增 `.agents/skills/*/SKILL.md` 8192B 上限后直跑 `pnpm verify` →
 //      `FAIL doc-budget: .agents/skills/close-out-definition/SKILL.md 12830B 超开发 skill 上限 8192B`；压缩去重后 → 绿。
+// 负例留证 2026-12-12（实地造红→下调 cap→绿）：
+//   ⑤ 将 `docs/contracts/client-ui.md` 压到 cap 的 80% 以下而 cap 仍 6656B →
+//      `FAIL doc-budget: docs/contracts/client-ui.md … 只占上限 6656B 的 79%（空置 >20%…）`；cap 下调至 5600B → 绿。
 export const SLACK_FLOOR = 0.2
 export const HEADROOM_FLOOR = 0.05
 export const MAX_PROSE_LINE_CHARS = 350
@@ -38,7 +41,7 @@ export const DOC_BYTE_BUDGETS: ReadonlyArray<readonly [string, number]> = [
   ['docs/architecture.md', 8448],
   ['docs/policy.md', 15232],
   ['docs/testing.md', 11136],
-  ['docs/contracts/client-ui.md', 6656],
+  ['docs/contracts/client-ui.md', 5600],
   ['docs/contracts/content-charter.md', 6912],
   ['docs/contracts/cultivation.md', 8064],
   ['docs/contracts/data-model.md', 6272],

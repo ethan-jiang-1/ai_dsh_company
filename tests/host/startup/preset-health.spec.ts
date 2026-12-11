@@ -10,6 +10,7 @@ import {
 
 const disposers: Array<() => Promise<void>> = []
 afterEach(async () => {
+  vi.restoreAllMocks()
   while (disposers.length > 0) await disposers.pop()!()
 })
 
@@ -21,9 +22,9 @@ function realCtx(registry: unknown): {
   const warnings: string[] = []
   const ctx = new Context()
   ctx.provide('agentPresets', registry as never)
-  ;(ctx.logger as unknown as { warn: (...args: unknown[]) => void }).warn = (...args: unknown[]) => {
-    warnings.push(args.map(String).join(' '))
-  }
+  vi.spyOn(ctx.logger, 'warn').mockImplementation((message: string) => {
+    warnings.push(message)
+  })
   disposers.push(() => ctx.fiber.dispose())
   return { ctx, warnings }
 }
@@ -103,7 +104,7 @@ describe('preset health', () => {
     try {
       const ctx = new Context()
       disposers.push(() => ctx.fiber.dispose())
-      ;(ctx.logger as unknown as { warn?: unknown }).warn = undefined
+      Object.defineProperty(ctx.logger, 'warn', { value: undefined, configurable: true })
       createPresetHealth(ctx).start()
       await vi.advanceTimersByTimeAsync(PRESET_HEALTH_GRACE_MS)
       expect(stderr.join('')).toContain(presetHealthAbsentMessage())

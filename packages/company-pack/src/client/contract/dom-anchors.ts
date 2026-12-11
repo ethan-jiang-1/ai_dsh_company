@@ -23,8 +23,8 @@ export function composerCardOf(from: Element | null | undefined): HTMLElement | 
 }
 
 /** 文档级查询的唯一实现。组件不得自己写 `document` / `doc` 的 querySelector。 */
-export function elementInDocument<T extends Element>(doc: ParentNode, selector: string): T | null {
-  return doc.querySelector<T>(selector)
+export function elementInDocument(doc: ParentNode, selector: string): Element | null {
+  return doc.querySelector(selector)
 }
 
 /** 文档级 querySelectorAll 的唯一实现。 */

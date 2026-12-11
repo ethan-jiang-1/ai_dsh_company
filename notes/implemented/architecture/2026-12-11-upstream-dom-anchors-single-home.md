@@ -12,7 +12,7 @@ Status: implemented
 
 ## 决定
 
-全局查询与上游属性名字面量只允许出现在 `dom-anchors.ts`。`document.querySelector` 和 `doc.querySelector` 都算。调用方只拿从自身元素出发的结果，或按会话 id 对上面板后再写 `data-company-role`。拒选 toast 锚在座位自己的按钮上：座位不在 `data-composer-card` 里，向上找会得到 null。新增全局查询或散落属性名，结构守卫点名文件和行。
+全局查询与上游属性名字面量只允许出现在 `dom-anchors.ts`。`document.querySelector` 和 `doc.querySelector` 都算。调用方只拿从自身元素出发的结果，或按会话 id 对上面板后再写 `data-company-role`。查询函数不泛型化：`elementInDocument` 返回 `Element | null`，调用方用 `closest<HTMLElement>` 按需收窄。拒选 toast 锚在座位自己的按钮上：座位不在 `data-composer-card` 里，向上找会得到 null。新增全局查询或散落属性名，结构守卫点名文件和行。
 
 ## 备选方案
 

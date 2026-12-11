@@ -2,7 +2,7 @@
 
 > 定位：本目录只装一件事——**一个决定的持久理由**。代码、测试与现行文档说不清的 why 与放弃的备选住这里；
 > 现行事实住 [docs/](../docs/README.md) 与代码，本目录不是现在时手册。制度来源 = 钉住的
-> [vendor Agent Notes](../vendor/dsh/.agents/notes/README.md)（2026-11-30 全量对齐，见 §八）；
+> [vendor Agent Notes](../vendor/dsh/.agents/notes/README.md)（2026-11-30 全量对齐，见[对齐 Note](./implemented/process/2026-11-30-dsh-agent-note-alignment.md)）；
 > 写前门 = [AGENTS.md](AGENTS.md)；整理/删除/归档 = [notes-consistency-audit](../.agents/skills/notes-consistency-audit/SKILL.md)。
 
 ## 一、布局与命名
@@ -52,7 +52,7 @@
 - 封存后永久冻结：不编辑、不移动、不翻译、不重排、不修、不删；`docs` 类门禁跳过 archived 源（含它们的出链）。
   活跃散文可以链进 archived 来**有意引用历史**；**永远不要检查或修复归档件的出链**——允许它们腐烂。
 - **完整取代可合并删除**：新 owner 已吸收旧文**每一条**独有理由、备选、后果、必需验证与点名的未覆盖缺口，
-  修完入链后，才可删旧文。**不得把 git 历史当作 rationale 的唯一副本**——合并前先把该保留的写进 owner。
+  修完入链后，才可删旧文。**不得把 git 历史当 rationale 的唯一副本**——合并前先写进 owner。
   部分取代不合格：双方保留并互链，继续更新仍现行的事实。
 - **功能移除的合并要过五道门**：只有该能力在**生产代码、配置、schema、durable/wire 格式、迁移与兼容行为**里
   都已不存在，没有任何现行文档把它写成可用，也没有测试把它当受支持行为时，才允许并入移除 Note 后删除。
@@ -73,8 +73,7 @@
 
 ## 五、文件格式
 
-活跃 Note 统一格式，由 `notes-format` 门禁执行（[checks/gates/notes-format.ts](../checks/gates/notes-format.ts)，
-`pnpm verify` 的一部分）。
+活跃 Note 统一格式，由 `notes-format` 门禁执行（[checks/gates/notes-format.ts](../checks/gates/notes-format.ts)）。
 
 ### 头部
 
@@ -92,8 +91,7 @@ Status: <状态>
 - `Status: implemented`
 - `Status: rejected — <一行原因>`
 
-状态行不带日期、不带括号：文件名载日期，git 载其余；「以修订稿通过」是正文内容。原因只属于 `rejected`——
-读者来看的就是这个裁决。
+状态行不带日期/括号：文件名载日期，git 载其余。原因只属 `rejected`——读者来看的就是裁决。
 
 ### 三边（所有 implemented Note）
 
@@ -190,12 +188,7 @@ Status: <状态>
 
 升级触发（不预铺）：同一类漂移第二次复发 → 升成门禁并同 diff 带负例；`Status:` 词表新增 → 词表与门禁同 diff 更新。
 
-## 八、与借源仓的对齐与偏离
-
-全量借了什么、本地偏离了哪 8 条、每条的输掉备选 = [对齐 Note](./implemented/process/2026-11-30-dsh-agent-note-alignment.md) `## 后果`。
-本 README 只写现行规则，不复述理由。
-
-## 九、长期维护
+## 八、长期维护
 
 - **点查、检索与漂移**：`.rgignore` 默认屏蔽 `/notes/archived/`（`gitignore-shape` 强守），`rg` 直达活跃树；`pnpm notes:for <path>` 默认仅查活跃树（`Owns` → `rejected/` → 合同出链反查 → 活跃引用；考古加 `--archived`）；`pnpm notes:drift` 报 owner 面晚于 Note 的候选。`orphansAnyDoc` 与 `rejectedOrphansDocs` 已进 `notes-supersession` 硬门禁，仅 `orphans` 与 `pin` 候选由 `notes:audit` 单独报。
 - **触碰即采用**：三边已全量强制；改到哪篇 Note，哪篇顺手把 `无 — 代价` 升成真 Pin、把 `## 验证` 收据收窄——不批量重写。

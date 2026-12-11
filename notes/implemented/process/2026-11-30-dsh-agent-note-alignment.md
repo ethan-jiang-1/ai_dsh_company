@@ -84,7 +84,7 @@ Status: implemented
   36 篇 merge 候选与 3 篇 delete 候选属于语义处置，工作表已存
   [_backlog/_archive/research/notes-consistency](../../../_backlog/_archive/research/notes-consistency/2026-11-30-disposition-worklist.md)，按 skill 校准另起一轮。
 
-### 与借源仓的对齐与偏离（2026-11-30 立；自 README §八 迁入）
+### 与借源仓的对齐与偏离（2026-11-30 立；自当时的 README §八 迁入）
 
 **全量借**：`{lifecycle}/{class}/` 闭集路径、统一头部与状态语法、三套骨架、`## 备选方案` 必载、禁提案期标题、
 归档哈希封存与 append-only、取代检查与合并删除、「先删后档」判据与样例、按目录注入的 `AGENTS.md` 门牌。

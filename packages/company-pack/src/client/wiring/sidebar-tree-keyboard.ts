@@ -157,7 +157,7 @@ export function installSidebarTreeKeyboard(doc: Document, deps: Partial<SidebarT
     if (!(target instanceof HTMLInputElement)) return false
     const placeholder = deps.searchPlaceholder?.() ?? ''
     if (placeholder === '' || target.placeholder !== placeholder) return false
-    const tree = elementInDocument<HTMLElement>(doc, '[role="tree"] [class*="_searchResultRow"]')?.closest<HTMLElement>('[role="tree"]')
+    const tree = elementInDocument(doc, '[role="tree"] [class*="_searchResultRow"]')?.closest<HTMLElement>('[role="tree"]')
     if (tree === null || tree === undefined || !tree.hasAttribute(TREE_MARK)) return false
     const first = rowsOf(tree)[0]
     if (first === undefined) return false

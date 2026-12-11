@@ -1,21 +1,11 @@
 # Client UI 与 DSH 原生扩展架构（`src/client/`）
 
 > **读法**：修改浏览器端扩展架构、DSH 槽位注册、界面布局或样式约束时读。
-> 上游 = [architecture.md](../architecture.md)；模块导览 = [src/README](../../packages/company-pack/src/README.md)；
-> 实施决策 = [ts-align-phase2](../../notes/implemented/architecture/2026-12-08-ts-align-phase2-client-css-modules-and-domain-graph.md) ·
-> [dsh-022-client](../../notes/implemented/feature/2026-12-06-dsh-022-slice3-client-subagent-catalog-and-ui.md) ·
-> [v65-hq-coaching](../../notes/implemented/feature/2026-12-06-v65-slice4-chairman-hq-charter-and-inline-coaching.md) ·
-> [v65-dual-gate](../../notes/implemented/feature/2026-12-06-v65-slice3-dual-gate-decision-desk-resilience-and-dossier.md) ·
-> [v65-live-desk](../../notes/implemented/feature/2026-12-06-v65-slice2-spatial-orthogonality-and-live-matter-desk.md) ·
-> [v65-layer0-purification](../../notes/implemented/feature/2026-12-06-v65-slice1-layer0-purification-and-role-grouping.md) ·
-> [curated-preset-picker](../../notes/implemented/feature/2026-12-06-curated-role-preset-picker.md) ·
-> [manager-friendly-ux](../../notes/implemented/feature/2026-12-04-manager-friendly-session-ux.md) ·
-> [hero-headline](../../notes/implemented/feature/2026-12-03-hero-headline-brand-customization.md) ·
-> [flagship-ux](../../notes/implemented/feature/2026-11-28-flagship-ux-ui-dsh-showcase.md) ·
-> [dsh-native-ux](../../notes/implemented/architecture/2026-11-26-dsh-native-ux-upgrade.md) ·
-> [bilingual](../../notes/implemented/feature/2026-11-12-bilingual-company.md) ·
-> [cross-session-approvals](../../notes/implemented/feature/2026-11-21-cross-session-pending-approvals.md) ·
+> 上游 = [architecture.md](../architecture.md)；模块导览 = [src/README](../../packages/company-pack/src/README.md)。
+> 决策检索：`pnpm notes:for packages/company-pack/src/client`；单点入口 =
+> [ts-align-phase2](../../notes/implemented/architecture/2026-12-08-ts-align-phase2-client-css-modules-and-domain-graph.md) ·
 > [client-static-guards](../../notes/implemented/testing/2026-11-23-client-static-guards-and-contract-sweep.md) ·
+> [hero-headline](../../notes/implemented/feature/2026-12-03-hero-headline-brand-customization.md) ·
 > [wave3-client-seams](../../notes/implemented/architecture/2026-12-05-defense-wave3-world-matrix-client-seams-and-dual-engine.md) ·
 > [dom-anchors](../../notes/implemented/architecture/2026-12-11-upstream-dom-anchors-single-home.md)。
 

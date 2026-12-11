@@ -2,8 +2,8 @@
 
 > **读法**：改 persona、skills 或角色语义时读；路线 = 六角色表 → 验证方式节；培养回路/方法层 = [cultivation.md](./cultivation.md)。
 > 合同：公司角色与 support preset 现行语义（清单 = `presets/` 目录）；命名 = [generic-specific](../../notes/implemented/architecture/2026-11-09-generic-specific-separation.md)。
-> 依据 = [role-content](../../notes/implemented/architecture/2026-11-10-role-content-rationale.md) · [quality-loop](../../notes/implemented/feature/2026-11-10-producer-verifier-quality-loop.md) · [sa-sqa-packs](../../notes/implemented/feature/2026-11-10-sa-sqa-method-packs.md) ·
-> [wiki-map](../../notes/implemented/feature/2026-11-12-wiki-knowledge-map-landing.md) · [no-shell](../../notes/implemented/process/2026-12-01-no-shell-product-surface.md) · [session-search-unmounted](../../notes/implemented/architecture/2026-12-01-session-search-unmounted.md)。
+> 依据 = [role-content](../../notes/implemented/architecture/2026-11-10-role-content-rationale.md) · [quality-loop](../../notes/implemented/feature/2026-11-10-producer-verifier-quality-loop.md) · [session-search-unmounted](../../notes/implemented/architecture/2026-12-01-session-search-unmounted.md)；
+> 更多决策用 `pnpm notes:for packages/company-pack/presets` / `tools/lib/core/methods-init.ts` 检索。
 > **编制唯一源 = `company-workspace/.dsh-company/kb/org.md`**（公司事实留 workspace）；每角色至少 1 个 `<role>-workflow`；CFO/COO/VP-Sales skill 声明 `适用产品类型` 与 `需要事实`（`method-contract` 强守）。
 
 ## 名册（运行时实测）
@@ -128,5 +128,5 @@
 ## 验证方式
 
 完成定义唯一家 = [preset-change-definition skill](../../.agents/skills/preset-change-definition/SKILL.md)；
-改动面 → 最窄检查 = [tests/README](../../tests/README.md)。本文件不复述层级/命令/证据（旧分层表 2026-11-03 删除：
-它与 skill 口径已漂，且带日期证据）。
+改动面 → 最窄检查 = [tests/README](../../tests/README.md)。本文件不复述层级/命令/证据。
+常驻 persona 只留稳定指针、字节棘轮跟实测峰值 = [resident-prefix Note](../../notes/implemented/process/2026-12-11-resident-prefix-is-a-stable-pointer.md)。

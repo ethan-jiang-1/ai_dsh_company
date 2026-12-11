@@ -18,11 +18,10 @@
 
 首跑命令序列**只在** [bootstrap §一](./bootstrap.md#一fresh-clone-一条龙可直接执行) 维护（唯一权威，本页不复述，避免两份写法漂移）。
 
-- 首跑序列的参数细节（`--check` / `--types` 的写法、仅跑 `pnpm verify` 的前置 vendor install）同样以 bootstrap 为准。
 - `lib/`、`_dist/*.tgz`、`runtime/` 都是 gitignored：clean clone 没有它们，`npm pack` 会被
   `prepack-check` 拒绝空包。
 - 链接/裸路径门禁是 **repo-closed**（[Note](../../notes/implemented/process/2026-11-25-handoff-repo-closed-gates.md)）：只认仓内可追踪目标，不依赖本机相邻目录（外部研究写代码跨度或 URL）。
-- 验收：`setup --check` 全产物、`verify` ALL PASS、`test` 全绿；这就是「源码 handoff 可跑」的证据。
+- 验收：`tsx tools/dev/setup.ts --check` → `pnpm verify`（0 FAIL）→ `pnpm test`（0 fail）→ `pnpm typecheck`；本 commit 的绿点 = 本 commit 的 CI run 或本地命令输出；旧 `_dist` manifest 只证明上次发布，不顶替本次。
 
 ## 2 第一次真挂载 / 首屏
 
@@ -47,8 +46,8 @@ pnpm release --stamp
 pnpm release --check --allow-pre-publish-index
 ```
 
-- `release --check` 是点态：只对 `--stamp` 的 commit 成立；之后再有提交变红是设计
-  （[release.md](../contracts/release.md) §版本纪律）。
+- `release --check` 是点态：只对 `--stamp` 的 commit 成立；之后提交变红是设计（[release.md](../contracts/release.md) §版本纪律）。
+- 若包源码领先 `_dist`（比对 `_dist/release-manifest.json` 的 gitSha）：`release --check` 红是 release-gated；先 `--bump patch` + `--prepare/--verify` 再谈 READY。
 - `market-index.staged.json` 是未发布哨兵，不是失败；不要为了变绿删它。
 
 ## 4 先读 / 不要读
