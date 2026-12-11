@@ -57,6 +57,14 @@ _repo_root="$(cd "$(dirname "$_env_file")/../.." && pwd)"
 unset _env_file
 node "$_repo_root/tools/dev/hooks-install.mjs" \
   || echo "warn: pre-push hook 接线失败（enforcement 通道未生效）" >&2
+
+# Playwright 浏览器落点（2026-12-11）：干净机器的默认缓存 ~/Library/Caches/ms-playwright 往往不存在，
+# 真浏览器车道（pnpm window / release --verify / ui-scene）会在 launch 期红——报
+# "Executable doesn't exist …/chromium_headless_shell-<n>"。仓库内 runtime/pw-browsers 是 CI 同款落点
+# （.github/workflows/*.yml 同值，gitignored）；存在即导出，已显式设过则尊重调用方。
+if [ -z "${PLAYWRIGHT_BROWSERS_PATH:-}" ] && [ -d "$_repo_root/runtime/pw-browsers" ]; then
+  export PLAYWRIGHT_BROWSERS_PATH="$_repo_root/runtime/pw-browsers"
+fi
 unset _repo_root
 
 echo "DSH_HOME=${DSH_HOME}（日用 home ~/.dsh 不受影响）；验证用 pnpm dsh（vendor 基线），裸 dsh 已拦截。"
