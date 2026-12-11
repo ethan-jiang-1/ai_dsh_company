@@ -11,13 +11,18 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
+import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { RemoteError, TestRemote } from '@deepseek-ai/dsh-client-test-runtime'
 import { CULTIVATION_CHANGED_EVENT } from '../../../packages/company-pack/src/client/contract/cultivation-actions.ts'
-import { FULL_RECORD_LIMIT, makeCultivationFiles, useCultivationFeedback, useCultivationPanelData, type CultivationPanelData,
+import { FULL_RECORD_LIMIT, makeCultivationFiles, textOrNull, useCultivationFeedback, useCultivationPanelData,
+  useCultivationRecordSummaries, type CultivationPanelData,
   workspaceLabelOf,
 } from '../../../packages/company-pack/src/client/contract/cultivation-data.ts'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+
+/** 会话 id 的类型化构造（`as never` 的替身，审计面只放行有名字的类型）。 */
+const sid = (value: string): SessionId => value as SessionId
 
 /** 极简远程面：只实现面板读盘用到的两个方法，记录调用次数。 */
 function stubFiles() {
@@ -40,7 +45,7 @@ describe('跨实例刷新广播：订阅侧（事件 ⇒ 重读）', () => {
 
   it('收到 CULTIVATION_CHANGED_EVENT ⇒ 立刻重读一次（不等 30s 轮询）', async () => {
     const { calls, files } = stubFiles()
-    const Probe = (): null => { useCultivationPanelData(files as never, 'session-1' as never); return null }
+    const Probe = (): null => { useCultivationPanelData(files as never, sid('session-1')); return null }
     container = document.createElement('div')
     document.body.append(container)
     const root = createRoot(container)
@@ -75,7 +80,7 @@ describe('records 摘要全扫 + open/最近 N 全文（2026-10-27 R1）', () =>
     }
     let data: CultivationPanelData | undefined
     function Probe(): null {
-      data = useCultivationPanelData(files as never, 'session-1' as never)
+      data = useCultivationPanelData(files as never, sid('session-1'))
       return null
     }
     const container = document.createElement('div')
@@ -110,7 +115,7 @@ describe('record 截断（BUG-298）', () => {
     }
     let data: CultivationPanelData | undefined
     function Probe(): null {
-      data = useCultivationPanelData(files as never, 'session-1' as never)
+      data = useCultivationPanelData(files as never, sid('session-1'))
       return null
     }
     const container = document.createElement('div')
@@ -157,7 +162,7 @@ describe('头窗口不当作格式判据（BUG-321）', () => {
     }
     let data: CultivationPanelData | undefined
     function Probe(): null {
-      data = useCultivationPanelData(files as never, 'session-1' as never)
+      data = useCultivationPanelData(files as never, sid('session-1'))
       return null
     }
     const container = document.createElement('div')
@@ -185,7 +190,7 @@ describe('journal 预览补读标题（BUG-322）', () => {
     }
     let data: CultivationPanelData | undefined
     function Probe(): null {
-      data = useCultivationPanelData(files, 'session-1' as never)
+      data = useCultivationPanelData(files, sid('session-1'))
       return null
     }
     const container = document.createElement('div')
@@ -204,7 +209,7 @@ describe('visibilitychange 后台过滤（BUG-400）', () => {
   it('document.visibilityState === hidden 时不触发重载，切回 visible 时触发', async () => {
     const { calls, files } = stubFiles()
     function Probe(): null {
-      useCultivationPanelData(files as never, 'session-vis' as never)
+      useCultivationPanelData(files as never, sid('session-vis'))
       return null
     }
     const container = document.createElement('div')
@@ -237,7 +242,7 @@ describe('visibilitychange 后台过滤（BUG-400）', () => {
     vi.useFakeTimers()
     const { calls, files } = stubFiles()
     function Probe(): null {
-      useCultivationPanelData(files as never, 'session-hidden-timer' as never)
+      useCultivationPanelData(files as never, sid('session-hidden-timer'))
       return null
     }
     const container = document.createElement('div')
@@ -272,7 +277,7 @@ describe('visibilitychange 后台过滤（BUG-400）', () => {
       yield { kind: 'event' as const, event: { type: 'message/feedback', time: 2, data: { messageId: 'm2', rating: 'negative', note: 'fix' } } }
     }
     function Probe(): null {
-      latest = useCultivationFeedback(followEvents, 's-fb' as never, true)
+      latest = useCultivationFeedback(followEvents, sid('s-fb'), true)
       return null
     }
     const container = document.createElement('div')
@@ -301,15 +306,15 @@ describe('visibilitychange 后台过滤（BUG-400）', () => {
     })
     const sig = new AbortController().signal
     const files = makeCultivationFiles(remote as never, id => id)
-    expect(await files.listJournal('s1' as never, 'ceo', sig)).toEqual(['a.md'])
-    expect(await files.listJournal('s1' as never, 'bad', sig)).toBeNull()
-    expect(await files.readHead('s1' as never, 'ok.md', sig)).toBe('# Note')
-    expect(await files.readJournalMore('s1' as never, 'ok.md', sig)).toBe('# Note')
-    expect(await files.listRecords('s1' as never, sig)).toEqual({ ok: true, names: ['a.md'] })
-    expect(await files.readRecordHead('s1' as never, 'ok.md', sig)).toBe('# Note')
-    expect(await files.readRecord('s1' as never, 'ok.md', sig)).toEqual({ ok: true, text: '# Note', eof: true })
-    expect(await files.readRecord('s1' as never, 'fail.md', sig)).toMatchObject({ ok: false })
-    expect(await files.readRecord('s1' as never, 'throw.md', sig)).toMatchObject({ ok: false })
+    expect(await files.listJournal(sid('s1'), 'ceo', sig)).toEqual(['a.md'])
+    expect(await files.listJournal(sid('s1'), 'bad', sig)).toBeNull()
+    expect(await files.readHead(sid('s1'), 'ok.md', sig)).toBe('# Note')
+    expect(await files.readJournalMore(sid('s1'), 'ok.md', sig)).toBe('# Note')
+    expect(await files.listRecords(sid('s1'), sig)).toEqual({ ok: true, names: ['a.md'] })
+    expect(await files.readRecordHead(sid('s1'), 'ok.md', sig)).toBe('# Note')
+    expect(await files.readRecord(sid('s1'), 'ok.md', sig)).toEqual({ ok: true, text: '# Note', eof: true })
+    expect(await files.readRecord(sid('s1'), 'fail.md', sig)).toMatchObject({ ok: false })
+    expect(await files.readRecord(sid('s1'), 'throw.md', sig)).toMatchObject({ ok: false })
   })
 })
 
@@ -525,7 +530,7 @@ describe('BUG-662：journal 补读失败的降级分支', () => {
     }
     let data: CultivationPanelData | undefined
     function Probe(): null {
-      data = useCultivationPanelData(files, 'session-1' as never)
+      data = useCultivationPanelData(files, sid('session-1'))
       return null
     }
     const container = document.createElement('div')
@@ -551,7 +556,7 @@ describe('BUG-662：journal 补读失败的降级分支', () => {
     }
     let data: CultivationPanelData | undefined
     function Probe(): null {
-      data = useCultivationPanelData(files, 'session-1' as never)
+      data = useCultivationPanelData(files, sid('session-1'))
       return null
     }
     const container = document.createElement('div')
@@ -574,5 +579,248 @@ describe('BUG-666：来源串拆分只有备注的分支', () => {
     expect(splitSourcePathAndNote('（人工补充）')).toEqual({ path: '（人工补充）', note: null })
     expect(splitSourcePathAndNote('deliverables/x/final.md（审阅）')).toEqual({ path: 'deliverables/x/final.md', note: '（审阅）' })
     expect(splitSourcePathAndNote('plain.md')).toEqual({ path: 'plain.md', note: null })
+  })
+})
+
+
+// 读盘失败的分级告警（BUG-291 / BUG-302）：失败必须点名目录与原因进 console，但面板只收代号；
+// 取消（abort / gateway/cancelled）是正常中断，不刷告警。
+// 负例留证 2026-12-11：把 `if (!signal.aborted && code !== 'gateway/cancelled')` 的条件去掉后
+// `vitest run tests/client/cultivation/cultivation-data.spec.ts` 红（取消态也告警）。
+describe('读盘失败的分级告警（BUG-291 / BUG-302）', () => {
+  const recordHead = '---\nkind: correction\ntargetRole: ceo\nproposerRole: ceo\nproposerKind: human\nsource: test\nexpectation: e\nstatus: open\n---\n\nbody\n'
+
+  /** 捕获 console.warn（不打断其余日志）；返回日志数组与还原函数。 */
+  function captureWarn(): { readonly warns: readonly string[]; readonly restore: () => void } {
+    const warns: string[] = []
+    const original = console.warn
+    console.warn = (...args: readonly unknown[]): void => { warns.push(args.map(arg => String(arg)).join(' ')) }
+    return { warns, restore: () => { console.warn = original } }
+  }
+
+  it('目录拒绝（非取消）⇒ dir-denied，并点名目录进 console', async () => {
+    const log = captureWarn()
+    try {
+      const denied = { ok: false as const, error: { code: 'gateway/denied' } }
+      const files = makeCultivationFiles({
+        workspaceFiles: {
+          list: async () => denied,
+          read: async () => ({ ok: true as const, value: { text: '', eof: true } }),
+        },
+      }, id => id)
+      expect(await files.listRecords(sid('s1'), new AbortController().signal)).toEqual({ ok: false, reason: 'dir-denied' })
+      expect(log.warns.some(line => line.includes('dir listing denied'))).toBe(true)
+    } finally { log.restore() }
+  })
+
+  it('取消（gateway/cancelled）与已 abort 的请求都不告警，但仍是 dir-denied', async () => {
+    const log = captureWarn()
+    try {
+      const cancelledResult = { ok: false as const, error: { code: 'gateway/cancelled' } }
+      const cancelled = makeCultivationFiles({
+        workspaceFiles: {
+          list: async () => cancelledResult,
+          read: async () => ({ ok: true as const, value: { text: '', eof: true } }),
+        },
+      }, id => id)
+      expect(await cancelled.listRecords(sid('s1'), new AbortController().signal))
+        .toEqual({ ok: false, reason: 'dir-denied' })
+
+      const aborted = new AbortController()
+      aborted.abort()
+      const throwing = makeCultivationFiles({
+        workspaceFiles: {
+          list: async () => { throw new Error('AbortError') },
+          read: async () => ({ ok: true, value: { text: '', eof: true } }),
+        },
+      }, id => id)
+      expect(await throwing.listRecords(sid('s1'), aborted.signal)).toEqual({ ok: false, reason: 'dir-denied' })
+      expect(log.warns).toEqual([])
+    } finally { log.restore() }
+  })
+
+  it('目录读取抛异常 ⇒ dir-denied 且告警带原文；正文读取抛异常 ⇒ 结果态失败而不是把异常抛出', async () => {
+    const log = captureWarn()
+    try {
+      const files = makeCultivationFiles({
+        workspaceFiles: {
+          list: async () => { throw new Error('EIO') },
+          read: async () => { throw new Error('boom') },
+        },
+      }, id => id)
+      expect(await files.listJournal(sid('s1'), 'ceo', new AbortController().signal)).toBeNull()
+      expect(log.warns.some(line => line.includes('dir listing error') && line.includes('EIO'))).toBe(true)
+      expect(await files.readRecord(sid('s1'), 'x.md', new AbortController().signal))
+        .toEqual({ ok: false, reason: 'boom' })
+    } finally { log.restore() }
+  })
+
+  it('非 Error 抛出 ⇒ 结果态 reason 取 String(error)（不吞、不抛）', async () => {
+    const files = makeCultivationFiles({
+      workspaceFiles: {
+        list: async () => ({ ok: true, value: { entries: [] } }),
+        read: async () => { throw 'plain-string' },
+      },
+    }, id => id)
+    expect(await files.readRecord(sid('s1'), 'x.md', new AbortController().signal))
+      .toEqual({ ok: false, reason: 'plain-string' })
+  })
+
+  it('textOrNull：可读给正文，不可读给 null（失败原因只在读面保留）', () => {
+    expect(textOrNull({ ok: true, text: 'hello', eof: true })).toBe('hello')
+    expect(textOrNull({ ok: false, reason: 'x' })).toBeNull()
+  })
+
+  it('禁用态不读盘：enabled:false 下面板不发起任何读请求、保持空态', async () => {
+    let journal = 0
+    let records = 0
+    const files = {
+      listJournal: async () => { journal += 1; return [] },
+      readHead: async () => null,
+      readJournalMore: async () => null,
+      listRecords: async () => { records += 1; return { ok: true as const, names: [] } },
+      readRecordHead: async () => recordHead,
+      readRecord: async () => ({ ok: true as const, eof: true, text: recordHead }),
+    }
+    let data: CultivationPanelData | undefined
+    function Probe(): null {
+      data = useCultivationPanelData(files, sid('session-1'), { enabled: false })
+      return null
+    }
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    await act(async () => { root.render(createElement(Probe)) })
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)) })
+    expect(journal).toBe(0)
+    expect(records).toBe(0)
+    expect(data?.journalRows).toBeNull()
+    expect(data?.records).toBeNull()
+    await act(async () => { root.unmount() })
+    container.remove()
+  })
+
+  it('中止后迟到的 journal 读不继续读盘（BUG-355）：卸载后不再发起记录面与补读请求', async () => {
+    let release = (): void => {}
+    const gate = new Promise<void>((resolve) => { release = resolve })
+    const reads = { heads: 0, more: 0, records: 0 }
+    const files = {
+      listJournal: async () => ['2026-12-11-x.md'],
+      readHead: async () => { reads.heads += 1; await gate; return '# 标题' },
+      readJournalMore: async () => { reads.more += 1; return '# 标题' },
+      listRecords: async () => { reads.records += 1; return { ok: true as const, names: [] } },
+      readRecordHead: async () => null,
+      readRecord: async () => ({ ok: false as const, reason: 'x' }),
+    }
+    function Probe(): null {
+      useCultivationPanelData(files, sid('session-1'))
+      return null
+    }
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    await act(async () => { root.render(createElement(Probe)) })
+    await act(async () => { root.unmount() })
+    release()
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)) })
+    expect(reads.heads).toBe(1)
+    expect(reads.more).toBe(0)
+    expect(reads.records).toBe(0)
+    container.remove()
+  })
+})
+
+// 轻量规矩摘要加载器（`useCultivationRecordSummaries`）此前没有任何直接判据：
+// HQ 早报与规矩库共用它，取数面（enabled 闸、头窗口失败补读全文、广播重读）必须有守卫。
+describe('轻量规矩摘要加载器（useCultivationRecordSummaries）', () => {
+  it('禁用态不读盘，records 恒 null', async () => {
+    let lists = 0
+    const files = {
+      listJournal: async () => [],
+      readHead: async () => null,
+      readJournalMore: async () => null,
+      listRecords: async () => { lists += 1; return { ok: true as const, names: [] } },
+      readRecordHead: async () => null,
+      readRecord: async () => ({ ok: false as const, reason: 'x' }),
+    }
+    let data: { readonly records: readonly unknown[] | null } | undefined
+    function Probe(): null {
+      data = useCultivationRecordSummaries(files, sid('session-1'), { enabled: false })
+      return null
+    }
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    await act(async () => { root.render(createElement(Probe)) })
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)) })
+    expect(lists).toBe(0)
+    expect(data?.records).toBeNull()
+    await act(async () => { root.unmount() })
+    container.remove()
+  })
+
+  it('头窗口解析不出 ⇒ 补读全文按合法记录收；broadcast 到达 ⇒ 立刻重读', async () => {
+    const head = '---\nkind: correction\ntargetRole: ceo\nproposerRole: ceo\nproposerKind: human\nsource: test\nexpectation: e\nstatus: open\n---\n\nbody\n'
+    let lists = 0
+    let wholeReads = 0
+    const files = {
+      listJournal: async () => [],
+      readHead: async () => null,
+      readJournalMore: async () => null,
+      listRecords: async () => { lists += 1; return { ok: true as const, names: ['20261211-000000-a.md'] } },
+      readRecordHead: async () => '被截断的头',
+      readRecord: async () => { wholeReads += 1; return { ok: true as const, eof: false, text: head } },
+    }
+    let data: { readonly records: readonly { readonly id: string; readonly bodyTruncated?: boolean }[] | null } | undefined
+    let refresh: (() => void) | undefined
+    function Probe(): null {
+      const loaded = useCultivationRecordSummaries(files, sid('session-1'))
+      data = loaded
+      refresh = loaded.refresh
+      return null
+    }
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    await act(async () => { root.render(createElement(Probe)) })
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)) })
+    expect(wholeReads).toBe(1)
+    expect(data?.records).toHaveLength(1)
+    expect(data?.records?.[0]?.bodyTruncated).toBe(true)
+
+    const before = lists
+    await act(async () => { window.dispatchEvent(new Event(CULTIVATION_CHANGED_EVENT)) })
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)) })
+    expect(lists).toBeGreaterThan(before)
+
+    refresh?.()
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)) })
+    expect(lists).toBeGreaterThan(before + 1)
+    await act(async () => { root.unmount() })
+    container.remove()
+  })
+})
+
+describe('useCultivationFeedback 的缺席与禁用（降级不写 null 态）', () => {
+  it('注入缺席或 disabled ⇒ null 且不订阅事件流', async () => {
+    let subscribed = 0
+    const follow = async function* () { subscribed += 1; yield { kind: 'history' as const, events: [] } }
+    let absent: readonly unknown[] | null | undefined
+    let disabled: readonly unknown[] | null | undefined
+    function Probe(): null {
+      absent = useCultivationFeedback(undefined, sid('s-a'))
+      disabled = useCultivationFeedback(follow, sid('s-d'), false)
+      return null
+    }
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    await act(async () => { root.render(createElement(Probe)) })
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)) })
+    expect(absent).toBeNull()
+    expect(disabled).toBeNull()
+    expect(subscribed).toBe(0)
+    await act(async () => { root.unmount() })
+    container.remove()
   })
 })
