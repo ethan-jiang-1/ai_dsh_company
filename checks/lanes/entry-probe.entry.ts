@@ -59,10 +59,11 @@ const PROMPT = [
   ...ENTRY_QUESTIONS.map(q => `${q.id}: ${q.ask}`),
 ].join('\n')
 const sourceHashes = new Map<string, string>()
-// 允许面（2026-09-26 两次扩）：根入口 + docs/ + notes/ + **公司手册** + **checks|probes|tools/ + tests/**。
-// 为什么加 `company-workspace/AGENTS.md`：Q3 问"交付物三态的事实家在哪个文件"，正确答案就是它
-// （D20 点名的合同家、随每个成员会话首帧注入）。旧允许面读不到它 ⇒ **正确答案反而被判"来源不可读"**，
-// 而只有引 `docs/README.md` 的代理句才能过——那是在奖励绕路、惩罚直答。首跑实测踩到（基线 8/12 的 Q3）。
+// 允许面（2026-09-26 两次扩；2026-12-13 v3 手册改址）：根入口 + docs/ + notes/ + **包内公司手册** +
+// **checks|probes|tools/ + tests/**。
+// Q3 问"交付物三态的事实家在哪个文件"：v3 的正确家是 `packages/company-pack/content/AGENTS.md`
+// 与其点名的 `content/generic/deliverable-states.md`。旧 `company-workspace/AGENTS.md` 已不再是手册
+// （workspace 的 `.dsh-company/kb/AGENTS.md` 只是目录导读）——继续放在允许面会让旧路径假通过。
 // 为什么加 `checks|probes|tools/` 与 `tests/`：③ 把"何时跑"的家搬进了**脚本自己的头注**，于是"该跑哪个脚本"这类
 // 问题的最权威证据就是脚本本身；旧允许面只收 .md ⇒ 引脚本一律"来源不可读"（实测 Q4/Q5/Q7/Q10 同挂）。
 // **允许面必须跟着事实的家走。** 2026-10-07 再实证同病：Q7/Q10 的正确答案家 = `tests/README.md`
@@ -71,9 +72,10 @@ const sourceHashes = new Map<string, string>()
 // 写成一张模式表（而不是一串 || 条件）：后缀约束与路径约束同处一处，避免"后缀检查排在允许面前面"
 // 这类顺序 bug（实测踩过一次：`!path.endsWith('.md')` 把 .mjs 全挡在门外）。
 const ALLOWED_SOURCE = [
-  /^AGENTS\.md$/, /^company-workspace\/AGENTS\.md$/, /^_backlog\/[\w./-]+\.md$/,
+  /^AGENTS\.md$/, /^_backlog\/[\w./-]+\.md$/,
   /^(docs|notes)\/[\w./-]+\.md$/, /^snapshots\/README\.md$/,
   /^tests\/README\.md$/, /^checks\/README\.md$/,
+  /^packages\/company-pack\/content\/(?:AGENTS\.md|generic\/deliverable-states\.md)$/,
   /^(checks|probes|tools)\/[\w./-]+\.(mjs|ts)$/,
   /^tests\/[\w./-]+\.ts$/,
 ]

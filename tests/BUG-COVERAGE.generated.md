@@ -593,7 +593,7 @@
 | 378 | 2026-11-24 | tests/host/cultivation/cultivation-maintenance.spec.ts:137 |
 | 379 | 2026-11-24 | tests/host/cultivation/cultivation-maintenance.spec.ts:154 |
 | 380 | 2026-11-24 | tests/host/commands/delivery-command.spec.ts:340；tests/lib/docs/markdown-shape.property.spec.ts:197 |
-| 381 | 2026-11-24 | tests/tools/deliverables.spec.ts:100；tests/tools/markdown-lines-parity.spec.ts:23 |
+| 381 | 2026-11-24 | tests/tools/deliverables.spec.ts:101；tests/tools/markdown-lines-parity.spec.ts:23 |
 | 382 | 2026-11-24 | tests/lib/docs/requirements-check.spec.ts:415 |
 | 383 | 2026-11-24 | tests/host/ledger/catalog.spec.ts:610 |
 | 384 | 2026-11-27 | tests/client/ux/company-hq.spec.ts:630 |

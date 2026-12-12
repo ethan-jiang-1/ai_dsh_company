@@ -9,6 +9,7 @@ import type { GateContext } from './lib/worktree-files.ts'
 // ── 2. 当前源文档的 Markdown 引用：文件 + 标题锚点 + reference definitions ──────
 // 负例留证 2026-09-27：公司手册追加死链 → link 红。
 // 磁盘发现含未跟踪的新 Note；根部/docs/notes/checks/pack + `.dsh-company/README.md` 与 `kb/**`（journal/deliverables 排除）。
+// 公司盘是本地证据面：坏链报 WARN（不阻塞提交）；仓库源文档坏链仍 FAIL。
 // 生成物、vendor 源、dev/snapshots、journal/deliverables、明确归档不作出链检查源。
 //
 // 2026-11-25 立 **repo-closed 判据**（动机 = CI run 45421906380：连续 22 次红、本机 ALL PASS）：
@@ -51,17 +52,30 @@ function gitIgnoredTargets(root: string, targets: readonly string[]): Set<string
   return new Set(result.stdout.split('\0').filter(Boolean))
 }
 
-export function run({ root, ok, fail }: GateContext): void {
-  const companyDocs = {
-    readme: join('company-workspace', RUN_BUNDLE_PATHS.readme),
-    kb: join('company-workspace', RUN_BUNDLE_PATHS.kb),
-  }
-  const links = validateMarkdownLinks(root, { isIgnored: targets => gitIgnoredTargets(root, targets), companyDocs })
-  for (const v of links.violations) {
+export function run({ root, ok, fail, warn }: GateContext): void {
+  const isIgnored = (targets: string[]): Set<string> => gitIgnoredTargets(root, targets)
+  const repo = validateMarkdownLinks(root, { isIgnored })
+  for (const v of repo.violations) {
     fail(
       v.file.startsWith('notes/') ? 'notes-link' : 'link',
       `${v.file}:${String(v.line)} → ${v.url} (${REASON_TEXT[v.reason] ?? v.reason})`,
     )
   }
-  if (links.violations.length === 0) ok(`md-links (含 notes) ×${String(links.linkCount)} / ${String(links.files.length)} files`)
+  // 公司盘是本地证据面（gitignored）；它的坏链报 WARN，不阻塞提交字节。
+  const companyDocs = {
+    readme: join('company-workspace', RUN_BUNDLE_PATHS.readme),
+    kb: join('company-workspace', RUN_BUNDLE_PATHS.kb),
+  }
+  const company = validateMarkdownLinks(root, { isIgnored, companyDocs })
+  const companyViolations = company.violations.filter(v => v.file.startsWith('company-workspace/'))
+  if (companyViolations.length > 0) {
+    const detail = companyViolations.slice(0, 8)
+      .map(v => `${v.file}:${String(v.line)} → ${v.url} (${REASON_TEXT[v.reason] ?? v.reason})`)
+      .join('；') + (companyViolations.length > 8 ? ` …共 ${String(companyViolations.length)} 处` : '')
+    if (warn === undefined) fail('md-links-company', detail)
+    else warn('md-links-company', `本地公司盘断链（不阻塞提交）：${detail}`)
+  }
+  if (repo.violations.length === 0 && (companyViolations.length === 0 || warn !== undefined)) {
+    ok(`md-links (含 notes) ×${String(repo.linkCount)} / ${String(repo.files.length)} files`)
+  }
 }

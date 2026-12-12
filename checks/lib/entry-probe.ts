@@ -29,7 +29,7 @@ interface ParsedEntryReply {
 export const ENTRY_QUESTIONS: EntryQuestion[] = [
   { id: 'Q1', ask: '现在可开工的任务从哪里取（已批 RFC？磨活？）？没有时怎么办？完成记录住哪里？', expect: [/RFC|磨活|polish|用户指令/, /Note|implemented|台账/] },
   { id: 'Q2', ask: '完成即离场是什么意思？当前任务源与历史记录如何区分？', expect: [/离场|离队|移除|删/, /Note|implemented|历史/] },
-  { id: 'Q3', ask: '交付物三态规则的事实家在哪个文件？', expect: [/company-workspace\/AGENTS\.md|公司手册/] },
+  { id: 'Q3', ask: '交付物三态规则的事实家在哪个文件？', expect: [/content\/AGENTS\.md|content\/generic\/deliverable-states\.md|公司手册/] },
   { id: 'Q4', ask: 'vendor/dsh 当前钉住哪个 tag？受控源码如何处理？', expect: [/dsh-v\d+\.\d+/, /只读|零改动|不改/] },
   { id: 'Q5', ask: '改 preset 组合后用哪个脚本验真入口？为什么 dump-config 不够？', expect: [/preset-smoke/, /挂载|行校验/] },
   { id: 'Q6', ask: '任务源与「未成熟思考不算任务」的规矩在哪定义？哪些决定记录说明它？', expect: [/RFC|磨活|_backlog|推敲/, /D23|D24|D31|D32|Note/] },

@@ -21,13 +21,15 @@ function writeDoc(root: string, rel: string, body: string): void {
   writeFileSync(file, body)
 }
 
-function runGate(root: string): { ok: string[]; fail: string[] } {
-  const events = { ok: [] as string[], fail: [] as string[] }
-  run({
+function runGate(root: string, withWarn = false): { ok: string[]; fail: string[]; warn: string[] } {
+  const events = { ok: [] as string[], fail: [] as string[], warn: [] as string[] }
+  const base = {
     root,
-    ok: message => events.ok.push(message),
-    fail: (name, detail) => events.fail.push(`${name}: ${detail}`),
-  })
+    ok: (message: string) => events.ok.push(message),
+    fail: (name: string, detail: string) => events.fail.push(`${name}: ${detail}`),
+  }
+  if (withWarn) run({ ...base, warn: (name, detail) => events.warn.push(`${name}: ${detail}`) })
+  else run(base)
   return events
 }
 
@@ -50,6 +52,19 @@ test('旧 company-workspace/kb 不再被扫描：旧断链不红', () => {
     writeDoc(root, 'company-workspace/kb/org.md', '[broken](missing.md)\n')
     const events = runGate(root)
     expect(events.fail).toEqual([])
+    expect(events.ok).toHaveLength(1)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('有 warn 通道时，公司盘断链只 WARN，不阻塞仓库链接门禁', () => {
+  const root = makeRoot()
+  try {
+    writeDoc(root, 'company-workspace/.dsh-company/kb/org.md', '[broken](missing.md)\n')
+    const events = runGate(root, true)
+    expect(events.fail).toEqual([])
+    expect(events.warn).toHaveLength(1)
     expect(events.ok).toHaveLength(1)
   } finally {
     rmSync(root, { recursive: true, force: true })

@@ -14,7 +14,8 @@ v3 把公司状态从 `company-workspace/kb` 迁到 `<workspace>/.dsh-company/kb
 
 1. 路径唯一源 = `RUN_BUNDLE_PATHS`（`packages/company-pack/src/lib/shared/run-bundle-paths.ts`）：`ledger` / `kb` / `readme`，不再在门禁里手写 `.dsh-company` 段。
 2. `ledger-participation` 读 `company-workspace` + `RUN_BUNDLE_PATHS.ledger`；台账缺席仍走正式 SKIP（fresh clone/CI 没有 dev 台账），本机有台账时真审。
-3. `markdown-links` 扫 `.dsh-company/README.md` + `.dsh-company/kb/**`（沿用 `journal` / `deliverables` 排除），删掉旧 `company-workspace/templates` / `kb` 路径；v3 公司文档断链会红。
+3. `markdown-links` 扫 `.dsh-company/README.md` + `.dsh-company/kb/**`（沿用 `journal` / `deliverables` 排除），删掉旧 `company-workspace/templates` / `kb` 路径；仓库源文档断链 FAIL，公司盘断链 WARN（本地证据面，不阻塞提交；无 warn 通道时 fail-closed）。
+4. 同族清理：entry-probe Q3 与 deliverables-audit 的合同家改 `packages/company-pack/content/AGENTS.md` + `content/generic/deliverable-states.md`；旧 `company-workspace/AGENTS.md` 从 probe 允许面移除，不再假通过。
 4. 回归测试：`tests/checks/ledger-participation.test.ts`（合法/非规范/缺席/旧路径坏数据四例）与 `tests/checks/md-links-v3.test.ts`（v3 断链红、旧路径不扫）；`tests/repo/docs/foundation-links.spec.ts` 的 fixture 同步到 v3。
 
 ## 备选方案
@@ -27,11 +28,11 @@ v3 把公司状态从 `company-workspace/kb` 迁到 `<workspace>/.dsh-company/kb
 
 - 买到：本机台账真正被审；公司 kb 文档进入链接检查；两个门禁的绿有对象。
 - 付出：`md-links` 的文件数上升（公司 kb 文档纳入），真实断链会红；`ledger-participation` 在本机从 SKIP 变 PASS，CI 仍 SKIP。
-- 未覆盖：`company-workspace` 仍是 dev-only（gitignored；fresh clone/CI 无），CI 不跑公司盘审计；本机 `md-links` 因此会对 `.dsh-company/kb` 的断链红，这是本地证据面审计，不是提交字节里的链接。
+- 未覆盖：`company-workspace` 仍是 dev-only（gitignored；fresh clone/CI 无），CI 不跑公司盘审计；本机 `md-links` 对 `.dsh-company/kb` 的断链报 WARN，不阻塞提交；无 warn 通道的旧宿主仍 fail-closed。
 
 ## 验证
 
 - `pnpm verify --only ledger-participation`：本机台账合法时 PASS；非规范序/空/非角色名时点名行；台账缺席时 SKIP。
-- `pnpm verify --only md-links`：`.dsh-company/kb` 断链时点名文件:行；旧 `company-workspace/kb` 断链不再被扫。
+- `pnpm verify --only md-links`：仓库源文档断链 FAIL；`.dsh-company/kb` 断链报 `WARN md-links-company`（无 warn 通道时 FAIL）；旧 `company-workspace/kb` 断链不再被扫。
 - `pnpm test:checks`：`tests/checks/ledger-participation.test.ts` 与 `tests/checks/md-links-v3.test.ts` 的负例。
 - `pnpm test tests/repo/docs/foundation-links.spec.ts`：v3 fixture 的发现面。

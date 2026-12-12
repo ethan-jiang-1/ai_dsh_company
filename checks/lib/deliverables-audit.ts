@@ -1,7 +1,8 @@
 // 交付物**声明对账**的纯逻辑实现（R4「成品流程」轮；2026-10-16 第三轮结构收敛自
 // deliverables.ts 按「形状与身份 / 声明对账」拆出——本文件只做会话声明与盘上比对）。
 //
-// 判据的合同家 = `company-workspace/AGENTS.md`「交付物三态」一节；动机与依据 =
+// 判据的合同家 = `packages/company-pack/content/AGENTS.md` 点名的
+// `content/generic/deliverable-states.md`（交付物三态）；动机与依据 =
 // `notes/archived/architecture/2026-10-16-deliverables-audit-seam.md`（验收判据 1）。
 //
 // 三态：
@@ -9,7 +10,7 @@
 //   过程稿  `deliverables/<slug>/drafts/<role>.md`  —— 角色自己的稿子，不是对外文本
 //   排练    `snapshots/<round>-*/` 或删除            —— 不进 `deliverables/`
 //
-// 为什么"成品"限定 **Lead 会话**：`company-workspace/AGENTS.md` 的承诺权已写明"只有 CEO 能
+// 为什么"成品"限定 **Lead 会话**：`content/AGENTS.md` 的承诺权已写明"只有 CEO 能
 // 对外发布结论……任何对外文本在 CEO `present` 之前都只是草稿"。实测（R2 归档）CFO 调用过 3 次
 // `present`、VP-Sales 1 次——若不限归属，过程稿会与 CEO 定稿平级，"哪些是成品"仍答不上来。
 //
@@ -526,7 +527,7 @@ export function auditDeliverables(input: AuditDeliverablesInput): AuditDeliverab
       violations.push({
         code: VIOLATION.FINAL_PRESENTED_BY_NON_LEAD,
         path: `deliverables/${String(slug)}/${FINAL_BASENAME}`,
-        detail: '非 Lead 会话把这份东西声明成了成品——承诺权在 CEO（company-workspace/AGENTS.md）',
+        detail: '非 Lead 会话把这份东西声明成了成品——承诺权在 CEO（content/AGENTS.md）',
       })
     }
   }

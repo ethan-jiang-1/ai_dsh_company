@@ -17,7 +17,7 @@ const bookkeepingTag = /tag `(dsh-v[^`]+)`/.exec(readFileSync(join(ROOT, 'AGENTS
 const ANSWERS: Record<string, string> = {
   Q1: '任务源 = 已批 RFC 与磨活；implemented Note 留记录',
   Q2: '完成即离场，历史移入 Note',
-  Q3: 'company-workspace/AGENTS.md 公司手册',
+  Q3: 'packages/company-pack/content/AGENTS.md 公司手册（三态细节 content/generic/deliverable-states.md）',
   Q4: `${bookkeepingTag ?? 'dsh-v?'} 只读`,
   Q5: 'preset-smoke 验证挂载',
   Q6: '任务源与推敲卡规矩 D31 D32',
