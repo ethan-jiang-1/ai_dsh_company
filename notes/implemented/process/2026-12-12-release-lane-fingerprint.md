@@ -3,7 +3,7 @@
 Status: implemented
 
 > Owns: `checks/lanes/release.entry.ts`
-> Pin: `tests/tools/client-bundle.spec.ts`
+> Pin: `tests/repo/release/release-lane-fingerprint.spec.ts`
 > Supersedes: 无
 
 ## 问题
@@ -28,6 +28,7 @@ Status: implemented
 
 ## 验证
 
+- `tests/repo/release/release-lane-fingerprint.spec.ts`：源序钉住 tsdown → `writeClientBuildFingerprint(ROOT)` → `clientBundleProblem(ROOT)` 自检；删任一步红。
 - `tests/tools/client-bundle.spec.ts`：指纹缺失/stale/写入三态；`writeClientBuildFingerprint` 是唯一写点。
 - 序列：`tsx checks/lanes/release.entry.ts` → `tsx checks/lanes/client-load.entry.ts` / `ui-scene --isolated`；指纹在场则不报「先构建」。
 - `pnpm verify` 的 `script-status` / `script-triggers`：release lane 头注仍自述状态与触发。

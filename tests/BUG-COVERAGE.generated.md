@@ -781,7 +781,7 @@
 | 567 | 2026-12-05 | tests/client/ux/company-hq.spec.ts:415 |
 | 568 | 2026-12-05 | tests/client/contract/catalog-contract.spec.ts:75 |
 | 569 | 2026-12-05 | tests/client/wiring/dock-tab-strip-in-view.spec.ts:37；tests/client/wiring/dock-tab-strip-in-view.spec.ts:75；tests/client/wiring/dock-tab-strip-in-view.spec.ts:95 |
-| 570 | 2026-12-05 | tests/client/wiring/sidebar-tree-keyboard.spec.ts:43；tests/client/wiring/sidebar-tree-keyboard.spec.ts:66；tests/client/wiring/sidebar-tree-keyboard.spec.ts:203 |
+| 570 | 2026-12-05 | tests/client/wiring/sidebar-tree-keyboard.spec.ts:43；tests/client/wiring/sidebar-tree-keyboard.spec.ts:66；tests/client/wiring/sidebar-tree-keyboard.spec.ts:214 |
 | 571 | 2026-12-05 | tests/client/ui/settings-narrow-layout.spec.ts:23 |
 | 572 | 2026-12-05 | tests/client/wiring/new-session-focus-return.spec.ts:23；tests/client/wiring/new-session-focus-return.spec.ts:35 |
 | 573 | 2026-12-05 | tests/client/company-ui-journeys.spec.ts:676；tests/client/wiring/session-archive-fallback.spec.ts:50；tests/client/wiring/session-archive-fallback.spec.ts:69；tests/client/wiring/session-archive-fallback.spec.ts:80 |
@@ -817,7 +817,7 @@
 | 603 | 2026-12-07 | tests/client/ux/company-hub-tabs.spec.ts:716 |
 | 604 | 2026-12-07 | tests/client/ux/board-decision-card.spec.ts:409 |
 | 605 | 2026-12-07 | tests/client/tabs/company-tab-registration.spec.ts:461 |
-| 606 | 2026-12-07 | tests/client/wiring/new-session-focus-return.spec.ts:98；tests/client/wiring/sidebar-tree-keyboard.spec.ts:172 |
+| 606 | 2026-12-07 | tests/client/wiring/new-session-focus-return.spec.ts:98；tests/client/wiring/sidebar-tree-keyboard.spec.ts:183 |
 | 607 | 2026-12-07 | tests/client/ux/company-hq.spec.ts:3217 |
 | 608 | 2026-12-07 | tests/client/ui/brand.spec.ts:169 |
 | 609 | 2026-12-07 | tests/client/ui/styles-contrast.spec.ts:16；tests/client/ui/styles-contrast.spec.ts:17 |
@@ -825,13 +825,13 @@
 | 611 | 2026-12-07 | tests/client/ui/client-css.spec.ts:484 |
 | 612 | 2026-12-07 | tests/client/company-client-lifecycle-and-surface.spec.ts:791；tests/client/company-client-lifecycle-and-surface.spec.ts:845 |
 | 613 | 2026-12-07 | tests/client/ui/client-css.spec.ts:472 |
-| 614 | 2026-12-07 | tests/client/ui/client-css.spec.ts:864；tests/client/wiring/sidebar-tree-keyboard.spec.ts:203 |
+| 614 | 2026-12-07 | tests/client/ui/client-css.spec.ts:864；tests/client/wiring/sidebar-tree-keyboard.spec.ts:214 |
 | 615 | 2026-12-07 | tests/client/ui/client-css.spec.ts:497；tests/client/ui/client-css.spec.ts:864 |
 | 616 | 2026-12-07 | tests/client/ui/delegation-card.spec.ts:129 |
 | 617 | 2026-12-07 | tests/client/ui/team-tool-card.spec.ts:240 |
 | 618 | 2026-12-07 | tests/client/ux/company-guide.spec.ts:290；tests/client/ux/company-triggers-shortcuts.spec.ts:369 |
 | 619 | 2026-12-07 | tests/client/ux/company-hq.spec.ts:3372 |
-| 620 | 2026-12-07 | tests/client/wiring/session-archive-fallback.spec.ts:149；tests/client/wiring/sidebar-tree-keyboard.spec.ts:217 |
+| 620 | 2026-12-07 | tests/client/wiring/session-archive-fallback.spec.ts:149；tests/client/wiring/sidebar-tree-keyboard.spec.ts:228 |
 | 621 | 2026-12-07 | tests/client/contract/attention-history.spec.ts:360；tests/client/ux/delegation-invariants.spec.ts:344；tests/client/wiring/attention-source.spec.ts:462；tests/client/wiring/member-navigation.spec.ts:92；tests/lib/delegation/delegation-tree.spec.ts:273 |
 | 622 | 2026-12-07 | tests/client/ux/company-hq.spec.ts:3567；tests/client/ux/company-hub-tabs.spec.ts:824 |
 | 623 | 2026-12-07 | tests/lib/presence/presence-board.spec.ts:589 |

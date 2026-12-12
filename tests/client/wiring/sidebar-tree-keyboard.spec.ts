@@ -160,6 +160,17 @@ describe('installSidebarTreeKeyboard（BUG-570）', () => {
     dispose()
   })
 
+  it('树外 treeitem 的 focusin 不接管（没有 tree 祖先）', () => {
+    const row = document.createElement('div')
+    row.setAttribute('role', 'treeitem')
+    row.tabIndex = 0
+    document.body.append(row)
+    const dispose = installSidebarTreeKeyboard(document)
+    row.focus()
+    expect(row.hasAttribute('data-company-kbd-row')).toBe(false)
+    dispose()
+  })
+
   it('syncRovingTabIndex 对空树返回 undefined、不抛', () => {
     const empty = document.createElement('div')
     expect(syncRovingTabIndex(empty)).toBeUndefined()

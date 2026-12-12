@@ -62,6 +62,16 @@ describe('bounded source discovery', () => {
     expect(validateMarkdownLinks(root, { companyDocs: COMPANY_DOCS }).violations).toEqual([])
   })
 
+  it('打包 content 不是仓库源文档，不进 source discovery', () => {
+    put('packages/company-pack/content/README.md', '[broken](missing.md)\n')
+    expect(sourceMarkdownFiles(root, COMPANY_DOCS)).toEqual([])
+  })
+
+  it('markdownLinkTargets 计算索引目标时忽略 root-absolute/external，且坏转义不抛', () => {
+    const file = put('docs/links.md', '[a](/root.md) [b](https://x/y) [c](bad%ZZ)\n')
+    expect([...markdownLinkTargets(file)]).toEqual([])
+  })
+
   it('deduplicates instruction-file symlinks without following directory symlinks', () => {
     put('AGENTS.md', '[broken](missing.md)\n')
     symlinkSync('AGENTS.md', join(root, 'CLAUDE.md'))

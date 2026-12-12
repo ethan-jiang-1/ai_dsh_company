@@ -27,11 +27,11 @@ v3 把公司状态从 `company-workspace/kb` 迁到 `<workspace>/.dsh-company/kb
 
 - 买到：本机台账真正被审；公司 kb 文档进入链接检查；两个门禁的绿有对象。
 - 付出：`md-links` 的文件数上升（公司 kb 文档纳入），真实断链会红；`ledger-participation` 在本机从 SKIP 变 PASS，CI 仍 SKIP。
-- 未覆盖：`company-workspace` 仍是 dev-only（gitignored；fresh clone/CI 无），CI 不跑公司盘审计——这是环境边界，不是门禁替代。
+- 未覆盖：`company-workspace` 仍是 dev-only（gitignored；fresh clone/CI 无），CI 不跑公司盘审计；本机 `md-links` 因此会对 `.dsh-company/kb` 的断链红，这是本地证据面审计，不是提交字节里的链接。
 
 ## 验证
 
-- `pnpm verify --only ledger-participation`：本机台账合法时 PASS ×N；非规范序/空/非角色名时点名行；台账缺席时 SKIP。
+- `pnpm verify --only ledger-participation`：本机台账合法时 PASS；非规范序/空/非角色名时点名行；台账缺席时 SKIP。
 - `pnpm verify --only md-links`：`.dsh-company/kb` 断链时点名文件:行；旧 `company-workspace/kb` 断链不再被扫。
 - `pnpm test:checks`：`tests/checks/ledger-participation.test.ts` 与 `tests/checks/md-links-v3.test.ts` 的负例。
 - `pnpm test tests/repo/docs/foundation-links.spec.ts`：v3 fixture 的发现面。

@@ -90,6 +90,7 @@ const EXCLUDED_PATHS = new Set(['packages/company-pack/content'])
 
 /**
  * Discover current Markdown from disk, including untracked/new Notes; never follow directory symlinks.
+ * Company docs are opt-in via `companyDocs`; default discovery does not scan a dev workspace.
  */
 export function sourceMarkdownFiles(root: string, companyDocs?: CompanyDocsSource): string[] {
   const files = new Map<string, string>()

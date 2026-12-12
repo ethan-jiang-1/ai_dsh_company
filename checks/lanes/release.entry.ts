@@ -19,7 +19,7 @@ import { requireDevHome } from '../../tools/lib/core/runtime-home.ts'
 import { unknownText } from '../../tools/lib/core/window-contract.ts'
 import { plainNodeEnv, releaseProcesses } from '../../tools/drivers/release-process.ts'
 import { repackSanitizedTarball } from '../../tools/release/shipped-shape.ts'
-import { writeClientBuildFingerprint } from '../../tools/lib/core/client-bundle.ts'
+import { clientBundleProblem, writeClientBuildFingerprint } from '../../tools/lib/core/client-bundle.ts'
 
 type ProcessSupervisor = ReturnType<typeof releaseProcesses>
 
@@ -158,6 +158,8 @@ try {
     await run(process.execPath, [tsdownRun], { cwd: PACK_DIR })
     // 本地分支删过 lib；dev 真页面车道（client-load/ui-scene）要 `.build-fingerprint`，构建后立即写回。
     const fingerprint = writeClientBuildFingerprint(ROOT)
+    const clientProblem = clientBundleProblem(ROOT)
+    check('client 产物可供真页面车道', clientProblem === undefined, clientProblem?.detail ?? 'fingerprint fresh')
     console.log(`   client fingerprint 已写回：${fingerprint.slice(0, 12)}…`)
 
     console.log('② npm pack + sanitize')
