@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSyn
 import { dirname, join, relative } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { markdownLinkTargets, sourceMarkdownFiles, validateMarkdownLinks } from '../../../tools/lib/core/markdown-links.ts'
+import { RUN_BUNDLE_PATHS } from '../../../packages/company-pack/src/lib/shared/run-bundle-paths.ts'
 
 const scratch = join(ROOT, 'node_modules/.cache/company-markdown-links')
 let root: string
@@ -17,9 +18,14 @@ const put = (path: string, text = '# Present\n') => {
   writeFileSync(file, text)
   return file
 }
+const COMPANY_DOCS = {
+  readme: `company-workspace/${RUN_BUNDLE_PATHS.readme}`,
+  kb: `company-workspace/${RUN_BUNDLE_PATHS.kb}`,
+} as const
+
 const check = (source: string) => {
   put('README.md', source)
-  return validateMarkdownLinks(root)
+  return validateMarkdownLinks(root, { companyDocs: COMPANY_DOCS })
 }
 
 // Fixtures have no Git index: newly authored Notes must not depend on git add.
@@ -31,10 +37,10 @@ describe('bounded source discovery', () => {
       '_backlog/new.md', '_backlog/issues/new.md', '_backlog/bugs/new.md', '_backlog/research/new.md',
       '_backlog/methods/new.md', 'packages/company-pack/README.md',
       'packages/company-pack/src/README.md', 'packages/company-pack/presets/ceo/skills/new/SKILL.md',
-      'company-workspace/AGENTS.md', 'company-workspace/kb/org.md',
-      'company-workspace/kb/new-role/CHARTER.md', 'company-workspace/templates/nested/new.md']
+      'company-workspace/.dsh-company/README.md', 'company-workspace/.dsh-company/kb/org.md',
+      'company-workspace/.dsh-company/kb/new-role/CHARTER.md']
     for (const file of sources) put(file, '[broken](missing.md)\n')
-    const report = validateMarkdownLinks(root)
+    const report = validateMarkdownLinks(root, { companyDocs: COMPANY_DOCS })
     expect(report.files.map(file => relative(root, file)).sort()).toEqual(sources.sort())
     // snapshots/ 是产品仓外证据路径：指向它的缺失目标按观察处理；源文件本身仍在发现面内。
     expect(report.violations.map(v => v.file).sort()).toEqual(sources.filter(file => !file.startsWith('snapshots/')).sort())
@@ -48,12 +54,12 @@ describe('bounded source discovery', () => {
       'packages/company-pack/lib/README.md', 'packages/company-pack/dist/README.md',
       'packages/company-pack/build/README.md', 'packages/company-pack/node_modules/README.md',
       'packages/company-pack/vendor/README.md', 'packages/other/README.md',
-      'company-workspace/deliverables/draft.md', 'company-workspace/kb/ceo/journal/old.md',
-      'company-workspace/kb/ceo/other.md', 'docs-not-source/README.md']
+      'company-workspace/.dsh-company/deliverables/draft.md', 'company-workspace/.dsh-company/kb/ceo/journal/old.md',
+      'docs-not-source/README.md']
     for (const file of excluded) put(file, '[frozen](missing.md)\n')
     put('README.md')
-    expect(sourceMarkdownFiles(root)).toEqual([join(root, 'README.md')])
-    expect(validateMarkdownLinks(root).violations).toEqual([])
+    expect(sourceMarkdownFiles(root, COMPANY_DOCS)).toEqual([join(root, 'README.md')])
+    expect(validateMarkdownLinks(root, { companyDocs: COMPANY_DOCS }).violations).toEqual([])
   })
 
   it('deduplicates instruction-file symlinks without following directory symlinks', () => {

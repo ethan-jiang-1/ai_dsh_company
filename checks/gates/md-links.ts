@@ -1,13 +1,14 @@
 // 状态：常驻（门禁模块，由 run-gates.ts 装配；跑法 = pnpm verify）
 import { spawnSync } from 'node:child_process'
 import { realpathSync } from 'node:fs'
-import { relative, sep } from 'node:path'
+import { join, relative, sep } from 'node:path'
 import { validateMarkdownLinks } from '../../tools/lib/core/markdown-links.ts'
+import { RUN_BUNDLE_PATHS } from '../../packages/company-pack/src/lib/shared/run-bundle-paths.ts'
 import type { GateContext } from './lib/worktree-files.ts'
 
 // ── 2. 当前源文档的 Markdown 引用：文件 + 标题锚点 + reference definitions ──────
 // 负例留证 2026-09-27：公司手册追加死链 → link 红。
-// 磁盘发现含未跟踪的新 Note；根部/docs/notes/checks/pack + 公司手册/章程/org/templates。
+// 磁盘发现含未跟踪的新 Note；根部/docs/notes/checks/pack + 公司 README/手册/章程/org（`.dsh-company`）。
 // 生成物、vendor 源、dev/snapshots、journal/deliverables、明确归档不作出链检查源。
 //
 // 2026-11-25 立 **repo-closed 判据**（动机 = CI run 45421906380：连续 22 次红、本机 ALL PASS）：
@@ -51,7 +52,11 @@ function gitIgnoredTargets(root: string, targets: readonly string[]): Set<string
 }
 
 export function run({ root, ok, fail }: GateContext): void {
-  const links = validateMarkdownLinks(root, { isIgnored: targets => gitIgnoredTargets(root, targets) })
+  const companyDocs = {
+    readme: join('company-workspace', RUN_BUNDLE_PATHS.readme),
+    kb: join('company-workspace', RUN_BUNDLE_PATHS.kb),
+  }
+  const links = validateMarkdownLinks(root, { isIgnored: targets => gitIgnoredTargets(root, targets), companyDocs })
   for (const v of links.violations) {
     fail(
       v.file.startsWith('notes/') ? 'notes-link' : 'link',

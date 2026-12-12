@@ -21,7 +21,7 @@
 - `lib/`、`_dist/*.tgz`、`runtime/` 都是 gitignored：clean clone 没有它们，`npm pack` 会被
   `prepack-check` 拒绝空包。
 - 链接/裸路径门禁是 **repo-closed**（[Note](../../notes/implemented/process/2026-11-25-handoff-repo-closed-gates.md)）：只认仓内可追踪目标，不依赖本机相邻目录（外部研究写代码跨度或 URL）。
-- 验收：`tsx tools/dev/setup.ts --check` → `pnpm verify`（0 FAIL）→ `pnpm test`（0 fail）→ `pnpm typecheck`；本 commit 的绿点 = 本 commit 的 CI run 或本地命令输出；旧 `_dist` manifest 只证明上次发布，不顶替本次。
+- 验收：`tsx tools/dev/setup.ts --check` → `pnpm verify`（0 FAIL）→ `pnpm test`（0 fail）→ `pnpm typecheck` → `pnpm lint` → `pnpm test:checks`；绿点 = 本 commit 的 CI run 或本地输出；旧 `_dist` 只证上次发布，不顶替本次。
 
 ## 2 第一次真挂载 / 首屏
 

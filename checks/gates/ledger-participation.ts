@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { canonicalParticipation } from '../../tools/lib/company/converge-rules.ts'
+import { RUN_BUNDLE_PATHS } from '../../packages/company-pack/src/lib/shared/run-bundle-paths.ts'
 import type { GateContext } from './lib/worktree-files.ts'
 
 // ── 台账「参与」列口径门禁（ledger-participation，2026-10-16 立）──────────────────
@@ -21,7 +22,8 @@ import type { GateContext } from './lib/worktree-files.ts'
 //   ② 改成 `CEO+VP-Eng+VP-Sales`（合法子集，仍绿）+ 追加一个 `CEO+CEO`（重复）→ 红；
 //   ③ 把某行改成 `全员` （集合不完整）→ 红。还原 → 全绿。
 export function run({ root, ok, fail, skip }: GateContext): void {
-  const LEDGER = join(root, 'company-workspace', 'kb', 'motion-ledger.md')
+  // v3 起公司状态住 `<workspace>/.dsh-company/`；旧 `company-workspace/kb` 路径让本门禁长期 SKIP。
+  const LEDGER = join(root, 'company-workspace', RUN_BUNDLE_PATHS.ledger)
   // 判据单一来源 = lib `canonicalParticipation`（写入点 converge.mjs 与门禁同一把尺）；
   // 非角色名/空 ⇒ lib 给 `—`，在本门禁里视为不合规。
   const canonical = (raw: string): string | undefined => {
@@ -34,7 +36,7 @@ export function run({ root, ok, fail, skip }: GateContext): void {
   try {
     text = readFileSync(LEDGER, 'utf8')
   } catch {
-    // 2026-10-24：台账只住 dev run bundle（company-workspace 已整树去 tracked）——fresh clone/CI 没有它。
+    // 2026-12-12：台账住 dev run bundle 的 `.dsh-company/kb`（company-workspace 整树 gitignored）——fresh clone/CI 没有它。
     // 这是 live 数据审计，不是产品门禁；缺席时走**正式 SKIP 通道**（2026-12-09，FAQ 32 借鉴 A2：
     // 旧写法用 ok() 印「跳过」，把「没对象」混成 PASS，汇总永远看不到）。名字已在 run-gates 的
     // EXPECTED_SKIPS 精确登记；宿主缺 skip 通道时 fail-closed，不把缺席吞成绿。
@@ -42,7 +44,7 @@ export function run({ root, ok, fail, skip }: GateContext): void {
       fail('ledger-participation', '宿主未提供 skip 通道：台账缺席时无法如实标记「无对象」，拒绝静默通过')
       return
     }
-    skip('ledger-participation', '本机无 dev bundle workspace（台账只住 bundle；fresh clone/CI 无此文件）')
+    skip('ledger-participation', '未发现 dev 公司台账（company-workspace/.dsh-company/kb/motion-ledger.md；fresh clone/CI 无此文件）')
     return
   }
   const offenders: string[] = []

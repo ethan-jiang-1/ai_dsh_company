@@ -29,7 +29,7 @@ Status: implemented
 - 买到：交接页的验收命令可复跑，文档 cap 与内容重新贴合；生成库存和 Note 入链回到门禁可判的状态。
 - 付出：`client-ui.md` 最多还能再加 31B（+32B 触发 5% headroom 红；+312B 撞 cap；把 cap 抬回 6656 的惩罚窗口约 36B），必须先搬/压；`repo-handoff.md` 也不再把「绿」写成永久事实。
 - 同轮清掉两处 type-aware lint 红灯：`dom-anchors` 去无谓泛型、`preset-health` 测试 cast 换 `vi.spyOn`/`Object.defineProperty`；不新增决策面。
-- 已知边界：`client-ui.md` 的 6 篇 UI Note 现在零活 docs 入链，只剩 `_backlog` 摘要墙与 `notes:for` 可达；`adr-lookup-consistency` 钉住的 5 篇 core 仍保留在 `client-ui.md`。
+- 已知边界：`client-ui.md` 的 6 篇 UI Note（`dsh-022-slice3` / `v65-slice2` / `manager-friendly` / `curated` / `flagship` / `native-ux`）现在零活 docs 入链，只剩 `_backlog` 摘要墙与 `notes:for` 可达；`adr-lookup-consistency` 钉住的 5 篇 core 仍保留在 `client-ui.md`。
 - 未覆盖缺口：`client-load` 已跑（本机 Chromium，ALL PASS）；clean-clone 全量 build、HEAD tarball 安装仍未复跑，按交接页 §2/§3 与 `tests/README.md` 的验证分层继续。
 
 ## 验证
@@ -39,3 +39,4 @@ Status: implemented
 - `pnpm test:checks`（`tests/checks/adr-lookup-consistency.test.ts`）：删掉 `client-ui.md` 的核心 Note 入链时红。
 - `pnpm verify`（`notes-supersession`）：新 Note 无任何活区/Note 入链时红。
 - `pnpm lint`：`dom-anchors` 泛型或 `preset-health` 的 `as unknown as` 回归时红；`pnpm test tests/client/` + `client-load.entry` 兜底 client 行为。
+- 同轮相关：company-state 读侧 v3 = [Note](2026-12-12-company-state-v3-read-side.md)；release 指纹 = [Note](2026-12-12-release-lane-fingerprint.md)。

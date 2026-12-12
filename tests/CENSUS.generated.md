@@ -11,7 +11,7 @@
 | 探针 | 6 |
 | 结构门禁 | 72 |
 | keyless spec 文件 | 353 |
-| 门禁自测（tests/checks） | 20 |
+| 门禁自测（tests/checks） | 22 |
 | fast lane | 4 |
 | surface lane | 6 |
 | weekly lane | 12 |

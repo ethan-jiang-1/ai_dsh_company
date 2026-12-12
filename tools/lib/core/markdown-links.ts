@@ -57,6 +57,12 @@ export interface MarkdownLinkViolation {
   reason: string
 }
 
+/** Dev company state to include in discovery; paths are relative to the scanned root. */
+export interface CompanyDocsSource {
+  readonly readme: string
+  readonly kb: string
+}
+
 const { fromMarkdown } = (await import(pathToFileURL(resolveParser('mdast-util-from-markdown')).href)) as {
   fromMarkdown: (source: string, options?: { extensions?: unknown[]; mdastExtensions?: unknown[] }) => MdastRoot
 }
@@ -85,7 +91,7 @@ const EXCLUDED_PATHS = new Set(['packages/company-pack/content'])
 /**
  * Discover current Markdown from disk, including untracked/new Notes; never follow directory symlinks.
  */
-export function sourceMarkdownFiles(root: string): string[] {
+export function sourceMarkdownFiles(root: string, companyDocs?: CompanyDocsSource): string[] {
   const files = new Map<string, string>()
   const add = (file: string): void => {
     if (extname(file).toLowerCase() !== '.md') return
@@ -103,21 +109,18 @@ export function sourceMarkdownFiles(root: string): string[] {
     }
   }
   walk(root, false)
-  for (const dir of ['docs', 'notes', '_backlog', 'checks', 'probes', 'tools', 'packages/company-pack', 'company-workspace/templates']) walk(join(root, dir))
+  for (const dir of ['docs', 'notes', '_backlog', 'checks', 'probes', 'tools', 'packages/company-pack']) walk(join(root, dir))
   // Agent skills are live agent-facing instructions whose links must not rot; the generic
   // walk above skips dot-directories, so the skills root is named explicitly (2026-10-08 dev-skills-pilot).
   walk(join(root, '.agents/skills'))
-  // The evidence payload remains frozen; the root contract is current navigation.
-  for (const file of ['snapshots/README.md', 'company-workspace/AGENTS.md', 'company-workspace/kb/org.md']) {
-    if (existsSync(join(root, file))) add(join(root, file))
-  }
-  const kb = join(root, 'company-workspace/kb')
-  if (existsSync(kb) && lstatSync(kb).isDirectory()) {
-    for (const entry of readdirSync(kb, { withFileTypes: true })) {
-      if (!entry.isDirectory() || EXCLUDED.has(entry.name) || entry.name.startsWith('.')) continue
-      const charter = join(kb, entry.name, 'CHARTER.md')
-      if (existsSync(charter)) add(charter)
-    }
+  const snapshotReadme = join(root, 'snapshots/README.md')
+  if (existsSync(snapshotReadme)) add(snapshotReadme)
+  // v3 company state is passed in by the judge layer (it owns the `.dsh-company` path source);
+  // keeping it out of this module preserves tools/lib's keyless-pure layering.
+  if (companyDocs !== undefined) {
+    const companyReadme = join(root, companyDocs.readme)
+    if (existsSync(companyReadme)) add(companyReadme)
+    walk(join(root, companyDocs.kb))
   }
   return [...files.values()].sort()
 }
@@ -227,9 +230,9 @@ type LinkEntry =
  */
 export function validateMarkdownLinks(
   root: string,
-  options: { isIgnored?: (targets: string[]) => Set<string> } = {},
+  options: { isIgnored?: (targets: string[]) => Set<string>; companyDocs?: CompanyDocsSource } = {},
 ): { files: string[]; linkCount: number; violations: MarkdownLinkViolation[] } {
-  const files = sourceMarkdownFiles(root)
+  const files = sourceMarkdownFiles(root, options.companyDocs)
   const trees = new Map<string, MdastNode>()
   const anchorSets = new Map<string, Set<string>>()
   const treeOf = (file: string): MdastNode => {
