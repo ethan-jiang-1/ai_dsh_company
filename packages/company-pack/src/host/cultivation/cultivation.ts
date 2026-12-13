@@ -77,6 +77,13 @@ import { WRITE_ERRNO_CODES, errnoCodeOf, redactHostPaths, writeFailureClause } f
 import { RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
 
 /** bundle patch 行注入的 host config（cordis.patch.yml `company-client` 行）。 */
+/** 重复文案的唯一家（R2 CJK 棘轮：同一句只留一个字面量）。 */
+const CULTIVATION_LABEL_ZH = '培养'
+const WORK_EMPTY_ZH = '工作事实不能为空（--work= 后面写这次什么工作）。'
+const SESSION_SUBMIT_ZH = '（会话内提交）'
+const VERIFY_USAGE_ZH = '用法：verify <记录id> <pass|fail> :: <后续相似工作的具体依据>。'
+const RECORDS_UNREACHABLE_ZH = '记录目录不可达（.dsh-company/cultivation/records 读不到）：请检查该目录权限或是否被文件占用后重试。'
+
 export interface CultivationHostConfig {
   /** 方法层根（绝对路径，公司级 `$DSH_HOME/company/methods/`）；缺席时 adopt/revoke 明确报错。 */
   readonly cultivationRoot?: string
@@ -195,7 +202,7 @@ function isInitializedSecondaryCompanyRootDir(cwd: string, primaryRoot: string):
 function targetWriteScopeResult(targetRoot: string): { readonly root: string; readonly problem?: string; readonly problemEn?: string } {
   const targetBlock = targetWorkspaceWriteBlockReason(targetRoot)
   if (targetBlock === null) return { root: targetRoot }
-  const paused = blockedCompanyTextPair(targetBlock.zh, '培养', 'cultivating', targetBlock.en)
+  const paused = blockedCompanyTextPair(targetBlock.zh, CULTIVATION_LABEL_ZH, 'cultivating', targetBlock.en)
   return { root: targetRoot, problem: paused.zh, problemEn: paused.en }
 }
 
@@ -244,7 +251,7 @@ function companyScopeOf(
   if (header !== undefined && header !== root && isInitializedSecondaryCompanyRootDir(header, root)) {
     const targetBlock = targetWorkspaceWriteBlockReason(header)
     if (targetBlock !== null) {
-      const paused = blockedCompanyTextPair(targetBlock.zh, '培养', 'cultivating', targetBlock.en)
+      const paused = blockedCompanyTextPair(targetBlock.zh, CULTIVATION_LABEL_ZH, 'cultivating', targetBlock.en)
       return { root: header, problem: paused.zh, problemEn: paused.en }
     }
     return isInsideRoot(header, liveCwd) ? { root: header } : escapedCompanyRootError(header)
@@ -338,7 +345,7 @@ function cultivationCommandHandlerInner(deps: CultivationHandlerDeps) {
     if (dataBlocked || liveBlock !== null) {
       const paused = blockedCompanyTextPair(
         liveBlock ?? blockedReason,
-        '培养',
+        CULTIVATION_LABEL_ZH,
         'cultivating',
         liveBlock !== null ? (companyWriteBlockReasonEn() ?? undefined) : blockedReasonEn,
       )
@@ -394,7 +401,7 @@ function cultivationCommandHandlerInner(deps: CultivationHandlerDeps) {
 
     // check：只报告孤儿（不自动删/改）
     if (sub === 'check') {
-      return commandCheck({ face, root: scope.root, recordsDir, config, storage, ctx, roleLabel, resultLabel, t })
+      return commandCheck({ face, root: scope.root, recordsDir, config, storage, ctx, roleLabel, resultLabel, t }, tokens)
     }
 
     // revoke <slug>
@@ -547,7 +554,7 @@ async function resolveOptionalContextAndWork(
   }
   let work: string | undefined
   if (workToken !== undefined) {
-    if (workToken === '') return { ok: false, result: { kind: 'error', text: t('工作事实不能为空（--work= 后面写这次什么工作）。', 'The work fact cannot be empty (write what the work was after --work=).') } }
+    if (workToken === '') return { ok: false, result: { kind: 'error', text: t(WORK_EMPTY_ZH, 'The work fact cannot be empty (write what the work was after --work=).') } }
     let decoded: string
     try {
       decoded = decodeURIComponent(workToken)
@@ -555,7 +562,7 @@ async function resolveOptionalContextAndWork(
       return { ok: false, result: { kind: 'error', text: t('工作事实编码坏：不是合法的 URI 编码。', 'Malformed work fact: not a valid URI encoding.') } }
     }
     work = decoded.trim()
-    if (work === '') return { ok: false, result: { kind: 'error', text: t('工作事实不能为空（--work= 后面写这次什么工作）。', 'The work fact cannot be empty (write what the work was after --work=).') } }
+    if (work === '') return { ok: false, result: { kind: 'error', text: t(WORK_EMPTY_ZH, 'The work fact cannot be empty (write what the work was after --work=).') } }
     if (work.length > WORK_TEXT_LIMIT) {
       return { ok: false, result: { kind: 'error', text: t(`工作事实最多 ${String(WORK_TEXT_LIMIT)} 个字符，请保留最相关的一段。`, `The work fact is limited to ${String(WORK_TEXT_LIMIT)} characters; keep the most relevant part.`) } }
     }
@@ -660,7 +667,7 @@ function expectationEmptyError(t: CultivationText): CultivationCommandResult {
 function resolveRecordSource(contexts: readonly CultivationContext[] | undefined, t: CultivationText): string {
   const first = contexts?.[0]
   return first === undefined
-    ? t('（会话内提交）', '(submitted in-session)')
+    ? t(SESSION_SUBMIT_ZH, '(submitted in-session)')
     : t(contextSummaryPair(first).zh, contextSummaryPair(first).en)
 }
 
@@ -918,7 +925,7 @@ function commandRevoke(command: CultivationCommandContext, tokens: readonly stri
     if (storage.readMethod(config.cultivationRoot, targetRole, slug) === null) {
       return { kind: 'error', text: t(`${command.roleLabel(targetRole)} 方法层里没有方法 ${slug}。`, `No method ${slug} in the ${command.roleLabel(targetRole)} method layer.`) }
     }
-    const loaded = storage.loadRecords(recordsDir)
+    const loaded = storage.loadRecords(recordsDir, true)
     // 「当前 records 不可达」不是「0 条记录」：不能据此删掉仍被其它视图引用的方法（BUG-090）。
     if (!loaded.reachable) {
       // BUG-657：不回显绝对路径。
@@ -1086,7 +1093,7 @@ function commandVerify(command: CultivationCommandContext, tokens: readonly stri
       continue
     }
     if (token.startsWith('--')) {
-      return { kind: 'error', text: t('用法：verify <记录id> <pass|fail> :: <后续相似工作的具体依据>。', 'Usage: verify <record-id> <pass|fail> :: <concrete evidence from later similar work>.') }
+      return { kind: 'error', text: t(VERIFY_USAGE_ZH, 'Usage: verify <record-id> <pass|fail> :: <concrete evidence from later similar work>.') }
     }
     positional.push(token)
   }
@@ -1094,7 +1101,7 @@ function commandVerify(command: CultivationCommandContext, tokens: readonly stri
   const id = positional[0]
   const outcome = positional[1]
   if (positional.length !== 2 || id === undefined || (outcome !== 'pass' && outcome !== 'fail')) {
-    return { kind: 'error', text: t('用法：verify <记录id> <pass|fail> :: <后续相似工作的具体依据>。', 'Usage: verify <record-id> <pass|fail> :: <concrete evidence from later similar work>.') }
+    return { kind: 'error', text: t(VERIFY_USAGE_ZH, 'Usage: verify <record-id> <pass|fail> :: <concrete evidence from later similar work>.') }
   }
   const normalizedEvidence = evidence.trim()
   if (normalizedEvidence === '') {
@@ -1143,7 +1150,7 @@ function commandArchive(command: CultivationCommandContext, tokens: readonly str
     return {
       kind: 'error' as const,
       text: t(
-        '记录目录不可达（.dsh-company/cultivation/records 读不到）：请检查该目录权限或是否被文件占用后重试。',
+        RECORDS_UNREACHABLE_ZH,
         'The records directory is unreachable (.dsh-company/cultivation/records cannot be read): check its permissions or whether a file occupies that path, then retry.',
       ),
     }
@@ -1151,8 +1158,11 @@ function commandArchive(command: CultivationCommandContext, tokens: readonly str
   const cutoff = Date.now() - days * 86_400_000
   let archived = 0
   let failed = 0
+  let keptActive = 0
   for (const record of loaded.records) {
     if (record.status === 'open') continue
+    // BUG-711：仍在生效的 adopted 记录（未撤回）不归档——归档会把它移出 check/revoke/verify/面板的读模型。
+    if (record.status === 'adopted' && record.revokedAt === undefined) { keptActive += 1; continue }
     const stamp = recordStampOf(record.id)
     if (stamp === null || stamp >= cutoff) continue
     try {
@@ -1162,11 +1172,12 @@ function commandArchive(command: CultivationCommandContext, tokens: readonly str
       failed += 1
     }
   }
+  const untouched = failed + keptActive
   return {
     kind: 'success' as const,
     text: t(
-      `已归档 ${String(archived)} 条记录到 cultivation/records-archive/${failed > 0 ? `；${String(failed)} 条未动（碰撞/读取失败）` : ''}${loaded.broken > 0 ? `；另有 ${String(loaded.broken)} 条坏记录未动` : ''}。open 记录与时间戳不识别的记录保持原样。`,
-      `Archived ${String(archived)} record(s) into cultivation/records-archive/${failed > 0 ? `; ${String(failed)} left untouched (collision/read failure)` : ''}${loaded.broken > 0 ? `; ${String(loaded.broken)} broken record(s) left untouched` : ''}. Open records and records with unrecognized timestamps are left untouched.`,
+      `已归档 ${String(archived)} 条记录到 cultivation/records-archive/${untouched > 0 ? `；${String(untouched)} 条未动（碰撞/读取失败/仍在生效的 adopted 记录保持原位）` : ''}${loaded.broken > 0 ? `；另有 ${String(loaded.broken)} 条坏记录未动` : ''}。open 记录与时间戳不识别的记录保持原样。`,
+      `Archived ${String(archived)} record(s) into cultivation/records-archive/${untouched > 0 ? `; ${String(untouched)} left untouched (collision/read failure/still-active adopted records stay in place)` : ''}${loaded.broken > 0 ? `; ${String(loaded.broken)} broken record(s) left untouched` : ''}. Open records and records with unrecognized timestamps are left untouched.`,
     ),
   }
 
@@ -1193,71 +1204,110 @@ function commandPurge(command: CultivationCommandContext, tokens: readonly strin
 
 }
 
-function commandCheck(command: CultivationCommandContext): CultivationCommandResult {
+function commandCheck(
+  command: CultivationCommandContext,
+  tokens: readonly string[] = [],
+): CultivationCommandResult {
   const { face, recordsDir, config, storage, t } = command
   if (config.cultivationRoot === undefined) {
     return { kind: 'error' as const, text: t('方法层根未配置（config.cultivationRoot 缺席）。', 'The method-layer root is not configured (config.cultivationRoot is missing).') }
   }
-  const loaded = storage.loadRecords(recordsDir)
+  // BUG-712：`--role=` 真核该角色；不带则按「当前角色 + 有跨角色 adopted 记录的角色」对账，
+  // 不再静默只看当前角色、也不再静默吞掉不认识的参数。
+  let explicitRole: string | undefined
+  for (const token of tokens.slice(1)) {
+    if (token.startsWith('--role=')) {
+      explicitRole = token.slice('--role='.length)
+      continue
+    }
+    return {
+      kind: 'error' as const,
+      text: t('用法：check [--role=<角色>]——不带 --role 时对账当前角色与全部跨角色已采纳记录。', 'Usage: check [--role=<role>] — without --role, reconciles the current role plus every cross-role adopted record.'),
+    }
+  }
+  if (explicitRole !== undefined && !ROSTER.has(explicitRole)) {
+    return { kind: 'error' as const, text: t(`未知角色 ${JSON.stringify(explicitRole)}（只认 ceo/cfo/cmo/coo/vp-eng/vp-sales）。`, `Unknown role ${JSON.stringify(explicitRole)} (expected ceo/cfo/cmo/coo/vp-eng/vp-sales).`) }
+  }
+  const loaded = storage.loadRecords(recordsDir, true)
   // BUG-657：不回显 recordsDir 绝对路径。
   if (!loaded.reachable) {
     return {
       kind: 'error' as const,
       text: t(
-        '记录目录不可达（.dsh-company/cultivation/records 读不到）：请检查该目录权限或是否被文件占用后重试。',
+        RECORDS_UNREACHABLE_ZH,
         'The records directory is unreachable (.dsh-company/cultivation/records cannot be read): check its permissions or whether a file occupies that path, then retry.',
       ),
     }
   }
   const revoked = loaded.records.filter(record => record.revokedAt !== undefined).length
-  const adopted = loaded.records.filter(record => isActiveAdoptedRecord(record, face.role))
-  const adoptedSlugs = new Set<string>()
-  const missing: { readonly zh: string; readonly en: string }[] = []
-  const invalid: { readonly zh: string; readonly en: string }[] = []
-  for (const record of adopted) {
-    const slug = record.methodSlug
-    if (slug === undefined || slug === '') {
-      missing.push({ zh: `${record.id}（缺 methodSlug）`, en: `${record.id} (missing methodSlug)` })
-      continue
+  const allAdopted = loaded.records.filter(record => record.status === 'adopted' && record.revokedAt === undefined)
+  const roles = explicitRole === undefined
+    ? [...new Set([face.role, ...allAdopted.map(record => record.targetRole)])]
+    : [explicitRole]
+  let adoptedCount = 0
+  const missing: string[] = []
+  const missingEn: string[] = []
+  const invalid: string[] = []
+  const invalidEn: string[] = []
+  const orphans: string[] = []
+  const orphansEn: string[] = []
+  const asMulti = roles.length > 1
+  const tagged = (role: string, bodyZh: string, bodyEn: string): { zh: string; en: string } => (asMulti
+    ? { zh: `${command.roleLabel(role)}：${bodyZh}`, en: `${role}: ${bodyEn}` }
+    : { zh: bodyZh, en: bodyEn })
+  for (const role of roles) {
+    const adopted = allAdopted.filter(record => isActiveAdoptedRecord(record, role))
+    adoptedCount += adopted.length
+    const adoptedSlugs = new Set<string>()
+    for (const record of adopted) {
+      const slug = record.methodSlug
+      if (slug === undefined || slug === '') {
+        const item = tagged(role, `${record.id}（缺 methodSlug）`, `${record.id} (missing methodSlug)`)
+        missing.push(item.zh); missingEn.push(item.en)
+        continue
+      }
+      if (!SLUG_RE.test(slug)) {
+        const item = tagged(role, `${record.id}（methodSlug ${JSON.stringify(slug)} 不合法）`, `${record.id} (invalid methodSlug ${JSON.stringify(slug)})`)
+        invalid.push(item.zh); invalidEn.push(item.en)
+        continue
+      }
+      adoptedSlugs.add(slug)
+      try {
+        if (storage.readMethod(config.cultivationRoot, role, slug) === null) {
+          const item = tagged(role, `${record.id}（缺方法 ${slug}）`, `${record.id} (missing method ${slug})`)
+          missing.push(item.zh); missingEn.push(item.en)
+        }
+      } catch (error) {
+        if (error instanceof UnsafeCultivationPathError) return { kind: 'error' as const, text: t(error.message, error.messageEn) }
+        const item = tagged(role, `${record.id}（读方法 ${slug} 失败：${cultivationFailureReason(error, t)}）`, `${record.id} (reading method ${slug} failed: ${cultivationFailureReason(error, t)})`)
+        missing.push(item.zh); missingEn.push(item.en)
+      }
     }
-    // 非法 methodSlug 是「记录坏」，不是「方法缺失」；先按目标域校验，别把普通 Error 抛到命令面（BUG-091）。
-    if (!SLUG_RE.test(slug)) {
-      invalid.push({ zh: `${record.id}（methodSlug ${JSON.stringify(slug)} 不合法）`, en: `${record.id} (invalid methodSlug ${JSON.stringify(slug)})` })
-      continue
-    }
-    adoptedSlugs.add(slug)
     try {
-      if (storage.readMethod(config.cultivationRoot, face.role, slug) === null) {
-        missing.push({ zh: `${record.id}（缺方法 ${slug}）`, en: `${record.id} (missing method ${slug})` })
+      for (const slug of storage.listMethods(config.cultivationRoot, role).filter(item => !adoptedSlugs.has(item))) {
+        const item = tagged(role, `${slug}（方法无本 workspace 记录，可能属于其它 workspace）`, `${slug} (method has no record in this workspace; it may belong to another workspace)`)
+        orphans.push(item.zh); orphansEn.push(item.en)
       }
     } catch (error) {
       if (error instanceof UnsafeCultivationPathError) return { kind: 'error' as const, text: t(error.message, error.messageEn) }
-      // BUG-657：原始 errno 消息带主机绝对路径；只留无路径短句。
-      missing.push({ zh: `${record.id}（读方法 ${slug} 失败：${cultivationFailureReason(error, t)}）`, en: `${record.id} (reading method ${slug} failed: ${cultivationFailureReason(error, t)})` })
+      throw error
     }
-  }
-  let orphans: string[] = []
-  try {
-    orphans = storage.listMethods(config.cultivationRoot, face.role).filter(slug => !adoptedSlugs.has(slug))
-  } catch (error) {
-    if (error instanceof UnsafeCultivationPathError) return { kind: 'error' as const, text: t(error.message, error.messageEn) }
-    throw error
   }
   const brokenNoteZh = loaded.broken > 0 ? `；另有 ${String(loaded.broken)} 条坏记录未计入` : ''
   const brokenNoteEn = loaded.broken > 0 ? `; ${String(loaded.broken)} malformed record(s) are not counted` : ''
   const revokedNoteZh = revoked > 0 ? `；另有 ${String(revoked)} 条已撤回记录` : ''
   const revokedNoteEn = revoked > 0 ? `; ${String(revoked)} revoked record(s) are not counted` : ''
+  const scopeZh = roles.length === 1 ? command.roleLabel(roles[0] ?? face.role) : `全公司（${roles.map(role => command.roleLabel(role)).join('、')}）`
+  const scopeEn = roles.length === 1 ? (roles[0] ?? face.role) : `all roles (${roles.join(', ')})`
   if (missing.length === 0 && orphans.length === 0 && invalid.length === 0) {
-    return { kind: 'success' as const, text: t(`${command.roleLabel(face.role)} 方法层与已采纳记录一致（${String(adopted.length)} 条）${brokenNoteZh}${revokedNoteZh}。`, `The ${command.roleLabel(face.role)} method layer matches the adopted records (${String(adopted.length)})${brokenNoteEn}${revokedNoteEn}.`) }
+    return { kind: 'success' as const, text: t(`${scopeZh} 方法层与已采纳记录一致（${String(adoptedCount)} 条）${brokenNoteZh}${revokedNoteZh}。`, `The ${scopeEn} method layer matches the adopted records (${String(adoptedCount)})${brokenNoteEn}${revokedNoteEn}.`) }
   }
+  const zhDetails = `${missing.length > 0 ? `记录缺方法 ${missing.join('、')}` : '记录与方法一一对应'}${invalid.length > 0 ? `；非法记录 ${invalid.join('、')}` : ''}${orphans.length > 0 ? `；方法无本 workspace 记录 ${orphans.join('、')}（确认孤儿后再 revoke --orphan）` : ''}`
+  const enDetails = `${missingEn.length > 0 ? `records missing a method: ${missingEn.join(', ')}` : 'records and methods match one to one'}${invalidEn.length > 0 ? `; invalid records: ${invalidEn.join(', ')}` : ''}${orphansEn.length > 0 ? `; methods with no record in this workspace: ${orphansEn.join(', ')} (confirm orphans before revoke --orphan)` : ''}`
   return {
     kind: 'success' as const,
-    text: t(
-      `对账结果：${missing.length > 0 ? `记录缺方法 ${missing.map(item => item.zh).join('、')}` : '记录与方法一一对应'}${invalid.length > 0 ? `；非法记录 ${invalid.map(item => item.zh).join('、')}` : ''}${orphans.length > 0 ? `；方法无本 workspace 记录 ${orphans.join('、')}（可能属于其它 workspace；确认孤儿后再 revoke --orphan）` : ''}。只报告，不自动删改${brokenNoteZh}${revokedNoteZh}。`,
-      `Reconciliation: ${missing.length > 0 ? `records missing a method: ${missing.map(item => item.en).join(', ')}` : 'records and methods match one to one'}${invalid.length > 0 ? `; invalid records: ${invalid.map(item => item.en).join(', ')}` : ''}${orphans.length > 0 ? `; methods with no record in this workspace: ${orphans.join(', ')} (they may belong to another workspace; confirm orphans before revoke --orphan)` : ''}. Report only — nothing is deleted or edited${brokenNoteEn}${revokedNoteEn}.`,
-    ),
+    text: t(`对账结果（${scopeZh}）：${zhDetails}。只报告，不自动删改${brokenNoteZh}${revokedNoteZh}。`, `Reconciliation (${scopeEn}): ${enDetails}. Report only — nothing is deleted or edited${brokenNoteEn}${revokedNoteEn}.`),
   }
-
 }
 
 function logCultivation(
@@ -1377,7 +1427,7 @@ export function registerCultivation(
         targetRole: args.targetRole,
         proposerRole: face.role,
         proposerKind: 'agent' as const,
-        source: source !== undefined && source !== '' ? source : '（会话内提交）',
+        source: source !== undefined && source !== '' ? source : SESSION_SUBMIT_ZH,
         expectation,
         body,
       }

@@ -46,7 +46,12 @@ import {
 export const ROSTER = new Set<string>(CULTIVATION_ROLES)
 
 /** 方法 slug 合法形状（skill 目录名安全；中文期望走默认 slug = method-<recordId>）。 */
-export const SLUG_RE = /^[a-z0-9][a-z0-9-]{0,63}$/
+// BUG-709：与 vendor skill loader 的 kebab 文法对齐（首字符字母、单连字符、≤64），
+// 并避免纯数字/布尔 slug 在 YAML frontmatter 里被解析成 number/boolean。
+/** 迁移遇到 symlink 组件的统一告警（同一句只留一个字面量）。 */
+const MIGRATION_SYMLINK_REJECTED = '：目录是 symlink，已拒绝迁移'
+
+export const SLUG_RE = /^(?!(?:true|false|yes|no|on|off|null)$)[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
 
 /** Record IDs may be legacy text, but never a path, drive prefix, or dot segment. */
 function isSafeRecordId(id: string): boolean {
@@ -155,12 +160,22 @@ export function migrateLegacyMethodLayers(
     } catch { continue }
     for (const role of roles.filter(entry => entry.isDirectory() && ROSTER.has(entry.name))) {
       const roleRoot = join(legacyRoot, role.name)
+      // BUG-708：旧目录任一层是 symlink 都不得跟随写出方法根之外。
+      const roleInfo = lstatOrNull(roleRoot)
+      if (roleInfo === null || roleInfo.isSymbolicLink() || !roleInfo.isDirectory()) continue
       let slugs: Dirent[] = []
       try {
         slugs = readdirSync(roleRoot, { withFileTypes: true })
       } catch { continue }
       for (const slug of slugs.filter(entry => entry.isDirectory())) {
-        const source = join(roleRoot, slug.name, 'SKILL.md')
+        const slugDir = join(roleRoot, slug.name)
+        const slugInfo = lstatOrNull(slugDir)
+        if (slugInfo === null || slugInfo.isSymbolicLink() || !slugInfo.isDirectory()) {
+          result.invalid.push(`${role.name}/${slug.name}`)
+          result.warnings.push(`${role.name}/${slug.name}${MIGRATION_SYMLINK_REJECTED}`)
+          continue
+        }
+        const source = join(slugDir, 'SKILL.md')
         const sourceInfo = lstatOrNull(source)
         if (sourceInfo === null || sourceInfo.isSymbolicLink() || !sourceInfo.isFile()) continue
         const text = readFileSync(source, 'utf8')
@@ -180,6 +195,13 @@ export function migrateLegacyMethodLayers(
         }
         const destDir = join(methodRoot, role.name, slug.name)
         const dest = join(destDir, 'SKILL.md')
+        const destRoleInfo = lstatOrNull(join(methodRoot, role.name))
+        const destDirInfo = lstatOrNull(destDir)
+        if (destRoleInfo?.isSymbolicLink() === true || destDirInfo?.isSymbolicLink() === true) {
+          result.invalid.push(`${role.name}/${slug.name}`)
+          result.warnings.push(`${role.name}/${slug.name}${MIGRATION_SYMLINK_REJECTED}`)
+          continue
+        }
         try {
           mkdirSync(destDir, { recursive: true })
           try {
@@ -259,32 +281,55 @@ function ensureRecordsDirectory(recordsDir: string): void {
   ensureDirectory(recordsDir)
 }
 
-/** 读全部记录（文件名倒序 = 最新在前；坏形状或非普通文件跳过并计数）。 */
-function loadRecords(
-  recordsDir: string,
-): { readonly records: readonly CultivationRecord[]; readonly broken: number; readonly reachable: boolean } {
-  if (recordsDirectoryState(recordsDir) === 'missing') return { records: [], broken: 0, reachable: false }
-  const records: CultivationRecord[] = []
+/** 记录归档目录（与 records/ 同级）。 */
+function recordsArchiveDirOf(recordsDir: string): string {
+  return join(dirname(recordsDir), 'records-archive')
+}
+
+/** 记录的物理文件：live 优先，其次 records-archive/（BUG-711：归档不等于消失）。 */
+function recordFileOf(recordsDir: string, id: string): string | null {
+  const live = recordPath(recordsDir, id)
+  if (live === null) return null
+  const liveInfo = lstatOrNull(live)
+  if (liveInfo !== null && !liveInfo.isSymbolicLink() && liveInfo.isFile()) return live
+  const archived = join(recordsArchiveDirOf(recordsDir), `${id}.md`)
+  const archivedInfo = lstatOrNull(archived)
+  return archivedInfo !== null && !archivedInfo.isSymbolicLink() && archivedInfo.isFile() ? archived : null
+}
+
+function readRecordsFrom(dir: string, seen: Set<string>, records: CultivationRecord[]): number {
   let broken = 0
-  for (const name of readdirSync(recordsDir).filter(n => n.endsWith('.md')).sort().reverse()) {
+  let names: string[]
+  try { names = readdirSync(dir).filter(n => n.endsWith('.md')).sort().reverse() } catch { return 0 }
+  for (const name of names) {
     const id = name.replace(/\.md$/, '')
-    const path = recordPath(recordsDir, id)
-    if (path === null) {
-      broken++
-      continue
-    }
+    if (seen.has(id)) continue
+    const path = join(dir, name)
     const info = lstatOrNull(path)
-    if (info === null || info.isSymbolicLink() || !info.isFile()) {
-      broken++
-      continue
-    }
-    // 单文件读失败（权限/IO）只算一条坏记录，不能让 `/cultivation check|archive` 整条崩（BUG-379）。
+    if (info === null || info.isSymbolicLink() || !info.isFile()) { broken++; continue }
     let text: string
     try { text = readFileSync(path, 'utf8') } catch { broken++; continue }
     const record = parseRecord(id, text)
-    if (record === null) broken++
-    else records.push(record)
+    if (record === null) { broken++; continue }
+    seen.add(id)
+    records.push(record)
   }
+  return broken
+}
+
+/**
+ * 读记录（文件名倒序 = 最新在前；坏形状或非普通文件跳过并计数）。
+ * @param includeArchive - 是否并读 `records-archive/`（check/revoke 用；archive 自己只看 live）。
+ */
+function loadRecords(
+  recordsDir: string,
+  includeArchive = false,
+): { readonly records: readonly CultivationRecord[]; readonly broken: number; readonly reachable: boolean } {
+  if (recordsDirectoryState(recordsDir) === 'missing') return { records: [], broken: 0, reachable: false }
+  const records: CultivationRecord[] = []
+  const seen = new Set<string>()
+  let broken = readRecordsFrom(recordsDir, seen, records)
+  if (includeArchive) broken += readRecordsFrom(recordsArchiveDirOf(recordsDir), seen, records)
   return { records, broken, reachable: true }
 }
 
@@ -300,9 +345,17 @@ export function applyRecordUpdates(text: string, updates: Readonly<Record<string
   if (match === null) return null
   const lines = (match[1] ?? '').split('\n')
   for (const [key, value] of Object.entries(updates)) {
-    const at = lines.findIndex(line => line.startsWith(`${key}:`))
-    if (at === -1) lines.push(`${key}: ${value}`)
-    else lines[at] = `${key}: ${value}`
+    const indices = lines.flatMap((line, index) => (line.startsWith(`${key}:`) ? [index] : []))
+    if (indices.length === 0) {
+      lines.push(`${key}: ${value}`)
+      continue
+    }
+    // BUG-710：重复键（手工编辑/合并产生）全部收敛成一行；只改第一处会让 reject 回执与盘上
+    // 另一个 `status: open` 并存，且下次 parse 取到旧值。
+    const first = indices[0]
+    if (first === undefined) continue
+    lines[first] = `${key}: ${value}`
+    for (const index of indices.slice(1).sort((a, b) => b - a)) lines.splice(index, 1)
   }
   // 保留 closing `---` 之后的原始分隔（可能是一个空行），只替换 frontmatter 字段。
   const closing = match[0].lastIndexOf('---') + 3
@@ -314,18 +367,17 @@ export function applyRecordUpdates(text: string, updates: Readonly<Record<string
 function updateRecordFile(recordsDir: string, id: string, updates: Readonly<Record<string, string>>, expectedText?: string): boolean {
   assertCompanyResidency(recordsDir)
   assertCompanyWritesAllowed()
-  const path = recordPath(recordsDir, id)
-  if (path === null) throw new Error(`不安全的记录 id：${id}`)
+  const path = recordFileOf(recordsDir, id)
+  if (path === null) throw new Error(`拒绝更新非普通记录：${id}`)
   if (recordsDirectoryState(recordsDir) !== 'ready') throw new Error(`记录目录不可达：${recordsDir}`)
-  const info = lstatOrNull(path)
-  if (info === null || info.isSymbolicLink() || !info.isFile()) throw new Error(`拒绝更新非普通记录：${path}`)
+  // recordFileOf 已保证目标是普通文件；这里不再重复 lstat（也避免同一文案写两份）。
   const text = readFileSync(path, 'utf8')
   if (expectedText !== undefined && text !== expectedText) return false
   const next = applyRecordUpdates(text, updates)
   if (next === null) throw new Error(`记录 ${path} 没有 frontmatter，无法改写`)
   // CAS：读后到 rename 前若被外部改过，放弃本次写，调用方提示重试。
   if (readFileSync(path, 'utf8') !== text) return false
-  const temporary = join(recordsDir, `.${id}.${randomUUID()}.tmp`)
+  const temporary = join(dirname(path), `.${id}.${randomUUID()}.tmp`)
   try {
     writeFileSync(temporary, next, { flag: 'wx' })
     renameSync(temporary, path)
@@ -338,12 +390,12 @@ function updateRecordFile(recordsDir: string, id: string, updates: Readonly<Reco
 
 /** 恢复一条记录到先前读到的全文（revoke 失败回滚用；只写普通文件，原子替换）。 */
 function restoreRecordFile(recordsDir: string, id: string, text: string): boolean {
-  const path = recordPath(recordsDir, id)
+  const path = recordFileOf(recordsDir, id)
   if (path === null) return false
   if (recordsDirectoryState(recordsDir) !== 'ready') return false
   const info = lstatOrNull(path)
   if (info === null || info.isSymbolicLink() || !info.isFile()) return false
-  const temporary = join(recordsDir, `.${id}.${randomUUID()}.restore.tmp`)
+  const temporary = join(dirname(path), `.${id}.${randomUUID()}.restore.tmp`)
   try {
     writeFileSync(temporary, text, { flag: 'wx' })
     renameSync(temporary, path)
@@ -409,6 +461,11 @@ function purgeArchiveFiles(archiveDir: string, cutoff: number): { removed: numbe
     const path = join(archiveDir, name)
     const file = lstatOrNull(path)
     if (file === null || file.isSymbolicLink() || !file.isFile()) { failed += 1; continue }
+    // BUG-711：不删唯一引用——归档里仍生效（adopted 且未撤回）的记录保留，交回 check/revoke。
+    try {
+      const archived = parseRecord(id, readFileSync(path, 'utf8'))
+      if (archived !== null && archived.status === 'adopted' && archived.revokedAt === undefined) { failed += 1; continue }
+    } catch { failed += 1; continue }
     try { unlinkSync(path); removed += 1 } catch { failed += 1 }
   }
   return { removed, failed }
@@ -510,7 +567,7 @@ export interface CultivationStorage {
   restoreRecord(recordsDir: string, id: string, text: string): boolean
   archiveRecord(recordsDir: string, archiveDir: string, id: string): boolean
   purgeArchive(archiveDir: string, cutoff: number): { removed: number; failed: number }
-  loadRecords(recordsDir: string): ReturnType<typeof loadRecords>
+  loadRecords(recordsDir: string, includeArchive?: boolean): ReturnType<typeof loadRecords>
   installMethod(root: string, role: string, slug: string, text: string): boolean
   readMethod(root: string, role: string, slug: string): string | null
   listMethods(root: string, role: string): string[]
@@ -531,11 +588,9 @@ export const nodeCultivationStorage: CultivationStorage = {
     return true
   },
   readRecord(recordsDir, id) {
-    const path = recordPath(recordsDir, id)
-    if (path === null || recordsDirectoryState(recordsDir) !== 'ready') return null
-    const info = lstatOrNull(path)
-    if (info === null || info.isSymbolicLink() || !info.isFile()) return null
-    return { text: readFileSync(path, 'utf8') }
+    if (recordsDirectoryState(recordsDir) !== 'ready') return null
+    const path = recordFileOf(recordsDir, id)
+    return path === null ? null : { text: readFileSync(path, 'utf8') }
   },
   updateRecord: updateRecordFile,
   restoreRecord: restoreRecordFile,
