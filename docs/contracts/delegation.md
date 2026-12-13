@@ -32,7 +32,9 @@ DSH `0.2.2` 下 Agent Teams 与标准具名 `subagent` 运行时合流，CEO 与
 - **两条硬纪律**：
   1. **同根会话永久唯一命名**：复用已有子代理名会抛 `DUPLICATE_AGENT_NAME`。同动议续聊/改稿走 `send_message({ agent: '<name>', message })`；同 CEO 会话开新独立动议前先查 `list_agents()` 并传 `<role>-<short-slug>`（如 `vp-eng-q3`，≤32 小写字符）。
   2. **`wait_agent` 唤醒纪律**：任务板变更永不唤醒 `wait_agent` 或空闲成员；建/改/解阻塞任务后必须显式 `send_message({ agent, message })`。
-- **编制与红线守卫**：`compliance-guards.ts` 结构化解析 `.dsh-company/kb/org.md`（识别 `Count=0`/空缺/单人 CEO）拦截 CEO 调用未入编的命名 VP 工具，并禁止全部公司与 support 角色用公司职能名命名通用 `subagent`/`subagent_fork`（`vp-eng` 保留 `<role>-<slug>` 自指分叉例外）；`quality_loop_produce` → `quality_loop_verify` 仍严格串行（[presets.md](./presets.md)）。
+- **编制与红线守卫**：`compliance-guards.ts` 结构化解析 `.dsh-company/kb/org.md`（识别 `Count=0`/空缺/单人 CEO）拦截 CEO 调用未入编的命名 VP 工具（编制取自盘根，盘外回退 boot 盘，无编制 fail-closed）。
+- **写路径判据**：一次 `write`/`edit` 调用的全部候选键（`file_path`/`path`/`filePath`）逐条判定，任一命中 final 独占/代笔/MRD 先行即拒；依据 = [守卫覆盖 Note](../../notes/implemented/architecture/2026-12-14-compliance-guard-tool-call-coverage.md)。
+- **冒名通道**：全部公司与 support 角色禁止用公司职能名命名通用 `subagent`/`subagent_fork`/`subagent_research`（`vp-eng` 保留 `<role>-<slug>` 自指分叉例外）；`quality_loop_produce` → `quality_loop_verify` 仍严格串行（[presets.md](./presets.md)）。
 - **深度**：`maxDepth` = child 绝对 depth 上限（各行值唯一源 = `presets/<role>/agent.cordis.yml`）。
 
 ## 2. 精准 Team 模式与三层隔离（D2-Host）

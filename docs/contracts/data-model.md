@@ -17,10 +17,10 @@
 | 公司状态（company/org/owners/台账/章程/journal） | 用户/公司 | workspace 文件 | host 首启只补缺；模型/人改 | `<workspace>/.dsh-company/kb/**` | 跟 workspace；不覆盖 |
 | 交付物 | 用户/CEO | workspace 文件 | 角色 fs；CEO `present` | `<workspace>/.dsh-company/deliverables/**`、`deliverables-archive/**` | 跟 workspace；用户备份 |
 | 培养记录 | 公司/角色 | 记录文件 | 模型 `cultivation_propose`（只建）；人命令改 | `<workspace>/.dsh-company/cultivation/records/**` | 跟 workspace；archive/purge 人工 |
-| 启动策略与覆盖 | 用户/公司 | workspace 文件 | 人 `/company-settings` 写 `startup.json`；host 派生 `startup-options.json`；用户可选 `overrides/` | `<workspace>/.dsh-company/{startup.json,startup-options.json,overrides/**}` | 跟 workspace；options 可重建 |
+| 启动策略与覆盖 | 用户/公司 | workspace 文件 | 人 `/company-settings` 写 `startup.json`；host 派生 `startup-options.json`；用户可选 `overrides/`；角色工具不可写 | `<workspace>/.dsh-company/{startup.json,startup-options.json,overrides/**}` | 跟 workspace；options 可重建 |
 | 升级日志 | 插件/这个盘 | workspace 日志 | host（`logging/rotating-log`） | `<workspace>/.dsh-company/logs/**` | 跟 workspace；有界轮转 |
 | 工作语言偏好 | 用户/DSH | DSH `settings` | DSH 设置面板（`locale.preference`）；host 只读桥接（默认 `zh`） | DSH 运行时设置（无独立本包配置文件） | 跟 DSH；live update |
-| 成品索引 | 公司/盘上 meta/final | 派生 | host catalog | `<workspace>/.dsh-company/kb/deliverables-index.json` | 可删可重建 |
+| 成品索引 | 公司/盘上 meta/final | 派生 | host catalog；`presented` 与盘上 final.md 对账 | `<workspace>/.dsh-company/kb/deliverables-index.json` | 可删可重建 |
 | 公司状态清单（身份） | 插件/这次安装 | manifest（host-owned 约定） | host apply；人只读 | `<workspace>/.dsh-company/bundle.json`（v3，legacy 文件名） | 只创建/原地升 v3；home 备份 |
 | 方法层 | 部署者/角色 | **home 记录**（禁运行时自改） | 人 `/cultivation adopt`；preset skill loader | `<DSH_HOME>/company/methods/<role>/**` | 跟 home；workspace `exports/methods/` 是派生 |
 | presented 账本 | 操作员/本次交付 | **home domain/文件**（M2） | host 事件 + 人命令；模型不可写 | `<DSH_HOME>/storages/company_run_bundle_ledger.json` 或 `company/ledger/<hash>.json`（按 workspace key） | 跟 home；workspace `exports/ledger.json` 是派生 |
@@ -35,7 +35,7 @@
 **版本**：`bundle.json` v3；catalog 1；presented 账本 schema 1（domain `company_run_bundle_ledger` v1，按 workspace key）；records 1；lease 1。
 旧 `company_deliverables` domain / workspace `kb/deliverables-presented.json` / 根目录骨架不读不迁；旧文件保留。
 
-**边界**：workspace 写入受 `workspace-write` 约束；`danger-full-access` 下无围栏。方法层/账本在
+**边界**：workspace 写入受 `workspace-write` 约束；`danger-full-access` 下无围栏。围栏另拒角色写界内指令文件/覆盖/启动策略/派生索引（人写通道保留；依据 = [权威文件 Note](../../notes/implemented/architecture/2026-12-14-host-owned-workspace-authority-files.md)）。方法层/账本在
 workspace 外（workspace-write 硬；danger 下仍是约定）。`bundle.json` 在 workspace 内，模型可写，
 host 只校验 + 留 home 备份，**不是防篡改边界**。成品索引/导出是派生，只当显示/携带缓存。
 方法层与账本按 home 保留；换 workspace 不重置 home 治理（一个安装一个公司）。

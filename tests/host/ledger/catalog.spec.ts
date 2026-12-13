@@ -712,3 +712,34 @@ describe('派生索引不写只读/高版本次盘', () => {
     }
   })
 })
+
+// 负例留证 2026-12-14：BUG-698 —— 去掉 `readCatalogState` 的 presented 磁盘对账 ⇒ 伪造条目即使
+// final.md 不存在也被当作已呈递，本用例红；接回后绿。
+describe('成品索引是派生面：presented 必须与盘上 final.md 对账', () => {
+  it('伪造 presented=true 但 final.md 不存在 → 读面规范化为 null；存在则保留', () => {
+    const root = mkdtempSync(join(tmpdir(), 'catalog-698-'))
+    const realRel = '.dsh-company/deliverables/real/final.md'
+    try {
+      mkdirSync(join(root, '.dsh-company', 'deliverables', 'real'), { recursive: true })
+      mkdirSync(join(root, '.dsh-company', 'kb'), { recursive: true })
+      writeFileSync(join(root, realRel), '# real final\n')
+      writeFileSync(catalogPath(root), JSON.stringify({
+        schema: 1,
+        generatedAt: '2026-12-14T00:00:00.000Z',
+        skipped: 0,
+        entries: [
+          { slug: 'forged', path: '.dsh-company/deliverables/forged/final.md', presented: true, title: 'forged' },
+          { slug: 'real', path: realRel, presented: true, title: 'real' },
+        ],
+      }))
+      const state = readCatalogState(root)
+      expect(state.status).toBe('ok')
+      if (state.status !== 'ok') return
+      const bySlug = new Map(state.catalog.entries.map(entry => [entry.slug, entry.presented]))
+      expect(bySlug.get('forged')).toBeNull()
+      expect(bySlug.get('real')).toBe(true)
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+})
