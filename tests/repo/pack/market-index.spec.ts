@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { buildMarketIndex, repositoryWebUrl, stablePublishTimestamp, unpublishedVersionInIndex, updateStagedMarketIndex } from '../../../tools/lib/release/market-index.ts'
 import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layout.ts'
@@ -36,12 +37,19 @@ const locales = Object.fromEntries(
   (['en', 'zh'] as const).map(lang => [lang, JSON.parse(readFileSync(join(PACK, 'locale', `${lang}.json`), 'utf8')) as LocaleDoc]),
 ) as Record<'en' | 'zh', LocaleDoc>
 
+const VALIDATOR_URL = pathToFileURL(join(ROOT, 'vendor/dsh/packages/util/plugin-market-index/lib/index.js')).href
+
+async function loadParseMarketIndex(): Promise<(doc: unknown, url: string) => MarketIndexDoc> {
+  const mod = await import(VALIDATOR_URL) as {
+    readonly parseMarketIndex: (doc: unknown, url: string) => MarketIndexDoc
+  }
+  return mod.parseMarketIndex
+}
+
 describe('插件市场 index（format 1）', () => {
   it('manifest → 条目：DSH 真校验器接受，展示字段与 manifest/locale 对齐', async () => {
     const index = buildMarketIndex({ manifest, locales, publishTimestamp: 1_790_000_000 })
-    const { parseMarketIndex } = await import('../../../vendor/dsh/packages/util/plugin-market-index/lib/index.js') as {
-      parseMarketIndex: (doc: unknown, url: string) => MarketIndexDoc
-    }
+    const parseMarketIndex = await loadParseMarketIndex()
     const parsed = parseMarketIndex(index, 'https://example.invalid/index.json')
     const plugin = parsed.plugins[0]!
     expect(plugin.name).toBe(manifest.name)
@@ -59,9 +67,7 @@ describe('插件市场 index（format 1）', () => {
 
   it('仓库根 market-index.json 与包版本一致，且被 DSH 校验器接受', async () => {
     const tracked: unknown = JSON.parse(readFileSync(join(ROOT, 'market-index.json'), 'utf8'))
-    const { parseMarketIndex } = await import('../../../vendor/dsh/packages/util/plugin-market-index/lib/index.js') as {
-      parseMarketIndex: (doc: unknown, url: string) => MarketIndexDoc
-    }
+    const parseMarketIndex = await loadParseMarketIndex()
     const parsed = parseMarketIndex(tracked, 'https://example.invalid/market-index.json')
     const plugin = parsed.plugins.find(item => item.name === manifest.name)
     expect(plugin, 'tracked index 缺本包条目').toBeDefined()

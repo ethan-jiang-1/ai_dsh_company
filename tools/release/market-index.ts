@@ -14,6 +14,7 @@
 // publishTimestamp 生成时刻；真实 publish 后可用 vendor generator 读 registry 的发布时间再生成。
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import {
   buildMarketIndex,
   stablePublishTimestamp,
@@ -51,9 +52,10 @@ if (has('--help') || has('-h') || (!has('--prepare') && !has('--check'))) {
 }
 // DSH 的校验器（vendor built ESM）；路径与 docs 里的 VALIDATOR_REL 同源。
 const VALIDATOR_REL = 'vendor/dsh/packages/util/plugin-market-index/lib/index.js'
+const VALIDATOR_URL = pathToFileURL(join(ROOT, VALIDATOR_REL)).href
 /** 真校验：DSH 的 parseMarketIndex；失败抛带 JSON path 的 MarketIndexError。 */
 const parseWithDshValidator = async (index: unknown, indexUrl = 'https://example.invalid/index.json'): Promise<unknown> => {
-  const mod = await import('../../vendor/dsh/packages/util/plugin-market-index/lib/index.js') as {
+  const mod = await import(VALIDATOR_URL) as {
     readonly parseMarketIndex: (raw: unknown, url: string) => unknown
   }
   return mod.parseMarketIndex(index, indexUrl)
