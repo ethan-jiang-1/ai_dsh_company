@@ -1,9 +1,8 @@
 // 状态：常驻（门禁模块，由 run-gates.ts 装配；跑法 = pnpm verify）
-import { spawnSync } from 'node:child_process'
-import { realpathSync } from 'node:fs'
-import { join, relative, sep } from 'node:path'
+import { join } from 'node:path'
 import { validateMarkdownLinks } from '../../tools/lib/core/markdown-links.ts'
 import { RUN_BUNDLE_PATHS } from '../../packages/company-pack/src/lib/shared/run-bundle-paths.ts'
+import { gitIgnoredTargets } from './lib/repo-closed.ts'
 import type { GateContext } from './lib/worktree-files.ts'
 
 // ── 2. 当前源文档的 Markdown 引用：文件 + 标题锚点 + reference definitions ──────
@@ -19,6 +18,7 @@ import type { GateContext } from './lib/worktree-files.ts'
 // git 忽略查询住本门（judge 层可 spawn git）；`tools/lib` 的校验原语只收注入的判定函数，保持 keyless 纯逻辑。
 // 负例留证 2026-11-25（实跑）：docs/ 临时写 `[x](../../outside.md)` → `outside` 红；
 //   写 `[x](../packages/company-pack/lib/client.js)`（文件在场且 gitignored）→ `ignored` 红；还原 → 绿。
+// 负例留证 2026-12-13（vendor 残留收口）：链接到 `vendor/dsh` 幽灵残留目录或 `lib/` 产物 → `ignored` 红（`tests/checks/gates-negative.test.ts`）。
 const REASON_TEXT: Record<string, string> = {
   outside: 'repo 外目标（相对链接逃出仓库根；干净 clone 必断——改成代码路径或 URL）',
   ignored: 'gitignored 目标（本机有、干净 clone 无——别把构建/运行产物当活链接）',
@@ -27,30 +27,7 @@ const REASON_TEXT: Record<string, string> = {
   encoding: 'URL 转义非法',
 }
 
-/**
- * 被 git 忽略的目标。只有「root 自己就是工作树根」时忽略状态才有意义：测试夹具住在
- * `node_modules/.cache/` 下，会被外层仓库的 .gitignore 全部命中——嵌套情况下退回存在性判定。
- */
-function gitIgnoredTargets(root: string, targets: readonly string[]): Set<string> {
-  const inside: string[] = []
-  for (const target of targets) {
-    const rel = relative(root, target).split(sep).join('/')
-    if (rel.startsWith('..') || rel.startsWith('vendor/')) continue
-    inside.push(target)
-  }
-  if (inside.length === 0) return new Set()
-  const top = spawnSync('git', ['rev-parse', '--show-toplevel'], { cwd: root, encoding: 'utf8' })
-  if (top.error !== undefined || top.status !== 0) return new Set()
-  if (realpathSync(top.stdout.trim()) !== realpathSync(root)) return new Set()
-  const result = spawnSync('git', ['check-ignore', '--stdin', '-z'], {
-    cwd: root,
-    input: `${inside.join('\0')}\0`,
-    encoding: 'utf8',
-  })
-  // 非 git 工作树（或 git 不可用）时退回「只看存在性」；这是环境降级，不是判断分支。
-  if (result.error !== undefined || (result.status !== 0 && result.status !== 1)) return new Set()
-  return new Set(result.stdout.split('\0').filter(Boolean))
-}
+/** `gitIgnoredTargets` 已统一下沉到 `checks/gates/lib/repo-closed.ts`（同步覆盖 `vendor/dsh` 幽灵残留）。 */
 
 export function run({ root, ok, fail, warn }: GateContext): void {
   const isIgnored = (targets: string[]): Set<string> => gitIgnoredTargets(root, targets)

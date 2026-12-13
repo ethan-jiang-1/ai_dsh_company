@@ -2,8 +2,9 @@
 import { existsSync, lstatSync, readFileSync, readdirSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { join } from 'node:path'
-import { NOW_FILES, RETIRED_PATHS } from './bare-path.ts'
+import { collectNowFiles, RETIRED_PATHS } from './bare-path.ts'
 import { parseNameStatus, retiredDirectoryPrefixes } from '../lib/retired-paths.ts'
+import { gitIgnoredRelPaths, isActiveRuntimePath, normalizeRelPath, worktreeDirSet, worktreeFileSet } from './lib/repo-closed.ts'
 import type { GateContext } from './lib/worktree-files.ts'
 
 // ── 2d-ter. 退役路径门禁（retired-path，2026-10-10 立；2026-11-17 加自动推导；2026-12-08 加配置面）──
@@ -17,9 +18,9 @@ import type { GateContext } from './lib/worktree-files.ts'
 //      命令行里（2026-12-08 卡 3 迁移实证三处：`.github/workflows/ci.yml` 的 `node .../setup.mjs`、
 //      `presets/ceo/agent.cordis.yml` 的 `delegation.entry.mjs`、`cordis.patch.yml` 的已退役探针，
 //      三处全部逃过了当时所有门禁——没有门禁扫配置面）。判据是**存在性**，不是结构，故不违「禁裸解析」。
-// 负例留证 2026-10-10 / 2026-11-17 / 2026-12-04 / 2026-12-08：
+// 负例留证 2026-10-10 / 2026-11-17 / 2026-12-04 / 2026-12-08 / 2026-12-13：
 //   向活文档或脚本注释注入退役路径、或把 `ci.yml` 的命令行改回 `node tools/dev/setup.mjs`
-//   → FAIL retired-path；还原 → PASS。
+//   → FAIL retired-path；配置面引用 gitignored 路径或删去活跃旧目录后留 gitignored 残留 → 双态同步判红（`tests/checks/gates-negative.test.ts`）。
 const RETIRED_PATH_PREFIXES: ReadonlyArray<readonly [string, string]> = [
   ['_backlog/_done', '_backlog/_archive'],
   ['_backlog/plans/', '_backlog/issues/'],
@@ -99,10 +100,15 @@ function autoRetired(root: string): {
     return { map: new Map(), dirs: new Map(), shallow: false, error: (log.stderr || '').trim().split('\n')[0] || 'git log 失败' }
   }
   const map = parseNameStatus(log.stdout)
+  const liveFiles = worktreeFileSet(root)
+  const liveDirs = worktreeDirSet(root)
   for (const oldPath of [...map.keys()]) {
-    if (existsSync(join(root, oldPath))) map.delete(oldPath)
+    if (liveFiles !== null ? liveFiles.has(oldPath) : existsSync(join(root, oldPath))) map.delete(oldPath)
   }
-  const dirs = retiredDirectoryPrefixes(map, dir => existsSync(join(root, dir)))
+  const dirs = retiredDirectoryPrefixes(
+    map,
+    dir => isActiveRuntimePath(dir) || (liveDirs !== null ? liveDirs.has(dir) : existsSync(join(root, dir))),
+  )
   return { map, dirs, shallow: false, error: undefined }
 }
 
@@ -115,7 +121,7 @@ export function run({ root, ok, fail }: GateContext): void {
       return entry.name.endsWith('.md') ? [p.slice(root.length + 1)] : []
     }))
   const retiredScanFiles = [...new Set([
-    ...NOW_FILES, ...walkMd3(join(root, '.agents/skills')), 'checks/README.md', 'tools/README.md',
+    ...collectNowFiles(root), ...walkMd3(join(root, '.agents/skills')), 'checks/README.md', 'tools/README.md',
   ])].filter(f => existsSync(join(root, f)) && !FROZEN_MD.test(f))
   const problems: string[] = []
   const report = (message: string): void => {
@@ -158,6 +164,7 @@ export function run({ root, ok, fail }: GateContext): void {
     report('配置/入口面没有对象：`.yml`/`.yaml`/`.githooks`/`*.sh` 一个都没扫到——判据失败，不许当成通过')
   }
   let configTokenCount = 0
+  const configOccurrences: Array<{ readonly rel: string; readonly lineNo: number; readonly token: string }> = []
   for (const rel of configFiles) {
     // `git ls-files` 读的是 index：`git mv`/`rm` 后尚未 `git add`/`git rm` 的中间态会列出一条盘上已消失的路径。
     // 必须像规则 A 那样跳过并显式报「不在盘上」，绝不让 readFileSync 抛 ENOENT 打断整轮 run（2026-12-08 盲审 BLOCKER）。
@@ -172,13 +179,21 @@ export function run({ root, ok, fail }: GateContext): void {
         const token = match[1] ?? ''
         if (token === '') continue
         configTokenCount += 1
-        if (existsSync(join(root, token))) continue
-        const next = auto.map.get(token)
-        report(next === undefined
-          ? `retired-path ${rel}:${String(i + 1)} → 配置/入口面引用不存在的路径 \`${token}\`（改指实物，或删掉这条指针）`
-          : `retired-path ${rel}:${String(i + 1)} → 配置/入口面引用近期已退役路径 \`${token}\`（git 记为 ${next === '' ? '删除；无现家' : `→ ${next}`}）`)
+        configOccurrences.push({ rel, lineNo: i + 1, token })
       }
     })
+  }
+  const ignoredConfigTokens = gitIgnoredRelPaths(root, configOccurrences.map(entry => entry.token))
+  for (const { rel, lineNo, token } of configOccurrences) {
+    if (ignoredConfigTokens.has(normalizeRelPath(token))) {
+      report(`retired-path ${rel}:${String(lineNo)} → 配置/入口面引用 gitignored 路径 \`${token}\`（本机有、干净 clone 无——改指 tracked 路径或移除）`)
+      continue
+    }
+    if (existsSync(join(root, token))) continue
+    const next = auto.map.get(token)
+    report(next === undefined
+      ? `retired-path ${rel}:${String(lineNo)} → 配置/入口面引用不存在的路径 \`${token}\`（改指实物，或删掉这条指针）`
+      : `retired-path ${rel}:${String(lineNo)} → 配置/入口面引用近期已退役路径 \`${token}\`（git 记为 ${next === '' ? '删除；无现家' : `→ ${next}`}）`)
   }
 
   const walkScripts = (dir: string): string[] => (!existsSync(dir) || !lstatSync(dir).isDirectory()

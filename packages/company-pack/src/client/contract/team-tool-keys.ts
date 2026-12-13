@@ -1,5 +1,5 @@
 /**
- * 官方团队工具名（`vendor/dsh/packages/experimental/tool-agent-team/src/index.ts`）——
+ * 官方团队工具名（`vendor/dsh/packages/team/tool-agent-team/src/index.ts`）——
  * `tool.call.toolview` 的 keyed key，必须与 wire 工具名逐字一致。
  */
 export const TEAM_TOOL_KEYS = [

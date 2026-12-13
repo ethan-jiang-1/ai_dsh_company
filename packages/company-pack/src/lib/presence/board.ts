@@ -8,7 +8,7 @@
 import { safeTasksOf, taskOwnerDisplayName, type TeamViewLike } from './presence.ts'
 import { isRoleId } from '../shared/role-copy.ts'
 
-/** 官方 `TeamTaskStatus` 的本地窄化（`vendor/dsh/packages/experimental/agent-team/src/types.ts:71`）。 */
+/** 官方 `TeamTaskStatus` 的本地窄化（`vendor/dsh/packages/team/agent-team/src/types.ts:61`）。 */
 export type TaskStatus = 'pending' | 'in_progress' | 'completed' | 'deleted'
 
 /** 看板列的状态（`deleted` 不设列——墓碑不上面）。 */

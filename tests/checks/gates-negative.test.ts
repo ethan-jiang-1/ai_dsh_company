@@ -23,6 +23,7 @@ import { fileURLToPath } from 'node:url'
 import assert from 'node:assert/strict'
 import { test } from 'vitest'
 import * as baseClean from '../../checks/gates/base-clean.ts'
+import * as barePath from '../../checks/gates/bare-path.ts'
 import * as contentManifest from '../../checks/gates/content-manifest.ts'
 import * as contentSingleHome from '../../checks/gates/content-single-home.ts'
 import * as methodContract from '../../checks/gates/method-contract.ts'
@@ -34,6 +35,7 @@ import * as clientHalves from '../../checks/gates/client-halves.ts'
 import * as docTaxonomy from '../../checks/gates/doc-taxonomy.ts'
 import * as docBudget from '../../checks/gates/doc-budget.ts'
 import * as layoutBlock from '../../checks/gates/layout-block.ts'
+import * as retiredPath from '../../checks/gates/retired-path.ts'
 import * as commandRefs from '../../checks/gates/command-refs.ts'
 import * as scriptIndex from '../../checks/gates/script-index.ts'
 import * as devProductParity from '../../checks/gates/dev-product-parity.ts'
@@ -1222,4 +1224,169 @@ test('S2 实验包四口守卫（preset-row-deps / pack-shape / src-layering）�
     writeFileSync(probeSrc, "// import '@deepseek-ai/dsh-cua'\nexport const ok = 1\n")
     assert.equal(run(srcLayering, root).some(m => m.startsWith('FAIL')), false, '注释中的实验包引用不应误报')
   } finally { rmSync(root, { recursive: true, force: true }) }
+})
+
+test('repo-closed 双态等价（S1）：bare-path / md-links / retired-path / layout-block 不受本机与 vendor 残留欺骗', () => {
+  const root = mkdtempSync(join(tmpdir(), 'gates-repo-closed-'))
+  const upstream = mkdtempSync(join(tmpdir(), 'gates-vendor-up-'))
+  const gitEnv = {
+    ...process.env,
+    GIT_AUTHOR_NAME: 't',
+    GIT_AUTHOR_EMAIL: 't@example.com',
+    GIT_COMMITTER_NAME: 't',
+    GIT_COMMITTER_EMAIL: 't@example.com',
+  }
+  const runGit = (cwd: string, args: readonly string[]): string => {
+    const res = spawnSync('git', args, { cwd, encoding: 'utf8', env: gitEnv })
+    assert.equal(res.status, 0, `git ${args.join(' ')} in ${cwd} failed: ${res.stderr}`)
+    return res.stdout.trim()
+  }
+  try {
+    // 1. 构造上游 vendor 仓库：只 tracked `packages/team/agent-team/`，忽略 `lib/` 与 `node_modules/`
+    mkdirSync(join(upstream, 'packages/team/agent-team'), { recursive: true })
+    writeFileSync(join(upstream, '.gitignore'), 'lib/\nnode_modules/\n')
+    writeFileSync(join(upstream, 'packages/team/agent-team/README.md'), '# agent-team\n')
+    runGit(upstream, ['init', '-q', '--initial-branch', 'main'])
+    runGit(upstream, ['add', '.'])
+    runGit(upstream, ['commit', '-q', '-m', 'vendor init'])
+
+    // 2. 构造主仓 + 接入真实 submodule + 先提交旧 runtime 文档与 `tools/old-slot/a.ts`，再在下一提交退役并整树忽略 `runtime/`
+    runGit(root, ['init', '-q', '--initial-branch', 'main'])
+    writeFileSync(
+      join(root, '.gitignore'),
+      'packages/company-pack/lib/\ncoverage/\nignored-dir/\ntools/old-slot/cache.tmp\n',
+    )
+    mkdirSync(join(root, 'docs'), { recursive: true })
+    mkdirSync(join(root, 'runtime/harness-home'), { recursive: true })
+    mkdirSync(join(root, 'tools/old-slot'), { recursive: true })
+    mkdirSync(join(root, 'tools/live'), { recursive: true })
+    mkdirSync(join(root, '.github/workflows'), { recursive: true })
+    writeFileSync(join(root, 'AGENTS.md'), '# AGENTS\n\n## 布局\n\n| 目录 | 用途 |\n|---|---|\n| [`docs/`](./docs/) | 文档 |\n| [`runtime/`](./runtime/) | 运行态 |\n| [`tools/`](./tools/) | 工具 |\n| [`vendor/dsh/`](./vendor/dsh/) | 上游 |\n| [`.github/`](./.github/) | CI |\n')
+    writeFileSync(join(root, 'runtime/harness-home/README.md'), '# old runtime readme\n')
+    writeFileSync(join(root, 'tools/old-slot/a.ts'), 'export const old = 1\n')
+    writeFileSync(join(root, 'tools/live/ok.ts'), '// 诊断输出住 runtime/harness-home/diagnosis/\nexport const live = 1\n')
+    writeFileSync(join(root, '.github/workflows/ci.yml'), 'jobs:\n  test:\n    steps:\n      - run: echo tools/live/ok.ts\n')
+    writeFileSync(
+      join(root, 'docs/good.md'),
+      '# good\n\n`runtime` 与 `runtime/` 与 `packages/team/agent-team`；[team](../vendor/dsh/packages/team/agent-team/README.md)\n',
+    )
+    runGit(root, ['-c', 'protocol.file.allow=always', 'submodule', 'add', '-q', upstream, 'vendor/dsh'])
+    runGit(root, ['add', '-A'])
+    runGit(root, ['commit', '-q', '-m', 'init repo'])
+
+    writeFileSync(
+      join(root, '.gitignore'),
+      'runtime/\npackages/company-pack/lib/\ndocs/local-ignored.md\ntools/local-ignored.json\nignored-dir/\ntools/old-slot/cache.tmp\n',
+    )
+    runGit(root, ['add', '.gitignore'])
+    runGit(root, ['rm', '-f', 'runtime/harness-home/README.md', 'tools/old-slot/a.ts'])
+    runGit(root, ['commit', '-q', '-m', 'retire runtime readme and tools/old-slot'])
+    // 清掉删掉的文件后遗留的空目录以还原干净树起跑态
+    rmSync(join(root, 'runtime'), { recursive: true, force: true })
+    rmSync(join(root, 'tools/old-slot'), { recursive: true, force: true })
+
+    // 3. 写入四门各自待测的坏指针（干净树与暖树都必须一致判红）
+    writeFileSync(
+      join(root, 'docs/bad.md'),
+      [
+        '# bad',
+        '',
+        '`packages/company-pack/lib`',
+        '`docs/local-ignored.md`',
+        '`packages/experimental/agent-team`',
+        '`vendor/dsh/packages/experimental/agent-team`',
+        '',
+        '[ghost](../vendor/dsh/packages/experimental/agent-team)',
+        '[vlib](../vendor/dsh/packages/team/agent-team/lib/index.js)',
+      ].join('\n') + '\n',
+    )
+    writeFileSync(join(root, 'tools/live/bad-ref.ts'), '// 旧家 tools/old-slot/a.ts 与目录 tools/old-slot/\nexport const x = 1\n')
+    writeFileSync(join(root, '.github/workflows/ci.yml'), 'jobs:\n  test:\n    steps:\n      - run: cat tools/local-ignored.json\n')
+    writeFileSync(
+      join(root, 'AGENTS.md'),
+      '# AGENTS\n\n## 布局\n\n| 目录 | 用途 |\n|---|---|\n| [`docs/`](./docs/) | 文档 |\n| [`runtime/`](./runtime/) | 运行态 |\n| [`tools/`](./tools/) | 工具 |\n| [`vendor/dsh/`](./vendor/dsh/) | 上游 |\n| [`.github/`](./.github/) | CI |\n| [`ignored-dir/`](./ignored-dir/) | 忽略 |\n',
+    )
+
+    const createResidue = (): void => {
+      mkdirSync(join(root, 'runtime/harness-home/tmp'), { recursive: true })
+      writeFileSync(join(root, 'runtime/harness-home/tmp/x.log'), 'x\n')
+      mkdirSync(join(root, 'packages/company-pack/lib'), { recursive: true })
+      writeFileSync(join(root, 'packages/company-pack/lib/index.js'), '// built\n')
+      writeFileSync(join(root, 'docs/local-ignored.md'), '# local ignored\n')
+      writeFileSync(join(root, 'tools/local-ignored.json'), '{}')
+      mkdirSync(join(root, 'ignored-dir'), { recursive: true })
+      writeFileSync(join(root, 'ignored-dir/a.txt'), 'x\n')
+      mkdirSync(join(root, 'tools/old-slot'), { recursive: true })
+      writeFileSync(join(root, 'tools/old-slot/cache.tmp'), 'stale\n')
+      mkdirSync(join(root, 'vendor/dsh/packages/experimental/agent-team/lib'), { recursive: true })
+      mkdirSync(join(root, 'vendor/dsh/packages/experimental/agent-team/node_modules'), { recursive: true })
+      writeFileSync(join(root, 'vendor/dsh/packages/experimental/agent-team/lib/index.js'), '// ghost\n')
+      mkdirSync(join(root, 'vendor/dsh/packages/team/agent-team/lib'), { recursive: true })
+      writeFileSync(join(root, 'vendor/dsh/packages/team/agent-team/lib/index.js'), '// vendor built\n')
+    }
+
+    const cleanResidue = (): void => {
+      for (const rel of [
+        'runtime', 'packages', 'docs/local-ignored.md', 'tools/local-ignored.json', 'ignored-dir', 'tools/old-slot',
+        'vendor/dsh/packages/experimental', 'vendor/dsh/packages/team/agent-team/lib',
+      ]) {
+        rmSync(join(root, rel), { recursive: true, force: true })
+      }
+    }
+
+    // 4. 先在「满盘残留」态断言 4 门全部精准报红，再在「干净树」态断言同一集合报红（且合法指针在双态均不误红）
+    const assertBadVerdicts = (label: string, expectVendorUntracked: boolean): void => {
+      const bareMsgs = run(barePath, root)
+      assertFail(`${label} bare-path build-output`, bareMsgs, 'packages/company-pack/lib')
+      assertFail(`${label} bare-path ignored`, bareMsgs, 'docs/local-ignored.md')
+      assertFail(
+        `${label} bare-path ghost`,
+        bareMsgs,
+        expectVendorUntracked ? '在 vendor/dsh 钉住 commit 中不存在' : '不存在',
+      )
+      assert.ok(bareMsgs.every(m => !m.includes('`runtime`') && !m.includes('`packages/team/agent-team`')), `${label} 不应误报合法 runtime 或 vendor team 路径`)
+
+      const linkMsgs = run(mdLinks, root)
+      assertFail(`${label} md-links ghost/vlib`, linkMsgs, expectVendorUntracked ? 'gitignored 目标' : '目标不存在')
+      assert.ok(linkMsgs.every(m => !m.includes('agent-team/README.md')), `${label} 不应误报 tracked vendor README`)
+
+      const retiredMsgs = run(retiredPath, root)
+      assertFail(`${label} retired-path old-slot`, retiredMsgs, 'tools/old-slot')
+      assertFail(`${label} retired-path config ignored`, retiredMsgs, 'tools/local-ignored.json')
+      assert.ok(retiredMsgs.every(m => !m.includes('近期已退役目录 `runtime/harness-home/`')), `${label} 不应把活跃槽位 runtime/harness-home 当退役目录`)
+
+      const layoutMsgs = run(layoutBlock, root)
+      assertFail(`${label} layout-block ignored-dir`, layoutMsgs, 'ignored-dir/')
+      assert.ok(layoutMsgs.every(m => !m.includes('`runtime/`')), `${label} 合法 runtime/ 不应被判红`)
+    }
+
+    createResidue()
+    assertBadVerdicts('残留态', true)
+    cleanResidue()
+    assertBadVerdicts('干净态', false)
+
+    // 5. 去掉坏指针后，双态（干净态 + 残留态）都必须全绿（retired-path 在最小夹具仅有手工退役表现行家缺失一项，配置与注释面均零问题）
+    rmSync(join(root, 'docs/bad.md'))
+    rmSync(join(root, 'tools/live/bad-ref.ts'))
+    writeFileSync(join(root, '.github/workflows/ci.yml'), 'jobs:\n  test:\n    steps:\n      - run: echo tools/live/ok.ts\n')
+    writeFileSync(
+      join(root, 'AGENTS.md'),
+      '# AGENTS\n\n## 布局\n\n| 目录 | 用途 |\n|---|---|\n| [`docs/`](./docs/) | 文档 |\n| [`runtime/`](./runtime/) | 运行态 |\n| [`tools/`](./tools/) | 工具 |\n| [`vendor/dsh/`](./vendor/dsh/) | 上游 |\n| [`.github/`](./.github/) | CI |\n',
+    )
+    const assertCleanVerdicts = (label: string): void => {
+      const fails = [barePath, mdLinks, layoutBlock].flatMap(g => run(g, root).filter(m => m.startsWith('FAIL')))
+      assert.deepEqual(fails, [], `${label} bare-path/md-links/layout-block 必须全绿`)
+      const retiredMsgs = run(retiredPath, root)
+      assert.ok(
+        retiredMsgs.every(m => !m.includes('tools/old-slot') && !m.includes('tools/local-ignored.json') && !m.includes('近期已退役目录 `runtime/harness-home/`')),
+        `${label} retired-path 注释与配置面必须清零：${retiredMsgs.join(' / ')}`,
+      )
+    }
+    assertCleanVerdicts('清理后干净态')
+    createResidue()
+    assertCleanVerdicts('清理后残留态')
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+    rmSync(upstream, { recursive: true, force: true })
+  }
 })

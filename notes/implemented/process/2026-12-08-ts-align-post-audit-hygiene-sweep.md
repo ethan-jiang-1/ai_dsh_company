@@ -12,14 +12,14 @@ Status: implemented
 
 1. **数字未随实测回写**：`as unknown` 基线卡文写 275 处/105 文件、实际冻结 240/97；Tier B 分层表 `126+81+14+4=225 ≠ 227`（漏 2 个「分支已满、仅语句未满」件）；覆盖率 rename 键 88、实际 90；同一卡两处用例总数 3551/3552；卡 3 标题的 249 是「248 + 永久例外」。
 2. **按后缀扫描的守卫判据过期**：`tests/repo/structure/surface-exceptions.spec.ts` 的 probe fixture 判据仍只认 `index.mjs` / `-probe.mjs`。P5 盲审复核出更准确的事实：该面自 2026-11-29 探针瘦身（`f3bd3bdd`）起就**已无 fixture**，因此这是「判据只保未来正确性」，不是「迁移后变空转」；它漏掉同族规则的另一半（面非空断言），见「明确不做」⑤。
-3. **`pack-shape` 的 NodeNext 导出守卫在 CI 上是哑弹**：它读 `packages/company-pack/lib/types/**.d.ts`，而 `lib/` 是 gitignored 构建产物；CI 里 `pnpm verify` 排在 `tsc -b` **之前** ⇒ fresh clone 上该守卫静默跳过，只在开发者已构建的机器上跑（本地绿掩盖 CI 漏检）。
+3. **`pack-shape` 的 NodeNext 导出守卫在 CI 上是哑弹**：它读 `packages/company-pack` 的 `lib/types/**.d.ts` 构建输出，而 `lib/` 是 gitignored 构建产物；CI 里 `pnpm verify` 排在 `tsc -b` **之前** ⇒ fresh clone 上该守卫静默跳过，只在开发者已构建的机器上跑（本地绿掩盖 CI 漏检）。
 4. **验收表有一行不可执行**：卡 3 把 `pnpm release:check` 列为必绿，但 tracked 的预发布哨兵 `market-index.staged.json` 让 READY 在 0.12.0 发布前必然被拒；归档时既未实跑、也从未为绿。真正的判据是 `pnpm release --verify`（8 项检查）。
 
 ## 决定
 
 1. **回写数字 + 落勘误，但不改归档卡**：`_backlog/_archive/` 按 `link-debt` 冻结口径「正文零改动、出链允许腐烂」，因此数字校正只落**活 Note 与活索引**（Phase 1/3 Note + `_backlog/issues/README.md` + `_backlog/_archive/README.md`），归档卡保持原样，在校准段说明与卡面的差异。
 2. **补洞后缀守卫**：`surface-exceptions.spec.ts` 的 fixture 判据与 probe 名归一全部放宽为 `index.(mjs|ts)` / `-probe\.(mjs|ts)$`；造红方式 = 临时放一个 `probes/<域>/<fixture>/index.ts`（旧判据命中 0 仍绿，新判据红），删除后复绿。
-3. **CI 顺序修正而非把守卫改成 fail-closed**：`packages/company-pack/lib` 缺失时若直接判红，会破坏文档化的 fresh-clone 最小路径（只需 vendor install 即可跑 `pnpm verify`）。改为 CI 在构建之后跑 `pnpm verify`——守卫在 CI 上真执行，本地冷树仍按「无产物不判」的既有语义。**不做 fail-closed**，因为那会把「还没构建」误判成「导出契约坏了」。
+3. **CI 顺序修正而非把守卫改成 fail-closed**：`packages/company-pack` 构建输出目录（`lib/types`）缺失时若直接判红，会破坏文档化的 fresh-clone 最小路径（只需 vendor install 即可跑 `pnpm verify`）。改为 CI 在构建之后跑 `pnpm verify`——守卫在 CI 上真执行，本地冷树仍按「无产物不判」的既有语义。**不做 fail-closed**，因为那会把「还没构建」误判成「导出契约坏了」。
 4. **清扫旧跑器与旧文件名的活指针**：`node:test` 文案（`tests/AGENTS.md`、`asset-lanes.ts` 的 pre-push `why`）、`checks/lib/ci-security-gates/README.md` 的 4 处 `.mjs` 运行面指针（同 diff 抬 MANIFEST blob 指纹）、`prepack-check.mjs` 注释提示、`.gitignore`、`RoleBadge.module.css` 注释、8 个以已删 `styles.ts` 作主语的 `it()` 标题、`tests/README.md` 域枚举八组→九组、`docs/testing.md` 的 mock 白名单现况、hero Note 的样式指针；以及活跃 `notes/implemented/**` 中 158 处「标签写 `.mjs`、目标已 `.ts`」的链接标签（按 `notes/AGENTS.md`「路径随改动就地改新」）。
 5. **明确不做**（记在这里防重复提议）：① 死码删除（`probes/lib/probe-window.ts` 与钉在其内容上的 BUG-287 守卫、无生产 importer 的 `CultivationView.tsx`、`contract/tab-icons.tsx` 的 33 个零引用别名）——需要「删/接线」判断，且会改 `coverage-baseline` 键集，另立减法卡；② 把 `R6b:export-jsdoc` 扩到脚本面（611 个导出函数 114 个无 JSDoc，成本高收益低）——改为在校准段如实声明「R6b 只管 `src`」；③ 把 `guard-red-record` 扩到 `tests/checks/*.test.ts`（门禁语义变更，须单独造红与迁移存量红证）；④ `pack-shape` 本地 fail-closed（见决定 3）；⑤ probe fixture 面非空断言——该面设计上允许 0 个 fixture（当前确实 0），断言非空只会造假红；⑥ CI 验证顺序的机械护栏——`policy §P2` 准入要求「具体错误复发过」，本次是一次性审计发现，把两行挪回去不会红，风险登记于此。
 

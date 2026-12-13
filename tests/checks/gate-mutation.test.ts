@@ -13,6 +13,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
 import { test } from 'vitest'
 import * as naming from '../../checks/gates/naming-contract.ts'
+import * as barePath from '../../checks/gates/bare-path.ts'
 import * as carrier from '../../checks/gates/company-root-carriers.ts'
 import * as fixEvidence from '../../checks/gates/fix-evidence.ts'
 import * as notesTree from '../../checks/gates/notes-tree.ts'
@@ -807,6 +808,88 @@ test('layout-block：把「根部未登记目录」准入阉成恒真 → 飘出
     assert.deepEqual(invoke(mutated.mod, root).problems, [])
   } finally {
     mutated.cleanup()
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+// ── 12. bare-path & retired-path（repo-closed 等价分支，2026-12-13）──────────────────
+
+test('bare-path：删裸构建产物前缀匹配或 vendorTrackedPaths → 残留欺骗漏过', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'gate-mutation-'))
+  const upstream = mkdtempSync(join(tmpdir(), 'gate-mutation-vendor-'))
+  try {
+    const { runGit } = initGitRepo(upstream, { 'README.md': '# vendor\n' })
+    assert.ok(runGit(['rev-parse', 'HEAD']).length > 0)
+
+    const parent = initGitRepo(root, {
+      'docs/a.md': '# a\n\n`packages/company-pack/lib`\n\n`packages/experimental/agent-team`\n',
+    })
+    parent.runGit(['-c', 'protocol.file.allow=always', 'submodule', 'add', '-q', upstream, 'vendor/dsh'])
+    parent.runGit(['commit', '-q', '-m', 'add vendor'])
+    mkdirSync(join(root, 'packages/company-pack/lib'), { recursive: true })
+    mkdirSync(join(root, 'vendor/dsh/packages/experimental/agent-team/lib'), { recursive: true })
+
+    const mutBuild = await mutant(
+      'bare-path',
+      'if (BUILD_OUTPUT_PREFIXES.some(p => matchesPathPrefix(raw, p))) {',
+      'if (false) {',
+    )
+    const mutVendor = await mutant(
+      'bare-path',
+      'const vendorTracked = vendorTrackedPaths(root)',
+      'const vendorTracked = null',
+    )
+    try {
+      const orig = invoke(barePath, root).problems.join('\n')
+      assert.match(orig, /packages\/company-pack\/lib.*构建产物/)
+      assert.match(orig, /packages\/experimental\/agent-team.*钉住 commit 中不存在/)
+      assert.ok(!invoke(mutBuild.mod, root).problems.some(p => p.includes('packages/company-pack/lib')))
+      assert.ok(!invoke(mutVendor.mod, root).problems.some(p => p.includes('packages/experimental/agent-team')))
+    } finally {
+      mutBuild.cleanup()
+      mutVendor.cleanup()
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+    rmSync(upstream, { recursive: true, force: true })
+  }
+})
+
+test('retired-path：删活跃槽位豁免或配置面 gitignored 判据 → 假红或漏过', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'gate-mutation-'))
+  try {
+    const { runGit } = initGitRepo(root, {
+      '.gitignore': 'tools/local-ignored.json\n',
+      'runtime/harness-home/README.md': '# old\n',
+      'tools/live.ts': '// runtime/harness-home/diagnosis/\nexport const ok = 1\n',
+      '.github/workflows/ci.yml': 'jobs:\n  t:\n    steps:\n      - run: cat tools/local-ignored.json\n',
+    })
+    runGit(['rm', '-f', 'runtime/harness-home/README.md'])
+    runGit(['commit', '-q', '-m', 'retire runtime readme'])
+    rmSync(join(root, 'runtime'), { recursive: true, force: true })
+    writeFileSync(join(root, 'tools/local-ignored.json'), '{}')
+
+    const mutRuntime = await mutant(
+      'retired-path',
+      'isActiveRuntimePath(dir) ||',
+      'false ||',
+    )
+    const mutCfgIgnore = await mutant(
+      'retired-path',
+      'if (ignoredConfigTokens.has(normalizeRelPath(token))) {',
+      'if (false) {',
+    )
+    try {
+      const orig = invoke(retiredPath, root).problems.join('\n')
+      assert.ok(!orig.includes('近期已退役目录 `runtime/harness-home/`'), '活跃槽位不应被误报成退役目录')
+      assert.match(orig, /配置\/入口面引用 gitignored 路径 `tools\/local-ignored\.json`/)
+      assert.match(invoke(mutRuntime.mod, root).problems.join('\n'), /近期已退役目录 `runtime\/harness-home\/`/)
+      assert.ok(!invoke(mutCfgIgnore.mod, root).problems.some(p => p.includes('tools/local-ignored.json')))
+    } finally {
+      mutRuntime.cleanup()
+      mutCfgIgnore.cleanup()
+    }
+  } finally {
     rmSync(root, { recursive: true, force: true })
   }
 })

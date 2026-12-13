@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { headingSections, splitGfmTableCells } from '../../tools/lib/core/repo-markdown.ts'
 import { errorMessage } from '../../tools/lib/core/window-contract.ts'
 import { FIXTURE_PATH, RETIRED_PATHS, RUNTIME_PREFIXES } from './bare-path.ts'
+import { gitIgnoredRelPaths, matchesPathPrefix, normalizeRelPath } from './lib/repo-closed.ts'
 import { indexGitlinks, worktreeFiles, type GateContext } from './lib/worktree-files.ts'
 
 // ── 2d-quater. 入口布局块门禁（layout-block，2026-10-10 立；2026-11-29 退役 CLAUDE 软链要求；
@@ -25,6 +26,7 @@ import { indexGitlinks, worktreeFiles, type GateContext } from './lib/worktree-f
 //   工作树枚举走 `worktreeFiles`（tracked + untracked 非 ignored），因此「先 verify 再 git add」也能提前红。
 // 负例留证 2026-10-10：布局块临时插 `vendor/README.md` 行 → `FAIL layout-block: AGENTS.md:N → \`vendor/README.md\` 不存在`；还原即绿。
 // 负例留证 2026-11-29：`tests/checks/gates-negative.test.ts` 写入死路径布局表与无 `## 布局` 节（×0 防空转）→ 红；合法布局表 → 绿。
+// 负例留证 2026-12-13（repo-closed 升级）：布局表登记非 runtime 的 gitignored 目录（即使盘上存在）→ `被 git 忽略` 红；`runtime` 裸词豁免双态一致。
 // 负例留证 2026-12-09：临时工作树建 `weird/` + 文件 → 红并点名 `weird/（1 项，例 weird/a.md）`；
 //   把 `weird/` 写进布局表 → 绿；根级 gitlink（子模块）未登记 → 同样红、登记 → 绿（gates-negative）；
 //   `tests/checks/gate-mutation.test.ts` 把准入过滤阉成恒真 → 坏夹具整套漏过。
@@ -43,6 +45,7 @@ export function run({ root, ok, fail }: GateContext): void {
   const problems: string[] = []
   /** 布局面登记的顶层目录（反向准入的唯一判据；解析到即登记，与存在性豁免分开）。 */
   const declaredTop = new Set<string>()
+  const forwardTargets: Array<{ readonly lineNo: number; readonly raw: string }> = []
   let layoutChecked = 0
   if (layoutSec !== undefined) {
     // 同时支持「## 布局」内的 fenced 目录树与 Markdown 表格，避免被其他节（如命令表）的围栏误截断。
@@ -66,12 +69,18 @@ export function run({ root, ok, fail }: GateContext): void {
       if (!raw || FIXTURE_PATH.test(raw)) continue
       const slash = raw.indexOf('/')
       if (slash > 0) declaredTop.add(raw.slice(0, slash))
-      if (RUNTIME_PREFIXES.some(p => raw.startsWith(p))) continue
+      if (RUNTIME_PREFIXES.some(p => matchesPathPrefix(raw, p))) continue
       if (RETIRED_PATHS.has(raw)) continue
       layoutChecked++
-      if (!existsSync(join(root, raw))) {
-        problems.push(`${layoutRel}:${String(lineNo)} → \`${raw}\` 不存在（布局面指了盘上没有的路径）`)
-      }
+      forwardTargets.push({ lineNo, raw })
+    }
+  }
+  const ignoredLayout = gitIgnoredRelPaths(root, forwardTargets.map(target => target.raw))
+  for (const { lineNo, raw } of forwardTargets) {
+    if (ignoredLayout.has(normalizeRelPath(raw))) {
+      problems.push(`${layoutRel}:${String(lineNo)} → \`${raw}\` 被 git 忽略（本机有、干净 clone 无——不应进 tracked 布局表）`)
+    } else if (!existsSync(join(root, raw))) {
+      problems.push(`${layoutRel}:${String(lineNo)} → \`${raw}\` 不存在（布局面指了盘上没有的路径）`)
     }
   }
   if (layoutChecked === 0) {

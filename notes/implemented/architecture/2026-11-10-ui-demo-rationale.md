@@ -31,7 +31,7 @@ Status: implemented
 ## 证据 / 历史
 
 - 完整原稿：`git show ab0fd622^:docs/design/ui-demo.md`。
-- 官方范本逐行读过：`packages/experimental/client-ui-agent-team/`、`packages/client/ui-deliverables/`；呈现验证 = `cdp-probe` / `client-load-smoke`。
+- 官方范本逐行读过：`packages/client/ui-agent-team/`、`packages/client/ui-deliverables/`；呈现验证 = `cdp-probe` / `client-load-smoke`。
 - 现行合同：[client-ui.md](../../../docs/contracts/client-ui.md) · [data-model.md](../../../docs/contracts/data-model.md)。
 
 ## 现行语义（canonical）
