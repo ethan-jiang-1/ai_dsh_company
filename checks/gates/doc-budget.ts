@@ -12,7 +12,7 @@ import type { GateContext } from './lib/worktree-files.ts'
 //      （`docs/` 适用，`docs/reference/` 豁免）与 >20% 反向棘轮（防上限长期悬空）；
 //   ② `AGENTS.md` 与 `docs/**/*.md` 非代码块、非 GFM 表格的正文行不得超过 350 字符（按语义拆段/列表）；
 //   ③ `.agents/skills/*/SKILL.md` 单篇开发 skill 字节上限 ≤ `SKILL_BYTE_CAP`（8192B），防流程 skill 膨胀稀释上下文；
-//   ④ `_backlog/issues/README.md` 与 `_backlog/bugs/README.md` 活跃队列索引只上不设下限（≤ `ACTIVE_INDEX_BYTE_CAP` = 16384B），
+//   ④ `_backlog/{issues,bugs,research}/README.md` 活跃三池索引只上不设下限（≤ `ACTIVE_INDEX_BYTE_CAP` = 16384B），
 //      免于空活跃队列触 `SLACK_FLOOR`，同时防止历史归档流水重新堆积回活跃区。
 // ⚠ 注释里不复述当前字节数——实测值由每次跑出的 PASS 行给出。
 // 负例留证 2026-11-27（实地造红→还原→绿）：
@@ -33,6 +33,7 @@ export const ACTIVE_INDEX_BYTE_CAP = 16384
 export const ACTIVE_INDEX_FILES: readonly string[] = [
   '_backlog/issues/README.md',
   '_backlog/bugs/README.md',
+  '_backlog/research/README.md',
 ]
 
 export const DOC_BYTE_BUDGETS: ReadonlyArray<readonly [string, number]> = [

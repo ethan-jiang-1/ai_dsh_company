@@ -24,7 +24,7 @@
 2. **单一写者与读写分离**：`ledger.json` 与 `escape-stats.json`（Schema 均由 [`../../tools/lib/repo/backlog-ledger.ts`](../../tools/lib/repo/backlog-ledger.ts) 唯一封闭定义）严禁手改或手删已入账卡；唯一合法变更入口是 `pnpm backlog:gc -- --apply`。热路径门禁仅读 `ledger.json`，审计路径独占读取 `escape-stats.json`。
 3. **L0 / L1 互斥非重**：已记录在 `ledger.json` 某 epoch 的 BUG 编号、settled issue stem 或 research slug，不得同时滞留在对应归档热池磁盘上；`escape-stats.json` 累计已修卡数与 `ledger.json` 已剪枝已修数须严格守恒。
 4. **`Next BUG ID` 单调水位**：[`../bugs/README.md`](../bugs/README.md) 维护的下一个缺陷号必须严格大于 `max(盘上最大 BUG 号, ledger.watermark.maxPrunedBugId)`，严禁回退或复用已剪枝旧号。
-5. **活跃区边界与 Pin 解耦**：[`../issues/README.md`](../issues/README.md) 与 [`../bugs/README.md`](../bugs/README.md) 受 `doc-budget` 活跃索引上限（≤16KB，不设下限）约束，不再堆积历史流水；活跃 `notes/implemented/` 与 `notes/rejected/` 禁止直连可剪枝单卡或研究目录（`notes-format` 强制，改写逻辑 ID + `pnpm backlog:history` 回溯）。
+5. **活跃区边界与 Pin 解耦**：[`../issues/README.md`](../issues/README.md)、[`../bugs/README.md`](../bugs/README.md) 与 [`../research/README.md`](../research/README.md) 受 `doc-budget` 活跃索引上限（≤16KB，不设下限）约束，不再堆积历史流水；活跃 `notes/implemented/` 与 `notes/rejected/` 禁止直连可剪枝单卡或研究目录（`notes-format` 强制，改写逻辑 ID + `pnpm backlog:history` 回溯）。
 6. **研究题跨池断链边界**：`research/<slug>/README.md` 历史题名页可能引用已被剪枝的 `fixed_bugs/` / `settled_issues/` 卡片——只有当目标路径可通过 `ledger.json` 证明已合法入账时，索引守卫才予放行；6 个子池根 `README.md` 与总枢 `README.md` 仍要求所有相对链接 100% 盘上可达。
 
 ## 三、标准操作命令

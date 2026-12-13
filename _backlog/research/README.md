@@ -62,76 +62,7 @@ opened: YYYY-MM-DD
 |---|---|---|---|
 | [remote-agent-file-collaboration](remote-agent-file-collaboration/README.md) | 调研中 | 2026-12-13 | 远端多运行空间下 DSH 多智能体文件协作的并发写冲突：原生能力边界、历史裁决复核、路线比较与分阶段上线路径 |
 
-（2026-12-11 dev-experimental-isolation-borrowing 随其唯一消费者卡结项整目录迁入[研究归档](../_archive/research/README.md)；结论已落地为 S1 实例账本启动签名、S2 实验包四口动态守卫与 S3 文档对齐，去向 = [隔离加固 Note](../../notes/implemented/process/2026-12-11-dev-experimental-isolation-hardening.md)。）
-
-（2026-12-09 cultivation-clarity-for-chairman 随其落地卡结项整目录迁入[研究归档](../_archive/research/README.md)；结论已成培养区座位机制与事故现场入口的现行面，去向 = [培养下钻专页与事故现场入口 Note](../../notes/implemented/feature/2026-12-09-cultivation-drilldown-and-scene-bubble.md)。）
-
-（2026-12-09 quality-gate-decay-and-bypass-economics 随其唯一消费者卡结项，整目录迁入[研究归档](../_archive/research/README.md)；结论已成为债务天花板 spec、`gate-wiring` 留证与守卫反查的现行机械面。）
-
-（2026-12-08 typescript-alignment-with-vendor-dsh 随 `[3/3 · Phase 3]` 维护脚本全迁 TS 卡结项整目录迁入[研究归档](../_archive/research/README.md)；三张产出卡 `ts-align-01/02/03` 均已结，结论已成现行工程纪律。）
-
-（2026-12-07 dsh-022-testing-harvest-round2 随 DSH 0.2.2 二轮测试、探针、诊断与防逃逸底座深化卡结项整目录迁入[研究归档](../_archive/research/README.md)。）
-
-（2026-12-07 dsh-022-testing-and-observability-harvest 随 DSH 0.2.2 原生测试与观测能力借鉴落地卡结项整目录迁入[研究归档](../_archive/research/README.md)。）
-
-（2026-12-06 dsh-0-2-2-upgrade-assessment 随 DSH 0.2.2 迁移 Slice 1–4 全部四张执行卡结项整目录迁入[研究归档](../_archive/research/README.md)。）
-
-（2026-12-06 chairman-native-company-ux 随 V6.5 Slice 1–4 全部四张执行卡结项整目录迁入[研究归档](../_archive/research/README.md)。）
-
-（2026-12-06 preset-surface-and-visibility 随精选公司角色选择器问题卡结项整目录迁入[研究归档](../_archive/research/README.md)。）
-
-（2026-12-05 ui-ux-change-regression-prevention 随 UI/UX 变更防回归四层体系落地及独立盲审收口迁入[研究归档](../_archive/research/README.md)。）
-
-（2026-12-05 post-ux-bug-leakage-anatomy 随防线重构 Wave 1–3 全部三张问题卡结项整目录迁入[研究归档](../_archive/research/README.md)。）
-
-（2026-12-04 adr-lineage-and-disclosure 随 ADR 脉络与 DSH 原生 SSOT 卡结项整目录迁入[研究归档](../_archive/research/README.md)。）
-
-（2026-12-04 session-shape-ux 随管理者友好对话体验与 DSH 原生减重卡结项整目录迁入[研究归档](../_archive/research/README.md)。）
-
-（2026-12-01 notes-governance 随五张治理卡结项整目录迁入[研究归档](../_archive/research/README.md)；结论已成为 notes/ 三边机制、issue→note 边界与提示词面契约的现行规则。）
-
-（2026-11-29 agent-eval-and-harness-evolution 随 Eval Wave 4 末张问题卡结项整目录迁入[研究归档](../_archive/research/README.md)。）
-
-（2026-11-28 flagship-ux-prototype 随原型差距收口精修卡结项迁入[研究归档](../_archive/research/README.md)。）
-
-（2026-11-28 ux-ui-rethink 随旗舰 UX/UI 重塑与 DSH 标杆示范卡结项迁入[研究归档](../_archive/research/README.md)。）
-
-（2026-11-26 dsh-native-ux-feasibility 随 UX/UI 升级卡结项迁入[研究归档](../_archive/research/README.md)。）
-
-（2026-11-25 bug-prevention-and-discovery 随首卡与二期卡结项迁入[研究归档](../_archive/research/README.md)。）
-
-（2026-11-20 quality-prevention 与 maintenance-surface-taxonomy 随末张活卡/请求收口迁入[研究归档](../_archive/research/README.md)。）
-
-（2026-11-20 source-prevention-design随状态读取卡实施收口迁入[研究归档](../_archive/research/source-prevention-design/README.md)。）
-
-
-（2026-11-15 tests-src-correspondence 随 tests-tree-axis 卡落地迁入[研究归档](../_archive/research/README.md)。）
-
-（2026-11-14 dsh-notes-flow-borrow 与 test-asset-spiral 随其卡结项迁入[研究归档](../_archive/research/README.md)。）
-
-（2026-11-13 五题全部定性且产出卡已结，随末张活卡迁入[研究归档](../_archive/research/README.md)。）
-
-（2026-11-13 wiki-knowledge-map / adversarial-shape-matrix / workflow-entry-and-fact-checkpoint / test-asset-fence / dsh-test-strategy 五题产出卡均 `已结`，迁入[研究归档](../_archive/research/README.md)。）
-
-（2026-11-12 bilingual-company 随 UI 落地卡归档，迁入[研究归档](../_archive/research/README.md)。）
-
-（2026-11-12 startup-settings 随其落地卡归档，迁入[研究归档](../_archive/research/README.md)。）
-
-（2026-11-11 dsh-native-orchestration-fit 随两张 issue 卡归档，迁入[研究归档](../_archive/research/README.md)。）
-
-
-（2026-11-11 两产品结构审计题随其末张活卡归档，迁入[研究归档](../_archive/research/README.md)；同批 workflow + subagent 探索题也已归档。）
-（2026-11-10 preset 委派架构 / SA-SQA 产物评审 / 组织协同拓扑三题随各自末张活卡归档，迁入[研究归档](../_archive/research/README.md)。）
-（2026-11-08 VP-Eng 委派拓扑题随 workflow 通道卡归档，迁入[研究归档](../_archive/research/README.md)。）
-（2026-11-07 需求识别/编号题与 VP-Eng 组队题随程序伞卡归档，迁入[研究归档](../_archive/research/README.md)。）
-
-（2026-11-06 的角色新增面题随 SA/SQA 卡迁入[研究归档](../_archive/research/README.md)。）
-
-（此前：2026-11-03 第五/第六轮打扫题随各自消费者卡迁入[研究归档](../_archive/research/README.md)。）
-
-2026-11-01/02 的产品化与生命周期研究题已随各自消费者卡迁入[研究归档](../_archive/research/README.md)。
-
-归档题名见[研究归档](../_archive/research/README.md)；本页只列活跃题名，不重复逐文件清单。
+> 本页仅登记活跃研究题名与写作规范（受 `doc-budget` 活跃索引上限约束，不再堆叠历史归档迁移流水）。已归档研究题与 L1 冷账索引见 [研究归档](../_archive/research/README.md)，已剪枝 L2 原文按需运行 `pnpm backlog:history -- <slug>`；逐文件清单不在索引里重复。
 
 ## 证据纪律
 
