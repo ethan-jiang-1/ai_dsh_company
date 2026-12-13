@@ -21,7 +21,7 @@ Status: implemented
 
 **同 key 遮蔽 + 条目内并存**，不改 `vendor/dsh/`、不关官方插件：
 
-1. 本包在 `conversation.chat.text-interaction` 上以 **`key: 'quote'`、`priority: -1`** 注册 `CompanyQuoteSelectionAction`。槽位规则是 priority 最低者渲染，因此官方条目被遮蔽，而派发仍由官方 `quote` 交互完成（胜出 `entryKey` 正好是 `quote`）——**两套机制天然对齐，无需争抢派发顺序**。
+1. 本包在 `conversation.chat.text-interaction` 上以 **`key: 'quote'`、`priority: -1`** 注册 `CompanyQuoteSelectionAction`。槽位规则是 priority 最低者渲染，因此官方条目被遮蔽，而派发仍由官方 `quote` 交互完成（胜出 `entryKey` 正好是 `quote`）。注意这是**单向依赖**：渲染影子与派发顺序无关，但影子能否出现取决于官方 `quote` 先 `open()` 胜出（当前组合顺序保证；`company-client-composition.spec.ts` 用真 roster + 真 `dispatch()` 钉住这条前提）。
 2. 被遮蔽后引用能力由本组件自己保住：复用 `inputActions.insertQuote(text)`，只有插入成功才 `clearSelection()` + `dismiss()`；会话不可写（`removed` / 非 `continuable` 子代理）时与官方同样收起气泡。
 3. 「培养 <角色>」只在**公司角色会话**、非内嵌培养工坊帧、且浮层仓已接时出现；`standard` 会话只渲染引用按钮，绝不劫持官方选区 UI。
 4. 保留 `CULTIVATION_SELECTION_ID` 的交互与槽条目作**兜底**：组合里没有 `message-quotes` 时由它打开选区气泡。其 `onInteraction` 补齐前置判断（`selection` 手势、非空选区、非内嵌工坊帧、会话解析得出公司角色），否则会在无 `quote` 的组合下抢走 `standard` 的选区。
@@ -35,10 +35,11 @@ Status: implemented
 
 ## 后果
 
-- **买到**：真实组合下「引用」与「培养 <角色>」并列可达；`standard` 会话行为不变；不需要在组合层做任何裁剪。
-- **付出**：引用按钮的渲染由本包承担（样式复刻官方选区气泡的 token），官方 `QuoteSelectionAction` 在本 profile 不再渲染；`message-quotes` 若未来改 key 或 priority，本包需同步（由本 Note 的 Pin 与 `docs/contracts/client-ui.md` 的指针兜住）。
+- **买到**：真实组合下「引用文本」与「培养 <角色>」并列可达；`standard` 会话仍只有引用（文案同官方 `引用文本/Quote text`，气泡 token 与官方一致：`corner-shape: round` + `--dsw-elevation-stroke-color`），不需要在组合层做任何裁剪。
+- **付出**：引用按钮的渲染由本包承担（逐条复刻官方选区气泡的文案与 token），官方 `QuoteSelectionAction` 在本 profile 不再渲染；`message-quotes` 若未来改 key 或 priority，本包需同步（由本 Note 的 Pin、组合测试与 `docs/contracts/client-ui.md` 的指针兜住）。
 
 ## 验证
 
 - `tests/client/ux/cultivation-selection-action.spec.ts`：同 key 两条目并存、`priority: -1` 遮蔽官方条目、公司会话并列两按钮且引用/培养各自生效、`standard` 会话只剩引用、兜底交互不劫持非公司会话与空选区。
+- `tests/client/company-client-composition.spec.ts`：真 `WEB_PROFILE_BUNDLES` + 官方 `message-quotes` + 真 `uiConversation.interactions.dispatch()` 返回 `quote`，同一 key 上本包影子条目并列渲染两个按钮。
 - 真浏览器组合面：`checks/lanes/client-load.entry.ts`（客户端装配零异常）与 `checks/lanes/ui-scene.entry.ts --isolated --audit-layout --slash-check` / `--isolated --lang en`。

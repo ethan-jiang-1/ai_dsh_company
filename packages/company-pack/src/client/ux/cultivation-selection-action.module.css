@@ -11,7 +11,9 @@
   padding: 5px 10px;
   border: none;
   border-radius: 999px;
+  corner-shape: round;
   background: var(--dsw-alias-button-floating-fill);
+  --dsw-elevation-stroke-color: var(--dsw-alias-border-l3);
   box-shadow: var(--dsw-elevation-panel);
   color: var(--dsw-alias-label-primary);
   font: var(--dsw-font-xs-13);

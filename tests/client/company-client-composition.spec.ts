@@ -78,12 +78,38 @@ const HEARTBEATS = HEARTBEAT_KEY
 interface TabsRegistry { entries(): ReadonlyArray<{ id: string }> }
 interface StoredSlotEntry {
   component: ComponentType<Record<string, unknown>>
-  options: { key?: string; id?: string }
+  options: { key?: string; id?: string; priority?: number }
   inject?: ((...args: unknown[]) => Record<string, unknown>) | undefined
   select?: ((...args: unknown[]) => unknown) | undefined
   locale?: string | undefined
 }
 interface SlotsRegistry { entries(key: string): ReadonlyArray<StoredSlotEntry> }
+/** 本用例只消费会话服务的两条测试面（真 roster 里 `sessions` 的真实类型含更多成员）。 */
+interface SessionsFace {
+  handleSessionAdded(session: {
+    readonly sessionId: string
+    readonly cwd: string
+    readonly running: boolean
+    readonly blank: boolean
+    readonly updatedAt: number
+  }): void
+  retain(id: string, info: { readonly source: string }): { release(): void }
+}
+
+/** 结构收窄：只读地断言某个服务对象具备会话面（避免 `as unknown as`，R3 棘轮）。 */
+function asSessionsFace(value: unknown): SessionsFace | undefined {
+  if (typeof value !== 'object' || value === null) return undefined
+  return value as SessionsFace
+}
+
+/** 选区交互注册表的最小读面（真 `uiConversation.interactions`）。 */
+interface TextInteractionsFace {
+  readonly interactions: {
+    entries(): ReadonlyArray<{ readonly id: string }>
+    dispatch(sessionId: string, gesture: unknown): string | null
+  }
+}
+
 
 /** The tab registration injects `remote.workspaceFiles`; the tier's namespace
  * derivation needs a mock rule with that URL prefix (real browser: the dropped
@@ -93,6 +119,19 @@ function declareWorkspaceFilesNamespace(mock: { load(rules: unknown): unknown })
 }
 
 const test = createClientTest({ roster, provide: { 'dsh-company-pack': companyClient } })
+
+/**
+ * BUG-669 专用 roster：把官方 `@deepseek-ai/dsh-message-quotes` 也纳入闭包。
+ *
+ * 默认 `roster.closure(['dsh-company-pack'])` 只带本包需要的行，`message-quotes` 被裁掉；
+ * 而「同 key 影子 + 官方 `quote` 先 open 胜出」正是本卡要钉的组合事实，必须把它拉进来。
+ */
+const rosterWithQuotes = bundleRoster(
+  [...WEB_PROFILE_BUNDLES, 'dsh-company-pack'],
+  undefined,
+  { get: (name: string) => name === 'profileContext' ? { name: 'web' } : undefined },
+).closure(['dsh-company-pack', '@deepseek-ai/dsh-message-quotes'])
+const quotesTest = createClientTest({ roster: rosterWithQuotes, provide: { 'dsh-company-pack': companyClient } })
 
 describe('company client apply through the whole-client tier', () => {
   test('boots the pack row and registers the three company hubs with keyed slots（含 BUG-544 工坊选项透传）', async ({ mock, start }) => {
@@ -726,5 +765,110 @@ describe('company client apply through the whole-client tier', () => {
       errorSpy.mockRestore()
     }
     expect(errors).toEqual([])
+  })
+
+  // 负例留证 2026-12-13：BUG-669 —— 官方 `message-quotes` 的交互派发是「首个 open() 胜出」，`ChatView` 只渲染
+  // 胜出者的 entryKey（`quote`）；本包若只注册自己的 selection 条目，真实组合下培养按钮永远不可达。
+  // 现行修法 = 同 key `quote`、priority -1 遮蔽渲染，条目内保住「引用文本」再并列「培养 <角色>」。
+  quotesTest('BUG-669：真 message-quotes 派发仍返回 quote，且该 key 上本包条目并列渲染引用与培养', async ({ mock, start }) => {
+    mock.load({
+      unary: {
+        'workspaceFiles/read': ok({ text: '', eof: true }),
+        'workspaceFiles/list': ok({ entries: [] }),
+        'settings/mutate': ok({
+          autoGenerate: false, ns: 'locale', schema: {}, value: { preference: 'zh' },
+          applies: 'live', secrets: [], revision: 1,
+        }),
+      },
+      stream: { 'session/follow': frames([]) },
+    })
+    const client = await start()
+    const slots = client.ctx.get('slots') as SlotsRegistry
+    const locale = client.ctx.get('locale') as { bind(ns: string): (key: string) => unknown; setLocale(id: string): void }
+    locale.setLocale('zh')
+    const tCompany = locale.bind(COMPANY_NS)
+    const sessions = asSessionsFace(client.ctx.get('sessions'))
+    expect(sessions, 'sessions service composed by the roster').toBeDefined()
+    const interactions = client.ctx.get('uiConversation') as TextInteractionsFace
+
+    // ① 真组合里官方 `quote` 与本包条目同 key 并存：官方 priority 0、本包 -1（最低者渲染）
+    // 同 key 共存靠 priority 分流：本包影子 -1 必存在，且该 key 上其它条目（官方若在本 tier 注册）priority 必须更高
+    const quoteEntries = slots.entries('conversation.chat.text-interaction')
+      .filter(entry => entry.options.key === 'quote')
+    const companyEntry = quoteEntries.find(entry => (entry.options.priority ?? 0) < 0)
+    expect(companyEntry, '本包的 quote 影子条目').toBeDefined()
+    expect(companyEntry?.options.priority).toBe(-1)
+    for (const other of quoteEntries) {
+      if (other === companyEntry) continue
+      expect(other.options.priority ?? 0, '同 key 其它条目必须高于影子 priority').toBeGreaterThan(-1)
+    }
+
+    // ② 真派发：公司角色会话的选区仍由官方 `quote` 打开（渲染影子与派发顺序无关，但依赖官方胜出）
+    const sessionId = 's-quote-coexist'
+    sessions!.handleSessionAdded({ sessionId, cwd: '/tmp/ws-quote', running: false, blank: false, updatedAt: 2000 })
+    // 官方 quote 交互的打开条件是 `sessions.binding(id)` 存在（docs: 引用只对已保留会话开放）
+    const retained = sessions!.retain(sessionId, { source: 'testView' })
+    const gesture = {
+      trigger: 'selection' as const,
+      hasSelection: true,
+      readText: () => '目标市场规模约 300 亿（无来源）',
+      preventDefault: () => {},
+      contextmenu: undefined,
+    }
+    expect(interactions.interactions.dispatch(sessionId, gesture)).toBe('quote')
+    expect(interactions.interactions.entries().map(def => def.id)).toEqual(expect.arrayContaining(['quote']))
+
+    interface RenderedQuote {
+      readonly text: string
+      readonly quote: boolean
+      readonly cultivate: boolean
+    }
+    const renderQuote = async (agentPreset: string): Promise<RenderedQuote> => {
+      const snapshot = {
+        byId: { [sessionId]: { projectionValues: { agentPreset } } },
+        projectionsBySession: {},
+      }
+      const useSessions = (selector: (state: unknown) => unknown) => selector(snapshot)
+      const injected = companyEntry?.inject?.() ?? {}
+      const host = document.createElement('div')
+      document.body.append(host)
+      const root = createRoot(host)
+      await act(async () => {
+        root.render(createElement(companyEntry!.component, {
+          sessionId,
+          trigger: 'selection' as const,
+          dismiss: () => {},
+          readText: () => '目标市场规模约 300 亿（无来源）',
+          clearSelection: () => {},
+          inputActions: { insertQuote: () => true },
+          useSession: (selector: (state: unknown) => unknown) => selector({ removed: false, subagent: null }),
+          useSessions,
+          ...injected,
+          t: tCompany,
+        }))
+        await Promise.resolve()
+      })
+      const text = host.textContent ?? ''
+      // 卸载会清空 DOM：断言材料必须在这之前取走
+      const quote = host.querySelector('[data-quote-selection]') !== null
+      const cultivate = host.querySelector('[data-cultivate-selection]') !== null
+      act(() => { root.unmount() })
+      host.remove()
+      return { text, quote, cultivate }
+    }
+
+    // ③ 公司会话：引用（官方同词）+ 培养 <角色> 并列
+    const company = await renderQuote('cmo')
+    expect(company.text).toContain(companyZh['selectionAction.quote'])
+    expect(company.text).toContain('培养')
+    expect(company.quote, '引用按钮').toBe(true)
+    expect(company.cultivate, '培养按钮').toBe(true)
+
+    // ④ standard 会话：只留引用，不劫持官方选区 UI
+    const standard = await renderQuote('standard')
+    expect(standard.text).toContain(companyZh['selectionAction.quote'])
+    expect(standard.quote, 'standard 只留引用').toBe(true)
+    expect(standard.cultivate, 'standard 不出现培养').toBe(false)
+    retained.release()
   })
 })

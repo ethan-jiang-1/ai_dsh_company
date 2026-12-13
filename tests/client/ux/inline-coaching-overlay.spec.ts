@@ -347,7 +347,7 @@ describe('V6.5 Slice 4 · InlineCoachingOverlay (shell.overlay 一句话立规�
       await act(async () => { deferBtn3b.click(); await Promise.resolve(); await Promise.resolve() })
       expect(document.body.querySelector('[data-coaching-error]')?.textContent).toContain('storage unavailable')
 
-      // 运行期失败（correct 已过校验但 host 报错）→ 错误文本进浮层
+      // 运行期失败（suggest 已过草稿校验但 host 报错）→ 错误文本进浮层
       executed.length = 0
       Reflect.set(rt.remote, 'commands', { execute: vi.fn(async (_sid: SessionId, line: string) => {
         executed.push(line)

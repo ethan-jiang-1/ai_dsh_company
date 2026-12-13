@@ -51,7 +51,7 @@ export function registerWaveS4Ux(ctx: ClientContext, deps: WaveS4Deps): void {
       ): void => {
         coachingStore.open(req)
       }
-      ctx.inject(['uiConversation', 'slots', 'sessions'], (selScoped) => {
+      scoped.inject(['sessions'], (selScoped) => {
         // 兜底交互：组合里没有 `message-quotes` 时由本包打开选区气泡（有条目时官方先 `open()` 胜出）。
         selScoped.effect(
           () => selScoped.uiConversation.interactions.register({
