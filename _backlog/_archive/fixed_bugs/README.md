@@ -1,6 +1,6 @@
 # fixed_bugs/ · 已修复缺陷卡（L0 热池）
 
-从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 99 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
+从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 60 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
 
 ## L0 热池清单（按编号倒序）
 
@@ -66,46 +66,7 @@
 | [BUG-611](BUG-611-right-sidebar-tabbody-clips-dossier-role-and-guide-scroll.md) | 已修 | 2026-12-07 | BUG-611：DSH 0.2.2 右栏 `.tabBody { height: 100%; overflow: hidden }` 硬裁切并彻底锁死 `MotionDossierTab`、`RoleProfileTab` 与 `CompanyGuideHub` 滚动 |
 | [BUG-610](BUG-610-ui-brand-official-collision-and-pixel-whale-leak.md) | 已修 | 2026-12-07 | BUG-610：未禁用 DSH 0.2.2 `ui-brand-official`，正式发布态 `sidebar.brand.mark`/`name` 同优先级碰撞致侧栏崩溃且全环境泄漏 DeepSeek `PixelWhale` |
 | [BUG-609](BUG-609-light-theme-readable-text-and-dossier-preview-below-wcag-aa.md) | 已修 | 2026-12-07 | BUG-609：浅色主题下 `MotionDossierTab` 预览正文、`DeliverablesTab` 元信息、`DelegationCard` 状态与多处公司可读文本低于 WCAG AA 4.5:1 对比度 |
-| [BUG-575](BUG-575-pnpm-window-foreground-task-killed-on-agent-turn-or-restart.md) | 已修 | 2026-12-06 | BUG-575：pnpm window 前台常驻依赖 agent 后台任务保活，任务回收/服务重启后观察窗立即死亡 |
-| [BUG-430](BUG-430-session-search-always-times-out-on-real-homes.md) | 已修 | 2026-12-01 | BUG-430：`session_search` 在真实 home 上 100% 超时——每个角色被自己的史官能力拖住 |
-| [BUG-429](BUG-429-roles-read-outside-session-workspace.md) | 已修 | 2026-12-01 | BUG-429：角色的 `read`/`glob` 能读到会话工作区之外——一个公司会话读出了同机另一个公司盘的台账 |
-| [BUG-428](BUG-428-company-roles-mount-bash-approval-storm.md) | 已修 | 2026-12-01 | BUG-428：公司角色还挂着 `tool-bash`——「公司现在在忙什么」这种普通提问就会弹 danger-full-access 审批卡 |
-| [BUG-411](BUG-411-resource-tabs-draft-affordance-and-recent-motions-layout.md) | 已修 | 2026-11-28 | BUG-411：动议卷宗草稿按钮缺少可点视觉暗示，且高管档案「近期参与动议」三列硬挤截断 |
-| [BUG-410](BUG-410-hq-cold-start-history-session-shows-workspace-basename.md) | 已修 | 2026-11-28 | BUG-410：冷启动未打开的历史会话在 HQ 总览显示工作区目录名，与左侧栏「未命名」口径不一致 |
-| [BUG-409](BUG-409-hq-ledger-and-deliverables-missing-use-projection-pulse.md) | 已修 | 2026-11-28 | BUG-409：HQ「台账与成品」页漏传 `useProjection`，导致 Host `companySessionPulse` 实时失效刷新在总部失效 |
-| [BUG-408](BUG-408-hq-cultivation-readonly-false-count-dangling-pointer-and-pronoun-mismatch.md) | 已修 | 2026-11-28 | BUG-408：HQ 培养工坊跨角色只读巡检误报全工作区记录数、指向不存在的下方区块且第一人称错位 |
-| [BUG-407](BUG-407-prepush-serial-pipeline-duplicate-vitest-and-double-web-boot.md) | 已修 | 2026-11-27 | BUG-407：`pre-push` 多面提交仍耗时 3m21s：`vitest related` 与 `targeted` 双次冷启重复跑、`client-load`/`preset` 双次冷启 Web、11 步全串行 |
-| [BUG-406](BUG-406-regression-coverage-prepush-cpu-saturation-and-timeouts.md) | 已修 | 2026-11-27 | BUG-406：`pre-push` 无并发上限重跑全量 Vitest 覆盖率触发 CPU 过载，导致多项 1–5s 测试膨胀超时与本机卡顿 |
-| [BUG-292](BUG-292-cross-session-pending-approvals-not-aggregated.md) | 已修 | 2026-11-21 | BUG-292：待办只重建「本会话」的挂起项——别人会话里等着的审批，在自己的会话里看不到 |
-| [BUG-291](BUG-291-cultivation-records-unreadable-in-panel.md) | 已修 | 2026-11-21 | BUG-291：培养页显示「培养记录尚未读到」，但目录里有记录、直连 RPC 也读得到 |
-| [BUG-290](BUG-290-text-command-silent-no-op-without-session.md) | 已修 | 2026-11-20 | BUG-290：空白页里敲 `/req check …` 没有任何反馈——不报错、不建会话、不显示结果 |
-| [BUG-288](BUG-288-attention-panel-list-missing.md) | 已结 | 2026-11-20 | BUG-288：attention-e2e 过了语言关仍卡在「待办页签 → 待办事项列表」20s 超时 |
-| [BUG-150](BUG-150-company-root-safety-spec-wrong-api-root.md) | 已结 | 2026-11-13 | BUG-150：`company-root-safety.spec.ts` 把 `join(workspace,'.dsh-company')` 传给要求 workspace 的 catalog/presented API，2 条假红 |
-| [BUG-140](BUG-140-tasks-tab-still-empty-with-selected-team-task-session.md) | 已结 | 2026-11-13 | BUG-140：BUG-103 修复后，真页面选中含 `team/task` 的会话时任务板仍空（follow 流没把任务补进 TasksTab） |
-| [BUG-079](BUG-079-ceo-teammate-spawn-header-no-child-channel.md) | 已修 | 2026-11-11 | BUG-079：CEO teammate header 列 `spawn`，但它没有可用的 child 通道；`controlsChildren` 也与 vp-eng teammate 矛盾 |
-| [BUG-078](BUG-078-teammate-dead-subagent-control-tools.md) | 已修 | 2026-11-11 | BUG-078：teammate 继承 Lead 组合后仍装 `list_subagents`/`send_to_subagent`，但没有 child 可用 |
-| [BUG-077](BUG-077-teammate-header-omits-team-collaboration.md) | 已修 | 2026-11-11 | BUG-077：teammate header 只列 spawn，却说“未列=本座位不可用”；team_task_*/消息协作面实际在场 |
-| [BUG-076](BUG-076-support-root-still-has-team-tools-policy.md) | 已修 | 2026-11-11 | BUG-076：support root 不再有 team header，但仍拿到 vendor `team:policy` 与全套 team 工具；guard 只拦 `spawn_teammate` |
-| [BUG-075](BUG-075-eng-teaming-schema-rule-duplicated.md) | 已修 | 2026-11-11 | BUG-075：`eng-teaming` 一边说 schema 引擎事实住 workflow contract，一边又复述“分支不传 schema” |
-| [BUG-074](BUG-074-per-agent-inject-not-reinstalled-on-service-change.md) | 已修 | 2026-11-11 | BUG-074：per-agent 注入用 WeakSet 短路，service re-provide 后 policy/workflow_runs 可能不重装 |
-| [BUG-073](BUG-073-readme-one-shot-child-team-tools-stale.md) | 已修 | 2026-11-11 | BUG-073：company-pack README 仍写 one-shot child 可见 Team 工具，与 0.2.1 守卫相反 |
-| [BUG-072](BUG-072-support-root-can-spawn-team.md) | 已修 | 2026-11-11 | BUG-072：support preset 作为 root 仍能 spawn_teammate，“不组队”只是文案 |
-| [BUG-071](BUG-071-capability-header-not-installed-wording.md) | 已修 | 2026-11-11 | BUG-071：capability header 的“未列通道未安装”对 teammate 是假话 |
-| [BUG-066](BUG-066-coo-person-level-staffing-without-roster.md) | 已修 | 2026-11-11 | BUG-066：COO 要求“列到人”，但没有 seat 级名册；fresh 盘会误判“没人” |
-| [BUG-065](BUG-065-cfo-rate-card-missing.md) | 已修 | 2026-11-11 | BUG-065：CFO 的“费率基准”没有事实出处——org.md / CHARTER / policy-lines 都没有费率 |
-| [BUG-064](BUG-064-methods-not-product-type-aware.md) | 已修 | 2026-11-11 | BUG-064：business-software 成默认，CFO/COO/VP-Sales 方法仍是项目制 |
-| [BUG-063](BUG-063-bootstrap-process-docs-always-hardware.md) | 已修 | 2026-11-11 | BUG-063：fresh 盘恒播 hardware-software 编号合同，business-software 部署拿到五层硬软合同 |
-| [BUG-062](BUG-062-default-product-type-contradicts-business.md) | 已修 | 2026-11-11 | BUG-062：默认 `productType=hardware-software` 与公司业务 / 机会清单相反 |
-| [BUG-061](BUG-061-product-type-allowed-values-drift.md) | 已修 | 2026-11-11 | BUG-061：产品类型允许值多源——project-services 被 agent 面点名，checker 不认；CMO 章程漏 business-software |
-| [BUG-060](BUG-060-readonly-command-session-workspace.md) | 已修 | 2026-11-10 | BUG-060：`/req` / `/prd` 被启动态 `dataBlocked` 挡住，picker 会话的只读校验必须重启 |
-| [BUG-058](BUG-058-command-datablocked-reason.md) | 已修 | 2026-11-10 | BUG-058：`/req` / `/prd` 的 `dataBlocked` 回执丢掉真实原因，并声称「无 workspace/身份/lease 问题」 |
-| [BUG-057](BUG-057-command-slug-path-traversal.md) | 已修 | 2026-11-10 | BUG-057：`/req check` / `/prd check` 的 slug 未校验，`..` 可读出 deliverables 根 |
-| [BUG-055](BUG-055-team-role-packet-missing-taskbook.md) | 已修 | 2026-11-10 | BUG-055：team 角色包没有任务书路径，成员签名行指向不存在的 `drafts/ceo.md` |
-| [BUG-053](BUG-053-cancel-does-not-abort-subagent-retry.md) | 已修 | 2026-11-09 | BUG-053：取消 parent turn 不能中止 `subagent_retry` 的阻塞 child——root/child 都没有 `turn/end` |
-| [BUG-049](BUG-049-model-contract-retry-drift.md) | 已修 | 2026-11-09 | BUG-049：delegation-model 声明面漂移——两个已落合同仍标 `planned`，`subagent_retry` 注册/深度不在模型 |
-| [BUG-047](BUG-047-worker-family-handbook-scope.md) | 已修 | 2026-11-09 | BUG-047：worker-orchestrator（及 worker-researcher）被注入公司手册，违背 worker family 的边界 |
-| [BUG-045](BUG-045-subagent-retry-depth-budget-bypass.md) | 已修 | 2026-11-09 | BUG-045：`subagent_retry` 的默认 `maxDepth: 3` 绕过 CMO 等 preset 的行级深度预算 |
 
 ## L1 冷账摘要
 
-- 已剪枝 568 张（区间：BUG-001..BUG-044、BUG-046、BUG-048、BUG-050..BUG-052、BUG-054、BUG-056、BUG-059、BUG-067..BUG-070、BUG-080..BUG-139、BUG-141..BUG-149、BUG-151..BUG-211、BUG-213..BUG-287、BUG-289、BUG-293..BUG-405、BUG-412..BUG-427、BUG-431..BUG-574、BUG-576..BUG-608）；通过 [../ledger.json](../ledger.json) + `pnpm backlog:history -- BUG-NNN` 按需还原 L2 原文。
+- 已剪枝 607 张（区间：BUG-001..BUG-211、BUG-213..BUG-608）；通过 [../ledger.json](../ledger.json) + `pnpm backlog:history -- BUG-NNN` 按需还原 L2 原文。

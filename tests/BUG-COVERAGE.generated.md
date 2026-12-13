@@ -218,17 +218,6 @@
 
 | BUG | opened | slug |
 |---|---|---|
-| 078 | 2026-11-11 | teammate-dead-subagent-control-tools |
-| 076 | 2026-11-11 | support-root-still-has-team-tools-policy |
-| 075 | 2026-11-11 | eng-teaming-schema-rule-duplicated |
-| 073 | 2026-11-11 | readme-one-shot-child-team-tools-stale |
-| 071 | 2026-11-11 | capability-header-not-installed-wording |
-| 066 | 2026-11-11 | coo-person-level-staffing-without-roster |
-| 065 | 2026-11-11 | cfo-rate-card-missing |
-| 064 | 2026-11-11 | methods-not-product-type-aware |
-| 063 | 2026-11-11 | bootstrap-process-docs-always-hardware |
-| 062 | 2026-11-11 | default-product-type-contradicts-business |
-| 061 | 2026-11-11 | product-type-allowed-values-drift |
 | 183 | — | cold (epoch-001) |
 | 180 | — | cold (epoch-001) |
 | 179 | — | cold (epoch-001) |
@@ -292,10 +281,21 @@
 | 082 | — | cold (epoch-001) |
 | 081 | — | cold (epoch-001) |
 | 080 | — | cold (epoch-001) |
+| 078 | — | cold (epoch-003) |
+| 076 | — | cold (epoch-003) |
+| 075 | — | cold (epoch-003) |
+| 073 | — | cold (epoch-003) |
+| 071 | — | cold (epoch-003) |
 | 070 | — | cold (epoch-001) |
 | 069 | — | cold (epoch-001) |
 | 068 | — | cold (epoch-001) |
 | 067 | — | cold (epoch-001) |
+| 066 | — | cold (epoch-003) |
+| 065 | — | cold (epoch-003) |
+| 064 | — | cold (epoch-003) |
+| 063 | — | cold (epoch-003) |
+| 062 | — | cold (epoch-003) |
+| 061 | — | cold (epoch-003) |
 | 050 | — | cold (epoch-001) |
 | 048 | — | cold (epoch-001) |
 | 046 | — | cold (epoch-001) |
@@ -342,23 +342,23 @@
 | 028 | — | tests/tools/deliverables-audit.spec.ts |
 | 030 | — | tests/host/index/host-loader-and-testkit.spec.ts；tests/session/session-diagnose.spec.ts |
 | 033 | — | tests/host/cultivation/revoke-journal.spec.ts |
-| 045 | 2026-11-09 | tests/host/delegation/subagent-retry.spec.ts |
-| 047 | 2026-11-09 | tests/host/prompt/handbook.spec.ts；tests/presets/delegation-model.spec.ts |
-| 049 | 2026-11-09 | tests/presets/delegation-model.spec.ts；tests/presets/delegation-retry.spec.ts |
+| 045 | — | tests/host/delegation/subagent-retry.spec.ts |
+| 047 | — | tests/host/prompt/handbook.spec.ts；tests/presets/delegation-model.spec.ts |
+| 049 | — | tests/presets/delegation-model.spec.ts；tests/presets/delegation-retry.spec.ts |
 | 051 | — | tests/presets/delegation-composition.spec.ts；tests/presets/delegation-model.spec.ts |
 | 052 | — | tests/evidence/surface-matrix.spec.ts |
-| 053 | 2026-11-09 | tests/host/delegation/subagent-retry.spec.ts |
+| 053 | — | tests/host/delegation/subagent-retry.spec.ts |
 | 054 | — | tests/tools/kb-seeds.spec.ts |
-| 055 | 2026-11-10 | tests/presets/presets.spec.ts |
+| 055 | — | tests/presets/presets.spec.ts |
 | 056 | — | tests/tools/quality-loop.spec.ts |
-| 057 | 2026-11-10 | tests/host/commands/prd-command.spec.ts；tests/host/commands/req-command.spec.ts |
-| 058 | 2026-11-10 | tests/host/commands/deliverables-command.spec.ts；tests/host/commands/prd-command.spec.ts；tests/host/commands/req-command.spec.ts |
+| 057 | — | tests/host/commands/prd-command.spec.ts；tests/host/commands/req-command.spec.ts |
+| 058 | — | tests/host/commands/deliverables-command.spec.ts；tests/host/commands/prd-command.spec.ts；tests/host/commands/req-command.spec.ts |
 | 059 | — | tests/tools/quality-loop.spec.ts |
-| 060 | 2026-11-10 | tests/host/commands/prd-command.spec.ts；tests/host/commands/req-command.spec.ts |
-| 072 | 2026-11-11 | tests/host/prompt/delegation-contracts.spec.ts |
-| 074 | 2026-11-11 | tests/host/index/inject-reentrancy.spec.ts |
-| 077 | 2026-11-11 | tests/host/prompt/delegation-contracts.spec.ts |
-| 079 | 2026-11-11 | tests/host/delegation/seat.spec.ts；tests/host/prompt/delegation-contracts.spec.ts |
+| 060 | — | tests/host/commands/prd-command.spec.ts；tests/host/commands/req-command.spec.ts |
+| 072 | — | tests/host/prompt/delegation-contracts.spec.ts |
+| 074 | — | tests/host/index/inject-reentrancy.spec.ts |
+| 077 | — | tests/host/prompt/delegation-contracts.spec.ts |
+| 079 | — | tests/host/delegation/seat.spec.ts；tests/host/prompt/delegation-contracts.spec.ts |
 | 103 | — | tests/lib/presence/presence-board.spec.ts |
 | 114 | — | tests/host/ledger/governance-export.spec.ts |
 | 117 | — | tests/host/cultivation/cultivation-command.spec.ts |
@@ -502,9 +502,9 @@
 | 286 | 2026-11-15 | tests/tools/deliverables-audit.spec.ts |
 | 287 | 2026-11-15 | tests/repo/structure/dev-entry-guards.spec.ts |
 | 289 | 2026-11-15 | tests/repo/structure/dev-entry-guards.spec.ts |
-| 290 | 2026-11-20 | tests/client/startup/command-scope-hint.spec.ts |
-| 291 | 2026-11-21 | tests/client/cultivation/cultivation-board.spec.ts；tests/client/cultivation/cultivation-data.spec.ts |
-| 292 | 2026-11-21 | tests/client/contract/attention-history.spec.ts；tests/client/tabs/attention-tab.spec.ts |
+| 290 | 2026-11-15 | tests/client/startup/command-scope-hint.spec.ts |
+| 291 | 2026-11-15 | tests/client/cultivation/cultivation-board.spec.ts；tests/client/cultivation/cultivation-data.spec.ts |
+| 292 | 2026-11-15 | tests/client/contract/attention-history.spec.ts；tests/client/tabs/attention-tab.spec.ts |
 | 293 | 2026-11-15 | tests/client/startup/command-scope-hint.spec.ts |
 | 294 | 2026-11-15 | tests/client/cultivation/cultivation-board.spec.ts |
 | 295 | 2026-11-15 | tests/client/wiring/attention.spec.ts |
@@ -618,12 +618,12 @@
 | 403 | 2026-11-15 | tests/client/tabs/panel-frame.spec.ts；tests/client/ui/client-css.spec.ts；tests/client/ux/company-hq.spec.ts；tests/client/ux/company-hub-tabs.spec.ts；tests/client/wiring/instance-guard.spec.ts |
 | 404 | 2026-11-15 | tests/client/cultivation/cultivation-board-actions.spec.ts；tests/client/ux/ambient-chrome.spec.ts；tests/client/wiring/attention-source.spec.ts |
 | 405 | 2026-11-15 | tests/client/cultivation/cultivation-context.spec.ts；tests/client/cultivation/cultivation-copy.spec.ts；tests/host/cultivation/cultivation-command.spec.ts；tests/host/cultivation/cultivation-context.spec.ts；tests/host/run-bundle/write-gate.spec.ts |
-| 406 | 2026-11-27 | tests/checks/pre-push-surfaces.test.ts |
-| 407 | 2026-11-27 | tests/checks/pre-push-surfaces.test.ts |
-| 408 | 2026-11-28 | tests/client/cultivation/cultivation-board.spec.ts |
-| 409 | 2026-11-28 | tests/client/ux/company-hq.spec.ts |
-| 410 | 2026-11-28 | tests/client/ux/company-hq.spec.ts |
-| 411 | 2026-11-28 | tests/client/ui/client-css.spec.ts；tests/client/ux/company-resources.spec.ts |
+| 406 | 2026-11-15 | tests/checks/pre-push-surfaces.test.ts |
+| 407 | 2026-11-15 | tests/checks/pre-push-surfaces.test.ts |
+| 408 | 2026-11-15 | tests/client/cultivation/cultivation-board.spec.ts |
+| 409 | 2026-11-15 | tests/client/ux/company-hq.spec.ts |
+| 410 | 2026-11-15 | tests/client/ux/company-hq.spec.ts |
+| 411 | 2026-11-15 | tests/client/ui/client-css.spec.ts；tests/client/ux/company-resources.spec.ts |
 | 412 | 2026-11-15 | tests/client/tabs/deliverables-tab-states.spec.ts；tests/client/ui/client-css.spec.ts |
 | 413 | 2026-11-15 | tests/client/cultivation/cultivation-board-actions.spec.ts |
 | 414 | 2026-11-15 | tests/client/ux/company-triggers-shortcuts.spec.ts |
@@ -640,9 +640,9 @@
 | 425 | 2026-11-15 | tests/presets/network-channel.spec.ts |
 | 426 | 2026-11-15 | tests/presets/network-channel.spec.ts |
 | 427 | 2026-11-15 | tests/presets/network-channel.spec.ts |
-| 428 | 2026-12-01 | tests/presets/network-channel.spec.ts；tests/presets/quality-loop.spec.ts |
-| 429 | 2026-12-01 | tests/host/fs/workspace-fence.spec.ts |
-| 430 | 2026-12-01 | tests/presets/presets.spec.ts |
+| 428 | 2026-11-15 | tests/presets/network-channel.spec.ts；tests/presets/quality-loop.spec.ts |
+| 429 | 2026-11-15 | tests/host/fs/workspace-fence.spec.ts |
+| 430 | 2026-11-15 | tests/presets/presets.spec.ts |
 | 432 | 2026-11-15 | tests/client/wiring/attention.spec.ts；tests/host/contract/dsh-producer-consumer-contract.spec.ts |
 | 433 | 2026-11-15 | tests/host/contract/dsh-producer-consumer-contract.spec.ts；tests/host/delegation/company-session-pulse.spec.ts |
 | 434 | 2026-11-15 | tests/host/delegation/company-session-pulse.spec.ts |
@@ -786,7 +786,7 @@
 | 572 | 2026-11-15 | tests/client/wiring/new-session-focus-return.spec.ts |
 | 573 | 2026-11-15 | tests/client/company-ui-journeys.spec.ts；tests/client/wiring/session-archive-fallback.spec.ts |
 | 574 | 2026-11-15 | tests/tools/workspace-git-root.spec.ts |
-| 575 | 2026-12-06 | tests/checks/dev-instance-and-probe.test.ts |
+| 575 | 2026-11-15 | tests/checks/dev-instance-and-probe.test.ts |
 | 576 | 2026-11-15 | tests/host/commands/command-language.spec.ts；tests/host/ledger/presented-domain.spec.ts |
 | 577 | 2026-11-15 | tests/repo/pack/pack-engines.spec.ts |
 | 578 | 2026-11-15 | tests/repo/pack/pack-engines.spec.ts；tests/repo/release/install-manual.spec.ts |

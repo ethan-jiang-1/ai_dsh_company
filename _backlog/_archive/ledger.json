@@ -1,9 +1,9 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-13T10:28:01.982Z",
+  "updatedAt": "2026-12-13T10:36:25.556Z",
   "watermark": {
     "maxPrunedBugId": 608,
-    "maxPrunedIssueDate": "2026-11-21"
+    "maxPrunedIssueDate": "2026-11-23"
   },
   "epochs": [
     {
@@ -526,6 +526,232 @@
       ],
       "prunedCount": 79,
       "prunedBytes": 1138053
+    },
+    {
+      "id": "epoch-003",
+      "gcAt": "2026-12-13T10:36:25.556Z",
+      "parentSha": "d2b51bfc25ddf81dee519d354453240221b37864",
+      "settledIssues": [
+        "2026-09-29-writing-collab-locks-redis",
+        "2026-10-04-doc-snr-cleanup-audit",
+        "2026-10-13-agent-cultivation",
+        "2026-10-19-board-dag-ux-deep-dive",
+        "2026-10-30-cultivation-entry-followup",
+        "2026-11-01-plugin-as-product-v3",
+        "2026-11-01-plugin-lifecycle-publish",
+        "2026-11-02-dev-product-path-parity",
+        "2026-11-02-harness-release-alignment",
+        "2026-11-07-requirements-command",
+        "2026-11-07-requirements-e2e",
+        "2026-11-09-company-specificity-externalization",
+        "2026-11-09-presets-delegation-architecture",
+        "2026-11-10-content-charter",
+        "2026-11-10-coo-cfo-delegation",
+        "2026-11-10-docs-dsh-alignment",
+        "2026-11-10-materiality-and-trace-decision",
+        "2026-11-10-motion-product-type",
+        "2026-11-10-producer-verifier-quality-loop",
+        "2026-11-10-product-type-semantics",
+        "2026-11-10-sa-sqa-method-packs",
+        "2026-11-11-delegation-contract-truth",
+        "2026-11-11-delegation-policy-capability-scoped",
+        "2026-11-11-delivery-mode-axis",
+        "2026-11-11-delivery-mode-v2",
+        "2026-11-12-bilingual-company",
+        "2026-11-12-deep-surface-continuous-bug-hunt",
+        "2026-11-12-internal-english-canonical",
+        "2026-11-12-startup-settings-landing",
+        "2026-11-12-wiki-knowledge-map-landing",
+        "2026-11-13-adversarial-shape-matrix-p0",
+        "2026-11-13-suffix-lane-alignment",
+        "2026-11-13-test-asset-fence-p0",
+        "2026-11-13-test-asset-loop",
+        "2026-11-13-test-asset-naming-contract",
+        "2026-11-13-workflow-entry-and-fact-checkpoint",
+        "2026-11-14-notes-tree-and-carrier-gates",
+        "2026-11-15-src-tests-dir-alignment",
+        "2026-11-15-tests-tree-axis",
+        "2026-11-17-runtime-shipped-boundary-exploratory",
+        "2026-11-20-company-file-read-state",
+        "2026-11-20-quality-prevention-contract-pilot",
+        "2026-11-23-client-static-guards-and-contract-sweep"
+      ],
+      "bugIntervals": [
+        [
+          45,
+          45
+        ],
+        [
+          47,
+          47
+        ],
+        [
+          49,
+          49
+        ],
+        [
+          53,
+          53
+        ],
+        [
+          55,
+          55
+        ],
+        [
+          57,
+          58
+        ],
+        [
+          60,
+          66
+        ],
+        [
+          71,
+          79
+        ],
+        [
+          140,
+          140
+        ],
+        [
+          150,
+          150
+        ],
+        [
+          288,
+          288
+        ],
+        [
+          290,
+          292
+        ],
+        [
+          406,
+          411
+        ],
+        [
+          428,
+          430
+        ],
+        [
+          575,
+          575
+        ]
+      ],
+      "nonFixedBugIds": [
+        140,
+        150,
+        288
+      ],
+      "postRatchetBugIntervals": [
+        [
+          290,
+          292
+        ],
+        [
+          406,
+          411
+        ],
+        [
+          428,
+          430
+        ],
+        [
+          575,
+          575
+        ]
+      ],
+      "research": [
+        {
+          "slug": "bilingual-company",
+          "topicFileCount": 4,
+          "topicBytes": 48049,
+          "lastStatusDate": "2026-11-12"
+        },
+        {
+          "slug": "capability-placement-and-quality-loop",
+          "topicFileCount": 3,
+          "topicBytes": 23191,
+          "lastStatusDate": "2026-11-10"
+        },
+        {
+          "slug": "collaboration",
+          "topicFileCount": 7,
+          "topicBytes": 66192,
+          "lastStatusDate": "2026-10-10"
+        },
+        {
+          "slug": "company-specificity-externalization",
+          "topicFileCount": 4,
+          "topicBytes": 53081,
+          "lastStatusDate": "2026-11-09"
+        },
+        {
+          "slug": "dsh-native-orchestration-fit",
+          "topicFileCount": 5,
+          "topicBytes": 74570,
+          "lastStatusDate": "2026-11-11"
+        },
+        {
+          "slug": "issue-bug-traceability",
+          "topicFileCount": 3,
+          "topicBytes": 14111,
+          "lastStatusDate": "2026-11-10"
+        },
+        {
+          "slug": "org-coordination-topology",
+          "topicFileCount": 4,
+          "topicBytes": 76545,
+          "lastStatusDate": "2026-11-10"
+        },
+        {
+          "slug": "plugin-as-product-v3",
+          "topicFileCount": 3,
+          "topicBytes": 50681,
+          "lastStatusDate": "2026-11-02"
+        },
+        {
+          "slug": "plugin-lifecycle-publish",
+          "topicFileCount": 3,
+          "topicBytes": 29811,
+          "lastStatusDate": "2026-11-02"
+        },
+        {
+          "slug": "presets-delegation-architecture",
+          "topicFileCount": 18,
+          "topicBytes": 120210,
+          "lastStatusDate": "2026-11-10"
+        },
+        {
+          "slug": "startup-settings",
+          "topicFileCount": 11,
+          "topicBytes": 974181,
+          "lastStatusDate": "2026-11-12"
+        },
+        {
+          "slug": "two-product-structure-audit",
+          "topicFileCount": 96,
+          "topicBytes": 698531,
+          "lastStatusDate": "2026-11-11"
+        },
+        {
+          "slug": "wiki-knowledge-map",
+          "topicFileCount": 9,
+          "topicBytes": 221956,
+          "lastStatusDate": "2026-11-12"
+        },
+        {
+          "slug": "workflow-subagent-exploration",
+          "topicFileCount": 4,
+          "topicBytes": 116628,
+          "lastStatusDate": "2026-11-11"
+        }
+      ],
+      "pinnedOut": [
+        "_backlog/_archive/research/notes-consistency"
+      ],
+      "prunedCount": 256,
+      "prunedBytes": 3544785
     }
   ],
   "escapeStats": {
@@ -803,44 +1029,49 @@
       },
       {
         "date": "2026-11-09",
-        "fixedCount": 5,
+        "fixedCount": 9,
         "classCounts": {
-          "8": 2,
+          "5": 1,
+          "8": 4,
           "9": 1,
           "10": 1,
-          "13": 1
+          "13": 2
         },
         "moduleCounts": {
           "checks/lanes/ui-scene.entry.mjs": 1,
           "packages/company-pack/src/host/delegation/delegation-control.ts": 2,
-          "packages/company-pack/src/host/delegation/subagent-retry.ts": 1,
-          "tools/lib/company/delegation-model.mjs": 1
+          "packages/company-pack/src/host/delegation/subagent-retry.ts": 3,
+          "packages/company-pack/src/host/prompt/handbook.ts": 1,
+          "packages/company-pack/src/index.ts": 3,
+          "packages/company-pack/src/lib/delegation/delegation-surface.ts": 1,
+          "packages/company-pack/src/lib/delegation/retry-policy.ts": 1,
+          "packages/company-pack/src/lib/shared/abortable.ts": 1,
+          "tools/lib/company/delegation-model.mjs": 4
         },
         "bugIntervals": [
           [
-            46,
-            46
-          ],
-          [
-            48,
-            48
-          ],
-          [
-            50,
-            52
+            45,
+            53
           ]
         ]
       },
       {
         "date": "2026-11-10",
-        "fixedCount": 3,
+        "fixedCount": 7,
         "classCounts": {
-          "8": 2,
-          "13": 1
+          "2": 1,
+          "8": 3,
+          "13": 3
         },
         "moduleCounts": {
           "checks/audit/quality-loop-audit.mjs": 2,
+          "packages/company-pack/src/host/commands/command-workspace.ts": 1,
+          "packages/company-pack/src/host/commands/deliverable-path.ts": 1,
+          "packages/company-pack/src/host/commands/req-command.ts": 1,
           "packages/company-pack/src/host/run-bundle/bootstrap.ts": 1,
+          "packages/company-pack/src/host/run-bundle/runtime-guard.ts": 1,
+          "packages/company-pack/src/index.ts": 1,
+          "probes/session-context/team-taskbook-probe.mjs": 1,
           "tools/bundle-init.mjs": 1,
           "tools/kb-seeds.spec.ts": 1,
           "tools/lib/company/quality-loop.mjs": 1,
@@ -852,36 +1083,50 @@
         "bugIntervals": [
           [
             54,
-            54
-          ],
-          [
-            56,
-            56
-          ],
-          [
-            59,
-            59
+            60
           ]
         ]
       },
       {
         "date": "2026-11-11",
-        "fixedCount": 4,
+        "fixedCount": 19,
         "classCounts": {
-          "8": 3,
-          "13": 1
+          "2": 1,
+          "4": 1,
+          "8": 5,
+          "10": 6,
+          "12": 1,
+          "13": 5
         },
         "moduleCounts": {
           "checks/gates/base-clean.mjs": 1,
           "checks/gates/content-manifest.mjs": 1,
           "checks/gates/content-single-home.mjs": 1,
+          "checks/gates/method-contract.mjs": 1,
           "checks/gates/pack-content-paths.mjs": 1,
-          "theme:delegation-maxdepth": 1
+          "checks/gates/product-type-sources.mjs": 1,
+          "checks/gates/seed-integrity.mjs": 1,
+          "checks/lanes/delegation.entry.mjs": 1,
+          "packages/company-pack/src/host/delegation/workflow-runs.ts": 1,
+          "packages/company-pack/src/host/prompt/delegation-contracts.ts": 1,
+          "packages/company-pack/src/host/run-bundle/bootstrap.ts": 1,
+          "theme:capability-header": 1,
+          "theme:ceo-teammate": 1,
+          "theme:cfo-rate": 1,
+          "theme:coo-person": 1,
+          "theme:default-product": 1,
+          "theme:delegation-maxdepth": 1,
+          "theme:eng-teaming": 1,
+          "theme:support-root": 2,
+          "theme:teammate-dead": 1,
+          "theme:teammate-header": 1,
+          "tools/kb-seeds.spec.ts": 1,
+          "tools/lib/core/kb-seeds.mjs": 1
         },
         "bugIntervals": [
           [
-            67,
-            70
+            61,
+            79
           ]
         ]
       },
@@ -1250,13 +1495,14 @@
       },
       {
         "date": "2026-11-20",
-        "fixedCount": 6,
+        "fixedCount": 7,
         "classCounts": {
           "1": 2,
           "2": 1,
           "8": 1,
           "9": 1,
-          "10": 1
+          "10": 1,
+          "13": 1
         },
         "moduleCounts": {
           "checks/audit/deliverables-check.mjs": 1,
@@ -1267,6 +1513,11 @@
           "checks/lanes/replay.e2e.mjs": 1,
           "checks/lanes/upgrade-while-running.entry.mjs": 1,
           "checks/lib/deliverables-audit.mjs": 1,
+          "packages/company-pack/src/client/index.ts": 1,
+          "packages/company-pack/src/client/locales.ts": 1,
+          "packages/company-pack/src/client/startup/CommandScopeHint.tsx": 1,
+          "packages/company-pack/src/host/commands/req-command.ts": 1,
+          "probes/browser-visual/cdp-probe.mjs": 1,
           "probes/browser-visual/dag-midflight-probe.mjs": 1,
           "probes/browser-visual/deliverables-catalog-probe.mjs": 1,
           "probes/browser-visual/tasks-panel-probe.mjs": 1,
@@ -1278,7 +1529,7 @@
           "probes/team/member-rescue-probe.mjs": 1,
           "tools/archive/harvest-probe.mjs": 1,
           "tools/deliverables-audit.spec.ts": 1,
-          "tools/dev/company.mjs": 2
+          "tools/dev/company.mjs": 3
         },
         "bugIntervals": [
           [
@@ -1287,15 +1538,15 @@
           ],
           [
             289,
-            289
+            290
           ]
         ]
       },
       {
         "date": "2026-11-21",
-        "fixedCount": 4,
+        "fixedCount": 6,
         "classCounts": {
-          "9": 4
+          "9": 6
         },
         "moduleCounts": {
           "checks/gates/client-halves.mjs": 1,
@@ -1303,21 +1554,26 @@
           "checks/lanes/client-error-chain.entry.mjs": 1,
           "checks/lanes/client-load.entry.mjs": 1,
           "checks/lanes/ui-scene.entry.mjs": 2,
-          "packages/company-pack/src/client/cultivation/CultivationInbox.tsx": 1,
-          "packages/company-pack/src/client/cultivation/cultivation-actions.ts": 1,
+          "packages/company-pack/src/client/cultivation/CultivationBoard.tsx": 1,
+          "packages/company-pack/src/client/cultivation/CultivationInbox.tsx": 2,
+          "packages/company-pack/src/client/cultivation/cultivation-actions.ts": 2,
+          "packages/company-pack/src/client/cultivation/cultivation-data.ts": 1,
           "packages/company-pack/src/client/index.ts": 1,
+          "packages/company-pack/src/client/locales.ts": 1,
           "packages/company-pack/src/client/startup/CommandScopeHint.tsx": 1,
-          "packages/company-pack/src/client/tabs/AttentionTab.tsx": 1,
+          "packages/company-pack/src/client/tabs/AttentionTab.tsx": 2,
+          "packages/company-pack/src/client/tabs/CultivationTab.tsx": 1,
           "packages/company-pack/src/client/wiring/attention-observers.ts": 1,
           "packages/company-pack/src/lib/presence/attention.ts": 1,
           "tools/client-bundle.spec.ts": 1,
           "tools/dev/build-client.mjs": 1,
+          "tools/dev/company.mjs": 2,
           "tools/lib/core/client-bundle.mjs": 1,
           "tools/lib/core/pack-source.mjs": 1
         },
         "bugIntervals": [
           [
-            293,
+            291,
             296
           ]
         ]
@@ -1540,12 +1796,27 @@
       },
       {
         "date": "2026-11-27",
-        "fixedCount": 22,
+        "fixedCount": 24,
         "classCounts": {
-          "9": 22
+          "8": 1,
+          "9": 23
         },
         "moduleCounts": {
+          "checks/audit/coverage-ratchet.mjs": 1,
+          "checks/gates/fix-evidence.mjs": 1,
+          "checks/gates/link-debt.mjs": 1,
+          "checks/gates/security-scan.mjs": 1,
+          "checks/gates/surface-coverage.mjs": 1,
+          "checks/lanes/client-error-chain.entry.mjs": 1,
+          "checks/lanes/client-load.entry.mjs": 2,
+          "checks/lanes/generative.e2e.mjs": 1,
+          "checks/lanes/multi-window-banner.entry.mjs": 1,
+          "checks/lanes/preset.entry.mjs": 1,
+          "checks/lib/company-static-audit.mjs": 1,
+          "checks/lib/coverage-baseline.mjs": 1,
           "checks/lib/ui-expected.mjs": 1,
+          "checks/pre-push-surfaces.mjs": 2,
+          "checks/run-gates.mjs": 2,
           "packages/company-pack/src/client/cultivation/CultivationBoard.tsx": 3,
           "packages/company-pack/src/client/cultivation/CultivationBoardSections.tsx": 3,
           "packages/company-pack/src/client/cultivation/CultivationCompose.tsx": 6,
@@ -1610,21 +1881,28 @@
           "packages/company-pack/src/lib/presence/presence.ts": 1,
           "packages/company-pack/src/lib/shared/text.ts": 1,
           "probes/browser-visual/attention-panel-probe.mjs": 1,
-          "tools/company-static-audit.spec.ts": 1
+          "probes/browser-visual/cdp-probe.mjs": 1,
+          "tools/company-static-audit.spec.ts": 3,
+          "tools/lib/core/asset-lanes.mjs": 2,
+          "tools/lib/core/markdown-links.mjs": 2,
+          "tools/lib/core/repo-markdown.mjs": 1,
+          "tools/lib/repo/asset-consumers.mjs": 1,
+          "tools/release/release.mjs": 2,
+          "tools/repo/run-check-tests.mjs": 1
         },
         "bugIntervals": [
           [
             384,
-            405
+            407
           ]
         ]
       },
       {
         "date": "2026-11-28",
-        "fixedCount": 13,
+        "fixedCount": 17,
         "classCounts": {
           "6": 3,
-          "9": 7,
+          "9": 11,
           "13": 3
         },
         "moduleCounts": {
@@ -1646,23 +1924,24 @@
           "checks/lanes/upgrade-while-running.entry.mjs": 1,
           "checks/lib/authorship.mjs": 1,
           "checks/lib/deliverables-audit.mjs": 1,
-          "packages/company-pack/src/client/cultivation/CultivationBoardSections.tsx": 2,
+          "packages/company-pack/src/client/cultivation/CultivationBoard.tsx": 1,
+          "packages/company-pack/src/client/cultivation/CultivationBoardSections.tsx": 3,
           "packages/company-pack/src/client/cultivation/CultivationCompose.tsx": 1,
-          "packages/company-pack/src/client/cultivation/CultivationInbox.tsx": 1,
+          "packages/company-pack/src/client/cultivation/CultivationInbox.tsx": 2,
           "packages/company-pack/src/client/cultivation/cultivation-context-data.ts": 1,
-          "packages/company-pack/src/client/cultivation/cultivation-copy.ts": 1,
+          "packages/company-pack/src/client/cultivation/cultivation-copy.ts": 2,
           "packages/company-pack/src/client/index.ts": 1,
-          "packages/company-pack/src/client/locales.ts": 5,
+          "packages/company-pack/src/client/locales.ts": 6,
           "packages/company-pack/src/client/startup/StrategyPanel.tsx": 1,
           "packages/company-pack/src/client/tabs/DelegationFlowPanel.tsx": 1,
-          "packages/company-pack/src/client/tabs/DeliverablesTab.tsx": 2,
-          "packages/company-pack/src/client/tabs/LedgerTab.tsx": 1,
+          "packages/company-pack/src/client/tabs/DeliverablesTab.tsx": 3,
+          "packages/company-pack/src/client/tabs/LedgerTab.tsx": 2,
           "packages/company-pack/src/client/tabs/company-hub-tabs.tsx": 1,
           "packages/company-pack/src/client/tabs/company-panels.tsx": 2,
           "packages/company-pack/src/client/tabs/company-tabs.tsx": 1,
-          "packages/company-pack/src/client/ui/styles.ts": 5,
-          "packages/company-pack/src/client/ux/company-hq.tsx": 1,
-          "packages/company-pack/src/client/ux/company-resources.tsx": 1,
+          "packages/company-pack/src/client/ui/styles.ts": 6,
+          "packages/company-pack/src/client/ux/company-hq.tsx": 3,
+          "packages/company-pack/src/client/ux/company-resources.tsx": 2,
           "packages/company-pack/src/client/ux/company-triggers-shortcuts.ts": 1,
           "packages/company-pack/src/client/ux/company-turn-tail.tsx": 1,
           "packages/company-pack/src/client/ux/company-user-text.tsx": 2,
@@ -1690,26 +1969,33 @@
         },
         "bugIntervals": [
           [
-            412,
+            408,
             424
           ]
         ]
       },
       {
         "date": "2026-12-01",
-        "fixedCount": 3,
+        "fixedCount": 6,
         "classCounts": {
-          "5": 3
+          "1": 1,
+          "5": 3,
+          "8": 2
         },
         "moduleCounts": {
-          "checks/lanes/preset.entry.mjs": 1,
-          "checks/lanes/replay.e2e.mjs": 1,
+          "checks/lanes/preset.entry.mjs": 3,
+          "checks/lanes/replay.e2e.mjs": 4,
+          "packages/company-pack/src/host/fs/workspace-fence-rules.ts": 1,
+          "packages/company-pack/src/host/fs/workspace-fence.ts": 1,
+          "packages/company-pack/src/index.ts": 1,
+          "probes/analyze/explore-evidence-probe.mjs": 2,
+          "probes/session/session-drive-probe.mjs": 1,
           "theme:handbook-permits": 1
         },
         "bugIntervals": [
           [
             425,
-            427
+            430
           ]
         ]
       },
@@ -1947,6 +2233,24 @@
           [
             523,
             574
+          ]
+        ]
+      },
+      {
+        "date": "2026-12-06",
+        "fixedCount": 1,
+        "classCounts": {
+          "6": 1
+        },
+        "moduleCounts": {
+          "checks/dev-instance-and-probe.test.mjs": 1,
+          "tools/dev/company.mjs": 1,
+          "tools/dev/window.mjs": 1
+        },
+        "bugIntervals": [
+          [
+            575,
+            575
           ]
         ]
       },
