@@ -128,14 +128,7 @@ if (!has('--summary') && !has('--from-existing')) {
       ],
       { cwd: root, stdio: 'inherit' },
     ).status
-    let status = runCoverage(maxWorkers)
-    // BUG-665：并行 worker 下套件里有一处到 `localhost:3000` 的连接尝试会让某个 worker 以非零退出
-    // （串行跑同树全绿，实测 344 文件 3588 用例）。覆盖率门禁必须可判定，故失败时用**单 worker** 重试一次。
-    if (status !== 0 && maxWorkers > 1) {
-      console.error(`coverage-ratchet: 并行（maxWorkers=${String(maxWorkers)}）覆盖率运行失败，改用单 worker 重试一次（BUG-665）。`)
-      status = runCoverage(1)
-      if (status === 0) console.error('coverage-ratchet: 单 worker 重试通过——本次判据按串行结果。')
-    }
+    const status = runCoverage(maxWorkers)
     if (status !== 0) {
       console.error('coverage-ratchet: 覆盖率运行本身失败（测试红/构建问题）——先修测试，棘轮不判。')
       process.exit(1)

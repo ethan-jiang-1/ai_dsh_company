@@ -1,13 +1,13 @@
 ---
-status: 推敲中
+status: 待落地
 opened: 2026-12-13
 ---
 
-# 推敲：coverage:ratchet 并行 ECONNREFUSED localhost:3000 偶发崩溃根治（消除 BUG-665 单 worker 兜底）
+# 治理：coverage:ratchet 并行 ECONNREFUSED localhost:3000 偶发崩溃根治（消除 BUG-665 单 worker 兜底）
 
-> 立卡：2026-12-13 ｜ 状态：推敲中 ｜ 类型：Task ｜ 毕业：未定 ｜ 可关闭：否
+> 立卡：2026-12-13 ｜ 状态：待落地 ｜ 类型：Task ｜ 毕业：做 ｜ 可关闭：否（S4 代码已落地，随 S5 盲审/Note 毕业后统一归档）
 >
-> **结论/去向**：（推敲中；待定性后填封闭值）
+> **结论/去向**：note — 待 S5 统一并入关闭成本与 CI 治理 Note 并在 S5 结案归档。
 
 **问题与期望结果：** 核查兄弟仓（`ai_dsh_bsimulation`）记录的端口竞争 / Flake 清零与 Windows 路径归一问题后，确认本仓已规避端口分配碰撞与 Windows canary 路径差异，但仍残留一处以「串行重试」掩盖的并发 flake 债：`checks/audit/coverage-ratchet.ts`（L132–138）保留了 `BUG-665` 兜底，当全量覆盖率（355 文件 / 3,668 用例）在并行 worker 下触发 `ECONNREFUSED ::1:3000 / 127.0.0.1:3000` unhandled rejection 导致 worker 非零退出时，自动降级 `--maxWorkers 1` 重跑整套覆盖率。期望结果：定位并清除在 happy-dom 默认源上真实发起 `localhost:3000` 网络请求（且未 mock 兜住）的客户端代码/用例，在测试支撑层建立未拦截网络请求的 fail-loud 绊线，并随后退役 `coverage-ratchet.ts` 的单 worker 兜底重试。
 
@@ -57,6 +57,21 @@ opened: 2026-12-13
 
 - 确定排查范围及「修通并发稳定性后是否允许同步拆除 `BUG-665` 重试分支与 `coverage-ratchet-retry.spec.ts`」；
 - 决定做 → 写明可执行 `## 验收标准` 与 `去向` 并翻 `待落地`；决定保持现状 → 写明理由并归档。
+
+## 验收标准
+
+1. `tests/support/block-happy-dom-origin-fetch.ts` 接入 `vitest.config.ts` `test.setupFiles`，对未 stub 且指向 happy-dom 默认源（`http(s)://localhost:3000`、`127.0.0.1:3000`、`[::1]:3000`）的 `fetch` 直接 fail-loud 拦截（并在 `afterEach` 点名失败用例），同时放行非 3000 端口 loopback mock server。
+2. 定位并在调用方测试用例补齐 `fetch` stub（`tests/client/company-client-lifecycle-and-surface.spec.ts` 的 `fullCompanyClientTest` 与 `coexistClientTest` 对 `/open-in-app/apps` 的响应 stub），全量 `pnpm test` 零命中该守卫。
+3. 拆除 `checks/audit/coverage-ratchet.ts` 中 `BUG-665` 的 `status !== 0 && maxWorkers > 1` 单 worker 降级重跑分支，升级 `tests/tools/coverage-ratchet-retry.spec.ts` 锁死零回退重试并自测 `block-happy-dom-origin-fetch` 行为。
+4. 默认并行 `pnpm coverage:ratchet --force` 连续两次直接通过（零 `ECONNREFUSED ::1:3000 / 127.0.0.1:3000`、零串行降级）。
+
+## 落地证据
+
+2026-12-13 S4 落地：
+
+- **根因定位与造红**：`vendor/dsh/packages/client/ui-open-in-app/src/client/index.ts` 的 `apply()` 触发 `void controller.load()`，经 `controller.ts` 调用相对路径 `fetch('/open-in-app/apps')` 并吞错，在 happy-dom 默认源 `http://localhost:3000/` 上发起真实 socket 连接并偶发在 worker 退出期引发 `ECONNREFUSED` 未捕获拒绝。接入 `tests/support/block-happy-dom-origin-fetch.ts` 后（stub 前），`vitest run tests/client/company-client-lifecycle-and-surface.spec.ts` 精准造红 2 处调用点（`fullCompanyClientTest` / `coexistClientTest`）：`Test triggered unmocked happy-dom origin fetch (http://localhost:3000/open-in-app/apps)`。
+- **修复与清理**：`tests/client/company-client-lifecycle-and-surface.spec.ts` 新增 `withOpenInAppFetchStub`；拆除 `checks/audit/coverage-ratchet.ts` 单 worker 重试；`tests/tools/coverage-ratchet-retry.spec.ts` 升级守卫 + 行为断言。
+- **并行复验**：`pnpm test` 358/358（3,680 用例）全绿；`pnpm lint && pnpm typecheck && pnpm dup && pnpm verify && pnpm test:checks` 全绿；默认并行 `maxWorkers=4` 下连续两轮 `pnpm coverage:ratchet --force` 均一次性 `coverage-ratchet: PASS（310 文件；基线 2026-12-08；豁免 4 条）`（第二轮 358/358 文件、3,681 用例、`45.84s`）。
 
 ## 抽象度
 
