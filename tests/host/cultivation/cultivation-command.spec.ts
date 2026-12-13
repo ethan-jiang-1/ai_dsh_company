@@ -658,14 +658,119 @@ describe('cultivation 动态会话面：composedPresetOf 与 workingDirectory（
       const deniedStd = await commands[0]!.handler({ agent: standardAgent, rawInput: 'list' })
       expect(deniedStd.kind).toBe('error')
 
-      // 3) 切回 vp-eng 但 cd 到子目录 → 拒绝在子目录培养
+      // 3) 切回 vp-eng 但 cd 到工作区外目录 → 拒绝在盘外培养（盘内子目录已锚回公司盘根）
       activePreset = 'vp-eng'
-      activeCwd = join(workspace, '.dsh-company')
+      activeCwd = join(dirname(workspace), 'outside-cd')
+      mkdirSync(activeCwd, { recursive: true })
       const deniedSub = await commands[0]!.handler({ agent: standardAgent, rawInput: 'list' })
       expect(deniedSub.kind).toBe('error')
       expect(deniedSub.text).toContain('公司盘根')
 
       await ctx.fiber.dispose()
+    })
+  })
+
+  it('会话启动于公司盘根并用 working_directory cd 进盘内子目录后，/cultivation 与 propose 仍锚回盘根（含次盘与盘外拒绝且不泄路径）', async () => {
+    const { Context } = await import('@deepseek-ai/cordis')
+    const { registerCultivation } = await import('../../../packages/company-pack/src/host/cultivation/cultivation.ts')
+    const { blockCompanyWrites, unblockCompanyWrites } = await import('../../../packages/company-pack/src/host/run-bundle/write-gate.ts')
+    await withCultivationWorkspace(async (primaryWorkspace, methods) => {
+      await withCultivationWorkspace(async (secondaryWorkspace) => {
+        const ctx = new Context()
+        let activeCwd = primaryWorkspace
+        const commands: Array<{ handler: (arg: { agent: unknown; rawInput: string }) => Promise<{ kind: string; text: string }> }> = []
+        const tools: Array<{ execute: (args: unknown, exec: unknown) => Promise<unknown> }> = []
+        const fakeTools = {
+          register: (def: { execute: (args: unknown, exec: unknown) => Promise<unknown> }) => { tools.push(def); return () => {} },
+        }
+        const fakeCommands = {
+          register: (
+            def: { handler: (arg: { agent: unknown; rawInput: string }) => Promise<{ kind: string; text: string }> },
+          ) => { commands.push(def); return () => {} },
+        }
+        ctx.provide('tools' as string, fakeTools)
+        ctx.provide('commands' as string, fakeCommands)
+        ctx.provide('agentPresets' as string, { composedPreset: () => 'ceo' })
+        ctx.provide('workingDirectory' as string, {
+          get: () => activeCwd,
+          ensure: async () => activeCwd,
+        })
+        registerCultivation(ctx, { cultivationRoot: methods }, primaryWorkspace)
+
+        // 1) 主盘根会话 cd 到盘内子目录 → enact / correct / propose 写入主盘根
+        const primarySub = join(primaryWorkspace, 'packages', 'api')
+        mkdirSync(primarySub, { recursive: true })
+        activeCwd = primarySub
+        const primaryAgent = { ctx, session: { header: { agentPreset: 'ceo', cwd: primaryWorkspace } } }
+
+        const enactRes = await commands[0]!.handler({ agent: primaryAgent, rawInput: 'enact cfo 核对口径 :: 先核底稿' })
+        expect(enactRes.kind).toBe('success')
+        const propRes = await tools[0]!.execute({
+          kind: 'correction',
+          targetRole: 'ceo',
+          expectation: '子目录 cd 后仍记录到主盘根',
+          body: '按不可变 header.cwd 锚定公司盘根',
+        }, { agent: primaryAgent, signal: new AbortController().signal }) as { recorded: boolean; id: string }
+        expect(propRes.recorded).toBe(true)
+        expect(existsSync(join(primaryWorkspace, '.dsh-company/cultivation/records', `${propRes.id}.md`))).toBe(true)
+        expect(existsSync(join(primarySub, '.dsh-company'))).toBe(false)
+
+        // 2) 合法已初始化次盘根会话 cd 到次盘子目录 → 写入次盘根
+        const secSub = join(secondaryWorkspace, 'apps', 'web')
+        mkdirSync(secSub, { recursive: true })
+        activeCwd = secSub
+        const secAgent = { ctx, session: { header: { agentPreset: 'ceo', cwd: secondaryWorkspace } } }
+        const secRes = await commands[0]!.handler({ agent: secAgent, rawInput: 'correct 次盘子目录锚回 :: 写次盘' })
+        expect(secRes.kind).toBe('success')
+        const secRecords = readdirSync(join(secondaryWorkspace, '.dsh-company/cultivation/records')).filter(n => n.endsWith('.md'))
+        expect(secRecords.length).toBeGreaterThanOrEqual(1)
+        expect(existsSync(join(secSub, '.dsh-company'))).toBe(false)
+
+        // 3) working_directory 切到盘外目录 → 拒绝且报错不泄露主机绝对路径
+        const outsideDir = join(dirname(primaryWorkspace), 'outside-cultivation')
+        mkdirSync(outsideDir, { recursive: true })
+        activeCwd = outsideDir
+        const outsideErr = await commands[0]!.handler({ agent: primaryAgent, rawInput: 'correct 越界拒绝 :: 不得写入' })
+        expect(outsideErr.kind).toBe('error')
+        expect(outsideErr.text).toContain('公司盘根')
+        expect(outsideErr.text).not.toContain(primaryWorkspace)
+        expect(outsideErr.text).not.toContain(outsideDir)
+
+        // 4) 次盘 bundle.json 损坏或 v99 时返回明确停写错误（无主机路径）；propose 也受实时 write-gate 阻断
+        activeCwd = secondaryWorkspace
+        writeFileSync(join(secondaryWorkspace, '.dsh-company/bundle.json'), '{bad-json')
+        const corruptCmd = await commands[0]!.handler({ agent: secAgent, rawInput: 'correct 损坏次盘 :: 不得写入' })
+        expect(corruptCmd.kind).toBe('error')
+        expect(corruptCmd.text).toContain('bundle.json')
+        expect(corruptCmd.text).not.toContain(secondaryWorkspace)
+
+        writeFileSync(join(secondaryWorkspace, '.dsh-company/bundle.json'), JSON.stringify({ v: 99, id: 'future' }))
+        const v99Prop = await tools[0]!.execute({
+          kind: 'correction',
+          targetRole: 'ceo',
+          expectation: 'v99 次盘应拒写',
+          body: '不能绕过次盘停写闸门',
+        }, { agent: secAgent, signal: new AbortController().signal }) as { recorded: boolean; note: string }
+        expect(v99Prop.recorded).toBe(false)
+        expect(v99Prop.note).toContain('bundle.json')
+        expect(v99Prop.note).not.toContain(secondaryWorkspace)
+
+        blockCompanyWrites('主盘停写中', 'Primary writes paused')
+        try {
+          const blockedProp = await tools[0]!.execute({
+            kind: 'correction',
+            targetRole: 'ceo',
+            expectation: '主盘停写期禁提案',
+            body: 'live block',
+          }, { agent: primaryAgent, signal: new AbortController().signal }) as { recorded: boolean; note: string }
+          expect(blockedProp.recorded).toBe(false)
+          expect(blockedProp.note).toContain('主盘停写中')
+        } finally {
+          unblockCompanyWrites()
+        }
+
+        await ctx.fiber.dispose()
+      })
     })
   })
 

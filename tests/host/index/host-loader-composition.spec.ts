@@ -479,4 +479,37 @@ describe('dsh-company-pack host entry through the real Loader (台阶四 level 1
       rmSync(secondaryCompany, { recursive: true, force: true })
     }
   }, 30_000)
+
+  it('次工作区 bundle.json 为 corrupt 或高版本 v99 时，deliverables/presented 事件跳过落账与 catalog 写盘', async () => {
+    const ctx = await boot()
+    const corruptWs = mkdtempSync(join(tmpdir(), 'company-pres-corrupt-'))
+    const v99Ws = mkdtempSync(join(tmpdir(), 'company-pres-v99-'))
+    try {
+      for (const [ws, content] of [
+        [corruptWs, '{bad json'],
+        [v99Ws, JSON.stringify({ v: 99, id: 'future' })],
+      ] as const) {
+        const delivDir = join(ws, '.dsh-company', 'deliverables', '2026-12-13-m')
+        mkdirSync(join(ws, '.dsh-company', 'kb'), { recursive: true })
+        mkdirSync(delivDir, { recursive: true })
+        const finalRel = '.dsh-company/deliverables/2026-12-13-m/final.md'
+        writeFileSync(join(ws, finalRel), '# Sec Deliverable\n')
+        writeFileSync(join(ws, '.dsh-company', 'bundle.json'), content)
+
+        const secSession = makeTestSession(`sess-${ws.slice(-6)}`, ws)
+        await ctx.parallel('session/event', secSession, {
+          seq: 0,
+          offset: 0,
+          type: 'deliverables/presented',
+          data: { files: [{ path: join(ws, finalRel) }] },
+        } as never)
+      }
+      await new Promise(resolve => setTimeout(resolve, 100))
+      expect(existsSync(join(corruptWs, '.dsh-company', 'kb', 'deliverables-index.json'))).toBe(false)
+      expect(existsSync(join(v99Ws, '.dsh-company', 'kb', 'deliverables-index.json'))).toBe(false)
+    } finally {
+      rmSync(corruptWs, { recursive: true, force: true })
+      rmSync(v99Ws, { recursive: true, force: true })
+    }
+  }, 30_000)
 })

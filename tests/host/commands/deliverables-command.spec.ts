@@ -237,4 +237,41 @@ describe('registerDeliverablesCommand', () => {
     expect((await okDef.handler({ rawInput: 'bad' })).kind).toBe('error')
     expect((await okDef.handler({ rawInput: 'audit \t true' })).kind).toBe('error')
   })
+
+  it('主盘正常时，次工作区 bundle.json 损坏或高版本 v99 均被实时拒绝写账本与索引', async () => {
+    const bootWs = mkdtempSync(join(tmpdir(), 'deliv-boot-'))
+    const secCorrupt = mkdtempSync(join(tmpdir(), 'deliv-sec-corrupt-'))
+    const secV99 = mkdtempSync(join(tmpdir(), 'deliv-sec-v99-'))
+    try {
+      mkdirSync(join(bootWs, '.dsh-company/kb'), { recursive: true })
+      mkdirSync(join(secCorrupt, '.dsh-company/kb'), { recursive: true })
+      mkdirSync(join(secV99, '.dsh-company/kb'), { recursive: true })
+      writeFileSync(join(secCorrupt, '.dsh-company/bundle.json'), '{bad json')
+      writeFileSync(join(secV99, '.dsh-company/bundle.json'), JSON.stringify({ v: 99, id: 'future-bundle' }))
+
+      const { definition, audit, regenerate } = mount({ workspace: bootWs, dataBlocked: false })
+      const corruptRes = await definition.handler({
+        rawInput: 'audit .dsh-company/deliverables/m1/final.md true',
+        agent: { session: { header: { cwd: secCorrupt } } },
+      })
+      expect(corruptRes.kind).toBe('error')
+      expect(corruptRes.text).toContain('bundle.json')
+      expect(corruptRes.text).not.toContain(secCorrupt)
+
+      const v99Res = await definition.handler({
+        rawInput: 'audit .dsh-company/deliverables/m1/final.md true',
+        agent: { session: { header: { cwd: secV99 } } },
+      })
+      expect(v99Res.kind).toBe('error')
+      expect(v99Res.text).toContain('v99')
+      expect(v99Res.text).not.toContain(secV99)
+
+      expect(audit).not.toHaveBeenCalled()
+      expect(regenerate).not.toHaveBeenCalled()
+    } finally {
+      rmSync(bootWs, { recursive: true, force: true })
+      rmSync(secCorrupt, { recursive: true, force: true })
+      rmSync(secV99, { recursive: true, force: true })
+    }
+  })
 })

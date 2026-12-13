@@ -13,9 +13,10 @@
  * 红配方：把 `parseSettingsCommand` 的 `auto` 分支删掉 → 「恢复自动」用例红；
  * 把未知值校验去掉 → 「未知值 fail-closed」用例红。
  */
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { Context } from '@deepseek-ai/cordis'
 import { afterEach, describe, expect, it } from 'vitest'
 import { blockCompanyWrites, unblockCompanyWrites } from '../../../packages/company-pack/src/host/run-bundle/write-gate.ts'
 import {
@@ -34,7 +35,10 @@ type Definition = {
   name: string
   description?: string
   input?: { hint: string }
-  handler: (input: { readonly rawInput: string }) => Promise<Result>
+  handler: (input: {
+    readonly rawInput: string
+    readonly agent?: { readonly session?: { readonly header?: { readonly cwd?: string } } }
+  }) => Promise<Result>
 }
 
 const roots: string[] = []
@@ -92,7 +96,7 @@ describe('parseSettingsCommand', () => {
 describe('/company-settings handler', () => {
   it('show 回当前与可选项', async () => {
     const def = mount()
-    const result = await def.handler({ rawInput: 'show', agent: { session: { header: { cwd: workspace() } } } } as never)
+    const result = await def.handler({ rawInput: 'show', agent: { session: { header: { cwd: workspace() } } } })
     expect(result.kind).toBe('success')
     expect(result.text).toContain('productType=auto')
     expect(result.text).toContain('business-software')
@@ -104,11 +108,11 @@ describe('/company-settings handler', () => {
     const root = workspace()
     // workspace 为空时命令退回会话 cwd；这里给 agent.cwd。
     const agent = { session: { header: { cwd: root } } }
-    const set = await def.handler({ rawInput: 'set productType hardware-software', agent } as never)
+    const set = await def.handler({ rawInput: 'set productType hardware-software', agent })
     expect(set.kind).toBe('success')
     expect(readStartupSettings(root).productType).toBe('hardware-software')
 
-    const cleared = await def.handler({ rawInput: 'set productType auto', agent } as never)
+    const cleared = await def.handler({ rawInput: 'set productType auto', agent })
     expect(cleared.kind).toBe('success')
     expect(readStartupSettings(root).productType).toBeNull()
   })
@@ -117,7 +121,7 @@ describe('/company-settings handler', () => {
     const def = mount()
     const root = workspace()
     const agent = { session: { header: { cwd: root } } }
-    const result = await def.handler({ rawInput: 'set productType retired-type', agent } as never)
+    const result = await def.handler({ rawInput: 'set productType retired-type', agent })
     expect(result.kind).toBe('error')
     expect(result.text).toContain('retired-type')
     expect(result.text).toContain('business-software')
@@ -128,9 +132,9 @@ describe('/company-settings handler', () => {
     const def = mount()
     const root = workspace()
     const agent = { session: { header: { cwd: root } } }
-    await def.handler({ rawInput: 'set deliveryMode project-services', agent } as never)
-    await def.handler({ rawInput: 'set wiki /x/wiki', agent } as never)
-    const result = await def.handler({ rawInput: 'reset', agent } as never)
+    await def.handler({ rawInput: 'set deliveryMode project-services', agent })
+    await def.handler({ rawInput: 'set wiki /x/wiki', agent })
+    const result = await def.handler({ rawInput: 'reset', agent })
     expect(result.kind).toBe('success')
     const settings = readStartupSettings(root)
     expect([settings.productType, settings.deliveryMode, settings.wiki]).toEqual([null, null, null])
@@ -158,13 +162,13 @@ describe('workspace 权威：会话 cwd ≠ boot workspace', () => {
     const def = mountWith(boot, refreshed)
     const agent = { session: { header: { cwd } } }
 
-    const set = await def.handler({ rawInput: 'set deliveryMode project-services', agent } as never)
+    const set = await def.handler({ rawInput: 'set deliveryMode project-services', agent })
     expect(set.kind).toBe('success')
     expect(readStartupSettings(cwd).deliveryMode).toBe('project-services')
     expect(readStartupSettings(boot).deliveryMode).toBeNull()
     expect(refreshed).toEqual([cwd])
 
-    const show = await def.handler({ rawInput: 'show', agent } as never)
+    const show = await def.handler({ rawInput: 'show', agent })
     expect(show.text).toContain('deliveryMode=project-services')
   })
 
@@ -172,7 +176,7 @@ describe('workspace 权威：会话 cwd ≠ boot workspace', () => {
     const boot = workspace()
     const refreshed: string[] = []
     const def = mountWith(boot, refreshed)
-    const result = await def.handler({ rawInput: 'set productType hardware-software', agent: {} } as never)
+    const result = await def.handler({ rawInput: 'set productType hardware-software', agent: {} })
     expect(result.kind).toBe('success')
     expect(readStartupSettings(boot).productType).toBe('hardware-software')
     expect(refreshed).toEqual([boot])
@@ -201,12 +205,12 @@ describe('en 命令面（双语单一源）', () => {
     expect(definition.description).not.toMatch(CJK)
     expect(definition.input?.hint).not.toMatch(CJK)
     const agent = { session: { header: { cwd: workspace() } } }
-    const usage = await definition.handler({ rawInput: 'frobnicate', agent } as never)
+    const usage = await definition.handler({ rawInput: 'frobnicate', agent })
     expect(usage.kind).toBe('error')
     expect(usage.text).not.toMatch(CJK)
-    const unknown = await definition.handler({ rawInput: 'set nope x', agent } as never)
+    const unknown = await definition.handler({ rawInput: 'set nope x', agent })
     expect(unknown.text).not.toMatch(CJK)
-    const show = await definition.handler({ rawInput: 'show', agent } as never)
+    const show = await definition.handler({ rawInput: 'show', agent })
     expect(show.kind).toBe('success')
     expect(show.text).not.toMatch(CJK)
   })
@@ -248,10 +252,10 @@ describe('en 命令面（双语单一源）', () => {
       workspace: root, dataBlocked: true, contentDir: CONTENT_DIR, text: zh => zh,
     })
     const agent = { session: { header: { cwd: root } } }
-    const set = await (definition as Definition).handler({ rawInput: 'set productType business-software', agent } as never)
+    const set = await (definition as Definition).handler({ rawInput: 'set productType business-software', agent })
     expect(set.kind).toBe('error')
     expect(set.text).toContain('公司数据已停写')
-    const show = await (definition as Definition).handler({ rawInput: 'show', agent } as never)
+    const show = await (definition as Definition).handler({ rawInput: 'show', agent })
     expect(show.kind).toBe('success')
     expect(readStartupSettings(root).productType).toBeNull()
   })
@@ -261,7 +265,7 @@ describe('en 命令面（双语单一源）', () => {
     mkdirSync(join(root, '.dsh-company', 'startup.json'), { recursive: true })
     const def = mount()
     const agent = { session: { header: { cwd: root } } }
-    const result = await def.handler({ rawInput: 'set productType business-software', agent } as never)
+    const result = await def.handler({ rawInput: 'set productType business-software', agent })
     expect(result.kind).toBe('error')
     expect(result.text).toContain('目录占用')
   })
@@ -283,7 +287,7 @@ describe('/company-settings en 损坏路径（BUG-338）', () => {
     const root = workspace()
     mkdirSync(join(root, '.dsh-company'), { recursive: true })
     writeFileSync(join(root, '.dsh-company', 'startup.json'), '{ not json')
-    const result = await (definition as Definition).handler({ rawInput: 'show', agent: { session: { header: { cwd: root } } } } as never)
+    const result = await (definition as Definition).handler({ rawInput: 'show', agent: { session: { header: { cwd: root } } } })
     expect(result.kind).toBe('success')
     expect(result.text).toContain('startup.json')
     expect(result.text).not.toMatch(/[\u3400-\u9fff]/u)
@@ -306,7 +310,7 @@ describe('/company-settings en 损坏路径（BUG-338）', () => {
     // 1) en 写失败（write-gate blocked + dir 占坑）零中文
     blockCompanyWrites('writer lease 丢失', 'writer lease lost')
     try {
-      const gated = await definition!.handler({ rawInput: 'reset', agent: { session: { header: { cwd: root } } } } as never)
+      const gated = await definition!.handler({ rawInput: 'reset', agent: { session: { header: { cwd: root } } } })
       expect(gated.kind).toBe('error')
       expect(gated.text).not.toMatch(/[\u3400-\u9fff]/u)
     } finally {
@@ -314,12 +318,12 @@ describe('/company-settings en 损坏路径（BUG-338）', () => {
     }
 
     mkdirSync(join(root, '.dsh-company', 'startup.json'), { recursive: true })
-    const dirErr = await definition!.handler({ rawInput: 'set productType business-software', agent: { session: { header: { cwd: root } } } } as never)
+    const dirErr = await definition!.handler({ rawInput: 'set productType business-software', agent: { session: { header: { cwd: root } } } })
     expect(dirErr.kind).toBe('error')
     expect(dirErr.text).not.toMatch(/[\u3400-\u9fff]/u)
 
     // 2) show 对 unsafe 不误报 corrupt / 损坏
-    const showUnsafe = await definition!.handler({ rawInput: 'show', agent: { session: { header: { cwd: root } } } } as never)
+    const showUnsafe = await definition!.handler({ rawInput: 'show', agent: { session: { header: { cwd: root } } } })
     expect(showUnsafe.kind).toBe('success')
     expect(showUnsafe.text.toLowerCase()).not.toContain('corrupt')
     expect(showUnsafe.text.toLowerCase()).toMatch(/unsafe|symlink|directory/)
@@ -329,11 +333,11 @@ describe('/company-settings en 损坏路径（BUG-338）', () => {
     mkdirSync(join(rootClean, '.dsh-company'), { recursive: true })
     const outside = mkdtempSync(join(tmpdir(), 'settings-wiki-sym-'))
     symlinkSync(outside, join(rootClean, '.dsh-company', 'startup.json'))
-    const symShow = await definition!.handler({ rawInput: 'show', agent: { session: { header: { cwd: rootClean } } } } as never)
+    const symShow = await definition!.handler({ rawInput: 'show', agent: { session: { header: { cwd: rootClean } } } })
     expect(symShow.kind).toBe('success')
     expect(symShow.text.toLowerCase()).toMatch(/unsafe|symlink/)
     rmSync(join(rootClean, '.dsh-company', 'startup.json'))
-    const placeholder = await definition!.handler({ rawInput: 'set wiki <my-wiki>', agent: { session: { header: { cwd: rootClean } } } } as never)
+    const placeholder = await definition!.handler({ rawInput: 'set wiki <my-wiki>', agent: { session: { header: { cwd: rootClean } } } })
     expect(placeholder.kind).toBe('error')
     expect(readStartupSettings(rootClean).wiki).toBeNull()
     rmSync(outside, { recursive: true, force: true })
@@ -362,5 +366,64 @@ describe('/company-settings en 损坏路径（BUG-338）', () => {
     writeFileSync(join(emptyDirWiki, 'index.md'), '# Wiki')
     const setValid = await def.handler({ rawInput: `set wiki ${emptyDirWiki}` })
     expect(setValid.text).not.toContain('不可用')
+  })
+
+  it('次工作区 bundle.json 损坏或 v99 时 set/reset 被拒（零写 startup.json），show 保持只读；主盘实时停写亦拦', async () => {
+    const language = createCompanyLanguageState('en')
+    let definition: Definition | undefined
+    const ctx = new Context()
+    ctx.provide('commands' as string, { register: (def: Definition) => { definition = def; return () => {} } })
+    const bootWs = workspace()
+    registerSettingsCommand(ctx, {
+      workspace: bootWs,
+      dataBlocked: false,
+      contentDir: CONTENT_DIR,
+      text: (zh, en) => language.text(zh, en),
+      language,
+    })
+
+    const secCorrupt = workspace()
+    mkdirSync(join(secCorrupt, '.dsh-company'), { recursive: true })
+    writeFileSync(join(secCorrupt, '.dsh-company/bundle.json'), '{bad json')
+
+    const secV99 = workspace()
+    mkdirSync(join(secV99, '.dsh-company'), { recursive: true })
+    writeFileSync(join(secV99, '.dsh-company/bundle.json'), JSON.stringify({ v: 99, id: 'future' }))
+
+    try {
+      for (const [sec, cmd] of [[secCorrupt, 'set productType hardware-software'], [secV99, 'reset']] as const) {
+        const res = await (definition as Definition).handler({
+          rawInput: cmd,
+          agent: { session: { header: { cwd: sec } } },
+        })
+        expect(res.kind).toBe('error')
+        expect(res.text).toContain('bundle.json')
+        expect(res.text).not.toContain(sec)
+        expect(res.text).not.toMatch(/[\u3400-\u9fff]/u)
+        expect(existsSync(join(sec, '.dsh-company/startup.json'))).toBe(false)
+
+        const showRes = await (definition as Definition).handler({
+          rawInput: 'show',
+          agent: { session: { header: { cwd: sec } } },
+        })
+        expect(showRes.kind).toBe('success')
+      }
+
+      // 主盘进入运行期停写态时 set 被实时拦截（不进入参数校验或写盘），show 仍可只读
+      blockCompanyWrites('运行中失锁', 'Lease lost during run')
+      try {
+        const liveBlockedSet = await (definition as Definition).handler({
+          rawInput: 'set deliveryMode productized',
+          agent: { session: { header: { cwd: bootWs } } },
+        })
+        expect(liveBlockedSet.kind).toBe('error')
+        expect(liveBlockedSet.text).toContain('Lease lost during run')
+        expect(existsSync(join(bootWs, '.dsh-company/startup.json'))).toBe(false)
+      } finally {
+        unblockCompanyWrites()
+      }
+    } finally {
+      await ctx.fiber.dispose()
+    }
   })
 })

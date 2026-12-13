@@ -772,4 +772,100 @@ describe('Eval Wave 4 Slice 4A/4B: real ToolRegistry restrict() diet & monotonic
     expect(res6.isError).toBe(true)
     expect(res6.text).toContain('upstream "drafts/mrd.md" does not exist yet')
   })
+
+  it('quality_loop_verdict_hash 在 cd 进子目录或切出盘后仍锚定公司盘根，限写 verdict 路径并守次盘停写闸门', async () => {
+    const env = await setupRealToolHost()
+    const { host, workspace } = env
+    const bootSub = join(workspace, 'packages', 'api')
+    const outsideDir = mkdtempSync(join(tmpdir(), 'vh-outside-'))
+    const secCorrupt = mkdtempSync(join(tmpdir(), 'vh-corrupt-'))
+    const secV99 = mkdtempSync(join(tmpdir(), 'vh-v99-'))
+    disposers.push(() => {
+      rmSync(outsideDir, { recursive: true, force: true })
+      rmSync(secCorrupt, { recursive: true, force: true })
+      rmSync(secV99, { recursive: true, force: true })
+    })
+
+    const rel = '.dsh-company/deliverables/m-cd/quality-loop/verdict-r1.md'
+    const abs = join(workspace, rel)
+    const noteRel = 'docs/note.md'
+    const noteBody = '<!-- quality-loop: round=1 verdict=pass body-sha256=to-fill -->\nexample note\n'
+    const finalRel = '.dsh-company/deliverables/m-cd/final.md'
+    const finalBody = '<!-- quality-loop: round=1 verdict=pass body-sha256=to-fill -->\nfinal\n'
+    const verdictBody = '## Verdict\npass\n'
+    mkdirSync(bootSub, { recursive: true })
+    mkdirSync(join(workspace, 'docs'), { recursive: true })
+    mkdirSync(join(workspace, '.dsh-company/deliverables/m-cd/quality-loop'), { recursive: true })
+    writeFileSync(abs, `<!-- quality-loop: round=1 verdict=pass body-sha256=to-fill -->\n${verdictBody}`)
+    writeFileSync(join(workspace, noteRel), noteBody)
+    writeFileSync(join(workspace, finalRel), finalBody)
+
+    for (const [dir, bundleContent] of [
+      [secCorrupt, '{bad json'],
+      [secV99, JSON.stringify({ v: 99, id: 'future' })],
+    ] as const) {
+      mkdirSync(join(dir, '.dsh-company/deliverables/m-cd/quality-loop'), { recursive: true })
+      writeFileSync(join(dir, '.dsh-company/bundle.json'), bundleContent)
+      writeFileSync(join(dir, rel), `<!-- quality-loop: round=1 verdict=pass body-sha256=to-fill -->\n${verdictBody}`)
+    }
+
+    const liveCwd = new WeakMap<object, string>()
+    host.provide('workingDirectory' as string, {
+      get: (session: object) => liveCwd.get(session) ?? workspace,
+    })
+
+    const pluginFiber = await host.plugin({
+      name: 'verdict-hash-anchor-test',
+      inject: ['tools'],
+      apply(ctx) {
+        registerVerdictHashTool(ctx, { workspace })
+      },
+    })
+    disposers.push(() => pluginFiber.dispose())
+
+    const vpEng = await createScopedAgent(env, { id: 's-vh-eng', preset: 'vp-eng', cwd: workspace })
+    const corruptEng = await createScopedAgent(env, { id: 's-vh-corrupt', preset: 'vp-eng', cwd: secCorrupt })
+    const v99Eng = await createScopedAgent(env, { id: 's-vh-v99', preset: 'vp-eng', cwd: secV99 })
+
+    // 1) cd 进子目录 `packages/api` 后，相对路径与工作区绝对路径均可 check 与 fix
+    liveCwd.set(vpEng.agent.session, bootSub)
+    const cdCheck = await callTool(host, vpEng.agent, 'quality_loop_verdict_hash', { path: rel, action: 'check' })
+    expect(cdCheck.text).toContain('mismatch')
+    const cdFix = await callTool(host, vpEng.agent, 'quality_loop_verdict_hash', { path: rel, action: 'fix' })
+    expect(cdFix.text).toContain('"ok":true')
+    expect(readFileSync(abs, 'utf8')).toContain(`body-sha256=${verdictBodyHash(verdictBody)}`)
+
+    // 2) workingDirectory 切到盘外 `/tmp/vh-outside-...` 时，仍锚定公司盘根，拒绝访问盘外文件
+    writeFileSync(join(outsideDir, 'verdict-r1.md'), `<!-- quality-loop: round=1 verdict=pass body-sha256=to-fill -->\n${verdictBody}`)
+    liveCwd.set(vpEng.agent.session, outsideDir)
+    const outRes = await callTool(host, vpEng.agent, 'quality_loop_verdict_hash', {
+      path: join(outsideDir, 'verdict-r1.md'),
+      action: 'check',
+    })
+    expect(outRes.text).toContain('"ok":false')
+    expect(outRes.text).toContain('outside workspace')
+    const stillOkCheck = await callTool(host, vpEng.agent, 'quality_loop_verdict_hash', { path: abs, action: 'check' })
+    expect(stillOkCheck.text).toContain('"ok":true')
+
+    // 3) `action: 'fix'` 严格限定 `.dsh-company/deliverables/<slug>/quality-loop/*.md`，拒绝 docs/note.md 与 final.md
+    liveCwd.set(vpEng.agent.session, workspace)
+    for (const nonVerdict of [noteRel, finalRel]) {
+      const denied = await callTool(host, vpEng.agent, 'quality_loop_verdict_hash', { path: nonVerdict, action: 'fix' })
+      expect(denied.text).toContain('"ok":false')
+      expect(denied.text).toContain('quality-loop')
+    }
+    expect(readFileSync(join(workspace, noteRel), 'utf8')).toBe(noteBody)
+    expect(readFileSync(join(workspace, finalRel), 'utf8')).toBe(finalBody)
+
+    // 4) 次盘 bundle.json 损坏或 v99 时拒绝 `fix`（不写盘），`check` 仍只读返回
+    for (const badAgent of [corruptEng.agent, v99Eng.agent]) {
+      const fixBlocked = await callTool(host, badAgent, 'quality_loop_verdict_hash', { path: rel, action: 'fix' })
+      expect(fixBlocked.text).toContain('"ok":false')
+      expect(fixBlocked.text).toContain('paused')
+      const checkReadonly = await callTool(host, badAgent, 'quality_loop_verdict_hash', { path: rel, action: 'check' })
+      expect(checkReadonly.text).toContain('mismatch')
+    }
+    expect(readFileSync(join(secCorrupt, rel), 'utf8')).toContain('body-sha256=to-fill')
+    expect(readFileSync(join(secV99, rel), 'utf8')).toContain('body-sha256=to-fill')
+  })
 })

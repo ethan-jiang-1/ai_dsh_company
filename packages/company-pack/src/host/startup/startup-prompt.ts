@@ -26,6 +26,7 @@ import { resolveStartupWorkspace } from './startup-workspace.ts'
 import { composedPresetOf } from '../prompt/handbook.ts'
 import { injectEachAgent } from '../run-bundle/for-each-agent.ts'
 import { checkWikiPointer, hasSyncableCompanyRoot, readStartupSettingsState } from './startup-store.ts'
+import { targetWorkspaceWriteBlockReason } from '../run-bundle/bundle-manifest.ts'
 
 /** section 名（测试与诊断用）。 */
 export const STARTUP_SETTINGS_SECTION = 'company:startup-settings'
@@ -172,7 +173,7 @@ export function registerStartupSettings(
     const workspace = resolveStartupWorkspace(bootWorkspace, agent)
     if (workspace === '') return
     // 首次安装时补一次派生：仅对已有合法公司工作区根的会话目录写 startup-options.json（BUG-532）。
-    if (options.writable !== false && hasSyncableCompanyRoot(workspace)) {
+    if (options.writable !== false && hasSyncableCompanyRoot(workspace) && targetWorkspaceWriteBlockReason(workspace) === null) {
       try {
         options.watch?.sync(workspace)
       } catch {

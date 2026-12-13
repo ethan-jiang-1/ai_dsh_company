@@ -23,7 +23,9 @@
  * 已注册命令与临时文件行为）；真启动恢复 = `tests/host/cultivation/revoke-journal.spec.ts`（不随包分发）。
  */
 import type { Context } from '@deepseek-ai/cordis'
+import { targetWorkspaceWriteBlockReason } from '../run-bundle/bundle-manifest.ts'
 import { blockedCompanyText, blockedCompanyTextPair } from '../commands/blocked-text.ts'
+import { CompanyWriteBlockedError, companyWriteBlockReason, companyWriteBlockReasonEn } from '../run-bundle/write-gate.ts'
 import { registerLocalizedCommand } from '../commands/localized-command.ts'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 // 纯类型导入：ctx.commands 的 Context 增强（服务本体由 base bundle 挂载，vendor patch 钉行）。
@@ -68,8 +70,6 @@ import {
 } from './cultivation-storage.ts'
 import { canonicalPath } from '../run-bundle/paths.ts'
 import { UnsafeCompanyPathError } from '../run-bundle/company-root.ts'
-import { currentPackMetadata, readBundleManifestState } from '../run-bundle/bundle-manifest.ts'
-import { CompanyWriteBlockedError, companyWriteBlockReason, companyWriteBlockReasonEn } from '../run-bundle/write-gate.ts'
 import { composedPresetOf } from '../prompt/handbook.ts'
 import { isDangerousRoot } from '../workspace/dangerous-roots.ts'
 import { WRITE_ERRNO_CODES, errnoCodeOf, redactHostPaths, writeFailureClause } from '../fs/write-failure.ts'
@@ -84,10 +84,11 @@ export interface CultivationHostConfig {
 /** 记录目录（相对会话 cwd；公司盘共享）。 */
 const RECORDS_REL = RUN_BUNDLE_PATHS.records
 
-/** 会话角色 + cwd 的最小读面（工具与命令共用）。 */
+/** 会话角色 + cwd + 不可变初始 header.cwd 的最小读面（工具与命令共用）。 */
 interface SessionFace {
   readonly role: string
   readonly cwd: string
+  readonly headerCwd?: string | undefined
 }
 
 /** 命令/工具执行上下文里 Agent 的最小结构面（本地声明，不引 dsh-agent 类型图）。 */
@@ -163,7 +164,8 @@ async function resolveSessionFace(ctx: Context, agent: AgentLike | undefined, si
   if (typeof role !== 'string' || role === '' || !ROSTER.has(role)) return null
   const cwd = await resolveAgentCwd(ctx, agent, signal)
   if (typeof cwd !== 'string' || cwd === '') return null
-  return { role, cwd }
+  const headerCwd = typeof header?.cwd === 'string' && header.cwd !== '' ? header.cwd : undefined
+  return { role, cwd, ...(headerCwd === undefined ? {} : { headerCwd }) }
 }
 
 function isPlainDirNoSymlink(target: string): boolean {
@@ -175,39 +177,75 @@ function isPlainDirNoSymlink(target: string): boolean {
   }
 }
 
-function isInitializedSecondaryCompanyRoot(cwd: string, primaryRoot: string): boolean {
+function isInsideRoot(root: string, target: string): boolean {
+  const rel = relative(root, target)
+  return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel))
+}
+
+function isInitializedSecondaryCompanyRootDir(cwd: string, primaryRoot: string): boolean {
   if (cwd === '' || isDangerousRoot(cwd)) return false
-  const rel = relative(primaryRoot, cwd)
   // 若 cwd 在 primaryRoot 内部（子目录），禁止分叉写第二份培养账本
-  if (rel === '' || (!rel.startsWith('..') && !isAbsolute(rel))) return false
+  if (isInsideRoot(primaryRoot, cwd)) return false
   const companyDir = join(cwd, '.dsh-company')
   if (!isPlainDirNoSymlink(companyDir)) return false
-  const hasMarkers = isPlainDirNoSymlink(join(companyDir, 'kb')) || isPlainDirNoSymlink(join(companyDir, 'cultivation'))
-  if (!hasMarkers) return false
-  const bundleState = readBundleManifestState(cwd, currentPackMetadata())
-  return bundleState.status !== 'corrupt' && bundleState.status !== 'unsupported'
+  return isPlainDirNoSymlink(join(companyDir, 'kb')) || isPlainDirNoSymlink(join(companyDir, 'cultivation'))
+}
+
+function targetWriteScopeResult(targetRoot: string): { readonly root: string; readonly problem?: string; readonly problemEn?: string } {
+  const targetBlock = targetWorkspaceWriteBlockReason(targetRoot)
+  if (targetBlock === null) return { root: targetRoot }
+  const paused = blockedCompanyTextPair(targetBlock.zh, '培养', 'cultivating', targetBlock.en)
+  return { root: targetRoot, problem: paused.zh, problemEn: paused.en }
+}
+
+function escapedCompanyRootError(fallbackRoot: string): { readonly root: string; readonly problem: string; readonly problemEn: string } {
+  return {
+    root: fallbackRoot,
+    problem: '当前工作目录已离开公司盘根（禁止在盘外读写培养数据）；请切回公司工作区目录或用公司盘根重开会话。',
+    problemEn: 'The current working directory has left the company root (cultivation data cannot stay outside the workspace); switch back inside the company workspace or reopen at the company root.',
+  }
+}
+
+function uninitializedScopeError(fallbackRoot: string): { readonly root: string; readonly problem: string; readonly problemEn: string } {
+  return {
+    root: fallbackRoot,
+    problem: '公司数据只写 bundle 的公司盘根或已初始化次工作区；请在侧栏以公司盘根开新会话，不要在子目录或盘外会话里培养。',
+    problemEn: 'Company data writes are limited to the bundle company root or an initialized company workspace; open a new session at the company root in the sidebar instead of cultivating in a subdirectory or outside the root.',
+  }
 }
 
 /**
- * 公司数据作用域：允许启动盘根或合法已初始化的次工作区公司盘根；拒绝子目录与未初始化目录（BUG-481）。
- * @param face - 会话角色 + cwd。
- * @param companyHome - bundle 解析出的启动公司盘根（已 canonical）。
- * @returns 可写根；或一句给用户看的问题。
+ * 公司数据作用域：允许主/次公司盘根启动后经 `working_directory` 切入内部子目录（锚回所属盘根，BUG-676），
+ * 兼容空白切预设后按合法 `workingDirectory` 落根（BUG-480），禁止从盘内切出外部、从子目录直接启动（BUG-481）
+ * 与在 `corrupt`/`unsupported` 工作区写入（BUG-677）；提示文案不含主机绝对路径。
  */
 function companyScopeOf(
   face: SessionFace,
   companyHome: string | undefined,
 ): { readonly root: string; readonly problem?: string; readonly problemEn?: string } {
-  const cwd = canonicalPath(face.cwd)
-  if (companyHome === undefined) return { root: cwd }
-  const root = canonicalPath(companyHome)
-  if (cwd === root) return { root }
-  if (isInitializedSecondaryCompanyRoot(cwd, root)) return { root: cwd }
-  return {
-    root,
-    problem: `公司数据只写 bundle 的公司盘根（${root}）；当前会话 cwd 是 ${cwd}。请在侧栏以公司盘根开新会话，不要在子目录/盘外会话里培养。`,
-    problemEn: `Company data writes are limited to the bundle company root (${root}); this session cwd is ${cwd}. Open a new session at the company root in the sidebar instead of cultivating in a subdirectory or outside the root.`,
+  const liveCwd = canonicalPath(face.cwd)
+  const header = face.headerCwd !== undefined ? canonicalPath(face.headerCwd) : undefined
+  if (companyHome === undefined) {
+    if (header !== undefined) {
+      return isInsideRoot(header, liveCwd) ? targetWriteScopeResult(header) : escapedCompanyRootError(header)
+    }
+    return targetWriteScopeResult(liveCwd)
   }
+  const root = canonicalPath(companyHome)
+  if (header === root) {
+    return isInsideRoot(root, liveCwd) ? targetWriteScopeResult(root) : escapedCompanyRootError(root)
+  }
+  if (header !== undefined && header !== root && isInitializedSecondaryCompanyRootDir(header, root)) {
+    const targetBlock = targetWorkspaceWriteBlockReason(header)
+    if (targetBlock !== null) {
+      const paused = blockedCompanyTextPair(targetBlock.zh, '培养', 'cultivating', targetBlock.en)
+      return { root: header, problem: paused.zh, problemEn: paused.en }
+    }
+    return isInsideRoot(header, liveCwd) ? { root: header } : escapedCompanyRootError(header)
+  }
+  if (liveCwd === root) return targetWriteScopeResult(root)
+  if (isInitializedSecondaryCompanyRootDir(liveCwd, root)) return targetWriteScopeResult(liveCwd)
+  return uninitializedScopeError(root)
 }
 
 function splitBody(raw: string): { readonly head: string; readonly body: string } {
@@ -1300,8 +1338,9 @@ export function registerCultivation(
       if (face === null) {
         return { id: '', recorded: false, note: '提案需要公司角色会话上下文（agent preset + cwd）。' }
       }
-      if (dataBlocked) {
-        return { id: '', recorded: false, note: blockedCompanyText(blockedReason, '记录提案') }
+      const liveBlock = companyWriteBlockReason()
+      if (dataBlocked || liveBlock !== null) {
+        return { id: '', recorded: false, note: blockedCompanyText(liveBlock ?? blockedReason, '记录提案') }
       }
       const scope = companyScopeOf(face, companyHome)
       if (scope.problem !== undefined) {

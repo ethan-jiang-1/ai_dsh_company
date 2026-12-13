@@ -27,6 +27,7 @@ import { nodeCultivationStorage, UnsafeCultivationPathError } from '../../../pac
 import { planBundleManifest, writeBundleManifest } from '../../../packages/company-pack/src/host/run-bundle/bundle-manifest.ts'
 import { appendUpgradeLog } from '../../../packages/company-pack/src/host/run-bundle/bundle-manifest.ts'
 import { writePendingRevoke } from '../../../packages/company-pack/src/host/cultivation/revoke-journal.ts'
+import { writeVerdictFileAtomic } from '../../../packages/company-pack/src/host/commands/verdict-hash-tool.ts'
 import { regenerateCatalog } from '../../../packages/company-pack/src/host/ledger/catalog.ts'
 import { exportGovernance } from '../../../packages/company-pack/src/host/ledger/governance-export.ts'
 import { writePresentedLedger, type PresentedLedger } from '../../../packages/company-pack/src/host/ledger/presented-ledger.ts'
@@ -135,6 +136,17 @@ const WRITERS: readonly Writer[] = [
     run: (workspace) =>{  writePendingRevoke(workspace, {
       schema: 1, role: 'ceo', slug: 'm1', revokedAt: 'x', createdAt: 'x', records: [],
     }) },
+  },
+  {
+    id: 'verdict.fix',
+    target: 'deliverables/m1/quality-loop/verdict-r1.md',
+    run: (workspace) => {
+      writeVerdictFileAtomic(
+        workspace,
+        '.dsh-company/deliverables/m1/quality-loop/verdict-r1.md',
+        '<!-- quality-loop: round=1 verdict=pass body-sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855 -->\n',
+      )
+    },
   },
 ]
 

@@ -166,6 +166,14 @@ export const CARRIERS: CarrierEntry[] = [
     coveredBy: 'company-root-safety',
   },
   {
+    id: 'verdict.fix',
+    module: 'packages/company-pack/src/host/commands/verdict-hash-tool.ts',
+    symbol: 'writeVerdictFileAtomic',
+    kind: 'writer',
+    companyRoot: true,
+    coveredBy: 'company-root-safety',
+  },
+  {
     id: 'company.fileProblem',
     module: 'packages/company-pack/src/host/run-bundle/company-root.ts',
     symbol: 'companyFileProblem',

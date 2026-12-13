@@ -17,10 +17,9 @@ import {
 import {
   appendUpgradeLog,
   bundleManifestPath,
-  currentPackMetadata,
   planBundleManifest,
-  readBundleManifestState,
   resolvePackMetadata,
+  targetWorkspaceWriteBlockReason,
   writeBundleManifest,
 } from './host/run-bundle/bundle-manifest.ts'
 import { companyWriteBlockReason } from './host/run-bundle/write-gate.ts'
@@ -255,9 +254,9 @@ export async function apply(ctx: Context, config: HostConfig = {}): Promise<void
     const cwd = canonicalPath(targetPath)
     if (cwd === '' || cwd === workspace || isDangerousRoot(cwd)) return
     if (!hasSafeCompanyRoot(cwd, true)) return
-    const secondaryBundleState = readBundleManifestState(cwd, currentPackMetadata(import.meta.url))
-    if (secondaryBundleState.status === 'corrupt' || secondaryBundleState.status === 'unsupported') {
-      logHost(ctx, 'warn', `company-pack: secondary workspace ${cwd} bundle.json ${secondaryBundleState.status} (${secondaryBundleState.error}); skipped read-only`)
+    const secondaryBlock = targetWorkspaceWriteBlockReason(cwd, import.meta.url)
+    if (secondaryBlock !== null) {
+      logHost(ctx, 'warn', `company-pack: secondary workspace ${cwd} skipped (${secondaryBlock.en})`)
       return
     }
     try {
@@ -345,11 +344,16 @@ export async function apply(ctx: Context, config: HostConfig = {}): Promise<void
     if (runtime.dataBlocked || companyWriteBlockReason() !== null || ledgerForWorkspace === undefined) return
     const targetWorkspace = resolveEventWorkspace(session)
     if (targetWorkspace === '') return
+    const targetBlock = targetWorkspaceWriteBlockReason(targetWorkspace, import.meta.url)
+    if (targetBlock !== null) {
+      logHost(ctx, 'warn', `company-pack: deliverables/presented skipped on blocked target workspace (${targetBlock.en})`)
+      return
+    }
     try {
       const observed = presentedFromEvent(event, targetWorkspace)
       if (observed.paths.size === 0 && observed.slugs.size === 0) return
       void ledgerForWorkspace(targetWorkspace).then(async (store) => {
-        if (companyWriteBlockReason() !== null) return
+        if (companyWriteBlockReason() !== null || targetWorkspaceWriteBlockReason(targetWorkspace, import.meta.url) !== null) return
         const recorded = await recordLedger(store, observed)
         if (recorded.ledger === undefined) {
           logHost(ctx, 'warn', `company-pack 成品目录 present 投影未写账本（${recorded.warning ?? '未知原因'}）`)

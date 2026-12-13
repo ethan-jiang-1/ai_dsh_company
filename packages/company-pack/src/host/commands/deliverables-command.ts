@@ -13,6 +13,7 @@ import { auditLedger, type PresentedLedgerStore } from '../ledger/presented-doma
 import { regenerateCatalog } from '../ledger/catalog.ts'
 import type { ExportLedgerSource } from '../ledger/governance-export.ts'
 import { companyWriteBlockReason, companyWriteBlockReasonEn } from '../run-bundle/write-gate.ts'
+import { targetWorkspaceWriteBlockReason } from '../run-bundle/bundle-manifest.ts'
 
 export const DELIVERABLES_USAGE = '用法：/deliverables audit .dsh-company/deliverables/<dir>/final.md true|false'
 const DELIVERABLES_USAGE_EN = 'Usage: /deliverables audit .dsh-company/deliverables/<dir>/final.md true|false'
@@ -92,6 +93,8 @@ export function ledgerStoreLabel(
   return text(zh[kind] ?? kind, en[kind] ?? kind)
 }
 
+const AUDIT_ACTION_ZH = '审计'
+
 /** 注册 `/deliverables` 命令；行为与抽取前逐字一致。 */
 export function registerDeliverablesCommand(ctx: Context, options: DeliverablesCommandOptions): void {
   const audit = options.audit ?? auditLedger
@@ -109,7 +112,7 @@ export function registerDeliverablesCommand(ctx: Context, options: DeliverablesC
       if (options.dataBlocked || liveBlock !== null) {
         const livePaused = blockedCompanyTextPair(
           liveBlock ?? options.blockedReason,
-          '审计',
+          AUDIT_ACTION_ZH,
           'auditing',
           liveBlock !== null ? (companyWriteBlockReasonEn() ?? undefined) : options.blockedReasonEn,
         )
@@ -118,6 +121,11 @@ export function registerDeliverablesCommand(ctx: Context, options: DeliverablesC
       const parsed = parseDeliverablesAudit(rawInput, text)
       if (!parsed.ok) return { kind: 'error' as const, text: parsed.text }
       const targetWorkspace = commandWorkspace(options.workspace, agent)
+      const targetBlock = targetWorkspace === '' ? null : targetWorkspaceWriteBlockReason(targetWorkspace)
+      if (targetBlock !== null) {
+        const paused = blockedCompanyTextPair(targetBlock.zh, AUDIT_ACTION_ZH, 'auditing', targetBlock.en)
+        return { kind: 'error' as const, text: text(paused.zh, paused.en) }
+      }
       const storePromise = targetWorkspace === ''
         ? undefined
         : (options.ledgerStoreFor !== undefined ? options.ledgerStoreFor(targetWorkspace) : options.ledgerStorePromise)

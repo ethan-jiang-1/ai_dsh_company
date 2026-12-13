@@ -123,6 +123,8 @@ function atomicWriteFile(path: string, data: string): void {
   }
 }
 
+const MISSING_PACK_META_ZH = 'pack package.json 缺 name/version：'
+
 /** 从本模块位置读当前 pack 的 name/version（boot 对账用）。 */
 export function currentPackMetadata(moduleUrl: string = import.meta.url): PackMetadata {
   // 源码模块在 src/host/run-bundle（../../../=包根），bundled 后在 lib/index.js（../=包根）。
@@ -130,7 +132,7 @@ export function currentPackMetadata(moduleUrl: string = import.meta.url): PackMe
     const path = fileURLToPath(new URL(rel, moduleUrl))
     if (!existsSync(path)) continue
     const pkg = JSON.parse(readFileSync(path, 'utf8')) as { name?: unknown; version?: unknown }
-    if (typeof pkg.name !== 'string' || typeof pkg.version !== 'string') throw new Error(`pack package.json 缺 name/version：${path}`)
+    if (typeof pkg.name !== 'string' || typeof pkg.version !== 'string') throw new Error(`${MISSING_PACK_META_ZH}${path}`)
     return { name: pkg.name, version: pkg.version }
   }
   throw new Error('pack package.json 不在模块附近')
@@ -141,7 +143,7 @@ export function resolvePackMetadata(moduleUrl: string): PackMetadata {
   const path = fileURLToPath(new URL('../package.json', moduleUrl))
   const pkg = JSON.parse(readFileSync(path, 'utf8')) as { name?: unknown; version?: unknown }
   if (typeof pkg.name !== 'string' || typeof pkg.version !== 'string') {
-    throw new Error(`pack package.json 缺 name/version：${path}`)
+    throw new Error(`${MISSING_PACK_META_ZH}${path}`)
   }
   return { name: pkg.name, version: pkg.version }
 }
@@ -158,6 +160,40 @@ export type BundleManifestState =
   | { readonly status: 'unsupported'; readonly path: string; readonly version: number; readonly error: string }
   | { readonly status: 'legacy'; readonly path: string; readonly version: 2; readonly manifest: { readonly id?: unknown; readonly createdAt?: unknown; readonly pack?: unknown } }
   | { readonly status: 'ok'; readonly path: string; readonly manifest: BundleManifest }
+
+export interface TargetWorkspaceWriteBlock {
+  readonly status: 'corrupt' | 'unsupported'
+  readonly zh: string
+  readonly en: string
+}
+
+/**
+ * 检查目标工作区的 `.dsh-company/bundle.json` 是否处于禁写态（损坏/不安全或更高版本）。
+ * `ok`、`missing`（未初始化合成测试盘或首启前）与 `legacy`（可就地升级的 v2）均返回 `null`。
+ * 返回文案不含主机绝对路径，供跨工作区写入口统一复用（BUG-677 / BUG-680）。
+ */
+export function targetWorkspaceWriteBlockReason(
+  workspace: string,
+  moduleUrl: string = import.meta.url,
+): TargetWorkspaceWriteBlock | null {
+  if (workspace.trim() === '') return null
+  const state = readBundleManifestState(workspace, currentPackMetadata(moduleUrl))
+  if (state.status === 'corrupt') {
+    return {
+      status: 'corrupt',
+      zh: '目标工作区的 .dsh-company/bundle.json 损坏或路径不安全，已暂停写入以防误覆盖',
+      en: 'target workspace .dsh-company/bundle.json is corrupt or unsafe; writes are paused to prevent clobbering',
+    }
+  }
+  if (state.status === 'unsupported') {
+    return {
+      status: 'unsupported',
+      zh: `.dsh-company/bundle.json v${String(state.version)}（${state.error}）`,
+      en: `target workspace .dsh-company/bundle.json version (v${String(state.version)}) is newer than supported v${String(BUNDLE_MANIFEST_VERSION)}; writes are paused to prevent downgrade corruption`,
+    }
+  }
+  return null
+}
 
 interface ManifestValidation {
   readonly ok: boolean
@@ -226,7 +262,7 @@ export function readBundleManifestState(workspace: string, expectedPack?: PackMe
         status: 'unsupported',
         path,
         version: validation.unsupportedVersion,
-        error: validation.error ?? '更高版本',
+        error: validation.error ?? 'unsupported',
       }
     }
     if (validation.legacyVersion === 2) {
@@ -234,7 +270,7 @@ export function readBundleManifestState(workspace: string, expectedPack?: PackMe
       return { status: 'legacy', path, version: 2, manifest: legacy }
     }
     if (!validation.ok || validation.manifest === undefined) {
-      return { status: 'corrupt', path, error: validation.error ?? '形状不符' }
+      return { status: 'corrupt', path, error: validation.error ?? 'invalid' }
     }
     return { status: 'ok', path, manifest: validation.manifest }
   } catch (error) {

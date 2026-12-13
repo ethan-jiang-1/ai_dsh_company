@@ -7,6 +7,8 @@
  */
 import type { Context } from '@deepseek-ai/cordis'
 import { blockedCompanyTextPair } from './blocked-text.ts'
+import { targetWorkspaceWriteBlockReason } from '../run-bundle/bundle-manifest.ts'
+import { companyWriteBlockReason, companyWriteBlockReasonEn } from '../run-bundle/write-gate.ts'
 import { registerLocalizedCommand } from './localized-command.ts'
 import { resolveStartupWorkspace } from '../startup/startup-workspace.ts'
 import {
@@ -115,6 +117,8 @@ function localizedErrorDetail(error: unknown, lang: 'zh' | 'en'): string {
   return String(error)
 }
 
+const SETTINGS_ACTION_ZH = '设置'
+
 /** 注册 `/company-settings`。 */
 export function registerSettingsCommand(ctx: Context, options: SettingsCommandOptions): void {
   const text = options.text
@@ -128,21 +132,28 @@ export function registerSettingsCommand(ctx: Context, options: SettingsCommandOp
     input: { hint: text(STARTUP_COMMAND_COPY.hint.zh, STARTUP_COMMAND_COPY.hint.en) },
     handler: ({ rawInput, agent }: { readonly rawInput: string; readonly agent?: StartupAgentLike }) => {
       const lang = langOf()
-      // 停写回执也随语言（BUG-338/BUG-510）：与 /cultivation 同用成对措辞。
-      const paused = blockedCompanyTextPair(options.blockedReason, '设置', 'changing settings', options.blockedReasonEn)
+      // 停写回执也随语言（BUG-338/BUG-510）：结合运行期 lease 与次盘 manifest 状态实时判定（BUG-677）。
+      const liveBlock = companyWriteBlockReason()
+      const blocked = options.dataBlocked || liveBlock !== null
+      const paused = blockedCompanyTextPair(
+        liveBlock ?? options.blockedReason,
+        SETTINGS_ACTION_ZH,
+        'changing settings',
+        liveBlock !== null ? (companyWriteBlockReasonEn() ?? undefined) : options.blockedReasonEn,
+      )
       const pausedText = (): string => text(paused.zh, paused.en)
       // 会话 cwd 优先：面板按 Lead 会话读，写必须落在同一份（BUG-081）。
       const workspace = resolveStartupWorkspace(options.workspace, agent)
       if (workspace === '') {
         return {
           kind: 'error' as const,
-          text: options.dataBlocked
+          text: blocked
             ? pausedText()
             : text(STARTUP_COMMAND_COPY.noWorkspace.zh, STARTUP_COMMAND_COPY.noWorkspace.en),
         }
       }
       const parsed = parseSettingsCommand(rawInput)
-      if (options.dataBlocked && parsed.kind !== 'show') {
+      if (blocked && parsed.kind !== 'show') {
         return { kind: 'error' as const, text: pausedText() }
       }
       if (parsed.kind === 'error') {
@@ -150,6 +161,13 @@ export function registerSettingsCommand(ctx: Context, options: SettingsCommandOp
           ? STARTUP_COMMAND_COPY.unknownField(parsed.field ?? '', STARTUP_FIELDS.join(' / '))
           : STARTUP_COMMAND_COPY.usage
         return { kind: 'error' as const, text: text(copy.zh, copy.en) }
+      }
+      if (parsed.kind !== 'show') {
+        const targetBlock = targetWorkspaceWriteBlockReason(workspace)
+        if (targetBlock !== null) {
+          const targetPaused = blockedCompanyTextPair(targetBlock.zh, SETTINGS_ACTION_ZH, 'changing settings', targetBlock.en)
+          return { kind: 'error' as const, text: text(targetPaused.zh, targetPaused.en) }
+        }
       }
 
       const currentState = readStartupSettingsState(workspace)

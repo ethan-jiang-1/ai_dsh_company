@@ -4,13 +4,17 @@
  * workflows because all presets dropped `@deepseek-ai/dsh-tool-bash` (BUG-428).
  */
 import { createHash } from 'node:crypto'
-import { readFileSync, writeFileSync } from 'node:fs'
-import { isAbsolute, resolve } from 'node:path'
+import { existsSync, readFileSync } from 'node:fs'
+import { isAbsolute, relative, resolve } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import { checkVerdictText, fixVerdictText, normalizeVerdictBody } from '../../lib/docs/verdict-hash.ts'
 import type { CompanyLanguageState } from '../language/company-language.ts'
-import { plainFileProblem } from '../fs/safe-file.ts'
+import { isInside, plainFileProblem } from '../fs/safe-file.ts'
+import { redactHostPaths } from '../fs/write-failure.ts'
+import { canonicalPath, findCompanyWorkspaceRoot } from '../run-bundle/paths.ts'
+import { writeCompanyAtomic } from '../run-bundle/company-root.ts'
+import { targetWorkspaceWriteBlockReason } from '../run-bundle/bundle-manifest.ts'
 import { companyWriteBlockReason, companyWriteBlockReasonEn } from '../run-bundle/write-gate.ts'
 
 export interface VerdictHashToolOptions {
@@ -30,21 +34,51 @@ function sha256Normalized(normalizedBody: string): string {
   return createHash('sha256').update(normalizedBody, 'utf8').digest('hex')
 }
 
-function resolveWorkspaceRoot(ctx: Context, exec: { readonly agent?: unknown }, configuredWorkspace?: string): string | undefined {
+const VERDICT_REL_RE = /^\.dsh-company\/deliverables\/[^/]+\/quality-loop\/[^/]+\.md$/
+
+function resolveSessionWorkspaces(
+  ctx: Context,
+  exec: { readonly agent?: unknown },
+  configuredWorkspace?: string,
+): { readonly anchorRoot: string | undefined; readonly liveCwd: string | undefined } {
   const agent = exec.agent as { readonly session?: { readonly header?: { readonly cwd?: unknown } } } | undefined
   const getSvc = (ctx as { readonly get?: (name: string) => unknown }).get
   const wd = typeof getSvc === 'function'
     ? getSvc.call(ctx, 'workingDirectory') as { get?(session: unknown): unknown } | undefined
     : undefined
+  let liveCwd: string | undefined
   if (typeof wd?.get === 'function' && agent?.session !== undefined) {
     try {
       const live = wd.get(agent.session)
-      if (typeof live === 'string' && live !== '') return live
+      if (typeof live === 'string' && live.trim() !== '') liveCwd = live
     } catch { /* intentional-fallback: fall back to frozen header cwd */ }
   }
   const sessionCwd = agent?.session?.header?.cwd
-  if (typeof sessionCwd === 'string' && sessionCwd !== '') return sessionCwd
-  return configuredWorkspace !== undefined && configuredWorkspace !== '' ? configuredWorkspace : undefined
+  const headerAnchor = typeof sessionCwd === 'string' && sessionCwd.trim() !== ''
+    ? (findCompanyWorkspaceRoot(sessionCwd, false) ?? sessionCwd)
+    : undefined
+  const configured = configuredWorkspace !== undefined && configuredWorkspace.trim() !== '' ? configuredWorkspace : undefined
+  const liveAnchor = liveCwd !== undefined ? (findCompanyWorkspaceRoot(liveCwd, false) ?? liveCwd) : undefined
+  return {
+    anchorRoot: headerAnchor ?? configured ?? liveAnchor,
+    liveCwd,
+  }
+}
+
+function resolveVerdictTargetPath(anchorRoot: string, liveCwd: string | undefined, rawPath: string): string {
+  if (isAbsolute(rawPath)) return resolve(rawPath)
+  const fromAnchor = resolve(anchorRoot, rawPath)
+  const norm = rawPath.replaceAll('\\', '/').replace(/^\.\//, '')
+  if (norm.startsWith('.dsh-company/') || existsSync(fromAnchor)) return fromAnchor
+  if (liveCwd !== undefined && isInside(canonicalPath(anchorRoot), canonicalPath(liveCwd))) {
+    return resolve(liveCwd, rawPath)
+  }
+  return fromAnchor
+}
+
+/** 通过公司盘统一原子写原语写回 quality-loop 裁决文件（供 `company-root-safety` 矩阵验证，BUG-680）。 */
+export function writeVerdictFileAtomic(workspace: string, relPosix: string, content: string): void {
+  writeCompanyAtomic(workspace, relPosix, content)
 }
 
 /** Register `quality_loop_verdict_hash` tool on the host plugin context. */
@@ -89,8 +123,8 @@ export function registerVerdictHashTool(ctx: Context, options: VerdictHashToolOp
           const hash = verdictBodyHash(typeof args.body === 'string' ? args.body : '')
           return { ok: true, hash, note: `body-sha256=${hash}` }
         }
-        const workspace = resolveWorkspaceRoot(ctx, exec, options.workspace)
-        if (workspace === undefined) {
+        const { anchorRoot, liveCwd } = resolveSessionWorkspaces(ctx, exec, options.workspace)
+        if (anchorRoot === undefined) {
           return {
             ok: false,
             note: 'Cannot resolve active workspace directory for verdict file access.',
@@ -103,8 +137,8 @@ export function registerVerdictHashTool(ctx: Context, options: VerdictHashToolOp
             note: 'Parameter `path` is required when action is `fix` or `check`.',
           }
         }
-        const target = isAbsolute(rawPath) ? resolve(rawPath) : resolve(workspace, rawPath)
-        const problem = plainFileProblem(workspace, target)
+        const target = resolveVerdictTargetPath(anchorRoot, liveCwd, rawPath)
+        const problem = plainFileProblem(anchorRoot, target)
         if (problem !== null) {
           return {
             ok: false,
@@ -123,8 +157,19 @@ export function registerVerdictHashTool(ctx: Context, options: VerdictHashToolOp
                 : (options.blockedReasonEn ?? options.blockedReason ?? 'workspace writes paused')
               return { ok: false, note: `Company data writes are paused (${reason}).` }
             }
+            const targetBlock = targetWorkspaceWriteBlockReason(anchorRoot)
+            if (targetBlock !== null) {
+              return { ok: false, note: `Company data writes are paused (${targetBlock.en}).` }
+            }
+            const relPosix = relative(canonicalPath(anchorRoot), canonicalPath(target)).replaceAll('\\', '/')
+            if (!VERDICT_REL_RE.test(relPosix)) {
+              return {
+                ok: false,
+                note: `Forbidden: action="fix" is restricted to quality-loop verdict markdown files under .dsh-company/deliverables/<slug>/quality-loop/*.md (${rawPath}).`,
+              }
+            }
             const { text: updated, hash } = fixVerdictText(current, sha256Normalized)
-            writeFileSync(target, updated, 'utf8')
+            writeVerdictFileAtomic(anchorRoot, relPosix, updated)
             return { ok: true, hash, note: `body-sha256=${hash}` }
           }
           const checked = checkVerdictText(current, sha256Normalized)
@@ -145,7 +190,7 @@ export function registerVerdictHashTool(ctx: Context, options: VerdictHashToolOp
         } catch (error) {
           return {
             ok: false,
-            note: error instanceof Error ? error.message : String(error),
+            note: redactHostPaths(error instanceof Error ? error.message : String(error)),
           }
         }
       }

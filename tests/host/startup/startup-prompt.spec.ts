@@ -8,7 +8,7 @@
  * ③ `wiki` 带「先读 index 再钻页」的用法提示，且按指针位置分三档（A4：内可写 / 外只读 / 失效警示）；
  * ④ 文本不是静态快照：同一设置对象重复取词结果一致（活读由注册处 thunk 保证）。
  */
-import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -396,6 +396,50 @@ describe('registerStartupSettings', () => {
       watch.dispose()
       rmSync(boot, { recursive: true, force: true })
       rmSync(normalRepo, { recursive: true, force: true })
+    }
+  })
+
+  it('次工作区 bundle.json 为 corrupt 或高版本 v99 时，registerStartupSettings 不触发 watch.sync 写入', () => {
+    const boot = mkdtempSync(join(tmpdir(), 'startup-sec-boot-'))
+    const secCorrupt = mkdtempSync(join(tmpdir(), 'startup-sec-corrupt-'))
+    const secV99 = mkdtempSync(join(tmpdir(), 'startup-sec-v99-'))
+    mkdirSync(join(boot, '.dsh-company', 'kb'), { recursive: true })
+    mkdirSync(join(secCorrupt, '.dsh-company', 'kb'), { recursive: true })
+    writeFileSync(join(secCorrupt, '.dsh-company', 'bundle.json'), '{bad json')
+    mkdirSync(join(secV99, '.dsh-company', 'kb'), { recursive: true })
+    writeFileSync(join(secV99, '.dsh-company', 'bundle.json'), JSON.stringify({ v: 99, id: 'future' }))
+
+    const syncCalls: string[] = []
+    try {
+      for (const cwd of [secCorrupt, secV99]) {
+        const listeners = new Map<string, ((payload: unknown) => void)[]>()
+        const ctx = {
+          logger: { warn: () => {} },
+          on: (name: string, listener: (payload: unknown) => void) => {
+            listeners.set(name, [...(listeners.get(name) ?? []), listener])
+          },
+        }
+        const agent = {
+          session: { header: { cwd } },
+          ctx: {
+            get: (name: string) => name === 'agentPresets' ? { composedPreset: () => 'ceo' } : undefined,
+            inject: (_deps: readonly string[], cb: (scope: unknown) => void) => {
+              cb({ systemPrompt: { section: () => () => {} } })
+              return { dispose: async () => {} }
+            },
+          },
+        }
+        registerStartupSettings(ctx as never, boot, {
+          writable: true,
+          watch: { sync: (ws: string) => { syncCalls.push(ws); return null } },
+        })
+        for (const listener of listeners.get('agent/created') ?? []) listener({ agent })
+      }
+      expect(syncCalls).toEqual([])
+    } finally {
+      rmSync(boot, { recursive: true, force: true })
+      rmSync(secCorrupt, { recursive: true, force: true })
+      rmSync(secV99, { recursive: true, force: true })
     }
   })
 })
