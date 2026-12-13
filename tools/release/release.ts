@@ -378,9 +378,11 @@ function verify(): void {
     ['test', ['pnpm', ['coverage:ratchet'], false]],
     ['release-smoke', [process.execPath, ['--import', 'tsx/esm', 'checks/lanes/release.entry.ts', '--tarball',
       join(DIST, artifact.file), '--expect-sha', artifact.sha256], true]],
+    // preset-smoke 需要独占 dev home；company-entry/client-load 会起 Web server，释放有竞态（BUG-667），
+    // 必须先把 preset 跑完（与 setup-macos 的真入口顺序一致）。
+    ['preset-smoke', [process.execPath, ['--import', 'tsx/esm', 'checks/lanes/preset.entry.ts'], true]],
     ['company-entry-smoke', [process.execPath, ['--import', 'tsx/esm', 'checks/lanes/company-entry.entry.ts'], true]],
     ['client-load-smoke', [process.execPath, ['--import', 'tsx/esm', 'checks/lanes/client-load.entry.ts'], true]],
-    ['preset-smoke', [process.execPath, ['--import', 'tsx/esm', 'checks/lanes/preset.entry.ts'], true]],
     ['replay-smoke', [process.execPath, ['--import', 'tsx/esm', 'checks/lanes/replay.e2e.ts'], true]],
     // 源码面 smoke：import src/**.ts，plain node 的 strip-only 不支持参数属性等 TS-only 语法；
     // 用仓库源码面 loader（tsx）跑，别让一条静默红冒充发布验收。
