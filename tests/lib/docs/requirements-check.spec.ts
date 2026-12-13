@@ -138,6 +138,13 @@ describe('解析层与定义形态', () => {
     expect(parseHeader('# 无头\n')).toBeNull()
   })
 
+  // 覆盖补口 2026-12-14：头里夹带其他 YAML 字段、或 layer/definition 写空值，都不算声明。
+  it('parseHeader 跳过头里非 layer/definition 的行与空值行', () => {
+    expect(parseHeader('---\ntitle: 对账\nowner: cfo\nlayer: StRS\ndefinition: headings\n---\n'))
+      .toEqual({ layer: 'StRS', definition: 'headings' })
+    expect(parseHeader('---\nlayer:\ndefinition: headings\n---\n')).toEqual({ definition: 'headings' })
+  })
+
   it('clean 五层链 + V&V → ok，计数与索引派生', () => {
     const result = checkRequirements({ docs: clean() }, { layers: ALL_LAYERS })
     expect(result.errors).toEqual([])
@@ -231,6 +238,18 @@ describe('覆盖与计数', () => {
   it('MR 没被 StRS 追溯 = 未覆盖', () => {
     const result = checkRequirements({ docs: docs(['mrd.md', MRD]) })
     expect(result.errors.join()).toContain('未覆盖 MR-001')
+  })
+
+  // 覆盖补口 2026-12-14：headings 定义块的 `covers:` 与 source/traces 同源派生 covers 边。
+  it('headings 定义块的 covers 字段派生成 covers 边', () => {
+    const syrs = yaml('SyRS', 'headings', '### REQ-003 系统应能对账\n\n- status: 草案\n- covers: [REQ-002]\n')
+    const result = checkRequirements({
+      meta: meta(['slug: covers-headings', 'layers: [MRD, StRS, PRD, SyRS]', 'numbering: identity']),
+      docs: docs(['mrd.md', MRD], ['strs.md', STRS], ['prd.md', PRD], ['syrs.md', syrs]),
+    })
+    expect(result.errors, result.errors.join('\n')).toEqual([])
+    expect(result.index.edges).toContainEqual(expect.objectContaining({ from: 'REQ-003', to: 'REQ-002', type: 'covers' }))
+    expect(result.index.matrix['REQ-002']).toContain('REQ-003')
   })
 
   it('区间计数断言（R8）→ 红', () => {

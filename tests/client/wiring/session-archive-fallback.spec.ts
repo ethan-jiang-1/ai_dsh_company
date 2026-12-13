@@ -64,6 +64,13 @@ describe('archiveFallbackTarget（BUG-573）', () => {
     expect(archiveFallbackTarget(sessions, undefined, 'm')).toBeUndefined()
     expect(archiveFallbackTarget(sessions, { workspaceId: 'w1', sessionIds: ['m'] }, 'm')).toBeUndefined()
   })
+
+  // 2026-12-14 覆盖率补齐：index === -1 是「调用方给的槽位不含被归档会话」的防御分支
+  // （生产调用方 observe 只会传含该 id 的工作区，见 createArchiveFallback）。行为上与
+  // 「整段槽位」一致，这里钉住不猜、也不跳过槽位首条候选。
+  it('归档会话不在槽位 ⇒ 按整个槽位顺序找第一条可用的，不从中间切', () => {
+    expect(archiveFallbackTarget(sessions, { workspaceId: 'w2', sessionIds: ['after', 'before', 'child'] }, 'ghost')).toBe('after')
+  })
 })
 
 describe('shouldRestoreSelection（BUG-573）', () => {
@@ -196,5 +203,58 @@ describe('分叉根会话与撤销窗口（BUG-690）', () => {
     w.set({ archived: ['root-1'], pinned: ['pinned-idle'] })
     w.observe()
     expect(w.pinnedCalls).toContain('pinned-idle')
+  })
+})
+
+// 2026-12-14 覆盖率补齐：撤销记忆的三个边界——未置顶的会话、归档集里没有对应行的 id、
+// 以及窗口过后仍没撤销时的记忆清理。实现语义不变，只补证据。
+// 负例留证 2026-12-14：把「归档前是否置顶」改成无条件恢复 pin ⇒ 第一条红。过期清理本身没有
+// 外部可见差异（窗口判据已经挡住恢复），所以第二条钉的是清理之后的可见结论：
+// 超窗撤销既不抢选中、也不恢复置顶。
+describe('撤销记忆的边界（覆盖率补齐）', () => {
+  it('撤销未置顶的归档会话 ⇒ 只回选中、不调置顶；归档集里没有行的 id 按未置顶记', () => {
+    const w = world({ sessions: [idle('m'), idle('n'), idle('x')], sessionIds: ['m', 'n', 'x'] })
+    w.observe() // 首拍建立基线
+    // n 和一个本拍才出现在归档集里的 id（sessions 里没有它 ⇒ 没有置顶记忆，只能按 false 记）一起被归档。
+    w.set({ sessions: [idle('m'), idle('n'), idle('x')], archived: ['n', 'ghost'], pinned: [] })
+    w.observe()
+    expect(w.opened).toEqual([]) // 归档的不是当前会话 ⇒ 不需要落点
+
+    w.set({ archived: [], pinned: [] })
+    w.observe() // 撤销：主区空着 ⇒ 重新选中 n
+    expect(w.opened).toEqual(['n'])
+    expect(w.pinnedCalls).toEqual([]) // n 归档前没置顶 ⇒ 不许替用户置顶
+  })
+
+  it('窗口内没撤销 ⇒ 过期清理归档记忆；之后再撤销不恢复选中也不恢复置顶', () => {
+    let now = 0
+    const sessionsRef = { current: [main('m'), idle('n')] as Row[] }
+    const archivedRef = { current: [] as string[] }
+    const pinnedRef = { current: ['n'] as string[] }
+    const opened: string[] = []
+    const pinnedCalls: string[] = []
+    const fallback = createArchiveFallback({
+      readSessions: () => sessionsRef.current,
+      readWorkspaces: () => ({
+        items: [{ workspaceId: 'w1', sessionIds: ['m', 'n'] }],
+        archivedSessionIds: archivedRef.current,
+        pinnedSessionIds: pinnedRef.current,
+      }),
+      openSession: (id) => { opened.push(id) },
+      pinSession: (id) => { pinnedCalls.push(id) },
+      now: () => now,
+    })
+    fallback.observe() // 基线：n 此刻置顶
+    archivedRef.current = ['n']
+    pinnedRef.current = [] // Host 在归档的同一次写里摘掉 pin
+    fallback.observe()
+    expect(opened).toEqual([]) // 归档的不是当前会话 ⇒ 不触发落点
+
+    now = 6 * 60 * 1000 // 超过 5 分钟撤销窗口，仍未撤销 ⇒ 过期清理
+    fallback.observe()
+    archivedRef.current = []
+    fallback.observe() // 超窗后才撤销
+    expect(opened).toEqual([]) // 窗口已过：不抢选中
+    expect(pinnedCalls).toEqual([]) // 记忆已清：不恢复置顶
   })
 })

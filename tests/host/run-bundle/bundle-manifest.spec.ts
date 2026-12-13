@@ -11,7 +11,7 @@
  * - v2 原地升 v3，保留 id/createdAt，旧文件备份 `bundle.v2.json`；
  * - 损坏/更高版本 fail loud（返回状态、保留原文件），不 cast、不覆盖。
  */
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -26,6 +26,7 @@ import {
   currentPackMetadata,
   planBundleManifest,
   readBundleManifestState,
+  targetWorkspaceWriteBlockReason,
   writeBundleManifest,
 } from '../../../packages/company-pack/src/host/run-bundle/bundle-manifest.ts'
 
@@ -339,5 +340,107 @@ describe('升级日志', () => {
     writeFileSync(join(base, 'package.json'), '{}')
     expect(() => resolvePackMetadata(pathToFileURL(join(base, 'x', 'm.js')).href)).toThrow(/name\/version/)
     rmSync(base, { recursive: true, force: true })
+  })
+})
+
+/**
+ * 2026-12-14 覆盖率补洞：失败面与边界（不是新承诺——都是头注「坏/更高版本 fail loud、不 cast、不覆盖」
+ * 与各函数注释里已经写下的判据：坏形状分面报、调用方 id 当不可信输入、原子写失败清临时文件）。
+ */
+describe('覆盖补洞：失败面与边界（bundle.json v3）', () => {
+  it('targetWorkspaceWriteBlockReason：空白 workspace 直接放行；损坏/更高版本给停写原因', () => {
+    const ws = workspace()
+    try {
+      expect(targetWorkspaceWriteBlockReason('')).toBeNull()
+      expect(targetWorkspaceWriteBlockReason('   ')).toBeNull()
+      const path = bundleManifestPath(ws)
+      mkdirSync(dirname(path), { recursive: true })
+      writeFileSync(path, '{"v":3')
+      expect(targetWorkspaceWriteBlockReason(ws)?.status).toBe('corrupt')
+      writeFileSync(path, JSON.stringify({ v: 99, id: 'x', createdAt: 't', pack: PACK, runBundle: { schema: 1 } }))
+      const blocked = targetWorkspaceWriteBlockReason(ws)
+      expect(blocked?.status).toBe('unsupported')
+      if (blocked !== null) expect(blocked.zh).toContain('v99')
+      // 干净 v3 盘不该触发停写（否则写入入口会被自己的身份判定卡死）
+      writeFileSync(path, JSON.stringify({ v: 3, id: 'ok-id', createdAt: '2026-12-01T00:00:00.000Z', pack: PACK, runBundle: { schema: 1 } }))
+      expect(targetWorkspaceWriteBlockReason(ws)).toBeNull()
+    } finally { rmSync(ws, { recursive: true, force: true }) }
+  })
+
+  it('validateBundleManifest 的失败面：非对象 / 非正整数 v / v1 / 缺 createdAt / 缺 pack / runBundle 非 1', () => {
+    const ws = workspace()
+    try {
+      const path = bundleManifestPath(ws)
+      mkdirSync(dirname(path), { recursive: true })
+      const cases: ReadonlyArray<{ readonly raw: unknown; readonly error: string }> = [
+        { raw: null, error: '不是对象' },
+        { raw: [], error: '不是对象' },
+        { raw: 'x', error: '不是对象' },
+        { raw: 42, error: '不是对象' },
+        { raw: { v: 0 }, error: '不是正整数' },
+        { raw: { v: 1.5 }, error: '不是正整数' },
+        { raw: { v: '3' }, error: '不是正整数' },
+        { raw: { v: 1 }, error: '不支持的 manifest 版本' },
+        { raw: { v: 3, id: 'ok-id' }, error: 'createdAt 缺失' },
+        { raw: { v: 3, id: 'ok-id', createdAt: '2026-12-01T00:00:00.000Z' }, error: 'pack.name/pack.version 缺失' },
+        { raw: { v: 3, id: 'ok-id', createdAt: '2026-12-01T00:00:00.000Z', pack: PACK }, error: 'runBundle.schema' },
+      ]
+      for (const { raw, error } of cases) {
+        writeFileSync(path, JSON.stringify(raw))
+        const state = readBundleManifestState(ws)
+        expect(state.status, JSON.stringify(raw)).toBe('corrupt')
+        if (state.status === 'corrupt') expect(state.error, JSON.stringify(raw)).toContain(error)
+      }
+    } finally { rmSync(ws, { recursive: true, force: true }) }
+  })
+
+  it('planBundleManifest 拒绝调用方给的不安全 id：skip + error，不落盘（now 注入两臂）', () => {
+    const h = home()
+    const ws = workspace()
+    try {
+      const now = new Date('2026-12-14T00:00:00.000Z')
+      const withNow = planBundleManifest({ dshHome: h, workspace: ws, pack: PACK, id: '../pwn', now })
+      expect(withNow.action).toBe('skip')
+      expect(withNow.error).toContain('不安全')
+      expect(withNow.backupPath).toBe('')
+      expect(withNow.path).toBe(bundleManifestPath(ws))
+      expect(withNow.manifest.createdAt).toBe(now.toISOString())
+      expect(withNow.manifest.id).toMatch(/^bundle-/)
+
+      const withoutNow = planBundleManifest({ dshHome: h, workspace: ws, pack: PACK, id: 'a/b' })
+      expect(withoutNow.action).toBe('skip')
+      expect(Number.isNaN(new Date(withoutNow.manifest.createdAt).getTime())).toBe(false)
+
+      // skip 计划执行时什么也不写（不安全 id 不进任何路径组件）
+      expect(writeBundleManifest(withNow)).toEqual({ created: false, skipped: true, upgraded: false })
+      expect(existsSync(withNow.path)).toBe(false)
+    } finally {
+      rmSync(h, { recursive: true, force: true }); rmSync(ws, { recursive: true, force: true })
+    }
+  })
+
+  it('身份备份原子写失败：临时文件被清掉、错误照旧抛（失败不在 home 留 .tmp 残渣）', () => {
+    const h = home()
+    const ws = workspace()
+    try {
+      const plan = planBundleManifest({ dshHome: h, workspace: ws, pack: PACK })
+      // rename 目标占成目录 ⇒ atomicWriteFile 的 renameSync 失败（EISDIR），走 catch 清理临时文件再抛
+      const blocked = join(h, 'blocked-backup')
+      mkdirSync(blocked, { recursive: true })
+      expect(() => writeBundleManifest({ ...plan, backupPath: blocked })).toThrow()
+      expect(readdirSync(h).filter(name => name.endsWith('.tmp'))).toEqual([])
+      expect(readdirSync(blocked)).toEqual([])
+    } finally {
+      rmSync(h, { recursive: true, force: true }); rmSync(ws, { recursive: true, force: true })
+    }
+  })
+
+  it('pack package.json 不在模块附近 → 抛错（不猜默认版本）', () => {
+    const base = mkdtempSync(join(tmpdir(), 'pack-meta-absent-'))
+    try {
+      mkdirSync(join(base, 'x', 'a', 'b'), { recursive: true })
+      const moduleUrl = pathToFileURL(join(base, 'x', 'a', 'b', 'm.js')).href
+      expect(() => currentPackMetadata(moduleUrl)).toThrow(/不在模块附近/)
+    } finally { rmSync(base, { recursive: true, force: true }) }
   })
 })

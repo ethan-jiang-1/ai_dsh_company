@@ -90,14 +90,11 @@ export function verdictBodySha256(fields: Readonly<Record<string, string>>): str
 export function splitVerdictText(text: string): SplitVerdictResult {
   const lines = text.split('\n')
   const index = findVerdictHeaderIndex(lines)
-  const header = index >= 0 ? lines[index] : undefined
-  const region = header === undefined ? null : headerRegion(header)
-  if (header === undefined) {
+  if (index < 0) {
     throw new Error('Missing quality-loop header comment line (`<!-- quality-loop: ... body-sha256=... -->`).')
   }
-  if (region === null) {
-    throw new Error('Missing quality-loop header comment line (`<!-- quality-loop: ... body-sha256=... -->`).')
-  }
+  const header = lines[index] as string
+  const region = headerRegion(header) as string
   return {
     lines,
     index,

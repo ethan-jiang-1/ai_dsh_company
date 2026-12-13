@@ -212,4 +212,28 @@ describe('Host apply 生命周期：迟到 inject、双 owner 卸载与热挂载
     await existingCeo.disposeAgent()
     await ctx.fiber.dispose()
   })
+
+  // 覆盖补口 2026-12-14：执行 apply 接线的 subagent_retry（经 apply 传入的 language.text 适配器），
+  // 缺 agent 上下文时诊断默认 zh；工具本体归 tests/host/index/host-loader-and-testkit.spec.ts。
+  it('apply 注册的 subagent_retry 在缺 agent 上下文时返回语言化诊断（默认 zh）', async () => {
+    const { ctx, provideSubagents } = mount()
+    provideSubagents()
+    const { scoped } = await start(ctx)
+    const vpEng = createRealAgentHarness({ id: 'session-retry-lang', preset: 'vp-eng', cwd: env.company })
+    try {
+      emitAgentCreated(scoped, vpEng.agent)
+      await wait()
+      const retryTool = vpEng.tools.get('subagent_retry')
+      expect(retryTool?.execute).toBeTypeOf('function')
+      const out: unknown = await retryTool?.execute?.(
+        { prompt: 'check', description: 'lang-probe', idempotent: true },
+        { signal: new AbortController().signal },
+      )
+      expect(out).toHaveProperty('stopReason', 'unavailable')
+      expect(JSON.stringify(out)).toContain('需要发起会话')
+    } finally {
+      await vpEng.disposeAgent(scoped)
+      await ctx.fiber.dispose()
+    }
+  })
 })

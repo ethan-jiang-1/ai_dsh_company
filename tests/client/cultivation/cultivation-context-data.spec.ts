@@ -6,11 +6,13 @@
 import type { WorkspaceTextRead } from '../../../packages/company-pack/src/client/contract/cultivation-data.ts'
 import { describe, expect, it } from 'vitest'
 import {
+  contextRowsFromStore,
   contextSessionLabel,
   makeCultivationContextSources,
   projectContextDeliverables,
   projectContextSessions,
   readSessionPreview,
+  type ClientSessionSummaryLike,
   type ContextSessionRowLike,
   type FollowLike,
 } from '../../../packages/company-pack/src/client/contract/cultivation-context-data.ts'
@@ -35,6 +37,15 @@ const teamParent = row({
     agentTeam: { members: [{ id: 'child-cfo', name: 'cfo' }] },
     subagentCatalog: [{ id: 'child-cfo', mode: 'continuable' }],
   },
+})
+
+/** 造「只替换成品索引读取」的背景源：索引截断与索引读抛错两组用例共用同一份接线。 */
+const sourcesWithCatalogReader = (
+  read: (sessionId: string, signal: AbortSignal) => Promise<WorkspaceTextRead>,
+) => makeCultivationContextSources({
+  getSessions: () => [row({ sessionId: 'current' })],
+  follow: async function* () { yield { type: 'snapshot' } },
+  readCatalog: read,
 })
 
 describe('会话候选投影', () => {
@@ -239,22 +250,15 @@ describe('makeCultivationContextSources', () => {
 // 截断的索引 = 读到了前半段：不能拿半个 JSON 当清单，也不能报「读不到」——
 // 明确说「超出读取上限」，与「读失败」分开。
 describe('makeCultivationContextSources：索引截断', () => {
-  const follow: FollowLike = async function* () { yield { type: 'snapshot', records: [] } }
-  const sources = (read: (sessionId: string, signal: AbortSignal) => Promise<WorkspaceTextRead>) => makeCultivationContextSources({
-    getSessions: () => [row({ sessionId: 'current' })],
-    follow,
-    readCatalog: read,
-  })
-
   it('读失败 ⇒ 点名原因', async () => {
-    const s = sources(async () => ({ ok: false, reason: 'boom' }))
+    const s = sourcesWithCatalogReader(async () => ({ ok: false, reason: 'boom' }))
     const result = await s.listDeliverables('current', new AbortController().signal)
     expect(result.ok).toBe(false)
     if (!result.ok) expect(result.problem).toContain('boom')
   })
 
   it('读到了但没读完 ⇒ 报「超出读取上限」，不解析半个文件', async () => {
-    const s = sources(async () => ({ ok: true, eof: false, text: '{"schema":1,"entries":[' }))
+    const s = sourcesWithCatalogReader(async () => ({ ok: true, eof: false, text: '{"schema":1,"entries":[' }))
     const result = await s.listDeliverables('current', new AbortController().signal)
     expect(result.ok).toBe(false)
     if (!result.ok) expect(result.problem).toContain('上限')
@@ -366,5 +370,179 @@ describe('分叉根会话不是成员（BUG-684）', () => {
     expect(item?.role).toBe('cfo')
     expect(item?.ref.parentSessionId).toBeUndefined()
     expect(item?.ref.mode).toBeUndefined()
+  })
+})
+
+// 2026-12-14 覆盖率补齐：以下用例钉的是「证据缺席时的降级」与「行的展示名回落」，
+// 都是近期 bug-fix 带进来、但还没有用例走过的分支；实现语义不变（只补证据）。
+// 负例留证 2026-12-14：展示名只认 displayTitle、catalog 短标签被无条件归一到空、或 title 为空也塞 label
+// ⇒ 对应用例红。无 parentId 的子代理行没有可断言的差异（早退与继续读回落成同一形状），
+// 这里钉的是「成员但不带父引用」这个返回形状本身。
+describe('成员证据缺席时的降级（覆盖率补齐）', () => {
+  const leadMap = row({
+    sessionId: 'lead-map',
+    displayTitle: '映射会',
+    updatedAt: 10,
+    projectionValues: {
+      agentPreset: 'ceo',
+      subagentCatalog: [
+        { id: 'child-plain', mode: 'unknown' },
+        { id: 'child-tag', name: 'tech-lead', mode: 'one-shot' },
+      ],
+    },
+  })
+
+  it('成员无角色证据 ⇒ 无 role；catalog 未知短标签原样作角色；无 parentId 仍算成员但不带父引用', () => {
+    const items = projectContextSessions([
+      leadMap,
+      row({ sessionId: 'child-plain', displayTitle: '无标签', origin: 'subagent', parentId: 'lead-map', projectionValues: {}, updatedAt: 9 }),
+      row({ sessionId: 'child-tag', displayTitle: '标签会话', origin: 'subagent', parentId: 'lead-map', projectionValues: {}, updatedAt: 8 }),
+      row({ sessionId: 'child-preset', displayTitle: '自带 preset', origin: 'subagent', parentId: 'lead-nowhere', projectionValues: { agentPreset: 'cfo' }, updatedAt: 7 }),
+      row({ sessionId: 'orphan-child', displayTitle: '孤儿成员', origin: 'subagent', projectionValues: { agentPreset: 'cfo' }, updatedAt: 6 }),
+    ], 'lead-map').items
+    const plain = items.find(item => item.sessionId === 'child-plain')
+    expect(plain?.member).toBe(true)
+    expect(plain?.role).toBeUndefined()
+    expect(plain?.ref).toMatchObject({ parentSessionId: 'lead-map', mode: 'unknown' })
+    // 短标签不是已知席位 → 原样作标签，而不是缩成空。
+    const tag = items.find(item => item.sessionId === 'child-tag')
+    expect(tag?.role).toBe('tech-lead')
+    expect(tag?.ref).toMatchObject({ parentSessionId: 'lead-map', mode: 'one-shot' })
+    // 父会话不在本批行里 ⇒ catalog/team 都读不到，回落子会话自己的 agentPreset。
+    const preset = items.find(item => item.sessionId === 'child-preset')
+    expect(preset?.role).toBe('cfo')
+    expect(preset?.ref).toMatchObject({ parentSessionId: 'lead-nowhere', mode: 'unknown' })
+    // 没有 parentId 的子代理行：仍是成员，但父引用（地址）根本不存在。
+    const orphan = items.find(item => item.sessionId === 'orphan-child')
+    expect(orphan?.member).toBe(true)
+    expect(orphan?.role).toBe('cfo')
+    expect(orphan?.ref.parentSessionId).toBeUndefined()
+    expect(orphan?.ref.mode).toBeUndefined()
+  })
+
+  it('父会话已归档 ⇒ 子会话即使自身未归档也不进候选', () => {
+    const ids = projectContextSessions([
+      row({ sessionId: 'current', displayTitle: '当前', updatedAt: 10 }),
+      row({ sessionId: 'archived-parent', displayTitle: '归档父', updatedAt: 9 }),
+      row({ sessionId: 'child-of-archived', displayTitle: '子会话', origin: 'subagent', parentId: 'archived-parent', updatedAt: 8 }),
+    ], 'current', undefined, 'zh', new Set(['archived-parent'])).items.map(item => item.sessionId)
+    expect(ids).toEqual(['current'])
+  })
+
+  it('展示标题为空 ⇒ 回落历史标题，再回落 sessionId；两者都空则 ref 不带 label', () => {
+    const items = projectContextSessions([
+      row({ sessionId: 'current', displayTitle: '当前', updatedAt: 10 }),
+      row({ sessionId: 'with-title', displayTitle: '', title: '历史标题', updatedAt: 9 }),
+      row({ sessionId: 'no-title', displayTitle: '', updatedAt: 8 }),
+      row({ sessionId: 'empty-both', displayTitle: '', title: '', updatedAt: 7 }),
+    ], 'current').items
+    expect(items.find(item => item.sessionId === 'with-title')?.title).toBe('历史标题')
+    expect(items.find(item => item.sessionId === 'no-title')?.title).toBe('no-title')
+    const empty = items.find(item => item.sessionId === 'empty-both')
+    expect(empty?.title).toBe('')
+    // 空标签不如没有：不往 ref 里塞空字符串。
+    expect(empty?.ref).not.toHaveProperty('label')
+  })
+
+  it('targetRole 只给根会话加权：成员命中角色也不提前，两个根按 updatedAt 倒序', () => {
+    const ids = projectContextSessions([
+      row({ sessionId: 'current', displayTitle: '当前', updatedAt: 10 }),
+      row({ sessionId: 'cfo-a', displayTitle: '预算 A', projectionValues: { agentPreset: 'cfo' }, updatedAt: 4 }),
+      row({ sessionId: 'cfo-b', displayTitle: '预算 B', projectionValues: { agentPreset: 'cfo' }, updatedAt: 3 }),
+      row({ sessionId: 'cfo-member', displayTitle: '成员预算', origin: 'subagent', parentId: 'current', projectionValues: { agentPreset: 'cfo' }, updatedAt: 6 }),
+    ], 'current', 'cfo').items.map(item => item.sessionId)
+    expect(ids).toEqual(['current', 'cfo-a', 'cfo-b', 'cfo-member'])
+  })
+})
+
+describe('contextRowsFromStore：sessions.list byId → 候选行', () => {
+  it('有值的可选字段才带出；缺省字段不造空壳；projectionValues 原样透传', () => {
+    const full: ClientSessionSummaryLike = {
+      id: 'full',
+      title: '历史标题',
+      displayTitle: '展示标题',
+      cwd: '/company',
+      parentId: 'lead-1',
+      origin: 'subagent',
+      running: true,
+      blank: false,
+      updatedAt: 7,
+      projectionValues: { agentPreset: 'cfo' },
+    }
+    const bare: ClientSessionSummaryLike = { id: 'bare', displayTitle: '标准', running: false, blank: true, updatedAt: 3 }
+    expect(contextRowsFromStore({ full, bare })).toEqual([
+      {
+        sessionId: 'full',
+        title: '历史标题',
+        displayTitle: '展示标题',
+        cwd: '/company',
+        parentId: 'lead-1',
+        origin: 'subagent',
+        running: true,
+        blank: false,
+        updatedAt: 7,
+        projectionValues: { agentPreset: 'cfo' },
+      },
+      { sessionId: 'bare', displayTitle: '标准', running: false, blank: true, updatedAt: 3 },
+    ])
+  })
+})
+
+// 2026-12-14 覆盖率补齐：预览读与索引读的失败面。这些分支决定了「没读到」时
+// 用户看到的是哪句话——不是异常兜底的花样，而是「空快照 / 没快照 / 抛错」三种可分辨结论。
+describe('预览读与索引读的失败面（覆盖率补齐）', () => {
+  it('snapshot 之前的非 snapshot 帧被跳过；snapshot 缺 records 视为空', async () => {
+    const seen: string[] = []
+    const follow: FollowLike = async function* () {
+      seen.push('event')
+      yield { type: 'event' }
+      seen.push('snapshot')
+      yield { type: 'snapshot' }
+    }
+    const result = await readSessionPreview(follow, { ref: 'session-1' }, new AbortController().signal)
+    expect(seen).toEqual(['event', 'snapshot'])
+    expect(result.ok).toBe(false)
+    // 快照到了但没有文字事件：说「只有工具调用」，不是「没读到」。
+    expect(result.problem).toContain('可能只有工具调用')
+  })
+
+  it('只发非 snapshot 帧就结束 ⇒ 短文案（不谎称有工具调用）', async () => {
+    const follow: FollowLike = async function* () { yield { type: 'event' } }
+    const result = await readSessionPreview(follow, { ref: 'session-1' }, new AbortController().signal)
+    expect(result.ok).toBe(false)
+    expect(result.problem).toBe('这段会话没有可用的文字背景。')
+  })
+
+  it('子代理地址缺 mode ⇒ 按 unknown 发请求', async () => {
+    let address: unknown
+    const follow: FollowLike = async function* (request) {
+      address = request.address
+      yield { type: 'snapshot' }
+    }
+    const result = await readSessionPreview(follow, { ref: 'child-1', parentSessionId: 'parent-1' }, new AbortController().signal)
+    expect(address).toEqual({ kind: 'subagent', parentSessionId: 'parent-1', childSessionId: 'child-1', mode: 'unknown' })
+    expect(result.ok).toBe(false)
+  })
+
+  it('follow 直接抛错 ⇒ 读失败并带原因（Error 与非 Error 两态），不误报成超时', async () => {
+    const boom: FollowLike = async function* () { throw new Error('network down') }
+    const first = await readSessionPreview(boom, { ref: 'session-1' }, new AbortController().signal)
+    expect(first.ok).toBe(false)
+    expect(first.timeout).toBeUndefined()
+    expect(first.problem).toContain('network down')
+    const offline: FollowLike = async function* () { throw 'offline' }
+    const second = await readSessionPreview(offline, { ref: 'session-1' }, new AbortController().signal)
+    expect(second.ok).toBe(false)
+    expect(second.timeout).toBeUndefined()
+    expect(second.problem).toContain('offline')
+  })
+
+  it('readCatalog 抛错 ⇒ 报读不到目录并带原因（Error 与非 Error 两态）', async () => {
+    const withError = await sourcesWithCatalogReader(async () => { throw new Error('disk full') }).listDeliverables('current', new AbortController().signal)
+    expect(withError.ok).toBe(false)
+    if (!withError.ok) expect(withError.problem).toContain('disk full')
+    const withString = await sourcesWithCatalogReader(async () => { throw 'offline' }).listDeliverables('current', new AbortController().signal)
+    expect(withString.ok).toBe(false)
+    if (!withString.ok) expect(withString.problem).toContain('offline')
   })
 })

@@ -462,3 +462,104 @@ describe('/company-settings en 损坏路径（BUG-338）', () => {
     }
   })
 })
+
+// 覆盖率补钉 2026-12-14（只加 keyless 行为用例，不改生产代码）：补上棘轮新露出的分支 ——
+// langOf 无 language 服务时的 en 回退、reset 落盘失败的 catch 回执、运行期停写只有中文原话时的 en 回执、
+// startup.json schema 超前的 unsupported 告警、wiki 指针可用（工作区内可写 / 工作区外只读）、
+// 内容包缺省时空选项与未知值回执。
+describe('/company-settings 覆盖率补钉', () => {
+  function mountWith(options: {
+    readonly text: (zh: string, en: string) => string
+    readonly contentDir?: string
+  }): Definition {
+    let definition: Definition | undefined
+    const ctx = { commands: { register: (def: Definition) => { definition = def; return () => {} } } }
+    registerSettingsCommand(ctx as never, {
+      workspace: '',
+      dataBlocked: false,
+      text: options.text,
+      ...(options.contentDir === undefined ? {} : { contentDir: options.contentDir }),
+    })
+    return definition as Definition
+  }
+
+  it('没有 language 服务时按 text() 判语言：en 文案全走英文（langOf 回退）', async () => {
+    const def = mountWith({ text: (_zh, en) => en, contentDir: CONTENT_DIR })
+    const result = await def.handler({ rawInput: 'frobnicate', agent: { session: { header: { cwd: workspace() } } } })
+    expect(result.kind).toBe('error')
+    expect(result.text).toBe(STARTUP_COMMAND_COPY.usage.en)
+  })
+
+  it('reset 落盘失败 → 可读 error，不抛（catch 回执）', async () => {
+    const root = workspace()
+    mkdirSync(join(root, '.dsh-company', 'startup.json'), { recursive: true })
+    const def = mount(root)
+    const result = await def.handler({ rawInput: 'reset', agent: { session: { header: { cwd: root } } } })
+    expect(result.kind).toBe('error')
+    expect(result.text).toContain('恢复自动失败')
+    expect(readStartupSettings(root).productType).toBeNull()
+  })
+
+  it('运行期停写只有中文原话时 en 回执直出原话（不伪造翻译）', async () => {
+    const root = workspace()
+    const def = mountWith({ text: (_zh, en) => en, contentDir: CONTENT_DIR })
+    blockCompanyWrites('运行中失锁')
+    try {
+      const result = await def.handler({
+        rawInput: 'set deliveryMode project-services',
+        agent: { session: { header: { cwd: root } } },
+      })
+      expect(result.kind).toBe('error')
+      expect(result.text).toContain('Company data writes are paused')
+      expect(result.text).toContain('运行中失锁')
+      expect(readStartupSettings(root).deliveryMode).toBeNull()
+    } finally {
+      unblockCompanyWrites()
+    }
+  })
+
+  it('startup.json schema 超前 → show 报 unsupported（不误报损坏）', async () => {
+    const root = workspace()
+    writeFileSync(join(root, '.dsh-company/startup.json'), JSON.stringify({ v: 2, productType: 'future-type' }))
+    const def = mount()
+    const result = await def.handler({ rawInput: 'show', agent: { session: { header: { cwd: root } } } })
+    expect(result.kind).toBe('success')
+    expect(result.text).toContain('schema 高于本包支持')
+    expect(result.text).not.toContain('损坏')
+  })
+
+  it('wiki 指针可用 → show 按真实目标报可写/只读', async () => {
+    const root = workspace()
+    const def = mount(root)
+    const agent = { session: { header: { cwd: root } } }
+    const insideWiki = join(root, 'wiki')
+    mkdirSync(insideWiki, { recursive: true })
+    writeFileSync(join(insideWiki, 'index.md'), '# Wiki')
+    const outsideWiki = realpathSync(mkdtempSync(join(tmpdir(), 'settings-wiki-ok-')))
+    try {
+      writeFileSync(join(outsideWiki, 'index.md'), '# Wiki')
+      expect((await def.handler({ rawInput: `set wiki ${insideWiki}`, agent })).kind).toBe('success')
+      const insideShow = await def.handler({ rawInput: 'show', agent })
+      expect(insideShow.text).toContain('可用；可写')
+      expect(insideShow.text).not.toContain('只读')
+      expect((await def.handler({ rawInput: `set wiki ${outsideWiki}`, agent })).kind).toBe('success')
+      const outsideShow = await def.handler({ rawInput: 'show', agent })
+      expect(outsideShow.text).toContain('可用；只读')
+    } finally {
+      rmSync(outsideWiki, { recursive: true, force: true })
+    }
+  })
+
+  it('内容包缺省 → 选项回（无）；未知值回执也回（无）', async () => {
+    const root = workspace()
+    const def = mountWith({ text: zh => zh })
+    const agent = { session: { header: { cwd: root } } }
+    const show = await def.handler({ rawInput: 'show', agent })
+    expect(show.kind).toBe('success')
+    expect(show.text.match(/（无）/g) ?? []).toHaveLength(2)
+    const unknown = await def.handler({ rawInput: 'set productType business-software', agent })
+    expect(unknown.kind).toBe('error')
+    expect(unknown.text).toContain('可用：（无）')
+    expect(readStartupSettings(root).productType).toBeNull()
+  })
+})

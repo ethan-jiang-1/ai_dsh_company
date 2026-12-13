@@ -7,7 +7,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSyn
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { readHandbook, registerHandbook, HANDBOOK_SECTION } from '../../../packages/company-pack/src/host/prompt/handbook.ts'
+import { readHandbook, registerHandbook, HANDBOOK_MAX_BYTES, HANDBOOK_SECTION } from '../../../packages/company-pack/src/host/prompt/handbook.ts'
 import { handbookSkipPresets } from '../../../tools/lib/company/delegation-model.ts'
 import { RUN_BUNDLE_PATHS } from '../../../packages/company-pack/src/lib/shared/run-bundle-paths.ts'
 import { Context, createRealAgentHarness, emitAgentCreated } from '../../support/cordis-agent-harness.ts'
@@ -220,6 +220,98 @@ describe('worker family 的 handbook 边界（BUG-047）', () => {
       expect(await sectionsFor(dir, 'standard')).toHaveLength(0)
       expect(await sectionsFor(dir, 'standard', { skipPresets: ['worker'] })).toHaveLength(0)
       expect(await sectionsFor(dir, 'custom-other')).toHaveLength(0)
+    } finally { rmSync(dir, { recursive: true, force: true }) }
+  })
+})
+
+// 覆盖率补钉 2026-12-14（只加 keyless 行为用例，不改生产代码）：pack 缺默认手册、超预算告警、
+// warnOnce 同消息去重、agent 盘根解析不到时回退默认手册、显式 skipPresets 且无 preset 服务。
+describe('handbook 覆盖率补钉', () => {
+  function loggerHost(warnings: string[]): Context {
+    const host = new Context()
+    const warn = (...args: unknown[]): void => { warnings.push(args.map(String).join(' ')) }
+    Object.defineProperty(host, 'logger', {
+      configurable: true,
+      value: Object.assign(() => ({ info: () => {}, warn, error: () => {} }), { info: () => {}, warn, error: () => {} }),
+    })
+    return host
+  }
+
+  it('pack 里没有 AGENTS.md → 正文为空但注入头仍在（不抛）', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'handbook-empty-'))
+    try {
+      const handbook = readHandbook(dir)
+      expect(handbook.source).toBe(join(dir, 'AGENTS.md'))
+      expect(handbook.text).toContain(`Company content (read-only): ${dir}`)
+      expect(handbook.bytes).toBe(Buffer.byteLength(handbook.text, 'utf8'))
+      expect(handbook.text).not.toContain('只认本手册的规则')
+    } finally { rmSync(dir, { recursive: true, force: true }) }
+  })
+
+  it('手册超过注入预算 → 启动期 warn（不静默截断）', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'handbook-big-'))
+    const warnings: string[] = []
+    const host = loggerHost(warnings)
+    disposers.push(() => host.fiber.dispose())
+    try {
+      writeFileSync(join(dir, 'AGENTS.md'), 'x'.repeat(HANDBOOK_MAX_BYTES + 1))
+      registerHandbook(host, dir)
+      expect(warnings.some(w => w.includes('超过注入预算'))).toBe(true)
+    } finally { rmSync(dir, { recursive: true, force: true }) }
+  })
+
+  it('同一 unsafe override 被多个 agent 读到 → warning 只报一次（warnOnce 去重）', async () => {
+    const dir = content()
+    const workspace = realpathSync(mkdtempSync(join(tmpdir(), 'handbook-dedupe-')))
+    mkdirSync(join(workspace, '.dsh-company', 'kb'), { recursive: true })
+    mkdirSync(join(workspace, RUN_BUNDLE_PATHS.overrides, 'AGENTS.md'), { recursive: true })
+    const warnings: string[] = []
+    const host = loggerHost(warnings)
+    const agentA = createRealAgentHarness({ preset: 'ceo', cwd: workspace })
+    const agentB = createRealAgentHarness({ preset: 'ceo', cwd: workspace })
+    disposers.push(() => agentA.disposeAgent(host), () => agentB.disposeAgent(host), () => host.fiber.dispose())
+    try {
+      registerHandbook(host, dir)
+      emitAgentCreated(host, agentA.agent)
+      emitAgentCreated(host, agentB.agent)
+      await new Promise((resolve) => { setImmediate(resolve) })
+      expect(agentA.sections.has(HANDBOOK_SECTION)).toBe(true)
+      expect(agentB.sections.has(HANDBOOK_SECTION)).toBe(true)
+      expect(warnings.filter(w => w.includes('覆盖')).length).toBe(1)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+      rmSync(workspace, { recursive: true, force: true })
+    }
+  })
+
+  it('agent 的 cwd 不是公司盘 → 回退 pack 默认手册（盘根解析不到）', async () => {
+    const dir = content()
+    const plain = realpathSync(mkdtempSync(join(tmpdir(), 'handbook-plain-')))
+    const host = new Context()
+    const agentHarness = createRealAgentHarness({ cwd: plain })
+    disposers.push(() => agentHarness.disposeAgent(host), () => host.fiber.dispose())
+    try {
+      registerHandbook(host, dir)
+      emitAgentCreated(host, agentHarness.agent)
+      await new Promise((resolve) => { setImmediate(resolve) })
+      expect(agentHarness.sections.has(HANDBOOK_SECTION)).toBe(true)
+      expect(agentHarness.readSectionText(HANDBOOK_SECTION)).toContain('只认本手册的规则')
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+      rmSync(plain, { recursive: true, force: true })
+    }
+  })
+
+  it('显式 skipPresets 且无 preset 服务 → 按空串判定并注入（旋钮不误杀）', async () => {
+    const dir = content()
+    const host = new Context()
+    const agentHarness = createRealAgentHarness()
+    disposers.push(() => agentHarness.disposeAgent(host), () => host.fiber.dispose())
+    try {
+      registerHandbook(host, dir, undefined, { skipPresets: ['ceo'] })
+      emitAgentCreated(host, agentHarness.agent)
+      await new Promise((resolve) => { setImmediate(resolve) })
+      expect(agentHarness.sections.has(HANDBOOK_SECTION)).toBe(true)
     } finally { rmSync(dir, { recursive: true, force: true }) }
   })
 })

@@ -14,6 +14,7 @@ import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.t
 import {
   checkVerdictText as checkVerdictTextInPack,
   fixVerdictText as fixVerdictTextInPack,
+  parseVerdictHeaderLine,
   splitVerdictText,
   verdictBodySha256,
 } from '../../packages/company-pack/src/lib/docs/verdict-hash.ts'
@@ -495,6 +496,24 @@ describe('verdict 头行边界：闭合符紧贴、空占位、重复 token 三�
     const firstStale = verdictOf(`body-sha256=deadbeef body-sha256=${good} -->`)
     expect(checkVerdictTextInPack(firstStale, verdictBodyHash).actual).toBe('deadbeef')
     expect(parseVerdictHeader(firstStale)?.bodySha256).toBe('deadbeef')
+  })
+
+  it('头行字段区容忍无 `=` 的裸 token；单行解析对非头行明确返回 null', () => {
+    expect(parseVerdictHeaderLine('not a quality-loop header')).toBeNull()
+    expect(parseVerdictHeaderLine(`<!-- quality-loop: bare ${FIELDS} body-sha256=deadbeef -->`))
+      .toEqual(expect.objectContaining({ 'body-sha256': 'deadbeef' }))
+    const withBare = verdictOf('bare body-sha256=deadbeef -->')
+    expect(splitVerdictText(withBare).fields['body-sha256']).toBe('deadbeef')
+    const fixed = fixVerdictTextInPack(withBare, verdictBodyHash)
+    expect(fixed.text.split('\n')[0]).toBe(head(`bare body-sha256=${fixed.hash} -->`))
+    expect(() => fixVerdictTextInPack('no header\n', verdictBodyHash)).toThrow(/quality-loop/u)
+  })
+
+  it('CRLF 头行保留行尾 CR，不把 \\r 写进 body', () => {
+    const crlf = `${head('body-sha256=deadbeef -->')}\r\n${BODY}`
+    const fixed = fixVerdictTextInPack(crlf, verdictBodyHash)
+    expect(fixed.text.split('\n')[0]).toBe(head(`body-sha256=${fixed.hash} -->`) + '\r')
+    expect(fixed.text.slice(fixed.text.indexOf('\r\n') + 2)).toBe(BODY)
   })
 
   it('审计对 fix 后的文件不再判 body-modified（工具 ok ⇔ 审计零问题）', () => {

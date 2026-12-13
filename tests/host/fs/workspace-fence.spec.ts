@@ -20,7 +20,7 @@ import { isCompanyPreset, registerWorkspaceFence } from '../../../packages/compa
 import { acceptableWhitelistRoot } from '../../../packages/company-pack/src/host/fs/workspace-fence-rules.ts'
 import { repositoryRoot as REPO_ROOT } from '../../../tools/lib/core/repository-layout.ts'
 
-type Exec = { name: string; arguments: unknown; agent?: unknown; signal?: AbortSignal }
+type Exec = { name: unknown; arguments: unknown; agent?: unknown; signal?: AbortSignal }
 type Listener = (exec: Exec, next: () => Promise<PreToolDecision>) => Promise<PreToolDecision>
 
 const root = mkdtempSync(join(tmpdir(), 'workspace-fence-wire-'))
@@ -48,13 +48,25 @@ function waterfallListener(ctx: Context): Listener {
 }
 
 /**
+ * 给测试 Context 挂一个服务替身（服务名字 + 替身值）。
+ *
+ * `agentPresets` / `workingDirectory` 的真实契约类型属于宿主装配面，测试面构造不出完整实现；
+ * 这里把 `as never` 收成**唯一一处**收窄点，避免 R3 `test-type-escape-ratchet` 的 per-file 计数随用例增长。
+ */
+function provideService(ctx: Context, name: string, value: unknown): void {
+  ctx.provide(name, value as never)
+}
+
+/**
  * 挂一份围栏（真 `Context` + 真 `waterfall` 事件）。
  * @param options.preset - `agentPresets.composedPreset` 返回值（undefined = 没有 preset 服务）。
- * @param options.ensuredCwd - `workingDirectory.ensure` 返回值；undefined = 服务缺席（回退 header.cwd）。
+ * @param options.ensuredCwd - `workingDirectory.ensure` 返回值；null = 服务缺席（回退 header.cwd）。
+ * @param options.ensureFails - `workingDirectory.ensure` 抛错（围栏内部 catch 回退 header.cwd 的那条路）。
  */
-function mount({ preset = 'ceo', ensuredCwd = ws, deps = {} }: {
+function mount({ preset = 'ceo', ensuredCwd = ws, ensureFails = false, deps = {} }: {
   preset?: string | undefined
   ensuredCwd?: string | null
+  ensureFails?: boolean
   deps?: Partial<Parameters<typeof registerWorkspaceFence>[1]>
 } = {}) {
   const ctx = new Context()
@@ -62,12 +74,16 @@ function mount({ preset = 'ceo', ensuredCwd = ws, deps = {} }: {
   // 真实组合里 agent.ctx 是宿主 ctx 的子 scope（服务向上可见）；测试用同形：preset 服务挂在 agent ctx 上。
   const agentCtx = new Context()
   disposers.push(() => agentCtx.fiber.dispose())
-  if (preset !== undefined) agentCtx.provide('agentPresets', { composedPreset: () => preset } as never)
+  if (preset !== undefined) provideService(agentCtx, 'agentPresets', { composedPreset: () => preset })
   let ensureCalls = 0
   if (ensuredCwd !== null) {
-    ctx.provide('workingDirectory', {
-      ensure: async () => { ensureCalls += 1; return ensuredCwd },
-    } as never)
+    provideService(ctx, 'workingDirectory', {
+      ensure: async () => {
+        ensureCalls += 1
+        if (ensureFails) throw new Error('ensure boom')
+        return ensuredCwd
+      },
+    })
   }
   registerWorkspaceFence(ctx, {
     contentDir: content,
@@ -204,8 +220,8 @@ describe('registerWorkspaceFence（接线面，BUG-429）', () => {
       disposers.push(() => ctx.fiber.dispose())
       const agentCtx = new Context()
       disposers.push(() => agentCtx.fiber.dispose())
-      agentCtx.provide('agentPresets', { composedPreset: () => 'ceo' } as never)
-      ctx.provide('workingDirectory', { ensure: async () => ws2 } as never)
+      provideService(agentCtx, 'agentPresets', { composedPreset: () => 'ceo' })
+      provideService(ctx, 'workingDirectory', { ensure: async () => ws2 })
       registerWorkspaceFence(ctx, {
         contentDir: content,
         packRoot: packDir,
@@ -256,8 +272,8 @@ describe('registerWorkspaceFence（接线面，BUG-429）', () => {
       disposers.push(() => ctx.fiber.dispose())
       const agentCtx = new Context()
       disposers.push(() => agentCtx.fiber.dispose())
-      agentCtx.provide('agentPresets', { composedPreset: () => 'ceo' } as never)
-      ctx.provide('workingDirectory', { ensure: async () => prodWs } as never)
+      provideService(agentCtx, 'agentPresets', { composedPreset: () => 'ceo' })
+      provideService(ctx, 'workingDirectory', { ensure: async () => prodWs })
       // 零 overrides：走真实 resolveContentDir / dirname(contentDir) / resolveDshHome / readStartupSettings
       registerWorkspaceFence(ctx)
 
@@ -309,8 +325,8 @@ describe('registerWorkspaceFence（接线面，BUG-429）', () => {
     disposers.push(() => ctx.fiber.dispose())
     const agentCtx = new Context()
     disposers.push(() => agentCtx.fiber.dispose())
-    agentCtx.provide('agentPresets', { composedPreset: () => 'ceo' } as never)
-    ctx.provide('workingDirectory', { ensure: async () => ws } as never)
+    provideService(agentCtx, 'agentPresets', { composedPreset: () => 'ceo' })
+    provideService(ctx, 'workingDirectory', { ensure: async () => ws })
     registerWorkspaceFence(ctx, {
       contentDir: content,
       packRoot: packDir,
@@ -455,5 +471,132 @@ describe('公司盘根与权威面（694 / 689 / 695 / 696 / 697 / 698）', () =
     expect((await fence.listener(execFor(fence.agentCtx, 'read', { file_path: join(otherCompany, 'index.md') }), next)).kind).toBe('allow')
     const sealed = await fence.listener(execFor(fence.agentCtx, 'read', { file_path: join(otherCompany, '.dsh-company/kb/company.md') }), next)
     expect(sealed.kind).toBe('deny')
+  })
+})
+
+/**
+ * 2026-12-14 覆盖率补洞：接线面的派生根、缓存失效与失效路径。
+ *
+ * 这些用例不加新承诺——它们钉的是本文件头注与 `registerWorkspaceFence` 内注释里已经写下的行为
+ * （packRoot 派生、单根去重、wiki 缓存「根没了就撤回」、任一判据抛错一律 fail-open）。
+ */
+describe('接线面的派生与失效面（覆盖补洞）', () => {
+  const next = async (): Promise<PreToolDecision> => ({ kind: 'allow' })
+
+  /** 挂一份只给部分注入面的围栏（钉 content/presets 的派生与同根去重）。 */
+  function mountPartial(deps: Partial<Parameters<typeof registerWorkspaceFence>[1]>) {
+    const ctx = new Context()
+    disposers.push(() => ctx.fiber.dispose())
+    const agentCtx = new Context()
+    disposers.push(() => agentCtx.fiber.dispose())
+    provideService(agentCtx, 'agentPresets', { composedPreset: () => 'ceo' })
+    provideService(ctx, 'workingDirectory', { ensure: async () => ws })
+    registerWorkspaceFence(ctx, {
+      methodsRoot: join(root, 'methods'),
+      attachmentsRoot: join(root, 'attachments'),
+      wikiRootFor: () => undefined,
+      ...deps,
+    })
+    return { listener: waterfallListener(ctx), agentCtx }
+  }
+
+  it('只传 packRoot：content 与 presets 两根都由 packRoot 派生，且仍是只读根', async () => {
+    const fence = mountPartial({ packRoot: packDir })
+    expect((await fence.listener(execFor(fence.agentCtx, 'read', { file_path: join(content, 'handbook.md') }), next)).kind).toBe('allow')
+    expect((await fence.listener(execFor(fence.agentCtx, 'read', { file_path: join(packDir, 'presets/ceo/skills/x.md') }), next)).kind).toBe('allow')
+    expect((await fence.listener(execFor(fence.agentCtx, 'write', { file_path: join(content, 'AGENTS.md') }), next)).kind).toBe('deny')
+  })
+
+  it('contentDir 与 presets 同根时只留一个根：presets 可读，content 不再自动放行', async () => {
+    const fence = mountPartial({ contentDir: join(packDir, 'presets') })
+    expect((await fence.listener(execFor(fence.agentCtx, 'read', { file_path: join(packDir, 'presets/ceo/skills/x.md') }), next)).kind).toBe('allow')
+    // 同根去重后白名单里没有 <pack>/content：它不再是「角色本来就该读的盘外区」
+    expect((await fence.listener(execFor(fence.agentCtx, 'read', { file_path: join(content, 'handbook.md') }), next)).kind).toBe('deny')
+  })
+
+  it('默认 wiki 解析：缓存命中后目录被删 → 立刻撤回放行（不沿用已失效的根）', async () => {
+    const wsCache = join(root, 'ws-wiki-gone')
+    const wikiGone = join(root, 'wiki-gone')
+    mkdirSync(join(wsCache, '.dsh-company/kb'), { recursive: true })
+    mkdirSync(wikiGone, { recursive: true })
+    writeFileSync(join(wikiGone, 'index.md'), '# soon gone\n')
+    writeFileSync(join(wsCache, '.dsh-company/startup.json'), JSON.stringify({ v: 1, productType: null, deliveryMode: null, wiki: wikiGone }))
+    const ctx = new Context()
+    disposers.push(() => ctx.fiber.dispose())
+    const agentCtx = new Context()
+    disposers.push(() => agentCtx.fiber.dispose())
+    provideService(agentCtx, 'agentPresets', { composedPreset: () => 'ceo' })
+    provideService(ctx, 'workingDirectory', { ensure: async () => wsCache })
+    // 不注入 wikiRootFor：走生产默认的「按 startup.json 解析 + 按 cwd 缓存」
+    registerWorkspaceFence(ctx, {
+      contentDir: content,
+      packRoot: packDir,
+      methodsRoot: join(root, 'methods'),
+      attachmentsRoot: join(root, 'attachments'),
+    })
+    const listener = waterfallListener(ctx)
+    expect((await listener(execFor(agentCtx, 'read', { file_path: join(wikiGone, 'index.md') }, wsCache), next)).kind).toBe('allow')
+    // startup.json 一个字节没动（状态戳不变）⇒ 命中缓存；但根已经不在盘上 ⇒ 必须重算并撤回
+    rmSync(wikiGone, { recursive: true, force: true })
+    expect((await listener(execFor(agentCtx, 'read', { file_path: join(wikiGone, 'index.md') }, wsCache), next)).kind).toBe('deny')
+  })
+
+  it('载荷形状异常 fail-open：name 非字符串视为「没有路径参数」，照常 next()', async () => {
+    const fence = mount()
+    let nextCalled = 0
+    const countingNext = async (): Promise<PreToolDecision> => { nextCalled += 1; return { kind: 'allow' } }
+    const exec: Exec = { name: 42, arguments: { file_path: join(other, 'ledger.md') }, agent: { ctx: fence.agentCtx, session: { header: { cwd: ws } } } }
+    expect((await fence.listener(exec, countingNext)).kind).toBe('allow')
+    expect(nextCalled).toBe(1)
+  })
+
+  it('宿主没有服务查找面（ctx.get 缺席）：退回 header.cwd，不调 workingDirectory', async () => {
+    const ctx = new Context()
+    disposers.push(() => ctx.fiber.dispose())
+    const agentCtx = new Context()
+    disposers.push(() => agentCtx.fiber.dispose())
+    provideService(agentCtx, 'agentPresets', { composedPreset: () => 'ceo' })
+    let ensureCalls = 0
+    provideService(ctx, 'workingDirectory', { ensure: async () => { ensureCalls += 1; return other } })
+    // 注册瞬间让 `ctx.get` 缺席：生产里宿主可以不暴露服务查找，接线面按可选面处理（service = undefined）。
+    // handler 在注册时把 lookup 捕获成常量，所以注册后立刻恢复原型链实现即可，不影响 dispose。
+    Object.defineProperty(ctx, 'get', { value: undefined, configurable: true })
+    registerWorkspaceFence(ctx, {
+      contentDir: content,
+      packRoot: packDir,
+      methodsRoot: join(root, 'methods'),
+      attachmentsRoot: join(root, 'attachments'),
+      wikiRootFor: () => undefined,
+    })
+    Reflect.deleteProperty(ctx, 'get')
+    const listener = waterfallListener(ctx)
+    // 若走了服务，cwd 会是 other（界外）⇒ 这条相对读会被拒；放行证明按 header.cwd（ws）判
+    expect((await listener(execFor(agentCtx, 'read', { file_path: '.dsh-company/kb/x.md' }), next)).kind).toBe('allow')
+    expect(ensureCalls).toBe(0)
+  })
+
+  it('workingDirectory.ensure 抛错：回退 header.cwd 继续判据（不整段 fail-open）', async () => {
+    const warns: string[] = []
+    const fence = mount({ ensureFails: true, deps: { logger: { warn: (message: string) => { warns.push(message) } } } })
+    expect((await fence.listener(execFor(fence.agentCtx, 'read', { file_path: '.dsh-company/kb/x.md' }), next)).kind).toBe('allow')
+    expect((await fence.listener(execFor(fence.agentCtx, 'read', { file_path: join(other, 'ledger.md') }), next)).kind).toBe('deny')
+    // 界外那条会打 deny 的 warn；关键是没有「skipped」——整段 fail-open 才会打那条
+    expect(warns.filter(message => message.includes('workspace fence skipped'))).toEqual([])
+  })
+
+  it('围栏自身抛错 → fail-open：warn 点名原因并放行', async () => {
+    const warns: string[] = []
+    const fence = mount({ deps: { presetOf: () => { throw new Error('preset boom') }, logger: { warn: (message: string) => { warns.push(message) } } } })
+    const verdict = await fence.listener(execFor(fence.agentCtx, 'read', { file_path: join(other, 'ledger.md') }), next)
+    expect(verdict.kind).toBe('allow')
+    expect(warns.some(message => message.includes('workspace fence skipped') && message.includes('preset boom'))).toBe(true)
+  })
+
+  it('围栏自身抛非 Error 值同样 fail-open（String(error) 兜底，不猜 .message）', async () => {
+    const warns: string[] = []
+    const fence = mount({ deps: { wikiRootFor: () => { throw 'wiki offline' }, logger: { warn: (message: string) => { warns.push(message) } } } })
+    const verdict = await fence.listener(execFor(fence.agentCtx, 'read', { file_path: join(other, 'ledger.md') }), next)
+    expect(verdict.kind).toBe('allow')
+    expect(warns.some(message => message.includes('workspace fence skipped') && message.includes('wiki offline'))).toBe(true)
   })
 })

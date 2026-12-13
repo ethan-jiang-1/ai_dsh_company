@@ -11,7 +11,12 @@ import { afterAll, describe, expect, it } from 'vitest'
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { fenceVerdict, fencedPathsOf } from '../../../packages/company-pack/src/host/fs/workspace-fence-rules.ts'
+import {
+  extractApplyPatchPaths,
+  fenceVerdict,
+  fencedPathsOf,
+  hostOwnedWorkspaceWrite,
+} from '../../../packages/company-pack/src/host/fs/workspace-fence-rules.ts'
 
 const root = mkdtempSync(join(tmpdir(), 'workspace-fence-'))
 const ws = join(root, 'company-workspace')
@@ -147,6 +152,57 @@ describe('公司角色的工作区读围栏（判据）', () => {
     for (const input of escapePatches) {
       expect(fenceVerdict({ ...richBase, tool: 'apply_patch', args: { input } }).kind).toBe('deny')
     }
+  })
+
+  // 2026-12-14 覆盖率补洞（判据面自身的行为面，不是新承诺）：
+  // 空输入/空路径与参数形状面的守卫此前没有直测，下面逐条钉住「空路径不当路径」与「形状不对静默放行」。
+  it('apply_patch 文本解析：空补丁/纯空白 → []；BOM 空路径不产生条目（Add/Delete/Update/Move）', () => {
+    expect(extractApplyPatchPaths('')).toEqual([])
+    expect(extractApplyPatchPaths(' \n\t\r\n ')).toEqual([])
+    // ⚠ 空路径守卫（`p.trim() !== ''` / `moveTarget.trim() !== ''`）只在这条缝里可达：`String.prototype.trim()`
+    //   把 U+FEFF（ZWNBSP）当空白，而 `trimUnicode` 用的 `\p{White_Space}` 不认它——普通空白（含 NBSP）
+    //   都会先被行头 trim 吃掉，于是「过得了行头匹配、路径却 trim 成空」只剩 BOM 这一种输入。
+    expect(extractApplyPatchPaths('*** Begin Patch\n*** Add File: \uFEFF\n+x\n*** End Patch')).toEqual([])
+    expect(extractApplyPatchPaths('*** Begin Patch\n*** Delete File: \uFEFF\n*** End Patch')).toEqual([])
+    expect(extractApplyPatchPaths('*** Begin Patch\n*** Update File: \uFEFF\n@@\n-a\n+b\n*** End Patch')).toEqual([])
+    // 空 Move 目标同样不当路径，但补丁里已声明的 Update 目标照常提取
+    expect(extractApplyPatchPaths('*** Begin Patch\n*** Update File: docs/ok.md\n*** Move to: \uFEFF\n@@\n-a\n+b\n*** End Patch')).toEqual(['docs/ok.md'])
+  })
+
+  it('fencedPathsOf 参数形状面：非对象 args / 非数组 files / 非字符串 input 一律 []（静默放行不误判）', () => {
+    expect(fencedPathsOf('read', null)).toEqual([])
+    expect(fencedPathsOf('read', ['/a'])).toEqual([])
+    expect(fencedPathsOf('apply_patch', { input: 42 })).toEqual([])
+    expect(fencedPathsOf('apply_patch', { input: '   ' })).toEqual([])
+    expect(fencedPathsOf('present', { files: 'a.md' })).toEqual([])
+    // 数组里的坏元素（非对象 / 无字符串 path / 空白 path）跳过，好元素照常取
+    expect(fencedPathsOf('present', { files: [null, 42, 'x'] })).toEqual([])
+    expect(fencedPathsOf('present', { files: [{}, { path: 42 }, { path: '   ' }] })).toEqual([])
+    expect(fencedPathsOf('present', { files: [{ path: ' a.md ' }] })).toEqual(['a.md'])
+
+    // 判决面同一口径：参数形状不对 = 工具自己会报缺参，围栏不替它立规矩
+    expect(fenceVerdict({ ...base, tool: 'read', args: null })).toEqual({ kind: 'allow' })
+    expect(fenceVerdict({ ...base, tool: 'apply_patch', args: { input: 42 } })).toEqual({ kind: 'allow' })
+    expect(fenceVerdict({ ...base, tool: 'present', args: { files: 'a.md' } })).toEqual({ kind: 'allow' })
+  })
+
+  it('hostOwnedWorkspaceWrite 直测：锚点自身与界外目标不归它管，界内 host 文件按前缀/基名命中', () => {
+    // 边界由调用方先判（本函数只回答「这个界内相对路径归谁」）：锚点自身与界外都返回 undefined
+    expect(hostOwnedWorkspaceWrite(ws, ws)).toBeUndefined()
+    expect(hostOwnedWorkspaceWrite(ws, join(other, 'motion-ledger.md'))).toBeUndefined()
+    // 界内普通交付文件不归 host
+    expect(hostOwnedWorkspaceWrite(ws, join(ws, 'notes.md'))).toBeUndefined()
+    // 三类 host/人所有：指令文件（任意深度、大小写）、host 清单/startup/派生索引、overrides 整树
+    expect(hostOwnedWorkspaceWrite(ws, join(ws, 'sub/AGENTS.md'))).toContain('instruction file')
+    expect(hostOwnedWorkspaceWrite(ws, join(ws, '.dsh-company/startup.json'))).toContain('host-owned')
+    expect(hostOwnedWorkspaceWrite(ws, join(ws, 'nested/.dsh-company/bundle.json'))).toContain('host-owned')
+    expect(hostOwnedWorkspaceWrite(ws, join(ws, '.dsh-company/overrides/templates/meta.md'))).toContain('human-owned')
+  })
+
+  it('cwd 缺席但 anchorRoot 明确：相对路径按 anchor 解析，不因 cwd 缺失跳过判据', () => {
+    // 生产接线给了不可变锚点、会话 cwd 解析不到时，判据面仍要能判：界内放行、界外 deny
+    expect(fenceVerdict({ ...base, cwd: undefined, anchorRoot: ws, tool: 'read', args: { file_path: '.dsh-company/kb/company.md' } })).toEqual({ kind: 'allow' })
+    expect(fenceVerdict({ ...base, cwd: undefined, anchorRoot: ws, tool: 'read', args: { file_path: join(other, 'motion-ledger.md') } }).kind).toBe('deny')
   })
 
 })

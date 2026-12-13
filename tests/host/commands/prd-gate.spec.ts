@@ -273,10 +273,22 @@ describe('registerPrdGate', () => {
     while (disposers.length > 0) await disposers.pop()!()
   })
 
-  function mount({ overrides = {}, cwd }: { overrides?: Parameters<typeof registerPrdGate>[1]; cwd?: string | undefined } = {}) {
+  function mount({
+    overrides = {},
+    cwd,
+    withoutGet = false,
+  }: {
+    overrides?: Parameters<typeof registerPrdGate>[1]
+    cwd?: string | undefined
+    /** 抹掉 Cordis 实例的 `.get` 服务查询面（覆盖「查不到服务 → 回退 header.cwd」兜底）。 */
+    withoutGet?: boolean
+  } = {}) {
     const ensured: string[] = []
     const ctx = new Context()
     disposers.push(() => ctx.fiber.dispose())
+    if (withoutGet) {
+      Object.defineProperty(ctx, 'get', { configurable: true, value: undefined })
+    }
     if (cwd !== undefined) {
       ctx.provide('workingDirectory', {
         ensure: async () => {
@@ -585,6 +597,267 @@ describe('registerPrdGate', () => {
       expect(deliverableOf(outsidePath, undefined)).toBeUndefined()
     } finally {
       cleanup()
+    }
+  })
+
+  // 覆盖率补钉 2026-12-14：ctx 没有 `.get` 服务查询面时按 header.cwd 退化（不炸闸门）。
+  it('ctx 没有 get 服务查询面 → 按 header.cwd 退化（不炸闸门）', async () => {
+    const { workspace, cleanup } = fixture()
+    try {
+      const gated = mount({
+        withoutGet: true,
+        overrides: { ...goodCheck, readFile: texts({ meta: 'numbering: identity\n', mrd: MRD, prd: PRD }) },
+      })
+      // 相对成品路径只有拿到 header.cwd 才能解析成目标；返回 allow 即证明退化路径生效。
+      const verdict = await gated.listener(
+        present(workspace, '.dsh-company/deliverables/2026-11-13-demo/final.md'),
+        async () => ({ kind: 'allow' }),
+      )
+      expect(verdict.kind).toBe('allow')
+    } finally { cleanup() }
+  })
+})
+
+// 覆盖率补钉 2026-12-14（只加 keyless 行为用例，不改生产代码）：词法路径段归一、presentedPaths 非对象元素、
+// 同盘同 slug 去重、相对 cwd 拼不出盘根、根级 `/` 盘、`..` 回退出 deliverables，以及 req/delivery 的
+// 不安全读面、类型解析与截断分支。
+describe('交付闸门覆盖率补钉', () => {
+  const PACK_CONTENT = join(process.cwd(), 'packages/company-pack/content')
+  const P = '.dsh-company/deliverables/2026-11-13-demo/final.md'
+  const IDENTITY_META = 'slug: demo\nnumbering: identity\n'
+
+  it('presentedPaths：非对象/空 path 元素被跳过；同盘同 slug 第二份不再重复校验', () => {
+    const verdict = gateToolCall({
+      name: 'present',
+      cwd: '/w',
+      arguments: { files: [null, 'junk', { description: 'no path' }, { path: `/w/${P}` }, { path: `/w/${P}` }] },
+    }, { ...goodCheck, readFile: texts({ meta: IDENTITY_META, mrd: MRD, prd: PRD }) })
+    expect(verdict).toBeUndefined()
+  })
+
+  it('路径段 `.`/空段被跳过，根级盘根不多拼斜杠', () => {
+    expect(deliverableOf('/w/./.dsh-company/deliverables/2026-11-13-demo/final.md', undefined)?.dir)
+      .toBe('/w/.dsh-company/deliverables/2026-11-13-demo')
+    expect(deliverableOf('/w//.dsh-company/deliverables/2026-11-13-demo/final.md', undefined)?.dir)
+      .toBe('/w/.dsh-company/deliverables/2026-11-13-demo')
+    expect(deliverableOf('/.dsh-company/deliverables/2026-11-13-demo/final.md', undefined)?.dir)
+      .toBe('/.dsh-company/deliverables/2026-11-13-demo')
+  })
+
+  it('`.dsh-company` 末尾 / 相对 deliverables 根 / `..` 回退出 deliverables → 不成品并讲清原因', () => {
+    expect(deliverableOf('/w/.dsh-company', undefined)).toBeUndefined()
+    expect(deliverableOf('.dsh-company/deliverables', '/w')).toBeUndefined()
+
+    const rootOnly = gateToolCall(present('/w', '.dsh-company/deliverables'), { ...goodCheck, readFile: texts({}) })
+    expect(rootOnly?.kind).toBe('deny')
+    if (rootOnly?.kind === 'deny') expect(rootOnly.reason).toContain('<slug>')
+
+    const escape = gateToolCall(present('/w', '.dsh-company/deliverables/../evil/final.md'), { ...goodCheck, readFile: texts({}) })
+    expect(escape?.kind).toBe('deny')
+    if (escape?.kind === 'deny') expect(escape.reason).toContain('回退出了 deliverables')
+  })
+
+  it('相对 cwd 拼不出盘根：成品形状 → missing-cwd；非成品 → 放行', () => {
+    const missing = gateToolCall(present('/w', P, 'relative/ws'), { ...goodCheck, readFile: texts({}) })
+    expect(missing?.kind).toBe('deny')
+    if (missing?.kind === 'deny') expect(missing.reason).toContain('解析不到工作目录')
+    expect(gateToolCall(present('/w', 'notes/x.md', 'relative/ws'), { ...goodCheck, readFile: texts({}) })).toBeUndefined()
+  })
+
+  it('req 判据：kb/company.md 不安全、未知 productType、层不支持、checkReq 抛非 Error', () => {
+    const kbUnsafe = gateToolCall(present('/w', P), {
+      ...goodCheck,
+      checkReq: checkRequirements,
+      readFile: (_root, rel): CompanyFileRead => {
+        if (rel.endsWith('kb/company.md')) return { kind: 'unsafe', reason: 'symlink' }
+        if (rel.endsWith('/meta.md')) return { kind: 'text', text: IDENTITY_META }
+        if (rel.includes('/drafts/mrd.md')) return { kind: 'text', text: MRD }
+        return { kind: 'missing' }
+      },
+    })
+    expect(kbUnsafe?.kind).toBe('deny')
+    if (kbUnsafe?.kind === 'deny') expect(kbUnsafe.reason).toContain('kb/company.md')
+
+    const unknownType = gateToolCall(present('/w', P), {
+      ...goodCheck,
+      checkReq: checkRequirements,
+      contentDir: PACK_CONTENT,
+      readFile: texts({ meta: 'slug: demo\nnumbering: identity\nproductType: no-such-type\n', mrd: MRD, prd: PRD }),
+    })
+    expect(unknownType?.kind).toBe('deny')
+    if (unknownType?.kind === 'deny') expect(unknownType.reason).toContain('no-such-type')
+
+    const badLayer = gateToolCall(present('/w', P), {
+      ...goodCheck,
+      checkReq: checkRequirements,
+      contentDir: PACK_CONTENT,
+      readFile: texts({ meta: 'slug: demo\nnumbering: identity\nproductType: business-software\nlayers: [SyRS]\n', mrd: MRD, prd: PRD }),
+    })
+    expect(badLayer?.kind).toBe('deny')
+    if (badLayer?.kind === 'deny') expect(badLayer.reason).toContain('SyRS')
+
+    const reqBoom = gateToolCall(present('/w', P), {
+      ...goodCheck,
+      checkReq: () => { throw 'req-boom' },
+      contentDir: PACK_CONTENT,
+      readFile: texts({ meta: IDENTITY_META, mrd: MRD, prd: PRD }),
+    })
+    expect(reqBoom?.kind).toBe('deny')
+    if (reqBoom?.kind === 'deny') expect(reqBoom.reason).toContain('req-boom')
+  })
+
+  it('自定义文档层产品类型 → 跳过 /req 五层校验（判据不双源）', () => {
+    const content = mkdtempSync(join(tmpdir(), 'prd-gate-custom-'))
+    try {
+      mkdirSync(join(content, 'product-types', 'custom-docs'), { recursive: true })
+      writeFileSync(join(content, 'product-types', 'custom-docs', 'check-rules.json'), JSON.stringify({
+        productType: 'custom-docs',
+        layers: ['MRD', 'THREAT_MODEL'],
+        files: { MRD: 'mrd.md' },
+      }))
+      const verdict = gateToolCall(present('/w', P), {
+        ...goodCheck,
+        checkReq: checkRequirements,
+        contentDir: content,
+        readFile: texts({ meta: 'slug: demo\nnumbering: identity\nproductType: custom-docs\n', mrd: MRD, prd: PRD }),
+      })
+      expect(verdict).toBeUndefined()
+    } finally {
+      rmSync(content, { recursive: true, force: true })
+    }
+  })
+
+  it('meta 缺失但 drafts/prd.md 不安全 → deny；PRD 错误超过 12 条补「+N more」', () => {
+    const unsafePrd = gateToolCall(present('/w', P), {
+      ...goodCheck,
+      readFile: (_root, rel): CompanyFileRead => (rel.endsWith('/drafts/prd.md') ? { kind: 'unsafe', reason: 'symlink' } : { kind: 'missing' }),
+    })
+    expect(unsafePrd?.kind).toBe('deny')
+    if (unsafePrd?.kind === 'deny') expect(unsafePrd.reason).toContain('drafts/prd.md')
+
+    const rootDoc = gateToolCall(present('/w', P), {
+      ...goodCheck,
+      readFile: (_root, rel): CompanyFileRead => {
+        if (rel.endsWith('/meta.md')) return { kind: 'text', text: IDENTITY_META }
+        if (rel.endsWith('/drafts/mrd.md') || rel.endsWith('/drafts/prd.md')) return { kind: 'missing' }
+        if (rel.endsWith('/mrd.md')) return { kind: 'unsafe', reason: 'symlink' }
+        return { kind: 'missing' }
+      },
+    })
+    expect(rootDoc?.kind).toBe('deny')
+    if (rootDoc?.kind === 'deny') expect(rootDoc.reason).toContain('mrd.md')
+
+    const many = gateToolCall(present('/w', P), {
+      check: () => ({ ok: false, errors: Array.from({ length: 13 }, (_, i) => `REQ-0${String(i)} bad`), mrdCount: 1, reqCount: 1, acCount: 1 }),
+      readFile: texts({ meta: IDENTITY_META, mrd: MRD, prd: PRD }),
+    })
+    expect(many?.kind).toBe('deny')
+    if (many?.kind === 'deny') {
+      expect(many.reason).toContain('+1 more')
+      expect(many.reason).toContain('/prd check 2026-11-13-demo')
+    }
+  })
+
+  it('非 productized 交付：文档读面不安全 → deny；齐全且含必需小节 → 放行', () => {
+    const SECTIONS = [
+      '## 2. Service hours and availability',
+      '## 3. Response and recovery',
+      '## Tiers / packages',
+      '## 4. On-call and escalation',
+      '## Postmortem rules',
+      '## 1. SLA actuals',
+      '## 3. Exit / handover',
+    ].join('\n')
+    const managedMeta = 'slug: demo\nnumbering: identity\ndeliveryMode: managed-service\n'
+
+    const unsafeDoc = gateToolCall(present('/w', P), {
+      ...goodCheck,
+      contentDir: PACK_CONTENT,
+      readFile: (_root, rel): CompanyFileRead => {
+        if (rel.endsWith('/meta.md')) return { kind: 'text', text: managedMeta }
+        if (rel.endsWith('/drafts/sla.md')) return { kind: 'unsafe', reason: 'symlink' }
+        if (rel.includes('/drafts/mrd.md')) return { kind: 'text', text: MRD }
+        if (rel.includes('/drafts/prd.md')) return { kind: 'text', text: PRD }
+        return { kind: 'missing' }
+      },
+    })
+    expect(unsafeDoc?.kind).toBe('deny')
+    if (unsafeDoc?.kind === 'deny') expect(unsafeDoc.reason).toContain('sla.md')
+
+    const okDelivery = gateToolCall(present('/w', P), {
+      ...goodCheck,
+      contentDir: PACK_CONTENT,
+      readFile: (_root, rel): CompanyFileRead => {
+        if (rel.endsWith('/meta.md')) return { kind: 'text', text: managedMeta }
+        if (rel.includes('/drafts/mrd.md')) return { kind: 'text', text: MRD }
+        if (rel.includes('/drafts/prd.md')) return { kind: 'text', text: PRD }
+        if (rel.includes('/drafts/')) return { kind: 'text', text: SECTIONS }
+        return { kind: 'missing' }
+      },
+    })
+    expect(okDelivery).toBeUndefined()
+  })
+
+  it('旧动议交付缺项超过 12 条 → 截断并补「+N more」；en 面不回显 zh 问题串', () => {
+    const content = mkdtempSync(join(tmpdir(), 'prd-gate-bulk-'))
+    try {
+      mkdirSync(join(content, 'delivery-modes', 'bulk-mode'), { recursive: true })
+      const documents = Object.fromEntries(Array.from({ length: 14 }, (_, i) => [
+        `DOC${String(i)}`,
+        { file: `drafts/doc-${String(i)}.md`, owner: 'COO', template: `templates/doc-${String(i)}.md` },
+      ]))
+      writeFileSync(join(content, 'delivery-modes', 'bulk-mode', 'delivery-rules.json'), JSON.stringify({
+        deliveryMode: 'bulk-mode',
+        kind: 'delivery',
+        entry: 'overview.md',
+        documents,
+      }))
+      const legacyMeta = 'slug: demo\ndeliveryMode: bulk-mode\n'
+      const zh = gateToolCall(present('/w', P), {
+        ...goodCheck,
+        contentDir: content,
+        readFile: texts({ meta: legacyMeta }),
+      })
+      expect(zh?.kind).toBe('deny')
+      if (zh?.kind === 'deny') {
+        expect(zh.reason).toContain('+2 more')
+        expect(zh.reason).toContain('/delivery check 2026-11-13-demo')
+      }
+
+      const en = gateToolCall(present('/w', P), {
+        ...goodCheck,
+        contentDir: content,
+        text: (_zh, e) => e,
+        readFile: texts({ meta: legacyMeta }),
+      })
+      expect(en?.kind).toBe('deny')
+      if (en?.kind === 'deny') {
+        expect(en.reason).toContain('validation problem')
+        expect(en.reason).not.toMatch(/[\u3400-\u9fff]/u)
+      }
+    } finally {
+      rmSync(content, { recursive: true, force: true })
+    }
+  })
+
+  it('工作区内目录软链指向盘外交付物 → 不算成品，deny 逃逸', () => {
+    const ws = mkdtempSync(join(tmpdir(), 'prd-gate-escape-ws-'))
+    const outside = mkdtempSync(join(tmpdir(), 'prd-gate-escape-out-'))
+    try {
+      mkdirSync(join(outside, '.dsh-company/deliverables/demo/drafts'), { recursive: true })
+      writeFileSync(join(outside, '.dsh-company/deliverables/demo/meta.md'), 'numbering: identity\n')
+      writeFileSync(join(outside, '.dsh-company/deliverables/demo/drafts/mrd.md'), MRD)
+      writeFileSync(join(outside, '.dsh-company/deliverables/demo/drafts/prd.md'), PRD)
+      symlinkSync(join(outside, '.dsh-company/deliverables/demo'), join(ws, 'out'))
+      const verdict = gateToolCall(
+        { name: 'present', arguments: { files: [{ path: 'out/final.md' }] }, cwd: ws },
+        { check: validateProductDocs, readFile: readCompanyFileAt },
+      )
+      expect(verdict?.kind).toBe('deny')
+      if (verdict?.kind === 'deny') expect(verdict.reason).toContain('逃出了当前工作区')
+    } finally {
+      rmSync(ws, { recursive: true, force: true })
+      rmSync(outside, { recursive: true, force: true })
     }
   })
 })

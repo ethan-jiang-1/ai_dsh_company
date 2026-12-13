@@ -11,6 +11,7 @@ import {
   selectionTouchesUserOrReasoning,
 } from '../../../packages/company-pack/src/client/ux/cultivation-selection-action.tsx'
 import { createHubSubViewStore } from '../../../packages/company-pack/src/client/contract/hub-subview-store.ts'
+import { registerEmbeddedWorkshopSession } from '../../../packages/company-pack/src/client/contract/workshop-sessions.ts'
 import { registerWaveS4Ux } from '../../../packages/company-pack/src/client/ux/register-s4-ux.ts'
 
 Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', true)
@@ -58,6 +59,7 @@ describe('培养卡 S3 · 事故现场划选入口', () => {
       // 交互前置判断需要真实会话角色：先落 CMO 与 standard 两条会话（含投影）
       const cmoId = await harness.sessions.add({ id: 'sess-cmo' })
       const standardId = await harness.sessions.add({ id: 'sess-standard' })
+      const unknownId = await harness.sessions.add({ id: 'sess-unknown' })
       await act(async () => {
         harness.sessions.list.update((draft) => {
           const cur = draft.byId[cmoId]
@@ -112,6 +114,28 @@ describe('培养卡 S3 · 事故现场划选入口', () => {
         hasSelection: true,
         sessionId: cmoId,
         readText: () => '   ',
+        open: () => { openedCount += 1 },
+      })
+      expect(openedCount).toBe(1)
+      // 内嵌培养工坊会话与角色解析不出的会话也不劫持（红线：HQ 工坊/未知会话不弹外环培养气泡）
+      const releaseWorkshop = registerEmbeddedWorkshopSession(cmoId)
+      try {
+        definitions[0]!.onInteraction({
+          trigger: 'selection',
+          hasSelection: true,
+          sessionId: cmoId,
+          readText: () => '内嵌工坊里的选中文本',
+          open: () => { openedCount += 1 },
+        })
+      } finally {
+        releaseWorkshop()
+      }
+      expect(openedCount).toBe(1)
+      definitions[0]!.onInteraction({
+        trigger: 'selection',
+        hasSelection: true,
+        sessionId: unknownId,
+        readText: () => '没有 preset 投影的会话',
         open: () => { openedCount += 1 },
       })
       expect(openedCount).toBe(1)
