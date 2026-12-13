@@ -1,2 +1,4 @@
-# Frozen Agent Notes are historical snapshots, not current search authority.
+# Frozen Agent Notes and archived backlog pools (including L1 JSON ledgers) are historical snapshots, not current search authority.
+# Pass the path explicitly (e.g. `rg <term> notes/archived/` or `rg <term> _backlog/_archive/`) when doing intentional historical archaeology.
 /notes/archived/
+/_backlog/_archive/

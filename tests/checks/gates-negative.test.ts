@@ -920,21 +920,31 @@ test('verify-preflight 与 dist-freshness 落后源码的 WARN（宿主无 warn 
   } finally { rmSync(staleRoot, { recursive: true, force: true }) }
 })
 
-test('gitignore-shape：同步守卫 .rgignore 屏蔽 /notes/archived/（含 CRLF 兼容）', () => {
+test('gitignore-shape：同步守卫 .rgignore 屏蔽 /notes/archived/ 与 /_backlog/_archive/（含 CRLF 兼容）', () => {
   const rgRoot = mkdtempSync(join(tmpdir(), 'gates-rgignore-'))
   try {
     cpSync(join(ROOT, '.gitignore'), join(rgRoot, '.gitignore'))
     spawnSync('git', ['init', '-q'], { cwd: rgRoot })
     assertFail('gitignore-shape：缺 .rgignore → 红', run(gitignoreShape, rgRoot), '.rgignore 不在盘上')
     writeFileSync(join(rgRoot, '.rgignore'), '# empty\n')
+    assertFail('gitignore-shape：.rgignore 缺规则 → 红', run(gitignoreShape, rgRoot), '.rgignore 缺规则')
+    writeFileSync(join(rgRoot, '.rgignore'), '/notes/archived/\n')
+    assertFail('gitignore-shape：.rgignore 缺 /_backlog/_archive/ → 红', run(gitignoreShape, rgRoot), '.rgignore 缺规则')
+    writeFileSync(join(rgRoot, '.rgignore'), '/_backlog/_archive/\n')
     assertFail('gitignore-shape：.rgignore 缺 /notes/archived/ → 红', run(gitignoreShape, rgRoot), '.rgignore 缺规则')
-    writeFileSync(join(rgRoot, '.rgignore'), '/notes/archived/\n!/notes/archived/\n')
-    assertFail('gitignore-shape：.rgignore 含 ! 取消屏蔽 → 红', run(gitignoreShape, rgRoot), '.rgignore 命中禁止规则')
-    writeFileSync(join(rgRoot, '.rgignore'), '/notes/archived/\n!/notes/**\n')
+    writeFileSync(join(rgRoot, '.rgignore'), '/notes/archived/\n/_backlog/_archive/\n!/notes/archived/\n')
+    assertFail('gitignore-shape：.rgignore 含 !/notes/archived/ 取消屏蔽 → 红', run(gitignoreShape, rgRoot), '.rgignore 命中禁止规则')
+    writeFileSync(join(rgRoot, '.rgignore'), '/notes/archived/\n/_backlog/_archive/\n!/_backlog/_archive/\n')
+    assertFail('gitignore-shape：.rgignore 含 !/_backlog/_archive/ 取消屏蔽 → 红', run(gitignoreShape, rgRoot), '.rgignore 命中禁止规则')
+    writeFileSync(join(rgRoot, '.rgignore'), '/notes/archived/\n/_backlog/_archive/\n!/notes/**\n')
     assertFail('gitignore-shape：.rgignore 通配取消 !/notes/** → 红', run(gitignoreShape, rgRoot), '.rgignore 匹配失效')
-    writeFileSync(join(rgRoot, '.rgignore'), '/notes/\n/notes/archived/\n')
+    writeFileSync(join(rgRoot, '.rgignore'), '/notes/archived/\n/_backlog/_archive/\n!/_backlog/**\n')
+    assertFail('gitignore-shape：.rgignore 通配取消 !/_backlog/** → 红', run(gitignoreShape, rgRoot), '.rgignore 匹配失效')
+    writeFileSync(join(rgRoot, '.rgignore'), '/notes/\n/notes/archived/\n/_backlog/_archive/\n')
     assertFail('gitignore-shape：.rgignore 过度屏蔽 /notes/ 活跃树 → 红', run(gitignoreShape, rgRoot), '.rgignore 匹配失效')
-    writeFileSync(join(rgRoot, '.rgignore'), '# frozen\r\n/notes/archived/\r\n')
+    writeFileSync(join(rgRoot, '.rgignore'), '/notes/archived/\n/_backlog/\n/_backlog/_archive/\n')
+    assertFail('gitignore-shape：.rgignore 过度屏蔽 /_backlog/ 活跃树 → 红', run(gitignoreShape, rgRoot), '.rgignore 匹配失效')
+    writeFileSync(join(rgRoot, '.rgignore'), '# frozen\r\n/notes/archived/\r\n/_backlog/_archive/\r\n')
     const okMsgs = run(gitignoreShape, rgRoot)
     assert.ok(okMsgs.some(m => m.startsWith('OK ')) && !okMsgs.some(m => m.startsWith('FAIL')))
   } finally { rmSync(rgRoot, { recursive: true, force: true }) }

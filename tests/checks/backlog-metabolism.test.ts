@@ -305,12 +305,21 @@ test('backlog:gc 与 backlog:history 端到端闭环（dry-run / 脏树拒绝 / 
     assert.equal(ledgerRes.problems.length, 0)
     assert.equal(ledgerRes.ledger?.epochs[0]?.nonFixedBugIds.join(','), '3,5')
     assert.deepEqual(ledgerRes.ledger?.epochs[0]?.postRatchetBugIntervals, [[4, 4]])
+    assert.deepEqual(ledgerRes.ledger?.epochs[0]?.research, ['old-topic'])
     assert.equal(ledgerRes.ledger?.watermark.maxPrunedBugId, 5)
     assert.equal(ledgerRes.ledger?.watermark.maxPrunedIssueDate, '2026-10-01')
+    const ledgerRawText = readFileSync(join(root, LEDGER_REL_PATH), 'utf8')
+    assert.equal(ledgerRawText.includes('"pinnedOut"'), false)
+    assert.equal(ledgerRawText.trimEnd().split('\n').length < 30, true)
 
     const statsRes = readBacklogEscapeStatsFile(root)
     assert.equal(statsRes.problems.length, 0)
     assert.equal(statsRes.stats?.undatedFixed, undefined)
+    const statsRawLines = readFileSync(join(root, ESCAPE_STATS_REL_PATH), 'utf8').trimEnd().split('\n')
+    assert.equal(
+      statsRawLines.filter(line => line.trimStart().startsWith('{"date":')).length,
+      statsRes.stats?.daily.length,
+    )
 
     const mergedRecords = loadBugRecords({
       fixedDir: join(root, '_backlog/_archive/fixed_bugs'),

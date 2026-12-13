@@ -18,7 +18,6 @@ import {
   type BugInterval,
   type DerivedPrunedIndex,
   type PrunedFixedBugStatInput,
-  type ResearchLedgerSummary,
   backlogEscapeStatsProblems,
   backlogLedgerProblems,
   countBugIntervals,
@@ -409,17 +408,7 @@ export function planBacklogGc(root: string, options: GcPlanOptions = {}): GcPlan
   )
   const finalSettledIssues = sortedPrunedIssues.map(i => i.stem).sort()
 
-  const researchSummaries: ResearchLedgerSummary[] = prunedResearch
-    .sort((a, b) => a.slug.localeCompare(b.slug))
-    .map((topic): ResearchLedgerSummary => {
-      const entry: ResearchLedgerSummary = {
-        slug: topic.slug,
-        topicFileCount: topic.topicFileCount,
-        topicBytes: topic.topicBytes,
-      }
-      if (topic.archivedDate !== '') entry.lastStatusDate = topic.archivedDate
-      return entry
-    })
+  const prunedResearchSlugs = prunedResearch.map(topic => topic.slug).sort()
 
   const prunedFilesCount = bugPart.pruned.length
     + issuePart.pruned.length
@@ -459,8 +448,7 @@ export function planBacklogGc(root: string, options: GcPlanOptions = {}): GcPlan
     bugIntervals,
     nonFixedBugIds,
     postRatchetBugIntervals,
-    research: researchSummaries,
-    pinnedOut: sortedPinnedOut,
+    research: prunedResearchSlugs,
     prunedCount: prunedFilesCount,
     prunedBytes,
   }

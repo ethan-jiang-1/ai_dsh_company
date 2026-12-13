@@ -1,9 +1,9 @@
 // 状态：常驻（门禁模块，由 run-gates.ts 装配；跑法 = pnpm verify）
 // 何时跑：pnpm verify（每次）；改动 .gitignore 的 runtime/_dist 规则、白名单或 .rgignore 后。
-// 为什么：`no-tracked-ignored` 只看索引，证明不了「新目录默认被忽略」这条合同；同时 `notes/archived/`
-// 存有大量冻结历史快照，仓根 `.rgignore` 须默认屏蔽 `/notes/archived/` 以防常规 rg 检索被历史噪声淹没。
+// 为什么：`no-tracked-ignored` 只看索引，证明不了「新目录默认被忽略」这条合同；同时 `notes/archived/` 与
+// `_backlog/_archive/` 存有冻结历史快照与 L1 冷账 JSON，仓根 `.rgignore` 须默认屏蔽两者以防常规 rg 检索被历史噪声淹没。
 // 本门禁同时断言 `.gitignore` 的整树忽略形状（并用 `git check-ignore --no-index` 验证真实匹配结果）
-// 与仓根 `.rgignore` 含 `/notes/archived/` 规则。
+// 与仓根 `.rgignore` 含 `/notes/archived/` 及 `/_backlog/_archive/` 规则。
 // 负例留证 2026-10-25：删掉 `.gitignore` 的 `runtime/*` 行
 //   → `FAIL gitignore-shape: runtime/ops/shots/window-boot.png 应 ignored 实为 not-ignored；…`；
 //   还原 → 绿。删 `runtime/*` 之外的白名单行同理（2026-11-03 起一次性探针不再入仓：probe-drill.mjs 应 ignored）。
@@ -11,20 +11,39 @@
 //   跑一次覆盖率就让工作树变脏并让 `release --check` 报“工作树不干净”。负例 = 删该行 → 本门红。
 // 2026-12-03：runtime/ 合同上收至 docs/contracts/runtime.md 后，runtime/ 整树完全忽略（零白名单例外）。
 // 负例留证 2026-12-04：未建 `.rgignore` 或删除 `/notes/archived/` 行 → 本门报 `.rgignore` 缺失或缺 `/notes/archived/` 规则；补全 → 绿。
+// 负例留证 2026-12-13：`.rgignore` 缺 `/_backlog/_archive/`、含 `!/_backlog/_archive/` 或 `!/_backlog/**`、或误屏蔽 `/_backlog/` →
+//   tests/checks/gates-negative.test.ts 稳定捕红；补全双规则后 → 绿。
 import { spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { errorMessage } from '../../tools/lib/core/window-contract.ts'
 import type { GateContext } from './lib/worktree-files.ts'
 
-const RGIGNORE_RULE = /^\/notes\/archived\/$/m
-const RGIGNORE_FORBIDDEN = /^!\/?notes\/archived(?:\/|\b)/m
+const RGIGNORE_RULES: ReadonlyArray<{ readonly rule: RegExp; readonly hint: string }> = [
+  { rule: /^\/notes\/archived\/$/m, hint: '须默认屏蔽冻结 notes/archived/，历史考古显式查该目录' },
+  {
+    rule: /^\/_backlog\/_archive\/$/m,
+    hint: '须默认屏蔽冻结 _backlog/_archive/ 及 L1 冷账，历史考古显式查该目录或走 pnpm backlog:history',
+  },
+]
+const RGIGNORE_FORBIDDEN: ReadonlyArray<{ readonly rule: RegExp; readonly hint: string }> = [
+  { rule: /^!\/?notes\/archived(?:\/|\b)/m, hint: '不得用 ! 取消屏蔽冻结 notes/archived/' },
+  { rule: /^!\/?_backlog\/_archive(?:\/|\b)/m, hint: '不得用 ! 取消屏蔽冻结 _backlog/_archive/' },
+]
 const RGIGNORE_PROBES: ReadonlyArray<readonly [string, boolean]> = [
   ['notes/archived/', true],
   ['notes/archived/process/2026-09-22-sample.md', true],
   ['notes/implemented/process/2026-12-04-sample.md', false],
   ['notes/rejected/process/2026-10-04-sample.md', false],
+  ['notes/proposed/AGENTS.md', false],
   ['docs/AGENTS.md', false],
+  ['_backlog/_archive/', true],
+  ['_backlog/_archive/ledger.json', true],
+  ['_backlog/_archive/escape-stats.json', true],
+  ['_backlog/_archive/fixed_bugs/BUG-668-sample.md', true],
+  ['_backlog/bugs/README.md', false],
+  ['_backlog/issues/README.md', false],
+  ['_backlog/research/README.md', false],
 ]
 
 const REQUIRED_RULES = [
@@ -88,11 +107,15 @@ export function run({ root, ok, fail }: GateContext): void {
   const rgignoreFile = join(root, '.rgignore')
   try {
     const rgText = readFileSync(rgignoreFile, 'utf8').replaceAll('\r\n', '\n')
-    if (!RGIGNORE_RULE.test(rgText)) {
-      problems.push(`.rgignore 缺规则 ${String(RGIGNORE_RULE)}（须默认屏蔽冻结 notes/archived/，历史考古显式查该目录）`)
+    for (const { rule, hint } of RGIGNORE_RULES) {
+      if (!rule.test(rgText)) {
+        problems.push(`.rgignore 缺规则 ${String(rule)}（${hint}）`)
+      }
     }
-    if (RGIGNORE_FORBIDDEN.test(rgText)) {
-      problems.push(`.rgignore 命中禁止规则 ${String(RGIGNORE_FORBIDDEN)}（不得用 ! 取消屏蔽冻结 notes/archived/）`)
+    for (const { rule, hint } of RGIGNORE_FORBIDDEN) {
+      if (rule.test(rgText)) {
+        problems.push(`.rgignore 命中禁止规则 ${String(rule)}（${hint}）`)
+      }
     }
     // 实测匹配（防通配取消 `!/notes/**`、`!**/archived/` 或过度屏蔽 `/notes/` 绕过纯文本正则）
     for (const [sample, expectIgnored] of RGIGNORE_PROBES) {
@@ -112,7 +135,10 @@ export function run({ root, ok, fail }: GateContext): void {
   }
 
   if (problems.length === 0) {
-    ok(`gitignore-shape（runtime 整树忽略 + _dist/coverage + .rgignore 屏蔽 /notes/archived/；check-ignore ×${String(checked)}）`)
+    ok(
+      'gitignore-shape（runtime 整树忽略 + _dist/coverage + .rgignore 屏蔽 /notes/archived/ 与 /_backlog/_archive/；'
+      + `check-ignore ×${String(checked)}）`,
+    )
   } else {
     fail('gitignore-shape', problems.join('；'))
   }

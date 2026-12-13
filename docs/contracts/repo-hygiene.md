@@ -64,7 +64,7 @@ CI 在 macOS 证 install/`bundle:init`/`verify` 与回归；Linux 缺口见 [rep
 
 ## 七、执行面
 
-- 边界：`.gitignore`（`runtime/`/`company-workspace/` 整树忽略）、`.rgignore`（屏蔽 `/notes/archived/`）、`.gitattributes`（LF/二进制）、`_backlog/_archive/` 三层代谢（L0 热窗 / L1 `ledger`+`escape-stats` / L2 `backlog:history`）。
+- 边界：`.gitignore`（`runtime/`/`company-workspace/` 整树忽略）、`.rgignore`（屏蔽 `/notes/archived/` 与 `/_backlog/_archive/`）、`.gitattributes`（LF/二进制）、`_backlog/_archive/` 三层代谢（L0 热窗 / L1 `ledger`+`escape-stats` / L2 `backlog:history`）。
 - 门禁：`no-tracked-ignored`、`tracked-file-size`、`gitignore-shape`、`tracked-secrets`、`tracked-portability`、`backlog-liveness`。
 - CI：[fresh-clone](../../.github/workflows/fresh-clone.yml)（`macos-latest`，全链验证）。
 - 决策 Note：[repo-closed 与 CI Note](../../notes/implemented/process/2026-12-13-repo-closed-gates-and-ci-hygiene.md) · [关闭成本与 flake Note](../../notes/implemented/process/2026-12-13-closing-cost-ci-cache-and-flake-governance.md) · [归档代谢 Note](../../notes/implemented/process/2026-12-13-backlog-archive-metabolism.md)。

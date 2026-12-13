@@ -34,24 +34,14 @@ const EPOCH_KEYS = new Set([
   'nonFixedBugIds',
   'postRatchetBugIntervals',
   'research',
-  'pinnedOut',
   'prunedCount',
   'prunedBytes',
 ])
-const RESEARCH_KEYS = new Set(['slug', 'topicFileCount', 'topicBytes', 'lastStatusDate', 'note'])
 const ESCAPE_STATS_FILE_KEYS = new Set(['version', 'updatedAt', 'windowDays', 'asOf', 'olderFixedCount', 'undatedFixed', 'daily'])
 const DAILY_BUCKET_KEYS = new Set(['date', 'fixedCount', 'classCounts', 'moduleCounts', 'bugIntervals'])
 const UNDATED_BUCKET_KEYS = new Set(['fixedCount', 'classCounts', 'moduleCounts', 'bugIntervals'])
 
 export type BugInterval = readonly [number, number]
-
-export interface ResearchLedgerSummary {
-  slug: string
-  topicFileCount: number
-  topicBytes: number
-  lastStatusDate?: string
-  note?: string
-}
 
 export interface BacklogArchiveEpoch {
   id: string
@@ -61,8 +51,7 @@ export interface BacklogArchiveEpoch {
   bugIntervals: BugInterval[]
   nonFixedBugIds: number[]
   postRatchetBugIntervals: BugInterval[]
-  research: ResearchLedgerSummary[]
-  pinnedOut: string[]
+  research: string[]
   prunedCount: number
   prunedBytes: number
 }
@@ -380,31 +369,6 @@ function parseNonFixedBugIds(
   return out
 }
 
-function parseResearchSummary(raw: unknown, scope: string, problems: string[]): ResearchLedgerSummary | null {
-  const rec = asRecord(raw)
-  if (rec === null) {
-    problems.push(`${scope}: 必须为对象`)
-    return null
-  }
-  checkUnknownKeys(rec, RESEARCH_KEYS, scope, problems)
-  const rawSlug = typeof rec.slug === 'string' ? rec.slug : ''
-  const invalidSlug = rawSlug === '' || rawSlug === '.' || rawSlug === '..' || rawSlug === 'README' || rawSlug === 'AGENTS'
-    || rawSlug.includes('/') || rawSlug.includes('\\')
-  const slug = invalidSlug ? '' : rawSlug
-  if (slug === '') problems.push(`${scope}.slug: 必须为不含 / 的非空目录名`)
-  const topicFileCount = parseIntNonNeg(rec.topicFileCount, `${scope}.topicFileCount`, problems)
-  const topicBytes = parseIntNonNeg(rec.topicBytes, `${scope}.topicBytes`, problems)
-  const entry: ResearchLedgerSummary = { slug, topicFileCount, topicBytes }
-  if (rec.lastStatusDate !== undefined) {
-    entry.lastStatusDate = parseDateOnly(rec.lastStatusDate, `${scope}.lastStatusDate`, problems)
-  }
-  if (rec.note !== undefined) {
-    if (typeof rec.note !== 'string') problems.push(`${scope}.note: 必须为字符串`)
-    else entry.note = rec.note
-  }
-  return entry
-}
-
 function parseCountMap(
   raw: unknown,
   scope: string,
@@ -530,7 +494,35 @@ export function parseBacklogEscapeStatsFile(raw: unknown): {
 }
 
 export function renderBacklogEscapeStatsFile(stats: BacklogEscapeStatsFile): string {
-  return `${JSON.stringify(stats, null, 2)}\n`
+  const lines: string[] = [
+    '{',
+    `  "version": ${String(stats.version)},`,
+    `  "updatedAt": ${JSON.stringify(stats.updatedAt)},`,
+    `  "windowDays": ${String(stats.windowDays)},`,
+    `  "asOf": ${JSON.stringify(stats.asOf)},`,
+    `  "olderFixedCount": ${String(stats.olderFixedCount)},`,
+  ]
+  if (stats.undatedFixed !== undefined) {
+    lines.push(`  "undatedFixed": ${JSON.stringify(stats.undatedFixed)},`)
+  }
+  if (stats.daily.length === 0) {
+    lines.push('  "daily": []', '}')
+    return `${lines.join('\n')}\n`
+  }
+  lines.push('  "daily": [')
+  for (const [i, day] of stats.daily.entries()) {
+    const comma = i < stats.daily.length - 1 ? ',' : ''
+    const canonicalDay = {
+      date: day.date,
+      fixedCount: day.fixedCount,
+      classCounts: day.classCounts,
+      moduleCounts: day.moduleCounts,
+      bugIntervals: day.bugIntervals,
+    }
+    lines.push(`    ${JSON.stringify(canonicalDay)}${comma}`)
+  }
+  lines.push('  ]', '}')
+  return `${lines.join('\n')}\n`
 }
 
 export function totalFixedCountInEscapeStats(stats: EscapeStatsColdSummary): number {
@@ -577,15 +569,16 @@ function parseEpoch(raw: unknown, idx: number, problems: string[]): BacklogArchi
       problems.push(`${scope}.postRatchetBugIntervals: 不能包含非已修撤回卡 BUG-${String(nonFixedId)}`)
     }
   }
-  if (!Array.isArray(rec.research)) problems.push(`${scope}.research: 必须为数组`)
-  const research: ResearchLedgerSummary[] = []
-  if (Array.isArray(rec.research)) {
-    for (let j = 0; j < rec.research.length; j += 1) {
-      const entry = parseResearchSummary(rec.research[j], `${scope}.research[${String(j)}]`, problems)
-      if (entry !== null) research.push(entry)
+  const research = parseStringArray(rec.research, `${scope}.research`, problems, (item, j) => {
+    if (
+      item === '.' || item === '..' || item === 'README' || item === 'AGENTS'
+      || item === 'README.md' || item === 'AGENTS.md'
+      || item.includes('/') || item.includes('\\')
+    ) {
+      return `${scope}.research[${String(j)}]: 必须为不含 / 的非空研究题目录名`
     }
-  }
-  const pinnedOut = parseStringArray(rec.pinnedOut, `${scope}.pinnedOut`, problems)
+    return null
+  })
   const prunedCount = parseIntNonNeg(rec.prunedCount, `${scope}.prunedCount`, problems)
   const prunedBytes = parseIntNonNeg(rec.prunedBytes, `${scope}.prunedBytes`, problems)
   return {
@@ -597,7 +590,6 @@ function parseEpoch(raw: unknown, idx: number, problems: string[]): BacklogArchi
     nonFixedBugIds,
     postRatchetBugIntervals,
     research,
-    pinnedOut,
     prunedCount,
     prunedBytes,
   }
@@ -657,11 +649,11 @@ export function parseBacklogArchiveLedger(raw: unknown): {
         if (seenIssues.has(stem)) problems.push(`ledger.epochs[${String(i)}]: settledIssues 重复记录 ${stem}`)
         seenIssues.add(stem)
       }
-      for (const topic of epoch.research) {
-        if (topic.slug !== '' && seenResearch.has(topic.slug)) {
-          problems.push(`ledger.epochs[${String(i)}]: research 重复记录 ${topic.slug}`)
+      for (const slug of epoch.research) {
+        if (seenResearch.has(slug)) {
+          problems.push(`ledger.epochs[${String(i)}]: research 重复记录 ${slug}`)
         }
-        if (topic.slug !== '') seenResearch.add(topic.slug)
+        seenResearch.add(slug)
       }
       epochs.push(epoch)
     }
@@ -704,7 +696,40 @@ export function emptyBacklogArchiveLedger(nowIso = new Date().toISOString()): Ba
 }
 
 export function renderBacklogArchiveLedger(ledger: BacklogArchiveLedger): string {
-  return `${JSON.stringify(ledger, null, 2)}\n`
+  const watermark = {
+    maxPrunedBugId: ledger.watermark.maxPrunedBugId,
+    maxPrunedIssueDate: ledger.watermark.maxPrunedIssueDate,
+  }
+  const lines: string[] = [
+    '{',
+    `  "version": ${String(ledger.version)},`,
+    `  "updatedAt": ${JSON.stringify(ledger.updatedAt)},`,
+    `  "watermark": ${JSON.stringify(watermark)},`,
+  ]
+  if (ledger.epochs.length === 0) {
+    lines.push('  "epochs": []', '}')
+    return `${lines.join('\n')}\n`
+  }
+  lines.push('  "epochs": [')
+  for (const [i, ep] of ledger.epochs.entries()) {
+    const comma = i < ledger.epochs.length - 1 ? ',' : ''
+    lines.push(
+      '    {',
+      `      "id": ${JSON.stringify(ep.id)},`,
+      `      "gcAt": ${JSON.stringify(ep.gcAt)},`,
+      `      "parentSha": ${JSON.stringify(ep.parentSha)},`,
+      `      "prunedCount": ${String(ep.prunedCount)},`,
+      `      "prunedBytes": ${String(ep.prunedBytes)},`,
+      `      "bugIntervals": ${JSON.stringify(ep.bugIntervals)},`,
+      `      "nonFixedBugIds": ${JSON.stringify(ep.nonFixedBugIds)},`,
+      `      "postRatchetBugIntervals": ${JSON.stringify(ep.postRatchetBugIntervals)},`,
+      `      "settledIssues": ${JSON.stringify(ep.settledIssues)},`,
+      `      "research": ${JSON.stringify(ep.research)}`,
+      `    }${comma}`,
+    )
+  }
+  lines.push('  ]', '}')
+  return `${lines.join('\n')}\n`
 }
 
 type JsonReadResult =
@@ -755,7 +780,7 @@ export function derivePrunedIds(ledger: BacklogArchiveLedger): DerivedPrunedInde
   for (const epoch of ledger.epochs) {
     for (const id of epoch.nonFixedBugIds) nonFixedBugIds.add(id)
     for (const stem of epoch.settledIssues) settledIssues.add(stem)
-    for (const topic of epoch.research) researchSlugs.add(topic.slug)
+    for (const slug of epoch.research) researchSlugs.add(slug)
   }
   return {
     bugIntervals: mergeBugIntervals(...bugLists),
@@ -775,7 +800,7 @@ export function findEpochForSettledIssue(ledger: BacklogArchiveLedger, stem: str
 }
 
 export function findEpochForResearch(ledger: BacklogArchiveLedger, slug: string): BacklogArchiveEpoch | undefined {
-  return ledger.epochs.find(epoch => epoch.research.some(topic => topic.slug === slug))
+  return ledger.epochs.find(epoch => epoch.research.includes(slug))
 }
 
 type PrunableArchiveClassification =

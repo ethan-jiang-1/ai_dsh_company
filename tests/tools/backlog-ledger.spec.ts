@@ -72,10 +72,7 @@ function validEpoch() {
     bugIntervals,
     nonFixedBugIds: [2],
     postRatchetBugIntervals,
-    research: [
-      { slug: 'topic-a', topicFileCount: 3, topicBytes: 1024, lastStatusDate: '2026-10-10', note: 'done' },
-    ],
-    pinnedOut: ['_backlog/_archive/fixed_bugs/BUG-004-pin.md'],
+    research: ['topic-a'],
     prunedCount: 12,
     prunedBytes: 4096,
   }
@@ -114,17 +111,58 @@ describe('backlog-ledger: 区间运算与日期工具', () => {
 describe('backlog-ledger: 闭式 Schema 校验与查找边界', () => {
   it('空账本、序列化往返与合法 epoch 通过闭式校验并支持派生查找', () => {
     const empty = emptyBacklogArchiveLedger('2026-12-13T00:00:00Z')
-    const emptyParsed: unknown = JSON.parse(renderBacklogArchiveLedger(empty))
+    const emptyText = renderBacklogArchiveLedger(empty)
+    expect(emptyText).toContain('"epochs": []')
+    const emptyParsed: unknown = JSON.parse(emptyText)
     expect(parseBacklogArchiveLedger(emptyParsed).problems).toEqual([])
 
     const full = {
-      version: 1,
+      version: 1 as const,
       updatedAt: '2026-12-13T01:00:00Z',
       watermark: { maxPrunedBugId: 12, maxPrunedIssueDate: '2026-10-05' },
       epochs: [validEpoch()],
     }
-    const statsPayload = {
+    const twoEpochsLedger = {
+      version: 1 as const,
+      updatedAt: '2026-12-13T02:00:00Z',
+      watermark: { maxPrunedBugId: 20, maxPrunedIssueDate: '2026-10-12' },
+      epochs: [
+        validEpoch(),
+        {
+          id: 'epoch-002',
+          gcAt: '2026-12-13T02:00:00Z',
+          parentSha: 'd'.repeat(40),
+          settledIssues: ['2026-10-12-gamma'],
+          bugIntervals: [[15, 20]] as Array<readonly [number, number]>,
+          nonFixedBugIds: [],
+          postRatchetBugIntervals: [],
+          research: ['topic-b'],
+          prunedCount: 8,
+          prunedBytes: 2048,
+        },
+      ],
+    }
+    const twoEpochsText = renderBacklogArchiveLedger(twoEpochsLedger)
+    expect(twoEpochsText).not.toContain('"pinnedOut"')
+    expect(twoEpochsText.trimEnd().split('\n').length).toBeLessThan(35)
+    const twoEpochsParsed: unknown = JSON.parse(twoEpochsText)
+    expect(parseBacklogArchiveLedger(twoEpochsParsed).problems).toEqual([])
+
+    const emptyStatsText = renderBacklogEscapeStatsFile({
       version: 1,
+      updatedAt: '2026-12-13T01:00:00Z',
+      windowDays: 90,
+      asOf: '2026-12-13',
+      olderFixedCount: 0,
+      daily: [],
+    })
+    expect(emptyStatsText).toContain('"daily": []')
+    expect(emptyStatsText).not.toContain('"undatedFixed"')
+    const emptyStatsParsed: unknown = JSON.parse(emptyStatsText)
+    expect(parseBacklogEscapeStatsFile(emptyStatsParsed).problems).toEqual([])
+
+    const statsPayload = {
+      version: 1 as const,
       updatedAt: '2026-12-13T01:00:00Z',
       windowDays: 90,
       asOf: '2026-12-13',
@@ -133,7 +171,7 @@ describe('backlog-ledger: 闭式 Schema 校验与查找边界', () => {
         fixedCount: 1,
         classCounts: { '1': 1 },
         moduleCounts: { 'theme:old': 1 },
-        bugIntervals: [[1, 1]],
+        bugIntervals: [[1, 1]] as Array<readonly [number, number]>,
       },
       daily: [
         {
@@ -141,11 +179,21 @@ describe('backlog-ledger: 闭式 Schema 校验与查找边界', () => {
           fixedCount: 2,
           classCounts: { '1': 1, '9': 1 },
           moduleCounts: { 'checks/a.ts': 2 },
-          bugIntervals: [[10, 11]],
+          bugIntervals: [[10, 11]] as Array<readonly [number, number]>,
+        },
+        {
+          date: '2026-11-21',
+          fixedCount: 1,
+          classCounts: { '1': 1 },
+          moduleCounts: { 'checks/b.ts': 1 },
+          bugIntervals: [[12, 12]] as Array<readonly [number, number]>,
         },
       ],
     }
-    const parsedStats = parseBacklogEscapeStatsFile(statsPayload)
+    const statsText = renderBacklogEscapeStatsFile(statsPayload)
+    expect(statsText.trimEnd().split('\n').filter(l => l.trimStart().startsWith('{"date":'))).toHaveLength(2)
+    const statsParsed: unknown = JSON.parse(statsText)
+    const parsedStats = parseBacklogEscapeStatsFile(statsParsed)
     expect(parsedStats.problems).toEqual([])
     expect(parsedStats.stats).not.toBeNull()
     const parsed = parseBacklogArchiveLedger(full)
@@ -189,7 +237,7 @@ describe('backlog-ledger: 闭式 Schema 校验与查找边界', () => {
           bugIntervals: [[5, 3], [1, 2], [2, 4], [10]],
           nonFixedBugIds: [99, 1, 1],
           postRatchetBugIntervals: [[1, 2], [99, 100]],
-          research: ['bad', { slug: '..', topicFileCount: -1, topicBytes: 'x', lastStatusDate: '2026-02-30', note: 1, extraR: true }],
+          research: ['', '..', 'a/b', 'README', 'README.md', 'AGENTS', 'AGENTS.md', 'a\\b', { slug: 'legacy' }],
           pinnedOut: [''],
           prunedCount: -1,
           prunedBytes: 'x',
@@ -204,7 +252,9 @@ describe('backlog-ledger: 闭式 Schema 校验与查找边界', () => {
     expect(joined).toContain('extraTop')
     expect(joined).toContain('ledger.version')
     expect(joined).toContain('extraWm')
-    expect(joined).toContain('必须为不含 / 的非空目录名')
+    expect(joined).toContain('存在未定义字段 pinnedOut')
+    expect(joined).toContain('必须为非空字符串')
+    expect(joined).toContain('必须为不含 / 的非空研究题目录名')
 
     expect(parseBacklogEscapeStatsFile(null).problems[0]).toContain('JSON 对象')
     const brokenStats = parseBacklogEscapeStatsFile({
@@ -361,7 +411,6 @@ describe('backlog-ledger: 盘面读取、L0-L1 非重检查与逃逸滚动统计
         nonFixedBugIds: [11],
         postRatchetBugIntervals: mergeRatchetList,
         research: [],
-        pinnedOut: [],
         prunedCount: 4,
         prunedBytes: 2048,
       }],
@@ -456,7 +505,6 @@ describe('backlog-ledger: 盘面读取、L0-L1 非重检查与逃逸滚动统计
         nonFixedBugIds: [11],
         postRatchetBugIntervals: [],
         research: [],
-        pinnedOut: [],
         prunedCount: 1,
         prunedBytes: 128,
       }],
@@ -502,7 +550,6 @@ describe('backlog-ledger: 盘面读取、L0-L1 非重检查与逃逸滚动统计
         nonFixedBugIds: [],
         postRatchetBugIntervals: [],
         research: [],
-        pinnedOut: [],
         prunedCount: 12,
         prunedBytes: 512,
       }],
