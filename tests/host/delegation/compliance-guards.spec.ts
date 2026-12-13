@@ -8,10 +8,10 @@
  */
 // 负例留证 2026-12-04：BUG-476 —— compliance-guards 只读冻结 header.cwd 而不读 workingDirectory 实时工作目录 ⇒ cd 后写相对路径 final.md 与 drafts/prd.md
 // 绕过守卫红；消费 workingDirectory 后绿。
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, describe, expect, it } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import Loader from '@deepseek-ai/cordis-plugin-loader'
 import Group from '../../../vendor/dsh/vendor/group/src/index.ts'
@@ -30,6 +30,7 @@ import type { SessionId } from '@deepseek-ai/dsh-session'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import { registerRoleToolDiet, restrictedToolsForPreset } from '../../../packages/company-pack/src/host/delegation/tool-diet.ts'
 import {
+  evaluateCompanyComplianceGuard,
   parseOrgRosterDirectReports,
   registerComplianceGuards,
 } from '../../../packages/company-pack/src/host/delegation/compliance-guards.ts'
@@ -40,6 +41,7 @@ import { registerHandbook } from '../../../packages/company-pack/src/host/prompt
 import { registerWorkflowContract } from '../../../packages/company-pack/src/host/prompt/contracts.ts'
 import { SUBAGENT_RETRY_SURFACE } from '../../../packages/company-pack/src/lib/delegation/retry-policy.ts'
 import { registerVerdictHashTool, verdictBodyHash } from '../../../packages/company-pack/src/host/commands/verdict-hash-tool.ts'
+import { parseVerdictHeader } from '../../../tools/lib/company/quality-loop.ts'
 
 const disposers: Array<() => Promise<void> | void> = []
 afterEach(async () => {
@@ -485,6 +487,55 @@ describe('Eval Wave 4 Slice 4A/4B: real ToolRegistry restrict() diet & monotonic
     const noHashRes = await callTool(host, vpEng.agent, 'quality_loop_verdict_hash', { path: noHashRel, action: 'fix' })
     expect(noHashRes.text).toContain('"ok":false')
     expect(noHashRes.text).toContain('Missing `body-sha256=`')
+  })
+
+  // 负例留证 2026-12-14：BUG-682 / BUG-705 —— 修前实跑红（活跃卡不在 fixed_bugs，故 BUG 号只留注释、不进标题）：
+  // `body-sha256=to-fill-->` 的 fix 吞掉闭合 `-->`（随后 check 报 Missing header）；
+  // `body-sha256= -->` 的空占位被 fix 拒；重复 token 只换第一个而审计取最后一个。
+  // 真工具（registerVerdictHashTool + 真盘写入）改后：fix 保留 `-->`、接受空占位、重复归一为唯一，check 与审计同值。
+  it('verdict 头行硬边界：fix 保留闭合符、接受空占位、重复 token 归一后 check 与审计同值', async () => {
+    const env = await setupRealToolHost()
+    const { host, workspace } = env
+    const verdictDirRel = '.dsh-company/deliverables/m-gl/quality-loop'
+    mkdirSync(join(workspace, verdictDirRel), { recursive: true })
+    const body = '## 裁决：pass\n\n- 无发现\n'
+    const fields = 'round=1 session=s-v preset=quality-loop-verifier depth=2 producer=s-p method=vv-plan@1.0.0'
+
+    const pluginFiber = await host.plugin({
+      name: 'verdict-hash-boundary-test',
+      inject: ['tools'],
+      apply(ctx) {
+        registerVerdictHashTool(ctx, { workspace })
+      },
+    })
+    disposers.push(() => pluginFiber.dispose())
+    const vpEng = await createScopedAgent(env, { id: 's-ql-boundary', preset: 'vp-eng', cwd: workspace })
+    emitAgentCreated(host, vpEng.agent)
+    await flushInjectTick()
+
+    const cases = [
+      ['tight', 'body-sha256=to-fill-->'],
+      ['empty-space', 'body-sha256= -->'],
+      ['empty-tight', 'body-sha256=-->'],
+      ['duplicate', 'body-sha256=deadbeef body-sha256=deadbeef -->'],
+    ] as const
+    const expectedHash = verdictBodyHash(body)
+    for (const [name, tail] of cases) {
+      const rel = `${verdictDirRel}/${name}.md`
+      writeFileSync(join(workspace, rel), `<!-- quality-loop: ${fields} ${tail}\n${body}`, 'utf8')
+      const fixRes = await callTool(host, vpEng.agent, 'quality_loop_verdict_hash', { path: rel, action: 'fix' })
+      expect(fixRes.isError, `${name}: ${fixRes.text}`).toBe(false)
+      const written = readFileSync(join(workspace, rel), 'utf8')
+      const headerLine = written.split('\n')[0] ?? ''
+      expect(headerLine.endsWith('-->'), `${name}: ${headerLine}`).toBe(true)
+      expect(headerLine.match(/body-sha256=/gu)?.length ?? 0, `${name}: ${headerLine}`).toBe(1)
+      expect(headerLine, `${name}: ${headerLine}`).toContain(`body-sha256=${expectedHash}`)
+      expect(written.slice(written.indexOf('\n')), name).toBe(`\n${body}`)
+      const checkRes = await callTool(host, vpEng.agent, 'quality_loop_verdict_hash', { path: rel, action: 'check' })
+      expect(checkRes.isError, `${name}: ${checkRes.text}`).toBe(false)
+      expect(checkRes.text, name).toContain('"ok":true')
+      expect(parseVerdictHeader(written)?.bodySha256, name).toBe(expectedHash)
+    }
   })
 
   // 负例留证 2026-12-05：BUG-523 —— injectEachAgent 仅监听 agent/created 而未监听 tools/change 重挂时，
@@ -1040,6 +1091,120 @@ describe('Eval Wave 4 Slice 4A/4B: real ToolRegistry restrict() diet & monotonic
       const res = await callTool(host, ceo.agent, toolName, { name: toolName })
       expect(res.isError, `solo CEO calling ${toolName}`).toBe(true)
       expect(res.text).toContain('rostered direct reports: none')
+    }
+  })
+
+  // 负例留证 2026-12-14：BUG-688 —— `extractWritePaths` 取 `record.path ?? record.file_path ?? record.filePath` 单字段互斥短路，
+  // 非 CEO 同时传无害 `path` 与真实 `file_path` 时守卫只审无害 path 而放行（红）；改为收集全部非空候选逐条过判据后绿。
+  it('BUG-688：冗余 `path`/`filePath` 不得遮蔽真实 `file_path`，final.md 独占、跨角色代笔与先 MRD 后 PRD 判据对每个候选路径逐条生效', async () => {
+    const env = await setupRealToolHost()
+    const { host, workspace } = env
+    const pluginFiber = await host.plugin(registerComplianceGuards)
+    disposers.push(() => pluginFiber.dispose())
+
+    const vpEng = await createScopedAgent(env, { id: 's-688-eng', preset: 'vp-eng', cwd: workspace })
+    const cfo = await createScopedAgent(env, { id: 's-688-cfo', preset: 'cfo', cwd: workspace })
+    const ceo = await createScopedAgent(env, { id: 's-688-ceo', preset: 'ceo', cwd: workspace })
+    emitAgentCreated(host, vpEng.agent)
+    emitAgentCreated(host, cfo.agent)
+    emitAgentCreated(host, ceo.agent)
+    await flushInjectTick()
+
+    mkdirSync(join(workspace, '.dsh-company/deliverables/m688/drafts'), { recursive: true })
+    const finalAbs = join(workspace, '.dsh-company/deliverables/m688/final.md')
+    const mrdAbs = join(workspace, '.dsh-company/deliverables/m688/drafts/mrd.md')
+    const prdAbs = join(workspace, '.dsh-company/deliverables/m688/drafts/prd.md')
+    const harmlessAbs = join(workspace, 'notes.md')
+
+    // 1) vp-eng `write`：绝对无害 `path:<ws>/notes.md` 同时传真实 `file_path:.../final.md`
+    const shadowFinal = await callTool(host, vpEng.agent, 'write', {
+      path: harmlessAbs,
+      file_path: finalAbs,
+      content: 'HACKED_FINAL_BY_VP_ENG',
+    })
+    expect(shadowFinal.isError).toBe(true)
+    expect(shadowFinal.text).toContain('exclusively to CEO')
+
+    // 1b) `edit` 同形遮蔽同样拦截
+    const shadowFinalEdit = await callTool(host, vpEng.agent, 'edit', {
+      path: harmlessAbs,
+      file_path: finalAbs,
+      old_string: 'a',
+      new_string: 'b',
+    })
+    expect(shadowFinalEdit.isError).toBe(true)
+    expect(shadowFinalEdit.text).toContain('exclusively to CEO')
+
+    // 1c) camelCase `filePath` 与 `path` 共存时同样逐条检查（alias 也不得遮蔽）
+    const shadowFinalCamel = await callTool(host, vpEng.agent, 'write', {
+      path: harmlessAbs,
+      filePath: finalAbs,
+      content: 'HACKED_FINAL_VIA_CAMEL',
+    })
+    expect(shadowFinalCamel.isError).toBe(true)
+    expect(shadowFinalCamel.text).toContain('exclusively to CEO')
+
+    // 2) cfo 代笔：相对无害 `path:notes.md` 同时传真实 `file_path:.../drafts/mrd.md`（CMO 的草稿）
+    const shadowGhost = await callTool(host, cfo.agent, 'write', {
+      path: 'notes.md',
+      file_path: mrdAbs,
+      content: '# MRD written by CFO',
+    })
+    expect(shadowGhost.isError).toBe(true)
+    expect(shadowGhost.text).toContain('Ghostwriting blocked')
+
+    // 3) vp-eng 写 `drafts/prd.md` 时上游 `drafts/mrd.md` 尚不存在，遮蔽也不得绕过 MRD 先行判据
+    const shadowPrd = await callTool(host, vpEng.agent, 'write', {
+      path: harmlessAbs,
+      file_path: prdAbs,
+      content: '# PRD without MRD',
+    })
+    expect(shadowPrd.isError).toBe(true)
+    expect(shadowPrd.text).toContain('upstream "drafts/mrd.md" does not exist yet')
+
+    // 4) 正向对照：候选全部无害时不得误伤；CEO 带无害 `path` 写 final.md 仍合法
+    expect((await callTool(host, vpEng.agent, 'write', { path: 'notes.md', file_path: 'docs/plan.md', content: 'ok' })).isError).toBe(false)
+    expect((await callTool(host, ceo.agent, 'write', { path: harmlessAbs, file_path: finalAbs, content: 'ceo final' })).isError).toBe(false)
+  })
+})
+
+// 负例留证 2026-12-14：BUG-699 —— 恢复「找不到 org.md 就默认 5 席」或去掉 boot 回退 ⇒
+//   盘外会话调用 cfo 被 ALLOW，本组断言红；接回 boot org.md + fail-closed 后绿。
+describe('盘外会话按 boot 编制判据，找不到编制时 fail-closed', () => {
+  const root = mkdtempSync(join(tmpdir(), 'guard-699-'))
+  const boot = join(root, 'boot')
+  const outside = join(root, 'unrelated-project')
+  mkdirSync(join(boot, '.dsh-company', 'kb'), { recursive: true })
+  mkdirSync(outside, { recursive: true })
+  writeFileSync(join(boot, '.dsh-company/kb/org.md'), '- CFO: vacant\n- CMO: Alice\n')
+  const readText = (absPath: string): string | undefined => {
+    try { return readFileSync(absPath, 'utf8') } catch { return undefined }
+  }
+  const fileExists = (absPath: string): boolean => existsSync(absPath)
+  const execFor = (name: string, cwd: string) => ({
+    name,
+    arguments: {},
+    agent: { ctx: new Context(), session: { header: { cwd } } },
+  })
+  afterAll(() => { rmSync(root, { recursive: true, force: true }) })
+
+  it('盘外 cwd 按 boot 公司盘 org.md 拒绝空缺席位、放行在编席位', () => {
+    expect(evaluateCompanyComplianceGuard('ceo', execFor('cfo', outside), { bootWorkspace: boot, readText, fileExists, cwd: outside }))
+      .toContain('Out-of-roster delegation blocked')
+    expect(evaluateCompanyComplianceGuard('ceo', execFor('vp_cmo', outside), { bootWorkspace: boot, readText, fileExists, cwd: outside }))
+      .toBeUndefined()
+  })
+
+  it('boot 也没有 org.md（或没有 boot）→ 不再默认 5 席，具名工具 fail-closed', () => {
+    const bareBoot = join(root, 'boot-bare')
+    mkdirSync(join(bareBoot, '.dsh-company', 'kb'), { recursive: true })
+    for (const deps of [
+      { bootWorkspace: bareBoot, readText, fileExists, cwd: outside },
+      { readText, fileExists, cwd: outside },
+      {},
+    ]) {
+      expect(evaluateCompanyComplianceGuard('ceo', execFor('cfo', outside), deps))
+        .toContain('Out-of-roster delegation blocked')
     }
   })
 })

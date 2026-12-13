@@ -100,6 +100,8 @@ export interface ComplianceGuardDeps {
   readonly agentName?: string
   readonly isChild?: boolean
   readonly cwd?: string
+  /** 宿主启动盘根：盘外会话读编制时的最终回退（BUG-699）。 */
+  readonly bootWorkspace?: string
 }
 
 function resolveLiveAgentCwd(agent: AgentLike | undefined, hostCtx?: Context): string | undefined {
@@ -146,6 +148,19 @@ function canonicalRoleName(raw: string | undefined): string | undefined {
   return undefined
 }
 
+/** `write` / `edit` 参数里所有可能的路径键：`file_path` 是真实工具唯一消费的键，其余为兼容别名。 */
+const WRITE_PATH_KEYS = ['file_path', 'path', 'filePath'] as const
+
+/**
+ * 收集 `write` / `edit` 的**全部**非空路径候选（去重，`file_path` 优先）。
+ *
+ * BUG-688：真实 `@deepseek-ai/dsh-tool-fs` 的 `write` / `edit` 只消费 `args.file_path`，而 DSH 工具参数
+ * schema 是开放对象根（不设 `additionalProperties: false`），模型可以同时传一个无害 `path` 与真实
+ * `file_path`。任何「单字段互斥短路」（旧写法 `record.path ?? record.file_path ?? record.filePath`）都会
+ * 让前者遮蔽后者，守卫便对实际落盘路径完全失效。因此这里返回候选数组，由调用方逐条过交付物归属、
+ * 代笔与 MRD 先行判据：任一条命中即 deny，绝不允许一个非空 `path` 遮住 `file_path`。
+ * `apply_patch` 仍只从补丁正文提取路径（其参数契约只有 `input`）。
+ */
 function extractWritePaths(toolName: string, args: unknown): readonly string[] {
   if (args === null || typeof args !== 'object') return []
   const record = args as Record<string, unknown>
@@ -153,8 +168,14 @@ function extractWritePaths(toolName: string, args: unknown): readonly string[] {
     const input = record.input
     return typeof input === 'string' && input.trim() !== '' ? extractApplyPatchPaths(input) : []
   }
-  const candidate = record.path ?? record.file_path ?? record.filePath
-  return typeof candidate === 'string' && candidate.trim() !== '' ? [candidate.trim()] : []
+  const paths: string[] = []
+  for (const key of WRITE_PATH_KEYS) {
+    const value = record[key]
+    if (typeof value !== 'string') continue
+    const trimmed = value.trim()
+    if (trimmed !== '' && !paths.includes(trimmed)) paths.push(trimmed)
+  }
+  return paths
 }
 
 function extractSpawnName(args: unknown): string | undefined {
@@ -436,12 +457,25 @@ export function evaluateCompanyComplianceGuard(
         ?? (fileExists(resolve(headerCwd, RUN_BUNDLE_PATHS.kb, 'org.md')) ? headerCwd : undefined))
       : undefined
     const fallbackRoot = typeof cwd === 'string' && cwd.trim() !== ''
-      ? (findCompanyWorkspaceRoot(cwd, true) ?? cwd)
+      ? (findCompanyWorkspaceRoot(cwd, true)
+        ?? (fileExists(resolve(cwd, RUN_BUNDLE_PATHS.kb, 'org.md')) ? cwd : undefined))
       : undefined
-    const orgRoot = headerOrgRoot ?? fallbackRoot
+    // BUG-699：会话开在公司盘外时，header/fallback 都找不到 org.md，旧逻辑把「找不到」当
+    // 「未初始化 → 默认 5 席」而放行全部具名工具。盘外会话必须回退 boot 公司盘的编制；
+    // boot 也没有 org.md（或根本没有 boot）时 fail-closed（空名册 = 全拒），不再默认 5 席。
+    let orgRoot = headerOrgRoot ?? fallbackRoot
+    let failClosed = false
+    if (orgRoot === undefined) {
+      const boot = typeof deps.bootWorkspace === 'string' && deps.bootWorkspace.trim() !== ''
+        ? deps.bootWorkspace
+        : undefined
+      const bootOrg = boot === undefined ? undefined : readText(resolve(boot, RUN_BUNDLE_PATHS.kb, 'org.md'))
+      if (bootOrg !== undefined) orgRoot = boot
+      else failClosed = true
+    }
     const orgPath = orgRoot === undefined ? undefined : resolve(orgRoot, RUN_BUNDLE_PATHS.kb, 'org.md')
     const orgText = orgPath === undefined ? undefined : readText(orgPath)
-    const allowedRoster = parseOrgRosterDirectReports(orgText)
+    const allowedRoster = failClosed ? new Set<string>() : parseOrgRosterDirectReports(orgText)
     if (!allowedRoster.has(namedVpTarget)) {
       const listed = allowedRoster.size > 0 ? [...allowedRoster].sort().join(', ') : 'none'
       return `Out-of-roster delegation blocked: "${exec.name}" ("${namedVpTarget}") is not on .dsh-company/kb/org.md (rostered direct reports: ${listed}). Update org.md or report the seat gap to the user.`
@@ -474,7 +508,7 @@ export function evaluateCompanyComplianceGuard(
  * Registers via `scope.effect()` so agent/plugin disposal cleanly removes all guards.
  * @param ctx - Host plugin context.
  */
-export function registerComplianceGuards(ctx: Context): void {
+export function registerComplianceGuards(ctx: Context, options: { readonly workspace?: string } = {}): void {
   injectEachAgent<AgentLike>(ctx, ['tools'], (scope, agent) => {
     const preset = composedPresetOf(scope) ?? composedPresetOf(agent.ctx)
     if (!isCompanyScopedPreset(preset)) return
@@ -500,10 +534,12 @@ export function registerComplianceGuards(ctx: Context): void {
         )
       }
       const liveCwd = resolveLiveAgentCwd(targetAgent, ctx)
+      const bootWorkspace = options.workspace ?? ''
       const denial = evaluateCompanyComplianceGuard(livePreset, { ...exec, agent: targetAgent }, {
         ...(agentName === undefined ? {} : { agentName }),
         ...(isChild ? { isChild } : {}),
         ...(liveCwd === undefined ? {} : { cwd: liveCwd }),
+        ...(bootWorkspace === '' ? {} : { bootWorkspace }),
       })
       if (denial !== undefined) {
         recordCompanySessionTrace(targetAgent.session, 'plugin:company/compliance-guard', {

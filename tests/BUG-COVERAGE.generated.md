@@ -173,6 +173,7 @@
 | tests/host/run-bundle/for-each-agent.spec.ts | 1 | 523 |
 | tests/host/startup/startup-store.spec.ts | 1 | 123 |
 | tests/host/startup/startup-watch.spec.ts | 1 | 532 |
+| tests/host/workspace/session-company-root.spec.ts | 1 | 509 |
 | tests/lib/accounting/budget.spec.ts | 1 | 360 |
 | tests/lib/company/charter-docs.spec.ts | 1 | 592 |
 | tests/lib/deliverables/deliverables-catalog.spec.ts | 1 | 502 |
@@ -722,7 +723,7 @@
 | 506 | 2026-11-15 | tests/lib/docs/prd-check.spec.ts |
 | 507 | 2026-11-15 | tests/host/run-bundle/bootstrap.spec.ts |
 | 508 | 2026-11-15 | tests/host/index/host-loader-composition.spec.ts |
-| 509 | 2026-11-15 | tests/host/index/host-loader-composition.spec.ts |
+| 509 | 2026-11-15 | tests/host/index/host-loader-composition.spec.ts；tests/host/workspace/session-company-root.spec.ts |
 | 510 | 2026-11-15 | tests/host/commands/command-language.spec.ts |
 | 511 | 2026-11-15 | tests/host/commands/settings-command.spec.ts |
 | 512 | 2026-11-15 | tests/host/commands/delivery-command.spec.ts |
