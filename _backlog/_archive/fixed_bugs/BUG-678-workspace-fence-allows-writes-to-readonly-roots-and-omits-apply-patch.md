@@ -1,14 +1,14 @@
 ---
-status: 修复就绪
+status: 已修
 severity: P1
 opened: 2026-12-13
 ---
 
 # BUG-678：工作区读围栏对只读白名单根同时放行 `write`/`edit` 且完全漏掉 `apply_patch`
 
-> 严重级别：P1（重要）｜发现：2026-12-13｜状态：修复就绪
+> 严重级别：P1（重要）｜发现：2026-12-13｜状态：已修｜审查：agent（独立盲审两轮）— 875cb917 发现 3 项文档/接线 blocker，44d0b368 清零复核通过
 >
-> **留痕**：（待归档时填）
+> **留痕**：Note [2026-12-01-workspace-read-fence.md](../../../notes/implemented/architecture/2026-12-01-workspace-read-fence.md)
 
 ## 症状
 
@@ -57,3 +57,10 @@ RED apply_patch(../t1-other-ws/secret.md): {"isError":false,"text":"ran:apply_pa
 
 - 公司角色会话下，对 `methodsRoot`、`wikiRoot`、`packRoot`、`attachmentsRoot` 调用 `write` 或 `edit` 均被 `workspace-fence` 拒绝（`deny`）。
 - 公司角色会话下，`apply_patch` 中任意 `Add/Update/Delete/Move to` 路径指向 `anchorRoot` 之外或上述只读白名单根时，均被 `workspace-fence` 拒绝（`deny`）；工作区内合法 `write`/`edit`/`apply_patch` 仍正常放行。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/host/fs/workspace-fence-rules.ts`、`packages/company-pack/src/host/delegation/compliance-guards.ts`
+- 红：`pnpm test tests/host/fs/workspace-fence-rules.spec.ts tests/host/fs/workspace-fence.spec.ts tests/host/delegation/compliance-guards.spec.ts tests/session/session-evidence.spec.ts tests/contract/apply-patch-fence.spec.ts tests/host/contract/host-world-matrix.spec.ts`（撤销 `MUTATING_TOOLS` 读写分流与 `apply_patch` 提取时，对 `methods/`、`wiki/`、`content/`、`presets/`、`attachments/` 的 `write`/`edit` 及跨盘 `apply_patch` 放行触发断言红）
+- 绿：`pnpm test tests/host/fs/workspace-fence-rules.spec.ts tests/host/fs/workspace-fence.spec.ts tests/host/delegation/compliance-guards.spec.ts tests/session/session-evidence.spec.ts tests/contract/apply-patch-fence.spec.ts tests/host/contract/host-world-matrix.spec.ts`（只读白名单根拒绝全部写与 `apply_patch`，`apply_patch` 与上游 `parsePatch` 差分及真 `ToolRuntime` 全部通过）
+- 提交：commit 875cb917

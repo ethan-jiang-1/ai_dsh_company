@@ -1,5 +1,5 @@
 /**
- * Host Six-Dimensional Orthogonal World Matrix (`shape: generator`, keyless, <3s).
+ * Host Seven-Dimensional Orthogonal World Matrix (`shape: generator`, keyless, <3s).
  *
  * Boots REAL `@deepseek-ai/cordis` + REAL upstream DSH services (`SystemPrompt`, `ToolRuntime`,
  * `CommandRegistry`, `JsonlSessionPersistence`, `SessionStore`, `SessionProjectionRegistry`) on
@@ -27,6 +27,8 @@
  *       (`BUG-543`), timed `ask_user_question` (`{ pending: true }`) surviving `tool/result` until
  *       `user-question-reply` (`BUG-433`), and background `workflow` surviving `turn/end` until
  *       `tool-workflow/run-end` (`BUG-456`, `BUG-525`).
+ * - D7: Real `ToolRuntime` zero-override `registerWorkspaceFence(ctx)` + `registerComplianceGuards(ctx)`:
+ *       read-only pack allowlist (`content/` + `presets/`), read-only root mutation blocking, and `apply_patch` containment.
  */
 // 负例留证 2026-12-05：临时把 `handbook.ts` `isCompanyPreset` 放宽为放行 `standard` ⇒ D1 矩阵断言立红（`company:handbook` 泄漏到 standard 会话）；
 // 临时去掉 `workspace-fence.ts` `working_directory` 越界拒绝 ⇒ D4 `cd outside` 断言立红；
@@ -461,7 +463,7 @@ async function waitTick(): Promise<void> {
   await new Promise<void>((resolve) => { setImmediate(resolve) })
 }
 
-describe('Host Six-Dimensional Orthogonal World Matrix (D1–D6)', () => {
+describe('Host Seven-Dimensional Orthogonal World Matrix (D1–D7)', () => {
   it('D1 非公司 standard 会话：零公司提示词注入、零工具饮食拦截、零 .dsh-company 自动创建且读写围栏 fail-open', async () => {
     const bootWs = initCompanyWorkspace(makeTempDir('world-d1-boot-'))
     const plainDir = realpathSync(makeTempDir('world-d1-plain-'))

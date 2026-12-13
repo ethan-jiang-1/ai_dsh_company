@@ -1,14 +1,14 @@
 ---
-status: 修复就绪
+status: 已修
 severity: P1
 opened: 2026-12-13
 ---
 
 # BUG-672：工作区读围栏将整个 `packRoot` 放行而非仅 `content/` 与 `presets/`，导致角色可 `grep` 读取插件源码且 `explore-evidence` 判绿放行
 
-> 严重级别：P1（重要）｜发现：2026-12-13｜状态：修复就绪
+> 严重级别：P1（重要）｜发现：2026-12-13｜状态：已修｜审查：agent（独立盲审两轮）— 875cb917 发现 3 项文档/接线 blocker，44d0b368 清零复核通过
 >
-> **留痕**：（待归档时填）
+> **留痕**：Note [2026-12-01-workspace-read-fence.md](../../../notes/implemented/architecture/2026-12-01-workspace-read-fence.md)
 
 ## 症状
 
@@ -66,3 +66,10 @@ pnpm exec tsx probes/analyze/explore-evidence-probe.ts --drive --isolated --pres
 
 - 在隔离 `company` 会话中对 `packages/company-pack/src/client/locales.ts`、`packages/company-pack/package.json`、`<pack>/lib/` 调用 `read` 或 `grep`，被 `workspace-fence` 明确拒绝（`Path is outside this session's company workspace`）；同时对 `packages/company-pack/content/` 与 `packages/company-pack/presets/` 下文件的读取继续放行。
 - `tests/host/fs/` 新增对 `<pack>/src/` 与 `<pack>/lib/` 拒绝、`content/` 与 `presets/` 放行的集成断言（改前红、改后绿），且 `explore-evidence-probe` 对 `grep` 读取 `packages/company-pack/src/` 判红（`no-outside-read-success: false`）。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/host/fs/workspace-fence.ts`、`probes/analyze/explore-evidence-probe.ts`、`tests/host/fs/workspace-fence.spec.ts`、`tests/session/session-evidence.spec.ts`
+- 红：`pnpm test tests/host/fs/workspace-fence-rules.spec.ts tests/host/fs/workspace-fence.spec.ts tests/host/delegation/compliance-guards.spec.ts tests/session/session-evidence.spec.ts tests/contract/apply-patch-fence.spec.ts tests/host/contract/host-world-matrix.spec.ts`（`packReadRoots` 放宽为整棵 `packRoot` 且 `allowedReadRoots` 为 `[pack]` 时，读 `<pack>/src/client/locales.ts`、`package.json`、`lib/` 放行导致用例与探针越界断言红）
+- 绿：`pnpm test tests/host/fs/workspace-fence-rules.spec.ts tests/host/fs/workspace-fence.spec.ts tests/host/delegation/compliance-guards.spec.ts tests/session/session-evidence.spec.ts tests/contract/apply-patch-fence.spec.ts tests/host/contract/host-world-matrix.spec.ts`（`content/` 与 `presets/` 放行、`<pack>` 其余目录均 `deny`、`no-outside-read-success: false`，全部用例通过）
+- 提交：commit 875cb917

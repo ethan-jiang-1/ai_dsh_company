@@ -5,6 +5,8 @@
  * 「glob 的 path 越界也 deny」用例外红；把 `isInside` 换成 `startsWith` 前缀比较 ⇒
  * 「兄弟目录不算界内」用例红（`/ws` 与 `/ws-other` 前缀相同）。接回即绿。
  */
+// 负例留证 2026-12-13：把 `workspace-fence-rules.ts` 的 `MUTATING_TOOLS` 分流或 `extractApplyPatchPaths` 去掉 ⇒
+//   下方 BUG-678 读写分流与 `apply_patch` 逃逸拦截用例立即放行转红；接回即绿。BUG-678
 import { afterAll, describe, expect, it } from 'vitest'
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -105,7 +107,7 @@ describe('公司角色的工作区读围栏（判据）', () => {
     expect(fenceVerdict({ ...base, anchorRoot: ws, cwd: other, tool: 'read', args: { file_path: 'motion-ledger.md' } }).kind).toBe('deny')
   })
 
-  it('读写分流：write / edit 只允许落在 anchor 内，不得写入只读白名单根', () => {
+  it('BUG-678：读写分流——write / edit 只允许落在 anchor 内，不得写入只读白名单根', () => {
     const methods = join(root, 'methods')
     const wiki = join(root, 'external-wiki')
     const richBase = { ...base, allowedRoots: [content, methods, wiki] } as const

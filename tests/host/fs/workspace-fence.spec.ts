@@ -8,6 +8,8 @@
  */
 // 负例留证 2026-12-01：接线面的 deny 分支换成 `return next()` ⇒ 本文件「公司会话越界读 → deny」红（3 failed | 5 passed）；
 //   还原即 24 passed（含 rules spec）。BUG-429
+// 负例留证 2026-12-13：将 `workspace-fence.ts` 的 `packReadRoots` 放宽回整棵 `packRoot`（或探针 `allowedReadRoots` 放回 `pack` 根）⇒
+//   下方 BUG-672 零覆盖生产路径用例立即报 `deny`→`allow` 红；收窄回 `content/` 与 `presets/` 即绿。BUG-672
 import { afterAll, afterEach, describe, expect, it } from 'vitest'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -335,7 +337,7 @@ describe('registerWorkspaceFence（接线面，BUG-429）', () => {
     for (const preset of ['standard', 'ptc', 'cordis', 'hb', undefined]) expect(isCompanyPreset(preset)).toBe(false)
   })
 
-  it('接线面：只读白名单根拒绝 write/edit，pack 非 content/presets 拒绝 read/grep，apply_patch 越界拒绝', async () => {
+  it('BUG-672：接线面只读白名单根拒绝 write/edit，pack 非 content/presets 拒绝 read/grep，apply_patch 越界拒绝', async () => {
     const fence = mount()
     const agentCtx = fence.agentCtx
     const next = async (): Promise<PreToolDecision> => ({ kind: 'allow' })
