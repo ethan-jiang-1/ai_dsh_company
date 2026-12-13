@@ -330,6 +330,8 @@ function runDocBudget(opts: {
   budgets: Array<[string, number]>
   checkSkills?: boolean
   skillCap?: number
+  checkActiveIndexes?: boolean
+  activeIndexCap?: number
 }): string[] {
   const msgs: string[] = []
   docBudget.run({
@@ -384,6 +386,29 @@ test('doc-budget：字节窗口 / 反向棘轮 / 单行墙 / 表格代码豁免 
       'doc-budget：开发 skill 超上限 → 红',
       runDocBudget({ root, budgets: [], checkSkills: true, skillCap: 200 }),
       '超开发 skill 上限',
+    )
+
+    // 活跃队列索引只设上限不设 SLACK_FLOOR（2026-12-13）：空/短队列绿，缺失红，超上限红。
+    assertFail(
+      'doc-budget：缺 _backlog 活跃索引 → 红',
+      runDocBudget({ root, budgets: [], checkActiveIndexes: true, activeIndexCap: 200 }),
+      '不在盘上',
+    )
+    mkdirSync(join(root, '_backlog/issues'), { recursive: true })
+    mkdirSync(join(root, '_backlog/bugs'), { recursive: true })
+    writeFileSync(join(root, '_backlog/issues/README.md'), '# issues\n')
+    writeFileSync(join(root, '_backlog/bugs/README.md'), '# bugs\n')
+    const emptyActiveMsgs = runDocBudget({ root, budgets: [], checkActiveIndexes: true, activeIndexCap: 200 })
+    assert.ok(
+      emptyActiveMsgs.some(m => m.startsWith('OK doc-budget active-indexes')) && emptyActiveMsgs.every(m => !m.startsWith('FAIL')),
+      `空活跃队列不应触 SLACK_FLOOR 假红：${emptyActiveMsgs.join('\n')}`,
+    )
+
+    writeFileSync(join(root, '_backlog/issues/README.md'), `# issues\n${'x'.repeat(250)}\n`)
+    assertFail(
+      'doc-budget：活跃索引超上限 → 红',
+      runDocBudget({ root, budgets: [], checkActiveIndexes: true, activeIndexCap: 200 }),
+      '超活跃索引上限',
     )
   } finally { rmSync(root, { recursive: true, force: true }) }
 })

@@ -11,7 +11,9 @@ import type { GateContext } from './lib/worktree-files.ts'
 //   ① 按 `Buffer.byteLength(text, 'utf8')` 计费（`DOC_BYTE_BUDGETS`），保留 DSH ≥5% headroom
 //      （`docs/` 适用，`docs/reference/` 豁免）与 >20% 反向棘轮（防上限长期悬空）；
 //   ② `AGENTS.md` 与 `docs/**/*.md` 非代码块、非 GFM 表格的正文行不得超过 350 字符（按语义拆段/列表）；
-//   ③ `.agents/skills/*/SKILL.md` 单篇开发 skill 字节上限 ≤ `SKILL_BYTE_CAP`（8192B），防流程 skill 膨胀稀释上下文。
+//   ③ `.agents/skills/*/SKILL.md` 单篇开发 skill 字节上限 ≤ `SKILL_BYTE_CAP`（8192B），防流程 skill 膨胀稀释上下文；
+//   ④ `_backlog/issues/README.md` 与 `_backlog/bugs/README.md` 活跃队列索引只上不设下限（≤ `ACTIVE_INDEX_BYTE_CAP` = 16384B），
+//      免于空活跃队列触 `SLACK_FLOOR`，同时防止历史归档流水重新堆积回活跃区。
 // ⚠ 注释里不复述当前字节数——实测值由每次跑出的 PASS 行给出。
 // 负例留证 2026-11-27（实地造红→还原→绿）：
 //   ① 临时调低 docs/guides/orient.md 字节上限 → `FAIL doc-budget: docs/guides/orient.md … 字节超上限 …`；还原 → 绿。
@@ -27,6 +29,11 @@ export const SLACK_FLOOR = 0.2
 export const HEADROOM_FLOOR = 0.05
 export const MAX_PROSE_LINE_CHARS = 350
 export const SKILL_BYTE_CAP = 8192
+export const ACTIVE_INDEX_BYTE_CAP = 16384
+export const ACTIVE_INDEX_FILES: readonly string[] = [
+  '_backlog/issues/README.md',
+  '_backlog/bugs/README.md',
+]
 
 export const DOC_BYTE_BUDGETS: ReadonlyArray<readonly [string, number]> = [
   ['notes/AGENTS.md', 1024],
@@ -106,6 +113,8 @@ export interface DocBudgetContext extends GateContext {
   readonly budgets?: ReadonlyArray<readonly [string, number]> | undefined
   readonly checkSkills?: boolean | undefined
   readonly skillCap?: number | undefined
+  readonly checkActiveIndexes?: boolean | undefined
+  readonly activeIndexCap?: number | undefined
 }
 
 export function run({
@@ -115,6 +124,8 @@ export function run({
   budgets = DOC_BYTE_BUDGETS,
   checkSkills = budgets === DOC_BYTE_BUDGETS,
   skillCap = SKILL_BYTE_CAP,
+  checkActiveIndexes = budgets === DOC_BYTE_BUDGETS,
+  activeIndexCap = ACTIVE_INDEX_BYTE_CAP,
 }: DocBudgetContext): void {
   for (const [rel, cap] of budgets) {
     if (!existsSync(join(root, rel))) {
@@ -178,6 +189,32 @@ export function run({
     }
     if (!skillFailed) {
       ok(`doc-budget .agents/skills ×${String(skillFiles.length)}（最大 ${maxRel} ${String(maxBytes)}/${String(skillCap)}B）`)
+    }
+  }
+
+  if (checkActiveIndexes) {
+    let maxBytes = 0
+    let maxRel = ''
+    let activeFailed = false
+    for (const rel of ACTIVE_INDEX_FILES) {
+      const fullPath = join(root, rel)
+      if (!existsSync(fullPath)) {
+        activeFailed = true
+        fail('doc-budget', `${rel} 不在盘上——活跃队列索引不许消失`)
+        continue
+      }
+      const bytes = Buffer.byteLength(readFileSync(fullPath, 'utf8'), 'utf8')
+      if (bytes >= maxBytes) { maxBytes = bytes; maxRel = rel }
+      if (bytes > activeIndexCap) {
+        activeFailed = true
+        fail(
+          'doc-budget',
+          `${rel} ${String(bytes)}B 超活跃索引上限 ${String(activeIndexCap)}B（活跃目录只留活跃清单与模板，已结流水随卡迁入 _archive/）`,
+        )
+      }
+    }
+    if (!activeFailed) {
+      ok(`doc-budget active-indexes ×${String(ACTIVE_INDEX_FILES.length)}（最大 ${maxRel} ${String(maxBytes)}/${String(activeIndexCap)}B）`)
     }
   }
 }

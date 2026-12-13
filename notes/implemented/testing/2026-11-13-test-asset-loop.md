@@ -8,7 +8,7 @@ Status: implemented
 
 > （B/C/A 三件 2026-11-13 落地）
 
-> **部分取代**：第 6 项「`coverage:ratchet` 进 pre-push 无条件全量执行」已于 2026-11-27 被 [2026-11-27-prepush-fast-path-and-test-budget](../process/2026-11-27-prepush-fast-path-and-test-budget.md) 取代；同日 [2026-11-27-prepush-decouple-live-lanes-and-single-vitest](../process/2026-11-27-prepush-decouple-live-lanes-and-single-vitest.md) 将真入口面（`client-load`/`preset`/`replay`）从 `git push` 阻塞链解耦至开发收口 `pnpm smoke:surface` 与 `release:verify` 强制兜底（每周 CI 另覆盖 `replay`、`coverage:ratchet` 与 `channel-matrix`）。
+> **部分取代**：第 6 项「`coverage:ratchet` 进 pre-push 无条件全量执行」已于 2026-11-27 被 [2026-11-27-prepush-fast-path-and-test-budget](../process/2026-11-27-prepush-fast-path-and-test-budget.md) 取代；同日 [2026-11-27-prepush-decouple-live-lanes-and-single-vitest](../process/2026-11-27-prepush-decouple-live-lanes-and-single-vitest.md) 将真入口面（`client-load`/`preset`/`replay`）从 `git push` 阻塞链解耦至开发收口 `pnpm smoke:surface` 与 `release:verify` 强制兜底（每周 CI 另覆盖 `replay`、`coverage:ratchet` 与 `channel-matrix`）；五台阶对表与 G1–G4 gap 收口延续见 [2026-11-30 DSH 插件五台阶内化 Note](./2026-11-30-dsh-five-step-ladder-gap-closure.md)。
 ## 问题
 
 上游 = 用户 2026-11-13「按卡落地，静默自主、长期正确」；问题卡 = [test-asset-loop](../../../_backlog/_archive/settled_issues/2026-11-13-test-asset-loop.md)；研究 = [dsh-test-strategy](../../../_backlog/_archive/research/dsh-test-strategy/README.md)（缺口 D1/D5）。
