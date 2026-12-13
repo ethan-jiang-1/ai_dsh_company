@@ -35,7 +35,7 @@ pnpm verify && pnpm test && pnpm typecheck
 
 > **dev 公司盘的 git 作用域**：`company-workspace/` 嵌在本仓 git root 下时，vendor 回合文件卡会把父仓库的并发改动算进本回合；`bundle:init` 幂等建 `company-workspace/.git` 并在盘内忽略 `.dsh-company/`，使回合只由 recorder 的逐写捕获供给（工具 = `tools/dev/workspace-git-root.ts --check`，判据 = BUG-574 卡内的 `## 已修判定`）。
 >
-> **前置边界**：仅跑 `pnpm verify`（跳过全量构建）时需先执行 `pnpm -C vendor/dsh install --frozen-lockfile --ignore-scripts`（门禁经 vendor 锚解析 `js-yaml`/`mdast`）；全量构建当前仅认证 macOS（Linux 缺口见下）。
+> **前置边界**：仅跑 `pnpm verify`（跳过全量构建）时需先执行 `pnpm -C vendor/dsh install --frozen-lockfile --ignore-scripts`（门禁经 vendor 锚解析 `js-yaml`/`mdast`）；CI 全量认证平台 = macOS-only。
 
 启动隔离观察窗并做最小真挂载验收：
 
@@ -67,11 +67,10 @@ tsx tools/dev/setup.ts --step pack           # company-pack tsc -b + tsdown + cl
 - **凭据与隔离**：`pnpm company` 与隔离车道通过 `pnpm_config_store_dir` / `pnpm_config_cache_dir` 将 store/cache 钉在仓库内（pnpm v11 不再读 `.npmrc`），不碰系统目录；日期通道（`time-context` + `tool-schedule`）已由公司角色 preset 各自声明，无需额外 schedule bundle。
 - **真实安装形状验证**：归 `release-smoke`（干净 profile 执行 `plugin --profile company add file:<tgz>` → `dsh --profile company`）。
 
-> **fresh clone 的可执行证明（范围诚实）**：CI `fresh-clone` 的 job 分工（`install-verify` /
+> **fresh clone 的可执行证明（范围诚实）**：CI `fresh-clone`（`macos-latest`）的三档分工（`install-verify` /
 > `setup-macos` / `install-channel`）与「证明了什么」唯一家 =
 > [release.md §版本纪律](../contracts/release.md#版本纪律)，本页不复述；**干净 clone 上重放 `_dist`
-> 发布不在 CI 内**。全量构建只有 macOS runner 的 CI 证据，Linux 缺口（vendor 双 lock、全 host 构建
-> OOM、client aggregate 测试类型、musl-gcc）仍登记在
+> 发布不在 CI 内**。Linux 历史缺口仍登记在
 > [repo-hygiene Note](../../notes/archived/process/2026-10-25-repo-hygiene-contract.md)。
 
 实证过的坑与解法：

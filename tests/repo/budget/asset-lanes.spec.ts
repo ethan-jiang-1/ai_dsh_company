@@ -61,6 +61,7 @@ const SURFACE_SAMPLES = [
   'tools/lib/core/asset-lanes.ts',
   'vitest.config.ts',
   'vitest.checks.config.ts',
+  '.github/workflows/ci.yml',
   '.gitignore',
   '_dist/安装手册.md',
   'market-index.staged.json',

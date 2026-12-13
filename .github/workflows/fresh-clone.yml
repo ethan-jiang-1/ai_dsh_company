@@ -1,12 +1,8 @@
-# fresh-clone：干净 checkout 上的**仓库级**验收（安装 + bundle:init + 结构门禁）。
-# 为什么独立于 ci.yml：ci.yml 不建 dev run bundle 的 workspace；本 job 证明 fresh clone 能
-# 装依赖、建 company-workspace、跑全部 verify 门禁。
-# 范围（诚实声明）：install-verify job **不**构建 vendor 全量/native、不跑 pnpm test；
-# 2026-11-11 起由 setup-macos job 在 macOS 上单独证明 `pnpm run setup` 全量构建 + verify + test。
-# Ubuntu 全量构建仍有已知缺口（vendor lock 双锁、全 host OOM、client aggregate 测试类型、musl-gcc），
-# 记录见 notes/archived/process/2026-10-25-repo-hygiene-contract.md「已知缺口」节；不在这里假绿。
-# 手动 + 每周一 03:00 UTC；Ubuntu + macOS 双跑（跨环境合同 = docs/contracts/repo-hygiene.md）。
-# install-channel：Ubuntu 上用**真实 npm 发布版 DSH** 验六角色（channel-matrix-smoke；不是 vendor 通道）。
+# fresh-clone：干净 macOS checkout 上的**仓库级**验收（2026-12-13 起收敛为 macOS-only 三档认证）：
+# - install-verify：未构建干净树上证明 install + bundle:init + verify（主仓 fetch-depth: 0，零浅克隆 WARN）；
+# - setup-macos：保留无构建产物缓存的每周纯冷 `pnpm run setup` 全量构建 + setup --check + verify + test + keyless-lane + 真挂载 + 覆盖率棘轮；
+# - install-channel：用**真实 npm 发布版 DSH** 验六角色（复用 `vendor-types` 缓存 + `--check-types` 预检回退）。
+# 手动 + 每周一 03:00 UTC；唯一认证平台 = macos-latest（跨环境静态卫生仍由 `tracked-portability` 门禁守护）。
 # 2026-11-11：global 版本钉回台账内 rc.5；export-dist 前补 vendor 类型面（干净 checkout 没有 lib/types）。
 name: fresh-clone
 on:
@@ -20,11 +16,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   install-verify:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
+    runs-on: macos-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -39,14 +31,12 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      # ci.yml verify job 同款：verify 经 vendor/dsh/package.json 锚解析 js-yaml/mdast，
-      # vendor 根依赖根 install 不装（2026-11-17 双 OS 同红实证）；= bootstrap vendor install 步。
+      # ci.yml 同款：verify 经 vendor/dsh/package.json 锚解析 js-yaml/mdast，vendor 根依赖根 install 不装。
       - run: pnpm -C vendor/dsh install --frozen-lockfile --ignore-scripts
       - run: pnpm bundle:init
       - run: pnpm verify
 
-  # 2026-11-11：把「clean clone 一条命令到可跑」变成 CI 证据。只跑 macOS 全量构建；
-  # Linux 仍受 musl-gcc/vendor 双 lock 限制（见上），不在这里假绿。
+  # 每周保留无产物缓存的纯冷全量构建证明（`pnpm run setup`）。
   setup-macos:
     runs-on: macos-latest
     timeout-minutes: 60
@@ -64,9 +54,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm bundle:init
-      # 2026-11-17：`setup: vendor host types`（vendor tsc -b tsconfig.host.json）在 arm64
-      # runner 2GB 默认 old-space 下 120s OOM（run 43852645841 / job 133248855109 实证）；
-      # macos-latest 内存 7GB，显式放宽 old-space。
+      # 2026-11-17：`setup: vendor host types`（vendor tsc -b tsconfig.host.json）在 arm64 runner 2GB 默认堆下会 OOM；显式放宽 old-space。
       - run: pnpm run setup
         env:
           NODE_OPTIONS: --max-old-space-size=6144
@@ -84,9 +72,7 @@ jobs:
           pnpm exec tsx tools/release/export-dist.ts
           git checkout -- _dist/安装手册.md
           bash -c 'set -o pipefail && source tools/dev/env.sh && pnpm exec tsx tools/dev/company.ts --install-only && pnpm exec tsx checks/lanes/preset.entry.ts && pnpm exec tsx checks/lanes/client-load.entry.ts && pnpm exec tsx checks/lanes/company-entry.entry.ts && pnpm exec tsx checks/lanes/ui-scene.entry.ts --isolated --audit-layout --slash-check && pnpm exec tsx checks/lanes/ui-scene.entry.ts --isolated --seeded && pnpm exec tsx checks/lanes/ui-scene.entry.ts --isolated --seeded --audit-layout --lang en'
-      # 2026-11-13（研究 B 件）：环外资产的每周新鲜度回路。真入口证据不在 push 时必跑链里，
-      # 最多陈旧 7 天；成员 = tools/lib/core/asset-lanes.ts（skip 清单每次都打印，资产不许静默消失）。
-      # 首几周若因干净环境差异红，按实际结果修环境或把对应资产标 ciSafe:false + 理由，不删资产。
+      # 环外资产的每周新鲜度回路：成员 = tools/lib/core/asset-lanes.ts（skip 清单每次都打印，资产不许静默消失）。
       - run: bash -c 'source tools/dev/env.sh && pnpm exec tsx checks/lanes/keyless-lane.ts --ci'
         env:
           PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/runtime/pw-browsers
@@ -95,22 +81,44 @@ jobs:
         timeout-minutes: 10
 
   install-channel:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
+    runs-on: macos-latest
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
           submodules: false
-      - name: Init vendor/dsh submodule (shallow at pinned commit)
-        run: git submodule update --init --depth 1 vendor/dsh || git submodule update --init vendor/dsh
+      - id: vendor-pin
+        name: Init vendor/dsh submodule (shallow at pinned commit)
+        run: |
+          git submodule update --init --depth 1 vendor/dsh || git submodule update --init vendor/dsh
+          echo "sha=$(git rev-parse HEAD:vendor/dsh)" >> "$GITHUB_OUTPUT"
       - run: corepack enable pnpm
       - uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec tsx tools/dev/setup.ts --types
+      - run: pnpm -C vendor/dsh install --frozen-lockfile --ignore-scripts
+      - id: vendor-types-cache
+        uses: actions/cache@v4
+        with:
+          key: vendor-types-${{ runner.os }}-${{ runner.arch }}-${{ steps.vendor-pin.outputs.sha }}
+          path: |
+            vendor/dsh/lib
+            vendor/dsh/vendor/*/lib
+            vendor/dsh/packages/**/lib
+            vendor/dsh/apps/**/lib
+            vendor/dsh/**/*.tsbuildinfo
+            !vendor/dsh/**/node_modules/**
+      - name: Prepare vendor type declarations (cache precheck + fallback)
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
+        run: |
+          if [ "${{ steps.vendor-types-cache.outputs.cache-hit }}" = "true" ]; then
+            pnpm exec tsx tools/dev/setup.ts --check-types || { pnpm exec tsx tools/dev/setup.ts --types --skip-install && pnpm exec tsx tools/dev/setup.ts --check-types; }
+          else
+            pnpm exec tsx tools/dev/setup.ts --types --skip-install && pnpm exec tsx tools/dev/setup.ts --check-types
+          fi
       # 固定已实测的 npm 发布版（与 tools/lib/core/pin.ts expectedTag 同源对齐）；pack 的 install 锚必须走全局包，而不是 repo vendor。
       - run: npm install -g @deepseek-ai/dsh@0.2.2-rc.5
       - run: pnpm exec tsx tools/release/export-dist.ts

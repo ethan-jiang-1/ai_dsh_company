@@ -400,13 +400,13 @@
 | 182 | 2026-11-14 | tests/checks/fix-evidence.test.ts:273 |
 | 184 | 2026-11-15 | tests/repo/budget/vitest-coverage-thresholds.spec.ts:67 |
 | 185 | 2026-11-15 | tests/repo/structure/built-path-literals.spec.ts:92 |
-| 186 | 2026-11-15 | tests/repo/budget/asset-lanes.spec.ts:120 |
+| 186 | 2026-11-15 | tests/repo/budget/asset-lanes.spec.ts:121 |
 | 187 | 2026-11-15 | tests/repo/docs/live-pointer-paths.spec.ts:94 |
 | 188 | 2026-11-15 | tests/repo/docs/live-pointer-paths.spec.ts:102 |
 | 189 | 2026-11-15 | tests/repo/docs/live-pointer-paths.spec.ts:109 |
 | 190 | 2026-11-15 | tests/repo/docs/live-pointer-paths.spec.ts:116 |
 | 191 | 2026-11-15 | tests/repo/docs/typecheck-coverage-claim.spec.ts:61 |
-| 192 | 2026-11-16 | tests/repo/budget/asset-lanes.spec.ts:142 |
+| 192 | 2026-11-16 | tests/repo/budget/asset-lanes.spec.ts:143 |
 | 193 | 2026-11-16 | tests/repo/budget/vitest-coverage-thresholds.spec.ts:75 |
 | 194 | 2026-11-16 | tests/repo/docs/live-pointer-paths.spec.ts:120 |
 | 195 | 2026-11-16 | tests/repo/docs/live-pointer-paths.spec.ts:124 |
@@ -414,7 +414,7 @@
 | 197 | 2026-11-16 | tests/repo/structure/built-path-literals.spec.ts:96 |
 | 198 | 2026-11-16 | tests/repo/structure/built-path-literals.spec.ts:102 |
 | 199 | 2026-11-16 | tests/checks/pre-push-surfaces.test.ts:130；tests/checks/pre-push-surfaces.test.ts:154 |
-| 200 | 2026-11-16 | tests/repo/budget/asset-lanes.spec.ts:213 |
+| 200 | 2026-11-16 | tests/repo/budget/asset-lanes.spec.ts:214 |
 | 201 | 2026-11-16 | tests/checks/pre-push-surfaces.test.ts:138 |
 | 202 | 2026-11-17 | tests/tools/refactor-drift.spec.ts:48 |
 | 203 | 2026-11-17 | tests/tools/coverage-baseline.spec.ts:82 |

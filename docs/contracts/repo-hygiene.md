@@ -31,9 +31,8 @@
 
 ## 四、跨环境规则（不假定大家环境一致）
 
-**支持矩阵 = macOS + Linux（CI 双跑）；Windows 原生不支持（POSIX 符号链接/权限/原生插件假设），用 WSL2。**
-CI 证明 install + `bundle:init` + `verify`；vendor 全量构建/测试的干净复现是已知缺口，见
-[repo-hygiene Note](../../notes/archived/process/2026-10-25-repo-hygiene-contract.md)。
+**支持与 CI 认证矩阵 = macOS（唯一认证平台）；路径/POSIX 卫生由 `tracked-portability` 门禁守住；Windows 原生不支持，用 WSL2。**
+CI 在 macOS 证 install/`bundle:init`/`verify` 与回归；Linux 缺口见 [repo-hygiene Note](../../notes/archived/process/2026-10-25-repo-hygiene-contract.md)。
 
 1. **行尾**：文本一律 LF（`.gitattributes` 的 `* text=auto eol=lf`）；禁止提交 CRLF；二进制按后缀标记。
 2. **路径**：活动 tracked 文件不写绝对 home 路径（macOS 的 Users 段、Linux 的 home 段、Windows 盘符）；
@@ -45,7 +44,7 @@ CI 证明 install + `bundle:init` + `verify`；vendor 全量构建/测试的干�
    命令示例用 `$PWD`、`<repo>`、`$HOME`，不写维护者本机路径。
 6. **凭据**：只从 `$HOME/.credentials.yaml` 读；环境变量缺失不等于没配（`pnpm orient` 自检）；永不提交。
 7. **换行/Unicode**：不假设文件名 NFC/NFD 一致；路径比较用 Node 的规范化/`fs` API，不靠 shell glob 猜。
-8. **CI**：`fresh-clone` 在 Ubuntu + macOS 跑 install → `bundle:init` → `verify`；红了先查“是不是只在我机器上成立”。
+8. **CI**：`fresh-clone` 与 `ci` 在 `macos-latest` 跑全链；红了先查“是不是只在我机器上成立”。
 
 ## 五、例外（允许，但需要 owner）
 
@@ -62,11 +61,10 @@ CI 证明 install + `bundle:init` + `verify`；vendor 全量构建/测试的干�
 2. 进主仓树 ⇒ 检查 LF、相对路径、无用户名/主机名、无凭据、大小写唯一。
 3. 运行残留 ⇒ 落入 `runtime/` 既有槽位（[runtime.md](./runtime.md)），整树忽略不加 tracked 例外。
 4. 大件（>2MB）⇒ 先问该不该在产品仓；多数应去私有归档/生成物。
-5. 跑 `pnpm verify`；涉及行为再跑 `pnpm test`；跨环境改动加跑 `fresh-clone`（Ubuntu/macOS）。
+5. 跑 `pnpm verify` 与行为 `pnpm test`；跨环境卫生由 `tracked-portability` 与 `fresh-clone` 兜底。
 
 ## 七、执行面
 
 - 边界：`.gitignore`（`runtime/` 与 `company-workspace/` 整树忽略）、`.rgignore`（默认屏蔽冻结 `/notes/archived/`，历史考古显式查该目录）、`.gitattributes`（LF/二进制）。
 - 门禁：`no-tracked-ignored`、`tracked-file-size`、`gitignore-shape`、`tracked-secrets`、`tracked-portability`。
-- CI：[fresh-clone](../../.github/workflows/fresh-clone.yml)（Ubuntu + macOS，install/bundle:init/verify）；
-  全量 vendor 构建/测试的缺口登记在 repo-hygiene Note，不用假绿掩盖。
+- CI：[fresh-clone](../../.github/workflows/fresh-clone.yml)（`macos-latest`，全链验证）。

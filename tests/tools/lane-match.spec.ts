@@ -180,6 +180,15 @@ describe('planPrePush 按改动面精准选步', () => {
     expect(rootCfg.steps).toEqual(['typecheck', 'test:spec'])
     expect(rootCfg.targetedSpecs).toEqual(['tests/repo'])
     expect(planPrePush(['tsconfig.test-client.json']).steps).toEqual(['typecheck', 'lint', 'test:spec'])
+
+    const workflowPlan = planPrePush(['.github/workflows/ci.yml'])
+    expect(workflowPlan.steps).toEqual(['test:spec'])
+    expect(workflowPlan.targetedSpecs).toEqual([
+      'tests/repo/ci-en-lane-coverage.spec.ts',
+      'tests/repo/release/setup-invocation.spec.ts',
+      'tests/repo/pack/pack-engines.spec.ts',
+      'tests/repo/structure/runtime-layout.spec.ts',
+    ])
   })
 
   it('planVitestRun 最多生成一次 Vitest 调用，小改动去重合并，超阈值回退单次全测', () => {

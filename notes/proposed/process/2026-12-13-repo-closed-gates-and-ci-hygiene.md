@@ -16,6 +16,7 @@ Status: proposed
 - [门禁判定依赖本机 gitignored 残留](../../../_backlog/issues/2026-12-13-gates-verdict-depends-on-local-gitignored-residue.md)
 - [浅克隆下两道门禁静默丢判定面](../../../_backlog/issues/2026-12-13-shallow-clone-silently-drops-gate-faces.md)
 - [CI 前导占 95.6%、无路径过滤](../../../_backlog/issues/2026-12-13-ci-preamble-cost-and-path-scope.md)
+- [摘除 Ubuntu CI 收敛 macOS-only](../../../_backlog/issues/2026-12-13-retire-ubuntu-ci-macos-only.md)
 
 ## 提案
 
@@ -28,32 +29,33 @@ Status: proposed
 2. **S2（浅克隆显性 WARN 与通道等价）**：
    - `retired-path` 与 `fix-evidence` 在浅克隆/无 git 跳过历史面时走既有 `warn()` 通道（`retired-path-shallow`、`fix-evidence-shallow`），宿主未提供 `warn` 时 fail-closed 判红；不触碰 `EXPECTED_SKIPS`。
    - `.github/workflows/fresh-clone.yml` 的 `install-verify` 与 `setup-macos` 改为 `fetch-depth: 0`（主仓全历史 + submodule 浅拉），与 `ci.yml` 72 门覆盖等价。
-3. **S3（止血拿第一把远端 CI 真绿）**：推送 S1+S2 验证 `ci.yml`（含 `verify-and-typecheck` 与 `macos-test-and-mount`），若暴露 16 天积压的非材料性回归则同步在 S3b 修绿。
-4. **S4（CI 产物缓存、预检与 pre-push 收窄）**：
+3. **S3（止血拿第一把远端 CI 真绿）**：推送 S1+S2（含 S3b/S3c Vitest `server.deps.inline` 缓解；并在 S4 补齐 `tests/support/single-react.ts` Node `registerHooks` 彻底消除 `vendor install` 后 CJS `require('react-dom')` 双实例）。
+4. **S4（摘除 Ubuntu CI、单一 macOS 作业缓存预检与 pre-push 收窄）**：
    - `tools/dev/setup.ts` 新增 `--check-types` 哨兵预检（命中缓存后必检，失败即回退全量 `--types` 重建）。
-   - `ci.yml` 分拆主仓全历史与 submodule 浅拉，接入 `vendor-types` / `vendor-full` 缓存与 `--check-types` / `--check` 门卫；`surface` 改用 `git diff --name-status -z -M` 判别零盲区 `docs_only`，纯文档分支在 Ubuntu 跑全量门禁+文档/Note 单测后跳过 macOS 重构建；`fresh-clone.yml` 的 `setup-macos` 故意不走产物缓存以保留每周纯冷构建证明，`install-channel` 复用 `vendor-types` 缓存。
+   - `ci.yml` 正式摘除 `ubuntu-latest` 作业，收敛为单一 `ci-macos`（`runs-on: macos-latest`）作业：单次 `fetch-depth: 0` checkout + 浅拉 `vendor/dsh`、`pnpm install` 后用 `tools/lib/release/docs-only.ts` 对 `git diff --name-status -z -M` 零盲区判定 `docs_only` 与 `run_mount`；`docs_only` 在同作业免 vendor 编译快跑 `verify` + `test:checks` + 文档/制度单测集，其余提交走 `vendor-full` 缓存（排除 `node_modules`）+ `--step pack` + `--check`（失败自动回退 `pnpm run setup`）并跑全量回归与 `run_mount` 真浏览器；`fresh-clone.yml` 全部 3 个 job 统一运行于 `macos-latest`（`setup-macos` 故意不走构建缓存以保留每周纯冷构建证明，`install-channel` 复用 `vendor-types` 缓存 + `--check-types`）。保留 `tracked-portability` 静态跨平台守卫。
    - `tools/lib/core/asset-lanes.ts` 将 `.github/**` 从根配置宽规则拆出，仅触发 `verify` 与 4 个读工作流的 spec。
-5. **S5（盲审、毕业与归档）**：独立只读子代理盲审清零后毕业为 `implemented` Note（挂回 `docs/contracts/repo-hygiene.md`），归档三张问题卡，并在 `.agents/skills/close-out-definition/SKILL.md` 补收口核对远端 CI 状态提示。
+5. **S5（盲审、毕业与归档）**：独立只读子代理盲审清零后毕业为 `implemented` Note（挂回 `docs/contracts/repo-hygiene.md`），归档全部 4 张问题卡，并在 `.agents/skills/close-out-definition/SKILL.md` 补收口核对远端 CI 状态提示。
 
 ### 事实与载体
 
 - 事实：门禁目标存在性与环境等价判据、CI 缓存预检状态、pre-push 工作流面分派。
-- 唯一入口：checks/gates/lib/repo-closed.ts（门禁存在性原语，待 S1 新建）、`tools/dev/setup.ts`（`--check-types`/`--check`）、`tools/lib/core/asset-lanes.ts`（`SURFACE_RULES` / `planPrePush`）。
+- 唯一入口：checks/gates/lib/repo-closed.ts（门禁存在性原语，待 S1 新建）、`tools/dev/setup.ts`（`--check-types`/`--check`）、`tools/lib/core/asset-lanes.ts`（`SURFACE_RULES` / `planPrePush`）、`tests/support/single-react.ts`（Node `module.registerHooks` 单一 React 锚）。
 - 读/写载体：读 = `git check-ignore`、`git -C vendor/dsh ls-tree`、`git diff --name-status -z -M`、`tools/lib/core/repository-layout.ts`；写 = 各门禁 `fail`/`warn`、CI 工作流缓存与输出。
 
 ## 备选方案
 
+- **保留 `ubuntu-latest` CI 与 `verify-and-typecheck` 双 runner 架构**：`vendor/dsh` 全量构建/原生插件仅认证 macOS，Ubuntu 既无法闭环测试又持续产生非目标平台假设噪声且每轮重复付出 3+ 分钟前导；2026-12-13 用户拍板收敛至单一 `macos-latest` 认证平台，同时保留 `tracked-portability` 静态跨平台守卫（未来若上游支持完整 Linux 闭环再按重启条件恢复）；不继续保留 Ubuntu 作业。
 - **在 CI 里预建空 `runtime` 目录并清理 `vendor/dsh/` 磁盘残留**：治标不治本，既掩盖门禁对本地残留的依赖，又把清理动作伸进只读 submodule 树；不采纳。
 - **新建第 73 道门禁或扩 `EXPECTED_SKIPS` 接管浅克隆降级**：直接撞破 `MAX_GATES = 72` 与 `EXPECTED_SKIPS_CEILING = 3` 天花板，且浅克隆已有现成 `warn()` 汇总告警通道；不采纳。
 - **在 CI 缓存 `vendor/dsh/**/node_modules` 或跨 job 传符号链接产物**：pnpm 符号链接农场跨压缩还原易损坏；改为只缓存构建产物并在还原后强制重跑 `install` + fail-closed 哨兵预检。
-- **`ci.yml` 用 `paths` 忽略纯文档提交**：会导致 72 门与文档单测漏跑；改为在 Ubuntu 跑完 `verify` / `test:checks` / 文档 spec，仅按 `--name-status -z -M` 零盲区条件跳过 `macos-test-and-mount`。
+- **`ci.yml` 用 `paths` 忽略纯文档提交**：会导致 72 门与文档单测漏跑；改为在单一 `ci-macos` 作业走 `docs_only == 'true'` 快速通道跑完 `verify` / `test:checks` / 文档 spec。
 
 ## 验收标准
 
 1. **双态等价与门禁全绿（S1）**：`pnpm verify`、`pnpm test:checks`、`pnpm test`、`pnpm typecheck`、`pnpm lint`、`pnpm dup` 全部通过；在 `git worktree` 拉出的干净工作树与干净 `vendor/dsh` 上实跑 `bare-path`/`retired-path`/`md-links`/`layout-block` 与本地暖树结果逐项一致（0 FAIL）；`tests/checks/gates-negative.test.ts` 与 `tests/checks/gate-mutation.test.ts` 覆盖真 git + 真子模块双态与分支变异；`git -C vendor/dsh status --porcelain` 为空。
 2. **浅克隆透明告警与通道等价（S2）**：在 `git clone --depth 1` 浅克隆上 `retired-path` 与 `fix-evidence` 显式发出 `WARN` 并进入 `verify` 汇总行（无 `warn` 通道时 fail-closed 判红）；`fresh-clone.yml` 的 `install-verify` 与 `setup-macos` 均使用 `fetch-depth: 0`。
-3. **远端 CI 真绿与冷热缓存实测（S3–S4）**：`ci.yml` 在 `master` 实跑全绿（含冷缓存首次构建与热缓存命中跳过 151.5s 类型重编两组对比数据）；`fresh-clone.yml` 手动 dispatch 四 job 全绿且零浅克隆 WARN；`.github/**` 在 `planPrePush` 精准触发 4 条工作流 spec 且不再触发 `typecheck`。
-4. **独立盲审与收口（S5）**：独立只读子代理盲审 blocker=0；`pnpm notes:audit --strict` 硬项 0；三张问题卡迁入归档且 `vendor/dsh/` 零改动。
+3. **远端 CI 真绿与冷热缓存实测（S3–S4）**：`ci.yml` 与 `fresh-clone.yml` 无任何 `ubuntu-latest` 作业；`ci.yml` 在 `master` 实跑全绿（含冷缓存首次构建与热缓存命中跳过 `pnpm run setup` 两组对比数据）；`fresh-clone.yml` 手动 dispatch 三 macOS job 全绿且零浅克隆 WARN；`.github/**` 在 `planPrePush` 精准触发 4 条工作流 spec 且不再触发 `typecheck`。
+4. **独立盲审与收口（S5）**：独立只读子代理盲审 blocker=0；`pnpm notes:audit --strict` 硬项 0；四张问题卡迁入归档且 `vendor/dsh/` 零改动。
 
 ## 风险
 

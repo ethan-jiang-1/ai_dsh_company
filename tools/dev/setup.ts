@@ -2,7 +2,8 @@
 // 状态：常驻
 // 何时跑：fresh clone 首跑、vendor pin 变后、或 `pnpm company` 报 “vendor CLI 未构建” 时。
 // 成本：全量首次分钟级（取决于机器）；`--types` 只编类型；`--step <name>` 单步排障；`--check` 秒级。
-// 用法：pnpm exec tsx tools/dev/setup.ts [--check|--types|--step <install|types|vendor-runtime|native|web|pack>] [--skip-install]
+// 用法：pnpm exec tsx tools/dev/setup.ts [--check|--check-types|--types|--skip-install]
+//       pnpm exec tsx tools/dev/setup.ts --step <install|types|vendor-runtime|native|web|pack>
 //       （pnpm 有内置 `setup` 命令；带参数必须用 tsx 入口——pnpm 的 setup 会吞掉 --check）
 //
 // 这是 docs/guides/bootstrap.md 的机器入口：vendor host/client、native、web 与 pack 构建
@@ -20,11 +21,12 @@ const args = process.argv.slice(2)
 if (args.includes('--help') || args.includes('-h')) {
   console.log(
     '用法：pnpm exec tsx tools/dev/setup.ts '
-    + '[--check|--types|--step <install|types|vendor-runtime|native|web|pack>] [--skip-install]',
+    + '[--check|--check-types|--types|--step <install|types|vendor-runtime|native|web|pack>] [--skip-install]',
   )
   process.exit(0)
 }
 const checkOnly = args.includes('--check')
+const checkTypesOnly = args.includes('--check-types')
 const typesOnly = args.includes('--types')
 const skipInstall = args.includes('--skip-install')
 const stepIdx = args.indexOf('--step')
@@ -55,6 +57,16 @@ const required: readonly [string, string][] = [
   ['pack client bundle', join(pack, 'lib/client.js')],
 ]
 
+const typesRequired: readonly [string, string][] = [
+  ['vendor submodule', join(vendor, 'package.json')],
+  ['vendor deps', join(vendor, 'node_modules')],
+  ['vendor typert artifacts', join(vendor, 'packages/api/job-controller/lib/typert.remote-client.d.ts')],
+  ['vendor boot types', join(vendor, 'packages/boot/app-boot/lib/types/index.d.ts')],
+  ['vendor cordis types', join(vendor, 'vendor/cordis/lib/types/index.d.ts')],
+  ['vendor host tsbuildinfo', join(vendor, 'tsconfig.host.tsbuildinfo')],
+  ['vendor client tsbuildinfo', join(vendor, 'tsconfig.client.tsbuildinfo')],
+]
+
 function vendorTscEnv(): NodeJS.ProcessEnv {
   const current = process.env.NODE_OPTIONS ?? ''
   if (/--max-old-space-size=/.test(current)) return process.env
@@ -74,13 +86,29 @@ function run(label: string, command: string, argv: readonly string[] = [], optio
   }
 }
 
-function check(): void {
-  const missing = required.filter(([, filePath]) => !existsSync(filePath)).map(([label]) => label)
+function checkSentinels(entries: readonly [string, string][], okMessage: string, hint: string): void {
+  const missing = entries.filter(([, filePath]) => !existsSync(filePath)).map(([label]) => label)
   if (missing.length > 0) {
-    console.error(`setup: 缺 ${missing.join(' / ')}；跑 pnpm exec tsx tools/dev/setup.ts（或加 --types）补齐`)
+    console.error(`setup: 缺 ${missing.join(' / ')}；${hint}`)
     process.exit(1)
   }
-  console.log('setup: 产物齐全（vendor CLI / client / web / pack）')
+  console.log(okMessage)
+}
+
+function check(): void {
+  checkSentinels(
+    required,
+    'setup: 产物齐全（vendor CLI / client / web / pack）',
+    '跑 pnpm exec tsx tools/dev/setup.ts（或加 --types）补齐',
+  )
+}
+
+function checkTypes(): void {
+  checkSentinels(
+    typesRequired,
+    'setup: vendor 类型产物齐全',
+    '跑 pnpm exec tsx tools/dev/setup.ts --types --skip-install 补齐',
+  )
 }
 
 function install(): void {
@@ -128,6 +156,8 @@ if (!existsSync(join(vendor, 'package.json'))) {
 }
 if (checkOnly) {
   check()
+} else if (checkTypesOnly) {
+  checkTypes()
 } else if (stepOnly !== undefined) {
   if (stepOnly === 'install') install()
   else if (stepOnly === 'types') types()

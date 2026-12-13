@@ -1,7 +1,9 @@
-# CI 穷举与增量质量档（enforcement 通道第二档，2026-09-27 立；2026-11-28 补齐类型/lint/测试与真挂载）：
-# - verify-and-typecheck（Ubuntu，每次 push/PR）：全量结构门禁 + 门禁自测 + vendor 类型构建 + pack 构建 + 全量 typecheck + lint + dup；
-# - macos-test-and-mount（macOS）：跑全量 setup + keyless 回归（pnpm test），且当改动触及 packages/company-pack/**、checks/lanes/**、probes/browser-visual/** 或工作流自身时，
-#   安装 Chromium 并经 company --install-only 实跑 preset.entry.ts + client-load.entry.ts + ui-scene.entry.ts（--isolated --audit-layout --slash-check、--seeded、--seeded --audit-layout --lang en）。
+# CI 单一 macOS 认证流水线（2026-09-27 立；2026-11-28 补全类型/lint/测试与真挂载；2026-12-13 S4 摘除 Ubuntu CI 收敛为单作业 macOS + 缓存预检 + docs_only 快速通道）：
+# - 统一 macOS 作业（ci-macos）：单次 checkout（主仓 fetch-depth: 0 + 子模块浅拉）→ pnpm install →
+#   `tools/lib/release/docs-only.ts` 经 `git diff --name-status -z -M` 零盲区判别 `docs_only` 与 `run_mount` →
+#   * 若 `docs_only == 'true'`：跳过 vendor 构建，直跑 `pnpm verify` + `pnpm test:checks` + 文档/制度单测集；
+#   * 否则：命中 `vendor-full` 产物缓存（排除 `node_modules`）则重打 `--step pack` 并以 `setup.ts --check` fail-closed 预检（失败回退 `pnpm run setup`），
+#     跑 `verify` → `test:checks` → `typecheck` → `lint` → `dup` → `coverage:ratchet`；若 `run_mount == 'true'` 再装 Chromium 实跑 `preset` / `client-load` / `ui-scene` 三档真浏览器。
 name: ci
 on:
   push:
@@ -10,80 +12,125 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  verify-and-typecheck:
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    outputs:
-      run_mount: ${{ steps.surface.outputs.run_mount }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          submodules: recursive
-          fetch-depth: 0
-      - id: surface
-        run: |
-          if [ "${{ github.event_name }}" = "pull_request" ]; then
-            BASE="${{ github.event.pull_request.base.sha }}"
-            git fetch --no-tags --depth=1 origin "$BASE" || true
-            CHANGED="$(git diff --name-only "$BASE" HEAD 2>/dev/null || echo 'packages/company-pack/')"
-          else
-            BEFORE="${{ github.event.before }}"
-            if [ -z "$BEFORE" ] || [ "$BEFORE" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then
-              CHANGED="packages/company-pack/"
-            else
-              CHANGED="$(git diff --name-only "$BEFORE" "${{ github.sha }}" 2>/dev/null || echo 'packages/company-pack/')"
-            fi
-          fi
-          if printf '%s\n' "$CHANGED" | grep -Eq '^(packages/company-pack/|checks/lanes/|probes/browser-visual/|\.github/workflows/)'; then
-            echo "run_mount=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "run_mount=false" >> "$GITHUB_OUTPUT"
-          fi
-      - run: corepack enable pnpm
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      # verify 的 YAML/MD 解析原语经 vendor/dsh/package.json 锚解析 js-yaml/mdast（setup.ts install() 同款命令）。
-      - run: pnpm -C vendor/dsh install --frozen-lockfile --ignore-scripts
-      - run: pnpm exec tsx tools/dev/setup.ts --types --skip-install
-        env:
-          NODE_OPTIONS: --max-old-space-size=6144
-      - run: node ./node_modules/typescript/bin/tsc -b packages/company-pack
-      - run: ./node_modules/.bin/tsdown --config packages/company-pack/tsdown.config.ts
-      # `pnpm verify` 必须在构建之后：pack-shape 的 NodeNext 导出守卫读 packages/company-pack/lib/types/**.d.ts，
-      # 而 lib/ 是 gitignored 构建产物——verify 跑在构建前，该守卫在 fresh clone 上静默跳过（2026-12-08 审计实证）。
-      - run: pnpm verify
-      - run: pnpm test:checks
-      - run: pnpm typecheck
-      - run: pnpm lint
-      - run: pnpm dup
-
-  macos-test-and-mount:
-    needs: verify-and-typecheck
+  ci-macos:
     runs-on: macos-latest
     timeout-minutes: 55
     steps:
       - uses: actions/checkout@v4
         with:
-          submodules: recursive
+          fetch-depth: 0
+          submodules: false
+      - id: vendor-pin
+        name: Init vendor/dsh submodule (shallow at pinned commit)
+        run: |
+          git submodule update --init --depth 1 vendor/dsh || git submodule update --init vendor/dsh
+          echo "sha=$(git rev-parse HEAD:vendor/dsh)" >> "$GITHUB_OUTPUT"
       - run: corepack enable pnpm
       - uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm bundle:init
-      - run: pnpm run setup
+      # `surface` 放在 install 之后，复用单源 `./tools/lib/release/docs-only.ts` 解析 `--name-status -z -M`。
+      - id: surface
         env:
-          NODE_OPTIONS: --max-old-space-size=6144
-      - name: Keyless regression + coverage ratchet (一次运行，两个产出)
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE_SHA: ${{ github.event.before }}
+          HEAD_SHA: ${{ github.sha }}
+        run: |
+          if [ "$EVENT_NAME" = "pull_request" ] && [ -n "$PR_BASE_SHA" ]; then
+            git fetch --no-tags --depth=1 origin "$PR_BASE_SHA" || true
+          fi
+          node --import tsx/esm --input-type=module - << 'NODE'
+          import { execFileSync } from 'node:child_process'
+          import { appendFileSync } from 'node:fs'
+          import { docsOnlyChangeProblem, parseNameStatusZ } from './tools/lib/release/docs-only.ts'
+
+          const outFile = process.env.GITHUB_OUTPUT ?? ''
+          const writeOut = (runMount, docsOnly) => {
+            appendFileSync(outFile, `run_mount=${String(runMount)}\ndocs_only=${String(docsOnly)}\n`)
+          }
+          const base = process.env.EVENT_NAME === 'pull_request'
+            ? (process.env.PR_BASE_SHA ?? '')
+            : (process.env.PUSH_BEFORE_SHA ?? '')
+          const head = process.env.HEAD_SHA || 'HEAD'
+          let baseReachable = base !== '' && !/^0+$/.test(base)
+          if (baseReachable) {
+            try {
+              execFileSync('git', ['cat-file', '-e', `${base}^{commit}`], { stdio: 'ignore' })
+            } catch {
+              baseReachable = false
+            }
+          }
+          if (!baseReachable) {
+            writeOut(true, false)
+            process.exit(0)
+          }
+          const raw = execFileSync('git', ['diff', '--name-status', '-z', '-M', base, head], {
+            encoding: 'utf8',
+            maxBuffer: 32 * 1024 * 1024,
+          })
+          const entries = parseNameStatusZ(raw)
+          const paths = entries.flatMap(entry => entry.paths)
+          if (paths.length === 0) {
+            writeOut(true, false)
+            process.exit(0)
+          }
+          const mountRe = /^(?:packages\/company-pack\/|checks\/lanes\/|probes\/browser-visual\/|\.github\/workflows\/)/
+          writeOut(paths.some(p => mountRe.test(p)), docsOnlyChangeProblem(entries) === undefined)
+          NODE
+      # verify 的 YAML/MD 解析原语经 vendor/dsh/package.json 锚解析 js-yaml/mdast（setup.ts install() 同款命令）。
+      - run: pnpm -C vendor/dsh install --frozen-lockfile --ignore-scripts
+      - name: Fast docs-only lane (verify + test:checks + docs/notes/backlog specs)
+        if: steps.surface.outputs.docs_only == 'true'
         run: |
           set -o pipefail
+          pnpm verify
+          pnpm test:checks
+          npx vitest run tests/repo/docs tests/repo/release/setup-invocation.spec.ts tests/repo/release/uninstall-parity.spec.ts tests/repo/structure/runtime-layout.spec.ts tests/repo/structure/prune-policy.spec.ts tests/tools/agent-note-edges.spec.ts tests/tools/agent-note-tree.spec.ts tests/tools/backlog-liveness.spec.ts tests/tools/bug-coverage-fixed-bugs.spec.ts tests/tools/note-archive.spec.ts tests/tools/notes-audit.spec.ts
+      - name: Initialize dev company bundle
+        if: steps.surface.outputs.docs_only != 'true'
+        run: pnpm bundle:init
+      - id: vendor-full-cache
+        if: steps.surface.outputs.docs_only != 'true'
+        uses: actions/cache@v4
+        with:
+          key: vendor-full-${{ runner.os }}-${{ runner.arch }}-${{ steps.vendor-pin.outputs.sha }}-${{ hashFiles('tools/dev/setup.ts') }}
+          path: |
+            vendor/dsh/lib
+            vendor/dsh/vendor/*/lib
+            vendor/dsh/packages/**/lib
+            vendor/dsh/apps/**/lib
+            vendor/dsh/**/*.tsbuildinfo
+            vendor/dsh/apps/web/dist
+            vendor/dsh/.dsh-build
+            vendor/dsh/native/system/packages/**/lib
+            vendor/dsh/native/system/packages/**/bin
+            !vendor/dsh/**/node_modules/**
+      - name: Prepare vendor & company-pack build artifacts (cache precheck + fallback)
+        if: steps.surface.outputs.docs_only != 'true'
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
+        run: |
+          if [ "${{ steps.vendor-full-cache.outputs.cache-hit }}" = "true" ]; then
+            pnpm exec tsx tools/dev/setup.ts --step pack && pnpm exec tsx tools/dev/setup.ts --check || { pnpm exec tsx tools/dev/setup.ts --skip-install && pnpm exec tsx tools/dev/setup.ts --check; }
+          else
+            pnpm exec tsx tools/dev/setup.ts --skip-install && pnpm exec tsx tools/dev/setup.ts --check
+          fi
+      # `pnpm verify` 必须在构建之后：pack-shape 的 NodeNext 导出守卫读 packages/company-pack/lib/types/**.d.ts。
+      - name: Verify, checks, typecheck, lint, dup, and coverage ratchet
+        if: steps.surface.outputs.docs_only != 'true'
+        run: |
+          set -o pipefail
+          pnpm verify
+          pnpm test:checks
+          pnpm typecheck
+          pnpm lint
+          pnpm dup
           pnpm coverage:ratchet
       - name: Run live preset, client-load, and isolated ui-scene layout/slash/en smoke
-        if: needs.verify-and-typecheck.outputs.run_mount == 'true'
+        if: steps.surface.outputs.docs_only != 'true' && steps.surface.outputs.run_mount == 'true'
         env:
           PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/runtime/pw-browsers
         run: |

@@ -117,3 +117,22 @@ test('ask-latency-probe --limit 行为截断真实生效（5 份日志传 --limi
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test('tools/dev/setup.ts --help 与 --check-types 哨兵校验可真进程闭环', () => {
+  const setupPath = join(ROOT, 'tools/dev/setup.ts')
+  const help = spawnSync(process.execPath, ['--import', 'tsx/esm', setupPath, '--help'], {
+    cwd: ROOT,
+    encoding: 'utf8',
+    timeout: 10_000,
+  })
+  assert.equal(help.status, 0, help.stderr)
+  assert.match(help.stdout, /--check-types/)
+
+  const checkTypes = spawnSync(process.execPath, ['--import', 'tsx/esm', setupPath, '--check-types'], {
+    cwd: ROOT,
+    encoding: 'utf8',
+    timeout: 10_000,
+  })
+  assert.equal(checkTypes.status, 0, checkTypes.stderr)
+  assert.match(checkTypes.stdout, /setup: vendor 类型产物齐全/)
+})

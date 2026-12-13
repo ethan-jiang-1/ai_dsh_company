@@ -383,6 +383,11 @@ export const SURFACE_RULES: SurfaceRule[] = [
     why: '文档/指针/技能/运行配置/快照 = 结构门禁 verify 的射程（docs-only 快速路径不跑 tsc/vitest）',
   },
   {
+    globs: ['.github/**'],
+    coveredBy: ['verify', 'test:spec'],
+    why: 'CI 工作流改动 = verify（脚本路径/门禁）+ 读工作流的 4 条合同 spec（不牵连 typecheck 与无关 spec）',
+  },
+  {
     globs: [
       'package.json',
       'pnpm-lock.yaml',
@@ -390,12 +395,11 @@ export const SURFACE_RULES: SurfaceRule[] = [
       'tsconfig*.json',
       'vitest.config.ts',
       'vitest.checks.config.ts',
-      '.github/**',
       '.githooks/**',
       'vendor/**',
     ],
     coveredBy: ['verify', 'typecheck', 'test:spec'],
-    why: '根配置/锁文件/CI/hook/vendor 指针 = verify + 增量 typecheck + tests/repo 合同回归；vendor 内容只读（双门禁）',
+    why: '根配置/锁文件/hook/vendor 指针 = verify + 增量 typecheck + tests/repo 合同回归；vendor 内容只读（双门禁）',
   },
   {
     globs: ['CLAUDE.md', '.claude/**'],
@@ -642,6 +646,14 @@ export function planPrePush(paths: readonly string[]): PrePushPlan {
       stepSet.add('dup')
       continue
     }
+    if (path.startsWith('.github/')) {
+      stepSet.add('test:spec')
+      targetedSpecs.add('tests/repo/ci-en-lane-coverage.spec.ts')
+      targetedSpecs.add('tests/repo/release/setup-invocation.spec.ts')
+      targetedSpecs.add('tests/repo/pack/pack-engines.spec.ts')
+      targetedSpecs.add('tests/repo/structure/runtime-layout.spec.ts')
+      continue
+    }
     if (
       path === 'package.json'
       || path === 'pnpm-lock.yaml'
@@ -649,7 +661,6 @@ export function planPrePush(paths: readonly string[]): PrePushPlan {
       || /^tsconfig.*\.json$/.test(path)
       || path === 'vitest.config.ts'
       || path === 'vitest.checks.config.ts'
-      || path.startsWith('.github/')
       || path.startsWith('.githooks/')
       || path.startsWith('vendor/')
     ) {

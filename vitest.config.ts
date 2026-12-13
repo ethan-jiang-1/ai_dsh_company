@@ -74,7 +74,7 @@ export default defineConfig({
   ],
   test: {
     include: ['tests/**/*.spec.{ts,tsx}'],
-    setupFiles: ['./tests/support/test-proxy-env.ts'],
+    setupFiles: ['./tests/support/single-react.ts', './tests/support/test-proxy-env.ts'],
     // 防止 `pnpm -C vendor/dsh install` 后 vendor 包的外部依赖（如 @testing-library/react）
     // 绕过 Vite resolve.alias 加载 vendor/dsh/node_modules/.pnpm 中的第二份 react-dom（hooks dispatcher 为 null）。
     server: {
