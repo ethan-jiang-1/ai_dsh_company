@@ -278,11 +278,11 @@ describe('V6.5 Slice 4 · InlineCoachingOverlay (shell.overlay 一句话立规�
       expect(executed.filter(l => l.startsWith('/cultivation correct'))).toHaveLength(1)
       expect(toastSource.store.getSnapshot()?.text).toContain('等你批的建议')
 
-      // defer 双失败：correct 也错 → 错误文本进浮层（不假成功）
+      // 无现场、无可选正文 ⇒ 「先记一笔」必须能提交：正文回落期望句，不再报 `正文不能为空`（BUG-670）
       executed.length = 0
       Reflect.set(rt.remote, 'commands', { execute: vi.fn(async (_sid: SessionId, line: string) => {
         executed.push(line)
-        return { ok: true as const, value: { result: { kind: 'error' as const, text: 'storage unavailable' } } }
+        return { ok: true as const, value: { result: { kind: 'success' as const, text: '已记录，等你在专页采纳。' } } }
       }) })
       await act(async () => {
         coachingStore.open({ sessionId: 's-1' as SessionId, defaultRole: 'cmo' })
@@ -293,8 +293,59 @@ describe('V6.5 Slice 4 · InlineCoachingOverlay (shell.overlay 一句话立规�
         inputE.dispatchEvent(new Event('input', { bubbles: true }))
       })
       const deferBtn3 = document.body.querySelector('[data-coaching-defer]') as HTMLButtonElement
+      expect(deferBtn3.disabled).toBe(false)
       await act(async () => { deferBtn3.click(); await Promise.resolve(); await Promise.resolve() })
-      expect(document.body.querySelector('[data-coaching-error]')?.textContent).toContain('正文不能为空')
+      expect(document.body.querySelector('[data-coaching-error]')).toBeNull()
+      expect(executed).toHaveLength(1)
+      expect(executed.at(-1)).toBe('/cultivation suggest cmo 再记一笔 :: 再记一笔')
+      expect(coachingStore.store.getSnapshot()).toBeNull()
+      expect(toastSource.store.getSnapshot()?.text).toContain('等你批的建议')
+
+      // en 自角色 defer：会话本人角色 = 目标角色 ⇒ 直接走 correct，不再靠 /自己/ 中文正则降级（BUG-673）
+      await rt.setLocale('en')
+      await rt.setSessionProjection('s-1', { agentPreset: 'ceo' })
+      executed.length = 0
+      Reflect.set(rt.remote, 'commands', { execute: vi.fn(async (_sid: SessionId, line: string) => {
+        executed.push(line)
+        if (line.startsWith('/cultivation suggest')) {
+          return { ok: true as const, value: { result: { kind: 'error' as const, text: 'Use correct for your own role; suggest points at another role.' } } }
+        }
+        return { ok: true as const, value: { result: { kind: 'success' as const, text: 'Recorded; adopt it on the cultivation page.' } } }
+      }) })
+      await act(async () => {
+        coachingStore.open({ sessionId: 's-1' as SessionId, defaultRole: 'ceo' })
+      })
+      const inputEn = document.body.querySelector('[data-coaching-expectation]') as HTMLInputElement
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(inputEn, 'List three options first')
+        inputEn.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+      const deferEn = document.body.querySelector('[data-coaching-defer]') as HTMLButtonElement
+      await act(async () => { deferEn.click(); await Promise.resolve(); await Promise.resolve() })
+      expect(document.body.querySelector('[data-coaching-error]')).toBeNull()
+      expect(executed.filter(line => line.startsWith('/cultivation suggest'))).toHaveLength(0)
+      expect(executed.at(-1)).toBe('/cultivation correct List three options first :: List three options first')
+      expect(coachingStore.store.getSnapshot()).toBeNull()
+      await rt.setLocale('zh')
+      expect(document.body.querySelector('[data-coaching-error]')).toBeNull()
+
+      // defer 失败（宿主真错）：错误文本进浮层，不假成功
+      executed.length = 0
+      Reflect.set(rt.remote, 'commands', { execute: vi.fn(async (_sid: SessionId, line: string) => {
+        executed.push(line)
+        return { ok: true as const, value: { result: { kind: 'error' as const, text: 'storage unavailable' } } }
+      }) })
+      await act(async () => {
+        coachingStore.open({ sessionId: 's-1' as SessionId, defaultRole: 'cmo' })
+      })
+      const inputE2 = document.body.querySelector('[data-coaching-expectation]') as HTMLInputElement
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(inputE2, '再记一笔也失败')
+        inputE2.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+      const deferBtn3b = document.body.querySelector('[data-coaching-defer]') as HTMLButtonElement
+      await act(async () => { deferBtn3b.click(); await Promise.resolve(); await Promise.resolve() })
+      expect(document.body.querySelector('[data-coaching-error]')?.textContent).toContain('storage unavailable')
 
       // 运行期失败（correct 已过校验但 host 报错）→ 错误文本进浮层
       executed.length = 0

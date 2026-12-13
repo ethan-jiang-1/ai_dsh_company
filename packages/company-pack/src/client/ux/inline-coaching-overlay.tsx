@@ -14,6 +14,7 @@ import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-cli
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type {} from '@deepseek-ai/dsh-client-ui-layout/client'
 import { isRoleId, ROLE_IDS, type RoleId } from '../../lib/shared/role-copy.ts'
+import { resolveSessionDisplayRole, type DelegationSessionStoreLike } from '../../lib/delegation/delegation-tree.ts'
 import {
   correctLine,
   enactLine,
@@ -81,6 +82,7 @@ export function InlineCoachingOverlay({
   cultivationActions,
   toastSource,
   openWorkshop,
+  useSessions,
   t,
 }: InlineCoachingOverlayProps): ReactNode {
   const request = useCoachingRequest((state: InlineCoachingRequest | null) => state)
@@ -99,6 +101,7 @@ export function InlineCoachingOverlay({
       cultivationActions={cultivationActions}
       toastSource={toastSource}
       openWorkshop={openWorkshop}
+      useSessions={useSessions}
       t={t}
     />
   )
@@ -110,8 +113,9 @@ function InlineCoachingOverlayBody({
   cultivationActions,
   toastSource,
   openWorkshop,
+  useSessions,
   t,
-}: Pick<InlineCoachingOverlayProps, 'close' | 'cultivationActions' | 'toastSource' | 'openWorkshop' | 't'> & { readonly request: InlineCoachingRequest }): ReactNode {
+}: Pick<InlineCoachingOverlayProps, 'close' | 'cultivationActions' | 'toastSource' | 'openWorkshop' | 'useSessions' | 't'> & { readonly request: InlineCoachingRequest }): ReactNode {
   const initialRole: RoleId = request.defaultRole !== undefined && isRoleId(request.defaultRole) ? request.defaultRole : 'ceo'
   const [role, setRole] = useState<RoleId>(initialRole)
   const [expectation, setExpectation] = useState('')
@@ -121,6 +125,14 @@ function InlineCoachingOverlayBody({
   const [errorText, setErrorText] = useState<string | null>(null)
   const mountedRef = useRef(true)
   const submittingRef = useRef(false)
+
+  // 会话本人角色（BUG-673）：`suggest` 指向自己必被宿主拒；先认出来就能一次派给 `correct`，
+  // 而不是把双语报错文本当控制流（英文界面下 `/自己/` 曾永久失配）。
+  const sessionRole = useSessions((state: DelegationSessionStoreLike) =>
+    resolveSessionDisplayRole(String(request.sessionId), {
+      byId: state.byId ?? {},
+      projectionsBySession: state.projectionsBySession ?? {},
+    }))
 
   useEffect(() => {
     mountedRef.current = true
@@ -200,8 +212,9 @@ function InlineCoachingOverlayBody({
   }
 
   // 培养卡 2026-12-09 S3：「先记一笔，回头再定」——不当场生效，存为待批记录进培养专页。
-  // 跨角色走 suggest（目标 = 所选角色）；host 拒「建议自己」（face = 目标会话角色）时自动降级
-  // correct（目标 = face.role，即同一角色的本人纠正），两态都进「等你批的建议」。
+  // 目标 = 所选角色；`correct`（目标 = 会话本人角色）与 `suggest`（指向别的角色）按会话角色择一，
+  // 冷会话读不到角色时再按宿主双语拒绝文案降级（BUG-673）。无现场且未展开「可选」细节时，
+  // 正文与 `/cultivation enact` 同口径回落期望句（BUG-670）——按钮可点就必须能提交。
   const handleDefer = async (): Promise<void> => {
     if (submittingRef.current || submitting) return
     submittingRef.current = true
@@ -209,18 +222,24 @@ function InlineCoachingOverlayBody({
     setErrorText(null)
     try {
       const work = derivedWork()
-      const body = [detail.trim(), scene !== undefined && scene.trim() !== '' ? `${t('coaching.sceneBodyPrefix')}${scene.trim()}` : ''].filter(part => part !== '').join('\n')
-      const primary = suggestLine(role, expectation, body, undefined, request.contextToken, work, lang)
-      const draft = primary.ok ? primary : correctLine(expectation, body, request.contextToken, work, lang)
-      if (!draft.ok) {
+      const scenePart = scene !== undefined && scene.trim() !== ''
+        ? `${t('coaching.sceneBodyPrefix')}${scene.trim()}`
+        : ''
+      const composed = [detail.trim(), scenePart].filter(part => part !== '').join('\n')
+      const body = composed !== '' ? composed : expectation.trim()
+      const isSelfRole = sessionRole !== undefined && isRoleId(sessionRole) && sessionRole === role
+      const primary = isSelfRole
+        ? correctLine(expectation, body, request.contextToken, work, lang)
+        : suggestLine(role, expectation, body, undefined, request.contextToken, work, lang)
+      if (!primary.ok) {
         submittingRef.current = false
         setSubmitting(false)
-        setErrorText(resolveDraftProblem(draft.problem, lang))
+        setErrorText(resolveDraftProblem(primary.problem, lang))
         return
       }
       const actions = cultivationActions(sessionId)
-      let outcome = await actions.run(draft.line)
-      if (primary.ok && !outcome.ok && /自己/.test(outcome.text)) {
+      let outcome = await actions.run(primary.line)
+      if (!isSelfRole && !outcome.ok && /自己|your own role/i.test(outcome.text)) {
         const fallback = correctLine(expectation, body, request.contextToken, work, lang)
         if (fallback.ok) outcome = await actions.run(fallback.line)
       }
