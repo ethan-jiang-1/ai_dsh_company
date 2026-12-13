@@ -49,6 +49,8 @@
 | `pnpm notes:for` | 按 `<path>` 查活跃 Note（`Owns` 置顶 + `rejected` + 合同反查；考古 `--archived`） | `probes/analyze/notes-audit-probe.ts` |
 | `pnpm notes:drift` | 漂移候选：owner 面晚于 Note 最后编辑（git 待读队列） | `probes/analyze/notes-audit-probe.ts` |
 | `pnpm notes:seal` | 归档封条校验/追加（只追加） | `tools/repo/notes-seal.ts` |
+| `pnpm backlog:gc` | 归档池三层代谢剪枝（默认 dry-run；`-- --apply` 落盘 L1 `ledger.json`） | `tools/repo/backlog-gc.ts` |
+| `pnpm backlog:history` | 只读回溯归档 L0 热池 / L1+L2 Git 历史对象（`-- --list` 列 epoch） | `tools/repo/backlog-history.ts` |
 | `pnpm gen:catalog` | 校验或生成 `docs/reference/package-catalog.generated.md`（`-- --write` 写入） | `tools/repo/gen-catalog.ts` |
 
 ## 4. 发布与分发

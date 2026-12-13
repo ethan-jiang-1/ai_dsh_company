@@ -10,6 +10,7 @@
 import { describe, expect, it } from 'vitest'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { dirname, join, normalize, relative, resolve } from 'node:path'
+import { derivePrunedIds, isPrunedArchiveRelPath, readBacklogArchiveLedger } from '../../../tools/lib/repo/backlog-ledger.ts'
 
 const ROOT = join(import.meta.dirname, '../../..')
 const ARCHIVE = join(ROOT, '_backlog/_archive')
@@ -45,12 +46,19 @@ const files = markdownUnder(ARCHIVE)
 describe('归档索引（_backlog/_archive）', () => {
   it('每个归档 README 的相对链接都能打开', () => {
     expect(files.filter(file => file.endsWith('/README.md')).length).toBeGreaterThan(0)
+    const ledgerResult = readBacklogArchiveLedger(ROOT)
+    expect(ledgerResult.problems).toEqual([])
+    const derivedPruned = ledgerResult.ledger !== null ? derivePrunedIds(ledgerResult.ledger) : null
     const dead: string[] = []
     for (const file of files) {
       if (!file.endsWith('/README.md')) continue
+      const relFile = relative(ROOT, file).replaceAll('\\', '/')
+      const isTopicBanner = /^_backlog\/_archive\/research\/[^/]+\/README\.md$/.test(relFile)
       for (const target of relativeTargets(file)) {
         if (existsSync(target)) continue
-        dead.push(`${relative(ROOT, file)} → ${relative(ROOT, target)}`)
+        const relTarget = relative(ROOT, target).replaceAll('\\', '/')
+        if (isTopicBanner && derivedPruned !== null && isPrunedArchiveRelPath(relTarget, derivedPruned)) continue
+        dead.push(`${relFile} → ${relTarget}`)
       }
     }
     expect(dead).toEqual([])

@@ -85,7 +85,7 @@ describe('checks-index 纯逻辑', () => {
         ? `probes/，${String(probeFiles.length)} = ${String(PROBES.length)} probes + ${String(probeFixtures)} fixture`
         : `probes/，${String(probeFiles.length)} = ${String(PROBES.length)} probes`,
     )
-    expect(text).toContain(`tools/，${String(toolFiles.length)} = ${String(toolFiles.length - 1)} tools + 1 query`)
+    expect(text).toContain(`tools/，${String(toolFiles.length)} = ${String(toolFiles.length - 2)} tools + 2 queries`)
   })
 
   // 守：strayToolEntries 的早退分支（tools/ 目录缺失时不能抛，要如实报成散件）。

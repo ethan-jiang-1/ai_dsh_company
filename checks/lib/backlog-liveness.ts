@@ -27,6 +27,7 @@ import { parseFrontmatter, sectionBody as readSectionBody, structuralLines } fro
 import { noteEdgeProblems } from '../../tools/lib/core/agent-note-edges.ts'
 import { AGENT_NOTE_CLASSES, NOTE_FILE, isCalendarDate } from '../../tools/lib/core/agent-note-tree.ts'
 import { unknownText } from '../../tools/lib/core/window-contract.ts'
+import { backlogLedgerProblems, readBacklogArchiveLedger } from '../../tools/lib/repo/backlog-ledger.ts'
 
 export interface BacklogLivenessOptions {
   readonly skipArchivePools?: boolean | undefined
@@ -206,8 +207,8 @@ export function backlogLivenessProblems(backlogRoot: string, options: BacklogLiv
     if (!isDir(fullDir)) continue
     const files = markdownFiles(fullDir)
     const researchPool = pool.endsWith('research')
-    const indexPath = researchPool ? `${pool}/README.md`
-      : pool.startsWith('_archive/') ? '_archive/README.md' : `${pool}/README.md`
+    // 2026-12-13（三层代谢）：活跃桶与归档热池均由各自 `${pool}/README.md` 独占索引，不再堆回总表。
+    const indexPath = `${pool}/README.md`
     const indexFile = join(backlogRoot, indexPath)
     const indexed = isFile(indexFile) ? markdownLinkTargets(indexFile) : new Set<string>()
     if (researchPool && isFile(indexFile)) {
@@ -406,5 +407,49 @@ export function backlogLivenessProblems(backlogRoot: string, options: BacklogLiv
       }
     }
   }
+
+  // 以下三项不受 `skipArchivePools` 跳过：账本结构/L0-L1 非重、BUG 水位单调性与触发器活链须每轮核验。
+  problems.push(...backlogLedgerProblems(backlogRoot))
+
+  const ledgerResult = readBacklogArchiveLedger(repoRoot)
+  let maxBugId = ledgerResult.ledger?.watermark.maxPrunedBugId ?? 0
+  for (const bugPool of ['bugs', '_archive/fixed_bugs', '_archive/suspended_bugs']) {
+    const bugDir = join(backlogRoot, bugPool)
+    if (!isDir(bugDir)) continue
+    for (const entry of readdirSync(bugDir, { withFileTypes: true })) {
+      if (!entry.isFile()) continue
+      const match = /^BUG-(\d{3,})-.*\.md$/.exec(entry.name)
+      if (match?.[1] !== undefined) {
+        const num = Number(match[1])
+        if (num > maxBugId) maxBugId = num
+      }
+    }
+  }
+  const bugsReadmePath = join(backlogRoot, 'bugs/README.md')
+  if (isFile(bugsReadmePath)) {
+    const bugsReadme = readFileSync(bugsReadmePath, 'utf8')
+    const nextMatch = /Next\s+BUG\s+ID\s*=\s*(\d+)/i.exec(bugsReadme)
+    if (nextMatch?.[1] !== undefined) {
+      const nextId = Number(nextMatch[1])
+      if (nextId <= maxBugId) {
+        problems.push(
+          `_backlog/bugs/README.md: Next BUG ID = ${String(nextId)} 必须大于已分配与 ledger 水位最大 BUG 号 (${String(maxBugId)})`,
+        )
+      }
+    } else if ((ledgerResult.ledger?.watermark.maxPrunedBugId ?? 0) > 0) {
+      problems.push('_backlog/bugs/README.md: ledger 已剪枝后缺少 `Next BUG ID = <n>` 单调水位声明')
+    }
+  }
+
+  const triggersFile = join(backlogRoot, 'triggers.md')
+  if (isFile(triggersFile)) {
+    for (const target of markdownLinkTargets(triggersFile)) {
+      if (!existsSync(target)) {
+        const relTarget = relative(repoRoot, target).replaceAll('\\', '/')
+        problems.push(`_backlog/triggers.md: 相对链接目标不存在 → ${relTarget}`)
+      }
+    }
+  }
+
   return problems
 }

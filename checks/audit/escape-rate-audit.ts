@@ -111,6 +111,7 @@ const bugs = loadBugRecords({
 }).filter((bug) => {
   // `fixed_bugs/` 也住「撤回/非缺陷」的 `status: 已结` 卡；它们不是已修，分母与"已修"标签都不能含它们。
   if (bug.pool !== 'fixed') return true
+  if (bug.fromLedger === true) return true
   const fm = parseFrontmatter(readFileSync(join(fixedDir, bug.file), 'utf8'))
   return fm.data?.status === '已修'
 })

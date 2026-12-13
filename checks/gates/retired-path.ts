@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { collectNowFiles, RETIRED_PATHS } from './bare-path.ts'
 import { parseNameStatus, retiredDirectoryPrefixes } from '../lib/retired-paths.ts'
 import { gitIgnoredRelPaths, isActiveRuntimePath, normalizeRelPath, worktreeDirSet, worktreeFileSet } from './lib/repo-closed.ts'
+import { derivePrunedIds, isPrunedArchiveRelPath, readBacklogArchiveLedger } from '../../tools/lib/repo/backlog-ledger.ts'
 import type { GateContext } from './lib/worktree-files.ts'
 
 // ── 2d-ter. 退役路径门禁（retired-path，2026-10-10 立；2026-11-17 加自动推导；2026-12-08 加配置面）──
@@ -103,8 +104,13 @@ function autoRetired(root: string): {
   const map = parseNameStatus(log.stdout)
   const liveFiles = worktreeFileSet(root)
   const liveDirs = worktreeDirSet(root)
+  const ledgerResult = readBacklogArchiveLedger(root)
+  const derivedPruned = ledgerResult.ledger !== null ? derivePrunedIds(ledgerResult.ledger) : null
   for (const oldPath of [...map.keys()]) {
-    if (liveFiles !== null ? liveFiles.has(oldPath) : existsSync(join(root, oldPath))) map.delete(oldPath)
+    const isLive = liveFiles !== null ? liveFiles.has(oldPath) : existsSync(join(root, oldPath))
+    if (isLive || (derivedPruned !== null && isPrunedArchiveRelPath(oldPath, derivedPruned))) {
+      map.delete(oldPath)
+    }
   }
   const dirs = retiredDirectoryPrefixes(
     map,

@@ -20,6 +20,8 @@
     "notes:for": "tsx probes/analyze/notes-audit-probe.ts --for",
     "notes:drift": "tsx probes/analyze/notes-audit-probe.ts --drift",
     "notes:seal": "tsx tools/repo/notes-seal.ts",
+    "backlog:gc": "tsx tools/repo/backlog-gc.ts",
+    "backlog:history": "tsx tools/repo/backlog-history.ts",
     "gen:catalog": "tsx tools/repo/gen-catalog.ts",
     "diagnose": "tsx probes/analyze/diagnose-probe.ts",
     "verify": "tsx checks/run-gates.ts",

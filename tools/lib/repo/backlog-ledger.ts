@@ -1,0 +1,1009 @@
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { asRecord, errorMessage } from '../core/window-contract.ts'
+
+export const LEDGER_REL_PATH = '_backlog/_archive/ledger.json'
+export const BUG_COVERAGE_RATCHET_SINCE = '2026-11-15'
+export const ESCAPE_STATS_WINDOW_DAYS = 90
+export const EPOCH_ID_RE = /^epoch-\d{3}$/
+export const SHA40_RE = /^[0-9a-f]{40}$/
+export const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
+
+const TOP_KEYS = new Set(['version', 'updatedAt', 'watermark', 'epochs', 'escapeStats'])
+const WATERMARK_KEYS = new Set(['maxPrunedBugId', 'maxPrunedIssueDate'])
+const EPOCH_KEYS = new Set([
+  'id',
+  'gcAt',
+  'parentSha',
+  'settledIssues',
+  'bugIntervals',
+  'nonFixedBugIds',
+  'postRatchetBugIntervals',
+  'research',
+  'pinnedOut',
+  'prunedCount',
+  'prunedBytes',
+])
+const RESEARCH_KEYS = new Set(['slug', 'topicFileCount', 'topicBytes', 'lastStatusDate', 'note'])
+const ESCAPE_STATS_KEYS = new Set(['windowDays', 'asOf', 'olderFixedCount', 'undatedFixed', 'daily'])
+const DAILY_BUCKET_KEYS = new Set(['date', 'fixedCount', 'classCounts', 'moduleCounts', 'bugIntervals'])
+const UNDATED_BUCKET_KEYS = new Set(['fixedCount', 'classCounts', 'moduleCounts', 'bugIntervals'])
+
+export type BugInterval = readonly [number, number]
+
+export interface ResearchLedgerSummary {
+  slug: string
+  topicFileCount: number
+  topicBytes: number
+  lastStatusDate?: string
+  note?: string
+}
+
+export interface BacklogArchiveEpoch {
+  id: string
+  gcAt: string
+  parentSha: string
+  settledIssues: string[]
+  bugIntervals: BugInterval[]
+  nonFixedBugIds: number[]
+  postRatchetBugIntervals: BugInterval[]
+  research: ResearchLedgerSummary[]
+  pinnedOut: string[]
+  prunedCount: number
+  prunedBytes: number
+}
+
+export interface EscapeStatsBucketBase {
+  fixedCount: number
+  classCounts: Record<string, number>
+  moduleCounts: Record<string, number>
+  bugIntervals?: BugInterval[]
+}
+
+export interface EscapeStatsDailyBucket extends EscapeStatsBucketBase {
+  date: string
+}
+
+export interface EscapeStatsColdSummary {
+  windowDays: number
+  asOf: string
+  olderFixedCount: number
+  undatedFixed?: EscapeStatsBucketBase
+  daily: EscapeStatsDailyBucket[]
+}
+
+export interface BacklogArchiveLedger {
+  version: 1
+  updatedAt: string
+  watermark: {
+    maxPrunedBugId: number
+    maxPrunedIssueDate: string
+  }
+  epochs: BacklogArchiveEpoch[]
+  escapeStats?: EscapeStatsColdSummary
+}
+
+export interface DerivedPrunedIndex {
+  bugIntervals: BugInterval[]
+  nonFixedBugIds: Set<number>
+  postRatchetBugIntervals: BugInterval[]
+  settledIssues: Set<string>
+  researchSlugs: Set<string>
+}
+
+export interface PrunedFixedBugStatInput {
+  bugNumber: number
+  date: string | null
+  classId: number
+  modules: readonly string[]
+}
+
+export interface ColdEscapeBugRecord {
+  bugId: string
+  file: string
+  pool: 'fixed'
+  date: string | null
+  classId: number
+  classLabel: string
+  modules: string[]
+  fromLedger: true
+}
+
+export function formatBugId(id: number): string {
+  return `BUG-${String(id).padStart(3, '0')}`
+}
+
+export function normalizeBugIntervals(raw: readonly BugInterval[]): BugInterval[] {
+  if (raw.length === 0) return []
+  const sorted = raw
+    .map(([a, b]): BugInterval => (a <= b ? [a, b] : [b, a]))
+    .sort((a, b) => a[0] - b[0] || a[1] - b[1])
+  const merged: [number, number][] = []
+  for (const [lo, hi] of sorted) {
+    const prev = merged[merged.length - 1]
+    if (prev !== undefined && lo <= prev[1] + 1) {
+      if (hi > prev[1]) prev[1] = hi
+    } else {
+      merged.push([lo, hi])
+    }
+  }
+  return merged
+}
+
+export function mergeBugIntervals(...lists: readonly (readonly BugInterval[])[]): BugInterval[] {
+  const combined: BugInterval[] = []
+  for (const list of lists) combined.push(...list)
+  return normalizeBugIntervals(combined)
+}
+
+export function idsToBugIntervals(ids: readonly number[]): BugInterval[] {
+  const unique = [...new Set(ids.filter(id => Number.isInteger(id) && id >= 1))].sort((a, b) => a - b)
+  return normalizeBugIntervals(unique.map((id): BugInterval => [id, id]))
+}
+
+export function bugIntervalsContain(intervals: readonly BugInterval[], id: number): boolean {
+  let lo = 0
+  let hi = intervals.length - 1
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1
+    const pair = intervals[mid]
+    if (pair === undefined) break
+    if (id < pair[0]) hi = mid - 1
+    else if (id > pair[1]) lo = mid + 1
+    else return true
+  }
+  return false
+}
+
+export function expandBugIntervals(intervals: readonly BugInterval[]): number[] {
+  const out: number[] = []
+  for (const [lo, hi] of intervals) {
+    for (let id = lo; id <= hi; id += 1) out.push(id)
+  }
+  return out
+}
+
+export function countBugIntervals(intervals: readonly BugInterval[]): number {
+  let total = 0
+  for (const [lo, hi] of intervals) total += hi - lo + 1
+  return total
+}
+
+export function maxBugIdInIntervals(intervals: readonly BugInterval[]): number {
+  let maxId = 0
+  for (const [, hi] of intervals) {
+    if (hi > maxId) maxId = hi
+  }
+  return maxId
+}
+
+function bugIntervalsSubsetOf(inner: readonly BugInterval[], outer: readonly BugInterval[]): boolean {
+  let oi = 0
+  for (const [lo, hi] of inner) {
+    while (oi < outer.length) {
+      const candidate = outer[oi]
+      if (candidate !== undefined && candidate[1] < lo) oi += 1
+      else break
+    }
+    const container = outer[oi]
+    if (container === undefined || container[0] > lo || container[1] < hi) return false
+  }
+  return true
+}
+
+function bugIntervalsOverlap(a: readonly BugInterval[], b: readonly BugInterval[]): boolean {
+  let ai = 0
+  let bi = 0
+  while (ai < a.length && bi < b.length) {
+    const left = a[ai]
+    const right = b[bi]
+    if (left === undefined || right === undefined) break
+    if (left[1] < right[0]) ai += 1
+    else if (right[1] < left[0]) bi += 1
+    else return true
+  }
+  return false
+}
+
+export function issueStemDate(stem: string): string | null {
+  const longMatch = /^(\d{4})-(\d{2})-(\d{2})-/.exec(stem)
+  if (longMatch?.[1] !== undefined && longMatch[2] !== undefined && longMatch[3] !== undefined) {
+    return `${longMatch[1]}-${longMatch[2]}-${longMatch[3]}`
+  }
+  const shortMatch = /^(\d{2})(\d{2})(\d{2})-/.exec(stem)
+  if (shortMatch?.[1] !== undefined && shortMatch[2] !== undefined && shortMatch[3] !== undefined) {
+    const month = Number(shortMatch[2])
+    const day = Number(shortMatch[3])
+    if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+      return `20${shortMatch[1]}-${shortMatch[2]}-${shortMatch[3]}`
+    }
+  }
+  return null
+}
+
+export function maxSettledIssueDate(stems: readonly string[]): string {
+  let latest = ''
+  for (const stem of stems) {
+    const date = issueStemDate(stem)
+    if (date !== null && date > latest) latest = date
+  }
+  return latest
+}
+
+function checkUnknownKeys(
+  record: Record<string, unknown>,
+  allowed: ReadonlySet<string>,
+  scope: string,
+  problems: string[],
+): void {
+  for (const key of Object.keys(record)) {
+    if (!allowed.has(key)) problems.push(`${scope}: 存在未定义字段 ${key}`)
+  }
+}
+
+function parseIntNonNeg(value: unknown, scope: string, problems: string[]): number {
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 0) {
+    problems.push(`${scope}: 必须为非负整数`)
+    return 0
+  }
+  return value
+}
+
+function parseIsoTimestamp(value: unknown, scope: string, problems: string[]): string {
+  if (typeof value !== 'string' || value.trim() === '' || Number.isNaN(Date.parse(value))) {
+    problems.push(`${scope}: 必须为有效 ISO 日期时间字符串`)
+    return ''
+  }
+  return value
+}
+
+function parseDateOnly(value: unknown, scope: string, problems: string[]): string {
+  if (typeof value !== 'string' || !DATE_RE.test(value) || Number.isNaN(Date.parse(`${value}T00:00:00Z`))) {
+    problems.push(`${scope}: 必须为 YYYY-MM-DD 日期`)
+    return ''
+  }
+  return value
+}
+
+function parseCanonicalIntervals(
+  raw: unknown,
+  scope: string,
+  problems: string[],
+): BugInterval[] {
+  if (!Array.isArray(raw)) {
+    problems.push(`${scope}: 必须为区间数组`)
+    return []
+  }
+  const rawItems: readonly unknown[] = raw
+  const out: BugInterval[] = []
+  let prevHi = 0
+  for (let i = 0; i < rawItems.length; i += 1) {
+    const item = rawItems[i]
+    if (!Array.isArray(item) || item.length !== 2) {
+      problems.push(`${scope}[${String(i)}]: 必须为 [lo, hi] 二元数组`)
+      continue
+    }
+    const tuple: readonly unknown[] = item
+    const lo = tuple[0]
+    const hi = tuple[1]
+    if (typeof lo !== 'number' || typeof hi !== 'number' || !Number.isInteger(lo) || !Number.isInteger(hi) || lo < 1 || hi < lo) {
+      problems.push(`${scope}[${String(i)}]: 区间边界必须为正整数且 lo <= hi`)
+      continue
+    }
+    if (out.length > 0 && lo <= prevHi + 1) {
+      problems.push(`${scope}[${String(i)}]: 区间必须严格递增且互不相邻/重叠`)
+      continue
+    }
+    out.push([lo, hi])
+    prevHi = hi
+  }
+  return out
+}
+
+function parseStringArray(
+  raw: unknown,
+  scope: string,
+  problems: string[],
+  validate?: (item: string, idx: number) => string | null,
+): string[] {
+  if (!Array.isArray(raw)) {
+    problems.push(`${scope}: 必须为字符串数组`)
+    return []
+  }
+  const rawItems: readonly unknown[] = raw
+  const out: string[] = []
+  for (let i = 0; i < rawItems.length; i += 1) {
+    const item = rawItems[i]
+    if (typeof item !== 'string' || item === '') {
+      problems.push(`${scope}[${String(i)}]: 必须为非空字符串`)
+      continue
+    }
+    if (validate !== undefined) {
+      const err = validate(item, i)
+      if (err !== null) {
+        problems.push(err)
+        continue
+      }
+    }
+    out.push(item)
+  }
+  return out
+}
+
+function parseNonFixedBugIds(
+  raw: unknown,
+  intervals: readonly BugInterval[],
+  scope: string,
+  problems: string[],
+): number[] {
+  if (!Array.isArray(raw)) {
+    problems.push(`${scope}: 必须为整数数组`)
+    return []
+  }
+  const rawItems: readonly unknown[] = raw
+  const out: number[] = []
+  let prev = 0
+  for (let i = 0; i < rawItems.length; i += 1) {
+    const val = rawItems[i]
+    if (typeof val !== 'number' || !Number.isInteger(val) || val < 1) {
+      problems.push(`${scope}[${String(i)}]: 必须为正整数`)
+      continue
+    }
+    if (val <= prev) {
+      problems.push(`${scope}[${String(i)}]: 必须严格升序且无重复`)
+      continue
+    }
+    if (!bugIntervalsContain(intervals, val)) {
+      problems.push(`${scope}[${String(i)}]: ${String(val)} 未落入本 epoch 的 bugIntervals`)
+      continue
+    }
+    out.push(val)
+    prev = val
+  }
+  return out
+}
+
+function parseResearchSummary(raw: unknown, scope: string, problems: string[]): ResearchLedgerSummary | null {
+  const rec = asRecord(raw)
+  if (rec === null) {
+    problems.push(`${scope}: 必须为对象`)
+    return null
+  }
+  checkUnknownKeys(rec, RESEARCH_KEYS, scope, problems)
+  const slug = typeof rec.slug === 'string' && rec.slug !== '' && !rec.slug.includes('/') ? rec.slug : ''
+  if (slug === '') problems.push(`${scope}.slug: 必须为不含 / 的非空目录名`)
+  const topicFileCount = parseIntNonNeg(rec.topicFileCount, `${scope}.topicFileCount`, problems)
+  const topicBytes = parseIntNonNeg(rec.topicBytes, `${scope}.topicBytes`, problems)
+  const entry: ResearchLedgerSummary = { slug, topicFileCount, topicBytes }
+  if (rec.lastStatusDate !== undefined) {
+    entry.lastStatusDate = parseDateOnly(rec.lastStatusDate, `${scope}.lastStatusDate`, problems)
+  }
+  if (rec.note !== undefined) {
+    if (typeof rec.note !== 'string') problems.push(`${scope}.note: 必须为字符串`)
+    else entry.note = rec.note
+  }
+  return entry
+}
+
+function parseCountMap(
+  raw: unknown,
+  scope: string,
+  problems: string[],
+  validateKey?: (key: string) => string | null,
+): Record<string, number> {
+  const rec = asRecord(raw)
+  if (rec === null) {
+    problems.push(`${scope}: 必须为计数映射对象`)
+    return {}
+  }
+  const out: Record<string, number> = {}
+  for (const [key, val] of Object.entries(rec)) {
+    if (key === '') {
+      problems.push(`${scope}: 键名不能为空`)
+      continue
+    }
+    if (validateKey !== undefined) {
+      const err = validateKey(key)
+      if (err !== null) {
+        problems.push(`${scope}.${key}: ${err}`)
+        continue
+      }
+    }
+    out[key] = parseIntNonNeg(val, `${scope}.${key}`, problems)
+  }
+  return out
+}
+
+function parseStatsBucket(
+  rec: Record<string, unknown>,
+  scope: string,
+  problems: string[],
+): EscapeStatsBucketBase {
+  const fixedCount = parseIntNonNeg(rec.fixedCount, `${scope}.fixedCount`, problems)
+  const classCounts = parseCountMap(rec.classCounts, `${scope}.classCounts`, problems, (key) => {
+    const id = Number(key)
+    return Number.isInteger(id) && id >= 1 && id <= 13 ? null : '必须为 1..13 失败类编号'
+  })
+  const classSum = Object.values(classCounts).reduce((acc, n) => acc + n, 0)
+  if (classSum !== fixedCount) {
+    problems.push(`${scope}: classCounts 总和 (${String(classSum)}) 与 fixedCount (${String(fixedCount)}) 不一致`)
+  }
+  const moduleCounts = parseCountMap(rec.moduleCounts, `${scope}.moduleCounts`, problems)
+  for (const [mod, count] of Object.entries(moduleCounts)) {
+    if (count > fixedCount) {
+      problems.push(`${scope}.moduleCounts.${mod}: 计数 (${String(count)}) 不能超过 fixedCount (${String(fixedCount)})`)
+    }
+  }
+  const bucket: EscapeStatsBucketBase = { fixedCount, classCounts, moduleCounts }
+  if (rec.bugIntervals !== undefined) {
+    const intervals = parseCanonicalIntervals(rec.bugIntervals, `${scope}.bugIntervals`, problems)
+    const count = countBugIntervals(intervals)
+    if (count !== fixedCount) {
+      problems.push(`${scope}.bugIntervals: 覆盖编号数 (${String(count)}) 与 fixedCount (${String(fixedCount)}) 不一致`)
+    }
+    bucket.bugIntervals = intervals
+  }
+  return bucket
+}
+
+function parseEscapeStats(raw: unknown, problems: string[]): EscapeStatsColdSummary | undefined {
+  const rec = asRecord(raw)
+  if (rec === null) {
+    problems.push('escapeStats: 必须为对象')
+    return undefined
+  }
+  checkUnknownKeys(rec, ESCAPE_STATS_KEYS, 'escapeStats', problems)
+  const windowDays = parseIntNonNeg(rec.windowDays, 'escapeStats.windowDays', problems)
+  if (windowDays < 1) problems.push('escapeStats.windowDays: 必须 >= 1')
+  const asOf = parseDateOnly(rec.asOf, 'escapeStats.asOf', problems)
+  const olderFixedCount = parseIntNonNeg(rec.olderFixedCount, 'escapeStats.olderFixedCount', problems)
+  if (!Array.isArray(rec.daily)) {
+    problems.push('escapeStats.daily: 必须为数组')
+    return undefined
+  }
+  const daily: EscapeStatsDailyBucket[] = []
+  let prevDate = ''
+  let seenBucketIntervals: BugInterval[] = []
+  for (let i = 0; i < rec.daily.length; i += 1) {
+    const scope = `escapeStats.daily[${String(i)}]`
+    const bucketRec = asRecord(rec.daily[i])
+    if (bucketRec === null) {
+      problems.push(`${scope}: 必须为对象`)
+      continue
+    }
+    checkUnknownKeys(bucketRec, DAILY_BUCKET_KEYS, scope, problems)
+    const date = parseDateOnly(bucketRec.date, `${scope}.date`, problems)
+    if (date !== '' && prevDate !== '' && date <= prevDate) {
+      problems.push(`${scope}.date: 必须严格按日期升序排列 (${date} <= ${prevDate})`)
+    }
+    if (date !== '') prevDate = date
+    const base = parseStatsBucket(bucketRec, scope, problems)
+    if (base.bugIntervals !== undefined) {
+      if (bugIntervalsOverlap(seenBucketIntervals, base.bugIntervals)) {
+        problems.push(`${scope}.bugIntervals: 与其他桶编号重叠`)
+      }
+      seenBucketIntervals = mergeBugIntervals(seenBucketIntervals, base.bugIntervals)
+    }
+    daily.push({ date, ...base })
+  }
+  const summary: EscapeStatsColdSummary = { windowDays, asOf, olderFixedCount, daily }
+  if (rec.undatedFixed !== undefined) {
+    const uRec = asRecord(rec.undatedFixed)
+    if (uRec === null) {
+      problems.push('escapeStats.undatedFixed: 必须为对象')
+    } else {
+      checkUnknownKeys(uRec, UNDATED_BUCKET_KEYS, 'escapeStats.undatedFixed', problems)
+      const undatedBucket = parseStatsBucket(uRec, 'escapeStats.undatedFixed', problems)
+      if (undatedBucket.bugIntervals !== undefined && bugIntervalsOverlap(seenBucketIntervals, undatedBucket.bugIntervals)) {
+        problems.push('escapeStats.undatedFixed.bugIntervals: 与 daily 桶编号重叠')
+      }
+      summary.undatedFixed = undatedBucket
+    }
+  }
+  return summary
+}
+
+function parseEpoch(raw: unknown, idx: number, problems: string[]): BacklogArchiveEpoch | null {
+  const scope = `epochs[${String(idx)}]`
+  const rec = asRecord(raw)
+  if (rec === null) {
+    problems.push(`${scope}: 必须为对象`)
+    return null
+  }
+  checkUnknownKeys(rec, EPOCH_KEYS, scope, problems)
+  const id = typeof rec.id === 'string' && EPOCH_ID_RE.test(rec.id) ? rec.id : ''
+  if (id === '') problems.push(`${scope}.id: 必须匹配 ^epoch-\\d{3}$`)
+  const gcAt = parseIsoTimestamp(rec.gcAt, `${scope}.gcAt`, problems)
+  const parentSha = typeof rec.parentSha === 'string' && SHA40_RE.test(rec.parentSha) ? rec.parentSha : ''
+  if (parentSha === '') problems.push(`${scope}.parentSha: 必须为 40 位小写十六进制 SHA`)
+  const settledIssues = parseStringArray(rec.settledIssues, `${scope}.settledIssues`, problems, (item, j) => {
+    if (item === 'README' || item.includes('/') || item.endsWith('.md')) {
+      return `${scope}.settledIssues[${String(j)}]: 必须为不含斜杠或 .md 后缀的卡 stem`
+    }
+    return null
+  })
+  const bugIntervals = parseCanonicalIntervals(rec.bugIntervals, `${scope}.bugIntervals`, problems)
+  const nonFixedBugIds = parseNonFixedBugIds(rec.nonFixedBugIds, bugIntervals, `${scope}.nonFixedBugIds`, problems)
+  const postRatchetBugIntervals = parseCanonicalIntervals(
+    rec.postRatchetBugIntervals,
+    `${scope}.postRatchetBugIntervals`,
+    problems,
+  )
+  if (!bugIntervalsSubsetOf(postRatchetBugIntervals, bugIntervals)) {
+    problems.push(`${scope}.postRatchetBugIntervals: 必须完全落入本 epoch 的 bugIntervals`)
+  }
+  for (const nonFixedId of nonFixedBugIds) {
+    if (bugIntervalsContain(postRatchetBugIntervals, nonFixedId)) {
+      problems.push(`${scope}.postRatchetBugIntervals: 不能包含非已修撤回卡 BUG-${String(nonFixedId)}`)
+    }
+  }
+  if (!Array.isArray(rec.research)) problems.push(`${scope}.research: 必须为数组`)
+  const research: ResearchLedgerSummary[] = []
+  if (Array.isArray(rec.research)) {
+    for (let j = 0; j < rec.research.length; j += 1) {
+      const entry = parseResearchSummary(rec.research[j], `${scope}.research[${String(j)}]`, problems)
+      if (entry !== null) research.push(entry)
+    }
+  }
+  const pinnedOut = parseStringArray(rec.pinnedOut, `${scope}.pinnedOut`, problems)
+  const prunedCount = parseIntNonNeg(rec.prunedCount, `${scope}.prunedCount`, problems)
+  const prunedBytes = parseIntNonNeg(rec.prunedBytes, `${scope}.prunedBytes`, problems)
+  return {
+    id,
+    gcAt,
+    parentSha,
+    settledIssues,
+    bugIntervals,
+    nonFixedBugIds,
+    postRatchetBugIntervals,
+    research,
+    pinnedOut,
+    prunedCount,
+    prunedBytes,
+  }
+}
+
+export function parseBacklogArchiveLedger(raw: unknown): {
+  ledger: BacklogArchiveLedger | null
+  problems: string[]
+} {
+  const problems: string[] = []
+  const root = asRecord(raw)
+  if (root === null) return { ledger: null, problems: ['ledger 根元素必须为 JSON 对象'] }
+  checkUnknownKeys(root, TOP_KEYS, 'ledger', problems)
+
+  if (root.version !== 1) problems.push('ledger.version: 必须为 1')
+  const updatedAt = parseIsoTimestamp(root.updatedAt, 'ledger.updatedAt', problems)
+
+  const wmRec = asRecord(root.watermark)
+  let maxPrunedBugId = 0
+  let maxPrunedIssueDate = ''
+  if (wmRec === null) {
+    problems.push('ledger.watermark: 必须为对象')
+  } else {
+    checkUnknownKeys(wmRec, WATERMARK_KEYS, 'ledger.watermark', problems)
+    maxPrunedBugId = parseIntNonNeg(wmRec.maxPrunedBugId, 'ledger.watermark.maxPrunedBugId', problems)
+    if (typeof wmRec.maxPrunedIssueDate !== 'string') {
+      problems.push('ledger.watermark.maxPrunedIssueDate: 必须为字符串')
+    } else if (wmRec.maxPrunedIssueDate !== '') {
+      maxPrunedIssueDate = parseDateOnly(wmRec.maxPrunedIssueDate, 'ledger.watermark.maxPrunedIssueDate', problems)
+    }
+  }
+
+  if (!Array.isArray(root.epochs)) problems.push('ledger.epochs: 必须为数组')
+  const epochs: BacklogArchiveEpoch[] = []
+  const seenEpochIds = new Set<string>()
+  const seenIssues = new Set<string>()
+  const seenResearch = new Set<string>()
+  let allBugIntervals: BugInterval[] = []
+  let prevEpochNum = 0
+
+  if (Array.isArray(root.epochs)) {
+    for (let i = 0; i < root.epochs.length; i += 1) {
+      const epoch = parseEpoch(root.epochs[i], i, problems)
+      if (epoch === null) continue
+      if (epoch.id !== '') {
+        if (seenEpochIds.has(epoch.id)) problems.push(`ledger.epochs[${String(i)}]: 重复 epoch id ${epoch.id}`)
+        seenEpochIds.add(epoch.id)
+        const num = Number(epoch.id.slice('epoch-'.length))
+        if (num <= prevEpochNum) problems.push(`ledger.epochs[${String(i)}]: epoch id 必须严格递增 (${epoch.id})`)
+        prevEpochNum = num
+      }
+      if (bugIntervalsOverlap(allBugIntervals, epoch.bugIntervals)) {
+        problems.push(`ledger.epochs[${String(i)}]: bugIntervals 与前序 epoch 重叠`)
+      }
+      allBugIntervals = mergeBugIntervals(allBugIntervals, epoch.bugIntervals)
+      for (const stem of epoch.settledIssues) {
+        if (seenIssues.has(stem)) problems.push(`ledger.epochs[${String(i)}]: settledIssues 重复记录 ${stem}`)
+        seenIssues.add(stem)
+      }
+      for (const topic of epoch.research) {
+        if (topic.slug !== '' && seenResearch.has(topic.slug)) {
+          problems.push(`ledger.epochs[${String(i)}]: research 重复记录 ${topic.slug}`)
+        }
+        if (topic.slug !== '') seenResearch.add(topic.slug)
+      }
+      epochs.push(epoch)
+    }
+  }
+
+  const expectedMaxBugId = maxBugIdInIntervals(allBugIntervals)
+  if (wmRec !== null && maxPrunedBugId !== expectedMaxBugId) {
+    problems.push(
+      `ledger.watermark.maxPrunedBugId (${String(maxPrunedBugId)}) 与 epochs 最大 BUG 号 (${String(expectedMaxBugId)}) 不一致`,
+    )
+  }
+  const expectedMaxIssueDate = maxSettledIssueDate([...seenIssues])
+  if (wmRec !== null && maxPrunedIssueDate !== expectedMaxIssueDate) {
+    problems.push(
+      `ledger.watermark.maxPrunedIssueDate (${maxPrunedIssueDate || '空'}) `
+      + `与 epochs 最新 settled issue 日期 (${expectedMaxIssueDate || '空'}) 不一致`,
+    )
+  }
+
+  let escapeStats: EscapeStatsColdSummary | undefined
+  if (root.escapeStats !== undefined) {
+    escapeStats = parseEscapeStats(root.escapeStats, problems)
+  }
+
+  const ledger: BacklogArchiveLedger = {
+    version: 1,
+    updatedAt,
+    watermark: { maxPrunedBugId, maxPrunedIssueDate },
+    epochs,
+  }
+  if (escapeStats !== undefined) ledger.escapeStats = escapeStats
+
+  return { ledger: problems.length === 0 ? ledger : null, problems }
+}
+
+export function emptyBacklogArchiveLedger(nowIso = new Date().toISOString()): BacklogArchiveLedger {
+  return {
+    version: 1,
+    updatedAt: nowIso,
+    watermark: {
+      maxPrunedBugId: 0,
+      maxPrunedIssueDate: '',
+    },
+    epochs: [],
+  }
+}
+
+export function renderBacklogArchiveLedger(ledger: BacklogArchiveLedger): string {
+  return `${JSON.stringify(ledger, null, 2)}\n`
+}
+
+export function readBacklogArchiveLedger(root: string): {
+  exists: boolean
+  ledger: BacklogArchiveLedger | null
+  problems: string[]
+} {
+  const filePath = join(root, LEDGER_REL_PATH)
+  if (!existsSync(filePath)) return { exists: false, ledger: null, problems: [] }
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(readFileSync(filePath, 'utf8'))
+  } catch (error) {
+    return { exists: true, ledger: null, problems: [`${LEDGER_REL_PATH}: JSON 解析失败 (${errorMessage(error)})`] }
+  }
+  const { ledger, problems } = parseBacklogArchiveLedger(parsed)
+  return { exists: true, ledger, problems }
+}
+
+export function derivePrunedIds(ledger: BacklogArchiveLedger): DerivedPrunedIndex {
+  const bugLists: readonly BugInterval[][] = ledger.epochs.map(e => e.bugIntervals)
+  const postRatchetLists: readonly BugInterval[][] = ledger.epochs.map(e => e.postRatchetBugIntervals)
+  const nonFixedBugIds = new Set<number>()
+  const settledIssues = new Set<string>()
+  const researchSlugs = new Set<string>()
+  for (const epoch of ledger.epochs) {
+    for (const id of epoch.nonFixedBugIds) nonFixedBugIds.add(id)
+    for (const stem of epoch.settledIssues) settledIssues.add(stem)
+    for (const topic of epoch.research) researchSlugs.add(topic.slug)
+  }
+  return {
+    bugIntervals: mergeBugIntervals(...bugLists),
+    nonFixedBugIds,
+    postRatchetBugIntervals: mergeBugIntervals(...postRatchetLists),
+    settledIssues,
+    researchSlugs,
+  }
+}
+
+export function findEpochForBugId(ledger: BacklogArchiveLedger, id: number): BacklogArchiveEpoch | undefined {
+  return ledger.epochs.find(epoch => bugIntervalsContain(epoch.bugIntervals, id))
+}
+
+export function findEpochForSettledIssue(ledger: BacklogArchiveLedger, stem: string): BacklogArchiveEpoch | undefined {
+  return ledger.epochs.find(epoch => epoch.settledIssues.includes(stem))
+}
+
+export function findEpochForResearch(ledger: BacklogArchiveLedger, slug: string): BacklogArchiveEpoch | undefined {
+  return ledger.epochs.find(epoch => epoch.research.some(topic => topic.slug === slug))
+}
+
+export function isPrunedArchiveRelPath(relPath: string, derived: DerivedPrunedIndex): boolean {
+  const norm = relPath.replace(/\\/g, '/').replace(/^\.\//, '')
+  const fixedMatch = /^_backlog\/_archive\/fixed_bugs\/BUG-(\d{3,})-[^/]+\.md$/.exec(norm)
+  if (fixedMatch?.[1] !== undefined) {
+    return bugIntervalsContain(derived.bugIntervals, Number(fixedMatch[1]))
+  }
+  const issueMatch = /^_backlog\/_archive\/settled_issues\/([^/]+)\.md$/.exec(norm)
+  if (issueMatch?.[1] !== undefined && issueMatch[1] !== 'README') {
+    return derived.settledIssues.has(issueMatch[1])
+  }
+  const researchMatch = /^_backlog\/_archive\/research\/([^/]+)(?:\/.*)?$/.exec(norm)
+  if (researchMatch?.[1] !== undefined && researchMatch[1] !== 'README.md' && researchMatch[1] !== 'AGENTS.md') {
+    return derived.researchSlugs.has(researchMatch[1])
+  }
+  return false
+}
+
+export function backlogLedgerProblems(backlogRoot: string): string[] {
+  const ledgerFile = join(backlogRoot, '_archive/ledger.json')
+  if (!existsSync(ledgerFile)) return []
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(readFileSync(ledgerFile, 'utf8'))
+  } catch (error) {
+    return [`_backlog/_archive/ledger.json: JSON 解析失败 (${errorMessage(error)})`]
+  }
+  const { ledger, problems } = parseBacklogArchiveLedger(parsed)
+  if (ledger === null) return problems
+
+  const derived = derivePrunedIds(ledger)
+  const fixedDir = join(backlogRoot, '_archive/fixed_bugs')
+  if (existsSync(fixedDir)) {
+    for (const entry of readdirSync(fixedDir, { withFileTypes: true })) {
+      if (!entry.isFile()) continue
+      const match = /^BUG-(\d{3,})-.*\.md$/.exec(entry.name)
+      if (match?.[1] !== undefined && bugIntervalsContain(derived.bugIntervals, Number(match[1]))) {
+        problems.push(`_backlog/_archive/fixed_bugs/${entry.name}: 已登记于 ledger.json，不应继续留在热池`)
+      }
+    }
+  }
+  const issuesDir = join(backlogRoot, '_archive/settled_issues')
+  if (existsSync(issuesDir)) {
+    for (const entry of readdirSync(issuesDir, { withFileTypes: true })) {
+      if (!entry.isFile() || !entry.name.endsWith('.md') || entry.name === 'README.md') continue
+      const stem = entry.name.slice(0, -3)
+      if (derived.settledIssues.has(stem)) {
+        problems.push(`_backlog/_archive/settled_issues/${entry.name}: 已登记于 ledger.json，不应继续留在热池`)
+      }
+    }
+  }
+  const researchDir = join(backlogRoot, '_archive/research')
+  if (existsSync(researchDir)) {
+    for (const entry of readdirSync(researchDir, { withFileTypes: true })) {
+      if (!entry.isDirectory()) continue
+      if (derived.researchSlugs.has(entry.name)) {
+        problems.push(`_backlog/_archive/research/${entry.name}/: 已登记于 ledger.json，不应继续留在热池`)
+      }
+    }
+  }
+  return problems
+}
+
+interface MutableBucket {
+  fixedCount: number
+  classCounts: Map<string, number>
+  moduleCounts: Map<string, number>
+  bugNumbers: Set<number>
+}
+
+function makeMutableBucket(): MutableBucket {
+  return {
+    fixedCount: 0,
+    classCounts: new Map(),
+    moduleCounts: new Map(),
+    bugNumbers: new Set(),
+  }
+}
+
+function seedBucketFromBase(target: MutableBucket, source: EscapeStatsBucketBase): void {
+  target.fixedCount += source.fixedCount
+  for (const [k, v] of Object.entries(source.classCounts)) {
+    target.classCounts.set(k, (target.classCounts.get(k) ?? 0) + v)
+  }
+  for (const [k, v] of Object.entries(source.moduleCounts)) {
+    target.moduleCounts.set(k, (target.moduleCounts.get(k) ?? 0) + v)
+  }
+  if (source.bugIntervals !== undefined) {
+    for (const num of expandBugIntervals(source.bugIntervals)) target.bugNumbers.add(num)
+  }
+}
+
+function addBugToBucket(target: MutableBucket, item: PrunedFixedBugStatInput): void {
+  if (target.bugNumbers.has(item.bugNumber)) return
+  target.bugNumbers.add(item.bugNumber)
+  target.fixedCount += 1
+  const classKey = String(item.classId)
+  target.classCounts.set(classKey, (target.classCounts.get(classKey) ?? 0) + 1)
+  for (const mod of new Set(item.modules)) {
+    if (mod === '') continue
+    target.moduleCounts.set(mod, (target.moduleCounts.get(mod) ?? 0) + 1)
+  }
+}
+
+function finalizeBucket(bucket: MutableBucket): EscapeStatsBucketBase {
+  const classCounts: Record<string, number> = {}
+  for (const key of [...bucket.classCounts.keys()].sort((a, b) => Number(a) - Number(b))) {
+    const val = bucket.classCounts.get(key) ?? 0
+    if (val > 0) classCounts[key] = val
+  }
+  const moduleCounts: Record<string, number> = {}
+  for (const key of [...bucket.moduleCounts.keys()].sort()) {
+    const val = bucket.moduleCounts.get(key) ?? 0
+    if (val > 0) moduleCounts[key] = val
+  }
+  const out: EscapeStatsBucketBase = {
+    fixedCount: bucket.fixedCount,
+    classCounts,
+    moduleCounts,
+  }
+  if (bucket.bugNumbers.size > 0) {
+    out.bugIntervals = idsToBugIntervals([...bucket.bugNumbers])
+  }
+  return out
+}
+
+function isoDateMinusDays(asOf: string, days: number): string {
+  const ms = Date.parse(`${asOf}T00:00:00Z`)
+  return new Date(ms - days * 86_400_000).toISOString().slice(0, 10)
+}
+
+export function rollEscapeStats({
+  prev,
+  prunedFixed,
+  asOf,
+  windowDays = ESCAPE_STATS_WINDOW_DAYS,
+}: {
+  prev?: EscapeStatsColdSummary | undefined
+  prunedFixed: readonly PrunedFixedBugStatInput[]
+  asOf: string
+  windowDays?: number
+}): EscapeStatsColdSummary {
+  const cutoffDate = isoDateMinusDays(asOf, windowDays)
+  let olderFixedCount = prev?.olderFixedCount ?? 0
+  const dailyMap = new Map<string, MutableBucket>()
+  const undated = makeMutableBucket()
+  const knownBugNumbers = new Set<number>()
+  let hasUndated = false
+
+  if (prev?.undatedFixed !== undefined && prev.undatedFixed.fixedCount > 0) {
+    seedBucketFromBase(undated, prev.undatedFixed)
+    for (const num of undated.bugNumbers) knownBugNumbers.add(num)
+    hasUndated = true
+  }
+
+  for (const bucket of prev?.daily ?? []) {
+    if (bucket.date < cutoffDate) {
+      olderFixedCount += bucket.fixedCount
+      if (bucket.bugIntervals !== undefined) {
+        for (const num of expandBugIntervals(bucket.bugIntervals)) knownBugNumbers.add(num)
+      }
+      continue
+    }
+    const mut = makeMutableBucket()
+    seedBucketFromBase(mut, bucket)
+    for (const num of mut.bugNumbers) knownBugNumbers.add(num)
+    dailyMap.set(bucket.date, mut)
+  }
+
+  for (const item of prunedFixed) {
+    if (knownBugNumbers.has(item.bugNumber)) continue
+    knownBugNumbers.add(item.bugNumber)
+    if (item.date === null) {
+      addBugToBucket(undated, item)
+      hasUndated = true
+      continue
+    }
+    if (item.date < cutoffDate) {
+      olderFixedCount += 1
+      continue
+    }
+    const existing = dailyMap.get(item.date)
+    const mut = existing ?? makeMutableBucket()
+    addBugToBucket(mut, item)
+    if (existing === undefined) dailyMap.set(item.date, mut)
+  }
+
+  const daily: EscapeStatsDailyBucket[] = [...dailyMap.keys()]
+    .sort()
+    .map((date): EscapeStatsDailyBucket => {
+      const bucket = dailyMap.get(date) ?? makeMutableBucket()
+      return { date, ...finalizeBucket(bucket) }
+    })
+
+  const result: EscapeStatsColdSummary = {
+    windowDays,
+    asOf,
+    olderFixedCount,
+    daily,
+  }
+  if (hasUndated && undated.fixedCount > 0) {
+    result.undatedFixed = finalizeBucket(undated)
+  }
+  return result
+}
+
+function expandBucketRecords(
+  bucket: EscapeStatsBucketBase,
+  date: string | null,
+  prefix: string,
+  labelForClassId: (classId: number) => string,
+  existingBugIds?: ReadonlySet<string>,
+): ColdEscapeBugRecord[] {
+  const count = bucket.fixedCount
+  if (count <= 0) return []
+  const expandedNumbers = bucket.bugIntervals !== undefined ? expandBugIntervals(bucket.bugIntervals) : []
+  const classPool: number[] = []
+  for (const [key, n] of Object.entries(bucket.classCounts)) {
+    const id = Number(key)
+    for (let i = 0; i < n; i += 1) classPool.push(id)
+  }
+  const perBugModules: string[][] = Array.from({ length: count }, () => [])
+  let cursor = 0
+  for (const [mod, modCount] of Object.entries(bucket.moduleCounts)) {
+    const capped = Math.min(modCount, count)
+    for (let i = 0; i < capped; i += 1) {
+      const idx = (cursor + i) % count
+      perBugModules[idx]?.push(mod)
+    }
+    cursor = (cursor + capped) % count
+  }
+
+  const records: ColdEscapeBugRecord[] = []
+  for (let i = 0; i < count; i += 1) {
+    const bugNum = expandedNumbers[i]
+    const bugId = bugNum !== undefined ? formatBugId(bugNum) : `${prefix}-${String(i + 1)}`
+    if (existingBugIds?.has(bugId) === true) continue
+    const classId = classPool[i] ?? 1
+    records.push({
+      bugId,
+      file: `${LEDGER_REL_PATH}#${bugId}`,
+      pool: 'fixed',
+      date,
+      classId,
+      classLabel: labelForClassId(classId),
+      modules: perBugModules[i] ?? [],
+      fromLedger: true,
+    })
+  }
+  return records
+}
+
+export function buildPrunedColdBugsForStats(
+  ledger: BacklogArchiveLedger,
+  labelForClassId: (classId: number) => string,
+  existingBugIds?: ReadonlySet<string>,
+): ColdEscapeBugRecord[] {
+  const stats = ledger.escapeStats
+  if (stats === undefined) return []
+  const records: ColdEscapeBugRecord[] = []
+  for (const bucket of stats.daily) {
+    records.push(
+      ...expandBucketRecords(bucket, bucket.date, `COLD-${bucket.date}`, labelForClassId, existingBugIds),
+    )
+  }
+  if (stats.undatedFixed !== undefined) {
+    records.push(
+      ...expandBucketRecords(stats.undatedFixed, null, 'COLD-UNDATED', labelForClassId, existingBugIds),
+    )
+  }
+  for (let i = 0; i < stats.olderFixedCount; i += 1) {
+    const bugId = `COLD-OLDER-${String(i + 1)}`
+    if (existingBugIds?.has(bugId) === true) continue
+    records.push({
+      bugId,
+      file: `${LEDGER_REL_PATH}#${bugId}`,
+      pool: 'fixed',
+      date: '1970-01-01',
+      classId: 1,
+      classLabel: labelForClassId(1),
+      modules: [],
+      fromLedger: true,
+    })
+  }
+  return records
+}

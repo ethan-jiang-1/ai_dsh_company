@@ -66,12 +66,17 @@ import type { GateContext } from './lib/worktree-files.ts'
 //   （无链/inline code/自链/错目录均红；旧卡豁免）。
 //   负例留证 2026-12-04：tests/tools/backlog-liveness.spec.ts 四态负例 + 生效日前豁免正例
 //   + tests/checks/gate-mutation.test.ts 变异查杀全绿。
-const BACKLOG_CACHE_VERSION = 2
+// 2026-12-13（三层物理代谢）：各归档热池（settled_issues / fixed_bugs / research / suspended_* / legacy）
+//   均由各自 `${pool}/README.md` 独占索引；同时恒核 L1 `_backlog/_archive/ledger.json` 闭式结构与 L0-L1 非重、
+//   `Next BUG ID` 单调水位、`_backlog/triggers.md` 活链。
+//   负例留证 2026-12-13：tests/checks/backlog-metabolism.test.ts + tests/checks/gates-negative.test.ts + gate-mutation。
+const BACKLOG_CACHE_VERSION = 3
 const BACKLOG_WATCH_DIRS = ['_backlog/_archive', 'notes'] as const
 const BACKLOG_CODE_FILES = [
   fileURLToPath(import.meta.url),
   fileURLToPath(new URL('./lib/archive-cache.ts', import.meta.url)),
   fileURLToPath(new URL('../lib/backlog-liveness.ts', import.meta.url)),
+  fileURLToPath(new URL('../../tools/lib/repo/backlog-ledger.ts', import.meta.url)),
   fileURLToPath(new URL('../../tools/lib/core/agent-note-edges.ts', import.meta.url)),
   fileURLToPath(new URL('../../tools/lib/core/agent-note-tree.ts', import.meta.url)),
   fileURLToPath(new URL('../../tools/lib/core/markdown-links.ts', import.meta.url)),
@@ -129,8 +134,8 @@ export function run({ root, ok, fail, noCache = false }: GateContext): void {
       })
     }
     ok(
-      'backlog-liveness（制度目录/README、卡头、关闭判断、method 形状、递归索引、'
-      + '研究题两级索引、归档去向 note/rejected、五道门门票/去向/审查、修复就绪证据节）',
+      'backlog-liveness（制度目录/分池 README、卡头、关闭判断、method 形状、递归索引、'
+      + '研究题两级索引、归档去向 note/rejected、五道门、ledger/水位/触发器）',
     )
   } else {
     fail('backlog-liveness', problems.join('；'))

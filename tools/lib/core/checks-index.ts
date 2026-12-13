@@ -85,7 +85,7 @@ function wrap(parts: readonly string[], width = 110): string[] {
 
 const links = (scripts: readonly string[]): string[] => scripts.map(rel => `[${labelOf(rel)}](${indexTargetFor(rel)})`)
 
-const fmt = (n: number, one: string): string => `${n} ${n === 1 ? one : `${one}s`}`
+const fmt = (n: number, one: string): string => `${n} ${n === 1 ? one : one === 'query' ? 'queries' : `${one}s`}`
 
 function summaryOf(
   files: readonly string[],
@@ -141,7 +141,7 @@ export function renderScriptInventory(
   }
   const toolKind = (rel: string): string => {
     const name = labelOf(rel)
-    if (name === 'snapshot-path') return 'query'
+    if (name === 'snapshot-path' || name === 'backlog-history') return 'query'
     return 'tool'
   }
   const labels: Record<string, string> = { asset: 'asset', runner: 'runner', probe: 'probe', fixture: 'fixture', tool: 'tool', query: 'query' }

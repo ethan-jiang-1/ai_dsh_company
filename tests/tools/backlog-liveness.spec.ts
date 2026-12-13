@@ -25,13 +25,12 @@ const putNote = (path: string, text: string) => {
   mkdirSync(dirname(join(repoRoot, path)), { recursive: true })
   writeFileSync(join(repoRoot, path), text)
 }
-// 研究题自 2026-10-30 起由自己的 shelf 索引（一题一行）持有；其余归档池共用 _archive/README.md。
+// 研究题与全部活跃/归档子池均自 2026-12-13 起由各自的 `${pool}/README.md` 独占索引。
 const index = (pool: string, path: string) => {
-  if (pool.endsWith('research')) {  put(`${pool}/README.md`, `# Index\n\n[topic](<${path}>)\n`); return }
-  if (pool.startsWith('_archive/')) {
-    const owner = '_archive/README.md'
-    put(owner, readFileSync(join(root, owner), 'utf8') + `\n[material](<${pool.slice('_archive/'.length)}/${path}>)\n`)
-  } else put(`${pool}/README.md`, `# Index\n\n[material](<${path}>)\n`)
+  if (pool.endsWith('research')) { put(`${pool}/README.md`, `# Index\n\n[topic](<${path}>)\n`); return }
+  const owner = `${pool}/README.md`
+  const prev = readFileSync(join(root, owner), 'utf8')
+  put(owner, `${prev}\n[material](<${path}>)\n`)
 }
 // 题名页正例：三行名头 + 材料表；归档题名页另带 `> 归档：` 行。
 // 2026-11-02（五道门）：活跃题名页带 frontmatter（status 调研中|已定性 + opened）；归档题名页冻结、不回填。
@@ -771,6 +770,7 @@ describe('backlog institution, migrated headers and recursive membership', () =>
 
   it('skipArchivePools=true 跳过 _archive 池扫描但仍检查目录存在与活跃区问题（Issue 2）', () => {
     put('_archive/settled_issues/2026-12-13-broken-archived.md', '---\nstatus: 未知归档态\n---\n')
+    put('_archive/settled_issues/README.md', '# settled_issues\n')
     put('_archive/README.md', '# archive\n')
     put('issues/2026-12-13-bad-active.md', '---\nstatus: 未知活跃态\nopened: 2026-12-13\n---\n')
     put('issues/README.md', '# issues\n- [bad](2026-12-13-bad-active.md)\n')

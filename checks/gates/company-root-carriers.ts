@@ -13,6 +13,7 @@ import {
   type KnownGapCarrierEntry,
 } from '../lib/carrier-registry.ts'
 import { parseFrontmatter } from '../../tools/lib/core/repo-markdown.ts'
+import { bugIntervalsContain, derivePrunedIds, readBacklogArchiveLedger } from '../../tools/lib/repo/backlog-ledger.ts'
 import type { GateContext } from './lib/worktree-files.ts'
 
 // ── 公司盘载体与治理面单原语门禁（company-root-carriers，2026-11-13 P0；2026-11-14 W2 扩禁裸解析）──
@@ -163,6 +164,11 @@ function bugCardExists(root: string, id: string): boolean {
     const dir = join(root, bucket)
     if (!existsSync(dir)) continue
     if (readdirSync(dir).some(name => name.startsWith(`${id}-`) && name.endsWith('.md'))) return true
+  }
+  const bugMatch = /^BUG-(\d{3,})$/.exec(id)
+  if (bugMatch?.[1] !== undefined) {
+    const { ledger } = readBacklogArchiveLedger(root)
+    if (ledger !== null && bugIntervalsContain(derivePrunedIds(ledger).bugIntervals, Number(bugMatch[1]))) return true
   }
   return false
 }

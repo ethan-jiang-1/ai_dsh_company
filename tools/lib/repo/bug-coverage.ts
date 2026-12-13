@@ -8,9 +8,17 @@
  * `it/test/describe` 行里找 `BUG-<nnn>`。标题没写 BUG 的守卫不计入；所以「无守卫」是
  * **候选缺口**，不是「一定没测」。报告只做账，不自动判红。
  */
-import { closeSync, openSync, readdirSync, readFileSync, readSync } from 'node:fs'
+import { closeSync, existsSync, openSync, readdirSync, readFileSync, readSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { headingSections, parseFrontmatter } from '../core/repo-markdown.ts'
+import {
+  BUG_COVERAGE_RATCHET_SINCE,
+  LEDGER_REL_PATH,
+  bugIntervalsContain,
+  expandBugIntervals,
+  formatBugId,
+  readBacklogArchiveLedger,
+} from './backlog-ledger.ts'
 
 export interface FixedBugRecord {
   id: string
@@ -73,18 +81,45 @@ function readBugHead(filePath: string): string {
 export function fixedBugs(root: string): FixedBugRecord[] {
   const dir = join(root, '_backlog/_archive/fixed_bugs')
   const bugs: FixedBugRecord[] = []
-  for (const name of readdirSync(dir)) {
-    const match = /^BUG-(\d{3})-(.+)\.md$/.exec(name)
-    if (match === null) continue
-    const id = String(match[1])
-    const slug = String(match[2])
-    const text = readBugHead(join(dir, name))
-    const fm = parseFrontmatter(text)
-    if (fm.data?.status !== '已修') continue
-    const rawOpened = fm.data.opened
-    const opened = typeof rawOpened === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(rawOpened) ? rawOpened : '—'
-    const title = headingSections(text, { depth: 1 })[0]?.rawTitle || name
-    bugs.push({ id, opened, slug, title, file: `_backlog/_archive/fixed_bugs/${name}` })
+  const seenIds = new Set<string>()
+  if (existsSync(dir)) {
+    for (const name of readdirSync(dir)) {
+      const match = /^BUG-(\d{3,})-(.+)\.md$/.exec(name)
+      if (match === null) continue
+      const id = String(match[1])
+      const slug = String(match[2])
+      const text = readBugHead(join(dir, name))
+      const fm = parseFrontmatter(text)
+      if (fm.data?.status !== '已修') continue
+      const rawOpened = fm.data.opened
+      const opened = typeof rawOpened === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(rawOpened) ? rawOpened : '—'
+      const title = headingSections(text, { depth: 1 })[0]?.rawTitle || name
+      seenIds.add(id)
+      bugs.push({ id, opened, slug, title, file: `_backlog/_archive/fixed_bugs/${name}` })
+    }
+  }
+  const ledgerResult = readBacklogArchiveLedger(root)
+  if (ledgerResult.exists && ledgerResult.problems.length > 0) {
+    throw new Error(`ledger.json 无效，无法计算 BUG 覆盖：${ledgerResult.problems.join('; ')}`)
+  }
+  if (ledgerResult.ledger !== null) {
+    for (const epoch of ledgerResult.ledger.epochs) {
+      const nonFixed = new Set(epoch.nonFixedBugIds)
+      for (const num of expandBugIntervals(epoch.bugIntervals)) {
+        if (nonFixed.has(num)) continue
+        const id = String(num).padStart(3, '0')
+        if (seenIds.has(id)) continue
+        seenIds.add(id)
+        const opened = bugIntervalsContain(epoch.postRatchetBugIntervals, num) ? BUG_COVERAGE_RATCHET_SINCE : '—'
+        bugs.push({
+          id,
+          opened,
+          slug: `cold (${epoch.id})`,
+          title: formatBugId(num),
+          file: LEDGER_REL_PATH,
+        })
+      }
+    }
   }
   return bugs.sort((a, b) => a.id.localeCompare(b.id))
 }
@@ -112,7 +147,7 @@ export function bugGuards(root: string): Map<string, string[]> {
     const lines = readFileSync(path, 'utf8').split('\n')
     for (const line of lines) {
       if (!/\b(?:it|test|describe)(?:\.each\([^)]*\))?\s*\(/.test(line)) continue
-      for (const match of line.matchAll(/BUG-(\d{3})/g)) {
+      for (const match of line.matchAll(/BUG-(\d{3,})/g)) {
         const id = String(match[1])
         let files = byId.get(id)
         if (files === undefined) {

@@ -189,7 +189,7 @@
 （历史已结：`BUG-432..447` 已修毕带证迁入 `fixed_bugs/`，共享机制见 [Note](../../notes/implemented/bug-fix/2026-12-04-session-event-contract-and-ux-alignment.md)；`BUG-425..430` 已修毕带证迁入 `fixed_bugs/`，`BUG-431` 误报已结；`BUG-412..423` 共 12 张已修毕迁入 `fixed_bugs/`，去向 = [批次 Note](../../notes/archived/bug-fix/2026-11-28-round4-ux-and-runtime-bugfixes.md)。）
 
 
-历史已结批次交接日志（2026-11-12 至 2026-12-01）已归档至 [`_archive/fixed_bugs/README.md §历史修复交接批`](../_archive/fixed_bugs/README.md#历史修复交接批)。
+历史已结批次交接日志（2026-11-12 至 2026-12-01）与 L0 清单归档于 [`_archive/fixed_bugs/README.md`](../_archive/fixed_bugs/README.md)（历史原文按需运行 `pnpm backlog:history`）。
 
 ## frontmatter 与模板
 

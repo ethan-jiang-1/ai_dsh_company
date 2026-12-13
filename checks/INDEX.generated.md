@@ -42,7 +42,7 @@
 
 [cdp-probe](../probes/browser-visual/cdp-probe.ts)
 
-## 维护工具（tools/，26 = 25 tools + 1 query）
+## 维护工具（tools/，28 = 26 tools + 2 queries）
 
 ### dev/（10）
 
@@ -57,8 +57,9 @@
 [export-dist](../tools/release/export-dist.ts) · [market-index](../tools/release/market-index.ts)
 [release](../tools/release/release.ts) · [shipped-shape](../tools/release/shipped-shape.ts)
 
-### repo/（12）
+### repo/（14）
 
+[backlog-gc](../tools/repo/backlog-gc.ts) · [backlog-history](../tools/repo/backlog-history.ts)
 [bug-coverage](../tools/repo/bug-coverage.ts) · [checks-index](../tools/repo/checks-index.ts)
 [converge](../tools/repo/converge.ts) · [deliverables-index](../tools/repo/deliverables-index.ts)
 [feedback-trace-export](../tools/repo/feedback-trace-export.ts) · [gen-catalog](../tools/repo/gen-catalog.ts)

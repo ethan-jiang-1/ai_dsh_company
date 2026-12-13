@@ -2,8 +2,9 @@
 // 13 失败类归因、14 天高频跨波次复发热点链（>=3 张卡/模块或主题，目标=0）与源码/测试类型逃逸存量快照。
 // 只读、零子进程、零网络；commit 计数由 CLI 注入，核心计算 100% keyless 可测。
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { basename, join, resolve } from 'node:path'
 import { parseFrontmatter } from '../core/repo-markdown.ts'
+import { buildPrunedColdBugsForStats, readBacklogArchiveLedger } from './backlog-ledger.ts'
 
 /** Canonical 13 failure classes aligned with `tests/failure-classes.md`. */
 export const CANONICAL_FAILURE_CLASSES = [
@@ -83,7 +84,7 @@ export function extractBugModules(filename: string, text: string): string[] {
   return [...found].sort()
 }
 
-function parseFrontmatterDate(text: string, filename: string): string | null {
+export function parseFrontmatterDate(text: string, filename: string): string | null {
   const { data } = parseFrontmatter(text)
   if (data !== null) {
     for (const key of ['opened', 'found', 'date', 'fixed', 'closed']) {
@@ -126,12 +127,21 @@ export interface BugRecord {
   classId: number
   classLabel: string
   modules: string[]
+  fromLedger?: boolean
 }
 
 /**
- * Load structured BUG records from fixed and active backlog directories.
+ * Load structured BUG records from fixed and active backlog directories, plus L1 cold escape stats when present.
  */
-export function loadBugRecords({ fixedDir, openDir }: { fixedDir?: string; openDir?: string } = {}): BugRecord[] {
+export function loadBugRecords({
+  fixedDir,
+  openDir,
+  includeLedger = true,
+}: {
+  fixedDir?: string
+  openDir?: string
+  includeLedger?: boolean
+} = {}): BugRecord[] {
   const records: BugRecord[] = []
   const scan = (dir: string | undefined, pool: 'fixed' | 'open'): void => {
     if (!dir || !existsSync(dir)) return
@@ -153,6 +163,25 @@ export function loadBugRecords({ fixedDir, openDir }: { fixedDir?: string; openD
   }
   scan(fixedDir, 'fixed')
   scan(openDir, 'open')
+  if (includeLedger && fixedDir) {
+    const archiveDir = resolve(fixedDir, '..')
+    if (basename(archiveDir) === '_archive') {
+      const repoRoot = resolve(archiveDir, '../..')
+      const ledgerResult = readBacklogArchiveLedger(repoRoot)
+      if (ledgerResult.exists && ledgerResult.problems.length > 0) {
+        throw new Error(`ledger.json 无效，无法聚合逃逸统计：${ledgerResult.problems.join('; ')}`)
+      }
+      if (ledgerResult.ledger !== null) {
+        const existingBugIds = new Set(records.map(r => r.bugId))
+        const cold = buildPrunedColdBugsForStats(
+          ledgerResult.ledger,
+          classId => CLASS_LABEL_BY_ID.get(classId) ?? '纯逻辑 / 数据变换',
+          existingBugIds,
+        )
+        records.push(...cold)
+      }
+    }
+  }
   return records.sort((a, b) => b.bugId.localeCompare(a.bugId))
 }
 

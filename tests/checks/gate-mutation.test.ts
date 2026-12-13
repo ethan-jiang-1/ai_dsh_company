@@ -606,7 +606,8 @@ test('backlog-liveness：删「待落地可执行标记」与「归档去向=not
     '> **结论/去向**：note — [自链](2026-11-14-self.md)',
   ].join('\n')
   const rootSelf = fixture(minimalBacklogFiles({
-    '_backlog/_archive/README.md': '# archive\n- [s](settled_issues/2026-11-14-self.md)\n',
+    '_backlog/_archive/README.md': '# archive\n- [settled_issues](settled_issues/README.md)\n',
+    '_backlog/_archive/settled_issues/README.md': '# settled\n- [s](2026-11-14-self.md)\n',
     '_backlog/_archive/settled_issues/2026-11-14-self.md': cardSelfLink,
   }), ['notes/implemented'])
   const mutSelf = await libMutant(
@@ -631,7 +632,8 @@ test('backlog-liveness：删「待落地可执行标记」与「归档去向=not
     '> 严重级别：P2（次要）｜发现：2026-11-20｜状态：已结（原主张待查）',
   ].join('\n')
   const rootNoVerdict = fixture(minimalBacklogFiles({
-    '_backlog/_archive/README.md': '# archive\n- [r](fixed_bugs/BUG-900-retracted.md)\n',
+    '_backlog/_archive/README.md': '# archive\n- [fixed_bugs](fixed_bugs/README.md)\n',
+    '_backlog/_archive/fixed_bugs/README.md': '# fixed\n- [r](BUG-900-retracted.md)\n',
     '_backlog/_archive/fixed_bugs/BUG-900-retracted.md': cardNoVerdict,
   }))
   const mutVerdict = await libMutant(
@@ -655,7 +657,8 @@ test('backlog-liveness：删「待落地可执行标记」与「归档去向=not
     '> **结论/去向**：rejected — `notes/rejected/architecture/2026-12-04-ghost.md`',
   ].join('\n')
   const rootBadRejected = fixture(minimalBacklogFiles({
-    '_backlog/_archive/README.md': '# archive\n- [r](settled_issues/2026-12-04-bad-rejected.md)\n',
+    '_backlog/_archive/README.md': '# archive\n- [settled_issues](settled_issues/README.md)\n',
+    '_backlog/_archive/settled_issues/README.md': '# settled\n- [r](2026-12-04-bad-rejected.md)\n',
     '_backlog/_archive/settled_issues/2026-12-04-bad-rejected.md': cardBadRejected,
   }), ['notes/rejected/architecture'])
   const mutRejected = await libMutant(
@@ -673,6 +676,41 @@ test('backlog-liveness：删「待落地可执行标记」与「归档去向=not
   } finally {
     mutRejected.cleanup()
     rmSync(rootBadRejected, { recursive: true, force: true })
+  }
+
+  const rootStaleWatermark = fixture(minimalBacklogFiles({
+    '_backlog/bugs/README.md': '# bugs\n\nNext BUG ID = 10\n',
+    '_backlog/_archive/ledger.json': JSON.stringify({
+      version: 1,
+      updatedAt: '2026-12-13T00:00:00Z',
+      watermark: { maxPrunedBugId: 10, maxPrunedIssueDate: '' },
+      epochs: [{
+        id: 'epoch-001',
+        gcAt: '2026-12-13T00:00:00Z',
+        parentSha: 'a'.repeat(40),
+        settledIssues: [],
+        bugIntervals: [[1, 10]],
+        nonFixedBugIds: [],
+        postRatchetBugIntervals: [],
+        research: [],
+        pinnedOut: [],
+        prunedCount: 10,
+        prunedBytes: 1024,
+      }],
+    }),
+  }))
+  const mutWatermark = await libMutant(
+    'backlog-liveness',
+    'if (nextId <= maxBugId) {',
+    'if (false) {',
+  )
+  try {
+    assert.match(backlogLivenessProblems(join(rootStaleWatermark, '_backlog')).join(), /Next BUG ID = 10 必须大于/)
+    assert.ok(mutWatermark.mod.backlogLivenessProblems)
+    assert.deepEqual(mutWatermark.mod.backlogLivenessProblems(join(rootStaleWatermark, '_backlog')), [])
+  } finally {
+    mutWatermark.cleanup()
+    rmSync(rootStaleWatermark, { recursive: true, force: true })
   }
 })
 

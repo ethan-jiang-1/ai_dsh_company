@@ -1482,7 +1482,8 @@ test('backlog-liveness archive-cache：命中时仍捕活跃区错；改动 _arc
       writeTree(`_backlog/${dir}/README.md`, `# ${dir}\n`)
     }
     writeTree('_backlog/README.md', '# backlog\n')
-    writeTree('_backlog/_archive/README.md', '# archive\n- [s](settled_issues/2026-11-14-ok.md)\n')
+    writeTree('_backlog/_archive/README.md', '# archive\n- [settled](settled_issues/README.md)\n')
+    writeTree('_backlog/_archive/settled_issues/README.md', '# settled_issues\n- [s](2026-11-14-ok.md)\n')
     writeTree(
       '_backlog/_archive/settled_issues/2026-11-14-ok.md',
       [
@@ -1509,7 +1510,7 @@ test('backlog-liveness archive-cache：命中时仍捕活跃区错；改动 _arc
 
     const first = run(backlogLivenessGate, root)
     assert.ok(first.some(m => m.startsWith('OK backlog-liveness')), first.join(' | '))
-    const cacheFile = join(root, 'runtime/cache/verify/backlog-liveness.v2.json')
+    const cacheFile = join(root, 'runtime/cache/verify/backlog-liveness.v3.json')
     const cacheText = readFileSync(cacheFile, 'utf8')
     assert.equal(cacheText.includes('_backlog/_archive'), true)
     assert.equal(cacheText.includes('notes/implemented/process/2026-11-14-ok.md'), true)
@@ -1523,7 +1524,7 @@ test('backlog-liveness archive-cache：命中时仍捕活跃区错；改动 _arc
 
     // 2. 在 _archive 下加未跟踪散件（缺索引/缺头）→ status -uall 触发缓存失活捕红
     writeTree('_backlog/_archive/settled_issues/2026-12-13-untracked.md', '---\nstatus: 已结\nopened: 2026-12-13\n---\n')
-    assertFail('_archive 未跟踪件使缓存失活', run(backlogLivenessGate, root), '未被 _archive/README.md 索引')
+    assertFail('_archive 未跟踪件使缓存失活', run(backlogLivenessGate, root), '未被 _archive/settled_issues/README.md 索引')
     rmSync(join(root, '_backlog/_archive/settled_issues/2026-12-13-untracked.md'))
 
     // 3. 删掉 notes 目标三边（Owns）→ notes/ 脏触发缓存失活捕红

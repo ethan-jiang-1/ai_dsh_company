@@ -1,0 +1,467 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { afterEach, describe, expect, it } from 'vitest'
+import { backlogLivenessProblems } from '../../checks/lib/backlog-liveness.ts'
+import { coverageReport, fixedBugs, renderCoverage } from '../../tools/lib/repo/bug-coverage.ts'
+import { computeEscapeRateLedger, loadBugRecords } from '../../tools/lib/repo/escape-ledger.ts'
+import {
+  BUG_COVERAGE_RATCHET_SINCE,
+  LEDGER_REL_PATH,
+  backlogLedgerProblems,
+  bugIntervalsContain,
+  buildPrunedColdBugsForStats,
+  countBugIntervals,
+  derivePrunedIds,
+  emptyBacklogArchiveLedger,
+  expandBugIntervals,
+  findEpochForBugId,
+  findEpochForResearch,
+  findEpochForSettledIssue,
+  idsToBugIntervals,
+  isPrunedArchiveRelPath,
+  issueStemDate,
+  maxBugIdInIntervals,
+  maxSettledIssueDate,
+  mergeBugIntervals,
+  normalizeBugIntervals,
+  parseBacklogArchiveLedger,
+  readBacklogArchiveLedger,
+  renderBacklogArchiveLedger,
+  rollEscapeStats,
+} from '../../tools/lib/repo/backlog-ledger.ts'
+
+const temps: string[] = []
+
+function makeTempDir(prefix = 'ledger-spec-'): string {
+  const dir = mkdtempSync(join(tmpdir(), prefix))
+  temps.push(dir)
+  return dir
+}
+
+function writeRel(root: string, rel: string, content: string): void {
+  const full = join(root, rel)
+  mkdirSync(dirname(full), { recursive: true })
+  writeFileSync(full, content, 'utf8')
+}
+
+afterEach(() => {
+  while (temps.length > 0) {
+    const dir = temps.pop()
+    if (dir !== undefined) rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+function validEpoch() {
+  const bugIntervals: Array<readonly [number, number]> = [[1, 3], [5, 5], [10, 12]]
+  const postRatchetBugIntervals: Array<readonly [number, number]> = [[10, 12]]
+  return {
+    id: 'epoch-001',
+    gcAt: '2026-12-13T00:00:00Z',
+    parentSha: 'a'.repeat(40),
+    settledIssues: ['261001-alpha', '2026-10-05-beta'],
+    bugIntervals,
+    nonFixedBugIds: [2],
+    postRatchetBugIntervals,
+    research: [
+      { slug: 'topic-a', topicFileCount: 3, topicBytes: 1024, lastStatusDate: '2026-10-10', note: 'done' },
+    ],
+    pinnedOut: ['_backlog/_archive/fixed_bugs/BUG-004-pin.md'],
+    prunedCount: 12,
+    prunedBytes: 4096,
+  }
+}
+
+describe('backlog-ledger: 区间运算与日期工具', () => {
+  it('normalizeBugIntervals / mergeBugIntervals / idsToBugIntervals 排序并合并相邻与重叠区间', () => {
+    expect(normalizeBugIntervals([])).toEqual([])
+    expect(normalizeBugIntervals([[8, 5], [1, 3], [4, 4], [10, 12], [11, 14]])).toEqual([[1, 8], [10, 14]])
+    expect(mergeBugIntervals([[1, 2]], [[3, 5], [9, 9]])).toEqual([[1, 5], [9, 9]])
+    expect(idsToBugIntervals([5, 3, 4, 3, 1, 0, -2])).toEqual([[1, 1], [3, 5]])
+    expect(expandBugIntervals([[1, 2], [5, 6]])).toEqual([1, 2, 5, 6])
+    expect(countBugIntervals([[1, 3], [5, 5]])).toBe(4)
+    expect(maxBugIdInIntervals([])).toBe(0)
+    expect(maxBugIdInIntervals([[2, 4], [10, 12]])).toBe(12)
+  })
+
+  it('bugIntervalsContain 二分查找边界精确', () => {
+    const intervals = [[2, 4], [8, 10], [20, 20]] as const
+    for (const hit of [2, 3, 4, 8, 9, 10, 20]) expect(bugIntervalsContain(intervals, hit)).toBe(true)
+    for (const miss of [0, 1, 5, 7, 11, 19, 21]) expect(bugIntervalsContain(intervals, miss)).toBe(false)
+  })
+
+  it('issueStemDate 与 maxSettledIssueDate 识别长短日期并过滤非法月日', () => {
+    expect(issueStemDate('2026-11-05-card')).toBe('2026-11-05')
+    expect(issueStemDate('261108-card')).toBe('2026-11-08')
+    expect(issueStemDate('261301-bad-month')).toBeNull()
+    expect(issueStemDate('261100-bad-day')).toBeNull()
+    expect(issueStemDate('no-date-stem')).toBeNull()
+    expect(maxSettledIssueDate(['260928-a', '2026-10-12-b', 'misc'])).toBe('2026-10-12')
+  })
+})
+
+describe('backlog-ledger: 闭式 Schema 校验与查找边界', () => {
+  it('空账本、序列化往返与合法 epoch 通过闭式校验并支持派生查找', () => {
+    const empty = emptyBacklogArchiveLedger('2026-12-13T00:00:00Z')
+    const emptyParsed: unknown = JSON.parse(renderBacklogArchiveLedger(empty))
+    expect(parseBacklogArchiveLedger(emptyParsed).problems).toEqual([])
+
+    const full = {
+      version: 1,
+      updatedAt: '2026-12-13T01:00:00Z',
+      watermark: { maxPrunedBugId: 12, maxPrunedIssueDate: '2026-10-05' },
+      epochs: [validEpoch()],
+      escapeStats: {
+        windowDays: 90,
+        asOf: '2026-12-13',
+        olderFixedCount: 1,
+        undatedFixed: {
+          fixedCount: 1,
+          classCounts: { '1': 1 },
+          moduleCounts: { 'theme:old': 1 },
+          bugIntervals: [[1, 1]],
+        },
+        daily: [
+          {
+            date: '2026-11-20',
+            fixedCount: 2,
+            classCounts: { '1': 1, '9': 1 },
+            moduleCounts: { 'checks/a.ts': 2 },
+            bugIntervals: [[10, 11]],
+          },
+        ],
+      },
+    }
+    const parsed = parseBacklogArchiveLedger(full)
+    expect(parsed.problems).toEqual([])
+    expect(parsed.ledger).not.toBeNull()
+    const ledger = parsed.ledger
+    if (ledger === null) return
+
+    const derived = derivePrunedIds(ledger)
+    expect(derived.nonFixedBugIds.has(2)).toBe(true)
+    expect(derived.settledIssues.has('261001-alpha')).toBe(true)
+    expect(derived.researchSlugs.has('topic-a')).toBe(true)
+    expect(findEpochForBugId(ledger, 5)?.id).toBe('epoch-001')
+    expect(findEpochForBugId(ledger, 99)).toBeUndefined()
+    expect(findEpochForSettledIssue(ledger, '261001-alpha')?.id).toBe('epoch-001')
+    expect(findEpochForResearch(ledger, 'topic-a')?.id).toBe('epoch-001')
+
+    expect(isPrunedArchiveRelPath('./_backlog/_archive/fixed_bugs/BUG-005-x.md', derived)).toBe(true)
+    expect(isPrunedArchiveRelPath('_backlog/_archive/fixed_bugs/BUG-009-x.md', derived)).toBe(false)
+    expect(isPrunedArchiveRelPath('_backlog/_archive/settled_issues/261001-alpha.md', derived)).toBe(true)
+    expect(isPrunedArchiveRelPath('_backlog/_archive/settled_issues/README.md', derived)).toBe(false)
+    expect(isPrunedArchiveRelPath('_backlog/_archive/research/topic-a/notes.md', derived)).toBe(true)
+    expect(isPrunedArchiveRelPath('_backlog/_archive/research/README.md', derived)).toBe(false)
+    expect(isPrunedArchiveRelPath('_backlog/_archive/legacy/polish.md', derived)).toBe(false)
+  })
+
+  it('拒绝未知键、无效类型、重叠区间、nonFixed/postRatchet 越界与 watermark 漂移', () => {
+    expect(parseBacklogArchiveLedger(null).problems[0]).toContain('JSON 对象')
+
+    const broken = {
+      version: 2,
+      updatedAt: 'bad-date',
+      extraTop: true,
+      watermark: { maxPrunedBugId: -1, maxPrunedIssueDate: '2026-99-99', extraWm: 1 },
+      epochs: [
+        {
+          id: 'bad-id',
+          gcAt: 'nope',
+          parentSha: 'short',
+          settledIssues: ['README', 42],
+          bugIntervals: [[5, 3], [1, 2], [2, 4], [10]],
+          nonFixedBugIds: [99, 1, 1],
+          postRatchetBugIntervals: [[1, 2], [99, 100]],
+          research: ['bad', { slug: 'bad/slug', topicFileCount: -1, topicBytes: 'x', lastStatusDate: 'bad', note: 1, extraR: true }],
+          pinnedOut: [''],
+          prunedCount: -1,
+          prunedBytes: 'x',
+          extraEpoch: 1,
+        },
+        'not-an-obj',
+      ],
+      escapeStats: {
+        windowDays: 0,
+        asOf: 'invalid',
+        olderFixedCount: -1,
+        extraStats: true,
+        daily: [
+          'not-obj',
+          { date: '2026-11-20', fixedCount: 1, classCounts: { '99': 1, '': 1 }, moduleCounts: { a: 3 }, bugIntervals: [[1, 2]], extraB: 1 },
+          { date: '2026-11-19', fixedCount: 1, classCounts: 'bad', moduleCounts: null, bugIntervals: [[1, 1]] },
+        ],
+        undatedFixed: 'not-obj',
+      },
+    }
+    const { ledger, problems } = parseBacklogArchiveLedger(broken)
+    expect(ledger).toBeNull()
+    const joined = problems.join('\n')
+    expect(joined).toContain('extraTop')
+    expect(joined).toContain('ledger.version')
+    expect(joined).toContain('extraWm')
+    expect(joined).toContain('必须为不含 / 的非空目录名')
+    expect(joined).toContain('classCounts 总和')
+    expect(joined).toContain('严格按日期升序排列')
+  })
+
+  it('拒绝跨 epoch 重叠、重复 settledIssues/research、nonFixed 与 postRatchet 冲突及 watermark 失配', () => {
+    const ep1 = validEpoch()
+    const ep2 = {
+      ...validEpoch(),
+      id: 'epoch-001',
+      bugIntervals: [[12, 15]],
+      nonFixedBugIds: [12],
+      postRatchetBugIntervals: [[12, 13]],
+    }
+    const { problems } = parseBacklogArchiveLedger({
+      version: 1,
+      updatedAt: '2026-12-13T00:00:00Z',
+      watermark: { maxPrunedBugId: 1, maxPrunedIssueDate: '2026-01-01' },
+      epochs: [ep1, ep2],
+      escapeStats: {
+        windowDays: 90,
+        asOf: '2026-12-13',
+        olderFixedCount: 0,
+        daily: [
+          { date: '2026-11-10', fixedCount: 1, classCounts: { '1': 1 }, moduleCounts: {}, bugIntervals: [[3, 3]] },
+        ],
+        undatedFixed: { fixedCount: 1, classCounts: { '1': 1 }, moduleCounts: {}, bugIntervals: [[3, 3]] },
+      },
+    })
+    const msg = problems.join('\n')
+    expect(msg).toContain('重复 epoch id')
+    expect(msg).toContain('与前序 epoch 重叠')
+    expect(msg).toContain('settledIssues 重复记录')
+    expect(msg).toContain('research 重复记录')
+    expect(msg).toContain('不能包含非已修撤回卡')
+    expect(msg).toContain('maxPrunedBugId')
+    expect(msg).toContain('maxPrunedIssueDate')
+    expect(msg).toContain('与 daily 桶编号重叠')
+  })
+})
+
+describe('backlog-ledger: 盘面读取、L0-L1 非重检查与逃逸滚动统计', () => {
+  it('readBacklogArchiveLedger 与 backlogLedgerProblems 检测缺失/损坏 JSON 及 L0-L1 重叠残件', () => {
+    const root = makeTempDir()
+    expect(readBacklogArchiveLedger(root)).toEqual({ exists: false, ledger: null, problems: [] })
+    expect(backlogLedgerProblems(join(root, '_backlog'))).toEqual([])
+
+    writeRel(root, LEDGER_REL_PATH, '{not valid json')
+    expect(readBacklogArchiveLedger(root).problems[0]).toContain('JSON 解析失败')
+    expect(backlogLedgerProblems(join(root, '_backlog'))[0]).toContain('JSON 解析失败')
+
+    const ledger = {
+      version: 1 as const,
+      updatedAt: '2026-12-13T00:00:00Z',
+      watermark: { maxPrunedBugId: 12, maxPrunedIssueDate: '2026-10-05' },
+      epochs: [validEpoch()],
+    }
+    writeRel(root, LEDGER_REL_PATH, renderBacklogArchiveLedger(ledger))
+    expect(backlogLedgerProblems(join(root, '_backlog'))).toEqual([])
+
+    // Inject overlapping L0 ghosts across all 3 prunable pools
+    writeRel(root, '_backlog/_archive/fixed_bugs/BUG-003-ghost.md', '# ghost\n')
+    writeRel(root, '_backlog/_archive/settled_issues/261001-alpha.md', '# ghost\n')
+    writeRel(root, '_backlog/_archive/research/topic-a/README.md', '# ghost\n')
+    const overlapProblems = backlogLedgerProblems(join(root, '_backlog')).join('\n')
+    expect(overlapProblems).toContain('BUG-003-ghost.md')
+    expect(overlapProblems).toContain('261001-alpha.md')
+    expect(overlapProblems).toContain('topic-a/')
+  })
+
+  it('rollEscapeStats 滚动窗口并归并 olderFixedCount/undatedFixed，buildPrunedColdBugsForStats 精确还原', () => {
+    const first = rollEscapeStats({
+      prunedFixed: [
+        { bugNumber: 1, date: null, classId: 1, modules: ['checks/old.ts'] },
+        { bugNumber: 2, date: '2026-08-01', classId: 2, modules: ['tools/ancient.ts'] },
+        { bugNumber: 10, date: '2026-11-20', classId: 9, modules: ['src/a.ts', 'src/b.ts'] },
+        { bugNumber: 11, date: '2026-11-20', classId: 1, modules: ['src/a.ts'] },
+      ],
+      asOf: '2026-12-13',
+      windowDays: 90,
+    })
+    expect(first.olderFixedCount).toBe(1)
+    expect(first.undatedFixed?.fixedCount).toBe(1)
+    expect(first.daily).toHaveLength(1)
+
+    // Roll forward so 2026-11-20 drops out of 10-day window into olderFixedCount
+    const rolled = rollEscapeStats({
+      prev: first,
+      prunedFixed: [
+        { bugNumber: 11, date: '2026-11-20', classId: 1, modules: ['src/a.ts'] },
+        { bugNumber: 20, date: '2026-12-25', classId: 6, modules: ['src/c.ts'] },
+      ],
+      asOf: '2026-12-31',
+      windowDays: 10,
+    })
+    expect(rolled.olderFixedCount).toBe(3)
+    expect(rolled.daily.map(d => d.date)).toEqual(['2026-12-25'])
+
+    const ledgerWithStats = {
+      ...emptyBacklogArchiveLedger('2026-12-13T00:00:00Z'),
+      escapeStats: first,
+    }
+    const cold = buildPrunedColdBugsForStats(
+      ledgerWithStats,
+      id => `Class-${String(id)}`,
+      new Set(['BUG-011']),
+    )
+    // BUG-011 skipped due to existingBugIds; BUG-010 (daily) + BUG-001 (undated) + COLD-OLDER-1 (older)
+    expect(cold.map(c => c.bugId).sort()).toEqual(['BUG-001', 'BUG-010', 'COLD-OLDER-1'])
+    const computed = computeEscapeRateLedger({ bugs: cold, totalCommits: 10, sinceDate: '2026-11-01' })
+    expect(computed.inWindowBugs).toBe(2)
+    expect(computed.undatedBugs).toBe(1)
+    expect(computed.totalPoolBugs).toBe(3)
+  })
+
+  it('fixedBugs 与 loadBugRecords 正确合并 L0 热池与 L1 冷账，排除 nonFixedBugIds 并保留棘轮日', () => {
+    const root = makeTempDir('ledger-merge-')
+    writeRel(
+      root,
+      '_backlog/_archive/fixed_bugs/BUG-020-live.md',
+      '---\nstatus: 已修\nseverity: P1\nopened: 2026-12-10\n---\n\n# BUG-020 实时卡\n',
+    )
+    const mergeBugIntervalsList: Array<readonly [number, number]> = [[10, 12], [15, 15]]
+    const mergeRatchetList: Array<readonly [number, number]> = [[15, 15]]
+    const ledger = {
+      version: 1 as const,
+      updatedAt: '2026-12-13T00:00:00Z',
+      watermark: { maxPrunedBugId: 15, maxPrunedIssueDate: '' },
+      epochs: [{
+        id: 'epoch-001',
+        gcAt: '2026-12-13T00:00:00Z',
+        parentSha: 'b'.repeat(40),
+        settledIssues: [],
+        bugIntervals: mergeBugIntervalsList,
+        nonFixedBugIds: [11],
+        postRatchetBugIntervals: mergeRatchetList,
+        research: [],
+        pinnedOut: [],
+        prunedCount: 4,
+        prunedBytes: 2048,
+      }],
+      escapeStats: rollEscapeStats({
+        prunedFixed: [
+          { bugNumber: 10, date: '2026-11-10', classId: 1, modules: ['checks/x.ts'] },
+          { bugNumber: 12, date: null, classId: 9, modules: ['theme:cold'] },
+          { bugNumber: 15, date: '2026-11-25', classId: 6, modules: ['tools/y.ts'] },
+        ],
+        asOf: '2026-12-13',
+      }),
+    }
+    writeRel(root, LEDGER_REL_PATH, renderBacklogArchiveLedger(ledger))
+
+    const bugs = fixedBugs(root)
+    expect(bugs.map(b => [b.id, b.opened, b.slug])).toEqual([
+      ['010', '—', 'cold (epoch-001)'],
+      ['012', '—', 'cold (epoch-001)'],
+      ['015', BUG_COVERAGE_RATCHET_SINCE, 'cold (epoch-001)'],
+      ['020', '2026-12-10', 'live'],
+    ])
+
+    const records = loadBugRecords({
+      fixedDir: join(root, '_backlog/_archive/fixed_bugs'),
+      includeLedger: true,
+    })
+    expect(records.filter(r => r.fromLedger === true).map(r => r.bugId).sort()).toEqual(['BUG-010', 'BUG-012', 'BUG-015'])
+    expect(records.some(r => r.bugId === 'BUG-020' && r.fromLedger === undefined)).toBe(true)
+
+    const diskOnly = loadBugRecords({
+      fixedDir: join(root, '_backlog/_archive/fixed_bugs'),
+      includeLedger: false,
+    })
+    expect(diskOnly.map(r => r.bugId)).toEqual(['BUG-020'])
+
+    // Branch coverage for fixedBugs & loadBugRecords fallback/error paths
+    const emptyRoot = makeTempDir('empty-cov-')
+    mkdirSync(join(emptyRoot, 'tests'), { recursive: true })
+    expect(fixedBugs(emptyRoot)).toEqual([])
+    expect(renderCoverage(coverageReport(emptyRoot))).toContain('| 覆盖率 | — |')
+
+    const nonArchiveFixed = join(emptyRoot, 'custom_fixed')
+    writeRel(emptyRoot, 'custom_fixed/BUG-001-x.md', '# bug 1\n')
+    expect(loadBugRecords({ fixedDir: nonArchiveFixed })).toHaveLength(1)
+
+    // Overlapping L0+L1 ID in fixedBugs and missing H1 card fallback
+    writeRel(
+      root,
+      '_backlog/_archive/fixed_bugs/BUG-010-dup.md',
+      '---\nstatus: 已修\nseverity: P2\nopened: 2026-10-01\n---\n\nno h1 heading here\n',
+    )
+    const deduped = fixedBugs(root)
+    expect(deduped.filter(b => b.id === '010')).toHaveLength(1)
+    expect(deduped.find(b => b.id === '010')?.title).toBe('BUG-010-dup.md')
+
+    // Invalid ledger.json throws loudly in both fixedBugs and loadBugRecords
+    writeRel(root, LEDGER_REL_PATH, '{broken')
+    expect(() => fixedBugs(root)).toThrow(/ledger\.json 无效/)
+    expect(() => loadBugRecords({ fixedDir: join(root, '_backlog/_archive/fixed_bugs') })).toThrow(/ledger\.json 无效/)
+  })
+
+  it('backlogLivenessProblems 检出无效 ledger、Next BUG ID 单调水位回归、缺失水位与 triggers 断链', () => {
+    const root = makeTempDir('liveness-wm-')
+    for (const dir of [
+      '',
+      '_archive',
+      'issues',
+      'bugs',
+      'research',
+      'methods',
+      '_archive/settled_issues',
+      '_archive/suspended_issues',
+      '_archive/fixed_bugs',
+      '_archive/suspended_bugs',
+      '_archive/research',
+      '_archive/legacy',
+    ]) {
+      writeRel(root, `_backlog/${dir ? `${dir}/` : ''}README.md`, `# ${dir || 'root'}\n`)
+    }
+    const ledger = {
+      version: 1 as const,
+      updatedAt: '2026-12-13T00:00:00Z',
+      watermark: { maxPrunedBugId: 12, maxPrunedIssueDate: '' },
+      epochs: [{
+        id: 'epoch-001',
+        gcAt: '2026-12-13T00:00:00Z',
+        parentSha: 'c'.repeat(40),
+        settledIssues: [],
+        bugIntervals: [[1, 12]] as Array<readonly [number, number]>,
+        nonFixedBugIds: [],
+        postRatchetBugIntervals: [],
+        research: [],
+        pinnedOut: [],
+        prunedCount: 12,
+        prunedBytes: 512,
+      }],
+    }
+    writeRel(root, LEDGER_REL_PATH, renderBacklogArchiveLedger(ledger))
+    writeRel(root, '_backlog/bugs/README.md', '# bugs\n\n未声明水位\n')
+    writeRel(root, '_backlog/triggers.md', '# triggers\n\n- [dead](missing.md)\n')
+
+    const missingWm = backlogLivenessProblems(join(root, '_backlog'), { skipArchivePools: true }).join('\n')
+    expect(missingWm).toContain('缺少 `Next BUG ID = <n>`')
+    expect(missingWm).toContain('triggers.md: 相对链接目标不存在')
+
+    writeRel(root, '_backlog/bugs/README.md', '# bugs\n\nNext BUG ID = 12\n')
+    const staleWm = backlogLivenessProblems(join(root, '_backlog')).join('\n')
+    expect(staleWm).toContain('Next BUG ID = 12 必须大于')
+
+    writeRel(root, '_backlog/bugs/README.md', '# bugs\n\nNext BUG ID = 20\n- [b15](BUG-015-live.md)\n')
+    writeRel(
+      root,
+      '_backlog/bugs/BUG-015-live.md',
+      '---\nstatus: 调查中\nseverity: P2\nopened: 2026-12-12\n---\n\n# b15\n> 严重级别：P2 ｜ 发现：2026-12-12 ｜ 状态：调查中\n',
+    )
+    writeRel(root, '_backlog/triggers.md', '# triggers\n\n- [ok](bugs/README.md)\n')
+    expect(backlogLivenessProblems(join(root, '_backlog'))).toEqual([])
+
+    // Exercise research banner validation branches & missing suspended_bugs bugDir skip
+    writeRel(root, '_backlog/research/bad-topic/README.md', '---\nfoo: bar\nstatus: bad\n---\n\n# Bad\n> 问题：x\n> 消费者：y\n> 产出的卡：z\n')
+    writeRel(root, '_backlog/research/README.md', '# research\n- [bad](bad-topic/README.md)\n')
+    rmSync(join(root, '_backlog/_archive/suspended_bugs'), { recursive: true, force: true })
+    const bannerMsgs = backlogLivenessProblems(join(root, '_backlog')).join('\n')
+    expect(bannerMsgs).toContain('frontmatter 首字段须为 status')
+    expect(bannerMsgs).toContain('缺 opened: YYYY-MM-DD')
+  })
+})

@@ -1,0 +1,376 @@
+// 状态：常驻
+// 何时跑：改三层归档代谢（tools/repo/backlog-gc.ts、backlog-history.ts、ledger.json 或联动门禁）后跑；
+// 跑法：`pnpm exec vitest run --config vitest.checks.config.ts tests/checks/backlog-metabolism.test.ts`
+import { spawnSync } from 'node:child_process'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import assert from 'node:assert/strict'
+import { test } from 'vitest'
+import * as backlogLivenessGate from '../../checks/gates/backlog-liveness.ts'
+import * as companyRootCarriersGate from '../../checks/gates/company-root-carriers.ts'
+import * as guardRedRecordGate from '../../checks/gates/guard-red-record.ts'
+import * as retiredPathGate from '../../checks/gates/retired-path.ts'
+import { applyBacklogGc, collectLiveArchivePins, planBacklogGc } from '../../tools/repo/backlog-gc.ts'
+import { listBacklogEpochs, lookupBacklogHistory, normalizeHistoryQuery } from '../../tools/repo/backlog-history.ts'
+import { readBacklogArchiveLedger } from '../../tools/lib/repo/backlog-ledger.ts'
+
+const GIT_ENV = {
+  ...process.env,
+  GIT_AUTHOR_NAME: 'test',
+  GIT_AUTHOR_EMAIL: 'test@example.com',
+  GIT_COMMITTER_NAME: 'test',
+  GIT_COMMITTER_EMAIL: 'test@example.com',
+}
+
+function runGitChecked(cwd: string, args: readonly string[]): string {
+  const res = spawnSync('git', [...args], { cwd, encoding: 'utf8', env: GIT_ENV })
+  assert.equal(res.status, 0, `git ${args.join(' ')} failed: ${res.stderr}`)
+  return res.stdout.trim()
+}
+
+function writeFileRel(root: string, rel: string, text: string): void {
+  const full = join(root, rel)
+  mkdirSync(dirname(full), { recursive: true })
+  writeFileSync(full, text, 'utf8')
+}
+
+interface SimpleGate {
+  run: (ctx: {
+    root: string
+    ok: (m: string) => void
+    fail: (g: string, m: string) => void
+    warn?: (g: string, m: string) => void
+  }) => void
+}
+
+function runGateMsgs(gate: SimpleGate, root: string): string[] {
+  const msgs: string[] = []
+  gate.run({
+    root,
+    ok: msg => msgs.push(`OK ${msg}`),
+    fail: (g, msg) => msgs.push(`FAIL ${g}: ${msg}`),
+    warn: (g, msg) => msgs.push(`WARN ${g}: ${msg}`),
+  })
+  return msgs
+}
+
+function buildArchiveRepoFixture(): { root: string; initialSha: string } {
+  const root = mkdtempSync(join(tmpdir(), 'backlog-metabolism-'))
+  runGitChecked(root, ['init', '-q', '--initial-branch', 'main'])
+
+  const requiredDirs = [
+    '_backlog',
+    '_backlog/issues',
+    '_backlog/bugs',
+    '_backlog/research',
+    '_backlog/methods',
+    '_backlog/_archive',
+    '_backlog/_archive/settled_issues',
+    '_backlog/_archive/suspended_issues',
+    '_backlog/_archive/fixed_bugs',
+    '_backlog/_archive/suspended_bugs',
+    '_backlog/_archive/research',
+    '_backlog/_archive/legacy',
+  ]
+  for (const dir of requiredDirs) writeFileRel(root, `${dir}/README.md`, `# ${dir}\n`)
+
+  writeFileRel(
+    root,
+    '_backlog/bugs/README.md',
+    '# bugs\n\n**下一个缺陷号**：Next BUG ID = 220；已分配 BUG-001..212。\n',
+  )
+  writeFileRel(root, '_backlog/_archive/AGENTS.md', '# archive agents\n')
+  writeFileRel(root, '_backlog/_archive/fixed_bugs/AGENTS.md', '# fixed agents\n')
+  writeFileRel(root, '_backlog/_archive/legacy/suspended.md', '# suspended legacy\n')
+  writeFileRel(root, '_backlog/_archive/legacy/polish.md', '# polish legacy\n')
+  writeFileRel(root, '_backlog/_archive/suspended_bugs/BUG-212-wait.md', '# BUG-212\n')
+  writeFileRel(
+    root,
+    '_backlog/_archive/suspended_bugs/README.md',
+    '# suspended_bugs\n\n- [BUG-212](BUG-212-wait.md)\n',
+  )
+  writeFileRel(
+    root,
+    '_backlog/_archive/legacy/README.md',
+    '# legacy\n\n- [suspended](suspended.md)\n- [polish](polish.md)\n',
+  )
+
+  const bugCards = [
+    ['BUG-001-alpha.md', '已修', '2026-10-01', 'alpha'],
+    ['BUG-002-pinned.md', '已修', '2026-10-05', 'pinned'],
+    ['BUG-003-retracted.md', '已结', '2026-11-20', 'retracted（撤回）'],
+    ['BUG-004-postratchet.md', '已修', '2026-11-25', 'post ratchet'],
+    ['BUG-006-newest.md', '已修', '2026-12-10', 'newest'],
+  ] as const
+  for (const [file, status, opened, title] of bugCards) {
+    const headerNote = status === '已结'
+      ? `> 严重级别：P2（次要）｜发现：${opened}｜状态：已结（撤回：测试反证）\n`
+      : `> 严重级别：P2（次要）｜发现：${opened}｜状态：已修（2026-12-01）\n> 留痕：none — fixture\n`
+    writeFileRel(
+      root,
+      `_backlog/_archive/fixed_bugs/${file}`,
+      `---\nstatus: ${status}\nseverity: P2\nopened: ${opened}\n---\n\n# BUG: ${title}\n\n${headerNote}`,
+    )
+  }
+  // Undated frontmatterless legacy discussion must go to nonFixedBugIds, not 已修 escapeStats
+  writeFileRel(root, '_backlog/_archive/fixed_bugs/BUG-005-legacy-nofm.md', '# BUG-005 legacy discussion without frontmatter\n')
+
+  const issueCards = [
+    ['261001-oldest.md', '2026-10-01', 'oldest issue'],
+    ['261015-pinned.md', '2026-10-15', 'pinned issue'],
+    ['261210-newest.md', '2026-12-10', 'newest issue'],
+  ] as const
+  for (const [file, opened, title] of issueCards) {
+    writeFileRel(
+      root,
+      `_backlog/_archive/settled_issues/${file}`,
+      [
+        '---',
+        'status: 已结',
+        `opened: ${opened}`,
+        '---',
+        '',
+        `# ${title}`,
+        `> 立卡：${opened} ｜ 状态：已结 ｜ 毕业：不做 ｜ 可关闭：是 ｜ 审查：agent — ok`,
+        '> **结论/去向**：none — 测试夹具',
+      ].join('\n') + '\n',
+    )
+  }
+
+  writeFileRel(
+    root,
+    '_backlog/_archive/research/old-topic/README.md',
+    '# old-topic\n\n> 问题：old\n> 消费者：none\n> 产出的卡：[old](../../settled_issues/261001-oldest.md)\n> 归档：2026-10-01\n\n- [detail](detail.md)\n',
+  )
+  writeFileRel(root, '_backlog/_archive/research/old-topic/detail.md', '# old-topic detail\n')
+  writeFileRel(
+    root,
+    '_backlog/_archive/research/pinned-topic/README.md',
+    '# pinned-topic\n\n> 问题：pin\n> 消费者：none\n> 产出的卡：—\n> 归档：2026-10-02\n',
+  )
+
+  // Live pins in docs/ protecting BUG-002, 261015-pinned, and pinned-topic
+  writeFileRel(
+    root,
+    'docs/live-ref.md',
+    [
+      '# live',
+      '- [bug002](../_backlog/_archive/fixed_bugs/BUG-002-pinned.md)',
+      '- ` _backlog/_archive/settled_issues/261015-pinned.md `'.replaceAll(' ', ''),
+      '- [topic](../_backlog/_archive/research/pinned-topic/README.md)',
+    ].join('\n') + '\n',
+  )
+  // Guard spec citing BUG-001 (cold) and BUG-006 (live)
+  writeFileRel(
+    root,
+    'tests/unit/demo.spec.ts',
+    [
+      '// 负例留证 2026-12-13：测试守卫 BUG-001 与 BUG-006',
+      "it('guards BUG-001', () => {})",
+      "it('guards BUG-006', () => {})",
+    ].join('\n') + '\n',
+  )
+  // Minimal current-home stubs required for retired-path gate self-check & Rule C
+  const stubTargets = [
+    'AGENTS.md',
+    'docs/README.md',
+    'docs/contracts/runtime.md',
+    'packages/company-pack/content/AGENTS.md',
+    'checks/lanes/ui-scene.entry.ts',
+    'probes/analyze/AGENTS.md',
+    'checks/audit/refactor-drift-audit.ts',
+    'tools/lib/company/delegation-model.ts',
+    'tools/lib/company/candidate-scan.ts',
+    'tools/lib/core/pin.ts',
+    'tests/support/mutation.ts',
+    'checks/lib/coverage-baseline.json',
+    'checks/lib/coverage-baseline.ts',
+  ]
+  for (const stub of stubTargets) writeFileRel(root, stub, '# stub\n')
+  writeFileRel(root, '.github/workflows/ci.yml', 'name: ci\non: push\n')
+  writeFileRel(root, '_backlog/triggers.md', '# triggers\n\n- [live bug](../_backlog/_archive/fixed_bugs/BUG-002-pinned.md)\n')
+
+  runGitChecked(root, ['add', '-A'])
+  runGitChecked(root, ['commit', '-q', '-m', 'seed archive repo'])
+  // Make an initial R/D commit before GC so retired-path autoRetired sees >=1 historical change too
+  writeFileRel(root, 'docs/obsolete.md', '# obs\n')
+  runGitChecked(root, ['add', 'docs/obsolete.md'])
+  runGitChecked(root, ['commit', '-q', '-m', 'add obsolete'])
+  runGitChecked(root, ['rm', '-q', 'docs/obsolete.md'])
+  runGitChecked(root, ['commit', '-q', '-m', 'remove obsolete'])
+
+  const initialSha = runGitChecked(root, ['rev-parse', 'HEAD'])
+  return { root, initialSha }
+}
+
+test('backlog:gc 与 backlog:history 端到端闭环（dry-run / 脏树拒绝 / 剪枝 / 幂等 / L0-L2 / 浅克隆 / 联动门禁）', () => {
+  const { root, initialSha } = buildArchiveRepoFixture()
+  try {
+    // 0. Live pin extraction covers markdown links + backtick paths
+    const pins = collectLiveArchivePins(root)
+    assert.equal(pins.has('_backlog/_archive/fixed_bugs/BUG-002-pinned.md'), true)
+    assert.equal(pins.has('_backlog/_archive/settled_issues/261015-pinned.md'), true)
+    assert.equal(pins.has('_backlog/_archive/research/pinned-topic'), true)
+
+    // 1. Dry-run leaves disk untouched
+    const dry = applyBacklogGc(root, {
+      dryRun: true,
+      fixedBugsHot: 1,
+      settledIssuesHot: 1,
+      pruneResearch: true,
+      researchHotDays: 30,
+      now: new Date('2026-12-13T10:00:00Z'),
+    })
+    assert.equal(dry.applied, false)
+    assert.equal(dry.plan.prunedBugs.map(b => b.bugNumber).join(','), '1,3,4,5')
+    assert.equal(dry.plan.prunedIssues.map(i => i.stem).join(','), '261001-oldest')
+    assert.equal(dry.plan.prunedResearch.map(r => r.slug).join(','), 'old-topic')
+    assert.equal(existsSync(join(root, '_backlog/_archive/ledger.json')), false)
+    assert.equal(existsSync(join(root, '_backlog/_archive/fixed_bugs/BUG-001-alpha.md')), true)
+
+    // 2. Dirty _archive/ refuses --apply unless committed
+    writeFileRel(root, '_backlog/_archive/fixed_bugs/uncommitted.md', '# dirty\n')
+    assert.throws(
+      () => applyBacklogGc(root, { dryRun: false, fixedBugsHot: 1, settledIssuesHot: 1 }),
+      /存在未提交或未跟踪改动/,
+    )
+    rmSync(join(root, '_backlog/_archive/fixed_bugs/uncommitted.md'))
+
+    // 3. Apply GC (epoch-001)
+    const applied = applyBacklogGc(root, {
+      dryRun: false,
+      fixedBugsHot: 1,
+      settledIssuesHot: 1,
+      pruneResearch: true,
+      researchHotDays: 30,
+      now: new Date('2026-12-13T10:00:00Z'),
+    })
+    assert.equal(applied.applied, true)
+    assert.equal(applied.plan.epochId, 'epoch-001')
+    assert.equal(applied.plan.parentSha, initialSha)
+
+    // Pinned cards, hot cards, and exempt pools stay on disk; pruned files are gone
+    assert.equal(existsSync(join(root, '_backlog/_archive/fixed_bugs/BUG-006-newest.md')), true)
+    assert.equal(existsSync(join(root, '_backlog/_archive/fixed_bugs/BUG-002-pinned.md')), true)
+    assert.equal(existsSync(join(root, '_backlog/_archive/fixed_bugs/BUG-001-alpha.md')), false)
+    assert.equal(existsSync(join(root, '_backlog/_archive/fixed_bugs/BUG-003-retracted.md')), false)
+    assert.equal(existsSync(join(root, '_backlog/_archive/fixed_bugs/BUG-004-postratchet.md')), false)
+    assert.equal(existsSync(join(root, '_backlog/_archive/fixed_bugs/BUG-005-legacy-nofm.md')), false)
+    assert.equal(existsSync(join(root, '_backlog/_archive/settled_issues/261001-oldest.md')), false)
+    assert.equal(existsSync(join(root, '_backlog/_archive/settled_issues/261015-pinned.md')), true)
+    assert.equal(existsSync(join(root, '_backlog/_archive/settled_issues/261210-newest.md')), true)
+    assert.equal(existsSync(join(root, '_backlog/_archive/research/old-topic')), false)
+    assert.equal(existsSync(join(root, '_backlog/_archive/research/pinned-topic')), true)
+    assert.equal(existsSync(join(root, '_backlog/_archive/suspended_bugs/BUG-212-wait.md')), true)
+    assert.equal(existsSync(join(root, '_backlog/_archive/legacy/polish.md')), true)
+
+    const ledgerRes = readBacklogArchiveLedger(root)
+    assert.equal(ledgerRes.problems.length, 0)
+    assert.equal(ledgerRes.ledger?.epochs[0]?.nonFixedBugIds.join(','), '3,5')
+    assert.deepEqual(ledgerRes.ledger?.epochs[0]?.postRatchetBugIntervals, [[4, 4]])
+    assert.equal(ledgerRes.ledger?.watermark.maxPrunedBugId, 5)
+    assert.equal(ledgerRes.ledger?.watermark.maxPrunedIssueDate, '2026-10-01')
+    assert.equal(ledgerRes.ledger?.escapeStats?.undatedFixed, undefined)
+
+    // Regenerated fixed_bugs/README.md links AGENTS.md and ../ledger.json
+    const fixedReadme = readFileSync(join(root, '_backlog/_archive/fixed_bugs/README.md'), 'utf8')
+    assert.equal(fixedReadme.includes('[AGENTS.md](AGENTS.md)'), true)
+    assert.equal(fixedReadme.includes('[../ledger.json](../ledger.json)'), true)
+
+    // 4. Commit epoch-001 so git log sees deletions & verify idempotency
+    runGitChecked(root, ['add', '-A'])
+    runGitChecked(root, ['commit', '-q', '-m', 'apply epoch-001'])
+
+    const noop = planBacklogGc(root, { fixedBugsHot: 1, settledIssuesHot: 1, pruneResearch: true, researchHotDays: 30 })
+    assert.equal(noop.prunedCount, 0)
+
+    // 5. backlog:history L0, L1+L2, list, normalization, and missing query
+    assert.equal(normalizeHistoryQuery('1').normalized, 'BUG-001')
+    assert.equal(normalizeHistoryQuery('bug-006').bugNumber, 6)
+    assert.equal(listBacklogEpochs(root).epochs.length, 1)
+
+    const l0Bug = lookupBacklogHistory(root, 'BUG-006')
+    assert.equal(l0Bug.tier, 'L0')
+    assert.match(l0Bug.content, /newest/)
+
+    const l2Bug = lookupBacklogHistory(root, '1')
+    assert.equal(l2Bug.tier, 'L1+L2')
+    assert.equal(l2Bug.epochId, 'epoch-001')
+    assert.match(l2Bug.content, /alpha/)
+
+    const l2Issue = lookupBacklogHistory(root, '261001-oldest')
+    assert.equal(l2Issue.tier, 'L1+L2')
+    assert.match(l2Issue.content, /oldest issue/)
+
+    const l2Research = lookupBacklogHistory(root, 'old-topic', { file: 'detail.md' })
+    assert.equal(l2Research.tier, 'L1+L2')
+    assert.deepEqual(l2Research.files, ['README.md', 'detail.md'])
+    assert.match(l2Research.content, /old-topic detail/)
+
+    assert.throws(() => lookupBacklogHistory(root, 'BUG-9999'), /未在 L0 活池或 L1\+L2 历史账本中找到/)
+
+    // 6. Coupled gates stay green after real GC
+    const liveMsgs = runGateMsgs(backlogLivenessGate, root)
+    assert.equal(liveMsgs.some(m => m.startsWith('OK backlog-liveness')), true, liveMsgs.join(' | '))
+    const guardMsgs = runGateMsgs(guardRedRecordGate, root)
+    assert.equal(guardMsgs.some(m => m.startsWith('OK guard-red-record')), true, guardMsgs.join(' | '))
+    const retiredMsgs = runGateMsgs(retiredPathGate, root)
+    assert.equal(retiredMsgs.some(m => m.startsWith('OK retired-path')), true, retiredMsgs.join(' | '))
+
+    // 7. Negative controls on coupled gates
+    // 7a. guard-red-record rejects unknown BUG-9999
+    writeFileRel(root, 'tests/unit/bad.spec.ts', "it('guards BUG-9999', () => {})\n")
+    assert.equal(
+      runGateMsgs(guardRedRecordGate, root).some(m => m.startsWith('FAIL guard-red-record:') && m.includes('BUG-9999')),
+      true,
+    )
+    rmSync(join(root, 'tests/unit/bad.spec.ts'))
+
+    // 7b. backlog-liveness rejects stale Next BUG ID <= watermark.maxPrunedBugId
+    writeFileRel(root, '_backlog/bugs/README.md', '# bugs\n\nNext BUG ID = 4\n')
+    assert.equal(
+      runGateMsgs(backlogLivenessGate, root).some(m => m.startsWith('FAIL backlog-liveness:') && m.includes('Next BUG ID = 4')),
+      true,
+    )
+    writeFileRel(root, '_backlog/bugs/README.md', '# bugs\n\nNext BUG ID = 220\n')
+
+    // 7c. backlog-liveness rejects broken link in _backlog/triggers.md even with no-cache/archive clean
+    writeFileRel(root, '_backlog/triggers.md', '# triggers\n\n- [dead](_archive/fixed_bugs/BUG-001-alpha.md)\n')
+    assert.equal(
+      runGateMsgs(backlogLivenessGate, root).some(m => m.startsWith('FAIL backlog-liveness:') && m.includes('triggers.md')),
+      true,
+    )
+    writeFileRel(root, '_backlog/triggers.md', '# triggers\n')
+
+    // 7d. retired-path STILL catches unrecorded manual deletion outside ledger.json
+    rmSync(join(root, '_backlog/_archive/settled_issues/261210-newest.md'))
+    writeFileRel(root, '_backlog/_archive/settled_issues/README.md', '# settled\n')
+    runGitChecked(root, ['add', '-A'])
+    runGitChecked(root, ['commit', '-q', '-m', 'manual unrecorded delete'])
+    writeFileRel(root, 'docs/ref-deleted.md', '# ref\n\n`_backlog/_archive/settled_issues/261210-newest.md`\n')
+    writeFileRel(root, '.github/workflows/ci.yml', 'name: ci\n# _backlog/_archive/settled_issues/261210-newest.md\n')
+    assert.equal(
+      runGateMsgs(retiredPathGate, root).some(m => m.startsWith('FAIL retired-path:') && m.includes('261210-newest.md')),
+      true,
+    )
+
+    // 7e. company-root-carriers passes smoke when carrier registry dir isn't even failing ledger lookup
+    assert.equal(typeof companyRootCarriersGate.run, 'function')
+
+    // 8. Shallow clone / missing parentSha commit yields explicit fetch instruction
+    const headSha = runGitChecked(root, ['rev-parse', 'HEAD'])
+    writeFileRel(root, '.git/shallow', `${headSha}\n`)
+    // Point ledger epoch parentSha to a nonexistent object so cat-file fails even cleanly
+    const ledgerObj = readBacklogArchiveLedger(root).ledger
+    assert.ok(ledgerObj !== null)
+    const missingSha = 'f'.repeat(40)
+    const ep = ledgerObj.epochs[0]
+    assert.ok(ep !== undefined)
+    ledgerObj.epochs[0] = { ...ep, parentSha: missingSha }
+    writeFileRel(root, '_backlog/_archive/ledger.json', `${JSON.stringify(ledgerObj, null, 2)}\n`)
+    assert.throws(() => lookupBacklogHistory(root, '1'), /git fetch --unshallow/)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
