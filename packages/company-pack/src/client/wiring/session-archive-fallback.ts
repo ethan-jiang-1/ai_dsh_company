@@ -153,7 +153,8 @@ export function createArchiveFallback(deps: ArchiveFallbackDeps): ArchiveFallbac
       .map(row => ({
         id: row.id,
         mainView: row.retainedBy?.mainView ?? 0,
-        subagent: row.origin === 'subagent' || row.parentId !== undefined,
+        // BUG-690：分叉根会话（parentId 非空、origin !== subagent）是普通根会话，可作为归档回落目标。
+        subagent: row.origin === 'subagent',
         archived: archived.has(row.id),
         hidden: deps.isHiddenSession?.(row) ?? false,
       }))
@@ -179,12 +180,16 @@ export function createArchiveFallback(deps: ArchiveFallbackDeps): ArchiveFallbac
     }
 
     // 归档跳变：pin 已在同一次 Host 写里被摘掉，只能读上一拍记下的值。
-    for (const id of newlyArchived) pinnedBeforeArchive.set(id, previousPinned.get(id) ?? false)
+    // BUG-690：撤销时间戳覆盖**全部** newlyArchived，不只当前会话——否则归档一个非当前置顶会话后
+    // 在窗口内 Undo 永远不会恢复 pin。
+    for (const id of newlyArchived) {
+      pinnedBeforeArchive.set(id, previousPinned.get(id) ?? false)
+      archivedAt.set(id, stamp)
+    }
 
     for (const id of archivedWhileCurrent) {
       const workspace = workspaces.find(item => item.sessionIds.includes(id))
       const target = archiveFallbackTarget(sessions, workspace, id)
-      archivedAt.set(id, stamp)
       if (target !== undefined) {
         autoSelectedFor.set(id, target)
         deps.openSession(target)

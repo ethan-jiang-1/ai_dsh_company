@@ -227,7 +227,9 @@ export function projectContextSessions(
   })
   const projected: ContextSessionRow[] = []
   for (const row of scope) {
-    const isChild = row.origin === 'subagent' || row.parentId !== undefined
+    // BUG-684：用户手动分叉出来的普通根会话也带 parentId，但 origin 不是 subagent；
+    // 只有真子代理才算成员（与 attention-source / BUG-621 同口径），否则宿主 readContext 必拒。
+    const isChild = row.origin === 'subagent'
     const info: { role?: string; mode?: SubagentMode } = isChild ? memberOf(row, byId) : {}
     const preset = row.projectionValues?.agentPreset
     const presetRole = typeof preset === 'string' && (CULTIVATION_ROLES as readonly string[]).includes(preset) ? preset : undefined

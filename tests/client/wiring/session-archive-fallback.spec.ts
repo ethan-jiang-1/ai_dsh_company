@@ -173,3 +173,28 @@ describe('createArchiveFallback（BUG-573）', () => {
     expect(opened).toEqual([])
   })
 })
+
+// 负例留证 2026-12-14：BUG-690 —— 把 parentId 非空的普通分叉根会话当 subagent 排除、或撤销时间戳只覆盖
+// 「当前会话归档」时，下面两条断言红；按 origin 判据 + 全部 newlyArchived 记时间戳后绿。
+describe('分叉根会话与撤销窗口（BUG-690）', () => {
+  it('只剩分叉根会话时可回落；非当前置顶会话撤销恢复 pin', () => {
+    const fork = { id: 'fork-1', parentId: 'root-1' } as const
+    const w = world({
+      sessions: [main('root-1'), fork, idle('pinned-idle')],
+      pinned: ['pinned-idle'],
+      sessionIds: ['root-1', 'fork-1', 'pinned-idle'],
+    })
+    w.observe()
+    // 归档当前会话：分叉根会话必须被选为回落目标（旧实现会排除它）
+    w.set({ sessions: [idle('root-1'), fork, idle('pinned-idle')], archived: ['root-1'] })
+    w.observe()
+    expect(w.opened).toContain('fork-1')
+
+    // 归档非当前但已置顶的会话，随后窗口内撤销 → 恢复 pin
+    w.set({ archived: ['root-1', 'pinned-idle'], pinned: [] })
+    w.observe()
+    w.set({ archived: ['root-1'], pinned: ['pinned-idle'] })
+    w.observe()
+    expect(w.pinnedCalls).toContain('pinned-idle')
+  })
+})

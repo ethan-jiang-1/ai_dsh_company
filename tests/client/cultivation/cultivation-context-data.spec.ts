@@ -347,3 +347,24 @@ describe('readSessionPreview 按 messageId 精确选轮（BUG-468）', () => {
     expect(projected.capped).toBe(0)
   })
 })
+
+// 负例留证 2026-12-14：BUG-684 —— 把 `parentId !== undefined` 当 subagent 时，用户分叉出来的普通根会话
+// 会被标成成员并带 parentSessionId，宿主 readSessionContext 必报 origin is not subagent（红）；只认
+// `origin === 'subagent'` 后绿。
+describe('分叉根会话不是成员（BUG-684）', () => {
+  const forkRow = row({
+    sessionId: 'fork-cfo',
+    parentId: 'current',
+    displayTitle: '分叉的预算复核',
+    projectionValues: { agentPreset: 'cfo' },
+    updatedAt: 7,
+  })
+  it('parentId 非空但 origin 不是 subagent → member=false 且不带 parentSessionId', () => {
+    const { items } = projectContextSessions([row({ sessionId: 'current', displayTitle: '当前', updatedAt: 10 }), forkRow], 'current')
+    const item = items.find(entry => entry.sessionId === 'fork-cfo')
+    expect(item?.member).toBe(false)
+    expect(item?.role).toBe('cfo')
+    expect(item?.ref.parentSessionId).toBeUndefined()
+    expect(item?.ref.mode).toBeUndefined()
+  })
+})
