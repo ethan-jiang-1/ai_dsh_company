@@ -159,7 +159,7 @@ describe('培养卡 S3 · 事故现场划选入口', () => {
   // 负例留证 2026-12-13：BUG-669 —— 官方 `message-quotes` 的交互派发「首个 open() 胜出」，`ChatView` 只渲染
   // 胜出者的 entryKey（`quote`）；本包原先只注册自己的 `entryKey` ⇒ 真实组合下培养按钮命中数恒为 0。
   // 现行修法 = 同 key `quote`、priority -1 赢得渲染，条目内保住「引用」再并列「培养 <角色>」。
-  it('与官方 quote 同 key 更低 priority 共存——公司会话并列「引用 + 培养」，standard 会话只留引用', async () => {
+  it('BUG-669：与官方 quote 同 key 更低 priority 共存——公司会话并列「引用文本 + 培养」，standard 会话只留引用', async () => {
     const harness = await createCompanySlotRuntime('zh')
     try {
       const coachingStore = createInlineCoachingStore()

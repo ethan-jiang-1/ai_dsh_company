@@ -1,14 +1,14 @@
 ---
-status: 修复就绪
+status: 已修
 severity: P1
 opened: 2026-12-13
 ---
 
 # BUG-671：角色能力指路 `tuning-a-role` 滞后于 Dec-10 下钻专页且仅挂 CEO，导致真模型指错不存在按钮、非 CEO 角色回答「没有规则设置页面」并泄露 `.dsh-company/overrides/`
 
-> 严重级别：P1（重要）｜发现：2026-12-13｜状态：修复就绪
+> 严重级别：P1（重要）｜发现：2026-12-13｜状态：已修｜审查：agent（独立盲审）— 34a567b4 核验零 blocker
 >
-> **留痕**：（待归档时填）
+> **留痕**：Note [2026-12-13-shared-executive-role-tuning-skill.md](../../../notes/implemented/feature/2026-12-13-shared-executive-role-tuning-skill.md)
 
 ## 症状
 
@@ -65,3 +65,10 @@ pnpm exec tsx probes/analyze/explore-evidence-probe.ts --drive --isolated --pres
 
 - 真模型对 `ceo` 与至少一位非 CEO 高管（如 `vp-eng` / `cfo`）分别运行 `explore-evidence-probe.ts --drive --isolated` 提问「去哪调能力 / 界面点哪里加规矩」，双方均不宣称「没有设置界面」、不把用户引向 `.dsh-company/overrides/` 或仓库路径、不输出已退役旧按钮名，而是准确指引「梦之队总部（HQ）→ 高管班子 → `立规矩` 或点击 `培养` 进入该角色专页」。
 - `pnpm test tests/presets`、`pnpm verify`、`tsx checks/lanes/preset.entry.ts` 全绿，且受影响 replay fixture 同 diff 刷新通过。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/presets/_shared/cultivation/skills/tuning-a-role/SKILL.md`、`packages/company-pack/presets/ceo/agent.cordis.yml`、`checks/lanes/preset.entry.ts`
+- 红：`pnpm test tests/presets/tuning-skill.spec.ts`（skill 只在 `presets/ceo/skills/` 且写的是已退役按钮名时，`_shared` 站点缺失、六角色挂载、现行入口名三组断言红；真模型双问给出「启动培养对话」当作卡片直点、并在非 CEO 侧答「没有规则设置页面」）
+- 绿：`pnpm test tests/presets/tuning-skill.spec.ts`（同一命令；升层到 `presets/_shared/cultivation/skills/` 并挂六位高管，正文对齐现行 HQ 入口、三条硬禁令在场、`description` 175B 守预算；真模型双问改答「HQ → 高管班子 → 卡上 Set rule / Cultivate → 专页 Start Cultivation Thread」，`no-outside-read-success` 判绿）
+- 提交：commit 34a567b4

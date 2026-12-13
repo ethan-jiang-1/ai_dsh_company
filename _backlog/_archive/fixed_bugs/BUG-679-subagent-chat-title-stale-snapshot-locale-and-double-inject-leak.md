@@ -1,14 +1,14 @@
 ---
-status: 修复就绪
+status: 已修
 severity: P1
 opened: 2026-12-13
 ---
 
 # BUG-679：`registerSubagentChatTitle` 冷启标题永不随投影刷新，且双重嵌套 `slots.inject` 在槽位重挂时抛未捕获异常
 
-> 严重级别：P1（重要）｜发现：2026-12-13｜状态：修复就绪
+> 严重级别：P1（重要）｜发现：2026-12-13｜状态：已修｜审查：agent（独立盲审）— 9234c6b9 判据 B 通过
 >
-> **留痕**：（待归档时填）
+> **留痕**：commit 9234c6b9
 
 ## 症状
 
@@ -60,3 +60,10 @@ Error: keyed slot "sidebar.right.pane.tab.title" already has an entry for key "@
 
 - 对 `sidebar.right.pane.tab.title` 执行多次折叠销毁与重声明后，槽位登记条数恒为 1 且零未捕获异常。
 - 先渲染冷启无标签的 `SubagentChatTitleChip`（中性词），随后异步写入子会话 `projectionValues.subagent.label` 或父 `subagentCatalog`，组件 DOM 文本无需手动重开页签即自动更新为真实角色标题。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/client/ux/subagent-chat-title.tsx`、`packages/company-pack/src/client/index.ts`
+- 红：`pnpm test tests/client/ux/subagent-chat-title.spec.ts`（座位读一次性 `getSnapshot()` 时投影晚到后仍显示中性词；外层再套 `slots.inject` 时折叠重声明抛 `already has an entry for key`，运行报 2 个未捕获错误）
+- 绿：`pnpm test tests/client/ux/subagent-chat-title.spec.ts`（同一命令；`useSessions` 订阅后 `VP-Eng Follow-up Audit`/`Q3 Audit Follow-up` 自动刷新，`root.release()` 两轮重声明后登记条数恒为 1 且零未捕获异常）
+- 提交：commit 9234c6b9

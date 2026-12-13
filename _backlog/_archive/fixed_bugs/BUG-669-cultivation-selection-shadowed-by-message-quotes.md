@@ -1,14 +1,14 @@
 ---
-status: 修复就绪
+status: 已修
 severity: P1
 opened: 2026-12-13
 ---
 
 # BUG-669：划选助手回复入口（`company-cultivate-selection`）在真实 Web 组合下被官方 `message-quotes` 独占截断，完全不可达
 
-> 严重级别：P1（重要）｜发现：2026-12-13｜状态：修复就绪
+> 严重级别：P1（重要）｜发现：2026-12-13｜状态：已修｜审查：agent（独立盲审）— 9234c6b9 报 2 项 blocker（缺真组合派发测试、standard 引用文案/描边被替换），28e01985 清零
 >
-> **留痕**：（待归档时填）
+> **留痕**：Note [2026-12-13-text-interaction-quote-cultivate-coexistence.md](../../../notes/implemented/feature/2026-12-13-text-interaction-quote-cultivate-coexistence.md)
 
 ## 症状
 
@@ -62,3 +62,10 @@ pnpm test tests/client/company-client-composition.spec.ts
 
 - 在真实 `company` profile 启动的 Chromium 浏览器（`zh` 与 `en`）中，打开 CEO/VP-Eng 会话并划选已完成助手回复的文本，产品承诺的「事故现场划选入口」可实际渲染并点击打开 `InlineCoachingOverlay`（带入选中 `sceneText`），且 `standard` 非公司会话仍正常保留官方 `引用文本 / Quote text` 按钮不被劫持。
 - 在 `tests/client/` 存在使用真实 `WEB_PROFILE_BUNDLES`（含 `message-quotes`）与真实 `uiConversation.interactions` 的组合测试，还原修复前实现即红、接回后绿。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/client/ux/cultivation-selection-action.tsx`、`packages/company-pack/src/client/ux/register-s4-ux.ts`、`packages/company-pack/src/client/locales.ts`
+- 红：`pnpm test tests/client/ux/cultivation-selection-action.spec.ts tests/client/company-client-composition.spec.ts`（只注册自带 `entryKey` 的条目时，官方 `quote` 抢先 `open()` ⇒ `quote` key 上只有官方条目，`quote key 必须同时有官方与本包条目` 与培养按钮断言红）
+- 绿：`pnpm test tests/client/ux/cultivation-selection-action.spec.ts tests/client/company-client-composition.spec.ts`（同一命令；`key: 'quote'` + `priority: -1` 影子赢得渲染，条目内同时给出官方同词「引用文本」与「培养 <角色>」，真 roster + 真 `dispatch()` 返回 `quote`，`standard` 只留引用）
+- 提交：commit 9234c6b9

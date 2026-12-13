@@ -1,6 +1,6 @@
 # fixed_bugs/ · 已修复缺陷卡（L0 热池）
 
-从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 67 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
+从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 72 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
 
 ## L0 热池清单（按编号倒序）
 
@@ -8,6 +8,11 @@
 |---|---|---|---|
 | [BUG-675](BUG-675-org-roster-parser-fail-opens-vacant-and-solo-ceo.md) | 已修 | 2026-12-13 | BUG-675：`parseOrgRosterDirectReports` 对 `org.md` 的空缺/移除标注与单人 CEO 全员 fail-open 放行 |
 | [BUG-674](BUG-674-compliance-guard-only-checks-vpeng-impersonation.md) | 已修 | 2026-12-13 | BUG-674：`compliance-guards` 仅拦 `vp-eng` 用职能名拉通用子代理，其余四席 VP 均可跨职能冒名拉人 |
+| [BUG-679](BUG-679-subagent-chat-title-stale-snapshot-locale-and-double-inject-leak.md) | 已修 | 2026-12-13 | BUG-679：`registerSubagentChatTitle` 冷启标题永不随投影刷新，且双重嵌套 `slots.inject` 在重挂时抛错 |
+| [BUG-673](BUG-673-en-self-role-defer-regex-mismatch.md) | 已修 | 2026-12-13 | BUG-673：英文版对当前角色点击 `Note it for later` 因 `/自己/` 正则失配必报错 |
+| [BUG-671](BUG-671-tuning-a-role-stale-ui-and-missing-non-ceo.md) | 已修 | 2026-12-13 | BUG-671：`tuning-a-role` 滞后 Dec-10 专页且仅挂 CEO，非 CEO 答无设置页并泄路径 |
+| [BUG-670](BUG-670-inline-coaching-defer-fails-without-scene.md) | 已修 | 2026-12-13 | BUG-670：无现场打开一句话立规矩浮层时，点「先记一笔」可点却报正文空 |
+| [BUG-669](BUG-669-cultivation-selection-shadowed-by-message-quotes.md) | 已修 | 2026-12-13 | BUG-669：划选培养入口被官方 `message-quotes` 独占截断，真实 Web 完全不可达 |
 | [BUG-680](BUG-680-verdict-hash-tool-breaks-after-cd-and-bypasses-secondary-write-gate.md) | 已修 | 2026-12-13 | BUG-680：`quality_loop_verdict_hash` 在 `working_directory` `cd` 后失效，且绕过次工作区停写闸门与文件名校验 |
 | [BUG-678](BUG-678-workspace-fence-allows-writes-to-readonly-roots-and-omits-apply-patch.md) | 已修 | 2026-12-13 | BUG-678：工作区读围栏对只读白名单根同时放行 `write`/`edit` 且完全漏掉 `apply_patch` |
 | [BUG-677](BUG-677-secondary-corrupt-v99-workspace-bypasses-write-gate.md) | 已修 | 2026-12-13 | BUG-677：次工作区 `bundle.json` 损坏或为更高版本（`v99`）时，`/deliverables audit` 与 `/company-settings set/reset` 绕过停写闸门直接落盘写入 |

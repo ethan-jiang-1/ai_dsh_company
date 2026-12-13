@@ -1,14 +1,14 @@
 ---
-status: 修复就绪
+status: 已修
 severity: P1
 opened: 2026-12-13
 ---
 
 # BUG-673：英文模式下对当前角色点击「Note it for later」必因中文正则 `/自己/` 失配而报错失败
 
-> 严重级别：P1（重要）｜发现：2026-12-13｜状态：修复就绪
+> 严重级别：P1（重要）｜发现：2026-12-13｜状态：已修｜审查：agent（独立盲审）— 46c53393 核验零 blocker（判据 B 含 `en` 自角色路径）
 >
-> **留痕**：（待归档时填）
+> **留痕**：commit 46c53393
 
 ## 症状
 
@@ -57,3 +57,10 @@ client × host 报错契约耦合（`packages/company-pack/src/client/ux/inline-
 
 - 在 `en` 与 `zh` 模式下，从消息下「Cultivate <Self> / 培养 <Self>」打开浮层并点击 `Note it for later / 先记一笔，回头再定`，均成功写入待批建议并关闭浮层（不再出现 `Use correct for your own role...` 报错）。
 - `tests/client/ux/inline-coaching-overlay.spec.ts` 覆盖 `en` 自指向 `defer` 回落路径，修前红、修后绿。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/client/ux/inline-coaching-overlay.tsx`
+- 红：`pnpm test tests/client/ux/inline-coaching-overlay.spec.ts`（`en` 下自角色 defer 只剩中文正则 `/自己/`，宿主英文拒绝文本不匹配 ⇒ 浮层停在 `Use correct for your own role; suggest points at another role.`）
+- 绿：`pnpm test tests/client/ux/inline-coaching-overlay.spec.ts`（同一命令；`useSessions` 认出会话本人角色即直派 `correct`，读不到角色时按 `/自己|your own role/i` 双语降级，零 suggest 调用且浮层关闭）
+- 提交：commit 46c53393

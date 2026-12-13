@@ -160,7 +160,11 @@ describe('V6.5 Slice 4 · InlineCoachingOverlay (shell.overlay 一句话立规�
   })
 
   // 培养卡 2026-12-09 S3：事故现场 —— 划选 / 消息下入口带现场进浮层，现场卡可移除、随 enact 一起递交（--work=），浮层内可「去培养页深入」。
-  it('S3 事故现场：sceneText 渲染现场卡（可移除）、enact 递交选中文本、去培养页深入透传角色', async () => {
+  // 负例留证 2026-12-13：BUG-670 —— `handleDefer` 只拼 `detail + 现场`，无现场且未展开「可选」时正文为空 ⇒
+  // 浮层报「正文不能为空」且零命令发出；正文回落 `expectation.trim()` 后绿。
+  // 负例留证 2026-12-13：BUG-673 —— 降级判据只认中文 `/自己/`，`en` 宿主拒绝文本不匹配 ⇒ 浮层停在
+  // `Use correct for your own role; ...`；`useSessions` 认出本人角色直派 `correct` + 双语正则后绿。
+  it('BUG-670 / BUG-673：S3 事故现场 defer 与双语自角色降级、enact 递交选中文本、去培养页深入透传角色', async () => {
     const rt = await createCompanySlotRuntime('zh')
     try {
       await rt.runtime.declare({

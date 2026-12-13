@@ -169,7 +169,7 @@ describe('BUG-668：subagentchat 标题修法不得接管 kind（否则 body 座
 
   // 负例留证 2026-12-13：BUG-679 —— 座位读一次性 `getSnapshot()` 闭包时，投影/标题晚到后页签永久冻结在中性词；
   // 外层再套一层 `scoped.slots.inject` 时右栏折叠重声明会叠加内层控制器并抛 already-has-entry。
-  it('投影晚到后标题自动刷新，且槽位折叠重声明后登记条数恒为 1', async () => {
+  it('BUG-679：投影晚到后标题自动刷新，且槽位折叠重声明后登记条数恒为 1', async () => {
     const { act } = await import('react')
     const { createCompanySlotRuntime } = await import('../../support/company-slot-runtime.ts')
     const { registerSubagentChatTitle } = await import('../../../packages/company-pack/src/client/ux/subagent-chat-title.tsx')

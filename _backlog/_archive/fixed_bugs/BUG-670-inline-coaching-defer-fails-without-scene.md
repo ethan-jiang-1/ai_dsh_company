@@ -1,14 +1,14 @@
 ---
-status: 修复就绪
+status: 已修
 severity: P1
 opened: 2026-12-13
 ---
 
 # BUG-670：无现场打开一句话立规矩浮层时，点击「先记一笔，回头再定 / Note it for later」按钮可点却必报错 `正文不能为空`
 
-> 严重级别：P1（重要）｜发现：2026-12-13｜状态：修复就绪
+> 严重级别：P1（重要）｜发现：2026-12-13｜状态：已修｜审查：agent（独立盲审）— 46c53393 核验零 blocker
 >
-> **留痕**：（待归档时填）
+> **留痕**：commit 46c53393
 
 ## 症状
 
@@ -52,3 +52,10 @@ client（`packages/company-pack/src/client/ux/inline-coaching-overlay.tsx` 与 `
 
 - 从 HQ「高管班子 → 立规矩」或「底牌与规矩 → 立一条规矩」（无 `sceneText`/`work`/`contextToken`）打开浮层，仅输入期望行为、不展开「可选」详细输入框，在 `zh` 与 `en` 界面点击「先记一笔，回头再定 / Note it for later」均成功提交待批记录并关闭浮层弹出 Toast（不再报错 `正文不能为空` / `The body cannot be empty`）。
 - 对应 keyless 回归用例在 `tests/client/ux/inline-coaching-overlay.spec.ts` 中覆盖「无现场、无可选正文点击 defer」，修复前红、修复后绿。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/client/ux/inline-coaching-overlay.tsx`
+- 红：`pnpm test tests/client/ux/inline-coaching-overlay.spec.ts`（无现场、未展开「可选」时 `handleDefer` 只拼 `detail + 现场` 得到空正文，浮层报「正文不能为空」且一条命令都没发出，用例报 `expected <p …(3)></p> to be null`）
+- 绿：`pnpm test tests/client/ux/inline-coaching-overlay.spec.ts`（同一命令；`composed === ''` 时正文回落 `expectation.trim()`，恰好发出 1 条 `/cultivation suggest cmo 再记一笔 :: 再记一笔`，浮层关闭并给 Toast）
+- 提交：commit 46c53393

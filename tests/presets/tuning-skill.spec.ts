@@ -23,6 +23,9 @@ function skillText(): string {
   return readFileSync(join(SHARED_DIR, 'SKILL.md'), 'utf8')
 }
 
+// 负例留证 2026-12-13：BUG-671 —— skill 只在 `presets/ceo/skills/` 且写的是已退役按钮名时，
+// 「站点唯一性 / 六角色挂载 / 现行入口名 / 三条硬禁令」四组断言红；升层到 `_shared/cultivation/skills/`
+// 并刷新为 Dec-10 现行入口后绿（真模型双问的答复同步转为正确入口）。
 describe('tuning-a-role skill（角色能力指路）', () => {
   it('只有一份：住 _shared/cultivation/skills，六位高管都挂该根，角色 skills/ 下无副本', () => {
     expect(existsSync(join(SHARED_DIR, 'SKILL.md')), '共享站点缺失').toBe(true)
