@@ -60,6 +60,7 @@ opened: YYYY-MM-DD
 
 | 研究题 | 状态 | 开题日 | 一句话说明 |
 |---|---|---|---|
+| [remote-agent-file-collaboration](remote-agent-file-collaboration/README.md) | 调研中 | 2026-12-13 | 远端多运行空间下 DSH 多智能体文件协作的并发写冲突：原生能力边界、历史裁决复核、路线比较与分阶段上线路径 |
 
 （2026-12-11 dev-experimental-isolation-borrowing 随其唯一消费者卡结项整目录迁入[研究归档](../_archive/research/README.md)；结论已落地为 S1 实例账本启动签名、S2 实验包四口动态守卫与 S3 文档对齐，去向 = [隔离加固 Note](../../notes/implemented/process/2026-12-11-dev-experimental-isolation-hardening.md)。）
 
