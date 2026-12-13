@@ -11,17 +11,6 @@
 | 缺陷卡 | 严重级 | 状态 | 一句话 |
 |---|---|---|---|
 
-### 修复交接（2026-12-13 批次）
-
-| 组 | 卡 | 共同根因（证据） | 修法（唯一事实源） | 顺序 | 证据 |
-|---|---|---|---|---|---|
-| A | BUG-672 / BUG-678 | `workspace-fence` 读写未分流、放行整棵 `packRoot` 且漏 `apply_patch` | 读写分流（写限 `anchor`）、包根收窄为 `content/`+`presets/`、补 `apply_patch`（含 `compliance-guards`）与探针口径 | 1 | 已修归档（commit `875cb917` / `44d0b368`） |
-| B | BUG-676 / BUG-677 / BUG-680 | 可变 `workingDirectory` 代替不可变盘根，且写入口漏次盘 `bundle.json` 闸门 | 抽不可变盘根锚点 + `targetWorkspaceWriteBlockReason`；接入培养/交付/设置/`verdict-hash`（限 verdict 路径）/`deliverables/presented` | 2 | 已修归档（commit `376da931`） |
-| C | BUG-674 / BUG-675 | `compliance-guards` 只拦 `vp-eng` 且 `org.md` 裸正则对空缺/单人 CEO fail-open | 通用子代理禁冒名扩至全部公司作用域角色；结构化解析 `org.md`（识别 `Count=0`/空缺并去默认回退） | 3 | 已修归档（commit `2d5cf803` / `b151c588`） |
-| D | BUG-670 / BUG-673 | `InlineCoachingOverlay` `handleDefer` 缺正文回落且用 `/自己/` 匹配双语报错 | 无现场/明细时回落 `expectation`；消费 `useSessions` 识别自角色并兼容双语回落 | 4 | 已修归档（commit `46c53393`） |
-| E | BUG-669 / BUG-679 | `message-quotes` 独占截断划选槽；`subagent-chat-title` 双重 `inject` + 非响应式快照 | `key:'quote', priority:-1` 共存组件 + 选区前校验；去外层 `inject` + `useSessions` 订阅 | 5 | 已修归档（commit `9234c6b9` / `28e01985`） |
-| F | BUG-671 | `tuning-a-role` 滞后 Dec-10 专页且只挂 `ceo` | 升层 `presets/_shared/cultivation/skills/` 挂 6 高管（控预算）、同步双语入口与回放/真模型验证 | 6 | 已修归档（commit `34a567b4` / `73e6a695`） |
-
 > 本页仅登记活跃缺陷卡、单调编号水位与建卡模板（受 `doc-budget` 活跃索引上限约束）；已修与撤回缺陷清单见 [`_archive/fixed_bugs/`](../_archive/fixed_bugs/README.md)，挂起缺陷见 [`_archive/suspended_bugs/`](../_archive/suspended_bugs/README.md)，历史批次记录与已剪枝 L2 原文按需运行 `pnpm backlog:history -- BUG-NNN`。
 
 ## frontmatter 与模板
