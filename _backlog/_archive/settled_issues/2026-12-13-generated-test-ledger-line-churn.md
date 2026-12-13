@@ -1,13 +1,13 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-13
 ---
 
-# 推敲：生成式测试台账行号耦合导致 40.7% 提交被迫同步（BUG-COVERAGE / CENSUS 尾税治理）
+# 治理：生成式测试台账行号耦合导致 40.7% 提交被迫同步（BUG-COVERAGE / CENSUS 尾税治理）
 
-> 立卡：2026-12-13 ｜ 状态：待落地 ｜ 类型：Task ｜ 毕业：做 ｜ 可关闭：否
+> 立卡：2026-12-13 ｜ 结案：2026-12-13 ｜ 状态：已结 ｜ 类型：Task ｜ 毕业：做 ｜ 可关闭：是 ｜ 审查：agent（独立盲审 c43579af-44bb-4781-b048-bb253f47cd0a）— blocker=0
 >
-> **结论/去向**：implementation + note — [bug-coverage](../../tools/lib/repo/bug-coverage.ts) · [test-census](../../tools/lib/repo/test-census.ts) · [BUG-COVERAGE](../../tests/BUG-COVERAGE.generated.md) · [CENSUS](../../tests/CENSUS.generated.md)（方案 A 去行号与易变计数；总 Note 随五片合流落盘）
+> **结论/去向**：note — [关闭成本、CI 缓存与并行 Flake 治理 Note](../../../notes/implemented/process/2026-12-13-closing-cost-ci-cache-and-flake-governance.md)
 
 **问题与期望结果：** 借鉴兄弟仓（`ai_dsh_bsimulation`）对高频改写元数据文件的排查方法，实测本仓近 300 次与全量提交的文件改动频次发现：本仓真正制造合并冲突与收尾同步税的并非覆盖率/静态审计 JSON 基线，而是受控生成文档 `tests/BUG-COVERAGE.generated.md` 与 `tests/CENSUS.generated.md`。其中 `tests/BUG-COVERAGE.generated.md` 因把精确代码行号写进受控 Markdown 并做全串强断言，导致近 300 次提交中 **40.7%（122 次）被迫同步修改**，并因 58 次落入代码路径之外拖累 CI `docs_only` 快速路径。期望结果：保留全部真实质量棘轮（具名守卫只升不降、新修 BUG 必有守卫、门禁/冒烟/探针封顶与零未分类），消除毫无判断价值的精确行号与高频瞬时计数同步税。
 
@@ -27,7 +27,7 @@ opened: 2026-12-13
 具体根因已核实：
 1. **精确行号强绑定**：`tools/lib/repo/bug-coverage.ts`（L97）将每个 `BUG-nnn` 的行号录为 `${rel}:${line}` 并渲染进 `tests/BUG-COVERAGE.generated.md`，而 `tests/repo/budget/bug-coverage.spec.ts`（L13–17）做全字符串精确相等断言。只要在任意已有守卫上方增删哪怕 1 行无关代码或注释（如提交 `df238fd1` 仅修改 `tests/repo/budget/asset-lanes.spec.ts`，即造成 `asset-lanes.spec.ts:120→121`、`142→143`、`213→214` 飘红），就必须重跑 `pnpm exec tsx tools/repo/bug-coverage.ts --write` 并把无关 diff 带入提交。
 2. **拖累 CI 判定与全测超时**：近 300 次提交中 `tests/BUG-COVERAGE.generated.md` 58 次、`tests/CENSUS.generated.md` 4 次触发了 `.github/workflows/ci.yml` 的非 `docs_only` 分支；此外 `tests/repo/budget/bug-coverage.spec.ts`（L12, L17）因 `fixedBugs(root)` 每次冷启 mdast 解析 669 张已修卡而需设 `120_000` ms 超时。
-3. **与本仓已否决路线同病**：[否决集中式 Note 索引 Note](../../notes/rejected/process/2026-10-04-parallel-adr-dir-and-generated-note-index.md) 早已引用上游教义指出生成式索引会成为「合并冲突磁铁且逼迫维护者每次同步」，本仓只在 `notes/` 消除了集中索引，却在 `tests/` 保留了会按行号抖动的生成物。
+3. **与本仓已否决路线同病**：[否决集中式 Note 索引 Note](../../../notes/rejected/process/2026-10-04-parallel-adr-dir-and-generated-note-index.md) 早已引用上游教义指出生成式索引会成为「合并冲突磁铁且逼迫维护者每次同步」，本仓只在 `notes/` 消除了集中索引，却在 `tests/` 保留了会按行号抖动的生成物。
 4. **真正的棘轮并不吵**：对比可见 `coverage-baseline.json`（近 300 次仅 9 次）与 `static-audit-baselines.json`（8 次）已通过合理策略保持低频变动，无需触碰任何真棘轮。
 
 **未决问题：**
@@ -41,15 +41,15 @@ opened: 2026-12-13
 
 ## 验收标准
 
-- `pnpm exec tsx tools/repo/bug-coverage.ts --write` 生成的 [BUG-COVERAGE.generated.md](../../tests/BUG-COVERAGE.generated.md) 不再输出 `:line` 行号（仅保留去重排序后的守卫文件路径），且 `tests/repo/budget/bug-coverage.spec.ts` 全量棘轮（已修覆盖数只升不降、新缺陷必有守卫、`byGuard` 反查）全绿；
-- `pnpm exec tsx tools/repo/test-census.ts --write` 生成的 [CENSUS.generated.md](../../tests/CENSUS.generated.md) 去掉易变 `keyless spec 文件` / `门禁自测（tests/checks）` 行并将精确消费者计数归一为存活态（`有` / `0（无消费者）`），同时 `tests/repo/budget/test-census.spec.ts` 继续强锁 `MAX_GATES = 72` / `MAX_SMOKES = 20` / `MAX_PROBES = 6` / `未分类 === 0` / `noConsumer === 0`；
+- `pnpm exec tsx tools/repo/bug-coverage.ts --write` 生成的 [BUG-COVERAGE.generated.md](../../../tests/BUG-COVERAGE.generated.md) 不再输出 `:line` 行号（仅保留去重排序后的守卫文件路径），且 `tests/repo/budget/bug-coverage.spec.ts` 全量棘轮（已修覆盖数只升不降、新缺陷必有守卫、`byGuard` 反查）全绿；
+- `pnpm exec tsx tools/repo/test-census.ts --write` 生成的 [CENSUS.generated.md](../../../tests/CENSUS.generated.md) 去掉易变 `keyless spec 文件` / `门禁自测（tests/checks）` 行并将精确消费者计数归一为存活态（`有` / `0（无消费者）`），同时 `tests/repo/budget/test-census.spec.ts` 继续强锁 `MAX_GATES = 72` / `MAX_SMOKES = 20` / `MAX_PROBES = 6` / `未分类 === 0` / `noConsumer === 0`；
 - `pnpm exec vitest run tests/tools/bug-coverage-fixed-bugs.spec.ts tests/repo/budget/bug-coverage.spec.ts tests/repo/budget/test-census.spec.ts` 验证增删注释行号位移与长头部均不造成生成物抖动。
 
 ## 落地证据
 
-- Slice 3 已落地：[bug-coverage.ts](../../tools/lib/repo/bug-coverage.ts)（去 `:line` + `readBugHead` 前 2KB 头扫描）、[test-census.ts](../../tools/lib/repo/test-census.ts)（去易变行数与消费者精确计数）、[checks/AGENTS.md](../../checks/AGENTS.md)、[BUG-COVERAGE.generated.md](../../tests/BUG-COVERAGE.generated.md)、[CENSUS.generated.md](../../tests/CENSUS.generated.md)；
-- 测试资产：[bug-coverage-fixed-bugs.spec.ts](../../tests/tools/bug-coverage-fixed-bugs.spec.ts)（行号位移零 diff 与 >2KB 头部回落）、[test-census.spec.ts](../../tests/repo/budget/test-census.spec.ts)（`noConsumer === 0` 与 `有`/`0（无消费者）` 渲染）；
-- 本机实证：`pnpm exec tsx tools/repo/bug-coverage.ts --write` 与 `pnpm exec tsx tools/repo/test-census.ts --write` 后，`bug-coverage.ts` scoped coverage 100%/95%、`test-census.ts` 100%/97.05%，`pnpm typecheck && pnpm lint && pnpm dup && pnpm verify` 全绿。
+- Slice 3 已落地：[bug-coverage.ts](../../../tools/lib/repo/bug-coverage.ts)（去 `:line` + `readBugHead` 前 2KB 头扫描）、[test-census.ts](../../../tools/lib/repo/test-census.ts)（去易变行数与消费者精确计数）、[checks/AGENTS.md](../../../checks/AGENTS.md)、[BUG-COVERAGE.generated.md](../../../tests/BUG-COVERAGE.generated.md)、[CENSUS.generated.md](../../../tests/CENSUS.generated.md)；
+- 测试资产：[bug-coverage-fixed-bugs.spec.ts](../../../tests/tools/bug-coverage-fixed-bugs.spec.ts)（行号位移零 diff 与 >2KB 头部回落）、[test-census.spec.ts](../../../tests/repo/budget/test-census.spec.ts)（`noConsumer === 0` 与 `有`/`0（无消费者）` 渲染）；
+- 本机实证：`pnpm exec tsx tools/repo/bug-coverage.ts --write` 与 `pnpm exec tsx tools/repo/test-census.ts --write` 后，`bug-coverage.ts` scoped coverage 100%/95%、`test-census.ts` 100%/97.05%，`pnpm typecheck && pnpm lint && pnpm dup && pnpm verify` 全绿；提交 `e5278dc7` 随 S4 通过 `pre-push` 推送远端，且 S4 改动测试后两份 `.generated.md` 均零额外改写。
 
 ## 范围与排除项
 
@@ -59,9 +59,9 @@ opened: 2026-12-13
 ## 已知与未决
 
 - 历史 ADR 与否决边界核对（已实跑 `pnpm notes:for tests/repo/budget/bug-coverage.spec.ts` 并核对 `notes/rejected/`）：
-  - [否决集中式 Note 索引 Note](../../notes/rejected/process/2026-10-04-parallel-adr-dir-and-generated-note-index.md)（明确点名生成式索引会成为合并冲突磁铁与同步税）；
-  - [测试资产自校正系统 Note](../../notes/implemented/testing/2026-11-13-test-asset-loop.md)（确立盘子清点与棘轮初衷）；
-  - [质量门禁债务天花板 Note](../../notes/implemented/process/2026-12-09-quality-gate-debt-ceiling-and-fingerprint.md)（增加 `byGuard` 反查字段，明确注解「只做账，不阻塞」——说明受控生成物自身并非硬阻断原因，核心诉求在于断言与报表数据）。
+  - [否决集中式 Note 索引 Note](../../../notes/rejected/process/2026-10-04-parallel-adr-dir-and-generated-note-index.md)（明确点名生成式索引会成为合并冲突磁铁与同步税）；
+  - [测试资产自校正系统 Note](../../../notes/implemented/testing/2026-11-13-test-asset-loop.md)（确立盘子清点与棘轮初衷）；
+  - [质量门禁债务天花板 Note](../../../notes/implemented/process/2026-12-09-quality-gate-debt-ceiling-and-fingerprint.md)（增加 `byGuard` 反查字段，明确注解「只做账，不阻塞」——说明受控生成物自身并非硬阻断原因，核心诉求在于断言与报表数据）。
 - 需同步核查哪些门禁/测试强绑定了这两份 `.generated.md` 文件的存在（`tools/lib/core/asset-lanes.ts`、`tests/repo/docs/`、文档导航引用等）。
 
 ## 方案与取舍

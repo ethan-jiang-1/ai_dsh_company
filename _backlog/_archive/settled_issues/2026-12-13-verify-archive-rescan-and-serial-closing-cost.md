@@ -1,13 +1,13 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-13
 ---
 
-# 推敲：本地收尾链路提速与冻结区重扫治理（verify 16.5s / typecheck 18–81s / 72 门全串行与重复扫描）
+# 治理：本地收尾链路提速与冻结区重扫治理（verify 16.5s / typecheck 18–81s / 72 门全串行与重复扫描）
 
-> 立卡：2026-12-13 ｜ 状态：待落地 ｜ 类型：Task ｜ 毕业：做 ｜ 可关闭：否
+> 立卡：2026-12-13 ｜ 结案：2026-12-13 ｜ 状态：已结 ｜ 类型：Task ｜ 毕业：做 ｜ 可关闭：是 ｜ 审查：agent（独立盲审 c43579af-44bb-4781-b048-bb253f47cd0a）— blocker=0
 >
-> **结论/去向**：implementation + note — [gate-run-cache](../../checks/lib/gate-run-cache.ts) · [archive-cache](../../checks/gates/lib/archive-cache.ts) · [run-gates](../../checks/run-gates.ts) · [typecheck](../../tools/dev/typecheck.ts) · [oxlint-check](../../checks/audit/oxlint-check.ts)（总 Note 随五片合流落盘）
+> **结论/去向**：note — [关闭成本、CI 缓存与并行 Flake 治理 Note](../../../notes/implemented/process/2026-12-13-closing-cost-ci-cache-and-flake-governance.md)
 
 **问题与期望结果：** 借鉴兄弟仓（`ai_dsh_bsimulation`）收尾成本根治调研，对本仓当前本地收尾链路逐项计时实测，发现随着归档池（`_backlog/_archive` 1,231 文件 / 13M、`notes/archived` 261 文件 / 2.2M）与历史提交（2,188 次）积累，每次收尾都会全量重复扫描冻结历史、重复执行 O(N²) 查找与 `git` 子进程，且 `checks/run-gates.ts`、`pnpm typecheck`、`pnpm lint` 全部严格串行。期望结果：先消除确定性的重复扫描、O(N²) 退化与不依赖结果的串行等待（Phase 1），再评估是否对冻结归档区引入内容寻址缓存与异步门禁池（Phase 2），使收尾验证时间与仓库历史规模脱钩且输出等价不降格。
 
@@ -33,7 +33,7 @@ opened: 2026-12-13
    - `pnpm lint`：`oxlint`（13.95s）与 `company-static-audit`（7.15s）串行合计 **21.10s**；两者无写入依赖。
    - 其它基线实测：`pnpm dup` 0.41s、`pnpm smoke:fast` 3.12s、`pnpm test:checks` 30.07s（`vitest.checks.config.ts`）。
 
-4. **关联历史卡**：挂起卡 [BUG-212](../_archive/suspended_bugs/BUG-212-pre-push-and-release-tail-budget-overrun.md) 曾以成本-only 理由挂起收尾链预算问题；当前仓规模（72 门 + 355 spec + 1,231 归档文件）已让冻结区扫描、stdout 倾倒与串行 `tsc`/`lint` 成为固定尾税。
+4. **关联历史卡**：挂起卡 [BUG-212](../suspended_bugs/BUG-212-pre-push-and-release-tail-budget-overrun.md) 曾以成本-only 理由挂起收尾链预算问题；当前仓规模（72 门 + 355 spec + 1,231 归档文件）已让冻结区扫描、stdout 倾倒与串行 `tsc`/`lint` 成为固定尾税。
 
 **未决问题：**
 1. **分阶段边界**：是否先立 Phase 1（**零缓存、零语义妥协**的纯算法/并发提速：`md-links` 合并单遍、预编译 `globToRegExp`、`guard-red-record` 一次 `readdirSync`、单轮共享 `git ls-files` / `vendorTrackedPaths` 快照、`typecheck` 后 5 路并发、`lint` 2 路并发），验证收益后再评估 Phase 2？
@@ -51,9 +51,10 @@ opened: 2026-12-13
 
 ## 落地证据
 
-- Slice 2 已落地：[gate-run-cache.ts](../../checks/lib/gate-run-cache.ts)、[archive-cache.ts](../../checks/gates/lib/archive-cache.ts)、[worktree-files.ts](../../checks/gates/lib/worktree-files.ts)、[repo-closed.ts](../../checks/gates/lib/repo-closed.ts)、[markdown-links.ts](../../tools/lib/core/markdown-links.ts)、[md-links.ts](../../checks/gates/md-links.ts)、[bare-path.ts](../../checks/gates/bare-path.ts)、[guard-red-record.ts](../../checks/gates/guard-red-record.ts)、[asset-lanes.ts](../../tools/lib/core/asset-lanes.ts)、[fix-evidence.ts](../../checks/gates/fix-evidence.ts)、[backlog-liveness.ts](../../checks/lib/backlog-liveness.ts)、[backlog-liveness gate](../../checks/gates/backlog-liveness.ts)、[run-gates.ts](../../checks/run-gates.ts)、[typecheck.ts](../../tools/dev/typecheck.ts)、[oxlint-check.ts](../../checks/audit/oxlint-check.ts)、[package.json](../../package.json)、[commands.md](../../docs/reference/commands.md)；
-- 测试资产：[gate-run-cache.spec.ts](../../tests/tools/gate-run-cache.spec.ts)、[verify-cli.test.ts](../../tests/checks/verify-cli.test.ts)（`--no-cache`/`--verbose` 等价性）、[fix-evidence.test.ts](../../tests/checks/fix-evidence.test.ts) 与 [gates-negative.test.ts](../../tests/checks/gates-negative.test.ts)（archive-cache 命中/脏树/未跟踪/改脚本/改 note/浅克隆失活负控）、[cli-entry-smoke.test.ts](../../tests/checks/cli-entry-smoke.test.ts)（`typecheck.ts` fail-closed）；
-- 本机实测前后对照：`pnpm verify` 17.2s（16.55s run + 0.66s import）→ `verify --no-cache` **6,738 ms** → `verify`（warm archive-cache hit）**4,120 ms**（`Equivalence cold==warm2: true`，139 行一致）；`pnpm typecheck` 热态 18.21s → **3,154 ms**；`pnpm lint` 21.10s → **5,302 ms**；`pnpm exec vitest run --config vitest.checks.config.ts`（22/22, 214/214）与 `checks/lib` scoped coverage 98.18%/94.81% 全绿。
+- Slice 2 已落地：[gate-run-cache.ts](../../../checks/lib/gate-run-cache.ts)、[archive-cache.ts](../../../checks/gates/lib/archive-cache.ts)、[worktree-files.ts](../../../checks/gates/lib/worktree-files.ts)、[repo-closed.ts](../../../checks/gates/lib/repo-closed.ts)、[markdown-links.ts](../../../tools/lib/core/markdown-links.ts)、[md-links.ts](../../../checks/gates/md-links.ts)、[bare-path.ts](../../../checks/gates/bare-path.ts)、[guard-red-record.ts](../../../checks/gates/guard-red-record.ts)、[asset-lanes.ts](../../../tools/lib/core/asset-lanes.ts)、[fix-evidence.ts](../../../checks/gates/fix-evidence.ts)、[backlog-liveness.ts](../../../checks/lib/backlog-liveness.ts)、[backlog-liveness gate](../../../checks/gates/backlog-liveness.ts)、[run-gates.ts](../../../checks/run-gates.ts)、[typecheck.ts](../../../tools/dev/typecheck.ts)、[oxlint-check.ts](../../../checks/audit/oxlint-check.ts)、[package.json](../../../package.json)、[commands.md](../../../docs/reference/commands.md)；
+- 测试资产：[gate-run-cache.spec.ts](../../../tests/tools/gate-run-cache.spec.ts)、[verify-cli.test.ts](../../../tests/checks/verify-cli.test.ts)（`--no-cache`/`--verbose` 等价性）、[fix-evidence.test.ts](../../../tests/checks/fix-evidence.test.ts) 与 [gates-negative.test.ts](../../../tests/checks/gates-negative.test.ts)（archive-cache 命中/脏树/未跟踪/改脚本/改 note/浅克隆失活负控）、[cli-entry-smoke.test.ts](../../../tests/checks/cli-entry-smoke.test.ts)（`typecheck.ts` fail-closed）；
+- 本机实测前后对照：`pnpm verify` 17.2s（16.55s run + 0.66s import）→ `verify --no-cache` **6,738 ms** → `verify`（warm archive-cache hit）**4,120 ms**（`Equivalence cold==warm2: true`，139 行一致）；`pnpm typecheck` 热态 18.21s → **3,154 ms**；`pnpm lint` 21.10s → **5,302 ms**；`pnpm exec vitest run --config vitest.checks.config.ts`（22/22, 214/214）与 `checks/lib` scoped coverage 98.18%/94.81% 全绿；
+- 提交与远端实证（`2bb179c5`）：`.githooks/pre-push` 全量 358/358 单测与增量覆盖全绿，远端 `ci.yml` Run `49081018356` 全绿通过。
 
 ## 范围与排除项
 
@@ -63,9 +64,9 @@ opened: 2026-12-13
 ## 已知与未决
 
 - 历史 ADR 与否决边界核对（已核实 `pnpm notes:for` 与 `notes/rejected/`）：
-  - [BUG-406 Note](../../notes/implemented/process/2026-11-27-prepush-fast-path-and-test-budget.md) 与 [BUG-407 Note](../../notes/implemented/process/2026-11-27-prepush-decouple-live-lanes-and-single-vitest.md)（已把 `coverage:ratchet` 与真浏览器车道移出 `pre-push`，并指出 `pre-push-surfaces.ts` Wave 1 并发曾引起 CPU 争抢，故仅建议针对独立的 `tsc` 与 `oxlint`+`static-audit` 做有界并发实测对比，不盲目打满全核）；
-  - [单门重跑 Note](../../notes/implemented/process/2026-12-08-single-gate-verify-rerun.md) 与 [WARN 通道 Note](../../notes/implemented/process/2026-12-09-verify-warn-channel.md)（锁定 `--only`/`--fail-fast`/`--list` 行为与汇总行输出顺序）；
-  - [防漂移 Note](../../notes/implemented/process/2026-12-03-twelve-dim-drift-prevention.md)（锁定 `verifyPreflightProblems`）；
+  - [BUG-406 Note](../../../notes/implemented/process/2026-11-27-prepush-fast-path-and-test-budget.md) 与 [BUG-407 Note](../../../notes/implemented/process/2026-11-27-prepush-decouple-live-lanes-and-single-vitest.md)（已把 `coverage:ratchet` 与真浏览器车道移出 `pre-push`，并指出 `pre-push-surfaces.ts` Wave 1 并发曾引起 CPU 争抢，故仅建议针对独立的 `tsc` 与 `oxlint`+`static-audit` 做有界并发实测对比，不盲目打满全核）；
+  - [单门重跑 Note](../../../notes/implemented/process/2026-12-08-single-gate-verify-rerun.md) 与 [WARN 通道 Note](../../../notes/implemented/process/2026-12-09-verify-warn-channel.md)（锁定 `--only`/`--fail-fast`/`--list` 行为与汇总行输出顺序）；
+  - [防漂移 Note](../../../notes/implemented/process/2026-12-03-twelve-dim-drift-prevention.md)（锁定 `verifyPreflightProblems`）；
   - `notes/rejected/`（5 篇全扫）：无冲突；严禁以缓存或跳扫名义削弱机械门判据。
 - 实测中 `pnpm typecheck` 并发在 CPU/内存（6 进程同启峰值内存）下是否优于串行，在 `待落地` 阶段必须用冷/热实测跑数验证，不可仅凭单核加总估算定案。
 

@@ -1,13 +1,13 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-13
 ---
 
-# 推敲：CI vendor 产物缓存因符号链接循环 ENAMETOOLONG 静默零命中，且 --check 漏检 native 与全量导出
+# 治理：CI vendor 产物缓存因符号链接循环 ENAMETOOLONG 静默零命中，且 --check 漏检 native 与全量导出
 
-> 立卡：2026-12-13 ｜ 状态：待落地 ｜ 类型：Task ｜ 毕业：做 ｜ 可关闭：否
+> 立卡：2026-12-13 ｜ 结案：2026-12-13 ｜ 状态：已结 ｜ 类型：Task ｜ 毕业：做 ｜ 可关闭：是 ｜ 审查：agent（独立盲审 c43579af-44bb-4781-b048-bb253f47cd0a）— blocker=0
 >
-> **结论/去向**：implementation + note — [vendor-artifacts](../../tools/lib/release/vendor-artifacts.ts) · [setup](../../tools/dev/setup.ts) · [docs-only](../../tools/lib/release/docs-only.ts) · [ci.yml](../../.github/workflows/ci.yml) · [fresh-clone.yml](../../.github/workflows/fresh-clone.yml) · [drift-eval.yml](../../.github/workflows/drift-eval.yml)（总 Note 随五片合流落盘）
+> **结论/去向**：note — [关闭成本、CI 缓存与并行 Flake 治理 Note](../../../notes/implemented/process/2026-12-13-closing-cost-ci-cache-and-flake-governance.md)
 
 **问题与期望结果：** 排查兄弟仓（`ai_dsh_bsimulation`）关于 CI 前导去重与产物前置自检的问题后，实查本仓近三次 GitHub Actions 日志与远端缓存表发现：S4 上线的 `vendor-full` 与 `vendor-types` 缓存在保存阶段全部因 `ENAMETOOLONG` 静默失败、**命中率实测 0%**；同时 `tools/dev/setup.ts` 的 `--check` 仅抽查 12 条硬编码哨兵，对 native 包及 389+ workspace 包的导出完整度零覆盖，且 `.github/workflows/ci.yml` 的 `docs_only` 路径集过窄导致 17.3% 非代码提交仍触发全量 macOS 构建。期望结果：修通 vendor 产物缓存保存/命中使 `ci.yml` 与 `fresh-clone.yml` 真正复用缓存；让 `--check` 在缓存命中后 fail-closed 覆盖全部 vendored workspace 导出与平台二进制；收窄 CI `docs_only` 漏网并统一覆及 `.github/workflows/drift-eval.yml`。
 
@@ -24,7 +24,7 @@ opened: 2026-12-13
 2. **缓存 key 漏输入且遗漏第二消费者工作流**：
    - `.github/workflows/ci.yml`（L99）`vendor-full` 的 key 未包含 Node 主版本（影响 native `.node` C++ ABI）；
    - `.github/workflows/fresh-clone.yml`（L105）`vendor-types` 的 key 未包含 `tools/dev/setup.ts` 与 Node 主版本；
-   - `.github/workflows/drift-eval.yml`（L50–86）仍为全深 `submodules: recursive` 且无任何 vendor 缓存，每次触发均重跑全量 `pnpm run setup`（该文件已被归档卡 [ci-preamble-cost-and-path-scope](../_archive/settled_issues/2026-12-13-ci-preamble-cost-and-path-scope.md) 列为第二消费者但 S4 未覆盖）。
+   - `.github/workflows/drift-eval.yml`（L50–86）仍为全深 `submodules: recursive` 且无任何 vendor 缓存，每次触发均重跑全量 `pnpm run setup`（该文件已被归档卡 [ci-preamble-cost-and-path-scope](./2026-12-13-ci-preamble-cost-and-path-scope.md) 列为第二消费者但 S4 未覆盖）。
 
 3. **`tools/dev/setup.ts --check` 存在盲区，缓存修通后将暴露同类缺件假绿**：
    - `tools/dev/setup.ts`（L48–61）`required` 数组仅手写 12 条哨兵（涉及 `vendor/dsh` 构建产物的仅 4 条：`typert.remote-client.d.ts`、`cli/lib/bin.js`、`plugin-market-index/lib/index.js`、`apps/web/dist/index.html`）。
@@ -52,21 +52,22 @@ opened: 2026-12-13
 
 ## 落地证据
 
-- Slice 1 已落地：[vendor-artifacts.ts](../../tools/lib/release/vendor-artifacts.ts)、[setup.ts](../../tools/dev/setup.ts)、[docs-only.ts](../../tools/lib/release/docs-only.ts)、[ci.yml](../../.github/workflows/ci.yml)、[fresh-clone.yml](../../.github/workflows/fresh-clone.yml)、[drift-eval.yml](../../.github/workflows/drift-eval.yml)、[asset-lanes.ts](../../tools/lib/core/asset-lanes.ts)；
-- 测试资产：[vendor-artifacts.spec.ts](../../tests/tools/vendor-artifacts.spec.ts)、[ci-cache-hygiene.spec.ts](../../tests/repo/release/ci-cache-hygiene.spec.ts)、[docs-only.spec.ts](../../tests/repo/release/docs-only.spec.ts)、[cli-entry-smoke.test.ts](../../tests/checks/cli-entry-smoke.test.ts)（真子进程 `--check` 缺导出/缺 `.node` 造红→还原绿）；
-- 本机实证：`pnpm exec tsx tools/dev/setup.ts --check`（394 包 / 2,610 项产物全通）、scoped coverage（`vendor-artifacts.ts` 98.16%/93.06%，`docs-only.ts` 97.14%/90.9%）、`pnpm typecheck`、`pnpm lint`、`pnpm dup`、`pnpm verify`（72/72）、`pnpm test:checks`（22/22）与 `Fast docs-only lane` 子集（25/25）全绿；待推送后观测远端 `ci.yml` 与 `gh cache list`。
+- Slice 1 已落地：[vendor-artifacts.ts](../../../tools/lib/release/vendor-artifacts.ts)、[setup.ts](../../../tools/dev/setup.ts)、[docs-only.ts](../../../tools/lib/release/docs-only.ts)、[ci.yml](../../../.github/workflows/ci.yml)、[fresh-clone.yml](../../../.github/workflows/fresh-clone.yml)、[drift-eval.yml](../../../.github/workflows/drift-eval.yml)、[asset-lanes.ts](../../../tools/lib/core/asset-lanes.ts)；
+- 测试资产：[vendor-artifacts.spec.ts](../../../tests/tools/vendor-artifacts.spec.ts)、[ci-cache-hygiene.spec.ts](../../../tests/repo/release/ci-cache-hygiene.spec.ts)、[docs-only.spec.ts](../../../tests/repo/release/docs-only.spec.ts)、[cli-entry-smoke.test.ts](../../../tests/checks/cli-entry-smoke.test.ts)（真子进程 `--check` 缺导出/缺 `.node` 造红→还原绿）；
+- 本机实证：`pnpm exec tsx tools/dev/setup.ts --check`（394 包 / 2,610 项产物全通）、scoped coverage（`vendor-artifacts.ts` 98.16%/93.06%，`docs-only.ts` 97.14%/90.9%）、`pnpm typecheck`、`pnpm lint`、`pnpm dup`、`pnpm verify`（72/72）、`pnpm test:checks`（22/22）与 `Fast docs-only lane` 子集（25/25）全绿；
+- 远端 CI 实证（`7f67eec9`）：`ci.yml` Run `49079124508` 全绿，零 `ENAMETOOLONG` 告警，成功保存 `vendor-full-v2-macOS-ARM64-node24-...` 缓存（`42.00 MiB`，ID `12042340864`）；后续 S2 Run `49081018356` 8s 命中还原同一缓存并直接通过 `--check`（18s 完成）。
 
 ## 范围与排除项
 
 - **纳入**：`.github/workflows/ci.yml`、`.github/workflows/fresh-clone.yml`、`.github/workflows/drift-eval.yml`、`tools/dev/setup.ts`、`ci.yml` 的 `docs_only` 路径判定逻辑及对应 `tests/` 工作流/precheck 回归测试。
-- **排除**：**绝不改动 `vendor/dsh/` 一字节**；`tools/lib/release/docs-only.ts` 对 `release --stamp` 的发布语义保持不变（不把 `.agents/skills/**` 等误标为可免重切发布包的 `release` 文档，避免打破 [release.md](../../docs/contracts/release.md) 边界）；`fresh-clone.yml` 的 `setup-macos` 保留每周无构建产物缓存的纯冷构建证明。
+- **排除**：**绝不改动 `vendor/dsh/` 一字节**；`tools/lib/release/docs-only.ts` 对 `release --stamp` 的发布语义保持不变（不把 `.agents/skills/**` 等误标为可免重切发布包的 `release` 文档，避免打破 [release.md](../../../docs/contracts/release.md) 边界）；`fresh-clone.yml` 的 `setup-macos` 保留每周无构建产物缓存的纯冷构建证明。
 
 ## 已知与未决
 
 - 历史 ADR 与否决边界核对（已实跑 `pnpm notes:for` 并核查活跃 `notes/` 与 `notes/rejected/`）：
-  - [repo-closed 门禁与 CI 治理 Note](../../notes/implemented/process/2026-12-13-repo-closed-gates-and-ci-hygiene.md)（S4 刚落地 `vendor-full` / `vendor-types` 缓存与 `--check-types`、macOS-only 单作业收敛；未记录 `ENAMETOOLONG` 失效事实与 `native/` 导出盲区）；
-  - [CI 新鲜树前提 Note](../../notes/implemented/process/2026-11-17-ci-fresh-tree-vendor-install-and-heap.md)（规定 `vendor install` 与 `NODE_OPTIONS` 6GB 堆）；
-  - [DSH 0.2.2 Slice 1 Note](../../notes/implemented/process/2026-12-06-dsh-022-slice1-toolchain-and-baseline.md)（`setup.ts` 构建委托上游）；
+  - [repo-closed 门禁与 CI 治理 Note](../../../notes/implemented/process/2026-12-13-repo-closed-gates-and-ci-hygiene.md)（S4 刚落地 `vendor-full` / `vendor-types` 缓存与 `--check-types`、macOS-only 单作业收敛；未记录 `ENAMETOOLONG` 失效事实与 `native/` 导出盲区）；
+  - [CI 新鲜树前提 Note](../../../notes/implemented/process/2026-11-17-ci-fresh-tree-vendor-install-and-heap.md)（规定 `vendor install` 与 `NODE_OPTIONS` 6GB 堆）；
+  - [DSH 0.2.2 Slice 1 Note](../../../notes/implemented/process/2026-12-06-dsh-022-slice1-toolchain-and-baseline.md)（`setup.ts` 构建委托上游）；
   - `notes/rejected/`（5 篇全扫）：无冲突，不违反 `vendor/dsh/` 只读铁律、不新增集中式索引、不放松 `MAX_GATES = 72`。
 - `ci.yml`（L84）在 `docs_only` 下若跳过 `pnpm -C vendor/dsh install`，`checks/run-gates.ts` 的 `verifyPreflightProblems` 依赖 `vendor/dsh/package.json` 或 `ui-primitives/package.json` 的 `js-yaml`/`mdast` 解析；需实测干净工作树只跑根 `pnpm install` 时 `js-yaml` 是否也可通过根依赖解析，否则保留该 43s 步骤并在卡片中定案。
 

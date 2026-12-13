@@ -40,8 +40,7 @@ CI 在 macOS 证 install/`bundle:init`/`verify` 与回归；Linux 缺口见 [rep
 3. **大小写**：tracked 路径不得出现仅大小写不同的兄弟；macOS 默认大小写不敏感，这类冲突在 Linux 才炸。
 4. **Shell**：tracked 脚本用 POSIX sh 或 Node API；禁止 macOS 专属旗标（`sed -i ''`、`stat -f`、`date -j`、
    `xargs -r`、`grep -P`、`realpath`、`open -a`、`pbcopy`/`pbpaste`、钥匙串命令）。跨平台逻辑优先 `node:fs`/`node:path`。
-5. **机器身份**：活动文档不写用户名、主机名、内网 IP、端口作为事实；写成占位符或环境变量。
-   命令示例用 `$PWD`、`<repo>`、`$HOME`，不写维护者本机路径。
+5. **机器身份**：活动文档不写用户名/主机名/内网 IP/端口或本机路径，示例用 `$PWD`/`<repo>`/`$HOME`。
 6. **凭据**：只从 `$HOME/.credentials.yaml` 读；环境变量缺失不等于没配（`pnpm orient` 自检）；永不提交。
 7. **换行/Unicode**：不假设文件名 NFC/NFD 一致；路径比较用 Node 的规范化/`fs` API，不靠 shell glob 猜。
 8. **CI**：`fresh-clone` 与 `ci` 在 `macos-latest` 跑全链；红了先查“是不是只在我机器上成立”。
@@ -65,7 +64,7 @@ CI 在 macOS 证 install/`bundle:init`/`verify` 与回归；Linux 缺口见 [rep
 
 ## 七、执行面
 
-- 边界：`.gitignore`（`runtime/` 与 `company-workspace/` 整树忽略）、`.rgignore`（默认屏蔽冻结 `/notes/archived/`，历史考古显式查该目录）、`.gitattributes`（LF/二进制）。
+- 边界：`.gitignore`（`runtime/`/`company-workspace/` 整树忽略）、`.rgignore`（屏蔽 `/notes/archived/`）、`.gitattributes`（LF/二进制）。
 - 门禁：`no-tracked-ignored`、`tracked-file-size`、`gitignore-shape`、`tracked-secrets`、`tracked-portability`。
 - CI：[fresh-clone](../../.github/workflows/fresh-clone.yml)（`macos-latest`，全链验证）。
-- 决策 Note：[repo-closed 门禁与 CI 治理 Note](../../notes/implemented/process/2026-12-13-repo-closed-gates-and-ci-hygiene.md)。
+- 决策 Note：[repo-closed 与 CI Note](../../notes/implemented/process/2026-12-13-repo-closed-gates-and-ci-hygiene.md) · [关闭成本与 flake Note](../../notes/implemented/process/2026-12-13-closing-cost-ci-cache-and-flake-governance.md)。
