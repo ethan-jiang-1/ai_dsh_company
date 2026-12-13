@@ -1,6 +1,7 @@
 # Agent Note: 角色被问「去哪调能力」时按产品入口指路，不给仓库路径
 
 Status: implemented
+Archived: 2026-12-13
 
 > Owns: `packages/company-pack/presets/ceo/skills/tuning-a-role/SKILL.md`
 > Pin: `checks/lanes/replay.e2e.ts`

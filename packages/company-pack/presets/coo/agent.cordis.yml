@@ -60,6 +60,9 @@
                 # workspace 沙箱之外（禁止运行时自改 skill）；缺目录容忍（skill-filesystem ENOENT
                 # 按 absent 处理）。与 host config.cultivationRoot 同一 baseUrl 前缀，构造上对齐。
                 - !!js "process.getBuiltinModule('node:url').fileURLToPath(new URL('../../company/methods/coo/', baseUrl))"
+                # 角色能力指路（2026-12-13 BUG-671）：六位高管共用一份「去哪调能力」地图，
+                # 免得被问界面入口时去翻仓库文件或编造入口。
+                - !!js "process.getBuiltinModule('node:url').fileURLToPath(new URL('node_modules/dsh-company-pack/presets/_shared/cultivation/skills/', baseUrl))"
                 - !!js "process.getBuiltinModule('node:url').fileURLToPath(new URL('node_modules/dsh-company-pack/presets/_shared/delegation/skills/', baseUrl))"
 
           # ③ 工具面（preset 自包含，必须自己声明；R1 实证：不声明则会话无 fs/skill 工具）

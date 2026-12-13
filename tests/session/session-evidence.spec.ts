@@ -294,7 +294,7 @@ describe('默认 UX 红线包 judgeDrive（零审批 / 零超时 / 零越界读�
       waitingForHuman: false,
       tools: [
         { name: 'read', arguments: JSON.stringify({ file_path: `${pack}/content/AGENTS.md` }), isError: false, resultText: 'ok' },
-        { name: 'read', arguments: JSON.stringify({ file_path: `${pack}/presets/ceo/skills/tuning-a-role/SKILL.md` }), isError: false, resultText: 'ok' },
+        { name: 'read', arguments: JSON.stringify({ file_path: `${pack}/presets/_shared/cultivation/skills/tuning-a-role/SKILL.md` }), isError: false, resultText: 'ok' },
       ],
     }], ['no-outside-read-success'])
     expect(clean[0]?.pass).toBe(true)

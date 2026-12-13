@@ -119,6 +119,7 @@
     "feature/2026-11-08-vpeng-workflow-channel.md": "sha256:78c258a14ec9939d4ebb879fbb26e241bab2fd4e2db4d7a6f18634029ba3c92b",
     "feature/2026-11-09-subagent-identity-observable.md": "sha256:01ae586bd11c526490c7f061b529a3ce9b86ff13c5ad242246ec02902c938b47",
     "feature/2026-11-10-quality-loop-verdict-hash.md": "sha256:acac4ac2efa5bbae2eb8a4b2a6272e2fbb5fde5574c683ff9050400e8d2b33b7",
+    "feature/2026-12-09-role-capability-guidance.md": "sha256:bcf7490c687b9e033c949d7c297092f7ba5ca414b1c34fde0214bc8997bf8d82",
     "process/2026-09-22-agent-workflow-community-practice.md": "sha256:68dffda3b71adf84f0097c0523ec291f75889f597076e0de39ba94b6befd3c28",
     "process/2026-09-22-r4-workshop-flow.md": "sha256:80ce78b2f49b76b855f688d13b7ddad5730335b262bba909f8c9b9786effd936",
     "process/2026-09-25-longrun-goal-shape.md": "sha256:2d54413e254a5f6bab458ee4fad0a7a14af321c225cdab5e6c86d0e765e45581",

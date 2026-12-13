@@ -24,7 +24,7 @@ CEO 常驻 prefix 里曾经写着任务板、永久命名和唤醒的操作步�
 
 付出：组队纪律的改动要改 skill，并同 diff 更新回放快照里仍由 skill 注入的那一段。买到：常驻面更短、可缓存，变长和每轮变化都会在门禁里点名。
 
-相关：[角色能力指引不进 prefix](../feature/2026-12-09-role-capability-guidance.md)。
+相关：[角色能力指引不进 prefix](../feature/2026-12-13-shared-executive-role-tuning-skill.md)。
 
 ## 验证
 
