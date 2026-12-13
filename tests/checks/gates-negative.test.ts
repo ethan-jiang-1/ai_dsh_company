@@ -673,6 +673,15 @@ test('prepack-check 与 tools/dev/env.sh：发布拦截、bash/zsh 双 shell 隔
       env: { ...process.env, DSH_HOME: '', DSH_SKIP_SANDBOX_PROBE: '1' },
       encoding: 'utf8',
     })
+    if (
+      shell === 'zsh'
+      && process.platform !== 'darwin'
+      && res.error !== undefined
+      && 'code' in res.error
+      && res.error.code === 'ENOENT'
+    ) {
+      continue
+    }
     assert.equal(res.status, 0)
     assert.equal(res.stdout, expectedHome, `tools/dev/env.sh（${shell}）DSH_HOME 不一致`)
   }
@@ -695,7 +704,9 @@ test('handbook-budget 与 env.sh Seatbelt 失败保持 fail-closed', () => {
   } finally { rmSync(root, { recursive: true, force: true }) }
 
   const fakeEnv = readFileSync(join(ROOT, 'tools/dev/env.sh'), 'utf8')
+    .replace('elif [ "$(uname -s)" != "Darwin" ]; then', 'elif false; then')
     .replace("/usr/bin/sandbox-exec -p '(version 1)(allow default)' /usr/bin/true", 'false')
+  assert.ok(fakeEnv.includes('elif false; then'), 'fakeEnv 须命中 Darwin 守卫分支以便跨 OS 实测 Seatbelt 路径')
   const tmpEnvDir = mkdtempSync(join(tmpdir(), 'env-sandbox-fail-'))
   try {
     const patchedEnv = join(tmpEnvDir, 'env.sh')

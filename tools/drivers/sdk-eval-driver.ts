@@ -32,7 +32,15 @@ import type { BehaviorCorpusCase } from '../lib/eval/behavior-eval-corpus.ts'
 import type { VendorSdkClientModule } from './vendor-sdk-client.d.ts'
 
 const requireVendor = createRequire(import.meta.url)
-const { DeepSeekHarness } = requireVendor('../../vendor/dsh/packages/sdk/client/lib/index.js') as VendorSdkClientModule
+let cachedDeepSeekHarness: VendorSdkClientModule['DeepSeekHarness'] | undefined
+
+function loadDeepSeekHarness(): VendorSdkClientModule['DeepSeekHarness'] {
+  if (cachedDeepSeekHarness === undefined) {
+    const mod = requireVendor('../../vendor/dsh/packages/sdk/client/lib/index.js') as VendorSdkClientModule
+    cachedDeepSeekHarness = mod.DeepSeekHarness
+  }
+  return cachedDeepSeekHarness
+}
 
 const BRIDGE_PLUGIN = fileURLToPath(new URL('./sdk-eval-preset-bridge.ts', import.meta.url))
 
@@ -527,6 +535,7 @@ export async function runIsolatedPresetSession({
         : {}),
     }
 
+    const DeepSeekHarness = loadDeepSeekHarness()
     const harness = new DeepSeekHarness({
       dshBin: join(root, 'vendor/dsh/apps/cli/lib/bin.js'),
       profile: 'company-sdk',
