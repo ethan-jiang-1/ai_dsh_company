@@ -54,7 +54,7 @@ describe('tuning-a-role skill（角色能力指路）', () => {
       'Cultivate',
       'Cultivate <role>',
       'Start Cultivation Thread',
-      'awaiting your review',
+      'pending-count badge',
       'Charter & Rules',
       'Active Rules & Pending Suggestions',
       'cultivation_propose',

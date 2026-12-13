@@ -11,9 +11,9 @@ Never answer with repository paths, preset YAML, config edits, or a `.dsh-compan
 
 | Intent | Where to click | What happens |
 |---|---|---|
-| Add or correct one behavior ("before quoting, list three cost options") | Left sidebar **Dream Team HQ** -> **Executive Bench** tab -> the role card -> **Set rule**; or, on a formal motion / after a delivered artifact, the **Cultivate <role>** action under one of the replies | One sentence takes effect for that role; running sessions see it from their next turn; undo from the toast |
+| Add or correct one behavior ("before quoting, list three cost options") | Left sidebar **Dream Team HQ** -> **Executive Bench** tab -> the role card -> **Set rule** (the card needs an open company session; if it only offers *Start session*, start one from that card first); or, on a formal motion / after a delivered artifact, the **Cultivate <role>** action under one of the replies | One sentence takes effect for that role; running sessions see it from their next turn; undo from the toast |
 | Grow a reusable method or refine habits by talking | the same card -> **Cultivate** -> the **Cultivate <role>** page -> **Start Cultivation Thread** | A dedicated conversation about how the role works; adopted practices land in the company method layer, reload for new sessions, and survive pack upgrades |
-| Review what roles proposed | the role's **Cultivate <role>** page -> the pending-suggestions inbox there (the card shows "<n> awaiting your review") | The human adopts or rejects with a note; roles can only propose |
+| Review what roles proposed | the role's **Cultivate <role>** page -> the pending-suggestions inbox there (the card carries a pending-count badge) | The human adopts or rejects with a note; roles can only propose |
 | See or undo the rules already in force | **Dream Team HQ** -> **Charter & Rules** tab -> **Active Rules & Pending Suggestions** | Filter by executive, revoke in one click, verify effectiveness |
 | Company facts, policy lines, signatures | the run bundle's `kb/` (`company.md`, `policy-lines.md`, `org.md`, `owners.md`) | Facts you read; the user edits them, or asks you to draft the change |
 

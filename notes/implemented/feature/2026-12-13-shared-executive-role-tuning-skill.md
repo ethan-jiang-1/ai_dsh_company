@@ -38,6 +38,7 @@ Status: implemented
 
 - **买到**：任意高管被问「去哪调能力」都能给同一张准确地图；不再出现「没有设置页面」与仓库路径；共享一份内容，改界面时只改一处。
 - **付出**：每个高管的常驻 skill catalog 多 188B（六角色同增）；界面再改版时这份 skill 必须同 diff 更新（`tests/presets/tuning-skill.spec.ts` 钉住关键入口名，改名即红）。
+- **行为面已验（本轮实跑）**：真模型双问（`ceo` 与 `vp-eng`）均给出「HQ → 高管班子 → 卡上 Set rule / Cultivate → 专页 Start Cultivation Thread / 待批收件箱 / Charter & Rules」的入口，未宣称「没有设置页面」、未指仓库或 `.dsh-company/overrides/`、未使用退役旧按钮名，`vp-eng` 先加载本 skill 后作答且 `no-outside-read-success` 判绿。**未覆盖**：其余四位高管与 `zh`/`en` 逐语言的行为一致性仍未逐一取証，改 skill 或改界面后应重跑。
 
 ## 验证
 

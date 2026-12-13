@@ -48,7 +48,7 @@ pnpm exec tsx probes/analyze/explore-evidence-probe.ts --drive --isolated --pres
 ## 根因与证据
 
 1. **`tuning-a-role` 未随 Dec-10 UI 改版同步更新**：`23d9dfc7`（2026-12-09 14:17）写入的 `presets/ceo/skills/tuning-a-role/SKILL.md`（现行家 = `presets/_shared/cultivation/skills/tuning-a-role/SKILL.md`）第 14-16 行 仍写着旧 UI 流程（`Executive Bench -> Set rule`、`Executive Bench -> pick the role -> Start Cultivation Thread`、`the cultivation inbox in the same tab`、`Make a rule`），而次日 `1c988740` / `8614ddad` / `a1d3a2b6` 已改为「卡墙点击角色卡 `培养`（`Cultivate`）→ 进入角色下钻专页 → 在专页内查看待批建议与启动培养对话」，且消息下按钮已改为 `培养 <角色>`（仅正式推进/已交付/子代理可见）。
-2. **`tuning-a-role` 只挂在 `ceo`，其余 5 位高管完全缺席**：`presets/_shared/cultivation/skills/tuning-a-role/` 仅注册给 `ceo`，未通过 `_shared/skills/` 或各高管 `agent.cordis.yml` 下发（`cfo`/`cmo`/`coo`/`vp-eng`/`vp-sales` 的 `skills/` 均无此技能），且 `23d9dfc7` 明确登记「真模型行为未测」。非 CEO 角色没有任何产品入口地图，被问到「界面点哪里」只能自行猜测并翻查工作区文件与内部目录名。
+2. **`tuning-a-role` 只挂在 `ceo`，其余 5 位高管完全缺席**：`presets/ceo/skills/tuning-a-role/`（修复前的位置）仅注册给 `ceo`，未通过共享根或各高管 `agent.cordis.yml` 下发（`cfo`/`cmo`/`coo`/`vp-eng`/`vp-sales` 的 `skills/` 均无此技能），且 `23d9dfc7` 明确登记「真模型行为未测」。非 CEO 角色没有任何产品入口地图，被问到「界面点哪里」只能自行猜测并翻查工作区文件与内部目录名。
 
 ## 失败类与同类排查
 
