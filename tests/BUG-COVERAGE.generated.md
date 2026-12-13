@@ -7,10 +7,10 @@
 
 | 指标 | 数量 |
 |---|---|
-| 已修卡 | 664 |
-| 有具名守卫 | 559 |
+| 已修卡 | 669 |
+| 有具名守卫 | 564 |
 | 无具名守卫 | 105 |
-| 覆盖率 | 84.2% |
+| 覆盖率 | 84.3% |
 
 ## 守卫 → 事故（反查，按承接事故数倒序）
 
@@ -91,6 +91,8 @@
 | tests/client/ux/company-turn-tail.spec.ts | 3 | 399、417、599 |
 | tests/client/ux/contextual-actions.spec.ts | 3 | 393、469、541 |
 | tests/client/ux/huddle-ribbon.spec.ts | 3 | 583、587、598 |
+| tests/client/ux/inline-coaching-overlay.spec.ts | 3 | 628、670、673 |
+| tests/client/ux/subagent-chat-title.spec.ts | 3 | 636、668、679 |
 | tests/client/wiring/member-navigation.spec.ts | 3 | 464、602、621 |
 | tests/host/commands/signoff-language.spec.ts | 3 | 367、389、514 |
 | tests/host/cultivation/cultivation-context.spec.ts | 3 | 405、498、499 |
@@ -123,7 +125,6 @@
 | tests/client/ux/company-user-text.spec.ts | 2 | 417、448 |
 | tests/client/ux/register-s2-ux.spec.ts | 2 | 549、593 |
 | tests/client/ux/session-chrome.spec.ts | 2 | 445、581 |
-| tests/client/ux/subagent-chat-title.spec.ts | 2 | 636、668 |
 | tests/client/wiring/company-slot-register.spec.ts | 2 | 439、483 |
 | tests/client/wiring/dock-tab-strip-in-view.spec.ts | 2 | 569、589 |
 | tests/client/wiring/error-ring.spec.ts | 2 | 363、401 |
@@ -155,7 +156,7 @@
 | tests/client/cultivation/cultivation-actions.spec.ts | 1 | 629 |
 | tests/client/ui/delegation-card.spec.ts | 1 | 616 |
 | tests/client/ui/styles-contrast.spec.ts | 1 | 609 |
-| tests/client/ux/inline-coaching-overlay.spec.ts | 1 | 628 |
+| tests/client/ux/cultivation-selection-action.spec.ts | 1 | 669 |
 | tests/client/ux/register-s1-ux.spec.ts | 1 | 554 |
 | tests/client/wiring/company-session-adapters.spec.ts | 1 | 601 |
 | tests/client/wiring/error-relay.spec.ts | 1 | 401 |
@@ -183,6 +184,7 @@
 | tests/presets/delegation-retry.spec.ts | 1 | 049 |
 | tests/presets/product-type-coverage.spec.ts | 1 | 519 |
 | tests/presets/quality-loop.spec.ts | 1 | 428 |
+| tests/presets/tuning-skill.spec.ts | 1 | 671 |
 | tests/repo/ci-en-lane-coverage.spec.ts | 1 | 646 |
 | tests/repo/pack/shipped-comments.spec.ts | 1 | 210 |
 | tests/repo/release/dev-install.spec.ts | 1 | 424 |
@@ -880,10 +882,15 @@
 | 666 | 2026-12-09 | tests/client/cultivation/cultivation-board.spec.ts；tests/client/cultivation/cultivation-data.spec.ts；tests/client/ux/company-guide.spec.ts；tests/host/fs/safe-file.spec.ts；tests/tools/browser-audit.spec.ts |
 | 667 | 2026-12-09 | tests/tools/dev-instance.spec.ts |
 | 668 | 2026-12-10 | tests/client/ux/subagent-chat-title.spec.ts |
+| 669 | 2026-12-13 | tests/client/ux/cultivation-selection-action.spec.ts |
+| 670 | 2026-12-13 | tests/client/ux/inline-coaching-overlay.spec.ts |
+| 671 | 2026-12-13 | tests/presets/tuning-skill.spec.ts |
 | 672 | 2026-12-13 | tests/host/fs/workspace-fence.spec.ts |
+| 673 | 2026-12-13 | tests/client/ux/inline-coaching-overlay.spec.ts |
 | 674 | 2026-12-13 | tests/host/delegation/compliance-guards.spec.ts |
 | 675 | 2026-12-13 | tests/host/delegation/compliance-guards.spec.ts |
 | 676 | 2026-12-13 | tests/host/cultivation/cultivation-command.spec.ts |
 | 677 | 2026-12-13 | tests/host/commands/deliverables-command.spec.ts；tests/host/commands/settings-command.spec.ts |
 | 678 | 2026-12-13 | tests/host/fs/workspace-fence-rules.spec.ts |
+| 679 | 2026-12-13 | tests/client/ux/subagent-chat-title.spec.ts |
 | 680 | 2026-12-13 | tests/host/delegation/compliance-guards.spec.ts |
