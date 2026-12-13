@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join, posix } from 'node:path'
-import { structuralLines } from '../core/repo-markdown.ts'
+import type { MdastNode } from '../core/markdown-links.ts'
+import { parseGfmAst } from '../core/repo-markdown.ts'
 import { asRecord, errorMessage } from '../core/window-contract.ts'
 
 export const LEDGER_REL_PATH = '_backlog/_archive/ledger.json'
@@ -788,9 +789,17 @@ function normalizeArchiveCandidatePath(relPath: string): string {
   return beforeQuery.replace(/:\d+(?:-\d+)?$/, '').replace(/\/+$/, '')
 }
 
+function decodeArchiveComponentSafe(raw: string): string | null {
+  try {
+    return decodeURIComponent(raw)
+  } catch {
+    return null
+  }
+}
+
 function classifyPrunableArchiveRelPath(relPath: string): PrunableArchiveClassification | null {
   const norm = normalizeArchiveCandidatePath(relPath)
-  if (norm === '' || /[*<>…{}\s]/.test(norm)) return null
+  if (norm === '' || /[*<>…{}\r\n]/.test(norm)) return null
   const fixedMatch = /^_backlog\/_archive\/fixed_bugs\/BUG-(\d{3,})-[^/]+\.md$/.exec(norm)
   if (fixedMatch?.[1] !== undefined) {
     return { pool: 'fixed_bugs', bugNumber: Number(fixedMatch[1]), normalized: norm }
@@ -812,17 +821,37 @@ function classifyPrunableArchiveRelPath(relPath: string): PrunableArchiveClassif
   return null
 }
 
+/** Canonical archive pool pin key (`fixed_bugs/<file>`, `settled_issues/<file>`, or `research/<slug>`). */
+export function prunableArchivePinKey(relPath: string): string | null {
+  const classified = classifyPrunableArchiveRelPath(relPath)
+  if (classified === null) return null
+  if (classified.pool === 'research') return `_backlog/_archive/research/${classified.slug}`
+  return classified.normalized
+}
+
 /** Whether `relPath` targets an individual card or topic folder inside a GC-prunable archive pool. */
 export function isPrunableArchiveRelPath(relPath: string): boolean {
   return classifyPrunableArchiveRelPath(relPath) !== null
 }
 
 const ARCHIVE_REF_FIXTURE_RE = /(^|\/)zz+-/
-const BARE_ARCHIVE_TOKEN_RE = /_backlog\/_archive\/(?:fixed_bugs|settled_issues|research)\/[^\s`'")>\]。，、；：）」』】》]+/g
+const BARE_ARCHIVE_TOKEN_RE = new RegExp(
+  '(?:^|(?<![A-Za-z0-9_.:/-]))(\\.?\\/?_backlog\\/_archive\\/(?:fixed_bugs|settled_issues|research)\\/'
+  + '[^\\s`\'")>\\]。，、；：）」』】》]+)',
+  'g',
+)
 
 export interface PrunableArchiveRefHit {
   readonly line: number
   readonly target: string
+}
+
+function newlinesBefore(str: string, offset: number): number {
+  let count = 0
+  for (let i = 0; i < offset; i += 1) {
+    if (str.charCodeAt(i) === 10) count += 1
+  }
+  return count
 }
 
 /** Find references in active Markdown that point to GC-prunable `_backlog/_archive/` cards or topic trees. */
@@ -831,11 +860,15 @@ export function findPrunableArchiveRefsInMarkdown(noteFile: string, text: string
   const hits: PrunableArchiveRefHit[] = []
   const seen = new Set<string>()
   const pushHit = (line: number, candidate: string, resolveRelative: boolean): void => {
-    const clean = normalizeArchiveCandidatePath(candidate)
-    if (clean === '' || ARCHIVE_REF_FIXTURE_RE.test(clean) || /[*<>…{}\s]/.test(clean)) return
+    const rawClean = normalizeArchiveCandidatePath(candidate)
+    if (rawClean === '') return
+    if (resolveRelative && (rawClean.startsWith('/') || /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(rawClean))) return
+    const decoded = decodeArchiveComponentSafe(rawClean)
+    if (decoded === null) return
+    const clean = normalizeArchiveCandidatePath(decoded)
+    if (clean === '' || ARCHIVE_REF_FIXTURE_RE.test(clean) || /[*<>…{}\r\n]/.test(clean)) return
     let target = clean
     if (resolveRelative) {
-      if (clean.startsWith('/') || /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(clean)) return
       target = posix.normalize(posix.join(baseDir, clean))
       if (target.startsWith('..') || ARCHIVE_REF_FIXTURE_RE.test(target)) return
     }
@@ -846,22 +879,31 @@ export function findPrunableArchiveRefsInMarkdown(noteFile: string, text: string
     hits.push({ line, target })
   }
 
-  for (const item of structuralLines(text)) {
-    if (!item.structural) continue
-    const refDef = /^\s*\[[^\]]+\]:\s*(\S+)/.exec(item.text)
-    if (refDef?.[1] !== undefined) {
-      pushHit(item.lineNumber, refDef[1].replace(/^<|>$/g, ''), true)
+  const visit = (node: MdastNode): void => {
+    const startLine = node.position?.start.line ?? 1
+    if ((node.type === 'link' || node.type === 'image' || node.type === 'definition') && typeof node.url === 'string') {
+      pushHit(startLine, node.url, true)
+    } else if (node.type === 'inlineCode' && typeof node.value === 'string') {
+      const trimmed = node.value.trim()
+      if (!/\s/.test(trimmed) && (trimmed.startsWith('_backlog/_archive/') || trimmed.startsWith('./_backlog/_archive/'))) {
+        pushHit(startLine, trimmed, false)
+      } else {
+        for (const m of node.value.matchAll(BARE_ARCHIVE_TOKEN_RE)) {
+          if (m[1] !== undefined) pushHit(startLine + newlinesBefore(node.value, m.index), m[1], false)
+        }
+      }
+    } else if (node.type === 'text' && typeof node.value === 'string') {
+      for (const m of node.value.matchAll(BARE_ARCHIVE_TOKEN_RE)) {
+        if (m[1] !== undefined) pushHit(startLine + newlinesBefore(node.value, m.index), m[1], false)
+      }
     }
-    for (const m of item.text.matchAll(/\[[^\]\n]*\]\(([^)\s]+)\)/g)) {
-      const url = (m[1] ?? '').replace(/^<|>$/g, '')
-      pushHit(item.lineNumber, url, true)
-    }
-    const withoutLinks = item.text.replace(/\]\([^)\n]*\)/g, '')
-    for (const m of withoutLinks.matchAll(BARE_ARCHIVE_TOKEN_RE)) {
-      pushHit(item.lineNumber, m[0], false)
+    for (const child of node.children ?? []) {
+      visit(child)
     }
   }
-  return hits
+
+  visit(parseGfmAst(text))
+  return hits.sort((a, b) => a.line - b.line || a.target.localeCompare(b.target))
 }
 
 export function isPrunedArchiveRelPath(relPath: string, derived: DerivedPrunedIndex): boolean {
@@ -924,12 +966,32 @@ export function backlogEscapeStatsProblems(backlogRoot: string): string[] {
     return statsRead.problems
   }
   const ledgerRead = readBacklogArchiveLedger(repoRoot)
+  if (ledgerRead.exists && ledgerRead.ledger === null) {
+    return []
+  }
   if (!ledgerRead.exists || ledgerRead.ledger === null) {
+    if (statsRead.exists && statsRead.stats !== null) {
+      const orphanCount = totalFixedCountInEscapeStats(statsRead.stats)
+      if (orphanCount > 0) {
+        return [`${ESCAPE_STATS_REL_PATH}: 缺少 ${LEDGER_REL_PATH}，但存在 ${String(orphanCount)} 条孤立冷账逃逸统计`]
+      }
+    }
     return []
   }
   const derived = derivePrunedIds(ledgerRead.ledger)
   const expectedFixed = countBugIntervals(derived.bugIntervals) - derived.nonFixedBugIds.size
-  if (expectedFixed <= 0) return []
+  if (expectedFixed <= 0) {
+    if (statsRead.exists && statsRead.stats !== null) {
+      const extraFixed = totalFixedCountInEscapeStats(statsRead.stats)
+      if (extraFixed > 0) {
+        return [
+          `${ESCAPE_STATS_REL_PATH}: 累计已修卡数 (${String(extraFixed)}) `
+          + `与 ${LEDGER_REL_PATH} 已剪枝已修卡数 (${String(expectedFixed)}) 不一致`,
+        ]
+      }
+    }
+    return []
+  }
   if (!statsRead.exists || statsRead.stats === null) {
     return [`${LEDGER_REL_PATH}: 已剪枝 ${String(expectedFixed)} 张已修缺陷卡，但缺少 ${ESCAPE_STATS_REL_PATH}`]
   }

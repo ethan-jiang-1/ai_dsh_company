@@ -31,6 +31,7 @@ import {
   normalizeBugIntervals,
   parseBacklogArchiveLedger,
   parseBacklogEscapeStatsFile,
+  prunableArchivePinKey,
   readBacklogArchiveLedger,
   readBacklogEscapeStatsFile,
   renderBacklogArchiveLedger,
@@ -439,6 +440,30 @@ describe('backlog-ledger: 盘面读取、L0-L1 非重检查与逃逸滚动统计
     writeRel(root, ESCAPE_STATS_REL_PATH, renderBacklogEscapeStatsFile(statsFile))
     expect(backlogEscapeStatsProblems(join(root, '_backlog'))).toEqual([])
 
+    // Orphan escape-stats.json when ledger.json missing, and non-zero stats when expectedFixed === 0
+    rmSync(join(root, LEDGER_REL_PATH))
+    expect(backlogEscapeStatsProblems(join(root, '_backlog'))[0]).toContain('孤立冷账逃逸统计')
+    writeRel(root, LEDGER_REL_PATH, renderBacklogArchiveLedger({
+      version: 1,
+      updatedAt: '2026-12-13T00:00:00Z',
+      watermark: { maxPrunedBugId: 11, maxPrunedIssueDate: '' },
+      epochs: [{
+        id: 'epoch-001',
+        gcAt: '2026-12-13T00:00:00Z',
+        parentSha: 'b'.repeat(40),
+        settledIssues: [],
+        bugIntervals: [[11, 11]],
+        nonFixedBugIds: [11],
+        postRatchetBugIntervals: [],
+        research: [],
+        pinnedOut: [],
+        prunedCount: 1,
+        prunedBytes: 128,
+      }],
+    }))
+    expect(backlogEscapeStatsProblems(join(root, '_backlog'))[0]).toContain('已剪枝已修卡数 (0) 不一致')
+    writeRel(root, LEDGER_REL_PATH, renderBacklogArchiveLedger(ledger))
+
     // Direct escape-ledger helpers & edge fallback branches
     expect(classLabelForId(999)).toBe('纯逻辑 / 数据变换')
     expect(extractBugModules('BUG-900-singleword.md', '# plain')).toEqual(['theme:singleword'])
@@ -546,11 +571,16 @@ describe('backlog-ledger: 盘面读取、L0-L1 非重检查与逃逸滚动统计
       '> Owns: `_backlog/_archive/README.md#退役约束`',
       '',
       '合法 hub：[fixed](../../../_backlog/_archive/fixed_bugs/README.md) 与 `_backlog/_archive/AGENTS.md`。',
+      '外部 URL 忽略：[ext](https://example.com/_backlog/_archive/fixed_bugs/BUG-099-ext.md) 与 `https://example.com/_backlog/_archive/fixed_bugs/BUG-098-ext.md`。',
       '违规链接：[BUG-001](../../../_backlog/_archive/fixed_bugs/BUG-001-foo.md) 和 [issue](../../../_backlog/_archive/settled_issues/2026-11-01-bar.md)。',
-      '违规裸路径：`_backlog/_archive/research/topic-b/2026-11-01-doc.md:10`。',
+      '带标题与转义与括号：[titled](../../../_backlog/_archive/fixed_bugs/BUG-003-t.md "title")、',
+      '[enc](../../../_backlog/_archive/settled%5Fissues/2026-11-01-enc.md?v=1#s)、[spaced](../../../_backlog/_archive/research/my%20topic/README.md)、',
+      '[nested](../../../_backlog/_archive/fixed_bugs/BUG-005-(1).md) 与 [angle](<../../../_backlog/_archive/fixed_bugs/BUG-006-(1).md>)。',
+      '违规裸路径：`_backlog/_archive/research/topic-b/2026-11-01-doc.md:10` 与 `_backlog/_archive/fixed_bugs/BUG-007-(1).md`。',
       '负例占位忽略：`_backlog/_archive/settled_issues/zz-probe.md` 与 `_backlog/_archive/research/<slug>/`。',
       '```md',
       '[fenced](../../../_backlog/_archive/fixed_bugs/BUG-002-fenced.md)',
+      '`_backlog/_archive/fixed_bugs/BUG-097-fenced.md`',
       '```',
       '',
       '[ref]: ../../../_backlog/_archive/settled_issues/2026-10-01-ref.md',
@@ -558,10 +588,19 @@ describe('backlog-ledger: 盘面读取、L0-L1 非重检查与逃逸滚动统计
 
     const hits = findPrunableArchiveRefsInMarkdown('notes/implemented/process/2026-12-13-sample.md', md)
     expect(hits).toEqual([
-      { line: 8, target: '_backlog/_archive/fixed_bugs/BUG-001-foo.md' },
-      { line: 8, target: '_backlog/_archive/settled_issues/2026-11-01-bar.md' },
-      { line: 9, target: '_backlog/_archive/research/topic-b/2026-11-01-doc.md' },
-      { line: 15, target: '_backlog/_archive/settled_issues/2026-10-01-ref.md' },
+      { line: 9, target: '_backlog/_archive/fixed_bugs/BUG-001-foo.md' },
+      { line: 9, target: '_backlog/_archive/settled_issues/2026-11-01-bar.md' },
+      { line: 10, target: '_backlog/_archive/fixed_bugs/BUG-003-t.md' },
+      { line: 11, target: '_backlog/_archive/research/my topic/README.md' },
+      { line: 11, target: '_backlog/_archive/settled_issues/2026-11-01-enc.md' },
+      { line: 12, target: '_backlog/_archive/fixed_bugs/BUG-005-(1).md' },
+      { line: 12, target: '_backlog/_archive/fixed_bugs/BUG-006-(1).md' },
+      { line: 13, target: '_backlog/_archive/fixed_bugs/BUG-007-(1).md' },
+      { line: 13, target: '_backlog/_archive/research/topic-b/2026-11-01-doc.md' },
+      { line: 20, target: '_backlog/_archive/settled_issues/2026-10-01-ref.md' },
     ])
+    expect(prunableArchivePinKey('_backlog/_archive/research/topic-b/2026-11-01-doc.md')).toBe('_backlog/_archive/research/topic-b')
+    expect(prunableArchivePinKey('_backlog/_archive/fixed_bugs/BUG-001-foo.md')).toBe('_backlog/_archive/fixed_bugs/BUG-001-foo.md')
+    expect(prunableArchivePinKey('_backlog/_archive/AGENTS.md')).toBeNull()
   })
 })

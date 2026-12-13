@@ -542,6 +542,30 @@ test('notes-format：删「Status 与目录同轴」判据 → 状态错位漏�
   }
 })
 
+test('notes-format：删「活跃 Note 禁引可剪枝归档路径」→ 物理归档单卡引用漏过', async () => {
+  const root = fixture({
+    ...NOTES_CARRIER_FILES,
+    'docs/a.md': '# a\n',
+    'tests/p.spec.ts': '// p\n',
+    'notes/implemented/process/2026-12-13-archive-ref.md':
+      '# Agent Note: x\n\nStatus: implemented\n\n> Owns: `docs/a.md`\n> Pin: `tests/p.spec.ts`\n> Supersedes: 无\n\n'
+      + '## 问题\n\n[BUG-001](../../../_backlog/_archive/fixed_bugs/BUG-001-x.md)\n\n'
+      + '## 决定\n\nx\n\n## 备选方案\n\nx\n\n## 后果\n\nx\n',
+  })
+  const mutated = await mutant(
+    'notes-format',
+    'const archiveRefs = findPrunableArchiveRefsInMarkdown(note.file, note.text)',
+    'const archiveRefs: readonly { line: number; target: string }[] = []',
+  )
+  try {
+    assert.match(invoke(notesFormat, root).problems.join(), /可剪枝归档物理路径/)
+    assert.deepEqual(invoke(mutated.mod, root).problems, [])
+  } finally {
+    mutated.cleanup()
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
 // ── 5. notes-archive-seal（1 分支：状态行与目录同轴漏过）─────────────────────────
 
 test('notes-archive-seal：删「Status 必须是 implemented」→ 状态错位归档件漏过', async () => {
@@ -719,6 +743,41 @@ test('backlog-liveness：删「待落地可执行标记」与「归档去向=not
   } finally {
     mutWatermark.cleanup()
     rmSync(rootStaleWatermark, { recursive: true, force: true })
+  }
+
+  const rootMissingEscapeStats = fixture(minimalBacklogFiles({
+    '_backlog/bugs/README.md': '# bugs\n\nNext BUG ID = 20\n',
+    '_backlog/_archive/ledger.json': JSON.stringify({
+      version: 1,
+      updatedAt: '2026-12-13T00:00:00Z',
+      watermark: { maxPrunedBugId: 10, maxPrunedIssueDate: '' },
+      epochs: [{
+        id: 'epoch-001',
+        gcAt: '2026-12-13T00:00:00Z',
+        parentSha: 'a'.repeat(40),
+        settledIssues: [],
+        bugIntervals: [[1, 10]],
+        nonFixedBugIds: [],
+        postRatchetBugIntervals: [],
+        research: [],
+        pinnedOut: [],
+        prunedCount: 10,
+        prunedBytes: 1024,
+      }],
+    }),
+  }))
+  const mutEscapeStats = await libMutant(
+    'backlog-liveness',
+    'problems.push(...backlogEscapeStatsProblems(backlogRoot))',
+    '/* mutated: escape-stats check dropped */',
+  )
+  try {
+    assert.match(backlogLivenessProblems(join(rootMissingEscapeStats, '_backlog')).join(), /缺少 _backlog\/_archive\/escape-stats\.json/)
+    assert.ok(mutEscapeStats.mod.backlogLivenessProblems)
+    assert.deepEqual(mutEscapeStats.mod.backlogLivenessProblems(join(rootMissingEscapeStats, '_backlog')), [])
+  } finally {
+    mutEscapeStats.cleanup()
+    rmSync(rootMissingEscapeStats, { recursive: true, force: true })
   }
 })
 

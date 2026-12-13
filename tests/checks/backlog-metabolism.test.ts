@@ -11,9 +11,21 @@ import * as backlogLivenessGate from '../../checks/gates/backlog-liveness.ts'
 import * as companyRootCarriersGate from '../../checks/gates/company-root-carriers.ts'
 import * as guardRedRecordGate from '../../checks/gates/guard-red-record.ts'
 import * as retiredPathGate from '../../checks/gates/retired-path.ts'
-import { applyBacklogGc, collectLiveArchivePins, planBacklogGc, renderArchivePoolReadme } from '../../tools/repo/backlog-gc.ts'
+import {
+  applyBacklogGc,
+  collectLiveArchivePins,
+  planBacklogGc,
+  renderArchivePoolReadme,
+  writeAtomic,
+  writeL1StateFiles,
+} from '../../tools/repo/backlog-gc.ts'
 import { listBacklogEpochs, lookupBacklogHistory, normalizeHistoryQuery } from '../../tools/repo/backlog-history.ts'
-import { ESCAPE_STATS_REL_PATH, readBacklogArchiveLedger, readBacklogEscapeStatsFile } from '../../tools/lib/repo/backlog-ledger.ts'
+import {
+  ESCAPE_STATS_REL_PATH,
+  LEDGER_REL_PATH,
+  readBacklogArchiveLedger,
+  readBacklogEscapeStatsFile,
+} from '../../tools/lib/repo/backlog-ledger.ts'
 import { loadBugRecords } from '../../tools/lib/repo/escape-ledger.ts'
 
 const GIT_ENV = {
@@ -209,11 +221,28 @@ test('backlog:gc 与 backlog:history 端到端闭环（dry-run / 脏树拒绝 / 
   const { root, initialSha } = buildArchiveRepoFixture()
   try {
     // 0. Live pin extraction covers markdown links, backticks, CJK prose, tests/**/*.md, and snapshots/README.md
-    writeFileRel(root, 'tests/pin-check.md', '> Ref: `_backlog/_archive/research/old-topic/`。\n')
+    // while ignoring fenced blocks, placeholders, external URLs, and zz- fixtures (P5 Finding 4)
+    writeFileRel(
+      root,
+      'tests/pin-check.md',
+      [
+        '> Ref: `_backlog/_archive/research/old-topic/`。',
+        '> Ignore placeholders: `_backlog/_archive/research/**`, `_backlog/_archive/research/<slug>/`,',
+        '> `_backlog/_archive/settled_issues/zz-probe.md`, `https://example.com/_backlog/_archive/fixed_bugs/BUG-001-alpha.md`。',
+        '```md',
+        '[fenced-pin](../_backlog/_archive/fixed_bugs/BUG-003-retracted.md)',
+        '```',
+      ].join('\n') + '\n',
+    )
     writeFileRel(root, 'snapshots/README.md', '# snapshots\n\nSee _backlog/_archive/fixed_bugs/BUG-002-pinned.md。\n')
     const pinsWithTest = collectLiveArchivePins(root)
     assert.equal(pinsWithTest.has('_backlog/_archive/research/old-topic'), true)
     assert.equal(pinsWithTest.has('_backlog/_archive/fixed_bugs/BUG-002-pinned.md'), true)
+    assert.equal(pinsWithTest.has('_backlog/_archive/fixed_bugs/BUG-001-alpha.md'), false)
+    assert.equal(pinsWithTest.has('_backlog/_archive/fixed_bugs/BUG-003-retracted.md'), false)
+    assert.equal(pinsWithTest.has('_backlog/_archive/research/**'), false)
+    assert.equal(pinsWithTest.has('_backlog/_archive/research/<slug'), false)
+    assert.equal(pinsWithTest.has('_backlog/_archive/settled_issues/zz-probe.md'), false)
     rmSync(join(root, 'tests/pin-check.md'))
     const pins = collectLiveArchivePins(root)
     assert.equal(pins.has('_backlog/_archive/fixed_bugs/BUG-002-pinned.md'), true)
@@ -373,19 +402,51 @@ test('backlog:gc 与 backlog:history 端到端闭环（dry-run / 脏树拒绝 / 
     )
     writeFileRel(root, '_backlog/bugs/README.md', '# bugs\n\nNext BUG ID = 220\n')
 
-    // 7c. backlog-liveness rejects broken link in _backlog/triggers.md and missing/corrupt escape-stats.json
+    // 7c. backlog-liveness rejects broken link in _backlog/triggers.md and missing/corrupt/unconserved escape-stats.json
     const origStatsText = readFileSync(join(root, ESCAPE_STATS_REL_PATH), 'utf8')
     rmSync(join(root, ESCAPE_STATS_REL_PATH))
     assert.equal(
       runGateMsgs(backlogLivenessGate, root).some(m => m.startsWith('FAIL backlog-liveness:') && m.includes('escape-stats.json')),
       true,
     )
+    assert.throws(() => planBacklogGc(root), /拒绝规划 GC/)
+
     writeFileRel(root, ESCAPE_STATS_REL_PATH, '{broken json')
     assert.equal(
       runGateMsgs(backlogLivenessGate, root).some(m => m.startsWith('FAIL backlog-liveness:') && m.includes('JSON 解析失败')),
       true,
     )
+    const driftedStats = JSON.parse(origStatsText) as Record<string, unknown>
+    driftedStats.olderFixedCount = 99
+    writeFileRel(root, ESCAPE_STATS_REL_PATH, `${JSON.stringify(driftedStats, null, 2)}\n`)
+    assert.equal(
+      runGateMsgs(backlogLivenessGate, root).some(m => m.startsWith('FAIL backlog-liveness:') && m.includes('累计已修卡数')),
+      true,
+    )
+    assert.throws(() => planBacklogGc(root), /累计已修卡数/)
     writeFileRel(root, ESCAPE_STATS_REL_PATH, origStatsText)
+
+    // Rollback & temp cleanup guarantees on writeL1StateFiles / writeAtomic (P5 Finding 2)
+    const ledgerAbs = join(root, LEDGER_REL_PATH)
+    const statsAbs = join(root, ESCAPE_STATS_REL_PATH)
+    const beforeRollback = readFileSync(ledgerAbs, 'utf8')
+    assert.throws(
+      () => {
+        writeL1StateFiles(ledgerAbs, '{"mutated":true}\n', statsAbs, '{"s":1}\n', (path, content) => {
+          if (path === statsAbs) throw new Error('disk full on second file')
+          writeAtomic(path, content)
+        })
+      },
+      /disk full on second file/,
+    )
+    assert.equal(readFileSync(ledgerAbs, 'utf8'), beforeRollback)
+    const dirCollisionTarget = join(root, '_backlog/_archive/zz-dir-target')
+    mkdirSync(dirCollisionTarget, { recursive: true })
+    assert.throws(() => {
+      writeAtomic(dirCollisionTarget, 'x')
+    })
+    assert.equal(existsSync(join(root, `_backlog/_archive/.tmp-zz-dir-target-${String(process.pid)}`)), false)
+    rmSync(dirCollisionTarget, { recursive: true, force: true })
 
     writeFileRel(root, '_backlog/triggers.md', '# triggers\n\n- [dead](_archive/fixed_bugs/BUG-001-alpha.md)\n')
     assert.equal(
@@ -394,29 +455,50 @@ test('backlog:gc 与 backlog:history 端到端闭环（dry-run / 脏树拒绝 / 
     )
     writeFileRel(root, '_backlog/triggers.md', '# triggers\n')
 
-    // 7c-2. >120 cards in L0 fixed_bugs emits non-blocking WARN backlog-gc-due while keeping OK backlog-liveness
+    // 7c-2. >120 cards in L0 fixed_bugs & settled_issues emit non-blocking WARN backlog-gc-due even on cache hit
     const savedBugsReadme = readFileSync(join(root, '_backlog/_archive/fixed_bugs/README.md'), 'utf8')
-    const extraLines: string[] = []
+    const savedIssuesReadme = readFileSync(join(root, '_backlog/_archive/settled_issues/README.md'), 'utf8')
+    const extraBugLines: string[] = []
+    const extraIssueLines: string[] = []
     for (let id = 300; id < 425; id += 1) {
-      const name = `BUG-${String(id)}-extra.md`
+      const bugName = `BUG-${String(id)}-extra.md`
       writeFileRel(
         root,
-        `_backlog/_archive/fixed_bugs/${name}`,
-        `---\nstatus: 已修\nseverity: P2\nopened: 2026-12-10\n---\n\n# extra ${String(id)}\n> 严重级别：P2 ｜ 发现：2026-12-10 ｜ 状态：已修（2026-12-10）\n> 留痕：none — pressure\n`,
+        `_backlog/_archive/fixed_bugs/${bugName}`,
+        `---\nstatus: 已修\nseverity: P2\nopened: 2026-12-10\n---\n\n# extra ${String(id)}\n`
+        + '> 严重级别：P2 ｜ 发现：2026-12-10 ｜ 状态：已修（2026-12-10）\n> 留痕：none — pressure\n',
       )
-      extraLines.push(`- [BUG-${String(id)}](${name})`)
+      extraBugLines.push(`- [BUG-${String(id)}](${bugName})`)
+      const issueName = `2026-12-10-extra-${String(id)}.md`
+      writeFileRel(
+        root,
+        `_backlog/_archive/settled_issues/${issueName}`,
+        `---\nstatus: 已结\nopened: 2026-12-10\n---\n\n# issue ${String(id)}\n`
+        + '> 立卡：2026-12-10 ｜ 状态：已结 ｜ 毕业：不做 ｜ 可关闭：是 ｜ 审查：agent — ok\n> **结论/去向**：none — pressure\n',
+      )
+      extraIssueLines.push(`- [${issueName}](${issueName})`)
     }
     writeFileRel(root, '_backlog/bugs/README.md', '# bugs\n\nNext BUG ID = 999\n')
-    writeFileRel(root, '_backlog/_archive/fixed_bugs/README.md', `${savedBugsReadme}\n${extraLines.join('\n')}\n`)
-    const pressureMsgs = runGateMsgs(backlogLivenessGate, root)
-    assert.equal(pressureMsgs.some(m => m.startsWith('WARN backlog-gc-due:') && m.includes('超过软水位 120')), true)
-    assert.equal(pressureMsgs.some(m => m.startsWith('OK backlog-liveness')), true)
-    assert.equal(pressureMsgs.some(m => m.startsWith('FAIL')), false)
+    writeFileRel(root, '_backlog/_archive/fixed_bugs/README.md', `${savedBugsReadme}\n${extraBugLines.join('\n')}\n`)
+    writeFileRel(root, '_backlog/_archive/settled_issues/README.md', `${savedIssuesReadme}\n${extraIssueLines.join('\n')}\n`)
+    runGitChecked(root, ['add', '-A'])
+    runGitChecked(root, ['commit', '-q', '-m', 'populate 125 pressure cards in clean archive'])
+    // First run populates archive cache; second run hits cache (`cacheHit === true`) and still warns twice!
+    const pressureCold = runGateMsgs(backlogLivenessGate, root)
+    assert.equal(pressureCold.filter(m => m.startsWith('WARN backlog-gc-due:')).length, 2)
+    const pressureWarm = runGateMsgs(backlogLivenessGate, root)
+    assert.equal(pressureWarm.filter(m => m.startsWith('WARN backlog-gc-due:')).length, 2)
+    assert.equal(pressureWarm.some(m => m.startsWith('OK backlog-liveness')), true)
+    assert.equal(pressureWarm.some(m => m.startsWith('FAIL')), false)
     for (let id = 300; id < 425; id += 1) {
       rmSync(join(root, `_backlog/_archive/fixed_bugs/BUG-${String(id)}-extra.md`))
+      rmSync(join(root, `_backlog/_archive/settled_issues/2026-12-10-extra-${String(id)}.md`))
     }
     writeFileRel(root, '_backlog/_archive/fixed_bugs/README.md', savedBugsReadme)
+    writeFileRel(root, '_backlog/_archive/settled_issues/README.md', savedIssuesReadme)
     writeFileRel(root, '_backlog/bugs/README.md', '# bugs\n\nNext BUG ID = 220\n')
+    runGitChecked(root, ['add', '-A'])
+    runGitChecked(root, ['commit', '-q', '-m', 'restore clean archive after pressure check'])
 
     // 7d. retired-path STILL catches unrecorded manual deletion outside ledger.json
     rmSync(join(root, '_backlog/_archive/settled_issues/261210-newest.md'))

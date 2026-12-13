@@ -5,7 +5,6 @@ import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { markdownLinkTargets } from '../lib/core/markdown-links.ts'
 import { headingSections, parseFrontmatter, splitGfmTableCells, structuralLines } from '../lib/core/repo-markdown.ts'
 import { repositoryRoot as DEFAULT_ROOT } from '../lib/core/repository-layout.ts'
 import { errorMessage, unknownText } from '../lib/core/window-contract.ts'
@@ -20,9 +19,12 @@ import {
   type DerivedPrunedIndex,
   type PrunedFixedBugStatInput,
   type ResearchLedgerSummary,
+  backlogEscapeStatsProblems,
+  backlogLedgerProblems,
   countBugIntervals,
   derivePrunedIds,
   emptyBacklogArchiveLedger,
+  findPrunableArchiveRefsInMarkdown,
   formatBugId,
   idsToBugIntervals,
   isPrunedArchiveRelPath,
@@ -32,6 +34,7 @@ import {
   mergeBugIntervals,
   parseBacklogArchiveLedger,
   parseBacklogEscapeStatsFile,
+  prunableArchivePinKey,
   readBacklogArchiveLedger,
   readBacklogEscapeStatsFile,
   renderBacklogArchiveLedger,
@@ -108,42 +111,14 @@ function walkLiveMarkdownFiles(root: string): string[] {
   return out.sort()
 }
 
-function recordPinFromArchiveRel(relPath: string, pins: Set<string>): void {
-  const clean = relPath.replace(/\\/g, '/').replace(/^\.\//, '')
-  const fixedMatch = /^_backlog\/_archive\/fixed_bugs\/(BUG-\d{3,}-[^/]+\.md)$/.exec(clean)
-  if (fixedMatch?.[1] !== undefined) {
-    pins.add(`_backlog/_archive/fixed_bugs/${fixedMatch[1]}`)
-    return
-  }
-  const issueMatch = /^_backlog\/_archive\/settled_issues\/([^/]+\.md)$/.exec(clean)
-  if (issueMatch?.[1] !== undefined && issueMatch[1] !== 'README.md' && issueMatch[1] !== 'AGENTS.md') {
-    pins.add(`_backlog/_archive/settled_issues/${issueMatch[1]}`)
-    return
-  }
-  const researchMatch = /^_backlog\/_archive\/research\/([^/]+)(?:\/.*)?$/.exec(clean)
-  if (researchMatch?.[1] !== undefined && researchMatch[1] !== 'README.md' && researchMatch[1] !== 'AGENTS.md') {
-    pins.add(`_backlog/_archive/research/${researchMatch[1]}`)
-  }
-}
-
 export function collectLiveArchivePins(root: string): Set<string> {
   const pins = new Set<string>()
-  const backtickRe = /`([^`\n]+)`/g
-  const bareArchiveRe = /_backlog\/_archive\/(?:fixed_bugs|settled_issues|research)\/[^\s`'")>\]。，、；：）」』】》]+/g
-
   for (const fullPath of walkLiveMarkdownFiles(root)) {
+    const relFile = relative(root, fullPath).replaceAll('\\', '/')
     const text = readFileSync(fullPath, 'utf8')
-    for (const target of markdownLinkTargets(fullPath, text)) {
-      const relTarget = relative(root, target).replaceAll('\\', '/')
-      recordPinFromArchiveRel(relTarget, pins)
-    }
-    for (const m of text.matchAll(backtickRe)) {
-      const raw = (m[1] ?? '').split('#')[0]?.replace(/:\d+(?:-\d+)?$/, '') ?? ''
-      if (raw.includes('_backlog/_archive/')) recordPinFromArchiveRel(raw, pins)
-    }
-    for (const m of text.matchAll(bareArchiveRe)) {
-      const clean = m[0].split('#')[0]?.replace(/:\d+(?:-\d+)?$/, '') ?? ''
-      recordPinFromArchiveRel(clean, pins)
+    for (const hit of findPrunableArchiveRefsInMarkdown(relFile, text)) {
+      const pinKey = prunableArchivePinKey(hit.target)
+      if (pinKey !== null) pins.add(pinKey)
     }
   }
   return pins
@@ -379,6 +354,11 @@ export function planBacklogGc(root: string, options: GcPlanOptions = {}): GcPlan
   const statsRead = readBacklogEscapeStatsFile(root)
   if (statsRead.exists && statsRead.problems.length > 0) {
     throw new Error(`现行 escape-stats.json 无效，拒绝规划 GC：${statsRead.problems.join('; ')}`)
+  }
+  const backlogDir = join(root, '_backlog')
+  const preflightProblems = [...backlogLedgerProblems(backlogDir), ...backlogEscapeStatsProblems(backlogDir)]
+  if (preflightProblems.length > 0) {
+    throw new Error(`现行 L1 账本与热池/统计不一致，拒绝规划 GC：${preflightProblems.join('; ')}`)
   }
   const currentLedger = ledgerRead.ledger ?? emptyBacklogArchiveLedger(gcAt)
   const currentEscapeStats = statsRead.stats
@@ -736,11 +716,36 @@ export interface GcApplyResult {
   plan: GcPlanResult
 }
 
-function writeAtomic(filePath: string, content: string): void {
+export function writeAtomic(filePath: string, content: string): void {
   mkdirSync(dirname(filePath), { recursive: true })
   const tmpPath = join(dirname(filePath), `.tmp-${basename(filePath)}-${String(process.pid)}`)
-  writeFileSync(tmpPath, content, 'utf8')
-  renameSync(tmpPath, filePath)
+  try {
+    writeFileSync(tmpPath, content, 'utf8')
+    renameSync(tmpPath, filePath)
+  } catch (error) {
+    rmSync(tmpPath, { force: true })
+    throw error
+  }
+}
+
+export function writeL1StateFiles(
+  ledgerPath: string,
+  ledgerText: string,
+  statsPath: string | null,
+  statsText: string | null,
+  writeFn: (path: string, content: string) => void = writeAtomic,
+): void {
+  const prevLedgerRaw = existsSync(ledgerPath) ? readFileSync(ledgerPath, 'utf8') : null
+  writeFn(ledgerPath, ledgerText)
+  if (statsPath !== null && statsText !== null) {
+    try {
+      writeFn(statsPath, statsText)
+    } catch (error) {
+      if (prevLedgerRaw === null) rmSync(ledgerPath, { force: true })
+      else writeFn(ledgerPath, prevLedgerRaw)
+      throw error
+    }
+  }
 }
 
 export function applyBacklogGc(root: string, options: GcApplyOptions = {}): GcApplyResult {
@@ -795,10 +800,12 @@ export function applyBacklogGc(root: string, options: GcApplyOptions = {}): GcAp
     }
   }
 
-  writeAtomic(join(root, LEDGER_REL_PATH), ledgerText)
-  if (statsText !== null) {
-    writeAtomic(join(root, ESCAPE_STATS_REL_PATH), statsText)
-  }
+  writeL1StateFiles(
+    join(root, LEDGER_REL_PATH),
+    ledgerText,
+    plan.nextEscapeStats !== null ? join(root, ESCAPE_STATS_REL_PATH) : null,
+    statsText,
+  )
 
   for (const bug of plan.prunedBugs) {
     unlinkSync(join(root, bug.relPath))

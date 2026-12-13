@@ -299,10 +299,21 @@ test('活跃 implemented/rejected 禁止直连可剪枝 _backlog/_archive 单卡
   assert.ok(hasProblem(rejectedResearch, '可剪枝归档物理路径'))
 
   const allowedPermanent = makeNote({
-    body: `${FULL_IMPLEMENTED}\n规则：[AGENTS](../../../_backlog/_archive/AGENTS.md)、[fixed](../../../_backlog/_archive/fixed_bugs/README.md) 与 \`BUG-001\` / \`settled_issue: 2026-11-01-x\` / \`research:some-topic\`。\n`
+    body: `${FULL_IMPLEMENTED}\n`
+      + '规则：[AGENTS](../../../_backlog/_archive/AGENTS.md)、[fixed](../../../_backlog/_archive/fixed_bugs/README.md)、\n'
+      + '外部：[ext](https://example.com/_backlog/_archive/fixed_bugs/BUG-003-ext.md) 与 `https://example.com/_backlog/_archive/fixed_bugs/BUG-004-ext.md`、\n'
+      + '逻辑：`BUG-001` / `settled_issue: 2026-11-01-x` / `research:some-topic`。\n'
       + '```md\n[fenced](../../../_backlog/_archive/fixed_bugs/BUG-002-x.md)\n```\n',
   })
   assert.deepEqual(problemsOf(allowedPermanent), [])
+
+  const titledAndEncoded = makeNote({
+    body: `${FULL_IMPLEMENTED}\n`
+      + '[titled](../../../_backlog/_archive/fixed_bugs/BUG-005-x.md "title") / '
+      + '[encoded](../../../_backlog/_archive/fixed_bugs/BUG-006%2Dx.md) / '
+      + '[nested](../../../_backlog/_archive/fixed_bugs/BUG-007-(1).md)\n',
+  })
+  assert.ok(hasProblem(titledAndEncoded, '共 3 处'))
 
   const proposedExempt = makeNote({
     lifecycle: 'proposed',
