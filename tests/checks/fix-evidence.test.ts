@@ -74,12 +74,16 @@ const evidence = (
   `- 提交：commit ${sha}`,
 ]
 
-function gate(dir: string): { readonly problems: string[]; readonly okLine: string; readonly warns: string[] } {
+function gate(
+  dir: string,
+  extra: { readonly noCache?: boolean } = {},
+): { readonly problems: string[]; readonly okLine: string; readonly warns: string[] } {
   const problems: string[] = []
   const warns: string[] = []
   let okLine = ''
   run({
     root: dir,
+    ...extra,
     ok: (line: string) => { okLine = line },
     fail: (_name: string, detail: string) => problems.push(detail),
     warn: (name: string, detail: string) => warns.push(`${name}: ${detail}`),
@@ -469,5 +473,69 @@ test('浅克隆不可达提交：有 warn 通道时发 fix-evidence-shallow 告�
       evidence: evidence('11111111', 'packages/demo/a.ts', '- 红：`sh -c "echo bad"`', '- 绿：`sh -c "echo bad"`'),
     })
     assert.match(gate(dir).problems.join('；'), /sh -c 是内联脚本/)
+  } finally { cleanup() }
+})
+
+// 负例留证 2026-12-13：Issue 2 —— 验证 archive-cache 对干净归档命中复用；改动/未跟踪坏卡、
+//   改 package.json scripts、历史 rebase（原 HEAD 非祖先）或浅克隆一律 fail-closed 失活。
+test('archive-cache：干净历史命中复用；改动/未跟踪/改脚本/rebase/浅克隆一律失活捕红（Issue 2）', () => {
+  const { dir, commit, cleanup } = repo()
+  try {
+    const sha = commit('packages/demo/a.ts', 'export const a = 1\n', 'feat: a')
+    const validBody = [
+      '---', 'status: 已修', 'severity: P2', `opened: ${OPENED}`, '---', '',
+      '# BUG-900：fixture', '',
+      ...evidence(sha), '',
+    ].join('\n')
+    const relCard = '_backlog/_archive/fixed_bugs/BUG-900-fixture.md'
+    const cardSha = commit(relCard, validBody, 'chore: archive BUG-900')
+    assert.ok(cardSha.length >= 7)
+
+    // 1. 首跑落盘缓存；二跑干净历史命中缓存
+    const first = gate(dir)
+    assert.deepEqual(first.problems, [])
+    assert.match(first.okLine, /fix-evidence ×1/)
+    const cacheFile = join(dir, 'runtime/cache/verify/fix-evidence.v1.json')
+    assert.equal(readFileSync(cacheFile, 'utf8').includes(cardSha), true)
+    const second = gate(dir)
+    assert.deepEqual(second.problems, [])
+    assert.equal(second.okLine, first.okLine)
+
+    // 2. 新未跟踪坏卡（status -uall 可见）→ 立刻失活捕红，不吃脏缓存
+    const untrackedBad = join(dir, '_backlog/_archive/fixed_bugs/BUG-991-untracked.md')
+    writeFileSync(untrackedBad, '---\nstatus: 已修\nseverity: P2\nopened: 2026-11-14\n---\n\n# bad\n')
+    assert.match(gate(dir).problems.join('；'), /缺「## 修复证据」/)
+    rmSync(untrackedBad)
+
+    // 3. 就地篡改已提交归档卡（未提交修改）→ 失活捕红
+    writeFileSync(join(dir, relCard), '---\nstatus: 已修\nseverity: P2\nopened: 2026-11-14\n---\n\n# dirty bad\n')
+    assert.match(gate(dir).problems.join('；'), /缺「## 修复证据」/)
+    writeFileSync(join(dir, relCard), validBody)
+    assert.deepEqual(gate(dir).problems, [])
+
+    // 4. package.json scripts 被改（未触动归档目录）→ packageScriptsHash 失配，失活捕红
+    const origPkg = readFileSync(join(dir, 'package.json'), 'utf8')
+    writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'fix-evidence-fixture', scripts: {} }))
+    assert.match(gate(dir).problems.join('；'), /pnpm 没有脚本 test/)
+    writeFileSync(join(dir, 'package.json'), origPkg)
+
+    // 5. --no-cache 强制全量重算
+    assert.deepEqual(gate(dir, { noCache: true }).problems, [])
+
+    // 6. 浅克隆标记 → 绕过缓存走浅克隆分支（.git/shallow 锚在 sha 使 BUG-900 可达而 11111111 触发跳过告警）
+    commit(
+      '_backlog/_archive/fixed_bugs/BUG-992-shallow-check.md',
+      [
+        '---', 'status: 已修', 'severity: P2', `opened: ${OPENED}`, '---', '',
+        '# BUG-992', '',
+        ...evidence('11111111', 'packages/demo/a.ts'), '',
+      ].join('\n'),
+      'chore: add shallow check card',
+    )
+    assert.match(gate(dir).problems.join('；'), /提交 11111111 不存在/)
+    writeFileSync(join(dir, '.git/shallow'), `${sha}\n`)
+    const shallowRes = gate(dir)
+    assert.deepEqual(shallowRes.problems, [])
+    assert.equal(shallowRes.warns.length, 1)
   } finally { cleanup() }
 })

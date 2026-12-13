@@ -9,6 +9,7 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, readdirSync, statSync, type Stats } from 'node:fs'
 import { extname, join } from 'node:path'
 import { errorMessage } from '../../../tools/lib/core/window-contract.ts'
+import { memoizeInGateRun } from '../../lib/gate-run-cache.ts'
 
 export interface GateContext {
   readonly root: string
@@ -20,14 +21,16 @@ export interface GateContext {
    * 接口缺席（旧宿主）时门禁须 fail-closed，不得把警示吞成绿。
    */
   readonly warn?: ((name: string, detail: string) => void) | undefined
+  readonly verbose?: boolean | undefined
+  readonly noCache?: boolean | undefined
 }
 
 export function worktreeFiles(root: string): string[] {
-  return execFileSync('git', ['ls-files', '-co', '--exclude-standard', '-z'], {
+  return [...memoizeInGateRun(root, 'worktreeFiles', () => execFileSync('git', ['ls-files', '-co', '--exclude-standard', '-z'], {
     cwd: root,
     encoding: 'utf8',
     maxBuffer: 32 * 1024 * 1024,
-  }).split('\0').filter(Boolean)
+  }).split('\0').filter(Boolean))]
 }
 
 /**
@@ -35,11 +38,11 @@ export function worktreeFiles(root: string): string[] {
  * 安全/portability 门禁仍用 `worktreeFiles`，因为它们要看“即将提交/可能误提交”的内容。
  */
 export function indexFiles(root: string): string[] {
-  return execFileSync('git', ['ls-files', '-cz'], {
+  return [...memoizeInGateRun(root, 'indexFiles', () => execFileSync('git', ['ls-files', '-cz'], {
     cwd: root,
     encoding: 'utf8',
     maxBuffer: 32 * 1024 * 1024,
-  }).split('\0').filter(Boolean)
+  }).split('\0').filter(Boolean))]
 }
 
 /**
@@ -47,18 +50,20 @@ export function indexFiles(root: string): string[] {
  * 里可能是一条没有 `/` 的根级记录——只按「含 `/`」判目录会把它漏掉（2026-12-09 盲审指出）。
  */
 export function indexGitlinks(root: string): string[] {
-  const out: string[] = []
-  for (const record of execFileSync('git', ['ls-files', '-sz'], {
-    cwd: root,
-    encoding: 'utf8',
-    maxBuffer: 32 * 1024 * 1024,
-  }).split('\0')) {
-    // 记录形如 `<mode> <sha> <stage>\t<path>`
-    const tab = record.indexOf('\t')
-    if (tab < 0 || !record.startsWith('160000 ')) continue
-    out.push(record.slice(tab + 1))
-  }
-  return out
+  return [...memoizeInGateRun(root, 'indexGitlinks', () => {
+    const out: string[] = []
+    for (const record of execFileSync('git', ['ls-files', '-sz'], {
+      cwd: root,
+      encoding: 'utf8',
+      maxBuffer: 32 * 1024 * 1024,
+    }).split('\0')) {
+      // 记录形如 `<mode> <sha> <stage>\t<path>`
+      const tab = record.indexOf('\t')
+      if (tab < 0 || !record.startsWith('160000 ')) continue
+      out.push(record.slice(tab + 1))
+    }
+    return out
+  })]
 }
 
 /**

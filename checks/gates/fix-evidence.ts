@@ -5,6 +5,13 @@ import { spawnSync } from 'node:child_process'
 import { sectionStructuralText } from '../../packages/company-pack/src/lib/docs/markdown-shape-core.ts'
 import { parseFrontmatter } from '../../tools/lib/core/repo-markdown.ts'
 import { unknownText } from '../../tools/lib/core/window-contract.ts'
+import {
+  isCommitAncestorOfHead,
+  readArchiveCache,
+  readCleanArchiveSnapshot,
+  sha256Text,
+  writeArchiveCache,
+} from './lib/archive-cache.ts'
 import type { GateContext } from './lib/worktree-files.ts'
 
 // ── 修复证据门（fix-evidence，2026-11-14 立）──────────────────────────────────────
@@ -79,7 +86,7 @@ function positionals(tokens: readonly string[], valueFlags: ReadonlySet<string>)
 function commandProblem(
   root: string,
   command: string,
-  scriptsCache: { scripts?: Record<string, string> },
+  scriptsCache: { scripts?: Record<string, string>; bins?: Set<string> },
   historicalSha?: string,
   historicalUnreachable = false,
 ): string | undefined {
@@ -104,6 +111,7 @@ function commandProblem(
     if (args[0] === 'exec') {
       const name = args[1]
       if (name === undefined) return 'pnpm exec 缺可执行名'
+      scriptsCache.bins?.add(name)
       return existsSync(join(root, 'node_modules/.bin', name)) ? undefined : `本地没有可执行 ${name}`
     }
     const script = args[0] === 'run' ? args[1] : args[0]
@@ -122,6 +130,7 @@ function commandProblem(
     const args = bin === 'npx' ? positionals(tokens.slice(1), VALUE_FLAGS.npx) : positionals(tokens.slice(1), VALUE_FLAGS.vitest)
     const name = bin === 'npx' ? args[0] : 'vitest'
     if (name === undefined) return '缺可执行名'
+    scriptsCache.bins?.add(name)
     if (!existsSync(join(root, 'node_modules/.bin', name))) return `本地没有可执行 ${name}`
     for (const token of bin === 'npx' ? args.slice(1) : args) {
       if (/^(?:tests|checks|tools|packages|probes|docs|snapshots)\//.test(token) && !targetExists(token)) {
@@ -192,7 +201,42 @@ interface EvidenceScanState {
   gitAvailable: boolean
   isShallow: boolean
   ancestors: Map<string, AncestorCommit[]>
-  scriptsCache: { scripts?: Record<string, string> }
+  scriptsCache: { scripts?: Record<string, string>; bins: Set<string> }
+}
+
+const FIX_EVIDENCE_CACHE_VERSION = 1
+const FIX_EVIDENCE_WATCH_DIRS = ['_backlog/_archive/fixed_bugs'] as const
+
+interface FixEvidenceCacheEntry {
+  readonly headSha: string
+  readonly packageScriptsHash: string
+  readonly checkedBins: readonly string[]
+  readonly checkedCount: number
+}
+
+function parseFixEvidenceCache(raw: Record<string, unknown> | undefined): FixEvidenceCacheEntry | undefined {
+  if (raw === undefined) return undefined
+  if (typeof raw.headSha !== 'string' || typeof raw.packageScriptsHash !== 'string' || typeof raw.checkedCount !== 'number') {
+    return undefined
+  }
+  if (!Array.isArray(raw.checkedBins) || !raw.checkedBins.every((b): b is string => typeof b === 'string')) {
+    return undefined
+  }
+  return {
+    headSha: raw.headSha,
+    packageScriptsHash: raw.packageScriptsHash,
+    checkedBins: raw.checkedBins,
+    checkedCount: raw.checkedCount,
+  }
+}
+
+function readScriptsHash(root: string): string | undefined {
+  try {
+    const parsedPkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { scripts?: Record<string, string> }
+    return sha256Text(JSON.stringify(parsedPkg.scripts ?? {}))
+  } catch {
+    return undefined
+  }
 }
 
 function checkCard(root: string, rel: string, text: string, state: EvidenceScanState): void {
@@ -282,12 +326,28 @@ function checkCard(root: string, rel: string, text: string, state: EvidenceScanS
   }
 }
 
-export function run({ root, ok, fail, warn }: GateContext): void {
+export function run({ root, ok, fail, warn, noCache = false }: GateContext): void {
   const dir = join(root, '_backlog/_archive/fixed_bugs')
   if (!existsSync(dir)) {
     fail('fix-evidence', '缺失 _backlog/_archive/fixed_bugs/（已修卡的家；门禁没有对象 ≠ 通过）')
     return
   }
+  const scriptsHash = noCache ? undefined : readScriptsHash(root)
+  const snapshot = noCache ? undefined : readCleanArchiveSnapshot(root, FIX_EVIDENCE_WATCH_DIRS)
+  if (!noCache && snapshot !== undefined && scriptsHash !== undefined) {
+    const cached = parseFixEvidenceCache(
+      readArchiveCache(root, 'fix-evidence', FIX_EVIDENCE_CACHE_VERSION, snapshot),
+    )
+    const binsOk = cached !== undefined
+      && cached.checkedBins.every(bin => existsSync(join(root, 'node_modules/.bin', bin)))
+    const headOk = cached !== undefined
+      && (cached.headSha === snapshot.headSha || isCommitAncestorOfHead(root, cached.headSha))
+    if (cached !== undefined && cached.packageScriptsHash === scriptsHash && binsOk && headOk) {
+      ok(`fix-evidence ×${String(cached.checkedCount)} 张新已修卡（改动面真实 + 红/绿齐 + 证据提交改到改动面）`)
+      return
+    }
+  }
+
   const gitAvailable = git(root, ['rev-parse', '--is-inside-work-tree']) !== undefined
   const state: EvidenceScanState = {
     problems: [],
@@ -295,7 +355,7 @@ export function run({ root, ok, fail, warn }: GateContext): void {
     gitAvailable,
     isShallow: gitAvailable && git(root, ['rev-parse', '--is-shallow-repository']) === 'true',
     ancestors: gitAvailable ? buildAncestorIndex(root) : new Map<string, AncestorCommit[]>(),
-    scriptsCache: {},
+    scriptsCache: { bins: new Set<string>() },
   }
   let checked = 0
   for (const entry of readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
@@ -317,6 +377,16 @@ export function run({ root, ok, fail, warn }: GateContext): void {
         return
       }
       warn('fix-evidence-shallow', detail)
+    } else if (!noCache && snapshot !== undefined && scriptsHash !== undefined) {
+      writeArchiveCache(root, 'fix-evidence', FIX_EVIDENCE_CACHE_VERSION, {
+        version: FIX_EVIDENCE_CACHE_VERSION,
+        rootReal: snapshot.rootReal,
+        trees: snapshot.trees,
+        headSha: snapshot.headSha,
+        packageScriptsHash: scriptsHash,
+        checkedBins: [...state.scriptsCache.bins].sort(),
+        checkedCount: checked,
+      })
     }
     ok(`fix-evidence ×${String(checked)} 张新已修卡（改动面真实 + 红/绿齐 + 证据提交改到改动面${skipped}）`)
   } else {

@@ -28,7 +28,11 @@ import { noteEdgeProblems } from '../../tools/lib/core/agent-note-edges.ts'
 import { AGENT_NOTE_CLASSES, NOTE_FILE, isCalendarDate } from '../../tools/lib/core/agent-note-tree.ts'
 import { unknownText } from '../../tools/lib/core/window-contract.ts'
 
-export function backlogLivenessProblems(backlogRoot: string): string[] {
+export interface BacklogLivenessOptions {
+  readonly skipArchivePools?: boolean
+}
+
+export function backlogLivenessProblems(backlogRoot: string, options: BacklogLivenessOptions = {}): string[] {
   const problems: string[] = []
   const effectiveDate = '2026-10-09'
   // 归档卡的 `去向` 落点以 notes/ 为基准（本仓布局 = <repo>/_backlog + <repo>/notes）。
@@ -194,6 +198,7 @@ export function backlogLivenessProblems(backlogRoot: string): string[] {
     /状态：\s*[^｜|\n]*已交付\s*(?=｜|$)/,
   ]
   for (const pool of pools) {
+    if (options.skipArchivePools === true && pool.startsWith('_archive/')) continue
     const fullDir = join(backlogRoot, pool)
     if (!isDir(fullDir)) continue
     const files = markdownFiles(fullDir)

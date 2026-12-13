@@ -1,5 +1,5 @@
 // 状态：常驻
-// 何时跑：改 `checks/run-gates.ts` 的参数面（`--only` / `--fail-fast` / `--list`）或发布前；keyless，秒级。
+// 何时跑：改 `checks/run-gates.ts` 的参数面（`--only` / `--fail-fast` / `--list` / `--verbose` / `--no-cache`）或发布前；keyless，秒级。
 // 跑法：`pnpm test:checks`
 //
 // 为什么单列：参数面是「门红了不必全量重跑」的窄入口。静默忽略拼错参数比不提供更误导——
@@ -37,6 +37,12 @@ test('parseVerifyArgs：--only 可重复/逗号分隔，未知参数、空值与
   assert.deepEqual([...args.only].sort(), ['doc-budget', 'notes-tree', 'pack-shape'])
   assert.equal(args.failFast, true)
   assert.equal(args.list, false)
+  assert.equal(args.verbose, false)
+  assert.equal(args.noCache, false)
+
+  const flags = parseVerifyArgs(['--verbose', '--no-cache'])
+  assert.equal(flags.verbose, true)
+  assert.equal(flags.noCache, true)
   assert.throws(() => parseVerifyArgs(['--bogus']), /未知参数 --bogus/)
   assert.throws(() => parseVerifyArgs(['--only']), /需要一个门禁 id/)
   assert.throws(() => parseVerifyArgs(['--only=']), /不能为空/)
@@ -163,4 +169,23 @@ test('fail-closed：未知参数与未知 id 退出 2，绝不静默跑满', () 
   assert.equal(badId.status, 2)
   assert.match(badId.stderr, /未知门禁 id nope/)
   assert.equal(badId.stdout.includes('verify: ALL PASS'), false)
+})
+
+test('archive-cache --no-cache 与默认模式输出等价；bare-path 默认收起观察清单、--verbose 展开（Issue 2）', () => {
+  const bareDefault = runRunner(['--only', 'bare-path'])
+  assert.equal(bareDefault.status, 0, bareDefault.stderr)
+  assert.match(bareDefault.stdout, /PASS bare-path .*--verbose 展开/)
+  assert.equal(bareDefault.stdout.includes('  观察项 '), false)
+
+  const bareVerbose = runRunner(['--only', 'bare-path', '--verbose'])
+  assert.equal(bareVerbose.status, 0, bareVerbose.stderr)
+  assert.match(bareVerbose.stdout, /PASS bare-path/)
+  assert.match(bareVerbose.stdout, /观察项 \d+ 条/)
+
+  const uncached = runRunner(['--only', 'fix-evidence,backlog-liveness', '--no-cache'])
+  assert.equal(uncached.status, 0, uncached.stderr)
+  const cached = runRunner(['--only', 'fix-evidence,backlog-liveness'])
+  assert.equal(cached.status, 0, cached.stderr)
+  const extractPass = (stdout: string) => stdout.split('\n').filter(line => /^\s+PASS /.test(line))
+  assert.deepEqual(extractPass(cached.stdout), extractPass(uncached.stdout))
 })

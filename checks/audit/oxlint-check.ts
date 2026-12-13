@@ -1,14 +1,16 @@
 #!/usr/bin/env node
 // 状态：常驻
 // 何时跑：改 TS/TSX 源码、测试、维护脚本或 Lint 配置后（`pnpm lint` / `pnpm lint:fix` / pre-push 均调用）。
-// 成本：keyless（单进程 oxlint + oxlint-tsgolint + sonarjs + @stylistic，经根 tsconfig.json 解决方案 references 覆盖全仓 7 路配置）。
-import { spawnSync } from 'node:child_process'
+// 成本：keyless（oxlint + oxlint-tsgolint + sonarjs + @stylistic，覆盖 7 路 tsconfig；
+//   加 `--with-static-audit` 时与 static-audit 并发）。
+import { spawn, spawnSync } from 'node:child_process'
 import { availableParallelism } from 'node:os'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.ts'
 
 const OXLINT_BIN = join(ROOT, 'node_modules/oxlint/bin/oxlint')
+const STATIC_AUDIT_SCRIPT = join(ROOT, 'checks/audit/company-static-audit.ts')
 const MAX_CAPTURED_OUTPUT_BYTES = 64 * 1024 * 1024
 const FIX_FLAGS = new Set(['--fix', '--fix-dangerously', '--fix-suggestions'])
 
@@ -78,21 +80,92 @@ function runOxlint({ config, threads, fixMode, extraArgs, root }: RunOxlintOptio
   return second.status ?? 1
 }
 
-function main(): void {
+interface BufferedChildOutcome {
+  readonly status: number
+  readonly stdout: string
+  readonly stderr: string
+}
+
+function runBufferedAsync(
+  command: string,
+  argv: readonly string[],
+  cwd: string,
+  env: NodeJS.ProcessEnv,
+): Promise<BufferedChildOutcome> {
+  return new Promise((resolvePromise) => {
+    const child = spawn(command, argv, { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] })
+    const outChunks: Buffer[] = []
+    const errChunks: Buffer[] = []
+    child.stdout.on('data', (chunk: Buffer) => outChunks.push(chunk))
+    child.stderr.on('data', (chunk: Buffer) => errChunks.push(chunk))
+    child.on('error', (error: Error) => {
+      resolvePromise({
+        status: 1,
+        stdout: Buffer.concat(outChunks).toString('utf8'),
+        stderr: `${Buffer.concat(errChunks).toString('utf8')}${error.message}\n`,
+      })
+    })
+    child.on('close', (code: number | null) => {
+      resolvePromise({
+        status: code ?? 1,
+        stdout: Buffer.concat(outChunks).toString('utf8'),
+        stderr: Buffer.concat(errChunks).toString('utf8'),
+      })
+    })
+  })
+}
+
+async function main(): Promise<void> {
   const rawArgs = process.argv.slice(2)
   const fixMode = rawArgs.some(arg => FIX_FLAGS.has(arg))
+  const withStaticAudit = rawArgs.includes('--with-static-audit')
   const configIdx = rawArgs.indexOf('--config')
   const configCandidate = configIdx >= 0 ? rawArgs[configIdx + 1] : undefined
   const config = configCandidate !== undefined && configCandidate !== '' ? configCandidate : '.oxlintrc.json'
-  const extraArgs = rawArgs.filter((_arg, idx) => configIdx < 0 || (idx !== configIdx && idx !== configIdx + 1))
+  const extraArgs = rawArgs.filter(
+    (arg, idx) => arg !== '--with-static-audit' && (configIdx < 0 || (idx !== configIdx && idx !== configIdx + 1)),
+  )
   const threads = resolveOxlintThreads()
+  if (withStaticAudit && !fixMode) {
+    const env = { ...process.env, GOMAXPROCS: String(threads) }
+    const oxlintArgs = [
+      OXLINT_BIN,
+      '--config', config,
+      '--deny-warnings',
+      `--threads=${String(threads)}`,
+      ...extraArgs,
+      '.',
+    ]
+    const [oxlintRes, auditRes] = await Promise.all([
+      runBufferedAsync(process.execPath, oxlintArgs, ROOT, env),
+      runBufferedAsync(process.execPath, ['--import', 'tsx/esm', STATIC_AUDIT_SCRIPT, '--strict'], ROOT, process.env),
+    ])
+    for (const res of [oxlintRes, auditRes]) {
+      if (res.stdout) process.stdout.write(res.stdout)
+      if (res.stderr) process.stderr.write(res.stderr)
+    }
+    if (oxlintRes.status !== 0) process.exit(oxlintRes.status)
+    if (auditRes.status !== 0) process.exit(auditRes.status)
+    return
+  }
+
   const status = runOxlint({ config, threads, fixMode, extraArgs, root: ROOT })
   if (status !== 0) {
     process.exit(status)
+    return
+  }
+  if (withStaticAudit) {
+    const audit = spawnSync(
+      process.execPath,
+      ['--import', 'tsx/esm', STATIC_AUDIT_SCRIPT, '--strict'],
+      { cwd: ROOT, stdio: 'inherit' },
+    )
+    if (audit.error !== undefined) throw audit.error
+    if (audit.status !== 0) process.exit(audit.status ?? 1)
   }
 }
 
 const entrypoint = process.argv[1]
 if (entrypoint !== undefined && resolve(entrypoint) === fileURLToPath(import.meta.url)) {
-  main()
+  await main()
 }

@@ -1,10 +1,9 @@
 // 状态：常驻（门禁模块，由 run-gates.ts 装配；跑法 = pnpm verify）
-import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { join, relative, sep } from 'node:path'
 import { isEvidencePath, markdownLinkTargets } from '../../tools/lib/core/markdown-links.ts'
 import { errorMessage } from '../../tools/lib/core/window-contract.ts'
-import type { GateContext } from './lib/worktree-files.ts'
+import { indexFiles, type GateContext } from './lib/worktree-files.ts'
 
 // ── 链接欠账棘轮门（link-debt，2026-11-03 立；2026-11-30 冻结层退出计数）──────────
 // 为什么：`md-links` 对三类"缺失目标"直接 return（`tools/lib/core/markdown-links.ts` 的本地证据引用豁免）：
@@ -30,10 +29,9 @@ import type { GateContext } from './lib/worktree-files.ts'
 const CLASSES = ['moved', 'live'] as const
 type DebtClass = (typeof CLASSES)[number]
 
-/** git ls-files 取 tracked markdown（-z 避免中文文件名被转义）；不读 node_modules/vendor。 */
+/** 同轮共享 `indexFiles` 过滤 `.md`；不读 node_modules/vendor。 */
 function trackedMarkdown(root: string): string[] {
-  const output = execFileSync('git', ['ls-files', '-z', '*.md'], { cwd: root, encoding: 'utf8' })
-  return output.split('\0').filter(Boolean)
+  return indexFiles(root).filter(file => file.endsWith('.md'))
 }
 
 function classify(root: string, targetAbs: string): DebtClass {

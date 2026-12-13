@@ -22,6 +22,7 @@ import { existsSync, realpathSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join, resolve, sep } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { runWithGateCache } from './lib/gate-run-cache.ts'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 
@@ -36,15 +37,19 @@ export interface VerifyArgs {
   readonly only: ReadonlySet<string>
   readonly failFast: boolean
   readonly list: boolean
+  readonly verbose: boolean
+  readonly noCache: boolean
 }
 
-const VERIFY_USAGE = '可用参数：--only <门禁文件 id>（可重复/逗号分隔）、--fail-fast、--list'
+const VERIFY_USAGE = '可用参数：--only <门禁文件 id>（可重复/逗号分隔）、--fail-fast、--list、--verbose、--no-cache'
 
 /** 解析 `pnpm verify` 参数；未知参数与空 `--only` 一律抛错（禁止静默忽略）。 */
 export function parseVerifyArgs(argv: readonly string[]): VerifyArgs {
   const only = new Set<string>()
   let failFast = false
   let list = false
+  let verbose = false
+  let noCache = false
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index] ?? ''
     if (arg === '--list') {
@@ -53,6 +58,14 @@ export function parseVerifyArgs(argv: readonly string[]): VerifyArgs {
     }
     if (arg === '--fail-fast') {
       failFast = true
+      continue
+    }
+    if (arg === '--verbose') {
+      verbose = true
+      continue
+    }
+    if (arg === '--no-cache') {
+      noCache = true
       continue
     }
     if (arg === '--only') {
@@ -72,7 +85,7 @@ export function parseVerifyArgs(argv: readonly string[]): VerifyArgs {
     }
     throw new Error(`未知参数 ${arg}。${VERIFY_USAGE}`)
   }
-  return { only, failFast, list }
+  return { only, failFast, list, verbose, noCache }
 }
 
 /** 逗号分隔累加；返回真正加进去的条数（0 = 只见分隔符，调用方必须判错而不是静默跑满）。 */
@@ -427,9 +440,39 @@ async function main(): Promise<void> {
     console.log(`  WARN ${name}: ${detail}`)
   }
 
-  const ctx = { root, ok, fail, skip, warn }
+  const ctx = { root, ok, fail, skip, warn, verbose: args.verbose, noCache: args.noCache }
   const selected = args.only.size === 0 ? GATE_MODULES : GATE_MODULES.filter(([id]) => args.only.has(id))
-  const selection = await runGateSelection(selected, ctx, args, () => failures.length)
+  const selection = await runWithGateCache(async () => {
+    const overlapSecurity = !args.failFast
+      && selected.length > 1
+      && selected.some(([id]) => id === 'security-scan')
+    if (!overlapSecurity) {
+      return runGateSelection(selected, ctx, args, () => failures.length)
+    }
+    const bufferedSec: Array<() => void> = []
+    let secError: Error | undefined
+    const secPromise = Promise.resolve(securityScan.run({
+      ...ctx,
+      ok: (message: string) => { bufferedSec.push(() => { ok(message) }) },
+      fail: (name: string, detail: string) => { bufferedSec.push(() => { fail(name, detail) }) },
+      skip: (name: string, reason: string) => { bufferedSec.push(() => { skip(name, reason) }) },
+      warn: (name: string, detail: string) => { bufferedSec.push(() => { warn(name, detail) }) },
+    })).catch((err: unknown) => {
+      secError = err instanceof Error ? err : new Error(String(err))
+    })
+
+    const effective = selected.map(([id, mod]): readonly [string, { run(c: GateRunContext): void | Promise<void> }] => {
+      if (id !== 'security-scan') return [id, mod]
+      return ['security-scan', {
+        async run() {
+          await secPromise
+          if (secError !== undefined) throw secError
+          for (const emit of bufferedSec) emit()
+        },
+      }]
+    })
+    return runGateSelection(effective, ctx, args, () => failures.length)
+  })
   if (selection.stoppedByFailFast !== undefined) {
     console.log(`  --fail-fast：${selection.stoppedByFailFast} 失败即停（已跑 ${String(selection.ran.length)}/${String(selected.length)} 门）`)
   }

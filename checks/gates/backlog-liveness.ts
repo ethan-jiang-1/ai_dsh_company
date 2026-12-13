@@ -1,6 +1,7 @@
 // 状态：常驻（门禁模块，由 run-gates.ts 装配；跑法 = pnpm verify）
 import { join } from 'node:path'
 import { backlogLivenessProblems } from '../lib/backlog-liveness.ts'
+import { readArchiveCache, readCleanArchiveSnapshot, writeArchiveCache } from './lib/archive-cache.ts'
 import type { GateContext } from './lib/worktree-files.ts'
 
 // ── _backlog 活状态 + 索引交叉核对门禁（backlog-liveness；D33 原门唯一家）───────
@@ -57,9 +58,23 @@ import type { GateContext } from './lib/worktree-files.ts'
 //   （无链/inline code/自链/错目录均红；旧卡豁免）。
 //   负例留证 2026-12-04：tests/tools/backlog-liveness.spec.ts 四态负例 + 生效日前豁免正例
 //   + tests/checks/gate-mutation.test.ts 变异查杀全绿。
-export function run({ root, ok, fail }: GateContext): void {
-  const problems = backlogLivenessProblems(join(root, '_backlog'))
+const BACKLOG_CACHE_VERSION = 1
+const BACKLOG_WATCH_DIRS = ['_backlog/_archive', 'notes'] as const
+
+export function run({ root, ok, fail, noCache = false }: GateContext): void {
+  const snapshot = noCache ? undefined : readCleanArchiveSnapshot(root, BACKLOG_WATCH_DIRS)
+  const cached = snapshot !== undefined
+    ? readArchiveCache(root, 'backlog-liveness', BACKLOG_CACHE_VERSION, snapshot)
+    : undefined
+  const problems = backlogLivenessProblems(join(root, '_backlog'), { skipArchivePools: cached !== undefined })
   if (problems.length === 0) {
+    if (cached === undefined && !noCache && snapshot !== undefined) {
+      writeArchiveCache(root, 'backlog-liveness', BACKLOG_CACHE_VERSION, {
+        version: BACKLOG_CACHE_VERSION,
+        rootReal: snapshot.rootReal,
+        trees: snapshot.trees,
+      })
+    }
     ok(
       'backlog-liveness（制度目录/README、卡头、关闭判断、method 形状、递归索引、'
       + '研究题两级索引、归档去向 note/rejected、五道门门票/去向/审查、修复就绪证据节）',

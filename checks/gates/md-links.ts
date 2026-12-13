@@ -1,6 +1,6 @@
 // 状态：常驻（门禁模块，由 run-gates.ts 装配；跑法 = pnpm verify）
 import { join } from 'node:path'
-import { validateMarkdownLinks } from '../../tools/lib/core/markdown-links.ts'
+import { companyDocMarkdownFiles, validateMarkdownLinks } from '../../tools/lib/core/markdown-links.ts'
 import { RUN_BUNDLE_PATHS } from '../../packages/company-pack/src/lib/shared/run-bundle-paths.ts'
 import { gitIgnoredTargets } from './lib/repo-closed.ts'
 import type { GateContext } from './lib/worktree-files.ts'
@@ -43,7 +43,10 @@ export function run({ root, ok, fail, warn }: GateContext): void {
     readme: join('company-workspace', RUN_BUNDLE_PATHS.readme),
     kb: join('company-workspace', RUN_BUNDLE_PATHS.kb),
   }
-  const company = validateMarkdownLinks(root, { isIgnored, companyDocs })
+  const companyFiles = companyDocMarkdownFiles(root, companyDocs)
+  const company = companyFiles.length === 0
+    ? { files: [], linkCount: 0, violations: [] }
+    : validateMarkdownLinks(root, { isIgnored, onlyFiles: companyFiles })
   const companyViolations = company.violations.filter(v => v.file.startsWith('company-workspace/'))
   if (companyViolations.length > 0) {
     const detail = companyViolations.slice(0, 8)

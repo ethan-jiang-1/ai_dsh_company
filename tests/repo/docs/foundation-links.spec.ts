@@ -2,7 +2,12 @@ import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layou
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { markdownLinkTargets, sourceMarkdownFiles, validateMarkdownLinks } from '../../../tools/lib/core/markdown-links.ts'
+import {
+  companyDocMarkdownFiles,
+  markdownLinkTargets,
+  sourceMarkdownFiles,
+  validateMarkdownLinks,
+} from '../../../tools/lib/core/markdown-links.ts'
 import { RUN_BUNDLE_PATHS } from '../../../packages/company-pack/src/lib/shared/run-bundle-paths.ts'
 
 const scratch = join(ROOT, 'node_modules/.cache/company-markdown-links')
@@ -220,5 +225,25 @@ describe('rendered heading anchors (pinned vendor GitHub-style semantics)', () =
     const file = put('README.md', source)
     expect(validateMarkdownLinks(root).violations).toHaveLength(1)
     expect(readFileSync(file, 'utf8')).toBe(source)
+  })
+
+  it('companyDocMarkdownFiles 与 onlyFiles 单遍扫描覆盖 symlink/忽略/缺失 README 分支（Issue 2）', () => {
+    expect(companyDocMarkdownFiles(root, COMPANY_DOCS)).toEqual([])
+
+    const readme = put(COMPANY_DOCS.readme, '# Company\n\n[ok](kb/org.md#org)\n')
+    const kbDoc = put(`${COMPANY_DOCS.kb}/org.md`, '# Org\n\n[broken](missing.md)\n')
+    put(`${COMPANY_DOCS.kb}/ceo/journal/skip.md`, '# Journal\n\n[broken](missing.md)\n')
+    put(`${COMPANY_DOCS.kb}/sub/non-md.txt`, 'ignored')
+    const linked = join(root, COMPANY_DOCS.kb, 'z-org-link.md')
+    symlinkSync(kbDoc, linked)
+
+    const companyOnly = companyDocMarkdownFiles(root, COMPANY_DOCS)
+    expect(companyOnly).toEqual([readme, kbDoc].sort())
+
+    // 非公司源写坏链，传入 onlyFiles 仅校验 companyOnly 时不被重扫，但目标 anchor 解析仍生效
+    put('docs/ignored-by-only.md', '[broken](missing.md)\n')
+    const report = validateMarkdownLinks(root, { onlyFiles: companyOnly })
+    expect(report.files).toEqual(companyOnly)
+    expect(report.violations.map(v => `${v.file}:${v.url}`)).toEqual(['company-workspace/.dsh-company/kb/org.md:missing.md'])
   })
 })

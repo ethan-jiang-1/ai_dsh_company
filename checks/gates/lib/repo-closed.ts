@@ -6,6 +6,7 @@ import { spawnSync } from 'node:child_process'
 import { existsSync, realpathSync } from 'node:fs'
 import { join, relative, sep } from 'node:path'
 import { RUNTIME_TOP_DIRS } from '../../../tools/lib/core/repository-layout.ts'
+import { memoizeInGateRun } from '../../lib/gate-run-cache.ts'
 import { indexGitlinks, worktreeFiles } from './worktree-files.ts'
 
 export function normalizeRelPath(rel: string): string {
@@ -35,14 +36,16 @@ export function isActiveRuntimePath(rel: string): boolean {
 }
 
 function isExactGitTopLevel(dir: string): boolean {
-  if (!existsSync(dir)) return false
-  const top = spawnSync('git', ['rev-parse', '--show-toplevel'], { cwd: dir, encoding: 'utf8' })
-  if (top.error !== undefined || top.status !== 0) return false
-  try {
-    return realpathSync(top.stdout.trim()) === realpathSync(dir)
-  } catch {
-    return false
-  }
+  return memoizeInGateRun(dir, 'isExactGitTopLevel', () => {
+    if (!existsSync(dir)) return false
+    const top = spawnSync('git', ['rev-parse', '--show-toplevel'], { cwd: dir, encoding: 'utf8' })
+    if (top.error !== undefined || top.status !== 0) return false
+    try {
+      return realpathSync(top.stdout.trim()) === realpathSync(dir)
+    } catch {
+      return false
+    }
+  })
 }
 
 function safeGitlinks(root: string): readonly string[] {
@@ -62,26 +65,28 @@ function isUnderGitlink(rel: string, gitlinks: readonly string[]): boolean {
  * 当 `vendor/dsh` 不是独立 git 工作树（例如仅目录夹具）时返回 `null`，由调用方回退存在性检查。
  */
 export function vendorTrackedPaths(root: string): ReadonlySet<string> | null {
-  const vendorDir = join(root, 'vendor/dsh')
-  if (!isExactGitTopLevel(vendorDir)) return null
-  const listed = spawnSync('git', ['-C', vendorDir, 'ls-tree', '-r', '--name-only', '-z', 'HEAD'], {
-    encoding: 'utf8',
-    maxBuffer: 64 * 1024 * 1024,
-  })
-  if (listed.error !== undefined || listed.status !== 0) return null
-  const tracked = new Set<string>()
-  for (const file of listed.stdout.split('\0')) {
-    if (file === '') continue
-    tracked.add(file)
-    let slash = file.lastIndexOf('/')
-    while (slash > 0) {
-      const dir = file.slice(0, slash)
-      if (tracked.has(dir)) break
-      tracked.add(dir)
-      slash = dir.lastIndexOf('/')
+  return memoizeInGateRun(root, 'vendorTrackedPaths', () => {
+    const vendorDir = join(root, 'vendor/dsh')
+    if (!isExactGitTopLevel(vendorDir)) return null
+    const listed = spawnSync('git', ['-C', vendorDir, 'ls-tree', '-r', '--name-only', '-z', 'HEAD'], {
+      encoding: 'utf8',
+      maxBuffer: 64 * 1024 * 1024,
+    })
+    if (listed.error !== undefined || listed.status !== 0) return null
+    const tracked = new Set<string>()
+    for (const file of listed.stdout.split('\0')) {
+      if (file === '') continue
+      tracked.add(file)
+      let slash = file.lastIndexOf('/')
+      while (slash > 0) {
+        const dir = file.slice(0, slash)
+        if (tracked.has(dir)) break
+        tracked.add(dir)
+        slash = dir.lastIndexOf('/')
+      }
     }
-  }
-  return tracked
+    return tracked
+  })
 }
 
 function runCheckIgnore(root: string, inputs: readonly string[]): Set<string> {

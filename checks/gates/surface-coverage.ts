@@ -1,7 +1,7 @@
 // 状态：常驻（门禁模块，由 run-gates.ts 装配；跑法 = pnpm verify）
-import { spawnSync } from 'node:child_process'
 import { UNCONDITIONAL_STEPS, planPrePush, selectSurfaces } from '../../tools/lib/core/asset-lanes.ts'
-import type { GateContext } from './lib/worktree-files.ts'
+import { errorMessage } from '../../tools/lib/core/window-contract.ts'
+import { indexFiles, type GateContext } from './lib/worktree-files.ts'
 
 // ── 面规则完备性门（surface-coverage，2026-11-16 二轮立；2026-11-27 增全集 coveredBy↔planPrePush 一致性）──
 // 为什么：pre-push 的 `SURFACE_RULES` 决定「改到哪个面要跑哪条真入口」。`asset-lanes.spec` 的
@@ -19,13 +19,14 @@ import type { GateContext } from './lib/worktree-files.ts'
 //   `FAIL surface-coverage: 1 条 tracked 路径的 coveredBy 未被 planPrePush 真实触发（假豁免）：
 //   packages/company-pack/src/host/README.md（缺 smoke:fast/test:spec/typecheck）`；补回 → 绿。
 export function run({ root, ok, fail }: GateContext): void {
-  const listed = spawnSync('git', ['ls-files', '-z'], { cwd: root, encoding: 'utf8' })
-  if (listed.status !== 0) {
-    const errHead = (listed.stderr || '').trim().split('\n')[0] || '不是 git 仓库？'
+  let paths: string[]
+  try {
+    paths = indexFiles(root)
+  } catch (error) {
+    const errHead = errorMessage(error).split('\n')[0] || '不是 git 仓库？'
     fail('surface-coverage', `git ls-files 失败（${errHead}）——完备性没有对象，不许当通过`)
     return
   }
-  const paths = listed.stdout.split('\0').filter(Boolean)
   if (paths.length === 0) {
     fail('surface-coverage', 'tracked 路径为空——完备性没有对象，不许当通过')
     return

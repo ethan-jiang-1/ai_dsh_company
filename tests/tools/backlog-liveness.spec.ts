@@ -768,4 +768,19 @@ describe('backlog institution, migrated headers and recursive membership', () =>
     expect(problems).not.toContain('2026-12-04-backtick-note-ok.md')
     expect(problems).not.toContain('2026-12-03-grandfathered.md')
   })
+
+  it('skipArchivePools=true 跳过 _archive 池扫描但仍检查目录存在与活跃区问题（Issue 2）', () => {
+    put('_archive/settled_issues/2026-12-13-broken-archived.md', '---\nstatus: 未知归档态\n---\n')
+    put('_archive/README.md', '# archive\n')
+    put('issues/2026-12-13-bad-active.md', '---\nstatus: 未知活跃态\nopened: 2026-12-13\n---\n')
+    put('issues/README.md', '# issues\n- [bad](2026-12-13-bad-active.md)\n')
+
+    const withArchive = check(root).join('\n')
+    expect(withArchive).toContain('2026-12-13-broken-archived.md')
+    expect(withArchive).toContain('2026-12-13-bad-active.md')
+
+    const activeOnly = backlogLivenessProblems(root, { skipArchivePools: true }).join('\n')
+    expect(activeOnly).not.toContain('2026-12-13-broken-archived.md')
+    expect(activeOnly).toContain('2026-12-13-bad-active.md')
+  })
 })

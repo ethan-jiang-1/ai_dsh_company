@@ -48,6 +48,7 @@ import * as distFreshness from '../../checks/gates/dist-freshness.ts'
 import * as gitignoreShape from '../../checks/gates/gitignore-shape.ts'
 import * as vendorPin from '../../checks/gates/vendor-pin.ts'
 import * as srcLayering from '../../checks/gates/src-layering.ts'
+import * as backlogLivenessGate from '../../checks/gates/backlog-liveness.ts'
 import { verifyPreflightProblems } from '../../checks/run-gates.ts'
 import { releasePipelineFingerprint, sourceFingerprint } from '../../tools/lib/core/pack-source.ts'
 import { mutateFile } from '../support/mutation.ts'
@@ -64,6 +65,8 @@ interface GateModule {
     budgets?: Array<[string, number]>
     checkSkills?: boolean
     skillCap?: number
+    verbose?: boolean
+    noCache?: boolean
   }) => void
 }
 
@@ -74,10 +77,11 @@ function makeRoot(): string {
   return root
 }
 
-function run(gate: GateModule, root: string): string[] {
+function run(gate: GateModule, root: string, extra: { verbose?: boolean; noCache?: boolean } = {}): string[] {
   const messages: string[] = []
   gate.run({
     root,
+    ...extra,
     ok: (msg: string) => messages.push(`OK ${msg}`),
     fail: (name: string, msg: string) => messages.push(`FAIL ${name}: ${msg}`),
     skip: (msg: string) => messages.push(`SKIP ${msg}`),
@@ -1444,6 +1448,89 @@ test('retired-path 浅克隆：有 warn 时显性发 retired-path-shallow，无 
     const noWarnMsgs = runWithoutWarn(retiredPath, root)
     assert.ok(noWarnMsgs.some(m => m.startsWith('FAIL retired-path:') && m.includes('无 warn 通道')), `无 warn 必 fail：${noWarnMsgs.join(' | ')}`)
     assert.ok(!noWarnMsgs.some(m => m.startsWith('OK ')), `fail-closed 时不得发 OK：${noWarnMsgs.join(' | ')}`)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+// 负例留证 2026-12-13：Issue 2 —— `backlog-liveness` 缓存命中时不跳过活跃区错误，
+//   一旦篡改 `_backlog/_archive/`、添加未跟踪文件或改坏目标 Note 三边，缓存立即失活捕红。
+test('backlog-liveness archive-cache：命中时仍捕活跃区错；改动 _archive 或 notes 立即失活（Issue 2）', () => {
+  const root = mkdtempSync(join(tmpdir(), 'gates-neg-backlog-cache-'))
+  const gitEnv = {
+    ...process.env,
+    GIT_AUTHOR_NAME: 't',
+    GIT_AUTHOR_EMAIL: 't@t',
+    GIT_COMMITTER_NAME: 't',
+    GIT_COMMITTER_EMAIL: 't@t',
+  }
+  const runGit = (args: readonly string[]): void => {
+    const res = spawnSync('git', args, { cwd: root, encoding: 'utf8', env: gitEnv })
+    assert.equal(res.status, 0, res.stderr)
+  }
+  const writeTree = (rel: string, content: string): void => {
+    mkdirSync(dirname(join(root, rel)), { recursive: true })
+    writeFileSync(join(root, rel), content, 'utf8')
+  }
+  try {
+    runGit(['init', '-q', '--initial-branch', 'main'])
+    for (const dir of [
+      'issues', 'bugs', 'research', 'methods',
+      '_archive/settled_issues', '_archive/suspended_issues', '_archive/fixed_bugs',
+      '_archive/suspended_bugs', '_archive/research', '_archive/legacy',
+    ]) {
+      writeTree(`_backlog/${dir}/README.md`, `# ${dir}\n`)
+    }
+    writeTree('_backlog/README.md', '# backlog\n')
+    writeTree('_backlog/_archive/README.md', '# archive\n- [s](settled_issues/2026-11-14-ok.md)\n')
+    writeTree(
+      '_backlog/_archive/settled_issues/2026-11-14-ok.md',
+      [
+        '---', 'status: 已结', 'opened: 2026-11-14', '---', '',
+        '# ok',
+        '> 立卡：2026-11-14 ｜ 状态：已结 ｜ 毕业：做 ｜ 可关闭：是 ｜ 审查：agent — ok',
+        '> **结论/去向**：note — [ok](../../../notes/implemented/process/2026-11-14-ok.md)',
+      ].join('\n'),
+    )
+    const validNote = [
+      '# ok note', '',
+      'Status: implemented',
+      '> Owns: `docs/a.md`',
+      '> Pin: 无 — 夹具占位',
+    ].join('\n')
+    writeTree('docs/a.md', '# a\n')
+    writeTree('notes/implemented/process/2026-11-14-ok.md', validNote)
+    runGit(['add', '-A'])
+    runGit(['commit', '-q', '-m', 'init backlog'])
+
+    const first = run(backlogLivenessGate, root)
+    assert.ok(first.some(m => m.startsWith('OK backlog-liveness')), first.join(' | '))
+    const cacheFile = join(root, 'runtime/cache/verify/backlog-liveness.v1.json')
+    assert.equal(readFileSync(cacheFile, 'utf8').includes('_backlog/_archive'), true)
+
+    // 1. 即使归档缓存命中，活跃 issues 新增坏卡仍立即被捕
+    writeTree('_backlog/issues/README.md', '# issues\n- [bad](2026-12-13-bad.md)\n')
+    writeTree('_backlog/issues/2026-12-13-bad.md', '---\nstatus: 未知态\nopened: 2026-12-13\n---\n')
+    assertFail('活跃区 bad 卡不因归档缓存被跳过', run(backlogLivenessGate, root), '未知态')
+    writeTree('_backlog/issues/README.md', '# issues\n')
+    rmSync(join(root, '_backlog/issues/2026-12-13-bad.md'))
+
+    // 2. 在 _archive 下加未跟踪散件（缺索引/缺头）→ status -uall 触发缓存失活捕红
+    writeTree('_backlog/_archive/settled_issues/2026-12-13-untracked.md', '---\nstatus: 已结\nopened: 2026-12-13\n---\n')
+    assertFail('_archive 未跟踪件使缓存失活', run(backlogLivenessGate, root), '未被 _archive/README.md 索引')
+    rmSync(join(root, '_backlog/_archive/settled_issues/2026-12-13-untracked.md'))
+
+    // 3. 删掉 notes 目标三边（Owns）→ notes/ 脏触发缓存失活捕红
+    writeTree('notes/implemented/process/2026-11-14-ok.md', '# broken note\n')
+    assertFail('notes/ 改动使缓存失活', run(backlogLivenessGate, root), '目标 Note 未满足三边')
+    writeTree('notes/implemented/process/2026-11-14-ok.md', validNote)
+
+    // 4. --no-cache 对照全绿；bare-path 默认/verbose 对活区死路径一致判红
+    const noCacheRes = run(backlogLivenessGate, root, { noCache: true })
+    assert.ok(noCacheRes.some(m => m.startsWith('OK backlog-liveness')), noCacheRes.join(' | '))
+    writeTree('docs/zz-live.md', '# x\n\n`docs/missing-target.md`\n')
+    assertFail('bare-path default', run(barePath, root, { verbose: false }), '不存在')
+    assertFail('bare-path verbose', run(barePath, root, { verbose: true }), '不存在')
   } finally {
     rmSync(root, { recursive: true, force: true })
   }

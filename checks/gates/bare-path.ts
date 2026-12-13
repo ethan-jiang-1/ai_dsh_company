@@ -112,7 +112,7 @@ const PLAIN_NOTES_FILE = /notes\/(?:implemented|archived|proposed|rejected|postm
 
 type BarePathFailKind = 'build-output' | 'ignored' | 'vendor-untracked' | 'missing'
 
-export function run({ root, ok, fail }: GateContext): void {
+export function run({ root, ok, fail, verbose = false }: GateContext): void {
   let barePathCount = 0
   let plainNotesCount = 0
   const barePathFails: string[] = []
@@ -181,7 +181,7 @@ export function run({ root, ok, fail }: GateContext): void {
 
   const nowBare = collectBareCandidates(nowFiles, true)
   const nowPlain = collectPlainNotes(nowFiles)
-  const warnBare = collectBareCandidates(warnFiles, false)
+  const warnBare = verbose ? collectBareCandidates(warnFiles, false) : { buildOutputs: [], checks: [] }
 
   const ignoreQueries = new Set<string>()
   for (const item of [...nowBare.checks, ...warnBare.checks]) {
@@ -264,11 +264,12 @@ export function run({ root, ok, fail }: GateContext): void {
     checkToken(raw, () => { barePathWarn.push(`${where} → \`${raw}\``) })
   }
   if (barePathFails.length === 0) {
+    const obsHint = verbose ? '' : '（--verbose 展开）'
     ok(
       `bare-path ×${String(barePathCount)}（${String(nowFiles.length)} 文件反引号裸路径存在性）`
-      + `+ 纯文本 notes 引用 ×${String(plainNotesCount)}；另观察档 ${String(warnFiles.length)} 文件`,
+      + `+ 纯文本 notes 引用 ×${String(plainNotesCount)}；另观察档 ${String(warnFiles.length)} 文件${obsHint}`,
     )
-    if (barePathWarn.length > 0) {
+    if (verbose && barePathWarn.length > 0) {
       console.log(
         `  观察项 ${String(barePathWarn.length)} 条（观察档 = \`notes/postmortem/**\` 与 \`_backlog/_archive/**\`：`
         + '记录**当时**事实的档案，里面引的路径当时是对的——**改它就是篡改记录**，故只提醒不判红）：',

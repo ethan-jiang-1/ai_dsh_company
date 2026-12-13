@@ -248,3 +248,22 @@ test('tools/dev/setup.ts --check 捕获 12 哨兵之外的包导出与 native bi
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test('tools/dev/typecheck.ts fail-closed：未知参数或零工程返回 exit 2（Issue 2）', () => {
+  const script = join(ROOT, 'tools/dev/typecheck.ts')
+  const empty = spawnSync(process.execPath, ['--import', 'tsx/esm', script], {
+    cwd: ROOT,
+    encoding: 'utf8',
+    timeout: 10_000,
+  })
+  assert.equal(empty.status, 2)
+  assert.match(empty.stderr, /未指定任何/)
+
+  const badArg = spawnSync(process.execPath, ['--import', 'tsx/esm', script, '--bogus'], {
+    cwd: ROOT,
+    encoding: 'utf8',
+    timeout: 10_000,
+  })
+  assert.equal(badArg.status, 2)
+  assert.match(badArg.stderr, /未知参数 --bogus/)
+})

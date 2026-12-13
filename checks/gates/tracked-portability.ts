@@ -14,7 +14,7 @@
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync, statSync, type Stats } from 'node:fs'
 import { join } from 'node:path'
-import { worktreeFiles, type GateContext } from './lib/worktree-files.ts'
+import { indexFiles, worktreeFiles, type GateContext } from './lib/worktree-files.ts'
 
 const MAX_BYTES = 2 * 1024 * 1024
 // 「绝对」是这条规则的判据（规则唯一家 = docs/contracts/repo-hygiene.md §四.2），所以起点必须是真路径根：
@@ -50,8 +50,7 @@ export function run({ root, ok, fail }: GateContext): void {
   }
 
   const files = worktreeFiles(root)
-  const tracked = new Set(execFileSync('git', ['ls-files', '-z'], { cwd: root, encoding: 'utf8' })
-    .split('\0').filter(Boolean))
+  const tracked = new Set(indexFiles(root))
   const lower = new Map<string, string>()
   for (const rel of files) {
     const key = rel.toLowerCase()

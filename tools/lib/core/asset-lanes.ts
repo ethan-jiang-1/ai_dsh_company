@@ -412,8 +412,12 @@ export const SURFACE_RULES: SurfaceRule[] = [
 // （company-entry ~1–2 min、release 分钟级）与全量覆盖率棘轮（coverage:ratchet）属发布前/weekly/手动档，
 // 塞进 push 热路径违背成本边界。写下 `coveredBy` 是为了让「有意不进 push」不再与「忘了登记」同形。
 
-/** 把 glob 转成锚定的正则；支持 `**`（跨段）、`*`（段内）、`?`（单字符）。 */
+const compiledGlobCache = new Map<string, RegExp>()
+
+/** 把 glob 转成锚定的正则（带进程内缓存）；支持 `**`（跨段）、`*`（段内）、`?`（单字符）。 */
 export function globToRegExp(glob: string): RegExp {
+  const cached = compiledGlobCache.get(glob)
+  if (cached !== undefined) return cached
   let out = ''
   for (let i = 0; i < glob.length; i += 1) {
     const char = glob.charAt(i)
@@ -438,7 +442,9 @@ export function globToRegExp(glob: string): RegExp {
     }
     out += char.replace(/[.+^${}()|[\]\\]/g, '\\$&')
   }
-  return new RegExp(`^${out}$`)
+  const regex = new RegExp(`^${out}$`)
+  compiledGlobCache.set(glob, regex)
+  return regex
 }
 
 /** 路径是否命中任一条 glob。 */

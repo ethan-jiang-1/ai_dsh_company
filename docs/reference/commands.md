@@ -20,7 +20,7 @@
 
 | 命令 | 用途 | 实现入口 |
 |---|---|---|
-| `pnpm verify` | 执行全量结构门禁（`checks/gates/` 全集）；`--only <id>` 单门重跑、`--list` 列 id、`--fail-fast` | `checks/run-gates.ts` |
+| `pnpm verify` | 执行全量结构门禁（`checks/gates/` 全集）；支持 `--only <id>` / `--fail-fast` / `--list` / `--verbose` / `--no-cache` | `checks/run-gates.ts` |
 | `pnpm test` | 运行 Vitest keyless 回归测试全集 | `vitest run` |
 | `pnpm test:spec` | 运行 Vitest 单元/契约 spec（`pnpm test` 别名） | `vitest run` |
 | `pnpm test:checks` | 运行 `tests/checks/*.test.ts` 门禁自测与变异断言 | `vitest.checks.config.ts` |
@@ -31,7 +31,7 @@
 | `pnpm smoke:surface` | 按改动面一键运行真入口车道（`client-load`/`preset`/`replay`；支持 `--all`/`--paths`） | `checks/pre-push-surfaces.ts` |
 | `pnpm smoke:all` | 运行全量 keyless 周检车道 | `checks/lanes/keyless-lane.ts` |
 | `pnpm coverage:ratchet` | 执行覆盖率棘轮检查（只升不降 + 新文件下限） | `checks/audit/coverage-ratchet.ts` |
-| `pnpm typecheck` | 检查 `packages/company-pack` 双面、四套 `tsconfig.test-*.json` 与 `tsconfig.scripts.json` | `tsc -b` / `tsc -p` |
+| `pnpm typecheck` | 先编 `packages/company-pack`，再并发检查四套 `tsconfig.test-*.json` 与 `tsconfig.scripts.json` | `tools/dev/typecheck.ts` |
 | `pnpm lint` | 运行 oxlint 与 `company-static-audit --strict` | `checks/audit/oxlint-check.ts` |
 | `pnpm lint:fix` | 运行 oxlint `--fix` 自动修复风格规则 | `checks/audit/oxlint-check.ts` |
 | `pnpm lint:staged` | 对暂存 TS/TSX 跑快速无类型感知 oxlint（`.oxlintrc.staged.json`） | `oxlint` |

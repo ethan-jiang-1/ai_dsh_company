@@ -92,7 +92,11 @@ const EXCLUDED_PATHS = new Set(['packages/company-pack/content'])
  * Discover current Markdown from disk, including untracked/new Notes; never follow directory symlinks.
  * Company docs are opt-in via `companyDocs`; default discovery does not scan a dev workspace.
  */
-export function sourceMarkdownFiles(root: string, companyDocs?: CompanyDocsSource): string[] {
+function createMarkdownCollector(root: string): {
+  readonly add: (file: string) => void
+  readonly walk: (dir: string, recursive?: boolean) => void
+  readonly list: () => string[]
+} {
   const files = new Map<string, string>()
   const add = (file: string): void => {
     if (extname(file).toLowerCase() !== '.md') return
@@ -109,6 +113,20 @@ export function sourceMarkdownFiles(root: string, companyDocs?: CompanyDocsSourc
       else if (entry.isFile() || (entry.isSymbolicLink() && statSync(file).isFile())) add(file)
     }
   }
+  return { add, walk, list: () => [...files.values()].sort() }
+}
+
+/** 仅收集公司盘声明的 Markdown 文档（不包含仓库基础文档），供 md-links 单遍追加校验避免重扫全仓。 */
+export function companyDocMarkdownFiles(root: string, companyDocs: CompanyDocsSource): string[] {
+  const { add, walk, list } = createMarkdownCollector(root)
+  const companyReadme = join(root, companyDocs.readme)
+  if (existsSync(companyReadme)) add(companyReadme)
+  walk(join(root, companyDocs.kb))
+  return list()
+}
+
+export function sourceMarkdownFiles(root: string, companyDocs?: CompanyDocsSource): string[] {
+  const { add, walk, list } = createMarkdownCollector(root)
   walk(root, false)
   for (const dir of ['docs', 'notes', '_backlog', 'checks', 'probes', 'tools', 'packages/company-pack']) walk(join(root, dir))
   // Agent skills are live agent-facing instructions whose links must not rot; the generic
@@ -123,7 +141,7 @@ export function sourceMarkdownFiles(root: string, companyDocs?: CompanyDocsSourc
     if (existsSync(companyReadme)) add(companyReadme)
     walk(join(root, companyDocs.kb))
   }
-  return [...files.values()].sort()
+  return list()
 }
 
 const MAX_AST_CACHE_ENTRIES = 4096
@@ -231,9 +249,13 @@ type LinkEntry =
  */
 export function validateMarkdownLinks(
   root: string,
-  options: { isIgnored?: (targets: string[]) => Set<string>; companyDocs?: CompanyDocsSource } = {},
+  options: {
+    isIgnored?: (targets: string[]) => Set<string>
+    companyDocs?: CompanyDocsSource
+    onlyFiles?: readonly string[]
+  } = {},
 ): { files: string[]; linkCount: number; violations: MarkdownLinkViolation[] } {
-  const files = sourceMarkdownFiles(root, options.companyDocs)
+  const files = options.onlyFiles !== undefined ? [...options.onlyFiles] : sourceMarkdownFiles(root, options.companyDocs)
   const trees = new Map<string, MdastNode>()
   const anchorSets = new Map<string, Set<string>>()
   const treeOf = (file: string): MdastNode => {

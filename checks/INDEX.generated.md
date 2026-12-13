@@ -42,14 +42,14 @@
 
 [cdp-probe](../probes/browser-visual/cdp-probe.ts)
 
-## 维护工具（tools/，25 = 24 tools + 1 query）
+## 维护工具（tools/，26 = 25 tools + 1 query）
 
-### dev/（9）
+### dev/（10）
 
 [build-client](../tools/dev/build-client.ts) · [bundle-init](../tools/dev/bundle-init.ts)
 [company](../tools/dev/company.ts) · [hooks-install](../tools/dev/hooks-install.mjs)
 [methods-init](../tools/dev/methods-init.ts) · [rehearsal-init](../tools/dev/rehearsal-init.ts)
-[setup](../tools/dev/setup.ts) · [window](../tools/dev/window.ts)
+[setup](../tools/dev/setup.ts) · [typecheck](../tools/dev/typecheck.ts) · [window](../tools/dev/window.ts)
 [workspace-git-root](../tools/dev/workspace-git-root.ts)
 
 ### release/（4）

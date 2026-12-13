@@ -29,8 +29,15 @@ export function run({ root, ok, fail }: GateContext): void {
     }
   }
   walkSpecs(join(root, 'tests'))
-  const bugCardExists = (n: string): boolean => existsSync(join(root, '_backlog/_archive/fixed_bugs'))
-    && readdirSync(join(root, '_backlog/_archive/fixed_bugs')).some(f => f.startsWith(`BUG-${n}-`))
+  const fixedBugsDir = join(root, '_backlog/_archive/fixed_bugs')
+  const fixedBugPrefixes = new Set<string>()
+  if (existsSync(fixedBugsDir)) {
+    for (const name of readdirSync(fixedBugsDir)) {
+      const m = /^BUG-(\d{3})-/.exec(name)
+      if (m?.[1] !== undefined) fixedBugPrefixes.add(m[1])
+    }
+  }
+  const bugCardExists = (n: string): boolean => fixedBugPrefixes.has(n)
   const problems: string[] = []
   let claims = 0
   for (const file of specFiles.sort()) {

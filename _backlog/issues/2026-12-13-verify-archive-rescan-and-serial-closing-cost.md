@@ -1,13 +1,13 @@
 ---
-status: 推敲中
+status: 待落地
 opened: 2026-12-13
 ---
 
 # 推敲：本地收尾链路提速与冻结区重扫治理（verify 16.5s / typecheck 18–81s / 72 门全串行与重复扫描）
 
-> 立卡：2026-12-13 ｜ 状态：推敲中 ｜ 类型：Task ｜ 毕业：未定 ｜ 可关闭：否
+> 立卡：2026-12-13 ｜ 状态：待落地 ｜ 类型：Task ｜ 毕业：做 ｜ 可关闭：否
 >
-> **结论/去向**：（推敲中；待定性后填封闭值）
+> **结论/去向**：implementation + note — [gate-run-cache](../../checks/lib/gate-run-cache.ts) · [archive-cache](../../checks/gates/lib/archive-cache.ts) · [run-gates](../../checks/run-gates.ts) · [typecheck](../../tools/dev/typecheck.ts) · [oxlint-check](../../checks/audit/oxlint-check.ts)（总 Note 随五片合流落盘）
 
 **问题与期望结果：** 借鉴兄弟仓（`ai_dsh_bsimulation`）收尾成本根治调研，对本仓当前本地收尾链路逐项计时实测，发现随着归档池（`_backlog/_archive` 1,231 文件 / 13M、`notes/archived` 261 文件 / 2.2M）与历史提交（2,188 次）积累，每次收尾都会全量重复扫描冻结历史、重复执行 O(N²) 查找与 `git` 子进程，且 `checks/run-gates.ts`、`pnpm typecheck`、`pnpm lint` 全部严格串行。期望结果：先消除确定性的重复扫描、O(N²) 退化与不依赖结果的串行等待（Phase 1），再评估是否对冻结归档区引入内容寻址缓存与异步门禁池（Phase 2），使收尾验证时间与仓库历史规模脱钩且输出等价不降格。
 
@@ -40,7 +40,20 @@ opened: 2026-12-13
 2. **`bare-path` 观察项降噪形式**：默认仅打印观察档命中条数摘要（加 `--verbose` 或 `probes/` 才展开 2,319 行清单），还是保留扫描但缩减 stdout？是否干脆跳过不判红的 `warnBare` 重扫（需先核对是否还有消费者依赖观察计数）？
 3. **冻结区内容寻址缓存（Phase 2）**：是否允许对 `_backlog/_archive`（`backlog-liveness`、`fix-evidence` 的历史已修卡部分）在 `runtime/cache/` 下按 `git` tree-hash 缓存校验中间结果（严格附带冻结区修改必失活负测试，与跳过检查区分），并评估 `run-gates.ts` 是否有必要引入有界异步并发（保持门禁输出顺序与 `tests/checks/verify-cli.test.ts` 合同完全等价）？
 
-**下一步：** 用户确认是否按 Phase 1（去重与无语义变更并发）先行定性，以及对 `bare-path` 观察项与冻结区缓存的取舍。
+**下一步：** 提交 Slice 2 并在远端 `ci.yml` 实证 `vendor-full-v2-*` cache 命中后进入 Slice 3。
+
+## 验收标准
+
+- `pnpm verify --no-cache` 与热缓存 `pnpm verify` 逐门 PASS/WARN/FAIL 输出完全等价（139 条输出行一致），且不引入任何判据放宽或静默跳过；
+- `runtime/cache/verify/` 的 `archive-cache` 在 `--no-cache`、浅克隆、非 git 目录、监视区脏树/未跟踪文件（`-uall`）、`package.json` scripts 哈希变化或 `HEAD` 非祖先时一律 fail-closed 失活捕红；
+- `pnpm typecheck`（`-b` 后 5 路 `-p` 并发）与 `pnpm lint`（`--with-static-audit` 并发）与串行基线结果等价，且 `tests/repo/docs/typecheck-coverage-claim.spec.ts` / `tests/repo/structure/layering.spec.ts` / `tests/repo/structure/face-boundaries.spec.ts` 全绿；
+- 本机端到端耗时对比实测明显下降（`pnpm exec vitest run --config vitest.checks.config.ts`、`pnpm verify --no-cache`、`pnpm verify`、`pnpm typecheck`、`pnpm lint` 全绿）。
+
+## 落地证据
+
+- Slice 2 已落地：[gate-run-cache.ts](../../checks/lib/gate-run-cache.ts)、[archive-cache.ts](../../checks/gates/lib/archive-cache.ts)、[worktree-files.ts](../../checks/gates/lib/worktree-files.ts)、[repo-closed.ts](../../checks/gates/lib/repo-closed.ts)、[markdown-links.ts](../../tools/lib/core/markdown-links.ts)、[md-links.ts](../../checks/gates/md-links.ts)、[bare-path.ts](../../checks/gates/bare-path.ts)、[guard-red-record.ts](../../checks/gates/guard-red-record.ts)、[asset-lanes.ts](../../tools/lib/core/asset-lanes.ts)、[fix-evidence.ts](../../checks/gates/fix-evidence.ts)、[backlog-liveness.ts](../../checks/lib/backlog-liveness.ts)、[backlog-liveness gate](../../checks/gates/backlog-liveness.ts)、[run-gates.ts](../../checks/run-gates.ts)、[typecheck.ts](../../tools/dev/typecheck.ts)、[oxlint-check.ts](../../checks/audit/oxlint-check.ts)、[package.json](../../package.json)、[commands.md](../../docs/reference/commands.md)；
+- 测试资产：[gate-run-cache.spec.ts](../../tests/tools/gate-run-cache.spec.ts)、[verify-cli.test.ts](../../tests/checks/verify-cli.test.ts)（`--no-cache`/`--verbose` 等价性）、[fix-evidence.test.ts](../../tests/checks/fix-evidence.test.ts) 与 [gates-negative.test.ts](../../tests/checks/gates-negative.test.ts)（archive-cache 命中/脏树/未跟踪/改脚本/改 note/浅克隆失活负控）、[cli-entry-smoke.test.ts](../../tests/checks/cli-entry-smoke.test.ts)（`typecheck.ts` fail-closed）；
+- 本机实测前后对照：`pnpm verify` 17.2s（16.55s run + 0.66s import）→ `verify --no-cache` **6,738 ms** → `verify`（warm archive-cache hit）**4,120 ms**（`Equivalence cold==warm2: true`，139 行一致）；`pnpm typecheck` 热态 18.21s → **3,154 ms**；`pnpm lint` 21.10s → **5,302 ms**；`pnpm exec vitest run --config vitest.checks.config.ts`（22/22, 214/214）与 `checks/lib` scoped coverage 98.18%/94.81% 全绿。
 
 ## 范围与排除项
 
