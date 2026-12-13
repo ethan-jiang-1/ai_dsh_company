@@ -118,7 +118,7 @@ test('ask-latency-probe --limit 行为截断真实生效（5 份日志传 --limi
   }
 })
 
-test('tools/dev/setup.ts --help 与 --check-types 哨兵校验可真进程闭环', () => {
+test('tools/dev/setup.ts --help 与 --check-types 哨兵校验可真进程闭环（脱敏自备夹具）', () => {
   const setupPath = join(ROOT, 'tools/dev/setup.ts')
   const help = spawnSync(process.execPath, ['--import', 'tsx/esm', setupPath, '--help'], {
     cwd: ROOT,
@@ -128,11 +128,49 @@ test('tools/dev/setup.ts --help 与 --check-types 哨兵校验可真进程闭环
   assert.equal(help.status, 0, help.stderr)
   assert.match(help.stdout, /--check-types/)
 
-  const checkTypes = spawnSync(process.execPath, ['--import', 'tsx/esm', setupPath, '--check-types'], {
-    cwd: ROOT,
-    encoding: 'utf8',
-    timeout: 10_000,
-  })
-  assert.equal(checkTypes.status, 0, checkTypes.stderr)
-  assert.match(checkTypes.stdout, /setup: vendor 类型产物齐全/)
+  const dir = mkdtempSync(join(tmpdir(), 'setup-check-types-'))
+  try {
+    const vendor = join(dir, 'vendor/dsh')
+    mkdirSync(join(vendor, 'node_modules'), { recursive: true })
+    const sentinels = [
+      'package.json',
+      'packages/api/job-controller/lib/typert.remote-client.d.ts',
+      'packages/boot/app-boot/lib/types/index.d.ts',
+      'vendor/cordis/lib/types/index.d.ts',
+      'vendor/loader/lib/types/index.d.ts',
+      'packages/client/ui-renderer/lib/types/client/index.d.ts',
+      'packages/client/ui-sidebar-right/lib/types/client/tab-registry.d.ts',
+      'packages/test-support/client-runtime/lib/types/index.d.ts',
+    ]
+    const last = sentinels[sentinels.length - 1]
+    assert.ok(last !== undefined)
+    for (const rel of sentinels.slice(0, -1)) {
+      const target = join(vendor, rel)
+      mkdirSync(join(target, '..'), { recursive: true })
+      writeFileSync(target, 'export {}\n', 'utf8')
+    }
+    const env = { ...process.env, DSH_SETUP_ROOT: dir }
+    const red = spawnSync(process.execPath, ['--import', 'tsx/esm', setupPath, '--check-types'], {
+      cwd: ROOT,
+      env,
+      encoding: 'utf8',
+      timeout: 10_000,
+    })
+    assert.equal(red.status, 1)
+    assert.match(red.stderr, /setup: 缺 .*vendor client-runtime types/)
+
+    const lastTarget = join(vendor, last)
+    mkdirSync(join(lastTarget, '..'), { recursive: true })
+    writeFileSync(lastTarget, 'export {}\n', 'utf8')
+    const green = spawnSync(process.execPath, ['--import', 'tsx/esm', setupPath, '--check-types'], {
+      cwd: ROOT,
+      env,
+      encoding: 'utf8',
+      timeout: 10_000,
+    })
+    assert.equal(green.status, 0, green.stderr)
+    assert.match(green.stdout, /setup: vendor 类型产物齐全/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 })

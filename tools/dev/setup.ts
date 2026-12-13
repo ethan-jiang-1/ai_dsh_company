@@ -14,7 +14,10 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { writeClientBuildFingerprint } from '../lib/core/client-bundle.ts'
 
-const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
+const envSetupRoot = process.env.DSH_SETUP_ROOT
+const root = envSetupRoot !== undefined && envSetupRoot !== ''
+  ? resolve(envSetupRoot)
+  : resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const vendor = join(root, 'vendor/dsh')
 const pack = join(root, 'packages/company-pack')
 const args = process.argv.slice(2)
@@ -63,8 +66,10 @@ const typesRequired: readonly [string, string][] = [
   ['vendor typert artifacts', join(vendor, 'packages/api/job-controller/lib/typert.remote-client.d.ts')],
   ['vendor boot types', join(vendor, 'packages/boot/app-boot/lib/types/index.d.ts')],
   ['vendor cordis types', join(vendor, 'vendor/cordis/lib/types/index.d.ts')],
-  ['vendor host tsbuildinfo', join(vendor, 'tsconfig.host.tsbuildinfo')],
-  ['vendor client tsbuildinfo', join(vendor, 'tsconfig.client.tsbuildinfo')],
+  ['vendor loader types', join(vendor, 'vendor/loader/lib/types/index.d.ts')],
+  ['vendor ui-renderer types', join(vendor, 'packages/client/ui-renderer/lib/types/client/index.d.ts')],
+  ['vendor ui-sidebar-right types', join(vendor, 'packages/client/ui-sidebar-right/lib/types/client/tab-registry.d.ts')],
+  ['vendor client-runtime types', join(vendor, 'packages/test-support/client-runtime/lib/types/index.d.ts')],
 ]
 
 function vendorTscEnv(): NodeJS.ProcessEnv {
@@ -151,7 +156,7 @@ function build(): void {
   packBuild()
 }
 
-if (!existsSync(join(vendor, 'package.json'))) {
+if (!checkOnly && !checkTypesOnly && !existsSync(join(vendor, 'package.json'))) {
   run('vendor submodule', 'git', ['submodule', 'update', '--init'])
 }
 if (checkOnly) {
