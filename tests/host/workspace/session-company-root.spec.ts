@@ -49,6 +49,13 @@ describe('resolveCompanySessionRoot', () => {
     expect(resolveCompanySessionRoot({ cwd: sub, bootWorkspace: boot }).root).toBe(boot)
   })
 
+  it('非 boot 次盘里的嵌套 bundle.json 也不抢锚（复核 blocker）', () => {
+    const secondary = withKbOnly(join(root, 'secondary-nested-bundle'))
+    const nested = withBundle(join(secondary, 'sub'))
+    expect(resolveCompanySessionRoot({ cwd: nested }).root).toBe(secondary)
+    expect(resolveCompanySessionRoot({ cwd: join(nested, 'src') }).root).toBe(secondary)
+  })
+
   it('会话在 boot 子目录（无自造盘）→ boot 盘根', () => {
     const boot = withBundle(join(root, 'boot-plain-ws'))
     const sub = makeDir(join(boot, 'src'))

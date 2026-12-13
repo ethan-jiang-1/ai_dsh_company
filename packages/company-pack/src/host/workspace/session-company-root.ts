@@ -95,13 +95,18 @@ export function resolveCompanySessionRoot(input: {
   // 不能让它压过启动盘身份）。
   if (bootUsable && isInside(boot, cwd)) return { root: boot, source: 'boot', dangerous: false }
   const bundleRoot = findBundleRoot(cwd)
+  // 最外层已初始化盘（含自身）：非 boot 次盘上的嵌套 bundle.json 是「自造盘抢锚」的同族，
+  // 只要它嵌在一个已初始化真盘里就按真盘锚（BUG-706 复核）。独立盘无公司祖先时不受影响。
+  const outermost = findInitializedAncestor(cwd, true)
+  if (bundleRoot !== undefined && outermost !== undefined && bundleRoot !== outermost) {
+    return { root: outermost, source: 'session', dangerous: false }
+  }
   if (bundleRoot !== undefined) {
     return { root: bundleRoot, source: bundleRoot === boot ? 'boot' : 'session', dangerous: false }
   }
   // 无 bundle 的已初始化次盘（BUG-444/474/509）：子目录会话锚回**最外层**已初始化盘，
   // 不让子目录自造的 `.dsh-company/kb` 抢锚（BUG-706）；空 `.dsh-company/` 不算盘根（BUG-689）。
-  const ancestor = findInitializedAncestor(cwd, false)
-  if (ancestor !== undefined) return { root: ancestor, source: 'session', dangerous: false }
+  if (outermost !== undefined && outermost !== cwd) return { root: outermost, source: 'session', dangerous: false }
   if (hasSafeCompanyRoot(cwd, true)) return { root: cwd, source: 'seed', dangerous: false }
   return { source: 'none', dangerous: false }
 }

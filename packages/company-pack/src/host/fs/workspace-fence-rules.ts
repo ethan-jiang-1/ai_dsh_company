@@ -237,7 +237,8 @@ export function hostOwnedWorkspaceWrite(anchorRoot: string, target: string): str
   if (HOST_OWNED_INSTRUCTION_BASENAMES.has(basename)) {
     return `"${normalized}" is an instruction file (human-owned). Company roles must not write AGENTS.md/CLAUDE.md variants; the human operator edits them.`
   }
-  if (HOST_OWNED_WRITE_FILES.has(normalized)) {
+  if (HOST_OWNED_WRITE_FILES.has(normalized) || normalized.endsWith('/.dsh-company/bundle.json')) {
+    // bundle.json 是 host 身份清单：任意深度的自造盘都不得由角色写入（否则再开会话时会被解析器当锚）。
     return `"${normalized}" is host-owned: the host or the human operator writes it. Company roles must not modify it from a tool call.`
   }
   if (HOST_OWNED_WRITE_PREFIXES.some(prefix => normalized.startsWith(prefix))) {

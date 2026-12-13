@@ -410,6 +410,7 @@ describe('公司盘根与权威面（694 / 689 / 695 / 696 / 697 / 698）', () =
       join(ws, 'agents.md'),
       join(ws, 'packages/app/AGENTS.md'),
       join(ws, '.dsh-company/bundle.json'),
+      join(ws, 'sub/.dsh-company/bundle.json'),
       join(ws, '.dsh-company/overrides/AGENTS.md'),
       join(ws, '.dsh-company/overrides/templates/meta.md'),
       join(ws, '.dsh-company/startup.json'),
