@@ -24,7 +24,7 @@
 [Note](../../notes/implemented/process/2026-12-11-first-run-sequence-lives-in-bootstrap.md)
 
 ```sh
-node -v
+node -v   # 需 >=24.9.0（engines.node；低于时 setup/env.sh 点名退出）
 git submodule update --init             # 拉下钉住 tag 的 vendor/dsh
 corepack enable pnpm                    # 一次性：启用根 packageManager 声明的 pnpm
 pnpm install                            # 安装根 workspace 并经 prepare 接好 .githooks/pre-push

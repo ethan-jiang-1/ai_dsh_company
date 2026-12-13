@@ -21,14 +21,14 @@ $EDITOR CHANGELOG.md
 # ③ 构建 + 导出 + 写 manifest
 pnpm release --prepare
 
-# ④ 全套验收（verify + coverage:ratchet + 真实安装/生命周期/独立启动/client/preset）
-pnpm release --verify
-#   需要手册注入的真模型验收时：
-pnpm release --verify --with-key
-
-# ⑤ 提交发布字节，再在干净树上做最终核对
+# ④ 提交发布字节，再在干净树上验（--verify 允许 stale manifest：产物已在 ③ 打出）
 git add -A && git commit -m "chore(release): <version>"
-pnpm release --stamp              # 把 manifest 的 gitSha 钉到发布 commit，不改产物
+pnpm release --verify --allow-stale-manifest
+#   需要手册注入的真模型验收时：
+pnpm release --verify --allow-stale-manifest --with-key
+
+# ⑤ 把 manifest 的 gitSha 钉到发布 commit，再核对
+pnpm release --stamp
 pnpm release --check --allow-pre-publish-index   # pre-publish；publish 后删 staged 再用默认 --check
 ```
 

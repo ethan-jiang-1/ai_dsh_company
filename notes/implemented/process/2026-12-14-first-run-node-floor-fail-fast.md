@@ -3,7 +3,7 @@
 Status: implemented
 
 > Owns: `tools/dev/setup.ts#nodeFloor`
-> Pin: 无 — 代价（tests 层禁 child_process，shell 版本分支只能真跑；没有可机械断言的纯函数消费者）
+> Pin: `tests/checks/gates-negative.test.ts`
 > Supersedes: 无
 
 ## 问题
@@ -26,4 +26,4 @@ Node 下限的执行放在两个真实入口：`tools/dev/env.sh`（被 source �
 
 ## 验证
 
-无自动化 pin。红形态：`PATH` 指向 Node 22.23.5 时 `source tools/dev/env.sh` 返回 1，`pnpm exec tsx tools/dev/setup.ts --check` 以 `setup: Node 22.23.5 不满足...` 退出 1；绿形态：Node 24.23.0 下两者放行。代价见 `Pin`：shell 分支只能真跑，tests 层不允许 spawn。
+`tests/checks/gates-negative.test.ts`：临时根放 `engines.node >=99.0.0` → `source tools/dev/env.sh` 返回 1 并点名；`DSH_DEV_HOME=<copy>` 覆盖生效，继承 `DSH_HOME=~/.dsh` 不泄漏到 dev。`setup.ts` 的夹具（无根 package.json）跳过版本判定。红 = 临时根的 Node 版本分支与 `DSH_DEV_HOME` 覆盖被删；绿 = 两条用例通过。

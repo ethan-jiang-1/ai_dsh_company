@@ -23,7 +23,7 @@ process.exit(currentMajor > major || (currentMajor === major && (currentMinor > 
     _node_required="$(node -p "require('$_repo_root_dev/package.json').engines.node" 2>/dev/null || echo '>=24.9.0')"
     echo "✗ Node $(node -v 2>/dev/null || echo '未找到') 不满足本仓 engines.node ${_node_required}。" >&2
     echo "  用 nvm/fnm use 读 .nvmrc（24），或安装 Node >=24.9.0 后重试。" >&2
-    unset _node_required
+    unset _node_required _repo_root_dev
     return 1 2>/dev/null || exit 1
   fi
 fi

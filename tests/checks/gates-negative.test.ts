@@ -14,7 +14,7 @@
 //   content-manifest      删 content/templates/ 整目录                        → 必需目录缺内容
 //   content-manifest      inventory 里塞重复项                                → inventory 重复
 //   base-clean            charter 加“公司财务 agent 案（date-pending）”           → 含部署个案语言
-import { chmodSync, cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { chmodSync, cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { spawnSync, type SpawnSyncReturns } from 'node:child_process'
 import { tmpdir } from 'node:os'
@@ -714,7 +714,7 @@ test('prepack-check 与 tools/dev/env.sh：发布拦截、bash/zsh 双 shell 隔
   for (const shell of ['bash', 'zsh']) {
     const res = spawnSync(shell, ['-c', 'source tools/dev/env.sh >/dev/null 2>&1 && printf "%s" "$DSH_HOME"'], {
       cwd: ROOT,
-      env: { ...process.env, DSH_HOME: '', DSH_SKIP_SANDBOX_PROBE: '1' },
+      env: { ...process.env, DSH_HOME: '', DSH_DEV_HOME: '', DSH_SKIP_SANDBOX_PROBE: '1' },
       encoding: 'utf8',
     })
     if (
@@ -729,6 +729,42 @@ test('prepack-check 与 tools/dev/env.sh：发布拦截、bash/zsh 双 shell 隔
     assert.equal(res.status, 0)
     assert.equal(res.stdout, expectedHome, `tools/dev/env.sh（${shell}）DSH_HOME 不一致`)
   }
+})
+
+test('tools/dev/env.sh：Node 下限 fail-fast 与 DSH_DEV_HOME 显式覆盖', () => {
+  const root = mkdtempSync(join(tmpdir(), 'env-node-floor-'))
+  try {
+    const envDir = join(root, 'tools/dev')
+    mkdirSync(envDir, { recursive: true })
+    cpSync(join(ROOT, 'tools/dev/env.sh'), join(envDir, 'env.sh'))
+    writeFileSync(join(root, 'package.json'), JSON.stringify({ engines: { node: '>=99.0.0' } }))
+    const red = spawnSync('bash', ['-c', 'source tools/dev/env.sh >/dev/null; printf "%s" "$?"'], {
+      cwd: root,
+      env: { ...process.env, DSH_HOME: '', DSH_DEV_HOME: '', DSH_SKIP_SANDBOX_PROBE: '1' },
+      encoding: 'utf8',
+    })
+    assert.equal(red.stdout, '1')
+    assert.match(red.stderr, /不满足本仓 engines\.node >=99\.0\.0/)
+
+    writeFileSync(join(root, 'package.json'), JSON.stringify({ engines: { node: '>=24.9.0' } }))
+    const override = join(root, 'runtime/copy')
+    mkdirSync(override, { recursive: true })
+    const green = spawnSync('bash', ['-c', 'source tools/dev/env.sh >/dev/null 2>&1; printf "%s" "$DSH_HOME"'], {
+      cwd: root,
+      env: { ...process.env, DSH_HOME: '', DSH_DEV_HOME: override, DSH_SKIP_SANDBOX_PROBE: '1' },
+      encoding: 'utf8',
+    })
+    assert.equal(green.status, 0)
+    assert.equal(green.stdout, override)
+
+    const notDev = join(tmpdir(), 'not-the-dev-home')
+    const isolated = spawnSync('bash', ['-c', 'source tools/dev/env.sh >/dev/null 2>&1; printf "%s" "$DSH_HOME"'], {
+      cwd: root,
+      env: { ...process.env, DSH_HOME: notDev, DSH_DEV_HOME: '', DSH_SKIP_SANDBOX_PROBE: '1' },
+      encoding: 'utf8',
+    })
+    assert.equal(isolated.stdout, join(realpathSync(root), 'runtime/harness-home'))
+  } finally { rmSync(root, { recursive: true, force: true }) }
 })
 
 test('handbook-budget 与 env.sh Seatbelt 失败保持 fail-closed', () => {
@@ -757,12 +793,12 @@ test('handbook-budget 与 env.sh Seatbelt 失败保持 fail-closed', () => {
     writeFileSync(patchedEnv, fakeEnv)
     const defaultClosed = spawnSync('bash', ['-c', `source "${patchedEnv}" >/dev/null 2>&1 && printf "%s" "\${DSH_PERMISSION_MODE:-unset}"`], {
       cwd: ROOT,
-      env: { ...process.env, DSH_PERMISSION_MODE: '', DSH_SKIP_SANDBOX_PROBE: '', DSH_ALLOW_UNCONFINED_DEV: '' },
+      env: { ...process.env, DSH_PERMISSION_MODE: '', DSH_SKIP_SANDBOX_PROBE: '', DSH_ALLOW_UNCONFINED_DEV: '', DSH_DEV_HOME: '' },
       encoding: 'utf8',
     })
     const optInOpen = spawnSync('bash', ['-c', `source "${patchedEnv}" >/dev/null 2>&1 && printf "%s" "\${DSH_PERMISSION_MODE:-unset}"`], {
       cwd: ROOT,
-      env: { ...process.env, DSH_PERMISSION_MODE: '', DSH_SKIP_SANDBOX_PROBE: '', DSH_ALLOW_UNCONFINED_DEV: '1' },
+      env: { ...process.env, DSH_PERMISSION_MODE: '', DSH_SKIP_SANDBOX_PROBE: '', DSH_ALLOW_UNCONFINED_DEV: '1', DSH_DEV_HOME: '' },
       encoding: 'utf8',
     })
     assert.equal(defaultClosed.stdout, 'unset')
