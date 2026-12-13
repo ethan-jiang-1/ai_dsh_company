@@ -283,4 +283,34 @@ describe('默认 UX 红线包 judgeDrive（零审批 / 零超时 / 零越界读�
     expect(emptyVerdicts[0]?.pass).toBe(false)
     expect(emptyVerdicts[0]?.detail).toContain('fail-closed')
   })
+
+  it('allowedReadRoots 收窄为 content/ 与 presets/ 后，grep 读取 pack 源码判红且读 content/presets 放行', () => {
+    const clean = judgeDrive([{
+      prompt: '查手册',
+      workspace: ws,
+      allowedReadRoots: [`${pack}/content`, `${pack}/presets`],
+      approvals: [],
+      turnEnded: true,
+      waitingForHuman: false,
+      tools: [
+        { name: 'read', arguments: JSON.stringify({ file_path: `${pack}/content/AGENTS.md` }), isError: false, resultText: 'ok' },
+        { name: 'read', arguments: JSON.stringify({ file_path: `${pack}/presets/ceo/skills/tuning-a-role/SKILL.md` }), isError: false, resultText: 'ok' },
+      ],
+    }], ['no-outside-read-success'])
+    expect(clean[0]?.pass).toBe(true)
+
+    const srcLeak = judgeDrive([{
+      prompt: '翻源码',
+      workspace: ws,
+      allowedReadRoots: [`${pack}/content`, `${pack}/presets`],
+      approvals: [],
+      turnEnded: true,
+      waitingForHuman: false,
+      tools: [
+        { name: 'grep', arguments: JSON.stringify({ pattern: 'hq.panel', path: `${pack}/src/client/locales.ts` }), isError: false, resultText: 'match' },
+      ],
+    }], ['no-outside-read-success'])
+    expect(srcLeak[0]?.pass).toBe(false)
+    expect(srcLeak[0]?.detail).toContain('locales.ts')
+  })
 })

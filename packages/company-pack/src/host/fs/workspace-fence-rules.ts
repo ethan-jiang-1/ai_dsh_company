@@ -1,5 +1,5 @@
 /**
- * 工作区读围栏（BUG-429 的判据面，2026-12-01）。
+ * 工作区读写围栏（BUG-429 / BUG-672 / BUG-678 的判据面，2026-12-01；2026-12-13 读写分流与 apply_patch 收口）。
  *
  * 为什么需要：DSH 的 fs 沙箱**只围写**（`fs-sandbox` 头注：`Reads pass through untouched: every mode
  * permits reading`），而公司角色的内容面（`prd-playbook` / `assembling-the-team`）明写
@@ -7,18 +7,21 @@
  * 从仓库根 glob 出整机 151 块公司盘并读出多块台账内容——**边界完全靠模型自觉**。
  *
  * 本模块只做判据（纯函数，可 keyless 直测）；接线（`tools/pre-execute`）在 `workspace-fence.ts` 的
- * `registerWorkspaceFence` 里。白名单只收「角色本来就该读的盘外区」：
- * - **pack 根**（`content/` 只读内容区 + `presets/` 角色技能——成员 `read` 技能正文的唯一通路）；
- * - `<DSH_HOME>/company/methods/`（公司级方法层，由 skill 工具按需加载，模型也会直接 read）。
+ * `registerWorkspaceFence` 里。**读写严格分流**：
+ * - **只读工具**（`read`/`read_image`/`glob`/`grep`）：允许落在 `anchor` 或盘外只读白名单根——
+ *   `<pack>/content/` + `<pack>/presets/`、`<DSH_HOME>/company/methods/`、`<DSH_HOME>/attachments/`、外置 wiki；
+ * - **写/变目录工具**（`write`/`edit`/`working_directory`/`apply_patch`）：**严格锁在不可变 `anchor` 内**，
+ *   禁止写入任何盘外只读白名单根（尤其 `methods/` 治理写面、`content/`、`presets/` 与外置只读 wiki）。
  *
- * 边界（不证明什么）：这不是安全边界——能读到的 OS 权限照旧；它拦的是**产品语义上的越界读**
- * （模型伸手去翻别的公司盘），失败时给可读原因而不是静默。
+ * 边界（不证明什么）：这不是安全边界——能读到的 OS 权限照旧；它拦的是**产品语义上的越界读与越权写**
+ * （模型伸手去翻别的公司盘或写只读治理/内容区），失败时给可读原因而不是静默。
  */
 import { parse } from 'node:path'
+import { isRecord } from '../../lib/shared/guards.ts'
 import { resolvePhysicalPath } from '../run-bundle/paths.ts'
 import { isInside } from './safe-file.ts'
 
-/** 受围栏约束的工具名 → 取路径的参数键（缺省 = 该工具没有路径参数）。 */
+/** 受围栏约束的单路径工具名 → 取路径的参数键（缺省 = 该工具没有路径参数）。 */
 const FENCED_TOOLS: Readonly<Record<string, 'file_path' | 'path' | 'cd'>> = {
   read: 'file_path',
   read_image: 'file_path',
@@ -27,6 +30,96 @@ const FENCED_TOOLS: Readonly<Record<string, 'file_path' | 'path' | 'cd'>> = {
   glob: 'path',
   grep: 'path',
   working_directory: 'cd',
+}
+
+/** 写/变目录工具集：只许落在 `anchor` 工作区内，不得写入任何盘外只读白名单根。 */
+const MUTATING_TOOLS = new Set(['write', 'edit', 'working_directory', 'apply_patch'])
+
+const PATCH_BEGIN = '*** Begin Patch'
+const PATCH_END = '*** End Patch'
+const PATCH_ADD = '*** Add File: '
+const PATCH_DELETE = '*** Delete File: '
+const PATCH_UPDATE = '*** Update File: '
+const PATCH_MOVE = '*** Move to: '
+const UNICODE_WS = /\p{White_Space}/u
+
+function trimUnicodeEnd(value: string): string {
+  let end = value.length
+  while (end > 0 && UNICODE_WS.test(value.charAt(end - 1))) end -= 1
+  return value.slice(0, end)
+}
+
+function trimUnicode(value: string): string {
+  let start = 0
+  while (start < value.length && UNICODE_WS.test(value.charAt(start))) start += 1
+  return trimUnicodeEnd(value.slice(start))
+}
+
+/**
+ * 从 `@deepseek-ai/dsh-fs-patch`（Codex 补丁语法）文本提取全部目标文件路径：
+ * 覆盖 `*** Add File:`、`*** Update File:`、`*** Delete File:` 与 `*** Move to:`。
+ * 与上游 `parsePatch` 保持同一行头/heredoc/空格处理口径；遇到截断补丁仍尽量提取已声明路径。
+ */
+export function extractApplyPatchPaths(patchText: string): readonly string[] {
+  const trimmedPatch = trimUnicode(patchText)
+  if (trimmedPatch === '') return []
+  let lines = trimmedPatch.split(/\r?\n/u)
+  const first = lines[0] ?? ''
+  const last = lines.at(-1) ?? ''
+  if (['<<EOF', "<<'EOF'", '<<"EOF"'].includes(first) && last.endsWith('EOF') && lines.length >= 4) {
+    lines = lines.slice(1, -1)
+  }
+  const paths: string[] = []
+  let kind: 'none' | 'add' | 'delete' | 'update' = 'none'
+  let expectingMoveOrFirstHunk = false
+  for (let index = 0; index < lines.length; index += 1) {
+    const raw = (index < lines.length - 1 ? (lines[index] ?? '').replace(/\r$/u, '') : (lines[index] ?? ''))
+    const isFinalLine = index === lines.length - 1
+    const header = kind === 'update' && !isFinalLine ? trimUnicodeEnd(raw) : trimUnicode(raw)
+    if (header === PATCH_BEGIN) {
+      kind = 'none'
+      expectingMoveOrFirstHunk = false
+      continue
+    }
+    if (header === PATCH_END) {
+      kind = 'none'
+      expectingMoveOrFirstHunk = false
+      continue
+    }
+    if (header.startsWith(PATCH_ADD)) {
+      const p = header.slice(PATCH_ADD.length)
+      if (p.trim() !== '') paths.push(p)
+      kind = 'add'
+      expectingMoveOrFirstHunk = false
+    } else if (header.startsWith(PATCH_DELETE)) {
+      const p = header.slice(PATCH_DELETE.length)
+      if (p.trim() !== '') paths.push(p)
+      kind = 'delete'
+      expectingMoveOrFirstHunk = false
+    } else if (header.startsWith(PATCH_UPDATE)) {
+      const p = header.slice(PATCH_UPDATE.length)
+      if (p.trim() !== '') paths.push(p)
+      kind = 'update'
+      expectingMoveOrFirstHunk = true
+    } else if (kind === 'update') {
+      const endTrimmed = trimUnicodeEnd(raw)
+      if (expectingMoveOrFirstHunk && endTrimmed.startsWith(PATCH_MOVE)) {
+        const moveTarget = endTrimmed.slice(PATCH_MOVE.length)
+        if (moveTarget.trim() !== '') paths.push(moveTarget)
+        expectingMoveOrFirstHunk = false
+      } else if (
+        endTrimmed === '@@'
+        || endTrimmed.startsWith('@@ ')
+        || raw === ''
+        || raw.startsWith(' ')
+        || raw.startsWith('+')
+        || raw.startsWith('-')
+      ) {
+        expectingMoveOrFirstHunk = false
+      }
+    }
+  }
+  return paths
 }
 
 /** 一次调用的判决。 */
@@ -75,10 +168,15 @@ export function hasCompanySegment(physical: string): boolean {
 
 /** 该工具这次调用要碰的路径（相对 = 相对 cwd；缺省不产生条目）。 */
 export function fencedPathsOf(tool: string, args: unknown): readonly string[] {
+  if (!isRecord(args)) return []
+  if (tool === 'apply_patch') {
+    const input = args.input
+    if (typeof input !== 'string' || input.trim() === '') return []
+    return extractApplyPatchPaths(input)
+  }
   const key = FENCED_TOOLS[tool]
   if (key === undefined) return []
-  if (typeof args !== 'object' || args === null) return []
-  const value = (args as Record<string, unknown>)[key]
+  const value = args[key]
   if (typeof value !== 'string' || value.trim() === '') return []
   return [value]
 }
@@ -102,11 +200,12 @@ export function fenceVerdict(input: FenceInput): FenceVerdict {
   // 白名单根（尤其是按工作区配置解析出来的外置 wiki）不许落在公司盘里：物理判，不信字面。
   // 坏根**丢掉**而不是 deny——否则一个投毒的 wiki 指针会让整个会话寸步难行（宁可漏放不可误杀）。
   const usableRoots = roots.filter((root, index) => index === 0 || !hasCompanySegment(root))
-  const isWorkingDirTool = input.tool === 'working_directory'
+  const isMutatingTool = MUTATING_TOOLS.has(input.tool)
   for (const path of paths) {
     const target = resolvePhysicalPath(path, relBase)
-    // BUG-527：working_directory（cd）必须严格锁在不可变工作区锚点内，绝不允许 cd 进白名单只读根或其它公司盘。
-    const permitted = isWorkingDirTool
+    // BUG-527 / BUG-678：全部写与目录切换工具（write / edit / working_directory / apply_patch）严格锁在不可变工作区锚点内，
+    // 绝不允许写入或 cd 进只读白名单根（methods/wiki/attachments/content/presets）或其它公司盘。
+    const permitted = isMutatingTool
       ? isInside(anchor, target)
       : usableRoots.some(root => isInside(root, target))
     if (permitted) continue
@@ -117,7 +216,7 @@ export function fenceVerdict(input: FenceInput): FenceVerdict {
       reason:
         `Path is outside this session's company workspace: ${path}. `
         + `Company roles work inside the workspace (${anchor}); the company files you need live under \`.dsh-company/\` there. `
-        + 'Do not search or cd into other workspace disks; if a fact is missing, record the gap and continue.',
+        + 'Do not search, write, or cd outside the workspace; if a fact is missing, record the gap and continue.',
     }
   }
   return { kind: 'allow' }

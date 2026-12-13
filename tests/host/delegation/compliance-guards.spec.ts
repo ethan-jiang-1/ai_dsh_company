@@ -87,7 +87,7 @@ async function setupRealToolHost() {
 
   // Register representative global DSH + company-pack tools on the root container
   for (const name of [
-    'read', 'write', 'edit', 'vp_cmo', 'vp_eng', 'vp_sales', 'coo', 'cfo',
+    'read', 'write', 'edit', 'apply_patch', 'vp_cmo', 'vp_eng', 'vp_sales', 'coo', 'cfo',
     'subagent', 'subagent_fork', 'present',
     'team_task_create', 'team_task_list', 'team_task_get', 'team_task_update',
     'request_signoff', 'cultivation_propose', 'workspace_doors',
@@ -711,5 +711,32 @@ describe('Eval Wave 4 Slice 4A/4B: real ToolRegistry restrict() diet & monotonic
     const checkRes = await callTool(host, vpEng.agent, 'quality_loop_verdict_hash', { path: rel, action: 'check' })
     expect(checkRes.isError).toBe(false)
     expect(checkRes.text).toContain('mismatch')
+  })
+
+  it('apply_patch 同样受交付物归属与上游 MRD 先行守卫约束', async () => {
+    const env = await setupRealToolHost()
+    const { host, workspace } = env
+    const cmo = await createScopedAgent(env, { id: 's-ap-cmo', preset: 'cmo', cwd: workspace })
+    const vpEng = await createScopedAgent(env, { id: 's-ap-eng', preset: 'vp-eng', cwd: workspace })
+    const pluginFiber = await host.plugin(registerComplianceGuards)
+    disposers.push(() => pluginFiber.dispose())
+    emitAgentCreated(host, cmo.agent)
+    emitAgentCreated(host, vpEng.agent)
+    await flushInjectTick()
+
+    const cmoFinalPatch = '*** Begin Patch\n*** Add File: .dsh-company/deliverables/m-ap/final.md\n+# forged\n*** End Patch'
+    const res1 = await callTool(host, cmo.agent, 'apply_patch', { input: cmoFinalPatch })
+    expect(res1.isError).toBe(true)
+    expect(res1.text).toContain('exclusively to CEO')
+
+    const engMrdPatch = '*** Begin Patch\n*** Update File: .dsh-company/deliverables/m-ap/drafts/mrd.md\n@@\n-a\n+b\n*** End Patch'
+    const res2 = await callTool(host, vpEng.agent, 'apply_patch', { input: engMrdPatch })
+    expect(res2.isError).toBe(true)
+    expect(res2.text).toContain('Ghostwriting blocked')
+
+    const engPrdNoMrdPatch = '*** Begin Patch\n*** Add File: .dsh-company/deliverables/m-ap/drafts/prd.md\n+# PRD\n*** End Patch'
+    const res3 = await callTool(host, vpEng.agent, 'apply_patch', { input: engPrdNoMrdPatch })
+    expect(res3.isError).toBe(true)
+    expect(res3.text).toContain('upstream "drafts/mrd.md" does not exist yet')
   })
 })

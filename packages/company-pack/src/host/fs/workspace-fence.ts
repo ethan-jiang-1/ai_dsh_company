@@ -5,10 +5,11 @@
  * ① 认出「这是不是公司会话」；② 把 cwd 解析成和 `present` 闸门同源的那一个（`workingDirectory.ensure`，
  * 会话 `cd` 后 header.cwd 会过期——BUG-154 的教训）；③ 把越界判决翻成 `deny`。
  *
- * 白名单根只收角色本来就该读的盘外区：**pack 根**（`content/` 与 `presets/`）、
- * `<DSH_HOME>/company/methods/`（公司级方法层）与 `<DSH_HOME>/attachments/`（用户亲手递给这场会话的
- * 附件；`read_image` 要读它，拦了就是把「看这张图」变成不可用）。**会话库 `sessions/` 不在白名单**——
- * 那正是跨 workspace 泄漏面。
+ * 白名单只读根只收角色本来就该读的盘外区：**pack 只读内容与技能根**（`content/` 与 `presets/`，
+ * 不含 `src/`/`lib/`/`package.json`）、`<DSH_HOME>/company/methods/`（公司级方法层）与
+ * `<DSH_HOME>/attachments/`（用户亲手递给这场会话的附件；`read_image` 要读它，拦了就是把「看这张图」变成不可用）。
+ * **会话库 `sessions/` 不在白名单**——那正是跨 workspace 泄漏面。写/变目录工具（`write`/`edit`/`working_directory`/`apply_patch`）
+ * 严格锁在工作区锚点内，绝不放行任何只读白名单根。
  *
  * fail-open（不能把正常工作卡死）：非公司会话、cwd 解析不到、工具没有路径参数、args 形状不对、
  * 围栏自身抛错一律放行。口径与判据面（`workspace-fence-rules.ts` 头注）同一条。
@@ -77,11 +78,12 @@ function defaultContentDir(): string {
 }
 
 export function registerWorkspaceFence(ctx: Context, overrides: Partial<WorkspaceFenceDeps> = {}): void {
-  const contentDir = overrides.contentDir ?? defaultContentDir()
-  // 白名单收 **pack 根**而不是 `content/`：内容面明令成员用 `read` 读角色技能
-  // （`content/generic/collaboration.md`：成员 skill 工具载不到角色技能，读 SKILL.md 是唯一补偿通路），
-  // 而 `presets/` 是 `content/` 的兄弟目录。只放 content/ 会把 CEO 组队与成员读技能一起拦死。
+  const contentDir = overrides.contentDir
+    ?? (overrides.packRoot !== undefined ? join(overrides.packRoot, 'content') : defaultContentDir())
+  // BUG-672：白名单精确拆为 `content/` 与 `presets/` 两根，绝不放行整棵 packRoot（否则 `src/`、`lib/`、`package.json` 全部暴露）。
   const packRoot = overrides.packRoot ?? dirname(contentDir)
+  const presetsDir = join(packRoot, 'presets')
+  const packReadRoots = contentDir === presetsDir ? [contentDir] : [contentDir, presetsDir]
   const methodsRoot = overrides.methodsRoot ?? join(resolveDshHome(), 'company', 'methods')
   const attachmentsRoot = overrides.attachmentsRoot ?? join(resolveDshHome(), 'attachments')
   // 产品允许**外置 wiki**（workspace 外、只读可查，startup-prompt 的三档语义）。它不是别的公司盘，
@@ -154,7 +156,7 @@ export function registerWorkspaceFence(ctx: Context, overrides: Partial<Workspac
         args: raw.arguments,
         cwd,
         anchorRoot,
-        allowedRoots: [packRoot, methodsRoot, attachmentsRoot, ...(wikiRoot === undefined ? [] : [wikiRoot])],
+        allowedRoots: [...packReadRoots, methodsRoot, attachmentsRoot, ...(wikiRoot === undefined ? [] : [wikiRoot])],
         isCompanySession: true,
       })
       if (verdict.kind === 'deny') {

@@ -260,6 +260,10 @@ describe('registerWorkspaceFence（接线面，BUG-429）', () => {
       // 真实 pack 内手册与角色技能放行
       expect((await listener(execFor(agentCtx, 'read', { file_path: join(REPO_ROOT, 'packages/company-pack/content/AGENTS.md') }, prodWs), allowNext)).kind).toBe('allow')
       expect((await listener(execFor(agentCtx, 'read', { file_path: join(REPO_ROOT, 'packages/company-pack/presets/ceo/skills/assembling-the-team/SKILL.md') }, prodWs), allowNext)).kind).toBe('allow')
+      // pack 内非 content/presets 目录（源码、package.json、构建产物）必须 deny
+      expect((await listener(execFor(agentCtx, 'grep', { pattern: 'hq.panel', path: join(REPO_ROOT, 'packages/company-pack/src/client/locales.ts') }, prodWs), allowNext)).kind).toBe('deny')
+      expect((await listener(execFor(agentCtx, 'read', { file_path: join(REPO_ROOT, 'packages/company-pack/package.json') }, prodWs), allowNext)).kind).toBe('deny')
+      expect((await listener(execFor(agentCtx, 'glob', { pattern: '*.js', path: join(REPO_ROOT, 'packages/company-pack/lib') }, prodWs), allowNext)).kind).toBe('deny')
       // 真实 DSH_HOME 下的 attachments 与 company/methods 放行
       expect((await listener(execFor(agentCtx, 'read_image', { file_path: join(prodHome, 'attachments/demo.png') }, prodWs), allowNext)).kind).toBe('allow')
       expect((await listener(execFor(agentCtx, 'read', { file_path: join(prodHome, 'company/methods/ceo/m/SKILL.md') }, prodWs), allowNext)).kind).toBe('allow')
@@ -322,6 +326,31 @@ describe('registerWorkspaceFence（接线面，BUG-429）', () => {
       expect(isCompanyPreset(preset), preset).toBe(true)
     }
     for (const preset of ['standard', 'ptc', 'cordis', 'hb', undefined]) expect(isCompanyPreset(preset)).toBe(false)
+  })
+
+  it('接线面：只读白名单根拒绝 write/edit，pack 非 content/presets 拒绝 read/grep，apply_patch 越界拒绝', async () => {
+    const fence = mount()
+    const agentCtx = fence.agentCtx
+    const next = async (): Promise<PreToolDecision> => ({ kind: 'allow' })
+
+    // pack 内只收 content 与 presets，源码/清单拒读
+    writeFileSync(join(packDir, 'package.json'), '{}')
+    mkdirSync(join(packDir, 'src'), { recursive: true })
+    writeFileSync(join(packDir, 'src/index.ts'), 'export {}\n')
+    expect((await fence.listener(execFor(agentCtx, 'read', { file_path: join(packDir, 'package.json') }), next)).kind).toBe('deny')
+    expect((await fence.listener(execFor(agentCtx, 'grep', { pattern: 'export', path: join(packDir, 'src') }), next)).kind).toBe('deny')
+
+    // 只读白名单根严禁 write/edit
+    expect((await fence.listener(execFor(agentCtx, 'write', { file_path: join(root, 'methods/ceo/forged/SKILL.md') }), next)).kind).toBe('deny')
+    expect((await fence.listener(execFor(agentCtx, 'edit', { file_path: join(root, 'external-wiki/index.md') }), next)).kind).toBe('deny')
+    expect((await fence.listener(execFor(agentCtx, 'write', { file_path: join(content, 'AGENTS.md') }), next)).kind).toBe('deny')
+    expect((await fence.listener(execFor(agentCtx, 'edit', { file_path: join(root, 'attachments/shot.png') }), next)).kind).toBe('deny')
+
+    // apply_patch 越界拒、界内放行
+    const badPatch = `*** Begin Patch\n*** Update File: ${join(other, 'ledger.md')}\n@@\n-a\n+b\n*** End Patch`
+    const goodPatch = '*** Begin Patch\n*** Add File: in-ws.md\n+ok\n*** End Patch'
+    expect((await fence.listener(execFor(agentCtx, 'apply_patch', { input: badPatch }), next)).kind).toBe('deny')
+    expect((await fence.listener(execFor(agentCtx, 'apply_patch', { input: goodPatch }), next)).kind).toBe('allow')
   })
 
 })

@@ -105,4 +105,46 @@ describe('公司角色的工作区读围栏（判据）', () => {
     expect(fenceVerdict({ ...base, anchorRoot: ws, cwd: other, tool: 'read', args: { file_path: 'motion-ledger.md' } }).kind).toBe('deny')
   })
 
+  it('读写分流：write / edit 只允许落在 anchor 内，不得写入只读白名单根', () => {
+    const methods = join(root, 'methods')
+    const wiki = join(root, 'external-wiki')
+    const richBase = { ...base, allowedRoots: [content, methods, wiki] } as const
+    expect(fenceVerdict({ ...richBase, tool: 'write', args: { file_path: join(ws, 'notes/ok.md') } })).toEqual({ kind: 'allow' })
+    expect(fenceVerdict({ ...richBase, tool: 'edit', args: { file_path: '.dsh-company/deliverables/m1/drafts/mrd.md' } })).toEqual({ kind: 'allow' })
+
+    for (const tool of ['write', 'edit'] as const) {
+      expect(fenceVerdict({ ...richBase, tool, args: { file_path: join(content, 'AGENTS.md') } }).kind, `${tool} -> content`).toBe('deny')
+      expect(fenceVerdict({ ...richBase, tool, args: { file_path: join(methods, 'ceo/forged/SKILL.md') } }).kind, `${tool} -> methods`).toBe('deny')
+      expect(fenceVerdict({ ...richBase, tool, args: { file_path: join(wiki, 'index.md') } }).kind, `${tool} -> wiki`).toBe('deny')
+    }
+  })
+
+  it('apply_patch 解析 Add/Update/Delete/Move 全部路径并严格限在 anchor 内', () => {
+    const methods = join(root, 'methods')
+    const richBase = { ...base, allowedRoots: [content, methods] } as const
+    const validPatch = [
+      '*** Begin Patch',
+      '*** Add File: docs/new.md',
+      '+hello',
+      '+*** Add File: /etc/passwd',
+      '*** Update File: .dsh-company/deliverables/m1/drafts/mrd.md',
+      '@@ -1 +1 @@',
+      '-old',
+      '+new',
+      '*** End Patch',
+    ].join('\n')
+    expect(fenceVerdict({ ...richBase, tool: 'apply_patch', args: { input: validPatch } })).toEqual({ kind: 'allow' })
+
+    const escapePatches = [
+      '*** Begin Patch\n*** Update File: ../other-company/motion-ledger.md\n@@\n-a\n+b\n*** End Patch',
+      `*** Begin Patch\n*** Add File: ${join(methods, 'ceo/forged/SKILL.md')}\n+x\n*** End Patch`,
+      `*** Begin Patch\n*** Delete File: ${join(other, 'motion-ledger.md')}\n*** End Patch`,
+      `*** Begin Patch\n*** Update File: docs/ok.md\n*** Move to: ${join(other, 'exfil.md')}\n@@\n-a\n+b\n*** End Patch`,
+      `*** Begin Patch\n*** Update File: ${join(ws, 'sneaky/motion-ledger.md')}\n@@\n-a\n+b\n*** End Patch`,
+    ]
+    for (const input of escapePatches) {
+      expect(fenceVerdict({ ...richBase, tool: 'apply_patch', args: { input } }).kind).toBe('deny')
+    }
+  })
+
 })

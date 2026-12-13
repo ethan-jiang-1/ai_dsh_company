@@ -21,6 +21,7 @@ import { RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
 import { companyLogger, recordCompanySessionTrace } from '../logging/host-observability.ts'
 import { composedPresetOf } from '../prompt/handbook.ts'
 import { findCompanyWorkspaceRoot, resolvePhysicalPath } from '../run-bundle/paths.ts'
+import { extractApplyPatchPaths } from '../fs/workspace-fence-rules.ts'
 import { injectEachAgent } from '../run-bundle/for-each-agent.ts'
 
 const COMPANY_ROLE_SET = new Set(['ceo', 'cmo', 'vp-eng', 'vp-sales', 'coo', 'cfo'])
@@ -143,11 +144,15 @@ function canonicalRoleName(raw: string | undefined): string | undefined {
   return undefined
 }
 
-function extractWritePath(args: unknown): string | undefined {
-  if (args === null || typeof args !== 'object') return undefined
+function extractWritePaths(toolName: string, args: unknown): readonly string[] {
+  if (args === null || typeof args !== 'object') return []
   const record = args as Record<string, unknown>
+  if (toolName === 'apply_patch') {
+    const input = record.input
+    return typeof input === 'string' && input.trim() !== '' ? extractApplyPatchPaths(input) : []
+  }
   const candidate = record.path ?? record.file_path ?? record.filePath
-  return typeof candidate === 'string' && candidate.trim() !== '' ? candidate.trim() : undefined
+  return typeof candidate === 'string' && candidate.trim() !== '' ? [candidate.trim()] : []
 }
 
 function extractSpawnName(args: unknown): string | undefined {
@@ -238,32 +243,33 @@ export function evaluateCompanyComplianceGuard(
   const readText = deps.readText ?? defaultReadText
   const fileExists = deps.fileExists ?? existsSync
 
-  if (exec.name === 'write' || exec.name === 'edit') {
-    const rawPath = extractWritePath(exec.arguments)
-    if (rawPath === undefined) return undefined
-    const target = parseDeliverableTarget(rawPath, cwd)
-    if (target === undefined) return undefined
+  if (exec.name === 'write' || exec.name === 'edit' || exec.name === 'apply_patch') {
+    const rawPaths = extractWritePaths(exec.name, exec.arguments)
+    for (const rawPath of rawPaths) {
+      const target = parseDeliverableTarget(rawPath, cwd)
+      if (target === undefined) continue
 
-    if (target.isFinal && effectiveRole !== 'ceo') {
-      return `Deliverable "final.md" belongs exclusively to CEO; preset "${effectiveRole}" must write under "drafts/" instead.`
-    }
-
-    if (target.draftFile !== undefined) {
-      const owner = DRAFT_OWNER_BY_FILE[target.draftFile]
-      const knownActor = COMPANY_ROLE_SET.has(effectiveRole) || isSupportPreset(effectiveRole)
-      if (owner !== undefined && knownActor) {
-        const permittedProducer = target.draftFile === 'prd.md' && effectiveRole === 'quality-loop-producer'
-        if (effectiveRole !== owner && !permittedProducer) {
-          return `Ghostwriting blocked: "drafts/${target.draftFile}" belongs to "${owner}", not "${effectiveRole}". Delegate to "${owner}" instead.`
-        }
+      if (target.isFinal && effectiveRole !== 'ceo') {
+        return `Deliverable "final.md" belongs exclusively to CEO; preset "${effectiveRole}" must write under "drafts/" instead.`
       }
-      if (target.draftFile === 'prd.md') {
-        if (target.absPath === undefined) {
-          return `Blocked "drafts/prd.md" for "${target.slug}": missing agent session cwd; cannot verify upstream "drafts/mrd.md".`
+
+      if (target.draftFile !== undefined) {
+        const owner = DRAFT_OWNER_BY_FILE[target.draftFile]
+        const knownActor = COMPANY_ROLE_SET.has(effectiveRole) || isSupportPreset(effectiveRole)
+        if (owner !== undefined && knownActor) {
+          const permittedProducer = target.draftFile === 'prd.md' && effectiveRole === 'quality-loop-producer'
+          if (effectiveRole !== owner && !permittedProducer) {
+            return `Ghostwriting blocked: "drafts/${target.draftFile}" belongs to "${owner}", not "${effectiveRole}". Delegate to "${owner}" instead.`
+          }
         }
-        const mrdPath = join(dirname(target.absPath), 'mrd.md')
-        if (!fileExists(mrdPath)) {
-          return `Blocked "drafts/prd.md" for "${target.slug}": upstream "drafts/mrd.md" does not exist yet. Route CMO to author MRD before writing PRD.`
+        if (target.draftFile === 'prd.md') {
+          if (target.absPath === undefined) {
+            return `Blocked "drafts/prd.md" for "${target.slug}": missing agent session cwd; cannot verify upstream "drafts/mrd.md".`
+          }
+          const mrdPath = join(dirname(target.absPath), 'mrd.md')
+          if (!fileExists(mrdPath)) {
+            return `Blocked "drafts/prd.md" for "${target.slug}": upstream "drafts/mrd.md" does not exist yet. Route CMO to author MRD before writing PRD.`
+          }
         }
       }
     }

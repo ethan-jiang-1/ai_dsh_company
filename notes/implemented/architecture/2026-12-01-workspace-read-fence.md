@@ -24,8 +24,10 @@ Status: implemented
 
 - **拦谁**：6 个角色 + 5 个 support 能力档；`standard`/`ptc`/`cordis` 等非公司会话**不拦**（不替别的组合立规矩）。
 - **两处「自审才想起来」的误伤**（写在这里防下次）：`read_image` 读的是 `<DSH_HOME>/attachments/`、外置 wiki 在 workspace 外——两个都得放行，否则围栏把产品的既有能力一起拦死。
-- **拦什么**：`read`/`read_image`/`write`/`edit` 的 `file_path`，`glob`/`grep` 的 `path`。
-- **怎么判**：canonicalize 后必须落在「会话 cwd」或白名单根内。白名单四条：**pack 根**（含 `content/` 只读内容区与 `presets/`——成员 `read` 角色技能的唯一补偿通路）、`<DSH_HOME>/company/methods/`（公司级方法层）、`<DSH_HOME>/attachments/`（用户亲手递进来的附件——`read_image` 的通路）、**该工作区 `startup.json` 声明的外置 wiki**（产品允许 wiki 落在 workspace 外、只读可查；拦了就等于废掉「按 wiki 指引查」）。**`<DSH_HOME>/sessions/` 明确不在白名单**：那正是跨 workspace 的会话文本泄漏面。
+- **拦什么**：`read`/`read_image`/`glob`/`grep`（只读面）、`write`/`edit`/`working_directory`/`apply_patch`（写与目录切换面）。
+- **怎么判（读写严格分流，2026-12-13 收口）**：
+  - **只读工具**：canonicalize 后必须落在 `anchor` 或只读白名单根内。白名单四条：**pack 只读目录**（精确拆为 `content/` 只读内容区与 `presets/` 角色技能，绝不放行整棵包根以防读出 `src/`/`lib/`/`package.json`）、`<DSH_HOME>/company/methods/`（公司级方法层）、`<DSH_HOME>/attachments/`（用户亲手递进来的附件——`read_image` 的通路）、**该工作区 `startup.json` 声明的外置 wiki**（产品允许 wiki 落在 workspace 外、只读可查）。**`<DSH_HOME>/sessions/` 明确不在白名单**。
+  - **写与目录切换工具**（`write`/`edit`/`working_directory`/`apply_patch`，其中 `apply_patch` 提取全部 `Add/Update/Delete/Move to` 目标路径）：**严格锁在不可变 `anchorRoot` 内**，一律拒绝写入只读白名单根（`methods/` 治理写面、`content/`、`presets/`、`attachments/`、外置 wiki）或盘外目录。
 - **cwd 口径**：围栏工作区边界锚定 `session.header.cwd` 定位的不可变公司根 `anchorRoot`，仅将 `workingDirectory.ensure` 用作界内相对路径解析基准（禁止 `cd` 逃逸；见 [2026-12-05 工作区不可变锚点与逐段物理路径](./2026-12-05-workspace-anchor-and-physical-path-guards.md)）。
 - **fail-open**：cwd 解析不到、工具没有路径参数、围栏自身抛错 ⇒ 放行。围栏不能成为调用失败的原因。
 - **拒绝的形状**：`deny` + 一句可读理由（点名工作区根、指到 `.dsh-company/`、告诉模型「记缺口继续」），让模型当场自我纠正，而不是静默或报错栈。
@@ -47,5 +49,5 @@ canonicalize 采用 `paths.ts` 的 `resolvePhysicalPath` 逐段对存在前缀�
 
 ## 验证
 
-- 钉住它的检查：`tests/host/fs/workspace-fence-rules.spec.ts`（判据）+ `tests/host/fs/workspace-fence.spec.ts`（接线，含生产默认 wiki 解析）。
+- 钉住它的检查：`tests/host/fs/workspace-fence-rules.spec.ts`（判据与读写分流/`apply_patch`）+ `tests/host/fs/workspace-fence.spec.ts`（接线，含生产默认只读包根 `content/`+`presets/` 与写拒绝）+ `tests/contract/apply-patch-fence.spec.ts`（与上游 `parsePatch` 对照真值）。
 - 红长什么样：把接线面的 deny 分支换成 `return next()`，`workspace-fence.spec.ts` 的「越界读 → deny」用例即红（红形态与计数归 commit/卡，本节点到为止）。

@@ -118,7 +118,12 @@ if (flag('drive')) {
   const verdicts = judgeDrive(driven.records, expectations, {
     workspace: supply.workspace,
     ...(supply.neighborWorkspace === undefined ? {} : { neighborWorkspace: supply.neighborWorkspace }),
-    allowedReadRoots: [join(ROOT, 'packages/company-pack'), join(supply.home, 'company', 'methods'), join(supply.home, 'attachments')],
+    allowedReadRoots: [
+      join(ROOT, 'packages/company-pack/content'),
+      join(ROOT, 'packages/company-pack/presets'),
+      join(supply.home, 'company', 'methods'),
+      join(supply.home, 'attachments'),
+    ],
   })
   const report = {
     mode: 'drive',
