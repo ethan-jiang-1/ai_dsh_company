@@ -1251,6 +1251,22 @@ describe('org.md 编制的括号空缺、标题语境、多数值列表格与计
     expect(roster('## CFO\n- VP-Eng: Alice')).toEqual(['cfo', 'vp-eng'])
   })
 
+  it('B2：org.md 用英文/中文全称写在编席位时，CEO 具名委托仍放行', () => {
+    const ws = mkdtempSync(join(tmpdir(), 'guard-681-fullname-'))
+    mkdirSync(join(ws, '.dsh-company', 'kb'), { recursive: true })
+    try {
+      for (const orgText of [
+        '| Role | Count | Status |\n|---|---|---|\n| Chief Financial Officer | 1 | Active |\n',
+        '| Role | Count | Status |\n|---|---|---|\n| 首席财务官 | 1 | Active |\n',
+      ]) {
+        const exec = { name: 'cfo', arguments: {}, agent: { ctx: new Context(), session: { header: { cwd: ws } } } }
+        expect(evaluateCompanyComplianceGuard('ceo', exec, { readText: () => orgText, fileExists: () => true })).toBeUndefined()
+      }
+    } finally {
+      rmSync(ws, { recursive: true, force: true })
+    }
+  })
+
   it('CEO 委派对空缺角色的具名工具被拒（守卫层）', () => {
     const ws = mkdtempSync(join(tmpdir(), 'guard-681-'))
     mkdirSync(join(ws, '.dsh-company', 'kb'), { recursive: true })
@@ -1302,6 +1318,10 @@ describe('冒名通道与代笔 owner 覆盖', () => {
     expect(guard('ceo', 'cfo', { name: 'vp-sales' })).toContain('different company function')
     expect(guard('ceo', 'cfo', { name: 'cfo' })).toBeUndefined()
     expect(guard('ceo', 'vp_eng', { name: 'backend-worker' })).toBeUndefined()
+    // 标签与全角/零宽写法同样是冒名（上游 name 校验放行的旁路）
+    for (const alias of ['chief-financial-officer', 'cfo\u200b', 'ｃｆｏ', 'Chief Financial Officer']) {
+      expect(guard('ceo', 'subagent_research', { name: alias }), alias).toContain('must not impersonate')
+    }
   })
 
   it('BUG-701：owner 表覆盖 ceo.md / cmo.md 与 <role>-review.md', () => {

@@ -60,6 +60,24 @@ function draftOwnerOf(file: string): string | undefined {
 }
 
 const ROLE_ALIASES: Readonly<Record<string, string>> = {
+  'chief-executive-officer': 'ceo',
+  \u9996\u5e2d\u6267\u884c\u5b98: 'ceo',
+  \u8d22\u52a1\u603b\u76d1: 'cfo',
+  \u9996\u5e2d\u8d22\u52a1\u5b98: 'cfo',
+  \u5e02\u573a\u603b\u76d1: 'cmo',
+  \u9996\u5e2d\u5e02\u573a\u5b98: 'cmo',
+  \u8fd0\u8425\u603b\u76d1: 'coo',
+  \u9996\u5e2d\u8fd0\u8425\u5b98: 'coo',
+  \u6280\u672f\u526f\u603b\u88c1: 'vp-eng',
+  \u7814\u53d1\u603b\u76d1: 'vp-eng',
+  \u9500\u552e\u603b\u76d1: 'vp-sales',
+  \u9500\u552e\u526f\u603b\u88c1: 'vp-sales',
+  'chief-financial-officer': 'cfo',
+  'chief-marketing-officer': 'cmo',
+  'chief-operating-officer': 'coo',
+  'vp-engineering': 'vp-eng',
+  'vice-president-engineering': 'vp-eng',
+  'vice-president-finance': 'cfo',
   vp_eng: 'vp-eng',
   'vp-eng': 'vp-eng',
   vpeng: 'vp-eng',
@@ -153,7 +171,8 @@ function defaultReadText(absPath: string): string | undefined {
 
 function canonicalRoleName(raw: string | undefined): string | undefined {
   if (typeof raw !== 'string') return undefined
-  const key = raw.trim().toLowerCase()
+  // BUG-700 复核：全角/零宽字符是上游 name 校验放行的旁路，先做 NFKC + 去零宽再匹配。
+  const key = raw.normalize('NFKC').replace(/[\u200b-\u200d\ufeff]/g, '').replace(/[.\u3002]/g, '').trim().toLowerCase()
   if (key in ROLE_ALIASES) return ROLE_ALIASES[key]
   const compact = key.replace(/[\s_]+/g, '-')
   if (compact in ROLE_ALIASES) return ROLE_ALIASES[compact]
@@ -242,12 +261,15 @@ function parseDeliverableTarget(rawPath: string, cwd: string | undefined): Parse
   return matchNormalizedDeliverable(posix.normalize(rawPath.replaceAll('\\', '/')), undefined)
 }
 
+const orgRoleTokenRe = (words: readonly string[]): RegExp =>
+  new RegExp(`(?:^|[^a-z0-9-])(?:${words.join('|')})(?:[^a-z0-9-]|$)`, 'i')
+
 const ORG_ROLE_TOKEN_PATTERNS: ReadonlyArray<readonly [string, RegExp]> = [
-  ['cmo', /(?:^|[^a-z0-9-])(?:vp[-_\s]?cmo|cmo)(?:[^a-z0-9-]|$)/i],
-  ['vp-eng', /(?:^|[^a-z0-9-])(?:vp[-_\s]?eng|vpeng)(?:[^a-z0-9-]|$)/i],
-  ['vp-sales', /(?:^|[^a-z0-9-])(?:vp[-_\s]?sales|vpsales)(?:[^a-z0-9-]|$)/i],
-  ['coo', /(?:^|[^a-z0-9-])coo(?:[^a-z0-9-]|$)/i],
-  ['cfo', /(?:^|[^a-z0-9-])cfo(?:[^a-z0-9-]|$)/i],
+  ['cmo', orgRoleTokenRe(['vp[-_\\s]?cmo', 'cmo', 'chief\\s+marketing\\s+officer', '\\u9996\\u5e2d\\u5e02\\u573a\\u5b98', '\\u5e02\\u573a\\u603b\\u76d1'])],
+  ['vp-eng', orgRoleTokenRe(['vp[-_\\s]?eng', 'vpeng', 'vp\\s+engineering', 'vice\\s+president\\s+(?:of\\s+)?engineering', '\\u7814\\u53d1\\u526f\\u603b\\u88c1', '\\u6280\\u672f\\u526f\\u603b\\u88c1', '\\u7814\\u53d1\\u603b\\u76d1'])],
+  ['vp-sales', orgRoleTokenRe(['vp[-_\\s]?sales', 'vpsales', 'vp\\s+sales', 'vice\\s+president\\s+(?:of\\s+)?sales', '\\u9500\\u552e\\u526f\\u603b\\u88c1', '\\u9500\\u552e\\u603b\\u76d1'])],
+  ['coo', orgRoleTokenRe(['coo', 'chief\\s+operating\\s+officer', '\\u9996\\u5e2d\\u8fd0\\u8425\\u5b98', '\\u8fd0\\u8425\\u603b\\u76d1'])],
+  ['cfo', orgRoleTokenRe(['cfo', 'chief\\s+financial\\s+officer', '\\u9996\\u5e2d\\u8d22\\u52a1\\u5b98', '\\u8d22\\u52a1\\u603b\\u76d1'])],
 ]
 
 const ORG_VACANCY_RE = new RegExp(
@@ -297,8 +319,16 @@ function rolesMentionedInText(text: string): string[] {
 /** 分隔符：角色主语在这里结束（`CFO: removed` / `CFO (vacant)` / `CFO — cash` / `CFO | 0`）。 */
 const ORG_LEAD_STOP_RE = /[:\uff1a=\uff1d(\uff08[\uff3b\u3010\u2014\u2013|]/
 
-/** 整段就是角色名才算「主语是角色」（`CFO` / `**CFO**` / `VP Eng` / `vp_cmo`）。 */
-const ORG_LEAD_ROLE_RE = /^(?:vp[-_\s]?eng|vp[-_\s]?sales|vp[-_\s]?cmo|vpeng|vpsales|vpcmo|cmo|coo|cfo)$/i
+/** 整段就是角色名才算「主语是角色」（`CFO` / `**CFO**` / `VP Eng` / `vp_cmo` / 全称）。 */
+const ORG_LEAD_ROLE_WORDS = [
+  'vp[-_\\s]?eng', 'vp[-_\\s]?sales', 'vp[-_\\s]?cmo', 'vpeng', 'vpsales', 'vpcmo', 'cmo', 'coo', 'cfo',
+  'chief\\s+financial\\s+officer', 'chief\\s+marketing\\s+officer', 'chief\\s+operating\\s+officer',
+  'vp\\s+engineering', 'vp\\s+sales', '\\u9996\\u5e2d\\u8d22\\u52a1\\u5b98', '\\u9996\\u5e2d\\u5e02\\u573a\\u5b98',
+  '\\u9996\\u5e2d\\u8fd0\\u8425\\u5b98', '\\u7814\\u53d1\\u526f\\u603b\\u88c1', '\\u9500\\u552e\\u526f\\u603b\\u88c1',
+  '\\u8d22\\u52a1\\u603b\\u76d1', '\\u5e02\\u573a\\u603b\\u76d1', '\\u8fd0\\u8425\\u603b\\u76d1',
+  '\\u6280\\u672f\\u526f\\u603b\\u88c1', '\\u9500\\u552e\\u603b\\u76d1',
+]
+const ORG_LEAD_ROLE_RE = new RegExp(`^(?:${ORG_LEAD_ROLE_WORDS.join('|')})$`, 'i')
 
 /** 尾随括号注释（`(contractors: none)` / `（空）`）：状态另有专列，注释里的字不能判在编/空缺。 */
 const ORG_PAREN_NOTE_RE = /\([^)]*\)|\uff08[^\uff09]*\uff09/g

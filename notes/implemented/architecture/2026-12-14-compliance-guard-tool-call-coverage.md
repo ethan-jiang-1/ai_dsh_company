@@ -31,9 +31,13 @@ MRD 先行，**任一条命中即 deny**（沿用原文案）。`apply_patch` �
 
 - **spawn 通道按族识别**：`subagent` / `subagent_fork` / `subagent_research` 都是同 schema 的通用
   子代理通道；具名 VP 工具（`cfo` 等）的开放 `name` 参数同样要查——点名另一个公司职能即冒名，
-  点自己的职能或工作名放行；`vp-eng` 的 `<role>-<slug>` 自指分叉例外保留。
+  点自己的职能或工作名放行；`vp-eng` 的 `<role>-<slug>` 自指分叉例外保留。名字先 NFKC、去零宽、
+  去点号再归一：`Chief Financial Officer`、`C.F.O.`、全角 `ｃｆｏ`、零宽 `cfo` 与中文「财务总监」
+  都按同一职能拦。
 - **代笔 owner 表补全**：`drafts/ceo.md`（CEO 派活 brief）、`drafts/cmo.md` 入表；`<role>-review.md`
   按角色前缀解析 owner。未知 `drafts/*.md` 仍放行（收敛维护者例外，留作后续）。
+- **编制名全称**：org.md 用 `Chief Financial Officer` / `首席财务官` / `财务总监` 等全称写在编席位时，
+  编制解析与具名委托按同一角色识别（只认「主语是角色」，不因全称误杀）。
 
 ## 备选方案
 
