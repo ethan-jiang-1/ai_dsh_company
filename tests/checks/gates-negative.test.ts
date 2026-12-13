@@ -747,7 +747,7 @@ test('tools/dev/env.sh：Node 下限 fail-fast 与 DSH_DEV_HOME 显式覆盖', (
     assert.match(red.stderr, /不满足本仓 engines\.node >=99\.0\.0/)
 
     writeFileSync(join(root, 'package.json'), JSON.stringify({ engines: { node: '>=24.9.0' } }))
-    const override = join(root, 'runtime/copy')
+    const override = join(root, 'runtime/tmp', 'copy')
     mkdirSync(override, { recursive: true })
     const green = spawnSync('bash', ['-c', 'source tools/dev/env.sh >/dev/null 2>&1; printf "%s" "$DSH_HOME"'], {
       cwd: root,
