@@ -1,13 +1,13 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-13
 ---
 
 # 推敲：结构门禁的判定依赖本机 gitignored 残留——本地全绿、干净 clone 全红，CI 与 pre-push 双通道同时失效
 
-> 立卡：2026-12-13 ｜ 状态：待落地 ｜ 类型：Task ｜ 毕业：做 ｜ 可关闭：否
+> 立卡：2026-12-13 ｜ 结案：2026-12-13 ｜ 状态：已结 ｜ 类型：Task ｜ 毕业：做 ｜ 可关闭：是 ｜ 审查：agent（独立盲审 `72542051-bb57-44e5-824f-755e677dd261`）— blocker=0
 >
-> **结论/去向**：rfc — [门禁 repo-closed 与 CI 治理 RFC](../../notes/proposed/process/2026-12-13-repo-closed-gates-and-ci-hygiene.md)（2026-12-13 用户拍板授权按长程切片 S0–S5 实施）
+> **结论/去向**：note — [repo-closed 门禁与 CI 治理 Note](../../../notes/implemented/process/2026-12-13-repo-closed-gates-and-ci-hygiene.md)
 
 **问题与期望结果：** 借鉴兄弟仓 `ai_dsh_bsimulation` 收尾成本根因卡（`closing-cost-root-cause` 根因 4「CI 从未把环境正确性建模」+ `ci-vendor-artifact-precheck`「环境缺件被报成质量结论」）对本仓逐项核查后，实锤本仓存在**同型但方向相反**的病灶：不是「环境缺件伪装成质量回归」，而是**门禁的绿依赖作者机器上的 gitignored 残留**。期望结果：同一棵树的门禁判定在作者机与干净 clone 上等价；环境缺口与内容腐化在报错文案上可区分。
 
@@ -32,13 +32,13 @@ opened: 2026-12-13
 
 ### 3. 三条机制（代码坐标 + 判定链）
 
-1. **`bare-path` 的运行态前缀漏掉裸词形式**（[`checks/gates/bare-path.ts`](../../checks/gates/bare-path.ts)）：`raw` 在比较前被 `.replace(/\/+$/, '')` 剥掉尾斜杠，而 `RUNTIME_PREFIXES` 里登记的是带斜杠的 `'runtime/'`；于是反引号里的裸 runtime 永远不命中前缀跳过，落进 `existsSync(join(root, raw))`。作者机有 gitignored 的运行态目录 → 绿；干净 clone 没有 → 红。**37/40 条**。
+1. **`bare-path` 的运行态前缀漏掉裸词形式**（[`checks/gates/bare-path.ts`](../../../checks/gates/bare-path.ts)）：`raw` 在比较前被 `.replace(/\/+$/, '')` 剥掉尾斜杠，而 `RUNTIME_PREFIXES` 里登记的是带斜杠的 `'runtime/'`；于是反引号里的裸 runtime 永远不命中前缀跳过，落进 `existsSync(join(root, raw))`。作者机有 gitignored 的运行态目录 → 绿；干净 clone 没有 → 红。**37/40 条**。
 2. **`bare-path` 的双树查把 vendor 树未跟踪残留当权威**（同一文件 `inSubmodule` 分支）：`existsSync(join(root, 'vendor/dsh', raw))` 命中的是本机 vendor 树里**未跟踪**的残留目录——packages/experimental/agent-team 等三个目录盘上只剩 `lib/` + `node_modules/`（vendor 自己的 `.gitignore` 忽略），而钉住的 `9c2670d3` 的 `packages/experimental/` 下**根本没有**这三个条目（agent-team 已迁到 `packages/team/`）。**3/40 条**。
-3. **`retired-path` 的自动推导面按盘上存在性删条目**（[`checks/gates/retired-path.ts`](../../checks/gates/retired-path.ts) 的 `autoRetired`）：`for (const oldPath of [...map.keys()]) if (existsSync(join(root, oldPath))) map.delete(oldPath)`。本机 `runtime/harness-home` 作为 gitignored 残留存在 → 该退役项被删 → 8 处脚本注释引用不报；干净 clone → 报「注释引用近期已退役目录」。**1 条（8 处）**。
+3. **`retired-path` 的自动推导面按盘上存在性删条目**（[`checks/gates/retired-path.ts`](../../../checks/gates/retired-path.ts) 的 `autoRetired`）：`for (const oldPath of [...map.keys()]) if (existsSync(join(root, oldPath))) map.delete(oldPath)`。本机 `runtime/harness-home` 作为 gitignored 残留存在 → 该退役项被删 → 8 处脚本注释引用不报；干净 clone → 报「注释引用近期已退役目录」。**1 条（8 处）**。
 
 ### 4. 仓内已有正确解法的先例
 
-[`checks/gates/md-links.ts`](../../checks/gates/md-links.ts) 2026-11-25 立 **repo-closed 判据**（`outside` / `ignored` 两类：目标在干净 clone 里能不能解析），其头注写的动机就是「CI run 45421906380：连续 22 次红、本机 ALL PASS」。**同一病在 11-25 修过一门，另两门没跟上**——这是本卡最有价值的既有资产。
+[`checks/gates/md-links.ts`](../../../checks/gates/md-links.ts) 2026-11-25 立 **repo-closed 判据**（`outside` / `ignored` 两类：目标在干净 clone 里能不能解析），其头注写的动机就是「CI run 45421906380：连续 22 次红、本机 ALL PASS」。**同一病在 11-25 修过一门，另两门没跟上**——这是本卡最有价值的既有资产。
 
 ### 5. 报错文案把环境缺口说成内容结论
 
@@ -50,7 +50,7 @@ opened: 2026-12-13
 2. vendor 树未跟踪残留本身要不要清：它是历史 pin 遗留的构建/链接产物，清理动作落在 `vendor/dsh/` 目录内——与 `vendor/dsh/` 只读铁律的关系需人判定（残留不是 tracked 内容，但删除动作发生在该目录）。
 3. 37 条裸 runtime 指针是否要改写文档：按 `docs/contracts/runtime.md` 的合同表述，运行态目录是真实存在的槽位，只是 gitignored；把文档里的 runtime 改掉可能是**用改内容掩盖判定缺陷**，需人判定。
 
-**已定性（见 RFC）：** 2026-12-13 用户全权拍板采用 repo-closed 统一原语治本（不改合法 `runtime` 槽位文档、不碰 `vendor/dsh/` 磁盘残留），并入 [RFC](../../notes/proposed/process/2026-12-13-repo-closed-gates-and-ci-hygiene.md) 切片 S1 执行。
+**已定性（见 Note）：** 2026-12-13 用户全权拍板采用 repo-closed 统一原语治本（不改合法 `runtime` 槽位文档、不碰 `vendor/dsh/` 磁盘残留），经 [Note](../../../notes/implemented/process/2026-12-13-repo-closed-gates-and-ci-hygiene.md) 切片 S1 实施闭环。
 
 ## 验收标准
 
@@ -86,7 +86,8 @@ opened: 2026-12-13
 
 ## 落地证据
 
-（本卡 `推敲中` 且无 `去向`，本节留空；进入 `待落地` 时按章程填。）
+- S1 提交 `30733341`：新增 `checks/gates/lib/repo-closed.ts`，改造 `bare-path`/`md-links`/`retired-path`/`layout-block`，清理 6 处暴露的真实失效指针，补真 git + 子模块双态负控与分支变异守卫（`tests/checks/gates-negative.test.ts`、`tests/checks/gate-mutation.test.ts`）。
+- 本地干净 worktree 与真实远端 `ci.yml` Run `49073010480`（`fa3f3a52`）均 72/72 ALL PASS；`vendor/dsh` 零改动；独立只读盲审 `72542051-bb57-44e5-824f-755e677dd261` VERDICT: APPROVE（blocker=0）。
 
 ## 抽象度
 

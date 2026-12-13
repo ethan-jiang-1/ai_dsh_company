@@ -68,3 +68,4 @@ CI 在 macOS 证 install/`bundle:init`/`verify` 与回归；Linux 缺口见 [rep
 - 边界：`.gitignore`（`runtime/` 与 `company-workspace/` 整树忽略）、`.rgignore`（默认屏蔽冻结 `/notes/archived/`，历史考古显式查该目录）、`.gitattributes`（LF/二进制）。
 - 门禁：`no-tracked-ignored`、`tracked-file-size`、`gitignore-shape`、`tracked-secrets`、`tracked-portability`。
 - CI：[fresh-clone](../../.github/workflows/fresh-clone.yml)（`macos-latest`，全链验证）。
+- 决策 Note：[repo-closed 门禁与 CI 治理 Note](../../notes/implemented/process/2026-12-13-repo-closed-gates-and-ci-hygiene.md)。

@@ -1,13 +1,13 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-13
 ---
 
 # 推敲：浅克隆下两道门禁静默丢掉判定面却仍打印 PASS——同一棵树在两条 CI 通道上的覆盖面不等价
 
-> 立卡：2026-12-13 ｜ 状态：待落地 ｜ 类型：Task ｜ 毕业：做 ｜ 可关闭：否
+> 立卡：2026-12-13 ｜ 结案：2026-12-13 ｜ 状态：已结 ｜ 类型：Task ｜ 毕业：做 ｜ 可关闭：是 ｜ 审查：agent（独立盲审 `72542051-bb57-44e5-824f-755e677dd261`）— blocker=0
 >
-> **结论/去向**：rfc — [门禁 repo-closed 与 CI 治理 RFC](../../notes/proposed/process/2026-12-13-repo-closed-gates-and-ci-hygiene.md)（2026-12-13 用户拍板授权按长程切片 S0–S5 实施）
+> **结论/去向**：note — [repo-closed 门禁与 CI 治理 Note](../../../notes/implemented/process/2026-12-13-repo-closed-gates-and-ci-hygiene.md)
 
 **问题与期望结果：** 借鉴兄弟仓 `ai_dsh_bsimulation` 的 `ci-shared-preamble`（缓存 key 漏输入 / 同一提交在不同 job 判定面不同）与 `closing-cost-root-cause` 根因 4（`fetch-depth: 0` 是为迁就一个 gate）核查本仓后，实锤一处**假绿**：两道结构门禁在浅克隆上各自静默放弃一个判定面，输出仍是 `PASS`。期望结果：门禁在环境降级时要么保住判定面，要么 fail-closed；同一棵树在不同 CI 通道上的覆盖面差异必须显性。
 
@@ -31,8 +31,8 @@ opened: 2026-12-13
 
 ### 3. 代码坐标
 
-- [`checks/gates/retired-path.ts`](../../checks/gates/retired-path.ts) 的 `autoRetired`：浅克隆时直接返回空 map + `shallow: true`；`run` 里只有在 `!auto.shallow && auto.map.size === 0` 时才报「判据没有对象」——**浅克隆分支不触发任何报告**，于是「自动退役面」这条判据在浅克隆上等于不存在，规则 A（手工表）与规则 C（配置面）照常 PASS。
-- [`checks/gates/fix-evidence.ts`](../../checks/gates/fix-evidence.ts)：浅克隆时跳过提交解析，并在 PASS 行点名跳过数——**这一门做了显性化**（413 张点名），`retired-path` 没有。两门对同一种环境降级的处理不一致。
+- [`checks/gates/retired-path.ts`](../../../checks/gates/retired-path.ts) 的 `autoRetired`：浅克隆时直接返回空 map + `shallow: true`；`run` 里只有在 `!auto.shallow && auto.map.size === 0` 时才报「判据没有对象」——**浅克隆分支不触发任何报告**，于是「自动退役面」这条判据在浅克隆上等于不存在，规则 A（手工表）与规则 C（配置面）照常 PASS。
+- [`checks/gates/fix-evidence.ts`](../../../checks/gates/fix-evidence.ts)：浅克隆时跳过提交解析，并在 PASS 行点名跳过数——**这一门做了显性化**（413 张点名），`retired-path` 没有。两门对同一种环境降级的处理不一致。
 
 ### 4. 为什么这不只是「覆盖面差异」
 
@@ -44,7 +44,7 @@ opened: 2026-12-13
 2. `fetch-depth: 0` 的成本要不要一并治理：`ci.yml` 的 checkout 实测 38.3s（见另一张前导成本卡），而 `fresh-clone` 三个 job 各自 checkout + install。
 3. `fix-evidence` 的「点名跳过数」是否足够：它点名了 413 张，但 PASS 语义仍是「已修卡证据齐」；是否该在浅克隆下改判 SKIP。
 
-**已定性（见 RFC）：** 2026-12-13 用户拍板采用「门禁走 `warn()` 显性告警（不扩 `EXPECTED_SKIPS`）+ `fresh-clone.yml` 主仓补 `fetch-depth: 0`」，并入 [RFC](../../notes/proposed/process/2026-12-13-repo-closed-gates-and-ci-hygiene.md) 切片 S2 执行。
+**已定性（见 Note）：** 2026-12-13 用户拍板采用「门禁走 `warn()` 显性告警（不扩 `EXPECTED_SKIPS`）+ `fresh-clone.yml` 主仓补 `fetch-depth: 0`」，经 [Note](../../../notes/implemented/process/2026-12-13-repo-closed-gates-and-ci-hygiene.md) 切片 S2 实施闭环。
 
 ## 验收标准
 
@@ -79,7 +79,8 @@ opened: 2026-12-13
 
 ## 落地证据
 
-（本卡 `推敲中` 且无 `去向`，本节留空；进入 `待落地` 时按章程填。）
+- S2 提交 `46f4475d`：为 `retired-path` 与 `fix-evidence` 接入 `retired-path-shallow`/`fix-evidence-shallow` 显性 `warn()` 及无 `warn` fail-closed，补齐单测（`tests/checks/fix-evidence.test.ts`、`gates-negative.test.ts`、`gate-mutation.test.ts`）并在 `fresh-clone.yml` 的 `install-verify` 与 `setup-macos` 补全 `fetch-depth: 0`。
+- 本地真实 `git clone --depth 1` 验证触发两条 WARN；远端 `fresh-clone.yml` Run `49074160545` 中 `install-verify` 已 `success`（`setup-macos`/`install-channel` 并发执行中）；独立只读盲审 `72542051-bb57-44e5-824f-755e677dd261` VERDICT: APPROVE（blocker=0）。
 
 ## 抽象度
 

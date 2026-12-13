@@ -34,7 +34,7 @@ description: Use when finishing any non-trivial change before reporting it done,
    - **二次复发强制收敛**：14 天内同模块/不变量二次逃逸时，禁止再交局部 patch，须收敛单一架构原语或升级静态/生成守卫（查 `tsx checks/audit/escape-rate-audit.ts --window-days 14`，目标 = 0）。
    - **收割三问**（「无」也须如实答）：① 抓到材料性异常没（[policy §P1-B](../../../docs/policy.md#p1-b-缺陷材料性与修复自授权边界唯一定义家)——材料性立卡并带 `## 修复证据` 四行，非材料性当场修不建卡）；② 行为值得钉吗（按 [test-asset-definition](../test-asset-definition/SKILL.md) 沉最低 DSH 原生底座并红→绿反证）；③ 撞到运行态事实没（→ 调试阶梯 / Note / 升级 probe）。
 5. **指针与改口核销**：核对改动路径/符号在活文档散文与表格中的引用；推翻/收窄旧决定或触碰 `notes/rejected/` 重启条件时，按 [notes/README.md](../../../notes/README.md) 完成 `Supersedes` 双向回链/归档/复活核销，且 `pnpm notes:audit --strict` 硬项为 0。被证伪切片**整片 revert**（代码+测试+docs+Note 同退），不做半退。
-6. **跑门禁（`push` 绿 ≠ 收口绿）**：`set -o pipefail` 跑 `pnpm verify` + `pnpm test`；涉类型/导入加 `pnpm typecheck`；涉 `src` / 各面 `lib/` / `drivers` 加 `pnpm lint` + `pnpm dup`；非 docs-only 收口前实跑受影响面 `source tools/dev/env.sh && pnpm smoke:surface` 与增量覆盖。代码 commit 正文写 why / what / 验证行。
+6. **跑门禁（`push` 绿 ≠ 收口绿）**：`set -o pipefail` 跑 `pnpm verify` + `pnpm test`；涉类型/导入加 `pnpm typecheck`；涉 `src` / 各面 `lib/` / `drivers` 加 `pnpm lint` + `pnpm dup`；非 docs-only 收口前实跑受影响面 `source tools/dev/env.sh && pnpm smoke:surface` 与增量覆盖。代码 commit 正文写 why / what / 验证行；push 后查远程 ci.yml 防残留掩盖红灯。
 7. **发六行回执**（非平凡收尾必发）：
    ① 外部行为与影响面（含 owner）；② 四链证据（实跑检查，未跑标「未执行」）；③ 语义审结论（范围/盲审方/发现 N 条与处置）；④ 资产增量；⑤ 未验证面与恢复环境线索；⑥ 下一脚建议（或「无事可做」）。
 

@@ -1,13 +1,13 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-13
 ---
 
 # 推敲：CI 前导占单 job 93%、verify 只占 10.6s；六个 job 各自重装重构建，无路径过滤
 
-> 立卡：2026-12-13 ｜ 状态：待落地 ｜ 类型：Task ｜ 毕业：做 ｜ 可关闭：否
+> 立卡：2026-12-13 ｜ 结案：2026-12-13 ｜ 状态：已结 ｜ 类型：Task ｜ 毕业：做 ｜ 可关闭：是 ｜ 审查：agent（独立盲审 `72542051-bb57-44e5-824f-755e677dd261`）— blocker=0
 >
-> **结论/去向**：rfc — [门禁 repo-closed 与 CI 治理 RFC](../../notes/proposed/process/2026-12-13-repo-closed-gates-and-ci-hygiene.md)（2026-12-13 用户拍板授权按长程切片 S0–S5 实施）
+> **结论/去向**：note — [repo-closed 门禁与 CI 治理 Note](../../../notes/implemented/process/2026-12-13-repo-closed-gates-and-ci-hygiene.md)
 
 **问题与期望结果：** 借鉴兄弟仓 `ai_dsh_bsimulation` 的 `ci-shared-preamble`（三个 job 各自重装重构建、无 concurrency 无路径过滤）核查本仓后，实测本仓存在同类前导浪费，但**形态不同**（本仓已有 `concurrency`，且重复触发不是问题）。期望结果：单次 run 的前导成本可被缓存或复用；只碰流程目录的提交不必付全链。
 
@@ -57,7 +57,7 @@ opened: 2026-12-13
 2. `paths` 过滤能不能安全做：72 门里哪些门禁的判定对象在 `docs/` / `notes/` / `_backlog/` 之外还会被这些提交间接影响（例如 `dist-freshness` 的源码指纹、`doc-budget` 的字节预算）——需要逐门定性，本卡不做。
 3. `.github/**` 在 pre-push 的档位是否下调（与 `tools/lib/core/asset-lanes.ts` 的 `UNCONDITIONAL_STEPS` / `SCOPED_STEPS` 词表绑定，改动要同步 `.githooks/pre-push` 与 `asset-lanes.spec`）。
 
-**已定性（见 RFC）：** 2026-12-13 用户拍板采用「vendor 产物缓存 + `--check-types`/`--check` 防毒预检 + `fresh-clone` 保留冷构建 + `ci.yml` 零盲区 `docs_only` 跳过 macOS 重构建 + pre-push 收窄 `.github/**`」，并入 [RFC](../../notes/proposed/process/2026-12-13-repo-closed-gates-and-ci-hygiene.md) 切片 S4 执行。
+**已定性（见 Note）：** 2026-12-13 用户拍板采用「vendor 产物缓存 + `--check-types`/`--check` 防毒预检 + `fresh-clone` 保留冷构建 + `ci.yml` 零盲区 `docs_only` 跳过 macOS 重构建 + pre-push 收窄 `.github/**`」，经 [Note](../../../notes/implemented/process/2026-12-13-repo-closed-gates-and-ci-hygiene.md) 切片 S4 实施闭环。
 
 ## 验收标准
 
@@ -92,7 +92,8 @@ opened: 2026-12-13
 
 ## 落地证据
 
-（本卡 `推敲中` 且无 `去向`，本节留空；进入 `待落地` 时按章程填。）
+- S3/S4 提交 `68515abb`/`ecdc96bc`/`8bd01905`/`df238fd1`/`fa3f3a52`：上线 `tools/dev/setup.ts --check-types`、脱敏 `cli-entry-smoke.test.ts`、`tests/support/single-react.ts`（`module.registerHooks` 单 React 锚）、`ci.yml` `vendor-full` 缓存 + `docs_only` 快速通道及 `asset-lanes.ts` 收窄 `.github/**`。
+- 远端 `ci.yml` Run `49073010480`（冷构建 4m54s、全校验含 `coverage:ratchet` 5m00s、`actions/cache` 写出 1m01s）已 `conclusion: success`；S5 推送后紧接着验证 `docs_only` 快速通道实耗；独立只读盲审 `72542051-bb57-44e5-824f-755e677dd261` VERDICT: APPROVE（blocker=0）。
 
 ## 抽象度
 
