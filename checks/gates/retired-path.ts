@@ -20,7 +20,8 @@ import type { GateContext } from './lib/worktree-files.ts'
 //      三处全部逃过了当时所有门禁——没有门禁扫配置面）。判据是**存在性**，不是结构，故不违「禁裸解析」。
 // 负例留证 2026-10-10 / 2026-11-17 / 2026-12-04 / 2026-12-08 / 2026-12-13：
 //   向活文档或脚本注释注入退役路径、或把 `ci.yml` 的命令行改回 `node tools/dev/setup.mjs`
-//   → FAIL retired-path；配置面引用 gitignored 路径或删去活跃旧目录后留 gitignored 残留 → 双态同步判红（`tests/checks/gates-negative.test.ts`）。
+//   → FAIL retired-path；配置面引用 gitignored 路径或删去活跃旧目录后留 gitignored 残留 → 双态同步判红；
+//   浅克隆走 `WARN retired-path-shallow`（无 warn 通道时 fail-closed，`tests/checks/gates-negative.test.ts`）。
 const RETIRED_PATH_PREFIXES: ReadonlyArray<readonly [string, string]> = [
   ['_backlog/_done', '_backlog/_archive'],
   ['_backlog/plans/', '_backlog/issues/'],
@@ -112,7 +113,7 @@ function autoRetired(root: string): {
   return { map, dirs, shallow: false, error: undefined }
 }
 
-export function run({ root, ok, fail }: GateContext): void {
+export function run({ root, ok, fail, warn }: GateContext): void {
   const walkMd3 = (dir: string): string[] => (!existsSync(dir) || !lstatSync(dir).isDirectory()
     ? []
     : readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -246,6 +247,12 @@ export function run({ root, ok, fail }: GateContext): void {
       })
       retiredScriptCount++
     }
+  }
+
+  if (auto.shallow) {
+    const shallowDetail = '浅克隆跳过 git 自动退役面（只查手工表/活跃文档/配置面；全历史覆盖请用 fetch-depth: 0）'
+    if (warn === undefined) report(`${shallowDetail}——当前宿主无 warn 通道，拒当通过`)
+    else warn('retired-path-shallow', shallowDetail)
   }
 
   if (problems.length > 0) {

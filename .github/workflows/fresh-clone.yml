@@ -29,7 +29,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          submodules: recursive
+          fetch-depth: 0
+          submodules: false
+      - name: Init vendor/dsh submodule (shallow at pinned commit)
+        run: git submodule update --init --depth 1 vendor/dsh || git submodule update --init vendor/dsh
       - run: corepack enable pnpm
       - uses: actions/setup-node@v4
         with:
@@ -50,7 +53,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          submodules: recursive
+          fetch-depth: 0
+          submodules: false
+      - name: Init vendor/dsh submodule (shallow at pinned commit)
+        run: git submodule update --init --depth 1 vendor/dsh || git submodule update --init vendor/dsh
       - run: corepack enable pnpm
       - uses: actions/setup-node@v4
         with:
@@ -94,7 +100,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          submodules: recursive
+          fetch-depth: 0
+          submodules: false
+      - name: Init vendor/dsh submodule (shallow at pinned commit)
+        run: git submodule update --init --depth 1 vendor/dsh || git submodule update --init vendor/dsh
       - run: corepack enable pnpm
       - uses: actions/setup-node@v4
         with:

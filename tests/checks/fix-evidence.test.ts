@@ -74,10 +74,27 @@ const evidence = (
   `- 提交：commit ${sha}`,
 ]
 
-function gate(dir: string): { readonly problems: string[]; readonly okLine: string } {
+function gate(dir: string): { readonly problems: string[]; readonly okLine: string; readonly warns: string[] } {
+  const problems: string[] = []
+  const warns: string[] = []
+  let okLine = ''
+  run({
+    root: dir,
+    ok: (line: string) => { okLine = line },
+    fail: (_name: string, detail: string) => problems.push(detail),
+    warn: (name: string, detail: string) => warns.push(`${name}: ${detail}`),
+  })
+  return { problems, okLine, warns }
+}
+
+function gateWithoutWarn(dir: string): { readonly problems: string[]; readonly okLine: string } {
   const problems: string[] = []
   let okLine = ''
-  run({ root: dir, ok: (line: string) => { okLine = line }, fail: (_name: string, detail: string) => problems.push(detail) })
+  run({
+    root: dir,
+    ok: (line: string) => { okLine = line },
+    fail: (_name: string, detail: string) => problems.push(detail),
+  })
   return { problems, okLine }
 }
 
@@ -404,5 +421,53 @@ test('归档卡引迁移后的 .ts 兄弟脚本或使用 tsx 前缀：有对应 
       evidence: evidence(sha, 'checks/lanes/demo-lane.entry.ts', `- 红：拆守卫 → ${missingTsxCmd} 红`, `- 绿：接回 → ${missingTsxCmd} 绿`),
     })
     assert.match(gate(dir).problems.join(), /tsx 目标不存在：checks\/lanes\/missing-lane\.entry\.ts/)
+  } finally { cleanup() }
+})
+
+test('浅克隆不可达提交：有 warn 通道时发 fix-evidence-shallow 告警，无 warn 通道时 fail-closed 判红', () => {
+  const { dir, git, commit, cleanup } = repo()
+  try {
+    commit('packages/demo/a.ts', 'export const a = 1\n', 'feat: a')
+    const head = git(['rev-parse', 'HEAD'])
+    writeFileSync(join(dir, '.git/shallow'), `${head}\n`)
+    card(dir, {
+      name: 'BUG-940-shallow.md',
+      evidence: evidence('11111111', 'packages/demo/a.ts'),
+    })
+
+    const withWarn = gate(dir)
+    assert.deepEqual(withWarn.problems, [])
+    assert.match(withWarn.okLine, /1 张跳过提交解析/)
+    assert.equal(withWarn.warns.length, 1)
+    assert.match(withWarn.warns[0] ?? '', /^fix-evidence-shallow: 浅克隆\/无 git 跳过 1 张已修卡的提交解析/)
+
+    const noWarn = gateWithoutWarn(dir)
+    assert.equal(noWarn.okLine, '')
+    assert.match(noWarn.problems.join('；'), /当前宿主无 warn 通道，拒当通过/)
+
+    // 历史提交不可达且 HEAD 已重命名/移除旧 spec 路径时：浅克隆不误报「路径不存在」，但坏命令语法（sh -c）仍判红。
+    card(dir, {
+      name: 'BUG-941-shallow-renamed-spec.md',
+      evidence: evidence(
+        '11111111',
+        'packages/demo/a.ts',
+        '- 红：还原 → `npx vitest run tests/demo/retired-spec.spec.ts` 红',
+        '- 绿：修复 → `npx vitest run tests/demo/retired-spec.spec.ts` 绿',
+      ),
+    })
+    const shallowSpec = gate(dir)
+    assert.deepEqual(shallowSpec.problems, [])
+    assert.match(shallowSpec.warns.join(), /^fix-evidence-shallow: 浅克隆\/无 git 跳过 2 张/)
+
+    // 剥掉 .git/shallow 退回全历史视图后，不存在的 spec 路径立即判红（非浅克隆下不放行）。
+    rmSync(join(dir, '.git/shallow'))
+    assert.match(gate(dir).problems.join('；'), /命令引用的路径不存在：tests\/demo\/retired-spec\.spec\.ts/)
+    writeFileSync(join(dir, '.git/shallow'), `${head}\n`)
+
+    card(dir, {
+      name: 'BUG-942-shallow-bad-cmd.md',
+      evidence: evidence('11111111', 'packages/demo/a.ts', '- 红：`sh -c "echo bad"`', '- 绿：`sh -c "echo bad"`'),
+    })
+    assert.match(gate(dir).problems.join('；'), /sh -c 是内联脚本/)
   } finally { cleanup() }
 })

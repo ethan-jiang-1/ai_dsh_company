@@ -1390,3 +1390,50 @@ test('repo-closed 双态等价（S1）：bare-path / md-links / retired-path / l
     rmSync(upstream, { recursive: true, force: true })
   }
 })
+
+test('retired-path 浅克隆：有 warn 时显性发 retired-path-shallow，无 warn 通道时 fail-closed 判红（S2）', () => {
+  const root = mkdtempSync(join(tmpdir(), 'gates-neg-shallow-retired-'))
+  try {
+    const runGit = (args: readonly string[]): string => {
+      const res = spawnSync('git', args, {
+        cwd: root,
+        encoding: 'utf8',
+        env: { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' },
+      })
+      assert.equal(res.status, 0, res.stderr)
+      return res.stdout.trim()
+    }
+    const writeTree = (rel: string, content: string): void => {
+      mkdirSync(dirname(join(root, rel)), { recursive: true })
+      writeFileSync(join(root, rel), content)
+    }
+    const targets = [
+      'AGENTS.md', 'docs/README.md', 'docs/AGENTS.md', 'docs/contracts/runtime.md',
+      'checks/README.md', 'tools/README.md', 'notes/README.md', '_backlog/README.md',
+      '_backlog/_archive/README.md', '_backlog/issues/README.md',
+      'packages/company-pack/content/AGENTS.md', 'packages/company-pack/content/templates/AGENTS.md',
+      'checks/audit/refactor-drift-audit.ts', 'tools/lib/company/delegation-model.ts',
+      'tools/lib/company/candidate-scan.ts', 'tools/lib/core/pin.ts',
+      'tests/support/mutation.ts', 'checks/lib/coverage-baseline.json',
+      'checks/lib/coverage-baseline.ts', 'checks/lanes/ui-scene.entry.ts',
+      'probes/analyze/AGENTS.md',
+    ]
+    for (const rel of targets) writeTree(rel, '# stub\n')
+    writeTree('.github/workflows/ci.yml', 'jobs:\n  t:\n    steps:\n      - run: echo ok\n')
+    runGit(['init', '-q'])
+    runGit(['add', '-A'])
+    runGit(['commit', '-q', '-m', 'init'])
+    const head = runGit(['rev-parse', 'HEAD'])
+    writeFileSync(join(root, '.git/shallow'), `${head}\n`)
+
+    const msgs = run(retiredPath, root)
+    assert.ok(msgs.some(m => m.startsWith('WARN retired-path-shallow: 浅克隆跳过 git 自动退役面')), `期望 WARN：${msgs.join(' | ')}`)
+    assert.ok(msgs.some(m => m.startsWith('OK retired-path')), `有 warn 时保留 OK 行：${msgs.join(' | ')}`)
+
+    const noWarnMsgs = runWithoutWarn(retiredPath, root)
+    assert.ok(noWarnMsgs.some(m => m.startsWith('FAIL retired-path:') && m.includes('无 warn 通道')), `无 warn 必 fail：${noWarnMsgs.join(' | ')}`)
+    assert.ok(!noWarnMsgs.some(m => m.startsWith('OK ')), `fail-closed 时不得发 OK：${noWarnMsgs.join(' | ')}`)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})

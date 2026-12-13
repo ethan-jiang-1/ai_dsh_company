@@ -89,16 +89,20 @@ function invoke(
   mod: GateModule,
   root: string,
   extra: Record<string, unknown> = {},
-): { readonly problems: string[]; readonly okLine: string } {
+): { readonly problems: string[]; readonly okLine: string; readonly warns: string[] } {
   const problems: string[] = []
+  const warns: string[] = []
   let okLine = ''
+  const hasWarnOverride = Object.prototype.hasOwnProperty.call(extra, 'warn')
   mod.run({
     root,
+    warn: (name: string, detail: string) => warns.push(`${name}: ${detail}`),
     ...extra,
+    ...(hasWarnOverride && extra.warn === undefined ? { warn: undefined } : {}),
     ok: (line: string) => { okLine = line },
     fail: (_name: string, detail: string) => problems.push(detail),
   })
-  return { problems, okLine }
+  return { problems, okLine, warns }
 }
 
 function initGitRepo(
@@ -457,6 +461,8 @@ test('fix-evidence：删「提交改动面交集对账」与「浅克隆跳过�
     const origRes = invoke(fixEvidence, rootShallow)
     assert.deepEqual(origRes.problems, [])
     assert.match(origRes.okLine, /1 张跳过提交解析/)
+    assert.match(origRes.warns.join(), /^fix-evidence-shallow: 浅克隆\/无 git 跳过 1 张已修卡的提交解析/)
+    assert.match(invoke(fixEvidence, rootShallow, { warn: undefined }).problems.join(), /无 warn 通道，拒当通过/)
     assert.match(invoke(mutShallow.mod, rootShallow).problems.join(), /提交 11111111 不存在/)
   } finally {
     mutShallow.cleanup()
@@ -888,6 +894,34 @@ test('retired-path：删活跃槽位豁免或配置面 gitignored 判据 → 假
     } finally {
       mutRuntime.cleanup()
       mutCfgIgnore.cleanup()
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('retired-path：删浅克隆 WARN 分支 → 浅克隆静默漏警', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'gate-mut-shallow-ret-'))
+  try {
+    const { runGit } = initGitRepo(root, {
+      '.github/workflows/ci.yml': 'jobs:\n  t:\n    steps:\n      - run: echo ok\n',
+    })
+    const head = runGit(['rev-parse', 'HEAD'])
+    writeFileSync(join(root, '.git/shallow'), `${head}\n`)
+    const mutShallowWarn = await mutant(
+      'retired-path',
+      'if (auto.shallow) {',
+      'if (false) {',
+    )
+    try {
+      const origWarn = invoke(retiredPath, root)
+      assert.ok(origWarn.warns.some(w => w.startsWith('retired-path-shallow: ')), `期望浅克隆 WARN：${origWarn.warns.join(' | ')}`)
+      const noWarn = invoke(retiredPath, root, { warn: undefined })
+      assert.match(noWarn.problems.join('\n'), /当前宿主无 warn 通道，拒当通过/)
+      const mutated = invoke(mutShallowWarn.mod, root)
+      assert.deepEqual(mutated.warns, [], '阉割浅克隆告警分支后 WARN 静默消失')
+    } finally {
+      mutShallowWarn.cleanup()
     }
   } finally {
     rmSync(root, { recursive: true, force: true })

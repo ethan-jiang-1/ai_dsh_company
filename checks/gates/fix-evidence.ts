@@ -15,9 +15,10 @@ import type { GateContext } from './lib/worktree-files.ts'
 //
 // 判据（前向生效：`opened` ≥ 2026-11-14 的已修卡；存量不追补）：
 //   ① 有非空 `## 修复证据` 节，含 `- 改动面：` / `- 红：` / `- 绿：` / `- 提交：commit <sha>`。
-//   ② 浅克隆（`git rev-parse --is-shallow-repository` = true）且 sha 不可达时，跳过该卡的提交解析并在 PASS 行点名跳过数。
-// 负例留证 2026-12-09（A3）：在 `_backlog/_archive/fixed_bugs/` 放一张 `status: 已修`、无 `## 修复证据` 的卡 →
-//   `FAIL fix-evidence: … 缺「## 修复证据」（已修卡必须给改动面/红/绿/提交…）`；删除 → 绿。
+//   ② 浅克隆（`git rev-parse --is-shallow-repository` = true）且 sha 不可达时，跳过提交解析并走 `WARN fix-evidence-shallow`
+//      进入 verify 汇总告警（宿主无 `warn` 时 fail-closed 拒当通过）。
+// 负例留证 2026-12-09（A3）/ 2026-12-13（S2）：在 `_backlog/_archive/fixed_bugs/` 放一张无 `## 修复证据` 卡 →
+//   `FAIL fix-evidence: … 缺「## 修复证据」（已修卡必须给改动面/红/绿/提交…）`；浅克隆无 `warn` 时 fail-closed、有 `warn` 时告警。
 const EFFECTIVE = '2026-11-14'
 const CARD = /^BUG-\d{3}-.*\.md$/
 const EVIDENCE_HEADING = '修复证据'
@@ -80,10 +81,12 @@ function commandProblem(
   command: string,
   scriptsCache: { scripts?: Record<string, string> },
   historicalSha?: string,
+  historicalUnreachable = false,
 ): string | undefined {
   const targetExists = (rel: string): boolean => existsSync(join(root, rel))
     || (rel.endsWith('.mjs') && existsSync(join(root, `${rel.slice(0, -4)}.ts`)))
     || (historicalSha !== undefined && git(root, ['cat-file', '-e', `${historicalSha}:${rel}`]) !== undefined)
+    || historicalUnreachable
   const tokens = command.split(/\s+/).filter(Boolean)
   const bin = tokens[0] ?? ''
   if (bin === 'pnpm') {
@@ -187,6 +190,7 @@ interface EvidenceScanState {
   problems: string[]
   shallowSkipped: number
   gitAvailable: boolean
+  isShallow: boolean
   ancestors: Map<string, AncestorCommit[]>
   scriptsCache: { scripts?: Record<string, string> }
 }
@@ -225,19 +229,20 @@ function checkCard(root: string, rel: string, text: string, state: EvidenceScanS
   const sha = commitField === undefined ? undefined : /^commit\s+([0-9a-f]{7,40})$/.exec(commitField)?.[1]
   let verifiedSha: string | undefined
   let cached: AncestorCommit | undefined
+  let commitMissingInShallow = false
   if (sha !== undefined && state.gitAvailable) {
     cached = lookupAncestor(state.ancestors, sha)
     if (cached !== undefined) {
       verifiedSha = cached.fullSha
-    } else if (
-      git(root, ['cat-file', '-e', `${sha}^{commit}`]) !== undefined
-      && git(root, ['merge-base', '--is-ancestor', sha, 'HEAD']) !== undefined
-    ) {
+    } else if (git(root, ['cat-file', '-e', `${sha}^{commit}`]) === undefined) {
+      commitMissingInShallow = state.isShallow
+    } else if (git(root, ['merge-base', '--is-ancestor', sha, 'HEAD']) !== undefined) {
       verifiedSha = sha
     }
   }
+  const historicalUnreachable = sha !== undefined && (!state.gitAvailable || commitMissingInShallow)
   for (const command of new Set([...redCommands, ...greenCommands])) {
-    const problem = commandProblem(root, command, state.scriptsCache, verifiedSha)
+    const problem = commandProblem(root, command, state.scriptsCache, verifiedSha, historicalUnreachable)
     if (problem !== undefined) state.problems.push(`${rel} 的红/绿命令不可执行（${command}）：${problem}`)
   }
   if (sha === undefined) {
@@ -277,7 +282,7 @@ function checkCard(root: string, rel: string, text: string, state: EvidenceScanS
   }
 }
 
-export function run({ root, ok, fail }: GateContext): void {
+export function run({ root, ok, fail, warn }: GateContext): void {
   const dir = join(root, '_backlog/_archive/fixed_bugs')
   if (!existsSync(dir)) {
     fail('fix-evidence', '缺失 _backlog/_archive/fixed_bugs/（已修卡的家；门禁没有对象 ≠ 通过）')
@@ -288,6 +293,7 @@ export function run({ root, ok, fail }: GateContext): void {
     problems: [],
     shallowSkipped: 0,
     gitAvailable,
+    isShallow: gitAvailable && git(root, ['rev-parse', '--is-shallow-repository']) === 'true',
     ancestors: gitAvailable ? buildAncestorIndex(root) : new Map<string, AncestorCommit[]>(),
     scriptsCache: {},
   }
@@ -304,6 +310,14 @@ export function run({ root, ok, fail }: GateContext): void {
   }
   const skipped = state.shallowSkipped > 0 ? `；浅克隆/无 git：${String(state.shallowSkipped)} 张跳过提交解析` : ''
   if (state.problems.length === 0) {
+    if (state.shallowSkipped > 0) {
+      const detail = `浅克隆/无 git 跳过 ${String(state.shallowSkipped)} 张已修卡的提交解析（全历史覆盖请用 fetch-depth: 0）`
+      if (warn === undefined) {
+        fail('fix-evidence', `${detail}——当前宿主无 warn 通道，拒当通过`)
+        return
+      }
+      warn('fix-evidence-shallow', detail)
+    }
     ok(`fix-evidence ×${String(checked)} 张新已修卡（改动面真实 + 红/绿齐 + 证据提交改到改动面${skipped}）`)
   } else {
     const suffix = state.problems.length > 6 ? ` …共 ${String(state.problems.length)} 处` : ''

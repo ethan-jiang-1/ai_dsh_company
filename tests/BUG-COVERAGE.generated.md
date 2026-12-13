@@ -394,10 +394,10 @@
 | 172 | 2026-11-14 | tests/lib/docs/prd-check.spec.ts:380 |
 | 173 | 2026-11-14 | tests/lib/docs/prd-check.spec.ts:387 |
 | 176 | 2026-11-14 | tests/lib/docs/prd-check.spec.ts:396 |
-| 177 | 2026-11-14 | tests/checks/fix-evidence.test.ts:235 |
-| 178 | 2026-11-14 | tests/checks/fix-evidence.test.ts:214 |
-| 181 | 2026-11-14 | tests/checks/fix-evidence.test.ts:274；tests/host/contract/structure-agreement.spec.ts:37；tests/lib/docs/markdown-shape.property.spec.ts:88 |
-| 182 | 2026-11-14 | tests/checks/fix-evidence.test.ts:256 |
+| 177 | 2026-11-14 | tests/checks/fix-evidence.test.ts:252 |
+| 178 | 2026-11-14 | tests/checks/fix-evidence.test.ts:231 |
+| 181 | 2026-11-14 | tests/checks/fix-evidence.test.ts:291；tests/host/contract/structure-agreement.spec.ts:37；tests/lib/docs/markdown-shape.property.spec.ts:88 |
+| 182 | 2026-11-14 | tests/checks/fix-evidence.test.ts:273 |
 | 184 | 2026-11-15 | tests/repo/budget/vitest-coverage-thresholds.spec.ts:67 |
 | 185 | 2026-11-15 | tests/repo/structure/built-path-literals.spec.ts:92 |
 | 186 | 2026-11-15 | tests/repo/budget/asset-lanes.spec.ts:120 |
