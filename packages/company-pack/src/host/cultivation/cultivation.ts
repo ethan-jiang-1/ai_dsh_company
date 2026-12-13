@@ -1241,8 +1241,10 @@ function commandCheck(
   }
   const revoked = loaded.records.filter(record => record.revokedAt !== undefined).length
   const allAdopted = loaded.records.filter(record => record.status === 'adopted' && record.revokedAt === undefined)
+  // 记录可被手工编辑；targetRole 不在名册的 adopted 记录只报「记录坏」，绝不让 check 抛错。
+  const nonRoster = allAdopted.filter(record => !ROSTER.has(record.targetRole))
   const roles = explicitRole === undefined
-    ? [...new Set([face.role, ...allAdopted.map(record => record.targetRole)])]
+    ? [...new Set([face.role, ...allAdopted.map(record => record.targetRole).filter(role => ROSTER.has(role))])]
     : [explicitRole]
   let adoptedCount = 0
   const missing: string[] = []
@@ -1255,6 +1257,10 @@ function commandCheck(
   const tagged = (role: string, bodyZh: string, bodyEn: string): { zh: string; en: string } => (asMulti
     ? { zh: `${command.roleLabel(role)}：${bodyZh}`, en: `${role}: ${bodyEn}` }
     : { zh: bodyZh, en: bodyEn })
+  for (const record of nonRoster) {
+    const item = tagged(record.targetRole, `${record.id}（targetRole ${record.targetRole} 不在名册）`, `${record.id} (targetRole ${record.targetRole} is not on the roster)`)
+    invalid.push(item.zh); invalidEn.push(item.en)
+  }
   for (const role of roles) {
     const adopted = allAdopted.filter(record => isActiveAdoptedRecord(record, role))
     adoptedCount += adopted.length

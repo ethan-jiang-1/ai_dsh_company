@@ -261,8 +261,8 @@ export const HOST_CJK_RATCHET = new Map<string, number>([
   // 36（2026-12-04）：BUG-512/513 readFileInsideState unsafe 路径提示成对化（zh+en）。
   ['packages/company-pack/src/host/commands/delivery-command.ts', 36],
   ['packages/company-pack/src/host/commands/prd-command.ts', 14],
-  // 38（2026-12-14）：BUG-714 把 present 闸门 deny 回执全部成对化（zh+en），并按盘根+slug 去重/空 drafts 校验新增成对句。
-  ['packages/company-pack/src/host/commands/prd-gate.ts', 38],
+  // 45（2026-12-14）：BUG-714 把 present 闸门 deny 回执全部成对化（zh+en，含最终 validation-failed 的标题/细则/页脚），并按盘根+slug 去重/空 drafts 校验新增成对句。
+  ['packages/company-pack/src/host/commands/prd-gate.ts', 45],
   // 15（2026-12-14）：BUG-715 verdict 工具回执随公司语言（此前 language 是死参数、全英文）。
   ['packages/company-pack/src/host/commands/verdict-hash-tool.ts', 15],
   // 53（2026-12-04）：BUG-512 unsafe 路径/层报错提示成对化（zh+en）。
@@ -274,7 +274,7 @@ export const HOST_CJK_RATCHET = new Map<string, number>([
   ['packages/company-pack/src/host/cultivation/cultivation-storage.ts', 13],
   // 214（2026-11-24）：BUG-351 采纳前自检新增一条成对错误句（zh+en）。
   // 218（2026-12-09）：BUG-647 写入失败 errno 归一 + BUG-648 撤回失败原因归一，各补一条成对提示（zh+en）。
-  ['packages/company-pack/src/host/cultivation/cultivation.ts', 218],
+  ['packages/company-pack/src/host/cultivation/cultivation.ts', 219],
   // 4（2026-12-09）：BUG-647/648/650 的写入失败归一（errno 码 + 建议）下沉到 host/fs 共享（zh+en 成对）。
   ['packages/company-pack/src/host/fs/write-failure.ts', 4],
   ['packages/company-pack/src/host/cultivation/revoke-journal.ts', 10],

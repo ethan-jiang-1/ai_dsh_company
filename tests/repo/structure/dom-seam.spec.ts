@@ -15,7 +15,7 @@ const SEAM = 'packages/company-pack/src/client/contract/dom-anchors.ts'
 /** `document` 与测试注入的 `doc` 都算全局查询；元素自身上的 `querySelector` （`strip.querySelector`）不算。 */
 const GLOBAL_DOM = /\b(?:document|doc)\.querySelector(?:All)?\s*[<(]/
 /** 上游锚点属性名字面量：散落在组件里与全局查询一样，上游改名会静默失效。 */
-const ANCHOR_LITERAL = /['"`]data-(?:composer-card|conversation-content|conversation-session)['"`]/
+const ANCHOR_LITERAL = /['"`]data-(?:composer-card|conversation-content|conversation-session|message-bubble|variant)['"`]/
 function walk(dir: string, out: string[] = []): string[] {
   for (const name of readdirSync(dir)) {
     const full = join(dir, name)

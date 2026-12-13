@@ -51,7 +51,9 @@ export const ROSTER = new Set<string>(CULTIVATION_ROLES)
 /** 迁移遇到 symlink 组件的统一告警（同一句只留一个字面量）。 */
 const MIGRATION_SYMLINK_REJECTED = '：目录是 symlink，已拒绝迁移'
 
-export const SLUG_RE = /^(?!(?:true|false|yes|no|on|off|null)$)[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
+// 2026-12-14（BUG-709 复核）：与 vendor `SKILL_NAME` 同文法（首字符可数字、单连字符），
+// 额外排除 YAML 保留布尔词与纯数字（`name: 123`/`true` 会被 YAML 解析成非字符串），并保留 64 字符上限。
+export const SLUG_RE = /^(?!(?:true|false|yes|no|on|off|null|\d+)$)(?=.{1,64}$)[a-z0-9]+(?:-[a-z0-9]+)*$/
 
 /** Record IDs may be legacy text, but never a path, drive prefix, or dot segment. */
 function isSafeRecordId(id: string): boolean {
@@ -178,6 +180,21 @@ export function migrateLegacyMethodLayers(
         const source = join(slugDir, 'SKILL.md')
         const sourceInfo = lstatOrNull(source)
         if (sourceInfo === null || sourceInfo.isSymbolicLink() || !sourceInfo.isFile()) continue
+        // BUG-708 复核：目标方法层的角色目录 / slug 目录 / 隔离与备份目录任一是 symlink，
+        // 都在**任何写入之前**拒绝（含 `.legacy-invalid` 与 `.legacy` 两条隔离通道）。
+        const destRoleDir = join(methodRoot, role.name)
+        const destDir = join(destRoleDir, slug.name)
+        const destRoleInfo = lstatOrNull(destRoleDir)
+        const destDirInfo = lstatOrNull(destDir)
+        const unsafeDest = destRoleInfo?.isSymbolicLink() === true
+          || destDirInfo?.isSymbolicLink() === true
+          || lstatOrNull(join(destRoleDir, '.legacy-invalid'))?.isSymbolicLink() === true
+          || lstatOrNull(join(destRoleDir, '.legacy'))?.isSymbolicLink() === true
+        if (unsafeDest) {
+          result.invalid.push(`${role.name}/${slug.name}`)
+          result.warnings.push(`${role.name}/${slug.name}${MIGRATION_SYMLINK_REJECTED}`)
+          continue
+        }
         const text = readFileSync(source, 'utf8')
         if (!SLUG_RE.test(slug.name)) {
           // 旧格式允许自由目录名；目标域有 slug 约束。非法项不进方法根（否则可见但删不掉），
@@ -193,15 +210,7 @@ export function migrateLegacyMethodLayers(
           result.warnings.push(`${role.name}/${slug.name}：slug 不合法（隔离到 .legacy-invalid/${profile.name}/，不进方法根）`)
           continue
         }
-        const destDir = join(methodRoot, role.name, slug.name)
         const dest = join(destDir, 'SKILL.md')
-        const destRoleInfo = lstatOrNull(join(methodRoot, role.name))
-        const destDirInfo = lstatOrNull(destDir)
-        if (destRoleInfo?.isSymbolicLink() === true || destDirInfo?.isSymbolicLink() === true) {
-          result.invalid.push(`${role.name}/${slug.name}`)
-          result.warnings.push(`${role.name}/${slug.name}${MIGRATION_SYMLINK_REJECTED}`)
-          continue
-        }
         try {
           mkdirSync(destDir, { recursive: true })
           try {

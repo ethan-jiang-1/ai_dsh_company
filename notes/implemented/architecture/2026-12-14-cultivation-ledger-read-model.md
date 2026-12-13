@@ -26,15 +26,16 @@ Status: implemented
 
 1. **迁移逐级 lstat**：源角色目录、源 slug 目录、目标角色目录、目标 slug 目录任一是 symlink 即拒绝
    迁移并记 warning/invalid，绝不跟随写出方法根。
-2. **slug 文法对齐 loader**：`SLUG_RE = /^(?!(?:true|false|yes|no|on|off|null)$)[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/`
-   ——首字符字母、单连字符、≤64 段式，并排除 YAML 保留布尔词；采纳前拒绝，不再产出 loader 不认的名字。
+2. **slug 文法对齐 loader**：`SLUG_RE` 与 vendor `SKILL_NAME` 同为 kebab（首字符可数字、单连字符、≤64），
+   额外排除 YAML 保留布尔词与纯数字（`name: 123`/`true` 会被 YAML 解析成非字符串）；采纳前拒绝。
 3. **单一记录模型**：`applyRecordUpdates` 对每个要更新的键删除全部重复行、只留一行；`updateRecord`
    按解析后的模型重写完整 frontmatter。C A S 仍以旧全文做乐观并发。
 4. **归档不是隐藏**：`archive` 跳过 `status: adopted && revokedAt === undefined` 的记录；
    `loadRecords(recordsDir, includeArchive)` 可并读 `records-archive/`，`check`/`revoke` 使用它，
    `readRecord`/`updateRecord` 在 live 缺失时回落到归档文件；`purge` 跳过归档里仍生效的唯一引用。
 5. **check 作用域显式**：`--role=<role>` 只核该角色；不带时核「当前角色 + 全部有跨角色 adopted
-   记录的角色」并在回执里区分单角色/全公司；不认识的参数与角色明确报错。
+   记录的角色」并在回执里区分单角色/全公司；不认识的参数与角色明确报错；记录里非名册
+   `targetRole` 报「记录坏」而非抛错。
 
 ## 备选方案
 
@@ -48,7 +49,7 @@ Status: implemented
 
 - 买到：采纳/拒绝/归档/撤回/验证/面板共用一套记录模型；生效方法不会因归档从管理面消失；
   loader 与采纳面文法一致；CEO 能发现跨角色规矩缺方法。
-- 付出：历史里不合 kebab 文法的 slug 不能再新增（已有方法仍按 `listMethods` 的同一文法过滤）；
+- 付出：历史里不合 kebab 文法（或纯数字/布尔词）的 slug 不能再新增（已有方法仍按同一文法过滤）；
   归档里的老 adopted 记录现在会被 check/revoke 看见并可能被要求处理——这是有意为之。
 - 未覆盖：客户端面板的 `cultivation-data` 仍只读 live 记录（本轮面板「失去撤回入口」靠
   archive 不再移动生效记录消除；历史归档记录在面板上仍不可见，留作后续读模型收敛）。

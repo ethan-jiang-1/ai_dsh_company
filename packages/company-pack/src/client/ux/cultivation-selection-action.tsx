@@ -18,6 +18,7 @@ import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { isRoleId, type RoleId } from '../../lib/shared/role-copy.ts'
 import { resolveSessionDisplayRole, type DelegationSessionStoreLike } from '../../lib/delegation/delegation-tree.ts'
 import { isEmbeddedWorkshopSession, subscribeEmbeddedWorkshopSessions } from '../contract/workshop-sessions.ts'
+import { isUserBubbleOrReasoning } from '../contract/dom-anchors.ts'
 import { roleText } from '../roles.ts'
 import { cx } from '../contract/cx.ts'
 import type { COMPANY_NS } from '../locales.ts'
@@ -58,9 +59,7 @@ export function selectionTouchesUserOrReasoning(): boolean {
   const anchor = selection?.anchorNode ?? null
   if (anchor === null) return false
   const element = anchor.nodeType === 1 ? (anchor as Element) : anchor.parentElement
-  if (element === null) return false
-  if (element.closest('[data-message-bubble]') !== null) return true
-  return element.closest('[data-variant="think"]') !== null
+  return isUserBubbleOrReasoning(element)
 }
 
 /** 选区动作共用的会话角色解析：非公司角色 / 内嵌培养工坊帧 / 用户气泡或推理块 / 未接浮层仓 ⇒ undefined。 */

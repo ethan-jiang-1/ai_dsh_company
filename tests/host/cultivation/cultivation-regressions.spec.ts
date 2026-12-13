@@ -42,10 +42,14 @@ describe('培养账本读写模型回归', () => {
       const legacyRole = join(dshHome, 'profiles', 'p', 'company-cultivation', 'ceo')
       mkdirSync(join(legacyRole, 'legacy-a'), { recursive: true })
       writeFileSync(join(legacyRole, 'legacy-a', 'SKILL.md'), '---\nname: legacy-a\ndescription: "d"\n---\n\nbody\n')
+      // 另一个非法 slug：会走 .legacy-invalid 隔离通道，同样不得穿过 symlink
+      mkdirSync(join(legacyRole, 'Bad Slug'), { recursive: true })
+      writeFileSync(join(legacyRole, 'Bad Slug', 'SKILL.md'), '---\nname: bad\ndescription: "d"\n---\n\nbody\n')
       // 目标方法层的角色目录是 symlink：旧实现 mkdirSync 会穿过它写到根外
       symlinkSync(outside, join(methods, 'ceo'))
       const result = migrateLegacyMethodLayers(dshHome, methods)
       expect(existsSync(join(outside, 'legacy-a', 'SKILL.md'))).toBe(false)
+      expect(existsSync(join(outside, '.legacy-invalid'))).toBe(false)
       expect(result.warnings.some(warning => warning.includes('symlink'))).toBe(true)
       expect(result.copied).toHaveLength(0)
     } finally {
@@ -59,7 +63,7 @@ describe('培养账本读写模型回归', () => {
     for (const slug of ['123', 'true', 'false', 'trailing-', 'double--hyphen', '-lead', 'Bad']) {
       expect(SLUG_RE.test(slug), slug).toBe(false)
     }
-    for (const slug of ['ok-method', 'cfo-1', 'coaching-v2']) expect(SLUG_RE.test(slug), slug).toBe(true)
+    for (const slug of ['ok-method', 'cfo-1', 'coaching-v2', '3d-printing', '4k-tv']) expect(SLUG_RE.test(slug), slug).toBe(true)
     const methods = mkdtempSync(join(tmpdir(), 'cult-slug-709-'))
     try {
       expect(() => nodeCultivationStorage.installMethod(methods, 'ceo', '123', methodSkillText({

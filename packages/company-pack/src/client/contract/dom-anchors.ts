@@ -15,7 +15,22 @@ export const UPSTREAM_DOM_ANCHORS = {
   conversationContent: 'data-conversation-content',
   /** 会话面板的会话 id（与 conversationContent 同元素）。 */
   conversationSession: 'data-conversation-session',
+  /** 用户消息气泡（上游 ui-chat UserContent）。 */
+  userBubble: 'data-message-bubble',
+  /** 助手推理行根元素（上游 ui-chat ReasoningRow；`data-variant="think"`）。 */
+  reasoningRow: 'data-variant',
 } as const
+
+/**
+ * 选区是否落在用户气泡或推理块里（BUG-693）：这两处也有 `data-text-interaction-source`，
+ * 但「培养」入口只属于已完成的助手正式回复。
+ */
+export function isUserBubbleOrReasoning(from: Element | null | undefined): boolean {
+  if (from === null || from === undefined) return false
+  const { userBubble, reasoningRow } = UPSTREAM_DOM_ANCHORS
+  if (from.closest(`[${userBubble}]`) !== null) return true
+  return from.closest(`[${reasoningRow}="think"]`) !== null
+}
 
 /** 从 `from` 出发向上找最近的输入框卡片；`from` 为空或不在卡片内返回 null（调用方按无锚点降级）。 */
 export function composerCardOf(from: Element | null | undefined): HTMLElement | null {

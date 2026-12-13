@@ -445,16 +445,21 @@ export function gateToolCall(exec: GateToolCall, deps: PrdGateDeps): PreToolDeci
       ...(deliveryErrors.length > 0 ? [`/delivery check ${target.slug}`] : []),
     ]
     const prdOnly = prdErrors.length > 0 && reqErrors.length === 0 && deliveryErrors.length === 0
-    const title = prdErrors.length > 0
-      ? `交付前 PRD 校验未过（${target.slug}）：`
-      : `Pre-present check failed (${target.slug}):`
-    const more = allErrors.length > shown.length ? `\n- ... (+${allErrors.length - shown.length} more; run ${cmds.join(' / ')})` : ''
-    const footer = prdOnly
+    const more = allErrors.length > shown.length ? `\n- ... (+${String(allErrors.length - shown.length)} more; run ${cmds.join(' / ')})` : ''
+    const zhTitle = prdErrors.length > 0 ? `交付前 PRD 校验未过（${target.slug}）：` : `交付前校验未过（${target.slug}）：`
+    const enTitle = prdErrors.length > 0 ? `Pre-present PRD check failed (${target.slug}):` : `Pre-present check failed (${target.slug}):`
+    const zhFooter = prdOnly
+      ? `先跑 \`/prd check ${target.slug}\` 修正再 present；PRD = ### REQ-###（content/templates/prd.md）。`
+      : `先跑 ${cmds.map(c => `\`${c}\``).join('、')} 修正再 present。`
+    const enFooter = prdOnly
       ? `Run \`/prd check ${target.slug}\` and fix before present; PRD = ### REQ-### (content/templates/prd.md).`
       : `Run ${cmds.map(c => `\`${c}\``).join(', ')} and fix before present.`
     return deny({
       kind: 'deny',
-      reason: `${title}\n- ${shown.join('\n- ')}${more}\n${footer}`,
+      reason: tr(
+        `${zhTitle}\n- ${shown.join('\n- ')}${more}\n${zhFooter}`,
+        `${enTitle}\n- ${shown.map(localizeDetail).join('\n- ')}${more}\n${enFooter}`,
+      ),
     }, { slug: target.slug, reason: 'validation-failed', errorsCount: allErrors.length })
   }
   if (checkedTargets > 0) {
