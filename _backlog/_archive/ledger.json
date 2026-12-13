@@ -1,9 +1,9 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-13T09:35:00.274Z",
+  "updatedAt": "2026-12-13T10:28:01.982Z",
   "watermark": {
     "maxPrunedBugId": 608,
-    "maxPrunedIssueDate": "2026-11-19"
+    "maxPrunedIssueDate": "2026-11-21"
   },
   "epochs": [
     {
@@ -304,6 +304,228 @@
       ],
       "prunedCount": 645,
       "prunedBytes": 3212063
+    },
+    {
+      "id": "epoch-002",
+      "gcAt": "2026-12-13T10:28:01.982Z",
+      "parentSha": "b207295945bb89b3f7ed3aeb61453b41e45293fe",
+      "settledIssues": [
+        "2026-10-20-fresh-agent-repo-hygiene",
+        "2026-10-23-cultivation-context",
+        "2026-10-24-run-bundle-clean-base",
+        "2026-10-28-data-design-hardening",
+        "2026-10-28-data-design-round2",
+        "2026-10-29-cultivation-experience",
+        "2026-10-30-cultivation-case-entry",
+        "2026-11-01-release-and-docs",
+        "2026-11-02-remove-trajectory-terminal-ui",
+        "2026-11-03-repo-hygiene-round5",
+        "2026-11-03-repo-hygiene-round6",
+        "2026-11-06-system-architect-sqa",
+        "2026-11-08-user-facing-readme-and-first-use",
+        "2026-11-08-vpeng-workflow-channel",
+        "2026-11-08-workflow-subagent-exploratory-bug-hunt",
+        "2026-11-10-docs-layer-restructure",
+        "2026-11-12-startup-strategy-wiki-regression-exploration",
+        "2026-11-14-decision-ledger-unification",
+        "2026-11-21-company-e2e-test-design"
+      ],
+      "bugIntervals": [],
+      "nonFixedBugIds": [],
+      "postRatchetBugIntervals": [],
+      "research": [
+        {
+          "slug": "agent-cultivation",
+          "topicFileCount": 4,
+          "topicBytes": 51020,
+          "lastStatusDate": "2026-10-13"
+        },
+        {
+          "slug": "backlog-ux",
+          "topicFileCount": 2,
+          "topicBytes": 21837,
+          "lastStatusDate": "2026-10-21"
+        },
+        {
+          "slug": "ceo-minimal-assembly",
+          "topicFileCount": 2,
+          "topicBytes": 7848,
+          "lastStatusDate": "2026-10-12"
+        },
+        {
+          "slug": "company-panels-ux",
+          "topicFileCount": 3,
+          "topicBytes": 26183,
+          "lastStatusDate": "2026-10-21"
+        },
+        {
+          "slug": "multi-user-ux",
+          "topicFileCount": 2,
+          "topicBytes": 6613,
+          "lastStatusDate": "2026-10-09"
+        },
+        {
+          "slug": "plugin-as-product",
+          "topicFileCount": 5,
+          "topicBytes": 107485,
+          "lastStatusDate": "2026-11-01"
+        },
+        {
+          "slug": "repo-hygiene",
+          "topicFileCount": 5,
+          "topicBytes": 113151,
+          "lastStatusDate": "2026-10-21"
+        },
+        {
+          "slug": "repo-hygiene-round5",
+          "topicFileCount": 5,
+          "topicBytes": 44254,
+          "lastStatusDate": "2026-11-03"
+        },
+        {
+          "slug": "repo-hygiene-round6",
+          "topicFileCount": 3,
+          "topicBytes": 29434,
+          "lastStatusDate": "2026-11-03"
+        },
+        {
+          "slug": "requirements-identification-numbering",
+          "topicFileCount": 18,
+          "topicBytes": 238826,
+          "lastStatusDate": "2026-11-07"
+        },
+        {
+          "slug": "role-addition",
+          "topicFileCount": 2,
+          "topicBytes": 8316,
+          "lastStatusDate": "2026-11-06"
+        },
+        {
+          "slug": "run-bundle",
+          "topicFileCount": 2,
+          "topicBytes": 16239,
+          "lastStatusDate": "2026-10-24"
+        },
+        {
+          "slug": "sa-sqa-product-review",
+          "topicFileCount": 2,
+          "topicBytes": 7516,
+          "lastStatusDate": "2026-11-10"
+        },
+        {
+          "slug": "vp-eng-delegation-topology",
+          "topicFileCount": 3,
+          "topicBytes": 42008,
+          "lastStatusDate": "2026-11-08"
+        },
+        {
+          "slug": "vp-eng-teaming",
+          "topicFileCount": 2,
+          "topicBytes": 12964,
+          "lastStatusDate": "2026-11-07"
+        }
+      ],
+      "pinnedOut": [
+        "_backlog/_archive/fixed_bugs/BUG-045-subagent-retry-depth-budget-bypass.md",
+        "_backlog/_archive/fixed_bugs/BUG-047-worker-family-handbook-scope.md",
+        "_backlog/_archive/fixed_bugs/BUG-049-model-contract-retry-drift.md",
+        "_backlog/_archive/fixed_bugs/BUG-053-cancel-does-not-abort-subagent-retry.md",
+        "_backlog/_archive/fixed_bugs/BUG-055-team-role-packet-missing-taskbook.md",
+        "_backlog/_archive/fixed_bugs/BUG-057-command-slug-path-traversal.md",
+        "_backlog/_archive/fixed_bugs/BUG-058-command-datablocked-reason.md",
+        "_backlog/_archive/fixed_bugs/BUG-060-readonly-command-session-workspace.md",
+        "_backlog/_archive/fixed_bugs/BUG-061-product-type-allowed-values-drift.md",
+        "_backlog/_archive/fixed_bugs/BUG-062-default-product-type-contradicts-business.md",
+        "_backlog/_archive/fixed_bugs/BUG-063-bootstrap-process-docs-always-hardware.md",
+        "_backlog/_archive/fixed_bugs/BUG-064-methods-not-product-type-aware.md",
+        "_backlog/_archive/fixed_bugs/BUG-065-cfo-rate-card-missing.md",
+        "_backlog/_archive/fixed_bugs/BUG-066-coo-person-level-staffing-without-roster.md",
+        "_backlog/_archive/fixed_bugs/BUG-071-capability-header-not-installed-wording.md",
+        "_backlog/_archive/fixed_bugs/BUG-072-support-root-can-spawn-team.md",
+        "_backlog/_archive/fixed_bugs/BUG-073-readme-one-shot-child-team-tools-stale.md",
+        "_backlog/_archive/fixed_bugs/BUG-074-per-agent-inject-not-reinstalled-on-service-change.md",
+        "_backlog/_archive/fixed_bugs/BUG-075-eng-teaming-schema-rule-duplicated.md",
+        "_backlog/_archive/fixed_bugs/BUG-076-support-root-still-has-team-tools-policy.md",
+        "_backlog/_archive/fixed_bugs/BUG-077-teammate-header-omits-team-collaboration.md",
+        "_backlog/_archive/fixed_bugs/BUG-078-teammate-dead-subagent-control-tools.md",
+        "_backlog/_archive/fixed_bugs/BUG-079-ceo-teammate-spawn-header-no-child-channel.md",
+        "_backlog/_archive/fixed_bugs/BUG-140-tasks-tab-still-empty-with-selected-team-task-session.md",
+        "_backlog/_archive/fixed_bugs/BUG-150-company-root-safety-spec-wrong-api-root.md",
+        "_backlog/_archive/fixed_bugs/BUG-288-attention-panel-list-missing.md",
+        "_backlog/_archive/fixed_bugs/BUG-290-text-command-silent-no-op-without-session.md",
+        "_backlog/_archive/fixed_bugs/BUG-291-cultivation-records-unreadable-in-panel.md",
+        "_backlog/_archive/fixed_bugs/BUG-292-cross-session-pending-approvals-not-aggregated.md",
+        "_backlog/_archive/fixed_bugs/BUG-406-regression-coverage-prepush-cpu-saturation-and-timeouts.md",
+        "_backlog/_archive/fixed_bugs/BUG-407-prepush-serial-pipeline-duplicate-vitest-and-double-web-boot.md",
+        "_backlog/_archive/fixed_bugs/BUG-408-hq-cultivation-readonly-false-count-dangling-pointer-and-pronoun-mismatch.md",
+        "_backlog/_archive/fixed_bugs/BUG-409-hq-ledger-and-deliverables-missing-use-projection-pulse.md",
+        "_backlog/_archive/fixed_bugs/BUG-410-hq-cold-start-history-session-shows-workspace-basename.md",
+        "_backlog/_archive/fixed_bugs/BUG-411-resource-tabs-draft-affordance-and-recent-motions-layout.md",
+        "_backlog/_archive/fixed_bugs/BUG-428-company-roles-mount-bash-approval-storm.md",
+        "_backlog/_archive/fixed_bugs/BUG-429-roles-read-outside-session-workspace.md",
+        "_backlog/_archive/fixed_bugs/BUG-430-session-search-always-times-out-on-real-homes.md",
+        "_backlog/_archive/fixed_bugs/BUG-575-pnpm-window-foreground-task-killed-on-agent-turn-or-restart.md",
+        "_backlog/_archive/research/bilingual-company",
+        "_backlog/_archive/research/capability-placement-and-quality-loop",
+        "_backlog/_archive/research/collaboration",
+        "_backlog/_archive/research/company-specificity-externalization",
+        "_backlog/_archive/research/dsh-native-orchestration-fit",
+        "_backlog/_archive/research/issue-bug-traceability",
+        "_backlog/_archive/research/notes-consistency",
+        "_backlog/_archive/research/org-coordination-topology",
+        "_backlog/_archive/research/plugin-as-product-v3",
+        "_backlog/_archive/research/plugin-lifecycle-publish",
+        "_backlog/_archive/research/presets-delegation-architecture",
+        "_backlog/_archive/research/startup-settings",
+        "_backlog/_archive/research/two-product-structure-audit",
+        "_backlog/_archive/research/wiki-knowledge-map",
+        "_backlog/_archive/research/workflow-subagent-exploration",
+        "_backlog/_archive/settled_issues/2026-09-29-writing-collab-locks-redis.md",
+        "_backlog/_archive/settled_issues/2026-10-04-doc-snr-cleanup-audit.md",
+        "_backlog/_archive/settled_issues/2026-10-13-agent-cultivation.md",
+        "_backlog/_archive/settled_issues/2026-10-19-board-dag-ux-deep-dive.md",
+        "_backlog/_archive/settled_issues/2026-10-30-cultivation-entry-followup.md",
+        "_backlog/_archive/settled_issues/2026-11-01-plugin-as-product-v3.md",
+        "_backlog/_archive/settled_issues/2026-11-01-plugin-lifecycle-publish.md",
+        "_backlog/_archive/settled_issues/2026-11-02-dev-product-path-parity.md",
+        "_backlog/_archive/settled_issues/2026-11-02-harness-release-alignment.md",
+        "_backlog/_archive/settled_issues/2026-11-07-requirements-command.md",
+        "_backlog/_archive/settled_issues/2026-11-07-requirements-e2e.md",
+        "_backlog/_archive/settled_issues/2026-11-09-company-specificity-externalization.md",
+        "_backlog/_archive/settled_issues/2026-11-09-presets-delegation-architecture.md",
+        "_backlog/_archive/settled_issues/2026-11-10-content-charter.md",
+        "_backlog/_archive/settled_issues/2026-11-10-coo-cfo-delegation.md",
+        "_backlog/_archive/settled_issues/2026-11-10-docs-dsh-alignment.md",
+        "_backlog/_archive/settled_issues/2026-11-10-materiality-and-trace-decision.md",
+        "_backlog/_archive/settled_issues/2026-11-10-motion-product-type.md",
+        "_backlog/_archive/settled_issues/2026-11-10-producer-verifier-quality-loop.md",
+        "_backlog/_archive/settled_issues/2026-11-10-product-type-semantics.md",
+        "_backlog/_archive/settled_issues/2026-11-10-sa-sqa-method-packs.md",
+        "_backlog/_archive/settled_issues/2026-11-11-delegation-contract-truth.md",
+        "_backlog/_archive/settled_issues/2026-11-11-delegation-policy-capability-scoped.md",
+        "_backlog/_archive/settled_issues/2026-11-11-delivery-mode-axis.md",
+        "_backlog/_archive/settled_issues/2026-11-11-delivery-mode-v2.md",
+        "_backlog/_archive/settled_issues/2026-11-12-bilingual-company.md",
+        "_backlog/_archive/settled_issues/2026-11-12-deep-surface-continuous-bug-hunt.md",
+        "_backlog/_archive/settled_issues/2026-11-12-internal-english-canonical.md",
+        "_backlog/_archive/settled_issues/2026-11-12-startup-settings-landing.md",
+        "_backlog/_archive/settled_issues/2026-11-12-wiki-knowledge-map-landing.md",
+        "_backlog/_archive/settled_issues/2026-11-13-adversarial-shape-matrix-p0.md",
+        "_backlog/_archive/settled_issues/2026-11-13-suffix-lane-alignment.md",
+        "_backlog/_archive/settled_issues/2026-11-13-test-asset-fence-p0.md",
+        "_backlog/_archive/settled_issues/2026-11-13-test-asset-loop.md",
+        "_backlog/_archive/settled_issues/2026-11-13-test-asset-naming-contract.md",
+        "_backlog/_archive/settled_issues/2026-11-13-workflow-entry-and-fact-checkpoint.md",
+        "_backlog/_archive/settled_issues/2026-11-14-notes-tree-and-carrier-gates.md",
+        "_backlog/_archive/settled_issues/2026-11-15-src-tests-dir-alignment.md",
+        "_backlog/_archive/settled_issues/2026-11-15-tests-tree-axis.md",
+        "_backlog/_archive/settled_issues/2026-11-17-runtime-shipped-boundary-exploratory.md",
+        "_backlog/_archive/settled_issues/2026-11-20-company-file-read-state.md",
+        "_backlog/_archive/settled_issues/2026-11-20-quality-prevention-contract-pilot.md",
+        "_backlog/_archive/settled_issues/2026-11-23-client-static-guards-and-contract-sweep.md"
+      ],
+      "prunedCount": 79,
+      "prunedBytes": 1138053
     }
   ],
   "escapeStats": {

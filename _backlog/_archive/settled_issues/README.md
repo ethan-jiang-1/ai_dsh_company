@@ -1,6 +1,6 @@
 # settled_issues/ · 已有结论的问题（L0 热池）
 
-从 [`../../issues/`](../../issues/README.md) 迁入；结论与下游去向写在卡片顶部的 `> **结论/去向**` 块。本页独占本目录 L0 活卡索引（共 122 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- <stem>`。归档总枢见 [`../README.md`](../README.md)。
+从 [`../../issues/`](../../issues/README.md) 迁入；结论与下游去向写在卡片顶部的 `> **结论/去向**` 块。本页独占本目录 L0 活卡索引（共 103 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- <stem>`。归档总枢见 [`../README.md`](../README.md)。
 
 ## L0 热池清单（按日期倒序）
 
@@ -67,14 +67,12 @@
 | 2026-11-26 | [2026-11-26-dsh-native-ux-upgrade](2026-11-26-dsh-native-ux-upgrade.md) | 已结 | 利用 DSH 原生扩展能力升级梦之队 UX/UI 并清退脆弱 CSS/DOM 债（S1–S4） |
 | 2026-11-23 | [2026-11-23-fuzz-bounded-differential-guards](2026-11-23-fuzz-bounded-differential-guards.md) | 已结 | 落地：六大解析器畸形 Fuzz、Bounded<T> 边界原语与 Live↔History 同源差分（质量预防二期） |
 | 2026-11-23 | [2026-11-23-client-static-guards-and-contract-sweep](2026-11-23-client-static-guards-and-contract-sweep.md) | 已结 | 落地：客户端静态猎手、满态双语扫面与全 Slot 真挂载（质量预防首批） |
-| 2026-11-21 | [2026-11-21-company-e2e-test-design](2026-11-21-company-e2e-test-design.md) | 已结 | 推敲：从 exploratory 转向公司页端到端（E2E）——设计、首批场景与 2026-11-21 实跑结果 |
 | 2026-11-20 | [2026-11-20-quality-prevention-contract-pilot](2026-11-20-quality-prevention-contract-pilot.md) | 已结 | 把 content 的跨轮补洞收成随成员增长的合同回归 |
 | 2026-11-20 | [2026-11-20-company-file-read-state](2026-11-20-company-file-read-state.md) | 已结 | 推敲：公司盘状态读取能否一次保留文本与失败类别 |
 | 2026-11-17 | [2026-11-17-runtime-shipped-boundary-exploratory](2026-11-17-runtime-shipped-boundary-exploratory.md) | 已结 | 推敲：运行时 / 发布面与开发时刻的分离（C13） |
 | 2026-11-15 | [2026-11-15-tests-tree-axis](2026-11-15-tests-tree-axis.md) | 已结 | 推敲：测试树分轴——让「镜像」成为不变量，让「owner 轴」有名有姓 |
 | 2026-11-15 | [2026-11-15-src-tests-dir-alignment](2026-11-15-src-tests-dir-alignment.md) | 已结 | 推敲：src 与 tests 的目录名对齐——把 lib 也变成可镜像的组 |
 | 2026-11-14 | [2026-11-14-notes-tree-and-carrier-gates](2026-11-14-notes-tree-and-carrier-gates.md) | 已结 | 推敲：notes/ 的树形与载体执行面（形状门 + 每层 AGENTS.md） |
-| 2026-11-14 | [2026-11-14-decision-ledger-unification](2026-11-14-decision-ledger-unification.md) | 已结 | 推敲：决策台账跨仓对齐——现行/退役双表分离、行锚点、入口显眼化与按格控长 |
 | 2026-11-13 | [2026-11-13-workflow-entry-and-fact-checkpoint](2026-11-13-workflow-entry-and-fact-checkpoint.md) | 已结 | 推敲：加工环路的入口与事实检查点（fresh agent 走查 + 门禁对账） |
 | 2026-11-13 | [2026-11-13-test-asset-naming-contract](2026-11-13-test-asset-naming-contract.md) | 已结 | 推敲：测试资产命名契约与目标树（文件名即类型声明） |
 | 2026-11-13 | [2026-11-13-test-asset-loop](2026-11-13-test-asset-loop.md) | 已结 | 推敲：测试资产从「堆」变成「自校正系统」（B → C → A 落地） |
@@ -82,7 +80,6 @@
 | 2026-11-13 | [2026-11-13-suffix-lane-alignment](2026-11-13-suffix-lane-alignment.md) | 已结 | 推敲：后缀 = lane 的四层对齐（spec / e2e / entry / checks） |
 | 2026-11-13 | [2026-11-13-adversarial-shape-matrix-p0](2026-11-13-adversarial-shape-matrix-p0.md) | 已结 | 推敲：对抗性边界矩阵 + 跨载体一致性 spec（测试资产 P0） |
 | 2026-11-12 | [2026-11-12-wiki-knowledge-map-landing](2026-11-12-wiki-knowledge-map-landing.md) | 已结 | Wiki 知识地图落地（M1）：可浏览的外部知识目录 + 维护协议 + 指针校验 |
-| 2026-11-12 | [2026-11-12-startup-strategy-wiki-regression-exploration](2026-11-12-startup-strategy-wiki-regression-exploration.md) | 已结 | 推敲：启动策略（界面批）与 wiki 知识地图（配置批）落地后的回归 + 探索性验证 |
 | 2026-11-12 | [2026-11-12-startup-settings-landing](2026-11-12-startup-settings-landing.md) | 已结 | 启动设置：composer 入口 + 右侧「项目策略」栏（项目覆盖公司默认） |
 | 2026-11-12 | [2026-11-12-internal-english-canonical](2026-11-12-internal-english-canonical.md) | 已结 | 推敲：内部全英文 canonical + 表达层双语（角色名 / preset picker 统一） |
 | 2026-11-12 | [2026-11-12-deep-surface-continuous-bug-hunt](2026-11-12-deep-surface-continuous-bug-hunt.md) | 已结 | 推敲：高复杂度面的持续探索（培养 / 委派 / run-bundle / 账本 / 客户端流 / PRD 闸门 / 验证元面 / 搬移副作用） |
@@ -96,34 +93,18 @@
 | 2026-11-10 | [2026-11-10-producer-verifier-quality-loop](2026-11-10-producer-verifier-quality-loop.md) | 已结 | 落地：producer/verifier 质量环——独立上下文 + 外部方法层 |
 | 2026-11-10 | [2026-11-10-motion-product-type](2026-11-10-motion-product-type.md) | 已结 | 推敲：动议级产品类型——`meta.md` 声明 + `/req check` 解析 |
 | 2026-11-10 | [2026-11-10-materiality-and-trace-decision](2026-11-10-materiality-and-trace-decision.md) | 已结 | 落地：问题与缺陷的留痕决定点——材料性共用判据 + 缺陷轨留痕裁决 |
-| 2026-11-10 | [2026-11-10-docs-layer-restructure](2026-11-10-docs-layer-restructure.md) | 已结 | 落地：docs/ 分层重整——顶层门与宪法 + contracts/ + reference/ |
 | 2026-11-10 | [2026-11-10-docs-dsh-alignment](2026-11-10-docs-dsh-alignment.md) | 已结 | docs/ DSH 对齐：四个实质偏离怎么收 |
 | 2026-11-10 | [2026-11-10-coo-cfo-delegation](2026-11-10-coo-cfo-delegation.md) | 已结 | 推敲：COO/CFO 通道——命名行还是 team 角色包 |
 | 2026-11-10 | [2026-11-10-content-charter](2026-11-10-content-charter.md) | 已结 | 落地：内容宪章——按寿命分层，按成本抽象 |
 | 2026-11-09 | [2026-11-09-presets-delegation-architecture](2026-11-09-presets-delegation-architecture.md) | 已结 | 推敲：presets 委派面的模型化重构（worker family + 链合同 + 图观测） |
 | 2026-11-09 | [2026-11-09-company-specificity-externalization](2026-11-09-company-specificity-externalization.md) | 已结 | 推敲：三层分工——通用能力 / 领域包 / 公司配置 |
-| 2026-11-08 | [2026-11-08-workflow-subagent-exploratory-bug-hunt](2026-11-08-workflow-subagent-exploratory-bug-hunt.md) | 已结 | 推敲：用探索性测试系统寻找委派面（workflow + subagent + worker family）缺陷 |
-| 2026-11-08 | [2026-11-08-vpeng-workflow-channel](2026-11-08-vpeng-workflow-channel.md) | 已结 | 推敲：VP-Eng 接入 workflow 并行扇出（单角色试点） |
-| 2026-11-08 | [2026-11-08-user-facing-readme-and-first-use](2026-11-08-user-facing-readme-and-first-use.md) | 已结 | 推敲：README 与安装手册改为使用者面向，补「第一次经营一家公司」，开发面归位 |
 | 2026-11-07 | [2026-11-07-requirements-e2e](2026-11-07-requirements-e2e.md) | 已结 | 落地：五层真跑 E2E（MRD→StRS→PRD→SyRS→IRS→TC） |
 | 2026-11-07 | [2026-11-07-requirements-command](2026-11-07-requirements-command.md) | 已结 | 落地：`/req check` 命令与强制点 |
-| 2026-11-06 | [2026-11-06-system-architect-sqa](2026-11-06-system-architect-sqa.md) | 已结 | 推敲：给 VP-Eng 加两个专职子人格——系统架构师（SA）与系统质量保证（SQA·V&V） |
-| 2026-11-03 | [2026-11-03-repo-hygiene-round6](2026-11-03-repo-hygiene-round6.md) | 已结 | 推敲：第六轮七维打扫（fresh agent 复评与层次化） |
-| 2026-11-03 | [2026-11-03-repo-hygiene-round5](2026-11-03-repo-hygiene-round5.md) | 已结 | 推敲：第五轮七维打扫（v3 迁移与发行版收口之后） |
-| 2026-11-02 | [2026-11-02-remove-trajectory-terminal-ui](2026-11-02-remove-trajectory-terminal-ui.md) | 已结 | 推敲：主界面去掉 Trajectory 页签与右侧栏 New Terminal 入口 |
 | 2026-11-02 | [2026-11-02-harness-release-alignment](2026-11-02-harness-release-alignment.md) | 已结 | 推敲：FAQ 26 Harness 发行版对齐——术语、发布证据链与 current docs 清理 |
 | 2026-11-02 | [2026-11-02-dev-product-path-parity](2026-11-02-dev-product-path-parity.md) | 已结 | 推敲：dev 通道与产品安装路径对齐——`link:` 安装 vs tarball/registry，差异有界且显性 |
-| 2026-11-01 | [2026-11-01-release-and-docs](2026-11-01-release-and-docs.md) | 已结 | 推敲：发布与文档真相——`_dist` 手册、README、docs 合同、CI 与验证矩阵 |
 | 2026-11-01 | [2026-11-01-plugin-lifecycle-publish](2026-11-01-plugin-lifecycle-publish.md) | 已结 | 推敲：插件生命周期与发布——把 0.6.0 做成能经社区市场交付的插件 |
 | 2026-11-01 | [2026-11-01-plugin-as-product-v3](2026-11-01-plugin-as-product-v3.md) | 已结 | 推敲：插件即产品 v3——拆掉 launcher，把 workspace 与 run bundle 放回产品位置 |
 | 2026-10-30 | [2026-10-30-cultivation-entry-followup](2026-10-30-cultivation-entry-followup.md) | 已结 | 推敲：培养主任务入口与证据可读性收口 |
-| 2026-10-30 | [2026-10-30-cultivation-case-entry](2026-10-30-cultivation-case-entry.md) | 已结 | 推敲：培养主任务的工作/目标优先单入口 |
-| 2026-10-29 | [2026-10-29-cultivation-experience](2026-10-29-cultivation-experience.md) | 已结 | 推敲：让角色今后的工作更好 |
-| 2026-10-28 | [2026-10-28-data-design-round2](2026-10-28-data-design-round2.md) | 已结 | 推敲：FAQ 24 二轮审计的残余数据边界 |
-| 2026-10-28 | [2026-10-28-data-design-hardening](2026-10-28-data-design-hardening.md) | 已结 | 推敲：数据设计的硬软边界、权威归位与写通道 |
-| 2026-10-24 | [2026-10-24-run-bundle-clean-base](2026-10-24-run-bundle-clean-base.md) | 已结 | 推敲：run bundle 作为安装单元——干净底座与角色能力分层 |
-| 2026-10-23 | [2026-10-23-cultivation-context](2026-10-23-cultivation-context.md) | 已结 | 推敲：培养创作面 · 可选参考背景（上下文） |
-| 2026-10-20 | [2026-10-20-fresh-agent-repo-hygiene](2026-10-20-fresh-agent-repo-hygiene.md) | 已结 | 推敲：fresh agent 全仓打扫卫生——六轴腐化面与修复优先级 |
 | 2026-10-19 | [2026-10-19-board-dag-ux-deep-dive](2026-10-19-board-dag-ux-deep-dive.md) | 已结 | 推敲：看板 + 依赖图的 UX 深挖（呈现层 + 可读性，按 wire 真值） |
 | 2026-10-13 | [2026-10-13-agent-cultivation](2026-10-13-agent-cultivation.md) | 已结 | 推敲：公司页改为培养，每个人培养自己的角色分身 |
 | 2026-10-04 | [2026-10-04-doc-snr-cleanup-audit](2026-10-04-doc-snr-cleanup-audit.md) | 已结 | 推敲：入口链信噪比与一致性清扫批（2026-10-04 四线审计） |
@@ -131,4 +112,4 @@
 
 ## L1 冷账摘要
 
-- 已剪枝 77 张 settled issue（watermark maxDate = 2026-11-19）；通过 [../ledger.json](../ledger.json) + `pnpm backlog:history -- <stem>` 还原 L2 原文。
+- 已剪枝 96 张 settled issue（watermark maxDate = 2026-11-21）；通过 [../ledger.json](../ledger.json) + `pnpm backlog:history -- <stem>` 还原 L2 原文。
