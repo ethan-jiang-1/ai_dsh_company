@@ -1,3 +1,4 @@
+// 负例留证 2026-12-14：BUG-685 —— 子目录会话不锚回盘根 ⇒ 本组 `check` 缺文档 error 断言红。
 /**
  * `/req check <slug>` 命令（A6）：解析、dataBlocked、缺文档、skipped（旧动议豁免）、
  * 成功回执（计数 + 层 + 索引规模）、失败回执（判红条目）与注册面。
@@ -127,6 +128,19 @@ describe('parseReqCheck', () => {
 })
 
 describe('registerReqCommand', () => {
+  it('BUG-685：子目录会话锚回公司盘根读需求文档', async () => {
+    const { workspace, cleanup } = fixture()
+    const sub = join(workspace, 'packages', 'app')
+    mkdirSync(sub, { recursive: true })
+    try {
+      const result = await mount(workspace).handler({
+        rawInput: 'check 2026-11-07-demo',
+        agent: { session: { header: { cwd: sub } } },
+      })
+      expect(result.kind).toBe('success')
+    } finally { cleanup() }
+  })
+
   it('注册名 = req', () => {
     expect(mount().name).toBe('req')
   })

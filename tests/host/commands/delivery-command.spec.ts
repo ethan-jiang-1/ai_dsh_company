@@ -1,3 +1,4 @@
+// 负例留证 2026-12-14：BUG-685 —— 子目录会话不锚回盘根 ⇒ 本组 `check` error 断言红。
 /**
  * `/delivery check <slug>` 命令（2026-11-11 v2）：按交付模式检查交付文档与 requiredSections。
  *
@@ -19,7 +20,12 @@ import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layou
 const CONTENT_DIR = join(ROOT, 'packages/company-pack/content')
 const SLUG = '2026-11-11-demo'
 
-type Definition = { handler: (input: { readonly rawInput: string }) => Promise<{ readonly kind: string; readonly text: string }> }
+type Definition = {
+  handler: (input: {
+    readonly rawInput: string
+    readonly agent?: { readonly session?: { readonly header?: { readonly cwd?: string } } }
+  }) => Promise<{ readonly kind: string; readonly text: string }>
+}
 
 function mount(workspace: string, contentDir = CONTENT_DIR): Definition {
   let definition: Definition | undefined
@@ -161,6 +167,19 @@ describe('parseDeliveryCheck', () => {
 })
 
 describe('registerDeliveryCommand', () => {
+  it('BUG-685：子目录会话锚回公司盘根做交付检查', async () => {
+    const { workspace, cleanup } = fixture('productized')
+    const sub = join(workspace, 'packages', 'app')
+    mkdirSync(sub, { recursive: true })
+    try {
+      const result = await mount(workspace).handler({
+        rawInput: `check ${SLUG}`,
+        agent: { session: { header: { cwd: sub } } },
+      })
+      expect(result.kind).toBe('success')
+    } finally { cleanup() }
+  })
+
   it('productized 无交付文档 → success', async () => {
     const { workspace, cleanup } = fixture('productized')
     try {

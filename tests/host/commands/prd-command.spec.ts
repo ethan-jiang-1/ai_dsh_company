@@ -1,3 +1,4 @@
+// 负例留证 2026-12-14：BUG-685 —— 子目录会话不锚回盘根 ⇒ 本组 `check` 缺文档 error 断言红。
 // 负例留证 2026-11-13：去掉 resolveDeliverablePath 的 ensureCompanyRoot ⇒「.dsh-company symlink」用例 success（BUG-134）；加回即绿。
 /**
  * `/prd check` 命令：解析 + 文件读取 + 回执（结构校验本身 = prd-check.spec）。
@@ -94,6 +95,23 @@ describe('parsePrdCheck', () => {
 })
 
 describe('registerPrdCommand', () => {
+  it('BUG-685：子目录会话锚回公司盘根读 PRD', async () => {
+    const { workspace, cleanup } = fixture()
+    const dir = join(workspace, '.dsh-company/deliverables/2026-11-05-demo/drafts')
+    writeFileSync(join(dir, 'mrd.md'), doc(mrdJson))
+    writeFileSync(join(dir, 'prd.md'), prdText())
+    const sub = join(workspace, 'packages', 'app')
+    mkdirSync(sub, { recursive: true })
+    try {
+      const definition = mount(workspace)
+      const result = await definition.handler({
+        rawInput: 'check 2026-11-05-demo',
+        agent: { session: { header: { cwd: sub } } },
+      })
+      expect(result.kind).toBe('success')
+    } finally { cleanup() }
+  })
+
   it('无 workspace + dataBlocked → 错误，不读盘；回执点名真实原因（BUG-058）', async () => {
     const definition = mount('', { dataBlocked: true, blockedReason: '未指定 workspace（测试）' })
     const result = await definition.handler({ rawInput: 'check demo' })

@@ -51,8 +51,8 @@ Status: implemented
   loader 与采纳面文法一致；CEO 能发现跨角色规矩缺方法。
 - 付出：历史里不合 kebab 文法（或纯数字/布尔词）的 slug 不能再新增（已有方法仍按同一文法过滤）；
   归档里的老 adopted 记录现在会被 check/revoke 看见并可能被要求处理——这是有意为之。
-- 未覆盖：客户端面板的 `cultivation-data` 仍只读 live 记录（本轮面板「失去撤回入口」靠
-  archive 不再移动生效记录消除；历史归档记录在面板上仍不可见，留作后续读模型收敛）。
+- 客户端面板读模型已同步：`cultivation-data` 现在并读 `records-archive/`（live 优先、按文件名去重），
+  历史归档记录在面板/规矩库仍可见可撤回；`listArchivedRecords` 对旧 mock/只读面可缺省（按空集）。
 
 ## 验证
 

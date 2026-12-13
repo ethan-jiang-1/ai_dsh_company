@@ -1,3 +1,4 @@
+// 负例留证 2026-12-14：BUG-693 —— 去掉选区作用域判断（用户气泡/推理块）⇒ 这两处也渲染培养按钮，本用例红。
 // @vitest-environment happy-dom
 /** 培养卡 2026-12-09 S3：事故现场划选入口（`uiConversation.interactions` 注册 + `conversation.chat.text-interaction` 槽）。 */
 import { act, createElement } from 'react'
@@ -226,6 +227,25 @@ describe('培养卡 S3 · 事故现场划选入口', () => {
       await act(async () => { (cultivateBtn as HTMLButtonElement).click() })
       expect(openSpy).toHaveBeenCalledTimes(1)
       expect(openSpy.mock.calls[0]?.[0]).toMatchObject({ sessionId: cmoId, defaultRole: 'cmo', sceneText: '目标市场规模约 300 亿（无来源）' })
+
+      // 用户气泡 / 推理块里的选区：保住引用、不出现培养（BUG-693）
+      document.body.insertAdjacentHTML('beforeend', '<div data-message-bubble><span id="sel-user-bubble">我的提问</span></div><div data-variant="think"><span id="sel-think">推理过程</span></div>')
+      const selectRange = (id: string): void => {
+        const node = document.getElementById(id)
+        if (node === null) throw new Error(`missing #${id}`)
+        const range = document.createRange()
+        range.selectNodeContents(node)
+        window.getSelection()?.removeAllRanges()
+        window.getSelection()?.addRange(range)
+      }
+      selectRange('sel-user-bubble')
+      const userView = harness.runtime.renderSlot('conversation.chat.text-interaction', owner, { entryKey: 'quote', session: cmoRef })
+      expect(userView.container.querySelector('[data-quote-selection]')).not.toBeNull()
+      expect(userView.container.querySelector('[data-cultivate-selection]')).toBeNull()
+      selectRange('sel-think')
+      const thinkView = harness.runtime.renderSlot('conversation.chat.text-interaction', owner, { entryKey: 'quote', session: cmoRef })
+      expect(thinkView.container.querySelector('[data-cultivate-selection]')).toBeNull()
+      window.getSelection()?.removeAllRanges()
 
       // standard 会话：只留引用，不出现培养（不劫持官方选区 UI）
       const stdId = await harness.sessions.add({ id: 'sess-standard-quote' })

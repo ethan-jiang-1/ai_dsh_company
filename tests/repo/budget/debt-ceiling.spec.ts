@@ -31,7 +31,8 @@ import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layou
 const STATIC_AUDIT_CEILINGS = {
   srcAsUnknownAs: 82,
   srcRecordUnknown: 76,
-  testAsNever: 592,
+  // 593（2026-12-14）：BUG-706 trap presented 事件负例需要一个 `session/event` 夹具强转（既有同文件同型写法）。
+  testAsNever: 593,
   testAsUnknownAs: 186,
   frozenHeaderReadAllowlist: 13,
   clientRawSlotRegisterAllowlist: 34,

@@ -412,3 +412,55 @@ describe('长选区可提交（BUG-692）', () => {
     expect(clipCoachingScene('  short  ')).toBe('short')
   })
 })
+
+// 负例留证 2026-12-14：BUG-691/692 —— S1 浮层自己 makeCultivationActions(sessionId)（子代理会话）⇒ 命令
+// 被 subagent-ownership 拒；不裁剪 2100 字 scene ⇒ --work= 超 2000 被本地拒。经 leadOf + clip 后绿。
+describe('S1 浮层：子代理命令归并与长选区（BUG-691/692）', () => {
+  it('子代理触发时命令发往 Lead 根会话；2100 字现场截到 2000 且给出截断提示', async () => {
+    const rt = await createCompanySlotRuntime('zh')
+    try {
+      await rt.runtime.declare({ 'shell.overlay': { kind: 'list', scope: 'root' } })
+      const executed: Array<{ sid: string; line: string }> = []
+      const commandsRemote = {
+        execute: vi.fn(async (sid: SessionId, line: string) => {
+          executed.push({ sid: String(sid), line })
+          return { ok: true as const, value: { result: { kind: 'success' as const, text: 'ok' } } }
+        }),
+      }
+      Reflect.set(rt.remote, 'commands', commandsRemote)
+      ;(rt.ctx as { provide(name: string, impl: object): void }).provide('remote.commands', commandsRemote)
+      const leadId = await rt.sessions.add({ id: 'lead-ceo' })
+      const childId = await rt.sessions.add({ id: 'child-cfo' })
+      await rt.setSessionProjection('lead-ceo', { subagentCatalog: [{ id: 'child-cfo', mode: 'continuable' }] })
+      const coachingStore = createInlineCoachingStore()
+      await rt.mountPlugin((ctx) => {
+        registerWaveS1Ux(ctx, {
+          attention: createAttentionRegistry(),
+          inlineCoachingStore: coachingStore,
+          toastSource: createCompanyToastSource(),
+          openHq: vi.fn(),
+        })
+      })
+      rt.runtime.renderSlot('shell.overlay', {})
+      const longScene = 'A'.repeat(2100)
+      await act(async () => {
+        coachingStore.open({ sessionId: childId, defaultRole: 'vp-sales', sceneText: longScene })
+      })
+      expect(document.body.querySelector('[data-coaching-scene-clipped]')).not.toBeNull()
+      const input = document.body.querySelector('[data-coaching-expectation]') as HTMLInputElement
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, 'Keep it short')
+        input.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+      const submit = document.body.querySelector('[data-coaching-submit]') as HTMLButtonElement
+      await act(async () => { submit.click(); await Promise.resolve(); await Promise.resolve() })
+      const call = executed.at(-1)
+      expect(call?.sid).toBe(String(leadId))
+      const work = /--work=(\S+)/.exec(call?.line ?? '')?.[1]
+      expect(work).toBeDefined()
+      expect(decodeURIComponent(work ?? '').length).toBeLessThanOrEqual(2000)
+    } finally {
+      await rt.dispose()
+    }
+  })
+})

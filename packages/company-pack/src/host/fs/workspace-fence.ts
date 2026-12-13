@@ -57,6 +57,8 @@ export interface WorkspaceFenceDeps {
   readonly attachmentsRoot?: string
   /** 宿主启动盘根：会话 cwd 在启动盘子目录时锚回它（BUG-685/689/694）。 */
   readonly workspace?: string
+  /** 测试/嵌入面：覆盖 agent 的 composed preset 读取（生产不传）。 */
+  readonly presetOf?: (agentCtx: Context) => string | undefined
   /** 该会话工作区声明的外置 wiki 根（只读知识区）；缺省从 `startup.json` 的 `wiki` 指针解析。 */
   readonly wikiRootFor?: (cwd: string) => string | undefined
   readonly logger?: { readonly warn?: (message: string, ...args: unknown[]) => void }
@@ -134,7 +136,9 @@ export function registerWorkspaceFence(ctx: Context, overrides: Partial<Workspac
     const raw = exec as unknown as PreExecuteLike
     try {
       const agentCtx = raw.agent?.ctx
-      const preset = agentCtx === undefined ? undefined : composedPresetOf(agentCtx)
+      const preset = agentCtx === undefined
+        ? undefined
+        : (overrides.presetOf?.(agentCtx) ?? composedPresetOf(agentCtx))
       if (!isCompanyPreset(preset)) return await next()
 
       const headerCwdRaw = raw.agent?.session?.header?.cwd

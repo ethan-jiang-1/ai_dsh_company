@@ -94,6 +94,13 @@ afterEach(async () => {
  * @param extraEntries - additional top-level YAML lines appended before the pack entry.
  * @returns the booted root context.
  */
+/** 最近一次 boot 的临时环境（workspace/home 路径）。 */
+function lastEnv(): ReturnType<typeof createTempEnv> {
+  const env = envs.at(-1)
+  if (env === undefined) throw new Error('no booted env')
+  return env
+}
+
 async function boot(configLines: readonly string[] = [], extraEntries: readonly string[] = []): Promise<Context> {
   const env = createTempEnv('host-loader-composition-')
   envs.push(env)
@@ -435,6 +442,44 @@ describe('dsh-company-pack host entry through the real Loader (台阶四 level 1
     } finally {
       rmSync(corruptWs, { recursive: true, force: true })
       rmSync(futureWs, { recursive: true, force: true })
+    }
+  }, 30_000)
+
+  // 负例留证 2026-12-14：BUG-706 —— 事件锚点退回 findCompanyWorkspaceRoot(rawCwd) 时，子目录自造
+  // `.dsh-company/kb` 会劫持真盘 presented：真盘 catalog 永远 null、自造盘收到派生写入（本用例红）。
+  it('BUG-706：子目录自造 .dsh-company 不得劫持真盘的 presented 事件锚点', async () => {
+    const ctx = await boot()
+    const env = lastEnv()
+    const ws = env.workspace
+    const trap = join(ws, 'sub')
+    try {
+      mkdirSync(join(ws, '.dsh-company', 'deliverables', 'm706'), { recursive: true })
+      mkdirSync(join(trap, '.dsh-company', 'kb'), { recursive: true })
+      writeFileSync(join(ws, '.dsh-company', 'deliverables', 'm706', 'meta.md'), 'type: decision\n')
+      const rel = '.dsh-company/deliverables/m706/final.md'
+      writeFileSync(join(ws, rel), '# final by CEO\n')
+      const session = makeTestSession('sess-706-trap', trap)
+      await ctx.parallel('session/event', session, {
+        seq: 0,
+        offset: 0,
+        type: 'deliverables/presented',
+        data: { files: [{ path: join(ws, rel) }] },
+      } as never)
+      const realCatalog = join(ws, '.dsh-company', 'kb', 'deliverables-index.json')
+      const deadline = Date.now() + 3_000
+      let presented: boolean | null | undefined
+      while (Date.now() < deadline) {
+        if (existsSync(realCatalog)) {
+          const parsed = JSON.parse(readFileSync(realCatalog, 'utf8')) as { entries?: Array<{ path?: string; presented?: boolean | null }> }
+          presented = parsed.entries?.find(entry => entry.path === rel)?.presented
+          if (presented === true) break
+        }
+        await new Promise(resolve => setTimeout(resolve, 25))
+      }
+      expect(presented).toBe(true)
+      expect(existsSync(join(trap, '.dsh-company', 'kb', 'deliverables-index.json'))).toBe(false)
+    } finally {
+      rmSync(trap, { recursive: true, force: true })
     }
   }, 30_000)
 

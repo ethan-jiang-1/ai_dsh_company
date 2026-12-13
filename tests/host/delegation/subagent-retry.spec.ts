@@ -44,6 +44,8 @@ interface HarnessOptions {
   readonly neverResolve?: boolean
   /** 指定第几次 startActivation 调用永不 resolve（模拟启动阶段取消）。 */
   readonly hangStartOnAttempt?: number
+  /** 公司语言选择器（BUG-715：诊断随语言）。 */
+  readonly language?: { readonly text: (zh: string, en: string) => string }
 }
 
 async function harness(options: HarnessOptions): Promise<Harness> {
@@ -79,7 +81,10 @@ async function harness(options: HarnessOptions): Promise<Harness> {
   })
   disposers.push(() => agentHarness.disposeAgent(host), () => host.fiber.dispose())
 
-  registerSubagentRetry(host, { surface: SUBAGENT_RETRY_SURFACE })
+  registerSubagentRetry(host, {
+    surface: SUBAGENT_RETRY_SURFACE,
+    ...(options.language === undefined ? {} : { language: options.language }),
+  })
   await new Promise((resolve) => { setImmediate(resolve) })
   emitAgentCreated(host, agentHarness.agent)
   await new Promise((resolve) => { setImmediate(resolve) })
@@ -332,5 +337,21 @@ describe('subagent_retry：取消收敛（BUG-053）', () => {
     const res = await run({ tool, calls: [], interrupts: [] }, true)
     expect(calls).toBe(1)
     expect(res).toMatchObject({ attempts: 1, stopReason: 'refusal', exhausted: false })
+  })
+})
+
+// 负例留证 2026-12-14：BUG-715 —— 删掉 registerSubagentRetry 的 language 读取或让 diagnostic 中文字面量
+// 恒返回 ⇒ en 断言红；接回绿。
+describe('subagent_retry 诊断随公司语言（BUG-715）', () => {
+  it('en 公司无 agent 上下文 → diagnostic 全英文；zh 公司中文', async () => {
+    const en = await harness({ preset: 'vp-eng', results: [], language: { text: (_zh, e) => e } })
+    if (en.tool === undefined) throw new Error('tool not registered')
+    const enResult = await en.tool.execute({ prompt: 'x', description: 'd', idempotent: true }, {})
+    expect(String(enResult.diagnostic)).toContain('originating agent session')
+    expect(String(enResult.diagnostic)).not.toMatch(/[\u3400-\u9fff]/u)
+    const zh = await harness({ preset: 'vp-eng', results: [], language: { text: zhText => zhText } })
+    if (zh.tool === undefined) throw new Error('tool not registered')
+    const zhResult = await zh.tool.execute({ prompt: 'x', description: 'd', idempotent: true }, {})
+    expect(String(zhResult.diagnostic)).toMatch(/[\u3400-\u9fff]/u)
   })
 })

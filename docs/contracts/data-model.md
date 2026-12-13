@@ -37,5 +37,5 @@
 
 **边界**：workspace 写入受 `workspace-write` 约束；`danger-full-access` 下无围栏。围栏另拒角色写界内指令文件/覆盖/启动策略/派生索引（人写通道保留；依据 = [权威文件 Note](../../notes/implemented/architecture/2026-12-14-host-owned-workspace-authority-files.md)）。方法层/账本在
 workspace 外（workspace-write 硬；danger 下仍是约定）。`bundle.json` 在 workspace 内，模型可写，
-host 只校验 + 留 home 备份，**不是防篡改边界**。成品索引/导出是派生，只当显示/携带缓存。
+host 只校验 + 留 home 备份，**不是防篡改边界**。成品索引/导出是派生；模型写已被拒，遗留值重建前显示。
 方法层与账本按 home 保留；换 workspace 不重置 home 治理（一个安装一个公司）。

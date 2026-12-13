@@ -700,6 +700,34 @@ describe('读盘失败的分级告警（BUG-291 / BUG-302）', () => {
     container.remove()
   })
 
+  // 负例留证 2026-12-14：BUG-711 —— 读模型只列 records/ 时归档记录不出现（面板失去撤回/验证入口）；
+  // 并入 records-archive/ 后本用例红转绿。
+  it('records-archive 里的记录也进入面板读模型（BUG-711）', async () => {
+    const valid = '---\nkind: correction\ntargetRole: cfo\nproposerRole: ceo\nproposerKind: human\nsource: test\nexpectation: 收口\nstatus: adopted\nmethodSlug: m-1\n---\n\nbody\n'
+    const files = {
+      listJournal: async () => [],
+      readHead: async () => null,
+      readJournalMore: async () => null,
+      listRecords: async () => ({ ok: true as const, names: ['live.md'] }),
+      listArchivedRecords: async () => ({ ok: true as const, names: ['archived.md'] }),
+      readRecordHead: async () => valid,
+      readRecord: async () => ({ ok: true as const, eof: true, text: valid }),
+    }
+    let data: CultivationPanelData | undefined
+    function Probe(): null {
+      data = useCultivationPanelData(files, sid('session-1'))
+      return null
+    }
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    await act(async () => { root.render(createElement(Probe)) })
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)) })
+    expect(data?.records?.map(record => record.id).sort()).toEqual(['archived', 'live'])
+    await act(async () => { root.unmount() })
+    container.remove()
+  })
+
   it('中止后迟到的 journal 读不继续读盘（BUG-355）：卸载后不再发起记录面与补读请求', async () => {
     let release = (): void => {}
     const gate = new Promise<void>((resolve) => { release = resolve })

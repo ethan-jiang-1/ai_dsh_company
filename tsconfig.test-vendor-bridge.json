@@ -19,6 +19,8 @@
     "tests/host/contract/dsh-producer-consumer-contract.spec.ts",
     "tests/host/contract/host-world-matrix.spec.ts",
     "tests/host/contract/tool-pipeline-testkit.spec.ts",
+    "tests/host/contract/authority-write-pipeline.spec.ts",
+    "tests/host/contract/cultivation-skill-loader.spec.ts",
     "tests/host/cultivation/fs-record-sandbox.spec.ts",
     "tests/host/cultivation/fs-record-write.spec.ts",
     "tests/host/delegation/compliance-guards.spec.ts",

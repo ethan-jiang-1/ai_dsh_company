@@ -21,6 +21,7 @@ export const RUN_BUNDLE_PATHS = {
   archive: `${RUN_BUNDLE_DIR}/deliverables-archive`,
   cultivation: `${RUN_BUNDLE_DIR}/cultivation`,
   records: `${RUN_BUNDLE_DIR}/cultivation/records`,
+  recordsArchive: `${RUN_BUNDLE_DIR}/cultivation/records-archive`,
   logs: `${RUN_BUNDLE_DIR}/logs`,
   exports: `${RUN_BUNDLE_DIR}/exports`,
   overrides: `${RUN_BUNDLE_DIR}/overrides`,

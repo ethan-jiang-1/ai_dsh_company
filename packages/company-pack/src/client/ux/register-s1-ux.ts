@@ -10,6 +10,7 @@
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
 import type { ObservableSnapshot } from '@deepseek-ai/dsh-client-store'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
+import { createLeadLookup } from '../contract/company-session-adapters.ts'
 import type {} from '@deepseek-ai/dsh-api-session-controller/client'
 import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type {} from '@deepseek-ai/dsh-client-ui-layout/client'
@@ -187,8 +188,10 @@ export function registerWaveS1Ux(ctx: ClientContext, deps: WaveS1Deps): void {
 
   if (deps.inlineCoachingStore !== undefined) {
     const coachingStore = deps.inlineCoachingStore
-    ctx.inject(['slots', 'remote.commands'], (cmdScoped) => {
+    ctx.inject(['slots', 'remote.commands', 'sessions'], (cmdScoped) => {
       const currentLang = (): 'zh' | 'en' => (t('meta.language') === 'en' ? 'en' : 'zh')
+      // BUG-691：子代理会话上的 commands.execute 会被 session/subagent-ownership 拒；命令归并到 Lead 根会话。
+      const leadOf = createLeadLookup(cmdScoped.sessions)
       registerCompanySlot(
         cmdScoped.slots as CompanySlotRegistryLike,
         {
@@ -199,7 +202,7 @@ export function registerWaveS1Ux(ctx: ClientContext, deps: WaveS1Deps): void {
             close: coachingStore.close,
             cultivationActions: (sessionId: SessionId) => makeCultivationActions(
               cmdScoped.remote.commands,
-              sessionId,
+              leadOf(sessionId),
               { language: currentLang },
             ),
             toastSource,

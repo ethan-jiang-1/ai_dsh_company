@@ -64,6 +64,8 @@ export interface CultivationFiles {
   readonly readJournalMore: (sessionId: SessionId, path: string, signal: AbortSignal) => Promise<string | null>
   /** 列培养记录目录（cultivation/records）的 .md 文件名；不可达带原因（不折成空清单）。 */
   readonly listRecords: (sessionId: SessionId, signal: AbortSignal) => Promise<DirListing>
+  /** 列 records-archive/（BUG-711：归档不等于从读模型消失；不可达/缺省按空集处理）。 */
+  readonly listArchivedRecords?: (sessionId: SessionId, signal: AbortSignal) => Promise<DirListing>
   /** 读记录头部（frontmatter + 少量正文）；摘要全扫用，失败给 null。 */
   readonly readRecordHead: (sessionId: SessionId, path: string, signal: AbortSignal) => Promise<string | null>
   /** 读培养记录全文：带 eof（截断必须说得出，BUG-298）。 */
@@ -194,6 +196,7 @@ export function makeCultivationFiles(remote: RemoteNamespaceFace, leadOf: (sessi
     readHead: (sessionId, path, signal) => asWindowReader(readText(path, 240))(sessionId, signal),
     readJournalMore: (sessionId, path, signal) => asWindowReader(readText(path, JOURNAL_MORE_LIMIT))(sessionId, signal),
     listRecords: (sessionId, signal) => listDir(sessionId, RUN_BUNDLE_PATHS.records, signal),
+    listArchivedRecords: (sessionId, signal) => listDir(sessionId, RUN_BUNDLE_PATHS.recordsArchive, signal),
     readRecordHead: (sessionId, path, signal) => asWindowReader(readText(path, 60))(sessionId, signal),
     readRecord: (sessionId, path, signal) => readText(path, RECORD_READ_LIMIT)(sessionId, signal),
   }
@@ -308,25 +311,25 @@ export function useCultivationPanelData(
       let nextRecords: readonly CultivationRecord[] | null = null
       const broken: string[] = []
       let unexpanded = 0
-      const listing = await files.listRecords(sessionId, controller.signal)
+      const { live, paths } = await loadRecordPaths(files, sessionId, controller.signal)
       // 中止/过期时不写 problem（BUG-355）：AbortError 会被 listDir 折成 dir-denied。
       if (stale()) return
-      const nextProblem: CultivationReadProblem | null = listing.ok
+      const nextProblem: CultivationReadProblem | null = live.ok
         ? null
-        : { path: RUN_BUNDLE_PATHS.records, reason: listing.reason }
-      const recordNames = listing.ok ? listing.names : null
-      if (recordNames !== null) {
+        : { path: RUN_BUNDLE_PATHS.records, reason: live.reason }
+      const recordEntries = live.ok ? paths : null
+      if (recordEntries !== null) {
         const summaries: CultivationRecord[] = []
-        for (const name of [...recordNames].sort().reverse()) {
+        for (const { name, path } of [...recordEntries].sort((a, b) => b.name.localeCompare(a.name))) {
           const id = name.replace(/\.md$/, '')
-          const head = await files.readRecordHead(sessionId, `${RUN_BUNDLE_PATHS.records}/${name}`, controller.signal)
+          const head = await files.readRecordHead(sessionId, path, controller.signal)
           if (stale()) return
           let summary = head === null ? null : parseRecord(id, head)
           let summaryTruncated = true
           if (summary === null && head !== null) {
             // 头窗口解析不出来**不等于**记录坏了（BUG-321）：frontmatter 可能比窗口更长。
             // 补读一次全文再判；能解析就按合法记录收（正文另按 FULL_RECORD_LIMIT 决定是否读全文）。
-            const whole = await files.readRecord(sessionId, `${RUN_BUNDLE_PATHS.records}/${name}`, controller.signal)
+            const whole = await files.readRecord(sessionId, path, controller.signal)
             if (stale()) return
             if (whole.ok) {
               summary = parseRecord(id, whole.text)
@@ -404,6 +407,36 @@ export function useCultivationPanelData(
   }
 }
 
+/**
+ * 记录清单 + 物理路径（BUG-711）：live `records/` 优先，`records-archive/` 只补 live 没有的 id。
+ * 归档里的记录仍要能被面板/规矩库看见，否则撤回/验证入口会随 archive 消失。
+ */
+async function loadRecordPaths(
+  files: CultivationFiles,
+  sessionId: SessionId,
+  signal: AbortSignal,
+): Promise<{ readonly live: DirListing; readonly paths: ReadonlyArray<{ readonly name: string; readonly path: string }> }> {
+  const live = await files.listRecords(sessionId, signal)
+  if (!live.ok) return { live, paths: [] }
+  const archived = files.listArchivedRecords === undefined
+    ? undefined
+    : await files.listArchivedRecords(sessionId, signal)
+  const seen = new Set<string>()
+  const paths: Array<{ name: string; path: string }> = []
+  for (const name of live.names) {
+    seen.add(name)
+    paths.push({ name, path: `${RUN_BUNDLE_PATHS.records}/${name}` })
+  }
+  if (archived?.ok === true) {
+    for (const name of archived.names) {
+      if (seen.has(name)) continue
+      seen.add(name)
+      paths.push({ name, path: `${RUN_BUNDLE_PATHS.recordsArchive}/${name}` })
+    }
+  }
+  return { live, paths }
+}
+
 export interface CultivationRecordSummariesData {
   readonly records: readonly CultivationRecord[] | null
   readonly refresh: () => void
@@ -436,14 +469,13 @@ export function useCultivationRecordSummaries(
     const load = async (): Promise<void> => {
       const seq = ++loadSeq.current
       const stale = (): boolean => controller.signal.aborted || seq !== loadSeq.current
-      const listing = await files.listRecords(sessionId, controller.signal)
+      const { live, paths } = await loadRecordPaths(files, sessionId, controller.signal)
       if (stale()) return
       let nextRecords: readonly CultivationRecord[] | null = null
-      if (listing.ok) {
+      if (live.ok) {
         const summaries: CultivationRecord[] = []
-        for (const name of [...listing.names].sort().reverse()) {
+        for (const { name, path } of [...paths].sort((a, b) => b.name.localeCompare(a.name))) {
           const id = name.replace(/\.md$/, '')
-          const path = `${RUN_BUNDLE_PATHS.records}/${name}`
           const head = await files.readRecordHead(sessionId, path, controller.signal)
           if (stale()) return
           let summary = head === null ? null : parseRecord(id, head)
