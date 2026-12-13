@@ -4,7 +4,7 @@
  * Uses `@deepseek-ai/dsh-tools` monotonic `ctx.tools.guard()` (runs synchronously after every
  * `tools/pre-execute` listener; returning a reason string denies execution regardless of other
  * listener ordering) backed by `scope.effect()` so HMR/agent dispose leaves zero leaks:
- * 1. **Deliverable ownership & upstream MRD guard (`write` / `edit`)**: blocks non-CEO writes to
+ * 1. **Deliverable ownership & upstream MRD guard (`write` / `edit` / `apply_patch`)**: blocks non-CEO writes to
  *    `final.md`, blocks cross-role ghostwriting of named functional drafts (`drafts/mrd.md`,
  *    `strs.md`, `prd.md`, `vp-eng.md`, `cfo.md`, `coo.md`, `vp-sales.md`) using real composed
  *    functional presets (and optional `subagents.namesOf` fallback for forked seats), and blocks

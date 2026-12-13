@@ -327,8 +327,12 @@ async function bootHostWorld(opts: {
   // Register standard probe tools on real ToolRuntime so `tools/pre-execute`, `tools.guard()`, and `tools.restrict()` run end-to-end
   const probeToolNames = [
     'read',
+    'read_image',
+    'glob',
+    'grep',
     'write',
     'edit',
+    'apply_patch',
     'delete',
     'working_directory',
     'present',
@@ -504,6 +508,10 @@ describe('Host Six-Dimensional Orthogonal World Matrix (D1–D6)', () => {
       content: 'ok',
     })
     expect(writeFinal.isError).toBe(false)
+    const patchOutside = await execRealTool(ctx, worldAgent, 'apply_patch', {
+      input: `*** Begin Patch\n*** Add File: ${join(outsideDir, 'std-ok.md')}\n+ok\n*** End Patch`,
+    })
+    expect(patchOutside.isError).toBe(false)
   })
 
   it('D2 双工作区隔离（ws-boot vs ws-secondary）：次盘斜杠命令与子目录 present 锚定次盘，零污染 ws-boot', async () => {
@@ -913,5 +921,63 @@ describe('Host Six-Dimensional Orthogonal World Matrix (D1–D6)', () => {
     // Terminates cleanly on tool-workflow/run-end
     ;(session as { append(type: string, data: unknown): unknown }).append('tool-workflow/run-end', { runId: 'wf-run-99', status: 'completed' })
     expect(pulseOf()?.activeDelegations).toBe(0)
+  })
+
+  it('D7 真 ToolRuntime 零覆盖默认围栏：pack 只收 content/presets、只读根禁 write/edit/apply_patch、跨盘补丁拦截', async () => {
+    const parentDir = realpathSync(makeTempDir('world-d7-parent-'))
+    const bootWs = initCompanyWorkspace(join(parentDir, 'ws'))
+    const outsideDir = join(parentDir, 'outside')
+    const extWiki = join(parentDir, 'ext-wiki')
+    mkdirSync(outsideDir, { recursive: true })
+    mkdirSync(extWiki, { recursive: true })
+    writeFileSync(join(outsideDir, 'secret.md'), 'top-secret')
+    writeFileSync(join(extWiki, 'index.md'), '# External Wiki\n')
+    writeFileSync(join(bootWs, '.dsh-company/startup.json'), JSON.stringify({ v: 1, productType: null, deliveryMode: null, wiki: extWiki }))
+
+    const { ctx, env } = await bootHostWorld({ bootWorkspace: bootWs })
+    const dshHome = env.home
+    mkdirSync(join(dshHome, 'attachments'), { recursive: true })
+    mkdirSync(join(dshHome, 'company/methods/ceo/m1'), { recursive: true })
+    writeFileSync(join(dshHome, 'company/methods/ceo/m1/SKILL.md'), '# Method\n')
+    // 零覆盖挂载真实生产默认 `registerWorkspaceFence(ctx)` 与 `registerComplianceGuards(ctx)`
+    registerWorkspaceFence(ctx)
+    registerComplianceGuards(ctx)
+    await waitTick()
+
+    const session = ctx.sessions.create(SessionId('d7-vp-eng'), { meta: { cwd: bootWs, agentPreset: 'vp-eng' } })
+    const vpAgent = await createWorldAgent(ctx, session, { preset: 'vp-eng', cwd: bootWs })
+    await waitTick()
+
+    // 1. `packRoot` 收窄到 `content/` 与 `presets/`：源码/清单/构建目录拒绝，手册/技能/方法/附件/wiki 只读放行
+    expect((await execRealTool(ctx, vpAgent, 'grep', { pattern: 'cultivation', path: PACK_ROOT })).isError).toBe(true)
+    expect((await execRealTool(ctx, vpAgent, 'grep', { pattern: 'hq.panel', path: join(PACK_ROOT, 'src/client/locales.ts') })).isError).toBe(true)
+    expect((await execRealTool(ctx, vpAgent, 'read', { file_path: join(PACK_ROOT, 'package.json') })).isError).toBe(true)
+    expect((await execRealTool(ctx, vpAgent, 'glob', { pattern: '*.js', path: join(PACK_ROOT, 'lib') })).isError).toBe(true)
+    expect((await execRealTool(ctx, vpAgent, 'read', { file_path: join(CONTENT_DIR, 'AGENTS.md') })).isError).toBe(false)
+    expect((await execRealTool(ctx, vpAgent, 'read', { file_path: join(PACK_ROOT, 'presets/ceo/skills/assembling-the-team/SKILL.md') })).isError).toBe(false)
+    expect((await execRealTool(ctx, vpAgent, 'read', { file_path: join(dshHome, 'company/methods/ceo/m1/SKILL.md') })).isError).toBe(false)
+    expect((await execRealTool(ctx, vpAgent, 'read', { file_path: join(extWiki, 'index.md') })).isError).toBe(false)
+    expect((await execRealTool(ctx, vpAgent, 'read_image', { file_path: join(dshHome, 'attachments/a.png') })).isError).toBe(false)
+
+    // 2. 读写分流：全部只读白名单根（content/presets/methods/wiki/attachments）拒绝 write/edit
+    expect((await execRealTool(ctx, vpAgent, 'write', { file_path: join(CONTENT_DIR, 'AGENTS.md'), content: 'x' })).isError).toBe(true)
+    expect((await execRealTool(ctx, vpAgent, 'edit', { file_path: join(PACK_ROOT, 'presets/ceo/skills/assembling-the-team/SKILL.md'), old_string: 'a', new_string: 'b' })).isError).toBe(true)
+    expect((await execRealTool(ctx, vpAgent, 'write', { file_path: join(dshHome, 'company/methods/ceo/m1/SKILL.md'), content: 'x' })).isError).toBe(true)
+    expect((await execRealTool(ctx, vpAgent, 'edit', { file_path: join(extWiki, 'index.md'), old_string: 'a', new_string: 'b' })).isError).toBe(true)
+    expect((await execRealTool(ctx, vpAgent, 'write', { file_path: join(dshHome, 'attachments/a.png'), content: 'x' })).isError).toBe(true)
+
+    // 3. `apply_patch` 过真实 ToolRuntime：合法盘内放行；跨盘/写只读白名单/违反 compliance-guards 全部拒绝
+    expect((await execRealTool(ctx, vpAgent, 'apply_patch', {
+      input: '*** Begin Patch\n*** Add File: docs/in-ws.md\n+ok\n*** End Patch',
+    })).isError).toBe(false)
+    expect((await execRealTool(ctx, vpAgent, 'apply_patch', {
+      input: `*** Begin Patch\n*** Update File: ${join(outsideDir, 'secret.md')}\n@@\n-a\n+b\n*** End Patch`,
+    })).isError).toBe(true)
+    expect((await execRealTool(ctx, vpAgent, 'apply_patch', {
+      input: `*** Begin Patch\n*** Update File: docs/in-ws.md\n*** Move to: ${join(dshHome, 'company/methods/ceo/m1/SKILL.md')}\n@@\n-a\n+b\n*** End Patch`,
+    })).isError).toBe(true)
+    expect((await execRealTool(ctx, vpAgent, 'apply_patch', {
+      input: '*** Begin Patch\n*** Add File: .dsh-company/deliverables/d7-m/drafts/prd.md\n+# PRD\n*** End Patch',
+    })).isError).toBe(true)
   })
 })

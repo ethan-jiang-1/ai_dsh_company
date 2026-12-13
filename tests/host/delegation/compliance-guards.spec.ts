@@ -738,5 +738,38 @@ describe('Eval Wave 4 Slice 4A/4B: real ToolRegistry restrict() diet & monotonic
     const res3 = await callTool(host, vpEng.agent, 'apply_patch', { input: engPrdNoMrdPatch })
     expect(res3.isError).toBe(true)
     expect(res3.text).toContain('upstream "drafts/mrd.md" does not exist yet')
+
+    // Delete File on final.md by non-CEO must be blocked
+    const cmoDelFinalPatch = '*** Begin Patch\n*** Delete File: .dsh-company/deliverables/m-ap/final.md\n*** End Patch'
+    const res4 = await callTool(host, cmo.agent, 'apply_patch', { input: cmoDelFinalPatch })
+    expect(res4.isError).toBe(true)
+    expect(res4.text).toContain('exclusively to CEO')
+
+    // Multi-op Move to into final.md (non-CEO) or drafts/prd.md (without upstream mrd.md) must be blocked
+    const cmoMoveFinalPatch = [
+      '*** Begin Patch',
+      '*** Update File: .dsh-company/deliverables/m-ap/drafts/mrd.md',
+      '*** Move to: .dsh-company/deliverables/m-ap/final.md',
+      '@@',
+      '-a',
+      '+b',
+      '*** End Patch',
+    ].join('\n')
+    const res5 = await callTool(host, cmo.agent, 'apply_patch', { input: cmoMoveFinalPatch })
+    expect(res5.isError).toBe(true)
+    expect(res5.text).toContain('exclusively to CEO')
+
+    const engMovePrdPatch = [
+      '*** Begin Patch',
+      '*** Update File: .dsh-company/deliverables/m-ap/drafts/vp-eng.md',
+      '*** Move to: .dsh-company/deliverables/m-ap/drafts/prd.md',
+      '@@',
+      '-a',
+      '+b',
+      '*** End Patch',
+    ].join('\n')
+    const res6 = await callTool(host, vpEng.agent, 'apply_patch', { input: engMovePrdPatch })
+    expect(res6.isError).toBe(true)
+    expect(res6.text).toContain('upstream "drafts/mrd.md" does not exist yet')
   })
 })

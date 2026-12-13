@@ -260,7 +260,8 @@ describe('registerWorkspaceFence（接线面，BUG-429）', () => {
       // 真实 pack 内手册与角色技能放行
       expect((await listener(execFor(agentCtx, 'read', { file_path: join(REPO_ROOT, 'packages/company-pack/content/AGENTS.md') }, prodWs), allowNext)).kind).toBe('allow')
       expect((await listener(execFor(agentCtx, 'read', { file_path: join(REPO_ROOT, 'packages/company-pack/presets/ceo/skills/assembling-the-team/SKILL.md') }, prodWs), allowNext)).kind).toBe('allow')
-      // pack 内非 content/presets 目录（源码、package.json、构建产物）必须 deny
+      // pack 本身与非 content/presets 目录（源码、package.json、构建产物）必须 deny
+      expect((await listener(execFor(agentCtx, 'grep', { pattern: 'cultivation', path: join(REPO_ROOT, 'packages/company-pack') }, prodWs), allowNext)).kind).toBe('deny')
       expect((await listener(execFor(agentCtx, 'grep', { pattern: 'hq.panel', path: join(REPO_ROOT, 'packages/company-pack/src/client/locales.ts') }, prodWs), allowNext)).kind).toBe('deny')
       expect((await listener(execFor(agentCtx, 'read', { file_path: join(REPO_ROOT, 'packages/company-pack/package.json') }, prodWs), allowNext)).kind).toBe('deny')
       expect((await listener(execFor(agentCtx, 'glob', { pattern: '*.js', path: join(REPO_ROOT, 'packages/company-pack/lib') }, prodWs), allowNext)).kind).toBe('deny')
@@ -269,6 +270,12 @@ describe('registerWorkspaceFence（接线面，BUG-429）', () => {
       expect((await listener(execFor(agentCtx, 'read', { file_path: join(prodHome, 'company/methods/ceo/m/SKILL.md') }, prodWs), allowNext)).kind).toBe('allow')
       // 真实 startup.json 指向的外置 wiki 放行
       expect((await listener(execFor(agentCtx, 'read', { file_path: join(prodWiki, 'index.md') }, prodWs), allowNext)).kind).toBe('allow')
+      // 零覆盖默认值下，全部只读白名单根（pack content/presets、methods、attachments、wiki）仍严禁 write/edit/apply_patch
+      expect((await listener(execFor(agentCtx, 'write', { file_path: join(REPO_ROOT, 'packages/company-pack/content/AGENTS.md') }, prodWs), allowNext)).kind).toBe('deny')
+      expect((await listener(execFor(agentCtx, 'edit', { file_path: join(REPO_ROOT, 'packages/company-pack/presets/ceo/skills/assembling-the-team/SKILL.md') }, prodWs), allowNext)).kind).toBe('deny')
+      expect((await listener(execFor(agentCtx, 'write', { file_path: join(prodHome, 'company/methods/ceo/m/SKILL.md') }, prodWs), allowNext)).kind).toBe('deny')
+      expect((await listener(execFor(agentCtx, 'edit', { file_path: join(prodWiki, 'index.md') }, prodWs), allowNext)).kind).toBe('deny')
+      expect((await listener(execFor(agentCtx, 'apply_patch', { input: `*** Begin Patch\n*** Update File: ${join(prodHome, 'attachments/demo.png')}\n@@\n-a\n+b\n*** End Patch` }, prodWs), allowNext)).kind).toBe('deny')
       // 真实 <DSH_HOME>/sessions 与邻居公司盘必须 deny
       expect((await listener(execFor(agentCtx, 'read', { file_path: join(prodHome, 'sessions/other-ws/s1/session.v4.jsonl.zstd') }, prodWs), allowNext)).kind).toBe('deny')
       expect((await listener(execFor(agentCtx, 'read', { file_path: join(neighborWs, 'secret.md') }, prodWs), allowNext)).kind).toBe('deny')
@@ -344,6 +351,7 @@ describe('registerWorkspaceFence（接线面，BUG-429）', () => {
     expect((await fence.listener(execFor(agentCtx, 'write', { file_path: join(root, 'methods/ceo/forged/SKILL.md') }), next)).kind).toBe('deny')
     expect((await fence.listener(execFor(agentCtx, 'edit', { file_path: join(root, 'external-wiki/index.md') }), next)).kind).toBe('deny')
     expect((await fence.listener(execFor(agentCtx, 'write', { file_path: join(content, 'AGENTS.md') }), next)).kind).toBe('deny')
+    expect((await fence.listener(execFor(agentCtx, 'write', { file_path: join(packDir, 'presets/ceo/skills/assembling-the-team/SKILL.md') }), next)).kind).toBe('deny')
     expect((await fence.listener(execFor(agentCtx, 'edit', { file_path: join(root, 'attachments/shot.png') }), next)).kind).toBe('deny')
 
     // apply_patch 越界拒、界内放行

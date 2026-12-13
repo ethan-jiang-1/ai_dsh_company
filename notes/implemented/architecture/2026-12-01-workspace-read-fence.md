@@ -39,15 +39,16 @@ canonicalize 采用 `paths.ts` 的 `resolvePhysicalPath` 逐段对存在前缀�
 - **只改内容面（把承诺降级成「默认不要」）**：数据面依旧敞开，等于承认产品不提供边界；用户明确要「从根部解决」，否。
 - **请上游给 per-session read roots**：正确但不可控（vendor 只读）；本仓已按 pack 侧解决，并把上游诉求记在卡里。
 - **一刀切拦所有会话**：会伤到同 profile 的 `standard` 等非公司 preset，且违背「只替公司会话立规矩」的现状。
-- **拦 write 就够**（写已有沙箱）：读才是这次的洞；只拦写等于没修。
+- **拦 write 就够**（写已有沙箱）：读才是这次的洞；只拦写等于没修（而仅拦工作区外读、不把 `write`/`edit`/`apply_patch` 从白名单切开，又会让只读根被写穿，故需读写分流）。
+- **直接从 host 依赖 `@deepseek-ai/dsh-fs-patch` 解析**：否。该包不在 `company-pack` `peerDependencies` 中，且宿主围栏需要对不完整/缺 `*** End Patch` 的截断补丁仍做防御性路径提取；改为在 `workspace-fence-rules.ts` 保留纯字符串提取，并在 `tests/contract/apply-patch-fence.spec.ts` 用上游 `parsePatch` 做逐用例差分对照，兼顾零新依赖与完整语法一致性。
 
 ## 后果
 
 - **付出**：跨盘引用素材现在必须显式搬运——把文件复制进本工作区，或另起一个以那个盘为 cwd 的会话（真端到端里 CEO 自己就把这两条正路说出来了）；`glob`/`grep` 带 `path` 指向盘外会直接 `deny`，需要模型改写打法。
 - **买到**：内容面的承诺第一次有了机制兑现；模型不必再靠「自觉」抵制「往上找」的惯性。
-- **未覆盖（明写）**：① 不是安全边界（OS 权限照旧）；② `session_search` 一类会话库**检索工具**未围——`read` 已经读不到 `sessions/`，但搜索工具仍能跨 workspace 命中文本（另案）；③ 白名单根三条硬编码 + 一条按工作区声明解析（外置 wiki），将来新增盘外只读区要同 diff 加进来。
+- **未覆盖（明写）**：① 不是安全边界（OS 权限照旧）；② 非路径型跨会话检索（`session_search` 已于 2026-12-01 摘除，详见 [Note](./2026-12-01-session-search-unmounted.md)；仅指后续新增非路径检索能力需另设围栏）；③ 白名单根仅含 `content/` 与 `presets/`、`methods/`、`attachments/` 与按工作区声明解析的外置 wiki，将来新增盘外只读区要同 diff 加进来。
 
 ## 验证
 
-- 钉住它的检查：`tests/host/fs/workspace-fence-rules.spec.ts`（判据与读写分流/`apply_patch`）+ `tests/host/fs/workspace-fence.spec.ts`（接线，含生产默认只读包根 `content/`+`presets/` 与写拒绝）+ `tests/contract/apply-patch-fence.spec.ts`（与上游 `parsePatch` 对照真值）。
-- 红长什么样：把接线面的 deny 分支换成 `return next()`，`workspace-fence.spec.ts` 的「越界读 → deny」用例即红（红形态与计数归 commit/卡，本节点到为止）。
+- 钉住它的检查：`tests/host/fs/workspace-fence-rules.spec.ts`（判据与读写分流/`apply_patch`）+ `tests/host/fs/workspace-fence.spec.ts`（接线，含生产默认只读包根 `content/`+`presets/` 与写拒绝）+ `tests/host/contract/host-world-matrix.spec.ts`（真 `ToolRuntime` 零覆盖全链路）+ `tests/contract/apply-patch-fence.spec.ts`（与上游 `parsePatch` 对照真值）。
+- 红长什么样：① 把接线面的 deny 分支换成 `return next()`，`workspace-fence.spec.ts`「越界读 → deny」用例即红；② 将 `packReadRoots` 放宽回整棵 `packRoot`，零覆盖 `grep src/client/locales.ts` 与整目录 `grep packRoot` 用例即红；③ 去掉 `MUTATING_TOOLS` 读写分流或 `apply_patch` 路径提取，只读白名单根 `write`/`edit` 与跨盘/移出补丁用例即红。

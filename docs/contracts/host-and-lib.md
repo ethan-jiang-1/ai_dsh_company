@@ -52,6 +52,6 @@ packages/company-pack/src/index.ts      ← 唯一 host 入口（只导出 apply
 
 - **不写死用户盘事实**：`content/` 为只读源，`.dsh-company/` 只补缺不覆盖（[bootstrap-payload](../../notes/implemented/architecture/2026-11-20-bootstrap-plan-payload-contract.md)）；方法层与 `presented` 账本留 `$DSH_HOME/company/`（[data-model.md](./data-model.md)）。
 - **无 workspace 零写入**：boot 未解析到合法 workspace 时 `dataBlocked` 成立，公司数据写面全阻断。
-- **公司会话不出区**：读写限会话锚点或白名单根（pack/方法/附件/wiki），禁 `cd` 与软链逃逸（[fence](../../notes/implemented/architecture/2026-12-01-workspace-read-fence.md) · [anchor](../../notes/implemented/architecture/2026-12-05-workspace-anchor-and-physical-path-guards.md)）。
+- **公司会话不出区**：只读限锚点或只读白名单（pack `content/`+`presets/` / 方法 / 附件 / wiki），写/`cd`/`apply_patch` 限锚点内（[fence](../../notes/implemented/architecture/2026-12-01-workspace-read-fence.md) · [anchor](../../notes/implemented/architecture/2026-12-05-workspace-anchor-and-physical-path-guards.md)）。
 - **实时 preset 重挂**：`injectEachAgent` 监听 'tools/change' 重挂实时 preset 注入（[recompose](../../notes/implemented/architecture/2026-12-05-inject-each-agent-live-recompose.md)）。
 - **双编译面产物**：`src/index.ts`、`src/host/`、`src/lib/` 经 `tsc -b` + `tsdown` 出 `lib/index.js`（[bootstrap.md](../guides/bootstrap.md)）。
