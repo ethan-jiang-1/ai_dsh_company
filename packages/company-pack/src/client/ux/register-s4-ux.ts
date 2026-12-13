@@ -18,9 +18,15 @@ import {
 } from './company-turn-tail.tsx'
 import {
   CULTIVATION_SELECTION_ID,
+  CompanyQuoteSelectionAction,
   CultivationSelectionAction,
+  QUOTE_SELECTION_KEY,
+  QUOTE_SELECTION_PRIORITY,
 } from './cultivation-selection-action.tsx'
 import type { InlineCoachingStore } from './inline-coaching-overlay.tsx'
+import { isRoleId } from '../../lib/shared/role-copy.ts'
+import { resolveSessionDisplayRole } from '../../lib/delegation/delegation-tree.ts'
+import { isEmbeddedWorkshopSession } from '../contract/workshop-sessions.ts'
 
 export interface WaveS4Deps {
   readonly hubStore: HubSubViewStore
@@ -37,32 +43,57 @@ export function registerWaveS4Ux(ctx: ClientContext, deps: WaveS4Deps): void {
       'company-pack: turn summary definition',
     )
 
-    // 培养卡 S3：划选已完成的助手回复 ⇒ 选区旁浮出「培养 <角色>」（官方 message-quotes 同构注册）。
+    // 培养卡 S3：划选已完成的助手回复 ⇒ 选区旁浮出「培养 <角色>」（与官方 message-quotes 共存，BUG-669）。
     if (deps.inlineCoachingStore !== undefined) {
       const coachingStore = deps.inlineCoachingStore
-      scoped.effect(
-        () => scoped.uiConversation.interactions.register({
-          id: CULTIVATION_SELECTION_ID,
-          onInteraction(request) {
-            if (request.trigger !== 'selection' || request.readText() === null) return
-            request.open()
-          },
-        }),
-        'company-pack: cultivate selection interaction',
-      )
-      registerCompanySlot(
-        scoped.slots as CompanySlotRegistryLike,
-        {
-          name: 'conversation.chat.text-interaction',
-          key: CULTIVATION_SELECTION_ID,
-          inject: () => ({
-            openInlineCoaching: (req: { readonly sessionId: SessionId; readonly defaultRole: Parameters<typeof coachingStore.open>[0]['defaultRole']; readonly sceneText: string }) => {
-              coachingStore.open(req)
+      const openInlineCoaching = (
+        req: { readonly sessionId: SessionId; readonly defaultRole: Parameters<typeof coachingStore.open>[0]['defaultRole']; readonly sceneText: string },
+      ): void => {
+        coachingStore.open(req)
+      }
+      ctx.inject(['uiConversation', 'slots', 'sessions'], (selScoped) => {
+        // 兜底交互：组合里没有 `message-quotes` 时由本包打开选区气泡（有条目时官方先 `open()` 胜出）。
+        selScoped.effect(
+          () => selScoped.uiConversation.interactions.register({
+            id: CULTIVATION_SELECTION_ID,
+            onInteraction(request) {
+              if (request.trigger !== 'selection') return
+              const text = request.readText()
+              if (text === null || text.trim() === '') return
+              if (isEmbeddedWorkshopSession(request.sessionId)) return
+              const snapshot = selScoped.sessions.list.getSnapshot()
+              const role = resolveSessionDisplayRole(String(request.sessionId), {
+                byId: snapshot.byId,
+                projectionsBySession: snapshot.projectionsBySession,
+              })
+              if (role === undefined) return
+              if (!isRoleId(role)) return
+              request.open()
             },
           }),
-        },
-        CultivationSelectionAction,
-      )
+          'company-pack: cultivate selection interaction',
+        )
+        // 与官方 `quote` 同 key、更低 priority：本包条目赢得渲染，条目内同时保住「引用」并加「培养」。
+        registerCompanySlot(
+          selScoped.slots as CompanySlotRegistryLike,
+          {
+            name: 'conversation.chat.text-interaction',
+            key: QUOTE_SELECTION_KEY,
+            priority: QUOTE_SELECTION_PRIORITY,
+            inject: () => ({ openInlineCoaching }),
+          },
+          CompanyQuoteSelectionAction,
+        )
+        registerCompanySlot(
+          selScoped.slots as CompanySlotRegistryLike,
+          {
+            name: 'conversation.chat.text-interaction',
+            key: CULTIVATION_SELECTION_ID,
+            inject: () => ({ openInlineCoaching }),
+          },
+          CultivationSelectionAction,
+        )
+      })
     }
 
     scoped.slots.inject('conversation.chat.turnTail', () =>

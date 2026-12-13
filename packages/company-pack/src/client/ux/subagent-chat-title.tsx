@@ -25,23 +25,25 @@
  */
 import type { ReactNode } from 'react'
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
-import type { InjectFace, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
 import { COMPANY_NS, type CompanyT } from '../locales.ts'
 import { registerCompanySlot, type CompanySlotRegistryLike } from '../contract/company-slot-register.ts'
+import { type DelegationSessionStoreLike } from '../../lib/delegation/delegation-tree.ts'
 import { cx } from '../contract/cx.ts'
 import tabIconsCss from '../contract/tab-icons.module.css'
 
 /** 地址前缀（与 `company-triggers-shortcuts.ts::buildSubagentChatAddress` 同源）。 */
 const SUBAGENT_CHAT_PREFIX = 'dsh-resource://subagentchat/'
 
-type Scope = Pick<ClientContext, 'effect' | 'slots'>
-
 /** 会话列表快照的形状（结构最小面；未知字段一律按 unknown 读，避免 `as unknown` 转型）。 */
 interface SessionsListLike {
   readonly getSnapshot: () => unknown
 }
+
+/** `useSessions` 选择器的入参形状（与 `DelegationSessionStoreLike` 同源，不重复声明字段）。 */
+type SessionsSnapshotState = Pick<DelegationSessionStoreLike, 'byId' | 'projectionsBySession'>
 
 /** 结构读：对象取值（非对象/缺键一律 undefined），避免 `Record<string, unknown>` 与转型。 */
 const field = (value: unknown, key: string): unknown =>
@@ -68,12 +70,11 @@ export function subagentChatChildId(address: string): SessionId | undefined {
   }
 }
 
-/** 子代理对话页签应显示的标题（三级回退 + 中性词）。 */
-export function subagentChatTitle(address: string, sessions: SessionsListLike, t: CompanyT): string {
+/** 子代理对话页签应显示的标题（三级回退 + 中性词）；`snapshot` = 会话列表 store 快照。 */
+export function subagentChatTitleFromSnapshot(address: string, snapshot: unknown, t: CompanyT): string {
   const childId = subagentChatChildId(address)
   const fallback = t('subagentChat.untitled')
   if (childId === undefined) return fallback
-  const snapshot: unknown = sessions.getSnapshot()
   const row = field(field(snapshot, 'byId'), String(childId))
   const own = nonEmpty(field(field(row, 'projectionValues'), 'subagent') === undefined
     ? undefined
@@ -94,6 +95,11 @@ export function subagentChatTitle(address: string, sessions: SessionsListLike, t
   return nonEmpty(field(row, 'title')) ?? fallback
 }
 
+/** 同上，但读一次快照（命令式调用点/纯函数单测用；座位组件走响应式订阅）。 */
+export function subagentChatTitle(address: string, sessions: SessionsListLike, t: CompanyT): string {
+  return subagentChatTitleFromSnapshot(address, sessions.getSnapshot(), t)
+}
+
 /** 上游 `ui-subagent` 的 builtin 定义 id（= body / title 座位的 entryKey；`ui-subagent` 未导出该常量）。 */
 const UPSTREAM_SUBAGENT_CHAT_ID = '@deepseek-ai/dsh-client-ui-subagent'
 
@@ -102,13 +108,20 @@ export interface SubagentChatTitleInjected {
   readonly resolveSubagentChatTitle: (address: string) => string
 }
 
-/** `sidebar.right.pane.tab.title` 上的子代理对话标题（上游该座位原本没有条目，显示抓取时的标题）。 */
+/**
+ * `sidebar.right.pane.tab.title` 上的子代理对话标题（上游该座位原本没有条目，显示抓取时的标题）。
+ *
+ * 直接经 `useSessions` 订阅会话 store，并把文案交给 `PropsLocale` 的 `kit.t`
+ * （BUG-679：此前读一次性 `getSnapshot()` 闭包，投影/标题晚到后页签永久冻结在中性词）。
+ */
 export function SubagentChatTitleChip({
   useTabInfo,
-  resolveSubagentChatTitle,
-}: PropsRuntime<'sidebar.right.pane.tab.title'> & InjectFace<SubagentChatTitleInjected>): ReactNode {
+  useSessions,
+  t,
+}: PropsRuntime<'sidebar.right.pane.tab.title'> & PropsLocale<typeof COMPANY_NS>): ReactNode {
   const { tab } = useTabInfo()
-  return <span className={cx(tabIconsCss['wk-tab-title'])} data-subagent-chat-title="">{resolveSubagentChatTitle(tab.contentId)}</span>
+  const title = useSessions((state: SessionsSnapshotState) => subagentChatTitleFromSnapshot(tab.contentId, state, t))
+  return <span className={cx(tabIconsCss['wk-tab-title'])} data-subagent-chat-title="">{title}</span>
 }
 
 /**
@@ -116,21 +129,21 @@ export function SubagentChatTitleChip({
  *
  * **只注册 `sidebar.right.pane.tab.title`，绝不注册 `sidebarRightTabs` 的 kind 定义**——后者会让
  * 本包成为该 kind 的 in-force 实现，body 座位改按本包 id 派发而落空（BUG-668）。
+ *
+ * **不得再套一层 `scoped.slots.inject`**：`registerCompanySlot` 内部已经做了
+ * `slots.inject(name, () => slots.register(...))`；在外层再包一次会在右栏折叠/重声明时
+ * 叠加未释放的内层控制器，同一 keyed 槽位被重复注册直接抛 `already has an entry for key`
+ * （BUG-679）。
  */
-export function registerSubagentChatTitle(scoped: Scope, sessions: SessionsListLike, t: CompanyT): void {
-  const resolve = (address: string): string => subagentChatTitle(address, sessions, t)
-  scoped.slots.inject('sidebar.right.pane.tab.title', () => {
-    registerCompanySlot(
-      scoped.slots as CompanySlotRegistryLike,
-      {
-        name: 'sidebar.right.pane.tab.title',
-        key: UPSTREAM_SUBAGENT_CHAT_ID,
-        inject: () => ({ resolveSubagentChatTitle: resolve }),
-      },
-      SubagentChatTitleChip,
-    )
-    return []
-  })
+export function registerSubagentChatTitle(scoped: Pick<ClientContext, 'slots'>): void {
+  registerCompanySlot(
+    scoped.slots as CompanySlotRegistryLike,
+    {
+      name: 'sidebar.right.pane.tab.title',
+      key: UPSTREAM_SUBAGENT_CHAT_ID,
+    },
+    SubagentChatTitleChip,
+  )
 }
 
 export { COMPANY_NS }

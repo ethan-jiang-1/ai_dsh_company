@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 /** 培养卡 2026-12-09 S3：事故现场划选入口（`uiConversation.interactions` 注册 + `conversation.chat.text-interaction` 槽）。 */
-import { act } from 'react'
+import { act, createElement } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { createCompanySlotRuntime } from '../../support/company-slot-runtime.ts'
@@ -14,6 +14,7 @@ Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', true)
 type InteractionRequest = {
   readonly trigger: 'selection' | 'contextmenu'
   readonly hasSelection: boolean
+  readonly sessionId: SessionId
   readonly readText: () => string | null
   readonly open: () => void
 }
@@ -50,6 +51,21 @@ describe('培养卡 S3 · 事故现场划选入口', () => {
         'conversation.chat.text-interaction': { kind: 'keyed', scope: 'session' },
       })
 
+      // 交互前置判断需要真实会话角色：先落 CMO 与 standard 两条会话（含投影）
+      const cmoId = await harness.sessions.add({ id: 'sess-cmo' })
+      const standardId = await harness.sessions.add({ id: 'sess-standard' })
+      await act(async () => {
+        harness.sessions.list.update((draft) => {
+          const cur = draft.byId[cmoId]
+          if (cur !== undefined) draft.byId[cmoId] = { ...cur, projectionValues: { agentPreset: 'cmo' } }
+          draft.projectionsBySession = {
+            ...draft.projectionsBySession,
+            [cmoId]: { revision: 1, values: { agentPreset: 'cmo' } },
+            [standardId]: { revision: 1, values: { agentPreset: 'standard' } },
+          }
+        })
+      })
+
       const handle = await harness.mountPlugin((ctx) => {
         registerWaveS4Ux(ctx, { hubStore: createHubSubViewStore(), inlineCoachingStore: storeWithSpy })
       })
@@ -65,6 +81,7 @@ describe('培养卡 S3 · 事故现场划选入口', () => {
       definitions[0]!.onInteraction({
         trigger: 'selection',
         hasSelection: true,
+        sessionId: cmoId,
         readText: () => '目标市场规模约 300 亿（无来源）',
         open: () => { openedCount += 1 },
       })
@@ -72,24 +89,34 @@ describe('培养卡 S3 · 事故现场划选入口', () => {
       definitions[0]!.onInteraction({
         trigger: 'contextmenu',
         hasSelection: false,
+        sessionId: cmoId,
         readText: () => '右键也带了文本',
         open: () => { openedCount += 1 },
       })
       expect(openedCount).toBe(1) // contextmenu 未触发 open（红形态：对任意手势都 open）
+      // 非公司会话 / 纯空白选区不劫持（BUG-669 次生隐患：否则会抢走 standard 的引用气泡）
+      definitions[0]!.onInteraction({
+        trigger: 'selection',
+        hasSelection: true,
+        sessionId: standardId,
+        readText: () => '普通会话的选中文本',
+        open: () => { openedCount += 1 },
+      })
+      expect(openedCount).toBe(1)
+      definitions[0]!.onInteraction({
+        trigger: 'selection',
+        hasSelection: true,
+        sessionId: cmoId,
+        readText: () => '   ',
+        open: () => { openedCount += 1 },
+      })
+      expect(openedCount).toBe(1)
 
       // 3) 槽组件：CMO 会话的选区 ⇒ 按钮渲染；点击 ⇒ coachingStore.open 收到 {sessionId, defaultRole:'cmo', sceneText}
       type InjectedOpen = (req: { readonly sessionId: SessionId; readonly defaultRole?: string; readonly sceneText?: string }) => void
       const injected = entry?.inject?.() as { openInlineCoaching?: InjectedOpen } | undefined
       expect(typeof injected?.openInlineCoaching).toBe('function')
-      // 组件渲染判据（角色解析 + 点击递交）在 SlotTestRuntime 里走一遍：先落一个 preset=cmo 的真实会话并借引用
-      const cmoId = await harness.sessions.add({ id: 'sess-cmo' })
-      await act(async () => {
-        harness.sessions.list.update((draft) => {
-          const cur = draft.byId[cmoId]
-          if (cur !== undefined) draft.byId[cmoId] = { ...cur, projectionValues: { agentPreset: 'cmo' } }
-          draft.projectionsBySession = { ...draft.projectionsBySession, [cmoId]: { revision: 1, values: { agentPreset: 'cmo' } } }
-        })
-      })
+      // 组件渲染判据（角色解析 + 点击递交）在 SlotTestRuntime 里走一遍：借上面那条 preset=cmo 的真实会话
       const ref = harness.sessions.retain(cmoId, { source: 'testView' })
       const render = harness.runtime.renderSlot('conversation.chat.text-interaction', {
         trigger: 'selection',
@@ -124,6 +151,94 @@ describe('培养卡 S3 · 事故现场划选入口', () => {
       ref.release()
       await handle.dispose()
       await handle2.dispose()
+    } finally {
+      await harness.dispose()
+    }
+  })
+
+  // 负例留证 2026-12-13：BUG-669 —— 官方 `message-quotes` 的交互派发「首个 open() 胜出」，`ChatView` 只渲染
+  // 胜出者的 entryKey（`quote`）；本包原先只注册自己的 `entryKey` ⇒ 真实组合下培养按钮命中数恒为 0。
+  // 现行修法 = 同 key `quote`、priority -1 赢得渲染，条目内保住「引用」再并列「培养 <角色>」。
+  it('与官方 quote 同 key 更低 priority 共存——公司会话并列「引用 + 培养」，standard 会话只留引用', async () => {
+    const harness = await createCompanySlotRuntime('zh')
+    try {
+      const coachingStore = createInlineCoachingStore()
+      const openSpy = vi.fn()
+      const insertQuote = vi.fn(() => true)
+      const clearSelection = vi.fn()
+      const dismiss = vi.fn()
+      harness.ctx.provide('uiConversation' as string, {
+        events: { register: vi.fn((): (() => void) => () => {}) },
+        interactions: { register: vi.fn((): (() => void) => () => {}) },
+      })
+      harness.provideSidebarRight({ initialMounted: undefined, onOpenResource: () => {} })
+      await harness.runtime.declare({
+        'conversation.chat.turnTail': { kind: 'list', scope: 'session' },
+        'conversation.chat.text-interaction': { kind: 'keyed', scope: 'session' },
+      })
+      // 官方 `message-quotes` 的同形条目：同 key、默认 priority 0（被本包 priority -1 遮蔽）
+      harness.slots.register(
+        { name: 'conversation.chat.text-interaction', key: 'quote' },
+        () => createElement('button', { 'data-upstream-quote': '' }, 'upstream'),
+      )
+      const handle = await harness.mountPlugin((ctx) => {
+        registerWaveS4Ux(ctx, { hubStore: createHubSubViewStore(), inlineCoachingStore: { ...coachingStore, open: openSpy } })
+      })
+      const quoteEntries = harness.slotEntries('conversation.chat.text-interaction')
+        .filter(e => (e.options as { key?: string }).key === 'quote')
+      expect(quoteEntries, 'quote key 必须同时有官方与本包条目').toHaveLength(2)
+      const priorities = quoteEntries.map(e => (e.options as { priority?: number }).priority)
+      expect(priorities).toContain(-1)
+
+      const cmoId = await harness.sessions.add({ id: 'sess-cmo-quote' })
+      await act(async () => {
+        harness.sessions.list.update((draft) => {
+          draft.projectionsBySession = { ...draft.projectionsBySession, [cmoId]: { revision: 1, values: { agentPreset: 'cmo' } } }
+        })
+      })
+      const cmoRef = harness.sessions.retain(cmoId, { source: 'testView' })
+      const owner = {
+        trigger: 'selection' as const,
+        dismiss,
+        readText: () => '目标市场规模约 300 亿（无来源）',
+        clearSelection,
+        inputActions: { insertQuote },
+      }
+      const cultivateView = harness.runtime.renderSlot('conversation.chat.text-interaction', owner, { entryKey: 'quote', session: cmoRef })
+      expect(cultivateView.container.querySelector('[data-upstream-quote]'), '官方条目应被 priority -1 遮蔽').toBeNull()
+      expect(cultivateView.container.querySelector('[data-quote-selection]')).not.toBeNull()
+      const cultivateBtn = cultivateView.container.querySelector('[data-cultivate-selection]')
+      expect(cultivateBtn, '公司会话的选区必须同时给出培养入口').not.toBeNull()
+      expect(cultivateBtn?.textContent).toContain('CMO')
+
+      // 引用按钮自己保住官方能力：insertQuote 收到选中文本并清选区
+      await act(async () => {
+        (cultivateView.container.querySelector('[data-quote-selection]') as HTMLButtonElement).click()
+      })
+      expect(insertQuote).toHaveBeenCalledWith('目标市场规模约 300 亿（无来源）')
+      expect(clearSelection).toHaveBeenCalledTimes(1)
+      expect(dismiss).toHaveBeenCalledTimes(1)
+
+      // 培养按钮带现场打开浮层
+      await act(async () => { (cultivateBtn as HTMLButtonElement).click() })
+      expect(openSpy).toHaveBeenCalledTimes(1)
+      expect(openSpy.mock.calls[0]?.[0]).toMatchObject({ sessionId: cmoId, defaultRole: 'cmo', sceneText: '目标市场规模约 300 亿（无来源）' })
+
+      // standard 会话：只留引用，不出现培养（不劫持官方选区 UI）
+      const stdId = await harness.sessions.add({ id: 'sess-standard-quote' })
+      await act(async () => {
+        harness.sessions.list.update((draft) => {
+          draft.projectionsBySession = { ...draft.projectionsBySession, [stdId]: { revision: 1, values: { agentPreset: 'standard' } } }
+        })
+      })
+      const stdRef = harness.sessions.retain(stdId, { source: 'testView' })
+      const stdView = harness.runtime.renderSlot('conversation.chat.text-interaction', owner, { entryKey: 'quote', session: stdRef })
+      expect(stdView.container.querySelector('[data-quote-selection]')).not.toBeNull()
+      expect(stdView.container.querySelector('[data-cultivate-selection]')).toBeNull()
+
+      cmoRef.release()
+      stdRef.release()
+      await handle.dispose()
     } finally {
       await harness.dispose()
     }

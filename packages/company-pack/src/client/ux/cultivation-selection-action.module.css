@@ -1,4 +1,33 @@
-/* 培养卡 2026-12-09 S3：选区旁「培养 <角色>」浮动按钮（官方选区动作同座）。 */
+/* 培养卡 2026-12-09 S3：选区旁「培养 <角色>」浮动按钮（官方选区动作同座）。
+   2026-12-13 BUG-669：与官方「引用」按钮并排渲染，故外层加一条横向动作条；
+   引用按钮沿用官方选区气泡的 token（不写裸色值），培养按钮的阴影也换成 token。 */
+.wk-selection-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.wk-quote-selection {
+  padding: 5px 10px;
+  border: none;
+  border-radius: 999px;
+  background: var(--dsw-alias-button-floating-fill);
+  box-shadow: var(--dsw-elevation-panel);
+  color: var(--dsw-alias-label-primary);
+  font: var(--dsw-font-xs-13);
+  cursor: pointer;
+}
+
+.wk-quote-selection:focus-visible {
+  background: var(--dsw-alias-button-floating-hover);
+}
+
+@media (hover: hover) {
+  .wk-quote-selection:hover {
+    background: var(--dsw-alias-button-floating-hover);
+  }
+}
+
 .wk-cultivate-selection {
-  box-shadow: var(--dsw-shadow-lv2, 0 4px 12px 0 rgba(0, 0, 0, 0.02), 0 2px 8px 0 rgba(0, 0, 0, 0.04));
+  box-shadow: var(--dsw-elevation-panel);
 }

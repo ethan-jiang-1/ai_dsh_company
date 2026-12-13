@@ -111,7 +111,7 @@ describe('BUG-668：subagentchat 标题修法不得接管 kind（否则 body 座
       })
       harness.ctx.provide('sidebarRight' as string, {})
 
-      registerSubagentChatTitle(harness.ctx, { getSnapshot: () => ({}) }, defaultCompanyT)
+      registerSubagentChatTitle(harness)
 
       const inForce = kindDefs.find(d => d.priority === 'extension') ?? kindDefs.find(d => d.priority === 'builtin')
       expect(
@@ -139,22 +139,83 @@ describe('BUG-668：subagentchat 标题修法不得接管 kind（否则 body 座
       await harness.runtime.declare({
         'sidebar.right.pane.tab.title': { kind: 'keyed', scope: 'session', inject: { hooks: { tabInfo: () => () => tabInfoStub(ADDRESS) } } },
       })
-      const sid = await harness.sessions.add({ id: 's-parent-2' })
+      const sid = await harness.sessions.add({ id: PARENT })
       const ref = harness.sessions.retain(sid, { source: 'testView' })
+      await harness.sessions.add({ id: CHILD })
       harness.ctx.provide('sidebarRightTabs' as string, { register: () => () => {} })
       harness.ctx.provide('sidebarRight' as string, {})
       // 快照带 catalog label（父侧目录在，冷会话也读得到）——标题应显示它而不是 child id
-      registerSubagentChatTitle(
-        harness.ctx,
-        { getSnapshot: () => ({ byId: {}, projectionsBySession: { p: { values: { subagentCatalog: [{ id: 'child-x', label: 'VP-Eng Follow-up Audit' }] } } } }) },
-        defaultCompanyT,
-      )
+      await harness.setSessionProjection(PARENT, { subagentCatalog: [{ id: CHILD, label: 'VP-Eng Follow-up Audit' }] })
+      registerSubagentChatTitle(harness)
       const entries = harness.slotEntries('sidebar.right.pane.tab.title')
       expect(entries.some(e => e.options.key === '@deepseek-ai/dsh-client-ui-subagent')).toBe(true)
-      const injected = entries[0]?.inject?.() as { resolveSubagentChatTitle?: (a: string) => string } | undefined
-      const title = injected?.resolveSubagentChatTitle?.('dsh-resource://subagentchat/session/child-x?parent=p&mode=continuable')
+      const view = harness.runtime.renderSlot(
+        'sidebar.right.pane.tab.title',
+        {},
+        {
+          entryKey: '@deepseek-ai/dsh-client-ui-subagent',
+          session: ref,
+          hookContext: tabInfoStub(ADDRESS),
+        },
+      )
+      const title = view.container.querySelector('[data-subagent-chat-title]')?.textContent ?? ''
       expect(title).toBe('VP-Eng Follow-up Audit')
-      expect(title).not.toContain('child-x')
+      expect(title).not.toContain(CHILD)
+      ref.release()
+    } finally {
+      await harness.dispose()
+    }
+  })
+
+  // 负例留证 2026-12-13：BUG-679 —— 座位读一次性 `getSnapshot()` 闭包时，投影/标题晚到后页签永久冻结在中性词；
+  // 外层再套一层 `scoped.slots.inject` 时右栏折叠重声明会叠加内层控制器并抛 already-has-entry。
+  it('投影晚到后标题自动刷新，且槽位折叠重声明后登记条数恒为 1', async () => {
+    const { act } = await import('react')
+    const { createCompanySlotRuntime } = await import('../../support/company-slot-runtime.ts')
+    const { registerSubagentChatTitle } = await import('../../../packages/company-pack/src/client/ux/subagent-chat-title.tsx')
+    const harness = await createCompanySlotRuntime('zh')
+    const declareTitle = () => harness.runtime.declare({
+      'sidebar.right.pane.tab.title': {
+        kind: 'keyed',
+        scope: 'session',
+        inject: { hooks: { tabInfo: () => () => tabInfoStub(ADDRESS) } },
+      },
+    })
+    try {
+      await declareTitle()
+      const sid = await harness.sessions.add({ id: PARENT })
+      const ref = harness.sessions.retain(sid, { source: 'testView' })
+      await harness.sessions.add({ id: CHILD })
+      registerSubagentChatTitle(harness)
+      expect(harness.slotEntries('sidebar.right.pane.tab.title')).toHaveLength(1)
+
+      const view = harness.runtime.renderSlot(
+        'sidebar.right.pane.tab.title',
+        {},
+        { entryKey: '@deepseek-ai/dsh-client-ui-subagent', session: ref, hookContext: tabInfoStub(ADDRESS) },
+      )
+      const titleText = () => view.container.querySelector('[data-subagent-chat-title]')?.textContent ?? ''
+      // 冷启无标签 ⇒ 中性词（不是裸 session id）
+      expect(titleText()).toBe('成员对话')
+      // 异步投影晚到 ⇒ 不重开页签即自动刷新
+      await harness.setSessionProjection(CHILD, { subagent: { label: 'VP-Eng Follow-up Audit' } }, { cold: true })
+      await act(async () => { await Promise.resolve() })
+      expect(titleText()).toBe('VP-Eng Follow-up Audit')
+      // 父侧 catalog 晚到（清掉自身 label 后）同样能刷到
+      await harness.setSessionProjection(CHILD, { subagent: undefined }, { cold: true })
+      await harness.setSessionProjection(PARENT, { subagentCatalog: [{ id: CHILD, label: 'Q3 Audit Follow-up' }] })
+      await act(async () => { await Promise.resolve() })
+      expect(titleText()).toBe('Q3 Audit Follow-up')
+
+      // 右栏折叠 + 重声明两轮：登记条数恒为 1，零 already-has-entry 未捕获异常
+      harness.runtime.root.release()
+      expect(harness.slotEntries('sidebar.right.pane.tab.title')).toHaveLength(0)
+      await declareTitle()
+      expect(harness.slotEntries('sidebar.right.pane.tab.title')).toHaveLength(1)
+      harness.runtime.root.release()
+      await declareTitle()
+      expect(harness.slotEntries('sidebar.right.pane.tab.title')).toHaveLength(1)
+      await act(async () => { await Promise.resolve() })
       ref.release()
     } finally {
       await harness.dispose()

@@ -657,8 +657,9 @@ function registerCompanyTabsWiring(
       openSplit: (preset: 'ops' | 'review' | 'quiet') => { openSplitPreset(scoped.sidebarRight, hubStore, preset) },
     })
 
-    // BUG-636：接管 `subagentchat` 页签标题的回退，避免投影未就绪时把裸 session id 当标题。
-    registerSubagentChatTitle(scoped, scoped.sessions.list, ctx.locale.bind(COMPANY_NS))
+    // BUG-636 / BUG-679：接管 `subagentchat` 页签标题的回退（座位内用 `useSessions` 响应式订阅，
+    // 单层 `registerCompanySlot` 注册，右栏折叠重声明不再叠加重注）。
+    registerSubagentChatTitle(scoped)
 
     // composer 入口：排在 auto-continue（未设 order = 0）之后；只显示状态，点击打开 HQ 策略区。
     scoped.slots.inject('conversation.input.left', () => scoped.slots.register({
