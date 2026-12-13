@@ -305,7 +305,7 @@
     },
     {
       "name": "quality_loop_verdict_hash",
-      "description": "Compute, backfill (`fix`), or verify (`check`) the `body-sha256` header token of `quality-loop/verdict-r<N>.md` without shell execution.",
+      "description": "计算、回填（`fix`）或校验（`check`）`quality-loop/verdict-r<N>.md` 头行的 `body-sha256`，无需 shell。",
       "parameters": {
         "type": "object",
         "properties": {
