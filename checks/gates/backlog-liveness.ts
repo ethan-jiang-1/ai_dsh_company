@@ -3,7 +3,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { noteEdgeProblems } from '../../tools/lib/core/agent-note-edges.ts'
-import { backlogLivenessProblems } from '../lib/backlog-liveness.ts'
+import { backlogGcPressureWarnings, backlogLivenessProblems } from '../lib/backlog-liveness.ts'
 import {
   hashSourceFiles,
   readArchiveCache,
@@ -67,10 +67,10 @@ import type { GateContext } from './lib/worktree-files.ts'
 //   负例留证 2026-12-04：tests/tools/backlog-liveness.spec.ts 四态负例 + 生效日前豁免正例
 //   + tests/checks/gate-mutation.test.ts 变异查杀全绿。
 // 2026-12-13（三层物理代谢）：各归档热池（settled_issues / fixed_bugs / research / suspended_* / legacy）
-//   均由各自 `${pool}/README.md` 独占索引；同时恒核 L1 `_backlog/_archive/ledger.json` 闭式结构与 L0-L1 非重、
-//   `Next BUG ID` 单调水位、`_backlog/triggers.md` 活链。
+//   均由各自 `${pool}/README.md` 独占索引；同时恒核 L1 `_backlog/_archive/ledger.json` 与 `escape-stats.json`
+//   闭式结构与 L0-L1 非重、`Next BUG ID` 单调水位、`_backlog/triggers.md` 活链；超出软水位时非阻塞 WARN `backlog-gc-due`。
 //   负例留证 2026-12-13：tests/checks/backlog-metabolism.test.ts + tests/checks/gates-negative.test.ts + gate-mutation。
-const BACKLOG_CACHE_VERSION = 3
+export const BACKLOG_CACHE_VERSION = 4
 const BACKLOG_WATCH_DIRS = ['_backlog/_archive', 'notes'] as const
 const BACKLOG_CODE_FILES = [
   fileURLToPath(import.meta.url),
@@ -109,7 +109,7 @@ function archiveNoteRefsValid(root: string, noteRefs: readonly string[]): boolea
   return true
 }
 
-export function run({ root, ok, fail, noCache = false }: GateContext): void {
+export function run({ root, ok, fail, warn, noCache = false }: GateContext): void {
   const codeHash = noCache ? undefined : hashSourceFiles(BACKLOG_CODE_FILES)
   const snapshot = noCache || codeHash === undefined
     ? undefined
@@ -119,7 +119,8 @@ export function run({ root, ok, fail, noCache = false }: GateContext): void {
     : undefined
   const cacheHit = cachedRefs !== undefined && archiveNoteRefsValid(root, cachedRefs)
   const archiveNoteRefs = cacheHit ? undefined : new Set<string>()
-  const problems = backlogLivenessProblems(join(root, '_backlog'), {
+  const backlogRoot = join(root, '_backlog')
+  const problems = backlogLivenessProblems(backlogRoot, {
     skipArchivePools: cacheHit,
     archiveNoteRefs,
   })
@@ -132,6 +133,9 @@ export function run({ root, ok, fail, noCache = false }: GateContext): void {
         trees: snapshot.trees,
         archiveNoteRefs: [...archiveNoteRefs].sort(),
       })
+    }
+    for (const msg of backlogGcPressureWarnings(backlogRoot)) {
+      warn?.('backlog-gc-due', msg)
     }
     ok(
       'backlog-liveness（制度目录/分池 README、卡头、关闭判断、method 形状、递归索引、'

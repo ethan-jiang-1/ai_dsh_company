@@ -1,7 +1,7 @@
 # _archive/ · 归档总枢（L0 / L1 / L2 三层物理代谢）
 
 > 本页只作归档总枢与制度入口，不直接铺陈逐卡清单；各子池由各自 `README.md` 自持 L0 索引。
-> 完整契约与命令规范见 [AGENTS.md](AGENTS.md)；L1 冷账位于 [ledger.json](ledger.json)。
+> 完整契约与命令规范见 [AGENTS.md](AGENTS.md)；L1 冷账由 [ledger.json](ledger.json) 与 [escape-stats.json](escape-stats.json) 读写分离承接。
 
 ## 子池导航（L0 热池与豁免池）
 
@@ -16,7 +16,7 @@
 
 ## 冷账与按需回溯（L1 / L2）
 
-- **L1 冷账**：[ledger.json](ledger.json)（epoch 元数据、`bugIntervals`、`nonFixedBugIds`、`postRatchetBugIntervals`、`settledIssues`、`watermark`、`90d escapeStats`）。
+- **L1 冷账**：[ledger.json](ledger.json)（epoch 元数据、`bugIntervals`、`nonFixedBugIds`、`postRatchetBugIntervals`、`settledIssues`、`watermark`）；[escape-stats.json](escape-stats.json)（90d 逃逸统计 `daily` / `undatedFixed` / `olderFixedCount` 桶）。
 - **L2 回溯**：运行 `pnpm backlog:history -- --list` 查看剪枝批次，运行 `pnpm backlog:history -- <BUG-NNN|stem|slug>` 从对应 `parentSha` 还原完整原文；制度总则见 [`../README.md`](../README.md)。
 
 ## 退役约束

@@ -1535,7 +1535,7 @@ test('backlog-liveness archive-cache：命中时仍捕活跃区错；改动 _arc
 
     const first = run(backlogLivenessGate, root)
     assert.ok(first.some(m => m.startsWith('OK backlog-liveness')), first.join(' | '))
-    const cacheFile = join(root, 'runtime/cache/verify/backlog-liveness.v3.json')
+    const cacheFile = join(root, `runtime/cache/verify/backlog-liveness.v${String(backlogLivenessGate.BACKLOG_CACHE_VERSION)}.json`)
     const cacheText = readFileSync(cacheFile, 'utf8')
     assert.equal(cacheText.includes('_backlog/_archive'), true)
     assert.equal(cacheText.includes('notes/implemented/process/2026-11-14-ok.md'), true)

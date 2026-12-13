@@ -27,7 +27,41 @@ import { parseFrontmatter, sectionBody as readSectionBody, structuralLines } fro
 import { noteEdgeProblems } from '../../tools/lib/core/agent-note-edges.ts'
 import { AGENT_NOTE_CLASSES, NOTE_FILE, isCalendarDate } from '../../tools/lib/core/agent-note-tree.ts'
 import { unknownText } from '../../tools/lib/core/window-contract.ts'
-import { backlogLedgerProblems, readBacklogArchiveLedger } from '../../tools/lib/repo/backlog-ledger.ts'
+import { backlogEscapeStatsProblems, backlogLedgerProblems, readBacklogArchiveLedger } from '../../tools/lib/repo/backlog-ledger.ts'
+
+export const BACKLOG_SOFT_GC_WARN_THRESHOLD = 120
+
+export function backlogGcPressureWarnings(
+  backlogRoot: string,
+  threshold = BACKLOG_SOFT_GC_WARN_THRESHOLD,
+): string[] {
+  const warnings: string[] = []
+  const fixedDir = join(backlogRoot, '_archive/fixed_bugs')
+  if (existsSync(fixedDir)) {
+    const fixedCount = readdirSync(fixedDir, { withFileTypes: true })
+      .filter(entry => entry.isFile() && /^BUG-\d{3,}-.*\.md$/.test(entry.name))
+      .length
+    if (fixedCount > threshold) {
+      warnings.push(
+        `_backlog/_archive/fixed_bugs/ L0 卡片已达 ${String(fixedCount)} 张（超过软水位 ${String(threshold)}），`
+        + '建议运行 pnpm backlog:gc -- --apply 剪枝入 L1/L2',
+      )
+    }
+  }
+  const issuesDir = join(backlogRoot, '_archive/settled_issues')
+  if (existsSync(issuesDir)) {
+    const issuesCount = readdirSync(issuesDir, { withFileTypes: true })
+      .filter(entry => entry.isFile() && entry.name.endsWith('.md') && entry.name !== 'README.md' && entry.name !== 'AGENTS.md')
+      .length
+    if (issuesCount > threshold) {
+      warnings.push(
+        `_backlog/_archive/settled_issues/ L0 卡片已达 ${String(issuesCount)} 张（超过软水位 ${String(threshold)}），`
+        + '建议运行 pnpm backlog:gc -- --apply 剪枝入 L1/L2',
+      )
+    }
+  }
+  return warnings
+}
 
 export interface BacklogLivenessOptions {
   readonly skipArchivePools?: boolean | undefined
@@ -408,8 +442,9 @@ export function backlogLivenessProblems(backlogRoot: string, options: BacklogLiv
     }
   }
 
-  // 以下三项不受 `skipArchivePools` 跳过：账本结构/L0-L1 非重、BUG 水位单调性与触发器活链须每轮核验。
+  // 以下四项不受 `skipArchivePools` 跳过：账本与 escape-stats 结构/L0-L1 非重、BUG 水位单调性与触发器活链须每轮核验。
   problems.push(...backlogLedgerProblems(backlogRoot))
+  problems.push(...backlogEscapeStatsProblems(backlogRoot))
 
   const ledgerResult = readBacklogArchiveLedger(repoRoot)
   let maxBugId = ledgerResult.ledger?.watermark.maxPrunedBugId ?? 0

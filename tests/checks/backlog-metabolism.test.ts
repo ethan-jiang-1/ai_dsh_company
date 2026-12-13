@@ -13,7 +13,8 @@ import * as guardRedRecordGate from '../../checks/gates/guard-red-record.ts'
 import * as retiredPathGate from '../../checks/gates/retired-path.ts'
 import { applyBacklogGc, collectLiveArchivePins, planBacklogGc, renderArchivePoolReadme } from '../../tools/repo/backlog-gc.ts'
 import { listBacklogEpochs, lookupBacklogHistory, normalizeHistoryQuery } from '../../tools/repo/backlog-history.ts'
-import { readBacklogArchiveLedger } from '../../tools/lib/repo/backlog-ledger.ts'
+import { ESCAPE_STATS_REL_PATH, readBacklogArchiveLedger, readBacklogEscapeStatsFile } from '../../tools/lib/repo/backlog-ledger.ts'
+import { loadBugRecords } from '../../tools/lib/repo/escape-ledger.ts'
 
 const GIT_ENV = {
   ...process.env,
@@ -277,7 +278,23 @@ test('backlog:gc 与 backlog:history 端到端闭环（dry-run / 脏树拒绝 / 
     assert.deepEqual(ledgerRes.ledger?.epochs[0]?.postRatchetBugIntervals, [[4, 4]])
     assert.equal(ledgerRes.ledger?.watermark.maxPrunedBugId, 5)
     assert.equal(ledgerRes.ledger?.watermark.maxPrunedIssueDate, '2026-10-01')
-    assert.equal(ledgerRes.ledger?.escapeStats?.undatedFixed, undefined)
+
+    const statsRes = readBacklogEscapeStatsFile(root)
+    assert.equal(statsRes.problems.length, 0)
+    assert.equal(statsRes.stats?.undatedFixed, undefined)
+
+    const mergedRecords = loadBugRecords({
+      fixedDir: join(root, '_backlog/_archive/fixed_bugs'),
+      includeLedger: true,
+    })
+    assert.deepEqual(
+      mergedRecords.map(r => r.bugId).sort(),
+      ['BUG-001', 'BUG-002', 'BUG-004', 'BUG-006'],
+    )
+    assert.equal(
+      mergedRecords.some(r => r.bugId === 'BUG-001' && r.fromLedger === true && r.file.startsWith(ESCAPE_STATS_REL_PATH)),
+      true,
+    )
 
     // Regenerated fixed_bugs/README.md links AGENTS.md and ../ledger.json
     const fixedReadme = readFileSync(join(root, '_backlog/_archive/fixed_bugs/README.md'), 'utf8')
@@ -356,13 +373,50 @@ test('backlog:gc 与 backlog:history 端到端闭环（dry-run / 脏树拒绝 / 
     )
     writeFileRel(root, '_backlog/bugs/README.md', '# bugs\n\nNext BUG ID = 220\n')
 
-    // 7c. backlog-liveness rejects broken link in _backlog/triggers.md even with no-cache/archive clean
+    // 7c. backlog-liveness rejects broken link in _backlog/triggers.md and missing/corrupt escape-stats.json
+    const origStatsText = readFileSync(join(root, ESCAPE_STATS_REL_PATH), 'utf8')
+    rmSync(join(root, ESCAPE_STATS_REL_PATH))
+    assert.equal(
+      runGateMsgs(backlogLivenessGate, root).some(m => m.startsWith('FAIL backlog-liveness:') && m.includes('escape-stats.json')),
+      true,
+    )
+    writeFileRel(root, ESCAPE_STATS_REL_PATH, '{broken json')
+    assert.equal(
+      runGateMsgs(backlogLivenessGate, root).some(m => m.startsWith('FAIL backlog-liveness:') && m.includes('JSON 解析失败')),
+      true,
+    )
+    writeFileRel(root, ESCAPE_STATS_REL_PATH, origStatsText)
+
     writeFileRel(root, '_backlog/triggers.md', '# triggers\n\n- [dead](_archive/fixed_bugs/BUG-001-alpha.md)\n')
     assert.equal(
       runGateMsgs(backlogLivenessGate, root).some(m => m.startsWith('FAIL backlog-liveness:') && m.includes('triggers.md')),
       true,
     )
     writeFileRel(root, '_backlog/triggers.md', '# triggers\n')
+
+    // 7c-2. >120 cards in L0 fixed_bugs emits non-blocking WARN backlog-gc-due while keeping OK backlog-liveness
+    const savedBugsReadme = readFileSync(join(root, '_backlog/_archive/fixed_bugs/README.md'), 'utf8')
+    const extraLines: string[] = []
+    for (let id = 300; id < 425; id += 1) {
+      const name = `BUG-${String(id)}-extra.md`
+      writeFileRel(
+        root,
+        `_backlog/_archive/fixed_bugs/${name}`,
+        `---\nstatus: 已修\nseverity: P2\nopened: 2026-12-10\n---\n\n# extra ${String(id)}\n> 严重级别：P2 ｜ 发现：2026-12-10 ｜ 状态：已修（2026-12-10）\n> 留痕：none — pressure\n`,
+      )
+      extraLines.push(`- [BUG-${String(id)}](${name})`)
+    }
+    writeFileRel(root, '_backlog/bugs/README.md', '# bugs\n\nNext BUG ID = 999\n')
+    writeFileRel(root, '_backlog/_archive/fixed_bugs/README.md', `${savedBugsReadme}\n${extraLines.join('\n')}\n`)
+    const pressureMsgs = runGateMsgs(backlogLivenessGate, root)
+    assert.equal(pressureMsgs.some(m => m.startsWith('WARN backlog-gc-due:') && m.includes('超过软水位 120')), true)
+    assert.equal(pressureMsgs.some(m => m.startsWith('OK backlog-liveness')), true)
+    assert.equal(pressureMsgs.some(m => m.startsWith('FAIL')), false)
+    for (let id = 300; id < 425; id += 1) {
+      rmSync(join(root, `_backlog/_archive/fixed_bugs/BUG-${String(id)}-extra.md`))
+    }
+    writeFileRel(root, '_backlog/_archive/fixed_bugs/README.md', savedBugsReadme)
+    writeFileRel(root, '_backlog/bugs/README.md', '# bugs\n\nNext BUG ID = 220\n')
 
     // 7d. retired-path STILL catches unrecorded manual deletion outside ledger.json
     rmSync(join(root, '_backlog/_archive/settled_issues/261210-newest.md'))

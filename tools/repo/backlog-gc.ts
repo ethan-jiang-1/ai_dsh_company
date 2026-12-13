@@ -11,9 +11,11 @@ import { repositoryRoot as DEFAULT_ROOT } from '../lib/core/repository-layout.ts
 import { errorMessage, unknownText } from '../lib/core/window-contract.ts'
 import {
   BUG_COVERAGE_RATCHET_SINCE,
+  ESCAPE_STATS_REL_PATH,
   LEDGER_REL_PATH,
   type BacklogArchiveEpoch,
   type BacklogArchiveLedger,
+  type BacklogEscapeStatsFile,
   type BugInterval,
   type DerivedPrunedIndex,
   type PrunedFixedBugStatInput,
@@ -29,8 +31,11 @@ import {
   maxSettledIssueDate,
   mergeBugIntervals,
   parseBacklogArchiveLedger,
+  parseBacklogEscapeStatsFile,
   readBacklogArchiveLedger,
+  readBacklogEscapeStatsFile,
   renderBacklogArchiveLedger,
+  renderBacklogEscapeStatsFile,
   rollEscapeStats,
 } from '../lib/repo/backlog-ledger.ts'
 import { classifyBugFailureClass, extractBugModules, parseFrontmatterDate } from '../lib/repo/escape-ledger.ts'
@@ -344,6 +349,8 @@ export interface GcPlanResult {
   parentSha: string
   currentLedger: BacklogArchiveLedger
   nextLedger: BacklogArchiveLedger
+  currentEscapeStats: BacklogEscapeStatsFile | null
+  nextEscapeStats: BacklogEscapeStatsFile | null
   livePins: Set<string>
   keptBugs: BugCardMeta[]
   prunedBugs: BugCardMeta[]
@@ -369,7 +376,12 @@ export function planBacklogGc(root: string, options: GcPlanOptions = {}): GcPlan
   if (ledgerRead.exists && ledgerRead.problems.length > 0) {
     throw new Error(`现行 ledger.json 无效，拒绝规划 GC：${ledgerRead.problems.join('; ')}`)
   }
+  const statsRead = readBacklogEscapeStatsFile(root)
+  if (statsRead.exists && statsRead.problems.length > 0) {
+    throw new Error(`现行 escape-stats.json 无效，拒绝规划 GC：${statsRead.problems.join('; ')}`)
+  }
   const currentLedger = ledgerRead.ledger ?? emptyBacklogArchiveLedger(gcAt)
+  const currentEscapeStats = statsRead.stats
   const nextEpochNum = currentLedger.epochs.length + 1
   const epochId = `epoch-${String(nextEpochNum).padStart(3, '0')}`
 
@@ -444,6 +456,8 @@ export function planBacklogGc(root: string, options: GcPlanOptions = {}): GcPlan
       parentSha,
       currentLedger,
       nextLedger: currentLedger,
+      currentEscapeStats,
+      nextEscapeStats: currentEscapeStats,
       livePins,
       keptBugs: bugPart.kept,
       prunedBugs: [],
@@ -485,18 +499,25 @@ export function planBacklogGc(root: string, options: GcPlanOptions = {}): GcPlan
       modules: b.modules,
     }))
 
-  const escapeStats = rollEscapeStats({
-    prev: currentLedger.escapeStats,
-    prunedFixed: prunedFixedStats,
-    asOf: gcDate,
-  })
+  let nextEscapeStats: BacklogEscapeStatsFile | null = null
+  if (prunedFixedStats.length > 0 || currentEscapeStats !== null) {
+    const escapeSummary = rollEscapeStats({
+      prev: currentEscapeStats ?? undefined,
+      prunedFixed: prunedFixedStats,
+      asOf: gcDate,
+    })
+    nextEscapeStats = {
+      version: 1,
+      updatedAt: gcAt,
+      ...escapeSummary,
+    }
+  }
 
   const nextLedger: BacklogArchiveLedger = {
     version: 1,
     updatedAt: gcAt,
     watermark: { maxPrunedBugId, maxPrunedIssueDate },
     epochs: nextEpochs,
-    escapeStats,
   }
 
   return {
@@ -506,6 +527,8 @@ export function planBacklogGc(root: string, options: GcPlanOptions = {}): GcPlan
     parentSha,
     currentLedger,
     nextLedger,
+    currentEscapeStats,
+    nextEscapeStats,
     livePins,
     keptBugs: bugPart.kept,
     prunedBugs: sortedPrunedBugs,
@@ -762,7 +785,20 @@ export function applyBacklogGc(root: string, options: GcApplyOptions = {}): GcAp
     throw new Error(`拟写入的 ledger.json 未通过闭式校验，已中止剪枝：${validation.problems.join('; ')}`)
   }
 
+  let statsText: string | null = null
+  if (plan.nextEscapeStats !== null) {
+    statsText = renderBacklogEscapeStatsFile(plan.nextEscapeStats)
+    const parsedStats: unknown = JSON.parse(statsText)
+    const statsValidation = parseBacklogEscapeStatsFile(parsedStats)
+    if (statsValidation.stats === null || statsValidation.problems.length > 0) {
+      throw new Error(`拟写入的 escape-stats.json 未通过闭式校验，已中止剪枝：${statsValidation.problems.join('; ')}`)
+    }
+  }
+
   writeAtomic(join(root, LEDGER_REL_PATH), ledgerText)
+  if (statsText !== null) {
+    writeAtomic(join(root, ESCAPE_STATS_REL_PATH), statsText)
+  }
 
   for (const bug of plan.prunedBugs) {
     unlinkSync(join(root, bug.relPath))

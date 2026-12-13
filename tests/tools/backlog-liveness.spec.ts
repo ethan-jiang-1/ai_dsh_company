@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { backlogLivenessProblems } from '../../checks/lib/backlog-liveness.ts'
+import { backlogGcPressureWarnings, backlogLivenessProblems } from '../../checks/lib/backlog-liveness.ts'
 import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.ts'
 
 // Exercise the owning gate's read-only function without running the repository-wide gate runner.
@@ -803,5 +803,19 @@ describe('backlog institution, migrated headers and recursive membership', () =>
     const refs = new Set<string>()
     expect(backlogLivenessProblems(root, { archiveNoteRefs: refs })).toEqual([])
     expect([...refs]).toEqual(['notes/implemented/process/2026-11-14-ok.md'])
+  })
+
+  it('backlogGcPressureWarnings 仅在 L0 热池超出软水位时发出非阻塞告警', () => {
+    for (let i = 1; i <= 3; i += 1) {
+      put(`_archive/fixed_bugs/BUG-${String(i).padStart(3, '0')}-x.md`, '# bug\n')
+      put(`_archive/settled_issues/2026-12-0${String(i)}-x.md`, '# issue\n')
+    }
+    expect(backlogGcPressureWarnings(root, 3)).toEqual([])
+    put('_archive/fixed_bugs/BUG-004-x.md', '# bug\n')
+    put('_archive/settled_issues/2026-12-04-x.md', '# issue\n')
+    const warns = backlogGcPressureWarnings(root, 3)
+    expect(warns).toHaveLength(2)
+    expect(warns[0]).toContain('fixed_bugs/ L0 卡片已达 4 张（超过软水位 3）')
+    expect(warns[1]).toContain('settled_issues/ L0 卡片已达 4 张（超过软水位 3）')
   })
 })

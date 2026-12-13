@@ -698,6 +698,14 @@ test('backlog-liveness：删「待落地可执行标记」与「归档去向=not
         prunedBytes: 1024,
       }],
     }),
+    '_backlog/_archive/escape-stats.json': JSON.stringify({
+      version: 1,
+      updatedAt: '2026-12-13T00:00:00Z',
+      windowDays: 90,
+      asOf: '2026-12-13',
+      olderFixedCount: 10,
+      daily: [],
+    }),
   }))
   const mutWatermark = await libMutant(
     'backlog-liveness',

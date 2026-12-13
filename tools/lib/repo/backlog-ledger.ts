@@ -4,6 +4,7 @@ import { structuralLines } from '../core/repo-markdown.ts'
 import { asRecord, errorMessage } from '../core/window-contract.ts'
 
 export const LEDGER_REL_PATH = '_backlog/_archive/ledger.json'
+export const ESCAPE_STATS_REL_PATH = '_backlog/_archive/escape-stats.json'
 export const BUG_COVERAGE_RATCHET_SINCE = '2026-11-15'
 export const ESCAPE_STATS_WINDOW_DAYS = 90
 export const EPOCH_ID_RE = /^epoch-\d{3,}$/
@@ -21,7 +22,7 @@ function isRealCalendarDate(value: string): boolean {
   return dt.getUTCFullYear() === year && dt.getUTCMonth() === month - 1 && dt.getUTCDate() === day
 }
 
-const TOP_KEYS = new Set(['version', 'updatedAt', 'watermark', 'epochs', 'escapeStats'])
+const TOP_KEYS = new Set(['version', 'updatedAt', 'watermark', 'epochs'])
 const WATERMARK_KEYS = new Set(['maxPrunedBugId', 'maxPrunedIssueDate'])
 const EPOCH_KEYS = new Set([
   'id',
@@ -37,7 +38,7 @@ const EPOCH_KEYS = new Set([
   'prunedBytes',
 ])
 const RESEARCH_KEYS = new Set(['slug', 'topicFileCount', 'topicBytes', 'lastStatusDate', 'note'])
-const ESCAPE_STATS_KEYS = new Set(['windowDays', 'asOf', 'olderFixedCount', 'undatedFixed', 'daily'])
+const ESCAPE_STATS_FILE_KEYS = new Set(['version', 'updatedAt', 'windowDays', 'asOf', 'olderFixedCount', 'undatedFixed', 'daily'])
 const DAILY_BUCKET_KEYS = new Set(['date', 'fixedCount', 'classCounts', 'moduleCounts', 'bugIntervals'])
 const UNDATED_BUCKET_KEYS = new Set(['fixedCount', 'classCounts', 'moduleCounts', 'bugIntervals'])
 
@@ -92,7 +93,11 @@ export interface BacklogArchiveLedger {
     maxPrunedIssueDate: string
   }
   epochs: BacklogArchiveEpoch[]
-  escapeStats?: EscapeStatsColdSummary
+}
+
+export interface BacklogEscapeStatsFile extends EscapeStatsColdSummary {
+  version: 1
+  updatedAt: string
 }
 
 export interface DerivedPrunedIndex {
@@ -460,61 +465,78 @@ function parseStatsBucket(
   return bucket
 }
 
-function parseEscapeStats(raw: unknown, problems: string[]): EscapeStatsColdSummary | undefined {
+export function parseBacklogEscapeStatsFile(raw: unknown): {
+  stats: BacklogEscapeStatsFile | null
+  problems: string[]
+} {
+  const problems: string[] = []
   const rec = asRecord(raw)
   if (rec === null) {
-    problems.push('escapeStats: 必须为对象')
-    return undefined
+    return { stats: null, problems: ['escape-stats 根元素必须为 JSON 对象'] }
   }
-  checkUnknownKeys(rec, ESCAPE_STATS_KEYS, 'escapeStats', problems)
-  const windowDays = parseIntNonNeg(rec.windowDays, 'escapeStats.windowDays', problems)
-  if (windowDays < 1) problems.push('escapeStats.windowDays: 必须 >= 1')
-  const asOf = parseDateOnly(rec.asOf, 'escapeStats.asOf', problems)
-  const olderFixedCount = parseIntNonNeg(rec.olderFixedCount, 'escapeStats.olderFixedCount', problems)
+  checkUnknownKeys(rec, ESCAPE_STATS_FILE_KEYS, 'escape-stats', problems)
+  if (rec.version !== 1) problems.push('escape-stats.version: 必须为 1')
+  const updatedAt = parseIsoTimestamp(rec.updatedAt, 'escape-stats.updatedAt', problems)
+  const windowDays = parseIntNonNeg(rec.windowDays, 'escape-stats.windowDays', problems)
+  if (windowDays < 1) problems.push('escape-stats.windowDays: 必须 >= 1')
+  const asOf = parseDateOnly(rec.asOf, 'escape-stats.asOf', problems)
+  const olderFixedCount = parseIntNonNeg(rec.olderFixedCount, 'escape-stats.olderFixedCount', problems)
   if (!Array.isArray(rec.daily)) {
-    problems.push('escapeStats.daily: 必须为数组')
-    return undefined
+    problems.push('escape-stats.daily: 必须为数组')
   }
   const daily: EscapeStatsDailyBucket[] = []
   let prevDate = ''
   let seenBucketIntervals: BugInterval[] = []
-  for (let i = 0; i < rec.daily.length; i += 1) {
-    const scope = `escapeStats.daily[${String(i)}]`
-    const bucketRec = asRecord(rec.daily[i])
-    if (bucketRec === null) {
-      problems.push(`${scope}: 必须为对象`)
-      continue
-    }
-    checkUnknownKeys(bucketRec, DAILY_BUCKET_KEYS, scope, problems)
-    const date = parseDateOnly(bucketRec.date, `${scope}.date`, problems)
-    if (date !== '' && prevDate !== '' && date <= prevDate) {
-      problems.push(`${scope}.date: 必须严格按日期升序排列 (${date} <= ${prevDate})`)
-    }
-    if (date !== '') prevDate = date
-    const base = parseStatsBucket(bucketRec, scope, problems)
-    if (base.bugIntervals !== undefined) {
-      if (bugIntervalsOverlap(seenBucketIntervals, base.bugIntervals)) {
-        problems.push(`${scope}.bugIntervals: 与其他桶编号重叠`)
+  if (Array.isArray(rec.daily)) {
+    for (let i = 0; i < rec.daily.length; i += 1) {
+      const scope = `escape-stats.daily[${String(i)}]`
+      const bucketRec = asRecord(rec.daily[i])
+      if (bucketRec === null) {
+        problems.push(`${scope}: 必须为对象`)
+        continue
       }
-      seenBucketIntervals = mergeBugIntervals(seenBucketIntervals, base.bugIntervals)
+      checkUnknownKeys(bucketRec, DAILY_BUCKET_KEYS, scope, problems)
+      const date = parseDateOnly(bucketRec.date, `${scope}.date`, problems)
+      if (date !== '' && prevDate !== '' && date <= prevDate) {
+        problems.push(`${scope}.date: 必须严格按日期升序排列 (${date} <= ${prevDate})`)
+      }
+      if (date !== '') prevDate = date
+      const base = parseStatsBucket(bucketRec, scope, problems)
+      if (base.bugIntervals !== undefined) {
+        if (bugIntervalsOverlap(seenBucketIntervals, base.bugIntervals)) {
+          problems.push(`${scope}.bugIntervals: 与其他桶编号重叠`)
+        }
+        seenBucketIntervals = mergeBugIntervals(seenBucketIntervals, base.bugIntervals)
+      }
+      daily.push({ date, ...base })
     }
-    daily.push({ date, ...base })
   }
-  const summary: EscapeStatsColdSummary = { windowDays, asOf, olderFixedCount, daily }
+  const summary: BacklogEscapeStatsFile = { version: 1, updatedAt, windowDays, asOf, olderFixedCount, daily }
   if (rec.undatedFixed !== undefined) {
     const uRec = asRecord(rec.undatedFixed)
     if (uRec === null) {
-      problems.push('escapeStats.undatedFixed: 必须为对象')
+      problems.push('escape-stats.undatedFixed: 必须为对象')
     } else {
-      checkUnknownKeys(uRec, UNDATED_BUCKET_KEYS, 'escapeStats.undatedFixed', problems)
-      const undatedBucket = parseStatsBucket(uRec, 'escapeStats.undatedFixed', problems)
+      checkUnknownKeys(uRec, UNDATED_BUCKET_KEYS, 'escape-stats.undatedFixed', problems)
+      const undatedBucket = parseStatsBucket(uRec, 'escape-stats.undatedFixed', problems)
       if (undatedBucket.bugIntervals !== undefined && bugIntervalsOverlap(seenBucketIntervals, undatedBucket.bugIntervals)) {
-        problems.push('escapeStats.undatedFixed.bugIntervals: 与 daily 桶编号重叠')
+        problems.push('escape-stats.undatedFixed.bugIntervals: 与 daily 桶编号重叠')
       }
       summary.undatedFixed = undatedBucket
     }
   }
-  return summary
+  return { stats: problems.length === 0 ? summary : null, problems }
+}
+
+export function renderBacklogEscapeStatsFile(stats: BacklogEscapeStatsFile): string {
+  return `${JSON.stringify(stats, null, 2)}\n`
+}
+
+export function totalFixedCountInEscapeStats(stats: EscapeStatsColdSummary): number {
+  let total = stats.olderFixedCount
+  for (const bucket of stats.daily) total += bucket.fixedCount
+  if (stats.undatedFixed !== undefined) total += stats.undatedFixed.fixedCount
+  return total
 }
 
 function parseEpoch(raw: unknown, idx: number, problems: string[]): BacklogArchiveEpoch | null {
@@ -658,18 +680,12 @@ export function parseBacklogArchiveLedger(raw: unknown): {
     )
   }
 
-  let escapeStats: EscapeStatsColdSummary | undefined
-  if (root.escapeStats !== undefined) {
-    escapeStats = parseEscapeStats(root.escapeStats, problems)
-  }
-
   const ledger: BacklogArchiveLedger = {
     version: 1,
     updatedAt,
     watermark: { maxPrunedBugId, maxPrunedIssueDate },
     epochs,
   }
-  if (escapeStats !== undefined) ledger.escapeStats = escapeStats
 
   return { ledger: problems.length === 0 ? ledger : null, problems }
 }
@@ -690,21 +706,43 @@ export function renderBacklogArchiveLedger(ledger: BacklogArchiveLedger): string
   return `${JSON.stringify(ledger, null, 2)}\n`
 }
 
+type JsonReadResult =
+  | { exists: false }
+  | { exists: true; error: string }
+  | { exists: true; parsed: unknown }
+
+function readJsonFileSafe(root: string, relPath: string): JsonReadResult {
+  const filePath = join(root, relPath)
+  if (!existsSync(filePath)) return { exists: false }
+  try {
+    return { exists: true, parsed: JSON.parse(readFileSync(filePath, 'utf8')) }
+  } catch (error) {
+    return { exists: true, error: `${relPath}: JSON 解析失败 (${errorMessage(error)})` }
+  }
+}
+
 export function readBacklogArchiveLedger(root: string): {
   exists: boolean
   ledger: BacklogArchiveLedger | null
   problems: string[]
 } {
-  const filePath = join(root, LEDGER_REL_PATH)
-  if (!existsSync(filePath)) return { exists: false, ledger: null, problems: [] }
-  let parsed: unknown
-  try {
-    parsed = JSON.parse(readFileSync(filePath, 'utf8'))
-  } catch (error) {
-    return { exists: true, ledger: null, problems: [`${LEDGER_REL_PATH}: JSON 解析失败 (${errorMessage(error)})`] }
-  }
-  const { ledger, problems } = parseBacklogArchiveLedger(parsed)
+  const raw = readJsonFileSafe(root, LEDGER_REL_PATH)
+  if (!raw.exists) return { exists: false, ledger: null, problems: [] }
+  if ('error' in raw) return { exists: true, ledger: null, problems: [raw.error] }
+  const { ledger, problems } = parseBacklogArchiveLedger(raw.parsed)
   return { exists: true, ledger, problems }
+}
+
+export function readBacklogEscapeStatsFile(root: string): {
+  exists: boolean
+  stats: BacklogEscapeStatsFile | null
+  problems: string[]
+} {
+  const raw = readJsonFileSafe(root, ESCAPE_STATS_REL_PATH)
+  if (!raw.exists) return { exists: false, stats: null, problems: [] }
+  if ('error' in raw) return { exists: true, stats: null, problems: [raw.error] }
+  const { stats, problems } = parseBacklogEscapeStatsFile(raw.parsed)
+  return { exists: true, stats, problems }
 }
 
 export function derivePrunedIds(ledger: BacklogArchiveLedger): DerivedPrunedIndex {
@@ -877,6 +915,32 @@ export function backlogLedgerProblems(backlogRoot: string): string[] {
     }
   }
   return problems
+}
+
+export function backlogEscapeStatsProblems(backlogRoot: string): string[] {
+  const repoRoot = join(backlogRoot, '..')
+  const statsRead = readBacklogEscapeStatsFile(repoRoot)
+  if (statsRead.exists && statsRead.problems.length > 0) {
+    return statsRead.problems
+  }
+  const ledgerRead = readBacklogArchiveLedger(repoRoot)
+  if (!ledgerRead.exists || ledgerRead.ledger === null) {
+    return []
+  }
+  const derived = derivePrunedIds(ledgerRead.ledger)
+  const expectedFixed = countBugIntervals(derived.bugIntervals) - derived.nonFixedBugIds.size
+  if (expectedFixed <= 0) return []
+  if (!statsRead.exists || statsRead.stats === null) {
+    return [`${LEDGER_REL_PATH}: 已剪枝 ${String(expectedFixed)} 张已修缺陷卡，但缺少 ${ESCAPE_STATS_REL_PATH}`]
+  }
+  const actualFixed = totalFixedCountInEscapeStats(statsRead.stats)
+  if (actualFixed !== expectedFixed) {
+    return [
+      `${ESCAPE_STATS_REL_PATH}: 累计已修卡数 (${String(actualFixed)}) `
+      + `与 ${LEDGER_REL_PATH} 已剪枝已修卡数 (${String(expectedFixed)}) 不一致`,
+    ]
+  }
+  return []
 }
 
 interface MutableBucket {
@@ -1056,7 +1120,7 @@ function expandBucketRecords(
     const classId = classPool[i] ?? 1
     records.push({
       bugId,
-      file: `${LEDGER_REL_PATH}#${bugId}`,
+      file: `${ESCAPE_STATS_REL_PATH}#${bugId}`,
       pool: 'fixed',
       date,
       classId,
@@ -1069,12 +1133,11 @@ function expandBucketRecords(
 }
 
 export function buildPrunedColdBugsForStats(
-  ledger: BacklogArchiveLedger,
+  stats: EscapeStatsColdSummary | null | undefined,
   labelForClassId: (classId: number) => string,
   existingBugIds?: ReadonlySet<string>,
 ): ColdEscapeBugRecord[] {
-  const stats = ledger.escapeStats
-  if (stats === undefined) return []
+  if (stats === null || stats === undefined) return []
   const records: ColdEscapeBugRecord[] = []
   for (const bucket of stats.daily) {
     records.push(
@@ -1091,7 +1154,7 @@ export function buildPrunedColdBugsForStats(
     if (existingBugIds?.has(bugId) === true) continue
     records.push({
       bugId,
-      file: `${LEDGER_REL_PATH}#${bugId}`,
+      file: `${ESCAPE_STATS_REL_PATH}#${bugId}`,
       pool: 'fixed',
       date: '1970-01-01',
       classId: 1,

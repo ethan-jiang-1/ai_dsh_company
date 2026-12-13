@@ -4,7 +4,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { basename, join, resolve } from 'node:path'
 import { parseFrontmatter } from '../core/repo-markdown.ts'
-import { buildPrunedColdBugsForStats, readBacklogArchiveLedger } from './backlog-ledger.ts'
+import { buildPrunedColdBugsForStats, readBacklogEscapeStatsFile } from './backlog-ledger.ts'
 
 /** Canonical 13 failure classes aligned with `tests/failure-classes.md`. */
 export const CANONICAL_FAILURE_CLASSES = [
@@ -171,14 +171,14 @@ export function loadBugRecords({
     const archiveDir = resolve(fixedDir, '..')
     if (basename(archiveDir) === '_archive') {
       const repoRoot = resolve(archiveDir, '../..')
-      const ledgerResult = readBacklogArchiveLedger(repoRoot)
-      if (ledgerResult.exists && ledgerResult.problems.length > 0) {
-        throw new Error(`ledger.json 无效，无法聚合逃逸统计：${ledgerResult.problems.join('; ')}`)
+      const statsResult = readBacklogEscapeStatsFile(repoRoot)
+      if (statsResult.exists && statsResult.problems.length > 0) {
+        throw new Error(`escape-stats.json 无效，无法聚合逃逸统计：${statsResult.problems.join('; ')}`)
       }
-      if (ledgerResult.ledger !== null) {
+      if (statsResult.stats !== null) {
         const existingBugIds = new Set(records.map(r => r.bugId))
         const cold = buildPrunedColdBugsForStats(
-          ledgerResult.ledger,
+          statsResult.stats,
           classLabelForId,
           existingBugIds,
         )

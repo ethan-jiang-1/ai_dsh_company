@@ -7,7 +7,9 @@ import { coverageReport, fixedBugs, renderCoverage } from '../../tools/lib/repo/
 import { classLabelForId, computeEscapeRateLedger, extractBugModules, loadBugRecords, parseFrontmatterDate } from '../../tools/lib/repo/escape-ledger.ts'
 import {
   BUG_COVERAGE_RATCHET_SINCE,
+  ESCAPE_STATS_REL_PATH,
   LEDGER_REL_PATH,
+  backlogEscapeStatsProblems,
   backlogLedgerProblems,
   bugIntervalsContain,
   buildPrunedColdBugsForStats,
@@ -28,9 +30,13 @@ import {
   mergeBugIntervals,
   normalizeBugIntervals,
   parseBacklogArchiveLedger,
+  parseBacklogEscapeStatsFile,
   readBacklogArchiveLedger,
+  readBacklogEscapeStatsFile,
   renderBacklogArchiveLedger,
+  renderBacklogEscapeStatsFile,
   rollEscapeStats,
+  totalFixedCountInEscapeStats,
 } from '../../tools/lib/repo/backlog-ledger.ts'
 
 const temps: string[] = []
@@ -115,27 +121,32 @@ describe('backlog-ledger: 闭式 Schema 校验与查找边界', () => {
       updatedAt: '2026-12-13T01:00:00Z',
       watermark: { maxPrunedBugId: 12, maxPrunedIssueDate: '2026-10-05' },
       epochs: [validEpoch()],
-      escapeStats: {
-        windowDays: 90,
-        asOf: '2026-12-13',
-        olderFixedCount: 1,
-        undatedFixed: {
-          fixedCount: 1,
-          classCounts: { '1': 1 },
-          moduleCounts: { 'theme:old': 1 },
-          bugIntervals: [[1, 1]],
-        },
-        daily: [
-          {
-            date: '2026-11-20',
-            fixedCount: 2,
-            classCounts: { '1': 1, '9': 1 },
-            moduleCounts: { 'checks/a.ts': 2 },
-            bugIntervals: [[10, 11]],
-          },
-        ],
-      },
     }
+    const statsPayload = {
+      version: 1,
+      updatedAt: '2026-12-13T01:00:00Z',
+      windowDays: 90,
+      asOf: '2026-12-13',
+      olderFixedCount: 1,
+      undatedFixed: {
+        fixedCount: 1,
+        classCounts: { '1': 1 },
+        moduleCounts: { 'theme:old': 1 },
+        bugIntervals: [[1, 1]],
+      },
+      daily: [
+        {
+          date: '2026-11-20',
+          fixedCount: 2,
+          classCounts: { '1': 1, '9': 1 },
+          moduleCounts: { 'checks/a.ts': 2 },
+          bugIntervals: [[10, 11]],
+        },
+      ],
+    }
+    const parsedStats = parseBacklogEscapeStatsFile(statsPayload)
+    expect(parsedStats.problems).toEqual([])
+    expect(parsedStats.stats).not.toBeNull()
     const parsed = parseBacklogArchiveLedger(full)
     expect(parsed.problems).toEqual([])
     expect(parsed.ledger).not.toBeNull()
@@ -185,18 +196,6 @@ describe('backlog-ledger: 闭式 Schema 校验与查找边界', () => {
         },
         'not-an-obj',
       ],
-      escapeStats: {
-        windowDays: 0,
-        asOf: 'invalid',
-        olderFixedCount: -1,
-        extraStats: true,
-        daily: [
-          'not-obj',
-          { date: '2026-11-20', fixedCount: 1, classCounts: { '99': 1, '': 1 }, moduleCounts: { a: 3 }, bugIntervals: [[1, 2]], extraB: 1 },
-          { date: '2026-11-19', fixedCount: 1, classCounts: 'bad', moduleCounts: null, bugIntervals: [[1, 1]] },
-        ],
-        undatedFixed: 'not-obj',
-      },
     }
     const { ledger, problems } = parseBacklogArchiveLedger(broken)
     expect(ledger).toBeNull()
@@ -205,11 +204,30 @@ describe('backlog-ledger: 闭式 Schema 校验与查找边界', () => {
     expect(joined).toContain('ledger.version')
     expect(joined).toContain('extraWm')
     expect(joined).toContain('必须为不含 / 的非空目录名')
-    expect(joined).toContain('classCounts 总和')
-    expect(joined).toContain('严格按日期升序排列')
+
+    expect(parseBacklogEscapeStatsFile(null).problems[0]).toContain('JSON 对象')
+    const brokenStats = parseBacklogEscapeStatsFile({
+      version: 2,
+      updatedAt: 'bad',
+      windowDays: 0,
+      asOf: 'invalid',
+      olderFixedCount: -1,
+      extraStats: true,
+      daily: [
+        'not-obj',
+        { date: '2026-11-20', fixedCount: 1, classCounts: { '99': 1, '': 1 }, moduleCounts: { a: 3 }, bugIntervals: [[1, 2]], extraB: 1 },
+        { date: '2026-11-19', fixedCount: 1, classCounts: 'bad', moduleCounts: null, bugIntervals: [[1, 1]] },
+      ],
+      undatedFixed: 'not-obj',
+    })
+    expect(brokenStats.stats).toBeNull()
+    const statsJoined = brokenStats.problems.join('\n')
+    expect(statsJoined).toContain('escape-stats.version')
+    expect(statsJoined).toContain('classCounts 总和')
+    expect(statsJoined).toContain('严格按日期升序排列')
   })
 
-  it('拒绝跨 epoch 重叠、重复 settledIssues/research、nonFixed 与 postRatchet 冲突及 watermark 失配', () => {
+  it('拒绝跨 epoch 重叠、重复 settledIssues/research、nonFixed 与 postRatchet 冲突及 watermark/escape-stats 失配', () => {
     const ep1 = validEpoch()
     const ep2 = {
       ...validEpoch(),
@@ -223,15 +241,6 @@ describe('backlog-ledger: 闭式 Schema 校验与查找边界', () => {
       updatedAt: '2026-12-13T00:00:00Z',
       watermark: { maxPrunedBugId: 1, maxPrunedIssueDate: '2026-01-01' },
       epochs: [ep1, ep2],
-      escapeStats: {
-        windowDays: 90,
-        asOf: '2026-12-13',
-        olderFixedCount: 0,
-        daily: [
-          { date: '2026-11-10', fixedCount: 1, classCounts: { '1': 1 }, moduleCounts: {}, bugIntervals: [[3, 3]] },
-        ],
-        undatedFixed: { fixedCount: 1, classCounts: { '1': 1 }, moduleCounts: {}, bugIntervals: [[3, 3]] },
-      },
     })
     const msg = problems.join('\n')
     expect(msg).toContain('重复 epoch id')
@@ -241,7 +250,19 @@ describe('backlog-ledger: 闭式 Schema 校验与查找边界', () => {
     expect(msg).toContain('不能包含非已修撤回卡')
     expect(msg).toContain('maxPrunedBugId')
     expect(msg).toContain('maxPrunedIssueDate')
-    expect(msg).toContain('与 daily 桶编号重叠')
+
+    const overlapStats = parseBacklogEscapeStatsFile({
+      version: 1,
+      updatedAt: '2026-12-13T00:00:00Z',
+      windowDays: 90,
+      asOf: '2026-12-13',
+      olderFixedCount: 0,
+      daily: [
+        { date: '2026-11-10', fixedCount: 1, classCounts: { '1': 1 }, moduleCounts: {}, bugIntervals: [[3, 3]] },
+      ],
+      undatedFixed: { fixedCount: 1, classCounts: { '1': 1 }, moduleCounts: {}, bugIntervals: [[3, 3]] },
+    })
+    expect(overlapStats.problems.join('\n')).toContain('与 daily 桶编号重叠')
   })
 })
 
@@ -302,15 +323,13 @@ describe('backlog-ledger: 盘面读取、L0-L1 非重检查与逃逸滚动统计
     expect(rolled.olderFixedCount).toBe(3)
     expect(rolled.daily.map(d => d.date)).toEqual(['2026-12-25'])
 
-    const ledgerWithStats = {
-      ...emptyBacklogArchiveLedger('2026-12-13T00:00:00Z'),
-      escapeStats: first,
-    }
     const cold = buildPrunedColdBugsForStats(
-      ledgerWithStats,
+      first,
       id => `Class-${String(id)}`,
       new Set(['BUG-011']),
     )
+    expect(buildPrunedColdBugsForStats(null, id => String(id))).toEqual([])
+    expect(totalFixedCountInEscapeStats(first)).toBe(4)
     // BUG-011 skipped due to existingBugIds; BUG-010 (daily) + BUG-001 (undated) + COLD-OLDER-1 (older)
     expect(cold.map(c => c.bugId).sort()).toEqual(['BUG-001', 'BUG-010', 'COLD-OLDER-1'])
     const computed = computeEscapeRateLedger({ bugs: cold, totalCommits: 10, sinceDate: '2026-11-01' })
@@ -345,7 +364,11 @@ describe('backlog-ledger: 盘面读取、L0-L1 非重检查与逃逸滚动统计
         prunedCount: 4,
         prunedBytes: 2048,
       }],
-      escapeStats: rollEscapeStats({
+    }
+    const statsFile = {
+      version: 1 as const,
+      updatedAt: '2026-12-13T00:00:00Z',
+      ...rollEscapeStats({
         prunedFixed: [
           { bugNumber: 10, date: '2026-11-10', classId: 1, modules: ['checks/x.ts'] },
           { bugNumber: 12, date: null, classId: 9, modules: ['theme:cold'] },
@@ -355,6 +378,7 @@ describe('backlog-ledger: 盘面读取、L0-L1 非重检查与逃逸滚动统计
       }),
     }
     writeRel(root, LEDGER_REL_PATH, renderBacklogArchiveLedger(ledger))
+    writeRel(root, ESCAPE_STATS_REL_PATH, renderBacklogEscapeStatsFile(statsFile))
 
     const bugs = fixedBugs(root)
     expect(bugs.map(b => [b.id, b.opened, b.slug])).toEqual([
@@ -397,10 +421,23 @@ describe('backlog-ledger: 盘面读取、L0-L1 非重检查与逃逸滚动统计
     expect(deduped.filter(b => b.id === '010')).toHaveLength(1)
     expect(deduped.find(b => b.id === '010')?.title).toBe('BUG-010-dup.md')
 
-    // Invalid ledger.json throws loudly in both fixedBugs and loadBugRecords
+    // Invalid ledger.json throws in fixedBugs; invalid escape-stats.json throws in loadBugRecords
     writeRel(root, LEDGER_REL_PATH, '{broken')
     expect(() => fixedBugs(root)).toThrow(/ledger\.json 无效/)
-    expect(() => loadBugRecords({ fixedDir: join(root, '_backlog/_archive/fixed_bugs') })).toThrow(/ledger\.json 无效/)
+    expect(backlogEscapeStatsProblems(join(root, '_backlog'))).toEqual([])
+    writeRel(root, ESCAPE_STATS_REL_PATH, '{broken')
+    expect(readBacklogEscapeStatsFile(root).problems[0]).toContain('JSON 解析失败')
+    expect(() => loadBugRecords({ fixedDir: join(root, '_backlog/_archive/fixed_bugs') })).toThrow(/escape-stats\.json 无效/)
+
+    // Conservation checks in backlogEscapeStatsProblems
+    writeRel(root, LEDGER_REL_PATH, renderBacklogArchiveLedger(ledger))
+    expect(backlogEscapeStatsProblems(join(root, '_backlog'))[0]).toContain('JSON 解析失败')
+    writeRel(root, ESCAPE_STATS_REL_PATH, renderBacklogEscapeStatsFile({ ...statsFile, olderFixedCount: 9 }))
+    expect(backlogEscapeStatsProblems(join(root, '_backlog'))[0]).toContain('累计已修卡数')
+    rmSync(join(root, ESCAPE_STATS_REL_PATH))
+    expect(backlogEscapeStatsProblems(join(root, '_backlog'))[0]).toContain('缺少 _backlog/_archive/escape-stats.json')
+    writeRel(root, ESCAPE_STATS_REL_PATH, renderBacklogEscapeStatsFile(statsFile))
+    expect(backlogEscapeStatsProblems(join(root, '_backlog'))).toEqual([])
 
     // Direct escape-ledger helpers & edge fallback branches
     expect(classLabelForId(999)).toBe('纯逻辑 / 数据变换')
@@ -446,6 +483,14 @@ describe('backlog-ledger: 盘面读取、L0-L1 非重检查与逃逸滚动统计
       }],
     }
     writeRel(root, LEDGER_REL_PATH, renderBacklogArchiveLedger(ledger))
+    writeRel(root, ESCAPE_STATS_REL_PATH, renderBacklogEscapeStatsFile({
+      version: 1,
+      updatedAt: '2026-12-13T00:00:00Z',
+      windowDays: 90,
+      asOf: '2026-12-13',
+      olderFixedCount: 12,
+      daily: [],
+    }))
     writeRel(root, '_backlog/bugs/README.md', '# bugs\n\n未声明水位\n')
     writeRel(root, '_backlog/triggers.md', '# triggers\n\n- [dead](missing.md)\n')
 
