@@ -10,12 +10,12 @@ Status: implemented
 
 > **后续（2026-11-11）**：`project-services` 已从“未来产品类型”改为**交付模式**，
 > `references/project-services.md` 已删除；见 [delivery-mode-axis Note](2026-11-11-delivery-mode-axis.md) 与
-> [已结卡](../../../_backlog/_archive/settled_issues/2026-11-11-delivery-mode-axis.md)。本 Note 第 2 条关于“保持未来类型”的决定已被取代。
+> `settled_issue: 2026-11-11-delivery-mode-axis`。本 Note 第 2 条关于“保持未来类型”的决定已被取代。
 
-上游 = [BUG-061](../../../_backlog/_archive/fixed_bugs/BUG-061-product-type-allowed-values-drift.md) ·
-[BUG-062](../../../_backlog/_archive/fixed_bugs/BUG-062-default-product-type-contradicts-business.md) ·
-[BUG-063](../../../_backlog/_archive/fixed_bugs/BUG-063-bootstrap-process-docs-always-hardware.md)；
-证据 = [两产品结构审计](../../../_backlog/_archive/research/two-product-structure-audit/README.md) E1–E4。
+上游 = `BUG-061` ·
+`BUG-062` ·
+`BUG-063`；
+证据 = 两产品结构审计（`research:two-product-structure-audit`） E1–E4。
 
 ## 问题
 

@@ -6,7 +6,7 @@ Status: implemented
 > Pin: `tests/checks/notes-tree.test.ts`
 > Supersedes: 无
 
-> （2026-11-14；批准：用户 2026-11-14「严格按照我们 repo 的流程准备推动落地」；上游 = [卡](../../../_backlog/_archive/settled_issues/2026-11-14-notes-tree-and-carrier-gates.md)；研究 = [dsh-notes-flow-borrow](../../../_backlog/_archive/research/dsh-notes-flow-borrow/README.md)；部分被 [2026-11-30-dsh-agent-note-alignment.md](2026-11-30-dsh-agent-note-alignment.md) 取代：树形已升为 `{lifecycle}/{class}/` 深度 3 与 `notes-format` 统一 `Status:` 语法，本件保留按目录注入 `AGENTS.md` 门牌与根白名单取舍）
+> （2026-11-14；批准：用户 2026-11-14「严格按照我们 repo 的流程准备推动落地」；上游 = `settled_issue: 2026-11-14-notes-tree-and-carrier-gates`；研究 = `research:dsh-notes-flow-borrow`；部分被 [2026-11-30-dsh-agent-note-alignment.md](2026-11-30-dsh-agent-note-alignment.md) 取代：树形已升为 `{lifecycle}/{class}/` 深度 3 与 `notes-format` 统一 `Status:` 语法，本件保留按目录注入 `AGENTS.md` 门牌与根白名单取舍）
 
 ## 决定
 

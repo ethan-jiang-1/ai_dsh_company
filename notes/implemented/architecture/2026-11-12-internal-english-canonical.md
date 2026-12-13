@@ -8,7 +8,7 @@ Status: implemented
 
 > （产品层英文 canonical：persona / methods / templates / state 均已落英文单份并由英文守卫测试锁定；I2 注释/日志与 I3 开发者文档经用户 2026-11-12 明确排除；2026-11-30 从 `notes/proposed/` 毕业）
 > 批准：用户 2026-11-12「同意你的想法……要么就全英文」
-> 上游：[问题卡](../../../_backlog/_archive/settled_issues/2026-11-12-internal-english-canonical.md)
+> 上游：`settled_issue: 2026-11-12-internal-english-canonical`
 
 > 关联：表达层双语（UI / 角色显示名 / 命令回执）见 [表达层双语 Note](../feature/2026-11-12-bilingual-company.md) 与 [实施 Note](../feature/2026-11-12-i18n-expression-role-pilot.md)。
 

@@ -7,7 +7,7 @@ Status: implemented
 > Supersedes: 无
 
 > （2026-11-11；上游 = BUG-071/072/073/075；模型可见文案 + host 行为 + preset 内容 + 文档）
-> 上游 = [BUG-071](../../../_backlog/_archive/fixed_bugs/BUG-071-capability-header-not-installed-wording.md) · [BUG-072](../../../_backlog/_archive/fixed_bugs/BUG-072-support-root-can-spawn-team.md) · [BUG-073](../../../_backlog/_archive/fixed_bugs/BUG-073-readme-one-shot-child-team-tools-stale.md) · [BUG-075](../../../_backlog/_archive/fixed_bugs/BUG-075-eng-teaming-schema-rule-duplicated.md)
+> 上游 = `BUG-071` · `BUG-072` · `BUG-073` · `BUG-075`
 
 > **2026-11-11 晚 部分取代**：team 通道拆成 `team collaboration` / `team spawn (Lead only)`，guard 从
 > `spawn_teammate` 扩到 vendor 九件套，control 按座位/child 能力安装；见

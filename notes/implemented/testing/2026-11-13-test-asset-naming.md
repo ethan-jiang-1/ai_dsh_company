@@ -11,7 +11,7 @@ Status: implemented
 ## 问题
 
 上游 = 用户 2026-11-13「命名是长期受益的事：人和 agent 只看文件名就知道是什么资产」+「策略调整期，做对最重要、别短视」；
-问题卡 = [test-asset-naming-contract](../../../_backlog/_archive/settled_issues/2026-11-13-test-asset-naming-contract.md)。
+问题卡 = test-asset-naming-contract（`settled_issue: 2026-11-13-test-asset-naming-contract`）。
 
 ## 决定
 

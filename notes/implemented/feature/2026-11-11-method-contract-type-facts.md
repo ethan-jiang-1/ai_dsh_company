@@ -8,10 +8,10 @@ Status: implemented
 
 > （2026-11-11 落地；验证见下）
 
-上游 = [BUG-064](../../../_backlog/_archive/fixed_bugs/BUG-064-methods-not-product-type-aware.md) ·
-[BUG-065](../../../_backlog/_archive/fixed_bugs/BUG-065-cfo-rate-card-missing.md) ·
-[BUG-066](../../../_backlog/_archive/fixed_bugs/BUG-066-coo-person-level-staffing-without-roster.md)；
-证据 = [两产品结构审计](../../../_backlog/_archive/research/two-product-structure-audit/README.md) E6/E7。
+上游 = `BUG-064` ·
+`BUG-065` ·
+`BUG-066`；
+证据 = 两产品结构审计（`research:two-product-structure-audit`） E6/E7。
 
 ## 问题
 

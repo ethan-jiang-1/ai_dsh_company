@@ -8,7 +8,7 @@ Status: implemented
 
 ## 问题
 
-2026-12-03 完成 12 维全绿恢复后复盘发现三类「平时本地 PASS、一换人或到 CI/发版阶段才突然转黄转红」的机制断点（追踪于[问题卡](../../../_backlog/_archive/settled_issues/2026-12-03-preventive-drift-rail-hardening.md)）：
+2026-12-03 完成 12 维全绿恢复后复盘发现三类「平时本地 PASS、一换人或到 CI/发版阶段才突然转黄转红」的机制断点（追踪于`settled_issue: 2026-12-03-preventive-drift-rail-hardening`）：
 1. `notes:audit` 的活区零入链检查（`orphansAnyDoc`）未进 `pnpm verify`，文档改名/删除或新增 Note 漏挂入链时，平时本地提交完全无感，直到人工审计才暴露；同时 `checks/gates/notes-supersession.ts` 头注点名的自测文件尚未落盘。
 2. `pnpm release --bump` 只更新 `package.json`、`CHANGELOG.md` 与 `market-index.json`，未同步刷新 `market-index.staged.json` 与 `docs/reference/package-catalog.generated.md`；`pnpm release --prepare` 未调用 `writeClientBuildFingerprint`，紧接着跑 `pnpm release --verify` 时会在 `client-load-smoke` 意外拦停。
 3. `tests/repo/structure/layering.spec.ts` 只扫 `tests/**/*.spec.ts(x)` 而漏扫 `tests/checks/*.test.mjs`，且未禁止测试读取仓库根 gitignored `_dist/` 产物（`release-manifest.json` / tarball），导致本地暖树全绿的测试一进 fresh clone / CI 就因 `_dist/` 缺席而炸。

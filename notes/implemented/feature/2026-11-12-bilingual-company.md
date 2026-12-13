@@ -8,7 +8,7 @@ Status: implemented
 
 > （2026-11-12 批准并完成表达层双语落地；2026-11-30 从 `notes/proposed/` 毕业）
 > 批准：用户 2026-11-12「按流程推动落地」
-> 上游：[问题卡](../../../_backlog/_archive/settled_issues/2026-11-12-bilingual-company.md) · [研究题](../../../_backlog/_archive/research/bilingual-company/README.md)
+> 上游：`settled_issue: 2026-11-12-bilingual-company` · `research:bilingual-company`
 
 > 关联：内部产品层英文 canonical 方向由 [内部全英文 canonical Note](../architecture/2026-11-12-internal-english-canonical.md) 承接；首波表达层角色 pilot 记录见 [实施 Note](2026-11-12-i18n-expression-role-pilot.md)。
 

@@ -6,7 +6,7 @@ Status: implemented
 > Pin: `tests/client/ux/company-hq.spec.ts`
 > Supersedes: 部分 notes/implemented/feature/2026-12-09-hq-tab-vocabulary-and-native-page-tabs.md（其「为什么不选班子卡下钻」论证——该论证针对「只改入口、不改绑定」；本卡入口与绑定一起改）· 部分 notes/implemented/feature/2026-12-06-v65-slice4-chairman-hq-charter-and-inline-coaching.md（四条只读态文案随「只读视角」状态退役；`/cultivation enact`、Toast 撤销与浮层决定不受影响）
 
-> （2026-12-09）；现行合同 = [`docs/contracts/client-ui.md`](../../../docs/contracts/client-ui.md) · [`docs/contracts/cultivation.md`](../../../docs/contracts/cultivation.md)。问题卡 = `_backlog/_archive/settled_issues/2026-12-09-cultivation-drilldown-and-scene-bubble.md`（研究题 `cultivation-clarity-for-chairman`，含可行性调查与已淘汰方案）。
+> （2026-12-09）；现行合同 = [`docs/contracts/client-ui.md`](../../../docs/contracts/client-ui.md) · [`docs/contracts/cultivation.md`](../../../docs/contracts/cultivation.md)。问题卡 = `settled_issue: 2026-12-09-cultivation-drilldown-and-scene-bubble`（研究题 `cultivation-clarity-for-chairman`，含可行性调查与已淘汰方案）。
 
 ## 问题
 
@@ -24,7 +24,7 @@ Status: implemented
 - **班子卡下钻（旧否决的重新评估）**：HQ 页签名 Note 曾以「点了 CFO 却在和别的高管聊」否决下钻——那针对只改入口；本卡入口与绑定一起改，且该错觉改造前已存在（药丸点 CMO、右栏却是 CEO）。
 - **气泡自建 `AnchoredPanel`（`@position-try`）**：可行性成立（官方十余处同款），但比 Modal 多出自管焦点 / Esc / 翻转；选区按钮已提供「锚定气泡」的形态，Modal 作浮层本体覆盖窄屏降级（V7 工作量不产生）。
 - **放宽 host `adopt` 角色闸**：破坏多人分权契约与既有测试——改用「工坊会话当座位」。
-- **按圈的毛病自动生成现成句**：无真实数据源；客户端写死违反 `content-single-home`，AI 起草被 [培养入口收口卡](../../../_backlog/_archive/settled_issues/2026-10-30-cultivation-entry-followup.md) 排除。
+- **按圈的毛病自动生成现成句**：无真实数据源；客户端写死违反 `content-single-home`，AI 起草被 培养入口收口卡（`settled_issue: 2026-10-30-cultivation-entry-followup`） 排除。
 - **规矩库抽同一 `RuleList` 组件（S4-2 原口径）**：两处 UI 形态本就不同（紧凑单行 vs 卡片），强抽 = 改写两个重测试面、零用户收益；改钉行为同源（撤回互通 + 计数一致），组件统一登记后续观察。
 - **淘汰方案全表**（只补标签 / 单座位药丸 / 动词三段 / 对话优先 / 抽屉与内联展开）：见研究题定稿材料 §9。
 

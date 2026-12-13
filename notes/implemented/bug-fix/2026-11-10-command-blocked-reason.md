@@ -6,8 +6,8 @@ Status: implemented
 > Pin: `tests/host/commands/blocked-text.spec.ts`
 > Supersedes: 无
 
-> （2026-11-10 交付；上游 = [BUG-058](../../../_backlog/_archive/fixed_bugs/BUG-058-command-datablocked-reason.md)）
-> 同机制的上游决定：[runtime guard](../../../_backlog/_archive/settled_issues/2026-11-07-requirements-e2e.md) 的停写守卫
+> （2026-11-10 交付；上游 = `BUG-058`）
+> 同机制的上游决定：runtime guard（`settled_issue: 2026-11-07-requirements-e2e`） 的停写守卫
 > （C6 已判「期望语义，不是产品红」）；[命令 slug 边界](../architecture/2026-11-10-command-slug-boundary.md)（同一命令面的
 > 输入边界；本 Note 不覆盖它）；只读扩展见 [只读命令用会话 workspace](2026-11-10-readonly-command-session-workspace.md)。
 

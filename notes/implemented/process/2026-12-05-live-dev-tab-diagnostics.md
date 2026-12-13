@@ -7,7 +7,7 @@ Status: implemented
 > Supersedes: 无
 
 > （2026-12-05）
-> 上游卡：[2026-12-05-live-dev-tab-incident-probe](../../../_backlog/_archive/settled_issues/2026-12-05-live-dev-tab-incident-probe.md)
+> 上游卡：`settled_issue: 2026-12-05-live-dev-tab-incident-probe`
 
 ## 问题
 

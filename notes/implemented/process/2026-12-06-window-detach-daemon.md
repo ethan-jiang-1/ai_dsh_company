@@ -6,7 +6,7 @@ Status: implemented
 > Pin: `tests/checks/dev-instance-and-probe.test.ts`
 > Supersedes: 部分 notes/implemented/process/2026-11-30-window-one-command-start.md
 
-> （2026-12-06）；关联已修缺陷卡 = [`BUG-575`](../../../_backlog/_archive/fixed_bugs/BUG-575-pnpm-window-foreground-task-killed-on-agent-turn-or-restart.md)；两轮独立只读盲审 `APPROVE`（0 blocker）；触发与运行规则 = [`.agents/skills/web-window-ops/SKILL.md`](../../../.agents/skills/web-window-ops/SKILL.md) · [`docs/guides/demo-scenes.md`](../../../docs/guides/demo-scenes.md)。
+> （2026-12-06）；关联已修缺陷卡 = `BUG-575`；两轮独立只读盲审 `APPROVE`（0 blocker）；触发与运行规则 = [`.agents/skills/web-window-ops/SKILL.md`](../../../.agents/skills/web-window-ops/SKILL.md) · [`docs/guides/demo-scenes.md`](../../../docs/guides/demo-scenes.md)。
 
 ## 问题
 

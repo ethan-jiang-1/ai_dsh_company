@@ -10,7 +10,7 @@ Status: implemented
 
 ## 问题
 
-Wave 1–3 防线落地后，仓库复盘历史 UI/UX 改动与后续逃逸的 `BUG-544..574`（详见 [ui-ux-change-regression-prevention](../../../_backlog/_archive/research/ui-ux-change-regression-prevention/README.md)），识别出四类结构性缺口：
+Wave 1–3 防线落地后，仓库复盘历史 UI/UX 改动与后续逃逸的 `BUG-544..574`（详见 `research:ui-ux-change-regression-prevention`），识别出四类结构性缺口：
 1. **架构缝建成未强制**：客户端裸 `slots.register`、模块顶层 `new Map()`/`new Set()` 单例、以及省略 `open()` 的 `resources.register` 未在 AST 层锁死上限，容易在 HMR 与多会话下引发状态串联或坏链；
 2. **契约矩阵与端到端交互旅程真空**：契约生成器未覆盖 23 个客户端注册槽位的完整 HMR `dispose()` 与六维世界矩阵（含 `ResourceRegistry` 和 `inputTriggers`），且缺少零 `src/host/`、零 `as never`/`as unknown as` 类型擦除的全客户端真实交互旅程测试；
 3. **真浏览器审计停留在空盘浅测**：`ui-scene` / `cdp-probe` 长期跑在空工作区单标签，缺少多会话/多成品压力盘、HQ 与 Hub 子页签异步提交后 `elementFromPoint` 命中与溢出检查、双主题 WCAG AA 对比度巡检、390px 窄屏设置弹窗、`ArrowDown` 键盘树遍历、空新会话焦点回归与 vendor DOM 钩子心跳；

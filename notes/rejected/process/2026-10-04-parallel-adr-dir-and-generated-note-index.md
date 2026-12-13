@@ -33,6 +33,6 @@ Status: rejected — 否决任何集中式 Note INDEX.md、文件内 Domain 头�
 
 ## 历史出处
 
-- 历史入口链信噪比审计卡（确立禁 `INDEX.md`）：[2026-10-04-doc-snr-cleanup-audit.md](../../../_backlog/_archive/settled_issues/2026-10-04-doc-snr-cleanup-audit.md)
+- 历史入口链信噪比审计卡（确立禁 `INDEX.md`）：`settled_issue: 2026-10-04-doc-snr-cleanup-audit`
 - 原决策台账退役裁决：[retire-decision-ledger-one-home.md](../../implemented/simplification/2026-12-04-retire-decision-ledger-one-home.md)
 - 现行规范：[docs/AGENTS.md](../../../docs/AGENTS.md) · [notes/README.md](../../README.md)

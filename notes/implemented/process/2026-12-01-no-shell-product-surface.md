@@ -8,7 +8,7 @@ Status: implemented
 
 > （2026-12-01）
 
-> 关联：[BUG-428](../../../_backlog/_archive/fixed_bugs/BUG-428-company-roles-mount-bash-approval-storm.md) · 前篇 [网络取证不走 bash](./2026-12-01-network-never-via-bash.md) · 工具面事实 = `vendor/dsh/packages/fs/{tool-fs,tool-fs-search}/src`（`read`/`write`/`edit`/`read_image`/`glob`/`grep`）· 成员不能提问 = [human-interface](../../../packages/company-pack/content/generic/human-interface.md)
+> 关联：`BUG-428` · 前篇 [网络取证不走 bash](./2026-12-01-network-never-via-bash.md) · 工具面事实 = `vendor/dsh/packages/fs/{tool-fs,tool-fs-search}/src`（`read`/`write`/`edit`/`read_image`/`glob`/`grep`）· 成员不能提问 = [human-interface](../../../packages/company-pack/content/generic/human-interface.md)
 
 ## 问题
 

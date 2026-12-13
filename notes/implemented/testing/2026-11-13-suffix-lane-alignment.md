@@ -12,7 +12,7 @@ Status: implemented
 
 ## 问题
 
-上游 = 用户 2026-11-13 四行对齐表 +「一次做对」；卡 = [suffix-lane-alignment](../../../_backlog/_archive/settled_issues/2026-11-13-suffix-lane-alignment.md)。
+上游 = 用户 2026-11-13 四行对齐表 +「一次做对」；卡 = suffix-lane-alignment（`settled_issue: 2026-11-13-suffix-lane-alignment`）。
 
 ## 决定
 

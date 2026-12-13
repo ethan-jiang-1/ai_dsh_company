@@ -10,7 +10,7 @@ Status: implemented
 
 ## 问题
 
-上游 = [已结实施卡](../../../_backlog/_archive/settled_issues/2026-11-26-dsh-native-ux-upgrade.md)；依据 = [可行性研究总纲](../../../_backlog/_archive/research/dsh-native-ux-feasibility/README.md)（含 [L0–L3 安全矩阵](../../../_backlog/_archive/research/dsh-native-ux-feasibility/2026-11-26-dsh-extension-surface-feasibility.md)、[E1–E3 真机实证](../../../_backlog/_archive/research/dsh-native-ux-feasibility/2026-11-26-live-experiments-e1-e3.md)、[E4 迁移图谱](../../../_backlog/_archive/research/dsh-native-ux-feasibility/2026-11-26-gates-and-migration-map-e4.md)）。
+上游 = `settled_issue: 2026-11-26-dsh-native-ux-upgrade`；依据 = 可行性研究总纲（`research:dsh-native-ux-feasibility`）（含 L0–L3 安全矩阵（`research:dsh-native-ux-feasibility/2026-11-26-dsh-extension-surface-feasibility.md`）、E1–E3 真机实证（`research:dsh-native-ux-feasibility/2026-11-26-live-experiments-e1-e3.md`）、E4 迁移图谱（`research:dsh-native-ux-feasibility/2026-11-26-gates-and-migration-map-e4.md`））。
 
 ## 决定
 

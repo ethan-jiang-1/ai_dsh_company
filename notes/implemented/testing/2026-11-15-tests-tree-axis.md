@@ -6,7 +6,7 @@ Status: implemented
 > Pin: `tests/repo/structure/mirror.spec.ts`
 > Supersedes: 无
 
-> （2026-11-15 落地；卡 = [tests-tree-axis](../../../_backlog/_archive/settled_issues/2026-11-15-tests-tree-axis.md)，研究 = [tests-src-correspondence](../../../_backlog/_archive/research/tests-src-correspondence/README.md)）
+> （2026-11-15 落地；卡 = tests-tree-axis（`settled_issue: 2026-11-15-tests-tree-axis`），研究 = `research:tests-src-correspondence`）
 
 > 上游 = 用户 2026-11-15「测试底下要拆分出的子目录，最好是跟源码能对应起来」+ 研究题实测：244 个 spec 里 100 个（41%）没有源码对象；`tests/host` 9/11、`tests/client` 6/6、`src/lib` 与 `tests/lib` 同为平铺。本轮只动测试树与四份文档，不动源码面。
 

@@ -8,7 +8,7 @@ Status: implemented
 
 > （2026-11-28）
 > 取代：无（与既定 Note 共存）
-> 上游卡：[运行态结构化留痕补齐与多角色动议诊断探针体系](../../../_backlog/_archive/settled_issues/2026-11-28-runtime-logging-and-diagnostic-probes.md)
+> 上游卡：运行态结构化留痕补齐与多角色动议诊断探针体系（`settled_issue: 2026-11-28-runtime-logging-and-diagnostic-probes`）
 
 ## 决定
 
@@ -51,4 +51,4 @@ Status: implemented
 
 - [covered] Host 三层原生留痕、Cordis `levels:{default:2}` 负控、掉锁闭环、重入与循环引用 fail-safe、`--patch` 透传、4 类反模式体检与全仓 `verify`/`typecheck`/`lint`/`dup`/`test` 均已实跑通过 → 去向：[host-observability.spec.ts](../../../tests/host/logging/host-observability.spec.ts) / [session-diagnose.spec.ts](../../../tests/session/session-diagnose.spec.ts) / [dev-install.spec.ts](../../../tests/repo/release/dev-install.spec.ts)
 - [environment-gap] 本轮未消耗真实 `DEEPSEEK_API_KEY` 新跑一轮含 `plugin:company/*` 与 `company-host.log` 的端到端立项会话，离线多角色探针已在既有真实 3 角色长会话（`8c9a7da7`）与合成事件全链夹具上验证；后续新一轮真模型演练可直接用 `pnpm diagnose --tree` 检验端到端落盘关联 → 去向：[diagnose-probe.ts](../../../probes/analyze/diagnose-probe.ts) / [run-ops.md](../../../docs/guides/run-ops.md)
-- [policy] 运行期向模型 `additionalContexts` 注入反模式软提醒明确不在本阶段范围内，待连续 3–5 场真实立项跑测用 `pnpm diagnose --tree` 量化后再另行评估；`vendor/dsh/` 上游缺陷（如跨轮 `FS_NOT_OBSERVED`、`buffer` exporter 默认阈值）严守 vendor 铁律只在本仓承接不改上游 → 去向：[2026-11-28-runtime-logging-and-diagnostic-probes.md](../../../_backlog/_archive/settled_issues/2026-11-28-runtime-logging-and-diagnostic-probes.md)
+- [policy] 运行期向模型 `additionalContexts` 注入反模式软提醒明确不在本阶段范围内，待连续 3–5 场真实立项跑测用 `pnpm diagnose --tree` 量化后再另行评估；`vendor/dsh/` 上游缺陷（如跨轮 `FS_NOT_OBSERVED`、`buffer` exporter 默认阈值）严守 vendor 铁律只在本仓承接不改上游 → 去向：`settled_issue: 2026-11-28-runtime-logging-and-diagnostic-probes`

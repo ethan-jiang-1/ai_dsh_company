@@ -11,10 +11,10 @@ Status: implemented
 > 批准：2026-12-13 用户授权（S0–S5 全程治理，含摘除 Ubuntu CI 收敛至 macOS-only；独立只读盲审 `72542051-bb57-44e5-824f-755e677dd261` VERDICT: APPROVE，blocker=0）
 >
 > 归档源卡：
-> - [门禁判定依赖本机 gitignored 残留](../../../_backlog/_archive/settled_issues/2026-12-13-gates-verdict-depends-on-local-gitignored-residue.md)
-> - [浅克隆下两道门禁静默丢判定面](../../../_backlog/_archive/settled_issues/2026-12-13-shallow-clone-silently-drops-gate-faces.md)
-> - [CI 前导占 95.6%、无路径过滤](../../../_backlog/_archive/settled_issues/2026-12-13-ci-preamble-cost-and-path-scope.md)
-> - [摘除 Ubuntu CI 收敛 macOS-only](../../../_backlog/_archive/settled_issues/2026-12-13-retire-ubuntu-ci-macos-only.md)
+> - 门禁判定依赖本机 gitignored 残留（`settled_issue: 2026-12-13-gates-verdict-depends-on-local-gitignored-residue`）
+> - 浅克隆下两道门禁静默丢判定面（`settled_issue: 2026-12-13-shallow-clone-silently-drops-gate-faces`）
+> - CI 前导占 95.6%、无路径过滤（`settled_issue: 2026-12-13-ci-preamble-cost-and-path-scope`）
+> - 摘除 Ubuntu CI 收敛 macOS-only（`settled_issue: 2026-12-13-retire-ubuntu-ci-macos-only`）
 
 ## 问题
 

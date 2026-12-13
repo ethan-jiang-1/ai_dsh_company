@@ -8,8 +8,8 @@ Status: implemented
 
 > （2026-11-10 落地；验证见下）
 
-上游 = [动议级产品类型卡](../../../_backlog/_archive/settled_issues/2026-11-10-motion-product-type.md)；
-证据 = [产品类型模型 §4](../../../_backlog/_archive/research/org-coordination-topology/2026-11-10-product-type-model.md)。
+上游 = 动议级产品类型卡（`settled_issue: 2026-11-10-motion-product-type`）；
+证据 = 产品类型模型 §4（`research:org-coordination-topology/2026-11-10-product-type-model.md`）。
 
 ## 问题
 

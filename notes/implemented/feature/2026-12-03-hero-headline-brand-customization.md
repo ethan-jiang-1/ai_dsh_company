@@ -6,7 +6,7 @@ Status: implemented
 > Pin: `tests/client/ui/brand.spec.ts`
 > Supersedes: 无
 
-> （2026-12-03）；关联已结问题卡 = [`2026-12-03-hero-headline-brand-customization.md`](../../../_backlog/_archive/settled_issues/2026-12-03-hero-headline-brand-customization.md)；两轮独立只读盲审 `APPROVE`（0 blocker）；现行合同 = [`docs/contracts/client-ui.md`](../../../docs/contracts/client-ui.md)。
+> （2026-12-03）；关联已结问题卡 = `settled_issue: 2026-12-03-hero-headline-brand-customization`；两轮独立只读盲审 `APPROVE`（0 blocker）；现行合同 = [`docs/contracts/client-ui.md`](../../../docs/contracts/client-ui.md)。
 
 ## 问题
 

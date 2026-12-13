@@ -18,7 +18,9 @@ import {
   findEpochForBugId,
   findEpochForResearch,
   findEpochForSettledIssue,
+  findPrunableArchiveRefsInMarkdown,
   idsToBugIntervals,
+  isPrunableArchiveRelPath,
   isPrunedArchiveRelPath,
   issueStemDate,
   maxBugIdInIntervals,
@@ -471,5 +473,50 @@ describe('backlog-ledger: 盘面读取、L0-L1 非重检查与逃逸滚动统计
     const bannerMsgs = backlogLivenessProblems(join(root, '_backlog')).join('\n')
     expect(bannerMsgs).toContain('frontmatter 首字段须为 status')
     expect(bannerMsgs).toContain('缺 opened: YYYY-MM-DD')
+  })
+
+  it('isPrunableArchiveRelPath 与 findPrunableArchiveRefsInMarkdown 区分可剪枝单卡与永久 hub', () => {
+    expect(isPrunableArchiveRelPath('_backlog/_archive/fixed_bugs/BUG-001-x.md')).toBe(true)
+    expect(isPrunableArchiveRelPath('_backlog/_archive/settled_issues/2026-11-01-x.md#sec')).toBe(true)
+    expect(isPrunableArchiveRelPath('_backlog/_archive/research/topic-a/README.md')).toBe(true)
+    expect(isPrunableArchiveRelPath('_backlog/_archive/research/topic-a/2026-11-01-notes.md:12-20')).toBe(true)
+
+    expect(isPrunableArchiveRelPath('_backlog/_archive/AGENTS.md')).toBe(false)
+    expect(isPrunableArchiveRelPath('_backlog/_archive/README.md')).toBe(false)
+    expect(isPrunableArchiveRelPath('_backlog/_archive/fixed_bugs/README.md')).toBe(false)
+    expect(isPrunableArchiveRelPath('_backlog/_archive/fixed_bugs/AGENTS.md')).toBe(false)
+    expect(isPrunableArchiveRelPath('_backlog/_archive/settled_issues/README.md')).toBe(false)
+    expect(isPrunableArchiveRelPath('_backlog/_archive/research/README.md')).toBe(false)
+    expect(isPrunableArchiveRelPath('_backlog/_archive/research/')).toBe(false)
+    expect(isPrunableArchiveRelPath('_backlog/_archive/research/<slug>/')).toBe(false)
+    expect(isPrunableArchiveRelPath('_backlog/_archive/research/**')).toBe(false)
+    expect(isPrunableArchiveRelPath('_backlog/_archive/legacy/suspended.md')).toBe(false)
+    expect(isPrunableArchiveRelPath('_backlog/_archive/suspended_bugs/BUG-212-x.md')).toBe(false)
+
+    const md = [
+      '# Agent Note: test',
+      '',
+      'Status: implemented',
+      '',
+      '> Owns: `_backlog/_archive/README.md#退役约束`',
+      '',
+      '合法 hub：[fixed](../../../_backlog/_archive/fixed_bugs/README.md) 与 `_backlog/_archive/AGENTS.md`。',
+      '违规链接：[BUG-001](../../../_backlog/_archive/fixed_bugs/BUG-001-foo.md) 和 [issue](../../../_backlog/_archive/settled_issues/2026-11-01-bar.md)。',
+      '违规裸路径：`_backlog/_archive/research/topic-b/2026-11-01-doc.md:10`。',
+      '负例占位忽略：`_backlog/_archive/settled_issues/zz-probe.md` 与 `_backlog/_archive/research/<slug>/`。',
+      '```md',
+      '[fenced](../../../_backlog/_archive/fixed_bugs/BUG-002-fenced.md)',
+      '```',
+      '',
+      '[ref]: ../../../_backlog/_archive/settled_issues/2026-10-01-ref.md',
+    ].join('\n')
+
+    const hits = findPrunableArchiveRefsInMarkdown('notes/implemented/process/2026-12-13-sample.md', md)
+    expect(hits).toEqual([
+      { line: 8, target: '_backlog/_archive/fixed_bugs/BUG-001-foo.md' },
+      { line: 8, target: '_backlog/_archive/settled_issues/2026-11-01-bar.md' },
+      { line: 9, target: '_backlog/_archive/research/topic-b/2026-11-01-doc.md' },
+      { line: 15, target: '_backlog/_archive/settled_issues/2026-10-01-ref.md' },
+    ])
   })
 })

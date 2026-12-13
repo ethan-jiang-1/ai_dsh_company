@@ -10,7 +10,7 @@ Status: implemented
 
 ## 问题
 
-上游 = [状态读取 Issue](../../../_backlog/_archive/settled_issues/2026-11-20-company-file-read-state.md)。本决定只部分细化[状态根/写gate决定](../../archived/bug-fix/2026-11-13-state-root-write-gate-sweep.md)的workspace读取结果与五个消费者观察协议；根路径安全、写gate仍由旧Note拥有。补充[后三处直写Note](../../archived/bug-fix/2026-11-13-last-direct-writers.md)中的bundle-manifest现行读入口形状；不取代其写升级决定。不是新增安全机制或全仓优先级裁定。
+上游 = 状态读取 Issue（`settled_issue: 2026-11-20-company-file-read-state`）。本决定只部分细化[状态根/写gate决定](../../archived/bug-fix/2026-11-13-state-root-write-gate-sweep.md)的workspace读取结果与五个消费者观察协议；根路径安全、写gate仍由旧Note拥有。补充[后三处直写Note](../../archived/bug-fix/2026-11-13-last-direct-writers.md)中的bundle-manifest现行读入口形状；不取代其写升级决定。不是新增安全机制或全仓优先级裁定。
 
 ## 决定
 

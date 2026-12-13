@@ -6,7 +6,7 @@ Status: implemented
 > Pin: `tests/checks/adr-lookup-consistency.test.ts`
 > Supersedes: 无
 
-> （2026-12-04）；关联问题卡 = [`2026-12-04-adr-lineage-dsh-native-ssot.md`](../../../_backlog/_archive/settled_issues/2026-12-04-adr-lineage-dsh-native-ssot.md)；研究依据 = [`adr-lineage-and-disclosure`](../../../_backlog/_archive/research/adr-lineage-and-disclosure/README.md)；现行载体 = [`docs/AGENTS.md`](../../../docs/AGENTS.md)、[`notes/AGENTS.md`](../../../notes/AGENTS.md)、[`notes/rejected/AGENTS.md`](../../rejected/AGENTS.md)。
+> （2026-12-04）；关联问题卡 = `settled_issue: 2026-12-04-adr-lineage-dsh-native-ssot`；研究依据 = `research:adr-lineage-and-disclosure`；现行载体 = [`docs/AGENTS.md`](../../../docs/AGENTS.md)、[`notes/AGENTS.md`](../../../notes/AGENTS.md)、[`notes/rejected/AGENTS.md`](../../rejected/AGENTS.md)。
 > **部分已被取代（2026-12-04）**：本文中“保留单页 6 域决策台账与 `ledger-routing` 门禁”的折中部分已由 [2026-12-04-retire-decision-ledger-one-home.md](../simplification/2026-12-04-retire-decision-ledger-one-home.md) 彻底退役取代（原决策台账与门禁已整块删除，[decision-ledger-unification](../../archived/process/2026-11-14-decision-ledger-unification.md) 已归档封存）；其余四项核心机制（`.rgignore`、活跃 `notes/rejected/` 护栏与 `notes-supersession` 对称入链、`pnpm notes:for` 升级、`_backlog` 四出口负知识吐出闭环）仍完全现行。
 
 ## 问题

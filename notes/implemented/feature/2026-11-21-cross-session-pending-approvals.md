@@ -7,7 +7,7 @@ Status: implemented
 > Supersedes: 无
 
 > （2026-11-21）
-> 上游 = [BUG-292](../../../_backlog/_archive/fixed_bugs/BUG-292-cross-session-pending-approvals-not-aggregated.md)
+> 上游 = `BUG-292`
 
 ## 决定
 

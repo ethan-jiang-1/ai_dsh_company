@@ -7,7 +7,7 @@ Status: implemented
 > Supersedes: 无
 
 > （2026-12-05）
-> 上游卡：[2026-12-05-dev-single-instance-and-lock-contention](../../../_backlog/_archive/settled_issues/2026-12-05-dev-single-instance-and-lock-contention.md)
+> 上游卡：`settled_issue: 2026-12-05-dev-single-instance-and-lock-contention`
 
 ## 问题
 

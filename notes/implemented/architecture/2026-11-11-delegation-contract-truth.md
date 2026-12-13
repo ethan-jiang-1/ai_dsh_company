@@ -7,7 +7,7 @@ Status: implemented
 > Supersedes: 无
 
 > （2026-11-11；上游 = 委派合同事实纠偏卡；只改模型/合同/文档/测试，不改运行时行为）
-> 上游 = [委派合同事实纠偏](../../../_backlog/_archive/settled_issues/2026-11-11-delegation-contract-truth.md)
+> 上游 = 委派合同事实纠偏（`settled_issue: 2026-11-11-delegation-contract-truth`）
 
 > 现行语义（canonical）= 文末链接；本 Note 只留决定/理由/证据，不复制现行表。
 
@@ -46,6 +46,6 @@ Status: implemented
 
 ## 相关
 
-- 上游卡：[2026-11-11 委派合同事实纠偏](../../../_backlog/_archive/settled_issues/2026-11-11-delegation-contract-truth.md)
-- 研究题：[dsh-native-orchestration-fit](../../../_backlog/_archive/research/dsh-native-orchestration-fit/README.md)
-- 后续卡：[委派政策能力域化](../../../_backlog/_archive/settled_issues/2026-11-11-delegation-policy-capability-scoped.md)
+- 上游卡：2026-11-11 委派合同事实纠偏（`settled_issue: 2026-11-11-delegation-contract-truth`）
+- 研究题：`research:dsh-native-orchestration-fit`
+- 后续卡：委派政策能力域化（`settled_issue: 2026-11-11-delegation-policy-capability-scoped`）

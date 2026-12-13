@@ -10,7 +10,7 @@ Status: implemented
 
 ## 问题
 
-上游 = [实施卡](../../../_backlog/_archive/settled_issues/2026-11-20-quality-prevention-contract-pilot.md)；依据 = [研究题](../../../_backlog/_archive/research/quality-prevention/README.md)。
+上游 = `settled_issue: 2026-11-20-quality-prevention-contract-pilot`；依据 = `research:quality-prevention`。
 
 
 连续修复保护了已见样本，但新增成员、共享判据退化或消费者漏接仍可能等待下一轮探索才发现。本批让content的成员与关系自然进入既有自动回归，用独立业务锚点防止生产清单与测试一同缩小，并让开发入口要求相称证据。这是针对性自动防回归试点；没有改变packages/company-pack的生产实现，不能据此预测下一轮exploratory会少发现多少缺陷。用户随后明确该疑问不是新增生产修改要求，按原范围交付。
@@ -42,7 +42,7 @@ Status: implemented
 
 ## 验证
 
-原[卡中验收](../../../_backlog/_archive/settled_issues/2026-11-20-quality-prevention-contract-pilot.md)逐项保留；确定性资产、方法触发/互补走查及独立语义审完成。实际命令如下。
+原卡中验收（`settled_issue: 2026-11-20-quality-prevention-contract-pilot`）逐项保留；确定性资产、方法触发/互补走查及独立语义审完成。实际命令如下。
 
 
 | 层 | 失败类 | 实跑命令与负控 |
@@ -66,5 +66,5 @@ Status: implemented
 ## 未覆盖轴
 
 - [covered] 原验收的确定性合同、两消费者与独立业务锚点均有常驻证据，不是枚举BUG标题数 → [content-family](../../../tests/checks/content-family.test.ts)。
-- [policy] 安装、浏览器、真模型、发布与指纹/presence/catalog新资产不在本批范围 → [上游卡](../../../_backlog/_archive/settled_issues/2026-11-20-quality-prevention-contract-pilot.md)。
+- [policy] 安装、浏览器、真模型、发布与指纹/presence/catalog新资产不在本批范围 → `settled_issue: 2026-11-20-quality-prevention-contract-pilot`。
 - [unprovable] 单轮不能证明长期缺陷率下降或自动发现任意新增读取需求；必须性仍由需求与独立业务锚点维护 → [业务bootstrap锚点](../../../tests/host/run-bundle/bootstrap.spec.ts)。

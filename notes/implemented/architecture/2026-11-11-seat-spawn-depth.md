@@ -7,7 +7,7 @@ Status: implemented
 > Supersedes: 无
 
 > （2026-11-11；上游 = BUG-079；host 座位/能力表 + tests）
-> 上游 = [BUG-079](../../../_backlog/_archive/fixed_bugs/BUG-079-ceo-teammate-spawn-header-no-child-channel.md)
+> 上游 = `BUG-079`
 
 ## 决定
 

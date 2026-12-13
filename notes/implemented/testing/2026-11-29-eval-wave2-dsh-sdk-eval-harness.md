@@ -7,7 +7,7 @@ Status: implemented
 > Supersedes: 无
 
 > （2026-11-29）
-> 上游卡：[Eval Wave 2 问题卡](../../../_backlog/_archive/settled_issues/2026-11-29-eval-wave2-dsh-sdk-eval-harness.md)
+> 上游卡：Eval Wave 2 问题卡（`settled_issue: 2026-11-29-eval-wave2-dsh-sdk-eval-harness`）
 
 > 关联：延续 [Eval Wave 0 Note](../../archived/testing/2026-11-29-agent-eval-constitution-and-dsh-native-roadmap.md) 与 [Eval Wave 1 Note](2026-11-29-eval-wave1-diet-and-minefield-oracle.md)，落地 Eval Wave 2。
 
@@ -54,4 +54,4 @@ Status: implemented
 
 - [covered] DSH-SDK 隔离多跑底座、只读快照 `Rc/Mb`（含 `T=0`）、No-op/Gold 前置自检、无偏 `pass@k`/`pass^k` 与噪声底双控、`M_old=1` 条件 NFR 一票 veto、三元组锁、非喂答案产品定义场景吸收及 keyless `--mock` 全链路故障注入均已实现并实跑全绿 → [behavior-eval.ts](../../../tools/lib/eval/behavior-eval.ts) / [behavior-eval-cases.ts](../../../tools/lib/eval/behavior-eval-cases.ts) / [behavior-eval.entry.ts](../../../checks/lanes/behavior-eval.entry.ts)
 - [environment-gap] 真实 `DEEPSEEK_API_KEY` 多角色 `repeat>=3` 在线评估按 [policy §P3](../../../docs/policy.md) 仅在人工在场模型验收档显式触发（已验证 CLI help 与参数/凭据校验通路，未在无人值守自动化环节消费多角色真模型配额） → [behavior-eval.entry.ts](../../../checks/lanes/behavior-eval.entry.ts)
-- [policy] 15–20 题行为题集、DSH `message-feedback` 脱敏回流、`quality-loop-verifier` TPR/TNR/Youden J 校准（Wave 3 已结归档）及 50+ 工具面静态瘦身与规则代谢（Wave 4 已结归档）已按计划全部落地 → [Eval Wave 3 问题卡（已结归档）](../../../_backlog/_archive/settled_issues/2026-11-29-eval-wave3-behavioral-corpus-and-verifier-calibration.md) / [Eval Wave 4 问题卡（已结归档）](../../../_backlog/_archive/settled_issues/2026-11-29-eval-wave4-tool-diet-rule-metabolism-and-escape-ledger.md)
+- [policy] 15–20 题行为题集、DSH `message-feedback` 脱敏回流、`quality-loop-verifier` TPR/TNR/Youden J 校准（Wave 3 已结归档）及 50+ 工具面静态瘦身与规则代谢（Wave 4 已结归档）已按计划全部落地 → Eval Wave 3 问题卡（已结归档）（`settled_issue: 2026-11-29-eval-wave3-behavioral-corpus-and-verifier-calibration`） / Eval Wave 4 问题卡（已结归档）（`settled_issue: 2026-11-29-eval-wave4-tool-diet-rule-metabolism-and-escape-ledger`）

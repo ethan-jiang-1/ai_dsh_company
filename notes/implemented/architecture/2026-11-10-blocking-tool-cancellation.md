@@ -6,7 +6,7 @@ Status: implemented
 > Pin: `tests/lib/shared/abortable.spec.ts`
 > Supersedes: 无
 
-> （2026-11-10 交付；上游 = [BUG-053](../../../_backlog/_archive/fixed_bugs/BUG-053-cancel-does-not-abort-subagent-retry.md)）
+> （2026-11-10 交付；上游 = `BUG-053`）
 > 相关：[retry 声明面/深度单源](2026-11-09-delegation-surface-single-source.md)（同一原语的上一条约束）。
 
 ## 问题

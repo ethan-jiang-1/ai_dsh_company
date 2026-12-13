@@ -180,7 +180,7 @@ Status: <状态>
 | 门禁 | 判据 |
 |---|---|
 | `notes-tree` | 顶层 lifecycle 闭集、二级 class 闭集、深度 3、文件名 `yyyy-mm-dd-slug.md`、根白名单、`INDEX.md` 红（[对齐 Note](./implemented/process/2026-11-30-dsh-agent-note-alignment.md)；门牌注入 = [载体门 Note](./implemented/process/2026-11-14-notes-tree-and-carrier-gates.md)）。 |
-| `notes-format` | 头部三行语法、状态与目录同轴、`## 问题` 开头、各 lifecycle 必需节、implemented 禁提案期标题、`## 备选方案` 必载、**三边（判据 = §五；全部 implemented，不按日期）**、全部 implemented `## 验证` 无收据。 |
+| `notes-format` | 头部三行语法、状态与目录同轴、`## 问题` 开头、各 lifecycle 必需节、implemented 禁提案期标题、`## 备选方案` 必载、**三边（判据 = §五；全部 implemented，不按日期）**、全部 implemented `## 验证` 无收据、活跃 `implemented/rejected` 禁直连可剪枝 `_backlog/_archive/` 单卡/研究（写逻辑 ID）。 |
 | `notes-archive-seal` | `archived/` 只许 class 目录 + `AGENTS.md` + `manifest.json`；每件 sha256 与 manifest 一致；**append-only**（相对 HEAD 不许改/删已封存项）。 |
 | `notes-supersession` | 说「取代/部分取代」的新文，旧文必须出现新文文件名（archived 豁免）；全部 `implemented` Note 须有活区或其它 `implemented` Note 入链（`orphansAnyDoc === 0`）；全部活跃 `rejected` Note 须有活 `docs/**/*.md` 入链（`rejectedOrphansDocs === 0`）。 |
 | `proposal-scheduled` | `proposed/` 只收已批 RFC：头部 12 个结构行内有「批准：」、`## 验收标准` 非空、状态仍是 `Status: proposed`。 |

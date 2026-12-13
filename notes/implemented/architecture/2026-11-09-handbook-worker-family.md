@@ -6,7 +6,7 @@ Status: implemented
 > Pin: `tests/host/prompt/handbook.spec.ts`
 > Supersedes: 无
 
-> （2026-11-09 交付；上游 = [BUG-047](../../../_backlog/_archive/fixed_bugs/BUG-047-worker-family-handbook-scope.md)；根因同 [delegation-surface-single-source](2026-11-09-delegation-surface-single-source.md)：期望源不覆盖后加 profile）
+> （2026-11-09 交付；上游 = `BUG-047`；根因同 [delegation-surface-single-source](2026-11-09-delegation-surface-single-source.md)：期望源不覆盖后加 profile）
 
 ## 问题
 
@@ -69,4 +69,4 @@ pnpm exec vitest run tests/presets/delegation-model.spec.ts tests/host/prompt/ha
 
 **真模型/真装配回归（2026-11-09 晚）**：profile 指向当前源码后，`worker-orchestrator` 与
 `worker-researcher` 的 system prompt 均不含 `Company content (read-only):`，leaf 仍不含；full role
-不变。证据见[研究材料 §9.6](../../../_backlog/_archive/research/workflow-subagent-exploration/2026-11-09-post-refactor-round.md)。
+不变。证据见研究材料 §9.6（`research:workflow-subagent-exploration/2026-11-09-post-refactor-round.md`）。

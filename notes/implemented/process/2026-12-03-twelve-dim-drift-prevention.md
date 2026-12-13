@@ -12,7 +12,7 @@ Status: implemented
 
 ## 问题
 
-2026-11-30 D77 收口达到全绿口径仅三天，2026-12-03 在日常增量迭代后重新退化出多处红灯与黄色债务（排查见[问题卡](../../../_backlog/_archive/settled_issues/2026-12-03-twelve-dim-green-recovery-and-drift-guard.md)）：
+2026-11-30 D77 收口达到全绿口径仅三天，2026-12-03 在日常增量迭代后重新退化出多处红灯与黄色债务（排查见`settled_issue: 2026-12-03-twelve-dim-green-recovery-and-drift-guard`）：
 全量 `pnpm test` 因 `repo-markdown` 重复解析 `mdast` 与客户端重型 spec 测试期内动态 `import` / 多次微任务刷新而并发超时；
 `packages/company-pack/src/` 改动后 `_dist` 未同步重打，而 `dist-freshness` 门禁只核 `_dist` 内部 SHA 对齐导致 `pnpm verify` 仍报 PASS、直到 `pnpm release --check` 才红；
 `notes:audit` 积累了带 `## 验证` 收据的存量 Note、零入链 Note 与 208KB 的 `_backlog/bugs/README.md` 历史流水；`R4` `silentCatch` 棘轮长期停在较高封顶只堵不降；

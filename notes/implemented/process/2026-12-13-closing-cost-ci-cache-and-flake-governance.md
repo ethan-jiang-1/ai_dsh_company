@@ -9,10 +9,10 @@ Status: implemented
 > 批准：2026-12-13 用户授权（全盘排查与 4 项关闭成本/CI/Flake 治理卡 S1–S5 自驱落地；独立只读盲审 `c43579af-44bb-4781-b048-bb253f47cd0a` 首轮 5 Blocker 修复后二轮 VERDICT: APPROVE，blocker=0）
 >
 > 归档源卡：
-> - [CI vendor 产物缓存 ENAMETOOLONG 与 precheck 盲区](../../../_backlog/_archive/settled_issues/2026-12-13-ci-vendor-cache-silent-miss-and-precheck.md)
-> - [本地收尾链路提速与冻结区重扫治理](../../../_backlog/_archive/settled_issues/2026-12-13-verify-archive-rescan-and-serial-closing-cost.md)
-> - [生成式测试台账行号与计数尾税治理](../../../_backlog/_archive/settled_issues/2026-12-13-generated-test-ledger-line-churn.md)
-> - [coverage:ratchet 并行 localhost:3000 崩溃根治](../../../_backlog/_archive/settled_issues/2026-12-13-coverage-ratchet-parallel-localhost-3000-flake.md)
+> - CI vendor 产物缓存 ENAMETOOLONG 与 precheck 盲区（`settled_issue: 2026-12-13-ci-vendor-cache-silent-miss-and-precheck`）
+> - 本地收尾链路提速与冻结区重扫治理（`settled_issue: 2026-12-13-verify-archive-rescan-and-serial-closing-cost`）
+> - 生成式测试台账行号与计数尾税治理（`settled_issue: 2026-12-13-generated-test-ledger-line-churn`）
+> - coverage:ratchet 并行 localhost:3000 崩溃根治（`settled_issue: 2026-12-13-coverage-ratchet-parallel-localhost-3000-flake`）
 
 ## 问题
 

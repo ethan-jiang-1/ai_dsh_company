@@ -33,5 +33,5 @@ Status: rejected — 禁止分身运行时直接改写 pack/方法层 skill 或�
 
 - 历史初版裁决（冻结）：[2026-09-24-twin-cultivation.md](../../../notes/archived/feature/2026-09-24-twin-cultivation.md)
 - 历史方法层落地（冻结）：[2026-10-13-agent-cultivation-loop.md](../../../notes/archived/feature/2026-10-13-agent-cultivation-loop.md)
-- 历史推敲归档卡：[2026-10-13-agent-cultivation.md](../../../_backlog/_archive/settled_issues/2026-10-13-agent-cultivation.md)
+- 历史推敲归档卡：`settled_issue: 2026-10-13-agent-cultivation`
 - 现行活合同：[cultivation.md](../../../docs/contracts/cultivation.md)

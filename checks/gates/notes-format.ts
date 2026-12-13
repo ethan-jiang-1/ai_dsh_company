@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { headingSections, structuralLines } from '../../tools/lib/core/repo-markdown.ts'
 import { AGENT_NOTE_STATUS_GRAMMAR, walkAgentNoteTree } from '../../tools/lib/core/agent-note-tree.ts'
 import { edgeValue, noteEdgeProblems, parseNoteEdges } from '../../tools/lib/core/agent-note-edges.ts'
+import { findPrunableArchiveRefsInMarkdown } from '../../tools/lib/repo/backlog-ledger.ts'
 import { verifyReceiptLines } from '../../tools/lib/session/notes-audit.ts'
 import type { GateContext } from './lib/worktree-files.ts'
 
@@ -21,7 +22,9 @@ import type { GateContext } from './lib/worktree-files.ts'
 //   ⑤ implemented 禁提案期标题：`## 提案`、`## 计划`、`## 迁移计划`、`## 验收标准`；
 //   ⑥ `## 备选方案` 必载；迁移前写成且备选不可复盘的，只许用精确注释代替。
 //   ⑦ 三边（**全部** implemented Note）：头部恰好一行 `> Owns:`、`> Pin:`、`> Supersedes:`（archived/ 不出边）；
-//   ⑧ `## 验证` 是指针节（信号唯一定义 = `notes-audit.ts` 的 `verifyReceiptLines`；全部 implemented 强制）。
+//   ⑧ `## 验证` 是指针节（信号唯一定义 = `notes-audit.ts` 的 `verifyReceiptLines`；全部 implemented 强制）；
+//   ⑨ 活跃 `implemented/` / `rejected/` 禁直连可剪枝 `_backlog/_archive/{fixed_bugs,settled_issues,research}/<card|topic>`
+//      （防 Pin 蔓延锁死 GC；改写逻辑 ID 并以 `pnpm backlog:history` 回溯，永久 hub/AGENTS 除外）。
 // 负例留证：tests/checks/notes-format.test.ts（临时树逐条植入 → 红 → 删 → 绿）。
 export const FORMAT_ADOPTED = '2026-12-01'
 export const ALTERNATIVES_GRANDFATHER = '<!-- agent-note-format: alternatives-not-recorded (pre-format Agent Note) -->'
@@ -113,6 +116,18 @@ export function noteFormatProblems(note: NoteFormatInput): string[] {
       push(
         `\`## 验证\` 第 ${String(first.line)} 行是收据不是指针（${first.signal}：「${first.text}」）`
         + `——指针写「哪条检查会红 + 红长什么样」，输出/SHA/计数归 commit 与 snapshots/receipts/；共 ${String(receipts.length)} 处`,
+      )
+    }
+  }
+
+  if ((note.lifecycle === 'implemented' || note.lifecycle === 'rejected') && !note.file.startsWith('notes/archived/')) {
+    const archiveRefs = findPrunableArchiveRefsInMarkdown(note.file, note.text)
+    const firstRef = archiveRefs[0]
+    if (firstRef !== undefined) {
+      push(
+        `第 ${String(firstRef.line)} 行引用了可剪枝归档物理路径 \`${firstRef.target}\``
+        + '（活跃 Note 禁止直连热池单卡/研究目录，请改写逻辑 ID 如 `BUG-NNN` / `settled_issue: <stem>` / `research:<slug>`，'
+        + `原文按需用 \`pnpm backlog:history\` 回溯；共 ${String(archiveRefs.length)} 处）`,
       )
     }
   }

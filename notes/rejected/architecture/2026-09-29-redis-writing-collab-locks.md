@@ -32,6 +32,6 @@ Status: rejected — 引入 Redis（SET NX EX 锁 + Streams）把唯一事实源
 
 ## 历史出处
 
-- 历史推敲归档卡：[2026-09-29-writing-collab-locks-redis.md](../../../_backlog/_archive/settled_issues/2026-09-29-writing-collab-locks-redis.md)
+- 历史推敲归档卡：`settled_issue: 2026-09-29-writing-collab-locks-redis`
 - 历史落地快照（冻结）：[2026-10-03-redis-r0-native-collab.md](../../../notes/archived/architecture/2026-10-03-redis-r0-native-collab.md)
 - 现行活合同：[multi-human.md](../../../docs/contracts/multi-human.md) · [data-model.md](../../../docs/contracts/data-model.md)

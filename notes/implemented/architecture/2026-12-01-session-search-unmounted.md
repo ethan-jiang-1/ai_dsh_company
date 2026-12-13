@@ -8,7 +8,7 @@ Status: implemented
 
 > （2026-12-01）
 
-> 关联：[lifecycle Note](../process/2026-11-01-plugin-lifecycle-publish.md) · [BUG-430](../../../_backlog/_archive/fixed_bugs/BUG-430-session-search-always-times-out-on-real-homes.md) · 同族前篇 [无 shell 产品面](../process/2026-12-01-no-shell-product-surface.md) · 上游结构 = `vendor/dsh/packages/session-query/session-query-sqlite/src/index.ts`（`searchSessions` → `_serialize` → `_reconcile`）
+> 关联：[lifecycle Note](../process/2026-11-01-plugin-lifecycle-publish.md) · `BUG-430` · 同族前篇 [无 shell 产品面](../process/2026-12-01-no-shell-product-surface.md) · 上游结构 = `vendor/dsh/packages/session-query/session-query-sqlite/src/index.ts`（`searchSessions` → `_serialize` → `_reconcile`）
 
 ## 问题
 

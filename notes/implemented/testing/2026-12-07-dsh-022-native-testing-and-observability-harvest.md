@@ -10,7 +10,7 @@ Status: implemented
 
 ## 问题
 
-本仓 30 天逃逸账本（`escape-rate-audit.mjs`：560 张已修卡）与 DSH `0.2.2-rc.5` 升级后真浏览器探索暴露的 16 张 P1 缺陷（`BUG-581..596`，详见 [dsh-022-testing-and-observability-harvest](../../../_backlog/_archive/research/dsh-022-testing-and-observability-harvest/README.md)）暴露出 4 类结构性防线缺口：
+本仓 30 天逃逸账本（`escape-rate-audit.mjs`：560 张已修卡）与 DSH `0.2.2-rc.5` 升级后真浏览器探索暴露的 16 张 P1 缺陷（`BUG-581..596`，详见 `research:dsh-022-testing-and-observability-harvest`）暴露出 4 类结构性防线缺口：
 1. **冷会话与满载世界盲区（Client UI 占 36.3%）**：`ui-scene.entry.mjs` 仅用手工 bucket 编码与裸 `zstdCompressSync` 写 2 条已完成 CEO 会话，从未用真持久化层冷灌「未打开冷会话 + 已中断子代理 + `external` 代理 + `standard` 混排 + 旧版中文 `company.md`」并做 `page.reload()` 与 ARIA 稳态复验；`company-slot-runtime` 也只写已水合 `projectionsBySession`，掩盖了 `byId[id].projectionValues` 冷读缺陷。
 2. **工具管线与状态机随机交错盲区**：部分 Host 单测绕过真实 `ToolExecutionPipeline`；委派/在场状态机缺多轮随机交错属性测试；Vitest 进程未清除宿主机代理环境变量。
 3. **运行态真源诊断缺口**：`preset.entry.mjs` 调用了 `pluginInventory/list` 却未校验 `failed` Loader fiber 与 `agentPresets` 压平健康度，也未跑 `--dump-config-schema`；`diagnose --live` 未收拢 DSH 0.2.2 CLI 启动失败落盘的 `<DSH_HOME>/logs/startup-*.log`；`cdp-probe.mjs` 控制台绊线漏掉 `web boot: warning`。

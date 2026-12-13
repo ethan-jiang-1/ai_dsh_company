@@ -8,8 +8,8 @@ Status: implemented
 
 > （2026-11-02；P0–P5 落地，0.7.0 发布字节与验收证据在下方）
 
-> 上游：[插件生命周期与发布卡](../../../_backlog/_archive/settled_issues/2026-11-01-plugin-lifecycle-publish.md)（已结，发布就绪 + handoff）、
-> 研究题 [plugin-lifecycle-publish](../../../_backlog/_archive/research/plugin-lifecycle-publish/README.md)
+> 上游：插件生命周期与发布卡（`settled_issue: 2026-11-01-plugin-lifecycle-publish`）（已结，发布就绪 + handoff）、
+> 研究题 `research:plugin-lifecycle-publish`
 > （装/起/升/卸实验 + 发布面事实）。
 > 用户授权（2026-11-01）：「静默自主执行，遇到障碍自行克服，直到所有issues 可以落地后验证，需要证据支持我们的落地」；
 > 前一轮同类授权：「需要我review的, 授权给你 记得 做对最重要, 不需要兼容考虑, 安装需要尊重dsh」。
@@ -20,7 +20,7 @@ Status: implemented
 ## 决定
 
 > **部分被取代（2026-12-01）**：本决定第 1、2 条里的 `company-session-search` 隔离组已整组摘除，第 5 条的 `preset-smoke`「组内 active」断言也随之反转——
-> 工具在真实 home 上三档 deadline 全超时（[BUG-430](../../../_backlog/_archive/fixed_bugs/BUG-430-session-search-always-times-out-on-real-homes.md)）。
+> 工具在真实 home 上三档 deadline 全超时（`BUG-430`）。
 > 现行口径 = [会话检索不进公司产品面](../architecture/2026-12-01-session-search-unmounted.md)；
 > **仍然有效**的部分：默认安装路径必须绿（应用内安装 live recomposition 的约束）、发布身份四件、包名不改。
 

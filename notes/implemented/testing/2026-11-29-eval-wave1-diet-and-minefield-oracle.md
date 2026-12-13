@@ -7,7 +7,7 @@ Status: implemented
 > Supersedes: 无
 
 > （2026-11-29）
-> 上游卡：[Eval Wave 1 问题卡](../../../_backlog/_archive/settled_issues/2026-11-29-eval-wave1-diet-and-minefield-oracle.md)
+> 上游卡：Eval Wave 1 问题卡（`settled_issue: 2026-11-29-eval-wave1-diet-and-minefield-oracle`）
 
 > 关联：延续 [Eval Wave 0 Note](../../archived/testing/2026-11-29-agent-eval-constitution-and-dsh-native-roadmap.md) 与 [native-runtime-observability](../process/2026-11-28-native-runtime-observability-and-diagnostics.md)，落地 Eval Wave 1。
 

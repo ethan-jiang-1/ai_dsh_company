@@ -7,7 +7,7 @@ Status: implemented
 > Supersedes: 无
 
 > 批准：用户 2026-11-13「按照我们的流程，把这个落地吧」
-> 上游：[问题卡](../../../_backlog/_archive/settled_issues/2026-11-13-workflow-entry-and-fact-checkpoint.md)（已结）
+> 上游：`settled_issue: 2026-11-13-workflow-entry-and-fact-checkpoint`（已结）
 
 ## 问题
 
@@ -21,8 +21,8 @@ fresh-context 走查暴露的不是一处缺口，而是四层：
 4. **验收**：`proposals` 只查「验收」标题、`notes-liveness` 只查「决定」标题、`backlog-liveness` 只查非空，
    「测试通过」「见 RFC」也能绿；语义审连续 24 次标「未执行」。
 
-证据 = [fresh agent 走查](../../../_backlog/_archive/research/workflow-entry-and-fact-checkpoint/2026-11-13-fresh-agent-walkthrough.md) /
-[规则 × 门禁对账](../../../_backlog/_archive/research/workflow-entry-and-fact-checkpoint/2026-11-13-workflow-gate-audit.md)。
+证据 = fresh agent 走查（`research:workflow-entry-and-fact-checkpoint/2026-11-13-fresh-agent-walkthrough.md`） /
+规则 × 门禁对账（`research:workflow-entry-and-fact-checkpoint/2026-11-13-workflow-gate-audit.md`）。
 
 ## 决定
 

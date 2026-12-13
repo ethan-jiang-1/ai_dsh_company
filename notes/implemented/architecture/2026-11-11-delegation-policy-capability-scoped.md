@@ -7,7 +7,7 @@ Status: implemented
 > Supersedes: 无
 
 > （2026-11-11；上游 = 委派政策能力域化卡；行为面改动 + 真挂载/单场 pilot 证据）
-> 上游 = [委派政策能力域化](../../../_backlog/_archive/settled_issues/2026-11-11-delegation-policy-capability-scoped.md)
+> 上游 = 委派政策能力域化（`settled_issue: 2026-11-11-delegation-policy-capability-scoped`）
 
 > 现行语义（canonical）= 文末链接；本 Note 只留决定/理由/证据，不复制现行表。
 >
@@ -75,6 +75,6 @@ Status: implemented
 
 ## 相关
 
-- 上游卡：[2026-11-11 委派政策能力域化](../../../_backlog/_archive/settled_issues/2026-11-11-delegation-policy-capability-scoped.md)
+- 上游卡：2026-11-11 委派政策能力域化（`settled_issue: 2026-11-11-delegation-policy-capability-scoped`）
 - 前置 Note：[委派合同事实纠偏](2026-11-11-delegation-contract-truth.md)
-- 研究题：[dsh-native-orchestration-fit](../../../_backlog/_archive/research/dsh-native-orchestration-fit/README.md)
+- 研究题：`research:dsh-native-orchestration-fit`

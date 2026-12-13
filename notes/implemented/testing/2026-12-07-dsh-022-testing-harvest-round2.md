@@ -10,7 +10,7 @@ Status: implemented
 
 ## 问题
 
-在一轮收割（[0.2.2 原生收割](./2026-12-07-dsh-022-native-testing-and-observability-harvest.md) · [探索增强](./2026-12-07-dsh-022-testing-and-probe-ergonomics.md)）落地后，对照全量历史逃逸（`BUG-001..580`）与二轮 33 张 DSH `0.2.2-rc.5` 逃逸缺陷（`BUG-597..629`，见 [dsh-022-testing-harvest-round2](../../../_backlog/_archive/research/dsh-022-testing-harvest-round2/README.md)），暴露出 4 组盲区与 1 处现役并发缺陷：
+在一轮收割（[0.2.2 原生收割](./2026-12-07-dsh-022-native-testing-and-observability-harvest.md) · [探索增强](./2026-12-07-dsh-022-testing-and-probe-ergonomics.md)）落地后，对照全量历史逃逸（`BUG-001..580`）与二轮 33 张 DSH `0.2.2-rc.5` 逃逸缺陷（`BUG-597..629`，见 `research:dsh-022-testing-harvest-round2`），暴露出 4 组盲区与 1 处现役并发缺陷：
 
 1. **`dev-tab-diag` × `BUG-612` 标题双 Observer 死循环**：[index.ts](../../../packages/company-pack/src/client/index.ts) `registerTitle` 与 [dev-tab-diag/client.js](../../../tools/dev/dev-tab-diag/client.js) `ensureTitleTag` 双方互斥改写 `<title>`，在微任务队中无限 ping-pong。
 2. **一轮遗留半成品债务**：`ui-scene --seeded` 尚未接入 CI 门面；5 处检查/车道仍调用外部 `zstd` CLI（`spawnSync`/`execFileSync`/`execSync`）；`explore-evidence-probe.mjs` 按 `.jsonl.zstd` 后缀拾取漏掉 0.2.2 无压缩 `.v4.jsonl`；`cdp-probe.mjs` 复制了两份共享正则；`diagnose --live` / `client-load.entry` 缺运行时 `pluginInventory/list` 与可见性提示，且 `dev-tab-diag` 缺少 RPC `{ error }` / `console.error` / WS 断连黑匣子拦截。

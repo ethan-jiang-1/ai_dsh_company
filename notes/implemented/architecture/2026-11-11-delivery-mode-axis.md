@@ -13,8 +13,8 @@ Status: implemented
 
 上游 = 用户 2026-11-11 指令（project-services 很常见，应做成 content 一等能力；managed-service 补第二个模式，
 用测试资产约束；不要把公司能力硬编码进 preset）。
-上游卡 = [两轴交付模式](../../../_backlog/_archive/settled_issues/2026-11-11-delivery-mode-axis.md)（已结，去向 = 本 Note）。
-相关 = [两产品结构审计](../../../_backlog/_archive/research/two-product-structure-audit/README.md)（D-02 / E14）。
+上游卡 = 两轴交付模式（`settled_issue: 2026-11-11-delivery-mode-axis`）（已结，去向 = 本 Note）。
+相关 = 两产品结构审计（`research:two-product-structure-audit`）（D-02 / E14）。
 
 ## 问题
 

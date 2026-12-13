@@ -8,7 +8,7 @@ Status: implemented
 
 > 部分取代 [2026-11-09-presets-delegation-model](2026-11-09-presets-delegation-model.md) 的 retry 注册面/深度与合同载体状态（2026-11-09，BUG-049/045）。
 
-> （2026-11-09 交付；上游 = [BUG-049](../../../_backlog/_archive/fixed_bugs/BUG-049-model-contract-retry-drift.md) + [BUG-045](../../../_backlog/_archive/fixed_bugs/BUG-045-subagent-retry-depth-budget-bypass.md)；模型重构的同一根因：期望源不覆盖后加能力面）
+> （2026-11-09 交付；上游 = `BUG-049` + `BUG-045`；模型重构的同一根因：期望源不覆盖后加能力面）
 > 同机制的上游决定：[presets 委派面的模型化重构](2026-11-09-presets-delegation-model.md) §8/§9。
 > 本 Note 补全其 retry 注册面/深度事实（原 §8 只写 `runtimeTool`、深度另算；§9 的深度面只讲
 > `subagent` 行）；旧 Note 已就地更新事实落点并在头部回链，决定正文未改。
@@ -100,4 +100,4 @@ parity 两条（`expected ... to deeply equal ...`、`cmo: expected 2 to be 3`�
 `CEO→VP(1)→CMO(2)` 的 CMO 调 `subagent_retry` 返回 `attempts: 0` / `stopReason: depth-exceeded` /
 `childIds: []`，无 worker；vp-eng root 的正样本仍 `attempts: 1` / completed。首次“修复失效”是
 profile 旧安装副本导致的假阳性（BUG-050 误报），已归档；证据见
-[研究材料 §9.6](../../../_backlog/_archive/research/workflow-subagent-exploration/2026-11-09-post-refactor-round.md)。
+研究材料 §9.6（`research:workflow-subagent-exploration/2026-11-09-post-refactor-round.md`）。

@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, posix } from 'node:path'
+import { structuralLines } from '../core/repo-markdown.ts'
 import { asRecord, errorMessage } from '../core/window-contract.ts'
 
 export const LEDGER_REL_PATH = '_backlog/_archive/ledger.json'
@@ -738,21 +739,99 @@ export function findEpochForResearch(ledger: BacklogArchiveLedger, slug: string)
   return ledger.epochs.find(epoch => epoch.research.some(topic => topic.slug === slug))
 }
 
-export function isPrunedArchiveRelPath(relPath: string, derived: DerivedPrunedIndex): boolean {
-  const norm = relPath.replace(/\\/g, '/').replace(/^\.\//, '')
+type PrunableArchiveClassification =
+  | { readonly pool: 'fixed_bugs'; readonly bugNumber: number; readonly normalized: string }
+  | { readonly pool: 'settled_issues'; readonly stem: string; readonly normalized: string }
+  | { readonly pool: 'research'; readonly slug: string; readonly normalized: string }
+
+function normalizeArchiveCandidatePath(relPath: string): string {
+  const beforeHash = relPath.replace(/\\/g, '/').replace(/^\.\//, '').split('#')[0] ?? ''
+  const beforeQuery = beforeHash.split('?')[0] ?? ''
+  return beforeQuery.replace(/:\d+(?:-\d+)?$/, '').replace(/\/+$/, '')
+}
+
+function classifyPrunableArchiveRelPath(relPath: string): PrunableArchiveClassification | null {
+  const norm = normalizeArchiveCandidatePath(relPath)
+  if (norm === '' || /[*<>…{}\s]/.test(norm)) return null
   const fixedMatch = /^_backlog\/_archive\/fixed_bugs\/BUG-(\d{3,})-[^/]+\.md$/.exec(norm)
   if (fixedMatch?.[1] !== undefined) {
-    return bugIntervalsContain(derived.bugIntervals, Number(fixedMatch[1]))
+    return { pool: 'fixed_bugs', bugNumber: Number(fixedMatch[1]), normalized: norm }
   }
   const issueMatch = /^_backlog\/_archive\/settled_issues\/([^/]+)\.md$/.exec(norm)
   if (issueMatch?.[1] !== undefined && issueMatch[1] !== 'README' && issueMatch[1] !== 'AGENTS') {
-    return derived.settledIssues.has(issueMatch[1])
+    return { pool: 'settled_issues', stem: issueMatch[1], normalized: norm }
   }
   const researchMatch = /^_backlog\/_archive\/research\/([^/]+)(?:\/.*)?$/.exec(norm)
-  if (researchMatch?.[1] !== undefined && researchMatch[1] !== 'README.md' && researchMatch[1] !== 'AGENTS.md') {
-    return derived.researchSlugs.has(researchMatch[1])
+  if (
+    researchMatch?.[1] !== undefined
+    && researchMatch[1] !== 'README.md'
+    && researchMatch[1] !== 'AGENTS.md'
+    && researchMatch[1] !== '.'
+    && researchMatch[1] !== '..'
+  ) {
+    return { pool: 'research', slug: researchMatch[1], normalized: norm }
   }
-  return false
+  return null
+}
+
+/** Whether `relPath` targets an individual card or topic folder inside a GC-prunable archive pool. */
+export function isPrunableArchiveRelPath(relPath: string): boolean {
+  return classifyPrunableArchiveRelPath(relPath) !== null
+}
+
+const ARCHIVE_REF_FIXTURE_RE = /(^|\/)zz+-/
+const BARE_ARCHIVE_TOKEN_RE = /_backlog\/_archive\/(?:fixed_bugs|settled_issues|research)\/[^\s`'")>\]。，、；：）」』】》]+/g
+
+export interface PrunableArchiveRefHit {
+  readonly line: number
+  readonly target: string
+}
+
+/** Find references in active Markdown that point to GC-prunable `_backlog/_archive/` cards or topic trees. */
+export function findPrunableArchiveRefsInMarkdown(noteFile: string, text: string): PrunableArchiveRefHit[] {
+  const baseDir = posix.dirname(noteFile.replace(/\\/g, '/'))
+  const hits: PrunableArchiveRefHit[] = []
+  const seen = new Set<string>()
+  const pushHit = (line: number, candidate: string, resolveRelative: boolean): void => {
+    const clean = normalizeArchiveCandidatePath(candidate)
+    if (clean === '' || ARCHIVE_REF_FIXTURE_RE.test(clean) || /[*<>…{}\s]/.test(clean)) return
+    let target = clean
+    if (resolveRelative) {
+      if (clean.startsWith('/') || /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(clean)) return
+      target = posix.normalize(posix.join(baseDir, clean))
+      if (target.startsWith('..') || ARCHIVE_REF_FIXTURE_RE.test(target)) return
+    }
+    if (!isPrunableArchiveRelPath(target)) return
+    const key = `${String(line)}:${target}`
+    if (seen.has(key)) return
+    seen.add(key)
+    hits.push({ line, target })
+  }
+
+  for (const item of structuralLines(text)) {
+    if (!item.structural) continue
+    const refDef = /^\s*\[[^\]]+\]:\s*(\S+)/.exec(item.text)
+    if (refDef?.[1] !== undefined) {
+      pushHit(item.lineNumber, refDef[1].replace(/^<|>$/g, ''), true)
+    }
+    for (const m of item.text.matchAll(/\[[^\]\n]*\]\(([^)\s]+)\)/g)) {
+      const url = (m[1] ?? '').replace(/^<|>$/g, '')
+      pushHit(item.lineNumber, url, true)
+    }
+    const withoutLinks = item.text.replace(/\]\([^)\n]*\)/g, '')
+    for (const m of withoutLinks.matchAll(BARE_ARCHIVE_TOKEN_RE)) {
+      pushHit(item.lineNumber, m[0], false)
+    }
+  }
+  return hits
+}
+
+export function isPrunedArchiveRelPath(relPath: string, derived: DerivedPrunedIndex): boolean {
+  const classified = classifyPrunableArchiveRelPath(relPath)
+  if (classified === null) return false
+  if (classified.pool === 'fixed_bugs') return bugIntervalsContain(derived.bugIntervals, classified.bugNumber)
+  if (classified.pool === 'settled_issues') return derived.settledIssues.has(classified.stem)
+  return derived.researchSlugs.has(classified.slug)
 }
 
 export function backlogLedgerProblems(backlogRoot: string): string[] {

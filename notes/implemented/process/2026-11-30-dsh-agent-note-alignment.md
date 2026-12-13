@@ -8,7 +8,7 @@ Status: implemented
 
 > 部分取代 [2026-11-13 加工环路 Note](2026-11-13-workflow-entry-and-fact-checkpoint.md) 的 notes 侧（`## 状态事实与载体` / `## 未覆盖轴` 必填与 `notes-liveness`），以及 [2026-11-14 树形与载体门 Note](2026-11-14-notes-tree-and-carrier-gates.md) 的平铺树形与旧状态行部分（保留目录 `AGENTS.md` 门牌注入）；加工环路的入口、一致性、事实检查点与验收可执行四条仍现行。
 
-> 上游：[2026-11-30 对齐卡](../../../_backlog/_archive/settled_issues/2026-11-30-notes-dsh-agent-note-alignment.md)（含逐段进度与红证原话）
+> 上游：2026-11-30 对齐卡（`settled_issue: 2026-11-30-notes-dsh-agent-note-alignment`）（含逐段进度与红证原话）
 
 ## 问题
 
@@ -45,7 +45,7 @@ Status: implemented
 6. **门禁**：重写 `notes-tree`、新增 `notes-format` 与 `notes-archive-seal`、`notes-supersession` 与
    `proposals` 改递归；退役 `notes-liveness` / `notes-axes` / `notes-archived-links`（74 → 73 门，未撞封顶）。
 7. **存量迁移**：355 篇 Note + 2 个 pin 人审 JSON 按分类表 `git mv` 进 class 目录（清单、分类表与脚本冻结在
-   [_backlog/_archive/research/notes-consistency](../../../_backlog/_archive/research/notes-consistency/README.md)）；头部与章节名归一；
+   `research:notes-consistency`）；头部与章节名归一；
    有引言且缺 `## 问题` 的补问题；全仓相对链接与字面路径改写；归档首次封存 199 件。
 
 ## 备选方案
@@ -82,13 +82,13 @@ Status: implemented
   「HEAD 基线」那两个面各自读 12 行 git——operate 不得 import judge（`face-boundaries`），tools/lib 不得 spawn（`layering`）。
 - **未做**：原决策台账的 D 号路由表当时暂留为本地偏离（已于 2026-12-04 随 [retire-decision-ledger-one-home](../simplification/2026-12-04-retire-decision-ledger-one-home.md) 彻底退役）；
   36 篇 merge 候选与 3 篇 delete 候选属于语义处置，工作表已存
-  [_backlog/_archive/research/notes-consistency](../../../_backlog/_archive/research/notes-consistency/2026-11-30-disposition-worklist.md)，按 skill 校准另起一轮。
+  `research:notes-consistency/2026-11-30-disposition-worklist.md`，按 skill 校准另起一轮。
 
 ### 与借源仓的对齐与偏离（2026-11-30 立；自当时的 README §八 迁入）
 
 **全量借**：`{lifecycle}/{class}/` 闭集路径、统一头部与状态语法、三套骨架、`## 备选方案` 必载、禁提案期标题、
 归档哈希封存与 append-only、取代检查与合并删除、「先删后档」判据与样例、按目录注入的 `AGENTS.md` 门牌。
-来源与研究归档 = [_backlog 研究归档](../../../_backlog/_archive/research/dsh-notes-flow-borrow/README.md)。
+来源与研究归档 = _backlog 研究归档（`research:dsh-notes-flow-borrow`）。
 
 **本地偏离**（每条 = 一个输掉的备选「照搬上游」+ 为什么；判据正文住 README，这里只留理由）：
 

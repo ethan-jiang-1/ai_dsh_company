@@ -278,3 +278,36 @@ test('Supersedes 的 `部分` 允许反引号与括号理由', () => {
     assert.deepEqual(problemsOf(makeNote({ body: FULL_IMPLEMENTED, edges })), [], value)
   }
 })
+
+test('活跃 implemented/rejected 禁止直连可剪枝 _backlog/_archive 单卡/研究目录；永久 hub 与逻辑 ID 绿', () => {
+  const linkBug = makeNote({
+    body: `${FULL_IMPLEMENTED}\n上游：[BUG-001](../../../_backlog/_archive/fixed_bugs/BUG-001-x.md)\n`,
+  })
+  assert.ok(hasProblem(linkBug, '可剪枝归档物理路径'))
+
+  const bareIssue = makeNote({
+    body: `${FULL_IMPLEMENTED}\n问题卡：\`_backlog/_archive/settled_issues/2026-11-01-x.md\`\n`,
+  })
+  assert.ok(hasProblem(bareIssue, '可剪枝归档物理路径'))
+
+  const rejectedResearch = makeNote({
+    lifecycle: 'rejected',
+    status: 'rejected — 方案被否',
+    edges: '',
+    body: '## 问题\n\nx\n\n## 提案\n\n[topic](../../../_backlog/_archive/research/some-topic/README.md)\n\n## 备选方案\n\nx\n',
+  })
+  assert.ok(hasProblem(rejectedResearch, '可剪枝归档物理路径'))
+
+  const allowedPermanent = makeNote({
+    body: `${FULL_IMPLEMENTED}\n规则：[AGENTS](../../../_backlog/_archive/AGENTS.md)、[fixed](../../../_backlog/_archive/fixed_bugs/README.md) 与 \`BUG-001\` / \`settled_issue: 2026-11-01-x\` / \`research:some-topic\`。\n`
+      + '```md\n[fenced](../../../_backlog/_archive/fixed_bugs/BUG-002-x.md)\n```\n',
+  })
+  assert.deepEqual(problemsOf(allowedPermanent), [])
+
+  const proposedExempt = makeNote({
+    lifecycle: 'proposed',
+    edges: '',
+    body: '## 问题\n\n[card](../../../_backlog/_archive/settled_issues/2026-11-01-x.md)\n\n## 提案\n\nx\n\n## 备选方案\n\nx\n\n## 验收标准\n\nx\n\n## 风险\n\nx\n',
+  })
+  assert.deepEqual(problemsOf(proposedExempt), [])
+})
