@@ -1,12 +1,15 @@
 # fixed_bugs/ · 已修复缺陷卡（L0 热池）
 
-从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 62 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
+从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 65 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
 
 ## L0 热池清单（按编号倒序）
 
 | BUG | 状态 | opened | 标题 |
 |---|---|---|---|
+| [BUG-680](BUG-680-verdict-hash-tool-breaks-after-cd-and-bypasses-secondary-write-gate.md) | 已修 | 2026-12-13 | BUG-680：`quality_loop_verdict_hash` 在 `working_directory` `cd` 后失效，且绕过次工作区停写闸门与文件名校验 |
 | [BUG-678](BUG-678-workspace-fence-allows-writes-to-readonly-roots-and-omits-apply-patch.md) | 已修 | 2026-12-13 | BUG-678：工作区读围栏对只读白名单根同时放行 `write`/`edit` 且完全漏掉 `apply_patch` |
+| [BUG-677](BUG-677-secondary-corrupt-v99-workspace-bypasses-write-gate.md) | 已修 | 2026-12-13 | BUG-677：次工作区 `bundle.json` 损坏或为更高版本（`v99`）时，`/deliverables audit` 与 `/company-settings set/reset` 绕过停写闸门直接落盘写入 |
+| [BUG-676](BUG-676-cultivation-fails-after-working-directory-cd.md) | 已修 | 2026-12-13 | BUG-676：会话用 `working_directory` `cd` 进工作区子目录后，全部 `/cultivation` 与 `cultivation_propose` 失效 |
 | [BUG-672](BUG-672-workspace-fence-allows-entire-pack-root.md) | 已修 | 2026-12-13 | BUG-672：工作区读围栏将整个 `packRoot` 放行而非仅 `content/` 与 `presets/`，导致角色可 `grep` 读取插件源码且 `explore-evidence` 判绿放行 |
 | [BUG-668](BUG-668-subagent-chat-blank-body-after-title-takeover.md) | 已修 | 2026-12-10 | BUG-668：作战室「推门直聊 ↗」打开的子代理对话页签**正文空白**且页签不被选中 |
 | [BUG-667](BUG-667-preset-lane-skills-rpc-fetch-failed.md) | 已修 | 2026-12-09 | BUG-667：preset-smoke 的角色 skills 冷读偶发 `fetch failed`——发布验收随机红在一条与环境耦合的断言上 |

@@ -1,14 +1,14 @@
 ---
-status: 修复就绪
+status: 已修
 severity: P1
 opened: 2026-12-13
 ---
 
 # BUG-677：次工作区 `bundle.json` 损坏或为更高版本（`v99`）时，`/deliverables audit` 与 `/company-settings set/reset` 绕过停写闸门直接落盘写入
 
-> 严重级别：P1（重要）｜发现：2026-12-13｜状态：修复就绪
+> 严重级别：P1（重要）｜发现：2026-12-13｜状态：已修｜审查：agent（独立盲审）— 376da931 核验零 blocker 通过
 >
-> **留痕**：（待归档时填）
+> **留痕**：Note [2026-12-13-session-root-anchor-and-secondary-write-gate.md](../../../notes/implemented/architecture/2026-12-13-session-root-anchor-and-secondary-write-gate.md)
 
 ## 症状
 
@@ -69,3 +69,10 @@ host 多工作区写闸门（`packages/company-pack/src/host/commands/deliverabl
 
 - 启动盘 `ws-a` 健康、次工作区 `ws-b` 的 `.dsh-company/bundle.json` 为 `corrupt` 或 `v: 99`（`unsupported`）时，在 `ws-b` 会话下执行 `/deliverables audit ...` 与 `/company-settings set|reset ...` 均被确定性拒绝并返回可操作原因，磁盘上不新增/不改写 `deliverables-index.json`、presented ledger 或 `startup.json`。
 - `ws-b` 为合法 v3 `bundle.json` 时，`/deliverables audit` 与 `/company-settings set|reset` 仍正常写入；新增单测修前红、修后绿。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/host/run-bundle/bundle-manifest.ts`、`packages/company-pack/src/host/commands/deliverables-command.ts`、`packages/company-pack/src/host/commands/settings-command.ts`、`packages/company-pack/src/host/startup/startup-prompt.ts`、`packages/company-pack/src/index.ts`
+- 红：`pnpm test tests/host/cultivation/cultivation-command.spec.ts tests/host/commands/deliverables-command.spec.ts tests/host/commands/settings-command.spec.ts tests/host/delegation/compliance-guards.spec.ts tests/host/index/host-loader-composition.spec.ts tests/host/startup/startup-prompt.spec.ts`（撤销 `targetWorkspaceWriteBlockReason` 与实时停写拦截时，次工作区 `bundle.json` 损坏或为 `v99` 仍允许 `/deliverables audit` 与 `/company-settings set/reset` 写入落盘触发断言红）
+- 绿：`pnpm test tests/host/cultivation/cultivation-command.spec.ts tests/host/commands/deliverables-command.spec.ts tests/host/commands/settings-command.spec.ts tests/host/delegation/compliance-guards.spec.ts tests/host/index/host-loader-composition.spec.ts tests/host/startup/startup-prompt.spec.ts`（同一命令；次盘 `corrupt`/`v99` 与主盘实时停写均拒写且零落盘，只读 `show` 与健康次盘正常）
+- 提交：commit 376da931

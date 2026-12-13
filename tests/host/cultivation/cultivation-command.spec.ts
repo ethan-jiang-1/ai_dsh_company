@@ -670,7 +670,9 @@ describe('cultivation 动态会话面：composedPresetOf 与 workingDirectory（
     })
   })
 
-  it('会话启动于公司盘根并用 working_directory cd 进盘内子目录后，/cultivation 与 propose 仍锚回盘根（含次盘与盘外拒绝且不泄路径）', async () => {
+  // 负例留证 2026-12-13：BUG-676 —— `working_directory` `cd` 进工作区子目录后原先将可变 cwd 当公司根比对，
+  // 导致 `/cultivation` 与 `cultivation_propose` 全灭并泄漏绝对路径；现用 `headerCwd` 锚回盘根（先红后绿）。
+  it('BUG-676：会话于盘根启动并 cd 进子目录后 /cultivation 与 propose 仍锚回盘根', async () => {
     const { Context } = await import('@deepseek-ai/cordis')
     const { registerCultivation } = await import('../../../packages/company-pack/src/host/cultivation/cultivation.ts')
     const { blockCompanyWrites, unblockCompanyWrites } = await import('../../../packages/company-pack/src/host/run-bundle/write-gate.ts')

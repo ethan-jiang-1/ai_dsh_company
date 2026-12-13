@@ -238,7 +238,9 @@ describe('registerDeliverablesCommand', () => {
     expect((await okDef.handler({ rawInput: 'audit \t true' })).kind).toBe('error')
   })
 
-  it('主盘正常时，次工作区 bundle.json 损坏或高版本 v99 均被实时拒绝写账本与索引', async () => {
+  // 负例留证 2026-12-13：BUG-677 —— 主盘健康时次工作区 `bundle.json` 损坏/v99 原先绕过停写闸门写入，
+  // 接入 `targetWorkspaceWriteBlockReason` 后确定性拒绝且不调用审计或重生成索引（先红后绿）。
+  it('BUG-677：主盘正常时，次工作区 bundle.json 损坏或高版本 v99 均被实时拒绝写账本与索引', async () => {
     const bootWs = mkdtempSync(join(tmpdir(), 'deliv-boot-'))
     const secCorrupt = mkdtempSync(join(tmpdir(), 'deliv-sec-corrupt-'))
     const secV99 = mkdtempSync(join(tmpdir(), 'deliv-sec-v99-'))

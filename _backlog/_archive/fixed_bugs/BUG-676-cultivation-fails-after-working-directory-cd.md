@@ -1,14 +1,14 @@
 ---
-status: 修复就绪
+status: 已修
 severity: P1
 opened: 2026-12-13
 ---
 
 # BUG-676：会话用 `working_directory` `cd` 进工作区子目录后，全部 `/cultivation` 与 `cultivation_propose` 失效
 
-> 严重级别：P1（重要）｜发现：2026-12-13｜状态：修复就绪
+> 严重级别：P1（重要）｜发现：2026-12-13｜状态：已修｜审查：agent（独立盲审）— 376da931 核验零 blocker 通过
 >
-> **留痕**：（待归档时填）
+> **留痕**：Note [2026-12-13-session-root-anchor-and-secondary-write-gate.md](../../../notes/implemented/architecture/2026-12-13-session-root-anchor-and-secondary-write-gate.md)
 
 ## 症状
 
@@ -56,3 +56,10 @@ After cd(packages/api) -> propose: {"id":"","recorded":false,"note":"公司数�
 
 - 会话启动于公司盘根（`header.cwd === workspace`），在 `working_directory` 切换到工作区内任意子目录（如 `packages/api`）后，`/cultivation enact|correct|suggest|adopt` 与 `cultivation_propose` 均正常写入 `<workspace>/.dsh-company/cultivation/records` 并生效。
 - 从非公司盘根（未初始化的子目录 `header.cwd === <workspace>/sub` 且无 `findCompanyWorkspaceRoot` 根身份、或仅在 `workingDirectory` 未关联合法公司盘）发起时，仍按原规则被拒绝；`tests/host/cultivation/cultivation-command.spec.ts` 新增回归用例修前红、修后绿。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/host/cultivation/cultivation.ts`
+- 红：`pnpm test tests/host/cultivation/cultivation-command.spec.ts tests/host/commands/deliverables-command.spec.ts tests/host/commands/settings-command.spec.ts tests/host/delegation/compliance-guards.spec.ts tests/host/index/host-loader-composition.spec.ts tests/host/startup/startup-prompt.spec.ts`（撤销 `headerCwd` 不可变根锚定改动时，会话于公司盘根启动并用 `working_directory` `cd` 进工作区子目录后调用 `/cultivation` 与 `cultivation_propose` 报错阻断触发断言红）
+- 绿：`pnpm test tests/host/cultivation/cultivation-command.spec.ts tests/host/commands/deliverables-command.spec.ts tests/host/commands/settings-command.spec.ts tests/host/delegation/compliance-guards.spec.ts tests/host/index/host-loader-composition.spec.ts tests/host/startup/startup-prompt.spec.ts`（同一命令；`headerCwd` 锚定后 `cd` 子目录与盘外均能解析或正确拦截且无宿主机路径泄漏）
+- 提交：commit 376da931

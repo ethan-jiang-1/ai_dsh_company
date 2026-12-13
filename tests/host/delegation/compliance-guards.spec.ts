@@ -773,7 +773,9 @@ describe('Eval Wave 4 Slice 4A/4B: real ToolRegistry restrict() diet & monotonic
     expect(res6.text).toContain('upstream "drafts/mrd.md" does not exist yet')
   })
 
-  it('quality_loop_verdict_hash 在 cd 进子目录或切出盘后仍锚定公司盘根，限写 verdict 路径并守次盘停写闸门', async () => {
+  // 负例留证 2026-12-13：BUG-680 —— `quality_loop_verdict_hash` 在 `cd` 后失锚、非 verdict 文件被写，
+  // 且次盘损坏/v99 可绕过 `fix`；锚定盘根、限写 quality-loop 目录并接目标盘停写闸门后通过（先红后绿）。
+  it('BUG-680：verdict-hash 在 cd 后锚定盘根、限写 verdict 路径并守次盘停写闸门', async () => {
     const env = await setupRealToolHost()
     const { host, workspace } = env
     const bootSub = join(workspace, 'packages', 'api')

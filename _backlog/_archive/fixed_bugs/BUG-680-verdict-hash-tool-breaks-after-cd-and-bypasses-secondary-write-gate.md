@@ -1,14 +1,14 @@
 ---
-status: 修复就绪
+status: 已修
 severity: P1
 opened: 2026-12-13
 ---
 
 # BUG-680：`quality_loop_verdict_hash` 在 `working_directory` `cd` 后失效，且绕过次工作区停写闸门与文件名校验
 
-> 严重级别：P1（重要）｜发现：2026-12-13｜状态：修复就绪
+> 严重级别：P1（重要）｜发现：2026-12-13｜状态：已修｜审查：agent（独立盲审）— 376da931 核验零 blocker 通过
 >
-> **留痕**：（待归档时填）
+> **留痕**：Note [2026-12-13-session-root-anchor-and-secondary-write-gate.md](../../../notes/implemented/architecture/2026-12-13-session-root-anchor-and-secondary-write-gate.md)
 
 ## 症状
 
@@ -60,3 +60,10 @@ non-verdict docs/note.md fix: {"ok":true,"hash":"4ebf73...","note":"body-sha256=
 
 - 公司角色从 `ws-a` 启动并 `cd` 进 `ws-a/packages/api` 后，调用 `quality_loop_verdict_hash({ action: 'check'|'fix', path: '.dsh-company/deliverables/.../quality-loop/verdict-r1.md' })` 及其工作区绝对路径均可正确解析并通过 `plainFileProblem` 完成校验与写回。
 - 启动盘 `ws-a` 健康、次工作区 `ws-b` `bundle.json` 为 `corrupt` 或 `v: 99` 时，`action: 'fix'` 确定性拒绝写盘且不修改目标文件。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/host/commands/verdict-hash-tool.ts`、`packages/company-pack/src/host/run-bundle/bundle-manifest.ts`、`checks/lib/carrier-registry.ts`
+- 红：`pnpm test tests/host/cultivation/cultivation-command.spec.ts tests/host/commands/deliverables-command.spec.ts tests/host/commands/settings-command.spec.ts tests/host/delegation/compliance-guards.spec.ts tests/host/index/host-loader-composition.spec.ts tests/host/startup/startup-prompt.spec.ts`（撤销 `anchorRoot` 锚定、`.dsh-company/deliverables/<slug>/quality-loop/*.md` 限写与 `targetWorkspaceWriteBlockReason` 时，`cd` 后读写失败且非 verdict 文档与 `corrupt`/`v99` 次盘可被 `fix` 写盘触发断言红）
+- 绿：`pnpm test tests/host/cultivation/cultivation-command.spec.ts tests/host/commands/deliverables-command.spec.ts tests/host/commands/settings-command.spec.ts tests/host/delegation/compliance-guards.spec.ts tests/host/index/host-loader-composition.spec.ts tests/host/startup/startup-prompt.spec.ts`（同一命令；`cd` 子目录后正常核验写回、盘外仍拒、非 verdict 与损坏/`v99` 次盘确定性拒写）
+- 提交：commit 376da931

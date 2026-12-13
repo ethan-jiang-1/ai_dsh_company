@@ -368,7 +368,9 @@ describe('/company-settings en 损坏路径（BUG-338）', () => {
     expect(setValid.text).not.toContain('不可用')
   })
 
-  it('次工作区 bundle.json 损坏或 v99 时 set/reset 被拒（零写 startup.json），show 保持只读；主盘实时停写亦拦', async () => {
+  // 负例留证 2026-12-13：BUG-677 —— 主盘健康时次工作区 `bundle.json` 损坏/v99 原先绕过停写闸门写入 `startup.json`，
+  // 接入 `targetWorkspaceWriteBlockReason` 与实时停写拦截后 set/reset 拒写而 show 只读（先红后绿）。
+  it('BUG-677：次盘 bundle.json 损坏/v99 时 set/reset 拒写且 show 只读；主盘实时停写亦拦', async () => {
     const language = createCompanyLanguageState('en')
     let definition: Definition | undefined
     const ctx = new Context()
