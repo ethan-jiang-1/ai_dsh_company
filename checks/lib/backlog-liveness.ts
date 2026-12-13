@@ -29,7 +29,8 @@ import { AGENT_NOTE_CLASSES, NOTE_FILE, isCalendarDate } from '../../tools/lib/c
 import { unknownText } from '../../tools/lib/core/window-contract.ts'
 
 export interface BacklogLivenessOptions {
-  readonly skipArchivePools?: boolean
+  readonly skipArchivePools?: boolean | undefined
+  readonly archiveNoteRefs?: Set<string> | undefined
 }
 
 export function backlogLivenessProblems(backlogRoot: string, options: BacklogLivenessOptions = {}): string[] {
@@ -163,9 +164,11 @@ export function backlogLivenessProblems(backlogRoot: string, options: BacklogLiv
       problems.push(`${where}:${lineOf(text, '去向')} 归档「去向=note」的落点未解析到 notes/ 下的真实文件——写 Markdown 链接到 Note（链到卡自己/inline code/散文都顺不上理由）`)
     if (noteTargets.length > 0) {
       const target = String(noteTargets[0])
+      const noteRel = relative(repoRoot, target).replaceAll('\\', '/')
+      options.archiveNoteRefs?.add(noteRel)
       const missing = noteEdgeProblems({
         root: repoRoot,
-        file: relative(repoRoot, target),
+        file: noteRel,
         text: readFileSync(target, 'utf8'),
         date: '',
         lifecycle: 'implemented',

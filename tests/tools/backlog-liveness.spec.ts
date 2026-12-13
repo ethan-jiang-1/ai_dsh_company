@@ -783,4 +783,25 @@ describe('backlog institution, migrated headers and recursive membership', () =>
     expect(activeOnly).not.toContain('2026-12-13-broken-archived.md')
     expect(activeOnly).toContain('2026-12-13-bad-active.md')
   })
+
+  it('archiveNoteRefs 收集归档去向=note 解析出的仓库相对 Note 路径（Issue 2）', () => {
+    putNote('docs/owned.md', '# owned\n')
+    putNote(
+      'notes/implemented/process/2026-11-14-ok.md',
+      '# Agent Note: ok\n\nStatus: implemented\n\n> Owns: `docs/owned.md`\n> Pin: 无 — 夹具\n> Supersedes: 无\n\n## 问题\nx\n## 决定\nx\n## 备选方案\nx\n## 后果\nx\n',
+    )
+    put(
+      '_archive/settled_issues/2026-11-14-ok.md',
+      [
+        '---', 'status: 已结', 'opened: 2026-11-14', '---', '',
+        '# ok',
+        '> 立卡：2026-11-14 ｜ 状态：已结 ｜ 毕业：做 ｜ 可关闭：是 ｜ 审查：agent — ok',
+        '> **结论/去向**：note — [ok](../../../notes/implemented/process/2026-11-14-ok.md)',
+      ].join('\n'),
+    )
+    index('_archive/settled_issues', '2026-11-14-ok.md')
+    const refs = new Set<string>()
+    expect(backlogLivenessProblems(root, { archiveNoteRefs: refs })).toEqual([])
+    expect([...refs]).toEqual(['notes/implemented/process/2026-11-14-ok.md'])
+  })
 })

@@ -1,7 +1,15 @@
 // 状态：常驻（门禁模块，由 run-gates.ts 装配；跑法 = pnpm verify）
+import { existsSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { noteEdgeProblems } from '../../tools/lib/core/agent-note-edges.ts'
 import { backlogLivenessProblems } from '../lib/backlog-liveness.ts'
-import { readArchiveCache, readCleanArchiveSnapshot, writeArchiveCache } from './lib/archive-cache.ts'
+import {
+  hashSourceFiles,
+  readArchiveCache,
+  readCleanArchiveSnapshot,
+  writeArchiveCache,
+} from './lib/archive-cache.ts'
 import type { GateContext } from './lib/worktree-files.ts'
 
 // ── _backlog 活状态 + 索引交叉核对门禁（backlog-liveness；D33 原门唯一家）───────
@@ -58,21 +66,66 @@ import type { GateContext } from './lib/worktree-files.ts'
 //   （无链/inline code/自链/错目录均红；旧卡豁免）。
 //   负例留证 2026-12-04：tests/tools/backlog-liveness.spec.ts 四态负例 + 生效日前豁免正例
 //   + tests/checks/gate-mutation.test.ts 变异查杀全绿。
-const BACKLOG_CACHE_VERSION = 1
+const BACKLOG_CACHE_VERSION = 2
 const BACKLOG_WATCH_DIRS = ['_backlog/_archive', 'notes'] as const
+const BACKLOG_CODE_FILES = [
+  fileURLToPath(import.meta.url),
+  fileURLToPath(new URL('./lib/archive-cache.ts', import.meta.url)),
+  fileURLToPath(new URL('../lib/backlog-liveness.ts', import.meta.url)),
+  fileURLToPath(new URL('../../tools/lib/core/agent-note-edges.ts', import.meta.url)),
+  fileURLToPath(new URL('../../tools/lib/core/agent-note-tree.ts', import.meta.url)),
+  fileURLToPath(new URL('../../tools/lib/core/markdown-links.ts', import.meta.url)),
+  fileURLToPath(new URL('../../tools/lib/core/repo-markdown.ts', import.meta.url)),
+  fileURLToPath(new URL('../../tools/lib/core/repository-layout.ts', import.meta.url)),
+  fileURLToPath(new URL('../../tools/lib/core/window-contract.ts', import.meta.url)),
+] as const
+
+function parseArchiveNoteRefs(raw: Record<string, unknown> | undefined): readonly string[] | undefined {
+  if (raw === undefined) return undefined
+  if (!Array.isArray(raw.archiveNoteRefs) || !raw.archiveNoteRefs.every((v): v is string => typeof v === 'string')) {
+    return undefined
+  }
+  return raw.archiveNoteRefs
+}
+
+function archiveNoteRefsValid(root: string, noteRefs: readonly string[]): boolean {
+  for (const noteRel of noteRefs) {
+    const abs = join(root, noteRel)
+    if (!existsSync(abs) || !statSync(abs).isFile()) return false
+    const missing = noteEdgeProblems({
+      root,
+      file: noteRel,
+      text: readFileSync(abs, 'utf8'),
+      date: '',
+      lifecycle: 'implemented',
+    }).filter(problem => problem.includes('Owns') || problem.includes('Pin'))
+    if (missing.length > 0) return false
+  }
+  return true
+}
 
 export function run({ root, ok, fail, noCache = false }: GateContext): void {
-  const snapshot = noCache ? undefined : readCleanArchiveSnapshot(root, BACKLOG_WATCH_DIRS)
-  const cached = snapshot !== undefined
-    ? readArchiveCache(root, 'backlog-liveness', BACKLOG_CACHE_VERSION, snapshot)
+  const codeHash = noCache ? undefined : hashSourceFiles(BACKLOG_CODE_FILES)
+  const snapshot = noCache || codeHash === undefined
+    ? undefined
+    : readCleanArchiveSnapshot(root, BACKLOG_WATCH_DIRS)
+  const cachedRefs = snapshot !== undefined && codeHash !== undefined
+    ? parseArchiveNoteRefs(readArchiveCache(root, 'backlog-liveness', BACKLOG_CACHE_VERSION, snapshot, codeHash))
     : undefined
-  const problems = backlogLivenessProblems(join(root, '_backlog'), { skipArchivePools: cached !== undefined })
+  const cacheHit = cachedRefs !== undefined && archiveNoteRefsValid(root, cachedRefs)
+  const archiveNoteRefs = cacheHit ? undefined : new Set<string>()
+  const problems = backlogLivenessProblems(join(root, '_backlog'), {
+    skipArchivePools: cacheHit,
+    archiveNoteRefs,
+  })
   if (problems.length === 0) {
-    if (cached === undefined && !noCache && snapshot !== undefined) {
+    if (!cacheHit && !noCache && snapshot !== undefined && codeHash !== undefined && archiveNoteRefs !== undefined) {
       writeArchiveCache(root, 'backlog-liveness', BACKLOG_CACHE_VERSION, {
         version: BACKLOG_CACHE_VERSION,
         rootReal: snapshot.rootReal,
+        codeHash,
         trees: snapshot.trees,
+        archiveNoteRefs: [...archiveNoteRefs].sort(),
       })
     }
     ok(

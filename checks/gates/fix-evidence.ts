@@ -1,11 +1,13 @@
 // 状态：常驻（门禁模块，由 run-gates.ts 装配；跑法 = pnpm verify）
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
 import { sectionStructuralText } from '../../packages/company-pack/src/lib/docs/markdown-shape-core.ts'
 import { parseFrontmatter } from '../../tools/lib/core/repo-markdown.ts'
 import { unknownText } from '../../tools/lib/core/window-contract.ts'
 import {
+  hashSourceFiles,
   isCommitAncestorOfHead,
   readArchiveCache,
   readCleanArchiveSnapshot,
@@ -86,14 +88,27 @@ function positionals(tokens: readonly string[], valueFlags: ReadonlySet<string>)
 function commandProblem(
   root: string,
   command: string,
-  scriptsCache: { scripts?: Record<string, string>; bins?: Set<string> },
+  scriptsCache: { scripts?: Record<string, string>; bins?: Set<string>; diskTargets?: Set<string> },
   historicalSha?: string,
   historicalUnreachable = false,
 ): string | undefined {
-  const targetExists = (rel: string): boolean => existsSync(join(root, rel))
-    || (rel.endsWith('.mjs') && existsSync(join(root, `${rel.slice(0, -4)}.ts`)))
-    || (historicalSha !== undefined && git(root, ['cat-file', '-e', `${historicalSha}:${rel}`]) !== undefined)
-    || historicalUnreachable
+  const targetExists = (rel: string): boolean => {
+    if (existsSync(join(root, rel))) {
+      scriptsCache.diskTargets?.add(rel)
+      return true
+    }
+    if (rel.endsWith('.mjs')) {
+      const tsRel = `${rel.slice(0, -4)}.ts`
+      if (existsSync(join(root, tsRel))) {
+        scriptsCache.diskTargets?.add(tsRel)
+        return true
+      }
+    }
+    if (historicalSha !== undefined && git(root, ['cat-file', '-e', `${historicalSha}:${rel}`]) !== undefined) {
+      return true
+    }
+    return historicalUnreachable
+  }
   const tokens = command.split(/\s+/).filter(Boolean)
   const bin = tokens[0] ?? ''
   if (bin === 'pnpm') {
@@ -201,16 +216,26 @@ interface EvidenceScanState {
   gitAvailable: boolean
   isShallow: boolean
   ancestors: Map<string, AncestorCommit[]>
-  scriptsCache: { scripts?: Record<string, string>; bins: Set<string> }
+  scriptsCache: { scripts?: Record<string, string>; bins: Set<string>; diskTargets: Set<string> }
 }
 
-const FIX_EVIDENCE_CACHE_VERSION = 1
+const FIX_EVIDENCE_CACHE_VERSION = 2
 const FIX_EVIDENCE_WATCH_DIRS = ['_backlog/_archive/fixed_bugs'] as const
+const FIX_EVIDENCE_CODE_FILES = [
+  fileURLToPath(import.meta.url),
+  fileURLToPath(new URL('./lib/archive-cache.ts', import.meta.url)),
+  fileURLToPath(new URL('../../tools/lib/core/markdown-links.ts', import.meta.url)),
+  fileURLToPath(new URL('../../tools/lib/core/repo-markdown.ts', import.meta.url)),
+  fileURLToPath(new URL('../../tools/lib/core/repository-layout.ts', import.meta.url)),
+  fileURLToPath(new URL('../../packages/company-pack/src/lib/docs/markdown-shape-core.ts', import.meta.url)),
+  fileURLToPath(new URL('../../tools/lib/core/window-contract.ts', import.meta.url)),
+] as const
 
 interface FixEvidenceCacheEntry {
   readonly headSha: string
   readonly packageScriptsHash: string
   readonly checkedBins: readonly string[]
+  readonly checkedTargets: readonly string[]
   readonly checkedCount: number
 }
 
@@ -222,10 +247,14 @@ function parseFixEvidenceCache(raw: Record<string, unknown> | undefined): FixEvi
   if (!Array.isArray(raw.checkedBins) || !raw.checkedBins.every((b): b is string => typeof b === 'string')) {
     return undefined
   }
+  if (!Array.isArray(raw.checkedTargets) || !raw.checkedTargets.every((t): t is string => typeof t === 'string')) {
+    return undefined
+  }
   return {
     headSha: raw.headSha,
     packageScriptsHash: raw.packageScriptsHash,
     checkedBins: raw.checkedBins,
+    checkedTargets: raw.checkedTargets,
     checkedCount: raw.checkedCount,
   }
 }
@@ -332,17 +361,22 @@ export function run({ root, ok, fail, warn, noCache = false }: GateContext): voi
     fail('fix-evidence', '缺失 _backlog/_archive/fixed_bugs/（已修卡的家；门禁没有对象 ≠ 通过）')
     return
   }
+  const codeHash = noCache ? undefined : hashSourceFiles(FIX_EVIDENCE_CODE_FILES)
   const scriptsHash = noCache ? undefined : readScriptsHash(root)
-  const snapshot = noCache ? undefined : readCleanArchiveSnapshot(root, FIX_EVIDENCE_WATCH_DIRS)
-  if (!noCache && snapshot !== undefined && scriptsHash !== undefined) {
+  const snapshot = noCache || codeHash === undefined
+    ? undefined
+    : readCleanArchiveSnapshot(root, FIX_EVIDENCE_WATCH_DIRS)
+  if (!noCache && snapshot !== undefined && codeHash !== undefined && scriptsHash !== undefined) {
     const cached = parseFixEvidenceCache(
-      readArchiveCache(root, 'fix-evidence', FIX_EVIDENCE_CACHE_VERSION, snapshot),
+      readArchiveCache(root, 'fix-evidence', FIX_EVIDENCE_CACHE_VERSION, snapshot, codeHash),
     )
     const binsOk = cached !== undefined
       && cached.checkedBins.every(bin => existsSync(join(root, 'node_modules/.bin', bin)))
+    const targetsOk = cached !== undefined
+      && cached.checkedTargets.every(rel => existsSync(join(root, rel)))
     const headOk = cached !== undefined
       && (cached.headSha === snapshot.headSha || isCommitAncestorOfHead(root, cached.headSha))
-    if (cached !== undefined && cached.packageScriptsHash === scriptsHash && binsOk && headOk) {
+    if (cached !== undefined && cached.packageScriptsHash === scriptsHash && binsOk && targetsOk && headOk) {
       ok(`fix-evidence ×${String(cached.checkedCount)} 张新已修卡（改动面真实 + 红/绿齐 + 证据提交改到改动面）`)
       return
     }
@@ -355,7 +389,7 @@ export function run({ root, ok, fail, warn, noCache = false }: GateContext): voi
     gitAvailable,
     isShallow: gitAvailable && git(root, ['rev-parse', '--is-shallow-repository']) === 'true',
     ancestors: gitAvailable ? buildAncestorIndex(root) : new Map<string, AncestorCommit[]>(),
-    scriptsCache: { bins: new Set<string>() },
+    scriptsCache: { bins: new Set<string>(), diskTargets: new Set<string>() },
   }
   let checked = 0
   for (const entry of readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
@@ -377,14 +411,16 @@ export function run({ root, ok, fail, warn, noCache = false }: GateContext): voi
         return
       }
       warn('fix-evidence-shallow', detail)
-    } else if (!noCache && snapshot !== undefined && scriptsHash !== undefined) {
+    } else if (!noCache && snapshot !== undefined && codeHash !== undefined && scriptsHash !== undefined) {
       writeArchiveCache(root, 'fix-evidence', FIX_EVIDENCE_CACHE_VERSION, {
         version: FIX_EVIDENCE_CACHE_VERSION,
         rootReal: snapshot.rootReal,
+        codeHash,
         trees: snapshot.trees,
         headSha: snapshot.headSha,
         packageScriptsHash: scriptsHash,
         checkedBins: [...state.scriptsCache.bins].sort(),
+        checkedTargets: [...state.scriptsCache.diskTargets].sort(),
         checkedCount: checked,
       })
     }

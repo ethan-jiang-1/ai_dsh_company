@@ -9,12 +9,14 @@
  */
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { URL as NodeURL } from 'node:url'
 import { describe, expect, it, vi } from 'vitest'
 import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.ts'
 import {
   createGuardedFetch,
   HAPPY_DOM_FETCH_GUARD_SYMBOL,
   isBlockedHappyDomOriginUrl,
+  resolveBlockedHappyDomOriginUrl,
 } from '../support/block-happy-dom-origin-fetch.ts'
 
 const RATCHET_SOURCE = readFileSync(join(ROOT, 'checks/audit/coverage-ratchet.ts'), 'utf8')
@@ -36,6 +38,10 @@ describe('coverage-ratchet 并行直失败与 happy-dom 默认源防泄漏（BUG
     expect(isBlockedHappyDomOriginUrl('https://127.0.0.1:3000/api/rpc')).toBe(true)
     expect(isBlockedHappyDomOriginUrl('http://[::1]:3000/open-in-app/apps')).toBe(true)
     expect(isBlockedHappyDomOriginUrl(new Request('http://localhost:3000/x'))).toBe(true)
+    expect(resolveBlockedHappyDomOriginUrl(new NodeURL('http://localhost:3000/open-in-app/apps'))).toBe(
+      'http://localhost:3000/open-in-app/apps',
+    )
+    expect(resolveBlockedHappyDomOriginUrl(new NodeURL('http://127.0.0.1:41234/v1/messages'))).toBeNull()
 
     expect(isBlockedHappyDomOriginUrl('http://127.0.0.1:41234/v1/messages')).toBe(false)
     expect(isBlockedHappyDomOriginUrl('http://localhost:41234/v1/messages')).toBe(false)

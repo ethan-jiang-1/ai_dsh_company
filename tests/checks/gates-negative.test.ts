@@ -1495,18 +1495,24 @@ test('backlog-liveness archive-cache：命中时仍捕活跃区错；改动 _arc
     const validNote = [
       '# ok note', '',
       'Status: implemented',
-      '> Owns: `docs/a.md`',
-      '> Pin: 无 — 夹具占位',
+      '> Owns: `docs/a.md#section-a`',
+      '> Pin: `tests/p.spec.ts`',
+      '> Supersedes: 无',
     ].join('\n')
-    writeTree('docs/a.md', '# a\n')
+    const validDocA = '# a\n\n## section-a\n\nbody\n'
+    const validPinSpec = '// pin\n'
+    writeTree('docs/a.md', validDocA)
+    writeTree('tests/p.spec.ts', validPinSpec)
     writeTree('notes/implemented/process/2026-11-14-ok.md', validNote)
     runGit(['add', '-A'])
     runGit(['commit', '-q', '-m', 'init backlog'])
 
     const first = run(backlogLivenessGate, root)
     assert.ok(first.some(m => m.startsWith('OK backlog-liveness')), first.join(' | '))
-    const cacheFile = join(root, 'runtime/cache/verify/backlog-liveness.v1.json')
-    assert.equal(readFileSync(cacheFile, 'utf8').includes('_backlog/_archive'), true)
+    const cacheFile = join(root, 'runtime/cache/verify/backlog-liveness.v2.json')
+    const cacheText = readFileSync(cacheFile, 'utf8')
+    assert.equal(cacheText.includes('_backlog/_archive'), true)
+    assert.equal(cacheText.includes('notes/implemented/process/2026-11-14-ok.md'), true)
 
     // 1. 即使归档缓存命中，活跃 issues 新增坏卡仍立即被捕
     writeTree('_backlog/issues/README.md', '# issues\n- [bad](2026-12-13-bad.md)\n')
@@ -1524,6 +1530,24 @@ test('backlog-liveness archive-cache：命中时仍捕活跃区错；改动 _arc
     writeTree('notes/implemented/process/2026-11-14-ok.md', '# broken note\n')
     assertFail('notes/ 改动使缓存失活', run(backlogLivenessGate, root), '目标 Note 未满足三边')
     writeTree('notes/implemented/process/2026-11-14-ok.md', validNote)
+
+    // 3b. 外部 Owns #anchor 消失（_archive 与 notes 均干净）→ archiveNoteRefs 重验失败触发完整重算捕红
+    writeTree('docs/a.md', '# a\n')
+    assertFail('外部 Owns #anchor 失效使缓存失活', run(backlogLivenessGate, root), '目标 Note 未满足三边')
+    writeTree('docs/a.md', validDocA)
+
+    // 3c. 外部 Pin 文件被删（_archive 与 notes 均干净）→ archiveNoteRefs 重验失败触发完整重算捕红
+    rmSync(join(root, 'tests/p.spec.ts'))
+    assertFail('外部 Pin 文件被删使缓存失活', run(backlogLivenessGate, root), '目标 Note 未满足三边')
+    writeTree('tests/p.spec.ts', validPinSpec)
+
+    // 3d. codeHash 失配（即使用户删了 docs/a.md 且缓存伪造 archiveNoteRefs: []）→ 仍失活捕红
+    assert.ok(run(backlogLivenessGate, root).some(m => m.startsWith('OK backlog-liveness')))
+    const parsedBacklogCache = JSON.parse(readFileSync(cacheFile, 'utf8')) as Record<string, unknown>
+    writeFileSync(cacheFile, JSON.stringify({ ...parsedBacklogCache, codeHash: 'stale', archiveNoteRefs: [] }, null, 2))
+    rmSync(join(root, 'docs/a.md'))
+    assertFail('codeHash 失配强制重算而非信任旧 archiveNoteRefs', run(backlogLivenessGate, root), '目标 Note 未满足三边')
+    writeTree('docs/a.md', validDocA)
 
     // 4. --no-cache 对照全绿；bare-path 默认/verbose 对活区死路径一致判红
     const noCacheRes = run(backlogLivenessGate, root, { noCache: true })

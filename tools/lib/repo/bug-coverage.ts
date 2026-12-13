@@ -63,9 +63,11 @@ function readBugHead(filePath: string): string {
   }
   const head = buf.toString('utf8', 0, bytesRead)
   if (bytesRead < HEAD_SCAN_BYTES) return head
-  const fm = parseFrontmatter(head)
-  const hasH1 = headingSections(head, { depth: 1 }).length > 0
-  return fm.present && fm.error === undefined && hasH1 ? head : readFileSync(filePath, 'utf8')
+  const lastNewline = head.lastIndexOf('\n')
+  const safeHead = lastNewline === -1 ? '' : head.slice(0, lastNewline)
+  const fm = parseFrontmatter(safeHead)
+  const hasH1 = headingSections(safeHead, { depth: 1 }).length > 0
+  return fm.present && fm.error === undefined && hasH1 ? safeHead : readFileSync(filePath, 'utf8')
 }
 
 export function fixedBugs(root: string): FixedBugRecord[] {

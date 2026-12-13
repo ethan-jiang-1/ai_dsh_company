@@ -3,8 +3,9 @@
 // 何时跑：改 TS/TSX 源码、测试、维护脚本或 tsconfig*.json 后（`pnpm typecheck` 调用：先编包声明再并发验各独立工程）。
 // 用法：pnpm exec tsx tools/dev/typecheck.ts [-b <build-project>]... [-p <noEmit-tsconfig>]... [--serial]
 import { spawn } from 'node:child_process'
-import { existsSync } from 'node:fs'
+import { existsSync, realpathSync } from 'node:fs'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { repositoryRoot as ROOT } from '../lib/core/repository-layout.ts'
 
 export interface TypecheckArgs {
@@ -137,4 +138,7 @@ async function main(): Promise<void> {
   if (failedCode !== 0) process.exit(failedCode)
 }
 
-await main()
+const entryArg = process.argv[1]
+if (entryArg !== undefined && realpathSync(entryArg) === realpathSync(fileURLToPath(import.meta.url))) {
+  await main()
+}

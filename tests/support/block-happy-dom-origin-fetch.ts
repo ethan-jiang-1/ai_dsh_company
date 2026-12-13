@@ -20,8 +20,13 @@ export interface GuardedFetchOptions {
   readonly onBlocked?: (resolvedUrl: string) => void
 }
 
+function hasStringHref(value: object): value is { readonly href: string } {
+  return 'href' in value && typeof value.href === 'string'
+}
+
 function extractFetchUrlInput(input: RequestInfo | URL): string {
   if (typeof input === 'string') return input
+  if (hasStringHref(input)) return input.href
   if (input instanceof URL) return input.href
   return input.url
 }

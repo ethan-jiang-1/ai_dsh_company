@@ -61,6 +61,17 @@ describe('fixedBugs：目录里有撤回卡时只收「已修」', () => {
       writeFileSync(specPath, `${Array.from({ length: 10 }, (_, i) => `// shift ${String(i)}`).join('\n')}\n${baseSpec}`)
       const shiftedMd = renderCoverage(coverageReport(root))
       expect(shiftedMd).toBe(firstMd)
+
+      // H1 跨过 2KB 边界 + 2KB 内无换行均安全回落读取完整标题
+      const straddlePrefix = ['---', 'status: 已修', 'severity: P2', 'opened: 2026-11-20', `pad: ${'a'.repeat(1985)}`, '---', ''].join('\n')
+      writeFileSync(
+        join(dir, 'BUG-902-straddle-h1.md'),
+        `${straddlePrefix}# BUG-902：跨两千字节完整标题后缀\n`,
+      )
+      writeFileSync(join(dir, 'BUG-903-no-newline.md'), 'x'.repeat(2200))
+      const boundaryBugs = fixedBugs(root)
+      expect(boundaryBugs.find(b => b.id === '902')?.title).toBe('BUG-902：跨两千字节完整标题后缀')
+      expect(boundaryBugs.some(b => b.id === '903')).toBe(false)
     } finally { rmSync(root, { recursive: true, force: true }) }
   })
 })
