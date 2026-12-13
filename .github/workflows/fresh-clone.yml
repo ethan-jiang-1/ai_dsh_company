@@ -72,6 +72,16 @@ jobs:
           pnpm exec tsx tools/release/export-dist.ts
           git checkout -- _dist/安装手册.md
           bash -c 'set -o pipefail && source tools/dev/env.sh && pnpm exec tsx tools/dev/company.ts --install-only && pnpm exec tsx checks/lanes/preset.entry.ts && pnpm exec tsx checks/lanes/client-load.entry.ts && pnpm exec tsx checks/lanes/company-entry.entry.ts && pnpm exec tsx checks/lanes/ui-scene.entry.ts --isolated --audit-layout --slash-check && pnpm exec tsx checks/lanes/ui-scene.entry.ts --isolated --seeded && pnpm exec tsx checks/lanes/ui-scene.entry.ts --isolated --seeded --audit-layout --lang en'
+      # HEAD 级安装证据：同一份 _dist tarball 装进干净 profile（release --verify 的安装线；不发版）。
+      - name: Release smoke (tarball → clean profile)
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/runtime/pw-browsers
+        run: |
+          set -o pipefail
+          source tools/dev/env.sh
+          TARBALL="_dist/dsh-company-pack-$(node -p "require('./packages/company-pack/package.json').version").tgz"
+          pnpm exec tsx checks/lanes/release.entry.ts --tarball "$TARBALL" --expect-sha "$(cut -d' ' -f1 "$TARBALL.sha256")"
+        timeout-minutes: 15
       # 环外资产的每周新鲜度回路：成员 = tools/lib/core/asset-lanes.ts（skip 清单每次都打印，资产不许静默消失）。
       - run: bash -c 'source tools/dev/env.sh && pnpm exec tsx checks/lanes/keyless-lane.ts --ci'
         env:

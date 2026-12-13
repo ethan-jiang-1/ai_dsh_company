@@ -9,7 +9,7 @@
 // 这是 docs/guides/bootstrap.md 的机器入口：vendor host/client、native、web 与 pack 构建
 // 一条命令补齐（vendor tsc 自动确保 >=6GB old-space 防默认 2GB 堆 OOM）。它不写 profile/patch，不改 vendor 源。
 import { spawnSync, type SpawnSyncOptions } from 'node:child_process'
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { writeClientBuildFingerprint } from '../lib/core/client-bundle.ts'
@@ -29,6 +29,33 @@ if (args.includes('--help') || args.includes('-h')) {
   )
   process.exit(0)
 }
+// Node 版本前置（2026-12-14）：首跑在源码构建前失败，而不是在 vendor/native 构建中途。
+// 版本下限唯一源 = 根 package.json engines.node；.nvmrc 只负责给 nvm/fnm 选版本。
+// DSH_SETUP_ROOT 夹具（tests/checks/cli-entry-smoke）可能没有根 package.json：没有就不做版本判定。
+const rootPackageJson = join(root, 'package.json')
+if (existsSync(rootPackageJson)) {
+  const enginesNode = (JSON.parse(readFileSync(rootPackageJson, 'utf8')) as { engines?: { node?: string } }).engines?.node
+  const nodeFloor = enginesNode === undefined ? null : /^>=\s*(\d+)\.(\d+)\.(\d+)/.exec(enginesNode)
+  if (nodeFloor === null) {
+    console.error(`setup: 无法从 package.json engines.node（${String(enginesNode)}）解析最低 Node 版本。`)
+    process.exit(1)
+  }
+  const floorMajor = Number(nodeFloor[1])
+  const floorMinor = Number(nodeFloor[2])
+  const floorPatch = Number(nodeFloor[3])
+  const currentNode = process.versions.node.split('.').map(Number)
+  const currentMajor = currentNode[0] ?? 0
+  const currentMinor = currentNode[1] ?? 0
+  const currentPatch = currentNode[2] ?? 0
+  const nodeSupported = currentMajor > floorMajor
+    || (currentMajor === floorMajor && (currentMinor > floorMinor || (currentMinor === floorMinor && currentPatch >= floorPatch)))
+  if (!nodeSupported) {
+    console.error(`setup: Node ${process.versions.node} 不满足本仓 engines.node ${String(enginesNode)}。`)
+    console.error('       用 nvm/fnm use 读 .nvmrc（24），或安装 Node >=24.9.0 后重试。')
+    process.exit(1)
+  }
+}
+
 const checkOnly = args.includes('--check')
 const checkTypesOnly = args.includes('--check-types')
 const typesOnly = args.includes('--types')

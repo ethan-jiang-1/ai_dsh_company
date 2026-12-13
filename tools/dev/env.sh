@@ -3,6 +3,31 @@
 _env_file="${BASH_SOURCE[0]:-${(%):-%x}}"
 _repo_root_dev="$(cd "$(dirname "$_env_file")/../.." && pwd)"
 unset _env_file
+
+# Node 版本前置（2026-12-14）：本仓 engines.node 是首跑唯一权威；默认 PATH 上的 Node
+# 可能是别的工具链（例如 22.x），低于 24.9.0 会让 vendor/native/web 构建以不透明错误失败。
+# 这里只做 fail-fast，不选版本；版本选择用 .nvmrc（24）配合 nvm/fnm。
+# 门禁自测会把 env.sh 拷到临时目录：没有根 package.json 时跳过，不把夹具当仓库。
+if [ -f "$_repo_root_dev/package.json" ]; then
+  if ! node -e '
+const fs = require("node:fs");
+const path = require("node:path");
+const pkg = JSON.parse(fs.readFileSync(path.join(process.argv[1], "package.json"), "utf8"));
+const range = pkg.engines && pkg.engines.node ? String(pkg.engines.node) : "";
+const m = /^>=\s*(\d+)\.(\d+)\.(\d+)/.exec(range);
+if (!m) process.exit(2);
+const [major, minor, patch] = m.slice(1).map(Number);
+const [currentMajor, currentMinor, currentPatch] = process.versions.node.split(".").map(Number);
+process.exit(currentMajor > major || (currentMajor === major && (currentMinor > minor || (currentMinor === minor && currentPatch >= patch))) ? 0 : 1);
+' "$_repo_root_dev" 2>/dev/null; then
+    _node_required="$(node -p "require('$_repo_root_dev/package.json').engines.node" 2>/dev/null || echo '>=24.9.0')"
+    echo "✗ Node $(node -v 2>/dev/null || echo '未找到') 不满足本仓 engines.node ${_node_required}。" >&2
+    echo "  用 nvm/fnm use 读 .nvmrc（24），或安装 Node >=24.9.0 后重试。" >&2
+    unset _node_required
+    return 1 2>/dev/null || exit 1
+  fi
+fi
+
 export DSH_HOME="$_repo_root_dev/runtime/harness-home"
 mkdir -p "$DSH_HOME"
 

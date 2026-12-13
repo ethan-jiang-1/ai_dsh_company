@@ -40,6 +40,7 @@ READY 是点态（只对 `--stamp` 的 commit 成立，之后提交再红是设�
 - `_dist/dsh-company-pack-<version>.tgz`、`.tgz.sha256`、`安装手册.md`。
 - `_dist/release-manifest.json`（gitignored）：版本、git SHA、tgz sha256、条目数、手册 sha256、每项检查
   的 pass/fail。它是“这次交付对应哪个 commit、跑过什么”的唯一机器可读回执。
+- 周 CI 的 HEAD 级安装证据 = `release-smoke`（同一份 `_dist` tarball → 干净 profile）；机制 = [Note](../../notes/implemented/process/2026-12-14-release-smoke-in-weekly-ci.md)。
 - `pnpm release:check` 的 `READY` 行 = manifest、tgz、手册、版本、HEAD 五者对得上。
 
 ## 3. 失败时先看哪里

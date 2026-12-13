@@ -24,6 +24,7 @@
 [Note](../../notes/implemented/process/2026-12-11-first-run-sequence-lives-in-bootstrap.md)
 
 ```sh
+node -v
 git submodule update --init             # 拉下钉住 tag 的 vendor/dsh
 corepack enable pnpm                    # 一次性：启用根 packageManager 声明的 pnpm
 pnpm install                            # 安装根 workspace 并经 prepare 接好 .githooks/pre-push
