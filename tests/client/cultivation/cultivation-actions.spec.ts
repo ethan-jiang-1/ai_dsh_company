@@ -22,6 +22,7 @@ import {
   type CommandsRemoteFace,
 } from '../../../packages/company-pack/src/client/contract/cultivation-actions.ts'
 import { WORK_TEXT_LIMIT } from '../../../packages/company-pack/src/lib/cultivation/cultivation.ts'
+import { cultivationActionsFor } from '../../../packages/company-pack/src/client/contract/company-data-plane.ts'
 
 const CULTIVATION_COPY = cultivationCopyFor('zh')
 
@@ -276,5 +277,18 @@ describe('V6.5 Slice 4 · enactLine / revokeLine(--role) / parseEnactedSlug', ()
     expect(parseEnactedSlug('/cultivation revoke ')).toBeNull()
     expect(parseEnactedSlug('/cultivation revoke --role=ceo -invalid-leading-dash')).toBeNull()
     expect(parseEnactedSlug('/cultivation revoke （全角开头')).toBeNull()
+  })
+})
+
+// 负例留证 2026-12-14：BUG-691 —— 直接把触发源 sessionId（子代理）交给 makeCultivationActions ⇒
+// 命令发往子会话、被 session/subagent-ownership 拒；经 leadOf 归并到 Lead 根会话后绿。
+describe('划选培养的命令会话归并（BUG-691）', () => {
+  it('子代理会话触发时命令发往 Lead 根会话，角色仍由调用方决定', async () => {
+    const { face, calls } = stubFace({ ok: true, value: { result: { kind: 'success', text: 'ok' } } })
+    const actions = cultivationActionsFor(face, () => 'lead-ceo' as SessionId, 'child-cfo' as SessionId)
+    await actions.run('/cultivation enact cfo --work=example Keep it short')
+    expect(calls).toHaveLength(1)
+    expect(calls[0]?.sessionId).toBe('lead-ceo')
+    expect(calls[0]?.line).toContain('/cultivation enact cfo')
   })
 })

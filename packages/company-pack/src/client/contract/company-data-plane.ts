@@ -3,6 +3,7 @@
 // 接口只暴露四个闭包；session/remote 的命名空间细节留在实现里。两个注入块拿同一个工厂，
 // 避免「页签看到的 follow 流」与「公司视图看到的 follow 流」各接一次、各自漂。
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
+import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { createCompanySessionAdapters } from './company-session-adapters.ts'
 import {
   makeCultivationActions,
@@ -49,6 +50,23 @@ export interface CompanyDataPlane {
 }
 
 /**
+ * 培养人侧动作的命令面（BUG-691）：命令必须发往所属 Lead 根会话——子代理会话上的
+ * `remote.commands.execute` 会被 `session/subagent-ownership` 拒。
+ * @param commands - 命令远端。
+ * @param leadOf - 会话 → 所属 Lead 根会话。
+ * @param sessionId - 触发源会话（子代理或根）。
+ * @param options - 语言。
+ */
+export function cultivationActionsFor(
+  commands: Parameters<typeof makeCultivationActions>[0],
+  leadOf: (sessionId: SessionId) => SessionId,
+  sessionId: SessionId,
+  options: { readonly language?: () => CultivationLanguage } = {},
+): ReturnType<typeof makeCultivationActions> {
+  return makeCultivationActions(commands, leadOf(sessionId), { language: options.language })
+}
+
+/**
  * 从已注入的 client context 造公司数据面。
  * @param scoped - 已注入 sessions / remote.session / remote.commands 的 scoped context。
  * @returns 四个闭包（Lead 寻址、follow 流、培养文件、人侧动作工厂）。
@@ -64,11 +82,7 @@ export function createCompanyDataPlane(
     cultivationFiles: makeCultivationFiles(scoped.remote, leadOf),
     // BUG-691：子代理会话上的 remote.commands.execute 会被 session/subagent-ownership 拒绝；
     // 命令必须发往所属 Lead 根会话（角色仍由 defaultRole/触发源决定）。
-    cultivationActions: sessionId => makeCultivationActions(
-      scoped.remote.commands,
-      leadOf(sessionId),
-      { language: options.language },
-    ),
+    cultivationActions: sessionId => cultivationActionsFor(scoped.remote.commands, leadOf, sessionId, options),
     rawFollow: (request, signal) => scoped.remote.session.follow(request as never, signal) as never,
     readWorkspaceText: makeWorkspaceTextReader(scoped.remote, leadOf),
   }
