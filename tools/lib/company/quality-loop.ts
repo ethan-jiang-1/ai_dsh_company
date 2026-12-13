@@ -2,12 +2,44 @@
 //
 // 为什么单独抽成 lib：审计要回答的是**契约问题**（裁决是不是原文、覆盖全不全、方法配没配对、
 // 验的人有没有写盘），不是会话读取问题。判据住这里 ⇒ keyless spec 能直接喂合成输入把每条红配方
-// 跑出来（tests/tools/quality-loop.spec.ts），驱动脚本只负责"把盘上的东西读成输入"。
-// 解析器口径的唯一家在本文件；流程口径的唯一家 = `presets/_shared/skills/quality-loop/SKILL.md`
+// 跑出来（tests/…/quality-loop.spec.ts），驱动脚本只负责"把盘上的东西读成输入"。
+// 质量环判据的解析口径在本文件（头行字段除外——那是 pack `verdict-hash.ts` 的孪生，见下）；
+// 流程口径的唯一家 = `presets/_shared/skills/quality-loop/SKILL.md`
 // （改判据形状 = 两边同 diff 改，spec 会拦漂移）。
+//
+// 头行字段解析（BUG-682 / BUG-705）：不跑 `/body-sha256=\S+/`（那会吞掉闭合 `-->`，也拒空占位），
+// 只解析 `HEADER_RE` 捕获的字段区；重复 `body-sha256=` 取**第一个**（与工具 check / fix 同口径），
+// 空值占位视为未填（null）。
 import { createHash } from 'node:crypto'
 import { headingSections, parseFrontmatter, splitGfmTableCells } from '../core/repo-markdown.ts'
 import { unknownText } from '../core/window-contract.ts'
+
+/* jscpd:ignore-start -- BUG-682/705 cross-boundary twin of
+   packages/company-pack/src/lib/docs/verdict-hash.ts; pinned by the three-parser
+   parity case in tests/…/quality-loop.spec.ts */
+/** 头行注释的形状（唯一解析边界 = 捕获到的字段区，绝不跨 `-->` 扫整行）。 */
+const HEADER_RE = /^<!--\s*quality-loop:\s*(.+?)\s*-->\s*$/u
+
+/** 头行字段区；不是头行 → null。 */
+function headerRegion(line: string): string | null {
+  const match = HEADER_RE.exec(line.trim())
+  return match?.[1] === undefined ? null : match[1]
+}
+
+/** 头行 `k=v` 字段：空白切分、重复键取第一个；`body-sha256=` 的空值保留在字段表里。 */
+function headerFields(line: string): Readonly<Record<string, string>> | null {
+  const region = headerRegion(line)
+  if (region === null) return null
+  const fields: Record<string, string> = {}
+  for (const chunk of region.split(/\s+/u)) {
+    const eq = chunk.indexOf('=')
+    if (eq <= 0) continue
+    const key = chunk.slice(0, eq)
+    if (!Object.hasOwn(fields, key)) fields[key] = chunk.slice(eq + 1)
+  }
+  return fields
+}
+/* jscpd:ignore-end */
 
 /** 质量环产物目录（相对交付目录）。 */
 export const QUALITY_LOOP_DIR = 'quality-loop'
@@ -15,8 +47,6 @@ export const QUALITY_LOOP_DIR = 'quality-loop'
 export const MAX_ROUNDS = 2
 /** 处置三选一：fixed / 有证据的 rebut / accept risk（写谁接受）。 */
 export const DISPOSITION_VALUES = ['fixed', 'rebut', 'accept']
-
-const HEADER_RE = /^<!--\s*quality-loop:\s*(.+?)\s*-->\s*$/
 
 /** 正文口径：去掉结尾空白（文件写出与消息正文的尾随换行不该算"改了"）。 */
 export function normalizeVerdictBody(text: unknown): string {
@@ -38,18 +68,12 @@ export interface VerdictHeader {
   bodySha256: string | null
 }
 
-/** 解析 `k=v` 头行。缺头或格式不对 → null（调用方 fail-closed，不猜）。 */
+/** 解析 `k=v` 头行。缺头或格式不对 → null（调用方 fail-closed，不猜；字段口径见文件头注）。 */
 export function parseVerdictHeader(text: string): VerdictHeader | null {
-  const lines = text.split('\n')
-  for (const line of lines) {
-    const match = HEADER_RE.exec(line.trim())
-    if (match === null) continue
-    const fields: Record<string, string> = {}
-    for (const chunk of String(match[1]).split(/\s+/)) {
-      const eq = chunk.indexOf('=')
-      if (eq <= 0) continue
-      fields[chunk.slice(0, eq)] = chunk.slice(eq + 1)
-    }
+  for (const line of text.split('\n')) {
+    const fields = headerFields(line)
+    if (fields === null) continue
+    const sha = fields['body-sha256']
     return {
       round: fields.round ?? null,
       session: fields.session ?? null,
@@ -57,7 +81,7 @@ export function parseVerdictHeader(text: string): VerdictHeader | null {
       depth: fields.depth ?? null,
       producer: fields.producer ?? null,
       method: fields.method ?? null,
-      bodySha256: fields['body-sha256'] ?? null,
+      bodySha256: sha === undefined || sha === '' ? null : sha,
     }
   }
   return null
@@ -66,7 +90,7 @@ export function parseVerdictHeader(text: string): VerdictHeader | null {
 /** 拆头与正文：正文 = 头行之后的全部内容（一字不改）。 */
 export function splitVerdict(text: string): { header: VerdictHeader | null; body: string } {
   const lines = text.split('\n')
-  const index = lines.findIndex(line => HEADER_RE.test(line.trim()))
+  const index = lines.findIndex(line => headerRegion(line) !== null)
   if (index < 0) return { header: null, body: text }
   return { header: parseVerdictHeader(text), body: lines.slice(index + 1).join('\n') }
 }

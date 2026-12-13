@@ -1,16 +1,30 @@
 /**
  * Pure runtime-agnostic quality-loop `verdict-r<N>.md` body normalization & header helpers.
  * Parity: strips trailing whitespace identically to audit verdict hashing.
+ *
+ * Header parsing boundary (BUG-682 / BUG-705): the **only** parse surface is the field region
+ * captured by `HEADER_RE` (`<!-- quality-loop: <region> -->`). Fields are whitespace-separated
+ * `k=v`; `body-sha256` may carry an empty value (`body-sha256=` / `body-sha256= -->`); duplicated
+ * keys keep their **first** value for check/audit, while `fixVerdictText` normalizes any repeated
+ * `body-sha256=` to exactly one token. Never scan the raw line with `\S+` — that eats `-->`.
+ *
+ * This file is the canonical implementation; two boundary twins stay in lockstep via the three-parser
+ * parity case in `tests/…/quality-loop.spec.ts` (**仓库内，不随包分发**). The twins are
+ * `tools/lib/company/quality-loop.ts` (audit side; also **仓库内，不随包分发**) and
+ * `presets/_shared/skills/quality-loop/scripts/verdict-hash.mjs` (shipped pure-JS script).
  */
 
 const HEADER_RE = /^<!--\s*quality-loop:\s*(.+?)\s*-->\s*$/u
-const HASH_RE = /^body-sha256=(.+)$/u
-const HASH_TOKEN_RE = /body-sha256=\S+/u
+const FIELD_SPLIT_RE = /\s+/u
+
+/** Header field name carrying the normalized-body sha256. */
+export const BODY_SHA256_FIELD = 'body-sha256'
 
 export interface SplitVerdictResult {
   readonly lines: string[]
   readonly index: number
   readonly header: string
+  readonly region: string
   readonly fields: Readonly<Record<string, string>>
   readonly body: string
 }
@@ -20,40 +34,113 @@ export function normalizeVerdictBody(text: string): string {
   return text.replace(/\s+$/u, '')
 }
 
+/** Captured field region of a quality-loop header line; `null` when the line is not a header. */
+function headerRegion(line: string): string | null {
+  const match = HEADER_RE.exec(line.trim())
+  return match?.[1] === undefined ? null : match[1]
+}
+
+/** Ordered field chunks of a region (whitespace-separated; empty chunks dropped, empty values kept). */
+function headerChunks(region: string): string[] {
+  return region.split(FIELD_SPLIT_RE).filter(chunk => chunk !== '')
+}
+
+/** First-wins `k=v` field map of a captured region (duplicated keys keep their first value). */
+function fieldsOfRegion(region: string): Readonly<Record<string, string>> {
+  const fields: Record<string, string> = {}
+  for (const chunk of headerChunks(region)) {
+    const eq = chunk.indexOf('=')
+    if (eq <= 0) continue
+    const key = chunk.slice(0, eq)
+    if (!Object.hasOwn(fields, key)) fields[key] = chunk.slice(eq + 1)
+  }
+  return fields
+}
+
+/**
+ * Parse one physical line as a quality-loop header.
+ * @param line - Raw line (leading/trailing whitespace tolerated).
+ * @returns First-wins `k=v` fields, or `null` when the line is not a header comment.
+ */
+export function parseVerdictHeaderLine(line: string): Readonly<Record<string, string>> | null {
+  const region = headerRegion(line)
+  return region === null ? null : fieldsOfRegion(region)
+}
+
+/**
+ * Index of the first quality-loop header line.
+ * @param lines - Verdict file split on `\n`.
+ * @returns 0-based line index, or -1 when no header exists.
+ */
+export function findVerdictHeaderIndex(lines: readonly string[]): number {
+  return lines.findIndex(line => headerRegion(line) !== null)
+}
+
+/**
+ * Header `body-sha256` value, first occurrence only.
+ * @param fields - Parsed header fields (first-wins map).
+ * @returns Hex digest, or `null` when the field is missing or still an empty placeholder.
+ */
+export function verdictBodySha256(fields: Readonly<Record<string, string>>): string | null {
+  const value = fields[BODY_SHA256_FIELD]
+  return (value ?? '') === '' ? null : value
+}
+
 /** Parse verdict file into header line index, fields, and verbatim body text after header. */
 export function splitVerdictText(text: string): SplitVerdictResult {
   const lines = text.split('\n')
-  const index = lines.findIndex(line => HEADER_RE.test(line.trim()))
+  const index = findVerdictHeaderIndex(lines)
   const header = index >= 0 ? lines[index] : undefined
+  const region = header === undefined ? null : headerRegion(header)
   if (header === undefined) {
     throw new Error('Missing quality-loop header comment line (`<!-- quality-loop: ... body-sha256=... -->`).')
   }
-  const match = HEADER_RE.exec(header.trim())
-  const fields: Record<string, string> = {}
-  if (match?.[1] !== undefined) {
-    for (const chunk of match[1].split(/\s+/)) {
-      const eq = chunk.indexOf('=')
-      if (eq > 0) fields[chunk.slice(0, eq)] = chunk.slice(eq + 1)
-    }
+  if (region === null) {
+    throw new Error('Missing quality-loop header comment line (`<!-- quality-loop: ... body-sha256=... -->`).')
   }
-  return { lines, index, header, fields, body: lines.slice(index + 1).join('\n') }
+  return {
+    lines,
+    index,
+    header,
+    region,
+    fields: fieldsOfRegion(region),
+    body: lines.slice(index + 1).join('\n'),
+  }
 }
 
-/** Recompute `body-sha256` from normalized body using `hashNormalized` and update only that header token. */
+/**
+ * Recompute `body-sha256` from the normalized body and rebuild the header line as
+ * `<!-- quality-loop: <fields> -->`; every non-`body-sha256` field and the body stay byte-identical.
+ * Duplicated `body-sha256=` tokens collapse into the first position (audit reads the first value).
+ * @param text - Full verdict file text.
+ * @param hashNormalized - Hasher over the already-normalized body text.
+ * @returns Rewritten text plus the digest written into the header.
+ */
 export function fixVerdictText(
   text: string,
   hashNormalized: (normalizedBody: string) => string,
 ): { readonly text: string; readonly hash: string } {
-  const { lines, index, header, body } = splitVerdictText(text)
-  if (!HASH_TOKEN_RE.test(header)) {
-    throw new Error('Missing `body-sha256=` field in quality-loop header line.')
-  }
+  const { lines, index, header, region, body } = splitVerdictText(text)
   const hash = hashNormalized(normalizeVerdictBody(body))
-  lines[index] = header.replace(HASH_TOKEN_RE, `body-sha256=${hash}`)
+  const next: string[] = []
+  let filled = false
+  for (const chunk of headerChunks(region)) {
+    const eq = chunk.indexOf('=')
+    if ((eq > 0 ? chunk.slice(0, eq) : '') !== BODY_SHA256_FIELD) {
+      next.push(chunk)
+      continue
+    }
+    if (filled) continue
+    next.push(`${BODY_SHA256_FIELD}=${hash}`)
+    filled = true
+  }
+  if (!filled) throw new Error('Missing `body-sha256=` field in quality-loop header line.')
+  const eol = header.endsWith('\r') ? '\r' : ''
+  lines[index] = `<!-- quality-loop: ${next.join(' ')} -->${eol}`
   return { text: lines.join('\n'), hash }
 }
 
-/** Verify whether the header `body-sha256` matches the normalized verdict body hash. */
+/** Verify whether the header `body-sha256` (first token) matches the normalized verdict body hash. */
 export function checkVerdictText(
   text: string,
   hashNormalized: (normalizedBody: string) => string,
@@ -62,10 +149,8 @@ export function checkVerdictText(
   readonly actual: string | null
   readonly expected: string
 } {
-  const { header, body } = splitVerdictText(text)
-  const match = HEADER_RE.exec(header.trim())
-  const chunk = match?.[1]?.split(/\s+/).find(token => token.startsWith('body-sha256=')) ?? ''
-  const actual = HASH_RE.exec(chunk)?.[1] ?? null
+  const { fields, body } = splitVerdictText(text)
+  const actual = verdictBodySha256(fields)
   const expected = hashNormalized(normalizeVerdictBody(body))
   return { ok: actual === expected, actual, expected }
 }

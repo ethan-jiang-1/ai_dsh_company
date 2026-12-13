@@ -11,7 +11,17 @@ import { createHash } from 'node:crypto'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.ts'
-import { fixVerdictText, hashBody } from '../../packages/company-pack/presets/_shared/skills/quality-loop/scripts/verdict-hash.mjs'
+import {
+  checkVerdictText as checkVerdictTextInPack,
+  fixVerdictText as fixVerdictTextInPack,
+  splitVerdictText,
+  verdictBodySha256,
+} from '../../packages/company-pack/src/lib/docs/verdict-hash.ts'
+import {
+  checkVerdictText as checkVerdictTextInMjs,
+  fixVerdictText,
+  hashBody,
+} from '../../packages/company-pack/presets/_shared/skills/quality-loop/scripts/verdict-hash.mjs'
 import {
   DISPOSITION_VALUES,
   MAX_ROUNDS,
@@ -425,5 +435,116 @@ describe('verdict hash 工具与「unverified」可见性（BUG-056）', () => {
     const result = auditQualityLoop(input({ rounds }))
     expect(result.problems).toEqual([])
     expect(result.warnings.map(warning => warning.code)).toContain('post-verdict-unverified')
+  })
+})
+
+// 负例留证 2026-12-14：BUG-682 / BUG-705 —— 修前实跑红（活跃卡不在 fixed_bugs，故 BUG 号只留注释、不进标题）：
+//   ① `/body-sha256=\S+/` 在**原始头行**上 replace ⇒ `body-sha256=to-fill-->` 把闭合 `-->` 一起吞掉：
+//      fix 回 ok，紧接着 check 报 `Missing quality-loop header comment line`；
+//   ② 同一正则要求 ≥1 非空白字符 ⇒ `body-sha256= -->` / `body-sha256=-->` 的 fix 报
+//      `Missing `body-sha256=` field in quality-loop header line.`（check 却接受它）；
+//   ③ 重复 token：fix 只换第一个、check 取第一个，而审计覆盖式取值拿最后一个 ⇒ 工具 ok / 审计 body-modified。
+// 改为「以捕获的字段区为唯一边界 + check/审计取第一个 + fix 归一唯一」后绿。
+// 三份解析器为什么是「同款孪生 + 对拍」而不是审计直接 import TS lib：`tools/lib` 是 keyless 隔离面，
+// local dependency 不许离开 tools/lib（tests/repo/structure/layering.spec.ts 的 inspectKeylessGraph 强守，
+// 2026-12-14 实测 import 即红：`packages/company-pack/src/lib/docs/verdict-hash.ts → local dependency leaves
+// tools/lib`）——与 BUG-356 `markdown-table` 孪生同款；本 parity 用例逐字段对拍防漂。
+describe('verdict 头行边界：闭合符紧贴、空占位、重复 token 三份解析器同口径', () => {
+  const FIELDS = 'round=1 session=s1 preset=quality-loop-verifier depth=2 producer=p1 method=requirements-trace@1.0.0'
+  const head = (tail: string): string => `<!-- quality-loop: ${FIELDS} ${tail}`
+  const verdictOf = (tail: string): string => `${head(tail)}\n${BODY}`
+
+  it('fix 遇 `body-sha256=to-fill-->`（闭合符紧贴占位值）保留 `-->`，紧接着 check 同判 ok', () => {
+    const { text: fixed, hash } = fixVerdictTextInPack(verdictOf('body-sha256=to-fill-->'), verdictBodyHash)
+    expect(hash).toBe(verdictBodyHash(BODY))
+    expect(fixed.split('\n')[0]).toBe(head(`body-sha256=${hash} -->`))
+    expect(fixed).toContain('-->')
+    expect(checkVerdictTextInPack(fixed, verdictBodyHash)).toEqual({ ok: true, actual: hash, expected: hash })
+    // 头行之外的正文一字不动
+    expect(fixed.slice(fixed.indexOf('\n'))).toBe(`\n${BODY}`)
+  })
+
+  it('fix 遇空占位 `body-sha256= -->` 与 `body-sha256=-->` 都能填值且 check ok', () => {
+    for (const tail of ['body-sha256= -->', 'body-sha256=-->']) {
+      const { text: fixed, hash } = fixVerdictTextInPack(verdictOf(tail), verdictBodyHash)
+      expect(fixed.split('\n')[0], tail).toBe(head(`body-sha256=${hash} -->`))
+      expect(checkVerdictTextInPack(fixed, verdictBodyHash).ok, tail).toBe(true)
+    }
+  })
+
+  it('重复 body-sha256：fix 归一为唯一 token（留第一个位置），check 与审计同取该值', () => {
+    const duplicated = verdictOf('body-sha256=deadbeef body-sha256=deadbeef -->')
+    const { text: fixed, hash } = fixVerdictTextInPack(duplicated, verdictBodyHash)
+    const headerLine = fixed.split('\n')[0] ?? ''
+    expect(headerLine.match(/body-sha256=/gu)?.length ?? 0).toBe(1)
+    expect(headerLine).toBe(head(`body-sha256=${hash} -->`))
+    expect(fixed.slice(fixed.indexOf('\n'))).toBe(`\n${BODY}`)
+    const checked = checkVerdictTextInPack(fixed, verdictBodyHash)
+    expect(checked.ok).toBe(true)
+    expect(parseVerdictHeader(fixed)?.bodySha256).toBe(checked.actual)
+    // 重复 token 夹在其他字段之间：留第一个位置，其余字段原样、顺序不变
+    const interleaved = fixVerdictTextInPack(verdictOf('body-sha256=deadbeef note=keep body-sha256=deadbeef -->'), verdictBodyHash)
+    expect(interleaved.text.split('\n')[0]).toBe(head(`body-sha256=${interleaved.hash} note=keep -->`))
+  })
+
+  it('重复 token 值不同：check 与审计都取第一个（任一侧取最后一个都会判红）', () => {
+    const good = verdictBodyHash(BODY)
+    const firstGood = verdictOf(`body-sha256=${good} body-sha256=deadbeef -->`)
+    expect(checkVerdictTextInPack(firstGood, verdictBodyHash)).toEqual({ ok: true, actual: good, expected: good })
+    expect(parseVerdictHeader(firstGood)?.bodySha256).toBe(good)
+    const firstStale = verdictOf(`body-sha256=deadbeef body-sha256=${good} -->`)
+    expect(checkVerdictTextInPack(firstStale, verdictBodyHash).actual).toBe('deadbeef')
+    expect(parseVerdictHeader(firstStale)?.bodySha256).toBe('deadbeef')
+  })
+
+  it('审计对 fix 后的文件不再判 body-modified（工具 ok ⇔ 审计零问题）', () => {
+    const before = verdictOf('body-sha256=deadbeef body-sha256=deadbeef -->')
+    const roundsBefore = [{ ...input().rounds[0], verdictText: before }]
+    expect(codes(auditQualityLoop(input({ rounds: roundsBefore })))).toContain('body-modified')
+    const after = fixVerdictTextInPack(before, verdictBodyHash).text
+    const roundsAfter = [{ ...input().rounds[0], verdictText: after }]
+    expect(codes(auditQualityLoop(input({ rounds: roundsAfter })))).toEqual([])
+  })
+
+  it('parity：TS lib 与随包 mjs 对同一组边界头行输出一致（fix 文本 / check 取值）', () => {
+    const good = verdictBodyHash(BODY)
+    const tails = [
+      'body-sha256=to-fill -->',
+      'body-sha256=to-fill-->',
+      'body-sha256= -->',
+      'body-sha256=-->',
+      'body-sha256=deadbeef body-sha256=deadbeef -->',
+      `body-sha256=${good} body-sha256=deadbeef -->`,
+      `body-sha256= body-sha256=${good} -->`,
+      `body-sha256=${good}  -->`,
+      'body-sha256=deadbeef note=keep body-sha256=deadbeef -->',
+      'verdict=PASS body-sha256=to-fill -->',
+    ]
+    for (const tail of tails) {
+      const text = verdictOf(tail)
+      // 取同一组头行字段：TS lib（唯一实现）vs 审计（tools/lib 孪生）必须逐字段一致
+      const fields = splitVerdictText(text).fields
+      expect(parseVerdictHeader(text), tail).toEqual({
+        round: fields.round ?? null,
+        session: fields.session ?? null,
+        preset: fields.preset ?? null,
+        depth: fields.depth ?? null,
+        producer: fields.producer ?? null,
+        method: fields.method ?? null,
+        bodySha256: verdictBodySha256(fields),
+      })
+      const tsFixed = fixVerdictTextInPack(text, verdictBodyHash)
+      expect(fixVerdictText(text), tail).toBe(tsFixed.text)
+      expect(checkVerdictTextInMjs(text), tail).toEqual(checkVerdictTextInPack(text, verdictBodyHash))
+      expect(checkVerdictTextInMjs(tsFixed.text), tail)
+        .toEqual({ ...checkVerdictTextInPack(tsFixed.text, verdictBodyHash), ok: true })
+      expect(parseVerdictHeader(tsFixed.text)?.bodySha256, tail).toBe(tsFixed.hash)
+      // 已修文本再修一次 = 不动（同口径幂等）
+      expect(fixVerdictText(tsFixed.text), tail).toBe(tsFixed.text)
+    }
+    // 缺字段：两侧同样 fail-loud，不静默写出坏头
+    const noField = `${head('-->')}\n${BODY}`
+    expect(() => fixVerdictTextInPack(noField, verdictBodyHash)).toThrow(/body-sha256/u)
+    expect(() => fixVerdictText(noField)).toThrow(/body-sha256/u)
   })
 })

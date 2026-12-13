@@ -6,7 +6,7 @@
 //   node <company-content>/../presets/_shared/skills/quality-loop/scripts/verdict-hash.mjs --check quality-loop/verdict-r1.md
 //   node <company-content>/../presets/_shared/skills/quality-loop/scripts/verdict-hash.mjs --body <正文文件>
 // 口径：正文去掉结尾空白（与 `tools/lib/company/quality-loop.ts` 的 normalizeVerdictBody 同义；（仓库内，不随包）
-//       parity spec = tests/tools/quality-loop.spec.ts（仓库内，不随包））。
+//       parity spec = tests/…/quality-loop.spec.ts（仓库内，不随包））。
 // 为什么存在：`tail -n +2 file | shasum` 会把文件尾随换行算进哈希，audit 的归一化口径会判
 //       `body-modified`（BUG-056 真实事故）。手算口径不可靠，哈希只走这条命令。
 import { createHash } from 'node:crypto'
@@ -14,9 +14,14 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
+// 头行字段解析（BUG-682 / BUG-705）：**只解析 `HEADER_RE` 捕获到的字段区**（`<!-- quality-loop: … -->`），
+// 字段按空白切成 `k=v`；绝不在整行上跑 `/body-sha256=\S+/`（那会把闭合 `-->` 一起吃掉）。
+// `body-sha256` 允许空值（`body-sha256=` / `body-sha256= -->`）；重复 `body-sha256=` 时
+// check 取**第一个**，fix 归一为唯一一个（留在第一个位置）。与 `packages/company-pack/src/lib/docs/verdict-hash.ts`
+// 同口径，对拍 = `tests/…/quality-loop.spec.ts` 的 parity 用例（仓库内，不随包）。
 const HEADER_RE = /^<!--\s*quality-loop:\s*(.+?)\s*-->\s*$/u
-const HASH_RE = /^body-sha256=(.+)$/u
-const HASH_TOKEN_RE = /body-sha256=\S+/u
+const FIELD_SPLIT_RE = /\s+/u
+const BODY_SHA256_FIELD = 'body-sha256'
 
 /** 正文口径：去掉结尾空白（文件尾随换行不算改了）。 */
 export function normalizeVerdictBody(text) {
@@ -28,37 +33,74 @@ export function hashBody(text) {
   return createHash('sha256').update(normalizeVerdictBody(text), 'utf8').digest('hex')
 }
 
+/** 头行的字段区；不是头行 → null。 */
+function headerRegion(line) {
+  const match = HEADER_RE.exec(String(line).trim())
+  return match?.[1] === undefined ? null : match[1]
+}
+
+/** 字段区切块：空白分隔，空块丢弃（`body-sha256=` 的空值保留在块里）。 */
+function headerChunks(region) {
+  return String(region).split(FIELD_SPLIT_RE).filter(chunk => chunk !== '')
+}
+
+/** k=v 头字段（重复键取第一个——与 TS lib / 审计同口径）。 */
+function fieldsOfRegion(region) {
+  const fields = {}
+  for (const chunk of headerChunks(region)) {
+    const eq = chunk.indexOf('=')
+    if (eq <= 0) continue
+    const key = chunk.slice(0, eq)
+    if (!Object.prototype.hasOwnProperty.call(fields, key)) fields[key] = chunk.slice(eq + 1)
+  }
+  return fields
+}
+
 /** 拆头行：返回头行下标、头字段与正文（正文 = 头行之后的全部内容，保持字节）。 */
 function split(text) {
   const source = String(text ?? '')
   const lines = source.split('\n')
-  const index = lines.findIndex(line => HEADER_RE.test(line.trim()))
+  const index = lines.findIndex(line => headerRegion(line) !== null)
   if (index < 0) throw new Error('缺 quality-loop 头行（先写头，再跑 --fix / --check）')
   const header = lines[index]
-  const fields = {}
-  for (const chunk of HEADER_RE.exec(header.trim())[1].split(/\s+/)) {
-    const eq = chunk.indexOf('=')
-    if (eq > 0) fields[chunk.slice(0, eq)] = chunk.slice(eq + 1)
+  const region = headerRegion(header)
+  return {
+    lines,
+    index,
+    header,
+    region,
+    fields: fieldsOfRegion(region),
+    body: lines.slice(index + 1).join('\n'),
   }
-  return { lines, index, header, fields, body: lines.slice(index + 1).join('\n') }
 }
 
-/** 回填头里的 body-sha256（只改一个 token；正文一个字节不动）。 */
+/** 回填头里的 body-sha256：重建 `<!-- quality-loop: <fields> -->`，重复 token 归一为唯一；正文一个字节不动。 */
 export function fixVerdictText(text) {
-  const { lines, index, header, body } = split(text)
+  const { lines, index, header, region, body } = split(text)
   const hash = hashBody(body)
-  const next = header.replace(HASH_TOKEN_RE, `body-sha256=${hash}`)
-  if (!HASH_TOKEN_RE.test(header)) throw new Error('头行缺 body-sha256 字段；请按 skill 的头行模板补齐')
-  lines[index] = next
+  const next = []
+  let filled = false
+  for (const chunk of headerChunks(region)) {
+    const eq = chunk.indexOf('=')
+    if ((eq > 0 ? chunk.slice(0, eq) : '') !== BODY_SHA256_FIELD) {
+      next.push(chunk)
+      continue
+    }
+    if (filled) continue
+    next.push(`${BODY_SHA256_FIELD}=${hash}`)
+    filled = true
+  }
+  if (!filled) throw new Error('头行缺 body-sha256 字段；请按 skill 的头行模板补齐')
+  const eol = header.endsWith('\r') ? '\r' : ''
+  lines[index] = `<!-- quality-loop: ${next.join(' ')} -->${eol}`
   return lines.join('\n')
 }
 
-/** 核头里的 hash 与正文是否一致。 */
+/** 核头里的 hash（第一个 token）与正文是否一致。 */
 export function checkVerdictText(text) {
-  const { header, body } = split(text)
-  const actual = HASH_RE.exec(
-    HEADER_RE.exec(header.trim())[1].split(/\s+/).find(chunk => chunk.startsWith('body-sha256=')) ?? '',
-  )?.[1] ?? null
+  const { fields, body } = split(text)
+  const value = fields[BODY_SHA256_FIELD]
+  const actual = value === undefined || value === '' ? null : value
   const expected = hashBody(body)
   return { ok: actual === expected, actual, expected }
 }

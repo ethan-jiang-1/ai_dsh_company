@@ -56,7 +56,9 @@ const SUPPRESSION_CEILINGS = {
   'eslint-disable-next-line': 4,
   '@ts-expect-error': 7,
   '@ts-ignore': 0,
-  'jscpd:ignore-start': 3,
+  // +1（2026-12-14）：verdict 头行解析的审计孪生 `tools/lib/company/quality-loop.ts` 不能 import
+  // `src/lib`（keyless seam 禁跨面依赖），只能同语义孪生；三解析器 parity spec 钉死。
+  'jscpd:ignore-start': 4,
 } as const
 // 规则集指纹：任何规则增删/降级/override 面变化都会改变 SHA-256（剥注释、筛 off、严重度归一、键排序）。
 // 2026-12-09 实测值。更新指纹 = 一次显式决定（规则调整请在同 diff 里说明）。
