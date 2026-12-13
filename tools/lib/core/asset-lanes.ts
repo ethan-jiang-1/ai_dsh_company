@@ -649,6 +649,7 @@ export function planPrePush(paths: readonly string[]): PrePushPlan {
     if (path.startsWith('.github/')) {
       stepSet.add('test:spec')
       targetedSpecs.add('tests/repo/ci-en-lane-coverage.spec.ts')
+      targetedSpecs.add('tests/repo/release/ci-cache-hygiene.spec.ts')
       targetedSpecs.add('tests/repo/release/setup-invocation.spec.ts')
       targetedSpecs.add('tests/repo/pack/pack-engines.spec.ts')
       targetedSpecs.add('tests/repo/structure/runtime-layout.spec.ts')

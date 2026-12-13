@@ -102,14 +102,14 @@ jobs:
       - id: vendor-types-cache
         uses: actions/cache@v4
         with:
-          key: vendor-types-${{ runner.os }}-${{ runner.arch }}-${{ steps.vendor-pin.outputs.sha }}
+          key: vendor-types-v2-${{ runner.os }}-${{ runner.arch }}-node24-${{ steps.vendor-pin.outputs.sha }}-${{ hashFiles('tools/dev/setup.ts', 'vendor/dsh/pnpm-lock.yaml') }}
           path: |
             vendor/dsh/lib
             vendor/dsh/vendor/*/lib
-            vendor/dsh/packages/**/lib
-            vendor/dsh/apps/**/lib
-            vendor/dsh/**/*.tsbuildinfo
-            !vendor/dsh/**/node_modules/**
+            vendor/dsh/packages/*/*/lib
+            vendor/dsh/apps/*/lib
+            vendor/dsh/*.tsbuildinfo
+            vendor/dsh/native/system/packages/*/lib
       - name: Prepare vendor type declarations (cache precheck + fallback)
         env:
           NODE_OPTIONS: --max-old-space-size=6144

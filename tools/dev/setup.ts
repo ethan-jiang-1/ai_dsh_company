@@ -13,6 +13,7 @@ import { existsSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { writeClientBuildFingerprint } from '../lib/core/client-bundle.ts'
+import { findVendorArtifactIssues, formatVendorArtifactIssues } from '../lib/release/vendor-artifacts.ts'
 
 const envSetupRoot = process.env.DSH_SETUP_ROOT
 const root = envSetupRoot !== undefined && envSetupRoot !== ''
@@ -56,6 +57,7 @@ const required: readonly [string, string][] = [
   ['vendor CLI', join(vendor, 'apps/cli/lib/bin.js')],
   ['vendor market validator', join(vendor, 'packages/util/plugin-market-index/lib/index.js')],
   ['vendor web dist', join(vendor, 'apps/web/dist/index.html')],
+  ['vendor client build record', join(vendor, '.dsh-build/client-build-environment.json')],
   ['pack host bundle', join(pack, 'lib/index.js')],
   ['pack client bundle', join(pack, 'lib/client.js')],
 ]
@@ -91,21 +93,25 @@ function run(label: string, command: string, argv: readonly string[] = [], optio
   }
 }
 
-function checkSentinels(entries: readonly [string, string][], okMessage: string, hint: string): void {
+function checkSentinels(entries: readonly [string, string][], okMessage: string | undefined, hint: string): void {
   const missing = entries.filter(([, filePath]) => !existsSync(filePath)).map(([label]) => label)
   if (missing.length > 0) {
     console.error(`setup: 缺 ${missing.join(' / ')}；${hint}`)
     process.exit(1)
   }
-  console.log(okMessage)
+  if (okMessage !== undefined) console.log(okMessage)
 }
 
 function check(): void {
-  checkSentinels(
-    required,
-    'setup: 产物齐全（vendor CLI / client / web / pack）',
-    '跑 pnpm exec tsx tools/dev/setup.ts（或加 --types）补齐',
-  )
+  const hint = '跑 pnpm exec tsx tools/dev/setup.ts --skip-install 补齐'
+  checkSentinels(required, undefined, hint)
+  const report = findVendorArtifactIssues(vendor)
+  if (report.missing.length > 0) {
+    const header = `setup: 缺 ${String(report.missing.length)} 项 vendor 工作区产物（已扫 ${String(report.pkgCount)} 包）；${hint}`
+    console.error(`${header}\n${formatVendorArtifactIssues(report)}`)
+    process.exit(1)
+  }
+  console.log(`setup: 产物齐全（vendor 全工作区 ${String(report.pkgCount)} 包 / ${String(report.checked)} 项产物 + CLI / web / pack）`)
 }
 
 function checkTypes(): void {

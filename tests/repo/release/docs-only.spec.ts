@@ -2,7 +2,12 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layout.ts'
-import { docsOnlyChangeProblem, docsOnlyOutputProblem, parseNameStatusZ } from '../../../tools/lib/release/docs-only.ts'
+import {
+  CI_DOCS_ONLY_PATTERNS,
+  docsOnlyChangeProblem,
+  docsOnlyOutputProblem,
+  parseNameStatusZ,
+} from '../../../tools/lib/release/docs-only.ts'
 // 负例留证 2026-11-19：`git diff --name-only` 对 rename 只给新路径，code→docs 改名被判 docs-only（BUG-281）。
 // 负例留证 2026-11-19：`_dist/安装手册.md` 在 docs-only 集合里，生成的发布字节被当文档（BUG-280）。
 // 负例留证 2026-11-19：`--stamp` 不比 dirty/checks，`--check` 比——同一棵树两入口结论不同（BUG-282）。
@@ -39,6 +44,30 @@ describe('docs-only 判据（BUG-280）', () => {
     expect(docsOnlyChangeProblem([{ status: 'M', paths: ['src/host/x.ts'] }])).toContain('非 docs')
   })
 
+  it('CI_DOCS_ONLY_PATTERNS 放行生成索引/技能/CHANGELOG 而不放宽 release --stamp（Issue 1）', () => {
+    for (const ciSafe of [
+      'tests/BUG-COVERAGE.generated.md',
+      'tests/CENSUS.generated.md',
+      'checks/INDEX.generated.md',
+      '.agents/skills/close-out-definition/SKILL.md',
+      'CHANGELOG.md',
+      'checks/README.md',
+      'tests/failure-classes.md',
+    ]) {
+      expect(docsOnlyChangeProblem([{ status: 'M', paths: [ciSafe] }], { patterns: CI_DOCS_ONLY_PATTERNS })).toBeUndefined()
+      // release --stamp 默认规则仍严格拒绝上述非 docs/notes/_backlog 路径
+      expect(docsOnlyChangeProblem([{ status: 'M', paths: [ciSafe] }])).toContain('非 docs')
+    }
+    for (const mustRebuild of [
+      '_dist/安装手册.md',
+      'packages/company-pack/README.md',
+      'tools/lib/release/docs-only.ts',
+      '.github/workflows/ci.yml',
+    ]) {
+      expect(docsOnlyChangeProblem([{ status: 'M', paths: [mustRebuild] }], { patterns: CI_DOCS_ONLY_PATTERNS })).toContain('非 docs')
+    }
+  })
+
   it('rename 两侧都判：code→docs 红，docs→notes 绿（BUG-281）', () => {
     expect(docsOnlyChangeProblem([{ status: 'R100', paths: ['src/a.ts', 'docs/a.md'] }])).toContain('src/a.ts')
     expect(docsOnlyChangeProblem([{ status: 'R100', paths: ['docs/a.md', 'notes/a.md'] }])).toBeUndefined()
@@ -69,7 +98,9 @@ describe('就绪判据（BUG-282）', () => {
   it('全对齐零问题；任一维不一致都红', () => {
     expect(readinessProblems({ manifest, ...expected })).toEqual([])
     expect(readinessProblems({ manifest: { ...manifest, dirty: true }, ...expected }).join()).toContain('脏树')
-    expect(readinessProblems({ manifest: { ...manifest, checks: { verify: 'fail', test: 'pass' } }, ...expected }).join()).toContain('verify/test')
+    expect(
+      readinessProblems({ manifest: { ...manifest, checks: { verify: 'fail', test: 'pass' } }, ...expected }).join(),
+    ).toContain('verify/test')
     expect(readinessProblems({ manifest: { ...manifest, sourceFingerprint: 'x' }, ...expected }).join()).toContain('源码面')
     expect(readinessProblems({ manifest: { ...manifest, pipelineFingerprint: 'x' }, ...expected }).join()).toContain('发布管线')
     expect(readinessProblems({ manifest: { ...manifest, artifact: { sha256: 'x' } }, ...expected }).join()).toContain('sha256')
@@ -78,8 +109,23 @@ describe('就绪判据（BUG-282）', () => {
   it('stamp/check/verify 共用一份判据（BUG-282）', () => {
     // 行为面：三入口的判据都来自同一个纯函数（verify 用前半段 alignment，stamp/check 用全量）。
     const expected = { version: '0.0.0', sourceFingerprint: 's', pipelineFingerprint: 'p', artifactSha256: 'a' }
-    expect(artifactAlignmentProblems({ manifest: { version: '9', sourceFingerprint: 's', pipelineFingerprint: 'p', artifact: { sha256: 'a' } }, ...expected })).toHaveLength(1)
-    expect(readinessProblems({ manifest: { version: '0.0.0', sourceFingerprint: 's', pipelineFingerprint: 'p', artifact: { sha256: 'a' }, dirty: false, checks: { verify: 'pass', test: 'pass' } }, ...expected })).toEqual([])
+    const mismatch = {
+      manifest: { version: '9', sourceFingerprint: 's', pipelineFingerprint: 'p', artifact: { sha256: 'a' } },
+      ...expected,
+    }
+    const aligned = {
+      manifest: {
+        version: '0.0.0',
+        sourceFingerprint: 's',
+        pipelineFingerprint: 'p',
+        artifact: { sha256: 'a' },
+        dirty: false,
+        checks: { verify: 'pass', test: 'pass' },
+      },
+      ...expected,
+    }
+    expect(artifactAlignmentProblems(mismatch)).toHaveLength(1)
+    expect(readinessProblems(aligned)).toEqual([])
     // 结构面：入口不再自带第二份比较（注释行不算）。去注释后统计调用点。
     const code = readFileSync(join(ROOT, 'tools/release/release.ts'), 'utf8')
       .split('\n').filter(line => !line.trim().startsWith('//')).join('\n')
@@ -96,7 +142,9 @@ describe('手册同源判据（BUG-280）', () => {
 
   it('模板产物零问题；手改散文/表头版本都红', () => {
     expect(manualProductProblem({ manual, version: cells.version, expectedTag: 'dsh-v0.2.1-rc.5' })).toBeUndefined()
-    expect(manualProductProblem({ manual: manual.replace('一个安装 = 一个公司', '一个安装 = 多个公司'), version: cells.version, expectedTag: 'dsh-v0.2.1-rc.5' })).toContain('不是当前模板的产物')
+    const editedManual = manual.replace('一个安装 = 一个公司', '一个安装 = 多个公司')
+    expect(manualProductProblem({ manual: editedManual, version: cells.version, expectedTag: 'dsh-v0.2.1-rc.5' }))
+      .toContain('不是当前模板的产物')
     expect(manualProductProblem({ manual, version: '9.9.9', expectedTag: 'dsh-v0.2.1-rc.5' })).toContain('手册版本')
     expect(manualProductProblem({ manual: '# 手写手册\n', version: cells.version, expectedTag: 'dsh-v0.2.1-rc.5' })).toContain('表头')
   })

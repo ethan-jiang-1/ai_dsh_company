@@ -49,7 +49,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          submodules: recursive
+          submodules: false
+
+      - id: vendor-pin
+        name: Init vendor/dsh submodule (shallow at pinned commit)
+        run: |
+          git submodule update --init --depth 1 vendor/dsh || git submodule update --init vendor/dsh
+          echo "sha=$(git rev-parse HEAD:vendor/dsh)" >> "$GITHUB_OUTPUT"
 
       - run: corepack enable pnpm
 
@@ -61,6 +67,7 @@ jobs:
       - name: Install (immutable) & init workspace
         run: |
           pnpm install --frozen-lockfile
+          pnpm -C vendor/dsh install --frozen-lockfile --ignore-scripts
           pnpm bundle:init
 
       # Guard against a false green: live eval cannot run without an API key,
@@ -78,12 +85,30 @@ jobs:
 
       # Full setup builds vendor types, vendor host/client JS runtimes (needed by dsh-sdk-client
       # and vendor CLI), native/system, and company-pack (`lib/index.js`, `lib/client.js`).
+      - id: vendor-full-cache
+        uses: actions/cache@v4
+        with:
+          key: vendor-full-v2-${{ runner.os }}-${{ runner.arch }}-node24-${{ steps.vendor-pin.outputs.sha }}-${{ hashFiles('tools/dev/setup.ts', 'vendor/dsh/pnpm-lock.yaml') }}
+          path: |
+            vendor/dsh/lib
+            vendor/dsh/vendor/*/lib
+            vendor/dsh/packages/*/*/lib
+            vendor/dsh/apps/*/lib
+            vendor/dsh/*.tsbuildinfo
+            vendor/dsh/apps/web/dist
+            vendor/dsh/.dsh-build
+            vendor/dsh/native/system/packages/*/lib
+            vendor/dsh/native/system/packages/*/bin
+
       - name: Build vendor runtimes, native system, and company-pack
         env:
           NODE_OPTIONS: --max-old-space-size=6144
         run: |
-          pnpm run setup
-          pnpm exec tsx tools/dev/setup.ts --check
+          if [ "${{ steps.vendor-full-cache.outputs.cache-hit }}" = "true" ]; then
+            pnpm exec tsx tools/dev/setup.ts --step pack && pnpm exec tsx tools/dev/setup.ts --check || { pnpm exec tsx tools/dev/setup.ts --skip-install && pnpm exec tsx tools/dev/setup.ts --check; }
+          else
+            pnpm exec tsx tools/dev/setup.ts --skip-install && pnpm exec tsx tools/dev/setup.ts --check
+          fi
 
       # Keyed drift steps: secret is scoped exclusively to these steps (and preflight)
       # and pinned to the official external API endpoint. `behavior-eval.entry.ts` runs live

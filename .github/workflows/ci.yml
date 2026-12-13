@@ -45,7 +45,7 @@ jobs:
           node --import tsx/esm --input-type=module - << 'NODE'
           import { execFileSync } from 'node:child_process'
           import { appendFileSync } from 'node:fs'
-          import { docsOnlyChangeProblem, parseNameStatusZ } from './tools/lib/release/docs-only.ts'
+          import { CI_DOCS_ONLY_PATTERNS, docsOnlyChangeProblem, parseNameStatusZ } from './tools/lib/release/docs-only.ts'
 
           const outFile = process.env.GITHUB_OUTPUT ?? ''
           const writeOut = (runMount, docsOnly) => {
@@ -78,7 +78,7 @@ jobs:
             process.exit(0)
           }
           const mountRe = /^(?:packages\/company-pack\/|checks\/lanes\/|probes\/browser-visual\/|\.github\/workflows\/)/
-          writeOut(paths.some(p => mountRe.test(p)), docsOnlyChangeProblem(entries) === undefined)
+          writeOut(paths.some(p => mountRe.test(p)), docsOnlyChangeProblem(entries, { patterns: CI_DOCS_ONLY_PATTERNS }) === undefined)
           NODE
       # verify 的 YAML/MD 解析原语经 vendor/dsh/package.json 锚解析 js-yaml/mdast（setup.ts install() 同款命令）。
       - run: pnpm -C vendor/dsh install --frozen-lockfile --ignore-scripts
@@ -88,7 +88,7 @@ jobs:
           set -o pipefail
           pnpm verify
           pnpm test:checks
-          npx vitest run tests/repo/docs tests/repo/release/setup-invocation.spec.ts tests/repo/release/uninstall-parity.spec.ts tests/repo/structure/runtime-layout.spec.ts tests/repo/structure/prune-policy.spec.ts tests/tools/agent-note-edges.spec.ts tests/tools/agent-note-tree.spec.ts tests/tools/backlog-liveness.spec.ts tests/tools/bug-coverage-fixed-bugs.spec.ts tests/tools/note-archive.spec.ts tests/tools/notes-audit.spec.ts
+          npx vitest run tests/repo/docs tests/repo/budget/bug-coverage.spec.ts tests/repo/budget/test-census.spec.ts tests/repo/release/setup-invocation.spec.ts tests/repo/release/uninstall-parity.spec.ts tests/repo/structure/runtime-layout.spec.ts tests/repo/structure/prune-policy.spec.ts tests/tools/agent-note-edges.spec.ts tests/tools/agent-note-tree.spec.ts tests/tools/backlog-liveness.spec.ts tests/tools/bug-coverage-fixed-bugs.spec.ts tests/tools/note-archive.spec.ts tests/tools/notes-audit.spec.ts
       - name: Initialize dev company bundle
         if: steps.surface.outputs.docs_only != 'true'
         run: pnpm bundle:init
@@ -96,18 +96,17 @@ jobs:
         if: steps.surface.outputs.docs_only != 'true'
         uses: actions/cache@v4
         with:
-          key: vendor-full-${{ runner.os }}-${{ runner.arch }}-${{ steps.vendor-pin.outputs.sha }}-${{ hashFiles('tools/dev/setup.ts') }}
+          key: vendor-full-v2-${{ runner.os }}-${{ runner.arch }}-node24-${{ steps.vendor-pin.outputs.sha }}-${{ hashFiles('tools/dev/setup.ts', 'vendor/dsh/pnpm-lock.yaml') }}
           path: |
             vendor/dsh/lib
             vendor/dsh/vendor/*/lib
-            vendor/dsh/packages/**/lib
-            vendor/dsh/apps/**/lib
-            vendor/dsh/**/*.tsbuildinfo
+            vendor/dsh/packages/*/*/lib
+            vendor/dsh/apps/*/lib
+            vendor/dsh/*.tsbuildinfo
             vendor/dsh/apps/web/dist
             vendor/dsh/.dsh-build
-            vendor/dsh/native/system/packages/**/lib
-            vendor/dsh/native/system/packages/**/bin
-            !vendor/dsh/**/node_modules/**
+            vendor/dsh/native/system/packages/*/lib
+            vendor/dsh/native/system/packages/*/bin
       - name: Prepare vendor & company-pack build artifacts (cache precheck + fallback)
         if: steps.surface.outputs.docs_only != 'true'
         env:

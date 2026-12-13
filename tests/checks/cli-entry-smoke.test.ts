@@ -174,3 +174,77 @@ test('tools/dev/setup.ts --help 与 --check-types 哨兵校验可真进程闭环
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+// 负例留证 2026-12-13：Issue 1 —— 当 `setup.ts --check` 哨兵通过但 vendor 子包或当前平台 native `.node` 缺失时，必须 exit 1 Fail-Closed。
+test('tools/dev/setup.ts --check 捕获 12 哨兵之外的包导出与 native bin 缺失（Issue 1）', () => {
+  const setupPath = join(ROOT, 'tools/dev/setup.ts')
+  const dir = mkdtempSync(join(tmpdir(), 'setup-check-all-'))
+  try {
+    const reqFiles = [
+      'node_modules/typescript/bin/tsc',
+      'node_modules/.bin/tsdown',
+      'packages/company-pack/lib/index.js',
+      'packages/company-pack/lib/client.js',
+      'vendor/dsh/node_modules/.anchor',
+      'vendor/dsh/node_modules/typescript/bin/tsc',
+      'vendor/dsh/node_modules/.bin/tsdown',
+      'vendor/dsh/packages/api/job-controller/lib/typert.remote-client.d.ts',
+      'vendor/dsh/apps/cli/lib/bin.js',
+      'vendor/dsh/packages/util/plugin-market-index/lib/index.js',
+      'vendor/dsh/apps/web/dist/index.html',
+      'vendor/dsh/.dsh-build/client-build-environment.json',
+      'vendor/dsh/packages/util/flock/lib/index.js',
+      'vendor/dsh/native/system/packages/host/bin/addon.node',
+    ]
+    for (const rel of reqFiles) {
+      const target = join(dir, rel)
+      mkdirSync(join(target, '..'), { recursive: true })
+      writeFileSync(target, 'ok\n', 'utf8')
+    }
+    writeFileSync(join(dir, 'vendor/dsh/package.json'), JSON.stringify({ name: 'vendor-root' }), 'utf8')
+    writeFileSync(
+      join(dir, 'vendor/dsh/packages/util/flock/package.json'),
+      JSON.stringify({ name: '@deepseek-ai/flock', main: './lib/index.js' }),
+      'utf8',
+    )
+    writeFileSync(
+      join(dir, 'vendor/dsh/native/system/packages/host/package.json'),
+      JSON.stringify({ name: '@native/host', os: [process.platform], cpu: [process.arch] }),
+      'utf8',
+    )
+    writeFileSync(join(dir, 'vendor/dsh/native/system/packages/host/prebuilds.json'), '{}', 'utf8')
+
+    const env = { ...process.env, DSH_SETUP_ROOT: dir }
+    const green = spawnSync(process.execPath, ['--import', 'tsx/esm', setupPath, '--check'], {
+      cwd: ROOT,
+      env,
+      encoding: 'utf8',
+      timeout: 10_000,
+    })
+    assert.equal(green.status, 0, green.stderr)
+    assert.match(green.stdout, /vendor 全工作区 2 包/)
+
+    rmSync(join(dir, 'vendor/dsh/packages/util/flock/lib/index.js'))
+    const redPkg = spawnSync(process.execPath, ['--import', 'tsx/esm', setupPath, '--check'], {
+      cwd: ROOT,
+      env,
+      encoding: 'utf8',
+      timeout: 10_000,
+    })
+    assert.equal(redPkg.status, 1)
+    assert.match(redPkg.stderr, /packages\/util\/flock/)
+
+    writeFileSync(join(dir, 'vendor/dsh/packages/util/flock/lib/index.js'), 'ok\n', 'utf8')
+    rmSync(join(dir, 'vendor/dsh/native/system/packages/host/bin/addon.node'))
+    const redBin = spawnSync(process.execPath, ['--import', 'tsx/esm', setupPath, '--check'], {
+      cwd: ROOT,
+      env,
+      encoding: 'utf8',
+      timeout: 10_000,
+    })
+    assert.equal(redBin.status, 1)
+    assert.match(redBin.stderr, /native-bin: bin\/\*\.node/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

@@ -185,6 +185,7 @@ describe('planPrePush 按改动面精准选步', () => {
     expect(workflowPlan.steps).toEqual(['test:spec'])
     expect(workflowPlan.targetedSpecs).toEqual([
       'tests/repo/ci-en-lane-coverage.spec.ts',
+      'tests/repo/release/ci-cache-hygiene.spec.ts',
       'tests/repo/release/setup-invocation.spec.ts',
       'tests/repo/pack/pack-engines.spec.ts',
       'tests/repo/structure/runtime-layout.spec.ts',

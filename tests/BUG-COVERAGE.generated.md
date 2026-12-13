@@ -493,9 +493,9 @@
 | 277 | 2026-11-19 | tests/client/tabs/company-panels.spec.ts:234；tests/client/tabs/company-panels.spec.ts:285；tests/client/tabs/company-panels.spec.ts:372；tests/client/tabs/company-panels.spec.ts:415；tests/lib/presence/board.spec.ts:247 |
 | 278 | 2026-11-19 | tests/client/tabs/company-panels.spec.ts:285 |
 | 279 | 2026-11-19 | tests/host/run-bundle/bundle-manifest.spec.ts:265 |
-| 280 | 2026-11-19 | tests/repo/release/docs-only.spec.ts:31；tests/repo/release/docs-only.spec.ts:93 |
-| 281 | 2026-11-19 | tests/repo/release/docs-only.spec.ts:17；tests/repo/release/docs-only.spec.ts:42；tests/repo/release/docs-only.spec.ts:47 |
-| 282 | 2026-11-19 | tests/repo/release/docs-only.spec.ts:58；tests/repo/release/docs-only.spec.ts:78 |
+| 280 | 2026-11-19 | tests/repo/release/docs-only.spec.ts:36；tests/repo/release/docs-only.spec.ts:139 |
+| 281 | 2026-11-19 | tests/repo/release/docs-only.spec.ts:22；tests/repo/release/docs-only.spec.ts:71；tests/repo/release/docs-only.spec.ts:76 |
+| 282 | 2026-11-19 | tests/repo/release/docs-only.spec.ts:87；tests/repo/release/docs-only.spec.ts:109 |
 | 283 | 2026-11-20 | tests/repo/structure/dev-entry-guards.spec.ts:26 |
 | 284 | 2026-11-20 | tests/repo/structure/dev-entry-guards.spec.ts:37 |
 | 285 | 2026-11-20 | tests/repo/structure/dev-entry-guards.spec.ts:47 |

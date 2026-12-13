@@ -19,6 +19,21 @@ export const DOCS_ONLY_PATTERNS = [
 ]
 
 /**
+ * CI docs-only 快速通道白名单（独立于 release `--stamp` 的 `DOCS_ONLY_PATTERNS`）。
+ * 覆盖纯说明/台账/技能/生成只读索引（`tests/*.generated.md`、`checks/INDEX.generated.md`），
+ * `ci.yml` 的 `Fast docs-only lane` 会同时跑 `pnpm verify`、`pnpm test:checks` 与文档/台账预算单测。
+ */
+export const CI_DOCS_ONLY_PATTERNS = [
+  ...DOCS_ONLY_PATTERNS,
+  /^CHANGELOG\.md$/,
+  /^\.agents\/skills\//,
+  /^checks\/INDEX\.generated\.md$/,
+  /^checks\/(?:README|AGENTS)\.md$/,
+  /^tests\/(?:README|AGENTS|failure-classes|BUG-COVERAGE\.generated|CENSUS\.generated)\.md$/,
+  /^(?:tools|probes|snapshots)\/(?:README|AGENTS)\.md$/,
+]
+
+/**
  * 解析 `git diff --name-status -z` 的输出。
  * 形状：`STATUS\0path\0`；rename/copy = `R100\0old\0new\0`。
  */
