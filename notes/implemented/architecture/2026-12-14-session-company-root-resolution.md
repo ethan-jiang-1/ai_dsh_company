@@ -24,9 +24,12 @@ Status: implemented
 
 ## 决定
 
-`host/workspace/session-company-root.ts` 是盘根判定的**唯一解析面**，全部消费点（围栏锚点、
+`host/workspace/session-company-root.ts` 是本批写入/边界消费点的**唯一解析面**：围栏锚点、
 `commandWorkspace`、`resolveStartupWorkspace`、cultivation 作用域、presented 事件锚点、handbook
-override、编制守卫回退）只消费它。判定顺序：
+override、编制守卫的盘外回退都消费它。**未迁移的同类只读锚点**（点名，不假装已清零）：
+`prd-gate.ts` 的 present 闸门锚、`verdict-hash-tool.ts` 的会话工作区解析仍用
+`findCompanyWorkspaceRoot`——它们只读且被围栏挡在前面（盘外/子目录的越界写在围栏先拒），
+留作后续同类收敛。判定顺序：
 
 1. `cwd` 是危险落点（`/`、OS home、系统临时根）→ `none` + `dangerous`；
 2. `cwd` 自身或最近祖先带 `.dsh-company/bundle.json` → 该盘根（最可信身份清单）；
@@ -36,8 +39,9 @@ override、编制守卫回退）只消费它。判定顺序：
 5. `cwd` 自身是已初始化盘（无 bundle 的合成盘 / 存量盘）→ 自身；
 6. 其余 → `none`，调用方 fail-closed。
 
-围栏对 `source === 'none'` 的公司会话拒绝**带路径**的工具调用（不只是危险根）；完全没有
-`session.header.cwd` 的退化载荷保持旧放行。写入口在解析后仍各自过
+围栏对 `source === 'none'` 的公司会话拒绝**带路径**的工具调用（不只是危险根）。完全没有
+`session.header.cwd` 的退化载荷不作「盘外」判定（有 boot 时按 boot 锚点，没有则放行——无法判定
+时不制造假拒绝）。写入口在解析后仍各自过
 `targetWorkspaceWriteBlockReason`，解析与停写是两个判据，不互相顶替。编制守卫在盘外会话回退
 boot 盘 `org.md`；boot 也没有（或没有 boot）时用空名册 fail-closed，不再默认五席。
 
@@ -58,15 +62,18 @@ boot 盘 `org.md`；boot 也没有（或没有 boot）时用空名册 fail-close
 - 付出：无 bundle 的次盘只有在盘根或盘根的严格子目录会话里可用；**子目录自身**的 kb 不再算盘根。
   盘外会话的 fs 工具会被拒到用户回到公司盘根（可操作错误，不是静默）。
 - 未覆盖：旧盘里已存在的自造 `.dsh-company` 不会被自动清理，需要人删；残留的跨盘 override
-  文本仍需人清理（写面已拒绝再生成）。
+  文本仍需人清理（写面已拒绝再生成）；`prd-gate` / `verdict-hash-tool` 的只读锚点仍是
+  `findCompanyWorkspaceRoot`（见「决定」点名），不在本批收敛范围。
 
 ## 验证
 
-- 钉住它的检查：`tests/host/workspace/session-company-root.spec.ts`（六级判定、盘外/危险、
-  子目录自造盘、严格祖先）· `tests/host/fs/workspace-fence.spec.ts`（盘外 fail-closed、present 入栏）·
+- 钉住它的检查：`tests/host/workspace/session-company-root.spec.ts`（判定顺序、盘外/危险、
+  boot 子目录自造 bundle/kb 不改锚、最外层祖先）· `tests/host/fs/workspace-fence.spec.ts`
+  （盘外 fail-closed、present 入栏、越界 present 拒绝）·
   `tests/host/commands/settings-command.spec.ts`（子目录锚根、v99 子目录拦截、盘外不建盘）·
   `tests/host/cultivation/cultivation-command.spec.ts`（无启动盘不写普通/v99 目录）·
   `tests/host/ledger/catalog.spec.ts` 与 `tests/host/startup/startup-watch.spec.ts`（派生写入停写）·
-  `tests/host/index/host-loader-composition.spec.ts`（事件锚点）。
+  `tests/host/index/host-loader-composition.spec.ts`（普通子目录事件归位到所属盘根；子目录自造盘
+  的事件级负例由上面的盘根解析 spec 与围栏 present 拒绝共同钉住）。
 - 红形态：把解析退回「裸 cwd / 任意祖先 `.dsh-company`」或去掉围栏 `denyWhenUnanchored`，
   上述 spec 的盘外读、子目录 v99、自造盘抢锚用例即红。

@@ -42,6 +42,13 @@ describe('resolveCompanySessionRoot', () => {
       .toEqual({ root: boot, source: 'boot', dangerous: false })
   })
 
+  it('boot 子目录自造 bundle.json 也不能改锚（bundle 是模型可写字节）', () => {
+    const boot = withBundle(join(root, 'boot-forged'))
+    const sub = withBundle(join(boot, 'sub'))
+    expect(resolveCompanySessionRoot({ cwd: join(sub, 'src'), bootWorkspace: boot }).root).toBe(boot)
+    expect(resolveCompanySessionRoot({ cwd: sub, bootWorkspace: boot }).root).toBe(boot)
+  })
+
   it('会话在 boot 子目录（无自造盘）→ boot 盘根', () => {
     const boot = withBundle(join(root, 'boot-plain-ws'))
     const sub = makeDir(join(boot, 'src'))

@@ -1195,6 +1195,18 @@ describe('盘外会话按 boot 编制判据，找不到编制时 fail-closed', (
       .toBeUndefined()
   })
 
+  it('cwd 自造/残留 .dsh-company/kb 但没有 org.md → 不得回退默认五席', () => {
+    const selfMade = join(root, 'self-made-kb')
+    mkdirSync(join(selfMade, '.dsh-company', 'kb'), { recursive: true })
+    expect(evaluateCompanyComplianceGuard('ceo', execFor('cfo', selfMade), {
+      bootWorkspace: boot,
+      // 只有 boot 的 org.md 可读；selfMade 的 org.md 不存在
+      readText: (absPath: string) => absPath === join(boot, '.dsh-company/kb/org.md') ? '- CFO: vacant\n' : undefined,
+      fileExists: (absPath: string) => absPath === join(boot, '.dsh-company/kb/org.md'),
+      cwd: selfMade,
+    })).toContain('Out-of-roster delegation blocked')
+  })
+
   it('boot 也没有 org.md（或没有 boot）→ 不再默认 5 席，具名工具 fail-closed', () => {
     const bareBoot = join(root, 'boot-bare')
     mkdirSync(join(bareBoot, '.dsh-company', 'kb'), { recursive: true })

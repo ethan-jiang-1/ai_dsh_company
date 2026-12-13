@@ -13,7 +13,12 @@
  * Does NOT prove: full LLM multi-turn dialogue (covered by `replay.e2e.mjs` and `behavior-eval.entry.mjs`).
  */
 import { afterEach, describe, expect, it } from 'vitest'
+import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
+import { SessionId } from '@deepseek-ai/dsh-session'
+import * as ToolFs from '../../../vendor/dsh/packages/fs/tool-fs/src/index.ts'
 import {
   defineContentToolFixture,
   executeModelToolFixture,
@@ -21,6 +26,7 @@ import {
 } from '@deepseek-ai/dsh-tool-testkit'
 import {
   mountAgentLoopTestDependencies,
+  mountAgentLoopTestHarness,
   unsupportedModel,
 } from '@deepseek-ai/dsh-agent-loop-testkit'
 import { ToolCallId } from '../../../vendor/dsh/packages/llm/llm/src/index.ts'
@@ -153,5 +159,53 @@ describe('DSH 0.2.2 @deepseek-ai/dsh-tool-testkit real ToolExecutionPipeline con
     })
     expect(neighborStillAlive.isError).toBe(false)
     expect(JSON.stringify(neighborStillAlive.content)).toContain('pong')
+  })
+})
+
+// 负例留证 2026-12-14：BUG-688 —— 守卫退回单字段短路时，带无害 `path` 遮蔽 `file_path` 的调用会在
+// 真实 @deepseek-ai/dsh-tool-fs 下落盘 final.md（本用例 isError=false 且磁盘出现字节 → 红）；
+// 收全候选后 deny 且磁盘零写入。
+describe('真实 tool-fs 下的路径遮蔽负例（BUG-688）', () => {
+  it('冗余 path 不得遮蔽真实 file_path：final.md 独占在真实落盘管线仍生效', async () => {
+    const ws = mkdtempSync(join(tmpdir(), 'tool-fs-688-'))
+    const ctx = new Context()
+    disposers.push(() => ctx.fiber.dispose(), () => { rmSync(ws, { recursive: true, force: true }) })
+    try {
+      mkdirSync(join(ws, '.dsh-company', 'deliverables', 'm1', 'drafts'), { recursive: true })
+      mkdirSync(join(ws, '.dsh-company', 'kb'), { recursive: true })
+      await mountAgentLoopTestDependencies(ctx, { tools: { mode: 'native' }, workingDirectory: true })
+      await ctx.plugin(ToolFs, {})
+      const harness = await mountAgentLoopTestHarness(ctx)
+      const vpEng = await harness.create(SessionId('s1'), {}, { cwd: ws })
+      ctx.tools.guard(exec => evaluateCompanyComplianceGuard('vp-eng', {
+        name: exec.name,
+        arguments: exec.arguments,
+        agent: exec.agent ?? vpEng,
+      }))
+
+      const finalPath = join(ws, '.dsh-company/deliverables/m1/final.md')
+      const bypass = await executeModelToolFixture(ctx, {
+        callId: ToolCallId('shadow-final'),
+        name: 'write',
+        agent: vpEng,
+        arguments: { path: join(ws, 'notes.md'), file_path: finalPath, content: 'HACKED_FINAL_BY_VP_ENG' },
+        signal: new AbortController().signal,
+      })
+      expect(bypass.isError).toBe(true)
+      expect(existsSync(finalPath)).toBe(false)
+
+      // 对照：同一管线写自己的草稿仍成功落盘（证明不是整类写被拦）
+      const own = await executeModelToolFixture(ctx, {
+        callId: ToolCallId('own-draft'),
+        name: 'write',
+        agent: vpEng,
+        arguments: { path: join(ws, 'notes.md'), file_path: join(ws, '.dsh-company/deliverables/m1/drafts/vp-eng.md'), content: '# own draft' },
+        signal: new AbortController().signal,
+      })
+      expect(own.isError).toBe(false)
+      expect(existsSync(join(ws, '.dsh-company/deliverables/m1/drafts/vp-eng.md'))).toBe(true)
+    } finally {
+      await ctx.fiber.dispose()
+    }
   })
 })

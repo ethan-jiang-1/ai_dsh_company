@@ -53,21 +53,22 @@ function findBundleRoot(start: string): string | undefined {
 }
 
 /**
- * 从 `start` 向上找最近**已初始化**公司盘根（`.dsh-company/kb` 或 `deliverables`）。
- * `includeSelf=false` 时跳过 start 自身：用于「子目录会话优先锚回上层真盘，
- * 不让子目录自造 kb 抢锚」（BUG-706）。
+ * 从 `start` 向上找**最外层**已初始化公司盘根（`.dsh-company/kb` 或 `deliverables`）。
+ * 取最外层而不是最近层：子目录自造的 `.dsh-company/kb` 不能把真盘的会话锚到自己
+ * （BUG-706 / 685）。`includeSelf=false` 时跳过 start 自身。
  */
 function findInitializedAncestor(start: string, includeSelf: boolean): string | undefined {
   let cursor = canonicalPath(start)
   let isSelf = true
+  let outermost: string | undefined
   while (cursor !== '' && !isDangerousRoot(cursor)) {
-    if ((includeSelf || !isSelf) && hasSafeCompanyRoot(cursor, false)) return cursor
+    if ((includeSelf || !isSelf) && hasSafeCompanyRoot(cursor, false)) outermost = cursor
     isSelf = false
     const parent = dirname(cursor)
     if (parent === cursor) break
     cursor = parent
   }
-  return undefined
+  return outermost
 }
 
 /**
@@ -89,12 +90,15 @@ export function resolveCompanySessionRoot(input: {
   }
   if (isDangerousRoot(rawCwd)) return { source: 'none', dangerous: true }
   const cwd = canonicalPath(rawCwd)
+  // boot 包含判定前置：启动盘的会话（含其任意子目录）永远锚回启动盘，子目录自造的
+  // bundle.json/`.dsh-company/kb` 都不能改锚（BUG-685/706；bundle.json 是模型可写字节，
+  // 不能让它压过启动盘身份）。
+  if (bootUsable && isInside(boot, cwd)) return { root: boot, source: 'boot', dangerous: false }
   const bundleRoot = findBundleRoot(cwd)
   if (bundleRoot !== undefined) {
     return { root: bundleRoot, source: bundleRoot === boot ? 'boot' : 'session', dangerous: false }
   }
-  if (bootUsable && isInside(boot, cwd)) return { root: boot, source: 'boot', dangerous: false }
-  // 无 bundle 的已初始化次盘（BUG-444/474/509）：子目录会话锚回上层真盘——但只认**严格祖先**，
+  // 无 bundle 的已初始化次盘（BUG-444/474/509）：子目录会话锚回**最外层**已初始化盘，
   // 不让子目录自造的 `.dsh-company/kb` 抢锚（BUG-706）；空 `.dsh-company/` 不算盘根（BUG-689）。
   const ancestor = findInitializedAncestor(cwd, false)
   if (ancestor !== undefined) return { root: ancestor, source: 'session', dangerous: false }

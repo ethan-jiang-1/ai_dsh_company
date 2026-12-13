@@ -47,10 +47,17 @@ const STRICT_ANCHOR_TOOLS = new Set(['present'])
  * 放宽读白名单、deliverables-index 伪造审计状态。人类编辑/`/company-settings` 是唯一写通道。
  */
 const HOST_OWNED_WRITE_FILES: ReadonlySet<string> = new Set([
-  'AGENTS.md',
-  'CLAUDE.md',
+  '.dsh-company/bundle.json',
   '.dsh-company/startup.json',
   '.dsh-company/kb/deliverables-index.json',
+])
+
+/** 指令文件按 basename 全深度拒绝（vendor `agent-instructions` 的 local 候选也在内）。 */
+const HOST_OWNED_INSTRUCTION_BASENAMES: ReadonlySet<string> = new Set([
+  'agents.md',
+  'claude.md',
+  'agents.local.md',
+  'claude.local.md',
 ])
 
 /** 界内 host/人所有的目录前缀（相对 anchor；`overrides/` 整树归人）。 */
@@ -226,6 +233,10 @@ export function hostOwnedWorkspaceWrite(anchorRoot: string, target: string): str
   const rel = relative(anchorRoot, target)
   if (rel === '' || rel.startsWith('..') || isAbsolute(rel)) return undefined
   const normalized = rel.split(/[\\/]/).join('/')
+  const basename = normalized.split('/').at(-1)?.toLowerCase() ?? ''
+  if (HOST_OWNED_INSTRUCTION_BASENAMES.has(basename)) {
+    return `"${normalized}" is an instruction file (human-owned). Company roles must not write AGENTS.md/CLAUDE.md variants; the human operator edits them.`
+  }
   if (HOST_OWNED_WRITE_FILES.has(normalized)) {
     return `"${normalized}" is host-owned: the host or the human operator writes it. Company roles must not modify it from a tool call.`
   }

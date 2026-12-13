@@ -572,7 +572,12 @@ export function evaluateCompanyComplianceGuard(
     }
     const orgPath = orgRoot === undefined ? undefined : resolve(orgRoot, RUN_BUNDLE_PATHS.kb, 'org.md')
     const orgText = orgPath === undefined ? undefined : readText(orgPath)
-    const allowedRoster = failClosed ? new Set<string>() : parseOrgRosterDirectReports(orgText)
+    // BUG-699 收口：cwd 里自造/残留的 `.dsh-company/kb` 没有 org.md 时，不得靠「默认五席」放行。
+    // 只有 boot 盘（或无编制的合法盘）保留默认；其余解析到的盘缺 org.md 一律空名册。
+    const boot = typeof deps.bootWorkspace === 'string' ? deps.bootWorkspace : ''
+    const isBootRoot = boot !== '' && orgRoot !== undefined && orgRoot === boot
+    const failClosedNow = failClosed || (orgText === undefined && !isBootRoot)
+    const allowedRoster = failClosedNow ? new Set<string>() : parseOrgRosterDirectReports(orgText)
     if (!allowedRoster.has(namedVpTarget)) {
       const listed = allowedRoster.size > 0 ? [...allowedRoster].sort().join(', ') : 'none'
       return `Out-of-roster delegation blocked: "${exec.name}" ("${namedVpTarget}") is not on .dsh-company/kb/org.md (rostered direct reports: ${listed}). Update org.md or report the seat gap to the user.`
