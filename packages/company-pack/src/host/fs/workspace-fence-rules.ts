@@ -16,7 +16,7 @@
  * 边界（不证明什么）：这不是安全边界——能读到的 OS 权限照旧；它拦的是**产品语义上的越界读与越权写**
  * （模型伸手去翻别的公司盘或写只读治理/内容区），失败时给可读原因而不是静默。
  */
-import { parse } from 'node:path'
+import { isAbsolute, parse, relative } from 'node:path'
 import { isRecord } from '../../lib/shared/guards.ts'
 import { resolvePhysicalPath } from '../run-bundle/paths.ts'
 import { isInside } from './safe-file.ts'
@@ -34,6 +34,27 @@ const FENCED_TOOLS: Readonly<Record<string, 'file_path' | 'path' | 'cd'>> = {
 
 /** 写/变目录工具集：只许落在 `anchor` 工作区内，不得写入任何盘外只读白名单根。 */
 const MUTATING_TOOLS = new Set(['write', 'edit', 'working_directory', 'apply_patch'])
+
+/**
+ * 只许落在 `anchor` 内的非写工具：`present` 会把路径写进会话账本事件，越界呈递等于
+ * 把盘外/跨公司盘路径带进本工作区可见面（BUG-689）。
+ */
+const STRICT_ANCHOR_TOOLS = new Set(['present'])
+
+/**
+ * 界内 host/人所有、模型角色不得写的文件（相对 anchor；BUG-695/696/697/698）。
+ * 这些文件会被读面当成权威：指令文件进系统提示词、overrides 跨角色注入、startup.json
+ * 放宽读白名单、deliverables-index 伪造审计状态。人类编辑/`/company-settings` 是唯一写通道。
+ */
+const HOST_OWNED_WRITE_FILES: ReadonlySet<string> = new Set([
+  'AGENTS.md',
+  'CLAUDE.md',
+  '.dsh-company/startup.json',
+  '.dsh-company/kb/deliverables-index.json',
+])
+
+/** 界内 host/人所有的目录前缀（相对 anchor；`overrides/` 整树归人）。 */
+const HOST_OWNED_WRITE_PREFIXES: readonly string[] = ['.dsh-company/overrides/']
 
 const PATCH_BEGIN = '*** Begin Patch'
 const PATCH_END = '*** End Patch'
@@ -135,6 +156,11 @@ export interface FenceInput {
   readonly cwd: string | undefined
   /** 会话不可变工作区锚点（`session.header.cwd` 或其所属公司盘根）；缺省回退 `cwd`。 */
   readonly anchorRoot?: string | undefined
+  /**
+   * 会话不在可信公司盘根时是否拒绝带路径的工具调用（BUG-694）。
+   * 生产接线传 `true`（盘外会话 fail-closed）；纯判据单测不传 = 旧语义（回落 cwd）。
+   */
+  readonly denyWhenUnanchored?: boolean
   /** 允许越界读取的盘外根（pack content、公司方法层）。 */
   readonly allowedRoots: readonly string[]
   /** 是否公司角色/支持 preset 会话；非公司会话一律放行（不替别的 preset 立规矩）。 */
@@ -174,6 +200,17 @@ export function fencedPathsOf(tool: string, args: unknown): readonly string[] {
     if (typeof input !== 'string' || input.trim() === '') return []
     return extractApplyPatchPaths(input)
   }
+  if (tool === 'present') {
+    const files = args.files
+    if (!Array.isArray(files)) return []
+    const paths: string[] = []
+    for (const file of files) {
+      if (!isRecord(file)) continue
+      const value = file.path
+      if (typeof value === 'string' && value.trim() !== '') paths.push(value.trim())
+    }
+    return paths
+  }
   const key = FENCED_TOOLS[tool]
   if (key === undefined) return []
   const value = args[key]
@@ -182,18 +219,47 @@ export function fencedPathsOf(tool: string, args: unknown): readonly string[] {
 }
 
 /**
+ * 界内 host/人所有的写目标：命中时返回可读拒绝原因（不含主机绝对路径）。
+ * 只回答「这个相对路径归谁」，不判 anchor 边界（调用方先判界内）。
+ */
+export function hostOwnedWorkspaceWrite(anchorRoot: string, target: string): string | undefined {
+  const rel = relative(anchorRoot, target)
+  if (rel === '' || rel.startsWith('..') || isAbsolute(rel)) return undefined
+  const normalized = rel.split(/[\\/]/).join('/')
+  if (HOST_OWNED_WRITE_FILES.has(normalized)) {
+    return `"${normalized}" is host-owned: the host or the human operator writes it. Company roles must not modify it from a tool call.`
+  }
+  if (HOST_OWNED_WRITE_PREFIXES.some(prefix => normalized.startsWith(prefix))) {
+    return `"${normalized}" is human-owned (.dsh-company/overrides/ is written by the human operator). Company roles must not modify overrides.`
+  }
+  return undefined
+}
+
+/**
  * 判决一次调用。
  *
- * fail-open 的情形（都不能把正常工作卡死）：① 非公司会话；② cwd 解析不到；③ 工具不在围栏清单；
- * ④ args 不是对象；⑤ 路径参数不是非空字符串。后两类是静默放行——工具自己会按缺参报错。
- * 越界 → deny 并把「工作区根 + 该走的路」写进 reason（模型看得到，能自我纠正）。
+ * fail-open 的情形（都不能把正常工作卡死）：① 非公司会话；② 工具不在围栏清单；
+ * ③ args 不是对象；④ 路径参数不是非空字符串。后两类是静默放行——工具自己会按缺参报错。
+ *
+ * fail-closed 的情形：公司会话 + 工具带路径 + `denyWhenUnanchored`（会话不在任何可信公司盘根，
+ * 如 home/仓库根）：拒绝而不是把会话 cwd 当锚点（BUG-694）。未传该旗的判据调用保持旧语义
+ * （anchor 缺省回落 cwd），供纯判据单测与历史调用兼容。
  */
 export function fenceVerdict(input: FenceInput): FenceVerdict {
   if (!input.isCompanySession) return { kind: 'allow' }
-  const rawAnchor = input.anchorRoot ?? input.cwd
-  if (!rawAnchor) return { kind: 'allow' }
   const paths = fencedPathsOf(input.tool, input.args)
   if (paths.length === 0) return { kind: 'allow' }
+  // 盘外会话（denyWhenUnanchored）不许回退 live cwd——那正是 BUG-694 的洞。
+  const rawAnchor = input.denyWhenUnanchored === true ? input.anchorRoot : (input.anchorRoot ?? input.cwd)
+  if (!rawAnchor) {
+    return input.denyWhenUnanchored === true
+      ? {
+        kind: 'deny',
+        reason: 'This session is not inside a company workspace. Company roles may only read or write inside the workspace `.dsh-company/`; '
+          + 'open the session at the company workspace root (or an initialized company workspace) and retry.',
+      }
+      : { kind: 'allow' }
+  }
   const anchor = resolvePhysicalPath(rawAnchor, rawAnchor)
   const relBase = input.cwd ? resolvePhysicalPath(input.cwd, input.cwd) : anchor
   const roots = [anchor, ...input.allowedRoots.map(root => resolvePhysicalPath(root, anchor))]
@@ -201,23 +267,35 @@ export function fenceVerdict(input: FenceInput): FenceVerdict {
   // 坏根**丢掉**而不是 deny——否则一个投毒的 wiki 指针会让整个会话寸步难行（宁可漏放不可误杀）。
   const usableRoots = roots.filter((root, index) => index === 0 || !hasCompanySegment(root))
   const isMutatingTool = MUTATING_TOOLS.has(input.tool)
+  const isStrictAnchorTool = STRICT_ANCHOR_TOOLS.has(input.tool)
   for (const path of paths) {
     const target = resolvePhysicalPath(path, relBase)
-    // BUG-527 / BUG-678：全部写与目录切换工具（write / edit / working_directory / apply_patch）严格锁在不可变工作区锚点内，
-    // 绝不允许写入或 cd 进只读白名单根（methods/wiki/attachments/content/presets）或其它公司盘。
-    const permitted = isMutatingTool
+    // BUG-527 / BUG-678：全部写与目录切换工具严格锁在不可变工作区锚点内；`present` 同样只许呈递本盘文件。
+    const permitted = isMutatingTool || isStrictAnchorTool
       ? isInside(anchor, target)
       : usableRoots.some(root => isInside(root, target))
-    if (permitted) continue
-    // 只回显模型自己给的那个路径（它已经知道），不打印 realpath 后的绝对目标——
-    // 解析结果可能把「符号链接指向哪」这类它本来不知道的信息带出去。
-    return {
-      kind: 'deny',
-      reason:
-        `Path is outside this session's company workspace: ${path}. `
-        + `Company roles work inside the workspace (${anchor}); the company files you need live under \`.dsh-company/\` there. `
-        + 'Do not search, write, or cd outside the workspace; if a fact is missing, record the gap and continue.',
+    if (!permitted) {
+      // 只回显模型自己给的那个路径（它已经知道），不打印 realpath 后的绝对目标。
+      return {
+        kind: 'deny',
+        reason:
+          `Path is outside this session's company workspace: ${path}. `
+          + `Company roles work inside the workspace (${anchor}); the company files you need live under \`.dsh-company/\` there. `
+          + 'Do not search, write, or cd outside the workspace; if a fact is missing, record the gap and continue.',
+      }
     }
+    if (isMutatingTool) {
+      const hostOwned = hostOwnedWorkspaceWrite(anchor, target)
+      if (hostOwned !== undefined) return { kind: 'deny', reason: hostOwned }
+    } else if (hasCompanySegment(target) && !isInside(anchor, target)) {
+      // 只读白名单根（如外置 wiki 指向另一块公司盘）不得把手伸进别人的 `.dsh-company`（BUG-697）。
+      return {
+        kind: 'deny',
+        reason: `Reading another company workspace's .dsh-company is outside this session's company workspace: ${path}. `
+          + 'Author a separate company workspace with its own session instead.',
+      }
+    }
+    continue
   }
   return { kind: 'allow' }
 }

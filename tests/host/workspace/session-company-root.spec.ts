@@ -1,0 +1,96 @@
+/**
+ * 会话公司盘根解析（BUG-694 / 689 / 685 / 686 / 706 的唯一原语）。
+ *
+ * 负例留证 2026-12-14：把 `resolveCompanySessionRoot` 退回「裸 cwd / findCompanyWorkspaceRoot」语义
+ * ⇒「子目录自造 `.dsh-company` 不得改写锚点」与「盘外会话不得回退 cwd」用例红；接回即绿。
+ */
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { homedir, tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterAll, describe, expect, it } from 'vitest'
+import { resolveCompanySessionRoot } from '../../../packages/company-pack/src/host/workspace/session-company-root.ts'
+
+const root = realpathSync(mkdtempSync(join(tmpdir(), 'session-company-root-')))
+afterAll(() => { rmSync(root, { recursive: true, force: true }) })
+
+function makeDir(path: string): string {
+  mkdirSync(path, { recursive: true })
+  return path
+}
+
+function withBundle(path: string): string {
+  makeDir(join(path, '.dsh-company', 'kb'))
+  writeFileSync(join(path, '.dsh-company', 'bundle.json'), JSON.stringify({ v: 3, id: 'test' }))
+  return path
+}
+
+function withKbOnly(path: string): string {
+  makeDir(join(path, '.dsh-company', 'kb'))
+  return path
+}
+
+describe('resolveCompanySessionRoot', () => {
+  it('bundle 盘根自身 → session 来源', () => {
+    const ws = withBundle(join(root, 'bundle-ws'))
+    expect(resolveCompanySessionRoot({ cwd: ws })).toEqual({ root: ws, source: 'session', dangerous: false })
+  })
+
+  it('子目录会话锚回启动盘，不因子目录自造 `.dsh-company` 改锚（BUG-685 / 706）', () => {
+    const boot = withBundle(join(root, 'boot-ws'))
+    const trap = withKbOnly(join(boot, 'sub'))
+    expect(resolveCompanySessionRoot({ cwd: trap, bootWorkspace: boot }))
+      .toEqual({ root: boot, source: 'boot', dangerous: false })
+  })
+
+  it('会话在 boot 子目录（无自造盘）→ boot 盘根', () => {
+    const boot = withBundle(join(root, 'boot-plain-ws'))
+    const sub = makeDir(join(boot, 'src'))
+    expect(resolveCompanySessionRoot({ cwd: sub, bootWorkspace: boot }).root).toBe(boot)
+  })
+
+  it('盘外普通项目 → none（不再回退 cwd；BUG-694 的洞）', () => {
+    const boot = withBundle(join(root, 'boot-elsewhere'))
+    const plain = makeDir(join(root, 'unrelated-project'))
+    const resolved = resolveCompanySessionRoot({ cwd: plain, bootWorkspace: boot })
+    expect(resolved.root).toBeUndefined()
+    expect(resolved.source).toBe('none')
+  })
+
+  it('空 `.dsh-company/` 不得把普通子项目放大成盘根（BUG-689）', () => {
+    const parent = makeDir(join(root, 'parent-empty-company'))
+    makeDir(join(parent, '.dsh-company'))
+    const child = makeDir(join(parent, 'plain-child'))
+    expect(resolveCompanySessionRoot({ cwd: child }).root).toBeUndefined()
+  })
+
+  it('已初始化（kb）祖先盘是无 bundle 次盘的合法锚点；子目录自造 kb 仍让位给严格祖先（BUG-509 / 706）', () => {
+    const secondary = withKbOnly(join(root, 'secondary-kb'))
+    const sub = makeDir(join(secondary, 'packages', 'app'))
+    expect(resolveCompanySessionRoot({ cwd: sub }).root).toBe(secondary)
+    const trap = withKbOnly(join(secondary, 'trap-sub'))
+    expect(resolveCompanySessionRoot({ cwd: trap }).root).toBe(secondary)
+  })
+
+  it('独立的无 bundle 已初始化盘（kb 普通目录）仍可作 seed 盘根', () => {
+    const seed = withKbOnly(join(root, 'seed-ws'))
+    expect(resolveCompanySessionRoot({ cwd: seed })).toEqual({ root: seed, source: 'seed', dangerous: false })
+  })
+
+  it('危险落点（OS home）→ none + dangerous', () => {
+    const resolved = resolveCompanySessionRoot({ cwd: homedir() })
+    expect(resolved.root).toBeUndefined()
+    expect(resolved.dangerous).toBe(true)
+  })
+
+  it('home 的子目录同样 dangerous 判据不命中，但无公司根 → none', () => {
+    const resolved = resolveCompanySessionRoot({ cwd: join(homedir(), 'Documents') })
+    expect(resolved.root).toBeUndefined()
+    expect(resolved.source).toBe('none')
+  })
+
+  it('无 cwd 时回退 boot 盘根；boot 也没有则 none', () => {
+    const boot = withBundle(join(root, 'boot-fallback'))
+    expect(resolveCompanySessionRoot({ bootWorkspace: boot }).root).toBe(boot)
+    expect(resolveCompanySessionRoot({}).source).toBe('none')
+  })
+})

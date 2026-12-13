@@ -5,7 +5,8 @@ import { cultivationIoErrnoText, cultivationFailureReason, cultivationErrnoCodeO
 // 负例留证 2026-11-13：verify 不判 revokedAt ⇒ revoke 后 verify success（BUG-139）；加判断即绿。
 // 负例留证 2026-11-23：撤回筛选漏判 revokedAt ⇒ 历史已撤回记录的 revokedAt 被覆盖（BUG-349）；接入共享谓词即绿。
 /** 培养 /cultivation 命令与 propose 的 host 行为（R5-23 从 640 行 spec 拆族；临时真实盘）。 */
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { parseRecord, recordText } from '../../../packages/company-pack/src/lib/cultivation/cultivation.ts'
@@ -63,6 +64,28 @@ describe('/cultivation 注册命令的 host 行为', () => {
       expect(result).toMatchObject({ kind: 'success' })
       expect((result as { text: string }).text).toContain('CFO · 首席财务官')
     })
+  })
+
+  it('无启动盘时不写普通目录 / v99 盘及其子目录', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'cultivation-686-'))
+    const plain = join(root, 'plain-project')
+    const v99 = join(root, 'v99-ws')
+    const v99Sub = join(v99, 'sub')
+    mkdirSync(plain, { recursive: true })
+    mkdirSync(join(v99, '.dsh-company', 'kb'), { recursive: true })
+    mkdirSync(v99Sub, { recursive: true })
+    writeFileSync(join(v99, '.dsh-company/bundle.json'), JSON.stringify({ v: 99, id: 'future' }))
+    try {
+      // companyHome === undefined：宿主无启动盘
+      const { command } = cultivationRegistrations({ cultivationRoot: join(root, 'methods') })
+      for (const cwd of [plain, v99Sub]) {
+        const denied = await invokeCultivation(command, 'ceo', cwd, 'suggest cfo 复核数字口径 :: 先对照底稿')
+        expect(denied, cwd).toMatchObject({ kind: 'error' })
+        expect(existsSync(join(cwd, '.dsh-company', 'cultivation'))).toBe(false)
+      }
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
   })
 
   it('公司数据只认盘根：子目录会话被拒绝，盘根会话照常写', async () => {

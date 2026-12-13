@@ -1,0 +1,103 @@
+/**
+ * 会话所属公司盘根的**唯一解析面**（2026-12-14，BUG-694 / 689 / 685 / 686 / 706 收家）。
+ *
+ * 为什么需要：DSH 允许 `session/create` 把 `cwd` 指到任意目录。此前工作区围栏、命令、
+ * 启动策略、培养、事件锚点各自用「裸 `header.cwd`」或 `findCompanyWorkspaceRoot`（只要祖先有
+ * `.dsh-company/` 就认）当公司盘根，于是：
+ * - home / 仓库根会话被当成公司盘 → 可读凭据、可改仓库（BUG-694）；
+ * - 公司盘子目录会话绕过高版本/损坏盘停写闸门（BUG-685 / 686 / 687）；
+ * - 子目录自造 `.dsh-company` 劫持 presented 事件锚点（BUG-706）；
+ * - 父目录的空 `.dsh-company` 把普通子项目放大成公司盘（BUG-689）。
+ *
+ * 判据（从严到宽，命中即返回）：
+ * 1. `cwd` 是危险落点（`/`、OS home、系统临时根）→ 拒绝；
+ * 2. `cwd` 自身或其最近祖先带 `.dsh-company/bundle.json`（host 身份清单）→ 该盘根；
+ * 3. `cwd` 在 boot workspace 内 → boot 盘根（子目录会话锚回启动盘，BUG-676 的不可变锚点语义）；
+ * 4. `cwd` 自身是**已初始化**公司盘（`.dsh-company/kb` 普通目录；兼容 bundle 前/合成盘）→ 自身；
+ * 5. 其余 → `none`（调用方必须 fail-closed；不再回退任意 cwd）。
+ *
+ * 边界（不证明什么）：本模块只回答「哪个目录算盘根」，不判停写状态（写入口另过
+ * `targetWorkspaceWriteBlockReason`）、不判 symlink 逃逸（路径消费方各自 `resolvePhysicalPath`）。
+ */
+import { dirname, join } from 'node:path'
+import { isInside, plainFileProblem } from '../fs/safe-file.ts'
+import { canonicalPath, hasSafeCompanyRoot } from '../run-bundle/paths.ts'
+import { isDangerousRoot } from './dangerous-roots.ts'
+
+/** 解析来源：session = cwd 自身/祖先；boot = 启动盘兜底；seed = 无 bundle 的已初始化盘；none = 盘外。 */
+export type CompanyRootSource = 'session' | 'boot' | 'seed' | 'none'
+
+export interface CompanyRootResolution {
+  /** 可信公司盘根（规范路径）；`undefined` = 盘外/危险根，调用方必须 fail-closed。 */
+  readonly root?: string
+  readonly source: CompanyRootSource
+  /** cwd 本身是否危险落点（`/`、OS home、系统临时根）。 */
+  readonly dangerous: boolean
+}
+
+/** 目标是否是 root 内、非 symlink 的普通文件（复用 host/fs 的唯一安全读判据）。 */
+function isPlainFile(dir: string, target: string): boolean {
+  return plainFileProblem(dir, target) === null
+}
+
+/** 从 `start` 向上找最近带 `.dsh-company/bundle.json` 的盘根（含自身）；遇危险根即止。 */
+function findBundleRoot(start: string): string | undefined {
+  let cursor = canonicalPath(start)
+  while (cursor !== '' && !isDangerousRoot(cursor)) {
+    if (isPlainFile(cursor, join(cursor, '.dsh-company', 'bundle.json'))) return cursor
+    const parent = dirname(cursor)
+    if (parent === cursor) break
+    cursor = parent
+  }
+  return undefined
+}
+
+/**
+ * 从 `start` 向上找最近**已初始化**公司盘根（`.dsh-company/kb` 或 `deliverables`）。
+ * `includeSelf=false` 时跳过 start 自身：用于「子目录会话优先锚回上层真盘，
+ * 不让子目录自造 kb 抢锚」（BUG-706）。
+ */
+function findInitializedAncestor(start: string, includeSelf: boolean): string | undefined {
+  let cursor = canonicalPath(start)
+  let isSelf = true
+  while (cursor !== '' && !isDangerousRoot(cursor)) {
+    if ((includeSelf || !isSelf) && hasSafeCompanyRoot(cursor, false)) return cursor
+    isSelf = false
+    const parent = dirname(cursor)
+    if (parent === cursor) break
+    cursor = parent
+  }
+  return undefined
+}
+
+/**
+ * 解析会话所属公司盘根。
+ * @param input.cwd - 会话不可变 `session.header.cwd`（不是可变 `workingDirectory`；BUG-154/676）。
+ * @param input.bootWorkspace - 宿主启动盘根（可空；子目录会话的最后可信兜底）。
+ */
+export function resolveCompanySessionRoot(input: {
+  readonly cwd?: string | undefined
+  readonly bootWorkspace?: string | undefined
+}): CompanyRootResolution {
+  const boot = typeof input.bootWorkspace === 'string' && input.bootWorkspace.trim() !== ''
+    ? canonicalPath(input.bootWorkspace)
+    : undefined
+  const bootUsable = boot !== undefined && !isDangerousRoot(boot)
+  const rawCwd = typeof input.cwd === 'string' ? input.cwd.trim() : ''
+  if (rawCwd === '') {
+    return bootUsable ? { root: boot, source: 'boot', dangerous: false } : { source: 'none', dangerous: false }
+  }
+  if (isDangerousRoot(rawCwd)) return { source: 'none', dangerous: true }
+  const cwd = canonicalPath(rawCwd)
+  const bundleRoot = findBundleRoot(cwd)
+  if (bundleRoot !== undefined) {
+    return { root: bundleRoot, source: bundleRoot === boot ? 'boot' : 'session', dangerous: false }
+  }
+  if (bootUsable && isInside(boot, cwd)) return { root: boot, source: 'boot', dangerous: false }
+  // 无 bundle 的已初始化次盘（BUG-444/474/509）：子目录会话锚回上层真盘——但只认**严格祖先**，
+  // 不让子目录自造的 `.dsh-company/kb` 抢锚（BUG-706）；空 `.dsh-company/` 不算盘根（BUG-689）。
+  const ancestor = findInitializedAncestor(cwd, false)
+  if (ancestor !== undefined) return { root: ancestor, source: 'session', dangerous: false }
+  if (hasSafeCompanyRoot(cwd, true)) return { root: cwd, source: 'seed', dangerous: false }
+  return { source: 'none', dangerous: false }
+}

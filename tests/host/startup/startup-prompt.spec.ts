@@ -8,7 +8,7 @@
  * ③ `wiki` 带「先读 index 再钻页」的用法提示，且按指针位置分三档（A4：内可写 / 外只读 / 失效警示）；
  * ④ 文本不是静态快照：同一设置对象重复取词结果一致（活读由注册处 thunk 保证）。
  */
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -146,7 +146,9 @@ function mount(bootWorkspace: string, cwd: string | undefined, preset?: string) 
 
 /** 造一个带 `.dsh-company/startup.json` 的临时 workspace。 */
 function workspaceWithSettings(): string {
-  const root = mkdtempSync(join(tmpdir(), 'startup-prompt-ws-'))
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'startup-prompt-ws-')))
+  // 真实公司盘：至少带 `.dsh-company/kb`（BUG-685 后盘根解析不再接受裸目录）。
+  mkdirSync(join(root, '.dsh-company', 'kb'), { recursive: true })
   writeStartupSettings(root, {
     ...EMPTY_STARTUP_SETTINGS,
     productType: 'hardware-software',
@@ -172,7 +174,7 @@ describe('registerStartupSettings', () => {
   it('会话 cwd 优先于 boot workspace：section 读 cwd 那份，不读 boot 盘；仅合法公司 cwd 触发 sync', () => {
     const boot = workspaceWithSettings()
     const nonCompanyCwd = mkdtempSync(join(tmpdir(), 'startup-prompt-noncompany-'))
-    const companyCwd = mkdtempSync(join(tmpdir(), 'startup-prompt-cwd-'))
+    const companyCwd = realpathSync(mkdtempSync(join(tmpdir(), 'startup-prompt-cwd-')))
     mkdirSync(join(companyCwd, '.dsh-company', 'kb'), { recursive: true })
     try {
       const nonCompany = mount(boot, nonCompanyCwd)
@@ -249,6 +251,7 @@ describe('registerStartupSettings', () => {
   it('startup.json 损坏时返回可见降级提示；watch.sync 抛错不阻断注册', () => {
     const ws = mkdtempSync(join(tmpdir(), 'startup-prompt-corrupt-'))
     try {
+      mkdirSync(join(ws, '.dsh-company', 'kb'), { recursive: true })
       writeStartupSettings(ws, { ...EMPTY_STARTUP_SETTINGS, productType: 'business-software', updatedAt: '2026-11-12T00:00:00.000Z' })
       // 写入损坏 JSON 触发 state.problem !== null 分支
       const fs = process.getBuiltinModule('node:fs')

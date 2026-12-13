@@ -13,10 +13,12 @@
 import type { Context } from '@deepseek-ai/cordis'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { startupWorkspace } from '../../lib/startup/startup-settings.ts'
 import { isRoleId } from '../../lib/shared/role-copy.ts'
 import { RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
 import { readCompanyFile } from '../run-bundle/company-root.ts'
 import { injectEachAgent } from '../run-bundle/for-each-agent.ts'
+import { resolveCompanySessionRoot } from '../workspace/session-company-root.ts'
 
 export const HANDBOOK_SECTION = 'company:handbook'
 /** 注入预算：build gate 核 `content/AGENTS.md` 字节数；运行时超限只告警，不静默截断。 */
@@ -24,6 +26,7 @@ export const HANDBOOK_MAX_BYTES = 32_768
 
 interface AgentLike {
   readonly ctx: Context
+  readonly session?: { readonly header?: { readonly cwd?: string } }
 }
 
 export interface HandbookInjection {
@@ -87,20 +90,38 @@ export function registerHandbook(
   workspace?: string,
   options: { readonly skipPresets?: readonly string[] } = {},
 ): void {
-  const handbook = readHandbook(contentDir, workspace)
-  if (handbook.warning !== undefined) {
-    warnHandbook(ctx, handbook.warning)
+  // 启动期基线：只用于「会话没有 cwd」的兼容兜底与预算告警；每个 agent 创建时按自己的
+  // 公司盘根重新解析 override（BUG-683：启动盘 override 绝不跨工作区注入）。
+  const bootHandbook = readHandbook(contentDir, workspace)
+  if (bootHandbook.warning !== undefined) {
+    warnHandbook(ctx, bootHandbook.warning)
   }
-  if (handbook.bytes > HANDBOOK_MAX_BYTES) {
-    warnHandbook(ctx, `company-pack：公司手册 ${String(handbook.bytes)}B 超过注入预算 ${String(HANDBOOK_MAX_BYTES)}B；`
+  if (bootHandbook.bytes > HANDBOOK_MAX_BYTES) {
+    warnHandbook(ctx, `company-pack：公司手册 ${String(bootHandbook.bytes)}B 超过注入预算 ${String(HANDBOOK_MAX_BYTES)}B；`
       + 'handbook-budget 门禁会红；运行时仍注入全文，不静默截断')
+  }
+  const warned = new Set<string>()
+  const warnOnce = (message: string): void => {
+    if (warned.has(message)) return
+    warned.add(message)
+    warnHandbook(ctx, message)
   }
   // 默认按公司角色白名单过滤（BUG-470）：非角色 support 与 standard/第三方 preset 均不注入；显式 skipPresets 仍覆盖之。
   const explicitSkip = options.skipPresets === undefined ? undefined : new Set(options.skipPresets)
   injectEachAgent<AgentLike>(
     ctx,
     ['systemPrompt'],
-    (scope) => {
+    (scope, agent) => {
+      // BUG-683：按 agent 自己的会话盘根解析 override（`startupWorkspace` 是 header.cwd 的唯一 seam）。
+      const agentCwd = startupWorkspace('', agent)
+      const resolution = resolveCompanySessionRoot({
+        ...(agentCwd === '' ? {} : { cwd: agentCwd }),
+        ...(workspace === undefined ? {} : { bootWorkspace: workspace }),
+      })
+      const handbook = agentCwd === ''
+        ? bootHandbook
+        : (resolution.root === undefined ? readHandbook(contentDir) : readHandbook(contentDir, resolution.root))
+      if (handbook.warning !== undefined) warnOnce(handbook.warning)
       scope.systemPrompt.section({
         name: HANDBOOK_SECTION,
         order: 500,

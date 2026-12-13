@@ -20,6 +20,7 @@ import {
   auditRelPath,
   catalogPath,
   emptyPresentedLedger,
+  ensureSecondaryWorkspaceCatalog,
   mergePresented,
   presentedFromEvent,
   presentedOf,
@@ -688,5 +689,26 @@ describe('BUG-654：坏形状条数与其它告警分开计', () => {
     mkdirSync(join(dir, 'meta.md'))
     const result = regenerateCatalog(root)
     expect(result.badShapeCount).toBeGreaterThan(0)
+  })
+})
+
+// 负例留证 2026-12-14：BUG-687 —— 去掉 `ensureSecondaryWorkspaceCatalog` 的停写检查 ⇒ v99 次盘被补建
+// `kb/deliverables-index.json`，本用例红；接回后绿。
+describe('派生索引不写只读/高版本次盘', () => {
+  it('v99 次盘不补建索引；健康次盘照常补建', () => {
+    const root = mkdtempSync(join(tmpdir(), 'catalog-687-'))
+    const primary = join(root, 'primary')
+    const v99 = join(root, 'v99')
+    const healthy = join(root, 'healthy')
+    for (const ws of [primary, v99, healthy]) mkdirSync(join(ws, '.dsh-company', 'kb'), { recursive: true })
+    writeFileSync(join(v99, '.dsh-company/bundle.json'), JSON.stringify({ v: 99, id: 'future' }))
+    try {
+      ensureSecondaryWorkspaceCatalog(undefined, v99, primary)
+      expect(existsSync(catalogPath(v99))).toBe(false)
+      ensureSecondaryWorkspaceCatalog(undefined, healthy, primary)
+      expect(existsSync(catalogPath(healthy))).toBe(true)
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
   })
 })

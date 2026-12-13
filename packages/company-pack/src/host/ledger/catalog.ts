@@ -21,6 +21,7 @@ import { catalogPath, readCatalogState } from './catalog-state.ts'
 import { plainFileProblem } from '../fs/safe-file.ts'
 import { writeFailureClause } from '../fs/write-failure.ts'
 import { ensureCompanyDir, writeCompanyAtomic } from '../run-bundle/company-root.ts'
+import { targetWorkspaceWriteBlockReason } from '../run-bundle/bundle-manifest.ts'
 import { canonicalPath } from '../run-bundle/paths.ts'
 import { emptyPresentedLedger, presentedOf, readPresentedLedger, type PresentedLedger } from './presented-ledger.ts'
 import { ledgerText, type LedgerLang } from './ledger-language.ts'
@@ -276,6 +277,8 @@ export function ensureSecondaryWorkspaceCatalog(
   if (normalized === '' || normalized === primaryWorkspace) return
   if (!isRealDirectory(join(normalized, '.dsh-company'))) return
   if (!isRealDirectory(join(normalized, '.dsh-company', 'kb'))) return
+  // BUG-687：`corrupt` / 更高版本（v99）次工作区必须彻底只读停写，派生索引也不得补建。
+  if (targetWorkspaceWriteBlockReason(normalized) !== null) return
   if (readCatalogState(normalized).status !== 'missing') return
   try {
     const result = regenerateCatalog(normalized, presented)

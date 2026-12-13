@@ -45,7 +45,18 @@ export function readCatalogState(companyHome: string): CatalogReadState {
         return { status: 'corrupt', error: `entries[${entry.path}] 的 presented 不是布尔/null` }
       }
     }
-    return { status: 'ok', catalog: raw as unknown as DeliverablesCatalog }
+    // BUG-698：索引是派生面，`presented: true` 必须有盘上 final.md 对账；模型伪造的条目
+    // 不能因为「文件被删/根本不存在」仍被当作已呈递成品。
+    const catalog = raw as unknown as DeliverablesCatalog
+    const entries = catalog.entries
+    const checked = entries.map((entry) => {
+      if (entry.presented !== true) return entry
+      const file = readCompanyFile(companyHome, entry.path)
+      if (file.kind === 'text') return entry
+      return { ...entry, presented: null }
+    })
+    const normalized = checked.some((entry, index) => entry !== entries[index])
+    return { status: 'ok', catalog: normalized ? { ...catalog, entries: checked } : catalog }
   } catch (error) {
     return { status: 'corrupt', error: (error as Error).message }
   }

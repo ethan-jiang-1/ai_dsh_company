@@ -25,8 +25,8 @@ import { RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
 import { companyLogger } from '../logging/host-observability.ts'
 import { composedPresetOf } from '../prompt/handbook.ts'
 import { resolveContentDir } from '../run-bundle/bootstrap.ts'
-import { findCompanyWorkspaceRoot } from '../run-bundle/paths.ts'
 import { checkWikiPointer, readStartupSettings, resolveWikiDir } from '../startup/startup-store.ts'
+import { resolveCompanySessionRoot } from '../workspace/session-company-root.ts'
 import { acceptableWhitelistRoot, fenceVerdict, hasCompanySegment } from './workspace-fence-rules.ts'
 import { isInside } from './safe-file.ts'
 
@@ -55,6 +55,8 @@ export interface WorkspaceFenceDeps {
   readonly packRoot?: string
   readonly methodsRoot?: string
   readonly attachmentsRoot?: string
+  /** 宿主启动盘根：会话 cwd 在启动盘子目录时锚回它（BUG-685/689/694）。 */
+  readonly workspace?: string
   /** 该会话工作区声明的外置 wiki 根（只读知识区）；缺省从 `startup.json` 的 `wiki` 指针解析。 */
   readonly wikiRootFor?: (cwd: string) => string | undefined
   readonly logger?: { readonly warn?: (message: string, ...args: unknown[]) => void }
@@ -137,9 +139,15 @@ export function registerWorkspaceFence(ctx: Context, overrides: Partial<Workspac
 
       const headerCwdRaw = raw.agent?.session?.header?.cwd
       const headerCwd = typeof headerCwdRaw === 'string' && headerCwdRaw.trim() !== '' ? headerCwdRaw : undefined
-      const anchorRoot = headerCwd === undefined
-        ? undefined
-        : (findCompanyWorkspaceRoot(headerCwd, false) ?? headerCwd)
+      // BUG-694/689/685：锚点只认「可信公司盘根」（启动盘 / bundle 盘根 / 已初始化盘），
+      // 不再回退任意会话 cwd；盘外或危险根会话的带路径工具调用 fail-closed。
+      const resolvedRoot = resolveCompanySessionRoot({
+        ...(headerCwd === undefined ? {} : { cwd: headerCwd }),
+        ...(overrides.workspace === undefined ? {} : { bootWorkspace: overrides.workspace }),
+      })
+      const anchorRoot = resolvedRoot.root
+      // 只有「会话给了 cwd 但不在任何可信公司盘根」才 fail-closed；完全没有 cwd 的退化载荷保持旧放行。
+      const denyWhenUnanchored = headerCwd !== undefined && resolvedRoot.source === 'none'
       const service = typeof lookup === 'function'
         ? lookup.call(ctx, 'workingDirectory') as WorkingDirectoryLike | undefined
         : undefined
@@ -156,6 +164,7 @@ export function registerWorkspaceFence(ctx: Context, overrides: Partial<Workspac
         args: raw.arguments,
         cwd,
         anchorRoot,
+        denyWhenUnanchored,
         allowedRoots: [...packReadRoots, methodsRoot, attachmentsRoot, ...(wikiRoot === undefined ? [] : [wikiRoot])],
         isCompanySession: true,
       })

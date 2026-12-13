@@ -78,6 +78,7 @@ function mount(workspace = '/w', options = {}) {
 
 function fixture(): { workspace: string; cleanup: () => void } {
   const workspace = mkdtempSync(join(tmpdir(), 'prd-command-'))
+  mkdirSync(join(workspace, '.dsh-company', 'kb'), { recursive: true })
   const dir = join(workspace, '.dsh-company/deliverables/2026-11-05-demo/drafts')
   mkdirSync(dir, { recursive: true })
   return { workspace, cleanup: () =>{  rmSync(workspace, { recursive: true, force: true }) } }

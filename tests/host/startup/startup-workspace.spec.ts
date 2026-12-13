@@ -10,13 +10,15 @@ import { resolveStartupWorkspace } from '../../../packages/company-pack/src/host
 const agent = (cwd: string) => ({ session: { header: { cwd } } })
 
 describe('resolveStartupWorkspace & enumerateStartupOptions', () => {
-  it('会话 cwd 是 tmpdir/根/home → 回退 boot；子目录允许', () => {
-    expect(resolveStartupWorkspace('/ws', agent(tmpdir()))).toBe('/ws')
-    expect(resolveStartupWorkspace('/ws', agent('/'))).toBe('/ws')
-    expect(resolveStartupWorkspace('/ws', agent('/ws/sub'))).toBe('/ws/sub')
+  it('boot 子目录会话锚回盘根，不再把子目录当项目（BUG-685）', () => {
+    expect(resolveStartupWorkspace('/ws', agent('/ws/sub'))).toBe('/ws')
+    expect(resolveStartupWorkspace('/ws', {})).toBe('/ws')
   })
 
-  it('boot 与 cwd 都危险 → 空（不写公司盘）', () => {
+  it('盘外 / 危险 / 未初始化 cwd → 空，不回退启动盘（BUG-685）', () => {
+    expect(resolveStartupWorkspace('/ws', agent(tmpdir()))).toBe('')
+    expect(resolveStartupWorkspace('/ws', agent('/'))).toBe('')
+    expect(resolveStartupWorkspace('/ws', agent('/unrelated-project'))).toBe('')
     expect(resolveStartupWorkspace(tmpdir(), agent(tmpdir()))).toBe('')
   })
 

@@ -72,6 +72,7 @@ import { canonicalPath } from '../run-bundle/paths.ts'
 import { UnsafeCompanyPathError } from '../run-bundle/company-root.ts'
 import { composedPresetOf } from '../prompt/handbook.ts'
 import { isDangerousRoot } from '../workspace/dangerous-roots.ts'
+import { resolveCompanySessionRoot } from '../workspace/session-company-root.ts'
 import { WRITE_ERRNO_CODES, errnoCodeOf, redactHostPaths, writeFailureClause } from '../fs/write-failure.ts'
 import { RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
 
@@ -226,10 +227,15 @@ function companyScopeOf(
   const liveCwd = canonicalPath(face.cwd)
   const header = face.headerCwd !== undefined ? canonicalPath(face.headerCwd) : undefined
   if (companyHome === undefined) {
-    if (header !== undefined) {
-      return isInsideRoot(header, liveCwd) ? targetWriteScopeResult(header) : escapedCompanyRootError(header)
+    // BUG-686：无启动盘时也必须解析「可信公司盘根」并过停写闸门——此前直接信 header/liveCwd，
+    // 于是空白目录、v99 子目录、危险根都能造出 `.dsh-company/cultivation/`。
+    const candidate = header ?? liveCwd
+    const resolution = resolveCompanySessionRoot({ cwd: candidate })
+    if (resolution.root === undefined) {
+      return resolution.dangerous ? escapedCompanyRootError(candidate) : uninitializedScopeError(candidate)
     }
-    return targetWriteScopeResult(liveCwd)
+    const root = resolution.root
+    return isInsideRoot(root, liveCwd) ? targetWriteScopeResult(root) : escapedCompanyRootError(root)
   }
   const root = canonicalPath(companyHome)
   if (header === root) {

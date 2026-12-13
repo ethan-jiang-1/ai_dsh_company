@@ -145,3 +145,20 @@ describe('missing 账本沿用旧快照（BUG-377）', () => {
     } finally { cleanup() }
   })
 })
+
+// 负例留证 2026-12-14：BUG-687 —— 去掉 `exportGovernance` 的停写检查 ⇒ v99 盘被创建
+// `.dsh-company/exports/README.md`，本用例红；接回后绿。
+describe('只读/高版本盘不导出治理快照', () => {
+  it('v99 目标盘：不写 exports，返回 warnings', () => {
+    const { home, ws, cleanup } = make()
+    try {
+      mkdirSync(join(ws, '.dsh-company'), { recursive: true })
+      writeFileSync(join(ws, '.dsh-company/bundle.json'), JSON.stringify({ v: 99, id: 'future' }))
+      const result = exportGovernance({ dshHome: home, workspace: ws })
+      expect(result.methods).toBe(false)
+      expect(result.ledger).toBe(false)
+      expect(result.warnings.length).toBeGreaterThan(0)
+      expect(existsSync(join(ws, '.dsh-company/exports'))).toBe(false)
+    } finally { cleanup() }
+  })
+})

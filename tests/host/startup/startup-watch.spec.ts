@@ -10,7 +10,7 @@
  * 红配方：把 `schedule` 里的 `this.sync(workspace)` 还原成空操作 → 删除事件后用例红；
  * 把 `sameOptions` 的比较去掉 → 第二次 sync 的 `checkedAt` 变新，`不重写` 用例红。
  */
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -155,6 +155,23 @@ describe('StartupOptionsWatch', () => {
       expect(readStartupOptions(plain).productTypes).toEqual([])
       const { existsSync } = process.getBuiltinModule('node:fs')
       expect(existsSync(join(plain, '.dsh-company'))).toBe(false)
+    } finally { watch.dispose() }
+  })
+})
+
+// 负例留证 2026-12-14：BUG-687 —— 去掉 `StartupOptionsWatch.sync` 的停写检查 ⇒ v99 盘写出
+// `startup-options.json` 并布 watcher，本用例红；接回后绿。
+describe('v99/损坏盘不派生启动策略', () => {
+  it('sync 直接返回 null，且不写派生文件、不布哨', () => {
+    const root = temp()
+    mkdirSync(join(root, '.dsh-company', 'kb'), { recursive: true })
+    writeFileSync(join(root, '.dsh-company/bundle.json'), JSON.stringify({ v: 99, id: 'future' }))
+    const fake = fakePort()
+    const watch = new StartupOptionsWatch({ port: fake.port })
+    try {
+      expect(watch.sync(root)).toBeNull()
+      expect(existsSync(join(root, '.dsh-company/startup-options.json'))).toBe(false)
+      expect(fake.watched).toHaveLength(0)
     } finally { watch.dispose() }
   })
 })

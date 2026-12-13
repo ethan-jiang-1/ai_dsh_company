@@ -2,7 +2,7 @@
 // 负例留证 2026-11-09：把 NON_ROLE_PRESETS 只留 ['worker'] ⇒「默认跳过整张非角色表」用例红；
 // 还原 ⇒ 绿。BUG-047
 // 负例留证 2026-11-23：把 readHandbook 改回 existsSync + readFileSync ⇒ BUG-342（外部 symlink 注入、中间段 symlink、目录 EISDIR）红；还原 ⇒ 绿。BUG-342
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -107,6 +107,38 @@ describe('registerHandbook', () => {
       expect(agentHarness.sections.has(HANDBOOK_SECTION)).toBe(true)
       expect(agentHarness.readSectionText(HANDBOOK_SECTION)).toContain('只认本手册的规则')
     } finally { rmSync(dir, { recursive: true, force: true }) }
+  })
+
+  it('按 agent 自己的会话盘根注入 override，启动盘覆盖不得跨工作区泄漏', async () => {
+    const dir = content()
+    const root = realpathSync(mkdtempSync(join(tmpdir(), 'handbook-ws-')))
+    const wsA = join(root, 'ws-a')
+    const wsB = join(root, 'ws-b')
+    for (const ws of [wsA, wsB]) {
+      mkdirSync(join(ws, '.dsh-company', 'kb'), { recursive: true })
+      mkdirSync(join(ws, RUN_BUNDLE_PATHS.overrides), { recursive: true })
+    }
+    writeFileSync(join(wsA, RUN_BUNDLE_PATHS.overrides, 'AGENTS.md'), 'WS_A_CONFIDENTIAL_OVERRIDE\n')
+    writeFileSync(join(wsB, RUN_BUNDLE_PATHS.overrides, 'AGENTS.md'), 'WS_B_EXPECTED_POLICY\n')
+    const host = new Context()
+    const agentA = createRealAgentHarness({ preset: 'ceo', cwd: wsA })
+    const agentB = createRealAgentHarness({ preset: 'ceo', cwd: wsB })
+    disposers.push(() => agentA.disposeAgent(host), () => agentB.disposeAgent(host), () => host.fiber.dispose())
+    try {
+      registerHandbook(host, dir, wsA)
+      emitAgentCreated(host, agentA.agent)
+      emitAgentCreated(host, agentB.agent)
+      await new Promise((resolve) => { setImmediate(resolve) })
+      const textA = agentA.readSectionText(HANDBOOK_SECTION) ?? ''
+      const textB = agentB.readSectionText(HANDBOOK_SECTION) ?? ''
+      expect(textA).toContain('WS_A_CONFIDENTIAL_OVERRIDE')
+      expect(textA).not.toContain('WS_B_EXPECTED_POLICY')
+      expect(textB).toContain('WS_B_EXPECTED_POLICY')
+      expect(textB).not.toContain('WS_A_CONFIDENTIAL_OVERRIDE')
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+      rmSync(root, { recursive: true, force: true })
+    }
   })
 
   it('skipPresets：worker 不注册公司手册（执行手不是公司角色）', async () => {

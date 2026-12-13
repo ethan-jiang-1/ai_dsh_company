@@ -17,6 +17,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import { isRoleId } from '../../lib/shared/role-copy.ts'
 import {
   overriddenEntries,
+  startupWorkspace,
   type StartupAgentLike,
   type StartupSettings,
   type WikiCheck,
@@ -170,14 +171,20 @@ export function registerStartupSettings(
     const preset = composedPresetOf(scope) ?? composedPresetOf(agent.ctx)
     // BUG-470：按公司角色白名单放行（未配置 preset 服务的极简测试保留兼容）。
     if (preset !== undefined && !isRoleId(preset)) return
+    const agentCwd = startupWorkspace('', agent)
+    const hasAnyCwd = agentCwd !== '' || bootWorkspace !== ''
+    // 完全没有会话 cwd 且没有启动盘：不装空 section（历史契约）。有 cwd 但不属于任何公司盘时
+    // 仍注册 section（文本恒空），但绝不对非公司盘写派生文件（BUG-685）。
+    if (!hasAnyCwd) return
     const workspace = resolveStartupWorkspace(bootWorkspace, agent)
-    if (workspace === '') return
-    // 首次安装时补一次派生：仅对已有合法公司工作区根的会话目录写 startup-options.json（BUG-532）。
-    if (options.writable !== false && hasSyncableCompanyRoot(workspace) && targetWorkspaceWriteBlockReason(workspace) === null) {
-      try {
-        options.watch?.sync(workspace)
-      } catch {
-        // intentional-fallback: 派生失败不挡注入；面板会显示「还没检查」
+    if (workspace !== '') {
+      // 首次安装时补一次派生：仅对已有合法公司工作区根的会话目录写 startup-options.json（BUG-532）。
+      if (options.writable !== false && hasSyncableCompanyRoot(workspace) && targetWorkspaceWriteBlockReason(workspace) === null) {
+        try {
+          options.watch?.sync(workspace)
+        } catch {
+          // intentional-fallback: 派生失败不挡注入；面板会显示「还没检查」
+        }
       }
     }
     scope.systemPrompt.section({

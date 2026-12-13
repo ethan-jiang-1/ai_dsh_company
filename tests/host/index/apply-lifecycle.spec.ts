@@ -107,6 +107,7 @@ describe('Host apply 生命周期：迟到 inject、双 owner 卸载与热挂载
 
   it('boot 无 workspace 仍注册 startup section，按会话 cwd 读策略', async () => {
     const project = mkdtempSync(join(tmpdir(), 'startup-apply-'))
+    mkdirSync(join(project, '.dsh-company', 'kb'), { recursive: true })
     writeStartupSettings(project, {
       ...EMPTY_STARTUP_SETTINGS,
       productType: 'hardware-software',

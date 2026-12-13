@@ -13,7 +13,7 @@
  * 红配方：把 `parseSettingsCommand` 的 `auto` 分支删掉 → 「恢复自动」用例红；
  * 把未知值校验去掉 → 「未知值 fail-closed」用例红。
  */
-import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
@@ -56,7 +56,9 @@ function mount(root = ''): Definition {
 }
 
 function workspace(): string {
-  const root = mkdtempSync(join(tmpdir(), 'settings-command-'))
+  // 真实公司工作区（`/var` → `/private/var` 的 realpath 也一并对齐，便于回执比较）。
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'settings-command-')))
+  mkdirSync(join(root, '.dsh-company', 'kb'), { recursive: true })
   roots.push(root)
   return root
 }
@@ -170,6 +172,37 @@ describe('workspace 权威：会话 cwd ≠ boot workspace', () => {
 
     const show = await def.handler({ rawInput: 'show', agent })
     expect(show.text).toContain('deliveryMode=project-services')
+  })
+
+  it('子目录会话锚回盘根写；v99 子目录仍被停写拦截；盘外项目不建 .dsh-company', async () => {
+    const boot = workspace()
+    const v99 = workspace()
+    writeFileSync(join(v99, '.dsh-company/bundle.json'), JSON.stringify({ v: 99, id: 'future' }))
+    const healthySub = join(boot, 'team', 'subproject')
+    const v99Sub = join(v99, 'team', 'subproject')
+    mkdirSync(healthySub, { recursive: true })
+    mkdirSync(v99Sub, { recursive: true })
+    const outside = realpathSync(mkdtempSync(join(tmpdir(), 'settings-outside-')))
+    const refreshed: string[] = []
+    try {
+      const def = mountWith(boot, refreshed)
+      const ok = await def.handler({ rawInput: 'set deliveryMode project-services', agent: { session: { header: { cwd: healthySub } } } })
+      expect(ok.kind).toBe('success')
+      expect(readStartupSettings(boot).deliveryMode).toBe('project-services')
+      expect(existsSync(join(healthySub, '.dsh-company/startup.json'))).toBe(false)
+      expect(refreshed).toEqual([boot])
+
+      const blocked = await def.handler({ rawInput: 'set productType hardware-software', agent: { session: { header: { cwd: v99Sub } } } })
+      expect(blocked.kind).toBe('error')
+      expect(blocked.text).toContain('bundle.json')
+      expect(existsSync(join(v99Sub, '.dsh-company/startup.json'))).toBe(false)
+
+      const outsideResult = await def.handler({ rawInput: 'set productType hardware-software', agent: { session: { header: { cwd: outside } } } })
+      expect(outsideResult.kind).toBe('error')
+      expect(existsSync(join(outside, '.dsh-company'))).toBe(false)
+    } finally {
+      rmSync(outside, { recursive: true, force: true })
+    }
   })
 
   it('会话没有 cwd 才回退 boot workspace', async () => {

@@ -13,6 +13,7 @@
  * 端口可注入：keyless spec 用假 watcher 触发事件，不需要真的等文件系统通知。
  */
 import { existsSync, statSync, watch as fsWatch } from 'node:fs'
+import { targetWorkspaceWriteBlockReason } from '../run-bundle/bundle-manifest.ts'
 import { basename, dirname, resolve } from 'node:path'
 import type { StartupOptions, WikiCheck } from '../../lib/startup/startup-settings.ts'
 import {
@@ -113,6 +114,8 @@ export class StartupOptionsWatch {
    */
   sync(workspace: string): StartupOptions | null {
     if (this.disposed || !hasSyncableCompanyRoot(workspace)) return null
+    // BUG-687：`corrupt` / 更高版本（v99）盘彻底只读停写——派生选项与 watcher 都不许布。
+    if (targetWorkspaceWriteBlockReason(workspace) !== null) return null
     const settings = readStartupSettings(workspace)
     const next: StartupOptions = {
       ...enumerateStartupOptions(this.options.contentDir),

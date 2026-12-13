@@ -4,7 +4,7 @@
  */
 // 负例留证 2026-11-10：去掉 blockedReason / 改回旧「无 workspace/身份/lease 问题」文案 ⇒「回执点名真实原因（BUG-058）」用例红；还原即绿。
 
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -185,27 +185,36 @@ describe('registerDeliverablesCommand', () => {
 
   // 负例留证 2026-12-04：若 commandWorkspace 仍优先 boot workspace 且 deliverables-command 忽略 agent.session.header.cwd ⇒ 次工作区会话跑 /req /prd
   // /delivery /deliverables 全落回 boot 盘，BUG-465 红；会话 cwd 优先且按 targetWorkspace 取 store 后绿。BUG-465
-  it('BUG-465：commandWorkspace 优先会话安全 cwd，/deliverables 针对次工作区落账与重生成目录', async () => {
-    expect(commandWorkspace('/ws-boot', { session: { header: { cwd: '/ws-secondary' } } })).toBe('/ws-secondary')
-    expect(commandWorkspace('/ws-boot', { session: { header: { cwd: '/' } } })).toBe('/ws-boot')
-    expect(commandWorkspace('/ws-boot', undefined)).toBe('/ws-boot')
+  it('BUG-465：commandWorkspace 优先会话公司盘根，/deliverables 针对次工作区落账与重生成目录', async () => {
+    const bootDir = realpathSync(mkdtempSync(join(tmpdir(), 'deliverables-boot-')))
+    const secDir = realpathSync(mkdtempSync(join(tmpdir(), 'deliverables-sec-')))
+    for (const ws of [bootDir, secDir]) mkdirSync(join(ws, '.dsh-company', 'kb'), { recursive: true })
+    try {
+      expect(commandWorkspace(bootDir, { session: { header: { cwd: secDir } } })).toBe(secDir)
+      // 盘外/危险 cwd 不再回退启动盘（BUG-685）：返回空串，由命令给可操作错误。
+      expect(commandWorkspace(bootDir, { session: { header: { cwd: '/' } } })).toBe('')
+      expect(commandWorkspace(bootDir, undefined)).toBe(bootDir)
 
-    const secondaryStore = { kind: 'domain', workspace: '/ws-secondary' }
-    const ledgerStoreFor = vi.fn((ws: string) => Promise.resolve(ws === '/ws-secondary' ? secondaryStore : { kind: 'domain', workspace: ws }))
-    const { definition, audit, regenerate, exportNow } = mount({
-      workspace: '/ws-boot',
-      ledgerStorePromise: undefined,
-      ledgerStoreFor,
-    })
-    const result = await definition.handler({
-      rawInput: 'audit .dsh-company/deliverables/m1/final.md true',
-      agent: { session: { header: { cwd: '/ws-secondary' } } },
-    })
-    expect(result.kind).toBe('success')
-    expect(ledgerStoreFor).toHaveBeenCalledWith('/ws-secondary')
-    expect(audit).toHaveBeenCalledWith('/ws-secondary', secondaryStore, '.dsh-company/deliverables/m1/final.md', true, expect.any(Date), 'zh')
-    expect(regenerate).toHaveBeenCalledWith('/ws-secondary', expect.anything(), 'zh')
-    expect(exportNow).toHaveBeenCalledWith(secondaryStore, '/ws-secondary')
+      const secondaryStore = { kind: 'domain', workspace: secDir }
+      const ledgerStoreFor = vi.fn((ws: string) => Promise.resolve(ws === secDir ? secondaryStore : { kind: 'domain', workspace: ws }))
+      const { definition, audit, regenerate, exportNow } = mount({
+        workspace: bootDir,
+        ledgerStorePromise: undefined,
+        ledgerStoreFor,
+      })
+      const result = await definition.handler({
+        rawInput: 'audit .dsh-company/deliverables/m1/final.md true',
+        agent: { session: { header: { cwd: secDir } } },
+      })
+      expect(result.kind).toBe('success')
+      expect(ledgerStoreFor).toHaveBeenCalledWith(secDir)
+      expect(audit).toHaveBeenCalledWith(secDir, secondaryStore, '.dsh-company/deliverables/m1/final.md', true, expect.any(Date), 'zh')
+      expect(regenerate).toHaveBeenCalledWith(secDir, expect.anything(), 'zh')
+      expect(exportNow).toHaveBeenCalledWith(secondaryStore, secDir)
+    } finally {
+      rmSync(bootDir, { recursive: true, force: true })
+      rmSync(secDir, { recursive: true, force: true })
+    }
   })
 
   // 负例留证 2026-12-04：BUG-477 —— 运行期丢锁 blockCompanyWrites 后 /deliverables 仅读启动 dataBlocked 仍写盘、catalog 写败仍回 success ⇒ 以下两用例红；修复后绿。

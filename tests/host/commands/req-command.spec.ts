@@ -87,6 +87,7 @@ function mount(workspace = '/w', options: Record<string, unknown> = {}): Definit
 
 function fixture(withDocs: readonly string[] = ['mrd.md', 'strs.md', 'prd.md'], withMeta = META): { workspace: string; dir: string; cleanup: () => void } {
   const workspace = mkdtempSync(join(tmpdir(), 'req-command-'))
+  mkdirSync(join(workspace, '.dsh-company', 'kb'), { recursive: true })
   const root = join(workspace, '.dsh-company/deliverables/2026-11-07-demo')
   const dir = join(root, 'drafts')
   mkdirSync(dir, { recursive: true })

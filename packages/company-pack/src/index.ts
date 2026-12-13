@@ -72,7 +72,8 @@ import { readCompanyLeaseStatus } from './host/run-bundle/lease.ts'
 import { validateHostConfig } from './host/run-bundle/config.ts'
 import { companyLogger, installCompanyHostLogger } from './host/logging/host-observability.ts'
 import { staleWorkspacePaths, staleWorkspacePathsFromRegistry, type WorkspaceRegistryLike } from './host/workspace/workspace-registry.ts'
-import { canonicalPath, findCompanyWorkspaceRoot, hasSafeCompanyRoot } from './host/run-bundle/paths.ts'
+import { canonicalPath, hasSafeCompanyRoot } from './host/run-bundle/paths.ts'
+import { resolveCompanySessionRoot } from './host/workspace/session-company-root.ts'
 
 type MaybeLogger = { readonly info?: (msg: string) => void; readonly warn?: (msg: string) => void }
 
@@ -203,7 +204,7 @@ export async function apply(ctx: Context, config: HostConfig = {}): Promise<void
   registerTeamSeatGuard(ctx)
   // Eval Wave 4 Slice 4A/4B：按角色依赖完整图裁剪零调用全局工具（tools.restrict），并将越权代笔/缺MRD/越编拉人红线下沉至 monotonic tools.guard()。
   registerRoleToolDiet(ctx)
-  registerComplianceGuards(ctx)
+  registerComplianceGuards(ctx, { workspace })
   // 注册面/深度只从 SUBAGENT_RETRY_SURFACE 读（= 各 preset 通用 subagent 行的 maxDepth；
   // 模型 retrySurface() 同源，parity spec 钉着）；这里不再写第二份 preset 列表（BUG-045/049）。
   registerSubagentRetry(ctx, { surface: SUBAGENT_RETRY_SURFACE })
@@ -232,7 +233,7 @@ export async function apply(ctx: Context, config: HostConfig = {}): Promise<void
   // 交付闸门：present 前串联 `/prd check` + `/req check` + `/delivery check`（BUG-421；旧动议按 numbering 标记豁免）。
   registerPrdGate(ctx, { contentDir })
   // 工作区读围栏（BUG-429）：DSH 的 fs 沙箱只围写，公司角色的「不出工作区」得有人兑现。
-  registerWorkspaceFence(ctx, { contentDir })
+  registerWorkspaceFence(ctx, { contentDir, workspace })
   registerReqCommand(ctx, { dataBlocked, ...blockedFields, workspace, contentDir, language })
   registerDeliveryCommand(ctx, { dataBlocked, ...blockedFields, workspace, contentDir, language })
   registerSettingsCommand(ctx, {
@@ -330,13 +331,13 @@ export async function apply(ctx: Context, config: HostConfig = {}): Promise<void
 
   const resolveEventWorkspace = (session: unknown): string => {
     const rawCwd = (session as { readonly header?: { readonly cwd?: unknown } } | undefined)?.header?.cwd
-    if (typeof rawCwd === 'string' && rawCwd !== '' && !isDangerousRoot(rawCwd)) {
-      const found = findCompanyWorkspaceRoot(rawCwd, false)
-      if (found !== undefined) return found
-      if (hasWorkspace && canonicalPath(rawCwd) === workspace) return workspace
-      return ''
-    }
-    return hasWorkspace ? workspace : ''
+    // BUG-706：事件锚点只认可信公司盘根（启动盘 / bundle 盘根 / 已初始化盘）；
+    // 子目录自造 `.dsh-company` 不得劫持真盘的 presented 事件。
+    const resolution = resolveCompanySessionRoot({
+      ...(typeof rawCwd === 'string' && rawCwd.trim() !== '' ? { cwd: rawCwd } : {}),
+      ...(hasWorkspace ? { bootWorkspace: workspace } : {}),
+    })
+    return resolution.root ?? ''
   }
 
   ctx.on('session/event', (session, event) => {

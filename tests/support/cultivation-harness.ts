@@ -94,6 +94,8 @@ export async function withCultivationWorkspace<T>(run: (workspace: string, metho
   const methods = join(root, 'methods')
   try {
     mkdirSync(join(workspace, '.dsh-company', 'cultivation', 'records'), { recursive: true })
+    // BUG-686：只有 `.dsh-company/cultivation/` 不算已初始化公司盘；真实盘至少带 `kb/`。
+    mkdirSync(join(workspace, '.dsh-company', 'kb'), { recursive: true })
     return await run(workspace, methods)
   } finally {
     rmSync(root, { recursive: true, force: true })

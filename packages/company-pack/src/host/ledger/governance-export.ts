@@ -11,6 +11,7 @@
 import { cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { assertCompanyWritesAllowed } from '../run-bundle/write-gate.ts'
+import { targetWorkspaceWriteBlockReason } from '../run-bundle/bundle-manifest.ts'
 import { ensureCompanyRoot, readCompanyText } from '../run-bundle/company-root.ts'
 import { randomUUID } from 'node:crypto'
 import type { PresentedLedger, PresentedLedgerState } from './presented-ledger.ts'
@@ -91,9 +92,14 @@ export function exportGovernance(options: {
   const warnings: string[] = []
   let root: string
   try {
+    // 先走安全根解析：symlink/越界盘在这里就拒绝（BUG-147 的 warning 语义也保留在这里）。
     root = ensureCompanyRoot(options.workspace, { create: true })
   } catch (error) {
     return { methods: false, ledger: false, warnings: [`导出根不安全：${(error as Error).message}`] }
+  }
+  // BUG-687：`corrupt` / 更高版本（v99）目标盘彻底只读停写，导出快照也不得落盘。
+  if (targetWorkspaceWriteBlockReason(options.workspace) !== null) {
+    return { methods: false, ledger: false, warnings: ['target workspace is write-blocked (corrupt or newer bundle.json); governance export skipped'] }
   }
   const exportRoot = join(root, 'exports')
   const staging = `${exportRoot}.tmp-${String(process.pid)}-${randomUUID()}`

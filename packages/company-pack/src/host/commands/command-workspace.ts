@@ -1,14 +1,17 @@
 /**
- * 只读命令的 workspace 解析（2026-11-10 BUG-060）。
+ * 只读/写命令的 workspace 解析（2026-11-10 BUG-060；2026-12-14 收家到会话公司盘根）。
  *
  * `/req`、`/prd` 是**只读**操作员命令；它们不需要 writer lease，也不该被启动时的 `dataBlocked`
- * 永久挡住。启动时没有 workspace、后来在侧栏选了 workspace 的会话，命令应能用**会话 cwd**
- * 找到 `.dsh-company/deliverables`。写命令（`/deliverables`、`/cultivation`）仍走停写守卫。
+ * 永久挡住。写命令（`/deliverables`、`/company-settings`）仍走停写守卫。
  *
- * 只读：不校验 cwd 是否为 bundle 根；路径解析失败由命令自己的 `resolveDeliverablePath`
- * 给出可操作错误，不在这里猜。
+ * 2026-12-14（BUG-685）：不再信任裸 `session.header.cwd`——子目录会话必须锚回**所属公司盘根**
+ * （启动盘 / bundle 盘根 / 已初始化次盘），否则：
+ * - 根盘 `bundle.json` 为 v99/corrupt 时，子目录会绕过停写闸门并在子目录造第二份 `.dsh-company`；
+ * - 健康盘子的子目录会把 `/req check` 等只读命令锚错目录；
+ * - 盘外普通项目会被当成可写公司盘（`targetWorkspaceWriteBlockReason` 对 missing 返回 null）。
+ * 盘外会话返回空串，由调用方给可操作错误；只有无会话 cwd 时才回退启动 workspace。
  */
-import { isDangerousRoot } from '../workspace/dangerous-roots.ts'
+import { resolveCompanySessionRoot } from '../workspace/session-company-root.ts'
 
 export interface CommandAgent {
   readonly session?: {
@@ -18,11 +21,16 @@ export interface CommandAgent {
   }
 }
 
-/** 当前命令会话的安全 cwd 优先；无会话 cwd 或落点危险时退回启动 workspace；都没有返回空串（BUG-465）。 */
+/**
+ * 当前命令会话的可信公司盘根优先；无会话 cwd 时退回启动 workspace；
+ * 盘外/危险落点返回空串（BUG-465 / BUG-685）。
+ */
 export function commandWorkspace(workspace: string, agent: CommandAgent | undefined): string {
   const cwd = agent?.session?.header?.cwd
-  if (typeof cwd === 'string' && cwd !== '' && !isDangerousRoot(cwd)) return cwd
-  return workspace
+  if (typeof cwd === 'string' && cwd.trim() !== '') {
+    return resolveCompanySessionRoot({ cwd, bootWorkspace: workspace }).root ?? ''
+  }
+  return resolveCompanySessionRoot({ bootWorkspace: workspace }).root ?? ''
 }
 
 /** 解析命令行中可消费的 workspace；缺失或启动未选时统一返回错误回执。 */
