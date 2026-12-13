@@ -29,6 +29,7 @@ export default defineConfig({
       { find: /^react-dom$/, replacement: fileURLToPath(new URL('./node_modules/react-dom/index.js', import.meta.url)) },
       { find: /^react-dom\/client$/, replacement: fileURLToPath(new URL('./node_modules/react-dom/client.js', import.meta.url)) },
       { find: /^react-dom\/server$/, replacement: fileURLToPath(new URL('./node_modules/react-dom/server.node.js', import.meta.url)) },
+      { find: /^react-dom\/test-utils$/, replacement: fileURLToPath(new URL('./node_modules/react-dom/test-utils.js', import.meta.url)) },
       { find: '@deepseek-ai/cordis', replacement: fileURLToPath(new URL('./vendor/dsh/vendor/cordis/src/index.ts', import.meta.url)) },
       { find: '@deepseek-ai/cordis-plugin-loader', replacement: fileURLToPath(new URL('./vendor/dsh/vendor/loader/src/index.ts', import.meta.url)) },
       { find: '@deepseek-ai/cordis-plugin-include', replacement: fileURLToPath(new URL('./vendor/dsh/vendor/include/src/index.ts', import.meta.url)) },
@@ -74,6 +75,20 @@ export default defineConfig({
   test: {
     include: ['tests/**/*.spec.{ts,tsx}'],
     setupFiles: ['./tests/support/test-proxy-env.ts'],
+    // 防止 `pnpm -C vendor/dsh install` 后 vendor 包的外部依赖（如 @testing-library/react）
+    // 绕过 Vite resolve.alias 加载 vendor/dsh/node_modules/.pnpm 中的第二份 react-dom（hooks dispatcher 为 null）。
+    server: {
+      deps: {
+        inline: [
+          /@testing-library\/react/,
+          /@radix-ui\//,
+          /@tanstack\/react-virtual/,
+          /zustand/,
+          /use-sync-external-store/,
+          /lucide-react/,
+        ],
+      },
+    },
     pool: 'forks',
     execArgv: vitestExecArgv,
     maxWorkers: defaultMaxWorkers,
