@@ -1392,7 +1392,7 @@ export function registerCultivation(
     async execute(args, exec) {
       const face = await resolveSessionFace(ctx, exec.agent, exec.signal)
       if (face === null) {
-        return { id: '', recorded: false, note: '提案需要公司角色会话上下文（agent preset + cwd）。' }
+        return { id: '', recorded: false, note: t('提案需要公司角色会话上下文（agent preset + cwd）。', 'A proposal needs a company role session context (agent preset + cwd).') }
       }
       const liveBlock = companyWriteBlockReason()
       if (dataBlocked || liveBlock !== null) {
@@ -1403,24 +1403,24 @@ export function registerCultivation(
         return { id: '', recorded: false, note: scope.problem }
       }
       if (!ROSTER.has(args.targetRole)) {
-        return { id: '', recorded: false, note: `目标角色 ${args.targetRole} 不在名册（${CULTIVATION_ROLES.join('/')}）。` }
+        return { id: '', recorded: false, note: t(`目标角色 ${args.targetRole} 不在名册（${CULTIVATION_ROLES.join('/')}）。`, `Target role ${args.targetRole} is not on the roster (${CULTIVATION_ROLES.join('/')}).`) }
       }
       if (args.kind === 'correction' && args.targetRole !== face.role) {
-        return { id: '', recorded: false, note: `纠正只指向自己的角色（当前会话 = ${face.role}）；给别的角色用 suggestion。` }
+        return { id: '', recorded: false, note: t(`纠正只指向自己的角色（当前会话 = ${face.role}）；给别的角色用 suggestion。`, `A correction targets your own role (this session = ${face.role}); use a suggestion for other roles.`) }
       }
       if (args.kind === 'suggestion' && args.targetRole === face.role) {
-        return { id: '', recorded: false, note: '给自己的角色用 correction；suggestion 指向别的角色。' }
+        return { id: '', recorded: false, note: t('给自己的角色用 correction；suggestion 指向别的角色。', 'Use correction for your own role; suggestion targets another role.') }
       }
       if (args.kind !== 'correction' && args.kind !== 'suggestion') {
-        return { id: '', recorded: false, note: 'kind 只认 correction / suggestion。' }
+        return { id: '', recorded: false, note: t('kind 只认 correction / suggestion。', 'kind accepts correction or suggestion only.') }
       }
       // 模型入口与人类入口共用同一份目标域校验：空/空白不写盘，回执说真话（BUG-092）。
       const expectation = args.expectation.trim()
       const body = args.body.trim()
-      if (expectation === '') return { id: '', recorded: false, note: '期望行为不能为空（一句话，写清想要的行为）。' }
-      if (expectation.length > 500) return { id: '', recorded: false, note: EXPECTATION_TOO_LONG_ZH }
-      if (body === '') return { id: '', recorded: false, note: '正文不能为空（写清做法与证据）。' }
-      if (body.length > 16_000) return { id: '', recorded: false, note: BODY_TOO_LONG_ZH }
+      if (expectation === '') return { id: '', recorded: false, note: t('期望行为不能为空（一句话，写清想要的行为）。', 'The expected behavior cannot be empty (one sentence describing what you want).') }
+      if (expectation.length > 500) return { id: '', recorded: false, note: t(EXPECTATION_TOO_LONG_ZH, 'The expected behavior is limited to 500 characters; condense it into one sentence.') }
+      if (body === '') return { id: '', recorded: false, note: t('正文不能为空（写清做法与证据）。', 'The body cannot be empty (write the practice and its evidence).') }
+      if (body.length > 16_000) return { id: '', recorded: false, note: t(BODY_TOO_LONG_ZH, 'The body is limited to 16000 characters; keep the most relevant practice and evidence.') }
       const source = args.source?.trim()
       const draft = {
         kind: args.kind === 'suggestion' ? 'suggestion' as const : 'correction' as const,
@@ -1433,7 +1433,7 @@ export function registerCultivation(
       }
       // 写入前做一次序列化→解析往返：目标域读不回来的形状不落盘，避免 recorded:true 的坏记录。
       if (parseRecord('proposal-preview', recordText(draft)) === null) {
-        return { id: '', recorded: false, note: '记录形状不合法（序列化后无法解析），未写盘。' }
+        return { id: '', recorded: false, note: t('记录形状不合法（序列化后无法解析），未写盘。', 'The record shape is invalid (cannot be parsed after serialization); nothing was written.') }
       }
       const recordsDir = join(scope.root, RECORDS_REL)
       const fs = fsOf(ctx)
@@ -1453,7 +1453,10 @@ export function registerCultivation(
       return {
         id,
         recorded: true,
-        note: `已记录培养提案 ${id}（${args.kind === 'correction' ? '纠正' : `建议 → ${roleLabel(args.targetRole)}`}），待目标角色本人用 /cultivation adopt 采纳或 reject 拒绝。`,
+        note: t(
+          `已记录培养提案 ${id}（${args.kind === 'correction' ? '纠正' : `建议 → ${roleLabel(args.targetRole)}`}），待目标角色本人用 /cultivation adopt 采纳或 reject 拒绝。`,
+          `Recorded cultivation proposal ${id} (${args.kind === 'correction' ? 'correction' : `suggestion → ${args.targetRole}`}); the target role owner can adopt or reject it with /cultivation adopt or reject.`,
+        ),
       }
     },
   }))

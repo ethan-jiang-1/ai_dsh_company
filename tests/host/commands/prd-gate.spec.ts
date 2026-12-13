@@ -113,13 +113,43 @@ describe('gateToolCall', () => {
       if (rel.endsWith('/mrd.md') && !rel.includes('/drafts/')) return { kind: 'text', text: MRD }
       return { kind: 'missing' }
     }
-    const verdict = gateToolCall(present('/w', path), { ...badCheck, readFile })
+    const verdict = gateToolCall(present('/w', path), { ...badCheck, readFile, text: (_zh, en) => en })
     expect(verdict?.kind).toBe('deny')
     if (verdict?.kind === 'deny') {
       expect(verdict.reason).toContain('misplaced')
       expect(verdict.reason).toContain('drafts/')
       expect(verdict.reason).toContain('2026-11-13-demo')
     }
+  })
+
+  it('BUG-714：en 面 deny 回执全英文、不回显主机绝对路径；zh 面全中文', () => {
+    const path = '.dsh-company/deliverables/2026-11-13-demo/final.md'
+    const readFile = (_root: string, rel: string): CompanyFileRead => {
+      if (rel.endsWith('meta.md')) return { kind: 'text', text: 'numbering: bogus\n' }
+      return { kind: 'missing' }
+    }
+    const en = gateToolCall(present('/w', path), { ...badCheck, readFile, text: (_zh, e) => e })
+    expect(en?.kind).toBe('deny')
+    if (en?.kind === 'deny') {
+      expect(en.reason).not.toMatch(/[\u3400-\u9fff]/u)
+      expect(en.reason).not.toMatch(/\/var\/|\/private\/var\/|\/Users\//)
+      expect(en.reason).toContain('identity')
+    }
+    const zh = gateToolCall(present('/w', path), { ...badCheck, readFile, text: zhText => zhText })
+    expect(zh?.kind).toBe('deny')
+    if (zh?.kind === 'deny') {
+      expect(zh.reason).toMatch(/[\u3400-\u9fff]/u)
+      expect(zh.reason).not.toMatch(/\/var\/|\/private\/var\/|\/Users\//)
+    }
+    // 缺 root meta（drafts 有 mrd/prd）同样本地化
+    const readMissingMeta = (_root: string, rel: string): CompanyFileRead => {
+      if (rel.endsWith('drafts/mrd.md')) return { kind: 'text', text: MRD }
+      if (rel.endsWith('drafts/prd.md')) return { kind: 'text', text: PRD }
+      return { kind: 'missing' }
+    }
+    const enMissing = gateToolCall(present('/w', path), { ...badCheck, readFile: readMissingMeta, text: (_zh, e) => e })
+    expect(enMissing?.kind).toBe('deny')
+    if (enMissing?.kind === 'deny') expect(enMissing.reason).not.toMatch(/[\u3400-\u9fff]/u)
   })
 
   it('BUG-703：不同公司盘的同 slug 两份交付物各自校验，clean 先 + red 后仍 deny', () => {

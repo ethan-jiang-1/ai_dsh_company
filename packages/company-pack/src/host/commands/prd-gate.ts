@@ -21,7 +21,7 @@ import { listCompanyDraftsAt, readCompanyFileAt, resolveCompanySegments, verifyC
 import { findCompanyWorkspaceRoot, resolvePhysicalPath } from '../run-bundle/paths.ts'
 import { isInside } from '../fs/safe-file.ts'
 import { parseDeliveryMode, validateDeliveryRules } from '../../lib/docs/delivery-check.ts'
-import { checkRequirements, numberingMarker, numberingVocabularyError, REQ_DOCS, type MotionDoc } from '../../lib/docs/requirements-check.ts'
+import { checkRequirements, numberingMarker, REQ_DOCS, type MotionDoc } from '../../lib/docs/requirements-check.ts'
 import { validateProductDocs } from '../../lib/docs/prd-check.ts'
 import { formatDeliveryProblems, loadDeliveryRulesForMode } from './delivery-command.ts'
 import { buildReqCheckOptions, isCustomLayeredProductType, resolveProductTypeFromTexts, validateProductTypeLayers } from './req-command.ts'
@@ -56,6 +56,8 @@ export interface PrdGateDeps {
   readonly contentDir?: string
   readonly logger?: PrdGateLogger
   readonly onTrace?: (trace: PresentGateTrace) => void
+  /** 公司语言选择器（BUG-714）：deny 回执全随语言；缺省中文。 */
+  readonly text?: (zh: string, en: string) => string
 }
 
 /** 从 present 的参数里取文件路径（schema = `files: [{ path, description? }]`）。 */
@@ -202,12 +204,26 @@ export function deliverableOf(
   return { slug: inspected.slug, dir: inspected.dir, companyRoot: inspected.companyRoot }
 }
 
+const CJK_TEXT_RE = /[\u3400-\u9fff]/u
+
 /** 形状挡住校验：不能当旧动议跳过，也不把读者指向内容缺失。 */
-function denyShape(slug: string, name: string, detail: string): PreToolDecision {
+function denyShape(
+  slug: string,
+  name: string,
+  detail: string,
+  tr: (zh: string, en: string) => string,
+  lang: 'zh' | 'en',
+): PreToolDecision {
+  // en 面无法逐条翻译 safe-file/交付解析的来源串时，用中性英文代替，绝不把中文混进 en 回执。
+  const safeDetail = lang === 'en' && CJK_TEXT_RE.test(detail) ? 'structural problem' : detail
   return {
     kind: 'deny',
-    reason: `交付前 PRD 校验被文件形状挡住（${slug}）：${name} ${detail}。\n`
-      + '闸门只读公司盘内的普通文件（不跟随 symlink、不越出 `.dsh-company`）；把文件放回公司盘内并换成普通文件后重试。',
+    reason: tr(
+      `交付前 PRD 校验被文件形状挡住（${slug}）：${name} ${safeDetail}。\n`
+        + '闸门只读公司盘内的普通文件（不跟随 symlink、不越出 `.dsh-company`）；把文件放回公司盘内并换成普通文件后重试。',
+      `Pre-present check blocked by an unsafe file shape (${slug}): ${name} ${safeDetail}.\n`
+        + 'The gate only reads plain files inside the company workspace (no symlinks, no paths outside `.dsh-company`); move the file back inside the workspace as a plain file and retry.',
+    ),
   }
 }
 
@@ -233,6 +249,9 @@ export function gateToolCall(exec: GateToolCall, deps: PrdGateDeps): PreToolDeci
     })
     return decision
   }
+  const tr = deps.text ?? ((zh: string): string => zh)
+  const lang: 'zh' | 'en' = tr('zh', 'en') === 'en' ? 'en' : 'zh'
+  const localizeDetail = (value: string): string => (lang === 'en' && CJK_TEXT_RE.test(value) ? 'validation problem' : value)
   const cwd = exec.cwd ?? exec.agent?.session?.header?.cwd
   // BUG-703：同一 slug 可以出现在不同公司盘/归档根；去重键必须带盘根，否则第二份（可能是红）从不校验。
   const seen = new Set<string>()
@@ -246,15 +265,17 @@ export function gateToolCall(exec: GateToolCall, deps: PrdGateDeps): PreToolDeci
       // 相对路径 + 公司成品形状但拿不到 cwd：旧行为是静默跳过（BUG-155），现在必须说清楚。
       return deny({
         kind: 'deny',
-        reason: `present 的路径 ${path} 是相对路径，但本次调用解析不到工作目录。\n`
-          + '改用绝对路径 present，或先 cd 到项目目录再试。',
+        reason: tr(
+          `present 的路径 ${path} 是相对路径，但本次调用解析不到工作目录。\n改用绝对路径 present，或先 cd 到项目目录再试。`,
+          `The presented path ${path} is relative but this call has no resolvable working directory.\nPresent an absolute path, or cd into the project directory first.`,
+        ),
       }, { reason: 'missing-cwd', errorsCount: 1 })
     }
-    if (inspected.kind === 'unsafe') return deny(denyShape(inspected.slug, path, inspected.reason), { slug: inspected.slug, reason: 'unsafe-path', errorsCount: 1 })
+    if (inspected.kind === 'unsafe') return deny(denyShape(inspected.slug, path, inspected.reason, tr, lang), { slug: inspected.slug, reason: 'unsafe-path', errorsCount: 1 })
     try {
       verifyCompanySubpathAt(inspected.companyRoot, inspected.relInsideCompany)
     } catch (error) {
-      return deny(denyShape(inspected.slug, path, (error as Error).message), { slug: inspected.slug, reason: 'unsafe-subpath', errorsCount: 1 })
+      return deny(denyShape(inspected.slug, path, (error as Error).message, tr, lang), { slug: inspected.slug, reason: 'unsafe-subpath', errorsCount: 1 })
     }
     const target = inspected
     const targetKey = `${target.companyRoot}\u0000${target.slug}`
@@ -263,24 +284,30 @@ export function gateToolCall(exec: GateToolCall, deps: PrdGateDeps): PreToolDeci
     lastSlug = target.slug
     const base = join('deliverables', target.slug)
     const meta = deps.readFile(target.companyRoot, join(base, 'meta.md'))
-    if (meta.kind === 'unsafe') return deny(denyShape(target.slug, 'meta.md', meta.reason), { slug: target.slug, reason: 'unsafe-meta', errorsCount: 1 })
+    if (meta.kind === 'unsafe') return deny(denyShape(target.slug, 'meta.md', meta.reason, tr, lang), { slug: target.slug, reason: 'unsafe-meta', errorsCount: 1 })
     if (meta.kind === 'missing') {
       const misplacedMeta = deps.readFile(target.companyRoot, join(base, 'drafts/meta.md'))
-      if (misplacedMeta.kind === 'unsafe') return deny(denyShape(target.slug, 'drafts/meta.md', misplacedMeta.reason), { slug: target.slug, reason: 'unsafe-drafts-meta', errorsCount: 1 })
+      if (misplacedMeta.kind === 'unsafe') return deny(denyShape(target.slug, 'drafts/meta.md', misplacedMeta.reason, tr, lang), { slug: target.slug, reason: 'unsafe-drafts-meta', errorsCount: 1 })
       if (misplacedMeta.kind === 'text') {
         return deny({
           kind: 'deny',
-          reason: `Pre-present check failed (${target.slug}): meta.md is misplaced at drafts/meta.md; move it to ${base}/meta.md before present.`,
+          reason: tr(
+            `交付前校验未过（${target.slug}）：meta.md 错放在 drafts/meta.md；先移到 ${base}/meta.md 再 present。`,
+            `Pre-present check failed (${target.slug}): meta.md is misplaced at drafts/meta.md; move it to ${base}/meta.md before present.`,
+          ),
         }, { slug: target.slug, reason: 'misplaced-meta', errorsCount: 1 })
       }
       const mrdAt = deps.readFile(target.companyRoot, join(base, 'drafts/mrd.md'))
       const prdAt = deps.readFile(target.companyRoot, join(base, 'drafts/prd.md'))
-      if (mrdAt.kind === 'unsafe') return deny(denyShape(target.slug, 'drafts/mrd.md', mrdAt.reason), { slug: target.slug, reason: 'unsafe-mrd', errorsCount: 1 })
-      if (prdAt.kind === 'unsafe') return deny(denyShape(target.slug, 'drafts/prd.md', prdAt.reason), { slug: target.slug, reason: 'unsafe-prd', errorsCount: 1 })
+      if (mrdAt.kind === 'unsafe') return deny(denyShape(target.slug, 'drafts/mrd.md', mrdAt.reason, tr, lang), { slug: target.slug, reason: 'unsafe-mrd', errorsCount: 1 })
+      if (prdAt.kind === 'unsafe') return deny(denyShape(target.slug, 'drafts/prd.md', prdAt.reason, tr, lang), { slug: target.slug, reason: 'unsafe-prd', errorsCount: 1 })
       if (mrdAt.kind === 'text' && prdAt.kind === 'text') {
         return deny({
           kind: 'deny',
-          reason: `Pre-present check failed (${target.slug}): drafts/mrd.md and drafts/prd.md both exist but root ${base}/meta.md is missing.`,
+          reason: tr(
+            `交付前校验未过（${target.slug}）：drafts/mrd.md 与 drafts/prd.md 都存在，但交付目录根 ${base}/meta.md 缺失。`,
+            `Pre-present check failed (${target.slug}): drafts/mrd.md and drafts/prd.md both exist but root ${base}/meta.md is missing.`,
+          ),
         }, { slug: target.slug, reason: 'missing-root-meta', errorsCount: 1 })
       }
       skipReason ??= 'no-meta'
@@ -297,7 +324,7 @@ export function gateToolCall(exec: GateToolCall, deps: PrdGateDeps): PreToolDeci
         const checked = validateDeliveryRules(loaded.rules, rel => deps.readFile(target.companyRoot, join(base, rel)))
         const badPath = checked.unsafePaths[0]
         if (badPath !== undefined) {
-          return deny(denyShape(target.slug, badPath.file, badPath.reason), { slug: target.slug, reason: 'unsafe-delivery-file', errorsCount: 1 })
+          return deny(denyShape(target.slug, badPath.file, badPath.reason, tr, lang), { slug: target.slug, reason: 'unsafe-delivery-file', errorsCount: 1 })
         }
         if (!checked.ok) deliveryErrors.push(...formatDeliveryProblems(checked.problems))
       }
@@ -313,22 +340,30 @@ export function gateToolCall(exec: GateToolCall, deps: PrdGateDeps): PreToolDeci
       const more = deliveryErrors.length > shown.length ? `\n- ... (+${deliveryErrors.length - shown.length} more; run /delivery check ${target.slug})` : ''
       return deny({
         kind: 'deny',
-        reason: `Pre-present delivery check failed (${target.slug}):\n- ${shown.join('\n- ')}${more}\n`
-          + `Run \`/delivery check ${target.slug}\` and complete required documents before present.`,
+        reason: tr(
+          `交付前 /delivery 校验未过（${target.slug}）：\n- ${shown.map(localizeDetail).join('\n- ')}${more}\n`
+            + `先跑 \`/delivery check ${target.slug}\` 补齐必需文档再 present。`,
+          `Pre-present delivery check failed (${target.slug}):\n- ${shown.map(localizeDetail).join('\n- ')}${more}\n`
+            + `Run \`/delivery check ${target.slug}\` and complete required documents before present.`,
+        ),
       }, { slug: target.slug, reason: 'delivery-check-failed', errorsCount: deliveryErrors.length })
     }
     if (!numbering.valid) {
       return deny({
         kind: 'deny',
-        reason: `交付前 PRD 校验无法开始：${target.slug} 的 ${numberingVocabularyError(numbering.value)}。\n`
-          + `修 meta.md 的 numbering（新动议写 \`identity\`；旧动议整行删除），再跑 \`/req check ${target.slug}\` 与 \`/prd check ${target.slug}\`。`,
+        reason: tr(
+          `交付前 PRD 校验无法开始：${target.slug} 的 meta.numbering=${JSON.stringify(numbering.value)} 不在词表（只认 identity）。\n`
+            + `修 meta.md 的 numbering（新动议写 \`identity\`；旧动议整行删除），再跑 \`/req check ${target.slug}\` 与 \`/prd check ${target.slug}\`。`,
+          `Pre-present PRD check cannot start: meta.numbering=${JSON.stringify(numbering.value)} for ${target.slug} is not in the vocabulary (only identity).\n`
+            + `Fix numbering in meta.md (new motions use \`identity\`; legacy motions delete the line), then run \`/req check ${target.slug}\` and \`/prd check ${target.slug}\`.`,
+        ),
       }, { slug: target.slug, reason: 'invalid-numbering', errorsCount: 1 })
     }
 
     const mrd = deps.readFile(target.companyRoot, join(base, 'drafts/mrd.md'))
     const prd = deps.readFile(target.companyRoot, join(base, 'drafts/prd.md'))
     for (const [name, read] of [['drafts/mrd.md', mrd], ['drafts/prd.md', prd]] as const) {
-      if (read.kind === 'unsafe') return deny(denyShape(target.slug, name, read.reason), { slug: target.slug, reason: 'unsafe-draft', errorsCount: 1 })
+      if (read.kind === 'unsafe') return deny(denyShape(target.slug, name, read.reason, tr, lang), { slug: target.slug, reason: 'unsafe-draft', errorsCount: 1 })
     }
     // BUG-702：mrd/prd 放在交付目录根（drafts 为空）是错位，不是「旧动议」。声明 numbering 的动议
     // 必须先按 drafts/ 归位；否则 present 放行而同盘 /prd、/req 报缺文档（判据分叉）。
@@ -336,11 +371,14 @@ export function gateToolCall(exec: GateToolCall, deps: PrdGateDeps): PreToolDeci
       const draft = name === 'mrd.md' ? mrd : prd
       if (draft.kind !== 'missing') continue
       const atRoot = deps.readFile(target.companyRoot, join(base, name))
-      if (atRoot.kind === 'unsafe') return deny(denyShape(target.slug, name, atRoot.reason), { slug: target.slug, reason: 'unsafe-root-doc', errorsCount: 1 })
+      if (atRoot.kind === 'unsafe') return deny(denyShape(target.slug, name, atRoot.reason, tr, lang), { slug: target.slug, reason: 'unsafe-root-doc', errorsCount: 1 })
       if (atRoot.kind === 'text') {
         return deny({
           kind: 'deny',
-          reason: `Pre-present check failed (${target.slug}): ${name} is misplaced at ${base}/${name}; move it under ${base}/drafts/ before present.`,
+          reason: tr(
+            `交付前校验未过（${target.slug}）：${name} 错放在 ${base}/${name}；先移到 ${base}/drafts/ 再 present。`,
+            `Pre-present check failed (${target.slug}): ${name} is misplaced at ${base}/${name}; move it under ${base}/drafts/ before present.`,
+          ),
         }, { slug: target.slug, reason: 'misplaced-draft', errorsCount: 1 })
       }
     }
@@ -355,18 +393,18 @@ export function gateToolCall(exec: GateToolCall, deps: PrdGateDeps): PreToolDeci
     if (deps.checkReq !== undefined) {
       if (deps.listDrafts !== undefined) {
         const listed = deps.listDrafts(target.companyRoot, join(base, 'drafts'))
-        if (listed.kind === 'unsafe') return deny(denyShape(target.slug, 'drafts', listed.reason), { slug: target.slug, reason: 'unsafe-drafts-dir', errorsCount: 1 })
+        if (listed.kind === 'unsafe') return deny(denyShape(target.slug, 'drafts', listed.reason, tr, lang), { slug: target.slug, reason: 'unsafe-drafts-dir', errorsCount: 1 })
       }
       const reqDocs: MotionDoc[] = []
       for (const name of REQ_DOCS) {
         const rel = `drafts/${name}`
         const read = deps.readFile(target.companyRoot, join(base, rel))
-        if (read.kind === 'unsafe') return deny(denyShape(target.slug, rel, read.reason), { slug: target.slug, reason: 'unsafe-req-doc', errorsCount: 1 })
+        if (read.kind === 'unsafe') return deny(denyShape(target.slug, rel, read.reason, tr, lang), { slug: target.slug, reason: 'unsafe-req-doc', errorsCount: 1 })
         if (read.kind === 'text') reqDocs.push({ rel, text: read.text })
       }
       const companyRead = deps.readFile(target.companyRoot, 'kb/company.md')
       if (companyRead.kind === 'unsafe') {
-        return deny(denyShape(target.slug, 'kb/company.md', companyRead.reason), { slug: target.slug, reason: 'unsafe-company-md', errorsCount: 1 })
+        return deny(denyShape(target.slug, 'kb/company.md', companyRead.reason, tr, lang), { slug: target.slug, reason: 'unsafe-company-md', errorsCount: 1 })
       }
       const typeResolution = resolveProductTypeFromTexts(
         deps.contentDir,

@@ -207,7 +207,7 @@ export async function apply(ctx: Context, config: HostConfig = {}): Promise<void
   registerComplianceGuards(ctx, { workspace })
   // 注册面/深度只从 SUBAGENT_RETRY_SURFACE 读（= 各 preset 通用 subagent 行的 maxDepth；
   // 模型 retrySurface() 同源，parity spec 钉着）；这里不再写第二份 preset 列表（BUG-045/049）。
-  registerSubagentRetry(ctx, { surface: SUBAGENT_RETRY_SURFACE })
+  registerSubagentRetry(ctx, { surface: SUBAGENT_RETRY_SURFACE, language: { text: (zhText, enText) => language.text(zhText, enText) } })
   registerDelegationTerminal(ctx)
   registerCompanySessionPulse(ctx)
   registerClientDiagnostics(ctx, runtime.dshHome, {
@@ -231,7 +231,7 @@ export async function apply(ctx: Context, config: HostConfig = {}): Promise<void
   })
   registerPrdCommand(ctx, { dataBlocked, ...blockedFields, workspace, language })
   // 交付闸门：present 前串联 `/prd check` + `/req check` + `/delivery check`（BUG-421；旧动议按 numbering 标记豁免）。
-  registerPrdGate(ctx, { contentDir })
+  registerPrdGate(ctx, { contentDir, text: (zhText, enText) => language.text(zhText, enText) })
   // 工作区读围栏（BUG-429）：DSH 的 fs 沙箱只围写，公司角色的「不出工作区」得有人兑现。
   registerWorkspaceFence(ctx, { contentDir, workspace })
   registerReqCommand(ctx, { dataBlocked, ...blockedFields, workspace, contentDir, language })

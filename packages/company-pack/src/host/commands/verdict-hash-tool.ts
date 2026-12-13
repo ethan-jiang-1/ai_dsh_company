@@ -16,6 +16,7 @@ import { canonicalPath, findCompanyWorkspaceRoot } from '../run-bundle/paths.ts'
 import { writeCompanyAtomic } from '../run-bundle/company-root.ts'
 import { targetWorkspaceWriteBlockReason } from '../run-bundle/bundle-manifest.ts'
 import { companyWriteBlockReason, companyWriteBlockReasonEn } from '../run-bundle/write-gate.ts'
+import { registerLocalizedRegistration } from './localized-command.ts'
 
 export interface VerdictHashToolOptions {
   readonly workspace?: string | undefined
@@ -83,9 +84,14 @@ export function writeVerdictFileAtomic(workspace: string, relPosix: string, cont
 
 /** Register `quality_loop_verdict_hash` tool on the host plugin context. */
 export function registerVerdictHashTool(ctx: Context, options: VerdictHashToolOptions = {}): void {
+  // BUG-715：描述与回执随公司语言（旧实现声明了 language 却从不读）。
+  const text = (zh: string, en: string): string => options.language?.text(zh, en) ?? en
   const definition = () => defineTool({
     name: 'quality_loop_verdict_hash',
-    description: 'Compute, backfill (`fix`), or verify (`check`) the `body-sha256` header token of `quality-loop/verdict-r<N>.md` without shell execution.',
+    description: text(
+      '计算、回填（`fix`）或校验（`check`）`quality-loop/verdict-r<N>.md` 头行的 `body-sha256`，无需 shell。',
+      'Compute, backfill (`fix`), or verify (`check`) the `body-sha256` header token of `quality-loop/verdict-r<N>.md` without shell execution.',
+    ),
     parameters: {
       action: {
         type: 'string',
@@ -127,14 +133,14 @@ export function registerVerdictHashTool(ctx: Context, options: VerdictHashToolOp
         if (anchorRoot === undefined) {
           return {
             ok: false,
-            note: 'Cannot resolve active workspace directory for verdict file access.',
+            note: text('无法解析当前会话的工作区目录，verdict 文件访问失败。', 'Cannot resolve active workspace directory for verdict file access.'),
           }
         }
         const rawPath = typeof args.path === 'string' ? args.path.trim() : ''
         if (rawPath === '') {
           return {
             ok: false,
-            note: 'Parameter `path` is required when action is `fix` or `check`.',
+            note: text('`fix` / `check` 需要 `path` 参数。', 'Parameter `path` is required when action is `fix` or `check`.'),
           }
         }
         const target = resolveVerdictTargetPath(anchorRoot, liveCwd, rawPath)
@@ -143,8 +149,8 @@ export function registerVerdictHashTool(ctx: Context, options: VerdictHashToolOp
           return {
             ok: false,
             note: problem === 'outside'
-              ? `Forbidden: path resolves outside workspace (${rawPath}).`
-              : `Invalid or unreadable verdict file (${problem}): ${rawPath}.`,
+              ? text(`禁止：路径解析到工作区之外（${rawPath}）。`, `Forbidden: path resolves outside workspace (${rawPath}).`)
+              : text(`verdict 文件不可用（${problem}）：${rawPath}。`, `Invalid or unreadable verdict file (${problem}): ${rawPath}.`),
           }
         }
         try {
@@ -155,17 +161,20 @@ export function registerVerdictHashTool(ctx: Context, options: VerdictHashToolOp
               const reason = liveBlocked !== null
                 ? (companyWriteBlockReasonEn() ?? liveBlocked)
                 : (options.blockedReasonEn ?? options.blockedReason ?? 'workspace writes paused')
-              return { ok: false, note: `Company data writes are paused (${reason}).` }
+              return { ok: false, note: text(`公司数据已停写（${liveBlocked ?? options.blockedReason ?? 'workspace writes paused'}）。`, `Company data writes are paused (${reason}).`) }
             }
             const targetBlock = targetWorkspaceWriteBlockReason(anchorRoot)
             if (targetBlock !== null) {
-              return { ok: false, note: `Company data writes are paused (${targetBlock.en}).` }
+              return { ok: false, note: text(`公司数据已停写（${targetBlock.zh}）。`, `Company data writes are paused (${targetBlock.en}).`) }
             }
             const relPosix = relative(canonicalPath(anchorRoot), canonicalPath(target)).replaceAll('\\', '/')
             if (!VERDICT_REL_RE.test(relPosix)) {
               return {
                 ok: false,
-                note: `Forbidden: action="fix" is restricted to quality-loop verdict markdown files under .dsh-company/deliverables/<slug>/quality-loop/*.md (${rawPath}).`,
+                note: text(
+                  `禁止：action="fix" 只能改 .dsh-company/deliverables/<slug>/quality-loop/*.md 下的判决文件（${rawPath}）。`,
+                  `Forbidden: action="fix" is restricted to quality-loop verdict markdown files under .dsh-company/deliverables/<slug>/quality-loop/*.md (${rawPath}).`,
+                ),
               }
             }
             const { text: updated, hash } = fixVerdictText(current, sha256Normalized)
@@ -185,7 +194,7 @@ export function registerVerdictHashTool(ctx: Context, options: VerdictHashToolOp
             ok: false,
             ...(checked.actual === null ? {} : { actual: checked.actual }),
             expected: checked.expected,
-            note: `mismatch actual=${String(checked.actual)} expected=${checked.expected}`,
+            note: text(`不一致 actual=${String(checked.actual)} expected=${checked.expected}`, `mismatch actual=${String(checked.actual)} expected=${checked.expected}`),
           }
         } catch (error) {
           return {
@@ -198,5 +207,5 @@ export function registerVerdictHashTool(ctx: Context, options: VerdictHashToolOp
     },
   })
 
-  ctx.tools.register(definition())
+  registerLocalizedRegistration(ctx, () => ctx.tools.register(definition()), options.language)
 }

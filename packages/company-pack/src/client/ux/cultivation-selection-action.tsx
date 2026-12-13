@@ -11,13 +11,13 @@
  * 条目内同时给出「引用」与「培养 <角色>」两个动作——不碰 `vendor/dsh/`，`standard` 会话的引用也不丢。
  * 自己那条 `CULTIVATION_SELECTION_ID` 仍保留：没有 `message-quotes` 的组合下由它兜底。
  */
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { isRoleId, type RoleId } from '../../lib/shared/role-copy.ts'
 import { resolveSessionDisplayRole, type DelegationSessionStoreLike } from '../../lib/delegation/delegation-tree.ts'
-import { isEmbeddedWorkshopSession } from '../contract/workshop-sessions.ts'
+import { isEmbeddedWorkshopSession, subscribeEmbeddedWorkshopSessions } from '../contract/workshop-sessions.ts'
 import { roleText } from '../roles.ts'
 import { cx } from '../contract/cx.ts'
 import type { COMPANY_NS } from '../locales.ts'
@@ -49,7 +49,21 @@ export type CultivationSelectionActionProps =
   & PropsLocale<typeof COMPANY_NS>
   & InjectFace<CultivationSelectionInjected>
 
-/** 选区动作共用的会话角色解析：非公司角色 / 内嵌培养工坊帧 / 未接浮层仓 ⇒ undefined（入口不出现）。 */
+/**
+ * 当前选区是否落在用户气泡或推理块里（BUG-693）：这两处也有 `data-text-interaction-source`，
+ * 但培养入口只属于「已完成的助手正式回复」。判定失败时按允许处理，不误伤正常回复。
+ */
+export function selectionTouchesUserOrReasoning(): boolean {
+  const selection = globalThis.getSelection()
+  const anchor = selection?.anchorNode ?? null
+  if (anchor === null) return false
+  const element = anchor.nodeType === 1 ? (anchor as Element) : anchor.parentElement
+  if (element === null) return false
+  if (element.closest('[data-message-bubble]') !== null) return true
+  return element.closest('[data-variant="think"]') !== null
+}
+
+/** 选区动作共用的会话角色解析：非公司角色 / 内嵌培养工坊帧 / 用户气泡或推理块 / 未接浮层仓 ⇒ undefined。 */
 function useCultivateRole(
   sessionId: SessionId,
   useSessions: CultivationSelectionActionProps['useSessions'],
@@ -57,8 +71,14 @@ function useCultivateRole(
 ): RoleId | undefined {
   const byId = useSessions((state: DelegationSessionStoreLike) => state.byId ?? {})
   const projections = useSessions((state: DelegationSessionStoreLike) => state.projectionsBySession ?? {})
+  const [embedded, setEmbedded] = useState(() => isEmbeddedWorkshopSession(sessionId))
+  useEffect(() => {
+    setEmbedded(isEmbeddedWorkshopSession(sessionId))
+    return subscribeEmbeddedWorkshopSessions(() => { setEmbedded(isEmbeddedWorkshopSession(sessionId)) })
+  }, [sessionId])
   if (openInlineCoaching === undefined) return undefined
-  if (isEmbeddedWorkshopSession(sessionId)) return undefined
+  if (embedded) return undefined
+  if (selectionTouchesUserOrReasoning()) return undefined
   const rawRole = resolveSessionDisplayRole(String(sessionId), { byId, projectionsBySession: projections })
   return rawRole !== undefined && isRoleId(rawRole) ? rawRole : undefined
 }

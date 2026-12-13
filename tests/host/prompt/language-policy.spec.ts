@@ -26,13 +26,20 @@ async function sectionsFor(preset: string, state = createCompanyLanguageState('z
 }
 
 describe('languagePolicyText', () => {
-  it('zh/en 都说清「默认 + 跟随用户 + 字段名不译」', () => {
+  it('zh/en 都说清「默认 + 跟随用户 + 字段名不译」且示例只用 canonical 英文键', () => {
+    for (const lang of ['zh', 'en'] as const) {
+      const policy = languagePolicyText(lang)
+      expect(policy).toContain('productType')
+      expect(policy).toContain('deliveryMode')
+      expect(policy).toContain('numbering')
+      // 旧文案把 meta 机器字段举例成中文，照做会让 req/delivery/present 静默跳过（BUG-713）
+      expect(policy).not.toContain('产品类型')
+      expect(policy).not.toContain('交付模式')
+    }
     expect(languagePolicyText('zh')).toContain('简体中文')
     expect(languagePolicyText('zh')).toContain('跟随用户')
-    expect(languagePolicyText('zh')).toContain('产品类型')
     expect(languagePolicyText('en')).toContain('English')
     expect(languagePolicyText('en')).toContain('follow the user')
-    expect(languagePolicyText('en')).toContain('产品类型')
   })
 })
 

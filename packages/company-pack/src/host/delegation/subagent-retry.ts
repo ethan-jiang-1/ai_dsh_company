@@ -73,6 +73,8 @@ export interface SubagentRetryOptions {
   readonly provider?: string
   /** 最多尝试次数；默认 2（第一次 + 一次重试）。 */
   readonly maxAttempts?: number
+  /** 公司语言选择器（BUG-715）：诊断文本随语言；缺省中文。 */
+  readonly language?: { readonly text: (zh: string, en: string) => string }
 }
 
 /** 读一个深度值：与 vendor `delegationDepthOf` 同口径；非法值抛 TypeError（不静默当 0）。 */
@@ -171,6 +173,7 @@ export function registerSubagentRetry(ctx: Context, options: SubagentRetryOption
   // 静态/单元测试的 mock context 可以没有 inject；此时不注册，不把 apply 打断。
   if (typeof (ctx as unknown as { inject?: unknown }).inject !== 'function') return
   const { surface } = options
+  const text = (zh: string, en: string): string => options.language?.text(zh, en) ?? zh
   const provider = options.provider ?? DEFAULT_PROVIDER
   const maxAttempts = Math.min(SUBAGENT_RETRY.maxAttempts, Math.max(1, options.maxAttempts ?? SUBAGENT_RETRY.maxAttempts))
 
@@ -230,7 +233,7 @@ export function registerSubagentRetry(ctx: Context, options: SubagentRetryOption
             },
             async execute(args, exec) {
               if (exec.agent === undefined) {
-                return { attempts: 0, childIds: [], stopReason: 'unavailable', exhausted: false, output: '', diagnostic: '需要发起会话（agent）上下文。' }
+                return { attempts: 0, childIds: [], stopReason: 'unavailable', exhausted: false, output: '', diagnostic: text('需要发起会话（agent）上下文。', 'An originating agent session context is required.') }
               }
               const retryLog = companyLogger(ctx, 'delegation')
               const emitRetryTrace = (
@@ -273,7 +276,7 @@ export function registerSubagentRetry(ctx: Context, options: SubagentRetryOption
                   stopReason: 'aborted',
                   exhausted: false,
                   output: '',
-                  diagnostic: 'parent turn already cancelled；未启动 child。',
+                  diagnostic: text('parent turn already cancelled；未启动 child。', 'parent turn already cancelled; no child was started.'),
                 }
               }
               // 真实调用者优先（exec.agent）；测试/无 session 的桩回落到安装时的 agent。

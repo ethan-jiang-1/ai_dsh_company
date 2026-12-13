@@ -15,6 +15,7 @@ import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type {} from '@deepseek-ai/dsh-client-ui-layout/client'
 import { isRoleId, ROLE_IDS, type RoleId } from '../../lib/shared/role-copy.ts'
 import { resolveSessionDisplayRole, type DelegationSessionStoreLike } from '../../lib/delegation/delegation-tree.ts'
+import { WORK_TEXT_LIMIT } from '../../lib/cultivation/cultivation.ts'
 import {
   correctLine,
   enactLine,
@@ -44,6 +45,11 @@ export interface InlineCoachingRequest {
   readonly messageId?: string | undefined
   /** 培养卡 2026-12-09 S3（事故现场）：划选 / 消息下入口带进来的现场引文；提交时作为 --work= 依据（优先于 messageId 出处）。 */
   readonly sceneText?: string | undefined
+}
+
+/** 选区现场的可提交摘录（BUG-692）：保留开头，最多 WORK_TEXT_LIMIT 个字符。 */
+export function clipCoachingScene(text: string): string {
+  return text.trim().slice(0, WORK_TEXT_LIMIT)
 }
 
 export interface InlineCoachingStore {
@@ -144,7 +150,8 @@ function InlineCoachingOverlayBody({
 
   // 培养卡 S3：现场引文优先作为依据（选中的那几句就是事故点），无现场时回落既有的文件 / 消息出处。
   const derivedWork = (): string | undefined => {
-    if (scene !== undefined && scene.trim() !== '') return scene.trim()
+    // BUG-692：宿主 --work= 上限 2000；长选区必须截断成可提交的摘录（完整现场仍留在 scene 里展示）。
+    if (scene !== undefined && scene.trim() !== '') return clipCoachingScene(scene)
     return request.work
       ?? (typeof request.filePath === 'string' && request.filePath.trim() !== ''
         ? request.filePath.trim()
@@ -223,7 +230,7 @@ function InlineCoachingOverlayBody({
     try {
       const work = derivedWork()
       const scenePart = scene !== undefined && scene.trim() !== ''
-        ? `${t('coaching.sceneBodyPrefix')}${scene.trim()}`
+        ? `${t('coaching.sceneBodyPrefix')}${clipCoachingScene(scene)}`
         : ''
       const composed = [detail.trim(), scenePart].filter(part => part !== '').join('\n')
       const body = composed !== '' ? composed : expectation.trim()
@@ -326,6 +333,11 @@ function InlineCoachingOverlayBody({
                 </Button>
               </div>
               <blockquote className={cx(s['wk-coaching-scene-quote'])}>{scene}</blockquote>
+              {scene.length > WORK_TEXT_LIMIT ? (
+                <div className={cx(primitivesCss['wk-meta'])} data-coaching-scene-clipped="">
+                  {t('coaching.sceneClipped', { limit: WORK_TEXT_LIMIT })}
+                </div>
+              ) : null}
             </div>
           ) : null}
           <p className={cx(primitivesCss['wk-meta'])}>{t('coaching.subtitle')}</p>

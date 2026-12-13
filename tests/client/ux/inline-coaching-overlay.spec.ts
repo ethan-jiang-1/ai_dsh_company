@@ -6,6 +6,7 @@ import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { CULTIVATION_CHANGED_EVENT } from '../../../packages/company-pack/src/client/contract/cultivation-actions.ts'
 import { createCompanyToastSource } from '../../../packages/company-pack/src/client/ux/company-toast.tsx'
 import {
+  clipCoachingScene,
   createInlineCoachingStore,
   INLINE_COACHING_OVERLAY_ID,
 } from '../../../packages/company-pack/src/client/ux/inline-coaching-overlay.tsx'
@@ -397,5 +398,17 @@ describe('V6.5 Slice 4 · InlineCoachingOverlay (shell.overlay 一句话立规�
     } finally {
       await rt.dispose()
     }
+  })
+})
+
+// 负例留证 2026-12-14：BUG-692 —— 长选区不截断直接塞进 --work=（宿主上限 2000）⇒ enact/defer 双报
+// 「工作事实最多 2000 个字符」；clipCoachingScene 截到 2000 后提交可成功。
+describe('长选区可提交（BUG-692）', () => {
+  it('超过 2000 字的现场被截成可提交摘录，且保留开头', () => {
+    const long = `${'A'.repeat(2100)}尾`
+    const clipped = clipCoachingScene(long)
+    expect(clipped).toHaveLength(2000)
+    expect(clipped.startsWith('AAA')).toBe(true)
+    expect(clipCoachingScene('  short  ')).toBe('short')
   })
 })

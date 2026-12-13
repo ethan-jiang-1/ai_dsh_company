@@ -261,7 +261,10 @@ export const HOST_CJK_RATCHET = new Map<string, number>([
   // 36（2026-12-04）：BUG-512/513 readFileInsideState unsafe 路径提示成对化（zh+en）。
   ['packages/company-pack/src/host/commands/delivery-command.ts', 36],
   ['packages/company-pack/src/host/commands/prd-command.ts', 14],
-  ['packages/company-pack/src/host/commands/prd-gate.ts', 28],
+  // 38（2026-12-14）：BUG-714 把 present 闸门 deny 回执全部成对化（zh+en），并按盘根+slug 去重/空 drafts 校验新增成对句。
+  ['packages/company-pack/src/host/commands/prd-gate.ts', 38],
+  // 15（2026-12-14）：BUG-715 verdict 工具回执随公司语言（此前 language 是死参数、全英文）。
+  ['packages/company-pack/src/host/commands/verdict-hash-tool.ts', 15],
   // 53（2026-12-04）：BUG-512 unsafe 路径/层报错提示成对化（zh+en）。
   ['packages/company-pack/src/host/commands/req-command.ts', 53],
   // 33（2026-12-04）：BUG-513 startup.json symlink/非普通文件拒信报错（zh+en）。

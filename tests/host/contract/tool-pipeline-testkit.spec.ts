@@ -31,6 +31,7 @@ import {
 } from '@deepseek-ai/dsh-agent-loop-testkit'
 import { ToolCallId } from '../../../vendor/dsh/packages/llm/llm/src/index.ts'
 import { registerVerdictHashTool, verdictBodyHash } from '../../../packages/company-pack/src/host/commands/verdict-hash-tool.ts'
+import { createCompanyLanguageState } from '../../../packages/company-pack/src/host/language/company-language.ts'
 import { evaluateCompanyComplianceGuard } from '../../../packages/company-pack/src/host/delegation/compliance-guards.ts'
 
 const disposers: Array<() => Promise<void> | void> = []
@@ -207,5 +208,33 @@ describe('真实 tool-fs 下的路径遮蔽负例（BUG-688）', () => {
     } finally {
       await ctx.fiber.dispose()
     }
+  })
+})
+
+// 负例留证 2026-12-14：BUG-715 —— verdict 工具声明 language 却不读时，en 公司仍收到英文（字符串还带 pause/forbidden 语义）；
+// 这里钉住 en 回执全英文、zh 回执全中文，并随语言重注册。
+describe('quality_loop_verdict_hash 回执随公司语言（BUG-715）', () => {
+  const CJK = /[\u3400-\u9fff]/u
+  const run = async (language: 'en' | 'zh') => {
+    const ws = mkdtempSync(join(tmpdir(), `verdict-i18n-${language}-`))
+    const ctx = new Context()
+    disposers.push(() => ctx.fiber.dispose(), () => { rmSync(ws, { recursive: true, force: true }) })
+    await mountAgentLoopTestDependencies(ctx, { tools: { mode: 'native' } })
+    registerVerdictHashTool(ctx, { workspace: ws, dataBlocked: false, language: createCompanyLanguageState(language) })
+    const result = await executeModelToolFixture(ctx, {
+      callId: ToolCallId(`verdict-${language}`),
+      name: 'quality_loop_verdict_hash',
+      arguments: { action: 'check', path: 'notes.md' },
+      signal: new AbortController().signal,
+    })
+    return JSON.stringify(result.content)
+  }
+
+  it('en 公司回执全英文；zh 公司回执全中文', async () => {
+    const en = await run('en')
+    expect(en).not.toMatch(CJK)
+    expect(en.toLowerCase()).toContain('invalid or unreadable')
+    const zh = await run('zh')
+    expect(zh).toMatch(CJK)
   })
 })

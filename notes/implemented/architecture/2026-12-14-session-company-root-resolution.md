@@ -26,10 +26,10 @@ Status: implemented
 
 `host/workspace/session-company-root.ts` 是本批写入/边界消费点的**唯一解析面**：围栏锚点、
 `commandWorkspace`、`resolveStartupWorkspace`、cultivation 作用域、presented 事件锚点、handbook
-override、编制守卫的盘外回退都消费它。**未迁移的同类只读锚点**（点名，不假装已清零）：
-`prd-gate.ts` 的 present 闸门锚、`verdict-hash-tool.ts` 的会话工作区解析仍用
-`findCompanyWorkspaceRoot`——它们只读且被围栏挡在前面（盘外/子目录的越界写在围栏先拒），
-留作后续同类收敛。判定顺序：
+override 都消费它。**未迁移的同类锚点**（点名，不假装已清零）：`prd-gate.ts` 的 present 闸门锚、
+`verdict-hash-tool.ts` 的会话工作区解析、`compliance-guards.ts` 的 `orgRoot`（组合了
+`findCompanyWorkspaceRoot` + boot 回退）仍用 `findCompanyWorkspaceRoot`——它们只读且被围栏挡在
+前面（盘外/子目录的越界写在围栏先拒），留作后续同类收敛。判定顺序：
 
 1. `cwd` 是危险落点（`/`、OS home、系统临时根）→ `none` + `dangerous`；
 2. `cwd` 自身或最近祖先带 `.dsh-company/bundle.json` → 该盘根（最可信身份清单）；
@@ -77,3 +77,11 @@ boot 盘 `org.md`；boot 也没有（或没有 boot）时用空名册 fail-close
   的事件级负例由上面的盘根解析 spec 与围栏 present 拒绝共同钉住）。
 - 红形态：把解析退回「裸 cwd / 任意祖先 `.dsh-company`」或去掉围栏 `denyWhenUnanchored`，
   上述 spec 的盘外读、子目录 v99、自造盘抢锚用例即红。
+
+## 相关
+
+- 交付权威与 present 闸门：[2026-12-14-deliverables-authority-and-present-gate.md](./2026-12-14-deliverables-authority-and-present-gate.md)
+- 培养账本读写模型：[2026-12-14-cultivation-ledger-read-model.md](./2026-12-14-cultivation-ledger-read-model.md)
+- 守卫的调用覆盖：[2026-12-14-compliance-guard-tool-call-coverage.md](./2026-12-14-compliance-guard-tool-call-coverage.md)
+- 语言契约：[2026-12-14-company-language-on-tool-and-gate-receipts.md](./2026-12-14-company-language-on-tool-and-gate-receipts.md)
+- 权威文件写拒绝：[2026-12-14-host-owned-workspace-authority-files.md](./2026-12-14-host-owned-workspace-authority-files.md)

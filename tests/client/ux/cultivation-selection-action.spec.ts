@@ -5,7 +5,10 @@ import { describe, expect, it, vi } from 'vitest'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { createCompanySlotRuntime } from '../../support/company-slot-runtime.ts'
 import { createInlineCoachingStore } from '../../../packages/company-pack/src/client/ux/inline-coaching-overlay.tsx'
-import { CULTIVATION_SELECTION_ID } from '../../../packages/company-pack/src/client/ux/cultivation-selection-action.tsx'
+import {
+  CULTIVATION_SELECTION_ID,
+  selectionTouchesUserOrReasoning,
+} from '../../../packages/company-pack/src/client/ux/cultivation-selection-action.tsx'
 import { createHubSubViewStore } from '../../../packages/company-pack/src/client/contract/hub-subview-store.ts'
 import { registerWaveS4Ux } from '../../../packages/company-pack/src/client/ux/register-s4-ux.ts'
 
@@ -242,5 +245,35 @@ describe('培养卡 S3 · 事故现场划选入口', () => {
     } finally {
       await harness.dispose()
     }
+  })
+})
+
+// 负例留证 2026-12-14：BUG-693 —— 用户气泡与展开的推理块同样带 data-text-interaction-source；
+// 不按 DOM 作用域排除时，划选人类提问也会出现「培养 <角色>」。
+describe('选区作用域（BUG-693）', () => {
+  it('用户气泡与推理块内的选区不算助手正文；助手正文照常', () => {
+    document.body.innerHTML = [
+      '<div data-message-bubble><span id="user">我的提问</span></div>',
+      '<div data-variant="think"><span id="think">推理过程</span></div>',
+      '<div data-message-bubble=""><div data-variant="think"><span id="nested">嵌套推理</span></div></div>',
+      '<div id="assistant">助手正式回复</div>',
+    ].join('')
+    const select = (id: string): void => {
+      const node = document.getElementById(id)
+      if (node === null) throw new Error(`missing #${id}`)
+      const range = document.createRange()
+      range.selectNodeContents(node)
+      const selection = window.getSelection()
+      selection?.removeAllRanges()
+      selection?.addRange(range)
+    }
+    select('user')
+    expect(selectionTouchesUserOrReasoning()).toBe(true)
+    select('think')
+    expect(selectionTouchesUserOrReasoning()).toBe(true)
+    select('nested')
+    expect(selectionTouchesUserOrReasoning()).toBe(true)
+    select('assistant')
+    expect(selectionTouchesUserOrReasoning()).toBe(false)
   })
 })

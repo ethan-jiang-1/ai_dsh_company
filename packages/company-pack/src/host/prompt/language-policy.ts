@@ -28,7 +28,7 @@ export function languagePolicyText(language: CompanyLanguage): string {
       '- Default to English for replies, task boards, deliverables, and meeting notes; keep proper nouns, field names, IDs, and code unchanged.',
       '- If the user writes or explicitly asks for another language, follow the user\'s language.',
       '- Handbooks, contracts, templates, and skills may be written in Chinese; execute them as written, and translate human-readable headings and labels into the working language in your output.',
-      '- Do not translate machine-readable field names (for example meta.md 产品类型 / 交付模式 / 编号); keep them canonical.',
+      '- Do not translate machine-readable field names; keep them canonical English keys (for example `productType`, `deliveryMode`, `numbering` in meta.md) and use the canonical enum values.',
     ].join('\n')
   }
   return [
@@ -36,7 +36,7 @@ export function languagePolicyText(language: CompanyLanguage): string {
     '- 默认用简体中文回复、写任务板、交付物与会议纪要；专有名词、字段名、ID、代码保持原样。',
     '- 用户明确用另一种语言提问或要求时，跟随用户的语言。',
     '- 手册、合同、模板与 skill 可能是中文；照常执行，产出时把人类可读的标题与标签译成工作语言。',
-    '- 机器可读字段名（例如 meta.md 的产品类型 / 交付模式 / 编号）不要翻译，保持 canonical。',
+    '- 机器可读字段名不要翻译：meta.md 用 `productType` / `deliveryMode` / `numbering` 等 canonical 英文键，取值也用英文枚举（例如 `business-software`、`project-services`、`identity`）。',
   ].join('\n')
 }
 
