@@ -29,7 +29,10 @@ import { ToolCallId } from '../../../vendor/dsh/packages/llm/llm/src/index.ts'
 import type { SessionId } from '@deepseek-ai/dsh-session'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import { registerRoleToolDiet, restrictedToolsForPreset } from '../../../packages/company-pack/src/host/delegation/tool-diet.ts'
-import { registerComplianceGuards } from '../../../packages/company-pack/src/host/delegation/compliance-guards.ts'
+import {
+  parseOrgRosterDirectReports,
+  registerComplianceGuards,
+} from '../../../packages/company-pack/src/host/delegation/compliance-guards.ts'
 import { registerTeamSeatGuard } from '../../../packages/company-pack/src/host/delegation/team-seat-guard.ts'
 import { registerSubagentRetry } from '../../../packages/company-pack/src/host/delegation/subagent-retry.ts'
 import { registerWorkflowRuns } from '../../../packages/company-pack/src/host/delegation/workflow-runs.ts'
@@ -869,5 +872,111 @@ describe('Eval Wave 4 Slice 4A/4B: real ToolRegistry restrict() diet & monotonic
     }
     expect(readFileSync(join(secCorrupt, rel), 'utf8')).toContain('body-sha256=to-fill')
     expect(readFileSync(join(secV99, rel), 'utf8')).toContain('body-sha256=to-fill')
+  })
+
+  it('全部公司角色与 support 预设调用 subagent/subagent_fork 均禁止冒名公司职能，但放行正当工作名', async () => {
+    const env = await setupRealToolHost()
+    const { host, workspace } = env
+    const pluginFiber = await host.plugin(registerComplianceGuards)
+    disposers.push(() => pluginFiber.dispose())
+
+    const nonEngPresets = ['ceo', 'cfo', 'cmo', 'coo', 'vp-sales', 'quality-loop-producer'] as const
+    const actors = await Promise.all(nonEngPresets.map(async (preset, idx) => {
+      const scoped = await createScopedAgent(env, { id: `s-imp-${idx}`, preset, cwd: workspace })
+      emitAgentCreated(host, scoped.agent)
+      return { preset, agent: scoped.agent }
+    }))
+    const vpEng = await createScopedAgent(env, { id: 's-imp-vpeng', preset: 'vp-eng', cwd: workspace })
+    emitAgentCreated(host, vpEng.agent)
+    await flushInjectTick()
+
+    const blockedNames = ['cfo', 'coo', 'cmo', 'vp_cmo', 'vp-eng', 'vp-sales', 'ceo', 'cfo-review']
+    for (const actor of actors) {
+      for (const toolName of ['subagent', 'subagent_fork'] as const) {
+        for (const fakeName of blockedNames) {
+          const blocked = await callTool(host, actor.agent, toolName, { name: fakeName })
+          expect(blocked.isError, `${actor.preset} ${toolName}(${fakeName})`).toBe(true)
+          expect(blocked.text).toContain('impersonate company function')
+        }
+        const legitimate = await callTool(host, actor.agent, toolName, { name: 'pricing-analyst' })
+        expect(legitimate.isError, `${actor.preset} ${toolName}(pricing-analyst)`).toBe(false)
+      }
+    }
+
+    // vp-eng 仍保留既有专属提示且允许工程分叉命名 vp-eng-1
+    const vpEngCfo = await callTool(host, vpEng.agent, 'subagent', { name: 'cfo' })
+    expect(vpEngCfo.isError).toBe(true)
+    expect(vpEngCfo.text).toContain('VP-Eng subagents are engineering workers')
+    const vpEngSelf = await callTool(host, vpEng.agent, 'subagent', { name: 'vp-eng' })
+    expect(vpEngSelf.isError).toBe(true)
+    const vpEngWorker = await callTool(host, vpEng.agent, 'subagent_fork', { name: 'vp-eng-1' })
+    expect(vpEngWorker.isError).toBe(false)
+    const backendWorker = await callTool(host, vpEng.agent, 'subagent', { name: 'backend-worker' })
+    expect(backendWorker.isError).toBe(false)
+  })
+
+  it('org.md 结构化解析识别空缺/Count=0/删除线/单人 CEO 与事实脚注，缺失或纯空白回退默认五席', async () => {
+    // 1) 缺失/纯空白回退 DEFAULT_DIRECT_REPORTS; 标准 content/state/org.md 全五席通过
+    expect([...parseOrgRosterDirectReports(undefined)].sort()).toEqual(['cfo', 'cmo', 'coo', 'vp-eng', 'vp-sales'])
+    expect([...parseOrgRosterDirectReports('   \n  ')].sort()).toEqual(['cfo', 'cmo', 'coo', 'vp-eng', 'vp-sales'])
+    const stockOrg = readFileSync('packages/company-pack/content/state/org.md', 'utf8')
+    expect([...parseOrgRosterDirectReports(stockOrg)].sort()).toEqual(['cfo', 'cmo', 'coo', 'vp-eng', 'vp-sales'])
+
+    // 2) 表格 Count=0（即使节标题仍写 (CFO, 4)）、列表 vacant/removed/not staffed/tbd/空缺、删除线与事实脚注
+    const mixedOrg = [
+      '# Org Roster',
+      '### Finance (CFO, 4)',
+      '| Position | Count | One-line responsibility |',
+      '|---|---|---|',
+      '| CFO | 0 | vacant |',
+      '### Sales (VP-Sales, 0)',
+      '| VP-Sales | 0 | unfilled |',
+      '- COO: removed',
+      '- CMO (active)',
+      '- VP-Eng: 1',
+      '- ~~VP-Sales~~',
+      '<!-- cfo coo vp-sales -->',
+      '## Company facts derived from staffing',
+      '- Legacy note mentioning cfo, coo, and vp-sales history should not activate them.',
+    ].join('\n')
+    expect([...parseOrgRosterDirectReports(mixedOrg)].sort()).toEqual(['cmo', 'vp-eng'])
+
+    const localizedVacant = [
+      '| Position | Count | Status |',
+      '|---|---|---|',
+      '| CFO | 0 | 空缺 |',
+      '| COO | 1 | active |',
+      '- VP-Sales: not staffed',
+      '- CMO: TBD',
+      '- VP-Eng: removed',
+    ].join('\n')
+    expect([...parseOrgRosterDirectReports(localizedVacant)]).toEqual(['coo'])
+
+    // 3) 单人 CEO 非空编制返回空集合并拦截全部 5 个命名 VP 工具
+    const soloCeoOrg = '# Org\n- CEO (solo founder)\n'
+    expect([...parseOrgRosterDirectReports(soloCeoOrg)]).toEqual([])
+
+    const env = await setupRealToolHost()
+    const { host, workspace } = env
+    const pluginFiber = await host.plugin(registerComplianceGuards)
+    disposers.push(() => pluginFiber.dispose())
+
+    const ceo = await createScopedAgent(env, { id: 's-org-ceo', preset: 'ceo', cwd: workspace })
+    emitAgentCreated(host, ceo.agent)
+    await flushInjectTick()
+
+    writeFileSync(join(workspace, '.dsh-company/kb/org.md'), mixedOrg)
+    expect((await callTool(host, ceo.agent, 'cfo', { name: 'cfo' })).isError).toBe(true)
+    expect((await callTool(host, ceo.agent, 'coo', { name: 'coo' })).isError).toBe(true)
+    expect((await callTool(host, ceo.agent, 'vp_sales', { name: 'vp-sales' })).isError).toBe(true)
+    expect((await callTool(host, ceo.agent, 'vp_cmo', { name: 'cmo' })).isError).toBe(false)
+    expect((await callTool(host, ceo.agent, 'vp_eng', { name: 'vp-eng' })).isError).toBe(false)
+
+    writeFileSync(join(workspace, '.dsh-company/kb/org.md'), soloCeoOrg)
+    for (const toolName of ['vp_cmo', 'vp_eng', 'vp_sales', 'coo', 'cfo'] as const) {
+      const res = await callTool(host, ceo.agent, toolName, { name: toolName })
+      expect(res.isError, `solo CEO calling ${toolName}`).toBe(true)
+      expect(res.text).toContain('rostered direct reports: none')
+    }
   })
 })

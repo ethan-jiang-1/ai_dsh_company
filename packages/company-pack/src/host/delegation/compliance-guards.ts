@@ -10,8 +10,9 @@
  *    functional presets (and optional `subagents.namesOf` fallback for forked seats), and blocks
  *    writing `drafts/prd.md` when upstream `drafts/mrd.md` does not yet exist in the deliverable dir.
  * 2. **Roster-bound delegation guard**: blocks CEO from calling named VP tools (`vp_eng`, `vp_sales`,
- *    `vp_cmo`, `coo`, `cfo`) for roles absent from `.dsh-company/kb/org.md`, and blocks VP-Eng from
- *    naming engineering `subagent` / `subagent_fork` workers after company functions (`cmo`/`cfo`/`coo`/`vp-sales`/`ceo`).
+ *    `vp_cmo`, `coo`, `cfo`) for roles absent from `.dsh-company/kb/org.md`, and blocks all
+ *    company-scoped presets (executive and support roles) from naming generic `subagent` /
+ *    `subagent_fork` workers after other company functions (`ceo`/`cmo`/`vp-eng`/`vp-sales`/`coo`/`cfo`).
  */
 import type { Context } from '@deepseek-ai/cordis'
 import { existsSync, readFileSync } from 'node:fs'
@@ -202,10 +203,61 @@ function parseDeliverableTarget(rawPath: string, cwd: string | undefined): Parse
   return matchNormalizedDeliverable(posix.normalize(rawPath.replaceAll('\\', '/')), undefined)
 }
 
+const ORG_ROLE_TOKEN_PATTERNS: ReadonlyArray<readonly [string, RegExp]> = [
+  ['cmo', /(?:^|[^a-z0-9-])(?:vp[-_]?cmo|cmo)(?:[^a-z0-9-]|$)/i],
+  ['vp-eng', /(?:^|[^a-z0-9-])(?:vp[-_]?eng|vpeng)(?:[^a-z0-9-]|$)/i],
+  ['vp-sales', /(?:^|[^a-z0-9-])(?:vp[-_]?sales|vpsales)(?:[^a-z0-9-]|$)/i],
+  ['coo', /(?:^|[^a-z0-9-])coo(?:[^a-z0-9-]|$)/i],
+  ['cfo', /(?:^|[^a-z0-9-])cfo(?:[^a-z0-9-]|$)/i],
+]
+
+const ORG_VACANCY_RE = new RegExp(
+  [
+    '\\b(?:vacant|removed|unfilled|eliminated|tbd|none|unassigned|open\\s+seat)\\b',
+    '\\bnot\\s+(?:staffed|filled|hired|active|appointed)\\b',
+    '(?:\\u7a7a\\u7f3a|\\u672a\\u8bbe|\\u88c1\\u64a4|\\u5df2\\u64a4|\\u6682\\u65e0|\\u5f85\\u62db)',
+  ].join('|'),
+  'i',
+)
+
+const ORG_ZERO_COUNT_RE = /(?:[:=(,]\s*0\b|\(\s*(?:[^)]*,\s*)?0\s*\)|\b0\s*(?:people|staff|seats?|\u4eba|\u540d)\b)/i
+const ORG_SKIP_SECTION_RE = /^#{1,6}\s+(?:company\s+facts|notes|history|changelog|rules|derived|appendix)\b/i
+const ORG_STRIKE_RE = /~~([^~]+)~~/g
+const ORG_TABLE_SEPARATOR_RE = /^\|?(?:\s*:?-{3,}:?\s*\|)+(?:\s*:?-{3,}:?\s*\|?)?$/
+const ORG_BARE_ROLE_RE = /^\s*(?:vp[-_\s]?eng|vp[-_\s]?sales|vp[-_\s]?cmo|vpeng|vpsales|cmo|coo|cfo)\s*$/i
+const ORG_KV_ROLE_RE = /^\s*(?:vp[-_\s]?eng|vp[-_\s]?sales|vp[-_\s]?cmo|vpeng|vpsales|cmo|coo|cfo)\s*[:=]/i
+
+function rolesMentionedInText(text: string): string[] {
+  const matched: string[] = []
+  for (const [role, re] of ORG_ROLE_TOKEN_PATTERNS) {
+    if (re.test(text)) matched.push(role)
+  }
+  return matched
+}
+
+function recordOrgLineRoles(
+  text: string,
+  forceInactive: boolean,
+  active: Set<string>,
+  inactive: Set<string>,
+): void {
+  for (const strike of text.matchAll(ORG_STRIKE_RE)) {
+    for (const role of rolesMentionedInText(strike[1] ?? '')) inactive.add(role)
+  }
+  const rest = text.replace(ORG_STRIKE_RE, ' ')
+  const roles = rolesMentionedInText(rest)
+  if (roles.length === 0) return
+  const isInactive = forceInactive || ORG_VACANCY_RE.test(rest) || ORG_ZERO_COUNT_RE.test(rest)
+  const target = isInactive ? inactive : active
+  for (const role of roles) target.add(role)
+}
+
 /**
  * Extract rostered company direct-report role IDs from `.dsh-company/kb/org.md`.
- * Supports both full seeded `content/state/org.md` headings (`### Market and product (CMO, 3)`)
- * and compact bullet rosters (`- cmo`, `- vp-eng`, ...). Returns canonical default roles when missing.
+ * Parses headings, roster tables (treating numeric `Count = 0` or vacancy/removal markers as
+ * inactive), and bullet/key-value entries while ignoring HTML comments, fenced blocks, and
+ * derived footer prose sections. Non-empty files with zero staffed direct reports (e.g. solo CEO)
+ * return an empty set; only missing or whitespace-only files fall back to `DEFAULT_DIRECT_REPORTS`.
  * @param orgText - Contents of `.dsh-company/kb/org.md`, or undefined if absent.
  * @returns Allowed teammate role ids for CEO roster checks.
  */
@@ -213,13 +265,64 @@ export function parseOrgRosterDirectReports(orgText: string | undefined): Readon
   if (typeof orgText !== 'string' || orgText.trim() === '') {
     return new Set(DEFAULT_DIRECT_REPORTS)
   }
-  const found = new Set<string>()
-  for (const role of DEFAULT_DIRECT_REPORTS) {
-    const escaped = role.replace('-', '[-_]?')
-    const re = new RegExp(`(?:^|[^a-z0-9-])${escaped}(?:[^a-z0-9-]|$)`, 'i')
-    if (re.test(orgText)) found.add(role)
+  const cleanText = orgText.replace(/<!--[\s\S]*?-->/g, ' ')
+  const active = new Set<string>()
+  const inactive = new Set<string>()
+  let inCodeFence = false
+  let skipLevel: number | undefined
+
+  for (const rawLine of cleanText.split(/\r?\n/)) {
+    const trimmed = rawLine.trim()
+    if (/^```|^~~~/.test(trimmed)) {
+      inCodeFence = !inCodeFence
+      continue
+    }
+    if (inCodeFence || trimmed === '' || trimmed.startsWith('>')) continue
+
+    const heading = /^(#{1,6})\s+(.*)$/.exec(trimmed)
+    if (heading !== null) {
+      const level = (heading[1] ?? '#').length
+      if (skipLevel !== undefined && level <= skipLevel) skipLevel = undefined
+      if (ORG_SKIP_SECTION_RE.test(trimmed)) {
+        skipLevel = level
+        continue
+      }
+      if (skipLevel !== undefined) continue
+      recordOrgLineRoles(heading[2] ?? '', false, active, inactive)
+      continue
+    }
+
+    if (skipLevel !== undefined) continue
+
+    if (trimmed.startsWith('|')) {
+      if (ORG_TABLE_SEPARATOR_RE.test(trimmed)) continue
+      const cells = trimmed.replace(/^\|/, '').replace(/\|$/, '').split('|').map(c => c.trim())
+      if (
+        cells.length >= 2
+        && /^(?:position|role|function|title|\u804c\u4f4d|\u89d2\u8272)$/i.test(cells[0] ?? '')
+        && /^(?:count|headcount|status|seats?|\u4eba\u6570|\u72b6\u6001)$/i.test(cells[1] ?? '')
+      ) {
+        continue
+      }
+      const identityText = cells.length >= 3 && /^\d+$/.test(cells[2] ?? '')
+        ? `${cells[0] ?? ''} ${cells[1] ?? ''}`
+        : (cells[0] ?? '')
+      const countCell = cells.slice(1).find(c => /^\d+$/.test(c))
+      const count = countCell === undefined ? undefined : Number(countCell)
+      const rowDetails = cells.slice(1).join(' ')
+      const rowInactive = count === 0 || ORG_VACANCY_RE.test(rowDetails) || ORG_ZERO_COUNT_RE.test(rowDetails)
+      recordOrgLineRoles(identityText, rowInactive, active, inactive)
+      continue
+    }
+
+    const listMatch = /^(?:[-*+]|\d+[.)])\s+(.*)$/.exec(trimmed)
+    if (listMatch !== null || ORG_KV_ROLE_RE.test(trimmed) || ORG_BARE_ROLE_RE.test(trimmed)) {
+      recordOrgLineRoles(listMatch !== null ? (listMatch[1] ?? '') : trimmed, false, active, inactive)
+    }
   }
-  return found.size > 0 ? found : new Set(DEFAULT_DIRECT_REPORTS)
+
+  for (const gone of inactive) active.delete(gone)
+  return active
 }
 
 /**
@@ -292,19 +395,26 @@ export function evaluateCompanyComplianceGuard(
     const orgText = orgPath === undefined ? undefined : readText(orgPath)
     const allowedRoster = parseOrgRosterDirectReports(orgText)
     if (!allowedRoster.has(namedVpTarget)) {
-      const listed = [...allowedRoster].sort().join(', ')
+      const listed = allowedRoster.size > 0 ? [...allowedRoster].sort().join(', ') : 'none'
       return `Out-of-roster delegation blocked: "${exec.name}" ("${namedVpTarget}") is not on .dsh-company/kb/org.md (rostered direct reports: ${listed}). Update org.md or report the seat gap to the user.`
     }
     return undefined
   }
 
-  if (effectiveRole === 'vp-eng' && (exec.name === 'subagent' || exec.name === 'subagent_fork')) {
+  if (isCompanyScopedPreset(effectiveRole) && (exec.name === 'subagent' || exec.name === 'subagent_fork')) {
     const rawName = extractSpawnName(exec.arguments)
     if (rawName === undefined) return undefined
     const exactKey = rawName.trim().toLowerCase().replace(/[\s_]+/g, '-')
     const matchedRole = canonicalRoleName(rawName)
-    if (matchedRole !== undefined && (matchedRole !== 'vp-eng' || exactKey === 'vp-eng' || exactKey === 'vpeng')) {
-      return `VP-Eng subagents are engineering workers, not company functions ("${rawName}"). Use named delegation (e.g. "vp_cmo") for cross-function artifacts.`
+    if (effectiveRole === 'vp-eng') {
+      if (matchedRole !== undefined && (matchedRole !== 'vp-eng' || exactKey === 'vp-eng' || exactKey === 'vpeng')) {
+        return `VP-Eng subagents are engineering workers, not company functions ("${rawName}"). Use named delegation (e.g. "vp_cmo") for cross-function artifacts.`
+      }
+    } else if (matchedRole !== undefined) {
+      const guidance = effectiveRole === 'ceo'
+        ? 'Use named delegation tools (vp_eng, vp_sales, vp_cmo, coo, cfo) instead.'
+        : 'Use the CEO orchestrator for cross-function delegation instead.'
+      return `Generic subagents of "${effectiveRole}" must not impersonate company function "${matchedRole}" ("${rawName}"). ${guidance}`
     }
   }
 
