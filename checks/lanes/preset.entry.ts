@@ -13,7 +13,7 @@
 //       client 面与前端 dist 已构建（guides/bootstrap）。
 //       另：本车道**假定独占 dev home**。同一 home 上还有长驻 writer 时，角色 skills 冷读会偶发
 //       `fetch failed；cause=read ECONNRESET`（BUG-667）。正在用的观察窗不要停：把 home 拷到与
-//       `runtime/harness-home` 同级的 `runtime/<name>/` 再跑（再深一层，profile 里指向 pack 的相对链接会失效，
+//       `runtime/harness-home` 同级的 `runtime/<name>/`，用 `DSH_DEV_HOME=<copy>` 再跑（再深一层，profile 里指向 pack 的相对链接会失效，
 //       skills 列表假红）。排查时置 `DSH_LANE_SERVER_LOG=1` 可透传服务端日志。
 // 用法：source tools/dev/env.sh && tsx checks/lanes/preset.entry.ts [--port 0] [--profile company]
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process'

@@ -12,7 +12,7 @@ Status: implemented
 
 ## 决定
 
-副本只放在 `runtime/<name>/`，与 `runtime/harness-home` 同级。不为此停掉正在用的观察窗。相对链接失效时的红是 skills 缺席，不是会话创建失败。
+副本只放在 `runtime/<name>/`，与 `runtime/harness-home` 同级。用 `DSH_DEV_HOME=<copy>` 覆盖 dev home，由 `env.sh` 统一导出 `DSH_HOME`；不为此停掉正在用的观察窗。相对链接失效时的红是 skills 缺席，不是会话创建失败。
 
 ## 备选方案
 
@@ -28,4 +28,4 @@ Status: implemented
 
 - 活 home 被观察窗占住时，`tsx checks/lanes/preset.entry.ts` 拒绝进入、不建会话。pack 相对链接失效时，角色 skills 缺席即红；会话创建成功不能抵消这条。
 - 同级副本上，preset 车道挂上全部角色与 support，各角色只看见自己的 skills。`tsx checks/lanes/client-load.entry.ts` 真页面的挂载、控制台与样式注入都没有失败。
-- `pnpm smoke:surface` 在活 home 上停在同一把锁。`DSH_HOME` 指向同级副本后，client-load、preset、surface 三条都通过。副本用完已删除。keyless spec 不经过 profile 的相对链接，深一层拷贝在那里看不出来。
+- `pnpm smoke:surface` 在活 home 上停在同一把锁。`DSH_DEV_HOME` 指向同级副本后（`env.sh` 导出 `DSH_HOME`），client-load、preset、surface 三条都通过。副本用完已删除。keyless spec 不经过 profile 的相对链接，深一层拷贝在那里看不出来。

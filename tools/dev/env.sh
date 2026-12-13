@@ -28,7 +28,9 @@ process.exit(currentMajor > major || (currentMajor === major && (currentMinor > 
   fi
 fi
 
-export DSH_HOME="$_repo_root_dev/runtime/harness-home"
+# DSH_DEV_HOME：显式覆盖 dev home（同级车道副本/隔离车道）；缺省仍钉 runtime/harness-home，
+# 不让 coding 会话继承的日用 DSH_HOME 漏进来。环境兜底统一由本文件导出 DSH_HOME。
+export DSH_HOME="${DSH_DEV_HOME:-$_repo_root_dev/runtime/harness-home}"
 mkdir -p "$DSH_HOME"
 
 # dev 公司状态的 workspace：
