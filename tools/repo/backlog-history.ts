@@ -13,7 +13,6 @@ import {
   findEpochForResearch,
   findEpochForSettledIssue,
   formatBugId,
-  parseBacklogArchiveLedger,
   readBacklogArchiveLedger,
 } from '../lib/repo/backlog-ledger.ts'
 import { runGit } from './backlog-gc.ts'
@@ -59,12 +58,20 @@ export function normalizeHistoryQuery(rawQuery: string): NormalizedHistoryQuery 
   const trimmed = rawQuery.trim()
   if (trimmed === '') throw new Error('查询关键字不能为空')
   const norm = trimmed.replaceAll('\\', '/').replace(/^\.\//, '').replace(/\/+$/, '')
+  const segments = norm.split('/')
+  if (norm === '' || norm.startsWith('/') || segments.some(s => s === '' || s === '.' || s === '..')) {
+    throw new Error(`查询路径非法（禁止绝对路径或 . / .. 片段）：${rawQuery}`)
+  }
 
   if (norm.startsWith('_backlog/')) {
     const bugMatch = /\/BUG-(\d{1,6})(?:-|\/|$)/i.exec(norm)
     const out: NormalizedHistoryQuery = { kind: 'path', raw: trimmed, normalized: norm }
     if (bugMatch?.[1] !== undefined) out.bugNumber = Number(bugMatch[1])
     return out
+  }
+
+  if (norm.includes('/')) {
+    throw new Error(`查询关键字不能包含斜杠（仓内路径请以 _backlog/ 开头）：${rawQuery}`)
   }
 
   const pureBugMatch = /^(?:BUG-)?(\d{1,6})$/i.exec(norm)
@@ -148,9 +155,18 @@ function walkRelativeFiles(dir: string): string[] {
   return out.sort()
 }
 
+function assertInsideBacklog(root: string, target: string): void {
+  const backlogRoot = resolve(root, '_backlog')
+  const resolvedTarget = resolve(target)
+  if (resolvedTarget !== backlogRoot && !resolvedTarget.startsWith(`${backlogRoot}/`)) {
+    throw new Error(`L0 查询越界，路径不在 _backlog/ 内：${target}`)
+  }
+}
+
 function findInL0(root: string, query: NormalizedHistoryQuery, subfile?: string): HistoryLookupResult | null {
   if (query.kind === 'path') {
     const target = join(root, query.normalized)
+    assertInsideBacklog(root, target)
     if (existsSync(target)) {
       if (statSync(target).isFile()) {
         const pool = query.normalized.split('/').slice(0, 3).join('/')
@@ -159,6 +175,7 @@ function findInL0(root: string, query: NormalizedHistoryQuery, subfile?: string)
       if (statSync(target).isDirectory()) {
         const chosen = safeSubfile(subfile)
         const docPath = join(target, chosen)
+        assertInsideBacklog(root, docPath)
         if (!existsSync(docPath) || !statSync(docPath).isFile()) {
           throw new Error(`L0 目录 ${query.normalized} 中不存在文件 ${chosen}`)
         }
@@ -252,7 +269,7 @@ function resolveBugInEpoch(
 ): HistoryLookupResult {
   ensureCommitAvailable(root, epoch)
   const prefix = `${formatBugId(bugNumber)}-`
-  const listing = runGit(root, ['ls-tree', '--name-only', epoch.parentSha, '_backlog/_archive/fixed_bugs/'])
+  const listing = runGit(root, ['-c', 'core.quotepath=false', 'ls-tree', '--name-only', epoch.parentSha, '_backlog/_archive/fixed_bugs/'])
   const matched = listing.stdout
     .split('\n')
     .map(s => s.trim())
@@ -279,7 +296,7 @@ function resolveResearchInEpoch(
 ): HistoryLookupResult {
   ensureCommitAvailable(root, epoch)
   const topicPrefix = `_backlog/_archive/research/${slug}/`
-  const listing = runGit(root, ['ls-tree', '-r', '--name-only', epoch.parentSha, topicPrefix])
+  const listing = runGit(root, ['-c', 'core.quotepath=false', 'ls-tree', '-r', '--name-only', epoch.parentSha, topicPrefix])
   const allPaths = listing.stdout.split('\n').map(s => s.trim()).filter(Boolean).sort()
   if (allPaths.length === 0) {
     throw new Error(`L1 指向 ${epoch.id} (${epoch.parentSha})，但 Git 树中未找到 ${topicPrefix}`)
@@ -308,8 +325,6 @@ function findInL1AndL2(root: string, query: NormalizedHistoryQuery, subfile?: st
     throw new Error(`ledger.json 无效：${result.problems.join('; ')}`)
   }
   if (result.ledger === null) {
-    // Parse empty check cleanly through exported parser API in case of callers
-    parseBacklogArchiveLedger({})
     return null
   }
   const { ledger } = result

@@ -25,6 +25,10 @@ export const CANONICAL_FAILURE_CLASSES = [
 
 const CLASS_LABEL_BY_ID = new Map(CANONICAL_FAILURE_CLASSES.map(c => [c.id, c.label]))
 
+export function classLabelForId(classId: number): string {
+  return CLASS_LABEL_BY_ID.get(classId) ?? '纯逻辑 / 数据变换'
+}
+
 function compileWordBoundary(keyword: string): RegExp {
   const escaped = keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   return new RegExp(`(?<![a-z0-9])${escaped}(?![a-z0-9])`, 'i')
@@ -175,7 +179,7 @@ export function loadBugRecords({
         const existingBugIds = new Set(records.map(r => r.bugId))
         const cold = buildPrunedColdBugsForStats(
           ledgerResult.ledger,
-          classId => CLASS_LABEL_BY_ID.get(classId) ?? '纯逻辑 / 数据变换',
+          classLabelForId,
           existingBugIds,
         )
         records.push(...cold)

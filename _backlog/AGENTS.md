@@ -10,7 +10,7 @@
 | [bugs/](bugs/README.md) | 这次不修的缺陷卡（修复工作项） |
 | [research/](research/README.md) | 研究题（目录 + 题名页）；随末张活卡整目录归档 |
 | [methods/](methods/README.md) | 走卡方法（常驻 SOP，不归档） |
-| [_archive/](_archive/README.md) | 离开活跃区的卡（默认不读，点名才开） |
+| [_archive/](_archive/README.md) | 离开活跃区的卡（L0/L1/L2 三层代谢，契约见 [_archive/AGENTS.md](_archive/AGENTS.md)，默认不读，点名才开） |
 
 ## 手上有个 bug：先分诊
 

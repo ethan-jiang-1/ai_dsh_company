@@ -32,7 +32,7 @@ function relativeTargets(file: string): string[] {
   const text = readFileSync(file, 'utf8')
   const targets: string[] = []
   for (const m of text.matchAll(LINK)) {
-    const raw = m[1]
+    const raw = m[1]?.replace(/^<|>$/g, '')
     if (raw === undefined || /^[a-z]+:/i.test(raw) || raw.startsWith('#')) continue
     const path = raw.split('#')[0]
     if (path === undefined) continue

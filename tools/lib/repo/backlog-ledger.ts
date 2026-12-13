@@ -5,9 +5,20 @@ import { asRecord, errorMessage } from '../core/window-contract.ts'
 export const LEDGER_REL_PATH = '_backlog/_archive/ledger.json'
 export const BUG_COVERAGE_RATCHET_SINCE = '2026-11-15'
 export const ESCAPE_STATS_WINDOW_DAYS = 90
-export const EPOCH_ID_RE = /^epoch-\d{3}$/
+export const EPOCH_ID_RE = /^epoch-\d{3,}$/
 export const SHA40_RE = /^[0-9a-f]{40}$/
 export const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
+export const ISO_TIMESTAMP_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/
+
+function isRealCalendarDate(value: string): boolean {
+  if (!DATE_RE.test(value)) return false
+  const parts = value.split('-')
+  const year = Number(parts[0])
+  const month = Number(parts[1])
+  const day = Number(parts[2])
+  const dt = new Date(Date.UTC(year, month - 1, day))
+  return dt.getUTCFullYear() === year && dt.getUTCMonth() === month - 1 && dt.getUTCDate() === day
+}
 
 const TOP_KEYS = new Set(['version', 'updatedAt', 'watermark', 'epochs', 'escapeStats'])
 const WATERMARK_KEYS = new Set(['maxPrunedBugId', 'maxPrunedIssueDate'])
@@ -114,8 +125,9 @@ export function formatBugId(id: number): string {
 }
 
 export function normalizeBugIntervals(raw: readonly BugInterval[]): BugInterval[] {
-  if (raw.length === 0) return []
-  const sorted = raw
+  const valid = raw.filter(([a, b]) => Number.isInteger(a) && Number.isInteger(b) && a >= 1 && b >= 1)
+  if (valid.length === 0) return []
+  const sorted = valid
     .map(([a, b]): BugInterval => (a <= b ? [a, b] : [b, a]))
     .sort((a, b) => a[0] - b[0] || a[1] - b[1])
   const merged: [number, number][] = []
@@ -208,15 +220,13 @@ function bugIntervalsOverlap(a: readonly BugInterval[], b: readonly BugInterval[
 export function issueStemDate(stem: string): string | null {
   const longMatch = /^(\d{4})-(\d{2})-(\d{2})-/.exec(stem)
   if (longMatch?.[1] !== undefined && longMatch[2] !== undefined && longMatch[3] !== undefined) {
-    return `${longMatch[1]}-${longMatch[2]}-${longMatch[3]}`
+    const candidate = `${longMatch[1]}-${longMatch[2]}-${longMatch[3]}`
+    return isRealCalendarDate(candidate) ? candidate : null
   }
   const shortMatch = /^(\d{2})(\d{2})(\d{2})-/.exec(stem)
   if (shortMatch?.[1] !== undefined && shortMatch[2] !== undefined && shortMatch[3] !== undefined) {
-    const month = Number(shortMatch[2])
-    const day = Number(shortMatch[3])
-    if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
-      return `20${shortMatch[1]}-${shortMatch[2]}-${shortMatch[3]}`
-    }
+    const candidate = `20${shortMatch[1]}-${shortMatch[2]}-${shortMatch[3]}`
+    return isRealCalendarDate(candidate) ? candidate : null
   }
   return null
 }
@@ -250,7 +260,7 @@ function parseIntNonNeg(value: unknown, scope: string, problems: string[]): numb
 }
 
 function parseIsoTimestamp(value: unknown, scope: string, problems: string[]): string {
-  if (typeof value !== 'string' || value.trim() === '' || Number.isNaN(Date.parse(value))) {
+  if (typeof value !== 'string' || !ISO_TIMESTAMP_RE.test(value) || Number.isNaN(Date.parse(value))) {
     problems.push(`${scope}: 必须为有效 ISO 日期时间字符串`)
     return ''
   }
@@ -258,7 +268,7 @@ function parseIsoTimestamp(value: unknown, scope: string, problems: string[]): s
 }
 
 function parseDateOnly(value: unknown, scope: string, problems: string[]): string {
-  if (typeof value !== 'string' || !DATE_RE.test(value) || Number.isNaN(Date.parse(`${value}T00:00:00Z`))) {
+  if (typeof value !== 'string' || !isRealCalendarDate(value)) {
     problems.push(`${scope}: 必须为 YYYY-MM-DD 日期`)
     return ''
   }
@@ -370,7 +380,10 @@ function parseResearchSummary(raw: unknown, scope: string, problems: string[]): 
     return null
   }
   checkUnknownKeys(rec, RESEARCH_KEYS, scope, problems)
-  const slug = typeof rec.slug === 'string' && rec.slug !== '' && !rec.slug.includes('/') ? rec.slug : ''
+  const rawSlug = typeof rec.slug === 'string' ? rec.slug : ''
+  const invalidSlug = rawSlug === '' || rawSlug === '.' || rawSlug === '..' || rawSlug === 'README' || rawSlug === 'AGENTS'
+    || rawSlug.includes('/') || rawSlug.includes('\\')
+  const slug = invalidSlug ? '' : rawSlug
   if (slug === '') problems.push(`${scope}.slug: 必须为不含 / 的非空目录名`)
   const topicFileCount = parseIntNonNeg(rec.topicFileCount, `${scope}.topicFileCount`, problems)
   const topicBytes = parseIntNonNeg(rec.topicBytes, `${scope}.topicBytes`, problems)
@@ -512,12 +525,15 @@ function parseEpoch(raw: unknown, idx: number, problems: string[]): BacklogArchi
   }
   checkUnknownKeys(rec, EPOCH_KEYS, scope, problems)
   const id = typeof rec.id === 'string' && EPOCH_ID_RE.test(rec.id) ? rec.id : ''
-  if (id === '') problems.push(`${scope}.id: 必须匹配 ^epoch-\\d{3}$`)
+  if (id === '') problems.push(`${scope}.id: 必须匹配 ^epoch-\\d{3,}$`)
   const gcAt = parseIsoTimestamp(rec.gcAt, `${scope}.gcAt`, problems)
   const parentSha = typeof rec.parentSha === 'string' && SHA40_RE.test(rec.parentSha) ? rec.parentSha : ''
   if (parentSha === '') problems.push(`${scope}.parentSha: 必须为 40 位小写十六进制 SHA`)
   const settledIssues = parseStringArray(rec.settledIssues, `${scope}.settledIssues`, problems, (item, j) => {
-    if (item === 'README' || item.includes('/') || item.endsWith('.md')) {
+    if (
+      item === 'README' || item === 'AGENTS' || item === '.' || item === '..'
+      || item.includes('/') || item.includes('\\') || item.endsWith('.md')
+    ) {
       return `${scope}.settledIssues[${String(j)}]: 必须为不含斜杠或 .md 后缀的卡 stem`
     }
     return null
@@ -729,7 +745,7 @@ export function isPrunedArchiveRelPath(relPath: string, derived: DerivedPrunedIn
     return bugIntervalsContain(derived.bugIntervals, Number(fixedMatch[1]))
   }
   const issueMatch = /^_backlog\/_archive\/settled_issues\/([^/]+)\.md$/.exec(norm)
-  if (issueMatch?.[1] !== undefined && issueMatch[1] !== 'README') {
+  if (issueMatch?.[1] !== undefined && issueMatch[1] !== 'README' && issueMatch[1] !== 'AGENTS') {
     return derived.settledIssues.has(issueMatch[1])
   }
   const researchMatch = /^_backlog\/_archive\/research\/([^/]+)(?:\/.*)?$/.exec(norm)
@@ -765,7 +781,7 @@ export function backlogLedgerProblems(backlogRoot: string): string[] {
   const issuesDir = join(backlogRoot, '_archive/settled_issues')
   if (existsSync(issuesDir)) {
     for (const entry of readdirSync(issuesDir, { withFileTypes: true })) {
-      if (!entry.isFile() || !entry.name.endsWith('.md') || entry.name === 'README.md') continue
+      if (!entry.isFile() || !entry.name.endsWith('.md') || entry.name === 'README.md' || entry.name === 'AGENTS.md') continue
       const stem = entry.name.slice(0, -3)
       if (derived.settledIssues.has(stem)) {
         problems.push(`_backlog/_archive/settled_issues/${entry.name}: 已登记于 ledger.json，不应继续留在热池`)

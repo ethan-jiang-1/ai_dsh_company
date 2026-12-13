@@ -52,7 +52,7 @@ export const DOC_BYTE_BUDGETS: ReadonlyArray<readonly [string, number]> = [
   ['docs/contracts/presets.md', 16128],
   ['docs/contracts/profile.md', 8320],
   ['docs/contracts/release.md', 14848],
-  ['docs/contracts/repo-hygiene.md', 6528],
+  ['docs/contracts/repo-hygiene.md', 6784],
   ['docs/contracts/runtime.md', 6272],
   ['docs/guides/bootstrap.md', 14336],
   ['docs/guides/cdp-probe.md', 7680],

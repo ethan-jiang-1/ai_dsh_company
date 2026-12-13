@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { backlogLivenessProblems } from '../../checks/lib/backlog-liveness.ts'
 import { coverageReport, fixedBugs, renderCoverage } from '../../tools/lib/repo/bug-coverage.ts'
-import { computeEscapeRateLedger, loadBugRecords } from '../../tools/lib/repo/escape-ledger.ts'
+import { classLabelForId, computeEscapeRateLedger, extractBugModules, loadBugRecords, parseFrontmatterDate } from '../../tools/lib/repo/escape-ledger.ts'
 import {
   BUG_COVERAGE_RATCHET_SINCE,
   LEDGER_REL_PATH,
@@ -95,6 +95,8 @@ describe('backlog-ledger: 区间运算与日期工具', () => {
     expect(issueStemDate('261108-card')).toBe('2026-11-08')
     expect(issueStemDate('261301-bad-month')).toBeNull()
     expect(issueStemDate('261100-bad-day')).toBeNull()
+    expect(issueStemDate('2026-02-30-rollover')).toBeNull()
+    expect(issueStemDate('260230-short-rollover')).toBeNull()
     expect(issueStemDate('no-date-stem')).toBeNull()
     expect(maxSettledIssueDate(['260928-a', '2026-10-12-b', 'misc'])).toBe('2026-10-12')
   })
@@ -167,13 +169,13 @@ describe('backlog-ledger: 闭式 Schema 校验与查找边界', () => {
       epochs: [
         {
           id: 'bad-id',
-          gcAt: 'nope',
+          gcAt: 'Dec 13, 2026',
           parentSha: 'short',
-          settledIssues: ['README', 42],
+          settledIssues: ['README', 'AGENTS', '../escape', 42],
           bugIntervals: [[5, 3], [1, 2], [2, 4], [10]],
           nonFixedBugIds: [99, 1, 1],
           postRatchetBugIntervals: [[1, 2], [99, 100]],
-          research: ['bad', { slug: 'bad/slug', topicFileCount: -1, topicBytes: 'x', lastStatusDate: 'bad', note: 1, extraR: true }],
+          research: ['bad', { slug: '..', topicFileCount: -1, topicBytes: 'x', lastStatusDate: '2026-02-30', note: 1, extraR: true }],
           pinnedOut: [''],
           prunedCount: -1,
           prunedBytes: 'x',
@@ -397,6 +399,12 @@ describe('backlog-ledger: 盘面读取、L0-L1 非重检查与逃逸滚动统计
     writeRel(root, LEDGER_REL_PATH, '{broken')
     expect(() => fixedBugs(root)).toThrow(/ledger\.json 无效/)
     expect(() => loadBugRecords({ fixedDir: join(root, '_backlog/_archive/fixed_bugs') })).toThrow(/ledger\.json 无效/)
+
+    // Direct escape-ledger helpers & edge fallback branches
+    expect(classLabelForId(999)).toBe('纯逻辑 / 数据变换')
+    expect(extractBugModules('BUG-900-singleword.md', '# plain')).toEqual(['theme:singleword'])
+    expect(extractBugModules('BUG-901-.md', '# plain')).toEqual([])
+    expect(parseFrontmatterDate('# no frontmatter or inline date', '2026-10-05-card.md')).toBe('2026-10-05')
   })
 
   it('backlogLivenessProblems 检出无效 ledger、Next BUG ID 单调水位回归、缺失水位与 triggers 断链', () => {

@@ -1,7 +1,7 @@
 # _backlog/_archive/AGENTS.md · 归档池三层物理代谢契约
 
 > **定位**：`_backlog/_archive/` 是冻结历史证据层与三层物理代谢系统（L0 / L1 / L2），不是散装死文件堆，也不是活跃任务队列或实施授权源。
-> 本文件定义子池边界、L0/L1/L2 分层契约、GC 操作与联动门禁；总背压制度见 [`../README.md`](../README.md)，归档总枢见 [`README.md`](README.md)。
+> 本文件定义子池边界、L0/L1/L2 分层契约、GC 操作与联动门禁；总背压制度见 [`../README.md`](../README.md)，归档总枢见 [`README.md`](README.md)，设计决策见 [代谢 Note](../../notes/implemented/process/2026-12-13-backlog-archive-metabolism.md)。
 
 ## 一、三层架构与池分类
 

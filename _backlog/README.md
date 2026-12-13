@@ -72,7 +72,7 @@
 | 不做 | 原因与适用范围；需下游保留或处理的提交申请 |
 | 结论已在别处 | 指向已有决定或当前合同，说明它回答了什么问题；agent 指认并引用，不需要用户新裁决（不确定是否足够时先问人）；若卡已在 `等人拍板`，由用户答复（程序性答复，不是新裁决）：答复为关闭时 agent 按答复写卡顶块并 `git mv`，答复为继续时回 `推敲中` |
 
-有结论的卡用 `git mv` 进 [已关闭问题](_archive/settled_issues/README.md)，保留文件名和讨论正文，frontmatter 的 `status` 改为 `已结`，卡顶补 `> **结论/去向**：<封闭值> — <落点>` 块（状态行只做镜像，另补 `审查：`），修相对链接并更新两边清单（活跃 = `issues/README.md`；归档 = `_archive/README.md`）。归档索引链接见 [Note](../notes/implemented/process/2026-12-11-archive-index-links-stay-resolvable.md)。以后出现新问题，新开卡引用旧卡。
+有结论的卡用 `git mv` 进 [已关闭问题](_archive/settled_issues/README.md)，保留文件名和讨论正文，frontmatter 的 `status` 改为 `已结`，卡顶补 `> **结论/去向**：<封闭值> — <落点>` 块（状态行只做镜像，另补 `审查：`），修相对链接并更新两边清单（活跃 = `issues/README.md`；归档 = 对应子池 `${pool}/README.md`，总枢 = [`_archive/README.md`](_archive/README.md)）。归档索引链接与三层代谢见 [索引 Note](../notes/implemented/process/2026-12-11-archive-index-links-stay-resolvable.md) 与 [代谢 Note](../notes/implemented/process/2026-12-13-backlog-archive-metabolism.md)。以后出现新问题，新开卡引用旧卡。
 
 用户明确叫停、尚无结论的，进 [叫停问题](_archive/suspended_issues/README.md)，`status` 改为 `叫停`；重启须用户明确的新决定。事实或答复尚缺的留活跃区，写清缺口与下一步；“决定延后”不是“问题尚未解决”。
 
@@ -135,4 +135,4 @@
 
 清单与目录保持一致，机械形状由 `pnpm verify` 检查（状态行↔frontmatter 镜像、`毕业：` 封闭头、门票非空、`去向` 封闭集、`审查：` 在场、题名页状态）；检查通过不证明问题结论正确或方法有效。章程只写制度，现值和条目进各目录清单。状态行带 🔒 的卡仅用户可判定触发，agent 只报告与建议。本区门牌 = [AGENTS.md](AGENTS.md)（薄：定位、五道门、状态→下一步、门票与枚举，随第一方文件操作自动注入；规则唯一家仍是本章程与各 README，门牌不复述事实）。
 
-本制度整体借自 `ai_dsh_assitant/_backlog` 工作树；取舍、适配与验证见 [落地 Note](../notes/archived/process/2026-10-09-backlog-issue-lifecycle.md)。2026-10-12 制度显性化（缺陷通道、双轨状态生命周期、agent 门牌）借自 `ai_dsh_loop_advisor/_backlog` 同日同名评审卡（机器本地路径，刻意不链接），落地记录见 [显性化 Note](../notes/archived/process/2026-10-12-backlog-process-made-explicit.md)。2026-11-02 五道门（`待落地`、题名页状态、去向封闭集、审查记录）见 [五道门 Note](../notes/implemented/process/2026-11-02-backlog-five-gates.md)。[退役历史池](_archive/legacy/README.md) 保持历史性质，不收新件，也不是任务源。
+本制度整体借自 `ai_dsh_assitant/_backlog` 工作树；取舍、适配与验证见 [落地 Note](../notes/archived/process/2026-10-09-backlog-issue-lifecycle.md)。2026-10-12 制度显性化（缺陷通道、双轨状态生命周期、agent 门牌）借自 `ai_dsh_loop_advisor/_backlog` 同日同名评审卡（机器本地路径，刻意不链接），落地记录见 [显性化 Note](../notes/archived/process/2026-10-12-backlog-process-made-explicit.md)。2026-11-02 五道门（`待落地`、题名页状态、去向封闭集、审查记录）见 [五道门 Note](../notes/implemented/process/2026-11-02-backlog-five-gates.md)。2026-12-13 `_archive/` 启用 L0 热池 / L1 [`ledger.json`](_archive/ledger.json) / L2 Git 历史三层物理代谢（分池 `README.md`、[`_archive/AGENTS.md`](_archive/AGENTS.md)、`pnpm backlog:gc` 剪枝、`pnpm backlog:history` 回溯），详见 [代谢 Note](../notes/implemented/process/2026-12-13-backlog-archive-metabolism.md)。[退役历史池](_archive/legacy/README.md) 保持历史性质，不收新件，也不是任务源。

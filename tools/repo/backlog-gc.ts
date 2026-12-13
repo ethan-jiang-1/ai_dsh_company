@@ -48,9 +48,6 @@ const SKIP_DIR_NAMES = new Set([
   'coverage',
   '.pnpm-store',
   'company-workspace',
-  'snapshots',
-  'tests',
-  'lib',
 ])
 
 const EXEMPT_ARCHIVE_READMES = new Set([
@@ -91,6 +88,7 @@ function walkLiveMarkdownFiles(root: string): string[] {
       const rel = relative(root, full).replaceAll('\\', '/')
       if (rel === 'notes/archived' || rel === '_backlog/_archive' || rel === 'packages/company-pack/lib') continue
       if (entry.isDirectory()) {
+        if (rel.startsWith('snapshots/')) continue
         walk(full)
       } else if (entry.isFile() && entry.name.endsWith('.md')) {
         out.push(full)
@@ -126,7 +124,7 @@ function recordPinFromArchiveRel(relPath: string, pins: Set<string>): void {
 export function collectLiveArchivePins(root: string): Set<string> {
   const pins = new Set<string>()
   const backtickRe = /`([^`\n]+)`/g
-  const bareArchiveRe = /_backlog\/_archive\/(?:fixed_bugs|settled_issues|research)\/[^\s`'")>\]]+/g
+  const bareArchiveRe = /_backlog\/_archive\/(?:fixed_bugs|settled_issues|research)\/[^\s`'")>\]。，、；：）」』】》]+/g
 
   for (const fullPath of walkLiveMarkdownFiles(root)) {
     const text = readFileSync(fullPath, 'utf8')
@@ -539,14 +537,16 @@ function degradePrunedLinksInRow(
   derived: DerivedPrunedIndex | null,
 ): string {
   return rowLine.replace(/\[([^\]\n]+)\]\(([^)\s]+)\)/g, (full, label: string, rawUrl: string) => {
-    if (/^[a-z]+:/i.test(rawUrl) || rawUrl.startsWith('#')) return full
-    const targetPath = resolve(rowFileDir, rawUrl.split('#')[0] ?? '')
+    const cleanUrl = rawUrl.replace(/^<|>$/g, '')
+    if (/^[a-z]+:/i.test(cleanUrl) || cleanUrl.startsWith('#')) return full
+    const targetPath = resolve(rowFileDir, cleanUrl.split('#')[0] ?? '')
     if (existsSync(targetPath)) return full
     const relTarget = relative(root, targetPath).replaceAll('\\', '/')
     if (derived !== null && isPrunedArchiveRelPath(relTarget, derived)) {
+      const researchMatch = /^_backlog\/_archive\/research\/([^/]+)(?:\/.*)?$/.exec(relTarget)
       const stem = basename(relTarget, '.md')
       const keyMatch = /^(BUG-\d{3,})-/.exec(stem)
-      const queryKey = keyMatch?.[1] ?? stem
+      const queryKey = researchMatch?.[1] ?? keyMatch?.[1] ?? stem
       return `${label}（\`${queryKey}\`）`
     }
     return full

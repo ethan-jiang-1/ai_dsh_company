@@ -11,7 +11,7 @@ import * as backlogLivenessGate from '../../checks/gates/backlog-liveness.ts'
 import * as companyRootCarriersGate from '../../checks/gates/company-root-carriers.ts'
 import * as guardRedRecordGate from '../../checks/gates/guard-red-record.ts'
 import * as retiredPathGate from '../../checks/gates/retired-path.ts'
-import { applyBacklogGc, collectLiveArchivePins, planBacklogGc } from '../../tools/repo/backlog-gc.ts'
+import { applyBacklogGc, collectLiveArchivePins, planBacklogGc, renderArchivePoolReadme } from '../../tools/repo/backlog-gc.ts'
 import { listBacklogEpochs, lookupBacklogHistory, normalizeHistoryQuery } from '../../tools/repo/backlog-history.ts'
 import { readBacklogArchiveLedger } from '../../tools/lib/repo/backlog-ledger.ts'
 
@@ -207,7 +207,13 @@ function buildArchiveRepoFixture(): { root: string; initialSha: string } {
 test('backlog:gc 与 backlog:history 端到端闭环（dry-run / 脏树拒绝 / 剪枝 / 幂等 / L0-L2 / 浅克隆 / 联动门禁）', () => {
   const { root, initialSha } = buildArchiveRepoFixture()
   try {
-    // 0. Live pin extraction covers markdown links + backtick paths
+    // 0. Live pin extraction covers markdown links, backticks, CJK prose, tests/**/*.md, and snapshots/README.md
+    writeFileRel(root, 'tests/pin-check.md', '> Ref: `_backlog/_archive/research/old-topic/`。\n')
+    writeFileRel(root, 'snapshots/README.md', '# snapshots\n\nSee _backlog/_archive/fixed_bugs/BUG-002-pinned.md。\n')
+    const pinsWithTest = collectLiveArchivePins(root)
+    assert.equal(pinsWithTest.has('_backlog/_archive/research/old-topic'), true)
+    assert.equal(pinsWithTest.has('_backlog/_archive/fixed_bugs/BUG-002-pinned.md'), true)
+    rmSync(join(root, 'tests/pin-check.md'))
     const pins = collectLiveArchivePins(root)
     assert.equal(pins.has('_backlog/_archive/fixed_bugs/BUG-002-pinned.md'), true)
     assert.equal(pins.has('_backlog/_archive/settled_issues/261015-pinned.md'), true)
@@ -310,6 +316,21 @@ test('backlog:gc 与 backlog:history 端到端闭环（dry-run / 脏树拒绝 / 
 
     assert.throws(() => lookupBacklogHistory(root, 'BUG-9999'), /未在 L0 活池或 L1\+L2 历史账本中找到/)
 
+    // 5b. Path traversal / slash-separated stem rejection (P5 Blocker 1)
+    assert.throws(() => lookupBacklogHistory(root, '_backlog/../package.json'), /查询路径非法/)
+    assert.throws(() => lookupBacklogHistory(root, '../../README'), /查询路径非法/)
+    assert.throws(() => lookupBacklogHistory(root, 'foo/bar'), /不能包含斜杠/)
+
+    // 5c. renderArchivePoolReadme degrades pruned research/settled_issues links cleanly to topic slug / key
+    writeFileRel(
+      root,
+      '_backlog/_archive/research/README.md',
+      '| 名头 | 材料 | 历史消费者 | 产出的卡 | 归档 |\n|---|---|---|---|---|\n'
+      + '| [pinned-topic/](pinned-topic/README.md) | 1 份 | [old](../research/old-topic/README.md) | — | 2026-10-02 |\n',
+    )
+    const degradedResearchReadme = renderArchivePoolReadme(root, 'research')
+    assert.equal(degradedResearchReadme.includes('old（`old-topic`）'), true)
+
     // 6. Coupled gates stay green after real GC
     const liveMsgs = runGateMsgs(backlogLivenessGate, root)
     assert.equal(liveMsgs.some(m => m.startsWith('OK backlog-liveness')), true, liveMsgs.join(' | '))
@@ -355,8 +376,27 @@ test('backlog:gc 与 backlog:history 端到端闭环（dry-run / 脏树拒绝 / 
       true,
     )
 
-    // 7e. company-root-carriers passes smoke when carrier registry dir isn't even failing ledger lookup
-    assert.equal(typeof companyRootCarriersGate.run, 'function')
+    // 7e. company-root-carriers resolves pruned cold BUG-001 via ledger.json and fails dangling BUG-9999 (P5 Blocker 3)
+    writeFileRel(root, 'packages/company-pack/src/host/dummy.ts', '// dummy host\n')
+    const runCarrierCheck = (bug: string): string[] => {
+      const msgs: string[] = []
+      companyRootCarriersGate.run({
+        root,
+        ok: msg => msgs.push(`OK ${msg}`),
+        fail: (g, msg) => msgs.push(`FAIL ${g}: ${msg}`),
+        carriers: [],
+        exempt: [],
+        markdownPrimitives: [],
+        tooling: [],
+        knownGap: [{ kind: 'writer', module: 'packages/company-pack/src/host/dummy.ts', bug }],
+      })
+      return msgs
+    }
+    assert.equal(runCarrierCheck('BUG-001').some(m => m.startsWith('OK company-root-carriers')), true)
+    assert.equal(
+      runCarrierCheck('BUG-9999').some(m => m.startsWith('FAIL company-root-carriers:') && m.includes('BUG-9999 卡不存在')),
+      true,
+    )
 
     // 8. Shallow clone / missing parentSha commit yields explicit fetch instruction
     const headSha = runGitChecked(root, ['rev-parse', 'HEAD'])
