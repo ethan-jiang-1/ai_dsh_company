@@ -98,12 +98,16 @@ export function buildCensus({
   return { smokes, probes, gateCount, specCount, gateTestCount, laneCounts, classes, failureClassOf, consumers, noConsumer }
 }
 
+function consumerState(count: number): string {
+  return count > 0 ? '有' : '0（无消费者）'
+}
+
 export function renderCensus(model: CensusModel): string {
   const lines: string[] = []
   lines.push('# 测试资产盘子（生成物，勿手改）')
   lines.push('')
   lines.push('> 生成 = `pnpm exec tsx tools/repo/test-census.ts --write`；一致性门 = `tests/repo/budget/test-census.spec.ts`（不一致即红）。')
-  lines.push('> 数据源 = `tools/lib/core/asset-lanes.ts`（登记 + lane）+ 盘上目录计数；失败类词表 = `tests/failure-classes.md`。')
+  lines.push('> 数据源 = `tools/lib/core/asset-lanes.ts`（登记 + lane）+ 门禁目录计数；失败类词表 = `tests/failure-classes.md`。')
   lines.push('')
   lines.push('## 汇总')
   lines.push('')
@@ -112,8 +116,6 @@ export function renderCensus(model: CensusModel): string {
   lines.push(`| 冒烟 | ${model.smokes.length} |`)
   lines.push(`| 探针 | ${model.probes.length} |`)
   lines.push(`| 结构门禁 | ${model.gateCount} |`)
-  lines.push(`| keyless spec 文件 | ${model.specCount} |`)
-  lines.push(`| 门禁自测（tests/checks） | ${model.gateTestCount} |`)
   lines.push(`| fast lane | ${String(model.laneCounts.fast)} |`)
   lines.push(`| surface lane | ${String(model.laneCounts.surface)} |`)
   lines.push(`| weekly lane | ${String(model.laneCounts.weekly)} |`)
@@ -132,8 +134,8 @@ export function renderCensus(model: CensusModel): string {
   lines.push('')
   lines.push(
     '`shape` = example | generator | model | meta（当前默认 example）；'
-    + '`replaceBy` / `retireWhen` = 替代资产 / 退役条件（— = 未排期）。'
-    + '`消费者` = 自动调度 lane 数 + 代码/夹具引用与 CLI/docs 脚本路径引用文件数。',
+    + '`replaceBy` / `retireWhen` = 替代资产 / 退役条件（— = 未排期）；'
+    + '`消费者` = 存在性（`有` = 有自动 lane 或代码/文档/夹具引用；`0（无消费者）` = 孤儿，防增删 spec 抖动计数）。',
   )
   lines.push('')
   lines.push('## 冒烟')
@@ -143,7 +145,7 @@ export function renderCensus(model: CensusModel): string {
   for (const asset of model.smokes) {
     const line =
       `| ${asset.name} | ${String(asset.kind)} | ${laneLabel(asset)} | ${model.failureClassOf(asset.name)} `
-      + `| ${asset.shape ?? 'example'} | ${model.consumers[asset.name] ?? 0} |`
+      + `| ${asset.shape ?? 'example'} | ${consumerState(model.consumers[asset.name] ?? 0)} |`
     lines.push(line)
   }
   lines.push('')
@@ -154,7 +156,7 @@ export function renderCensus(model: CensusModel): string {
   for (const probe of model.probes) {
     lines.push(
       `| ${probe.name} | ${String(probe.domain)} | ${model.failureClassOf(probe.name)} | `
-      + `${probe.shape ?? 'example'} | ${model.consumers[probe.name] ?? 0} |`,
+      + `${probe.shape ?? 'example'} | ${consumerState(model.consumers[probe.name] ?? 0)} |`,
     )
   }
   return `${lines.join('\n')}\n`

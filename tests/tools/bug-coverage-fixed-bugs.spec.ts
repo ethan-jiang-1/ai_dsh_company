@@ -6,7 +6,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { fixedBugs } from '../../tools/lib/repo/bug-coverage.ts'
+import { coverageReport, fixedBugs, renderCoverage } from '../../tools/lib/repo/bug-coverage.ts'
 
 function card(status: string, opened = '2026-11-20'): string {
   return ['---', `status: ${status}`, 'severity: P2', `opened: ${opened}`, '---', '', '# BUG-999：示例', ''].join('\n')
@@ -28,6 +28,39 @@ describe('fixedBugs：目录里有撤回卡时只收「已修」', () => {
       expect(bugs.map(bug => bug.id)).toEqual(['901', '904'])
       expect(bugs[0]?.opened).toBe('2026-11-20')
       expect(bugs[1]?.opened).toBe('—')
+    } finally { rmSync(root, { recursive: true, force: true }) }
+  })
+
+  it('去行号与头扫描：增删注释行号位移及 >2KB 头部均不引起产物抖动或丢卡（Issue 3）', () => {
+    const root = mkdtempSync(join(tmpdir(), 'bugcov-stable-'))
+    try {
+      const dir = join(root, '_backlog/_archive/fixed_bugs')
+      mkdirSync(dir, { recursive: true })
+      const longFrontmatter = `note: ${'x'.repeat(2200)}`
+      writeFileSync(
+        join(dir, 'BUG-901-long-header.md'),
+        ['---', 'status: 已修', 'severity: P2', 'opened: 2026-11-20', longFrontmatter, '---', '', '# BUG-901：长头', ''].join('\n'),
+      )
+      const specDir = join(root, 'tests/unit')
+      mkdirSync(specDir, { recursive: true })
+      const specPath = join(specDir, 'demo.spec.ts')
+      const baseSpec = [
+        "import { it } from 'vitest'",
+        "it('守卫 1（BUG-901）', () => {})",
+        "it('守卫 2（BUG-901）', () => {})",
+      ].join('\n')
+      writeFileSync(specPath, baseSpec)
+
+      const firstModel = coverageReport(root)
+      const firstMd = renderCoverage(firstModel)
+      expect(firstModel.rows[0]?.title).toBe('BUG-901：长头')
+      expect(firstModel.covered[0]?.guards).toEqual(['tests/unit/demo.spec.ts'])
+      expect(firstMd).not.toContain('.spec.ts:')
+
+      // 在测试上方插入 10 行注释导致行号位移，渲染产物须 100% 字节相等
+      writeFileSync(specPath, `${Array.from({ length: 10 }, (_, i) => `// shift ${String(i)}`).join('\n')}\n${baseSpec}`)
+      const shiftedMd = renderCoverage(coverageReport(root))
+      expect(shiftedMd).toBe(firstMd)
     } finally { rmSync(root, { recursive: true, force: true }) }
   })
 })

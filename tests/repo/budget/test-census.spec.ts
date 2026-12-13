@@ -31,9 +31,9 @@ describe('资产盘子与负债上限棘轮（census + P2 硬顶）', () => {
   it('tests/CENSUS.generated.md 与注册表/盘面一致（漂了就跑 --write）', () => {
     const { gateCount, specCount, gateTestCount } = countProjectSurface(ROOT)
     const consumers = consumerCount(ROOT, [...ASSETS, ...PROBES])
-    const expected = renderCensus(
-      buildCensus({ smokes: ASSETS, probes: PROBES, gateCount, specCount, gateTestCount, failureClassOf, consumers }),
-    )
+    const model = buildCensus({ smokes: ASSETS, probes: PROBES, gateCount, specCount, gateTestCount, failureClassOf, consumers })
+    expect(model.noConsumer, '所有登记资产必须有至少一个消费者（禁止孤儿资产）').toBe(0)
+    const expected = renderCensus(model)
     const current = readFileSync(join(ROOT, 'tests/CENSUS.generated.md'), 'utf8')
     expect(current, 'census 是生成物：运行 pnpm exec tsx tools/repo/test-census.ts --write').toBe(expected)
   })
@@ -65,16 +65,21 @@ describe('资产盘子与负债上限棘轮（census + P2 硬顶）', () => {
 
   it('buildCensus + renderCensus 保持未分类计数、缺省消费者与缺省 shape/manualReason 兜底分支', () => {
     const model = buildCensus({
-      smokes: [{ name: 's1', kind: 'classic', lanes: [] }],
+      smokes: [{ name: 's1', kind: 'classic', lanes: [] }, { name: 's2', kind: 'classic', lanes: ['fast'] }],
       probes: [{ name: 'p1', domain: 'team', lanes: [] }],
       gateCount: 1,
       specCount: 2,
-      failureClassOf: name => (name === 's1' ? '纯逻辑' : '未分类'),
+      failureClassOf: name => (name === 's1' || name === 's2' ? '纯逻辑' : '未分类'),
+      consumers: { s2: 3 },
     })
     expect(model.noConsumer).toBe(2)
     const rendered = renderCensus(model)
     expect(rendered).toContain('| 未分类失败类 | 1 |')
-    expect(rendered).toContain('| 门禁自测（tests/checks） | 0 |')
+    expect(rendered).toContain('| 无消费者资产 | 2 |')
+    expect(rendered).not.toContain('keyless spec 文件')
+    expect(rendered).not.toContain('门禁自测（tests/checks）')
+    expect(rendered).toContain('| 有 |')
+    expect(rendered).toContain('| 0（无消费者） |')
     expect(rendered).toContain('手动（未写理由）')
   })
 })

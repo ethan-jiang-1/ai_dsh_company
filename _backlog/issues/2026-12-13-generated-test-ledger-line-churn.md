@@ -1,13 +1,13 @@
 ---
-status: 推敲中
+status: 待落地
 opened: 2026-12-13
 ---
 
 # 推敲：生成式测试台账行号耦合导致 40.7% 提交被迫同步（BUG-COVERAGE / CENSUS 尾税治理）
 
-> 立卡：2026-12-13 ｜ 状态：推敲中 ｜ 类型：Task ｜ 毕业：未定 ｜ 可关闭：否
+> 立卡：2026-12-13 ｜ 状态：待落地 ｜ 类型：Task ｜ 毕业：做 ｜ 可关闭：否
 >
-> **结论/去向**：（推敲中；待定性后填封闭值）
+> **结论/去向**：implementation + note — [bug-coverage](../../tools/lib/repo/bug-coverage.ts) · [test-census](../../tools/lib/repo/test-census.ts) · [BUG-COVERAGE](../../tests/BUG-COVERAGE.generated.md) · [CENSUS](../../tests/CENSUS.generated.md)（方案 A 去行号与易变计数；总 Note 随五片合流落盘）
 
 **问题与期望结果：** 借鉴兄弟仓（`ai_dsh_bsimulation`）对高频改写元数据文件的排查方法，实测本仓近 300 次与全量提交的文件改动频次发现：本仓真正制造合并冲突与收尾同步税的并非覆盖率/静态审计 JSON 基线，而是受控生成文档 `tests/BUG-COVERAGE.generated.md` 与 `tests/CENSUS.generated.md`。其中 `tests/BUG-COVERAGE.generated.md` 因把精确代码行号写进受控 Markdown 并做全串强断言，导致近 300 次提交中 **40.7%（122 次）被迫同步修改**，并因 58 次落入代码路径之外拖累 CI `docs_only` 快速路径。期望结果：保留全部真实质量棘轮（具名守卫只升不降、新修 BUG 必有守卫、门禁/冒烟/探针封顶与零未分类），消除毫无判断价值的精确行号与高频瞬时计数同步税。
 
@@ -37,7 +37,19 @@ opened: 2026-12-13
 2. **`tests/CENSUS.generated.md` 是否同口径收窄或退役**：`tests/repo/budget/test-census.spec.ts` 真正有门禁价值的是 `MAX_GATES` / `MAX_SMOKES` / `MAX_PROBES` 硬顶、探针双向对齐、以及 `未分类 === 0`，而仅因新增 1 份 `.spec.ts` 就逼改 `CENSUS.generated.md` 的同步（近 300 次 55 次）同样属过程噪声；需定夺是移除易变计数字段、还是退役文件仅保留 `test-census.spec.ts` 棘轮断言。
 3. **引用清理与预算联动**：如采用方案 B，需核对 `docs/`、`tests/README.md`、`tools/lib/core/asset-lanes.ts`、`checks/gates/nav-count-claims.ts` 等活指针与 `bug-coverage.spec.ts` 的 669 卡全量 mdast 解析耗时优化。
 
-**下一步：** 用户确认方案 A（去行号/去易变计数）或方案 B（退役受控 `.generated.md` 仅留按需报表与 spec 棘轮）。
+**下一步：** 合入方案 A（去 `:line` 与去易变 spec/消费者精确计数），并随 S4/S5 推送收口。
+
+## 验收标准
+
+- `pnpm exec tsx tools/repo/bug-coverage.ts --write` 生成的 [BUG-COVERAGE.generated.md](../../tests/BUG-COVERAGE.generated.md) 不再输出 `:line` 行号（仅保留去重排序后的守卫文件路径），且 `tests/repo/budget/bug-coverage.spec.ts` 全量棘轮（已修覆盖数只升不降、新缺陷必有守卫、`byGuard` 反查）全绿；
+- `pnpm exec tsx tools/repo/test-census.ts --write` 生成的 [CENSUS.generated.md](../../tests/CENSUS.generated.md) 去掉易变 `keyless spec 文件` / `门禁自测（tests/checks）` 行并将精确消费者计数归一为存活态（`有` / `0（无消费者）`），同时 `tests/repo/budget/test-census.spec.ts` 继续强锁 `MAX_GATES = 72` / `MAX_SMOKES = 20` / `MAX_PROBES = 6` / `未分类 === 0` / `noConsumer === 0`；
+- `pnpm exec vitest run tests/tools/bug-coverage-fixed-bugs.spec.ts tests/repo/budget/bug-coverage.spec.ts tests/repo/budget/test-census.spec.ts` 验证增删注释行号位移与长头部均不造成生成物抖动。
+
+## 落地证据
+
+- Slice 3 已落地：[bug-coverage.ts](../../tools/lib/repo/bug-coverage.ts)（去 `:line` + `readBugHead` 前 2KB 头扫描）、[test-census.ts](../../tools/lib/repo/test-census.ts)（去易变行数与消费者精确计数）、[checks/AGENTS.md](../../checks/AGENTS.md)、[BUG-COVERAGE.generated.md](../../tests/BUG-COVERAGE.generated.md)、[CENSUS.generated.md](../../tests/CENSUS.generated.md)；
+- 测试资产：[bug-coverage-fixed-bugs.spec.ts](../../tests/tools/bug-coverage-fixed-bugs.spec.ts)（行号位移零 diff 与 >2KB 头部回落）、[test-census.spec.ts](../../tests/repo/budget/test-census.spec.ts)（`noConsumer === 0` 与 `有`/`0（无消费者）` 渲染）；
+- 本机实证：`pnpm exec tsx tools/repo/bug-coverage.ts --write` 与 `pnpm exec tsx tools/repo/test-census.ts --write` 后，`bug-coverage.ts` scoped coverage 100%/95%、`test-census.ts` 100%/97.05%，`pnpm typecheck && pnpm lint && pnpm dup && pnpm verify` 全绿。
 
 ## 范围与排除项
 

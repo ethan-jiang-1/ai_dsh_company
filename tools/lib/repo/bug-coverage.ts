@@ -8,7 +8,7 @@
  * `it/test/describe` 行里找 `BUG-<nnn>`。标题没写 BUG 的守卫不计入；所以「无守卫」是
  * **候选缺口**，不是「一定没测」。报告只做账，不自动判红。
  */
-import { readdirSync, readFileSync } from 'node:fs'
+import { closeSync, openSync, readdirSync, readFileSync, readSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { headingSections, parseFrontmatter } from '../core/repo-markdown.ts'
 
@@ -49,6 +49,25 @@ export interface BugCoverageModel {
  * @param root - 仓库根。
  * @returns 真已修卡清单（按编号）。
  */
+const HEAD_SCAN_BYTES = 2048
+
+/** 仅读取卡头部前 2KB 解析 frontmatter 与一级标题；头部超出时按需回落整文件读取。 */
+function readBugHead(filePath: string): string {
+  const buf = Buffer.allocUnsafe(HEAD_SCAN_BYTES)
+  const fd = openSync(filePath, 'r')
+  let bytesRead = 0
+  try {
+    bytesRead = readSync(fd, buf, 0, HEAD_SCAN_BYTES, 0)
+  } finally {
+    closeSync(fd)
+  }
+  const head = buf.toString('utf8', 0, bytesRead)
+  if (bytesRead < HEAD_SCAN_BYTES) return head
+  const fm = parseFrontmatter(head)
+  const hasH1 = headingSections(head, { depth: 1 }).length > 0
+  return fm.present && fm.error === undefined && hasH1 ? head : readFileSync(filePath, 'utf8')
+}
+
 export function fixedBugs(root: string): FixedBugRecord[] {
   const dir = join(root, '_backlog/_archive/fixed_bugs')
   const bugs: FixedBugRecord[] = []
@@ -57,7 +76,7 @@ export function fixedBugs(root: string): FixedBugRecord[] {
     if (match === null) continue
     const id = String(match[1])
     const slug = String(match[2])
-    const text = readFileSync(join(dir, name), 'utf8')
+    const text = readBugHead(join(dir, name))
     const fm = parseFrontmatter(text)
     if (fm.data?.status !== '已修') continue
     const rawOpened = fm.data.opened
@@ -83,21 +102,28 @@ function testFiles(root: string): string[] {
   return out
 }
 
-/** 具名守卫：it/test/describe 行里的 BUG-nnn。 */
+/** 具名守卫：it/test/describe 行里的 BUG-nnn → 去重排序后的守卫文件路径（不锁 `:line` 防尾税）。 */
 export function bugGuards(root: string): Map<string, string[]> {
-  const guards = new Map<string, string[]>()
+  const byId = new Map<string, Set<string>>()
   for (const path of testFiles(root)) {
     const rel = relative(root, path)
     const lines = readFileSync(path, 'utf8').split('\n')
-    lines.forEach((line, index) => {
-      if (!/\b(?:it|test|describe)(?:\.each\([^)]*\))?\s*\(/.test(line)) return
+    for (const line of lines) {
+      if (!/\b(?:it|test|describe)(?:\.each\([^)]*\))?\s*\(/.test(line)) continue
       for (const match of line.matchAll(/BUG-(\d{3})/g)) {
         const id = String(match[1])
-        const list = guards.get(id) ?? []
-        list.push(`${rel}:${String(index + 1)}`)
-        guards.set(id, list)
+        let files = byId.get(id)
+        if (files === undefined) {
+          files = new Set<string>()
+          byId.set(id, files)
+        }
+        files.add(rel)
       }
-    })
+    }
+  }
+  const guards = new Map<string, string[]>()
+  for (const [id, files] of byId) {
+    guards.set(id, [...files].sort())
   }
   return guards
 }
@@ -112,8 +138,7 @@ export function coverageReport(root: string): BugCoverageModel {
   // 反查：守卫资产 → 事故集合（同一文件多条 BUG 标题只算一次）。
   const byGuardMap = new Map<string, Set<string>>()
   for (const row of covered) {
-    for (const site of row.guards) {
-      const file = site.replace(/:\d+$/, '')
+    for (const file of row.guards) {
       const set = byGuardMap.get(file) ?? new Set<string>()
       set.add(row.id)
       byGuardMap.set(file, set)
