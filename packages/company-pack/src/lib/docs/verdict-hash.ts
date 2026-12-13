@@ -83,7 +83,7 @@ export function findVerdictHeaderIndex(lines: readonly string[]): number {
  */
 export function verdictBodySha256(fields: Readonly<Record<string, string>>): string | null {
   const value = fields[BODY_SHA256_FIELD]
-  return (value ?? '') === '' ? null : value
+  return typeof value === 'string' && value !== '' ? value : null
 }
 
 /** Parse verdict file into header line index, fields, and verbatim body text after header. */

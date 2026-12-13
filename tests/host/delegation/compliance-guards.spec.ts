@@ -1208,3 +1208,101 @@ describe('盘外会话按 boot 编制判据，找不到编制时 fail-closed', (
     }
   })
 })
+
+// 负例留证 2026-12-14：BUG-681 —— 判空缺前无条件剥括号、标题整行扫角色、表格按「计数列之前」截断状态，
+// 会把这些真实写法全部判在编并放行 CEO 委派（红）；按主语判据 + 括号空缺 + 表头/短状态格后绿。
+describe('org.md 编制的括号空缺、标题语境、多数值列表格与计数词表', () => {
+  const roster = (text: string): string[] => [...parseOrgRosterDirectReports(text)].sort()
+
+  it('列表括号空缺 / 标题语境 / 三列表格不再激活空缺席位', () => {
+    expect(roster('- VP-Eng: staffed\n- CFO (vacant)\n- COO (removed)\n- CMO（空缺）\n- VP-Sales (0)')).toEqual(['vp-eng'])
+    expect(roster('## Planned Hiring: CMO\n- VP-Eng: Alice')).toEqual(['vp-eng'])
+    expect(roster('## Unstaffed Roles (CFO)\n- VP-Eng: Alice')).toEqual(['vp-eng'])
+    expect(roster('| Role | Band | Status |\n|---|---|---|\n| VP-Eng | 12 | Active |\n| CFO | 10 | vacant |\n| CMO | 10 | 已撤 |\n| COO | 10 | (0人) |')).toEqual(['vp-eng'])
+  })
+
+  it('计数列词表与状态列位置：0 FTE / 0.0 / zero / headcount 0 / not on the roster', () => {
+    expect(roster('| Role | Band | Status |\n|---|---|---|\n| CFO | 1 | vacant |\n- VP-Eng')).toEqual(['vp-eng'])
+    expect(roster('| Role | Count | Status |\n|---|---|---|\n| CFO | 0 FTE | active |\n- VP-Eng')).toEqual(['vp-eng'])
+    expect(roster('| Role | Count | Status |\n|---|---|---|\n| CFO | 0.0 | active |\n- VP-Eng')).toEqual(['vp-eng'])
+    expect(roster('| Role | Count | Status |\n|---|---|---|\n| CFO | zero | active |\n- VP-Eng')).toEqual(['vp-eng'])
+    for (const line of ['- CFO — headcount 0', '- CFO: zero', '- CFO: not on the roster', '- CFO: open', '- CFO: unstaffed', '- CFO: hiring']) {
+      expect(roster(`${line}\n- VP-Eng: staffed`), line).toEqual(['vp-eng'])
+    }
+  })
+
+  it('空缺语境标题下的裸角色列表是取消声明；说明性标题仍不激活', () => {
+    expect(roster('## Vacancies\n- CFO\n- COO\n## Staffed\n- VP-Eng: Alice')).toEqual(['vp-eng'])
+    expect(roster('## Removed seats\n- CFO\n- CMO\n- VP-Eng: Alice')).toEqual(['vp-eng'])
+    // 对照：正常的角色标题与在编表仍生效
+    expect(roster('## CFO\n- VP-Eng: Alice')).toEqual(['cfo', 'vp-eng'])
+  })
+
+  it('CEO 委派对空缺角色的具名工具被拒（守卫层）', () => {
+    const ws = mkdtempSync(join(tmpdir(), 'guard-681-'))
+    mkdirSync(join(ws, '.dsh-company', 'kb'), { recursive: true })
+    const orgText = '- VP-Eng: staffed (Alice)\n- CFO (vacant)\n'
+    const readText = (): string => orgText
+    try {
+      const deny = evaluateCompanyComplianceGuard('ceo', {
+        name: 'cfo',
+        arguments: {},
+        agent: { ctx: new Context(), session: { header: { cwd: ws } } },
+      }, { readText, fileExists: () => true })
+      expect(deny).toContain('Out-of-roster delegation blocked')
+      expect(evaluateCompanyComplianceGuard('ceo', {
+        name: 'vp_eng',
+        arguments: {},
+        agent: { ctx: new Context(), session: { header: { cwd: ws } } },
+      }, { readText, fileExists: () => true })).toBeUndefined()
+    } finally {
+      rmSync(ws, { recursive: true, force: true })
+    }
+  })
+})
+
+// 负例留证 2026-12-14：BUG-700/701 —— 冒名分支只认字面 `subagent`/`subagent_fork`、具名工具不查 `name`
+// 参数、owner 表漏 ceo.md/cmo.md/<role>-review.md ⇒ 下列用例放行（红）；按 spawn 通道族 + owner 函数后绿。
+describe('冒名通道与代笔 owner 覆盖', () => {
+  const ws = mkdtempSync(join(tmpdir(), 'guard-700-701-'))
+  mkdirSync(join(ws, '.dsh-company', 'kb'), { recursive: true })
+  afterAll(() => { rmSync(ws, { recursive: true, force: true }) })
+  const orgText = '- CEO: root\n- CFO: Alice\n- VP-Sales: Bob\n- VP-Eng: Carol\n'
+  const exec = (name: string, args: Record<string, unknown>) => ({
+    name,
+    arguments: args,
+    agent: { ctx: new Context(), session: { header: { cwd: ws } } },
+  })
+  const guard = (preset: string, name: string, args: Record<string, unknown>) =>
+    evaluateCompanyComplianceGuard(preset, exec(name, args), {
+      readText: (absPath: string) => absPath.endsWith('org.md') ? orgText : undefined,
+      fileExists: () => true,
+    })
+
+  it('通用子代理通道（含 subagent_research）与具名工具的 name 参数都拦公司职能冒名', () => {
+    for (const tool of ['subagent', 'subagent_fork', 'subagent_research']) {
+      expect(guard('ceo', tool, { name: 'cfo' }), tool).toContain('must not impersonate')
+      expect(guard('ceo', tool, { name: 'vp-sales' }), tool).toContain('must not impersonate')
+      expect(guard('ceo', tool, { name: 'pricing-analyst' }), tool).toBeUndefined()
+    }
+    // 具名工具点名另一个公司职能 = 冒名；点自己的职能或工作名放行
+    expect(guard('ceo', 'cfo', { name: 'vp-sales' })).toContain('different company function')
+    expect(guard('ceo', 'cfo', { name: 'cfo' })).toBeUndefined()
+    expect(guard('ceo', 'vp_eng', { name: 'backend-worker' })).toBeUndefined()
+  })
+
+  it('owner 表覆盖 ceo.md / cmo.md 与 <role>-review.md', () => {
+    const write = (preset: string, file: string) => guard(preset, 'write', {
+      file_path: join(ws, '.dsh-company/deliverables/m1/drafts', file),
+      content: 'x',
+    })
+    expect(write('cfo', 'ceo.md')).toContain('Ghostwriting blocked')
+    expect(write('cfo', 'cmo.md')).toContain('Ghostwriting blocked')
+    expect(write('vp-eng', 'cfo-review.md')).toContain('Ghostwriting blocked')
+    expect(write('cfo', 'cfo-review.md')).toBeUndefined()
+    expect(write('ceo', 'ceo.md')).toBeUndefined()
+    // 对照：final 独占与未知草稿的既有语义不变
+    expect(guard('vp-eng', 'write', { file_path: join(ws, '.dsh-company/deliverables/m1/final.md'), content: 'x' }))
+      .toContain('belongs exclusively to CEO')
+  })
+})

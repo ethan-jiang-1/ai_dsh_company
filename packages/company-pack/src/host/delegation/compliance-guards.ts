@@ -26,6 +26,9 @@ import { extractApplyPatchPaths } from '../fs/workspace-fence-rules.ts'
 import { injectEachAgent } from '../run-bundle/for-each-agent.ts'
 
 const COMPANY_ROLE_SET = new Set(['ceo', 'cmo', 'vp-eng', 'vp-sales', 'coo', 'cfo'])
+
+/** 通用子代理通道（`subagent` / `subagent_fork` / `subagent_research` 同 schema，BUG-700）。 */
+const GENERIC_SPAWN_TOOLS: ReadonlySet<string> = new Set(['subagent', 'subagent_fork', 'subagent_research'])
 const DEFAULT_DIRECT_REPORTS = ['cmo', 'vp-eng', 'vp-sales', 'coo', 'cfo'] as const
 
 function isCompanyScopedPreset(preset: string | undefined): preset is string {
@@ -33,6 +36,8 @@ function isCompanyScopedPreset(preset: string | undefined): preset is string {
 }
 
 const DRAFT_OWNER_BY_FILE: Readonly<Record<string, string>> = {
+  'ceo.md': 'ceo',
+  'cmo.md': 'cmo',
   'mrd.md': 'cmo',
   'strs.md': 'cmo',
   'prd.md': 'vp-eng',
@@ -40,6 +45,18 @@ const DRAFT_OWNER_BY_FILE: Readonly<Record<string, string>> = {
   'cfo.md': 'cfo',
   'coo.md': 'coo',
   'vp-sales.md': 'vp-sales',
+}
+
+/**
+ * 草稿文件的所有者：直接表 + `<role>-review.md` 模式（BUG-701）。
+ * 未知文件返回 undefined（保持既有放行；meta.md 等收敛维护者例外）。
+ */
+function draftOwnerOf(file: string): string | undefined {
+  const direct = DRAFT_OWNER_BY_FILE[file]
+  if (direct !== undefined) return direct
+  const review = /^(.+)-review\.md$/.exec(file)
+  if (review === null) return undefined
+  return canonicalRoleName(review[1])
 }
 
 const ROLE_ALIASES: Readonly<Record<string, string>> = {
@@ -235,7 +252,7 @@ const ORG_ROLE_TOKEN_PATTERNS: ReadonlyArray<readonly [string, RegExp]> = [
 
 const ORG_VACANCY_RE = new RegExp(
   [
-    '\\b(?:vacant|removed|unfilled|eliminated|inactive|tbd|none|unassigned|open\\s+seats?)\\b',
+    '\\b(?:vacant|removed|unfilled|eliminated|inactive|tbd|none|unassigned|open|unstaffed|hiring|open\\s+seats?)\\b',
     '\\bn\\/a\\b',
     '\\bnot\\s+(?:staffed|filled|hired|active|appointed)\\b',
     '(?:\\u7a7a\\u7f3a|\\u672a\\u8bbe|\\u672a\\u914d\\u7f6e|\\u7f3a\\u7f16|\\u88c1\\u64a4|\\u5df2\\u64a4|\\u6682\\u65e0|\\u5f85\\u62db)',
@@ -248,6 +265,10 @@ const ORG_ZERO_COUNT_RE = new RegExp(
     '[:\\uff1a=(,\\uff0c]\\s*0(?![\\d.])',
     '[(\\uff08]\\s*(?:[^)\\uff09]*[,\\uff0c]\\s*)?0\\s*[)\\uff09]',
     '\\b0\\s*(?:(?:people|staff|seats?)\\b|\\u4eba|\\u540d)',
+    '\\b(?:headcount|count|seats?|staff)\\s*[:=\\uff1a]?\\s*0(?![\\d.])',
+    '\\b0(?:\\.0+)?\\s*(?:fte|people|staff|seats?)\\b',
+    '\\bzero\\b',
+    '\\bnot\\s+on\\s+the\\s+roster\\b',
   ].join('|'),
   'i',
 )
@@ -255,10 +276,13 @@ const ORG_STRIKE_RE = /~~([^~]+)~~/g
 const ORG_TABLE_SEPARATOR_RE = /^\|?(?:\s*:?-{3,}:?\s*\|)+(?:\s*:?-{3,}:?\s*\|?)?$/
 const ORG_BARE_ROLE_RE = /^\s*(?:vp[-_\s]?eng|vp[-_\s]?sales|vp[-_\s]?cmo|vpeng|vpsales|vpcmo|cmo|coo|cfo)\s*$/i
 const ORG_KV_ROLE_RE = /^\s*(?:vp[-_\s]?eng|vp[-_\s]?sales|vp[-_\s]?cmo|vpeng|vpsales|vpcmo|cmo|coo|cfo)\s*[:\uff1a=]/i
-const ORG_BOLD_INT_RE = /^\*{0,2}(\d+)\*{0,2}$/
+const ORG_BOLD_INT_RE = /^\*{0,2}(\d+(?:\.\d+)?)\*{0,2}\s*(?:fte|people|staff|seats?)?$/i
+const ORG_ZERO_WORD_RE = /^\*{0,2}zero\*{0,2}$/i
 
 function parseNumericCell(cell: string): number | undefined {
-  const m = ORG_BOLD_INT_RE.exec(cell.trim())
+  const value = cell.trim()
+  if (ORG_ZERO_WORD_RE.test(value)) return 0
+  const m = ORG_BOLD_INT_RE.exec(value)
   return m === null ? undefined : Number(m[1])
 }
 
@@ -278,6 +302,37 @@ const ORG_LEAD_ROLE_RE = /^(?:vp[-_\s]?eng|vp[-_\s]?sales|vp[-_\s]?cmo|vpeng|vps
 
 /** 尾随括号注释（`(contractors: none)` / `（空）`）：状态另有专列，注释里的字不能判在编/空缺。 */
 const ORG_PAREN_NOTE_RE = /\([^)]*\)|\uff08[^\uff09]*\uff09/g
+
+/**
+ * 括号里**只有**一个空缺/零编制标记（`(vacant)` / `（空缺）` / `(0)` / `(0人)`）才算状态；
+ * `(contractors: none)` 这类职责补充说明不算——状态列另有专列（BUG-681）。
+ */
+const ORG_PAREN_VACANCY_WORDS = 'vacant|removed|unfilled|eliminated|inactive|tbd|unassigned|open|unstaffed|hiring|none|n\\/a'
+const ORG_PAREN_VACANCY_COUNT = '0(?:\\.0+)?(?:\\s*(?:fte|people|staff|seats?|\\u4eba|\\u540d))?'
+const ORG_PAREN_VACANCY_CJK = '\\u7a7a\\u7f3a|\\u672a\\u8bbe|\\u672a\\u914d\\u7f6e|\\u7f3a\\u7f16'
+  + '|\\u88c1\\u64a4|\\u5df2\\u64a4|\\u6682\\u65e0|\\u5f85\\u62db'
+const ORG_PAREN_VACANCY_RE = new RegExp(
+  `^(?:\\(|\\uff08)\\s*\\*{0,2}(?:${ORG_PAREN_VACANCY_WORDS}|${ORG_PAREN_VACANCY_COUNT}|${ORG_PAREN_VACANCY_CJK})\\*{0,2}\\s*(?:\\)|\\uff09)$`,
+  'i',
+)
+
+/** 空缺/撤销语境标题：其下的裸角色列表是「取消声明」，不是在编声明（BUG-681）。 */
+const ORG_VACANCY_SECTION_RE = new RegExp(
+  ['vacanc', 'unstaffed', 'removed\\s+seats?', 'open\\s+(?:roles|seats)', '\\u7a7a\\u7f3a', '\\u5f85\\u62db', '\\u5df2\\u64a4', '\\u88c1\\u64a4']
+    .join('|'),
+  'i',
+)
+
+/** 短状态格才算状态列（职责长句里的 `none` 不误杀；BUG-681）。 */
+const ORG_STATUS_CELL_MAX = 24
+
+function isShortStatusCell(cell: string): boolean {
+  return cell.trim() !== '' && cell.trim().length <= ORG_STATUS_CELL_MAX && !/[;\uff1b]/.test(cell)
+}
+
+const ORG_STATUS_HEADER_RE = /^(?:status|state|seat\s*status|\u72b6\u6001)$/i
+const ORG_COUNT_HEADER_RE = /^(?:count|headcount|seats?|fte|\u4eba\u6570|\u7f16\u5236)$/i
+const ORG_IDENTITY_HEADER_RE = /^(?:position|role|function|title|\u804c\u4f4d|\u89d2\u8272)$/i
 
 /**
  * 条目主语角色：只有「第一个分隔符之前整段就是角色名」才算编制声明。
@@ -306,8 +361,11 @@ function recordOrgLineRoles(
   const rest = text.replace(ORG_STRIKE_RE, ' ')
   const roles = leadOnly ? orgLeadRoles(rest) : rolesMentionedInText(rest)
   if (roles.length === 0) return
+  // BUG-681：先看括号里的空缺/零编制标记，再清掉辅助括号——不能在判状态前无条件抹掉。
+  const parenVacancy = (rest.match(ORG_PAREN_NOTE_RE) ?? []).some(segment => ORG_PAREN_VACANCY_RE.test(segment))
   const statusText = leadOnly ? rest.replace(ORG_PAREN_NOTE_RE, ' ') : rest
   const isInactive = forceInactive
+    || parenVacancy
     || ORG_VACANCY_RE.test(statusText)
     || ORG_ZERO_COUNT_RE.test(statusText)
   const target = isInactive ? inactive : active
@@ -334,6 +392,9 @@ export function parseOrgRosterDirectReports(orgText: string | undefined): Readon
   const active = new Set<string>()
   const inactive = new Set<string>()
   let inCodeFence = false
+  let sectionInactive = false
+  let tableHeader: readonly string[] | undefined
+  let pendingPipeRow: readonly string[] | undefined
 
   for (const rawLine of cleanText.split(/\r?\n/)) {
     const trimmed = rawLine.trim()
@@ -341,30 +402,55 @@ export function parseOrgRosterDirectReports(orgText: string | undefined): Readon
       inCodeFence = !inCodeFence
       continue
     }
-    if (inCodeFence || trimmed === '' || trimmed.startsWith('>')) continue
+    if (inCodeFence || trimmed === '' || trimmed.startsWith('>')) {
+      if (trimmed === '') {
+        tableHeader = undefined
+        pendingPipeRow = undefined
+      }
+      continue
+    }
 
     const heading = /^(#{1,6})\s+(.*)$/.exec(trimmed)
     if (heading !== null) {
-      recordOrgLineRoles(heading[2] ?? '', false, active, inactive)
+      // BUG-681：标题只在其主语就是角色时声明席位（`## CFO`），介绍性/规划性标题
+      // （`## Planned Hiring: CMO` / `## Unstaffed Roles (CFO)`）不得激活角色。
+      const headingText = heading[2] ?? ''
+      sectionInactive = ORG_VACANCY_SECTION_RE.test(headingText)
+      recordOrgLineRoles(headingText, sectionInactive, active, inactive, true)
+      tableHeader = undefined
+      pendingPipeRow = undefined
       continue
     }
 
     if (trimmed.startsWith('|')) {
-      if (ORG_TABLE_SEPARATOR_RE.test(trimmed)) continue
-      const cells = trimmed.replace(/^\|/, '').replace(/\|$/, '').split('|').map(c => c.trim())
-      if (
-        cells.length >= 2
-        && /^(?:position|role|function|title|\u804c\u4f4d|\u89d2\u8272)$/i.test(cells[0] ?? '')
-        && /^(?:count|headcount|status|seats?|\u4eba\u6570|\u72b6\u6001)$/i.test(cells[1] ?? '')
-      ) {
+      if (ORG_TABLE_SEPARATOR_RE.test(trimmed)) {
+        tableHeader = pendingPipeRow
+        pendingPipeRow = undefined
         continue
       }
+      const cells = trimmed.replace(/^\|/, '').replace(/\|$/, '').split('|').map(c => c.trim())
+      if (tableHeader === undefined) {
+        // 没有表头分隔行的单行/首行表格：先记为疑似表头，同时按数据行处理（兼容既有夹具）。
+        if (
+          cells.length >= 2
+          && ORG_IDENTITY_HEADER_RE.test(cells[0] ?? '')
+          && (ORG_COUNT_HEADER_RE.test(cells[1] ?? '') || ORG_STATUS_HEADER_RE.test(cells[1] ?? ''))
+        ) {
+          pendingPipeRow = cells
+          continue
+        }
+      }
+      const header = tableHeader
       const identityText = cells.length >= 3 && parseNumericCell(cells[2] ?? '') !== undefined
         ? `${cells[0] ?? ''} ${cells[1] ?? ''}`
         : (cells[0] ?? '')
+      const identityCols = identityText === (cells[0] ?? '') ? 1 : 2
       let count: number | undefined
       let countIdx = -1
-      for (let i = 1; i < cells.length; i += 1) {
+      const headerCountIdx = header === undefined
+        ? -1
+        : header.findIndex(cell => ORG_COUNT_HEADER_RE.test(cell))
+      for (let i = Math.max(1, headerCountIdx === -1 ? 1 : headerCountIdx); i < cells.length; i += 1) {
         const parsed = parseNumericCell(cells[i] ?? '')
         if (parsed !== undefined) {
           count = parsed
@@ -372,9 +458,17 @@ export function parseOrgRosterDirectReports(orgText: string | undefined): Readon
           break
         }
       }
-      // With explicit Count > 0, ignore trailing responsibility notes (e.g. "none", "0 people").
-      const statusSlice = count === undefined ? cells.slice(1) : cells.slice(1, countIdx)
-      const rowDetails = statusSlice.join(' ')
+      const statusIdxs = header === undefined
+        ? []
+        : header.flatMap((cell, index) => (ORG_STATUS_HEADER_RE.test(cell) ? [index] : []))
+      // 状态格 = 表头点名的 Status 列，或任何「短状态格」（排除 identity 列与计数列）。
+      // 不再用 `cells.slice(1, countIdx)` 截断——职级/Band 数字列之后的 vacant/已撤/(0人) 会丢（BUG-681）。
+      const statusCells = cells.filter((cell, index) => {
+        if (index < identityCols || index === countIdx) return false
+        if (statusIdxs.length > 0 && !statusIdxs.includes(index)) return false
+        return statusIdxs.length > 0 || isShortStatusCell(cell)
+      })
+      const rowDetails = statusCells.join(' ')
       const rowInactive = count === 0
         || ORG_VACANCY_RE.test(identityText)
         || ORG_ZERO_COUNT_RE.test(identityText)
@@ -386,7 +480,10 @@ export function parseOrgRosterDirectReports(orgText: string | undefined): Readon
 
     const listMatch = /^(?:[-*+]|\d+[.)])\s+(.*)$/.exec(trimmed)
     if (listMatch !== null || ORG_KV_ROLE_RE.test(trimmed) || ORG_BARE_ROLE_RE.test(trimmed)) {
-      recordOrgLineRoles(listMatch !== null ? (listMatch[1] ?? '') : trimmed, false, active, inactive, true)
+      const item = listMatch !== null ? (listMatch[1] ?? '') : trimmed
+      // 空缺语境标题只把**裸角色列表**当取消声明；`- VP-Eng: Alice` 这类明确声明照常判在编。
+      const bare = ORG_BARE_ROLE_RE.test(item.trim())
+      recordOrgLineRoles(item, sectionInactive && bare, active, inactive, true)
     }
   }
 
@@ -426,7 +523,7 @@ export function evaluateCompanyComplianceGuard(
       }
 
       if (target.draftFile !== undefined) {
-        const owner = DRAFT_OWNER_BY_FILE[target.draftFile]
+        const owner = draftOwnerOf(target.draftFile)
         const knownActor = COMPANY_ROLE_SET.has(effectiveRole) || isSupportPreset(effectiveRole)
         if (owner !== undefined && knownActor) {
           const permittedProducer = target.draftFile === 'prd.md' && effectiveRole === 'quality-loop-producer'
@@ -480,10 +577,18 @@ export function evaluateCompanyComplianceGuard(
       const listed = allowedRoster.size > 0 ? [...allowedRoster].sort().join(', ') : 'none'
       return `Out-of-roster delegation blocked: "${exec.name}" ("${namedVpTarget}") is not on .dsh-company/kb/org.md (rostered direct reports: ${listed}). Update org.md or report the seat gap to the user.`
     }
+    // BUG-700：具名工具同样带开放 `name` 参数——点名另一个公司职能就是冒名，与通用通道同判据。
+    const requestedName = extractSpawnName(exec.arguments)
+    const requestedRole = canonicalRoleName(requestedName)
+    if (requestedName !== undefined && requestedRole !== undefined && requestedRole !== namedVpTarget) {
+      return `Named delegation "${exec.name}" must not spawn "${requestedName}" (a different company function). Name the worker after the tool's own role or a work name.`
+    }
     return undefined
   }
 
-  if (isCompanyScopedPreset(effectiveRole) && (exec.name === 'subagent' || exec.name === 'subagent_fork')) {
+  // BUG-700：CEO preset 实际使用的通用委托行是 `subagent_research`，不是字面 `subagent`；
+  // 按「该工具是不是通用 spawn 通道」识别，而不是按某一个工具名。
+  if (isCompanyScopedPreset(effectiveRole) && GENERIC_SPAWN_TOOLS.has(exec.name)) {
     const rawName = extractSpawnName(exec.arguments)
     if (rawName === undefined) return undefined
     const exactKey = rawName.trim().toLowerCase().replace(/[\s_]+/g, '-')
