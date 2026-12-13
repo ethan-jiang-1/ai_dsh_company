@@ -48,6 +48,7 @@ const ROLE_ALIASES: Readonly<Record<string, string>> = {
   vpeng: 'vp-eng',
   vp_cmo: 'cmo',
   'vp-cmo': 'cmo',
+  vpcmo: 'cmo',
   cmo: 'cmo',
   vp_sales: 'vp-sales',
   'vp-sales': 'vp-sales',
@@ -204,28 +205,41 @@ function parseDeliverableTarget(rawPath: string, cwd: string | undefined): Parse
 }
 
 const ORG_ROLE_TOKEN_PATTERNS: ReadonlyArray<readonly [string, RegExp]> = [
-  ['cmo', /(?:^|[^a-z0-9-])(?:vp[-_]?cmo|cmo)(?:[^a-z0-9-]|$)/i],
-  ['vp-eng', /(?:^|[^a-z0-9-])(?:vp[-_]?eng|vpeng)(?:[^a-z0-9-]|$)/i],
-  ['vp-sales', /(?:^|[^a-z0-9-])(?:vp[-_]?sales|vpsales)(?:[^a-z0-9-]|$)/i],
+  ['cmo', /(?:^|[^a-z0-9-])(?:vp[-_\s]?cmo|cmo)(?:[^a-z0-9-]|$)/i],
+  ['vp-eng', /(?:^|[^a-z0-9-])(?:vp[-_\s]?eng|vpeng)(?:[^a-z0-9-]|$)/i],
+  ['vp-sales', /(?:^|[^a-z0-9-])(?:vp[-_\s]?sales|vpsales)(?:[^a-z0-9-]|$)/i],
   ['coo', /(?:^|[^a-z0-9-])coo(?:[^a-z0-9-]|$)/i],
   ['cfo', /(?:^|[^a-z0-9-])cfo(?:[^a-z0-9-]|$)/i],
 ]
 
 const ORG_VACANCY_RE = new RegExp(
   [
-    '\\b(?:vacant|removed|unfilled|eliminated|tbd|none|unassigned|open\\s+seat)\\b',
+    '\\b(?:vacant|removed|unfilled|eliminated|inactive|tbd|none|unassigned|open\\s+seats?)\\b',
+    '\\bn\\/a\\b',
     '\\bnot\\s+(?:staffed|filled|hired|active|appointed)\\b',
-    '(?:\\u7a7a\\u7f3a|\\u672a\\u8bbe|\\u88c1\\u64a4|\\u5df2\\u64a4|\\u6682\\u65e0|\\u5f85\\u62db)',
+    '(?:\\u7a7a\\u7f3a|\\u672a\\u8bbe|\\u672a\\u914d\\u7f6e|\\u7f3a\\u7f16|\\u88c1\\u64a4|\\u5df2\\u64a4|\\u6682\\u65e0|\\u5f85\\u62db)',
   ].join('|'),
   'i',
 )
 
-const ORG_ZERO_COUNT_RE = /(?:[:=(,]\s*0\b|\(\s*(?:[^)]*,\s*)?0\s*\)|\b0\s*(?:people|staff|seats?|\u4eba|\u540d)\b)/i
-const ORG_SKIP_SECTION_RE = /^#{1,6}\s+(?:company\s+facts|notes|history|changelog|rules|derived|appendix)\b/i
+const ORG_ZERO_COUNT_RE = new RegExp(
+  [
+    '[:\\uff1a=(,\\uff0c]\\s*0(?![\\d.])',
+    '[(\\uff08]\\s*(?:[^)\\uff09]*[,\\uff0c]\\s*)?0\\s*[)\\uff09]',
+    '\\b0\\s*(?:(?:people|staff|seats?)\\b|\\u4eba|\\u540d)',
+  ].join('|'),
+  'i',
+)
 const ORG_STRIKE_RE = /~~([^~]+)~~/g
 const ORG_TABLE_SEPARATOR_RE = /^\|?(?:\s*:?-{3,}:?\s*\|)+(?:\s*:?-{3,}:?\s*\|?)?$/
-const ORG_BARE_ROLE_RE = /^\s*(?:vp[-_\s]?eng|vp[-_\s]?sales|vp[-_\s]?cmo|vpeng|vpsales|cmo|coo|cfo)\s*$/i
-const ORG_KV_ROLE_RE = /^\s*(?:vp[-_\s]?eng|vp[-_\s]?sales|vp[-_\s]?cmo|vpeng|vpsales|cmo|coo|cfo)\s*[:=]/i
+const ORG_BARE_ROLE_RE = /^\s*(?:vp[-_\s]?eng|vp[-_\s]?sales|vp[-_\s]?cmo|vpeng|vpsales|vpcmo|cmo|coo|cfo)\s*$/i
+const ORG_KV_ROLE_RE = /^\s*(?:vp[-_\s]?eng|vp[-_\s]?sales|vp[-_\s]?cmo|vpeng|vpsales|vpcmo|cmo|coo|cfo)\s*[:\uff1a=]/i
+const ORG_BOLD_INT_RE = /^\*{0,2}(\d+)\*{0,2}$/
+
+function parseNumericCell(cell: string): number | undefined {
+  const m = ORG_BOLD_INT_RE.exec(cell.trim())
+  return m === null ? undefined : Number(m[1])
+}
 
 function rolesMentionedInText(text: string): string[] {
   const matched: string[] = []
@@ -235,29 +249,59 @@ function rolesMentionedInText(text: string): string[] {
   return matched
 }
 
+/** 分隔符：角色主语在这里结束（`CFO: removed` / `CFO (vacant)` / `CFO — cash` / `CFO | 0`）。 */
+const ORG_LEAD_STOP_RE = /[:\uff1a=\uff1d(\uff08[\uff3b\u3010\u2014\u2013|]/
+
+/** 整段就是角色名才算「主语是角色」（`CFO` / `**CFO**` / `VP Eng` / `vp_cmo`）。 */
+const ORG_LEAD_ROLE_RE = /^(?:vp[-_\s]?eng|vp[-_\s]?sales|vp[-_\s]?cmo|vpeng|vpsales|vpcmo|cmo|coo|cfo)$/i
+
+/** 尾随括号注释（`(contractors: none)` / `（空）`）：状态另有专列，注释里的字不能判在编/空缺。 */
+const ORG_PAREN_NOTE_RE = /\([^)]*\)|\uff08[^\uff09]*\uff09/g
+
+/**
+ * 条目主语角色：只有「第一个分隔符之前整段就是角色名」才算编制声明。
+ *
+ * 用「主语是角色」而不是「整行提到过角色」判定（BUG-675）：`## 说明 / - 未来将设 CMO`
+ * 这类派生说明不能再把没设的席位激活，而这套结构判据既不需要标题白名单，也不依赖语言。
+ * @param text - 条目正文（列表项去掉 `- ` 之后）。
+ * @returns 该条声明/取消的角色 id（空 = 这条不是编制声明）。
+ */
+function orgLeadRoles(text: string): string[] {
+  const cut = text.search(ORG_LEAD_STOP_RE)
+  const head = (cut === -1 ? text : text.slice(0, cut)).replace(/[*_`]/g, '').trim()
+  return ORG_LEAD_ROLE_RE.test(head) ? rolesMentionedInText(head) : []
+}
+
 function recordOrgLineRoles(
   text: string,
   forceInactive: boolean,
   active: Set<string>,
   inactive: Set<string>,
+  leadOnly = false,
 ): void {
   for (const strike of text.matchAll(ORG_STRIKE_RE)) {
     for (const role of rolesMentionedInText(strike[1] ?? '')) inactive.add(role)
   }
   const rest = text.replace(ORG_STRIKE_RE, ' ')
-  const roles = rolesMentionedInText(rest)
+  const roles = leadOnly ? orgLeadRoles(rest) : rolesMentionedInText(rest)
   if (roles.length === 0) return
-  const isInactive = forceInactive || ORG_VACANCY_RE.test(rest) || ORG_ZERO_COUNT_RE.test(rest)
+  const statusText = leadOnly ? rest.replace(ORG_PAREN_NOTE_RE, ' ') : rest
+  const isInactive = forceInactive
+    || ORG_VACANCY_RE.test(statusText)
+    || ORG_ZERO_COUNT_RE.test(statusText)
   const target = isInactive ? inactive : active
   for (const role of roles) target.add(role)
 }
 
 /**
  * Extract rostered company direct-report role IDs from `.dsh-company/kb/org.md`.
- * Parses headings, roster tables (treating numeric `Count = 0` or vacancy/removal markers as
- * inactive), and bullet/key-value entries while ignoring HTML comments, fenced blocks, and
- * derived footer prose sections. Non-empty files with zero staffed direct reports (e.g. solo CEO)
- * return an empty set; only missing or whitespace-only files fall back to `DEFAULT_DIRECT_REPORTS`.
+ * Parses headings, roster tables (treating numeric `Count = 0`, bold counts, full-width
+ * punctuation, and vacancy/removal markers as inactive) and bullet/key-value entries. A bullet
+ * only declares a seat when the role **is the entry's subject** (`- CMO`, `- CFO: vacant`), so
+ * derived prose such as `## Notes / - we plan to hire a CMO` cannot re-activate a seat — no
+ * language-specific heading whitelist involved. HTML comments and fenced blocks are ignored.
+ * Non-empty files with zero staffed direct reports (e.g. solo CEO) return an empty set; only
+ * missing or whitespace-only files fall back to `DEFAULT_DIRECT_REPORTS`.
  * @param orgText - Contents of `.dsh-company/kb/org.md`, or undefined if absent.
  * @returns Allowed teammate role ids for CEO roster checks.
  */
@@ -269,7 +313,6 @@ export function parseOrgRosterDirectReports(orgText: string | undefined): Readon
   const active = new Set<string>()
   const inactive = new Set<string>()
   let inCodeFence = false
-  let skipLevel: number | undefined
 
   for (const rawLine of cleanText.split(/\r?\n/)) {
     const trimmed = rawLine.trim()
@@ -281,18 +324,9 @@ export function parseOrgRosterDirectReports(orgText: string | undefined): Readon
 
     const heading = /^(#{1,6})\s+(.*)$/.exec(trimmed)
     if (heading !== null) {
-      const level = (heading[1] ?? '#').length
-      if (skipLevel !== undefined && level <= skipLevel) skipLevel = undefined
-      if (ORG_SKIP_SECTION_RE.test(trimmed)) {
-        skipLevel = level
-        continue
-      }
-      if (skipLevel !== undefined) continue
       recordOrgLineRoles(heading[2] ?? '', false, active, inactive)
       continue
     }
-
-    if (skipLevel !== undefined) continue
 
     if (trimmed.startsWith('|')) {
       if (ORG_TABLE_SEPARATOR_RE.test(trimmed)) continue
@@ -304,20 +338,34 @@ export function parseOrgRosterDirectReports(orgText: string | undefined): Readon
       ) {
         continue
       }
-      const identityText = cells.length >= 3 && /^\d+$/.test(cells[2] ?? '')
+      const identityText = cells.length >= 3 && parseNumericCell(cells[2] ?? '') !== undefined
         ? `${cells[0] ?? ''} ${cells[1] ?? ''}`
         : (cells[0] ?? '')
-      const countCell = cells.slice(1).find(c => /^\d+$/.test(c))
-      const count = countCell === undefined ? undefined : Number(countCell)
-      const rowDetails = cells.slice(1).join(' ')
-      const rowInactive = count === 0 || ORG_VACANCY_RE.test(rowDetails) || ORG_ZERO_COUNT_RE.test(rowDetails)
+      let count: number | undefined
+      let countIdx = -1
+      for (let i = 1; i < cells.length; i += 1) {
+        const parsed = parseNumericCell(cells[i] ?? '')
+        if (parsed !== undefined) {
+          count = parsed
+          countIdx = i
+          break
+        }
+      }
+      // With explicit Count > 0, ignore trailing responsibility notes (e.g. "none", "0 people").
+      const statusSlice = count === undefined ? cells.slice(1) : cells.slice(1, countIdx)
+      const rowDetails = statusSlice.join(' ')
+      const rowInactive = count === 0
+        || ORG_VACANCY_RE.test(identityText)
+        || ORG_ZERO_COUNT_RE.test(identityText)
+        || ORG_VACANCY_RE.test(rowDetails)
+        || ORG_ZERO_COUNT_RE.test(rowDetails)
       recordOrgLineRoles(identityText, rowInactive, active, inactive)
       continue
     }
 
     const listMatch = /^(?:[-*+]|\d+[.)])\s+(.*)$/.exec(trimmed)
     if (listMatch !== null || ORG_KV_ROLE_RE.test(trimmed) || ORG_BARE_ROLE_RE.test(trimmed)) {
-      recordOrgLineRoles(listMatch !== null ? (listMatch[1] ?? '') : trimmed, false, active, inactive)
+      recordOrgLineRoles(listMatch !== null ? (listMatch[1] ?? '') : trimmed, false, active, inactive, true)
     }
   }
 

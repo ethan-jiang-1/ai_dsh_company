@@ -880,14 +880,16 @@ describe('Eval Wave 4 Slice 4A/4B: real ToolRegistry restrict() diet & monotonic
     const pluginFiber = await host.plugin(registerComplianceGuards)
     disposers.push(() => pluginFiber.dispose())
 
-    const nonEngPresets = ['ceo', 'cfo', 'cmo', 'coo', 'vp-sales', 'quality-loop-producer'] as const
+    const nonEngPresets = ['ceo', 'cfo', 'cmo', 'coo', 'vp-sales', 'quality-loop-producer', 'worker-orchestrator'] as const
     const actors = await Promise.all(nonEngPresets.map(async (preset, idx) => {
       const scoped = await createScopedAgent(env, { id: `s-imp-${idx}`, preset, cwd: workspace })
       emitAgentCreated(host, scoped.agent)
       return { preset, agent: scoped.agent }
     }))
     const vpEng = await createScopedAgent(env, { id: 's-imp-vpeng', preset: 'vp-eng', cwd: workspace })
+    const std = await createScopedAgent(env, { id: 's-imp-std', preset: 'standard', cwd: workspace })
     emitAgentCreated(host, vpEng.agent)
+    emitAgentCreated(host, std.agent)
     await flushInjectTick()
 
     const blockedNames = ['cfo', 'coo', 'cmo', 'vp_cmo', 'vp-eng', 'vp-sales', 'ceo', 'cfo-review']
@@ -900,19 +902,54 @@ describe('Eval Wave 4 Slice 4A/4B: real ToolRegistry restrict() diet & monotonic
         }
         const legitimate = await callTool(host, actor.agent, toolName, { name: 'pricing-analyst' })
         expect(legitimate.isError, `${actor.preset} ${toolName}(pricing-analyst)`).toBe(false)
+        const sliceOk = await callTool(host, actor.agent, toolName, { name: 'audit-slice-1' })
+        expect(sliceOk.isError, `${actor.preset} ${toolName}(audit-slice-1)`).toBe(false)
       }
     }
+
+    // non-company `standard` 预设不被公司守卫误伤
+    expect((await callTool(host, std.agent, 'subagent', { name: 'cfo' })).isError).toBe(false)
 
     // vp-eng 仍保留既有专属提示且允许工程分叉命名 vp-eng-1
     const vpEngCfo = await callTool(host, vpEng.agent, 'subagent', { name: 'cfo' })
     expect(vpEngCfo.isError).toBe(true)
     expect(vpEngCfo.text).toContain('VP-Eng subagents are engineering workers')
-    const vpEngSelf = await callTool(host, vpEng.agent, 'subagent', { name: 'vp-eng' })
-    expect(vpEngSelf.isError).toBe(true)
+    for (const selfAlias of ['vp-eng', 'vpeng', 'vp_eng']) {
+      expect((await callTool(host, vpEng.agent, 'subagent', { name: selfAlias })).isError).toBe(true)
+    }
     const vpEngWorker = await callTool(host, vpEng.agent, 'subagent_fork', { name: 'vp-eng-1' })
     expect(vpEngWorker.isError).toBe(false)
     const backendWorker = await callTool(host, vpEng.agent, 'subagent', { name: 'backend-worker' })
     expect(backendWorker.isError).toBe(false)
+  })
+
+  // 盲审收口：中文零编制写法、全角标点、粗体计数、任意脚注标题（不只英文白名单）、
+  // 以及「职责列出现 none/TBD」不得误杀在编席位——四条同一结构判据（主语是角色 + 显式计数）。
+  it('org.md 解析对中文零编制/全角/粗体/任意脚注标题与职责列噪音都成立', async () => {
+    // 1) 中文/全角/粗体的零编制写法
+    expect([...parseOrgRosterDirectReports('| CFO | 0人 | 财务 |\n- COO\n')]).toEqual(['coo'])
+    expect([...parseOrgRosterDirectReports('- CFO：0\n- COO\n')]).toEqual(['coo'])
+    expect([...parseOrgRosterDirectReports('### 财务（CFO，0）\n- COO\n')]).toEqual(['coo'])
+    expect([...parseOrgRosterDirectReports('| **CFO** | **0** | x |\n- COO\n')]).toEqual(['coo'])
+    expect([...parseOrgRosterDirectReports('- CFO: 缺编\n- COO\n')]).toEqual(['coo'])
+    expect([...parseOrgRosterDirectReports('- CFO: 0名\n- COO\n')]).toEqual(['coo'])
+    expect([...parseOrgRosterDirectReports('VP Eng: 1\nCFO：0\n- VP Sales: 0名\n- COO: 1 (contractors: none)\n')].sort())
+      .toEqual(['coo', 'vp-eng'])
+
+    // 2) 任意脚注标题（不是英文白名单）里的计划/说明都不能激活席位
+    expect([...parseOrgRosterDirectReports('# Org\n- CEO (solo founder)\n## 说明\n- 未来将设 CMO\n')]).toEqual([])
+    expect([...parseOrgRosterDirectReports('# Org\n- CEO (solo founder)\n## Roster rationale\n- plan CFO\n')]).toEqual([])
+    expect([...parseOrgRosterDirectReports('# Org\n- CEO (solo founder)\n## 备注\n- 计划招 CMO\n')]).toEqual([])
+
+    // 3) 一级标题带了「说明类」词也不吞掉后面的真实编制节（曾因 skipLevel 整盘归零）
+    const stockOrg = readFileSync('packages/company-pack/content/state/org.md', 'utf8')
+    for (const title of ['# Company facts', '# Notes', '# 备注']) {
+      expect([...parseOrgRosterDirectReports(stockOrg.replace(/^# .*$/m, title))].sort())
+        .toEqual(['cfo', 'cmo', 'coo', 'vp-eng', 'vp-sales'])
+    }
+
+    // 4) 在编 Count>=1 的职责列出现 none / TBD 不得误杀
+    expect([...parseOrgRosterDirectReports('| CFO | 1 | Cost control; none of the exceptions apply |\n')]).toEqual(['cfo'])
   })
 
   it('org.md 结构化解析识别空缺/Count=0/删除线/单人 CEO 与事实脚注，缺失或纯空白回退默认五席', async () => {
@@ -951,6 +988,28 @@ describe('Eval Wave 4 Slice 4A/4B: real ToolRegistry restrict() diet & monotonic
       '- VP-Eng: removed',
     ].join('\n')
     expect([...parseOrgRosterDirectReports(localizedVacant)]).toEqual(['coo'])
+
+    // 2b) 中文 0人/0名 与全角标点（CFO，0）/ - CFO：0、空格职能名 VP Eng: 1、粗体 **0**，
+    //     以及在编 Count>=1 的职责列出现 none / TBD / open seat / 0 people 不得误杀在编高管
+    const cjkAndActiveNotesOrg = [
+      '### 财务（CFO，0）',
+      '| Position | Count | One-line responsibility |',
+      '|---|---|---|',
+      '| CMO | 1 | Cash & positioning; exceptions: none; UX hire TBD |',
+      '| VP-Eng | 1 | Tech lead; 0 people on DBA (backend covers) |',
+      '| COO | 1 | Delivery; 1 open seat in PMO |',
+      '| VP-Sales | **0** | N/A |',
+      '- CFO: 0人',
+    ].join('\n')
+    expect([...parseOrgRosterDirectReports(cjkAndActiveNotesOrg)].sort()).toEqual(['cmo', 'coo', 'vp-eng'])
+
+    const fullWidthAndSpacedOrg = [
+      'VP Eng: 1',
+      'CFO：0',
+      '- VP Sales: 0名',
+      '- COO: 1 (contractors: none)',
+    ].join('\n')
+    expect([...parseOrgRosterDirectReports(fullWidthAndSpacedOrg)].sort()).toEqual(['coo', 'vp-eng'])
 
     // 3) 单人 CEO 非空编制返回空集合并拦截全部 5 个命名 VP 工具
     const soloCeoOrg = '# Org\n- CEO (solo founder)\n'
