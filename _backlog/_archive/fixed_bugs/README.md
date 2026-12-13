@@ -1,11 +1,13 @@
 # fixed_bugs/ · 已修复缺陷卡（L0 热池）
 
-从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 65 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
+从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 67 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
 
 ## L0 热池清单（按编号倒序）
 
 | BUG | 状态 | opened | 标题 |
 |---|---|---|---|
+| [BUG-675](BUG-675-org-roster-parser-fail-opens-vacant-and-solo-ceo.md) | 已修 | 2026-12-13 | BUG-675：`parseOrgRosterDirectReports` 对 `org.md` 的空缺/移除标注与单人 CEO 全员 fail-open 放行 |
+| [BUG-674](BUG-674-compliance-guard-only-checks-vpeng-impersonation.md) | 已修 | 2026-12-13 | BUG-674：`compliance-guards` 仅拦 `vp-eng` 用职能名拉通用子代理，其余四席 VP 均可跨职能冒名拉人 |
 | [BUG-680](BUG-680-verdict-hash-tool-breaks-after-cd-and-bypasses-secondary-write-gate.md) | 已修 | 2026-12-13 | BUG-680：`quality_loop_verdict_hash` 在 `working_directory` `cd` 后失效，且绕过次工作区停写闸门与文件名校验 |
 | [BUG-678](BUG-678-workspace-fence-allows-writes-to-readonly-roots-and-omits-apply-patch.md) | 已修 | 2026-12-13 | BUG-678：工作区读围栏对只读白名单根同时放行 `write`/`edit` 且完全漏掉 `apply_patch` |
 | [BUG-677](BUG-677-secondary-corrupt-v99-workspace-bypasses-write-gate.md) | 已修 | 2026-12-13 | BUG-677：次工作区 `bundle.json` 损坏或为更高版本（`v99`）时，`/deliverables audit` 与 `/company-settings set/reset` 绕过停写闸门直接落盘写入 |

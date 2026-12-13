@@ -1,14 +1,14 @@
 ---
-status: 修复就绪
+status: 已修
 severity: P1
 opened: 2026-12-13
 ---
 
 # BUG-675：`parseOrgRosterDirectReports` 对 `org.md` 的空缺/移除标注与单人 CEO 全员 fail-open 放行
 
-> 严重级别：P1（重要）｜发现：2026-12-13｜状态：修复就绪
+> 严重级别：P1（重要）｜发现：2026-12-13｜状态：已修｜审查：agent（独立盲审）— 2d5cf803 报 3 项 blocker（中文零编制/脚注白名单/skipLevel 吞节），`b151c588` 改结构判据后清零
 >
-> **留痕**：（待归档时填）
+> **留痕**：commit b151c588
 
 ## 症状
 
@@ -67,3 +67,10 @@ solo ceo -> vp_sales: {"isError":false,"text":"ran:vp_sales"}
 - 当 `.dsh-company/kb/org.md` 非空且仅声明 CEO（无直属 VP）时，CEO 调用任意 `vp_cmo` / `vp_eng` / `vp_sales` / `coo` / `cfo` 均被确定性拦截。
 - 当 `org.md` 中某角色行 `Count = 0` 或标注 `vacant` / `removed` / `not staffed`（或等价空缺标注）时，CEO 调用对应命名工具被拦截，未删除的活跃席位仍正常放行；标准 `content/state/org.md`（5 席）保持全通。
 - `tests/host/delegation/compliance-guards.spec.ts` 新增对应红→绿用例通过。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/host/delegation/compliance-guards.ts`
+- 红：`pnpm test tests/host/delegation/compliance-guards.spec.ts`（全文正则 + `found.size === 0` 回退默认时，`| CFO | 0 | vacant |` / `- COO: removed` / 单人 CEO 编制仍判在编并放行具名 VP 工具，矩阵用例报 `expected [ 'cfo', 'cmo', 'coo', 'vp-eng', …(1) ] to deeply equal [ 'cmo', 'vp-eng' ]`）
+- 绿：`pnpm test tests/host/delegation/compliance-guards.spec.ts`（同一命令；行结构化解析 + 主语判据：`Count=0`/`0人`/`0名`/全角`：0`/粗体 `**0**`/`vacant|removed|unfilled|tbd|缺编`/删除线/HTML 注释均置空席位，脚注散文不再激活席位，非空 0 席返回空集合并以 `rostered direct reports: none` 拦截全部 5 个具名工具）
+- 提交：commit b151c588

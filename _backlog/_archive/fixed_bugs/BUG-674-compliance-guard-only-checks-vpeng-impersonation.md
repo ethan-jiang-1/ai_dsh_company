@@ -1,14 +1,14 @@
 ---
-status: 修复就绪
+status: 已修
 severity: P1
 opened: 2026-12-13
 ---
 
 # BUG-674：`compliance-guards` 仅拦 `vp-eng` 用职能名拉通用子代理，`cfo`/`cmo`/`coo`/`vp-sales` 均可跨职能冒名拉人
 
-> 严重级别：P1（重要）｜发现：2026-12-13｜状态：修复就绪
+> 严重级别：P1（重要）｜发现：2026-12-13｜状态：已修｜审查：agent（独立盲审）— 2d5cf803 判据 A 通过，收口见 `b151c588`
 >
-> **留痕**：（待归档时填）
+> **留痕**：commit 2d5cf803
 
 ## 症状
 
@@ -59,3 +59,10 @@ vp-sales subagent(cmo): {"isError":false,"text":"ran:subagent"}
 
 - 在真 Cordis `ToolRuntime` + `registerComplianceGuards` 下，`cfo` / `cmo` / `coo` / `vp-sales` 任一调用 `subagent` 或 `subagent_fork` 且 `name` 指向其他公司职能（含 `ceo`、`cmo`、`vp-eng`、`vp-sales`、`coo`、`cfo` 及常见别名）均被确定性拒绝；以本职分工命名（如 `audit-slice-1`）仍正常放行。
 - `tests/host/delegation/compliance-guards.spec.ts` 新增跨角色矩阵负例，修前红、修后绿。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/host/delegation/compliance-guards.ts`
+- 红：`pnpm test tests/host/delegation/compliance-guards.spec.ts`（守卫只判 `effectiveRole === 'vp-eng'` 时，`ceo`/`cfo`/`cmo`/`coo`/`vp-sales` 与 support preset 用 `cfo`/`coo`/`vp-eng`/`vp-sales` 等职能名调 `subagent`/`subagent_fork` 全部放行，矩阵用例报 `ceo subagent(cfo): expected false to be true`）
+- 绿：`pnpm test tests/host/delegation/compliance-guards.spec.ts`（同一命令；改为 `isCompanyScopedPreset(effectiveRole)` 覆盖全部公司与 support 角色，`vp-eng` 保留原专属提示与 `vp-eng-1` 自指分叉，工作名 `pricing-analyst`/`backend-worker` 仍放行）
+- 提交：commit 2d5cf803

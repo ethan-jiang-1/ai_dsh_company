@@ -874,7 +874,9 @@ describe('Eval Wave 4 Slice 4A/4B: real ToolRegistry restrict() diet & monotonic
     expect(readFileSync(join(secV99, rel), 'utf8')).toContain('body-sha256=to-fill')
   })
 
-  it('全部公司角色与 support 预设调用 subagent/subagent_fork 均禁止冒名公司职能，但放行正当工作名', async () => {
+  // 负例留证 2026-12-13：BUG-674 —— 守卫只判 `effectiveRole === 'vp-eng'` 时，其余四席 VP 与 support
+  // preset 用公司职能名拉 `subagent`/`subagent_fork` 全部放行（红）；改 `isCompanyScopedPreset` 覆盖后绿。
+  it('BUG-674：全部公司角色与 support 预设调用 subagent/subagent_fork 均禁止冒名公司职能，但放行正当工作名', async () => {
     const env = await setupRealToolHost()
     const { host, workspace } = env
     const pluginFiber = await host.plugin(registerComplianceGuards)
@@ -925,7 +927,7 @@ describe('Eval Wave 4 Slice 4A/4B: real ToolRegistry restrict() diet & monotonic
 
   // 盲审收口：中文零编制写法、全角标点、粗体计数、任意脚注标题（不只英文白名单）、
   // 以及「职责列出现 none/TBD」不得误杀在编席位——四条同一结构判据（主语是角色 + 显式计数）。
-  it('org.md 解析对中文零编制/全角/粗体/任意脚注标题与职责列噪音都成立', async () => {
+  it('BUG-675：org.md 解析对中文零编制/全角/粗体/任意脚注标题与职责列噪音都成立', async () => {
     // 1) 中文/全角/粗体的零编制写法
     expect([...parseOrgRosterDirectReports('| CFO | 0人 | 财务 |\n- COO\n')]).toEqual(['coo'])
     expect([...parseOrgRosterDirectReports('- CFO：0\n- COO\n')]).toEqual(['coo'])
@@ -952,7 +954,9 @@ describe('Eval Wave 4 Slice 4A/4B: real ToolRegistry restrict() diet & monotonic
     expect([...parseOrgRosterDirectReports('| CFO | 1 | Cost control; none of the exceptions apply |\n')]).toEqual(['cfo'])
   })
 
-  it('org.md 结构化解析识别空缺/Count=0/删除线/单人 CEO 与事实脚注，缺失或纯空白回退默认五席', async () => {
+  // 负例留证 2026-12-13：BUG-675 —— 全文正则 + `found.size === 0` 回退默认编制时，`Count=0`/`vacant`/`removed`
+  // 与单人 CEO 编制仍判在编并放行具名 VP 工具（红）；行结构化解析 + 主语判据 + 空集合不回落默认后绿。
+  it('BUG-675：org.md 结构化解析识别空缺/Count=0/删除线/单人 CEO 与事实脚注，缺失或纯空白回退默认五席', async () => {
     // 1) 缺失/纯空白回退 DEFAULT_DIRECT_REPORTS; 标准 content/state/org.md 全五席通过
     expect([...parseOrgRosterDirectReports(undefined)].sort()).toEqual(['cfo', 'cmo', 'coo', 'vp-eng', 'vp-sales'])
     expect([...parseOrgRosterDirectReports('   \n  ')].sort()).toEqual(['cfo', 'cmo', 'coo', 'vp-eng', 'vp-sales'])
