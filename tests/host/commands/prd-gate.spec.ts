@@ -155,6 +155,26 @@ describe('gateToolCall', () => {
     if (enMissing?.kind === 'deny') expect(enMissing.reason).not.toMatch(/[\u3400-\u9fff]/u)
   })
 
+  it('BUG-714：unsafe 详情里的主机绝对路径被剔除，en/zh 都不回显', () => {
+    const path = '.dsh-company/deliverables/2026-11-13-demo/final.md'
+    const readFile = (): CompanyFileRead => ({
+      kind: 'unsafe',
+      reason: '公司盘子目录是 symlink，拒绝：/var/folders/x/workspace/.dsh-company/deliverables/escape',
+    })
+    const en = gateToolCall(present('/w', path), { ...badCheck, readFile, text: (_zh, e) => e })
+    expect(en?.kind).toBe('deny')
+    if (en?.kind === 'deny') {
+      expect(en.reason).not.toMatch(/[\u3400-\u9fff]/u)
+      expect(en.reason).not.toMatch(/\/var\/|\/private\/var\/|\/Users\//)
+    }
+    const zh = gateToolCall(present('/w', path), { ...badCheck, readFile, text: zhText => zhText })
+    expect(zh?.kind).toBe('deny')
+    if (zh?.kind === 'deny') {
+      expect(zh.reason).not.toMatch(/\/var\/|\/private\/var\/|\/Users\//)
+      expect(zh.reason).toContain('.dsh-company/deliverables/escape')
+    }
+  })
+
   it('BUG-703：不同公司盘的同 slug 两份交付物各自校验，clean 先 + red 后仍 deny', () => {
     const readFile = (_root: string, rel: string): CompanyFileRead => {
       if (rel.endsWith('meta.md')) return { kind: 'text', text: 'numbering: identity\n' }

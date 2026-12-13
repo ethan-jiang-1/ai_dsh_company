@@ -20,6 +20,7 @@ import { join } from 'node:path'
 import { listCompanyDraftsAt, readCompanyFileAt, resolveCompanySegments, verifyCompanySubpathAt, type CompanyDraftList, type CompanyFileRead } from '../run-bundle/company-root.ts'
 import { findCompanyWorkspaceRoot, resolvePhysicalPath } from '../run-bundle/paths.ts'
 import { isInside } from '../fs/safe-file.ts'
+import { redactHostPaths } from '../fs/write-failure.ts'
 import { parseDeliveryMode, validateDeliveryRules } from '../../lib/docs/delivery-check.ts'
 import { checkRequirements, numberingMarker, REQ_DOCS, type MotionDoc } from '../../lib/docs/requirements-check.ts'
 import { validateProductDocs } from '../../lib/docs/prd-check.ts'
@@ -214,8 +215,9 @@ function denyShape(
   tr: (zh: string, en: string) => string,
   lang: 'zh' | 'en',
 ): PreToolDecision {
-  // en 面无法逐条翻译 safe-file/交付解析的来源串时，用中性英文代替，绝不把中文混进 en 回执。
-  const safeDetail = lang === 'en' && CJK_TEXT_RE.test(detail) ? 'structural problem' : detail
+  // 先剔主机前缀（BUG-714：来源串可能带绝对路径），再按语言决定是否用中性英文兜底。
+  const redacted = redactHostPaths(detail)
+  const safeDetail = lang === 'en' && CJK_TEXT_RE.test(redacted) ? 'structural problem' : redacted
   return {
     kind: 'deny',
     reason: tr(
@@ -273,7 +275,7 @@ export function gateToolCall(exec: GateToolCall, deps: PrdGateDeps): PreToolDeci
     }
     if (inspected.kind === 'unsafe') return deny(denyShape(inspected.slug, path, inspected.reason, tr, lang), { slug: inspected.slug, reason: 'unsafe-path', errorsCount: 1 })
     try {
-      verifyCompanySubpathAt(inspected.companyRoot, inspected.relInsideCompany)
+      verifyCompanySubpathAt(inspected.companyRoot, inspected.relInsideCompany, lang)
     } catch (error) {
       return deny(denyShape(inspected.slug, path, (error as Error).message, tr, lang), { slug: inspected.slug, reason: 'unsafe-subpath', errorsCount: 1 })
     }
