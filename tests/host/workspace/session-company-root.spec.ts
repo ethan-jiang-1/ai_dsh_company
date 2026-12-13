@@ -1,3 +1,5 @@
+// 负例留证 2026-12-14：BUG-706 —— 让事件/围栏锚点回退 findCompanyWorkspaceRoot(rawCwd) ⇒ 自造盘抢锚断言红。
+// 负例留证 2026-12-14：BUG-694 —— 盘外 cwd 回退自身/危险根不拒 ⇒ 盘外会话断言红。
 /**
  * 会话公司盘根解析（BUG-694 / 689 / 685 / 686 / 706 的唯一原语）。
  *
@@ -10,6 +12,8 @@ import { join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 import { resolveCompanySessionRoot } from '../../../packages/company-pack/src/host/workspace/session-company-root.ts'
 
+// 负例留证 2026-12-14：把 boot 包含判定挪到 bundle 查找之后 ⇒ 子目录自造 bundle 抢锚，本文件「boot 子目录
+// 自造 bundle.json 也不能改锚」红；把「最外层祖先」退回最近祖先 ⇒ 嵌套 kb/bundle 抢锚红。BUG-509 / 706
 const root = realpathSync(mkdtempSync(join(tmpdir(), 'session-company-root-')))
 afterAll(() => { rmSync(root, { recursive: true, force: true }) })
 
@@ -35,7 +39,7 @@ describe('resolveCompanySessionRoot', () => {
     expect(resolveCompanySessionRoot({ cwd: ws })).toEqual({ root: ws, source: 'session', dangerous: false })
   })
 
-  it('子目录会话锚回启动盘，不因子目录自造 `.dsh-company` 改锚（BUG-685 / 706）', () => {
+  it('BUG-706：子目录会话锚回启动盘，不因子目录自造 `.dsh-company` 改锚', () => {
     const boot = withBundle(join(root, 'boot-ws'))
     const trap = withKbOnly(join(boot, 'sub'))
     expect(resolveCompanySessionRoot({ cwd: trap, bootWorkspace: boot }))

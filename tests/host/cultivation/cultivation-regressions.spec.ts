@@ -1,3 +1,8 @@
+// 负例留证 2026-12-14：BUG-708 —— 去掉迁移 symlink 阶梯 ⇒ 目标链接写出方法根外断言红。
+// 负例留证 2026-12-14：BUG-709 —— SLUG_RE 放宽到允许纯数字/布尔 ⇒ loader 不认的 slug 采纳断言红。
+// 负例留证 2026-12-14：BUG-710 —— applyRecordUpdates 只改首行 ⇒ 重复 status 残留断言红。
+// 负例留证 2026-12-14：BUG-711 —— archive 移动生效 adopted/归档不参与读模型 ⇒ check 报孤儿断言红。
+// 负例留证 2026-12-14：BUG-712 —— check 只看当前角色/吞 --role ⇒ 跨角色缺方法未报断言红。
 /**
  * 培养账本的读写模型回归（BUG-708/709/710/711/712）：迁移 symlink、slug 文法、重复 frontmatter 键、
  * archive 隐藏生效记录、check 跨角色对账。

@@ -1,3 +1,4 @@
+// 负例留证 2026-12-14：BUG-686 —— 无启动盘分支信 header/liveCwd ⇒ 普通目录/v99 子目录落盘断言红。
 import { redactHostPaths } from '../../../packages/company-pack/src/host/fs/write-failure.ts'
 import { writeFailureClause } from '../../../packages/company-pack/src/host/fs/write-failure.ts'
 import { cultivationIoErrnoText, cultivationFailureReason, cultivationErrnoCodeOf } from '../../../packages/company-pack/src/host/cultivation/cultivation.ts'
@@ -66,7 +67,7 @@ describe('/cultivation 注册命令的 host 行为', () => {
     })
   })
 
-  it('无启动盘时不写普通目录 / v99 盘及其子目录', async () => {
+  it('BUG-686：无启动盘时不写普通目录 / v99 盘及其子目录', async () => {
     const root = mkdtempSync(join(tmpdir(), 'cultivation-686-'))
     const plain = join(root, 'plain-project')
     const v99 = join(root, 'v99-ws')

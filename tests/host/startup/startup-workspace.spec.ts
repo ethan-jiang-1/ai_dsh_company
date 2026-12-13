@@ -1,3 +1,4 @@
+// 负例留证 2026-12-14：BUG-685 —— 子目录不锚回盘根/盘外回退 boot ⇒ 解析断言红。
 /** startup 项目解析的危险落点判据（BUG-120）与 enumerateStartupOptions 真实目录穷举。 */
 import { readdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'

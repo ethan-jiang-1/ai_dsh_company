@@ -1,3 +1,4 @@
+// 负例留证 2026-12-14：BUG-713 —— policy 示例改回中文字段名 ⇒ canonical 英文键断言红。
 /**
  * 公司工作语言 policy（Phase A3）：公司 preset 才注入；文本随语言状态切换。
  */
@@ -26,7 +27,7 @@ async function sectionsFor(preset: string, state = createCompanyLanguageState('z
 }
 
 describe('languagePolicyText', () => {
-  it('zh/en 都说清「默认 + 跟随用户 + 字段名不译」且示例只用 canonical 英文键', () => {
+  it('BUG-713：zh/en 都说清「默认 + 跟随用户 + 字段名不译」且示例只用 canonical 英文键', () => {
     for (const lang of ['zh', 'en'] as const) {
       const policy = languagePolicyText(lang)
       expect(policy).toContain('productType')

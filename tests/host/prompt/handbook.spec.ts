@@ -1,3 +1,4 @@
+// 负例留证 2026-12-14：BUG-683 —— handbook 退回启动盘闭包 ⇒ 跨工作区 override 泄漏断言红。
 /** 公司手册注入 v3：只读内容来自 pack content/；override 优先；system prompt section 注册。 */
 // 负例留证 2026-11-09：把 NON_ROLE_PRESETS 只留 ['worker'] ⇒「默认跳过整张非角色表」用例红；
 // 还原 ⇒ 绿。BUG-047
@@ -109,7 +110,7 @@ describe('registerHandbook', () => {
     } finally { rmSync(dir, { recursive: true, force: true }) }
   })
 
-  it('按 agent 自己的会话盘根注入 override，启动盘覆盖不得跨工作区泄漏', async () => {
+  it('BUG-683：按 agent 自己的会话盘根注入 override，启动盘覆盖不得跨工作区泄漏', async () => {
     const dir = content()
     const root = realpathSync(mkdtempSync(join(tmpdir(), 'handbook-ws-')))
     const wsA = join(root, 'ws-a')

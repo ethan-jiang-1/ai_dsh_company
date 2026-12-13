@@ -454,7 +454,7 @@ describe('verdict 头行边界：闭合符紧贴、空占位、重复 token 三�
   const head = (tail: string): string => `<!-- quality-loop: ${FIELDS} ${tail}`
   const verdictOf = (tail: string): string => `${head(tail)}\n${BODY}`
 
-  it('fix 遇 `body-sha256=to-fill-->`（闭合符紧贴占位值）保留 `-->`，紧接着 check 同判 ok', () => {
+  it('BUG-682：fix 遇 `body-sha256=to-fill-->`（闭合符紧贴占位值）保留 `-->`，紧接着 check 同判 ok', () => {
     const { text: fixed, hash } = fixVerdictTextInPack(verdictOf('body-sha256=to-fill-->'), verdictBodyHash)
     expect(hash).toBe(verdictBodyHash(BODY))
     expect(fixed.split('\n')[0]).toBe(head(`body-sha256=${hash} -->`))
@@ -472,7 +472,7 @@ describe('verdict 头行边界：闭合符紧贴、空占位、重复 token 三�
     }
   })
 
-  it('重复 body-sha256：fix 归一为唯一 token（留第一个位置），check 与审计同取该值', () => {
+  it('BUG-705：重复 body-sha256：fix 归一为唯一 token（留第一个位置），check 与审计同取该值', () => {
     const duplicated = verdictOf('body-sha256=deadbeef body-sha256=deadbeef -->')
     const { text: fixed, hash } = fixVerdictTextInPack(duplicated, verdictBodyHash)
     const headerLine = fixed.split('\n')[0] ?? ''

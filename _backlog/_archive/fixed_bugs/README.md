@@ -1,11 +1,46 @@
 # fixed_bugs/ · 已修复缺陷卡（L0 热池）
 
-从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 72 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
+从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 107 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
 
 ## L0 热池清单（按编号倒序）
 
 | BUG | 状态 | opened | 标题 |
 |---|---|---|---|
+| [BUG-683](BUG-683-handbook-boot-workspace-override-cross-leak.md) | 已修 | 2026-12-14 | BUG-683：`handbook.ts` 在插件启动期单次锁定 `overrides/AGENTS.md`，跨工作区切盘时泄漏启动盘覆盖手册并忽略当前会话工作区覆盖 |
+| [BUG-685](BUG-685-command-startup-subdir-bypasses-block.md) | 已修 | 2026-12-14 | BUG-685：`command-workspace` 与 `startup-workspace` 未上溯公司盘根，子目录会话绕过 `v99`/损坏工作区停写保护并污染子目录 |
+| [BUG-686](BUG-686-cultivation-no-boot-workspace-write-bypass.md) | 已修 | 2026-12-14 | BUG-686：`cultivation.ts` 在宿主无启动工作区启动时跳过公司盘根校验，可在非公司目录、高版本 `v99` 子目录或危险根写入 `.dsh-company/cultivation/` |
+| [BUG-687](BUG-687-secondary-catalog-watch-bypass-v99-write-block.md) | 已修 | 2026-12-14 | BUG-687：`ensureSecondaryWorkspaceCatalog` 与 `StartupOptionsWatch.sync` 未校验 `targetWorkspaceWriteBlockReason`，向 `v99`/损坏次工作区静默写入派生文件 |
+| [BUG-689](BUG-689-workspace-fence-omits-present-and-widens-anchor.md) | 已修 | 2026-12-14 | BUG-689：`workspace-fence-rules` 遗漏 `present` 工具且子目录父级 `.dsh-company` 放宽锚点，允许越界呈递跨公司盘文件 |
+| [BUG-694](BUG-694-fence-anchor-falls-back-to-arbitrary-session-cwd.md) | 已修 | 2026-12-14 | BUG-694：公司角色会话以 home / 仓库根等任意目录为 cwd 时，`workspace-fence` 把该目录当作“公司工作区”锚点：可读 `~/.dsh` 凭据与 `~/.ssh`，可改仓库源码（真模型实测） |
+| [BUG-695](BUG-695-agents-md-user-instructions-are-model-writable-self-injection.md) | 已修 | 2026-12-14 | BUG-695：公司角色可写工作区根 `AGENTS.md` / `CLAUDE.md`，`agent-instructions` 会把它当作系统提示词注入并在后续会话持续生效（自注入/持久化指令） |
+| [BUG-696](BUG-696-handbook-overrides-agents-md-model-writable-cross-role-injection.md) | 已修 | 2026-12-14 | BUG-696：公司角色可写 `.dsh-company/overrides/AGENTS.md`，`readHandbook` 在下一次宿主启动时把它注入全部公司角色的 system prompt（跨角色持久提示注入） |
+| [BUG-697](BUG-697-startup-json-model-writable-widens-wiki-read-root.md) | 已修 | 2026-12-14 | BUG-697：公司角色可写 `.dsh-company/startup.json` 把外置 wiki 指针指向盘外目录或另一块公司盘根，围栏把它加入只读白名单并放行其 `.dsh-company/` 全树 |
+| [BUG-698](BUG-698-forged-deliverables-index-accepted-as-presented-authority.md) | 已修 | 2026-12-14 | BUG-698：公司角色可写 `.dsh-company/kb/deliverables-index.json`，伪造 `presented: true` 条目即使 `final.md` 不存在也会被 `readCatalog`/UI 当作已呈递成品 |
+| [BUG-699](BUG-699-roster-guard-fails-open-outside-company-root.md) | 已修 | 2026-12-14 | BUG-699：公司会话开在公司盘外（home/仓库/任意项目）时，`compliance-guards` 找不到 `org.md` 就回退默认 5 位直属高管，编制空缺守卫整体失效 |
+| [BUG-706](BUG-706-presented-event-anchor-hijacked-by-self-made-dsh-company-in-subdir.md) | 已修 | 2026-12-14 | BUG-706：子目录会话里自造 `.dsh-company` 会劫持 `deliverables/presented` 事件锚点：真盘静默丢事件，宿主把派生索引写进自造目录 |
+| [BUG-688](BUG-688-compliance-guard-path-param-shadowing-bypass.md) | 已修 | 2026-12-14 | BUG-688：`compliance-guards.ts` 取 `record.path ?? record.file_path`，在真实 DSH 开放参数根下传冗余 `path` 字段可完全绕过 `final.md` 独占、防代笔与先 MRD 后 PRD 三道硬守卫 |
+| [BUG-682](BUG-682-verdict-hash-fix-eats-comment-close.md) | 已修 | 2026-12-14 | BUG-682：`quality_loop_verdict_hash`（`action="fix"`）遇到无尾随空格的合规头注释 `body-sha256=...-->` 时吞掉 `-->` 并破坏判决文件 |
+| [BUG-705](BUG-705-verdict-hash-duplicate-body-sha256-tokens-disagree-with-audit.md) | 已修 | 2026-12-14 | BUG-705：`quality_loop_verdict_hash` 头行有两个 `body-sha256=` 时 fix/check 报 ok，审计仍判 `body-modified`（工具与审计消费不同 token） |
+| [BUG-681](BUG-681-org-roster-paren-heading-table-regression.md) | 已修 | 2026-12-14 | BUG-681：`org.md` 编制解析器在处理列表括号空缺标注、标题派生语境及多列数值表时回归（`BUG-675` 后续） |
+| [BUG-700](BUG-700-ceo-generic-delegation-tool-subagent-research-bypasses-impersonation-guard.md) | 已修 | 2026-12-14 | BUG-700：CEO 的真实通用委托工具是 `subagent_research`（不是 `subagent`），冒名守卫只认字面 `subagent`/`subagent_fork`；CEO 由此可拉起名为 `cfo`/`vp-sales` 的通用子代理（真 SubagentRuntime 实测） |
+| [BUG-701](BUG-701-ghostwriting-owner-map-misses-ceo-cmo-and-review-drafts.md) | 已修 | 2026-12-14 | BUG-701：防代笔 owner 表漏 `drafts/ceo.md`、`drafts/cmo.md` 与文档化的 `drafts/<role>-review.md`：任意角色可代写 CEO 派活 brief 与他人审计意见（真 tool-fs 落盘） |
+| [BUG-702](BUG-702-present-gate-skips-all-checks-when-drafts-dir-is-empty.md) | 已修 | 2026-12-14 | BUG-702：交付目录缺 `drafts/*.md` 时 `present` 前置闸门整道校验被跳过（allow），与同盘 `/prd check`、`/req check` 的 error 相反 |
+| [BUG-703](BUG-703-present-gate-dedupes-multi-file-by-slug-only.md) | 已修 | 2026-12-14 | BUG-703：一次 `present` 多文件时闸门只用 slug 去重：同 slug 的第二份（红）交付物从不校验，clean 先/red 后即 allow |
+| [BUG-704](BUG-704-manual-deliverables-audit-false-overridden-by-model-present.md) | 已修 | 2026-12-14 | BUG-704：人工 `/deliverables audit … false` 的否决会被模型一次 `present` 抹成 true，且账本同时保留互斥的 `paths=false` 与 `dirVeto=false` |
+| [BUG-707](BUG-707-presented-slug-endorsement-leaks-across-directories.md) | 已修 | 2026-12-14 | BUG-707：`presentedOf` 的 slug 回退不绑目录：呈递一个同 slug 的新目录，会给从未呈递的真成品盖上 `presented=true` |
+| [BUG-708](BUG-708-legacy-method-migration-follows-symlink-outside-method-root.md) | 已修 | 2026-12-14 | BUG-708：一次性旧方法层迁移跟随 symlink，把 `SKILL.md` 写到方法根之外（启动期 `migrateLegacyMethodLayers`） |
+| [BUG-709](BUG-709-cultivation-slug-grammar-mismatch-produces-unloadable-method.md) | 已修 | 2026-12-14 | BUG-709：`SLUG_RE` 放行的 slug 产出角色 loader 拒收的 `SKILL.md`：adopt 回执成功、check「一致」，分身实际加载不到 |
+| [BUG-710](BUG-710-cultivation-duplicate-status-frontmatter-reject-and-double-adopt.md) | 已修 | 2026-12-14 | BUG-710：frontmatter 重复 `status:` 键：`reject` 回执成功但记录仍 open（可再采纳），同一记录可采纳两次、check 反报孤儿 |
+| [BUG-711](BUG-711-cultivation-archive-hides-adopted-method-from-check-revoke-verify.md) | 已修 | 2026-12-14 | BUG-711：`archive` 会把仍在生效的 adopted 记录移出读模型：check 报孤儿、revoke 拒撤并误导 `--orphan`、verify 失联、面板失去撤回入口、purge 永久删唯一引用 |
+| [BUG-712](BUG-712-cultivation-check-only-current-role-and-silently-ignores-role-flag.md) | 已修 | 2026-12-14 | BUG-712：`/cultivation check` 只对当前角色对账并静默吞掉 `--role`：CEO 刚 enact 的 cfo/cmo 规矩从未核对却报「一致（0 条）」 |
+| [BUG-691](BUG-691-subagent-selection-cultivate-fails-ownership.md) | 已修 | 2026-12-14 | BUG-691：在右栏子代理会话（`one-shot` / `continuable`）正文划选触发「培养 `<角色>`」时直传子 `sessionId` 给 `/cultivation`，提交通道必然被宿主 `session/subagent-ownership` 拦截失败 |
+| [BUG-692](BUG-692-long-selection-cultivate-modal-unsubmittable.md) | 已修 | 2026-12-14 | BUG-692：在长回复中划选超过 2000 字符触发「培养 `<角色>`」时浮层必定无法提交，且引文区为只读无法裁剪或编辑 |
+| [BUG-693](BUG-693-selection-cultivate-triggers-on-user-messages.md) | 已修 | 2026-12-14 | BUG-693：`company-cultivate-selection`（`BUG-669` 共存条目）未区分助手回复与人类用户气泡，划选人类自己的提问同样弹出「培养 `<角色>`」并预填用户原话为高管事故依据 |
+| [BUG-713](BUG-713-language-policy-names-meta-fields-in-chinese-and-gates-skip.md) | 已修 | 2026-12-14 | BUG-713：语言 policy 把 `meta.md` 机器字段举例成中文（产品类型/交付模式/编号），照做的模型让 `/req`、`/delivery` 与 present 闸门静默跳过 |
+| [BUG-714](BUG-714-present-gate-deny-language-mixing-and-host-path-leak.md) | 已修 | 2026-12-14 | BUG-714：`present` 闸门的 deny 回执中英混排且回显主机绝对路径（en 见中文、zh 见英文） |
+| [BUG-715](BUG-715-tool-receipts-ignore-company-language.md) | 已修 | 2026-12-14 | BUG-715：工具回执不随公司语言：`cultivation_propose` 恒中文、`quality_loop_verdict_hash` 的 `language` 是死参数、`subagent-retry` 诊断恒中文 |
+| [BUG-684](BUG-684-cultivation-context-forked-root-misclassified.md) | 已修 | 2026-12-14 | BUG-684：分叉根会话（forked root session）被客户端上下文选择器误归类为子代理，导致宿主 `readSessionContext` 一律拒读 |
+| [BUG-690](BUG-690-archive-fallback-forked-exclude-and-unpin-loss.md) | 已修 | 2026-12-14 | BUG-690：`session-archive-fallback` 将分叉根会话误判为子代理排除出回落目标，且撤销非当前置顶会话归档时永久丢失置顶状态 |
 | [BUG-675](BUG-675-org-roster-parser-fail-opens-vacant-and-solo-ceo.md) | 已修 | 2026-12-13 | BUG-675：`parseOrgRosterDirectReports` 对 `org.md` 的空缺/移除标注与单人 CEO 全员 fail-open 放行 |
 | [BUG-674](BUG-674-compliance-guard-only-checks-vpeng-impersonation.md) | 已修 | 2026-12-13 | BUG-674：`compliance-guards` 仅拦 `vp-eng` 用职能名拉通用子代理，其余四席 VP 均可跨职能冒名拉人 |
 | [BUG-679](BUG-679-subagent-chat-title-stale-snapshot-locale-and-double-inject-leak.md) | 已修 | 2026-12-13 | BUG-679：`registerSubagentChatTitle` 冷启标题永不随投影刷新，且双重嵌套 `slots.inject` 在重挂时抛错 |

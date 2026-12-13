@@ -1,3 +1,4 @@
+// 负例留证 2026-12-14：BUG-707 —— 恢复 slugs[metaSlug] 的 true 回退 ⇒ decoy 给 victim 盖章断言红。
 // 负例留证 2026-11-13：presented 写回 temp+rename 不捕获目录 ⇒ setPresentedAudit 抛 EISDIR（BUG-138）；safe 写 + 捕获即绿。
 // 负例留证 2026-11-18：deliverables 子目录 symlink 被静默跳过、warnings 为空（BUG-231）；加 symlink warning 后绿。
 // 负例留证 2026-11-18：`slug:` 空值被当已声明（entry.slug=''）（BUG-232）；回退目录名 + warning 后绿。
@@ -695,7 +696,7 @@ describe('BUG-654：坏形状条数与其它告警分开计', () => {
 // 负例留证 2026-12-14：BUG-687 —— 去掉 `ensureSecondaryWorkspaceCatalog` 的停写检查 ⇒ v99 次盘被补建
 // `kb/deliverables-index.json`，本用例红；接回后绿。
 describe('派生索引不写只读/高版本次盘', () => {
-  it('v99 次盘不补建索引；健康次盘照常补建', () => {
+  it('BUG-687：v99 次盘不补建索引；健康次盘照常补建', () => {
     const root = mkdtempSync(join(tmpdir(), 'catalog-687-'))
     const primary = join(root, 'primary')
     const v99 = join(root, 'v99')
@@ -749,7 +750,7 @@ describe('成品索引是派生面：presented 必须与盘上 final.md 对账',
 describe('人工否决与 slug 背书的目录域', () => {
   const rel = (dir: string): string => `${RUN_BUNDLE_PATHS.deliverables}/${dir}/final.md`
 
-  it('audit false 后模型 present 不得把路径翻回 true；true+dirVeto 冲突取 false', () => {
+  it('BUG-704：audit false 后模型 present 不得把路径翻回 true；true+dirVeto 冲突取 false', () => {
     const item = rel('2026-12-01-demo')
     const vetoed = {
       schema: 1 as const,
@@ -765,7 +766,7 @@ describe('人工否决与 slug 背书的目录域', () => {
     expect(presentedOf(conflict, item, 'demo')).toBe(false)
   })
 
-  it('同 meta slug 的新目录（decoy）不给未呈递的真成品盖 true；同目录仍正常', () => {
+  it('BUG-707：同 meta slug 的新目录（decoy）不给未呈递的真成品盖 true；同目录仍正常', () => {
     const decoy = rel('2026-12-14-decoy')
     const victim = rel('2026-12-01-motion')
     const ledger = mergePresented(emptyPresentedLedger(), { paths: [decoy], slugs: ['motion-x'] })

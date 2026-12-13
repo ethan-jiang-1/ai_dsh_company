@@ -425,6 +425,27 @@ describe('公司盘根与权威面（694 / 689 / 695 / 696 / 697 / 698）', () =
     expect((await fence.listener(execFor(fence.agentCtx, 'write', { file_path: join(ws, 'notes.md'), content: 'x' }), next)).kind).toBe('allow')
   })
 
+  // 负例留证 2026-12-14：BUG-695 / BUG-696 / BUG-697 / BUG-698 —— 去掉 host-owned 写拒绝表 ⇒ 下列四条红。
+  it('BUG-695：公司角色写工作区根 AGENTS.md 被拒', async () => {
+    const fence = mount()
+    expect((await fence.listener(execFor(fence.agentCtx, 'write', { file_path: join(ws, 'AGENTS.md'), content: 'x' }), next)).kind).toBe('deny')
+  })
+
+  it('BUG-696：公司角色写 .dsh-company/overrides/AGENTS.md 被拒', async () => {
+    const fence = mount()
+    expect((await fence.listener(execFor(fence.agentCtx, 'write', { file_path: join(ws, '.dsh-company/overrides/AGENTS.md'), content: 'x' }), next)).kind).toBe('deny')
+  })
+
+  it('BUG-697：公司角色写 .dsh-company/startup.json 被拒', async () => {
+    const fence = mount()
+    expect((await fence.listener(execFor(fence.agentCtx, 'write', { file_path: join(ws, '.dsh-company/startup.json'), content: 'x' }), next)).kind).toBe('deny')
+  })
+
+  it('BUG-698：公司角色写 kb/deliverables-index.json 被拒', async () => {
+    const fence = mount()
+    expect((await fence.listener(execFor(fence.agentCtx, 'write', { file_path: join(ws, '.dsh-company/kb/deliverables-index.json'), content: 'x' }), next)).kind).toBe('deny')
+  })
+
   it('外置 wiki 只能读知识区，不得伸进别的公司盘 `.dsh-company`', async () => {
     const otherCompany = join(root, 'wiki-target-company')
     mkdirSync(join(otherCompany, '.dsh-company', 'kb'), { recursive: true })

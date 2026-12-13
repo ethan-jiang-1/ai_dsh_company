@@ -1,3 +1,6 @@
+// 负例留证 2026-12-14：BUG-702 —— 恢复 reqDocs.length>0 跳过与只查 drafts/meta.md ⇒ 空 drafts/根目录错位断言红。
+// 负例留证 2026-12-14：BUG-703 —— seen 键退回 slug ⇒ 跨盘同 slug 第二份漏检断言红。
+// 负例留证 2026-12-14：BUG-714 —— deny reason 绕过 text() ⇒ en 含中文/回显绝对路径断言红。
 /**
  * 交付闸门（方案 A）：present 前跑 `/prd check` 同一判据；红 → deny，旧动议按 numbering 豁免。
  *

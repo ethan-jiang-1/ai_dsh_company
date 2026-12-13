@@ -1,3 +1,4 @@
+// 负例留证 2026-12-14：BUG-701 —— owner 表漏 ceo.md/cmo.md/<role>-review.md ⇒ 代笔放行断言红。
 /**
  * Real Cordis `Context` + real `@deepseek-ai/dsh-tools` `ToolRuntime` tests for
  * Eval Wave 4 Slice 4A (`registerRoleToolDiet`) and Slice 4B (`registerComplianceGuards`).
@@ -1195,7 +1196,7 @@ describe('盘外会话按 boot 编制判据，找不到编制时 fail-closed', (
       .toBeUndefined()
   })
 
-  it('cwd 自造/残留 .dsh-company/kb 但没有 org.md → 不得回退默认五席', () => {
+  it('BUG-699：cwd 自造/残留 .dsh-company/kb 但没有 org.md → 不得回退默认五席', () => {
     const selfMade = join(root, 'self-made-kb')
     mkdirSync(join(selfMade, '.dsh-company', 'kb'), { recursive: true })
     expect(evaluateCompanyComplianceGuard('ceo', execFor('cfo', selfMade), {
@@ -1226,7 +1227,7 @@ describe('盘外会话按 boot 编制判据，找不到编制时 fail-closed', (
 describe('org.md 编制的括号空缺、标题语境、多数值列表格与计数词表', () => {
   const roster = (text: string): string[] => [...parseOrgRosterDirectReports(text)].sort()
 
-  it('列表括号空缺 / 标题语境 / 三列表格不再激活空缺席位', () => {
+  it('BUG-681：列表括号空缺 / 标题语境 / 三列表格不再激活空缺席位', () => {
     expect(roster('- VP-Eng: staffed\n- CFO (vacant)\n- COO (removed)\n- CMO（空缺）\n- VP-Sales (0)')).toEqual(['vp-eng'])
     expect(roster('## Planned Hiring: CMO\n- VP-Eng: Alice')).toEqual(['vp-eng'])
     expect(roster('## Unstaffed Roles (CFO)\n- VP-Eng: Alice')).toEqual(['vp-eng'])
@@ -1291,7 +1292,7 @@ describe('冒名通道与代笔 owner 覆盖', () => {
       fileExists: () => true,
     })
 
-  it('通用子代理通道（含 subagent_research）与具名工具的 name 参数都拦公司职能冒名', () => {
+  it('BUG-700：通用子代理通道（含 subagent_research）与具名工具的 name 参数都拦公司职能冒名', () => {
     for (const tool of ['subagent', 'subagent_fork', 'subagent_research']) {
       expect(guard('ceo', tool, { name: 'cfo' }), tool).toContain('must not impersonate')
       expect(guard('ceo', tool, { name: 'vp-sales' }), tool).toContain('must not impersonate')
@@ -1303,7 +1304,7 @@ describe('冒名通道与代笔 owner 覆盖', () => {
     expect(guard('ceo', 'vp_eng', { name: 'backend-worker' })).toBeUndefined()
   })
 
-  it('owner 表覆盖 ceo.md / cmo.md 与 <role>-review.md', () => {
+  it('BUG-701：owner 表覆盖 ceo.md / cmo.md 与 <role>-review.md', () => {
     const write = (preset: string, file: string) => guard(preset, 'write', {
       file_path: join(ws, '.dsh-company/deliverables/m1/drafts', file),
       content: 'x',
