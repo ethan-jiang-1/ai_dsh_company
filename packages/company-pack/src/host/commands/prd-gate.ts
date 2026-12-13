@@ -234,6 +234,7 @@ export function gateToolCall(exec: GateToolCall, deps: PrdGateDeps): PreToolDeci
     return decision
   }
   const cwd = exec.cwd ?? exec.agent?.session?.header?.cwd
+  // BUG-703：同一 slug 可以出现在不同公司盘/归档根；去重键必须带盘根，否则第二份（可能是红）从不校验。
   const seen = new Set<string>()
   let checkedTargets = 0
   let lastSlug: string | undefined
@@ -256,8 +257,9 @@ export function gateToolCall(exec: GateToolCall, deps: PrdGateDeps): PreToolDeci
       return deny(denyShape(inspected.slug, path, (error as Error).message), { slug: inspected.slug, reason: 'unsafe-subpath', errorsCount: 1 })
     }
     const target = inspected
-    if (seen.has(target.slug)) continue
-    seen.add(target.slug)
+    const targetKey = `${target.companyRoot}\u0000${target.slug}`
+    if (seen.has(targetKey)) continue
+    seen.add(targetKey)
     lastSlug = target.slug
     const base = join('deliverables', target.slug)
     const meta = deps.readFile(target.companyRoot, join(base, 'meta.md'))
@@ -328,6 +330,20 @@ export function gateToolCall(exec: GateToolCall, deps: PrdGateDeps): PreToolDeci
     for (const [name, read] of [['drafts/mrd.md', mrd], ['drafts/prd.md', prd]] as const) {
       if (read.kind === 'unsafe') return deny(denyShape(target.slug, name, read.reason), { slug: target.slug, reason: 'unsafe-draft', errorsCount: 1 })
     }
+    // BUG-702：mrd/prd 放在交付目录根（drafts 为空）是错位，不是「旧动议」。声明 numbering 的动议
+    // 必须先按 drafts/ 归位；否则 present 放行而同盘 /prd、/req 报缺文档（判据分叉）。
+    for (const name of ['mrd.md', 'prd.md'] as const) {
+      const draft = name === 'mrd.md' ? mrd : prd
+      if (draft.kind !== 'missing') continue
+      const atRoot = deps.readFile(target.companyRoot, join(base, name))
+      if (atRoot.kind === 'unsafe') return deny(denyShape(target.slug, name, atRoot.reason), { slug: target.slug, reason: 'unsafe-root-doc', errorsCount: 1 })
+      if (atRoot.kind === 'text') {
+        return deny({
+          kind: 'deny',
+          reason: `Pre-present check failed (${target.slug}): ${name} is misplaced at ${base}/${name}; move it under ${base}/drafts/ before present.`,
+        }, { slug: target.slug, reason: 'misplaced-draft', errorsCount: 1 })
+      }
+    }
 
     const prdErrors: string[] = []
     if (mrd.kind === 'text' && prd.kind === 'text') {
@@ -363,7 +379,9 @@ export function gateToolCall(exec: GateToolCall, deps: PrdGateDeps): PreToolDeci
         const layerError = validateProductTypeLayers(typeResolution.rules, typeResolution.id, meta.text)
         if (layerError !== null) {
           reqErrors.push(layerError)
-        } else if (reqDocs.length > 0 && !isCustomLayeredProductType(typeResolution.rules)) {
+        } else if (!isCustomLayeredProductType(typeResolution.rules)) {
+          // BUG-702：drafts 为空也要跑 /req 的同一解析（空 docs 由它报缺文档），
+          // 不再用 `reqDocs.length > 0` 把整道校验跳过。
           try {
             const reqResult = deps.checkReq(
               { meta: { rel: 'meta.md', text: meta.text }, docs: reqDocs },

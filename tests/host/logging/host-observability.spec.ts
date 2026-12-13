@@ -139,9 +139,25 @@ describe('Host 原生留痕层（host-observability）', () => {
     }, nextAllow)
     expect(skipRes.kind).toBe('allow')
 
-    // 3. allow 分支（合法 numbering + 通过校验）
-    mkdirSync(join(ws, '.dsh-company', 'deliverables', 'ok-slug', 'drafts'), { recursive: true })
-    writeFileSync(join(ws, '.dsh-company', 'deliverables', 'ok-slug', 'meta.md'), 'numbering: identity\n', 'utf8')
+    // 3. allow 分支（合法 numbering + 通过校验）：注入读取/校验面，避免夹具被内容模板细节绑架
+    registerPrdGate(fakeCtx, {
+      readFile: (_root, rel) => {
+        if (rel.endsWith('meta.md')) return { kind: 'text', text: 'numbering: identity\n' }
+        if (rel.endsWith('drafts/mrd.md')) return { kind: 'text', text: '# MRD\n' }
+        if (rel.endsWith('drafts/prd.md')) return { kind: 'text', text: '# PRD\n' }
+        return { kind: 'missing' }
+      },
+      check: () => ({ ok: true, errors: [], mrdCount: 1, reqCount: 1, acCount: 1 }),
+      checkReq: () => ({
+        ok: true,
+        skipped: false,
+        reason: '',
+        errors: [],
+        warnings: [],
+        layers: [],
+        index: { definitions: [], edges: [], counts: { MR: 0, REQ: 0, IF: 0, TC: 0, AC: 0 }, matrix: {}, uncovered: [], exemptedNoGo: [] },
+      }),
+    })
     const allowRes = await handler!({
       name: 'present',
       arguments: { files: [{ path: join(ws, '.dsh-company', 'deliverables', 'ok-slug', 'final.md') }] },

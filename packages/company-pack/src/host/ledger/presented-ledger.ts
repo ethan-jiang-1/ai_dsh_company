@@ -104,7 +104,9 @@ export function mergePresented(
   for (const value of observation.paths ?? []) {
     const rel = normalizeRel(value)
     if (rel === '') continue
-    if (paths[rel] !== true) { paths[rel] = true; changed = true }
+    // BUG-704：`paths[rel] = false` 是操作员 `/deliverables audit ... false` 的否决，模型 present
+    // 不得把它翻回 true；只有人再跑 audit true 才开。（历史 true 仍保持幂等。）
+    if (paths[rel] === undefined) { paths[rel] = true; changed = true }
     const match = /^\.dsh-company\/deliverables(?:-archive)?\/([^/]+)\/final\.md$/.exec(rel)
     const dirSlug = match === null ? '' : slugFromDirName(match[1] ?? '')
     if (dirSlug !== '') {
@@ -174,19 +176,26 @@ export function ensurePresentedLedger(companyHome: string, now: Date = new Date(
   }
 }
 
-/** 从账本取一条：path 优先，true 可按 slug 延续，false 只认精确 path。 */
-export function presentedOf(ledger: PresentedLedger, path: string, slug: string): boolean | null {
+/**
+ * 从账本取一条：path 优先；false 只认精确 path 或目录级 veto；true 只按**目录域**延续。
+ *
+ * BUG-707：meta 里的自定义 slug 不是目录域，不能给「同 slug 的另一目录」盖 presented=true——
+ * 呈递一个同 slug 的新目录（decoy）不得让从未呈递的真成品变成已呈递。因此不再按 `slug` 查
+ * `slugs` 的 true；只保留目录名派生 slug 的延续（归档搬家时目录名稳定）。
+ * @param ledger - 账本。
+ * @param path - 成品 final.md 相对路径。
+ * @param _slug - 保留的成品身份 slug（当前只用于调用方/导出，不参与 true 回退）。
+ */
+export function presentedOf(ledger: PresentedLedger, path: string, _slug: string): boolean | null {
   const byPath = ledger.paths[normalizeRel(path)]
-  if (byPath === true || byPath === false) return byPath
   // 目录名在归档迁移中稳定：人工否决随目录延续，但不污染同 slug 的新成品（BUG-383）。
-  const dirKey = /\.dsh-company\/deliverables(?:-archive)?\/([^/]+)\/final\.md$/.exec(normalizeRel(path))?.[1] ?? ''
-  const veto = dirKey === '' ? undefined : ledger.dirVeto?.[dirKey]
-  if (veto === false) return false
-  // slug 只承载「背书延续」；显式 false 走 dirVeto（同 slug 新成品不应继承旧 false）。
-  if (ledger.slugs[slug] === true) return true
-  // 兼容升级前账本（只写目录名 slug）：回退只查 dirSlugs（老账本没有该字段时把 slugs 视作目录名集），
-  // 避免新账本里的自定 meta slug 与目录名 slug 混用（BUG-357 复审 finding 3）。
   const dirMatch = /\.dsh-company\/deliverables(?:-archive)?\/([^/]+)\/final\.md$/.exec(normalizeRel(path))
+  const dirKey = dirMatch?.[1] ?? ''
+  const veto = dirKey === '' ? undefined : ledger.dirVeto?.[dirKey]
+  if (byPath === true) return veto === false ? false : true
+  if (byPath === false) return false
+  if (veto === false) return false
+  // 兼容升级前账本（只写目录名 slug）：回退只查 dirSlugs（老账本没有该字段时把 slugs 视作目录名集）。
   const dirSlug = dirMatch === null ? '' : slugFromDirName(dirMatch[1] ?? '')
   const dirSlugs = ledger.dirSlugs ?? ledger.slugs
   // 回退只认 true（旧账本的 false 是路径级结论，不随目录名泛化）。

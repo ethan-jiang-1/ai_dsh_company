@@ -743,3 +743,35 @@ describe('成品索引是派生面：presented 必须与盘上 final.md 对账',
     }
   })
 })
+
+// 负例留证 2026-12-14：BUG-704/707 —— mergePresented 把 false 翻 true、byPath 优先于 dirVeto、
+// `slugs[metaSlug]` 给同 slug 的另一目录盖 true ⇒ 下列用例红；收紧后绿。
+describe('人工否决与 slug 背书的目录域', () => {
+  const rel = (dir: string): string => `${RUN_BUNDLE_PATHS.deliverables}/${dir}/final.md`
+
+  it('audit false 后模型 present 不得把路径翻回 true；true+dirVeto 冲突取 false', () => {
+    const item = rel('2026-12-01-demo')
+    const vetoed = {
+      schema: 1 as const,
+      updatedAt: '2026-12-14T00:00:00.000Z',
+      paths: { [item]: false },
+      slugs: {},
+      dirVeto: { '2026-12-01-demo': false },
+    }
+    const after = mergePresented(vetoed, { paths: [item], slugs: [] })
+    expect(after.paths[item]).toBe(false)
+    expect(presentedOf(after, item, 'demo')).toBe(false)
+    const conflict = { ...vetoed, paths: { [item]: true } }
+    expect(presentedOf(conflict, item, 'demo')).toBe(false)
+  })
+
+  it('同 meta slug 的新目录（decoy）不给未呈递的真成品盖 true；同目录仍正常', () => {
+    const decoy = rel('2026-12-14-decoy')
+    const victim = rel('2026-12-01-motion')
+    const ledger = mergePresented(emptyPresentedLedger(), { paths: [decoy], slugs: ['motion-x'] })
+    expect(presentedOf(ledger, decoy, 'motion-x')).toBe(true)
+    expect(presentedOf(ledger, victim, 'motion-x')).toBeNull()
+    const sameDir = mergePresented(emptyPresentedLedger(), { paths: [victim], slugs: [] })
+    expect(presentedOf(sameDir, victim, 'motion-x')).toBe(true)
+  })
+})

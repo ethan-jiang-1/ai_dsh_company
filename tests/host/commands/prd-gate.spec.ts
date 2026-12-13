@@ -13,9 +13,9 @@ import { join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
 import type { PreToolDecision } from '@deepseek-ai/dsh-tools'
 import { deliverableOf, gateToolCall, registerPrdGate } from '../../../packages/company-pack/src/host/commands/prd-gate.ts'
+import { checkRequirements } from '../../../packages/company-pack/src/lib/docs/requirements-check.ts'
 import { readCompanyFileAt } from '../../../packages/company-pack/src/host/run-bundle/company-root.ts'
 import type { CompanyFileRead } from '../../../packages/company-pack/src/host/run-bundle/company-root.ts'
-import { checkRequirements } from '../../../packages/company-pack/src/lib/docs/requirements-check.ts'
 import { validateProductDocs } from '../../../packages/company-pack/src/lib/docs/prd-check.ts'
 
 const MRD = '---\nlayer: MRD\ndefinition: json-ledger\n---\n\n```json\n{"mrd":{"version":"0.1","status":"draft","opportunities":[{"id":"MR-001","title":"机会","segment":"细分","pain":"痛点","evidence":[{"kind":"fact","source":"访谈"}],"recommendation":"go"}]}}\n```\n'
@@ -89,11 +89,60 @@ describe('gateToolCall', () => {
     }
   })
 
-  it('旧动议（meta 无 numbering）/ meta 缺失 / 缺 drafts → 放行（只读豁免，不卡旧交付）', () => {
+  it('旧动议（meta 无 numbering）/ meta 缺失 → 放行（只读豁免，不卡旧交付）', () => {
     const path = '.dsh-company/deliverables/2026-11-13-demo/final.md'
     expect(gateToolCall(present('/w', path), { ...badCheck, readFile: texts({ meta: 'slug: demo\n', mrd: MRD, prd: PRD }) })).toBeUndefined()
     expect(gateToolCall(present('/w', path), { ...badCheck, readFile: texts({}) })).toBeUndefined()
-    expect(gateToolCall(present('/w', path), { ...badCheck, readFile: texts({ meta: 'numbering: identity\n' }) })).toBeUndefined()
+  })
+
+  it('BUG-702：声明 numbering 但 drafts 为空 → 不再跳过 req 校验，deny 与 /req 同源', () => {
+    const path = '.dsh-company/deliverables/2026-11-13-demo/final.md'
+    const verdict = gateToolCall(present('/w', path), {
+      ...badCheck,
+      checkReq: checkRequirements,
+      readFile: texts({ meta: 'numbering: identity\n' }),
+    })
+    expect(verdict?.kind).toBe('deny')
+    if (verdict?.kind === 'deny') expect(verdict.reason).toContain('/req check')
+  })
+
+  it('BUG-702：mrd/prd 放在交付目录根（drafts 空）→ deny 错位并给出归位路径', () => {
+    const path = '.dsh-company/deliverables/2026-11-13-demo/final.md'
+    const readFile = (root: string, rel: string): CompanyFileRead => {
+      if (rel.endsWith('meta.md')) return { kind: 'text', text: 'numbering: identity\n' }
+      if (rel.endsWith('/mrd.md') && !rel.includes('/drafts/')) return { kind: 'text', text: MRD }
+      return { kind: 'missing' }
+    }
+    const verdict = gateToolCall(present('/w', path), { ...badCheck, readFile })
+    expect(verdict?.kind).toBe('deny')
+    if (verdict?.kind === 'deny') {
+      expect(verdict.reason).toContain('misplaced')
+      expect(verdict.reason).toContain('drafts/')
+      expect(verdict.reason).toContain('2026-11-13-demo')
+    }
+  })
+
+  it('BUG-703：不同公司盘的同 slug 两份交付物各自校验，clean 先 + red 后仍 deny', () => {
+    const readFile = (_root: string, rel: string): CompanyFileRead => {
+      if (rel.endsWith('meta.md')) return { kind: 'text', text: 'numbering: identity\n' }
+      if (rel.includes('/drafts/mrd.md')) return { kind: 'text', text: MRD }
+      if (rel.includes('/drafts/prd.md')) return { kind: 'text', text: PRD }
+      return { kind: 'missing' }
+    }
+    const verdict = gateToolCall({
+      name: 'present',
+      arguments: { files: [
+        { path: '/wA/.dsh-company/deliverables/2026-11-13-shared/final.md' },
+        { path: '/wB/.dsh-company/deliverables/2026-11-13-shared/final.md' },
+      ] },
+      agent: undefined,
+    }, {
+      ...badCheck,
+      check: () => ({ ok: false, errors: ['bad PRD in second company root'], mrdCount: 1, reqCount: 1, acCount: 1 }),
+      readFile,
+    })
+    expect(verdict?.kind).toBe('deny')
+    if (verdict?.kind === 'deny') expect(verdict.reason).toContain('bad PRD in second company root')
   })
 
   it('numbering 四形状：整行缺失=豁免，空值/非法值=deny，identity=进校验（与 /req check 同判）', () => {
