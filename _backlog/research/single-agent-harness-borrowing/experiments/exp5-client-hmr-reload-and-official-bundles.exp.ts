@@ -169,10 +169,8 @@ describe('EXP-5: Client full-peer unload, multi-stream drop, access denial, and 
   restrictedAccessTest('5d: options.access permission denial on CLOSED_ROSTER boots and exposes RemoteAccess state cleanly', async ({ mock, start }) => {
     mock.load({ unary: { 'workspaceFiles/read': ok({ text: '', eof: true }) } })
     const client = await start()
-    const accessSvc = (client.ctx as unknown as { get?(name: string): unknown }).get?.('access') as {
-      can?(action: string): boolean
-      allows?(action: string): boolean
-    } | undefined
+    const getService = Reflect.get(client.ctx, 'get') as ((name: string) => unknown) | undefined
+    const accessSvc = typeof getService === 'function' ? getService.call(client.ctx, 'access') : undefined
     const ctxRoot = new Context()
     ctxRoot.fiber.dispose()
     console.log('[EXP-5d]', JSON.stringify({
