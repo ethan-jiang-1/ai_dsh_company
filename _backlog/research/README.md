@@ -61,6 +61,7 @@ opened: YYYY-MM-DD
 | 研究题 | 状态 | 开题日 | 一句话说明 |
 |---|---|---|---|
 | [remote-agent-file-collaboration](remote-agent-file-collaboration/README.md) | 已定性 | 2026-12-13 | 远端多运行空间下 DSH 多智能体文件协作：已定性暂缓至 DSH 0.3.0 正式版落地后重评（含 0.13.1 基线对齐、原生排雷、0.3.0-rc.1 核查与四路线评估上下文） |
+| [single-agent-harness-borrowing](single-agent-harness-borrowing/README.md) | 调研中 | 2026-12-14 | 面向生产态与运行态双系统：以本仓 704 缺陷逃逸史与 `vendor/dsh` 原生能力为锚，深挖 `single-agent-engineering` 知识包四档借鉴蓝图（DSH 原生先用满 → 防线补强 → 真缺口补充 → 显式减法） |
 
 > 本页仅登记活跃研究题名与写作规范（受 `doc-budget` 活跃索引上限约束，不再堆叠历史归档迁移流水）。已归档研究题与 L1 冷账索引见 [研究归档](../_archive/research/README.md)，已剪枝 L2 原文按需运行 `pnpm backlog:history -- <slug>`；逐文件清单不在索引里重复。
 
