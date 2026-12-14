@@ -13,14 +13,14 @@ intent: 双向借鉴蓝图：按「A 档 DSH 原生接线 → B 档防线去假�
 
 ## 一、四档分流模型与约束底线
 
-每项外部借鉴必须先过四档分流，**绝不允许跳过 DSH 原生盘点直接重造轮子，也不允许绕开 [policy.md](../../../docs/policy.md) 约束**：
+每项外部借鉴必须先过四档分流，**绝不允许跳过 DSH 原生盘点直接重造轮子，也不允许绕开 [policy.md](../../../../docs/policy.md) 约束**：
 
 | 档位 | 含义 | 判据与工程态度 |
 |---|---|---|
 | **A 档 · DSH 原生已供未用（最高 ROI）** | `vendor/dsh` 已暴露测试支持包、运行态生命周期钩子或上游验证蓝本，而本仓未接线或只用到表皮 | **零造轮子、先接满**——成本最低、不增加双源维护债，且严守 `vendor/dsh/` 零字节只读 |
 | **B 档 · 现有防线去假绿与清债** | 本仓已有同类防线（如 `src-lib-mutation`、`generative.e2e`、`verifier-calibration`、`behavior-eval`、`doc-budget`、`compliance-guards`），但在 `BUG-007..715` 中暴露盲区、空转或冻结豁免债 | **先治假绿、排干冻结债、用减法替换弱检测**，不盲目新增第 73+ 道门禁 |
 | **C 档 · 原生真空白按需补充** | 经盘点确认 `vendor/dsh` 无此机制且对当前高频故障（压缩失忆、熔断缺位、$0 决策切片重放等）确有决定性收益 | **先在 `advise`/`observe` 试跑并设负例自证，再决定是否升格为阻塞门** |
-| **D 档 · 显式减法（今天不做）** | 违背本仓 [notes/rejected/](../../../notes/rejected/AGENTS.md) 禁区、打破 `MAX_GATES = 72` 封顶、或超越桌面单公司插件真实规模的过度设计 | **明文写入「不做清单」**，防后续演进走偏 |
+| **D 档 · 显式减法（今天不做）** | 违背本仓 [notes/rejected/](../../../../notes/rejected/AGENTS.md) 禁区、打破 `MAX_GATES = 72` 封顶、或超越桌面单公司插件真实规模的过度设计 | **明文写入「不做清单」**，防后续演进走偏 |
 
 ---
 
@@ -140,7 +140,7 @@ intent: 双向借鉴蓝图：按「A 档 DSH 原生接线 → B 档防线去假�
 
 ## 五、D 档：显式减法与「今天不做」边界
 
-依据本仓 [policy.md](../../../docs/policy.md) 与 [notes/rejected/](../../../notes/rejected/AGENTS.md) 现行决定，以下事项**明确拒绝引入**：
+依据本仓 [policy.md](../../../../docs/policy.md) 与 [notes/rejected/](../../../../notes/rejected/AGENTS.md) 现行决定，以下事项**明确拒绝引入**：
 
 1. **严禁引入重型外部 Eval / 编排框架**：不引入 Promptfoo / Ragas / DeepEval / LangGraph / Temporal 等重框架或外部 Python 服务，全面复用 `@deepseek-ai/dsh-*` 原生与纯 TS 轻量脚本（本仓核心规则 8 + `RE-11 Ch.04` 揭示外部框架同样默认带 14 天缓存/单轮/同源假绿坑）。
 2. **严禁越过既有 `rejected/` 架构红线**：不自造账号与客户端身份过滤层、不引入 Redis 写作协作锁、不允许模型分身运行时直改 skill/方法层（必须人侧 `/cultivation` 采纳）、不发布不稳定的 `worker-workflow`、不建集中手写/生成式「笔记总索引页」。

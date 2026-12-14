@@ -13,14 +13,14 @@ intent: 地基盘点：明确本仓生产态与运行态双系统上下文，解
 
 ## 一、双系统上下文：生产态（Repo Harness）vs 运行态（Plugin Runtime Harness）
 
-本仓存在两套目标不同、但通过 DSH 原语耦合的质量控制体系（[architecture.md](../../../docs/architecture.md) · [testing.md](../../../docs/testing.md) · [policy.md](../../../docs/policy.md)）：
+本仓存在两套目标不同、但通过 DSH 原语耦合的质量控制体系（[architecture.md](../../../../docs/architecture.md) · [testing.md](../../../../docs/testing.md) · [policy.md](../../../../docs/policy.md)）：
 
 | 维度 | 系统 1：生产态（开发态 Repo Harness） | 系统 2：运行态（`packages/company-pack` 插件 Harness） |
 |---|---|---|
 | **被保护对象（SUT）** | 本仓源码、文档、门禁与发布物（`packages/company-pack/src` 216 个 TS/TSX 文件；`tests/` 406 个 TS/TSX 文件） | 挂载进 DSH 的桌面高管幕僚团运行时（`ceo` + 5 职能 VP + `worker*` / `quality-loop-*` 共 11 个 preset + 浏览器端 12 槽位扩展） |
 | **执行边界** | 开发者 / Coding Agent 改仓提交流程：`pre-commit` → `pre-push` → CI（`.github/workflows/ci.yml`）→ `release:verify` + opt-in `drift-eval.yml` | 真人用户打开 `dsh web`（或 SDK 会话）后，模型与宿主插件在 `<workspace>/.dsh-company/` 盘上的每步读写、委派、签核、交付与前端渲染 |
 | **现有主要防线** | ① 72 道结构门禁（`checks/gates/`，`pnpm verify`）；② Oxlint + TS Compiler API 五规则静态审计（`checks/lib/company-static-audit.ts` R1–R5）；③ DSH 五台阶单测/Slot/Whole-Client/Testkit 体系；④ `checks/lanes/replay.e2e.ts` 5 场景回放 + `ui-scene.entry.ts` Chromium 巡检；⑤ `checks/lanes/behavior-eval.entry.ts`（`k≥3`、`Rc/Mb`、Minefield、条件 NFR、三元组锁）+ `checks/audit/verifier-calibration-audit.ts`（Youden J）；⑥ `checks/audit/escape-rate-audit.ts` | ① `packages/company-pack/cordis.patch.yml`（禁 21+ 噪声行、开启 `fs-observation-policy`）；② `presets/<role>/agent.cordis.yml`（`compaction-basic` + `tool-result-pruner` + `tool-ask-user` `timed:120s` + `playwright-mcp --isolated` + 自包含工具行）；③ `packages/company-pack/src/host/` 守卫链（`compliance-guards.ts`、`workspace-fence.ts`、`prd-gate.ts`、`tool-diet.ts`、`team-seat-guard.ts`、`subagent-retry.ts`）；④ `packages/company-pack/src/host/logging/host-observability.ts` 原生留痕与 256KiB 轮转日志 |
-| **关键约束** | **`vendor/dsh/` 绝对零字节只读**；门禁总数封顶 `MAX_GATES = 72`（[policy.md §P2](../../../docs/policy.md)）；严禁安装重型外部 Eval 框架；`pre-push` 保持免浏览器/免 `DSH_HOME` 秒级安全网 | 必须跑在 `vendor/dsh`（`dsh-v0.2.2-rc.5` @ `9c2670d3bc`）之上，禁止在插件层自造账号权限层、Redis 写作锁或允许分身运行时自改 skill（详见 `notes/rejected/`） |
+| **关键约束** | **`vendor/dsh/` 绝对零字节只读**；门禁总数封顶 `MAX_GATES = 72`（[policy.md §P2](../../../../docs/policy.md)）；严禁安装重型外部 Eval 框架；`pre-push` 保持免浏览器/免 `DSH_HOME` 秒级安全网 | 必须跑在 `vendor/dsh`（`dsh-v0.2.2-rc.5` @ `9c2670d3bc`）之上，禁止在插件层自造账号权限层、Redis 写作锁或允许分身运行时自改 skill（详见 `notes/rejected/`） |
 
 ---
 

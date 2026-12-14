@@ -1,13 +1,13 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-14
 ---
 
 # 推敲：生产态 × 运行态 Harness 基建升级（对抗复核定稿与七切片落地）
 
-> 立卡：2026-12-14 ｜ 状态：待落地 ｜ 类型：Task ｜ 毕业：做 ｜ 可关闭：否
+> 立卡：2026-12-14 ｜ 状态：已结（2026-12-14） ｜ 类型：Task ｜ 毕业：做 ｜ 可关闭：是 ｜ 审查：agent（逐切片零上下文独立盲审 Wave 0–4 共 7 切片全部 `APPROVE (BLOCKERS: 0)`）
 >
-> **结论/去向**：`implementation` — 分 4 波 7 切片落地至 `packages/company-pack/`、`checks/`、`tests/`、`tools/`、`probes/`、`vitest.config.ts`、`vitest.checks.config.ts`（用户 2026-12-14 显性授权设 Goal 后静默自主推进）
+> **结论/去向**：note — [Harness 基建四波七切片升级 Note](../../../notes/implemented/process/2026-12-14-harness-infra-upgrade.md)
 
 **问题与期望结果：** 基于 `single-agent-harness-borrowing` 课题对本仓 107 张 L0 缺陷卡、10 个盲审追捉提交与 7 组实跑实验的诊断，消除「门禁与单测全绿但 BUG 仍反复漏出」的五条结构性黑洞（局部单测与 `779` 处强转遮蔽真入口、跨文件缺单源规范器、自写 `catch` fail-open、运行态平面碰撞与缺断路器、72 门禁槽位拥挤与逃逸口径失真）。
 **当前情况：** 经过运行态 DSH 接缝、客户端/评测/快照、72 门禁与逃逸口径三路对抗审查，已在正式实施计划中拆除 18 个隐藏基建深坑，具备零阻断分波施工条件。
@@ -73,5 +73,19 @@ opened: 2026-12-14
 
 ## 落地证据
 
-- 改了哪些系统面（路径）：`_backlog/research/single-agent-harness-borrowing/`、`_backlog/issues/2026-12-14-harness-infra-upgrade.md`（Wave 0 立卡基线；Slice 1–7 系统面改动将在后续 Wave 实施后按波次逐条回填）
-- 实跑命令与结果：`pnpm verify`（`verify: ALL PASS`，72/72 门禁通过）与 `pnpm test tests/tools/backlog-liveness.spec.ts`（`42 passed (42)`）；Wave 1–4 实施与提交后实跑结果将随各波次完成后持续回填。
+- **改了哪些系统面（路径）**：`packages/company-pack/src/{lib,host,client}/`、`packages/company-pack/presets/`、`packages/company-pack/cordis.patch.yml`、`tools/dev/overlays/company.overlay.yml`、`tools/lib/{core,company,repo}/`、`checks/{gates,lib,audit,lanes,run-gates.ts}`、`probes/browser-visual/cdp-probe.ts`、`tests/`、`vitest*.config.ts`、`docs/policy.md` 与 `notes/implemented/process/2026-12-14-harness-infra-upgrade.md`。
+- **各波次原子提交 SHA**：
+  - Wave 0（立卡与研究定性）：`9134223c`（外加执行卡前置提交 `3bf65cd9`）
+  - Wave 1A Slice 1（同步围栏/PRD/tool-diet/Unicode 与 verdict-hash 三孪生）：`32851546`（盲审 `c944b474` `APPROVE`）
+  - Wave 1B Slice 2（超时/取消/压缩/输出脱敏/重试与培养提示）：`fc9c7731`（盲审 `52bdb85e` `APPROVE`）
+  - Wave 2 Slice 3（去宿主 `tool-present`/动态治理重注/`noProgressGate`）：`d525f514`（盲审 `797cdc50` `APPROVE`）
+  - Wave 3 Slice 4（`allowOnly`/`skip-budget`/对比度/`behavior-eval`/全员 HMR）：`e3861727`（盲审 `555eea49` `APPROVE`）
+  - Wave 3 Slice 5（快照切点回放 + 进程内与热区变异）：`05524965`（盲审 `7e2a2149` `APPROVE`）
+  - Wave 4 Slice 6（72→57 门禁合并 + `cordis-health` + 基线冗余与 58 棘轮）：`0f810439`（盲审 `545e84ed` `APPROVE`，提交后复跑 `pnpm verify` ALL PASS）
+  - Wave 4 Slice 7（`escape-ledger` `sectionBody` 修复 + 审计窗口）：`57fe9473`（盲审 `30227d3a` `APPROVE`）
+- **实跑命令与结果**：
+  - `pnpm verify --no-cache`：`verify: ALL PASS`（58/58 门禁通过，含 `cordis-health ×16 YAML / 11 preset / 44 slot (117 SlotMap) / 5 tool`、`gate-wiring ×58/58`、`retired-path` 与 `vendor-pin`/`vendor-clean` 零字节改动）；
+  - `pnpm test`：372/372 测试文件、3901/3901 用例通过（含 `tests/host/contract/snapshot-cutpoint-replay.spec.ts`、`tests/tools/hotspot-mutants.spec.ts`、`tests/tools/escape-ledger.spec.ts`）；
+  - `pnpm test:checks`：24/24 文件、226/226 用例通过（含 `tests/checks/cordis-health.test.ts` 与 `src-lib-mutation.test.ts`）；
+  - `pnpm typecheck && pnpm lint && pnpm dup && pnpm notes:audit --strict`：全绿（6 套 tsconfig 0 errors、`company-static-audit` scanned=226 violations=0、`jscpd` 0 clones）；
+  - `MUTATION_FULL=1 pnpm exec tsx checks/lanes/generative.e2e.ts`：9/9 热区变异全杀；`pnpm exec tsx checks/lanes/preset.entry.ts`、`behavior-eval.entry.ts --mock`、`escape-rate-audit.ts --self-test` 全通过。

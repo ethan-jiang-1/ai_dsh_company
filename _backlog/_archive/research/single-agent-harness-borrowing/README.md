@@ -7,8 +7,9 @@ opened: 2026-12-14
 
 > 问题：结合本仓开发态（生产态）与插件运行态两套 Harness 的现状、Git 与 704 缺陷逃逸史及 `vendor/dsh`（`dsh-v0.2.2-rc.5`）原生能力边界，系统挖掘 `../ai_dev_harness_testing/40-for-coding-agents/single-agent-engineering` 及其上游 `20-*` 知识库中可借鉴的机制，回答「哪些 `vendor/dsh` 原生已供先用满、哪些现有防线需去假绿、哪些属真空白需补充、哪些坚决不做」。
 > 消费者：—（用户 2026-12-14 显性立题，面向后续研发与运行质量演进决策）
-> 产出的卡：[2026-12-14-harness-infra-upgrade.md](../../issues/2026-12-14-harness-infra-upgrade.md)
-> 结论：已完成一轮 8 项源码纠偏、EXP-1–7 实跑验证与 18 项基础设施三路对抗拆弹，收敛为 4 波 7 切片正式实施计划并立卡推进。
+> 产出的卡：[2026-12-14-harness-infra-upgrade.md](../../settled_issues/2026-12-14-harness-infra-upgrade.md)
+> 结论：已完成一轮 8 项源码纠偏、EXP-1–7 实跑验证与 18 项基础设施三路对抗拆弹，收敛为 4 波 7 切片正式实施计划并立卡推进，已全数落地并结项归档（详见 [实施 Note](../../../../notes/implemented/process/2026-12-14-harness-infra-upgrade.md)）。
+> 归档：2026-12-14
 
 ## 材料
 
@@ -54,7 +55,7 @@ opened: 2026-12-14
 
 ### 2.2 `vendor/dsh` 原生权威源码（只读子模块）
 
-- **锁定钉位**：`dsh-v0.2.2-rc.5` @ `9c2670d3bce5275e0d1610272958121af87787bb`（唯一人读簿记见 [AGENTS.md](../../../AGENTS.md)）。
+- **锁定钉位**：`dsh-v0.2.2-rc.5` @ `9c2670d3bce5275e0d1610272958121af87787bb`（唯一人读簿记见 [AGENTS.md](../../../../AGENTS.md)）。
 - **运行态核查包锚点**：
   - 默认包组合与 Web 配置：`vendor/dsh/packages/bundle/base`、`vendor/dsh/packages/bundle/web-app`
   - 核心循环与工具管线：`vendor/dsh/packages/core/agent`、`vendor/dsh/packages/core/agent-loop`、`vendor/dsh/packages/core/tools`、`vendor/dsh/packages/core/tool-executor-ptc`
@@ -75,7 +76,7 @@ opened: 2026-12-14
 ### 2.3 本仓（`ai_dsh_company`）基线源码、治理合同与逃逸史取证入口
 
 - **审计代码基线**：`acac1d868648e399a0af4418c60f1dd1b8882a52`（`packages/company-pack` 版本 `0.13.1`）。
-- **治理宪章与测试合同**：[AGENTS.md](../../../AGENTS.md) · [architecture.md](../../../docs/architecture.md) · [testing.md](../../../docs/testing.md) · [policy.md](../../../docs/policy.md) · [dev-loop.md](../../../docs/guides/dev-loop.md) · [external.md](../../../docs/reference/external.md) · [tests/README.md](../../../tests/README.md) · [failure-classes.md](../../../tests/failure-classes.md) · [checks/README.md](../../../checks/README.md) · [notes/rejected/](../../../notes/rejected/AGENTS.md)。
+- **治理宪章与测试合同**：[AGENTS.md](../../../../AGENTS.md) · [architecture.md](../../../../docs/architecture.md) · [testing.md](../../../../docs/testing.md) · [policy.md](../../../../docs/policy.md) · [dev-loop.md](../../../../docs/guides/dev-loop.md) · [external.md](../../../../docs/reference/external.md) · [tests/README.md](../../../../tests/README.md) · [failure-classes.md](../../../../tests/failure-classes.md) · [checks/README.md](../../../../checks/README.md) · [notes/rejected/](../../../../notes/rejected/AGENTS.md)。
 - **Git 与 704 缺陷逃逸取证数据源**：
   - 逃逸审计脚本：`checks/audit/escape-rate-audit.ts`（90d / 30d / 7d 窗口）与 `checks/lib/static-audit-baselines.json`、`checks/lib/company-static-audit.ts`
   - 冷账水位与热池缺陷卡：`_backlog/_archive/ledger.json`（`maxPrunedBugId: 608`）与 `_backlog/_archive/fixed_bugs/`（107 张 L0 热池卡 `BUG-609..715`，含 `6a52bd1f` `BUG-669..680` 批次、`02750982` `BUG-681..715` 批次及随后的 `b42f133e` 至 `1088bcfa` 多轮盲审补口链）
@@ -102,7 +103,7 @@ opened: 2026-12-14
 2. **逃逸率拆解与热点纠偏（已闭合）**：已拆清 107 张 L0 卡的四大互斥来源（修复回归与漏扫 36 例、存量揭盖 34 例、大爆炸引入 23 例、DSH `0.2.1 → 0.2.2-rc.5` 升 pin 14 例）及 10 个盲审追捉提交；`EXP-7B` 实证 `extractBugModules` 全文正则虚高了 `checks/lanes/ui-scene.entry.ts`（`21 -> 4`）。
 3. **本目录门禁合规清单（改动必守）**：
    - 改动后务必运行 `pnpm verify` 与 `pnpm test tests/tools/backlog-liveness.spec.ts`；
-   - **四项高频踩坑边界**：① `tracked-portability`：文中禁止出现真实家目录前缀（如本机用户名路径片段），仓外仓库请始终写 `../ai_dev_harness_testing/...` 或 `$HOME/...`；② `md-links`：禁止用 Markdown 链接语法 `[text](...)` 指向仓外路径（仅使用反引号代码跨度）；③ `bare-path`：反引号内若直接以本仓一级目录前缀（含 `tools/`、`docs/`、`checks/`、`tests/`、`notes/`、`packages/`、`vendor/`、`_backlog/` 等）开头，会被当作仓内真实路径核验存在性——因此 Cordis 钩子名请写 `'tools/post-execute'` / `` `ctx.on('tools/post-execute')` ``，勿直接反引号写成仓库 `tools/` 下路径形式；④ `pin-currency`：正文出现 `dsh-v` 字面量必须写全当前钉位 `dsh-v0.2.2-rc.5`（除非同句显式标历史语义）。
+   - **四项高频踩坑边界**：① `tracked-portability`：文中禁止出现真实家目录前缀（如本机用户名路径片段），仓外仓库请始终写 `../ai_dev_harness_testing/...` 或 `$HOME/...`；② `md-links`：禁止用 Markdown 行内链接写法指向仓外路径（仅使用反引号代码跨度）；③ `bare-path`：反引号内若直接以本仓一级目录前缀（含 `tools/`、`docs/`、`checks/`、`tests/`、`notes/`、`packages/`、`vendor/`、`_backlog/` 等）开头，会被当作仓内真实路径核验存在性——因此 Cordis 钩子名请写 `'tools/post-execute'` / `` `ctx.on('tools/post-execute')` ``，勿直接反引号写成仓库 `tools/` 下路径形式；④ `pin-currency`：正文出现 `dsh-v` 字面量必须写全当前钉位 `dsh-v0.2.2-rc.5`（除非同句显式标历史语义）。
 
 ---
 

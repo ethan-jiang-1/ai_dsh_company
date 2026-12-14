@@ -1,6 +1,6 @@
 # research/ · 归档研究题（L0 热池）
 
-从活跃区迁入的题目录：slug 与题名页原样保留；触发条件与模型见[活跃页](../../research/README.md)。本页独占本目录 L0 题名索引（共 31 题）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- <slug>`。归档总枢见 [`../README.md`](../README.md)。
+从活跃区迁入的题目录：slug 与题名页原样保留；触发条件与模型见[活跃页](../../research/README.md)。本页独占本目录 L0 题名索引（共 32 题）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- <slug>`。归档总枢见 [`../README.md`](../README.md)。
 
 归档是冻结证据，**不是实施授权**；引用归档材料不使研究「复活」。跨卡、长期仍需使用的现行参考不住这里——登记在 [`docs/README.md`](../../../docs/README.md) 与其实际 owner。
 
@@ -14,6 +14,7 @@
 
 | 名头 | 材料 | 历史消费者 | 产出的卡 | 归档 |
 |---|---|---|---|---|
+| [single-agent-harness-borrowing/](single-agent-harness-borrowing/README.md) · 生产态与运行态全 Harness 借鉴（DSH 原生盘点、Git 704 缺陷考古、`EXP-1..7` 与 18 项对抗拆弹后的 4 波 7 切片升级方案） | 4 份 | 用户 2026-12-14 显性立题与 `/goal` 自主落地授权；[Harness 基建升级卡](../settled_issues/2026-12-14-harness-infra-upgrade.md) | 同卡（[四波七切片升级 Note](../../../notes/implemented/process/2026-12-14-harness-infra-upgrade.md)） | 2026-12-14 |
 | [dev-experimental-isolation-borrowing/](dev-experimental-isolation-borrowing/README.md) · 开发态实验插件隔离加固与发布边界：兄弟仓方案逐项借鉴审计、`window.ts` 双向串用根因、63 实验包（21 无前缀）四口守卫设计、清理 `dsh-tool-session-query` 与 4 处文档漂移清单 | 1 份 | 用户 2026-12-11 委托借鉴调研；[开发态实验插件隔离加固与发布边界卡](../settled_issues/2026-12-11-dev-experimental-isolation-hardening.md) | 同卡（[Note](../../../notes/implemented/process/2026-12-11-dev-experimental-isolation-hardening.md)） | 2026-12-11 |
 | [cultivation-clarity-for-chairman/](cultivation-clarity-for-chairman/README.md) · HQ 培养区「在培养谁」四角色概念解剖与方案比较：收拢为班子卡下钻专页 + 事故现场划选 / 气泡入口（含 `--work=` 指针口径与可行性调查），附可点击 HTML 原型 | 2 份（含 HTML 原型） | 用户 2026-12-09 观察窗点名（截图圈出培养区）；[培养下钻专页卡](../settled_issues/2026-12-09-cultivation-drilldown-and-scene-bubble.md) | 同卡（[Note](../../../notes/implemented/feature/2026-12-09-cultivation-drilldown-and-scene-bubble.md)） | 2026-12-09 |
 | [hq-tabs-promise-vs-content/](hq-tabs-promise-vs-content/README.md) · HQ 四页签的「名字承诺 vs 页内内容」逐条对照与二轮读码修正：唯一真错位是班子卡住在要务页、只改两格页签名、页面级页签用上游 `SegmentedTabs`；附可点击 HTML 原型 | 3 份（含 HTML 原型） | 用户 2026-12-09 观察窗点名（截图圈出页签行）；[HQ 页签名实对齐卡](../settled_issues/2026-12-09-hq-tabs-promise-vs-content.md) | 同卡（[Note](../../../notes/implemented/feature/2026-12-09-hq-tab-vocabulary-and-native-page-tabs.md)） | 2026-12-09 |

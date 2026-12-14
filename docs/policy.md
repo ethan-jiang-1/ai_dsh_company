@@ -36,14 +36,13 @@
 
 ## P2 门禁准入、原语垄断与资产封顶（2026-09-28 立；2026-11-14 升格）
 
-1. **准入与封顶**：新检查须满足「具体错误复发过 + 可机械判定 + 负例与变异必漏」；语义判断不进 gate。`checks/gates/`（上限 `58`）与 `probes/` 实行只降不升棘轮（`未分类` = 0）：
+1. **准入与封顶**：新检查须具体复发、可机械判定、含负例与变异；语义判断不进 gate。`checks/gates/`（上限 `58`）与 `probes/` 实行只降不升棘轮（`未分类` = 0）：
    `naming-contract` 守 `.mjs/.js` 闭集、`src-layering` 守域图、`pack-shape` 守导出、`company-static-audit` 守 `R3`/`R6`；`lint`/`dup` 守卫生（[TS1](../notes/implemented/process/2026-12-08-ts-align-phase1-toolchain-lint-guards.md)）；
-   维护脚本全 TS/`tsx`（[TS3](../notes/implemented/process/2026-12-08-ts-align-phase3-scripts-convergence-and-tier-a-closure.md)）。
-2. **横切语义禁裸解析**：门禁与各面 `lib/`（`tools/lib/` 共享地基、`checks/lib/`、`probes/lib/`）严禁手写裸 Markdown 节切分、裸 YAML frontmatter 正则或裸 `.dsh-company` 路径拼接，一律消费唯一注册原语（复用 `vendor/dsh` `mdast` + `js-yaml` / `company-root`；静态门强制；工具盘直写入口须在 `carrier-registry` 的 `WORKSPACE_TOOLING` 登记）。
+   维护脚本全 TS/`tsx`（[TS3](../notes/implemented/process/2026-12-08-ts-align-phase3-scripts-convergence-and-tier-a-closure.md) · [H4](../notes/implemented/process/2026-12-14-harness-infra-upgrade.md)）。
+2. **横切语义禁裸解析**：门禁与 `lib/`（`tools/lib/`、`checks/lib/`、`probes/lib/`）严禁手写裸 Markdown 节切分、YAML frontmatter 正则或 `.dsh-company` 路径拼接，一律消费唯一原语（`vendor/dsh` `mdast` + `js-yaml` / `company-root`；直写入口须入 `carrier-registry` `WORKSPACE_TOOLING`）。
 3. **规则代谢与拆拐杖**：仅确定性代码/门禁跨代复利；文本与 persona 微操记凭证与淘汰条件，升 pin 经行为回归实测裁剪。
 
 ## P3 自动化只许是轻任务（硬上限，不许无限跑）
-
 
 **原则**：不为无预算无刹车的长跑开自动化（用户裁定：「自动化的任务都一定要变成轻任务，别跑得没完没了」）。
 
