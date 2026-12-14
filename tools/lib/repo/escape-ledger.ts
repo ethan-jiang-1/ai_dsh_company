@@ -3,7 +3,7 @@
 // 只读、零子进程、零网络；commit 计数由 CLI 注入，核心计算 100% keyless 可测。
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { basename, join, resolve } from 'node:path'
-import { parseFrontmatter } from '../core/repo-markdown.ts'
+import { parseFrontmatter, sectionBody } from '../core/repo-markdown.ts'
 import { buildPrunedColdBugsForStats, readBacklogEscapeStatsFile } from './backlog-ledger.ts'
 
 /** Canonical 13 failure classes aligned with `tests/failure-classes.md`. */
@@ -70,13 +70,50 @@ const FAILURE_CLASS_RULES = [
   matchers: rule.keywords.map(compileWordBoundary),
 }))
 
-/** Extract touched repo module paths (`packages/company-pack/src/...`, `checks/...`, `probes/...`, `tools/...`) from a bug card. */
+const MODULE_PATH_RE = new RegExp(
+  '(?:^|[^A-Za-z0-9_./-])((?:packages\\/company-pack\\/(?:src|presets|content)'
+  + '|checks|probes|tools|\\.github\\/workflows|\\.githooks)'
+  + '\\/[A-Za-z0-9_./-]+\\.(?:tsx?|mjs|cjs|js|css|ya?ml|json|sh))\\b',
+  'g',
+)
+
+function collectModuleMatches(text: string, out: Set<string>): void {
+  const re = new RegExp(MODULE_PATH_RE.source, 'g')
+  let match: RegExpExecArray | null
+  while ((match = re.exec(text)) !== null) {
+    if (match[1] !== undefined) out.add(match[1])
+  }
+}
+
+/**
+ * Compute inclusive YYYY-MM-DD start date (`nowMs - (days - 1) * 86400s`, clamped to >= 1 day).
+ */
+export function computeInclusiveSinceDate(nowMs: number, windowDays: number): string {
+  const days = Math.max(1, Math.floor(windowDays))
+  return new Date(nowMs - (days - 1) * 86_400_000).toISOString().slice(0, 10)
+}
+
+/**
+ * Extract touched repo module paths from a bug card.
+ * Prefers `- 改动面：` lines inside `## 修复证据` so `- 红：`/`- 绿：` command scripts do not pollute module attribution.
+ */
 export function extractBugModules(filename: string, text: string): string[] {
   const found = new Set<string>()
-  const pathRe = /\b((?:packages\/company-pack\/src|checks|probes|tools)\/[A-Za-z0-9_./-]+\.(?:tsx?|mjs|cjs|js))\b/g
-  let m: RegExpExecArray | null
-  while ((m = pathRe.exec(text)) !== null) {
-    if (m[1] !== undefined) found.add(m[1])
+  const evidence = sectionBody(text, '修复证据')
+  if (evidence !== undefined && evidence.length > 0) {
+    const surfaceLines = evidence
+      .split(/\r?\n/)
+      .filter(line => /^\s*-\s*改动面\s*[：:]/.test(line))
+      .join('\n')
+    if (surfaceLines.length > 0) {
+      collectModuleMatches(surfaceLines, found)
+    }
+    if (found.size === 0) {
+      collectModuleMatches(evidence, found)
+    }
+  }
+  if (found.size === 0) {
+    collectModuleMatches(text, found)
   }
   if (found.size === 0) {
     // Fallback to slug theme prefix when card omits explicit file paths

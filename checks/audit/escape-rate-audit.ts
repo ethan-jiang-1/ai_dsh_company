@@ -10,6 +10,7 @@ import { join } from 'node:path'
 import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.ts'
 import {
   computeEscapeRateLedger,
+  computeInclusiveSinceDate,
   formatEscapeRateLedger,
   loadBugRecords,
   loadTypeEscapeInventory,
@@ -96,10 +97,10 @@ if (selfTest) {
   process.exit(0)
 }
 
-const sinceDate = new Date(Date.now() - windowDays * 86_400_000).toISOString().slice(0, 10)
+const sinceDate = computeInclusiveSinceDate(Date.now(), windowDays)
 const commitLines = execFileSync(
   'git',
-  ['log', `--since=${sinceDate}T00:00:00Z`, '--oneline'],
+  ['log', '--no-merges', `--since=${sinceDate}T00:00:00Z`, '--oneline'],
   { cwd: ROOT, encoding: 'utf8' },
 ).trim().split('\n').filter(Boolean)
 
@@ -148,5 +149,9 @@ else {
     `guard-coverage: 窗口 ${String(windowDays)} 天内按开卡日期计的真已修 ${String(windowFixed.length)} 张，具名守卫 ${String(windowGuarded.length)} 张`
     + `（${windowFixed.length === 0 ? '—' : (guardCoverage.rate ?? 0).toFixed(2)}）；承接窗口事故的守卫资产 ${String(guardAssets.size)} 个`
     + '——口径 = it/test/describe 标题里的 BUG-nnn（保守下界）',
+  )
+  console.log(
+    `audit-semantics: denominator excludes merges (--no-merges) over inclusive window [${sinceDate}..today] `
+    + '(sensitive to commit squashing/batching); pool reads live bugs plus frozen historical archive (L0/L1)',
   )
 }

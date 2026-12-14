@@ -7,6 +7,7 @@ import {
   CANONICAL_FAILURE_CLASSES,
   classifyBugFailureClass,
   computeEscapeRateLedger,
+  computeInclusiveSinceDate,
   extractBugModules,
   formatEscapeRateLedger,
   loadBugRecords,
@@ -108,5 +109,59 @@ describe('Eval Wave 4 Slice 4C: escape-rate ledger & failure-class attribution',
     expect(report).toContain('packages/company-pack/src/client/ux/company-hq.tsx')
     expect(report).toContain('type-escape-inventory')
     expect(report).toContain(`tests.total=${String(inventory!.totalTestEscapes)}`)
+  })
+
+  // Synthetic fixtures modeled on real fix-evidence formatting (module extraction only, not bug-guard attribution).
+  it('extractBugModules prefers 修复证据 `- 改动面：` and captures .css / .github/workflows without test script pollution', () => {
+    const bug630 = [
+      '# BUG-630',
+      '',
+      '## 修复证据',
+      '',
+      '- 改动面：`tools/drivers/seed-session.ts`',
+      '- 红：`pnpm exec tsx checks/lanes/ui-scene.entry.ts --help`',
+      '- 绿：`pnpm exec tsx checks/lanes/ui-scene.entry.ts --help`',
+    ].join('\n')
+    expect(extractBugModules('BUG-630-seed.md', bug630)).toEqual(['tools/drivers/seed-session.ts'])
+
+    const bug632 = [
+      '# BUG-632',
+      '',
+      '## 修复证据',
+      '',
+      '- 改动面：`packages/company-pack/src/client/contract/primitives.module.css`、`tests/client/ui/client-css.spec.ts`',
+      '- 红：`npx vitest run tests/client/ui/client-css.spec.ts`',
+    ].join('\n')
+    expect(extractBugModules('BUG-632-css.md', bug632)).toEqual([
+      'packages/company-pack/src/client/contract/primitives.module.css',
+    ])
+
+    const bug646 = [
+      '# BUG-646',
+      '',
+      '## 修复证据',
+      '',
+      '- 改动面：`.github/workflows/ci.yml`、`.github/workflows/fresh-clone.yml`、`tests/repo/ci-en-lane-coverage.spec.ts`',
+    ].join('\n')
+    expect(extractBugModules('BUG-646-ci.md', bug646)).toEqual([
+      '.github/workflows/ci.yml',
+      '.github/workflows/fresh-clone.yml',
+    ])
+
+    // Fallback: no `## 修复证据` falls back to body paths, then `theme:<slug>`
+    expect(extractBugModules('BUG-700-sample-topic.md', 'Touches `checks/lib/company-static-audit.ts` only.')).toEqual([
+      'checks/lib/company-static-audit.ts',
+    ])
+    expect(extractBugModules('BUG-701-prompt-drift-issue.md', 'No explicit file paths here.')).toEqual([
+      'theme:prompt-drift',
+    ])
+  })
+
+  it('computeInclusiveSinceDate computes exact inclusive day boundaries and clamps <= 0 windows to 1 day', () => {
+    const now = Date.parse('2026-12-14T15:00:00Z')
+    expect(computeInclusiveSinceDate(now, 7)).toBe('2026-12-08')
+    expect(computeInclusiveSinceDate(now, 1)).toBe('2026-12-14')
+    expect(computeInclusiveSinceDate(now, 0)).toBe('2026-12-14')
+    expect(computeInclusiveSinceDate(now, -3)).toBe('2026-12-14')
   })
 })
