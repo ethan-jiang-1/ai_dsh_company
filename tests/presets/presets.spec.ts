@@ -230,10 +230,12 @@ describe('company roster（R1 回归：preset 必须可挂载）', () => {
     expect(patch).toMatch(/^- id: agent-preset-registry$/m)
     expect(patch).toMatch(/^\s+default: ceo$/m)
     expect(patch).toMatch(/^- insert:$/m)
-    // 0.2.2 起 agent-team / tool-agent-team 由 vendor base 内置，company-pack patch 仅 insert tool-present 与 company-client。
-    for (const row of ['tool-present', 'company-client']) {
-      expect(patch).toMatch(new RegExp(`^\\s+- id: ${row}$`, 'm'))
-    }
+    // 0.2.2 起 agent-team / tool-agent-team 由 vendor base 内置，tool-present 归 6 席高管 preset 自声明，
+    // company-pack patch 与 company.overlay 仅插入各自所需全局行（不再于 host 平面重复挂 tool-present）。
+    expect(patch).toMatch(/^\s+- id: company-client$/m)
+    expect(patch).not.toMatch(/^\s+- id: tool-present$/m)
+    const overlay = readFileSync(join(ROOT, 'tools/dev/overlays/company.overlay.yml'), 'utf8')
+    expect(overlay).not.toMatch(/^\s+- id: tool-present$/m)
   })
 
   it('全仓不再引用已拆分的 @deepseek-ai/dsh-agent-presets（0.1.7 起 = agent-preset + registry）', () => {

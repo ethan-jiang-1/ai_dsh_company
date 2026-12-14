@@ -21,8 +21,24 @@ import { injectEachAgent } from '../run-bundle/for-each-agent.ts'
 import { resolveCompanySessionRoot } from '../workspace/session-company-root.ts'
 
 export const HANDBOOK_SECTION = 'company:handbook'
+export const GOVERNANCE_INVARIANTS_CONTEXT = 'company:governance-invariants'
 /** 注入预算：build gate 核 `content/AGENTS.md` 字节数；运行时超限只告警，不静默截断。 */
 export const HANDBOOK_MAX_BYTES = 32_768
+
+/**
+ * Dynamic compaction-durable governance reminder registered via `systemPrompt.context`
+ * (`required: true`, `order: 900`, `interpolate: false`). Kept concise and plain English so
+ * runtime re-emission after context compaction adds negligible token overhead and zero CJK bloat.
+ */
+export function governanceInvariantsText(): string {
+  return [
+    'Company governance invariants (survive context compaction; authoritative throughout this session):',
+    '- Stay strictly inside the bound company workspace (or explicitly whitelisted read-only content/methods/wiki roots); never read or write outside-workspace files or host-owned instruction/bundle/override/startup files.',
+    '- Respect deliverable ownership: only CEO writes `final.md`; write only your own role draft under `.dsh-company/deliverables/<slug>/drafts/`; VP-Eng must not write `drafts/prd.md` before `drafts/mrd.md` exists.',
+    '- CEO delegates only to roles active on `.dsh-company/kb/org.md` via named VP tools (`vp_eng`, `vp_sales`, `vp_cmo`, `coo`, `cfo`) and must not impersonate company functions through generic subagents.',
+    '- Before calling `present`, ensure deliverables satisfy host quality gates (PRD, REQ, and delivery checks enforced by `present`) and fix any rejection diagnostics before retrying.',
+  ].join('\n')
+}
 
 interface AgentLike {
   readonly ctx: Context
@@ -128,6 +144,22 @@ export function registerHandbook(
         text: () => handbook.text,
         interpolate: false,
       })
+      const registerContext = Reflect.get(scope.systemPrompt, 'context') as ((record: {
+        readonly name: string
+        readonly order: number
+        readonly text: () => string
+        readonly interpolate?: boolean
+        readonly required?: boolean
+      }) => void) | undefined
+      if (typeof registerContext === 'function') {
+        registerContext.call(scope.systemPrompt, {
+          name: GOVERNANCE_INVARIANTS_CONTEXT,
+          order: 900,
+          required: true,
+          interpolate: false,
+          text: () => governanceInvariantsText(),
+        })
+      }
     },
     {
       filter: (agent) => {

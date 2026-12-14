@@ -27,31 +27,28 @@
                 The conclusion must work as evidence: every judgment cites its source (file path / URL); if you cannot find it, say "not found"; never invent.
                 Do not conclude for any function ("can we build it" is engineering, "will anyone buy" is sales) — lay out the facts and leave judgment to the caller.
                 Answer in the user's working language, one page max, conclusion first.
-          # ② 工具面（preset 自包含：不声明就没有工具；R1 实证）。只给"查"的手。
-          - id: tools
-            name: cordis:group
-            group: true
+          # ② 工具面（preset 自包含：不声明就没有工具；R1 实证）。只给"查"的手；
+          #    直接平铺进 plugins 而不是套一层 `id: tools` 假组（与 worker / 角色 preset 同构）。
+          - id: tool-fs-search
+            name: '@deepseek-ai/dsh-tool-fs-search'
             config:
-              - id: tool-fs-search
-                name: '@deepseek-ai/dsh-tool-fs-search'
-                config:
-                  sampleOverCapGlobResults: false
-              - id: tool-fs
-                name: '@deepseek-ai/dsh-tool-fs'
-                config:
-                  # 只读手：关闭写/改工具（vendor tool-fs Config 的 write/edit 开关）。
-                  # 光在 persona 里写"只读"不够——工具在场就会被调，能力面必须与文案一致。
-                  write: false
-                  edit: false
-              - id: tool-web
-                name: '@deepseek-ai/dsh-tool-web'
-                config:
-                  fetch: true
-                  searchTimeoutMs: 60000
-              - id: tool-todo
-                name: '@deepseek-ai/dsh-tool-todo'
-                config:
-                  allowParallelInProgress: true
+              sampleOverCapGlobResults: false
+          - id: tool-fs
+            name: '@deepseek-ai/dsh-tool-fs'
+            config:
+              # 只读手：关闭写/改工具（vendor tool-fs Config 的 write/edit 开关）。
+              # 光在 persona 里写"只读"不够——工具在场就会被调，能力面必须与文案一致。
+              write: false
+              edit: false
+          - id: tool-web
+            name: '@deepseek-ai/dsh-tool-web'
+            config:
+              fetch: true
+              searchTimeoutMs: 60000
+          - id: tool-todo
+            name: '@deepseek-ai/dsh-tool-todo'
+            config:
+              allowParallelInProgress: true
 
           # ③ 长活压缩：调研手会读/抓多个网页，缺 pruner/compaction 极易撑爆上下文。
           - id: compaction

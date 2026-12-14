@@ -36,11 +36,11 @@
 |---|---|---|
 | `agent-preset-registry`（替换出厂行；default: ceo） | 每个 preset（公司角色 + support）各一行 `agent-preset` 声明（`presets/<role>/agent.cordis.yml` 经 `dsh.bundle.patch` 数组并入） | ✅ dump 实测在列 |
 | `session-persistence-jsonl` | 会话持久化；team 激活前提 | ✅（base 已有） |
-| `tool-present`（insert） | 交付物声明（deliverables 卡片） | ✅ |
 | `agent-team` + `tool-agent-team`（base） | 任务板与精准 `team/mode`（6 高管自动开、support 禁 `team_task_*`） | ✅ |
 | `ui-agent-team`（disabled） | 禁用前端团队壳（保零技术噪声，不影响 Host 投影） | ✅ |
 | `company-client`（insert，`dsh-company-pack`） | 本包 host/client 入口：签字、工作区门、培养、盘自举、workspace、`systemPrompt`、`/req` `/prd` `/delivery` `/deliverables` `/company-settings`（`/company-diagnostics` 需 dev/env 开关）、账本、语言桥、Layer 0 净化（含 `ui-agent-team`/`skill-office`/`permission`）、右栏与 HQ | ✅ bundle 自带（[host-and-lib](host-and-lib.md) · [client-ui](client-ui.md)） |
 | `time-context`（preset 内声明） | 日期通道（Asia/Shanghai） | ✅ |
+| `tool-present`（6 高管 preset 内声明） | 交付物声明（deliverables 卡片；support 预设与 host 平面不挂载） | ✅ |
 
 工具行走 preset 自包含组合（[architecture Note](../../notes/implemented/architecture/2026-11-10-architecture-rationale.md) §6）。
 **会话全文检索不挂**（[Note](../../notes/implemented/architecture/2026-12-01-session-search-unmounted.md)：`searchSessions` reconcile 超时）——组合无 `company-session-search`，host `session/search` 保持 `openAt: never`。

@@ -198,12 +198,15 @@ describe('Host apply 生命周期：迟到 inject、双 owner 卸载与热挂载
     await neighborFiber
 
     expect(existingCeo.sections.has('company:handbook')).toBe(true)
+    expect(existingCeo.contexts.has('company:governance-invariants')).toBe(true)
+    expect(existingCeo.readContextText('company:governance-invariants')).toContain('Company governance invariants')
     expect(existingCeo.sections.has('company:language')).toBe(true)
     expect(existingCeo.guards.size).toBeGreaterThan(0)
 
     await pluginFiber.dispose()
     await wait()
     expect(existingCeo.sections.has('company:handbook')).toBe(false)
+    expect(existingCeo.contexts.has('company:governance-invariants')).toBe(false)
     expect(existingCeo.guards.size).toBe(0)
     // 两半：公司 section 全摘，邻居 section 仍在。
     expect(existingCeo.sections.has('neighbor:live')).toBe(true)

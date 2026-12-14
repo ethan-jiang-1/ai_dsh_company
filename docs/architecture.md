@@ -17,7 +17,7 @@
 | profile / patch | `$DSH_HOME/profiles/<p>` | 部署级组合选择 | `company` profile；GUI 安装落当前 profile |
 | **agent preset** | 一个目录一个 `agent.cordis.yml` | **一个会话**挂什么（工具 / prompt sections / skills / persona） | 每个角色与 support 能力一个 preset |
 
-- 角色 preset **自包含声明工具行**（DSH 无 patch 继承）；pack 的 `cordis.patch.yml` 只放全局行（roster、team、present）。名册与四形态 = [contracts/presets.md](./contracts/presets.md)；host 行 = [contracts/profile.md](./contracts/profile.md)。
+- 角色 preset **自包含声明工具行**（DSH 无 patch 继承）；pack 的 `cordis.patch.yml` 只放全局行（roster、team、company-client）。名册与四形态 = [contracts/presets.md](./contracts/presets.md)；host 行 = [contracts/profile.md](./contracts/profile.md)。
 
 ## 2. 完整 Web 运行链（时序）与四条状态轴
 
@@ -27,7 +27,7 @@
   → company-pack（bundle 行 + preset 声明 + content/ 只读内容）
   → host startup：workspace 解析（DSH_COMPANY_HOME → cwd → saved → none）
   → 公司状态初始化（<workspace>/.dsh-company/ 只补缺；bundle.json v3；不 seed 手册/模板）
-  → Web host（team / present / company-client）→ 浏览器 client（品牌 / 卡片 / 右栏聚合页签 / 全局总部 HQ）
+  → Web host（team / company-client）→ 浏览器 client（品牌 / 卡片 / 右栏聚合页签 / 全局总部 HQ）
   → session cwd = workspace（默认 ceo 会话）→ preset persona / 工具 / skills / handbook section 进会话
   → vendor agent loop → 会话日志（$DSH_HOME/sessions/）+ workspace 产物（.dsh-company/）
   → 证据（smoke / probe / audit / replay / snapshot）

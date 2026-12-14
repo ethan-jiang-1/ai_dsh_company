@@ -10,9 +10,9 @@
 | `workspace/` | workspace 解析、登记体检、工作区门投影 | workspace-resolution, workspace-registry, workspace-doors |
 | `cultivation/` | 培养提案/命令、记录与方法层存储、背景读取、撤销恢复日志 | cultivation, cultivation-storage, cultivation-context-read, revoke-journal |
 | `ledger/` | presented 审计账本与状态通道、成品目录生成/读取、治理导出 | presented-ledger, presented-domain, catalog, catalog-state, governance-export |
-| `delegation/` | 6 高管精准 Team 模式、turn 终态与态势投影、重试原语、workflow run durable 视图、工具瘦身、合规与团队座位守卫 | company-team-mode, company-session-pulse, delegation-terminal, subagent-retry, workflow-runs, tool-diet, compliance-guards, team-seat-guard, seat |
+| `delegation/` | 6 高管精准 Team 模式、turn 终态与态势投影、重试原语、workflow run durable 视图、工具瘦身、无进展断路、合规与团队座位守卫 | company-team-mode, company-session-pulse, delegation-terminal, subagent-retry, workflow-runs, tool-diet, no-progress-gate, compliance-guards, team-seat-guard, seat |
 | `commands/` | 人的 `/命令`（req / prd / delivery / deliverables / company-settings / company-diagnostics；`/cultivation` 在 cultivation 组）、`present` 前的 PRD 闸门、`request_signoff` 工具与命令面共享的阻塞/文案 | req-command, prd-command, prd-gate, delivery-command, deliverables-command, deliverable-path, settings-command, signoff-tool, client-diagnostics, command-workspace, blocked-text, content-id |
-| `prompt/` | 公司手册注入（T0）、workflow / delegation 能力域合同注入、公司工作语言 policy | handbook, contracts, delegation-contracts, language-policy |
+| `prompt/` | 公司手册注入（T0）与抗压缩治理不变量（`company:governance-invariants`）、workflow / delegation 能力域合同注入、公司工作语言 policy | handbook, contracts, delegation-contracts, language-policy |
 | `startup/` | 启动策略（`startup.json` 人改 + `startup-options.json` host 派生）、每轮可见的 prompt section、变更 watcher | startup-store, startup-prompt, startup-watch, startup-workspace |
 | `language/` | Host 工作语言桥（`settings.describe()` 的 `locale.preference` → zh/en；默认 zh、live update） | company-language |
 | `logging/` | 有界追加日志（client-errors / host / upgrade log 共用）与 Host 原生留痕层（`appendPluginRecord` + 常驻 Cordis exporter `levels:{default:2}`） | rotating-log, host-observability |

@@ -160,9 +160,7 @@
     # ⇒ 本包不再在这里替换/插入任何 schedule 行：六个公司角色 preset 各自声明一个 `preset-clock`
     # 组（time-context 钉 Asia/Shanghai + tool-schedule），理由与「行必须随 preset 声明」同源
     # （R1 实证：bundle 工具到不了会话）。此处保持空 = 组合层只说"我不再拥有它"。
-    # ── 交付物声明工具（base 无此行）──
-    - id: tool-present
-      name: '@deepseek-ai/dsh-tool-present'
+    # ── 交付物声明工具：由各高管角色 preset 自行声明 `@deepseek-ai/dsh-tool-present`，不在 host 平面重复挂。──
     # ── 团队协作（0.2.2 起 agent-team / tool-agent-team 由 base 内置，ui-agent-team 由 web-app 内置）──
     #    此处不再重复 `- insert:`，避免与官方组合行 id 碰撞或传入已删旧键（maxMembers/freshProvider 等）。
     # ── 本包自己的 client 面：host 半 = 签字工具 + 培养回路（提案工具/命令族/方法层写入），

@@ -8,8 +8,7 @@
       name: '@deepseek-ai/dsh-agent-preset-registry'
       config:
         default: ceo
-    - id: tool-present
-      name: '@deepseek-ai/dsh-tool-present'
+    # 交付物声明工具由 6 位高管角色 preset 各自挂载，overlay 不在 host 平面重复插 `tool-present`。
     # 0.2.2 起 agent-team 与 tool-agent-team 已内置在 dsh-base 组合，此处不再重复 insert。
     # 日期通道与定时提醒（0.2.1）：`time-context` + `tool-schedule` 归**角色 preset 行所有权**
     # （各公司角色 preset 自行声明 `preset-clock` 组）——headless overlay 不插，插了就是重复行 id 硬拒。

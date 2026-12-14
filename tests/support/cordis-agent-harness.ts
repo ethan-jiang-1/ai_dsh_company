@@ -24,6 +24,10 @@ export interface PromptSectionRecord {
   readonly interpolate?: boolean
 }
 
+export interface PromptContextRecord extends PromptSectionRecord {
+  readonly required?: boolean
+}
+
 export interface RealAgentOptions {
   readonly id?: string
   readonly preset?: string
@@ -54,15 +58,18 @@ export interface RealAgentHarness {
     readonly options: Record<string, unknown>
   }
   readonly sections: Map<string, PromptSectionRecord>
+  readonly contexts: Map<string, PromptContextRecord>
   readonly tools: Map<string, { readonly name: string; readonly execute?: (...args: unknown[]) => unknown }>
   readonly guards: Set<(exec: { readonly name: string }) => string | undefined>
   readSectionText(name: string): string | undefined
+  readContextText(name: string): string | undefined
   disposeAgent(hostCtx?: Context): Promise<void>
 }
 
 export function createRealAgentHarness(options: RealAgentOptions = {}): RealAgentHarness {
   const agentCtx = new Context()
   const sections = new Map<string, PromptSectionRecord>()
+  const contexts = new Map<string, PromptContextRecord>()
   const tools = new Map<string, { readonly name: string; readonly execute?: (...args: unknown[]) => unknown }>()
   const guards = new Set<(exec: { readonly name: string }) => string | undefined>()
   const fixedTools = new Set(options.fixedTools ?? ['workflow', 'subagent', 'subagent_fork', 'team_task_list'])
@@ -95,6 +102,12 @@ export function createRealAgentHarness(options: RealAgentOptions = {}): RealAgen
       sections.set(record.name, record)
       return this.ctx.effect(() => () => {
         sections.delete(record.name)
+      })
+    }
+    context(record: PromptContextRecord) {
+      contexts.set(record.name, record)
+      return this.ctx.effect(() => () => {
+        contexts.delete(record.name)
       })
     }
   }
@@ -148,10 +161,16 @@ export function createRealAgentHarness(options: RealAgentOptions = {}): RealAgen
   return {
     agent,
     sections,
+    contexts,
     tools,
     guards,
     readSectionText(name: string): string | undefined {
       const entry = sections.get(name)
+      if (entry === undefined) return undefined
+      return typeof entry.text === 'function' ? entry.text({ agent, scope: agentCtx }) : entry.text
+    },
+    readContextText(name: string): string | undefined {
+      const entry = contexts.get(name)
       if (entry === undefined) return undefined
       return typeof entry.text === 'function' ? entry.text({ agent, scope: agentCtx }) : entry.text
     },

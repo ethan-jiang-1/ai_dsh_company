@@ -61,6 +61,7 @@
     "tests/host/contract/host-world-matrix.spec.ts",
     "tests/host/contract/tool-pipeline-testkit.spec.ts",
     "tests/host/contract/authority-write-pipeline.spec.ts",
+    "tests/host/contract/compaction-governance-context.spec.ts",
     "tests/host/contract/guard-fail-closed-pipeline.spec.ts",
     "tests/host/contract/cultivation-skill-loader.spec.ts",
     "tests/host/cultivation/fs-record-sandbox.spec.ts",

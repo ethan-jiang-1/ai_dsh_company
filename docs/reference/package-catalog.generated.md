@@ -48,7 +48,6 @@
 | replace | `ui-chat` | `@deepseek-ai/dsh-client-ui-chat` | override |
 | replace | `locale` | `@deepseek-ai/dsh-client-locale` | override |
 | replace | `agent-preset-registry` | `@deepseek-ai/dsh-agent-preset-registry` | override |
-| insert | `tool-present` | `@deepseek-ai/dsh-tool-present` | active |
 | insert | `company-client` | `dsh-company-pack` | active |
 
 ## 3. Preset 目录（`presets/*/agent.cordis.yml`）

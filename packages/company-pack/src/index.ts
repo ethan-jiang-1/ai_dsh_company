@@ -35,6 +35,7 @@ import { registerPrdCommand } from './host/commands/prd-command.ts'
 import { registerPrdGate } from './host/commands/prd-gate.ts'
 import { registerWorkspaceFence } from './host/fs/workspace-fence.ts'
 import { registerToolOutputSanitizer } from './host/fs/tool-output-sanitizer.ts'
+import { registerNoProgressGate } from './host/delegation/no-progress-gate.ts'
 import { registerReqCommand } from './host/commands/req-command.ts'
 import { registerDeliveryCommand } from './host/commands/delivery-command.ts'
 import { registerSettingsCommand } from './host/commands/settings-command.ts'
@@ -236,6 +237,7 @@ export async function apply(ctx: Context, config: HostConfig = {}): Promise<void
   // 工作区读围栏（BUG-429）：DSH 的 fs 沙箱只围写，公司角色的「不出工作区」得有人兑现。
   registerWorkspaceFence(ctx, { contentDir, workspace })
   registerToolOutputSanitizer(ctx)
+  registerNoProgressGate(ctx)
   registerReqCommand(ctx, { dataBlocked, ...blockedFields, workspace, contentDir, language })
   registerDeliveryCommand(ctx, { dataBlocked, ...blockedFields, workspace, contentDir, language })
   registerSettingsCommand(ctx, {

@@ -67,6 +67,15 @@ export interface ComplianceGuardTrace {
   readonly reason: string
 }
 
+/** `no-progress-gate` 连续失败/无进展重调介入留痕。 */
+export interface NoProgressTrace {
+  readonly preset: string
+  readonly kind: 'consecutive-failures' | 'identical-noop-mutation'
+  readonly tool: string
+  readonly streak: number
+  readonly action?: 'notice' | 'reject-step'
+}
+
 declare module '@deepseek-ai/dsh-session/types' {
   interface PluginRecordMap {
     'plugin:company/present-gate': PresentGateTrace
@@ -74,6 +83,7 @@ declare module '@deepseek-ai/dsh-session/types' {
     'plugin:company/delegation-retry': DelegationRetryTrace
     'plugin:company/tool-diet': ToolDietTrace
     'plugin:company/compliance-guard': ComplianceGuardTrace
+    'plugin:company/no-progress': NoProgressTrace
   }
 }
 
@@ -83,6 +93,7 @@ export type CompanyPluginRecordType =
   | 'plugin:company/delegation-retry'
   | 'plugin:company/tool-diet'
   | 'plugin:company/compliance-guard'
+  | 'plugin:company/no-progress'
 
 /** 进程级结构化日志条目（内存环与 `company-host.log` 同构）。 */
 export interface HostLogEntry {
