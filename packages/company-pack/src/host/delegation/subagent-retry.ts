@@ -22,6 +22,8 @@ import { injectEachAgent } from '../run-bundle/for-each-agent.ts'
 import { abortable } from '../../lib/shared/abortable.ts'
 import { SUBAGENT_RETRY, subagentRetryDecision, type SubagentRetrySurface } from '../../lib/delegation/retry-policy.ts'
 import { companyLogger, recordCompanySessionTrace } from '../logging/host-observability.ts'
+import { sanitizeHostPath } from '../../lib/shared/path-sanitize.ts'
+import { sanitizeToolContentFinalizer } from '../fs/tool-output-sanitizer.ts'
 
 interface TextBlock {
   readonly type: string
@@ -231,6 +233,7 @@ export function registerSubagentRetry(ctx: Context, options: SubagentRetryOption
               },
               render: (_args, value) => [{ type: 'text', text: JSON.stringify(value) }],
             },
+            finalizeContent: sanitizeToolContentFinalizer,
             async execute(args, exec) {
               if (exec.agent === undefined) {
                 return { attempts: 0, childIds: [], stopReason: 'unavailable', exhausted: false, output: '', diagnostic: text('需要发起会话（agent）上下文。', 'An originating agent session context is required.') }
@@ -285,9 +288,14 @@ export function registerSubagentRetry(ctx: Context, options: SubagentRetryOption
               const callerDepth = depthOf(caller)
               const childDepth = callerDepth + 1
               if (childDepth > maxDepth) {
-                const denial = `subagent_retry 拒绝：调用者 preset ${preset} 在 depth ${String(callerDepth)}，`
-                + `子代会是 depth ${String(childDepth)}，超过该 preset 通用 subagent 行的 maxDepth ${String(maxDepth)}。`
-                + '请用普通 subagent 在预算内派活，或改用 workflow；retry 不是深度后门。'
+                const denial = text(
+                  `subagent_retry 拒绝：调用者 preset ${preset} 在 depth ${String(callerDepth)}，`
+                    + `子代会是 depth ${String(childDepth)}，超过该 preset 通用 subagent 行的 maxDepth ${String(maxDepth)}。`
+                    + '请用普通 subagent 在预算内派活，或改用 workflow；retry 不是深度后门。',
+                  `subagent_retry denied: caller preset ${preset} is at depth ${String(callerDepth)}, `
+                    + `so the child would run at depth ${String(childDepth)}, exceeding this preset's subagent maxDepth ${String(maxDepth)}. `
+                    + 'Use the regular subagent tool within budget or switch to workflow; retry is not a depth bypass.',
+                )
                 emitRetryTrace(caller.session, {
                   attempts: 0,
                   stopReason: SUBAGENT_RETRY.depthDenial,
@@ -326,7 +334,7 @@ export function registerSubagentRetry(ctx: Context, options: SubagentRetryOption
                 } catch (error) {
                   const isAbortedStart = (exec.signal as { readonly aborted: boolean }).aborted
                   if (isAbortedStart) {
-                    const diag = 'parent turn cancelled while starting child。'
+                    const diag = text('parent turn cancelled while starting child。', 'parent turn cancelled while starting child.')
                     emitRetryTrace(caller.session, {
                       attempts: childIds.length,
                       stopReason: 'aborted',
@@ -343,7 +351,7 @@ export function registerSubagentRetry(ctx: Context, options: SubagentRetryOption
                       diagnostic: diag,
                     }
                   }
-                  diagnostic = messageOf(error)
+                  diagnostic = sanitizeHostPath(messageOf(error))
                   break
                 }
                 attempt += 1
@@ -357,7 +365,10 @@ export function registerSubagentRetry(ctx: Context, options: SubagentRetryOption
                     try {
                       subagents.interrupt?.(activation.childId, { kind: 'ancestor', agent: exec.agent })
                     } catch { /* intentional-fallback: child 已结束/服务未提供，仍返回 aborted */ }
-                    const diag = 'parent turn cancelled；child 已 interrupt，等 durable turn/end aborted(parent)。'
+                    const diag = text(
+                      'parent turn cancelled；child 已 interrupt，等 durable turn/end aborted(parent)。',
+                      'parent turn cancelled; child interrupted, waiting for durable turn/end aborted(parent).',
+                    )
                     emitRetryTrace(caller.session, {
                       attempts: attempt,
                       stopReason: 'aborted',
@@ -374,7 +385,7 @@ export function registerSubagentRetry(ctx: Context, options: SubagentRetryOption
                       diagnostic: diag,
                     }
                   }
-                  diagnostic = messageOf(error)
+                  diagnostic = sanitizeHostPath(messageOf(error))
                   break
                 }
                 const effectiveStopReason = await resolveEffectiveStopReason(ctx, activation.childId, last)

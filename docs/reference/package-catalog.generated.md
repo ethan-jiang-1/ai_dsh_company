@@ -65,7 +65,7 @@
 | `vp-sales` | VP-Sales | inline (`presets/vp-sales/agent.cordis.yml`) | `customer-voice` · `managed-service-pricing` · `market-sizing` · `pricing` · `sales-workflow` | `dsh-agent-instructions`, `dsh-browser-use`, `dsh-compaction-basic`, `dsh-compaction-tool-result-pruner`, `dsh-experimental-browser-use-playwright-mcp`, `dsh-persona`, `dsh-plan-mode`, `dsh-skill-filesystem`, `dsh-time-context`, `dsh-tool-ask-user`, `dsh-tool-fs`, `dsh-tool-fs-search`, `dsh-tool-present`, `dsh-tool-schedule`, `dsh-tool-skill`, `dsh-tool-subagent`, `dsh-tool-subagent-control`, `dsh-tool-todo`, `dsh-tool-web` |
 | `worker` | Worker（执行手） | inline (`presets/worker/agent.cordis.yml`) | — | `dsh-compaction-basic`, `dsh-compaction-tool-result-pruner`, `dsh-persona`, `dsh-tool-fs`, `dsh-tool-fs-search`, `dsh-tool-todo`, `dsh-tool-web` |
 | `worker-orchestrator` | Worker（小工头） | inline (`presets/worker-orchestrator/agent.cordis.yml`) | — | `dsh-compaction-basic`, `dsh-compaction-tool-result-pruner`, `dsh-persona`, `dsh-tool-fs`, `dsh-tool-fs-search`, `dsh-tool-subagent`, `dsh-tool-todo`, `dsh-tool-web` |
-| `worker-researcher` | Worker（调研） | inline (`presets/worker-researcher/agent.cordis.yml`) | — | `dsh-persona`, `dsh-tool-fs`, `dsh-tool-fs-search`, `dsh-tool-todo`, `dsh-tool-web` |
+| `worker-researcher` | Worker（调研） | inline (`presets/worker-researcher/agent.cordis.yml`) | — | `dsh-compaction-basic`, `dsh-compaction-tool-result-pruner`, `dsh-persona`, `dsh-tool-fs`, `dsh-tool-fs-search`, `dsh-tool-todo`, `dsh-tool-web` |
 
 ## 4. Client 注入到达边（`dsh.client.inject`）
 

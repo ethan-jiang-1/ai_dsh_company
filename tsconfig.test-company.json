@@ -26,6 +26,21 @@
       ],
       "@deepseek-ai/dsh-session/types": [
         "./packages/company-pack/node_modules/@deepseek-ai/dsh-session/lib/types/types.d.ts"
+      ],
+      "@deepseek-ai/dsh-agent-loop-testkit": [
+        "./vendor/dsh/packages/test-support/agent-loop-testkit/lib/types/index.d.ts"
+      ],
+      "@deepseek-ai/dsh-tool-testkit": [
+        "./vendor/dsh/packages/test-support/tool-testkit/lib/types/index.d.ts"
+      ],
+      "@deepseek-ai/dsh-tool-call-timeout-policy": [
+        "./vendor/dsh/packages/guard/timeout-policy/lib/types/index.d.ts"
+      ],
+      "@deepseek-ai/dsh-repeat-tool-reminder": [
+        "./vendor/dsh/packages/guard/repeat-tool-reminder/lib/types/index.d.ts"
+      ],
+      "@deepseek-ai/dsh-llm": [
+        "./vendor/dsh/packages/llm/llm/lib/types/index.d.ts"
       ]
     }
   },

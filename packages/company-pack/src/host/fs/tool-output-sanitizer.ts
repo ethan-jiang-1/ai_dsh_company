@@ -1,0 +1,225 @@
+/**
+ * Global `tools/post-execute` output sanitizer + synchronous `finalizeContent` helper.
+ *
+ * Strips host filesystem prefixes (while preserving workspace-relative `.dsh-company/` and
+ * `company/methods/` anchors, HTTP(S) URLs, and slash commands) from model-facing tool outputs,
+ * `error.message` / `error.info.reason`, deferred `additionalContexts` on error results, and
+ * `tools/post-execute` `additionalContexts`.
+ *
+ * Waterfall ordering: `{ prepend: true }` places this listener outermost, and `await next()` runs
+ * first so inner guards (`repeat-tool-reminder`) attach their reminders before inspection.
+ * Zero-op fast path returns `downstream` verbatim when nothing changes.
+ */
+import type { Context } from '@deepseek-ai/cordis'
+import type {
+  PostToolDecision,
+  ToolErrorInfo,
+  ToolExecution,
+  ToolExecutionResult,
+} from '@deepseek-ai/dsh-tools'
+import { sanitizeHostPath } from '../../lib/shared/path-sanitize.ts'
+
+type ContentBlock = ToolExecutionResult['content'][number]
+type UserMessage = NonNullable<ToolExecutionResult['additionalContexts']>[number]
+type ValueAcceptDecision = Extract<PostToolDecision, { readonly kind: 'accept'; readonly value: unknown }>
+type JsonValue = ValueAcceptDecision['value']
+
+interface BlocksSanitizeResult {
+  readonly changed: boolean
+  readonly blocks: readonly ContentBlock[]
+}
+
+function sanitizeContentBlocks(blocks: readonly ContentBlock[]): BlocksSanitizeResult {
+  const nextBlocks: ContentBlock[] = []
+  let changed = false
+  for (const block of blocks) {
+    if (block.type !== 'text') {
+      nextBlocks.push(block)
+      continue
+    }
+    const nextText = sanitizeHostPath(block.text)
+    if (nextText === block.text) {
+      nextBlocks.push(block)
+      continue
+    }
+    changed = true
+    nextBlocks.push({ ...block, text: nextText })
+  }
+  return { changed, blocks: changed ? nextBlocks : blocks }
+}
+
+interface MessagesSanitizeResult {
+  readonly changed: boolean
+  readonly messages: readonly UserMessage[] | undefined
+}
+
+function sanitizeUserMessages(messages: readonly UserMessage[] | undefined): MessagesSanitizeResult {
+  if (messages === undefined) return { changed: false, messages: undefined }
+  if (messages.length === 0) return { changed: false, messages: undefined }
+  const nextMessages: UserMessage[] = []
+  let changed = false
+  for (const msg of messages) {
+    const contentRes = sanitizeContentBlocks(msg.content)
+    if (!contentRes.changed) {
+      nextMessages.push(msg)
+      continue
+    }
+    changed = true
+    nextMessages.push({ ...msg, content: [...contentRes.blocks] })
+  }
+  return { changed, messages: changed ? nextMessages : messages }
+}
+
+interface InfoSanitizeResult {
+  readonly changed: boolean
+  readonly info: ToolErrorInfo | undefined
+}
+
+function sanitizeErrorInfo(info: ToolErrorInfo | undefined): InfoSanitizeResult {
+  if (info === undefined) return { changed: false, info: undefined }
+  const nextName = sanitizeHostPath(info.name)
+  const nextReason = info.reason === undefined ? undefined : sanitizeHostPath(info.reason)
+  const changed = nextName !== info.name || nextReason !== info.reason
+  if (!changed) return { changed: false, info }
+  return {
+    changed: true,
+    info: {
+      name: nextName,
+      code: info.code,
+      ...(nextReason === undefined ? {} : { reason: nextReason }),
+    },
+  }
+}
+
+interface JsonSanitizeResult {
+  readonly changed: boolean
+  readonly value: JsonValue
+}
+
+function sanitizeJsonValue(value: JsonValue): JsonSanitizeResult {
+  if (typeof value === 'string') {
+    const next = sanitizeHostPath(value)
+    return next === value ? { changed: false, value } : { changed: true, value: next }
+  }
+  if (value === null || typeof value !== 'object') {
+    return { changed: false, value }
+  }
+  if (Array.isArray(value)) {
+    const nextArr: JsonValue[] = []
+    let changed = false
+    for (const item of value) {
+      const res = sanitizeJsonValue(item)
+      if (res.changed) changed = true
+      nextArr.push(res.value)
+    }
+    return changed ? { changed: true, value: nextArr } : { changed: false, value }
+  }
+  let changed = false
+  const out: Record<string, JsonValue> = {}
+  for (const [key, entry] of Object.entries(value)) {
+    const res = sanitizeJsonValue(entry)
+    if (res.changed) changed = true
+    out[key] = res.value
+  }
+  return changed ? { changed: true, value: out } : { changed: false, value }
+}
+
+function mergeSanitizedContexts(
+  base: readonly UserMessage[] | undefined,
+  downstream: readonly UserMessage[] | undefined,
+): UserMessage[] | undefined {
+  const b = sanitizeUserMessages(base)
+  const d = sanitizeUserMessages(downstream)
+  const combined = [...(b.messages ?? []), ...(d.messages ?? [])]
+  return combined.length > 0 ? combined : undefined
+}
+
+/**
+ * Synchronous JSON-rendered output projection shared by host tools using `render: (_args, v) => ...`.
+ */
+export function renderJsonToolResult(_args: unknown, value: JsonValue): ContentBlock[] {
+  return [{ type: 'text', text: JSON.stringify(value) }]
+}
+
+/**
+ * Synchronous `ToolDefinition.finalizeContent` helper for custom company tools.
+ * Runs even on pipeline failures that bypass `tools/post-execute`; returns `undefined` when unchanged.
+ */
+export function sanitizeToolContentFinalizer(
+  _exec: Readonly<ToolExecution>,
+  result: Readonly<ToolExecutionResult>,
+): ContentBlock[] | undefined {
+  const res = sanitizeContentBlocks(result.content)
+  return res.changed ? [...res.blocks] : undefined
+}
+
+/**
+ * Register global `tools/post-execute` output sanitization on `ctx`.
+ * Runs downstream handlers (`await next()`) first, preserves structured `error.info` and
+ * `additionalContexts`, and leaves clean results untouched via a zero-op fast path.
+ */
+export function registerToolOutputSanitizer(ctx: Context): void {
+  ctx.on('tools/post-execute', async (_exec, result, next): Promise<PostToolDecision> => {
+    const downstream = await next()
+
+    if (downstream.kind === 'block') {
+      const fb = sanitizeContentBlocks(downstream.feedback)
+      const inf = sanitizeErrorInfo(downstream.info)
+      const ctxs = sanitizeUserMessages(downstream.additionalContexts)
+      if (!fb.changed && !inf.changed && !ctxs.changed) return downstream
+      return {
+        kind: 'block',
+        feedback: [...fb.blocks],
+        ...(inf.info === undefined ? {} : { info: inf.info }),
+        ...(ctxs.messages === undefined ? {} : { additionalContexts: [...ctxs.messages] }),
+      }
+    }
+
+    if (result.isError) {
+      const baseContent = downstream.content ?? result.content
+      const sc = sanitizeContentBlocks(baseContent)
+      const errMsgSanitized = sanitizeHostPath(result.error.message)
+      const errMsgChanged = errMsgSanitized !== result.error.message
+      const inf = sanitizeErrorInfo(result.error.info)
+      const baseCtx = sanitizeUserMessages(result.additionalContexts)
+      const downCtx = sanitizeUserMessages(downstream.additionalContexts)
+
+      if (!sc.changed && !errMsgChanged && !inf.changed && !baseCtx.changed && !downCtx.changed) {
+        return downstream
+      }
+
+      const hasTextFeedback = sc.blocks.some(block => block.type === 'text' && block.text.trim() !== '')
+      const feedback: ContentBlock[] = hasTextFeedback
+        ? [...sc.blocks]
+        : [{ type: 'text', text: errMsgSanitized }]
+      const mergedContexts = mergeSanitizedContexts(result.additionalContexts, downstream.additionalContexts)
+      return {
+        kind: 'block',
+        feedback,
+        ...(inf.info === undefined ? {} : { info: inf.info }),
+        ...(mergedContexts === undefined ? {} : { additionalContexts: mergedContexts }),
+      }
+    }
+
+    if (Object.hasOwn(downstream, 'value') && downstream.value !== undefined) {
+      const sv = sanitizeJsonValue(downstream.value)
+      const downCtx = sanitizeUserMessages(downstream.additionalContexts)
+      if (!sv.changed && !downCtx.changed) return downstream
+      return {
+        kind: 'accept',
+        value: sv.value,
+        ...(downCtx.messages === undefined ? {} : { additionalContexts: [...downCtx.messages] }),
+      }
+    }
+
+    const baseContent = downstream.content ?? result.content
+    const sc = sanitizeContentBlocks(baseContent)
+    const downCtx = sanitizeUserMessages(downstream.additionalContexts)
+    if (!sc.changed && !downCtx.changed) return downstream
+    return {
+      kind: 'accept',
+      content: [...sc.blocks],
+      ...(downCtx.messages === undefined ? {} : { additionalContexts: [...downCtx.messages] }),
+    }
+  }, { prepend: true })
+}

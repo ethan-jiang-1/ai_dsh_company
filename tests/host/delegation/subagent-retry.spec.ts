@@ -354,4 +354,56 @@ describe('subagent_retry 诊断随公司语言（BUG-715）', () => {
     const zhResult = await zh.tool.execute({ prompt: 'x', description: 'd', idempotent: true }, {})
     expect(String(zhResult.diagnostic)).toMatch(/[\u3400-\u9fff]/u)
   })
+
+  it('en 模式下的 depth denial / abort cancellation 全英文且 host error 经 sanitizeHostPath 收敛', async () => {
+    const vpEngMaxDepth = SUBAGENT_RETRY_SURFACE.presets['vp-eng']
+    if (vpEngMaxDepth === undefined) throw new Error('missing vp-eng surface depth')
+    const enDepth = await harness({
+      preset: 'vp-eng',
+      depth: vpEngMaxDepth,
+      results: [],
+      language: { text: (_zh, e) => e },
+    })
+    const depthRes = await run(enDepth, true)
+    expect(String(depthRes.diagnostic)).toContain('subagent_retry denied')
+    expect(String(depthRes.diagnostic)).not.toMatch(/[\u3400-\u9fff]/u)
+
+    const enStartAbort = await harness({
+      preset: 'vp-eng',
+      results: [],
+      hangStartOnAttempt: 1,
+      language: { text: (_zh, e) => e },
+    })
+    const ctrl1 = new AbortController()
+    const pendingStart = run(enStartAbort, true, ctrl1.signal)
+    for (let i = 0; i < 100 && enStartAbort.calls.length === 0; i += 1) await new Promise(resolve => setTimeout(resolve, 2))
+    ctrl1.abort(new Error('cancel start'))
+    const startAbortRes = await pendingStart
+    expect(startAbortRes.stopReason).toBe('aborted')
+    expect(String(startAbortRes.diagnostic)).not.toMatch(/[\u3400-\u9fff]/u)
+
+    const enWaitAbort = await harness({
+      preset: 'vp-eng',
+      results: [],
+      neverResolve: true,
+      language: { text: (_zh, e) => e },
+    })
+    const ctrl2 = new AbortController()
+    const pendingWait = run(enWaitAbort, true, ctrl2.signal)
+    for (let i = 0; i < 100 && enWaitAbort.calls.length === 0; i += 1) await new Promise(resolve => setTimeout(resolve, 2))
+    ctrl2.abort(new Error('cancel wait'))
+    const waitAbortRes = await pendingWait
+    expect(waitAbortRes.stopReason).toBe('aborted')
+    expect(String(waitAbortRes.diagnostic)).not.toMatch(/[\u3400-\u9fff]/u)
+
+    const secretPath = ['', 'Users', 'alice', 'workspace', 'bad.txt'].join('/')
+    const enErr = await harness({
+      preset: 'vp-eng',
+      results: [new Error(`ENOENT: open ${secretPath}`)],
+      language: { text: (_zh, e) => e },
+    })
+    const errRes = await run(enErr, true)
+    expect(String(errRes.diagnostic)).toContain('<host-path>')
+    expect(String(errRes.diagnostic)).not.toContain('alice')
+  })
 })

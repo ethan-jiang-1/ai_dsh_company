@@ -56,7 +56,10 @@ const added = (sessionId: string, cwd: string, preset?: string, options: { origi
 })
 
 /** 工具执行时的 agent 上下文（只读 session.header.cwd）。 */
-const execFor = (cwd: string) => ({ agent: { session: { header: { cwd } } } })
+const execFor = (cwd: string, signal: AbortSignal = new AbortController().signal) => ({
+  agent: { session: { header: { cwd } } },
+  signal,
+})
 
 describe('workspace_doors 接线（BUG-002 双 CEO 检测面）', () => {
   it('同 cwd 同 preset 两个根会话 → duplicateWarning；另一 preset 单独一行；其它 cwd 被过滤', async () => {
@@ -197,5 +200,133 @@ describe('workspace_doors 未设置与同名 preset 可区分（BUG-369）', () 
     const unarchived = await tools[0]!.execute({}, execFor('/ws/b')) as { hasDuplicate: boolean; rows: Array<{ preset?: string; sessionCount: number; duplicateWarning: boolean }> }
     expect(unarchived.hasDuplicate).toBe(true)
     expect(unarchived.rows).toContainEqual({ preset: 'ceo', sessionCount: 2, duplicateWarning: true })
+  })
+
+  it('abortable hydrateColdSessions rejects cleanly on abort, disposes late observation, leaves coldHydrated=false, and recovers next call', async () => {
+    const ctx = new Context()
+    disposers.push(() => ctx.fiber.dispose())
+    const registered: {
+      timeoutMs?: number
+      execute: (args: unknown, exec: unknown) => Promise<unknown>
+    }[] = []
+    const provide = Reflect.get(ctx, 'provide') as (name: string, impl: unknown) => void
+    provide.call(ctx, 'tools', {
+      register: (tool: { timeoutMs?: number; execute: (args: unknown, exec: unknown) => Promise<unknown> }) => {
+        registered.push(tool)
+        return () => {}
+      },
+    })
+    let callCount = 0
+    let disposedLate = 0
+    let releaseSlow!: (obs: {
+      header: { id: string; cwd: string; origin: string; agentPreset: string }
+      events: unknown[]
+      projections: { values: { agentPreset: string } }
+      [Symbol.dispose]: () => void
+    }) => void
+    provide.call(ctx, 'sessionQuery', {
+      listSessions: async () => [
+        { header: { id: 'slow-1', cwd: '/ws/abort', origin: 'human', agentPreset: 'ceo' }, live: false },
+      ],
+      observeSession: (id: string) => {
+        callCount += 1
+        if (callCount === 1) {
+          return new Promise((resolve) => { releaseSlow = resolve })
+        }
+        return Promise.resolve({
+          header: { id, cwd: '/ws/abort', origin: 'human', agentPreset: 'ceo' },
+          events: [],
+          projections: { values: { agentPreset: 'ceo' } },
+          [Symbol.dispose]: () => { disposedLate += 1 },
+        })
+      },
+    })
+    registerWorkspaceDoors(ctx)
+    expect(registered[0]?.timeoutMs).toBe(30_000)
+
+    const ctrl = new AbortController()
+    const first = registered[0]!.execute({}, execFor('/ws/abort', ctrl.signal))
+    await new Promise(resolve => setImmediate(resolve))
+    ctrl.abort(new Error('caller cancelled'))
+    await expect(first).rejects.toThrow(/caller cancelled|aborted/)
+
+    // Late resolution of the cancelled observeSession call still disposes cleanly
+    releaseSlow({
+      header: { id: 'slow-1', cwd: '/ws/abort', origin: 'human', agentPreset: 'ceo' },
+      events: [],
+      projections: { values: { agentPreset: 'ceo' } },
+      [Symbol.dispose]: () => { disposedLate += 1 },
+    })
+    await new Promise(resolve => setImmediate(resolve))
+    expect(disposedLate).toBe(1)
+
+    // coldHydrated stayed false, so the next non-aborted call hydrates normally
+    const recovered = await registered[0]!.execute({}, execFor('/ws/abort')) as {
+      hasDuplicate: boolean
+      rows: Array<{ preset?: string; sessionCount: number; duplicateWarning: boolean }>
+    }
+    expect(callCount).toBe(2)
+    expect(recovered.rows).toEqual([{ preset: 'ceo', sessionCount: 1, duplicateWarning: false }])
+    expect(disposedLate).toBe(2)
+  })
+
+  it('concurrent Caller 1 abort does not poison concurrent Caller 2 sharing hydrateColdSessions', async () => {
+    const ctx = new Context()
+    disposers.push(() => ctx.fiber.dispose())
+    const registered: {
+      execute: (args: unknown, exec: unknown) => Promise<unknown>
+    }[] = []
+    const provide = Reflect.get(ctx, 'provide') as (name: string, impl: unknown) => void
+    provide.call(ctx, 'tools', {
+      register: (tool: { execute: (args: unknown, exec: unknown) => Promise<unknown> }) => {
+        registered.push(tool)
+        return () => {}
+      },
+    })
+    let observeCalls = 0
+    let disposedCount = 0
+    let releaseHydration!: (obs: {
+      header: { id: string; cwd: string; origin: string; agentPreset: string }
+      events: unknown[]
+      projections: { values: { agentPreset: string } }
+      [Symbol.dispose]: () => void
+    }) => void
+    provide.call(ctx, 'sessionQuery', {
+      listSessions: async () => [
+        { header: { id: 'shared-1', cwd: '/ws/shared', origin: 'human', agentPreset: 'ceo' }, live: false },
+      ],
+      observeSession: () => {
+        observeCalls += 1
+        return new Promise((resolve) => { releaseHydration = resolve })
+      },
+    })
+    registerWorkspaceDoors(ctx)
+
+    const ctrl1 = new AbortController()
+    const ctrl2 = new AbortController()
+    const caller1 = registered[0]!.execute({}, execFor('/ws/shared', ctrl1.signal))
+    const caller2 = registered[0]!.execute({}, execFor('/ws/shared', ctrl2.signal))
+    await new Promise(resolve => setImmediate(resolve))
+
+    // Caller 1 aborts while Caller 2 remains alive -> only Caller 1 rejects; batch stays alive for Caller 2
+    ctrl1.abort(new Error('caller1 timeout'))
+    await expect(caller1).rejects.toThrow(/caller1 timeout|aborted/)
+
+    releaseHydration({
+      header: { id: 'shared-1', cwd: '/ws/shared', origin: 'human', agentPreset: 'ceo' },
+      events: [],
+      projections: { values: { agentPreset: 'ceo' } },
+      [Symbol.dispose]: () => { disposedCount += 1 },
+    })
+    const caller2Res = await caller2 as {
+      hasDuplicate: boolean
+      rows: Array<{ preset?: string; sessionCount: number; duplicateWarning: boolean }>
+    }
+    expect(observeCalls).toBe(1)
+    expect(disposedCount).toBe(1)
+    expect(caller2Res).toEqual({
+      hasDuplicate: false,
+      rows: [{ preset: 'ceo', sessionCount: 1, duplicateWarning: false }],
+    })
   })
 })

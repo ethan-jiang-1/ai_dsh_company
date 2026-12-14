@@ -9,6 +9,8 @@ import type {} from '@deepseek-ai/dsh-api-session-controller/types'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import { doorsFromSessions } from '../../lib/presence/doors.ts'
 import { canonicalPath } from '../run-bundle/paths.ts'
+import { abortable } from '../../lib/shared/abortable.ts'
+import { sanitizeToolContentFinalizer } from '../fs/tool-output-sanitizer.ts'
 
 /** 门投影需要的会话事实（api-session/added|removed|status + 冷会话回填 + agent-preset/selected 维护）。 */
 interface DoorFact {
@@ -63,8 +65,13 @@ function isUnknownArray(value: unknown): value is readonly unknown[] {
 export function registerWorkspaceDoors(ctx: Context): void {
   const doorFacts = new Map<string, DoorFact>()
   const removedIds = new Set<string>()
+  interface HydrationBatch {
+    readonly controller: AbortController
+    readonly waiters: Set<AbortSignal>
+    readonly promise: Promise<void>
+  }
   let coldHydrated = false
-  let hydrationInFlight: Promise<void> | null = null
+  let activeBatch: HydrationBatch | null = null
 
   ctx.on('api-session/added', (summary) => {
     if (summary.origin === 'subagent') return // 只追根会话
@@ -94,64 +101,109 @@ export function registerWorkspaceDoors(ctx: Context): void {
     if (fact !== undefined) fact.agentPreset = preset
   })
 
-  const hydrateColdSessions = async (): Promise<void> => {
-    if (coldHydrated) return
-    if (hydrationInFlight !== null) {
-      await hydrationInFlight
-      return
+  const hydrateColdSessions = async (signal: AbortSignal): Promise<void> => {
+    const abortReasonOf = (sig: AbortSignal): Error => (
+      sig.reason instanceof Error ? sig.reason : new Error('workspace_doors aborted')
+    )
+    const throwIfAborted = (sig: AbortSignal): void => {
+      if (sig.aborted) throw abortReasonOf(sig)
     }
-    const getService = (ctx as { get?: (name: string) => unknown }).get
-    const query = typeof getService === 'function' ? getService.call(ctx, 'sessionQuery') as SessionQueryListLike | undefined : undefined
-    const listSessions = query?.listSessions
-    if (typeof listSessions !== 'function') return
-    hydrationInFlight = (async () => {
-      try {
-        const records = await listSessions.call(query)
-        for (const record of records) {
-          const header = record.header
-          if (header?.origin === 'subagent') continue
-          const sid = typeof header?.id === 'string' ? header.id : ''
-          if (sid === '' || removedIds.has(sid) || doorFacts.has(sid)) continue
-          const cwd = normDoorCwd(header?.cwd)
-          if (cwd === '') continue
-          let preset: string | undefined = typeof header?.agentPreset === 'string' && header.agentPreset !== ''
-            ? header.agentPreset
-            : undefined
-          if (typeof query?.observeSession === 'function') {
-            let observation: SessionObservationLike | undefined
-            try {
-              observation = await query.observeSession(sid, { projectionMode: 'all' })
-              const projected = observation.projections?.values?.agentPreset
-              if (typeof projected === 'string') {
-                preset = projected !== '' ? projected : undefined
-              } else if (isUnknownArray(observation.events)) {
-                for (let idx = observation.events.length - 1; idx >= 0; idx -= 1) {
-                  const ev = observation.events[idx] as {
-                    readonly type?: unknown
-                    readonly data?: { readonly agentPreset?: unknown }
-                  } | null | undefined
-                  if (ev?.type === 'agent-preset/selected' && typeof ev.data?.agentPreset === 'string') {
-                    preset = ev.data.agentPreset !== '' ? ev.data.agentPreset : undefined
-                    break
+    throwIfAborted(signal)
+    if (coldHydrated) return
+
+    let batch = activeBatch
+    if (batch === null || batch.controller.signal.aborted) {
+      const getService = (ctx as { get?: (name: string) => unknown }).get
+      const query = typeof getService === 'function' ? getService.call(ctx, 'sessionQuery') as SessionQueryListLike | undefined : undefined
+      const listSessions = query?.listSessions
+      if (typeof listSessions !== 'function') return
+
+      const controller = new AbortController()
+      const waiters = new Set<AbortSignal>()
+      const batchSignal = controller.signal
+      const created: HydrationBatch = {
+        controller,
+        waiters,
+        promise: (async () => {
+          try {
+            const records = await abortable(listSessions.call(query), batchSignal, 'workspace_doors listSessions')
+            for (const record of records) {
+              throwIfAborted(batchSignal)
+              const header = record.header
+              if (header?.origin === 'subagent') continue
+              const sid = typeof header?.id === 'string' ? header.id : ''
+              if (sid === '' || removedIds.has(sid) || doorFacts.has(sid)) continue
+              const cwd = normDoorCwd(header?.cwd)
+              if (cwd === '') continue
+              let preset: string | undefined = typeof header?.agentPreset === 'string' && header.agentPreset !== ''
+                ? header.agentPreset
+                : undefined
+              if (typeof query?.observeSession === 'function') {
+                let observation: SessionObservationLike | undefined
+                try {
+                  const obsPromise = query.observeSession(sid, { projectionMode: 'all' })
+                  obsPromise.then((late) => {
+                    if (batchSignal.aborted) late[Symbol.dispose]?.()
+                  }, () => undefined)
+                  observation = await abortable(obsPromise, batchSignal, 'workspace_doors observeSession')
+                  const projected = observation.projections?.values?.agentPreset
+                  if (typeof projected === 'string') {
+                    preset = projected !== '' ? projected : undefined
+                  } else if (isUnknownArray(observation.events)) {
+                    for (let idx = observation.events.length - 1; idx >= 0; idx -= 1) {
+                      const ev = observation.events[idx] as {
+                        readonly type?: unknown
+                        readonly data?: { readonly agentPreset?: unknown }
+                      } | null | undefined
+                      if (ev?.type === 'agent-preset/selected' && typeof ev.data?.agentPreset === 'string') {
+                        preset = ev.data.agentPreset !== '' ? ev.data.agentPreset : undefined
+                        break
+                      }
+                    }
                   }
+                } catch (error) {
+                  if (batchSignal.aborted) throw error
+                  /* intentional-fallback: 单会话观察失败时退回 header.agentPreset */
+                } finally {
+                  observation?.[Symbol.dispose]?.()
                 }
               }
-            } catch { /* intentional-fallback: 单会话观察失败时退回 header.agentPreset */ } finally {
-              observation?.[Symbol.dispose]?.()
+              throwIfAborted(batchSignal)
+              doorFacts.set(sid, {
+                cwd,
+                agentPreset: preset,
+                running: false,
+              })
             }
+            if (!batchSignal.aborted) coldHydrated = true
+          } catch (error) {
+            if (batchSignal.aborted) throw error
+            /* intentional-fallback: sessionQuery 读失败保留现有实时门事实并在下次重试，不阻断工具 */
+          } finally {
+            if (activeBatch?.controller === controller) activeBatch = null
           }
-          doorFacts.set(sid, {
-            cwd,
-            agentPreset: preset,
-            running: false,
-          })
-        }
-        coldHydrated = true
-      } catch { /* intentional-fallback: sessionQuery 读失败保留现有实时门事实并在下次重试，不阻断工具 */ } finally {
-        hydrationInFlight = null
+        })(),
       }
-    })()
-    await hydrationInFlight
+      activeBatch = created
+      batch = created
+    }
+
+    batch.waiters.add(signal)
+    const onCallerAbort = (): void => {
+      batch.waiters.delete(signal)
+      if (batch.waiters.size === 0 && !batch.controller.signal.aborted) {
+        if (activeBatch === batch) activeBatch = null
+        batch.controller.abort(abortReasonOf(signal))
+      }
+    }
+    signal.addEventListener('abort', onCallerAbort, { once: true })
+    try {
+      await abortable(batch.promise, signal, 'workspace_doors cold hydration')
+      throwIfAborted(signal)
+    } finally {
+      signal.removeEventListener('abort', onCallerAbort)
+      batch.waiters.delete(signal)
+    }
   }
 
   ctx.tools.register(defineTool({
@@ -161,6 +213,7 @@ export function registerWorkspaceDoors(ctx: Context): void {
       + '(the default preset is ceo; forgetting to select your role creates a second CEO). '
       + 'Use this before closing a motion or presenting final.md to detect silent supersession.',
     parameters: {},
+    timeoutMs: 30_000,
     output: {
       schema: {
         type: 'object',
@@ -183,11 +236,13 @@ export function registerWorkspaceDoors(ctx: Context): void {
       },
       render: (_args, value) => [{ type: 'text', text: JSON.stringify(value) }],
     },
+    finalizeContent: sanitizeToolContentFinalizer,
     async execute(_args, exec) {
       if (exec.agent === undefined) {
         return { hasDuplicate: false, rows: [] }
       }
-      await hydrateColdSessions()
+      const callSignal = (Reflect.get(exec, 'signal') as AbortSignal | undefined) ?? new AbortController().signal
+      await hydrateColdSessions(callSignal)
       const getService = (ctx as { get?: (name: string) => unknown }).get
       const registry = typeof getService === 'function'
         ? getService.call(ctx, 'workspaceRegistry') as WorkspaceRegistryArchivedLike | undefined

@@ -243,6 +243,8 @@ describe('delegation composition：YAML 是模型的投影', () => {
     const fs = rowById(doc, 'tool-fs')
     expect(pluginConfig(fs).write).toBe(false)
     expect(pluginConfig(fs).edit).toBe(false)
+    expect(names.has('@deepseek-ai/dsh-compaction-basic')).toBe(true)
+    expect(names.has('@deepseek-ai/dsh-compaction-tool-result-pruner')).toBe(true)
     expect(names.has('@deepseek-ai/dsh-tool-bash')).toBe(false)
     expect(names.has('@deepseek-ai/dsh-tool-skill')).toBe(false)
     expect(names.has(TOOL_SUBAGENT)).toBe(false)

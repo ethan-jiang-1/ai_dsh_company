@@ -160,6 +160,7 @@
                 config:
                   mode: launch
                   headless: true
+                  toolCallTimeoutMs: 60000
 
           # ④ 汇报线（0.2.2 统一具名委派 + 共享任务板）：每个直接汇报对象一个**命名委托工具**——
           #    CEO 的模型看到 `vp_eng` / `vp_sales` / `vp_cmo` / `coo` / `cfo` 五个角色工具，

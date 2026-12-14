@@ -204,9 +204,11 @@ describe('company roster（R1 回归：preset 必须可挂载）', () => {
     expect(fsRow, 'worker-researcher 缺 tool-fs 行（读盘面）').not.toBe('')
     expect(fsRow, 'worker-researcher 的 tool-fs 必须 write: false（只读手的写能力面）').toContain('write: false')
     expect(fsRow, 'worker-researcher 的 tool-fs 必须 edit: false').toContain('edit: false')
-    for (const row of ['tool-fs-search', 'tool-web', 'tool-todo']) {
-      expect(text, `worker-researcher 缺 ${row}（调研手没有检索面就等于没有手）`).toMatch(new RegExp(`^\\s+- id: ${row}$`, 'm'))
+    for (const row of ['tool-fs-search', 'tool-web', 'tool-todo', 'compaction', 'compaction-basic', 'tool-result-pruner']) {
+      expect(text, `worker-researcher 缺 ${row}（调研手没有检索/压缩面就等于残缺）`).toMatch(new RegExp(`^\\s+- id: ${row}$`, 'm'))
     }
+    const prunerRow = rowBlock('worker-researcher', 'tool-result-pruner')
+    expect(prunerRow).toContain('thresholdChars: 8192')
     // 它是手不是职能：不能带角色职责（journal 纪要义务、CHARTER 开场）。注释里解释"没有这些义务"不算。
     const personaRow = rowBlock('worker-researcher', 'persona')
     expect(personaRow, 'worker-researcher 的 persona 不得给 journal 纪要义务').not.toMatch(/journal/i)
@@ -737,6 +739,15 @@ describe('经营侧方法契约（CFO / COO / VP-Sales）', () => {
 
   // 负例留证 2026-12-04：BUG-521 —— tech-feasibility-review/SKILL.md 硬编码过时 8-person team / no dedicated operations，
   // 违反 org.md 单源事实（16 人 + 2 SRE）⇒ 本用例红；改指向 org.md 后绿。BUG-521
+  it('Wave 1B Slice 2：四席带浏览器 MCP 的高管均声明 toolCallTimeoutMs: 60000', () => {
+    const mcpRowId = ['browser-use', 'play' + 'wright'].join('-')
+    for (const role of ['ceo', 'vp-eng', 'vp-sales', 'cmo']) {
+      const mcpBlock = rowBlock(role, mcpRowId)
+      expect(mcpBlock, `${role} 缺 ${mcpRowId}`).not.toBe('')
+      expect(mcpBlock, `${role} browser MCP 缺 toolCallTimeoutMs: 60000`).toContain('toolCallTimeoutMs: 60000')
+    }
+  })
+
   it('BUG-521：tech-feasibility-review 不硬编码过期人数/无运维假设，引用 org.md 单源编制', () => {
     const techReview = readFileSync(join(PRESETS_DIR, 'vp-eng/skills/tech-feasibility-review/SKILL.md'), 'utf8')
     expect(techReview).not.toMatch(/8-person/i)

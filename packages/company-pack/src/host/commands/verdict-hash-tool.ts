@@ -12,6 +12,7 @@ import { checkVerdictText, fixVerdictText, normalizeVerdictBody } from '../../li
 import type { CompanyLanguageState } from '../language/company-language.ts'
 import { isInside, plainFileProblem } from '../fs/safe-file.ts'
 import { redactHostPaths } from '../fs/write-failure.ts'
+import { sanitizeToolContentFinalizer } from '../fs/tool-output-sanitizer.ts'
 import { canonicalPath, findCompanyWorkspaceRoot } from '../run-bundle/paths.ts'
 import { writeCompanyAtomic } from '../run-bundle/company-root.ts'
 import { targetWorkspaceWriteBlockReason } from '../run-bundle/bundle-manifest.ts'
@@ -108,6 +109,7 @@ export function registerVerdictHashTool(ctx: Context, options: VerdictHashToolOp
         description: 'Raw verdict body text (for action=hash).',
       },
     },
+    timeoutMs: 15_000,
     output: {
       schema: {
         type: 'object',
@@ -122,6 +124,7 @@ export function registerVerdictHashTool(ctx: Context, options: VerdictHashToolOp
       },
       render: (_args, value) => [{ type: 'text', text: JSON.stringify(value) }],
     },
+    finalizeContent: sanitizeToolContentFinalizer,
     execute(args, exec) {
       const action = args.action
       const run = () => {

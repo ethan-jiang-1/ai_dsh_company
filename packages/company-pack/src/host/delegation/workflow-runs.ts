@@ -15,6 +15,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import { scopeOf } from '@deepseek-ai/dsh-scope'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import { injectEachAgent } from '../run-bundle/for-each-agent.ts'
+import { sanitizeToolContentFinalizer } from '../fs/tool-output-sanitizer.ts'
 
 type SessionEventLike = { type: string; data: unknown; seq?: number }
 
@@ -174,6 +175,7 @@ export function createWorkflowRunsTool(ctx: Context): unknown {
       + 'original job result is NOT recoverable — `children` lists the child sessions so you can continue '
       + 'them with `send_message` using names from `list_agents` for current facts). `running` means the live job registry still owns it.',
     parameters: {},
+    timeoutMs: 15_000,
     output: {
       schema: {
         type: 'object',
@@ -210,6 +212,7 @@ export function createWorkflowRunsTool(ctx: Context): unknown {
       },
       render: (_args: unknown, value: unknown) => [{ type: 'text', text: JSON.stringify(value, null, 2) }],
     },
+    finalizeContent: sanitizeToolContentFinalizer,
     execute(_args: never, exec: { agent?: { session: { id: string; ownEvents(): readonly SessionEventLike[] } } }) {
       const agent = exec.agent
       if (agent === undefined) return Promise.reject(new Error('workflow_runs requires a calling agent'))

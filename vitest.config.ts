@@ -61,6 +61,9 @@ export default defineConfig({
       { find: /^@deepseek-ai\/dsh-session-persistence-jsonl$/, replacement: fileURLToPath(new URL('./vendor/dsh/packages/session/session-persistence-jsonl/src/index.ts', import.meta.url)) },
       { find: /^@deepseek-ai\/dsh-session-projection$/, replacement: fileURLToPath(new URL('./vendor/dsh/packages/session/session-projection/src/index.ts', import.meta.url)) },
       { find: /^@deepseek-ai\/dsh-tool-executor-native$/, replacement: fileURLToPath(new URL('./vendor/dsh/packages/core/tool-executor-native/src/index.ts', import.meta.url)) },
+      { find: /^@deepseek-ai\/dsh-llm$/, replacement: fileURLToPath(new URL('./vendor/dsh/packages/llm/llm/src/index.ts', import.meta.url)) },
+      { find: /^@deepseek-ai\/dsh-tool-call-timeout-policy$/, replacement: fileURLToPath(new URL('./vendor/dsh/packages/guard/timeout-policy/src/index.ts', import.meta.url)) },
+      { find: /^@deepseek-ai\/dsh-repeat-tool-reminder$/, replacement: fileURLToPath(new URL('./vendor/dsh/packages/guard/repeat-tool-reminder/src/index.ts', import.meta.url)) },
     ],
   },
   plugins: [

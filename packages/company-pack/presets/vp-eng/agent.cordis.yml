@@ -160,6 +160,7 @@
                 config:
                   mode: launch
                   headless: true
+                  toolCallTimeoutMs: 60000
 
           # ④ 生 worker（深挖调研用）
           - id: delegation

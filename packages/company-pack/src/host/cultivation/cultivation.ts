@@ -24,7 +24,7 @@
  */
 import type { Context } from '@deepseek-ai/cordis'
 import { targetWorkspaceWriteBlockReason } from '../run-bundle/bundle-manifest.ts'
-import { blockedCompanyText, blockedCompanyTextPair } from '../commands/blocked-text.ts'
+import { blockedCompanyTextPair } from '../commands/blocked-text.ts'
 import { CompanyWriteBlockedError, companyWriteBlockReason, companyWriteBlockReasonEn } from '../run-bundle/write-gate.ts'
 import { registerLocalizedCommand } from '../commands/localized-command.ts'
 import { defineTool } from '@deepseek-ai/dsh-tools'
@@ -74,6 +74,7 @@ import { composedPresetOf } from '../prompt/handbook.ts'
 import { isDangerousRoot } from '../workspace/dangerous-roots.ts'
 import { resolveCompanySessionRoot } from '../workspace/session-company-root.ts'
 import { WRITE_ERRNO_CODES, errnoCodeOf, redactHostPaths, writeFailureClause } from '../fs/write-failure.ts'
+import { sanitizeToolContentFinalizer } from '../fs/tool-output-sanitizer.ts'
 import { RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
 
 /** bundle patch 行注入的 host config（cordis.patch.yml `company-client` 行）。 */
@@ -1383,6 +1384,7 @@ export function registerCultivation(
         description: 'Optional coordinate of the original material, e.g. "deliverables/x/final.md" or a session reference.',
       },
     },
+    timeoutMs: 30_000,
     output: {
       schema: {
         type: 'object',
@@ -1395,6 +1397,7 @@ export function registerCultivation(
       },
       render: (_args, value) => [{ type: 'text', text: JSON.stringify(value) }],
     },
+    finalizeContent: sanitizeToolContentFinalizer,
     async execute(args, exec) {
       const face = await resolveSessionFace(ctx, exec.agent, exec.signal)
       if (face === null) {
@@ -1402,11 +1405,13 @@ export function registerCultivation(
       }
       const liveBlock = companyWriteBlockReason()
       if (dataBlocked || liveBlock !== null) {
-        return { id: '', recorded: false, note: blockedCompanyText(liveBlock ?? blockedReason, '记录提案') }
+        const liveBlockEn = liveBlock !== null ? companyWriteBlockReasonEn() ?? undefined : undefined
+        const pair = blockedCompanyTextPair(liveBlock ?? blockedReason, '记录提案', 'recording a proposal', liveBlockEn ?? blockedReasonEn)
+        return { id: '', recorded: false, note: t(pair.zh, pair.en) }
       }
       const scope = companyScopeOf(face, companyHome)
       if (scope.problem !== undefined) {
-        return { id: '', recorded: false, note: scope.problem }
+        return { id: '', recorded: false, note: t(scope.problem, scope.problemEn ?? scope.problem) }
       }
       if (!ROSTER.has(args.targetRole)) {
         return { id: '', recorded: false, note: t(`目标角色 ${args.targetRole} 不在名册（${CULTIVATION_ROLES.join('/')}）。`, `Target role ${args.targetRole} is not on the roster (${CULTIVATION_ROLES.join('/')}).`) }
@@ -1442,6 +1447,13 @@ export function registerCultivation(
         return { id: '', recorded: false, note: t('记录形状不合法（序列化后无法解析），未写盘。', 'The record shape is invalid (cannot be parsed after serialization); nothing was written.') }
       }
       const recordsDir = join(scope.root, RECORDS_REL)
+      const isSignalAborted = (): boolean => (
+        Reflect.get(exec, 'signal') as { readonly aborted?: unknown } | undefined
+      )?.aborted === true
+      if (isSignalAborted()) {
+        const reason = (Reflect.get(exec, 'signal') as { readonly reason?: unknown } | undefined)?.reason
+        throw (reason instanceof Error ? reason : new Error('cultivation_propose aborted'))
+      }
       const fs = fsOf(ctx)
       let id: string
       try {
@@ -1449,12 +1461,13 @@ export function registerCultivation(
           ? storage.writeRecord(recordsDir, draft)
           : await writeRecordViaFs(fs, recordsDir, draft, exec.signal, sandboxPolicyOf(ctx, exec.agent))
       } catch (error) {
-        const unsafeNote = unsafeCultivationErrorText(error, zh => zh)
+        const unsafeNote = unsafeCultivationErrorText(error, t)
         if (unsafeNote !== undefined) {
           return { id: '', recorded: false, note: unsafeNote }
         }
-        if (error instanceof CompanyWriteBlockedError) return { id: '', recorded: false, note: error.message }
-        throw error
+        if (error instanceof CompanyWriteBlockedError) return { id: '', recorded: false, note: redactHostPaths(t(error.message, error.messageEn)) }
+        if (isSignalAborted()) throw error
+        return { id: '', recorded: false, note: redactHostPaths(writeFailureClause(error, (zh, en) => t(zh, en))) }
       }
       return {
         id,

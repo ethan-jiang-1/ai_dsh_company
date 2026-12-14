@@ -10,6 +10,7 @@ import { defineTool } from '@deepseek-ai/dsh-tools'
 import { signoffDecisionNote, signoffReason } from '../../lib/accounting/signoff.ts'
 import type { CompanyLanguageState } from '../language/company-language.ts'
 import { registerLocalizedRegistration } from './localized-command.ts'
+import { renderJsonToolResult, sanitizeToolContentFinalizer } from '../fs/tool-output-sanitizer.ts'
 
 function optionalCallId<T>(exec: { readonly callId?: T }): { readonly callId?: T } {
   return exec.callId !== undefined ? { callId: exec.callId } : {}
@@ -62,6 +63,7 @@ export function registerSignoffTool(ctx: Context, options: { readonly language?:
         },
       },
     },
+    // Intentionally omit `timeoutMs`: `request_signoff` waits on interactive human HITL approval.
     output: {
       schema: {
         type: 'object',
@@ -71,8 +73,9 @@ export function registerSignoffTool(ctx: Context, options: { readonly language?:
           note: { type: 'string', required: true },
         },
       },
-      render: (_args, value) => [{ type: 'text', text: JSON.stringify(value) }],
+      render: renderJsonToolResult,
     },
+    finalizeContent: sanitizeToolContentFinalizer,
     async execute(args, exec) {
       // approval.request() 读取 agent.session（轮内审计配对），无发起会话时不请求。
       if (exec.agent === undefined) {

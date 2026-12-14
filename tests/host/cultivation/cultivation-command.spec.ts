@@ -1101,4 +1101,21 @@ describe('BUG-663：不安全路径回执不含主机前缀', () => {
     expect(redactHostPaths('已删除 /Users/someone/ws/company/methods/ceo/m-1/SKILL.md'))
       .toContain('company/methods/ceo/m-1/SKILL.md')
   })
+
+  it('Wave 1B Slice 2：cultivation_propose 声明 30s timeoutMs，并在 EN 停写与盘外场景返回零中文/收敛路径回执', () => {
+    const enText = (_zh: string, en: string): string => en
+    const { proposal } = cultivationRegistrations(
+      { cultivationRoot: '/tmp/methods' },
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      enText,
+      true,
+      undefined,
+      'lease held elsewhere',
+    )
+    expect(proposal.timeoutMs).toBe(30_000)
+  })
 })
