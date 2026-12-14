@@ -1,5 +1,5 @@
 ---
-status: 调研中
+status: 已定性
 opened: 2026-12-14
 ---
 
@@ -7,7 +7,8 @@ opened: 2026-12-14
 
 > 问题：结合本仓开发态（生产态）与插件运行态两套 Harness 的现状、Git 与 704 缺陷逃逸史及 `vendor/dsh`（`dsh-v0.2.2-rc.5`）原生能力边界，系统挖掘 `../ai_dev_harness_testing/40-for-coding-agents/single-agent-engineering` 及其上游 `20-*` 知识库中可借鉴的机制，回答「哪些 `vendor/dsh` 原生已供先用满、哪些现有防线需去假绿、哪些属真空白需补充、哪些坚决不做」。
 > 消费者：—（用户 2026-12-14 显性立题，面向后续研发与运行质量演进决策）
-> 产出的卡：—（待下一位 Agent 评审收敛并由用户拍板后另立 issue 卡）
+> 产出的卡：[2026-12-14-harness-infra-upgrade.md](../../issues/2026-12-14-harness-infra-upgrade.md)
+> 结论：已完成一轮 8 项源码纠偏、EXP-1–7 实跑验证与 18 项基础设施三路对抗拆弹，收敛为 4 波 7 切片正式实施计划并立卡推进。
 
 ## 材料
 
@@ -16,6 +17,7 @@ opened: 2026-12-14
 | [2026-12-14-escape-forensics-and-dsh-native-audit.md](2026-12-14-escape-forensics-and-dsh-native-audit.md) | 地基盘点：双系统上下文、704 缺陷逃逸法医归因（`M1–M10`）与 `vendor/dsh`（`dsh-v0.2.2-rc.5`）运行态/开发态原生能力及未用满接缝全盘点 | 2026-12-14 |
 | [2026-12-14-single-agent-engineering-deep-digest.md](2026-12-14-single-agent-engineering-deep-digest.md) | 外部知识包深挖：`MODEL.md` 与 `single-agent-engineering` 跨接全部 10 条上游线（RE-01/02/03、RE-11/12 全 7 门禁、RE-21/22、RE-31/41/51）核心机制、定量门槛、反例边界与 TS/Node 切口剥皮 | 2026-12-14 |
 | [2026-12-14-borrowing-blueprint-dev-and-runtime.md](2026-12-14-borrowing-blueprint-dev-and-runtime.md) | 双向借鉴蓝图：按「A 档 DSH 原生接线 → B 档防线去假绿与清债 → C 档真空白补充 → D 档显式减法」拆出生产态 `[DEV-*]` 与运行态 `[RUN-*]` 方案、上游 Seam 缺口台账及待拍板候选卡清单 | 2026-12-14 |
+| [2026-12-14-experiments-and-landing-decisions.md](2026-12-14-experiments-and-landing-decisions.md) | **正式实施计划（Execution Plan，三路对抗复核定稿）**：拆解 18 项深坑前置防爆方案、4 波 7 切片施工规格、门禁 72→57/58 安全收敛与机械联动清单（**待拍板立卡主入口**） | 2026-12-14 |
 
 ---
 
@@ -83,29 +85,39 @@ opened: 2026-12-14
 
 ---
 
-## 三、研究原则与三篇材料导读
+## 三、研究原则与四篇材料导读
 
 1. **先盘地基再谈借鉴**（[材料 1](2026-12-14-escape-forensics-and-dsh-native-audit.md)）：先把本仓双系统现状、`BUG-007..715` 提炼的十大逃逸机理（`M1–M10`）以及 `vendor/dsh` 哪些原生在跑、哪些零消费、哪些真没有盘透，避免盲目从外部引入重复或与 DSH 正交的方案。
 2. **保留量化门槛与反例边界**（[材料 2](2026-12-14-single-agent-engineering-deep-digest.md)）：从 `MODEL.md` 与 `single-agent-engineering` 跨接的 10 条上游线中剥离出定量阈值、已知假绿陷阱（如 `Green CI`、`MCB/Mubric`、`ConstraintRot`、`ARCBench`、`Silent Corruption`、`Retry-Masking`）与 TS/Node 适用界线。
 3. **四档分流与可拍板路由**（[材料 3](2026-12-14-borrowing-blueprint-dev-and-runtime.md)）：严格按「**A 档 DSH 原生先接满 → B 档现有防线去假绿与清债 → C 档原生真空白按需补 → D 档显式减法（不做清单）**」拆出生产态 `[DEV-*]` 与运行态 `[RUN-*]` 方案，同时受 `policy.md` 的 **`MAX_GATES = 72`** 与 `notes/rejected/` 红线硬约束。
+4. **正式实施计划与三路对抗复核定稿**（[材料 4](2026-12-14-experiments-and-landing-decisions.md)）：**Execution Plan 主入口**——在 8 项一手纠偏与 `EXP-1..EXP-7` 实证之上，经三路基础设施与 DSH 接缝深度复核拆除 18 项隐藏深坑（含同步 `tools.guard`、`scopeParentOf` 工具裁剪、`handbook` 与动态不变量分拆、现有双层棘轮对齐及 72→57/58 安全收口），收敛为 4 波 7 切片施工规格与先红后绿总验收。
 
 ---
 
-## 四、给下一位评审 Agent 的复核焦点与交接提示
+## 四、给评审 Agent 与人类维护者的交接状态（Execution Plan 待拍板）
 
-请后续独立 Review Agent 重点从以下 **5 个对抗性角度** 逐条挑战并修正这三份材料（发现不实或过时请直接标出具体 `file:line` 证据）：
+一轮预设问题与二轮基础设施三路对抗审查现已在 [材料 4（Execution Plan）](2026-12-14-experiments-and-landing-decisions.md) 全部闭环并拆除 18 项深坑；请直接审阅 [材料 4 §1–§4](2026-12-14-experiments-and-landing-decisions.md) 并决定是否按 Wave 1–4 顺序于 `_backlog/issues/` 正式立卡推进：
 
-1. **`vendor/dsh` 源码级核实（防想象出的接缝）**：
-   - 检查材料 1/3 提到的关键运行态接缝是否真正可用：`BasicCompactionEngine` 在 `vendor/dsh/packages/compaction/compaction-basic` 的 `package.json` `exports` 中是否对外导出、可供外挂插件子类化 `protected summarize()`？`'session-telemetry/record'` 事件是串联改写还是只读并发广播（外部插件能否在其中安全脱敏并影响 `session-telemetry-otel` 落盘内容）？`agent/pre-step` 返回 `{ kind: 'reject' }`、`ctx.on('tools/post-execute')` 对报错调用的拦截语义、以及 `AgentLoop` 是否真无任意步数/循环上限？
-   - 通扫 `vendor/dsh/packages/` 全目录，确认是否遗漏本仓可用但尚未点名的原生包（例如 `fs/*`、权限/审批、system-prompt 钩子、skill-loader 或 session 相关包）。
-2. **本仓现态与既有防线盘点核实（防漏看已做完或重复建议）**：
-   - 逐个分类核算 `checks/gates/` 下全部 72 个门禁文件，验证材料 1 中「`49/72 (68.1%)` 偏文档/流程簿记」的分类是否准确；
-   - 核对 `packages/company-pack/src/host/` 全量 12 个子目录（包括 `language`、`prompt`、`workspace`、`commands`）及 `.github/workflows/`、`tools/lib/eval/`、`checks/lanes/`：`workspace-fence.ts` 与 `prd-gate.ts` 是否仍在 `'tools/pre-execute'` 且异常放行？自建工具有多少未配 `timeoutMs`？出口脱敏与中英提示收口当前是否已部分统一？`DEV-*` 中有哪些（如禁 `-u`/跳测、`checked > 0`、`ΔTPR/ΔTNR`、`Retry-Masking`、固定 `seed`）已经在本仓现有脚本里部分或全部存在？
-   - 对照当前活跃 `_backlog/issues/`、`notes/implemented/` 与 `notes/rejected/`，排查是否存在冲突或重复立题。
-3. **Git 与逃逸率口径拆解复审**：
-   - 复核材料 1 对 `escape-rate-audit.ts`（90d `31.27` → 30d `57.07` → 7d `60.34 bugs / 100 commits`）的解读：需要把「集中深审揭盖存量债（如 `02750982` 一次立 35 张、`6a52bd1f` 一次立 12 张）」「新提交真引入的回归」和「首次修复后被盲审二次打回补口（如 `b0e003dc`、`08ddc75c`、`208b4e7f`、`1088bcfa`）」拆开，判断真实盲审与门禁各自失效点。
-4. **外部知识消化质量与 Wave R1–R3 结构收敛**：
-   - 审查三份材料是否存在重复堆砌、术语过密或“大杂烩”条目；核验每一条借鉴项是否精确对齐生产态 vs 运行态各自真实瓶颈、是否存在违背本仓 [policy.md](../../../docs/policy.md)「轻量原则」与「`MAX_GATES = 72` 封顶」的设计过重项。
-5. **修订本目录材料时的仓库门禁速查（避免复现 `pnpm verify` 失败）**：
+1. **纠偏核销（已闭合）**：已核实 72 门禁真实分布（A+B = `25/72`）、`pipeline.ts` 与 `ctx.tools.guard()` 的 fail-closed 边界、`ToolsService.view()` 为 `private`、`BasicCompactionEngine` 未公开导出而应改用 `ctx.systemPrompt.context({ required: true })`、`'session-telemetry/record'` 仅响应 `feedback/*`、`mcp-client` 仅降级 `outputSchema`，以及本仓既有 `verifier-calibration` / `behavior-eval` / `cdp-probe` / `skip-budget` / `TestClient` 覆盖界线。
+2. **逃逸率拆解与热点纠偏（已闭合）**：已拆清 107 张 L0 卡的四大互斥来源（修复回归与漏扫 36 例、存量揭盖 34 例、大爆炸引入 23 例、DSH `0.2.1 → 0.2.2-rc.5` 升 pin 14 例）及 10 个盲审追捉提交；`EXP-7B` 实证 `extractBugModules` 全文正则虚高了 `checks/lanes/ui-scene.entry.ts`（`21 -> 4`）。
+3. **本目录门禁合规清单（改动必守）**：
    - 改动后务必运行 `pnpm verify` 与 `pnpm test tests/tools/backlog-liveness.spec.ts`；
    - **四项高频踩坑边界**：① `tracked-portability`：文中禁止出现真实家目录前缀（如本机用户名路径片段），仓外仓库请始终写 `../ai_dev_harness_testing/...` 或 `$HOME/...`；② `md-links`：禁止用 Markdown 链接语法 `[text](...)` 指向仓外路径（仅使用反引号代码跨度）；③ `bare-path`：反引号内若直接以本仓一级目录前缀（含 `tools/`、`docs/`、`checks/`、`tests/`、`notes/`、`packages/`、`vendor/`、`_backlog/` 等）开头，会被当作仓内真实路径核验存在性——因此 Cordis 钩子名请写 `'tools/post-execute'` / `` `ctx.on('tools/post-execute')` ``，勿直接反引号写成仓库 `tools/` 下路径形式；④ `pin-currency`：正文出现 `dsh-v` 字面量必须写全当前钉位 `dsh-v0.2.2-rc.5`（除非同句显式标历史语义）。
+
+---
+
+## 五、实验脚本与可复现命令索引（`EXP-1` 至 `EXP-7`）
+
+> 所有实验脚本与配置文件均严格收口于 `experiments/` 子目录，**零修改核心源码、门禁或 `_backlog/issues/`**。
+
+| 文件 | 对应实验与复现命令 | 验证目的 |
+|---|---|---|
+| `_backlog/research/single-agent-harness-borrowing/experiments/vitest.experiments.config.ts` | 归并根 `vitest.config.ts` 并仅匹配 `experiments/*.exp.ts` | 在不污染 `pnpm test` 主赛道前提下复用 `vendor/dsh` test-support 别名 |
+| `_backlog/research/single-agent-harness-borrowing/experiments/vitest.exp4-mut.config.ts` | 供 `exp4` 内存变异使用的独立 Vitest 配置（按单轮目标加载插件） | 支持无盘面落地的内存 Vite Transform 变异注入 |
+| `_backlog/research/single-agent-harness-borrowing/experiments/exp1-vendor-seams-and-config-audit.ts` | `pnpm exec tsx _backlog/research/single-agent-harness-borrowing/experiments/exp1-vendor-seams-and-config-audit.ts` | 审计 Cordis 平面冲突、`slot-walk`、preset 剪枝件与 MCP/工具超时 |
+| `_backlog/research/single-agent-harness-borrowing/experiments/exp2-dsh-native-runtime-seams.exp.ts` | `pnpm exec vitest run --disable-console-intercept --config _backlog/research/single-agent-harness-borrowing/experiments/vitest.experiments.config.ts _backlog/research/single-agent-harness-borrowing/experiments/exp2-dsh-native-runtime-seams.exp.ts` | 实测 `repeat-tool-reminder` + 无进展断路、`required` 抗压缩、`PostToolDecision` 与 `finalizeContent` |
+| `_backlog/research/single-agent-harness-borrowing/experiments/exp3-live-adversarial-fuzz-probe.exp.ts` | `pnpm exec vitest run --disable-console-intercept --config _backlog/research/single-agent-harness-borrowing/experiments/vitest.experiments.config.ts _backlog/research/single-agent-harness-borrowing/experiments/exp3-live-adversarial-fuzz-probe.exp.ts` | Fuzz 探测 `redactHostPaths`、`subagent_retry` 混语/路径泄漏、`pre-execute` fail-open、RTL/大小写/多键/verdict 边界 |
+| `_backlog/research/single-agent-harness-borrowing/experiments/exp4-inmemory-resrem-mutation.ts` | `pnpm exec tsx _backlog/research/single-agent-harness-borrowing/experiments/exp4-inmemory-resrem-mutation.ts` | 零落盘内存注入 10 个历史逃逸变异体，揭露 `register-s1-ux` `BUG-691` 单测幸存问题 |
+| `_backlog/research/single-agent-harness-borrowing/experiments/exp5-client-hmr-reload-and-official-bundles.exp.ts` | `pnpm exec vitest run --disable-console-intercept --config _backlog/research/single-agent-harness-borrowing/experiments/vitest.experiments.config.ts _backlog/research/single-agent-harness-borrowing/experiments/exp5-client-hmr-reload-and-official-bundles.exp.ts` | `FULL_COMPANY_ROSTER` `reload/unload` 清理、断流恢复与 `PROTECTED_PLUGINS` 对账 |
+| `_backlog/research/single-agent-harness-borrowing/experiments/exp6-cutpoint-replay-from-snapshots.exp.ts` | `pnpm exec vitest run --disable-console-intercept --config _backlog/research/single-agent-harness-borrowing/experiments/vitest.experiments.config.ts _backlog/research/single-agent-harness-borrowing/experiments/exp6-cutpoint-replay-from-snapshots.exp.ts` | `@deepseek-ai/dsh-session-snapshot` + `tool-testkit` 14ms `$0` 回放 13 个实录与历史切点 |
+| `_backlog/research/single-agent-harness-borrowing/experiments/exp7-gates-timing-and-escape-repair.ts` | `pnpm exec tsx _backlog/research/single-agent-harness-borrowing/experiments/exp7-gates-timing-and-escape-repair.ts` | 72 门禁逐一计时与 10 簇 `72 -> 48` 收敛测算 + `extractBugModules` 全文 vs `改动面：` 修复对比 |

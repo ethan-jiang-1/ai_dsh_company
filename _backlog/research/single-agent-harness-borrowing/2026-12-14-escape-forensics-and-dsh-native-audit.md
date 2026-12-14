@@ -6,6 +6,8 @@ intent: 地基盘点：明确本仓生产态与运行态双系统上下文，解
 # 地基盘点：双系统上下文 × 704 缺陷逃逸取证 × `vendor/dsh` 原生能力审计
 
 > 本材料为 [研究题名页](README.md) 的第一块地基：先看清本仓**到底已经有什么、过去为什么仍然漏掉大量 bug、`vendor/dsh` 原生已经提供了哪些没用满的组件**，再去对照外部知识包做「按需借鉴」。
+>
+> **二轮一手源码纠偏提示**：经 `EXP-1..7` 与逐文件重核，本文涉及「72 门禁中 `49/72` 偏文档流程（实际 A+B = `25/72`）」「`'tools/pre-execute'` 原生 fail-open（实际为自写 `catch` 放行，`ctx.tools.guard()` 主收益为单调不可撤销）」「可调用 `ctx.tools.view()`（实际 `private`）」「可子类化 `BasicCompactionEngine`（改用 `ctx.systemPrompt.context({ required: true })`）」「`'session-telemetry/record'`（仅 `feedback/*` 触发）」等 **8 项口径已更新**，请以 [材料 4：二轮源码纠偏与实验定稿](2026-12-14-experiments-and-landing-decisions.md) 为最新正本。
 
 ---
 

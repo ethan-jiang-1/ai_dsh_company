@@ -6,6 +6,8 @@ intent: 双向借鉴蓝图：按「A 档 DSH 原生接线 → B 档防线去假�
 # 双向借鉴蓝图：生产态与运行态四档落地方案
 
 > 承接 [逃逸取证与 DSH 原生盘点](2026-12-14-escape-forensics-and-dsh-native-audit.md) 与 [外部知识包深挖](2026-12-14-single-agent-engineering-deep-digest.md)，给出面向**生产态（开发态 Repo Harness）**与**运行态（`packages/company-pack` 插件 Harness）**的决策级借鉴路线图。
+>
+> **二轮定稿路由提示**：本文中关于 `BasicCompactionEngine`、`'session-telemetry/record'`、`ctx.tools.view()` 与 `'tools/post-execute'` `{ kind: 'accept' }` 等机制假设，以及本仓已建成 `verifier-calibration` / `behavior-eval` / `skip-budget` / `cdp-probe` / `TestClient` 覆盖基线的核销与合并落点，已全部由实跑实验检验收敛——**评审与立卡请直接参照 [材料 4：二轮源码纠偏与实验定稿](2026-12-14-experiments-and-landing-decisions.md)**。
 
 ---
 
