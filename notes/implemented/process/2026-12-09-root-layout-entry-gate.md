@@ -41,7 +41,7 @@ Status: implemented
 - [covered] 不进 git 的根部目录（`runtime/` 等）按用户原话排除，由 ignore 边界负责 → [`docs/contracts/repo-hygiene.md`](../../../docs/contracts/repo-hygiene.md)
 - [covered] 根级 gitlink（新子模块）按目录准入 → [`checks/gates/lib/worktree-files.ts`](../../../checks/gates/lib/worktree-files.ts)
 - [policy] 根部目录 = 与人商定后的显式登记；门禁只证明「登记过」，讨论过程留给评审与 commit → `AGENTS.md`（布局标题）
-- [gap] 根部文件、空目录、`git add -f` 强推 ignored 文件：前者不进射程，后者由 [`no-tracked-ignored`](../../../checks/gates/no-tracked-ignored.ts) 兜
+- [gap] 根部文件、空目录、`git add -f` 强推 ignored 文件：前者不进射程，后者由 [`gitignore-shape`](../../../checks/gates/gitignore-shape.ts) 兜
 - [gap] 新根部目录若不在 [`bare-path`](../../../checks/gates/bare-path.ts) 的 `TOP_DIRS` 扫描面口径里，其裸路径引用不会被该门禁扫到——准入不受影响，扫描覆盖有洞
 
 ## 验证

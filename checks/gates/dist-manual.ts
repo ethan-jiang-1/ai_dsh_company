@@ -7,15 +7,65 @@ import { expectedTag } from '../../tools/lib/core/pin.ts'
 import { unknownText } from '../../tools/lib/core/window-contract.ts'
 import type { GateContext } from './lib/worktree-files.ts'
 
-// ── 2g. 手动分发手册版本 + 安装形状门禁（2026-09-28 立；2026-11-01 v3 重写）────────
-// 为什么：手册是收件人的安装路径；版本对但内容教旧形状（launcher/--workspace/一 home
-// 一 workspace/seed）就是装错。现行形状 = Plugins 页默认、`dsh --profile company`、
-// 公司状态在 `<workspace>/.dsh-company/`、插件内容在包 `content/`。
-// 负例留证：删「Plugins」或写入 `--workspace` → 本门禁红；重跑 export-dist → 绿。
+// ── 2g. 手动分发手册版本 + 安装形状 + README dsh 命令集合门禁（合并 dist-manual + readme-manual-commands）──
+// 负例留证：删「Plugins」或写入 `--workspace` → FAIL dist-manual；重跑 export-dist → 绿。
+// 负例留证 2026-11-08：README 临时加 `dsh plugin --profile nope add` → FAIL readme-manual-commands；还原 → 绿。
+const README_REL = 'README.md'
+const MANUAL_REL = '_dist/安装手册.md'
+
+function canonicalDshCommand(span: string): string | undefined {
+  let text = span.trim().replace(/^\$\s+/, '')
+  if (!/^dsh(?:\s|$)/.test(text)) return undefined
+  text = text.split(/\s+#/)[0]?.trim() ?? text
+  return text.replace(/\s+/g, ' ')
+}
+
+function dshCommands(text: string): Array<{ command: string; line: number }> {
+  const commands: Array<{ command: string; line: number }> = []
+  let fenced = false
+  text.split('\n').forEach((line, index) => {
+    if (/^\s*(```|~~~)/.test(line)) { fenced = !fenced; return }
+    const spans = fenced ? [line] : [...line.matchAll(/`([^`]+)`/g)].map(match => match[1] ?? '')
+    for (const span of spans) {
+      const command = canonicalDshCommand(span)
+      if (command !== undefined) commands.push({ command, line: index + 1 })
+    }
+  })
+  return commands
+}
+
+function checkReadmeManualCommands(root: string, ok: GateContext['ok'], fail: GateContext['fail']): void {
+  if (!existsSync(join(root, README_REL))) {
+    fail('readme-manual-commands', `${README_REL} 不在盘上——产品首屏入口不许消失`)
+    return
+  }
+  if (!existsSync(join(root, MANUAL_REL))) {
+    fail('readme-manual-commands', `${MANUAL_REL} 不在盘上——跑 pnpm exec tsx tools/release/export-dist.ts 生成（手册是 README 命令的事实家）`)
+    return
+  }
+  const readmeCommands = dshCommands(readFileSync(join(root, README_REL), 'utf8'))
+  if (readmeCommands.length === 0) {
+    fail('readme-manual-commands', `${README_REL} 没有任何 dsh 命令——README 至少要给出「第一条命令」，且它必须能在手册里核对`)
+    return
+  }
+  const manualCommands = new Set(dshCommands(readFileSync(join(root, MANUAL_REL), 'utf8')).map(entry => entry.command))
+  const missing = readmeCommands.filter(entry => !manualCommands.has(entry.command))
+  if (missing.length > 0) {
+    fail(
+      'readme-manual-commands',
+      missing
+        .map(entry => `${README_REL}:${String(entry.line)} → ${entry.command} 不在《安装手册》里（README 只留最短路径；完整命令与分支归手册）`)
+        .join('；'),
+    )
+    return
+  }
+  ok(`readme-manual-commands ×${String(readmeCommands.length)}（README 的 dsh 命令全在手册里）`)
+}
+
 export function run({ root, ok, fail }: GateContext): void {
   const pkg = JSON.parse(readFileSync(join(root, 'packages/company-pack/package.json'), 'utf8')) as { version?: unknown }
   const packVersion = unknownText(pkg.version)
-  const manualPath = join(root, '_dist', '安装手册.md')
+  const manualPath = join(root, MANUAL_REL)
   if (!existsSync(manualPath)) {
     fail('dist-manual', '_dist/安装手册.md 缺失——跑 `pnpm exec tsx tools/release/export-dist.ts` 生成（tracked 生成物，随版本变更同 diff 重导）')
     return
@@ -68,7 +118,6 @@ export function run({ root, ok, fail }: GateContext): void {
       problems.push('pack README 缺指向仓库绝对 URL 的《安装手册》指针（相对 `_dist/安装手册.md` 在包外不可达）')
     }
   }
-  // 2026-11-19：判据唯一家 = lib/release/readiness.ts（release --check/--stamp 同调一份，BUG-280/282）。
   const productProblem = manualProductProblem({ manual, version: packVersion, expectedTag })
   if (productProblem !== undefined) {
     problems.push(`${productProblem}——重跑 \`pnpm exec tsx tools/release/export-dist.ts\`（或 release --prepare）`)
@@ -78,4 +127,6 @@ export function run({ root, ok, fail }: GateContext): void {
   } else {
     fail('dist-manual', problems.join('；'))
   }
+
+  checkReadmeManualCommands(root, ok, fail)
 }

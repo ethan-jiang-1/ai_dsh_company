@@ -50,7 +50,7 @@ export interface ConvergenceSliceScene {
  * 为什么住这里：**收敛切片的命名有两代**——旧 `memory-convergence-<日期>[-N]`（至 2026-10-07）、
  * 新 `convergence-<日期>`（2026-10-30 起不再新写：证据随归档件走 `deliverables-archive/<dir>/journal/`；
  * 本判据只为存量与预算口径保留）。命名知识属收敛面，
- * 所以过滤器住这里、由预算门禁（`checks/gates/snapshots-budget.ts`）消费；判据单一来源，
+ * 所以过滤器住这里、由预算与场景活性门禁（`checks/gates/replay-scene-liveness.ts`）消费；判据单一来源，
  * 且可被 keyless 单测直接钉（`checks/**` 不许被 tests 导入 ⇒ 住在门禁里就测不到）。
  */
 export function convergenceSlices(input: {

@@ -78,7 +78,7 @@ tsx tools/dev/setup.ts --step pack           # company-pack tsc -b + tsdown + cl
 
 - **pnpm 入口**：`/usr/local` 老 corepack shim 执行新 pnpm 会 VM 崩
   （ERR_VM_DYNAMIC_IMPORT_CALLBACK_MISSING）——`corepack enable pnpm` 换 nvm 自带
-  corepack 的 shim；根 `packageManager: pnpm@11.28.5` 与 vendor 逐字一致（`package-manager-parity` 门禁）。
+  corepack 的 shim；根 `packageManager: pnpm@11.28.5` 与 vendor 逐字一致（`vendor-pin` 门禁）。
 - **编译器**：macOS 走 CommandLineTools（本机 xcode-select 已切换）。无垫片直连 CLT cc
   报 `errno.h not found` 时，`export SDKROOT=/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk`
   兜底；不需要完整 Xcode。

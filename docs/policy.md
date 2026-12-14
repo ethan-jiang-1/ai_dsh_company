@@ -36,7 +36,7 @@
 
 ## P2 门禁准入、原语垄断与资产封顶（2026-09-28 立；2026-11-14 升格）
 
-1. **准入与封顶**：新检查须满足「具体错误复发过 + 可机械判定 + 负例与变异必漏」；语义判断不进 gate。`checks/gates/`（上限 `72`）与 `probes/` 实行只降不升棘轮（`未分类` = 0）：
+1. **准入与封顶**：新检查须满足「具体错误复发过 + 可机械判定 + 负例与变异必漏」；语义判断不进 gate。`checks/gates/`（上限 `58`）与 `probes/` 实行只降不升棘轮（`未分类` = 0）：
    `naming-contract` 守 `.mjs/.js` 闭集、`src-layering` 守域图、`pack-shape` 守导出、`company-static-audit` 守 `R3`/`R6`；`lint`/`dup` 守卫生（[TS1](../notes/implemented/process/2026-12-08-ts-align-phase1-toolchain-lint-guards.md)）；
    维护脚本全 TS/`tsx`（[TS3](../notes/implemented/process/2026-12-08-ts-align-phase3-scripts-convergence-and-tier-a-closure.md)）。
 2. **横切语义禁裸解析**：门禁与各面 `lib/`（`tools/lib/` 共享地基、`checks/lib/`、`probes/lib/`）严禁手写裸 Markdown 节切分、裸 YAML frontmatter 正则或裸 `.dsh-company` 路径拼接，一律消费唯一注册原语（复用 `vendor/dsh` `mdast` + `js-yaml` / `company-root`；静态门强制；工具盘直写入口须在 `carrier-registry` 的 `WORKSPACE_TOOLING` 登记）。
@@ -109,6 +109,6 @@ blocker 未清零不许归档；结论记入收尾 Note 与卡头。**归位类�
   - **show（`probes/`）**：产出证据（截图、摘要、报表、导出）；红了只是给人看，不阻塞变更。
   - **operate（`tools/`）**：产出持久状态（环境/仓库/发布物/生成物），分 **run**（起/复用进程，失败重试即可）与 **act**（持久改动，失败需 converge/repair）。
 - **两个前置轴与方向**：
-  - **生命周期**：头注 `状态：已耗` → 非面（归档候选），由 `script-status` 门禁强制。
+  - **生命周期**：头注 `状态：已耗` → 非面（归档候选），由 `script-triggers` 门禁强制。
   - **管道件**：lib / driver / fixture / runner / reporter / 纯查询 / support → 非面，跟消费者住（跨面 `tools/lib/`；judge-wide `checks/lib/`；gate-local `checks/gates/lib/`；lane-local `checks/lanes/lib/`；show `probes/lib/`；test-only `tests/support/`）。方向：共享地基不得 import 面库；judge ↛ show/test；show ↛ judge/test；local 只许子树消费。索引生成器纯逻辑跟消费者，写盘命令归 operate（`tools/repo/*`）。
 - **判定顺序**：1. 已耗 → 非面；2. 管道件 → 非面，跟消费者；3. 主要产出 → 裁决/证据/状态；4. 混合件按终端产物、双模件按主产物、被 judge 调用不改变面；5. 仍冲突按 **产物 > 失败语义 > 名字**。

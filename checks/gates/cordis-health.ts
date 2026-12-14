@@ -1,0 +1,705 @@
+// 状态：常驻
+// 何时跑：pnpm verify（合并 gate 覆盖 Cordis patch/preset/slot/tool 健康度）
+// 负例留证 2026-12-14：tests/checks/cordis-health.test.ts 逐项证明 5 条子门禁先红后绿 + 分支变异即杀。
+
+import { existsSync, globSync, readFileSync } from 'node:fs'
+import { dirname, join, relative, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { Script } from 'node:vm'
+import ts from 'typescript'
+import { type GateContext } from './lib/worktree-files.ts'
+import {
+  isCordisJsExpr,
+  loadCordisYamlPreservingJs,
+} from '../../tools/lib/core/repo-markdown.ts'
+
+const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
+
+const FORBIDDEN_JS_META_KEYS = new Set(['id', 'name', 'group', 'inject', 'intercept', 'isolate'])
+const EXECUTOR_NAMES = new Set([
+  '@deepseek-ai/dsh-tool-executor-native',
+  '@deepseek-ai/dsh-tool-executor-ptc',
+])
+const SLOT_MODULE_NAME = '@deepseek-ai/dsh-client-ui-slots'
+const COMPACTION_BASIC = '@deepseek-ai/dsh-compaction-basic'
+const COMPACTION_PRUNER = '@deepseek-ai/dsh-compaction-tool-result-pruner'
+const PLAYWRIGHT_MCP = '@deepseek-ai/dsh-experimental-browser-use-playwright-mcp'
+const TOOL_TIMEOUT_EXEMPT_FILES = new Set([
+  'packages/company-pack/src/host/commands/signoff-tool.ts',
+])
+
+interface JsonObject {
+  readonly [key: string]: unknown
+}
+
+function isPlainRecord(value: unknown): value is JsonObject {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function posixRel(root: string, absPath: string): string {
+  return relative(root, absPath).split('\\').join('/')
+}
+
+function containsJsExpr(value: unknown): boolean {
+  if (isCordisJsExpr(value)) return true
+  if (Array.isArray(value)) return value.some(item => containsJsExpr(item))
+  if (isPlainRecord(value)) return Object.values(value).some(item => containsJsExpr(item))
+  return false
+}
+
+function collectCordisYamlTargets(root: string): {
+  metaFiles: string[]
+  presetFiles: string[]
+  hostFiles: string[]
+} {
+  const pkgPath = join(root, 'packages/company-pack/package.json')
+  const metaSet = new Set<string>()
+  const presetSet = new Set<string>()
+  const rootPatch = join(root, 'packages/company-pack/cordis.patch.yml')
+  if (existsSync(rootPatch)) metaSet.add(rootPatch)
+
+  if (existsSync(pkgPath)) {
+    const parsed: unknown = JSON.parse(readFileSync(pkgPath, 'utf8'))
+    const dsh = isPlainRecord(parsed) ? parsed.dsh : undefined
+    const bundle = isPlainRecord(dsh) ? dsh.bundle : undefined
+    const patches = isPlainRecord(bundle) && Array.isArray(bundle.patch) ? bundle.patch : []
+    for (const relPatch of patches) {
+      if (typeof relPatch !== 'string') continue
+      const absPatch = join(root, 'packages/company-pack', relPatch)
+      if (!existsSync(absPatch)) continue
+      metaSet.add(absPatch)
+      if (relPatch.includes('presets/')) presetSet.add(absPatch)
+    }
+  }
+
+  for (const presetPath of globSync('packages/company-pack/presets/*/agent.cordis.yml', { cwd: root })) {
+    const abs = join(root, presetPath)
+    metaSet.add(abs)
+    presetSet.add(abs)
+  }
+
+  for (const overlayRel of globSync('tools/dev/overlays/*.yml', { cwd: root })) {
+    metaSet.add(join(root, overlayRel))
+  }
+
+  const vendorRoot = existsSync(join(root, 'vendor/dsh/packages')) ? join(root, 'vendor/dsh') : join(REPO_ROOT, 'vendor/dsh')
+  const hostFiles: string[] = []
+  for (const candidate of [
+    join(vendorRoot, 'packages/bundle/base/cordis.patch.yml'),
+    join(vendorRoot, 'packages/bundle/web-app/cordis.patch.yml'),
+    rootPatch,
+    join(root, 'tools/dev/overlays/company.overlay.yml'),
+  ]) {
+    if (existsSync(candidate)) hostFiles.push(candidate)
+  }
+
+  return {
+    metaFiles: [...metaSet].sort(),
+    presetFiles: [...presetSet].sort(),
+    hostFiles,
+  }
+}
+
+function validateCordisMetaTree(root: string, absFile: string, doc: unknown, fail: (msg: string) => void): void {
+  const rel = posixRel(root, absFile)
+  const walk = (node: unknown, path: string): void => {
+    if (Array.isArray(node)) {
+      for (let i = 0; i < node.length; i += 1) walk(node[i], `${path}[${String(i)}]`)
+      return
+    }
+    if (!isPlainRecord(node)) return
+    for (const key of FORBIDDEN_JS_META_KEYS) {
+      if (key in node && containsJsExpr(node[key])) {
+        fail(`cordis-meta: ${rel}${path}.${key} 禁止使用 !!js 表达式（仅允许可解析字面量）`)
+      }
+    }
+    if ('disabled' in node) {
+      const disabled = node.disabled
+      if (isCordisJsExpr(disabled)) {
+        try {
+          new Script(`(\n${disabled.__jsExpr}\n)`)
+        } catch (err) {
+          const reason = err instanceof Error ? err.message : String(err)
+          fail(`cordis-meta: ${rel}${path}.disabled !!js 语法非法：${reason}`)
+        }
+      } else if (containsJsExpr(disabled)) {
+        fail(`cordis-meta: ${rel}${path}.disabled 非顶层表达式内不允许嵌套 !!js`)
+      }
+    }
+    for (const [k, v] of Object.entries(node)) {
+      if (k !== 'disabled' && !FORBIDDEN_JS_META_KEYS.has(k)) walk(v, `${path}.${k}`)
+    }
+  }
+  walk(doc, '')
+}
+
+function applyHostRows(
+  rows: unknown,
+  activeIds: Set<string>,
+  hostRowNames: Map<string, string>,
+): void {
+  if (!Array.isArray(rows)) return
+  for (const row of rows) {
+    if (!isPlainRecord(row)) continue
+    if (typeof row.id === 'string') {
+      if (typeof row.name === 'string') hostRowNames.set(row.id, row.name)
+      const effectiveName = typeof row.name === 'string' ? row.name : hostRowNames.get(row.id)
+      if (row.disabled === true) {
+        activeIds.delete(row.id)
+      } else if (effectiveName !== undefined && !EXECUTOR_NAMES.has(effectiveName)) {
+        activeIds.add(row.id)
+      }
+    }
+    if (row.group === true && Array.isArray(row.config)) {
+      applyHostRows(row.config, activeIds, hostRowNames)
+    }
+  }
+}
+
+function collectActiveHostIds(hostFiles: readonly string[]): Set<string> {
+  const activeIds = new Set<string>()
+  const hostRowNames = new Map<string, string>()
+  for (const file of hostFiles) {
+    const doc = loadCordisYamlPreservingJs(readFileSync(file, 'utf8'))
+    if (!Array.isArray(doc)) continue
+    for (const op of doc) {
+      if (!isPlainRecord(op)) continue
+      if (Array.isArray(op.insert)) {
+        applyHostRows(op.insert, activeIds, hostRowNames)
+      } else {
+        applyHostRows([op], activeIds, hostRowNames)
+      }
+    }
+  }
+  return activeIds
+}
+
+function collectExclusivePlaneRowIds(rows: unknown, out = new Set<string>()): Set<string> {
+  if (Array.isArray(rows)) {
+    for (const item of rows) collectExclusivePlaneRowIds(item, out)
+    return out
+  }
+  if (!isPlainRecord(rows)) return out
+  if (
+    typeof rows.id === 'string' &&
+    typeof rows.name === 'string' &&
+    !EXECUTOR_NAMES.has(rows.name)
+  ) {
+    out.add(rows.id)
+  }
+  if ('insert' in rows) collectExclusivePlaneRowIds(rows.insert, out)
+  if (rows.group === true && 'config' in rows) collectExclusivePlaneRowIds(rows.config, out)
+  return out
+}
+
+interface PresetPluginInfo {
+  readonly presetId: string
+  readonly plugins: readonly unknown[]
+}
+
+function extractPresetEntries(doc: unknown): PresetPluginInfo[] {
+  const presets: PresetPluginInfo[] = []
+  const visit = (node: unknown): void => {
+    if (Array.isArray(node)) {
+      for (const item of node) visit(item)
+      return
+    }
+    if (!isPlainRecord(node)) return
+    if (Array.isArray(node.insert)) visit(node.insert)
+    if (
+      node.name === '@deepseek-ai/dsh-agent-preset' &&
+      isPlainRecord(node.config) &&
+      Array.isArray(node.config.plugins)
+    ) {
+      const presetId = typeof node.config.id === 'string'
+        ? node.config.id
+        : (typeof node.id === 'string' ? node.id : 'unknown')
+      presets.push({ presetId, plugins: node.config.plugins })
+    }
+  }
+  visit(doc)
+  return presets
+}
+
+function collectActivePlugins(rows: readonly unknown[], out: JsonObject[] = []): JsonObject[] {
+  for (const row of rows) {
+    if (!isPlainRecord(row)) continue
+    if (row.disabled === true) continue
+    out.push(row)
+    if (row.group === true && Array.isArray(row.config)) {
+      collectActivePlugins(row.config, out)
+    }
+  }
+  return out
+}
+
+function validatePresetFile(
+  root: string,
+  absFile: string,
+  doc: unknown,
+  activeHostIds: ReadonlySet<string>,
+  fail: (msg: string) => void,
+): number {
+  const rel = posixRel(root, absFile)
+  const presets = extractPresetEntries(doc)
+  for (const preset of presets) {
+    const presetRowIds = collectExclusivePlaneRowIds(preset.plugins)
+    for (const rowId of presetRowIds) {
+      if (activeHostIds.has(rowId)) {
+        fail(`cordis-plane: preset=${preset.presetId} (${rel}) 声明了与活跃宿主行冲突的 id=${rowId}`)
+      }
+    }
+    const activePlugins = collectActivePlugins(preset.plugins)
+    const activeNames = new Set(
+      activePlugins.map(plugin => plugin.name).filter((n): n is string => typeof n === 'string'),
+    )
+    if (!activeNames.has(COMPACTION_BASIC) || !activeNames.has(COMPACTION_PRUNER)) {
+      fail(
+        `cordis-preset-config: preset=${preset.presetId} (${rel}) 必须同时启用 ${COMPACTION_BASIC} 与 ${COMPACTION_PRUNER}`,
+      )
+    }
+    for (const plugin of activePlugins) {
+      if (plugin.name !== PLAYWRIGHT_MCP) continue
+      const timeout = isPlainRecord(plugin.config) ? plugin.config.toolCallTimeoutMs : undefined
+      if (typeof timeout !== 'number' || !Number.isInteger(timeout) || timeout <= 0) {
+        fail(
+          `cordis-preset-config: preset=${preset.presetId} (${rel}) 启用了 ${PLAYWRIGHT_MCP} 但缺少正整数 config.toolCallTimeoutMs`,
+        )
+      }
+    }
+  }
+  return presets.length
+}
+
+function resolveScriptKind(filePath: string): ts.ScriptKind {
+  if (filePath.endsWith('.tsx')) return ts.ScriptKind.TSX
+  if (filePath.endsWith('.jsx')) return ts.ScriptKind.JSX
+  return ts.ScriptKind.TS
+}
+
+function propertyNameText(name: ts.PropertyName | undefined): string | undefined {
+  if (!name) return undefined
+  if (ts.isIdentifier(name) || ts.isStringLiteral(name) || ts.isNumericLiteral(name)) return name.text
+  return undefined
+}
+
+function unwrapExpr(expr: ts.Expression): ts.Expression {
+  let cur = expr
+  for (;;) {
+    if (
+      ts.isParenthesizedExpression(cur) ||
+      ts.isAsExpression(cur) ||
+      ts.isTypeAssertionExpression(cur) ||
+      ts.isSatisfiesExpression(cur) ||
+      ts.isNonNullExpression(cur)
+    ) {
+      cur = cur.expression
+      continue
+    }
+    return cur
+  }
+}
+
+function expressionPropFromObjectLiteral(
+  obj: ts.ObjectLiteralExpression,
+  key: string,
+): ts.Expression | undefined {
+  for (const prop of obj.properties) {
+    if (ts.isPropertyAssignment(prop) && propertyNameText(prop.name) === key) {
+      return prop.initializer
+    }
+    if (ts.isShorthandPropertyAssignment(prop) && propertyNameText(prop.name) === key) {
+      return prop.name
+    }
+  }
+  return undefined
+}
+
+function stringPropFromObjectLiteral(obj: ts.ObjectLiteralExpression, key: string): string | undefined {
+  const init = expressionPropFromObjectLiteral(obj, key)
+  if (!init) return undefined
+  const unwrapped = unwrapExpr(init)
+  return ts.isStringLiteralLike(unwrapped) ? unwrapped.text : undefined
+}
+
+function hasValidTimeoutMs(obj: ts.ObjectLiteralExpression): boolean {
+  for (const prop of obj.properties) {
+    if (ts.isShorthandPropertyAssignment(prop) && propertyNameText(prop.name) === 'timeoutMs') {
+      return true
+    }
+    if (!ts.isPropertyAssignment(prop) || propertyNameText(prop.name) !== 'timeoutMs') continue
+    const init = unwrapExpr(prop.initializer)
+    if (ts.isIdentifier(init) && init.text === 'undefined') return false
+    if (ts.isStringLiteralLike(init) || init.kind === ts.SyntaxKind.NullKeyword) return false
+    if (init.kind === ts.SyntaxKind.TrueKeyword || init.kind === ts.SyntaxKind.FalseKeyword) return false
+    if (ts.isNumericLiteral(init)) return Number(init.text) > 0
+    if (ts.isPrefixUnaryExpression(init) && init.operator === ts.SyntaxKind.MinusToken) return false
+    return true
+  }
+  return false
+}
+
+function collectSlotDeclarations(sourceFiles: readonly string[]): Set<string> {
+  const declared = new Set<string>()
+  for (const file of sourceFiles) {
+    const text = readFileSync(file, 'utf8')
+    if (!text.includes(SLOT_MODULE_NAME)) continue
+    const sf = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, resolveScriptKind(file))
+    const visitModule = (node: ts.Node): void => {
+      if (
+        ts.isModuleDeclaration(node) &&
+        ts.isStringLiteral(node.name) &&
+        node.name.text === SLOT_MODULE_NAME &&
+        node.body &&
+        ts.isModuleBlock(node.body)
+      ) {
+        for (const stmt of node.body.statements) {
+          if (!ts.isInterfaceDeclaration(stmt) || stmt.name.text !== 'SlotMap') continue
+          for (const member of stmt.members) {
+            if (ts.isPropertySignature(member)) {
+              const key = propertyNameText(member.name)
+              if (key) declared.add(key)
+            }
+          }
+        }
+      }
+      ts.forEachChild(node, visitModule)
+    }
+    visitModule(sf)
+  }
+  return declared
+}
+
+function isSlotsRegisterCall(expr: ts.LeftHandSideExpression): boolean {
+  if (!ts.isPropertyAccessExpression(expr)) return false
+  const method = expr.name.text
+  if (method !== 'register' && method !== 'registerFactory') return false
+  if (ts.isIdentifier(expr.expression)) return expr.expression.text === 'slots'
+  if (ts.isPropertyAccessExpression(expr.expression)) return expr.expression.name.text === 'slots'
+  return false
+}
+
+interface StaticSlotBindings {
+  readonly constStrings: ReadonlyMap<string, readonly string[]>
+  readonly constArrayProps: ReadonlyMap<string, ReadonlyMap<string, readonly string[]>>
+}
+
+function extractStringArrayFromExpr(
+  expr: ts.Expression,
+  constStrings: ReadonlyMap<string, readonly string[]>,
+): string[] | undefined {
+  const unwrapped = unwrapExpr(expr)
+  if (ts.isStringLiteralLike(unwrapped)) return [unwrapped.text]
+  if (ts.isIdentifier(unwrapped)) {
+    const bound = constStrings.get(unwrapped.text)
+    return bound ? [...bound] : undefined
+  }
+  if (ts.isConditionalExpression(unwrapped)) {
+    const left = extractStringArrayFromExpr(unwrapped.whenTrue, constStrings)
+    const right = extractStringArrayFromExpr(unwrapped.whenFalse, constStrings)
+    if (left && right) return [...new Set([...left, ...right])]
+  }
+  return undefined
+}
+
+function collectObjectArrayPropMap(
+  arr: ts.ArrayLiteralExpression,
+  constStrings: ReadonlyMap<string, readonly string[]>,
+): Map<string, string[]> | undefined {
+  const propMap = new Map<string, string[]>()
+  for (const el of arr.elements) {
+    const obj = unwrapExpr(el)
+    if (!ts.isObjectLiteralExpression(obj)) continue
+    for (const prop of obj.properties) {
+      if (!ts.isPropertyAssignment(prop)) continue
+      const key = propertyNameText(prop.name)
+      if (!key) continue
+      const vals = extractStringArrayFromExpr(prop.initializer, constStrings)
+      if (!vals) continue
+      const existing = propMap.get(key) ?? []
+      for (const v of vals) {
+        if (!existing.includes(v)) existing.push(v)
+      }
+      propMap.set(key, existing)
+    }
+  }
+  return propMap.size > 0 ? propMap : undefined
+}
+
+function collectStaticSlotBindings(companySources: readonly string[]): StaticSlotBindings {
+  const constStrings = new Map<string, string[]>()
+  const constArrayProps = new Map<string, Map<string, string[]>>()
+  const parsedFiles = companySources.map((file) => {
+    const text = readFileSync(file, 'utf8')
+    return {
+      sf: ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, resolveScriptKind(file)),
+    }
+  })
+
+  for (const { sf } of parsedFiles) {
+    for (const stmt of sf.statements) {
+      if (!ts.isVariableStatement(stmt)) continue
+      for (const decl of stmt.declarationList.declarations) {
+        if (!ts.isIdentifier(decl.name) || !decl.initializer) continue
+        const vals = extractStringArrayFromExpr(decl.initializer, constStrings)
+        if (vals) {
+          const existing = constStrings.get(decl.name.text) ?? []
+          for (const v of vals) {
+            if (!existing.includes(v)) existing.push(v)
+          }
+          constStrings.set(decl.name.text, existing)
+        }
+      }
+    }
+  }
+
+  for (const { sf } of parsedFiles) {
+    for (const stmt of sf.statements) {
+      if (!ts.isVariableStatement(stmt)) continue
+      for (const decl of stmt.declarationList.declarations) {
+        if (!ts.isIdentifier(decl.name) || !decl.initializer) continue
+        const unwrapped = unwrapExpr(decl.initializer)
+        if (!ts.isArrayLiteralExpression(unwrapped)) continue
+        const propMap = collectObjectArrayPropMap(unwrapped, constStrings)
+        if (propMap) constArrayProps.set(decl.name.text, propMap)
+      }
+    }
+  }
+
+  return { constStrings, constArrayProps }
+}
+
+function resolveArrayPropsForIterable(
+  expr: ts.Expression,
+  bindings: StaticSlotBindings,
+): ReadonlyMap<string, readonly string[]> | undefined {
+  const unwrapped = unwrapExpr(expr)
+  if (ts.isIdentifier(unwrapped)) return bindings.constArrayProps.get(unwrapped.text)
+  if (ts.isArrayLiteralExpression(unwrapped)) return collectObjectArrayPropMap(unwrapped, bindings.constStrings)
+  return undefined
+}
+
+function collectLocalLoopArrayBindings(
+  sf: ts.SourceFile,
+  bindings: StaticSlotBindings,
+): Map<string, ReadonlyMap<string, readonly string[]>> {
+  const loopVars = new Map<string, ReadonlyMap<string, readonly string[]>>()
+  const visit = (node: ts.Node): void => {
+    if (ts.isForOfStatement(node) && ts.isVariableDeclarationList(node.initializer)) {
+      const decl = node.initializer.declarations[0]
+      if (decl && ts.isIdentifier(decl.name)) {
+        const props = resolveArrayPropsForIterable(node.expression, bindings)
+        if (props) loopVars.set(decl.name.text, props)
+      }
+    } else if (
+      ts.isCallExpression(node) &&
+      ts.isPropertyAccessExpression(node.expression) &&
+      (node.expression.name.text === 'map' || node.expression.name.text === 'forEach')
+    ) {
+      const cb = node.arguments[0]
+      if (cb && (ts.isArrowFunction(cb) || ts.isFunctionExpression(cb))) {
+        const param = cb.parameters[0]
+        if (param && ts.isIdentifier(param.name)) {
+          const props = resolveArrayPropsForIterable(node.expression.expression, bindings)
+          if (props) loopVars.set(param.name.text, props)
+        }
+      }
+    }
+    ts.forEachChild(node, visit)
+  }
+  visit(sf)
+  return loopVars
+}
+
+function resolveSlotNames(
+  expr: ts.Expression,
+  loopVars: ReadonlyMap<string, ReadonlyMap<string, readonly string[]>>,
+  bindings: StaticSlotBindings,
+): readonly string[] | undefined {
+  const unwrapped = unwrapExpr(expr)
+  if (ts.isStringLiteralLike(unwrapped)) return [unwrapped.text]
+  if (ts.isIdentifier(unwrapped)) return bindings.constStrings.get(unwrapped.text)
+  if (ts.isPropertyAccessExpression(unwrapped) && ts.isIdentifier(unwrapped.expression)) {
+    const objProps = loopVars.get(unwrapped.expression.text)
+    const vals = objProps?.get(unwrapped.name.text)
+    if (vals && vals.length > 0) return vals
+  }
+  if (ts.isConditionalExpression(unwrapped)) {
+    const left = resolveSlotNames(unwrapped.whenTrue, loopVars, bindings)
+    const right = resolveSlotNames(unwrapped.whenFalse, loopVars, bindings)
+    if (left && right) return [...new Set([...left, ...right])]
+  }
+  return undefined
+}
+
+function checkSlotWalk(root: string, fail: (msg: string) => void): { declared: number; registrations: number } {
+  const vendorRoot = existsSync(join(root, 'vendor/dsh/packages')) ? join(root, 'vendor/dsh') : join(REPO_ROOT, 'vendor/dsh')
+  const vendorSources = globSync('packages/**/src/**/*.{ts,tsx}', { cwd: vendorRoot }).map(rel =>
+    join(vendorRoot, rel),
+  )
+  const companySources = globSync('packages/company-pack/src/**/*.{ts,tsx}', { cwd: root }).map(rel =>
+    join(root, rel),
+  )
+  const declaredSlots = collectSlotDeclarations([...vendorSources, ...companySources])
+  if (declaredSlots.size === 0) {
+    fail('cordis-slot-walk: 未解析到任何 SlotMap 槽位声明（fail-closed）')
+    return { declared: 0, registrations: 0 }
+  }
+
+  const staticBindings = collectStaticSlotBindings(companySources)
+  let registrationCount = 0
+  for (const file of companySources) {
+    const text = readFileSync(file, 'utf8')
+    if (!text.includes('register')) continue
+    const rel = posixRel(root, file)
+    const sf = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, resolveScriptKind(file))
+    const loopVars = collectLocalLoopArrayBindings(sf, staticBindings)
+    const visit = (node: ts.Node): void => {
+      if (ts.isCallExpression(node)) {
+        let descriptorArg: ts.Expression | undefined
+        if (isSlotsRegisterCall(node.expression)) {
+          descriptorArg = node.arguments[0]
+        } else if (
+          ts.isIdentifier(node.expression) &&
+          node.expression.text === 'registerCompanySlot'
+        ) {
+          descriptorArg = node.arguments[1]
+        }
+        if (descriptorArg && ts.isObjectLiteralExpression(descriptorArg)) {
+          const nameExpr = expressionPropFromObjectLiteral(descriptorArg, 'name')
+          if (nameExpr) {
+            registrationCount += 1
+            const slotNames = resolveSlotNames(nameExpr, loopVars, staticBindings)
+            const { line } = sf.getLineAndCharacterOfPosition(descriptorArg.getStart(sf))
+            if (!slotNames || slotNames.length === 0) {
+              fail(
+                `cordis-slot-walk: ${rel}:${String(line + 1)} 槽位 name '${nameExpr.getText(sf)}' 无法静态解析为字面量（禁止动态盲跳过）`,
+              )
+            } else {
+              for (const slotName of slotNames) {
+                if (!declaredSlots.has(slotName)) {
+                  fail(
+                    `cordis-slot-walk: ${rel}:${String(line + 1)} 注册了未在 SlotMap 声明的槽位 '${slotName}'`,
+                  )
+                }
+              }
+            }
+          }
+        }
+      }
+      ts.forEachChild(node, visit)
+    }
+    visit(sf)
+  }
+
+  if (registrationCount === 0) {
+    fail('cordis-slot-walk: packages/company-pack/src 未扫描到任何静态槽位注册调用（fail-closed）')
+  }
+  return { declared: declaredSlots.size, registrations: registrationCount }
+}
+
+function isToolsRegisterCall(expr: ts.LeftHandSideExpression): boolean {
+  if (!ts.isPropertyAccessExpression(expr) || expr.name.text !== 'register') return false
+  if (ts.isIdentifier(expr.expression)) return expr.expression.text === 'tools'
+  if (ts.isPropertyAccessExpression(expr.expression)) return expr.expression.name.text === 'tools'
+  return false
+}
+
+function checkHostToolTimeouts(root: string, fail: (msg: string) => void): number {
+  const hostFiles = globSync('packages/company-pack/src/host/**/*.ts', { cwd: root })
+    .filter(rel => !rel.endsWith('.spec.ts') && !rel.endsWith('.test.ts'))
+    .sort()
+
+  let checkedCount = 0
+  for (const rel of hostFiles) {
+    if (TOOL_TIMEOUT_EXEMPT_FILES.has(rel)) continue
+    const abs = join(root, rel)
+    const text = readFileSync(abs, 'utf8')
+    if (!text.includes('defineTool') && !text.includes('tools.register')) continue
+    const sf = ts.createSourceFile(abs, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS)
+    const visit = (node: ts.Node): void => {
+      if (ts.isCallExpression(node)) {
+        const isDefineTool = ts.isIdentifier(node.expression) && node.expression.text === 'defineTool'
+        const isDirectRegister = isToolsRegisterCall(node.expression)
+        const arg = node.arguments[0]
+        if ((isDefineTool || isDirectRegister) && arg && ts.isObjectLiteralExpression(arg)) {
+          checkedCount += 1
+          if (!hasValidTimeoutMs(arg)) {
+            const toolName = stringPropFromObjectLiteral(arg, 'name') ?? 'unknown'
+            const { line } = sf.getLineAndCharacterOfPosition(arg.getStart(sf))
+            fail(
+              `cordis-tool-timeout: ${rel}:${String(line + 1)} 工具 '${toolName}' 缺少显式 timeoutMs（仅有人工签批 tool 例外允许无限等待）`,
+            )
+          }
+        }
+      }
+      ts.forEachChild(node, visit)
+    }
+    visit(sf)
+  }
+
+  if (checkedCount === 0) {
+    fail('cordis-tool-timeout: packages/company-pack/src/host 未扫描到任何工具定义（fail-closed）')
+  }
+  return checkedCount
+}
+
+export function run(ctx: GateContext): void {
+  const { root, ok, fail } = ctx
+  let failureCount = 0
+  const reportFailure = (detail: string): void => {
+    failureCount += 1
+    fail('cordis-health', detail)
+  }
+  const targets = collectCordisYamlTargets(root)
+
+  for (const file of targets.metaFiles) {
+    let doc: unknown
+    try {
+      doc = loadCordisYamlPreservingJs(readFileSync(file, 'utf8'))
+    } catch (err) {
+      const reason = err instanceof Error ? err.message : String(err)
+      reportFailure(`cordis-meta: ${posixRel(root, file)} YAML 解析失败：${reason}`)
+      continue
+    }
+    validateCordisMetaTree(root, file, doc, reportFailure)
+  }
+
+  if (targets.hostFiles.length === 0) {
+    reportFailure('cordis-plane: 未扫描到任何宿主 patch YAML（fail-closed）')
+  }
+
+  let presetCount = 0
+  if (targets.presetFiles.length === 0) {
+    reportFailure('cordis-preset-config: 未扫描到任何 packages/company-pack 角色 preset YAML（fail-closed）')
+  } else {
+    let activeHostIds = new Set<string>()
+    try {
+      activeHostIds = collectActiveHostIds(targets.hostFiles)
+    } catch (err) {
+      const reason = err instanceof Error ? err.message : String(err)
+      reportFailure(`cordis-plane: 宿主 patch 解析失败：${reason}`)
+    }
+    for (const presetFile of targets.presetFiles) {
+      let doc: unknown
+      try {
+        doc = loadCordisYamlPreservingJs(readFileSync(presetFile, 'utf8'))
+      } catch {
+        continue
+      }
+      presetCount += validatePresetFile(root, presetFile, doc, activeHostIds, reportFailure)
+    }
+    if (presetCount === 0) {
+      reportFailure('cordis-preset-config: preset YAML 中未解析到 @deepseek-ai/dsh-agent-preset 条目（fail-closed）')
+    }
+  }
+
+  const slotStats = checkSlotWalk(root, reportFailure)
+  const toolCount = checkHostToolTimeouts(root, reportFailure)
+  if (failureCount < 1) {
+    ok(
+      `cordis-health ×${String(targets.metaFiles.length)} YAML / ${String(presetCount)} preset / `
+      + `${String(slotStats.registrations)} slot (${String(slotStats.declared)} SlotMap) / ${String(toolCount)} tool`,
+    )
+  }
+}

@@ -15,7 +15,7 @@ import type { GateContext } from './lib/worktree-files.ts'
 // 删除该文件 → 绿（全部门禁接线）。zz- 前缀沿用 FIXTURE_PATH 假路径语义（本门对 zz- 不豁免——
 // 它就是给负例用的形状）。
 // ── 门禁总数封顶棘轮（policy §P2，2026-11-30 M4 立）───────────────────────────────
-// 为什么：无封顶的门禁会持续膨胀并掩盖空转/重复规则；2026-12-04 收紧至 MAX_GATES = 72（只降不升）：
+// 为什么：无封顶的门禁会持续膨胀并掩盖空转/重复规则；2026-12-14 合并收敛后收紧至 MAX_GATES = 58（只降不升）：
 //   新规则优先并入既有 owner 门禁，确需新增先退役旧门。
 // 负例留证 2026-11-30：向临时根目录 checks/gates/ 注入超限门禁并接线 →
 //   `FAIL gate-wiring: checks/gates/ 门禁总数 … 超过封顶 …（policy §P2：新规则请并入既有 owner 门禁或先退役冗余门）`；还原 → 绿。
@@ -26,9 +26,9 @@ import type { GateContext } from './lib/worktree-files.ts'
 //   本门禁补这一格：每个门禁模块里必须有「负例留证」配方行（带日期或「：/（」说明）。
 // 边界：留证行是**声明**（可以被写成假话），只算最低档证据；更强的是 tests/checks 的负例与
 //   gate-mutation 的分支级变异。本门只把"连配方都没写"拦下。
-// 负例留证 2026-12-09：删掉 `checks/gates/tracked-token.ts` 的留证行 →
+// 负例留证 2026-12-09：删掉 `checks/gates/tracked-secrets.ts` 的留证行 →
 //   `FAIL gate-wiring: 这些门禁没有「负例留证 YYYY-MM-DD」…`；还原 → 绿。
-export const MAX_GATES = 72
+export const MAX_GATES = 58
 
 export function run({ root, ok, fail }: GateContext): void {
   const gatesDir = join(root, 'checks/gates')

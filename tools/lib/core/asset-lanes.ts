@@ -631,6 +631,11 @@ export function planPrePush(paths: readonly string[]): PrePushPlan {
       targetedSpecs.add('tests/repo/structure/entry-import-graph.spec.ts')
       if (path === 'checks/lib/coverage-baseline.json') {
         targetedSpecs.add('tests/tools/coverage-baseline.spec.ts')
+      } else if (
+        path === 'checks/lib/static-audit-baselines.json' ||
+        path === 'checks/lib/no-unknown-casts-baseline.json'
+      ) {
+        targetedSpecs.add('tests/repo/budget/debt-ceiling.spec.ts')
       } else if (path.startsWith('checks/lib/') || path.startsWith('tools/lib/')) {
         relatedFiles.add(path)
         if (path.endsWith('.json')) targetedSpecs.add('tests/tools')

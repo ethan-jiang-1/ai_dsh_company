@@ -3,7 +3,7 @@
 // 跑法：`pnpm test:checks`
 //
 // 为什么单列：参数面是「门红了不必全量重跑」的窄入口。静默忽略拼错参数比不提供更误导——
-//   `pnpm verify --only pack-files`（写成 PASS 行里的 check 名而非模块 id）会变成跑满 72 门，
+//   `pnpm verify --only pack-files`（写成 PASS 行里的 check 名而非模块 id）会变成跑满 58 门，
 //   实施者以为在迭代窄面，实际每次都在全量。因此「未知参数 / 未知 id / 只给分隔符」必须 exit 2 并点名。
 import { spawnSync } from 'node:child_process'
 import { readdirSync, readFileSync } from 'node:fs'
@@ -47,7 +47,7 @@ test('parseVerifyArgs：--only 可重复/逗号分隔，未知参数、空值与
   assert.throws(() => parseVerifyArgs(['--only']), /需要一个门禁 id/)
   assert.throws(() => parseVerifyArgs(['--only=']), /不能为空/)
   assert.throws(() => parseVerifyArgs(['--only', '--fail-fast']), /需要一个门禁 id/)
-  // 只见分隔符：解析出 0 个 id 必须判错，否则 `--only ,` 会静默退回全量 72 门
+  // 只见分隔符：解析出 0 个 id 必须判错，否则 `--only ,` 会静默退回全量 58 门
   assert.throws(() => parseVerifyArgs(['--only', ',']), /没有有效门禁 id/)
   assert.throws(() => parseVerifyArgs(['--only=, ,']), /没有有效门禁 id/)
 })
@@ -62,12 +62,12 @@ test('formatVerifySummary：警告必须进汇总行并排在末行（ALL PASS �
     failures: [],
     warns: [{ name: 'dist-freshness', detail: 'RELEASE NOT READY：_dist 产物落后（pipelineFingerprint …）' }],
     skips: [],
-    scopeNote: '（--only 1/72 门：dist-freshness）',
+    scopeNote: '（--only 1/58 门：dist-freshness）',
     rerunHints: ['pnpm verify --only dist-freshness'],
   })
   assert.equal(warned.failed, false)
   assert.deepEqual(warned.lines, [
-    '\nverify: ALL PASS（--only 1/72 门：dist-freshness）；⚠ 1 条警告（dist-freshness）——不是通过，见末行',
+    '\nverify: ALL PASS（--only 1/58 门：dist-freshness）；⚠ 1 条警告（dist-freshness）——不是通过，见末行',
     '  ⚠ dist-freshness: RELEASE NOT READY：_dist 产物落后（pipelineFingerprint …）',
   ])
 

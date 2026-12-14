@@ -26,10 +26,10 @@ import { runWithGateCache } from './lib/gate-run-cache.ts'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 
-// ── 单门重跑参数面（2026-12-08；§9 内环：门红了不该被逼全量重跑 72 门）────────────────
-// 为什么：`pnpm verify` 是 72 门装配体，任一门红只能整跑；没有窄入口时实施者会退化到
+// ── 单门重跑参数面（2026-12-08；§9 内环：门红了不该被逼全量重跑 58 门）────────────────
+// 为什么：`pnpm verify` 是 58 门装配体，任一门红只能整跑；没有窄入口时实施者会退化到
 //   「全量重跑 + 二分」或干脆跳过 verify。所有参数都必须 fail-closed：拼错/未知参数直接拒，
-//   否则 `--only pack-files`（写成 check 名而非模块 id）会静默跑满 72 门，比不提供更误导。
+//   否则 `--only pack-files`（写成 check 名而非模块 id）会静默跑满 58 门，比不提供更误导。
 // 边界：`--only` 的 id = `checks/gates/<id>.ts` 文件名（`--list` 列全），**不是** PASS/FAIL 行里的
 //   check 名（一门可发多个 check：如 pack-shape → pack-bundle/pack-compat/pack-engines/pack-files）；
 //   失败汇总会直接打印「pnpm verify --only <id>」复制即用。
@@ -226,26 +226,23 @@ async function main(): Promise<void> {
   }
 
   const [
-    mdUtf8, mdLinks, docBudget, handbookBudget, runBundleClean, noTrackedIgnored, trackedFileSize,
+    mdUtf8, mdLinks, docBudget, handbookBudget,
     gitignoreShape, companySkeleton, shippedLinks, baseClean, contentSingleHome, genericClean,
     contentManifest, productTypeSources, deliveryModeSources, methodContract, packContentPaths,
     rosterConsistency, testsLiterals, seedIntegrity, ledgerParticipation, docTaxonomy,
-    snapshotsBudget, barePath, layoutBlock, retiredPath, navEnumeration, namingContract, navCountClaims,
-    pinCurrency, scriptTriggers, scriptStatus, distManual, scriptPort, presets, presetRequiredConfig,
-    vendorPin, packageManagerParity, packShape, releaseReady, distFreshness, uiGoldenFreshness,
+    barePath, layoutBlock, retiredPath, namingContract, navCountClaims,
+    scriptTriggers, distManual, presets, presetRequiredConfig,
+    vendorPin, packShape, releaseReady, distFreshness, uiGoldenFreshness,
     presetRowDeps, clientHalves, srcLayering, proposals, notesSupersession, notesTree, notesFormat,
-    notesArchiveSeal, backlogLiveness, replaySceneLiveness, snapshotIndex, guardRedRecord, fixEvidence,
-    specDuplicates, linkDebt, retiredClaims, commandRefs, readmeManualCommands, securityScan,
-    trackedToken, trackedSecrets, trackedPortability, scriptIndex, devProductParity, surfaceCoverage,
-    replayFixtureFreshness, gateWiring, companyRootCarriers, charterEntry,
+    notesArchiveSeal, backlogLiveness, replaySceneLiveness, guardRedRecord, fixEvidence,
+    specDuplicates, linkDebt, commandRefs, securityScan,
+    trackedSecrets, trackedPortability, scriptIndex, devProductParity, surfaceCoverage,
+    gateWiring, companyRootCarriers, cordisHealth,
   ] = await Promise.all([
     import('./gates/md-utf8.ts'),
     import('./gates/md-links.ts'),
     import('./gates/doc-budget.ts'),
     import('./gates/handbook-budget.ts'),
-    import('./gates/run-bundle-clean.ts'),
-    import('./gates/no-tracked-ignored.ts'),
-    import('./gates/tracked-file-size.ts'),
     import('./gates/gitignore-shape.ts'),
     import('./gates/company-skeleton.ts'),
     import('./gates/shipped-links.ts'),
@@ -262,22 +259,16 @@ async function main(): Promise<void> {
     import('./gates/seed-integrity.ts'),
     import('./gates/ledger-participation.ts'),
     import('./gates/doc-taxonomy.ts'),
-    import('./gates/snapshots-budget.ts'),
     import('./gates/bare-path.ts'),
     import('./gates/layout-block.ts'),
     import('./gates/retired-path.ts'),
-    import('./gates/nav-enumeration.ts'),
     import('./gates/naming-contract.ts'),
     import('./gates/nav-count-claims.ts'),
-    import('./gates/pin-currency.ts'),
     import('./gates/script-triggers.ts'),
-    import('./gates/script-status.ts'),
     import('./gates/dist-manual.ts'),
-    import('./gates/script-port.ts'),
     import('./gates/presets.ts'),
     import('./gates/preset-required-config.ts'),
     import('./gates/vendor-pin.ts'),
-    import('./gates/package-manager-parity.ts'),
     import('./gates/pack-shape.ts'),
     import('./gates/release-ready.ts'),
     import('./gates/dist-freshness.ts'),
@@ -292,25 +283,20 @@ async function main(): Promise<void> {
     import('./gates/notes-archive-seal.ts'),
     import('./gates/backlog-liveness.ts'),
     import('./gates/replay-scene-liveness.ts'),
-    import('./gates/snapshot-index.ts'),
     import('./gates/guard-red-record.ts'),
     import('./gates/fix-evidence.ts'),
     import('./gates/spec-duplicates.ts'),
     import('./gates/link-debt.ts'),
-    import('./gates/retired-claims.ts'),
     import('./gates/command-refs.ts'),
-    import('./gates/readme-manual-commands.ts'),
     import('./gates/security-scan.ts'),
-    import('./gates/tracked-token.ts'),
     import('./gates/tracked-secrets.ts'),
     import('./gates/tracked-portability.ts'),
     import('./gates/script-index.ts'),
     import('./gates/dev-product-parity.ts'),
     import('./gates/surface-coverage.ts'),
-    import('./gates/replay-fixture-freshness.ts'),
     import('./gates/gate-wiring.ts'),
     import('./gates/company-root-carriers.ts'),
-    import('./gates/charter-entry.ts'),
+    import('./gates/cordis-health.ts'),
   ])
 
   // 装配表（顺序 = 原单文件顺序，PASS 行顺序即证明）：id 即 `checks/gates/<id>.ts`，供 `--only`/`--list`。
@@ -324,9 +310,6 @@ async function main(): Promise<void> {
     ['md-links', mdLinks],
     ['doc-budget', docBudget],
     ['handbook-budget', handbookBudget],
-    ['run-bundle-clean', runBundleClean],
-    ['no-tracked-ignored', noTrackedIgnored],
-    ['tracked-file-size', trackedFileSize],
     ['gitignore-shape', gitignoreShape],
     ['company-skeleton', companySkeleton],
     ['shipped-links', shippedLinks],
@@ -343,23 +326,16 @@ async function main(): Promise<void> {
     ['seed-integrity', seedIntegrity],
     ['ledger-participation', ledgerParticipation],
     ['doc-taxonomy', docTaxonomy],
-    ['charter-entry', charterEntry],
-    ['snapshots-budget', snapshotsBudget],
     ['bare-path', barePath],
     ['layout-block', layoutBlock],
     ['retired-path', retiredPath],
-    ['nav-enumeration', navEnumeration],
     ['naming-contract', namingContract],
     ['nav-count-claims', navCountClaims],
-    ['pin-currency', pinCurrency],
     ['script-triggers', scriptTriggers],
-    ['script-status', scriptStatus],
     ['dist-manual', distManual],
-    ['script-port', scriptPort],
     ['presets', presets],
     ['preset-required-config', presetRequiredConfig],
     ['vendor-pin', vendorPin],
-    ['package-manager-parity', packageManagerParity],
     ['pack-shape', packShape],
     ['release-ready', releaseReady],
     ['dist-freshness', distFreshness],
@@ -374,24 +350,20 @@ async function main(): Promise<void> {
     ['notes-archive-seal', notesArchiveSeal],
     ['backlog-liveness', backlogLiveness],
     ['replay-scene-liveness', replaySceneLiveness],
-    ['snapshot-index', snapshotIndex],
     ['guard-red-record', guardRedRecord],
     ['fix-evidence', fixEvidence],
     ['spec-duplicates', specDuplicates],
     ['link-debt', linkDebt],
-    ['retired-claims', retiredClaims],
     ['command-refs', commandRefs],
-    ['readme-manual-commands', readmeManualCommands],
     ['security-scan', securityScan],
-    ['tracked-token', trackedToken],
     ['tracked-secrets', trackedSecrets],
     ['tracked-portability', trackedPortability],
     ['script-index', scriptIndex],
     ['dev-product-parity', devProductParity],
     ['surface-coverage', surfaceCoverage],
-    ['replay-fixture-freshness', replayFixtureFreshness],
     ['company-root-carriers', companyRootCarriers],
     ['gate-wiring', gateWiring],
+    ['cordis-health', cordisHealth],
   ]
 
   const gateIds = new Set(GATE_MODULES.map(([id]) => id))
@@ -427,7 +399,7 @@ async function main(): Promise<void> {
   }
   const EXPECTED_SKIPS = new Set(['dist-freshness', 'pack-closure', 'ledger-participation'])
   // ── 警告通道（warn，2026-12-09）────────────────────────────────────────────────────
-  // 为什么：判据写在各门禁 PASS 行里的 ⚠ 会被 72 行 PASS 淹掉——2026-12-09 L1 接手体检实测：
+  // 为什么：判据写在各门禁 PASS 行里的 ⚠ 会被 58 行 PASS 淹掉——2026-12-09 L1 接手体检实测：
   //   同一棵树上 `verify: ALL PASS` 与 `release --check` 红同时成立，读者只看见前者，
   //   于是「verify 全绿」被读成「可以发版」。
   // 语义：warn = 门禁自身自洽，但**交付/环境面还有待办**（如 `_dist` 落后源码）。它不是通过，

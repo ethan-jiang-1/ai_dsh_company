@@ -1,4 +1,4 @@
-// 门禁共享原语（仅限 checks/gates/** 消费；不新增 gate 文件以守住 MAX_GATES = 72）。
+// 门禁共享原语（仅限 checks/gates/** 消费；不新增 gate 文件以守住 MAX_GATES = 58）。
 //
 // 唯一事实源：把「目标在干净 clone（HEAD）里能不能解析」从 md-links 推广到 bare-path / retired-path /
 // layout-block（含 vendor/dsh 子模块 tracked 集，绝不把作者盘上 gitignored 残留或幽灵目录当绿）。

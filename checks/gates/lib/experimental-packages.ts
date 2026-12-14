@@ -1,4 +1,4 @@
-// 门禁共享 helper（仅限 checks/gates/** 消费；不新增 gate 文件以守住 MAX_GATES = 72）。
+// 门禁共享 helper（仅限 checks/gates/** 消费；不新增 gate 文件以守住 MAX_GATES = 58）。
 //
 // 唯一事实源：动态扫描 `vendor/dsh/packages/experimental/*/package.json`，不靠手工前缀猜测
 // （实测 63 个实验包中有 21 个不含 `experimental` 前缀，如 `dsh-cua`、`dsh-tool-ralph`、`dsh-tool-session-query`）。

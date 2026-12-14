@@ -3,17 +3,15 @@ import { existsSync, readFileSync, statSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { join } from 'node:path'
 import { expectedSha, expectedTag } from '../../tools/lib/core/pin.ts'
+import { errorMessage, unknownText } from '../../tools/lib/core/window-contract.ts'
+import { collectNowFiles } from './bare-path.ts'
 import type { GateContext } from './lib/worktree-files.ts'
 
-// ── 5. vendor/dsh：submodule 钉在簿记 SHA，工作树零改动，且 P0 宪章与入口指针齐全 ──
+// ── 5. vendor/dsh 钉版、工作树、宪章与同钉一致门禁（合并 vendor-pin + pin-currency + package-manager-parity）──
 // 负例留证 2026-09-27：submodule HEAD 移到 HEAD~1 → vendor-pin 红；vendor 内 tracked 文件加一字节 → vendor-clean 红；.gitmodules URL 破坏 → gitmodules 红。
-// 负例留证 2026-12-05：临时摘掉 checks/AGENTS.md 的 policy.md#p0- 锚点后跑 node --import tsx/esm checks/run-gates.ts →
-//   `FAIL vendor-charter: checks/AGENTS.md 未声明 vendor/dsh 铁律或未链接 policy §P0`；还原 → 绿。
-// 铁律的允许面（见 AGENTS.md §vendor 铁律）：**只读** + 在 vendor 内产生 **gitignore 覆盖的
-// 构建产物**（lib/、dist/、node_modules/——"从源码跑"要求构建，构建必须在树内）。
-// 任何 tracked 文件的改动、或未被 gitignore 的新文件，都判 FAIL。
-// 为什么用 SHA 而不是 tag：tag 可被移动/别名，SHA 才是钉住的合同。
-// （expectedTag / expectedSha 的唯一事实家 = tools/lib/core/pin.ts；此处不再重复声明。）
+// 负例留证 2026-12-05：临时摘掉 checks/AGENTS.md 的 policy.md#p0- 锚点 → `FAIL vendor-charter`；还原 → 绿。
+// 负例留证 2026-09-27（pin-currency）：簿记 SHA 漂一字 → pin-bookkeeping 红；README 现在时行过期 pin 字面量 → pin-currency 红。
+// 负例留证 2026-11-11（package-manager-parity）：root 11.7.0 / vendor 11.28.5 → 红；root 对齐 11.28.5 → 绿。
 const CHARTER_POLICY = 'docs/policy.md'
 const CHARTER_HOOK = '.githooks/pre-commit'
 const CHARTER_SYNC = 'tools/repo/sync-dsh.ts'
@@ -26,6 +24,8 @@ const CHARTER_ENTRIES = [
   '.agents/skills/close-out-definition/SKILL.md',
 ]
 const P0_LINK = /\]\([^)\n]*policy\.md#p0-/
+const EXTERNAL_PINS = new Set(['dsh-v0.1.7-rc.1'])
+const PIN_HISTORY_MARKERS = /历史|旧|曾|原|当时|已退役|矩阵|compat|legacy/i
 
 function vendorCharterProblems(root: string): string[] {
   const problems: string[] = []
@@ -74,6 +74,60 @@ function vendorCharterProblems(root: string): string[] {
   return problems
 }
 
+function checkPinCurrency(root: string, ok: GateContext['ok'], fail: GateContext['fail']): void {
+  const agentsPath = join(root, 'AGENTS.md')
+  if (existsSync(agentsPath)) {
+    const agentsText = readFileSync(agentsPath, 'utf8')
+    const bookkeepingOk = agentsText.includes(`tag \`${expectedTag}\``) && agentsText.includes(`= \`${expectedSha}\``)
+    if (bookkeepingOk) {
+      ok(`pin-bookkeeping (AGENTS.md §vendor 簿记 = ${expectedTag} @ ${expectedSha.slice(0, 8)})`)
+    } else if (existsSync(join(root, 'vendor/dsh'))) {
+      fail('pin-bookkeeping', `AGENTS.md §vendor 簿记没有逐字声明 tag \`${expectedTag}\` / SHA \`${expectedSha}\`（簿记是唯一人读事实家）`)
+    }
+  }
+  let pinCount = 0
+  const pinFailures: string[] = []
+  for (const rel of collectNowFiles(root)) {
+    const abs = join(root, rel)
+    if (!existsSync(abs)) continue
+    readFileSync(abs, 'utf8').split('\n').forEach((line, i) => {
+      for (const m of line.matchAll(/dsh-v\d+\.\d+\.\d+(?:-rc\.\d+)?/g)) {
+        if (m[0] === expectedTag || EXTERNAL_PINS.has(m[0])) continue
+        if (PIN_HISTORY_MARKERS.test(line)) continue
+        const msg = `${rel}:${String(i + 1)} → \`${m[0]}\` ≠ 当前钉住 ${expectedTag}（现在时文件里的过期 pin：改指针到 AGENTS.md 簿记，或标历史）`
+        pinFailures.push(msg)
+        fail('pin-currency', msg)
+      }
+      pinCount += [...line.matchAll(/dsh-v\d+\.\d+\.\d+(?:-rc\.\d+)?/g)].length
+    })
+  }
+  if (pinFailures.length === 0) ok(`pin-currency ×${String(pinCount)}（现在时文件的 dsh-v 字面量 = ${expectedTag}）`)
+}
+
+function checkPackageManagerParity(root: string, ok: GateContext['ok'], fail: GateContext['fail']): void {
+  if (!existsSync(join(root, 'package.json')) && !existsSync(join(root, 'vendor/dsh/package.json'))) return
+  const readPm = (rel: string): unknown => (JSON.parse(readFileSync(join(root, rel), 'utf8')) as { packageManager?: unknown }).packageManager
+  let rootPm: unknown
+  let vendorPm: unknown
+  try {
+    rootPm = readPm('package.json')
+    vendorPm = readPm('vendor/dsh/package.json')
+  } catch (error: unknown) {
+    fail('package-manager-parity', `读不到 package.json / vendor/dsh/package.json（vendor 未初始化？）：${errorMessage(error)}`)
+    return
+  }
+  const valid = (value: unknown): value is string => typeof value === 'string' && /^pnpm@\d+\.\d+\.\d+(?:[-+].+)?$/.test(value)
+  const problems: string[] = []
+  if (!valid(rootPm)) problems.push(`root packageManager 缺失或不是 pnpm@x.y.z：${unknownText(rootPm)}`)
+  if (!valid(vendorPm)) problems.push(`vendor packageManager 缺失或不是 pnpm@x.y.z：${unknownText(vendorPm)}`)
+  if (rootPm !== vendorPm) problems.push(`root ${unknownText(rootPm)} ≠ vendor ${unknownText(vendorPm)}（同钉；改 root 后重跑 pnpm install）`)
+  if (problems.length === 0) {
+    ok(`package-manager-parity (${unknownText(rootPm)})`)
+  } else {
+    fail('package-manager-parity', problems.join('；'))
+  }
+}
+
 export function run({ root, ok, fail }: GateContext): void {
   const vendorDir = join(root, 'vendor/dsh')
   const gmPath = join(root, '.gitmodules')
@@ -104,4 +158,7 @@ export function run({ root, ok, fail }: GateContext): void {
   } else {
     fail('vendor-charter', charterProblems.join('；'))
   }
+
+  checkPinCurrency(root, ok, fail)
+  checkPackageManagerParity(root, ok, fail)
 }

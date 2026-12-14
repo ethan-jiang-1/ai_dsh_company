@@ -258,16 +258,16 @@ test('nav-count-claims：括号/相邻裸篇数、preset 计数红；历史叙�
     mkdirSync(join(root, 'docs/guides'), { recursive: true })
     const path = join(root, 'docs/guides/zz-doc-count.md')
     writeFileSync(path, '# x\n\n- `notes/`（332 篇）与 `_backlog/`（597 篇）是决策记忆。\n')
-    assertFail('nav-count-claims：括号裸篇数（分支①）→ 红', run(navCountClaims, root), '文档篇数计数声明')
+    assertFail('nav-count-claims：括号裸篇数（分支①）→ 红', run({ run: navCountClaims.runNavCountClaims }, root), '文档篇数计数声明')
     // 盲审 S1：分支②（库存目录相邻裸篇数）独立红夹具——只坏分支②而①仍在时也必须红。
     writeFileSync(path, '# x\n\nnotes/ 现有 335 篇，持续增长。\n')
-    assertFail('nav-count-claims：库存目录相邻裸篇数（分支②）→ 红', run(navCountClaims, root), '文档篇数计数声明')
+    assertFail('nav-count-claims：库存目录相邻裸篇数（分支②）→ 红', run({ run: navCountClaims.runNavCountClaims }, root), '文档篇数计数声明')
     // 2026-11-25：preset 计数类（第 12 个 preset 进仓当天即过期）。
     writeFileSync(path, '# x\n\n## 名册\n\n公司有 6 个 preset，六公司角色各一行。\n')
-    assertFail('nav-count-claims：preset 计数（6 个 preset）→ 红', run(navCountClaims, root), 'preset 计数声明')
+    assertFail('nav-count-claims：preset 计数（6 个 preset）→ 红', run({ run: navCountClaims.runNavCountClaims }, root), 'preset 计数声明')
     // 盲审 S2：豁免夹具补齐注释清单（长篇/八篇/两篇），与真盘 13 行绿双兜。
     writeFileSync(path, '# x\n\n本篇管环境。各追加一篇。四篇理由 Note。八篇制度。两篇 PDF。长篇失控。（46 篇 journal 已于昔日迁移）。\n')
-    const msgs = run(navCountClaims, root)
+    const msgs = run({ run: navCountClaims.runNavCountClaims }, root)
     assert.ok(!msgs.some(m => m.startsWith('FAIL')), `nav-count-claims 豁免绿失败：${msgs.join('\n')}`)
   } finally { rmSync(root, { recursive: true, force: true }) }
 })

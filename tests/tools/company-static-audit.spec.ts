@@ -16,7 +16,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join, resolve } from 'node:path'
+import { dirname, join, relative, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
   countUnknownCasts,
@@ -1186,5 +1186,92 @@ describe('company-static-audit · R3 no-unknown-casts / R6a entry exports / R6b 
       }
     `, { r4Caps: {} })
     expect(res.violations.filter(v => v.rule === 'R5:scoped-inject-escape')).toEqual([])
+  })
+
+  it('baselineSurplus 识别超出实际值与零逃逸残留、failOnBaselineSurplus 阻断、且 pruneBaselines 在有超限违例时不写入收紧', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'audit-surplus-'))
+    try {
+      const baselineFile = join(dir, 'baselines.json')
+      const testFileA = join(dir, 'sample-a.spec.ts')
+      const testFileB = join(dir, 'sample-b.spec.ts')
+      writeFileSync(testFileA, 'export const a = 1\n', 'utf8')
+      writeFileSync(testFileB, 'export const b = (1 as unknown as string)\n', 'utf8')
+      const relA = relative(ROOT, testFileA).split('\\').join('/')
+      const relB = relative(ROOT, testFileB).split('\\').join('/')
+      const initial = {
+        _comment: 'keep-me',
+        hostDirectFsAllowlist: ['packages/company-pack/src/host/ok.ts'],
+        srcAsUnknownAs: {
+          'packages/company-pack/src/client/surplus-file.tsx': 3,
+        },
+        srcRecordUnknown: {
+          'packages/company-pack/src/client/surplus-file.tsx': 2,
+        },
+        testAsNever: {
+          [relA]: 2,
+        },
+        testAsUnknownAs: {
+          [relB]: 4,
+        },
+      }
+      writeFileSync(baselineFile, JSON.stringify(initial, null, 2), 'utf8')
+
+      // 1) 超限违规存在时，pruneBaselines=true 不收紧文件
+      const blocked = runVirtual(
+        'packages/company-pack/src/client/overflow.tsx',
+        'export const bad = (1 as unknown as number)\n',
+        {
+          baselinesPath: baselineFile,
+          scanTests: true,
+          testFiles: [testFileA, testFileB],
+          pruneBaselines: true,
+          failOnBaselineSurplus: true,
+          r4Caps: {},
+        },
+      )
+      expect(blocked.violations.some(v => v.rule === 'R3:src-type-escape-ratchet')).toBe(true)
+      expect(blocked.violations.some(v => v.rule === 'R3:static-audit-baseline-surplus')).toBe(true)
+      expect(blocked.baselineSurplus).toHaveLength(4)
+      expect(formatStaticAuditReport(blocked)).toContain('baselineSurplus: 4')
+      interface SavedBaselinesJson {
+        _comment?: string
+        hostDirectFsAllowlist?: string[]
+        srcAsUnknownAs?: Record<string, number>
+        srcRecordUnknown?: Record<string, number>
+        testAsNever?: Record<string, number>
+        testAsUnknownAs?: Record<string, number>
+      }
+      const blockedSaved = JSON.parse(readFileSync(baselineFile, 'utf8')) as SavedBaselinesJson
+      expect(blockedSaved.srcAsUnknownAs?.['packages/company-pack/src/client/surplus-file.tsx']).toBe(3)
+
+      // 2) 无超限违规时，pruneBaselines=true 删除 0 逃逸项并将多余 cap 收紧为 actual，同时保留注释与 allowlist
+      const pruned = runVirtual(
+        'packages/company-pack/src/client/surplus-file.tsx',
+        'export const one = (1 as unknown as number)\nexport type Bag = Record<string, unknown>\n',
+        {
+          baselinesPath: baselineFile,
+          scanTests: true,
+          testFiles: [testFileA, testFileB],
+          pruneBaselines: true,
+          r4Caps: {},
+        },
+      )
+      expect(pruned.violations.filter(v => v.rule === 'R3:static-audit-baseline-surplus')).toEqual([])
+      const saved = JSON.parse(readFileSync(baselineFile, 'utf8')) as SavedBaselinesJson
+      expect(saved._comment).toBe('keep-me')
+      expect(saved.hostDirectFsAllowlist).toEqual(['packages/company-pack/src/host/ok.ts'])
+      expect(saved.srcAsUnknownAs).toEqual({
+        'packages/company-pack/src/client/surplus-file.tsx': 1,
+      })
+      expect(saved.srcRecordUnknown).toEqual({
+        'packages/company-pack/src/client/surplus-file.tsx': 1,
+      })
+      expect(saved.testAsNever).toEqual({})
+      expect(saved.testAsUnknownAs).toEqual({
+        [relB]: 1,
+      })
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 })

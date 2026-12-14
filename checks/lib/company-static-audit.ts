@@ -84,6 +84,16 @@ export interface StaticAuditOptions {
   pluginEntryFiles?: readonly string[]
   checkExportJsdoc?: boolean
   manifestPath?: string
+  baselinesPath?: string
+  pruneBaselines?: boolean
+  failOnBaselineSurplus?: boolean
+}
+
+export interface StaticAuditBaselineSurplusEntry {
+  readonly metric: 'srcAsUnknownAs' | 'srcRecordUnknown' | 'testAsNever' | 'testAsUnknownAs'
+  readonly file: string
+  readonly baseline: number
+  readonly actual: number
 }
 
 export interface StaticAuditReport {
@@ -91,6 +101,7 @@ export interface StaticAuditReport {
   violations: StaticAuditViolation[]
   libCjkCounts: Record<string, number>
   metrics: StaticAuditMetrics
+  baselineSurplus: StaticAuditBaselineSurplusEntry[]
 }
 
 export interface UnknownCastFinding {
@@ -1549,13 +1560,22 @@ function walkTsFiles(dir: string, out: string[] = []): string[] {
   return out
 }
 
+interface TestEscapeCounts {
+  readonly asNever: Map<string, number>
+  readonly asUnknownAs: Map<string, number>
+}
+
 function scanTestsTypeEscapes(
   root: string,
   baselines: StaticAuditBaselines | undefined,
   violations: StaticAuditViolation[],
   metrics: StaticAuditMetrics,
   testFiles?: readonly string[],
-): void {
+): TestEscapeCounts {
+  const counts: TestEscapeCounts = {
+    asNever: new Map(),
+    asUnknownAs: new Map(),
+  }
   const files = testFiles ?? walkTsFiles(join(root, 'tests')).sort()
   const capAsNever = baselines?.testAsNever ?? {}
   const capAsUnknownAs = baselines?.testAsUnknownAs ?? {}
@@ -1579,6 +1599,8 @@ function scanTestsTypeEscapes(
     ts.forEachChild(sf, visit)
     const fileAsNever = asNeverNodes.length
     const fileAsUnknownAs = asUnknownAsNodes.length
+    if (fileAsNever > 0) counts.asNever.set(relFile, fileAsNever)
+    if (fileAsUnknownAs > 0) counts.asUnknownAs.set(relFile, fileAsUnknownAs)
     metrics.testAsNever += fileAsNever
     metrics.testAsUnknownAs += fileAsUnknownAs
     const neverCap = capAsNever[relFile] ?? 0
@@ -1606,6 +1628,60 @@ function scanTestsTypeEscapes(
       })
     }
   }
+  return counts
+}
+
+function collectMapSurplus(
+  metric: StaticAuditBaselineSurplusEntry['metric'],
+  caps: Readonly<Record<string, number>> | undefined,
+  actualCounts: ReadonlyMap<string, number>,
+  out: StaticAuditBaselineSurplusEntry[],
+): void {
+  if (caps === undefined) return
+  for (const [file, baseline] of Object.entries(caps)) {
+    const actual = actualCounts.get(file) ?? 0
+    if (baseline > actual) {
+      out.push({ metric, file, baseline, actual })
+    }
+  }
+}
+
+function tightenNumericBaselineMap(
+  caps: Readonly<Record<string, number>>,
+  actualCounts: ReadonlyMap<string, number>,
+): Record<string, number> {
+  const next: Record<string, number> = {}
+  for (const [file, baseline] of Object.entries(caps)) {
+    const actual = actualCounts.get(file) ?? 0
+    const kept = Math.min(baseline, actual)
+    if (kept > 0) next[file] = kept
+  }
+  return next
+}
+
+function pruneStaticAuditBaselinesFile(
+  absPath: string,
+  srcEscapeCounts: SrcEscapeCounts,
+  testEscapeCounts: TestEscapeCounts | undefined,
+): void {
+  if (!existsSync(absPath)) return
+  const raw = JSON.parse(readFileSync(absPath, 'utf8')) as StaticAuditBaselines & { _comment?: unknown }
+  const updated: StaticAuditBaselines & { _comment?: unknown } = { ...raw }
+  if (raw.srcAsUnknownAs !== undefined) {
+    updated.srcAsUnknownAs = tightenNumericBaselineMap(raw.srcAsUnknownAs, srcEscapeCounts.asUnknownAs)
+  }
+  if (raw.srcRecordUnknown !== undefined) {
+    updated.srcRecordUnknown = tightenNumericBaselineMap(raw.srcRecordUnknown, srcEscapeCounts.recordUnknown)
+  }
+  if (testEscapeCounts !== undefined) {
+    if (raw.testAsNever !== undefined) {
+      updated.testAsNever = tightenNumericBaselineMap(raw.testAsNever, testEscapeCounts.asNever)
+    }
+    if (raw.testAsUnknownAs !== undefined) {
+      updated.testAsUnknownAs = tightenNumericBaselineMap(raw.testAsUnknownAs, testEscapeCounts.asUnknownAs)
+    }
+  }
+  writeFileSync(absPath, `${JSON.stringify(updated, null, 2)}\n`, 'utf8')
 }
 
 /**
@@ -1617,9 +1693,11 @@ export function runStaticAudit(root: string, options: StaticAuditOptions = {}): 
     'packages/company-pack/tsconfig.host.json',
   ]
   const programs = options.programs ?? tsconfigRelPaths.map(rel => loadTsProgram(join(root, rel)))
-  const baselines = options.baselines ?? (options.programs === undefined && existsSync(DEFAULT_BASELINES_PATH)
-    ? loadStaticAuditBaselines(DEFAULT_BASELINES_PATH)
-    : undefined)
+  const resolvedBaselinesPath = options.baselinesPath ? resolve(root, options.baselinesPath) : DEFAULT_BASELINES_PATH
+  const baselines = options.baselines
+    ?? ((options.programs === undefined || options.baselinesPath !== undefined) && existsSync(resolvedBaselinesPath)
+      ? loadStaticAuditBaselines(resolvedBaselinesPath)
+      : undefined)
   const seamState: SeamState | undefined = baselines === undefined ? undefined : {
     hostDirectFsAllowlist: Array.isArray(baselines.hostDirectFsAllowlist) ? new Set(baselines.hostDirectFsAllowlist) : undefined,
     frozenHeaderReadAllowlist: baselines.frozenHeaderReadAllowlist,
@@ -1734,8 +1812,37 @@ export function runStaticAudit(root: string, options: StaticAuditOptions = {}): 
   }
 
   const shouldScanTests = options.scanTests ?? (options.programs === undefined)
-  if (shouldScanTests) {
-    scanTestsTypeEscapes(root, baselines, violations, metrics, options.testFiles)
+  const testEscapeCounts = shouldScanTests
+    ? scanTestsTypeEscapes(root, baselines, violations, metrics, options.testFiles)
+    : undefined
+
+  const baselineSurplus: StaticAuditBaselineSurplusEntry[] = []
+  if (baselines !== undefined) {
+    collectMapSurplus('srcAsUnknownAs', baselines.srcAsUnknownAs, srcEscapeCounts.asUnknownAs, baselineSurplus)
+    collectMapSurplus('srcRecordUnknown', baselines.srcRecordUnknown, srcEscapeCounts.recordUnknown, baselineSurplus)
+    if (testEscapeCounts !== undefined) {
+      collectMapSurplus('testAsNever', baselines.testAsNever, testEscapeCounts.asNever, baselineSurplus)
+      collectMapSurplus('testAsUnknownAs', baselines.testAsUnknownAs, testEscapeCounts.asUnknownAs, baselineSurplus)
+    }
+    baselineSurplus.sort((a, b) => a.metric.localeCompare(b.metric) || a.file.localeCompare(b.file))
+  }
+
+  const hasRatchetOverflow = violations.some(
+    v => v.rule === 'R3:src-type-escape-ratchet' || v.rule === 'R3:test-type-escape-ratchet' || v.rule === 'R3:no-type-escape',
+  )
+  if (options.pruneBaselines === true && baselineSurplus.length > 0 && !hasRatchetOverflow) {
+    pruneStaticAuditBaselinesFile(resolvedBaselinesPath, srcEscapeCounts, testEscapeCounts)
+  }
+  if (options.failOnBaselineSurplus === true) {
+    for (const entry of baselineSurplus) {
+      violations.push({
+        rule: 'R3:static-audit-baseline-surplus',
+        file: entry.file,
+        line: 1,
+        col: 1,
+        message: `Ratchet baseline surplus for ${entry.metric}: cap=${String(entry.baseline)}, actual=${String(entry.actual)} (run --prune-baselines to tighten)`,
+      })
+    }
   }
 
   const r4Caps = options.r4Caps ?? (options.programs === undefined ? R4_RATCHET_CAPS : undefined)
@@ -1789,6 +1896,7 @@ export function runStaticAudit(root: string, options: StaticAuditOptions = {}): 
     violations,
     libCjkCounts: Object.fromEntries([...libCounts.entries()].sort(([a], [b]) => a.localeCompare(b))),
     metrics,
+    baselineSurplus,
   }
 }
 
@@ -1797,6 +1905,9 @@ export function formatStaticAuditReport(report: StaticAuditReport): string {
     `company-static-audit: scanned=${report.scannedFiles} violations=${report.violations.length}`,
     `  metrics(baseline): asNever=${report.metrics.asNever} asUnknownAs=${report.metrics.asUnknownAs} recordUnknown=${report.metrics.recordUnknown} jsonParseAs=${report.metrics.jsonParseAs} silentCatch=${report.metrics.silentCatch} silentPromiseCatch=${report.metrics.silentPromiseCatch} jsxDefaultValue=${report.metrics.jsxDefaultValue} failOpenUndefined=${report.metrics.failOpenUndefined} testAsNever=${report.metrics.testAsNever} testAsUnknownAs=${report.metrics.testAsUnknownAs}`,
   ]
+  if (report.baselineSurplus.length > 0) {
+    lines.push(`  baselineSurplus: ${String(report.baselineSurplus.length)} (run --prune-baselines to tighten)`)
+  }
   for (const v of report.violations) {
     lines.push(`  FAIL [${v.rule}] ${v.file}:${v.line}:${v.col} — ${v.message}`)
   }

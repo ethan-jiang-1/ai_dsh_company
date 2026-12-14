@@ -46,7 +46,7 @@ const RETIRED_PATH_PREFIXES: ReadonlyArray<readonly [string, string]> = [
 // 自动推导面的显式豁免：历史引文/事故原话，不是活指针。键 = `${脚本相对路径}\0${旧路径 token}`。
 const AUTO_ALLOW = new Set([
   'checks/gates/preset-required-config.ts\0scripts/verify.mjs',
-  'checks/gates/retired-claims.ts\0docs/design/architecture.md',
+  'checks/gates/nav-count-claims.ts\0docs/design/architecture.md',
   'checks/gates/spec-duplicates.ts\0tests/company/dag.spec.ts',
   'checks/gates/bare-path.ts\0docs/design',
   'checks/gates/bare-path.ts\0notes/research',

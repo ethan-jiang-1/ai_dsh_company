@@ -3,7 +3,7 @@
 Status: implemented
 
 > Owns: `snapshots/README.md`
-> Pin: `snapshot-index`
+> Pin: `replay-scene-liveness`
 > Supersedes: 无
 
 > （2026-11-30 落地）

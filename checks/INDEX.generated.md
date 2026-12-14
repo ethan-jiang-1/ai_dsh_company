@@ -67,6 +67,6 @@
 [snapshot-motion](../tools/repo/snapshot-motion.ts) · [snapshot-path](../tools/repo/snapshot-path.ts)
 [sync-dsh](../tools/repo/sync-dsh.ts) · [test-census](../tools/repo/test-census.ts)
 
-## 结构门禁（checks/gates/，72 个模块）
+## 结构门禁（checks/gates/，58 个模块）
 
 清单唯一源 = 目录本身；装配 = [run-gates](run-gates.ts)，接线一致性由 `gate-wiring` 门禁强制。

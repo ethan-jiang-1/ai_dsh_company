@@ -237,4 +237,12 @@ describe('资产 lane 注册表（空间完备）', () => {
     expect(withBrowser.some(asset => asset.kind === 'browser')).toBe(true)
     expect(selectWeeklyAssets(ASSETS, { filter: 'zz-none' })).toEqual([])
   })
+
+  it('static-audit 与 unknown-casts baseline JSON 改动直接路由到 debt-ceiling.spec.ts', () => {
+    const routed = planPrePush([
+      'checks/lib/static-audit-baselines.json',
+      'checks/lib/no-unknown-casts-baseline.json',
+    ])
+    expect(routed.targetedSpecs).toContain('tests/repo/budget/debt-ceiling.spec.ts')
+  })
 })

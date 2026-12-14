@@ -2,7 +2,7 @@
 // 状态：常驻
 // 何时跑：改 packages/company-pack/src/** 后（已接进 `pnpm lint` 与 pre-push）。
 // 成本：keyless（TypeScript Compiler API 扫双 tsconfig，不调模型/不起浏览器；~1s）。
-// 用法：tsx checks/audit/company-static-audit.ts [--strict] [--json]
+// 用法：tsx checks/audit/company-static-audit.ts [--strict] [--json] [--prune] [--prune-baselines] [--strict-surplus]
 // 判据（实现 = checks/lib/company-static-audit.ts）：
 //   R1 must-use-boundary（WorkspaceTextRead / DeliverablesCatalog / PendingApprovals / MotionLedger / workspaceFiles.read）
 //   R2 no-literal-cjk-or-punct（src/client/** 除字典外零字面中文与 .join('、'|'；')；src/lib/** 按文件棘轮）
@@ -16,8 +16,14 @@ const args = process.argv.slice(2)
 const strict = args.includes('--strict')
 const asJson = args.includes('--json')
 const prune = args.includes('--prune')
+const pruneBaselines = args.includes('--prune-baselines')
+const failOnBaselineSurplus = args.includes('--strict-surplus')
 
-const report = runStaticAudit(ROOT, { pruneUnknownCasts: prune })
+const report = runStaticAudit(ROOT, {
+  pruneUnknownCasts: prune,
+  pruneBaselines,
+  failOnBaselineSurplus,
+})
 
 if (asJson) {
   console.log(JSON.stringify(report, null, 2))
@@ -25,6 +31,6 @@ if (asJson) {
   console.log(formatStaticAuditReport(report))
 }
 
-if (strict && report.violations.length > 0) {
+if ((strict || failOnBaselineSurplus) && report.violations.length > 0) {
   process.exit(1)
 }

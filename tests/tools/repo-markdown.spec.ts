@@ -3,7 +3,9 @@ import { parseMarkdownAst } from '../../tools/lib/core/markdown-links.ts'
 import {
   flattenCordisRows,
   headingSections,
+  isCordisJsExpr,
   loadCordisYaml,
+  loadCordisYamlPreservingJs,
   normalizeMarkdown,
   noteStatusBlock,
   noteStatusLines,
@@ -145,6 +147,30 @@ describe('tools/lib/repo-markdown 单原语契约', () => {
     const asFrontmatter = parseFrontmatter('---\ndisabled: !!js "process.env.X === \'off\'"\n---\n')
     expect(asFrontmatter.data).toBeNull()
     expect(asFrontmatter.error ?? '').toContain('不可解析')
+  })
+
+  it('loadCordisYamlPreservingJs 保留 !!js 节点供位置/语法门禁辨识', () => {
+    const parsed = loadCordisYamlPreservingJs(
+      [
+        '- insert:',
+        '    - id: expr-row',
+        '      disabled: !!js "process.env.OFF === \'1\'"',
+        '      config:',
+        '        count: 3',
+        '        items: [a, b]',
+      ].join('\n'),
+    ) as Array<{ insert: Array<Record<string, unknown>> }>
+    const row = parsed[0]?.insert[0]
+    expect(row?.id).toBe('expr-row')
+    expect(isCordisJsExpr(row?.disabled)).toBe(true)
+    if (isCordisJsExpr(row?.disabled)) {
+      expect(row.disabled.__jsExpr).toBe("process.env.OFF === '1'")
+    }
+    expect(isCordisJsExpr(row?.id)).toBe(false)
+    expect(isCordisJsExpr(null)).toBe(false)
+    expect(isCordisJsExpr(['x'])).toBe(false)
+    expect(isCordisJsExpr({ __jsExpr: 42 })).toBe(false)
+    expect(() => loadCordisYamlPreservingJs('- id: x\n  disabled: !!js\n')).toThrow()
   })
 
   it('flattenCordisRows 展平 insert 行 / group 嵌套 config / preset 的 config.plugins', () => {

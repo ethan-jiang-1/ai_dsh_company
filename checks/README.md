@@ -13,7 +13,7 @@
 | pre-push 按面分派与收口真入口 | [pre-push-surfaces](pre-push-surfaces.ts)：push `--exec-plan` 跑免环境窄检查 + 单次 vitest（未分类 fail-closed）；收口 `pnpm smoke:surface`（`--lanes-only`）跑命中真入口 |
 | 看运行态全景 / 场景 / 会话历史 | `pnpm orient` → [orient](../probes/analyze/orient-probe.ts) |
 | 看最近会话的失败摘要（中断轮、非零 bash、待审批也算） | `pnpm diagnose [--strict]` → [diagnose](../probes/analyze/diagnose-probe.ts) |
-| 检查密钥与凭据暴露面 | [security-scan](gates/security-scan.ts) · [tracked-token](gates/tracked-token.ts) · [tracked-secrets](gates/tracked-secrets.ts) |
+| 检查密钥与凭据暴露面 | [security-scan](gates/security-scan.ts) · [tracked-secrets](gates/tracked-secrets.ts) |
 | 检查局部逻辑或静态渲染 | `pnpm test` → [tests](../tests/)；分层守卫 = [layering.spec](../tests/repo/structure/layering.spec.ts) |
 | 确认测试资产还活着 | `pnpm smoke:fast` → [fast](lanes/fast-lane.ts)（4 条，秒级；pre-push）；全量 = `pnpm smoke:all` → [keyless-lane](lanes/keyless-lane.ts)（每周 CI 跑 `--ci`；成员唯一家 = [lane 注册表](../tools/lib/core/asset-lanes.ts)） |
 | 类型 / 导入签名改动 | `pnpm typecheck`（命令与预算 = [tests/README §验证分层与预算](../tests/README.md)） |
@@ -31,7 +31,7 @@
 
 ## 清单
 
-分区 = 目录本身；逐脚本的触发条件、成本与状态 = **各自头注**（`script-triggers` / `script-status` 门禁强制）。
+分区 = 目录本身；逐脚本的触发条件、成本与状态 = **各自头注**（`script-triggers` 门禁强制）。
 
 - **公开入口自动库存** = [INDEX.generated.md](INDEX.generated.md)（生成物，勿手改；
   `tsx tools/repo/checks-index.ts --write` 更新，`script-index` 门禁校验它与目录一致）。

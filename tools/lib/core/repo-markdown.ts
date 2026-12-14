@@ -29,6 +29,34 @@ const CORDIS_SCHEMA = yamlJs.CORE_SCHEMA.extend({
   explicit: [new yamlJs.Type('tag:yaml.org,2002:js', { kind: 'scalar', construct: (s: string) => s })],
 })
 
+/** 保留 `!!js` 标签位置的标记对象（供 `cordis-health` 识别 `!!js` 是否出现在非法字段）。 */
+export interface CordisJsExpr {
+  readonly __jsExpr: string
+}
+
+/** 判定值是否为 `loadCordisYamlPreservingJs` 解析出的 `!!js` 表达式节点。 */
+export function isCordisJsExpr(value: unknown): value is CordisJsExpr {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    !Array.isArray(value) &&
+    '__jsExpr' in value &&
+    typeof value.__jsExpr === 'string'
+  )
+}
+
+const CORDIS_EXPR_SCHEMA = yamlJs.CORE_SCHEMA.extend({
+  explicit: [
+    new yamlJs.Type('tag:yaml.org,2002:js', {
+      kind: 'scalar',
+      resolve: (data: unknown) => typeof data === 'string',
+      construct: (s: unknown): CordisJsExpr => ({
+        __jsExpr: typeof s === 'string' ? s : '',
+      }),
+    }),
+  ],
+})
+
 export interface HeadingSection {
   depth: number
   title: string
@@ -66,6 +94,11 @@ export interface FrontmatterResult {
  */
 export function loadCordisYaml(text: string): unknown {
   return yamlJs.load(text, { schema: CORDIS_SCHEMA })
+}
+
+/** 解析 Cordis YAML 且保留 `!!js` 表达式节点，供静态健康门禁检查 `disabled`/禁用非法位置标签。 */
+export function loadCordisYamlPreservingJs(text: string): unknown {
+  return yamlJs.load(text, { schema: CORDIS_EXPR_SCHEMA })
 }
 
 function pluginsOf(config: unknown): unknown[] | undefined {

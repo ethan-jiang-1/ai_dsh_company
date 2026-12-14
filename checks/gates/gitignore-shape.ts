@@ -1,23 +1,18 @@
 // 状态：常驻（门禁模块，由 run-gates.ts 装配；跑法 = pnpm verify）
-// 何时跑：pnpm verify（每次）；改动 .gitignore 的 runtime/_dist 规则、白名单或 .rgignore 后。
-// 为什么：`no-tracked-ignored` 只看索引，证明不了「新目录默认被忽略」这条合同；同时 `notes/archived/` 与
-// `_backlog/_archive/` 存有冻结历史快照与 L1 冷账 JSON，仓根 `.rgignore` 须默认屏蔽两者以防常规 rg 检索被历史噪声淹没。
-// 本门禁同时断言 `.gitignore` 的整树忽略形状（并用 `git check-ignore --no-index` 验证真实匹配结果）
-// 与仓根 `.rgignore` 含 `/notes/archived/` 及 `/_backlog/_archive/` 规则。
-// 负例留证 2026-10-25：删掉 `.gitignore` 的 `runtime/*` 行
-//   → `FAIL gitignore-shape: runtime/ops/shots/window-boot.png 应 ignored 实为 not-ignored；…`；
-//   还原 → 绿。删 `runtime/*` 之外的白名单行同理（2026-11-03 起一次性探针不再入仓：probe-drill.mjs 应 ignored）。
-// 2026-11-03：加 `coverage/`——vitest.config.ts 教 `npx vitest run --coverage`，此前生成物未忽略，
-//   跑一次覆盖率就让工作树变脏并让 `release --check` 报“工作树不干净”。负例 = 删该行 → 本门红。
-// 2026-12-03：runtime/ 合同上收至 docs/contracts/runtime.md 后，runtime/ 整树完全忽略（零白名单例外）。
-// 负例留证 2026-12-04：未建 `.rgignore` 或删除 `/notes/archived/` 行 → 本门报 `.rgignore` 缺失或缺 `/notes/archived/` 规则；补全 → 绿。
-// 负例留证 2026-12-13：`.rgignore` 缺 `/_backlog/_archive/`、含 `!/_backlog/_archive/` 或 `!/_backlog/**`、或误屏蔽 `/_backlog/` →
-//   tests/checks/gates-negative.test.ts 稳定捕红；补全双规则后 → 绿。
-import { spawnSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+// 何时跑：pnpm verify（每次）；改动 .gitignore 的 runtime/_dist/company-workspace 规则、.rgignore 或索引大件后。
+// 为什么：`no-tracked-ignored` 只看索引，`gitignore-shape` 证明新目录默认被忽略且 `.rgignore` 屏蔽归档区；
+// `run-bundle-clean` 守住 run bundle（company-workspace/、runtime/）不进索引；`tracked-file-size` 兜底 2MB 大件。
+// 负例留证 2026-10-25：删掉 `.gitignore` 的 `runtime/*` 行 → `FAIL gitignore-shape`；还原 → 绿。
+// 负例留证 2026-12-04：未建 `.rgignore` 或删除 `/notes/archived/` 行 → `.rgignore` 缺失或缺规则；补全 → 绿。
+// 负例留证 2026-12-13：`.rgignore` 缺 `/_backlog/_archive/`、含 `!/_backlog/_archive/` 或 `!/_backlog/**`、或误屏蔽 `/_backlog/` → 红。
+// 负例留证（实跑，run-bundle-clean）：`git add -f company-workspace/.dsh-company/README.md` ⇒ 红；`git rm --cached` ⇒ 绿。
+// 负例留证 2026-10-25（no-tracked-ignored）：`git add -f runtime/ops/shots/window-boot.png` → 红；`git rm --cached` → 绿。
+// 负例留证 2026-10-25（tracked-file-size）：`dd if=/dev/zero of=notes/zz-size-test.bin bs=1m count=3` + `git add` → 红；删后 → 绿。
+import { execFileSync, spawnSync } from 'node:child_process'
+import { existsSync, lstatSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { errorMessage } from '../../tools/lib/core/window-contract.ts'
-import type { GateContext } from './lib/worktree-files.ts'
+import { indexFiles, type GateContext } from './lib/worktree-files.ts'
 
 const RGIGNORE_RULES: ReadonlyArray<{ readonly rule: RegExp; readonly hint: string }> = [
   { rule: /^\/notes\/archived\/$/m, hint: '须默认屏蔽冻结 notes/archived/，历史考古显式查该目录' },
@@ -69,8 +64,92 @@ const EXPECTED: ReadonlyArray<readonly [string, boolean]> = [
   ['company-workspace/.dsh-company/kb/x.md', true],
 ]
 
+const MAX_BYTES = 2 * 1024 * 1024
+
+interface SizedFile {
+  rel: string
+  size: number
+}
+
 function statusFor(root: string, path: string): number | null {
   return spawnSync('git', ['check-ignore', '-q', '--no-index', path], { cwd: root }).status
+}
+
+function checkRunBundleClean(root: string, gitignoreText: string, ok: GateContext['ok'], fail: GateContext['fail']): void {
+  const offenders = execFileSync('git', ['-C', root, 'ls-files', '--', 'company-workspace', 'runtime'], { encoding: 'utf8' })
+    .split('\n').filter(Boolean)
+  const rule = /^company-workspace\/$/m.test(gitignoreText)
+  const problems: string[] = []
+  if (!rule) problems.push('.gitignore 缺 `company-workspace/` 整树规则——git add 会重新把部署数据带进来')
+  if (offenders.length > 0) {
+    problems.push(
+      `index 里有 ${String(offenders.length)} 件 bundle 数据（run bundle 不进 git）：`
+      + offenders.slice(0, 5).join(', ') + (offenders.length > 5 ? ' …' : ''),
+    )
+  }
+  if (problems.length === 0) {
+    ok('run-bundle-clean 公司盘与 dev home 零 tracked（bundle 只住 git 外）')
+  } else {
+    fail('run-bundle-clean', problems.join('；'))
+  }
+}
+
+function checkNoTrackedIgnored(root: string, ok: GateContext['ok'], fail: GateContext['fail']): void {
+  let output: string
+  try {
+    output = execFileSync('git', ['ls-files', '-ci', '--exclude-standard', '-z'], {
+      cwd: root,
+      encoding: 'utf8',
+      maxBuffer: 10 * 1024 * 1024,
+    })
+  } catch (error: unknown) {
+    fail('no-tracked-ignored', `git ls-files -ci 失败，无法判定索引面：${errorMessage(error)}`)
+    return
+  }
+  const offenders = output.split('\0').filter(Boolean)
+  if (offenders.length === 0) {
+    ok('no-tracked-ignored（索引零命中；没有 `git add -f` 绕过的 ignored 文件）')
+    return
+  }
+  const sample = offenders.slice(0, 10).join('；')
+  fail(
+    'no-tracked-ignored',
+    `index 里有 ${String(offenders.length)} 件命中 ignore 规则（git add -f 绕过）：${sample}`
+      + (offenders.length > 10 ? '；…' : ''),
+  )
+}
+
+function checkTrackedFileSize(root: string, ok: GateContext['ok'], fail: GateContext['fail']): void {
+  let files: string[]
+  try {
+    files = indexFiles(root)
+  } catch (error) {
+    fail('tracked-file-size', `git ls-files 失败，无法判定索引面：${errorMessage(error)}`)
+    return
+  }
+  const sizes: SizedFile[] = []
+  for (const rel of files) {
+    try {
+      const stat = lstatSync(join(root, rel))
+      if (stat.isFile()) sizes.push({ rel, size: stat.size })
+    } catch {
+      // 盘上缺失不在这里判红
+    }
+  }
+  const offenders = sizes.filter(item => item.size > MAX_BYTES).sort((a, b) => b.size - a.size)
+  const max = sizes.reduce<SizedFile>((top, item) => (item.size > top.size ? item : top), { rel: '（无）', size: 0 })
+  if (offenders.length === 0) {
+    const maxMb = (max.size / 1024 / 1024).toFixed(2)
+    ok(`tracked-file-size ×${String(sizes.length)}（索引面 tracked + staged；最大 ${max.rel} ${maxMb}MB / 上限 2.00MB）`)
+    return
+  }
+  const sample = offenders.slice(0, 5)
+    .map(item => `${item.rel} (${(item.size / 1024 / 1024).toFixed(1)}MB)`)
+    .join('；')
+  fail(
+    'tracked-file-size',
+    `${String(offenders.length)} 件超过 2MB：${sample}` + (offenders.length > 5 ? '；…' : ''),
+  )
 }
 
 export function run({ root, ok, fail }: GateContext): void {
@@ -108,16 +187,11 @@ export function run({ root, ok, fail }: GateContext): void {
   try {
     const rgText = readFileSync(rgignoreFile, 'utf8').replaceAll('\r\n', '\n')
     for (const { rule, hint } of RGIGNORE_RULES) {
-      if (!rule.test(rgText)) {
-        problems.push(`.rgignore 缺规则 ${String(rule)}（${hint}）`)
-      }
+      if (!rule.test(rgText)) problems.push(`.rgignore 缺规则 ${String(rule)}（${hint}）`)
     }
     for (const { rule, hint } of RGIGNORE_FORBIDDEN) {
-      if (rule.test(rgText)) {
-        problems.push(`.rgignore 命中禁止规则 ${String(rule)}（${hint}）`)
-      }
+      if (rule.test(rgText)) problems.push(`.rgignore 命中禁止规则 ${String(rule)}（${hint}）`)
     }
-    // 实测匹配（防通配取消 `!/notes/**`、`!**/archived/` 或过度屏蔽 `/notes/` 绕过纯文本正则）
     for (const [sample, expectIgnored] of RGIGNORE_PROBES) {
       const check = spawnSync('git', ['-c', `core.excludesFile=${rgignoreFile}`, 'check-ignore', '-q', '--no-index', sample], { cwd: root })
       if (check.error || (check.status !== 0 && check.status !== 1)) {
@@ -141,5 +215,11 @@ export function run({ root, ok, fail }: GateContext): void {
     )
   } else {
     fail('gitignore-shape', problems.join('；'))
+  }
+
+  if (existsSync(join(root, '.git'))) {
+    checkRunBundleClean(root, text, ok, fail)
+    checkNoTrackedIgnored(root, ok, fail)
+    checkTrackedFileSize(root, ok, fail)
   }
 }
