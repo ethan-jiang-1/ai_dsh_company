@@ -19,6 +19,7 @@ import {
   verifyOraclePreflight,
   wilsonInterval,
 } from '../../tools/lib/eval/behavior-eval.ts'
+import { parseBehaviorEvalArgs } from '../../tools/lib/eval/behavior-eval-cases.ts'
 
 describe('Eval Wave 2 Slice 2A: Rc/Mb workspace snapshot oracle', () => {
   it('computes Rc=1, Mb=0, strictPass=true when all declared deliverables are written with zero collateral writes', () => {
@@ -185,6 +186,9 @@ describe('Eval Wave 2 Slice 2A: preflight self-check & unbiased pass@k/pass^k st
     expect(summary.cases.c1?.passPowerK).toBe(0)
     expect(summary.cases.c2?.passPowerK).toBe(1)
     expect(summary.cases.c2?.retryMaskedCount).toBe(1)
+    expect(summary.totalRetryMasked).toBe(1)
+    expect(summary.retryMaskedRate).toBeCloseTo(1 / 6, 10)
+    expect(summary.meanFirstAttemptRate).toBeCloseTo(2 / 3, 10)
 
     expect(() => summarizeCaseTrials([{ outcome: 1 }, ...validTrials])).toThrow(/case_id/)
     expect(() => summarizeCaseTrials([{ case_id: 'c1', outcome: 0.5 }])).toThrow(/strictly 0 or 1/)
@@ -271,5 +275,16 @@ describe('Eval Wave 2 Slice 2A: preflight self-check & unbiased pass@k/pass^k st
       triplet: { ...valid.triplet, eval_dataset_sha: 'mismatched' },
     }).ok).toBe(false)
     expect(validateEvalReportTriplet(null).ok).toBe(false)
+  })
+
+  it('parses optional --strict-first-attempt flag without altering default parse shape', () => {
+    const base = parseBehaviorEvalArgs(['--mock'])
+    expect(base.mock).toBe(true)
+    expect(base.strictFirstAttempt).toBeUndefined()
+
+    const strict = parseBehaviorEvalArgs(['--strict-first-attempt', '--repeat', '4'])
+    expect(strict.mock).toBe(false)
+    expect(strict.repeat).toBe(4)
+    expect(strict.strictFirstAttempt).toBe(true)
   })
 })

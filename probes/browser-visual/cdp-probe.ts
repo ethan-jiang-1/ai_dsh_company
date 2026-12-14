@@ -1569,6 +1569,9 @@ try {
               if (Array.isArray(tabContrast?.unparsed) && tabContrast.unparsed.length > 0) {
                 layoutFailures.push(`hq-wcag-contrast-tab${String(idx)} ${theme}: unparsed computed colors ${JSON.stringify(tabContrast.unparsed)}`)
               }
+              if ((tabContrast?.checkedCount ?? 0) < 6) {
+                layoutFailures.push(`hq-wcag-contrast-tab${String(idx)} ${theme}: checkedCount=${String(tabContrast?.checkedCount ?? 0)} < 6`)
+              }
               if (Array.isArray(tabContrast?.issues) && tabContrast.issues.length > 0) {
                 layoutFailures.push(`hq-wcag-contrast-tab${String(idx)} ${theme}: below WCAG AA 4.5:1 ${JSON.stringify(tabContrast.issues)}`)
               }

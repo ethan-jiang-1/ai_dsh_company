@@ -38,7 +38,7 @@ const USAGE = `用法：
   tsx checks/lanes/behavior-eval.entry.ts --mock [--case <id>] [--all] [--repeat 3]
   source tools/dev/env.sh && tsx checks/lanes/behavior-eval.entry.ts [--case <id>] [--all] [--repeat 3] `
   + '[--model deepseek-chat] [--reasoning-effort <level>] [--baseline <report.json>] '
-  + '[--out <runtime/reports/eval/...json>] [--wall 300]'
+  + '[--out <runtime/reports/eval/...json>] [--wall 300] [--strict-first-attempt]'
 
 const opts = parseBehaviorEvalArgs(process.argv.slice(2))
 if (opts.help) {
@@ -237,6 +237,8 @@ console.log(
 console.log(
   `Summary: pass@${String(opts.repeat)}=${report.summary.meanPassAtK.toFixed(4)} `
   + `pass^${String(opts.repeat)}=${report.summary.meanPassPowerK.toFixed(4)} `
+  + `firstAttempt=${report.summary.meanFirstAttemptRate.toFixed(4)} `
+  + `retryMasked=${String(report.summary.totalRetryMasked)} (${(report.summary.retryMaskedRate * 100).toFixed(1)}%) `
   + `CI95=[${report.summary.overallCi95.lower.toFixed(4)}, ${report.summary.overallCi95.upper.toFixed(4)}]`,
 )
 if (report.comparison !== null) {
@@ -246,6 +248,13 @@ if (report.comparison !== null) {
     + `(pass=${String(nfr.pass)}, coreVeto=${String(nfr.coreVeto)}, significantGain=${String(noiseFloor.significantGain)})`,
   )
   if (!nfr.pass) process.exit(1)
+}
+if ((opts.mock || opts.strictFirstAttempt === true) && report.summary.totalRetryMasked > 0) {
+  console.error(
+    `behavior-eval: retry-masked gate FAIL (totalRetryMasked=${String(report.summary.totalRetryMasked)}, `
+    + `rate=${(report.summary.retryMaskedRate * 100).toFixed(1)}%)`,
+  )
+  process.exit(1)
 }
 if (report.summary.meanPassPowerK < 1) {
   console.error(`behavior-eval: suite consistency pass^${String(opts.repeat)} < 1.0 (${report.summary.meanPassPowerK.toFixed(4)})`)

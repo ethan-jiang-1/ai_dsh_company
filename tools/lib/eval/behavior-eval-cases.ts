@@ -272,6 +272,7 @@ export interface ParsedBehaviorEvalArgs {
   wall: number
   preflightOnly?: boolean
   all?: boolean
+  strictFirstAttempt?: boolean
 }
 
 /**
@@ -289,10 +290,18 @@ export function parseBehaviorEvalArgs(argv: readonly string[]): ParsedBehaviorEv
   const help = argv.includes('--help') || argv.includes('-h')
   const preflightOnly = argv.includes('--preflight-only')
   const all = argv.includes('--all')
+  const strictFirstAttempt = argv.includes('--strict-first-attempt')
 
   for (let i = 0; i < argv.length; i += 1) {
     const token = String(argv[i])
-    if (token === '--mock' || token === '--help' || token === '-h' || token === '--preflight-only' || token === '--all') continue
+    if (
+      token === '--mock'
+      || token === '--help'
+      || token === '-h'
+      || token === '--preflight-only'
+      || token === '--all'
+      || token === '--strict-first-attempt'
+    ) continue
     if (token === '--case') { cases.push(requireArgValue(argv, i, token)); i += 1; continue }
     if (token === '--repeat') { repeat = Number(requireArgValue(argv, i, token)); i += 1; continue }
     if (token === '--model') { model = requireArgValue(argv, i, token); i += 1; continue }
@@ -320,6 +329,7 @@ export function parseBehaviorEvalArgs(argv: readonly string[]): ParsedBehaviorEv
     wall,
     ...(preflightOnly ? { preflightOnly: true } : {}),
     ...(all ? { all: true } : {}),
+    ...(strictFirstAttempt ? { strictFirstAttempt: true } : {}),
   }
 }
 

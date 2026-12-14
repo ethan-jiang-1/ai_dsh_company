@@ -76,6 +76,7 @@ export default defineConfig({
     }),
   ],
   test: {
+    allowOnly: false,
     include: ['tests/**/*.spec.{ts,tsx}'],
     setupFiles: [
       './tests/support/single-react.ts',

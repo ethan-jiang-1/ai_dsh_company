@@ -33,7 +33,9 @@ import { trackReturnToMain } from '../../packages/company-pack/src/client/contra
 import { DELEGATION_TOOL_KEYS } from '../../packages/company-pack/src/client/wiring/delegation-keys.ts'
 import { TEAM_TOOL_KEYS } from '../../packages/company-pack/src/client/ui/TeamToolCard.tsx'
 import { S1_CLIENT_SURFACE_IDS, S1_TOOL_KEYS } from '../../packages/company-pack/src/client/ux/register-s1-ux.ts'
-import { COMPANY_HQ_PANEL_ID } from '../../packages/company-pack/src/client/ux/company-hq.tsx'
+import { COMPANY_HQ_CULTIVATION_SLOT, COMPANY_HQ_PANEL_ID } from '../../packages/company-pack/src/client/ux/company-hq.tsx'
+
+const UPSTREAM_SUBAGENT_CHAT_ID = '@deepseek-ai/dsh-client-ui-subagent'
 import { COMPANY_TURN_TAIL_ID } from '../../packages/company-pack/src/client/ux/company-turn-tail.tsx'
 import { COMPANY_MOTION_PROTOCOL, COMPANY_ROLE_PROTOCOL, MOTION_TAB_ID, ROLE_TAB_ID } from '../../packages/company-pack/src/client/ux/company-resources.tsx'
 import { COMPANY_REQ_RULE_ID, COMPANY_ROLE_RULE_ID } from '../../packages/company-pack/src/client/ux/company-user-text.tsx'
@@ -182,6 +184,31 @@ function companySlotCounts(slots: SlotsLike): Record<string, number> {
   }
 }
 
+function fullCompanySlotCounts(slots: SlotsLike): Record<string, number> {
+  const base = companySlotCounts(slots)
+  const byLocale = (slot: string): number =>
+    slots.entries(slot).filter(e => e.locale === COMPANY_NS).length
+  const { layer0Shadows: _combinedLayer0, ...baseRest } = base
+  return {
+    ...baseRest,
+    settingsOpenDocument: slots.entries('settings.action').filter(e => e.locale === COMPANY_NS && e.options.id === 'open-document').length,
+    settingsDevTools: slots.entries('settings.general.item').filter(e => e.locale === COMPANY_NS && e.options.id === 'developer-tools').length,
+    inputLeft: byLocale('conversation.input.left'),
+    assistantActions: byLocale('conversation.chat.assistant-actions'),
+    sidebarBrandMark: byLocale('sidebar.brand.mark'),
+    sidebarBrandName: byLocale('sidebar.brand.name'),
+    sessionLeading: byLocale('sidebar.session.row.leading'),
+    tabMenuItem: byLocale('sidebar.right.tab.menu.item'),
+    tabDocActions: byLocale('sidebar.right.tab.document.actions'),
+    subagentChatTitle: slots.entries('sidebar.right.pane.tab.title')
+      .filter(e => e.locale === COMPANY_NS && e.options.key === UPSTREAM_SUBAGENT_CHAT_ID).length,
+    textInteraction: byLocale('conversation.chat.text-interaction'),
+    hqCultivation: byLocale(COMPANY_HQ_CULTIVATION_SLOT),
+    signoffComposer: slots.entries('conversation.composer')
+      .filter(e => e.locale === COMPANY_NS && e.options.id === undefined).length,
+  }
+}
+
 async function withOpenInAppFetchStub(run: () => Promise<void>): Promise<void> {
   const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
     const raw = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
@@ -279,7 +306,8 @@ describe('company client runtime surface, HMR unload/reload, and scoped dependen
     expect(JSON.parse(localStorage.getItem(HEARTBEAT_KEY) ?? '{}')).toEqual({})
   })
 
-  fullCompanyClientTest('full-peer FULL_COMPANY_ROSTER boots with every enabled upstream peer active and zero disabled UI packages', async ({ mock, start }) => {
+  const fullCompanyText = 'full-peer FULL_COMPANY_ROSTER boots with every enabled upstream peer active, preserves all active company slot families on reload, and clears all state on unload'
+  fullCompanyClientTest(fullCompanyText, async ({ mock, start }) => {
     await withOpenInAppFetchStub(async () => {
       mock.load({ unary: { 'workspaceFiles/read': ok({ text: '', eof: true }) } })
       const client = await start()
@@ -293,8 +321,33 @@ describe('company client runtime surface, HMR unload/reload, and scoped dependen
       expect(loaderNames).toContain('dsh-company-pack')
       expect(client.connection.state.getSnapshot()).toBe('connected')
 
-      await client.reload('dsh-company-pack')
+      const slots = client.ctx.get('slots') as SlotsLike
+      const tabs = client.ctx.get('sidebarRightTabs') as TabsLike
+      const beforeCounts = fullCompanySlotCounts(slots)
+      const beforeTabs = tabs.entries().map(t => t.id).filter(id => id.startsWith('dsh-company-pack/'))
+      expect(beforeTabs).toEqual(['dsh-company-pack/ops', 'dsh-company-pack/archive', MOTION_TAB_ID, ROLE_TAB_ID])
+      for (const [k, v] of Object.entries(beforeCounts)) {
+        // `hqCultivation` is declared on `main` (`children`), so it activates on HQ mount (`0` at idle boot).
+        if (k === 'hqCultivation') expect(v).toBe(0)
+        else expect(v, `full-peer slot group ${k} must mount (>0) before reload`).toBeGreaterThan(0)
+      }
       expect(document.querySelectorAll('style[data-company-pack="styles"]').length).toBe(1)
+      expect(localStorage.getItem(HEARTBEAT_KEY)).not.toBeNull()
+
+      await client.reload('dsh-company-pack')
+      expect(fullCompanySlotCounts(slots)).toEqual(beforeCounts)
+      expect(tabs.entries().map(t => t.id).filter(id => id.startsWith('dsh-company-pack/'))).toEqual(beforeTabs)
+      expect(document.querySelectorAll('style[data-company-pack="styles"]').length).toBe(1)
+      expect(localStorage.getItem(HEARTBEAT_KEY)).not.toBeNull()
+
+      await client.unload('dsh-company-pack')
+      const afterUnloadCounts = fullCompanySlotCounts(slots)
+      for (const [k, v] of Object.entries(afterUnloadCounts)) {
+        expect(v, `full-peer slot group ${k} leaked after TestClient.unload`).toBe(0)
+      }
+      expect(tabs.entries().filter(t => t.id.startsWith('dsh-company-pack/'))).toEqual([])
+      expect(document.querySelectorAll('style[data-company-pack="styles"]').length).toBe(0)
+      expect(JSON.parse(localStorage.getItem(HEARTBEAT_KEY) ?? '{}')).toEqual({})
     })
   })
 

@@ -17,7 +17,9 @@ const ALLOWED = new Map([
   ['tests/lib/accounting/ledger.spec.ts', 'dev-only live 台账：预期 3 例（dev home）/ 0 例（fresh clone）'],
   ['tests/tools/refactor-drift.spec.ts', '源码解析夹具字符串里的 it.todo（非真用例）：预期 0 例'],
 ])
-const TOKENS = [/\b(?:describe|it|test)\.(?:skipIf|skip|todo)\(/]
+export const SKIP_BUDGET_TOKENS: readonly RegExp[] = [
+  /\b(?:describe|it|test|[A-Za-z0-9_]*[Tt]est)\.(?:skipIf|runIf|skip|todo|only)\(/,
+]
 /** 登记文件里 `it.todo(` 的**声明**出现次数（0 = 只允许夹具字符串那一处由 fixture 计数声明）。 */
 const DECLARED_TODO = new Map([
   ['tests/lib/accounting/ledger.spec.ts', 0],
@@ -30,7 +32,9 @@ function specFiles(): string[] {
     for (const entry of readdirSync(join(ROOT, rel), { withFileTypes: true })) {
       const child = `${rel}/${entry.name}`
       if (entry.isDirectory()) walk(child)
-      else if (entry.name.endsWith('.spec.ts') && child !== 'tests/repo/budget/skip-budget.spec.ts') out.push(child)
+      else if (/\.(?:spec\.tsx?|test\.ts)$/.test(entry.name) && child !== 'tests/repo/budget/skip-budget.spec.ts') {
+        out.push(child)
+      }
     }
   }
   walk('tests')
@@ -60,7 +64,7 @@ describe('skip 预算（新增 skip 必须登记预期 N）', () => {
   it('只有登记过的 spec 允许 skip，且登记文件写明预期', () => {
     const offenders = specFiles().filter((rel) => {
       const text = readFileSync(join(ROOT, rel), 'utf8')
-      return TOKENS.some(token => token.test(text))
+      return SKIP_BUDGET_TOKENS.some(token => token.test(text))
     })
     expect([...offenders].sort()).toEqual([...ALLOWED.keys()].sort())
     for (const [rel, expectation] of ALLOWED) {
@@ -87,5 +91,14 @@ describe('skip 预算（新增 skip 必须登记预期 N）', () => {
       expect(expected, `${rel} 缺“预期 N 例”`).toBeDefined()
       expect(count, `${rel} 的 skip 块有 ${String(count)} 个 it，注释预期 ${String(expected)} 例`).toBe(Number(expected))
     }
+  })
+
+  it('扩展正则捕获 .only / .runIf 与自定义 *Test.skip，同时放行 check.skip', () => {
+    const matchesBudget = (sample: string): boolean => SKIP_BUDGET_TOKENS.some(token => token.test(sample))
+    expect(matchesBudget(['it', ".only('focused', () => {})"].join(''))).toBe(true)
+    expect(matchesBudget(['describe', ".runIf(flag)('cond', () => {})"].join(''))).toBe(true)
+    expect(matchesBudget(['clientTest', ".skip('bypassed', () => {})"].join(''))).toBe(true)
+    expect(matchesBudget(['fullCompanyClientTest', ".todo('deferred')"].join(''))).toBe(true)
+    expect(matchesBudget("check.skip('V3 跳过', '无输入面')")).toBe(false)
   })
 })

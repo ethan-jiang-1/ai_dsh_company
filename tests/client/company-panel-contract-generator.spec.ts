@@ -1479,35 +1479,52 @@ describe('company panel contract generator (all registered panels × real SlotRe
     }
   })
 
-  clientTest('session/follow stream failure via mock.streams.fail() does not crash company runtime and recovers on re-retain', async ({ mock, start }) => {
-    const sessId = 'sess-follow-drop' as SessionId
+  clientTest('mounted OpsHubTab/AttentionTab renders StreamErrorNotice, preserves projection data, and recovers when session/follow, workspace/follow, and session/control fail', async ({ mock, start }) => {
+    const sessA = 'sess-follow-drop' as SessionId
+    const sessB = 'sess-follow-recovery' as SessionId
+    const sessStandby = 'sess-follow-blank-standby' as SessionId
+    const streamDropMessage = 'simulated-follow-drop'
     mock.load({
       unary: {
         'session/list': ok({
           items: [
-            { sessionId: sessId, title: 'Follow Drop CEO', cwd: '/tmp/ws-follow', running: false, blank: false, updatedAt: Date.parse('2026-12-01T10:00:00Z') },
+            { sessionId: sessA, title: 'Follow Drop CEO', cwd: '/tmp/ws-follow', running: false, blank: false, updatedAt: Date.parse('2026-12-01T10:00:00Z') },
+            { sessionId: sessB, title: 'Follow Recovery CEO', cwd: '/tmp/ws-follow', running: false, blank: false, updatedAt: Date.parse('2026-12-01T10:01:00Z') },
+            { sessionId: sessStandby, title: 'Standby', cwd: '/tmp/ws-follow', running: false, blank: true, updatedAt: Date.parse('2026-12-01T09:59:00Z') },
           ],
         }),
-        'session/create': ok({ sessionId: 'sess-follow-blank-standby' }),
+        'session/create': ok({ sessionId: sessStandby }),
         'workspaceFiles/read': ok({ text: '', eof: true }),
+        'workspaceFiles/list': ok({ entries: [] }),
+        'commands/execute': ok({ result: { kind: 'success', text: 'CHECK_OK' } }),
         'session/page': ok({ records: [], hasMore: false }),
+        'settings/mutate': ok({
+          autoGenerate: false, ns: 'locale', schema: {}, value: { preference: 'en' },
+          applies: 'live', secrets: [], revision: 1,
+        }),
       },
       stream: {
         'workspace/follow': openStream([{
           type: 'baseline',
           value: {
-            items: [{ workspaceId: 'ws-follow', path: '/tmp/ws-follow', title: 'Follow WS', sessionIds: [sessId], createdAt: '2026-12-01T00:00:00Z', updatedAt: '2026-12-01T10:00:00Z' }],
+            items: [{ workspaceId: 'ws-follow', path: '/tmp/ws-follow', title: 'Follow WS', sessionIds: [sessA, sessB, sessStandby], createdAt: '2026-12-01T00:00:00Z', updatedAt: '2026-12-01T10:00:00Z' }],
             archivedSessionIds: [],
             pinnedSessionIds: [],
           },
         }]),
         'session/control': openStream([{
           type: 'baseline',
-          value: { projections: { [sessId]: { asOfSeq: 0, values: { agentPreset: 'ceo' } } } },
+          value: {
+            projections: {
+              [sessA]: { asOfSeq: 0, values: { agentPreset: 'ceo' } },
+              [sessB]: { asOfSeq: 0, values: { agentPreset: 'ceo' } },
+              [sessStandby]: { asOfSeq: 0, values: { agentPreset: 'ceo' } },
+            },
+          },
         }]),
         'session/follow': openStream([{
           type: 'snapshot',
-          header: { version: 3, id: sessId, createdAt: Date.parse('2026-12-01T10:00:00Z'), cwd: '/tmp/ws-follow', isSeeded: false },
+          header: { version: 3, id: sessA, createdAt: Date.parse('2026-12-01T10:00:00Z'), cwd: '/tmp/ws-follow', isSeeded: false },
           cursor: -1,
           records: [],
           hasMore: false,
@@ -1520,19 +1537,84 @@ describe('company panel contract generator (all registered panels × real SlotRe
     const client = await start()
     const bootedSessions = client.ctx.get('sessions')!
     await bootedSessions.refresh()
-    const handle = bootedSessions.retain(sessId, { source: 'mainView' })
+    const handle = bootedSessions.retain(sessA, { source: 'mainView' })
     await mock.streams.opened('session/follow', 1)
-
-    const failedStreams = mock.streams.fail('session/follow', new Error('simulated-follow-drop'))
-    expect(failedStreams).toBeGreaterThanOrEqual(1)
-    await mock.streams.drained('session/follow')
-    await flushMicrotasks(6)
-    handle.release()
+    await mock.streams.opened('workspace/follow', 1)
+    await mock.streams.opened('session/control', 1)
 
     const slots = client.ctx.get('slots') as SlotsRegistry
-    expect(discoverCompanyPanels(slots).length).toBeGreaterThanOrEqual(2)
+    const locale = client.ctx.get('locale') as LocaleController
+    locale.setLocale('en')
 
-    const nextHandle = bootedSessions.retain(sessId, { source: 'mainView' })
+    const opsPanel = discoverCompanyPanels(slots).find(p => p.key === 'dsh-company-pack/ops')
+    expect(opsPanel, 'dsh-company-pack/ops must be registered').toBeDefined()
+
+    const harness = await createRealRendererHarness(locale)
+    harness.registerPanels([opsPanel!])
+    const refA = await harness.seedSession({
+      id: sessA,
+      title: 'Follow Drop CEO',
+      cwd: '/tmp/ws-follow',
+      preset: 'ceo',
+      retainedMain: true,
+      agentTeamMembers: [{ name: 'PreservedSeatMarker', agentId: 'child-vp', role: 'vp-eng' }],
+    })
+    const refB = await harness.seedSession({
+      id: sessB,
+      title: 'Follow Recovery CEO',
+      cwd: '/tmp/ws-follow',
+      preset: 'ceo',
+      retainedMain: true,
+      agentTeamMembers: [{ name: 'RecoveredSeatMarker', agentId: 'child-cmo', role: 'cmo' }],
+    })
+
+    const renderSlotView = harness.rt.renderSlot.bind(harness.rt) as (
+      slot: string,
+      ownerProps: Record<string, unknown>,
+      opts: { readonly entryKey: string; readonly session: typeof refA },
+    ) => {
+      container: HTMLElement
+      update: (ownerProps: Record<string, unknown>, opts: { readonly entryKey: string; readonly session: typeof refA }) => void
+    }
+    const view = renderSlotView('sidebar.right.pane.tab', buildOwnerProps({ panel: opsPanel!, sessionId: sessA }), {
+      entryKey: opsPanel!.key,
+      session: refA,
+    })
+    await flushMicrotasks(8)
+    await mock.streams.opened('session/follow', 1)
+    expect(view.container.textContent ?? '').toContain('PreservedSeatMarker')
+    expect(view.container.textContent ?? '').not.toContain(streamDropMessage)
+
+    // Drop all three live streams while OpsHubTab + inline AttentionTab remain mounted
+    expect(mock.streams.fail('session/follow', new Error(streamDropMessage))).toBeGreaterThanOrEqual(1)
+    expect(mock.streams.fail('workspace/follow', new Error('simulated-ws-drop'))).toBeGreaterThanOrEqual(1)
+    expect(mock.streams.fail('session/control', new Error('simulated-ctrl-drop'))).toBeGreaterThanOrEqual(1)
+    await Promise.all([
+      mock.streams.drained('session/follow'),
+      mock.streams.drained('workspace/follow'),
+      mock.streams.drained('session/control'),
+    ])
+    await flushMicrotasks(10)
+
+    const errorDomText = view.container.textContent ?? ''
+    expect(errorDomText).toContain(streamDropMessage)
+    const statusBanner = view.container.querySelector('[role="status"]')
+    expect(statusBanner?.textContent ?? '').toContain(streamDropMessage)
+    // Projected team seat stays visible when live stream drops (BUG-105)
+    expect(errorDomText).toContain('PreservedSeatMarker')
+
+    // Switch session on mounted OpsHubTab + re-retain cleanly -> streamError clears and new session renders
+    view.update(buildOwnerProps({ panel: opsPanel!, sessionId: sessB }), {
+      entryKey: opsPanel!.key,
+      session: refB,
+    })
+    await flushMicrotasks(10)
+    const recoveredDomText = view.container.textContent ?? ''
+    expect(recoveredDomText).toContain('RecoveredSeatMarker')
+    expect(recoveredDomText).not.toContain(streamDropMessage)
+
+    handle.release()
+    const nextHandle = bootedSessions.retain(sessB, { source: 'mainView' })
     await flushMicrotasks(6)
     expect(nextHandle.binding).toBeDefined()
     nextHandle.release()

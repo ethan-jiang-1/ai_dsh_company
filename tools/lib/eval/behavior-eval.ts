@@ -477,6 +477,9 @@ export interface SuiteTrialsSummary {
   meanPassRate: number
   meanPassAtK: number
   meanPassPowerK: number
+  meanFirstAttemptRate: number
+  totalRetryMasked: number
+  retryMaskedRate: number
   pooledWithinCaseSigma: number
   overallCi95: WilsonInterval
   cases: Record<string, CaseMetricsSummary>
@@ -535,6 +538,9 @@ export function summarizeCaseTrials(
   const meanPassRate = caseList.reduce((sum, item) => sum + item.passRate, 0) / caseList.length
   const meanPassAtK = caseList.reduce((sum, item) => sum + item.passAtK, 0) / caseList.length
   const meanPassPowerK = caseList.reduce((sum, item) => sum + item.passPowerK, 0) / caseList.length
+  const totalRetryMasked = caseList.reduce((sum, item) => sum + item.retryMaskedCount, 0)
+  const retryMaskedRate = totalTrials === 0 ? 0 : totalRetryMasked / totalTrials
+  const meanFirstAttemptRate = caseList.reduce((sum, item) => sum + item.firstAttemptRate, 0) / caseList.length
   const pooledWithinCaseSigma = Math.sqrt(
     caseList.reduce((sum, item) => sum + item.withinCaseSem * item.withinCaseSem, 0) / (caseList.length * caseList.length),
   )
@@ -547,6 +553,9 @@ export function summarizeCaseTrials(
     meanPassRate,
     meanPassAtK,
     meanPassPowerK,
+    meanFirstAttemptRate,
+    totalRetryMasked,
+    retryMaskedRate,
     pooledWithinCaseSigma,
     overallCi95: wilsonInterval(totalSuccess, totalTrials),
     cases,
