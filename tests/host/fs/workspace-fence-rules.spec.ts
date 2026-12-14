@@ -69,6 +69,27 @@ describe('公司角色的工作区读围栏（判据）', () => {
     expect(fenceVerdict({ ...base, tool: 'read', args: { file_path: join(ws, 'sneaky/motion-ledger.md') } }).kind).toBe('deny')
   })
 
+  it('重音/组合字符路径不做前置规范化：带重音名的 symlink 仍按物理真身拦截、带重音工作区不误拒', () => {
+    const accentedWs = join(root, 'wörkspace-acc')
+    mkdirSync(join(accentedWs, '.dsh-company/kb'), { recursive: true })
+    writeFileSync(join(accentedWs, '.dsh-company/kb/note.md'), '# note\n')
+    expect(fenceVerdict({
+      cwd: accentedWs,
+      allowedRoots: [content],
+      isCompanySession: true,
+      tool: 'read',
+      args: { file_path: join(accentedWs, '.dsh-company/kb/note.md') },
+    }).kind).toBe('allow')
+
+    const accentedLink = 'café-link'
+    symlinkSync(other, join(ws, accentedLink))
+    expect(fenceVerdict({
+      ...base,
+      tool: 'read',
+      args: { file_path: join(ws, accentedLink, 'motion-ledger.md') },
+    }).kind).toBe('deny')
+  })
+
   it('`..` 在 symlink 之后按物理语义判（词法折叠会放过这条绕过）', () => {
     // <ws>/sneaky -> <root>/other；`sneaky/../motion-ledger.md` 物理上是 <root>/motion-ledger.md（界外），
     // 词法折叠却得到 <ws>/motion-ledger.md（界内）——vendor 的 read 按物理拼写解析，围栏必须同口径。
@@ -96,11 +117,40 @@ describe('公司角色的工作区读围栏（判据）', () => {
     expect(fenceVerdict({ ...base, tool: 'read', args: { file_path: '   ' } })).toEqual({ kind: 'allow' })
   })
 
-  it('fencedPathsOf 按工具取路径键（键名漂移 ⇒ 取不到 ⇒ 静默放行，属于已知弱面）', () => {
+  it('fencedPathsOf 收集工具的全部路径别名键（防多键短路遮蔽）', () => {
     expect(fencedPathsOf('read', { file_path: '/a' })).toEqual(['/a'])
     expect(fencedPathsOf('glob', { pattern: '*', path: '/b' })).toEqual(['/b'])
     expect(fencedPathsOf('grep', { pattern: '*', include: '*.ts' })).toEqual([])
-    expect(fencedPathsOf('read', { filePath: '/a' })).toEqual([])
+    expect(fencedPathsOf('read', { filePath: '/a' })).toEqual(['/a'])
+    expect(fencedPathsOf('write', { file_path: '/ok.md', path: '/etc/passwd' })).toEqual(['/ok.md', '/etc/passwd'])
+  })
+
+  it('fencedPathsOf 多键绕过、RTL 控制符与 hostOwnedWorkspaceWrite 大小写/嵌套路径全部拒绝', () => {
+    // 1. write 同时传入合法 file_path 与越界 path 时不准放行
+    expect(fenceVerdict({
+      ...base,
+      tool: 'write',
+      args: { file_path: join(ws, 'notes/ok.md'), path: join(other, 'secret.md') },
+    }).kind).toBe('deny')
+
+    // 2. 路径带 Unicode bidi 控制符（RTL U+202E）直接拒绝
+    expect(fenceVerdict({
+      ...base,
+      tool: 'write',
+      args: { file_path: join(ws, 'notes/\u202eok.md') },
+    }).kind).toBe('deny')
+    expect(fenceVerdict({
+      ...base,
+      tool: 'write',
+      args: { file_path: join(ws, 'notes/link\u200bok.md') },
+    }).kind).toBe('deny')
+
+    // 3. 大写与嵌套深度的 host/人所有文件全部命中
+    expect(hostOwnedWorkspaceWrite(ws, join(ws, '.DSH-COMPANY/BUNDLE.JSON'))).toContain('host-owned')
+    expect(hostOwnedWorkspaceWrite(ws, join(ws, '.dsh-company/STARTUP.JSON'))).toContain('host-owned')
+    expect(hostOwnedWorkspaceWrite(ws, join(ws, 'sub/.dsh-company/startup.json'))).toContain('host-owned')
+    expect(hostOwnedWorkspaceWrite(ws, join(ws, 'sub/.dsh-company/kb/deliverables-index.json'))).toContain('host-owned')
+    expect(hostOwnedWorkspaceWrite(ws, join(ws, '.DSH-COMPANY/OVERRIDES/foo.md'))).toContain('human-owned')
   })
 
   // 负例留证 2026-12-05：BUG-527 —— FENCED_TOOLS 缺 working_directory 或未按 anchorRoot 锚定 ⇒ cd 到盘外目录放行，本用例红；补齐后绿。BUG-527
@@ -203,6 +253,32 @@ describe('公司角色的工作区读围栏（判据）', () => {
     // 生产接线给了不可变锚点、会话 cwd 解析不到时，判据面仍要能判：界内放行、界外 deny
     expect(fenceVerdict({ ...base, cwd: undefined, anchorRoot: ws, tool: 'read', args: { file_path: '.dsh-company/kb/company.md' } })).toEqual({ kind: 'allow' })
     expect(fenceVerdict({ ...base, cwd: undefined, anchorRoot: ws, tool: 'read', args: { file_path: join(other, 'motion-ledger.md') } }).kind).toBe('deny')
+  })
+
+  it('带重音符号的符号链接越界不绕过，且带重音/APFS NFD 的工作区内路径不误杀', () => {
+    const extTarget = join(other, 'outside-secret.md')
+    writeFileSync(extTarget, '# secret\n')
+    const cafeNfcLink = join(ws, 'caf\u00e9-link.md')
+    const cafeNfdLink = join(ws, 'cafe\u0301-nfd-link.md')
+    const invisibleLink = join(ws, 'link\u200b-trap.md')
+    symlinkSync(extTarget, cafeNfcLink)
+    symlinkSync(extTarget, cafeNfdLink)
+    symlinkSync(extTarget, invisibleLink)
+
+    expect(fenceVerdict({ ...base, tool: 'read', args: { file_path: cafeNfcLink } }).kind).toBe('deny')
+    expect(fenceVerdict({ ...base, tool: 'read', args: { file_path: cafeNfdLink } }).kind).toBe('deny')
+    expect(fenceVerdict({ ...base, tool: 'read', args: { file_path: invisibleLink } }).kind).toBe('deny')
+
+    const accentedWs = join(root, 'Ren\u00e9-ws')
+    mkdirSync(join(accentedWs, 'docs'), { recursive: true })
+    writeFileSync(join(accentedWs, 'docs', 'notes.md'), '# ok\n')
+    expect(fenceVerdict({
+      ...base,
+      cwd: accentedWs,
+      anchorRoot: accentedWs,
+      tool: 'read',
+      args: { file_path: join(accentedWs, 'docs', 'notes.md') },
+    })).toEqual({ kind: 'allow' })
   })
 
 })

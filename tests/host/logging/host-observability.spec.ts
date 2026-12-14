@@ -1,5 +1,8 @@
 import { Context } from '@deepseek-ai/cordis'
 import { Session, SessionId, SessionStore, pluginRecordOf } from '@deepseek-ai/dsh-session'
+import { mountAgentLoopTestDependencies, mountAgentLoopTestHarness } from '@deepseek-ai/dsh-agent-loop-testkit'
+import { defineContentToolFixture, executeModelToolFixture } from '@deepseek-ai/dsh-tool-testkit'
+import { ToolCallId } from '../../../vendor/dsh/packages/llm/llm/src/index.ts'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -18,7 +21,16 @@ import { registerClientDiagnostics } from '../../../packages/company-pack/src/ho
 import { createCompanyLanguageState } from '../../../packages/company-pack/src/host/language/company-language.ts'
 import { LEASE_HEARTBEAT_MS, acquireCompanyLease, leasePath, readCompanyLeaseStatus } from '../../../packages/company-pack/src/host/run-bundle/lease.ts'
 import { unblockCompanyWrites } from '../../../packages/company-pack/src/host/run-bundle/write-gate.ts'
-import { assertEnglishUiClean } from '../../support/i18n-assertions.ts'
+const CJK_IDEOGRAPH_RE = /[\u3400-\u9fff]/u
+const CHINESE_PUNCT_RE = /[、；：（）「」【】，。？！《》“”]/u
+const RAW_ISO_TIMESTAMP_RE = /\d{4}-\d{2}-\d{2}T\d{2}:/
+
+function assertEnglishUiClean(rendered: string, context = 'rendered en output'): void {
+  expect(rendered.trim(), `${context}: expected non-empty output`).not.toBe('')
+  expect(rendered, `${context}: leaked CJK characters`).not.toMatch(CJK_IDEOGRAPH_RE)
+  expect(rendered, `${context}: leaked Chinese punctuation`).not.toMatch(CHINESE_PUNCT_RE)
+  expect(rendered, `${context}: leaked raw ISO timestamp`).not.toMatch(RAW_ISO_TIMESTAMP_RE)
+}
 
 const tempDirs: string[] = []
 function makeTempDir(prefix: string): string {
@@ -111,36 +123,58 @@ describe('Host 原生留痕层（host-observability）', () => {
 
     const ctx = new Context()
     const hostLog = installCompanyHostLogger(ctx, home, { workspace: ws })
-    let handler: ((exec: unknown, next: () => Promise<{ kind: 'allow' }>) => Promise<{ kind: string }>) | undefined
-    const fakeCtx = Object.assign(ctx, {
-      on: (event: string, fn: (exec: unknown, next: () => Promise<{ kind: 'allow' }>) => Promise<{ kind: string }>) => {
-        if (event === 'tools/pre-execute') handler = fn
-        return () => {}
+    await mountAgentLoopTestDependencies(ctx, { tools: { mode: 'native' } })
+    ctx.tools.register(defineContentToolFixture({
+      name: 'present',
+      description: 'fixture present',
+      parameters: {
+        files: {
+          type: 'array',
+          items: {
+            type: 'object',
+            additionalProperties: true,
+            properties: { path: { type: 'string' } },
+          },
+        },
       },
-    })
-    registerPrdGate(fakeCtx)
+      async execute() { return [{ type: 'text', text: 'ok' }] },
+    }))
+    const harness = await mountAgentLoopTestHarness(ctx)
+    const agent = await harness.create(SessionId('sess-gate-1'), {}, { cwd: ws })
 
-    const session = Session.create(SessionId('sess-gate-1'))
-    const nextAllow = async () => ({ kind: 'allow' as const })
+    const runWithGate = async (
+      callId: string,
+      path: string,
+      overrides: Parameters<typeof registerPrdGate>[1] = {},
+    ) => {
+      const gateFiber = ctx.plugin({
+        inject: ['tools'],
+        apply: (child) => { registerPrdGate(child, overrides) },
+      })
+      await gateFiber
+      try {
+        return await executeModelToolFixture(ctx, {
+          callId: ToolCallId(callId),
+          name: 'present',
+          arguments: { files: [{ path }] },
+          agent,
+          signal: new AbortController().signal,
+        })
+      } finally {
+        await gateFiber.dispose()
+      }
+    }
 
     // 1. deny 分支（非法 numbering）
-    const denyRes = await handler!({
-      name: 'present',
-      arguments: { files: [{ path: join(ws, '.dsh-company', 'deliverables', 'bad-slug', 'final.md') }] },
-      agent: { session },
-    }, nextAllow)
-    expect(denyRes.kind).toBe('deny')
+    const denyRes = await runWithGate('gate-deny', join(ws, '.dsh-company', 'deliverables', 'bad-slug', 'final.md'))
+    expect(denyRes.isError).toBe(true)
 
     // 2. skip 分支（旧动议无 numbering）
-    const skipRes = await handler!({
-      name: 'present',
-      arguments: { files: [{ path: join(ws, '.dsh-company', 'deliverables', 'old-slug', 'final.md') }] },
-      agent: { session },
-    }, nextAllow)
-    expect(skipRes.kind).toBe('allow')
+    const skipRes = await runWithGate('gate-skip', join(ws, '.dsh-company', 'deliverables', 'old-slug', 'final.md'))
+    expect(skipRes.isError).toBe(false)
 
-    // 3. allow 分支（合法 numbering + 通过校验）：注入读取/校验面，避免夹具被内容模板细节绑架
-    registerPrdGate(fakeCtx, {
+    // 3. allow 分支（合法 numbering + 通过校验）
+    const allowRes = await runWithGate('gate-allow', join(ws, '.dsh-company', 'deliverables', 'ok-slug', 'final.md'), {
       readFile: (_root, rel) => {
         if (rel.endsWith('meta.md')) return { kind: 'text', text: 'numbering: identity\n' }
         if (rel.endsWith('drafts/mrd.md')) return { kind: 'text', text: '# MRD\n' }
@@ -158,28 +192,19 @@ describe('Host 原生留痕层（host-observability）', () => {
         index: { definitions: [], edges: [], counts: { MR: 0, REQ: 0, IF: 0, TC: 0, AC: 0 }, matrix: {}, uncovered: [], exemptedNoGo: [] },
       }),
     })
-    const allowRes = await handler!({
-      name: 'present',
-      arguments: { files: [{ path: join(ws, '.dsh-company', 'deliverables', 'ok-slug', 'final.md') }] },
-      agent: { session },
-    }, nextAllow)
-    expect(allowRes.kind).toBe('allow')
+    expect(allowRes.isError).toBe(false)
 
-    // 4. error 分支（复用同一 ctx：异常捕获后留痕、可读错误进 hostLog 并兜底放行）
-    let errHandler: typeof handler
-    registerPrdGate(Object.assign(ctx, {
-      on: (_event: string, fn: typeof handler) => { errHandler = fn; return () => {} },
-    }), {
+    // 4. error 分支（同步 tools.guard 捕获异常、留痕、打 warn 并 fail-closed 拒绝）
+    const errRes = await runWithGate('gate-error', join(ws, '.dsh-company', 'deliverables', 'ok-slug', 'final.md'), {
       readFile: () => { throw new Error('boom-io') },
     })
-    const errRes = await errHandler!({
-      name: 'present',
-      arguments: { files: [{ path: join(ws, '.dsh-company', 'deliverables', 'ok-slug', 'final.md') }] },
-      agent: { session },
-    }, nextAllow)
-    expect(errRes.kind).toBe('allow')
+    expect(errRes.isError).toBe(true)
+    if (errRes.isError) {
+      expect(errRes.error.message).toContain('fail-closed')
+      expect(errRes.error.message).not.toContain('boom-io')
+    }
 
-    const records = session.snapshotEvents().map(e => pluginRecordOf(e)).filter(Boolean)
+    const records = agent.session.snapshotEvents().map(e => pluginRecordOf(e)).filter(Boolean)
     expect(records.map(r => r?.data)).toEqual([
       expect.objectContaining({ outcome: 'deny', slug: 'bad-slug', reason: 'invalid-numbering' }),
       expect.objectContaining({ outcome: 'skip', slug: 'old-slug', reason: 'no-numbering' }),

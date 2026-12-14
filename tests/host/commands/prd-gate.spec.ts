@@ -14,7 +14,11 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
-import type { PreToolDecision } from '@deepseek-ai/dsh-tools'
+import type { Agent } from '@deepseek-ai/dsh-agent'
+import { SessionId } from '@deepseek-ai/dsh-session'
+import { mountAgentLoopTestDependencies, mountAgentLoopTestHarness } from '@deepseek-ai/dsh-agent-loop-testkit'
+import { defineContentToolFixture, executeModelToolFixture } from '@deepseek-ai/dsh-tool-testkit'
+import { ToolCallId } from '../../../vendor/dsh/packages/llm/llm/src/index.ts'
 import { deliverableOf, gateToolCall, registerPrdGate } from '../../../packages/company-pack/src/host/commands/prd-gate.ts'
 import { checkRequirements } from '../../../packages/company-pack/src/lib/docs/requirements-check.ts'
 import { readCompanyFileAt } from '../../../packages/company-pack/src/host/run-bundle/company-root.ts'
@@ -262,96 +266,210 @@ describe('gateToolCall', () => {
     expect(verdict?.kind).toBe('deny')
     if (verdict?.kind === 'deny') expect(verdict.reason).toContain('解析不到工作目录')
   })
+
+  it('带重音盘根与带重音 slug 的交付物按真实路径读盘，不被规范化误判成 no-meta 放行；含不可见字符一律拒斥', () => {
+    const rootAcc = mkdtempSync(join(tmpdir(), 'prd-gate-acc-'))
+    const accentedWs = join(rootAcc, 'Ren\u00e9-ws')
+    const dir = join(accentedWs, '.dsh-company', 'deliverables', 'caf\u00e9-launch')
+    mkdirSync(join(dir, 'drafts'), { recursive: true })
+    writeFileSync(join(dir, 'meta.md'), 'slug: demo\nnumbering: identity\n')
+    writeFileSync(join(dir, 'drafts/mrd.md'), MRD)
+    writeFileSync(join(dir, 'drafts/prd.md'), PRD)
+    writeFileSync(join(dir, 'final.md'), '# final\n')
+    try {
+      const verdict = gateToolCall(present(accentedWs, join(dir, 'final.md')), {
+        check: badCheck.check,
+        readFile: readCompanyFileAt,
+      })
+      expect(verdict?.kind).toBe('deny')
+      if (verdict?.kind === 'deny') expect(verdict.reason).toContain('caf\u00e9-launch')
+
+      const invisible = gateToolCall(present(accentedWs, '.dsh-company/deliverables/demo/final\u200b.md'), {
+        check: badCheck.check,
+        readFile: readCompanyFileAt,
+      })
+      expect(invisible?.kind).toBe('deny')
+      if (invisible?.kind === 'deny') expect(invisible.reason).toContain('invisible or Unicode bidirectional')
+    } finally {
+      rmSync(rootAcc, { recursive: true, force: true })
+    }
+  })
 })
 
-describe('registerPrdGate', () => {
-  type Exec = { name: string; arguments: unknown; agent?: unknown; signal?: AbortSignal }
-  type Listener = (exec: Exec, next: () => Promise<PreToolDecision>) => Promise<PreToolDecision>
-
+describe('registerPrdGate（真 ToolRuntime）', () => {
   const disposers: Array<() => Promise<void>> = []
   afterEach(async () => {
     while (disposers.length > 0) await disposers.pop()!()
   })
 
-  function mount({
+  function provideService(ctx: Context, name: string, value: unknown): void {
+    const provide = Reflect.get(ctx, 'provide') as (serviceName: string, impl: unknown) => void
+    provide.call(ctx, name, value)
+  }
+
+  function resultText(contentBlocks: readonly { readonly type: string; readonly text?: string }[]): string {
+    return contentBlocks.filter(block => block.type === 'text' && typeof block.text === 'string').map(block => block.text).join('\n')
+  }
+
+  async function mount({
     overrides = {},
     cwd,
     withoutGet = false,
   }: {
     overrides?: Parameters<typeof registerPrdGate>[1]
     cwd?: string | undefined
-    /** 抹掉 Cordis 实例的 `.get` 服务查询面（覆盖「查不到服务 → 回退 header.cwd」兜底）。 */
+    /** 抹掉注册期 `.get` 服务查询面（覆盖「查不到服务 → 回退 header.cwd」兜底）。 */
     withoutGet?: boolean
   } = {}) {
     const ensured: string[] = []
+    let nextCalls = 0
     const ctx = new Context()
     disposers.push(() => ctx.fiber.dispose())
-    if (withoutGet) {
-      Object.defineProperty(ctx, 'get', { configurable: true, value: undefined })
-    }
+    await mountAgentLoopTestDependencies(ctx, { tools: { mode: 'native' } })
+
+    ctx.tools.register(defineContentToolFixture({
+      name: 'present',
+      description: 'fixture present',
+      parameters: {
+        files: {
+          type: 'array',
+          items: {
+            type: 'object',
+            additionalProperties: true,
+            properties: { path: { type: 'string' } },
+          },
+        },
+      },
+      async execute() {
+        nextCalls += 1
+        return [{ type: 'text', text: 'presented' }]
+      },
+    }))
+    ctx.tools.register(defineContentToolFixture({
+      name: 'write',
+      description: 'fixture write',
+      parameters: { files: { type: 'array', items: { type: 'object', additionalProperties: true, properties: {} } } },
+      async execute() {
+        nextCalls += 1
+        return [{ type: 'text', text: 'wrote' }]
+      },
+    }))
+
     if (cwd !== undefined) {
-      ctx.provide('workingDirectory', {
-        ensure: async () => {
+      provideService(ctx, 'workingDirectory', {
+        get: () => {
           ensured.push('workingDirectory')
           return cwd
         },
-      } as never)
+      })
     }
+    if (withoutGet) Object.defineProperty(ctx, 'get', { configurable: true, value: undefined })
     registerPrdGate(ctx, overrides)
-    const listener: Listener = (exec, next) =>
-      (ctx as unknown as {
-        waterfall(thisArg: unknown, event: string, payload: Exec, fallback: () => Promise<PreToolDecision>): Promise<PreToolDecision>
-      }).waterfall(null, 'tools/pre-execute', exec, next)
-    return { listener, ensured, dispose: () => ctx.fiber.dispose() }
+    if (withoutGet) Reflect.deleteProperty(ctx, 'get')
+
+    const harness = await mountAgentLoopTestHarness(ctx)
+    const agents = new Map<string, Agent>()
+    let callCounter = 0
+
+    const getAgent = async (headerCwd?: string): Promise<Agent> => {
+      const key = headerCwd === undefined ? '__none__' : headerCwd
+      const existing = agents.get(key)
+      if (existing !== undefined) return existing
+      const created = await harness.create(
+        SessionId(`prd-gate-${String(agents.size)}-${String(Date.now())}`),
+        {},
+        headerCwd === undefined ? {} : { cwd: headerCwd },
+      )
+      agents.set(key, created)
+      return created
+    }
+
+    const callTool = async (
+      name: string,
+      args: unknown,
+      headerCwd?: string,
+      withoutAgent = false,
+    ): Promise<{ readonly kind: 'allow' | 'deny'; readonly reason: string; readonly nextCalledDelta: number }> => {
+      const before = nextCalls
+      callCounter += 1
+      const agent = withoutAgent ? undefined : await getAgent(headerCwd)
+      const res = await executeModelToolFixture(ctx, {
+        callId: ToolCallId(`pg-${String(callCounter)}`),
+        name,
+        arguments: args,
+        ...(agent === undefined ? {} : { agent }),
+        signal: new AbortController().signal,
+      })
+      const delta = nextCalls - before
+      if (res.isError) return { kind: 'deny', reason: res.error.message, nextCalledDelta: delta }
+      return { kind: 'allow', reason: resultText(res.content), nextCalledDelta: delta }
+    }
+
+    return { ctx, callTool, ensured, dispose: () => ctx.fiber.dispose() }
   }
 
-  it('allow / deny 两条路；内部抛错 → 放行（闸门不卡正常交付）', async () => {
+  it('allow / deny 两条路；内部抛错 → 脱敏 fail-closed 拒绝（绝不放行危险交付）', async () => {
     const { workspace, cleanup } = fixture()
     try {
-      let nextCalled = 0
-      const allow = mount({ overrides: { ...goodCheck, readFile: texts({ meta: 'numbering: identity\n', mrd: MRD, prd: PRD }) } })
-      const verdict = await allow.listener(present(workspace, '.dsh-company/deliverables/2026-11-13-demo/final.md'), async () => { nextCalled += 1; return { kind: 'allow' } })
+      const allow = await mount({ overrides: { ...goodCheck, readFile: texts({ meta: 'numbering: identity\n', mrd: MRD, prd: PRD }) } })
+      const verdict = await allow.callTool('present', { files: [{ path: '.dsh-company/deliverables/2026-11-13-demo/final.md' }] }, workspace)
       expect(verdict.kind).toBe('allow')
-      expect(nextCalled).toBe(1)
+      expect(verdict.nextCalledDelta).toBe(1)
 
-      const deny = mount({ overrides: { ...badCheck, readFile: texts({ meta: 'numbering: identity\n', mrd: MRD, prd: PRD }) } })
-      const denied = await deny.listener(present(workspace, '.dsh-company/deliverables/2026-11-13-demo/final.md'), async () => { throw new Error('must not run') })
+      const deny = await mount({ overrides: { ...badCheck, readFile: texts({ meta: 'numbering: identity\n', mrd: MRD, prd: PRD }) } })
+      const denied = await deny.callTool('present', { files: [{ path: '.dsh-company/deliverables/2026-11-13-demo/final.md' }] }, workspace)
       expect(denied.kind).toBe('deny')
+      expect(denied.nextCalledDelta).toBe(0)
 
-      const throwing = mount({ overrides: { readFile: () => { throw 'boom-str' } } })
-      const passed = await throwing.listener(present(workspace, '.dsh-company/deliverables/2026-11-13-demo/final.md'), async () => ({ kind: 'allow' }))
-      expect(passed.kind).toBe('allow')
+      const throwing = await mount({ overrides: { readFile: () => { throw 'boom-str' } } })
+      const failedClosed = await throwing.callTool('present', { files: [{ path: '.dsh-company/deliverables/2026-11-13-demo/final.md' }] }, workspace)
+      expect(failedClosed.kind).toBe('deny')
+      expect(failedClosed.nextCalledDelta).toBe(0)
+      expect(failedClosed.reason).toContain('fail-closed')
+      expect(failedClosed.reason).not.toContain('boom-str')
 
-      const skipped = await allow.listener(present(workspace, 'README.md'), async () => ({ kind: 'allow' }))
+      const skipped = await allow.callTool('present', { files: [{ path: 'README.md' }] }, workspace)
       expect(skipped.kind).toBe('allow')
-      const noCwdExec = await allow.listener({ name: 'present', arguments: { files: [{ path: '.dsh-company/deliverables/2026-11-13-demo/final.md' }] } }, async () => ({ kind: 'allow' }))
+      const noCwdExec = await allow.callTool('present', { files: [{ path: '.dsh-company/deliverables/2026-11-13-demo/final.md' }] }, undefined, true)
       expect(noCwdExec.kind).toBe('deny')
       const emptyCtxGate = new Context()
-      expect(() =>{  registerPrdGate({ on: emptyCtxGate.on.bind(emptyCtxGate) } as never, { readFile: () => ({ kind: 'missing' }) }) }).not.toThrow()
+      expect(() => { registerPrdGate({ on: emptyCtxGate.on.bind(emptyCtxGate) } as never, { readFile: () => ({ kind: 'missing' }) }) }).not.toThrow()
       await emptyCtxGate.fiber.dispose()
     } finally { cleanup() }
   })
 
-  it('cd 后相对路径按 workingDirectory projection 解析（header.cwd 过期不再生效）', async () => {
+  it('cd 后相对路径按 workingDirectory projection 解析（header.cwd 过期不再生效；get 抛错回退 header.cwd）', async () => {
     const old = fixture({ prd: PRD })
     const next = fixture({ prd: PRD.replace('[MR-001]', '[MR-999]') })
     try {
-      const { listener, ensured } = mount({ cwd: next.workspace, overrides: { check: validateProductDocs, readFile: readCompanyFileAt } })
-      const exec = { ...present(old.workspace, '.dsh-company/deliverables/2026-11-13-demo/final.md', old.workspace), signal: new AbortController().signal }
-      const verdict = await listener(exec, async () => ({ kind: 'allow' }))
-      expect(ensured).toHaveLength(1)
+      const mounted = await mount({ cwd: next.workspace, overrides: { check: validateProductDocs, readFile: readCompanyFileAt } })
+      const verdict = await mounted.callTool('present', { files: [{ path: '.dsh-company/deliverables/2026-11-13-demo/final.md' }] }, old.workspace)
+      expect(mounted.ensured).toHaveLength(1)
       expect(verdict.kind).toBe('deny')
-      if (verdict.kind === 'deny') expect(verdict.reason).toContain('MR-999')
+      expect(verdict.reason).toContain('MR-999')
 
-      // workingDirectory.ensure 抛错时安全回落 header.cwd
       const fallbackCtx = new Context()
-      fallbackCtx.provide('workingDirectory', { ensure: async () => { throw new Error('wd-fail') } } as never)
       disposers.push(() => fallbackCtx.fiber.dispose())
+      await mountAgentLoopTestDependencies(fallbackCtx, { tools: { mode: 'native' } })
+      fallbackCtx.tools.register(defineContentToolFixture({
+        name: 'present',
+        description: 'fixture present',
+        parameters: { files: { type: 'array', items: { type: 'object', additionalProperties: true, properties: {} } } },
+        async execute() { return [{ type: 'text', text: 'ok' }] },
+      }))
+      provideService(fallbackCtx, 'workingDirectory', { get: () => { throw new Error('wd-fail') } })
       registerPrdGate(fallbackCtx, { check: validateProductDocs, readFile: readCompanyFileAt })
-      const fallbackVerdict = await (fallbackCtx as unknown as {
-        waterfall(thisArg: unknown, ev: string, exec: unknown, next: () => Promise<PreToolDecision>): Promise<PreToolDecision>
-      }).waterfall(null, 'tools/pre-execute', present(next.workspace, '.dsh-company/deliverables/2026-11-13-demo/final.md'), async () => ({ kind: 'allow' }))
-      expect(fallbackVerdict.kind).toBe('deny')
+      const fallbackHarness = await mountAgentLoopTestHarness(fallbackCtx)
+      const fallbackAgent = await fallbackHarness.create(SessionId('pg-wd-fail'), {}, { cwd: next.workspace })
+      const res = await executeModelToolFixture(fallbackCtx, {
+        callId: ToolCallId('pg-wd-fail-call'),
+        name: 'present',
+        arguments: { files: [{ path: '.dsh-company/deliverables/2026-11-13-demo/final.md' }] },
+        agent: fallbackAgent,
+        signal: new AbortController().signal,
+      })
+      expect(res.isError).toBe(true)
+      if (res.isError) expect(res.error.message).toContain('MR-999')
     } finally {
       old.cleanup()
       next.cleanup()
@@ -372,13 +490,11 @@ describe('registerPrdGate', () => {
     })
     writeFileSync(join(missingDelivery.dir, 'drafts/strs.md'), STRS)
     try {
-      const { listener } = mount({ overrides: { contentDir: CONTENT_DIR } })
-      const verdict = await listener(present(missingDelivery.workspace, p), async () => ({ kind: 'allow' }))
+      const mounted = await mount({ overrides: { contentDir: CONTENT_DIR } })
+      const verdict = await mounted.callTool('present', { files: [{ path: p }] }, missingDelivery.workspace)
       expect(verdict.kind).toBe('deny')
-      if (verdict.kind === 'deny') {
-        expect(verdict.reason).toContain('/delivery check 2026-11-13-demo')
-        expect(verdict.reason).toContain('SOW')
-      }
+      expect(verdict.reason).toContain('/delivery check 2026-11-13-demo')
+      expect(verdict.reason).toContain('SOW')
     } finally { missingDelivery.cleanup() }
 
     // 2. drafts/strs.md 有孤儿（缺 traces:）→ PRD check 过但 /req check 红 → deny
@@ -388,10 +504,10 @@ describe('registerPrdGate', () => {
     })
     writeFileSync(join(badReq.dir, 'drafts/strs.md'), '---\nlayer: StRS\ndefinition: headings\n---\n\n### REQ-002 孤儿诉求\n')
     try {
-      const { listener } = mount({ overrides: { contentDir: CONTENT_DIR } })
-      const verdict = await listener(present(badReq.workspace, p), async () => ({ kind: 'allow' }))
+      const mounted = await mount({ overrides: { contentDir: CONTENT_DIR } })
+      const verdict = await mounted.callTool('present', { files: [{ path: p }] }, badReq.workspace)
       expect(verdict.kind).toBe('deny')
-      if (verdict.kind === 'deny') expect(verdict.reason).toContain('/req check 2026-11-13-demo')
+      expect(verdict.reason).toContain('/req check 2026-11-13-demo')
     } finally { badReq.cleanup() }
 
     // 3. meta.md 错放到 drafts/meta.md（根目录缺失）→ deny 指出错位
@@ -399,29 +515,43 @@ describe('registerPrdGate', () => {
     rmSync(join(misplaced.dir, 'meta.md'))
     writeFileSync(join(misplaced.dir, 'drafts/meta.md'), 'slug: demo\nnumbering: identity\n')
     try {
-      const { listener } = mount({ overrides: { contentDir: CONTENT_DIR } })
-      const verdict = await listener(present(misplaced.workspace, p), async () => ({ kind: 'allow' }))
+      const mounted = await mount({ overrides: { contentDir: CONTENT_DIR } })
+      const verdict = await mounted.callTool('present', { files: [{ path: p }] }, misplaced.workspace)
       expect(verdict.kind).toBe('deny')
-      if (verdict.kind === 'deny') expect(verdict.reason).toContain('drafts/meta.md')
+      expect(verdict.reason).toContain('drafts/meta.md')
     } finally { misplaced.cleanup() }
 
-    // 4. 异常不静默吞掉，调用 logger.warn 后放行
+    // 4. 异常不静默吞掉，通过真 ToolRuntime 返回脱敏 fail-closed 拒绝，且 logger 抛错不穿透
     const warned: unknown[][] = []
-    const throwingCtx = new Context()
-    registerPrdGate(throwingCtx, {
-      readFile: () => { throw new Error('boom') },
-      logger: { warn: (...args: unknown[]) => { warned.push(args) } },
+    const hostLeakPath = ['', 'Users', 'secret', 'path'].join('/')
+    const throwingMount = await mount({
+      overrides: {
+        readFile: () => { throw new Error(`boom ${hostLeakPath}`) },
+        logger: { warn: (...args: unknown[]) => { warned.push(args) } },
+      },
     })
     const { workspace, cleanup } = fixture()
     try {
-      const res = await (throwingCtx as unknown as {
-        waterfall(thisArg: unknown, ev: string, exec: unknown, next: () => Promise<PreToolDecision>): Promise<PreToolDecision>
-      }).waterfall(null, 'tools/pre-execute', present(workspace, p), async () => ({ kind: 'allow' }))
-      expect(res.kind).toBe('allow')
+      const verdict = await throwingMount.callTool('present', { files: [{ path: p }] }, workspace)
+      expect(verdict.kind).toBe('deny')
+      expect(verdict.nextCalledDelta).toBe(0)
+      expect(verdict.reason).toContain('fail-closed')
+      expect(verdict.reason).not.toContain('boom')
+      expect(verdict.reason).not.toContain(hostLeakPath)
       expect(warned.length).toBeGreaterThanOrEqual(1)
+
+      const brokenLoggerMount = await mount({
+        overrides: {
+          readFile: () => { throw new Error(`boom ${hostLeakPath}`) },
+          logger: { warn: () => { throw new Error('logger broken') } },
+        },
+      })
+      const loggerSafeVerdict = await brokenLoggerMount.callTool('present', { files: [{ path: p }] }, workspace)
+      expect(loggerSafeVerdict.kind).toBe('deny')
+      expect(loggerSafeVerdict.reason).toContain('fail-closed')
+      expect(loggerSafeVerdict.reason).not.toContain('logger broken')
     } finally {
       cleanup()
-      await throwingCtx.fiber.dispose()
     }
 
     // 5. unsafe 文件读取与非 productized 旧动议交付缺项（>12 条截断 + listDrafts unsafe）
@@ -473,8 +603,7 @@ describe('registerPrdGate', () => {
     expect(gateToolCall({ name: 'present', arguments: { files: 'bad' }, agent: undefined }, { ...goodCheck, readFile: texts({}) })).toBeUndefined()
   })
 
-  // 负例留证 2026-12-04：若 prd-gate.ts inspectDeliverablePath 对 .dsh-company/deliverables 大小写敏感 ⇒ 大小写混写路径在 APFS 绕过 present 前置闸门，
-  // BUG-467 红；忽略大小写识别后绿。BUG-467
+  // 负例留证 2026-12-04：BUG-467
   it('BUG-467：大小写混写 .DSH-COMPANY/Deliverables/demo/FINAL.MD 仍被 prd-gate 拦截并执行校验', () => {
     const { workspace, cleanup } = fixture({
       meta: 'slug: demo\nnumbering: identity\n',
@@ -501,8 +630,7 @@ describe('registerPrdGate', () => {
     }
   })
 
-  // 负例留证 2026-12-04：BUG-494 —— prd-gate 调 checkReq 不传 productType/check-rules 的 defaultLayers/retiredPrefixes ⇒ business-software 用
-  // PRD-001 退役前缀或缺 SyRS 时被误放/误拦，以下用例红；共享 req-command 产品类型解析后绿。
+  // 负例留证 2026-12-04：BUG-494
   it('BUG-494：prd-gate 与 /req check 共用 productType rules，拦截退役前缀与不支持层并按包默认层收敛', () => {
     const CONTENT_DIR = join(process.cwd(), 'packages/company-pack/content')
     const p = '.dsh-company/deliverables/2026-11-13-demo/final.md'
@@ -510,7 +638,6 @@ describe('registerPrdGate', () => {
     const PRD_OK = '---\nlayer: PRD\ndefinition: headings\n---\n\n## Slices\n| slice | Goal | Requirements (explicit ids) | Exit condition |\n|---|---|---|---|\n| S1 | 闭环 | REQ-002 | ok |\n\n### REQ-002 功能\n- userStory: 作为用户我要它\n- acceptance:\n  - AC-002-1\n    - given: g\n    - when: w\n    - then: t\n- source: [MR-001]\n- traces: [REQ-001]\n- slice: S1\n- type: functional\n- priority: P0\n- status: draft\n- verification: test\n- dependsOn: []\n- openQuestions: []\n- changeLog: []\n'
     const PRD_RETIRED = PRD_OK.replace('### REQ-002 功能', '### PRD-002 功能').replace('REQ-002 | ok', 'PRD-002 | ok')
 
-    // 1) business-software 声明 retiredPrefixes: ["PRD"]，若未透传 checkReq options 则退回默认 5 层不拦或漏拦
     const verdict = gateToolCall(present('/w', p), {
       check: validateProductDocs,
       checkReq: checkRequirements,
@@ -525,7 +652,6 @@ describe('registerPrdGate', () => {
     expect(verdict?.kind).toBe('deny')
     if (verdict?.kind === 'deny') expect(verdict.reason).toContain('PRD-002')
 
-    // 2) business-software 下 MRD/StRS/PRD 三层齐全即放行（未透传 defaultLayers 会误要求 SyRS/IRS）
     const okVerdict = gateToolCall(present('/w', p), {
       check: validateProductDocs,
       checkReq: checkRequirements,
@@ -540,8 +666,7 @@ describe('registerPrdGate', () => {
     expect(okVerdict).toBeUndefined()
   })
 
-  // 负例留证 2026-12-05：BUG-528 —— inspectDeliverablePath 仅作词法 `.dsh-company` 匹配时，
-  // 通过工作区内目录软链 `out -> .dsh-company/deliverables/bad-prd` 呈现 `out/final.md` 会返回 undefined（放行），本用例红；解引用物理路径校验后绿。BUG-528
+  // 负例留证 2026-12-05：BUG-528
   it('BUG-528：工作区内目录或文件 symlink 指向坏 PRD 交付物时仍触发交付前校验并 deny', () => {
     const PRD_BAD = PRD.replace('source: [MR-001]', 'source: [MR-999]')
     const { workspace, dir, cleanup } = fixture({ prd: PRD_BAD })
@@ -571,8 +696,7 @@ describe('registerPrdGate', () => {
     }
   })
 
-  // 负例留证 2026-12-05：BUG-543 —— mrd.md json-ledger 为 `null` 时 checkRequirements 抛 TypeError 并穿透 gateToolCall 触发外层 catch 放行 present ⇒
-  // 本用例红；补 isRecord 守卫与 checkReq try/catch 隔离后绿。BUG-543
+  // 负例留证 2026-12-05：BUG-543
   it('BUG-543：json-ledger 含 null 或 checkReq 抛错时不穿透 prd-gate 绕过既有交付闸门', () => {
     const BAD_MRD = '---\nlayer: MRD\ndefinition: json-ledger\n---\n\n```json\nnull\n```\n'
     const BAD_PRD = '---\nlayer: PRD\ndefinition: headings\n---\n\n# broken PRD missing everything\n'
@@ -590,7 +714,6 @@ describe('registerPrdGate', () => {
         { check: validateProductDocs, readFile: readCompanyFileAt, checkReq: () => { throw new TypeError('boom') }, contentDir: CONTENT_DIR },
       )
       expect(viaThrowingReq?.kind).toBe('deny')
-      expect(viaThrowingReq?.kind).toBe('deny')
       expect((viaThrowingReq as { readonly reason?: string } | undefined)?.reason).toContain('boom')
       const outsidePath = join(workspace, 'outside-plain.md')
       writeFileSync(outsidePath, '# plain\n')
@@ -600,20 +723,50 @@ describe('registerPrdGate', () => {
     }
   })
 
-  // 覆盖率补钉 2026-12-14：ctx 没有 `.get` 服务查询面时按 header.cwd 退化（不炸闸门）。
+  // 覆盖率补钉 2026-12-14：ctx 没有 `.get` 服务查询面时按 header.cwd 退化（经真 ToolRuntime pre-execute fallback）。
   it('ctx 没有 get 服务查询面 → 按 header.cwd 退化（不炸闸门）', async () => {
     const { workspace, cleanup } = fixture()
     try {
-      const gated = mount({
+      const gated = await mount({
         withoutGet: true,
         overrides: { ...goodCheck, readFile: texts({ meta: 'numbering: identity\n', mrd: MRD, prd: PRD }) },
       })
-      // 相对成品路径只有拿到 header.cwd 才能解析成目标；返回 allow 即证明退化路径生效。
-      const verdict = await gated.listener(
-        present(workspace, '.dsh-company/deliverables/2026-11-13-demo/final.md'),
-        async () => ({ kind: 'allow' }),
-      )
+      const verdict = await gated.callTool('present', { files: [{ path: '.dsh-company/deliverables/2026-11-13-demo/final.md' }] }, workspace)
       expect(verdict.kind).toBe('allow')
+      expect(verdict.nextCalledDelta).toBe(1)
+    } finally { cleanup() }
+  })
+
+  it('内部异常 fail-closed 拒斥随公司语言本地化，且不泄漏原始异常路径', async () => {
+    const { workspace, cleanup } = fixture()
+    const hostLeak = ['', 'Users', 'alice', 'secret.txt'].join('/')
+    try {
+      const en = await mount({ overrides: { readFile: () => { throw new Error(`io boom ${hostLeak}`) }, text: (_zh, e) => e } })
+      const enDeny = await en.callTool('present', { files: [{ path: '.dsh-company/deliverables/2026-11-13-demo/final.md' }] }, workspace)
+      expect(enDeny.kind).toBe('deny')
+      expect(enDeny.reason).toContain('Pre-present verification encountered an internal error')
+      expect(enDeny.reason).toContain('fail-closed')
+      expect(enDeny.reason).not.toMatch(/[\u3400-\u9fff]/u)
+      expect(enDeny.reason).not.toContain('io boom')
+      expect(enDeny.reason).not.toContain(hostLeak)
+
+      const zh = await mount({ overrides: { readFile: () => { throw new Error('io boom') } } })
+      const zhDeny = await zh.callTool('present', { files: [{ path: '.dsh-company/deliverables/2026-11-13-demo/final.md' }] }, workspace)
+      expect(zhDeny.kind).toBe('deny')
+      expect(zhDeny.reason).toContain('交付前 PRD 校验内部异常')
+      expect(zhDeny.reason).toContain('fail-closed')
+      expect(zhDeny.reason).not.toContain('io boom')
+    } finally { cleanup() }
+  })
+
+  it('非 present 工具在 cwd 解析前快速返回，不读取 workingDirectory 服务', async () => {
+    const { workspace, cleanup } = fixture()
+    try {
+      const gated = await mount({ cwd: workspace, overrides: { ...goodCheck, readFile: texts({ meta: 'numbering: identity\n' }) } })
+      const verdict = await gated.callTool('write', { files: [] }, workspace)
+      expect(verdict.kind).toBe('allow')
+      expect(verdict.nextCalledDelta).toBe(1)
+      expect(gated.ensured).toHaveLength(0)
     } finally { cleanup() }
   })
 })

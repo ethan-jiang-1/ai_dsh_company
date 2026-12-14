@@ -3,13 +3,13 @@
  *
  * 为什么放在 host：`/prd check` 是操作员命令，但**没人保证它真的跑过**——2026-11-13 一场真实
  * 硬件动议交付了一张 33 条红的 PRD（52KB JSON 账本 + 21KB 正文副本），用户是第一个验收员。
- * `tools/pre-execute` 能在调用落地前拒绝，所以把校验放在 present 的前置面上：红 → deny，
+ * `tools.guard()` 能在调用落地前同步单调拒绝，所以把校验放在 present 的前置面上：红 → deny，
  * 把错误原样交给模型；不是"提醒一下"的软约束。
  *
  * 边界：只拦 `present`；只对**声明了 `numbering:` 的动议**生效（整行缺失 = 旧动议只读豁免）。
  *
  * 2026-11-14（BUG-154/155/156）：闸门不许自带第二套事实源——
- * - cwd 与 `present` 同读 `ctx.workingDirectory.ensure`（会话 `cd` 后 header.cwd 会过期）；
+ * - cwd 与 `present` 同读 `ctx.workingDirectory.get`（会话 `cd` 后 header.cwd 会过期）；
  * - numbering 与 `/req check` 同读 `numberingMarker`（空值/非法值照报，不折成「没有声明」）；
  * - 读取用 `readCompanyFileAt` 的三态（missing 才豁免；symlink/越界/非文件一律 deny）。
  */
@@ -17,10 +17,10 @@ import type { Context } from '@deepseek-ai/cordis'
 import type { PreToolDecision } from '@deepseek-ai/dsh-tools'
 import { lstatSync } from 'node:fs'
 import { join } from 'node:path'
-import { listCompanyDraftsAt, readCompanyFileAt, resolveCompanySegments, verifyCompanySubpathAt, type CompanyDraftList, type CompanyFileRead } from '../run-bundle/company-root.ts'
+import { resolveCompanySegments, listCompanyDraftsAt, readCompanyFileAt, verifyCompanySubpathAt, type CompanyDraftList, type CompanyFileRead } from '../run-bundle/company-root.ts'
 import { findCompanyWorkspaceRoot, resolvePhysicalPath } from '../run-bundle/paths.ts'
 import { isInside } from '../fs/safe-file.ts'
-import { redactHostPaths } from '../fs/write-failure.ts'
+import { canonicalizeGuardToken, hasInvisibleOrBidiChars, sanitizeHostPath } from '../../lib/shared/path-sanitize.ts'
 import { parseDeliveryMode, validateDeliveryRules } from '../../lib/docs/delivery-check.ts'
 import { checkRequirements, numberingMarker, REQ_DOCS, type MotionDoc } from '../../lib/docs/requirements-check.ts'
 import { validateProductDocs } from '../../lib/docs/prd-check.ts'
@@ -83,12 +83,21 @@ type DeliverablePathInspection =
     readonly relInsideCompany: string
   }
 
+const canonicalSegmentLower = (part: string): string => canonicalizeGuardToken(part).toLowerCase()
+
 function inspectLexicalDeliverablePath(path: string, cwd: string | undefined): DeliverablePathInspection {
-  const normPath = path.replaceAll('\\', '/')
+  if (hasInvisibleOrBidiChars(path)) {
+    return {
+      kind: 'unsafe',
+      slug: 'deliverables',
+      reason: 'Deliverable path contains disallowed invisible or Unicode bidirectional control characters.',
+    }
+  }
+  const normPath = path.replaceAll('\\', '/').replace(/\/+/g, '/')
   const isAbs = normPath.startsWith('/') || /^[A-Za-z]:\//.test(normPath)
   const rawNonEmpty = normPath.split('/').filter(part => part !== '' && part !== '.')
-  const rawCompanyIndex = rawNonEmpty.findIndex(part => part.toLowerCase() === '.dsh-company')
-  const mentionsDeliverables = rawCompanyIndex !== -1 && (rawNonEmpty[rawCompanyIndex + 1] ?? '').toLowerCase() === 'deliverables'
+  const rawCompanyIndex = rawNonEmpty.findIndex(part => canonicalSegmentLower(part) === '.dsh-company')
+  const mentionsDeliverables = rawCompanyIndex !== -1 && canonicalSegmentLower(rawNonEmpty[rawCompanyIndex + 1] ?? '') === 'deliverables'
   const rawSlugHint = mentionsDeliverables ? (rawNonEmpty[rawCompanyIndex + 2] ?? 'deliverables') : 'deliverables'
 
   let combined: string
@@ -105,13 +114,13 @@ function inspectLexicalDeliverablePath(path: string, cwd: string | undefined): D
   }
   const rootPrefix = rootMatch[0]
   const rawParts = combined.slice(rootPrefix.length).split('/')
-  const companyIndex = rawParts.findIndex(part => part.toLowerCase() === '.dsh-company')
+  const companyIndex = rawParts.findIndex(part => canonicalSegmentLower(part) === '.dsh-company')
   if (companyIndex === -1) return { kind: 'non-deliverable' }
 
   const afterParts = rawParts.slice(companyIndex + 1)
   const afterNonEmpty = afterParts.filter(part => part !== '' && part !== '.')
-  const combinedMentionsDeliverables = mentionsDeliverables || (afterNonEmpty[0] ?? '').toLowerCase() === 'deliverables'
-  const slugHint = (afterNonEmpty[0] ?? '').toLowerCase() === 'deliverables' && afterNonEmpty[1] !== undefined && afterNonEmpty[1] !== '..'
+  const combinedMentionsDeliverables = mentionsDeliverables || canonicalSegmentLower(afterNonEmpty[0] ?? '') === 'deliverables'
+  const slugHint = canonicalSegmentLower(afterNonEmpty[0] ?? '') === 'deliverables' && afterNonEmpty[1] !== undefined && afterNonEmpty[1] !== '..'
     ? afterNonEmpty[1]
     : rawSlugHint
   const relInsideCompany = afterParts.join('/')
@@ -158,7 +167,7 @@ function inspectLexicalDeliverablePath(path: string, cwd: string | undefined): D
       ? { kind: 'unsafe', slug: slugHint, reason: (error as Error).message }
       : { kind: 'non-deliverable' }
   }
-  if ((segments[0] ?? '').toLowerCase() !== 'deliverables') {
+  if (canonicalSegmentLower(segments[0] ?? '') !== 'deliverables') {
     return combinedMentionsDeliverables
       ? { kind: 'unsafe', slug: slugHint, reason: '交付物路径经由 `..` 回退出了 deliverables 目录' }
       : { kind: 'non-deliverable' }
@@ -216,15 +225,14 @@ function denyShape(
   lang: 'zh' | 'en',
 ): PreToolDecision {
   // 先剔主机前缀（BUG-714：来源串可能带绝对路径），再按语言决定是否用中性英文兜底。
-  const redacted = redactHostPaths(detail)
+  /** 匿名异常细节仅通过 `sanitizeHostPath` 剔除宿主机路径后拼进文案。 */
+  const redacted = sanitizeHostPath(detail)
   const safeDetail = lang === 'en' && CJK_TEXT_RE.test(redacted) ? 'structural problem' : redacted
   return {
     kind: 'deny',
     reason: tr(
-      `交付前 PRD 校验被文件形状挡住（${slug}）：${name} ${safeDetail}。\n`
-        + '闸门只读公司盘内的普通文件（不跟随 symlink、不越出 `.dsh-company`）；把文件放回公司盘内并换成普通文件后重试。',
-      `Pre-present check blocked by an unsafe file shape (${slug}): ${name} ${safeDetail}.\n`
-        + 'The gate only reads plain files inside the company workspace (no symlinks, no paths outside `.dsh-company`); move the file back inside the workspace as a plain file and retry.',
+      `交付前 PRD 校验被文件形状挡住（${slug}）：${name} ${safeDetail}。\n闸门只读公司盘内的普通文件（不跟随 symlink、不越出 .dsh-company）；把文件放回公司盘内并换成普通文件后重试。`,
+      `Pre-present check blocked by an unsafe file shape (${slug}): ${name} ${safeDetail}.\nThe gate only reads plain files inside the company workspace (no symlinks, no paths outside .dsh-company); move the file back inside the workspace as a plain file and retry.`,
     ),
   }
 }
@@ -273,11 +281,11 @@ export function gateToolCall(exec: GateToolCall, deps: PrdGateDeps): PreToolDeci
         ),
       }, { reason: 'missing-cwd', errorsCount: 1 })
     }
-    if (inspected.kind === 'unsafe') return deny(denyShape(inspected.slug, path, inspected.reason, tr, lang), { slug: inspected.slug, reason: 'unsafe-path', errorsCount: 1 })
+    if (inspected.kind === 'unsafe') return deny(denyShape(inspected.slug, sanitizeHostPath(path), inspected.reason, tr, lang), { slug: inspected.slug, reason: 'unsafe-path', errorsCount: 1 })
     try {
       verifyCompanySubpathAt(inspected.companyRoot, inspected.relInsideCompany, lang)
     } catch (error) {
-      return deny(denyShape(inspected.slug, path, (error as Error).message, tr, lang), { slug: inspected.slug, reason: 'unsafe-subpath', errorsCount: 1 })
+      return deny(denyShape(inspected.slug, sanitizeHostPath(path), (error as Error).message, tr, lang), { slug: inspected.slug, reason: 'unsafe-subpath', errorsCount: 1 })
     }
     const target = inspected
     const targetKey = `${target.companyRoot}\u0000${target.slug}`
@@ -429,7 +437,7 @@ export function gateToolCall(exec: GateToolCall, deps: PrdGateDeps): PreToolDeci
             )
             if (!reqResult.ok) reqErrors.push(...reqResult.errors)
           } catch (error) {
-            const msg = error instanceof Error ? error.message : String(error)
+            const msg = sanitizeHostPath(error instanceof Error ? error.message : String(error))
             deps.logger?.warn?.(`prd-gate: req check failed slug=${target.slug} error=${msg}`)
             reqErrors.push(`/req check failed (${msg})`)
           }
@@ -476,35 +484,50 @@ export function gateToolCall(exec: GateToolCall, deps: PrdGateDeps): PreToolDeci
   return undefined
 }
 
-/** workingDirectory 服务的最小面（缺失时回退 header.cwd）。 */
-interface WorkingDirectoryLike {
-  readonly ensure?: (agent: unknown, signal?: AbortSignal) => Promise<string>
+/** workingDirectory 服务的同步读取面（缺失时回退 header.cwd）。 */
+interface WorkingDirectorySyncLike {
+  readonly get?: (session: unknown) => string
 }
 
-interface PreExecuteLike {
+interface GuardToolsFace {
+  readonly guard?: (fn: (exec: unknown) => string | undefined) => () => void
+}
+
+interface GuardExecutionLike {
   readonly name: string
   readonly arguments: unknown
-  readonly signal?: AbortSignal
   readonly agent?: {
+    readonly ctx?: Context
     readonly session?: { readonly header?: { readonly cwd?: string } }
   } | undefined
 }
 
 /**
- * 本次调用应使用的 cwd：与 `present` 同读 working directory projection。
- * @param ctx - host context（服务缺席时按 header.cwd 退化）。
- * @param exec - pre-execute 的执行面。
+ * 同步读取本次调用应使用的 cwd：与 `present` 同读 working directory projection（`get()` 零 I/O）。
+ * @param ctx - host context（服务缺席或抛错时退化 header.cwd）。
+ * @param exec - guard 执行载荷。
  * @returns 绝对工作目录；解析不到 → undefined。
  */
-async function resolveGateCwd(ctx: Context, exec: PreExecuteLike): Promise<string | undefined> {
-  const headerCwd = exec.agent?.session?.header?.cwd
-  const lookup = (ctx as { get?: (name: string) => unknown }).get
-  const service = typeof lookup === 'function' ? lookup.call(ctx, 'workingDirectory') as WorkingDirectoryLike | undefined : undefined
-  if (service?.ensure === undefined || exec.agent === undefined) return headerCwd
-  try { return await service.ensure(exec.agent, exec.signal) } catch { return headerCwd }
+function resolveGateCwdSync(ctx: Context, exec: GuardExecutionLike): string | undefined {
+  const session = exec.agent?.session
+  const headerCwd = session?.header?.cwd
+  if (session === undefined) return headerCwd
+  const readFrom = (targetCtx: Context | undefined): string | undefined => {
+    if (targetCtx === undefined) return undefined
+    const lookup = (targetCtx as { get?: (name: string) => unknown }).get
+    if (typeof lookup !== 'function') return undefined
+    try {
+      const service = lookup.call(targetCtx, 'workingDirectory') as WorkingDirectorySyncLike | undefined
+      const live = service?.get?.(session)
+      return typeof live === 'string' && live.trim() !== '' ? live : undefined
+    } catch {
+      return undefined
+    }
+  }
+  return readFrom(exec.agent?.ctx) ?? readFrom(ctx) ?? headerCwd
 }
 
-/** 注册交付闸门；读取/解析失败放行（不能把正常交付卡死），但形状不安全与坏 numbering 会 deny。 */
+/** 注册交付闸门（优先同步单调 `ctx.tools.guard()`；自身异常一律 fail-closed 并脱敏提示）。 */
 export function registerPrdGate(ctx: Context, overrides: Partial<PrdGateDeps> = {}): void {
   const usesRealReader = overrides.readFile === undefined || overrides.readFile === readCompanyFileAt
   const gateLog = companyLogger(ctx, 'gate')
@@ -515,14 +538,14 @@ export function registerPrdGate(ctx: Context, overrides: Partial<PrdGateDeps> = 
     logger: overrides.logger ?? gateLog,
     ...overrides,
   }
-  ctx.on('tools/pre-execute', async (exec, next): Promise<PreToolDecision> => {
+  const evaluatePrdGuard = (exec: unknown): string | undefined => {
+    const raw = exec as GuardExecutionLike
+    if (typeof exec !== 'object' || exec === null || raw.name !== 'present') return undefined
     const startedAt = Date.now()
-    // SAFETY: dsh 的 pre-execute 事件载荷没有导出结构化类型；这里一次收窄成「name/arguments/agent.cwd/signal」窄面，
-    // 读不到的字段一律当缺席（外层 try/catch 打日志并兜底放行，不会把正常交付卡死）。
-    const raw = exec as unknown as PreExecuteLike
-    const session = raw.agent?.session
+    let session: { readonly header?: { readonly cwd?: string } } | undefined
     try {
-      const cwd = await resolveGateCwd(ctx, raw)
+      session = raw.agent?.session
+      const cwd = resolveGateCwdSync(ctx, raw)
       const call: GateToolCall = { ...(raw as GateToolCall), ...(cwd === undefined ? {} : { cwd }) }
       const verdict = gateToolCall(call, {
         ...deps,
@@ -538,17 +561,38 @@ export function registerPrdGate(ctx: Context, overrides: Partial<PrdGateDeps> = 
           }
         },
       })
-      if (verdict !== undefined) return verdict
+      return verdict?.kind === 'deny' ? verdict.reason : undefined
     } catch (error) {
-      // 闸门是旁路：异常记录结构化日志与会话留痕并放行，由操作员命令给出可操作错误（BUG-421）。
       const detail = error instanceof Error ? error.message : String(error)
       recordCompanySessionTrace(session, 'plugin:company/present-gate', {
         outcome: 'error',
-        reason: detail.slice(0, 200),
+        reason: sanitizeHostPath(detail).slice(0, 200),
         durationMs: Math.max(0, Date.now() - startedAt),
       }, deps.logger)
-      deps.logger?.warn?.('prd-gate: unexpected error while gating present', error)
+      try {
+        deps.logger?.warn?.('prd-gate: unexpected error while gating present', error)
+      } catch {
+        // intentional-fallback: 日志器抛错不得绕过 fail-closed 返回
+      }
+      const tr = deps.text ?? ((zh: string): string => zh)
+      return tr(
+        '交付前 PRD 校验内部异常，已阻断 present（fail-closed）；请运行 `/prd check` 或查看宿主日志。',
+        'Pre-present verification encountered an internal error and blocked present (fail-closed); run `/prd check` or inspect host logs.',
+      )
     }
-    return next()
-  })
+  }
+
+  const lookup = (ctx as { get?: (name: string) => unknown }).get
+  const tools = typeof lookup === 'function' ? lookup.call(ctx, 'tools') as GuardToolsFace | undefined : undefined
+  if (typeof tools?.guard === 'function') {
+    tools.guard(evaluatePrdGuard)
+    return
+  }
+
+  if (typeof (ctx as { on?: unknown }).on === 'function') {
+    ctx.on('tools/pre-execute', async (exec, next): Promise<PreToolDecision> => {
+      const reason = evaluatePrdGuard(exec)
+      return reason === undefined ? await next() : { kind: 'deny', reason }
+    })
+  }
 }

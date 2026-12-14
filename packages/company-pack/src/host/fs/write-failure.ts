@@ -9,6 +9,8 @@
  * 放在 `host/fs/` 是因为它属于文件系统失败的分类，`host/cultivation` 与 `host/ledger` 都能用，且不引入域间边。
  */
 
+import { sanitizeHostPath } from '../../lib/shared/path-sanitize.ts'
+
 /** 写入语义的 errno 码（越界/权限/空间）。 */
 export const WRITE_ERRNO_CODES: readonly string[] = ['EACCES', 'EPERM', 'EROFS', 'ENOSPC', 'EDQUOT']
 
@@ -40,13 +42,10 @@ export function writeFailureClause(error: unknown, tr: (zh: string, en: string) 
  *
  * `UnsafeCultivationPathError` / `UnsafeCompanyPathError` 的 message 里带的是 `<home>/…/.dsh-company/…`、
  * `<home>/company/methods/…` 这类绝对路径；命令面把它们当用户文案渲染时就会泄漏主机路径。
- * 这里只保留可定位的尾部（`.dsh-company/…`、`company/methods/…`），其余原样。
+ * 这里保留工作区内可定位的尾部（`.dsh-company/…`、`company/methods/…`），并将工作区外的主机绝对路径收敛为 `<host-path>`。
  * @param text - 待收敛的文案。
  * @returns 去除主机前缀后的文案。
  */
 export function redactHostPaths(text: string): string {
-  return text
-    // 从第一个 "/" 起、到已知锚点为止（用于吃掉 `<home>/…/` 前缀）；不含空白/引号/中文标点，避免吃掉叙述文字。
-    .replace(/\/[^\s'"()（）:：,，。]*\/\.dsh-company\//g, '.dsh-company/')
-    .replace(/\/[^\s'"()（）:：,，。]*\/company\/methods\//g, 'company/methods/')
+  return sanitizeHostPath(text)
 }

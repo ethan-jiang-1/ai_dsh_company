@@ -6,7 +6,7 @@
  * 「roles do not search outside the workspace」。实测：一句「看看还有没有别的公司盘」就让 CEO
  * 从仓库根 glob 出整机 151 块公司盘并读出多块台账内容——**边界完全靠模型自觉**。
  *
- * 本模块只做判据（纯函数，可 keyless 直测）；接线（`tools/pre-execute`）在 `workspace-fence.ts` 的
+ * 本模块只做判据（纯函数，可 keyless 直测）；接线（同步单调 `tools.guard()`）在 `workspace-fence.ts` 的
  * `registerWorkspaceFence` 里。**读写严格分流**：
  * - **只读工具**（`read`/`read_image`/`glob`/`grep`）：允许落在 `anchor` 或盘外只读白名单根——
  *   `<pack>/content/` + `<pack>/presets/`、`<DSH_HOME>/company/methods/`、`<DSH_HOME>/attachments/`、外置 wiki；
@@ -18,18 +18,19 @@
  */
 import { isAbsolute, parse, relative } from 'node:path'
 import { isRecord } from '../../lib/shared/guards.ts'
+import { canonicalizeGuardToken, hasInvisibleOrBidiChars } from '../../lib/shared/path-sanitize.ts'
 import { resolvePhysicalPath } from '../run-bundle/paths.ts'
 import { isInside } from './safe-file.ts'
 
-/** 受围栏约束的单路径工具名 → 取路径的参数键（缺省 = 该工具没有路径参数）。 */
-const FENCED_TOOLS: Readonly<Record<string, 'file_path' | 'path' | 'cd'>> = {
-  read: 'file_path',
-  read_image: 'file_path',
-  write: 'file_path',
-  edit: 'file_path',
-  glob: 'path',
-  grep: 'path',
-  working_directory: 'cd',
+/** 受围栏约束的单路径/多别名工具名 → 取路径的参数键列表（收集全部非空别名，防单键短路遮蔽）。 */
+const FENCED_TOOL_KEYS: Readonly<Record<string, readonly ('file_path' | 'path' | 'filePath' | 'cd')[]>> = {
+  read: ['file_path', 'path', 'filePath'],
+  read_image: ['file_path', 'path', 'filePath'],
+  write: ['file_path', 'path', 'filePath'],
+  edit: ['file_path', 'path', 'filePath'],
+  glob: ['path', 'file_path', 'filePath'],
+  grep: ['path', 'file_path', 'filePath'],
+  working_directory: ['cd', 'path'],
 }
 
 /** 写/变目录工具集：只许落在 `anchor` 工作区内，不得写入任何盘外只读白名单根。 */
@@ -159,7 +160,7 @@ export interface FenceInput {
   readonly tool: string
   /** 工具参数原样。 */
   readonly args: unknown
-  /** 会话当前相对路径基址（`ctx.workingDirectory.ensure` 优先，回退 header.cwd）；解析不到 = undefined。 */
+  /** 会话当前相对路径基址（`ctx.workingDirectory.get` 优先，回退 header.cwd）；解析不到 = undefined。 */
   readonly cwd: string | undefined
   /** 会话不可变工作区锚点（`session.header.cwd` 或其所属公司盘根）；缺省回退 `cwd`。 */
   readonly anchorRoot?: string | undefined
@@ -218,11 +219,16 @@ export function fencedPathsOf(tool: string, args: unknown): readonly string[] {
     }
     return paths
   }
-  const key = FENCED_TOOLS[tool]
-  if (key === undefined) return []
-  const value = args[key]
-  if (typeof value !== 'string' || value.trim() === '') return []
-  return [value]
+  const keys = FENCED_TOOL_KEYS[tool]
+  if (keys === undefined) return []
+  const paths: string[] = []
+  for (const key of keys) {
+    const value = args[key]
+    if (typeof value !== 'string') continue
+    const trimmed = value.trim()
+    if (trimmed !== '' && !paths.includes(trimmed)) paths.push(trimmed)
+  }
+  return paths
 }
 
 /**
@@ -232,16 +238,20 @@ export function fencedPathsOf(tool: string, args: unknown): readonly string[] {
 export function hostOwnedWorkspaceWrite(anchorRoot: string, target: string): string | undefined {
   const rel = relative(anchorRoot, target)
   if (rel === '' || rel.startsWith('..') || isAbsolute(rel)) return undefined
-  const normalized = rel.split(/[\\/]/).join('/')
-  const basename = normalized.split('/').at(-1)?.toLowerCase() ?? ''
+  const normalized = canonicalizeGuardToken(rel).replaceAll('\\', '/').replace(/\/+/g, '/')
+  const lower = normalized.toLowerCase()
+  const basename = lower.split('/').at(-1) ?? ''
   if (HOST_OWNED_INSTRUCTION_BASENAMES.has(basename)) {
     return `"${normalized}" is an instruction file (human-owned). Company roles must not write AGENTS.md/CLAUDE.md variants; the human operator edits them.`
   }
-  if (HOST_OWNED_WRITE_FILES.has(normalized) || normalized.endsWith('/.dsh-company/bundle.json')) {
-    // bundle.json 是 host 身份清单：任意深度的自造盘都不得由角色写入（否则再开会话时会被解析器当锚）。
+  if (
+    HOST_OWNED_WRITE_FILES.has(lower)
+    || /(?:^|\/)\.dsh-company\/(?:bundle\.json|startup\.json|kb\/deliverables-index\.json)$/.test(lower)
+  ) {
+    // bundle.json / startup.json / deliverables-index.json 是 host 身份与配置权威：任意深度与大小写均不得由角色写入。
     return `"${normalized}" is host-owned: the host or the human operator writes it. Company roles must not modify it from a tool call.`
   }
-  if (HOST_OWNED_WRITE_PREFIXES.some(prefix => normalized.startsWith(prefix))) {
+  if (HOST_OWNED_WRITE_PREFIXES.some(prefix => lower.startsWith(prefix) || lower.includes(`/${prefix}`))) {
     return `"${normalized}" is human-owned (.dsh-company/overrides/ is written by the human operator). Company roles must not modify overrides.`
   }
   return undefined
@@ -281,6 +291,12 @@ export function fenceVerdict(input: FenceInput): FenceVerdict {
   const isMutatingTool = MUTATING_TOOLS.has(input.tool)
   const isStrictAnchorTool = STRICT_ANCHOR_TOOLS.has(input.tool)
   for (const path of paths) {
+    if (hasInvisibleOrBidiChars(path)) {
+      return {
+        kind: 'deny',
+        reason: 'Path contains disallowed invisible or Unicode bidirectional control characters.',
+      }
+    }
     const target = resolvePhysicalPath(path, relBase)
     // BUG-527 / BUG-678：全部写与目录切换工具严格锁在不可变工作区锚点内；`present` 同样只许呈递本盘文件。
     const permitted = isMutatingTool || isStrictAnchorTool

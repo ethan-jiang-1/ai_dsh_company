@@ -36,7 +36,9 @@ export function hashBody(text) {
 /** 头行的字段区；不是头行 → null。 */
 function headerRegion(line) {
   const match = HEADER_RE.exec(String(line).trim())
-  return match?.[1] === undefined ? null : match[1]
+  const region = match?.[1]
+  if (region === undefined || region.includes('-->')) return null
+  return region
 }
 
 /** 字段区切块：空白分隔，空块丢弃（`body-sha256=` 的空值保留在块里）。 */

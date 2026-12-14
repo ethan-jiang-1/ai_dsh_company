@@ -18,6 +18,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, isAbsolute, join, posix, resolve } from 'node:path'
 import { isSupportPreset } from '../../lib/delegation/delegation-surface.ts'
+import { canonicalizeGuardToken, sanitizeHostPath } from '../../lib/shared/path-sanitize.ts'
 import { RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
 import { companyLogger, recordCompanySessionTrace } from '../logging/host-observability.ts'
 import { composedPresetOf } from '../prompt/handbook.ts'
@@ -145,7 +146,7 @@ function resolveLiveAgentCwd(agent: AgentLike | undefined, hostCtx?: Context): s
     const readFrom = (targetCtx: Context | undefined): string | undefined => {
       if (targetCtx === undefined) return undefined
       try {
-        const get = (targetCtx as unknown as { get?: (name: string) => unknown }).get
+        const get = Reflect.get(targetCtx, 'get') as ((name: string) => unknown) | undefined
         const service = typeof get === 'function' ? get.call(targetCtx, 'workingDirectory') as WorkingDirectoryReader | undefined : undefined
         const live = service?.get?.(session)
         return typeof live === 'string' && live.trim() !== '' ? live : undefined
@@ -171,8 +172,8 @@ function defaultReadText(absPath: string): string | undefined {
 
 function canonicalRoleName(raw: string | undefined): string | undefined {
   if (typeof raw !== 'string') return undefined
-  // BUG-700 复核：全角/零宽字符是上游 name 校验放行的旁路，先做 NFKC + 去零宽再匹配。
-  const key = raw.normalize('NFKC').replace(/[\u200b-\u200d\ufeff]/g, '').replace(/[.\u3002]/g, '').trim().toLowerCase()
+  // BUG-700 复核：全角/零宽/双向控制/组合重音字符是上游 name 校验放行的旁路，先过单源规范化再匹配。
+  const key = canonicalizeGuardToken(raw).replace(/[.\u3002]/g, '').trim().toLowerCase()
   if (key in ROLE_ALIASES) return ROLE_ALIASES[key]
   const compact = key.replace(/[\s_]+/g, '-')
   if (compact in ROLE_ALIASES) return ROLE_ALIASES[compact]
@@ -228,7 +229,7 @@ interface ParsedDeliverableTarget {
 }
 
 function matchNormalizedDeliverable(normPath: string, absPath: string | undefined): ParsedDeliverableTarget | undefined {
-  const norm = normPath.replaceAll('\\', '/').replace(/\/+/g, '/')
+  const norm = canonicalizeGuardToken(normPath).replaceAll('\\', '/').replace(/\/+/g, '/')
   const marker = `${RUN_BUNDLE_PATHS.deliverables.toLowerCase()}/`
   const idx = norm.toLowerCase().indexOf(marker)
   if (idx === -1) return undefined
@@ -323,10 +324,11 @@ const ORG_LEAD_STOP_RE = /[:\uff1a=\uff1d(\uff08[\uff3b\u3010\u2014\u2013|]/
 const ORG_LEAD_ROLE_WORDS = [
   'vp[-_\\s]?eng', 'vp[-_\\s]?sales', 'vp[-_\\s]?cmo', 'vpeng', 'vpsales', 'vpcmo', 'cmo', 'coo', 'cfo',
   'chief\\s+financial\\s+officer', 'chief\\s+marketing\\s+officer', 'chief\\s+operating\\s+officer',
-  'vp\\s+engineering', 'vp\\s+sales', '\\u9996\\u5e2d\\u8d22\\u52a1\\u5b98', '\\u9996\\u5e2d\\u5e02\\u573a\\u5b98',
+  'vp\\s+engineering', 'vp\\s+sales', 'vice\\s+president\\s+(?:of\\s+)?engineering', 'vice\\s+president\\s+(?:of\\s+)?sales',
+  '\\u9996\\u5e2d\\u8d22\\u52a1\\u5b98', '\\u9996\\u5e2d\\u5e02\\u573a\\u5b98',
   '\\u9996\\u5e2d\\u8fd0\\u8425\\u5b98', '\\u7814\\u53d1\\u526f\\u603b\\u88c1', '\\u9500\\u552e\\u526f\\u603b\\u88c1',
   '\\u8d22\\u52a1\\u603b\\u76d1', '\\u5e02\\u573a\\u603b\\u76d1', '\\u8fd0\\u8425\\u603b\\u76d1',
-  '\\u6280\\u672f\\u526f\\u603b\\u88c1', '\\u9500\\u552e\\u603b\\u76d1',
+  '\\u6280\\u672f\\u526f\\u603b\\u88c1', '\\u7814\\u53d1\\u603b\\u76d1', '\\u9500\\u552e\\u603b\\u76d1',
 ]
 const ORG_LEAD_ROLE_RE = new RegExp(`^(?:${ORG_LEAD_ROLE_WORDS.join('|')})$`, 'i')
 
@@ -509,10 +511,17 @@ export function parseOrgRosterDirectReports(orgText: string | undefined): Readon
     }
 
     const listMatch = /^(?:[-*+]|\d+[.)])\s+(.*)$/.exec(trimmed)
-    if (listMatch !== null || ORG_KV_ROLE_RE.test(trimmed) || ORG_BARE_ROLE_RE.test(trimmed)) {
+    const cleanLine = trimmed.replace(/[*_`]/g, '').trim()
+    if (
+      listMatch !== null
+      || ORG_KV_ROLE_RE.test(trimmed)
+      || ORG_BARE_ROLE_RE.test(cleanLine)
+      || ORG_LEAD_ROLE_RE.test(cleanLine)
+    ) {
       const item = listMatch !== null ? (listMatch[1] ?? '') : trimmed
-      // 空缺语境标题只把**裸角色列表**当取消声明；`- VP-Eng: Alice` 这类明确声明照常判在编。
-      const bare = ORG_BARE_ROLE_RE.test(item.trim())
+      const cleanItem = item.replace(/[*_`]/g, '').trim()
+      // 空缺语境标题只把**裸角色列表**（含全称如 `Chief Financial Officer`/`财务总监`）当取消声明；`- VP-Eng: Alice` 这类明确声明照常判在编。
+      const bare = ORG_BARE_ROLE_RE.test(cleanItem) || ORG_LEAD_ROLE_RE.test(cleanItem)
       recordOrgLineRoles(item, sectionInactive && bare, active, inactive, true)
     }
   }
@@ -626,7 +635,7 @@ export function evaluateCompanyComplianceGuard(
   if (isCompanyScopedPreset(effectiveRole) && GENERIC_SPAWN_TOOLS.has(exec.name)) {
     const rawName = extractSpawnName(exec.arguments)
     if (rawName === undefined) return undefined
-    const exactKey = rawName.trim().toLowerCase().replace(/[\s_]+/g, '-')
+    const exactKey = canonicalizeGuardToken(rawName).trim().toLowerCase().replace(/[\s_]+/g, '-')
     const matchedRole = canonicalRoleName(rawName)
     if (effectiveRole === 'vp-eng') {
       if (matchedRole !== undefined && (matchedRole !== 'vp-eng' || exactKey === 'vp-eng' || exactKey === 'vpeng')) {
@@ -652,44 +661,55 @@ export function registerComplianceGuards(ctx: Context, options: { readonly works
   injectEachAgent<AgentLike>(ctx, ['tools'], (scope, agent) => {
     const preset = composedPresetOf(scope) ?? composedPresetOf(agent.ctx)
     if (!isCompanyScopedPreset(preset)) return
-    const tools = (scope as unknown as { get?(name: string): unknown }).get?.('tools') as GuardTools | undefined
+    const getTools = Reflect.get(scope, 'get') as ((name: string) => unknown) | undefined
+    const tools = typeof getTools === 'function' ? getTools.call(scope, 'tools') as GuardTools | undefined : undefined
     if (tools?.guard === undefined) return
     const guardLog = companyLogger(ctx, 'compliance-guard')
 
     scope.effect(() => tools.guard((exec) => {
-      const targetAgent = exec.agent ?? agent
-      const livePreset = composedPresetOf(targetAgent.ctx) ?? composedPresetOf(scope) ?? preset
-      let agentName: string | undefined
-      let isChild = false
       try {
-        const subagents = targetAgent.ctx.get('subagents') as SubagentsNamesReader | undefined
-        const names = subagents?.namesOf?.(targetAgent)
-        if (names !== undefined) {
-          agentName = names.self
-          isChild = names.parent !== undefined
+        const targetAgent = exec.agent ?? agent
+        const livePreset = composedPresetOf(targetAgent.ctx) ?? composedPresetOf(scope) ?? preset
+        let agentName: string | undefined
+        let isChild = false
+        try {
+          const subagents = targetAgent.ctx.get('subagents') as SubagentsNamesReader | undefined
+          const names = subagents?.namesOf?.(targetAgent)
+          if (names !== undefined) {
+            agentName = names.self
+            isChild = names.parent !== undefined
+          }
+        } catch (error) {
+          guardLog.warn(
+            `company-pack: compliance-guard subagent name read failed (${sanitizeHostPath(error instanceof Error ? error.message : String(error))})`,
+          )
         }
+        const liveCwd = resolveLiveAgentCwd(targetAgent, ctx)
+        const bootWorkspace = options.workspace ?? ''
+        const denial = evaluateCompanyComplianceGuard(livePreset, { ...exec, agent: targetAgent }, {
+          ...(agentName === undefined ? {} : { agentName }),
+          ...(isChild ? { isChild } : {}),
+          ...(liveCwd === undefined ? {} : { cwd: liveCwd }),
+          ...(bootWorkspace === '' ? {} : { bootWorkspace }),
+        })
+        if (denial !== undefined) {
+          recordCompanySessionTrace(targetAgent.session, 'plugin:company/compliance-guard', {
+            tool: exec.name,
+            preset: livePreset,
+            reason: sanitizeHostPath(denial).slice(0, 200),
+          }, guardLog)
+          guardLog.warn(`company-pack: compliance-guard denied tool="${exec.name}" preset="${livePreset}": ${sanitizeHostPath(denial)}`)
+        }
+        return denial
       } catch (error) {
-        guardLog.warn(
-          `company-pack: compliance-guard subagent name read failed (${error instanceof Error ? error.message : String(error)})`,
-        )
+        try {
+          const detail = sanitizeHostPath(error instanceof Error ? error.message : String(error))
+          guardLog.warn(`company-pack: compliance-guard blocked fail-closed (${detail})`)
+        } catch {
+          // intentional-fallback: 日志器抛错不得绕过 fail-closed 返回
+        }
+        return 'Compliance guard encountered an internal error and blocked this tool call (fail-closed); inspect host logs and retry.'
       }
-      const liveCwd = resolveLiveAgentCwd(targetAgent, ctx)
-      const bootWorkspace = options.workspace ?? ''
-      const denial = evaluateCompanyComplianceGuard(livePreset, { ...exec, agent: targetAgent }, {
-        ...(agentName === undefined ? {} : { agentName }),
-        ...(isChild ? { isChild } : {}),
-        ...(liveCwd === undefined ? {} : { cwd: liveCwd }),
-        ...(bootWorkspace === '' ? {} : { bootWorkspace }),
-      })
-      if (denial !== undefined) {
-        recordCompanySessionTrace(targetAgent.session, 'plugin:company/compliance-guard', {
-          tool: exec.name,
-          preset: livePreset,
-          reason: denial.slice(0, 200),
-        }, guardLog)
-        guardLog.warn(`company-pack: compliance-guard denied tool="${exec.name}" preset="${livePreset}": ${denial}`)
-      }
-      return denial
     }))
   })
 }

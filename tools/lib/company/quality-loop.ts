@@ -23,7 +23,9 @@ const HEADER_RE = /^<!--\s*quality-loop:\s*(.+?)\s*-->\s*$/u
 /** 头行字段区；不是头行 → null。 */
 function headerRegion(line: string): string | null {
   const match = HEADER_RE.exec(line.trim())
-  return match?.[1] === undefined ? null : match[1]
+  const region = match?.[1]
+  if (region === undefined || region.includes('-->')) return null
+  return region
 }
 
 /** 头行 `k=v` 字段：空白切分、重复键取第一个；`body-sha256=` 的空值保留在字段表里。 */

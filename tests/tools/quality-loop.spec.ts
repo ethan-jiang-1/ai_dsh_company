@@ -565,5 +565,12 @@ describe('verdict 头行边界：闭合符紧贴、空占位、重复 token 三�
     const noField = `${head('-->')}\n${BODY}`
     expect(() => fixVerdictTextInPack(noField, verdictBodyHash)).toThrow(/body-sha256/u)
     expect(() => fixVerdictText(noField)).toThrow(/body-sha256/u)
+
+    // 内嵌 `-->` 注入：三解析器一致拒绝识别，防止注释提前闭合伪造字段
+    const embeddedArrow = `<!-- quality-loop: note=a-->b body-sha256=deadbeef -->\n${BODY}`
+    expect(parseVerdictHeaderLine(embeddedArrow.split('\n')[0]!)).toBeNull()
+    expect(parseVerdictHeader(embeddedArrow)).toBeNull()
+    expect(() => fixVerdictTextInPack(embeddedArrow, verdictBodyHash)).toThrow(/quality-loop/u)
+    expect(() => fixVerdictText(embeddedArrow)).toThrow(/quality-loop/u)
   })
 })

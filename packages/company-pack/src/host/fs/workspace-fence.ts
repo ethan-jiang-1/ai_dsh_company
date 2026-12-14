@@ -1,9 +1,9 @@
 /**
- * 工作区读围栏的接线面（`tools/pre-execute`，2026-12-01，BUG-429）。
+ * 工作区读围栏的接线面（同步单调 `tools.guard()`；2026-12-01，BUG-429；2026-12-14 迁入同步 fail-closed）。
  *
  * 判据住在 `workspace-fence-rules.ts`（纯函数、keyless 直测）；本文件只做三件事：
- * ① 认出「这是不是公司会话」；② 把 cwd 解析成和 `present` 闸门同源的那一个（`workingDirectory.ensure`，
- * 会话 `cd` 后 header.cwd 会过期——BUG-154 的教训）；③ 把越界判决翻成 `deny`。
+ * ① 认出「这是不是公司会话」；② 同步读 `workingDirectory.get(session)` 与 `present` 同源解析 cwd（BUG-154）；
+ * ③ 将越界判决或意外异常转为脱敏 fail-closed deny 串。
  *
  * 白名单只读根只收角色本来就该读的盘外区：**pack 只读内容与技能根**（`content/` 与 `presets/`，
  * 不含 `src/`/`lib/`/`package.json`）、`<DSH_HOME>/company/methods/`（公司级方法层）与
@@ -11,8 +11,7 @@
  * **会话库 `sessions/` 不在白名单**——那正是跨 workspace 泄漏面。写/变目录工具（`write`/`edit`/`working_directory`/`apply_patch`）
  * 严格锁在工作区锚点内，绝不放行任何只读白名单根。
  *
- * fail-open（不能把正常工作卡死）：非公司会话、cwd 解析不到、工具没有路径参数、args 形状不对、
- * 围栏自身抛错一律放行。口径与判据面（`workspace-fence-rules.ts` 头注）同一条。
+ * 非公司会话、缺失 anchor 且未设 `denyWhenUnanchored`、无路径参数仍沿用规则层放行；一旦公司会话围栏自身抛错，fail-closed 阻断并记录宿主机日志。
  */
 import type { Context } from '@deepseek-ai/cordis'
 import type { PreToolDecision } from '@deepseek-ai/dsh-tools'
@@ -33,20 +32,23 @@ import { isInside } from './safe-file.ts'
 /** 公司角色 preset（与 `presets/` 下的六个角色目录同名）。 */
 const COMPANY_ROLE_PRESETS: readonly string[] = ['ceo', 'cfo', 'cmo', 'coo', 'vp-eng', 'vp-sales']
 
-/** pre-execute 载荷里本闸门要读的窄面（缺字段一律当缺席）。 */
-interface PreExecuteLike {
+/** 同步工具调用载荷窄面（`tools.guard()` 为严格同步契约）。 */
+interface GuardExecutionLike {
   readonly name?: unknown
   readonly arguments?: unknown
-  readonly signal?: AbortSignal
   readonly agent?: {
     readonly ctx?: Context
     readonly session?: { readonly header?: { readonly cwd?: string } }
   }
 }
 
-/** workingDirectory 服务的最小面（缺失时回退 header.cwd）。 */
-interface WorkingDirectoryLike {
-  ensure?(agent: unknown, signal?: AbortSignal): Promise<string>
+/** workingDirectory 服务的同步读取面（缺失或抛错时回退 header.cwd）。 */
+interface WorkingDirectorySyncLike {
+  get?(session: unknown): string
+}
+
+interface GuardToolsFace {
+  guard?(fn: (exec: unknown) => string | undefined): () => void
 }
 
 /** 注入面（keyless 可测）。 */
@@ -70,17 +72,17 @@ export function isCompanyPreset(preset: string | undefined): boolean {
   return COMPANY_ROLE_PRESETS.includes(preset) || isSupportPreset(preset)
 }
 
-/**
- * 注册读围栏（`ctx.on` 由 Cordis scope 管生命周期，不另外返回 disposer）。
- * @param ctx - host 上下文。
- * @param overrides - 测试注入（pack 根、方法层/附件根、wiki 解析器、logger）。
- */
 /** 缺省解析 pack `content/`：打包态 `lib/index.js` 走 `../content/`，源码态 `src/host/fs/workspace-fence.ts` 回退三级到包根 `content/`。 */
 function defaultContentDir(): string {
   const fromBundled = resolveContentDir(import.meta.url)
   return existsSync(fromBundled) ? fromBundled : fileURLToPath(new URL('../../../content/', import.meta.url))
 }
 
+/**
+ * 注册同步单调工作区读围栏（`tools.guard()` 由 Cordis scope 管生命周期，不另外返回 disposer）。
+ * @param ctx - host 上下文。
+ * @param overrides - 测试注入（pack 根、方法层/附件根、wiki 解析器、logger）。
+ */
 export function registerWorkspaceFence(ctx: Context, overrides: Partial<WorkspaceFenceDeps> = {}): void {
   const contentDir = overrides.contentDir
     ?? (overrides.packRoot !== undefined ? join(overrides.packRoot, 'content') : defaultContentDir())
@@ -131,16 +133,47 @@ export function registerWorkspaceFence(ctx: Context, overrides: Partial<Workspac
   const fenceLog = overrides.logger ?? companyLogger(ctx, 'workspace-fence')
   const lookup = (ctx as { get?: (name: string) => unknown }).get
 
-  ctx.on('tools/pre-execute', async (exec, next): Promise<PreToolDecision> => {
-    // SAFETY: dsh 的 pre-execute 载荷没有导出结构化类型；收窄成窄面，读不到的字段当缺席。
-    const raw = exec as unknown as PreExecuteLike
+  const resolveSyncCwd = (raw: GuardExecutionLike, headerCwd: string | undefined): string | undefined => {
+    const session = raw.agent?.session
+    if (session === undefined) return headerCwd
+    const readFrom = (targetCtx: Context | undefined): string | undefined => {
+      if (targetCtx === undefined) return undefined
+      const ctxLookup = targetCtx === ctx ? lookup : (targetCtx as { get?: (name: string) => unknown }).get
+      if (typeof ctxLookup !== 'function') return undefined
+      try {
+        const service = ctxLookup.call(targetCtx, 'workingDirectory') as WorkingDirectorySyncLike | undefined
+        const live = service?.get?.(session)
+        return typeof live === 'string' && live.trim() !== '' ? live : undefined
+      } catch {
+        return undefined
+      }
+    }
+    return readFrom(raw.agent?.ctx) ?? readFrom(ctx) ?? headerCwd
+  }
+
+  const safeWarn = (message: string): void => {
+    try {
+      fenceLog.warn?.(message)
+    } catch {
+      // intentional-fallback: 日志器抛错不得绕过 fail-closed 返回
+    }
+  }
+
+  const evaluateFenceGuard = (exec: unknown): string | undefined => {
+    const raw = exec as GuardExecutionLike
+    let preset: string | undefined
     try {
       const agentCtx = raw.agent?.ctx
-      const preset = agentCtx === undefined
+      preset = agentCtx === undefined
         ? undefined
         : (overrides.presetOf?.(agentCtx) ?? composedPresetOf(agentCtx))
-      if (!isCompanyPreset(preset)) return await next()
+      if (!isCompanyPreset(preset)) return undefined
+    } catch (error) {
+      safeWarn(`company-pack: workspace fence blocked on preset lookup error (${error instanceof Error ? error.message : String(error)})`)
+      return 'Workspace fence encountered an internal error and blocked this tool call (fail-closed). Check host logs and retry.'
+    }
 
+    try {
       const headerCwdRaw = raw.agent?.session?.header?.cwd
       const headerCwd = typeof headerCwdRaw === 'string' && headerCwdRaw.trim() !== '' ? headerCwdRaw : undefined
       // BUG-694/689/685：锚点只认「可信公司盘根」（启动盘 / bundle 盘根 / 已初始化盘），
@@ -152,14 +185,7 @@ export function registerWorkspaceFence(ctx: Context, overrides: Partial<Workspac
       const anchorRoot = resolvedRoot.root
       // 只有「会话给了 cwd 但不在任何可信公司盘根」才 fail-closed；完全没有 cwd 的退化载荷保持旧放行。
       const denyWhenUnanchored = headerCwd !== undefined && resolvedRoot.source === 'none'
-      const service = typeof lookup === 'function'
-        ? lookup.call(ctx, 'workingDirectory') as WorkingDirectoryLike | undefined
-        : undefined
-      let cwd = headerCwd
-      if (service?.ensure !== undefined && raw.agent !== undefined) {
-        // intentional-fallback: 服务抛错就退回 header.cwd——围栏自己不能成为调用失败的原因
-        try { cwd = await service.ensure(raw.agent, raw.signal) } catch { cwd = headerCwd }
-      }
+      const cwd = resolveSyncCwd(raw, headerCwd)
 
       const wikiAnchor = anchorRoot ?? cwd
       const wikiRoot = wikiAnchor === undefined ? undefined : wikiRootFor(wikiAnchor)
@@ -173,14 +199,26 @@ export function registerWorkspaceFence(ctx: Context, overrides: Partial<Workspac
         isCompanySession: true,
       })
       if (verdict.kind === 'deny') {
-        fenceLog.warn?.(`company-pack: workspace fence denied ${String(raw.name)} (${preset ?? 'unknown'})`)
-        return { kind: 'deny', reason: verdict.reason }
+        safeWarn(`company-pack: workspace fence denied ${String(raw.name)} (${preset ?? 'unknown'})`)
+        return verdict.reason
       }
-      return await next()
+      return undefined
     } catch (error) {
-      // fail-open：围栏自身出错不能把正常调用卡死（与 present 闸门同口径）。
-      fenceLog.warn?.(`company-pack: workspace fence skipped (${error instanceof Error ? error.message : String(error)})`)
-      return await next()
+      safeWarn(`company-pack: workspace fence blocked fail-closed (${error instanceof Error ? error.message : String(error)})`)
+      return 'Workspace fence encountered an internal error and blocked this tool call (fail-closed). Check host logs and retry.'
     }
-  })
+  }
+
+  const tools = typeof lookup === 'function' ? lookup.call(ctx, 'tools') as GuardToolsFace | undefined : undefined
+  if (typeof tools?.guard === 'function') {
+    tools.guard(evaluateFenceGuard)
+    return
+  }
+
+  if (typeof (ctx as { on?: unknown }).on === 'function') {
+    ctx.on('tools/pre-execute', async (exec, next): Promise<PreToolDecision> => {
+      const reason = evaluateFenceGuard(exec)
+      return reason === undefined ? await next() : { kind: 'deny', reason }
+    })
+  }
 }

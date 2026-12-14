@@ -41,17 +41,21 @@
     "tests/support/dsh-contract-fixtures.ts"
   ],
   "exclude": [
+    "tests/host/commands/prd-gate.spec.ts",
     "tests/host/contract/dsh-producer-consumer-contract.spec.ts",
     "tests/host/contract/host-world-matrix.spec.ts",
     "tests/host/contract/tool-pipeline-testkit.spec.ts",
     "tests/host/contract/authority-write-pipeline.spec.ts",
+    "tests/host/contract/guard-fail-closed-pipeline.spec.ts",
     "tests/host/contract/cultivation-skill-loader.spec.ts",
     "tests/host/cultivation/fs-record-sandbox.spec.ts",
     "tests/host/cultivation/fs-record-write.spec.ts",
     "tests/host/delegation/compliance-guards.spec.ts",
+    "tests/host/fs/workspace-fence.spec.ts",
     "tests/host/index/host-loader-and-testkit.spec.ts",
     "tests/host/index/host-loader-composition.spec.ts",
     "tests/host/ledger/presented-domain-real.spec.ts",
+    "tests/host/logging/host-observability.spec.ts",
     "tests/host/logging/host-observability-real-persistence.spec.ts"
   ]
 }

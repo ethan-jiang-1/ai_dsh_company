@@ -46,19 +46,12 @@
   "packages/company-pack/src/host/commands/localized-command.ts": {
     "38a7cf3dfd5da2f739390f5b233b97731f3bfa1ac3a51fdb8e1594735764bb80": 3
   },
-  "packages/company-pack/src/host/commands/prd-gate.ts": {
-    "74c5db6f29aad8884477b4708ba2513572f3705ff4616c4aa5b744504887a6d4": 1
-  },
   "packages/company-pack/src/host/cultivation/cultivation-context-read.ts": {
     "38a7cf3dfd5da2f739390f5b233b97731f3bfa1ac3a51fdb8e1594735764bb80": 1
   },
   "packages/company-pack/src/host/cultivation/cultivation.ts": {
     "38a7cf3dfd5da2f739390f5b233b97731f3bfa1ac3a51fdb8e1594735764bb80": 2,
     "d02f496b49771be2e9b15b001128edc6cee727d4049824d20be12a4043c0e4c8": 1
-  },
-  "packages/company-pack/src/host/delegation/compliance-guards.ts": {
-    "90c4112ed922aaa80fad3a1ba370391314436e75870659362b9aed30da2e4b0c": 1,
-    "9888a896ca425c163a639a2ef7122e4d651a49864a3a94522c7a85a85dbd96f2": 1
   },
   "packages/company-pack/src/host/delegation/delegation-terminal.ts": {
     "38a7cf3dfd5da2f739390f5b233b97731f3bfa1ac3a51fdb8e1594735764bb80": 1,
@@ -68,14 +61,8 @@
     "38a7cf3dfd5da2f739390f5b233b97731f3bfa1ac3a51fdb8e1594735764bb80": 1,
     "90c4112ed922aaa80fad3a1ba370391314436e75870659362b9aed30da2e4b0c": 3
   },
-  "packages/company-pack/src/host/delegation/tool-diet.ts": {
-    "90c4112ed922aaa80fad3a1ba370391314436e75870659362b9aed30da2e4b0c": 1
-  },
   "packages/company-pack/src/host/delegation/workflow-runs.ts": {
     "90c4112ed922aaa80fad3a1ba370391314436e75870659362b9aed30da2e4b0c": 1
-  },
-  "packages/company-pack/src/host/fs/workspace-fence.ts": {
-    "74c5db6f29aad8884477b4708ba2513572f3705ff4616c4aa5b744504887a6d4": 1
   },
   "packages/company-pack/src/host/language/company-language.ts": {
     "38a7cf3dfd5da2f739390f5b233b97731f3bfa1ac3a51fdb8e1594735764bb80": 1
@@ -291,11 +278,6 @@
   "tests/contract/workflow-result-budget.spec.ts": {
     "c30dcd670482724ed05a730c0f35ee7c6ce5bbd22b23f24651c84616c2a8de3d": 1
   },
-  "tests/host/commands/prd-gate.spec.ts": {
-    "38a7cf3dfd5da2f739390f5b233b97731f3bfa1ac3a51fdb8e1594735764bb80": 1,
-    "a3e5920aff76f15ce7618a340eba6116c6b278512063043cf791c6b5b0e835af": 1,
-    "f8859284c8880b31e2d459395db7122b50c0de9e10db11018f2f460907366191": 1
-  },
   "tests/host/delegation/compliance-guards.spec.ts": {
     "2fa68f8e2787fcadf2060ccb77166544895d544a78f167818162a3c956f31b63": 3,
     "87e1885c40ebaa906d8f80aef340ddb9d9efa9690c07f7e11b7548e208537de8": 1,
@@ -307,9 +289,6 @@
   },
   "tests/host/delegation/workflow-runs.spec.ts": {
     "694016f63ca3cc653d92b951634337ed27329a9c9fcce339a7add9a9f9f87c5f": 1
-  },
-  "tests/host/fs/workspace-fence.spec.ts": {
-    "38a7cf3dfd5da2f739390f5b233b97731f3bfa1ac3a51fdb8e1594735764bb80": 1
   },
   "tests/host/index/host-loader-and-testkit.spec.ts": {
     "11a27461e6c3fd4b7fd1519b9c27538bc290a13f2abe1f48fe82f90ba3e0ec04": 2,

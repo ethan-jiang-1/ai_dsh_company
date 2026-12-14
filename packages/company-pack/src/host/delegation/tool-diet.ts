@@ -13,7 +13,7 @@
  * `ceo` unrestricted so nested named children / team scopes are never shadowed unexpectedly.
  */
 import type { Context } from '@deepseek-ai/cordis'
-import { scopeOf } from '@deepseek-ai/dsh-scope'
+import { scopeOf, scopeParentOf } from '@deepseek-ai/dsh-scope'
 import { isSupportPreset } from '../../lib/delegation/delegation-surface.ts'
 import { companyLogger, recordCompanySessionTrace } from '../logging/host-observability.ts'
 import { composedPresetOf } from '../prompt/handbook.ts'
@@ -65,8 +65,9 @@ const SUPPORT_DENY: readonly string[] = [
 const NON_ENG_ROLES = new Set(['cfo', 'cmo', 'coo', 'vp-sales'])
 
 interface RestrictToolsFace {
-  view?(scope?: object): { readonly restrictableNames: ReadonlySet<string> }
-  restrict(filter: { readonly allow?: readonly string[]; readonly deny?: readonly string[] }): () => void
+  definitions?(scope?: object): readonly { readonly name: string }[]
+  restrict?(filter: { readonly allow?: readonly string[]; readonly deny?: readonly string[] }): () => void
+  guard?(fn: (exec: { readonly name: string }) => string | undefined): () => void
 }
 
 interface AgentLike {
@@ -79,7 +80,7 @@ interface AgentLike {
  * When `restrictableNames` is provided, only currently inherited/global names in
  * `restrictableNames` are returned so `tools.restrict()` never fails on absent globals.
  * @param preset - Composed preset id (`undefined` returns empty list).
- * @param restrictableNames - Available global/inherited tool names from `tools.view(scope)`.
+ * @param restrictableNames - Available inherited/global tool names from public `tools.definitions(parentScope)`.
  * @returns Sorted tool names to pass to `tools.restrict({ deny })`.
  */
 export function restrictedToolsForPreset(
@@ -100,36 +101,72 @@ export function restrictedToolsForPreset(
 }
 
 /**
- * Register per-agent dependency-preserving global tool restrictions backed by Cordis `scope.effect`.
+ * Register per-agent dependency-preserving global tool restrictions backed by Cordis `scope.effect`,
+ * paired with a monotonic fail-closed `tools.guard()` fallback so runtime errors never leave forbidden tools callable.
  * Unloads cleanly on HMR / agent disposal.
  * @param ctx - Host plugin context.
  */
 export function registerRoleToolDiet(ctx: Context): void {
   injectEachAgent<AgentLike>(ctx, ['tools'], (scope, agent) => {
     const preset = composedPresetOf(scope) ?? composedPresetOf(agent.ctx)
-    const tools = (scope as unknown as { get?(name: string): unknown }).get?.('tools') as RestrictToolsFace | undefined
-    if (tools?.restrict === undefined) return
+    const allCandidates = restrictedToolsForPreset(preset)
+    if (allCandidates.length === 0) return
+
+    const getTools = Reflect.get(scope, 'get') as ((name: string) => unknown) | undefined
+    const tools = typeof getTools === 'function' ? getTools.call(scope, 'tools') as RestrictToolsFace | undefined : undefined
+    if (tools?.restrict === undefined && tools?.guard === undefined) return
+
+    const dietLog = companyLogger(ctx, 'tool-diet')
     let restrictableNames: ReadonlySet<string> | undefined
-    if (typeof tools.view === 'function') {
+    let canRestrict = typeof tools.restrict === 'function'
+    if (canRestrict && typeof tools.definitions === 'function') {
       try {
-        restrictableNames = tools.view(scopeOf(scope)).restrictableNames
+        const scopeKey = scopeOf(scope)
+        const parentKey = scopeKey === undefined ? undefined : scopeParentOf(scopeKey)
+        const defs = tools.definitions(parentKey)
+        restrictableNames = new Set(defs.map(def => def.name))
       } catch (error) {
-        companyLogger(ctx, 'tool-diet').warn(
-          `company-pack: tool-diet view skipped (${error instanceof Error ? error.message : String(error)})`,
+        canRestrict = false
+        dietLog.warn(
+          `company-pack: tool-diet definitions lookup skipped (${error instanceof Error ? error.message : String(error)}); falling back to fail-closed guard`,
         )
-        return
       }
     }
-    const deny = restrictedToolsForPreset(preset, restrictableNames)
-    if (deny.length === 0) return
-    const dietLog = companyLogger(ctx, 'tool-diet')
+
+    const deny = canRestrict ? restrictedToolsForPreset(preset, restrictableNames) : []
+    const denySet = new Set(allCandidates)
+
     scope.effect(() => {
-      const dispose = tools.restrict({ deny })
+      let disposeRestrict: (() => void) | undefined
+      let restrictedSet = new Set<string>()
+      if (canRestrict && deny.length > 0 && tools.restrict !== undefined) {
+        try {
+          disposeRestrict = tools.restrict({ deny })
+          restrictedSet = new Set(deny)
+        } catch (error) {
+          dietLog.warn(
+            `company-pack: tool-diet restrict failed (${error instanceof Error ? error.message : String(error)}); falling back to fail-closed guard`,
+          )
+        }
+      }
+      const disposeGuard = typeof tools.guard === 'function'
+        ? tools.guard((exec) => {
+          // Tools already hidden by tools.restrict() are rejected by DSH resolve() as "unknown tool";
+          // this monotonic guard fail-closes if restrict() failed/was unavailable or a restricted tool appears later.
+          if (denySet.has(exec.name) && !restrictedSet.has(exec.name)) {
+            return `Tool "${exec.name}" is restricted for preset "${preset}".`
+          }
+          return undefined
+        })
+        : undefined
       recordCompanySessionTrace(agent.session, 'plugin:company/tool-diet', {
         preset: preset ?? '',
-        denied: deny,
+        denied: restrictedSet.size > 0 ? deny : allCandidates,
       }, dietLog)
-      return dispose
+      return () => {
+        disposeGuard?.()
+        disposeRestrict?.()
+      }
     })
   })
 }

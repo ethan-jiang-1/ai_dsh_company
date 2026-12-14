@@ -79,4 +79,38 @@ describe('权威文件写拒绝（真 tool-fs 管线）', () => {
     expect(existsSync(join(ws, '.dsh-company/deliverables/m1/drafts/vp-eng.md'))).toBe(true)
     writeFileSync(join(ws, 'marker.txt'), 'ok')
   })
+
+  it('单调性：下游 tools/pre-execute 返回 allow 仍无法推翻 tools.guard() 越界拒绝', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'authority-mono-'))
+    const ws = join(root, 'ws')
+    const outside = join(root, 'outside')
+    const pack = join(root, 'pack')
+    const content = join(pack, 'content')
+    mkdirSync(join(ws, '.dsh-company', 'kb'), { recursive: true })
+    mkdirSync(outside, { recursive: true })
+    mkdirSync(content, { recursive: true })
+    const ctx = new Context()
+    disposers.push(() => ctx.fiber.dispose(), () => { rmSync(root, { recursive: true, force: true }) })
+    await mountAgentLoopTestDependencies(ctx, { tools: { mode: 'native' }, workingDirectory: true })
+    await ctx.plugin(ToolFs, {})
+    ctx.on('tools/pre-execute', async () => ({ kind: 'allow' }))
+    registerWorkspaceFence(ctx, {
+      contentDir: content,
+      packRoot: pack,
+      workspace: ws,
+      wikiRootFor: () => undefined,
+      presetOf: () => 'ceo',
+    })
+    const harness = await mountAgentLoopTestHarness(ctx)
+    const agent = await harness.create(SessionId('s-mono'), {}, { cwd: ws })
+    const res = await executeModelToolFixture(ctx, {
+      callId: ToolCallId('w-mono-outside'),
+      name: 'write',
+      agent,
+      arguments: { file_path: join(outside, 'escape.txt'), content: 'ESCAPE' },
+      signal: new AbortController().signal,
+    })
+    expect(res.isError).toBe(true)
+    expect(existsSync(join(outside, 'escape.txt'))).toBe(false)
+  })
 })

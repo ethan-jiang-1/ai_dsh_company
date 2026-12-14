@@ -144,7 +144,7 @@ describe('Host apply 生命周期：迟到 inject、双 owner 卸载与热挂载
     emitAgentCreated(scoped, worker.agent)
     await wait()
 
-    // 挂载期：per-agent 模块在对应角色与 support 会话上均真实生效（worker = seat-guard + compliance-guard；vp-eng = compliance-guard）
+    // 挂载期：per-agent 模块在对应角色与 support 会话上均真实生效（worker = seat-guard + compliance-guard + tool-diet；vp-eng = compliance-guard + tool-diet）
     expect([...vpEng.sections.keys()].filter(k => k === 'company:startup-settings' || vpEng.readSectionText(k) !== '').sort()).toEqual([
       'company:delegation-capabilities',
       'company:delegation-fork',
@@ -158,8 +158,8 @@ describe('Host apply 生命周期：迟到 inject、双 owner 卸载与热挂载
       'company:workflow-contract',
     ])
     expect([...vpEng.tools.keys()].sort()).toEqual(['subagent_retry', 'workflow_runs'])
-    expect(vpEng.guards.size).toBe(1)
-    expect(worker.guards.size).toBe(2)
+    expect(vpEng.guards.size).toBe(2)
+    expect(worker.guards.size).toBe(3)
     expect(worker.sections.has('company:language')).toBe(true)
 
     // 插件热卸载（会话仍存活，未发 agent/disposed）：全部 per-agent 注入项、工具与守卫必须归零

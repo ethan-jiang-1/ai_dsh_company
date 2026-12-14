@@ -1,0 +1,61 @@
+/**
+ * Tests single-source path sanitization & guard-token canonicalization (`src/lib/shared/path-sanitize.ts`).
+ * Proves: POSIX/Windows host-path redaction, `.dsh-company/` & `company/methods/` anchor preservation,
+ * URL/slash-command immunity, bidi/combining-mark normalization; Does NOT prove OS realpath behavior.
+ */
+import { describe, expect, it } from 'vitest'
+import {
+  canonicalizeGuardToken,
+  hasDangerousBidiChars,
+  hasInvisibleOrBidiChars,
+  sanitizeHostPath,
+  stripInvisibleAndBidi,
+} from '../../../packages/company-pack/src/lib/shared/path-sanitize.ts'
+
+describe('path-sanitize single-source helpers', () => {
+  it('redacts non-company host paths across macOS/Linux/root/Volumes/tmp/file://Windows while preserving workspace anchors & URLs', () => {
+    const macCred = ['', 'Users', 'alice', '.dsh', 'secret.yaml'].join('/')
+    const linuxPath = ['', 'home', 'bob', 'workspace', 'secret.txt'].join('/')
+    const tmpPath = ['', 'tmp', 'dsh-secret-123.sock'].join('/')
+    const privateVar = ['', 'private', 'var', 'folders', 'x', 'file.log'].join('/')
+    const rootKey = ['', 'root', '.ssh', 'id_ed25519'].join('/')
+    const volDoc = ['', 'Volumes', 'PrivateVault', 'doc.md'].join('/')
+    const quotedSpacePath = ['', 'Users', 'Alice Smith', '.ssh', 'id_rsa'].join('/')
+    const quotedCompany = ['', 'Users', 'Alice Smith', 'ws', '.dsh-company', 'kb', 'org.md'].join('/')
+    const winCompany = ['C:', 'Users', 'alice', 'company', '.dsh-company', 'kb', 'org.md'].join('\\')
+    const winMethods = ['D:', 'work', 'company', 'methods', 'ceo', 'm', 'SKILL.md'].join('\\')
+    const winSecret = ['C:', 'Users', 'alice', 'other', 'secret.yaml'].join('\\')
+    const posixCompany = ['', 'Users', 'alice', 'proj', '.dsh-company', 'kb', 'org.md'].join('/')
+
+    expect(sanitizeHostPath(`EACCES: open ${macCred}`)).toBe('EACCES: open <host-path>')
+    expect(sanitizeHostPath(`ENOENT:${macCred}`)).toBe('ENOENT:<host-path>')
+    expect(sanitizeHostPath(`cwd:${macCred}`)).toBe('cwd:<host-path>')
+    expect(sanitizeHostPath(`file://${macCred}`)).toBe('file://<host-path>')
+    expect(sanitizeHostPath(`open '${quotedSpacePath}'`)).toBe("open '<host-path>'")
+    expect(sanitizeHostPath(`read '${quotedCompany}'`)).toBe("read '.dsh-company/kb/org.md'")
+    expect(sanitizeHostPath(`ENOENT: ${linuxPath}`)).toBe('ENOENT: <host-path>')
+    expect(sanitizeHostPath(`connect ${tmpPath}`)).toBe('connect <host-path>')
+    expect(sanitizeHostPath(`error ${privateVar}`)).toBe('error <host-path>')
+    expect(sanitizeHostPath(`error ${rootKey}`)).toBe('error <host-path>')
+    expect(sanitizeHostPath(`error ${volDoc}`)).toBe('error <host-path>')
+    expect(sanitizeHostPath(`failed ${winSecret}`)).toBe('failed <host-path>')
+
+    expect(sanitizeHostPath(`at ${posixCompany}`)).toBe('at .dsh-company/kb/org.md')
+    expect(sanitizeHostPath(`at ${winCompany}`)).toBe('at .dsh-company/kb/org.md')
+    expect(sanitizeHostPath(`at ${winMethods}`)).toBe('at company/methods/ceo/m/SKILL.md')
+
+    // HTTP URLs and slash commands must remain untouched.
+    expect(sanitizeHostPath('see https://example.com/Users/docs/page and https://Users/secret and run /prd check demo'))
+      .toBe('see https://example.com/Users/docs/page and https://Users/secret and run /prd check demo')
+  })
+
+  it('normalizes bidi overrides, zero-width chars, fullwidth forms, and Unicode combining accents', () => {
+    expect(hasDangerousBidiChars('\u202ecfo')).toBe(true)
+    expect(hasDangerousBidiChars('safe/path.md')).toBe(false)
+    expect(hasInvisibleOrBidiChars('link\u200b')).toBe(true)
+    expect(hasInvisibleOrBidiChars('caf\u00e9/path.md')).toBe(false)
+    expect(stripInvisibleAndBidi('c\u200b\u202efo')).toBe('cfo')
+    expect(canonicalizeGuardToken('\u202ec\u0301fo')).toBe('cfo')
+    expect(canonicalizeGuardToken('ＶＰ\u200b－ＥＮＧ')).toBe('VP-ENG')
+  })
+})

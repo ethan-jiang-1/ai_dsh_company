@@ -37,7 +37,9 @@ export function normalizeVerdictBody(text: string): string {
 /** Captured field region of a quality-loop header line; `null` when the line is not a header. */
 function headerRegion(line: string): string | null {
   const match = HEADER_RE.exec(line.trim())
-  return match?.[1] === undefined ? null : match[1]
+  const region = match?.[1]
+  if (region === undefined || region.includes('-->')) return null
+  return region
 }
 
 /** Ordered field chunks of a region (whitespace-separated; empty chunks dropped, empty values kept). */

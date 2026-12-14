@@ -166,6 +166,7 @@ export interface RealHostHarness {
   readonly ctx: Context
   readonly warns: string[]
   readonly hostTools: Map<string, unknown>
+  readonly hostGuards: Set<(exec: { readonly name: string }) => string | { readonly reason: string } | undefined>
   readonly hostCommands: Map<string, unknown>
   readonly liveAgents: RealAgentHarness['agent'][]
   readonly subagentsCalls: number
@@ -176,6 +177,7 @@ export function createRealHostHarness(initialAgents: readonly RealAgentHarness['
   const ctx = new Context()
   const warns: string[] = []
   const hostTools = new Map<string, unknown>()
+  const hostGuards = new Set<(exec: { readonly name: string }) => string | { readonly reason: string } | undefined>()
   const hostCommands = new Map<string, unknown>()
   const liveAgents = [...initialAgents]
   let subagentsCalls = 0
@@ -184,6 +186,10 @@ export function createRealHostHarness(initialAgents: readonly RealAgentHarness['
     register: (def: { readonly name: string }) => {
       hostTools.set(def.name, def)
       return ctx.effect(() => () => { hostTools.delete(def.name) })
+    },
+    guard: (fn: (exec: { readonly name: string }) => string | { readonly reason: string } | undefined) => {
+      hostGuards.add(fn)
+      return ctx.effect(() => () => { hostGuards.delete(fn) })
     },
   } as never)
 
@@ -211,6 +217,7 @@ export function createRealHostHarness(initialAgents: readonly RealAgentHarness['
     ctx,
     warns,
     hostTools,
+    hostGuards,
     hostCommands,
     liveAgents,
     get subagentsCalls() { return subagentsCalls },

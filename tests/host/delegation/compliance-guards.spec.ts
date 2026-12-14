@@ -12,12 +12,12 @@
 import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterAll, afterEach, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import Loader from '@deepseek-ai/cordis-plugin-loader'
 import Group from '../../../vendor/dsh/vendor/group/src/index.ts'
 import LlmRuntime from '../../../vendor/dsh/packages/llm/llm/src/index.ts'
-import SessionStore, { SessionId as RealSessionId } from '@deepseek-ai/dsh-session'
+import SessionStore, { SessionId as RealSessionId, pluginRecordOf } from '@deepseek-ai/dsh-session'
 import SessionProjectionRegistry from '../../../vendor/dsh/packages/session/session-projection/src/index.ts'
 import AgentRegistry from '@deepseek-ai/dsh-agent'
 import AgentLoop from '../../../vendor/dsh/packages/core/agent-loop/src/index.ts'
@@ -27,6 +27,8 @@ import ToolRuntime, { type ToolDefinition } from '@deepseek-ai/dsh-tools'
 import * as NativeToolExecutor from '../../../vendor/dsh/packages/core/tool-executor-native/src/index.ts'
 import AgentPresets from '../../../vendor/dsh/packages/preset/agent-preset-registry/src/index.ts'
 import { ToolCallId } from '../../../vendor/dsh/packages/llm/llm/src/index.ts'
+import { mountAgentLoopTestDependencies, mountAgentLoopTestHarness } from '@deepseek-ai/dsh-agent-loop-testkit'
+import { defineContentToolFixture, executeModelToolFixture } from '@deepseek-ai/dsh-tool-testkit'
 import type { SessionId } from '@deepseek-ai/dsh-session'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import { registerRoleToolDiet, restrictedToolsForPreset } from '../../../packages/company-pack/src/host/delegation/tool-diet.ts'
@@ -167,6 +169,73 @@ async function callTool(host: Context, agent: Agent, name: string, args: Record<
   return { isError: result.isError, text }
 }
 
+function provideService(ctx: Context, name: string, value: unknown): void {
+  const provide = Reflect.get(ctx, 'provide') as (serviceName: string, impl: unknown) => void
+  provide.call(ctx, name, value)
+}
+
+function fixtureText(blocks: readonly { readonly type: string; readonly text?: string }[]): string {
+  return blocks.filter(block => block.type === 'text' && typeof block.text === 'string').map(block => block.text).join('\n')
+}
+
+async function mountRealRuntimeForDietTest(
+  toolNames: readonly string[],
+  beforePlugin?: (ctx: Context) => void,
+) {
+  const ctx = new Context()
+  const wsDir = mkdtempSync(join(tmpdir(), 'company-diet-real-'))
+  disposers.push(async () => {
+    await ctx.fiber.dispose()
+    rmSync(wsDir, { recursive: true, force: true })
+  })
+  await mountAgentLoopTestDependencies(ctx, { tools: { mode: 'native' } })
+  for (const name of toolNames) {
+    ctx.tools.register(defineContentToolFixture({
+      name,
+      description: `fixture ${name}`,
+      parameters: {
+        name: { type: 'string' },
+        file_path: { type: 'string' },
+        path: { type: 'string' },
+        content: { type: 'string' },
+      },
+      async execute() {
+        return [{ type: 'text', text: `ok:${name}` }]
+      },
+    }))
+  }
+  const presetResolvers = new WeakMap<object, () => string | undefined>()
+  provideService(ctx, 'agentPresets', {
+    composedPreset: (targetCtx: Context) => {
+      const key = scopeOf(targetCtx)
+      return key === undefined ? undefined : presetResolvers.get(key)?.()
+    },
+  })
+  const harness = await mountAgentLoopTestHarness(ctx)
+  let seq = 0
+  const setPresetResolver = (agent: Agent, resolver: () => string | undefined): void => {
+    presetResolvers.set(agent, resolver)
+  }
+  const createPresetAgent = async (id: string, preset: string) => {
+    const agent = await harness.create(RealSessionId(id), {}, { cwd: wsDir })
+    setPresetResolver(agent, () => preset)
+    return agent
+  }
+  const invoke = async (agent: Agent, name: string, args: Record<string, unknown> = {}) => {
+    seq += 1
+    const res = await executeModelToolFixture(ctx, {
+      callId: ToolCallId(`diet-call-${String(seq)}`),
+      name,
+      arguments: args,
+      agent,
+      signal: new AbortController().signal,
+    })
+    return { isError: res.isError, text: fixtureText(res.content) }
+  }
+  beforePlugin?.(ctx)
+  return { ctx, wsDir, harness, createPresetAgent, setPresetResolver, invoke }
+}
+
 describe('Eval Wave 4 Slice 4A/4B: real ToolRegistry restrict() diet & monotonic tools.guard()', () => {
   it('(HMR safety) applies dependency-preserving global tool diet per preset via real tools.restrict() and only lifts its own restrictions on dispose', async () => {
     expect(restrictedToolsForPreset(undefined)).toEqual([])
@@ -236,34 +305,185 @@ describe('Eval Wave 4 Slice 4A/4B: real ToolRegistry restrict() diet & monotonic
     neighborDispose()
   })
 
-  it('handles tools.view error and missing view() fallback safely in registerRoleToolDiet', async () => {
-    const restrictedCalls: Array<readonly string[]> = []
-
-    const mountCase = async (preset: string, toolsService: Record<string, unknown>) => {
-      const host = new Context()
-      host.provide('agentPresets', { composedPreset: () => preset } as never)
-      const agentCtx = host.extend()
-      const pluginFiber = await host.plugin(registerRoleToolDiet)
-      agentCtx.provide('tools', toolsService as never)
-      emitAgentCreated(host, { ctx: agentCtx })
-      await flushInjectTick()
-      await pluginFiber.dispose()
-      await host.fiber.dispose()
-    }
-
-    await mountCase('cfo', {
-      view: () => { throw new Error('scope view failure') },
-      restrict: () => () => undefined,
+  it('handles tools.definitions error, missing definitions(), and restrict() error via real ToolRuntime fallback', async () => {
+    // 1. tools.definitions() throws -> skip restrict(), enforce fail-closed guard, emit trace, lift cleanly on dispose
+    const defErr = await mountRealRuntimeForDietTest(['create_goal', 'present'], (ctx) => {
+      vi.spyOn(ctx.tools, 'definitions').mockImplementation(() => {
+        throw new Error('scope definitions failure')
+      })
     })
-    await mountCase('vp-eng', {
-      restrict: ({ deny }: { deny?: readonly string[] }) => {
-        restrictedCalls.push(deny ?? [])
-        return () => undefined
+    const cfoDefErr = await defErr.createPresetAgent('diet-cfo-def-err', 'cfo')
+    const defErrFiber = await defErr.ctx.plugin(registerRoleToolDiet)
+    await flushInjectTick()
+
+    const blockedGoal = await defErr.invoke(cfoDefErr, 'create_goal')
+    expect(blockedGoal.isError).toBe(true)
+    expect(blockedGoal.text).toContain('restricted for preset "cfo"')
+    const allowedPresent = await defErr.invoke(cfoDefErr, 'present')
+    expect(allowedPresent.isError).toBe(false)
+
+    const dietRecords = cfoDefErr.session.snapshotEvents()
+      .map(ev => pluginRecordOf(ev))
+      .filter((rec): rec is NonNullable<ReturnType<typeof pluginRecordOf>> => rec?.type === 'plugin:company/tool-diet')
+    expect(dietRecords.length).toBeGreaterThanOrEqual(1)
+    const deniedData = dietRecords[0]?.data as { readonly denied?: readonly string[] } | undefined
+    expect(deniedData?.denied).toContain('create_goal')
+
+    await defErrFiber.dispose()
+    expect((await defErr.invoke(cfoDefErr, 'create_goal')).isError).toBe(false)
+
+    // 2. tools.definitions undefined -> restrict({ deny }) still hides all candidates cleanly via real ToolRuntime
+    const missingDef = await mountRealRuntimeForDietTest(
+      ['create_goal', 'get_goal', 'update_goal', 'cordis_inspect_list', 'cordis_inspect_query', 'present'],
+      (ctx) => {
+        Object.defineProperty(ctx.tools, 'definitions', { value: undefined, configurable: true })
       },
+    )
+    const engMissingDef = await missingDef.createPresetAgent('diet-eng-missing-def', 'vp-eng')
+    const missingDefFiber = await missingDef.ctx.plugin(registerRoleToolDiet)
+    await flushInjectTick()
+    Reflect.deleteProperty(missingDef.ctx.tools, 'definitions')
+
+    expect(missingDef.ctx.tools.schemas(engMissingDef).map(t => t.name)).not.toContain('create_goal')
+    expect(missingDef.ctx.tools.schemas(engMissingDef).map(t => t.name)).toContain('present')
+    const blockedSchemaGoal = await missingDef.invoke(engMissingDef, 'create_goal')
+    expect(blockedSchemaGoal.isError).toBe(true)
+    await missingDefFiber.dispose()
+
+    // 3. tools.restrict() throws -> fail-closed guard enforces vp-eng & worker-researcher restrictions
+    const restrictErr = await mountRealRuntimeForDietTest(['create_goal', 'team_task_create', 'present'], (ctx) => {
+      vi.spyOn(ctx.tools, 'restrict').mockImplementation(() => {
+        throw new Error('restrict failure')
+      })
+    })
+    const engRestrictErr = await restrictErr.createPresetAgent('diet-eng-restrict-err', 'vp-eng')
+    const resRestrictErr = await restrictErr.createPresetAgent('diet-res-restrict-err', 'worker-researcher')
+    const restrictErrFiber = await restrictErr.ctx.plugin(registerRoleToolDiet)
+    await flushInjectTick()
+
+    const blockedEngGoal = await restrictErr.invoke(engRestrictErr, 'create_goal')
+    expect(blockedEngGoal.isError).toBe(true)
+    expect(blockedEngGoal.text).toContain('restricted for preset "vp-eng"')
+    expect((await restrictErr.invoke(engRestrictErr, 'present')).isError).toBe(false)
+
+    const blockedTask = await restrictErr.invoke(resRestrictErr, 'team_task_create')
+    expect(blockedTask.isError).toBe(true)
+    expect(blockedTask.text).toContain('restricted for preset "worker-researcher"')
+    await restrictErrFiber.dispose()
+  })
+
+  it('own-scoped forbidden tool registered after tool-diet is blocked through real ToolRuntime guard fallback', async () => {
+    const env = await setupRealToolHost()
+    const { host, workspace } = env
+    const pluginFiber = await host.plugin(registerRoleToolDiet)
+    const cfo = await createScopedAgent(env, { id: 'a-cfo-own', preset: 'cfo', cwd: workspace })
+    emitAgentCreated(host, cfo.agent)
+    await flushInjectTick()
+
+    // `quality_loop_verdict_hash` is in the cfo deny list but not registered globally in this host,
+    // so `tools.restrict()` cannot name it. Registering it in the agent's own scope (exempt from
+    // restrict) must still be blocked by the monotonic guard fallback.
+    cfo.scope.ctx.tools.register(stubTool('quality_loop_verdict_hash'))
+    expect(host.tools.schemas(cfo.agent).map(t => t.name)).toContain('quality_loop_verdict_hash')
+    const res = await callTool(host, cfo.agent, 'quality_loop_verdict_hash')
+    expect(res.isError).toBe(true)
+    expect(res.text).toContain('restricted for preset "cfo"')
+    await pluginFiber.dispose()
+  })
+
+  it('normalizes Unicode RTL/combining bypasses and full-title vacancy entries in org.md', () => {
+    const orgVacancyFullTitle = [
+      '## Direct Reports',
+      '- VP-Eng',
+      '',
+      '## Vacancies',
+      '- Chief Financial Officer',
+      '- 财务总监',
+    ].join('\n')
+    const parsed = parseOrgRosterDirectReports(orgVacancyFullTitle)
+    expect(parsed.has('vp-eng')).toBe(true)
+    expect(parsed.has('cfo')).toBe(false)
+
+    // RTL & combining characters in subagent names and deliverable write targets cannot bypass guards.
+    expect(evaluateCompanyComplianceGuard('ceo', {
+      name: 'subagent_research',
+      arguments: { name: '\u202ecfo' },
+    })).toContain('impersonate company function "cfo"')
+    expect(evaluateCompanyComplianceGuard('ceo', {
+      name: 'subagent_research',
+      arguments: { name: 'c\u0301fo' },
+    })).toContain('impersonate company function "cfo"')
+    expect(evaluateCompanyComplianceGuard('vp-eng', {
+      name: 'write',
+      arguments: { file_path: '.dsh-company/deliverables/m1/\u202efinal.md' },
+    })).toContain('exclusively to CEO')
+    // vp-eng 的通用委托通道：混淆过的自指别名不得借 exactKey 未规范化而放行
+    for (const obfuscated of ['vp\u200b-eng', 'ＶＰ－ＥＮＧ', 'vp-e\u0301ng']) {
+      expect(evaluateCompanyComplianceGuard('vp-eng', {
+        name: 'subagent',
+        arguments: { name: obfuscated },
+      }), obfuscated).toContain('VP-Eng subagents are engineering workers')
+    }
+    expect(evaluateCompanyComplianceGuard('vp-eng', {
+      name: 'subagent',
+      arguments: { name: 'eng-worker' },
+    })).toBeUndefined()
+    expect(evaluateCompanyComplianceGuard('vp-eng', {
+      name: 'write',
+      arguments: { file_path: '.dsh-company/deliverables/m1/drafts/c\u0301mo.md' },
+    })).toContain('Ghostwriting blocked')
+  })
+
+  it('enforces obfuscated vp-eng self-impersonation, full-title org.md vacancies, and outer fail-closed guard catch through real ToolRuntime', async () => {
+    const rt = await mountRealRuntimeForDietTest(['subagent', 'vp_eng', 'vp_sales', 'coo', 'write'])
+    mkdirSync(join(rt.wsDir, '.dsh-company', 'kb'), { recursive: true })
+    writeFileSync(join(rt.wsDir, '.dsh-company', 'kb', 'org.md'), [
+      '## Vacancies',
+      '- Vice President of Engineering',
+      '- Vice President of Sales',
+      '- \u7814\u53d1\u603b\u76d1',
+      '## Staffed',
+      '- COO: Alice',
+      '',
+    ].join('\n'))
+
+    const ceo = await rt.createPresetAgent('guard-rt-ceo', 'ceo')
+    const vpEng = await rt.createPresetAgent('guard-rt-eng', 'vp-eng')
+    let boomPreset = false
+    const flaky = await rt.harness.create(RealSessionId('guard-rt-flaky'), {}, { cwd: rt.wsDir })
+    rt.setPresetResolver(flaky, () => {
+      if (boomPreset) throw new Error('internal preset read failure')
+      return 'ceo'
     })
 
-    expect(restrictedCalls).toHaveLength(1)
-    expect(restrictedCalls[0]).toContain('create_goal')
+    const guardFiber = await rt.ctx.plugin((ctx) => { registerComplianceGuards(ctx, { workspace: rt.wsDir }) })
+    await flushInjectTick()
+
+    // Full-title vacancies exclude vp_eng / vp_sales while keeping staffed COO callable
+    const deniedVpEng = await rt.invoke(ceo, 'vp_eng', { name: 'eng-worker' })
+    expect(deniedVpEng.isError).toBe(true)
+    expect(deniedVpEng.text).toContain('Out-of-roster delegation blocked')
+    const deniedVpSales = await rt.invoke(ceo, 'vp_sales', { name: 'sales-worker' })
+    expect(deniedVpSales.isError).toBe(true)
+    expect(deniedVpSales.text).toContain('Out-of-roster delegation blocked')
+    expect((await rt.invoke(ceo, 'coo', { name: 'ops-worker' })).isError).toBe(false)
+
+    // Obfuscated vp-eng self-impersonation blocked across real ToolRuntime
+    for (const obfuscated of ['vp\u200b-eng', '\u202evp-eng', 'vp-e\u0301ng', 'ＶＰ－ＥＮＧ']) {
+      const blocked = await rt.invoke(vpEng, 'subagent', { name: obfuscated })
+      expect(blocked.isError, obfuscated).toBe(true)
+      expect(blocked.text, obfuscated).toContain('VP-Eng subagents are engineering workers')
+    }
+    expect((await rt.invoke(vpEng, 'subagent', { name: 'eng-worker' })).isError).toBe(false)
+
+    // Advisory 1: unexpected exception inside guard callback fails closed cleanly
+    boomPreset = true
+    const failClosed = await rt.invoke(flaky, 'write', { file_path: 'notes.md', content: 'ok' })
+    expect(failClosed.isError).toBe(true)
+    expect(failClosed.text).toContain('fail-closed')
+
+    await guardFiber.dispose()
+    boomPreset = false
   })
 
   it('(HMR safety) blocks cross-role ghostwriting, final.md usurpation, missing-MRD PRD writes, and unrostered spawns, and leaves neighbor guards intact', async () => {
@@ -1249,6 +1469,11 @@ describe('org.md 编制的括号空缺、标题语境、多数值列表格与计
     expect(roster('## Removed seats\n- CFO\n- CMO\n- VP-Eng: Alice')).toEqual(['vp-eng'])
     // 对照：正常的角色标题与在编表仍生效
     expect(roster('## CFO\n- VP-Eng: Alice')).toEqual(['cfo', 'vp-eng'])
+  })
+
+  it('空缺语境覆盖全称角色（Vice President of Engineering/Sales 与 研发总监）', () => {
+    expect(roster('## Vacancies\n- Vice President of Engineering\n- Vice President of Sales\n- 研发总监')).toEqual([])
+    expect(roster('## Vacancies\n- Vice President of Engineering\n## Staffed\n- COO: Alice')).toEqual(['coo'])
   })
 
   it('B2：org.md 用英文/中文全称写在编席位时，CEO 具名委托仍放行', () => {
