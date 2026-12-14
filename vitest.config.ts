@@ -1,8 +1,9 @@
 import { cpus } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import tsconfigPaths from 'vite-tsconfig-paths'
-import { defineConfig } from 'vitest/config'
+import { defineConfig, type Plugin } from 'vitest/config'
 import { standardDecoratorPlugin, vitestExecArgv } from './vendor/dsh/vitest.shared.ts'
+import { applyHotspotMutantTransform } from './checks/lib/hotspot-mutants.ts'
 
 // 并发上限（BUG-406）：禁止默认按全核派生 OS 子进程打满本机 CPU 导致同机卡顿与超时假红。
 // 可通过 VITEST_MAX_WORKERS 或命令行 `--maxWorkers=N` 显式覆盖。
@@ -74,6 +75,26 @@ export default defineConfig({
       // 落到构建产物 lib）——原生项目让同一份 paths 以 vendor 根为基址正确落 src 源码面。
       projects: ['./tsconfig.json', './vendor/dsh/tsconfig.base.json'],
     }),
+    ...(process.env.HOTSPOT_MUTANT_ID === undefined || process.env.HOTSPOT_MUTANT_ID === ''
+      ? []
+      : [
+          ((): Plugin => {
+            const mutantId = process.env.HOTSPOT_MUTANT_ID
+            let logged = false
+            return {
+              name: 'hotspot-mutant-in-memory',
+              enforce: 'pre',
+              transform(code, id) {
+                return applyHotspotMutantTransform(mutantId, code, id, (cleanId) => {
+                  if (!logged) {
+                    logged = true
+                    console.error(`[HOTSPOT-MUTANT-APPLIED:${String(mutantId)}] ${cleanId}`)
+                  }
+                })
+              },
+            }
+          })(),
+        ]),
   ],
   test: {
     allowOnly: false,

@@ -1,10 +1,9 @@
 // 状态：常驻
-// 何时跑：改 packages/company-pack/src/lib/{deliverables/deliverables-catalog,accounting/signoff,presence/doors}.ts 后；
+// 何时跑：改 packages/company-pack/src/lib/{deliverables/deliverables-catalog,accounting/ledger,accounting/signoff,presence/doors}.ts 后；
 //         `pnpm test:checks` 与 `tsx checks/lanes/generative.e2e.ts`（Eval Wave 4 Slice 4C）。
 // 跑法：`pnpm exec vitest run --config vitest.checks.config.ts tests/checks/src-lib-mutation.test.ts`
-// 证明什么：打破纯行覆盖率幻觉——对 src/lib 3 个核心纯逻辑模块注入 7 组真实 BUG 级变异体（BUG-002/232/362/369/371、
-//         fail-closed 漏放、en roundtrip 破坏），基线全绿且全部 7 个变异体必须当场失败被捕获（killed = 7/7）。
-import { spawnSync, type SpawnSyncReturns } from 'node:child_process'
+// 证明什么：打破纯行覆盖率幻觉——对 src/lib 4 个核心纯逻辑模块在进程内动态 import 注入 7 组真实 BUG 级变异体
+//         （BUG-002/232/362/369/371、fail-closed 漏放、en roundtrip 破坏），基线全绿且 7/7 变异体均因真实 AssertionError 被杀死。
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -13,12 +12,50 @@ import { test } from 'vitest'
 
 const ROOT_DIR = join(dirname(fileURLToPath(import.meta.url)), '../..')
 const SRC_LIB = join(ROOT_DIR, 'packages/company-pack/src/lib')
-const MUTANT_CACHE = join(ROOT_DIR, 'node_modules/.cache/src-lib-mutations')
+const MUTANT_CACHE = join(ROOT_DIR, 'runtime/tmp/src-lib-mutations')
 
 interface TargetUrls {
   readonly catalogUrl: string
+  readonly ledgerUrl: string
   readonly signoffUrl: string
   readonly doorsUrl: string
+}
+
+interface CatalogModule {
+  parseMeta(text: string): { readonly fields: Record<string, string> }
+  deliverableSlug(fields: Record<string, string>, dirName: string): string
+  metaProblemsOf(fields: Record<string, string>): readonly string[]
+  ledgerSlugsFromText(text: string): ReadonlySet<string>
+}
+
+interface LedgerModule {
+  parseMotionLedger(text: string): {
+    readonly rows: readonly { readonly slug: string }[]
+    readonly headerOk: boolean
+  }
+}
+
+interface SignoffModule {
+  signoffReason(
+    input: { readonly line: string; readonly summary: string; readonly detail?: string },
+    localize: (zh: string, en: string) => string,
+  ): string
+  parseSignoffReason(text: string): { readonly line?: string; readonly summary: string; readonly detail?: string }
+  signoffDecisionNote(outcome: string): string
+}
+
+interface DoorsModule {
+  doorsFromSessions(
+    rows: readonly {
+      readonly sessionId: string
+      readonly cwd?: string | undefined
+      readonly agentPreset?: string | undefined
+      readonly running: boolean
+    }[],
+  ): {
+    readonly hasDuplicate: boolean
+    readonly rows: readonly { readonly preset: string | null; readonly duplicateWarning: boolean }[]
+  }
 }
 
 function rewriteRelativeImports(source: string, fileDir: string): string {
@@ -29,45 +66,47 @@ function rewriteRelativeImports(source: string, fileDir: string): string {
   )
 }
 
-function buildProbeProgram(urls: TargetUrls): string {
-  return `
-    import assert from 'node:assert/strict'
-    import { parseMeta, deliverableSlug, metaProblemsOf, ledgerSlugsFromText } from ${JSON.stringify(urls.catalogUrl)}
-    import { signoffReason, parseSignoffReason, signoffDecisionNote } from ${JSON.stringify(urls.signoffUrl)}
-    import { doorsFromSessions } from ${JSON.stringify(urls.doorsUrl)}
+let probeVersion = 0
 
-    // 1. deliverables-catalog: BUG-232 slug fallback + BUG-371 slug date rejection + BUG-362 header check
-    const metaNoSlug = parseMeta('kickoff: 2026-11-29\\ntype: production\\nresult: accepted\\n')
-    assert.equal(deliverableSlug(metaNoSlug.fields, '2026-11-29-alpha'), 'alpha')
-    const metaBadSlug = parseMeta('slug: 2026-11-29-alpha\\nkickoff: 2026-11-29\\ntype: production\\n')
-    assert.ok(metaProblemsOf(metaBadSlug.fields).some(p => p.includes('日期前缀')), 'expected date-prefix slug rejection')
-    assert.equal(ledgerSlugsFromText('| wrong | header |\\n|---|---|\\n| alpha | done |\\n').size, 0)
+async function runInProcessProbe(urls: TargetUrls): Promise<void> {
+  const version = `?v=${String(++probeVersion)}`
+  const [catalogMod, ledgerMod, signoffMod, doorsMod] = await Promise.all([
+    import(/* @vite-ignore */ `${urls.catalogUrl}${version}`) as Promise<CatalogModule>,
+    import(/* @vite-ignore */ `${urls.ledgerUrl}${version}`) as Promise<LedgerModule>,
+    import(/* @vite-ignore */ `${urls.signoffUrl}${version}`) as Promise<SignoffModule>,
+    import(/* @vite-ignore */ `${urls.doorsUrl}${version}`) as Promise<DoorsModule>,
+  ])
 
-    // 2. signoff: en roundtrip + fail-closed default
-    const enReason = signoffReason({ line: 'Gross Margin', summary: '22% < 25%', detail: 'opt B' }, (_zh, en) => en)
-    assert.deepEqual(parseSignoffReason(enReason), { line: 'Gross Margin', summary: '22% < 25%', detail: 'opt B' })
-    const timeoutNote = signoffDecisionNote('timeout')
-    assert.ok(timeoutNote.includes('不要按原结论落稿') && !timeoutNote.includes('已批准'), 'timeout must fail closed')
-
-    // 3. doors: BUG-002 duplicate warning + BUG-369 null preset sorted last
-    const doors = doorsFromSessions([
-      { sessionId: 'u1', cwd: '/w', agentPreset: undefined, running: false },
-      { sessionId: 'c1', cwd: '/w', agentPreset: 'ceo', running: true },
-      { sessionId: 'c2', cwd: '/w', agentPreset: 'ceo', running: false },
-      { sessionId: 'e1', cwd: '/w', agentPreset: 'cmo', running: false },
-    ])
-    assert.equal(doors.hasDuplicate, true)
-    assert.equal(doors.rows.find(r => r.preset === 'ceo')?.duplicateWarning, true)
-    assert.equal(doors.rows[doors.rows.length - 1]?.preset, null)
-  `
-}
-
-function runProbe(urls: TargetUrls): SpawnSyncReturns<string> {
-  return spawnSync(
-    process.execPath,
-    ['--import', 'tsx/esm', '--input-type=module', '-e', buildProbeProgram(urls)],
-    { cwd: ROOT_DIR, encoding: 'utf8' },
+  // 1. deliverables-catalog & ledger: BUG-232 slug fallback + BUG-371 slug date rejection + BUG-362 duplicate/bad header
+  const metaNoSlug = catalogMod.parseMeta('kickoff: 2026-11-29\ntype: production\nresult: accepted\n')
+  assert.equal(catalogMod.deliverableSlug(metaNoSlug.fields, '2026-11-29-alpha'), 'alpha')
+  const metaBadSlug = catalogMod.parseMeta('slug: 2026-11-29-alpha\nkickoff: 2026-11-29\ntype: production\n')
+  assert.ok(catalogMod.metaProblemsOf(metaBadSlug.fields).some(p => p.includes('日期前缀')), 'expected date-prefix slug rejection')
+  assert.equal(catalogMod.ledgerSlugsFromText('| wrong | header |\n|---|---|\n| alpha | done |\n').size, 0)
+  const parsedLedger = ledgerMod.parseMotionLedger(
+    '| slug | date | type | participants | wallClock | deliverable | summary |\n'
+    + '|---|---|---|---|---|---|---|\n'
+    + '| alpha | 2026-11-29 | decision | CEO | 2m | ✅ | ok |\n'
+    + '| slug | date | type | participants | wallClock | deliverable | summary |\n',
   )
+  assert.deepEqual(parsedLedger.rows.map(r => r.slug), ['alpha'])
+
+  // 2. signoff: en roundtrip + fail-closed default
+  const enReason = signoffMod.signoffReason({ line: 'Gross Margin', summary: '22% < 25%', detail: 'opt B' }, (_zh, en) => en)
+  assert.deepEqual(signoffMod.parseSignoffReason(enReason), { line: 'Gross Margin', summary: '22% < 25%', detail: 'opt B' })
+  const timeoutNote = signoffMod.signoffDecisionNote('timeout')
+  assert.ok(timeoutNote.includes('不要按原结论落稿') && !timeoutNote.includes('已批准'), 'timeout must fail closed')
+
+  // 3. doors: BUG-002 duplicate warning + BUG-369 null preset sorted last
+  const doors = doorsMod.doorsFromSessions([
+    { sessionId: 'u1', cwd: '/w', agentPreset: undefined, running: false },
+    { sessionId: 'c1', cwd: '/w', agentPreset: 'ceo', running: true },
+    { sessionId: 'c2', cwd: '/w', agentPreset: 'ceo', running: false },
+    { sessionId: 'e1', cwd: '/w', agentPreset: 'cmo', running: false },
+  ])
+  assert.equal(doors.hasDuplicate, true)
+  assert.equal(doors.rows.find(r => r.preset === 'ceo')?.duplicateWarning, true)
+  assert.equal(doors.rows[doors.rows.length - 1]?.preset, null)
 }
 
 interface MutantCase {
@@ -78,14 +117,14 @@ interface MutantCase {
   readonly to: string
 }
 
-test('Eval Wave 4 Slice 4C：src/lib 3 个核心纯逻辑模块基线全绿且 7 个定向 BUG 变异体全部被杀死', () => {
+test('Eval Wave 4 Slice 4C：src/lib 核心纯逻辑模块基线全绿且 7 个定向 BUG 变异体全部被进程内杀死', async () => {
   const baselineUrls: TargetUrls = {
     catalogUrl: pathToFileURL(join(SRC_LIB, 'deliverables/deliverables-catalog.ts')).href,
+    ledgerUrl: pathToFileURL(join(SRC_LIB, 'accounting/ledger.ts')).href,
     signoffUrl: pathToFileURL(join(SRC_LIB, 'accounting/signoff.ts')).href,
     doorsUrl: pathToFileURL(join(SRC_LIB, 'presence/doors.ts')).href,
   }
-  const baseRun = runProbe(baselineUrls)
-  assert.equal(baseRun.status, 0, `baseline probe failed:\n${baseRun.stderr}\n${baseRun.stdout}`)
+  await runInProcessProbe(baselineUrls)
 
   const cases: readonly MutantCase[] = [
     {
@@ -104,11 +143,11 @@ test('Eval Wave 4 Slice 4C：src/lib 3 个核心纯逻辑模块基线全绿且 7
       to: "if (false && slug !== '') problems.push('unreachable')",
     },
     {
-      name: 'deliverables BUG-362: skip bad ledger header guard',
-      key: 'catalogUrl',
-      rel: 'deliverables/deliverables-catalog.ts',
-      from: 'if (!headerOk) return new Set()',
-      to: 'if (false && !headerOk) return new Set()',
+      name: 'ledger BUG-362: stop skipping repeated header rows',
+      key: 'ledgerUrl',
+      rel: 'accounting/ledger.ts',
+      from: 'if (HEADERS.some(header => header.length === cells.length && header.every((name, i) => cells[i] === name))) continue',
+      to: 'if (false && HEADERS.some(header => header.length === cells.length && header.every((name, i) => cells[i] === name))) continue',
     },
     {
       name: 'signoff en separator: disable ": " parsing',
@@ -153,8 +192,11 @@ test('Eval Wave 4 Slice 4C：src/lib 3 个核心纯逻辑模块基线全绿且 7
       const mutated = rewriteRelativeImports(src.replace(item.from, item.to), dirname(absPath))
       const outPath = join(tempRoot, `mutant-${String(idx)}.ts`)
       writeFileSync(outPath, mutated, 'utf8')
-      const res = runProbe({ ...baselineUrls, [item.key]: pathToFileURL(outPath).href })
-      assert.notEqual(res.status, 0, `mutant survived undetected: ${item.name}`)
+      await assert.rejects(
+        () => runInProcessProbe({ ...baselineUrls, [item.key]: pathToFileURL(outPath).href }),
+        (err: unknown) => err instanceof assert.AssertionError,
+        `mutant survived or threw non-assertion error: ${item.name}`,
+      )
       killed += 1
     }
     assert.equal(killed, cases.length)
