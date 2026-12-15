@@ -93,7 +93,7 @@ async function bootRealSessionRuntime(): Promise<{
 }
 
 function pulseOf(ctx: Context, session: SessionInterface): CompanySessionPulseView | undefined {
-  const values = ctx.sessionProjections.getProjections(session, [COMPANY_SESSION_PULSE_KEY]).values as Readonly<Record<string, unknown>>
+  const values = ctx.sessionProjections.getProjections(session).values as Readonly<Record<string, unknown>>
   return values[COMPANY_SESSION_PULSE_KEY] as CompanySessionPulseView | undefined
 }
 
