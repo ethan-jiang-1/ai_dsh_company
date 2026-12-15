@@ -11,7 +11,7 @@ CI=true pnpm company --no-open   # 端口是环境状态；见下方"端口不�
 # 启动横幅里会打印带 token 的 URL：http://127.0.0.1:<port>/?token=<token>
 ```
 
-1. **一个服务**，三个人各自用自己的浏览器（或各自的浏览器 profile）打开**同一个带 token 的 URL**。
+1. **一个服务**，三个人各自把自己的浏览器（或各自的浏览器 profile）**复制该 URL 到地址栏**打开**同一个带 token 的 URL**（DSH 0.3.0 起页面路由也过来源策略：从不同 host 的页面直接点会得到 `forbidden` 403）。
    ⚠ **先连工作区**（不连就看不到任何会话——会话列表按【工作目录】过滤）：空态页点主区
    **Choose workspace**（已有工作区时走侧栏 `Workspaces` 旁的 **Add workspace** 图标）→
    **必须先点对话框里的 `Edit path`** 才会出现路径输入框 → 粘贴 `company-workspace` 的**绝对路径**

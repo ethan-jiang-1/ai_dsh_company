@@ -8,7 +8,7 @@
 1. **环境兜底优先**：一切开发/验证会话先 `source tools/dev/env.sh`（`DSH_HOME=<repo>/runtime/harness-home`），靠环境不靠提醒。
 2. **dev home 配一次 key**：凭据按 home 隔离，`runtime/harness-home/.credentials.yaml` 单独配置 `DEEPSEEK_API_KEY`（否则真模型测试跳过）；自检用 `source tools/dev/env.sh && pnpm orient`。
 3. **双 DSH（代码层）**：`pnpm dsh` 走钉 SHA 的 `vendor/dsh/` 源码；PATH 里的裸 `dsh` 是全局安装（版本随全局漂移，`env.sh` 已拦截提醒，确需日用跑 `command dsh`）。注意 `DSH_HOME` 只护数据层，不护代码层。
-4. **coding 会话继承陷阱**：coding 会话常继承日用 `DSH_HOME=~/.dsh`，“未设即报错”不会触发。因此判据/审计脚本统一接入 `tools/lib/core/runtime-home.ts`（拒绝日用 home、重叠路径与符号链接；接入清单由 `rg -l runtime-home checks tools -g '*.ts'` 现算）。
+4. **coding 会话继承陷阱**：coding 会话常继承日用 `DSH_HOME=~/.dsh`，“未设即报错”不会触发。因此判据/审计脚本统一接入 `tools/lib/core/runtime-home.ts`（拒绝日用 home、重叠路径与符号链接）。
 5. **端口与交付形态**：headless 形态无端口，日志落 `$DSH_HOME/sessions/`；Web 形态起本地 HTTP 端口（以启动横幅为准），与日用实例完全独立。一个安装可顺序服务多个 workspace，公司状态落 `<workspace>/.dsh-company/`；dev 用 `pnpm company --no-open`。
 6. **排练场 ≠ 运行场**：排练默认 cwd = `runtime/rehearsal-workspace/`（`tsx tools/dev/rehearsal-init.ts` 刷新参考镜像）；真盘 `company-workspace/` 只收真实动议产物。槽位与清扫见 [runtime.md](../contracts/runtime.md)。
 7. **沙箱后端探测**：`env.sh` 探测 `sandbox-exec`，不可用则 fail-closed。仅 `DSH_ALLOW_UNCONFINED_DEV=1` 时导出 `DSH_PERMISSION_MODE=danger-full-access`（[sandbox-backend-probe](../../notes/archived/process/2026-10-10-sandbox-backend-probe.md)）。
@@ -32,14 +32,14 @@
 ### 客户端模块层（阶梯 3.9）排障要点
 
 - **不静默失败**：client `apply` 抛错会直接进入 BootPage 错误屏，浏览器 console 输出 `failed to apply loader entry <id> (<name>)`。
-- **`dsh.client.inject` 是模块到达依赖边**：浏览器模块 factory 沿此边在 consumer 前到达；shell baseline（`PLATFORM_MODULES`：`react`/cordis/store/ui-slots/ui-primitives/ui-dockkit）隐式提供基础模块。
+- **`dsh.client.inject` 是模块到达依赖边**：浏览器模块 factory 沿此边在 consumer 前到达；shell baseline 隐式提供基础模块。
 - **静默不出现通常是 fiber PENDING**：声明的 Cordis 服务无人提供时会无限等待，贡献安静不挂载。
 - **禁止重复 `$mount`**：复用已有贡献（如官方 Team remote）必须走服务 `inject` 等待，重复 `$mount` 会抛 `already mounted` 导致整窗失败。
 
 ### 通用诊断与临时实验
 
 - **栈采样先于二分**：`sample <pid> 3` 看主线程——kevent 空转表示等未到达事件，CPU 满载表示死循环。
-- **一次性实验不落盘**：`pnpm dsh --profile <p> --patch try-x.patch.yml` 风险限单次进程；指令层叠加可用 `AGENTS.local.md` / `CLAUDE.local.md`（不进 git）。
+- **一次性实验不落盘**：`pnpm dsh --profile <p> --patch try-x.patch.yml` 风险限单次进程；指令层叠加可用 `AGENTS.local.md`。
 - **进程内自省**：会话内 `cordis_inspect_list` / `cordis_inspect_query` 与 `dsh --dump-config-schema` 查看实际装配（仅可见性，不构成权限边界）。
 
 ## 3. 限流旋钮与成本结构
@@ -68,6 +68,7 @@
 | **改了手册/CHARTER，进行中会话看不到** | 指令注入是触达驱动（无 watcher） | 让成员碰一次工作区文件（read/edit）或重开会话 |
 | **启动报错随终端消失** | `pnpm company` 自动 tee 到 `runtime/web-logs/company-<ts>.log`（已脱敏） | 看 `company(dev): 启动日志 → …`；vendor 直起手动 `2>&1 \| tee`（含 token 勿提交） |
 | **浏览器找不到会话** | 会话列表按工作目录过滤且须带 token URL | 先选 `company-workspace`；用横幅 `/?token=` 打开 |
+| **观察窗链接点开只见 `forbidden`** | 0.3.0 页面来源策略拒跨站 | 复制 READY URL 到地址栏打开；已点则新标签直开根地址；见 web-window-ops skill |
 | **浏览器车道报 `Executable doesn't exist …chromium_headless_shell-<n>`** | 机器默认缓存 `~/Library/Caches/ms-playwright` 没有浏览器；本仓落点 = `runtime/pw-browsers` | `source tools/dev/env.sh`（已自动导出）；未 source 时显式 `PLAYWRIGHT_BROWSERS_PATH=$PWD/runtime/pw-browsers` |
 | **`pnpm company` 报 `EADDRINUSE` / `writer-held`** | 同 home `session.lock` 或 `company-pack.lock` 被占 | `pnpm diagnose --live`；复用或 `pnpm window --fresh`；**日用 GUI 永不动**（[multi-human-runbook](./multi-human-runbook.md)） |
 | **重启/换端口后 API 鉴权失败** | 启动 token 随进程生灭，cookie 名每次随机 | 重取横幅 `/?token=`；cookie 从响应头 `getSetCookie()` 显式带 |

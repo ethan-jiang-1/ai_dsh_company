@@ -14,6 +14,8 @@
 //      不传 `--detach` 时默认前台常驻（人类终端 Ctrl-C 或 `pnpm window --stop` 停窗）。
 //   4. 幂等：已有一个健康的窗口时直接复用并交同一个 URL（状态 = `<DSH_HOME>/tmp/window/last.json`，
 //      0600，含 token；它只住 gitignored runtime，勿提交/勿转发）。
+//   5. 交付输出：READY 前固定带一行交付提醒（WINDOW_HANDOFF_NOTICE；DSH 0.3.0 页面级来源策略
+//      拒绝跨站导航），最后一行仍是 READY；`deliveryOutput` 是唯一拼装点。
 //
 // 为什么不是新起一个「自检服务」：client-load / preset 两条车道各自 boot 一个实例（合计 ~55s），
 //   对「开门交付」是重复成本；这里复用同一个实例做只读断言。它们的价值（改 client/preset 面的完成
@@ -39,7 +41,7 @@ import {
 import { resolveDevMode, splitLauncherPatchArgs } from '../lib/core/dev-install.ts'
 import { devHomeStatus } from '../lib/core/runtime-home.ts'
 import { companyCookie, companyRpc } from '../lib/probe/probe-web.ts'
-import { WINDOW_BUDGETS, inventoryProblems, parseBanner, readyLine, rosterProblems, unknownText } from '../lib/core/window-contract.ts'
+import { WINDOW_BUDGETS, deliveryOutput, inventoryProblems, parseBanner, rosterProblems, unknownText } from '../lib/core/window-contract.ts'
 import { findLiveHomeHolders, isPidAlive, stopHomeDshHolders, terminatePid, verifyPidIsDshInstance } from '../drivers/dev-process.ts'
 
 interface WindowStateShape extends Record<string, unknown> {
@@ -89,6 +91,8 @@ if (args.includes('--help') || args.includes('-h')) {
 一条命令起观察窗并交付 URL：boot（company 同形安装）→ roster + 真浏览器自检 → 最后一行
 READY <http://127.0.0.1:<port>/?token=…>。
 已在跑的健康窗口会被复用（同一个 URL，不重复 boot）。
+READY 之前固定打印一行交付提醒：把 URL 原样放进代码块，让用户复制到地址栏打开；DSH 0.3.0
+起页面路由也受来源策略约束，从其它站点直接点击会被拒为 403 forbidden。
 
 --detach             = 独立常驻启动：输出 READY 后父进程退出 0（Agent 推荐；不受后台任务回收影响，停窗 = --stop）。
 --debug              = 叠加 tools/dev/overlays/debug.overlay.yml（开启 Trajectory + Client UI Stats + Inspector，仅调试用）。
@@ -272,7 +276,7 @@ if (stopMode) {
     })
   if (!restartMode && reuseCheck.reusable && state !== undefined && typeof state.url === 'string' && await reachable(state.url)) {
     console.log(`window: 复用已在跑的窗口（pid ${unknownText(state.dshPid, unknownText(state.pid))}；--restart 可重起）`)
-    console.log(readyLine(state.url))
+    console.log(deliveryOutput(state.url))
     process.exit(0)
   }
   if (state !== undefined) {
@@ -537,11 +541,11 @@ if (detachMode) {
     `window: ready ${seconds(startedAt)}s（独立常驻 pid ${String(dshPid ?? childPid)}；`
     + `日志 ${DETACH_LOG}；停窗 = pnpm window --stop）`,
   )
-  console.log(readyLine(banner.url))
+  console.log(deliveryOutput(banner.url))
   process.exit(0)
 }
 console.log(`window: ready ${seconds(startedAt)}s（常驻中；停窗 = pnpm window --stop 或结束本后台任务）`)
-console.log(readyLine(banner.url))
+console.log(deliveryOutput(banner.url))
 
 child.on('close', (code: number | null) => {
   rmSync(STATE, { force: true })

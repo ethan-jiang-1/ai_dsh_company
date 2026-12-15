@@ -12,10 +12,10 @@
 
 **一条命令（默认交付路径）**：直接运行 `source tools/dev/env.sh && pnpm window --detach` → 自检全绿后输出 `READY <token URL>` 并退出 `0`，观察窗独立常驻（不受 agent 后台任务回收或 server 重启影响；人类在终端前查看输出可不加 `--detach` 走前台 Ctrl-C）。
 它内部按下面的原生次序 boot（company 同形安装）并在**同一实例**上跑 roster + [cdp-probe](./cdp-probe.md)；
-拿到 READY 即可交付，**不要**再手工串 `client-load` / `preset` / `cdp-probe`（那是改动面门禁，各自 boot 一个实例）。
+拿到 READY 即可交付：把 URL 原样放进代码块，并说明**复制到地址栏打开**。DSH 0.3.0 起页面路由也受来源策略约束，从不同 host 的页面直接点只会得到 `forbidden` 403；**不要**再手工串 `client-load` / `preset` / `cdp-probe`（那是改动面门禁，各自 boot 一个实例）。
 停窗 = `pnpm window --stop`；重跑会复用已在跑的健康窗口（同一 URL；`--restart` 重起）。
 下面的手排序列用于 window 红或要逐步观察时——两条路径判据相同。
-取舍与时间账（为什么是一条命令）= [2026-11-30 Note](../../notes/implemented/process/2026-11-30-window-one-command-start.md) · [独立常驻 Note](../../notes/implemented/process/2026-12-06-window-detach-daemon.md)。
+取舍与时间账（为什么是一条命令）= [2026-11-30 Note](../../notes/implemented/process/2026-11-30-window-one-command-start.md) · [独立常驻 Note](../../notes/implemented/process/2026-12-06-window-detach-daemon.md) · [0.3.0 来源准入交付 Note](../../notes/implemented/process/2026-12-15-window-handoff-source-gate.md)。
 
 **手排序列**：
 
@@ -36,7 +36,7 @@ wrapper 复用上次 tarball（跳过构建打包，`--rebuild` 强制重打）�
 2. `pnpm company --no-open`（**端口是环境状态**：`--port 0` 交系统分配，
    端口/token 从启动横幅读；要固定端口先确认空闲）。dev wrapper 默认 pack + `plugin add file:` 后 exec；`--link` 走快速通道；应用内安装/首启按 README/手册，
    把 workspace 登记进 DSH，并在浏览器首屏自动选中目标盘。
-3. 浏览器打开横幅 URL（**必须带 token**）。**不再手点 Choose workspace**：目标 workspace 已在 boot 时登记；
+3. 复制横幅 URL 到浏览器地址栏打开（**必须带 token**；不要直接点跨站链接，见 [run-ops §4](./run-ops.md) 的 `forbidden` 行）。**不再手点 Choose workspace**：目标 workspace 已在 boot 时登记；
    若侧栏没有，先看启动输出是否报“未指定/未登记/落点不安全”。
 4. 首屏应出现 `CEO` 会话（`ceo` 是 registry 默认）；没有就新建会话选 **CEO**，工作目录
    `company-workspace`。

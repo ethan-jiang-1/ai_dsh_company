@@ -91,3 +91,7 @@ library 与 `dsh-session-store`/`dsh-session-data`，工具执行器改名为 ro
   `tests/host/delegation/compliance-guards.spec.ts`、`tests/host/logging/host-observability.spec.ts`、`tests/tools/behavior-eval.spec.ts`。
 - 升 pin 程序：`tests/repo/release/release-foundation.spec.ts` 的 staged 交易用例、`tests/repo/release/hooks-wiring.spec.ts`、
   `checks/gates/vendor-pin.ts` 与 `notes-archived` 证据封存。
+
+## 补记（2026-12-15）
+
+本轮 Web 准入盘点漏了 0.3.0 的页面级来源准入（`webserver/authorize` + Connection 来源策略）；观察窗 READY URL 的交付与自检未随升级对齐，曾导致交付链接点开只见 `forbidden`。后续规则与取舍见 [window-handoff-source-gate](2026-12-15-window-handoff-source-gate.md)，升级复核时按该 Note 与 [web-window-ops skill](../../../.agents/skills/web-window-ops/SKILL.md) 核对交付面。
