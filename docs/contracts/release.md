@@ -111,8 +111,8 @@ cwd 会自动迁移。
 4. **规则代谢 `Stress-test & Strip`（policy §P2）**：新文本拐杖写清依据与退役条件；换 pin 或换模型时先跑 `behavior-eval` 与 `replay` 压测——能代码化者下沉 `tools.guard()`，失效拐杖直接删除；安全/合规底线禁自动剪枝，不建双文件编译链。
 
 程序：验证旧簿记及 `verify` → fetch tag 并核对证据 SHA → 暂存新簿记/台账 → checkout 候选 →
-`pnpm install` → vendor 面 staging 构建后拷回（`git archive` 候选 → 独立 install + `pnpm run build` →
-产物逐目录 `git check-ignore` 守门拷回）→ `test` + built `release-smoke` → 验证通过才写簿记/台账 →
+`pnpm install` → vendor 面 `pnpm install --frozen-lockfile` + `pnpm run build` → `test` + built
+`release-smoke` → 验证通过才写簿记/台账 →
 再 `verify`。失败/TERM/INT 时恢复原 vendor HEAD、AGENTS/verify/compat-tags 和 lockfile；不使用
 reset/clean，不覆盖并发修改。安装限 180 秒、vendor build 与 release-smoke 各 600 秒，其余 120 秒。
 

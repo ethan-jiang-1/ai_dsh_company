@@ -21,8 +21,12 @@ vendor 下必红，不适配又会在候选 checkout 后的 `pnpm test`/`release
   （`pinTransaction` 的 `publishBeforeValidate`），使测试与门禁能在验证期读到新 `expectedTag`；失败仍按
   原字节恢复簿记、原 vendor HEAD 与 lockfile。
 - 干净双树、受版本控制且 SHA 对应的人审证据 JSON、候选 tag fetch 与 SHA 复核、`pnpm install`、vendor
-  build、`pnpm test`、built `release-smoke`、写入簿记后的最终 `pnpm verify` 一个不删；提交仍需
+  `install --frozen-lockfile`、vendor build、`pnpm test`、built `release-smoke`、写入簿记后的最终
+  `pnpm verify` 一个不删；提交仍需
   `DSH_ALLOW_VENDOR_PIN_BUMP=1` 通过 pre-commit 四方对齐校验。
+- **vendor 依赖按 vendor lockfile 重装**：根 workspace 同时纳入 vendor 包时，根 lock 的依赖解析可能
+  与 vendor 自有 lock 漂移（0.3.0 实测 mdast/playwright 双版本类型冲突）；候选 build 前显式在 vendor 内
+  `pnpm install --frozen-lockfile --ignore-scripts`，让 vendor tsc 只读 vendor lock 解析，根 lock 不替代它。
 - 使用原因必须写入该次升 pin 的毕业 Note；普通升级不使用该旗标，也不把它当作旧 pin 红门的通用豁免。
   合同口径住 [release.md](../../../docs/contracts/release.md)，测试钉在 `pinTransaction` staged 用例与
   `sync-dsh` 静态守卫。
@@ -33,6 +37,9 @@ vendor 下必红，不适配又会在候选 checkout 后的 `pnpm test`/`release
   但会被 policy §P0 的「唯一手段」与 pre-commit 的完整性审计视为绕闸；改为扩展同一脚本，保留单一入口。
 - **把旧 pin 的 `verify` 改成全部 warn/跳过**：会让普通升级也失去旧树基线核验；只允许显式 `--staged` 的
   staged 分支跳过，且不跳过候选验证与最终 verify。
+- **继续只依赖根 workspace install**：根 lock 与 vendor lock 的解析漂移会让 vendor host compiler 同屏看到
+  两套 mdast/playwright 类型；只在根 lock 上加版本 override 是逐个追赶、换 pin 会再漂，故改为 vendor 内
+  按 vendor lock 显式重装。
 - **先提交一份「旧 pin 可绿」的临时代码再同步**：会让跨大版适配被拆成不可编译的两个提交并污染主分支历史，
   否决。
 

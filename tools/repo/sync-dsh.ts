@@ -151,9 +151,11 @@ try {
         await gitVendor(['checkout', '--detach', newSha])
         console.log('② 安装候选依赖；候选 metadata 仍只在内存')
         try { await run('pnpm', ['install'], { timeoutMs: 180_000 }) } finally { observe(lockPath) }
-        console.log('③ vendor 自有 build（确保新 pin 不借用旧产物）')
+        console.log('③ vendor 自有依赖（vendor lockfile，不沿用根 workspace 的解析漂移）')
+        await run('pnpm', ['install', '--frozen-lockfile', '--ignore-scripts'], { cwd: VENDOR, timeoutMs: 180_000 })
+        console.log('④ vendor 自有 build（确保新 pin 不借用旧产物）')
         await run('pnpm', ['run', 'build'], { cwd: VENDOR, timeoutMs: 600_000 })
-        console.log('④ test + release-smoke（真实 built CLI / tarball 安装）')
+        console.log('⑤ test + release-smoke（真实 built CLI / tarball 安装）')
         await run('pnpm', ['test'], { timeoutMs: 120_000 })
         const smokeOutput = await run(
           process.execPath,
@@ -163,7 +165,7 @@ try {
         console.log(smokeOutput)
       },
       async verify() {
-        console.log('⑤ 候选已通过：写入簿记/矩阵，再 verify；失败仍回滚')
+        console.log('⑥ 候选已通过：写入簿记/矩阵，再 verify；失败仍回滚')
         await run('pnpm', ['verify'])
       },
       async rollback() {

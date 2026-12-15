@@ -35,7 +35,7 @@ library 与 `dsh-session-store`/`dsh-session-data`，工具执行器改名为 ro
    package catalog、安装手册与 CHANGELOG 同步重生成。
 5. **升级程序**：跨破坏性版本下旧 pin 的静态门禁与候选适配互斥，普通 `sync-dsh` 的旧 pin 预检无法通过；
    经用户显式授权采用显式 `--staged` 模式：先提交人审证据，候选验证前暂存簿记（失败按原字节回滚），
-   候选 checkout/install/build/test/release-smoke 与最终 `verify` 一个不省。模式与边界记入
+   候选 checkout、vendor 自有 lockfile 重装/构建、test/release-smoke 与最终 `verify` 一个不省。模式与边界记入
    [release 合同](../../../docs/contracts/release.md) 及同批 [staged 模式 Note](2026-12-15-sync-dsh-staged-cross-major-sync.md)。
 
 ### 货架过账
