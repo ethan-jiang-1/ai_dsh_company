@@ -54,3 +54,8 @@ base-backed profile，仍需先 `--from-default-profile web` 才有公司组合�
 - [`tests/repo/release/install-manual.spec.ts`](../../../tests/repo/release/install-manual.spec.ts)：生成手册必须含 **Enable now**、`--from-default-profile web` 与带 `--profile` 的命令；同时扫描手册、根 README、pack README、`README.shipped.md`，出现裸 `dsh plugin add` 或缺少 Enable now 即红。
 - [`tests/repo/release/shipped-shape.spec.ts`](../../../tests/repo/release/shipped-shape.spec.ts)：正例 README 必须同时满足启用、profile 初始化与 CLI 形态；负例分别植入裸命令（含尾随反引号/标点的内联裸命令）、漏 profile、漏 Enable now 与缺 pnpm 诊断；真实 shipped/source README 也走同一分支。
 - [`tools/lib/release/shipped-shape.ts`](../../../tools/lib/release/shipped-shape.ts)：发布包的 README 检查与源码 side 检查共享同一组约束；任一回归都会在 `release:shape` / `source shape` 中断。
+
+## 独立盲审
+
+- 首轮无历史上下文只读盲审（2026-12-16）在门禁边界发现 1 个阻断：裸 `dsh plugin add` 只匹配后随空白/行尾的形态，内联代码里后随反引号或句点的形态会漏过；验证声称的拒绝范围因此过宽。现行判据改为 `dsh plugin add(?![\w-])`，并在 `checkShippedPackage` 与 `checkSourceShape` 两侧都补了反引号/句点的字面负例。
+- 修复后第二轮无历史上下文只读盲审复核全部改动：**APPROVE（blocker=0）**，并确认旧正则会在新旧负例上放行、合法 `dsh plugin --profile company add <spec>` 不被误伤。其后仅按非阻断建议补了句点负例；跨文件共享谓词等建议保留。

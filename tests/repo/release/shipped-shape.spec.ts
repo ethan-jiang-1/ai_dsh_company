@@ -234,14 +234,16 @@ describe('shipped package 形状判据（C13）', () => {
     expect(problems.some(problem => problem.includes('裸 `dsh plugin add` 不可执行'))).toBe(true)
   })
 
-  it('README 中内联代码的裸命令（尾随反引号）也拒绝', () => {
-    const input = fixture({
-      texts: {
-        'package/README.md': `${README}\n\n不要直接运行 \`dsh plugin add\`。\n`,
-      },
-    })
-    const problems = checkShippedPackage(input)
-    expect(problems.some(problem => problem.includes('裸 `dsh plugin add` 不可执行'))).toBe(true)
+  it('README 中内联代码的裸命令（尾随反引号/标点）也拒绝', () => {
+    for (const line of ['不要直接运行 `dsh plugin add`。', 'Run dsh plugin add.']) {
+      const input = fixture({
+        texts: {
+          'package/README.md': `${README}\n\n${line}\n`,
+        },
+      })
+      const problems = checkShippedPackage(input)
+      expect(problems.some(problem => problem.includes('裸 `dsh plugin add` 不可执行'))).toBe(true)
+    }
   })
 
   it('manifest 不得带 devDependencies/workspace 协议（BUG-219）', () => {
@@ -609,12 +611,14 @@ describe('sanitizer 与字节工具', () => {
 
   it('source shape 拒绝内联代码的裸命令（尾随反引号/标点）', () => {
     const packDir = join(ROOT, 'packages/company-pack')
-    const readme = `${readFileSync(join(packDir, 'README.shipped.md'), 'utf8')}\n\nNever run \`dsh plugin add\` directly.\n`
-    const problems = checkSourceShape({
-      packDir,
-      readFile: rel => rel === 'README.shipped.md' ? readme : readFileSync(join(packDir, rel), 'utf8'),
-    })
-    expect(problems.some(problem => problem.includes('裸 `dsh plugin add` 不可执行'))).toBe(true)
+    const original = readFileSync(join(packDir, 'README.shipped.md'), 'utf8')
+    for (const line of ['Never run `dsh plugin add` directly.', 'Run dsh plugin add.']) {
+      const problems = checkSourceShape({
+        packDir,
+        readFile: rel => rel === 'README.shipped.md' ? `${original}\n\n${line}\n` : readFileSync(join(packDir, rel), 'utf8'),
+      })
+      expect(problems.some(problem => problem.includes('裸 `dsh plugin add` 不可执行'))).toBe(true)
+    }
   })
 
   it('最小 pkg / 最小源码树走全部分支（无 files/dsh/README/client.js）', () => {

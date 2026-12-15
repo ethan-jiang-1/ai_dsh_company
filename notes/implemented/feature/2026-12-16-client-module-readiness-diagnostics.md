@@ -57,4 +57,9 @@ client 模块图组合时，浏览器端的公司贡献会安静地停在 PENDIN
 - [`tests/host/startup/client-readiness.spec.ts`](../../../tests/host/startup/client-readiness.spec.ts)：四态纯判据、缺失包/本包行告警文案、缺服务不抛错、图更新后 report 现读、start 的 stderr 告警与宽限期，以及宽限期内 dispose 后图监听归零且越过宽限期不再迟到告警。
 - [`tests/host/commands/client-diagnostics.spec.ts`](../../../tests/host/commands/client-diagnostics.spec.ts)：中文 status 含就绪行；英文 status 在 missing-dependencies 时保留缺失包名且 `en` 输出无中文；无 clientReadiness 时输出未检查而不谎报。
 - 既有 [`tests/host/index/host-composition.spec.ts`](../../../tests/host/index/host-composition.spec.ts) 持续在真 Cordis 组合下跑 `apply`/dispose；无 clientModules 组合的 host 不应因软注入失败。
-- [`packages/company-pack/README.md`](../../../packages/company-pack/README.md#verify) 与 [`README.shipped.md`](../../../packages/company-pack/README.shipped.md#diagnostics) 把客户端模块图写入 `/company-diagnostics` 的可见摘要；`README.shipped.md` 的用户入口与安装手册同步说明缺失包会点名。
+- [`packages/company-pack/README.md`](../../../packages/company-pack/README.md#排障) 与 [`README.shipped.md`](../../../packages/company-pack/README.shipped.md#diagnostics) 把客户端模块图写入 `/company-diagnostics` 的可见摘要；`README.shipped.md` 的用户入口与安装手册同步说明缺失包会点名。
+
+## 独立盲审
+
+- 首轮无历史上下文只读盲审（2026-12-16）在验收测试面发现 1 个阻断：宽限期清理测试只检查“无迟到告警”，没证明 dispose 前后监听数从 1 归 0，也没证明计时器真的被清掉；当时本 Note 的验证声称覆盖了该项。已补 `start` 订阅/退订断言，以及宽限期内 dispose 后推进计时器不再告警的用例。
+- 修复后第二轮无历史上下文只读盲审复核全部改动：**APPROVE（blocker=0）**，并确认上述清理用例在缺陷实现上会红（同一夹具在未 dispose 的上一用例会于宽限期后告警）。非阻断建议中，README 章节锚点已改到“排障”；`company:client-readiness` 日志命名的直接断言保留为未直接断言面。
