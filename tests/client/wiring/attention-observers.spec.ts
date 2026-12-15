@@ -505,11 +505,20 @@ describe('DSH 0.2.2 FIFO 瀑布短路下的 uiSession.sessionStatus 实时待办
     await q2Promise
 
     // Missing / invalid sessionStatus safely skips observer registration
-    for (const badUiSession of ['not-object', {}, { sessionStatus: { getSnapshot: () => new Map(), subscribe: 'not-fn' } }]) {
+    const badUiSessions: unknown[] = [
+      'not-object',
+      null,
+      {},
+      { sessionStatus: null },
+      { sessionStatus: { getSnapshot: 1, subscribe: () => () => {} } },
+      { sessionStatus: { getSnapshot: () => new Map(), subscribe: 'not-fn' } },
+    ]
+    for (const badUiSession of badUiSessions) {
       const missingCtx = new Context()
       provideSvc(missingCtx, 'sessions', { scopeOf: () => undefined })
       provideSvc(missingCtx, 'remote', { $on: () => () => {} })
       provideSvc(missingCtx, 'uiSession', badUiSession)
+      provideSvc(missingCtx, 'uiSession.sessionStatus', { getSnapshot: () => new Map(), subscribe: () => () => {} })
       const missingFiber = missingCtx.plugin({ name: 'obs-missing', apply(subCtx) { installAttentionObservers(subCtx, createAttentionRegistry()) } })
       await missingFiber.await()
       await missingFiber.dispose()

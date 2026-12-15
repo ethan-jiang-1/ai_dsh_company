@@ -10,6 +10,7 @@ import {
   evaluateDirectoryRcMb,
   evaluateNoiseFloor,
   evaluateWorkspaceRcMb,
+  normalizeSnapshotMap,
   runOraclePreflight,
   summarizeCaseTrials,
   unbiasedPassAtK,
@@ -168,6 +169,14 @@ describe('Eval Wave 2 Slice 2A: preflight self-check & unbiased pass@k/pass^k st
     expect(() => unbiasedPassPowerK(3, -1, 1)).toThrow(RangeError)
     expect(() => wilsonInterval(4, 3)).toThrow(RangeError)
     expect(() => wilsonInterval(2, 0)).toThrow(RangeError)
+    expect(() => wilsonInterval(1, 2, 0)).toThrow(RangeError)
+    expect(() => wilsonInterval(1, 2, Number.NaN)).toThrow(RangeError)
+  })
+
+  it('rejects malformed array snapshot entries and unsupported snapshot roots', () => {
+    expect(() => normalizeSnapshotMap([{ path: 1 }])).toThrow(TypeError)
+    expect(() => normalizeSnapshotMap([null])).toThrow(TypeError)
+    expect(() => normalizeSnapshotMap(null)).toThrow(TypeError)
   })
 
   it('enforces missing case_id, strict 0/1 outcome, missing expectedCaseIds, and minRepeat >= 3', () => {

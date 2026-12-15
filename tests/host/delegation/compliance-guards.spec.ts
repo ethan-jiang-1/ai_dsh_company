@@ -394,6 +394,45 @@ describe('Eval Wave 4 Slice 4A/4B: real ToolRegistry restrict() diet & monotonic
     await pluginFiber.dispose()
   })
 
+  it('handles non-Error lookup/restrict throws and missing guard/restrict surfaces without breaking the host', async () => {
+    const getAllStringErr = await mountRealRuntimeForDietTest(['create_goal', 'present'], (ctx) => {
+      vi.spyOn(ctx.tools, 'getAll').mockImplementation(() => { throw 'scope definitions string failure' })
+    })
+    const stringErrAgent = await getAllStringErr.createPresetAgent('diet-string-getall', 'cfo')
+    const stringErrFiber = await getAllStringErr.ctx.plugin(registerRoleToolDiet)
+    await flushInjectTick()
+    expect((await getAllStringErr.invoke(stringErrAgent, 'create_goal')).isError).toBe(true)
+    await stringErrFiber.dispose()
+
+    const restrictStringErr = await mountRealRuntimeForDietTest(['create_goal', 'present'], (ctx) => {
+      vi.spyOn(ctx.tools, 'restrict').mockImplementation(() => { throw 'restrict string failure' })
+    })
+    const restrictAgent = await restrictStringErr.createPresetAgent('diet-string-restrict', 'vp-eng')
+    const restrictFiber = await restrictStringErr.ctx.plugin(registerRoleToolDiet)
+    await flushInjectTick()
+    expect((await restrictStringErr.invoke(restrictAgent, 'create_goal')).isError).toBe(true)
+    await restrictFiber.dispose()
+
+    const noGuard = await mountRealRuntimeForDietTest(['create_goal', 'present'], (ctx) => {
+      Object.defineProperty(ctx.tools, 'guard', { value: undefined, configurable: true })
+    })
+    const noGuardAgent = await noGuard.createPresetAgent('diet-no-guard', 'cfo')
+    const noGuardFiber = await noGuard.ctx.plugin(registerRoleToolDiet)
+    await flushInjectTick()
+    expect((await noGuard.invoke(noGuardAgent, 'create_goal')).isError).toBe(true)
+    await noGuardFiber.dispose()
+
+    const noSurface = await mountRealRuntimeForDietTest(['create_goal', 'present'], (ctx) => {
+      Object.defineProperty(ctx.tools, 'restrict', { value: undefined, configurable: true })
+      Object.defineProperty(ctx.tools, 'guard', { value: undefined, configurable: true })
+    })
+    const noSurfaceAgent = await noSurface.createPresetAgent('diet-no-surface', 'cfo')
+    const noSurfaceFiber = await noSurface.ctx.plugin(registerRoleToolDiet)
+    await flushInjectTick()
+    expect((await noSurface.invoke(noSurfaceAgent, 'create_goal')).isError).toBe(false)
+    await noSurfaceFiber.dispose()
+  })
+
   it('normalizes Unicode RTL/combining bypasses and full-title vacancy entries in org.md', () => {
     const orgVacancyFullTitle = [
       '## Direct Reports',

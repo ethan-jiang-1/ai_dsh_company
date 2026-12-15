@@ -10,6 +10,7 @@ import {
   type ClientDiagnosticsOptions,
 } from '../../../packages/company-pack/src/host/commands/client-diagnostics.ts'
 import { createCompanyLanguageState } from '../../../packages/company-pack/src/host/language/company-language.ts'
+import { HOST_LOG_REL } from '../../../packages/company-pack/src/host/logging/host-observability.ts'
 import { assertEnglishUiClean } from '../../support/i18n-assertions.ts'
 
 interface RegisteredCommand {
@@ -160,5 +161,35 @@ describe('registerClientDiagnostics (/company-diagnostics)', () => {
   it('生产默认注册命令：不再要求 dev/env 开关，只读状态与客户端错误落盘均可直接用', () => {
     const home = makeHome()
     expect(mountDiagnostics(home).name).toBe('company-diagnostics')
+  })
+
+  it('容错摘要：跳过非文件缓存项、空错误日志、缺字段错误条目与磁盘上的 host 日志', async () => {
+    const home = makeHome()
+    const cacheDir = join(home, CACHE_COMPANY_REL)
+    mkdirSync(join(cacheDir, 'nested'), { recursive: true })
+    writeFileSync(join(cacheDir, 'cached.db'), Buffer.alloc(8))
+    mkdirSync(join(home, 'logs'), { recursive: true })
+    writeFileSync(join(home, CLIENT_ERRORS_REL), `${JSON.stringify({ foo: 1 })}\n`, 'utf8')
+    writeFileSync(
+      join(home, HOST_LOG_REL),
+      `${JSON.stringify({ ts: '2026-12-15T00:00:00.000Z', level: 'warn', name: 'company:test', message: 'host file event' })}\n`,
+      'utf8',
+    )
+    const cmd = mountDiagnostics(home)
+
+    const res = await cmd.handler({ rawInput: 'status' })
+    expect(res.kind).toBe('success')
+    expect(res.text).toContain('共 1 个文件')
+    expect(res.text).toContain('[?] error:')
+    expect(res.text).toContain('host file event')
+
+    writeFileSync(join(home, CLIENT_ERRORS_REL), '\n\n', 'utf8')
+    rmSync(cacheDir, { recursive: true, force: true })
+    mkdirSync(join(home, 'cache'), { recursive: true })
+    writeFileSync(cacheDir, 'not a directory', 'utf8')
+    const fallback = await cmd.handler({ rawInput: 'status' })
+    expect(fallback.kind).toBe('success')
+    expect(fallback.text).toContain('0 B')
+    expect(fallback.text).toContain(`0 条（${CLIENT_ERRORS_REL}）`)
   })
 })

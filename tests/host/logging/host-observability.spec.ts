@@ -129,6 +129,27 @@ describe('Host 原生留痕层（host-observability）', () => {
     })).toBeUndefined()
   })
 
+  it('安全格式化结构化日志参数，并跳过空消息与无关命名空间', async () => {
+    const home = makeTempDir('host-obs-format-')
+    const ctx = new Context()
+    const hostLog = installCompanyHostLogger(ctx, home)
+
+    companyLogger(ctx, 'fmt').warn('company-pack: fmt %o %o %o %o', 'text', 7n, null, { a: 1 })
+    companyLogger(ctx, 'fmt').warn('company-pack: err %O', new Error('boom'))
+    const unserializable: Record<string, unknown> = {}
+    Object.defineProperty(unserializable, 'x', { enumerable: true, get() { throw new Error('getter') } })
+    companyLogger(ctx, 'fmt').warn('company-pack: bad %O', unserializable)
+    companyLogger(ctx, 'fmt').warn('')
+    ctx.logger('unrelated-vendor-plugin').warn('x %o', { a: 1 })
+
+    expect(hostLog.count()).toBe(3)
+    const messages = hostLog.recent(5).map(entry => entry.message)
+    expect(messages[0]).toContain('text 7n null {"a":1}')
+    expect(messages[1]).toContain('boom')
+    expect(messages[2]).toContain('[Unserializable]')
+    await ctx.fiber.dispose()
+  })
+
   it('registerPrdGate 端到端写入 plugin:company/present-gate（allow / deny / skip / error）并镜像 warn', async () => {
     const home = makeTempDir('host-obs-gate-')
     const ws = makeTempDir('host-obs-ws-')
