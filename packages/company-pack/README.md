@@ -59,6 +59,7 @@ tarball 的**绝对路径**。按提示重启正在使用的 profile，之后用
   `allow-version` 绕过。
 - **CLI 报包管理器缺失**：npm CLI 路径需要 pnpm 在 PATH（或 `corepack enable pnpm`）；Desktop 用内置 pnpm。
 - **workspace 没出现**：从项目目录启动或设 `DSH_COMPANY_HOME`；无 workspace 时 Host 故意不写，等 DSH picker。
+- **想先看运行态/最近错误**：在公司会话里输入 `/company-diagnostics`（`status` 可省略），只读返回 workspace basename、数据闸门、writer lease、preset 挂载、索引体积与最近错误；浏览器错误持续写入 `<DSH_HOME>/logs/company-client-errors.log`（token 模式脱敏、256 KiB 轮转；仍可能含错误上下文，按本地敏感日志处理）。
 
 ## What it contributes
 
@@ -94,7 +95,7 @@ tarball 的**绝对路径**。按提示重启正在使用的 profile，之后用
 | 定义 `D` | preset / persona / skills / handbook / templates / default charters：只读声明 | 包 `presets/**` + `content/**`（`dsh.bundle.patch` 显式引用） | 随包版本 |
 | 包 `C` | 无用户数据 | 安装包目录 | 升级整体替换；**绝不在包目录写 data/cache/日志** |
 | 公司状态 `W` | `.dsh-company/`：kb（公司/org/owners/台账/章程/journal）、deliverables、cultivation、logs、exports、overrides、`bundle.json`（v3，legacy 文件名） | 用户 workspace | 用户备份；状态只补缺，不覆盖 |
-| 宿主状态 `H` | `company/identity/<id>.json`（身份备份）、`company-pack.lock`、`logs/company-client-errors.log`、`company/ledger/<hash>.json`（presented 账本）、`company/methods/<role>/` | `<DSH_HOME>` | 不动；方法层/账本同 home |
+| 宿主状态 `H` | `company/identity/<id>.json`（身份备份）、`company-pack.lock`、`logs/company-client-errors.log`（本地错误上下文；token 模式脱敏）、`company/ledger/<hash>.json`（presented 账本）、`company/methods/<role>/` | `<DSH_HOME>` | 不动；方法层/账本同 home |
 | 会话 `S` | 会话日志由宿主拥有；header.cwd 含 workspace 绝对路径 | `<DSH_HOME>/sessions/` | 不动 |
 | 凭据 `X` | 不写入包；走 `<DSH_HOME>/.credentials.yaml` / 环境变量 | home | 用户管理；0600 |
 
@@ -119,7 +120,7 @@ tarball 的**绝对路径**。按提示重启正在使用的 profile，之后用
 rm -rf <workspace>/.dsh-company                       # 公司状态（kb/deliverables/cultivation/bundle.json）
 rm -rf <DSH_HOME>/company                             # identity / methods / ledger
 rm -f  <DSH_HOME>/company-pack.lock                    # 并发写者锁（home 根）
-rm -f  <DSH_HOME>/logs/company-client-errors.log       # 已脱敏的客户端错误日志
+rm -f  <DSH_HOME>/logs/company-client-errors.log       # 本地错误日志（可能含错误上下文，按敏感内容处理）
 rm -rf <DSH_HOME>/storages/company_run_bundle_ledger.json
 # 会话、凭据、其他 profile 依赖 HOME 里的共享状态，不要整删 DSH_HOME
 ```

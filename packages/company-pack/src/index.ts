@@ -219,7 +219,6 @@ export async function apply(ctx: Context, config: HostConfig = {}): Promise<void
     dataBlocked,
     hostLog,
     leaseStatus: () => readCompanyLeaseStatus(runtime.dshHome),
-    devOnly: true,
     ...blockedFields,
   })
 

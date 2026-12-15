@@ -7,6 +7,7 @@
 import { useEffect, useState } from 'react'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { en, zh } from '../locales.ts'
+import { UPSTREAM_DOM_ANCHORS } from './dom-anchors.ts'
 
 const WORKSHOP_TITLE_PREFIXES: readonly string[] = [
   zh['hq.cultivationSessionPrefix'],
@@ -55,7 +56,7 @@ function renderHiddenWorkshopStyle(): void {
     return
   }
   const rules = unique
-    .map(id => `[data-row-key="session:${escapeAttrValue(id)}"] { display: none; }`)
+    .map(id => `[${UPSTREAM_DOM_ANCHORS.rowKey}="session:${escapeAttrValue(id)}"] { display: none; }`)
     .join('\n')
   if (existing !== null) {
     if (existing.textContent !== rules) existing.textContent = rules

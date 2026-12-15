@@ -7,6 +7,8 @@ description: Use when starting the web observation window, doing live operations
 
 **启动口令约定**：在本仓库上下文中，用户说“启动一下这个插件”“启动一下这个”或“把这个跑起来”，默认就是启动当前 Dream Team company pack 的独立 DSH Web 环境。直接执行本技能的启动步骤；不要把日用 GUI 的端口当作运行口（端口是环境状态），也不要等待用户重复说明“Web、隔离环境、新端口”。完成启动后交付 `READY` 行里的带 token URL；除非用户明确要求，不自动创建会话或运行 demo。
 
+**零审批启动**：启动过程只走下文 CLI 路径，不调用 `plugin_manager`（任何 action 含 `list_plugins` 都要 `danger-full-access` 审批；读已装插件改用 `--dump-config` / profile `package.json` / `cordis_inspect_query`，唯一家 = [profile §安装形状](../../../docs/contracts/profile.md#安装形状)）。任何工具调用将要弹 approval 时，停手换免审批通道，不让用户批复。
+
 适用：起观察窗、demo 现场运维、给用户呈现运行实例前（呈现即验证——先自己跑通，全绿才呈现）。
 规则 owner：启动步骤与判据 = [docs/guides/demo-scenes.md §前置](../../../docs/guides/demo-scenes.md#前置本机)；现场症状→动作表 = [docs/guides/run-ops.md §4](../../../docs/guides/run-ops.md#4-现场排障-runbook症状--动作)；呈现即验证规则 = [dev-loop §2](../../../docs/guides/dev-loop.md#2-执行链从授权到有证据交接)；启动围栏 = [policy §P4](../../../docs/policy.md#p4-工具态与越界写入) 第 1、4 条。
 

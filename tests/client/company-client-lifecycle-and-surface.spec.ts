@@ -541,7 +541,7 @@ describe('company client runtime surface, HMR unload/reload, and scoped dependen
     const initialSubscribers = listSubscribers.size
     expect(initialSubscribers, 'both errorRelay and WaveS3 main-watcher subscribe to sessions.list').toBeGreaterThanOrEqual(2)
 
-    // 0) Browser error relay short-circuits prod unregistered /company-diagnostics ({ ok: true, value: undefined }):
+    // 0) Defensive browser error relay path when the host command is absent (e.g. host half failed to load):
     //    first error sends once, subsequent errors past the 1s throttle skip futile RPCs while keeping __DSH_COMPANY_ERRORS__.
     vi.useFakeTimers()
     try {

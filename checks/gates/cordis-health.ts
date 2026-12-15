@@ -1,13 +1,20 @@
 // 状态：常驻
-// 何时跑：pnpm verify（合并 gate 覆盖 Cordis patch/preset/slot/tool 健康度）
+// 何时跑：pnpm verify（合并 gate 覆盖 Cordis patch/preset/slot/tool 与 vendor-client 接缝健康度）
 // 负例留证 2026-12-14：tests/checks/cordis-health.test.ts 逐项证明 5 条子门禁先红后绿 + 分支变异即杀。
+// 负例留证 2026-12-15：在 UPSTREAM_CLIENT_SEAMS 的 conversation-shell 临时插入不存在的 token →
+//   cordis-client-seams 红并点名 token/文件；删除 → 绿；fixture 版本住 tests/checks/cordis-health.test.ts。
+// 同日补 file-anchor 精确校验与未登记 data-token/data-slot 发现；fixture 覆盖缺 token/缺文件/注入盲区。
 
-import { existsSync, globSync, readFileSync } from 'node:fs'
+import { existsSync, globSync, readdirSync, readFileSync } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { Script } from 'node:vm'
 import ts from 'typescript'
 import { type GateContext } from './lib/worktree-files.ts'
+import {
+  UPSTREAM_CLIENT_SEAMS,
+  UPSTREAM_DOM_ANCHORS,
+} from '../../packages/company-pack/src/client/contract/dom-anchors.ts'
 import {
   isCordisJsExpr,
   loadCordisYamlPreservingJs,
@@ -382,6 +389,7 @@ function isSlotsRegisterCall(expr: ts.LeftHandSideExpression): boolean {
 interface StaticSlotBindings {
   readonly constStrings: ReadonlyMap<string, readonly string[]>
   readonly constArrayProps: ReadonlyMap<string, ReadonlyMap<string, readonly string[]>>
+  readonly constObjectProps: ReadonlyMap<string, ReadonlyMap<string, readonly string[]>>
 }
 
 function extractStringArrayFromExpr(
@@ -429,6 +437,7 @@ function collectObjectArrayPropMap(
 function collectStaticSlotBindings(companySources: readonly string[]): StaticSlotBindings {
   const constStrings = new Map<string, string[]>()
   const constArrayProps = new Map<string, Map<string, string[]>>()
+  const constObjectProps = new Map<string, Map<string, string[]>>()
   const parsedFiles = companySources.map((file) => {
     const text = readFileSync(file, 'utf8')
     return {
@@ -459,14 +468,28 @@ function collectStaticSlotBindings(companySources: readonly string[]): StaticSlo
       for (const decl of stmt.declarationList.declarations) {
         if (!ts.isIdentifier(decl.name) || !decl.initializer) continue
         const unwrapped = unwrapExpr(decl.initializer)
-        if (!ts.isArrayLiteralExpression(unwrapped)) continue
-        const propMap = collectObjectArrayPropMap(unwrapped, constStrings)
-        if (propMap) constArrayProps.set(decl.name.text, propMap)
+        if (ts.isArrayLiteralExpression(unwrapped)) {
+          const propMap = collectObjectArrayPropMap(unwrapped, constStrings)
+          if (propMap) constArrayProps.set(decl.name.text, propMap)
+          continue
+        }
+        // Also resolve `const OBJ = { prop: 'literal' }` (e.g. the shared slot-id manifest) so
+        // `OBJ.prop` in a registration can be statically checked instead of blind-skipped.
+        if (!ts.isObjectLiteralExpression(unwrapped)) continue
+        const props = new Map<string, string[]>()
+        for (const prop of unwrapped.properties) {
+          if (!ts.isPropertyAssignment(prop)) continue
+          const key = propertyNameText(prop.name)
+          if (!key) continue
+          const vals = extractStringArrayFromExpr(prop.initializer, constStrings)
+          if (vals) props.set(key, vals)
+        }
+        if (props.size > 0) constObjectProps.set(decl.name.text, props)
       }
     }
   }
 
-  return { constStrings, constArrayProps }
+  return { constStrings, constArrayProps, constObjectProps }
 }
 
 function resolveArrayPropsForIterable(
@@ -520,6 +543,9 @@ function resolveSlotNames(
   if (ts.isStringLiteralLike(unwrapped)) return [unwrapped.text]
   if (ts.isIdentifier(unwrapped)) return bindings.constStrings.get(unwrapped.text)
   if (ts.isPropertyAccessExpression(unwrapped) && ts.isIdentifier(unwrapped.expression)) {
+    const objectProps = bindings.constObjectProps.get(unwrapped.expression.text)
+    const objectVals = objectProps?.get(unwrapped.name.text)
+    if (objectVals && objectVals.length > 0) return objectVals
     const objProps = loopVars.get(unwrapped.expression.text)
     const vals = objProps?.get(unwrapped.name.text)
     if (vals && vals.length > 0) return vals
@@ -596,6 +622,188 @@ function checkSlotWalk(root: string, fail: (msg: string) => void): { declared: n
     fail('cordis-slot-walk: packages/company-pack/src 未扫描到任何静态槽位注册调用（fail-closed）')
   }
   return { declared: declaredSlots.size, registrations: registrationCount }
+}
+
+/** 包内自建属性与 vendor 通用名撞车、但并不读取 vendor 的 token；显式豁免并留给评审修改。 */
+const NON_SEAM_VENDOR_DATA_TOKENS = new Set([
+  'data-highlighted',
+  'data-markdown-variant',
+  'data-selected',
+  'data-state',
+  'data-status',
+  'data-tone',
+])
+
+const DATA_TOKEN_RE = /data-[a-z0-9-]+/g
+const DATA_SLOT_VALUE_RE = /data-slot\s*=\s*['"]([^'"]+)['"]/g
+
+/** 递归收集源码（排除构建产物、测试与依赖）。 */
+function seamSourceFiles(dir: string, out: string[] = []): string[] {
+  if (!existsSync(dir)) return out
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (entry.name === 'node_modules' || entry.name === 'tests' || entry.name === 'lib' || entry.name === 'dist') continue
+    const full = join(dir, entry.name)
+    if (entry.isDirectory()) {
+      seamSourceFiles(full, out)
+      continue
+    }
+    if (!/\.(?:ts|tsx|css)$/.test(entry.name)) continue
+    if (/\.(?:spec|test)\.(?:ts|tsx)$/.test(entry.name)) continue
+    out.push(full)
+  }
+  return out
+}
+
+function addDataTokens(text: string, into: Set<string>): void {
+  for (const match of text.matchAll(DATA_TOKEN_RE)) into.add(match[0])
+}
+
+function addSlotValues(text: string, into: Set<string>): void {
+  for (const match of text.matchAll(DATA_SLOT_VALUE_RE)) {
+    if (match[1] !== undefined) into.add(match[1])
+  }
+}
+
+/**
+ * 产品客户端里“读 vendor DOM”的字符串/CSS 面。
+ * 只收 string literal / template span / CSS：JSX 上的 `data-*` 多是包内自建写面，不属于读缝。
+ */
+function productStringAndCssSeams(root: string): {
+  readonly files: number
+  readonly tokens: ReadonlyMap<string, ReadonlySet<string>>
+  readonly slots: ReadonlyMap<string, ReadonlySet<string>>
+} {
+  const productRoot = join(root, 'packages/company-pack/src/client')
+  const files = seamSourceFiles(productRoot)
+  const tokens = new Map<string, Set<string>>()
+  const slots = new Map<string, Set<string>>()
+  const record = (map: Map<string, Set<string>>, value: string, file: string): void => {
+    const set = map.get(value) ?? new Set<string>()
+    set.add(file)
+    map.set(value, set)
+  }
+  for (const file of files) {
+    const text = readFileSync(file, 'utf8')
+    const rel = relative(root, file).split('\\').join('/')
+    const consume = (part: string): void => {
+      const foundTokens = new Set<string>()
+      addDataTokens(part, foundTokens)
+      for (const token of foundTokens) record(tokens, token, rel)
+      const foundSlots = new Set<string>()
+      addSlotValues(part, foundSlots)
+      for (const slot of foundSlots) record(slots, slot, rel)
+    }
+    if (file.endsWith('.css')) {
+      consume(text.replace(/\/\*[\s\S]*?\*\//g, ''))
+      continue
+    }
+    const sf = ts.createSourceFile(
+      file,
+      text,
+      ts.ScriptTarget.Latest,
+      true,
+      file.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
+    )
+    const visit = (node: ts.Node): void => {
+      if (
+        ts.isStringLiteralLike(node)
+        || ts.isNoSubstitutionTemplateLiteral(node)
+        || ts.isTemplateHead(node)
+        || ts.isTemplateMiddle(node)
+        || ts.isTemplateTail(node)
+      ) consume(node.text)
+      ts.forEachChild(node, visit)
+    }
+    visit(sf)
+  }
+  return { files: files.length, tokens, slots }
+}
+
+/** vendor 客户端源里出现过的全部 `data-*` token（用于发现未登记的读取面）。 */
+function vendorClientDataTokens(root: string): Set<string> {
+  const tokens = new Set<string>()
+  for (const file of seamSourceFiles(join(root, 'vendor/dsh/packages/client'))) {
+    addDataTokens(readFileSync(file, 'utf8'), tokens)
+  }
+  return tokens
+}
+
+/**
+ * 包内客户端读到的上游接缝必须逐个在 pinned vendor 的精确文件里存在。
+ * 清单唯一家 = `packages/company-pack/src/client/contract/dom-anchors.ts`；这里只读校验，
+ * 不会修改 vendor。
+ */
+function checkClientSeams(root: string, fail: (msg: string) => void): { seams: number; tokens: number } {
+  const covered = new Set<string>()
+  let checkedTokens = 0
+  for (const seam of UPSTREAM_CLIENT_SEAMS) {
+    if (seam.id.trim() === '' || seam.anchors.length === 0) {
+      fail(`cordis-client-seams: seam '${seam.id}' 缺 id/文件锚（fail-closed）`)
+      continue
+    }
+    for (const anchor of seam.anchors) {
+      if (!anchor.file.startsWith('vendor/dsh/')) {
+        fail(`cordis-client-seams: ${seam.id} 的文件锚越出 pinned vendor：${anchor.file}`)
+        continue
+      }
+      if (anchor.tokens.length === 0) {
+        fail(`cordis-client-seams: ${seam.id} 的 ${anchor.file} 缺 token（fail-closed）`)
+        continue
+      }
+      const abs = join(root, anchor.file)
+      if (!existsSync(abs)) {
+        fail(`cordis-client-seams: ${seam.id} 声明的上游文件缺失：${anchor.file}`)
+        continue
+      }
+      const text = readFileSync(abs, 'utf8')
+      for (const token of anchor.tokens) {
+        if (token.trim() === '') {
+          fail(`cordis-client-seams: ${seam.id} 的 ${anchor.file} 含空 token`)
+          continue
+        }
+        checkedTokens += 1
+        covered.add(token)
+        if (!text.includes(token)) {
+          fail(
+            `cordis-client-seams: ${seam.id} 的 token '${token}' 在 ${anchor.file} 中找不到`
+            + '（pin 变更后复核或退役对应降级）',
+          )
+        }
+      }
+    }
+  }
+  if (UPSTREAM_CLIENT_SEAMS.length === 0) {
+    fail('cordis-client-seams: UPSTREAM_CLIENT_SEAMS 为空（fail-closed）')
+  }
+  for (const [name, value] of Object.entries(UPSTREAM_DOM_ANCHORS)) {
+    if (!covered.has(value)) {
+      fail(`cordis-client-seams: UPSTREAM_DOM_ANCHORS.${name} ('${value}') 未登记进 UPSTREAM_CLIENT_SEAMS`)
+    }
+  }
+
+  const usage = productStringAndCssSeams(root)
+  if (usage.files === 0) {
+    fail('cordis-client-seams: packages/company-pack/src/client 未扫描到任何源码（fail-closed）')
+  }
+  const vendorTokens = vendorClientDataTokens(root)
+  if (vendorTokens.size === 0) {
+    fail('cordis-client-seams: vendor/dsh/packages/client 未扫描到任何 data-* token（fail-closed）')
+  }
+  for (const [token, files] of usage.tokens) {
+    if (covered.has(token) || NON_SEAM_VENDOR_DATA_TOKENS.has(token) || !vendorTokens.has(token)) continue
+    fail(
+      `cordis-client-seams: 产品客户端读取了未登记的上游 data token '${token}'`
+      + `（${[...files].slice(0, 3).join('、')}）；登记到 UPSTREAM_CLIENT_SEAMS 或显式加入非接缝豁免`,
+    )
+  }
+  for (const [slot, files] of usage.slots) {
+    if (covered.has(slot)) continue
+    fail(
+      `cordis-client-seams: 产品客户端使用了未登记的 data-slot '${slot}'`
+      + `（${[...files].slice(0, 3).join('、')}）；登记到 UPSTREAM_CLIENT_SEAMS`,
+    )
+  }
+  return { seams: UPSTREAM_CLIENT_SEAMS.length, tokens: checkedTokens }
 }
 
 function isToolsRegisterCall(expr: ts.LeftHandSideExpression): boolean {
@@ -696,10 +904,12 @@ export function run(ctx: GateContext): void {
 
   const slotStats = checkSlotWalk(root, reportFailure)
   const toolCount = checkHostToolTimeouts(root, reportFailure)
+  const seamStats = checkClientSeams(root, reportFailure)
   if (failureCount < 1) {
     ok(
       `cordis-health ×${String(targets.metaFiles.length)} YAML / ${String(presetCount)} preset / `
-      + `${String(slotStats.registrations)} slot (${String(slotStats.declared)} SlotMap) / ${String(toolCount)} tool`,
+      + `${String(slotStats.registrations)} slot (${String(slotStats.declared)} SlotMap) / ${String(toolCount)} tool / `
+      + `${String(seamStats.seams)} client-seam (${String(seamStats.tokens)} token)`,
     )
   }
 }

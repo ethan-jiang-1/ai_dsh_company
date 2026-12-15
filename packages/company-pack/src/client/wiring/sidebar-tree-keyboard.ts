@@ -10,7 +10,12 @@
  * 只接管「公司侧栏这一棵树」：带 `data-row-key` 的工作区/会话行，或搜索结果行
  * （`_searchResultRow`）。JsonTree、子代理谱系树等自带键盘语义的树不在范围内。
  */
-import { elementInDocument, elementsInDocument } from '../contract/dom-anchors.ts'
+import {
+  elementInDocument,
+  elementsInDocument,
+  UPSTREAM_CLIENT_CSS_FRAGMENTS,
+  UPSTREAM_DOM_ANCHORS,
+} from '../contract/dom-anchors.ts'
 
 /** 一次按键要执行的树动作。 */
 export type TreeKeyAction =
@@ -65,8 +70,9 @@ const ROW_MARK = 'data-company-kbd-row'
 
 /** 这一棵树是否属于公司侧栏（工作区/会话行或搜索结果行）。 */
 function ownedTree(tree: Element): boolean {
-  if (tree.querySelector('[data-row-key^="workspace:"], [data-row-key^="session:"]') !== null) return true
-  return tree.querySelector('[role="treeitem"][class*="_searchResultRow"]') !== null
+  const rowKey = UPSTREAM_DOM_ANCHORS.rowKey
+  if (tree.querySelector(`[${rowKey}^="workspace:"], [${rowKey}^="session:"]`) !== null) return true
+  return tree.querySelector(`[role="treeitem"][class*="_${UPSTREAM_CLIENT_CSS_FRAGMENTS.searchResultRow}"]`) !== null
 }
 
 function isVisibleTreeRow(row: HTMLElement): boolean {
@@ -157,7 +163,10 @@ export function installSidebarTreeKeyboard(doc: Document, deps: Partial<SidebarT
     if (!(target instanceof HTMLInputElement)) return false
     const placeholder = deps.searchPlaceholder?.() ?? ''
     if (placeholder === '' || target.placeholder !== placeholder) return false
-    const tree = elementInDocument(doc, '[role="tree"] [class*="_searchResultRow"]')?.closest<HTMLElement>('[role="tree"]')
+    const tree = elementInDocument(
+      doc,
+      `[role="tree"] [class*="_${UPSTREAM_CLIENT_CSS_FRAGMENTS.searchResultRow}"]`,
+    )?.closest<HTMLElement>('[role="tree"]')
     if (tree === null || tree === undefined || !tree.hasAttribute(TREE_MARK)) return false
     const first = rowsOf(tree)[0]
     if (first === undefined) return false

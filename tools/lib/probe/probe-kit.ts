@@ -62,4 +62,8 @@ export const SLASH_COMMAND_CHECKLIST_STEPS = [
   { pressKey: 'Escape' },
   { pressKey: 'Enter' },
   { waitText: 'vv-plan', timeoutMs: 8_000 },
+  { typeText: ['[data-composer-input][contenteditable="true"]', '/company-diagnostics'] },
+  { pressKey: 'Escape' },
+  { pressKey: 'Enter' },
+  { waitText: 'company-client-errors.log', timeoutMs: 8_000 },
 ]

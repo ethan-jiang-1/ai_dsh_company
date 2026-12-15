@@ -51,3 +51,4 @@ Status: implemented
 - 十处各带具名用例（见上表对应卡片）；把任一处改回 `(error as Error).message` 或 `${root}` 插值，该文件的用例会红在"文案不应包含 home/.tmp/根路径"这条断言上。
 - 真浏览器：`checks/lanes/ui-scene.entry.ts --isolated --seeded` 的种盘世界里把 `records`/`methods`/`kb`/方法层任一置只读后跑对应命令，回执里出现 `/` 开头的绝对路径即回归。
 - 边界回归：`governance-export` / `index.ts` 的 `logHost` 插值仍保留原文——若这些被"顺手脱敏"，排障信息就没了。
+- 2026-12-15 扩面：`/company-diagnostics` 生产默认后，workspace 只显 basename，host/client 错误回显经 `sanitizeHostPath` 归一；[`client-diagnostics.spec.ts`](../../../tests/host/commands/client-diagnostics.spec.ts) 覆盖“不得出现 `/Users/...`/错误内绝对路径”。

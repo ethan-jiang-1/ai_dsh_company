@@ -11,12 +11,13 @@
  */
 import type { Context } from '@deepseek-ai/cordis'
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { registerLocalizedCommand } from './localized-command.ts'
 import type { CompanyLanguageState } from '../language/company-language.ts'
 import type { PresetHealth } from '../startup/preset-health.ts'
 import { appendRotatingLine } from '../logging/rotating-log.ts'
 import { HOST_LOG_REL, redactLogText, type CompanyHostLogger, type HostLogEntry } from '../logging/host-observability.ts'
+import { sanitizeHostPath } from '../../lib/shared/path-sanitize.ts'
 import type { CompanyLeaseStatus } from '../run-bundle/lease.ts'
 import { companyWriteBlockReason, companyWriteBlockReasonEn } from '../run-bundle/write-gate.ts'
 
@@ -40,17 +41,6 @@ export interface ClientDiagnosticsOptions {
   readonly blockedReasonEn?: string
   readonly hostLog?: Pick<CompanyHostLogger, 'recent' | 'count'>
   readonly leaseStatus?: () => CompanyLeaseStatus
-  /** When true, register `/company-diagnostics` only if an explicit dev flag is set. */
-  readonly devOnly?: boolean
-  /** Optional env reader override for testing `devOnly`. */
-  readonly env?: Readonly<Record<string, string | undefined>>
-}
-
-/** Whether explicit developer diagnostics mode is enabled in the host environment. */
-export function isCompanyDiagnosticsEnabled(
-  env: Readonly<Record<string, string | undefined>> = process.env,
-): boolean {
-  return env.DSH_COMPANY_DEV === '1' || env.DSH_COMPANY_DIAGNOSTICS === '1'
 }
 
 const redact = redactLogText
@@ -92,7 +82,9 @@ function readRecentErrorSummary(dshHome: string): { readonly count: number; read
     }
     const at = typeof parsed.at === 'string' ? parsed.at : '?'
     const kind = typeof parsed.entry?.kind === 'string' ? parsed.entry.kind : 'error'
-    const msg = typeof parsed.entry?.message === 'string' ? parsed.entry.message.slice(0, 120) : ''
+    const msg = typeof parsed.entry?.message === 'string'
+      ? sanitizeHostPath(redact(parsed.entry.message)).slice(0, 120)
+      : ''
     return { count: lines.length, latest: `[${at}] ${kind}: ${msg}` }
   } catch {
     // intentional-fallback: 日志损坏时不阻断状态输出
@@ -131,7 +123,7 @@ function formatHostEventTime(iso: string): string {
 }
 
 function formatHostEventLine(entry: HostLogEntry): string {
-  return `[${formatHostEventTime(entry.ts)}] ${entry.level.toUpperCase()} ${entry.name}: ${redact(entry.message).slice(0, 120)}`
+  return `[${formatHostEventTime(entry.ts)}] ${entry.level.toUpperCase()} ${entry.name}: ${sanitizeHostPath(redact(entry.message)).slice(0, 120)}`
 }
 
 /** 注册 `/company-diagnostics [status | client-error <encoded>]`（命令面随语言；BUG-367 / dim10）。 */
@@ -140,14 +132,14 @@ export function registerClientDiagnostics(
   dshHome: string,
   options: ClientDiagnosticsOptions = {},
 ): void {
-  if (options.devOnly === true && !isCompanyDiagnosticsEnabled(options.env)) return
   const text = (zh: string, en: string): string => options.language?.text(zh, en) ?? zh
   const usage = (): string => text(
     '用法：/company-diagnostics [status] | /company-diagnostics client-error <URI-encoded JSON>',
     'Usage: /company-diagnostics [status] | /company-diagnostics client-error <URI-encoded JSON>',
   )
   const renderStatus = async (): Promise<string> => {
-    const ws = options.workspace !== undefined && options.workspace !== '' ? options.workspace : null
+    const wsPath = options.workspace !== undefined && options.workspace !== '' ? options.workspace : null
+    const ws = wsPath === null ? null : (basename(wsPath) || '<workspace>')
     const health = options.presetHealth !== undefined
       ? await options.presetHealth.report()
       : { ready: false, broken: [] as readonly string[] }
@@ -187,7 +179,7 @@ export function registerClientDiagnostics(
       const errorLine = errors.count === 0
         ? `0 entries (${CLIENT_ERRORS_REL})`
         : `${String(errors.count)} entry/entries; latest ${errors.latest ?? '-'}`
-      return [
+      return sanitizeHostPath([
         'Company runtime diagnostics:',
         `- workspace: ${ws ?? '(unset)'}`,
         `- data gate: ${gateLine}`,
@@ -196,7 +188,7 @@ export function registerClientDiagnostics(
         `- search cache: ${cacheLine}`,
         `- client errors: ${errorLine}`,
         ...hostEventLines,
-      ].join('\n')
+      ].join('\n'))
     }
     const gateZh = effectiveBlocked
       ? `停写（${effectiveReason}）`
@@ -210,10 +202,10 @@ export function registerClientDiagnostics(
     const errorZh = errors.count === 0
       ? `0 条（${CLIENT_ERRORS_REL}）`
       : `共 ${String(errors.count)} 条；最近 ${errors.latest ?? '-'}`
-    return [
+    return sanitizeHostPath([
       `公司运行态自检：\n- workspace：${ws ?? '(unset)'}\n- 数据闸门：${gateZh}\n- writer lease: ${leaseLine}\n- 预设挂载：${presetZh}\n- 派生索引：${cacheZh}\n- 客户端错误环：${errorZh}`,
       ...hostEventLines,
-    ].join('\n')
+    ].join('\n'))
   }
   const definition = () => ({
     name: 'company-diagnostics',
@@ -263,7 +255,8 @@ export function registerClientDiagnostics(
       try {
         appendRotatingLine(path, `${JSON.stringify({ at: new Date().toISOString(), entry })}\n`, CLIENT_ERRORS_MAX_BYTES)
       } catch (error) {
-        return { kind: 'error' as const, text: text(`诊断写入失败：${(error as Error).message}`, `Writing the diagnostic failed: ${(error as Error).message}`) }
+        const detail = sanitizeHostPath((error as Error).message)
+        return { kind: 'error' as const, text: text(`诊断写入失败：${detail}`, `Writing the diagnostic failed: ${detail}`) }
       }
       return { kind: 'success' as const, text: text(`已记录客户端错误（${CLIENT_ERRORS_REL}）。`, `Client error recorded (${CLIENT_ERRORS_REL}).`) }
     },

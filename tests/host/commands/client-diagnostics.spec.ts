@@ -68,7 +68,8 @@ describe('registerClientDiagnostics (/company-diagnostics)', () => {
     for (const rawInput of ['', '   ', ' status ']) {
       const res = await cmd.handler({ rawInput })
       expect(res.kind).toBe('success')
-      expect(res.text).toContain('/repo/company-workspace')
+      expect(res.text).toContain('company-workspace')
+      expect(res.text).not.toContain('/repo/company-workspace')
       expect(res.text).toContain('正常可写')
       expect(res.text).toContain('全部正常（0 broken）')
       expect(res.text).toContain('2.5 KiB')
@@ -122,11 +123,42 @@ describe('registerClientDiagnostics (/company-diagnostics)', () => {
     expect((await cmd.handler({ rawInput: `client-error ${encodeURIComponent('{"kind":"console","message":""}')}` })).kind).toBe('error')
   })
 
-  it('devOnly: true 时默认生产环境不注册命令，显式 DSH_COMPANY_DEV=1 或 DSH_COMPANY_DIAGNOSTICS=1 才注册', () => {
+  it('status 只显 workspace basename，host/client 错误中的主机绝对路径归一为相对锚点/<host-path>', async () => {
     const home = makeHome()
-    expect(mountDiagnostics(home, { devOnly: true, env: {} })).toBeUndefined()
-    expect(mountDiagnostics(home, { devOnly: true, env: { DSH_COMPANY_DEV: '0' } })).toBeUndefined()
-    expect(mountDiagnostics(home, { devOnly: true, env: { DSH_COMPANY_DEV: '1' } })?.name).toBe('company-diagnostics')
-    expect(mountDiagnostics(home, { devOnly: true, env: { DSH_COMPANY_DIAGNOSTICS: '1' } })?.name).toBe('company-diagnostics')
+    const cmd = mountDiagnostics(home, {
+      workspace: '/Users/someone/private/company',
+      dataBlocked: true,
+      blockedReason: 'open /Users/someone/private/company/.dsh-company/bundle.json failed',
+      blockedReasonEn: 'open /Users/someone/private/company/.dsh-company/bundle.json failed',
+      hostLog: {
+        count: () => 1,
+        recent: () => [{
+          ts: '2026-12-15T00:00:00.000Z',
+          level: 'warn',
+          name: 'company:test',
+          message: 'open /Users/someone/private/company/logs/a.log failed',
+        }],
+      },
+    })
+    const writeRes = await cmd.handler({
+      rawInput: ` client-error ${encodeURIComponent(JSON.stringify({
+        kind: 'error',
+        message: 'boom /Users/someone/private/company/secret.txt',
+      }))}`,
+    })
+    expect(writeRes.kind).toBe('success')
+
+    const res = await cmd.handler({ rawInput: 'status' })
+    expect(res.kind).toBe('success')
+    expect(res.text).toContain('workspace：company')
+    expect(res.text).toContain('.dsh-company/bundle.json')
+    expect(res.text).toContain('<host-path>')
+    expect(res.text).not.toContain('/Users/someone')
+    expect(res.text).not.toContain('secret.txt')
+  })
+
+  it('生产默认注册命令：不再要求 dev/env 开关，只读状态与客户端错误落盘均可直接用', () => {
+    const home = makeHome()
+    expect(mountDiagnostics(home).name).toBe('company-diagnostics')
   })
 })

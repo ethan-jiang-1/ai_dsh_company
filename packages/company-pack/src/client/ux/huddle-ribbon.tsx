@@ -22,7 +22,7 @@ import {
 } from '../contract/workspace-text.ts'
 import type { COMPANY_NS } from '../locales.ts'
 import { formatElapsedTimer, reconcilePulseDelegations } from '../contract/huddle-helpers.ts'
-import { elementInDocument } from '../contract/dom-anchors.ts'
+import { elementInDocument, UPSTREAM_DOM_ANCHORS } from '../contract/dom-anchors.ts'
 import { syncConversationPaneRole } from '../contract/pane-role.ts'
 import { useIsEmbeddedWorkshop } from '../contract/workshop-sessions.ts'
 import { cx } from '../contract/cx.ts'
@@ -56,8 +56,10 @@ export function createRightSidebarExpandedObservable(
     }
     if (typeof doc !== 'object' || doc === null) return false
     // 限定在未隐藏的当前会话右栏下查询，避免命中 RightbarRoot 保活的隐藏后台会话。
-    return elementInDocument(doc, '[data-sidebar-right-session]:not([hidden]) [data-sidebar-right-open]') !== null
-      || (elementInDocument(doc, '[data-sidebar-right-session]') === null && elementInDocument(doc, '[data-sidebar-right-open]') !== null)
+    const session = `[${UPSTREAM_DOM_ANCHORS.sidebarRightSession}]`
+    const open = `[${UPSTREAM_DOM_ANCHORS.sidebarRightOpen}]`
+    return elementInDocument(doc, `${session}:not([hidden]) ${open}`) !== null
+      || (elementInDocument(doc, session) === null && elementInDocument(doc, open) !== null)
   }
 
   let current = readExpanded()
@@ -89,7 +91,12 @@ export function createRightSidebarExpandedObservable(
       observer = new MutationObserver(() => { emit() })
       observer.observe(docBody, {
         attributes: true,
-        attributeFilter: ['data-sidebar-right-open', 'data-rightbar-collapsed', 'data-rightbar-fullscreen', 'hidden'],
+        attributeFilter: [
+          UPSTREAM_DOM_ANCHORS.sidebarRightOpen,
+          UPSTREAM_DOM_ANCHORS.rightbarCollapsed,
+          UPSTREAM_DOM_ANCHORS.rightbarFullscreen,
+          'hidden',
+        ],
         childList: true,
         subtree: true,
       })

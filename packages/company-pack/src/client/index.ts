@@ -47,7 +47,12 @@ import { DelegationCard } from './ui/DelegationCard.tsx'
 import globalCss from './ui/global.css?inline'
 import { installGlobalStyles } from './contract/global-style-mount.ts'
 import { clearConversationPaneRoles, syncConversationPaneRole } from './contract/pane-role.ts'
-import { conversationPanes, UPSTREAM_DOM_ANCHORS } from './contract/dom-anchors.ts'
+import {
+  conversationPanes,
+  UPSTREAM_CLIENT_LOCALE_KEYS,
+  UPSTREAM_CLIENT_SLOTS,
+  UPSTREAM_DOM_ANCHORS,
+} from './contract/dom-anchors.ts'
 import { createStartupStore, type StartupStore } from './contract/startup-store.ts'
 import { createStartupHandlers } from './startup/startup-handlers.ts'
 import { StrategyButton } from './startup/StrategyButton.tsx'
@@ -166,15 +171,15 @@ export function apply(ctx: ClientContext): Promise<void> {
   ctx.effect(() => installDockTabStripInView(document), 'company: tab strip geometry response (BUG-569)')
   // BUG-570 侧栏工作区/会话树与搜索结果行没有 tabindex / 按键语义，纯键盘不可达。
   ctx.effect(() => installSidebarTreeKeyboard(document, {
-    searchPlaceholder: () => ctx.locale.bind('workspace')('search.placeholder'),
+    searchPlaceholder: () => ctx.locale.bind('workspace')(UPSTREAM_CLIENT_LOCALE_KEYS.searchPlaceholder),
   }), 'company: sidebar tree keyboard (BUG-570)')
 
   // BUG-572 空白会话上点「新会话」是 no-op，焦点留在按钮上，随后键入被静默丢弃。
   ctx.inject(['sessions'], (scoped) => {
     scoped.effect(() => installNewSessionFocusReturn(document, {
       win: window,
-      newSessionLabel: () => scoped.locale.bind('sidebar')('session.new.label'),
-      workspaceNewSessionLabel: (name: string) => scoped.locale.bind('workspace')('actions.newSession.aria', { name }),
+      newSessionLabel: () => scoped.locale.bind('sidebar')(UPSTREAM_CLIENT_LOCALE_KEYS.sessionNewLabel),
+      workspaceNewSessionLabel: (name: string) => scoped.locale.bind('workspace')(UPSTREAM_CLIENT_LOCALE_KEYS.newSessionAria, { name }),
       currentSession: () => mainViewSession(scoped.sessions.list.getSnapshot().byId)?.id,
       focusComposer: (sessionId) => {
         const binding = scoped.sessions.binding(sessionId as SessionId)
@@ -848,17 +853,17 @@ function registerSidebarIdentity(ctx: ClientContext, identityStore: CompanyIdent
     scoped.slots.inject('sidebar.brand.mark', () =>
       scoped.slots.register({ name: 'sidebar.brand.mark', priority: -1, locale: COMPANY_NS }, DreamTeamSidebarMark))
 
-    scoped.slots.inject('sidebar.brand.name', () =>
+    scoped.slots.inject(UPSTREAM_CLIENT_SLOTS.sidebarBrandName, () =>
       scoped.slots.register({
-        name: 'sidebar.brand.name',
+        name: UPSTREAM_CLIENT_SLOTS.sidebarBrandName,
         priority: -1,
         locale: COMPANY_NS,
         inject: () => ({ identityStore }),
       }, DreamTeamBrandName))
 
-    scoped.slots.inject('conversation.hero.brand.mark', () =>
+    scoped.slots.inject(UPSTREAM_CLIENT_SLOTS.heroBrandMark, () =>
       scoped.slots.register({
-        name: 'conversation.hero.brand.mark',
+        name: UPSTREAM_CLIENT_SLOTS.heroBrandMark,
         priority: -1,
         locale: COMPANY_NS,
         inject: () => ({ identityStore }),

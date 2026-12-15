@@ -367,7 +367,7 @@ describe('shipped package 形状判据（C13）', () => {
   it('无扩展名目录级 dev 路径也判，通用词白名单不误杀（BUG-225）', () => {
     const input = fixture({ texts: { 'package/cordis.patch.yml': '# see tests/host/cultivation/ for evidence\n' } })
     expect(checkShippedPackage(input).some(problem => problem.includes('dev 路径'))).toBe(true)
-    const allowed = fixture({ texts: { 'package/cordis.patch.yml': '# tools/pre-execute / tools/skills / tests/simulation/samples\n' } })
+    const allowed = fixture({ texts: { 'package/cordis.patch.yml': '# tools/pre-execute\n# tools/post-execute\n# tools/skills\n# tests/simulation/samples\n' } })
     expect(checkShippedPackage(allowed)).toEqual([])
   })
 

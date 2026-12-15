@@ -49,7 +49,7 @@ Status: implemented
 
 - `pnpm verify` 的链接/裸路径判据在作者树与干净 clone 上同结果；CI 的 verify job 不再依赖作者磁盘状态。
 - 新增 preset 或改 `maxDepth` 时文档无需同改；计数回潮由 `nav-count-claims` 拦。
-- preset 挂载失败在启动日志点名（id + 原因），可再用 `/company-diagnostics presets` 复查。
+- preset 挂载失败在启动日志点名（id + 原因），可再用 `/company-diagnostics` 的 status 摘要复查（2026-12-15 起该命令生产默认可用）。
 
 ## 验证
 

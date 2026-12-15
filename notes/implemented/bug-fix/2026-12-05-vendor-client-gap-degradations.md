@@ -3,7 +3,7 @@
 Status: implemented
 
 > Owns: `docs/contracts/client-ui.md#3-安全红线平台红区外挂登记与设计语言守卫`
-> Pin: 无 — 整层决定没有单一门禁；六条降级各由正文点名的 spec 钉住
+> Pin: `cordis-health`
 > Supersedes: 无
 
 ## 问题
@@ -39,11 +39,12 @@ Status: implemented
 4. **monkey-patch vendor 服务实例（如 `uiWorkspace.startSession`）**：被否。实例方法被多处在创建期捕获，改写对后来者不可见且随 HMR 失效；只读快照 + DOM 事件是公开面。
 5. **6 张卡全部按「上游提案 + 待修」离场**：被否。用户 2026-12-05 指令要求全部解决；卡片本身把「包内降级」列为可选修法，且每张卡的已修判定都是用户可观察行为。
 6. **继续逐症状打补丁（每个 bug 一处、不登记）**：被否。6 张卡虽机制各异，但都落在「补 vendor 的非结构响应」这一层；集中成一层才能一次说清边界与退役条件。
+7. **保持整层无单一门禁、只靠各降级的形状 spec**：被否。2026-12-15 复盘的 dim1 黄项指明，4 个 wiring 模块与 CSS 还依赖未统一登记的 upstream token；pin 变更时只能等运行时形状测试才发现。改为 `UPSTREAM_CLIENT_SEAMS` + `cordis-health` 逐 token 对照 pinned vendor 验证（`node_modules` 外只读，不触碰 vendor 字节）。
 
 ## 后果
 
 - **买到**：6 张 P1 的已修判定在包内达成（真浏览器量测见下）；vendor 零改动可继续随上游同步；每条降级有独立 keyless 守卫（含红配方）与退役条件。
-- **付出**：包内多一层对 vendor DOM/快照的只读适配，需随 vendor 升级复核接缝：dockkit `data-dockkit-strip-tabs`/`role=tab`/`aria-selected`、ui-workspace `data-row-key`/`_searchResultRow`/`_rowActions`、ui-settings `data-shortcut-modal='settings'`、`sidebar`/`workspace` 字典键、`sessions`/`workspaces` 快照字段。任一改名会让对应降级静默失效（keyless 守卫会先红的是形状守卫，不是真实几何）。
+- **付出**：包内多一层对 vendor DOM/快照的只读适配，需随 vendor 升级复核接缝（完整清单 = `UPSTREAM_CLIENT_SEAMS`，文件锚到精确上游文件）；任一改名/删除由 `cordis-health` 在 `pnpm verify` 阶段报红并点名，形状测试继续负责真实几何。
 - **显式未覆盖缺口**：
   - `BUG-573` 没有候选会话时保持空态（不新建空白会话）；多置顶并发时 pin 恢复只保证「置顶标记 + 排到置顶段前部」，不保证原有置顶内部次序；5 分钟窗口外不恢复。
   - `BUG-574` 的降级把回合文件卡改成「只列本会话自己的工具写入」：`bash` 写入与委派子代理写入不再出现在该卡；产品安装在用户自有目录、不嵌父仓时本就不具备该放大因子，嵌父仓的第三方布局仍属上游客器限制。
@@ -54,6 +55,7 @@ Status: implemented
 
 ## 验证
 
+- 接缝清单：`UPSTREAM_CLIENT_SEAMS` 由 [dom-anchors.ts](../../../packages/company-pack/src/client/contract/dom-anchors.ts) 单一拥有；[cordis-health.test.ts](../../../tests/checks/cordis-health.test.ts) 用 fixture 删除一个 token / 一个文件锚 / 注入未登记上游 data token → 红，恢复 → 绿；[dom-anchors.spec.ts](../../../tests/client/contract/dom-anchors.spec.ts) 守卫所有 anchor / locale key / class suffix / slot id 都被 seam 清单覆盖（空项/重复 id 红）。该门禁钉接缝清单；六条行为仍由各自的 keyless spec 钉住。
 - 几何：[dock-tab-strip-in-view.spec.ts](../../../tests/client/wiring/dock-tab-strip-in-view.spec.ts)（越界/可见/安装后新增滚动壳；红 = 撤掉越界分支）；真浏览器 = `panel-17-repro-narrow-tab.mjs` 在 648→338px 收窄后 `ACTIVE VISIBLE INSIDE STRIP: true`。
 - 键盘：[sidebar-tree-keyboard.spec.ts](../../../tests/client/wiring/sidebar-tree-keyboard.spec.ts)（roving tabindex、方向键/Enter、搜索 ↓ 入口、非公司树不接管、行内动作 CSS 形状；红 = roving 恒 -1）；真浏览器 = 树行 `tabindex` 0/-1、↑↓ 换行、Enter 换会话。
 - 焦点：[new-session-focus-return.spec.ts](../../../tests/client/wiring/new-session-focus-return.spec.ts)（判据矩阵 + 点击还焦；红 = 判据恒 false）；真浏览器 = 空白会话点「新建会话」后 `activeElement` 为 composer、键入落入编辑器。

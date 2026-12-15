@@ -41,4 +41,4 @@
 - **读写**：读盘走 `remote.workspaceFiles`（守 `eof`/`skipped`/`headerOk`/`badRows`），写走 `remote.commands.execute`。
 - **投影**：Host 只读 `companySessionPulse` / `agentTeam` / `subagentCatalog` v3 / `byId.agentPreset` / `visibilityState`；跨会话待办见 [cross-session-approvals](../../notes/implemented/feature/2026-11-21-cross-session-pending-approvals.md)。
 - **双语**：`zh`/`en` 对称住 `locales.ts`，角色走 `roles.ts`（[i18n](../../notes/implemented/feature/2026-11-12-bilingual-company.md) · [pilot](../../notes/implemented/feature/2026-11-12-i18n-expression-role-pilot.md)）。
-- **错误与几何**：异常进 `__DSH_COMPANY_ERRORS__`（[benign-notices](../../notes/implemented/bug-fix/2026-11-13-client-error-ring-benign-notices.md)）；对比度由 `cdp-probe --audit-layout` 守。
+- **错误与几何**：异常进 `__DSH_COMPANY_ERRORS__` 默认落 `logs/company-client-errors.log`（[Note](../../notes/implemented/feature/2026-12-15-production-diagnostics-default-on.md)）；对比度由 `cdp-probe` 守。

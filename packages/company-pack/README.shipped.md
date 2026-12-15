@@ -48,6 +48,15 @@ Restart the profile you installed into, then start with the same entry point.
   the sidebar brand, default `ceo` preset, right-sidebar company tabs, and zero broken preset diagnostics in
   startup logs.
 
+## Diagnostics
+
+In a company session, `/company-diagnostics` (or `/company-diagnostics status`) prints a read-only
+summary of the workspace basename, data gate, writer lease, preset mount health, derived cache size
+and recent client/host errors (host paths are normalized before display). Browser errors are
+appended to `<DSH_HOME>/logs/company-client-errors.log` (token-like values redacted, rotated at
+256 KiB). The log is local and may still contain error context; treat it as sensitive and remove it
+if you no longer need it. Company state under the workspace is not touched.
+
 ## Upgrade / remove
 
 - Upgrade by installing a newer version over the old one (`dsh plugin --profile company add <tarball>` for

@@ -25,7 +25,7 @@ Status: implemented
 3. **Wave 2（Slice 3）— 组合去重、动态治理重注与无进展断路器**：移除宿主层冗余 `tool-present` 与 `worker-researcher` 冲突 `id: tools`，将动态治理不变量经 `scope.systemPrompt.context({ required: true })` 挂载以抗长会话压缩，经 `injectEachAgent` 挂载按代理隔离的 `noProgressGate`。
 4. **Wave 3（Slice 4–5）— 回归网加硬与快照/热点变异体系**：双 `vitest*.config.ts` 开启 `allowOnly: false`、`skip-budget` 扩至 `.spec.tsx` 与 `clientTest`、补全员 HMR unload/reload 面板回归、接入历史快照切点无 key 回放（`tests/host/contract/`）以及 `checks/lanes/generative.e2e.ts` 的进程内与热区变异测试集。
 5. **Wave 4（Slice 6–7）— 门禁 72→57+1 收敛、Cordis 健康门与逃逸台账校准**：
-   - 将 22 项高内聚门禁按职责合并为 7 项，净腾出 15 槽位，新增 [`cordis-health.ts`](../../../checks/gates/cordis-health.ts)（覆盖 `cordis-meta`、`cordis-plane`、`cordis-preset-config`、`cordis-slot-walk`、`cordis-tool-timeout`），把 `MAX_GATES` 棘轮从 `72` 收紧至 `58`（[`gate-wiring.ts`](../../../checks/gates/gate-wiring.ts)）；
+   - 将 22 项高内聚门禁按职责合并为 7 项，净腾出 15 槽位，新增 [`cordis-health.ts`](../../../checks/gates/cordis-health.ts)（覆盖 `cordis-meta`、`cordis-plane`、`cordis-preset-config`、`cordis-slot-walk`、`cordis-tool-timeout`；2026-12-15 追加 `cordis-client-seams`，对 [`UPSTREAM_CLIENT_SEAMS`](../../../packages/company-pack/src/client/contract/dom-anchors.ts) 逐 token 校验 pinned vendor 客户端源，业主 Note = [vendor client gap](../bug-fix/2026-12-05-vendor-client-gap-degradations.md)），把 `MAX_GATES` 棘轮从 `72` 收紧至 `58`（[`gate-wiring.ts`](../../../checks/gates/gate-wiring.ts)）；
    - 在 [`tools/lib/core/repo-markdown.ts`](../../../tools/lib/core/repo-markdown.ts) 提供 `loadCordisYamlPreservingJs` 与 `CordisJsExpr`；在 [`checks/lib/company-static-audit.ts`](../../../checks/lib/company-static-audit.ts) 暴露 `baselineSurplus`、`--prune-baselines` 与 `--strict-surplus`，并在 [`tools/lib/core/asset-lanes.ts`](../../../tools/lib/core/asset-lanes.ts) 将基线 JSON 路由至 `debt-ceiling.spec.ts`；
    - 在 [`tools/lib/repo/escape-ledger.ts`](../../../tools/lib/repo/escape-ledger.ts) 用 `sectionBody` 仅从 `- 改动面：` 提取改动模块并支持 `.css`/`.yml`/`.github/workflows`，并在 [`checks/audit/escape-rate-audit.ts`](../../../checks/audit/escape-rate-audit.ts) 采用 `computeInclusiveSinceDate` 与 `--no-merges`。
 
@@ -37,12 +37,12 @@ Status: implemented
 
 ## 后果
 
-- 买到：宿主守卫、输出脱敏、动态不变量与断路器直接依托 DSH 原生生命周期；`cordis-health` 静态锁死 `!!js` 字段边界、跨层 `disabled: false` 平面冲突、`compaction`/`playwright` 配置、全量客户端 `SlotMap` 覆盖与非人工工具超时；门禁总数硬顶永久降至 `58`；逃逸台账消除测试命令误归因。
+- 买到：宿主守卫、输出脱敏、动态不变量与断路器直接依托 DSH 原生生命周期；`cordis-health` 静态锁死 `!!js` 字段边界、跨层 `disabled: false` 平面冲突、`compaction`/`playwright` 配置、全量客户端 `SlotMap` 覆盖与非人工工具超时；客户端降级接缝有单一清单并在 pin 变更时逐 token 报红；门禁总数硬顶永久降至 `58`；逃逸台账消除测试命令误归因。
 - 付出：`packages/company-pack/presets/` 新增能力声明依赖与热区变异测试耗时长跑已挂入手动 `MUTATION_FULL=1` 档；未来在 `src/client/` 新增非标准写法的动态槽位名需显式使用常量或对象字面量集合以通过静态解析。
 
 ## 验证
 
-- Cordis 健康门与负例/变异回归：`tests/checks/cordis-health.test.ts`、`tests/tools/repo-markdown.spec.ts`、`tests/checks/gates-negative.test.ts`、`tests/checks/gate-mutation.test.ts`。
+- Cordis 健康门与负例/变异回归：`tests/checks/cordis-health.test.ts`（含客户端接缝缺 token/缺包源 fixture）、`tests/tools/repo-markdown.spec.ts`、`tests/checks/gates-negative.test.ts`、`tests/checks/gate-mutation.test.ts`、`tests/client/contract/dom-anchors.spec.ts`（seam 清单覆盖）。
 - 静态基线冗余与逃逸账本：`tests/tools/company-static-audit.spec.ts`、`tests/repo/budget/asset-lanes.spec.ts`、`tests/tools/escape-ledger.spec.ts`、`checks/audit/escape-rate-audit.ts --self-test`。
 - 宿主/客户端契约与变异：`tests/host/contract/snapshot-cutpoint-replay.spec.ts`、`tests/tools/hotspot-mutants.spec.ts`、`checks/lanes/preset.entry.ts`、`checks/lanes/behavior-eval.entry.ts --mock`、`checks/lanes/generative.e2e.ts`。
 - 全仓机械地板：`pnpm verify`（含 `gate-wiring`、`cordis-health`、`retired-path`、`doc-budget`、`vendor-pin`/`vendor-clean`）、`pnpm test`、`pnpm test:checks`、`pnpm typecheck`、`pnpm lint`、`pnpm dup`、`pnpm notes:audit --strict`。

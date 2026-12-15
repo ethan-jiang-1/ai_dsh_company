@@ -650,35 +650,26 @@ async function runClientErrorChainSubcheck(targetUrl: string, dshHome: string): 
       if (!ready) failures.push(`会话未打开（当前 title=${await currentPage.title()}）`)
     }
 
-    const devDiagnosticsEnabled = process.env['DSH_COMPANY_DEV'] === '1' || process.env['DSH_COMPANY_DIAGNOSTICS'] === '1'
-    if (devDiagnosticsEnabled) {
-      const earlyLogged = await waitUntil(
-        () => existsSync(logPath) && readFileSync(logPath, 'utf8').includes(earlyMarker),
-        10_000,
-        150,
-      )
-      if (!earlyLogged) failures.push(`加载即报错未落盘 (${earlyMarker})`)
-    }
+    const earlyLogged = await waitUntil(
+      () => existsSync(logPath) && readFileSync(logPath, 'utf8').includes(earlyMarker),
+      10_000,
+      150,
+    )
+    if (!earlyLogged) failures.push(`加载即报错未落盘 (${earlyMarker})`)
 
     const marker = `client-error-chain-${String(Date.now())}`
     await currentPage.evaluate((m: string) => { console.error(m) }, marker)
     const ringOk = await waitForErrorRing(currentPage, marker)
     if (!ringOk) failures.push(`会话内报错未入 __DSH_COMPANY_ERRORS__ (${marker})`)
 
-    if (devDiagnosticsEnabled) {
-      const logged = await waitUntil(
-        () => existsSync(logPath) && readFileSync(logPath, 'utf8').includes(marker),
-        10_000,
-        150,
-      )
-      if (!logged) failures.push(`会话内报错未落盘 (${marker})`)
-    } else if (existsSync(logPath)) {
-      failures.push(`生产模式未开启 dev 诊断开关但写出了 ${logPath}`)
-    }
+    const logged = await waitUntil(
+      () => existsSync(logPath) && readFileSync(logPath, 'utf8').includes(marker),
+      10_000,
+      150,
+    )
+    if (!logged) failures.push(`会话内报错未落盘 (${marker})`)
     if (failures.length === 0) {
-      console.log(devDiagnosticsEnabled
-        ? '  PASS client-error-chain（早于首消息 + 会话内 console.error → 错误环 → company-client-errors.log）'
-        : '  PASS client-error-chain（早于首消息 + 会话内 console.error → 错误环；生产模式 /company-diagnostics dev-only 静默）')
+      console.log('  PASS client-error-chain（早于首消息 + 会话内 console.error → 错误环 → company-client-errors.log）')
     }
   } catch (error: unknown) {
     failures.push(`client-error-chain 异常: ${errorMessage(error).slice(0, 240)}`)

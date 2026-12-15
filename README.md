@@ -83,6 +83,6 @@ Desktop 自带 Node/pnpm；命令行版 DSH 需 Node `>=24.9.0` 且 pnpm 在 PAT
 ## 更多
 
 - **完整安装与使用手册**：[安装手册](./_dist/安装手册.md)（与最新导出的发布版同版本；HEAD 未导出的改动以本 README / pack README 为准；tarball 与手册同目录分发，两件套）
-- **出问题了**：先看手册 §九；仍不行去 [仓库 issue](https://github.com/ethan-jiang-1/ai_dsh_company/issues) 提问
+- **出问题了**：先在公司会话里输入 `/company-diagnostics` 看运行态摘要（workspace、数据闸门、preset 挂载、租约与最近错误），再看手册 §九；仍不行去 [仓库 issue](https://github.com/ethan-jiang-1/ai_dsh_company/issues) 提问
 - **开发者 / 维护者**（从源码构建、跑门禁、改角色内容）：先读 [源码 handoff](./docs/guides/repo-handoff.md)；**本仓库是维护者源码 handoff，不随仓库分发可安装 tarball**（`_dist/*.tgz` gitignored）——收件人两件套由 `pnpm release --prepare` 生成；维护者首跑含 vendor 构建（分钟级），与收件人的 5 分钟安装是两条路。
 - **Agent / 机制**：[AGENTS.md](./AGENTS.md) · [文档入口](./docs/README.md) · License: MIT

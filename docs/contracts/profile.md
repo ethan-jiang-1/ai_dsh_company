@@ -38,7 +38,7 @@
 | `session-persistence-jsonl` | 会话持久化；team 激活前提 | ✅（base 已有） |
 | `agent-team` + `tool-agent-team`（base） | 任务板与精准 `team/mode`（6 高管自动开、support 禁 `team_task_*`） | ✅ |
 | `ui-agent-team`（disabled） | 禁用前端团队壳（保零技术噪声，不影响 Host 投影） | ✅ |
-| `company-client`（insert，`dsh-company-pack`） | 本包 host/client 入口：签字、工作区门、培养、盘自举、workspace、`systemPrompt`、`/req` `/prd` `/delivery` `/deliverables` `/company-settings`（`/company-diagnostics` 需 dev/env 开关）、账本、语言桥、Layer 0 净化（含 `ui-agent-team`/`skill-office`/`permission`）、右栏与 HQ | ✅ bundle 自带（[host-and-lib](host-and-lib.md) · [client-ui](client-ui.md)） |
+| `company-client`（insert，`dsh-company-pack`） | 本包 host/client 入口：签字、工作区门、培养、盘自举、workspace、`systemPrompt`、`/req` `/prd` `/delivery` `/deliverables` `/company-settings` `/company-diagnostics`、账本、语言桥、Layer 0 净化（含 `ui-agent-team`/`skill-office`/`permission`）、右栏与 HQ | ✅ bundle 自带（[host-and-lib](host-and-lib.md) · [client-ui](client-ui.md)） |
 | `time-context`（preset 内声明） | 日期通道（Asia/Shanghai） | ✅ |
 | `tool-present`（6 高管 preset 内声明） | 交付物声明（deliverables 卡片；support 预设与 host 平面不挂载） | ✅ |
 

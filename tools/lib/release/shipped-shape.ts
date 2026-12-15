@@ -66,6 +66,7 @@ const DEV_DIR_ALLOW = [
   /^tools\/skills(?:\/|$)/,
   /^tools\/source(?:\/|$)/,
   /^tools\/pre-execute$/,
+  /^tools\/post-execute$/,
   /^tools\/change$/,
 ]
 /**

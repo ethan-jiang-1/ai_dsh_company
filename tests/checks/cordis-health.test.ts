@@ -1,8 +1,12 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { run } from '../../checks/gates/cordis-health.ts'
+import {
+  UPSTREAM_CLIENT_SEAMS,
+  UPSTREAM_DOM_ANCHORS,
+} from '../../packages/company-pack/src/client/contract/dom-anchors.ts'
 
 type GateCtx = Parameters<typeof run>[0]
 
@@ -95,6 +99,32 @@ function createHealthyFixture(): string {
     [
       'export function register(ctx: { tools: { register: (t: unknown) => void } }) {',
       "  ctx.tools.register(defineTool({ name: 'sample_tool', timeoutMs: 15_000 }))",
+      '}',
+    ].join('\n'),
+  )
+  writeFixtureFile(root, 'packages/company-pack/src/client/placeholder.ts', 'export const placeholder = 1\n')
+  const seamTokensByFile = new Map<string, Set<string>>()
+  for (const seam of UPSTREAM_CLIENT_SEAMS) {
+    for (const anchor of seam.anchors) {
+      const tokens = seamTokensByFile.get(anchor.file) ?? new Set<string>()
+      for (const token of anchor.tokens) tokens.add(token)
+      seamTokensByFile.set(anchor.file, tokens)
+    }
+  }
+  for (const [file, tokens] of seamTokensByFile) {
+    writeFixtureFile(root, file, [...tokens].join('\n'))
+  }
+  // The synthetic vendor root exists now, so cordis-slot-walk needs at least one real
+  // SlotMap declaration from that tree (otherwise it correctly fails before reaching the
+  // registration-count assertion).
+  writeFixtureFile(
+    root,
+    'vendor/dsh/packages/client/ui-slots/src/index.ts',
+    [
+      "declare module '@deepseek-ai/dsh-client-ui-slots' {",
+      '  interface SlotMap {',
+      "    'fixture.vendor.slot': { kind: 'single' }",
+      '  }',
       '}',
     ].join('\n'),
   )
@@ -245,6 +275,46 @@ describe('checks/gates/cordis-health', () => {
     const failures = runGate(root)
     expect(failures.some(m => m.includes('cordis-preset-config:') && m.includes('compaction'))).toBe(true)
     expect(failures.some(m => m.includes('cordis-preset-config:') && m.includes('toolCallTimeoutMs'))).toBe(true)
+  })
+
+  it('cordis-client-seams fails when a pinned-vendor token/file disappears, and discovers unregistered data seams', () => {
+    const root = createHealthyFixture()
+    const dockFile = join(root, 'vendor/dsh/packages/client/ui-dockkit/src/components/TabPanel.tsx')
+    writeFileSync(
+      dockFile,
+      readFileSync(dockFile, 'utf8').replaceAll(UPSTREAM_DOM_ANCHORS.dockStripTabs, 'removed'),
+      'utf8',
+    )
+    const failures = runGate(root)
+    expect(failures.some(m => m.includes('cordis-client-seams') && m.includes(UPSTREAM_DOM_ANCHORS.dockStripTabs))).toBe(true)
+
+    const missingFileRoot = createHealthyFixture()
+    rmSync(join(missingFileRoot, 'vendor/dsh/packages/client/ui-dockkit'), { recursive: true, force: true })
+    const packageFailures = runGate(missingFileRoot)
+    expect(packageFailures.some(m => m.includes('cordis-client-seams') && m.includes('声明的上游文件缺失'))).toBe(true)
+
+    const discoveryRoot = createHealthyFixture()
+    writeFixtureFile(
+      discoveryRoot,
+      'packages/company-pack/src/client/unregistered-seam.ts',
+      "export const selector = '[data-unregistered-seam]'",
+    )
+    writeFixtureFile(
+      discoveryRoot,
+      'vendor/dsh/packages/client/ui-workspace/src/client/unregistered-seam.ts',
+      "export const attribute = 'data-unregistered-seam'",
+    )
+    const discoveryFailures = runGate(discoveryRoot)
+    expect(discoveryFailures.some(m => m.includes('cordis-client-seams') && m.includes('data-unregistered-seam'))).toBe(true)
+
+    const slotRoot = createHealthyFixture()
+    writeFixtureFile(
+      slotRoot,
+      'packages/company-pack/src/client/unregistered-slot.css',
+      "[data-slot='unregistered.slot'] { display: none; }",
+    )
+    const slotFailures = runGate(slotRoot)
+    expect(slotFailures.some(m => m.includes('cordis-client-seams') && m.includes("data-slot 'unregistered.slot'"))).toBe(true)
   })
 
   it('cordis-slot-walk validates const & loop array slot names, rejects dynamic/undeclared names, and fails on 0 registrations', () => {
