@@ -81,6 +81,33 @@ describe('pin candidate publication and controlled rollback', () => {
     expect(readFileSync(paths.metadata, 'utf8')).toBe('concurrent user work\n')
   })
 
+  it('staged migration publishes bookkeeping before validation and restores it on candidate failure', async () => {
+    const paths = fixture()
+    const options = { ...transactionOptions(paths), publishBeforeValidate: true }
+    let sawCandidate = false
+    options.validate = async () => {
+      sawCandidate = readFileSync(paths.metadata, 'utf8') === 'candidate metadata\n'
+      throw new Error('candidate test failed')
+    }
+    await expect(pinTransaction(options)).rejects.toThrow('candidate test failed')
+    expect(sawCandidate).toBe(true)
+    expect(readFileSync(paths.metadata, 'utf8')).toBe('old metadata\n')
+  })
+
+  it('staged migration keeps the candidate bookkeeping after validation and verify pass', async () => {
+    const paths = fixture()
+    const options = { ...transactionOptions(paths), publishBeforeValidate: true }
+    options.validate = async () => {
+      expect(readFileSync(paths.metadata, 'utf8')).toBe('candidate metadata\n')
+    }
+    options.verify = async () => {
+      expect(readFileSync(paths.metadata, 'utf8')).toBe('candidate metadata\n')
+    }
+    await pinTransaction(options)
+    expect(readFileSync(paths.metadata, 'utf8')).toBe('candidate metadata\n')
+    expect(readFileSync(paths.lock, 'utf8')).toBe('old lock\n')
+  })
+
   it('retains concurrent edits during rollback and reports incomplete recovery', async () => {
     const paths = fixture()
     const options = transactionOptions(paths)

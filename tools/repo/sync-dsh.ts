@@ -35,9 +35,17 @@ let processes: ReleaseProcessSupervisor | undefined
 try {
   const pinAt = args.indexOf('--pin')
   const reviewAt = args.indexOf('--process-review')
+  const stagedAt = args.indexOf('--staged')
+  const staged = stagedAt >= 0
   const pin = pinAt < 0 ? undefined : args[pinAt + 1]
-  if (args.length > 0 && (pinAt !== 0 || reviewAt !== 2 || args.length !== 4 || !/^[\w][\w.-]*$/.test(pin ?? ''))) {
-    throw new Error('用法：sync-dsh.ts [--pin <tag> --process-review <repo-relative.json>]')
+  if (args.length > 0 && (
+    pinAt !== 0
+    || reviewAt !== 2
+    || (staged && stagedAt !== 4)
+    || args.length !== (staged ? 5 : 4)
+    || !/^[\w][\w.-]*$/.test(pin ?? '')
+  )) {
+    throw new Error('用法：sync-dsh.ts [--pin <tag> --process-review <repo-relative.json> [--staged]]')
   }
   if (pin !== undefined && !PIN_CHANNEL_PATTERN.test(pin)) {
     throw new Error(`升 pin 渠道只认 RC 或正式版（dsh-v<x.y.z>[-rc.<n>]）；alpha/beta 及非标准 tag 一律禁止：${pin}`)
@@ -103,7 +111,14 @@ try {
     if (typeof review.toSha !== 'string' || !/^[0-9a-f]{40}$/.test(review.toSha)) {
       throw new Error('process-review toSha 必须为完整 SHA')
     }
-    await run('pnpm', ['verify'])
+    if (staged) {
+      // 跨破坏性版本时旧树静态门禁（script-index/cordis-health）与候选适配互斥：经用户显式授权后，
+      // 本旗标只跳过旧 pin 预检；干净双树、人审证据、候选 checkout/install/build/test/release-smoke
+      // 与写入簿记后的最终 verify 全部保留。
+      console.log('staged：跳过旧 pin verify（候选 checkout 后仍执行测试、release-smoke 与最终 verify）')
+    } else {
+      await run('pnpm', ['verify'])
+    }
     console.log(`① fetch 候选 tag ${pin}（尚未写入兼容矩阵）`)
     await gitVendor(['fetch', '--tags', 'origin'])
     const newSha = await gitVendor(['rev-parse', '--verify', `refs/tags/${pin}^{commit}`])
@@ -130,6 +145,7 @@ try {
     await pinTransaction({
       updates,
       observedPaths: [lockPath],
+      publishBeforeValidate: staged,
       async validate({ observe }) {
         checkoutAttempted = true
         await gitVendor(['checkout', '--detach', newSha])

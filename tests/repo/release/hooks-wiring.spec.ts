@@ -48,5 +48,6 @@ describe('pre-push 与 pre-commit hook 接线', () => {
     expect(text).toContain('PIN_CHANNEL_PATTERN')
     expect(text).toContain('assertProcessReview')
     expect(text).toContain('DSH_ALLOW_VENDOR_PIN_BUMP=1')
+    expect(text).toContain('--staged')
   })
 })

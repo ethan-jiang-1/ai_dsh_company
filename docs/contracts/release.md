@@ -98,6 +98,13 @@ cwd 会自动迁移。
 默认只读核对四处簿记，不做流程语义审计。升级使用 `source tools/dev/env.sh && tsx tools/repo/sync-dsh.ts --pin <tag>
 --process-review <repo-relative.json>`；证据文件先经人审提交，两个工作树须干净。
 
+**跨破坏性版本的 `--staged`**：当旧 pin 的静态门禁与候选适配互斥（例如 `script-index`/`cordis-health`
+的槽位、锚点或目录清单必须随新 vendor 改写，但旧 vendor 下它们必红）时，经用户显式授权的迁移分支可在
+证据已提交、两个工作树干净的前提下追加 `--staged`。它**只跳过写入簿记前的旧 pin `verify`**，并在候选
+验证前先暂存簿记（使依赖新 `expectedTag` 的 tests/gates 读到最终 pin；失败仍按原字节回滚）；候选
+checkout、`pnpm install`、vendor build、`pnpm test`、built `release-smoke`、最终 `pnpm verify`
+全部保留。使用原因必须写进本次毕业 Note；普通升级不使用该旗标。
+
 **证据文件** = `notes/archived/process/<YYYY-MM-DD>-pin-review-<目标 tag>.json`（与 Note 同目录的机器证据伴生件；入 `archived/manifest.json` 封存）；人审 JSON 必含 `fromSha`、
 `toSha`、`reviewedBy`、`reviewedAt`、`processContractReview`。脚本核对文件受版本控制、字段非空及 SHA
 对应；这是人审声明，不是自动语义审计，也不认证签名者身份。

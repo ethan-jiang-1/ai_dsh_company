@@ -9,6 +9,12 @@ export interface PinUpdate {
 export interface PinTransactionOptions {
   updates: readonly PinUpdate[]
   observedPaths?: readonly string[] | undefined
+  /**
+   * Publish the staged bookkeeping before candidate validation. Used by the explicitly requested
+   * cross-major `--staged` migration, where tests and gates read the new `expectedTag`; a failed
+   * validation still restores the exact old bytes before calling rollback.
+   */
+  publishBeforeValidate?: boolean | undefined
   validate: (ctx: { observe: (path: string) => void }) => unknown
   verify: () => unknown
   rollback: () => unknown
@@ -53,7 +59,14 @@ const restore = (path: string, value: Buffer | null): void => {
  * observe() records an install-owned lockfile immediately after the install command settles.
  * Refuse rollback over a later edit. No reset/clean, and no node_modules/build rollback.
  */
-export async function pinTransaction({ updates, observedPaths = [], validate, verify, rollback }: PinTransactionOptions): Promise<void> {
+export async function pinTransaction({
+  updates,
+  observedPaths = [],
+  publishBeforeValidate = false,
+  validate,
+  verify,
+  rollback,
+}: PinTransactionOptions): Promise<void> {
   const entries = updates.map(({ path, content }) => ({ path, before: read(path), after: Buffer.from(content), applied: false }))
   const observed: { path: string; before: Buffer | null; after: Buffer | null | undefined }[] = observedPaths.map(
     path => ({ path, before: read(path), after: undefined }),
@@ -63,14 +76,22 @@ export async function pinTransaction({ updates, observedPaths = [], validate, ve
     if (!entry) throw new Error(`unowned observed path: ${path}`)
     entry.after = read(path)
   }
-  try {
-    await validate({ observe })
+  const publish = (): void => {
     for (const entry of entries) {
       if (!same(read(entry.path), entry.before)) throw new Error(`concurrent metadata edit; refusing publish: ${entry.path}`)
     }
     for (const entry of entries) {
       entry.applied = true
       writeFileSync(entry.path, entry.after)
+    }
+  }
+  try {
+    if (publishBeforeValidate) {
+      publish()
+      await validate({ observe })
+    } else {
+      await validate({ observe })
+      publish()
     }
     await verify()
   } catch (cause) {

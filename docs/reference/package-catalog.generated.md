@@ -6,7 +6,7 @@
 ## 1. 包身份与导出面
 
 - **包名**：`dsh-company-pack`（版本 `0.13.1`）
-- **引擎约束**：`node >=24.9.0` · `dsh >=0.2.2-rc.5 <0.3.0`
+- **引擎约束**：`node ^24.22.3 || >=26.13.1` · `dsh >=0.2.2-rc.5 <0.3.0`
 
 | 导出子路径 | 产物入口 |
 |---|---|
@@ -34,8 +34,6 @@
 | replace | `ui-cordis` | `@deepseek-ai/dsh-client-ui-cordis` | disabled |
 | replace | `session-log-download` | `@deepseek-ai/dsh-session-log-export` | disabled |
 | replace | `command-feedback` | `@deepseek-ai/dsh-command-feedback` | disabled |
-| replace | `ui-settings-plugins` | `@deepseek-ai/dsh-client-ui-settings-plugins` | disabled |
-| replace | `ui-settings-plugin-inventory` | `@deepseek-ai/dsh-client-ui-settings-plugin-inventory` | disabled |
 | replace | `ui-settings-shell` | `@deepseek-ai/dsh-client-ui-settings-shell` | disabled |
 | replace | `ui-settings-agent-loop` | `@deepseek-ai/dsh-client-ui-settings-agent-loop` | disabled |
 | replace | `ui-settings-subagent` | `@deepseek-ai/dsh-client-ui-settings-subagent` | disabled |
@@ -43,6 +41,14 @@
 | replace | `ui-settings-session-log` | `@deepseek-ai/dsh-client-ui-settings-session-log` | disabled |
 | replace | `ui-agent-team` | `@deepseek-ai/dsh-client-ui-agent-team` | disabled |
 | replace | `ui-brand-official` | `@deepseek-ai/dsh-client-ui-brand-official` | disabled |
+| replace | `ui-session-panel` | `@deepseek-ai/dsh-client-ui-session-panel` | disabled |
+| replace | `action-cards` | `@deepseek-ai/dsh-action-cards` | disabled |
+| replace | `client-ui-action-cards` | `@deepseek-ai/dsh-client-ui-action-cards` | disabled |
+| replace | `creation-recommendations` | `@deepseek-ai/dsh-creation-recommendations` | disabled |
+| replace | `client-ui-creation-recommendations` | `@deepseek-ai/dsh-client-ui-creation-recommendations` | disabled |
+| replace | `plugin-recommendations` | `@deepseek-ai/dsh-plugin-recommendations` | disabled |
+| replace | `client-ui-plugin-recommendations` | `@deepseek-ai/dsh-client-ui-plugin-recommendations` | disabled |
+| replace | `deepseek-chat-import` | `@deepseek-ai/dsh-deepseek-chat-import` | disabled |
 | replace | `skill-office` | `@deepseek-ai/dsh-skill-office` | disabled |
 | replace | `fs-observation-policy` | `` | override |
 | replace | `ui-chat` | `@deepseek-ai/dsh-client-ui-chat` | override |
