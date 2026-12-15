@@ -323,7 +323,7 @@ try {
     }
   })
 
-  await check('pluginInventory/list 全量 Loader fiber 与 agentPresets 组合零失败（DSH 0.2.2）', async () => {
+  await check('pluginInventory/list 全量 Loader fiber 与 agentPresets 组合零失败（DSH 0.3.0）', async () => {
     const inventory = (await rpc(base, cookie, 'pluginInventory/list', {})) as {
       entries?: InventoryEntry[]
       agentPresets?: InventoryAgentPresetGroup[]
@@ -372,12 +372,14 @@ try {
     if (existsSync(old)) throw new Error(`旧 profile 索引仍在：${old}`)
   })
 
-  await check('--dump-config-schema 解析 profile 配置清单且零 error/unsupported 与异常诊断（DSH 0.2.2）', () => {
+  await check('--dump-config-schema 解析 profile 配置清单且零 error/unsupported 与异常诊断（DSH 0.3.0）', () => {
     const cli = join(ROOT, 'vendor/dsh/apps/cli/lib/bin.js')
     const out = spawnSync(process.execPath, [cli, '--profile', PROFILE, '--dump-config-schema'], {
       cwd: ROOT,
       env: { ...process.env, DSH_HOME: home },
       encoding: 'utf8',
+      // 0.3.0 的完整 schema 已超过 1 MiB（实测约 1.08 MB）；默认 maxBuffer 会以 SIGTERM 杀掉子进程。
+      maxBuffer: 16 * 1024 * 1024,
       timeout: 60_000,
     })
     if (out.status !== 0 && out.status !== 1) {
@@ -408,14 +410,17 @@ try {
       const badText = broken.map(e => `${String(e.id)}(${String(e.name)}):${String(e.status)}`).join(', ')
       throw new Error(`--dump-config-schema 存在损坏/不支持条目：${badText}`)
     }
-    // 校验 x-cordis.diagnostics：DSH 0.2.2-rc.5 对 @deepseek-ai/dsh-agent-preset 的嵌套声明固定报
-    // `unrecognized Loader tree carrier`（上游 standard/ptc/minimal 与本包预设均如此）；除此之外任何 error 诊断必须拦截。
+    // 校验 x-cordis.diagnostics：DSH 0.3.0 的嵌套 carrier 固定报 `unrecognized Loader tree carrier`
+    //（@deepseek-ai/dsh-agent-preset 的 upstream standard/ptc/minimal 与本包预设，以及上游 CUA 的
+    // runtime-group 都如此）；除此之外任何 error 诊断必须拦截。
     const entryByPath = new Map(schemaEntries.map(entry => [entry.path, entry]))
     const diagnostics = Array.isArray(xCordis?.diagnostics) ? (xCordis.diagnostics as SchemaDiagnostic[]) : []
     const unexpectedErrors = diagnostics.filter((diag) => {
       if (diag.level !== 'error') return false
       const owner = diag.path === undefined ? undefined : entryByPath.get(diag.path)
-      const isKnownPresetCarrier = owner?.name === '@deepseek-ai/dsh-agent-preset'
+      const knownCarrierOwner = owner?.name === '@deepseek-ai/dsh-agent-preset'
+        || owner?.name === '@deepseek-ai/dsh-cua/runtime-group'
+      const isKnownPresetCarrier = knownCarrierOwner
         && typeof diag.message === 'string'
         && diag.message.includes('unrecognized Loader tree carrier')
       return !isKnownPresetCarrier

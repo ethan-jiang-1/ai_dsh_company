@@ -1948,11 +1948,11 @@ try {
         const hasModelsTab = navButtons.some(label => /^(模型|Models)$/i.test(label))
         const hasRolesTab = navButtons.some(label => /^(公司角色|Company roles)$/i.test(label))
         const unexpectedNavTabs = navButtons.filter(label =>
-          !/^(通用设置|常规|General|模型|Models|公司角色|Company roles|账号与余额|账号|Account)$/i.test(label),
+          !/^(通用设置|常规|General|模型|Models|公司角色|Company roles|账号与余额|账号|Account|远程连接|Remote connection)$/i.test(label),
         )
         if (!hasGeneralTab || !hasModelsTab || !hasRolesTab || unexpectedNavTabs.length > 0) {
           layoutFailures.push(
-            'settings-modal-purification: expected consumer tabs {General, Models, Company roles[, Account]}, '
+            'settings-modal-purification: expected consumer tabs {General, Models, Company roles[, Account/Remote connection]}, '
             + `got ${JSON.stringify(navButtons)}`,
           )
         }
@@ -2071,7 +2071,8 @@ try {
         await waitForCondition('document.querySelectorAll(\'[role="listbox"] [role="option"]\').length > 0', 4000, 80)
         const res = await evalAs<SlashMenuAuditMetrics | undefined>(`(() => {
           const options = [...document.querySelectorAll('[role="listbox"] [role="option"]')];
-          const forbiddenToken = /^(?:permission|goal|compact|export|feedback|company-diagnostics|权限|目标|压缩|下载日志|反馈|Permission|Goal|Compact|Export|Feedback)$/i;
+          // company-diagnostics 是默认注册的生产命令（README 与 host 命令表都写明），不是被净化的工程命令。
+          const forbiddenToken = /^(?:permission|goal|compact|export|feedback|权限|目标|压缩|下载日志|反馈|Permission|Goal|Compact|Export|Feedback)$/i;
           const forbiddenSkill = /assembling-the-team|chairing-staff-meeting|delegation-policy/i;
           const leaked = [];
           const sample = [];
