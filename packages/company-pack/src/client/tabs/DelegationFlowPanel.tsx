@@ -9,7 +9,7 @@
  * 有投影才显示精确终态；缺数据标 missing，不伪造 completed/interrupted/lost。
  */
 import { useState } from 'react'
-import { StateDot, Tag, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives'
+import { StateDot, Tag, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { DelegationNode, DelegationTree } from '../../lib/delegation/delegation-tree.ts'
 import { roleText } from '../roles.ts'
 import { StateNote } from './company-panels.tsx'

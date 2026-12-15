@@ -7,9 +7,9 @@
  * 没有「保存」按钮：每次选完立即发一条 `/company-settings set …`（client → host 的写通道），
  * 成功即重读盘；注入段是活读的，所以最快下一轮生效。
  */
-import { useCallback, useEffect, useId, useRef, useState, type MutableRefObject, type ReactNode } from 'react'
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import { Button, Input, Menu, type MenuEntry } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, Input, Menu, type MenuEntry } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { startupRows, type StartupField, type StartupRow, type WikiCheck } from '../../lib/startup/startup-settings.ts'
 import type { CompanyKey, CompanyT } from '../locales.ts'
 import { PanelFrame } from '../contract/PanelFrame.tsx'
@@ -78,7 +78,7 @@ function StrategyRow({ row, t, onPick, onWiki, busy, wikiCheck, checkCurrent, te
   /** 当前部署的模板绝对路径（缺 index.md 的提示用；null = 不知道）。 */
   readonly templatePath: string | null
   /** 点「自动/恢复自动」按钮时避让 wiki onBlur 自动保存竞态（BUG-419）。 */
-  readonly skipBlurRef: MutableRefObject<boolean>
+  readonly skipBlurRef: RefObject<boolean>
   /** 「恢复自动」成功后的非零计数：即使 `row.value` 未变（null → null）也强制把 draft 对齐。 */
   readonly resetNonce: number
 }): ReactNode {

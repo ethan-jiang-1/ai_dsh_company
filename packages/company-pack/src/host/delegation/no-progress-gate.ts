@@ -52,8 +52,7 @@ const EXEMPT_READ_POLL_TOOLS = new Set([
   'schedule_list',
   'schedule_view',
   'get_goal',
-  'cordis_inspect_list',
-  'cordis_inspect_query',
+  'cordis_inspect',
 ])
 
 function isCompanyPolicyPreset(preset: string | undefined): preset is string {

@@ -71,6 +71,9 @@
           # ③ 工具面（preset 自包含，必须自己声明；R1 实证：不声明则会话无 fs/skill 工具）
           - id: tool-fs
             name: '@deepseek-ai/dsh-tool-fs'
+            config:
+              # DSH 0.3.0：applyPatch 默认跟随 edit（true）；显式收敛回 0.2.2 工具面（D2）。
+              applyPatch: false
           - id: tool-fs-search
             name: '@deepseek-ai/dsh-tool-fs-search'
             config:

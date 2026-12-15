@@ -13,7 +13,8 @@
  * - `ignorable: true` 仅承载可丢失的诊断/审计留痕，严禁存放业务权威状态。
  */
 import { Logger, type Context, type Exporter, type Message } from '@deepseek-ai/cordis'
-import { Session, appendPluginRecord, type PluginRecordMap, type SessionSeq } from '@deepseek-ai/dsh-session'
+import type { PluginRecordMap, SessionSeq } from '@deepseek-ai/dsh-session'
+import { Session, appendPluginRecord } from '@deepseek-ai/dsh-session-store'
 import { join } from 'node:path'
 import { appendRotatingLine, DEFAULT_LOG_MAX_BYTES } from './rotating-log.ts'
 

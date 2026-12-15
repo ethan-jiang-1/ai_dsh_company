@@ -17,17 +17,18 @@ import { Context } from '@deepseek-ai/cordis'
 import Loader from '@deepseek-ai/cordis-plugin-loader'
 import Group from '../../../vendor/dsh/vendor/group/src/index.ts'
 import LlmRuntime from '../../../vendor/dsh/packages/llm/llm/src/index.ts'
-import SessionStore, { SessionId as RealSessionId, pluginRecordOf } from '@deepseek-ai/dsh-session'
+import SessionStore, { pluginRecordOf } from '@deepseek-ai/dsh-session-store'
+import { SessionId as RealSessionId } from '@deepseek-ai/dsh-session'
 import SessionProjectionRegistry from '../../../vendor/dsh/packages/session/session-projection/src/index.ts'
 import AgentRegistry from '@deepseek-ai/dsh-agent'
 import AgentLoop from '../../../vendor/dsh/packages/core/agent-loop/src/index.ts'
 import { createScope, scopeOf, type Scope } from '../../../vendor/dsh/packages/core/scope/src/index.ts'
 import SystemPrompt from '../../../vendor/dsh/packages/core/system-prompt/src/index.ts'
 import ToolRuntime, { type ToolDefinition } from '@deepseek-ai/dsh-tools'
-import * as NativeToolExecutor from '../../../vendor/dsh/packages/core/tool-executor-native/src/index.ts'
+import * as NativeToolRegistry from '../../../vendor/dsh/packages/core/tool-registry-native/src/index.ts'
 import AgentPresets from '../../../vendor/dsh/packages/preset/agent-preset-registry/src/index.ts'
 import { ToolCallId } from '../../../vendor/dsh/packages/llm/llm/src/index.ts'
-import { mountAgentLoopTestDependencies, mountAgentLoopTestHarness } from '@deepseek-ai/dsh-agent-loop-testkit'
+import { MemorySessionDataService, mountAgentLoopTestDependencies, mountAgentLoopTestHarness } from '@deepseek-ai/dsh-agent-loop-testkit'
 import { defineContentToolFixture, executeModelToolFixture } from '@deepseek-ai/dsh-tool-testkit'
 import type { SessionId } from '@deepseek-ai/dsh-session'
 import type { Agent } from '@deepseek-ai/dsh-agent'
@@ -68,9 +69,11 @@ function stubTool(name: string): ToolDefinition {
 
 async function setupRealToolHost() {
   const host = new Context()
+  await host.plugin(MemorySessionDataService)
+  await host.plugin(SessionProjectionRegistry)
   await host.plugin(SystemPrompt, {})
   await host.plugin(ToolRuntime)
-  await host.plugin(NativeToolExecutor)
+  await host.plugin(NativeToolRegistry)
 
   const presetByAgent = new WeakMap<object, string>()
   const namesByAgent = new WeakMap<object, { readonly self: string; readonly parent?: string }>()
@@ -102,7 +105,7 @@ async function setupRealToolHost() {
     'session_search' /* 历史夹具：该工具已于 2026-12-01 摘除（BUG-430），本用例只证明 guard 形状 */, 'session_event_read', 'session_event_search',
     'session_event_trace', 'session_trace',
     'create_goal', 'get_goal', 'update_goal',
-    'cordis_inspect_list', 'cordis_inspect_query',
+    'cordis_inspect',
   ]) {
     host.tools.register(stubTool(name))
   }
@@ -260,17 +263,17 @@ describe('Eval Wave 4 Slice 4A/4B: real ToolRegistry restrict() diet & monotonic
     emitAgentCreated(host, ceo.agent)
     await flushInjectTick()
 
-    const vpEngSchemas = host.tools.schemas(vpEng.agent).map(t => t.name)
+    const vpEngSchemas = host.tools.getAll(scopeOf(vpEng.agent.ctx)).map(t => t.name)
     expect(vpEngSchemas).not.toContain('create_goal')
-    expect(vpEngSchemas).not.toContain('cordis_inspect_list')
+    expect(vpEngSchemas).not.toContain('cordis_inspect')
     expect(vpEngSchemas).toContain('session_event_read')
-    expect(host.tools.schemas(standard.agent).map(t => t.name)).toContain('create_goal')
+    expect(host.tools.getAll(scopeOf(standard.agent.ctx)).map(t => t.name)).toContain('create_goal')
 
-    const cfoSchemas = host.tools.schemas(cfo.agent).map(t => t.name)
+    const cfoSchemas = host.tools.getAll(scopeOf(cfo.agent.ctx)).map(t => t.name)
     expect(cfoSchemas).not.toContain('session_event_read')
     expect(cfoSchemas).not.toContain('session_trace')
     expect(cfoSchemas).not.toContain('create_goal')
-    expect(cfoSchemas).not.toContain('cordis_inspect_list')
+    expect(cfoSchemas).not.toContain('cordis_inspect')
     expect(cfoSchemas).not.toContain('workspace_doors')
     // Protected functional dependencies stay visible and callable
     expect(cfoSchemas).toContain('request_signoff')
@@ -279,7 +282,7 @@ describe('Eval Wave 4 Slice 4A/4B: real ToolRegistry restrict() diet & monotonic
     expect((await callTool(host, cfo.agent, 'request_signoff')).isError).toBe(false)
     expect((await callTool(host, cfo.agent, 'session_event_read')).text).toContain('unknown tool')
 
-    const resSchemas = host.tools.schemas(researcher.agent).map(t => t.name)
+    const resSchemas = host.tools.getAll(scopeOf(researcher.agent.ctx)).map(t => t.name)
     expect(resSchemas).not.toContain('cultivation_propose')
     expect(resSchemas).not.toContain('request_signoff')
     expect(resSchemas).not.toContain('present')
@@ -290,25 +293,25 @@ describe('Eval Wave 4 Slice 4A/4B: real ToolRegistry restrict() diet & monotonic
     expect(resSchemas).toContain('read')
 
     // CEO stays unrestricted globally
-    const ceoSchemas = host.tools.schemas(ceo.agent).map(t => t.name)
+    const ceoSchemas = host.tools.getAll(scopeOf(ceo.agent.ctx)).map(t => t.name)
     expect(ceoSchemas).toContain('workspace_doors')
     expect(ceoSchemas).toContain('create_goal')
 
     // Neighbor built-in: an independently registered restriction in the same agent scope.
     const neighborDispose = cfo.agent.ctx.tools.restrict({ deny: ['write'] })
-    expect(host.tools.schemas(cfo.agent).map(t => t.name)).not.toContain('write')
+    expect(host.tools.getAll(scopeOf(cfo.agent.ctx)).map(t => t.name)).not.toContain('write')
 
     // Disposing plugin fiber lifts only its own restrictions (HMR zero-residue, neighbor intact)
     await pluginFiber.dispose()
-    expect(host.tools.schemas(cfo.agent).map(t => t.name)).toContain('session_event_read')
-    expect(host.tools.schemas(cfo.agent).map(t => t.name)).not.toContain('write')
+    expect(host.tools.getAll(scopeOf(cfo.agent.ctx)).map(t => t.name)).toContain('session_event_read')
+    expect(host.tools.getAll(scopeOf(cfo.agent.ctx)).map(t => t.name)).not.toContain('write')
     neighborDispose()
   })
 
-  it('handles tools.definitions error, missing definitions(), and restrict() error via real ToolRuntime fallback', async () => {
-    // 1. tools.definitions() throws -> skip restrict(), enforce fail-closed guard, emit trace, lift cleanly on dispose
+  it('handles tools.getAll error, missing getAll(), and restrict() error via real ToolRuntime fallback', async () => {
+    // 1. tools.getAll() throws -> skip restrict(), enforce fail-closed guard, emit trace, lift cleanly on dispose
     const defErr = await mountRealRuntimeForDietTest(['create_goal', 'present'], (ctx) => {
-      vi.spyOn(ctx.tools, 'definitions').mockImplementation(() => {
+      vi.spyOn(ctx.tools, 'getAll').mockImplementation(() => {
         throw new Error('scope definitions failure')
       })
     })
@@ -332,20 +335,20 @@ describe('Eval Wave 4 Slice 4A/4B: real ToolRegistry restrict() diet & monotonic
     await defErrFiber.dispose()
     expect((await defErr.invoke(cfoDefErr, 'create_goal')).isError).toBe(false)
 
-    // 2. tools.definitions undefined -> restrict({ deny }) still hides all candidates cleanly via real ToolRuntime
+    // 2. tools.getAll undefined -> restrict({ deny }) still hides all candidates cleanly via real ToolRuntime
     const missingDef = await mountRealRuntimeForDietTest(
-      ['create_goal', 'get_goal', 'update_goal', 'cordis_inspect_list', 'cordis_inspect_query', 'present'],
+      ['create_goal', 'get_goal', 'update_goal', 'cordis_inspect', 'present'],
       (ctx) => {
-        Object.defineProperty(ctx.tools, 'definitions', { value: undefined, configurable: true })
+        Object.defineProperty(ctx.tools, 'getAll', { value: undefined, configurable: true })
       },
     )
     const engMissingDef = await missingDef.createPresetAgent('diet-eng-missing-def', 'vp-eng')
     const missingDefFiber = await missingDef.ctx.plugin(registerRoleToolDiet)
     await flushInjectTick()
-    Reflect.deleteProperty(missingDef.ctx.tools, 'definitions')
+    Reflect.deleteProperty(missingDef.ctx.tools, 'getAll')
 
-    expect(missingDef.ctx.tools.schemas(engMissingDef).map(t => t.name)).not.toContain('create_goal')
-    expect(missingDef.ctx.tools.schemas(engMissingDef).map(t => t.name)).toContain('present')
+    expect(missingDef.ctx.tools.getAll(scopeOf(engMissingDef.ctx)).map(t => t.name)).not.toContain('create_goal')
+    expect(missingDef.ctx.tools.getAll(scopeOf(engMissingDef.ctx)).map(t => t.name)).toContain('present')
     const blockedSchemaGoal = await missingDef.invoke(engMissingDef, 'create_goal')
     expect(blockedSchemaGoal.isError).toBe(true)
     await missingDefFiber.dispose()
@@ -384,7 +387,7 @@ describe('Eval Wave 4 Slice 4A/4B: real ToolRegistry restrict() diet & monotonic
     // so `tools.restrict()` cannot name it. Registering it in the agent's own scope (exempt from
     // restrict) must still be blocked by the monotonic guard fallback.
     cfo.scope.ctx.tools.register(stubTool('quality_loop_verdict_hash'))
-    expect(host.tools.schemas(cfo.agent).map(t => t.name)).toContain('quality_loop_verdict_hash')
+    expect(host.tools.getAll(scopeOf(cfo.agent.ctx)).map(t => t.name)).toContain('quality_loop_verdict_hash')
     const res = await callTool(host, cfo.agent, 'quality_loop_verdict_hash')
     expect(res.isError).toBe(true)
     expect(res.text).toContain('restricted for preset "cfo"')
@@ -680,9 +683,9 @@ describe('Eval Wave 4 Slice 4A/4B: real ToolRegistry restrict() diet & monotonic
     emitAgentCreated(host, verifier.agent)
     await flushInjectTick()
 
-    expect(host.tools.schemas(vpEng.agent).map(s => s.name)).toContain('quality_loop_verdict_hash')
-    expect(host.tools.schemas(cfo.agent).map(s => s.name)).not.toContain('quality_loop_verdict_hash')
-    expect(host.tools.schemas(verifier.agent).map(s => s.name)).not.toContain('quality_loop_verdict_hash')
+    expect(host.tools.getAll(scopeOf(vpEng.agent.ctx)).map(s => s.name)).toContain('quality_loop_verdict_hash')
+    expect(host.tools.getAll(scopeOf(cfo.agent.ctx)).map(s => s.name)).not.toContain('quality_loop_verdict_hash')
+    expect(host.tools.getAll(scopeOf(verifier.agent.ctx)).map(s => s.name)).not.toContain('quality_loop_verdict_hash')
 
     const fixRes = await callTool(host, vpEng.agent, 'quality_loop_verdict_hash', { path: verdictRel, action: 'fix' })
     expect(fixRes.isError).toBe(false)
@@ -769,10 +772,11 @@ describe('Eval Wave 4 Slice 4A/4B: real ToolRegistry restrict() diet & monotonic
     ctx.loader.builtins.group = Group
     await ctx.plugin(LlmRuntime)
     await ctx.plugin(SessionStore)
+    await ctx.plugin(MemorySessionDataService)
     await ctx.plugin(SessionProjectionRegistry)
     await ctx.plugin(SystemPrompt, { personaPrefix: '' })
     await ctx.plugin(ToolRuntime)
-    await ctx.plugin(NativeToolExecutor)
+    await ctx.plugin(NativeToolRegistry)
     await ctx.plugin(AgentRegistry)
     await ctx.plugin(AgentLoop, { agents: [] })
     await ctx.plugin(AgentPresets, { default: 'ceo' })
@@ -848,8 +852,8 @@ describe('Eval Wave 4 Slice 4A/4B: real ToolRegistry restrict() diet & monotonic
       setup: async (a) => { await ctx.agentPresets.mount(a, 'ceo') },
     })
     await ctx.agentPresets.select(h2.agent, 'worker')
-    expect(ctx.tools.schemas(h2.agent).map(s => s.name)).not.toContain('present')
-    expect(ctx.tools.schemas(h2.agent).map(s => s.name)).not.toContain('team_task_create')
+    expect(ctx.tools.getAll(scopeOf(h2.agent.ctx)).map(s => s.name)).not.toContain('present')
+    expect(ctx.tools.getAll(scopeOf(h2.agent.ctx)).map(s => s.name)).not.toContain('team_task_create')
     const workerTask = (await ctx.tools.execute({
       calls: [{
         type: 'tool-call',
@@ -863,7 +867,7 @@ describe('Eval Wave 4 Slice 4A/4B: real ToolRegistry restrict() diet & monotonic
     expect(workerTask.isError).toBe(true)
 
     await ctx.agentPresets.select(h2.agent, 'ceo')
-    expect(ctx.tools.schemas(h2.agent).map(s => s.name)).toContain('present')
+    expect(ctx.tools.getAll(scopeOf(h2.agent.ctx)).map(s => s.name)).toContain('present')
     const ceoFinal = (await ctx.tools.execute({
       calls: [{
         type: 'tool-call',
@@ -883,7 +887,7 @@ describe('Eval Wave 4 Slice 4A/4B: real ToolRegistry restrict() diet & monotonic
       setup: async (a) => { await ctx.agentPresets.mount(a, 'ceo') },
     })
     await ctx.agentPresets.select(h3.agent, 'vp-eng')
-    const engSchemas = ctx.tools.schemas(h3.agent).map(s => s.name)
+    const engSchemas = ctx.tools.getAll(scopeOf(h3.agent.ctx)).map(s => s.name)
     expect(engSchemas).toContain('subagent_retry')
     expect(engSchemas).toContain('workflow_runs')
     const engSpawn = (await ctx.tools.execute({

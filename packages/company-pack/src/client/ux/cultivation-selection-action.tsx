@@ -12,8 +12,8 @@
  * 自己那条 `CULTIVATION_SELECTION_ID` 仍保留：没有 `message-quotes` 的组合下由它兜底。
  */
 import { useEffect, useState, type ReactNode } from 'react'
-import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
-import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
+import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
+import { Button } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { isRoleId, type RoleId } from '../../lib/shared/role-copy.ts'
 import { resolveSessionDisplayRole, type DelegationSessionStoreLike } from '../../lib/delegation/delegation-tree.ts'

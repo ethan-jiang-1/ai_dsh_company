@@ -39,7 +39,7 @@ import AgentRegistry from '@deepseek-ai/dsh-agent'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import SystemPrompt, { renderPrompt } from '@deepseek-ai/dsh-system-prompt'
 import ToolRuntime from '@deepseek-ai/dsh-tools'
-import * as NativeToolExecutor from '@deepseek-ai/dsh-tool-executor-native'
+import * as NativeToolRegistry from '@deepseek-ai/dsh-tool-registry-native'
 import UserApproval from '@deepseek-ai/dsh-user-approval'
 import Commands from '@deepseek-ai/dsh-commands'
 import WorkspaceRegistry from '@deepseek-ai/dsh-workspace'
@@ -49,8 +49,9 @@ import * as StorageDomain from '@deepseek-ai/dsh-storage-domain'
 import * as StorageJson from '@deepseek-ai/dsh-storage-json'
 import * as SessionPersistenceJsonl from '@deepseek-ai/dsh-session-persistence-jsonl'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
-import { Session, SessionId } from '@deepseek-ai/dsh-session'
-import { unsupportedInbox } from '@deepseek-ai/dsh-agent-loop-testkit'
+import PersistedSessionDataService from '@deepseek-ai/dsh-session-data-persisted'
+import { SessionId } from '@deepseek-ai/dsh-session'
+import { createUnpublishedSession, MemorySessionDataService, unsupportedInbox } from '@deepseek-ai/dsh-agent-loop-testkit'
 import { afterEach, describe, expect, it } from 'vitest'
 import * as companyPackHost from '../../../packages/company-pack/src/index.ts'
 import { HANDBOOK_SECTION, readHandbook } from '../../../packages/company-pack/src/host/prompt/handbook.ts'
@@ -58,6 +59,7 @@ import { createTempEnv } from '../../support/temp-env.ts'
 import { loadCordisYaml } from '../../../tools/lib/core/repo-markdown.ts'
 
 const PACK = 'dsh-company-pack'
+type TestSession = Awaited<ReturnType<typeof createUnpublishedSession>>
 /**
  * 最小真组合：本包 `inject` 的四个服务 + 渲染两脸所需的 Agent / SystemPrompt，
  * 再加 `workspaceRegistry` 的真上游链（storage ← storage-domain ← session-persistence-jsonl）。
@@ -67,7 +69,7 @@ const WHITELIST = new Map<string, unknown>([
   ['@deepseek-ai/dsh-agent', AgentRegistry],
   ['@deepseek-ai/dsh-system-prompt', SystemPrompt],
   ['@deepseek-ai/dsh-tools', ToolRuntime],
-  ['@deepseek-ai/dsh-tool-executor-native', NativeToolExecutor],
+  ['@deepseek-ai/dsh-tool-registry-native', NativeToolRegistry],
   ['@deepseek-ai/dsh-user-approval', UserApproval],
   ['@deepseek-ai/dsh-commands', Commands],
   ['@deepseek-ai/dsh-storage', Storage],
@@ -75,17 +77,20 @@ const WHITELIST = new Map<string, unknown>([
   ['@deepseek-ai/dsh-storage-domain', StorageDomain],
   ['@deepseek-ai/dsh-session-persistence-jsonl', SessionPersistenceJsonl],
   ['@deepseek-ai/dsh-session-projection', SessionProjectionRegistry],
+  ['@deepseek-ai/dsh-session-data-persisted', PersistedSessionDataService],
   ['@deepseek-ai/dsh-workspace', WorkspaceRegistry],
   [PACK, companyPackHost],
 ])
 
 const contexts: Context[] = []
+const sessionContexts: Context[] = []
 const envs: Array<ReturnType<typeof createTempEnv>> = []
 
 afterEach(async () => {
   // 一次用例可 boot 多次（两脸）：逐个卸载，不能只清最后一次。
   while (contexts.length > 0) await contexts.pop()?.fiber.dispose()
   while (envs.length > 0) envs.pop()?.cleanup()
+  while (sessionContexts.length > 0) await sessionContexts.pop()?.fiber.dispose()
 })
 
 /**
@@ -112,8 +117,9 @@ async function boot(configLines: readonly string[] = [], extraEntries: readonly 
     "- name: '@deepseek-ai/dsh-agent'",
     "- name: '@deepseek-ai/dsh-system-prompt'",
     "- name: '@deepseek-ai/dsh-tools'",
-    "- name: '@deepseek-ai/dsh-tool-executor-native'",
+    "- name: '@deepseek-ai/dsh-tool-registry-native'",
     "- name: '@deepseek-ai/dsh-session-projection'",
+    "- name: '@deepseek-ai/dsh-session-data-persisted'",
     "- name: '@deepseek-ai/dsh-user-approval'",
     "- name: '@deepseek-ai/dsh-commands'",
     "- name: '@deepseek-ai/dsh-storage'",
@@ -171,14 +177,14 @@ function providePresetReader(ctx: Context): void {
 /** 假 parent Agent：只有包装是替身，ctx 是真 Cordis scope、session 是真 Session（DSH tool-todo 样板同款边界）。 */
 class LoaderTestAgent implements Agent {
   readonly id: ReturnType<typeof SessionId>
-  readonly session: ReturnType<typeof Session.create>
+  readonly session: TestSession
   readonly options = {}
   readonly model = { current: () => undefined, select(): void {} }
   readonly inbox = unsupportedInbox()
   status = 'idle' as const
-  constructor(readonly ctx: Context, id: string) {
+  constructor(readonly ctx: Context, id: string, session: TestSession) {
     this.id = SessionId(id)
-    this.session = Session.create(SessionId(id))
+    this.session = session
   }
   followup(): void {}
   steer(): void {}
@@ -189,15 +195,18 @@ class LoaderTestAgent implements Agent {
   async whenIdle(): Promise<void> {}
 }
 
-function makeTestSession(rawId: string, cwd: string): ReturnType<typeof Session.create> {
+async function makeTestSession(rawId: string, cwd: string): Promise<TestSession> {
   const id = SessionId(rawId)
-  return Session.create(id, [], { version: 4, id, createdAt: Date.now(), isSeeded: false, cwd })
+  const ctx = new Context()
+  sessionContexts.push(ctx)
+  await ctx.plugin(MemorySessionDataService)
+  return createUnpublishedSession(ctx, { id, meta: cwd === '' ? {} : { cwd } })
 }
 
 async function registerAgent(ctx: Context, preset: string, id: string): Promise<Agent> {
   const scope = ctx.plugin(() => {})
   presetByCtx.set(scope.ctx, preset)
-  const value = new LoaderTestAgent(scope.ctx, id)
+  const value = new LoaderTestAgent(scope.ctx, id, await makeTestSession(id, ''))
   await ctx.agents.register(value)
   return value
 }
@@ -218,7 +227,7 @@ describe('dsh-company-pack host entry through the real Loader (台阶四 level 1
   it('boots the minimal composition and activates company contributions', async () => {
     const ctx = await boot()
     providePresetReader(ctx)
-    const toolNames = ctx.tools.schemas().map(schema => schema.name)
+    const toolNames = ctx.tools.getAll().map(schema => schema.name)
     expect(toolNames).toEqual(expect.arrayContaining(['request_signoff', 'cultivation_propose']))
     const agent = await registerAgent(ctx, 'ceo', 'ceo-contributions')
     expect(ctx.commands.list(agent).map(command => command.name)).toEqual(expect.arrayContaining(['deliverables', 'req']))
@@ -241,7 +250,7 @@ describe('dsh-company-pack host entry through the real Loader (台阶四 level 1
         `    cultivationRoot: ${JSON.stringify(methods)}`,
       ])
       // shipped 键被真 Loader 组合接受且插件激活（键名写错会在 apply 前 fail-loud，本用例即红）。
-      expect(ctx.tools.schemas().map(schema => schema.name)).toContain('request_signoff')
+      expect(ctx.tools.getAll().map(schema => schema.name)).toContain('request_signoff')
     } finally {
       rmSync(methods, { recursive: true, force: true })
     }
@@ -305,6 +314,21 @@ describe('dsh-company-pack host entry through the real Loader (台阶四 level 1
         cwd: plainWorkspace,
       } as never)
       expect(existsSync(join(plainWorkspace, '.dsh-company'))).toBe(false)
+
+      // sidechat 是派生子会话：不得替它初始化次公司盘
+      const sideWorkspace = mkdtempSync(join(tmpdir(), 'company-side-secondary-'))
+      try {
+        mkdirSync(join(sideWorkspace, '.dsh-company', 'kb'), { recursive: true })
+        await ctx.parallel('api-session/added', {
+          sessionId: 'sess-side' as never,
+          origin: 'side',
+          cwd: sideWorkspace,
+        } as never)
+        expect(existsSync(join(sideWorkspace, '.dsh-company', 'kb', 'deliverables-index.json'))).toBe(false)
+        expect(existsSync(join(sideWorkspace, '.dsh-company', 'startup-options.json'))).toBe(false)
+      } finally {
+        rmSync(sideWorkspace, { recursive: true, force: true })
+      }
     } finally {
       rmSync(secondaryCompany, { recursive: true, force: true })
       rmSync(plainWorkspace, { recursive: true, force: true })
@@ -339,7 +363,7 @@ describe('dsh-company-pack host entry through the real Loader (台阶四 level 1
       expect(existsSync(join(plainWorkspace, '.dsh-company'))).toBe(false)
 
       // 在次工作区会话触发 live deliverables/presented 事件（BUG-466）
-      const secSession = makeTestSession('sess-sec-1', secondaryCompany)
+      const secSession = await makeTestSession('sess-sec-1', secondaryCompany)
       await ctx.parallel('session/event', secSession, {
         seq: 0,
         offset: 0,
@@ -360,7 +384,7 @@ describe('dsh-company-pack host entry through the real Loader (台阶四 level 1
       expect(secPresented).toBe(true)
 
       // 纯普通工作区触发 deliverables/presented 不得建 .dsh-company 目录
-      const plainSession = makeTestSession('sess-plain-1', plainWorkspace)
+      const plainSession = await makeTestSession('sess-plain-1', plainWorkspace)
       await ctx.parallel('session/event', plainSession, {
         seq: 0,
         offset: 0,
@@ -387,7 +411,7 @@ describe('dsh-company-pack host entry through the real Loader (台阶四 level 1
       writeFileSync(join(delivDir, 'meta.md'), 'type: production\n')
 
       // 先在 v3 ledger 写入 presented: true，然后删掉 deliverables-index.json 模拟冷盘缺索引
-      const secV3Session = makeTestSession('sess-sec-v3', secondaryCompany)
+      const secV3Session = await makeTestSession('sess-sec-v3', secondaryCompany)
       await ctx.parallel('session/event', secV3Session, {
         seq: 0,
         offset: 0,
@@ -458,7 +482,7 @@ describe('dsh-company-pack host entry through the real Loader (台阶四 level 1
       writeFileSync(join(ws, '.dsh-company', 'deliverables', 'm706', 'meta.md'), 'type: decision\n')
       const rel = '.dsh-company/deliverables/m706/final.md'
       writeFileSync(join(ws, rel), '# final by CEO\n')
-      const session = makeTestSession('sess-706-trap', trap)
+      const session = await makeTestSession('sess-706-trap', trap)
       await ctx.parallel('session/event', session, {
         seq: 0,
         offset: 0,
@@ -498,7 +522,7 @@ describe('dsh-company-pack host entry through the real Loader (台阶四 level 1
       writeFileSync(join(secondaryCompany, finalRel), '# Subdir Deliverable\n')
       writeFileSync(join(delivDir, 'meta.md'), 'type: production\n')
 
-      const subSession = makeTestSession('sess-sec-sub', subCwd)
+      const subSession = await makeTestSession('sess-sec-sub', subCwd)
       await ctx.parallel('session/event', subSession, {
         seq: 0,
         offset: 0,
@@ -541,7 +565,7 @@ describe('dsh-company-pack host entry through the real Loader (台阶四 level 1
         writeFileSync(join(ws, finalRel), '# Sec Deliverable\n')
         writeFileSync(join(ws, '.dsh-company', 'bundle.json'), content)
 
-        const secSession = makeTestSession(`sess-${ws.slice(-6)}`, ws)
+        const secSession = await makeTestSession(`sess-${ws.slice(-6)}`, ws)
         await ctx.parallel('session/event', secSession, {
           seq: 0,
           offset: 0,

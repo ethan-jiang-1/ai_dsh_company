@@ -255,6 +255,7 @@ describe('DSH 0.2.2 FIFO 瀑布短路下的 uiSession.sessionStatus 实时待办
       },
     }
     ctx.provide('uiSession', uiSession)
+    ctx.provide('uiSession.sessionStatus', uiSession.sessionStatus)
 
     // 模拟真实 web-app/cordis.patch.yml 顺序：内置 ui-approval / ui-user-questions 先于 dsh-company-pack 挂载，
     // 消费 remote.$on 瀑布且不调 next()，仅把活体 pendingInteraction 发布到 uiSession.sessionStatus。
@@ -457,12 +458,12 @@ describe('DSH 0.2.2 FIFO 瀑布短路下的 uiSession.sessionStatus 实时待办
     provideSvc(obsCtx, 'sessions', { scopeOf: () => activeScope })
     provideSvc(obsCtx, 'remote', { $on: (ev: string, fn: (this: unknown, r: unknown, next: () => unknown) => unknown) => { obsHandlers.set(ev, fn); return () => {} } })
     provideSvc(obsCtx, 'locale', { resolveText: (v: unknown) => (v && typeof v === 'object' && 'fr' in v ? '' : 'Resolved label') })
-    provideSvc(obsCtx, 'uiSession', {
-      sessionStatus: {
-        getSnapshot: () => snapshot,
-        subscribe: (fn: () => void) => { listeners.add(fn); return () => { listeners.delete(fn) } },
-      },
-    })
+    const statusFace = {
+      getSnapshot: () => snapshot,
+      subscribe: (fn: () => void) => { listeners.add(fn); return () => { listeners.delete(fn) } },
+    }
+    provideSvc(obsCtx, 'uiSession', { sessionStatus: statusFace })
+    provideSvc(obsCtx, 'uiSession.sessionStatus', statusFace)
     const fiber = obsCtx.plugin({ name: 'obs-edge', apply(subCtx) { installAttentionObservers(subCtx, statusReg) } })
     await fiber.await()
     expect(statusReg.list().some(i => i.sessionId === 's-rev')).toBe(false)

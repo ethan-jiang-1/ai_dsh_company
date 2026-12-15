@@ -1,7 +1,7 @@
 /** Company tab type, keyed renderer, guide entry, and native tab-menu item registrations (W1: 2 cohesive hubs). */
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import type { TabId } from '@deepseek-ai/dsh-client-ui-dockkit'
+import type { TabId } from '@deepseek-ai/dsh-client-ui-dockkit/client'
 import type { WorkspaceTextRead } from '../contract/cultivation-data.ts'
 import type { AttentionRegistry } from '../contract/attention-registry.ts'
 import type { AttentionOpenTarget, SessionPageFace } from '../contract/attention-history.ts'

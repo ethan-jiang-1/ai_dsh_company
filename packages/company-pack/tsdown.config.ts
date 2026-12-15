@@ -28,10 +28,13 @@ const shared = {
 } as const
 
 const PACKAGE_ID = 'dsh-company-pack'
-const SOURCE_ROOT = resolvePath(
+const PACKAGE_ROOT = resolvePath(
   import.meta.url.startsWith('file:')
     ? dirname(fileURLToPath(import.meta.url))
     : resolvePath('packages/company-pack'),
+)
+const SOURCE_ROOT = resolvePath(
+  PACKAGE_ROOT,
   'src',
 )
 const TYPES_MARKER = `${sep}lib${sep}types${sep}`
@@ -60,90 +63,104 @@ function sourceAssetPath(source: string, importer: string): string {
   return resolvePath(emitted.slice(0, boundary), 'src', emitted.slice(boundary + TYPES_MARKER.length))
 }
 
-function styleInjectionModule(
-  fileId: string,
-  css: string,
-  classMap?: Readonly<Record<string, string>>,
-): string {
-  const rel = relative(SOURCE_ROOT, fileId).split(sep).join('/')
-  const assetKey = rel !== '' && !rel.startsWith('..') && !isAbsolute(rel) ? rel : fileId
-  const tagId = `${PACKAGE_ID}/${assetKey}`
-  const source = [
-    `const css = ${JSON.stringify(css)};`,
-    `const tagId = ${JSON.stringify(tagId)};`,
-    'if (typeof document !== \'undefined\' && document.querySelector(\'style[data-plugin-css=\' + JSON.stringify(tagId) + \']\') === null) {',
-    '  const tag = document.createElement(\'style\');',
-    `  tag.dataset.plugin = ${JSON.stringify(PACKAGE_ID)};`,
-    '  tag.dataset.pluginCss = tagId;',
-    '  tag.textContent = css;',
-    '  document.head.appendChild(tag);',
-    '}',
-  ]
-  source.push(classMap === undefined ? 'export {};' : `export default ${JSON.stringify(classMap)};`)
-  return source.join('\n')
+/** Stylesheet path within the owning package (DSH 0.3.0 `meta.stylesheets` key / renderer `data-path`). */
+function stylePathOf(fileId: string): string {
+  const rel = relative(PACKAGE_ROOT, fileId).split(sep).join('/')
+  if (rel !== '' && !rel.startsWith('..') && !isAbsolute(rel)) return rel.replace(/^lib\/types\//, 'src/')
+  return fileId
 }
 
-/** 客户端构建内联 CSS 与 CSS Modules 的插件集（确保 `data-plugin` 注入与类映射单一来源可测）。 */
-export const clientCssPlugins: readonly ClientCssPlugin[] = [
-  {
-    name: 'dsh-css-modules-inline',
-    resolveId(source: string, importer: string | undefined) {
-      if (!source.endsWith('.module.css')) return null
-      const abs = importer !== undefined ? sourceAssetPath(source, importer) : source
-      return CSS_VIRTUAL_PREFIX + abs + CSS_VIRTUAL_SUFFIX
+/** Render the DSH 0.3.0 client-module `meta.stylesheets` snippet for the styles collected during this build. */
+export function clientStylesheetMeta(styles: ReadonlyMap<string, string>): string {
+  const entries = [...styles.entries()].map(([path, css]) => (
+    `${JSON.stringify(path)}: { text: () => ${JSON.stringify(css)} }`
+  ))
+  return entries.length === 0 ? '' : `, meta: () => ({ stylesheets: {${entries.join(',')}} })`
+}
+
+/** Result of the company-pack CSS tsdown plugins for one build. */
+export interface ClientCssPluginSet {
+  readonly plugins: readonly ClientCssPlugin[]
+  readonly styles: ReadonlyMap<string, string>
+}
+
+/**
+ * 客户端 CSS 插件集（DSH 0.3.0 契约）：CSS 不再在模块工厂执行期插 DOM 节点，
+ * 而是把编译后的正文交给模块注册 `meta.stylesheets`，由 renderer 以
+ * `style[data-plugin][data-path]` 统一挂载/替换/回收；`?inline` 仍直接导出文本。
+ */
+export function createClientCssPlugins(): ClientCssPluginSet {
+  const styles = new Map<string, string>()
+  const plugins: readonly ClientCssPlugin[] = [
+    {
+      name: 'dsh-css-modules-inline',
+      resolveId(source: string, importer: string | undefined) {
+        if (!source.endsWith('.module.css')) return null
+        const abs = importer !== undefined ? sourceAssetPath(source, importer) : source
+        return CSS_VIRTUAL_PREFIX + abs + CSS_VIRTUAL_SUFFIX
+      },
+      async load(virtualId: string) {
+        if (!virtualId.startsWith(CSS_VIRTUAL_PREFIX)) return null
+        const fileId = virtualId.slice(CSS_VIRTUAL_PREFIX.length, -CSS_VIRTUAL_SUFFIX.length)
+        this.addWatchFile(fileId)
+        const raw = await readFile(fileId)
+        const { code, exports: cssExports } = transform({
+          filename: fileId,
+          code: raw,
+          cssModules: { pattern: '[hash]_[local]' },
+          minify: true,
+        })
+        const classMap: Record<string, string> = {}
+        const exportEntries = Object.entries(cssExports ?? {})
+          .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
+        for (const [local, exp] of exportEntries) classMap[local] = exp.name
+        styles.set(stylePathOf(fileId), code.toString())
+        return `export default ${JSON.stringify(classMap)};`
+      },
     },
-    async load(virtualId: string) {
-      if (!virtualId.startsWith(CSS_VIRTUAL_PREFIX)) return null
-      const fileId = virtualId.slice(CSS_VIRTUAL_PREFIX.length, -CSS_VIRTUAL_SUFFIX.length)
-      this.addWatchFile(fileId)
-      const raw = await readFile(fileId)
-      const { code, exports: cssExports } = transform({
-        filename: fileId,
-        code: raw,
-        cssModules: { pattern: '[hash]_[local]' },
-        minify: true,
-      })
-      const classMap: Record<string, string> = {}
-      const exportEntries = Object.entries(cssExports ?? {})
-        .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
-      for (const [local, exp] of exportEntries) classMap[local] = exp.name
-      return styleInjectionModule(fileId, code.toString(), classMap)
+    {
+      name: 'dsh-css-text-inline',
+      resolveId(source: string, importer: string | undefined) {
+        if (!source.endsWith(`.css${INLINE_CSS_QUERY}`)) return null
+        const stylesheet = source.slice(0, -INLINE_CSS_QUERY.length)
+        const abs = importer !== undefined ? sourceAssetPath(stylesheet, importer) : stylesheet
+        return INLINE_CSS_VIRTUAL_PREFIX + abs + CSS_VIRTUAL_SUFFIX
+      },
+      async load(virtualId: string) {
+        if (!virtualId.startsWith(INLINE_CSS_VIRTUAL_PREFIX)) return null
+        const fileId = virtualId.slice(INLINE_CSS_VIRTUAL_PREFIX.length, -CSS_VIRTUAL_SUFFIX.length)
+        this.addWatchFile(fileId)
+        const raw = await readFile(fileId)
+        const { code } = transform({ filename: fileId, code: raw, minify: true })
+        return `export default ${JSON.stringify(code.toString())};`
+      },
     },
-  },
-  {
-    name: 'dsh-css-text-inline',
-    resolveId(source: string, importer: string | undefined) {
-      if (!source.endsWith(`.css${INLINE_CSS_QUERY}`)) return null
-      const stylesheet = source.slice(0, -INLINE_CSS_QUERY.length)
-      const abs = importer !== undefined ? sourceAssetPath(stylesheet, importer) : stylesheet
-      return INLINE_CSS_VIRTUAL_PREFIX + abs + CSS_VIRTUAL_SUFFIX
+    {
+      name: 'dsh-css-global-inline',
+      resolveId(source: string, importer: string | undefined) {
+        if (!source.endsWith('.css') || source.endsWith('.module.css')) return null
+        const abs = importer !== undefined ? sourceAssetPath(source, importer) : source
+        return GLOBAL_CSS_VIRTUAL_PREFIX + abs + CSS_VIRTUAL_SUFFIX
+      },
+      async load(virtualId: string) {
+        if (!virtualId.startsWith(GLOBAL_CSS_VIRTUAL_PREFIX)) return null
+        const fileId = virtualId.slice(GLOBAL_CSS_VIRTUAL_PREFIX.length, -CSS_VIRTUAL_SUFFIX.length)
+        this.addWatchFile(fileId)
+        const raw = await readFile(fileId)
+        const { code } = transform({ filename: fileId, code: raw, minify: true })
+        styles.set(stylePathOf(fileId), code.toString())
+        return 'export {};'
+      },
     },
-    async load(virtualId: string) {
-      if (!virtualId.startsWith(INLINE_CSS_VIRTUAL_PREFIX)) return null
-      const fileId = virtualId.slice(INLINE_CSS_VIRTUAL_PREFIX.length, -CSS_VIRTUAL_SUFFIX.length)
-      this.addWatchFile(fileId)
-      const raw = await readFile(fileId)
-      const { code } = transform({ filename: fileId, code: raw, minify: true })
-      return `export default ${JSON.stringify(code.toString())};`
-    },
-  },
-  {
-    name: 'dsh-css-global-inline',
-    resolveId(source: string, importer: string | undefined) {
-      if (!source.endsWith('.css') || source.endsWith('.module.css')) return null
-      const abs = importer !== undefined ? sourceAssetPath(source, importer) : source
-      return GLOBAL_CSS_VIRTUAL_PREFIX + abs + CSS_VIRTUAL_SUFFIX
-    },
-    async load(virtualId: string) {
-      if (!virtualId.startsWith(GLOBAL_CSS_VIRTUAL_PREFIX)) return null
-      const fileId = virtualId.slice(GLOBAL_CSS_VIRTUAL_PREFIX.length, -CSS_VIRTUAL_SUFFIX.length)
-      this.addWatchFile(fileId)
-      const raw = await readFile(fileId)
-      const { code } = transform({ filename: fileId, code: raw, minify: true })
-      return styleInjectionModule(fileId, code.toString())
-    },
-  },
-]
+  ]
+  return { plugins, styles }
+}
+
+const STYLE_META_MARKER = '/*__dshCompanyPackStyles__*/'
+
+const clientStyleBuild = createClientCssPlugins()
+/** 兼容现有测试/工具直接取插件数组的导出。 */
+export const clientCssPlugins: readonly ClientCssPlugin[] = clientStyleBuild.plugins
 
 export default defineConfig([
   {
@@ -166,12 +183,26 @@ export default defineConfig([
     // 动态行）。其余（如 zod）必须内联——留成 require 会在浏览器里抛错（tsdown 默认会把
     // package.json 的 dependencies 当 external，所以要显式拉回来）。
     external: ['react', 'react/jsx-runtime', /^@deepseek-ai\/dsh-client-/, /^@deepseek-ai\/dsh-api-/],
-    plugins: [...clientCssPlugins],
+    plugins: [
+      ...clientCssPlugins,
+      {
+        name: 'dsh-company-client-style-meta',
+        renderChunk(code: string) {
+          const index = code.indexOf(STYLE_META_MARKER)
+          if (index < 0 || code.indexOf(STYLE_META_MARKER, index + STYLE_META_MARKER.length) !== -1) {
+            throw new Error('tsdown: dsh-company-pack: missing or repeated client style metadata marker')
+          }
+          return code.slice(0, index)
+            + clientStylesheetMeta(clientStyleBuild.styles)
+            + code.slice(index + STYLE_META_MARKER.length)
+        },
+      },
+    ],
     outputOptions: {
       entryFileNames: 'client.js',
       banner: `window.__ModuleLoader__.load({ id: ${JSON.stringify(PACKAGE_ID)}, factory: (require) => {`,
       intro: 'var module = { exports: {} }; var exports = module.exports;',
-      footer: 'return module.exports; } });',
+      footer: `return module.exports; }${STYLE_META_MARKER} });`,
     },
   },
 ])

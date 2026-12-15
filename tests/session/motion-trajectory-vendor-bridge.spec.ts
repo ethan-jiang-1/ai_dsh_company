@@ -5,6 +5,7 @@
  */
 import { Context } from '@deepseek-ai/cordis'
 import {
+  createLiveSession,
   mountAgentLoopTestDependencies,
   mountAgentLoopTestHarness,
 } from '@deepseek-ai/dsh-agent-loop-testkit'
@@ -187,10 +188,10 @@ describe('motion-trajectory-oracle 真 DSH 持久化与 mock-server 桥接验证
 
       const parentId = SessionId('mto-lead-1')
       const childId = SessionId('mto-cmo-1')
-      const parent = ctx.sessions.create(parentId, {
+      const parent = await createLiveSession(ctx, { id: parentId,
         meta: { cwd: workspace, agentPreset: 'ceo', delegationDepth: 0 },
       })
-      const child = ctx.sessions.create(childId, {
+      const child = await createLiveSession(ctx, { id: childId,
         meta: { cwd: workspace, origin: 'subagent', parentSession: parentId, agentPreset: 'ceo', delegationDepth: 1 },
       })
 
@@ -280,16 +281,6 @@ describe('motion-trajectory-oracle 真 DSH 持久化与 mock-server 桥接验证
       })
       appendEvent(child, 'turn/end', { turn: 1, reason: { kind: 'completed' } })
 
-      const persistence = (ctx as unknown as {
-        readonly sessionPersistence: {
-          create(header: unknown): Promise<{ append(events: readonly unknown[]): Promise<unknown>; close(): Promise<void> }>
-        }
-      }).sessionPersistence
-      for (const sess of [parent, child]) {
-        const handle = await persistence.create(sess.header)
-        await handle.append(sess.snapshotEvents())
-        await handle.close()
-      }
       await ctx.fiber.dispose()
 
       const leadRecords = readV4ZstdRecords(sessionsRoot, parentId)

@@ -41,7 +41,7 @@
 import { act, createElement, useCallback, useEffect, useSyncExternalStore, type ComponentType } from 'react'
 import { afterEach, describe, expect } from 'vitest'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import type { LocaleFace } from '@deepseek-ai/dsh-client-ui-slots'
+import type { LocaleFace } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { frames, ok, openStream } from '@deepseek-ai/dsh-remote-mock'
 import { SlotTestRuntime } from '@deepseek-ai/dsh-client-test-runtime'
 import { bundleRoster, WEB_PROFILE_BUNDLES } from '@deepseek-ai/dsh-client-test-runtime/assembly/bundle-roster'

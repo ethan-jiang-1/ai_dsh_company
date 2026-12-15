@@ -7,7 +7,7 @@
 import { clauseSeparator, joinList, listSeparator } from '../contract/list-separator.ts'
 import { MAX_ACTIVITY } from '../contract/use-company-data.ts'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
-import { Button, StateDot, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, StateDot, Tag } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { BoardCard, BoardColumn, TaskRow } from '../../lib/presence/board.ts'
 import type { BudgetSummary } from '../../lib/accounting/budget.ts'
 import { formatTokens } from '../../lib/accounting/budget.ts'

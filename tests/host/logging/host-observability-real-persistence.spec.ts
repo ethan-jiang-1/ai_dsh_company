@@ -24,7 +24,10 @@
  * Does NOT prove: real DeepSeek model behavior or browser rendering.
  */
 import { Context } from '@deepseek-ai/cordis'
-import SessionStore, { SessionId } from '@deepseek-ai/dsh-session'
+import SessionStore from '@deepseek-ai/dsh-session-store'
+import PersistedSessionDataService from '@deepseek-ai/dsh-session-data-persisted'
+import { SessionId } from '@deepseek-ai/dsh-session'
+import { createLiveSession } from '@deepseek-ai/dsh-agent-loop-testkit'
 import * as JsonlSessionPersistence from '../../../vendor/dsh/packages/session/session-persistence-jsonl/src/index.ts'
 import { scanZstdFrames } from '../../../vendor/dsh/packages/session/session-persistence-jsonl/src/zstd.ts'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -135,14 +138,16 @@ describe('DSH real v4 zstd persistence ↔ host observability ↔ session-diagno
 
     const ctx = new Context()
     await ctx.plugin(SessionStore)
+    await ctx.plugin(PersistedSessionDataService)
     await ctx.plugin(JsonlSessionPersistence, { root: sessionsRoot, compression: 'zstd' })
     const hostLog = installCompanyHostLogger(ctx, home, { workspace })
 
     const leadId = SessionId('lead-real-persist-001')
     const childId = SessionId('child-real-persist-002')
 
-    const lead = ctx.sessions.create(leadId, { meta: { cwd: workspace, agentPreset: 'ceo', delegationDepth: 0 } })
-    const child = ctx.sessions.create(childId, {
+    const lead = await createLiveSession(ctx, { id: leadId, meta: { cwd: workspace, agentPreset: 'ceo', delegationDepth: 0 } })
+    const child = await createLiveSession(ctx, {
+      id: childId,
       meta: { cwd: workspace, agentPreset: 'vp-eng', parentSession: leadId, delegationDepth: 1 },
     })
 
@@ -234,18 +239,6 @@ describe('DSH real v4 zstd persistence ↔ host observability ↔ session-diagno
       arguments: '{"questions":[{"question":"Approve spec?"}]}',
     })
 
-    // Materialize BOTH sessions through DSH's shipped JsonlSessionPersistence (zstd v4) — identical to scaffold.ts persistSeedSession
-    const persistence = (ctx as unknown as {
-      readonly sessionPersistence: {
-        create(header: unknown): Promise<{ append(events: readonly unknown[]): Promise<unknown>; close(): Promise<void> }>
-      }
-    }).sessionPersistence
-    for (const sess of [lead, child]) {
-      const handle = await persistence.create(sess.header)
-      await handle.append(sess.snapshotEvents())
-      await handle.close()
-    }
-
     // Dispose cleanly so host logger & persistence handles release
     await ctx.fiber.dispose()
     expect(hostLog.count()).toBeGreaterThanOrEqual(1)
@@ -301,10 +294,11 @@ describe('DSH real v4 zstd persistence ↔ host observability ↔ session-diagno
 
     const ctx = new Context()
     await ctx.plugin(SessionStore)
+    await ctx.plugin(PersistedSessionDataService)
     await ctx.plugin(JsonlSessionPersistence, { root: sessionsRoot, compression: 'zstd' })
 
     const id = SessionId('all4-traces-001')
-    const session = ctx.sessions.create(id, { meta: { cwd: workspace, agentPreset: 'ceo', delegationDepth: 0 } })
+    const session = await createLiveSession(ctx, { id, meta: { cwd: workspace, agentPreset: 'ceo', delegationDepth: 0 } })
     session.append('turn/start', { turn: 1 })
     recordCompanySessionTrace(session, 'plugin:company/present-gate', { outcome: 'allow', slug: '2026-11-29-alpha', durationMs: 5 })
     recordCompanySessionTrace(session, 'plugin:company/seat-guard', { tool: 'team_task_create', preset: 'verifier', reason: 'blocked' })
@@ -324,14 +318,6 @@ describe('DSH real v4 zstd persistence ↔ host observability ↔ session-diagno
     })
     session.append('turn/end', { turn: 1, reason: { kind: 'completed' } })
 
-    const persistence = (ctx as unknown as {
-      readonly sessionPersistence: {
-        create(header: unknown): Promise<{ append(events: readonly unknown[]): Promise<unknown>; close(): Promise<void> }>
-      }
-    }).sessionPersistence
-    const handle = await persistence.create(session.header)
-    await handle.append(session.snapshotEvents())
-    await handle.close()
     await ctx.fiber.dispose()
 
     const file = findPersistedSessionFile(sessionsRoot, id)

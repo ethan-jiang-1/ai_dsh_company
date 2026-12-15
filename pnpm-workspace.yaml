@@ -7,6 +7,8 @@ packages:
   # vendored cordis 全家（cordis/cosmokit/schemastery/loader/...）：DSH 依赖它们为
   # workspace 包（其 vendor/* glob 的镜像），缺了 → apps/cli 报 cordis PKG_NOT_FOUND。
   - vendor/dsh/vendor/*
+  # 0.3.0 新增 vendor/im/*（element 等 workspace 包，dsh-im 等依赖它们）。
+  - vendor/dsh/vendor/im/*
   # node-addon-system 源树（webworker-runtime 依赖 @deepseek-ai/node-addon-system，
   # 缺了 → PKG_NOT_FOUND，2026-09-21 实证）。benchmarks/website/python 暂无需求，不加。
   - vendor/dsh/native/system
@@ -14,10 +16,15 @@ packages:
 
 # ↓ 组合/构建策略镜像 vendor/dsh/pnpm-workspace.yaml（路径改指 vendor 内）；
 #   vendor 换 tag 时随升级环（guides/dev-loop §5）同步 diff 这一段。
-linkWorkspacePackages: true
-
 overrides:
   'extract-zip>yauzl': '3.4.0'
+  # Keep every installed undici major on its newest security release: 8.12.4 and 7.30.2 match
+  # the undici bundled in Node 26.13.1 and 24.22.3; 6.29.1 is the newest 6.x release.
+  'undici@^6': '6.29.1'
+  'undici@^7': '7.30.2'
+  'undici@^8': '8.12.4'
+  # 上游 lock 钉在 1.9.0 且带本地 patch；依赖声明是 ^1.9.0，若不 pin 会解析到 1.10.0 让 patch 失效。
+  '@earendil-works/pi-ai': '1.9.0'
   '@deepseek-ai/cosmokit': 'link:vendor/dsh/vendor/cosmokit'
   '@deepseek-ai/schemastery': 'link:vendor/dsh/vendor/schemastery'
 
@@ -26,7 +33,6 @@ peerDependencyRules:
     typescript: '>=5 <7'
 
 # pnpm 10+ strictDepBuilds：未列名的带构建脚本依赖会被硬拒——镜像 vendor 清单
-# （其中 file: 条目在本 repo 不命中任何包，无害保留）。
 allowBuilds:
   esbuild: true
   lefthook: true
@@ -38,41 +44,37 @@ allowBuilds:
   '@deepseek-ai/dsh-subprocess-local@file:packages/subprocess/subprocess-local': true
   electron-winstaller: false
   msgpackr-extract: false
-
-patchedDependencies:
-  '@botiverse/oar@0.67.0': vendor/dsh/patches/@botiverse__oar@0.67.0.patch
-  '@earendil-works/pi-ai@1.3.0': vendor/dsh/patches/@earendil-works__pi-ai@1.3.0.patch
-  '@electron/osx-sign@1.3.3': vendor/dsh/patches/@electron__osx-sign@1.3.3.patch
-  '@fortune-sheet/core@1.0.4': vendor/dsh/patches/@fortune-sheet__core@1.0.4.patch
-  '@fortune-sheet/react@1.0.4': vendor/dsh/patches/@fortune-sheet__react@1.0.4.patch
-  app-builder-lib@26.17.0: vendor/dsh/patches/app-builder-lib@26.17.0.patch
-  exceljs@4.4.0: vendor/dsh/patches/exceljs@4.4.0.patch
-  lexical@0.49.0: vendor/dsh/patches/lexical@0.49.0.patch
-  mdast-util-gfm-autolink-literal@2.0.1: vendor/dsh/patches/mdast-util-gfm-autolink-literal@2.0.1.patch
-  micromark-extension-gfm-autolink-literal@2.1.0: vendor/dsh/patches/micromark-extension-gfm-autolink-literal@2.1.0.patch
-  node-pty@1.2.0-beta.15: vendor/dsh/patches/node-pty@1.2.0-beta.15.patch
+  '@larksuite/cli@1.0.100': false
+  '@tencentcloud/tmeet@1.1.3': false
 
 minimumReleaseAgeExclude:
   - '@botiverse/oar@0.67.0'
-  - '@deepseek-ai/libreoffice-kit@0.2.3'
-  - '@deepseek-ai/libreoffice-kit-darwin-arm64@0.2.3'
-  - '@deepseek-ai/libreoffice-kit-darwin-x64@0.2.3'
-  - '@deepseek-ai/libreoffice-kit-win32-arm64@0.2.3'
-  - '@deepseek-ai/libreoffice-kit-win32-x64@0.2.3'
-  - '@deepseek-ai/libreoffice-kit-wasm@0.2.3'
-  - '@earendil-works/pi-ai@1.3.0'
-  - '@earendil-works/pi-telemetry@1.3.0'
-  - node-addon-native-custom-loader@0.1.9
-  - node-addon-require-builtin-darwin-arm64@0.1.9
-  - node-addon-require-builtin-darwin-x64@0.1.9
-  - node-addon-require-builtin-linux-arm64-gnu@0.1.9
-  - node-addon-require-builtin-linux-x64-gnu@0.1.9
-  - node-addon-require-builtin-linux-arm64-musl@0.1.9
-  - node-addon-require-builtin-linux-x64-musl@0.1.9
-  - node-addon-require-builtin-win32-arm64-msvc@0.1.9
-  - node-addon-require-builtin-win32-ia32-msvc@0.1.9
-  - node-addon-require-builtin-win32-x64-msvc@0.1.9
-  - node-addon-require-builtin@0.1.9
+  - '@deepseek-ai/libreoffice-kit@0.2.5'
+  - '@deepseek-ai/libreoffice-kit-darwin-arm64@0.2.4'
+  - '@deepseek-ai/libreoffice-kit-darwin-x64@0.2.4'
+  - '@deepseek-ai/libreoffice-kit-linux-arm64-glibc@0.2.4'
+  - '@deepseek-ai/libreoffice-kit-linux-x64-glibc@0.2.4'
+  - '@deepseek-ai/libreoffice-kit-win32-arm64@0.2.4'
+  - '@deepseek-ai/libreoffice-kit-win32-x64@0.2.4'
+  - '@earendil-works/pi-ai@1.9.0'
+  - '@earendil-works/pi-agent-core@1.9.0'
+  - '@earendil-works/pi-coding-agent@1.9.0'
+  - '@earendil-works/pi-codemode@1.9.0'
+  - '@earendil-works/pi-mcp@1.9.0'
+  - '@earendil-works/pi-tui@1.9.0'
+  - '@earendil-works/pi-schema@1.9.0'
+  - '@earendil-works/pi-telemetry@1.9.0'
+  - node-addon-native-custom-loader@0.1.10
+  - node-addon-require-builtin-darwin-arm64@0.1.10
+  - node-addon-require-builtin-darwin-x64@0.1.10
+  - node-addon-require-builtin-linux-arm64-gnu@0.1.10
+  - node-addon-require-builtin-linux-x64-gnu@0.1.10
+  - node-addon-require-builtin-linux-arm64-musl@0.1.10
+  - node-addon-require-builtin-linux-x64-musl@0.1.10
+  - node-addon-require-builtin-win32-arm64-msvc@0.1.10
+  - node-addon-require-builtin-win32-ia32-msvc@0.1.10
+  - node-addon-require-builtin-win32-x64-msvc@0.1.10
+  - node-addon-require-builtin@0.1.10
   - '@anthropic-ai/claude-agent-sdk-darwin-arm64@0.3.263'
   - '@anthropic-ai/claude-agent-sdk-darwin-x64@0.3.263'
   - '@anthropic-ai/claude-agent-sdk-linux-arm64-musl@0.3.263'
@@ -91,5 +93,18 @@ minimumReleaseAgeExclude:
   - '@trycua/cua-driver-win32-x64-msvc@0.28.0'
   - '@trycua/cua-driver@0.28.0'
   - pnpm@11.28.5
-  - electron@44.7.0
+  - electron@44.11.5
   - '@browserbasehq/stagehand@4.4.0'
+
+patchedDependencies:
+  '@botiverse/oar@0.67.0': vendor/dsh/patches/@botiverse__oar@0.67.0.patch
+  '@earendil-works/pi-ai@1.9.0': vendor/dsh/patches/@earendil-works__pi-ai@1.9.0.patch
+  '@electron/osx-sign@1.3.3': vendor/dsh/patches/@electron__osx-sign@1.3.3.patch
+  '@fortune-sheet/core@1.0.4': vendor/dsh/patches/@fortune-sheet__core@1.0.4.patch
+  '@fortune-sheet/react@1.0.4': vendor/dsh/patches/@fortune-sheet__react@1.0.4.patch
+  app-builder-lib@26.17.0: vendor/dsh/patches/app-builder-lib@26.17.0.patch
+  exceljs@4.4.0: vendor/dsh/patches/exceljs@4.4.0.patch
+  lexical@0.49.0: vendor/dsh/patches/lexical@0.49.0.patch
+  mdast-util-gfm-autolink-literal@2.0.1: vendor/dsh/patches/mdast-util-gfm-autolink-literal@2.0.1.patch
+  micromark-extension-gfm-autolink-literal@2.1.0: vendor/dsh/patches/micromark-extension-gfm-autolink-literal@2.1.0.patch
+  node-pty@1.2.0-beta.15: vendor/dsh/patches/node-pty@1.2.0-beta.15.patch

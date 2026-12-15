@@ -14,7 +14,7 @@
  * keyless 判据 = `tests/client/cultivation/cultivation-board-actions.spec.ts` +
  * `tests/client/cultivation/cultivation-compose-context.spec.ts`。
  */
-import { Button, Input, PathLabel, Pill } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, Input, PathLabel, Pill } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { asOptional } from '../../lib/shared/guards.ts'
 import { CULTIVATION_ROLES, extractSubmittedRecordId, roleLabel as defaultRoleLabel } from '../../lib/cultivation/cultivation.ts'

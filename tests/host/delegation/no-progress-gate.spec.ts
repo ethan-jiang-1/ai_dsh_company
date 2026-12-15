@@ -15,7 +15,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
-import { SessionId, pluginRecordOf } from '@deepseek-ai/dsh-session'
+import { SessionId } from '@deepseek-ai/dsh-session'
+import { pluginRecordOf } from '@deepseek-ai/dsh-session-store'
 import { mountAgentLoopTestDependencies, mountAgentLoopTestHarness } from '@deepseek-ai/dsh-agent-loop-testkit'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import { defineContentToolFixture, executeModelToolFixture } from '@deepseek-ai/dsh-tool-testkit'
@@ -310,7 +311,8 @@ describe('Wave 2 Slice 3: progress-based no-progress-gate', () => {
     expect(isExemptReadOrPollTool('team_task_list')).toBe(true)
     expect(isExemptReadOrPollTool('job_list')).toBe(true)
     expect(isExemptReadOrPollTool('schedule_list')).toBe(true)
-    expect(isExemptReadOrPollTool('cordis_inspect_list')).toBe(true)
+    expect(isExemptReadOrPollTool('cordis_inspect')).toBe(true)
+    expect(isExemptReadOrPollTool('cordis_inspect_list')).toBe(false)
     expect(isExemptReadOrPollTool('session_event_read')).toBe(true)
     expect(isExemptReadOrPollTool('bash')).toBe(false)
     expect(isExemptReadOrPollTool('write')).toBe(false)

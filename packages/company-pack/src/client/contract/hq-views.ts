@@ -1,8 +1,8 @@
 /** 跨兄弟域 UI 视图的 Layer 0 注入契约（Layer 2 `client/index.ts` 负责注入具体组件）。 */
 import type { ComponentType } from 'react'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import type { TabId } from '@deepseek-ai/dsh-client-ui-dockkit'
-import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+import type { TabId } from '@deepseek-ai/dsh-client-ui-dockkit/client'
+import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { CultivationRecord, CultivationRow, FeedbackItem } from '../../lib/cultivation/cultivation.ts'
 import type { CultivationContext } from '../../lib/cultivation/cultivation-context.ts'
 import type { CompanyT } from '../locales.ts'

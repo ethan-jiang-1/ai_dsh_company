@@ -103,9 +103,23 @@ opened: 2026-12-15
 
 ---
 
+## 执行记录
+
+### Slice 0 · 授权、拍板与基线隔离（2026-12-15）
+
+- **用户授权（原文）**：「基于 `_backlog/issues/2026-12-15-dsh-030-upgrade-and-adaptation.md` 自动推进记者静默自主推进，遇到困难自行克服, 一路需要你把控质量，做完的东西一定要有证据证明你做的东西是对的」（2026-12-15 本会话直接下达的 `/goal` 目标）。用户授予的是按本卡自动推进的授权，未另行点名覆盖 D1–D4；因此按本卡与迁移计划的推荐默认值执行。
+- **目标 tag**：`dsh-v0.3.0-rc.2` @ `3c8592f5417a5cb74e52832ac656260f3a3b58ee`。上游远端可用 `dsh-v0.3.0*` tag 只有 `alpha.1`/`rc.1`/`rc.2` 三个；`alpha` 渠道被 `sync-dsh` 政策禁止，采用已完成核查的 `rc.2` 基线，正式 `0.3.0` 尚未发布。
+- **D1**：`dsh-company-pack` minor 升至 `0.14.0`，`engines.dsh` 设为 `>=0.3.0-rc.2 <0.4.0`，同步 `compat-tags.json` 与 DSH peers。
+- **D2**：9 个可写预设显式 `applyPatch: false`（与 2 个只读预设统一工具面）。
+- **D3**：`cordis.patch.yml` 显式禁用 `ui-session-panel`、`action-cards`+recommendations、`deepseek-chat-import`；保留 `device-hub`/`remote-connection`；实测 `ui-connector-account` 的 `shell.overlay`。
+- **D4**：`packages/company-pack/src/client/` 与 `tests/` 的 `@deepseek-ai/dsh-client-ui-{slots,primitives,dockkit}` 根导入全量迁至 `/client`。
+- **工作分支**：`feat/dsh-0.3.0-upgrade`（基线 `master` @ `18621f05`）。
+- **基线隔离**：备份已落盘 `runtime/backups/pre-dsh-0.3.0-2026-12-15/{harness-home,dsh-company}`（438M + 255M，2026-12-15T20:03:45+08:00）；`vendor/dsh` 升 pin 前 `status --short` 为空。
+- **基线门禁**：`pnpm verify` 在旧 pin 上 `EXIT:0`（`verify: ALL PASS`，仅既有 `dist-freshness` 警告：`_dist` 源码指纹落后，属发版前预期），日志 `runtime/dsh-030-baseline-verify.log`。
+
 ## 落地证据
 
-> 本卡当前处于 `待落地`（尚未获得升 pin 与修改源代码授权）。下方槽位预绑定了可执行验收命令，待 `/goal` 逐 Slice 实施后回填真实输出与文件路径：
+> 下方槽位预绑定了可执行验收命令，待 `/goal` 逐 Slice 实施后回填真实输出与文件路径：
 
 - **Slice 0（待执行）**：`<备份路径与时间戳>` · 人类确认的 `<target-tag>`、`D1`–`D4` 选择与升 pin 授权记录。
 - **Slice 1（待执行）**：`pnpm sync-dsh -- --tag <target-tag> --confirm-human-sync && pnpm run setup && pnpm verify`（及新 pin 审阅 JSON `notes/archived/process/<YYYY-MM-DD>-pin-review-<tag>.json`）。

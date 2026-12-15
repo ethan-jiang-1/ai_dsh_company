@@ -6,7 +6,7 @@
  * （会话只读本地快照、成品复用成品页签 parser、预览读只取 follow 第一帧）。
  */
 import { useEffect, useRef, useState } from 'react'
-import { Button, Input } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, Input } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { cultivationCopyFor, useCultivationLanguage } from '../contract/cultivation-actions.ts'
 import {
   CONTEXT_CANDIDATE_CAP,

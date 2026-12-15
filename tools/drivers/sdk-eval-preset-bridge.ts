@@ -31,7 +31,7 @@ interface BridgeContext {
 }
 
 /**
- * Intercept root session creation (`setup === undefined` and not a subagent)
+ * Intercept root session creation (`setup === undefined` and not a subagent/side child)
  * so DSH SDK sessions mount the target company preset before agent announcement.
  */
 export function apply(ctx: BridgeContext, config: { readonly preset?: string } = {}): void {
@@ -41,6 +41,7 @@ export function apply(ctx: BridgeContext, config: { readonly preset?: string } =
     if (
       options.setup !== undefined
       || options.meta?.origin === 'subagent'
+      || options.meta?.origin === 'side'
       || options.meta?.parentSession !== undefined
     ) {
       return origCreate.call(this, options)

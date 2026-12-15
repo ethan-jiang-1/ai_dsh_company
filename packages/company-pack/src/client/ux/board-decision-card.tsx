@@ -10,8 +10,8 @@
  *   ④ 可执行备选方案 + 原生 `custom` 附条件批示 + 原生 `takeTime`（「再想想」）。
  */
 import { useEffect, useMemo, useRef, useState, type FocusEvent, type ReactNode } from 'react'
-import { Button, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
-import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+import { Button, Tag } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 import {
   parseBoardDecisionMeta,

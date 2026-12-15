@@ -4,7 +4,7 @@ import { act, createElement, type ComponentProps, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import { SlotCore } from '../../../vendor/dsh/packages/client/ui-slots/src/index.ts'
+import { SlotCore } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { en, zh, type CompanyKey, type CompanyT } from '../../../packages/company-pack/src/client/locales.ts'
 import {
   isSignoffPendingInteraction,

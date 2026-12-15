@@ -19,7 +19,7 @@
 
 ## 二、隔离与归档四条不变量
 
-1. **`DSH_HOME` 是数据层，不是代码源**：代码唯一权威 = `vendor/dsh/`（钉 SHA 只读）；会话与凭据按 home 隔离，与日用 `~/.dsh` 互不可见（[run-ops.md §1](../guides/run-ops.md#1-运行环境双-home-与双-dsh-隔离)）。首跑 Node 下限（`>=24.9.0`）见 [Note](../../notes/implemented/process/2026-12-14-first-run-node-floor-fail-fast.md)。
+1. **`DSH_HOME` 是数据层，不是代码源**：代码唯一权威 = `vendor/dsh/`（钉 SHA 只读）；会话与凭据按 home 隔离，与日用 `~/.dsh` 互不可见（[run-ops.md §1](../guides/run-ops.md#1-运行环境双-home-与双-dsh-隔离)）。首跑 Node 下限（`^24.22.3 || >=26.13.1`）见 [Note](../../notes/implemented/process/2026-12-14-first-run-node-floor-fail-fast.md)。
 2. **session cwd 决定业务盘**：会话读写哪个工作区由 `session/create` 的 `cwd` 与 `DSH_COMPANY_HOME` 决定；`company-workspace/` 只在显式连接时成为业务盘。
 3. **排练盘与真盘硬隔离**：`rehearsal-workspace/` 只放参考镜像与排练写入；`company-workspace/.dsh-company/deliverables-archive/` 保存活业务历史；冻结证据副本住产品仓外或 [snapshots/](../../snapshots/README.md) 合成场景。
 4. **run bundle 与 run trace 不混淆**：dev run bundle 由 `harness-home/` + `company-workspace/.dsh-company/`（v3）组成；`run trace` 只是 `pnpm orient --scenario` 按四轴算出的只读追溯视图（[orient.md](../guides/orient.md)），禁止复制出第二权威目录。

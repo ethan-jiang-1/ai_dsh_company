@@ -79,8 +79,6 @@ const DISABLED_UPSTREAM_UI_PACKAGES = [
   '@deepseek-ai/dsh-client-ui-jobs',
   '@deepseek-ai/dsh-client-ui-cordis',
   '@deepseek-ai/dsh-session-log-export',
-  '@deepseek-ai/dsh-client-ui-settings-plugins',
-  '@deepseek-ai/dsh-client-ui-settings-plugin-inventory',
   '@deepseek-ai/dsh-client-ui-settings-shell',
   '@deepseek-ai/dsh-client-ui-settings-agent-loop',
   '@deepseek-ai/dsh-client-ui-settings-subagent',
@@ -88,6 +86,15 @@ const DISABLED_UPSTREAM_UI_PACKAGES = [
   '@deepseek-ai/dsh-client-ui-settings-session-log',
   '@deepseek-ai/dsh-client-ui-agent-team',
   '@deepseek-ai/dsh-client-ui-brand-official',
+  // DSH 0.3.0（D3）：新增 UI 行净化
+  '@deepseek-ai/dsh-client-ui-session-panel',
+  '@deepseek-ai/dsh-action-cards',
+  '@deepseek-ai/dsh-client-ui-action-cards',
+  '@deepseek-ai/dsh-creation-recommendations',
+  '@deepseek-ai/dsh-client-ui-creation-recommendations',
+  '@deepseek-ai/dsh-plugin-recommendations',
+  '@deepseek-ai/dsh-client-ui-plugin-recommendations',
+  '@deepseek-ai/dsh-deepseek-chat-import',
 ] as const
 
 const PRESERVED_UPSTREAM_UI_PACKAGES = [
@@ -180,7 +187,7 @@ function companySlotCounts(slots: SlotsLike): Record<string, number> {
     settingsPresetSection: slots.entries('settings.section').filter(e => e.locale === COMPANY_NS && e.options.id === 'agent-presets').length,
     layer0Shadows:
       slots.entries('settings.action').filter(e => e.locale === COMPANY_NS && e.options.id === 'open-document').length
-      + slots.entries('settings.general.item').filter(e => e.locale === COMPANY_NS && e.options.id === 'developer-tools').length,
+      + slots.entries('settings.general.group.display.item').filter(e => e.locale === COMPANY_NS && e.options.id === 'developer-tools').length,
   }
 }
 
@@ -192,7 +199,7 @@ function fullCompanySlotCounts(slots: SlotsLike): Record<string, number> {
   return {
     ...baseRest,
     settingsOpenDocument: slots.entries('settings.action').filter(e => e.locale === COMPANY_NS && e.options.id === 'open-document').length,
-    settingsDevTools: slots.entries('settings.general.item').filter(e => e.locale === COMPANY_NS && e.options.id === 'developer-tools').length,
+    settingsDevTools: slots.entries('settings.general.group.display.item').filter(e => e.locale === COMPANY_NS && e.options.id === 'developer-tools').length,
     inputLeft: byLocale('conversation.input.left'),
     assistantActions: byLocale('conversation.chat.assistant-actions'),
     sidebarBrandMark: byLocale('sidebar.brand.mark'),
@@ -640,7 +647,7 @@ describe('company client runtime surface, HMR unload/reload, and scoped dependen
       // Layer 0 priority -1 shadows lead upstream priority 0 entries across settings while leaving right-bar document open-in-app
       // untouched; retired dead shadows (#3 open-in-app header & #4 session-id menu, moved to ctx.contextMenus in 0.2.2) are omitted.
       expect(slots.entries('settings.action').filter(e => e.options.id === 'open-document')[0]?.locale).toBe(COMPANY_NS)
-      expect(slots.entries('settings.general.item').filter(e => e.options.id === 'developer-tools')[0]?.locale).toBe(COMPANY_NS)
+      expect(slots.entries('settings.general.group.display.item').filter(e => e.options.id === 'developer-tools')[0]?.locale).toBe(COMPANY_NS)
       expect(slots.entries('conversation.session.header.utilities').filter(e => e.options.id === 'open-in-app')).toHaveLength(0)
       expect(slots.entries('sidebar.workspaces.session.menu.item').filter(e => e.options.id === 'session-id')).toHaveLength(0)
       expect(slots.entries('sidebar.right.tab.document.actions').filter(e => e.options.id === 'open-in-app' && e.locale !== COMPANY_NS).length).toBeGreaterThanOrEqual(1)
@@ -653,14 +660,14 @@ describe('company client runtime surface, HMR unload/reload, and scoped dependen
       expect(countsAfterUnload.settingsPresetSection).toBe(0)
       expect(countsAfterUnload.layer0Shadows).toBe(0)
       expect(slots.entries('settings.action').filter(e => e.options.id === 'open-document' && e.locale === COMPANY_NS)).toHaveLength(0)
-      expect(slots.entries('settings.general.item').filter(e => e.options.id === 'developer-tools')).toHaveLength(1)
+      expect(slots.entries('settings.general.group.display.item').filter(e => e.options.id === 'developer-tools')).toHaveLength(1)
 
       // Reload company pack -> curated picker and both Layer 0 shadows restore cleanly at index 0.
       await client.ctx.plugin(companyClient)
       expect(slots.entries('settings.section').filter(e => e.options.id === 'agent-presets')).toHaveLength(1)
       expect(slots.entries('settings.section').filter(e => e.options.id === 'agent-presets')[0]?.locale).toBe(COMPANY_NS)
       expect(slots.entries('settings.action').filter(e => e.options.id === 'open-document')[0]?.locale).toBe(COMPANY_NS)
-      expect(slots.entries('settings.general.item').filter(e => e.options.id === 'developer-tools')[0]?.locale).toBe(COMPANY_NS)
+      expect(slots.entries('settings.general.group.display.item').filter(e => e.options.id === 'developer-tools')[0]?.locale).toBe(COMPANY_NS)
     })
   })
 

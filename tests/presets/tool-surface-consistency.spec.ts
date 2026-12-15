@@ -53,7 +53,7 @@ const PACKAGE_TOOLS: Readonly<Record<string, readonly string[]>> = {
   '@deepseek-ai/dsh-tool-todo': ['todo_write'],
   '@deepseek-ai/dsh-tool-jobs': ['job_output', 'job_list', 'job_kill'],
   '@deepseek-ai/dsh-tool-goal': ['create_goal', 'get_goal', 'update_goal'],
-  '@deepseek-ai/dsh-tool-cordis': ['cordis_inspect_list', 'cordis_inspect_query'],
+  '@deepseek-ai/dsh-tool-cordis': ['cordis_inspect'],
   '@deepseek-ai/dsh-tool-subagent-control': ['send_message', 'interrupt_agent', 'list_agents', 'wait_agent'],
   '@deepseek-ai/dsh-tool-agent-team': [...TEAM_SURFACE_TOOLS],
   'dsh-company-pack': ['request_signoff', 'cultivation_propose', 'workspace_doors', 'quality_loop_verdict_hash'],
@@ -74,6 +74,7 @@ const ALL_KNOWN_TOOLS = new Set<string>([
   'read',
   'write',
   'edit',
+  'apply_patch',
   'read_image',
   ...RETIRED_DELEGATION_AND_SCHEDULE_TOOLS,
   'workflow',
@@ -185,18 +186,21 @@ interface PresetSurface {
   readonly dir: string
   readonly ymlPath: string
   readonly persona: string
+  readonly toolFsConfig: Readonly<Record<string, unknown>> | undefined
   readonly mountedTools: ReadonlySet<string>
   readonly deniedTools: ReadonlySet<string>
 }
 
 /** Derive `@deepseek-ai/dsh-tool-fs` enabled tools from real `read`/`readImage`/`write`/`edit` booleans. */
 function fsToolsFromConfig(config: unknown): readonly string[] {
-  const cfg = (config ?? {}) as { read?: boolean; readImage?: boolean; write?: boolean; edit?: boolean }
+  const cfg = (config ?? {}) as { read?: boolean; readImage?: boolean; write?: boolean; edit?: boolean; applyPatch?: boolean }
   const out: string[] = []
   if (cfg.read !== false) out.push('read')
   if (cfg.readImage !== false) out.push('read_image')
   if (cfg.write !== false) out.push('write')
   if (cfg.edit !== false) out.push('edit')
+  // DSH 0.3.0：applyPatch 未设置时跟随 edit；未显式关闭即视为挂载。
+  if (cfg.applyPatch === true || (cfg.applyPatch === undefined && cfg.edit !== false)) out.push('apply_patch')
   return out
 }
 
@@ -219,6 +223,7 @@ function discoverPresets(bundleTools: ReadonlySet<string>): readonly PresetSurfa
     const persona = ((personaRow?.config ?? {}) as { prefix?: string }).prefix ?? ''
 
     const mounted = new Set<string>(bundleTools)
+    let toolFsConfig: Readonly<Record<string, unknown>> | undefined
     const support = isSupportPreset(id)
     // Support presets are excluded from Agent Teams (`tool-diet.ts` denies `team_task_*`).
     if (support) {
@@ -243,6 +248,7 @@ function discoverPresets(bundleTools: ReadonlySet<string>): readonly PresetSurfa
         continue
       }
       if (row.name === '@deepseek-ai/dsh-tool-fs') {
+        toolFsConfig = (row.config ?? {}) as Readonly<Record<string, unknown>>
         for (const tool of fsToolsFromConfig(row.config)) mounted.add(tool)
         continue
       }
@@ -259,7 +265,7 @@ function discoverPresets(bundleTools: ReadonlySet<string>): readonly PresetSurfa
     const denied = new Set(restrictedToolsForPreset(id))
     for (const d of denied) mounted.delete(d)
 
-    out.push({ id, dir, ymlPath, persona, mountedTools: mounted, deniedTools: denied })
+    out.push({ id, dir, ymlPath, persona, toolFsConfig, mountedTools: mounted, deniedTools: denied })
   }
   return out
 }
@@ -411,6 +417,27 @@ describe('mounted tool surface ↔ presets/ + content/**/*.md consistency', () =
     // Support presets must NOT inherit Agent Teams tools (`seat.ts`)
     for (const preset of presets.filter(p => isSupportPreset(p.id))) {
       expect(preset.mountedTools.has('spawn_teammate'), `${preset.id} must NOT mount spawn_teammate`).toBe(false)
+    }
+  })
+
+  it('DSH 0.3.0 applyPatch 默认关闭：11 预设均不挂 apply_patch，9 个可写预设显式 applyPatch: false', () => {
+    expect(presets.length).toBeGreaterThanOrEqual(11)
+    for (const preset of presets) {
+      expect(preset.mountedTools.has('apply_patch'), `${preset.id} must NOT mount apply_patch`).toBe(false)
+    }
+    const writable = ['ceo', 'cfo', 'cmo', 'coo', 'vp-eng', 'vp-sales', 'worker', 'worker-orchestrator', 'quality-loop-producer']
+    expect(writable).toHaveLength(9)
+    for (const id of writable) {
+      const preset = presets.find(p => p.id === id)
+      expect(preset, `${id} preset must exist`).toBeDefined()
+      expect(preset!.toolFsConfig?.applyPatch, `${id} must explicitly set applyPatch: false`).toBe(false)
+    }
+    for (const id of ['worker-researcher', 'quality-loop-verifier']) {
+      const preset = presets.find(p => p.id === id)
+      expect(preset, `${id} preset must exist`).toBeDefined()
+      expect(preset!.toolFsConfig?.write, `${id} stays read-only (write: false)`).toBe(false)
+      expect(preset!.toolFsConfig?.edit, `${id} stays read-only (edit: false)`).toBe(false)
+      expect(preset!.mountedTools.has('apply_patch'), `${id} must NOT mount apply_patch`).toBe(false)
     }
   })
 

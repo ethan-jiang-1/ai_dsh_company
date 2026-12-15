@@ -14,7 +14,7 @@
 import { CATALOG_READ_LIMIT } from '../contract/read-limits.ts'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import { Button, HoverCard, HoverCardGroup, Input, MarkdownText, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, HoverCard, HoverCardGroup, Input, MarkdownText, Tag } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { StateNote } from './company-panels.tsx'
 import { PanelFrame, type PanelFrameProps } from '../contract/PanelFrame.tsx'
 import { LedgerSummary } from './LedgerTab.tsx'

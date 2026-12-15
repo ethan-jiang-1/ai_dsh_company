@@ -3,9 +3,9 @@
  * + 任务板表格视图（页签体共用）。
  */
 import { joinList, listSeparator } from '../contract/list-separator.ts'
-import { Button, IconChecklistOutlineMedium, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, IconChecklistOutlineMedium, Tag } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 import { safeTypedArray } from '../../lib/shared/guards.ts'
 import { memberDisplayKey, presenceStatusFromPhase, type TeamViewLike } from '../../lib/presence/presence.ts'

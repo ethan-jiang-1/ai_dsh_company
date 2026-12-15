@@ -52,8 +52,6 @@ const DISABLED_WEB_APP_ROWS: ReadonlyArray<readonly [string, string]> = [
   ['ui-jobs', '@deepseek-ai/dsh-client-ui-jobs'],
   ['ui-cordis', '@deepseek-ai/dsh-client-ui-cordis'],
   ['session-log-download', '@deepseek-ai/dsh-session-log-export'],
-  ['ui-settings-plugins', '@deepseek-ai/dsh-client-ui-settings-plugins'],
-  ['ui-settings-plugin-inventory', '@deepseek-ai/dsh-client-ui-settings-plugin-inventory'],
   ['ui-settings-shell', '@deepseek-ai/dsh-client-ui-settings-shell'],
   ['ui-settings-agent-loop', '@deepseek-ai/dsh-client-ui-settings-agent-loop'],
   ['ui-settings-subagent', '@deepseek-ai/dsh-client-ui-settings-subagent'],
@@ -61,6 +59,15 @@ const DISABLED_WEB_APP_ROWS: ReadonlyArray<readonly [string, string]> = [
   ['ui-settings-session-log', '@deepseek-ai/dsh-client-ui-settings-session-log'],
   // DSH 0.2.2 Slice 3 (D2-UI): 禁用内置团队壳（保 Host agent-team 与 agentTeam 投影）
   ['ui-agent-team', '@deepseek-ai/dsh-client-ui-agent-team'],
+  // DSH 0.3.0（D3）：新增 UI 行净化
+  ['ui-session-panel', '@deepseek-ai/dsh-client-ui-session-panel'],
+  ['action-cards', '@deepseek-ai/dsh-action-cards'],
+  ['client-ui-action-cards', '@deepseek-ai/dsh-client-ui-action-cards'],
+  ['creation-recommendations', '@deepseek-ai/dsh-creation-recommendations'],
+  ['client-ui-creation-recommendations', '@deepseek-ai/dsh-client-ui-creation-recommendations'],
+  ['plugin-recommendations', '@deepseek-ai/dsh-plugin-recommendations'],
+  ['client-ui-plugin-recommendations', '@deepseek-ai/dsh-client-ui-plugin-recommendations'],
+  ['deepseek-chat-import', '@deepseek-ai/dsh-deepseek-chat-import'],
   // 负例留证 2026-12-07：BUG-610 —— 未禁用 ui-brand-official 时正式构建下 sidebar.brand.mark/name priority:0 撞车崩溃且全环境泄漏 PixelWhale ⇒ 本条红；禁用后绿。BUG-610
   ['ui-brand-official', '@deepseek-ai/dsh-client-ui-brand-official'],
 ]

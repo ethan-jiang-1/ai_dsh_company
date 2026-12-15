@@ -7,7 +7,7 @@
 import '../contract/session-source.ts'
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react'
 import { createSnapshotStore, type ObservableSnapshot, type SnapshotStore } from '@deepseek-ai/dsh-client-store'
-import { Button, Input, Modal, Pill, SegmentedTabs, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, Input, Modal, Pill, SegmentedTabs, Tag } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type {
   InjectFace,
   PropsLocale,
@@ -15,7 +15,7 @@ import type {
   PropsRenderSlots,
   PropsRuntime,
   SessionProviderComponent,
-} from '@deepseek-ai/dsh-client-ui-slots'
+} from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { ISessions, SessionReference } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { ConversationViewsProps } from '@deepseek-ai/dsh-client-ui-conversation/client'
@@ -107,7 +107,7 @@ export interface HqFocusIntent {
   readonly nonce: number
 }
 
-declare module '@deepseek-ai/dsh-client-ui-slots' {
+declare module '@deepseek-ai/dsh-client-ui-slots/client' {
   interface SlotMap {
     'company.hq.cultivation.conversation': { kind: 'single'; scope: 'session' }
   }
@@ -184,7 +184,13 @@ export function HqCultivationConversationSlot({
   renderFactorySlot,
 }: HqCultivationConversationSlotProps): ReactNode {
   // BUG-393：内嵌培养工坊永远以 `active` + `hero:false` 渲染，不复用顶层「选择工作区」Hero 阻断与动议模板行。
-  return renderFactorySlot('conversation.content', { variant: 'embedded', phase: 'active', hero: false }, {
+  // DSH 0.3.0：embedded 形态也要求 onWorkspaceSelected；本 occurrence 恒为 active（无 Hero），回调不会被调用。
+  return renderFactorySlot('conversation.content', {
+    variant: 'embedded',
+    phase: 'active',
+    hero: false,
+    onWorkspaceSelected: async () => {},
+  }, {
     slots: { views: FixedChatConversationView },
   })
 }

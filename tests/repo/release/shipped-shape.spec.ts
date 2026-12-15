@@ -112,7 +112,7 @@ function fixture(
       'lib/types/host/cultivation/cultivation.d.ts',
       'presets/**', 'locale/*.json', 'cordis.patch.yml', 'content/**', 'LICENSE',
     ],
-    peerDependencies: { '@deepseek-ai/dsh-client-ui-primitives': '^0.2.2-rc.5' },
+    peerDependencies: { '@deepseek-ai/dsh-client-ui-primitives': '^0.3.0-rc.2' },
     dsh: { bundle: { patch: EXPECTED_PATCH }, client: { inject: ['@deepseek-ai/dsh-client-ui-primitives'], platform: 'web' } },
     ...overrides.pkg,
   }

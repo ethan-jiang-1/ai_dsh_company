@@ -15,7 +15,7 @@
 import { act, createElement } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { SessionId } from '@deepseek-ai/dsh-session'
-import type {} from '@deepseek-ai/dsh-client-ui-slots'
+import type {} from '@deepseek-ai/dsh-client-ui-slots/client'
 import {
   CuratedPresetSeatController,
   CuratedPresetSettingsController,

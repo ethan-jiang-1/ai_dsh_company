@@ -1,8 +1,8 @@
 /** 右栏 Hub 与本案现场共享类型（打破 `company-hub-tabs.tsx` ↔ `live-matter-desk.tsx` 循环依赖）。 */
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { ObservableSnapshot } from '@deepseek-ai/dsh-client-store'
-import type { TabId } from '@deepseek-ai/dsh-client-ui-dockkit'
-import type { InjectFace, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+import type { TabId } from '@deepseek-ai/dsh-client-ui-dockkit/client'
+import type { InjectFace, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { RoleId } from '../../lib/shared/role-copy.ts'
 import type { AttentionOpenTarget, SessionPageFace } from '../contract/attention-history.ts'
 import type { AttentionRegistry } from '../contract/attention-registry.ts'

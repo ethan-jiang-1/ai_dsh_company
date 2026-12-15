@@ -5,7 +5,8 @@
  * the lowest-priority entry per `id`) to suppress two developer-facing upstream
  * controls without touching `vendor/dsh/` or resorting to CSS `display: none`:
  * 1. `settings.action` (`id: 'open-document'`) — hides "Open config file" in Settings header.
- * 2. `settings.general.item` (`id: 'developer-tools'`) — hides "Show code work view" in General settings.
+ * 2. `settings.general.group.display.item` (`id: 'developer-tools'`) — hides "Show code work view";
+ *    DSH 0.3.0 moved the row into the Display group.
  *
  * Note (DSH 0.2.2 / D3): Upstream moved `open-in-app` (session header) and `session-id`
  * (sidebar session menu) from list slots into additive-only `ctx.contextMenus` (`MenuRegistry`,
@@ -29,7 +30,7 @@ export interface SurfaceShadowTarget {
 /** Exact upstream `list`-slot coordinates shadowed to `null` at `priority: -1`. */
 export const LAYER0_SURFACE_SHADOWS: readonly SurfaceShadowTarget[] = [
   { slot: 'settings.action', id: 'open-document', order: 0 },
-  { slot: 'settings.general.item', id: 'developer-tools', order: 15 },
+  { slot: 'settings.general.group.display.item', id: 'developer-tools', order: 15 },
 ] as const
 
 function SuppressedUpstreamSlot(): ReactNode {

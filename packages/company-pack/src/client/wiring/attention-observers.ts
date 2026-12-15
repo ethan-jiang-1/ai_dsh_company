@@ -300,7 +300,8 @@ export function installAttentionObservers(ctx: Pick<Context, 'inject'>, attentio
   })
   // BUG-597：DSH 0.2.2 生产装配中 ui-approval / ui-user-questions 位于瀑布上游并短路 remote.$on，
   // 必须同时订阅官方 uiSession.sessionStatus 才能在真 DSH 实时感知跨会话/跨工作区审批与问询。
-  ctx.inject(['uiSession'], (scoped) => {
+  // DSH 0.3.0：sessionStatus 是独立嵌套服务（ui-session-status 行），显式注入等待它挂载。
+  ctx.inject(['uiSession', 'uiSession.sessionStatus'], (scoped) => {
     const sessionStatus = readSessionStatusObservable(Reflect.get(scoped, 'uiSession'))
     if (sessionStatus === undefined) return
     const localeSvc: unknown = typeof scoped.get === 'function' ? scoped.get('locale') : undefined

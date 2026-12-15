@@ -2,7 +2,7 @@
 /**
  * 证明什么（Failure Classes #2 / #9，keyless，DSH SlotTestRuntime）：
  * 1. `registerLayer0SurfaceShadows` 以 `priority: -1` 在 `settings.action`（open-document）与
- *    `settings.general.item`（developer-tools）两处零 CSS 精准遮蔽 `priority: 0` 上游工程入口；
+ *    `settings.general.group.display.item`（developer-tools，DSH 0.3.0 迁组）两处零 CSS 精准遮蔽 `priority: 0` 上游工程入口；
  * 2. DSH 0.2.2 已迁入只增不删 `ctx.contextMenus` 的 `conversation.session.header.utilities/open-in-app` 与
  *    `sidebar.workspaces.session.menu.item/session-id` 已彻底清除，不再留下空转死遮蔽；
  * 3. 同槽与异槽邻居（如 `settings.general.item` 的 `current-version` 与右栏文档打开入口
@@ -42,6 +42,7 @@ describe('Layer 0 zero-CSS surface purification (priority: -1 slot shadows)', ()
     await harness.runtime.declare({
       'settings.action': { kind: 'list', scope: 'root' },
       'settings.general.item': { kind: 'list', scope: 'root' },
+      'settings.general.group.display.item': { kind: 'list', scope: 'root' },
       'conversation.session.header.utilities': { kind: 'list', scope: 'session' },
       'sidebar.workspaces.session.menu.item': {
         kind: 'list',
@@ -63,8 +64,8 @@ describe('Layer 0 zero-CSS surface purification (priority: -1 slot shadows)', ()
         ctx.slots.inject('settings.action', () =>
           ctx.slots.register({ name: 'settings.action', id: 'open-document', order: 0, priority: 0 }, () =>
             createElement('button', { 'data-upstream': 'open-document' }, 'Open config file')))
-        ctx.slots.inject('settings.general.item', () =>
-          ctx.slots.register({ name: 'settings.general.item', id: 'developer-tools', order: 15, priority: 0 }, () =>
+        ctx.slots.inject('settings.general.group.display.item', () =>
+          ctx.slots.register({ name: 'settings.general.group.display.item', id: 'developer-tools', order: 15, priority: 0 }, () =>
             createElement('div', { 'data-upstream': 'developer-tools' }, 'Show code work view')))
         ctx.slots.inject('settings.general.item', () =>
           ctx.slots.register({ name: 'settings.general.item', id: 'current-version', order: 100, priority: 0 }, () =>
@@ -81,6 +82,7 @@ describe('Layer 0 zero-CSS surface purification (priority: -1 slot shadows)', ()
 
     const settingsActionView = harness.runtime.renderSlot('settings.action', {})
     const settingsGeneralView = harness.runtime.renderSlot('settings.general.item', {})
+    const settingsDisplayView = harness.runtime.renderSlot('settings.general.group.display.item', {})
     const docActionsView = harness.runtime.renderSlot(
       'sidebar.right.tab.document.actions',
       { absolutePath: '.dsh-company/deliverables/m1/final.md' },
@@ -89,7 +91,7 @@ describe('Layer 0 zero-CSS surface purification (priority: -1 slot shadows)', ()
 
     // Baseline before shadows: both upstream developer controls are visible
     expect(settingsActionView.container.querySelector('[data-upstream="open-document"]')).not.toBeNull()
-    expect(settingsGeneralView.container.querySelector('[data-upstream="developer-tools"]')).not.toBeNull()
+    expect(settingsDisplayView.container.querySelector('[data-upstream="developer-tools"]')).not.toBeNull()
 
     // Mount Layer 0 shadows (`priority: -1`)
     const shadowHandle = await harness.mountPlugin({
@@ -105,12 +107,12 @@ describe('Layer 0 zero-CSS surface purification (priority: -1 slot shadows)', ()
     expect(LAYER0_SURFACE_SHADOWS).toHaveLength(2)
     expect(LAYER0_SURFACE_SHADOWS.map(entry => `${entry.slot}/${entry.id}`)).toEqual([
       'settings.action/open-document',
-      'settings.general.item/developer-tools',
+      'settings.general.group.display.item/developer-tools',
     ])
     expect(harness.slots.entries('conversation.session.header.utilities').filter(e => e.options.id === 'open-in-app')).toHaveLength(0)
     expect(harness.slots.entries('sidebar.workspaces.session.menu.item').filter(e => e.options.id === 'session-id')).toHaveLength(0)
     expect(settingsActionView.container.querySelector('[data-upstream="open-document"]')).toBeNull()
-    expect(settingsGeneralView.container.querySelector('[data-upstream="developer-tools"]')).toBeNull()
+    expect(settingsDisplayView.container.querySelector('[data-upstream="developer-tools"]')).toBeNull()
     expect(settingsGeneralView.container.querySelector('[data-sibling="current-version"]')).not.toBeNull()
     expect(docActionsView.container.querySelector('[data-sibling="doc-open-in-app"]')).not.toBeNull()
 
@@ -120,7 +122,7 @@ describe('Layer 0 zero-CSS surface purification (priority: -1 slot shadows)', ()
       await flushMicrotasks()
     })
     expect(settingsActionView.container.querySelector('[data-upstream="open-document"]')).not.toBeNull()
-    expect(settingsGeneralView.container.querySelector('[data-upstream="developer-tools"]')).not.toBeNull()
+    expect(settingsDisplayView.container.querySelector('[data-upstream="developer-tools"]')).not.toBeNull()
 
     await upstreamHandle.dispose()
     await harness.dispose()

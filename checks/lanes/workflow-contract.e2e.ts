@@ -25,12 +25,14 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
 import AgentRegistry, { type Agent } from '@deepseek-ai/dsh-agent'
-import { createInboxStub, provideWorkingDirectoryFixture, unsupportedModel } from '@deepseek-ai/dsh-agent-loop-testkit'
+import { createInboxStub, createLiveSession, provideWorkingDirectoryFixture, unsupportedModel } from '@deepseek-ai/dsh-agent-loop-testkit'
 import FileSystem from '@deepseek-ai/dsh-fs-local'
 import NodePtcRuntime from '@deepseek-ai/dsh-ptc-runtime-node'
 import Sandbox from '@deepseek-ai/dsh-sandbox-local'
 import SandboxPolicy from '@deepseek-ai/dsh-sandbox-policy'
-import SessionStore, { SessionId } from '@deepseek-ai/dsh-session'
+import SessionStore from '@deepseek-ai/dsh-session-store'
+import PersistedSessionDataService from '@deepseek-ai/dsh-session-data-persisted'
+import { SessionId } from '@deepseek-ai/dsh-session'
 import * as JsonlSessionPersistence from '@deepseek-ai/dsh-session-persistence-jsonl'
 import SessionProjections from '@deepseek-ai/dsh-session-projection'
 import SubagentRuntime, {
@@ -122,11 +124,12 @@ async function setup(provider: SubagentProvider) {
     await ctx.plugin(SandboxPolicy, { mode: 'danger-full-access', workspaceRoot: cwd })
     await ctx.plugin(NodePtcRuntime, { graceMs: 50, executionMode: 'per-call' })
     await ctx.plugin(JsonlSessionPersistence, { root: join(root, 'sessions') })
+    await ctx.plugin(PersistedSessionDataService)
     provideWorkingDirectoryFixture(ctx, cwd)
     await ctx.plugin(SubagentRuntime)
     ctx.subagents.registerProvider(provider)
     await ctx.plugin(PtcWorkflowEngine, { provider: 'scripted', maxConcurrentAgents: 4 })
-    const session = ctx.sessions.create(SessionId(randomUUID()), { meta: { cwd } })
+    const session = await createLiveSession(ctx, { id: SessionId(randomUUID()), meta: { cwd } })
     const inbox = createInboxStub()
     const parent: Agent = {
       id: session.id,

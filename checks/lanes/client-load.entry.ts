@@ -128,7 +128,7 @@ try {
     }
 
     const globalStyleCount = await page.locator('style[data-plugin="dsh-company-pack"][data-company-pack="styles"]').count()
-    const moduleStyleCount = await page.locator('style[data-plugin="dsh-company-pack"][data-plugin-css$=".module.css"]').count()
+    const moduleStyleCount = await page.locator('style[data-plugin="dsh-company-pack"][data-path$=".module.css"]').count()
     if (globalStyleCount !== 1 || moduleStyleCount < 1) {
       fail('CSS 样式注入归属完整（data-plugin="dsh-company-pack"）', `global=${String(globalStyleCount)} module=${String(moduleStyleCount)}`)
     } else {

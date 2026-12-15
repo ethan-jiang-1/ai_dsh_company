@@ -1,5 +1,5 @@
 /** Wave W2 资源协议寻址与紧凑 Markdown 标签（供多领域共享，零领域 UI 耦合）。 */
-import type { MarkdownLabels } from '@deepseek-ai/dsh-client-ui-primitives'
+import type { MarkdownLabels } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { isRoleId, type RoleId } from '../../lib/shared/role-copy.ts'
 import type { CompanyT } from '../locales.ts'

@@ -3,8 +3,8 @@
  * 通过纯解析器从现有 Host 命令回执提取状态与要点列表，保留原文折叠开关，不破坏 Host 契约。
  */
 import { useState, type ReactNode } from 'react'
-import { Button, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
-import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+import { Button, Tag } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type {} from '@deepseek-ai/dsh-client-ui-chat/client'
 import type { COMPANY_NS, CompanyKey } from '../locales.ts'
 import { cx } from '../contract/cx.ts'

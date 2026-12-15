@@ -12,7 +12,7 @@
  * 暗色下退化为墨/白，不可作识别色——RFC §色令牌）。
  */
 import type { ReactNode } from 'react'
-import { Tooltip } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { isRoleId } from '../../lib/shared/role-copy.ts'
 import { resolveSessionDisplayRole, type DelegationSessionStoreLike } from '../../lib/delegation/delegation-tree.ts'

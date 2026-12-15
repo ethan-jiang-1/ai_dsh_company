@@ -27,7 +27,10 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import { createMessage, ToolCallId, type ToolResultMessage, type UserMessage } from '../../../vendor/dsh/packages/llm/llm/src/index.ts'
-import SessionStore, { SessionId, SessionSeq, type SessionEvent } from '@deepseek-ai/dsh-session'
+import SessionStore from '@deepseek-ai/dsh-session-store'
+import PersistedSessionDataService from '@deepseek-ai/dsh-session-data-persisted'
+import { buildForkSeed, SessionId, SessionLogOffset, SessionSeq, type Session as SessionInterface, type SessionEvent } from '@deepseek-ai/dsh-session'
+import { createLiveSession } from '@deepseek-ai/dsh-agent-loop-testkit'
 import SessionProjectionRegistry from '../../../vendor/dsh/packages/session/session-projection/src/index.ts'
 import * as JsonlSessionPersistence from '../../../vendor/dsh/packages/session/session-persistence-jsonl/src/index.ts'
 import { ApprovalRequestId } from '../../../vendor/dsh/packages/interaction/user-approval/src/types.ts'
@@ -83,12 +86,13 @@ async function bootRealSessionRuntime(): Promise<{
   contexts.push(ctx)
   await ctx.plugin(JsonlSessionPersistence, { root: dir })
   await ctx.plugin(SessionStore)
+  await ctx.plugin(PersistedSessionDataService)
   await ctx.plugin(SessionProjectionRegistry)
   registerCompanySessionPulse(ctx)
   return { ctx, dir }
 }
 
-function pulseOf(ctx: Context, session: ReturnType<Context['sessions']['create']>): CompanySessionPulseView | undefined {
+function pulseOf(ctx: Context, session: SessionInterface): CompanySessionPulseView | undefined {
   const snap = ctx.sessionProjections.snapshot(session)
   const values = snap.values as Readonly<Record<string, unknown>>
   return values[COMPANY_SESSION_PULSE_KEY] as CompanySessionPulseView | undefined
@@ -97,7 +101,7 @@ function pulseOf(ctx: Context, session: ReturnType<Context['sessions']['create']
 describe('DSH Producer → Company Consumer real event-stream contract', () => {
   it('BUG-432 / BUG-433 / BUG-436：真实 SessionStore + SessionProjectionRegistry 产出的 v4 事件流与 pendingQuestions / companySessionPulse / session-events 三向一致', async () => {
     const { ctx, dir } = await bootRealSessionRuntime()
-    const session = ctx.sessions.create(SessionId('prod-cons-root'), { meta: { cwd: dir, agentPreset: 'ceo' } })
+    const session = await createLiveSession(ctx, { id: SessionId('prod-cons-root'), meta: { cwd: dir, agentPreset: 'ceo' } })
 
     // Declare timed ask_user_question schema in request/header (required by upstream foldUserQuestions)
     session.append('request/header', {
@@ -200,7 +204,7 @@ describe('DSH Producer → Company Consumer real event-stream contract', () => {
 
   it('BUG-526：真实 SessionStore.fork() 产出的 inheritedEventCount > 0 不将父会话在途问询/委派泄漏到子会话脉冲', async () => {
     const { ctx, dir } = await bootRealSessionRuntime()
-    const parent = ctx.sessions.create(SessionId('prod-fork-parent'), { meta: { cwd: dir, agentPreset: 'ceo' } })
+    const parent = await createLiveSession(ctx, { id: SessionId('prod-fork-parent'), meta: { cwd: dir, agentPreset: 'ceo' } })
 
     // Parent has an unsettled ask_user_question and an active delegation prior to fork
     parent.append('tool/call', {
@@ -220,7 +224,15 @@ describe('DSH Producer → Company Consumer real event-stream contract', () => {
     expect(pulseOf(ctx, parent)?.pendingSignoffs).toBe(1)
     expect(pulseOf(ctx, parent)?.activeDelegations).toBe(1)
 
-    const forked = ctx.sessions.fork(parent, undefined, SessionId('prod-fork-child'))
+    const parentEvents = parent.snapshotEvents()
+    const parentCut = parentEvents.at(-1)?.seq
+    expect(parentCut).toBeDefined()
+    const forked = await createLiveSession(ctx, {
+      id: SessionId('prod-fork-child'),
+      seed: buildForkSeed(parentEvents, parentCut!),
+      inheritedEventCount: SessionLogOffset((parentCut ?? 0) + 1),
+      meta: { isSeeded: true, ...(parent.header.cwd === undefined ? {} : { cwd: parent.header.cwd }) },
+    })
     expect(forked.inheritedEventCount).toBeGreaterThan(0)
 
     const childPulse = pulseOf(ctx, forked)

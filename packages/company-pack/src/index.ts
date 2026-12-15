@@ -295,7 +295,8 @@ export async function apply(ctx: Context, config: HostConfig = {}): Promise<void
 
   // oxlint-disable-next-line typescript/no-misused-promises -- Cordis ctx.parallel('api-session/added') awaits returned listener promises
   ctx.on('api-session/added', (summary) => {
-    if (summary.origin === 'subagent') return
+    // 只处理根会话：subagent 与 sidechat('side') 是派生子会话，跳过公司盘的二次初始化/告警。
+    if (summary.origin === 'subagent' || summary.origin === 'side') return
     if (runtime.dataBlocked) return
     if (typeof summary.cwd !== 'string' || summary.cwd === '') return
     const cwd = canonicalPath(summary.cwd)

@@ -5,8 +5,8 @@ kind: "package-reference"
 
 # dsh-company-pack
 
-> **给收件人（先读这个）**：本包是 `dsh-company-pack`（版本见 `package.json` / 手册表头）；DSH 窗口 = `engines.dsh`（`>=0.2.2-rc.5 <0.3.0`），Node 要求 `>=24.9.0`。前置按运行时来源：**Desktop 自带 Node/pnpm**；
-> **npm 全局 CLI / `dsh web` 的 Plugins 页**用本机 Node（`>=24.9.0`），pnpm 需在 PATH（或 `corepack enable pnpm`）。
+> **给收件人（先读这个）**：本包是 `dsh-company-pack`（版本见 `package.json` / 手册表头）；DSH 窗口 = `engines.dsh`（`>=0.2.2-rc.5 <0.3.0`），Node 要求 `^24.22.3 || >=26.13.1`。前置按运行时来源：**Desktop 自带 Node/pnpm**；
+> **npm 全局 CLI / `dsh web` 的 Plugins 页**用本机 Node（`^24.22.3 || >=26.13.1`），pnpm 需在 PATH（或 `corepack enable pnpm`）。
 > 安装、sha256 校验、升级、备份、卸载、回退见同版本生成的《安装手册》：
 > <https://github.com/ethan-jiang-1/ai_dsh_company/blob/master/_dist/安装手册.md>（手动分发时与 tarball 同目录）。
 > 许可 = MIT（`LICENSE` 随包）。

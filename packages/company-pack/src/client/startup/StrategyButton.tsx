@@ -6,7 +6,7 @@
  */
 import { useEffect, type ReactNode } from 'react'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import type { InjectFace, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+import type { InjectFace, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 import { overriddenEntries, startupRows } from '../../lib/startup/startup-settings.ts'
 import { isRoleId } from '../../lib/shared/role-copy.ts'

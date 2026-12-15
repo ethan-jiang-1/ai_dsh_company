@@ -1,8 +1,8 @@
 /** 页签体共用外框与浮窗窗格判断（多领域页签共享，零兄弟域耦合）。 */
 import type { ReactNode } from 'react'
-import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
-import type { TabId } from '@deepseek-ai/dsh-client-ui-dockkit'
-import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+import { Button } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import type { TabId } from '@deepseek-ai/dsh-client-ui-dockkit/client'
+import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { zh, type CompanyKey, type CompanyT } from '../locales.ts'
 import { clampRect, loadFloatRect, type FloatRectLike } from './float-geometry.ts'
 import { cx } from './cx.ts'

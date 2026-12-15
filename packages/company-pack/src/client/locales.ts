@@ -1647,7 +1647,7 @@ export const en: Record<CompanyKey, string> = {
   'resource.motion.techMetaSummary': 'Technical metadata & granular checks',
 }
 
-declare module '@deepseek-ai/dsh-client-ui-slots' {
+declare module '@deepseek-ai/dsh-client-ui-slots/client' {
   interface LocaleNamespaceMap {
     /** Company Web UI copy. */
     company: CompanyKey

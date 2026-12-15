@@ -24,10 +24,13 @@ const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 
 const FORBIDDEN_JS_META_KEYS = new Set(['id', 'name', 'group', 'inject', 'intercept', 'isolate'])
 const EXECUTOR_NAMES = new Set([
-  '@deepseek-ai/dsh-tool-executor-native',
-  '@deepseek-ai/dsh-tool-executor-ptc',
+  '@deepseek-ai/dsh-tool-registry-native',
+  '@deepseek-ai/dsh-tool-registry-ptc',
 ])
-const SLOT_MODULE_NAME = '@deepseek-ai/dsh-client-ui-slots'
+const SLOT_MODULE_NAMES = new Set([
+  '@deepseek-ai/dsh-client-ui-slots/client',
+  '@deepseek-ai/dsh-client-ui-slots',
+])
 const COMPACTION_BASIC = '@deepseek-ai/dsh-compaction-basic'
 const COMPACTION_PRUNER = '@deepseek-ai/dsh-compaction-tool-result-pruner'
 const PLAYWRIGHT_MCP = '@deepseek-ai/dsh-experimental-browser-use-playwright-mcp'
@@ -350,13 +353,13 @@ function collectSlotDeclarations(sourceFiles: readonly string[]): Set<string> {
   const declared = new Set<string>()
   for (const file of sourceFiles) {
     const text = readFileSync(file, 'utf8')
-    if (!text.includes(SLOT_MODULE_NAME)) continue
+    if (![...SLOT_MODULE_NAMES].some(name => text.includes(name))) continue
     const sf = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, resolveScriptKind(file))
     const visitModule = (node: ts.Node): void => {
       if (
         ts.isModuleDeclaration(node) &&
         ts.isStringLiteral(node.name) &&
-        node.name.text === SLOT_MODULE_NAME &&
+        SLOT_MODULE_NAMES.has(node.name.text) &&
         node.body &&
         ts.isModuleBlock(node.body)
       ) {

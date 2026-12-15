@@ -6,8 +6,8 @@
  * user-facing roles while keeping Host `agent-preset-registry` intact.
  */
 import { useEffect, type ReactNode } from 'react'
-import { Button, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
-import type { InjectFace, PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
+import { Button, Tag } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import type { InjectFace, PropsLocale } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { COMPANY_NS } from '../locales.ts'
 import type { CuratedPresetSettingsSectionInjected } from './types.ts'
 import { cx } from '../contract/cx.ts'

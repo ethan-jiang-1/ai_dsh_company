@@ -12,7 +12,7 @@ import { joinList, listSeparator } from '../contract/list-separator.ts'
 import { useState, type KeyboardEvent } from 'react'
 import { zh, type CompanyKey, type CompanyT } from '../locales.ts'
 import { memberRoleText } from '../roles.ts'
-import { Button, DisclosureRow, StateDot, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, DisclosureRow, StateDot, Tag } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { ToolCallViewProps } from '@deepseek-ai/dsh-client-ui-tool/client'
 import { formatCompactDuration } from './DelegationCard.tsx'
 import {

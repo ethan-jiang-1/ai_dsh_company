@@ -2,7 +2,7 @@
  * 培养面板的三个只读/半只读块（2026-10-28 R4-P3 自 CultivationBoard 抽出）：
  * 我提交的 · 已采纳 · journal · 赞踩。状态仍由 `useCultivationBoard` 持有，本文件只渲染。
  */
-import { Button, Modal, PathLabel, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, Modal, PathLabel, Tag } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { useState, type ReactNode } from 'react'
 import { isInSessionSource, roleLabel as defaultRoleLabel, timeParts, VERIFICATION_EVIDENCE_LIMIT, type CultivationRecord, type CultivationRow, type CultivationVerification, type FeedbackItem } from '../../lib/cultivation/cultivation.ts'
 import { localizeJournalTitle, formatCultivationReadReason } from '../contract/cultivation-copy.ts'

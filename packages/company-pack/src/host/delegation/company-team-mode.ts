@@ -115,7 +115,11 @@ export function registerCompanyTeamMode(ctx: Context): void {
         if (agent === undefined) return
         // 对齐 vendor `agent-team/src/index.ts`：仅 startup 阶段且非 subagent 的根会话可自动开 Team。
         if (payload.source !== 'startup') return
-        if (agent.session?.header?.origin === 'subagent' || agent.session?.header?.parentSession !== undefined) return
+        if (
+          agent.session?.header?.origin === 'subagent'
+          || agent.session?.header?.origin === 'side'
+          || agent.session?.header?.parentSession !== undefined
+        ) return
         const preset = composedPresetOf(agent.ctx)
         if (preset === undefined || !isRoleId(preset)) return
 

@@ -47,6 +47,15 @@
       "@deepseek-ai/dsh-client-ui-sidebar-right/tab-registry": [
         "./vendor/dsh/packages/client/ui-sidebar-right/lib/types/client/tab-registry.d.ts"
       ],
+      "@deepseek-ai/dsh-client-ui-slots/client": [
+        "./vendor/dsh/packages/client/ui-slots/lib/types/client/index.d.ts"
+      ],
+      "@deepseek-ai/dsh-client-ui-primitives/client": [
+        "./vendor/dsh/packages/client/ui-primitives/lib/types/client/index.d.ts"
+      ],
+      "@deepseek-ai/dsh-client-ui-dockkit/client": [
+        "./vendor/dsh/packages/client/ui-dockkit/lib/types/client/index.d.ts"
+      ],
       "@deepseek-ai/dsh-remote-mock": [
         "./vendor/dsh/packages/test-support/remote-mock/lib/types/index.d.ts"
       ],

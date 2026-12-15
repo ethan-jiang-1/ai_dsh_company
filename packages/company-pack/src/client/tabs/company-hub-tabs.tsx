@@ -8,8 +8,8 @@
  * 释放页头空间，彻底消除三层叠壳。
  */
 import { useId, type ReactNode } from 'react'
-import { Button, MenuItemButton, SegmentedControl } from '@deepseek-ai/dsh-client-ui-primitives'
-import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+import { Button, MenuItemButton, SegmentedControl } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { COMPANY_NS, defaultCompanyT } from '../locales.ts'
 import { isFloatingPaneInfo } from '../contract/PanelFrame.tsx'
 import { SegmentedTabPanels } from '../contract/SegmentedTabPanels.tsx'

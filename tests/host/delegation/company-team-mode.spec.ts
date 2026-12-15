@@ -43,7 +43,7 @@ function provideUntyped(ctx: Context, name: string, value: unknown): void {
 }
 
 describe('registerCompanyTeamMode (D2-Host)', () => {
-  it('只为 6 个公司高管根会话在 startup 自动开启 Team，排除 support / standard / subagent / 非 startup，且尊重已显式关闭的选择', async () => {
+  it('只为 6 个公司高管根会话在 startup 自动开启 Team，排除 support / standard / subagent / sidechat / 非 startup，且尊重已显式关闭的选择', async () => {
     const host = new Context()
     disposers.push(() => host.fiber.dispose())
 
@@ -105,6 +105,7 @@ describe('registerCompanyTeamMode (D2-Host)', () => {
       { agent: makeAgent(host, presetByCtx, { id: 'root-researcher', preset: 'worker-researcher', origin: 'interactive' }), source: 'startup' },
       { agent: makeAgent(host, presetByCtx, { id: 'root-qlv', preset: 'quality-loop-verifier', origin: 'interactive' }), source: 'startup' },
       { agent: makeAgent(host, presetByCtx, { id: 'child-eng', preset: 'vp-eng', origin: 'subagent', parentSession: 'root-ceo' }), source: 'startup' },
+      { agent: makeAgent(host, presetByCtx, { id: 'side-ceo', preset: 'ceo', origin: 'side', parentSession: 'root-ceo' }), source: 'startup' },
       { agent: makeAgent(host, presetByCtx, { id: 'live-ceo', preset: 'ceo', origin: 'interactive' }), source: 'manual' },
     ]
     for (const item of ignored) await emit(item.agent, item.source)

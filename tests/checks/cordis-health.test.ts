@@ -279,7 +279,7 @@ describe('checks/gates/cordis-health', () => {
 
   it('cordis-client-seams fails when a pinned-vendor token/file disappears, and discovers unregistered data seams', () => {
     const root = createHealthyFixture()
-    const dockFile = join(root, 'vendor/dsh/packages/client/ui-dockkit/src/components/TabPanel.tsx')
+    const dockFile = join(root, 'vendor/dsh/packages/client/ui-dockkit/src/client/components/TabPanel.tsx')
     writeFileSync(
       dockFile,
       readFileSync(dockFile, 'utf8').replaceAll(UPSTREAM_DOM_ANCHORS.dockStripTabs, 'removed'),

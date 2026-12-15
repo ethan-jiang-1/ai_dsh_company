@@ -1,7 +1,7 @@
 /** 项目策略面板与读写动作的 Layer 0 共享类型与标签格式化。 */
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import type { TabId } from '@deepseek-ai/dsh-client-ui-dockkit'
-import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+import type { TabId } from '@deepseek-ai/dsh-client-ui-dockkit/client'
+import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { StartupField } from '../../lib/startup/startup-settings.ts'
 import type { CompanyKey, CompanyT } from '../locales.ts'
 import type { workspaceFileExists, WorkspaceTextRead } from './cultivation-data.ts'

@@ -74,7 +74,7 @@ export function registerWorkspaceDoors(ctx: Context): void {
   let activeBatch: HydrationBatch | null = null
 
   ctx.on('api-session/added', (summary) => {
-    if (summary.origin === 'subagent') return // 只追根会话
+    if (summary.origin === 'subagent' || summary.origin === 'side') return // 只追根会话（subagent/side 是派生子会话）
     const sid = String(summary.sessionId)
     removedIds.delete(sid)
     doorFacts.set(sid, {
@@ -130,7 +130,7 @@ export function registerWorkspaceDoors(ctx: Context): void {
             for (const record of records) {
               throwIfAborted(batchSignal)
               const header = record.header
-              if (header?.origin === 'subagent') continue
+              if (header?.origin === 'subagent' || header?.origin === 'side') continue
               const sid = typeof header?.id === 'string' ? header.id : ''
               if (sid === '' || removedIds.has(sid) || doorFacts.has(sid)) continue
               const cwd = normDoorCwd(header?.cwd)

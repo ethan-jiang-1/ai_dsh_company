@@ -1,7 +1,7 @@
 /** Wave S2 `@` 角色提及触发器、成员对话旁路深链、分栏预设与只读快捷键单测。 */
 import { describe, expect, it, vi } from 'vitest'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import type { PaneId } from '@deepseek-ai/dsh-client-ui-dockkit'
+import type { PaneId } from '@deepseek-ai/dsh-client-ui-dockkit/client'
 import type { ShortcutFixedCommand, ShortcutFixedInput } from '../../../vendor/dsh/packages/client/shortcuts/src/client/types.ts'
 import type { CompanyKey, CompanyT } from '../../../packages/company-pack/src/client/locales.ts'
 import { en, zh } from '../../../packages/company-pack/src/client/locales.ts'

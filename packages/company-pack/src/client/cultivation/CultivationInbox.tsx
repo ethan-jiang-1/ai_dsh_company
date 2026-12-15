@@ -3,7 +3,7 @@
  * 只读 board 状态；控件/文案/错误原话与拆前逐字一致。
  */
 import { joinList } from '../contract/list-separator.ts'
-import { Button, PathLabel, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, PathLabel, Tag } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { isInSessionSource, roleLabel as defaultRoleLabel, type CultivationRecord } from '../../lib/cultivation/cultivation.ts'
 import {
   adoptLine,

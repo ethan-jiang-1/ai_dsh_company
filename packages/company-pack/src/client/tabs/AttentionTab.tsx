@@ -11,9 +11,9 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import type { TabId } from '@deepseek-ai/dsh-client-ui-dockkit'
-import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
-import { Button, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
+import type { TabId } from '@deepseek-ai/dsh-client-ui-dockkit/client'
+import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
+import { Button, Tag } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import {
   ASKS_CAP,
   attentionItemKey,

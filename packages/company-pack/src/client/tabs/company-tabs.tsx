@@ -6,10 +6,10 @@
  * 「在场」页签通过 `session/follow` 流式展示成员在线态、当前任务与实时协作动态。
  */
 import { useState } from 'react'
-import { Button, StateDot, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
-import type { TabId } from '@deepseek-ai/dsh-client-ui-dockkit'
+import { Button, StateDot, Tag } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import type { TabId } from '@deepseek-ai/dsh-client-ui-dockkit/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
 import type { PresenceRow } from '../../lib/presence/presence.ts'
 import { normalizeSeatRoleId } from '../../lib/presence/session-events.ts'

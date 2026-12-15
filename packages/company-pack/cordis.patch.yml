@@ -19,7 +19,8 @@
 #     ui-goal（去掉开发向 GoalBar）；
 #   · 无 Shell 残余与内部指令（4 行）：ui-jobs / ui-cordis / session-log-download（`/export`）/ command-feedback（`/feedback`；
 #     `message-feedback` 与 `ui-message-feedback` 赞/踩保留）；
-#   · 设置弹窗开发者页（7 行）：ui-settings-{plugins,plugin-inventory,shell,agent-loop,subagent,web-search,session-log}。
+#   · 设置弹窗开发者页（5 行）：ui-settings-{shell,agent-loop,subagent,web-search,session-log}；
+#     0.3.0 已删除 ui-settings-plugins / ui-settings-plugin-inventory 行，对应的替换行随之移除。
 # 保留四项上游核心能力：WorkspaceChip（ui-workspace）、ui-plan（公司化推敲位）、ui-message-feedback（赞/踩）、ui-shortcuts。
 # 宿主侧服务（terminal-controller / schedule / plugin-manager / agent-preset-registry / skill / message-feedback）保持 active。
 # 已知预期悬空（非缺陷）：被 disabled 的出厂 UI 行若被其他上游伴随行 inject，preset-smoke 按 cordis.patch.yml disabled 行
@@ -69,12 +70,6 @@
 - id: command-feedback
   name: '@deepseek-ai/dsh-command-feedback'
   disabled: true
-- id: ui-settings-plugins
-  name: '@deepseek-ai/dsh-client-ui-settings-plugins'
-  disabled: true
-- id: ui-settings-plugin-inventory
-  name: '@deepseek-ai/dsh-client-ui-settings-plugin-inventory'
-  disabled: true
 - id: ui-settings-shell
   name: '@deepseek-ai/dsh-client-ui-settings-shell'
   disabled: true
@@ -104,6 +99,36 @@
 # 负例留证 2026-12-07：BUG-610 —— 显式禁用官方品牌槽，消除 priority:0 single 槽撞车崩溃并杜绝全环境泄漏官方鲸鱼 Logo。
 - id: ui-brand-official
   name: '@deepseek-ai/dsh-client-ui-brand-official'
+  disabled: true
+# ── DSH 0.3.0 新增 UI 行净化（D3，V6.5 极简工作台）──
+# web-app 0.3.0 默认新增以下行，显式整行禁用防止侧栏/会话尾/设置页被无关入口挤占：
+# - ui-session-panel：会话浮动面板（conversation.session.header.utilities / conversation.chat.aside）
+# - action-cards + creation/plugin recommendations：会话尾动作卡与推荐（与公司里程碑卡竞争 turnTail）
+# - deepseek-chat-import：个人聊天记录导入入口（违背公司角色纯净化界面定位）
+# device-hub / remote-connection / ui-connector-account / mcp-account 保留；0.3.0 实测 shell.overlay 无遮挡。
+- id: ui-session-panel
+  name: '@deepseek-ai/dsh-client-ui-session-panel'
+  disabled: true
+- id: action-cards
+  name: '@deepseek-ai/dsh-action-cards'
+  disabled: true
+- id: client-ui-action-cards
+  name: '@deepseek-ai/dsh-client-ui-action-cards'
+  disabled: true
+- id: creation-recommendations
+  name: '@deepseek-ai/dsh-creation-recommendations'
+  disabled: true
+- id: client-ui-creation-recommendations
+  name: '@deepseek-ai/dsh-client-ui-creation-recommendations'
+  disabled: true
+- id: plugin-recommendations
+  name: '@deepseek-ai/dsh-plugin-recommendations'
+  disabled: true
+- id: client-ui-plugin-recommendations
+  name: '@deepseek-ai/dsh-client-ui-plugin-recommendations'
+  disabled: true
+- id: deepseek-chat-import
+  name: '@deepseek-ai/dsh-deepseek-chat-import'
   disabled: true
 - id: skill-office
   name: '@deepseek-ai/dsh-skill-office'
@@ -137,6 +162,7 @@
 #   （旧模型 = `@deepseek-ai/dsh-agent-presets` 一行 + roots 目录扫描，该包在 0.1.7 已拆。）
 - id: agent-preset-registry
   name: '@deepseek-ai/dsh-agent-preset-registry'
+  disabled: false
   config:
     default: ceo
 

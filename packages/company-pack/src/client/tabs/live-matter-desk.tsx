@@ -11,7 +11,7 @@
  */
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import { Button, StateDot, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, StateDot, Tag } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { buildDelegationTree } from '../../lib/delegation/delegation-tree.ts'
 import { asOptional } from '../../lib/shared/guards.ts'
 import { collectPendingSources } from '../../lib/presence/pending-sources.ts'

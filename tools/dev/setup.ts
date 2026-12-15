@@ -35,23 +35,32 @@ if (args.includes('--help') || args.includes('-h')) {
 const rootPackageJson = join(root, 'package.json')
 if (existsSync(rootPackageJson)) {
   const enginesNode = (JSON.parse(readFileSync(rootPackageJson, 'utf8')) as { engines?: { node?: string } }).engines?.node
-  const nodeFloor = enginesNode === undefined ? null : /^>=\s*(\d+)\.(\d+)\.(\d+)/.exec(enginesNode)
-  if (nodeFloor === null) {
+  const parseVersion = (text: string): [number, number, number] | null => {
+    const match = /^(\d+)\.(\d+)\.(\d+)$/.exec(text)
+    return match === null ? null : [Number(match[1]), Number(match[2]), Number(match[3])]
+  }
+  const compare = (left: readonly number[], right: readonly number[]): number =>
+    (left[0] ?? 0) - (right[0] ?? 0)
+    || (left[1] ?? 0) - (right[1] ?? 0)
+    || (left[2] ?? 0) - (right[2] ?? 0)
+  const current = parseVersion(process.versions.node)
+  const alternatives = enginesNode === undefined ? null : enginesNode.split('||').map((raw) => {
+    const match = /^\s*(>=|\^)?\s*(\d+\.\d+\.\d+)\s*$/.exec(raw)
+    const floor = match === null ? null : parseVersion(match[2] ?? '')
+    return match === null || floor === null ? null : { operator: match[1] ?? '', floor }
+  })
+  if (enginesNode !== undefined && (alternatives === null || alternatives.some(item => item === null) || current === null)) {
     console.error(`setup: 无法从 package.json engines.node（${String(enginesNode)}）解析最低 Node 版本。`)
     process.exit(1)
   }
-  const floorMajor = Number(nodeFloor[1])
-  const floorMinor = Number(nodeFloor[2])
-  const floorPatch = Number(nodeFloor[3])
-  const currentNode = process.versions.node.split('.').map(Number)
-  const currentMajor = currentNode[0] ?? 0
-  const currentMinor = currentNode[1] ?? 0
-  const currentPatch = currentNode[2] ?? 0
-  const nodeSupported = currentMajor > floorMajor
-    || (currentMajor === floorMajor && (currentMinor > floorMinor || (currentMinor === floorMinor && currentPatch >= floorPatch)))
+  const nodeSupported = alternatives === null || current === null
+    ? true
+    : alternatives.some(item => item !== null
+      && compare(current, item.floor) >= 0
+      && (item.operator !== '^' || (current[0] ?? 0) === (item.floor[0] ?? 0)))
   if (!nodeSupported) {
     console.error(`setup: Node ${process.versions.node} 不满足本仓 engines.node ${String(enginesNode)}。`)
-    console.error('       用 nvm/fnm use 读 .nvmrc（24），或安装 Node >=24.9.0 后重试。')
+    console.error(`       用 nvm/fnm use 读 .nvmrc（24），或安装满足 engines.node ${String(enginesNode)} 的 Node 后重试。`)
     process.exit(1)
   }
 }

@@ -27,8 +27,7 @@ const NON_ENG_OPERATING_DENY: readonly string[] = [
   'create_goal',
   'get_goal',
   'update_goal',
-  'cordis_inspect_list',
-  'cordis_inspect_query',
+  'cordis_inspect',
   'workspace_doors',
   'quality_loop_verdict_hash',
 ]
@@ -37,8 +36,7 @@ const VP_ENG_DENY: readonly string[] = [
   'create_goal',
   'get_goal',
   'update_goal',
-  'cordis_inspect_list',
-  'cordis_inspect_query',
+  'cordis_inspect',
 ]
 
 const SUPPORT_DENY: readonly string[] = [
@@ -49,8 +47,7 @@ const SUPPORT_DENY: readonly string[] = [
   'create_goal',
   'get_goal',
   'update_goal',
-  'cordis_inspect_list',
-  'cordis_inspect_query',
+  'cordis_inspect',
   'workspace_doors',
   'cultivation_propose',
   'request_signoff',
@@ -65,7 +62,7 @@ const SUPPORT_DENY: readonly string[] = [
 const NON_ENG_ROLES = new Set(['cfo', 'cmo', 'coo', 'vp-sales'])
 
 interface RestrictToolsFace {
-  definitions?(scope?: object): readonly { readonly name: string }[]
+  getAll?(scope?: object): readonly { readonly name: string }[]
   restrict?(filter: { readonly allow?: readonly string[]; readonly deny?: readonly string[] }): () => void
   guard?(fn: (exec: { readonly name: string }) => string | undefined): () => void
 }
@@ -80,7 +77,7 @@ interface AgentLike {
  * When `restrictableNames` is provided, only currently inherited/global names in
  * `restrictableNames` are returned so `tools.restrict()` never fails on absent globals.
  * @param preset - Composed preset id (`undefined` returns empty list).
- * @param restrictableNames - Available inherited/global tool names from public `tools.definitions(parentScope)`.
+ * @param restrictableNames - Available inherited/global tool names from public `tools.getAll(parentScope)`.
  * @returns Sorted tool names to pass to `tools.restrict({ deny })`.
  */
 export function restrictedToolsForPreset(
@@ -119,16 +116,16 @@ export function registerRoleToolDiet(ctx: Context): void {
     const dietLog = companyLogger(ctx, 'tool-diet')
     let restrictableNames: ReadonlySet<string> | undefined
     let canRestrict = typeof tools.restrict === 'function'
-    if (canRestrict && typeof tools.definitions === 'function') {
+    if (canRestrict && typeof tools.getAll === 'function') {
       try {
         const scopeKey = scopeOf(scope)
         const parentKey = scopeKey === undefined ? undefined : scopeParentOf(scopeKey)
-        const defs = tools.definitions(parentKey)
+        const defs = tools.getAll(parentKey)
         restrictableNames = new Set(defs.map(def => def.name))
       } catch (error) {
         canRestrict = false
         dietLog.warn(
-          `company-pack: tool-diet definitions lookup skipped (${error instanceof Error ? error.message : String(error)}); falling back to fail-closed guard`,
+          `company-pack: tool-diet getAll lookup skipped (${error instanceof Error ? error.message : String(error)}); falling back to fail-closed guard`,
         )
       }
     }

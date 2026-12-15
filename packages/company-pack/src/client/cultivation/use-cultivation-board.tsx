@@ -4,7 +4,7 @@
  * 组件只负责“把状态排成四块可见面”；状态机、双击护栏、动作回执、列表折叠、时间标签都在这里。
  * 测试仍从组件外向里断言；本 hook 不 import React 组件（只借 `Button` 渲染折叠控件）。
  */
-import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   CULTIVATION_ROLES,

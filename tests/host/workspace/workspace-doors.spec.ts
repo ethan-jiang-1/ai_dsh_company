@@ -92,6 +92,16 @@ describe('workspace_doors 接线（BUG-002 双 CEO 检测面）', () => {
     expect(value.rows[0]?.sessionCount).toBe(1)
   })
 
+  it('sidechat 会话（origin: side）不进门投影（只追根会话）', async () => {
+    const { ctx, emit, tools } = fakeCtx()
+    registerWorkspaceDoors(ctx)
+    emit('api-session/added', added('s1', '/ws/a', 'ceo'))
+    emit('api-session/added', added('side-1', '/ws/a', 'ceo', { origin: 'side' }))
+    const value = await tools[0]!.execute({}, execFor('/ws/a')) as { hasDuplicate: boolean; rows: { sessionCount: number }[] }
+    expect(value.hasDuplicate, 'sidechat 不计入双门').toBe(false)
+    expect(value.rows[0]?.sessionCount).toBe(1)
+  })
+
   it('会话移除后不再计入；未选 preset 的根会话输出省略 preset 键（BUG-369）', async () => {
     const { ctx, emit, tools } = fakeCtx()
     registerWorkspaceDoors(ctx)

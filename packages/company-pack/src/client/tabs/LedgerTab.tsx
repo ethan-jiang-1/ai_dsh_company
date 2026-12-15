@@ -8,7 +8,7 @@ import { LEDGER_READ_LIMIT } from '../contract/read-limits.ts'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 // 静态渲染（react-dom/server）没有布局，useLayoutEffect 会打 SSR 警告；浏览器里仍用 layout 版。
 const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect
-import { Button, Input, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, Input, Tag } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { LEDGER_KIND_CANONICAL, ledgerStats, parseMotionLedger } from '../../lib/accounting/ledger.ts'
 import { StateNote } from './company-panels.tsx'
 import { PanelFrame, type PanelFrameProps } from '../contract/PanelFrame.tsx'

@@ -29,6 +29,9 @@
           # 工具面：leaf 的手 + 一条 subagent 行（钉 worker leaf）。
           - id: tool-fs
             name: '@deepseek-ai/dsh-tool-fs'
+            config:
+              # DSH 0.3.0：applyPatch 默认跟随 edit（true）；显式收敛回 0.2.2 工具面（D2）。
+              applyPatch: false
           - id: tool-fs-search
             name: '@deepseek-ai/dsh-tool-fs-search'
             config:

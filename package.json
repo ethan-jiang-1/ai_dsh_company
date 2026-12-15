@@ -4,7 +4,7 @@
   "type": "module",
   "packageManager": "pnpm@11.28.5",
   "engines": {
-    "node": ">=24.9.0"
+    "node": "^24.22.3 || >=26.13.1"
   },
   "scripts": {
     "setup": "tsx tools/dev/setup.ts",
@@ -89,7 +89,8 @@
     "@stylistic/eslint-plugin": "^5.10.0",
     "@types/js-yaml": "^4.0.9",
     "@types/node": "^22.20.0",
-    "@types/react-dom": "~18.3.0",
+    "@types/react": "~19.3.2",
+    "@types/react-dom": "~19.3.0",
     "@vitest/coverage-v8": "^4.1.11",
     "dsh-company-pack": "workspace:*",
     "eslint-plugin-sonarjs": "^4.2.0",
@@ -97,8 +98,8 @@
     "lightningcss": "^1.32.0",
     "oxlint": "1.81.0",
     "oxlint-tsgolint": "7.0.2001",
-    "react": "^18.2.0",
-    "react-dom": "^18.2.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "tsdown": "^0.22.2",
     "tsx": "^4.22.4",
     "typescript": "^6.0.3",

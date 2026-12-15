@@ -15,6 +15,7 @@ import { Context } from '@deepseek-ai/cordis'
 import Loader from '@deepseek-ai/cordis-plugin-loader'
 import { applyEntryPatches } from '@deepseek-ai/cordis-plugin-include'
 import {
+  createLiveSession,
   mountAgentLoopTestDependencies,
   mountAgentLoopTestHarness,
 } from '@deepseek-ai/dsh-agent-loop-testkit'
@@ -292,15 +293,15 @@ describe('DSH Host Testkit + Mock LLM Server + Cordis Loader/Include + v4 zstd s
 
     const warnings: string[] = []
     const warn = (msg: string) => { warnings.push(msg) }
-    const afterBase = applyEntryPatches([], basePatch, warn)
-    const afterWeb = applyEntryPatches(afterBase, webPatch, warn)
-    const patched = applyEntryPatches(afterWeb, companyPatch, warn)
+    const afterBase = applyEntryPatches([], basePatch, warn).data
+    const afterWeb = applyEntryPatches(afterBase, webPatch, warn).data
+    const patched = applyEntryPatches(afterWeb, companyPatch, warn).data
     expect(patched.some(e => e.name === 'dsh-company-pack')).toBe(true)
 
     const ceoPatch = loadCordisYaml(
       readFileSync(join(ROOT, 'packages/company-pack/presets/ceo/agent.cordis.yml'), 'utf8'),
     ) as Parameters<typeof applyEntryPatches>[1]
-    const withCeo = applyEntryPatches(patched, ceoPatch, warn)
+    const withCeo = applyEntryPatches(patched, ceoPatch, warn).data
     expect(withCeo.some(e => e.name === 'dsh-company-pack')).toBe(true)
     expect(withCeo.some(e => e.id === 'preset-ceo')).toBe(true)
     expect(withCeo.length).toBeGreaterThanOrEqual(patched.length)
@@ -319,14 +320,14 @@ describe('DSH Host Testkit + Mock LLM Server + Cordis Loader/Include + v4 zstd s
       })
       const parentId = SessionId('ev-parent-1')
       const childId = SessionId('ev-child-1')
-      const parent = ctx.sessions.create(parentId, {
+      const parent = await createLiveSession(ctx, { id: parentId,
         meta: {
           cwd: workspace,
           agentPreset: 'ceo',
           delegationDepth: 0,
         },
       })
-      const child = ctx.sessions.create(childId, {
+      const child = await createLiveSession(ctx, { id: childId,
         meta: {
           cwd: workspace,
           origin: 'subagent',
@@ -410,16 +411,6 @@ describe('DSH Host Testkit + Mock LLM Server + Cordis Loader/Include + v4 zstd s
         },
       }, { surfaceOp: 'append' })
 
-      const persistence = (ctx as unknown as {
-        readonly sessionPersistence: {
-          create(header: unknown): Promise<{ append(events: readonly unknown[]): Promise<unknown>; close(): Promise<void> }>
-        }
-      }).sessionPersistence
-      for (const sess of [parent, child]) {
-        const handle = await persistence.create(sess.header)
-        await handle.append(sess.snapshotEvents())
-        await handle.close()
-      }
       await ctx.fiber.dispose()
 
       const decodeV4Zstd = (id: string): string => {

@@ -30,7 +30,7 @@ describe('delegation channel parity with vendor providers', () => {
     const source = vendor('packages/subagent/subagent-fork-in-process/src/index.ts')
     expect(source).toMatch(/agentPreset:\s*false/)
     expect(source).toMatch(/inheritsParentContext\s*=\s*true/)
-    expect(source).toMatch(/last `turn\/end`|last turn\/end|completed-turn prefix/i)
+    expect(source).toMatch(/completed turns|completed-turn|last `turn\/end`/i)
     expect(CHANNELS.fork.agentPreset).toBe(false)
     expect(CHANNELS.fork.inheritsParentContext).toBe(true)
   })

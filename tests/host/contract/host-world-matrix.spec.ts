@@ -42,13 +42,16 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { Context, Service } from '@deepseek-ai/cordis'
 import { createScope, scopeOf } from '@deepseek-ai/dsh-scope'
 import { createMessage, ToolCallId, type ToolResultMessage, type UserMessage } from '../../../vendor/dsh/packages/llm/llm/src/index.ts'
-import SessionStore, { SessionId, type Session } from '@deepseek-ai/dsh-session'
+import { buildForkSeed, SessionId, SessionLogOffset, type Session } from '@deepseek-ai/dsh-session'
+import SessionStore from '@deepseek-ai/dsh-session-store'
+import PersistedSessionDataService from '@deepseek-ai/dsh-session-data-persisted'
+import { createLiveSession } from '@deepseek-ai/dsh-agent-loop-testkit'
 import SessionProjectionRegistry from '../../../vendor/dsh/packages/session/session-projection/src/index.ts'
 import * as JsonlSessionPersistence from '../../../vendor/dsh/packages/session/session-persistence-jsonl/src/index.ts'
 import type { Agent, Inbox } from '../../../vendor/dsh/packages/core/agent/src/index.ts'
 import { SystemPrompt } from '../../../vendor/dsh/packages/core/system-prompt/src/index.ts'
 import { ToolRuntime } from '../../../vendor/dsh/packages/core/tools/src/index.ts'
-import * as NativeToolExecutor from '../../../vendor/dsh/packages/core/tool-executor-native/src/index.ts'
+import * as NativeToolRegistry from '../../../vendor/dsh/packages/core/tool-registry-native/src/index.ts'
 import type {} from '../../../vendor/dsh/packages/deliverables/tool-present/src/types.ts'
 import { CommandId, CommandRuntime } from '../../../vendor/dsh/packages/interaction/commands/src/index.ts'
 import type {} from '../../../vendor/dsh/packages/interaction/user-questions/src/index.ts'
@@ -316,10 +319,11 @@ async function bootHostWorld(opts: {
 
   ctx.plugin(SystemPrompt, { includeHarnessIdentity: false, includeRuntimeContext: false })
   ctx.plugin(ToolRuntime)
-  ctx.plugin(NativeToolExecutor)
+  ctx.plugin(NativeToolRegistry)
   ctx.plugin(CommandRuntime)
   ctx.plugin(JsonlSessionPersistence, { root: sessionsRoot })
   ctx.plugin(SessionStore)
+  ctx.plugin(PersistedSessionDataService)
   ctx.plugin(SessionProjectionRegistry)
   ctx.plugin(TestApprovalService)
   ctx.plugin(TestWorkspaceRegistryService, opts.archivedSessionIds ?? [])
@@ -482,7 +486,7 @@ describe('Host Seven-Dimensional Orthogonal World Matrix (D1–D7)', () => {
     registerPrdGate(ctx)
     await waitTick()
 
-    const session = ctx.sessions.create(SessionId('d1-standard'), {
+    const session = await createLiveSession(ctx, { id: SessionId('d1-standard'),
       meta: { cwd: plainDir, agentPreset: 'standard' },
     })
     const worldAgent = await createWorldAgent(ctx, session, { preset: 'standard', cwd: plainDir })
@@ -495,7 +499,7 @@ describe('Host Seven-Dimensional Orthogonal World Matrix (D1–D7)', () => {
     expect(companySections).toEqual([])
 
     // 2. Zero tool-diet restrictions applied to standard session
-    const visibleToolNames = ctx.tools.schemas(scopeKey).map(s => s.name)
+    const visibleToolNames = ctx.tools.getAll(scopeKey).map(s => s.name)
     expect(visibleToolNames).toContain('create_goal')
     expect(visibleToolNames).toContain('present')
 
@@ -526,7 +530,7 @@ describe('Host Seven-Dimensional Orthogonal World Matrix (D1–D7)', () => {
     await apply(ctx, {})
     await waitTick()
 
-    const secSession = ctx.sessions.create(SessionId('d2-sec-session'), {
+    const secSession = await createLiveSession(ctx, { id: SessionId('d2-sec-session'),
       meta: { cwd: secondaryWs, agentPreset: 'ceo' },
     })
     const secAgent = await createWorldAgent(ctx, secSession, { preset: 'ceo', cwd: secondaryWs })
@@ -580,7 +584,7 @@ describe('Host Seven-Dimensional Orthogonal World Matrix (D1–D7)', () => {
     const secSubdir = join(secondaryWs, 'packages', 'sub-app')
     mkdirSync(secSubdir, { recursive: true })
     expect(findCompanyWorkspaceRoot(secSubdir, false)).toBe(canonicalPath(secondaryWs))
-    const secSubSession = ctx.sessions.create(SessionId('d2-sec-subdir'), {
+    const secSubSession = await createLiveSession(ctx, { id: SessionId('d2-sec-subdir'),
       meta: { cwd: secSubdir, agentPreset: 'ceo' },
     })
     const presentedEvent = secSubSession.append('deliverables/presented', {
@@ -609,11 +613,11 @@ describe('Host Seven-Dimensional Orthogonal World Matrix (D1–D7)', () => {
     await apply(ctx, {})
     await waitTick()
 
-    const root = ctx.sessions.create(SessionId('d3-root'), { meta: { cwd: bootWs, agentPreset: 'ceo' } })
-    const sub = ctx.sessions.create(SessionId('d3-sub'), {
+    const root = await createLiveSession(ctx, { id: SessionId('d3-root'), meta: { cwd: bootWs, agentPreset: 'ceo' } })
+    const sub = await createLiveSession(ctx, { id: SessionId('d3-sub'),
       meta: { cwd: bootWs, agentPreset: 'vp-eng', parentSession: root.id, origin: 'subagent' },
     })
-    ctx.sessions.create(archivedId, { meta: { cwd: bootWs, agentPreset: 'cfo' } })
+    await createLiveSession(ctx, { id: archivedId, meta: { cwd: bootWs, agentPreset: 'cfo' } })
 
     // Root has open ask_user_question + delegation before fork
     root.append('tool/call', {
@@ -630,7 +634,15 @@ describe('Host Seven-Dimensional Orthogonal World Matrix (D1–D7)', () => {
       name: 'vp_eng',
       arguments: JSON.stringify({ prompt: 'Review architecture' }),
     })
-    const forked = ctx.sessions.fork(root, undefined, SessionId('d3-fork'))
+    const rootEvents = root.snapshotEvents()
+    const rootCut = rootEvents.at(-1)?.seq
+    expect(rootCut).toBeDefined()
+    const forked = await createLiveSession(ctx, {
+      id: SessionId('d3-fork'),
+      seed: buildForkSeed(rootEvents, rootCut!),
+      inheritedEventCount: SessionLogOffset((rootCut ?? 0) + 1),
+      meta: { isSeeded: true, ...(root.header.cwd === undefined ? {} : { cwd: root.header.cwd }) },
+    })
     expect(forked.inheritedEventCount).toBeGreaterThan(0)
 
     const pulseOf = (s: Session): CompanySessionPulseView | undefined => readPulse(ctx, s)
@@ -692,7 +704,7 @@ describe('Host Seven-Dimensional Orthogonal World Matrix (D1–D7)', () => {
     registerWorkspaceFence(ctx, { contentDir: CONTENT_DIR, packRoot: PACK_ROOT })
     await waitTick()
 
-    const session = ctx.sessions.create(SessionId('d4-hot-switch'), {
+    const session = await createLiveSession(ctx, { id: SessionId('d4-hot-switch'),
       meta: { cwd: bootWs, agentPreset: 'ceo' },
     })
     const worldAgent = await createWorldAgent(ctx, session, { preset: 'ceo', cwd: bootWs })
@@ -712,7 +724,7 @@ describe('Host Seven-Dimensional Orthogonal World Matrix (D1–D7)', () => {
     await waitTick()
     const workerSections = (await ctx.systemPrompt.assemble({ scope: scopeKey })).sections.map(s => s.name)
     expect(workerSections).not.toContain('company:handbook')
-    const workerTools = ctx.tools.schemas(scopeKey).map(s => s.name)
+    const workerTools = ctx.tools.getAll(scopeKey).map(s => s.name)
     expect(workerTools).not.toContain('create_goal')
     expect(workerTools).not.toContain('present')
 
@@ -723,7 +735,7 @@ describe('Host Seven-Dimensional Orthogonal World Matrix (D1–D7)', () => {
     await waitTick()
     const vpSections = (await ctx.systemPrompt.assemble({ scope: scopeKey })).sections.map(s => s.name)
     expect(vpSections).toContain('company:handbook')
-    const vpTools = ctx.tools.schemas(scopeKey).map(s => s.name)
+    const vpTools = ctx.tools.getAll(scopeKey).map(s => s.name)
     expect(vpTools).not.toContain('create_goal')
     const vpWriteFinal = await execRealTool(ctx, worldAgent, 'write', {
       file_path: `../../${RUN_BUNDLE_PATHS.deliverables}/m1/final.md`,
@@ -736,7 +748,7 @@ describe('Host Seven-Dimensional Orthogonal World Matrix (D1–D7)', () => {
     await waitTick()
     const stdSections = (await ctx.systemPrompt.assemble({ scope: scopeKey })).sections.map(s => s.name)
     expect(stdSections.filter(n => n.startsWith('company:'))).toEqual([])
-    const stdTools = ctx.tools.schemas(scopeKey).map(s => s.name)
+    const stdTools = ctx.tools.getAll(scopeKey).map(s => s.name)
     expect(stdTools).toContain('create_goal')
     expect(stdTools).toContain('present')
     const stdWriteFinal = await execRealTool(ctx, worldAgent, 'write', {
@@ -770,7 +782,7 @@ describe('Host Seven-Dimensional Orthogonal World Matrix (D1–D7)', () => {
     registerPrdGate(ctx)
     await waitTick()
 
-    const vpSession = ctx.sessions.create(SessionId('d5-vp'), { meta: { cwd: bootWs, agentPreset: 'vp-eng' } })
+    const vpSession = await createLiveSession(ctx, { id: SessionId('d5-vp'), meta: { cwd: bootWs, agentPreset: 'vp-eng' } })
     const vpAgent = await createWorldAgent(ctx, vpSession, { preset: 'vp-eng', cwd: bootWs })
     await waitTick()
 
@@ -858,7 +870,7 @@ describe('Host Seven-Dimensional Orthogonal World Matrix (D1–D7)', () => {
       join(badJsonMotionDir, 'drafts', 'mrd.md'),
       '---\nlayer: MRD\ndefinition: json-ledger\n---\n\n```json\nnull\n```\n',
     )
-    const gateSession = ctx.sessions.create(SessionId('d6-gate-session'), { meta: { cwd: bootWs, agentPreset: 'ceo' } })
+    const gateSession = await createLiveSession(ctx, { id: SessionId('d6-gate-session'), meta: { cwd: bootWs, agentPreset: 'ceo' } })
     const gateAgent = await createWorldAgent(ctx, gateSession, { preset: 'ceo', cwd: bootWs })
     const presentDenied = await execRealTool(ctx, gateAgent, 'present', {
       files: [{ path: join(badJsonMotionDir, 'final.md') }],
@@ -866,7 +878,7 @@ describe('Host Seven-Dimensional Orthogonal World Matrix (D1–D7)', () => {
     expect(presentDenied.isError).toBe(true)
 
     // 2. Timed ask_user_question (`pending: true`) stays pending across tool/result and settles on user-question-reply (BUG-433)
-    const session = ctx.sessions.create(SessionId('d6-session'), { meta: { cwd: bootWs, agentPreset: 'ceo' } })
+    const session = await createLiveSession(ctx, { id: SessionId('d6-session'), meta: { cwd: bootWs, agentPreset: 'ceo' } })
     const askId = ToolCallId('d6-ask-1')
     session.append('tool/call', {
       turn: 1,
@@ -946,7 +958,7 @@ describe('Host Seven-Dimensional Orthogonal World Matrix (D1–D7)', () => {
     registerComplianceGuards(ctx)
     await waitTick()
 
-    const session = ctx.sessions.create(SessionId('d7-vp-eng'), { meta: { cwd: bootWs, agentPreset: 'vp-eng' } })
+    const session = await createLiveSession(ctx, { id: SessionId('d7-vp-eng'), meta: { cwd: bootWs, agentPreset: 'vp-eng' } })
     const vpAgent = await createWorldAgent(ctx, session, { preset: 'vp-eng', cwd: bootWs })
     await waitTick()
 

@@ -1,6 +1,13 @@
 import { Context } from '@deepseek-ai/cordis'
-import { Session, SessionId, SessionStore, pluginRecordOf } from '@deepseek-ai/dsh-session'
-import { mountAgentLoopTestDependencies, mountAgentLoopTestHarness } from '@deepseek-ai/dsh-agent-loop-testkit'
+import { SessionId } from '@deepseek-ai/dsh-session'
+import { Session, SessionStore, pluginRecordOf } from '@deepseek-ai/dsh-session-store'
+import {
+  createLiveSession,
+  createUnpublishedSession,
+  MemorySessionDataService,
+  mountAgentLoopTestDependencies,
+  mountAgentLoopTestHarness,
+} from '@deepseek-ai/dsh-agent-loop-testkit'
 import { defineContentToolFixture, executeModelToolFixture } from '@deepseek-ai/dsh-tool-testkit'
 import { ToolCallId } from '../../../vendor/dsh/packages/llm/llm/src/index.ts'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -33,16 +40,25 @@ function assertEnglishUiClean(rendered: string, context = 'rendered en output'):
 }
 
 const tempDirs: string[] = []
+const sessionContexts: Context[] = []
 function makeTempDir(prefix: string): string {
   const dir = mkdtempSync(join(tmpdir(), prefix))
   tempDirs.push(dir)
   return dir
 }
 
-afterEach(() => {
+async function makeDetachedSession(id: SessionId): Promise<Session> {
+  const ctx = new Context()
+  sessionContexts.push(ctx)
+  await ctx.plugin(MemorySessionDataService)
+  return createUnpublishedSession(ctx, { id })
+}
+
+afterEach(async () => {
   vi.useRealTimers()
   unblockCompanyWrites()
   while (tempDirs.length > 0) rmSync(tempDirs.pop()!, { recursive: true, force: true })
+  while (sessionContexts.length > 0) await sessionContexts.pop()?.fiber.dispose()
 })
 
 describe('Host 原生留痕层（host-observability）', () => {
@@ -84,8 +100,8 @@ describe('Host 原生留痕层（host-observability）', () => {
     expect(hostLog.count()).toBe(beforeDisposeCount)
   })
 
-  it('recordCompanySessionTrace 写原生 ignorable plugin:company/* 记录，零污染模型消息；非 Session 桩 fail-safe', () => {
-    const session = Session.create(SessionId('sess-obs-1'))
+  it('recordCompanySessionTrace 写原生 ignorable plugin:company/* 记录，零污染模型消息；非 Session 桩 fail-safe', async () => {
+    const session = await makeDetachedSession(SessionId('sess-obs-1'))
     const seq = recordCompanySessionTrace(session, 'plugin:company/present-gate', {
       outcome: 'deny',
       slug: 'demo-motion',
@@ -220,7 +236,7 @@ describe('Host 原生留痕层（host-observability）', () => {
     const home = makeTempDir('host-obs-deleg-')
     const ctx = new Context()
     const hostLog = installCompanyHostLogger(ctx, home, { workspace: '/repo/ws' })
-    const session = Session.create(SessionId('sess-deleg-1'))
+    const session = await makeDetachedSession(SessionId('sess-deleg-1'))
 
     // 1. team-seat-guard 拒绝 support preset 调用团队任务板工具
     let guardFn: ((exec: { readonly name: string }) => string | undefined) | undefined
@@ -388,8 +404,9 @@ describe('Host 原生留痕层（host-observability）', () => {
     expect(formattedMsg).not.toContain('{}')
 
     // 2. 真实 SessionStore 回调栈重入 recordCompanySessionTrace：fail-safe 返回 undefined 且记可读 warn
+    await ctx.plugin(MemorySessionDataService)
     await ctx.plugin(SessionStore)
-    const liveSession = ctx.sessions.create(SessionId('sess-reenter-1'))
+    const liveSession = await createLiveSession(ctx, { id: SessionId('sess-reenter-1') })
     let reenterResult: unknown = 'not-called'
     ctx.on('session/event', (session) => {
       if (reenterResult !== 'not-called') return
@@ -409,7 +426,7 @@ describe('Host 原生留痕层（host-observability）', () => {
     const home = makeTempDir('host-obs-retry-abort-')
     const ctx = new Context()
     const hostLog = installCompanyHostLogger(ctx, home, { workspace: '/repo/ws' })
-    const session = Session.create(SessionId('sess-retry-abort'))
+    const session = await makeDetachedSession(SessionId('sess-retry-abort'))
     const listeners = new Map<string, (...args: unknown[]) => void>()
 
     const interrupted: string[] = []

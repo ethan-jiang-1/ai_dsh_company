@@ -1,18 +1,18 @@
 // @vitest-environment happy-dom
 /**
- * 客户端样式完整生命周期单测：
- * 1) `installGlobalStyles` 在 Cordis `ctx.effect` 下挂载 `data-plugin` 并在卸载/重复挂载时清理；
- * 2) `tsdown.config.ts` CSS Modules / 全局样式内联插件（保持 `sourcemap: false`）真实产出的注入代码
- *    均打标 `data-plugin="dsh-company-pack"`，并可被上游 `removeOwnedStyles('dsh-company-pack')` 彻底回收。
+ * 客户端样式完整生命周期单测（DSH 0.3.0 契约）：
+ * 1) `installGlobalStyles` 在 Cordis `ctx.effect` 下挂载 `data-plugin` + `data-path` 并在卸载/重复挂载时清理；
+ * 2) `tsdown.config.ts` CSS 插件不再在模块工厂执行期插 DOM 节点：CSS Modules / 全局样式正文进入
+ *    `meta.stylesheets`（renderer 以 `style[data-plugin][data-path]` 挂载/替换/回收），`?inline` 仍直接导出文本。
  */
 import vm from 'node:vm'
 import { resolve } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { removeOwnedStyles } from '../../../vendor/dsh/packages/client/modules/src/client/entry-lifecycle.ts'
 import {
   CLIENT_BUILD_SOURCEMAP,
-  clientCssPlugins,
+  clientStylesheetMeta,
+  createClientCssPlugins,
   type ClientCssPlugin,
 } from '../../../packages/company-pack/tsdown.config.ts'
 import { installGlobalStyles } from '../../../packages/company-pack/src/client/contract/global-style-mount.ts'
@@ -22,14 +22,14 @@ afterEach(() => {
   document.head.innerHTML = ''
 })
 
-function findCssPlugin(name: string): ClientCssPlugin {
-  const plugin = clientCssPlugins.find(entry => entry.name === name)
+async function runCssPlugin(
+  plugins: readonly ClientCssPlugin[],
+  name: string,
+  source: string,
+  importer: string,
+): Promise<string> {
+  const plugin = plugins.find(entry => entry.name === name)
   if (plugin === undefined) throw new Error(`Missing CSS plugin: ${name}`)
-  return plugin
-}
-
-async function runCssPlugin(name: string, source: string, importer: string): Promise<string> {
-  const plugin = findCssPlugin(name)
   const virtualId = plugin.resolveId(source, importer)
   if (virtualId === null) throw new Error(`Plugin ${name} did not resolve ${source}`)
   const code = await plugin.load.call({ addWatchFile: () => {} }, virtualId)
@@ -44,7 +44,7 @@ describe('company CSS registration lifetime', () => {
     const first = ctx.plugin(plugin)
     await first
     const mounted = document.head.querySelectorAll<HTMLStyleElement>(
-      'style[data-plugin="dsh-company-pack"][data-plugin-css="dsh-company-pack/client/ui/global.css"][data-company-pack="styles"]',
+      'style[data-plugin="dsh-company-pack"][data-path="src/client/ui/global.css"][data-company-pack="styles"]',
     )
     expect(mounted).toHaveLength(1)
     const old = mounted[0]
@@ -54,7 +54,7 @@ describe('company CSS registration lifetime', () => {
     const second = ctx.plugin(plugin)
     await second
     const remounted = document.head.querySelectorAll<HTMLStyleElement>(
-      'style[data-plugin="dsh-company-pack"][data-plugin-css="dsh-company-pack/client/ui/global.css"][data-company-pack="styles"]',
+      'style[data-plugin="dsh-company-pack"][data-path="src/client/ui/global.css"][data-company-pack="styles"]',
     )
     expect(remounted).toHaveLength(1)
     expect(remounted[0]).not.toBe(old)
@@ -80,60 +80,48 @@ describe('company CSS registration lifetime', () => {
     expect(() => { installGlobalStyles(':root { --wk-test: 1; }')() }).not.toThrow()
   })
 
-  it('tsdown CSS plugins emit data-plugin="dsh-company-pack" and removeOwnedStyles clears all company styles', async () => {
+  it('tsdown CSS plugins emit DSH 0.3.0 meta.stylesheets without DOM injection; ?inline still exports text', async () => {
     expect(CLIENT_BUILD_SOURCEMAP).toBe(false)
+    const build = createClientCssPlugins()
 
+    // CSS Modules: pure class-map export; compiled CSS goes into the build-time stylesheet registry.
     const moduleImporter = resolve('packages/company-pack/lib/types/client/contract/RoleBadge.js')
-    const moduleCode = await runCssPlugin('dsh-css-modules-inline', './RoleBadge.module.css', moduleImporter)
-    const exportMarker = '\nexport default '
-    const exportIdx = moduleCode.indexOf(exportMarker)
-    expect(exportIdx).toBeGreaterThan(0)
-    const injectModuleCss = moduleCode.slice(0, exportIdx)
-    const classMapJson = moduleCode.slice(exportIdx + exportMarker.length).replace(/;$/, '')
-    const classMap = JSON.parse(classMapJson) as Record<string, string>
+    const moduleCode = await runCssPlugin(build.plugins, 'dsh-css-modules-inline', './RoleBadge.module.css', moduleImporter)
+    expect(moduleCode.startsWith('export default ')).toBe(true)
+    expect(moduleCode).not.toContain('document.createElement')
+    const classMap = JSON.parse(moduleCode.slice('export default '.length).replace(/;$/, '')) as Record<string, string>
     expect(classMap['wk-role-badge']).toMatch(/^[A-Za-z0-9_-]+_wk-role-badge$/)
-    vm.runInNewContext(injectModuleCss, { document })
+    const moduleStylePath = 'src/client/contract/RoleBadge.module.css'
+    expect(build.styles.get(moduleStylePath)).toContain(`.${classMap['wk-role-badge']}`)
+    expect(document.head.querySelectorAll('style[data-plugin="dsh-company-pack"]')).toHaveLength(0)
 
+    // ?inline stays a text export and never registers a renderer-owned stylesheet.
     const globalImporter = resolve('packages/company-pack/lib/types/client/index.js')
-    const inlineCode = await runCssPlugin('dsh-css-text-inline', './ui/global.css?inline', globalImporter)
+    const inlineCode = await runCssPlugin(build.plugins, 'dsh-css-text-inline', './ui/global.css?inline', globalImporter)
     const inlinePrefix = 'export default '
     expect(inlineCode.startsWith(inlinePrefix)).toBe(true)
     const minifiedGlobalCss = JSON.parse(inlineCode.slice(inlinePrefix.length).replace(/;$/, '')) as string
     expect(minifiedGlobalCss).toContain(':root[data-wk-role]')
-    installGlobalStyles(minifiedGlobalCss)
+    expect(build.styles.has('src/client/ui/global.css')).toBe(false)
 
-    const sibling = document.createElement('style')
-    sibling.dataset.plugin = 'other-plugin'
-    sibling.textContent = 'body {}'
-    document.head.append(sibling)
+    // The metadata snippet is the module-registration contract the renderer consumes.
+    const snippet = clientStylesheetMeta(build.styles)
+    expect(snippet.startsWith(', meta: () => ({ stylesheets: {')).toBe(true)
+    expect(snippet).not.toContain('data-plugin-css')
+    const holder = vm.runInNewContext(`({${snippet.slice(2)}})`) as {
+      meta: () => { stylesheets: Record<string, { text: (context: { asset: (ref: string) => string }) => string }> }
+    }
+    const sheets = holder.meta().stylesheets
+    expect(sheets[moduleStylePath]?.text({ asset: ref => ref })).toContain(classMap['wk-role-badge'])
 
-    expect(document.head.querySelectorAll('style[data-plugin="dsh-company-pack"]')).toHaveLength(2)
-    const roleBadgeTag = document.head.querySelector<HTMLStyleElement>(
-      'style[data-plugin="dsh-company-pack"][data-plugin-css="dsh-company-pack/client/contract/RoleBadge.module.css"]',
-    )
-    expect(roleBadgeTag).not.toBeNull()
-    expect(roleBadgeTag?.textContent).toContain(classMap['wk-role-badge'])
-    expect(
-      document.head.querySelector(
-        'style[data-plugin="dsh-company-pack"][data-plugin-css="dsh-company-pack/client/ui/global.css"][data-company-pack="styles"]',
-      ),
-    ).not.toBeNull()
-
-    removeOwnedStyles('dsh-company-pack')
+    // A plain (non-inline) stylesheet joins the same metadata registry and still never touches the DOM.
+    const globalCode = await runCssPlugin(build.plugins, 'dsh-css-global-inline', './ui/global.css', globalImporter)
+    expect(globalCode).toBe('export {};')
+    expect(build.styles.get('src/client/ui/global.css')).toContain(':root[data-wk-role]')
     expect(document.head.querySelectorAll('style[data-plugin="dsh-company-pack"]')).toHaveLength(0)
-    expect(document.head.querySelectorAll('style[data-plugin-css^="dsh-company-pack/"]')).toHaveLength(0)
-    expect(document.head.querySelectorAll('style[data-plugin="other-plugin"]')).toHaveLength(1)
 
-    const globalCode = await runCssPlugin('dsh-css-global-inline', './ui/global.css', globalImporter)
-    const globalInject = globalCode.replace(/\nexport \{\};$/, '')
-    vm.runInNewContext(globalInject, { document })
-    expect(
-      document.head.querySelectorAll(
-        'style[data-plugin="dsh-company-pack"][data-plugin-css="dsh-company-pack/client/ui/global.css"]',
-      ),
-    ).toHaveLength(1)
-    removeOwnedStyles('dsh-company-pack')
-    expect(document.head.querySelectorAll('style[data-plugin-css^="dsh-company-pack/"]')).toHaveLength(0)
-    expect(document.head.querySelectorAll('style[data-plugin="other-plugin"]')).toHaveLength(1)
+    // The one explicit global style mount is effect-owned and uses the same data-plugin/data-path coordinates.
+    installGlobalStyles(minifiedGlobalCss)()
+    expect(document.head.querySelectorAll('style[data-plugin="dsh-company-pack"]')).toHaveLength(0)
   })
 })

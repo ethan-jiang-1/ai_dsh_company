@@ -49,6 +49,9 @@
           # ③ 工具面（preset 自包含：不声明就没有工具）。产出者要能读、写、跑、查。
           - id: tool-fs
             name: '@deepseek-ai/dsh-tool-fs'
+            config:
+              # DSH 0.3.0：applyPatch 默认跟随 edit（true）；显式收敛回 0.2.2 工具面（D2）。
+              applyPatch: false
           - id: tool-fs-search
             name: '@deepseek-ai/dsh-tool-fs-search'
             config:

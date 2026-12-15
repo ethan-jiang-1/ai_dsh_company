@@ -17,7 +17,7 @@ import {
 
 describe('single-react CJS/ESM module pinning', () => {
   it('resolves React and ReactDOM entrypoints strictly under root node_modules', () => {
-    for (const specifier of ['react', 'react/jsx-runtime', 'react-dom', 'react-dom/client', 'react-dom/test-utils']) {
+    for (const specifier of ['react', 'react/jsx-runtime', 'react-dom', 'react-dom/client']) {
       expect(isReactSpecifier(specifier)).toBe(true)
       const resolved = resolveSingleReactUrl(specifier, ROOT)
       expect(resolved, `${specifier} 应固定到根 node_modules`).toBeDefined()
@@ -31,7 +31,7 @@ describe('single-react CJS/ESM module pinning', () => {
   it('remaps vendor .pnpm react-dom file URLs back to the root workspace copy', () => {
     const fakeVendorPath = join(
       ROOT,
-      'vendor/dsh/node_modules/.pnpm/react-dom@18.3.1_react@18.3.1/node_modules/react-dom/cjs/react-dom.development.js',
+      'vendor/dsh/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom.development.js',
     )
     const remappedFromUrl = remapVendorReactUrl(pathToFileURL(fakeVendorPath).href, ROOT)
     expect(remappedFromUrl).toBeDefined()

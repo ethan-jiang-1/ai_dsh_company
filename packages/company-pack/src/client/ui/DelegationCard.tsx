@@ -1,6 +1,6 @@
 /** 委派工具卡（R3，S2 令牌化）：把 CEO 的命名委托工具渲染成"给职能的 brief 卡"——任务进、稿子出。 */
 import { useState, type KeyboardEvent, type ReactNode } from 'react'
-import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { ToolCallViewProps } from '@deepseek-ai/dsh-client-ui-tool/client'
 import { delegationStateOf, parseArgsObject, resultTextOf, textOf, type CardState, type DelegationCardState } from '../../lib/presence/tool-card.ts'
 import { DELEGATION_TOOL_ROLES, type RoleId } from '../../lib/shared/role-copy.ts'
