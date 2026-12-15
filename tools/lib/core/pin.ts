@@ -3,5 +3,5 @@
 // ── 0. 钉住基线（**唯一事实家**：vendor-pin 与 pin-* 两道门禁都用它）─────────────
 // 为什么用 SHA 而不是 tag：tag 可被移动/别名，SHA 才是钉住的合同。
 // ⚠ 升 pin 时改这里 + AGENTS.md §vendor 簿记 + tools/lib/core/compat-tags.json（pack-compat 会拦）。
-export const expectedTag = 'dsh-v0.2.2-rc.5'
-export const expectedSha = '9c2670d3bce5275e0d1610272958121af87787bb'
+export const expectedTag = 'dsh-v0.3.0-rc.2'
+export const expectedSha = '3c8592f5417a5cb74e52832ac656260f3a3b58ee'
