@@ -7,7 +7,7 @@ opened: 2026-12-15
 
 > 状态：待落地 ｜ 类型：Task ｜ 毕业：做 ｜ 可关闭：否
 > **结论/去向**：note — `notes/implemented/process/<YYYY-MM-DD>-dsh-030-pin-graduation-and-release.md`
-> **说明/来源**：本卡由已定性研究 [dsh-030-migration-readiness](../research/dsh-030-migration-readiness/README.md) 产出。`待落地` 不构成执行或升 pin 授权；涉及调整 `vendor/dsh` 钉版（当前 `dsh-v0.2.2-rc.5` @ `9c2670d3bce5275e0d1610272958121af87787bb`）必须等待人类明确拍板目标 tag 与授权，方可通过 [sync-dsh.ts](../../tools/repo/sync-dsh.ts) 启动 `/goal` 按 Slice 0–4 推进。
+> **说明/来源**：本卡由已定性研究 [dsh-030-migration-readiness](../research/dsh-030-migration-readiness/README.md) 产出。`待落地` 不构成执行或升 pin 授权；涉及调整 `vendor/dsh` 钉版（当时钉版 `dsh-v0.2.2-rc.5` @ `9c2670d3bce5275e0d1610272958121af87787bb`）必须等待人类明确拍板目标 tag 与授权，方可通过 [sync-dsh.ts](../../tools/repo/sync-dsh.ts) 启动 `/goal` 按 Slice 0–4 推进。
 
 ---
 
@@ -108,7 +108,7 @@ opened: 2026-12-15
 ### Slice 0 · 授权、拍板与基线隔离（2026-12-15）
 
 - **用户授权（原文）**：「基于 `_backlog/issues/2026-12-15-dsh-030-upgrade-and-adaptation.md` 自动推进记者静默自主推进，遇到困难自行克服, 一路需要你把控质量，做完的东西一定要有证据证明你做的东西是对的」（2026-12-15 本会话直接下达的 `/goal` 目标）。用户授予的是按本卡自动推进的授权，未另行点名覆盖 D1–D4；因此按本卡与迁移计划的推荐默认值执行。
-- **目标 tag**：`dsh-v0.3.0-rc.2` @ `3c8592f5417a5cb74e52832ac656260f3a3b58ee`。上游远端可用 `dsh-v0.3.0*` tag 只有 `alpha.1`/`rc.1`/`rc.2` 三个；`alpha` 渠道被 `sync-dsh` 政策禁止，采用已完成核查的 `rc.2` 基线，正式 `0.3.0` 尚未发布。
+- **目标 tag**：`dsh-v0.3.0-rc.2` @ `3c8592f5417a5cb74e52832ac656260f3a3b58ee`。当时上游远端可用 `dsh-v0.3.0*` tag 只有 `alpha.1`/`rc.1`/`rc.2` 三个；`alpha` 渠道被 `sync-dsh` 政策禁止，采用已完成核查的 `rc.2` 基线，正式 `0.3.0` 尚未发布。
 - **D1**：`dsh-company-pack` minor 升至 `0.14.0`，`engines.dsh` 设为 `>=0.3.0-rc.2 <0.4.0`，同步 `compat-tags.json` 与 DSH peers。
 - **D2**：9 个可写预设显式 `applyPatch: false`（与 2 个只读预设统一工具面）。
 - **D3**：`cordis.patch.yml` 显式禁用 `ui-session-panel`、`action-cards`+recommendations、`deepseek-chat-import`；保留 `device-hub`/`remote-connection`；实测 `ui-connector-account` 的 `shell.overlay`。

@@ -829,7 +829,7 @@ test('command-refs 拦截 pnpm setup；release-ready 拦截 README 窗口 / Plug
 
     const readmePath = join(root, 'README.md')
     const origReadme = readFileSync(readmePath, 'utf8')
-    writeFileSync(readmePath, origReadme.replace('>=0.2.2-rc.5 <0.3.0', '>=0.2.2-rc.5 <0.4.0'))
+    writeFileSync(readmePath, origReadme.replace('>=0.3.0-rc.2 <0.4.0', '>=0.3.0-rc.2 <0.5.0'))
     assertFail('release-ready：README engines.dsh 窗口漂移 → 红', run(releaseReady, root), '偏离 package.json engines.dsh')
     writeFileSync(readmePath, origReadme)
 

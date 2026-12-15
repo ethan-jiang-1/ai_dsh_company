@@ -8,7 +8,7 @@ intent: 以 vendor/dsh（pin 9c2670d3）源码与 README、本仓现行合同与
 > **读法**：本材料是证据与比较，**不是决定、不是实施授权**。全篇四类陈述逐处标注——
 > **【事实】**= 一手来源可核（文件路径 + 行号 / 章节 / URL）；**【推论】**= 由事实推出、可能错；
 > **【建议】**= 本轮研究给出的倾向，待用户拍板；**【未验证】**= 本轮没有实测或没有一手来源支撑。
-> 证据基线：`vendor/dsh` @ `9c2670d3bce5275e0d1610272958121af87787bb`（`dsh-v0.2.2-rc.5`），全程只读、零改动
+> 证据基线（历史）：`vendor/dsh` @ `9c2670d3bce5275e0d1610272958121af87787bb`（旧钉版 `dsh-v0.2.2-rc.5`），全程只读、零改动
 > （研究前后 `git -C vendor/dsh status --porcelain` 均为空）。
 > **委托来源**：本研究题由**用户本轮口头委托**发起（无 issue 卡）；题名页「消费者」按章程写 `—`，委托关系记在本段。
 > **实测边界**：本轮**未实跑**任何跨进程 / 跨主机写入实验。文中出现的「实测」字样一律转引本仓已归档的既有实测记录，并标明出处；
@@ -102,11 +102,11 @@ intent: 以 vendor/dsh（pin 9c2670d3）源码与 README、本仓现行合同与
 | R3 | `remote-access`：按 principal kind 注册 policy，role = 某资源种类上的 action 集合，binding 把 role 绑到具体资源；policy 状态**在内存**；owner 永不检查 | 已实现 | 单 Host 进程内 | `packages/api/remote-access/README.md:12`、`:27`、`:31`、`:38` |
 | R4 | liveshare 声明 `share-viewer` principal（`shareId` + Relay 断言的 `providerId/tenantId/subjectId` 三元组 + 可选显示名），并据此注册 `share-viewer` policy | 实验性 | 单 Owner Host | `packages/experimental/liveshare/src/host/viewer-principal.ts:16-35`、`:46-57`；`packages/experimental/liveshare/README.md:110`、`:114` |
 | R5 | `remote-access` 自述边界：附件存储是整体权限（建议"separate Host instances with separate `DSH_HOME`"）；非 owner 页面会拿到 owner 的绝对路径；快照/列表过滤不带调用参数 | 已实现 + 已知限制 | — | `packages/api/remote-access/README.md:42`、`:83-90` |
-| R6 | DeepSeek account：浏览器登录 + 本地凭据存储 + `account` Remote 命名空间；**只支持 loopback / 本地 SSH 转发**，非 loopback 反向代理不支持；token 无过期/刷新流程。凭据落在 `dsh-credentials-local`：**默认路径是每 home 的 `<harness home>/.credentials.yaml`，但 `path` / `dshHome` 可配置**（可指向共享位置） | 已实现 | **模型提供方账号凭据**（不是 writer identity） | `packages/credentials/deepseek-account/README.md:35-37`、`:105`；`packages/credentials/credentials-local/README.md:39-45`；`.agents/notes/implemented/architecture/2026-09-14-deepseek-account-login.md` |
+| R6 | DeepSeek account：浏览器登录 + 本地凭据存储 + `account` Remote 命名空间；**只支持 loopback / 本地 SSH 转发**，非 loopback 反向代理不支持；token 无过期/刷新流程。凭据落在 `dsh-credentials-local`：**默认路径是每 home 的 `<harness home>/.credentials.yaml`，但 `path` / `dshHome` 可配置**（可指向共享位置） | 已实现 | **模型提供方账号凭据**（不是 writer identity） | `packages/account/deepseek-account/README.md:35-37`、`:105`；`packages/credentials/credentials-local/README.md:39-45`；`.agents/notes/implemented/architecture/2026-09-14-deepseek-account-login.md` |
 | R7 | 身份 = 每 harness home 一个匿名 UUID；**不能跨 home 关联、不识别用户** | 已实现 + 明确边界 | home 级 | `packages/identity/anonymous-user-id/README.md:12`、`:28`、`:122` |
 | R8 | liveshare 自述："use one active Owner Host per home. This is not a multi-host authorization service"；`run_code` 不受 share 围栏约束；服务端 OAuth/数据库/路由不在包内 | 实验性 + 明确边界 | 单 Owner Host | `packages/experimental/liveshare/README.md:12`、`:93`、`:168` |
 | R9 | 会话持久：JSONL per-session 目录、append-only、不可变历史代、只读准备不发布后继；`root` 可为 project-local / shared / temporary / centralized | 已实现 | 文件系统上的 root | `packages/session/session-persistence-jsonl/README.md:12`、`:32`、`:57-77`、`:87` |
-| R10 | 「多租户」在 DSH 里只以**否定句**出现：容器级后端"会提供硬多租户边界"，但"nothing is decided"；PTC 文件围栏**不构成多租户隔离** | 明确缺失（上游口径） | — | `packages/ptc-runtime/ptc-runtime/README.md:148`；`packages/experimental/ptc-runtime-python/README.md:137` |
+| R10 | 「多租户」在 DSH 里只以**否定句**出现：容器级后端"会提供硬多租户边界"，但"nothing is decided"；PTC 文件围栏**不构成多租户隔离** | 明确缺失（上游口径） | — | `packages/ptc-runtime/ptc-runtime/README.md:148`；`packages/ptc-runtime/ptc-runtime/README.md:148`（历史 ptc-runtime-python 包在 0.3.0 已移除） |
 | R11 | **R2–R6 都不是文件 writer identity**：`fs/*` 事件门载荷里没有 principal（F2），`fs-observation-policy` 的 owner 是不透明 session 对象（F4），`fs-sandbox` 只按路径与模式围栏（F16） | 【推论】 | — | 由 F2 / F4 / F16 / R2–R6 推出 |
 
 ### 2.5 进程内事件与观察面（跨主机行为均【未验证】）
@@ -133,7 +133,7 @@ intent: 以 vendor/dsh（pin 9c2670d3）源码与 README、本仓现行合同与
 | 分布式**文件**锁 | `distributed lock`、`redlock`、`etcd`、`zookeeper` | **未发现**任何命中 |
 | `ctx.fs` 后端实现 | `class .*FileSystem extends FileSystem` | 仅 `fs-local`（`src/index.ts`）、`fs-ssh`（`src/index.ts`）、`fs-sandbox`（继承 `LocalFileSystem`）与测试夹具；与 `docs/capability-seams.md:747` 一致 |
 | 跨主机**文件协作 / 文件授权 / 文件事件**服务 | `multi-host`、`multi-tenant`、`cross-host` + 上述三类目标 | **未发现**提供这三类能力的命中；命中的均为**否定或边界句**（R8、R10） |
-| （无关命中，已排除） | `shared service`、`native service`、`another host` | CUA 侧有**与文件协作无关**的正向跨 Host native-service 命中：`packages/experimental/cua-macos/native/README.md:26`（Host 以 `--ensure-shared` 经 LaunchServices 启动后台服务，`:54` 用 owner-only Unix socket + 版本锁选举一个进程）、`packages/experimental/cua/README.md:78`（权限存储用文件锁，并明文"Files on different machines or PID namespaces must not share this lock"）。**它们是桌面操作 / 权限面，不是文件协作、文件授权或文件事件服务**，不计入上表结论 |
+| （无关命中，已排除） | `shared service`、`native service`、`another host` | CUA 侧有**与文件协作无关**的正向跨 Host native-service 命中：`packages/computer-use/cua-macos/native/README.md:26`（Host 以 `--ensure-shared` 经 LaunchServices 启动后台服务，`:54` 用 owner-only Unix socket + 版本锁选举一个进程）、`packages/computer-use/cua/README.md:78`（权限存储用文件锁，并明文"Files on different machines or PID namespaces must not share this lock"）。**它们是桌面操作 / 权限面，不是文件协作、文件授权或文件事件服务**，不计入上表结论 |
 
 **口径**：以上写作「本轮在当前 pin 的上述搜索范围内未发现」，**不等于**「DSH 一定不存在」——第三方插件生态本轮未扫描（§11.3）。
 
@@ -425,11 +425,11 @@ intent: 以 vendor/dsh（pin 9c2670d3）源码与 README、本仓现行合同与
 - `packages/api/gateway/README.md:51`；`packages/api/README.md:12`、`:27-37`
 - `packages/client/connection/README.md:41`、`:49`
 - `packages/bundle/web-app/README.md:83`、`:119`；`docs/user/guide/public-deployments.md`
-- `packages/credentials/deepseek-account/README.md:35-37`、`:105`；`packages/credentials/credentials-local/README.md:39-45`（默认 `<harness home>/.credentials.yaml`，`path` / `dshHome` 可配置）；`.agents/notes/implemented/architecture/2026-09-14-deepseek-account-login.md`
+- `packages/account/deepseek-account/README.md:35-37`、`:105`；`packages/credentials/credentials-local/README.md:39-45`（默认 `<harness home>/.credentials.yaml`，`path` / `dshHome` 可配置）；`.agents/notes/implemented/architecture/2026-09-14-deepseek-account-login.md`
 - `packages/identity/anonymous-user-id/README.md:12`、`:28`、`:122`
 - `packages/experimental/liveshare/src/host/viewer-principal.ts:16-35`、`:46-57`；`packages/experimental/liveshare/README.md:12`、`:89`、`:93`、`:110`、`:114`、`:161`、`:168`、`:172`
-- `packages/ptc-runtime/ptc-runtime/README.md:148`；`packages/experimental/ptc-runtime-python/README.md:137`
-- （§2.6 无关命中，已排除）`packages/experimental/cua-macos/native/README.md:26`、`:54`；`packages/experimental/cua/README.md:78`
+- `packages/ptc-runtime/ptc-runtime/README.md:148`；`packages/ptc-runtime/ptc-runtime/README.md:148`（历史 ptc-runtime-python 包在 0.3.0 已移除）
+- （§2.6 无关命中，已排除）`packages/computer-use/cua-macos/native/README.md:26`、`:54`；`packages/computer-use/cua/README.md:78`
 - `docs/capability-seams.md:747`
 - `docs/upgrade-guide/v0.2.2-rc.1/account-remote-provider/guide.md:12`、`:18`（`account-controller` 已移除）
 

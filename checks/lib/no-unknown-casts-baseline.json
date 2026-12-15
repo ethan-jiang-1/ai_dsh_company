@@ -292,7 +292,7 @@
   },
   "tests/host/index/host-loader-and-testkit.spec.ts": {
     "11a27461e6c3fd4b7fd1519b9c27538bc290a13f2abe1f48fe82f90ba3e0ec04": 2,
-    "38a7cf3dfd5da2f739390f5b233b97731f3bfa1ac3a51fdb8e1594735764bb80": 2
+    "38a7cf3dfd5da2f739390f5b233b97731f3bfa1ac3a51fdb8e1594735764bb80": 1
   },
   "tests/host/index/host-loader-composition.spec.ts": {
     "699a924efcba67d595bb6d1156443ef80c5c43a4bd8531805bf622fca40d0a43": 1,
@@ -306,7 +306,7 @@
   },
   "tests/host/logging/host-observability-real-persistence.spec.ts": {
     "2b288b0f2cde5f2791caa5dc06c48999c5a5fda66b46ecd9a96c0edda4ec4a05": 1,
-    "38a7cf3dfd5da2f739390f5b233b97731f3bfa1ac3a51fdb8e1594735764bb80": 3,
+    "38a7cf3dfd5da2f739390f5b233b97731f3bfa1ac3a51fdb8e1594735764bb80": 1,
     "3b7844847bcc0d9a3a86dfb9bb5b0f95e978866086f284f76bed42d3ab1d5038": 1,
     "54f82aaccc56bc76c41b4cbc1636d7124363b3bba11e9cea8b4c9cb468c4335b": 1
   },
@@ -341,9 +341,6 @@
   },
   "tests/session/feedback-trace.spec.ts": {
     "c9da2bbd63d402c70f1ef8ac2bc892a22ad9fda0222c548916ee3399b2642ba4": 1
-  },
-  "tests/session/motion-trajectory-vendor-bridge.spec.ts": {
-    "38a7cf3dfd5da2f739390f5b233b97731f3bfa1ac3a51fdb8e1594735764bb80": 1
   },
   "tests/support/company-slot-runtime.ts": {
     "e6a72b0482fcb144f2b02afa14cb4c05380a8fbb7bb7f4109f5bf7c06231c81a": 1

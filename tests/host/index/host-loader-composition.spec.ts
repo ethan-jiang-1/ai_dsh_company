@@ -302,14 +302,14 @@ describe('dsh-company-pack host entry through the real Loader (台阶四 level 1
       expect(existsSync(catalogPath)).toBe(false)
 
       await ctx.parallel('api-session/added', {
-        sessionId: 'sess-secondary' as never,
+        sessionId: SessionId('sess-secondary'),
         origin: 'human',
         cwd: secondaryCompany,
       } as never)
       expect(existsSync(catalogPath)).toBe(true)
 
       await ctx.parallel('api-session/added', {
-        sessionId: 'sess-plain' as never,
+        sessionId: SessionId('sess-plain'),
         origin: 'human',
         cwd: plainWorkspace,
       } as never)

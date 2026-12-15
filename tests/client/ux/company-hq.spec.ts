@@ -384,7 +384,14 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     })
     expect(renderFactorySlot).toHaveBeenCalled()
     expect(renderFactorySlot.mock.calls.at(-1)?.[0]).toBe('conversation.content')
-    expect(renderFactorySlot.mock.calls.at(-1)?.[1]).toEqual({ variant: 'embedded', phase: 'active', hero: false, onWorkspaceSelected: expect.any(Function) })
+    const factoryProps = renderFactorySlot.mock.calls.at(-1)?.[1] as {
+      variant?: unknown
+      phase?: unknown
+      hero?: unknown
+      onWorkspaceSelected?: unknown
+    } | undefined
+    expect(factoryProps).toMatchObject({ variant: 'embedded', phase: 'active', hero: false })
+    expect(typeof factoryProps?.onWorkspaceSelected).toBe('function')
     expect(typeof (renderFactorySlot.mock.calls.at(-1)?.[2] as { readonly slots?: unknown } | undefined)?.slots).toBe('object')
     expect(host.querySelector('[data-inner-view*="conversation.session"]')).not.toBeNull()
 
@@ -405,7 +412,14 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
       })))
     })
     expect(renderFactorySlot.mock.calls.at(-1)?.[0]).toBe('conversation.content')
-    expect(renderFactorySlot.mock.calls.at(-1)?.[1]).toEqual({ variant: 'embedded', phase: 'active', hero: false, onWorkspaceSelected: expect.any(Function) })
+    const factoryPropsAfterLoad = renderFactorySlot.mock.calls.at(-1)?.[1] as {
+      variant?: unknown
+      phase?: unknown
+      hero?: unknown
+      onWorkspaceSelected?: unknown
+    } | undefined
+    expect(factoryPropsAfterLoad).toMatchObject({ variant: 'embedded', phase: 'active', hero: false })
+    expect(typeof factoryPropsAfterLoad?.onWorkspaceSelected).toBe('function')
     expect(typeof (renderFactorySlot.mock.calls.at(-1)?.[2] as { readonly slots?: unknown } | undefined)?.slots).toBe('object')
     act(() => { root.unmount() })
     host.remove()

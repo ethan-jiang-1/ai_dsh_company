@@ -23,9 +23,13 @@ const V3_SECTION_BOUNDARIES = [
   '\n\nWarning: startup settings file is unusable (',
   '\n\n⚠ Project startup strategy file unavailable',
   '\n\n\nAgent Teams is available in this session',
+  '\n\nAgent Teams is available in this session',
   '\n\n\nCompany delegation · seat note',
+  '\n\nCompany delegation · seat note',
   '\n\n\nTokens prefixed with @',
+  '\n\nTokens prefixed with @',
   '\n\n\nCheck the [exit code: N]',
+  '\n\nCheck the [exit code: N]',
 ]
 
 export interface HandbookDrift {

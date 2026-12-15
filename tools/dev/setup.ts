@@ -50,14 +50,14 @@ if (existsSync(rootPackageJson)) {
     return match === null || floor === null ? null : { operator: match[1] ?? '', floor }
   })
   if (enginesNode !== undefined && (alternatives === null || alternatives.some(item => item === null) || current === null)) {
-    console.error(`setup: 无法从 package.json engines.node（${String(enginesNode)}）解析最低 Node 版本。`)
+    console.error(`setup: 无法从 package.json engines.node（${enginesNode}）解析最低 Node 版本。`)
     process.exit(1)
   }
   const nodeSupported = alternatives === null || current === null
     ? true
     : alternatives.some(item => item !== null
       && compare(current, item.floor) >= 0
-      && (item.operator !== '^' || (current[0] ?? 0) === (item.floor[0] ?? 0)))
+      && (item.operator !== '^' || current[0] === item.floor[0]))
   if (!nodeSupported) {
     console.error(`setup: Node ${process.versions.node} 不满足本仓 engines.node ${String(enginesNode)}。`)
     console.error(`       用 nvm/fnm use 读 .nvmrc（24），或安装满足 engines.node ${String(enginesNode)} 的 Node 后重试。`)

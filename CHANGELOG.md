@@ -2,6 +2,18 @@
 
 本文件只记用户/收件人可见的变化；维护者过程证据在 `notes/implemented/` 与 `_dist/release-manifest.json`。
 
+## 0.14.0 — 2026-12-15
+
+### Breaking
+
+- **运行时基线升级至 DSH `0.3.0-rc.2`**（`engines.dsh >=0.3.0-rc.2 <0.4.0`）：适配 `@deepseek-ai/dsh-session` 拆包（`dsh-session-store` / `dsh-session-data`）、`tool-registry-native/ptc` 改名、React 19 与 Node `^24.22.3 || >=26.13.1` 门槛。旧版 DSH `0.2.2` 用户请停留在 `0.13.x` 或先升级 DSH。
+
+### Changed
+
+- **Host 与 preset 收敛**：`SessionOrigin` 新增的 `side` 会话（sidechat 派生子会话）不再触发根角色生命周期初始化；9 个可写 preset 显式 `applyPatch: false` 保持原工具面；`cordis_inspect` 合并后的只读豁免与工具面断言同步。
+- **Client 适配 DSH 0.3.0**：`@deepseek-ai/dsh-client-ui-{slots,primitives,dockkit}` 全量切 `/client` 子路径；CSS Modules 改由模块 `meta.stylesheets` 注册，样式节点统一为 `style[data-plugin][data-path]`；禁用 `ui-session-panel`、`action-cards` 及推荐、`deepseek-chat-import` 等新增默认 UI，保留设备/远程连接能力；开发者开关遮蔽迁至 `settings.general.group.display.item`。
+- **验证资产刷新**：五组 replay-smoke 按 0.3.0 多段 system prompt 与工具面重录并通过；Node 版本范围解析支持 `^` 并集；`tools/repo/sync-dsh.ts` 增加跨破坏性版本显式 `--staged` 迁移路径。
+
 ## 0.13.1 — 2026-12-14
 
 ### Fixed

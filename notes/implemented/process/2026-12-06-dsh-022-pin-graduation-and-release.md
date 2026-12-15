@@ -8,7 +8,7 @@ Status: implemented
 
 ## 问题
 
-在 Slice 1–3 完成工具链委托、委派脊柱合流与 Client `subagentCatalog` v3 迁移后，仍需完成四项收口动作才能合法毕业 `vendor/dsh` 至 `dsh-v0.2.2-rc.5` 并发布 `dsh-company-pack@0.12.0`：
+在 Slice 1–3 完成工具链委托、委派脊柱合流与 Client `subagentCatalog` v3 迁移后，仍需完成四项收口动作才能合法毕业 `vendor/dsh` 至历史 `dsh-v0.2.2-rc.5` 并发布 `dsh-company-pack@0.12.0`：
 
 1. 评测驱动与诊断脚本仍残留 `options.parentAgent`、`spawn_teammate` 桩调用与未读 `subagent/catalog` v3 `data.name`；
 2. DSH `0.2.2` 将 `session/page` 越界错误文案从 `past cursor N` 改为 `session history cut ... exceeds N`，会直接打断跨会话待办扫描（`attention-history.ts`）、共享日志读取（`session-log.mjs`）与回放车道（`replay.e2e.mjs`/`probe.entry.mjs`）；
@@ -23,8 +23,8 @@ Status: implemented
    - 在 `tools/lib/release/shipped-shape.ts` 的 `DEV_DIR_ALLOW` 放行 Cordis 宿主工具变更事件字面量（与相邻预执行事件同口径）。
 2. **5 组 Replay 重录与人工审核**：以 `replay.e2e.mjs --refresh` 刷新 5 组 runnable 场景并逐项审计 sidecar，确认零 `office-*` 泄漏、零已退役 0.2.1 工具、CEO/VP/support/`standard` 工具面精确匹配设计。
 3. **升 Pin 毕业与 `0.12.0` 发布对齐**：
-   - 落盘并封存人审过程证据 `notes/archived/process/2026-12-06-pin-review-dsh-v0.2.2-rc.5.json`；
-   - 四方同步至 `dsh-v0.2.2-rc.5`（`9c2670d3bce5275e0d1610272958121af87787bb`），`vendor/dsh` 工作树保持零字节改动；
+   - 落盘并封存人审过程证据（历史样本）`notes/archived/process/2026-12-06-pin-review-dsh-v0.2.2-rc.5.json`；
+   - 四方同步至历史 `dsh-v0.2.2-rc.5`（`9c2670d3bce5275e0d1610272958121af87787bb`），`vendor/dsh` 工作树保持零字节改动；
    - 推进包版本至 `0.12.0`、`engines.dsh` 至 `>=0.2.2-rc.5 <0.3.0`、64 条 DSH `peerDependencies` 至 `^0.2.2-rc.5` 并同步 `pnpm-lock.yaml`、全量文档/测试/手册模板、`CHANGELOG.md`、`docs/guides/run-ops.md`（补 `0.2.2-rc.4` `web_search` 网关说明）、`_dist/` 发布物，并在将新模块 `company-team-mode.ts` 覆盖率拉升至 91.48%/86.53% 后，按 Node 24 V8 覆盖率插桩口径重锚 `checks/lib/coverage-baseline.json`（保留全部既有豁免）。
 
 ## 备选方案

@@ -7,7 +7,7 @@ intent: 对照外部 0.2.2→0.3.0 插件迁移手册与上游 0.3.0-rc.2 一手
 
 > **性质**：仅限调研评估与立项前盘点，**不是修改授权**。本轮未修改任何源码、配置或 `vendor/dsh/`。
 > **基线与对照对象**：
-> - **当前本仓钉版**：`dsh-v0.2.2-rc.5`（`9c2670d3bce5275e0d1610272958121af87787bb`，只读 submodule `vendor/dsh`），包版本 `dsh-company-pack@0.13.1`。
+> - **本仓钉版（历史快照）**：`dsh-v0.2.2-rc.5`（`9c2670d3bce5275e0d1610272958121af87787bb`，只读 submodule `vendor/dsh`），包版本 `dsh-company-pack@0.13.1`。
 > - **目标对照版本**：上游 `0.3.0-rc.2`（`3c8592f5417a5cb74e52832ac656260f3a3b58ee`，实核于外部参考仓 `deepseek-harness` 目标 tag），以及该仓外部迁移全景手册 `_misc/plugin-migration-0.2.2-to-0.3.0/`。
 > - **政策声明（[docs/policy.md §P0](../../../docs/policy.md)）**：严禁改动 `vendor/dsh/` 受控字节；未来若确定升级，必须由人类明确指令触发，且仅能通过官方上游同步流程完成。
 > **陈述口径**：**【事实】** = 本仓源码/配置或上游 `0.3.0-rc.2` git tree 一手实核；**【推论】** = 由一手事实推导的兼容或风险判断；**【待拍板】** = 需用户决策的产品/工程取舍；**【未验证】** = 本轮未切树实跑。
@@ -95,7 +95,7 @@ intent: 对照外部 0.2.2→0.3.0 插件迁移手册与上游 0.3.0-rc.2 一手
 - **【事实】1. `dsh-tool-executor-*` → `dsh-tool-registry-*`**：
   - 0.3.0-rc.2 删除 `tool-executor-native` / `tool-executor-ptc`，改名并改义为 `@deepseek-ai/dsh-tool-registry-native` / `@deepseek-ai/dsh-tool-registry-ptc`（root tool registry）。
   - 本仓 4 处硬引用（另含门禁单测）必须同步更新：
-    - [`vitest.config.ts`](../../../vitest.config.ts) L64（alias 指 `vendor/dsh/packages/core/tool-executor-native/src/index.ts`，已确认 0.3.0-rc.2 路径不存在）；
+    - [`vitest.config.ts`](../../../vitest.config.ts) L64（alias 指向 `vendor/dsh/packages/core/tool-registry-native/src/index.ts`；0.3.0 已删除旧 tool-executor-native）；
     - [`checks/gates/cordis-health.ts`](../../../checks/gates/cordis-health.ts) L27–28（`EXECUTOR_NAMES` 常量）及其单测 [`tests/checks/cordis-health.test.ts`](../../../tests/checks/cordis-health.test.ts)；
     - [`tests/host/index/host-loader-composition.spec.ts`](../../../tests/host/index/host-loader-composition.spec.ts) L42,L70,L115（import 与白名单与 `cordis.yml` 行）；
     - [`tests/host/delegation/compliance-guards.spec.ts`](../../../tests/host/delegation/compliance-guards.spec.ts) L27（相对路径导入 `tool-executor-native/src/index.ts`）。
@@ -126,8 +126,8 @@ intent: 对照外部 0.2.2→0.3.0 插件迁移手册与上游 0.3.0-rc.2 一手
 - **【事实】`dom-anchors.ts` 实测**：在 `0.3.0-rc.2` 树上逐文件逐 token 检查 [`packages/company-pack/src/client/contract/dom-anchors.ts`](../../../packages/company-pack/src/client/contract/dom-anchors.ts) L108–248 的全部 22 条文件锚点：
   - 20 条文件与 token **全部健在**；
   - **2 条路径迁移**（`cordis-health` 的 `cordis-client-seams` 子门禁将立即报红）：
-    1. `vendor/dsh/packages/client/ui-dockkit/src/components/TabPanel.tsx`（L77）→ 在 `0.3.0-rc.2` 已迁入该包 `src/client/components/TabPanel.tsx`；
-    2. `vendor/dsh/packages/client/ui-primitives/src/input-modality.ts`（L84）→ 在 `0.3.0-rc.2` 已迁入该包 `src/client/input-modality.ts`。
+    1. ui-dockkit 的 TabPanel 锚点（L77）→ 0.3.0-rc.2 已迁入 `vendor/dsh/packages/client/ui-dockkit/src/client/components/TabPanel.tsx`（旧路径失效）；
+    2. ui-primitives 的 input-modality 锚点（L84）→ 0.3.0-rc.2 已迁入 `vendor/dsh/packages/client/ui-primitives/src/client/input-modality.ts`（旧路径失效）。
 - **【事实】`ui-slots` / `ui-primitives` / `ui-dockkit` 变为动态插件包**：
   - 0.3.0-rc.2 中这三个包在 Node 端根入口 `src/index.js` 变为空 Host 插件，client 源码移到 `src/client/index.ts`，`exports["."]` 的 `default` 指向 `./lib/index.js`（空 Host 入口）而非 client 运行时，仅 `exports["./client"]` 指向 `./lib/client.js`（同时 `vendor/dsh/tsconfig.base.json` 将根路径指 `src/`、`/client` 指 `src/client/index.ts`）。
   - 本仓扫描显示：[`packages/company-pack/src/client/`](../../../packages/company-pack/src/client) 内共有 **75 处**从 `@deepseek-ai/dsh-client-ui-{slots,primitives,dockkit}` 根路径导入（含 `Button`/`Modal`/`Input`/`Menu`/`Tag`/`Toast`/`Tooltip`/`ReferenceChip` 等**值导入**，也有纯类型导入），[`tests/`](../../../tests) 内另有 **3 处**（类型导入）。

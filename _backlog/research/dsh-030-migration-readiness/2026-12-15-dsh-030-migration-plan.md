@@ -1,11 +1,11 @@
 ---
 topic: dsh-030-migration-readiness
-intent: 给出 vendor/dsh 从 dsh-v0.2.2-rc.5 升至 0.3.0（对齐 0.3.0-rc.2 与外部迁移手册）的决策收敛方案、Slice 0–4 分阶段改动蓝图、验证阶梯与回滚预案
+intent: 给出 vendor/dsh 从历史 dsh-v0.2.2-rc.5 升至 0.3.0（对齐 0.3.0-rc.2 与外部迁移手册）的决策收敛方案、Slice 0–4 分阶段改动蓝图、验证阶梯与回滚预案
 ---
 
 # DSH 0.2.2 → 0.3.0 升级迁移实施计划（Slice 0–4）
 
-> **权威基线**：当前钉版 `dsh-v0.2.2-rc.5`（`9c2670d3bce5275e0d1610272958121af87787bb`）；目标参考 `0.3.0-rc.2`（`3c8592f5417a5cb74e52832ac656260f3a3b58ee`）及外部参考仓 `deepseek-harness` 的 `_misc/plugin-migration-0.2.2-to-0.3.0/00..08.md`；P0/P1/P2 逐面核查事实见 [2026-12-15-dsh-022-to-030-impact-audit.md](2026-12-15-dsh-022-to-030-impact-audit.md)。
+> **权威基线（历史快照）**：当时钉版 `dsh-v0.2.2-rc.5`（`9c2670d3bce5275e0d1610272958121af87787bb`）；目标参考 `0.3.0-rc.2`（`3c8592f5417a5cb74e52832ac656260f3a3b58ee`）及外部参考仓 `deepseek-harness` 的 `_misc/plugin-migration-0.2.2-to-0.3.0/00..08.md`；P0/P1/P2 逐面核查事实见 [2026-12-15-dsh-022-to-030-impact-audit.md](2026-12-15-dsh-022-to-030-impact-audit.md)。
 > **铁律与前置授权（`policy §P0`）**：`vendor/dsh/` 严格只读零修改；任何调整 `vendor/dsh/` 钉版的操作必须且只能由人类显式授权后，通过 [sync-dsh.ts](../../../tools/repo/sync-dsh.ts) 同步官方上游 tag。本计划与衍生 `待落地` 问题卡仅作工程准备，不构成执行或升 pin 授权。
 
 ---
@@ -41,7 +41,7 @@ intent: 给出 vendor/dsh 从 dsh-v0.2.2-rc.5 升至 0.3.0（对齐 0.3.0-rc.2 �
 - **关键动作**：
   1. 确认当前分支干净（仅预期变更），校验 `vendor/dsh` 无本地脏文件。
   2. 备份并隔离当前 `runtime/harness-home` 与 `company-workspace/.dsh-company/`（防单向存储事件写入后无法回退 `0.2.2-rc.5`）。
-  3. 对当前 `dsh-v0.2.2-rc.5` 基线留存状态参照（确保仅凭目标升级引起的问题与旧基线问题可清晰归因）。
+  3. 对当时 `dsh-v0.2.2-rc.5` 基线留存状态参照（确保仅凭目标升级引起的问题与旧基线问题可清晰归因）。
 - **退出门槛**：确认目标 `<target-tag>`、`D1`–`D4` 口径及显式升 pin 授权已写入问题卡执行记录；隔离 home 已就位。
 
 ### Slice 1：上游钉版同步与工具链基线重建
@@ -130,6 +130,6 @@ intent: 给出 vendor/dsh 从 dsh-v0.2.2-rc.5 升至 0.3.0（对齐 0.3.0-rc.2 �
 
 ### 3.2 分段回滚预案
 
-1. **Slice 1 失败（未进入适配）**：直接执行 `git checkout -- .` 清理根锁文件/配置改动，确认 `vendor/dsh` 恢复至 `dsh-v0.2.2-rc.5`（`9c2670d3bce5275e0d1610272958121af87787bb`）且树内无未跟踪构建残留。
+1. **Slice 1 失败（未进入适配）**：直接执行 `git checkout -- .` 清理根锁文件/配置改动，确认 `vendor/dsh` 恢复至历史 `dsh-v0.2.2-rc.5`（`9c2670d3bce5275e0d1610272958121af87787bb`）且树内无未跟踪构建残留。
 2. **Slice 2 / Slice 3 中途遇到不可解上游阻塞**：若问题出在上游 DSH 本身而非本仓适配，依据 `policy §P0` **禁止修改 `vendor/dsh/` 绕路**，应立即回退迁移分支工作区或保留只读故障诊断记录，并在 `_backlog/bugs/` 按规登记缺陷报告，待上游修复后再重启迁移。
 3. **Slice 4 发布验收回退**：若已写入新版事件至隔离 `runtime/harness-home`，回滚代码后须同时从 Slice 0 的快照备份恢复 `runtime/harness-home` 与 `company-workspace/.dsh-company/`，切勿混用新旧会话存储文件。

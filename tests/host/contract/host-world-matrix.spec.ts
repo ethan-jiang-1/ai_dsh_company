@@ -459,7 +459,7 @@ async function execRealTool(
 }
 
 function readPulse(ctx: Context, session: Session): CompanySessionPulseView | undefined {
-  const values = ctx.sessionProjections.snapshot(session).values as Readonly<Record<string, unknown>>
+  const values = ctx.sessionProjections.getProjections(session, [COMPANY_SESSION_PULSE_KEY]).values as Readonly<Record<string, unknown>>
   return values[COMPANY_SESSION_PULSE_KEY] as CompanySessionPulseView | undefined
 }
 

@@ -130,6 +130,6 @@ jobs:
             pnpm exec tsx tools/dev/setup.ts --types --skip-install && pnpm exec tsx tools/dev/setup.ts --check-types
           fi
       # 固定已实测的 npm 发布版（与 tools/lib/core/pin.ts expectedTag 同源对齐）；pack 的 install 锚必须走全局包，而不是 repo vendor。
-      - run: npm install -g @deepseek-ai/dsh@0.2.2-rc.5
+      - run: npm install -g @deepseek-ai/dsh@0.3.0-rc.2
       - run: pnpm exec tsx tools/release/export-dist.ts
       - run: pnpm exec tsx checks/lanes/channel-matrix.entry.ts --channel global --browser auto

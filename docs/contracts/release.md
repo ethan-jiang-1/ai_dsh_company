@@ -2,13 +2,13 @@
 
 > **读法**：发布、打包、装进真实 profile 或升 vendor pin 时读。
 > 本仓交付 **Harness 发行版**（bundle + `company` profile + workspace 状态 + home 策略 + 生命周期）；发布物 = tarball + 安装手册。
-> 操作步骤 = [release-runbook.md](../guides/release-runbook.md)；入口 = `pnpm release`；执行器 = `release-smoke` / `tools/repo/sync-dsh.ts`；最新升 pin = [0.2.2 Note](../../notes/implemented/process/2026-12-06-dsh-022-pin-graduation-and-release.md)。DSH 合同以 `vendor/dsh` 钉住 tag 为准。
+> 操作步骤 = [release-runbook.md](../guides/release-runbook.md)；入口 = `pnpm release`；执行器 = `release-smoke` / `tools/repo/sync-dsh.ts`；最新升 pin = [0.3.0 Note](../../notes/implemented/process/2026-12-15-dsh-030-pin-graduation-and-release.md)。DSH 合同以 `vendor/dsh` 钉住 tag 为准。
 
 ## 六轴 owner
 
 | 轴 | 本仓答案 | 读回 |
 |---|---|---|
-| 运行时 | 用户已装 DSH（npm/Desktop）；本包不捆绑运行时；`engines.dsh >=0.2.2-rc.5 <0.3.0` | `dsh --version` / `pack-engines` |
+| 运行时 | 用户已装 DSH（npm/Desktop）；本包不捆绑运行时；`engines.dsh >=0.3.0-rc.2 <0.4.0` | `dsh --version` / `pack-engines` |
 | profile | 自定义具名 `company`；首次 `--from-default-profile web`；用户/DSH 拥有；本包不写 profile patch | `$DSH_HOME/profiles/company/package.json` 的 `dsh.profile.bundles` |
 | patch 层 | `dsh.bundle.patch` 数组；默认值在 bundle patch；profile/home 可覆盖；`config` 整份替换 | `dsh --profile company --dump-config` |
 | app surface | Web（`dsh --profile company`）；client 面随包；Desktop 仅 Plugins 页安装、未真机验证 | 启动横幅 / `client-load-smoke` |
@@ -97,13 +97,6 @@ cwd 会自动迁移。
 
 默认只读核对四处簿记，不做流程语义审计。升级使用 `source tools/dev/env.sh && tsx tools/repo/sync-dsh.ts --pin <tag>
 --process-review <repo-relative.json>`；证据文件先经人审提交，两个工作树须干净。
-
-**跨破坏性版本的 `--staged`**：当旧 pin 的静态门禁与候选适配互斥（例如 `script-index`/`cordis-health`
-的槽位、锚点或目录清单必须随新 vendor 改写，但旧 vendor 下它们必红）时，经用户显式授权的迁移分支可在
-证据已提交、两个工作树干净的前提下追加 `--staged`。它**只跳过写入簿记前的旧 pin `verify`**，并在候选
-验证前先暂存簿记（使依赖新 `expectedTag` 的 tests/gates 读到最终 pin；失败仍按原字节回滚）；候选
-checkout、`pnpm install`、vendor build、`pnpm test`、built `release-smoke`、最终 `pnpm verify`
-全部保留。使用原因必须写进本次毕业 Note；普通升级不使用该旗标。
 
 **证据文件** = `notes/archived/process/<YYYY-MM-DD>-pin-review-<目标 tag>.json`（与 Note 同目录的机器证据伴生件；入 `archived/manifest.json` 封存）；人审 JSON 必含 `fromSha`、
 `toSha`、`reviewedBy`、`reviewedAt`、`processContractReview`。脚本核对文件受版本控制、字段非空及 SHA

@@ -2,7 +2,7 @@
 
 Status: implemented
 
-> Owns: `tools/dev/setup.ts#nodeFloor`
+> Owns: `tools/dev/setup.ts#nodeSupported`
 > Pin: `tests/checks/gates-negative.test.ts`
 > Supersedes: 无
 

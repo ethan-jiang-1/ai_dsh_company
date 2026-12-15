@@ -26,7 +26,7 @@ Restart the profile you installed into, then start with the same entry point.
 
 ## Runtime contract
 
-- DSH window: `engines.dsh` (`>=0.2.2-rc.5 <0.3.0`). A version outside the window is rejected by
+- DSH window: `engines.dsh` (`>=0.3.0-rc.2 <0.4.0`). A version outside the window is rejected by
   the installer.
 - Node.js requirement: `engines.node` (`^24.22.3 || >=26.13.1`). DSH Desktop bundles a compatible Node runtime;
   for npm-installed `dsh` CLI / `dsh web`, verify `node --version` satisfies `^24.22.3 || >=26.13.1`.
