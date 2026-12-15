@@ -25,6 +25,9 @@ overrides:
   'undici@^8': '8.12.4'
   # 上游 lock 钉在 1.9.0 且带本地 patch；依赖声明是 ^1.9.0，若不 pin 会解析到 1.10.0 让 patch 失效。
   '@earendil-works/pi-ai': '1.9.0'
+  # 0.3.0: vendor lock resolves this range to 2.1.0 while the root lock kept 2.0.3;
+  # pin one version so vendor host compiler does not see two mdast types.
+  'mdast-util-from-markdown': '2.1.0'
   '@deepseek-ai/cosmokit': 'link:vendor/dsh/vendor/cosmokit'
   '@deepseek-ai/schemastery': 'link:vendor/dsh/vendor/schemastery'
 
