@@ -59,3 +59,7 @@ base-backed profile，仍需先 `--from-default-profile web` 才有公司组合�
 
 - 首轮无历史上下文只读盲审（2026-12-16）在门禁边界发现 1 个阻断：裸 `dsh plugin add` 只匹配后随空白/行尾的形态，内联代码里后随反引号或句点的形态会漏过；验证声称的拒绝范围因此过宽。现行判据改为 `dsh plugin add(?![\w-])`，并在 `checkShippedPackage` 与 `checkSourceShape` 两侧都补了反引号/句点的字面负例。
 - 修复后第二轮无历史上下文只读盲审复核全部改动：**APPROVE（blocker=0）**，并确认旧正则会在新旧负例上放行、合法 `dsh plugin --profile company add <spec>` 不被误伤。其后仅按非阻断建议补了句点负例；跨文件共享谓词等建议保留。
+
+## 发布就绪
+
+- 0.14.1 发布候选点：`release: READY 0.14.1 @ b95f6c3d（tgz 136 条目；8 项检查 pass）`。`release --verify --allow-stale-manifest` 在隔离 dev home（`runtime/harness-home` 当时有另一 writer）完成 8/8：verify / coverage / release-smoke / preset / company-entry / client-load / replay / present-catalog。`market-index.staged.json` 仍在场 = 未发布哨兵；`npm publish` 归维护者人工。
