@@ -80,8 +80,13 @@ library 与 `dsh-session-store`/`dsh-session-data`，工具执行器改名为 ro
   `tests/host/workspace/workspace-doors.spec.ts`、`tests/host/index/host-loader-composition.spec.ts`、
   `tests/presets/tool-surface-consistency.spec.ts`。
 - Client/UI/样式：`tests/client/ux/surface-purification.spec.ts`、`tests/client/ui/style-lifecycle.spec.ts`、
-  `tests/client/company-client-lifecycle-and-surface.spec.ts`、`tests/ui/ui-surface.spec.ts`、`tests/repo/structure/single-react.spec.ts`。
-- 回放与发布：`checks/lanes/replay.e2e.ts`（五组 authored 场景）、`checks/lanes/behavior-eval.entry.ts --mock`、
-  `checks/lanes/release.entry.ts`、`pnpm release --verify`、`checks/lanes/client-load.entry.ts` 与隔离观察窗。
+  `tests/client/company-client-lifecycle-and-surface.spec.ts`、`tests/ui/ui-surface.spec.ts`、`tests/repo/structure/single-react.spec.ts`；
+  `checks/lanes/client-load.entry.ts`、`checks/lanes/ui-scene.entry.ts --isolated --audit-layout --slash-check` 与真实观察窗。
+- 真挂载与发布：`checks/lanes/preset.entry.ts`（0.3.0 的 `--dump-config-schema` 超过默认 maxBuffer、上游 CUA
+  runtime-group 的已知嵌套 carrier 诊断已适配）、`checks/lanes/replay.e2e.ts`（五组 authored 场景）、
+  `checks/lanes/behavior-eval.entry.ts --mock`、`checks/lanes/release.entry.ts`、`pnpm release --verify`。
+- 覆盖率与边界：`checks/audit/coverage-ratchet.ts`（本轮补齐 host/client/测试边界的 5 组用例后基线下界不回退）、
+  `tests/client/wiring/attention-observers.spec.ts`、`tests/host/commands/client-diagnostics.spec.ts`、
+  `tests/host/delegation/compliance-guards.spec.ts`、`tests/host/logging/host-observability.spec.ts`、`tests/tools/behavior-eval.spec.ts`。
 - 升 pin 程序：`tests/repo/release/release-foundation.spec.ts` 的 staged 交易用例、`tests/repo/release/hooks-wiring.spec.ts`、
   `checks/gates/vendor-pin.ts` 与 `notes-archived` 证据封存。
