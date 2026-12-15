@@ -14,7 +14,7 @@ Status: implemented
 
 `/company-diagnostics` 在所有 profile 默认注册；只读 `status`/无参输出与原有 `client-error` 写入共同可用。移除 `devOnly` 选项及其 `DSH_COMPANY_DEV` / `DSH_COMPANY_DIAGNOSTICS` 环境分支，不再以环境变量隐藏自检。
 
-- `status` 仍只读：workspace 只显示目录 basename，数据闸门、writer lease、preset 挂载健康、派生索引体积、最近客户端错误与宿主事件；错误文本里的主机绝对路径经 `sanitizeHostPath` 归一为相对锚点/`<host-path>`，凭据类 token 经 `redactLogText` 脱敏。
+- `status` 仍只读：workspace 只显示目录 basename，数据闸门、writer lease、preset 挂载健康、客户端模块图依赖健康（缺失 `dsh.client.inject` 包会点名，见 [client-module-readiness](./2026-12-16-client-module-readiness-diagnostics.md)）、派生索引体积、最近客户端错误与宿主事件；错误文本里的主机绝对路径经 `sanitizeHostPath` 归一为相对锚点/`<host-path>`，凭据类 token 经 `redactLogText` 脱敏。
 - `client-error` 仍是受限写入：URI-encoded JSON 有界输入、字段白名单、单文件 256 KiB 轮转、落 `<DSH_HOME>/logs/`（不写公司盘，也不进会话事件）；脱敏只覆盖 `token=`/Bearer/`sk-` 模式，不承诺抹掉其他业务上下文或未匹配凭据。
 - 浏览器错误环经同一个命令持续落盘（其良性通知边界仍按 [benign-notices](../bug-fix/2026-11-13-client-error-ring-benign-notices.md) 执行）；命令缺席时的客户端短路只保留为 host 半场缺失的防御路径。
 - 把 `/company-diagnostics` 放回生产斜杠走查单；用户文档（根 README、pack README、安装手册）说明它是默认自检入口，并说明日志可能含错误上下文。
@@ -33,6 +33,7 @@ Status: implemented
 ## 验证
 
 - [`tests/host/commands/client-diagnostics.spec.ts`](../../../tests/host/commands/client-diagnostics.spec.ts)：无 dev 环境也默认注册；`status` 只显 workspace basename，含 `/Users/...` 的 host/client 错误经 `sanitizeHostPath` 变为相对锚点/`<host-path>`（不再回显主机路径）。
+- [`tests/host/startup/client-readiness.spec.ts`](../../../tests/host/startup/client-readiness.spec.ts)：主机侧点名 client 模块图的缺失依赖/本包行，`/company-diagnostics` 的客户端模块行由其 `report()` 提供。
 - [`tests/host/index/host-composition.spec.ts`](../../../tests/host/index/host-composition.spec.ts)：生产命令面含 `company-diagnostics`；停写/轮转/脱敏回归继续通过。
 - [`tests/session/probe-steps.spec.ts`](../../../tests/session/probe-steps.spec.ts)：5 条生产斜杠走查单包含 `/company-diagnostics`。
 - [`checks/lanes/ui-scene.entry.ts`](../../../checks/lanes/ui-scene.entry.ts)：真页面 client-error-chain 无 dev 开关也断言早于首消息与会话内错误均落盘；恢复 dev-only 或去掉默认注册即红。

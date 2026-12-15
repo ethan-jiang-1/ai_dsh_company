@@ -264,7 +264,8 @@ export const HOST_CJK_RATCHET = new Map<string, number>([
   ['packages/company-pack/src/index.ts', 88], // host 入口（盲审 finding 7：此前完全跳过扫描；88 = 模板片段计数）
   ['packages/company-pack/src/host/commands/blocked-text.ts', 5],
   // 31（2026-11-28）：dim10 新增 `/company-diagnostics [status]` 双语运行态自检摘要（zh+en 成对）。
-  ['packages/company-pack/src/host/commands/client-diagnostics.ts', 31],
+  // 40（2026-12-16）：新增 Web client 模块图健康行（四态 + 缺失 inject 包点名，zh+en 成对）。
+  ['packages/company-pack/src/host/commands/client-diagnostics.ts', 40],
   ['packages/company-pack/src/host/commands/deliverable-path.ts', 7],
   // 13（2026-12-04）：BUG-478 补齐 catalog 写回失败的成对提示（zh+en）。
   // 15（2026-12-09）：BUG-656 账本存法映射成用户话术（应用存储 / 工作区文件，zh+en 各一组）。

@@ -199,7 +199,7 @@ try {
   check('官方 init 的 dependencies 是对象', typeof initialized.dependencies === 'object' && initialized.dependencies !== null)
   check('官方 init 不写 patchReload', !Object.hasOwn(initialized.dsh?.profile ?? {}, 'patchReload'))
 
-  console.log('④ built dsh plugin add file:<tarball>')
+  console.log('④ built dsh plugin --profile company add file:<tarball>')
   await run(process.execPath, [cli, 'plugin', '--profile', PROFILE, 'add', `file:${tarball}`], { timeoutMs: 180_000 })
   console.log('④b 同版本重复安装（幂等）')
   await run(process.execPath, [cli, 'plugin', '--profile', PROFILE, 'add', `file:${tarball}`], { timeoutMs: 180_000 })

@@ -3,7 +3,8 @@
  *
  * 为什么：
  * 1. `status`（或无参）：把 `workspace`、数据闸门（`dataBlocked` + 原因）、`presetHealth.report()`
- *    （点名 broken preset）、`<DSH_HOME>/cache/company` 派生索引体积与最近客户端错误环摘要合并成
+ *    （点名 broken preset）、客户端模块图依赖健康（点名 PENDING 的缺失 inject 包）、
+ *    `<DSH_HOME>/cache/company` 派生索引体积与最近客户端错误环摘要合并成
  *    一条只读双语命令，运维/用户在会话里敲一下即可自检，不必切终端跑探针。
  * 2. `client-error <uri-encoded JSON>`：client 没有往 session 追加事件的合法通道，经
  *    `remote.commands.execute` 调本命令追加一行到 `logs/company-client-errors.log`（字段白名单、
@@ -15,6 +16,7 @@ import { basename, join } from 'node:path'
 import { registerLocalizedCommand } from './localized-command.ts'
 import type { CompanyLanguageState } from '../language/company-language.ts'
 import type { PresetHealth } from '../startup/preset-health.ts'
+import type { ClientReadiness } from '../startup/client-readiness.ts'
 import { appendRotatingLine } from '../logging/rotating-log.ts'
 import { HOST_LOG_REL, redactLogText, type CompanyHostLogger, type HostLogEntry } from '../logging/host-observability.ts'
 import { sanitizeHostPath } from '../../lib/shared/path-sanitize.ts'
@@ -41,6 +43,7 @@ export interface ClientDiagnosticsOptions {
   readonly blockedReasonEn?: string
   readonly hostLog?: Pick<CompanyHostLogger, 'recent' | 'count'>
   readonly leaseStatus?: () => CompanyLeaseStatus
+  readonly clientReadiness?: Pick<ClientReadiness, 'report'>
 }
 
 const redact = redactLogText
@@ -143,6 +146,7 @@ export function registerClientDiagnostics(
     const health = options.presetHealth !== undefined
       ? await options.presetHealth.report()
       : { ready: false, broken: [] as readonly string[] }
+    const client = options.clientReadiness?.report()
     const cache = readCacheSummary(dshHome)
     const errors = readRecentErrorSummary(dshHome)
     const hostEvents = readHostLogSummary(dshHome, options.hostLog)
@@ -175,6 +179,15 @@ export function registerClientDiagnostics(
         : health.broken.length === 0
           ? 'healthy (0 broken)'
           : `BROKEN (${String(health.broken.length)}): ${health.broken.join('; ')}`
+      const clientLine = client === undefined
+        ? 'not checked'
+        : client.state === 'ready'
+          ? `ready (${String(client.present.length)}/${String(client.expected.length)} declared dependencies present)`
+          : client.state === 'missing-dependencies'
+            ? `PENDING (missing ${client.missing.join(', ')})`
+            : client.state === 'company-row-missing'
+              ? `company row absent (${client.packageName})`
+              : 'unavailable (no clientModules service)'
       const cacheLine = `${formatBytes(cache.bytes)} (${String(cache.files)} file(s) in ${CACHE_COMPANY_REL})`
       const errorLine = errors.count === 0
         ? `0 entries (${CLIENT_ERRORS_REL})`
@@ -185,6 +198,7 @@ export function registerClientDiagnostics(
         `- data gate: ${gateLine}`,
         `- writer lease: ${leaseLine}`,
         `- presets: ${presetLine}`,
+        `- client modules: ${clientLine}`,
         `- search cache: ${cacheLine}`,
         `- client errors: ${errorLine}`,
         ...hostEventLines,
@@ -198,12 +212,21 @@ export function registerClientDiagnostics(
       : health.broken.length === 0
         ? '全部正常（0 broken）'
         : `挂载失败（${String(health.broken.length)}）：${health.broken.join('；')}`
+    const clientZh = client === undefined
+      ? '未检查'
+      : client.state === 'ready'
+        ? `就绪（${String(client.present.length)}/${String(client.expected.length)} 条声明依赖在场）`
+        : client.state === 'missing-dependencies'
+          ? `PENDING（缺 ${client.missing.join(', ')}）`
+          : client.state === 'company-row-missing'
+            ? `公司客户端行缺失（${client.packageName}）`
+            : '不可用（无 clientModules 服务）'
     const cacheZh = `${formatBytes(cache.bytes)}（${CACHE_COMPANY_REL} 共 ${String(cache.files)} 个文件）`
     const errorZh = errors.count === 0
       ? `0 条（${CLIENT_ERRORS_REL}）`
       : `共 ${String(errors.count)} 条；最近 ${errors.latest ?? '-'}`
     return sanitizeHostPath([
-      `公司运行态自检：\n- workspace：${ws ?? '(unset)'}\n- 数据闸门：${gateZh}\n- writer lease: ${leaseLine}\n- 预设挂载：${presetZh}\n- 派生索引：${cacheZh}\n- 客户端错误环：${errorZh}`,
+      `公司运行态自检：\n- workspace：${ws ?? '(unset)'}\n- 数据闸门：${gateZh}\n- writer lease: ${leaseLine}\n- 预设挂载：${presetZh}\n- 客户端模块：${clientZh}\n- 派生索引：${cacheZh}\n- 客户端错误环：${errorZh}`,
       ...hostEventLines,
     ].join('\n'))
   }

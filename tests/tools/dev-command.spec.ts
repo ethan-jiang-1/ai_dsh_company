@@ -32,7 +32,7 @@ describe('包管理器形式（BUG-271）', () => {
     expect(devCommandInText('dsh: pnpm was not found; install pnpm and make it available on PATH.', { scripts: SCRIPTS })).toBeUndefined()
     expect(devCommandInText('pnpm must be on PATH', { scripts: SCRIPTS })).toBeUndefined()
     expect(devCommandInText('pnpm install', { scripts: SCRIPTS })).toBeUndefined()
-    expect(devCommandInText('dsh plugin add dsh-company-pack', { scripts: SCRIPTS })).toBeUndefined()
+    expect(devCommandInText('dsh plugin --profile company add dsh-company-pack', { scripts: SCRIPTS })).toBeUndefined()
   })
 })
 

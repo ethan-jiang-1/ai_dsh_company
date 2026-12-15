@@ -14,7 +14,7 @@
  *   - `node|tsx|ts-node <dir>/…` 认 `tools|checks|tests|probes/`（probes 是仓内 dev 入口，BUG-272）；
  *   - `tools/dev/env.sh`（可带 `bash`/`source`/`./`）算 dev 命令。
  *
- * 不认（防假阳）：`pnpm must be on PATH` 这类散文（`must` 不是脚本名）、`dsh plugin add`（安装器命令）。
+ * 不认（防假阳）：`pnpm must be on PATH` 这类散文（`must` 不是脚本名）、`dsh plugin --profile <name> add`（安装器命令）。
  */
 
 /** 仓内 dev 入口目录（`node <dir>/…` 判据）。 */

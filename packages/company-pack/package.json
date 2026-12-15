@@ -70,6 +70,7 @@
     "@deepseek-ai/dsh-agent-preset-registry": "^0.3.0-rc.2",
     "@deepseek-ai/dsh-browser-use": "^0.3.0-rc.2",
     "@deepseek-ai/dsh-client-locale": "^0.3.0-rc.2",
+    "@deepseek-ai/dsh-client-modules": "^0.3.0-rc.2",
     "@deepseek-ai/dsh-client-resources": "^0.3.0-rc.2",
     "@deepseek-ai/dsh-client-shortcuts": "^0.3.0-rc.2",
     "@deepseek-ai/dsh-client-store": "^0.3.0-rc.2",
@@ -132,6 +133,9 @@
     "@deepseek-ai/dsh-browser-use": {
       "optional": true
     },
+    "@deepseek-ai/dsh-client-modules": {
+      "optional": true
+    },
     "@deepseek-ai/dsh-experimental-browser-use-playwright-mcp": {
       "optional": true
     }
@@ -143,6 +147,7 @@
     "@deepseek-ai/dsh-api-session-controller": "workspace:*",
     "@deepseek-ai/dsh-api-workspace-files": "workspace:*",
     "@deepseek-ai/dsh-client-locale": "workspace:*",
+    "@deepseek-ai/dsh-client-modules": "workspace:*",
     "@deepseek-ai/dsh-client-resources": "workspace:*",
     "@deepseek-ai/dsh-client-shortcuts": "workspace:*",
     "@deepseek-ai/dsh-client-store": "workspace:*",

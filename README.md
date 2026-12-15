@@ -31,16 +31,17 @@
 · DSH 里已配好模型凭据（**Settings → Models** 填 DeepSeek API Key）。
 Desktop 自带 Node/pnpm；命令行版 DSH 需 Node `^24.22.3 || >=26.13.1` 且 pnpm 在 PATH（或 `corepack enable pnpm`）。
 
-**第一条命令**：`dsh --version`——确认 DSH 在版本窗口内；安装本身是界面操作，见下面三步。
+**第一条命令**：`dsh --version`——确认 DSH 在版本窗口内；安装本身是界面操作，见下面四步。
 
 1. 打开 DSH 的 **Plugins** 页 → **Add plugin**，输入包名 `dsh-company-pack`；未发布时粘贴安装包
    （`.tgz`）的**绝对路径**——本版本尚未发布到 registry，没有包名可装时向发布方索取安装包（没有渠道就去仓库 issue 要）。
-2. 若提示重启，按提示重启**当前这个 profile**（DSH 里的一套已装插件与配置）；装进哪个入口，就从哪个入口启动。
-3. 用同一个入口重新打开 DSH。
+2. 安装完成页点 **Enable now**（或到 **Plugins → Installed plugins** 打开本包开关）。只出现在已安装列表不算装好：DSH 0.3.0 的外部插件安装默认仍为关闭。
+3. 若提示重启，按提示重启**当前这个 profile**（DSH 里的一套已装插件与配置）；装进哪个入口，就从哪个入口启动。
+4. 用同一个入口重新打开 DSH。
 
-**装好的标志**：安装当下（重启前）Plugins 页显示「Dream Team Company Pack」（`dsh-company-pack`）已安装；**重启后**本包默认精简左侧栏并隐藏 Plugins 页（`ui-plugin-manager: disabled`），以三样界面变化为准：① 侧栏品牌变成「DSH 梦之队」；② 新建会话默认角色是「梦之队 CEO」；③ 右栏菜单里出现公司页签。命令行安装、升级与卸载见《安装手册》§六/§八与附录 A。
+**装好的标志**：安装当下（重启前）Plugins 页显示「Dream Team Company Pack」（`dsh-company-pack`）且开关为**启用**；**重启后**本包默认精简左侧栏并隐藏 Plugins 页（`ui-plugin-manager: disabled`），以三样界面变化为准：① 侧栏品牌变成「DSH 梦之队」；② 新建会话默认角色是「梦之队 CEO」；③ 右栏菜单里出现公司页签。命令行安装、升级与卸载见《安装手册》§六/§八与附录 A。
 
-![安装当下（重启前）Plugins 页：Installed plugins 里 Dream Team Company Pack 已启用](docs/assets/readme-plugins.png)
+![安装当下（重启前，点完 Enable now）Plugins 页：Installed plugins 里 Dream Team Company Pack 已启用](docs/assets/readme-plugins.png)
 
 ## 第一次经营一家公司
 
@@ -83,6 +84,6 @@ Desktop 自带 Node/pnpm；命令行版 DSH 需 Node `^24.22.3 || >=26.13.1` 且
 ## 更多
 
 - **完整安装与使用手册**：[安装手册](./_dist/安装手册.md)（与最新导出的发布版同版本；HEAD 未导出的改动以本 README / pack README 为准；tarball 与手册同目录分发，两件套）
-- **出问题了**：先在公司会话里输入 `/company-diagnostics` 看运行态摘要（workspace、数据闸门、preset 挂载、租约与最近错误），再看手册 §九；仍不行去 [仓库 issue](https://github.com/ethan-jiang-1/ai_dsh_company/issues) 提问
+- **出问题了**：先在公司会话里输入 `/company-diagnostics` 看运行态摘要（workspace、数据闸门、preset 挂载、客户端模块图与缺失 inject、租约与最近错误），再看手册 §九；仍不行去 [仓库 issue](https://github.com/ethan-jiang-1/ai_dsh_company/issues) 提问
 - **开发者 / 维护者**（从源码构建、跑门禁、改角色内容）：先读 [源码 handoff](./docs/guides/repo-handoff.md)；**本仓库是维护者源码 handoff，不随仓库分发可安装 tarball**（`_dist/*.tgz` gitignored）——收件人两件套由 `pnpm release --prepare` 生成；维护者首跑含 vendor 构建（分钟级），与收件人的 5 分钟安装是两条路。
 - **Agent / 机制**：[AGENTS.md](./AGENTS.md) · [文档入口](./docs/README.md) · License: MIT

@@ -82,13 +82,14 @@ export function renderInstallManual(input: InstallManualInput): string {
 2. 进入 **Plugins** 页 → **Add plugin**。
 3. 输入包名 ${q('dsh-company-pack')}（发布后），或粘贴安装包 ${q(input.tarballName)} 的**绝对路径**
    （未发布期；没有安装包时向发布方索取。该入口接受包名、Git、tarball、本地目录）。
-4. 安装完成后确认结果是 ${q('application: applied')}；若提示重启/刷新，按提示重启**当前 profile**
+4. 安装成功后，在完成页点 **Enable now**（若已完成页已关闭，到 **Plugins → Installed plugins** 打开本包开关）。
+   只“已安装”不会生效：DSH 0.3.0 的外部插件安装默认仍为关闭。启用后若提示重启/刷新，按提示重启**当前 profile**
    （浏览器模块不会热加载）。
 
 **装好的三个可见标志（都在界面上，不用命令）**：
 
 - 装完当下（重启前）Plugins 页的 **Installed plugins** 里出现「Dream Team Company Pack」（包名 ${q('dsh-company-pack')}），
-  状态为已安装；**重启后**本包默认精简左侧栏并隐藏 Plugins 页（${q('ui-plugin-manager: disabled')}），后续以以下三项界面标志为准：
+  **开关为启用**；**重启后**本包默认精简左侧栏并隐藏 Plugins 页（${q('ui-plugin-manager: disabled')}），后续以以下三项界面标志为准：
 - 侧栏品牌变成「DSH 梦之队」；
 - 新建会话的默认角色是「CEO」，右栏菜单里出现公司页签（作战室 / 档案室，清单以界面为准）。
 
@@ -97,8 +98,8 @@ Desktop 用的是它自己的内置 profile，界面上不需要你输入名字�
 CLI 的 ${q('--profile')} 只覆盖它能碰到的那一个，装错不会出现在 App 里。**已有 profile 时不要用**
 ${q('--from-default-profile')}——它会替换该 profile 的依赖与用户 patch。
 
-三个成功（排障时分开核）：安装命令成功 → dependency 写入 → 进 ${q('dsh.profile.bundles')}；
-只有第三个让功能存在。GUI 装完以 Plugins 页显示“已安装/启用”为准；机器核对见附录 B。
+三个成功（排障时分开核）：安装命令/完成页操作成功 → dependency 写入并 **Enable now 启用** → 进 ${q('dsh.profile.bundles')}；
+只有第三个让功能存在。GUI 装完以 **Installed plugins 开关为启用**为准（只“已安装”不生效）；机器核对见附录 B。
 
 ## 四、第一次经营一家公司
 
@@ -208,8 +209,9 @@ ${b}${b}${b}
 | 现象 | 原因与处理 |
 |---|---|
 | 发消息报凭据错误（${q('INVALID_CREDENTIAL')} / ${q('API key ... is blank')}） | 没配模型凭据或 key 无效：**Settings → Models** 填 DeepSeek API Key，保存即生效 |
-| 装完在界面看不到 | 确认装的是当前 profile/当前 App（Desktop 与 web 是两个 profile）；重启 profile；看启动 stderr 的 ${q('did not activate')} |
+| 装完在界面看不到 | 确认装的是当前 profile/当前 App（Desktop 与 web 是两个 profile）；确认完成页已点 **Enable now** 或 **Installed plugins** 开关已打开；重启 profile；再看启动 stderr 的 ${q('did not activate')} 与 ${q('/company-diagnostics')} 的客户端模块图 |
 | 刷新后什么都没出现 | 浏览器不热加载模块：重启 profile（Desktop 重启 App），再硬刷新页面 |
+| 页面少页签/品牌，公司客户端像没加载 | 看 ${q('/company-diagnostics')} 的“客户端模块”行：PENDING 会点名缺失的 ${q('dsh.client.inject')} 包；缺包就安装/启用对应 web 包后重载；启动日志里 ${q('company-pack: client half may stay PENDING')} 同义 |
 | 版本不匹配，安装被拒 | 先 ${q('dsh --version')} 升到 ${q('engines.dsh')} 窗口内；不要用 ${q('allow-version')} 绕过 |
 | CLI 报包管理器缺失 | 这是 DSH 安装/运行时的问题，按 DSH 文档修；npm CLI / ${q('dsh web')} 的 Plugins 页需要 pnpm 在 PATH（Desktop 用内置 pnpm） |
 | 首屏要求 Choose workspace | 启动时没有 workspace：从项目目录启动、设 ${q('DSH_COMPANY_HOME')}，或在 picker 里选 |

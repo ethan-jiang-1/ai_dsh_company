@@ -372,8 +372,19 @@ export function checkShippedPackage({
     const target = posix.normalize(posix.join('package', String(link.split('#')[0])))
     if (!target.startsWith('package/') || !entrySet.has(target)) problems.push(`README: 相对链接出包或不存在：${link}`)
   }
+  if (!readme.includes('Enable now')) {
+    problems.push('README: 未说明应用内安装完成后的 Enable now 步骤（DSH 0.3.0 的外部插件默认 installed-but-off）')
+  }
+  if (/(^|[^\w-])dsh plugin add(?:\s|$)/.test(readme)) {
+    problems.push('README: 裸 `dsh plugin add` 不可执行（CLI 安装必须带 --profile 且先建 web profile；见安装手册附录 A）')
+  }
   if (readme.includes('pnpm')) {
-    if (!readme.includes('dsh plugin add')) problems.push('README: 提 pnpm 但没给 DSH 插件安装入口（dsh plugin add）')
+    if (!readme.includes('dsh plugin --profile')) {
+      problems.push('README: 提 pnpm 但没给带 --profile 的 DSH 插件安装入口（CLI 安装必须选择 profile）')
+    }
+    if (!readme.includes('--from-default-profile')) {
+      problems.push('README: CLI 安装未说明 web profile 初始化（--from-default-profile）')
+    }
     if (!readme.includes('dsh: pnpm was not found')) problems.push('README: 提 pnpm 但没给 DSH 的缺包管理器诊断（dsh: pnpm was not found…）')
   }
   for (const entry of entries.filter(item => TEXT_FACE.test(item))) {
@@ -418,8 +429,19 @@ export function checkSourceShape({
     const target = posix.normalize(String(link.split('#')[0]))
     if (target.startsWith('..') || !exists(target)) problems.push(`source README.shipped: 相对链接出包或不存在：${link}`)
   }
+  if (!readme.includes('Enable now')) {
+    problems.push('source README.shipped: 未说明应用内安装完成后的 Enable now 步骤（DSH 0.3.0 的外部插件默认 installed-but-off）')
+  }
+  if (/(^|[^\w-])dsh plugin add(?:\s|$)/.test(readme)) {
+    problems.push('source README.shipped: 裸 `dsh plugin add` 不可执行（CLI 安装必须带 --profile 且先建 web profile）')
+  }
   if (readme.includes('pnpm')) {
-    if (!readme.includes('dsh plugin add')) problems.push('source README.shipped: 提 pnpm 但没给 DSH 插件安装入口（dsh plugin add）')
+    if (!readme.includes('dsh plugin --profile')) {
+      problems.push('source README.shipped: 提 pnpm 但没给带 --profile 的 DSH 插件安装入口（CLI 安装必须选择 profile）')
+    }
+    if (!readme.includes('--from-default-profile')) {
+      problems.push('source README.shipped: CLI 安装未说明 web profile 初始化（--from-default-profile）')
+    }
     if (!readme.includes('dsh: pnpm was not found')) problems.push('source README.shipped: 提 pnpm 但没给 DSH 的缺包管理器诊断')
   }
   const manifest = JSON.parse(readFile('package.json')) as ShippedPackageJson

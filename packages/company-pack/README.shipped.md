@@ -9,10 +9,16 @@ tooling are intentionally not part of the package.
 ## Install
 
 In DSH, open **Plugins → Add plugin** and enter `dsh-company-pack` (registry) or the absolute path of
-the tarball (manual distribution). The same operation from the CLI is:
+the tarball (manual distribution). When the install finishes, press **Enable now** on the completion
+screen (or switch the bundle on under **Installed plugins**). Closing that screen leaves the bundle
+installed but off; an installed-only bundle does not run.
+
+For a CLI web profile, initialize the `company` profile from the web template and add the package
+(run the first command only when the profile does not exist; it replaces an existing profile):
 
 ```sh
-dsh plugin add dsh-company-pack
+dsh --profile company --from-default-profile web --dump-default-config
+dsh plugin --profile company add <tarball-or-registry-spec>
 ```
 
 The DSH plugin installer uses pnpm. DSH Desktop bundles pnpm; for the npm-installed CLI, pnpm must be
@@ -43,7 +49,7 @@ Restart the profile you installed into, then start with the same entry point.
 
 - `dsh --profile company --dump-config` lists the `company-client` row (the session-search group was removed on 2026-12-01, see the Note).
 - Starting the profile produces no `did not activate` / `skipping profile bundle` diagnostics.
-- Before restarting, the Plugins page shows `Dream Team Company Pack` installed; after restarting into the
+- Before restarting, the Plugins page shows `Dream Team Company Pack` **enabled**; after restarting into the
   company profile, `cordis.patch.yml` disables `ui-plugin-manager` to streamline the sidebar, so verify via
   the sidebar brand, default `ceo` preset, right-sidebar company tabs, and zero broken preset diagnostics in
   startup logs.
@@ -51,8 +57,9 @@ Restart the profile you installed into, then start with the same entry point.
 ## Diagnostics
 
 In a company session, `/company-diagnostics` (or `/company-diagnostics status`) prints a read-only
-summary of the workspace basename, data gate, writer lease, preset mount health, derived cache size
-and recent client/host errors (host paths are normalized before display). Browser errors are
+summary of the workspace basename, data gate, writer lease, preset mount health, the web client module
+graph (missing declared `dsh.client.inject` packages are named), derived cache size and recent
+client/host errors (host paths are normalized before display). Browser errors are
 appended to `<DSH_HOME>/logs/company-client-errors.log` (token-like values redacted, rotated at
 256 KiB). The log is local and may still contain error context; treat it as sensitive and remove it
 if you no longer need it. Company state under the workspace is not touched.

@@ -14,7 +14,7 @@ kind: "package-reference"
 ## Install
 
 在 DSH 的 **Plugins** 页 → **Add plugin** 安装：已发布版本输入包名 `dsh-company-pack`；未发布期粘贴
-tarball 的**绝对路径**。按提示重启正在使用的 profile，之后用同一个入口启动——装进哪个 profile，
+tarball 的**绝对路径**。安装成功后，必须在完成页点 **Enable now**（或到 **Plugins → Installed plugins** 打开本包开关）；DSH 0.3.0 的外部插件安装默认仍为关闭，只“已安装”不会生效。按提示重启正在使用的 profile，之后用同一个入口启动——装进哪个 profile，
 就从哪个入口启动，不要换到别处。
 
 完整安装、装好的标志、第一次怎么用、升级、备份、卸载与回退见《安装手册》
@@ -24,8 +24,8 @@ tarball 的**绝对路径**。按提示重启正在使用的 profile，之后用
 
 - `dsh --profile company --dump-config`：能看到 `company-client` 行（会话检索组已于 2026-12-01 摘除，见 [Note](../../notes/implemented/architecture/2026-12-01-session-search-unmounted.md)）；
 - 真启动一次：stderr 没有 `did not activate` / `skipping profile bundle`；
-- 安装当下（重启前）Plugins 页可见 bundle 已装；重启进入公司组合后本包禁用 `ui-plugin-manager` 精简左侧栏，改以侧栏品牌、默认 CEO 角色、右栏公司页签及启动日志零 broken preset（十一条 preset 均正常）为准；
-- 应用内安装的结果是 `application: applied`，或 `restart-required`（按提示重启后再验）；`failed` 才是失败。
+- 安装当下（重启前）Plugins 页 **Installed plugins** 里本包开关为**启用**；重启进入公司组合后本包禁用 `ui-plugin-manager` 精简左侧栏，改以侧栏品牌、默认 CEO 角色、右栏公司页签及启动日志零 broken preset（十一条 preset 均正常）为准；
+- 安装完成后点完成页 **Enable now**（或打开 Installed plugins 开关）。安装操作返回 `application: applied` 只证明依赖已装，**开关未开/没有进 `dsh.profile.bundles` 不算装好**；`restart-required` 按提示重启后再验。
 
 ## 交付形态
 
@@ -53,13 +53,13 @@ tarball 的**绝对路径**。按提示重启正在使用的 profile，之后用
 
 ## 排障
 
-- **装完看不到**：确认装的是当前 profile/当前 App（Desktop 与 web 是两个 profile）；重启 profile；
+- **装完看不到**：确认装的是当前 profile/当前 App（Desktop 与 web 是两个 profile）；确认完成页已点 **Enable now**（或 **Installed plugins** 开关已打开）；重启 profile；
   看启动 stderr 的 `did not activate` / `skipping profile bundle`。
 - **装不上/版本门**：先 `dsh --version` 确认在 `engines.dsh` 窗口内；不匹配时升级 DSH，不要用
   `allow-version` 绕过。
 - **CLI 报包管理器缺失**：npm CLI 路径需要 pnpm 在 PATH（或 `corepack enable pnpm`）；Desktop 用内置 pnpm。
 - **workspace 没出现**：从项目目录启动或设 `DSH_COMPANY_HOME`；无 workspace 时 Host 故意不写，等 DSH picker。
-- **想先看运行态/最近错误**：在公司会话里输入 `/company-diagnostics`（`status` 可省略），只读返回 workspace basename、数据闸门、writer lease、preset 挂载、索引体积与最近错误；浏览器错误持续写入 `<DSH_HOME>/logs/company-client-errors.log`（token 模式脱敏、256 KiB 轮转；仍可能含错误上下文，按本地敏感日志处理）。
+- **想先看运行态/最近错误**：在公司会话里输入 `/company-diagnostics`（`status` 可省略），只读返回 workspace basename、数据闸门、writer lease、preset 挂载、客户端模块图（缺失的客户端 inject 包会点名）、索引体积与最近错误；浏览器错误持续写入 `<DSH_HOME>/logs/company-client-errors.log`（token 模式脱敏、256 KiB 轮转；仍可能含错误上下文，按本地敏感日志处理）。
 
 ## What it contributes
 
@@ -75,7 +75,7 @@ tarball 的**绝对路径**。按提示重启正在使用的 profile，之后用
 ## Market / discovery
 
 市场是 DSH 的实验能力（Plugins → Experimental plugins → Custom plugin indexes / 自定义插件索引）。**安装不依赖它**：
-拿到包名/版本直接 `dsh plugin add`，或应用内 Plugins 页的 Add plugin 输入包名。
+安装入口以应用内 Plugins 页 **Add plugin** 为准；CLI 安装须先有 web profile，再按手册附录 A 使用带 `--profile` 的 `dsh plugin` 命令。
 本版本尚未发布到 registry，索引源由发布方在发布后提供；未发布前不提供加源指引。
 
 ## Configuration

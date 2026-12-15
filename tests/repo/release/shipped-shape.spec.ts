@@ -68,7 +68,8 @@ const PLATFORM = [
 const README = [
   '# dsh-company-pack',
   '',
-  '安装：DSH Plugins → Add plugin，或 `dsh plugin add dsh-company-pack`。',
+  '安装：DSH Plugins → Add plugin；安装完成后点 **Enable now**。',
+  'CLI：先 `dsh --profile company --from-default-profile web --dump-default-config`，再 `dsh plugin --profile company add <spec>`。',
   'DSH 插件安装器使用 pnpm；缺 pnpm 时 CLI 打印 `dsh: pnpm was not found; install pnpm and make it available on PATH.`。',
   'react / react-jsx-runtime 由 web platform baseline 提供。',
   '',
@@ -214,11 +215,23 @@ describe('shipped package 形状判据（C13）', () => {
     expect(problems.some(problem => problem.includes('peerDependencies'))).toBe(true)
   })
 
-  it('README 提 pnpm 必须给安装入口与 DSH 诊断（BUG-218）', () => {
+  it('README 提 pnpm 必须给带 profile 的安装入口、web profile 初始化、Enable now 与 DSH 诊断（BUG-218/2026-12-16）', () => {
     const input = fixture({ texts: { 'package/README.md': '# x\n\npnpm 需在 PATH。\n' } })
     const problems = checkShippedPackage(input)
-    expect(problems.some(problem => problem.includes('dsh plugin add'))).toBe(true)
+    expect(problems.some(problem => problem.includes('Enable now'))).toBe(true)
+    expect(problems.some(problem => problem.includes('带 --profile'))).toBe(true)
+    expect(problems.some(problem => problem.includes('--from-default-profile'))).toBe(true)
     expect(problems.some(problem => problem.includes('缺包管理器诊断'))).toBe(true)
+  })
+
+  it('README 不得把裸 dsh plugin add 当作可执行安装入口', () => {
+    const input = fixture({
+      texts: {
+        'package/README.md': README.replace('dsh plugin --profile company add', 'dsh plugin add'),
+      },
+    })
+    const problems = checkShippedPackage(input)
+    expect(problems.some(problem => problem.includes('裸 `dsh plugin add` 不可执行'))).toBe(true)
   })
 
   it('manifest 不得带 devDependencies/workspace 协议（BUG-219）', () => {
@@ -454,7 +467,7 @@ describe('shipped package 形状判据（C13）', () => {
     const base = mkdtempSync(join(tmpdir(), 'source-shape-ok-'))
     const write = (rel: string, text: string) => { mkdirSync(join(base, rel, '..'), { recursive: true }); writeFileSync(join(base, rel), text) }
     write('package.json', `${JSON.stringify({ dsh: { bundle: { patch: EXPECTED_PATCH } }, files: ['content/**', 'presets/**', 'locale/*.json', 'LICENSE'] })}\n`)
-    write('README.shipped.md', '# x\n\n[home](https://example.com)\ndsh plugin add\ndsh: pnpm was not found; install pnpm and make it available on PATH.\n')
+    write('README.shipped.md', '# x\n\n[home](https://example.com)\nEnable now\n`dsh --profile company --from-default-profile web --dump-default-config`\n`dsh plugin --profile company add <spec>`\ndsh: pnpm was not found; install pnpm and make it available on PATH.\n')
     const deliveryRefs = REQUIRED_SHIPPED
       .filter(rel => /^content\/delivery-modes\/.*\/delivery-rules\.json$/.test(rel))
       .flatMap((rel) => {
@@ -511,7 +524,8 @@ describe('shipped package 形状判据（C13）', () => {
     writeFileSync(join(base, 'content/a.md'), 'see tests/x.spec.ts\n')
     const problems = checkSourceShape({ packDir: base })
     expect(problems.some(problem => problem.includes('出包'))).toBe(true)
-    expect(problems.some(problem => problem.includes('dsh plugin add'))).toBe(true)
+    expect(problems.some(problem => problem.includes('Enable now'))).toBe(true)
+    expect(problems.some(problem => problem.includes('带 --profile'))).toBe(true)
     expect(problems.some(problem => problem.includes('缺包管理器诊断'))).toBe(true)
     expect(problems.some(problem => problem.includes('presets/missing.yml'))).toBe(true)
     expect(problems.some(problem => problem.includes('files glob presets/**'))).toBe(true)
@@ -553,7 +567,7 @@ describe('sanitizer 与字节工具', () => {
   it('source shape 扫 dev 命令：包管理器形式（BUG-271）', () => {
     const packDir = join(ROOT, 'packages/company-pack')
     const readmeWith = (text: string) => (rel: string) => rel === 'README.shipped.md'
-      ? `${text}\ndsh plugin add dsh-company-pack\ndsh: pnpm was not found; install pnpm and make it available on PATH.\n`
+      ? `${text}\nEnable now\ndsh --profile company --from-default-profile web --dump-default-config\ndsh plugin --profile company add dsh-company-pack\ndsh: pnpm was not found; install pnpm and make it available on PATH.\n`
       : readFileSync(join(packDir, rel), 'utf8')
     for (const command of ['pnpm -s test', 'pnpm exec vitest run', 'npm run test', 'npx vitest', 'node probes/browser-visual/cdp-probe.mjs']) {
       const problems = checkSourceShape({ packDir, readFile: readmeWith(`# x\n\n${command}\n`) })
@@ -567,9 +581,20 @@ describe('sanitizer 与字节工具', () => {
   it('source shape 扫 dev 命令：probes 目录（BUG-272）', () => {
     const packDir = join(ROOT, 'packages/company-pack')
     const problems = checkSourceShape({ packDir, readFile: rel => rel === 'README.shipped.md'
-      ? '# x\n\nnode probes/browser-visual/cdp-probe.mjs\ndsh plugin add dsh-company-pack\ndsh: pnpm was not found; install pnpm and make it available on PATH.\n'
+      ? '# x\n\nnode probes/browser-visual/cdp-probe.mjs\nEnable now\ndsh --profile company --from-default-profile web --dump-default-config\ndsh plugin --profile company add dsh-company-pack\ndsh: pnpm was not found; install pnpm and make it available on PATH.\n'
       : readFileSync(join(packDir, rel), 'utf8') })
     expect(problems.some(problem => problem.includes('dev 命令'))).toBe(true)
+  })
+
+  it('source shape 也拒绝裸 dsh plugin add（发布面文案守卫两半同判）', () => {
+    const packDir = join(ROOT, 'packages/company-pack')
+    const readme = readFileSync(join(packDir, 'README.shipped.md'), 'utf8')
+      .replace('dsh plugin --profile company add', 'dsh plugin add')
+    const problems = checkSourceShape({
+      packDir,
+      readFile: rel => rel === 'README.shipped.md' ? readme : readFileSync(join(packDir, rel), 'utf8'),
+    })
+    expect(problems.some(problem => problem.includes('裸 `dsh plugin add` 不可执行'))).toBe(true)
   })
 
   it('最小 pkg / 最小源码树走全部分支（无 files/dsh/README/client.js）', () => {
@@ -650,7 +675,7 @@ describe('sanitizer 与字节工具', () => {
     expect(readFileSync(join(packageDir, 'lib/types/index.d.ts'), 'utf8')).toContain('cultivation.js')
     expect(readFileSync(join(packageDir, 'lib/types/host/cultivation/cultivation.d.ts'), 'utf8')).toContain('interface C')
     expect(() => readFileSync(join(packageDir, 'lib/types/lib/internal.d.ts'))).toThrow()
-    expect(readFileSync(join(packageDir, 'README.md'), 'utf8')).toContain('dsh plugin add')
+    expect(readFileSync(join(packageDir, 'README.md'), 'utf8')).toContain('Enable now')
   })
 
   it('stripComments 只剥注释，不碰字符串；注释邻接 token 补空格', () => {

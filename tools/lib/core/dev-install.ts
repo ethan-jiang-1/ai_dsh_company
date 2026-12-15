@@ -1,7 +1,7 @@
 /**
  * dev 启动器的安装规划（纯逻辑；无进程/文件副作用）。
  *
- * 为什么单独抽：`pnpm company` 默认要走**产品同形安装**（npm pack → `dsh plugin add file:<tgz>`），
+ * 为什么单独抽：`pnpm company` 默认要走**产品同形安装**（npm pack → `dsh plugin --profile <name> add file:<tgz>`），
  * 而 link 快速通道要显式 `--link`。这条判断必须能被单测与门禁读，不能只藏在 spawn 里。
  * 合同 = [dev-product-parity](../../docs/guides/dev-product-parity.md)。
  */
@@ -106,7 +106,7 @@ export function devTarballName({ name, version, sha256 }: { name: string; versio
   return `${name}-${version}-${sha256.slice(0, 8)}.tgz`
 }
 
-/** `dsh plugin add` 的 spec（file: 前缀走本地 tarball；link: 走源码目录）。 */
+/** `dsh plugin --profile <name> add` 的 spec（file: 前缀走本地 tarball；link: 走源码目录）。 */
 export function devInstallSpec({
   mode,
   tarballPath,
@@ -216,4 +216,3 @@ export function shouldReuseBuild({
   if (!libPresent) return false
   return true
 }
-

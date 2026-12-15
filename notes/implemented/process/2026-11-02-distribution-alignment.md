@@ -25,7 +25,7 @@ Status: implemented
    不再教手写 `dsh.profile.bundles`。
 5. **前置/元数据按面写**：Desktop 自带 Node/pnpm；npm CLI / `dsh web` 的 Plugins 页需 pnpm 在 PATH；
    包 README 加 `description`/`kind`、升级/排障；browser 两包标 `peerDependenciesMeta.optional`；
-   `engines.node` 对齐 DSH；应用内安装接受 `applied` 或 `restart-required`。
+   `engines.node` 对齐 DSH；应用内安装的安装结果接受 `applied` 或 `restart-required`，完成还需完成页 **Enable now**（只已安装不生效；口径见 [2026-12-16 首装 Note](../bug-fix/2026-12-16-install-completion-requires-enable-and-profile.md)）。
 6. **版本 0.7.1**：0.7.0 的 `_dist` 已实证早于 HEAD，不发布；0.7.1 重新 prepare/verify/check。
 
 ## 备选方案

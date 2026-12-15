@@ -56,6 +56,15 @@ describe('registerClientDiagnostics (/company-diagnostics)', () => {
       workspace: '/repo/company-workspace',
       dataBlocked: false,
       presetHealth: { report: async () => ({ ready: true, broken: [] }) },
+      clientReadiness: {
+        report: () => ({
+          state: 'ready',
+          packageName: 'dsh-company-pack',
+          expected: ['@fixture/a', '@fixture/b'],
+          present: ['@fixture/a', '@fixture/b'],
+          missing: [],
+        }),
+      },
     })
 
     const writeRes = await cmd.handler({
@@ -73,6 +82,7 @@ describe('registerClientDiagnostics (/company-diagnostics)', () => {
       expect(res.text).not.toContain('/repo/company-workspace')
       expect(res.text).toContain('正常可写')
       expect(res.text).toContain('全部正常（0 broken）')
+      expect(res.text).toContain('客户端模块：就绪（2/2 条声明依赖在场）')
       expect(res.text).toContain('2.5 KiB')
       expect(res.text).toContain('共 2 个文件')
       expect(res.text).toContain('boom at http://localhost:3000/?token=<redacted>')
@@ -94,6 +104,15 @@ describe('registerClientDiagnostics (/company-diagnostics)', () => {
       presetHealth: {
         report: async () => ({ ready: true, broken: ['ceo: missing tool config'] }),
       },
+      clientReadiness: {
+        report: () => ({
+          state: 'missing-dependencies',
+          packageName: 'dsh-company-pack',
+          expected: ['@fixture/a', '@fixture/present'],
+          present: ['@fixture/present'],
+          missing: ['@fixture/a'],
+        }),
+      },
     })
 
     const res = await cmd.handler({ rawInput: 'status' })
@@ -102,6 +121,7 @@ describe('registerClientDiagnostics (/company-diagnostics)', () => {
     expect(res.text).toContain('(unset)')
     expect(res.text).toContain('blocked (No workspace configured)')
     expect(res.text).toContain('BROKEN (1): ceo: missing tool config')
+    expect(res.text).toContain('client modules: PENDING (missing @fixture/a)')
     expect(res.text).toContain('2.00 MiB')
     expect(res.text).toContain(`0 entries (${CLIENT_ERRORS_REL})`)
   })
@@ -122,6 +142,39 @@ describe('registerClientDiagnostics (/company-diagnostics)', () => {
     expect((await cmd.handler({ rawInput: 'client-error %E0%A4%A' })).kind).toBe('error')
     expect((await cmd.handler({ rawInput: `client-error ${encodeURIComponent('[]')}` })).kind).toBe('error')
     expect((await cmd.handler({ rawInput: `client-error ${encodeURIComponent('{"kind":"console","message":""}')}` })).kind).toBe('error')
+  })
+
+  it.each([
+    ['ready', '就绪（1/1 条声明依赖在场）', 'ready (1/1 declared dependencies present)'],
+    ['missing-dependencies', 'PENDING（缺 @fixture/client）', 'PENDING (missing @fixture/client)'],
+    ['company-row-missing', '公司客户端行缺失（dsh-company-pack）', 'company row absent (dsh-company-pack)'],
+    ['unavailable', '不可用（无 clientModules 服务）', 'unavailable (no clientModules service)'],
+  ] as const)('客户端模块图状态在 zh/en 下成对呈现：%s', async (state, zhLine, enLine) => {
+    const report = {
+      state,
+      packageName: 'dsh-company-pack',
+      expected: ['@fixture/client'],
+      present: state === 'ready' ? ['@fixture/client'] : [],
+      missing: state === 'missing-dependencies' ? ['@fixture/client'] : [],
+    }
+    const zh = await mountDiagnostics(makeHome(), { clientReadiness: { report: () => report } }).handler({ rawInput: 'status' })
+    expect(zh.kind).toBe('success')
+    expect(zh.text).toContain(`客户端模块：${zhLine}`)
+    const en = await mountDiagnostics(makeHome(), {
+      language: createCompanyLanguageState('en'),
+      clientReadiness: { report: () => report },
+    }).handler({ rawInput: 'status' })
+    expect(en.kind).toBe('success')
+    assertEnglishUiClean(en.text, `/company-diagnostics client ${state}`)
+    expect(en.text).toContain(`client modules: ${enLine}`)
+  })
+
+  it('未提供客户端模块诊断器时不谎报：中文未检查、英文 not checked', async () => {
+    const zh = await mountDiagnostics(makeHome()).handler({ rawInput: 'status' })
+    expect(zh.text).toContain('客户端模块：未检查')
+    const en = await mountDiagnostics(makeHome(), { language: createCompanyLanguageState('en') }).handler({ rawInput: 'status' })
+    assertEnglishUiClean(en.text, '/company-diagnostics no client readiness')
+    expect(en.text).toContain('client modules: not checked')
   })
 
   it('status 只显 workspace basename，host/client 错误中的主机绝对路径归一为相对锚点/<host-path>', async () => {

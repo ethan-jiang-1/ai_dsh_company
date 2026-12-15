@@ -40,7 +40,8 @@ describe('安装手册模板（renderInstallManual）', () => {
     expect(manual).toContain('Plugins')
     expect(manual).toContain('dsh plugin --profile company add')
     expect(manual).toContain('--from-default-profile web')
-    expect(manual).toContain('application: applied')
+    expect(manual).toContain('Enable now')
+    expect(manual).toContain('Installed plugins')
     // 没有自造启动器/bin 的承诺（DSH 约定：只有 named profile 启动应用）
     expect(manual).not.toMatch(/bin\/|launcher|启动器脚本/)
   })
@@ -94,5 +95,22 @@ describe('安装手册模板（renderInstallManual）', () => {
     expect(manual).not.toContain('Custom plugin markets')
     expect(packReadme).not.toContain('Custom plugin markets')
     expect(rootReadme).not.toContain('Team 名册')
+  })
+
+  it('安装文案只给可执行的 CLI 形态，并把 Enable now 写成完成条件', () => {
+    const docs = [
+      ['manual', manual],
+      ['README.shipped.md', readFileSync(join(ROOT, 'packages/company-pack/README.shipped.md'), 'utf8')],
+      ['pack README.md', readFileSync(join(ROOT, 'packages/company-pack/README.md'), 'utf8')],
+      ['root README.md', readFileSync(join(ROOT, 'README.md'), 'utf8')],
+    ] as const
+    for (const [name, text] of docs) {
+      expect(text, name).toContain('Enable now')
+      expect(text, name).not.toMatch(/(^|[^\w-])dsh plugin add(?:\s|$)/m)
+    }
+    const shipped = docs[1][1]
+    expect(shipped).toContain('dsh plugin --profile')
+    expect(shipped).toContain('--from-default-profile')
+    expect(shipped).toContain('dsh: pnpm was not found')
   })
 })
