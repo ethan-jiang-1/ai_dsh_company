@@ -62,4 +62,6 @@ base-backed profile，仍需先 `--from-default-profile web` 才有公司组合�
 
 ## 发布就绪
 
-- 0.14.1 发布候选点：`release: READY 0.14.1 @ b95f6c3d（tgz 136 条目；8 项检查 pass）`。`release --verify --allow-stale-manifest` 在隔离 dev home（`runtime/harness-home` 当时有另一 writer）完成 8/8：verify / coverage / release-smoke / preset / company-entry / client-load / replay / present-catalog。`market-index.staged.json` 仍在场 = 未发布哨兵；`npm publish` 归维护者人工。
+- 0.14.1 发布候选点（合并前 `pnpm test:checks` 检出 `tests/checks/content-family.test.ts` 的合成 shipped README 未带 Enable now；已补 fixture，24 files / 227 tests 通过，并重打候选）：`release: READY 0.14.1 @ c21dcdc9（tgz 136 条目；8 项检查 pass）`。
+  `release --verify --allow-stale-manifest` 在隔离 dev home（`runtime/harness-home` 当时有另一 writer）完成 8/8：verify / coverage / release-smoke / preset / company-entry / client-load / replay / present-catalog。
+  `market-index.staged.json` 仍在场 = 未发布哨兵；`npm publish` 归维护者人工。
