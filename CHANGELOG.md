@@ -2,6 +2,17 @@
 
 本文件只记用户/收件人可见的变化；维护者过程证据在 `notes/implemented/` 与 `_dist/release-manifest.json`。
 
+## 0.14.1 — 2026-12-16
+
+### Fixed
+
+- **应用内首装启用步骤**：DSH 0.3.0 的 Add plugin 完成页默认仍为关闭；README 与安装手册现在要求在完成页点 **Enable now**（或到 Installed plugins 打开开关），只“已安装”不再算装好。CLI 安装示例改为先用 `--from-default-profile web` 建 profile，再用带 `--profile` 的 `dsh plugin` 命令。
+- **随包 README 发布口径**：发布门禁拒绝裸 `dsh plugin add`、漏掉 Enable now、漏 web profile 初始化或缺 pnpm 诊断；手册与根/包 README 同步。
+
+### Added
+
+- **客户端模块图诊断**：`/company-diagnostics` 新增“客户端模块”行，按本包 client 行的 `dsh.client.inject` 声明点名缺失包或本包未进入图；启动日志 `company:client-readiness` 同步告警。该预检覆盖模块到达边，不替代 DSH 浏览器内 Cordis 服务诊断。
+
 ## 0.14.0 — 2026-12-15
 
 ### Breaking
