@@ -220,9 +220,16 @@ function sidecarsOf(
   const tools: unknown[] = []
   for (const r of parseJsonlRecords(normalizeSessionLog(rawText, ctx))) {
     if (r.type === 'system/message') {
-      const data = r['data'] as { message?: { content?: Array<{ type?: unknown; text?: unknown }> } } | undefined
-      const block = data?.message?.content?.[0]
-      if (block?.type === 'text' && typeof block.text === 'string') prompts.push(block.text)
+      const data = r['data'] as { message?: { content?: unknown } } | undefined
+      const content = data?.message?.content
+      if (Array.isArray(content)) {
+        // DSH 0.3.0 splits the system prompt into one text block per section; render them in order
+        // with blank lines between, matching vendor session-snapshot's systemPromptOf().
+        const texts = content.map((block: { text?: unknown }) => block.text)
+        if (texts.every((text): text is string => typeof text === 'string')) {
+          prompts.push(texts.map(text => text.trim()).filter(Boolean).join('\n\n'))
+        }
+      }
     }
     if (r.type === 'request/header') {
       const data = r['data'] as { header?: { tools?: unknown } } | undefined
