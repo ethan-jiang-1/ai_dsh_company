@@ -234,6 +234,16 @@ describe('shipped package 形状判据（C13）', () => {
     expect(problems.some(problem => problem.includes('裸 `dsh plugin add` 不可执行'))).toBe(true)
   })
 
+  it('README 中内联代码的裸命令（尾随反引号）也拒绝', () => {
+    const input = fixture({
+      texts: {
+        'package/README.md': `${README}\n\n不要直接运行 \`dsh plugin add\`。\n`,
+      },
+    })
+    const problems = checkShippedPackage(input)
+    expect(problems.some(problem => problem.includes('裸 `dsh plugin add` 不可执行'))).toBe(true)
+  })
+
   it('manifest 不得带 devDependencies/workspace 协议（BUG-219）', () => {
     const input = fixture({ pkg: { devDependencies: { '@deepseek-ai/x': 'workspace:*' } } })
     const problems = checkShippedPackage(input)
@@ -590,6 +600,16 @@ describe('sanitizer 与字节工具', () => {
     const packDir = join(ROOT, 'packages/company-pack')
     const readme = readFileSync(join(packDir, 'README.shipped.md'), 'utf8')
       .replace('dsh plugin --profile company add', 'dsh plugin add')
+    const problems = checkSourceShape({
+      packDir,
+      readFile: rel => rel === 'README.shipped.md' ? readme : readFileSync(join(packDir, rel), 'utf8'),
+    })
+    expect(problems.some(problem => problem.includes('裸 `dsh plugin add` 不可执行'))).toBe(true)
+  })
+
+  it('source shape 拒绝内联代码的裸命令（尾随反引号/标点）', () => {
+    const packDir = join(ROOT, 'packages/company-pack')
+    const readme = `${readFileSync(join(packDir, 'README.shipped.md'), 'utf8')}\n\nNever run \`dsh plugin add\` directly.\n`
     const problems = checkSourceShape({
       packDir,
       readFile: rel => rel === 'README.shipped.md' ? readme : readFileSync(join(packDir, rel), 'utf8'),

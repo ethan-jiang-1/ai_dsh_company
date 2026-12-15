@@ -58,6 +58,8 @@ const yamlSchema = yaml.DEFAULT_SCHEMA.extend([
 const DEV_PATH = /(?<![A-Za-z0-9_./-])(?:tests|probes|tools|checks|_backlog|notes|docs)\/[A-Za-z0-9_./-]+\.[A-Za-z0-9]+/g
 const REL_DEV_PATH = /\.\.\/(?:tests|probes|tools|checks|_backlog|notes|docs)\/[A-Za-z0-9_./-]+\.[A-Za-z0-9]+/g
 const QUALIFIER = /不随包|仓库内|dev-only|发布面自包含/
+/** CLI 安装不得带裸 `dsh plugin add`（尾随反引号/标点也算；合法形态在 add 前带 `--profile <p>`）。 */
+const BARE_PLUGIN_ADD = /(^|[^\w-])dsh plugin add(?![\w-])/
 const TEXT_FACE = /^package\/(?:README\.md|cordis\.patch\.yml|presets\/.*|content\/.*\.(?:md|ya?ml|json)|lib\/.*\.(?:js|mjs|d\.ts))$/
 const DEV_DIR =
   /(?<![A-Za-z0-9_./-])((?:\.\.\/)*(?:tests|probes|tools|checks|_backlog|notes|docs)\/[A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_.-]+)*\/?)/g
@@ -375,7 +377,7 @@ export function checkShippedPackage({
   if (!readme.includes('Enable now')) {
     problems.push('README: 未说明应用内安装完成后的 Enable now 步骤（DSH 0.3.0 的外部插件默认 installed-but-off）')
   }
-  if (/(^|[^\w-])dsh plugin add(?:\s|$)/.test(readme)) {
+  if (BARE_PLUGIN_ADD.test(readme)) {
     problems.push('README: 裸 `dsh plugin add` 不可执行（CLI 安装必须带 --profile 且先建 web profile；见安装手册附录 A）')
   }
   if (readme.includes('pnpm')) {
@@ -432,7 +434,7 @@ export function checkSourceShape({
   if (!readme.includes('Enable now')) {
     problems.push('source README.shipped: 未说明应用内安装完成后的 Enable now 步骤（DSH 0.3.0 的外部插件默认 installed-but-off）')
   }
-  if (/(^|[^\w-])dsh plugin add(?:\s|$)/.test(readme)) {
+  if (BARE_PLUGIN_ADD.test(readme)) {
     problems.push('source README.shipped: 裸 `dsh plugin add` 不可执行（CLI 安装必须带 --profile 且先建 web profile）')
   }
   if (readme.includes('pnpm')) {

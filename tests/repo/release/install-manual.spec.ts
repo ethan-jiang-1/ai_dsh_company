@@ -106,7 +106,7 @@ describe('安装手册模板（renderInstallManual）', () => {
     ] as const
     for (const [name, text] of docs) {
       expect(text, name).toContain('Enable now')
-      expect(text, name).not.toMatch(/(^|[^\w-])dsh plugin add(?:\s|$)/m)
+      expect(text, name).not.toMatch(/(^|[^\w-])dsh plugin add(?![\w-])/m)
     }
     const shipped = docs[1][1]
     expect(shipped).toContain('dsh plugin --profile')

@@ -122,7 +122,7 @@ describe('client module readiness', () => {
     expect(ready.report().state).toBe('ready')
   })
 
-  it('start 把缺失的 client 依赖写进 stderr，并在 dispose 后清理监听与定时器', async () => {
+  it('start 把缺失的 client 依赖写进 stderr', async () => {
     vi.useFakeTimers()
     const stderr: string[] = []
     const spy = vi.spyOn(process.stderr, 'write').mockImplementation((chunk) => {
@@ -132,15 +132,16 @@ describe('client module readiness', () => {
     try {
       const ctx = new Context()
       disposers.push(() => ctx.fiber.dispose())
-      provideClientModules(ctx, graphOf([
+      const service = provideClientModules(ctx, graphOf([
         { id: SELF, inject: ['@fixture/client'] },
       ]))
       createClientReadiness(ctx, SELF).start()
       await vi.advanceTimersByTimeAsync(1)
       expect(stderr.join('')).toContain('@fixture/client')
       expect(stderr.join('')).toContain('may stay PENDING')
+      expect(service.listeners()).toBe(1)
       await ctx.fiber.dispose()
-      expect(stderr.join('')).not.toContain('has no row')
+      expect(service.listeners()).toBe(0)
     } finally {
       spy.mockRestore()
       vi.useRealTimers()
@@ -202,6 +203,30 @@ describe('client module readiness', () => {
       expect(stderr.join('')).not.toContain('has no row')
       await vi.advanceTimersByTimeAsync(1)
       expect(stderr.join('')).toContain('has no row')
+    } finally {
+      spy.mockRestore()
+      vi.useRealTimers()
+    }
+  })
+
+  it('宽限期内 dispose 会一并清掉图监听与计时器，不再迟到告警', async () => {
+    vi.useFakeTimers()
+    const stderr: string[] = []
+    const spy = vi.spyOn(process.stderr, 'write').mockImplementation((chunk) => {
+      stderr.push(String(chunk))
+      return true
+    })
+    try {
+      const ctx = new Context()
+      disposers.push(() => ctx.fiber.dispose())
+      const service = provideClientModules(ctx, graphOf([{ id: '@fixture/other' }]))
+      createClientReadiness(ctx, SELF).start()
+      await vi.advanceTimersByTimeAsync(1)
+      expect(service.listeners()).toBe(1)
+      await ctx.fiber.dispose()
+      expect(service.listeners()).toBe(0)
+      await vi.advanceTimersByTimeAsync(CLIENT_READINESS_GRACE_MS + 1)
+      expect(stderr.join('')).not.toContain('has no row')
     } finally {
       spy.mockRestore()
       vi.useRealTimers()

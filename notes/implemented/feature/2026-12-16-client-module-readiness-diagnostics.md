@@ -49,12 +49,12 @@ client 模块图组合时，浏览器端的公司贡献会安静地停在 PENDIN
 - **付出**：preflight 依赖 DSH 的 client module graph 形状（pin 住 0.3.0-rc.2）；它不能看见
   浏览器内 Cordis 服务 DAG 的等待，若所有声明包都在图内而贡献仍不出现，仍需 DSH client
   fiber/诊断定位。服务缺席时 status 标 unavailable（非“全好”），但不会发启动告警。
-- 本模块不改 company 数据、不写盘、不改变 client 渲染；新增源码文件与启动 watcher 的清理由
-  `scoped.effect` 归属。
+- 本模块不改 company 数据、不写公司盘/配置、不改变 client 渲染；启动告警仍走既有 host
+  日志通道；新增源码文件与启动 watcher 的清理由 `scoped.effect` 归属。
 
 ## 验证
 
-- [`tests/host/startup/client-readiness.spec.ts`](../../../tests/host/startup/client-readiness.spec.ts)：四态纯判据、缺失包/本包行告警文案、缺服务不抛错、图更新后 report 现读、start 的 stderr 告警与宽限期、dispose 后监听与定时器清理。
+- [`tests/host/startup/client-readiness.spec.ts`](../../../tests/host/startup/client-readiness.spec.ts)：四态纯判据、缺失包/本包行告警文案、缺服务不抛错、图更新后 report 现读、start 的 stderr 告警与宽限期，以及宽限期内 dispose 后图监听归零且越过宽限期不再迟到告警。
 - [`tests/host/commands/client-diagnostics.spec.ts`](../../../tests/host/commands/client-diagnostics.spec.ts)：中文 status 含就绪行；英文 status 在 missing-dependencies 时保留缺失包名且 `en` 输出无中文；无 clientReadiness 时输出未检查而不谎报。
 - 既有 [`tests/host/index/host-composition.spec.ts`](../../../tests/host/index/host-composition.spec.ts) 持续在真 Cordis 组合下跑 `apply`/dispose；无 clientModules 组合的 host 不应因软注入失败。
 - [`packages/company-pack/README.md`](../../../packages/company-pack/README.md#verify) 与 [`README.shipped.md`](../../../packages/company-pack/README.shipped.md#diagnostics) 把客户端模块图写入 `/company-diagnostics` 的可见摘要；`README.shipped.md` 的用户入口与安装手册同步说明缺失包会点名。

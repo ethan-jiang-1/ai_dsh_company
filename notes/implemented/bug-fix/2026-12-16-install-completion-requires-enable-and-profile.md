@@ -52,5 +52,5 @@ base-backed profile，仍需先 `--from-default-profile web` 才有公司组合�
 ## 验证
 
 - [`tests/repo/release/install-manual.spec.ts`](../../../tests/repo/release/install-manual.spec.ts)：生成手册必须含 **Enable now**、`--from-default-profile web` 与带 `--profile` 的命令；同时扫描手册、根 README、pack README、`README.shipped.md`，出现裸 `dsh plugin add` 或缺少 Enable now 即红。
-- [`tests/repo/release/shipped-shape.spec.ts`](../../../tests/repo/release/shipped-shape.spec.ts)：正例 README 必须同时满足启用、profile 初始化与 CLI 形态；负例分别植入裸命令、漏 profile、漏 Enable now 与缺 pnpm 诊断；真实 shipped/source README 也走同一分支。
+- [`tests/repo/release/shipped-shape.spec.ts`](../../../tests/repo/release/shipped-shape.spec.ts)：正例 README 必须同时满足启用、profile 初始化与 CLI 形态；负例分别植入裸命令（含尾随反引号/标点的内联裸命令）、漏 profile、漏 Enable now 与缺 pnpm 诊断；真实 shipped/source README 也走同一分支。
 - [`tools/lib/release/shipped-shape.ts`](../../../tools/lib/release/shipped-shape.ts)：发布包的 README 检查与源码 side 检查共享同一组约束；任一回归都会在 `release:shape` / `source shape` 中断。
