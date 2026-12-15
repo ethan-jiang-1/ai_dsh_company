@@ -61,7 +61,6 @@ opened: YYYY-MM-DD
 | 研究题 | 状态 | 开题日 | 一句话说明 |
 |---|---|---|---|
 | [remote-agent-file-collaboration](remote-agent-file-collaboration/README.md) | 已定性 | 2026-12-13 | 远端多运行空间下 DSH 多智能体文件协作：已定性暂缓至 DSH 0.3.0 正式版落地后重评（含 0.13.1 基线对齐、原生排雷、0.3.0-rc.1 核查与四路线评估上下文） |
-| [dsh-030-migration-readiness](dsh-030-migration-readiness/README.md) | 已定性 | 2026-12-15 | `vendor/dsh` 从 `0.2.2-rc.5` 升至 `0.3.0-rc.2` 的全仓盘点与迁移计划：5 项 P0、5 项 P1、3 项 P2、D1–D4 默认拍板与 Slice 0–4 蓝图，已产出待落地卡 [dsh-030-upgrade-and-adaptation](../issues/2026-12-15-dsh-030-upgrade-and-adaptation.md) |
 
 > 本页仅登记活跃研究题名与写作规范（受 `doc-budget` 活跃索引上限约束，不再堆叠历史归档迁移流水）。已归档研究题与 L1 冷账索引见 [研究归档](../_archive/research/README.md)，已剪枝 L2 原文按需运行 `pnpm backlog:history -- <slug>`；逐文件清单不在索引里重复。
 

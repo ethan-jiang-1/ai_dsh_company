@@ -6,9 +6,10 @@ opened: 2026-12-15
 # DSH 0.2.2 → 0.3.0 升级迁移就绪度与适配盘点
 
 > 问题：当本仓 `vendor/dsh` 依赖从历史 `dsh-v0.2.2-rc.5` 升级到 `0.3.0`（对照上游 `0.3.0-rc.2` tag 与迁移手册）时，生产包、测试/门禁、工具链与 V6.5 界面净化面存在哪些硬阻塞（P0）和静默失效（P1）？动手前必须拍板哪些取舍？
-> 消费者：[2026-12-15-dsh-030-upgrade-and-adaptation](../../issues/2026-12-15-dsh-030-upgrade-and-adaptation.md)（待落地问题卡 / `/goal` 执行输入）
-> 产出的卡：[2026-12-15-dsh-030-upgrade-and-adaptation](../../issues/2026-12-15-dsh-030-upgrade-and-adaptation.md)
-> 结论：升级整体难度中等偏可控（主要是模块路径重指向与配置显式收敛，无需推翻核心架构或触碰只读 `vendor/dsh/`）。全仓命中 5 项 P0 硬阻塞、5 项 P1 静默失效/行为翻转与 3 项 P2 夹具/脚本适配，并已收敛为 D1–D4 推荐默认拍板与 Slice 0–4 实施蓝图；待人类确认目标 tag（`0.3.0-rc.2` 或正式 `0.3.0`）与升 pin 授权后即可交由 `/goal` 按 Slice 0–4 推进。
+> 消费者：[2026-12-15-dsh-030-upgrade-and-adaptation](../../settled_issues/2026-12-15-dsh-030-upgrade-and-adaptation.md)（已结归档卡 / `/goal` 执行输入）
+> 产出的卡：[2026-12-15-dsh-030-upgrade-and-adaptation](../../settled_issues/2026-12-15-dsh-030-upgrade-and-adaptation.md)
+> 结论：升级整体难度中等偏可控（主要是模块路径重指向与配置显式收敛，无需推翻核心架构或触碰只读 `vendor/dsh/`）。全仓命中 5 项 P0 硬阻塞、5 项 P1 静默失效/行为翻转与 3 项 P2 夹具/脚本适配，并已收敛为 D1–D4 推荐默认拍板与 Slice 0–4 实施蓝图；2026-12-15 已按目标 `dsh-v0.3.0-rc.2` 与 D1–D4 默认值完成落地并结项（证据见问题卡落地记录与毕业 Note）。
+> 归档：2026-12-15
 
 ## 材料
 

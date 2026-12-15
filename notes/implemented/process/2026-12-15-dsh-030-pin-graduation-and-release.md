@@ -13,11 +13,12 @@ library 与 `dsh-session-store`/`dsh-session-data`，工具执行器改名为 ro
 `ui-slots`/`ui-primitives`/`ui-dockkit` 变成 dynamic plugin 且包根导出收敛到 `/client`，CSS Modules 改由模块
 `meta.stylesheets` 注册，Node 门槛升到 `^24.22.3 || >=26.13.1`，`tool-fs.applyPatch` 默认跟随 `edit`，
 `SessionOrigin` 新增 `side`/`rewind`，上游默认新增多组 UI 行。若不逐面适配并抬高版本窗口，旧 `engines.dsh`
-会被 0.3.0 启动预检拒绝，且 UI/会话/工具面会出现静默行为漂移。
+会被 0.3.0 启动预检拒绝，且 UI/会话/工具面会出现静默行为漂移。上一轮 0.2.2 的升 pin 决策与收口见
+[2026-12-06-dsh-022-pin-graduation-and-release](2026-12-06-dsh-022-pin-graduation-and-release.md)。
 
 ## 决定
 
-1. **基线**：人类 `/goal` 明确指示按 `_backlog/issues/2026-12-15-dsh-030-upgrade-and-adaptation.md` 自动推进；
+1. **基线**：人类 `/goal` 明确指示按 DSH 0.3.0 升级问题卡 `settled_issue: 2026-12-15-dsh-030-upgrade-and-adaptation` 自动推进；
    目标取当前可比对且已验证的 RC 基线 `dsh-v0.3.0-rc.2`（`3c8592f5417a5cb74e52832ac656260f3a3b58ee`；0.3.0
    正式 tag 尚未发布，alpha 渠道被政策禁止）。`vendor/dsh` 受控内容零改动，只走官方上游 tag。
 2. **Host 与 Preset**：`host-observability` 与测试改从 `@deepseek-ai/dsh-session-store` 导入 `Session`/

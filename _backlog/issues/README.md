@@ -6,7 +6,6 @@
 
 | 问题卡 | 状态 | 类型 | 毕业 | 摘要 |
 |---|---|---|---|---|
-| [2026-12-15-dsh-030-upgrade-and-adaptation](2026-12-15-dsh-030-upgrade-and-adaptation.md) | 待落地 | Task | 做 | 将 `vendor/dsh` 从当时旧钉版 `dsh-v0.2.2-rc.5` 升至 `0.3.0` 并按 Slice 0–4 完成 Session Store 拆包、`'side'` 会话、预设 `applyPatch`、Client `/client` 导入、V6.5 界面净化与全量交付验收（待人类确认目标 tag、D1–D4 与升 pin 授权） |
 
 > 本页仅登记活跃问题卡与写卡规范（受 `doc-budget` 活跃索引上限约束，不再堆叠已结卡摘要或近期归档墙）。已结卡片与 L1 冷账索引见 [`_archive/settled_issues/`](../_archive/settled_issues/README.md)，叫停问题见 [`_archive/suspended_issues/`](../_archive/suspended_issues/README.md)，已剪枝 L2 原文按需运行 `pnpm backlog:history -- <stem>`；现行决策与合同索引见 [`docs/`](../../docs/README.md)。
 

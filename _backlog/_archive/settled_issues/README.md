@@ -1,11 +1,12 @@
 # settled_issues/ · 已有结论的问题（L0 热池）
 
-从 [`../../issues/`](../../issues/README.md) 迁入；结论与下游去向写在卡片顶部的 `> **结论/去向**` 块。本页独占本目录 L0 活卡索引（共 61 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- <stem>`。归档总枢见 [`../README.md`](../README.md)。
+从 [`../../issues/`](../../issues/README.md) 迁入；结论与下游去向写在卡片顶部的 `> **结论/去向**` 块。本页独占本目录 L0 活卡索引（共 62 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- <stem>`。归档总枢见 [`../README.md`](../README.md)。
 
 ## L0 热池清单（按日期倒序）
 
 | 日期 | 结论卡 | 状态 | 标题 |
 |---|---|---|---|
+| 2026-12-15 | [2026-12-15-dsh-030-upgrade-and-adaptation](2026-12-15-dsh-030-upgrade-and-adaptation.md) | 已结 | 推敲：升级 `vendor/dsh` 至 `0.3.0-rc.2` 并完成全仓适配与交付验收 |
 | 2026-12-14 | [2026-12-14-harness-infra-upgrade](2026-12-14-harness-infra-upgrade.md) | 已结 | 推敲：生产态 × 运行态 Harness 基建升级（对抗复核定稿与七切片落地） |
 | 2026-12-13 | [2026-12-13-verify-archive-rescan-and-serial-closing-cost](2026-12-13-verify-archive-rescan-and-serial-closing-cost.md) | 已结 | 治理：本地收尾链路提速与冻结区重扫治理（verify 16.5s / typecheck 18–81s / 72 门全串行与重复扫描） |
 | 2026-12-13 | [2026-12-13-shallow-clone-silently-drops-gate-faces](2026-12-13-shallow-clone-silently-drops-gate-faces.md) | 已结 | 推敲：浅克隆下两道门禁静默丢掉判定面却仍打印 PASS——同一棵树在两条 CI 通道上的覆盖面不等价 |
