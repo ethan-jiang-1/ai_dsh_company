@@ -321,7 +321,7 @@ export function shippedInput(world: ContentWorld): {
     'package/lib/client.js': 'require("@deepseek-ai/dsh-client-ui-primitives")\n',
     'package/lib/types/index.d.ts': 'export declare const x: number\n',
     'package/lib/types/client/index.d.ts': 'export declare const x: number\n',
-    'package/README.md': '# pack\n',
+    'package/README.md': '# pack\n\nInstall with **Enable now**.\n',
     'package/LICENSE': 'MIT\n',
     'package/locale/zh.json': '{}',
     'package/locale/en.json': '{}',
