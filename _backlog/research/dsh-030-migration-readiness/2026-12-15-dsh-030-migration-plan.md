@@ -7,6 +7,7 @@ intent: 给出 vendor/dsh 从历史 dsh-v0.2.2-rc.5 升至 0.3.0（对齐 0.3.0-
 
 > **权威基线（历史快照）**：当时钉版 `dsh-v0.2.2-rc.5`（`9c2670d3bce5275e0d1610272958121af87787bb`）；目标参考 `0.3.0-rc.2`（`3c8592f5417a5cb74e52832ac656260f3a3b58ee`）及外部参考仓 `deepseek-harness` 的 `_misc/plugin-migration-0.2.2-to-0.3.0/00..08.md`；P0/P1/P2 逐面核查事实见 [2026-12-15-dsh-022-to-030-impact-audit.md](2026-12-15-dsh-022-to-030-impact-audit.md)。
 > **铁律与前置授权（`policy §P0`）**：`vendor/dsh/` 严格只读零修改；任何调整 `vendor/dsh/` 钉版的操作必须且只能由人类显式授权后，通过 [sync-dsh.ts](../../../tools/repo/sync-dsh.ts) 同步官方上游 tag。本计划与衍生 `待落地` 问题卡仅作工程准备，不构成执行或升 pin 授权。
+> **执行勘误（2026-12-15）**：本计划早期引用的 `pnpm sync-dsh -- --tag … --confirm-human-sync` 已随脚本参数演进作废；实际入口为 `tools/repo/sync-dsh.ts --pin <tag> --process-review <json> [--staged]`，本次执行命令与结果见问题卡 `dsh-030-upgrade-and-adaptation` 的落地证据。
 
 ---
 

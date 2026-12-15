@@ -110,11 +110,9 @@ cwd 会自动迁移。
 3. **合成回放与窗口同步**：vendor 换 tag 后先跑 `replay-smoke` 再谈语义结论；跨 minor 升 pin（如升 `0.2.2`）时须同步更新 `packages/company-pack/package.json`、`README.shipped.md`、`README.md` 与 `install-manual.ts` 的 `engines.dsh` 上界（`pack-engines` 强制覆盖当前 pin）。
 4. **规则代谢 `Stress-test & Strip`（policy §P2）**：新文本拐杖写清依据与退役条件；换 pin 或换模型时先跑 `behavior-eval` 与 `replay` 压测——能代码化者下沉 `tools.guard()`，失效拐杖直接删除；安全/合规底线禁自动剪枝，不建双文件编译链。
 
-程序：验证旧簿记及 `verify` → fetch tag 并核对证据 SHA → 暂存新簿记/台账 → checkout 候选 →
-`pnpm install` → vendor 面 `pnpm install --frozen-lockfile` + `pnpm run build` → `test` + built
-`release-smoke` → 验证通过才写簿记/台账 →
-再 `verify`。失败/TERM/INT 时恢复原 vendor HEAD、AGENTS/verify/compat-tags 和 lockfile；不使用
-reset/clean，不覆盖并发修改。安装限 180 秒、vendor build 与 release-smoke 各 600 秒，其余 120 秒。
+程序：普通模式先验旧簿记与旧 pin `verify` → fetch/证据 SHA → 候选 checkout/install/vendor `install --frozen-lockfile`+`build`/`test`/built `release-smoke` → 写簿记 → 最终 `verify`。
+跨破坏版本经人类显式授权用 `--staged`：仅跳过旧 pin `verify`，候选验证前暂存簿记（失败按原字节回滚），候选验证与最终 `verify` 不省。
+失败/TERM/INT 恢复原 HEAD、AGENTS/verify/compat-tags/lockfile；不 reset/clean、不覆盖并发。安装 180 秒、vendor build 与 release-smoke 各 600 秒，其余 120 秒。
 
 ## 版本纪律
 
