@@ -46,6 +46,7 @@ export function readyLine(url: string): string {
 export const WINDOW_HANDOFF_NOTICE =
   'window: 交付提醒：把 READY URL 原样放进代码块，让用户复制到地址栏打开；'
   + '从不同 host 的页面（如 localhost 聊天页点 127.0.0.1 链接）直接点击会被页面级来源校验拒为 403 forbidden。'
+  + '首屏应是左侧「梦之队总部」仪表盘（不是要用户自己点的空对话+档案室台账）；不是本聊天所在的日用 GUI（端口另算）。'
 
 /**
  * 交付输出：固定交付提醒 + 最后一行 READY 交付行。

@@ -271,6 +271,13 @@ describe('Company Web UI 8 Golden Interactive Journeys (zero-cast whole-client &
     const selectPanelSpy = vi.spyOn(layout, 'selectPanel')
     const openResourceSpy = vi.spyOn(sidebarRight, 'openResource')
     const startSessionSpy = vi.spyOn(uiWorkspace, 'startSession')
+    // Cold boot lands on Dream Team HQ (double rAF); J1 only asserts user actions do not bounce to chat.
+    await act(async () => {
+      await new Promise<void>((resolve) => {
+        requestAnimationFrame(() => { requestAnimationFrame(() => { resolve() }) })
+      })
+    })
+    selectPanelSpy.mockClear()
 
     const slots = client.ctx.get('slots')!
     const hqEntry = slots.entries('main').find(e => e.options.key === COMPANY_HQ_PANEL_ID)!
@@ -298,7 +305,7 @@ describe('Company Web UI 8 Golden Interactive Journeys (zero-cast whole-client &
     await renderer.rt.flush()
 
     expect(starterStatus).toBe('no-workspace')
-    expect(selectPanelSpy, '0-workspace launch must keep HQ open (BUG-565/566)').not.toHaveBeenCalled()
+    expect(selectPanelSpy, '0-workspace actions must keep HQ open (BUG-565/566)').not.toHaveBeenCalled()
     expect(openResourceSpy).not.toHaveBeenCalled()
     expect(startSessionSpy).not.toHaveBeenCalled()
     expect(document.body.textContent ?? '').toContain(companyEn['toast.roleSessionNeedWorkspace'])

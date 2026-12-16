@@ -308,6 +308,21 @@ export function registerWaveS3Ux(ctx: ClientContext, deps: WaveS3Deps): WaveS3Ha
           name: COMPANY_HQ_CULTIVATION_SLOT,
         }, HqCultivationConversationSlot),
       )
+
+      // 管理者首屏 = 梦之队总部（Wave S3）；冷启动落在会话+档案室会让维护者/用户以为「起错了」。
+      scoped.effect(() => {
+        let cancelled = false
+        const land = (): void => {
+          if (!cancelled) openPanelImpl?.('overview')
+        }
+        const frame = window.requestAnimationFrame(() => {
+          window.requestAnimationFrame(land)
+        })
+        return () => {
+          cancelled = true
+          window.cancelAnimationFrame(frame)
+        }
+      }, 'company: open Dream Team HQ on cold boot')
     },
   )
 

@@ -3,7 +3,7 @@
 Status: implemented
 
 > Owns: `docs/contracts/profile.md`
-> Pin: 无 — 代价：绕过规则的失败只出现在 agent 选工具的那一刻（DSH 运行时），仓库里没有可观测「用了哪个工具」的检查面；能钉的只有 `plugin_manager` 的审批行为本身，它由上游 [tools.spec.ts](../../../vendor/dsh/packages/boot/plugin-manager/tests/tools.spec.ts) 持有，不在本仓门禁内。
+> Pin: tests/tools/window-contract.spec.ts
 > Supersedes: 无
 
 > （2026-11-30）
@@ -47,3 +47,7 @@ vendor 一个字节不动，也不要求上游改：我们要的是「继承上�
 | 免审批读可用 | `pnpm orient` / `cordis_inspect_list` / 读 profile `package.json` | 三通道均拿到清单类事实，全程无审批弹窗 |
 | 审批行为复现 | 本会话调用 `plugin_manager{action:'list_plugins'}` | 审批原文 `escalate sandbox to danger-full-access: plugin_manager {"action":"list_plugins"...}` |
 | 文档面 | `pnpm verify` | 见提交点：doc-budget / notes-format / doc-taxonomy 全绿 |
+
+## 后果（2026-12-16 补记）
+
+维护者在「启动/重新启动这个插件」时若先调 `plugin_manager`（含 `list_plugins`）或给观察窗 `bash` 传 `sandbox_permissions`，会把用户拖进假的全权审批卡——与上文「读清单别拿它当只读工具」同根。起窗唯一动作 = `pnpm window [--restart] --detach`；交付物 = 输出里整行 `READY <url>`。观察窗口令与总部首屏见 `.agents/skills/web-window-ops/SKILL.md`；Pin 增 `tests/tools/window-contract.spec.ts`「观察窗零审批」。`plugin_manager` 审批行为仍由上游 `vendor/dsh/packages/boot/plugin-manager/tests/tools.spec.ts` 持有。

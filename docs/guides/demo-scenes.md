@@ -11,8 +11,9 @@
 **机器腿 = [cdp-probe](./cdp-probe.md)**：`tsx probes/browser-visual/cdp-probe.ts '<URL>'` 对运行中实例断言真实渲染（composer/品牌/全部公司页签/console 零 error；`--ask` 加一次真实调用全环）——红了当场修的判据就是它的 verdict。
 
 **一条命令（默认交付路径）**：直接运行 `source tools/dev/env.sh && pnpm window --detach` → 自检全绿后输出 `READY <token URL>` 并退出 `0`，观察窗独立常驻（不受 agent 后台任务回收或 server 重启影响；人类在终端前查看输出可不加 `--detach` 走前台 Ctrl-C）。
-它内部按下面的原生次序 boot（company 同形安装）并在**同一实例**上跑 roster + [cdp-probe](./cdp-probe.md)；
-拿到 READY 即可交付：把 URL 原样放进代码块，并说明**复制到地址栏打开**。DSH 0.3.0 起页面路由也受来源策略约束，从不同 host 的页面直接点只会得到 `forbidden` 403；**不要**再手工串 `client-load` / `preset` / `cdp-probe`（那是改动面门禁，各自 boot 一个实例）。
+
+**零审批**：起/重启的**第一个**工具动作 = 上述 CLI；禁摸底与 `sandbox_permissions`；交付 = 整行 `READY` + 梦之队总部首屏（[web-window-ops](../../.agents/skills/web-window-ops/SKILL.md)）。
+同一实例上跑 roster + [cdp-probe](./cdp-probe.md)；交付时把 URL **复制到地址栏**打开（跨站 `forbidden` 见 [run-ops §4](./run-ops.md#4-现场排障-runbook症状--动作)）。**不要**再手工串 `client-load` / `preset` / 第二条 `cdp-probe`。
 停窗 = `pnpm window --stop`；重跑会复用已在跑的健康窗口（同一 URL；`--restart` 重起）。
 下面的手排序列用于 window 红或要逐步观察时——两条路径判据相同。
 取舍与时间账（为什么是一条命令）= [2026-11-30 Note](../../notes/implemented/process/2026-11-30-window-one-command-start.md) · [独立常驻 Note](../../notes/implemented/process/2026-12-06-window-detach-daemon.md) · [0.3.0 来源准入交付 Note](../../notes/implemented/process/2026-12-15-window-handoff-source-gate.md)。
@@ -21,10 +22,7 @@
 
 1. `source tools/dev/env.sh`（双 home；**新 shell 必须**）。**自证落对了 home（10 秒）**：
 
-**快序列（交付提速）**：boot 本身是秒级（复用构建缓存时 ~4s；源变重建 ~6–10s）；慢通常在等横幅与串行验证。
-① 预检 `$DSH_HOME/company-pack.lock`：pid 存活但无监听端口 = 遗留 writer，先 kill（留着会让公司数据停写）；
-② 后台起服务**不等进程结束**（常驻进程不退出），横幅出现即用；③ `cdp-probe`（只跑一次）与
-`client-load-smoke` 并行，墙钟 = 慢的那个；④ 已在跑的本仓实例优先复用（`lsof -nP -iTCP:<port>`）。
+**快序列（交付提速）**：`pnpm window` 已合并 boot + roster + cdp-probe；慢点通常是冷构建或横幅等待。遗留 writer = 预检 `$DSH_HOME/company-pack.lock`（见 [run-ops](./run-ops.md)）。
 **提速不换路径**：交付启动走默认同形安装（`pack` + `plugin add file:`，模拟用户安装），
 `--link` 只作改 presets 的调试通道；home 用 `tools/dev/env.sh` 的隔离 dev home；源/vendor pin/lockfile 未变时
 wrapper 复用上次 tarball（跳过构建打包，`--rebuild` 强制重打）。

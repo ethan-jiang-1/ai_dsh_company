@@ -70,6 +70,20 @@ describe('window 交付合同', () => {
     expect(runOps).toContain('复制')
   })
 
+  it('观察窗零审批：skill/agents/runbook 禁止启动前摸底与截断 READY', () => {
+    const skill = readFileSync(join(ROOT, '.agents/skills/web-window-ops/SKILL.md'), 'utf8')
+    const agents = readFileSync(join(ROOT, 'AGENTS.md'), 'utf8')
+    const demo = readFileSync(join(ROOT, 'docs/guides/demo-scenes.md'), 'utf8')
+    expect(skill).toMatch(/重新启动/)
+    expect(skill).toContain('--restart --detach')
+    expect(skill).toMatch(/不.*调用 `plugin_manager`/)
+    expect(skill).toContain('sandbox_permissions')
+    expect(skill).toMatch(/截断 token/)
+    expect(agents).toContain('web-window-ops')
+    expect(demo).toContain('零审批')
+    expect(demo).toContain('READY ')
+  })
+
   it('roster：缺项与 broken 都点名，全在场才空', () => {
     const presets = [{ id: 'ceo' }, { id: 'vp-eng', broken: 'config invalid' }]
     expect(rosterProblems(presets, ['ceo'])).toEqual([])

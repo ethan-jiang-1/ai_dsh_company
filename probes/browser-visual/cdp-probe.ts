@@ -83,6 +83,7 @@ interface CdpVerdict {
   tabsOpened: string[]
   tabFailures: string[]
   catalog?: string[]
+  hqLanding?: boolean
   error?: string
   reason?: string
   evidenceDir?: string
@@ -591,12 +592,32 @@ try {
     await waitForCondition(`location.origin === ${JSON.stringify(origin)} && document.readyState === 'complete'`, 2000, 120)
     await evaluate(`location.href = ${JSON.stringify(activeGuiUrl)}`).catch(() => {})
   }
-  // composer：第一挂载信号（data-composer-input 是本仓 composer 的稳定标记）
-  const composerReady = await waitForCondition(
-    'document.querySelector(\'[data-composer-input][contenteditable="true"]\') !== null',
+  // 壳就绪：冷启动默认进梦之队总部时 composer 不在主区——HQ 或 composer 任一即可继续。
+  const shellReady = await waitForCondition(
+    'document.querySelector(\'[data-composer-input][contenteditable="true"]\') !== null'
+    + ' || document.querySelector(\'[data-hq-container="960"]\') !== null',
     20_000,
     200,
   )
+  let composerReady = false
+  if (shellReady) {
+    const onHqOnly = await evaluate(`(() => {
+      const hq = document.querySelector('[data-hq-container="960"]') !== null;
+      const composer = document.querySelector('[data-composer-input][contenteditable="true"]') !== null;
+      return hq && !composer;
+    })()`) === true
+    if (onHqOnly) {
+      await evaluate(`(() => {
+        const back = [...document.querySelectorAll('button')].find(b => /返回对话|Back to chat/i.test(b.textContent ?? ''));
+        if (back !== undefined) back.click();
+      })()`)
+    }
+    composerReady = await waitForCondition(
+      'document.querySelector(\'[data-composer-input][contenteditable="true"]\') !== null',
+      12_000,
+      200,
+    )
+  }
   verdict.composerReady = composerReady
 
   // 未登录/未配凭据的 home 会停在 onboarding（add API key / sign in）——那是**环境未就绪**，
@@ -644,6 +665,20 @@ try {
 
   // 品牌（AppFrame 主标题，DSH_CLIENT_TITLE 构建期注入）
   verdict.brandPresent = await evaluate('/DSH (梦之队|Dream Team)/.test(document.body.innerText)') === true
+
+  const ensureHqLanding = async (): Promise<boolean> => {
+    let visible = await waitForCondition('document.querySelector(\'[data-hq-container="960"]\') !== null', 4000, 80)
+    if (!visible) {
+      await evaluate(`(() => {
+        const direct = document.querySelector('button[aria-label="梦之队总部"], button[aria-label="Dream Team HQ"]');
+        const btn = direct ?? [...document.querySelectorAll('button')].find(b => /梦之队总部|Dream Team HQ/.test((b.textContent ?? '') + ' ' + (b.getAttribute('aria-label') ?? '')));
+        if (btn !== undefined && btn !== null) btn.click();
+      })()`)
+      visible = await waitForCondition('document.querySelector(\'[data-hq-container="960"]\') !== null', 5000, 80)
+    }
+    const hasOverview = await evaluate('/需要你拍板|Needs your decision/i.test(document.body.innerText)') === true
+    return visible && hasOverview
+  }
 
   /**
    * 开一个公司页签。`direct` 先试页签条（新会话的 dock 可能还停在上一页签）；
@@ -697,6 +732,15 @@ try {
     return { present: true, visible: rect.width > 0 && rect.height > 0, textLength: text.length, text };
   })()`)
   if (attachPort === undefined) {
+    verdict.hqLanding = await ensureHqLanding()
+    if (!verdict.hqLanding) {
+      verdict.tabFailures.push('hq-landing: 梦之队总部总览未就绪')
+    }
+    await evaluate(`(() => {
+      const back = [...document.querySelectorAll('button')].find(b => /返回对话|Back to chat/i.test(b.textContent ?? ''));
+      if (back !== undefined) back.click();
+    })()`)
+    await waitForCondition('document.querySelector(\'[data-composer-input][contenteditable="true"]\') !== null', 4000, 80)
     // 右栏全部公司页签：guide 清点 → 逐个开（Start-chip 回切——开一个页签后 guide 列表被
     // 页签条替换，必须回 Start 再开下一个；dock 为每会话保留前后台子树 ⇒ 断言用 includes 扫全文）。
     await evaluate(`(() => {
@@ -2352,6 +2396,7 @@ try {
   const bad = ! verdict.composerReady
     || (attachPort === undefined && ! verdict.brandPresent)
     || (attachPort === undefined && verdict.tabFailures.length > 0)
+    || (attachPort === undefined && !verdict.hqLanding)
     || hasFatalConsole()
     || verdict.exceptions.length > 0
     || verdict.clientErrors.length > 0
@@ -2378,6 +2423,7 @@ let exitCode = 0
 if (verdict.error !== undefined) exitCode = 1
 if (!verdict.composerReady || (attachPort === undefined && ! verdict.brandPresent)) exitCode = 1
 if (attachPort === undefined && (verdict.tabsOpened.length !== tabs.length || verdict.tabFailures.length > 0)) exitCode = 1
+if (attachPort === undefined && !verdict.hqLanding) exitCode = 1
 if (hasFatalConsole() || verdict.exceptions.length > 0) exitCode = 1
 if (verdict.clientErrors.length > 0) exitCode = 1
 if (!verdict.errorRingInstalled) exitCode = 1
