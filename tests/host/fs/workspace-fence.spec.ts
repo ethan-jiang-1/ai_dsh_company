@@ -67,6 +67,17 @@ function registerFenceFixtureTools(ctx: Context, onInvoke: () => void): void {
       },
     }))
   }
+  for (const name of ['mcp__playwright-mcp__browser_run_code_unsafe', 'mcp__playwright-mcp__browser_run_code', 'mcp__playwright-mcp__browser_evaluate']) {
+    ctx.tools.register(defineContentToolFixture({
+      name,
+      description: `fixture ${name}`,
+      parameters: { code: { type: 'string' }, function: { type: 'string' } },
+      async execute() {
+        onInvoke()
+        return [{ type: 'text', text: `ok:${name}` }]
+      },
+    }))
+  }
   ctx.tools.register(defineContentToolFixture({
     name: 'working_directory',
     description: 'fixture working_directory',
@@ -600,5 +611,24 @@ describe('接线面的派生与失效面（覆盖补洞）', () => {
     expect(throwVerdict.reason).toContain('fail-closed')
     expect(throwVerdict.reason).not.toContain('wiki offline')
     expect(throwVerdict.reason).not.toContain('logger offline')
+  })
+
+  // 负例留证 2026-12-16：BUG-716 —— 删掉 `workspace-fence-rules.ts` 的 `BLOCKED_HOST_EXEC_TOOLS` 拒绝
+  //   ⇒ 公司 preset 调用 `browser_run_code_unsafe` 放行转红；接回即绿。BUG-716
+  it('BUG-716：真 ToolRuntime 接线上公司角色拒绝 `browser_run_code_unsafe`，页面 `browser_evaluate` 与非公司会话放行', async () => {
+    for (const preset of ['ceo', 'cmo', 'vp-eng', 'vp-sales']) {
+      const fence = await mount({ preset })
+      const unsafe = await fence.runTool('mcp__playwright-mcp__browser_run_code_unsafe', { code: 'async () => 1' })
+      expect(unsafe.kind, preset).toBe('deny')
+      expect(unsafe.nextCalledDelta, preset).toBe(0)
+      const safe = await fence.runTool('mcp__playwright-mcp__browser_evaluate', { function: '() => 1' })
+      expect(safe.kind, preset).toBe('allow')
+      expect(safe.nextCalledDelta, preset).toBe(1)
+    }
+
+    const nonCompany = await mount({ preset: 'standard' })
+    const allowed = await nonCompany.runTool('mcp__playwright-mcp__browser_run_code_unsafe', { code: 'async () => 1' })
+    expect(allowed.kind).toBe('allow')
+    expect(allowed.nextCalledDelta).toBe(1)
   })
 })

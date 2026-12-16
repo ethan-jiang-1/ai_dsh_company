@@ -43,6 +43,15 @@ const MUTATING_TOOLS = new Set(['write', 'edit', 'working_directory', 'apply_pat
 const STRICT_ANCHOR_TOOLS = new Set(['present'])
 
 /**
+ * 在 MCP 宿主进程用 Node `vm` 执行任意代码、能拿宿主 `process`/`node:fs` 绕过工作区围栏的工具（BUG-716）。
+ * 公司会话一律拒绝；页面内求值走 `browser_evaluate`（运行在浏览器页内，不在宿主进程）。
+ */
+const BLOCKED_HOST_EXEC_TOOLS = new Set([
+  'mcp__playwright-mcp__browser_run_code_unsafe',
+  'mcp__playwright-mcp__browser_run_code',
+])
+
+/**
  * 界内 host/人所有、模型角色不得写的文件（相对 anchor；BUG-695/696/697/698）。
  * 这些文件会被读面当成权威：指令文件进系统提示词、overrides 跨角色注入、startup.json
  * 放宽读白名单、deliverables-index 伪造审计状态。人类编辑/`/company-settings` 是唯一写通道。
@@ -269,6 +278,14 @@ export function hostOwnedWorkspaceWrite(anchorRoot: string, target: string): str
  */
 export function fenceVerdict(input: FenceInput): FenceVerdict {
   if (!input.isCompanySession) return { kind: 'allow' }
+  if (BLOCKED_HOST_EXEC_TOOLS.has(input.tool)) {
+    return {
+      kind: 'deny',
+      reason:
+        `Tool "${input.tool}" is blocked in company sessions because it executes arbitrary Node code in the MCP host process outside the workspace fence. `
+        + 'Use standard browser tools or `mcp__playwright-mcp__browser_evaluate` (runs inside the page) instead.',
+    }
+  }
   const paths = fencedPathsOf(input.tool, input.args)
   if (paths.length === 0) return { kind: 'allow' }
   // 盘外会话（denyWhenUnanchored）不许回退 live cwd——那正是 BUG-694 的洞。
