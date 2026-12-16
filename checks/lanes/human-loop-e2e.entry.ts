@@ -10,17 +10,16 @@
 // 为什么存在（RFC B2 验收）：三类接口的"退化形状可行"只有真模型 + 真浏览器能验——
 // 文件读取、无闸门继续、问询应答 waterfall 与回流落盘，环环都在运行时。
 //
-// 实证内化（继承 attention-e2e 教训）：app 自动连 rehearsal 工作区；右栏/问询卡是会话作用域；
+// 实证内化（继承 attention-e2e 教训）：app 自动连启动盘（E2E workspace）；右栏/问询卡是会话作用域；
 // headless 默认英文 locale（官方 UI），自研内容恒中文；选项 radio 按 Enter 即提交（无需提交按钮名）。
 //
 // 分层（guides/dev-loop §9.1）：认证档——真模型 + 真浏览器 + 起进程，不进 `pnpm test`。
-// 预算：CEO 三轮 + 一次问询应答 ≈ $1–2 / 3–6 分钟。排练场 cwd，真盘零接触。
+// 预算：CEO 三轮 + 一次问询应答 ≈ $1–2 / 3–6 分钟。E2E workspace cwd，真盘零接触；会话/状态落 runtime/e2e/。
 // 用法：source tools/dev/env.sh && tsx checks/lanes/human-loop-e2e.entry.ts
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { REHEARSAL_REL } from '../../tools/lib/core/rehearsal.ts'
+import { activateE2eRuntime, E2E_WORKSPACE_REL } from '../../tools/lib/core/e2e-runtime.ts'
 import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.ts'
-import { requireDevHome } from '../../tools/lib/core/runtime-home.ts'
 import { companyCookie, companyRpc } from '../../tools/lib/probe/probe-web.ts'
 import { readRecords, type SessionPageResult } from '../../tools/lib/session/session-log.ts'
 import { launchChromium, loadChromium } from '../../tools/drivers/playwright.ts'
@@ -42,18 +41,18 @@ interface LoopEvent {
 
 type BrowserInstance = Awaited<ReturnType<typeof launchChromium>>
 
-const REHEARSAL = join(ROOT, REHEARSAL_REL)
-const INPUTS = join(REHEARSAL, 'inputs')
+const WORKSPACE = join(ROOT, E2E_WORKSPACE_REL)
+const INPUTS = join(WORKSPACE, 'inputs')
 // 角色 journal 的现行家 = <workspace>/.dsh-company/kb/<role>/journal/（v3 布局）；
 // 旧常量落在 workspace 根的 journal/，自 v3 起永远等不到文件（2026-11-20 实证：文件写对了、判据看错地方）。
-const JOURNAL_GAP = join(REHEARSAL, '.dsh-company', 'kb', 'ceo', 'journal', 'gift-rule-gap.md')
+const JOURNAL_GAP = join(WORKSPACE, '.dsh-company', 'kb', 'ceo', 'journal', 'gift-rule-gap.md')
 const SHOTS = join(ROOT, 'snapshots/probes/human-loop-e2e', new Date().toISOString().slice(0, 10))
 mkdirSync(SHOTS, { recursive: true })
 const { results, check } = createLaneRecorder()
 
 let home: string
 try {
-  home = requireDevHome('human-loop-e2e-smoke')
+  home = activateE2eRuntime(ROOT, 'human-loop-e2e-smoke').home
 } catch (error: unknown) {
   console.error(error instanceof Error ? error.message : String(error))
   process.exit(2)
@@ -73,7 +72,7 @@ try {
   const cookie = await companyCookie({ fetch, base, token })
   const rpc = companyRpc({ fetch, base, cookie, prefix: 'e2e-' })
 
-  const created = (await rpc('session/create', { request: { cwd: REHEARSAL, agentPreset: 'ceo' } })) as {
+  const created = (await rpc('session/create', { request: { cwd: WORKSPACE, agentPreset: 'ceo' } })) as {
     readonly sessionId: string
   }
   const sessionId = created.sessionId
@@ -93,7 +92,7 @@ try {
     })
 
   const TITLE = `人机回路 e2e ${String(Date.now() % 100000)}`
-  console.log(`session: ${sessionId}（ceo / rehearsal，"${TITLE}"）`)
+  console.log(`session: ${sessionId}（ceo / e2e-workspace，"${TITLE}"）`)
   try { await rpc('session/rename', { request: { sessionId, title: TITLE } }) } catch { /* 兜底 */ }
 
   // ════ 相 ①：补料（人写文件 → agent 读到并用）════

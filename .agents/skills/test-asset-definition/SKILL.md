@@ -25,6 +25,7 @@ description: Use when adding, refactoring, or harvesting test assets (unit/slot/
    - 模型可见面变（persona / skill / prompt 注入 / 工具 schema / 描述）→ 阶 5：[snapshots/replay](../../../snapshots/replay/) 场景同 diff 刷新或新增并目检 diff（`workspace.expected/` 独立编写，refresh 不改写）。
    对表里标「缺 / 部分」的阶 = 已登记缺口；补齐时同 diff 把状态翻「有」。
 3. **探索脚本用完即删。** 一次性端到端探索放 `runtime/tmp/`（gitignored）当发现雷达；确认真问题后按步骤 1 向下沉淀，**删掉探索脚本，绝不留成常驻 E2E 债**。
+   - **持久 E2E 数据只落 `runtime/e2e/`**：会建会话/起真实页面的车道经 [e2e-runtime.ts](../../../tools/lib/core/e2e-runtime.ts) 的 `activateE2eRuntime` 同时切 `DSH_HOME`/`DSH_COMPANY_HOME`，不得写 dev home；失败现场保留，显式清理 `pnpm e2e:clean --apply`。
 4. **核对三条红线（细则见唯一家，不在此复述）。**
    - **可见行为与两半 HMR-safety**：Client 组件测用户可见行为而非类名/内部 hook（见 [docs/testing.md](../../../docs/testing.md) §3 第 10 条）；凡插件注册必证 `dispose()` 后**贡献零残留且邻居 built-in 仍在**（两半判据唯一家 = [failure-classes §插件五台阶对表](../../../tests/failure-classes.md#插件五台阶对表) 第 3 行）；
    - **源码面与 mock 白名单**：按 [tests/failure-classes.md](../../../tests/failure-classes.md) 源码面约定与 [docs/testing.md §3.2](../../../docs/testing.md) 执行——Vitest 走源码面不加载构建产物，零未白名单 `vi.mock`；

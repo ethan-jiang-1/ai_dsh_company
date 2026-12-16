@@ -11,7 +11,7 @@ import { mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { isAbsolute, join, relative, sep } from 'node:path'
 import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.ts'
 import { expectedTag } from '../../tools/lib/core/pin.ts'   // Q4 严格档：判据绑定现行 pin（2026-10-27 R3-15）
-import { requireDevHome } from '../../tools/lib/core/runtime-home.ts'
+import { activateE2eRuntime } from '../../tools/lib/core/e2e-runtime.ts'
 import { companyCookie, companyRpc, startWeb } from '../../tools/lib/probe/probe-web.ts'
 import { assistantMessageText, collectText, readRecords, type SessionPageResult } from '../../tools/lib/session/session-log.ts'
 import { assertCodingBaseline, ENTRY_QUESTIONS, evaluateEntryProbe, type EntryProbeResult } from '../lib/entry-probe.ts'
@@ -22,7 +22,7 @@ const arg = (name: string, fallback: string): string => {
 }
 let home: string
 try {
-  home = requireDevHome('entry-probe-smoke')
+  home = activateE2eRuntime(ROOT, 'entry-probe-smoke').home
 } catch (error: unknown) {
   console.error(error instanceof Error ? error.message : String(error))
   process.exit(2)

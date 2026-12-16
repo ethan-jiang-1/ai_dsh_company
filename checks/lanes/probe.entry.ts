@@ -10,7 +10,8 @@
 //   ④ 人格真进 prompt（system/message 含该角色标记）
 // ——不考内容对错或行为合规（真模型行为评估归 DSH-SDK 行为评估底座）。
 //
-// 前置：DSH_HOME + 已装 pack + 模型凭据（真模型；6 次极短 ping 调用）。
+// 前置：`source tools/dev/env.sh`（dev home 提供已装 pack 与模型凭据；车道自动切到 runtime/e2e/）；
+//       真模型 6 次极短 ping 调用。
 // 用法：source tools/dev/env.sh && tsx checks/lanes/probe.entry.ts [--port 0] [--concurrency 5] [--cwd <dir>] [--timeout 90000]
 //
 // 分层门禁的设计要点：
@@ -24,9 +25,8 @@
 import { spawn, type ChildProcess } from 'node:child_process'
 import { join, resolve } from 'node:path'
 import { COMPANY_ROLE_IDS } from '../../tools/lib/company/company-roles.ts'
-import { ensureRehearsalWorkspace, REHEARSAL_REL } from '../../tools/lib/core/rehearsal.ts'
+import { activateE2eRuntime, E2E_WORKSPACE_REL } from '../../tools/lib/core/e2e-runtime.ts'
 import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.ts'
-import { requireDevHome } from '../../tools/lib/core/runtime-home.ts'
 import { companyCookie, companyRpc, startWeb, type CompanyRpcClient } from '../../tools/lib/probe/probe-web.ts'
 
 interface PageRecord {
@@ -76,8 +76,8 @@ const arg = (name: string, fallback: string): string => {
   return i === -1 ? fallback : (args[i + 1] ?? fallback)
 }
 const PORT = Number(arg('port', '0'))
-// 练习场 ≠ 运行场：默认 cwd 在排练场，排练产物不再积进真盘；`--cwd` 可显式覆盖。
-const CWD = resolve(arg('cwd', join(ROOT, REHEARSAL_REL)))
+// E2E 专用盘（runtime/e2e/）：默认 cwd 在 E2E workspace，产物不写进 dev home / 真盘；`--cwd` 可显式覆盖。
+const CWD = resolve(arg('cwd', join(ROOT, E2E_WORKSPACE_REL)))
 const PROBE_TIMEOUT_MS = Number(arg('timeout', '90000'))
 const CONCURRENCY = Number(arg('concurrency', '5'))
 const invalidNumericArgs = !Number.isInteger(PORT)
@@ -109,12 +109,11 @@ const PING_ASK = '请只回复两个字：在岗（不要调用工具、不要�
 
 let home: string
 try {
-  home = requireDevHome('probe-smoke')
+  home = activateE2eRuntime(ROOT, 'probe-smoke', args.includes('--cwd') ? { workspace: CWD } : {}).home
 } catch (error: unknown) {
   console.error(errorMessage(error))
   process.exit(2)
 }
-if (!args.includes('--cwd')) ensureRehearsalWorkspace(ROOT)
 
 const sleep = (ms: number): Promise<void> => new Promise(r => setTimeout(r, ms))
 

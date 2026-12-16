@@ -7,7 +7,8 @@
 //       pnpm exec tsx probes/analyze/explore-evidence-probe.ts --latest [--home <DSH_HOME>]
 //       pnpm exec tsx probes/analyze/explore-evidence-probe.ts --drive --prompt '<一句话>' [--prompt '…'] \
 //            [--preset ceo] [--isolated] [--max-ms 240000] [--expect no-approvals|no-tool:<name>|turn-end] [--json-out <path>]
-//   `--drive`：**先跑真会话再收证据**（真模型；`--isolated` 起临时 home + 临时公司盘，并行探索不抢 writer lease）。
+//   `--drive`：**先跑真会话再收证据**（真模型；默认切到 runtime/e2e/ 专用盘，不污染 dev home；
+//   `--isolated` 起临时 home + 临时公司盘；显式 `--home <DSH_HOME>` 才在给定 home 上现场复现）。
 //   这是「一句话会不会把用户卡在审批上 / 工具面被诱导到哪」的唯一可观察面；`--expect` 任一条不满足 → exit 1。
 //   ⚠ **斜杠命令不在这条腿上**：`/company-diagnostics` 一类命令由 client 走独立 RPC（`commands.execute`），
 //   本模式把文本塞进 `session/prompt`，宿主会当成普通提问——2026-12-01 实测 CEO 因此回答「这条走的不是命令面」
@@ -37,6 +38,7 @@ import {
   shortSessionId,
   type SessionEvidence,
 } from '../../tools/lib/session/session-evidence.ts'
+import { activateE2eRuntime } from '../../tools/lib/core/e2e-runtime.ts'
 import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.ts'
 
 const args = process.argv.slice(2)
@@ -45,7 +47,8 @@ if (args.includes('--help') || args.includes('-h')) {
     '用法：pnpm exec tsx probes/analyze/explore-evidence-probe.ts --session <rootId> | --latest '
       + '[--home <DSH_HOME>] [--json-out <path>] [--md-out <path>] [--depth 4]',
     '      pnpm exec tsx probes/analyze/explore-evidence-probe.ts --drive --prompt "<句子>" '
-      + '[--preset ceo] [--isolated] [--clean-fixture] [--no-default-redlines] [--expect <rule>] [--max-ms 240000] [--json-out <path>]',
+      + '[--preset ceo] [--isolated] [--home <DSH_HOME>] [--cwd <dir>] [--clean-fixture] '
+      + '[--no-default-redlines] [--expect <rule>] [--max-ms 240000] [--json-out <path>]',
     `默认 UX 红线（--drive 默认启用，--no-default-redlines 关闭）：${DEFAULT_UX_REDLINES.join(', ')}`,
   ].join('\n'))
   process.exit(0)
@@ -90,9 +93,32 @@ if (flag('drive')) {
     readonly dispose: () => void
   }
   try {
-    supply = isolated
-      ? provisionIsolatedCompany({ root: ROOT, credentials: join(home, '.credentials.yaml'), dirty })
-      : { home, workspace: resolve(valueOf('cwd') ?? join(ROOT, 'company-workspace')), neighborWorkspace: undefined, agedSessionCount: 0, dispose: () => {} }
+    if (isolated) {
+      supply = provisionIsolatedCompany({ root: ROOT, credentials: join(home, '.credentials.yaml'), dirty })
+    } else if (valueOf('home') !== undefined) {
+      // 显式 --home 是现场复现入口：用调用者点名的 home/workspace（可能正在观察窗里）。
+      supply = {
+        home,
+        workspace: resolve(valueOf('cwd') ?? join(ROOT, 'company-workspace')),
+        neighborWorkspace: undefined,
+        agedSessionCount: 0,
+        dispose: () => {},
+      }
+    } else {
+      const cwdArg = valueOf('cwd')
+      const runtime = activateE2eRuntime(
+        ROOT,
+        'explore-evidence-drive',
+        cwdArg === undefined ? {} : { workspace: cwdArg },
+      )
+      supply = {
+        home: runtime.home,
+        workspace: runtime.workspace,
+        neighborWorkspace: undefined,
+        agedSessionCount: 0,
+        dispose: () => {},
+      }
+    }
   } catch (error: unknown) {
     console.error(`explore-evidence --drive: ${error instanceof Error ? error.message : String(error)}`)
     process.exit(2)

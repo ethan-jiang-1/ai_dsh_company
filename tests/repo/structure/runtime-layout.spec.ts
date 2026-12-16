@@ -160,3 +160,41 @@ describe('rehearsal seam adoption (observation-hardening item A)', () => {
     expect(offenders, '排练盘路径集中在 REHEARSAL_REL seam——再搬家时只改一处，不做全量 grep').toEqual([])
   })
 })
+
+describe('E2E runtime isolation seam', () => {
+  const laneFiles = readdirSync(join(repositoryRoot, 'checks/lanes'))
+    .filter(name => /\.(?:entry|e2e)\.ts$/.test(name))
+    .sort()
+  const laneText = (name: string): string => readFileSync(join(repositoryRoot, 'checks/lanes', name), 'utf8')
+
+  it('持久 E2E 车道不再直接向 dev home 写 session（唯一例外是自带隔离盘的 release/behavior-eval）', () => {
+    expect(laneFiles.length, 'checks/lanes 扫到 0 个入口——守卫在空转').toBeGreaterThan(0)
+    const devHomeUsers = laneFiles.filter(name => laneText(name).includes('requireDevHome('))
+    expect(devHomeUsers).toEqual(['behavior-eval.entry.ts', 'release.entry.ts'])
+  })
+
+  it('会建会话/起真实页面的 E2E 车道经 activateE2eRuntime，而不是直接拿 dev home 当 home', () => {
+    const persistentE2eLanes = [
+      'attention-e2e.entry.ts',
+      'client-load.entry.ts',
+      'delegation.entry.ts',
+      'entry-probe.entry.ts',
+      'human-loop-e2e.entry.ts',
+      'preset.entry.ts',
+      'probe.entry.ts',
+      'ui-scene.entry.ts',
+    ]
+    for (const name of persistentE2eLanes) {
+      expect(laneFiles, `${name} 不在 checks/lanes`).toContain(name)
+      expect(laneText(name), `${name} 必须走 E2E 专用运行时`).toContain('activateE2eRuntime')
+      expect(laneText(name), `${name} 不得重新直接写 dev home`).not.toContain('requireDevHome')
+    }
+  })
+
+  it('explore-evidence --drive 默认走 E2E runtime，只有显式 --home 才在给定 home 上现场复现', () => {
+    const probe = readFileSync(join(repositoryRoot, 'probes/analyze/explore-evidence-probe.ts'), 'utf8')
+    expect(probe).toContain('activateE2eRuntime')
+    expect(probe).toContain("valueOf('home') !== undefined")
+    expect(probe).toContain('显式 --home 是现场复现入口')
+  })
+})

@@ -29,14 +29,13 @@
 //
 // 预算（[policy §P3](../../docs/policy.md)）：墙钟 ≤ `--wall`（默认 300s）；
 //   模型 prompt 1 条（--delegate 档 2 条）。
-// 前置：DSH_HOME + 已装 pack + 模型凭据。
+// 前置：`source tools/dev/env.sh`（dev home 提供已装 pack 与模型凭据；车道自动切到 runtime/e2e/）。
 // 用法：source tools/dev/env.sh && tsx checks/lanes/delegation.entry.ts [--port 0] [--wall 300]
 import { spawn, type ChildProcess } from 'node:child_process'
 import { join, resolve } from 'node:path'
-import { ensureRehearsalWorkspace, REHEARSAL_REL } from '../../tools/lib/core/rehearsal.ts'
+import { activateE2eRuntime, E2E_WORKSPACE_REL } from '../../tools/lib/core/e2e-runtime.ts'
 import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.ts'
 import { unknownText } from '../../tools/lib/core/window-contract.ts'
-import { requireDevHome } from '../../tools/lib/core/runtime-home.ts'
 import { companyCookie, companyRpc, startWeb, type CompanyRpcClient } from '../../tools/lib/probe/probe-web.ts'
 import {
   collectText,
@@ -85,18 +84,17 @@ const PORT = Number(arg('port', '0'))
 const WALL_MS = Number(arg('wall', '300')) * 1000
 // `--delegate`：多花 1 条 prompt 真委派一次，断言 **0.2.1 activation 契约**（回执形状 / child preset / child 面）。
 const DELEGATE = process.argv.includes('--delegate')
-// 练习场 ≠ 运行场（轮间待办②）：默认 cwd 在排练场，排练/探针产物不再积进真盘；
+// E2E 专用盘（runtime/e2e/）：默认 cwd 在 E2E workspace，产物不写进 dev home / 真盘；
 // `--cwd` 可显式覆盖（确需指回真盘时）。
-const CWD = resolve(arg('cwd', join(ROOT, REHEARSAL_REL)))
+const CWD = resolve(arg('cwd', join(ROOT, E2E_WORKSPACE_REL)))
 
 let home: string
 try {
-  home = requireDevHome('delegation-smoke')
+  home = activateE2eRuntime(ROOT, 'delegation-smoke', process.argv.includes('--cwd') ? { workspace: CWD } : {}).home
 } catch (error: unknown) {
   console.error(error instanceof Error ? error.message : String(error))
   process.exit(2)
 }
-if (!process.argv.includes('--cwd')) ensureRehearsalWorkspace(ROOT)
 
 const sleep = (ms: number): Promise<void> => new Promise(r => setTimeout(r, ms))
 const deadline = Date.now() + WALL_MS

@@ -10,7 +10,7 @@
 // 两种供给：
 // - `isolated`——临时 home + 临时公司盘（官方 web 模板建 profile → `plugin add <pack>(link)`），跑完即删。
 //   **并行探索必须用它**：同一个 home 上的第二个进程只会静默停写公司数据（writer lease）。
-// - 否则用给定 home（默认 dev home）与公司盘，适合「现场复现用户那一轮」。
+// - 否则用调用者给的 home 与公司盘；probe 默认传 E2E runtime，显式 `--home` 才传 dev home 做现场复现。
 import { spawn, spawnSync } from 'node:child_process'
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'

@@ -3,15 +3,16 @@
 > **定位**：`runtime/` 是**整树 gitignored、零 tracked 文件**的本地运行态根目录；删掉整个 `runtime/` 不会弄脏 git，所有目录按需再生。
 > 本文件是 `runtime/` 内部布局与清理策略的唯一合同；git 边界见 [repo-hygiene.md](./repo-hygiene.md)，四条状态轴见 [architecture.md](../architecture.md)，取舍见 [Note](../../notes/implemented/process/2026-12-03-runtime-layout-and-prune-contract.md)。
 
-## 一、封闭七槽（禁止自由新建顶层目录）
+## 一、封闭八槽（禁止自由新建顶层目录）
 
 顶层允许目录由 [`RUNTIME_SLOTS`](../../tools/lib/core/repository-layout.ts) 单源声明，代码、tsconfig 与 CI 禁止向表外 `runtime/<slot>` 落盘：
 
 | 槽位 | 职责与内容 | 所有者 | 保留与清扫口径 |
 |---|---|---|---|
-| `harness-home/` | 开发主 `DSH_HOME`（`.credentials.yaml`、`profiles/`、`storages/`、`company/`、`sessions/`、`logs/`、`diagnosis/`、`replay-runs/`、`replay-diagnosis/`、`tmp/`、`cache/`） | [env.sh](../../tools/dev/env.sh) | 凭据、active profiles 与 `company/` 永不自动删；内部会话与易逝现场按第三节滚动清理 |
+| `harness-home/` | 开发主 `DSH_HOME`（凭据、profiles、storages、company、sessions、logs、diagnosis、replay-*、tmp、cache） | [env.sh](../../tools/dev/env.sh) | 凭据、active profiles 与 `company/` 永不自动删；内部会话与易逝现场按第三节滚动清理 |
 | `rehearsal-workspace/` | 受控排练参考盘：仅保留 `.dsh-company/` 状态与排练产物，绝不触碰 `company-workspace/` | [rehearsal-init.ts](../../tools/dev/rehearsal-init.ts) | 随时可幂等刷新或 `--reset-rehearsal` 重建干净参考盘 |
-| `pw-browsers/` | Playwright 浏览器二进制与 profile（`PLAYWRIGHT_BROWSERS_PATH` 重定向落点，存在即由 env.sh 导出；UI 布局记忆按 origin 隔离） | [env.sh](../../tools/dev/env.sh) 与 CI | 工具二进制缓存；仅显式 `--include-browsers` 时清理 |
+| `e2e/` | E2E 专用 home + workspace（只收测试数据；失败现场保留） | [e2e-runtime.ts](../../tools/lib/core/e2e-runtime.ts) | 清理 = `pnpm e2e:clean --apply` |
+| `pw-browsers/` | Playwright 浏览器与 profile（`PLAYWRIGHT_BROWSERS_PATH`，env.sh 存在即导出） | [env.sh](../../tools/dev/env.sh) 与 CI | 工具二进制缓存；仅显式 `--include-browsers` 时清理 |
 | `tmp/` | 唯一临时沙盒、smoke 与一次性探索脚本目录（`explore-drive-*`、`ui-scene-*`、`*-smoke*` 等） | `checks/lanes/*`、`probes/*`、`tests/*` | 脚本 `finally` 自清；漏网残留 **>1 天**自动清 |
 | `cache/` | 可随时整删再生的工具缓存（`tsc/` 增量编译缓存、`coverage-ratchet/`、`pre-push-coverage/` 与 `verify/` 归档门禁缓存） | `tsconfig.test-*.json`、[coverage-ratchet](../../checks/audit/coverage-ratchet.ts)、[archive-cache](../../checks/gates/lib/archive-cache.ts) | 随时可清；传入 `--include-cache` 时全清 |
 | `web-logs/` | `pnpm company` 自动 tee 的脱敏启动日志（横幅 token 已替换） | [company.ts](../../tools/dev/company.ts) | **>7 天**自动清 |
@@ -26,7 +27,7 @@
 
 ## 三、四档清扫机制
 
-唯一清扫入口 = [prune-runtime.ts](../../tools/repo/prune-runtime.ts)（纯判据在 [tools/lib/core/prune-runtime.ts](../../tools/lib/core/prune-runtime.ts)），默认 dry-run，传入 `--apply` 才执行删除：
+常规清扫入口 = [prune-runtime.ts](../../tools/repo/prune-runtime.ts)（纯判据在 [tools/lib/core/prune-runtime.ts](../../tools/lib/core/prune-runtime.ts)），默认 dry-run，传入 `--apply` 才执行删除：
 
 - **A 档（永久保留）**：`harness-home/.credentials.yaml`、`harness-home/company/`、`harness-home/profiles/{company,web,headless}`、`harness-home/storages/{workspace,schedule,company_*}.json`。
 - **B 档（短 TTL，默认 `--tmp-days 1`）**：`runtime/tmp/*`、`harness-home/{tmp,logs,diagnosis,replay-runs,replay-diagnosis,probe-evidence}/*` 及 `*-evidence-*`。
@@ -38,9 +39,9 @@
 
 ## 四、系统 `tmpdir()` 出口
 
-少数跨进程脚本在系统 `tmpdir()` 创建进程级临时目录（进程退出即自清，不进仓内 `runtime/`）：
+跨进程临时目录（进程退出自清，不进 `runtime/`）：
 
 | 出口 | 写入者 | 策略 |
 |---|---|---|
 | `tmpdir()/dsh-replay-<场景>-*` | [replay.e2e.ts](../../checks/lanes/replay.e2e.ts) | 进程级 `mkdtemp`，退出自清 |
-| `tmpdir()/dsh-export-dist-*` | [export-dist.ts](../../tools/release/export-dist.ts) | 打包临时解包校验，退出自清 |
+| `tmpdir()/dsh-export-dist-*` | [export-dist.ts](../../tools/release/export-dist.ts) | 临时解包校验，退出自清 |

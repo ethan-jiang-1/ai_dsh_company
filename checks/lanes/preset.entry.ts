@@ -9,23 +9,20 @@
 // 两者都看不到 config 校验；**UI 还会把错误吞掉**（"新建会话点了没反应"）。
 // 所以唯一能上线前抓住它的手段是：走真入口路径（web RPC session/create）挂一次。
 //
-// 前置：DSH_HOME 指向已装本 pack 的 company profile（`source tools/dev/env.sh` 后 `pnpm company` 默认装这里），
-//       client 面与前端 dist 已构建（guides/bootstrap）。
-//       另：本车道**假定独占 dev home**。同一 home 上还有长驻 writer 时，角色 skills 冷读会偶发
-//       `fetch failed；cause=read ECONNRESET`（BUG-667）。正在用的观察窗不要停：把 home 拷到与
-//       `runtime/harness-home` 同级的 `runtime/<name>/`，用 `DSH_DEV_HOME=<copy>` 再跑（再深一层，profile 里指向 pack 的相对链接会失效，
-//       skills 列表假红）。排查时置 `DSH_LANE_SERVER_LOG=1` 可透传服务端日志。
+// 前置：`source tools/dev/env.sh`（dev home 提供已装本 pack 的 company profile 与模型凭据），
+//       client 面与前端 dist 已构建（guides/bootstrap）。车道自动切入 E2E 专用盘
+//       runtime/e2e/{home,workspace}，不写 dev home，观察窗开着也可以跑；同 E2E home 的并发 writer 会 fail-closed。
+//       排查时置 `DSH_LANE_SERVER_LOG=1` 可透传服务端日志。
 // 用法：source tools/dev/env.sh && tsx checks/lanes/preset.entry.ts [--port 0] [--profile company]
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { COMPANY_ROLE_IDS, COMPANY_SUPPORT_PRESET_IDS } from '../../tools/lib/company/company-roles.ts'
-import { ensureRehearsalWorkspace, REHEARSAL_REL } from '../../tools/lib/core/rehearsal.ts'
+import { activateE2eRuntime, E2E_WORKSPACE_REL } from '../../tools/lib/core/e2e-runtime.ts'
 import { loadCordisYaml } from '../../tools/lib/core/repo-markdown.ts'
 import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.ts'
 import { readFlagValue } from '../../tools/drivers/cli-args.ts'
 import { readForeignWriterLease } from '../../tools/lib/core/dev-instance.ts'
-import { requireDevHome } from '../../tools/lib/core/runtime-home.ts'
 import { unknownText } from '../../tools/lib/core/window-contract.ts'
 import { companyCookie, companyRpc, startWeb } from '../../tools/lib/probe/probe-web.ts'
 
@@ -111,9 +108,9 @@ const failureText = (error: unknown): string => {
 // 参数读取复用 `tools/drivers/cli-args.ts`（同一份 argv 语义；不再在车道里手抄第二份）。
 const PORT = Number(readFlagValue(process.argv, '--port') ?? '0')
 const PROFILE = readFlagValue(process.argv, '--profile') ?? 'company'
-// 练习场 ≠ 运行场（轮间待办②）：默认 cwd 在排练场，排练/探针产物不再积进真盘；
+// E2E 专用盘（runtime/e2e/）：默认 cwd 在 E2E workspace，会话与测试产物不写进 dev home / 真盘；
 // `--cwd` 可显式覆盖（确需指回真盘时）。
-const CWD = resolve(readFlagValue(process.argv, '--cwd') ?? join(ROOT, REHEARSAL_REL))
+const CWD = resolve(readFlagValue(process.argv, '--cwd') ?? join(ROOT, E2E_WORKSPACE_REL))
 const ROLES = COMPANY_ROLE_IDS
 // 0.2.1：只读调研 worker（worker-researcher）也随包发布 ⇒ 它必须能真挂上（CEO 的 subagent_research 依赖它）。
 // 它不是职能 ⇒ 只断言 roster/挂载，不断言 skills 面（它没有专属 skills）。
@@ -172,27 +169,25 @@ const methodSkills = (role: string, homeDir: string): string[] => {
 
 let home: string
 try {
-  home = requireDevHome('preset-smoke')
+  home = activateE2eRuntime(ROOT, 'preset-smoke', process.argv.includes('--cwd') ? { workspace: CWD } : {}).home
 } catch (error: unknown) {
   console.error(errorMessage(error))
   process.exit(2)
 }
-// BUG-667：本车道的前提是**独占** dev home（见文件头的「前置」）。另一个活着的 writer（观察窗 / 另一个
-// company 实例）占着同一个 home 时，pack 会停写公司数据（它自己会打印「另一个 writer 正在使用这个 home」），
+// BUG-667：本车道的前提是**独占** E2E home。另一个活着的 writer（并发的 E2E 车道）占着同一个 home 时，
+// pack 会停写公司数据（它自己会打印「另一个 writer 正在使用这个 home」），
 // 而角色 skills 冷读在 11 路并发下会被对端关连接——`FAIL vp-sales … fetch failed；cause=read ECONNRESET`，
-// 红的是环境而不是 preset。这里 fail-closed 并指名 pid，给出同级副本或停掉该实例两条路。
+// 红的是环境而不是 preset。这里 fail-closed 并指名 pid。
 const foreignWriter = readForeignWriterLease(home)
 if (foreignWriter !== null) {
   console.error(
-    `preset-smoke: 该 home 已有另一个 writer（pid ${String(foreignWriter.pid)}，锁心跳 ${String(Math.round(foreignWriter.ageMs / 1000))} 秒前）——`
-    + '本车道要求独占这个 home（BUG-667）。\n'
-    + '  正在用的观察窗不要停：把 home 拷到与 runtime/harness-home 同级的 runtime/<name>/，\n'
-    + '  DSH_HOME 指过去再跑。再深一层，pack 相对链接失效，skills 列表假红。\n'
-    + '  这个 writer 若是该停的实例：pnpm window --stop。',
+    `preset-smoke: E2E home 已有另一个 writer（pid ${String(foreignWriter.pid)}，锁心跳 ${String(Math.round(foreignWriter.ageMs / 1000))} 秒前）——`
+    + '本车道要求独占这个 E2E home（BUG-667）。\n'
+    + '  观察窗用 dev home，与这里已隔离，不需要停；等并发的 E2E 车道结束后重跑即可。\n'
+    + '  若确认是残留的 dsh 进程：结束该进程，或执行 pnpm e2e:clean --apply 后重建 E2E home。',
   )
   process.exit(2)
 }
-if (!process.argv.includes('--cwd')) ensureRehearsalWorkspace(ROOT)
 
 const sleep = (ms: number): Promise<void> => new Promise(r => setTimeout(r, ms))
 

@@ -4,7 +4,7 @@ import { mergeEnViews } from '../../tools/lib/probe/browser-audit.ts'
 // ui-scene 冒烟：**自起观察窗** → 真浏览器跑完整公司页签扫（含浏览器错误环）→ 成功/失败都留证。
 // 何时跑：client 面改动后、呈现给用户前、或用户报「页面某个面板不对」要复现时。
 //   成本 keyless（boot ~10–30s + cdp-probe ~15s）；前置 = client/前端已构建 + dev 模式有 company profile
-//   （`pnpm company` 首跑建；`--isolated` 自建临时 profile，不依赖 dev home）。
+//   （`pnpm company` 首跑建）；无 `--isolated` 时自动切到 runtime/e2e/ 专用盘；`--isolated` 自建一次性临时 profile。
 //   `--keep` 保留实例与他人接着看；`--ask` 透传给 cdp-probe（真模型一次调用，会建测试会话）。
 //   `--steps <file>` 透传给 cdp-probe（受控动作：clickText / waitText / expectText / typeText）。
 //   `--lang en`（必须配 --isolated）：隔离 home 写 locale.preference=en，跑 9 页签并断言无中文残留；不与 zh 金样同跑。
@@ -47,7 +47,7 @@ import {
 import { clientBundleProblem } from '../../tools/lib/core/client-bundle.ts'
 import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.ts'
 import { buildSeededCompanyKb } from '../../tools/lib/session/seeded-company-kb.ts'
-import { requireDevHome } from '../../tools/lib/core/runtime-home.ts'
+import { activateE2eRuntime } from '../../tools/lib/core/e2e-runtime.ts'
 import { unknownText } from '../../tools/lib/core/window-contract.ts'
 import { diagnosisDir } from '../../tools/lib/probe/diagnosis.ts'
 import { SLASH_COMMAND_CHECKLIST_STEPS } from '../../tools/lib/probe/probe-kit.ts'
@@ -429,7 +429,7 @@ if (isolatedEnv !== undefined && isolatedEnv['DSH_HOME'] !== undefined) {
   home = isolatedEnv['DSH_HOME']
 } else {
   try {
-    home = requireDevHome('ui-scene-smoke')
+    home = activateE2eRuntime(ROOT, 'ui-scene-smoke').home
   } catch (error: unknown) {
     console.error(errorMessage(error))
     process.exit(2)
@@ -1315,7 +1315,7 @@ function writeReceipt(extra: Record<string, unknown> = {}): void {
   const goldenMode = EXPECTED ? 'compare' : (REFRESH_EXPECTED ? 'refresh' : 'off')
   const receipt = {
     scene: 'company-shell',
-    mode: ISOLATED ? 'isolated' : 'dev-home',
+    mode: ISOLATED ? 'isolated' : 'e2e-home',
     goldenMode,
     goldenResult: 'not-run',
     url,

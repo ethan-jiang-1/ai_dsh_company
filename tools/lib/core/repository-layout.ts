@@ -215,6 +215,11 @@ export const RUNTIME_SLOTS = Object.freeze({
     owner: 'tools/dev/rehearsal-init.ts',
     retention: 'controlled reference workspace; resettable via rehearsal-init',
   }),
+  e2e: Object.freeze({
+    kind: 'e2e',
+    owner: 'tools/lib/core/e2e-runtime.ts',
+    retention: 'E2E-only home + workspace; kept for bug scenes; explicit wipe via pnpm e2e:clean --apply',
+  }),
   'pw-browsers': Object.freeze({
     kind: 'browsers',
     owner: 'PLAYWRIGHT_BROWSERS_PATH (.github/workflows/ci.yml & fresh-clone.yml)',

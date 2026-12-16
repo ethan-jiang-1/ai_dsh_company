@@ -14,21 +14,20 @@
 // 会话作用域应答」这一多用户核心语义（keyless 层只能钉 read-model，见 attention.spec）。
 //
 // 实证教训（2026-09-25 首跑，脚本内已内化）：
-//   - 本组合下 app 自动连上 rehearsal 工作区——无需 EmptyHero 连接流程；composer 就绪即已连。
+//   - 本组合下 app 自动连上启动盘（E2E workspace）——无需 EmptyHero 连接流程；composer 就绪即已连。
 //   - 右栏页签是**会话作用域**——必须先开会话再断言面板。
 //   - 官方 UI 在 headless 默认 locale 下是英文（Allow once / Reject），公司自研面板文案恒中文。
 //   - 注意力断言必须在**批准之前**（批准后条目即销账）；迟连的浏览器也能收到挂起审批。
 //
 // 分层（guides/dev-loop §9.1）：认证档——真模型 + 真浏览器 + 起进程，不进 `pnpm test`。
-// 排练场 cwd，真盘零接触。
+// E2E workspace cwd，真盘零接触；会话/状态落 runtime/e2e/。
 // 用法：source tools/dev/env.sh && tsx checks/lanes/attention-e2e.entry.ts [--dual-gate]
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.ts'
 import { companyCookie, companyRpc } from '../../tools/lib/probe/probe-web.ts'
-import { REHEARSAL_REL } from '../../tools/lib/core/rehearsal.ts'
+import { activateE2eRuntime, E2E_WORKSPACE_REL } from '../../tools/lib/core/e2e-runtime.ts'
 import { readRecords, type SessionPageResult } from '../../tools/lib/session/session-log.ts'
-import { requireDevHome } from '../../tools/lib/core/runtime-home.ts'
 import { errorMessage } from '../../tools/lib/core/window-contract.ts'
 import { launchChromium, loadChromium } from '../../tools/drivers/playwright.ts'
 import {
@@ -60,7 +59,7 @@ interface GateRun {
   asked: SessionEvent | null
 }
 
-const REHEARSAL = join(ROOT, REHEARSAL_REL)
+const WORKSPACE = join(ROOT, E2E_WORKSPACE_REL)
 const DUAL = process.argv.includes('--dual-gate')
 const SHOTS = join(
   ROOT,
@@ -72,7 +71,7 @@ const { results, check } = createLaneRecorder()
 
 let home: string
 try {
-  home = requireDevHome('attention-e2e-smoke')
+  home = activateE2eRuntime(ROOT, 'attention-e2e-smoke').home
 } catch (error: unknown) {
   console.error(errorMessage(error))
   process.exit(2)
@@ -87,7 +86,7 @@ try {
 
   /** 建一个会话并发触线 prompt（preset 角色 + prompt 由调用方给——触发文本是已验证资产）。 */
   const createSignoffSession = async (preset: string, title: string, text: string): Promise<string> => {
-    const created = (await rpc('session/create', { request: { cwd: REHEARSAL, agentPreset: preset } })) as {
+    const created = (await rpc('session/create', { request: { cwd: WORKSPACE, agentPreset: preset } })) as {
       readonly sessionId: string
     }
     const sessionId = created.sessionId
@@ -167,7 +166,7 @@ try {
     )
   }
 
-  // ── 浏览器侧（实证：app 自动连上 rehearsal 工作区；右栏为会话作用域）──
+  // ── 浏览器侧（实证：app 自动连上启动盘 E2E workspace；右栏为会话作用域）──
   const chromium = await loadChromium(ROOT)
   browser = await launchChromium(chromium)
   const page = await browser.newPage()

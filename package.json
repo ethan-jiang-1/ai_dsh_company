@@ -15,6 +15,7 @@
     "dev:pack": "node ./node_modules/typescript/bin/tsc -b packages/company-pack && (trap 'kill 0' INT TERM EXIT; node ./node_modules/typescript/bin/tsc -b packages/company-pack --watch --preserveWatchOutput & cd packages/company-pack && ../../node_modules/.bin/tsdown --watch lib/types --on-success 'pnpm exec tsx ../../tools/dev/build-client.ts --fingerprint-only' & wait)",
     "bundle:init": "tsx tools/dev/bundle-init.ts",
     "methods:init": "tsx tools/dev/methods-init.ts",
+    "e2e:clean": "tsx tools/repo/e2e-clean.ts",
     "orient": "tsx probes/analyze/orient-probe.ts",
     "notes:audit": "tsx probes/analyze/notes-audit-probe.ts",
     "notes:for": "tsx probes/analyze/notes-audit-probe.ts --for",

@@ -42,7 +42,7 @@
 
 [cdp-probe](../probes/browser-visual/cdp-probe.ts)
 
-## 维护工具（tools/，28 = 26 tools + 2 queries）
+## 维护工具（tools/，29 = 27 tools + 2 queries）
 
 ### dev/（10）
 
@@ -57,15 +57,16 @@
 [export-dist](../tools/release/export-dist.ts) · [market-index](../tools/release/market-index.ts)
 [release](../tools/release/release.ts) · [shipped-shape](../tools/release/shipped-shape.ts)
 
-### repo/（14）
+### repo/（15）
 
 [backlog-gc](../tools/repo/backlog-gc.ts) · [backlog-history](../tools/repo/backlog-history.ts)
 [bug-coverage](../tools/repo/bug-coverage.ts) · [checks-index](../tools/repo/checks-index.ts)
 [converge](../tools/repo/converge.ts) · [deliverables-index](../tools/repo/deliverables-index.ts)
-[feedback-trace-export](../tools/repo/feedback-trace-export.ts) · [gen-catalog](../tools/repo/gen-catalog.ts)
-[notes-seal](../tools/repo/notes-seal.ts) · [prune-runtime](../tools/repo/prune-runtime.ts)
-[snapshot-motion](../tools/repo/snapshot-motion.ts) · [snapshot-path](../tools/repo/snapshot-path.ts)
-[sync-dsh](../tools/repo/sync-dsh.ts) · [test-census](../tools/repo/test-census.ts)
+[e2e-clean](../tools/repo/e2e-clean.ts) · [feedback-trace-export](../tools/repo/feedback-trace-export.ts)
+[gen-catalog](../tools/repo/gen-catalog.ts) · [notes-seal](../tools/repo/notes-seal.ts)
+[prune-runtime](../tools/repo/prune-runtime.ts) · [snapshot-motion](../tools/repo/snapshot-motion.ts)
+[snapshot-path](../tools/repo/snapshot-path.ts) · [sync-dsh](../tools/repo/sync-dsh.ts)
+[test-census](../tools/repo/test-census.ts)
 
 ## 结构门禁（checks/gates/，58 个模块）
 

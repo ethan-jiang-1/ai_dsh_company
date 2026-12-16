@@ -14,7 +14,7 @@
 // 会被 ①② 抓到；**页签在场 + 行可点**的功能断言在 `probes/browser-visual/cdp-probe.ts`
 // （活体页签扫）与 `tests/client`（渲染/交互断言）。
 //
-// 前置：与 preset-smoke 相同（DSH_HOME + 已装 pack 的 company profile——`pnpm company` 默认装这里；
+// 前置：与 preset-smoke 相同（dev home 已装 pack 的 company profile；车道自动切到 runtime/e2e/home；
 //       前端与 client 面已构建）；另需
 //       playwright（vendor 全树 `pnpm install` 后在 .pnpm store，本脚本自动定位）与一份
 //       chromium（缺 playwright 期望的版本时自动回退缓存里最新一份）。
@@ -27,7 +27,7 @@ import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.t
 import { companyCookie, companyRpc, startWeb } from '../../tools/lib/probe/probe-web.ts'
 import { inventoryProblems } from '../../tools/lib/core/window-contract.ts'
 import { shouldIgnoreTripwireHttpUrl, WIRE_RESYNC_TRIPWIRE_RE } from '../../tools/lib/probe/browser-audit.ts'
-import { requireDevHome } from '../../tools/lib/core/runtime-home.ts'
+import { activateE2eRuntime } from '../../tools/lib/core/e2e-runtime.ts'
 import { launchChromium, loadChromium } from '../../tools/drivers/playwright.ts'
 import { diagnosisDir } from '../../tools/lib/probe/diagnosis.ts'
 
@@ -47,7 +47,7 @@ const CLIENT_LOAD_TRIPWIRE_RE = new RegExp(`${WIRE_RESYNC_TRIPWIRE_RE.source}|fa
 
 let home: string
 try {
-  home = requireDevHome('client-load-smoke')
+  home = activateE2eRuntime(ROOT, 'client-load-smoke').home
 } catch (error: unknown) {
   console.error(errorMessage(error))
   process.exit(2)
