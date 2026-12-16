@@ -282,7 +282,7 @@ describe('公司角色的工作区读围栏（判据）', () => {
   })
 
   // 负例留证 2026-12-16：BUG-716 —— 把 `BLOCKED_HOST_EXEC_TOOLS` 拒绝分支去掉 ⇒ 下方 deny 断言红；接回即绿。BUG-716
-  it('BUG-716：公司会话拒绝 Playwright `browser_run_code_unsafe` / `browser_run_code`，非公司会话与页面求值放行', () => {
+  it('BUG-716：公司会话拒绝 browser-use MCP `browser_run_code_unsafe` / `browser_run_code`，非公司会话与页面求值放行', () => {
     for (const tool of ['mcp__playwright-mcp__browser_run_code_unsafe', 'mcp__playwright-mcp__browser_run_code']) {
       const verdict = fenceVerdict({ ...base, tool, args: { code: 'async (page) => 1' } })
       expect(verdict.kind, tool).toBe('deny')

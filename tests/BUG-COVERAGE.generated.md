@@ -7,8 +7,8 @@
 
 | 指标 | 数量 |
 |---|---|
-| 已修卡 | 704 |
-| 有具名守卫 | 599 |
+| 已修卡 | 705 |
+| 有具名守卫 | 600 |
 | 无具名守卫 | 105 |
 | 覆盖率 | 85.1% |
 
@@ -34,11 +34,11 @@
 | tests/host/commands/req-command.spec.ts | 10 | 057、058、060、343、374、420、513、543、661、685 |
 | tests/repo/structure/dev-entry-guards.spec.ts | 10 | 283、284、285、287、289、531、537、538、539、580 |
 | tests/client/startup/strategy-panel.spec.ts | 9 | 297、301、394、419、439、451、564、582、628 |
+| tests/host/fs/workspace-fence.spec.ts | 9 | 429、459、527、672、695、696、697、698、716 |
 | tests/client/contract/workspace-text.spec.ts | 8 | 297、298、394、473、490、518、558、563 |
 | tests/client/cultivation/cultivation-compose-context.spec.ts | 8 | 350、396、397、468、485、490、541、562 |
 | tests/client/tabs/deliverables-tab-states.spec.ts | 8 | 298、310、395、398、412、418、447、517 |
 | tests/host/commands/prd-gate.spec.ts | 8 | 421、467、494、528、543、702、703、714 |
-| tests/host/fs/workspace-fence.spec.ts | 8 | 429、459、527、672、695、696、697、698 |
 | tests/host/ledger/presented-domain.spec.ts | 8 | 346、457、466、477、478、479、576、652 |
 | tests/tools/content-contract.spec.ts | 8 | 265、266、267、268、269、270、273、274 |
 | tests/client/tabs/company-panels.spec.ts | 7 | 027、277、278、336、354、358、401 |
@@ -101,6 +101,7 @@
 | tests/client/wiring/session-archive-fallback.spec.ts | 3 | 573、620、690 |
 | tests/host/commands/signoff-language.spec.ts | 3 | 367、389、514 |
 | tests/host/cultivation/cultivation-context.spec.ts | 3 | 405、498、499 |
+| tests/host/fs/workspace-fence-rules.spec.ts | 3 | 527、678、716 |
 | tests/host/ledger/governance-export.spec.ts | 3 | 114、147、377 |
 | tests/host/run-bundle/bootstrap.spec.ts | 3 | 128、143、507 |
 | tests/host/run-bundle/write-gate.spec.ts | 3 | 144、149、405 |
@@ -140,7 +141,6 @@
 | tests/host/cultivation/cultivation-maintenance.spec.ts | 2 | 378、379 |
 | tests/host/delegation/seat.spec.ts | 2 | 079、470 |
 | tests/host/fs/safe-file.spec.ts | 2 | 664、666 |
-| tests/host/fs/workspace-fence-rules.spec.ts | 2 | 527、678 |
 | tests/host/run-bundle/runtime-guard.spec.ts | 2 | 477、529 |
 | tests/lib/accounting/signoff.spec.ts | 2 | 367、626 |
 | tests/lib/cultivation/cultivation.spec.ts | 2 | 309、629 |
@@ -935,3 +935,4 @@
 | 713 | 2026-12-14 | tests/host/prompt/language-policy.spec.ts |
 | 714 | 2026-12-14 | tests/host/commands/prd-gate.spec.ts |
 | 715 | 2026-12-14 | tests/host/contract/tool-pipeline-testkit.spec.ts；tests/host/delegation/subagent-retry.spec.ts |
+| 716 | 2026-12-16 | tests/host/fs/workspace-fence-rules.spec.ts；tests/host/fs/workspace-fence.spec.ts |

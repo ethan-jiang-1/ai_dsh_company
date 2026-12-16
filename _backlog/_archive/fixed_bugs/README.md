@@ -1,11 +1,12 @@
 # fixed_bugs/ · 已修复缺陷卡（L0 热池）
 
-从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 107 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
+从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 108 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
 
 ## L0 热池清单（按编号倒序）
 
 | BUG | 状态 | opened | 标题 |
 |---|---|---|---|
+| [BUG-716](BUG-716-playwright-run-code-fence-escape.md) | 已修 | 2026-12-16 | BUG-716：公司会话挂上的 Playwright `browser_run_code_unsafe` 不经围栏，能在宿主进程读写公司盘外文件 |
 | [BUG-683](BUG-683-handbook-boot-workspace-override-cross-leak.md) | 已修 | 2026-12-14 | BUG-683：`handbook.ts` 在插件启动期单次锁定 `overrides/AGENTS.md`，跨工作区切盘时泄漏启动盘覆盖手册并忽略当前会话工作区覆盖 |
 | [BUG-685](BUG-685-command-startup-subdir-bypasses-block.md) | 已修 | 2026-12-14 | BUG-685：`command-workspace` 与 `startup-workspace` 未上溯公司盘根，子目录会话绕过 `v99`/损坏工作区停写保护并污染子目录 |
 | [BUG-686](BUG-686-cultivation-no-boot-workspace-write-bypass.md) | 已修 | 2026-12-14 | BUG-686：`cultivation.ts` 在宿主无启动工作区启动时跳过公司盘根校验，可在非公司目录、高版本 `v99` 子目录或危险根写入 `.dsh-company/cultivation/` |
