@@ -95,6 +95,7 @@
     <button class="tab" data-t="p3" onclick="tab('p3')">3 要务：找我的事</button>
     <button class="tab" data-t="p4" onclick="tab('p4')">4 作战室、气泡与签字</button>
     <button class="tab" data-t="p5" onclick="tab('p5')">5 权责、剧本、待拍板</button>
+    <button class="tab" data-t="p6" onclick="tab('p6')">6 界面配合：快照、来源与规则</button>
   </nav>
 
   <!-- P0 -->
@@ -418,6 +419,89 @@
         <li>公司规矩 / 底牌：<code>kb/*.md</code> 归公司文件归属席位；个人底牌走私有路径。</li>
         <li>状态只分在线 / 离线（不显示「值班中」，避免泄露谁正在咨询谁）；P1b 降级为「仅证明管道可通」。</li>
       </ul>
+    </div>
+  </section>
+  <!-- P6 -->
+  <section class="panel" id="p6">
+    <div class="card">
+      <h2>6. 界面怎么配合：一个快照、三个来源、五条规则</h2>
+      <p class="sub">所有界面读同一个 <code>viewerSeats</code> 快照（由席位表生成，和部署补丁、provider 路由同源）。下面这张图是「屏幕骨架」和它背后的三个数据来源。</p>
+      <svg viewBox="0 0 1120 360" width="100%" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="界面骨架与三个数据来源">
+        <defs>
+          <marker id="ui-a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b"/></marker>
+        </defs>
+        <rect x="10" y="10" width="1100" height="36" rx="8" fill="#eef2ff" stroke="#6366f1"/>
+        <text x="24" y="33" font-size="12.5" font-weight="700" fill="#312e81">顶栏：品牌 ·「我的办公室 · CFO」· 前台状态（已连 / 离线）· 席位切换（一人多角） ← viewerSeats 快照 + Hub 心跳</text>
+        <rect x="10" y="56" width="250" height="150" rx="8" fill="#f8fafc" stroke="#94a3b8"/>
+        <text x="24" y="78" font-size="12.5" font-weight="700" fill="#0f172a">左栏</text>
+        <text x="24" y="98" font-size="11.5" fill="#475569">我的会话</text>
+        <text x="24" y="116" font-size="11.5" fill="#475569">值班记录（标题带角色与来源）</text>
+        <text x="24" y="134" font-size="11.5" fill="#475569">工作区标题</text>
+        <text x="24" y="166" font-size="11" fill="#64748b">← 本机会话列表 + session/list</text>
+        <rect x="270" y="56" width="420" height="150" rx="8" fill="#ffffff" stroke="#94a3b8"/>
+        <text x="284" y="78" font-size="12.5" font-weight="700" fill="#0f172a">会话区</text>
+        <text x="284" y="98" font-size="11.5" fill="#475569">对话 · 委派卡（本地 / 远端）· 气泡（培养 / 建议）· 签字卡</text>
+        <text x="284" y="130" font-size="11" fill="#64748b">← 本机会话事件 + 本机 subagent 活动（开始 / 完成）</text>
+        <text x="284" y="150" font-size="11" fill="#64748b">← 远端状态（回答中 / 已答 · 非终局）来自 provider / 信件，UI 不推断</text>
+        <rect x="700" y="56" width="410" height="150" rx="8" fill="#f0fdfa" stroke="#0d9488"/>
+        <text x="714" y="78" font-size="12.5" font-weight="700" fill="#134e4a">右栏 HQ</text>
+        <text x="714" y="98" font-size="11.5" fill="#115e59">要务（找我的事）· 决策与成品 · 底牌与规矩 · 高管班子（席位墙）</text>
+        <text x="714" y="130" font-size="11" fill="#64748b">← 本机投影 + Hub 公开投影 / 信件 / docs</text>
+        <text x="714" y="150" font-size="11" fill="#64748b">← 私有盘（本地席位培养、底牌）不上 Hub</text>
+
+        <rect x="10" y="230" width="350" height="116" rx="10" fill="#eef2ff" stroke="#4f46e5"/>
+        <text x="24" y="252" font-size="12.5" font-weight="800" fill="#312e81">① 本机 host 投影</text>
+        <text x="24" y="274" font-size="11.5" fill="#3730a3">agentPresets/list（选角）· session/list（会话 / 待答）</text>
+        <text x="24" y="292" font-size="11.5" fill="#3730a3">本机 subagent 活动（委派卡 / 作战室）</text>
+        <text x="24" y="310" font-size="11.5" fill="#3730a3">本机培养记录（本地席位专页）</text>
+        <rect x="380" y="230" width="350" height="116" rx="10" fill="#f0fdfa" stroke="#0d9488"/>
+        <text x="394" y="252" font-size="12.5" font-weight="800" fill="#134e4a">② 前台 Hub</text>
+        <text x="394" y="274" font-size="11.5" fill="#115e59">席位在线状态 · 信件（咨询 / 结果 / 通知 / 建议 / 签字）</text>
+        <text x="394" y="292" font-size="11.5" fill="#115e59">共享 docs（公开摘要 + 来源旁车文件）</text>
+        <text x="394" y="310" font-size="11.5" fill="#115e59">长轮询 → 节点缓存 → 客户端</text>
+        <rect x="750" y="230" width="360" height="116" rx="10" fill="#fffbeb" stroke="#d97706"/>
+        <text x="764" y="252" font-size="12.5" font-weight="800" fill="#78350f">③ 本机私有盘</text>
+        <text x="764" y="274" font-size="11.5" fill="#92400e">培养记录与方法 · journal · 底牌 · 设置</text>
+        <text x="764" y="292" font-size="11.5" fill="#92400e">不上 Hub，不进投影</text>
+        <text x="764" y="310" font-size="11.5" fill="#92400e">只有本人会话能读 / 写</text>
+        <line x1="180" y1="226" x2="150" y2="210" stroke="#64748b" stroke-width="1.6" marker-end="url(#ui-a)"/>
+        <line x1="555" y1="226" x2="520" y2="210" stroke="#64748b" stroke-width="1.6" marker-end="url(#ui-a)"/>
+        <line x1="920" y1="226" x2="900" y2="210" stroke="#64748b" stroke-width="1.6" marker-end="url(#ui-a)"/>
+      </svg>
+      <p class="note">三个来源不混用：跨节点信息一律带「来源 + 版本 + 状态」；本地缺失显示降级态（如「离线 · 建议照常送达」），不把 Hub 数据混进私有盘。</p>
+    </div>
+    <div class="card">
+      <h3>五条配合规则</h3>
+      <ol>
+        <li><strong>一个快照驱动全部界面</strong>：`viewerSeats`（我的席位、本地 / 远端、primarySeat、全本地 / 多节点）由席位表生成，与部署补丁、provider 路由同源；不在组件里写死 `'ceo'` 或六个角色。</li>
+        <li><strong>一个动作只有一个归属处</strong>：本地席位能坐进去、培养、采纳；远端席位只能看名片、看公开摘要、提建议；公司级文件只有归属席位能写。按钮出现与否由权责矩阵决定，宿主侧同时有闸（双保险）。</li>
+        <li><strong>跨节点信息一律带「来源 + 版本 + 状态」</strong>：草稿显示「来自 CFO 节点 · v3」；咨询状态（回答中 / 已答 · 非终局 / 离线 / 失败）来自 provider 与信件，UI 不自己推断。</li>
+        <li><strong>「找我的事」只有一个入口</strong>：值班待答、夜里代答、同事建议、指名签字全部汇入「要务 → 找我的事」。</li>
+        <li><strong>全本地 = 今天</strong>：所有新分支都由快照的 `mode` 挡住；全本地时走原路径、原 DOM，验收要求 DOM 差异为空。</li>
+      </ol>
+    </div>
+    <div class="card">
+      <h3>界面面 ↔ 数据来源 ↔ 动作走哪</h3>
+      <table>
+        <tr><th>界面面</th><th>读什么</th><th>动作 / 写入走哪</th><th>缺数据时</th></tr>
+        <tr><td>选角 / 新会话</td><td>本机 <code>agentPresets/list</code>（缺席的远端 preset 自动跳过）+ <code>viewerSeats</code></td><td>本机会话</td><td>只剩本地席位</td></tr>
+        <tr><td>席位墙</td><td>本地：本机培养记录；远端：Hub 公开投影（计数 + 勾选标题）</td><td>本地：坐进专页培养；远端：建议信件</td><td>远端卡显示「离线 / 未同步」，不显示假数字</td></tr>
+        <tr><td>找我的事</td><td>本机 <code>session/list</code> 投影 + 本机值班存储 + Hub 信件</td><td>回答 / 复核 / 采纳 / 去签字</td><td>显示空态「没有找我的事」</td></tr>
+        <tr><td>作战室 / 委派卡</td><td>本机 <code>subagent</code> 活动 + provider 活动记录 + Hub 草稿</td><td>看回答；远端不可推门</td><td>显示「已咨询 / 离线」</td></tr>
+        <tr><td>签字</td><td>Hub <code>notice</code> 信件 + 本机会话</td><td>本节点 <code>request_signoff</code> → <code>signoffs/&lt;role&gt;.md</code> 同步回请求方</td><td>显示待签计数</td></tr>
+        <tr><td>底牌与规矩</td><td>公司规矩：同步 docs；我的底牌：本机私有盘</td><td>公司规矩只有归属席位可写；底牌只有本人可写</td><td>非归属席位只读</td></tr>
+      </table>
+    </div>
+    <div class="card">
+      <h3>四种视角（同一套界面，由快照决定显示什么）</h3>
+      <table>
+        <tr><th>视角</th><th>顶栏</th><th>选角</th><th>席位墙</th><th>找我的事</th></tr>
+        <tr><td>董事长（CEO 节点，兼执行席位）</td><td>我的办公室 · CEO</td><td>只列本地席位</td><td>本地卡可培养，远端卡可提建议</td><td>有（自己的值班 + 信件）</td></tr>
+        <tr><td>执行席位（CFO 节点）</td><td>我的办公室 · CFO</td><td>只有自己的分身</td><td>自己的卡高亮；其余看名片</td><td>有（最常用）</td></tr>
+        <tr><td>一人兼多角</td><td>我的办公室 · CEO + CFO</td><td>在我的席位之间选</td><td>多张本地卡</td><td>有</td></tr>
+        <tr><td>无分身节点（董事长不兼执行）</td><td>公司文件归属人</td><td>无（不显示选角）</td><td>全部是同事卡</td><td>只有信件类（建议 / 签字）</td></tr>
+      </table>
+      <p class="note">实施顺序：S1 快照 + <code>viewerSeats</code> + 选角 + 席位墙位置徽标；S2 公开摘要 + 建议信件 + 档案室来源 + 公司规矩；S3「找我的事」+ 签字 + 公司脉搏 + 迁移。全本地回归判据 = DOM 差异为空。</p>
     </div>
   </section>
 </div>

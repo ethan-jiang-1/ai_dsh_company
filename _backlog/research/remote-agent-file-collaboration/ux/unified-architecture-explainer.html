@@ -631,6 +631,7 @@
 
   <nav class="tabbar" aria-label="定稿视图切换">
     <button type="button" class="tab-btn active" data-target="tx" onclick="selectTab('tx')"><span class="tnum">★</span> 执行体：谁在跑、怎么跑</button>
+    <button type="button" class="tab-btn" data-target="tu" onclick="selectTab('tu')"><span class="tnum">★</span> 界面配合：快照、来源与规则</button>
     <button type="button" class="tab-btn" data-target="t0" onclick="selectTab('t0')"><span class="tnum">0</span> 定稿全貌：四零件 + 一条命令</button>
     <button type="button" class="tab-btn" data-target="t1" onclick="selectTab('t1')"><span class="tnum">1</span> 打一次电话：跨席位咨询时序</button>
     <button type="button" class="tab-btn" data-target="t2" onclick="selectTab('t2')"><span class="tnum">2</span> 一台 Mac 同构开发（dev:team）</button>
@@ -841,7 +842,7 @@
     <section class="section">
       <div class="section-head">
         <span class="section-tag">隔离</span>
-        <h2>★.4 两层隔离：哪层是硬的，哪层是软的（D9 待拍板）</h2>
+        <h2>★.4 两层隔离：哪层是硬的，哪层是软的（D9 已定：A 同进程）</h2>
       </div>
       <div class="grid-2">
         <div class="card ok">
@@ -856,10 +857,10 @@
       <table class="tbl" style="margin-top:10px">
         <tr><th>D9 选项</th><th>值班会话跑在哪</th><th>隔离强度</th><th>代价</th></tr>
         <tr><td><strong>A · 同进程（当前默认，定稿 §11.5）</strong></td><td>本人节点进程里的一个 Agent 对象</td><td>软：靠工具闸门；闸门有漏洞就可能读到本人日记</td><td>最省：不多进程；值班会话直接出现在本人侧栏，次日好发现</td></tr>
-        <tr><td><strong>B · 值班独立进程</strong></td><td>每节点再起一个 DSH 进程，用独立 <code>DSH_HOME</code>，只放投影盘 + 本角色方法只读副本（云端可以是独立容器，只挂这两个卷）</td><td>硬：本人日记根本不在它的文件系统里，闸门再漏也读不到</td><td>每节点多约 70–90 MB 进程（E1 空闲值）；方法要单向同步；值班会话不在本人侧栏，次日待答要靠 Hub 通知或另开入口</td></tr>
+        <tr><td><strong>B · 值班独立进程（备选，未采纳）</strong></td><td>每节点再起一个 DSH 进程，用独立 <code>DSH_HOME</code>，只放投影盘 + 本角色方法只读副本（云端可以是独立容器，只挂这两个卷）</td><td>硬：本人日记根本不在它的文件系统里，闸门再漏也读不到</td><td>每节点多约 70–90 MB 进程（E1 空闲值）；方法要单向同步；值班会话不在本人侧栏，次日待答要靠 Hub 通知或另开入口</td></tr>
       </table>
       <div class="callout warn" style="margin-top:10px">
-        无论选 A 还是 B，provider、Hub 协议、席位表都不变，只是值班外壳换一个承载进程。所以可以先按 A 做 S1，S0 修完后若仍不放心，再切到 B，不返工。
+        <strong>2026-12-18 已定：采用 A 同进程</strong>（用户授权按推荐默认值）；S0 修完漏点后复核。B 保留为可切换的备选：provider、Hub 协议、席位表都不变，只是值班外壳换一个承载进程。
       </div>
     </section>
 
@@ -875,6 +876,109 @@
         <tr><td>浏览器</td><td>同一个浏览器开 3 个标签，各连一个端口（Cookie 不串）</td><td>各人在自己的电脑上，经私有网络或 HTTPS 子域名连自己的节点</td></tr>
         <tr><td>代码</td><td colspan="2">完全相同；差别只有地址、凭据来源和网络外壳</td></tr>
       </table>
+    </section>
+  </section>
+
+  <!-- ================= TAB U：界面配合 ================= -->
+  <section id="panel-tu" class="tab-panel">
+    <section class="section">
+      <div class="section-head">
+        <span class="section-tag">界面</span>
+        <h2>★ 界面怎么配合：一个快照、三个来源、五条规则</h2>
+      </div>
+      <div class="callout ok" style="margin:0 0 12px">
+        <strong>2026-12-18 已定</strong>：UX 口径 Q0–Q7 与 D9 均按推荐默认值（董事长 + 1～2 个真人专家为默认形态；值班会话同进程、S0 修完漏点后复核）。可点原型见
+        <a href="multi-node-ux-proposal.html">multi-node-ux-proposal.html</a>；文字版见 <a href="../2026-12-17-multi-node-ux-rethink.md">多节点 UX 重想 §4.7</a>。
+      </div>
+      <div class="callout info" style="margin:0 0 14px">
+        <strong>一句话</strong>：所有界面读同一个 <code>viewerSeats</code> 快照（由席位表生成，与部署补丁、provider 路由同源）。界面只做三件事：展示、按权责显示按钮、把动作交给宿主。跨节点信息一律带「来源 + 版本 + 状态」；<strong>全本地时界面与今天完全一样（DOM 差异为空）</strong>。
+      </div>
+      <div class="svg-wrap">
+        <svg viewBox="0 0 1120 330" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="界面骨架与三个数据来源">
+          <defs><marker id="u-arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b"/></marker></defs>
+          <rect x="10" y="10" width="1100" height="34" rx="8" fill="#eef2ff" stroke="#6366f1"/>
+          <text x="24" y="32" font-size="12" font-weight="700" fill="#312e81">顶栏：品牌 ·「我的办公室 · CFO」· 前台状态 · 席位切换 ← viewerSeats 快照 + Hub 心跳</text>
+          <rect x="10" y="54" width="250" height="118" rx="8" fill="#f8fafc" stroke="#94a3b8"/>
+          <text x="24" y="76" font-size="12.5" font-weight="700" fill="#0f172a">左栏</text>
+          <text x="24" y="96" font-size="11.5" fill="#475569">我的会话</text>
+          <text x="24" y="114" font-size="11.5" fill="#475569">值班记录（标题带角色与来源）</text>
+          <text x="24" y="132" font-size="11.5" fill="#475569">工作区标题</text>
+          <text x="24" y="158" font-size="10.5" fill="#64748b">← 本机会话列表 + session/list</text>
+          <rect x="270" y="54" width="420" height="118" rx="8" fill="#ffffff" stroke="#94a3b8"/>
+          <text x="284" y="76" font-size="12.5" font-weight="700" fill="#0f172a">会话区</text>
+          <text x="284" y="96" font-size="11.5" fill="#475569">对话 · 委派卡（本地 / 远端）· 气泡 · 签字卡</text>
+          <text x="284" y="118" font-size="10.5" fill="#64748b">← 本机会话事件 + 本机 subagent 活动（开始 / 完成）</text>
+          <text x="284" y="136" font-size="10.5" fill="#64748b">← 远端状态来自 provider / 信件，UI 不推断</text>
+          <rect x="700" y="54" width="410" height="118" rx="8" fill="#f0fdfa" stroke="#0d9488"/>
+          <text x="714" y="76" font-size="12.5" font-weight="700" fill="#134e4a">右栏 HQ</text>
+          <text x="714" y="96" font-size="11.5" fill="#115e59">要务（找我的事）· 决策与成品 · 底牌与规矩 · 高管班子（席位墙）</text>
+          <text x="714" y="118" font-size="10.5" fill="#64748b">← 本机投影 + Hub 公开投影 / 信件 / docs</text>
+          <text x="714" y="136" font-size="10.5" fill="#64748b">← 私有盘（本地培养、底牌）不上 Hub</text>
+
+          <rect x="10" y="206" width="350" height="110" rx="10" fill="#eef2ff" stroke="#4f46e5"/>
+          <text x="24" y="228" font-size="12.5" font-weight="800" fill="#312e81">① 本机 host 投影</text>
+          <text x="24" y="250" font-size="11.5" fill="#3730a3">agentPresets/list（选角）· session/list（会话 / 待答）</text>
+          <text x="24" y="268" font-size="11.5" fill="#3730a3">本机 subagent 活动（委派卡 / 作战室）</text>
+          <text x="24" y="286" font-size="11.5" fill="#3730a3">本机培养记录（本地席位专页）</text>
+          <rect x="380" y="206" width="350" height="110" rx="10" fill="#f0fdfa" stroke="#0d9488"/>
+          <text x="394" y="228" font-size="12.5" font-weight="800" fill="#134e4a">② 前台 Hub</text>
+          <text x="394" y="250" font-size="11.5" fill="#115e59">席位在线状态 · 信件（咨询 / 结果 / 通知 / 建议 / 签字）</text>
+          <text x="394" y="268" font-size="11.5" fill="#115e59">共享 docs（公开摘要 + 来源旁车文件）</text>
+          <text x="394" y="286" font-size="11.5" fill="#115e59">长轮询 → 节点缓存 → 客户端</text>
+          <rect x="750" y="206" width="360" height="110" rx="10" fill="#fffbeb" stroke="#d97706"/>
+          <text x="764" y="228" font-size="12.5" font-weight="800" fill="#78350f">③ 本机私有盘</text>
+          <text x="764" y="250" font-size="11.5" fill="#92400e">培养记录与方法 · journal · 底牌 · 设置</text>
+          <text x="764" y="268" font-size="11.5" fill="#92400e">不上 Hub，不进投影</text>
+          <text x="764" y="286" font-size="11.5" fill="#92400e">只有本人会话能读 / 写</text>
+          <line x1="180" y1="202" x2="150" y2="174" stroke="#64748b" stroke-width="1.6" marker-end="url(#u-arr)"/>
+          <line x1="555" y1="202" x2="520" y2="174" stroke="#64748b" stroke-width="1.6" marker-end="url(#u-arr)"/>
+          <line x1="920" y1="202" x2="900" y2="174" stroke="#64748b" stroke-width="1.6" marker-end="url(#u-arr)"/>
+        </svg>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="grid-2">
+        <div class="card">
+          <h3>五条配合规则</h3>
+          <ol>
+            <li><strong>一个快照驱动全部界面</strong>：<code>viewerSeats</code>（我的席位、本地 / 远端、primarySeat、全本地 / 多节点）由席位表生成，与部署补丁、provider 路由同源；不在组件里写死 <code>'ceo'</code> 或六个角色。</li>
+            <li><strong>一个动作只有一个归属处</strong>：本地席位能坐进去、培养、采纳；远端席位只能看名片、看公开摘要、提建议；公司级文件只有归属席位能写。按钮由权责矩阵决定，宿主侧同时有闸（双保险）。</li>
+            <li><strong>跨节点信息一律带「来源 + 版本 + 状态」</strong>：草稿显示「来自 CFO 节点 · v3」；咨询状态来自 provider 与信件，UI 不自己推断。</li>
+            <li><strong>「找我的事」只有一个入口</strong>：值班待答、夜里代答、同事建议、指名签字全部汇入「要务 → 找我的事」。</li>
+            <li><strong>全本地 = 今天</strong>：所有新分支由快照的 <code>mode</code> 挡住；全本地走原路径、原 DOM，验收要求 DOM 差异为空。</li>
+          </ol>
+        </div>
+        <div class="card">
+          <h3>界面面 ↔ 数据来源 ↔ 动作</h3>
+          <table class="tbl" style="font-size:11.5px">
+            <tr><th>界面面</th><th>读什么</th><th>动作走哪</th></tr>
+            <tr><td>选角 / 新会话</td><td><code>agentPresets/list</code> + 快照（缺席的远端 preset 自动跳过）</td><td>本机会话</td></tr>
+            <tr><td>席位墙</td><td>本地：本机培养记录；远端：Hub 公开投影（计数 + 勾选标题）</td><td>本地坐进专页；远端发建议信件</td></tr>
+            <tr><td>找我的事</td><td><code>session/list</code> 投影 + 本机值班存储 + Hub 信件</td><td>回答 / 复核 / 采纳 / 去签字</td></tr>
+            <tr><td>作战室 / 委派卡</td><td>本机 <code>subagent</code> 活动 + provider 活动 + Hub 草稿</td><td>看回答；远端不可推门</td></tr>
+            <tr><td>签字</td><td>Hub <code>notice</code> 信件 + 本机会话</td><td>本节点 <code>request_signoff</code> → <code>signoffs/&lt;role&gt;.md</code></td></tr>
+            <tr><td>底牌与规矩</td><td>公司规矩：同步 docs；我的底牌：本机私有盘</td><td>只有归属席位 / 本人可写</td></tr>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section-head">
+        <span class="section-tag">视角</span>
+        <h2>★.1 四种视角：同一套界面，由快照决定显示什么</h2>
+      </div>
+      <table class="tbl">
+        <tr><th>视角</th><th>顶栏</th><th>选角</th><th>席位墙</th><th>找我的事</th></tr>
+        <tr><td>董事长（CEO 节点，兼执行席位）</td><td>我的办公室 · CEO</td><td>只列本地席位</td><td>本地卡可培养，远端卡可提建议</td><td>有（自己的值班 + 信件）</td></tr>
+        <tr><td>执行席位（CFO 节点）</td><td>我的办公室 · CFO</td><td>只有自己的分身</td><td>自己的卡高亮；其余看名片</td><td>有（最常用）</td></tr>
+        <tr><td>一人兼多角</td><td>我的办公室 · CEO + CFO</td><td>在我的席位之间选</td><td>多张本地卡</td><td>有</td></tr>
+        <tr><td>无分身节点（董事长不兼执行）</td><td>公司文件归属人</td><td>无（不显示选角）</td><td>全部是同事卡</td><td>只有信件类（建议 / 签字）</td></tr>
+      </table>
+      <div class="callout ok" style="margin-top:10px">
+        <strong>实施顺序</strong>：S1 快照 + <code>viewerSeats</code> + 选角 + 席位墙位置徽标 + 挂载断言；S2 公开摘要 + 建议信件 + 档案室来源 + 公司规矩；S3「找我的事」+ 签字 + 公司脉搏 + 迁移。
+      </div>
     </section>
   </section>
 
@@ -1270,6 +1374,7 @@
         <tr><td>D6</td><td>两档与隔离</td><td>默认 <code>tier1Scope = consult-only</code>；值班会话 = 独立投影盘 + 角色 preset + <code>never</code> + 白名单；第二档 = timed <code>ask_user_question</code>；不建 <code>methods-confidential/</code></td></tr>
         <tr><td>D7</td><td>上云网络</td><td>默认私有网络（Tailscale / WireGuard 类）；公网访问时每节点独立子域名 TLS；代码无差异</td></tr>
         <tr><td>D8</td><td>飞书 dsh-im</td><td>不在定稿范围；S4 之后作为「人 ↔ 分身」可选通道，不承担分身间通信</td></tr>
+        <tr><td>D9</td><td>值班会话承载进程</td><td><strong>A 同进程</strong>（已定，2026-12-18）；软隔离，S0 修完漏点后复核；B 值班独立进程保留可切换</td></tr>
       </table>
       <p style="font-size:12.5px;color:#475569"><strong>用户可调口径</strong>：Q1 本人不在时是否可用私有方法（默认只用公开方法 + 共享资料）；Q2 第一档默认范围（<code>consult-only</code>，S1/S2 真 key 评估后按角色放开）。</p>
     </section>

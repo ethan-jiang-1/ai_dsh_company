@@ -9,6 +9,23 @@ opened: 2026-12-17
 >
 > **结论/去向**：pending — 用户（2026-12-17）持有：拍板是否立项与首片范围；S1 前置验证（V1–V9）已完成，证据见 [2026-12-17-s1-verification.md](../research/remote-agent-file-collaboration/2026-12-17-s1-verification.md)，定稿修订见 [定稿](../research/remote-agent-file-collaboration/2026-12-17-final-unified-node-architecture.md) §11。
 
+## 研究材料（先读：技术方案、证据与思路都在这里）
+
+> 推动本卡（或下回再接手）**先读这张表**；本卡只留摘要、决定与验收，完整方案与证据住研究目录，不在这里复述。
+
+| 材料 | 路径 | 读它做什么 |
+|---|---|---|
+| **研究题名页**（全部材料的索引） | [remote-agent-file-collaboration/README.md](../research/remote-agent-file-collaboration/README.md) | 材料清单与阅读顺序 |
+| **v4.0 定稿（唯一最终方案）** | [2026-12-17-final-unified-node-architecture.md](../research/remote-agent-file-collaboration/2026-12-17-final-unified-node-architecture.md) | 架构、工程契约、S0–S4、D0–D9、证据；**先读 §1.4 执行体、§11 验证修订** |
+| **S1 前置验证（V1–V9）** | [2026-12-17-s1-verification.md](../research/remote-agent-file-collaboration/2026-12-17-s1-verification.md) | 逐项裁决、源码 / 实验证据、必改设计 |
+| **独立评审 R1** | [2026-12-17-independent-review-r1.md](../research/remote-agent-file-collaboration/2026-12-17-independent-review-r1.md) | 为什么收薄、E1–E4 实验、自审薄弱点 |
+| **多节点 UX/UI 重想 v2** | [2026-12-17-multi-node-ux-rethink.md](../research/remote-agent-file-collaboration/2026-12-17-multi-node-ux-rethink.md) | 界面方向（一面席位墙 + 位置徽标）、**界面配合 §4.7**、Q0–Q7、红队处置 |
+| UX 原型（HTML） | [ux/multi-node-ux-proposal.html](../research/remote-agent-file-collaboration/ux/multi-node-ux-proposal.html) | 可点原型：选角、席位墙、找我的事、作战室、界面配合 |
+| 定稿图解（HTML） | [ux/unified-architecture-explainer.html](../research/remote-agent-file-collaboration/ux/unified-architecture-explainer.html) | 执行体（进程 vs 进程内对象）、咨询时序、安全边界、切片、界面配合 |
+| v3.0 候选稿（已被取代，历史证据） | [2026-12-16-dsh-030-unified-node-architecture.md](../research/remote-agent-file-collaboration/2026-12-16-dsh-030-unified-node-architecture.md) | 早期重内核方案与 2A/2B 张力 |
+| 内部红队记录（历史证据） | [2026-12-16-adversarial-stress-test-verdict.md](../research/remote-agent-file-collaboration/2026-12-16-adversarial-stress-test-verdict.md) | 两轮 102 项红队 + 探针底账 |
+
+
 **问题与期望结果：** 现行 [company-pack](../../docs/contracts/multi-human.md) 只支持「单机单 Host + 共享目录 + 各自开根会话门」的政策级协作——没有隐私隔离、不能跨机、合盖即失联。用户要的是：每位高管的数字分身与培养沉淀常驻在本人节点，个人电脑只作浏览器遥控器；本人不在时，其他高管能「问」到分身并在常规问题上拿到带「非终局」标的回答（第一档），碰红线/签字/定稿则挂起等本人次日在自己节点作答（第二档）；Mac 一条命令能同构模拟全网，云端只差部署壳，~80% 存量复用，且严守 `vendor/dsh` 零字节只读。本轮推敲要回答：**在 DSH 0.3.0-rc.2 上，用什么最薄的机制实现上述诉求，并给出可逐片验收的落地路径。**
 
 **当前情况：** 推敲已收敛为 [v4.0 定稿](../research/remote-agent-file-collaboration/2026-12-17-final-unified-node-architecture.md)（[题名页](../research/remote-agent-file-collaboration/README.md)）。依据：v3 候选稿 + 两轮内部 10 路红队 102 项 + 8 组探针 + [独立评审 R1](../research/remote-agent-file-collaboration/2026-12-17-independent-review-r1.md) 的 keyless 真节点实验 E1–E4（`vendor/dsh` 零改动、company-pack 零改动）：
@@ -19,14 +36,13 @@ opened: 2026-12-17
 - 定稿相对 v3 的收薄：**不新增模型工具**（砍掉 `company_mailbox` / `company_publish` / `defer_for_approval`）、不建 `node-state.sqlite`、Hub 只留三张表（seats / messages / docs）+ 长轮询、不做 DLP / 承诺扫描 / mdast 剥图 / 因果链 DAG / `motionEpoch`、路径原位（2B）不引入 `layoutVersion`、不需要跨节点 `/cultivation enact` 与换机晨报看板。
 - **2026-12-17 S1 前置验证（V1–V9）**：真节点 + 真测试 + 少量真 key 冒烟已完成（[证据](../research/remote-agent-file-collaboration/2026-12-17-s1-verification.md)；定稿按 §11 修订）。方向成立；按原稿直接开工会被 P0 拦住：真实 5 行 `agentPreset+maxDepth:1` 遇 capabilities 全 false 会令 preset 挂载失败；`whenIdle+最后 assistant` 在同线程并发/owner 注入/归档时串答或回旧答复；`~` 仍可读 HOME、duty 可读 methods/attachments、连续 5 个 deny 触发 no-progress 硬停（S0 必清）；仓根 `.dsh-company` 会让仓内值班盘错锚并读 owner 私有文件（S0 门禁清零）。V6 真 key 冒烟：2 次调用、1 次有效，尝试 3 个白名单外工具均被拒、无越界、无伪造；但未主动调用 `ask_user_question`，10 次认证档仍需 S1/S2 补。
 
-**未决问题（仅剩用户可判的选择；六个 S1 先证点已由 2026-12-17 验证给出裁决，见下方「已知与未决」）：**
-1. **是否立项、首片范围**：建议先做 S0（单机安全债）+ S1（两席位单机闭环）立项；S2–S4 逐片过门。
-2. **口径确认**：D0–D8 是否照定稿拍板（尤其 D6 默认 `consult-only`、D7 默认私有网络、D8 飞书不在范围）；Q1（值班会话可用本角色已采纳方法 + 共享资料，不读日记/草稿/历史会话/附件）、Q2（`consult-only` 为第一档默认）。
-3. **Hub 信任边界**：中央 Hub 能看到全部 `messages` 明文（同一家公司的自托管服务）；若要求「Hub 也读不到」需改联邦，定稿未纳入。
-4. **D9 值班会话承载进程**（定稿 §1.4）：默认与本人会话同进程（软隔离，S0 修完漏点）；备选为值班独立进程（独立 `DSH_HOME`，只有投影盘 + 本角色方法副本，OS 级隔离，代价是多一个进程、要同步方法、次日发现需另做入口）。两种选择下 provider / Hub / 席位表都不变。
-5. **UX/UI 方向与 Q0–Q7**（[多节点 UX 重想](../research/remote-agent-file-collaboration/2026-12-17-multi-node-ux-rethink.md)）：多节点下采用「一面六席位墙 + 位置徽标（本地 / 远端 · 同事 / 离线）」；席位表同时生成每节点部署补丁与 provider 路由；新增宿主侧**席位闸**（远端席位不能被 enact/adopt，建议改走信件）；「找我的事」四个桶；签字只在签字人自己的节点完成（`signoffs/<role>.md` 同步回请求方）。待拍板：Q0 主部署形态（默认按「董事长 + 1～2 个真人专家」优化）、Q1 董事长 = 公司级文件归属席位（不做能力系统）、Q2 董事长对别人只能建议（可带置顶）、Q3 公开默认只到计数、标题本人勾选、验证成绩不公开、Q4 一人多角保留本地坐座、Q5 底牌/公司规矩分离、Q6 首期不扩请人权限、Q7 公司脉搏（可选、默认关）。
+**未决问题（仅剩立项与首片范围；口径已按推荐默认值由用户 2026-12-18 授权）：**
+1. **是否立项、首片范围**（唯一仍待用户拍板）：建议先做 S0（单机安全债）+ S1（两席位单机闭环）立项；S2–S4 逐片过门。
+2. **口径（已按推荐默认值，用户 2026-12-18 授权）**：D0–D9 按定稿——D6 `consult-only`、D7 私有网络、D8 飞书不在范围、**D9 = A 同进程**（软隔离，S0 修完漏点后复核；B 值班独立进程保留可切换）；Q1 值班会话可用本角色已采纳方法 + 共享资料，不读日记/草稿/历史会话/附件；Q2 `consult-only` 为第一档默认；Q0–Q7 按 [UX 重想 §6](../research/remote-agent-file-collaboration/2026-12-17-multi-node-ux-rethink.md) 的推荐默认值。
+3. **Hub 信任边界**：维持中央 Hub（同一家公司自托管；`messages` 明文）；若要求「Hub 也读不到」需改联邦，当前未纳入——登记为已知边界。
+4. **UX/UI 方向（用户 2026-12-18 按推荐默认值定型）**：一面六席位墙 + 位置徽标（本地 / 远端 · 同事 / 离线）；席位表同时生成每节点部署补丁、provider 路由与客户端 `viewerSeats` 快照；新增宿主侧**席位闸**（远端席位不能被 enact/adopt，建议改走信件）；「找我的事」四个桶；签字只在签字人自己的节点完成（`signoffs/<role>.md` 同步回请求方）；界面配合按 UX 重想 §4.7（一个快照、三个来源、五条规则）。
 
-**下一步：** 六个 S1 前置实验已完成并并入定稿 §11；等用户拍板立项与首片范围。若批准：按修订后的 S0（先处理仓根 `.dsh-company`/盘独立性门禁、S0 安全债、`e2e-clean` 保护）→ S1（席位服务与 capabilities、答复归属/归档轮转、no-progress 出口、值班标题；不承诺重启恢复/远端取消）开工；S1/S2 认证档补 V6 的 10 次真 key 夜间剧本。
+**下一步：** 先读上方「研究材料（先读）」；六个 S1 前置实验已完成并并入定稿 §11；等用户拍板立项与首片范围。若批准：按修订后的 S0（先处理仓根 `.dsh-company`/盘独立性门禁、S0 安全债、`e2e-clean` 保护）→ S1（席位服务与 capabilities、答复归属/归档轮转、no-progress 出口、值班标题；不承诺重启恢复/远端取消）开工；S1/S2 认证档补 V6 的 10 次真 key 夜间剧本。
 
 ## 范围与排除项
 
@@ -71,7 +87,7 @@ opened: 2026-12-17
 
 ## 事实与读者
 
-- 事实（新增/修改）：v4.0 定稿与图解（[定稿](../research/remote-agent-file-collaboration/2026-12-17-final-unified-node-architecture.md) / [图解](../research/remote-agent-file-collaboration/ux/unified-architecture-explainer.html)）；2026-12-17 S1 前置验证（[证据](../research/remote-agent-file-collaboration/2026-12-17-s1-verification.md)）；实施时新增 company-pack host 模块（provider / 值班外壳 / Hub / 席位路由服务）与 `dev:team`。
+- 事实（新增/修改）：v4.0 定稿与图解（[定稿](../research/remote-agent-file-collaboration/2026-12-17-final-unified-node-architecture.md) / [图解](../research/remote-agent-file-collaboration/ux/unified-architecture-explainer.html)）；2026-12-17 S1 前置验证（[证据](../research/remote-agent-file-collaboration/2026-12-17-s1-verification.md)）；多节点 UX/UI 重想与原型（[UX 重想](../research/remote-agent-file-collaboration/2026-12-17-multi-node-ux-rethink.md) / [原型](../research/remote-agent-file-collaboration/ux/multi-node-ux-proposal.html)）；实施时新增 company-pack host 模块（provider / 值班外壳 / Hub / 席位路由服务）与 `dev:team`。
 - 唯一入口：本卡；研究证据住 [研究题名页](../research/remote-agent-file-collaboration/README.md)。
 - 读载体 / 写载体：`packages/company-pack/presets/`（5 行 provider）、`packages/company-pack/src/host/`（新模块）、`tests/` 与 `checks/`（门禁/场景）、`tools/dev/` 或等价（`dev:team`）；均不碰 `vendor/dsh/`。
 - 环境坏法：根（provider 注册/路由）、叶（pre-execute 白名单/路径判定）、内容（共享归属表）、生命周期（会话创建/归档/重启）、来源（席位表配置与 Hub）。
