@@ -52,6 +52,6 @@ packages/company-pack/src/index.ts      ← 唯一 host 入口（只导出 apply
 
 - **不写死用户盘事实**：`content/` 为只读源，`.dsh-company/` 只补缺不覆盖（[bootstrap-payload](../../notes/implemented/architecture/2026-11-20-bootstrap-plan-payload-contract.md)）；方法层与 `presented` 账本留 `$DSH_HOME/company/`（[data-model.md](./data-model.md)）。
 - **无证/坏盘零写入**：无盘时 `dataBlocked` 全阻断；次盘 `bundle.json` 损坏/高版本按[目标闸门](../../notes/implemented/architecture/2026-12-13-session-root-anchor-and-secondary-write-gate.md)统一拒写（`cultivation`/`verdict-hash` 同锚不可变根）。
-- **公司会话不出区**：只读限锚点或只读白名单（pack `content/`+`presets/` / 方法 / 附件 / wiki），写/`cd`/`apply_patch` 限锚点内（[fence](../../notes/implemented/architecture/2026-12-01-workspace-read-fence.md) · [anchor](../../notes/implemented/architecture/2026-12-05-workspace-anchor-and-physical-path-guards.md)）。
+- **公司会话不出区**：owner 读限锚点或白名单（pack `content/`+`presets/` / 方法 / 附件 / wiki），duty 仅锚点+pack 公开面；写与 `cd` 限锚点内（[fence](../../notes/implemented/architecture/2026-12-01-workspace-read-fence.md) · [anchor](../../notes/implemented/architecture/2026-12-05-workspace-anchor-and-physical-path-guards.md)）。
 - **实时 preset 重挂**：`injectEachAgent` 随 'tools/change' 重挂（[recompose](../../notes/implemented/architecture/2026-12-05-inject-each-agent-live-recompose.md)）。
 - **双编译面**：`src/{index.ts,host/,lib/}` 经 `tsc -b` + `tsdown` 出 `lib/index.js`（[bootstrap.md](../guides/bootstrap.md)）。
