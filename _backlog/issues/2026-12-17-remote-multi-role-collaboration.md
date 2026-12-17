@@ -7,7 +7,9 @@ opened: 2026-12-17
 
 > 立卡：2026-12-17 ｜ 状态：待落地 ｜ 类型：Feature ｜ 毕业：做（S0→S1 先行） ｜ 可关闭：否
 >
-> **结论/去向**：rfc — `notes/proposed/architecture/<YYYY-MM-DD>-remote-multi-role-collaboration.md`（计划路径；批准后写 RFC。用户 2026-12-18 表示要准备落地；实施授权仍以用户点名或已批 RFC 为准）。
+> **结论/去向**：rfc — [2026-12-18-remote-multi-role-collaboration.md](../../notes/proposed/architecture/2026-12-18-remote-multi-role-collaboration.md)（用户 2026-12-18 批准并指令按本仓流程推进）。
+>
+> **批准记录**：2026-12-18 · 用户批准 [开工执行计划](../research/remote-agent-file-collaboration/2026-12-18-execution-plan.md) 并建立长程 goal；RFC 已落，成为当前任务源。
 >
 > **下一步入口**：见下方 [计划（衔接 repo 流程）](#计划衔接-repo-流程) 与 [`issue-to-note`](../methods/issue-to-note.md)；研究证据与设计全在 [研究题名页](../research/remote-agent-file-collaboration/README.md)。
 >
@@ -41,14 +43,14 @@ opened: 2026-12-17
 - 定稿相对 v3 的收薄：**不新增模型工具**（砍掉 `company_mailbox` / `company_publish` / `defer_for_approval`）、不建 `node-state.sqlite`、Hub 只留三张表（seats / messages / docs）+ 长轮询、不做 DLP / 承诺扫描 / mdast 剥图 / 因果链 DAG / `motionEpoch`、路径原位（2B）不引入 `layoutVersion`、不需要跨节点 `/cultivation enact` 与换机晨报看板。
 - **2026-12-17 S1 前置验证（V1–V9）**：真节点 + 真测试 + 少量真 key 冒烟已完成（[证据](../research/remote-agent-file-collaboration/2026-12-17-s1-verification.md)；定稿按 §11 修订）。方向成立；按原稿直接开工会被 P0 拦住：真实 5 行 `agentPreset+maxDepth:1` 遇 capabilities 全 false 会令 preset 挂载失败；`whenIdle+最后 assistant` 在同线程并发/owner 注入/归档时串答或回旧答复；`~` 仍可读 HOME、duty 可读 methods/attachments、连续 5 个 deny 触发 no-progress 硬停（S0 必清）；仓根 `.dsh-company` 会让仓内值班盘错锚并读 owner 私有文件（S0 门禁清零）。V6 真 key 冒烟：2 次调用、1 次有效，尝试 3 个白名单外工具均被拒、无越界、无伪造；但未主动调用 `ask_user_question`，10 次认证档仍需 S1/S2 补。
 
-**未决问题：** 无（结论已定：做，S0→S1 先行；口径已按推荐默认值由用户 2026-12-18 授权）。**仅剩用户授权实施**——`待落地` 与 RFC 都不授予实施权限，授权来自用户点名或已批 RFC。已登记的决定与边界：
+**未决问题：** 无。用户 2026-12-18 批准计划并建立长程 goal；当前任务源 = [RFC](../../notes/proposed/architecture/2026-12-18-remote-multi-role-collaboration.md)，执行顺序 = [开工执行计划](../research/remote-agent-file-collaboration/2026-12-18-execution-plan.md)。已登记的决定与边界：
 
 1. **立项与首片**：做；S0（单机安全债）→ S1（两席位单机闭环）先行，S2–S4 逐片过门（用户 2026-12-18 表示要准备落地）。
 2. **口径（已按推荐默认值，用户 2026-12-18 授权）**：D0–D9 按定稿——D6 `consult-only`、D7 私有网络、D8 飞书不在范围、**D9 = A 同进程**（软隔离，S0 修完漏点后复核；B 值班独立进程保留可切换）；Q1 值班会话可用本角色已采纳方法 + 共享资料，不读日记/草稿/历史会话/附件；Q2 `consult-only` 为第一档默认；Q0–Q7 按 [UX 重想 §6](../research/remote-agent-file-collaboration/2026-12-17-multi-node-ux-rethink.md) 的推荐默认值。
 3. **Hub 信任边界**：维持中央 Hub（同一家公司自托管；`messages` 明文）；若要求「Hub 也读不到」需改联邦，当前未纳入——登记为已知边界。
 4. **UX/UI 方向（用户 2026-12-18 按推荐默认值定型）**：一面六席位墙 + 位置徽标（我的席位 · 本节点 / 其他席位 · 独立节点 / 离线）；席位表同时生成每节点部署补丁、provider 路由与客户端 `viewerSeats` 快照；新增宿主侧**席位闸**（其他席位不能被 enact/adopt，建议改走信件）；「找我的事」四个桶；签字只在签字人自己的节点完成（`signoffs/<role>.md` 同步回请求方）；界面配合按 UX 重想 §4.7（一个快照、三个来源、五条规则）。
 
-**下一步：** 先读上方「研究材料（先读）」；按 [计划（衔接 repo 流程）](#计划衔接-repo-流程) 走 `issue-to-note`：本卡已 `待落地`（`毕业：做`，`去向: rfc`）；等用户批准后写 RFC，再按 RFC 从 S0 → S1 开工（S2–S4 逐片过门）。S1/S2 认证档补 V6 的 10 次真 key 夜间剧本。
+**下一步：** 按 [RFC](../../notes/proposed/architecture/2026-12-18-remote-multi-role-collaboration.md) 与 [开工执行计划](../research/remote-agent-file-collaboration/2026-12-18-execution-plan.md) 从 S0 → S1 开工，S2–S4 逐片过门；S1/S2 认证档补 V6 的 10 次真 key 夜间剧本。
 
 ## 范围与排除项
 
