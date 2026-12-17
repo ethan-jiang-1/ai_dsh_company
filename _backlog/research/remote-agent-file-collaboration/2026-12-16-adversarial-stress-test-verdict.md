@@ -5,6 +5,8 @@ intent: 完整留存两轮内部格物与内审历史——第一轮 v2.0 五路
 
 # 内部红队格物、本地实证与内审基线记录（v2.0 底座 + v3.0 候选架构）
 
+> **历史证据（已被定稿取代）**：本文保留内部两轮红队与探针的原始记录，不作为最终结论；与定稿的差异（如 `tools.restrict` 隐藏工具、gateway 永久挂起、晨报空白等项）见 [v4.0 定稿 §9](2026-12-17-final-unified-node-architecture.md) 与 [独立评审 R1](2026-12-17-independent-review-r1.md)。
+
 > **关联材料**：[调研题名页与冷启动简报](README.md) · [v3.0 候选架构方案（推敲打磨版）](2026-12-16-dsh-030-unified-node-architecture.md) · [离线交互全景图解（HTML + SVG）](ux/unified-architecture-explainer.html)
 > **审计总纲（供外部评审对照，当前仍为候选推敲态）**：
 > - **第一轮（v2.0 地基收口，已承继）**：5 路内部独立红队（`24 P0 + 15 P1 + 1 P1/P2 + 2 P2 = 42` 项）+ 5 组本地探针（`Probe 1A / 1B / 2 / 3 / 4`）+ **内部三轮黑盒盲审（Round-1 `REJECT` → Round-2 `REJECT` → Round-3 `PASS`）**，实证推翻共享 Git 仓（`X-07`）并确立 Node 24 单文件 `node:sqlite` + HTTP/SSE `Sync Hub` 与 M0 安全地基；

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Dream Team × DSH 0.3.0-rc.2（v3.0 候选方案 · 推敲打磨中）：写字楼常驻分身 + 两档自主 + Mac 单机同构开发图解</title>
+<title>Dream Team × DSH 0.3.0-rc.2（v4.0 定稿）：常驻分身 + 两档自主 + 薄前台 · 四零件图解</title>
 <style>
   :root {
     --bg: #f8fafc;
@@ -473,6 +473,12 @@
     body { background: #ffffff; }
     .section, .hero { box-shadow: none; }
   }
+
+  .tbl { width: 100%; border-collapse: collapse; margin: 8px 0 4px; font-size: 13px; background: #fff; }
+  .tbl th, .tbl td { border: 1px solid var(--line); padding: 7px 9px; vertical-align: top; text-align: left; }
+  .tbl th { background: var(--slate-bg); font-weight: 700; }
+  .tbl code { word-break: break-word; }
+  .flow-num { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 999px; background: #0f172a; color: #fff; font-size: 11px; font-weight: 700; margin-right: 6px; }
 </style>
 </head>
 <body>
@@ -480,8 +486,8 @@
 <header class="topbar">
   <div class="topbar-inner">
     <div class="brand">
-      <span>Dream Team × DSH 0.3.0-rc.2（v3.0 候选推敲版）</span>
-      <span id="audit-pill" class="brand-pill">推敲打磨中 · 内审自洽基线 PASS（待外部独立评审合议）</span>
+      <span>Dream Team × DSH 0.3.0-rc.2（v4.0 定稿）</span>
+      <span id="audit-pill" class="brand-pill pass">定稿 · 四零件 + 一条命令 · 不新增模型工具</span>
     </div>
     <div class="top-actions">
       <button type="button" class="action-btn" id="btn-all" onclick="toggleAllPanels()">全部展开对比</button>
@@ -492,685 +498,587 @@
 
 <main class="container">
 
-  <!-- HERO: PLAIN LANGUAGE FIRST -->
   <section class="hero">
-    <h1>一分钟抓住本质：写字楼里的「常驻数字分身」，笔记本只是遥控器</h1>
+    <h1>定稿：一间常驻办公室 + 一张席位表 + 一条原生的「打电话」缝 + 一个薄前台</h1>
     <p class="hero-sub">
-      忘掉“把公司文件拷进每个人的笔记本电脑”。这套方案把公司建成<strong>一栋 24 小时亮灯的写字楼</strong>：每位高管的数字分身与多年培养沉淀常驻在自己的服务器办公室里；个人电脑、新买电脑或手机只是开门遥控器。合盖睡觉时分身照样醒来干活——<strong>日常事直接带标代答（第一档），碰红线自动做完功课写进次日晨报等你拍板（第二档）</strong>。Mac 本地一条命令同构开发，上云只换外壳、逻辑零差异。
+      每个人都有一个<strong>24 小时开灯的 DSH 常驻节点</strong>（独立进程 + 独立公司盘），笔记本、家里电脑或手机只是浏览器遥控器。CEO 照常调现有的 <code>cfo</code> 工具——只是当 CFO 在别的节点时，这个调用经 <strong><code>company-node</code> subagent provider</strong> 转到 CFO 节点的<strong>值班会话</strong>，由它带「非终局」标签代答；需要本人拍板的事挂起，等本人第二天打开自己的节点作答。节点之间只靠一个<strong>薄前台</strong>（三张表的 <code>node:sqlite</code>）传话和同步共享文件。模型面零改动，路径原位不动，Mac 一条命令同构开发。
     </p>
 
     <div class="plain-4">
       <div class="pcard c-priv">
         <div class="ptitle"><span>1. 分身住在哪？</span></div>
-        <p>住在服务器「独立办公室」（1 个常驻 DSH Host + 专属磁盘卷）。平时培养出的<strong>私有方法、私密日记和草稿</strong>全沉在那里，不锁死在易合盖/损坏的个人电脑里。</p>
+        <p>住在<strong>本人常驻节点</strong>：一个 DSH <code>company</code> profile 进程 + 独立 <code>DSH_HOME</code> + 独立公司盘（自带 <code>.dsh-company/bundle.json</code>）。日记、培养方法、草稿全在里面，换电脑或合盖都不丢。</p>
       </div>
       <div class="pcard c-iface">
-        <div class="ptitle"><span>2. 个人电脑干嘛？</span></div>
-        <p>公司 Mac、家里电脑、新换笔记本都只是<strong>浏览器遥控器</strong>（<code>remote-connection</code>）。笔记本合盖或丢了换新机，打开浏览器秒接回分身和昨晚全部进度。</p>
+        <div class="ptitle"><span>2. 高管之间怎么「打电话」？</span></div>
+        <p>CEO preset 里的 <code>cfo</code> 本来就是 <code>dsh-tool-subagent</code>。席表说 CFO 在别的节点时，<strong>换 provider 为 <code>company-node</code></strong>，经前台把咨询送到 CFO 节点的值班会话。工具名、模型面对话零变化。</p>
       </div>
       <div class="pcard c-mail">
-        <div class="ptitle"><span>3. 合盖夜里怎么合作？</span></div>
-        <p><strong>第一档</strong>：常规审阅/初稿在强隔离「值班会话」自动回信（标<code>非终局</code>）；<strong>第二档</strong>：遇红线/签字/承诺词不死等浏览器，调 <code>defer_for_approval</code> 挂起入<strong>次日晨报</strong>。</p>
+        <div class="ptitle"><span>3. 合盖时怎么答？</span></div>
+        <p><strong>第一档</strong>：值班会话（投影盘 + 白名单 + 审批 <code>never</code>）自动答，回执带 <code>[分身代答 · 非终局]</code>。<strong>第二档</strong>：用 DSH 原生 timed <code>ask_user_question</code> 挂起，本人次日在自己节点作答。</p>
       </div>
       <div class="pcard c-ok">
-        <div class="ptitle"><span>4. Mac 开发与上云差多少？</span></div>
-        <p>Mac 上一条 <code>pnpm dev:team</code> 同起 <strong>1 Hub + 3 节点</strong>（3 个浏览器标签不串号，× 掉 CFO 标签即模拟合盖）。上线只是换 Docker + Caddy，<strong>业务代码 0 行差异</strong>。</p>
+        <div class="ptitle"><span>4. 要新建多少东西？</span></div>
+        <p><strong>不新增模型工具</strong>、不建 <code>node-state.sqlite</code>、不走 Git、不做 DLP/剥图/DAG。前台只有 3 张表（seats / messages / docs）；路径原位（2B），现有 80% 直接留用。</p>
       </div>
+    </div>
+
+    <div class="callout ok" style="margin:0 0 14px">
+      <strong>相对 v3.0 收薄了什么（模型面零改动）</strong>：砍掉/推迟 3 个新模型工具（<code>company_mailbox</code> / <code>company_publish</code> / <code>defer_for_approval</code>）、<code>node-state.sqlite</code>、10 表 Hub + SSE + <code>walGeneration</code>、承诺扫描 + DLP、mdast 剥图、因果链 DAG + <code>motionEpoch</code>、Hub 晨报看板、跨节点 <code>/cultivation enact</code>、<code>layoutVersion: 2</code> 物理拆目录、<code>methods-confidential/</code> 双根。理由：DSH 0.3.0 的原生缝 + 节点级隔离 + 值班会话没有拍板工具，已经把绝大部分风险挡在机制层。
     </div>
 
     <div class="callout info" style="margin:0 0 16px">
-      <strong>期望硬约束速览（C1–C6 · 外审评审基线）</strong>：
-      <code>C1</code> <code>vendor/dsh</code> 绝对零字节只读（缺口仅本仓绕开并单列）；
-      <code>C2</code> 优先借力 DSH 0.3.0 与存量资产且保 <code>layoutVersion: 1</code> 单机零破坏；
-      <code>C3</code> 拒绝 Redis/Kafka/K8s，保留目录文件与 <code>present</code> 契约；
-      <code>C4</code> 机制防泄与防死循环（禁靠 Prompt 自觉）、永久零 <code>tool-bash</code>、M0 安全先清零；
-      <code>C5</code> 严守 <code>ceo 0B / vp-eng 399B</code> 人设预算、UI 禁区槽位、<code>runtime/</code> 封闭八槽与 ADR 核销；
-      <code>C6</code> 证据诚实分层（区分源码事实 / 真实模块探针 / <code>Probe V3-3</code> 独立模拟 / 未实跑云端项）。
+      <strong>硬约束（C1–C6）</strong>：
+      <code>C1</code> <code>vendor/dsh</code> 零字节只读；
+      <code>C2</code> 原生优先、存量复用、现有单机零变化（不引入 <code>layoutVersion</code> 新版本）；
+      <code>C3</code> 无 Redis / Kafka / K8s / 外部 RDBMS，保留可读目录与 <code>present</code>；
+      <code>C4</code> 机制强隔离、零 <code>tool-bash</code>、S0 先清单机安全债（<code>~</code> 围栏等）；
+      <code>C5</code> 守 <code>handbook-budget</code>（ceo 0 B / vp-eng 399 B）、UI 禁区、<code>runtime/</code> 八槽与 ADR；
+      <code>C6</code> 证据分层（源码 / 实验 / 推断 / 未实测）。
     </div>
 
     <div class="svg-wrap">
-      <svg viewBox="0 0 1120 435" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="写字楼常驻分身与个人电脑遥控器全景图">
+      <svg viewBox="0 0 1120 440" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="v4.0 定稿全景：三个常驻节点与薄前台">
         <defs>
-          <marker id="h-arr-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-            <path d="M 0 1 L 10 5 L 0 9 z" fill="#0284c7"/>
-          </marker>
-          <marker id="h-arr-teal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-            <path d="M 0 1 L 10 5 L 0 9 z" fill="#0d9488"/>
-          </marker>
-          <marker id="h-arr-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-            <path d="M 0 1 L 10 5 L 0 9 z" fill="#d97706"/>
-          </marker>
-          <marker id="h-arr-red" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-            <path d="M 0 1 L 10 5 L 0 9 z" fill="#be123c"/>
-          </marker>
+          <marker id="v4-arr-teal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#0d9488"/></marker>
+          <marker id="v4-arr-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#d97706"/></marker>
+          <marker id="v4-arr-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#0284c7"/></marker>
         </defs>
 
-        <!-- Layer 1: Personal PCs (Controllers) -->
-        <rect x="16" y="16" width="1088" height="86" rx="12" fill="#f0f9ff" stroke="#7dd3fc" stroke-width="1.5" stroke-dasharray="6 4"/>
-        <text x="32" y="38" font-size="13" font-weight="800" fill="#0c4a6e">个人终端层（仅作浏览器遥控器 · 不存公司核心状态 · 丢机可换 / 合盖不失联）</text>
+        <!-- browsers -->
+        <rect x="16" y="10" width="1088" height="46" rx="10" fill="#f0f9ff" stroke="#7dd3fc" stroke-width="1.4" stroke-dasharray="6 4"/>
+        <text x="32" y="30" font-size="12.5" font-weight="800" fill="#0c4a6e">浏览器（任何电脑 / 手机）只连自己的常驻节点，不存公司状态</text>
+        <text x="32" y="46" font-size="11" fill="#0369a1">本机开发：127.0.0.1:3171 / 3172 / 3173（Hub 3170） · 云端：每人独立子域名或私有网络</text>
 
-        <rect x="44" y="48" width="235" height="44" rx="8" fill="#ffffff" stroke="#0284c7" stroke-width="1.5"/>
-        <text x="60" y="67" font-size="12.5" font-weight="700" fill="#0f172a">CEO 的电脑 / 浏览器标签页 1</text>
-        <text x="60" y="83" font-size="11" fill="#0369a1">开发 127.0.0.1:3101 | 线上 ceo.team.tld</text>
+        <!-- CEO node -->
+        <rect x="20" y="76" width="330" height="226" rx="12" fill="#eef2ff" stroke="#4f46e5" stroke-width="2"/>
+        <text x="34" y="98" font-size="13.5" font-weight="800" fill="#312e81">CEO 常驻节点（Port 3171）</text>
+        <text x="34" y="118" font-size="11.3" fill="#3730a3">私有公司盘：日记 / 高敏方法 / 草稿</text>
+        <text x="34" y="136" font-size="11.3" fill="#3730a3">本人会话（privateCoaching）</text>
+        <rect x="34" y="148" width="302" height="46" rx="7" fill="#ffffff" stroke="#818cf8"/>
+        <text x="44" y="166" font-size="11.3" font-weight="700" fill="#312e81">CEO 会话 → 调 cfo 工具</text>
+        <text x="44" y="183" font-size="10.8" fill="#4338ca">本地席位 = 原 spawn（不变） · 远端席位 = company-node</text>
+        <rect x="34" y="202" width="302" height="44" rx="7" fill="#f5f3ff" stroke="#a5b4fc"/>
+        <text x="44" y="220" font-size="11.3" font-weight="700" fill="#312e81">company-node provider</text>
+        <text x="44" y="237" font-size="10.6" fill="#4338ca">按席位表路由；结果无条件加「非终局」标</text>
+        <text x="34" y="270" font-size="10.8" fill="#4c1d95">值班外壳只认共享投影；看不到 CEO 的私有盘</text>
+        <text x="34" y="288" font-size="10.8" fill="#4c1d95">（每个节点都有：本人会话 + 值班外壳）</text>
 
-        <rect x="335" y="48" width="320" height="44" rx="8" fill="#fff1f2" stroke="#be123c" stroke-width="1.5"/>
-        <text x="351" y="67" font-size="12.5" font-weight="700" fill="#881337">CFO 笔记本已合盖 / 次日换了一台新 Mac</text>
-        <text x="351" y="83" font-size="11" fill="#9f1239">夜间 0 浏览器在线 → 次日新机点开 HQ「晨报看板」即接盘</text>
+        <!-- Hub -->
+        <rect x="390" y="76" width="340" height="226" rx="12" fill="#f0fdfa" stroke="#0d9488" stroke-width="2.2"/>
+        <text x="406" y="98" font-size="13.5" font-weight="800" fill="#134e4a">薄前台 Hub（Port 3170）</text>
+        <text x="406" y="120" font-size="11.5" font-weight="700" fill="#115e59">单进程 node:sqlite · 三张表</text>
+        <rect x="406" y="130" width="308" height="32" rx="6" fill="#ffffff" stroke="#5eead4"/>
+        <text x="416" y="151" font-size="11.3" fill="#134e4a">seats（席位表权威 · token 只存哈希）</text>
+        <rect x="406" y="168" width="308" height="32" rx="6" fill="#ffffff" stroke="#5eead4"/>
+        <text x="416" y="189" font-size="11.3" fill="#134e4a">messages（信件：consult / result / notice）</text>
+        <rect x="406" y="206" width="308" height="32" rx="6" fill="#ffffff" stroke="#5eead4"/>
+        <text x="416" y="227" font-size="11.3" fill="#134e4a">docs（共享路径 · 版本号 · sha256）</text>
+        <text x="406" y="262" font-size="10.8" fill="#115e59">长轮询（≤25 s 空回）· 幂等键 · 节点只出站</text>
+        <text x="406" y="280" font-size="10.8" fill="#115e59">messages 仅收发双方可见（bilateral）</text>
 
-        <rect x="740" y="48" width="285" height="44" rx="8" fill="#ffffff" stroke="#0284c7" stroke-width="1.5"/>
-        <text x="756" y="67" font-size="12.5" font-weight="700" fill="#0f172a">CMO 的电脑 / 浏览器标签页 3</text>
-        <text x="756" y="83" font-size="11" fill="#0369a1">开发 127.0.0.1:3103 | 线上 cmo.team.tld</text>
+        <!-- CFO node -->
+        <rect x="770" y="76" width="330" height="226" rx="12" fill="#fffbeb" stroke="#d97706" stroke-width="2.2"/>
+        <text x="784" y="98" font-size="13.5" font-weight="800" fill="#78350f">CFO 常驻节点（Port 3172 · 合盖照样在跑）</text>
+        <text x="784" y="118" font-size="11.3" fill="#78350f">私有公司盘：日记 / 高敏方法 / 草稿</text>
+        <text x="784" y="136" font-size="11.3" fill="#78350f">本人会话（privateCoaching）</text>
+        <rect x="784" y="148" width="302" height="56" rx="7" fill="#ffffff" stroke="#f59e0b"/>
+        <text x="794" y="166" font-size="11.3" font-weight="700" fill="#78350f">值班外壳 → 值班会话（duty-&lt;hash&gt;）</text>
+        <text x="794" y="183" font-size="10.6" fill="#78350f">投影盘（自有 bundle.json） · 白名单 · 审批 never</text>
+        <text x="794" y="198" font-size="10.6" fill="#78350f">线程键复用会话 · 只读共享 + ask_user_question</text>
+        <rect x="784" y="218" width="302" height="30" rx="6" fill="#f0fdfa" stroke="#5eead4"/>
+        <text x="794" y="237" font-size="10.6" fill="#134e4a">投影盘 = 共享投影（drafts/cfo.md · interface.md · kb/*）</text>
+        <text x="784" y="272" font-size="10.8" fill="#92400e">跨节点读被围栏拒绝；本人日记不可见（独立盘）</text>
+        <text x="784" y="290" font-size="10.8" fill="#92400e">回执统一标「分身代答 · 非终局」</text>
 
-        <!-- Arrows PC <-> Offices -->
-        <line x1="160" y1="92" x2="160" y2="128" stroke="#0284c7" stroke-width="2" marker-end="url(#h-arr-blue)"/>
-        <line x1="495" y1="92" x2="495" y2="128" stroke="#be123c" stroke-width="1.8" stroke-dasharray="4 3" marker-end="url(#h-arr-red)"/>
-        <text x="504" y="114" font-size="11" font-weight="700" fill="#be123c">无浏览器直连，后台仍在跑</text>
-        <line x1="882" y1="92" x2="882" y2="128" stroke="#0284c7" stroke-width="2" marker-end="url(#h-arr-blue)"/>
+        <!-- arrows: CEO <-> Hub <-> CFO -->
+        <line x1="352" y1="150" x2="386" y2="150" stroke="#0d9488" stroke-width="2.2" marker-end="url(#v4-arr-teal)"/>
+        <line x1="386" y1="196" x2="352" y2="196" stroke="#0284c7" stroke-width="2.2" marker-end="url(#v4-arr-blue)"/>
+        <line x1="734" y1="132" x2="766" y2="132" stroke="#0d9488" stroke-width="2.2" marker-end="url(#v4-arr-teal)"/>
+        <line x1="766" y1="196" x2="734" y2="196" stroke="#d97706" stroke-width="2.2" marker-end="url(#v4-arr-amber)"/>
+        <text x="352" y="143" font-size="10" fill="#0f766e">consult</text>
+        <text x="300" y="214" font-size="10" fill="#0369a1">result</text>
+        <text x="706" y="125" font-size="10" fill="#0f766e">长轮询</text>
+        <text x="694" y="214" font-size="10" fill="#92400e">result</text>
 
-        <!-- Layer 2: Always-On Office Nodes -->
-        <rect x="16" y="128" width="1088" height="174" rx="14" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
-        <text x="32" y="149" font-size="13" font-weight="800" fill="#0f172a">24×7 常驻数字分身层（一栋写字楼的 3 间独立隔音办公室：本地隔离文件夹子进程 ↔ 云端独立容器）</text>
-
-        <!-- CEO Office -->
-        <rect x="34" y="160" width="290" height="128" rx="10" fill="#eef2ff" stroke="#4f46e5" stroke-width="2"/>
-        <text x="48" y="180" font-size="13.5" font-weight="800" fill="#312e81">CEO 常驻办公室（Port :3101）</text>
-        <text x="48" y="198" font-size="11.5" fill="#3730a3">• 私有库：日记 / CEO 培养方法 / 本地草稿</text>
-        <text x="48" y="215" font-size="11.5" fill="#3730a3">• node-state.sqlite（WAL 单库收口）</text>
-        <text x="48" y="232" font-size="11.5" fill="#0f766e" font-weight="700">• 发起召唤 CFO 审折扣动议 + 收次日通知</text>
-        <rect x="48" y="245" width="262" height="32" rx="6" fill="#ffffff" stroke="#818cf8" stroke-width="1"/>
-        <text x="58" y="265" font-size="11.2" font-weight="700" fill="#312e81">只读同步视图：shared/ + interface.md</text>
-
-        <!-- CFO Office (Highlighted Always-On Two-Tier) -->
-        <rect x="352" y="160" width="400" height="128" rx="10" fill="#fffbeb" stroke="#d97706" stroke-width="2.2"/>
-        <text x="366" y="180" font-size="13.5" font-weight="800" fill="#78350f">CFO 常驻办公室（Port :3102 · 合盖照样在跑）</text>
-        <rect x="366" y="190" width="178" height="44" rx="6" fill="#eef2ff" stroke="#6366f1" stroke-width="1.2"/>
-        <text x="374" y="207" font-size="11" font-weight="800" fill="#312e81">私聊会话 privateCoaching</text>
-        <text x="374" y="223" font-size="10.5" fill="#4338ca">可看 methods-confidential/ 与日记</text>
-
-        <rect x="556" y="190" width="182" height="44" rx="6" fill="#f0fdfa" stroke="#0d9488" stroke-width="1.4"/>
-        <text x="564" y="207" font-size="11" font-weight="800" fill="#134e4a">值班会话 dutyCollab</text>
-        <text x="564" y="223" font-size="10.5" fill="#0f766e">无人只读墙 · 物理断绝私密</text>
-
-        <rect x="366" y="242" width="372" height="36" rx="6" fill="#ffffff" stroke="#f59e0b" stroke-width="1.2"/>
-        <text x="376" y="257" font-size="11" font-weight="700" fill="#92400e">Tier 1 常规 → 标[非终局]直接回复 | Tier 2 碰红线 → defer_for_approval 挂起</text>
-        <text x="376" y="272" font-size="10.5" fill="#78350f">{ prepend: true } 防 gateway/src/index.ts:666 死等 · wake_ledger 崩盘不丢不重</text>
-
-        <!-- CMO Office -->
-        <rect x="780" y="160" width="306" height="128" rx="10" fill="#eef2ff" stroke="#4f46e5" stroke-width="2"/>
-        <text x="794" y="180" font-size="13.5" font-weight="800" fill="#312e81">CMO 常驻办公室（Port :3103）</text>
-        <text x="794" y="198" font-size="11.5" fill="#3730a3">• 私有库：CMO 日记 / 渠道策略方法</text>
-        <text x="794" y="215" font-size="11.5" fill="#3730a3">• node-state.sqlite（WAL + 因果限流）</text>
-        <rect x="794" y="232" width="278" height="45" rx="6" fill="#fff1f2" stroke="#fda4af" stroke-width="1.2"/>
-        <text x="804" y="250" font-size="11.2" font-weight="800" fill="#881337">物理零渗透：CEO⇄CFO 双边密信</text>
-        <text x="804" y="266" font-size="10.8" fill="#9f1239">Hub 四端点硬过滤：cmoVisible = 0 字节</text>
-
-        <!-- Arrows Offices <-> Hub -->
-        <line x1="180" y1="288" x2="290" y2="332" stroke="#0d9488" stroke-width="2" marker-end="url(#h-arr-teal)"/>
-        <line x1="552" y1="288" x2="552" y2="330" stroke="#d97706" stroke-width="2.2" marker-end="url(#h-arr-amber)"/>
-        <line x1="920" y1="288" x2="820" y2="332" stroke="#0d9488" stroke-width="2" marker-end="url(#h-arr-teal)"/>
-        <text x="195" y="317" font-size="11" font-weight="700" fill="#0f766e">1. HTTP 发诉求 / 推草稿</text>
-        <text x="562" y="315" font-size="11" font-weight="700" fill="#92400e">2. SSE 推送唤醒 / 写 Tier 2 挂起卡</text>
-        <text x="850" y="317" font-size="11" font-weight="700" fill="#881337">3. 严格 ACL：无权件不发不推</text>
-
-        <!-- Layer 3: Sync Hub -->
-        <rect x="88" y="332" width="944" height="86" rx="14" fill="#f0fdfa" stroke="#0d9488" stroke-width="2.2"/>
-        <text x="108" y="355" font-size="14" font-weight="800" fill="#134e4a">写字楼保密前台：Sync Hub（Port :3100 · Node 24 单文件 hub.sqlite WAL + HTTP / SSE · 零 Git）</text>
-        <text x="108" y="376" font-size="12" fill="#115e59">• ACL 分拣台：docs / mailbox / assets / events 四端点同检参与者 · bilateral 彻底隔离第三人</text>
-        <text x="108" y="395" font-size="12" fill="#115e59">• 治理账本：parked_decisions（次日晨报秒查，0 Token）· DAG 防死循环 (depth≤2, fanout≤6) · motionEpoch 急停 · walGeneration 断档重同步</text>
+        <!-- bottom band -->
+        <rect x="20" y="318" width="1080" height="108" rx="12" fill="#f8fafc" stroke="#cbd5e1"/>
+        <text x="38" y="340" font-size="12.5" font-weight="800" fill="#0f172a">两条不能破的线</text>
+        <text x="38" y="362" font-size="11.5" fill="#334155">1 · 值班会话的 read/glob/grep 只放行投影盘（共享投影）+ 公开制度；技能只经 skill 加载本角色方法；白名单（read / glob / grep / skill / ask_user_question），审批策略 never —— 永不出现「能拍板」的工具。</text>
+        <text x="38" y="382" font-size="11.5" fill="#334155">2 · 私人公司盘（日记 / 培养 / 草稿）与投影盘物理分离；节点之间只有信件与共享文件，没有共享目录、没有 Git。</text>
+        <text x="38" y="404" font-size="11" fill="#475569">失败/取消/重启：E3 已验节点离线 2 s 内收到 unreachable；S2 起 Hub 留存 consult，重试幂等；请求方重启可凭同线程键重取结果（不重跑）。</text>
       </svg>
     </div>
 
     <div class="legend">
-      <span class="legend-item"><span class="swatch" style="background:var(--iface-bg);border-color:var(--iface-bd)"></span> 个人遥控器 / 对外接口</span>
-      <span class="legend-item"><span class="swatch" style="background:var(--private-bg);border-color:var(--private-bd)"></span> 角色私有空间 / 私聊会话</span>
-      <span class="legend-item"><span class="swatch" style="background:var(--shared-bg);border-color:var(--shared-bd)"></span> 写字楼前台 Hub / 共享只读视图</span>
-      <span class="legend-item"><span class="swatch" style="background:var(--mail-bg);border-color:var(--mail-bd)"></span> 两档自主值班 &amp; 次日晨报</span>
-      <span class="legend-item"><span class="swatch" style="background:var(--danger-bg);border-color:var(--danger-bd)"></span> 零渗透红线 / 物理拦截 / 避坑警示</span>
+      <span class="legend-item"><span class="swatch" style="background:var(--private-bg);border-color:var(--private-bd)"></span> 常驻节点 / 私有公司盘</span>
+      <span class="legend-item"><span class="swatch" style="background:var(--iface-bg);border-color:var(--iface-bd)"></span> 浏览器遥控 / 对外接口</span>
+      <span class="legend-item"><span class="swatch" style="background:var(--shared-bg);border-color:var(--shared-bd)"></span> 薄前台 Hub / 共享投影</span>
+      <span class="legend-item"><span class="swatch" style="background:var(--mail-bg);border-color:var(--mail-bd)"></span> 值班会话 / 两档自主</span>
     </div>
   </section>
 
-  <!-- NAVIGATION TABS -->
-  <nav class="tabbar" aria-label="方案核心视图切换">
-    <button type="button" class="tab-btn active" data-target="t0" onclick="selectTab('t0')"><span class="tnum">0</span> 现有 80% 怎么移过去（只改 4 关节）</button>
-    <button type="button" class="tab-btn" data-target="t1" onclick="selectTab('t1')"><span class="tnum">1</span> Mac 单机舒适开发（dev:team）</button>
-    <button type="button" class="tab-btn" data-target="t2" onclick="selectTab('t2')"><span class="tnum">2</span> 合盖两档自主 &amp; 晨报交接</button>
-    <button type="button" class="tab-btn" data-target="t3" onclick="selectTab('t3')"><span class="tnum">3</span> 睡着防泄密 / 防烧钱四防线</button>
-    <button type="button" class="tab-btn" data-target="t4" onclick="selectTab('t4')"><span class="tnum">4</span> 本地到云端只差部署（含 5 大暗坑）</button>
-    <button type="button" class="tab-btn" data-target="t5" onclick="selectTab('t5')"><span class="tnum">5</span> 避坑表 X-01~09、M0~M3 与 D0~D6</button>
+  <nav class="tabbar" aria-label="定稿视图切换">
+    <button type="button" class="tab-btn active" data-target="t0" onclick="selectTab('t0')"><span class="tnum">0</span> 定稿全貌：四零件 + 一条命令</button>
+    <button type="button" class="tab-btn" data-target="t1" onclick="selectTab('t1')"><span class="tnum">1</span> 打一次电话：跨席位咨询时序</button>
+    <button type="button" class="tab-btn" data-target="t2" onclick="selectTab('t2')"><span class="tnum">2</span> 一台 Mac 同构开发（dev:team）</button>
+    <button type="button" class="tab-btn" data-target="t3" onclick="selectTab('t3')"><span class="tnum">3</span> 安全边界：节点 = 隐私，投影盘 = 白名单</button>
+    <button type="button" class="tab-btn" data-target="t4" onclick="selectTab('t4')"><span class="tnum">4</span> 切片 S0–S4 · 决定 · 证据 · 勘误</button>
   </nav>
 
-  <!-- TAB 0: 80% REUSE + 4-JOINT MIGRATION -->
+  <!-- ================= TAB 0 ================= -->
   <section id="panel-t0" class="tab-panel active">
-    <div class="section">
+    <section class="section">
       <div class="section-head">
-        <h2>0. 不是推倒重写：DSH 0.3.0 原生给齐 4.5 项 + 现有 80% 资产直接移过去</h2>
-        <span class="section-tag">对照 vendor/dsh 0.3.0-rc.2 与 packages/company-pack 盘点</span>
-      </div>
-
-      <p style="margin-top:0;color:var(--muted)">
-        把每位高管的常驻分身看成 <strong>1 个独立运行的 <code>dsh --profile web</code> + <code>dsh-company-pack</code> 进程</strong>。DSH 0.3.0 原生已经把浏览器配对、30 天 Cookie 隔离、0 浏览器后台唤醒与自己带手下全做齐了；现有 <code>company-pack</code> 核心领域沉淀（~80%）可直接承接，只需接好 <strong>4 个关节 + 1 个轻量 <code>Sync Hub</code></strong>（其中关节 2 显式留出 <code>2A vs 2B</code> 路径映射取舍待外审评议）。
-      </p>
-
-      <div class="svg-wrap">
-        <svg viewBox="0 0 1120 270" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="DSH 0.3.0 原生能力与现有 company-pack 80% 留用 4 关节迁移对照图">
-          <defs>
-            <marker id="t0-arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-              <path d="M 0 1 L 10 5 L 0 9 z" fill="#0d9488"/>
-            </marker>
-          </defs>
-
-          <rect x="20" y="18" width="335" height="234" rx="12" fill="#f0f9ff" stroke="#0284c7" stroke-width="1.8"/>
-          <text x="34" y="42" font-size="13.5" font-weight="800" fill="#0c4a6e">DSH 0.3.0-rc.2 原生给齐（零造轮子）</text>
-          <text x="34" y="66" font-size="11.5" fill="#334155">✓ dsh --profile web 天生 24×7 常驻 + node:sqlite</text>
-          <text x="34" y="88" font-size="11.5" fill="#334155">✓ remote-connection / device-hub：换机 QR 与登出</text>
-          <text x="34" y="110" font-size="11.5" fill="#334155">✓ browser-auth：127.0.0.1 多端口 Cookie 天然隔离</text>
-          <text x="34" y="132" font-size="11.5" fill="#334155">✓ public-deployments：容器 --public-url + 反代</text>
-          <text x="34" y="154" font-size="11.5" fill="#334155">✓ SessionController / followup：0 浏览器唤醒推理</text>
-          <text x="34" y="176" font-size="11.5" fill="#334155">✓ subagent + agent-team：高管自己带 worker-* 干活</text>
-          <rect x="34" y="196" width="307" height="42" rx="8" fill="#ffffff" stroke="#7dd3fc" stroke-width="1.2"/>
-          <text x="44" y="214" font-size="11.2" font-weight="700" fill="#0369a1">唯一 DSH 不管：多独立 Host 之间怎么协作与防踩</text>
-          <text x="44" y="230" font-size="10.8" fill="#475569">→ 补一个极轻的单文件 node:sqlite Sync Hub 即可</text>
-
-          <line x1="355" y1="135" x2="383" y2="135" stroke="#0d9488" stroke-width="2" marker-end="url(#t0-arr)"/>
-
-          <rect x="386" y="18" width="340" height="234" rx="12" fill="#f0fdfa" stroke="#0d9488" stroke-width="1.8"/>
-          <text x="400" y="42" font-size="13.5" font-weight="800" fill="#134e4a">现有 company-pack ~80% 直接留用</text>
-          <text x="400" y="66" font-size="11.5" fill="#334155">✓ presets/（6 高管 + worker-* + quality-loop-*）</text>
-          <text x="400" y="88" font-size="11.5" fill="#334155">✓ content/（手册、CHARTER、seed.json 17 档案、红线）</text>
-          <text x="400" y="110" font-size="11.5" fill="#334155">✓ host/cultivation/ + client/cultivation/ + 覆盖窗</text>
-          <text x="400" y="132" font-size="11.5" fill="#0f766e" font-weight="700">  （methods/&lt;role&gt;/ 本来就在 $DSH_HOME，天然随身走）</text>
-          <text x="400" y="154" font-size="11.5" fill="#334155">✓ cordis.patch.yml 20+ 行界面净化 + ui/tabs/ux</text>
-          <text x="400" y="176" font-size="11.5" fill="#334155">  （company-hq、signoff-card、DeliverablesTab 等）</text>
-          <text x="400" y="198" font-size="11.5" fill="#334155">✓ prd-gate / compliance-guards / no-progress-gate /</text>
-          <text x="400" y="216" font-size="11.5" fill="#334155">  catalog / presented-ledger / workspace-fence</text>
-          <text x="400" y="238" font-size="11" font-weight="700" fill="#14532d">（保留 layoutVersion: 1 兼容老单机盘，零破坏）</text>
-
-          <line x1="726" y1="135" x2="754" y2="135" stroke="#0d9488" stroke-width="2" marker-end="url(#t0-arr)"/>
-
-          <rect x="757" y="18" width="343" height="234" rx="12" fill="#fffbeb" stroke="#d97706" stroke-width="2"/>
-          <text x="771" y="42" font-size="13.5" font-weight="800" fill="#78350f">只需动这 4 个关节（转多节点）</text>
-          <text x="771" y="66" font-size="11.5" font-weight="700" fill="#92400e">1. 跨高管路由：5 路高管工具 → Sync Hub</text>
-          <text x="771" y="83" font-size="10.8" fill="#475569">   （自己带 worker-* 调研/质检继续走原生 subagent）</text>
-          <text x="771" y="106" font-size="11.5" font-weight="700" fill="#92400e">2. 单盘分权：resolveCompanyLayout(1|2)</text>
-          <text x="771" y="123" font-size="10.8" fill="#475569">   （2A 物理 private/shared vs 2B 原位路径归属表</text>
-          <text x="771" y="139" font-size="10.8" fill="#475569">    ——兼顾 presets 143 处 / content 113 处与 0B 人设）</text>
-          <text x="771" y="162" font-size="11.5" font-weight="700" fill="#92400e">3. 夜间防呆与安全：dutyCollab + 两档 + HQ 晨报</text>
-          <text x="771" y="179" font-size="10.8" fill="#475569">   （{ prepend: true }、methods-confidential 分根、</text>
-          <text x="771" y="195" font-size="10.8" fill="#475569">    defer_for_approval 挂起、MorningBriefingBoard）</text>
-          <text x="771" y="218" font-size="11.5" font-weight="700" fill="#92400e">4. 运行壳：&lt;150 行 dev:team + 云端 Docker/Caddy</text>
-          <text x="771" y="235" font-size="10.8" fill="#475569">   （复用 tools/dev/company.ts，业务逻辑 0 行分叉）</text>
-        </svg>
-      </div>
-    </div>
-  </section>
-
-  <!-- TAB 1: MAC COMFORT DEV -->
-  <section id="panel-t1" class="tab-panel">
-    <div class="section">
-      <div class="section-head">
-        <h2>1. 一台 Mac 上怎么最轻松舒适地开发？</h2>
-        <span class="section-tag">一条命令 · 1 浏览器 3 标签不串号 · Probe V3-2 实测</span>
-      </div>
-
-      <p style="margin-top:0;color:var(--muted)">
-        开发期主力都在你面前的 MacBook 上。不用开 4 个终端手敲环境变量，只需记住一条命令 <code>pnpm dev:team</code>——自动隔离在已登记槽位 <code>runtime/e2e/team-sim/</code>（已进 <code>.gitignore</code>、守住 <code>RUNTIME_SLOTS</code>，<strong>零触碰 <code>~/.dsh</code> 与 <code>3080</code> 端口</strong>），编排脚本限制在 <code>&lt; 150</code> 行直接复用既有 <code>tools/dev/company.ts</code>。
-      </p>
-
-      <pre class="cmd">pnpm dev:team [--roles=ceo,cfo,cmo] [--restart=cfo] [--reset] [--with-browser=ceo] [--fault=lag]</pre>
-
-      <div class="svg-wrap">
-        <svg viewBox="0 0 1120 340" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Mac 单机开发拓扑与 3 标签 Cookie 隔离图">
-          <defs>
-            <marker id="t1-arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-              <path d="M 0 1 L 10 5 L 0 9 z" fill="#0284c7"/>
-            </marker>
-            <marker id="t1-teal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-              <path d="M 0 1 L 10 5 L 0 9 z" fill="#0d9488"/>
-            </marker>
-          </defs>
-
-          <!-- Browser -->
-          <rect x="20" y="20" width="1080" height="84" rx="12" fill="#f0f9ff" stroke="#0284c7" stroke-width="1.8"/>
-          <text x="36" y="42" font-size="13" font-weight="800" fill="#0c4a6e">你面前的 1 个 Chrome / Safari（分别从新标签打开 127.0.0.1 固定端口 · 禁 *.localhost · 禁跨站跳转）</text>
-
-          <rect x="44" y="52" width="320" height="42" rx="8" fill="#ffffff" stroke="#0284c7" stroke-width="1.5"/>
-          <text x="58" y="70" font-size="12" font-weight="700" fill="#0f172a">Tab 1：127.0.0.1:3101（CEO 视角）</text>
-          <text x="58" y="86" font-size="11" fill="#0369a1">Cookie: dsh-auth-&lt;43位SHA256-A&gt;（localStorage 独立）</text>
-
-          <rect x="400" y="52" width="320" height="42" rx="8" fill="#fff1f2" stroke="#be123c" stroke-width="1.5"/>
-          <text x="414" y="70" font-size="12" font-weight="700" fill="#881337">Tab 2：127.0.0.1:3102（× 关掉标签页！）</text>
-          <text x="414" y="86" font-size="11" fill="#9f1239">立刻模拟 CFO 合盖断网（0 浏览器）→ 后台 :3102 照醒</text>
-
-          <rect x="756" y="52" width="320" height="42" rx="8" fill="#ffffff" stroke="#0284c7" stroke-width="1.5"/>
-          <text x="770" y="70" font-size="12" font-weight="700" fill="#0f172a">Tab 3：127.0.0.1:3103（CMO 视角）</text>
-          <text x="770" y="86" font-size="11" fill="#0369a1">Cookie: dsh-auth-&lt;43位SHA256-C&gt;（跨端口必 401）</text>
-
-          <line x1="204" y1="104" x2="204" y2="144" stroke="#0284c7" stroke-width="2" marker-end="url(#t1-arr)"/>
-          <line x1="560" y1="104" x2="560" y2="144" stroke="#94a3b8" stroke-width="1.6" stroke-dasharray="4 3"/>
-          <line x1="916" y1="104" x2="916" y2="144" stroke="#0284c7" stroke-width="2" marker-end="url(#t1-arr)"/>
-
-          <!-- Mac Processes inside runtime/e2e/team-sim -->
-          <rect x="20" y="146" width="1080" height="176" rx="12" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.6"/>
-          <text x="36" y="168" font-size="13" font-weight="800" fill="#0f172a">MacBook 进程组 PGID 托管（runtime/e2e/team-sim/ · 先打包 1 次共享 tarball · 默认 DSH_COMPANY_BROWSER=off）</text>
-
-          <rect x="44" y="182" width="320" height="82" rx="9" fill="#eef2ff" stroke="#4f46e5" stroke-width="1.8"/>
-          <text x="58" y="202" font-size="12.5" font-weight="800" fill="#312e81">nodes/ceo/（独立 DSH_HOME + .env 0600）</text>
-          <text x="58" y="220" font-size="11.2" fill="#3730a3">• Probe V3-2 基础 RSS 58 MB · 零共用 .credentials</text>
-          <text x="58" y="237" font-size="11.2" fill="#3730a3">• 改 src/host 后：pnpm dev:team --restart=ceo (2-3s)</text>
-          <text x="58" y="253" font-size="11.2" fill="#3730a3">• 改 src/client 后：pnpm dev:pack 秒级热刷</text>
-
-          <rect x="400" y="182" width="320" height="82" rx="9" fill="#fffbeb" stroke="#d97706" stroke-width="1.8"/>
-          <text x="414" y="202" font-size="12.5" font-weight="800" fill="#78350f">nodes/cfo/（独立 DSH_HOME + .env 0600）</text>
-          <text x="414" y="220" font-size="11.2" fill="#92400e">• 启动先清本地 legacy company-pack.lock（防 120s 锁）</text>
-          <text x="414" y="237" font-size="11.2" fill="#92400e">• --reset：保留 .env，清空 hub/ws 与 subagentAddress</text>
-          <text x="414" y="253" font-size="11.2" fill="#92400e">• Ctrl-C：整组 PGID SIGTERM+KILL，实测 0 孤儿进程</text>
-
-          <rect x="756" y="182" width="320" height="82" rx="9" fill="#eef2ff" stroke="#4f46e5" stroke-width="1.8"/>
-          <text x="770" y="202" font-size="12.5" font-weight="800" fill="#312e81">nodes/cmo/（独立 DSH_HOME + .env 0600）</text>
-          <text x="770" y="220" font-size="11.2" fill="#3730a3">• 三端口并发各自验签放行（合并 Header 仅 997 B）</text>
-          <text x="770" y="237" font-size="11.2" fill="#3730a3">• 固定端口 3101~3103（避开 17 端口淘汰与 431 死锁）</text>
-          <text x="770" y="253" font-size="11.2" fill="#3730a3">• 与 CEO/CFO 进程物理隔绝</text>
-
-          <rect x="260" y="276" width="600" height="36" rx="8" fill="#f0fdfa" stroke="#0d9488" stroke-width="1.8"/>
-          <text x="276" y="298" font-size="12" font-weight="800" fill="#134e4a">[Port 3100] hub/hub.sqlite（Node 24 · Base 59 MB RSS · 4 进程合计 233 MB / 50 ms 全就绪 · 支持 --fault=lag 注入断网）</text>
-        </svg>
-      </div>
-
-      <div class="kpi-row">
-        <div class="kpi"><div class="kval">3 个</div><div class="klbl">唯一 dsh-auth-* Cookie（不串号）</div></div>
-        <div class="kpi"><div class="kval">997 B</div><div class="klbl">3 端口 Cookie 合并总头大小</div></div>
-        <div class="kpi"><div class="kval">50 ms</div><div class="klbl">1 Hub + 3 基础 Node 24 就绪耗时</div></div>
-        <div class="kpi"><div class="kval">233 MB</div><div class="klbl">4 基础进程总 RSS（59+58×3）</div></div>
-        <div class="kpi"><div class="kval">0 孤儿</div><div class="klbl">SIGTERM 收尾残余进程数</div></div>
-      </div>
-
-      <div class="grid-3">
-        <div class="card iface">
-          <h3>为什么多标签不串号 &amp; 禁 <code>*.localhost</code>？ <span class="badge b-iface">Probe V3-2 + RT-V3-D</span></h3>
-          <ul>
-            <li>DSH <code>browser-auth.ts:152-191,254</code> 按 <code>host:port</code> 算独立 Cookie 名，且 <code>localStorage</code> / <code>IndexedDB</code> 按 <code>(scheme,host,port)</code> 隔离，跨端口错发必被 <code>401</code> 拒绝。</li>
-            <li><strong>避坑</strong>：<code>loopback-hostname.ts:12-18</code> <strong>不认 <code>ceo.localhost</code></strong>，会静默禁用本地设置；也不能从 <code>localhost</code> 页面直跳 <code>127.0.0.1</code>（会被 <code>sec-fetch-site: cross-site</code> 拦截）。固定 <code>127.0.0.1:3101~3103</code> 更能躲开 <code>RETAINED_OTHER_COOKIES = 16</code>（17 端口淘汰与 Node 16KiB <code>431</code>）。</li>
-          </ul>
-        </div>
-        <div class="card mail">
-          <h3>省内存关 Chromium &amp; 隔离 API Key <span class="badge b-mail">RT-V3-D</span></h3>
-          <ul>
-            <li><code>tools/dev/env.sh:109</code> 默认导出 <code>DSH_COMPANY_BROWSER=on</code>，多开节点会每人各自拉起一套 Playwright Chromium！所以 <code>dev:team</code> <strong>默认强制 <code>DSH_COMPANY_BROWSER=off</code></strong>（单人调试加 <code>--with-browser=ceo</code>）。</li>
-            <li>绝不共享同一 <code>.credentials.yaml</code>（<code>chokidar</code> 锁导致跨节点互踢），从 dev 凭据提取 Key 引用写入各节点私有 <code>.env</code>（<code>0600</code>），避开 <code>scrubbedParentEnv</code> 剥离。</li>
-          </ul>
-        </div>
-        <div class="card ok">
-          <h3>物理意义澄清 &amp; 秒级热启 / 重置 <span class="badge b-ok">开发闭环</span></h3>
-          <ul>
-            <li><strong>× 掉 CFO 标签页</strong> = 断开浏览器连接，后台 <code>:3102</code> 活着可直测 0 浏览器唤醒；注意把整台 MacBook 盖上会触发 macOS 全机休眠（这正是云端 24×7 运行的原因）。</li>
-            <li>打包只打 1 份共有 tarball；改 <code>src/host</code> 用 <code>--restart=cfo</code>（2–3 秒）并清本盘残余 <code>company-pack.lock</code>；<code>--reset</code> 留 <code>.env</code>、清历史和客户端过期 <code>subagentAddress</code>。</li>
-          </ul>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- TAB 2: TWO-TIER AUTONOMY & MORNING BRIEF -->
-  <section id="panel-t2" class="tab-panel">
-    <div class="section">
-      <div class="section-head">
-        <h2>2. 合盖也能干活：后台怎么醒来、两档怎么分、次日换新电脑看什么？</h2>
-        <span class="section-tag">Probe V3-1 / V3-3 实证 · 永不 pendingRemoteEvents 死锁</span>
-      </div>
-
-      <div class="callout danger">
-        <strong>RT-V3-A + Probe V3-1 挖出的核心坑（已彻底绕开）</strong>：DSH 原生支持 0 浏览器跑完大模型推理，但在生产 <code>web-app</code> 组装下，如果代码按老办法调阻塞审批或提问工具，<code>TypertGatewayService.startRemoteEvent</code>（<code>gateway/src/index.ts:666-673</code>）不会检查 <code>hasLiveClient()</code>，而是把请求永久扣在 <code>pendingRemoteEvents</code> 里死等不存在的浏览器！因此后台值班必须彻底摘除所有阻塞提问工具，挂上 <code>{ prepend: true }</code> 短路拦截，改走非阻塞落盘工具 <code>defer_for_approval</code>。
-      </div>
-
-      <div class="svg-wrap">
-        <svg viewBox="0 0 1120 385" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="夜晚电脑合盖自动唤醒两档分流与次日换新机晨报流程">
-          <defs>
-            <marker id="t2-arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-              <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
-            </marker>
-            <marker id="t2-teal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-              <path d="M 0 1 L 10 5 L 0 9 z" fill="#0d9488"/>
-            </marker>
-            <marker id="t2-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-              <path d="M 0 1 L 10 5 L 0 9 z" fill="#d97706"/>
-            </marker>
-          </defs>
-
-          <!-- Step 1: CEO Trigger -->
-          <rect x="20" y="34" width="188" height="106" rx="10" fill="#eef2ff" stroke="#4f46e5" stroke-width="1.8"/>
-          <text x="32" y="56" font-size="12.5" font-weight="800" fill="#312e81">23:10 CEO 发起协作</text>
-          <text x="32" y="75" font-size="11.2" fill="#3730a3">询问 CFO：折扣 12%</text>
-          <text x="32" y="92" font-size="11.2" fill="#3730a3">或折扣 20% 合规吗？</text>
-          <text x="32" y="114" font-size="10.8" fill="#4338ca">此时 CFO 笔记本已合盖</text>
-          <text x="32" y="129" font-size="10.8" fill="#4338ca">（0 个前端浏览器连接）</text>
-
-          <line x1="208" y1="86" x2="246" y2="86" stroke="#475569" stroke-width="2" marker-end="url(#t2-arr)"/>
-
-          <!-- Step 2: Safe Wake Sequence -->
-          <rect x="248" y="20" width="290" height="136" rx="10" fill="#f8fafc" stroke="#334155" stroke-width="1.8"/>
-          <text x="262" y="42" font-size="12.5" font-weight="800" fill="#0f172a">CFO 常驻节点：安全唤醒序列</text>
-          <text x="262" y="61" font-size="11.2" fill="#334155">1. 写入 node-state.sqlite wake_ledger</text>
-          <text x="262" y="78" font-size="11.2" fill="#334155">2. 鉴 archivedSessionIds → 归档即轮转新 ID</text>
-          <text x="262" y="95" font-size="11.2" fill="#334155">3. resolveAgent → followup + 立即 whenIdle() + flush</text>
-          <text x="262" y="112" font-size="11.2" fill="#be123c" font-weight="700">4. 使用值班会话 dutyCollab（非私聊会话）</text>
-          <text x="262" y="129" font-size="11" fill="#0f766e" font-weight="700">5. { prepend: true } 拦在 api-remotes 前，0 死锁</text>
-          <text x="262" y="145" font-size="10.6" fill="#64748b">source = company-unattended-wake（绝非 'user'）</text>
-
-          <line x1="538" y1="62" x2="594" y2="62" stroke="#0d9488" stroke-width="2" marker-end="url(#t2-teal)"/>
-          <line x1="538" y1="126" x2="594" y2="188" stroke="#d97706" stroke-width="2.2" marker-end="url(#t2-amber)"/>
-
-          <!-- Tier 1 Box -->
-          <rect x="596" y="16" width="504" height="114" rx="12" fill="#f0fdfa" stroke="#0d9488" stroke-width="2"/>
-          <text x="612" y="39" font-size="13.5" font-weight="800" fill="#134e4a">情况 A · 第一档（常规咨询 / 审阅 / 起草 → 几秒自动回传）</text>
-          <text x="612" y="59" font-size="11.8" fill="#115e59">• 未超因果跳数与预算，未触红线文件/数值门槛，未命中口头承诺放行词</text>
-          <text x="612" y="78" font-size="11.8" fill="#115e59">• Host 剥离 Markdown 外链图片 + 过静态 DLP + 同事务写入 outbox</text>
-          <rect x="612" y="90" width="470" height="28" rx="6" fill="#ffffff" stroke="#5eead4" stroke-width="1"/>
-          <text x="622" y="109" font-size="11.5" font-weight="700" fill="#0f766e">协议强制标：autonomy = { tier: 1, binding: false }「CFO 分身夜间自主答复，非终局」</text>
-
-          <!-- Tier 2 Box -->
-          <rect x="596" y="146" width="504" height="128" rx="12" fill="#fffbeb" stroke="#d97706" stroke-width="2"/>
-          <text x="612" y="168" font-size="13.5" font-weight="800" fill="#78350f">情况 B · 第二档（碰硬红线 → 做完分析功课，非阻塞挂起！）</text>
-          <text x="612" y="187" font-size="11.5" fill="#92400e">• 机械触发条件（4 选 1 必入）：① final/stage_rc/签字/修改红线或公司广播；② 命中 policy-lines 数值</text>
-          <text x="612" y="203" font-size="11.5" fill="#92400e">  门槛（密值不喂大模型）；③ 承诺扫描命中「已批准/免签」；④ 连续触只读围栏拦截（疑注入）</text>
-          <text x="612" y="222" font-size="11.5" font-weight="700" fill="#b45309">• CFO Agent 调用非阻塞工具 defer_for_approval(...) → 秒级写入 node-state + Hub parked_decisions</text>
-          <rect x="612" y="233" width="470" height="30" rx="6" fill="#ffffff" stroke="#fbbf24" stroke-width="1"/>
-          <text x="622" y="252" font-size="11.5" font-weight="700" fill="#92400e">向 CEO 回一句「评估完成，触发红线待 CFO 本人拍板」后干净 Turn-End（0 挂死）</text>
-
-          <!-- Step 3: Next Morning New Mac -->
-          <rect x="20" y="294" width="1080" height="76" rx="12" fill="#eef2ff" stroke="#4f46e5" stroke-width="2"/>
-          <text x="38" y="317" font-size="13.5" font-weight="800" fill="#312e81">次日 09:00 · CFO 换了一台全新 Mac 登录（HQ 新增视图 MorningBriefingBoard · 由 Hub 驱动 · 0 Token 秒加载）</text>
-          <text x="38" y="338" font-size="11.8" fill="#3730a3">① [等我拍板] Tier 2 挂起卡一键「批准并发出」（user 权限过 previewManifestSha256 核销）或「退回重写」</text>
-          <text x="38" y="357" font-size="11.8" fill="#3730a3">② [昨晚分身替我说了什么] Tier 1 清单 ③ [说偏了一键纠偏] 点「纠偏」→ Retract &amp; Supersede 通知对端 + InlineCoachingOverlay 同步 /cultivation enact cfo（8s 撤销）</text>
-        </svg>
+        <span class="section-tag">定稿</span>
+        <h2>0. 四个零件 + 一条命令：不新增模型工具，模型面零改动</h2>
       </div>
 
       <div class="grid-2">
         <div class="card priv">
-          <h3>两类根会话严格隔离（<code>privateCoaching</code> vs <code>dutyCollab</code>）</h3>
-          <table>
-            <thead><tr><th>维度</th><th>私人培养会话（<code>privateCoaching</code>）</th><th>夜间值班会话（<code>dutyCollab</code>）</th></tr></thead>
-            <tbody>
-              <tr><td><strong>谁发起</strong></td><td>高管连上浏览器（<code>source: user</code>）</td><td>Hub 事件唤醒（<code>company-unattended-wake</code>）</td></tr>
-              <tr><td><strong>能看啥</strong></td><td>全权限私有日记、<code>methods-confidential/</code>、草稿</td><td>单动议白名单（共享区 + 本动议工作拷贝 + 非涉密 <code>methods/</code>）</td></tr>
-              <tr><td><strong>界面防误触</strong></td><td>正常双向对话；写入 <code>methods/</code> 与值班 turn 串行锁避撞车</td><td>界面标「<strong>值班自动记录（只读观察）</strong>」，禁人类顺手 <code>steer/cancel</code> 抢占；<code>workspace_doors</code> 排除不误报</td></tr>
-            </tbody>
-          </table>
-        </div>
-
-        <div class="card iface">
-          <h3>为什么新电脑晨报不用本机扫会话？ <span class="badge b-iface">client-ui.md 合规</span></h3>
+          <h3>① 常驻节点（办公室）</h3>
           <ul>
-            <li>现行 <code>attention-source.ts:29</code> 只扫本地最近 20 条会话，换新 Mac 必空白。</li>
-            <li>v3.0 在 <strong>HQ 总部面板新增 <code>MorningBriefingBoard</code></strong>（遵循 <code>company-hq.tsx</code> 作用域与 <code>docs/contracts/client-ui.md:29</code>，不改 <code>sidebar.toggle.badge</code>、<code>conversation.approval.detail</code> 与右侧栏）。</li>
-            <li>直接由 Hub + <code>node-state.sqlite</code> 聚合出「等我拍板」「昨晚自主回复」「一键撤回与跨节点 <code>/cultivation enact</code>」，<strong>打开浏览器 0 Token 即看全貌</strong>。</li>
+            <li>每人一个 DSH <code>company</code> profile 常驻进程 + 独立 <code>DSH_HOME</code> + 独立公司盘。</li>
+            <li>节点目录必须有 <code>.dsh-company/bundle.json</code>；不能嵌在别的公司盘里。</li>
+            <li>一人兼多角 = 同节点多角色 preset（隐私边界在人，不在角色）。</li>
+            <li>浏览器 <code>remote-connection</code> / 令牌 Cookie 只连自己节点；换电脑只需重新登录。</li>
+          </ul>
+        </div>
+        <div class="card iface">
+          <h3>② 席位表</h3>
+          <ul>
+            <li><code>role → 本节点 / 某远端节点</code>。</li>
+            <li>S1：公司盘内 host-owned 的 <code>.dsh-company/collaboration.json</code>。</li>
+            <li>S2 起：Hub <code>seats</code> 表为准，节点缓存快照。</li>
+            <li>决定 5 个命名委托工具走本地 <code>spawn</code> 还是 <code>company-node</code>。</li>
+          </ul>
+        </div>
+        <div class="card mail">
+          <h3>③ company-node provider + 值班外壳</h3>
+          <ul>
+            <li>注册 <code>ctx.subagents.registerProvider</code>，名字 <code>company-node</code>；非 continuable、一次性。</li>
+            <li><code>start(request)</code>：取 <code>request.agentPreset</code>（cfo）为 to、本节点为 from；写 consult 信件、等 result。</li>
+            <li>结果：<code>[cfo 分身代答 · 非终局] + 正文</code>，<code>stopReason:'completed'</code>。</li>
+            <li>值班外壳：线程键 → 确定性会话 id；投影盘；角色 preset；审批 <code>never</code>；pre-execute 白名单。</li>
+          </ul>
+        </div>
+        <div class="card shared">
+          <h3>④ 薄前台 Hub</h3>
+          <ul>
+            <li>单进程 Node 24 + <code>node:sqlite</code>（WAL）；<strong>三张表</strong>：seats / messages / docs。</li>
+            <li>长轮询（≤25 s）；每节点 Bearer Token（只存哈希）。</li>
+            <li>messages 仅收发双方可见；docs 按路径归属表同步，带版本号（<code>If-Match</code> 409）。</li>
+            <li>节点只出站连接（本机或云端同一份协议）。</li>
           </ul>
         </div>
       </div>
-    </div>
-  </section>
-
-  <!-- TAB 3: 4 DEFENSE LINES -->
-  <section id="panel-t3" class="tab-panel">
-    <div class="section">
-      <div class="section-head">
-        <h2>3. 为什么「睡着也不会泄密、不会乱烧钱、不会写串」？</h2>
-        <span class="section-tag">四道物理与代码硬防线 · 全程零改 vendor/dsh · Probe V3-3 实证</span>
-      </div>
-
-      <p style="margin-top:0;color:var(--muted)">
-        Red Team <code>RT-V3-B / C / E</code> 证明：无人点确认时靠 Prompt 嘱咐模型“别泄密 / 别互回”在自适应提示注入面前必破无疑。v3.0 全由宿主进程、工具裁剪与 SQLite 状态机硬裁决——<strong>模型想犯错也摸不到路径、发不出手</strong>。
-      </p>
-
-      <div class="svg-wrap">
-        <svg viewBox="0 0 1120 315" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="夜间自主响应四道防线示意图">
-          <rect x="16" y="18" width="256" height="278" rx="12" fill="#fff1f2" stroke="#be123c" stroke-width="2"/>
-          <text x="30" y="42" font-size="13.5" font-weight="800" fill="#881337">防线 1 · 无人只读白名单</text>
-          <text x="30" y="60" font-size="11.2" font-weight="700" fill="#9f1239">进不去：看都不让大模型看到</text>
-          <text x="30" y="84" font-size="11.2" fill="#334155">✓ 零历史会话继承 + nonce 包裹入信</text>
-          <text x="30" y="104" font-size="11.2" fill="#334155">✓ source = company-unattended-wake</text>
-          <text x="30" y="121" font-size="10.8" fill="#64748b">  废掉 /skill 与 @session: 预注入</text>
-          <text x="30" y="142" font-size="11.2" fill="#334155">✓ methods-confidential/ 不挂 Skill 目录</text>
-          <text x="30" y="160" font-size="10.8" fill="#64748b">  &lt;available_skills&gt; 零暴露，仅私聊注入</text>
-          <text x="30" y="181" font-size="11.2" fill="#334155">✓ M0 修 ~/、glob/grep 强制 path</text>
-          <text x="30" y="201" font-size="11.2" fill="#334155">✓ 两层精准白名单 + write 提权拦</text>
-          <text x="30" y="218" font-size="10.6" fill="#64748b">  继承 read/glob/grep/write/edit/skill +</text>
-          <text x="30" y="234" font-size="10.6" fill="#64748b">  值班 mailbox / defer / draft publish</text>
-          <text x="30" y="255" font-size="11.2" font-weight="700" fill="#be123c">× journal / cultivation / 他案全拒</text>
-          <text x="30" y="274" font-size="10.8" fill="#881337">× 连续碰墙 2 次立即熔断转 Tier 2</text>
-
-          <rect x="292" y="18" width="256" height="278" rx="12" fill="#fffbeb" stroke="#d97706" stroke-width="2"/>
-          <text x="306" y="42" font-size="13.5" font-weight="800" fill="#78350f">防线 2 · 出站信封 &amp; 剥图</text>
-          <text x="306" y="60" font-size="11.2" font-weight="700" fill="#92400e">发不出：路由/图片/红线由宿主锁</text>
-          <text x="306" y="84" font-size="11.2" fill="#334155">✓ 模型不能自己决定发给谁</text>
-          <text x="306" y="102" font-size="10.8" fill="#64748b">  UnattendedEnvelope 强覆收件人与 slug</text>
-          <text x="306" y="123" font-size="11.2" fill="#334155">✓ 值班禁用 visibility: 'company'</text>
-          <text x="306" y="143" font-size="11.2" fill="#334155">✓ 三层 mdast 剥离外链 &lt;img&gt;</text>
-          <text x="306" y="161" font-size="10.8" fill="#64748b">  出/入站/dutyCollab 摘要全剥+观测隔离</text>
-          <text x="306" y="177" font-size="10.8" fill="#64748b">  (已登记上游 MarkdownDelegate 缺口)</text>
-          <text x="306" y="199" font-size="11.2" fill="#334155">✓ Tier 1 禁止携带本地二进制附件</text>
-          <text x="306" y="221" font-size="11.2" fill="#334155">✓ 精准补全 HOST_OWNED_WRITE_FILES</text>
-          <text x="306" y="241" font-size="10.8" fill="#64748b">  锁 policy-lines.*/owners/company/</text>
-          <text x="306" y="259" font-size="10.8" fill="#64748b">  roster/kb/&lt;role&gt;/CHARTER.md/interface</text>
-
-          <rect x="568" y="18" width="256" height="278" rx="12" fill="#eef2ff" stroke="#4f46e5" stroke-width="2"/>
-          <text x="582" y="42" font-size="13.5" font-weight="800" fill="#312e81">防线 3 · 因果链 &amp; 急停</text>
-          <text x="582" y="60" font-size="11.2" font-weight="700" fill="#4338ca">停得住：防 O(N²) 互聊与僵尸回复</text>
-          <text x="582" y="84" font-size="11.2" fill="#334155">✓ Token 首要 DAG 限流（对齐 budget.ts）</text>
-          <text x="582" y="102" font-size="10.8" fill="#64748b">  chainRootId, maxDepth=2, fanout≤6,</text>
-          <text x="582" y="118" font-size="10.8" fill="#64748b">  maxTokensCap + 同行夜间最多 1 轮质询</text>
-          <text x="582" y="140" font-size="11.2" fill="#334155">✓ 写入 shared/drafts 禁唤醒无关者</text>
-          <text x="582" y="162" font-size="11.2" fill="#334155">✓ 修 no-progress-gate (:266-295)</text>
-          <text x="582" y="180" font-size="10.8" fill="#64748b">  autonomousChainCounters 不随</text>
-          <text x="582" y="196" font-size="10.8" fill="#64748b">  turn/end 或收件归零</text>
-          <text x="582" y="218" font-size="11.2" fill="#334155">✓ motionEpoch 原子级联 cancel</text>
-          <text x="582" y="238" font-size="10.8" fill="#64748b">  agent.cancel(cause, {keepInbox:false})</text>
-          <text x="582" y="256" font-size="10.8" fill="#64748b">  + 递归停子代理 + Hub 拒旧 epoch</text>
-
-          <rect x="844" y="18" width="260" height="278" rx="12" fill="#f0fdfa" stroke="#0d9488" stroke-width="2"/>
-          <text x="858" y="42" font-size="13.5" font-weight="800" fill="#134e4a">防线 4 · 单库幂等恢复</text>
-          <text x="858" y="60" font-size="11.2" font-weight="700" fill="#0f766e">不丢不重：半夜断电重跑只发 1 笔</text>
-          <text x="858" y="84" font-size="11.2" fill="#334155">✓ 补原生 inbox.ts:105-112 盲区</text>
-          <text x="858" y="102" font-size="10.8" fill="#64748b">  step/start 清 claim.pending 会丢任务</text>
-          <text x="858" y="124" font-size="11.2" fill="#334155">✓ 端侧收口单库（WAL+FULL）</text>
-          <text x="858" y="142" font-size="10.8" fill="#64748b">  &lt;DSH_HOME&gt;/company/node-state.sqlite</text>
-          <text x="858" y="160" font-size="10.8" fill="#64748b">  合存 cursor/thread/parked/outbox/wake</text>
-          <text x="858" y="182" font-size="11.2" fill="#334155">✓ 确定性 reply_tx_id</text>
-          <text x="858" y="200" font-size="10.8" fill="#64748b">  sha256(companyId:wakeId:outbound-0)</text>
-          <text x="858" y="222" font-size="11.2" fill="#334155">✓ 重启先对账 Hub outbox_dedup</text>
-          <text x="858" y="242" font-size="10.8" fill="#64748b">  Probe V3-3 实证：崩盘重跑 2 次 →</text>
-          <text x="858" y="259" font-size="10.8" font-weight="700" fill="#14532d">  mailbox 严格 1 条记录，attempts≥3 进死信</text>
-        </svg>
-      </div>
 
       <div class="callout ok">
-        <strong>特别盯防人设预算红线（RT-V3-C + Probe 3 实锤）</strong>：既有 <code>handbook-budget.ts</code> 漏统计了 <code>908 B</code> 常驻 <code>GOVERNANCE_INVARIANTS_CONTEXT</code>，导致 <code>vp-eng</code> 真实常驻余量仅剩 <strong><code>399 B</code></strong>（人设 <code>9 B</code> / catalog <code>52 B</code>），<code>ceo</code> 人设余量 <strong><code>0 B</code></strong>。因此 v3.0 两档自主、值班墙和晨报 <strong>0 字节塞入高管人设/目录</strong>，100% 在 Host 与 Hub 侧落代码。
+        <strong>一条命令：</strong><code>pnpm dev:team</code> 起 1 个 Hub（3170）+ N 个节点（默认 3：CEO 3171 / CFO 3172 / CMO 3173），落在 <code>runtime/e2e/team-sim/</code>。业务代码与云端 0 行差异；只有部署外壳（容器 / 网络 / 凭据来源）不同。
       </div>
-    </div>
+    </section>
+
+    <section class="section">
+      <div class="section-head">
+        <span class="section-tag">原生给齐</span>
+        <h2>0.1 DSH 0.3.0 已经给的三条原生缝（实验已证）</h2>
+      </div>
+      <div class="grid-3">
+        <div class="card ok">
+          <h3>subagent provider 缝</h3>
+          <p><code>ctx.subagents.registerProvider</code>：自定义 provider 接进现成 <code>tool-subagent</code>。E3 用 60 行原型把 CEO 调 CFO 跑通：<strong>2 秒拿到回答</strong>；CFO 节点被杀，CEO 2 秒内收到 unreachable。</p>
+        </div>
+        <div class="card ok">
+          <h3>无浏览器起根会话</h3>
+          <p>webhook / IM 两个包都是 <code>ctx.agents.create</code> + <code>agentPresets.mount</code> + <code>followup</code> 的现成范式；无需浏览器即可跑完一个完整回合。</p>
+        </div>
+        <div class="card ok">
+          <h3>审批 never + timed ask</h3>
+          <p><code>ctx.approval.setPolicy(agent,'never')</code> 在派发前确定性拒绝 <code>request_signoff</code>；<code>ask_user_question</code> 超时 120 s 返回 <code>{pending:true}</code> 并正常结束回合（E2 实测）——这就是原生的「挂起等本人」。</p>
+        </div>
+      </div>
+      <div class="grid-2" style="margin-top:10px">
+        <div class="card">
+          <h3>其他仍在用的原生能力</h3>
+          <ul>
+            <li><code>webServer.register</code> 精确路由（原型已用；S1 直连用，S2 起由 Hub 替代）。</li>
+            <li><code>agentPresets.mount</code> 把角色 preset 精确挂进值班会话。</li>
+            <li><code>storageDomain</code>（<code>presented-domain.ts</code> 已有先例）：节点侧状态不另建库。</li>
+            <li><code>session-auto-resume</code> 保留：挂起回合重启后续跑。</li>
+            <li><code>agent.cancel(cause,{keepInbox:false})</code> 取消通道；<code>whenIdle()</code> 等回合结束。</li>
+          </ul>
+        </div>
+        <div class="card cfg">
+          <h3>关键数字</h3>
+          <div class="kpi-row">
+            <div class="kpi"><div class="kval">0</div><div class="klbl">新增模型工具</div></div>
+            <div class="kpi"><div class="kval">3</div><div class="klbl">Hub 表数</div></div>
+            <div class="kpi"><div class="kval">2 s</div><div class="klbl">E3 跨节点闭环</div></div>
+            <div class="kpi"><div class="kval">0</div><div class="klbl">vendor 行改动</div></div>
+          </div>
+        </div>
+      </div>
+    </section>
   </section>
 
-  <!-- TAB 4: LOCAL TO CLOUD PARITY & DEPLOYMENT -->
-  <section id="panel-t4" class="tab-panel">
-    <div class="section">
+  <!-- ================= TAB 1 ================= -->
+  <section id="panel-t1" class="tab-panel">
+    <section class="section">
       <div class="section-head">
-        <h2>4. 从 Mac 本地到云端上线，到底只差什么？（真同构 + 5 个必防上云暗坑）</h2>
-        <span class="section-tag">业务代码 0 差异 · RT-V3-D / RT-V3-E 深度排查</span>
+        <span class="section-tag">时序</span>
+        <h2>1. 打一次电话：CEO 调 cfo → CFO 节点值班会话 → 回答回来</h2>
       </div>
 
       <div class="svg-wrap">
-        <svg viewBox="0 0 1120 270" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Mac 本地同构与云端部署差异对照图">
-          <!-- Left: Mac Dev -->
-          <rect x="20" y="18" width="490" height="234" rx="12" fill="#f0f9ff" stroke="#0284c7" stroke-width="1.8"/>
-          <text x="36" y="42" font-size="13.5" font-weight="800" fill="#0c4a6e">Mac 本地开发：pnpm dev:team</text>
-          <text x="36" y="64" font-size="11.8" fill="#334155">• 终端：浏览器直连 127.0.0.1:3101~3103/?token=...</text>
-          <text x="36" y="84" font-size="11.8" fill="#334155">• 进程：1 Sync Hub + 3 节点子进程（同机隔离文件夹）</text>
-          <text x="36" y="104" font-size="11.8" fill="#334155">• 密钥：从 dev 凭据提取 API Key 写进各节点 .env（0600）</text>
-          <text x="36" y="124" font-size="11.8" fill="#334155">• 故障演练：--fault=lag/409 + ×掉 CFO 标签测合盖</text>
-          <rect x="36" y="144" width="458" height="90" rx="8" fill="#ffffff" stroke="#7dd3fc" stroke-width="1.2"/>
-          <text x="48" y="165" font-size="12" font-weight="800" fill="#0f766e">完全不变的核心内核（0 行条件分支差异）</text>
-          <text x="48" y="185" font-size="11.2" fill="#334155">1. packages/company-pack 发布级 tarball 100% 同一份</text>
-          <text x="48" y="203" font-size="11.2" fill="#334155">2. hub.sqlite 表结构、四端点 ACL、两档分流、DAG 熔断完全一样</text>
-          <text x="48" y="221" font-size="11.2" fill="#334155">3. node-state.sqlite、wake_ledger、晨报与只读墙完全一样</text>
-
-          <!-- Equals arrow -->
-          <rect x="520" y="96" width="80" height="58" rx="10" fill="#dcfce7" stroke="#15803d" stroke-width="1.8"/>
-          <text x="530" y="121" font-size="12" font-weight="800" fill="#14532d">仅换外壳</text>
-          <text x="528" y="140" font-size="11" font-weight="700" fill="#15803d">0 代码差</text>
-
-          <!-- Right: Cloud Prod -->
-          <rect x="610" y="18" width="490" height="234" rx="12" fill="#f0fdfa" stroke="#0d9488" stroke-width="1.8"/>
-          <text x="626" y="42" font-size="13.5" font-weight="800" fill="#134e4a">云端生产部署：docker-compose + Caddy TLS</text>
-          <text x="626" y="64" font-size="11.8" fill="#334155">• 终端：HTTPS 独立子域名 ceo/cfo/cmo.team.tld + remote-connection</text>
-          <text x="626" y="84" font-size="11.8" fill="#334155">• 进程：N 个独立 OS UID 容器 + 持久化个人 $DSH_HOME 卷（24×7）</text>
-          <text x="626" y="104" font-size="11.8" fill="#334155">• 密钥：容器 env 注入 DEEPSEEK_API_KEY（云端禁用 OAuth 扫码）</text>
-          <text x="626" y="124" font-size="11.8" fill="#334155">• 灾备：hub.sqlite 每小时 backup() + 独立不可回滚吊销追加账本</text>
-          <rect x="626" y="144" width="458" height="90" rx="8" fill="#ffffff" stroke="#5eead4" stroke-width="1.2"/>
-          <text x="638" y="165" font-size="12" font-weight="800" fill="#881337">丢 Mac / 离职踢出标准 SOP（修补 DeviceHub.rows 纯内存盲区）</text>
-          <text x="638" y="185" font-size="11.2" fill="#334155">1. 丢机：轮换容器 $DSH_HOME/.credentials.yaml 双签名密钥 + 重启容器</text>
-          <text x="638" y="203" font-size="11.2" fill="#334155">2. 秒杀 30 天旧 Cookie 与旧 ?token=，零丢历史培养与晨报待办</text>
-          <text x="638" y="221" font-size="11.2" fill="#334155">3. 离职：Hub 吊 Token + 升 seatEpoch + 销毁云端卷 + motion-revoke</text>
-        </svg>
-      </div>
-
-      <h3>5 个不在 M3 部署模板里锁死就必「本地绿、上云红」的隐藏暗坑（源码实锤）</h3>
-      <table>
-        <thead>
-          <tr><th>#</th><th>DSH 真实源码限制（零改 vendor）</th><th>M3 云端硬工程对策</th></tr>
-        </thead>
-        <tbody>
-          <tr><td><strong>1</strong></td><td><code>gateway/stream-server.ts</code> WS 心跳容忍仅 <code>2s × 2 = 4–6s</code>；Sync Hub 走 SSE 长连接</td><td>Caddy / Nginx 模板默认关 <code>proxy_buffering</code>、带 <code>X-Accel-Buffering: no</code>、Hub 每 <code>&lt;30s</code> 发 SSE <code>: keepalive\n\n</code>、放宽 WS 超时</td></tr>
-          <tr><td><strong>2</strong></td><td><code>browser-auth.ts:400-403, 254</code> 不认 <code>X-Forwarded-Proto</code> 且写死 Cookie <code>Path=/</code></td><td><strong>每角色配独立子域名</strong>（如 <code>cfo.team.tld</code>，保 <code>Path=/</code>，绝不用子路径 <code>/cfo/</code>），Caddy 自动补 <code>; Secure</code> + 固定 <code>logoutRealm</code></td></tr>
-          <tr><td><strong>3</strong></td><td><code>webserver/src/index.ts:437-439</code> 拒绑 <code>0.0.0.0</code>；容器快重启易撞 <code>lease.ts:237</code> 120s PID 误锁</td><td>容器 entrypoint 动态取容器 NIC IP 传 <code>--host</code> + <code>--trusted-host</code>，启动前先清卷内遗留 <code>company-pack.lock</code></td></tr>
-          <tr><td><strong>4</strong></td><td><code>remote-connection</code> 在 127.0.0.1 必报 <code>unreachable-host</code>；<code>deepseek-account</code> OAuth 明文拒绝反代</td><td><code>remote-connection</code> 真机回归放 M3 HTTPS 实测；云端统一走 <code>DEEPSEEK_API_KEY</code> 环境变量（禁 OAuth）</td></tr>
-          <tr><td><strong>5</strong></td><td><code>device-hub/src/index.ts:169</code> <code>DeviceHub.rows</code> 仅存内存，重启容器后丢旧 Mac 列表但 30 天 Cookie 仍有效</td><td>踢除失窃电脑统一旋转容器 <code>$DSH_HOME/.credentials.yaml</code> 的 <code>client-remote-connection</code> / <code>client-connection</code> 私钥并重启容器</td></tr>
-        </tbody>
-      </table>
-
-      <div class="card cfg" style="margin-top:14px">
-        <h3>完整承继的 v2.0 工程底座精华（零删减、全盘保留在候选正本 §5）</h3>
-        <ul>
-          <li><strong>唯一布局解析器 <code>resolveCompanyLayout</code></strong>（<code>layoutVersion: 1 | 2</code>，覆盖 <code>240</code> 文件 / <code>1,712</code> 处耦合与 <code>src/host/</code> <code>31</code> / 全 <code>src/</code> <code>32</code> 个直调 <code>node:fs</code> 模块），支持接入协同前可回滚迁移。</li>
-          <li><strong>Sync Hub 表与公网防 DoS</strong>：<code>documents / seats / motions / asset_refs(company_id, sha256, scope_type, scope_id) / mailbox / parked_decisions / tokens / outbox_dedup / events / hub_meta</code>；JSON <code>&lt;= 2 MiB</code>、资产 <code>&lt;= 10 MiB</code>、单节点 SSE <code>&lt;= 3</code>；Subscribe-Before-Query + <code>walGeneration</code> 触发 <code>resync-required</code>；扩员 <code>motion-grant</code> / 减员先 <code>motion-revoke</code>；<code>PUT /docs</code> 验证 24h <code>pending</code> 资产租约防 Hash Oracle。</li>
-          <li><strong>在线双签与晋升</strong>：在线人类走 <code>conversation.composer</code>（共享 <code>callId</code> + <code>displayReason</code> 一次 nonce 预览 + <code>previewManifestSha256</code> + <code>lstat</code> 非软链锁）；<code>candidates/rc-v&lt;N&gt;.md</code> 规范化 LF UTF-8 锁 <code>rcSha256</code> 与 <code>round / superseded / cancel</code>；晋升后驱动 <code>regenerateCatalog()</code>；禁用 <code>web-fetch-http</code> 并在 <code>cordis.patch.yml</code> 覆写 <code>fetchProvider: 'deepseek-fetch-api'</code>；多节点默认停用 <code>browser-use</code>。</li>
-        </ul>
-      </div>
-    </div>
-  </section>
-
-  <!-- TAB 5: X-01..09, METRICS, M0-M3, D0-D6 -->
-  <section id="panel-t5" class="tab-panel">
-    <div class="section">
-      <div class="section-head">
-        <h2>5. 已评估路线（X-01~X-09）、M0–M3 切片、外审焦点（R1–R6）与待拍板（D0–D6）</h2>
-        <span class="section-tag">10 路内部红队 · 8 组探针/模拟 · 待外部独立评审合议</span>
-      </div>
-
-      <div class="svg-wrap">
-        <svg viewBox="0 0 1120 190" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="方案从 X-07 Git 到 v2 再演化到 v3 终局路线图">
+        <svg viewBox="0 0 1120 470" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="跨席位咨询时序图">
           <defs>
-            <marker id="t5-arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-              <path d="M 0 1 L 10 5 L 0 9 z" fill="#0d9488"/>
-            </marker>
+            <marker id="seq-arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#334155"/></marker>
           </defs>
-          <rect x="20" y="24" width="235" height="140" rx="10" fill="#fff1f2" stroke="#be123c" stroke-width="1.6"/>
-          <text x="34" y="48" font-size="13" font-weight="800" fill="#881337">淘汰死路 X-01 ~ X-08</text>
-          <text x="34" y="70" font-size="11.2" fill="#9f1239">• X-07 嵌套 Git + 私有仓（已被</text>
-          <text x="34" y="86" font-size="11.2" fill="#9f1239">  Probe 1A 伪造签字 e27ced5c</text>
-          <text x="34" y="102" font-size="11.2" fill="#9f1239">  与毒头/CRLF/index.lock 击穿）</text>
-          <text x="34" y="124" font-size="11.2" fill="#9f1239">• X-01..06/08 共享 Cookie/NFS/</text>
-          <text x="34" y="140" font-size="11.2" fill="#9f1239">  Redis TTL/点对点 MCP 全否决</text>
+          <g font-family="-apple-system, BlinkMacSystemFont, PingFang SC, sans-serif">
+            <rect x="10" y="10" width="170" height="34" rx="7" fill="#eef2ff" stroke="#4f46e5"/>
+            <text x="24" y="32" font-size="12" font-weight="700" fill="#312e81">CEO 会话</text>
+            <rect x="230" y="10" width="180" height="34" rx="7" fill="#f5f3ff" stroke="#7c3aed"/>
+            <text x="242" y="32" font-size="12" font-weight="700" fill="#4c1d95">company-node provider</text>
+            <rect x="460" y="10" width="180" height="34" rx="7" fill="#f0fdfa" stroke="#0d9488"/>
+            <text x="474" y="32" font-size="12" font-weight="700" fill="#134e4a">薄前台 Hub</text>
+            <rect x="690" y="10" width="170" height="34" rx="7" fill="#fffbeb" stroke="#d97706"/>
+            <text x="704" y="32" font-size="12" font-weight="700" fill="#78350f">值班外壳</text>
+            <rect x="910" y="10" width="190" height="34" rx="7" fill="#fff7ed" stroke="#c2410c"/>
+            <text x="922" y="32" font-size="12" font-weight="700" fill="#7c2d12">值班会话（投影盘）</text>
 
-          <line x1="255" y1="94" x2="305" y2="94" stroke="#0d9488" stroke-width="2" marker-end="url(#t5-arr)"/>
+            <!-- lifelines -->
+            <line x1="95" y1="44" x2="95" y2="450" stroke="#cbd5e1" stroke-dasharray="4 4"/>
+            <line x1="320" y1="44" x2="320" y2="450" stroke="#cbd5e1" stroke-dasharray="4 4"/>
+            <line x1="550" y1="44" x2="550" y2="450" stroke="#cbd5e1" stroke-dasharray="4 4"/>
+            <line x1="775" y1="44" x2="775" y2="450" stroke="#cbd5e1" stroke-dasharray="4 4"/>
+            <line x1="1005" y1="44" x2="1005" y2="450" stroke="#cbd5e1" stroke-dasharray="4 4"/>
 
-          <rect x="308" y="24" width="250" height="140" rx="10" fill="#f1f5f9" stroke="#64748b" stroke-width="1.6"/>
-          <text x="322" y="48" font-size="13" font-weight="800" fill="#1e293b">v2.0 过渡底座（X-09 已演进）</text>
-          <text x="322" y="70" font-size="11.2" fill="#334155">• 确立 node:sqlite + SSE Hub</text>
-          <text x="322" y="88" font-size="11.2" fill="#334155">• 5 路红队 42 项 + 5 组探针 +</text>
-          <text x="322" y="106" font-size="11.2" fill="#334155">  三轮盲审 PASS</text>
-          <text x="322" y="126" font-size="11.2" fill="#b45309">• 但笔记本为活跃节点且禁后台</text>
-          <text x="322" y="142" font-size="11.2" fill="#b45309">  自动响应 → 已被 v3.0 升级取代</text>
+            <!-- steps -->
+            <line x1="95" y1="80" x2="316" y2="80" stroke="#334155" stroke-width="1.6" marker-end="url(#seq-arr)"/>
+            <text x="100" y="74" font-size="11" fill="#0f172a">① 调 cfo 工具（toolName / agentPreset 不变）</text>
 
-          <line x1="558" y1="94" x2="608" y2="94" stroke="#0d9488" stroke-width="2.2" marker-end="url(#t5-arr)"/>
+            <line x1="320" y1="120" x2="546" y2="120" stroke="#0d9488" stroke-width="1.6" marker-end="url(#seq-arr)"/>
+            <text x="326" y="114" font-size="11" fill="#0f766e">② POST consult（幂等键；from / to / threadKey / prompt）</text>
 
-          <rect x="612" y="16" width="488" height="156" rx="12" fill="#f0fdfa" stroke="#0d9488" stroke-width="2.2"/>
-          <text x="628" y="42" font-size="14" font-weight="800" fill="#134e4a">当前候选方案（推敲中）：v3.0 常驻分身 + 两档自主 + Mac 同构</text>
-          <text x="628" y="65" font-size="11.8" fill="#115e59">✓ 承继全部 v2.0 数据模型、四端点 ACL、双签与 M0 安全底座（零退化）</text>
-          <text x="628" y="86" font-size="11.8" fill="#115e59">✓ 升级：PC 只作遥控器 + 云端 24×7 常驻节点 + 合盖两档自主 + 晨报纠偏</text>
-          <text x="628" y="107" font-size="11.8" fill="#115e59">✓ 内部基线：10 路红队(102 项) + R3 PASS，显性标出 C1–C6 与 R1–R6 待挑战</text>
-          <text x="628" y="128" font-size="11.8" fill="#115e59">✓ 实证边界：Probe V3-1..2 真实模块 + Probe V3-3 独立状态机模拟自洽</text>
-          <text x="628" y="149" font-size="11.8" font-weight="800" fill="#0f766e">✓ 开发者：pnpm dev:team 一条命令模拟全网，上云仅换容器+反代外壳</text>
+            <line x1="550" y1="160" x2="771" y2="160" stroke="#0d9488" stroke-width="1.6" marker-end="url(#seq-arr)"/>
+            <text x="556" y="154" font-size="11" fill="#0f766e">③ 长轮询取件（节点只出站）</text>
+
+            <line x1="775" y1="200" x2="1001" y2="200" stroke="#c2410c" stroke-width="1.6" marker-end="url(#seq-arr)"/>
+            <text x="780" y="194" font-size="11" fill="#7c2d12">④ followup(source=company-consult) + whenIdle()</text>
+
+            <rect x="860" y="212" width="245" height="46" rx="6" fill="#fff7ed" stroke="#fdba74"/>
+            <text x="870" y="230" font-size="10.6" fill="#7c2d12">值班会话：角色 preset · 审批 never</text>
+            <text x="870" y="247" font-size="10.6" fill="#7c2d12">白名单 read/glob/grep/skill/ask_user_question</text>
+
+            <line x1="1005" y1="280" x2="779" y2="280" stroke="#334155" stroke-width="1.6" marker-end="url(#seq-arr)"/>
+            <text x="880" y="274" font-size="11" fill="#0f172a">⑤ final 文本</text>
+
+            <line x1="775" y1="320" x2="554" y2="320" stroke="#d97706" stroke-width="1.6" marker-end="url(#seq-arr)"/>
+            <text x="600" y="314" font-size="11" fill="#92400e">⑥ POST result（无条件加「非终局」前缀）</text>
+
+            <line x1="550" y1="360" x2="324" y2="360" stroke="#0284c7" stroke-width="1.6" marker-end="url(#seq-arr)"/>
+            <text x="340" y="354" font-size="11" fill="#0369a1">⑦ 取 result</text>
+
+            <line x1="320" y1="400" x2="99" y2="400" stroke="#334155" stroke-width="1.6" marker-end="url(#seq-arr)"/>
+            <text x="104" y="394" font-size="11" fill="#0f172a">⑧ 子代理完成通知（同形；首行「[cfo 分身代答 · 非终局]」）</text>
+
+            <text x="20" y="446" font-size="10.8" fill="#475569">失败：节点离线 → stopReason error（诊断「cfo node unreachable」，不挂起）；取消 → dispose 撤件并取消远端；重启 → 同线程键先查已有 result，不重跑。</text>
+          </g>
         </svg>
       </div>
+    </section>
 
-      <h3>一、已放弃与演进替代路线总表（<code>X-01</code> ~ <code>X-09</code>）</h3>
-      <table>
-        <thead><tr><th>编号</th><th>历史 / 候选路线</th><th>状态</th><th>核心否决或演进原因</th></tr></thead>
-        <tbody>
-          <tr><td><strong>X-01</strong></td><td>单 Host + 全员 Owner <code>remote-connection</code></td><td><span class="badge b-danger">已放弃</span></td><td>共用完整 Owner Cookie，私密会话与日记归零</td></tr>
-          <tr><td><strong>X-02</strong></td><td>单 Host <code>remote-access</code> / <code>LiveShare</code></td><td><span class="badge b-danger">已放弃</span></td><td>Gateway 硬编码仅 Owner 可审，附件全局可见且缺工具</td></tr>
-          <tr><td><strong>X-03</strong></td><td>多 Host 共挂 NFS/SMB + 原生乐观锁</td><td><span class="badge b-danger">已放弃</span></td><td><code>fs-local</code> 限单进程、跨机写与锁必互踩</td></tr>
-          <tr><td><strong>X-04</strong></td><td>用 <code>fs-ssh</code> / <code>fs-exec-host</code> 远端共享盘</td><td><span class="badge b-danger">已放弃</span></td><td><code>src/host/</code> 31 文件直调 <code>node:fs</code> 绕过 <code>ctx.fs</code></td></tr>
-          <tr><td><strong>X-05</strong></td><td>Redis TTL 分布式锁 / Streams</td><td><span class="badge b-slate">未采纳</span></td><td>双重否决 TTL 假互斥且增重型中间件维护成本</td></tr>
-          <tr><td><strong>X-06</strong></td><td>废弃目录契约改纯外置 RDBMS</td><td><span class="badge b-slate">未采纳</span></td><td>推翻人类可审工作区模型与 <code>present</code> 交付标准</td></tr>
-          <tr><td><strong>X-07</strong></td><td>v1 初稿：嵌套 <code>.git</code> + 共享 Git 仓</td><td><span class="badge b-danger">已放弃</span></td><td>Probe 1A 实锤无 Hook 伪造、毒头锁死、信箱全员泄漏、CRLF 失真、门槛高</td></tr>
-          <tr><td><strong>X-08</strong></td><td><code>mcp</code> / <code>acp</code> / <code>dsh-im</code> 点对点直连</td><td><span class="badge b-slate">未采纳</span></td><td>无内置 MCP Server、仅本地 stdio、穿透与离线停摆</td></tr>
-          <tr><td><strong>X-09</strong></td><td>v2.0 过渡：PC 当活跃节点 + <code>autoWakeOnInbox=false</code></td><td><span class="badge b-mail">已演进取代</span></td><td>PC 合盖或换机即断联；已全面升级为 v3.0 云端常驻节点 + 两档自主 + 晨报</td></tr>
-        </tbody>
-      </table>
-
-      <h3 style="margin-top:20px">二、两轮格物统计 + M0–M3 瘦身可落地里程碑</h3>
-      <div class="kpi-row">
-        <div class="kpi"><div class="kval">42 + 60 = 102</div><div class="klbl">两轮 10 路红队全部指控逐条裁决</div></div>
-        <div class="kpi"><div class="kval">25 P0 / 22 P1 / 13 P2</div><div class="klbl">v3.0 专项红队精确计数</div></div>
-        <div class="kpi"><div class="kval">8 组探针/模拟</div><div class="klbl">V3-1..2 真模块 + V3-3 独立模拟</div></div>
-        <div class="kpi"><div class="kval">M0 → M3</div><div class="klbl">四阶段可独立验收落地切片</div></div>
-        <div class="kpi"><div class="kval">0 B</div><div class="klbl">对 ceo / vp-eng 现有人设字节增量</div></div>
+    <section class="section">
+      <div class="grid-2">
+        <div class="card iface">
+          <h3>本地席位（默认，完全不变）</h3>
+          <p>缺省或 <code>mode: local</code> → 仍走 <code>provider: spawn</code> 的 <code>dsh-tool-subagent</code>，行为与现在 100% 相同。一人兼多角时，同节点内角色之间的调用走这条。</p>
+        </div>
+        <div class="card mail">
+          <h3>远端席位（新增 company-node）</h3>
+          <p><code>capabilities</code> 全 false（非 continuable、一次性）；<code>start(request)</code> 从 <code>request.agentPreset</code> 得到目标席位 <code>cfo</code>；结果 <code>SubagentResult{output:[text], stopReason:'completed'}</code>；失败只给 ≤4096 B 的 diagnostic。</p>
+        </div>
+        <div class="card">
+          <h3>失败、取消、重启</h3>
+          <ul>
+            <li><strong>离线</strong>：S1 直连 2 s 内报错；S2 起 Hub 留存 consult，回执「已投递待答」，不挂死。</li>
+            <li><strong>取消</strong>：provider <code>dispose()</code> → 撤件 + 远端取消；幂等。</li>
+            <li><strong>重启</strong>：subagent 激活在进程内（会丢等待的 Promise）；Hub 信件持久 → 下次同线程先查已有 result。</li>
+            <li><strong>长任务</strong>：S2 起一律「提交 → 回执 → 结果回推」，不靠同步 HTTP（Node fetch 默认 300 s 头超时）。</li>
+          </ul>
+        </div>
+        <div class="card danger">
+          <h3>值班会话工具白名单（pre-execute default-deny）</h3>
+          <ul>
+            <li><strong>允许（S1）</strong>：<code>read</code>、<code>glob</code>、<code>grep</code>、<code>skill</code>、<code>ask_user_question</code>。</li>
+            <li><strong>S2 draft 可选</strong>：<code>write</code>/<code>edit</code> 仅放行投影盘 <code>deliverables/&lt;slug&gt;/drafts/&lt;self&gt;.md</code>。</li>
+            <li><strong>永不</strong>：<code>request_signoff</code>、<code>exit_plan_mode</code>、<code>subagent*</code>、<code>send_message</code>、<code>team_task_*</code>、<code>schedule_*</code>、<code>web_fetch</code>、<code>web_search</code>、浏览器工具、<code>present</code>、<code>apply_patch</code>。</li>
+          </ul>
+        </div>
       </div>
 
-      <table>
-        <thead><tr><th>阶段</th><th>核心交付切片</th><th>硬退出验收判据</th></tr></thead>
-        <tbody>
-          <tr><td><strong>M0 · 单机安全清零</strong></td><td>修 <code>~/</code> 0-Day、<code>glob/grep</code> 强传 <code>path</code> 与精确补全 <code>HOST_OWNED_WRITE_FILES</code>（含 <code>kb/&lt;role&gt;/CHARTER.md</code>、去废弃文件）、停 <code>web-fetch-http</code> + 覆写 <code>deepseek-fetch-api</code>、多节点关 <code>browser-use</code>、停 <code>methods/</code> 自动镜像、修 <code>presented-domain</code> 句柄、<code>handbook-budget</code> 补计 <code>908B</code>、公司列表改走 <code>companyNode</code></td><td>安全单测红→绿、E2E 与 <code>pnpm verify &amp;&amp; pnpm test</code> 全绿（0 Hub 代码）</td></tr>
-          <tr><td><strong>M1 · 分层布局与值班地基</strong></td><td><code>resolveCompanyLayout(1|2)</code>（落地经评审选定的 <code>2A</code> 或 <code>2B</code> 映射）、全谱系 <code>compliance-guards</code>、<code>node-state.sqlite</code>、双会话隔离 + 双独立一级目录 <code>methods/</code> vs <code>methods-confidential/</code> + <code>{ prepend: true }</code> + <code>defer_for_approval</code> + 两层精确白名单（<code>tools.restrict({ allow })</code> + <code>pre-execute</code> 放行受控协作工具）+ 无人只读墙 + 三层 mdast 剥图净化 + <code>conversation.composer</code> 预览 + <code>TypertRemoteService</code> 构建闭环</td><td>存量 v1 全绿 + 单节点「私聊 ↔ 只读墙与高敏目录拦截 ↔ 不死锁挂起 ↔ composer 预览」跑通</td></tr>
-          <tr><td><strong>M2 · Sync Hub + Mac 同构联调</strong></td><td><code>hub.sqlite</code> + 四端点 ACL + Token 首要因果 DAG 断路器 + <code>motionEpoch</code> + <code>wake_ledger</code> + <code>rc-v&lt;N&gt;</code> 双签 + 零 Token HQ <code>MorningBriefingBoard</code> + 撤回并跨节点 <code>/cultivation enact</code> + <code>&lt;150</code> 行 <code>pnpm dev:team</code>（落 <code>runtime/e2e/team-sim/</code>）</td><td><strong>Mac 单机 1 Hub × 3 节点真同构 E2E 全绿</strong>（3 标签不串、× 标签测两档与晨报、<code>cmo=0</code>、崩盘仅 1 条、<code>walGeneration</code> 重同步）</td></tr>
-          <tr><td><strong>M3 · 云端托管与丢机验收</strong></td><td><code>docker-compose</code> + Caddy TLS（独立子域名、禁缓冲、SSE keepalive、NIC <code>--host</code> + 清 lock、<code>DEEPSEEK_API_KEY</code> env）、<code>backup()</code> 与防回滚吊销账本、丢 Mac 密钥轮换 SOP</td><td>异地浏览器 HTTPS <code>remote-connection</code> 连回常驻分身，验证过夜唤醒、换新机接管、旧机私钥轮换秒踢</td></tr>
-        </tbody>
-      </table>
-
-      <h3 style="margin-top:20px">三、待外部独立评审重点挑战的 6 个真问题（<code>R1</code>–<code>R6</code>）</h3>
-      <table>
-        <thead><tr><th>议题</th><th>当前候选做法</th><th>最想听外部架构师挑战的点</th></tr></thead>
-        <tbody>
-          <tr><td><strong>R1 · 最小内核减法</strong></td><td><code>Sync Hub</code>（10 表/SSE/ACL）+ <code>node-state.sqlite</code> + 双会话 + 两档 + DAG + 晨报</td><td>对首期上线是否偏重？站在 DSH 0.3.0 上能否砍薄一层而不失守隔离与两档自主？</td></tr>
-          <tr><td><strong>R2 · <code>2A</code> vs <code>2B</code> 路径映射</strong></td><td><code>§5.1</code> 展示 <code>2A</code>（物理拆 <code>private/shared</code>），同时 <code>presets</code> 143 处/<code>content</code> 113 处硬编码旧路径</td><td>是改 <code>content/</code> 配 <code>2A</code> 更清晰，还是保留 <code>.dsh-company/</code> 原位路径 + 宿主归属表（<code>2B</code>）综合更优？</td></tr>
-          <tr><td><strong>R3 · 两档与软泄密边界</strong></td><td>关键词承诺扫描 + 静态 DLP + 不可变信封 + 物理隔离墙</td><td>对中文软承诺和间接改写够不够稳？一期是否该挂保守开关（默认仅只读咨询走 Tier 1）？</td></tr>
-          <tr><td><strong>R4 · 一人兼多角拓扑</strong></td><td>§4.1 假定每角色 1 台云端常驻容器</td><td>创业期一人兼两角时，是按「一物理人一容器」还是「一角色一容器多标签」更安全可运维？</td></tr>
-          <tr><td><strong>R5 · DSH 原生漏借力复核</strong></td><td>判定 <code>dsh-im</code> / <code>webhook</code> / <code>remote-access</code> 不能直接跨独立节点强隔离</td><td>请复核 <code>vendor/dsh</code> 源码是否存在被低估的原生包，可直接替换部分自建胶水？</td></tr>
-          <tr><td><strong>R6 · M0→M3 切片次序</strong></td><td><code>M0 安全清零 → M1 值班/布局 → M2 Hub+dev:team → M3 上云</code></td><td>有无更早拿到可验证跨节点协作价值的递增次序？</td></tr>
-        </tbody>
-      </table>
-
-      <h3 style="margin-top:20px">四、合议定案后待人类拍板的 7 项默认决定（<code>D0</code>–<code>D6</code>）</h3>
-      <table>
-        <thead><tr><th>编号</th><th>决策点</th><th>v3.0 推荐默认值（待外审合议后拍板）</th></tr></thead>
-        <tbody>
-          <tr><td><strong>D0</strong></td><td>宪章局部复活核销</td><td>维持单 Host 无多租户，按 ADR 局部核销 <code>2026-09-26</code> Note 批准「多独立节点 + 单文件 Hub」</td></tr>
-          <tr><td><strong>D1</strong></td><td>存量单机盘兼容升级</td><td><code>layoutVersion: 1 | 2</code> 统一解析，存量零破坏，提供接入前可回滚迁移；并拍板 <code>2A</code>（物理拆分）或 <code>2B</code>（原位+归属表）</td></tr>
-          <tr><td><strong>D2</strong></td><td>人类在线出站确认</td><td>真人操纵浏览器与批准 Tier 2 时走 <code>conversation.composer</code> 预览 + <code>previewManifestSha256</code> + DLP</td></tr>
-          <tr><td><strong>D3</strong></td><td>信箱默认隐私级别</td><td>默认 <code>'bilateral'</code> 双边隔离；<code>'scoped'</code> 经四端点硬滤；无人态禁 <code>'company'</code></td></tr>
-          <tr><td><strong>D4</strong></td><td>生产运行载体（Always-On）</td><td>生产每角色/每成员一台云端常驻容器 + 独立 HTTPS 子域名（PC 为遥控器）；本地统一 <code>pnpm dev:team</code></td></tr>
-          <tr><td><strong>D5</strong></td><td>只读 Git 归档导出</td><td>协作传输零 Git；按需保留单向只读 <code>sync-export-git</code> 归档工具</td></tr>
-          <tr><td><strong>D6</strong></td><td><strong>v3 · 合盖两档与私密分离</strong></td><td><strong>默认开启两档自主</strong>（可选阶段开关 <code>tier1Scope</code> 从只读咨询渐进放开至初稿；Tier 1 强隔离带<code>非终局</code>水印回传；红线/签字/承诺走 <code>defer_for_approval</code> 入晨报；高敏方法入独立目录 <code>methods-confidential/</code> 且不挂 <code>customSkillDirs</code>，与私人日记一并对无人态物理不可见）</td></tr>
-        </tbody>
-      </table>
-    </div>
+      <div class="callout info">
+        <strong>两档怎么分</strong>：<strong>第一档</strong>（默认 <code>tier1Scope = consult-only</code>）= 值班外壳正常答 + 无条件「非终局」标；<strong>第二档</strong>= 模型调 <code>ask_user_question</code>（timed，120 s 无人答返 pending）或白名单拦下它想用的工具 → 问题留在该值班会话 → 本人次日打开自己的节点作答（原生续跑）→ S3 把答复回推给请求方。没有任何能签单/定稿/改红线的工具。
+      </div>
+      <div class="callout ok">
+        <strong>为什么不做承诺词扫描 / DLP / mdast 剥图</strong>：约束力是<strong>通道的属性</strong>，不是文本的属性。值班会话不读私货（投影盘只有共享投影）、没有能拍板的工具、回执永久标非终局；文本扫描对中文隐晦承诺本来就不可靠。推迟项的重新打开条件见「安全边界」页。
+      </div>
+    </section>
   </section>
 
-  <footer>
-    Dream Team × DSH 0.3.0-rc.2 远端多角色协作 v3.0 候选架构交互图解（推敲打磨中） · 纯离线单文件（零外部网络依赖、零修改 <code>vendor/dsh</code>） · 与《调研题名页》《候选架构 v3.0》及《红队与内审基线记录》口径一致
-  </footer>
+  <!-- ================= TAB 2 ================= -->
+  <section id="panel-t2" class="tab-panel">
+    <section class="section">
+      <div class="section-head">
+        <span class="section-tag">开发体验</span>
+        <h2>2. 一台 Mac：pnpm dev:team 同起 1 个 Hub + 3 个节点</h2>
+      </div>
+
+      <div class="svg-wrap">
+        <svg viewBox="0 0 1120 330" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="dev:team 本机拓扑">
+          <defs>
+            <marker id="dvt-arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#0d9488"/></marker>
+          </defs>
+          <rect x="10" y="10" width="1100" height="308" rx="14" fill="#f8fafc" stroke="#94a3b8"/>
+          <text x="26" y="34" font-size="13" font-weight="800" fill="#0f172a">你的 Mac · pnpm dev:team（落 runtime/e2e/team-sim/，.gitignore；绝不碰 ~/.dsh 与 3080）</text>
+
+          <rect x="34" y="52" width="250" height="170" rx="10" fill="#f0fdfa" stroke="#0d9488" stroke-width="2"/>
+          <text x="48" y="72" font-size="12.5" font-weight="800" fill="#134e4a">Hub 3170</text>
+          <text x="48" y="92" font-size="11" fill="#115e59">node:sqlite · hub.sqlite</text>
+          <text x="48" y="108" font-size="11" fill="#115e59">seats / messages / docs</text>
+          <text x="48" y="124" font-size="11" fill="#115e59">长轮询 · 幂等键 · token 哈希</text>
+          <text x="48" y="150" font-size="10.5" fill="#475569">只监听 127.0.0.1（本机）</text>
+          <text x="48" y="166" font-size="10.5" fill="#475569">严禁 0.0.0.0</text>
+
+          <rect x="320" y="52" width="230" height="170" rx="10" fill="#eef2ff" stroke="#4f46e5" stroke-width="2"/>
+          <text x="334" y="72" font-size="12.5" font-weight="800" fill="#312e81">CEO 节点 3171</text>
+          <text x="334" y="92" font-size="10.8" fill="#3730a3">home/（独立 DSH_HOME）</text>
+          <text x="334" y="108" font-size="10.8" fill="#3730a3">ws/ （公司盘 + bundle.json）</text>
+          <text x="334" y="124" font-size="10.8" fill="#3730a3">.env（0600）</text>
+          <text x="334" y="146" font-size="10.5" fill="#0f766e">role: ceo · 席位表 collaboration.json</text>
+
+          <rect x="570" y="52" width="230" height="170" rx="10" fill="#fffbeb" stroke="#d97706" stroke-width="2"/>
+          <text x="584" y="72" font-size="12.5" font-weight="800" fill="#78350f">CFO 节点 3172</text>
+          <text x="584" y="92" font-size="10.8" fill="#78350f">home/ · ws/ · duty-ws/</text>
+          <text x="584" y="108" font-size="10.8" fill="#78350f">值班盘 duty-ws 自带 bundle.json</text>
+          <text x="584" y="124" font-size="10.8" fill="#78350f">值班会话跑在这里</text>
+          <text x="584" y="146" font-size="10.5" fill="#92400e">role: cfo · 本人会话 + 值班外壳</text>
+
+          <rect x="820" y="52" width="270" height="170" rx="10" fill="#eef2ff" stroke="#4f46e5" stroke-width="2"/>
+          <text x="834" y="72" font-size="12.5" font-weight="800" fill="#312e81">CMO 节点 3173</text>
+          <text x="834" y="92" font-size="10.8" fill="#3730a3">home/ · ws/ · .env（0600）</text>
+          <text x="834" y="108" font-size="10.8" fill="#3730a3">role: cmo</text>
+          <text x="834" y="130" font-size="10.5" fill="#0f766e">验证：看不了 CEO⇄CFO 双边信件</text>
+
+          <line x1="284" y1="120" x2="316" y2="120" stroke="#0d9488" stroke-width="1.8" marker-end="url(#dvt-arr)"/>
+          <line x1="550" y1="120" x2="566" y2="120" stroke="#0d9488" stroke-width="1.8" marker-end="url(#dvt-arr)"/>
+          <line x1="800" y1="120" x2="816" y2="120" stroke="#0d9488" stroke-width="1.8" marker-end="url(#dvt-arr)"/>
+
+          <rect x="34" y="236" width="1056" height="70" rx="9" fill="#ffffff" stroke="#cbd5e1"/>
+          <text x="48" y="258" font-size="11.5" font-weight="700" fill="#0f172a">浏览器：新标签页分别打开 http://127.0.0.1:3171 / 3172 / 3173</text>
+          <text x="48" y="276" font-size="10.8" fill="#475569">Cookie 名按 host:port 哈希：本端 3/3 放行（200），跨端 6/6 拒绝（401）——E1 实测。禁用 *.localhost；× 掉 CFO 标签页即模拟「合盖」。</text>
+          <text x="48" y="294" font-size="10.8" fill="#475569">DSH_COMPANY_BROWSER=off（否则每节点拉 Playwright）；共享一次 tarball；--restart=cfo 单节点重启；--reset 清盘保留 profile 与 .env。</text>
+        </svg>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="kpi-row">
+        <div class="kpi"><div class="kval">10–20 s</div><div class="klbl">E1 三节点并行就绪</div></div>
+        <div class="kpi"><div class="kval">186–228 MB</div><div class="klbl">E1 空闲总 RSS</div></div>
+        <div class="kpi"><div class="kval">3/3 · 6/6</div><div class="klbl">Cookie 本端放行 / 跨端拒绝</div></div>
+        <div class="kpi"><div class="kval">0</div><div class="klbl">触碰 ~/.dsh 与 3080</div></div>
+      </div>
+
+      <div class="grid-2" style="margin-top:12px">
+        <div class="card ok">
+          <h3>dev:team 的硬保证</h3>
+          <ul>
+            <li>每节点独立 <code>DSH_HOME</code>（profiles 链接自 dev home，凭据按节点提取进 <code>.env</code> 0600，绝不共享 <code>.credentials.yaml</code>）。</li>
+            <li>每节点独立公司盘 + 独立 <code>bundle.json</code>；启动前断言：不自带公司盘祖先。</li>
+            <li>共享打包一次；固定端口 3171–3173（Hub 3170）；PGID 清理、启动前清旧 <code>company-pack.lock</code>（120 s 租约）。</li>
+            <li>keyless 场景车道：脚本化假模型驱动咨询 / 离线 / 挂起 / 越界读剧本（E3 驱动器为雏形）。</li>
+          </ul>
+        </div>
+        <div class="card danger">
+          <h3>四个必踩的坑（已实测）</h3>
+          <ul>
+            <li><strong>锚点被吸走</strong>：节点盘/值班盘没有自带 <code>bundle.json</code> 时，围栏锚到外层公司盘（本仓根就有 gitignored 的 <code>.dsh-company/</code>）→ 同机节点互读（E3b）。</li>
+            <li><strong>值班盘不是公司盘根</strong>：仓外普通目录做值班盘，所有读 fail-closed（E3e）→ 值班盘必须初始化成公司盘。</li>
+            <li><strong>值班盘放本人盘</strong>：能读本人私有日记（E3d）→ 必须独立投影盘。</li>
+            <li><strong>不用 <code>*.localhost</code></strong>：DSH 不认，禁用本地设置/配对；统一 <code>127.0.0.1:端口</code>。</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+  </section>
+
+  <!-- ================= TAB 3 ================= -->
+  <section id="panel-t3" class="tab-panel">
+    <section class="section">
+      <div class="section-head">
+        <span class="section-tag">安全</span>
+        <h2>3. 安全边界：节点 = 隐私；值班盘 = 唯一投影；强制度靠机制不靠 Prompt</h2>
+      </div>
+
+      <div class="grid-2">
+        <div class="card priv">
+          <h3>节点即隐私边界（最硬的一层）</h3>
+          <ul>
+            <li>一人一节点：独立进程、独立 <code>DSH_HOME</code>、独立公司盘。跨节点只有前台的信件与共享文件。</li>
+            <li>浏览器只连自己节点；换电脑 / 丢电脑重新登录自己节点即可。</li>
+            <li>日记、私有草稿、历史会话、附件永不进投影盘 / 值班上下文；培养方法（角色已采纳）作为分身能力经 preset 的 <code>skill</code> 加载。</li>
+            <li>一人兼多角在同节点内，无隐私边界需要切。</li>
+          </ul>
+        </div>
+        <div class="card shared">
+          <h3>值班盘 = 只含共享投影的独立公司盘</h3>
+          <ul>
+            <li>值班会话 <code>cwd</code> = 投影盘（自带 <code>.dsh-company/bundle.json</code>，初始化成公司盘根）。</li>
+            <li>方法库住本人 <code>DSH_HOME</code>：值班只经 <code>skill</code> 加载本角色方法；不给 <code>read</code> 路径，不读日记 / 草稿 / 历史会话。</li>
+            <li>线程键 → 确定性会话 id（<code>duty-&lt;hash&gt;</code>）；按线程复用；归档即轮转新 id。</li>
+            <li>消息来源自定义 kind（不是 <code>user</code>），避免预注入；<code>never</code> + pre-execute 白名单。</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="section-head" style="margin-top:16px">
+        <span class="section-tag">路径 2B</span>
+        <h2>3.1 共享归属表（默认拒绝；<code>.dsh-company/</code> 原位不动）</h2>
+      </div>
+      <table class="tbl">
+        <tr><th>路径（公司盘内）</th><th>归属</th><th>权限</th></tr>
+        <tr><td><code>.dsh-company/deliverables/&lt;slug&gt;/{meta.md, drafts/&lt;role&gt;.md, final.md, signoffs/&lt;role&gt;.md}</code></td><td>共享投影</td><td><code>drafts/&lt;role&gt;.md</code> 只有该角色可写；其余只读，由作者节点写</td></tr>
+        <tr><td><code>.dsh-company/kb/&lt;role&gt;/interface.md</code>（新增）</td><td>共享投影</td><td>本人可写；其他节点只读</td></tr>
+        <tr><td><code>.dsh-company/kb/*.md</code>、<code>kb/&lt;role&gt;/CHARTER.md</code></td><td>共享投影（只读）</td><td>host-owned，经前台同步</td></tr>
+        <tr><td><code>kb/&lt;role&gt;/journal/</code>、<code>cultivation/records</code>、<code>exports/</code> 等其余</td><td><strong>私有</strong></td><td><strong>永不同步</strong></td></tr>
+      </table>
+      <p style="font-size:12.5px;color:#475569">同步语义：前台 <code>docs(path, owner, sha256, version, scope)</code>；写者带 <code>If-Match: version</code>，不匹配 409；节点写入本地投影前 <code>lstat</code> 非软链、按归属校验。不做二进制附件同步。</p>
+
+      <div class="callout danger">
+        <strong>实验挖出的三个真坑（E3b / E3d / E3e）</strong>：① 值班会话放在本人盘 → 可读本人日记；② 盘没有自带 <code>bundle.json</code> 且被外层公司盘包住 → 锚点被吸走，同机节点互读；③ 值班盘不是公司盘根 → 所有带路径读 fail-closed。解法已写进上面：独立公司盘根 + 独立投影盘 + dev:team 启动断言。
+      </div>
+
+      <div class="grid-2">
+        <div class="card danger">
+          <h3>S0 · 单机安全债（远端代码之前清零）</h3>
+          <ul>
+            <li><code>~</code> 围栏 0-Day：<code>~/…</code> 被当工作区相对路径而 fs 层展开到 <code>$HOME</code>（E3d 实锤）→ 含 <code>~</code> 前缀即 deny 或展开后判。</li>
+            <li><code>glob</code>/<code>grep</code> 省略 <code>path</code> fail-open（<code>workspace-fence-rules.ts</code> 289–290）→ 公司会话缺 path 视为 cwd 或 deny。</li>
+            <li>锚点：<code>headerCwd === undefined</code> 放行面收紧；仓库根 <code>.dsh-company</code> 清理或由 dev:team 门禁。</li>
+            <li>白名单根收窄：<code>methods/</code>、<code>attachments/</code> 仅本人会话可用。</li>
+            <li>多节点默认关 <code>browser-use</code>、禁 <code>web-fetch-http</code>、覆写 <code>fetchProvider</code>。</li>
+          </ul>
+        </div>
+        <div class="card cfg">
+          <h3>推迟的防线与重新打开条件</h3>
+          <table class="tbl" style="font-size:11.5px">
+            <tr><th>推迟项</th><th>重新打开条件</th></tr>
+            <tr><td>承诺扫描 / 静态 DLP</td><td>第一档要写正式稿 / 对外发布时</td></tr>
+            <tr><td>三层 mdast 剥图</td><td>共享投影出现富文本外链或第一档开放外链共享稿时</td></tr>
+            <tr><td>因果链 DAG + motionEpoch</td><td>出现多跳自动唤醒 / 自动风暴时</td></tr>
+            <tr><td>node-state.sqlite</td><td>离线队列需求压垮单表时</td></tr>
+            <tr><td>methods-confidential/ 双根</td><td>想让高敏方法进值班会话时（改本地结构化规则）</td></tr>
+          </table>
+        </div>
+      </div>
+    </section>
+  </section>
+
+  <!-- ================= TAB 4 ================= -->
+  <section id="panel-t4" class="tab-panel">
+    <section class="section">
+      <div class="section-head">
+        <span class="section-tag">落地</span>
+        <h2>4. 切片 S0–S4：每片都在一台 Mac 上 keyless 验收</h2>
+      </div>
+      <table class="tbl">
+        <tr><th>阶段</th><th>交付</th><th>硬退出判据</th></tr>
+        <tr><td><strong>S0 · 单机安全债</strong></td><td>单机安全债五项修复（定稿 §4.3）+ 缺陷卡；dev 干净盘</td><td>红→绿单测；<code>~</code>/无 path 探针被拒；<code>pnpm verify &amp;&amp; pnpm test</code> 全绿</td></tr>
+        <tr><td><strong>S1 · 两席位单机闭环</strong></td><td><code>company-node</code> provider；值班外壳（投影盘 + <code>never</code> + 白名单）；<code>collaboration.json</code>；preset 5 行 provider 表达式 + 守卫同步；2 节点 dev:team；keyless 剧本</td><td>CEO 调 <code>cfo</code> 得「非终局」回答；越界读 / <code>request_signoff</code> / <code>web_fetch</code> 被拒；CFO 离线 2 s 内报错；值班会话不污染本人盘；preset/wiring 守卫全绿</td></tr>
+        <tr><td><strong>S2 · 薄前台 + 共享文件</strong></td><td>Hub（三表 + 长轮询 + 幂等）；路径归属同步（2B）；<code>interface.md</code>；S1 直连改前台；<code>tier1Scope=draft</code> 可选</td><td>3 节点：CFO 值班写 <code>drafts/cfo.md</code> 同步到各节点投影；同 path 并发写 409；节点重启同 message id 不重复</td></tr>
+        <tr><td><strong>S3 · 第二档回推</strong></td><td>挂起问题答后结果作 <code>notice</code> 回推请求方；保留 <code>session-auto-resume</code>；本人作答续跑验收</td><td>夜间挂起 → 早上作答 → CEO 收到更正/结论；重启后作答仍有效</td></tr>
+        <tr><td><strong>S4 · 上云</strong></td><td>docker-compose + 私有网络（默认）/ 每节点独立子域名 TLS；持久卷；备份；换机吊销 SOP；真 key 认证档</td><td>异地浏览器连回；合盖过夜咨询；换新设备接管；旧设备吊销</td></tr>
+      </table>
+    </section>
+
+    <section class="section">
+      <div class="section-head">
+        <span class="section-tag">决定</span>
+        <h2>4.1 拍板决定 D0–D8（已定型）</h2>
+      </div>
+      <table class="tbl">
+        <tr><th>编号</th><th>决定</th><th>定稿取值</th></tr>
+        <tr><td>D0</td><td>ADR 局部核销</td><td>维持单 Host 内无多租户账号；正式局部核销 2026-09-26 Note，批准「多独立节点 + 薄前台」；同步修订 multi-human.md</td></tr>
+        <tr><td>D1</td><td>路径兼容</td><td><strong>2B</strong>：<code>.dsh-company/</code> 原位 + 默认拒绝归属白名单；不引入 <code>layoutVersion</code>；单机行为零变化</td></tr>
+        <tr><td>D2</td><td>在线真人出站</td><td>不新增确认层、不新增工具；本节点主人有本地权限；跨席位回执一律带「非终局」</td></tr>
+        <tr><td>D3</td><td>信件可见性</td><td>默认 <code>bilateral</code>（仅收发双方）；<code>scoped</code> 后补；无 <code>company</code> 广播</td></tr>
+        <tr><td>D4</td><td>运行载体</td><td>每人一个常驻节点（一人多角 = 同节点多 preset）；Hub 独立进程；本地 dev:team 同构</td></tr>
+        <tr><td>D5</td><td>Git</td><td>协同传输零 Git；按需只读单向导出</td></tr>
+        <tr><td>D6</td><td>两档与隔离</td><td>默认 <code>tier1Scope = consult-only</code>；值班会话 = 独立投影盘 + 角色 preset + <code>never</code> + 白名单；第二档 = timed <code>ask_user_question</code>；不建 <code>methods-confidential/</code></td></tr>
+        <tr><td>D7</td><td>上云网络</td><td>默认私有网络（Tailscale / WireGuard 类）；公网访问时每节点独立子域名 TLS；代码无差异</td></tr>
+        <tr><td>D8</td><td>飞书 dsh-im</td><td>不在定稿范围；S4 之后作为「人 ↔ 分身」可选通道，不承担分身间通信</td></tr>
+      </table>
+      <p style="font-size:12.5px;color:#475569"><strong>用户可调口径</strong>：Q1 本人不在时是否可用私有方法（默认只用公开方法 + 共享资料）；Q2 第一档默认范围（<code>consult-only</code>，S1/S2 真 key 评估后按角色放开）。</p>
+    </section>
+
+    <section class="section">
+      <div class="section-head">
+        <span class="section-tag">证据</span>
+        <h2>4.2 证据底账（keyless 真节点实验 + 源码事实）</h2>
+      </div>
+      <table class="tbl">
+        <tr><th>编号</th><th>做了什么</th><th>结果</th></tr>
+        <tr><td><strong>E1</strong></td><td>3 个真 company 节点同机、独立 DSH_HOME、固定端口 3171–3173、<code>DSH_COMPANY_BROWSER=off</code></td><td>并行启动 10.6 / 19.5 s；空闲 RSS 186–228 MB；Cookie 本端 3×200，跨端 6×401</td></tr>
+        <tr><td><strong>E2</strong></td><td>零浏览器；模型调阻塞工具</td><td><code>ask_user_question</code> 120 s → pending 正常收尾；<code>request_signoff</code> 160 s 未返回</td></tr>
+        <tr><td><strong>E3</strong></td><td>两节点：CEO → 原型 provider → CFO 值班会话（cfo preset + never + 白名单）</td><td><strong>2 s 闭环</strong>，CEO 收到带「非终局」的回答；<code>web_fetch</code>/<code>request_signoff</code> 被即时拒；CFO 节点被杀，CEO 2 s 内收到 unreachable</td></tr>
+        <tr><td><strong>E3b/d/e</strong></td><td>值班盘三变体</td><td>本人盘：可读私有日记 + <code>~</code> 越界；仓内无 bundle：同机互读；仓外普通目录：fail-closed</td></tr>
+        <tr><td><strong>E4</strong></td><td>普通 RPC 会话读盘外（对照）</td><td>被围栏拒绝</td></tr>
+      </table>
+      <p style="font-size:12.5px;color:#475569">源码事实：<code>ctx.subagents.registerProvider</code> / <code>tool-subagent</code>；webhook/IM 无浏览器起根会话；<code>approval never</code> 派发前拒绝（<code>user-approval/src/index.ts:302</code>）；timed ask；<code>session-company-root.ts</code> 锚点规则；<code>workspace-fence-rules.ts</code> 289–290；<code>attention-source.ts</code> 20 条上限；<code>tools.restrict</code> 不隐藏 preset 自有工具（<code>core/tools/src/index.ts:263-265</code>）。</p>
+      <p style="font-size:12.5px;color:#475569"><strong>未实测</strong>：完整 3 节点 dev:team 全量内存、真 key 夜间剧本、反代/私有网络、丢机吊销真机流程——按 S2–S4 验收门补。</p>
+    </section>
+
+    <section class="section">
+      <div class="section-head">
+        <span class="section-tag">路线与勘误</span>
+        <h2>4.3 已否决 / 未采纳路线，及 v3 勘误</h2>
+      </div>
+      <div class="grid-2">
+        <div class="card">
+          <h3>已否决 / 未采纳（X-01 ~ X-10）</h3>
+          <ul>
+            <li><strong>X-01</strong> 单 Host + 全员 Owner Peer：共用 Owner Cookie，隐私归零（否决）。</li>
+            <li><strong>X-02</strong> 单 Host LiveShare / remote-access：仅 owner 可答审批、附件一体（否决）。</li>
+            <li><strong>X-03</strong> NFS/SMB 共享盘：<code>fs-local</code> 单进程，跨进程必互踩（否决）。</li>
+            <li><strong>X-04</strong> fs-ssh 远程写盘：31 个 host 文件直调 <code>node:fs</code>，无 watch/锁（否决）。</li>
+            <li><strong>X-05</strong> Redis 锁 / Streams：已否决的 TTL 租约家族（未采纳）。</li>
+            <li><strong>X-06</strong> 外部数据库为主事实源：推翻可读目录与 present（未采纳）。</li>
+            <li><strong>X-07</strong> 嵌套 .git 共享仓：Probe 1A 击穿（否决）。</li>
+            <li><strong>X-08</strong> MCP/ACP/dsh-im 点对点：无内置 MCP Server；dsh-im experimental 且 bot 间互收不可靠；留作人类通道（未采纳）。</li>
+            <li><strong>X-09</strong> v2 笔记本当节点：合盖/换机失联（演进）。</li>
+            <li><strong>X-10</strong> v3 重内核（10 表 Hub + 3 新工具 + DLP/DAG/mdast）：被 v4.0 收薄取代（演进）。</li>
+          </ul>
+        </div>
+        <div class="card cfg">
+          <h3>v3 中已被修正的判断（定稿为准）</h3>
+          <ul>
+            <li><code>tools.restrict</code> 不能隐藏 preset 自有工具 → 强制点 = pre-execute deny。</li>
+            <li>gateway「永久死锁」只对阻塞审批成立；<code>never</code> 派发前拒；timed ask 120 s → pending。</li>
+            <li>「换新 Mac 晨报空白」「跨节点 <code>/cultivation enact</code>」是 v2 遗留假问题；真问题是 20 条会话上限 → 线程复用。</li>
+            <li>X-08 的 dsh-im 理由（stdio / NAT）不准确：出站 WebSocket 可穿 NAT；真实原因是 experimental + bot 间不可靠。</li>
+            <li>保留 <code>session-auto-resume</code>（v3 曾计划去掉）。</li>
+            <li>新坑 5 条：值班盘不能放本人盘；锚点被外层 bundle 吸走；非公司盘根 fail-closed；长任务不能同步 HTTP；远端成员不能 follow-up。</li>
+          </ul>
+        </div>
+      </div>
+      <div class="callout warn">
+        <strong>说明</strong>：本页描述的是 <a href="../2026-12-17-final-unified-node-architecture.md">v4.0 定稿</a> 的内容；<a href="../2026-12-16-dsh-030-unified-node-architecture.md">v3.0 候选稿</a>、<a href="../2026-12-16-adversarial-stress-test-verdict.md">内部红队记录</a> 与 <a href="../2026-12-17-independent-review-r1.md">独立评审 R1</a> 均保留为推敲证据，索引见 <a href="../README.md">题名页</a>。
+      </div>
+    </section>
+  </section>
 
 </main>
-
 <script>
 (function() {
   var showAll = false;

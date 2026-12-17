@@ -60,7 +60,7 @@ opened: YYYY-MM-DD
 
 | 研究题 | 状态 | 开题日 | 一句话说明 |
 |---|---|---|---|
-| [remote-agent-file-collaboration](remote-agent-file-collaboration/README.md) | 调研中 | 2026-12-13 | 推敲打磨中（v3.0 候选：常驻分身+两档自主+Sync Hub+Mac dev:team，80% 留用只改 4 关节）；内审 10 路红队+8 探针+R3 PASS；外部独立评审 R1 已交付（建议收薄：subagent provider + 值班外壳 + 薄前台，附 keyless 真节点实验），待合议 |
+| [remote-agent-file-collaboration](remote-agent-file-collaboration/README.md) | 已定性 | 2026-12-13 | v4.0 定稿：常驻节点 + 席位表 + `company-node` subagent provider + 值班外壳 + 薄前台（三表）；不新增模型工具、路径原位（2B）、S0–S4 分片 |
 
 > 本页仅登记活跃研究题名与写作规范（受 `doc-budget` 活跃索引上限约束，不再堆叠历史归档迁移流水）。已归档研究题与 L1 冷账索引见 [研究归档](../_archive/research/README.md)，已剪枝 L2 原文按需运行 `pnpm backlog:history -- <slug>`；逐文件清单不在索引里重复。
 

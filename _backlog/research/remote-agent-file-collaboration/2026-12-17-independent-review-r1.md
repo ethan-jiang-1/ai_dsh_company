@@ -5,8 +5,8 @@ intent: 以第二位独立评审身份复核 v3.0 正本与内审记录，用真
 
 # 独立评审 R1：方向对，内核太重；DSH 0.3.0 已经给了三条原生缝
 
-> **性质**：外部评审意见（非定案、非实现授权）。评审基线：`vendor/dsh` `dsh-v0.3.0-rc.2`（`3c8592f5417`）+ `packages/company-pack` `0.14.1`；全程零改 `vendor/dsh`、零改 company-pack。
-> **对照材料**：[v3.0 正本](2026-12-16-dsh-030-unified-node-architecture.md) · [内审记录](2026-12-16-adversarial-stress-test-verdict.md) · [题名页](README.md)
+> **性质**：外部评审意见（**已并入 [v4.0 定稿](2026-12-17-final-unified-node-architecture.md)**；未决项按定稿 §8–§9 为准）。评审基线：`vendor/dsh` `dsh-v0.3.0-rc.2`（`3c8592f5417`）+ `packages/company-pack` `0.14.1`；全程零改 `vendor/dsh`、零改 company-pack。
+> **对照材料**：[v4.0 定稿](2026-12-17-final-unified-node-architecture.md) · [v3.0 正本（已被取代）](2026-12-16-dsh-030-unified-node-architecture.md) · [内审记录](2026-12-16-adversarial-stress-test-verdict.md) · [题名页](README.md)
 > **证据分级沿用 C6**：【源码】= 实读源码；【实验】= 本轮在本机用真 DSH 进程 + 真 company-pack 跑出的结果；【推断】= 有依据但未实测。
 
 ---
@@ -173,6 +173,8 @@ flowchart LR
 ---
 
 ## 7. 需要你拍板的 5 个问题（附我的推荐默认值）
+
+> **合议结果（见定稿 §8）**：Q3/Q4/Q5 按推荐并入 D7/D8（默认私有网络、飞书留作后续可选）；Q1/Q2 为可调口径（定稿默认：值班可用本角色已采纳方法 + 共享资料，不读日记/草稿/历史会话；`consult-only`）。
 
 1. **Q1 本人不在时，分身能用哪些「私货」**：推荐只用「公开方法 + 共享资料」，日记和高敏方法一律不用。代价是夜间分身会比本人在场时「浅」一些。
 2. **Q2 第一档默认范围**：推荐 `consult-only`，等各角色在 S1/S2 的真 key 认证档里过了行为评估，再逐个放开写正式稿。

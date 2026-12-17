@@ -5,8 +5,10 @@ intent: 将 v2.0 实证底座（去 Git、Node 24 SQLite/SSE Sync Hub、安全�
 
 # 远端多角色协作候选架构方案（v3.0 · 推敲打磨中）
 
+> **⚠ 已被定稿取代（2026-12-17）**：本稿是最初的 v3.0 候选推敲证据；**最终方案以 [v4.0 定稿](2026-12-17-final-unified-node-architecture.md) 为准**。文中 `tools.restrict` 物理隐藏工具、gateway 永久挂起、换新 Mac 晨报空白、跨节点 `/cultivation enact`、多种自建防线等判断已由 [评审 R1](2026-12-17-independent-review-r1.md) 与定稿 §9 修正；图解页也已改为定稿版。
+
 > **阅读导引（先问题与人话，后源码契约）**：**§0** 先把「到底解决什么问题、期望的 `C1–C6` 硬约束是什么、为什么走写字楼常驻分身、现有 80% 怎么移过去（含 `2A vs 2B` 路径张力）」说透；**§1–§4** 讲清 Mac 单机开发流、合盖两档自主、四防线与上云差异；**§5–§8** 下沉完整源码级工程契约、已评估路线、`R1–R6` 待外部挑战议题、`D0–D6` 默认拍板项及分级实证底账。
-> **关联材料**：[调研题名页与冷启动简报](README.md) · [内部两轮红队与内审记录](2026-12-16-adversarial-stress-test-verdict.md) · [离线交互全景图解（HTML + SVG）](ux/unified-architecture-explainer.html)
+> **关联材料**：[调研题名页与冷启动简报](README.md) · [内部两轮红队与内审记录](2026-12-16-adversarial-stress-test-verdict.md) · [离线交互全景图解（HTML + SVG，当前为定稿版）](ux/unified-architecture-explainer.html)
 > **性质与状态声明**：本文基于 `vendor/dsh` **`dsh-v0.3.0-rc.2`**（`3c8592f5417a5cb74e52832ac656260f3a3b58ee`）与本仓 `packages/company-pack` **`0.14.1`** 推敲形成。内部两轮 10 路红队（v2.0 42 项 + v3.0 60 项 = 102 项）、8 组本地探针与内部黑盒盲审（v2/v3 `Round-3 PASS`）已构成**内部自洽基线**，但**当前仍停留在推敲打磨阶段（非最终定案，亦非改动运行时代码授权）**；正等待第二位外部独立架构师评审合议。全程严守 `vendor/dsh/` 零字节只读铁律。
 
 ---
