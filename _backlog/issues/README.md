@@ -6,6 +6,7 @@
 
 | 问题卡 | 状态 | 类型 | 毕业 | 摘要 |
 |---|---|---|---|---|
+| [2026-12-17-remote-multi-role-collaboration.md](2026-12-17-remote-multi-role-collaboration.md) | 等人拍板 🔒 | Feature | 未定（建议做） | 远端多角色协作 v4.0：常驻节点 + 席位表 + company-node subagent provider + 值班外壳 + 薄前台三表；定稿已出，待用户拍板立项与首片（建议 S0→S1） |
 
 > 本页仅登记活跃问题卡与写卡规范（受 `doc-budget` 活跃索引上限约束，不再堆叠已结卡摘要或近期归档墙）。已结卡片与 L1 冷账索引见 [`_archive/settled_issues/`](../_archive/settled_issues/README.md)，叫停问题见 [`_archive/suspended_issues/`](../_archive/suspended_issues/README.md)，已剪枝 L2 原文按需运行 `pnpm backlog:history -- <stem>`；现行决策与合同索引见 [`docs/`](../../docs/README.md)。
 
