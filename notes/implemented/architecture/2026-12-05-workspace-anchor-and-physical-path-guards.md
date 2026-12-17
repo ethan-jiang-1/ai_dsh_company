@@ -11,6 +11,8 @@ Status: implemented
 > 2026-12-14：盘根解析已收家到 [`2026-12-14-session-company-root-resolution.md`](./2026-12-14-session-company-root-resolution.md)；
 > 本 Note 的逐段物理解析与不可变锚点原则不变，锚点来源改为该解析器的结果。
 
+> 2026-12-18：节点/值班盘启动前的独立根门禁见 [公司盘独立性门禁](./2026-12-18-company-disk-independence-gate.md)（不改本 Note 的解析语义）。
+
 ## 问题
 
 此前工作区边界同时存在四处同源漏洞：

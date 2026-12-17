@@ -85,3 +85,4 @@ boot 盘 `org.md`；boot 也没有（或没有 boot）时用空名册 fail-close
 - 守卫的调用覆盖：[2026-12-14-compliance-guard-tool-call-coverage.md](./2026-12-14-compliance-guard-tool-call-coverage.md)
 - 语言契约：[2026-12-14-company-language-on-tool-and-gate-receipts.md](./2026-12-14-company-language-on-tool-and-gate-receipts.md)
 - 权威文件写拒绝：[2026-12-14-host-owned-workspace-authority-files.md](./2026-12-14-host-owned-workspace-authority-files.md)
+- 启动盘/值班盘独立性门禁：[2026-12-18-company-disk-independence-gate.md](./2026-12-18-company-disk-independence-gate.md)

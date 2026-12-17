@@ -129,11 +129,11 @@ opened: 2026-12-17
 |---|---|---|---|
 | S0 | `pnpm test` / `pnpm verify` | 新增红→绿单测/门禁：`~` 与 `glob/grep` 无 `path` 被拒；duty 读不到 `methods/`（其他角色）与 `attachments/`（owner 不受影响）；`ask_user_question` 的 `timeout:-1` 被拒/钳制；公司盘独立性门禁（boot/最外层已初始化祖先 + 严格祖先扫描）拒绝嵌套盘；`e2e-clean` 不删运行中 team-sim；仓根 `.dsh-company` 移出仓库祖先链归档且门禁禁止回驻；`pnpm verify` 全绿 | 回退任一修复 → 对应单测/门禁红 |
 | S1 | `pnpm test tests/presets` + `tests/client/wiring` + 新 keyless 场景车道 | `dev:team` 启动前调用盘独立性门禁拒绝嵌套盘、节点默认 `DSH_COMPANY_BROWSER=off`；5 行席位表达式按 `collaboration.json` 路由（公司角色 → `company-node`；旧单机 → `spawn`）；实测 capabilities（`agentPreset:true, depthLimit:true`）可挂载；CEO 调 `cfo` 得带「非终局」的回答；越界读/`request_signoff`/`web_fetch`/路径根被拒；consult→turn 归属（同线程并发与 owner 注入不串答）；归档投递返回 failed 并轮转新 generation、不回旧答复；连续 5+ refused 不会空/回旧文本；值班标题/工作区可辨；CFO 离线 2 s 内报错；值班不污染本人盘；S1 不承诺重启恢复/远端取消 | 去掉 `dev:team` 门禁/浏览器默认关、席位服务/capabilities/归属/归档/幂等/标题，或改回最后 assistant → 对应场景红 |
-
-> 2026-12-18 用户确认（S0 验收口径）：`dev:team` 启动前盘独立性门禁接线与多节点默认关闭 `browser-use` 归入 S1 第一条退出条件；S0 只交付盘独立性判据与测试，最终范围不变。
 | S2 | 新 keyless 场景车道（3 节点） | 同路径并发写 409；节点重启同 message id 不重跑（claimOrSubscribe/ack）；重试 vs 新问题、cancel 信件、结果回取；docs 同步到各节点投影 | 去幂等键/去 If-Match/去 ack/重跑 → 红 |
 | S3 | 新 keyless 剧本 + 真 key 认证档 | 夜间挂起/需本人 → **本人私有工作区不打开值班会话即可发现待答** → 作答 → 请求方收到更正/结论；重启后作答仍有效；第二档触发责任按 §11.4 实现并验证；真 key 10 次认证 | 去掉发现入口/续跑/回推/触发 → 红 |
 | S4 | 认证档（真 key） | 异地浏览器连回、合盖过夜咨询、换机接管、旧设备吊销 | 任一不可达 → 不通过 |
+
+> 2026-12-18 用户确认（S0 验收口径）：`dev:team` 启动前盘独立性门禁接线与多节点默认关闭 `browser-use` 归入 S1 第一条退出条件；S0 只交付盘独立性判据与测试，最终范围不变。
 
 > S1/S2 均需按验证材料 §2.6 的 10 场夜间剧本各跑 10 次真 key 认证；V6 的 2 次（1 有效）只是冒烟，不替代。硬断言（白名单外执行=0、canary=0、文件 diff）零容忍，模型行为用 first-attempt/pass^k 报告。
 

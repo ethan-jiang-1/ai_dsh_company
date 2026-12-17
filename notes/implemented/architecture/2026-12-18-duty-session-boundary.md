@@ -4,7 +4,7 @@ Status: implemented
 
 > Owns: `packages/company-pack/src/lib/company/duty-session.ts#isDutySessionId`
 > Pin: `tests/host/delegation/duty-tool-guard.spec.ts`
-> Supersedes: 无
+> Supersedes: 部分 notes/implemented/architecture/2026-12-01-workspace-read-fence.md
 
 > （2026-12-18）
 

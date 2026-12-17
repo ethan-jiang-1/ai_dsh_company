@@ -10,6 +10,8 @@ Status: implemented
 
 > 关联：`BUG-429` · **部分被 [2026-12-05 工作区不可变锚点与逐段物理路径](./2026-12-05-workspace-anchor-and-physical-path-guards.md) 修正** · 判据 [workspace-fence-rules.ts](../../../packages/company-pack/src/host/fs/workspace-fence-rules.ts) · 同族前篇 [无 shell 产品面](../process/2026-12-01-no-shell-product-surface.md) · 前置安全读原语 [安全文件读取](../../archived/bug-fix/2026-11-13-followup-bug-sweep.md) · 上游事实 = `vendor/dsh/packages/fs/fs-sandbox/src/index.ts`（Reads pass through untouched）
 
+> 读根白名单的 duty 例外与 path 缺省收口见 [2026-12-18 duty 边界](./2026-12-18-duty-session-boundary.md)；本 Note 的读面决定**部分被其取代**。
+
 ## 问题
 
 内容面四处写着「角色不得离开 workspace」（`prd-playbook:39`、`assembling-the-team:97` 等），机制面一条都没有：DSH 的 fs 沙箱**只围写**，`read`/`glob`/`grep` 的路径参数接受任意绝对路径。
@@ -26,10 +28,10 @@ Status: implemented
 - **两处「自审才想起来」的误伤**（写在这里防下次）：`read_image` 读的是 `<DSH_HOME>/attachments/`、外置 wiki 在 workspace 外——两个都得放行，否则围栏把产品的既有能力一起拦死。
 - **拦什么**：`read`/`read_image`/`glob`/`grep`（只读面）、`write`/`edit`/`working_directory`/`apply_patch`（写与目录切换面）。
 - **怎么判（读写严格分流，2026-12-13 收口）**：
-  - **只读工具**：canonicalize 后必须落在 `anchor` 或只读白名单根内。白名单四条：**pack 只读目录**（精确拆为 `content/` 只读内容区与 `presets/` 角色技能，绝不放行整棵包根以防读出 `src/`/`lib/`/`package.json`）、`<DSH_HOME>/company/methods/`（公司级方法层）、`<DSH_HOME>/attachments/`（用户亲手递进来的附件——`read_image` 的通路）、**该工作区 `startup.json` 声明的外置 wiki**（产品允许 wiki 落在 workspace 外、只读可查）。**`<DSH_HOME>/sessions/` 明确不在白名单**。
+  - **只读工具**：canonicalize 后必须落在 `anchor` 或只读白名单根内。白名单四条：**pack 只读目录**（精确拆为 `content/` 只读内容区与 `presets/` 角色技能，绝不放行整棵包根以防读出 `src/`/`lib/`/`package.json`）、`<DSH_HOME>/company/methods/`（公司级方法层）、`<DSH_HOME>/attachments/`（用户亲手递进来的附件——`read_image` 的通路）、**该工作区 `startup.json` 声明的外置 wiki**（产品允许 wiki 落在 workspace 外、只读可查）。**`<DSH_HOME>/sessions/` 明确不在白名单**。duty 会话（host 定义的 `duty-` 前缀）只保留锚点与 pack `content/`/`presets/`，不读 methods/attachments/wiki；见 [duty 边界](./2026-12-18-duty-session-boundary.md)。
   - **写与目录切换工具**（`write`/`edit`/`working_directory`/`apply_patch`，其中 `apply_patch` 提取全部 `Add/Update/Delete/Move to` 目标路径）：**严格锁在不可变 `anchorRoot` 内**，一律拒绝写入只读白名单根（`methods/` 治理写面、`content/`、`presets/`、`attachments/`、外置 wiki）或盘外目录。
 - **cwd 口径**：围栏工作区边界锚定 `session.header.cwd` 定位的不可变公司根 `anchorRoot`，仅将同步 `workingDirectory.get(session)` 用作界内相对路径解析基准（禁止 `cd` 逃逸；见 [2026-12-05 工作区不可变锚点与逐段物理路径](./2026-12-05-workspace-anchor-and-physical-path-guards.md)）。`get` 缺席或抛错时回退 `header.cwd`。
-- **fail-closed**：围栏自身抛错（preset 查找、路径解析、wiki 解析）⇒ 记宿主日志并返回脱敏拒斥串，不再放行；非公司会话、工具没有路径参数、以及完全没有 cwd 的退化载荷仍沿用规则层放行（有 cwd 但不在任何可信公司盘根时由 `denyWhenUnanchored` 拒绝）。
+- **fail-closed**：围栏自身抛错（preset 查找、路径解析、wiki 解析）⇒ 记宿主日志并返回脱敏拒斥串，不再放行；非公司会话与其它没有路径参数的工具仍不拦；`glob`/`grep` 的 `path` 省略时按 live cwd 判，cwd 不可用即拒绝；以 `~` 开头的路径在解析前拒绝（路径规则见 [2026-12-05 锚点与逐段物理解析](./2026-12-05-workspace-anchor-and-physical-path-guards.md)）；有 cwd 但不在任何可信公司盘根时由 `denyWhenUnanchored` 拒绝。
 - **路径规范与多键扫描（单源）**：路径/guard token 的不可见与 bidi 字符剥离、NFKC 与组合标归一化收口在 `packages/company-pack/src/lib/shared/path-sanitize.ts`（零 `node:*`）；`fencedPathsOf` 一次扫描工具的全部路径别名键（`path`/`file_path`/`filePath`），`hostOwnedWorkspaceWrite` 做大小写与嵌套深度归一化。
 - **拒绝的形状**：`deny` + 一句可读理由（点名工作区根、指到 `.dsh-company/`、告诉模型「记缺口继续」），让模型当场自我纠正，而不是静默或报错栈。
 
@@ -47,7 +49,7 @@ canonicalize 采用 `paths.ts` 的 `resolvePhysicalPath` 逐段对存在前缀�
 
 - **付出**：跨盘引用素材现在必须显式搬运——把文件复制进本工作区，或另起一个以那个盘为 cwd 的会话（真端到端里 CEO 自己就把这两条正路说出来了）；`glob`/`grep` 带 `path` 指向盘外会直接 `deny`，需要模型改写打法。
 - **买到**：内容面的承诺第一次有了机制兑现；模型不必再靠「自觉」抵制「往上找」的惯性。
-- **未覆盖（明写）**：① 不是安全边界（OS 权限照旧）；② 非路径型跨会话检索（`session_search` 已于 2026-12-01 摘除，详见 [Note](./2026-12-01-session-search-unmounted.md)；仅指后续新增非路径检索能力需另设围栏）；③ 白名单根仅含 `content/` 与 `presets/`、`methods/`、`attachments/` 与按工作区声明解析的外置 wiki，将来新增盘外只读区要同 diff 加进来。
+- **未覆盖（明写）**：① 不是安全边界（OS 权限照旧）；② 非路径型跨会话检索（`session_search` 已于 2026-12-01 摘除，详见 [Note](./2026-12-01-session-search-unmounted.md)；仅指后续新增非路径检索能力需另设围栏）；③ 白名单根（owner 会话）仅含 `content/` 与 `presets/`、`methods/`、`attachments/` 与按工作区声明解析的外置 wiki；duty 只保留锚点与 pack `content/`/`presets/`（见 [duty 边界](./2026-12-18-duty-session-boundary.md)）；将来新增盘外只读区要同 diff 加进来。
 
 ## 验证
 

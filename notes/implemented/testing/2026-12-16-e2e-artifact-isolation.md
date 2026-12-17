@@ -33,7 +33,8 @@ Status: implemented
    自带一次性临时盘的 `release`/`behavior-eval` 与 `ui-scene --isolated` 保持原边界；E2E home 的 starter
    方法层由 pack 确定性播种，不从可写的 dev home 复制。
 4. **不自动删失败现场**：测试结束不删 E2E 盘。清理是显式动作：`pnpm e2e:clean` 默认 dry-run，
-   `--apply` 才删除 `runtime/e2e/`；`--legacy` 只清 dev home 里 cwd 属于仓库 `runtime/`（除
+   `--apply` 才清理 `runtime/e2e/` 顶层测试数据；自 BUG-758 起默认保留 `runtime/e2e/team-sim/`
+   （dev:team 多节点运行态），其余顶层项仍删除；`--legacy` 只清 dev home 里 cwd 属于仓库 `runtime/`（除
    `harness-home/`）下旧测试 workspace 的会话及对应 `session_projcache`；`--all` 两者一起。
    目标 home 有活着的 dsh 时 `--apply` fail-closed。
 5. **历史残留的回退边界**：`--legacy` 只删会话与派生投影缓存，不编辑 DSH 的 `workspace.json`、不删
@@ -55,9 +56,11 @@ Status: implemented
 ## 后果
 
 - **买到**：dev home 与真实 `company-workspace/` 不再接收 E2E 会话/状态；观察窗可以与 E2E 车道并行，
-  不需要为了跑 preset/probe 停窗；失败现场完整留在可枚举的 `runtime/e2e/`，一次清理即可；凭据不复制，
+  不需要为了跑 preset/probe 停窗；失败现场完整留在可枚举的 `runtime/e2e/`，显式清理会清掉其余顶层测试数据
+  （`team-sim/` 默认保留，需先停其节点后单独处理）；凭据不复制，
   token 刷新不会出现两份互不一致的副本。
-- **代价与边界**：E2E 盘会随运行增长，清理是手动步骤（不进 prune 自动 TTL）；E2E home 依赖 dev home
+- **代价与边界**：E2E 盘会随运行增长，清理是手动步骤（不进 prune 自动 TTL）；`team-sim/` 默认保留，
+  需先停其节点后单独处理；E2E home 依赖 dev home
   的 profile 与凭据，`DSH_HOME` 指向错误 dev home 时会缺 profile/凭据；历史 test workspace 的
   workspace 登记项与 rehearsal 参考盘不随 `--legacy` 删除；`diagnosis`/tracked `snapshots/probes`
   等证据落点仍按各自 owner 的现行路径，不在 E2E home 内。
@@ -71,3 +74,4 @@ Status: implemented
   dev home 会话数不变、E2E home 新增；`probe.entry.ts` 真模型 ping 验证共享凭据生效。
 - 历史残留清理的安全边界：`pnpm e2e:clean --legacy` 只匹配 cwd 落在仓库 `runtime/` 测试 workspace 的
   会话；`--apply` 受活 writer 检查约束（合成 home 实跑验证只删测试会话、保留真实 cwd 会话）。
+- `pnpm e2e:clean --apply` 默认保留 `runtime/e2e/team-sim/` 的规划与真删除断言：`tests/tools/e2e-runtime.spec.ts` + CLI 复核（BUG-758）。
