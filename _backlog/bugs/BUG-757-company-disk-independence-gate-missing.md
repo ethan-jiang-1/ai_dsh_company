@@ -67,6 +67,8 @@ pnpm test tests/host/workspace/company-disk-independence.spec.ts
 - 本卡提供可被 `dev:team`（S1）和 S4 部署启动器复用的门禁；本卡不改 resolver 的会话语义，不改 `vendor/dsh`。
 - 测试：真临时目录覆盖独立盘、嵌套 boot、嵌套已初始化祖先（kb-only 与 bundle+kb）、缺 bundle、缺盘、非目录、boot=self、bundle-only 祖先。
 
+2026-12-18 已执行根盘归档：`.dsh-company` → `runtime/harness-home/archive/root-dsh-company-2026-12-18/.dsh-company`（不删除）。归档前真实 `company-workspace` 被该判据报 `inside-company-ancestor`，归档后同一调用返回 `undefined`。
+
 ## 已修判定
 
 `companyDiskIndependenceProblem` 对上述嵌套/缺身份形态返回稳定 code 与可读 reason，独立盘和 boot=self 盘通过；仓根 `.dsh-company` 已不再位于仓库根（归档保留）；S1 `dev:team` 后续消费同一判据。
