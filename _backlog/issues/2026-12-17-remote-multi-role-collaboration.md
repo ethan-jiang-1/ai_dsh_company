@@ -54,7 +54,7 @@ opened: 2026-12-17
 
 ## 范围与排除项
 
-- **范围内**：S0 单机安全债（`~` 围栏、`glob/grep` 无 `path`、锚点与盘独立性门禁、duty 白名单根收窄/attachments 边界、`no-progress`/blocked 出口、`e2e-clean` 不删 team-sim、多节点默认关 `browser-use`、仓根 `.dsh-company` 处理）；S1 两节点单机闭环（`company-node` provider、席位路由服务与 capabilities、值班外壳、独立投影盘、`never` + pre-execute 白名单、`collaboration.json`、consult→turn 归属/归档轮转/值班标题、`dev:team`、keyless 场景车道）；S2 薄前台 + 共享文件 + 幂等/ack/cancel；S3 第二档发现/回推；S4 上云模板与认证档。
+- **范围内**：S0 单机安全债（`~` 围栏、`glob/grep` 无 `path`、锚点与盘独立性门禁、duty 白名单根收窄/attachments 边界、`no-progress`/blocked 出口、`e2e-clean` 不删 team-sim、仓根 `.dsh-company` 处理）；S1 两节点单机闭环（`company-node` provider、席位路由服务与 capabilities、值班外壳、独立投影盘、`never` + pre-execute 白名单、`collaboration.json`、consult→turn 归属/归档轮转/值班标题、`dev:team` 启动前门禁、多节点默认关 `browser-use`、keyless 场景车道）；S2 薄前台 + 共享文件 + 幂等/ack/cancel；S3 第二档发现/回推；S4 上云模板与认证档。
 - **排除**：不改 `vendor/dsh/`（P0）；不新增模型工具；不引 Redis / Kafka / K8s / 外部 RDBMS；不做 Git 协同（只按需只读导出）；不做二进制附件同步；不做 DLP/承诺扫描/mdast 剥图/因果链 DAG（各带重新打开条件，见定稿 §4.4）；不做公网多租户账号体系（局部核销 [2026-09-26 Note](../../notes/rejected/architecture/2026-09-26-dsh-user-account-and-permission-layer.md)）。
 
 ## 已知与未决
@@ -75,7 +75,8 @@ opened: 2026-12-17
 - **S1 验证后的必改设计（必须，详见定稿 §11 与证据）**：
   - **路由/provider**：新增 company-pack 席位路由服务（如 `companySeats`），5 行 provider 用 `!!js` + `inject`、服务缺失 fail-closed；保留 `agentPreset`+`maxDepth:1`，capabilities 改 `agentPreset:true, depthLimit:true` 并实现深度检查；start 非阻塞、结果/120s 超时/错误诊断在 `result`、`dispose` 幂等、前缀由 provider 写 output；守卫同步更新。
   - **值班**：按 consult message id→turn 归属（不取最后 assistant）；id 加 generation + host 指针 + 每次投递查归档；取消按 consult；值班回合/常驻会话上限与淘汰；`sessionTitle.rename` 标题；S1 不承诺重启恢复/远端取消，S2 补 claim/ack/cancel/重启对账。
-  - **S0/dev:team**：清 `~`、`glob/grep` 无 path、duty 的 methods/attachments 根、`ask_user_question timeout:-1`、no-progress/blocked 出口；仓根 `.dsh-company` 移走/归档（或公司盘放仓外）；`dev:team` 启动前盘独立性门禁、`e2e-clean` 保护 team-sim、build once/spawn N、每节点 home/.env/methods。
+  - **S0**：清 `~`、`glob/grep` 无 path、duty 的 methods/attachments 根、`ask_user_question timeout:-1`、no-progress/blocked 出口；仓根 `.dsh-company` 移走/归档（或公司盘放仓外）；`e2e-clean` 保护 team-sim。
+  - **S1 dev:team**：启动前盘独立性门禁、节点默认 `DSH_COMPANY_BROWSER=off`、build once/spawn N、每节点 home/.env/methods。
   - **发现/模型面**：S1 加标题；S3 加 owner 待答发现入口；toolName/参数/persona 不变但远端工具描述/完成通知不同，审计 CEO 主持类技能；V6 认证档 10 次。
 - **关键取舍**：① 不新增模型工具——toolName/参数/persona 不变；但远端非 continuable 的工具描述/完成通知有可见差异，需审计 CEO 主持类技能（§11.1）；② 值班会话 = 原生的普通根会话 + 白名单，不另造 `defer_for_approval`——第二档用原生 timed `ask_user_question`（第二档触发责任见 §11.4）；③ 路径 2B 原位——隐私边界在节点层，共享按默认拒绝的归属白名单；④ 不做文本层防线——约束力是通道属性（无拍板工具 + 非终局 + 无秘密），文扫不可靠。
 - **被否决/未采纳（X-01 ~ X-10）**：单 Host Owner Peer（隐私归零）；单 Host LiveShare（仅 owner 可答审批）；NFS/SMB（`fs-local` 单进程）；fs-ssh（host 文件直调 `node:fs`）；Redis TTL 锁；外部 DB 主事实源；嵌套 `.git` 共享仓（Probe 1A 击穿）；MCP/ACP/dsh-im 点对点（dsh-im 留作人类通道）；v2 笔记本节点（合盖失联）；v3 重内核（被本卡收薄取代）——详表见定稿 §9 与 [题名页](../research/remote-agent-file-collaboration/README.md)。
@@ -105,8 +106,8 @@ opened: 2026-12-17
 
 | 片 | 交付 | 验收 / 证据（对应本卡 `## 验收标准`） |
 |---|---|---|
-| **S0** | `~` 围栏、`glob/grep` 无 `path`、duty 的 methods/attachments 根、`ask_user_question timeout:-1`、`no-progress`/blocked 出口、盘独立性门禁（boot / 最外层已初始化祖先 + 严格祖先扫描）、仓根 `.dsh-company` 按 §11.5 处理（先问用户，不自动删）、`e2e-clean` 保护 team-sim | `pnpm test` / `pnpm verify`；每项红→绿单测；`dev:team` 启动前拒绝嵌套盘 |
-| **S1** | `companySeats` 席位路由服务 + 5 行 `provider: !!js` + `inject`；`company-node` capabilities `agentPreset:true, depthLimit:true` + `maxDepth:1`；值班外壳（独立投影盘、`never`、pre-execute 白名单、按 consult 归属、generation 归档轮转、值班标题、no-progress 出口）；`dev:team` 一角一节点；`viewerSeats` / 选角 / 席位墙位置徽标；旧单机模式 DOM 零差异 | `pnpm test tests/presets` + `tests/client/wiring` + 新 keyless 场景车道；CEO 调 `cfo` 得「非终局」；越界 / signoff / web_fetch 被拒；离线 2 s 内报错；S1 不承诺重启恢复/远端取消 |
+| **S0** | `~` 围栏、`glob/grep` 无 `path`、duty 的 methods/attachments 根、`ask_user_question timeout:-1`、`no-progress`/blocked 出口、盘独立性门禁（boot / 最外层已初始化祖先 + 严格祖先扫描）判据与测试、仓根 `.dsh-company` 移出祖先链归档、`e2e-clean` 保护 team-sim | `pnpm test` / `pnpm verify`；每项红→绿单测 |
+| **S1** | `companySeats` 席位路由服务 + 5 行 `provider: !!js` + `inject`；`company-node` capabilities `agentPreset:true, depthLimit:true` + `maxDepth:1`；值班外壳（独立投影盘、`never`、pre-execute 白名单、按 consult 归属、generation 归档轮转、值班标题、no-progress 出口）；`dev:team` 一角一节点且启动前调用盘独立性门禁、节点默认 `DSH_COMPANY_BROWSER=off`；`viewerSeats` / 选角 / 席位墙位置徽标；旧单机模式 DOM 零差异 | `pnpm test tests/presets` + `tests/client/wiring` + 新 keyless 场景车道；CEO 调 `cfo` 得「非终局」；越界 / signoff / web_fetch 被拒；离线 2 s 内报错；S1 不承诺重启恢复/远端取消 |
 | **S2** | 薄前台（三表 + 长轮询 + 幂等/ack/cancel）；路径归属同步（2B）；`interface.md` 公开计数与勾选标题；建议信件；档案室来源旁车文件；公司规矩归属与只读 | 3 节点 `dev:team`；同 path 并发写 409；节点重启同 message id 不重跑；docs 同步 |
 | **S3** | 「找我的事」四桶；签字通知 + 本节点 `request_signoff` + `signoffs/<role>.md`；公司脉搏（可选、默认关）；迁移工具；S3 发现入口与续跑 | keyless 剧本 + 真 key 10 次认证（S1 验证材料 §2.6 剧本）；S3 硬退出判据 |
 | **S4** | docker-compose + 私有网络（默认）/ 每节点独立子域名 TLS；持久卷；备份；换机吊销 SOP；真 key 认证档 | 异地连回、合盖过夜、换机接管、旧设备吊销 |
@@ -126,8 +127,10 @@ opened: 2026-12-17
 
 | 阶段 | 命令 | 断言 | 红形态 |
 |---|---|---|---|
-| S0 | `pnpm test` / `pnpm verify` | 新增红→绿单测/门禁：`~` 与 `glob/grep` 无 `path` 被拒；duty 读不到 `methods/`（其他角色）与 `attachments/`（owner 不受影响）；`ask_user_question` 的 `timeout:-1` 被拒/钳制；公司盘独立性门禁（boot/最外层已初始化祖先 + 严格祖先扫描）拒绝嵌套盘；`dev:team` 启动前门禁；`e2e-clean` 不删运行中 team-sim；仓根 `.dsh-company` 按 §11.5 移走/归档或公司盘放仓外；`pnpm verify` 全绿 | 回退任一修复 → 对应单测/门禁红 |
-| S1 | `pnpm test tests/presets` + `tests/client/wiring` + 新 keyless 场景车道 | 5 行席位表达式按 `collaboration.json` 路由（公司角色 → `company-node`；旧单机 → `spawn`）；实测 capabilities（`agentPreset:true, depthLimit:true`）可挂载；CEO 调 `cfo` 得带「非终局」的回答；越界读/`request_signoff`/`web_fetch`/路径根被拒；consult→turn 归属（同线程并发与 owner 注入不串答）；归档投递返回 failed 并轮转新 generation、不回旧答复；连续 5+ refused 不会空/回旧文本；值班标题/工作区可辨；CFO 离线 2 s 内报错；值班不污染本人盘；S1 不承诺重启恢复/远端取消 | 去掉席位服务/capabilities/归属/归档/幂等/标题，或改回最后 assistant → 对应场景红 |
+| S0 | `pnpm test` / `pnpm verify` | 新增红→绿单测/门禁：`~` 与 `glob/grep` 无 `path` 被拒；duty 读不到 `methods/`（其他角色）与 `attachments/`（owner 不受影响）；`ask_user_question` 的 `timeout:-1` 被拒/钳制；公司盘独立性门禁（boot/最外层已初始化祖先 + 严格祖先扫描）拒绝嵌套盘；`e2e-clean` 不删运行中 team-sim；仓根 `.dsh-company` 移出仓库祖先链归档且门禁禁止回驻；`pnpm verify` 全绿 | 回退任一修复 → 对应单测/门禁红 |
+| S1 | `pnpm test tests/presets` + `tests/client/wiring` + 新 keyless 场景车道 | `dev:team` 启动前调用盘独立性门禁拒绝嵌套盘、节点默认 `DSH_COMPANY_BROWSER=off`；5 行席位表达式按 `collaboration.json` 路由（公司角色 → `company-node`；旧单机 → `spawn`）；实测 capabilities（`agentPreset:true, depthLimit:true`）可挂载；CEO 调 `cfo` 得带「非终局」的回答；越界读/`request_signoff`/`web_fetch`/路径根被拒；consult→turn 归属（同线程并发与 owner 注入不串答）；归档投递返回 failed 并轮转新 generation、不回旧答复；连续 5+ refused 不会空/回旧文本；值班标题/工作区可辨；CFO 离线 2 s 内报错；值班不污染本人盘；S1 不承诺重启恢复/远端取消 | 去掉 `dev:team` 门禁/浏览器默认关、席位服务/capabilities/归属/归档/幂等/标题，或改回最后 assistant → 对应场景红 |
+
+> 2026-12-18 用户确认（S0 验收口径）：`dev:team` 启动前盘独立性门禁接线与多节点默认关闭 `browser-use` 归入 S1 第一条退出条件；S0 只交付盘独立性判据与测试，最终范围不变。
 | S2 | 新 keyless 场景车道（3 节点） | 同路径并发写 409；节点重启同 message id 不重跑（claimOrSubscribe/ack）；重试 vs 新问题、cancel 信件、结果回取；docs 同步到各节点投影 | 去幂等键/去 If-Match/去 ack/重跑 → 红 |
 | S3 | 新 keyless 剧本 + 真 key 认证档 | 夜间挂起/需本人 → **本人私有工作区不打开值班会话即可发现待答** → 作答 → 请求方收到更正/结论；重启后作答仍有效；第二档触发责任按 §11.4 实现并验证；真 key 10 次认证 | 去掉发现入口/续跑/回推/触发 → 红 |
 | S4 | 认证档（真 key） | 异地浏览器连回、合盖过夜咨询、换机接管、旧设备吊销 | 任一不可达 → 不通过 |
