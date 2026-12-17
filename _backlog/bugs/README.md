@@ -2,7 +2,7 @@
 
 当场修掉的不建卡——**仅限非材料性**（判据唯一家 = [章程](../README.md)「缺陷的通道」；材料性修复要请示授权并报留痕）。建卡表示发现时决定这次不修。一文件一张 `BUG-<NNN>-<slug>.md`，新卡与索引行同次新增。同一轮有多张卡（哪怕两张），先按根因聚类并写批次计划（组 / 卡 / 共同根因 / 顺序 / 证据）再逐卡修——逐症状打补丁会把同一根因修三遍；**批次是本轮选择一起修的子集，不是所有活跃卡**。**修复流程 = [诊断与修复缺陷](../methods/bug-fix.md)**；本文件管编号、清单、模板与流水，不重复方法正文。
 
-**下一个缺陷号**：Next BUG ID = 758；已分配 BUG-001..716 与 BUG-754、BUG-755、BUG-756、BUG-757（717–753 本轮预留、尚未建卡）。本目录、[已修缺陷](../_archive/fixed_bugs/README.md)、[待修缺陷](../_archive/suspended_bugs/README.md) 与 L1 [冷账](../_archive/ledger.json) `watermark.maxPrunedBugId` 一起算，取最大号加一（单调不复用已剪枝旧号）；编号在本文件维护并由 `backlog-liveness` 自动校对水位，Agent 直接读本行即可，无需打开 `ledger.json`。
+**下一个缺陷号**：Next BUG ID = 759；已分配 BUG-001..716 与 BUG-754、BUG-755、BUG-756、BUG-757、BUG-758（717–753 本轮预留、尚未建卡）。本目录、[已修缺陷](../_archive/fixed_bugs/README.md)、[待修缺陷](../_archive/suspended_bugs/README.md) 与 L1 [冷账](../_archive/ledger.json) `watermark.maxPrunedBugId` 一起算，取最大号加一（单调不复用已剪枝旧号）；编号在本文件维护并由 `backlog-liveness` 自动校对水位，Agent 直接读本行即可，无需打开 `ledger.json`。
 
 修好 `git mv` 到 [fixed_bugs](../_archive/fixed_bugs/README.md)，查明未修到 [suspended_bugs](../_archive/suspended_bugs/README.md)；挂起不是修好。保留文件名与讨论正文，frontmatter 的 `status` 分别改成 `已修` / `待修`，状态行补修复或未修原因，卡顶补 `留痕：` 行，修相对链接并更新两边清单。 **已修卡还必须有 `## 修复证据`（改动面 / 红 / 绿 / 提交）；只翻状态 + `git mv`、仓库一行没变 = `fix-evidence` 门禁红（判据 = [章程](../README.md)「缺陷的通道」）。**
 
@@ -13,18 +13,20 @@
 | [BUG-755](BUG-755-workspace-fence-tilde-and-missing-path-fail-open.md) | P0 | 修复就绪 | 工作区围栏把 `~` 当工作区相对路径，且 `glob`/`grep` 缺 `path` 直接放行，可读真实 HOME 或绕过 cwd 边界 |
 | [BUG-756](BUG-756-duty-scope-read-roots-timeout-no-progress.md) | P1 | 修复就绪 | duty 读根继承 owner 的 methods/attachments/wiki、`ask_user_question` 可用 `timeout:-1`、5 个 deny 触发 no-progress 硬停 |
 | [BUG-757](BUG-757-company-disk-independence-gate-missing.md) | P0 | 修复就绪 | 节点/值班盘无独立根启动门禁，可嵌在 boot 或已初始化祖先下被错锚；仓根 `.dsh-company` 仍在祖先链上 |
+| [BUG-758](BUG-758-e2e-clean-deletes-running-team-sim.md) | P1 | 修复就绪 | `e2e:clean --apply` 删除整个 `runtime/e2e`，含运行中的 `team-sim` 多节点开发态 |
 
 > 本页仅登记活跃缺陷卡、单调编号水位与建卡模板（受 `doc-budget` 活跃索引上限约束）；已修与撤回缺陷清单见 [`_archive/fixed_bugs/`](../_archive/fixed_bugs/README.md)，挂起缺陷见 [`_archive/suspended_bugs/`](../_archive/suspended_bugs/README.md)，历史批次记录与已剪枝 L2 原文按需运行 `pnpm backlog:history -- BUG-NNN`。
 
 ## 本轮修复交接（S0，2026-12-18）
 
-授权 = 用户 2026-12-18 批准 RFC 的 S0 全批；状态/证据以各卡为准。批次当前包含 BUG-755 / BUG-756 / BUG-757；S0 其余安全债按同批继续立卡。全批结案迁入归档池后本节随卡移出本页。
+授权 = 用户 2026-12-18 批准 RFC 的 S0 全批；状态/证据以各卡为准。批次当前包含 BUG-755 / BUG-756 / BUG-757 / BUG-758；S0 其余安全债按同批继续立卡。全批结案迁入归档池后本节随卡移出本页。
 
 | 组 | 卡 | 共同根因 | 修法（唯一事实源） | 顺序 | 证据 |
 |---|---|---|---|---|---|
 | A | BUG-755 | 围栏判据把无显式路径与 `~` 相对路径当放行 | `workspace-fence-rules.ts` 前导 `~` 拒绝 + glob/grep 缺省 cwd 判定 | 1 | commit `634c3c0a` |
 | B | BUG-756 | 没有 duty 作用域，权限/超时/失败阈值只按 company preset 分类 | `isDutySessionId` 单源；围栏 allowed roots 分流 + duty tool guard + no-progress 豁免 | 2 | 本轮 |
 | C | BUG-757 | resolver 被当作启动身份门禁用，缺独立盘判据与祖先扫描 | `companyDiskIndependenceProblem` 判据 + S1/S4 启动器消费 + 移走仓根盘 | 3 | 本轮 |
+| D | BUG-758 | e2e 清理按整树删除、活性检查只覆盖 home | `planE2eClean` 顶层保护名单 + CLI 逐项删除 | 4 | 本轮 |
 
 ## frontmatter 与模板
 
