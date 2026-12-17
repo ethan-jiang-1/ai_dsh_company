@@ -84,14 +84,14 @@
 </head>
 <body>
 <div class="wrap">
-  <h1>多节点 UX/UI 重想 v2：一面席位墙 + 位置徽标 + 公司规矩</h1>
+  <h1>多节点 UX/UI 重想 v2：一角一节点、相互隔离，一面席位墙 + 位置徽标</h1>
   <p class="sub">推敲稿 v2（已过一轮独立红队）。基线 = 最后一版界面：2026-12-09「培养下钻专页 + 事故现场气泡」（12-10 视觉验收）。正文与证据见 <a href="../2026-12-17-multi-node-ux-rethink.md">多节点 UX 重想</a>，执行体见 <a href="../2026-12-17-final-unified-node-architecture.md">定稿 §1.4</a>。下面的界面都是示意图，数据是假的。</p>
-  <div class="banner"><strong>一句话</strong>：今天的界面默认「一个人当董事长，六个角色都在本机，想培养谁就坐进谁的座位」。多节点后，坐进别人的座位等于在自己机器上造一个<strong>冒牌分身</strong>。v2 的做法：<strong>六张席位卡全部保留</strong>，每张卡加一个<strong>位置徽标</strong>——<strong>本地</strong>（可以坐进去，和今天一样）、<strong>远端 · 同事</strong>（只能请他的分身、给他提建议）、<strong>离线</strong>。我自己的席位高亮。董事长的俯瞰由「公司脉搏」补上（只含元数据）。所有席位都在本机时，界面和今天完全一样。</div>
+  <div class="banner"><strong>一句话</strong>：<strong>每个角色都是一个独立节点（一角一节点）</strong>——角色之间相互隔离，但彼此认识（席位表 / 名片），能交换信息（Hub 信件 / 共享 docs），各有 private 与 public。今天的界面默认「六个角色都在一个 Host 里，想培养谁就坐进谁的座位」；新协作模式下坐进别人的座位等于造一个<strong>冒牌分身</strong>。v2 的做法：<strong>六张席位卡全部保留</strong>，每张卡加一个<strong>位置徽标</strong>——<strong>我的席位 · 本节点</strong>（只有这一张可以坐进去、培养）、<strong>其他席位 · 独立节点</strong>（看名片、看公开摘要、提建议、请他的分身；在线 / 离线）。董事长的俯瞰由「公司脉搏」补上（只含元数据）。<strong>旧单机模式（一个 Host 六 preset）保留为兼容，界面与今天相同。</strong></div>
 
   <nav class="tabs">
     <button class="tab on" data-t="p0" onclick="tab('p0')">0 为什么要换思路</button>
     <button class="tab" data-t="p1" onclick="tab('p1')">1 身份与选角</button>
-    <button class="tab" data-t="p2" onclick="tab('p2')">2 席位墙：本地 / 远端</button>
+    <button class="tab" data-t="p2" onclick="tab('p2')">2 席位墙：我的席位 / 其他席位</button>
     <button class="tab" data-t="p3" onclick="tab('p3')">3 要务：找我的事</button>
     <button class="tab" data-t="p4" onclick="tab('p4')">4 作战室、气泡与签字</button>
     <button class="tab" data-t="p5" onclick="tab('p5')">5 权责、剧本、待拍板</button>
@@ -106,7 +106,7 @@
         <rect x="10" y="10" width="360" height="280" rx="14" fill="#eef2ff" stroke="#6366f1" stroke-width="2.4"/>
         <text x="28" y="38" font-size="15" font-weight="800" fill="#312e81">① 我的节点（私有）</text>
         <text x="28" y="64" font-size="12.5" fill="#3730a3">· 我的席位：和我的分身对话</text>
-        <text x="28" y="86" font-size="12.5" fill="#3730a3">· 本地席位：12-09 培养专页原样保留</text>
+        <text x="28" y="86" font-size="12.5" fill="#3730a3">· 我的席位：12-09 培养专页原样保留（一角一节点）</text>
         <text x="28" y="108" font-size="12.5" fill="#3730a3">· 找我的事：等我答的、夜里代答的、</text>
         <text x="40" y="128" font-size="12.5" fill="#3730a3">同事给我的建议、指名要我签的字</text>
         <text x="28" y="150" font-size="12.5" fill="#3730a3">· 值班记录：夜里分身替我答过什么</text>
@@ -114,7 +114,7 @@
         <text x="28" y="210" font-size="12" font-weight="700" fill="#1e1b4b">能做：对话 · 培养 · 采纳 · 撤回 · 签字</text>
         <text x="28" y="232" font-size="12" fill="#1e1b4b">数据：全在本节点私有盘</text>
         <rect x="390" y="10" width="360" height="280" rx="14" fill="#fffbeb" stroke="#d97706" stroke-width="2.4" stroke-dasharray="8 5"/>
-        <text x="408" y="38" font-size="15" font-weight="800" fill="#78350f">② 同事节点（只公开少量）</text>
+        <text x="408" y="38" font-size="15" font-weight="800" fill="#78350f">② 其他角色节点（各自独立节点）</text>
         <text x="408" y="64" font-size="12.5" fill="#92400e">· 名片 interface.md（共享白名单内）</text>
         <text x="408" y="86" font-size="12.5" fill="#92400e">· 公开计数：已采纳规矩数</text>
         <text x="408" y="108" font-size="12.5" fill="#92400e">· 标题：本人逐条勾选、预览后才公开</text>
@@ -133,7 +133,7 @@
         <text x="788" y="210" font-size="12" font-weight="700" fill="#134e4a">谁写：各文件的归属人（2B 归属表）</text>
         <text x="788" y="232" font-size="12" fill="#134e4a">数据：前台 docs 表 → 同步到每个节点原位</text>
       </svg>
-      <p class="note">界面上只有<strong>一面六席位墙</strong>：本地卡（可培养）+ 远端卡（名片 / 提建议）+ 位置徽标。切换规则：所有席位都在本节点 → 六张全是本地卡，界面与今天完全相同；有席位在别的节点 → 远端卡出现。</p>
+      <p class="note">界面上只有<strong>一面六席位墙</strong>：<strong>我的席位 · 本节点</strong>（可培养，只有一张）+ <strong>其他席位 · 独立节点</strong>（名片 / 提建议；在线 / 离线）。每个角色都是独立节点，角色之间相互隔离、但彼此认识并能交换信息；本节点只启用自己角色的 preset。旧单机模式（一个 Host 六 preset）保留为兼容，界面与今天相同。</p>
     </div>
     <div class="card bad">
       <h3>会断的界面：三类（红队补漏后）</h3>
@@ -158,20 +158,20 @@
     <div class="card">
       <h2>1. 身份与选角：先回答「这是谁的办公室」</h2>
       <div class="views" data-group="g1">
-        <button class="vbtn on" onclick="view('g1','single')">单机（今天）</button>
-        <button class="vbtn" onclick="view('g1','cfo')">多节点 · CFO 的节点</button>
-        <button class="vbtn" onclick="view('g1','multi')">多节点 · 一人兼 CEO + CFO</button>
+        <button class="vbtn on" onclick="view('g1','single')">旧单机模式（今天）</button>
+        <button class="vbtn" onclick="view('g1','cfo')">新协作 · CFO 角色节点</button>
+        <button class="vbtn" onclick="view('g1','multi')">新协作 · 一人兼 CEO + CFO</button>
       </div>
 
       <div data-g="g1" data-v="single">
         <div class="app">
-          <div class="app-top"><span class="brand">DSH 梦之队</span><span class="pill p-off">单机 · 6 个角色都在本机</span></div>
+          <div class="app-top"><span class="brand">DSH 梦之队</span><span class="pill p-off">旧单机模式 · 一个 Host 六 preset（兼容保留）</span></div>
           <div class="app-body">
             <div class="app-side"><div class="row">＋ 新会话</div><div class="row sel">梦之队总部</div><div class="grp">会话</div><div class="row">委派 CMO 起草 MRD</div></div>
             <div class="app-main">
-              <p><strong>新会话 · 选角色</strong>（今天的样子，保持不变）</p>
+              <p><strong>新会话 · 选角色</strong>（旧单机模式的样子，保持不变）</p>
               <span class="seat mine">梦之队 CEO</span><span class="seat">VP-Eng</span><span class="seat">CMO</span><span class="seat">VP-Sales</span><span class="seat">COO</span><span class="seat">CFO</span>
-              <p class="note">单机时这是对的：六个角色的数据都在本机盘上。</p>
+              <p class="note">旧单机模式：六个角色共享一个 Host。新协作模式不使用这一屏——每个角色都是独立节点，见右边两个视图。</p>
             </div>
           </div>
         </div>
@@ -183,12 +183,12 @@
           <div class="app-body">
             <div class="app-side"><div class="row">＋ 新会话</div><div class="row sel">梦之队总部</div><div class="grp">我的会话</div><div class="row">Q4 预算复核</div><div class="grp">值班记录（分身代答）</div><div class="row">值班 · CFO · 来自 CEO · ACME 折扣</div><div class="row">值班 · CFO · 来自 CEO · 采购账期</div></div>
             <div class="app-main">
-              <p><strong>新会话</strong>：只有一个席位，不出选择器，直接是我的分身。</p>
+              <p><strong>新会话</strong>：本节点只有我自己的席位，不出选择器，直接是我的分身。</p>
               <span class="seat mine">CFO（我的分身）</span>
-              <p style="margin-top:12px"><strong>同事</strong>（只能看名片，不能在这里开他们的会话）</p>
+              <p style="margin-top:12px"><strong>其他角色</strong>（各自独立节点，只能看名片，不能在这里开他们的会话）</p>
               <span class="seat remote">CEO · 在线</span><span class="seat remote">CMO · 在线</span><span class="seat remote">VP-Eng · 离线</span><span class="seat remote">COO · 在线</span><span class="seat remote">VP-Sales · 在线</span>
               <div class="item" style="max-width:520px;margin-top:10px"><strong>点开「CMO」名片</strong><div class="meta">来自 CMO 节点公开的 interface.md · 3 小时前同步</div>负责市场洞察、MRD、增长与品牌；接受：市场规模估算、竞品对比、定位建议。<br><span class="btn">看公开的规矩（6 条）</span><span class="btn">给 CMO 提建议</span><span class="btn dis">开 CMO 会话</span></div>
-              <p class="note">「开 CMO 会话」不存在：本节点部署补丁已关掉 <code>preset-cmo</code>（P1 实测 host 拒绝创建）。选择器会自动跳过缺席的 preset。非 CEO 的人能不能主动请同事的分身，见 Q6。</p>
+              <p class="note">一角一节点：本节点部署补丁只留 <code>preset-cfo</code>，已关掉其他角色 preset（P1 实测 host 拒绝创建）。选择器会自动跳过缺席的 preset。非 CEO 的人能不能主动请同事的分身，见 Q6。</p>
             </div>
           </div>
         </div>
@@ -196,15 +196,17 @@
 
       <div data-g="g1" data-v="multi">
         <div class="app">
-          <div class="app-top"><span class="brand">DSH 梦之队</span><span class="pill p-me">我的办公室 · CEO + CFO</span><span class="pill p-co">前台已连</span></div>
+          <div class="app-top"><span class="brand">DSH 梦之队</span><span class="pill p-me">我的办公室 · CFO</span><span class="pill p-co">前台已连</span><span class="pill p-off">我拥有的席位：CFO（本节点）· CEO（另一隔离节点）</span></div>
           <div class="app-body">
-            <div class="app-side"><div class="row">＋ 新会话</div><div class="row sel">梦之队总部</div><div class="grp">我的会话</div><div class="row">ACME 动议</div></div>
+            <div class="app-side"><div class="row">＋ 新会话</div><div class="row sel">梦之队总部</div><div class="grp">我的会话</div><div class="row">Q4 预算复核</div><div class="grp">其他节点</div><div class="row">CEO 节点（另开标签登录）</div></div>
             <div class="app-main">
-              <p><strong>新会话 · 在我的席位之间选</strong></p>
-              <span class="seat mine">梦之队 CEO</span><span class="seat mine">CFO</span>
-              <p style="margin-top:12px"><strong>同事</strong></p>
+              <p><strong>当前标签连的是 CFO 节点</strong>：新会话只有 CFO 自己的分身。</p>
+              <span class="seat mine">CFO（我的分身）</span>
+              <p style="margin-top:12px"><strong>我拥有的其他席位（另一个隔离节点，另开标签 / 客户端登录）</strong></p>
+              <span class="seat mine">CEO 节点 · 独立 DSH_HOME / 独立公司盘</span>
+              <p style="margin-top:12px"><strong>其他角色（各自独立节点）</strong></p>
               <span class="seat remote">CMO · 在线</span><span class="seat remote">VP-Eng · 在线</span><span class="seat remote">COO · 离线</span><span class="seat remote">VP-Sales · 在线</span>
-              <p class="note">CEO 与 CFO 之间仍是本地 <code>spawn</code>（今天的体验）；CMO 等远端席位走 <code>company-node</code>。</p>
+              <p class="note">一人多角 = 多个隔离节点，各自登录；不合并成一个节点，也没有「坐任何座位」。CEO 与 CFO 之间仍走 <code>company-node</code>（跨节点），不是本地 <code>spawn</code>。</p>
             </div>
           </div>
         </div>
@@ -219,23 +221,23 @@
       <div class="views" data-group="g2">
         <button class="vbtn on" onclick="view('g2','wall')">CEO 节点 · 席位墙</button>
         <button class="vbtn" onclick="view('g2','peer')">点进「CFO（远端）」同事页</button>
-        <button class="vbtn" onclick="view('g2','single')">对照：单机（今天）</button>
+        <button class="vbtn" onclick="view('g2','single')">对照：旧单机模式（今天）</button>
       </div>
 
       <div data-g="g2" data-v="wall">
         <div class="app"><div class="app-top"><span class="brand">总部 HQ</span><span>要务 · 决策与成品 · 底牌与规矩 · <strong>高管班子</strong></span><span class="pill p-me">我的办公室 · CEO</span></div>
           <div class="app-main">
             <div class="item" style="background:#f0fdfa;border-color:#99f6e4"><strong>公司脉搏</strong> <span class="pill p-off">可选 · 默认关</span><div class="meta">各席位被咨询 7 次 · 待处理 2 项 · 共享成品 1 份在审 · 不含任何正文</div></div>
-            <h3 style="margin-top:10px">高管班子 <span class="note">（同一面墙，位置徽标决定能做什么）</span></h3>
+            <h3 style="margin-top:10px">高管班子 <span class="note">（六个角色各是独立节点，相互隔离；本节点只有 CEO 是「我的席位」）</span></h3>
             <div class="bench">
-              <div class="bcard mine"><strong>CEO</strong> <span class="pill p-me">本地 · 我的席位</span><div class="meta">12 条规矩 · 2 条待你批</div><span class="btn pri">培养</span><div class="meta">12-09 下钻专页，座位机制不变</div></div>
-              <div class="bcard mine"><strong>COO</strong> <span class="pill p-me">本地</span><div class="meta">5 条规矩 · 1 条待批</div><span class="btn pri">培养</span></div>
-              <div class="bcard mine"><strong>CMO</strong> <span class="pill p-me">本地</span><div class="meta">6 条规矩</div><span class="btn pri">培养</span></div>
-              <div class="bcard mine"><strong>VP-Sales</strong> <span class="pill p-me">本地</span><div class="meta">4 条规矩</div><span class="btn pri">培养</span></div>
-              <div class="bcard remote"><strong>CFO</strong> <span class="pill p-peer">远端 · 同事</span> <span class="pill p-co">在线</span><div class="meta">公开规矩 9 条 · 名片：报价测算 / 预算 / 签字线</div><div class="meta">我提的建议：1 条已送达</div><span class="btn">看名片与公开标题</span><span class="btn pri">给 CFO 提建议</span></div>
-              <div class="bcard remote"><strong>VP-Eng</strong> <span class="pill p-peer">远端 · 同事</span> <span class="pill p-off">离线</span><div class="meta">公开规矩 11 条</div><div class="meta">离线：建议照常送达，上线后处理</div><span class="btn">看名片与公开标题</span><span class="btn pri">给 VP-Eng 提建议</span></div>
+              <div class="bcard mine"><strong>CEO</strong> <span class="pill p-me">我的席位 · 本节点</span><div class="meta">12 条规矩 · 2 条待你批</div><span class="btn pri">培养</span><div class="meta">12-09 下钻专页，座位机制不变</div></div>
+              <div class="bcard remote"><strong>COO</strong> <span class="pill p-peer">其他席位 · 独立节点</span> <span class="pill p-co">在线</span><div class="meta">公开规矩 5 条</div><span class="btn">看名片与公开标题</span><span class="btn pri">给 COO 提建议</span></div>
+              <div class="bcard remote"><strong>CMO</strong> <span class="pill p-peer">其他席位 · 独立节点</span> <span class="pill p-co">在线</span><div class="meta">公开规矩 6 条</div><span class="btn">看名片与公开标题</span><span class="btn pri">给 CMO 提建议</span></div>
+              <div class="bcard remote"><strong>VP-Sales</strong> <span class="pill p-peer">其他席位 · 独立节点</span> <span class="pill p-co">在线</span><div class="meta">公开规矩 4 条</div><span class="btn">看名片与公开标题</span><span class="btn pri">给 VP-Sales 提建议</span></div>
+              <div class="bcard remote"><strong>CFO</strong> <span class="pill p-peer">其他席位 · 独立节点</span> <span class="pill p-co">在线</span><div class="meta">公开规矩 9 条 · 名片：报价测算 / 预算 / 签字线</div><div class="meta">我提的建议：1 条已送达</div><span class="btn">看名片与公开标题</span><span class="btn pri">给 CFO 提建议</span></div>
+              <div class="bcard remote"><strong>VP-Eng</strong> <span class="pill p-peer">其他席位 · 独立节点</span> <span class="pill p-off">离线</span><div class="meta">公开规矩 11 条</div><div class="meta">离线：建议照常送达，上线后处理</div><span class="btn">看名片与公开标题</span><span class="btn pri">给 VP-Eng 提建议</span></div>
             </div>
-            <p class="note">远端卡上<strong>没有</strong>「培养」「开始会话」：采纳 / 撤回 / 立规矩属于本人；你能做的是提建议。卡片显示的是对方节点推到前台的公开投影（计数 + 本人勾选公开的标题）。</p>
+            <p class="note">只有「我的席位」能培养；其他席位上<strong>没有</strong>「培养」「开始会话」——采纳 / 撤回 / 立规矩属于那个角色本人，你能做的是提建议。卡片显示的是其节点推到前台的公开投影（计数 + 本人勾选公开的标题）。</p>
           </div>
         </div>
       </div>
@@ -277,7 +279,7 @@
               <div class="bcard mine"><strong>CFO</strong><div class="meta">9 条规矩 · 1 待批</div><span class="btn pri">培养</span></div>
               <div class="bcard mine"><strong>CMO</strong><div class="meta">6 条规矩</div><span class="btn pri">培养</span></div>
             </div>
-            <p class="note">单机时六张卡都是「本地」，点「培养」坐进该座位，和 12-09 版本完全一致。</p>
+            <p class="note">旧单机模式（兼容保留）下六张卡都是本地可培养，和 12-09 版本一致；新协作模式（一角一节点）不会出现这一屏。</p>
           </div>
         </div>
       </div>
@@ -380,7 +382,7 @@
       <div class="grid2">
         <div class="item"><strong>A · CEO 的一天（最常见：董事长 + 1～2 个真人专家）</strong>：席位墙上 CEO 高亮，COO / CMO / VP-Sales 本地（AI 分身，可坐进去），CFO 与 VP-Eng 远端（真人同事）。CEO 分身咨询 CFO → 作战室「CFO（远端）· 回答中 → 已答 · 非终局」→ 划选那句 → 气泡「给 CFO 提建议」，只带选中的文字 → CFO 卡显示「已送达」。</div>
         <div class="item"><strong>B · CFO 第二天早上（新电脑）</strong>：登录自己的节点 → 席位墙上 CFO 高亮 →「找我的事」四类：① 外壳标记的「需本人」；② 夜里代答过的咨询（可复核、发更正）；③ CEO 的建议（采纳后成为我自己的规矩）；④ 指名签字 → 打开本人会话签字 → signoffs/cfo.md 同步回 CEO。</div>
-        <div class="item"><strong>C · 一人兼 CEO + CFO</strong>：两张本地卡都高亮；两者之间走本地 spawn，和今天一样。</div>
+        <div class="item"><strong>C · 一人兼 CEO + CFO</strong>：两个隔离节点，分别登录（两个浏览器标签 / 客户端）；两者之间仍走 company-node（跨节点），不是本地 spawn。</div>
         <div class="item"><strong>D · 董事长不担任执行角色</strong>：只有公司文件归属权和「公司脉搏」，没有分身。主席位为空时起步卡隐藏。</div>
       </div>
     </div>
@@ -392,7 +394,7 @@
         <tr><td>Q1</td><td>董事长是谁？</td><td>不做能力系统；「董事长」= 公司级文件（kb/*.md）的归属席位，默认是 CEO 节点，也可以是没有执行席位的节点</td></tr>
         <tr><td>Q2</td><td>董事长对别人的方法有什么权力？</td><td>只能建议，可带置顶标记；对全员生效的要求写进「公司规矩」；不做对方节点自动生效</td></tr>
         <tr><td>Q3</td><td>培养公开到什么程度？</td><td>默认只公开计数；标题由本人逐条勾选、预览后公开；验证成绩、journal、正文默认都不公开</td></tr>
-        <tr><td>Q4</td><td>一人兼多角时，同节点内是否保留「坐任何座位」？</td><td>保留（今天的体验）</td></tr>
+        <tr><td>Q4</td><td>一人兼多角怎么处理？</td><td>一人多角 = 多个隔离节点，各自登录；不合并成一个节点，也没有「坐任何座位」。客户端在已登录的席位间切换（每个席位仍是独立节点）</td></tr>
         <tr><td>Q5</td><td>底牌归谁？</td><td>全员都要守的阈值写进公司规矩；个人底牌走私有路径，不同步、不进值班</td></tr>
         <tr><td>Q6</td><td>非 CEO 能否请同事的分身帮忙？</td><td>首期维持现状（CEO→5、VP-Eng→CMO）；要扩就是 preset 变更</td></tr>
         <tr><td>Q7</td><td>「公司脉搏」要不要做、默认开不开？</td><td>做，只含元数据，各节点自愿开启（默认关）</td></tr>
@@ -401,8 +403,8 @@
     <div class="card">
       <h2>5.4 对切片的影响</h2>
       <ul>
-        <li><strong>S0</strong>：先写宿主<strong>席位闸</strong>的规格（全本地时自动放行）。</li>
-        <li><strong>S1</strong>：启动快照（席位表 → 补丁 / 路由 / <code>viewerSeats</code>）、所有 <code>agentPreset</code> 行路由（含 VP-Eng→CMO）与挂载断言、<code>viewerSeats</code> 替换写死的 CEO、角色列表三分、P1b 正式版重跑、全本地 DOM 差异为空的验收。</li>
+        <li><strong>S0</strong>：先写宿主<strong>席位闸</strong>的规格（旧单机模式时自动放行）。</li>
+        <li><strong>S1</strong>：启动快照（席位表 → 补丁 / 路由 / <code>viewerSeats</code>）、所有 <code>agentPreset</code> 行路由（含 VP-Eng→CMO）与挂载断言、<code>viewerSeats</code> 替换写死的 CEO、角色列表三分、P1b 正式版重跑、旧单机模式 DOM 差异为空的验收。</li>
         <li><strong>S2</strong>：<code>interface.md</code> 公开计数与勾选标题、建议信件（来源 / 回执 / 置顶）及对方节点入口、档案室来源旁车文件、公司规矩归属与只读。</li>
         <li><strong>S3</strong>：「找我的事」四个桶、签字通知加本人会话签字、<code>signoffs/&lt;role&gt;.md</code>、公司脉搏（可选）、迁移工具。</li>
       </ul>
@@ -431,7 +433,7 @@
           <marker id="ui-a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b"/></marker>
         </defs>
         <rect x="10" y="10" width="1100" height="36" rx="8" fill="#eef2ff" stroke="#6366f1"/>
-        <text x="24" y="33" font-size="12.5" font-weight="700" fill="#312e81">顶栏：品牌 ·「我的办公室 · CFO」· 前台状态（已连 / 离线）· 席位切换（一人多角） ← viewerSeats 快照 + Hub 心跳</text>
+        <text x="24" y="33" font-size="12.5" font-weight="700" fill="#312e81">顶栏：品牌 ·「我的办公室 · CFO」· 前台状态（已连 / 离线）· 我拥有的其他席位（多个隔离节点） ← viewerSeats 快照 + Hub 心跳</text>
         <rect x="10" y="56" width="250" height="150" rx="8" fill="#f8fafc" stroke="#94a3b8"/>
         <text x="24" y="78" font-size="12.5" font-weight="700" fill="#0f172a">左栏</text>
         <text x="24" y="98" font-size="11.5" fill="#475569">我的会话</text>
@@ -447,13 +449,13 @@
         <text x="714" y="78" font-size="12.5" font-weight="700" fill="#134e4a">右栏 HQ</text>
         <text x="714" y="98" font-size="11.5" fill="#115e59">要务（找我的事）· 决策与成品 · 底牌与规矩 · 高管班子（席位墙）</text>
         <text x="714" y="130" font-size="11" fill="#64748b">← 本机投影 + Hub 公开投影 / 信件 / docs</text>
-        <text x="714" y="150" font-size="11" fill="#64748b">← 私有盘（本地席位培养、底牌）不上 Hub</text>
+        <text x="714" y="150" font-size="11" fill="#64748b">← 私有盘（我的席位培养、底牌）不上 Hub</text>
 
         <rect x="10" y="230" width="350" height="116" rx="10" fill="#eef2ff" stroke="#4f46e5"/>
         <text x="24" y="252" font-size="12.5" font-weight="800" fill="#312e81">① 本机 host 投影</text>
         <text x="24" y="274" font-size="11.5" fill="#3730a3">agentPresets/list（选角）· session/list（会话 / 待答）</text>
         <text x="24" y="292" font-size="11.5" fill="#3730a3">本机 subagent 活动（委派卡 / 作战室）</text>
-        <text x="24" y="310" font-size="11.5" fill="#3730a3">本机培养记录（本地席位专页）</text>
+        <text x="24" y="310" font-size="11.5" fill="#3730a3">本机培养记录（我的席位专页）</text>
         <rect x="380" y="230" width="350" height="116" rx="10" fill="#f0fdfa" stroke="#0d9488"/>
         <text x="394" y="252" font-size="12.5" font-weight="800" fill="#134e4a">② 前台 Hub</text>
         <text x="394" y="274" font-size="11.5" fill="#115e59">席位在线状态 · 信件（咨询 / 结果 / 通知 / 建议 / 签字）</text>
@@ -473,18 +475,18 @@
     <div class="card">
       <h3>五条配合规则</h3>
       <ol>
-        <li><strong>一个快照驱动全部界面</strong>：`viewerSeats`（我的席位、本地 / 远端、primarySeat、全本地 / 多节点）由席位表生成，与部署补丁、provider 路由同源；不在组件里写死 `'ceo'` 或六个角色。</li>
-        <li><strong>一个动作只有一个归属处</strong>：本地席位能坐进去、培养、采纳；远端席位只能看名片、看公开摘要、提建议；公司级文件只有归属席位能写。按钮出现与否由权责矩阵决定，宿主侧同时有闸（双保险）。</li>
+        <li><strong>一个快照驱动全部界面</strong>：`viewerSeats`（我的席位（本节点）、其他席位（各自独立节点）、primarySeat、mode 旧单机 / 一角一节点）由席位表生成，与部署补丁、provider 路由同源；不在组件里写死 `'ceo'` 或六个角色。</li>
+        <li><strong>一个动作只有一个归属处</strong>：「我的席位」能坐进去、培养、采纳；其他席位（各自独立节点）只能看名片、看公开摘要、提建议；公司级文件只有归属席位能写。按钮出现与否由权责矩阵决定，宿主侧同时有闸（双保险）。</li>
         <li><strong>跨节点信息一律带「来源 + 版本 + 状态」</strong>：草稿显示「来自 CFO 节点 · v3」；咨询状态（回答中 / 已答 · 非终局 / 离线 / 失败）来自 provider 与信件，UI 不自己推断。</li>
         <li><strong>「找我的事」只有一个入口</strong>：值班待答、夜里代答、同事建议、指名签字全部汇入「要务 → 找我的事」。</li>
-        <li><strong>全本地 = 今天</strong>：所有新分支都由快照的 `mode` 挡住；全本地时走原路径、原 DOM，验收要求 DOM 差异为空。</li>
+        <li><strong>旧单机模式 = 今天；新协作模式始终一角一节点</strong>：旧单机模式（一个 Host 六 preset，无席位表）走原路径、原 DOM，验收要求 DOM 差异为空；新协作模式即使六个节点都在同一台 Mac 上也按多节点界面显示。</li>
       </ol>
     </div>
     <div class="card">
       <h3>界面面 ↔ 数据来源 ↔ 动作走哪</h3>
       <table>
         <tr><th>界面面</th><th>读什么</th><th>动作 / 写入走哪</th><th>缺数据时</th></tr>
-        <tr><td>选角 / 新会话</td><td>本机 <code>agentPresets/list</code>（缺席的远端 preset 自动跳过）+ <code>viewerSeats</code></td><td>本机会话</td><td>只剩本地席位</td></tr>
+        <tr><td>选角 / 新会话</td><td>本机 <code>agentPresets/list</code>（本节点只启用自己角色的 preset）+ <code>viewerSeats</code></td><td>本机会话</td><td>只剩我的席位（本节点）</td></tr>
         <tr><td>席位墙</td><td>本地：本机培养记录；远端：Hub 公开投影（计数 + 勾选标题）</td><td>本地：坐进专页培养；远端：建议信件</td><td>远端卡显示「离线 / 未同步」，不显示假数字</td></tr>
         <tr><td>找我的事</td><td>本机 <code>session/list</code> 投影 + 本机值班存储 + Hub 信件</td><td>回答 / 复核 / 采纳 / 去签字</td><td>显示空态「没有找我的事」</td></tr>
         <tr><td>作战室 / 委派卡</td><td>本机 <code>subagent</code> 活动 + provider 活动记录 + Hub 草稿</td><td>看回答；远端不可推门</td><td>显示「已咨询 / 离线」</td></tr>
@@ -496,12 +498,12 @@
       <h3>四种视角（同一套界面，由快照决定显示什么）</h3>
       <table>
         <tr><th>视角</th><th>顶栏</th><th>选角</th><th>席位墙</th><th>找我的事</th></tr>
-        <tr><td>董事长（CEO 节点，兼执行席位）</td><td>我的办公室 · CEO</td><td>只列本地席位</td><td>本地卡可培养，远端卡可提建议</td><td>有（自己的值班 + 信件）</td></tr>
+        <tr><td>董事长（CEO 节点，兼执行席位）</td><td>我的办公室 · CEO</td><td>只列自己的席位（本节点）</td><td>我的席位可培养，其他席位可提建议</td><td>有（自己的值班 + 信件）</td></tr>
         <tr><td>执行席位（CFO 节点）</td><td>我的办公室 · CFO</td><td>只有自己的分身</td><td>自己的卡高亮；其余看名片</td><td>有（最常用）</td></tr>
-        <tr><td>一人兼多角</td><td>我的办公室 · CEO + CFO</td><td>在我的席位之间选</td><td>多张本地卡</td><td>有</td></tr>
-        <tr><td>无分身节点（董事长不兼执行）</td><td>公司文件归属人</td><td>无（不显示选角）</td><td>全部是同事卡</td><td>只有信件类（建议 / 签字）</td></tr>
+        <tr><td>一人多角</td><td>我的办公室 · CFO（当前节点）；可切到 CEO 节点</td><td>当前节点只有自己的分身</td><td>每个节点只有自己的席位高亮；其他看名片</td><td>有</td></tr>
+        <tr><td>无角色节点（董事长不兼执行）</td><td>公司文件归属人</td><td>无（不显示选角）</td><td>全部是其他席位</td><td>只有信件类（建议 / 签字）</td></tr>
       </table>
-      <p class="note">实施顺序：S1 快照 + <code>viewerSeats</code> + 选角 + 席位墙位置徽标；S2 公开摘要 + 建议信件 + 档案室来源 + 公司规矩；S3「找我的事」+ 签字 + 公司脉搏 + 迁移。全本地回归判据 = DOM 差异为空。</p>
+      <p class="note">实施顺序：S1 快照 + <code>viewerSeats</code> + 选角 + 席位墙位置徽标；S2 公开摘要 + 建议信件 + 档案室来源 + 公司规矩；S3「找我的事」+ 签字 + 公司脉搏 + 迁移。旧单机模式回归判据 = DOM 差异为空。</p>
     </div>
   </section>
 </div>

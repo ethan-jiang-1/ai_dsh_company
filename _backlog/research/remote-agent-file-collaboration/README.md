@@ -8,7 +8,7 @@ opened: 2026-12-13
 > 问题：现有虚拟公司（[`packages/company-pack`](../../../packages/company-pack/src/README.md) `0.14.1` 运行于 `vendor/dsh` `dsh-v0.3.0-rc.2`）仅支持「单机单 DSH Host + 共享目录 + 各自开根会话门」的政策级协作（无隐私隔离、无跨机互斥）。如何在严格不改 `vendor/dsh/` 的前提下，演进为「每位高管的数字分身与私有培养沉淀 24×7 常驻、个人电脑仅作遥控器、合盖期间可按两档安全自主响应、复用存量资产、且本地 Mac 单机舒适同构开发」的远端多角色协作架构？
 > 消费者：[2026-12-17-remote-multi-role-collaboration.md](../../issues/2026-12-17-remote-multi-role-collaboration.md)（用户 2026-12-17 委托；待拍板立项）
 > 产出的卡：[2026-12-17-remote-multi-role-collaboration.md](../../issues/2026-12-17-remote-multi-role-collaboration.md)
-> 结论：**定稿 v4.0**（[2026-12-17-final-unified-node-architecture.md](2026-12-17-final-unified-node-architecture.md)）。每人一个常驻 DSH 节点 + 席位表 + `company-node` subagent provider 缝 + 值班外壳 + 薄前台（node:sqlite 三表）；**不新增任何模型工具**，`.dsh-company/` 原位路径不动（2B），按 S0→S4 分片落地，每片都能在一台 Mac 上 keyless 验收。S1 前置验证（V1–V9）已完成（[证据](2026-12-17-s1-verification.md)）；定稿按 §11 修订后才可直接开工。
+> 结论：**定稿 v4.0**（[2026-12-17-final-unified-node-architecture.md](2026-12-17-final-unified-node-architecture.md)）。每角色一个常驻 DSH 节点（一角一节点，角色之间相互隔离）+ 席位表 + `company-node` subagent provider 缝 + 值班外壳 + 薄前台（node:sqlite 三表）；**不新增任何模型工具**，`.dsh-company/` 原位路径不动（2B），按 S0→S4 分片落地，每片都能在一台 Mac 上 keyless 验收。S1 前置验证（V1–V9）已完成（[证据](2026-12-17-s1-verification.md)）；定稿按 §11 修订后才可直接开工。
 
 ## 冷启动速览
 
@@ -34,7 +34,7 @@ opened: 2026-12-13
 
 | 零件 | 一句话 |
 |---|---|
-| **① 常驻节点** | 每人一个 DSH `company` 常驻节点（独立 `DSH_HOME` + 独立公司盘，自带 `.dsh-company/bundle.json`）；浏览器只连自己节点。 |
+| **① 常驻节点** | **每角色一个** DSH `company` 常驻节点（一角一节点；独立 `DSH_HOME` + 独立公司盘，自带 `.dsh-company/bundle.json`）；角色之间相互隔离，但彼此认识并能交换信息；一人多角 = 多个隔离节点；浏览器只连自己席位的节点。 |
 | **② 席位表** | `role → 本节点 / 某远端节点`。 |
 | **③ `company-node` provider + 值班外壳** | CEO 的 `cfo` 工具原样保留、换 provider；远端用「值班会话」（独立投影盘 + 审批 `never` + pre-execute 白名单）回答，回执带「分身代答 · 非终局」。 |
 | **④ 薄前台（Hub）** | 单进程 `node:sqlite`：`seats` / `messages` / `docs` 三表 + 长轮询；节点只出站；信件双边可见，共享文件按归属表同步带版本号。 |

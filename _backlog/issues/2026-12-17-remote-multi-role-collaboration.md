@@ -26,7 +26,7 @@ opened: 2026-12-17
 | 内部红队记录（历史证据） | [2026-12-16-adversarial-stress-test-verdict.md](../research/remote-agent-file-collaboration/2026-12-16-adversarial-stress-test-verdict.md) | 两轮 102 项红队 + 探针底账 |
 
 
-**问题与期望结果：** 现行 [company-pack](../../docs/contracts/multi-human.md) 只支持「单机单 Host + 共享目录 + 各自开根会话门」的政策级协作——没有隐私隔离、不能跨机、合盖即失联。用户要的是：每位高管的数字分身与培养沉淀常驻在本人节点，个人电脑只作浏览器遥控器；本人不在时，其他高管能「问」到分身并在常规问题上拿到带「非终局」标的回答（第一档），碰红线/签字/定稿则挂起等本人次日在自己节点作答（第二档）；Mac 一条命令能同构模拟全网，云端只差部署壳，~80% 存量复用，且严守 `vendor/dsh` 零字节只读。本轮推敲要回答：**在 DSH 0.3.0-rc.2 上，用什么最薄的机制实现上述诉求，并给出可逐片验收的落地路径。**
+**问题与期望结果：** 现行 [company-pack](../../docs/contracts/multi-human.md) 只支持「单机单 Host + 共享目录 + 各自开根会话门」的政策级协作——没有隐私隔离、不能跨机、合盖即失联。用户要的是：每个角色的数字分身与培养沉淀常驻在自己的节点（一角一节点，角色之间相互隔离），个人电脑只作浏览器遥控器；本人不在时，其他高管能「问」到分身并在常规问题上拿到带「非终局」标的回答（第一档），碰红线/签字/定稿则挂起等本人次日在自己节点作答（第二档）；Mac 一条命令能同构模拟全网，云端只差部署壳，~80% 存量复用，且严守 `vendor/dsh` 零字节只读。本轮推敲要回答：**在 DSH 0.3.0-rc.2 上，用什么最薄的机制实现上述诉求，并给出可逐片验收的落地路径。**
 
 **当前情况：** 推敲已收敛为 [v4.0 定稿](../research/remote-agent-file-collaboration/2026-12-17-final-unified-node-architecture.md)（[题名页](../research/remote-agent-file-collaboration/README.md)）。依据：v3 候选稿 + 两轮内部 10 路红队 102 项 + 8 组探针 + [独立评审 R1](../research/remote-agent-file-collaboration/2026-12-17-independent-review-r1.md) 的 keyless 真节点实验 E1–E4（`vendor/dsh` 零改动、company-pack 零改动）：
 - **E3**：两个真 `company` 节点，CEO 经 `company-node` 原型 provider（`ctx.subagents.registerProvider` + 现成 `tool-subagent`）2 秒拿到 CFO **值班会话**带「非终局」标的回答；值班会话里 `web_fetch`、`request_signoff` 被 pre-execute 白名单即时拒；CFO 节点被杀，CEO 2 秒内收到「cfo node unreachable」，不挂起。
@@ -63,7 +63,7 @@ opened: 2026-12-17
 
 ## 方案与取舍
 
-- **选：v4.0 四零件 + 一条命令**（定稿 §0.3–§1）：① 每人一个常驻 DSH 节点（独立 `DSH_HOME` + 独立公司盘，自带 `bundle.json`，不得嵌在别的公司盘下）；② 席位表 `role → 本节点 / 某远端节点`；③ `company-node` subagent provider + 值班外壳（独立投影盘、角色 preset、审批 `never`、pre-execute 白名单、线程键确定性会话、回执带「非终局」）；④ 薄前台（Node 24 `node:sqlite`，`seats` / `messages` / `docs` 三表 + 长轮询，节点只出站，messages 仅收发双方可见，docs 按归属表 + 版本号 CAS）；加 `pnpm dev:team`（Hub 3170 + 节点 3171–3173，落 `runtime/e2e/team-sim/`）。
+- **选：v4.0 四零件 + 一条命令**（定稿 §0.3–§1）：① **每角色一个**常驻 DSH 节点（**一角一节点**：独立 `DSH_HOME` + 独立公司盘，自带 `bundle.json`，不得嵌在别的公司盘下；角色之间相互隔离，但彼此认识并能交换信息；一人多角 = 多个隔离节点）；② 席位表 `role → 它自己的独立节点`（公司角色一律走 `company-node`）；③ `company-node` subagent provider + 值班外壳（独立投影盘、角色 preset、审批 `never`、pre-execute 白名单、线程键确定性会话、回执带「非终局」）；④ 薄前台（Node 24 `node:sqlite`，`seats` / `messages` / `docs` 三表 + 长轮询，节点只出站，messages 仅收发双方可见，docs 按归属表 + 版本号 CAS）；加 `pnpm dev:team`（Hub 3170 + 节点 3171–3173，落 `runtime/e2e/team-sim/`）。
 - **S1 验证后的必改设计（必须，详见定稿 §11 与证据）**：
   - **路由/provider**：新增 company-pack 席位路由服务（如 `companySeats`），5 行 provider 用 `!!js` + `inject`、服务缺失 fail-closed；保留 `agentPreset`+`maxDepth:1`，capabilities 改 `agentPreset:true, depthLimit:true` 并实现深度检查；start 非阻塞、结果/120s 超时/错误诊断在 `result`、`dispose` 幂等、前缀由 provider 写 output；守卫同步更新。
   - **值班**：按 consult message id→turn 归属（不取最后 assistant）；id 加 generation + host 指针 + 每次投递查归档；取消按 consult；值班回合/常驻会话上限与淘汰；`sessionTitle.rename` 标题；S1 不承诺重启恢复/远端取消，S2 补 claim/ack/cancel/重启对账。

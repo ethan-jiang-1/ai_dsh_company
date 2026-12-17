@@ -41,8 +41,8 @@ intent: 在 v3.0 候选稿与独立评审 R1（含 keyless 真节点实验 E1–
 
 | 零件 | 一句话 |
 |---|---|
-| **① 常驻节点** | 每人一个 DSH `company` profile 常驻进程 + 独立 `DSH_HOME` + 独立公司盘（自带 `.dsh-company/bundle.json`）；浏览器只连自己节点。一人兼多角 = 同节点多角色 preset。 |
-| **② 席位表** | `role → 本节点 / 某远端节点`。决定 CEO 调 `cfo` 时是本地 `spawn` 还是走 `company-node` provider。 |
+| **① 常驻节点** | **每个角色**一个 DSH `company` profile 常驻进程 + 独立 `DSH_HOME` + 独立公司盘（自带 `.dsh-company/bundle.json`）；**一角一节点**，角色之间相互隔离，但彼此认识（席位表 / 名片）并能交换信息（Hub 信件 / 共享 docs）。一个人可以拥有多个角色 = 多个隔离节点（各自登录）。浏览器只连自己席位的节点。 |
+| **② 席位表** | `role → 它自己的独立节点`（一角一节点）。从 CEO 看，其他 5 个角色都是各自独立节点，一律走 `company-node` provider。 |
 | **③ `company-node` provider + 值班外壳** | CEO 的 `cfo` 工具原样保留，换 `provider` 即跨节点；远端节点用**值班会话**（独立投影盘 + 隔离白名单 + 审批 `never`）回答，回执统一带「分身代答 · 非终局」。 |
 | **④ 薄前台（Hub）** | 单进程 `node:sqlite`：`seats` / `messages` / `docs` 三张表 + 长轮询；节点只往外连；信件按收发双方隔离，共享文件按归属表同步带版本号。 |
 
@@ -74,23 +74,23 @@ intent: 在 v3.0 候选稿与独立评审 R1（含 keyless 真节点实验 E1–
 
 | 组件 | 住在哪 | 由谁写 | 形态 |
 |---|---|---|---|
-| 常驻节点 | 每成员一台（本机是隔离文件夹 + 独立 port，云端是独立容器） | 人／运维 | `dsh --profile company`，`$DSH_HOME` 独立，公司盘独立 |
+| 常驻节点 | **每角色一个**（一角一节点；一人多角 = 多个隔离节点）。本机是隔离文件夹 + 独立 port，云端是独立容器 | 人／运维 | `dsh --profile company`，`$DSH_HOME` 独立，公司盘独立 |
 | 席位表 | S1：公司盘内 host-owned 配置 `collaboration.json`；S2 起：前台 `seats` 表为准、节点缓存快照 | Host | 配置（50 行内） |
 | `company-node` provider | 每个节点（company-pack 新增模块） | 我们 | `ctx.subagents.registerProvider` |
 | 值班外壳 | 每个节点（company-pack host 侧） | 我们 | 监听前台长轮询；起值班会话 |
 | 值班会话 | 值班外壳建在**投影盘**上的根会话（`cfo` preset） | 模型（受白名单约束） | 普通 DSH 根会话，按线程键确定性 id |
 | 薄前台 | 独立进程（本机 / 云端各一个） | 我们 | Node 24 `node:sqlite` + HTTP 长轮询 |
 | 共享投影 | 每个节点一份 `.dsh-company/` 共享视图（自带 `bundle.json`） | 前台同步写入；值班会话写自己的草稿 | 公司盘 |
-| 私有公司盘 | 每成员一份 `.dsh-company/`（现有原样） | 本人会话 | 现状 |
+| 私有公司盘 | **每角色一份** `.dsh-company/`（现有原样） | 本人会话 | 现状 |
 
 ### 1.3 请求怎么走（文字版）
 
 1. CEO 的模型正常调用 `cfo` 工具（`@deepseek-ai/dsh-tool-subagent`，`toolName: cfo`，`agentPreset: cfo`）。
-2. 该行 `provider` 由席位表决定：本地席位 = 原 `spawn`（行为零变化）；远端席位 = `company-node`。
+2. 该行 `provider` 由席位表决定：其他角色席位各自独立节点 → `company-node`；`spawn` 只留给本节点内的 worker / support 子代理（非公司席位），以及旧单机模式（兼容保留）。
 3. `company-node` 的 `start(request)` 读 `request.agentPreset`（= `cfo`）作为目标席位，读本节点自己的席位作为 `from`，把 `{from, to, threadKey, prompt}` 作为一条 `consult` 信件放进前台（幂等键见 §5.5）。
 4. CFO 节点的值班外壳长轮询取到该信件 → 用**线程键**（`from + 动议 slug / 父根会话 id`）解析确定性会话 id → 起/续**值班会话** → 等 `whenIdle()`。
 5. 值班会话的最终答复由外壳取出，加「`[cfo 分身代答 · 非终局]`」前缀，写回前台（`result` 信件）。
-6. CEO 侧的 provider 的 `result` 拿到答复 → `SubagentResult{output:[text], stopReason:'completed'}` → 原生完成通知送达 CEO 会话。模型面与本地 `spawn` 的完成通知同形（除了首行标注）。
+6. CEO 侧的 provider 的 `result` 拿到答复 → `SubagentResult{output:[text], stopReason:'completed'}` → 原生完成通知送达 CEO 会话。模型面与 `spawn` 的完成通知同形（除了首行标注）。
 
 失败与边界：
 
@@ -101,13 +101,13 @@ intent: 在 v3.0 候选稿与独立评审 R1（含 keyless 真节点实验 E1–
 
 ### 1.4 执行体：谁在跑、按什么形式跑（2026-12-17 补，回答「是进程还是 ACP」）
 
-> 一句话：**全系统只有两种操作系统进程——每人一个常驻节点进程，外加一个 Hub 进程**。会话、值班会话、provider、值班外壳都不是进程，而是节点进程里的对象和插件代码。没有 ACP，也没有 dsh-sdk 子进程。「思考」发生在远端模型 API；节点进程负责组织上下文和执行工具。
+> 一句话：**全系统只有两种操作系统进程——每个角色一个常驻节点进程，外加一个 Hub 进程**。会话、值班会话、provider、值班外壳都不是进程，而是节点进程里的对象和插件代码。没有 ACP，也没有 dsh-sdk 子进程。「思考」发生在远端模型 API；节点进程负责组织上下文和执行工具。
 
 | 部件 | 本质 | 是独立 OS 进程吗 | 跑在哪 | 谁拉起 | 隔离靠什么 |
 |---|---|---|---|---|---|
-| 常驻节点 | 一个 Node 24 进程：`dsh --profile web` + company-pack（dev 下 = `node … vendor/dsh/apps/cli/src/bin.ts --profile company`） | **是**，每人 1 个（【实验 E1】监听端口的 PID 就是启动 PID，关浏览器能力后无子进程） | 本机：同一台 Mac 上 N 个进程、N 个端口；云端：每人 1 个容器 | `dev:team` / docker-compose | 进程 + 独立 `DSH_HOME` + 独立公司盘；云端再加容器，**硬隔离** |
+| 常驻节点 | 一个 Node 24 进程：`dsh --profile web` + company-pack（dev 下 = `node … vendor/dsh/apps/cli/src/bin.ts --profile company`） | **是**，每角色 1 个（【实验 E1】监听端口的 PID 就是启动 PID，关浏览器能力后无子进程）；一人多角 = 多个隔离节点 | 本机：同一台 Mac 上 N 个进程、N 个端口；云端：每角色 1 个容器 | `dev:team` / docker-compose | 进程 + 独立 `DSH_HOME` + 独立公司盘；云端再加容器，**硬隔离**（角色之间相互隔离） |
 | Hub | 一个小 Node 24 进程 + `hub.sqlite` | **是**，全公司 1 个 | 本机 3170；云端 1 个容器 | 同上 | 节点令牌；信件只对收发双方可见 |
-| 本人会话 / 同节点子代理 | DSH `Agent` 对象：一个 cordis 作用域上下文 + 一个会话日志文件 | 否 | 本人节点进程内 | 浏览器 `session/create`；或 `cfo` 工具走本地 `spawn` | preset + company-pack 围栏 |
+| 本人会话 / 本节点子代理（worker / support） | DSH `Agent` 对象：一个 cordis 作用域上下文 + 一个会话日志文件 | 否 | 本节点进程内 | 浏览器 `session/create`；或 worker 的 `subagent`（spawn） | preset + company-pack 围栏 |
 | `company-node` provider | company-pack 插件代码（一个 HTTP 客户端） | 否 | **请求方**节点进程内 | 节点启动时注册 | —— |
 | 值班外壳 | company-pack 插件代码：取件 → 建/续会话 → 回结果 | 否 | **被问方**节点进程内 | 节点启动时注册 | —— |
 | 值班会话 | DSH `Agent` 对象，cwd = 投影盘 | **否** | 被问方节点进程内（与本人会话同进程） | 值班外壳 `ctx.agents.create` | 投影盘 + pre-execute 白名单 + 围栏 + 审批 `never`，属于**机制级软隔离** |
@@ -115,7 +115,7 @@ intent: 在 v3.0 候选稿与独立评审 R1（含 keyless 真节点实验 E1–
 | 模型 | DeepSeek API（HTTPS） | 远端服务 | 云 | —— | 各节点自己的 API key（env 注入） |
 | 浏览器 | 纯界面遥控器 | 是（浏览器自己） | 任何电脑 | 人 | Cookie 按 `host:port`（【实验 E1】跨端 6/6 返回 401） |
 
-**今天单机 vs 定稿**：今天整家公司只有 1 个节点进程。CEO 调 `cfo` 走 `spawn`（【源码】`subagent-spawn-in-process`：同一 cordis 上下文里的子 `Agent`），CFO 子代理和 CEO 在同一进程、读同一块盘。定稿中，本地席位仍用 `spawn`，行为不变；远端席位换成 `company-node`，**真正干活的是 CFO 自己的那个常驻进程**，CEO 进程里只剩一个 HTTP 客户端在等结果。
+**今天单机 vs 定稿**：今天整家公司只有 1 个节点进程（六个角色共享）。CEO 调 `cfo` 走 `spawn`（【源码】`subagent-spawn-in-process`：同一 cordis 上下文里的子 `Agent`），CFO 子代理和 CEO 在同一进程、读同一块盘。定稿中，角色相互隔离（**一角一节点**）：CEO 调 `cfo` 走 `company-node`，**真正干活的是 CFO 自己的那个常驻进程**，CEO 进程里只剩一个 HTTP 客户端在等结果；`spawn` 只用于本节点内的 worker / support 子代理。
 
 **为什么不用 ACP / dsh-sdk / codex 这类 provider**：它们都是在**调用方机器上**临时起一个本地子进程（ACP 走 stdio），一次性、无常驻。子进程跑在 CEO 的机器上、读 CEO 的盘，拿不到 CFO 的培养沉淀，CEO 一关机也就没了。我们要的是「在 CFO 的机器上、用 CFO 的数据跑」，所以执行体只能是 CFO 的常驻进程，provider 只负责把话递过去（X-08 结论不变）。
 
@@ -138,17 +138,17 @@ intent: 在 v3.0 候选稿与独立评审 R1（含 keyless 真节点实验 E1–
   "self": "ceo",
   "seats": {
     "cfo":   { "mode": "remote", "node": "cfo", "url": "http://127.0.0.1:3172" },
-    "coo":   { "mode": "local" },
+    "coo":   { "mode": "remote", "node": "coo", "url": "http://127.0.0.1:3174" },
     "cmo":   { "mode": "remote", "node": "cmo", "url": "http://127.0.0.1:3173" }
   }
 }
 ```
 
-- `mode: local`（缺省）→ 保持 `provider: spawn`，完全同现状。
-- `mode: remote` → 走 `company-node`。
+- `mode: remote` → 走 `company-node`。**公司角色之间一律 remote（每个角色自己的独立节点）**；CEO 的 5 个命名工具都指向各自节点的 `company-node`。
+- `mode: local` 只用于本节点自己的席位（不会被别的角色调用）与旧单机模式（一个 Host 六 preset，兼容保留，行为同今天）。
 - S2 起以 Hub `seats` 表为准：节点启动/轮询时拉取，写入本地缓存快照；`collaboration.json` 保留作「本节点是谁、默认路由」的冷启动兜底。
 
-**preset 行怎么变（S1 要改的第一处）**：CEO preset 的 5 行 `tool-subagent`（`vp_eng` / `vp_sales` / `vp_cmo` / `coo` / `cfo`）的 `provider` 改为 `!!js` 表达式，按席位表求值返回 `'spawn'` 或 `'company-node'`。toolName 与 agentPreset 不变，模型面零变化。
+**preset 行怎么变（S1 要改的第一处）**：CEO preset 的 5 行 `tool-subagent`（`vp_eng` / `vp_sales` / `vp_cmo` / `coo` / `cfo`）的 `provider` 改为 `!!js` 表达式，按席位表求值（公司角色 → `'company-node'`；旧单机模式 / worker → `'spawn'`）。toolName 与 agentPreset 不变，模型面零变化。
 
 > **S1 先要变红的守卫**：`tests/presets/preset-yaml.ts` 把 `!!js` 当字符串；`tests/presets/delegation-composition.spec.ts` 只按 `provider === 'spawn'` 推导 named 委托；`tools/lib/company/delegation-model.ts` 的通道表同样只认静态值。S1 第一步就改这 3 处或加「表达式按席位解析」的测试，否则 CI 必红（详见 R1 §7.5-1）。
 
@@ -242,8 +242,8 @@ E3 原型（约 60 行）已经证实这个形状可跑：CEO 调 `cfo_remote`�
 
 ### 4.1 节点即隐私边界
 
-- 一人一节点：最硬的一层隔离（独立进程、独立 `DSH_HOME`、独立公司盘）。
-- 一人兼多角：同节点多角色 preset；本人即同一人，无隐私边界需要切。
+- **一角一节点**：最硬的一层隔离（每个角色独立进程、独立 `DSH_HOME`、独立公司盘）。角色之间相互隔离，但彼此认识（席位表 / 名片），能通过 Hub 信件与共享 docs 交换信息。
+- **一人多角 = 多个隔离节点**：一个人可以拥有多个角色，但每个角色仍是独立节点（各自登录）；不合并成一个节点，也不共享私有盘。
 - 浏览器只连自己节点；换电脑/丢电脑只需重新登录自己节点（§7.4）。
 - 【实验 E1】3 个端口 Cookie 互不通用：本端 3/3 返回 200，跨端 6/6 返回 401。
 
@@ -376,7 +376,7 @@ E3 原型（约 60 行）已经证实这个形状可跑：CEO 调 `cfo_remote`�
 | **D1** | 路径兼容 | **2B**：`.dsh-company/` 原位路径 + 默认拒绝的归属白名单；**不引入 `layoutVersion`**；现有单机行为与测试零变化。 |
 | **D2** | 在线真人出站 | 不新增确认层、不新增工具；本节点主人操作即拥有本地权限；跨席位回执一律带「非终局」。 |
 | **D3** | 信件可见性 | 默认 `'bilateral'`（仅收发双方）；`'scoped'` 后补；无 `'company'` 广播。 |
-| **D4** | 运行载体 | 每人一个常驻节点（一人多角 = 同节点多 preset）；Hub 独立进程；本地 `dev:team` 同构。 |
+| **D4** | 运行载体 | **每角色一个常驻节点（一角一节点）**；一人多角 = 多个隔离节点（各自登录）；Hub 独立进程；本地 `dev:team` 同构（一台 Mac 上起 N 个角色节点）。 |
 | **D5** | Git | 协同传输零 Git；按需只读单向导出。 |
 | **D6** | 两档与隔离 | 默认 `tier1Scope = consult-only`；值班会话 = 独立投影盘 + 角色 preset + `never` + pre-execute 白名单；第二档 = 原生 timed `ask_user_question` 挂起；不建 `methods-confidential/`（S3 后按需）。 |
 | **D7** | 上云网络 | 默认推荐私有网络（Tailscale / WireGuard 类）；公网访问时每节点独立子域名 TLS；代码两形态无差异。 |
@@ -385,7 +385,7 @@ E3 原型（约 60 行）已经证实这个形状可跑：CEO 调 `cfo_remote`�
 
 **用户可调口径**（不影响架构）：Q1 本人不在时值班会话可用「本角色已采纳方法 + 共享资料」，不读日记 / 草稿 / 历史会话 / 附件；Q2 第一档默认范围 → `consult-only`，S1/S2 真 key 评估后按角色逐个放开。
 
-**UX 口径 Q0–Q7**（[多节点 UX 重想](2026-12-17-multi-node-ux-rethink.md) §6）：用户 2026-12-18 授权按推荐默认值定（董事长 + 1～2 个真人专家为默认形态；董事长 = 公司级文件归属席位；对别人只能建议；公开默认只到计数；一人多角保留本地坐座；底牌与公司规矩分离；首期不扩请人权限；公司脉搏可选默认关）。
+**UX 口径 Q0–Q7**（[多节点 UX 重想](2026-12-17-multi-node-ux-rethink.md) §6）：用户 2026-12-18 授权按推荐默认值定（董事长 + 1～2 个真人专家为默认形态；董事长 = 公司级文件归属席位；对别人只能建议；公开默认只到计数；一人多角 = 多个隔离节点（各自登录，不再有同节点多座位）；底牌与公司规矩分离；首期不扩请人权限；公司脉搏可选默认关）。
 
 ---
 

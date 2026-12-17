@@ -556,7 +556,7 @@
         <!-- browsers -->
         <rect x="16" y="10" width="1088" height="46" rx="10" fill="#f0f9ff" stroke="#7dd3fc" stroke-width="1.4" stroke-dasharray="6 4"/>
         <text x="32" y="30" font-size="12.5" font-weight="800" fill="#0c4a6e">浏览器（任何电脑 / 手机）只连自己的常驻节点，不存公司状态</text>
-        <text x="32" y="46" font-size="11" fill="#0369a1">本机开发：127.0.0.1:3171 / 3172 / 3173（Hub 3170） · 云端：每人独立子域名或私有网络</text>
+        <text x="32" y="46" font-size="11" fill="#0369a1">本机开发：127.0.0.1:3171 / 3172 / 3173（Hub 3170） · 云端：每角色独立子域名或私有网络</text>
 
         <!-- CEO node -->
         <rect x="20" y="76" width="330" height="226" rx="12" fill="#eef2ff" stroke="#4f46e5" stroke-width="2"/>
@@ -565,7 +565,7 @@
         <text x="34" y="136" font-size="11.3" fill="#3730a3">本人会话（privateCoaching）</text>
         <rect x="34" y="148" width="302" height="46" rx="7" fill="#ffffff" stroke="#818cf8"/>
         <text x="44" y="166" font-size="11.3" font-weight="700" fill="#312e81">CEO 会话 → 调 cfo 工具</text>
-        <text x="44" y="183" font-size="10.8" fill="#4338ca">本地席位 = 原 spawn（不变） · 远端席位 = company-node</text>
+        <text x="44" y="183" font-size="10.8" fill="#4338ca">其他角色节点 = company-node（一角一节点）</text>
         <rect x="34" y="202" width="302" height="44" rx="7" fill="#f5f3ff" stroke="#a5b4fc"/>
         <text x="44" y="220" font-size="11.3" font-weight="700" fill="#312e81">company-node provider</text>
         <text x="44" y="237" font-size="10.6" fill="#4338ca">按席位表路由；结果无条件加「非终局」标</text>
@@ -644,7 +644,7 @@
     <section class="section">
       <div class="section-head">
         <span class="section-tag">执行体</span>
-        <h2>★ 谁在跑、按什么形式跑：全系统只有「每人一个节点进程 + 一个 Hub 进程」</h2>
+        <h2>★ 谁在跑、按什么形式跑：全系统只有「每个角色一个节点进程 + 一个 Hub 进程」</h2>
       </div>
 
       <div class="callout info" style="margin:0 0 14px">
@@ -677,8 +677,8 @@
           <text x="56" y="182" font-size="11.5" font-weight="700" fill="#312e81">CEO 本人会话 = Agent 对象（不是进程）</text>
           <text x="56" y="199" font-size="10.5" fill="#4338ca">内存里的作用域上下文 + 磁盘上一个会话日志文件</text>
           <rect x="44" y="216" width="350" height="44" rx="8" fill="#ffffff" stroke="#6366f1" stroke-dasharray="5 4"/>
-          <text x="56" y="234" font-size="11.5" font-weight="700" fill="#312e81">本地席位子代理（spawn）= 同进程 Agent 对象</text>
-          <text x="56" y="251" font-size="10.5" fill="#4338ca">一人兼多角时才有；今天单机模式全靠它</text>
+          <text x="56" y="234" font-size="11.5" font-weight="700" fill="#312e81">worker / support 子代理（spawn）= 同进程 Agent 对象</text>
+          <text x="56" y="251" font-size="10.5" fill="#4338ca">只用于本节点内 worker；旧单机模式才用它做角色委托</text>
           <rect x="44" y="268" width="350" height="44" rx="8" fill="#f5f3ff" stroke="#6366f1" stroke-dasharray="5 4"/>
           <text x="56" y="286" font-size="11.5" font-weight="700" fill="#312e81">company-node provider = 插件代码</text>
           <text x="56" y="303" font-size="10.5" fill="#4338ca">本质是个 HTTP 客户端：把咨询递出去、等结果</text>
@@ -779,9 +779,9 @@
       </div>
       <table class="tbl">
         <tr><th>部件</th><th>本质</th><th>独立 OS 进程？</th><th>跑在哪</th><th>谁拉起</th><th>隔离靠什么</th></tr>
-        <tr><td><strong>常驻节点</strong></td><td>一个 Node 24 进程：<code>dsh --profile web</code> + company-pack（dev 下是 <code>node … bin.ts --profile company</code>）</td><td><strong>是</strong>，每人 1 个（E1：监听端口的 PID 就是启动 PID，关闭浏览器能力后无子进程）</td><td>本机：同一台 Mac 上 N 个进程、N 个端口；云端：每人 1 个容器</td><td><code>dev:team</code> / docker-compose</td><td>进程 + 独立 <code>DSH_HOME</code> + 独立公司盘（云端再加容器）：<strong>硬隔离</strong></td></tr>
+        <tr><td><strong>常驻节点</strong></td><td>一个 Node 24 进程：<code>dsh --profile web</code> + company-pack（dev 下是 <code>node … bin.ts --profile company</code>）</td><td><strong>是</strong>，每角色 1 个（一角一节点；一人多角 = 多个隔离节点）（E1：监听端口的 PID 就是启动 PID，关闭浏览器能力后无子进程）</td><td>本机：同一台 Mac 上 N 个进程、N 个端口；云端：每角色 1 个容器</td><td><code>dev:team</code> / docker-compose</td><td>进程 + 独立 <code>DSH_HOME</code> + 独立公司盘（云端再加容器）：<strong>硬隔离</strong></td></tr>
         <tr><td><strong>Hub</strong></td><td>一个小 Node 24 服务 + <code>hub.sqlite</code></td><td><strong>是</strong>，全公司 1 个</td><td>本机 3170；云端 1 个容器</td><td>同上</td><td>节点令牌；信件只对收发双方可见</td></tr>
-        <tr><td>本人会话 / 同节点子代理</td><td>DSH <code>Agent</code> 对象：内存中的作用域上下文 + 一个会话日志文件</td><td>否</td><td>本人节点进程内</td><td>浏览器新建会话；或 <code>cfo</code> 工具走本地 <code>spawn</code></td><td>preset + 公司围栏</td></tr>
+        <tr><td>本人会话 / 本节点子代理（worker / support）</td><td>DSH <code>Agent</code> 对象：内存中的作用域上下文 + 一个会话日志文件</td><td>否</td><td>本节点进程内</td><td>浏览器新建会话；或 worker 的 <code>subagent</code>（<code>spawn</code>）</td><td>preset + 公司围栏</td></tr>
         <tr><td><code>company-node</code> provider</td><td>company-pack 插件代码（HTTP 客户端）</td><td>否</td><td><strong>请求方</strong>节点进程内</td><td>节点启动时注册</td><td>——</td></tr>
         <tr><td>值班外壳</td><td>company-pack 插件代码：取件 → 建/续会话 → 回结果</td><td>否</td><td><strong>被问方</strong>节点进程内</td><td>节点启动时注册</td><td>——</td></tr>
         <tr><td><strong>值班会话</strong></td><td>DSH <code>Agent</code> 对象，cwd = 投影盘</td><td><strong>否（关键点）</strong></td><td>被问方节点进程内，与本人会话同进程</td><td>值班外壳 <code>ctx.agents.create</code></td><td>投影盘 + 白名单 + 围栏 + 审批 <code>never</code>：<strong>机制级软隔离</strong></td></tr>
@@ -825,7 +825,7 @@
           <h3>今天（单机）vs 定稿</h3>
           <ul>
             <li><strong>今天</strong>：整家公司 1 个节点进程。CEO 调 <code>cfo</code> 走 <code>spawn</code>，CFO 是<strong>同一进程里的子 Agent</strong>，读同一块盘，所以谈不上隐私。</li>
-            <li><strong>定稿</strong>：本地席位仍然 <code>spawn</code>（一人兼多角时），行为不变；远端席位换成 <code>company-node</code>，<strong>真正干活的是 CFO 自己的常驻进程</strong>，CEO 进程里只剩一个 HTTP 客户端在等结果。</li>
+            <li><strong>定稿</strong>：<strong>一角一节点</strong>，角色之间相互隔离；CEO 调 <code>cfo</code> 走 <code>company-node</code>，<strong>真正干活的是 CFO 自己的常驻进程</strong>，CEO 进程里只剩一个 HTTP 客户端在等结果；<code>spawn</code> 只用于本节点内的 worker / support 子代理。</li>
           </ul>
         </div>
         <div class="card danger">
@@ -871,7 +871,7 @@
       </div>
       <table class="tbl">
         <tr><th></th><th>本机（一台 Mac，<code>pnpm dev:team</code>）</th><th>云端（docker-compose）</th></tr>
-        <tr><td>节点进程</td><td>3 个进程，端口 3171 / 3172 / 3173，各自独立 <code>DSH_HOME</code> 与公司盘（E1：空闲每个 60–90 MB，3 个并行启动 10–20 s）</td><td>每人 1 个容器，里面就是同一个进程</td></tr>
+        <tr><td>节点进程</td><td>3 个进程，端口 3171 / 3172 / 3173，各自独立 <code>DSH_HOME</code> 与公司盘（E1：空闲每个 60–90 MB，3 个并行启动 10–20 s）</td><td>每角色 1 个容器，里面就是同一个进程</td></tr>
         <tr><td>Hub</td><td>1 个进程，端口 3170</td><td>1 个容器</td></tr>
         <tr><td>浏览器</td><td>同一个浏览器开 3 个标签，各连一个端口（Cookie 不串）</td><td>各人在自己的电脑上，经私有网络或 HTTPS 子域名连自己的节点</td></tr>
         <tr><td>代码</td><td colspan="2">完全相同；差别只有地址、凭据来源和网络外壳</td></tr>
@@ -891,7 +891,7 @@
         <a href="multi-node-ux-proposal.html">multi-node-ux-proposal.html</a>；文字版见 <a href="../2026-12-17-multi-node-ux-rethink.md">多节点 UX 重想 §4.7</a>。
       </div>
       <div class="callout info" style="margin:0 0 14px">
-        <strong>一句话</strong>：所有界面读同一个 <code>viewerSeats</code> 快照（由席位表生成，与部署补丁、provider 路由同源）。界面只做三件事：展示、按权责显示按钮、把动作交给宿主。跨节点信息一律带「来源 + 版本 + 状态」；<strong>全本地时界面与今天完全一样（DOM 差异为空）</strong>。
+        <strong>一句话</strong>：所有界面读同一个 <code>viewerSeats</code> 快照（由席位表生成，与部署补丁、provider 路由同源）。界面只做三件事：展示、按权责显示按钮、把动作交给宿主。跨节点信息一律带「来源 + 版本 + 状态」；<strong>旧单机模式（一个 Host 六 preset）时界面与今天完全一样（DOM 差异为空）；新协作模式始终一角一节点</strong>。
       </div>
       <div class="svg-wrap">
         <svg viewBox="0 0 1120 330" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="界面骨架与三个数据来源">
@@ -919,7 +919,7 @@
           <text x="24" y="228" font-size="12.5" font-weight="800" fill="#312e81">① 本机 host 投影</text>
           <text x="24" y="250" font-size="11.5" fill="#3730a3">agentPresets/list（选角）· session/list（会话 / 待答）</text>
           <text x="24" y="268" font-size="11.5" fill="#3730a3">本机 subagent 活动（委派卡 / 作战室）</text>
-          <text x="24" y="286" font-size="11.5" fill="#3730a3">本机培养记录（本地席位专页）</text>
+          <text x="24" y="286" font-size="11.5" fill="#3730a3">本机培养记录（我的席位专页）</text>
           <rect x="380" y="206" width="350" height="110" rx="10" fill="#f0fdfa" stroke="#0d9488"/>
           <text x="394" y="228" font-size="12.5" font-weight="800" fill="#134e4a">② 前台 Hub</text>
           <text x="394" y="250" font-size="11.5" fill="#115e59">席位在线状态 · 信件（咨询 / 结果 / 通知 / 建议 / 签字）</text>
@@ -942,11 +942,11 @@
         <div class="card">
           <h3>五条配合规则</h3>
           <ol>
-            <li><strong>一个快照驱动全部界面</strong>：<code>viewerSeats</code>（我的席位、本地 / 远端、primarySeat、全本地 / 多节点）由席位表生成，与部署补丁、provider 路由同源；不在组件里写死 <code>'ceo'</code> 或六个角色。</li>
-            <li><strong>一个动作只有一个归属处</strong>：本地席位能坐进去、培养、采纳；远端席位只能看名片、看公开摘要、提建议；公司级文件只有归属席位能写。按钮由权责矩阵决定，宿主侧同时有闸（双保险）。</li>
+            <li><strong>一个快照驱动全部界面</strong>：<code>viewerSeats</code>（我的席位（本节点）、其他席位（各自独立节点）、primarySeat、mode 旧单机 / 一角一节点）由席位表生成，与部署补丁、provider 路由同源；不在组件里写死 <code>'ceo'</code> 或六个角色。</li>
+            <li><strong>一个动作只有一个归属处</strong>：「我的席位」能坐进去、培养、采纳；其他席位（各自独立节点）只能看名片、看公开摘要、提建议；公司级文件只有归属席位能写。按钮由权责矩阵决定，宿主侧同时有闸（双保险）。</li>
             <li><strong>跨节点信息一律带「来源 + 版本 + 状态」</strong>：草稿显示「来自 CFO 节点 · v3」；咨询状态来自 provider 与信件，UI 不自己推断。</li>
             <li><strong>「找我的事」只有一个入口</strong>：值班待答、夜里代答、同事建议、指名签字全部汇入「要务 → 找我的事」。</li>
-            <li><strong>全本地 = 今天</strong>：所有新分支由快照的 <code>mode</code> 挡住；全本地走原路径、原 DOM，验收要求 DOM 差异为空。</li>
+            <li><strong>旧单机模式 = 今天；新协作模式始终一角一节点</strong>：旧单机模式（一个 Host 六 preset，无席位表）走原路径、原 DOM，验收要求 DOM 差异为空；新协作模式即使六个节点都在同一台 Mac 上也按多节点界面显示。</li>
           </ol>
         </div>
         <div class="card">
@@ -971,10 +971,10 @@
       </div>
       <table class="tbl">
         <tr><th>视角</th><th>顶栏</th><th>选角</th><th>席位墙</th><th>找我的事</th></tr>
-        <tr><td>董事长（CEO 节点，兼执行席位）</td><td>我的办公室 · CEO</td><td>只列本地席位</td><td>本地卡可培养，远端卡可提建议</td><td>有（自己的值班 + 信件）</td></tr>
+        <tr><td>董事长（CEO 节点，兼执行席位）</td><td>我的办公室 · CEO</td><td>只列自己的席位（本节点）</td><td>我的席位可培养，其他席位可提建议</td><td>有（自己的值班 + 信件）</td></tr>
         <tr><td>执行席位（CFO 节点）</td><td>我的办公室 · CFO</td><td>只有自己的分身</td><td>自己的卡高亮；其余看名片</td><td>有（最常用）</td></tr>
-        <tr><td>一人兼多角</td><td>我的办公室 · CEO + CFO</td><td>在我的席位之间选</td><td>多张本地卡</td><td>有</td></tr>
-        <tr><td>无分身节点（董事长不兼执行）</td><td>公司文件归属人</td><td>无（不显示选角）</td><td>全部是同事卡</td><td>只有信件类（建议 / 签字）</td></tr>
+        <tr><td>一人多角</td><td>我的办公室 · CFO（当前节点）；可切到 CEO 节点</td><td>当前节点只有自己的分身</td><td>每个节点只有自己的席位高亮；其他看名片</td><td>有</td></tr>
+        <tr><td>无角色节点（董事长不兼执行）</td><td>公司文件归属人</td><td>无（不显示选角）</td><td>全部是其他席位</td><td>只有信件类（建议 / 签字）</td></tr>
       </table>
       <div class="callout ok" style="margin-top:10px">
         <strong>实施顺序</strong>：S1 快照 + <code>viewerSeats</code> + 选角 + 席位墙位置徽标 + 挂载断言；S2 公开摘要 + 建议信件 + 档案室来源 + 公司规矩；S3「找我的事」+ 签字 + 公司脉搏 + 迁移。
@@ -994,9 +994,9 @@
         <div class="card priv">
           <h3>① 常驻节点（办公室）</h3>
           <ul>
-            <li>每人一个 DSH <code>company</code> profile 常驻进程 + 独立 <code>DSH_HOME</code> + 独立公司盘。</li>
+            <li><strong>每角色一个</strong> DSH <code>company</code> profile 常驻进程 + 独立 <code>DSH_HOME</code> + 独立公司盘（<strong>一角一节点</strong>）。</li>
             <li>节点目录必须有 <code>.dsh-company/bundle.json</code>；不能嵌在别的公司盘里。</li>
-            <li>一人兼多角 = 同节点多角色 preset（隐私边界在人，不在角色）。</li>
+            <li>角色之间相互隔离，但彼此认识（席位表 / 名片）并能交换信息（Hub 信件 / 共享 docs）；一人多角 = 多个隔离节点（各自登录）。</li>
             <li>浏览器 <code>remote-connection</code> / 令牌 Cookie 只连自己节点；换电脑只需重新登录。</li>
           </ul>
         </div>
@@ -1147,11 +1147,11 @@
     <section class="section">
       <div class="grid-2">
         <div class="card iface">
-          <h3>本地席位（默认，完全不变）</h3>
-          <p>缺省或 <code>mode: local</code> → 仍走 <code>provider: spawn</code> 的 <code>dsh-tool-subagent</code>，行为与现在 100% 相同。一人兼多角时，同节点内角色之间的调用走这条。</p>
+          <h3>旧单机模式（默认，完全不变）</h3>
+          <p>旧单机模式（一个 Host 六 preset，不配置席位表）→ 仍走 <code>provider: spawn</code> 的 <code>dsh-tool-subagent</code>，行为与现在 100% 相同。新协作模式（一角一节点）下公司角色之间一律走 <code>company-node</code>；<code>spawn</code> 只留给 worker / support 子代理。</p>
         </div>
         <div class="card mail">
-          <h3>远端席位（新增 company-node）</h3>
+          <h3>其他席位（各自独立节点 · company-node）</h3>
           <p><code>capabilities</code> 全 false（非 continuable、一次性）；<code>start(request)</code> 从 <code>request.agentPreset</code> 得到目标席位 <code>cfo</code>；结果 <code>SubagentResult{output:[text], stopReason:'completed'}</code>；失败只给 ≤4096 B 的 diagnostic。</p>
         </div>
         <div class="card">
@@ -1281,10 +1281,10 @@
         <div class="card priv">
           <h3>节点即隐私边界（最硬的一层）</h3>
           <ul>
-            <li>一人一节点：独立进程、独立 <code>DSH_HOME</code>、独立公司盘。跨节点只有前台的信件与共享文件。</li>
+            <li><strong>一角一节点</strong>：每个角色独立进程、独立 <code>DSH_HOME</code>、独立公司盘；角色之间相互隔离，但彼此认识（席位表 / 名片），跨节点只有前台的信件与共享文件。</li>
             <li>浏览器只连自己节点；换电脑 / 丢电脑重新登录自己节点即可。</li>
             <li>日记、私有草稿、历史会话、附件永不进投影盘 / 值班上下文；培养方法（角色已采纳）作为分身能力经 preset 的 <code>skill</code> 加载。</li>
-            <li>一人兼多角在同节点内，无隐私边界需要切。</li>
+            <li>一人多角 = 多个隔离节点，各自登录；角色之间仍相互隔离（私有盘不共享），但彼此认识、能交换信息。</li>
           </ul>
         </div>
         <div class="card shared">
@@ -1369,7 +1369,7 @@
         <tr><td>D1</td><td>路径兼容</td><td><strong>2B</strong>：<code>.dsh-company/</code> 原位 + 默认拒绝归属白名单；不引入 <code>layoutVersion</code>；单机行为零变化</td></tr>
         <tr><td>D2</td><td>在线真人出站</td><td>不新增确认层、不新增工具；本节点主人有本地权限；跨席位回执一律带「非终局」</td></tr>
         <tr><td>D3</td><td>信件可见性</td><td>默认 <code>bilateral</code>（仅收发双方）；<code>scoped</code> 后补；无 <code>company</code> 广播</td></tr>
-        <tr><td>D4</td><td>运行载体</td><td>每人一个常驻节点（一人多角 = 同节点多 preset）；Hub 独立进程；本地 dev:team 同构</td></tr>
+        <tr><td>D4</td><td>运行载体</td><td><strong>每角色一个常驻节点（一角一节点）</strong>；一人多角 = 多个隔离节点（各自登录）；Hub 独立进程；本地 dev:team 同构（一台 Mac 上起 N 个角色节点）</td></tr>
         <tr><td>D5</td><td>Git</td><td>协同传输零 Git；按需只读单向导出</td></tr>
         <tr><td>D6</td><td>两档与隔离</td><td>默认 <code>tier1Scope = consult-only</code>；值班会话 = 独立投影盘 + 角色 preset + <code>never</code> + 白名单；第二档 = timed <code>ask_user_question</code>；不建 <code>methods-confidential/</code></td></tr>
         <tr><td>D7</td><td>上云网络</td><td>默认私有网络（Tailscale / WireGuard 类）；公网访问时每节点独立子域名 TLS；代码无差异</td></tr>
