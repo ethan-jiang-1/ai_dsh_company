@@ -13,7 +13,7 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { isInside, isPlainFileInside, plainFileProblem, readTextInside } from '../../../packages/company-pack/src/host/fs/safe-file.ts'
+import { isInside, isPlainFileInside, plainDirectoryProblem, plainFileProblem, readTextInside } from '../../../packages/company-pack/src/host/fs/safe-file.ts'
 
 const made: string[] = []
 const temp = (prefix: string): string => {
@@ -68,6 +68,26 @@ describe('可读普通文件判据', () => {
     expect(isInside(root, outside)).toBe(false)
     expect(plainFileProblem(root, outside)).toBe('outside')
     expect(readTextInside(root, outside)).toBeUndefined()
+  })
+})
+
+describe('可读目录判据', () => {
+  it('普通目录 = null；missing / not-directory / symlink / outside 四态可区分', () => {
+    const root = temp('safe-dir-')
+    const dir = join(root, 'dir')
+    mkdirSync(dir)
+    expect(plainDirectoryProblem(root, dir)).toBeNull()
+    expect(plainDirectoryProblem(root, join(root, 'missing'))).toBe('missing')
+
+    const file = join(root, 'file.txt')
+    writeFileSync(file, 'x')
+    expect(plainDirectoryProblem(root, file)).toBe('not-directory')
+
+    const link = join(root, 'dir-link')
+    symlinkSync(dir, link)
+    expect(plainDirectoryProblem(root, link)).toBe('symlink')
+
+    expect(plainDirectoryProblem(root, temp('safe-dir-out-'))).toBe('outside')
   })
 })
 

@@ -9,9 +9,8 @@
  * 本模块不改变 resolver 的会话语义（会话子目录仍锚回启动盘）；它只回答“这个盘能否作为
  * 独立节点/值班盘启动”的问题，供 dev:team 与 S4 部署启动器消费。
  */
-import { lstatSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { isInside, plainFileProblem } from '../fs/safe-file.ts'
+import { isInside, plainDirectoryProblem, plainFileProblem } from '../fs/safe-file.ts'
 import { canonicalPath, hasSafeCompanyRoot } from '../run-bundle/paths.ts'
 import { resolveCompanySessionRoot } from './session-company-root.ts'
 
@@ -39,14 +38,13 @@ export function companyDiskIndependenceProblem(input: CompanyDiskIndependenceInp
   if (raw === '') {
     return { code: 'missing-disk', reason: 'Company disk path is empty.' }
   }
-  let disk: string
-  try {
-    disk = canonicalPath(raw)
-    if (!lstatSync(disk).isDirectory()) {
-      return { code: 'not-directory', reason: `Company disk is not a directory: ${raw}` }
-    }
-  } catch {
+  const disk = canonicalPath(raw)
+  const directoryProblem = plainDirectoryProblem(disk, disk)
+  if (directoryProblem === 'missing') {
     return { code: 'missing-disk', reason: `Company disk does not exist: ${raw}` }
+  }
+  if (directoryProblem !== null) {
+    return { code: 'not-directory', reason: `Company disk is not a directory (${directoryProblem}): ${raw}` }
   }
   const bundleProblem = plainFileProblem(disk, join(disk, '.dsh-company', 'bundle.json'))
   if (bundleProblem !== null) {

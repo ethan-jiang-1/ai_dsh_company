@@ -12,6 +12,9 @@ import { writeFailureClause } from './write-failure.ts'
 
 export type PlainFileProblem = 'missing' | 'symlink' | 'not-file' | 'outside' | null
 
+/** 目录的同类问题集：目录存在性/类型/非软链/是否在 root 内。 */
+export type PlainDirectoryProblem = 'missing' | 'symlink' | 'not-directory' | 'outside' | null
+
 function realOf(path: string): string {
   try { return realpathSync(path) } catch { return resolve(path) }
 }
@@ -31,6 +34,15 @@ export function plainFileProblem(root: string, path: string): PlainFileProblem {
   try { info = lstatSync(path) } catch { return 'missing' }
   if (info.isSymbolicLink()) return 'symlink'
   if (!info.isFile()) return 'not-file'
+  return isInside(root, path) ? null : 'outside'
+}
+
+/** 目录版 `plainFileProblem`：拒绝缺失、软链、非目录与 root 外目标（同 realpath 判据）。 */
+export function plainDirectoryProblem(root: string, path: string): PlainDirectoryProblem {
+  let info
+  try { info = lstatSync(path) } catch { return 'missing' }
+  if (info.isSymbolicLink()) return 'symlink'
+  if (!info.isDirectory()) return 'not-directory'
   return isInside(root, path) ? null : 'outside'
 }
 
