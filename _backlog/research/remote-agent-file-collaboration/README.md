@@ -53,6 +53,8 @@ opened: 2026-12-13
 | 4 | [2026-12-16-adversarial-stress-test-verdict.md](2026-12-16-adversarial-stress-test-verdict.md) | **内部两轮红队与内审记录（v2 42 项 + v3 60 项 + 探针底账，历史证据）** | 2026-12-16 |
 | 5 | [ux/unified-architecture-explainer.html](ux/unified-architecture-explainer.html) | **定稿离线图解（HTML + SVG，S1 验证前快照）**：总览、咨询时序、Mac 开发、安全边界、切片/决策/证据；修订见 §11/验证报告 | 2026-12-17 |
 | 6 | [2026-12-17-s1-verification.md](2026-12-17-s1-verification.md) | **S1 前置验证（V1–V9）**：逐项裁决、源码/实验证据、风险与定稿 §11 修订；六个 S1 先证点结论 | 2026-12-17 |
+| 7 | [2026-12-17-multi-node-ux-rethink.md](2026-12-17-multi-node-ux-rethink.md) | **多节点 UX/UI 重想 v2（推敲稿，待敲打）**：现有界面前提、逐界面面行为、P1/P1b 探针、一面席位墙 + 位置徽标 + 公司脉搏、宿主侧席位闸、权责矩阵、Q0–Q7、红队一轮处置 | 2026-12-17 |
+| 8 | [ux/multi-node-ux-proposal.html](ux/multi-node-ux-proposal.html) | **多节点 UX 原型 v2**：三块数据地盘、选角、席位墙与同事页、找我的事、作战室与气泡、跨节点签字、权责与待拍板 | 2026-12-17 |
 
 ## 已评估路线归类（X-01 ~ X-10）
 

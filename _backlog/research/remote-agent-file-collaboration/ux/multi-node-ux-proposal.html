@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>多节点 UX/UI 重想 v2：一面席位墙 + 位置徽标 + 公司规矩</title>
+<style>
+  :root {
+    --bg: #f1f5f9; --card: #ffffff; --line: #e2e8f0; --text: #0f172a; --muted: #475569; --soft: #64748b;
+    --me-bg: #eef2ff; --me-bd: #6366f1; --me-fg: #312e81;
+    --peer-bg: #fffbeb; --peer-bd: #d97706; --peer-fg: #78350f;
+    --co-bg: #f0fdfa; --co-bd: #0d9488; --co-fg: #134e4a;
+    --bad-bg: #fff1f2; --bad-bd: #fb7185; --bad-fg: #881337;
+    --ok-bg: #f0fdf4; --ok-bd: #4ade80; --ok-fg: #14532d;
+    --info-bg: #f0f9ff; --info-bd: #38bdf8; --info-fg: #0c4a6e;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.6 -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif; }
+  .wrap { max-width: 1200px; margin: 0 auto; padding: 22px 20px 60px; }
+  h1 { font-size: 22px; margin: 0 0 6px; }
+  h2 { font-size: 17px; margin: 0 0 10px; }
+  h3 { font-size: 14.5px; margin: 0 0 6px; }
+  p { margin: 6px 0; }
+  code { background: #f1f5f9; border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font-size: 12.5px; }
+  .sub { color: var(--muted); }
+  .banner { background: #fff7ed; border: 1px solid #fdba74; border-radius: 10px; padding: 10px 14px; margin: 10px 0 14px; color: #7c2d12; }
+  .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0; position: sticky; top: 0; background: var(--bg); padding: 8px 0; z-index: 5; }
+  .tab { border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 6px 12px; cursor: pointer; font-weight: 600; color: var(--muted); }
+  .tab.on { background: #0f172a; color: #fff; border-color: #0f172a; }
+  .panel { display: none; }
+  .panel.on { display: block; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin: 0 0 14px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  @media (max-width: 860px) { .grid2, .grid3 { grid-template-columns: 1fr; } }
+  .me { background: var(--me-bg); border-color: #c7d2fe; }
+  .peer { background: var(--peer-bg); border-color: #fde68a; }
+  .co { background: var(--co-bg); border-color: #99f6e4; }
+  .bad { background: var(--bad-bg); border-color: #fecdd3; }
+  .ok { background: var(--ok-bg); border-color: #bbf7d0; }
+  .info { background: var(--info-bg); border-color: #bae6fd; }
+  table { width: 100%; border-collapse: collapse; background: #fff; font-size: 13px; }
+  th, td { border: 1px solid var(--line); padding: 6px 8px; text-align: left; vertical-align: top; }
+  th { background: #f8fafc; }
+  .pill { display: inline-block; border-radius: 999px; padding: 0 8px; font-size: 11.5px; font-weight: 700; border: 1px solid; margin-right: 4px; }
+  .p-me { background: var(--me-bg); border-color: var(--me-bd); color: var(--me-fg); }
+  .p-peer { background: var(--peer-bg); border-color: var(--peer-bd); color: var(--peer-fg); }
+  .p-co { background: var(--co-bg); border-color: var(--co-bd); color: var(--co-fg); }
+  .p-off { background: #f8fafc; border-color: #94a3b8; color: #475569; }
+  .p-bad { background: var(--bad-bg); border-color: var(--bad-bd); color: var(--bad-fg); }
+  /* mock app frame */
+  .app { border: 1px solid #cbd5e1; border-radius: 12px; background: #fff; overflow: hidden; box-shadow: 0 6px 20px rgba(15,23,42,.06); }
+  .app-top { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--line); background: #f8fafc; font-size: 13px; }
+  .app-top .brand { font-weight: 800; }
+  .app-body { display: grid; grid-template-columns: 200px 1fr; min-height: 260px; }
+  .app-side { border-right: 1px solid var(--line); padding: 10px; font-size: 12.5px; background: #fbfdff; }
+  .app-side .grp { color: var(--soft); font-size: 11.5px; margin: 10px 0 4px; }
+  .app-side .row { padding: 4px 6px; border-radius: 6px; }
+  .app-side .row.sel { background: #e2e8f0; }
+  .app-main { padding: 12px 14px; }
+  .seat { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; margin: 4px 6px 4px 0; background: #fff; font-size: 13px; }
+  .seat.mine { border-color: var(--me-bd); background: var(--me-bg); font-weight: 700; color: var(--me-fg); }
+  .seat.remote { border-style: dashed; color: var(--peer-fg); background: var(--peer-bg); border-color: #f59e0b; }
+  .btn { display: inline-block; border: 1px solid #94a3b8; border-radius: 7px; padding: 3px 10px; font-size: 12.5px; background: #fff; margin: 2px 4px 2px 0; }
+  .btn.pri { background: #2563eb; color: #fff; border-color: #2563eb; }
+  .btn.dis { color: #94a3b8; border-style: dashed; text-decoration: line-through; }
+  .bench { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  @media (max-width: 860px) { .bench { grid-template-columns: 1fr; } }
+  .bcard { border: 1px solid var(--line); border-radius: 10px; padding: 10px; font-size: 12.5px; background: #fff; }
+  .bcard.mine { border: 2px solid var(--me-bd); background: var(--me-bg); }
+  .bcard.remote { border: 1.5px dashed #f59e0b; background: var(--peer-bg); }
+  .item { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; margin: 6px 0; background: #fff; font-size: 13px; }
+  .item .meta { color: var(--soft); font-size: 11.5px; }
+  .bubble { border: 1px solid #93c5fd; border-radius: 12px; padding: 10px 12px; background: #fff; box-shadow: 0 8px 24px rgba(37,99,235,.12); font-size: 13px; max-width: 460px; }
+  .scene { border-left: 3px solid #93c5fd; background: #f8fafc; padding: 6px 8px; margin: 6px 0; color: var(--muted); font-size: 12.5px; }
+  .views { display: flex; gap: 6px; margin: 6px 0 10px; flex-wrap: wrap; }
+  .vbtn { border: 1px solid var(--line); border-radius: 999px; padding: 3px 12px; cursor: pointer; background: #fff; font-size: 12.5px; font-weight: 600; color: var(--muted); }
+  .vbtn.on { background: #312e81; color: #fff; border-color: #312e81; }
+  [data-v] { display: none; }
+  .note { font-size: 12px; color: var(--soft); }
+  .x { color: #b91c1c; font-weight: 700; }
+  .ck { color: #15803d; font-weight: 700; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>多节点 UX/UI 重想 v2：一面席位墙 + 位置徽标 + 公司规矩</h1>
+  <p class="sub">推敲稿 v2（已过一轮独立红队）。基线 = 最后一版界面：2026-12-09「培养下钻专页 + 事故现场气泡」（12-10 视觉验收）。正文与证据见 <a href="../2026-12-17-multi-node-ux-rethink.md">多节点 UX 重想</a>，执行体见 <a href="../2026-12-17-final-unified-node-architecture.md">定稿 §1.4</a>。下面的界面都是示意图，数据是假的。</p>
+  <div class="banner"><strong>一句话</strong>：今天的界面默认「一个人当董事长，六个角色都在本机，想培养谁就坐进谁的座位」。多节点后，坐进别人的座位等于在自己机器上造一个<strong>冒牌分身</strong>。v2 的做法：<strong>六张席位卡全部保留</strong>，每张卡加一个<strong>位置徽标</strong>——<strong>本地</strong>（可以坐进去，和今天一样）、<strong>远端 · 同事</strong>（只能请他的分身、给他提建议）、<strong>离线</strong>。我自己的席位高亮。董事长的俯瞰由「公司脉搏」补上（只含元数据）。所有席位都在本机时，界面和今天完全一样。</div>
+
+  <nav class="tabs">
+    <button class="tab on" data-t="p0" onclick="tab('p0')">0 为什么要换思路</button>
+    <button class="tab" data-t="p1" onclick="tab('p1')">1 身份与选角</button>
+    <button class="tab" data-t="p2" onclick="tab('p2')">2 席位墙：本地 / 远端</button>
+    <button class="tab" data-t="p3" onclick="tab('p3')">3 要务：找我的事</button>
+    <button class="tab" data-t="p4" onclick="tab('p4')">4 作战室、气泡与签字</button>
+    <button class="tab" data-t="p5" onclick="tab('p5')">5 权责、剧本、待拍板</button>
+  </nav>
+
+  <!-- P0 -->
+  <section class="panel on" id="p0">
+    <div class="card">
+      <h2>0. 数据还是三块地盘，但界面是一面墙</h2>
+      <svg viewBox="0 0 1120 300" width="100%" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="三块数据地盘：我的节点、同事公开投影、公司公共区">
+        <rect x="10" y="10" width="360" height="280" rx="14" fill="#eef2ff" stroke="#6366f1" stroke-width="2.4"/>
+        <text x="28" y="38" font-size="15" font-weight="800" fill="#312e81">① 我的节点（私有）</text>
+        <text x="28" y="64" font-size="12.5" fill="#3730a3">· 我的席位：和我的分身对话</text>
+        <text x="28" y="86" font-size="12.5" fill="#3730a3">· 本地席位：12-09 培养专页原样保留</text>
+        <text x="28" y="108" font-size="12.5" fill="#3730a3">· 找我的事：等我答的、夜里代答的、</text>
+        <text x="40" y="128" font-size="12.5" fill="#3730a3">同事给我的建议、指名要我签的字</text>
+        <text x="28" y="150" font-size="12.5" fill="#3730a3">· 值班记录：夜里分身替我答过什么</text>
+        <text x="28" y="172" font-size="12.5" fill="#3730a3">· 我的底牌：只在本节点</text>
+        <text x="28" y="210" font-size="12" font-weight="700" fill="#1e1b4b">能做：对话 · 培养 · 采纳 · 撤回 · 签字</text>
+        <text x="28" y="232" font-size="12" fill="#1e1b4b">数据：全在本节点私有盘</text>
+        <rect x="390" y="10" width="360" height="280" rx="14" fill="#fffbeb" stroke="#d97706" stroke-width="2.4" stroke-dasharray="8 5"/>
+        <text x="408" y="38" font-size="15" font-weight="800" fill="#78350f">② 同事节点（只公开少量）</text>
+        <text x="408" y="64" font-size="12.5" fill="#92400e">· 名片 interface.md（共享白名单内）</text>
+        <text x="408" y="86" font-size="12.5" fill="#92400e">· 公开计数：已采纳规矩数</text>
+        <text x="408" y="108" font-size="12.5" fill="#92400e">· 标题：本人逐条勾选、预览后才公开</text>
+        <text x="408" y="130" font-size="12.5" fill="#92400e">· 建议与回执：经前台信件往返</text>
+        <text x="408" y="152" font-size="12.5" fill="#92400e">· 在线 / 离线（只看 Hub 心跳）</text>
+        <text x="408" y="210" font-size="12" font-weight="700" fill="#7c2d12">不公开：验证成绩 · journal · 草稿 · 正文</text>
+        <text x="408" y="232" font-size="12" font-weight="700" fill="#7c2d12">不能做：坐他的座位 · 替他采纳 · 在本机开他</text>
+        <text x="408" y="254" font-size="12" fill="#7c2d12">数据：他节点推到前台的公开投影</text>
+        <rect x="770" y="10" width="340" height="280" rx="14" fill="#f0fdfa" stroke="#0d9488" stroke-width="2.4"/>
+        <text x="788" y="38" font-size="15" font-weight="800" fill="#134e4a">③ 公司公共区（前台同步）</text>
+        <text x="788" y="64" font-size="12.5" fill="#115e59">· 公司规矩：归属席位写，全员只读</text>
+        <text x="788" y="86" font-size="12.5" fill="#115e59">· 公司要务：动议进度</text>
+        <text x="788" y="108" font-size="12.5" fill="#115e59">· 共享成品：final、各人草稿（带版本）</text>
+        <text x="788" y="130" font-size="12.5" fill="#115e59">· 席位表：谁坐哪个角色、在哪个节点</text>
+        <text x="788" y="152" font-size="12.5" fill="#115e59">· 公司脉搏（可选）：各席位元数据计数</text>
+        <text x="788" y="210" font-size="12" font-weight="700" fill="#134e4a">谁写：各文件的归属人（2B 归属表）</text>
+        <text x="788" y="232" font-size="12" fill="#134e4a">数据：前台 docs 表 → 同步到每个节点原位</text>
+      </svg>
+      <p class="note">界面上只有<strong>一面六席位墙</strong>：本地卡（可培养）+ 远端卡（名片 / 提建议）+ 位置徽标。切换规则：所有席位都在本节点 → 六张全是本地卡，界面与今天完全相同；有席位在别的节点 → 远端卡出现。</p>
+    </div>
+    <div class="card bad">
+      <h3>会断的界面：三类（红队补漏后）</h3>
+      <table>
+        <tr><th>类</th><th>今天写死了什么</th><th>多节点下会怎样</th></tr>
+        <tr><td>写死 CEO 是观看者</td><td>起步卡 / Day-0 默认启动 <code>ceo</code>；默认角色、Lead 标签、冷启动都指向 CEO</td><td>CFO 节点上起步卡打不开（默认 preset 不存在）；「你是 CEO」的标签是错的</td></tr>
+        <tr><td>写死六角色可坐</td><td>班子卡墙、角色状态、立规矩浮层的角色切换、<code>@</code> 触发都遍历六个角色</td><td>在本机坐进远端席位 = 冒牌座位；写进去的方法对方收不到</td></tr>
+        <tr><td>写死数据在本机</td><td>签字落在发起会话的门上；档案室目录读本机盘；阅卷溯源假定本机草稿；策略写本机 <code>kb</code></td><td>签字送错门、成品台账看不到对方节点、底牌被同步或冲突</td></tr>
+        <tr><td>宿主席位闸（P0）</td><td>培养命令只查角色在不在名册，不查席位在不在本机</td><td>在 CEO 节点执行 <code>enact cfo</code> 会把冒牌方法写进本机盘，CFO 本人永远看不到</td></tr>
+      </table>
+    </div>
+    <div class="card ok">
+      <h3>关键前提已实测（keyless 真节点）</h3>
+      <p><strong>P1</strong>：CEO 节点部署补丁关掉 <code>preset-cfo</code> 后，<code>session/create agentPreset=cfo</code> 返回 <code>agent-preset/not-found</code>：host 层就拒绝在本机开 CFO，不只是前端藏起来。同时 CEO preset 仍照常挂载（死工具仍在，所以要补挂载断言）。</p>
+      <p><strong>P1b（仅证明管道可通）</strong>：关掉之后，另加一行 <code>cfo_remote</code>（<code>provider: company-cfo</code>、<code>agentPreset: cfo</code>），1 秒内拿到远端回执。正式版（真实 <code>cfo</code> 行改道、按 <code>request.agentPreset</code> 分派、<code>maxDepth: 1 + depthLimit: true</code>、初始化过的值班盘）留到 S1 重跑。</p>
+      <p>结论：「别人的角色在我这儿只能请、不能坐」可以在机制层兑现。席位表 → 部署补丁 / provider 路由 / 客户端 <code>viewerSeats</code> 三者同源，启动时断言一致。</p>
+    </div>
+  </section>
+
+  <!-- P1 -->
+  <section class="panel" id="p1">
+    <div class="card">
+      <h2>1. 身份与选角：先回答「这是谁的办公室」</h2>
+      <div class="views" data-group="g1">
+        <button class="vbtn on" onclick="view('g1','single')">单机（今天）</button>
+        <button class="vbtn" onclick="view('g1','cfo')">多节点 · CFO 的节点</button>
+        <button class="vbtn" onclick="view('g1','multi')">多节点 · 一人兼 CEO + CFO</button>
+      </div>
+
+      <div data-g="g1" data-v="single">
+        <div class="app">
+          <div class="app-top"><span class="brand">DSH 梦之队</span><span class="pill p-off">单机 · 6 个角色都在本机</span></div>
+          <div class="app-body">
+            <div class="app-side"><div class="row">＋ 新会话</div><div class="row sel">梦之队总部</div><div class="grp">会话</div><div class="row">委派 CMO 起草 MRD</div></div>
+            <div class="app-main">
+              <p><strong>新会话 · 选角色</strong>（今天的样子，保持不变）</p>
+              <span class="seat mine">梦之队 CEO</span><span class="seat">VP-Eng</span><span class="seat">CMO</span><span class="seat">VP-Sales</span><span class="seat">COO</span><span class="seat">CFO</span>
+              <p class="note">单机时这是对的：六个角色的数据都在本机盘上。</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div data-g="g1" data-v="cfo">
+        <div class="app">
+          <div class="app-top"><span class="brand">DSH 梦之队</span><span class="pill p-me">我的办公室 · CFO</span><span class="pill p-co">前台已连</span></div>
+          <div class="app-body">
+            <div class="app-side"><div class="row">＋ 新会话</div><div class="row sel">梦之队总部</div><div class="grp">我的会话</div><div class="row">Q4 预算复核</div><div class="grp">值班记录（分身代答）</div><div class="row">值班 · CFO · 来自 CEO · ACME 折扣</div><div class="row">值班 · CFO · 来自 CEO · 采购账期</div></div>
+            <div class="app-main">
+              <p><strong>新会话</strong>：只有一个席位，不出选择器，直接是我的分身。</p>
+              <span class="seat mine">CFO（我的分身）</span>
+              <p style="margin-top:12px"><strong>同事</strong>（只能看名片，不能在这里开他们的会话）</p>
+              <span class="seat remote">CEO · 在线</span><span class="seat remote">CMO · 在线</span><span class="seat remote">VP-Eng · 离线</span><span class="seat remote">COO · 在线</span><span class="seat remote">VP-Sales · 在线</span>
+              <div class="item" style="max-width:520px;margin-top:10px"><strong>点开「CMO」名片</strong><div class="meta">来自 CMO 节点公开的 interface.md · 3 小时前同步</div>负责市场洞察、MRD、增长与品牌；接受：市场规模估算、竞品对比、定位建议。<br><span class="btn">看公开的规矩（6 条）</span><span class="btn">给 CMO 提建议</span><span class="btn dis">开 CMO 会话</span></div>
+              <p class="note">「开 CMO 会话」不存在：本节点部署补丁已关掉 <code>preset-cmo</code>（P1 实测 host 拒绝创建）。选择器会自动跳过缺席的 preset。非 CEO 的人能不能主动请同事的分身，见 Q6。</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div data-g="g1" data-v="multi">
+        <div class="app">
+          <div class="app-top"><span class="brand">DSH 梦之队</span><span class="pill p-me">我的办公室 · CEO + CFO</span><span class="pill p-co">前台已连</span></div>
+          <div class="app-body">
+            <div class="app-side"><div class="row">＋ 新会话</div><div class="row sel">梦之队总部</div><div class="grp">我的会话</div><div class="row">ACME 动议</div></div>
+            <div class="app-main">
+              <p><strong>新会话 · 在我的席位之间选</strong></p>
+              <span class="seat mine">梦之队 CEO</span><span class="seat mine">CFO</span>
+              <p style="margin-top:12px"><strong>同事</strong></p>
+              <span class="seat remote">CMO · 在线</span><span class="seat remote">VP-Eng · 在线</span><span class="seat remote">COO · 离线</span><span class="seat remote">VP-Sales · 在线</span>
+              <p class="note">CEO 与 CFO 之间仍是本地 <code>spawn</code>（今天的体验）；CMO 等远端席位走 <code>company-node</code>。</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- P2 -->
+  <section class="panel" id="p2">
+    <div class="card">
+      <h2>2. 席位墙：六张卡都在，每张带位置徽标</h2>
+      <div class="views" data-group="g2">
+        <button class="vbtn on" onclick="view('g2','wall')">CEO 节点 · 席位墙</button>
+        <button class="vbtn" onclick="view('g2','peer')">点进「CFO（远端）」同事页</button>
+        <button class="vbtn" onclick="view('g2','single')">对照：单机（今天）</button>
+      </div>
+
+      <div data-g="g2" data-v="wall">
+        <div class="app"><div class="app-top"><span class="brand">总部 HQ</span><span>要务 · 决策与成品 · 底牌与规矩 · <strong>高管班子</strong></span><span class="pill p-me">我的办公室 · CEO</span></div>
+          <div class="app-main">
+            <div class="item" style="background:#f0fdfa;border-color:#99f6e4"><strong>公司脉搏</strong> <span class="pill p-off">可选 · 默认关</span><div class="meta">各席位被咨询 7 次 · 待处理 2 项 · 共享成品 1 份在审 · 不含任何正文</div></div>
+            <h3 style="margin-top:10px">高管班子 <span class="note">（同一面墙，位置徽标决定能做什么）</span></h3>
+            <div class="bench">
+              <div class="bcard mine"><strong>CEO</strong> <span class="pill p-me">本地 · 我的席位</span><div class="meta">12 条规矩 · 2 条待你批</div><span class="btn pri">培养</span><div class="meta">12-09 下钻专页，座位机制不变</div></div>
+              <div class="bcard mine"><strong>COO</strong> <span class="pill p-me">本地</span><div class="meta">5 条规矩 · 1 条待批</div><span class="btn pri">培养</span></div>
+              <div class="bcard mine"><strong>CMO</strong> <span class="pill p-me">本地</span><div class="meta">6 条规矩</div><span class="btn pri">培养</span></div>
+              <div class="bcard mine"><strong>VP-Sales</strong> <span class="pill p-me">本地</span><div class="meta">4 条规矩</div><span class="btn pri">培养</span></div>
+              <div class="bcard remote"><strong>CFO</strong> <span class="pill p-peer">远端 · 同事</span> <span class="pill p-co">在线</span><div class="meta">公开规矩 9 条 · 名片：报价测算 / 预算 / 签字线</div><div class="meta">我提的建议：1 条已送达</div><span class="btn">看名片与公开标题</span><span class="btn pri">给 CFO 提建议</span></div>
+              <div class="bcard remote"><strong>VP-Eng</strong> <span class="pill p-peer">远端 · 同事</span> <span class="pill p-off">离线</span><div class="meta">公开规矩 11 条</div><div class="meta">离线：建议照常送达，上线后处理</div><span class="btn">看名片与公开标题</span><span class="btn pri">给 VP-Eng 提建议</span></div>
+            </div>
+            <p class="note">远端卡上<strong>没有</strong>「培养」「开始会话」：采纳 / 撤回 / 立规矩属于本人；你能做的是提建议。卡片显示的是对方节点推到前台的公开投影（计数 + 本人勾选公开的标题）。</p>
+          </div>
+        </div>
+      </div>
+
+      <div data-g="g2" data-v="peer">
+        <div class="app"><div class="app-top"><span class="brand">总部 HQ › 高管班子 › CFO（同事）</span><span class="pill p-peer">远端 · CFO 节点</span></div>
+          <div class="app-main">
+            <div class="grid2">
+              <div>
+                <h3>名片</h3>
+                <div class="item">财务职能：现金、成本、合规；资金 / 账务红线有否决权。接受：报价测算、预算、签字线评估。<div class="meta">interface.md · CFO 节点 · v4</div></div>
+                <h3>CFO 公开的规矩</h3>
+                <div class="item">报价前先读交付模式 <span class="pill p-co">已验证</span></div>
+                <div class="item">折扣超过 10% 必须附毛利测算 <span class="pill p-co">已验证</span></div>
+                <div class="item">（另有 7 条只公开了标题）<div class="meta">标题由 CFO 逐条勾选、预览后公开；正文默认不公开；验证成绩、journal 永不公开（Q3）</div></div>
+              </div>
+              <div>
+                <h3>给 CFO 提建议</h3>
+                <div class="bubble" style="max-width:none">
+                  <div class="scene">现场：只带 CEO 选中的那句话 ——「20% 折扣可以接受，毛利仍在区间内。」</div>
+                  <div class="item" style="min-height:52px;color:#94a3b8">一句话写下你希望 CFO 怎么改……</div>
+                  <span class="btn pri">送出建议</span> <span class="note">（Q2 若采纳置顶标记，这里多一个勾选项）</span>
+                </div>
+                <h3 style="margin-top:12px">我提过的建议</h3>
+                <div class="item">折扣口径收紧到 12% <span class="pill p-peer">已送达 · 待 CFO 处理</span><div class="meta">昨天 21:40 · 现场只含我选中的文字</div></div>
+                <div class="item">报价单附汇率假设 <span class="pill p-co">CFO 已采纳</span><div class="meta">已成为 CFO 自己的规矩</div></div>
+              </div>
+            </div>
+            <p class="note"><span class="x">没有</span>：坐进 CFO 座位的右栏对话、CFO 的 journal、采纳 / 撤回按钮、「立规矩（立即生效）」。</p>
+          </div>
+        </div>
+      </div>
+
+      <div data-g="g2" data-v="single">
+        <div class="app"><div class="app-top"><span class="brand">总部 HQ › 高管班子</span><span class="pill p-off">单机 · 6 个角色都在本机</span></div>
+          <div class="app-main">
+            <div class="bench">
+              <div class="bcard mine"><strong>CEO</strong><div class="meta">12 条规矩 · 2 待批</div><span class="btn pri">培养</span></div>
+              <div class="bcard mine"><strong>CFO</strong><div class="meta">9 条规矩 · 1 待批</div><span class="btn pri">培养</span></div>
+              <div class="bcard mine"><strong>CMO</strong><div class="meta">6 条规矩</div><span class="btn pri">培养</span></div>
+            </div>
+            <p class="note">单机时六张卡都是「本地」，点「培养」坐进该座位，和 12-09 版本完全一致。</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- P3 -->
+  <section class="panel" id="p3">
+    <div class="card">
+      <h2>3. 要务：新增「找我的事」（CFO 第二天早上，换了台新电脑）</h2>
+      <div class="app"><div class="app-top"><span class="brand">总部 HQ › <strong>要务</strong></span><span class="pill p-me">我的办公室 · CFO</span></div>
+        <div class="app-main">
+          <h3>找我的事（4）</h3>
+          <div class="item"><span class="pill p-bad">等你回答</span><strong>CEO 问：ACME 能否接受 60 天账期？</strong><div class="meta">昨晚 23:12 · 外壳标记「需本人」（模型不一定主动调 ask_user_question）· 答完自动回推给 CEO</div><span class="btn pri">回答</span><span class="btn">打开值班记录</span></div>
+          <div class="item"><span class="pill p-peer">分身代答 · 非终局</span><strong>CEO 问：ACME 20% 折扣可行吗？</strong><div class="meta">昨晚 22:40 · 已回复 CEO：「不超过 12%，超线需本人签字」</div><span class="btn">复核</span><span class="btn">这句不对 → 培养我的分身</span><span class="btn">向 CEO 发更正</span></div>
+          <div class="item"><span class="pill p-co">同事建议</span><strong>CEO 建议：折扣口径收紧到 12%</strong><div class="meta">附现场：CEO 选中的那句话 · 昨天 21:40</div><span class="btn pri">采纳为我的规矩</span><span class="btn">婉拒（回执给 CEO）</span></div>
+          <div class="item"><span class="pill p-bad">指名签字（S3）</span><strong>ACME 报价超毛利红线，需 CFO 签字</strong><div class="meta">CEO 动议发起 →「去签字」打开我自己的会话签字 → signoffs/cfo.md 同步回 CEO</div><span class="btn pri">去签字</span></div>
+          <h3 style="margin-top:12px">本机要务</h3>
+          <div class="item">Q4 预算复核：草稿待完成<div class="meta">我的会话</div></div>
+          <p class="note">数据来源：①② 来自本节点值班会话（<code>userQuestions</code> 投影 + 外壳「需本人」标记 + 持久化的咨询 / 已读记录）；③④ 来自前台信件。都不需要读别人的盘。列表持久保存，不依赖 20 条待办聚合（线程超过 20 条后最旧的待答会掉出）。</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- P4 -->
+  <section class="panel" id="p4">
+    <div class="card">
+      <h2>4. 作战室、气泡与签字（CEO 节点）</h2>
+      <div class="grid2">
+        <div class="app"><div class="app-top"><span class="brand">作战室 · 本案现场</span></div>
+          <div class="app-main">
+            <h3>高管席位</h3>
+            <div class="item"><strong>CFO（远端）</strong> <span class="pill p-peer">已答 · 非终局</span><div class="meta">来自 CFO 节点 · 22:40</div><span class="btn">看回答</span><span class="btn dis">推门看</span></div>
+            <div class="item"><strong>CMO（本地）</strong> <span class="pill p-co">回答中</span><div class="meta">本机子代理</div></div>
+            <div class="item"><strong>VP-Eng（远端）</strong> <span class="pill p-off">离线</span><div class="meta">S1 直连：直接报错；S2 起可排队</div></div>
+            <h3>过程草稿</h3>
+            <div class="item">drafts/cfo.md <span class="pill p-peer">来自 CFO 节点 · v3</span></div>
+            <p class="note">外部子代理本来就不提供推门（<code>childSessionId: null</code>）；缺口是角色标签：外部子代理目录行可能显示成「agent-1」（待浏览器验证）。</p>
+          </div>
+        </div>
+        <div>
+          <div class="item"><strong>CFO 分身（非终局）</strong>：20% 折扣可以接受，毛利仍在区间内。<div class="meta">完成通知 · 来自 CFO 节点</div></div>
+          <p class="note">在这句话上划选，或点消息下的按钮：</p>
+          <div class="bubble">
+            <strong>给 CFO 提建议</strong> <span class="pill p-peer">CFO 在远端</span>
+            <div class="scene">只带选中的文字：「20% 折扣可以接受，毛利仍在区间内。」</div>
+            <div class="item" style="min-height:44px;color:#94a3b8">一句话：希望 CFO 以后怎么判断……</div>
+            <span class="btn pri">送出建议</span><span class="btn dis">立规矩（立即生效）</span>
+          </div>
+          <p class="note">X 是我自己的席位时，气泡和 12-09 版本完全一样（立规矩 / 先记一笔）。X 在远端时只剩「送出建议」：写不进对方节点，采纳权也属于他本人。现场不内联整段对话，避免把第三方的话转给别人。</p>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <h3>跨节点签字：永远在签字人自己的节点上签</h3>
+      <svg viewBox="0 0 1120 150" width="100%" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="跨节点签字流程">
+        <defs><marker id="sg-a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#0d9488"/></marker></defs>
+        <rect x="10" y="20" width="250" height="110" rx="10" fill="#eef2ff" stroke="#6366f1"/>
+        <text x="26" y="46" font-size="13" font-weight="800" fill="#312e81">CEO 节点</text>
+        <text x="26" y="70" font-size="11.5" fill="#3730a3">CEO 的会话 / 动议发起签字请求</text>
+        <text x="26" y="90" font-size="11.5" fill="#3730a3">（不调用 request_signoff，只发一条通知）</text>
+        <rect x="320" y="20" width="250" height="110" rx="10" fill="#f0fdfa" stroke="#0d9488"/>
+        <text x="336" y="46" font-size="13" font-weight="800" fill="#134e4a">前台 Hub</text>
+        <text x="336" y="70" font-size="11.5" fill="#115e59">notice 信件：</text>
+        <text x="336" y="90" font-size="11.5" fill="#115e59">谁要签 · 哪条红线 · 哪个交付物</text>
+        <rect x="630" y="20" width="250" height="110" rx="10" fill="#fffbeb" stroke="#d97706"/>
+        <text x="646" y="46" font-size="13" font-weight="800" fill="#78350f">CFO 节点</text>
+        <text x="646" y="70" font-size="11.5" fill="#92400e">「找我的事」→「去签字」</text>
+        <text x="646" y="90" font-size="11.5" fill="#92400e">打开预填的 CFO 本人会话 → 本地 request_signoff</text>
+        <rect x="940" y="20" width="170" height="110" rx="10" fill="#ffffff" stroke="#94a3b8"/>
+        <text x="956" y="46" font-size="13" font-weight="800" fill="#0f172a">回执</text>
+        <text x="956" y="70" font-size="11.5" fill="#475569">signoffs/cfo.md</text>
+        <text x="956" y="90" font-size="11.5" fill="#475569">同步回 CEO</text>
+        <line x1="260" y1="75" x2="316" y2="75" stroke="#0d9488" stroke-width="2" marker-end="url(#sg-a)"/>
+        <line x1="570" y1="75" x2="626" y2="75" stroke="#0d9488" stroke-width="2" marker-end="url(#sg-a)"/>
+        <line x1="880" y1="75" x2="936" y2="75" stroke="#0d9488" stroke-width="2" marker-end="url(#sg-a)"/>
+      </svg>
+      <p class="note">不能把 <code>request_signoff</code> 发到对方节点：它是进程内的，会把回合挂起；值班白名单不允许它，值班结果一律非终局。所以签字只能由本人在自己的节点上完成。这一条是新流程（S3）。</p>
+    </div>
+  </section>
+
+  <!-- P5 -->
+  <section class="panel" id="p5">
+    <div class="card">
+      <h2>5.1 权责矩阵（多节点）</h2>
+      <table>
+        <tr><th>动作</th><th>本人（自己的席位）</th><th>同事</th><th>公司文件归属人（董事长）</th></tr>
+        <tr><td>和分身对话、在工坊里培养</td><td class="ck">✓</td><td class="x">✗ 只能请他的分身帮忙</td><td>只限自己的席位</td></tr>
+        <tr><td>采纳 / 撤回 / 验证方法</td><td class="ck">✓</td><td class="x">✗（宿主闸）</td><td class="x">✗</td></tr>
+        <tr><td>提建议</td><td>给自己记一笔</td><td class="ck">✓ 经前台送达</td><td class="ck">✓ 经前台送达（可带置顶标记，Q2）</td></tr>
+        <tr><td>看 journal / 私有草稿 / 验证成绩</td><td class="ck">✓</td><td class="x">✗</td><td class="x">✗</td></tr>
+        <tr><td>看规矩标题</td><td>全部</td><td>只看本人勾选公开的（Q3）</td><td>同左</td></tr>
+        <tr><td>改公司规矩（kb/company.md、policy-lines）</td><td class="x">✗</td><td class="x">✗</td><td class="ck">✓</td></tr>
+        <tr><td>签字</td><td>在自己节点上签</td><td class="x">✗</td><td>按 owners.md 授权，同样在自己节点上签</td></tr>
+      </table>
+    </div>
+    <div class="card">
+      <h2>5.2 剧本</h2>
+      <div class="grid2">
+        <div class="item"><strong>A · CEO 的一天（最常见：董事长 + 1～2 个真人专家）</strong>：席位墙上 CEO 高亮，COO / CMO / VP-Sales 本地（AI 分身，可坐进去），CFO 与 VP-Eng 远端（真人同事）。CEO 分身咨询 CFO → 作战室「CFO（远端）· 回答中 → 已答 · 非终局」→ 划选那句 → 气泡「给 CFO 提建议」，只带选中的文字 → CFO 卡显示「已送达」。</div>
+        <div class="item"><strong>B · CFO 第二天早上（新电脑）</strong>：登录自己的节点 → 席位墙上 CFO 高亮 →「找我的事」四类：① 外壳标记的「需本人」；② 夜里代答过的咨询（可复核、发更正）；③ CEO 的建议（采纳后成为我自己的规矩）；④ 指名签字 → 打开本人会话签字 → signoffs/cfo.md 同步回 CEO。</div>
+        <div class="item"><strong>C · 一人兼 CEO + CFO</strong>：两张本地卡都高亮；两者之间走本地 spawn，和今天一样。</div>
+        <div class="item"><strong>D · 董事长不担任执行角色</strong>：只有公司文件归属权和「公司脉搏」，没有分身。主席位为空时起步卡隐藏。</div>
+      </div>
+    </div>
+    <div class="card info">
+      <h2>5.3 需要你拍板（附推荐默认值）</h2>
+      <table>
+        <tr><th>#</th><th>问题</th><th>推荐默认值</th></tr>
+        <tr><td>Q0</td><td>最主要的部署形态是什么？</td><td>按「一个董事长 + 1～2 个真人专家」优化，其余席位是本地 AI 分身；「6 人 6 节点」能用即可</td></tr>
+        <tr><td>Q1</td><td>董事长是谁？</td><td>不做能力系统；「董事长」= 公司级文件（kb/*.md）的归属席位，默认是 CEO 节点，也可以是没有执行席位的节点</td></tr>
+        <tr><td>Q2</td><td>董事长对别人的方法有什么权力？</td><td>只能建议，可带置顶标记；对全员生效的要求写进「公司规矩」；不做对方节点自动生效</td></tr>
+        <tr><td>Q3</td><td>培养公开到什么程度？</td><td>默认只公开计数；标题由本人逐条勾选、预览后公开；验证成绩、journal、正文默认都不公开</td></tr>
+        <tr><td>Q4</td><td>一人兼多角时，同节点内是否保留「坐任何座位」？</td><td>保留（今天的体验）</td></tr>
+        <tr><td>Q5</td><td>底牌归谁？</td><td>全员都要守的阈值写进公司规矩；个人底牌走私有路径，不同步、不进值班</td></tr>
+        <tr><td>Q6</td><td>非 CEO 能否请同事的分身帮忙？</td><td>首期维持现状（CEO→5、VP-Eng→CMO）；要扩就是 preset 变更</td></tr>
+        <tr><td>Q7</td><td>「公司脉搏」要不要做、默认开不开？</td><td>做，只含元数据，各节点自愿开启（默认关）</td></tr>
+      </table>
+    </div>
+    <div class="card">
+      <h2>5.4 对切片的影响</h2>
+      <ul>
+        <li><strong>S0</strong>：先写宿主<strong>席位闸</strong>的规格（全本地时自动放行）。</li>
+        <li><strong>S1</strong>：启动快照（席位表 → 补丁 / 路由 / <code>viewerSeats</code>）、所有 <code>agentPreset</code> 行路由（含 VP-Eng→CMO）与挂载断言、<code>viewerSeats</code> 替换写死的 CEO、角色列表三分、P1b 正式版重跑、全本地 DOM 差异为空的验收。</li>
+        <li><strong>S2</strong>：<code>interface.md</code> 公开计数与勾选标题、建议信件（来源 / 回执 / 置顶）及对方节点入口、档案室来源旁车文件、公司规矩归属与只读。</li>
+        <li><strong>S3</strong>：「找我的事」四个桶、签字通知加本人会话签字、<code>signoffs/&lt;role&gt;.md</code>、公司脉搏（可选）、迁移工具。</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h2>5.5 红队一轮：v1 → v2 改了什么</h2>
+      <ul>
+        <li>不拆「我的分身 / 同事墙」两块 → 一面六席位墙 + 位置徽标（保留董事长俯瞰）。</li>
+        <li>新增<strong>宿主侧席位闸</strong>（P0）：<code>enact / adopt / verify / revoke</code> 对远端席位一律拒绝；<code>suggest</code> / <code>cultivation_propose</code> 改走信件或拒绝。</li>
+        <li>公开摘要降级：不再新建 <code>cultivation-summary.json</code>；默认只公开计数，标题本人勾选；验证成绩不公开；并入 <code>interface.md</code>。</li>
+        <li>补路由：VP-Eng→CMO 的 <code>vp_cmo</code> 也要按席位路由；挂载时断言「spawn 行 ⇒ preset 已启用」。</li>
+        <li>签字：只在签字人自己的节点完成，结果写 <code>signoffs/&lt;role&gt;.md</code> 同步回请求方。</li>
+        <li>「找我的事」来源按定稿 §11 重排（外壳标记、持久列表、20 条聚合不可依赖）。</li>
+        <li>公司规矩 / 底牌：<code>kb/*.md</code> 归公司文件归属席位；个人底牌走私有路径。</li>
+        <li>状态只分在线 / 离线（不显示「值班中」，避免泄露谁正在咨询谁）；P1b 降级为「仅证明管道可通」。</li>
+      </ul>
+    </div>
+  </section>
+</div>
+<script>
+(function () {
+  window.tab = function (id) {
+    document.querySelectorAll('.tab').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-t') === id) })
+    document.querySelectorAll('.panel').forEach(function (p) { p.classList.toggle('on', p.id === id) })
+  }
+  window.view = function (group, v) {
+    document.querySelectorAll('[data-g="' + group + '"]').forEach(function (el) { el.style.display = el.getAttribute('data-v') === v ? 'block' : 'none' })
+    var bar = document.querySelector('[data-group="' + group + '"]')
+    if (bar) bar.querySelectorAll('.vbtn').forEach(function (b) { b.classList.toggle('on', b.getAttribute('onclick').indexOf("'" + v + "'") > 0) })
+  }
+  view('g1', 'single'); view('g2', 'wall')
+})()
+</script>
+</body>
+</html>

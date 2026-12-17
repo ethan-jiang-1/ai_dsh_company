@@ -560,7 +560,7 @@
 
         <!-- CEO node -->
         <rect x="20" y="76" width="330" height="226" rx="12" fill="#eef2ff" stroke="#4f46e5" stroke-width="2"/>
-        <text x="34" y="98" font-size="13.5" font-weight="800" fill="#312e81">CEO 常驻节点（Port 3171）</text>
+        <text x="34" y="98" font-size="13.5" font-weight="800" fill="#312e81">CEO 常驻节点（一个 OS 进程 · :3171）</text>
         <text x="34" y="118" font-size="11.3" fill="#3730a3">私有公司盘：日记 / 高敏方法 / 草稿</text>
         <text x="34" y="136" font-size="11.3" fill="#3730a3">本人会话（privateCoaching）</text>
         <rect x="34" y="148" width="302" height="46" rx="7" fill="#ffffff" stroke="#818cf8"/>
@@ -574,7 +574,7 @@
 
         <!-- Hub -->
         <rect x="390" y="76" width="340" height="226" rx="12" fill="#f0fdfa" stroke="#0d9488" stroke-width="2.2"/>
-        <text x="406" y="98" font-size="13.5" font-weight="800" fill="#134e4a">薄前台 Hub（Port 3170）</text>
+        <text x="406" y="98" font-size="13.5" font-weight="800" fill="#134e4a">薄前台 Hub（一个 OS 进程 · :3170）</text>
         <text x="406" y="120" font-size="11.5" font-weight="700" fill="#115e59">单进程 node:sqlite · 三张表</text>
         <rect x="406" y="130" width="308" height="32" rx="6" fill="#ffffff" stroke="#5eead4"/>
         <text x="416" y="151" font-size="11.3" fill="#134e4a">seats（席位表权威 · token 只存哈希）</text>
@@ -587,7 +587,7 @@
 
         <!-- CFO node -->
         <rect x="770" y="76" width="330" height="226" rx="12" fill="#fffbeb" stroke="#d97706" stroke-width="2.2"/>
-        <text x="784" y="98" font-size="13.5" font-weight="800" fill="#78350f">CFO 常驻节点（Port 3172 · 合盖照样在跑）</text>
+        <text x="784" y="98" font-size="13.5" font-weight="800" fill="#78350f">CFO 常驻节点（一个 OS 进程 · :3172 · 合盖照样在跑）</text>
         <text x="784" y="118" font-size="11.3" fill="#78350f">私有公司盘：日记 / 高敏方法 / 草稿</text>
         <text x="784" y="136" font-size="11.3" fill="#78350f">本人会话（privateCoaching）</text>
         <rect x="784" y="148" width="302" height="56" rx="7" fill="#ffffff" stroke="#f59e0b"/>
@@ -624,18 +624,262 @@
       <span class="legend-item"><span class="swatch" style="background:var(--shared-bg);border-color:var(--shared-bd)"></span> 薄前台 Hub / 共享投影</span>
       <span class="legend-item"><span class="swatch" style="background:var(--mail-bg);border-color:var(--mail-bd)"></span> 值班会话 / 两档自主</span>
     </div>
+    <div class="callout info" style="margin:12px 0 0">
+      <strong>先看「★ 执行体」视图</strong>：上图三个大框各是<strong>一个操作系统进程</strong>（云端各是一个容器）；框里的「会话 / 值班会话 / provider / 值班外壳」都是进程内的对象和插件代码，不是独立进程，也没有 ACP。
+    </div>
   </section>
 
   <nav class="tabbar" aria-label="定稿视图切换">
-    <button type="button" class="tab-btn active" data-target="t0" onclick="selectTab('t0')"><span class="tnum">0</span> 定稿全貌：四零件 + 一条命令</button>
+    <button type="button" class="tab-btn active" data-target="tx" onclick="selectTab('tx')"><span class="tnum">★</span> 执行体：谁在跑、怎么跑</button>
+    <button type="button" class="tab-btn" data-target="t0" onclick="selectTab('t0')"><span class="tnum">0</span> 定稿全貌：四零件 + 一条命令</button>
     <button type="button" class="tab-btn" data-target="t1" onclick="selectTab('t1')"><span class="tnum">1</span> 打一次电话：跨席位咨询时序</button>
     <button type="button" class="tab-btn" data-target="t2" onclick="selectTab('t2')"><span class="tnum">2</span> 一台 Mac 同构开发（dev:team）</button>
     <button type="button" class="tab-btn" data-target="t3" onclick="selectTab('t3')"><span class="tnum">3</span> 安全边界：节点 = 隐私，投影盘 = 白名单</button>
     <button type="button" class="tab-btn" data-target="t4" onclick="selectTab('t4')"><span class="tnum">4</span> 切片 S0–S4 · 决定 · 证据 · 勘误</button>
   </nav>
 
+  <!-- ================= TAB X：执行体 ================= -->
+  <section id="panel-tx" class="tab-panel active">
+    <section class="section">
+      <div class="section-head">
+        <span class="section-tag">执行体</span>
+        <h2>★ 谁在跑、按什么形式跑：全系统只有「每人一个节点进程 + 一个 Hub 进程」</h2>
+      </div>
+
+      <div class="callout info" style="margin:0 0 14px">
+        <strong>先说结论</strong>：没有 ACP，没有 dsh-sdk 子进程，也没有「每个会话一个进程」。
+        <strong>操作系统层面只有两种进程</strong>：① 每个人一个常驻节点进程（一个 Node 24 进程跑 <code>dsh --profile web</code> + company-pack）；② 全公司一个 Hub 进程。
+        会话、值班会话、<code>company-node</code> provider、值班外壳，都是<strong>节点进程里面的对象和插件代码</strong>。
+        真正的「思考」在远端的 DeepSeek 模型 API；节点进程负责组织上下文、执行 read/grep 这类工具（进程内函数调用，零 bash）。
+      </div>
+
+      <div class="svg-wrap">
+        <svg viewBox="0 0 1120 610" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="执行体图：机器、进程与进程内对象">
+          <defs>
+            <marker id="ex-arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#0d9488"/></marker>
+            <marker id="ex-arr-g" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b"/></marker>
+            <marker id="ex-arr-b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#0284c7"/></marker>
+          </defs>
+
+          <!-- model API -->
+          <rect x="300" y="10" width="520" height="52" rx="26" fill="#f8fafc" stroke="#64748b" stroke-width="1.4"/>
+          <text x="560" y="32" text-anchor="middle" font-size="13" font-weight="800" fill="#0f172a">DeepSeek 模型 API（远端服务 · HTTPS）</text>
+          <text x="560" y="50" text-anchor="middle" font-size="11" fill="#475569">「思考」在这里发生；每个会话每一步都发一次请求过来，各节点用自己的 API key</text>
+
+          <!-- CEO machine -->
+          <rect x="14" y="82" width="410" height="400" rx="14" fill="#ffffff" stroke="#94a3b8" stroke-width="1.4" stroke-dasharray="7 5"/>
+          <text x="28" y="102" font-size="11.5" font-weight="700" fill="#475569">CEO 的机器 / 容器（本机开发时 = 同一台 Mac）</text>
+          <rect x="28" y="112" width="382" height="358" rx="10" fill="#eef2ff" stroke="#312e81" stroke-width="3"/>
+          <text x="42" y="134" font-size="12.5" font-weight="800" fill="#1e1b4b">OS 进程 ①：CEO 常驻节点（:3171）</text>
+          <text x="42" y="151" font-size="10.5" fill="#3730a3">node … dsh --profile company · 独立 DSH_HOME · 1 个 PID</text>
+          <rect x="44" y="164" width="350" height="44" rx="8" fill="#ffffff" stroke="#6366f1" stroke-dasharray="5 4"/>
+          <text x="56" y="182" font-size="11.5" font-weight="700" fill="#312e81">CEO 本人会话 = Agent 对象（不是进程）</text>
+          <text x="56" y="199" font-size="10.5" fill="#4338ca">内存里的作用域上下文 + 磁盘上一个会话日志文件</text>
+          <rect x="44" y="216" width="350" height="44" rx="8" fill="#ffffff" stroke="#6366f1" stroke-dasharray="5 4"/>
+          <text x="56" y="234" font-size="11.5" font-weight="700" fill="#312e81">本地席位子代理（spawn）= 同进程 Agent 对象</text>
+          <text x="56" y="251" font-size="10.5" fill="#4338ca">一人兼多角时才有；今天单机模式全靠它</text>
+          <rect x="44" y="268" width="350" height="44" rx="8" fill="#f5f3ff" stroke="#6366f1" stroke-dasharray="5 4"/>
+          <text x="56" y="286" font-size="11.5" font-weight="700" fill="#312e81">company-node provider = 插件代码</text>
+          <text x="56" y="303" font-size="10.5" fill="#4338ca">本质是个 HTTP 客户端：把咨询递出去、等结果</text>
+          <path d="M 60 330 h 120 v 46 h -120 z" fill="#e0e7ff" stroke="#4f46e5"/>
+          <ellipse cx="120" cy="330" rx="60" ry="7" fill="#c7d2fe" stroke="#4f46e5"/>
+          <text x="120" y="356" text-anchor="middle" font-size="10.5" font-weight="700" fill="#312e81">私有公司盘</text>
+          <text x="120" y="370" text-anchor="middle" font-size="9.5" fill="#4338ca">日记 · 方法 · 草稿</text>
+          <text x="200" y="346" font-size="10.5" fill="#312e81">工具 read / grep / write</text>
+          <text x="200" y="362" font-size="10.5" fill="#312e81">= 进程内函数调用</text>
+          <text x="200" y="378" font-size="10.5" fill="#312e81">（零 bash，不起子进程）</text>
+          <text x="42" y="412" font-size="10.5" fill="#1e1b4b">这台机器上没有任何 CFO 的文件——</text>
+          <text x="42" y="428" font-size="10.5" fill="#1e1b4b">人与人之间是 OS 级硬隔离（云端还是不同容器）。</text>
+          <text x="42" y="452" font-size="10.5" font-weight="700" fill="#b91c1c">没有 ACP / dsh-sdk 子进程：那些会跑在 CEO 机器上、读 CEO 的盘</text>
+
+          <!-- Hub machine -->
+          <rect x="440" y="150" width="240" height="210" rx="14" fill="#ffffff" stroke="#94a3b8" stroke-width="1.4" stroke-dasharray="7 5"/>
+          <text x="454" y="170" font-size="11.5" font-weight="700" fill="#475569">Hub 容器（本机 = 同一台 Mac）</text>
+          <rect x="454" y="180" width="212" height="166" rx="10" fill="#f0fdfa" stroke="#134e4a" stroke-width="3"/>
+          <text x="466" y="202" font-size="12.5" font-weight="800" fill="#134e4a">OS 进程 ②：Hub（:3170）</text>
+          <text x="466" y="219" font-size="10.5" fill="#115e59">小 Node 24 服务 · 不跑任何 agent</text>
+          <path d="M 500 238 h 120 v 50 h -120 z" fill="#ccfbf1" stroke="#0d9488"/>
+          <ellipse cx="560" cy="238" rx="60" ry="7" fill="#99f6e4" stroke="#0d9488"/>
+          <text x="560" y="264" text-anchor="middle" font-size="10.5" font-weight="700" fill="#134e4a">hub.sqlite</text>
+          <text x="560" y="279" text-anchor="middle" font-size="9.5" fill="#115e59">seats · messages · docs</text>
+          <text x="466" y="312" font-size="10.5" fill="#115e59">只存信件和共享文件</text>
+          <text x="466" y="328" font-size="10.5" fill="#115e59">节点只往它拨出（长轮询）</text>
+
+          <!-- CFO machine -->
+          <rect x="696" y="82" width="410" height="400" rx="14" fill="#ffffff" stroke="#94a3b8" stroke-width="1.4" stroke-dasharray="7 5"/>
+          <text x="710" y="102" font-size="11.5" font-weight="700" fill="#475569">CFO 的机器 / 容器（CFO 合盖也在跑）</text>
+          <rect x="710" y="112" width="382" height="358" rx="10" fill="#fffbeb" stroke="#78350f" stroke-width="3"/>
+          <text x="724" y="134" font-size="12.5" font-weight="800" fill="#78350f">OS 进程 ③：CFO 常驻节点（:3172）</text>
+          <text x="724" y="151" font-size="10.5" fill="#92400e">同一份代码 · 独立 DSH_HOME · 1 个 PID</text>
+          <rect x="726" y="164" width="350" height="40" rx="8" fill="#ffffff" stroke="#d97706" stroke-dasharray="5 4"/>
+          <text x="738" y="181" font-size="11.5" font-weight="700" fill="#78350f">CFO 本人会话 = Agent 对象</text>
+          <text x="738" y="197" font-size="10.5" fill="#92400e">cwd = 私有公司盘；本人在线时才有人和它聊</text>
+          <line x1="722" y1="216" x2="1080" y2="216" stroke="#dc2626" stroke-width="1.6" stroke-dasharray="6 4"/>
+          <text x="726" y="232" font-size="10.5" font-weight="700" fill="#b91c1c">↑↓ 同进程软隔离：投影盘·白名单·围栏·审批 never（见 D9）</text>
+          <rect x="726" y="242" width="350" height="44" rx="8" fill="#fef3c7" stroke="#d97706" stroke-dasharray="5 4"/>
+          <text x="738" y="260" font-size="11.5" font-weight="700" fill="#78350f">值班外壳 = 插件代码</text>
+          <text x="738" y="277" font-size="10.5" fill="#92400e">长轮询取件 → 建/续值班会话 → 把答复送回</text>
+          <rect x="726" y="294" width="350" height="44" rx="8" fill="#ffffff" stroke="#d97706" stroke-dasharray="5 4"/>
+          <text x="738" y="312" font-size="11.5" font-weight="700" fill="#78350f">值班会话 = Agent 对象（不是新进程）</text>
+          <text x="738" y="329" font-size="10.5" fill="#92400e">ctx.agents.create 建出 · cwd = 投影盘 · cfo preset</text>
+          <path d="M 742 352 h 120 v 46 h -120 z" fill="#fde68a" stroke="#d97706"/>
+          <ellipse cx="802" cy="352" rx="60" ry="7" fill="#fcd34d" stroke="#d97706"/>
+          <text x="802" y="378" text-anchor="middle" font-size="10.5" font-weight="700" fill="#78350f">私有公司盘</text>
+          <text x="802" y="392" text-anchor="middle" font-size="9.5" fill="#92400e">值班会话不该读到</text>
+          <path d="M 912 352 h 140 v 46 h -140 z" fill="#ccfbf1" stroke="#0d9488"/>
+          <ellipse cx="982" cy="352" rx="70" ry="7" fill="#99f6e4" stroke="#0d9488"/>
+          <text x="982" y="378" text-anchor="middle" font-size="10.5" font-weight="700" fill="#134e4a">投影盘</text>
+          <text x="982" y="392" text-anchor="middle" font-size="9.5" fill="#115e59">只含共享投影</text>
+          <text x="724" y="424" font-size="10.5" fill="#78350f">本人会话和值班会话是同一个进程里的两个对象，</text>
+          <text x="724" y="440" font-size="10.5" fill="#78350f">分别指向两块盘；隔离靠工具闸门，不靠操作系统。</text>
+          <text x="724" y="458" font-size="10.5" font-weight="700" fill="#b91c1c">S0 必须修完已实测的漏点（~、他角色 methods、attachments）</text>
+
+          <!-- arrows to model -->
+          <line x1="380" y1="112" x2="470" y2="62" stroke="#64748b" stroke-width="1.4" stroke-dasharray="4 4" marker-end="url(#ex-arr-g)"/>
+          <line x1="740" y1="112" x2="650" y2="62" stroke="#64748b" stroke-width="1.4" stroke-dasharray="4 4" marker-end="url(#ex-arr-g)"/>
+          <text x="560" y="96" text-anchor="middle" font-size="10.5" fill="#475569">两个节点里的每个会话</text>
+          <text x="560" y="112" text-anchor="middle" font-size="10.5" fill="#475569">每一步都直连模型 API</text>
+
+          <!-- consult / result arrows -->
+          <line x1="394" y1="284" x2="452" y2="250" stroke="#0d9488" stroke-width="2.2" marker-end="url(#ex-arr)"/>
+          <text x="400" y="246" font-size="10" font-weight="700" fill="#0f766e">① consult</text>
+          <line x1="724" y1="262" x2="668" y2="250" stroke="#0d9488" stroke-width="2.2" marker-end="url(#ex-arr)"/>
+          <text x="672" y="238" font-size="10" font-weight="700" fill="#0f766e">② 长轮询取件</text>
+          <line x1="668" y1="300" x2="724" y2="312" stroke="#0284c7" stroke-width="2.2" marker-start="url(#ex-arr-b)"/>
+          <text x="672" y="326" font-size="10" font-weight="700" fill="#0369a1">④ result</text>
+          <line x1="452" y1="304" x2="394" y2="300" stroke="#0284c7" stroke-width="2.2" marker-end="url(#ex-arr-b)"/>
+          <text x="404" y="322" font-size="10" font-weight="700" fill="#0369a1">⑤ 取结果</text>
+
+          <!-- browsers -->
+          <rect x="60" y="500" width="318" height="40" rx="10" fill="#f0f9ff" stroke="#0284c7" stroke-dasharray="5 4"/>
+          <text x="219" y="518" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0c4a6e">CEO 的浏览器（任何电脑）</text>
+          <text x="219" y="533" text-anchor="middle" font-size="10" fill="#0369a1">只连进程 ①；只是界面，不跑 agent</text>
+          <line x1="219" y1="498" x2="219" y2="472" stroke="#0284c7" stroke-width="1.6" marker-end="url(#ex-arr-b)"/>
+          <rect x="742" y="500" width="318" height="40" rx="10" fill="#f8fafc" stroke="#94a3b8" stroke-dasharray="5 4"/>
+          <text x="901" y="518" text-anchor="middle" font-size="11.5" font-weight="700" fill="#475569">CFO 的浏览器：已合盖（断开）</text>
+          <text x="901" y="533" text-anchor="middle" font-size="10" fill="#64748b">不影响进程 ③；第二天打开再连进程 ③</text>
+
+          <!-- legend -->
+          <rect x="14" y="556" width="1092" height="44" rx="10" fill="#f8fafc" stroke="#cbd5e1"/>
+          <rect x="30" y="570" width="26" height="16" rx="3" fill="#ffffff" stroke="#0f172a" stroke-width="3"/>
+          <text x="64" y="583" font-size="11" fill="#0f172a">粗实线 = 操作系统进程（硬边界）</text>
+          <rect x="280" y="570" width="26" height="16" rx="3" fill="#ffffff" stroke="#6366f1" stroke-dasharray="4 3"/>
+          <text x="314" y="583" font-size="11" fill="#0f172a">虚线 = 进程里的对象 / 插件代码（共享内存，靠机制隔离）</text>
+          <rect x="680" y="570" width="26" height="16" rx="3" fill="#ffffff" stroke="#94a3b8" stroke-dasharray="7 5"/>
+          <text x="714" y="583" font-size="11" fill="#0f172a">灰虚线 = 机器 / 容器（本机开发时都在同一台 Mac）</text>
+        </svg>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section-head">
+        <span class="section-tag">逐件</span>
+        <h2>★.1 每个部件是什么、是不是独立进程、跑在哪、隔离靠什么</h2>
+      </div>
+      <table class="tbl">
+        <tr><th>部件</th><th>本质</th><th>独立 OS 进程？</th><th>跑在哪</th><th>谁拉起</th><th>隔离靠什么</th></tr>
+        <tr><td><strong>常驻节点</strong></td><td>一个 Node 24 进程：<code>dsh --profile web</code> + company-pack（dev 下是 <code>node … bin.ts --profile company</code>）</td><td><strong>是</strong>，每人 1 个（E1：监听端口的 PID 就是启动 PID，关闭浏览器能力后无子进程）</td><td>本机：同一台 Mac 上 N 个进程、N 个端口；云端：每人 1 个容器</td><td><code>dev:team</code> / docker-compose</td><td>进程 + 独立 <code>DSH_HOME</code> + 独立公司盘（云端再加容器）：<strong>硬隔离</strong></td></tr>
+        <tr><td><strong>Hub</strong></td><td>一个小 Node 24 服务 + <code>hub.sqlite</code></td><td><strong>是</strong>，全公司 1 个</td><td>本机 3170；云端 1 个容器</td><td>同上</td><td>节点令牌；信件只对收发双方可见</td></tr>
+        <tr><td>本人会话 / 同节点子代理</td><td>DSH <code>Agent</code> 对象：内存中的作用域上下文 + 一个会话日志文件</td><td>否</td><td>本人节点进程内</td><td>浏览器新建会话；或 <code>cfo</code> 工具走本地 <code>spawn</code></td><td>preset + 公司围栏</td></tr>
+        <tr><td><code>company-node</code> provider</td><td>company-pack 插件代码（HTTP 客户端）</td><td>否</td><td><strong>请求方</strong>节点进程内</td><td>节点启动时注册</td><td>——</td></tr>
+        <tr><td>值班外壳</td><td>company-pack 插件代码：取件 → 建/续会话 → 回结果</td><td>否</td><td><strong>被问方</strong>节点进程内</td><td>节点启动时注册</td><td>——</td></tr>
+        <tr><td><strong>值班会话</strong></td><td>DSH <code>Agent</code> 对象，cwd = 投影盘</td><td><strong>否（关键点）</strong></td><td>被问方节点进程内，与本人会话同进程</td><td>值班外壳 <code>ctx.agents.create</code></td><td>投影盘 + 白名单 + 围栏 + 审批 <code>never</code>：<strong>机制级软隔离</strong></td></tr>
+        <tr><td>工具执行</td><td>read / glob / grep / write 都是进程内函数调用</td><td>否（零 <code>tool-bash</code>，不起子进程）</td><td>发起调用的会话所在进程</td><td>——</td><td>company-pack 围栏</td></tr>
+        <tr><td>模型</td><td>DeepSeek API（HTTPS）</td><td>远端服务</td><td>云</td><td>——</td><td>各节点自己的 API key（env 注入）</td></tr>
+        <tr><td>浏览器</td><td>纯界面遥控器</td><td>是（浏览器自己的）</td><td>任何电脑 / 手机</td><td>人</td><td>Cookie 按 <code>host:port</code> 区分（E1：跨端 6/6 返回 401）</td></tr>
+      </table>
+    </section>
+
+    <section class="section">
+      <div class="section-head">
+        <span class="section-tag">一次电话</span>
+        <h2>★.2 CEO 问一次 CFO 分身：每一步在哪个进程里发生</h2>
+      </div>
+      <div class="grid-2">
+        <div class="card priv">
+          <h3>进程 ①（CEO 的节点）里</h3>
+          <p><span class="flow-num">1</span>CEO 在浏览器发话 → 进程 ① 里的 CEO 会话把上下文发给 DeepSeek → 模型决定调 <code>cfo</code> 工具。</p>
+          <p><span class="flow-num">2</span><code>tool-subagent</code> 按席位表得知 CFO 在远端，于是交给同进程里的 <code>company-node</code> provider → provider 向 Hub 发 consult（S1 直连 CFO 进程的 HTTP 路由），立即返回「started」，CEO 会话可以先干别的。</p>
+          <p><span class="flow-num">6</span>provider 拿到结果 → DSH 原生把完成通知塞进 CEO 会话的收件箱 → CEO 会话再调一次模型，读到「[cfo 分身代答 · 非终局] …」。</p>
+        </div>
+        <div class="card mail">
+          <h3>进程 ③（CFO 的节点）里</h3>
+          <p><span class="flow-num">3</span>值班外壳（进程 ③ 里的插件代码）长轮询拿到 consult。</p>
+          <p><span class="flow-num">4</span>外壳在<strong>同一个进程 ③ 里</strong>创建或续用一个值班会话（多一个 Agent 对象，不是多一个进程），cwd 指向投影盘，挂 <code>cfo</code> preset。值班会话照常一步步调 DeepSeek、执行 read 等工具（进程内读投影盘）。</p>
+          <p><span class="flow-num">5</span>回合结束，外壳取出本次 consult 对应的答复，交回 Hub。<strong>全程 CFO 浏览器不需要在线。</strong></p>
+        </div>
+      </div>
+      <div class="callout ok" style="margin-top:10px">
+        <strong>E3 实测</strong>：两个真节点进程（CEO、CFO）在一台 Mac 上跑这条链，2 秒拿到带「非终局」标的回答；杀掉 CFO 进程，CEO 2 秒内收到「cfo node unreachable」，不挂起。
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section-head">
+        <span class="section-tag">为什么</span>
+        <h2>★.3 为什么不是 ACP / dsh-sdk 子进程？今天单机又是怎么跑的？</h2>
+      </div>
+      <div class="grid-2">
+        <div class="card">
+          <h3>今天（单机）vs 定稿</h3>
+          <ul>
+            <li><strong>今天</strong>：整家公司 1 个节点进程。CEO 调 <code>cfo</code> 走 <code>spawn</code>，CFO 是<strong>同一进程里的子 Agent</strong>，读同一块盘，所以谈不上隐私。</li>
+            <li><strong>定稿</strong>：本地席位仍然 <code>spawn</code>（一人兼多角时），行为不变；远端席位换成 <code>company-node</code>，<strong>真正干活的是 CFO 自己的常驻进程</strong>，CEO 进程里只剩一个 HTTP 客户端在等结果。</li>
+          </ul>
+        </div>
+        <div class="card danger">
+          <h3>ACP / dsh-sdk / codex 为什么不行</h3>
+          <ul>
+            <li>DSH 确实有这些 provider，但它们都是在<strong>调用方机器上临时起一个本地子进程</strong>（ACP 走 stdio），执行一次就退出。</li>
+            <li>这个子进程跑在 CEO 的机器上、读 CEO 的盘，拿不到 CFO 的培养沉淀；CEO 一关机它也没了。</li>
+            <li>我们要的是「在 CFO 的机器上、用 CFO 的数据跑」，所以执行体只能是 <strong>CFO 的常驻进程</strong>；provider 只负责递话。</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section-head">
+        <span class="section-tag">隔离</span>
+        <h2>★.4 两层隔离：哪层是硬的，哪层是软的（D9 待拍板）</h2>
+      </div>
+      <div class="grid-2">
+        <div class="card ok">
+          <h3>人与人之间：硬隔离</h3>
+          <p>不同 OS 进程（云端是不同容器）、不同 <code>DSH_HOME</code>、不同盘。CEO 的进程里<strong>物理上没有</strong> CFO 的文件，读不到就是读不到。</p>
+        </div>
+        <div class="card cfg">
+          <h3>同一节点内，本人会话 vs 值班会话：软隔离</h3>
+          <p>两者在<strong>同一个进程</strong>里，只是分别指向两块盘，靠投影盘、白名单、围栏和审批 <code>never</code> 拦。这是机制级拦截，不是操作系统级；S1 验证已经实测出漏点（<code>~</code>、他角色 <code>methods/</code>、<code>attachments/</code>、<code>glob/grep</code> 缺 <code>path</code>），S0 必须先修完。</p>
+        </div>
+      </div>
+      <table class="tbl" style="margin-top:10px">
+        <tr><th>D9 选项</th><th>值班会话跑在哪</th><th>隔离强度</th><th>代价</th></tr>
+        <tr><td><strong>A · 同进程（当前默认，定稿 §11.5）</strong></td><td>本人节点进程里的一个 Agent 对象</td><td>软：靠工具闸门；闸门有漏洞就可能读到本人日记</td><td>最省：不多进程；值班会话直接出现在本人侧栏，次日好发现</td></tr>
+        <tr><td><strong>B · 值班独立进程</strong></td><td>每节点再起一个 DSH 进程，用独立 <code>DSH_HOME</code>，只放投影盘 + 本角色方法只读副本（云端可以是独立容器，只挂这两个卷）</td><td>硬：本人日记根本不在它的文件系统里，闸门再漏也读不到</td><td>每节点多约 70–90 MB 进程（E1 空闲值）；方法要单向同步；值班会话不在本人侧栏，次日待答要靠 Hub 通知或另开入口</td></tr>
+      </table>
+      <div class="callout warn" style="margin-top:10px">
+        无论选 A 还是 B，provider、Hub 协议、席位表都不变，只是值班外壳换一个承载进程。所以可以先按 A 做 S1，S0 修完后若仍不放心，再切到 B，不返工。
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section-head">
+        <span class="section-tag">同构</span>
+        <h2>★.5 本机和云端：同一批进程，只是装的地方不同</h2>
+      </div>
+      <table class="tbl">
+        <tr><th></th><th>本机（一台 Mac，<code>pnpm dev:team</code>）</th><th>云端（docker-compose）</th></tr>
+        <tr><td>节点进程</td><td>3 个进程，端口 3171 / 3172 / 3173，各自独立 <code>DSH_HOME</code> 与公司盘（E1：空闲每个 60–90 MB，3 个并行启动 10–20 s）</td><td>每人 1 个容器，里面就是同一个进程</td></tr>
+        <tr><td>Hub</td><td>1 个进程，端口 3170</td><td>1 个容器</td></tr>
+        <tr><td>浏览器</td><td>同一个浏览器开 3 个标签，各连一个端口（Cookie 不串）</td><td>各人在自己的电脑上，经私有网络或 HTTPS 子域名连自己的节点</td></tr>
+        <tr><td>代码</td><td colspan="2">完全相同；差别只有地址、凭据来源和网络外壳</td></tr>
+      </table>
+    </section>
+  </section>
+
   <!-- ================= TAB 0 ================= -->
-  <section id="panel-t0" class="tab-panel active">
+  <section id="panel-t0" class="tab-panel">
     <section class="section">
       <div class="section-head">
         <span class="section-tag">定稿</span>
