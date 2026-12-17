@@ -20,6 +20,7 @@ opened: 2026-12-17
 | 材料 | 路径 | 读它做什么 |
 |---|---|---|
 | **研究题名页**（全部材料的索引） | [remote-agent-file-collaboration/README.md](../research/remote-agent-file-collaboration/README.md) | 材料清单与阅读顺序 |
+| **开工执行计划（辅助材料，非 RFC）** | [2026-12-18-execution-plan.md](../research/remote-agent-file-collaboration/2026-12-18-execution-plan.md) | 长程执行的阶段顺序、切片、验证门、检查点与停线；执行中出问题时先读它恢复 |
 | **v4.0 定稿（唯一最终方案）** | [2026-12-17-final-unified-node-architecture.md](../research/remote-agent-file-collaboration/2026-12-17-final-unified-node-architecture.md) | 架构、工程契约、S0–S4、D0–D9、证据；**先读 §1.4 执行体、§11 验证修订** |
 | **S1 前置验证（V1–V9）** | [2026-12-17-s1-verification.md](../research/remote-agent-file-collaboration/2026-12-17-s1-verification.md) | 逐项裁决、源码 / 实验证据、必改设计 |
 | **独立评审 R1** | [2026-12-17-independent-review-r1.md](../research/remote-agent-file-collaboration/2026-12-17-independent-review-r1.md) | 为什么收薄、E1–E4 实验、自审薄弱点 |
@@ -81,6 +82,8 @@ opened: 2026-12-17
 ## 计划（衔接 repo 流程）
 
 > 依据：[`issue-to-note`](../methods/issue-to-note.md) · [`validation-design`](../methods/validation-design.md) · [`dev-loop`](../../docs/guides/dev-loop.md) §1–§2。**本卡、`待落地` 与 RFC 都不授予实施权限**；授权来自用户点名或已批 RFC。
+>
+> 长程执行的切片顺序、验证门与检查点 = [开工执行计划](../research/remote-agent-file-collaboration/2026-12-18-execution-plan.md)（同样不授予实施权限）。
 
 ### 第 1 步 · 定性门（本卡，已就位）
 
