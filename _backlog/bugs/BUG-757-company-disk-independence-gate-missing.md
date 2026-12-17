@@ -1,14 +1,14 @@
 ---
-status: 修复就绪
+status: 修复已落地
 severity: P0
 opened: 2026-12-18
 ---
 
 # BUG-757：公司盘独立性无启动门禁：节点/值班投影盘可嵌在 boot 或已初始化祖先盘下而被错锚
 
-> 严重级别：P0（阻断）｜发现：2026-12-18｜状态：修复就绪｜授权：用户 2026-12-18（RFC 批准 S0 全批）
+> 严重级别：P0（阻断）｜发现：2026-12-18｜状态：修复已落地｜授权：用户 2026-12-18（RFC 批准 S0 全批）
 >
-> **留痕**：commit — 修复提交回填 sha
+> **留痕**：Note notes/implemented/architecture/2026-12-18-company-disk-independence-gate.md
 
 ## 症状
 
@@ -69,6 +69,17 @@ pnpm test tests/host/workspace/company-disk-independence.spec.ts
 
 2026-12-18 已执行根盘归档：`.dsh-company` → `runtime/harness-home/archive/root-dsh-company-2026-12-18/.dsh-company`（不删除）。归档前真实 `company-workspace` 被该判据报 `inside-company-ancestor`，归档后同一调用返回 `undefined`。
 
+盲审 B1 补记：全量测试中 `host-composition` 的无 workspace 用例未控制 cwd，回退到仓库根又生成一份 `.dsh-company`（已再归档到 `runtime/harness-home/archive/root-dsh-company-test-regenerated-2026-12-18/.dsh-company`）。该用例已固定到不可用 cwd（DSH_HOME）并断言不建盘；`company-skeleton` 门禁新增仓根 `.dsh-company` 拒绝分支（真根盘红证 → 移盘后绿）。相关提交 `81561fd0`；全量 `pnpm test` 后仓根无盘。
+
 ## 已修判定
 
-`companyDiskIndependenceProblem` 对上述嵌套/缺身份形态返回稳定 code 与可读 reason，独立盘和 boot=self 盘通过；仓根 `.dsh-company` 已不再位于仓库根（归档保留）；S1 `dev:team` 后续消费同一判据。
+`companyDiskIndependenceProblem` 对上述嵌套/缺身份形态返回稳定 code 与可读 reason，独立盘和 boot=self 盘通过；仓根 `.dsh-company` 已不再位于仓库根（归档保留）且 `company-skeleton` 门禁拒绝回驻；全量测试后仓根无盘；S1 `dev:team` 后续消费同一判据。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/host/workspace/company-disk-independence.ts`（判据）与 `tests/host/workspace/company-disk-independence.spec.ts`
+- 红：修复前 `pnpm test tests/host/workspace/company-disk-independence.spec.ts` → 3 failed / 1 passed（嵌套祖先、boot 包含、缺 bundle 均被放行）
+- 绿：接回独立盘判据后同一命令 → 1 file / 4 tests passed
+- 提交：commit 4c000bfb
+
+盲审 B1 追加：根盘重生修复与 verify 门禁的提交见 `81561fd0`；该提交在真实根盘存在时令 `pnpm verify --only company-skeleton` 红，归档后绿。

@@ -1,14 +1,14 @@
 ---
-status: 修复就绪
+status: 修复已落地
 severity: P1
 opened: 2026-12-18
 ---
 
 # BUG-756：duty 作用域缺边界：读根继承 owner 的 methods/attachments/wiki，`ask_user_question` 可用 `timeout:-1`，5 个 deny 触发 no-progress 硬停
 
-> 严重级别：P1（重要）｜发现：2026-12-18｜状态：修复就绪｜授权：用户 2026-12-18（RFC 批准 S0 全批）
+> 严重级别：P1（重要）｜发现：2026-12-18｜状态：修复已落地｜授权：用户 2026-12-18（RFC 批准 S0 全批）
 >
-> **留痕**：commit — 修复提交回填 sha
+> **留痕**：Note notes/implemented/architecture/2026-12-18-duty-session-boundary.md
 
 ## 症状
 
@@ -67,3 +67,10 @@ pnpm test tests/host/fs/workspace-fence.spec.ts tests/host/delegation/no-progres
 ## 已修判定
 
 同一命令下：owner 仍可读 methods/attachments/wiki 并可用 `timeout:-1`；duty 读这三个根被拒、缺省/1..120 秒 timeout 放行而越界值被拒且不执行工具、连续 5+ 次拒绝不产生 no-progress notice 或 hard stop；投影盘与公开 pack 面 duty 仍可读。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/host/fs/workspace-fence.ts`、`packages/company-pack/src/host/delegation/no-progress-gate.ts`、`packages/company-pack/src/host/delegation/duty-tool-guard.ts`、`packages/company-pack/src/lib/company/duty-session.ts`、`packages/company-pack/src/index.ts` 及对应三份 spec
+- 红：修复前 `pnpm test tests/host/fs/workspace-fence.spec.ts tests/host/delegation/no-progress-gate.spec.ts tests/host/delegation/duty-tool-guard.spec.ts` → 3 failed / 32 passed
+- 绿：接回 duty 判据与三处消费后同一命令 → 3 files / 35 tests passed
+- 提交：commit ed6cbaa3

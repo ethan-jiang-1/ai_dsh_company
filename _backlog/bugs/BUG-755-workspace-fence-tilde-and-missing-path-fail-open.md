@@ -1,14 +1,14 @@
 ---
-status: 修复就绪
+status: 修复已落地
 severity: P0
 opened: 2026-12-18
 ---
 
 # BUG-755：工作区围栏对 `~` 与 glob/grep 缺 `path` fail-open：可读真实 HOME 或绕过 cwd 边界
 
-> 严重级别：P0（阻断）｜发现：2026-12-18｜状态：修复就绪｜授权：用户 2026-12-18（RFC 批准 S0 全批）
+> 严重级别：P0（阻断）｜发现：2026-12-18｜状态：修复已落地｜授权：用户 2026-12-18（RFC 批准 S0 全批）
 >
-> **留痕**：commit — 修复提交回填 sha
+> **留痕**：commit 634c3c0a
 
 ## 症状
 
@@ -66,3 +66,10 @@ pnpm test tests/host/fs/workspace-fence-rules.spec.ts tests/host/fs/workspace-fe
 ## 已修判定
 
 `fenceVerdict` 拒绝 `~` / `~/…`（含 apply_patch 路径），对 `glob`/`grep` 缺 path 按 cwd 判并在 cwd 越界或缺失时拒绝；真 ToolRuntime 接线在相同输入下返回 deny、不调用下层工具；同一条测试命令修复前红、修复后绿。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/host/fs/workspace-fence-rules.ts`（判据）与 `tests/host/fs/workspace-fence-rules.spec.ts`、`tests/host/fs/workspace-fence.spec.ts`
+- 红：修复前 `pnpm test tests/host/fs/workspace-fence-rules.spec.ts tests/host/fs/workspace-fence.spec.ts` → 3 failed / 47 passed（`read:~`、缺 path 的 glob、接线 `~` 都返回 allow）
+- 绿：接回 `~` 拒绝与 cwd 缺省判定后同一条命令 → 2 files / 50 tests passed
+- 提交：commit 634c3c0a

@@ -1,14 +1,14 @@
 ---
-status: 修复就绪
+status: 修复已落地
 severity: P1
 opened: 2026-12-18
 ---
 
 # BUG-758：`pnpm e2e:clean --apply` 删除整个 runtime/e2e，运行中的 team-sim 会被一并删除
 
-> 严重级别：P1（重要）｜发现：2026-12-18｜状态：修复就绪｜授权：用户 2026-12-18（RFC 批准 S0 全批）
+> 严重级别：P1（重要）｜发现：2026-12-18｜状态：修复已落地｜授权：用户 2026-12-18（RFC 批准 S0 全批）
 >
-> **留痕**：commit — 修复提交回填 sha
+> **留痕**：commit ce36e4bb
 
 ## 症状
 
@@ -64,8 +64,17 @@ pnpm test tests/tools/e2e-runtime.spec.ts
 - `tools/repo/e2e-clean.ts` 从 `readdirSync(e2eRoot)` 收集顶层项与大小，调用规划函数后逐项删除；保留 `runtime/e2e/team-sim`，在 dry-run/apply 都打印“保留”；其余现有清理与活进程阻塞语义不变。
 - **不改面**：不删除 `team-sim`，不试图自动停其节点；不修改 `--legacy` 路径；不碰 `vendor/dsh`。
 - **材料性判断**：P1 工具数据保护修复；用户 2026-12-18 已批准 RFC 的 S0 全批。
-- **测试**：`planE2eClean` 顶层项多例（home/workspace/README/team-sim、仅 team-sim、空输入）；CLI 由同一函数驱动，dry-run/apply 的真实路径留给 S0 手工复核与 S1 场景。
+- **测试**：`planE2eClean` 顶层项多例（home/workspace/README/team-sim、仅 team-sim、空输入）；CLI 由同一函数驱动，真实 `--apply` 路径已手工复核（见修复证据）。
 
 ## 已修判定
 
 同一命令下：`planE2eClean` 对含 team-sim 的输入返回 `keptTeamSim: true` 且 `deletePaths` 不含它、bytes 只计将删除的项；`e2e-clean.ts` 使用该计划逐项删除，不再整树 `rmSync`；`home`/`workspace` 等其它顶层项仍被清理。
+
+## 修复证据
+
+- 改动面：`tools/lib/core/e2e-runtime.ts`、`tools/repo/e2e-clean.ts` 与 `tests/tools/e2e-runtime.spec.ts`
+- 红：修复前 `pnpm test tests/tools/e2e-runtime.spec.ts` → 1 failed / 7 passed（`team-sim` 被列入 deletePaths）
+- 绿：接回规划保护与逐项删除后同一命令 → 1 file / 8 tests passed
+- 提交：commit ce36e4bb
+
+真实 CLI 复核（2026-12-18）：临时建 `runtime/e2e/home/sentinel.txt` 与 `runtime/e2e/team-sim/sentinel.txt`，运行 `pnpm e2e:clean --apply` 后 `home` 删除、`team-sim` 哨兵保留；测试夹具随后移除（全量 `pnpm test` 不生成仓根盘）。

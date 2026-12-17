@@ -10,10 +10,10 @@
 
 | 缺陷卡 | 严重级 | 状态 | 一句话 |
 |---|---|---|---|
-| [BUG-755](BUG-755-workspace-fence-tilde-and-missing-path-fail-open.md) | P0 | 修复就绪 | 工作区围栏把 `~` 当工作区相对路径，且 `glob`/`grep` 缺 `path` 直接放行，可读真实 HOME 或绕过 cwd 边界 |
-| [BUG-756](BUG-756-duty-scope-read-roots-timeout-no-progress.md) | P1 | 修复就绪 | duty 读根继承 owner 的 methods/attachments/wiki、`ask_user_question` 可用 `timeout:-1`、5 个 deny 触发 no-progress 硬停 |
-| [BUG-757](BUG-757-company-disk-independence-gate-missing.md) | P0 | 修复就绪 | 节点/值班盘无独立根启动门禁，可嵌在 boot 或已初始化祖先下被错锚；仓根 `.dsh-company` 仍在祖先链上 |
-| [BUG-758](BUG-758-e2e-clean-deletes-running-team-sim.md) | P1 | 修复就绪 | `e2e:clean --apply` 删除整个 `runtime/e2e`，含运行中的 `team-sim` 多节点开发态 |
+| [BUG-755](BUG-755-workspace-fence-tilde-and-missing-path-fail-open.md) | P0 | 修复已落地 | 工作区围栏把 `~` 当工作区相对路径，且 `glob`/`grep` 缺 `path` 直接放行，可读真实 HOME 或绕过 cwd 边界 |
+| [BUG-756](BUG-756-duty-scope-read-roots-timeout-no-progress.md) | P1 | 修复已落地 | duty 读根继承 owner 的 methods/attachments/wiki、`ask_user_question` 可用 `timeout:-1`、5 个 deny 触发 no-progress 硬停 |
+| [BUG-757](BUG-757-company-disk-independence-gate-missing.md) | P0 | 修复已落地 | 节点/值班盘无独立根启动门禁，可嵌在 boot 或已初始化祖先下被错锚；仓根 `.dsh-company` 已在祖先链上清除 |
+| [BUG-758](BUG-758-e2e-clean-deletes-running-team-sim.md) | P1 | 修复已落地 | `e2e:clean --apply` 删除整个 `runtime/e2e`，含运行中的 `team-sim` 多节点开发态 |
 
 > 本页仅登记活跃缺陷卡、单调编号水位与建卡模板（受 `doc-budget` 活跃索引上限约束）；已修与撤回缺陷清单见 [`_archive/fixed_bugs/`](../_archive/fixed_bugs/README.md)，挂起缺陷见 [`_archive/suspended_bugs/`](../_archive/suspended_bugs/README.md)，历史批次记录与已剪枝 L2 原文按需运行 `pnpm backlog:history -- BUG-NNN`。
 
