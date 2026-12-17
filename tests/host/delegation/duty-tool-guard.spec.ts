@@ -5,6 +5,7 @@
  * 证明：真 `ToolRuntime` 的同步 `tools.guard()` 按 agent 区分 duty；被拒调用不进入工具执行。
  * 不证明：vendor timed ask 在真实浏览器中的 120 秒收尾（S1 keyless 车道与真 key 认证另证）。
  */
+// 负例留证 2026-12-18：BUG-756 —— 去掉 duty 的 timeout 守卫或允许 -1 ⇒ duty 被拒/owner 仍放行断言红；接回即绿。
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'

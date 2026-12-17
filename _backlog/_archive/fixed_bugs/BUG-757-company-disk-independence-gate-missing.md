@@ -1,12 +1,12 @@
 ---
-status: 修复已落地
+status: 已修
 severity: P0
 opened: 2026-12-18
 ---
 
 # BUG-757：公司盘独立性无启动门禁：节点/值班投影盘可嵌在 boot 或已初始化祖先盘下而被错锚
 
-> 严重级别：P0（阻断）｜发现：2026-12-18｜状态：修复已落地｜授权：用户 2026-12-18（RFC 批准 S0 全批）
+> 严重级别：P0（阻断）｜发现：2026-12-18｜状态：已修｜授权：用户 2026-12-18（RFC 批准 S0 全批）｜审查：agent（独立盲审）— s0-blind-review：B1/B2 cleared；B3 旧 owner Note 更新并互链后无剩余 blocker（2026-12-18）
 >
 > **留痕**：Note notes/implemented/architecture/2026-12-18-company-disk-independence-gate.md
 
@@ -79,7 +79,7 @@ pnpm test tests/host/workspace/company-disk-independence.spec.ts
 
 - 改动面：`packages/company-pack/src/host/workspace/company-disk-independence.ts`（判据）与 `tests/host/workspace/company-disk-independence.spec.ts`
 - 红：修复前 `pnpm test tests/host/workspace/company-disk-independence.spec.ts` → 3 failed / 1 passed（嵌套祖先、boot 包含、缺 bundle 均被放行）
-- 绿：接回独立盘判据后同一命令 → 1 file / 4 tests passed
+- 绿：接回独立盘判据后 `pnpm test tests/host/workspace/company-disk-independence.spec.ts` → 1 file / 4 tests passed
 - 提交：commit 4c000bfb
 
 盲审 B1 追加：根盘重生修复与 verify 门禁的提交见 `81561fd0`；该提交在真实根盘存在时令 `pnpm verify --only company-skeleton` 红，归档后绿。

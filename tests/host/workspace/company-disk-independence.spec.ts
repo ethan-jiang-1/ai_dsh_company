@@ -6,6 +6,7 @@
  * 证明：纯判据与真 resolver 组合在真临时目录上能拒绝嵌套/缺身份盘。
  * 不证明：dev:team 真实启动拓扑（S1 车道在进程级另证）。
  */
+// 负例留证 2026-12-18：BUG-757 —— 去掉严格祖先扫描或 boot 包含检查 ⇒ 嵌套盘拒绝断言红；接回即绿。
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'

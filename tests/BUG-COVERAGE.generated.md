@@ -7,10 +7,10 @@
 
 | 指标 | 数量 |
 |---|---|
-| 已修卡 | 705 |
-| 有具名守卫 | 600 |
+| 已修卡 | 709 |
+| 有具名守卫 | 604 |
 | 无具名守卫 | 105 |
-| 覆盖率 | 85.1% |
+| 覆盖率 | 85.2% |
 
 ## 守卫 → 事故（反查，按承接事故数倒序）
 
@@ -29,12 +29,12 @@
 | tests/client/wiring/attention.spec.ts | 14 | 295、299、312、319、320、325、328、331、359、388、401、432、436、557 |
 | tests/client/cultivation/cultivation-data.spec.ts | 12 | 291、298、302、306、321、322、355、400、452、662、666、711 |
 | tests/host/delegation/company-session-pulse.spec.ts | 11 | 433、434、435、436、437、446、456、493、524、525、526 |
+| tests/host/fs/workspace-fence.spec.ts | 11 | 429、459、527、672、695、696、697、698、716、755、756 |
 | tests/lib/docs/requirements-check.spec.ts | 11 | 160、169、338、370、382、420、491、492、504、505、543 |
 | tests/client/contract/attention-history.spec.ts | 10 | 292、304、323、332、450、458、473、540、621、624 |
 | tests/host/commands/req-command.spec.ts | 10 | 057、058、060、343、374、420、513、543、661、685 |
 | tests/repo/structure/dev-entry-guards.spec.ts | 10 | 283、284、285、287、289、531、537、538、539、580 |
 | tests/client/startup/strategy-panel.spec.ts | 9 | 297、301、394、419、439、451、564、582、628 |
-| tests/host/fs/workspace-fence.spec.ts | 9 | 429、459、527、672、695、696、697、698、716 |
 | tests/client/contract/workspace-text.spec.ts | 8 | 297、298、394、473、490、518、558、563 |
 | tests/client/cultivation/cultivation-compose-context.spec.ts | 8 | 350、396、397、468、485、490、541、562 |
 | tests/client/tabs/deliverables-tab-states.spec.ts | 8 | 298、310、395、398、412、418、447、517 |
@@ -78,6 +78,7 @@
 | tests/client/wiring/instance-guard.spec.ts | 4 | 364、397、403、551 |
 | tests/client/wiring/sidebar-tree-keyboard.spec.ts | 4 | 570、606、614、620 |
 | tests/host/commands/command-language.spec.ts | 4 | 338、510、514、576 |
+| tests/host/fs/workspace-fence-rules.spec.ts | 4 | 527、678、716、755 |
 | tests/host/prompt/delegation-contracts.spec.ts | 4 | 072、077、079、470 |
 | tests/host/prompt/handbook.spec.ts | 4 | 047、342、470、683 |
 | tests/host/run-bundle/bundle-manifest.spec.ts | 4 | 148、255、256、279 |
@@ -101,7 +102,6 @@
 | tests/client/wiring/session-archive-fallback.spec.ts | 3 | 573、620、690 |
 | tests/host/commands/signoff-language.spec.ts | 3 | 367、389、514 |
 | tests/host/cultivation/cultivation-context.spec.ts | 3 | 405、498、499 |
-| tests/host/fs/workspace-fence-rules.spec.ts | 3 | 527、678、716 |
 | tests/host/ledger/governance-export.spec.ts | 3 | 114、147、377 |
 | tests/host/run-bundle/bootstrap.spec.ts | 3 | 128、143、507 |
 | tests/host/run-bundle/write-gate.spec.ts | 3 | 144、149、405 |
@@ -171,6 +171,8 @@
 | tests/host/contract/structure-agreement.spec.ts | 1 | 181 |
 | tests/host/cultivation/revoke-journal.spec.ts | 1 | 033 |
 | tests/host/delegation/delegation-terminal.spec.ts | 1 | 526 |
+| tests/host/delegation/duty-tool-guard.spec.ts | 1 | 756 |
+| tests/host/delegation/no-progress-gate.spec.ts | 1 | 756 |
 | tests/host/delegation/workflow-runs.spec.ts | 1 | 126 |
 | tests/host/index/host-loader-and-testkit.spec.ts | 1 | 030 |
 | tests/host/index/inject-reentrancy.spec.ts | 1 | 074 |
@@ -179,6 +181,7 @@
 | tests/host/startup/startup-store.spec.ts | 1 | 123 |
 | tests/host/startup/startup-watch.spec.ts | 1 | 532 |
 | tests/host/startup/startup-workspace.spec.ts | 1 | 685 |
+| tests/host/workspace/company-disk-independence.spec.ts | 1 | 757 |
 | tests/lib/accounting/budget.spec.ts | 1 | 360 |
 | tests/lib/company/charter-docs.spec.ts | 1 | 592 |
 | tests/lib/deliverables/deliverables-catalog.spec.ts | 1 | 502 |
@@ -212,6 +215,7 @@
 | tests/tools/coverage-ratchet-retry.spec.ts | 1 | 665 |
 | tests/tools/deliverables.spec.ts | 1 | 381 |
 | tests/tools/dev-instance.spec.ts | 1 | 667 |
+| tests/tools/e2e-runtime.spec.ts | 1 | 758 |
 | tests/tools/markdown-lines-parity.spec.ts | 1 | 381 |
 | tests/tools/markdown-table-parity.spec.ts | 1 | 356 |
 | tests/tools/meta-shape-parity.spec.ts | 1 | 371 |
@@ -936,3 +940,7 @@
 | 714 | 2026-12-14 | tests/host/commands/prd-gate.spec.ts |
 | 715 | 2026-12-14 | tests/host/contract/tool-pipeline-testkit.spec.ts；tests/host/delegation/subagent-retry.spec.ts |
 | 716 | 2026-12-16 | tests/host/fs/workspace-fence-rules.spec.ts；tests/host/fs/workspace-fence.spec.ts |
+| 755 | 2026-12-18 | tests/host/fs/workspace-fence-rules.spec.ts；tests/host/fs/workspace-fence.spec.ts |
+| 756 | 2026-12-18 | tests/host/delegation/duty-tool-guard.spec.ts；tests/host/delegation/no-progress-gate.spec.ts；tests/host/fs/workspace-fence.spec.ts |
+| 757 | 2026-12-18 | tests/host/workspace/company-disk-independence.spec.ts |
+| 758 | 2026-12-18 | tests/tools/e2e-runtime.spec.ts |

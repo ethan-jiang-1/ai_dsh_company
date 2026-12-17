@@ -10,23 +10,9 @@
 
 | 缺陷卡 | 严重级 | 状态 | 一句话 |
 |---|---|---|---|
-| [BUG-755](BUG-755-workspace-fence-tilde-and-missing-path-fail-open.md) | P0 | 修复已落地 | 工作区围栏把 `~` 当工作区相对路径，且 `glob`/`grep` 缺 `path` 直接放行，可读真实 HOME 或绕过 cwd 边界 |
-| [BUG-756](BUG-756-duty-scope-read-roots-timeout-no-progress.md) | P1 | 修复已落地 | duty 读根继承 owner 的 methods/attachments/wiki、`ask_user_question` 可用 `timeout:-1`、5 个 deny 触发 no-progress 硬停 |
-| [BUG-757](BUG-757-company-disk-independence-gate-missing.md) | P0 | 修复已落地 | 节点/值班盘无独立根启动门禁，可嵌在 boot 或已初始化祖先下被错锚；仓根 `.dsh-company` 已在祖先链上清除 |
-| [BUG-758](BUG-758-e2e-clean-deletes-running-team-sim.md) | P1 | 修复已落地 | `e2e:clean --apply` 删除整个 `runtime/e2e`，含运行中的 `team-sim` 多节点开发态 |
+| （无） | — | — | — |
 
 > 本页仅登记活跃缺陷卡、单调编号水位与建卡模板（受 `doc-budget` 活跃索引上限约束）；已修与撤回缺陷清单见 [`_archive/fixed_bugs/`](../_archive/fixed_bugs/README.md)，挂起缺陷见 [`_archive/suspended_bugs/`](../_archive/suspended_bugs/README.md)，历史批次记录与已剪枝 L2 原文按需运行 `pnpm backlog:history -- BUG-NNN`。
-
-## 本轮修复交接（S0，2026-12-18）
-
-授权 = 用户 2026-12-18 批准 RFC 的 S0 全批；状态/证据以各卡为准。批次当前包含 BUG-755 / BUG-756 / BUG-757 / BUG-758；S0 其余安全债按同批继续立卡。全批结案迁入归档池后本节随卡移出本页。
-
-| 组 | 卡 | 共同根因 | 修法（唯一事实源） | 顺序 | 证据 |
-|---|---|---|---|---|---|
-| A | BUG-755 | 围栏判据把无显式路径与 `~` 相对路径当放行 | `workspace-fence-rules.ts` 前导 `~` 拒绝 + glob/grep 缺省 cwd 判定 | 1 | commit `634c3c0a` |
-| B | BUG-756 | 没有 duty 作用域，权限/超时/失败阈值只按 company preset 分类 | `isDutySessionId` 单源；围栏 allowed roots 分流 + duty tool guard + no-progress 豁免 | 2 | 本轮 |
-| C | BUG-757 | resolver 被当作启动身份门禁用，缺独立盘判据与祖先扫描 | `companyDiskIndependenceProblem` 判据 + S1/S4 启动器消费 + 移走仓根盘 | 3 | 本轮 |
-| D | BUG-758 | e2e 清理按整树删除、活性检查只覆盖 home | `planE2eClean` 顶层保护名单 + CLI 逐项删除 | 4 | 本轮 |
 
 ## frontmatter 与模板
 

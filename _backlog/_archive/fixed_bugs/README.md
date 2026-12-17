@@ -1,11 +1,15 @@
 # fixed_bugs/ · 已修复缺陷卡（L0 热池）
 
-从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 108 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
+从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 112 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
 
 ## L0 热池清单（按编号倒序）
 
 | BUG | 状态 | opened | 标题 |
 |---|---|---|---|
+| [BUG-758](BUG-758-e2e-clean-deletes-running-team-sim.md) | 已修 | 2026-12-18 | BUG-758：`pnpm e2e:clean --apply` 删除整个 runtime/e2e，运行中的 team-sim 会被一并删除 |
+| [BUG-757](BUG-757-company-disk-independence-gate-missing.md) | 已修 | 2026-12-18 | BUG-757：公司盘独立性无启动门禁：节点/值班投影盘可嵌在 boot 或已初始化祖先盘下而被错锚 |
+| [BUG-756](BUG-756-duty-scope-read-roots-timeout-no-progress.md) | 已修 | 2026-12-18 | BUG-756：duty 作用域缺边界：读根继承 owner 的 methods/attachments/wiki，`ask_user_question` 可用 `timeout:-1`，5 个 deny 触发 no-progress 硬停 |
+| [BUG-755](BUG-755-workspace-fence-tilde-and-missing-path-fail-open.md) | 已修 | 2026-12-18 | BUG-755：工作区围栏对 `~` 与 glob/grep 缺 `path` fail-open：可读真实 HOME 或绕过 cwd 边界 |
 | [BUG-716](BUG-716-playwright-run-code-fence-escape.md) | 已修 | 2026-12-16 | BUG-716：公司会话挂上的 Playwright `browser_run_code_unsafe` 不经围栏，能在宿主进程读写公司盘外文件 |
 | [BUG-683](BUG-683-handbook-boot-workspace-override-cross-leak.md) | 已修 | 2026-12-14 | BUG-683：`handbook.ts` 在插件启动期单次锁定 `overrides/AGENTS.md`，跨工作区切盘时泄漏启动盘覆盖手册并忽略当前会话工作区覆盖 |
 | [BUG-685](BUG-685-command-startup-subdir-bypasses-block.md) | 已修 | 2026-12-14 | BUG-685：`command-workspace` 与 `startup-workspace` 未上溯公司盘根，子目录会话绕过 `v99`/损坏工作区停写保护并污染子目录 |

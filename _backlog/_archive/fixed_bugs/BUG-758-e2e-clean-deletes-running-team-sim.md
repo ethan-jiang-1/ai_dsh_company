@@ -1,12 +1,12 @@
 ---
-status: 修复已落地
+status: 已修
 severity: P1
 opened: 2026-12-18
 ---
 
 # BUG-758：`pnpm e2e:clean --apply` 删除整个 runtime/e2e，运行中的 team-sim 会被一并删除
 
-> 严重级别：P1（重要）｜发现：2026-12-18｜状态：修复已落地｜授权：用户 2026-12-18（RFC 批准 S0 全批）
+> 严重级别：P1（重要）｜发现：2026-12-18｜状态：已修｜授权：用户 2026-12-18（RFC 批准 S0 全批）｜审查：agent（独立盲审）— s0-blind-review：B1/B2 cleared；B3 旧 owner Note 更新并互链后无剩余 blocker（2026-12-18）
 >
 > **留痕**：commit ce36e4bb
 
@@ -74,7 +74,7 @@ pnpm test tests/tools/e2e-runtime.spec.ts
 
 - 改动面：`tools/lib/core/e2e-runtime.ts`、`tools/repo/e2e-clean.ts` 与 `tests/tools/e2e-runtime.spec.ts`
 - 红：修复前 `pnpm test tests/tools/e2e-runtime.spec.ts` → 1 failed / 7 passed（`team-sim` 被列入 deletePaths）
-- 绿：接回规划保护与逐项删除后同一命令 → 1 file / 8 tests passed
+- 绿：接回规划保护与逐项删除后 `pnpm test tests/tools/e2e-runtime.spec.ts` → 1 file / 8 tests passed
 - 提交：commit ce36e4bb
 
 真实 CLI 复核（2026-12-18）：临时建 `runtime/e2e/home/sentinel.txt` 与 `runtime/e2e/team-sim/sentinel.txt`，运行 `pnpm e2e:clean --apply` 后 `home` 删除、`team-sim` 哨兵保留；测试夹具随后移除（全量 `pnpm test` 不生成仓根盘）。
