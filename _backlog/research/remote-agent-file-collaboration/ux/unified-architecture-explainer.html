@@ -499,6 +499,14 @@
 <main class="container">
 
   <section class="hero">
+    <p class="hero-sub" style="background:#fff7ed;border:1px solid #fdba74;padding:10px 14px;border-radius:10px">
+      <strong>2026-12-17 S1 前置验证修订</strong>：本图解是验证前的 v4.0 视图。provider capabilities、席位路由、答复归属/归档、取消/重启、锚点规则、dev:team 与次日发现等条款已经变更；实施以
+      <a href="../2026-12-17-final-unified-node-architecture.md">定稿 §11</a> 和
+      <a href="../2026-12-17-s1-verification.md">S1 验证报告</a> 为准。
+    </p>
+  </section>
+
+  <section class="hero">
     <h1>定稿：一间常驻办公室 + 一张席位表 + 一条原生的「打电话」缝 + 一个薄前台</h1>
     <p class="hero-sub">
       每个人都有一个<strong>24 小时开灯的 DSH 常驻节点</strong>（独立进程 + 独立公司盘），笔记本、家里电脑或手机只是浏览器遥控器。CEO 照常调现有的 <code>cfo</code> 工具——只是当 CFO 在别的节点时，这个调用经 <strong><code>company-node</code> subagent provider</strong> 转到 CFO 节点的<strong>值班会话</strong>，由它带「非终局」标签代答；需要本人拍板的事挂起，等本人第二天打开自己的节点作答。节点之间只靠一个<strong>薄前台</strong>（三张表的 <code>node:sqlite</code>）传话和同步共享文件。模型面零改动，路径原位不动，Mac 一条命令同构开发。

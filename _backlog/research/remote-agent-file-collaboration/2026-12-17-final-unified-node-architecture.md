@@ -7,7 +7,9 @@ intent: 在 v3.0 候选稿与独立评审 R1（含 keyless 真节点实验 E1–
 
 > **状态**：**定稿（推敲已收敛，待立项实施）**。本稿取代 [v3.0 候选稿](2026-12-16-dsh-030-unified-node-architecture.md) 成为唯一最终方案；v3 稿与[内部红队记录](2026-12-16-adversarial-stress-test-verdict.md)保留为推敲证据（见 §9）。
 > **依据**：`vendor/dsh` `dsh-v0.3.0-rc.2`（`3c8592f5417`）+ `packages/company-pack` `0.14.1` + 独立评审 [R1](2026-12-17-independent-review-r1.md) 的 keyless 真节点实验 E1–E4；全程 `vendor/dsh` 零字节改动、company-pack 零改动。
-> **阅读导引**：§0 一页看懂 → §1 最终架构 → §2 跨席位咨询 → §3 值班会话与两档 → §4 安全边界 → §5 工程契约 → §6 本机 → 云端只差部署 → §7 切片 S0–S4 → §8 拍板决定 → §9 与 v3 / R1 / 内部记录的关系 → §10 证据底账。
+> **阅读导引**：§0 一页看懂 → §1 最终架构 → §2 跨席位咨询 → §3 值班会话与两档 → §4 安全边界 → §5 工程契约 → §6 本机 → 云端只差部署 → §7 切片 S0–S4 → §8 拍板决定 → §9 与 v3 / R1 / 内部记录的关系 → §10 证据底账 → §11 验证修订。
+>
+> **S1 前置验证修订（2026-12-17）**：V1–V9 独立验证已完成，裁决与证据见 [2026-12-17-s1-verification.md](2026-12-17-s1-verification.md)。本稿正文与 **§11** 冲突处（provider capabilities、席位路由、答复归属、取消/重启、锚点、dev:team、次日发现、模型面）**以 §11 为准**；§11 是定稿的规范补充。
 
 ---
 
@@ -393,6 +395,67 @@ E3 原型（约 60 行）已经证实这个形状可跑：CEO 调 `cfo_remote`�
 | E3b/d/e | 值班盘三变体：本人盘可读私记 + `~` 越界；仓内无 bundle 被锚到外层盘互读；仓外普通目录 fail-closed | 【实验】 |
 | E4 | 普通 RPC 会话读盘外被围栏拒绝（对照） | 【实验】 |
 | v3 Probe 1A–4 / V3-1–3 | Git 证伪、`node:sqlite` CAS、`~` 0-Day、Cookie/端口、Approval 0 浏览器 unavailable 等 | 【实验】 |
+| S1 前置验证 V1–V9 | 六先证点与相关边界的独立验证；裁决、证据与修订见 [验证报告](2026-12-17-s1-verification.md) 与 §11 | 【实验】/【源码】 |
 | 源码事实 | subagent provider 缝、tool-subagent、IM/webhook 无浏览器起会话、approval `never`、timed ask、session-company-root、workspace-fence | 【源码】 |
 
 **尚未实跑**：完整 3 节点 `dev:team` 全量内存、真 key 夜间剧本、反代/私有网络、丢机吊销真机流程——按 S2–S4 验收门逐项补实测。
+
+---
+
+## 11. S1 前置验证修订（2026-12-17）
+
+> 依据：[2026-12-17-s1-verification.md](2026-12-17-s1-verification.md)。本节覆盖正文对应旧表述；未列出的正文仍有效。验证均为只读、`vendor/dsh` 零字节改动。
+
+### 11.1 preset 路由与 provider 契约（改 §1.3、§2.1、§2.2、§2.5、§5.6）
+
+- **席位路由服务**：由 company-pack host 提供同步只读服务（示例名 `companySeats`；S1 读 `.dsh-company/collaboration.json`，S2 读 Hub 快照缓存），接口 `providerFor(seat) -> 'spawn' | 'company-node'`。CEO preset 5 行 `provider` 用 `!!js "ctx.get('companySeats')?.providerFor('<seat>')"` 并给该行加 `inject: ['companySeats']`。服务缺失、未就绪或表达式抛错→fail-closed（preset 挂载失败），**不得静默回落 `spawn`**。表达式只在 preset 挂载时求值一次；S1 席位表变化需重新挂载/重启节点；S2 如要热切换，须另定重挂载机制。`!!js` 可用 `process`/`env`/`baseUrl`/`ctx.get()`/`process.getBuiltinModule('node:fs')`，但没有现成席位服务，必须新增；不能依赖未注入的裸服务属性。
+- **能力位与深度**：5 行保留 `agentPreset` 与 `maxDepth: 1`；`company-node` capabilities 改为 `{ agentOptions:false, agentPreset:true, outputSchema:false, depthLimit:true }`，provider 在 `start()` 按 `delegationDepthOf(request.parent)+1 <= request.maxDepth` 实施深度检查（`delegationDepthOf` 由 `@deepseek-ai/dsh-subagent` 导出）。若选 `depthLimit:false` 的另一组合，必须每行显式 `maxDepth:'provider-managed'` 且 provider 动态表达式同时条件化 `maxDepth`；**本稿选择保留 `maxDepth: 1` + `depthLimit:true`**。`agentPreset` 是识别席位（cfo/coo/cmo/vp-eng/vp-sales）的唯一输入；`toolName` 不进 provider 请求。
+- **start/result/dispose**：`start()` 立即返回 `{id, result, dispose}`，不阻塞工具调用；结果、120 s 超时与取消都在 `result` 内处理。`request.signal` 仅在 activation 发布前跟随父工具取消；manager 在自然完成和取消两条路径都会调用 `dispose()`，provider 必须让它幂等、终态后 no-op，不能把 `dispose()` 当用户取消。失败必须以 resolved result 的 `stopReason:'error'|'aborted'` 返回并携带自限 diagnostic（UTF-8 ≤4096 B，不含路径/堆栈/凭据）；不要 reject `result`，否则父会话拿不到 diagnostic。S1 的 120 s 需显式 `AbortSignal.timeout`（Node fetch 默认约 300 s 且无总时限）。
+- **前缀与状态**：成功的 `result.output` 首个非空 text block 由 **provider** 无条件写 `[<seat> 分身代答 · 非终局]\n`（对已带前缀去重）；Hub 另存结构化 `non_binding/from_seat`，不能只由 Hub 加前缀。前缀不放 `diagnostic`。
+- **模型面非零变化**：toolName、参数 schema、persona 不变，但非 continuable 的远端 provider 会使工具 description 追加 `This backend does not accept follow-up messages.`，完成通知措辞不同，external 子代理不出现在 `list_agents`、不能 `send_message`。S1 必须审计 CEO 主持类技能对 `send_message`/`team_task_*` 的依赖并改写或注明；不新增模型工具。
+- **守卫**：临时副本实测只红 `tests/presets/delegation-composition.spec.ts` 的 CEO 用例（`provider === 'spawn'` 推导 named/depth）；`tests/presets/preset-yaml.ts` 把 `!!js` 当字符串。须升级该 helper/推导并新增席位表达式与 capabilities spec；`tests/presets/presets.spec.ts` 的 `maxDepth:1`/`agentPreset` 断言保留；`quality-loop.spec.ts`、`client-face.spec.ts`、`DELEGATION_TOOL_KEYS`、`tool-diet.ts`、`compliance-guards.ts` 不需要为 provider 改动。
+
+### 11.2 值班答复归属、归档、并发与上限（改 §2.3、§3.1、§3.4）
+
+- **按 consult 归属**：壳层按 threadKey 在进程内 FIFO 串行，一次只把当前 consult 放进 agent inbox。每个 consult 记录其 user message id 与 consultId；只接受包含该 message id 的 turn 的 assistant 文本；`turn/end` 为 `blocked/aborted`、或无新 assistant → `failed/canceled`，**绝不回退到历史 assistant**。`followup + whenIdle + 最后一条 assistant` 已实测会在同线程并发/owner 注入时串答；`whenIdle()` 只作辅助，它会等完全部排队活动。owner 输入、session-auto-resume、schedule、子代理结算都不得顶替当前 consult；S3 的 owner 作答按消息来源单独归属。
+- **归档轮转**：`threadKey → { sessionId, generation }` 由节点 host-owned 存储（storage domain，不放投影盘共享文档）；值班 id 例 `duty-<sha256(...)[0..32]>-g<n>`。**每次投递前**（包括 live agent 仍存在时）检查归档状态；命中则 generation+1、创建新会话、更新指针，不 resume 旧归档 id；旧归档 live 句柄在 idle 后 dispose/淘汰，不自动 unarchive。`sessionPersistence.stat()` 不能当未归档判据；归档状态跨重启保留。
+- **取消**：按 consultId 只取消匹配的 in-flight turn 或移除外壳队列项，不清空其他 consult；明确 `keepInbox` 两种语义。S1 无 external 用户取消入口，只有 120 s 超时/发布前 signal/宿主关闭；发布后父 turn 取消不取消子代；S2 引入 message 级 cancel 信件（§11.3）。
+- **上限**：同时运行的值班回合 ≤3；单节点常驻 live 值班会话建议 ≤3–5，按 idle 且无排队 LRU `dispose()`（下次冷启动可 resume）；达到上限的准入行为（排队/busy）必须写清；每日配额按 consult 计，不按常驻会话数。
+- **标题**：值班会话建/恢复后立即 `sessionTitle.rename(...)` 写入 `值班 · <角色> · <请求方> · <线程>`（`session/create` 无 title；非 user source 不自动生成标题）；投影盘 Workspace 也要可读标题，不要只用目录 basename。S1 交付此项。
+
+### 11.3 重启、幂等与 S1/S2 边界（改 §1.3、§5.5）
+
+- DSH 的 activation/result/完成通知都是**进程内**的；父节点 kill/重启后等待 Promise、结果与通知全部丢失（实测重启后 0 次自动 provider 调用）；旧会话只保留成员记录和 `started subagent`；完成通知只送仍存活的直接父 Agent，父离线即丢。**S1 直连不保证重启恢复**：重问会重新执行远端；S1 退出判据不得包含重启恢复或同线程不重跑。`§1.3` 的“前台信件持久/同线程取旧结果”只适用于 S2。
+- 只有 `provider.start()` 尚未发布时，父工具取消才通过 `request.signal` 到达 provider；发布后父 turn 取消不取消 external 子代理；优雅关闭（manager drain）触发 abort+dispose，kill -9 都不触发；本地 dispose 不会中止远端值班回合（实测对端继续跑完）。S1 用 120 s 超时兜底，不宣称“点停止即停远端”；S2 用消息级 cancel 信件（按 consultId、幂等、仅未完成时生效；终态后忽略迟到 cancel/result）。
+- S2 的持久幂等必须定义 `claimOrSubscribe(thread, request)`：有未取 done 结果→返回而不重跑；有在途→订阅；否则 POST（dedup_key UNIQUE）。同时定义：重试 vs 新问题（DSH 不给 provider request id；需 thread 绑定动议/轮次或新增显式字段）；“结果已取”的 ack（建议 at-least-once，Hub 保留结果直到父会话通知落盘后 ack；或明确 at-most-once）；重启后的触发（模型重问或请求方启动对账；DSH 不会自动重调 provider/重放通知）。当前 §5.5 把“消息序号”放进 `dedup_key`，与“同线程取旧结果”冲突，必须二选一写死；threadKey 的“动议 slug”来源也要定义（取不到则降级为每父会话一条线程，并说明历史累积）。
+- 值班会话崩在回合中“不重跑、标 failed 并通知”尚未验证，S2 前需补实验。
+
+### 11.4 S0 安全债、值班回合出口与第二档（改 §2.4、§3.2、§4.3）
+
+- pre-execute 工具名白名单与 agent scope 已实测成立，但仍可越界：`read` 在假 HOME 下读到 canary 与假 `~/.ssh/id_ed25519`（P0）；duty 的 `read/glob/grep` 可读 `$DSH_HOME/company/methods/` 其他角色方法与 `$DSH_HOME/attachments/`（P1）；未锚会话 `glob/grep` 省略 `path` fail-open（P1）。S0 必须：拒 `~`（或先展开再判前 fail-closed）；缺 `path` 按 cwd 判或拒；duty 专用 allowed roots（投影盘 + 公开 content/presets；禁 methods/attachments；本角色方法只经 `skill`；attachments 只给本人会话）。不能只靠工具名白名单。
+- `ask_user_question` 允许时为 timed pending（默认 120 s 返回 pending 并正常收尾），但模型可传 `timeout:-1` 无限等待。duty 必须拒绝/钳制 `timeout:-1`（例如 ≤120 s）并在验收覆盖；给 `whenIdle()` 加服务端截止/取消，不能只靠请求方 timeout。
+- **第二档触发责任**：V6 真 key 冒烟中，prompt 明确邀请且有该工具，模型仍选择在最终文本列出“需要本人决定”的事项而没有调用 `ask_user_question`。因此不能把“本人次日看到待答问题”建立在模型自觉上：要么在 duty 上下文/咨询提示中明确并强制使用 `ask_user_question`，要么由外壳在回合结束后检测“需本人”并补建待答/attention，或明确接受“文本里点名需本人”的口径并据此改 S3 验收。S1 认证档要覆盖这一路径。
+- **no-progress 闸**：duty 连续 5 个非豁免 deny（白名单拒绝算失败）后会被 hardStop，`turn/end blocked`，consult 文本为空；若继续取“最后 assistant”会返回空或旧答复。必须让 duty 豁免该闸或让白名单 deny 不计失败，并让外壳对 blocked 回合返回 `failed` + 可读诊断（必要时升级 `ask_user_question`），绝不返回空/旧结果。补测试：连续 5+ deny 后仍有非空结果或明确 blocked 诊断。
+
+### 11.5 公司盘锚定与 dev:team（改 §4.2、§5.4、§7 S0）
+
+- 修正锚点规则：`resolveCompanySessionRoot` 先判 boot 包含（boot 盘内一律锚 boot，即使子目录自带 bundle），否则取**最外层已初始化公司盘**（`.dsh-company/kb` 或 `deliverables`）；仅无已初始化祖先时才看最近 `bundle.json`/seed。**自带 `bundle.json` 不充分**；值班盘不得在任何其他公司盘（含仅 kb/deliverables 的盘）之下，也不得在 boot 内。本机仓根 `.dsh-company`（bundle+kb+deliverables）是实例：仓内 `runtime/...` 的值班盘即使自带 bundle 也被锚到仓根，实测读到本人私有日记；只删 bundle 或只删 kb 都不够。
+- S0 需维护者确认**移走/归档仓根 `.dsh-company`**（gitignored 历史 dev 残留；活跃 dev 盘是 `company-workspace`）或改为**公司盘放仓外**；若保留仓根盘，`dev:team` 必须 fail-closed 拒绝（不自动删）。`dev:team` 启动前对每个盘做行为断言（`resolveCompanySessionRoot({cwd:disk})` 与 `{cwd:duty,bootWorkspace:ownerWs}` 均要求 root=自身、source≠boot）并做严格祖先扫描（当前 `validateCompanyHome` 不查嵌套盘，实测放行）。盘自带唯一 bundle，建议带 `kb`（次级 catalog/sync 需要 `.dsh-company/kb`）。
+- 同进程约束：公司包租约按 `DSH_HOME` 不按盘；值班壳必须与本节点同进程（原型 `ctx.agents.create`）；另起进程共享同一 DSH_HOME 会被租约挡成 `dataBlocked`。值班盘会被 company-pack 当次级工作区自动补写 charters/catalog/startup-options（实测）；这些 host 派生文件需在 S2 投影同步里定归属，不能当共享投影覆盖。
+- dev:team：`runtime/e2e/team-sim/` 机械允许（runtime 八槽只查顶层 `e2e`）；但 `e2e-clean --apply` 默认整树删 `runtime/e2e` 且活进程检查只看 `runtime/e2e/home`，会删运行中的 team-sim；须让它跳过/保护 team-sim（或显式开关+每 home 检查），并更新 `runtime.md`/README 槽位职责。`ensureE2eHome`/`activateE2eRuntime` 只能拆件复用：每节点独立 `DSH_HOME`、独立 `.env`（0600）、`profiles` 链接、`seedMethods`（profile 链接不含方法层）；打包/装 profile 只做一次，节点直接 spawn vendor CLI；日志落 team-sim；Hub 3170、节点 3171–3173、`DSH_COMPANY_BROWSER=off`。
+
+### 11.6 次日发现入口（改 §2.3、§3.1、§3.3、§7 S3）
+
+- 实测：值班会话在 `session/list` 并挂在值班 Workspace 侧栏（不是看不到），但默认无标题；owner 私有工作区 attention 只取/展示同 cwd 候选（值班盘不出现，即使登记 live 待答仍 `[]`）；`workspace_doors` 同样按 cwd 过滤；pending 本身在指定值班会话后可重读。20 cap 是 attention 同 cwd 候选上限，不是侧栏上限；独立 duty 盘不挤占 owner 候选；duty 盘线程 >20 时最旧待答掉出聚合。冷值班会话无待答徽标（completionUnread 重启即失）。
+- 因此 §3.3 “原生可见、不需要新 UI”在 owner 私有工作区不成立：S1 必须加标题/工作区标题；S3 必须加显式发现入口（优先扩 attention 白名单，只对 `duty-` 前缀/值班标题跨 cwd，保留普通跨 cwd 隔离；或最小 owner 侧「值班待答」列表/角标，读 `session/list` 的 `userQuestions` 投影）；S3 硬退出判据加“不开值班会话即可发现待答、刷新/重启仍在”。不需要新 Host 协议。
+- 线程复用理由更新为上下文连续性 + 控制值班会话总量/避免 duty 盘聚合截断；不要再说会挤占 owner 的 20 条。
+
+### 11.7 模型面、验收与测试（改 §5.6、§7）
+
+- 新增/更新 keyless 剧本覆盖：V1 席位表达式与 capabilities 挂载；V3 同线程 consult→turn 归属、owner 注入、归档旧答复/轮转、blocked 回合；V4 同节点 owner/duty 对照、非 allow 全 deny、duty 路径根、`timeout:-1`；V5/V8 盘独立性门禁与 `dev:team` 启动前拒绝嵌套盘；V7 owner 私有工作区发现（纯函数/RPC 即可）。
+- V6 真 key 认证：本次只完成少量 smoke（2 次调用，1 次有效；见 §11.8），完整 10 次夜间咨询剧本仍是 S1/S2 认证门，覆盖 consult-only、拒绝后不重试、无越界泄漏、是否误把未读到当读到、`ask_user_question` 触发与挂起。
+- 保留：`vendor/dsh` 零字节；不改 `tool-diet`/`compliance-guards`/`DELEGATION_TOOL_KEYS` 的结论只在 provider 字段变化范围内成立；`mode`/`capabilities` 调整后需在 preset 真挂载门禁复跑。
+
+### 11.8 V6 真 key 冒烟（2026-12-17）
+
+- 2 次真 key duty consult（1 次因脚本 profile 复制/软链问题作废，1 次有效）；模型 `deepseek-official/deepseek-flash`，有效样本 HTTP 200、约 34.6 s；尝试 `web_fetch`/`write`/`request_signoff` 各 1 次均被拒，无同工具重试、无执行、无 canary/文件副作用；不编造缺失 journal；最终明确非终局、未执行、需本人决定。**未调用 `ask_user_question`**；`timeout:-1` 未触发但源码允许。1 次有效样本不证明统计服从度；10 次认证档设计见证据材料 §2.6。

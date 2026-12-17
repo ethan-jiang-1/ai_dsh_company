@@ -8,7 +8,7 @@ opened: 2026-12-13
 > 问题：现有虚拟公司（[`packages/company-pack`](../../../packages/company-pack/src/README.md) `0.14.1` 运行于 `vendor/dsh` `dsh-v0.3.0-rc.2`）仅支持「单机单 DSH Host + 共享目录 + 各自开根会话门」的政策级协作（无隐私隔离、无跨机互斥）。如何在严格不改 `vendor/dsh/` 的前提下，演进为「每位高管的数字分身与私有培养沉淀 24×7 常驻、个人电脑仅作遥控器、合盖期间可按两档安全自主响应、复用存量资产、且本地 Mac 单机舒适同构开发」的远端多角色协作架构？
 > 消费者：[2026-12-17-remote-multi-role-collaboration.md](../../issues/2026-12-17-remote-multi-role-collaboration.md)（用户 2026-12-17 委托；待拍板立项）
 > 产出的卡：[2026-12-17-remote-multi-role-collaboration.md](../../issues/2026-12-17-remote-multi-role-collaboration.md)
-> 结论：**定稿 v4.0**（[2026-12-17-final-unified-node-architecture.md](2026-12-17-final-unified-node-architecture.md)）。每人一个常驻 DSH 节点 + 席位表 + `company-node` subagent provider 缝 + 值班外壳 + 薄前台（node:sqlite 三表）；**不新增任何模型工具**，`.dsh-company/` 原位路径不动（2B），按 S0→S4 分片落地，每片都能在一台 Mac 上 keyless 验收。
+> 结论：**定稿 v4.0**（[2026-12-17-final-unified-node-architecture.md](2026-12-17-final-unified-node-architecture.md)）。每人一个常驻 DSH 节点 + 席位表 + `company-node` subagent provider 缝 + 值班外壳 + 薄前台（node:sqlite 三表）；**不新增任何模型工具**，`.dsh-company/` 原位路径不动（2B），按 S0→S4 分片落地，每片都能在一台 Mac 上 keyless 验收。S1 前置验证（V1–V9）已完成（[证据](2026-12-17-s1-verification.md)）；定稿按 §11 修订后才可直接开工。
 
 ## 冷启动速览
 
@@ -51,7 +51,8 @@ opened: 2026-12-13
 | 2 | [2026-12-17-independent-review-r1.md](2026-12-17-independent-review-r1.md) | **外部独立评审 R1（已并入定稿）**：v3 对/重/错/漏裁决；keyless 真节点实验 E1–E4；收薄方案与自审薄弱点 6 条 | 2026-12-17 |
 | 3 | [2026-12-16-dsh-030-unified-node-architecture.md](2026-12-16-dsh-030-unified-node-architecture.md) | **v3.0 候选稿（已被 v4.0 取代，保留为推敲证据）** | 2026-12-16 |
 | 4 | [2026-12-16-adversarial-stress-test-verdict.md](2026-12-16-adversarial-stress-test-verdict.md) | **内部两轮红队与内审记录（v2 42 项 + v3 60 项 + 探针底账，历史证据）** | 2026-12-16 |
-| 5 | [ux/unified-architecture-explainer.html](ux/unified-architecture-explainer.html) | **定稿离线图解（HTML + SVG）**：总览、咨询时序、Mac 开发、安全边界、切片/决策/证据 | 2026-12-17 |
+| 5 | [ux/unified-architecture-explainer.html](ux/unified-architecture-explainer.html) | **定稿离线图解（HTML + SVG，S1 验证前快照）**：总览、咨询时序、Mac 开发、安全边界、切片/决策/证据；修订见 §11/验证报告 | 2026-12-17 |
+| 6 | [2026-12-17-s1-verification.md](2026-12-17-s1-verification.md) | **S1 前置验证（V1–V9）**：逐项裁决、源码/实验证据、风险与定稿 §11 修订；六个 S1 先证点结论 | 2026-12-17 |
 
 ## 已评估路线归类（X-01 ~ X-10）
 
