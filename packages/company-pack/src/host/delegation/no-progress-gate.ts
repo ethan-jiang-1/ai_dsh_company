@@ -14,6 +14,7 @@
 import { randomUUID } from 'node:crypto'
 import type { Context } from '@deepseek-ai/cordis'
 import type { PostToolDecision, ToolExecution, ToolExecutionResult } from '@deepseek-ai/dsh-tools'
+import { isDutySessionId } from '../../lib/company/duty-session.ts'
 import { isSupportPreset } from '../../lib/delegation/delegation-surface.ts'
 import { companyLogger, recordCompanySessionTrace } from '../logging/host-observability.ts'
 import { composedPresetOf } from '../prompt/handbook.ts'
@@ -136,7 +137,7 @@ function attachNotice(downstream: PostToolDecision, notice: NoticeItem): PostToo
 
 interface AgentLike {
   readonly ctx: Context
-  readonly session?: unknown
+  readonly session?: { readonly id?: unknown }
 }
 
 type ScopedOn = (
@@ -154,6 +155,9 @@ export function registerNoProgressGate(ctx: Context): void {
   injectEachAgent<AgentLike>(ctx, ['tools'], (scope, agent) => {
     const preset = composedPresetOf(scope) ?? composedPresetOf(agent.ctx)
     if (!isCompanyPolicyPreset(preset)) return
+    // BUG-756：值班的失败流由值班外壳的超时/限额处理；这里不为 duty 注册硬停，
+    // 否则连续模型侧拒绝会先把值班回合判死。
+    if (isDutySessionId(agent.session?.id)) return
     const onScoped = Reflect.get(scope, 'on') as ScopedOn | undefined
     if (typeof onScoped !== 'function') return
 

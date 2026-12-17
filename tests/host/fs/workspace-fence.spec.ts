@@ -172,12 +172,12 @@ async function mount({
   const agents = new Map<string, Agent>()
   let callCounter = 0
 
-  const getAgent = async (headerCwd?: string): Promise<Agent> => {
-    const key = headerCwd === undefined ? '__none__' : headerCwd
+  const getAgent = async (headerCwd?: string, sessionId?: string): Promise<Agent> => {
+    const key = sessionId ?? (headerCwd === undefined ? '__none__' : headerCwd)
     const existing = agents.get(key)
     if (existing !== undefined) return existing
     const created = await harness.create(
-      SessionId(`wf-${key.replace(/[^a-zA-Z0-9_-]/g, '_')}-${String(agents.size)}`),
+      SessionId(sessionId ?? `wf-${key.replace(/[^a-zA-Z0-9_-]/g, '_')}-${String(agents.size)}`),
       {},
       headerCwd === undefined ? {} : { cwd: headerCwd },
     )
@@ -188,11 +188,11 @@ async function mount({
   const runTool = async (
     name: string,
     args: unknown,
-    options: { readonly headerCwd?: string | undefined; readonly withoutAgent?: boolean } = {},
+    options: { readonly headerCwd?: string | undefined; readonly withoutAgent?: boolean; readonly sessionId?: string | undefined } = {},
   ): Promise<{ readonly kind: 'allow' | 'deny'; readonly reason: string; readonly nextCalledDelta: number }> => {
     const before = nextCalls
     const targetCwd = 'headerCwd' in options ? options.headerCwd : defaultHeaderCwd
-    const agent = options.withoutAgent === true ? undefined : await getAgent(targetCwd)
+    const agent = options.withoutAgent === true ? undefined : await getAgent(targetCwd, options.sessionId)
     callCounter += 1
     if (registerWithoutGet && agent !== undefined) {
       Object.defineProperty(agent.ctx, 'get', { value: undefined, configurable: true })
@@ -261,6 +261,30 @@ describe('registerWorkspaceFence（真 ToolRuntime 接线面，BUG-429）', () =
     const grep = await drifted.runTool('grep', { pattern: 'secret' })
     expect(grep.kind).toBe('deny')
     expect(grep.nextCalledDelta).toBe(0)
+  })
+
+  // 负例留证 2026-12-18：BUG-756 —— 去掉 duty/owner 的 allowedRoots 分流 ⇒ 下面 duty 读根断言红；接回即绿。
+  it('BUG-756：duty 会话不继承 owner 的 methods/attachments/wiki 只读根，投影盘与 pack 公开面仍可读', async () => {
+    const fence = await mount()
+    const ownerId = 'owner-ceo-756'
+    const dutyId = 'duty-ceo-756-g1'
+    const methodFile = join(root, 'methods', 'ceo', 'm', 'SKILL.md')
+    const attachmentFile = join(root, 'attachments', 'shot.png')
+    const wikiFile = join(root, 'external-wiki', 'index.md')
+
+    for (const file of [methodFile, attachmentFile, wikiFile]) {
+      expect((await fence.runTool('read', { file_path: file }, { sessionId: ownerId })).kind, `owner:${file}`).toBe('allow')
+    }
+    for (const file of [methodFile, attachmentFile, wikiFile]) {
+      const verdict = await fence.runTool('read', { file_path: file }, { sessionId: dutyId })
+      expect(verdict.kind, `duty:${file}`).toBe('deny')
+      expect(verdict.nextCalledDelta, `duty:${file}`).toBe(0)
+    }
+    expect((await fence.runTool('glob', { pattern: '**/*.md', path: join(root, 'methods') }, { sessionId: dutyId })).kind).toBe('deny')
+
+    // 投影盘（锚点）与只读 pack 内容仍属于 duty 可读面
+    expect((await fence.runTool('read', { file_path: join(ws, '.dsh-company/kb/company.md') }, { sessionId: dutyId })).kind).toBe('allow')
+    expect((await fence.runTool('read', { file_path: join(content, 'handbook.md') }, { sessionId: dutyId })).kind).toBe('allow')
   })
 
   // 负例留证 2026-12-05：BUG-527 —— 旧版把可变 workingDirectory.ensure 当成允许边界且漏拦 working_directory({ cd }) ⇒ 红；

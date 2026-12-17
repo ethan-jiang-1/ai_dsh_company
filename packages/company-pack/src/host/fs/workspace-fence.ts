@@ -8,6 +8,8 @@
  * 白名单只读根只收角色本来就该读的盘外区：**pack 只读内容与技能根**（`content/` 与 `presets/`，
  * 不含 `src/`/`lib/`/`package.json`）、`<DSH_HOME>/company/methods/`（公司级方法层）与
  * `<DSH_HOME>/attachments/`（用户亲手递给这场会话的附件；`read_image` 要读它，拦了就是把「看这张图」变成不可用）。
+ * 值班（`duty-`）会话只保留 pack 公开面与锚点投影盘，不继承 owner 的 methods / attachments / wiki
+ * 只读根（BUG-756；值班的本角色方法经角色 preset 的 `skill` 装载）。
  * **会话库 `sessions/` 不在白名单**——那正是跨 workspace 泄漏面。写/变目录工具（`write`/`edit`/`working_directory`/`apply_patch`）
  * 严格锁在工作区锚点内，绝不放行任何只读白名单根。
  *
@@ -20,6 +22,7 @@ import { existsSync, lstatSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { isSupportPreset } from '../../lib/delegation/delegation-surface.ts'
+import { isDutySessionId } from '../../lib/company/duty-session.ts'
 import { RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
 import { companyLogger } from '../logging/host-observability.ts'
 import { composedPresetOf } from '../prompt/handbook.ts'
@@ -38,7 +41,10 @@ interface GuardExecutionLike {
   readonly arguments?: unknown
   readonly agent?: {
     readonly ctx?: Context
-    readonly session?: { readonly header?: { readonly cwd?: string } }
+    readonly session?: {
+      readonly id?: unknown
+      readonly header?: { readonly cwd?: string; readonly id?: unknown }
+    }
   }
 }
 
@@ -174,6 +180,8 @@ export function registerWorkspaceFence(ctx: Context, overrides: Partial<Workspac
     }
 
     try {
+      const session = raw.agent?.session
+      const duty = isDutySessionId(session?.id ?? session?.header?.id)
       const headerCwdRaw = raw.agent?.session?.header?.cwd
       const headerCwd = typeof headerCwdRaw === 'string' && headerCwdRaw.trim() !== '' ? headerCwdRaw : undefined
       // BUG-694/689/685：锚点只认「可信公司盘根」（启动盘 / bundle 盘根 / 已初始化盘），
@@ -188,14 +196,16 @@ export function registerWorkspaceFence(ctx: Context, overrides: Partial<Workspac
       const cwd = resolveSyncCwd(raw, headerCwd)
 
       const wikiAnchor = anchorRoot ?? cwd
-      const wikiRoot = wikiAnchor === undefined ? undefined : wikiRootFor(wikiAnchor)
+      const wikiRoot = duty || wikiAnchor === undefined ? undefined : wikiRootFor(wikiAnchor)
       const verdict = fenceVerdict({
         tool: typeof raw.name === 'string' ? raw.name : '',
         args: raw.arguments,
         cwd,
         anchorRoot,
         denyWhenUnanchored,
-        allowedRoots: [...packReadRoots, methodsRoot, attachmentsRoot, ...(wikiRoot === undefined ? [] : [wikiRoot])],
+        allowedRoots: duty
+          ? [...packReadRoots]
+          : [...packReadRoots, methodsRoot, attachmentsRoot, ...(wikiRoot === undefined ? [] : [wikiRoot])],
         isCompanySession: true,
       })
       if (verdict.kind === 'deny') {

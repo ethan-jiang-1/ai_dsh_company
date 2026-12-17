@@ -458,4 +458,25 @@ describe('Wave 2 Slice 3: progress-based no-progress-gate', () => {
     }
     expect(noProgressTraces(ceo)).toHaveLength(priorTraceCount)
   })
+
+  // 负例留证 2026-12-18：BUG-756 —— duty 会话注册 no-progress 闸 ⇒ 5 次 deny 后硬停断言红；duty 豁免后绿。
+  it('BUG-756：duty 会话不注册 no-progress 硬停（值班外壳自带超时/限额）', async () => {
+    const host = await mountNoProgressHost()
+    const duty = await host.createAgent('duty-cfo-no-progress-g1', 'cfo')
+
+    host.ctx.tools.register(defineContentToolFixture({
+      name: 'edit',
+      description: 'failing duty edit fixture',
+      parameters: {},
+      async execute() {
+        throw new Error('duty tool refused')
+      },
+    }))
+
+    for (let i = 0; i < 6; i += 1) {
+      expect(findNoProgressNotices(await host.invoke(duty, 'edit'))).toHaveLength(0)
+    }
+    expect(noProgressTraces(duty)).toHaveLength(0)
+    expect((await dispatchPreStep(host.ctx, duty, null, 2)).kind).toBe('enter')
+  })
 })
