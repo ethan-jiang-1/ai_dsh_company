@@ -1,0 +1,70 @@
+/**
+ * 公司盘独立性门禁（BUG-757）：
+ * 节点/值班投影盘必须自带 bundle 与 kb，且不能被 boot 包含、不能嵌在任何已初始化公司盘（kb /
+ * deliverables）之下；行为断言 `resolveCompanySessionRoot` 必须锚回自身。
+ *
+ * 证明：纯判据与真 resolver 组合在真临时目录上能拒绝嵌套/缺身份盘。
+ * 不证明：dev:team 真实启动拓扑（S1 车道在进程级另证）。
+ */
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterAll, describe, expect, it } from 'vitest'
+import { companyDiskIndependenceProblem } from '../../../packages/company-pack/src/host/workspace/company-disk-independence.ts'
+
+const root = realpathSync(mkdtempSync(join(tmpdir(), 'company-disk-independence-')))
+afterAll(() => { rmSync(root, { recursive: true, force: true }) })
+
+function withBundle(path: string): string {
+  mkdirSync(join(path, '.dsh-company', 'kb'), { recursive: true })
+  writeFileSync(join(path, '.dsh-company', 'bundle.json'), JSON.stringify({ v: 3, id: 'test' }))
+  return path
+}
+
+function withKbOnly(path: string): string {
+  mkdirSync(join(path, '.dsh-company', 'kb'), { recursive: true })
+  return path
+}
+
+describe('companyDiskIndependenceProblem (BUG-757)', () => {
+  it('独立盘（bundle + kb）放行；boot=self 的节点盘也放行', () => {
+    const standalone = withBundle(join(root, 'standalone'))
+    expect(companyDiskIndependenceProblem({ disk: standalone })).toBeUndefined()
+    expect(companyDiskIndependenceProblem({ disk: standalone, bootWorkspace: standalone })).toBeUndefined()
+  })
+
+  it('嵌套在已初始化公司盘（只有 kb，或 bundle+kb）下 → 拒绝', () => {
+    const kbOnly = withKbOnly(join(root, 'kb-only'))
+    const childOfKb = withBundle(join(kbOnly, 'child'))
+    expect(companyDiskIndependenceProblem({ disk: childOfKb })?.code).toBe('inside-company-ancestor')
+
+    const parent = withBundle(join(root, 'parent'))
+    const child = withBundle(join(parent, 'child'))
+    expect(companyDiskIndependenceProblem({ disk: child })?.code).toBe('inside-company-ancestor')
+  })
+
+  it('在 boot 内（即使自带 bundle）→ inside-boot；boot 自指也不掩盖加载了已初始化祖先', () => {
+    const boot = withBundle(join(root, 'boot'))
+    const nested = withBundle(join(boot, 'nested-node'))
+    expect(companyDiskIndependenceProblem({ disk: nested, bootWorkspace: boot })?.code).toBe('inside-boot')
+    // boot 参数自指不能洗掉祖先链：该盘仍是另一个已初始化盘（boot）的下级。
+    expect(companyDiskIndependenceProblem({ disk: nested, bootWorkspace: nested })?.code).toBe('inside-company-ancestor')
+  })
+
+  it('缺 bundle、缺盘、非目录分别拒绝；bundle-only 祖先不劫持自带 bundle 的盘', () => {
+    const noBundle = join(root, 'no-bundle')
+    mkdirSync(join(noBundle, '.dsh-company', 'kb'), { recursive: true })
+    expect(companyDiskIndependenceProblem({ disk: noBundle })?.code).toBe('missing-bundle')
+    expect(companyDiskIndependenceProblem({ disk: join(root, 'missing-disk') })?.code).toBe('missing-disk')
+
+    const file = join(root, 'file-disk')
+    writeFileSync(file, 'not a directory')
+    expect(companyDiskIndependenceProblem({ disk: file })?.code).toBe('not-directory')
+
+    const bundleOnlyParent = join(root, 'bundle-only-parent')
+    mkdirSync(join(bundleOnlyParent, '.dsh-company'), { recursive: true })
+    writeFileSync(join(bundleOnlyParent, '.dsh-company', 'bundle.json'), JSON.stringify({ v: 3, id: 'test' }))
+    const child = withBundle(join(bundleOnlyParent, 'child'))
+    expect(companyDiskIndependenceProblem({ disk: child })).toBeUndefined()
+  })
+})
