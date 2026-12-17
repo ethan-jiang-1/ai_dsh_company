@@ -6,7 +6,7 @@ opened: 2026-12-13
 # 远端多角色协作：常驻分身 + 两档自主 + 薄前台（v4.0 定稿）
 
 > 问题：现有虚拟公司（[`packages/company-pack`](../../../packages/company-pack/src/README.md) `0.14.1` 运行于 `vendor/dsh` `dsh-v0.3.0-rc.2`）仅支持「单机单 DSH Host + 共享目录 + 各自开根会话门」的政策级协作（无隐私隔离、无跨机互斥）。如何在严格不改 `vendor/dsh/` 的前提下，演进为「每位高管的数字分身与私有培养沉淀 24×7 常驻、个人电脑仅作遥控器、合盖期间可按两档安全自主响应、复用存量资产、且本地 Mac 单机舒适同构开发」的远端多角色协作架构？
-> 消费者：[2026-12-17-remote-multi-role-collaboration.md](../../issues/2026-12-17-remote-multi-role-collaboration.md)（用户 2026-12-17 委托；待拍板立项）
+> 消费者：[2026-12-17-remote-multi-role-collaboration.md](../../issues/2026-12-17-remote-multi-role-collaboration.md)（用户 2026-12-17 委托；2026-12-18 待落地，去向 rfc）
 > 产出的卡：[2026-12-17-remote-multi-role-collaboration.md](../../issues/2026-12-17-remote-multi-role-collaboration.md)
 > 结论：**定稿 v4.0**（[2026-12-17-final-unified-node-architecture.md](2026-12-17-final-unified-node-architecture.md)）。每角色一个常驻 DSH 节点（一角一节点，角色之间相互隔离）+ 席位表 + `company-node` subagent provider 缝 + 值班外壳 + 薄前台（node:sqlite 三表）；**不新增任何模型工具**，`.dsh-company/` 原位路径不动（2B），按 S0→S4 分片落地，每片都能在一台 Mac 上 keyless 验收。S1 前置验证（V1–V9）已完成（[证据](2026-12-17-s1-verification.md)）；定稿按 §11 修订后才可直接开工。
 

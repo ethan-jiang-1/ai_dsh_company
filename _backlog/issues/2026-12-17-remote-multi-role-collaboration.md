@@ -1,13 +1,17 @@
 ---
-status: 等人拍板
+status: 待落地
 opened: 2026-12-17
 ---
 
 # 推敲：远端多角色协作 v4.0——常驻分身、两档自主与薄前台
 
-> 立卡：2026-12-17 ｜ 状态：等人拍板 🔒 ｜ 类型：Feature ｜ 毕业：未定（建议：做，S0→S1 先行） ｜ 可关闭：否
+> 立卡：2026-12-17 ｜ 状态：待落地 ｜ 类型：Feature ｜ 毕业：做（S0→S1 先行） ｜ 可关闭：否
 >
-> **结论/去向**：pending — 用户（2026-12-17）持有：拍板是否立项与首片范围；S1 前置验证（V1–V9）已完成，证据见 [2026-12-17-s1-verification.md](../research/remote-agent-file-collaboration/2026-12-17-s1-verification.md)，定稿修订见 [定稿](../research/remote-agent-file-collaboration/2026-12-17-final-unified-node-architecture.md) §11。
+> **结论/去向**：rfc — `notes/proposed/architecture/<YYYY-MM-DD>-remote-multi-role-collaboration.md`（计划路径；批准后写 RFC。用户 2026-12-18 表示要准备落地；实施授权仍以用户点名或已批 RFC 为准）。
+>
+> **下一步入口**：见下方 [计划（衔接 repo 流程）](#计划衔接-repo-流程) 与 [`issue-to-note`](../methods/issue-to-note.md)；研究证据与设计全在 [研究题名页](../research/remote-agent-file-collaboration/README.md)。
+>
+> **提交记录**：2026-12-18 · 接收方：用户（本轮回复附卡链）· 请求类型：`rfc` · 计划路径 `notes/proposed/architecture/<YYYY-MM-DD>-remote-multi-role-collaboration.md`（批准后写 RFC）。
 
 ## 研究材料（先读：技术方案、证据与思路都在这里）
 
@@ -36,13 +40,14 @@ opened: 2026-12-17
 - 定稿相对 v3 的收薄：**不新增模型工具**（砍掉 `company_mailbox` / `company_publish` / `defer_for_approval`）、不建 `node-state.sqlite`、Hub 只留三张表（seats / messages / docs）+ 长轮询、不做 DLP / 承诺扫描 / mdast 剥图 / 因果链 DAG / `motionEpoch`、路径原位（2B）不引入 `layoutVersion`、不需要跨节点 `/cultivation enact` 与换机晨报看板。
 - **2026-12-17 S1 前置验证（V1–V9）**：真节点 + 真测试 + 少量真 key 冒烟已完成（[证据](../research/remote-agent-file-collaboration/2026-12-17-s1-verification.md)；定稿按 §11 修订）。方向成立；按原稿直接开工会被 P0 拦住：真实 5 行 `agentPreset+maxDepth:1` 遇 capabilities 全 false 会令 preset 挂载失败；`whenIdle+最后 assistant` 在同线程并发/owner 注入/归档时串答或回旧答复；`~` 仍可读 HOME、duty 可读 methods/attachments、连续 5 个 deny 触发 no-progress 硬停（S0 必清）；仓根 `.dsh-company` 会让仓内值班盘错锚并读 owner 私有文件（S0 门禁清零）。V6 真 key 冒烟：2 次调用、1 次有效，尝试 3 个白名单外工具均被拒、无越界、无伪造；但未主动调用 `ask_user_question`，10 次认证档仍需 S1/S2 补。
 
-**未决问题（仅剩立项与首片范围；口径已按推荐默认值由用户 2026-12-18 授权）：**
-1. **是否立项、首片范围**（唯一仍待用户拍板）：建议先做 S0（单机安全债）+ S1（两席位单机闭环）立项；S2–S4 逐片过门。
+**未决问题：** 无（结论已定：做，S0→S1 先行；口径已按推荐默认值由用户 2026-12-18 授权）。**仅剩用户授权实施**——`待落地` 与 RFC 都不授予实施权限，授权来自用户点名或已批 RFC。已登记的决定与边界：
+
+1. **立项与首片**：做；S0（单机安全债）→ S1（两席位单机闭环）先行，S2–S4 逐片过门（用户 2026-12-18 表示要准备落地）。
 2. **口径（已按推荐默认值，用户 2026-12-18 授权）**：D0–D9 按定稿——D6 `consult-only`、D7 私有网络、D8 飞书不在范围、**D9 = A 同进程**（软隔离，S0 修完漏点后复核；B 值班独立进程保留可切换）；Q1 值班会话可用本角色已采纳方法 + 共享资料，不读日记/草稿/历史会话/附件；Q2 `consult-only` 为第一档默认；Q0–Q7 按 [UX 重想 §6](../research/remote-agent-file-collaboration/2026-12-17-multi-node-ux-rethink.md) 的推荐默认值。
 3. **Hub 信任边界**：维持中央 Hub（同一家公司自托管；`messages` 明文）；若要求「Hub 也读不到」需改联邦，当前未纳入——登记为已知边界。
-4. **UX/UI 方向（用户 2026-12-18 按推荐默认值定型）**：一面六席位墙 + 位置徽标（本地 / 远端 · 同事 / 离线）；席位表同时生成每节点部署补丁、provider 路由与客户端 `viewerSeats` 快照；新增宿主侧**席位闸**（远端席位不能被 enact/adopt，建议改走信件）；「找我的事」四个桶；签字只在签字人自己的节点完成（`signoffs/<role>.md` 同步回请求方）；界面配合按 UX 重想 §4.7（一个快照、三个来源、五条规则）。
+4. **UX/UI 方向（用户 2026-12-18 按推荐默认值定型）**：一面六席位墙 + 位置徽标（我的席位 · 本节点 / 其他席位 · 独立节点 / 离线）；席位表同时生成每节点部署补丁、provider 路由与客户端 `viewerSeats` 快照；新增宿主侧**席位闸**（其他席位不能被 enact/adopt，建议改走信件）；「找我的事」四个桶；签字只在签字人自己的节点完成（`signoffs/<role>.md` 同步回请求方）；界面配合按 UX 重想 §4.7（一个快照、三个来源、五条规则）。
 
-**下一步：** 先读上方「研究材料（先读）」；六个 S1 前置实验已完成并并入定稿 §11；等用户拍板立项与首片范围。若批准：按修订后的 S0（先处理仓根 `.dsh-company`/盘独立性门禁、S0 安全债、`e2e-clean` 保护）→ S1（席位服务与 capabilities、答复归属/归档轮转、no-progress 出口、值班标题；不承诺重启恢复/远端取消）开工；S1/S2 认证档补 V6 的 10 次真 key 夜间剧本。
+**下一步：** 先读上方「研究材料（先读）」；按 [计划（衔接 repo 流程）](#计划衔接-repo-流程) 走 `issue-to-note`：本卡已 `待落地`（`毕业：做`，`去向: rfc`）；等用户批准后写 RFC，再按 RFC 从 S0 → S1 开工（S2–S4 逐片过门）。S1/S2 认证档补 V6 的 10 次真 key 夜间剧本。
 
 ## 范围与排除项
 
@@ -57,7 +62,7 @@ opened: 2026-12-17
   2. **subagent 激活**：activation/结果/完成通知均为进程内；父重启丢结果与通知，重问会重跑；S1 不承诺重启恢复；S2 需 thread claim/ack/cancel 与重启触发（§11.3）。
   3. **并发唤醒**：壳层按 thread 串行可保序；但答复必须按 consult 的 message id→turn 归属，不能取最后一条 assistant（同线程并发/owner 注入/归档会串答或回旧答复）；值班 id 需 generation 与每次投递的归档检查（§11.2）。
   4. **白名单工具面**：pre-execute 的 agent scope 与工具名 default-deny 成立（25/25、含动态注册工具）；但 `~` 可读假 HOME、duty 可读 `methods/` 其他角色与 `attachments/`、`glob/grep` 缺 `path` fail-open；连续 5 个非豁免 deny 会触发 `no-progress` 硬停；`ask_user_question timeout:-1` 可无限挂（§11.4/S0）。
-  5. **双公司盘**：company-pack 已支持次级公司盘，独立根下 owner+duty 并存成立；但锚点是「boot 包含优先，否则最外层已初始化公司盘」，自带 bundle 不充分；仓根 `.dsh-company` 会劫持仓内 duty 盘；租约按 home，值班壳须同进程（§11.5）。
+  5. **同节点双工作区（本人盘 + 值班投影盘）**：company-pack 已支持次级公司盘，独立根下 owner+duty 并存成立；但锚点是「boot 包含优先，否则最外层已初始化公司盘」，自带 bundle 不充分；仓根 `.dsh-company` 会劫持仓内 duty 盘；租约按 home，值班壳须同进程（§11.5）。
   6. **真模型服从度**：V6 真 key 冒烟共 2 次调用、1 次有效（脚本 profile 问题作废 1 次）；有效样本尝试 `web_fetch`/`write`/`request_signoff` 各 1 次均被拒、无执行/越界、不编造缺失资料、最终明确非终局；**未调用 `ask_user_question`**。10 次认证档与第二档触发责任仍是 S1/S2 门（§11.4/§11.8）。
 - **仍未实测**：完整 3 节点 `dev:team`、V6 的 10 次真 key 认证、S2 Hub 幂等/ack/cancel、浏览器端值班待答发现与 S3 owner 作答续跑、反代/私有网络、丢机吊销真机流程（按 S1–S4 验收门补）。
 
@@ -73,12 +78,51 @@ opened: 2026-12-17
 - **被否决/未采纳（X-01 ~ X-10）**：单 Host Owner Peer（隐私归零）；单 Host LiveShare（仅 owner 可答审批）；NFS/SMB（`fs-local` 单进程）；fs-ssh（host 文件直调 `node:fs`）；Redis TTL 锁；外部 DB 主事实源；嵌套 `.git` 共享仓（Probe 1A 击穿）；MCP/ACP/dsh-im 点对点（dsh-im 留作人类通道）；v2 笔记本节点（合盖失联）；v3 重内核（被本卡收薄取代）——详表见定稿 §9 与 [题名页](../research/remote-agent-file-collaboration/README.md)。
 - **另未采纳（S1 验证后）**：把 5 行固定为 `provider: company-node` 再在内部路由本地 spawn（本地 provider 为 continuable、不调 `start`；嵌套 activation 会带来双重 catalog/name/completion 语义，需额外设计或改 vendor——见 §11.1）。
 
-## 验收标准（2026-12-17 S1 验证修订；立项后转正）
+## 计划（衔接 repo 流程）
+
+> 依据：[`issue-to-note`](../methods/issue-to-note.md) · [`validation-design`](../methods/validation-design.md) · [`dev-loop`](../../docs/guides/dev-loop.md) §1–§2。**本卡、`待落地` 与 RFC 都不授予实施权限**；授权来自用户点名或已批 RFC。
+
+### 第 1 步 · 定性门（本卡，已就位）
+
+- `status: 待落地`，`毕业：做`，`去向: rfc`（计划路径 `notes/proposed/architecture/<YYYY-MM-DD>-remote-multi-role-collaboration.md`；按 `issue-to-note`：`待落地` 时写 inline code，不写未来链接）。
+- `## 验收标准` 已按 S0–S4 写成可执行表（见下）；S1/S2 另需 10 次真 key 认证。
+- 结论、范围、备选、证据住研究目录（[定稿 v4.0](../research/remote-agent-file-collaboration/2026-12-17-final-unified-node-architecture.md) §1.4 执行体 / §11 修订；[S1 验证](../research/remote-agent-file-collaboration/2026-12-17-s1-verification.md)；[UX 重想](../research/remote-agent-file-collaboration/2026-12-17-multi-node-ux-rethink.md)）；卡只留摘要。
+
+### 第 2 步 · 下游申请（`issue-to-note`）
+
+1. **提交请求**：在本轮回复附本卡链接，写清「结论 = 做（S0→S1 先行）；请求类型 = `rfc`；接收方 = 用户」；在卡上记 `提交：2026-12-18 · 用户`。
+2. **写 RFC**（用户批准后）：`notes/proposed/architecture/<YYYY-MM-DD>-remote-multi-role-collaboration.md`，头部 `> 批准：<用户令或日期>`；正文 `## 问题` / `## 提案` / `## 备选方案` / `## 验收标准` / `## 风险`。内容取定稿 + UX 重想（引用，不复制）；`## 验收标准` 用本卡的表。
+3. **成为任务源**：按 `dev-loop` §1，已批 RFC + 用户点名是唯一任务源；实施从 RFC 开始，不再从本卡（`待落地`）自行取任务。
+4. **本卡离场**：按 `issue-to-note` 的关闭条件（结论确认 + 请求已记录）归档为 `已结`（`去向: rfc`，状态行写 `审查：agent` 与审查说明）；若用户希望本卡跟踪到 S1 验收，则保持活跃到 S1 结束再归档。研究题在最后一个消费者离开时归档。
+5. **备选去向**：若用户决定不走 RFC，改 `去向: note`（计划路径 `notes/implemented/architecture/<YYYY-MM-DD>-remote-multi-role-collaboration.md`）：实施交付同 diff 写 implemented Note，并在本卡 `## 落地证据` 填真实命令输出。
+
+### 第 3 步 · 实施切片（RFC 批准后；每片一个提交，红→绿）
+
+| 片 | 交付 | 验收 / 证据（对应本卡 `## 验收标准`） |
+|---|---|---|
+| **S0** | `~` 围栏、`glob/grep` 无 `path`、duty 的 methods/attachments 根、`ask_user_question timeout:-1`、`no-progress`/blocked 出口、盘独立性门禁（boot / 最外层已初始化祖先 + 严格祖先扫描）、仓根 `.dsh-company` 按 §11.5 处理（先问用户，不自动删）、`e2e-clean` 保护 team-sim | `pnpm test` / `pnpm verify`；每项红→绿单测；`dev:team` 启动前拒绝嵌套盘 |
+| **S1** | `companySeats` 席位路由服务 + 5 行 `provider: !!js` + `inject`；`company-node` capabilities `agentPreset:true, depthLimit:true` + `maxDepth:1`；值班外壳（独立投影盘、`never`、pre-execute 白名单、按 consult 归属、generation 归档轮转、值班标题、no-progress 出口）；`dev:team` 一角一节点；`viewerSeats` / 选角 / 席位墙位置徽标；旧单机模式 DOM 零差异 | `pnpm test tests/presets` + `tests/client/wiring` + 新 keyless 场景车道；CEO 调 `cfo` 得「非终局」；越界 / signoff / web_fetch 被拒；离线 2 s 内报错；S1 不承诺重启恢复/远端取消 |
+| **S2** | 薄前台（三表 + 长轮询 + 幂等/ack/cancel）；路径归属同步（2B）；`interface.md` 公开计数与勾选标题；建议信件；档案室来源旁车文件；公司规矩归属与只读 | 3 节点 `dev:team`；同 path 并发写 409；节点重启同 message id 不重跑；docs 同步 |
+| **S3** | 「找我的事」四桶；签字通知 + 本节点 `request_signoff` + `signoffs/<role>.md`；公司脉搏（可选、默认关）；迁移工具；S3 发现入口与续跑 | keyless 剧本 + 真 key 10 次认证（S1 验证材料 §2.6 剧本）；S3 硬退出判据 |
+| **S4** | docker-compose + 私有网络（默认）/ 每节点独立子域名 TLS；持久卷；备份；换机吊销 SOP；真 key 认证档 | 异地连回、合盖过夜、换机接管、旧设备吊销 |
+
+**每片收尾动作**：`pnpm typecheck && pnpm lint && pnpm dup && pnpm test:checks && pnpm verify`；UI 变更按 `company-ui-change-definition` 六轴，preset 变更按 `preset-change-definition`；`vendor/dsh` 零改动；同步 `docs/contracts/`（`multi-human.md`、`delegation.md`、`cultivation.md`、`runtime.md`、`client-ui.md` 按改动面）；写/改 Note（RFC → `implemented/architecture/...`，或同 diff Note）；实跑输出与文件路径回填 RFC / Note / 提交。
+
+### 依赖、授权与已知缺口
+
+- **S0 必须先做**：5 项安全债与盘独立性门禁不清，S1 的安全不成立（§11.4/§11.5）。
+- **仓根 `.dsh-company`**（gitignored 历史残留）需用户确认移走/归档；不自动删。若保留，`dev:team` 必须 fail-closed 拒绝仓内节点。
+- **未实测项**（按 S1–S4 验收门补）：外部子代理角色标签、旧会话恢复、设置默认 vs 补丁 `default`、3 节点全量内存、真 key 10 次认证、S2 Hub 幂等/ack/cancel、反代/私有网络、丢机吊销真机流程。
+- **不做**（本卡范围外，见「范围与排除项」）：不改 `vendor/dsh`；不新增模型工具；不引 Redis/Kafka/K8s/外部 RDBMS；不做 Git 协同；不做二进制附件同步；不做 DLP/承诺扫描/mdast 剥图/因果链 DAG；不做公网多租户账号体系。
+
+## 验收标准
+
+> 2026-12-17 S1 验证修订；立项后转正。
 
 | 阶段 | 命令 | 断言 | 红形态 |
 |---|---|---|---|
 | S0 | `pnpm test` / `pnpm verify` | 新增红→绿单测/门禁：`~` 与 `glob/grep` 无 `path` 被拒；duty 读不到 `methods/`（其他角色）与 `attachments/`（owner 不受影响）；`ask_user_question` 的 `timeout:-1` 被拒/钳制；公司盘独立性门禁（boot/最外层已初始化祖先 + 严格祖先扫描）拒绝嵌套盘；`dev:team` 启动前门禁；`e2e-clean` 不删运行中 team-sim；仓根 `.dsh-company` 按 §11.5 移走/归档或公司盘放仓外；`pnpm verify` 全绿 | 回退任一修复 → 对应单测/门禁红 |
-| S1 | `pnpm test tests/presets` + `tests/client/wiring` + 新 keyless 场景车道 | 5 行席位表达式按 `collaboration.json` 路由 spawn/company-node；实测 capabilities（`agentPreset:true, depthLimit:true`）可挂载；CEO 调 `cfo` 得带「非终局」的回答；越界读/`request_signoff`/`web_fetch`/路径根被拒；consult→turn 归属（同线程并发与 owner 注入不串答）；归档投递返回 failed 并轮转新 generation、不回旧答复；连续 5+ refused 不会空/回旧文本；值班标题/工作区可辨；CFO 离线 2 s 内报错；值班不污染本人盘；S1 不承诺重启恢复/远端取消 | 去掉席位服务/capabilities/归属/归档/幂等/标题，或改回最后 assistant → 对应场景红 |
+| S1 | `pnpm test tests/presets` + `tests/client/wiring` + 新 keyless 场景车道 | 5 行席位表达式按 `collaboration.json` 路由（公司角色 → `company-node`；旧单机 → `spawn`）；实测 capabilities（`agentPreset:true, depthLimit:true`）可挂载；CEO 调 `cfo` 得带「非终局」的回答；越界读/`request_signoff`/`web_fetch`/路径根被拒；consult→turn 归属（同线程并发与 owner 注入不串答）；归档投递返回 failed 并轮转新 generation、不回旧答复；连续 5+ refused 不会空/回旧文本；值班标题/工作区可辨；CFO 离线 2 s 内报错；值班不污染本人盘；S1 不承诺重启恢复/远端取消 | 去掉席位服务/capabilities/归属/归档/幂等/标题，或改回最后 assistant → 对应场景红 |
 | S2 | 新 keyless 场景车道（3 节点） | 同路径并发写 409；节点重启同 message id 不重跑（claimOrSubscribe/ack）；重试 vs 新问题、cancel 信件、结果回取；docs 同步到各节点投影 | 去幂等键/去 If-Match/去 ack/重跑 → 红 |
 | S3 | 新 keyless 剧本 + 真 key 认证档 | 夜间挂起/需本人 → **本人私有工作区不打开值班会话即可发现待答** → 作答 → 请求方收到更正/结论；重启后作答仍有效；第二档触发责任按 §11.4 实现并验证；真 key 10 次认证 | 去掉发现入口/续跑/回推/触发 → 红 |
 | S4 | 认证档（真 key） | 异地浏览器连回、合盖过夜咨询、换机接管、旧设备吊销 | 任一不可达 → 不通过 |
@@ -94,5 +138,5 @@ opened: 2026-12-17
 
 ## 关闭条件
 
-- 用户拍板立项后：转 `待落地`（毕业：做），补 `去向`（implementation）与正式 `## 验收标准`（本卡已按 2026-12-17 验证修订）；按 S0–S4 交付，每片退出判据满足并记 `## 落地证据`。
+- 本卡已 `待落地`（`毕业：做`，`去向: rfc`）。用户批准后按 [计划（衔接 repo 流程）](#计划衔接-repo-流程)：写 RFC（`notes/proposed/architecture/<YYYY-MM-DD>-remote-multi-role-collaboration.md`）→ 按 RFC 分片交付 S0–S4 → 每片退出判据满足并回填证据 → RFC 转 implemented Note（或同 diff Note）→ 归档本卡（`已结`、`去向: rfc`、`审查：agent`）。
 - 若用户决定不做/以后做：写理由与重启条件后归档；本卡不授予实施权限。

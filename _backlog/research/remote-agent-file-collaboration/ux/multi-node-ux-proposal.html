@@ -140,7 +140,7 @@
       <table>
         <tr><th>类</th><th>今天写死了什么</th><th>多节点下会怎样</th></tr>
         <tr><td>写死 CEO 是观看者</td><td>起步卡 / Day-0 默认启动 <code>ceo</code>；默认角色、Lead 标签、冷启动都指向 CEO</td><td>CFO 节点上起步卡打不开（默认 preset 不存在）；「你是 CEO」的标签是错的</td></tr>
-        <tr><td>写死六角色可坐</td><td>班子卡墙、角色状态、立规矩浮层的角色切换、<code>@</code> 触发都遍历六个角色</td><td>在本机坐进远端席位 = 冒牌座位；写进去的方法对方收不到</td></tr>
+        <tr><td>写死六角色可坐</td><td>班子卡墙、角色状态、立规矩浮层的角色切换、<code>@</code> 触发都遍历六个角色</td><td>在本机坐进其他角色的席位 = 冒牌座位；写进去的方法对方收不到</td></tr>
         <tr><td>写死数据在本机</td><td>签字落在发起会话的门上；档案室目录读本机盘；阅卷溯源假定本机草稿；策略写本机 <code>kb</code></td><td>签字送错门、成品台账看不到对方节点、底牌被同步或冲突</td></tr>
         <tr><td>宿主席位闸（P0）</td><td>培养命令只查角色在不在名册，不查席位在不在本机</td><td>在 CEO 节点执行 <code>enact cfo</code> 会把冒牌方法写进本机盘，CFO 本人永远看不到</td></tr>
       </table>
@@ -314,7 +314,7 @@
           <div class="app-main">
             <h3>高管席位</h3>
             <div class="item"><strong>CFO（远端）</strong> <span class="pill p-peer">已答 · 非终局</span><div class="meta">来自 CFO 节点 · 22:40</div><span class="btn">看回答</span><span class="btn dis">推门看</span></div>
-            <div class="item"><strong>CMO（本地）</strong> <span class="pill p-co">回答中</span><div class="meta">本机子代理</div></div>
+            <div class="item"><strong>CMO（其他席位）</strong> <span class="pill p-co">回答中</span><div class="meta">另一独立节点</div></div>
             <div class="item"><strong>VP-Eng（远端）</strong> <span class="pill p-off">离线</span><div class="meta">S1 直连：直接报错；S2 起可排队</div></div>
             <h3>过程草稿</h3>
             <div class="item">drafts/cfo.md <span class="pill p-peer">来自 CFO 节点 · v3</span></div>
@@ -380,7 +380,7 @@
     <div class="card">
       <h2>5.2 剧本</h2>
       <div class="grid2">
-        <div class="item"><strong>A · CEO 的一天（最常见：董事长 + 1～2 个真人专家）</strong>：席位墙上 CEO 高亮，COO / CMO / VP-Sales 本地（AI 分身，可坐进去），CFO 与 VP-Eng 远端（真人同事）。CEO 分身咨询 CFO → 作战室「CFO（远端）· 回答中 → 已答 · 非终局」→ 划选那句 → 气泡「给 CFO 提建议」，只带选中的文字 → CFO 卡显示「已送达」。</div>
+        <div class="item"><strong>A · CEO 的一天（最常见：董事长 + 1～2 个真人专家）</strong>：六个角色各是独立节点；CEO 节点上只有 CEO 是「我的席位」，COO / CMO / VP-Sales 是 AI 角色节点（各自独立节点），CFO 与 VP-Eng 是真人同事节点。CEO 不能坐进任何其他席位，只能看名片、提建议、请他的分身。CEO 分身咨询 CFO → 作战室「CFO（远端）· 回答中 → 已答 · 非终局」→ 划选那句 → 气泡「给 CFO 提建议」，只带选中的文字 → CFO 卡显示「已送达」。</div>
         <div class="item"><strong>B · CFO 第二天早上（新电脑）</strong>：登录自己的节点 → 席位墙上 CFO 高亮 →「找我的事」四类：① 外壳标记的「需本人」；② 夜里代答过的咨询（可复核、发更正）；③ CEO 的建议（采纳后成为我自己的规矩）；④ 指名签字 → 打开本人会话签字 → signoffs/cfo.md 同步回 CEO。</div>
         <div class="item"><strong>C · 一人兼 CEO + CFO</strong>：两个隔离节点，分别登录（两个浏览器标签 / 客户端）；两者之间仍走 company-node（跨节点），不是本地 spawn。</div>
         <div class="item"><strong>D · 董事长不担任执行角色</strong>：只有公司文件归属权和「公司脉搏」，没有分身。主席位为空时起步卡隐藏。</div>
@@ -390,7 +390,7 @@
       <h2>5.3 需要你拍板（附推荐默认值）</h2>
       <table>
         <tr><th>#</th><th>问题</th><th>推荐默认值</th></tr>
-        <tr><td>Q0</td><td>最主要的部署形态是什么？</td><td>按「一个董事长 + 1～2 个真人专家」优化，其余席位是本地 AI 分身；「6 人 6 节点」能用即可</td></tr>
+        <tr><td>Q0</td><td>最主要的部署形态是什么？</td><td>按「一个董事长 + 1～2 个真人专家」优化，其余席位是 AI 角色节点（各自独立节点）；「6 人 6 节点」能用即可</td></tr>
         <tr><td>Q1</td><td>董事长是谁？</td><td>不做能力系统；「董事长」= 公司级文件（kb/*.md）的归属席位，默认是 CEO 节点，也可以是没有执行席位的节点</td></tr>
         <tr><td>Q2</td><td>董事长对别人的方法有什么权力？</td><td>只能建议，可带置顶标记；对全员生效的要求写进「公司规矩」；不做对方节点自动生效</td></tr>
         <tr><td>Q3</td><td>培养公开到什么程度？</td><td>默认只公开计数；标题由本人逐条勾选、预览后公开；验证成绩、journal、正文默认都不公开</td></tr>
@@ -413,7 +413,7 @@
       <h2>5.5 红队一轮：v1 → v2 改了什么</h2>
       <ul>
         <li>不拆「我的分身 / 同事墙」两块 → 一面六席位墙 + 位置徽标（保留董事长俯瞰）。</li>
-        <li>新增<strong>宿主侧席位闸</strong>（P0）：<code>enact / adopt / verify / revoke</code> 对远端席位一律拒绝；<code>suggest</code> / <code>cultivation_propose</code> 改走信件或拒绝。</li>
+        <li>新增<strong>宿主侧席位闸</strong>（P0）：<code>enact / adopt / verify / revoke</code> 对其他席位（非本节点）一律拒绝；<code>suggest</code> / <code>cultivation_propose</code> 改走信件或拒绝。</li>
         <li>公开摘要降级：不再新建 <code>cultivation-summary.json</code>；默认只公开计数，标题本人勾选；验证成绩不公开；并入 <code>interface.md</code>。</li>
         <li>补路由：VP-Eng→CMO 的 <code>vp_cmo</code> 也要按席位路由；挂载时断言「spawn 行 ⇒ preset 已启用」。</li>
         <li>签字：只在签字人自己的节点完成，结果写 <code>signoffs/&lt;role&gt;.md</code> 同步回请求方。</li>
@@ -442,7 +442,7 @@
         <text x="24" y="166" font-size="11" fill="#64748b">← 本机会话列表 + session/list</text>
         <rect x="270" y="56" width="420" height="150" rx="8" fill="#ffffff" stroke="#94a3b8"/>
         <text x="284" y="78" font-size="12.5" font-weight="700" fill="#0f172a">会话区</text>
-        <text x="284" y="98" font-size="11.5" fill="#475569">对话 · 委派卡（本地 / 远端）· 气泡（培养 / 建议）· 签字卡</text>
+        <text x="284" y="98" font-size="11.5" fill="#475569">对话 · 委派卡（本节点 / 其他席位）· 气泡（培养 / 建议）· 签字卡</text>
         <text x="284" y="130" font-size="11" fill="#64748b">← 本机会话事件 + 本机 subagent 活动（开始 / 完成）</text>
         <text x="284" y="150" font-size="11" fill="#64748b">← 远端状态（回答中 / 已答 · 非终局）来自 provider / 信件，UI 不推断</text>
         <rect x="700" y="56" width="410" height="150" rx="8" fill="#f0fdfa" stroke="#0d9488"/>
@@ -487,7 +487,7 @@
       <table>
         <tr><th>界面面</th><th>读什么</th><th>动作 / 写入走哪</th><th>缺数据时</th></tr>
         <tr><td>选角 / 新会话</td><td>本机 <code>agentPresets/list</code>（本节点只启用自己角色的 preset）+ <code>viewerSeats</code></td><td>本机会话</td><td>只剩我的席位（本节点）</td></tr>
-        <tr><td>席位墙</td><td>本地：本机培养记录；远端：Hub 公开投影（计数 + 勾选标题）</td><td>本地：坐进专页培养；远端：建议信件</td><td>远端卡显示「离线 / 未同步」，不显示假数字</td></tr>
+        <tr><td>席位墙</td><td>我的席位：本机培养记录；其他席位：Hub 公开投影（计数 + 勾选标题）</td><td>我的席位：坐进专页培养；其他席位：建议信件</td><td>其他席位卡显示「离线 / 未同步」，不显示假数字</td></tr>
         <tr><td>找我的事</td><td>本机 <code>session/list</code> 投影 + 本机值班存储 + Hub 信件</td><td>回答 / 复核 / 采纳 / 去签字</td><td>显示空态「没有找我的事」</td></tr>
         <tr><td>作战室 / 委派卡</td><td>本机 <code>subagent</code> 活动 + provider 活动记录 + Hub 草稿</td><td>看回答；远端不可推门</td><td>显示「已咨询 / 离线」</td></tr>
         <tr><td>签字</td><td>Hub <code>notice</code> 信件 + 本机会话</td><td>本节点 <code>request_signoff</code> → <code>signoffs/&lt;role&gt;.md</code> 同步回请求方</td><td>显示待签计数</td></tr>

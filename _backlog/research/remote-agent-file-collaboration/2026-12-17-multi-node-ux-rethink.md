@@ -32,7 +32,7 @@ intent: 回答「多节点之后顶上的界面还成立吗」：逐个界面面
 
 | 前提 | 落点 |
 |---|---|
-| 选角是静态的 6 个角色 | 【源码】[register-curated-preset-picker.ts](../../../packages/company-pack/src/client/preset-picker/register-curated-preset-picker.ts)：`primaryIds: ['ceo']` + 5 个；但 [picker-store.ts](../../../packages/company-pack/src/client/preset-picker/picker-store.ts) `:84-85` 遇到 host 名册里没有的 preset 会**自动跳过**，所以关掉远端 preset 后选择器自然只剩本地席位 |
+| 选角是静态的 6 个角色 | 【源码】[register-curated-preset-picker.ts](../../../packages/company-pack/src/client/preset-picker/register-curated-preset-picker.ts)：`primaryIds: ['ceo']` + 5 个；但 [picker-store.ts](../../../packages/company-pack/src/client/preset-picker/picker-store.ts) `:84-85` 遇到 host 名册里没有的 preset 会**自动跳过**，所以关掉其他角色的 preset 后选择器自然只剩本节点自己的席位 |
 | 培养 X = 在本机用 X 的 preset 开工坊会话（座位机制） | 【源码】[company-hq.tsx](../../../packages/company-pack/src/client/ux/company-hq.tsx) `workshopRoleId`；角色闸在 [cultivation.ts](../../../packages/company-pack/src/host/cultivation/cultivation.ts)（`record.targetRole !== face.role` 即拒） |
 | 培养命令只认名册，不认席位 | 【源码·红队 F1】`cultivation.ts:736`（suggest）、`:792`（enact，写 `<DSH_HOME>/company/methods/<role>/`）、`:1437-1440`（模型工具 `cultivation_propose`，CEO preset 也有） |
 | 观看者默认是 CEO | 【源码·红队 F3】`company-hq.tsx:1316-1320` 起步卡与 Day-0 都走 `startStarterMotion('ceo')`；默认角色 `'ceo'` 写在 `register-s1-ux.ts:446`、`inline-coaching-overlay.tsx:125`、`company-hq.tsx:1838`；Lead 标签固定为 CEO（`roles.ts:38,50`、`company-tabs.tsx:179`）；`session-chrome.tsx:109` 只豁免 CEO 行的徽标；冷启动落在 HQ 概览（`register-s3-ux.ts:325`） |
@@ -55,7 +55,7 @@ intent: 回答「多节点之后顶上的界面还成立吗」：逐个界面面
 | **立规矩浮层 / 划选「培养 X」** | X 是我的席位：和今天一样。X 是其他席位（独立节点）：只能「送出建议」，现场**只带选中的文字**（截断、可预览，剔除第三方席位的内容） | 【红队 F8】今天的现场是本机指针（`--work=message:<id>`），送到对方节点会解析不到；整段内联又会把第三方的话转给别人 |
 | **培养命令与模型工具** | **宿主席位闸**：目标是其他席位（不在本节点）时，`enact/adopt/verify/revoke` 一律报错；`suggest` 与 `cultivation_propose` 转成发往对方的建议信件（或直接拒绝） | 【红队 F1，P0】必须补一条 keyless 规格：在 CEO 节点执行 `enact cfo` → 被拒，且不写任何文件 |
 | **跨高管工具行** | CEO 的 5 行**加上 VP-Eng 的 `vp_cmo`**，所有带 `agentPreset` 的行都要按席位路由；挂载时断言「`spawn` 行 ⇒ 对应 preset 已启用」 | 【红队 F5】P1 实测：挂载阶段不检查，死工具照样出现在模型面前 |
-| **作战室 · 席位 / 会审丝带 / 委派卡 / turn-tail** | 远端成员显示「已咨询 / 回答中 / 已答 · 非终局 / 失败」，标注「来自 X 节点」；不计入本机委派成员 | 已有外部子代理处理；缺口是**角色标签**（provider 需提供带角色的 label，或做一个子代理→席位投影） |
+| **作战室 · 席位 / 会审丝带 / 委派卡 / turn-tail** | 其他席位（各自独立节点）显示「已咨询 / 回答中 / 已答 · 非终局 / 失败」，标注「来自 X 节点」；不计入本机委派成员 | 已有外部子代理处理；缺口是**角色标签**（provider 需提供带角色的 label，或做一个子代理→席位投影） |
 | **任务板 / 委派流图** | 其他席位只显示「指派给远端 X（咨询）」，不能分配 `team_task_*` | 【红队 F13】[delegation.md](../../../docs/contracts/delegation.md) 要求涉及 ≥2 个职能就建任务板 DAG，与远端不可用相冲突，需要改写合同 |
 | **要务 / 待办 / 今日案头** | 新增「找我的事」（§4.2） | 复用 `crossWsPending` 这条缝（`company-hq.tsx:1308`），值班待答按 `duty-` 前缀识别，并持久化 |
 | **签字** | **签字永远发生在签字人自己的节点上**。跨节点只送一条通知 →「去签字」打开预填的本人根会话 → 本地 `request_signoff` → 结果写进 `deliverables/<slug>/signoffs/<role>.md` → 同步回请求方。请求方界面读这个文件 | 【红队 F7】`request_signoff` 是进程内的，会挂起回合；值班白名单不允许它；值班结果一律「非终局」，所以签字不能走值班。`signoffs/<role>.md` 在归属表里有，但还没有任何实现 |
@@ -83,11 +83,11 @@ S1 要按定稿 §11.1 重跑一次正式版：真实 `cfo` 行改道到单个 `
 ### 4.1 模式与单一事实源
 
 - **席位表是唯一事实源。** 节点启动时生成一份**启动快照**，三样东西从它派生：
-  - 部署补丁：关掉远端 preset，设 `default`；
+  - 部署补丁：关掉其他角色的 preset，设 `default` 为自己的席位；
   - provider 路由（定稿 §11.1 的 `companySeats`）；
   - 客户端的 `viewerSeats` 投影。
 
-  三者同源；启动时断言「关掉 ⇔ 远端」，不一致就 fail-closed（【红队 F17】）。
+  三者同源；启动时断言「关掉 ⇔ 其他角色（非本节点）」，不一致就 fail-closed（【红队 F17】）。
 - **一角一节点**：每个角色一个常驻节点（独立 `DSH_HOME` + 独立公司盘），角色之间相互隔离，但彼此认识（席位表 / 名片），能通过 Hub 信件与共享 docs 交换信息；每个角色有 private（本节点私有盘）与 public（共享投影）。节点启动时只启用自己角色的 preset（部署补丁关掉其他角色 preset，`default` 设成自己的席位）。
 - **旧单机模式**（一个 Host 六 preset，不配置席位表）保留为兼容：仍走今天的路径与界面，验收要求 **DOM 差异为空**（【红队 F18】）。**新协作模式（一角一节点）** 即使六个节点都在同一台 Mac 上（本机开发），界面也按多节点显示：每个浏览器标签只登录一个角色的节点。
 
@@ -191,7 +191,7 @@ S1 要按定稿 §11.1 重跑一次正式版：真实 `cfo` 行改道到单个 `
 - **路由**：所有带 `agentPreset` 的工具行（含 `vp_cmo`）+ 挂载断言。
 - **签字**：通知信件 + 预填本人会话 + `signoffs/<role>.md` 的实现与读取。
 - **档案室**：同步元数据旁车文件；阅卷溯源与 final 文档的动作按归属裁剪。
-- **任务板合同**：远端席位不能参与 DAG；修订 `delegation.md`。
+- **任务板合同**：其他席位（各自独立节点）不能参与 DAG；修订 `delegation.md`。
 - **迁移**（【红队 F14】）：单机盘里存着六个角色的方法与记录，需要按席位导出 / 导入，旧数据保留为冻结视图。preset 被关掉后，能否恢复用它创建的旧会话，尚未验证。
 
 ---

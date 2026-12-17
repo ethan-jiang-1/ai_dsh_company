@@ -906,14 +906,14 @@
           <text x="24" y="158" font-size="10.5" fill="#64748b">← 本机会话列表 + session/list</text>
           <rect x="270" y="54" width="420" height="118" rx="8" fill="#ffffff" stroke="#94a3b8"/>
           <text x="284" y="76" font-size="12.5" font-weight="700" fill="#0f172a">会话区</text>
-          <text x="284" y="96" font-size="11.5" fill="#475569">对话 · 委派卡（本地 / 远端）· 气泡 · 签字卡</text>
+          <text x="284" y="96" font-size="11.5" fill="#475569">对话 · 委派卡（本节点 / 其他席位）· 气泡 · 签字卡</text>
           <text x="284" y="118" font-size="10.5" fill="#64748b">← 本机会话事件 + 本机 subagent 活动（开始 / 完成）</text>
           <text x="284" y="136" font-size="10.5" fill="#64748b">← 远端状态来自 provider / 信件，UI 不推断</text>
           <rect x="700" y="54" width="410" height="118" rx="8" fill="#f0fdfa" stroke="#0d9488"/>
           <text x="714" y="76" font-size="12.5" font-weight="700" fill="#134e4a">右栏 HQ</text>
           <text x="714" y="96" font-size="11.5" fill="#115e59">要务（找我的事）· 决策与成品 · 底牌与规矩 · 高管班子（席位墙）</text>
           <text x="714" y="118" font-size="10.5" fill="#64748b">← 本机投影 + Hub 公开投影 / 信件 / docs</text>
-          <text x="714" y="136" font-size="10.5" fill="#64748b">← 私有盘（本地培养、底牌）不上 Hub</text>
+          <text x="714" y="136" font-size="10.5" fill="#64748b">← 私有盘（我的席位培养、底牌）不上 Hub</text>
 
           <rect x="10" y="206" width="350" height="110" rx="10" fill="#eef2ff" stroke="#4f46e5"/>
           <text x="24" y="228" font-size="12.5" font-weight="800" fill="#312e81">① 本机 host 投影</text>
@@ -954,7 +954,7 @@
           <table class="tbl" style="font-size:11.5px">
             <tr><th>界面面</th><th>读什么</th><th>动作走哪</th></tr>
             <tr><td>选角 / 新会话</td><td><code>agentPresets/list</code> + 快照（缺席的远端 preset 自动跳过）</td><td>本机会话</td></tr>
-            <tr><td>席位墙</td><td>本地：本机培养记录；远端：Hub 公开投影（计数 + 勾选标题）</td><td>本地坐进专页；远端发建议信件</td></tr>
+            <tr><td>席位墙</td><td>我的席位：本机培养记录；其他席位：Hub 公开投影（计数 + 勾选标题）</td><td>我的席位坐进专页；其他席位发建议信件</td></tr>
             <tr><td>找我的事</td><td><code>session/list</code> 投影 + 本机值班存储 + Hub 信件</td><td>回答 / 复核 / 采纳 / 去签字</td></tr>
             <tr><td>作战室 / 委派卡</td><td>本机 <code>subagent</code> 活动 + provider 活动 + Hub 草稿</td><td>看回答；远端不可推门</td></tr>
             <tr><td>签字</td><td>Hub <code>notice</code> 信件 + 本机会话</td><td>本节点 <code>request_signoff</code> → <code>signoffs/&lt;role&gt;.md</code></td></tr>
@@ -1006,7 +1006,7 @@
             <li><code>role → 本节点 / 某远端节点</code>。</li>
             <li>S1：公司盘内 host-owned 的 <code>.dsh-company/collaboration.json</code>。</li>
             <li>S2 起：Hub <code>seats</code> 表为准，节点缓存快照。</li>
-            <li>决定 5 个命名委托工具走本地 <code>spawn</code> 还是 <code>company-node</code>。</li>
+            <li>决定 5 个命名委托工具的路由（一角一节点：走 <code>company-node</code>；旧单机模式才 <code>spawn</code>）。</li>
           </ul>
         </div>
         <div class="card mail">
