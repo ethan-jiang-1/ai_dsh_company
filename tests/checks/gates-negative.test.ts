@@ -32,6 +32,7 @@ import * as navCountClaims from '../../checks/gates/nav-count-claims.ts'
 import * as mdLinks from '../../checks/gates/md-links.ts'
 import * as mdUtf8 from '../../checks/gates/md-utf8.ts'
 import * as clientHalves from '../../checks/gates/client-halves.ts'
+import * as companySkeleton from '../../checks/gates/company-skeleton.ts'
 import * as docTaxonomy from '../../checks/gates/doc-taxonomy.ts'
 import * as docBudget from '../../checks/gates/doc-budget.ts'
 import * as layoutBlock from '../../checks/gates/layout-block.ts'
@@ -120,6 +121,19 @@ test('method-contract：未知交付模式 → 红', () => {
       'applicable delivery modes = nope',
     ))
     assertFail('method-contract：未知交付模式 → 红', run(methodContract, root), '没有交付模式包')
+  } finally { rmSync(root, { recursive: true, force: true }) }
+})
+
+test('company-skeleton：仓根 .dsh-company → 红；移走 → 绿', () => {
+  const root = makeRoot()
+  try {
+    writeFileSync(join(root, 'packages/company-pack/package.json'), JSON.stringify({ files: ['content/**'] }))
+    assert.ok(
+      !run(companySkeleton, root).some(message => message.startsWith('FAIL')),
+      `干净 fixture 不应红：${run(companySkeleton, root).join(' | ')}`,
+    )
+    mkdirSync(join(root, '.dsh-company'), { recursive: true })
+    assertFail('company-skeleton：仓根 .dsh-company → 红', run(companySkeleton, root), '仓根 .dsh-company 存在')
   } finally { rmSync(root, { recursive: true, force: true }) }
 })
 

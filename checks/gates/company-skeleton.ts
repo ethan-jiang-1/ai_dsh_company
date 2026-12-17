@@ -7,7 +7,10 @@ import type { GateContext } from './lib/worktree-files.ts'
 // 为什么：0.5.0 把手册/模板当“骨架”复制进 workspace，导致插件内容跑到 公司状态。v3 起：
 // 只读内容住 pack `content/`；workspace 只有 `.dsh-company/` 状态/产物；没有 launcher/bin。
 // 本门禁钉：① files 带 content/**；② 该带的内容件在场；③ 不把 workspace/** 或 bin 打进包；
-// ④ dev workspace 若在场，不得再有根 AGENTS.md/templates（旧形状残留要清理）。
+// ④ dev workspace 若在场，不得再有根 AGENTS.md/templates（旧形状残留要清理）；
+// ⑤ 仓根不得存在 `.dsh-company`——已初始化公司盘会成为 dev:team/嵌套盘的祖先并劫持锚点（BUG-757）。
+// 负例留证 2026-12-18：盲审发现 host-composition 测试空 DSH_COMPANY_HOME 回退 cwd 重生根盘 →
+// 加上本拒绝分支后 `pnpm verify` 红；修测试 cwd 隔离并移走根盘后绿。
 export function run({ root, ok, fail }: GateContext): void {
   const PACK = 'packages/company-pack'
   const CONTENT = `${PACK}/content`
@@ -43,6 +46,10 @@ export function run({ root, ok, fail }: GateContext): void {
     for (const stale of ['AGENTS.md', 'COMPANY.md', 'templates', 'kb', 'deliverables', 'deliverables-archive', 'cultivation']) {
       if (existsSync(join(dev, stale))) problems.push(`company-workspace/${stale} 是旧形状残留；dev 公司状态 只应有 .dsh-company/`)
     }
+  }
+  if (existsSync(join(root, '.dsh-company'))) {
+    problems.push('仓根 .dsh-company 存在——它是公司盘的已初始化祖先，会劫持 runtime/e2e/team-sim 等嵌套盘；'
+      + '按已批 RFC S0 移出仓库祖先链归档（不删除），不得留在仓库根')
   }
   if (problems.length === 0) {
     ok(

@@ -12,7 +12,7 @@
  */
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join, relative, sep } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import { apply } from '../../../packages/company-pack/src/index.ts'
 import { createTempEnv, type TempEnv } from '../../support/temp-env.ts'
@@ -191,13 +191,21 @@ describe('Host 真实组合：注册面、dispose 与无会话守卫（R3-11）'
     await ctx.fiber.dispose()
   })
 
-  it('无 DSH_COMPANY_HOME 且非公司工作区时安全进入 dataBlocked', async () => {
+  it('无 DSH_COMPANY_HOME 且 cwd 不可用（DSH_HOME）时 dataBlocked，不在 cwd 建盘', async () => {
     env.set({ DSH_COMPANY_HOME: '' })
-    const { ctx, tools } = mount()
-    void ctx.plugin({ inject: ['tools', 'approval', 'commands'], apply: (scoped: Context) => apply(scoped, {}) })
-    await wait()
-    expect(tools.size).toBe(4)
-    await ctx.fiber.dispose()
+    // 不控制 cwd 时，这一测试会回退到仓库根并初始化 `.dsh-company`（2026-12-18 独立盲审 B1 实证）；
+    // 用 DSH_HOME 作为不可用 cwd，同时钉死“无 workspace 时不写 cwd 公司盘”。
+    const cwdSpy = vi.spyOn(process, 'cwd').mockReturnValue(env.home)
+    try {
+      const { ctx, tools } = mount()
+      void ctx.plugin({ inject: ['tools', 'approval', 'commands'], apply: (scoped: Context) => apply(scoped, {}) })
+      await wait()
+      expect(tools.size).toBe(4)
+      expect(existsSync(join(env.home, '.dsh-company'))).toBe(false)
+      await ctx.fiber.dispose()
+    } finally {
+      cwdSpy.mockRestore()
+    }
   })
 })
 
