@@ -53,6 +53,42 @@ describe('公司角色的工作区读围栏（判据）', () => {
     expect(fenceVerdict({ ...base, tool: 'grep', args: { pattern: 'motion', path: other } }).kind).toBe('deny')
   })
 
+  // 负例留证 2026-12-18：BUG-755 —— 把下面两条拒绝分支去掉 ⇒ `~` 与缺 path 的 glob/grep 放行断言红；
+  // 接回即绿。根因 = 围栏把「没有 path 参数」当无路径工具放行，且把 `~` 当工作区内相对路径解析。
+  it('BUG-755：`~` 开头的路径在围栏判据里一律拒绝', () => {
+    const argsFor = (tool: string, path: string): unknown => {
+      if (tool === 'glob') return { pattern: '*', path }
+      if (tool === 'grep') return { pattern: '*', path }
+      return { file_path: path }
+    }
+    for (const path of ['~', '~/secret', '~\\secret']) {
+      for (const tool of ['read', 'write', 'glob', 'grep']) {
+        const verdict = fenceVerdict({ ...base, tool, args: argsFor(tool, path) })
+        expect(verdict.kind, `${tool}:${path}`).toBe('deny')
+        if (verdict.kind === 'deny') expect(verdict.reason, `${tool}:${path}`).toMatch(/~|home/i)
+      }
+    }
+    expect(fenceVerdict({
+      ...base,
+      tool: 'apply_patch',
+      args: { input: '*** Begin Patch\n*** Add File: ~/secret.md\n+x\n*** End Patch' },
+    }).kind).toBe('deny')
+  })
+
+  it('BUG-755：glob / grep 缺 path 按 cwd 判，cwd 越界或无法判定即拒绝', () => {
+    // cwd 是可变工作目录，anchorRoot 是不可变会话锚点：生产接线同时传两者，cwd 越界即拒绝。
+    const anchored = { ...base, anchorRoot: ws } as const
+    expect(fenceVerdict({ ...anchored, cwd: other, tool: 'glob', args: { pattern: '*' } }).kind).toBe('deny')
+    expect(fenceVerdict({ ...anchored, cwd: other, tool: 'grep', args: { pattern: 'secret' } }).kind).toBe('deny')
+    expect(fenceVerdict({ ...anchored, cwd: other, tool: 'glob', args: { pattern: '*', path: '' } }).kind).toBe('deny')
+    expect(fenceVerdict({ ...anchored, cwd: undefined, tool: 'glob', args: { pattern: '*' } }).kind).toBe('deny')
+    expect(fenceVerdict({ ...anchored, cwd: undefined, tool: 'grep', args: { pattern: '*' } }).kind).toBe('deny')
+    // 默认路径仍在界内时照常放行；非公司会话不受围栏规矩约束
+    expect(fenceVerdict({ ...anchored, cwd: ws, tool: 'glob', args: { pattern: '*' } })).toEqual({ kind: 'allow' })
+    expect(fenceVerdict({ ...anchored, cwd: ws, tool: 'grep', args: { pattern: 'x' } })).toEqual({ kind: 'allow' })
+    expect(fenceVerdict({ ...base, cwd: other, isCompanySession: false, tool: 'glob', args: { pattern: '*' } })).toEqual({ kind: 'allow' })
+  })
+
   it('白名单根（pack content / 方法层）放行——那是角色本来就该读的盘外区', () => {
     expect(fenceVerdict({ ...base, tool: 'read', args: { file_path: join(content, 'handbook.md') } })).toEqual({ kind: 'allow' })
     expect(fenceVerdict({ ...base, allowedRoots: [content, join(root, 'methods')], tool: 'glob', args: { pattern: '*', path: join(root, 'methods') } }).kind).toBe('allow')

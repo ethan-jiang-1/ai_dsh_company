@@ -6,6 +6,11 @@
  * 「roles do not search outside the workspace」。实测：一句「看看还有没有别的公司盘」就让 CEO
  * 从仓库根 glob 出整机 151 块公司盘并读出多块台账内容——**边界完全靠模型自觉**。
  *
+ * 2026-12-18 BUG-755：`fs-local` 会在读取前把 `~` / `~/…` 展开为真实 HOME，而围栏过去把
+ * `~/…` 当工作区内相对路径；`glob` / `grep` 省略 path 时工具默认用当前工作目录，围栏却因
+ * 没有显式路径直接放行。现在前导 `~` 在任何解析前拒绝，省略 path 的 glob/grep 以 cwd 为
+ * 目标路径，cwd 无法确定时 fail-closed。
+ *
  * 本模块只做判据（纯函数，可 keyless 直测）；接线（同步单调 `tools.guard()`）在 `workspace-fence.ts` 的
  * `registerWorkspaceFence` 里。**读写严格分流**：
  * - **只读工具**（`read`/`read_image`/`glob`/`grep`）：允许落在 `anchor` 或盘外只读白名单根——
@@ -32,6 +37,9 @@ const FENCED_TOOL_KEYS: Readonly<Record<string, readonly ('file_path' | 'path' |
   grep: ['path', 'file_path', 'filePath'],
   working_directory: ['cd', 'path'],
 }
+
+/** `path` 可省略、缺省语义为当前工作目录的只读工具；围栏必须把一个明确目标交给后续判据。 */
+const CWD_DEFAULT_PATH_TOOLS: ReadonlySet<string> = new Set(['glob', 'grep'])
 
 /** 写/变目录工具集：只许落在 `anchor` 工作区内，不得写入任何盘外只读白名单根。 */
 const MUTATING_TOOLS = new Set(['write', 'edit', 'working_directory', 'apply_patch'])
@@ -271,6 +279,8 @@ export function hostOwnedWorkspaceWrite(anchorRoot: string, target: string): str
  *
  * fail-open 的情形（都不能把正常工作卡死）：① 非公司会话；② 工具不在围栏清单；
  * ③ args 不是对象；④ 路径参数不是非空字符串。后两类是静默放行——工具自己会按缺参报错。
+ * 例外：`glob` / `grep` 的 `path` 可省略且语义为当前工作目录；缺省时按 cwd 判，缺 cwd
+ * 不是 fail-open 而是拒绝（BUG-755）。
  *
  * fail-closed 的情形：公司会话 + 工具带路径 + `denyWhenUnanchored`（会话不在任何可信公司盘根，
  * 如 home/仓库根）：拒绝而不是把会话 cwd 当锚点（BUG-694）。未传该旗的判据调用保持旧语义
@@ -286,8 +296,22 @@ export function fenceVerdict(input: FenceInput): FenceVerdict {
         + 'Use standard browser tools or `mcp__playwright-mcp__browser_evaluate` (runs inside the page) instead.',
     }
   }
-  const paths = fencedPathsOf(input.tool, input.args)
-  if (paths.length === 0) return { kind: 'allow' }
+  const explicitPaths = fencedPathsOf(input.tool, input.args)
+  const usesDefaultCwd = explicitPaths.length === 0 && CWD_DEFAULT_PATH_TOOLS.has(input.tool)
+  if (explicitPaths.length === 0 && !usesDefaultCwd) return { kind: 'allow' }
+  let paths: readonly string[] = explicitPaths
+  if (usesDefaultCwd) {
+    const cwd = typeof input.cwd === 'string' ? input.cwd.trim() : ''
+    if (cwd === '') {
+      return {
+        kind: 'deny',
+        reason:
+          'This session has no known working directory, so glob/grep cannot be safely constrained. '
+          + 'Restore a company workspace session or pass an explicit path inside the workspace.',
+      }
+    }
+    paths = [cwd]
+  }
   // 盘外会话（denyWhenUnanchored）不许回退 live cwd——那正是 BUG-694 的洞。
   const rawAnchor = input.denyWhenUnanchored === true ? input.anchorRoot : (input.anchorRoot ?? input.cwd)
   if (!rawAnchor) {
@@ -308,6 +332,14 @@ export function fenceVerdict(input: FenceInput): FenceVerdict {
   const isMutatingTool = MUTATING_TOOLS.has(input.tool)
   const isStrictAnchorTool = STRICT_ANCHOR_TOOLS.has(input.tool)
   for (const path of paths) {
+    if (path.trimStart().startsWith('~')) {
+      return {
+        kind: 'deny',
+        reason:
+          `Paths beginning with "~" are not allowed in company sessions: ${path}. `
+          + 'Use a workspace-relative path or an absolute path inside the company workspace.',
+      }
+    }
     if (hasInvisibleOrBidiChars(path)) {
       return {
         kind: 'deny',

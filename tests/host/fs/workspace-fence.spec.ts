@@ -246,6 +246,23 @@ describe('registerWorkspaceFence（真 ToolRuntime 接线面，BUG-429）', () =
     expect(sessions.kind).toBe('deny')
   })
 
+  // 负例留证 2026-12-18：BUG-755 —— 去掉接线面的 `~`/缺 path 严格默认 ⇒ 下面两条真 ToolRuntime 断言红；接回即绿。
+  it('BUG-755：真 ToolRuntime 拒绝 `~` 路径与 glob/grep 缺 path 越界（不调用工具）', async () => {
+    const fence = await mount()
+    const tilde = await fence.runTool('read', { file_path: '~/.ssh/id_ed25519' })
+    expect(tilde.kind).toBe('deny')
+    expect(tilde.reason).toMatch(/~|home/i)
+    expect(tilde.nextCalledDelta).toBe(0)
+
+    const drifted = await mount({ ensuredCwd: other })
+    const glob = await drifted.runTool('glob', { pattern: '**/*.md' })
+    expect(glob.kind).toBe('deny')
+    expect(glob.nextCalledDelta).toBe(0)
+    const grep = await drifted.runTool('grep', { pattern: 'secret' })
+    expect(grep.kind).toBe('deny')
+    expect(grep.nextCalledDelta).toBe(0)
+  })
+
   // 负例留证 2026-12-05：BUG-527 —— 旧版把可变 workingDirectory.ensure 当成允许边界且漏拦 working_directory({ cd }) ⇒ 红；
   // 固定不可变 header.cwd 锚点并拦 working_directory 越界后绿。BUG-527
   it('BUG-527：工作区内子目录 cd 放行相对读，盘外 working_directory 与越界 workingDirectory.get 一律 deny', async () => {
