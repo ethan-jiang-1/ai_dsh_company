@@ -25,6 +25,10 @@ import type { GateContext } from './lib/worktree-files.ts'
 // 负例留证 2026-12-12（实地造红→下调 cap→绿）：
 //   ⑤ 将 `docs/contracts/client-ui.md` 压到 cap 的 80% 以下而 cap 仍 6656B →
 //      `FAIL doc-budget: docs/contracts/client-ui.md … 只占上限 6656B 的 79%（空置 >20%…）`；cap 下调至 5600B → 绿。
+// 负例留证 2026-12-17（零授权弹窗铁律总纲落树→提额→绿）：
+//   ⑥ docs/policy.md 新增 §P4 总纲后 `FAIL doc-budget: docs/policy.md 15444B 超上限 15232B（先搬内容到该去的家，再压；不直接提额）`；
+//     压两轮后仍 `FAIL doc-budget: docs/policy.md …，headroom <5%`；按处置次序③提额（论证住
+//     notes/implemented/process/2026-12-17-zero-prompt-iron-law.md）并再压总纲至骨架 → 绿。
 export const SLACK_FLOOR = 0.2
 export const HEADROOM_FLOOR = 0.05
 export const MAX_PROSE_LINE_CHARS = 350
@@ -47,7 +51,7 @@ export const DOC_BYTE_BUDGETS: ReadonlyArray<readonly [string, number]> = [
   ['docs/README.md', 7424],
   ['docs/AGENTS.md', 6400],
   ['docs/architecture.md', 8448],
-  ['docs/policy.md', 15232],
+  ['docs/policy.md', 16384], // 2026-12-17 零授权弹窗铁律总纲（论证住 zero-prompt Note）
   ['docs/testing.md', 11136],
   ['docs/contracts/client-ui.md', 5600],
   ['docs/contracts/content-charter.md', 6912],
