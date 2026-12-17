@@ -2,7 +2,8 @@
 // 状态：常驻
 // 何时跑：E2E 测试产物需要清空时；`--legacy` 一次性清掉 dev home 里历史上落在测试 workspace 的会话。
 // 作用：
-//   - 默认目标 = `runtime/e2e/`（专用 E2E home + workspace；全部是测试数据）；
+//   - 默认目标 = `runtime/e2e/` 顶层测试数据（home/workspace/README 等）；`team-sim/` 是
+//     dev:team 多节点运行态，默认保留（BUG-758）；
 //   - `--legacy` = 只处理 runtime/harness-home 里 cwd 位于仓库 `runtime/`（除 harness-home）下旧测试
 //     workspace 的会话目录与对应 session_projcache；这些是历史上车道直接写 dev home 留下的 E2E 残渣；
 //   - `--all` = 两者都处理；
@@ -15,7 +16,7 @@ import { isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { findLiveHomeHolders } from '../drivers/dev-process.ts'
 import { decodeZstdFramesUtf8 } from '../lib/session/zstd-frames.ts'
 import { pickSessionLog } from '../lib/session/session-log-generation.ts'
-import { E2E_HOME_REL, E2E_ROOT_REL } from '../lib/core/e2e-runtime.ts'
+import { E2E_HOME_REL, E2E_ROOT_REL, E2E_TEAM_SIM_DIR, planE2eClean, type E2eCleanEntry } from '../lib/core/e2e-runtime.ts'
 import { repositoryRoot as ROOT } from '../lib/core/repository-layout.ts'
 import { requireDevHome } from '../lib/core/runtime-home.ts'
 
@@ -25,7 +26,7 @@ if (args.includes('--help') || args.includes('-h')) {
 
 默认 dry-run（只打印将删除什么）；加 --apply 才执行。
 
-无目标旗标     清空 runtime/e2e/（E2E 专用 home + workspace）
+无目标旗标     清理 runtime/e2e/ 顶层测试数据（默认保留 team-sim/）
 --legacy       清 runtime/harness-home 里旧测试 workspace 的会话（dev home 不回滚其他数据）
 --all          两者都处理
 --apply        执行删除（有活着的 dsh 持有目标 home 时拒绝）`)
@@ -162,12 +163,23 @@ const blockers: string[] = []
 
 // ── 计划：先只读收集、判活；有任何 blocker 时 --apply 不删任何东西 ──
 const e2eExists = CLEAN_E2E && existsSync(e2eRoot)
-const e2eBytes = e2eExists ? sizeOf(e2eRoot) : 0
+const e2eEntries: E2eCleanEntry[] = []
+if (e2eExists) {
+  for (const name of readdirSync(e2eRoot)) {
+    const path = join(e2eRoot, name)
+    e2eEntries.push({ name, path, bytes: sizeOf(path) })
+  }
+}
+const e2ePlan = planE2eClean(e2eEntries)
+const e2eBytes = e2ePlan.bytes
 if (CLEAN_E2E) {
   if (!e2eExists) {
     console.log(`  runtime/e2e 不存在（${e2eRoot}）— 无需清理`)
   } else {
-    console.log(`  E2E 运行时：${e2eRoot}（${mb(e2eBytes)}）— home/workspace 全部为测试数据`)
+    console.log(`  E2E 运行时：${e2eRoot}（将清理 ${mb(e2eBytes)}）— home/workspace 等顶层测试数据`)
+    if (e2ePlan.keptTeamSim) {
+      console.log(`  保留 runtime/e2e/${E2E_TEAM_SIM_DIR}（默认保护；需清理请先停其节点）`)
+    }
     const live = liveHoldersProblem(e2eHome, 'E2E home')
     if (live !== null) blockers.push(live)
   }
@@ -214,8 +226,13 @@ if (blockers.length > 0) {
 }
 
 if (e2eExists) {
-  rmSync(e2eRoot, { recursive: true, force: true })
-  console.log(`  ✓ 已删除 runtime/e2e（回收 ${mb(e2eBytes)}）`)
+  for (const target of e2ePlan.deletePaths) rmSync(target, { recursive: true, force: true })
+  if (e2ePlan.deletePaths.length > 0) {
+    console.log(`  ✓ 已清理 runtime/e2e 顶层数据（回收 ${mb(e2eBytes)}）`)
+  }
+  if (e2ePlan.keptTeamSim) {
+    console.log(`  · 保留 runtime/e2e/${E2E_TEAM_SIM_DIR}`)
+  }
 }
 
 if (legacy !== undefined && legacy.candidates.length > 0) {

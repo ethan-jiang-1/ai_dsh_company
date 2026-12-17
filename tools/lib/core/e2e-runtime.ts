@@ -25,6 +25,42 @@ export const E2E_ROOT_REL = join('runtime', 'e2e')
 export const E2E_HOME_REL = join(E2E_ROOT_REL, 'home')
 /** 专用 workspace（会话 cwd 与 `.dsh-company` 状态）。 */
 export const E2E_WORKSPACE_REL = join(E2E_ROOT_REL, 'workspace')
+/** dev:team 的本机多节点运行态目录；e2e:clean 默认保护它（BUG-758）。 */
+export const E2E_TEAM_SIM_DIR = 'team-sim'
+
+/** 一条 e2e 根目录顶层项；`path` 是待删除/保留的真实路径，`bytes` 用于清理回执。 */
+export interface E2eCleanEntry {
+  readonly name: string
+  readonly path: string
+  readonly bytes: number
+}
+
+/** e2e:clean 的纯删除计划：默认把 team-sim 留在盘上，`bytes` 只计将释放的空间。 */
+export interface E2eCleanPlan {
+  readonly deletePaths: readonly string[]
+  readonly bytes: number
+  readonly keptTeamSim: boolean
+}
+
+/** 计算 e2e 根清理计划：只清理除 `team-sim` 外的顶层项，保证 dev:team 运行态不被默认删除。 */
+export function planE2eClean(entries: readonly E2eCleanEntry[]): E2eCleanPlan {
+  const deletePaths: string[] = []
+  let bytes = 0
+  let keptTeamSim = false
+  for (const entry of entries) {
+    if (entry.name === E2E_TEAM_SIM_DIR) {
+      keptTeamSim = true
+      continue
+    }
+    deletePaths.push(entry.path)
+    bytes += entry.bytes
+  }
+  return {
+    deletePaths,
+    bytes,
+    keptTeamSim,
+  }
+}
 
 const MARKER_TEXT = [
   '# E2E test artifacts',
@@ -35,11 +71,14 @@ const MARKER_TEXT = [
   '- `home/`     E2E-only `DSH_HOME` (profiles linked from the dev home; credentials provider path patched to it)',
   '- `workspace/` E2E-only test workspace',
   '',
-  'Scenes are kept on purpose so failures can be inspected. Delete everything with:',
+  'Scenes are kept on purpose so failures can be inspected. Clean E2E test data with:',
   '',
   '```sh',
   'source tools/dev/env.sh && pnpm e2e:clean --apply',
   '```',
+  '',
+  '`team-sim/` (the multi-node dev runtime) is preserved by `e2e:clean` by default;',
+  'stop its nodes before removing it manually.',
   '',
 ].join('\n')
 

@@ -13,9 +13,11 @@ import { afterEach, describe, expect, it } from 'vitest'
 import {
   activateE2eRuntime,
   E2E_HOME_REL,
+  E2E_TEAM_SIM_DIR,
   E2E_WORKSPACE_REL,
   ensureE2eHome,
   ensureE2eWorkspace,
+  planE2eClean,
 } from '../../tools/lib/core/e2e-runtime.ts'
 
 const CREDENTIALS = ['.credentials', 'yaml'].join('.')
@@ -162,5 +164,28 @@ describe('E2E 专用 workspace：与排练盘分离的独立参考盘', () => {
     expect(existsSync(join(workspace, '.dsh-company/kb/ceo/CHARTER.md'))).toBe(true)
     expect(existsSync(join(workspace, '.dsh-company/kb/ceo/journal'))).toBe(true)
     expect(existsSync(join(repo, 'company-workspace/.dsh-company'))).toBe(false)
+  })
+})
+
+// 负例留证 2026-12-18：BUG-758 —— 删除“跳过 team-sim”分支 ⇒ 下方 deletePaths/bytes 断言红；接回即绿。
+describe('e2e:clean 规划（BUG-758）', () => {
+  it('BUG-758：默认不删除有团队节点的 team-sim，只清理其余顶层项', () => {
+    const entries = [
+      { name: 'home', path: '/tmp/e2e/home', bytes: 10 },
+      { name: 'workspace', path: '/tmp/e2e/workspace', bytes: 20 },
+      { name: E2E_TEAM_SIM_DIR, path: '/tmp/e2e/team-sim', bytes: 30 },
+      { name: 'README.md', path: '/tmp/e2e/README.md', bytes: 1 },
+    ]
+    expect(planE2eClean(entries)).toEqual({
+      deletePaths: ['/tmp/e2e/home', '/tmp/e2e/workspace', '/tmp/e2e/README.md'],
+      bytes: 31,
+      keptTeamSim: true,
+    })
+    expect(planE2eClean([{ name: E2E_TEAM_SIM_DIR, path: '/tmp/e2e/team-sim', bytes: 30 }])).toEqual({
+      deletePaths: [],
+      bytes: 0,
+      keptTeamSim: true,
+    })
+    expect(planE2eClean([])).toEqual({ deletePaths: [], bytes: 0, keptTeamSim: false })
   })
 })
