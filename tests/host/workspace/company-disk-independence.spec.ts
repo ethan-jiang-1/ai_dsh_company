@@ -1,7 +1,7 @@
 /**
  * 公司盘独立性门禁（BUG-757）：
- * 节点/值班投影盘必须自带 bundle 与 kb，且不能被 boot 包含、不能嵌在任何已初始化公司盘（kb /
- * deliverables）之下；行为断言 `resolveCompanySessionRoot` 必须锚回自身。
+ * 节点/值班投影盘必须自带 bundle（kb 由 dev:team/S4 种子保证），且不能被 boot 包含、不能嵌在
+ * 任何已初始化公司盘（kb / deliverables）之下；行为断言 `resolveCompanySessionRoot` 必须锚回自身。
  *
  * 证明：纯判据与真 resolver 组合在真临时目录上能拒绝嵌套/缺身份盘。
  * 不证明：dev:team 真实启动拓扑（S1 车道在进程级另证）。
@@ -60,6 +60,11 @@ describe('companyDiskIndependenceProblem (BUG-757)', () => {
     const file = join(root, 'file-disk')
     writeFileSync(file, 'not a directory')
     expect(companyDiskIndependenceProblem({ disk: file })?.code).toBe('not-directory')
+
+    const bundleOnlyDisk = join(root, 'bundle-only-disk')
+    mkdirSync(join(bundleOnlyDisk, '.dsh-company'), { recursive: true })
+    writeFileSync(join(bundleOnlyDisk, '.dsh-company', 'bundle.json'), JSON.stringify({ v: 3, id: 'test' }))
+    expect(companyDiskIndependenceProblem({ disk: bundleOnlyDisk })).toBeUndefined()
 
     const bundleOnlyParent = join(root, 'bundle-only-parent')
     mkdirSync(join(bundleOnlyParent, '.dsh-company'), { recursive: true })

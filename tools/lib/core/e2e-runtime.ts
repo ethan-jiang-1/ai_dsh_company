@@ -103,7 +103,7 @@ function ensureManagedLink(source: string, linkPath: string, kind: 'dir' | 'file
   if (!existing.isSymbolicLink()) {
     throw new Error(
       `E2E runtime: ${linkPath} 被真实文件/目录占据；runtime/e2e 只收测试数据，`
-      + '请先删除该项后重跑（或执行 pnpm e2e:clean --apply 清空整个 E2E 运行时）。',
+      + '请先删除该项后重跑（或执行 pnpm e2e:clean --apply 清理其余 E2E 运行态；team-sim/ 默认保留）。',
     )
   }
   let current = ''
