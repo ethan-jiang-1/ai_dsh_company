@@ -337,7 +337,7 @@ export function shippedInput(world: ContentWorld): {
       './client': { types: './lib/types/client/index.d.ts', default: './lib/client.js' },
     },
     files: ['lib/index.js', 'lib/client.js', 'content/**', 'presets/**', 'locale/*.json', 'cordis.patch.yml', 'LICENSE'],
-    peerDependencies: { '@deepseek-ai/dsh-client-ui-primitives': '^0.3.0-rc.2' },
+    peerDependencies: { '@deepseek-ai/dsh-client-ui-primitives': '^0.3.0-rc.4' },
     dsh: { bundle: { patch: targets }, client: { inject: ['@deepseek-ai/dsh-client-ui-primitives'], platform: 'web' } },
   }
   return {

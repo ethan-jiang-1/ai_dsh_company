@@ -24,8 +24,10 @@ patch 版本和 `expectedTag` 又分别被 `pack-engines` 与 `fresh-clone.yml` 
    `pack-engines`/`fresh-clone` 断言与候选适配互斥而跳过旧 pin verify；候选 checkout、vendor
    lockfile 安装/构建、`pnpm test`、built `release-smoke`、写入簿记后的最终 `verify` 全部保留。
    `vendor/dsh` 受控内容零字节改动；兼容台账加列目标 tag；`engines.dsh` 保持
-   `>=0.3.0-rc.2 <0.4.0`，DSH peers 仍为 `^0.3.0-rc.2`（窗口内已认证基线），仅 cordis peer
-   随 vendor 4.2.1 更新为 `^4.2.1`；包版本升 patch 至 `0.14.2` 并按发布环重导手册。
+   `>=0.3.0-rc.2 <0.4.0`；全部 DSH peers 对齐 `^0.3.0-rc.4`（cordis 为 `^4.2.1`）；
+   包版本升 patch 至 `0.14.2` 并按发布环重导手册。0.3.0-rc.4 的 profile preflight 会按 peer
+   范围解析可选 browser-use 包；保留 `^0.3.0-rc.2` 会让根锁把可选 peer 解析到 rc.2 并在启动时
+   打印 incompatible/禁用警告，故全量对齐 rc.4（`engines.dsh` 窗口不变）。
 2. **Computer Use 显式回退**：在 `packages/company-pack/cordis.patch.yml` 用顶层替换行
    `- id: ui-cua` / `config.enabled: false` 保持 rc.2 的无 CUA 默认；`cua-runtime` 组内所有行
    `inject: [cuaEnabled]` 因此不 apply。用户仍可在常规设置中手动打开；`cua-default-off.spec.ts`
@@ -53,9 +55,10 @@ patch 版本和 `expectedTag` 又分别被 `pack-engines` 与 `fresh-clone.yml` 
   上游修复不落地；否决。
 - **跟随 rc.4 的 Computer Use 默认开启**：公司 preset 没有声明 CUA，却会继承 `cua_run_code` 与
   `computer-use` skill，工具面静默扩容并破坏 V6.5 极简工作台；否决。
-- **把 DSH peers 全量升到 `^0.3.0-rc.4` 并把 `engines.dsh` 下界抬到 rc.4**：会无必要地丢弃仍被
-  验证过的 rc.2 兼容窗口；本次上游为同系列补丁且包面无破坏性 API 变化，保留窗口、仅同步
-  cordis peer，否决。
+- **只升 cordis peer、其余 DSH peers 留在 `^0.3.0-rc.2`**：rc.4 的 preflight 会按 peer 范围解析
+  可选 browser-use 包，根锁把 peer 解析到 rc.2 并触发 incompatible/禁用警告；故全量对齐 rc.4。
+- **把 `engines.dsh` 下界也抬到 rc.4**：会无必要地丢弃仍被验证过的 rc.2 兼容窗口；保留窗口、
+  仅同步 peers，否决。
 - **绕过 `sync-dsh` 手工改 `pin.ts`/AGENTS/子模块**：违反 policy §P0 的唯一官方同步手段；否决。
 - **普通模式同步（不传 `--staged`）**：旧 pin 上 `pack-engines` 的 cordis 同源断言与
   `fresh-clone.yml` 的 expectedTag 断言会在候选适配提交后必红，与候选验证互斥；改用显式
@@ -63,9 +66,10 @@ patch 版本和 `expectedTag` 又分别被 `pack-engines` 与 `fresh-clone.yml` 
 
 ## 后果
 
-- **买到**：`vendor/dsh` 追平 0.3.0-rc.4，兼容台账与包版本 0.14.2 同步；Computer Use 保持关闭
-  默认，用户可自行开启；`--staged` 事务的候选验证与最终 verify 仍提供回滚边界；上游变化逐面
-  有判收，过程证据已封存。
+- **买到**：`vendor/dsh` 追平 0.3.0-rc.4，兼容台账与包版本 0.14.2 同步；全部 DSH peers 对齐
+  rc.4，0.3.0-rc.4 的 profile 启动不再因可选 browser-use peer 解析到 rc.2 而报 incompatible
+  警告；Computer Use 保持关闭默认，用户可自行开启；`--staged` 事务的候选验证与最终 verify
+  仍提供回滚边界；上游变化逐面有判收，过程证据已封存。
 - **代价与边界**：rc.4 仍是 RC，真模型行为与全局 CLI `channel-matrix` 未在本轮重新认证；
   窗口内其他 0.3.x 未逐一执行，不能把 keyless 绿灯当行为承诺；CUA 的 rc.4 新默认被本包有意
   偏离，若未来公司角色需要 CUA 需另立决定。0.14.2 仅本地发布候选，`npm publish` 仍是人工交接。
