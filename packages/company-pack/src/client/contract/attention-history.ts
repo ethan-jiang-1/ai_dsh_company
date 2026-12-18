@@ -210,7 +210,7 @@ export function historyCandidates(
       && !excludeIds?.has(summary.id)
       && summary.blank !== true
       && summary.origin !== 'subagent'
-      && summary.cwd === currentCwd)
+      && (summary.cwd === currentCwd || summary.id.startsWith('duty-')))
     .sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0))
   const bounded = takeBounded(sameWorkspace, cap)
   return {

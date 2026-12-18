@@ -145,6 +145,15 @@ describe('historyCandidates：fail-closed 与候选边界（BUG-323/318）', () 
     if (picked.ok) expect([...picked.ids].sort()).toEqual(['same1', 'same2'])
   })
 
+  it('duty- 前缀会话跨 cwd 仍是候选（供 owner 私有工作区发现值班待答）', () => {
+    const picked = historyCandidates({
+      ...sessions,
+      duty1: { id: 'duty-abc-g1', cwd: '/ws/duty', updatedAt: 10 },
+    }, 'current', 20)
+    expect(picked.ok).toBe(true)
+    if (picked.ok) expect(picked.ids).toContain('duty-abc-g1')
+  })
+
   it('当前会话 cwd 缺失 ⇒ 不扫（不是「都匹配」）', () => {
     const unknown = historyCandidates({ current: { id: 'current' }, same1: sessions.same1, other: sessions.other }, 'current', 20)
     expect(unknown).toEqual({ ok: false, reason: 'workspace-unknown' })

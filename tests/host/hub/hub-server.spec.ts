@@ -105,6 +105,20 @@ describe('S2 Hub HTTP auth and messages', () => {
     const read = await json<MessageResponse>(`/messages/${first.id}`, {}, 'ceo-token')
     expect(read.body.message.state).toBe('canceled')
   })
+
+  it('posts a notice into the recipient inbox with the authenticated sender', async () => {
+    const posted = await json<MessageResponse>('/notices', {
+      method: 'POST',
+      body: JSON.stringify({
+        from: 'ceo', to: 'ceo', threadKey: 'thread-1', body: 'OWNER-ANSWER',
+        parentId: 'consult-1', dedupKey: 'notice:consult-1:ask-1',
+      }),
+    }, 'cfo-token')
+    expect(posted.status).toBe(200)
+    expect(posted.body.message).toMatchObject({ fromSeat: 'cfo', kind: 'notice', state: 'sent' })
+    const inbox = await json<InboxResponse>('/messages?since=0&wait=20', {}, 'ceo-token')
+    expect(inbox.body.messages.map(message => message.id)).toContain(posted.body.message.id)
+  })
 })
 
 describe('S2 Hub HTTP docs', () => {

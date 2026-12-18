@@ -9,6 +9,11 @@ import type { SessionEvent, SessionId } from '@deepseek-ai/dsh-session'
 import type { UserMessage } from '@deepseek-ai/dsh-llm'
 import type { PreToolDecision } from '@deepseek-ai/dsh-tools'
 import type { DutyConsultEvent } from '../../lib/company/duty-consult.ts'
+import {
+  isPendingQuestionResult,
+  questionReplyCallId,
+  toolResultCallId,
+} from '../../lib/presence/session-events.ts'
 import type { DutyAgentEnsureInput, DutyAgentPort, DutyAgentSession } from './duty-shell.ts'
 import { dutyAskTimeoutDenial, dutyDraftWriteProblem, dutyToolDenialReason } from './duty-tools.ts'
 import { dutyWorkspaceTitle } from './duty-sessions.ts'
@@ -200,6 +205,15 @@ export type DutySessionEvent =
       readonly message: { readonly content: readonly { readonly type: string; readonly text?: string }[] }
     }
   }
+  | {
+    readonly type: 'tool/result'
+    readonly data: {
+      readonly message: {
+        readonly toolCallId: string
+        readonly content: readonly { readonly type: string; readonly text?: string }[]
+      }
+    }
+  }
 
 export function mapDutySessionEvent(event: SessionEvent | DutySessionEvent): DutyConsultEvent | undefined {
   switch (event.type) {
@@ -207,8 +221,19 @@ export function mapDutySessionEvent(event: SessionEvent | DutySessionEvent): Dut
       return { type: 'turn/start', turn: event.data.turn }
     case 'turn/end':
       return { type: 'turn/end', turn: event.data.turn, reason: event.data.reason.kind }
-    case 'user/message':
-      return { type: 'user/message', id: event.data.id }
+    case 'user/message': {
+      const questionReplyCallIdValue = questionReplyCallId(event.data)
+      return {
+        type: 'user/message',
+        id: event.data.id,
+        ...(questionReplyCallIdValue === '' ? {} : { questionReplyCallId: questionReplyCallIdValue }),
+      }
+    }
+    case 'tool/result': {
+      if (!isPendingQuestionResult(event.data)) return undefined
+      const callId = toolResultCallId(event.data)
+      return callId === '' ? undefined : { type: 'tool/result', callId, pending: true }
+    }
     case 'assistant/message':
       return {
         type: 'assistant/message',

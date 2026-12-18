@@ -36,6 +36,51 @@ const okPage = (records: Array<{ event: Record<string, unknown> }>): { ok: true;
 })
 
 describe('createMergedAttentionObservable（BUG-404）', () => {
+  it('owner 不打开值班会话也能从 duty- 会话历史看到 pending userQuestions', async () => {
+    const attention = createAttentionRegistry()
+    const sessionsList = createStubSessionsList({
+      byId: {
+        ceo: { id: 'ceo', cwd: '/ws/company', updatedAt: 20, retainedBy: { mainView: 1 } },
+        duty: { id: 'duty-abc-g1', cwd: '/ws/duty', updatedAt: 30 },
+      },
+    })
+    const pageHistory = vi.fn<SessionPageFace>(async (req) => {
+      const sid = (req.address as { sessionId: string }).sessionId
+      if (req.throughSeq === Number.MAX_SAFE_INTEGER) return okPage([{ event: { seq: 5, time: 100 } }])
+      if (sid === 'duty-abc-g1') {
+        return okPage([
+          {
+            event: {
+              seq: 1, type: 'tool/call', time: 100,
+              data: { name: 'ask_user_question', callId: 'ask-1', arguments: JSON.stringify({ questions: [{ id: 'q', question: 'Approve?' }] }) },
+            },
+          },
+          {
+            event: {
+              seq: 2, type: 'tool/result', time: 101,
+              data: { message: { toolCallId: 'ask-1', content: [{ type: 'text', text: JSON.stringify({ pending: true }) }] } },
+            },
+          },
+          { event: { seq: 3, type: 'turn/end', time: 102, data: { reason: { kind: 'completed' } } } },
+        ])
+      }
+      return okPage([])
+    })
+    const handle = createMergedAttentionObservable({
+      attention, sessionsList, pageHistory, refreshMs: 0,
+    })
+    const off = handle.observable.subscribe(() => {})
+    try {
+      await new Promise(resolve => setTimeout(resolve, 20))
+      expect(handle.observable.getSnapshot()).toEqual([
+        expect.objectContaining({ kind: 'question', jumpTo: 'duty-abc-g1', id: 'ask-1' }),
+      ])
+    } finally {
+      off()
+      handle.dispose()
+    }
+  })
+
   it('合并同工作区兄弟会话的未决 approval/asked，并过滤 completion 与重复 live 项', async () => {
     const attention = createAttentionRegistry()
     const sessionsList = createStubSessionsList({

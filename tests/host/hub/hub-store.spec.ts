@@ -34,6 +34,19 @@ describe('S2 HubStore message state machine', () => {
     expect(store.listMessages({ seat: 'cfo', since: 0 }).filter(m => m.kind === 'consult')).toHaveLength(2)
   })
 
+  it('owner-answer notice is durable, inbox-visible, idempotent and not a claimable consult', () => {
+    const input = {
+      from: 'cfo', to: 'ceo', threadKey: 'thread-1', body: 'OWNER-ANSWER',
+      parentId: 'consult-1', dedupKey: 'notice:consult-1:ask-1',
+    } as const
+    const first = store.postNotice(input)
+    const retry = store.postNotice(input)
+    expect(retry.id).toBe(first.id)
+    expect(first).toMatchObject({ kind: 'notice', state: 'sent', fromSeat: 'cfo', toSeat: 'ceo', body: 'OWNER-ANSWER' })
+    expect(store.listMessages({ seat: 'ceo', since: 0 }).map(m => m.id)).toEqual([first.id])
+    expectHubError(() => store.claimMessage(first.id, 'ceo', 'worker-1'), 'state')
+  })
+
   it('done result is returned without rerun until ack; after ack the same prompt is a new question', () => {
     const first = claim('Q')
     expect(store.claimMessage(first.id, 'cfo', 'claim-a').state).toBe('claimed')

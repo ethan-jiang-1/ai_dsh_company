@@ -122,6 +122,22 @@ async function handle(
     sendJson(response, 200, { ok: true, message })
     return
   }
+  if (path === '/notices' && method === 'POST') {
+    const auth = requireSeat(request, store)
+    const body = await readJson(request)
+    const parentId = optionalString(body, 'parentId')
+    const dedupKey = optionalString(body, 'dedupKey')
+    const message = store.postNotice({
+      from: auth.seat,
+      to: requireString(body, 'to'),
+      threadKey: requireString(body, 'threadKey'),
+      body: requireString(body, 'body'),
+      ...(parentId === undefined ? {} : { parentId }),
+      ...(dedupKey === undefined ? {} : { dedupKey }),
+    })
+    sendJson(response, 200, { ok: true, message })
+    return
+  }
   if (path === '/messages' && method === 'GET') {
     const auth = requireSeat(request, store)
     const requested = url.searchParams.get('to')

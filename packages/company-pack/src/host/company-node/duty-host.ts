@@ -5,6 +5,8 @@
  */
 import { join } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
+import { createUserMessage } from '@deepseek-ai/dsh-llm'
+import type { SessionId } from '@deepseek-ai/dsh-session'
 import { companyLogger } from '../logging/host-observability.ts'
 import { companyDiskIndependenceProblem } from '../workspace/company-disk-independence.ts'
 import { companyPresetIsolationProblem } from '../../lib/company/viewer-seats.ts'
@@ -23,9 +25,11 @@ import {
 } from './duty-agent.ts'
 import { DutyShell } from './duty-shell.ts'
 import { DUTY_WORKSPACE_DIRNAME } from './duty-sessions.ts'
-import { startHubDutyWorker } from './hub-duty.ts'
+import { postHubNotice, startHubDutyWorker } from './hub-duty.ts'
 import { startHubDocsBridge } from './hub-docs.ts'
+import { startOwnerAnswerRelay } from './owner-answer-relay.ts'
 import { COMPANY_HUB_TOKEN_ENV, COMPANY_NODE_TOKEN_ENV } from './provider.ts'
+import type { HubMessageView } from '../hub/hub-store.ts'
 
 /** The node-local duty projection disk lives outside the owner company disk. */
 export function dutyWorkspacePath(dshHome: string): string {
@@ -84,6 +88,14 @@ export function registerDutyConsultHost(ctx: Context, options: RegisterDutyConsu
         )
         return
       }
+      const hub = options.hub
+      const hubToken = hub === undefined ? '' : options.hubToken ?? process.env[COMPANY_HUB_TOKEN_ENV] ?? ''
+      if (hub !== undefined && hubToken.trim() === '') {
+        companyLogger(ctx, 'company-node').warn(
+          'company-node: collaboration hub is configured but COMPANY_HUB_TOKEN is missing; duty worker not started',
+        )
+        return
+      }
       const shell = new DutyShell({
         self,
         agentPort: createDutyAgentPort(services, {
@@ -92,28 +104,53 @@ export function registerDutyConsultHost(ctx: Context, options: RegisterDutyConsu
         }),
         archivedIds: () => services.workspaceRegistry.archivedSessionIds ?? [],
         ...(options.hub === undefined ? {} : { timeoutMs: 30 * 60 * 1000 }),
+        ...(hub === undefined ? {} : {
+          onOwnerAnswer: async (answer) => {
+            const text = answer.text ?? answer.diagnostic ?? 'owner answered without text'
+            try {
+              await postHubNotice({
+                hubUrl: hub.url,
+                token: hubToken,
+                to: answer.from,
+                threadKey: answer.threadKey,
+                body: `[${self} duty follow-up - owner answered]\n${text}`,
+                parentId: answer.consultId,
+                ...(answer.questionCallId === undefined
+                  ? {}
+                  : { dedupKey: `owner-answer:${answer.consultId}:${answer.questionCallId}` }),
+              })
+            } catch (error: unknown) {
+              companyLogger(ctx, 'company-node').warn(`company-node: owner-answer notice failed: ${String(error)}`)
+            }
+          },
+        }),
       })
-      const hub = options.hub
       if (hub !== undefined) {
-        const hubToken = options.hubToken ?? process.env[COMPANY_HUB_TOKEN_ENV] ?? ''
-        if (hubToken.trim() === '') {
-          companyLogger(ctx, 'company-node').warn(
-            'company-node: collaboration hub is configured but COMPANY_HUB_TOKEN is missing; duty worker not started',
-          )
-          return
-        }
         scope.effect(() => {
           const worker = startHubDutyWorker({
             seat: self,
             hubUrl: hub.url,
             token: hubToken,
             consult: input => shell.consult(input),
+            notice: (message) => { deliverOwnerAnswerNotice(ctx, services, message) },
             onError: (error: unknown) => {
               companyLogger(ctx, 'company-node').warn(`company-node: hub duty worker error: ${String(error)}`)
             },
           })
           return () => { void worker.stop() }
         }, 'company-node: hub duty worker')
+        scope.effect(() => startOwnerAnswerRelay({
+          subscribe: (listener) => {
+            const stop = scope.on('session/event', (session, event) => { listener(session, event) })
+            return () => { stop() }
+          },
+          seat: self,
+          hubUrl: hub.url,
+          token: hubToken,
+          onError: (error: unknown) => {
+            companyLogger(ctx, 'company-node').warn(`company-node: owner-answer relay failed: ${String(error)}`)
+          },
+        }), 'company-node: owner-answer relay')
         const roots = [options.ownerWorkspace, dutyWorkspace].filter(root => root !== '')
         scope.effect(() => {
           const bridge = startHubDocsBridge({
@@ -158,4 +195,27 @@ function readDutyAgentServices(scope: Context): DutyAgentServices | undefined {
   if (agentDefaultModel === undefined) return undefined
   if (sessionTitle === undefined) return undefined
   return { agents, agentPresets, sessionPersistence, workspaceRegistry, approval, agentDefaultModel, sessionTitle }
+}
+
+function deliverOwnerAnswerNotice(
+  ctx: Context,
+  services: DutyAgentServices,
+  message: HubMessageView,
+): void {
+  const agent = services.agents.get(message.threadKey as SessionId)
+  if (agent === undefined) {
+    companyLogger(ctx, 'company-node').warn(
+      `company-node: owner-answer notice ${message.id} has no live requester session; not delivered`,
+    )
+    return
+  }
+  agent.followup(createUserMessage({
+    content: [{ type: 'text', text: message.body }],
+    source: {
+      kind: 'company-owner-answer',
+      from: message.fromSeat,
+      form: 'notice',
+      summary: 'owner answered a duty question',
+    },
+  }))
 }

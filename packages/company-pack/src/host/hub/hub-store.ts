@@ -96,6 +96,15 @@ export interface ClaimOrSubscribeInput {
   readonly prompt: string
 }
 
+export interface PostNoticeInput {
+  readonly from: string
+  readonly to: string
+  readonly threadKey: string
+  readonly body: string
+  readonly parentId?: string
+  readonly dedupKey?: string
+}
+
 export interface ListMessagesInput {
   readonly seat: string
   readonly since?: number
@@ -328,6 +337,32 @@ export class HubStore {
       const saved = this.messageRow(id)
       if (saved === undefined) throw new HubError('state', 'message disappeared')
       return this.messageView(saved)
+    })
+  }
+
+  postNotice(input: PostNoticeInput): HubMessageView {
+    if (input.from.trim() === '' || input.to.trim() === '' || input.threadKey.trim() === '') {
+      throw new HubError('invalid', 'notice needs from, to and threadKey')
+    }
+    if (input.body.trim() === '') throw new HubError('invalid', 'notice body must not be empty')
+    const baseKey = input.dedupKey ?? sha256([input.from, input.to, input.threadKey, input.body].join('\0'))
+    const dedupKey = `notice:${this.companyId}:${baseKey}`
+    return this.transaction(() => {
+      const existing = this.db.prepare('SELECT * FROM messages WHERE company_id = ? AND dedup_key = ?')
+        .get(this.companyId, dedupKey)
+      if (existing !== undefined) return this.messageView(existing)
+      const id = `notice_${sha256(dedupKey).slice(0, 24)}`
+      const now = this.now()
+      this.db.prepare(`
+        INSERT INTO messages (
+          id, company_id, from_seat, to_seat, thread_key, kind, body, state, dedup_key,
+          prompt_hash, attempt, parent_id, claim_token, lease_until, acked_at, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, 'notice', ?, 'sent', ?, NULL, NULL, ?, NULL, NULL, NULL, ?, ?)
+      `).run(id, this.companyId, input.from, input.to, input.threadKey, input.body, dedupKey,
+        input.parentId ?? null, now, now)
+      const inserted = this.messageRow(id)
+      if (inserted === undefined) throw new HubError('state', 'notice was not saved')
+      return this.messageView(inserted)
     })
   }
 

@@ -65,4 +65,25 @@ describe('S2 Hub duty worker', () => {
       await worker.stop()
     }
   })
+
+  it('delivers Hub notices through the notice callback without running a consult', async () => {
+    store.postNotice({
+      from: 'cfo', to: 'ceo', threadKey: 'thread-1', body: 'OWNER-ANSWER',
+      parentId: 'consult-1', dedupKey: 'notice:consult-1:ask-1',
+    })
+    const notices: string[] = []
+    let consults = 0
+    const worker = startHubDutyWorker({
+      seat: 'ceo', hubUrl: server.url, token: 'ceo-token', pollWaitMs: 100,
+      consult: async () => { consults += 1; return { ok: true, text: 'SHOULD-NOT-RUN' } },
+      notice: (message) => { notices.push(message.body) },
+    })
+    try {
+      await waitFor(() => notices.length === 1)
+      expect(notices).toEqual(['OWNER-ANSWER'])
+      expect(consults).toBe(0)
+    } finally {
+      await worker.stop()
+    }
+  })
 })

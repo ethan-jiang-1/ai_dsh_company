@@ -13,6 +13,7 @@ export interface HubDutyWorkerOptions {
   readonly hubUrl: string
   readonly token: string
   readonly consult: (input: DutyConsultInput) => Promise<DutyConsultReply>
+  readonly notice?: (message: HubMessageView) => void | Promise<void>
   readonly fetchImpl?: CompanyHubFetch
   readonly pollWaitMs?: number
   readonly onError?: (error: unknown) => void
@@ -20,6 +21,42 @@ export interface HubDutyWorkerOptions {
 
 export interface HubDutyWorkerHandle {
   stop(): Promise<void>
+}
+
+export interface HubNoticeInput {
+  readonly hubUrl: string
+  readonly token: string
+  readonly to: string
+  readonly threadKey: string
+  readonly body: string
+  readonly parentId?: string
+  readonly dedupKey?: string
+  readonly fetchImpl?: CompanyHubFetch
+}
+
+/** Post a node-owned notice to another seat's Hub inbox (owner answer relay). */
+export async function postHubNotice(input: HubNoticeInput): Promise<HubMessageView> {
+  const fetchImpl: CompanyHubFetch = input.fetchImpl ?? ((url, init) => fetch(url, {
+    method: init.method,
+    headers: init.headers,
+    ...(init.body === undefined ? {} : { body: init.body }),
+    signal: init.signal,
+  }))
+  const response = await fetchImpl(`${input.hubUrl.replace(/\/+$/u, '')}/notices`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${input.token}`, 'content-type': 'application/json' },
+    body: JSON.stringify({
+      to: input.to,
+      threadKey: input.threadKey,
+      body: input.body,
+      ...(input.parentId === undefined ? {} : { parentId: input.parentId }),
+      ...(input.dedupKey === undefined ? {} : { dedupKey: input.dedupKey }),
+    }),
+    signal: AbortSignal.timeout(30_000),
+  })
+  if (!response.ok) throw new Error(`Hub notice failed: HTTP ${String(response.status)}`)
+  const payload = asRecord(await response.json())
+  return messageFromPayload(payload)
 }
 
 interface HubDutyClient {
@@ -85,6 +122,10 @@ async function runWorker(
       if (message.seq > cursor) cursor = message.seq
       if (message.kind === 'consult' && message.state === 'pending') {
         void handleConsult(client, options, message, claimToken, signal).catch((error: unknown) => {
+          if (!signal.aborted) options.onError?.(error)
+        })
+      } else if (message.kind === 'notice' && message.state === 'sent' && options.notice !== undefined) {
+        void Promise.resolve(options.notice(message)).catch((error: unknown) => {
           if (!signal.aborted) options.onError?.(error)
         })
       }

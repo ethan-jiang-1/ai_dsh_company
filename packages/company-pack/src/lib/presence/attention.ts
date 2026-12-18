@@ -15,6 +15,7 @@
 import { takeBounded } from '../shared/bounded.ts'
 import { isRecord } from '../shared/guards.ts'
 import { firstText } from '../shared/text.ts'
+import { dutyNeedsOwnerText } from '../company/duty-owner-answer.ts'
 import {
   isPendingQuestionResult,
   questionReplyCallId,
@@ -506,7 +507,59 @@ export function pendingQuestions(events: readonly AttentionEventLike[], sessionI
       continue
     }
   }
+  if (open.size === 0 && sessionId.startsWith('duty-')) {
+    const fallback = dutyTextFallback(events, sessionId)
+    if (fallback !== undefined) open.set(fallback.id, fallback)
+  }
   return [...open.values()].sort((a, b) => b.time - a.time)
+}
+
+/** The S1-accepted text fallback: a duty turn's last completed assistant text names the owner. */
+function dutyTextFallback(
+  events: readonly AttentionEventLike[],
+  sessionId: string,
+): (AttentionItem & { readonly id: string }) | undefined {
+  let text: string | undefined
+  let time = 0
+  let id = ''
+  for (const event of events) {
+    if (event.type === 'user/message') {
+      text = undefined
+      continue
+    }
+    if (event.type === 'assistant/message') {
+      const data = isRecord(event.data) ? event.data : undefined
+      const message = data !== undefined && isRecord(data.message) ? data.message : undefined
+      const content = message?.content
+      const parts = Array.isArray(content)
+        ? content.filter(isRecord)
+          .filter(block => block.type === 'text' && typeof block.text === 'string')
+          .map(block => String(block.text))
+        : []
+      const candidate = parts.join('\n').trim()
+      if (candidate === '') continue
+      text = candidate
+      time = event.time
+      id = typeof message?.id === 'string' ? message.id : `text-fallback:${String(event.seq ?? event.time)}`
+      continue
+    }
+    if (event.type === 'turn/end' && text !== undefined) {
+      const data = isRecord(event.data) ? event.data : undefined
+      const reason = data !== undefined && isRecord(data.reason) ? data.reason : undefined
+      if (reason?.kind !== 'completed') text = undefined
+    }
+  }
+  if (text === undefined) return undefined
+  if (!dutyNeedsOwnerText(text)) return undefined
+  return {
+    kind: 'question',
+    who: sessionId,
+    id: `text-fallback:${id}`,
+    what: attentionSummary(text),
+    detail: text,
+    time,
+    jumpTo: sessionId,
+  }
 }
 
 /**

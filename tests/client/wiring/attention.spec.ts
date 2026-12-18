@@ -426,6 +426,52 @@ describe('pendingAsk/重建问询（BUG-319 / BUG-432 / BUG-436）', () => {
   })
 })
 
+describe('duty 最终文本点名需本人（S3 第二档文本线索）', () => {
+  const assistant = (text: string, time = 100) => ({
+    type: 'assistant/message' as const,
+    time,
+    data: { turn: 1, message: { id: `assistant-${String(time)}`, content: [{ type: 'text', text }] } },
+  })
+  const ended = {
+    type: 'turn/end' as const, time: 101, data: { turn: 1, reason: { kind: 'completed' } },
+  }
+
+  it('duty 会话最后一轮 completed 文本点名需本人 ⇒ 可见 question；非 duty 会话不越界', () => {
+    const events = [
+      assistant('这笔折扣超过红线，需要 CFO 本人签核并决定是否批准。'),
+      ended,
+    ]
+    const duty = pendingAsks(events, 'duty-abc-g1').items
+    expect(duty).toHaveLength(1)
+    expect(duty[0]).toMatchObject({ kind: 'question', jumpTo: 'duty-abc-g1' })
+    expect(duty[0]?.what).toContain('本人')
+    expect(pendingAsks(events, 'normal-session').items).toHaveLength(0)
+  })
+
+  it('owner 之后发消息后文本待答即消失', () => {
+    const ownerReply = { type: 'user/message' as const, time: 200, data: { id: 'owner-reply', source: { kind: 'user' } } }
+    expect(pendingAsks([
+      assistant('需要本人确认这笔折扣。'), ended, ownerReply,
+    ], 'duty-abc-g1').items).toHaveLength(0)
+  })
+
+  it('已有结构化 pending question 时不重复添加文本项', () => {
+    const events = [
+      {
+        type: 'tool/call' as const, time: 90,
+        data: { callId: 'ask-1', name: 'ask_user_question', arguments: JSON.stringify({ questions: [{ question: '是否批准？' }] }) },
+      },
+      {
+        type: 'tool/result' as const, time: 95,
+        data: { message: { toolCallId: 'ask-1', content: [{ type: 'text', text: JSON.stringify({ pending: true }) }] } },
+      },
+      assistant('需要本人决定，已留下问询。'),
+      ended,
+    ]
+    expect(pendingAsks(events, 'duty-abc-g1').items.map(item => item.kind)).toEqual(['question'])
+  })
+})
+
 // 问询重建的分支补齐：缺 arguments / 空字符串 / 非字符串、data 为 null、
 // user-questions/answered 口径、带 detail 的正例。少一条就少一个「下次坏这里没人发现」。
 describe('pendingAsks · 形状边角（重建问询）', () => {

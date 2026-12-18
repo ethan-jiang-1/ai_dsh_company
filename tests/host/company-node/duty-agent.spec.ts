@@ -25,6 +25,7 @@ import {
   type DutySessionTitleService,
   type DutyWorkspaceRegistryService,
 } from '../../../packages/company-pack/src/host/company-node/duty-agent.ts'
+import { v4UserQuestionReplyEvent } from '../../support/dsh-contract-fixtures.ts'
 
 const identity = { self: 'cfo', from: 'ceo', threadKey: 'session-1' }
 const title = '值班 · CFO · CEO · session-1'
@@ -271,5 +272,17 @@ describe('Scenario: duty session event mapping', () => {
     })).toEqual({ type: 'assistant/message', turn: 3, content: [{ type: 'text', text: 'hello' }, { type: 'tool-call' }] })
     expect(mapDutySessionEvent({ type: 'turn/end', data: { turn: 3, reason: { kind: 'blocked' } } }))
       .toEqual({ type: 'turn/end', turn: 3, reason: 'blocked' })
+    expect(mapDutySessionEvent(v4UserQuestionReplyEvent({ seq: 3, callId: 'ask-1' })))
+      .toEqual({ type: 'user/message', id: 'msg-user-reply-3', questionReplyCallId: 'ask-1' })
+    expect(mapDutySessionEvent({
+      type: 'tool/result',
+      data: {
+        message: { toolCallId: 'ask-1', content: [{ type: 'text', text: JSON.stringify({ pending: true }) }] },
+      },
+    })).toEqual({ type: 'tool/result', callId: 'ask-1', pending: true })
+    expect(mapDutySessionEvent({
+      type: 'tool/result',
+      data: { message: { toolCallId: 'ask-1', content: [{ type: 'text', text: '{}' }] } },
+    })).toBeUndefined()
   })
 })

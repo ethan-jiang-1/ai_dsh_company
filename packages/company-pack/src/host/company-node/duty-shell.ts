@@ -36,6 +36,20 @@ export interface DutyConsultReply {
   readonly sessionId?: string
 }
 
+export interface DutyOwnerAnswer {
+  readonly sessionId: string
+  readonly consultId: string
+  readonly from: string
+  readonly to: string
+  readonly threadKey: string
+  readonly generation: number
+  readonly questionCallId?: string
+  readonly ok: boolean
+  readonly text?: string
+  readonly failure?: DutyConsultFailure
+  readonly diagnostic?: string
+}
+
 export interface DutyAgentEnsureInput {
   readonly id: SessionId
   readonly identity: DutyThreadIdentity
@@ -58,6 +72,7 @@ export interface DutyShellOptions {
   readonly archivedIds: () => readonly SessionId[]
   readonly timeoutMs?: number
   readonly maxConcurrent?: number
+  readonly onOwnerAnswer?: (answer: DutyOwnerAnswer) => void | Promise<void>
 }
 
 export interface CompanyConsultSource {
@@ -70,9 +85,17 @@ export interface CompanyConsultSource {
   readonly summary: string
 }
 
+export interface CompanyOwnerAnswerSource {
+  readonly kind: 'company-owner-answer'
+  readonly from: string
+  readonly form: 'notice'
+  readonly summary: string
+}
+
 declare module '@deepseek-ai/dsh-llm' {
   interface MessageSourceMap {
     'company-consult': CompanyConsultSource
+    'company-owner-answer': CompanyOwnerAnswerSource
   }
 }
 
@@ -154,7 +177,70 @@ export class DutyShell {
     })
     const tracker = new DutyConsultTracker(message.id)
     const outcome = await this.waitForOutcome(agent, tracker, message)
+    const pendingQuestions = tracker.pendingOwnerQuestions
+    if (pendingQuestions.length > 0) {
+      this.watchOwnerAnswer(agent, pendingQuestions, input, plan.id, plan.generation)
+    }
     return this.replyFromOutcome(outcome, plan.id, plan.generation)
+  }
+
+  /**
+   * A timed ask_user_question leaves a continued question in the duty session.
+   * The owner's later answer starts a new turn with a user-question-reply
+   * message. Watch for that turn and report its outcome to the hub relayer.
+   */
+  private watchOwnerAnswer(
+    agent: DutyAgentSession,
+    callIds: readonly string[],
+    input: DutyConsultInput,
+    sessionId: SessionId,
+    generation: number,
+  ): void {
+    if (this.options.onOwnerAnswer === undefined) return
+    const pending = new Set(callIds)
+    let activeTurn: number | undefined
+    let tracker: DutyConsultTracker | undefined
+    let answerCallId: string | undefined
+    const stop = agent.onEvent((event) => {
+      if (event.type === 'turn/start') {
+        activeTurn = event.turn
+      }
+      if (event.type === 'user/message' && event.questionReplyCallId !== undefined && pending.has(event.questionReplyCallId)) {
+        pending.delete(event.questionReplyCallId)
+        answerCallId = event.questionReplyCallId
+        tracker = new DutyConsultTracker(event.id)
+        if (activeTurn !== undefined) tracker.observe({ type: 'turn/start', turn: activeTurn })
+        tracker.observe(event)
+        return
+      }
+      if (tracker === undefined) return
+      const outcome = tracker.observe(event)
+      if (outcome === undefined) return
+      const reply = this.replyFromOutcome(outcome, sessionId, generation)
+      tracker = undefined
+      const answer: DutyOwnerAnswer = {
+        consultId: input.consultId,
+        from: input.from,
+        to: input.to,
+        threadKey: input.threadKey,
+        sessionId: String(sessionId),
+        generation,
+        ...(answerCallId === undefined ? {} : { questionCallId: answerCallId }),
+        ok: reply.ok,
+        ...(reply.text === undefined ? {} : { text: reply.text }),
+        ...(reply.failure === undefined ? {} : { failure: reply.failure }),
+        ...(reply.diagnostic === undefined ? {} : { diagnostic: reply.diagnostic }),
+      }
+      try {
+        const reported = this.options.onOwnerAnswer?.(answer)
+        if (reported !== undefined) {
+          void Promise.resolve(reported).catch(() => { /* intentional-fallback: relay errors never break the duty session */ })
+        }
+      } catch {
+        /* intentional-fallback: a relay failure must not break the duty session or its next owner turn */
+      }
+      if (pending.size === 0) stop()
+    })
   }
 
   private async waitForOutcome(

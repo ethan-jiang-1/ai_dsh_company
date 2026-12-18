@@ -274,6 +274,7 @@ export function createMergedAttentionObservable(options: MergedAttentionSourceOp
       if (item.kind === 'completion' || excludedIds.has(item.jumpTo)) return false
       if (typeof baseCwd !== 'string') return true
       const itemCwd = sessionCwdOf(snapshot.byId, item.jumpTo)
+      if (item.jumpTo.startsWith('duty-')) return item.kind === 'question'
       return typeof itemCwd !== 'string' || itemCwd === baseCwd
     })
   }

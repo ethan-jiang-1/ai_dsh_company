@@ -247,6 +247,41 @@ describe('Scenario: 值班 consult 编排与接线', () => {
     expect(await makeShell(timeoutPort, [], 10).consult(input())).toMatchObject({ ok: false, failure: 'timeout' })
   })
 
+  it('Given ask pending，When owner 稍后作答续跑，Then onOwnerAnswer 收到后续结论', async () => {
+    const answers: unknown[] = []
+    const script: ScriptFactory = messageId => [
+      { delayMs: 0, event: { type: 'turn/start', turn: 1 } },
+      { delayMs: 0, event: { type: 'user/message', id: messageId } },
+      { delayMs: 0, event: { type: 'tool/result', callId: 'ask-1', pending: true } },
+      { delayMs: 0, event: { type: 'assistant/message', turn: 1, content: [{ type: 'text', text: 'PENDING-OWNER' }] } },
+      { delayMs: 0, event: { type: 'turn/end', turn: 1, reason: 'completed' } },
+      { delayMs: 20, event: { type: 'turn/start', turn: 2 } },
+      { delayMs: 0, event: { type: 'user/message', id: 'owner-answer', questionReplyCallId: 'ask-1' } },
+      { delayMs: 0, event: { type: 'assistant/message', turn: 2, content: [{ type: 'text', text: 'FINAL-AFTER-ANSWER' }] } },
+      { delayMs: 0, event: { type: 'turn/end', turn: 2, reason: 'completed' } },
+    ]
+    const port = new ScriptedPort(script)
+    disposers.push(() => { port.dispose() })
+    const shell = new DutyShell({
+      self: 'cfo',
+      agentPort: port,
+      archivedIds: () => [],
+      timeoutMs: 200,
+      onOwnerAnswer: (answer) => { answers.push(answer) },
+    })
+    const reply = await shell.consult(input())
+    expect(reply).toMatchObject({ ok: true, text: 'PENDING-OWNER' })
+    await new Promise(resolve => setTimeout(resolve, 60))
+    expect(answers).toHaveLength(1)
+    expect(answers[0]).toMatchObject({
+      from: 'ceo',
+      to: 'cfo',
+      threadKey: 'session-1234567890',
+      consultId: 'consult-1',
+      text: 'FINAL-AFTER-ANSWER',
+    })
+  })
+
   it('Given 目标不是本席位或 from 非角色，Then invalid 且不打开会话', async () => {
     const port = new ScriptedPort(messageId => turn(messageId, 'ANSWER', 'completed'))
     disposers.push(() => { port.dispose() })
