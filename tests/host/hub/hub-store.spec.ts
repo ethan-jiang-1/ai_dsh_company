@@ -1,0 +1,140 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { HubError, HubStore } from '../../../packages/company-pack/src/host/hub/hub-store.ts'
+
+function expectHubError(fn: () => unknown, code: string): HubError {
+  try {
+    fn()
+  } catch (error) {
+    expect(error).toBeInstanceOf(HubError)
+    expect((error as HubError).code).toBe(code)
+    return error as HubError
+  }
+  throw new Error(`expected HubError(${code}) but no error was thrown`)
+}
+
+describe('S2 HubStore message state machine', () => {
+  let store: HubStore
+  beforeEach(() => {
+    store = new HubStore({ dbPath: ':memory:', companyId: 'co' })
+    store.registerSeat({ seat: 'ceo', nodeId: 'ceo-node', token: 'ceo-token', seatEpoch: 1 })
+    store.registerSeat({ seat: 'cfo', nodeId: 'cfo-node', token: 'cfo-token', seatEpoch: 1 })
+  })
+  afterEach(() => { store.close() })
+
+  const claim = (prompt = 'Q', threadKey = 'thread-1') =>
+    store.claimOrSubscribe({ from: 'ceo', to: 'cfo', threadKey, prompt })
+
+  it('same prompt before ack is a retry (same message); a different prompt is new', () => {
+    const first = claim('Q')
+    expect(first.state).toBe('pending')
+    const retry = claim('Q')
+    expect(retry.id).toBe(first.id)
+    const other = claim('Q2')
+    expect(other.id).not.toBe(first.id)
+    expect(store.listMessages({ seat: 'cfo', since: 0 }).filter(m => m.kind === 'consult')).toHaveLength(2)
+  })
+
+  it('done result is returned without rerun until ack; after ack the same prompt is a new question', () => {
+    const first = claim('Q')
+    expect(store.claimMessage(first.id, 'cfo', 'claim-a').state).toBe('claimed')
+    const done = store.postResult(first.id, 'cfo', { ok: true, text: 'ANSWER-1' })
+    expect(done.state).toBe('done')
+    expect(done.result?.text).toBe('ANSWER-1')
+    expect(claim('Q').id).toBe(first.id)
+    expect(claim('Q').state).toBe('done')
+    expect(store.ackMessage(first.id, 'ceo').state).toBe('acked')
+    const second = claim('Q')
+    expect(second.id).not.toBe(first.id)
+    expect(second.state).toBe('pending')
+    expect(second.attempt).toBe(2)
+  })
+
+  it('worker claim is exclusive, and a worker restart fails claimed messages instead of rerunning', () => {
+    const first = claim('Q')
+    expect(store.claimMessage(first.id, 'cfo', 'worker-1').state).toBe('claimed')
+    expectHubError(() => store.claimMessage(first.id, 'cfo', 'worker-2'), 'conflict')
+    expect(store.recoverClaimed('cfo', 'worker restarted mid-turn')).toBe(1)
+    const failed = store.getMessage(first.id, 'ceo')
+    expect(failed.state).toBe('failed')
+    expect(failed.result?.diagnostic).toContain('worker restarted')
+    const retry = claim('Q')
+    expect(retry.id).toBe(first.id)
+    expect(retry.state).toBe('failed')
+    expect(store.ackMessage(first.id, 'ceo').state).toBe('acked')
+    expect(claim('Q').id).not.toBe(first.id)
+  })
+
+  it('cancel only affects pending/claimed; late result and late cancel cannot overwrite a terminal state', () => {
+    const first = claim('Q')
+    expect(store.cancelMessage(first.id, 'ceo', 'owner canceled').state).toBe('canceled')
+    expect(store.cancelMessage(first.id, 'ceo', 'again').state).toBe('canceled')
+    expectHubError(() => store.postResult(first.id, 'cfo', { ok: true, text: 'LATE' }), 'state')
+    expect(store.getMessage(first.id, 'ceo').state).toBe('canceled')
+    const second = claim('Q')
+    expect(second.id).not.toBe(first.id)
+    store.claimMessage(second.id, 'cfo', 'worker-1')
+    store.postResult(second.id, 'cfo', { ok: true, text: 'ANSWER' })
+    expect(store.cancelMessage(second.id, 'ceo', 'too late').state).toBe('done')
+  })
+
+  it('only the requester can ack/cancel and only the target can claim/result', () => {
+    const first = claim('Q')
+    expectHubError(() => store.ackMessage(first.id, 'ceo'), 'state')
+    expectHubError(() => store.claimMessage(first.id, 'ceo', 'w'), 'forbidden')
+    expectHubError(() => store.cancelMessage(first.id, 'cfo'), 'forbidden')
+    store.claimMessage(first.id, 'cfo', 'w')
+    store.postResult(first.id, 'cfo', { ok: true, text: 'A' })
+    expectHubError(() => store.ackMessage(first.id, 'cfo'), 'forbidden')
+    expect(store.ackMessage(first.id, 'ceo').state).toBe('acked')
+  })
+
+  it('failed results and cancel are acked/idempotent without resurrecting the message', () => {
+    const first = claim('Q')
+    store.claimMessage(first.id, 'cfo', 'w')
+    const failed = store.postResult(first.id, 'cfo', { ok: false, diagnostic: 'no answer' })
+    expect(failed.state).toBe('failed')
+    expect(failed.result?.diagnostic).toBe('no answer')
+    expect(claim('Q').id).toBe(first.id)
+    expect(store.ackMessage(first.id, 'ceo').state).toBe('acked')
+    expect(claim('Q').id).not.toBe(first.id)
+  })
+
+  it('seat token authentication rotates with seat_epoch and never reveals the token hash', () => {
+    expect(store.authenticate('ceo-token')?.seat).toBe('ceo')
+    expect(store.authenticate('wrong')).toBeUndefined()
+    const rotated = store.registerSeat({ seat: 'ceo', nodeId: 'ceo-node', token: 'ceo-token-2' })
+    expect(rotated.seatEpoch).toBe(2)
+    expect(store.authenticate('ceo-token')).toBeUndefined()
+    expect(store.authenticate('ceo-token-2')?.seat).toBe('ceo')
+    expect(JSON.stringify(store.listSeats())).not.toContain('ceo-token')
+  })
+})
+
+describe('S2 HubStore docs If-Match', () => {
+  let store: HubStore
+  beforeEach(() => {
+    store = new HubStore({ dbPath: ':memory:', companyId: 'co' })
+    store.registerSeat({ seat: 'ceo', nodeId: 'ceo-node', token: 'ceo-token', seatEpoch: 1 })
+    store.registerSeat({ seat: 'cfo', nodeId: 'cfo-node', token: 'cfo-token', seatEpoch: 1 })
+  })
+  afterEach(() => { store.close() })
+
+  it('versioned docs use If-Match; stale writes get conflict and owner writes are enforced', () => {
+    const path = '.dsh-company/deliverables/2026-acme/drafts/cfo.md'
+    const first = store.putDoc({ seat: 'cfo', path, text: 'v1', ifMatch: 0 })
+    expect(first.version).toBe(1)
+    expect(store.getDoc(path)?.text).toBe('v1')
+    const conflict = expectHubError(() => store.putDoc({ seat: 'cfo', path, text: 'stale', ifMatch: 0 }), 'conflict')
+    expect(conflict.details?.currentVersion).toBe(1)
+    const second = store.putDoc({ seat: 'cfo', path, text: 'v2', ifMatch: 1 })
+    expect(second.version).toBe(2)
+    expectHubError(() => store.putDoc({ seat: 'ceo', path, text: 'ghost', ifMatch: 2 }), 'forbidden')
+    expectHubError(() => store.putDoc({
+      seat: 'cfo',
+      path: '.dsh-company/kb/cfo/journal/private.md',
+      text: 'no',
+      ifMatch: 0,
+    }), 'forbidden')
+    expect(store.listDocs('.dsh-company/deliverables/2026-acme/').map(doc => doc.path)).toEqual([path])
+  })
+})

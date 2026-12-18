@@ -1,0 +1,562 @@
+/**
+ * S2 Hub durable state (node:sqlite): seats, messages, docs.
+ * The store is synchronous and transport-free; HTTP/auth wrappers live in hub-server.ts.
+ */
+import { createHash } from 'node:crypto'
+import { DatabaseSync, type SQLOutputValue } from 'node:sqlite'
+import { sharedDocOwner } from '../../lib/company/shared-doc-paths.ts'
+
+export type HubErrorCode = 'invalid' | 'not-found' | 'forbidden' | 'conflict' | 'state'
+
+export class HubError extends Error {
+  constructor(
+    readonly code: HubErrorCode,
+    message: string,
+    readonly details?: HubErrorDetails,
+  ) {
+    super(message)
+    this.name = 'HubError'
+  }
+}
+
+export type HubMessageKind = 'consult' | 'result' | 'cancel' | 'notice' | 'question' | 'answer'
+export type HubMessageState = 'pending' | 'claimed' | 'done' | 'failed' | 'canceled' | 'acked' | 'sent'
+export type HubErrorDetails = { readonly [key: string]: string | number | boolean | null }
+
+export interface HubSeatRecord {
+  readonly seat: string
+  readonly nodeId: string
+  readonly endpoint: string
+  readonly seatEpoch: number
+  readonly updatedAt: number
+  readonly lastSeen?: number
+}
+
+export interface HubSeatAuth {
+  readonly seat: string
+  readonly nodeId: string
+  readonly seatEpoch: number
+}
+
+export interface HubMessageResult {
+  readonly id: string
+  readonly ok: boolean
+  readonly text?: string
+  readonly diagnostic?: string
+}
+
+export interface HubMessageView {
+  readonly id: string
+  readonly seq: number
+  readonly fromSeat: string
+  readonly toSeat: string
+  readonly threadKey: string
+  readonly kind: HubMessageKind
+  readonly state: HubMessageState
+  readonly body: string
+  readonly attempt?: number
+  readonly promptHash?: string
+  readonly parentId?: string
+  readonly claimToken?: string
+  readonly createdAt: number
+  readonly updatedAt: number
+  readonly ackedAt?: number
+  readonly result?: HubMessageResult
+}
+
+export interface HubDocRecord {
+  readonly path: string
+  readonly ownerSeat: string
+  readonly sha256: string
+  readonly version: number
+  readonly updatedAt: number
+  readonly deleted: boolean
+  readonly scope: string
+  readonly text?: string
+}
+
+export interface HubStoreOptions {
+  readonly dbPath: string
+  readonly companyId: string
+  readonly now?: () => number
+}
+
+export interface SeatRegistration {
+  readonly seat: string
+  readonly nodeId: string
+  readonly token: string
+  readonly endpoint?: string
+  readonly seatEpoch?: number
+}
+
+export interface ClaimOrSubscribeInput {
+  readonly from: string
+  readonly to: string
+  readonly threadKey: string
+  readonly prompt: string
+}
+
+export interface ListMessagesInput {
+  readonly seat: string
+  readonly since?: number
+  readonly kind?: HubMessageKind
+  readonly state?: HubMessageState
+}
+
+export interface PutDocInput {
+  readonly seat: string
+  readonly path: string
+  readonly text: string
+  readonly ifMatch: number
+  readonly deleted?: boolean
+}
+
+type Row = { readonly [key: string]: SQLOutputValue }
+
+const LEASE_MS = 10 * 60 * 1000
+
+export class HubStore {
+  private readonly db: DatabaseSync
+  private readonly companyId: string
+  private readonly now: () => number
+
+  constructor(options: HubStoreOptions) {
+    this.companyId = options.companyId
+    this.now = options.now ?? Date.now
+    this.db = new DatabaseSync(options.dbPath)
+    this.db.exec('PRAGMA busy_timeout = 5000')
+    this.db.exec('PRAGMA synchronous = FULL')
+    this.db.exec('PRAGMA journal_mode = WAL')
+    this.db.exec(SCHEMA)
+  }
+
+  close(): void {
+    this.db.close()
+  }
+
+  registerSeat(input: SeatRegistration): HubSeatRecord {
+    if (input.seat === '' || input.nodeId === '' || input.token === '') throw new HubError('invalid', 'seat, nodeId and token are required')
+    const existing = this.db.prepare(
+      'SELECT seat_epoch, endpoint, last_seen FROM seats WHERE company_id = ? AND seat = ?',
+    ).get(this.companyId, input.seat)
+    const seatEpoch = input.seatEpoch ?? (existing === undefined ? 1 : Number(existing.seat_epoch) + 1)
+    if (!Number.isSafeInteger(seatEpoch) || seatEpoch < 1) throw new HubError('invalid', 'seatEpoch must be a positive integer')
+    const endpoint = input.endpoint ?? (existing === undefined ? '' : String(existing.endpoint))
+    const now = this.now()
+    const tokenHash = sha256(input.token)
+    this.db.prepare(`
+      INSERT INTO seats (company_id, seat, node_id, endpoint, token_hash, seat_epoch, updated_at, last_seen)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(company_id, seat) DO UPDATE SET
+        node_id = excluded.node_id,
+        endpoint = excluded.endpoint,
+        token_hash = excluded.token_hash,
+        seat_epoch = excluded.seat_epoch,
+        updated_at = excluded.updated_at,
+        last_seen = excluded.last_seen
+    `).run(this.companyId, input.seat, input.nodeId, endpoint, tokenHash, seatEpoch, now, now)
+    const saved = this.seatRecord(input.seat)
+    if (saved === undefined) throw new HubError('not-found', 'seat was not saved')
+    return saved
+  }
+
+  authenticate(token: string): HubSeatAuth | undefined {
+    if (token === '') return undefined
+    const row = this.db.prepare(
+      'SELECT seat, node_id, seat_epoch FROM seats WHERE company_id = ? AND token_hash = ?',
+    ).get(this.companyId, sha256(token))
+    if (row === undefined) return undefined
+    return { seat: String(row.seat), nodeId: String(row.node_id), seatEpoch: Number(row.seat_epoch) }
+  }
+
+  heartbeat(seat: string): void {
+    this.db.prepare(
+      'UPDATE seats SET last_seen = ? WHERE company_id = ? AND seat = ?',
+    ).run(this.now(), this.companyId, seat)
+  }
+
+  listSeats(): readonly HubSeatRecord[] {
+    const rows = this.db.prepare(
+      'SELECT seat, node_id, endpoint, seat_epoch, updated_at, last_seen FROM seats WHERE company_id = ? ORDER BY seat',
+    ).all(this.companyId) as Row[]
+    return rows.map(row => ({
+      seat: String(row.seat),
+      nodeId: String(row.node_id),
+      endpoint: String(row.endpoint),
+      seatEpoch: Number(row.seat_epoch),
+      updatedAt: Number(row.updated_at),
+      ...(isNil(row.last_seen) ? {} : { lastSeen: Number(row.last_seen) }),
+    }))
+  }
+
+  claimOrSubscribe(input: ClaimOrSubscribeInput): HubMessageView {
+    if (input.prompt.trim() === '') throw new HubError('invalid', 'prompt must not be empty')
+    const promptHash = sha256(input.prompt)
+    return this.transaction(() => {
+      const existing = this.db.prepare(`
+        SELECT * FROM messages
+        WHERE company_id = ? AND from_seat = ? AND to_seat = ? AND thread_key = ? AND prompt_hash = ?
+          AND kind = 'consult' AND state IN ('pending', 'claimed', 'done', 'failed')
+        ORDER BY seq DESC LIMIT 1
+      `).get(this.companyId, input.from, input.to, input.threadKey, promptHash)
+      if (existing !== undefined) return this.messageView(existing)
+
+      const maxRow = this.db.prepare(`
+        SELECT COALESCE(MAX(attempt), 0) AS max_attempt FROM messages
+        WHERE company_id = ? AND from_seat = ? AND to_seat = ? AND thread_key = ? AND prompt_hash = ? AND kind = 'consult'
+      `).get(this.companyId, input.from, input.to, input.threadKey, promptHash)
+      const attempt = Number(maxRow?.max_attempt ?? 0) + 1
+      const dedupKey = sha256([this.companyId, input.from, input.to, input.threadKey, promptHash, String(attempt)].join('\0'))
+      const id = `consult_${sha256(dedupKey).slice(0, 24)}`
+      const now = this.now()
+      this.db.prepare(`
+        INSERT INTO messages (
+          id, company_id, from_seat, to_seat, thread_key, kind, body, state, dedup_key,
+          prompt_hash, attempt, parent_id, claim_token, lease_until, acked_at, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, 'consult', ?, 'pending', ?, ?, ?, NULL, NULL, NULL, NULL, ?, ?)
+      `).run(id, this.companyId, input.from, input.to, input.threadKey, input.prompt, dedupKey,
+        promptHash, attempt, now, now)
+      const inserted = this.messageRow(id)
+      if (inserted === undefined) throw new HubError('state', 'consult was not saved')
+      return this.messageView(inserted)
+    })
+  }
+
+  getMessage(id: string, seat: string): HubMessageView {
+    const row = this.messageRow(id)
+    if (row === undefined) throw new HubError('not-found', 'message not found')
+    if (seat !== String(row.from_seat) && seat !== String(row.to_seat)) {
+      throw new HubError('forbidden', 'message is not visible to this seat')
+    }
+    return this.messageView(row)
+  }
+
+  listMessages(input: ListMessagesInput): readonly HubMessageView[] {
+    const clauses = ['company_id = ?', 'to_seat = ?', 'seq > ?']
+    const params: Array<string | number> = [this.companyId, input.seat, input.since ?? 0]
+    if (input.kind !== undefined) { clauses.push('kind = ?'); params.push(input.kind) }
+    if (input.state !== undefined) { clauses.push('state = ?'); params.push(input.state) }
+    const rows = this.db.prepare(
+      `SELECT * FROM messages WHERE ${clauses.join(' AND ')} ORDER BY seq ASC LIMIT 1000`,
+    ).all(...params) as Row[]
+    return rows.map(row => this.messageView(row))
+  }
+
+  claimMessage(id: string, seat: string, claimToken: string): HubMessageView {
+    if (claimToken === '') throw new HubError('invalid', 'claimToken is required')
+    return this.transaction(() => {
+      const row = this.messageRow(id)
+      if (row === undefined) throw new HubError('not-found', 'message not found')
+      if (String(row.to_seat) !== seat) throw new HubError('forbidden', 'only the target seat may claim')
+      if (String(row.kind) !== 'consult') throw new HubError('state', 'only consults can be claimed')
+      if (String(row.state) === 'pending') {
+        this.db.prepare(
+          "UPDATE messages SET state = 'claimed', claim_token = ?, lease_until = ?, updated_at = ? WHERE id = ?",
+        ).run(claimToken, this.now() + LEASE_MS, this.now(), id)
+      } else if (String(row.state) === 'claimed' && String(row.claim_token) === claimToken) {
+        return this.messageView(row)
+      } else if (String(row.state) === 'claimed') {
+        throw new HubError('conflict', 'message is already claimed by another worker')
+      } else {
+        throw new HubError('state', `cannot claim a ${String(row.state)} message`)
+      }
+      const saved = this.messageRow(id)
+      if (saved === undefined) throw new HubError('state', 'message disappeared')
+      return this.messageView(saved)
+    })
+  }
+
+  postResult(
+    id: string,
+    seat: string,
+    result: { readonly ok: boolean; readonly text?: string; readonly diagnostic?: string },
+  ): HubMessageView {
+    return this.transaction(() => {
+      const row = this.messageRow(id)
+      if (row === undefined) throw new HubError('not-found', 'message not found')
+      if (String(row.to_seat) !== seat) throw new HubError('forbidden', 'only the target seat may post a result')
+      if (String(row.kind) !== 'consult') throw new HubError('state', 'only consults accept results')
+      const state = String(row.state)
+      if (state === 'done' || state === 'failed') return this.messageView(row)
+      if (state !== 'pending' && state !== 'claimed') throw new HubError('state', `cannot post a result to a ${state} message`)
+      if (result.ok && (isNil(result.text) || result.text.trim() === '')) {
+        throw new HubError('invalid', 'successful result needs non-empty text')
+      }
+      this.finishMessage(row, result)
+      const saved = this.messageRow(id)
+      if (saved === undefined) throw new HubError('state', 'message disappeared')
+      return this.messageView(saved)
+    })
+  }
+
+  ackMessage(id: string, seat: string): HubMessageView {
+    return this.transaction(() => {
+      const row = this.messageRow(id)
+      if (row === undefined) throw new HubError('not-found', 'message not found')
+      if (String(row.from_seat) !== seat) throw new HubError('forbidden', 'only the requester may ack')
+      if (String(row.kind) !== 'consult') throw new HubError('state', 'only consults can be acked')
+      const state = String(row.state)
+      if (state === 'acked') return this.messageView(row)
+      if (state !== 'done' && state !== 'failed') throw new HubError('state', `cannot ack a ${state} message`)
+      this.db.prepare('UPDATE messages SET state = ?, acked_at = ?, updated_at = ? WHERE id = ?')
+        .run('acked', this.now(), this.now(), id)
+      const saved = this.messageRow(id)
+      if (saved === undefined) throw new HubError('state', 'message disappeared')
+      return this.messageView(saved)
+    })
+  }
+
+  cancelMessage(id: string, seat: string, reason = ''): HubMessageView {
+    return this.transaction(() => {
+      const row = this.messageRow(id)
+      if (row === undefined) throw new HubError('not-found', 'message not found')
+      if (String(row.from_seat) !== seat) throw new HubError('forbidden', 'only the requester may cancel')
+      if (String(row.kind) !== 'consult') throw new HubError('state', 'only consults can be canceled')
+      const state = String(row.state)
+      if (state !== 'pending' && state !== 'claimed') return this.messageView(row)
+      const now = this.now()
+      this.db.prepare("UPDATE messages SET state = 'canceled', updated_at = ? WHERE id = ?").run(now, id)
+      const cancelId = `cancel_${sha256(id).slice(0, 24)}`
+      const dedupKey = `cancel:${id}`
+      this.db.prepare(`
+        INSERT OR IGNORE INTO messages (
+          id, company_id, from_seat, to_seat, thread_key, kind, body, state, dedup_key,
+          prompt_hash, attempt, parent_id, claim_token, lease_until, acked_at, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, 'cancel', ?, 'sent', ?, NULL, NULL, ?, NULL, NULL, NULL, ?, ?)
+      `).run(cancelId, this.companyId, String(row.from_seat), String(row.to_seat), String(row.thread_key),
+        JSON.stringify({ reason }), dedupKey, id, now, now)
+      const saved = this.messageRow(id)
+      if (saved === undefined) throw new HubError('state', 'message disappeared')
+      return this.messageView(saved)
+    })
+  }
+
+  recoverClaimed(seat: string, diagnostic = 'duty worker restarted mid-turn; re-ask'): number {
+    return this.transaction(() => {
+      const rows = this.db.prepare(`
+        SELECT * FROM messages WHERE company_id = ? AND to_seat = ? AND kind = 'consult' AND state = 'claimed'
+        ORDER BY seq ASC
+      `).all(this.companyId, seat) as Row[]
+      for (const row of rows) this.finishMessage(row, { ok: false, diagnostic })
+      return rows.length
+    })
+  }
+
+  putDoc(input: PutDocInput): HubDocRecord {
+    const owner = sharedDocOwner(input.path)
+    if (owner === undefined) throw new HubError('forbidden', 'path is not a shared projection')
+    if (owner === 'host') throw new HubError('forbidden', 'host-owned docs cannot be written by a node')
+    if (owner !== input.seat) throw new HubError('forbidden', `path belongs to ${owner}`)
+    return this.transaction(() => {
+      const current = this.db.prepare(
+        'SELECT version FROM docs WHERE company_id = ? AND path = ?',
+      ).get(this.companyId, input.path)
+      const currentVersion = current === undefined ? 0 : Number(current.version)
+      if (input.ifMatch !== currentVersion) {
+        throw new HubError('conflict', 'docs version mismatch', { currentVersion })
+      }
+      const now = this.now()
+      const nextVersion = currentVersion + 1
+      const body = input.deleted === true ? '' : input.text
+      const digest = sha256(body)
+      if (current === undefined) {
+        this.db.prepare(`
+          INSERT INTO docs (company_id, path, owner_seat, sha256, version, updated_at, deleted, scope, body)
+          VALUES (?, ?, ?, ?, ?, ?, ?, 'company', ?)
+        `).run(this.companyId, input.path, owner, digest, nextVersion, now, input.deleted === true ? 1 : 0, body)
+      } else {
+        this.db.prepare(`
+          UPDATE docs SET owner_seat = ?, sha256 = ?, version = ?, updated_at = ?, deleted = ?, scope = 'company', body = ?
+          WHERE company_id = ? AND path = ?
+        `).run(owner, digest, nextVersion, now, input.deleted === true ? 1 : 0, body, this.companyId, input.path)
+      }
+      return this.docRecord(input.path, true) as HubDocRecord
+    })
+  }
+
+  getDoc(path: string): HubDocRecord | undefined {
+    return this.docRecord(path, true)
+  }
+
+  listDocs(prefix = ''): readonly HubDocRecord[] {
+    const rows = this.db.prepare(
+      'SELECT * FROM docs WHERE company_id = ? AND path LIKE ? ORDER BY path',
+    ).all(this.companyId, `${prefix}%`) as Row[]
+    return rows.map(row => this.docFromRow(row, false))
+  }
+
+  private docRecord(path: string, includeText: boolean): HubDocRecord | undefined {
+    const row = this.db.prepare(
+      'SELECT * FROM docs WHERE company_id = ? AND path = ?',
+    ).get(this.companyId, path)
+    return row === undefined ? undefined : this.docFromRow(row, includeText)
+  }
+
+  private docFromRow(row: Row, includeText: boolean): HubDocRecord {
+    return {
+      path: String(row.path),
+      ownerSeat: String(row.owner_seat),
+      sha256: String(row.sha256),
+      version: Number(row.version),
+      updatedAt: Number(row.updated_at),
+      deleted: Number(row.deleted) === 1,
+      scope: String(row.scope),
+      ...(includeText ? { text: String(row.body) } : {}),
+    }
+  }
+
+  private finishMessage(row: Row, result: { readonly ok: boolean; readonly text?: string; readonly diagnostic?: string }): void {
+    const state = result.ok ? 'done' : 'failed'
+    const now = this.now()
+    this.db.prepare('UPDATE messages SET state = ?, updated_at = ? WHERE id = ?')
+      .run(state, now, String(row.id))
+    const resultId = `result_${sha256(String(row.id)).slice(0, 24)}`
+    const body = JSON.stringify({
+      ok: result.ok,
+      ...(result.text === undefined ? {} : { text: result.text }),
+      ...(result.diagnostic === undefined ? {} : { diagnostic: result.diagnostic }),
+    })
+    this.db.prepare(`
+      INSERT INTO messages (
+        id, company_id, from_seat, to_seat, thread_key, kind, body, state, dedup_key,
+        prompt_hash, attempt, parent_id, claim_token, lease_until, acked_at, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, 'result', ?, ?, ?, NULL, NULL, ?, NULL, NULL, NULL, ?, ?)
+    `).run(resultId, this.companyId, String(row.to_seat), String(row.from_seat), String(row.thread_key),
+      body, state, `result:${String(row.id)}`, String(row.id), now, now)
+  }
+
+  private messageRow(id: string): Row | undefined {
+    return this.db.prepare(
+      'SELECT * FROM messages WHERE company_id = ? AND id = ?',
+    ).get(this.companyId, id)
+  }
+
+  private messageView(row: Row): HubMessageView {
+    const id = String(row.id)
+    const kind = String(row.kind) as HubMessageKind
+    const state = String(row.state) as HubMessageState
+    return {
+      id,
+      seq: Number(row.seq),
+      fromSeat: String(row.from_seat),
+      toSeat: String(row.to_seat),
+      threadKey: String(row.thread_key),
+      kind,
+      state,
+      body: String(row.body),
+      ...(isNil(row.attempt) ? {} : { attempt: Number(row.attempt) }),
+      ...(isNil(row.prompt_hash) ? {} : { promptHash: String(row.prompt_hash) }),
+      ...(isNil(row.parent_id) ? {} : { parentId: String(row.parent_id) }),
+      ...(isNil(row.claim_token) ? {} : { claimToken: String(row.claim_token) }),
+      createdAt: Number(row.created_at),
+      updatedAt: Number(row.updated_at),
+      ...(isNil(row.acked_at) ? {} : { ackedAt: Number(row.acked_at) }),
+      ...(kind === 'consult' ? this.resultFor(id) : {}),
+    }
+  }
+
+  private resultFor(consultId: string): { readonly result?: HubMessageResult } {
+    const row = this.db.prepare(
+      "SELECT id, state, body FROM messages WHERE company_id = ? AND parent_id = ? AND kind = 'result' ORDER BY seq DESC LIMIT 1",
+    ).get(this.companyId, consultId)
+    if (row === undefined) return {}
+    let body: { readonly text?: unknown; readonly diagnostic?: unknown } = {}
+    try {
+      body = JSON.parse(String(row.body)) as { readonly text?: unknown; readonly diagnostic?: unknown }
+    } catch {
+      return { result: { id: String(row.id), ok: false, diagnostic: 'malformed result body' } }
+    }
+    return {
+      result: {
+        id: String(row.id),
+        ok: String(row.state) === 'done',
+        ...(typeof body.text === 'string' ? { text: body.text } : {}),
+        ...(typeof body.diagnostic === 'string' ? { diagnostic: body.diagnostic } : {}),
+      },
+    }
+  }
+
+  private seatRecord(seat: string): HubSeatRecord | undefined {
+    const row = this.db.prepare(
+      'SELECT seat, node_id, endpoint, seat_epoch, updated_at, last_seen FROM seats WHERE company_id = ? AND seat = ?',
+    ).get(this.companyId, seat)
+    if (row === undefined) return undefined
+    return {
+      seat: String(row.seat),
+      nodeId: String(row.node_id),
+      endpoint: String(row.endpoint),
+      seatEpoch: Number(row.seat_epoch),
+      updatedAt: Number(row.updated_at),
+      ...(isNil(row.last_seen) ? {} : { lastSeen: Number(row.last_seen) }),
+    }
+  }
+
+  private transaction<T>(operation: () => T): T {
+    this.db.exec('BEGIN IMMEDIATE')
+    try {
+      const value = operation()
+      this.db.exec('COMMIT')
+      return value
+    } catch (error) {
+      this.db.exec('ROLLBACK')
+      throw error
+    }
+  }
+}
+
+function sha256(value: string): string {
+  return createHash('sha256').update(value).digest('hex')
+}
+
+function isNil(value: unknown): value is null | undefined {
+  return value === null || typeof value === 'undefined'
+}
+
+const SCHEMA = `
+CREATE TABLE IF NOT EXISTS seats (
+  company_id TEXT NOT NULL,
+  seat TEXT NOT NULL,
+  node_id TEXT NOT NULL,
+  endpoint TEXT NOT NULL DEFAULT '',
+  token_hash TEXT NOT NULL,
+  seat_epoch INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  last_seen INTEGER,
+  PRIMARY KEY (company_id, seat)
+);
+CREATE TABLE IF NOT EXISTS messages (
+  seq INTEGER PRIMARY KEY AUTOINCREMENT,
+  id TEXT NOT NULL UNIQUE,
+  company_id TEXT NOT NULL,
+  from_seat TEXT NOT NULL,
+  to_seat TEXT NOT NULL,
+  thread_key TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  body TEXT NOT NULL,
+  state TEXT NOT NULL,
+  dedup_key TEXT NOT NULL UNIQUE,
+  prompt_hash TEXT,
+  attempt INTEGER,
+  parent_id TEXT,
+  claim_token TEXT,
+  lease_until INTEGER,
+  acked_at INTEGER,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_messages_to_seq ON messages(company_id, to_seat, seq);
+CREATE INDEX IF NOT EXISTS idx_messages_lookup ON messages(company_id, from_seat, to_seat, thread_key, prompt_hash, seq);
+CREATE INDEX IF NOT EXISTS idx_messages_parent ON messages(company_id, parent_id, kind);
+CREATE TABLE IF NOT EXISTS docs (
+  company_id TEXT NOT NULL,
+  path TEXT NOT NULL,
+  owner_seat TEXT NOT NULL,
+  sha256 TEXT NOT NULL,
+  version INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  deleted INTEGER NOT NULL DEFAULT 0,
+  scope TEXT NOT NULL,
+  body TEXT NOT NULL,
+  PRIMARY KEY (company_id, path)
+);
+`

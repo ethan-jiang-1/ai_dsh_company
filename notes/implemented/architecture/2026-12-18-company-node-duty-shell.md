@@ -94,3 +94,4 @@ duty 盘与日志，Bearer 令牌不进入模型可读公司盘，启动前先�
 - 相关：[companySeats 席位路由](2026-12-18-company-seats-routing.md)。
 - 相关：[viewerSeats 与每节点席位 preset 隔离](2026-12-18-viewer-seats.md)。
 - 相关：[S1 真 key 认证证据](../../../_backlog/research/remote-agent-file-collaboration/2026-12-18-s1-real-key-certification.md)。
+- 相关：[S2 Hub 协议](2026-12-18-company-hub.md)。
