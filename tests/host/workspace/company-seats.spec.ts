@@ -24,7 +24,10 @@ describe('companySeats host 服务', () => {
   it('Given 盘里没有 collaboration.json，When 读服务，Then 所有席位走 spawn', () => {
     const ws = join(root, 'missing')
     mkdirSync(join(ws, '.dsh-company'), { recursive: true })
-    expect(createCompanySeatsService(ws).providerFor('cfo')).toBe('spawn')
+    const seats = createCompanySeatsService(ws)
+    expect(seats.providerFor('cfo')).toBe('spawn')
+    expect(seats.self).toBeUndefined()
+    expect(seats.remoteSeat('cfo')).toBeUndefined()
   })
 
   it('Given collaboration.json 把 cfo 配成 remote，When 读服务，Then cfo 走 company-node、未列席位走 spawn', () => {
@@ -36,11 +39,15 @@ describe('companySeats host 服务', () => {
     const seats = createCompanySeatsService(ws)
     expect(seats.providerFor('cfo')).toBe('company-node')
     expect(seats.providerFor('coo')).toBe('spawn')
+    expect(seats.self).toBe('ceo')
+    expect(seats.remoteSeat('cfo')).toEqual({ node: 'cfo', url: 'http://127.0.0.1:3172' })
+    expect(seats.remoteSeat('coo')).toBeUndefined()
   })
 
   it('Given collaboration.json 是坏 JSON 或软链，When 读服务并询问，Then 抛错而不是回退 spawn', () => {
     const bad = workspaceWith('bad', '{')
     expect(() => createCompanySeatsService(bad).providerFor('cfo')).toThrow(/companySeats/)
+    expect(() => createCompanySeatsService(bad).remoteSeat('cfo')).toThrow(/companySeats/)
     const ws = join(root, 'linked')
     mkdirSync(join(ws, '.dsh-company'), { recursive: true })
     symlinkSync(join(bad, '.dsh-company', 'collaboration.json'), join(ws, '.dsh-company', 'collaboration.json'))

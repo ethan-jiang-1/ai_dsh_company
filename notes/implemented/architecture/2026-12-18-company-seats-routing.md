@@ -19,8 +19,9 @@ Status: implemented
 
 - host 在 workspace 解析后注册同步只读服务 `companySeats`，从 `.dsh-company/collaboration.json`
   读取一次。缺文件或 `enabled:false` 返回旧单机服务（全部 `spawn`）；启用的表按 `agentPreset`
-  席位查 `seats`：显式 `remote` 返回 `company-node`，未列或 `local` 返回 `spawn`。坏 JSON、未知角色、
-  非 remote 缺 node/url、非法 URL、软链/不可读文件都由 `providerFor` 抛错，preset 挂载失败。
+  席位查 `seats`：显式 `remote` 返回 `company-node`，未列或 `local` 返回 `spawn`。服务另提供
+  `self`（本节点席位）与 `remoteSeat(seat)`（remote 端点）；坏 JSON、未知角色、非 remote 缺
+  node/url、非法 URL、软链/不可读文件都由 `providerFor`/`remoteSeat` 抛错，preset 挂载失败。
 - 六条命名席位行（CEO 的 `vp_eng`/`vp_sales`/`vp_cmo`/`coo`/`cfo` 与 VP-Eng 的 `vp_cmo`）加
   `inject: ['companySeats']`，`provider` 写
   `!!js "ctx.get('companySeats')?.providerFor('<seat>')"`。服务缺失时表达式得到 `undefined`，
@@ -50,8 +51,8 @@ Status: implemented
   参数/persona；host-owned 表与 fail-closed 解析避免模型改路由；preset 真实挂载已能解析注入与表达式。
 - 付出：服务在 preset 挂载时必须已注册，且必须完成 host 构建；S1 改表需重启/重挂载；未列席位仍
   本地 `spawn`，部署器必须显式列全 remote 席位；S2 的热切换不在此决定。
-- 未覆盖：`company-node` provider 的注册、capabilities/深度、值班外壳、网络调用与密钥；这些属于
-  S1-B，不在本路由决定内。`viewerSeats`/选角 UI 也不在本 Note。
+- 未覆盖：值班外壳、端到端双节点、真 key 与 `viewerSeats`/选角 UI 不在本 Note；`company-node`
+  provider 的注册/网络调用见 [company-node provider](2026-12-18-company-node-provider.md)。
 
 ## 验证
 
@@ -66,3 +67,7 @@ Status: implemented
 - 红形态：去掉六行 `inject` 或把表达式改回静态 `spawn` ⇒ seat-routing spec 红；移除 host
   `registerCompanySeats` ⇒ preset.entry 报 `waiting for companySeats`；移除 host-owned 名单 ⇒
   workspace-fence-rules spec 红。
+
+## 相关
+
+- 下游 provider：[company-node provider](2026-12-18-company-node-provider.md)。

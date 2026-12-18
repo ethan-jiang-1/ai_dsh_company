@@ -13,6 +13,11 @@ export interface CollaborationSeatEntry {
   readonly url?: string
 }
 
+export interface RemoteSeatEndpoint {
+  readonly node: string
+  readonly url: string
+}
+
 /** Seat id -> entry; validated role ids only. */
 export interface CollaborationSeatMap {
   readonly [seat: string]: CollaborationSeatEntry
@@ -26,7 +31,9 @@ export interface CollaborationSeatsConfig {
 
 /** Synchronous read surface consumed by preset expressions. */
 export interface CompanySeatsService {
+  readonly self: string | undefined
   providerFor(seat: string): SeatProvider
+  remoteSeat(seat: string): RemoteSeatEndpoint | undefined
 }
 
 export type CollaborationSeatsParseResult =
@@ -109,6 +116,17 @@ export function seatProviderFor(config: CollaborationSeatsConfig, seat: string):
   if (!isRoleId(seat)) throw new Error(`companySeats: unknown seat ${seat}`)
   if (!config.enabled) return 'spawn'
   return config.seats[seat]?.mode === 'remote' ? 'company-node' : 'spawn'
+}
+
+/** Remote endpoint for one seat; local/legacy/missing seats have none. */
+export function remoteSeatFor(config: CollaborationSeatsConfig, seat: string): RemoteSeatEndpoint | undefined {
+  if (!isRoleId(seat)) throw new Error(`companySeats: unknown seat ${seat}`)
+  if (!config.enabled) return undefined
+  const entry = config.seats[seat]
+  if (entry === undefined) return undefined
+  if (entry.mode !== 'remote') return undefined
+  if (typeof entry.node !== 'string' || typeof entry.url !== 'string') return undefined
+  return { node: entry.node, url: entry.url }
 }
 
 function isHttpUrl(value: string): boolean {

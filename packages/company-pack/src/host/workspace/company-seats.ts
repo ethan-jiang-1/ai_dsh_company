@@ -10,6 +10,7 @@ import { readFileInsideState } from '../fs/safe-file.ts'
 import {
   LEGACY_COLLABORATION_SEATS,
   parseCollaborationSeats,
+  remoteSeatFor,
   seatProviderFor,
   type CompanySeatsService,
 } from '../../lib/company/collaboration-seats.ts'
@@ -27,7 +28,9 @@ export function createCompanySeatsService(workspace: string): CompanySeatsServic
   const parsed = parseCollaborationSeats(read.text)
   if (!parsed.ok) return invalidService(parsed.error)
   return Object.freeze({
+    self: parsed.value.self,
     providerFor: (seat: string) => seatProviderFor(parsed.value, seat),
+    remoteSeat: (seat: string) => remoteSeatFor(parsed.value, seat),
   })
 }
 
@@ -40,12 +43,18 @@ export function registerCompanySeats(ctx: Context, workspace: string): CompanySe
 
 function legacyService(): CompanySeatsService {
   return Object.freeze({
+    self: undefined,
     providerFor: (seat: string) => seatProviderFor(LEGACY_COLLABORATION_SEATS, seat),
+    remoteSeat: (seat: string) => remoteSeatFor(LEGACY_COLLABORATION_SEATS, seat),
   })
 }
 
 function invalidService(reason: string): CompanySeatsService {
   return Object.freeze({
+    self: undefined,
+    remoteSeat: (_seat: string): never => {
+      throw new Error(`companySeats unavailable: ${reason}`)
+    },
     providerFor: (_seat: string): never => {
       throw new Error(`companySeats unavailable: ${reason}`)
     },

@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest'
 import {
   LEGACY_COLLABORATION_SEATS,
   parseCollaborationSeats,
+  remoteSeatFor,
   seatProviderFor,
 } from '../../../packages/company-pack/src/lib/company/collaboration-seats.ts'
 
@@ -74,5 +75,22 @@ describe('companySeats 路由判据', () => {
     }))
     expect(config.ok).toBe(true)
     if (config.ok) expect(() => seatProviderFor(config.value, 'not-a-role')).toThrow(/unknown seat/)
+  })
+
+  it('Given remote 表，When 读取 remoteSeatFor，Then 只暴露 remote 端点与 self', () => {
+    const parsed = parseCollaborationSeats(JSON.stringify({
+      enabled: true,
+      self: 'ceo',
+      seats: {
+        cfo: { mode: 'remote', node: 'cfo', url: 'http://127.0.0.1:3172' },
+        coo: { mode: 'local' },
+      },
+    }))
+    expect(parsed.ok).toBe(true)
+    if (!parsed.ok) return
+    expect(parsed.value.self).toBe('ceo')
+    expect(remoteSeatFor(parsed.value, 'cfo')).toEqual({ node: 'cfo', url: 'http://127.0.0.1:3172' })
+    expect(remoteSeatFor(parsed.value, 'coo')).toBeUndefined()
+    expect(remoteSeatFor(LEGACY_COLLABORATION_SEATS, 'cfo')).toBeUndefined()
   })
 })

@@ -35,6 +35,7 @@ import { registerPrdCommand } from './host/commands/prd-command.ts'
 import { registerPrdGate } from './host/commands/prd-gate.ts'
 import { registerWorkspaceFence } from './host/fs/workspace-fence.ts'
 import { registerCompanySeats } from './host/workspace/company-seats.ts'
+import { COMPANY_NODE_TOKEN_ENV, registerCompanyNodeProvider } from './host/company-node/provider.ts'
 import { registerToolOutputSanitizer } from './host/fs/tool-output-sanitizer.ts'
 import { registerDutyToolGuard } from './host/delegation/duty-tool-guard.ts'
 import { registerNoProgressGate } from './host/delegation/no-progress-gate.ts'
@@ -115,7 +116,13 @@ export async function apply(ctx: Context, config: HostConfig = {}): Promise<void
   registerWorkflowRuns(ctx)
 
   const runtime = prepareCompanyRuntime(ctx)
-  registerCompanySeats(ctx, runtime.workspace)
+  const companySeats = registerCompanySeats(ctx, runtime.workspace)
+  ctx.inject(['subagents'], (scope) => {
+    registerCompanyNodeProvider(scope.subagents, {
+      seats: companySeats,
+      token: () => process.env[COMPANY_NODE_TOKEN_ENV],
+    })
+  })
   hostLog.setWorkspace(runtime.workspace)
   companyLogger(ctx, 'workspace').info(
     `company-pack: workspace=${runtime.workspace || '(unset)'} source=${runtime.source} dataBlocked=${String(runtime.dataBlocked)}`,
