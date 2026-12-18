@@ -1,0 +1,78 @@
+/**
+ * companySeats 路由判据（S1）：
+ * 证明：协作表存在且席位 remote 时 providerFor 返回 company-node；旧单机/未列席位返回 spawn；
+ *       坏配置由 parse 返回错误、不静默当作旧单机。
+ * 不证明：真实 preset 挂载时 `!!js` 求值、真实 provider 调用（后续 preset 真挂载与 keyless 车道另证）。
+ */
+import { describe, expect, it } from 'vitest'
+import {
+  LEGACY_COLLABORATION_SEATS,
+  parseCollaborationSeats,
+  seatProviderFor,
+} from '../../../packages/company-pack/src/lib/company/collaboration-seats.ts'
+
+describe('companySeats 路由判据', () => {
+  it('Given 旧单机无协作表，When 询问任意席位，Then provider 是 spawn', () => {
+    expect(seatProviderFor(LEGACY_COLLABORATION_SEATS, 'cfo')).toBe('spawn')
+  })
+
+  it('Given 协作表把 cfo 配成 remote，When 询问 cfo，Then provider 是 company-node；未列席位仍是 spawn', () => {
+    const parsed = parseCollaborationSeats(JSON.stringify({
+      enabled: true,
+      self: 'ceo',
+      seats: {
+        cfo: { mode: 'remote', node: 'cfo', url: 'http://127.0.0.1:3172' },
+      },
+    }))
+    expect(parsed.ok).toBe(true)
+    if (!parsed.ok) return
+    expect(seatProviderFor(parsed.value, 'cfo')).toBe('company-node')
+    expect(seatProviderFor(parsed.value, 'coo')).toBe('spawn')
+  })
+
+  it('Given 协作表是坏 JSON，When 解析，Then 返回错误而不是旧单机', () => {
+    const parsed = parseCollaborationSeats('{')
+    expect(parsed.ok).toBe(false)
+    if (!parsed.ok) expect(parsed.error).toMatch(/JSON|解析/)
+  })
+
+  it('Given enabled 但 self/seats 形状不对，When 解析，Then 返回错误', () => {
+    for (const raw of [
+      { enabled: true, seats: {} },
+      { enabled: true, self: 'unknown', seats: {} },
+      { enabled: true, self: 'ceo', seats: [] },
+    ]) {
+      expect(parseCollaborationSeats(JSON.stringify(raw)).ok, JSON.stringify(raw)).toBe(false)
+    }
+  })
+
+  it('Given remote 席位缺 node/url 或 URL 非法，When 解析，Then 返回错误', () => {
+    for (const seat of [
+      { mode: 'remote' },
+      { mode: 'remote', node: 'cfo' },
+      { mode: 'remote', node: 'cfo', url: 'not-a-url' },
+      { mode: 'remote', node: '', url: 'http://127.0.0.1:1' },
+      { mode: 'remote', node: 'cfo', url: 'ftp://127.0.0.1:1' },
+    ]) {
+      const raw = JSON.stringify({ enabled: true, self: 'ceo', seats: { cfo: seat } })
+      expect(parseCollaborationSeats(raw).ok, raw).toBe(false)
+    }
+  })
+
+  it('Given 未知席位 key 或未知 seat 查询，When 解析/路由，Then fail-closed', () => {
+    const parsed = parseCollaborationSeats(JSON.stringify({
+      enabled: true,
+      self: 'ceo',
+      seats: { not_a_role: { mode: 'local' } },
+    }))
+    expect(parsed.ok).toBe(false)
+
+    const config = parseCollaborationSeats(JSON.stringify({
+      enabled: true,
+      self: 'ceo',
+      seats: { cfo: { mode: 'remote', node: 'cfo', url: 'http://127.0.0.1:3172' } },
+    }))
+    expect(config.ok).toBe(true)
+    if (config.ok) expect(() => seatProviderFor(config.value, 'not-a-role')).toThrow(/unknown seat/)
+  })
+})

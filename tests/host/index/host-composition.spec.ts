@@ -191,6 +191,23 @@ describe('Host 真实组合：注册面、dispose 与无会话守卫（R3-11）'
     await ctx.fiber.dispose()
   })
 
+  it('companySeats 在真实 host 组合里注册并按 collaboration.json 路由；dispose 后摘除', async () => {
+    mkdirSync(join(env.company, '.dsh-company'), { recursive: true })
+    writeFileSync(join(env.company, '.dsh-company', 'collaboration.json'), JSON.stringify({
+      enabled: true,
+      self: 'ceo',
+      seats: { cfo: { mode: 'remote', node: 'cfo', url: 'http://127.0.0.1:3172' } },
+    }))
+    const { ctx } = mount()
+    void ctx.plugin({ inject: ['tools', 'approval', 'commands'], apply: (scoped: Context) => apply(scoped, {}) })
+    await wait()
+    const seats = ctx.get('companySeats') as { providerFor(seat: string): string } | undefined
+    expect(seats?.providerFor('cfo')).toBe('company-node')
+    expect(seats?.providerFor('coo')).toBe('spawn')
+    await ctx.fiber.dispose()
+    expect(ctx.get('companySeats')).toBeUndefined()
+  })
+
   it('无 DSH_COMPANY_HOME 且 cwd 不可用（DSH_HOME）时 dataBlocked，不在 cwd 建盘', async () => {
     env.set({ DSH_COMPANY_HOME: '' })
     // 不控制 cwd 时，这一测试会回退到仓库根并初始化 `.dsh-company`（2026-12-18 独立盲审 B1 实证）；

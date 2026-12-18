@@ -198,36 +198,41 @@
                   agentPreset: worker-researcher
               - id: tool-vp-eng
                 name: '@deepseek-ai/dsh-tool-subagent'
+                inject: ['companySeats']
                 config:
-                  provider: spawn
+                  provider: !!js "ctx.get('companySeats')?.providerFor('vp-eng')"
                   toolName: vp_eng
                   maxDepth: 1
                   agentPreset: vp-eng
               - id: tool-vp-sales
                 name: '@deepseek-ai/dsh-tool-subagent'
+                inject: ['companySeats']
                 config:
-                  provider: spawn
+                  provider: !!js "ctx.get('companySeats')?.providerFor('vp-sales')"
                   toolName: vp_sales
                   maxDepth: 1
                   agentPreset: vp-sales
               - id: tool-vp-cmo
                 name: '@deepseek-ai/dsh-tool-subagent'
+                inject: ['companySeats']
                 config:
-                  provider: spawn
+                  provider: !!js "ctx.get('companySeats')?.providerFor('cmo')"
                   toolName: vp_cmo
                   maxDepth: 1
                   agentPreset: cmo
               - id: tool-coo
                 name: '@deepseek-ai/dsh-tool-subagent'
+                inject: ['companySeats']
                 config:
-                  provider: spawn
+                  provider: !!js "ctx.get('companySeats')?.providerFor('coo')"
                   toolName: coo
                   maxDepth: 1
                   agentPreset: coo
               - id: tool-cfo
                 name: '@deepseek-ai/dsh-tool-subagent'
+                inject: ['companySeats']
                 config:
-                  provider: spawn
+                  provider: !!js "ctx.get('companySeats')?.providerFor('cfo')"
                   toolName: cfo
                   maxDepth: 1
                   agentPreset: cfo

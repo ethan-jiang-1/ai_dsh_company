@@ -220,8 +220,9 @@
               # （保持 CEO 团队边界不动）；要 CMO 的完整人格，走本行的命名委托。
               - id: tool-vp-cmo
                 name: '@deepseek-ai/dsh-tool-subagent'
+                inject: ['companySeats']
                 config:
-                  provider: spawn
+                  provider: !!js "ctx.get('companySeats')?.providerFor('cmo')"
                   toolName: vp_cmo
                   maxDepth: 2
                   agentPreset: cmo

@@ -67,6 +67,7 @@ const BLOCKED_HOST_EXEC_TOOLS = new Set([
 const HOST_OWNED_WRITE_FILES: ReadonlySet<string> = new Set([
   '.dsh-company/bundle.json',
   '.dsh-company/startup.json',
+  '.dsh-company/collaboration.json',
   '.dsh-company/kb/deliverables-index.json',
 ])
 
@@ -263,7 +264,7 @@ export function hostOwnedWorkspaceWrite(anchorRoot: string, target: string): str
   }
   if (
     HOST_OWNED_WRITE_FILES.has(lower)
-    || /(?:^|\/)\.dsh-company\/(?:bundle\.json|startup\.json|kb\/deliverables-index\.json)$/.test(lower)
+    || /(?:^|\/)\.dsh-company\/(?:bundle\.json|startup\.json|collaboration\.json|kb\/deliverables-index\.json)$/.test(lower)
   ) {
     // bundle.json / startup.json / deliverables-index.json 是 host 身份与配置权威：任意深度与大小写均不得由角色写入。
     return `"${normalized}" is host-owned: the host or the human operator writes it. Company roles must not modify it from a tool call.`

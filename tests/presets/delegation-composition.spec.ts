@@ -6,7 +6,8 @@ import { describe, expect, it } from 'vitest'
 import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.ts'
 import { COMPANY_ROLE_IDS, COMPANY_SUPPORT_PRESET_IDS } from '../../tools/lib/company/company-roles.ts'
 import { COMPOSITIONS, PRESET_IDS } from '../../tools/lib/company/delegation-model.ts'
-import { allRows, loadPresetDoc, pluginConfig, rowById } from './preset-yaml.ts'
+import { LEGACY_COLLABORATION_SEATS, seatProviderFor } from '../../packages/company-pack/src/lib/company/collaboration-seats.ts'
+import { allRows, loadPresetDoc, loadPresetDocWithExpressions, pluginConfig, resolvePresetExpression, rowById } from './preset-yaml.ts'
 
 const TOOL_SUBAGENT = '@deepseek-ai/dsh-tool-subagent'
 const TOOL_SUBAGENT_CONTROL = '@deepseek-ai/dsh-tool-subagent-control'
@@ -39,14 +40,16 @@ interface Derived {
 }
 
 const stringOr = (value: unknown, fallback = ''): string => (typeof value === 'string' ? value : fallback)
+const legacySeats = { providerFor: (seat: string): string => seatProviderFor(LEGACY_COLLABORATION_SEATS, seat) }
 
 /** 从真实 YAML 推导组合面；模型是期望，这里是观测。 */
 function derive(id: string): Derived {
   const spec = COMPOSITION_TABLE[id]!
-  const rows = allRows(loadPresetDoc(id))
+  const rows = allRows(loadPresetDocWithExpressions(id))
   const subagentRows = rows.filter(row => row.name === TOOL_SUBAGENT)
-  const spawnRows = subagentRows.filter(row => pluginConfig(row).provider === 'spawn')
-  const forkRows = subagentRows.filter(row => pluginConfig(row).provider === 'fork')
+  const providerOf = (row: (typeof subagentRows)[number]): unknown => resolvePresetExpression(pluginConfig(row).provider, legacySeats)
+  const spawnRows = subagentRows.filter(row => providerOf(row) === 'spawn')
+  const forkRows = subagentRows.filter(row => providerOf(row) === 'fork')
   const genericRow = spawnRows.find((row) => {
     const config = pluginConfig(row)
     return stringOr(config.toolName, 'subagent') === 'subagent'
@@ -74,7 +77,7 @@ function derive(id: string): Derived {
   const depthRows: Record<string, number | 'default'> = {}
   for (const row of [...spawnRows, ...forkRows]) {
     const config = pluginConfig(row)
-    const key = stringOr(config.toolName, config.provider === 'fork' ? 'subagent_fork' : 'subagent')
+    const key = stringOr(config.toolName, providerOf(row) === 'fork' ? 'subagent_fork' : 'subagent')
     depthRows[key] = typeof config.maxDepth === 'number' ? config.maxDepth : 'default'
   }
   return { channels, genericSpawn, workerProfile, namedDelegates, namedProfiles, depthRows, control, workflow }

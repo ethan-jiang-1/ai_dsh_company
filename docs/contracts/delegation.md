@@ -19,14 +19,16 @@ DSH `0.2.2` 下 Agent Teams 与标准具名 `subagent` 运行时合流，CEO 与
 
 | 工具 | 汇报对象 | 关键 config（**深度值见 preset 行，本表不复制**） |
 |---|---|---|
-| `vp_eng` | VP-Eng（研发） | `provider: spawn` · `agentPreset: vp-eng` |
-| `vp_sales` | VP-Sales（销售） | `provider: spawn` · `agentPreset: vp-sales` |
-| `subagent_research` | 只读调研执行手（一次性调研） | `provider: spawn` · `agentPreset: worker-researcher`（只读工具面，`tool-diet` 隔离 `team_task_*`） |
-| `vp_cmo` | CMO（市场与产品定义；CEO 版 / VP-Eng 版各一行，深度见行） | `provider: spawn` · `agentPreset: cmo` |
-| `coo` | COO（运营与交付） | `provider: spawn` · `agentPreset: coo` |
-| `cfo` | CFO（财务与合规） | `provider: spawn` · `agentPreset: cfo` |
-| `quality_loop_produce` | 产出者（质量环"做"的一侧；**只在 vp-eng preset**） | `provider: spawn` · `agentPreset: quality-loop-producer`（隔离 `team_task_*`） |
-| `quality_loop_verify` | 验证者（质量环"验"的一侧，只读手；**只在 vp-eng preset**） | `provider: spawn` · `agentPreset: quality-loop-verifier`（隔离 `team_task_*`） |
+| `vp_eng` | VP-Eng（研发） | `provider: !!js` · `agentPreset: vp-eng` |
+| `vp_sales` | VP-Sales（销售） | `provider: !!js` · `agentPreset: vp-sales` |
+| `subagent_research` | 只读调研执行手（一次性调研） | `provider: spawn` · `agentPreset: worker-researcher` |
+| `vp_cmo` | CMO（CEO/VP-Eng 各一行） | `provider: !!js` · `agentPreset: cmo` |
+| `coo` | COO（运营与交付） | `provider: !!js` · `agentPreset: coo` |
+| `cfo` | CFO（财务与合规） | `provider: !!js` · `agentPreset: cfo` |
+| `quality_loop_produce` | 产出者（质量环"做"的一侧；**只在 vp-eng preset**） | `provider: spawn` · `agentPreset: quality-loop-producer` |
+| `quality_loop_verify` | 验证者（质量环"验"的一侧，只读手；**只在 vp-eng preset**） | `provider: spawn` · `agentPreset: quality-loop-verifier` |
+
+> 六席位 `provider: !!js` = [companySeats](../../notes/implemented/architecture/2026-12-18-company-seats-routing.md) 路由：旧单机 spawn、remote company-node。
 
 - **activation 与命名语义**：调用即返回 `started subagent <name>`（`{ kind: 'activation', name }`），终稿由完成通知送达父会话（`source.kind='subagent-settled'`, `source.stopReason`）；`subagent/catalog` v3 持久化 `name → childId` 映射，`companySessionPulse`（v6）据此把激活与终态对账归零。
 - **两条硬纪律**：

@@ -186,6 +186,8 @@ describe('公司角色的工作区读围栏（判据）', () => {
     expect(hostOwnedWorkspaceWrite(ws, join(ws, '.dsh-company/STARTUP.JSON'))).toContain('host-owned')
     expect(hostOwnedWorkspaceWrite(ws, join(ws, 'sub/.dsh-company/startup.json'))).toContain('host-owned')
     expect(hostOwnedWorkspaceWrite(ws, join(ws, 'sub/.dsh-company/kb/deliverables-index.json'))).toContain('host-owned')
+    expect(hostOwnedWorkspaceWrite(ws, join(ws, '.dsh-company/collaboration.json'))).toContain('host-owned')
+    expect(hostOwnedWorkspaceWrite(ws, join(ws, 'sub/.dsh-company/COLLABORATION.JSON'))).toContain('host-owned')
     expect(hostOwnedWorkspaceWrite(ws, join(ws, '.DSH-COMPANY/OVERRIDES/foo.md'))).toContain('human-owned')
   })
 

@@ -1,0 +1,121 @@
+/**
+ * Company seat routing (S1): pure parsing/provider selection for
+ * `.dsh-company/collaboration.json`. File reading and fail-closed service
+ * wrapping live in the host layer, not here.
+ */
+import { isRoleId } from '../shared/role-copy.ts'
+
+export type SeatProvider = 'spawn' | 'company-node'
+
+export interface CollaborationSeatEntry {
+  readonly mode: 'local' | 'remote'
+  readonly node?: string
+  readonly url?: string
+}
+
+/** Seat id -> entry; validated role ids only. */
+export interface CollaborationSeatMap {
+  readonly [seat: string]: CollaborationSeatEntry
+}
+
+export interface CollaborationSeatsConfig {
+  readonly enabled: boolean
+  readonly self?: string
+  readonly seats: CollaborationSeatMap
+}
+
+/** Synchronous read surface consumed by preset expressions. */
+export interface CompanySeatsService {
+  providerFor(seat: string): SeatProvider
+}
+
+export type CollaborationSeatsParseResult =
+  | { readonly ok: true; readonly value: CollaborationSeatsConfig }
+  | { readonly ok: false; readonly error: string }
+
+/** Legacy single-machine mode when no collaboration table is present. */
+export const LEGACY_COLLABORATION_SEATS: CollaborationSeatsConfig = Object.freeze({
+  enabled: false,
+  seats: Object.freeze({}),
+})
+
+interface ParsedCollaborationRecord {
+  readonly enabled?: unknown
+  readonly self?: unknown
+  readonly seats?: unknown
+}
+
+interface ParsedSeatEntry {
+  readonly mode?: unknown
+  readonly node?: unknown
+  readonly url?: unknown
+}
+
+/** Parse `.dsh-company/collaboration.json` text; bad JSON/shape returns an error. */
+export function parseCollaborationSeats(raw: string): CollaborationSeatsParseResult {
+  let value: unknown
+  try {
+    value = JSON.parse(raw)
+  } catch (error) {
+    return { ok: false, error: `collaboration.json JSON parse failed: ${(error as Error).message}` }
+  }
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return { ok: false, error: 'collaboration.json top level must be an object' }
+  }
+  const record = value as ParsedCollaborationRecord
+  if (typeof record.enabled !== 'boolean') {
+    return { ok: false, error: 'collaboration.json.enabled must be boolean' }
+  }
+  if (!record.enabled) {
+    return { ok: true, value: { enabled: false, seats: {} } }
+  }
+  if (typeof record.self !== 'string' || !isRoleId(record.self)) {
+    return { ok: false, error: 'collaboration.json.self must be a company role id' }
+  }
+  const seats = record.seats
+  if (typeof seats !== 'object' || seats === null || Array.isArray(seats)) {
+    return { ok: false, error: 'collaboration.json.seats must be an object' }
+  }
+  const normalized: { [seat: string]: CollaborationSeatEntry } = {}
+  for (const [seat, entry] of Object.entries(seats)) {
+    if (!isRoleId(seat)) return { ok: false, error: `collaboration.json.seats contains unknown seat: ${seat}` }
+    if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) {
+      return { ok: false, error: `collaboration.json.seats.${seat} must be an object` }
+    }
+    const item = entry as ParsedSeatEntry
+    if (item.mode !== 'local' && item.mode !== 'remote') {
+      return { ok: false, error: `collaboration.json.seats.${seat}.mode must be local or remote` }
+    }
+    if (item.mode === 'remote') {
+      if (typeof item.node !== 'string' || item.node.trim() === '') {
+        return { ok: false, error: `collaboration.json.seats.${seat}.node must be a non-empty string` }
+      }
+      if (typeof item.url !== 'string' || !isHttpUrl(item.url)) {
+        return { ok: false, error: `collaboration.json.seats.${seat}.url must be an http(s) URL` }
+      }
+      normalized[seat] = { mode: 'remote', node: item.node, url: item.url }
+    } else {
+      normalized[seat] = { mode: 'local' }
+    }
+  }
+  return {
+    ok: true,
+    value: { enabled: true, self: record.self, seats: normalized },
+  }
+}
+
+/** Resolve one seat; only an explicit remote entry leaves local spawn. */
+export function seatProviderFor(config: CollaborationSeatsConfig, seat: string): SeatProvider {
+  if (!isRoleId(seat)) throw new Error(`companySeats: unknown seat ${seat}`)
+  if (!config.enabled) return 'spawn'
+  return config.seats[seat]?.mode === 'remote' ? 'company-node' : 'spawn'
+}
+
+function isHttpUrl(value: string): boolean {
+  try {
+    const url = new URL(value)
+    return url.protocol === 'http:' || url.protocol === 'https:'
+  } catch {
+    return false
+  }
+}
