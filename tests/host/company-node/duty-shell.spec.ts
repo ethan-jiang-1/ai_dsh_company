@@ -1,0 +1,251 @@
+/**
+ * 值班 consult 编排（S1）：
+ * 证明：manager 在每线程串行、每次投递前查归档并轮转、使用本 consult message id 归属，
+ *       注入 company-consult source、把标题交给 agent 端口、blocked/timeout 返回失败。
+ * 不证明：真实 DSH Agent/preset/审批/白名单接线（duty agent port 与真实双节点车道另证）。
+ */
+import { afterEach, describe, expect, it } from 'vitest'
+import type { UserMessage } from '@deepseek-ai/dsh-llm'
+import { SessionId } from '@deepseek-ai/dsh-session'
+import type { DutyConsultEvent } from '../../../packages/company-pack/src/lib/company/duty-consult.ts'
+import {
+  DutyShell,
+  type DutyAgentEnsureInput,
+  type DutyAgentPort,
+  type DutyAgentSession,
+  type DutyConsultInput,
+  type DutyConsultReply,
+} from '../../../packages/company-pack/src/host/company-node/duty-shell.ts'
+import {
+  dutySessionId,
+  dutySessionTitle,
+  type DutyThreadIdentity,
+} from '../../../packages/company-pack/src/host/company-node/duty-sessions.ts'
+
+interface ScriptStep {
+  readonly delayMs: number
+  readonly event: DutyConsultEvent
+}
+
+type ScriptFactory = (messageId: string) => readonly ScriptStep[]
+
+class ScriptedAgent implements DutyAgentSession {
+  readonly seen: UserMessage[] = []
+  private listener: ((event: DutyConsultEvent) => void) | undefined
+  private readonly timers = new Set<ReturnType<typeof setTimeout>>()
+  private disposed = false
+
+  constructor(
+    readonly id: SessionId,
+    private readonly script: ScriptFactory,
+  ) {}
+
+  onEvent(listener: (event: DutyConsultEvent) => void): () => void {
+    this.listener = listener
+    return () => {
+      if (this.listener === listener) this.listener = undefined
+    }
+  }
+
+  followup(message: UserMessage): void {
+    this.seen.push(message)
+    void this.run(this.script(message.id))
+  }
+
+  private async run(steps: readonly ScriptStep[]): Promise<void> {
+    for (const step of steps) {
+      if (this.disposed) return
+      if (step.delayMs > 0) {
+        await new Promise<void>((resolve) => {
+          const timer = setTimeout(() => {
+            this.timers.delete(timer)
+            resolve()
+          }, step.delayMs)
+          this.timers.add(timer)
+        })
+      }
+      if (this.disposed) return
+      this.listener?.(step.event)
+    }
+  }
+
+  dispose(): void {
+    this.disposed = true
+    for (const timer of this.timers) clearTimeout(timer)
+    this.timers.clear()
+    this.listener = undefined
+  }
+}
+
+class ScriptedPort implements DutyAgentPort {
+  readonly ensured: DutyAgentEnsureInput[] = []
+  private readonly agents = new Map<string, ScriptedAgent>()
+
+  constructor(private readonly script: ScriptFactory) {}
+
+  async ensure(input: DutyAgentEnsureInput): Promise<DutyAgentSession> {
+    this.ensured.push(input)
+    const key = String(input.id)
+    let agent = this.agents.get(key)
+    if (agent === undefined) {
+      agent = new ScriptedAgent(input.id, this.script)
+      this.agents.set(key, agent)
+    }
+    return agent
+  }
+
+  agent(id: SessionId): ScriptedAgent | undefined {
+    return this.agents.get(String(id))
+  }
+
+  dispose(): void {
+    for (const agent of this.agents.values()) agent.dispose()
+  }
+}
+
+const disposers: Array<() => void> = []
+afterEach(() => {
+  while (disposers.length > 0) disposers.pop()!()
+})
+
+const IDENTITY: DutyThreadIdentity = { self: 'cfo', from: 'ceo', threadKey: 'session-1234567890' }
+
+function input(overrides: Partial<DutyConsultInput> = {}): DutyConsultInput {
+  return {
+    consultId: 'consult-1',
+    from: 'ceo',
+    to: 'cfo',
+    threadKey: 'session-1234567890',
+    prompt: 'Should we approve the discount?',
+    ...overrides,
+  }
+}
+
+function turn(messageId: string, answer: string | undefined, reason: string, delayMs = 0): ScriptStep[] {
+  const steps: ScriptStep[] = [
+    { delayMs, event: { type: 'turn/start', turn: 1 } },
+    { delayMs: 0, event: { type: 'user/message', id: messageId } },
+  ]
+  if (answer !== undefined) {
+    steps.push({ delayMs: 0, event: { type: 'assistant/message', turn: 1, content: [{ type: 'text', text: answer }] } })
+  }
+  steps.push({ delayMs: 0, event: { type: 'turn/end', turn: 1, reason } })
+  return steps
+}
+
+function makeShell(port: DutyAgentPort, archived: SessionId[] = [], timeoutMs = 200): DutyShell {
+  return new DutyShell({
+    self: 'cfo',
+    agentPort: port,
+    archivedIds: () => archived,
+    timeoutMs,
+  })
+}
+
+describe('Scenario: 值班 consult 编排与接线', () => {
+  it('Given 有效 consult，When agent 回答，Then 返回文本、g1 id、标题与 company-consult source', async () => {
+    const port = new ScriptedPort(messageId => turn(messageId, 'CFO-ANSWER', 'completed'))
+    disposers.push(() => { port.dispose() })
+    const shell = makeShell(port)
+    const reply = await shell.consult(input())
+    expect(reply).toEqual({
+      ok: true,
+      text: 'CFO-ANSWER',
+      generation: 1,
+      sessionId: String(dutySessionId(IDENTITY, 1)),
+    })
+    expect(port.ensured).toHaveLength(1)
+    expect(port.ensured[0]!.id).toBe(dutySessionId(IDENTITY, 1))
+    expect(port.ensured[0]!.title).toBe(dutySessionTitle(IDENTITY))
+    const message = port.agent(dutySessionId(IDENTITY, 1))!.seen[0]!
+    expect(message.source).toMatchObject({
+      kind: 'company-consult',
+      from: 'ceo',
+      to: 'cfo',
+      threadKey: 'session-1234567890',
+      consultId: 'consult-1',
+      form: 'notice',
+    })
+    expect(message.content).toContainEqual({ type: 'text', text: 'Should we approve the discount?' })
+  })
+
+  it('Given 当前 generation 已归档，When 再次投递，Then 返回 archived-rotated 且不打开旧会话', async () => {
+    const archived: SessionId[] = []
+    const port = new ScriptedPort(messageId => turn(messageId, 'ANSWER', 'completed'))
+    disposers.push(() => { port.dispose() })
+    const shell = makeShell(port, archived)
+    const first = await shell.consult(input())
+    expect(first.ok).toBe(true)
+    archived.push(dutySessionId(IDENTITY, 1))
+
+    const second = await shell.consult(input({ consultId: 'consult-2' }))
+    expect(second).toMatchObject({
+      ok: false,
+      failure: 'archived-rotated',
+      generation: 2,
+      sessionId: String(dutySessionId(IDENTITY, 2)),
+    })
+    expect(second.diagnostic).toMatch(/archived/i)
+    expect(port.ensured).toHaveLength(1)
+
+    const third = await shell.consult(input({ consultId: 'consult-3' }))
+    expect(third).toMatchObject({ ok: true, text: 'ANSWER', generation: 2 })
+    expect(port.ensured).toHaveLength(2)
+  })
+
+  it('Given 同线程两次 consult，When 第一个仍在运行，Then 第二个等第一个结束后才 ensure/followup', async () => {
+    const port = new ScriptedPort(messageId => turn(messageId, 'ANSWER', 'completed', 30))
+    disposers.push(() => { port.dispose() })
+    const shell = makeShell(port)
+    const first = shell.consult(input({ consultId: 'a' }))
+    const second = shell.consult(input({ consultId: 'b' }))
+    await new Promise(resolve => setTimeout(resolve, 5))
+    expect(port.ensured).toHaveLength(1)
+    const [firstReply, secondReply] = await Promise.all([first, second])
+    expect(firstReply).toMatchObject({ ok: true, text: 'ANSWER' })
+    expect(secondReply).toMatchObject({ ok: true, text: 'ANSWER' })
+    expect(port.ensured).toHaveLength(2)
+    const agent = port.agent(dutySessionId(IDENTITY, 1))!
+    expect(agent.seen).toHaveLength(2)
+  })
+
+  it('Given consult 后续 owner 轮，When 后续轮到达，Then 不把 owner 文本当成本 consult 回答', async () => {
+    const script: ScriptFactory = messageId => [
+      ...turn(messageId, 'CONSULT-ANSWER', 'completed'),
+      { delayMs: 0, event: { type: 'turn/start', turn: 2 } },
+      { delayMs: 0, event: { type: 'user/message', id: 'owner-message' } },
+      { delayMs: 0, event: { type: 'assistant/message', turn: 2, content: [{ type: 'text', text: 'OWNER-ANSWER' }] } },
+      { delayMs: 0, event: { type: 'turn/end', turn: 2, reason: 'completed' } },
+    ]
+    const port = new ScriptedPort(script)
+    disposers.push(() => { port.dispose() })
+    const reply = await makeShell(port).consult(input())
+    expect(reply).toMatchObject({ ok: true, text: 'CONSULT-ANSWER' })
+  })
+
+  it('Given 本轮 blocked 或超时，When 无可用答复，Then 明确失败码且不回旧文本', async () => {
+    const blockedPort = new ScriptedPort(messageId => [
+      { delayMs: 0, event: { type: 'turn/start', turn: 1 } },
+      { delayMs: 0, event: { type: 'user/message', id: messageId } },
+      { delayMs: 0, event: { type: 'turn/end', turn: 1, reason: 'blocked' } },
+    ])
+    const timeoutPort = new ScriptedPort(() => [])
+    disposers.push(() => { blockedPort.dispose() })
+    disposers.push(() => { timeoutPort.dispose() })
+    expect(await makeShell(blockedPort).consult(input())).toMatchObject({ ok: false, failure: 'blocked' })
+    expect(await makeShell(timeoutPort, [], 10).consult(input())).toMatchObject({ ok: false, failure: 'timeout' })
+  })
+
+  it('Given 目标不是本席位或 from 非角色，Then invalid 且不打开会话', async () => {
+    const port = new ScriptedPort(messageId => turn(messageId, 'ANSWER', 'completed'))
+    disposers.push(() => { port.dispose() })
+    const shell = makeShell(port)
+    expect(await shell.consult(input({ to: 'coo' }))).toMatchObject({ ok: false, failure: 'invalid' })
+    expect(await shell.consult(input({ from: 'not-a-role' }))).toMatchObject({ ok: false, failure: 'invalid' })
+    expect(port.ensured).toHaveLength(0)
+  })
+})
+
+// Small compile-time usage anchor for the reply union without environment casts.
+const _replyShape: DutyConsultReply = { ok: false, failure: 'invalid' }
+void _replyShape
