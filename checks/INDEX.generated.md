@@ -42,15 +42,16 @@
 
 [cdp-probe](../probes/browser-visual/cdp-probe.ts)
 
-## 维护工具（tools/，30 = 28 tools + 2 queries）
+## 维护工具（tools/，31 = 29 tools + 2 queries）
 
-### dev/（11）
+### dev/（12）
 
 [build-client](../tools/dev/build-client.ts) · [bundle-init](../tools/dev/bundle-init.ts)
-[company](../tools/dev/company.ts) · [hooks-install](../tools/dev/hooks-install.mjs)
-[methods-init](../tools/dev/methods-init.ts) · [rehearsal-init](../tools/dev/rehearsal-init.ts)
-[setup](../tools/dev/setup.ts) · [team](../tools/dev/team.ts) · [typecheck](../tools/dev/typecheck.ts)
-[window](../tools/dev/window.ts) · [workspace-git-root](../tools/dev/workspace-git-root.ts)
+[company-node-certification](../tools/dev/company-node-certification.ts) · [company](../tools/dev/company.ts)
+[hooks-install](../tools/dev/hooks-install.mjs) · [methods-init](../tools/dev/methods-init.ts)
+[rehearsal-init](../tools/dev/rehearsal-init.ts) · [setup](../tools/dev/setup.ts)
+[team](../tools/dev/team.ts) · [typecheck](../tools/dev/typecheck.ts) · [window](../tools/dev/window.ts)
+[workspace-git-root](../tools/dev/workspace-git-root.ts)
 
 ### release/（4）
 

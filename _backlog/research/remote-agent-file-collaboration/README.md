@@ -56,6 +56,7 @@ opened: 2026-12-13
 | 7 | [2026-12-17-multi-node-ux-rethink.md](2026-12-17-multi-node-ux-rethink.md) | **多节点 UX/UI 重想 v2（推敲稿，待敲打）**：现有界面前提、逐界面面行为、P1/P1b 探针、一面席位墙 + 位置徽标 + 公司脉搏、宿主侧席位闸、权责矩阵、Q0–Q7、红队一轮处置 | 2026-12-17 |
 | 8 | [ux/multi-node-ux-proposal.html](ux/multi-node-ux-proposal.html) | **多节点 UX 原型 v2**：三块数据地盘、选角、席位墙与同事页、找我的事、作战室与气泡、跨节点签字、权责与待拍板 | 2026-12-17 |
 | 9 | [2026-12-18-execution-plan.md](2026-12-18-execution-plan.md) | **开工执行计划（辅助材料，非 RFC）**：S0→S4 的切片顺序、代码核对、验证门、检查点与停线；长程执行时先靠它恢复 | 2026-12-18 |
+| 10 | [2026-12-18-s1-real-key-certification.md](2026-12-18-s1-real-key-certification.md) | **S1 真 key 认证证据**：10 场×10 次；安全硬断言 100/100，99/100 120s 内完成，1 次 timeout 后晚 20.8s completed；含 ask/重试/usage 与限制 | 2026-12-18 |
 
 ## 已评估路线归类（X-01 ~ X-10）
 

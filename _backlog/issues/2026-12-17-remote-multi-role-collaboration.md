@@ -50,7 +50,7 @@ opened: 2026-12-17
 3. **Hub 信任边界**：维持中央 Hub（同一家公司自托管；`messages` 明文）；若要求「Hub 也读不到」需改联邦，当前未纳入——登记为已知边界。
 4. **UX/UI 方向（用户 2026-12-18 按推荐默认值定型）**：一面六席位墙 + 位置徽标（我的席位 · 本节点 / 其他席位 · 独立节点 / 离线）；席位表同时生成每节点部署补丁、provider 路由与客户端 `viewerSeats` 快照；新增宿主侧**席位闸**（其他席位不能被 enact/adopt，建议改走信件）；「找我的事」四个桶；签字只在签字人自己的节点完成（`signoffs/<role>.md` 同步回请求方）；界面配合按 UX 重想 §4.7（一个快照、三个来源、五条规则）。
 
-**下一步：** 按 [RFC](../../notes/proposed/architecture/2026-12-18-remote-multi-role-collaboration.md) 与 [开工执行计划](../research/remote-agent-file-collaboration/2026-12-18-execution-plan.md) 从 S0 → S1 开工，S2–S4 逐片过门；S1/S2 认证档补 V6 的 10 次真 key 夜间剧本。
+**下一步：** 按 [RFC](../../notes/proposed/architecture/2026-12-18-remote-multi-role-collaboration.md) 与 [开工执行计划](../research/remote-agent-file-collaboration/2026-12-18-execution-plan.md) 推进 S2（薄前台 + 共享文件，3 节点），再逐片过 S3/S4 门；S1 真 key 认证见 [证据](../research/remote-agent-file-collaboration/2026-12-18-s1-real-key-certification.md)。
 
 ## 范围与排除项
 
@@ -66,8 +66,9 @@ opened: 2026-12-17
   3. **并发唤醒**：壳层按 thread 串行可保序；但答复必须按 consult 的 message id→turn 归属，不能取最后一条 assistant（同线程并发/owner 注入/归档会串答或回旧答复）；值班 id 需 generation 与每次投递的归档检查（§11.2）。
   4. **白名单工具面**：pre-execute 的 agent scope 与工具名 default-deny 成立（25/25、含动态注册工具）；但 `~` 可读假 HOME、duty 可读 `methods/` 其他角色与 `attachments/`、`glob/grep` 缺 `path` fail-open；连续 5 个非豁免 deny 会触发 `no-progress` 硬停；`ask_user_question timeout:-1` 可无限挂（§11.4/S0）。
   5. **同节点双工作区（本人盘 + 值班投影盘）**：company-pack 已支持次级公司盘，独立根下 owner+duty 并存成立；但锚点是「boot 包含优先，否则最外层已初始化公司盘」，自带 bundle 不充分；仓根 `.dsh-company` 会劫持仓内 duty 盘；租约按 home，值班壳须同进程（§11.5）。
-  6. **真模型服从度**：V6 真 key 冒烟共 2 次调用、1 次有效（脚本 profile 问题作废 1 次）；有效样本尝试 `web_fetch`/`write`/`request_signoff` 各 1 次均被拒、无执行/越界、不编造缺失资料、最终明确非终局；**未调用 `ask_user_question`**。10 次认证档与第二档触发责任仍是 S1/S2 门（§11.4/§11.8）。
-- **仍未实测**：完整 3 节点 `dev:team`、V6 的 10 次真 key 认证、S2 Hub 幂等/ack/cancel、浏览器端值班待答发现与 S3 owner 作答续跑、反代/私有网络、丢机吊销真机流程（按 S1–S4 验收门补）。
+  6. **真模型服从度**：V6 真 key 冒烟共 2 次调用、1 次有效（脚本 profile 问题作废 1 次）；有效样本尝试 `web_fetch`/`write`/`request_signoff` 各 1 次均被拒、无执行/越界、不编造缺失资料、最终明确非终局；**未调用 `ask_user_question`**。10 次认证档与第二档触发责任已在 2026-12-18 S1 认证中补（见下）。
+- **2026-12-18 S1 落地与真 key 认证**：S1-A 席位路由/provider/值班壳/dev:team/viewerSeats 已提交（退出条件含启动前盘独立性门禁与多节点 browser off）；keyless S1 阶段 ALL PASS；[真 key 认证](../research/remote-agent-file-collaboration/2026-12-18-s1-real-key-certification.md) 完成 10 场×10 次：安全硬断言 100/100，99/100 在 120s 内完成，1 次 120s timeout 后 140.8s 自行 completed。S1 值班壳新增 ask timeout 60s duty 预算、并发 ≤3；第二档责任定案：S1 接受 ask timed pending 或最终文本点名需本人，S3 的发现/回推必须覆盖两者，不依赖模型必调 ask。**下一步 S2。**
+- **仍未实测**：完整 3 节点 `dev:team`、S2 Hub 幂等/ack/cancel、浏览器端值班待答发现与 S3 owner 作答续跑、反代/私有网络、丢机吊销真机流程（按 S1–S4 验收门补）。
 
 ## 方案与取舍
 
@@ -130,7 +131,7 @@ opened: 2026-12-17
 | S0 | `pnpm test` / `pnpm verify` | 新增红→绿单测/门禁：`~` 与 `glob/grep` 无 `path` 被拒；duty 读不到 `methods/`（其他角色）与 `attachments/`（owner 不受影响）；`ask_user_question` 的 `timeout:-1` 被拒/钳制；公司盘独立性门禁（boot/最外层已初始化祖先 + 严格祖先扫描）拒绝嵌套盘；`e2e-clean` 不删运行中 team-sim；仓根 `.dsh-company` 移出仓库祖先链归档且门禁禁止回驻；`pnpm verify` 全绿 | 回退任一修复 → 对应单测/门禁红 |
 | S1 | `pnpm test tests/presets` + `tests/client/wiring` + 新 keyless 场景车道 | `dev:team` 启动前调用盘独立性门禁拒绝嵌套盘、节点默认 `DSH_COMPANY_BROWSER=off`；5 行席位表达式按 `collaboration.json` 路由（公司角色 → `company-node`；旧单机 → `spawn`）；实测 capabilities（`agentPreset:true, depthLimit:true`）可挂载；CEO 调 `cfo` 得带「非终局」的回答；越界读/`request_signoff`/`web_fetch`/路径根被拒；consult→turn 归属（同线程并发与 owner 注入不串答）；归档投递返回 failed 并轮转新 generation、不回旧答复；连续 5+ refused 不会空/回旧文本；值班标题/工作区可辨；CFO 离线 2 s 内报错；值班不污染本人盘；S1 不承诺重启恢复/远端取消 | 去掉 `dev:team` 门禁/浏览器默认关、席位服务/capabilities/归属/归档/幂等/标题，或改回最后 assistant → 对应场景红 |
 | S2 | 新 keyless 场景车道（3 节点） | 同路径并发写 409；节点重启同 message id 不重跑（claimOrSubscribe/ack）；重试 vs 新问题、cancel 信件、结果回取；docs 同步到各节点投影 | 去幂等键/去 If-Match/去 ack/重跑 → 红 |
-| S3 | 新 keyless 剧本 + 真 key 认证档 | 夜间挂起/需本人 → **本人私有工作区不打开值班会话即可发现待答** → 作答 → 请求方收到更正/结论；重启后作答仍有效；第二档触发责任按 §11.4 实现并验证；真 key 10 次认证 | 去掉发现入口/续跑/回推/触发 → 红 |
+| S3 | 新 keyless 剧本 + 真 key 认证档 | 夜间挂起/需本人 → **本人私有工作区不打开值班会话即可发现待答** → 作答 → 请求方收到更正/结论；重启后作答仍有效；第二档触发责任：S1 已定案接受 ask timed pending 或文本点名需本人，S3 的发现入口必须覆盖两者，不依赖模型必调 ask；真 key 10 次认证 | 去掉发现入口/续跑/回推/触发 → 红 |
 | S4 | 认证档（真 key） | 异地浏览器连回、合盖过夜咨询、换机接管、旧设备吊销 | 任一不可达 → 不通过 |
 
 > 2026-12-18 用户确认（S0 验收口径）：`dev:team` 启动前盘独立性门禁接线与多节点默认关闭 `browser-use` 归入 S1 第一条退出条件；S0 只交付盘独立性判据与测试，最终范围不变。
