@@ -6,6 +6,7 @@ import { createHash } from 'node:crypto'
 import { SessionId } from '@deepseek-ai/dsh-session'
 import { isRoleId, ROLE_CANONICAL } from '../../lib/shared/role-copy.ts'
 import { shortSessionId } from '../../lib/shared/text.ts'
+import { DUTY_WORKSPACE_DIRNAME } from '../../lib/company/duty-session.ts'
 
 export interface DutyThreadIdentity {
   readonly self: string
@@ -21,6 +22,8 @@ export interface DutyGenerationPlan {
 
 const DUTY_LABEL = String.fromCodePoint(0x503c, 0x73ed)
 const DUTY_DOT = String.fromCodePoint(0xb7)
+
+export { DUTY_WORKSPACE_DIRNAME }
 
 /** Stable 32-hex duty root for a requester/thread pair on this node. */
 export function dutyThreadBase(identity: DutyThreadIdentity): string {

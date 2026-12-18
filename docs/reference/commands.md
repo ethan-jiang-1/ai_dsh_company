@@ -11,9 +11,10 @@
 | `pnpm prepare` | 安装仓库 git hooks（pre-push 接线） | `tools/dev/hooks-install.mjs` |
 | `pnpm bundle:init` | 初始化 dev 盘 `company-workspace/.dsh-company/`（不覆盖已有盘） | `tools/dev/bundle-init.ts` |
 | `pnpm methods:init` | 初始化或同步公司方法层目录 | `tools/dev/methods-init.ts` |
-| `pnpm e2e:clean` | 清理 E2E 运行时 `runtime/e2e/`（默认 dry-run；`--apply` 删除；`--legacy` 清 dev home 旧会话；`--all` 两者；保留 `team-sim/`） | `tools/repo/e2e-clean.ts` |
-| `pnpm company` | repo dev-only：打包 + `plugin add file:` + 启动 Web 观察窗（支持 `--no-open` / `--link` / `--install-only`） | `tools/dev/company.ts` |
-| `pnpm window` | 起观察窗 + 自检，尾行 `READY <token URL>`；支持 `--detach` / `--stop` / `--no-probe` | `tools/dev/window.ts` |
+| `pnpm e2e:clean` | 清理 E2E 运行时（默认 dry-run；`--apply` 删除；保留 `team-sim/`） | `tools/repo/e2e-clean.ts` |
+| `pnpm company` | repo dev-only：打包 + `plugin add file:` + 启动 Web 观察窗 | `tools/dev/company.ts` |
+| `pnpm dev:team` | 两节点 company 协作：独立 home/盘、Bearer `.env`、门禁、browser off；写 `team.json` | `tools/dev/team.ts` |
+| `pnpm window` | 起观察窗 + 自检，尾行 `READY <token URL>` | `tools/dev/window.ts` |
 | `pnpm dev:pack` | 监听 `packages/company-pack/src` 增量重编类型、双半产物并刷新 `.build-fingerprint`（配合 `pnpm company --link` 迭代） | `tsc -b --watch` / `tsdown --watch` |
 | `pnpm dsh` | 从钉 SHA 的 `vendor/dsh` 源码运行 DSH CLI（先 `source tools/dev/env.sh`） | `vendor/dsh/apps/cli/src/bin.ts` |
 

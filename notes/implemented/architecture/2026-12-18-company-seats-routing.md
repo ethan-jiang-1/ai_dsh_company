@@ -51,8 +51,9 @@ Status: implemented
   参数/persona；host-owned 表与 fail-closed 解析避免模型改路由；preset 真实挂载已能解析注入与表达式。
 - 付出：服务在 preset 挂载时必须已注册，且必须完成 host 构建；S1 改表需重启/重挂载；未列席位仍
   本地 `spawn`，部署器必须显式列全 remote 席位；S2 的热切换不在此决定。
-- 未覆盖：值班外壳、端到端双节点、真 key 与 `viewerSeats`/选角 UI 不在本 Note；`company-node`
-  provider 的注册/网络调用见 [company-node provider](2026-12-18-company-node-provider.md)。
+- 未覆盖：端到端双节点、真 key 与 `viewerSeats`/选角 UI 不在本 Note；`company-node` provider 见
+  [company-node provider](2026-12-18-company-node-provider.md)，值班外壳见
+  [S1 值班外壳](2026-12-18-company-node-duty-shell.md)。
 
 ## 验证
 
@@ -71,3 +72,4 @@ Status: implemented
 ## 相关
 
 - 下游 provider：[company-node provider](2026-12-18-company-node-provider.md)。
+- 下游值班外壳：[S1 值班外壳](2026-12-18-company-node-duty-shell.md)。

@@ -20,11 +20,12 @@ import {
   type DutyWorkspaceRegistryService,
 } from './duty-agent.ts'
 import { DutyShell } from './duty-shell.ts'
+import { DUTY_WORKSPACE_DIRNAME } from './duty-sessions.ts'
 import { COMPANY_NODE_TOKEN_ENV } from './provider.ts'
 
 /** The node-local duty projection disk lives outside the owner company disk. */
 export function dutyWorkspacePath(dshHome: string): string {
-  return join(dshHome, 'duty-workspace')
+  return join(dshHome, DUTY_WORKSPACE_DIRNAME)
 }
 
 export interface RegisterDutyConsultHostOptions {

@@ -1,0 +1,314 @@
+#!/usr/bin/env node
+// 状态：常驻（repo dev-only）
+// 何时跑：要在本机同时起 CEO/CFO 两个 company 节点（S1 直连协作）时；每节点独立 home/公司盘/duty 盘/日志。
+// 用法：pnpm dev:team [--base <dir>] [--roles ceo,cfo] [--no-build]
+// 端口：内部先探测空闲 127.0.0.1 端口再 spawn，默认无固定端口；结果写 <base>/team.json（0600）。
+// 门禁：写入 owner/duty 盘后、spawn 前调用盘独立性门禁；多节点子环境固定 DSH_COMPANY_BROWSER=off。
+import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
+import { chmodSync, createWriteStream, existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync, type WriteStream } from 'node:fs'
+import { randomBytes } from 'node:crypto'
+import { createServer, type Server } from 'node:net'
+import { join, resolve } from 'node:path'
+import { repositoryRoot } from '../lib/core/repository-layout.ts'
+import {
+  teamChildEnvironment,
+  teamCollaboration,
+  teamNodeLayout,
+  type TeamNodeLayout,
+} from '../lib/dev/team.ts'
+import {
+  applyBootstrap,
+  planBootstrap,
+} from '../../packages/company-pack/src/host/run-bundle/bootstrap.ts'
+import {
+  planBundleManifest,
+  writeBundleManifest,
+  type PackMetadata,
+} from '../../packages/company-pack/src/host/run-bundle/bundle-manifest.ts'
+import { COMPANY_NODE_TOKEN_ENV } from '../../packages/company-pack/src/host/company-node/provider.ts'
+import { teamDiskProblems } from '../../packages/company-pack/src/host/company-node/team-disks.ts'
+import { isRoleId } from '../../packages/company-pack/src/lib/shared/role-copy.ts'
+
+const ROOT = repositoryRoot
+const DEFAULT_BASE = join(ROOT, 'runtime/e2e/team-sim')
+const DEFAULT_ROLES = ['ceo', 'cfo']
+const ANSI = /\u001b\[[0-9;]*m/gu
+
+interface Options {
+  readonly base: string
+  readonly roles: readonly string[]
+  readonly build: boolean
+}
+
+interface RunningNode {
+  readonly node: TeamNodeLayout
+  readonly child: ChildProcess
+  readonly log: WriteStream
+  readonly ready: Promise<string>
+}
+
+function parseOptions(argv: readonly string[]): Options {
+  let base = DEFAULT_BASE
+  let roles = DEFAULT_ROLES
+  let build = true
+  for (let index = 0; index < argv.length; index += 1) {
+    const arg = argv[index]
+    if (arg === '--base') {
+      const value = argv[index + 1]
+      if (value === undefined) throw new Error('--base requires a directory')
+      base = resolve(ROOT, value)
+      index += 1
+    } else if (arg === '--roles') {
+      const value = argv[index + 1]
+      if (value === undefined) throw new Error('--roles requires a comma-separated role list')
+      roles = value.split(',').map(role => role.trim()).filter(role => role !== '')
+      index += 1
+    } else if (arg === '--no-build') {
+      build = false
+    } else if (arg === '--help' || arg === '-h') {
+      printHelp()
+      process.exit(0)
+    } else {
+      throw new Error(`unknown argument: ${arg}`)
+    }
+  }
+  if (roles.length < 2) throw new Error('dev:team needs at least two roles')
+  if (new Set(roles).size !== roles.length) throw new Error('dev:team role list contains duplicates')
+  for (const role of roles) {
+    if (!isRoleId(role)) throw new Error(`unknown company role: ${role}`)
+  }
+  return { base, roles, build }
+}
+
+function printHelp(): void {
+  console.log('Usage: pnpm dev:team [--base <dir>] [--roles ceo,cfo] [--no-build]')
+  console.log('Starts independent company nodes on free 127.0.0.1 ports, writes profiles/token and team.json.')
+}
+
+function buildPack(): void {
+  const tsc = join(ROOT, 'node_modules/.bin/tsc')
+  const tsdown = join(ROOT, 'node_modules/.bin/tsdown')
+  const tscResult = spawnSync(tsc, ['-b', 'packages/company-pack'], { cwd: ROOT, stdio: 'inherit' })
+  if (tscResult.status !== 0) throw new Error(`company-pack tsc build failed (${String(tscResult.status)})`)
+  const tsdownResult = spawnSync(tsdown, [], { cwd: join(ROOT, 'packages/company-pack'), stdio: 'inherit' })
+  if (tsdownResult.status !== 0) throw new Error(`company-pack tsdown build failed (${String(tsdownResult.status)})`)
+}
+
+function packMetadata(): PackMetadata {
+  const file = join(ROOT, 'packages/company-pack/package.json')
+  const pkg = JSON.parse(readFileSync(file, 'utf8')) as { name?: unknown; version?: unknown }
+  if (typeof pkg.name !== 'string' || typeof pkg.version !== 'string') {
+    throw new Error(`cannot read company-pack metadata from ${file}`)
+  }
+  return { name: pkg.name, version: pkg.version }
+}
+
+function seedDisk(base: TeamNodeLayout, workspace: string, contentDir: string, pack: PackMetadata): void {
+  mkdirSync(workspace, { recursive: true })
+  const bootstrap = planBootstrap(contentDir, workspace)
+  if (bootstrap.error !== undefined) throw new Error(`${base.role}: bootstrap plan failed: ${bootstrap.error}`)
+  const applied = applyBootstrap(bootstrap)
+  for (const warning of applied.warnings) console.warn(`dev:team ${base.role}: bootstrap warning: ${warning}`)
+  const manifest = planBundleManifest({ dshHome: base.home, workspace, pack })
+  if (manifest.error !== undefined) throw new Error(`${base.role}: bundle manifest failed: ${manifest.error}`)
+  const written = writeBundleManifest(manifest)
+  if (written.fallback !== undefined) console.warn(`dev:team ${base.role}: manifest fallback: ${written.fallback}`)
+}
+
+function seedNode(node: TeamNodeLayout, nodes: readonly TeamNodeLayout[], contentDir: string, pack: PackMetadata, token: string): void {
+  mkdirSync(node.home, { recursive: true })
+  mkdirSync(node.logDir, { recursive: true })
+  mkdirSync(node.workspace, { recursive: true })
+  chmodSync(node.home, 0o700)
+  seedDisk(node, node.workspace, contentDir, pack)
+  seedDisk(node, node.dutyWorkspace, contentDir, pack)
+  writeFileSync(
+    join(node.workspace, '.dsh-company', 'collaboration.json'),
+    `${JSON.stringify(teamCollaboration(node.role, nodes), null, 2)}\n`,
+  )
+  writeTokenEnvFile(join(node.home, '.env'), token)
+  ensureProfilesLink(node.home, join(process.env.DSH_DEV_HOME ?? join(ROOT, 'runtime/harness-home'), 'profiles'))
+}
+
+function writeTokenEnvFile(path: string, token: string): void {
+  let lines: string[] = []
+  if (existsSync(path)) lines = readFileSync(path, 'utf8').split(/\r?\n/u)
+  const kept = lines.filter(line => !line.startsWith(`${COMPANY_NODE_TOKEN_ENV}=`))
+  while (kept.length > 0 && kept[kept.length - 1] === '') kept.pop()
+  kept.push(`${COMPANY_NODE_TOKEN_ENV}=${token}`)
+  writeFileSync(path, `${kept.join('\n')}\n`, { mode: 0o600 })
+  chmodSync(path, 0o600)
+}
+
+function ensureProfilesLink(home: string, profilesDir: string): void {
+  if (!existsSync(profilesDir)) throw new Error(`dev home profiles missing: ${profilesDir}`)
+  const link = join(home, 'profiles')
+  if (existsSync(link)) return
+  symlinkSync(profilesDir, link, 'dir')
+}
+
+async function reservePorts(count: number): Promise<number[]> {
+  const servers = await Promise.all(Array.from({ length: count }, () => new Promise<Server>((resolveServer, rejectServer) => {
+    const server = createServer()
+    server.once('error', rejectServer)
+    server.listen(0, '127.0.0.1', () => { resolveServer(server) })
+  })))
+  const ports = servers.map((server) => {
+    const address = server.address()
+    if (address === null || typeof address === 'string') throw new Error('cannot resolve a free port')
+    return address.port
+  })
+  await Promise.all(servers.map(server => new Promise<void>((resolveClose, rejectClose) => {
+    server.close((error) => { if (error !== undefined) rejectClose(error); else resolveClose() })
+  })))
+  return ports
+}
+
+function runningNode(node: TeamNodeLayout): RunningNode {
+  const log = createWriteStream(node.logFile, { flags: 'a' })
+  const args = [
+    '--import', 'tsx/esm',
+    'vendor/dsh/apps/cli/src/bin.ts',
+    '--profile', 'company',
+    '--',
+    '--port', String(node.port),
+    '--no-open',
+  ]
+  const child = spawn(process.execPath, args, {
+    cwd: ROOT,
+    env: teamChildEnvironment(process.env, node),
+    stdio: ['ignore', 'pipe', 'pipe'],
+  })
+  let output = ''
+  let settled = false
+  const ready = new Promise<string>((resolveReady, rejectReady) => {
+    const pattern = new RegExp(`http://127\\.0\\.0\\.1:${String(node.port)}/\\?token=\\S+`, 'u')
+    const timer = setTimeout(() => {
+      if (settled) return
+      settled = true
+      rejectReady(new Error(`${node.role} boot timeout\n${output.slice(-3000)}`))
+    }, 180_000)
+    const onData = (chunk: Buffer | string): void => {
+      const text = chunk.toString()
+      log.write(text)
+      output = `${output}${text}`.replace(ANSI, '')
+      if (output.length > 128_000) output = output.slice(-64_000)
+      if (settled) return
+      const match = pattern.exec(output)
+      if (match !== null) {
+        settled = true
+        clearTimeout(timer)
+        resolveReady(match[0])
+      }
+    }
+    child.stdout.on('data', onData)
+    child.stderr.on('data', onData)
+    child.once('exit', (code, signal) => {
+      if (!settled) {
+        settled = true
+        clearTimeout(timer)
+        rejectReady(new Error(`${node.role} exited before ready (${String(code ?? signal)})\n${output.slice(-3000)}`))
+      }
+    })
+  })
+  return { node, child, log, ready }
+}
+
+function writeTeamManifest(base: string, running: readonly RunningNode[], urls: readonly string[], tokenEnvPath: string): string {
+  const manifestPath = join(base, 'team.json')
+  const manifest = {
+    version: 1,
+    base,
+    nodes: running.map((entry, index) => ({
+      role: entry.node.role,
+      port: entry.node.port,
+      url: urls[index],
+      home: entry.node.home,
+      workspace: entry.node.workspace,
+      dutyWorkspace: entry.node.dutyWorkspace,
+      logFile: entry.node.logFile,
+      tokenEnv: tokenEnvPath.replace('{role}', entry.node.role),
+    })),
+  }
+  writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, { mode: 0o600 })
+  chmodSync(manifestPath, 0o600)
+  return manifestPath
+}
+
+async function main(): Promise<void> {
+  const options = parseOptions(process.argv.slice(2))
+  mkdirSync(options.base, { recursive: true })
+  if (options.build) buildPack()
+  const profilesDir = join(process.env.DSH_DEV_HOME ?? join(ROOT, 'runtime/harness-home'), 'profiles')
+  if (!existsSync(join(profilesDir, 'company'))) {
+    throw new Error(`company profile missing under ${profilesDir}; source tools/dev/env.sh and install the company profile first`)
+  }
+  const contentDir = join(ROOT, 'packages/company-pack/content')
+  const pack = packMetadata()
+  const ports = await reservePorts(options.roles.length)
+  const nodes = options.roles.map((role, index) => {
+    const port = ports[index]
+    if (port === undefined) throw new Error('free port allocation failed')
+    return teamNodeLayout(options.base, role, port)
+  })
+  const token = randomBytes(32).toString('hex')
+  for (const node of nodes) seedNode(node, nodes, contentDir, pack, token)
+  const problems = teamDiskProblems(nodes)
+  if (problems.length > 0) {
+    for (const problem of problems) console.error(`dev:team gate: ${problem.role}/${problem.disk} ${problem.code}: ${problem.reason}`)
+    throw new Error(`refusing to spawn: ${String(problems.length)} company disk independence problem(s)`)
+  }
+  const running = nodes.map(runningNode)
+  let urls: string[]
+  try {
+    urls = await Promise.all(running.map(entry => entry.ready))
+  } catch (error) {
+    for (const entry of running) entry.child.kill('SIGTERM')
+    for (const entry of running) entry.log.end()
+    throw error
+  }
+  const tokenEnvPattern = join(options.base, '{role}', 'home', '.env')
+  const manifestPath = writeTeamManifest(options.base, running, urls, tokenEnvPattern)
+  console.log(`team-sim base: ${options.base}`)
+  running.forEach((entry, index) => {
+    const url = urls[index]
+    if (url === undefined) throw new Error(`missing url for ${entry.node.role}`)
+    console.log(`READY ${entry.node.role} ${url} log=${entry.node.logFile}`)
+  })
+  console.log(`TEAM_READY ${manifestPath}`)
+  let stopping = false
+  const stop = (code: number): void => {
+    if (stopping) return
+    stopping = true
+    for (const entry of running) entry.child.kill('SIGTERM')
+    const force = setTimeout(() => {
+      for (const entry of running) entry.child.kill('SIGKILL')
+      process.exit(code)
+    }, 10_000)
+    force.unref()
+    let remaining = running.length
+    for (const entry of running) {
+      entry.child.once('exit', () => {
+        entry.log.end()
+        remaining -= 1
+        if (remaining === 0) process.exit(code)
+      })
+    }
+  }
+  process.on('SIGINT', () => { stop(0) })
+  process.on('SIGTERM', () => { stop(0) })
+  for (const entry of running) {
+    entry.child.once('exit', (code, signal) => {
+      if (!stopping) {
+        console.error(`dev:team: ${entry.node.role} exited (${String(code ?? signal)}); see ${entry.node.logFile}`)
+        stop(1)
+      }
+    })
+  }
+  await new Promise<void>(() => {})
+}
+
+await main().catch((error: unknown) => {
+  console.error(`dev:team: ${error instanceof Error ? error.message : String(error)}`)
+  process.exit(1)
+})

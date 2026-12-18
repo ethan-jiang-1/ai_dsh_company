@@ -19,7 +19,7 @@ import type { RemoteSeatEndpoint } from '../../lib/company/collaboration-seats.t
 
 export const COMPANY_NODE_PROVIDER = 'company-node'
 export const COMPANY_NODE_CONSULT_PATH = '/company-node/consult'
-export const COMPANY_NODE_TOKEN_ENV = 'DSH_COMPANY_NODE_TOKEN'
+export const COMPANY_NODE_TOKEN_ENV = 'COMPANY_NODE_TOKEN'
 export const COMPANY_NODE_DEFAULT_TIMEOUT_MS = 120_000
 
 const MAX_DIAGNOSTIC_BYTES = 4096

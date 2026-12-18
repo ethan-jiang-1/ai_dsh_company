@@ -11,6 +11,7 @@
     "prepare": "node tools/dev/hooks-install.mjs",
     "dsh": "node --import tsx/esm vendor/dsh/apps/cli/src/bin.ts",
     "company": "tsx tools/dev/company.ts",
+    "dev:team": "tsx tools/dev/team.ts",
     "window": "tsx tools/dev/window.ts",
     "dev:pack": "node ./node_modules/typescript/bin/tsc -b packages/company-pack && (trap 'kill 0' INT TERM EXIT; node ./node_modules/typescript/bin/tsc -b packages/company-pack --watch --preserveWatchOutput & cd packages/company-pack && ../../node_modules/.bin/tsdown --watch lib/types --on-success 'pnpm exec tsx ../../tools/dev/build-client.ts --fingerprint-only' & wait)",
     "bundle:init": "tsx tools/dev/bundle-init.ts",

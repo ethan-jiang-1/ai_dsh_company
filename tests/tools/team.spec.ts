@@ -1,0 +1,102 @@
+/**
+ * dev:team pure launch plan (S1):
+ * 证明：每节点独立 home/公司盘/duty 盘；子进程默认 DSH_COMPANY_BROWSER=off 且不继承令牌 env；
+ *       两节点 collaboration 表把对端列为 remote；启动前 owner/duty 盘独立性门禁拒绝嵌套盘。
+ * 不证明：真实 spawn / profile bootstrap / 网络（dev:team 与 keyless 车道实跑另证）。
+ */
+import { afterEach, describe, expect, it } from 'vitest'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import {
+  teamChildEnvironment,
+  teamCollaboration,
+  TEAM_DUTY_WORKSPACE_DIRNAME,
+  teamNodeLayout,
+} from '../../tools/lib/dev/team.ts'
+import { DUTY_WORKSPACE_DIRNAME } from '../../packages/company-pack/src/lib/company/duty-session.ts'
+import { teamDiskProblems } from '../../packages/company-pack/src/host/company-node/team-disks.ts'
+
+const dirs: string[] = []
+afterEach(() => {
+  while (dirs.length > 0) rmSync(dirs.pop()!, { recursive: true, force: true })
+})
+
+function disk(path: string): void {
+  mkdirSync(join(path, '.dsh-company'), { recursive: true })
+  writeFileSync(join(path, '.dsh-company', 'bundle.json'), '{}\n')
+}
+
+function temp(): string {
+  const dir = mkdtempSync(join(tmpdir(), 'dsh-team-plan-'))
+  dirs.push(dir)
+  return dir
+}
+
+describe('Scenario: dev:team 每节点布局与环境', () => {
+  it('Given base 与角色/端口，Then home/公司盘/duty 盘/log 独立且 duty 在 home 下', () => {
+    const base = temp()
+    const ceo = teamNodeLayout(base, 'ceo', 4101)
+    const cfo = teamNodeLayout(base, 'cfo', 4102)
+    expect(ceo.home).not.toBe(cfo.home)
+    expect(ceo.workspace).not.toBe(cfo.workspace)
+    expect(ceo.dutyWorkspace).not.toBe(cfo.dutyWorkspace)
+    expect(ceo.dutyWorkspace).toBe(join(ceo.home, DUTY_WORKSPACE_DIRNAME))
+    expect(TEAM_DUTY_WORKSPACE_DIRNAME).toBe(DUTY_WORKSPACE_DIRNAME)
+    expect(ceo.logFile).toContain('ceo')
+    expect(cfo.port).toBe(4102)
+  })
+
+  it('Given 父环境带 token 和 browser=on，When 子环境，Then browser off、token 不继承', () => {
+    const node = teamNodeLayout(temp(), 'cfo', 4102)
+    const env = teamChildEnvironment({
+      PATH: process.env.PATH,
+      DSH_COMPANY_BROWSER: 'on',
+      COMPANY_NODE_TOKEN: 'ambient-secret',
+      DSH_HOME: '/ambient/home',
+    }, node)
+    expect(env.DSH_COMPANY_BROWSER).toBe('off')
+    expect(env.DSH_HOME).toBe(node.home)
+    expect(env.DSH_COMPANY_HOME).toBe(node.workspace)
+    expect(env.COMPANY_NODE_TOKEN).toBeUndefined()
+  })
+})
+
+describe('Scenario: dev:team 协作席位表', () => {
+  it('Given CEO/CFO 两节点，Then 彼此把对端席位标为 remote，且不列自己', () => {
+    const base = temp()
+    const nodes = [teamNodeLayout(base, 'ceo', 4101), teamNodeLayout(base, 'cfo', 4102)]
+    const ceo = teamCollaboration('ceo', nodes)
+    expect(ceo).toEqual({
+      enabled: true,
+      self: 'ceo',
+      seats: { cfo: { mode: 'remote', node: 'cfo', url: 'http://127.0.0.1:4102' } },
+    })
+    const cfo = teamCollaboration('cfo', nodes)
+    expect(Object.keys(cfo.seats)).toEqual(['ceo'])
+    expect(cfo.seats.ceo?.url).toBe('http://127.0.0.1:4101')
+  })
+})
+
+describe('Scenario: dev:team 启动前盘独立性门禁', () => {
+  it('Given 两个独立 owner 盘与 duty 盘，Then 门禁通过', () => {
+    const base = temp()
+    const nodes = [teamNodeLayout(base, 'ceo', 4101), teamNodeLayout(base, 'cfo', 4102)]
+    for (const node of nodes) {
+      disk(node.workspace)
+      disk(node.dutyWorkspace)
+    }
+    expect(teamDiskProblems(nodes)).toEqual([])
+  })
+
+  it('Given duty 盘嵌在 boot 公司盘内，Then 门禁在 spawn 前报告 inside-boot', () => {
+    const base = temp()
+    const node = teamNodeLayout(base, 'ceo', 4101)
+    disk(node.workspace)
+    const nestedDuty = join(node.workspace, 'duty')
+    disk(nestedDuty)
+    const problem = teamDiskProblems([{ ...node, dutyWorkspace: nestedDuty }])
+    expect(problem).toHaveLength(1)
+    expect(problem[0]).toMatchObject({ role: 'ceo', disk: 'duty', code: 'inside-boot' })
+  })
+})

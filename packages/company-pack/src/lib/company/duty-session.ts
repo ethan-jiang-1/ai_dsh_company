@@ -8,6 +8,9 @@
 /** host 创建的值班根会话 id 前缀。 */
 export const DUTY_SESSION_PREFIX = 'duty-'
 
+/** Node-local duty projection directory name (outside the owner company disk). */
+export const DUTY_WORKSPACE_DIRNAME = 'duty-workspace'
+
 /** 是否为 host 创建的值班会话 id（仅匹配固定前缀）。 */
 export function isDutySessionId(value: unknown): boolean {
   return typeof value === 'string' && value.startsWith(DUTY_SESSION_PREFIX)

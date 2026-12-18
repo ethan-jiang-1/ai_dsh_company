@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 // 状态：常驻
 // preset 冒烟（上线前门禁）：boot 真 company profile，逐个 preset 建一次会话，断言挂载成功。
-// 何时跑：**preset 改动的完成定义**：改 presets/**（persona/skills）或组合行后必跑（keyless 真挂载 ~30s）
+// 何时跑：**preset 改动的完成定义**：改 presets/**（persona/skills）或组合行后必跑（keyless 真挂载 ~30s）；
+//        另含 S1 company-node 两节点 keyless 阶段（真实 dev:team + 共享脚本模型，约数秒）；
+//        S1 实现决定 = notes/implemented/architecture/2026-12-18-company-node-duty-shell.md。
 //
 // 为什么必须有它（R1 实证）：preset 的失败发生在"**会话创建时挂载**"——Loader 用每行的 config
 // 校验插件 schema，任一必填字段缺失就让整个 preset 挂载失败（agent-preset/invalid）。
@@ -25,6 +27,7 @@ import { readFlagValue } from '../../tools/drivers/cli-args.ts'
 import { readForeignWriterLease } from '../../tools/lib/core/dev-instance.ts'
 import { unknownText } from '../../tools/lib/core/window-contract.ts'
 import { companyCookie, companyRpc, startWeb } from '../../tools/lib/probe/probe-web.ts'
+import { runCompanyNodeScenario } from './lib/company-node-scenario.ts'
 
 interface BootEntry {
   id?: unknown
@@ -529,8 +532,15 @@ try {
   await sleep(300)
 }
 
+if (PROFILE === 'company') {
+  await check('S1 company-node 两节点 keyless（CEO→CFO duty、白名单/归属/标题）', async () => {
+    const result = await runCompanyNodeScenario(ROOT)
+    console.log(`    INFO base=${result.base} duty=${result.dutySessionId} title=${result.title}`)
+  })
+}
+
 const summary = failures.length === 0
-  ? `\npreset-smoke: ALL PASS（${String(ROLES.length)} 个角色 + ${String(SUPPORT_PRESETS.length)} 个非角色 preset 全部可挂载）`
+  ? `\npreset-smoke: ALL PASS（${String(ROLES.length)} 个角色 + ${String(SUPPORT_PRESETS.length)} 个非角色 preset 全部可挂载${PROFILE === 'company' ? ' + S1 两节点 keyless' : ''}）`
   : `\npreset-smoke: ${String(failures.length)} FAILURE(S)\n${failures.join('\n')}`
 console.log(summary)
 process.exit(failures.length === 0 ? 0 : 1)

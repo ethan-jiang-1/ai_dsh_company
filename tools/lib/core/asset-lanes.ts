@@ -167,7 +167,7 @@ export const ASSETS: AssetDefinition[] = [
     why: '真页面零挂载失败（client 装配/入口改动的完成定义一部分）',
   }),
   define('preset', 'classic', ['surface', 'weekly'], {
-    why: 'preset 真挂载、六角色 + 五 support 的完成定义',
+    why: 'preset 真挂载、六角色 + 五 support 的完成定义；含 S1 两节点 keyless consult 阶段',
     // ciSafe:false（2026-11-17 weekly --ci 实证 11 红）：需要已装 pack 的 dev home company profile，
     // 干净 CI 无安装态。按 fresh-clone.yml 头注「按实际结果标 ciSafe:false + 理由，不删资产」。
     ciSafe: false,
@@ -301,6 +301,16 @@ export const SURFACE_RULES: SurfaceRule[] = [
     globs: ['packages/company-pack/src/index.ts', 'packages/company-pack/cordis.patch.yml'],
     assets: ['preset'],
     why: '包入口 / bundle 组合行改动 → preset 真挂载（注册面/组合行的完成定义）',
+  },
+  {
+    globs: [
+      'packages/company-pack/src/host/company-node/**',
+      'tools/dev/team.ts',
+      'tools/lib/dev/team.ts',
+      'checks/lanes/preset.entry.ts',
+    ],
+    assets: ['preset'],
+    why: 'S1 两节点 consult 路由/值班外壳/dev:team 改动 → preset lane 的 S1 keyless 两节点阶段',
   },
   {
     // 盲审 S5 / B2：源码/工具/门禁/测试/探针目录的说明与生成物索引归 docs-only 快速路径（与 planPrePush 一致），

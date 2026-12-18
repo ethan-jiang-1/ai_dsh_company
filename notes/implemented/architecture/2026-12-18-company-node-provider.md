@@ -27,8 +27,9 @@ S1 的六个命名席位行在协作模式下路由到 `company-node`。该 prov
   幂等，终态后 no-op。
 - 成功时 provider 无条件下发 `[<to> 分身代答 · 非终局]\n` 前缀（已有前缀则不重复）；HTTP 响应只接受
   非空 `{ text: string }`。请求为 `POST /company-node/consult`，Bearer 令牌来自
-  `DSH_COMPANY_NODE_TOKEN`（S1 `dev:team` 写入各节点 `DSH_HOME/.env` 0600）；不得放进模型可读
-  公司盘。S1 直连不提供重启恢复或发布后的远端取消。
+  `COMPANY_NODE_TOKEN`（S1 `dev:team` 写入各节点 `DSH_HOME/.env` 0600）；不得放进模型可读
+  公司盘。不要用 `DSH_` 前缀：DSH app-boot 的 `.env` 层拒绝 bootstrap-only 名称。S1 直连不提供
+  重启恢复或发布后的远端取消。
 - host 在 `ctx.inject(['subagents'])` 后注册该 provider；注册失败或服务缺席由 preset 挂载面暴露，
   不静默回退本地 spawn。`CompanySeatsService` 因此提供 `self` 与 `remoteSeat()`，但 preset 表达式
   仍只用 `providerFor()`。
@@ -51,16 +52,18 @@ S1 的六个命名席位行在协作模式下路由到 `company-node`。该 prov
   token 边界在 provider 一侧有测试；真实 profile 能注册该 provider。
 - 付出：新增 `@deepseek-ai/dsh-subagent`、`@deepseek-ai/dsh-llm` 的 peer/dev 依赖；
   host 构建后才进入真挂载；S1 需要 responder/值班外壳才可用；请求与响应仅支持 S1 直连。
-- 未覆盖：对应值班外壳（路由、Bearer 校验、consult→turn 归属、线程串行、generation 归档轮转、
-  标题、no-progress 出口）与 `dev:team` 双节点启动；真实网络与真 key 验收不在此 Note。
+- 未覆盖：值班外壳、HTTP 路由、consult→turn 归属、线程串行、generation 归档轮转与 `dev:team`
+  两节点启动另见 [S1 值班外壳](2026-12-18-company-node-duty-shell.md)；`viewerSeats`/真 key 认证与
+  S2 Hub 不在此 Note。
 
 ## 验证
 
 - `tests/host/company-node/provider.spec.ts`：registrar 注册、能力位、HTTP 字段/Bearer、远端前缀、
   离线/403/空文本/缺 token/非 remote、深度拒绝、timeout 与 dispose 幂等。
-- `checks/lanes/preset.entry.ts`：真实 company profile 能加载 host 新 provider 并挂载六角色，
-  不因注册新增 `waiting for`/broken；这是 keyless 真挂载，不替代 S1 双节点场景。
+- `checks/lanes/preset.entry.ts`：真实 company profile 能加载 host 新 provider 并挂载六角色；
+  S1 阶段在真实两节点上走过 HTTP 前缀/鉴权/失败映射。
 - 红形态：去掉 `maxDepth` 检查或改回阻塞 start，provider spec 对应用例红；移除 host 的
   `ctx.inject(['subagents'])` 注册，真实双节点场景会缺少 provider；改回由 responder 写前缀，
   前缀用例红。
 - 前置路由：[companySeats 席位路由](2026-12-18-company-seats-routing.md)。
+- 下游值班外壳：[S1 值班外壳](2026-12-18-company-node-duty-shell.md)。
