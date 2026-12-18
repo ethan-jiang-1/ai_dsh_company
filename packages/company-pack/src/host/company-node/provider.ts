@@ -210,6 +210,22 @@ async function consultRemote(
   if (isAborted(timeoutSignal) || isAborted(disposedSignal) || isAborted(signal)) {
     return failedSignalResult(consult.to, timeoutSignal, disposedSignal, parentSignal)
   }
+  const failureValue = typeof payload === 'object' && payload !== null && 'failure' in payload
+    ? (payload as { readonly failure?: unknown }).failure
+    : undefined
+  if (typeof failureValue === 'string' && KNOWN_REMOTE_FAILURES.has(failureValue)) {
+    if (failureValue === 'aborted') {
+      return errorResult('aborted', `company-node: consult to ${consult.to} aborted`)
+    }
+    const detail = failureValue === 'blocked'
+      ? 'was blocked'
+      : failureValue === 'empty'
+        ? 'returned no answer'
+        : failureValue === 'timeout'
+          ? 'timed out'
+          : `failed (${failureValue})`
+    return errorResult('error', `company-node: consult to ${consult.to} ${detail}`)
+  }
   const textValue = typeof payload === 'object' && payload !== null && 'text' in payload
     ? (payload as { readonly text?: unknown }).text
     : undefined
@@ -248,6 +264,17 @@ function promptText(prompt: readonly ContentBlock[]): string {
 function isAborted(signal: AbortSignal): boolean {
   return signal.aborted
 }
+
+const KNOWN_REMOTE_FAILURES = new Set([
+  'blocked',
+  'aborted',
+  'empty',
+  'error',
+  'timeout',
+  'archived-rotated',
+  'invalid',
+  'not-configured',
+])
 
 function errorRun(stopReason: SubagentStopReason, diagnostic: string): SubagentRun {
   return {

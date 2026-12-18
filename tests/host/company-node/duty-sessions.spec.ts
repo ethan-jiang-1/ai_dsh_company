@@ -11,6 +11,7 @@ import {
   DutyGenerationBook,
   dutySessionId,
   dutySessionTitle,
+  dutyWorkspaceTitle,
   dutyThreadBase,
   type DutyThreadIdentity,
 } from '../../../packages/company-pack/src/host/company-node/duty-sessions.ts'
@@ -64,5 +65,9 @@ describe('Scenario: duty 会话 ID 与归档 generation 轮转', () => {
 describe('Scenario: 值班标题', () => {
   it('Given CFO 值班、CEO 请求、线程 session-1234567890，Then 标题带值班/席位/请求方/短线程', () => {
     expect(dutySessionTitle(identity)).toBe('值班 · CFO · CEO · 12345678')
+  })
+
+  it('Given CFO 值班投影盘，Then workspace 标题可辨而非目录 basename', () => {
+    expect(dutyWorkspaceTitle('cfo')).toBe('值班 · CFO')
   })
 })

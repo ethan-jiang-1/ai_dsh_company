@@ -213,4 +213,32 @@ describe('company-node provider contract', () => {
     const result = await (await provider.start(makeRequest())).result
     expect(result.output).toEqual([{ type: 'text', text: '[cfo 分身代答 · 非终局]\nANSWER' }])
   })
+
+  it('Given 对端值班失败 payload，Then 保留 blocked/archived 诊断且不产生输出', async () => {
+    const blocked = providerWithFetch(async () => new Response(JSON.stringify({
+      ok: false,
+      failure: 'blocked',
+      diagnostic: 'remote turn blocked',
+    }), { status: 200 }))
+    const blockedResult = await (await blocked.start(makeRequest())).result
+    expect(blockedResult.stopReason).toBe('error')
+    expect(blockedResult.diagnostic).toMatch(/blocked/)
+    expect(blockedResult.output).toEqual([])
+
+    const archived = providerWithFetch(async () => new Response(JSON.stringify({
+      ok: false,
+      failure: 'archived-rotated',
+      generation: 2,
+    }), { status: 200 }))
+    const archivedResult = await (await archived.start(makeRequest())).result
+    expect(archivedResult.stopReason).toBe('error')
+    expect(archivedResult.diagnostic).toMatch(/archived-rotated/)
+    expect(archivedResult.output).toEqual([])
+
+    const aborted = providerWithFetch(async () => new Response(JSON.stringify({
+      ok: false,
+      failure: 'aborted',
+    }), { status: 200 }))
+    expect((await (await aborted.start(makeRequest())).result).stopReason).toBe('aborted')
+  })
 })

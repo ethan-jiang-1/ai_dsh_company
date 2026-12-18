@@ -74,6 +74,11 @@ export function dutySessionTitle(identity: DutyThreadIdentity): string {
   return [DUTY_LABEL, seat, requester, shortSessionId(identity.threadKey)].join(` ${DUTY_DOT} `)
 }
 
+/** Readable workspace title for the independent duty projection disk. */
+export function dutyWorkspaceTitle(self: string): string {
+  return [DUTY_LABEL, isRoleId(self) ? ROLE_CANONICAL[self] : self].join(` ${DUTY_DOT} `)
+}
+
 function highestArchivedGeneration(base: string, archived: readonly SessionId[]): number {
   const prefix = `duty-${base}-g`
   let highest = 0
