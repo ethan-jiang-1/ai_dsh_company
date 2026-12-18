@@ -209,6 +209,17 @@ describe('Scenario: 值班 consult 编排与接线', () => {
     expect(agent.seen).toHaveLength(2)
   })
 
+  it('Given 四个不同线程的 consult，When 并发，Then 同时最多三个值班回合，第四个等槽位', async () => {
+    const port = new ScriptedPort(messageId => turn(messageId, 'ANSWER', 'completed', 30))
+    disposers.push(() => { port.dispose() })
+    const shell = makeShell(port)
+    const pending = ['a', 'b', 'c', 'd'].map(key => shell.consult(input({ consultId: key, threadKey: `session-${key}` })))
+    await new Promise(resolve => setTimeout(resolve, 5))
+    expect(port.ensured).toHaveLength(3)
+    await Promise.all(pending)
+    expect(port.ensured).toHaveLength(4)
+  })
+
   it('Given consult 后续 owner 轮，When 后续轮到达，Then 不把 owner 文本当成本 consult 回答', async () => {
     const script: ScriptFactory = messageId => [
       ...turn(messageId, 'CONSULT-ANSWER', 'completed'),

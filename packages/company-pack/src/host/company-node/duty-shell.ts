@@ -57,6 +57,7 @@ export interface DutyShellOptions {
   readonly agentPort: DutyAgentPort
   readonly archivedIds: () => readonly SessionId[]
   readonly timeoutMs?: number
+  readonly maxConcurrent?: number
 }
 
 export interface CompanyConsultSource {
@@ -76,16 +77,21 @@ declare module '@deepseek-ai/dsh-llm' {
 }
 
 const DEFAULT_TIMEOUT_MS = 120_000
+const DEFAULT_MAX_CONCURRENT = 3
 
 /** Store one duty conversation's ordered consults. */
 export class DutyShell {
   private readonly generations: DutyGenerationBook
   private readonly timeoutMs: number
+  private readonly maxConcurrent: number
   private readonly threadTails = new Map<string, Promise<void>>()
+  private active = 0
+  private readonly slots: Array<() => void> = []
 
   constructor(private readonly options: DutyShellOptions) {
     this.generations = new DutyGenerationBook(options.archivedIds)
     this.timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS
+    this.maxConcurrent = options.maxConcurrent ?? DEFAULT_MAX_CONCURRENT
   }
 
   async consult(input: DutyConsultInput): Promise<DutyConsultReply> {
@@ -200,12 +206,31 @@ export class DutyShell {
 
   private enqueue<T>(key: string, task: () => Promise<T>): Promise<T> {
     const previous = this.threadTails.get(key) ?? Promise.resolve()
-    const run = previous.then(task)
+    const run = previous.then(async () => {
+      await this.acquireSlot()
+      try {
+        return await task()
+      } finally {
+        this.releaseSlot()
+      }
+    })
     const tail = run.then(() => undefined, () => undefined)
     this.threadTails.set(key, tail)
     return run.finally(() => {
       if (this.threadTails.get(key) === tail) this.threadTails.delete(key)
     })
+  }
+
+  private async acquireSlot(): Promise<void> {
+    while (this.active >= this.maxConcurrent) {
+      await new Promise<void>((resolve) => { this.slots.push(resolve) })
+    }
+    this.active += 1
+  }
+
+  private releaseSlot(): void {
+    this.active -= 1
+    this.slots.shift()?.()
   }
 }
 

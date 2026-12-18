@@ -191,6 +191,18 @@ describe('Scenario: duty agent port 的真实 DSH 接线', () => {
       async () => ({ kind: 'allow' }),
     )
     expect(allow).toEqual({ kind: 'allow' })
+    const askTooLong = await agent.ctx.waterfall(
+      'tools/pre-execute',
+      { name: 'ask_user_question', arguments: { timeout: 120 } } as ToolExecution,
+      async () => ({ kind: 'allow' }),
+    )
+    expect(askTooLong).toMatchObject({ kind: 'deny' })
+    const askWithinBudget = await agent.ctx.waterfall(
+      'tools/pre-execute',
+      { name: 'ask_user_question', arguments: { timeout: 60 } } as ToolExecution,
+      async () => ({ kind: 'allow' }),
+    )
+    expect(askWithinBudget).toEqual({ kind: 'allow' })
     contexts.push(agent.ctx)
   })
 

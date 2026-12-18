@@ -10,7 +10,7 @@ import type { UserMessage } from '@deepseek-ai/dsh-llm'
 import type { PreToolDecision } from '@deepseek-ai/dsh-tools'
 import type { DutyConsultEvent } from '../../lib/company/duty-consult.ts'
 import type { DutyAgentEnsureInput, DutyAgentPort, DutyAgentSession } from './duty-shell.ts'
-import { dutyToolDenialReason } from './duty-tools.ts'
+import { dutyAskTimeoutDenial, dutyToolDenialReason } from './duty-tools.ts'
 import { dutyWorkspaceTitle } from './duty-sessions.ts'
 
 export interface DutyAgentRuntime {
@@ -136,11 +136,16 @@ export function createDutyAgentPort(services: DutyAgentServices, options: DutyAg
 
 /** Pre-execute handler: exact allowlist, default deny with a readable reason. */
 export async function dutyPreExecuteDecision(
-  exec: { readonly name: string },
+  exec: { readonly name: string; readonly arguments?: unknown },
   next: () => Promise<PreToolDecision>,
 ): Promise<PreToolDecision> {
   const reason = dutyToolDenialReason(exec.name)
-  return reason === undefined ? await next() : { kind: 'deny', reason }
+  if (reason !== undefined) return { kind: 'deny', reason }
+  if (exec.name === 'ask_user_question') {
+    const timeoutReason = dutyAskTimeoutDenial(exec.arguments)
+    if (timeoutReason !== undefined) return { kind: 'deny', reason: timeoutReason }
+  }
+  return await next()
 }
 
 function createSetup(agentPresets: DutyAgentPresetsService, preset: string): (agentCtx: Context) => Promise<void> {

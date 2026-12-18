@@ -28,6 +28,12 @@ duty 盘与日志，Bearer 令牌不进入模型可读公司盘，启动前先�
   重启恢复）。创建消息 `source.kind='company-consult'`，记录 `from/to/threadKey/consultId`；`DutyConsultTracker`
   只认该 user message id 所在 turn 的 assistant 文本，不调用 `whenIdle()`，不读上一轮最后文本。
   blocked/aborted/error/empty/timeout 一律是失败结果；成功文本由 provider 无条件加非终局前缀。
+  `DutyShell` 另有全局同时活跃值班回合 ≤3 的槽位（第 4 个线程排队；idle 会话不占用）。
+- **第二档责任与 timeout**：S1 接受两条“需本人”线索：`ask_user_question` 的 timed pending，或最终文本
+  点名待本人决定的事项；S1 不承诺自动发现（S3 负责找我的事与回推）。为避免 ask 超过 120s 咨询预算，
+  duty 的 pre-execute 进一步要求 `ask_user_question` 显式带 `timeout` 1..60（省略的 vendor 默认 120 也拒）；
+  S0 的 duty 1..120 护栏继续在。真 key 试点观察到模型先传 -1 被拒、再传 120；加入 60 预算后它重试 ≤60，
+  `{pending:true}` 后回合正常完成（81s），不再在 120s 与 shell timeout 竞态。
 - **HTTP 边界**：`POST /company-node/consult` 的 Bearer 用双方 SHA-256 后常量时间比较；token 来自节点
   `$DSH_HOME/.env` 的 `COMPANY_NODE_TOKEN`（0600，不进公司盘）。上游 DSH app-boot 的 `.env` 层拒绝
   `DSH_` 前缀（bootstrap-only）名称，故不能叫 `DSH_COMPANY_NODE_TOKEN`；`dev:team` 写入 `.env` 并在子环境
@@ -65,8 +71,7 @@ duty 盘与日志，Bearer 令牌不进入模型可读公司盘，启动前先�
   sessionPersistence/workspaceRegistry/approval/agentDefaultModel/sessionTitle；`preset` lane 增加数秒场景。
   每节点 duty 盘是独立投影盘，不是 owner 盘的一部分；客户端席位快照见
   [viewerSeats](2026-12-18-viewer-seats.md)。
-- 未覆盖：S1-E 真 key 10×10 认证、S2 Hub/共享文件、重启恢复与远端取消、
-  ask_user_question 的真模型触发与挂起覆盖。S1 的 generation 指针仅 host 内存，重启从归档列表重新推导；
+- 未覆盖：S1-E 真 key 10×10 认证、S2 Hub/共享文件、重启恢复与远端取消。S1 的 generation 指针仅 host 内存，重启从归档列表重新推导；
   `preset` lane 的场景是 keyless 脚本模型，不是模型服从度认证。
 
 ## 验证
