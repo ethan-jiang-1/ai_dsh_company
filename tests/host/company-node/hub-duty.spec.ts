@@ -1,0 +1,68 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { HubStore } from '../../../packages/company-pack/src/host/hub/hub-store.ts'
+import { startHubServer, type HubServerHandle } from '../../../packages/company-pack/src/host/hub/hub-server.ts'
+import type { DutyConsultInput } from '../../../packages/company-pack/src/host/company-node/duty-shell.ts'
+import { startHubDutyWorker } from '../../../packages/company-pack/src/host/company-node/hub-duty.ts'
+
+let store: HubStore
+let server: HubServerHandle
+
+beforeEach(async () => {
+  store = new HubStore({ dbPath: ':memory:', companyId: 'co' })
+  server = await startHubServer({ store, adminToken: 'admin-secret', port: 0 })
+  store.registerSeat({ seat: 'ceo', nodeId: 'ceo-node', token: 'ceo-token', seatEpoch: 1 })
+  store.registerSeat({ seat: 'cfo', nodeId: 'cfo-node', token: 'cfo-token', seatEpoch: 1 })
+})
+
+afterEach(async () => {
+  await server.close()
+  store.close()
+})
+
+async function waitFor(predicate: () => boolean, timeoutMs = 2000): Promise<void> {
+  const deadline = Date.now() + timeoutMs
+  while (Date.now() < deadline) {
+    if (predicate()) return
+    await new Promise(resolve => setTimeout(resolve, 20))
+  }
+  throw new Error('condition not met before timeout')
+}
+
+describe('S2 Hub duty worker', () => {
+  it('claims a pending consult, runs DutyShell.consult, and posts its result', async () => {
+    const first = store.claimOrSubscribe({ from: 'ceo', to: 'cfo', threadKey: 'thread-1', prompt: 'Q' })
+    const seen: DutyConsultInput[] = []
+    const worker = startHubDutyWorker({
+      seat: 'cfo', hubUrl: server.url, token: 'cfo-token', pollWaitMs: 100,
+      consult: async (input) => {
+        seen.push(input)
+        return { ok: true, text: 'ANSWER', generation: 1, sessionId: 'duty-session' }
+      },
+    })
+    try {
+      await waitFor(() => store.getMessage(first.id, 'ceo').state === 'done')
+      expect(seen).toEqual([{ consultId: first.id, from: 'ceo', to: 'cfo', threadKey: 'thread-1', prompt: 'Q' }])
+      expect(store.getMessage(first.id, 'ceo').result?.text).toBe('ANSWER')
+    } finally {
+      await worker.stop()
+    }
+  })
+
+  it('recovers leftover claimed messages as failed and does not rerun them', async () => {
+    const first = store.claimOrSubscribe({ from: 'ceo', to: 'cfo', threadKey: 'thread-1', prompt: 'Q' })
+    store.claimMessage(first.id, 'cfo', 'old-worker')
+    let calls = 0
+    const worker = startHubDutyWorker({
+      seat: 'cfo', hubUrl: server.url, token: 'cfo-token', pollWaitMs: 100,
+      consult: async () => { calls += 1; return { ok: true, text: 'SHOULD-NOT-RUN' } },
+    })
+    try {
+      await waitFor(() => store.getMessage(first.id, 'ceo').state === 'failed')
+      const failed = store.getMessage(first.id, 'ceo')
+      expect(failed.result?.diagnostic).toMatch(/worker restarted/)
+      expect(calls).toBe(0)
+    } finally {
+      await worker.stop()
+    }
+  })
+})

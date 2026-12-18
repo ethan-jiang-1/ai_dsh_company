@@ -537,10 +537,14 @@ if (PROFILE === 'company') {
     const result = await runCompanyNodeScenario(ROOT)
     console.log(`    INFO base=${result.base} duty=${result.dutySessionId} title=${result.title}`)
   })
+  await check('S2 company-hub 三节点 keyless（Hub claim/ack、docs 同步、If-Match 409）', async () => {
+    const result = await runCompanyNodeScenario(ROOT, { hub: true })
+    console.log(`    INFO base=${result.base} duty=${result.dutySessionId} title=${result.title}`)
+  })
 }
 
 const summary = failures.length === 0
-  ? `\npreset-smoke: ALL PASS（${String(ROLES.length)} 个角色 + ${String(SUPPORT_PRESETS.length)} 个非角色 preset 全部可挂载${PROFILE === 'company' ? ' + S1 两节点 keyless' : ''}）`
+  ? `\npreset-smoke: ALL PASS（${String(ROLES.length)} 个角色 + ${String(SUPPORT_PRESETS.length)} 个非角色 preset 全部可挂载${PROFILE === 'company' ? ' + S1/S2 keyless' : ''}）`
   : `\npreset-smoke: ${String(failures.length)} FAILURE(S)\n${failures.join('\n')}`
 console.log(summary)
 process.exit(failures.length === 0 ? 0 : 1)

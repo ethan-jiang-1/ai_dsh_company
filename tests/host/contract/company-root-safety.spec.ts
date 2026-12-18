@@ -32,6 +32,7 @@ import { regenerateCatalog } from '../../../packages/company-pack/src/host/ledge
 import { exportGovernance } from '../../../packages/company-pack/src/host/ledger/governance-export.ts'
 import { writePresentedLedger, type PresentedLedger } from '../../../packages/company-pack/src/host/ledger/presented-ledger.ts'
 import { writeStartupSettings } from '../../../packages/company-pack/src/host/startup/startup-store.ts'
+import { writeTextInside } from '../../../packages/company-pack/src/host/fs/safe-file.ts'
 import { applyBootstrap, planBootstrap } from '../../../packages/company-pack/src/host/run-bundle/bootstrap.ts'
 import type { StartupSettings } from '../../../packages/company-pack/src/lib/startup/startup-settings.ts'
 import { ALL_SHAPES, makeWorld, outsideSnapshot } from '../../support/world-shapes.ts'
@@ -99,6 +100,11 @@ const WRITERS: readonly Writer[] = [
     id: 'startup.write',
     target: 'startup.json',
     run: (workspace) =>{  writeStartupSettings(workspace, SETTINGS) },
+  },
+  {
+    id: 'safe.writeTextInside',
+    target: 'kb/sync-probe.md',
+    run: workspace => writeTextInside(workspace, join(workspace, '.dsh-company/kb/sync-probe.md'), 'sync\n'),
   },
   {
     id: 'bootstrap.apply',

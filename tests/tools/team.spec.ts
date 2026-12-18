@@ -71,12 +71,14 @@ describe('Scenario: dev:team 每节点布局与环境', () => {
       PATH: process.env.PATH,
       DSH_COMPANY_BROWSER: 'on',
       COMPANY_NODE_TOKEN: 'ambient-secret',
+      COMPANY_HUB_TOKEN: 'ambient-hub-secret',
       DSH_HOME: '/ambient/home',
     }, node)
     expect(env.DSH_COMPANY_BROWSER).toBe('off')
     expect(env.DSH_HOME).toBe(node.home)
     expect(env.DSH_COMPANY_HOME).toBe(node.workspace)
     expect(env.COMPANY_NODE_TOKEN).toBeUndefined()
+    expect(env.COMPANY_HUB_TOKEN).toBeUndefined()
   })
 })
 
@@ -93,6 +95,15 @@ describe('Scenario: dev:team 协作席位表', () => {
     const cfo = teamCollaboration('cfo', nodes)
     expect(Object.keys(cfo.seats)).toEqual(['ceo'])
     expect(cfo.seats.ceo?.url).toBe('http://127.0.0.1:4101')
+  })
+
+  it('Given Hub config，Then collaboration 带 hub，无 hub 时形状不变', () => {
+    const base = temp()
+    const nodes = [teamNodeLayout(base, 'ceo', 4101), teamNodeLayout(base, 'cfo', 4102)]
+    const hub = { url: 'http://127.0.0.1:3170', companyId: 'co-test' }
+    const withHub = teamCollaboration('ceo', nodes, hub)
+    expect(withHub.hub).toEqual(hub)
+    expect(teamCollaboration('ceo', nodes).hub).toBeUndefined()
   })
 })
 

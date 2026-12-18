@@ -5,9 +5,8 @@
  * `final.md` / `drafts/mrd.md` 指向 workspace 外时，catalog 与命令面都会把外部文件当内部成品读。
  * 这里把「存在 + 是普通文件 + 不是 symlink + realpath 在 root 内」收成一份判据，读面统一消费。
  */
-import { lstatSync, readFileSync, realpathSync } from 'node:fs'
-import { isAbsolute, relative, resolve } from 'node:path'
-import { basename, sep } from 'node:path'
+import { lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { writeFailureClause } from './write-failure.ts'
 
 export type PlainFileProblem = 'missing' | 'symlink' | 'not-file' | 'outside' | null
@@ -104,4 +103,56 @@ export function readFileInsideState(root: string, path: string): CompanySafeRead
 export function readTextInside(root: string, path: string): string | undefined {
   const read = readFileInsideState(root, path)
   return read.kind === 'text' ? read.text : undefined
+}
+
+export interface PlainTextFile {
+  readonly path: string
+  readonly text: string
+  readonly mtimeMs: number
+}
+
+/** List regular, non-symlink text files under a directory; paths are root-relative POSIX paths. */
+export function listPlainTextFilesInside(root: string, dir: string): readonly PlainTextFile[] {
+  if (!isInside(root, dir)) return []
+  const out: PlainTextFile[] = []
+  const walk = (path: string): void => {
+    let entries
+    try { entries = readdirSync(path, { withFileTypes: true }) } catch { return }
+    for (const entry of entries) {
+      const child = join(path, entry.name)
+      let info
+      try { info = lstatSync(child) } catch { continue }
+      if (info.isSymbolicLink()) continue
+      if (info.isDirectory()) { walk(child); continue }
+      if (!info.isFile()) continue
+      let text: string
+      try { text = readFileSync(child, 'utf8') } catch { continue }
+      out.push({ path: relative(root, child).split(sep).join('/'), text, mtimeMs: info.mtimeMs })
+    }
+  }
+  walk(dir)
+  return out
+}
+
+/** Write a plain text file inside root only when the target and existing ancestors are not symlinks. */
+export function writeTextInside(root: string, path: string, text: string): boolean {
+  const rel = relative(resolve(root), resolve(path))
+  if (rel === '' || rel.startsWith('..') || isAbsolute(rel)) return false
+  const existing = plainFileProblem(root, path)
+  if (existing !== null && existing !== 'missing') return false
+  const parts = rel.split(sep)
+  let current = root
+  for (const part of parts.slice(0, -1)) {
+    current = join(current, part)
+    let info
+    try { info = lstatSync(current) } catch { break }
+    if (info.isSymbolicLink() || !info.isDirectory()) return false
+  }
+  try {
+    mkdirSync(dirname(path), { recursive: true })
+    writeFileSync(path, text, 'utf8')
+    return true
+  } catch {
+    return false
+  }
 }

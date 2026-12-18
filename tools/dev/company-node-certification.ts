@@ -145,6 +145,11 @@ const sceneArg = argValue('scenes')
 const selected = sceneArg === undefined || sceneArg === 'all'
   ? SCENES
   : SCENES.filter(scene => (sceneArg.split(',')).includes(scene.id.split('-')[0] ?? ''))
+if (process.argv.includes('--help') || process.argv.includes('-h')) {
+  console.log('Usage: tsx tools/dev/company-node-certification.ts --confirm-real-key [--scenes 1,2,...] [--trials 10]')
+  console.log('Runs real-key duty certification; default is 10 scenes x 10 trials and spends real API calls.')
+  process.exit(0)
+}
 if (selected.length === 0) throw new Error('no matching scenes')
 if (!Number.isInteger(TRIALS) || TRIALS < 1) throw new Error('--trials must be a positive integer')
 if (!process.argv.includes('--confirm-real-key')) {

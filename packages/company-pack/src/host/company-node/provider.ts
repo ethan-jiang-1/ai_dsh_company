@@ -42,7 +42,7 @@ export interface CompanyNodeFetchInit {
 export type CompanyNodeFetch = (url: string, init: CompanyNodeFetchInit) => Promise<Response>
 
 export interface CompanyHubFetchInit {
-  readonly method: 'GET' | 'POST'
+  readonly method: 'GET' | 'POST' | 'PUT'
   readonly headers: Readonly<Record<string, string>>
   readonly body?: string
   readonly signal: AbortSignal

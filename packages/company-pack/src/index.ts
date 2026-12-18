@@ -129,6 +129,8 @@ export async function apply(ctx: Context, config: HostConfig = {}): Promise<void
     self: companySeats.self,
     dshHome: runtime.dshHome,
     ownerWorkspace: runtime.workspace,
+    ...(companySeats.hub === undefined ? {} : { hub: companySeats.hub }),
+    ...(process.env[COMPANY_HUB_TOKEN_ENV] === undefined ? {} : { hubToken: process.env[COMPANY_HUB_TOKEN_ENV] }),
   })
   hostLog.setWorkspace(runtime.workspace)
   companyLogger(ctx, 'workspace').info(

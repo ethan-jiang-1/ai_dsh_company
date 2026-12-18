@@ -198,6 +198,14 @@ export const CARRIERS: CarrierEntry[] = [
     coveredBy: 'file-shape-agreement',
   },
   {
+    id: 'safe.writeTextInside',
+    module: 'packages/company-pack/src/host/fs/safe-file.ts',
+    symbol: 'writeTextInside',
+    kind: 'writer',
+    companyRoot: true,
+    coveredBy: 'company-root-safety',
+  },
+  {
     id: 'company.readText',
     module: 'packages/company-pack/src/host/run-bundle/company-root.ts',
     symbol: 'readCompanyText',

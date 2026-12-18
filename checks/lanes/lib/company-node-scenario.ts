@@ -10,7 +10,7 @@
 import { spawn, type ChildProcess } from 'node:child_process'
 import { createServer, type Server } from 'node:http'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { zstdDecompressSync } from 'node:zlib'
 import {
   dutySessionId,
@@ -29,6 +29,17 @@ interface TeamNode {
   readonly workspace: string
   readonly dutyWorkspace: string
   readonly logFile: string
+}
+
+interface TeamHubInfo {
+  readonly url: string
+  readonly companyId: string
+  readonly dbPath: string
+}
+
+interface TeamManifest {
+  readonly nodes?: TeamNode[]
+  readonly hub?: TeamHubInfo
 }
 
 interface SessionLogEvent {
@@ -92,9 +103,16 @@ export interface CompanyNodeScenarioResult {
   readonly title: string
 }
 
+export interface CompanyNodeScenarioOptions {
+  readonly hub?: boolean
+}
+
 const sleep = async (ms: number): Promise<void> => { await new Promise(resolve => setTimeout(resolve, ms)) }
 
-export async function runCompanyNodeScenario(root: string): Promise<CompanyNodeScenarioResult> {
+export async function runCompanyNodeScenario(
+  root: string,
+  options: CompanyNodeScenarioOptions = {},
+): Promise<CompanyNodeScenarioResult> {
   mkdirSync(join(root, 'runtime/e2e/team-sim'), { recursive: true })
   const base = mkdtempSync(join(root, 'runtime/e2e/team-sim/company-node-'))
   const state: ScenarioMockState = { ceoIssued: false, ceoFinalSeen: false, dutyStep: 0, actions: [], dutyPaths: undefined }
@@ -102,11 +120,13 @@ export async function runCompanyNodeScenario(root: string): Promise<CompanyNodeS
   const address = server.address()
   if (address === null || typeof address === 'string') throw new Error('company-node scenario: mock server has no port')
   const mockPort = address.port
-  const child = spawn(process.execPath, [
+  const teamArgs = [
     '--import', 'tsx/esm',
     join(root, 'tools/dev/team.ts'),
     '--base', base,
-  ], {
+  ]
+  if (options.hub === true) teamArgs.push('--with-hub', '--roles', 'ceo,cfo,cmo')
+  const child = spawn(process.execPath, teamArgs, {
     cwd: root,
     env: {
       ...process.env,
@@ -127,11 +147,12 @@ export async function runCompanyNodeScenario(root: string): Promise<CompanyNodeS
   try {
     const ready = await waitForTeamReady(child, () => teamOutput, () => stopped)
     if (!ready) throw new Error(`company-node scenario: dev:team did not print TEAM_READY\n${teamOutput.slice(-4000)}`)
-    const manifest = JSON.parse(readFileSync(join(base, 'team.json'), 'utf8')) as { nodes?: TeamNode[] }
+    const manifest = JSON.parse(readFileSync(join(base, 'team.json'), 'utf8')) as TeamManifest
     const nodes = manifest.nodes ?? []
     const ceo = nodes.find(node => node.role === 'ceo')
     const cfo = nodes.find(node => node.role === 'cfo')
     if (ceo === undefined || cfo === undefined) throw new Error('company-node scenario: team.json lacks ceo/cfo')
+    if (options.hub === true && manifest.hub === undefined) throw new Error('company-node scenario: team.json lacks hub')
     assertMode600(join(ceo.home, '.env'))
     assertMode600(join(cfo.home, '.env'))
 
@@ -195,6 +216,68 @@ export async function runCompanyNodeScenario(root: string): Promise<CompanyNodeS
     while (!state.ceoFinalSeen) {
       if (Date.now() >= deadline) throw new Error(`company-node scenario: CEO did not receive a prefixed CFO answer; actions=${state.actions.join(', ')}`)
       await sleep(250)
+    }
+
+    if (options.hub === true) {
+      const hub = manifest.hub
+      if (hub === undefined) throw new Error('company-node scenario: hub missing')
+      const ceoHubToken = readEnvValue(ceo.home, 'COMPANY_HUB_TOKEN')
+      const cfoHubToken = readEnvValue(cfo.home, 'COMPANY_HUB_TOKEN')
+      const inbox = await hubRequest(`${hub.url}/messages?since=0&wait=0`, cfoHubToken, 'GET')
+      const inboxBody = inbox.body as {
+        readonly messages?: readonly {
+          readonly kind?: unknown
+          readonly fromSeat?: unknown
+          readonly toSeat?: unknown
+          readonly state?: unknown
+        }[]
+      }
+      const consult = inboxBody.messages?.find(message =>
+        message.kind === 'consult' && message.fromSeat === 'ceo' && message.toSeat === 'cfo')
+      if (consult === undefined) failures.push('Hub did not carry the CEO→CFO consult')
+      else if (consult.state !== 'acked') failures.push(`Hub consult state is not acked: ${String(consult.state)}`)
+
+      const hubDocPath = '.dsh-company/deliverables/2026-hub-sync/drafts/cfo.md'
+      const put = await hubRequest(
+        `${hub.url}/docs/${encodeURIComponent(hubDocPath)}`,
+        cfoHubToken,
+        'PUT',
+        { text: 'HUB-DOC-v1' },
+        { 'if-match': '0' },
+      )
+      if (put.status !== 200) failures.push(`Hub docs PUT failed: ${String(put.status)}`)
+      const stale = await hubRequest(
+        `${hub.url}/docs/${encodeURIComponent(hubDocPath)}`,
+        cfoHubToken,
+        'PUT',
+        { text: 'STALE' },
+        { 'if-match': '0' },
+      )
+      if (stale.status !== 409) failures.push(`Hub docs stale PUT did not 409: ${String(stale.status)}`)
+      const synced = await waitUntil(() => nodes.every(node => [node.workspace, node.dutyWorkspace].every((workspace) => {
+        const file = join(workspace, hubDocPath)
+        return existsSync(file) && readFileSync(file, 'utf8') === 'HUB-DOC-v1'
+      })), 20_000)
+      if (!synced) failures.push('Hub docs did not sync to all three node projections')
+
+      const ceoInterfacePath = '.dsh-company/kb/ceo/interface.md'
+      const localInterface = join(ceo.workspace, ceoInterfacePath)
+      mkdirSync(dirname(localInterface), { recursive: true })
+      writeFileSync(localInterface, 'CEO-INTERFACE-LOCAL')
+      const pushed = await waitUntil(async () => {
+        try {
+          const response = await hubRequest(
+            `${hub.url}/docs/${encodeURIComponent(ceoInterfacePath)}`,
+            ceoHubToken,
+            'GET',
+          )
+          const body = response.body as { readonly doc?: { readonly text?: unknown } }
+          return response.status === 200 && body.doc?.text === 'CEO-INTERFACE-LOCAL'
+        } catch {
+          return false
+        }
+      }, 20_000)
+      if (!pushed) failures.push('CEO local interface.md did not push to Hub')
     }
 
     await stopTeam(child)
@@ -261,6 +344,45 @@ export async function runCompanyNodeScenario(root: string): Promise<CompanyNodeS
 function assertMode600(path: string): void {
   if (!existsSync(path)) throw new Error(`company-node scenario: missing ${path}`)
   if ((statSync(path).mode & 0o777) !== 0o600) throw new Error(`company-node scenario: ${path} mode is not 0600`)
+}
+
+function readEnvValue(home: string, key: string): string {
+  const text = readFileSync(join(home, '.env'), 'utf8')
+  const match = new RegExp(`^${key}=(.*)$`, 'm').exec(text)
+  if (match === null || match[1] === undefined || match[1].trim() === '') {
+    throw new Error(`company-node scenario: missing ${key} in node env`)
+  }
+  return match[1].trim()
+}
+
+async function hubRequest(
+  url: string,
+  token: string,
+  method: 'GET' | 'PUT' | 'POST',
+  body?: unknown,
+  extraHeaders: Readonly<Record<string, string>> = {},
+): Promise<{ readonly status: number; readonly body: unknown }> {
+  const response = await fetch(url, {
+    method,
+    headers: {
+      authorization: `Bearer ${token}`,
+      ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+      ...extraHeaders,
+    },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  })
+  let parsed: unknown
+  try { parsed = await response.json() } catch { parsed = undefined }
+  return { status: response.status, body: parsed }
+}
+
+async function waitUntil(predicate: () => boolean | Promise<boolean>, timeoutMs: number): Promise<boolean> {
+  const deadline = Date.now() + timeoutMs
+  while (Date.now() < deadline) {
+    if (await predicate()) return true
+    await sleep(100)
+  }
+  return false
 }
 
 async function waitForTeamReady(

@@ -9,11 +9,19 @@ import { chmodSync } from 'node:fs'
  * 搬家会制造跨组反向边；给它一个同名测试目录，才是「改 src/host/fs → 去 tests/host/fs 找证据」。
  * 不证明：TOCTOU（判据与读之间文件被换走），窗口由调用方自己收。
  */
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { isInside, isPlainFileInside, plainDirectoryProblem, plainFileProblem, readTextInside } from '../../../packages/company-pack/src/host/fs/safe-file.ts'
+import {
+  isInside,
+  isPlainFileInside,
+  listPlainTextFilesInside,
+  plainDirectoryProblem,
+  plainFileProblem,
+  readTextInside,
+  writeTextInside,
+} from '../../../packages/company-pack/src/host/fs/safe-file.ts'
 
 const made: string[] = []
 const temp = (prefix: string): string => {
@@ -88,6 +96,25 @@ describe('可读目录判据', () => {
     expect(plainDirectoryProblem(root, link)).toBe('symlink')
 
     expect(plainDirectoryProblem(root, temp('safe-dir-out-'))).toBe('outside')
+  })
+})
+
+describe('S2 safe plain-text list/write', () => {
+  it('lists only regular non-symlink files and writes only inside non-symlink ancestors', () => {
+    const root = temp('safe-sync-')
+    mkdirSync(join(root, 'a'), { recursive: true })
+    writeFileSync(join(root, 'a', 'file.md'), 'ok')
+    writeFileSync(join(root, 'outside.md'), 'outside')
+    symlinkSync(join(root, 'outside.md'), join(root, 'a', 'link.md'))
+    expect(listPlainTextFilesInside(root, join(root, 'a')).map(file => file.path)).toEqual(['a/file.md'])
+    expect(writeTextInside(root, join(root, 'a', 'new.md'), 'new')).toBe(true)
+    expect(readFileSync(join(root, 'a', 'new.md'), 'utf8')).toBe('new')
+    expect(writeTextInside(root, join(root, 'a', 'link.md'), 'bad')).toBe(false)
+    const outside = temp('safe-sync-out-')
+    expect(writeTextInside(root, join(outside, 'escape.md'), 'bad')).toBe(false)
+    mkdirSync(join(outside, 'target'))
+    symlinkSync(join(outside, 'target'), join(root, 'a', 'linked-dir'))
+    expect(writeTextInside(root, join(root, 'a', 'linked-dir', 'x.md'), 'bad')).toBe(false)
   })
 })
 

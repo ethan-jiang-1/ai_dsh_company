@@ -91,7 +91,12 @@ request id 时“重试 vs 新问题”；结果 ack 的 at-least-once/at-most-o
   UNIQUE、worker claim/recover、cancel terminal guard、result late ignore。
 - `tests/host/hub/hub-server.spec.ts`：token→seat 鉴权、长轮询、`If-Match` 409、docs owner 403。
 - `tests/lib/company/shared-doc-paths.spec.ts`：归属白名单与私有路径拒绝。
-- 后续 node 接线红→绿：provider Hub 重试不重跑、worker 重启 claimed→failed、3 节点 docs 同步。
+- `tests/host/company-node/provider.spec.ts`：Hub claim→poll→result/failed→ack、缺 token、dispose。
+- `tests/host/company-node/hub-duty.spec.ts`：worker claim/result 与重启 claimed→failed 不重跑。
+- `tests/host/company-node/hub-docs.spec.ts`：双投影拉取、owner 本地 push、私路径不推。
+- `tests/host/fs/safe-file.spec.ts`：只列普通非软链文件、写前祖先软链拒绝。
+- `checks/lanes/preset.entry.ts` 的 S2 阶段：真实 dev:team 三节点 + Hub + CEO→CFO Hub consult ack +
+  docs 同步 3 节点 owner/duty 投影 + stale If-Match 409 + CEO interface.md push。
 - 红形态：去掉 promptHash 匹配→同 prompt 重试新建消息；把 seq 加进 dedup→取旧结果测试红；
   去掉 ack→同 prompt 永远返回旧终态；去掉 terminal guard→迟到 result 覆盖 canceled；
-  docs 不加 If-Match→并发 409 测试红。
+  docs 不加 If-Match→并发 409 测试红；去掉 worker recover→重启重跑用例红。

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 状态：常驻（repo dev-only）
-// 何时跑：要在本机同时起 CEO/CFO 两个 company 节点（S1 直连协作）时；每节点独立 home/公司盘/duty 盘/日志。
-// 用法：pnpm dev:team [--base <dir>] [--roles ceo,cfo] [--no-build]
+// 何时跑：本机起 2–3 个 company 节点（S1 直连或 S2 Hub 协作）时；每节点独立 home/公司盘/duty 盘/日志。
+// 用法：pnpm dev:team [--base <dir>] [--roles ceo,cfo] [--no-build] [--with-hub]
 // 端口：内部先探测空闲 127.0.0.1 端口再 spawn，默认无固定端口；结果写 <base>/team.json（0600）。
 // 门禁：写入 owner/duty 盘后、spawn 前调用盘独立性门禁；多节点子环境固定 DSH_COMPANY_BROWSER=off。
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
@@ -15,6 +15,7 @@ import {
   teamCollaboration,
   teamNodeLayout,
   teamNodePresetPatch,
+  type TeamHubConfig,
   type TeamNodeLayout,
 } from '../lib/dev/team.ts'
 import {
@@ -26,7 +27,9 @@ import {
   writeBundleManifest,
   type PackMetadata,
 } from '../../packages/company-pack/src/host/run-bundle/bundle-manifest.ts'
-import { COMPANY_NODE_TOKEN_ENV } from '../../packages/company-pack/src/host/company-node/provider.ts'
+import { COMPANY_HUB_TOKEN_ENV, COMPANY_NODE_TOKEN_ENV } from '../../packages/company-pack/src/host/company-node/provider.ts'
+import { HubStore } from '../../packages/company-pack/src/host/hub/hub-store.ts'
+import { startHubServer, type HubServerHandle } from '../../packages/company-pack/src/host/hub/hub-server.ts'
 import { teamDiskProblems } from '../../packages/company-pack/src/host/company-node/team-disks.ts'
 import { isRoleId } from '../../packages/company-pack/src/lib/shared/role-copy.ts'
 
@@ -39,6 +42,7 @@ interface Options {
   readonly base: string
   readonly roles: readonly string[]
   readonly build: boolean
+  readonly withHub: boolean
 }
 
 interface RunningNode {
@@ -52,6 +56,7 @@ function parseOptions(argv: readonly string[]): Options {
   let base = DEFAULT_BASE
   let roles = DEFAULT_ROLES
   let build = true
+  let withHub = false
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index]
     if (arg === '--base') {
@@ -66,6 +71,8 @@ function parseOptions(argv: readonly string[]): Options {
       index += 1
     } else if (arg === '--no-build') {
       build = false
+    } else if (arg === '--with-hub') {
+      withHub = true
     } else if (arg === '--help' || arg === '-h') {
       printHelp()
       process.exit(0)
@@ -78,12 +85,13 @@ function parseOptions(argv: readonly string[]): Options {
   for (const role of roles) {
     if (!isRoleId(role)) throw new Error(`unknown company role: ${role}`)
   }
-  return { base, roles, build }
+  return { base, roles, build, withHub }
 }
 
 function printHelp(): void {
-  console.log('Usage: pnpm dev:team [--base <dir>] [--roles ceo,cfo] [--no-build]')
+  console.log('Usage: pnpm dev:team [--base <dir>] [--roles ceo,cfo] [--no-build] [--with-hub]')
   console.log('Starts independent company nodes on free 127.0.0.1 ports, writes profiles/token and team.json.')
+  console.log('--with-hub also starts the S2 Hub and registers per-node hub tokens.')
 }
 
 function buildPack(): void {
@@ -116,7 +124,15 @@ function seedDisk(base: TeamNodeLayout, workspace: string, contentDir: string, p
   if (written.fallback !== undefined) console.warn(`dev:team ${base.role}: manifest fallback: ${written.fallback}`)
 }
 
-function seedNode(node: TeamNodeLayout, nodes: readonly TeamNodeLayout[], contentDir: string, pack: PackMetadata, token: string): void {
+function seedNode(
+  node: TeamNodeLayout,
+  nodes: readonly TeamNodeLayout[],
+  contentDir: string,
+  pack: PackMetadata,
+  token: string,
+  hub: TeamHubConfig | undefined,
+  hubToken: string | undefined,
+): void {
   mkdirSync(node.home, { recursive: true })
   mkdirSync(node.logDir, { recursive: true })
   mkdirSync(node.workspace, { recursive: true })
@@ -125,19 +141,21 @@ function seedNode(node: TeamNodeLayout, nodes: readonly TeamNodeLayout[], conten
   seedDisk(node, node.dutyWorkspace, contentDir, pack)
   writeFileSync(
     join(node.workspace, '.dsh-company', 'collaboration.json'),
-    `${JSON.stringify(teamCollaboration(node.role, nodes), null, 2)}\n`,
+    `${JSON.stringify(teamCollaboration(node.role, nodes, hub), null, 2)}\n`,
   )
   writeFileSync(join(node.home, 'cordis.patch.yml'), teamNodePresetPatch(node.role))
-  writeTokenEnvFile(join(node.home, '.env'), token)
+  writeTokenEnvFile(join(node.home, '.env'), token, hubToken)
   ensureProfilesLink(node.home, join(process.env.DSH_DEV_HOME ?? join(ROOT, 'runtime/harness-home'), 'profiles'))
 }
 
-function writeTokenEnvFile(path: string, token: string): void {
+function writeTokenEnvFile(path: string, token: string, hubToken: string | undefined): void {
   let lines: string[] = []
   if (existsSync(path)) lines = readFileSync(path, 'utf8').split(/\r?\n/u)
-  const kept = lines.filter(line => !line.startsWith(`${COMPANY_NODE_TOKEN_ENV}=`))
+  const kept = lines.filter(line =>
+    !line.startsWith(`${COMPANY_NODE_TOKEN_ENV}=`) && !line.startsWith(`${COMPANY_HUB_TOKEN_ENV}=`))
   while (kept.length > 0 && kept[kept.length - 1] === '') kept.pop()
   kept.push(`${COMPANY_NODE_TOKEN_ENV}=${token}`)
+  if (hubToken !== undefined) kept.push(`${COMPANY_HUB_TOKEN_ENV}=${hubToken}`)
   writeFileSync(path, `${kept.join('\n')}\n`, { mode: 0o600 })
   chmodSync(path, 0o600)
 }
@@ -216,11 +234,18 @@ function runningNode(node: TeamNodeLayout): RunningNode {
   return { node, child, log, ready }
 }
 
-function writeTeamManifest(base: string, running: readonly RunningNode[], urls: readonly string[], tokenEnvPath: string): string {
+function writeTeamManifest(
+  base: string,
+  running: readonly RunningNode[],
+  urls: readonly string[],
+  tokenEnvPath: string,
+  hub: TeamHubConfig & { readonly dbPath: string } | undefined,
+): string {
   const manifestPath = join(base, 'team.json')
   const manifest = {
     version: 1,
     base,
+    ...(hub === undefined ? {} : { hub }),
     nodes: running.map((entry, index) => ({
       role: entry.node.role,
       port: entry.node.port,
@@ -254,7 +279,32 @@ async function main(): Promise<void> {
     return teamNodeLayout(options.base, role, port)
   })
   const token = randomBytes(32).toString('hex')
-  for (const node of nodes) seedNode(node, nodes, contentDir, pack, token)
+  let hubServer: HubServerHandle | undefined
+  let hubStore: HubStore | undefined
+  let hub: TeamHubConfig | undefined
+  let hubDbPath: string | undefined
+  const hubTokens = new Map<string, string>()
+  if (options.withHub) {
+    const hubDir = join(options.base, 'hub')
+    mkdirSync(hubDir, { recursive: true })
+    hubDbPath = join(hubDir, 'hub.sqlite')
+    const companyId = `dev-team-${randomBytes(4).toString('hex')}`
+    hubStore = new HubStore({ dbPath: hubDbPath, companyId })
+    hubServer = await startHubServer({ store: hubStore, adminToken: randomBytes(32).toString('hex'), port: 0 })
+    hub = { url: hubServer.url, companyId }
+    for (const node of nodes) {
+      const hubToken = randomBytes(32).toString('hex')
+      hubTokens.set(node.role, hubToken)
+      hubStore.registerSeat({
+        seat: node.role,
+        nodeId: node.role,
+        endpoint: `http://127.0.0.1:${String(node.port)}`,
+        token: hubToken,
+        seatEpoch: 1,
+      })
+    }
+  }
+  for (const node of nodes) seedNode(node, nodes, contentDir, pack, token, hub, hubTokens.get(node.role))
   const problems = teamDiskProblems(nodes)
   if (problems.length > 0) {
     for (const problem of problems) console.error(`dev:team gate: ${problem.role}/${problem.disk} ${problem.code}: ${problem.reason}`)
@@ -270,7 +320,8 @@ async function main(): Promise<void> {
     throw error
   }
   const tokenEnvPattern = join(options.base, '{role}', 'home', '.env')
-  const manifestPath = writeTeamManifest(options.base, running, urls, tokenEnvPattern)
+  const manifestPath = writeTeamManifest(options.base, running, urls, tokenEnvPattern,
+    hub === undefined || hubDbPath === undefined ? undefined : { ...hub, dbPath: hubDbPath })
   console.log(`team-sim base: ${options.base}`)
   running.forEach((entry, index) => {
     const url = urls[index]
@@ -283,6 +334,8 @@ async function main(): Promise<void> {
     if (stopping) return
     stopping = true
     for (const entry of running) entry.child.kill('SIGTERM')
+    if (hubServer !== undefined) void hubServer.close()
+    hubStore?.close()
     const force = setTimeout(() => {
       for (const entry of running) entry.child.kill('SIGKILL')
       process.exit(code)

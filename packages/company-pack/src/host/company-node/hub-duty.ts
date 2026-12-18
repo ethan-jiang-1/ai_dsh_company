@@ -1,0 +1,196 @@
+/**
+ * S2 Hub duty worker: claims pending consults for this seat, runs them through
+ * the existing DutyShell, and posts the result. On startup it marks leftover
+ * claimed messages failed instead of rerunning them.
+ */
+import { randomBytes } from 'node:crypto'
+import type { HubMessageView } from '../hub/hub-store.ts'
+import type { DutyConsultInput, DutyConsultReply } from './duty-shell.ts'
+import type { CompanyHubFetch, CompanyHubFetchInit } from './provider.ts'
+
+export interface HubDutyWorkerOptions {
+  readonly seat: string
+  readonly hubUrl: string
+  readonly token: string
+  readonly consult: (input: DutyConsultInput) => Promise<DutyConsultReply>
+  readonly fetchImpl?: CompanyHubFetch
+  readonly pollWaitMs?: number
+  readonly onError?: (error: unknown) => void
+}
+
+export interface HubDutyWorkerHandle {
+  stop(): Promise<void>
+}
+
+interface HubDutyClient {
+  recover(diagnostic: string, signal: AbortSignal): Promise<number>
+  listMessages(since: number, signal: AbortSignal): Promise<readonly HubMessageView[]>
+  claim(id: string, claimToken: string, signal: AbortSignal): Promise<HubMessageView>
+  postResult(
+    id: string,
+    result: { readonly ok: boolean; readonly text?: string; readonly diagnostic?: string },
+    signal: AbortSignal,
+  ): Promise<HubMessageView>
+}
+
+export function startHubDutyWorker(options: HubDutyWorkerOptions): HubDutyWorkerHandle {
+  if (options.seat === '' || options.token === '' || options.hubUrl === '') {
+    throw new Error('Hub duty worker needs seat, hubUrl and token')
+  }
+  const controller = new AbortController()
+  const fetchImpl: CompanyHubFetch = options.fetchImpl ?? ((url, init) => fetch(url, {
+    method: init.method,
+    headers: init.headers,
+    ...(init.body === undefined ? {} : { body: init.body }),
+    signal: init.signal,
+  }))
+  const client = createClient(options.hubUrl, options.token, fetchImpl, options.pollWaitMs ?? 25_000)
+  const claimToken = `duty-worker-${randomBytes(8).toString('hex')}`
+  const run = runWorker(client, options, controller.signal, claimToken)
+    .catch((error: unknown) => {
+      if (!controller.signal.aborted) options.onError?.(error)
+    })
+  return {
+    async stop(): Promise<void> {
+      controller.abort()
+      await run
+    },
+  }
+}
+
+async function runWorker(
+  client: HubDutyClient,
+  options: HubDutyWorkerOptions,
+  signal: AbortSignal,
+  claimToken: string,
+): Promise<void> {
+  let cursor = 0
+  try {
+    await client.recover('duty worker restarted mid-turn; re-ask', signal)
+  } catch (error) {
+    if (signal.aborted) return
+    options.onError?.(error)
+  }
+  while (!signal.aborted) {
+    let messages: readonly HubMessageView[]
+    try {
+      messages = await client.listMessages(cursor, signal)
+    } catch (error) {
+      if (isAborted(signal)) return
+      options.onError?.(error)
+      await sleep(100)
+      continue
+    }
+    for (const message of messages) {
+      if (message.seq > cursor) cursor = message.seq
+      if (message.kind === 'consult' && message.state === 'pending') {
+        void handleConsult(client, options, message, claimToken, signal).catch((error: unknown) => {
+          if (!signal.aborted) options.onError?.(error)
+        })
+      }
+    }
+    if (messages.length === 0) await sleep(10)
+  }
+}
+
+async function handleConsult(
+  client: HubDutyClient,
+  options: HubDutyWorkerOptions,
+  message: HubMessageView,
+  claimToken: string,
+  signal: AbortSignal,
+): Promise<void> {
+  await client.claim(message.id, claimToken, signal)
+  const reply = await options.consult({
+    consultId: message.id,
+    from: message.fromSeat,
+    to: message.toSeat,
+    threadKey: message.threadKey,
+    prompt: message.body,
+  })
+  await client.postResult(message.id, {
+    ok: reply.ok,
+    ...(reply.text === undefined ? {} : { text: reply.text }),
+    ...(reply.ok ? {} : { diagnostic: reply.diagnostic ?? reply.failure ?? 'duty consult failed' }),
+  }, signal)
+}
+
+function createClient(
+  hubUrl: string,
+  token: string,
+  fetchImpl: CompanyHubFetch,
+  pollWaitMs: number,
+): HubDutyClient {
+  const base = hubUrl.replace(/\/+$/u, '')
+  const authorization = `Bearer ${token}`
+  const headers = { authorization, 'content-type': 'application/json' }
+  const request = (path: string, init: CompanyHubFetchInit): Promise<unknown> =>
+    requestJson(fetchImpl, `${base}${path}`, init)
+  return {
+    async recover(diagnostic: string, signal: AbortSignal): Promise<number> {
+      const payload = asRecord(await request('/messages/recover', {
+        method: 'POST', headers, body: JSON.stringify({ diagnostic }), signal,
+      }))
+      if (payload === undefined) throw new Error('Hub recover response is invalid')
+      if (payload.ok !== true || typeof payload.recovered !== 'number') {
+        throw new Error('Hub recover response is invalid')
+      }
+      return payload.recovered
+    },
+    async listMessages(since: number, signal: AbortSignal): Promise<readonly HubMessageView[]> {
+      const payload = asRecord(await request(`/messages?since=${String(since)}&wait=${String(pollWaitMs)}`, {
+        method: 'GET', headers: { authorization }, signal,
+      }))
+      if (payload === undefined) throw new Error('Hub inbox response is invalid')
+      if (payload.ok !== true || !Array.isArray(payload.messages)) {
+        throw new Error('Hub inbox response is invalid')
+      }
+      return payload.messages as HubMessageView[]
+    },
+    async claim(id: string, claimToken: string, signal: AbortSignal): Promise<HubMessageView> {
+      const payload = asRecord(await request(`/messages/${encodeURIComponent(id)}/claim`, {
+        method: 'POST', headers, body: JSON.stringify({ claimToken }), signal,
+      }))
+      return messageFromPayload(payload)
+    },
+    async postResult(id, result, signal): Promise<HubMessageView> {
+      const payload = asRecord(await request(`/messages/${encodeURIComponent(id)}/result`, {
+        method: 'POST', headers, body: JSON.stringify(result), signal,
+      }))
+      return messageFromPayload(payload)
+    },
+  }
+}
+
+async function requestJson(
+  fetchImpl: CompanyHubFetch,
+  url: string,
+  init: CompanyHubFetchInit,
+): Promise<unknown> {
+  const response = await fetchImpl(url, init)
+  if (!response.ok) throw new Error(`Hub request failed: HTTP ${String(response.status)}`)
+  return await response.json()
+}
+
+function messageFromPayload(payload: { readonly [key: string]: unknown } | undefined): HubMessageView {
+  if (payload === undefined) throw new Error('Hub message response is invalid')
+  if (payload.ok !== true) throw new Error('Hub message response is invalid')
+  const message = payload.message
+  if (typeof message !== 'object' || message === null || Array.isArray(message)) {
+    throw new Error('Hub message response is invalid')
+  }
+  return message as HubMessageView
+}
+
+function asRecord(value: unknown): { readonly [key: string]: unknown } | undefined {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined
+  return value as { readonly [key: string]: unknown }
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise(resolve => setTimeout(resolve, ms))
+}
+
+function isAborted(signal: AbortSignal): boolean {
+  return signal.aborted
+}

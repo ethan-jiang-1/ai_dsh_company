@@ -31,6 +31,12 @@ export interface TeamCollaboration {
   readonly enabled: true
   readonly self: string
   readonly seats: { readonly [seat: string]: TeamCollaborationSeat }
+  readonly hub?: TeamHubConfig
+}
+
+export interface TeamHubConfig {
+  readonly url: string
+  readonly companyId: string
 }
 
 export function teamNodeLayout(base: string, role: string, port: number): TeamNodeLayout {
@@ -57,11 +63,16 @@ export function teamChildEnvironment(parent: NodeJS.ProcessEnv, node: TeamNodeLa
     DSH_COMPANY_BROWSER: 'off',
   }
   delete env.COMPANY_NODE_TOKEN
+  delete env.COMPANY_HUB_TOKEN
   return env
 }
 
 /** Seat table for one node: every other team node is remote; self is not listed. */
-export function teamCollaboration(self: string, nodes: readonly TeamNodeLayout[]): TeamCollaboration {
+export function teamCollaboration(
+  self: string,
+  nodes: readonly TeamNodeLayout[],
+  hub?: TeamHubConfig,
+): TeamCollaboration {
   const seats: { [seat: string]: TeamCollaborationSeat } = {}
   for (const node of nodes) {
     if (node.role === self) continue
@@ -71,7 +82,7 @@ export function teamCollaboration(self: string, nodes: readonly TeamNodeLayout[]
       url: `http://127.0.0.1:${String(node.port)}`,
     }
   }
-  return { enabled: true, self, seats }
+  return { enabled: true, self, seats, ...(hub === undefined ? {} : { hub }) }
 }
 
 /** Per-node home layer: only this seat's company-role preset stays enabled, default = self. */
