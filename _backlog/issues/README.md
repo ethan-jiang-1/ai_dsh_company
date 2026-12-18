@@ -6,7 +6,6 @@
 
 | 问题卡 | 状态 | 类型 | 毕业 | 摘要 |
 |---|---|---|---|---|
-| [2026-12-18-dsh-030-rc4-upgrade.md](2026-12-18-dsh-030-rc4-upgrade.md) | 待落地 | Task | 做 | 升级 `vendor/dsh` 至 `dsh-v0.3.0-rc.4`：官方 sync-dsh 升 pin、0.14.2 发布候选、Computer Use 新默认显式回退与过程证据 |
 | [2026-12-17-remote-multi-role-collaboration.md](2026-12-17-remote-multi-role-collaboration.md) | 待落地 | Feature | 做 | 远端多角色协作 v4.0（一角一节点，角色相互隔离）：席位表 + company-node subagent provider + 值班外壳 + 薄前台三表；去向 rfc（`notes/proposed/architecture/<YYYY-MM-DD>-remote-multi-role-collaboration.md`）；计划 S0→S4 |
 
 > 本页仅登记活跃问题卡与写卡规范（受 `doc-budget` 活跃索引上限约束，不再堆叠已结卡摘要或近期归档墙）。已结卡片与 L1 冷账索引见 [`_archive/settled_issues/`](../_archive/settled_issues/README.md)，叫停问题见 [`_archive/suspended_issues/`](../_archive/suspended_issues/README.md)，已剪枝 L2 原文按需运行 `pnpm backlog:history -- <stem>`；现行决策与合同索引见 [`docs/`](../../docs/README.md)。

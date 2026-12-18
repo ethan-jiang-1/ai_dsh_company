@@ -1,11 +1,12 @@
 # settled_issues/ · 已有结论的问题（L0 热池）
 
-从 [`../../issues/`](../../issues/README.md) 迁入；结论与下游去向写在卡片顶部的 `> **结论/去向**` 块。本页独占本目录 L0 活卡索引（共 64 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- <stem>`。归档总枢见 [`../README.md`](../README.md)。
+从 [`../../issues/`](../../issues/README.md) 迁入；结论与下游去向写在卡片顶部的 `> **结论/去向**` 块。本页独占本目录 L0 活卡索引（共 65 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- <stem>`。归档总枢见 [`../README.md`](../README.md)。
 
 ## L0 热池清单（按日期倒序）
 
 | 日期 | 结论卡 | 状态 | 标题 |
 |---|---|---|---|
+| 2026-12-18 | [2026-12-18-dsh-030-rc4-upgrade](2026-12-18-dsh-030-rc4-upgrade.md) | 已结 | 推敲：升级 `vendor/dsh` 至 `dsh-v0.3.0-rc.4`（官方 sync-dsh、0.14.2 发布候选、Computer Use 回退与过程证据） |
 | 2026-12-17 | [2026-12-17-zero-prompt-iron-law](2026-12-17-zero-prompt-iron-law.md) | 已结 | 推敲：零授权弹窗铁律——启动期与运行期默认不向用户要技术授权 |
 | 2026-12-15 | [2026-12-15-dsh-030-web-admission-window-handoff](2026-12-15-dsh-030-web-admission-window-handoff.md) | 已结 | 推敲：DSH 0.3.0 页面级来源校验未消化——观察窗 URL 交付与自检须对齐同站边界 |
 | 2026-12-15 | [2026-12-15-dsh-030-upgrade-and-adaptation](2026-12-15-dsh-030-upgrade-and-adaptation.md) | 已结 | 推敲：升级 `vendor/dsh` 至 `0.3.0-rc.2` 并完成全仓适配与交付验收 |

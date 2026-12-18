@@ -20,8 +20,10 @@ patch 版本和 `expectedTag` 又分别被 `pack-engines` 与 `fresh-clone.yml` 
 
 1. **基线**：用户于 2026-12-18 本会话明确指示将 `vendor/dsh` 升至 `0.3.0-rc.4`；目标为
    `dsh-v0.3.0-rc.4`（`22a53e17f6b4c38096bfa655da76c46f2f9887b3`），由 `tools/repo/sync-dsh.ts`
-   以 `--pin ... --process-review ... --staged` 同步。`--staged` 仅因旧 pin 的
-   `pack-engines`/`fresh-clone` 断言与候选适配互斥而跳过旧 pin verify；候选 checkout、vendor
+   以 `--pin ... --process-review ... --staged` 同步。`--staged` 仅因旧 pin 上 `pnpm verify`
+   会因 `dist-manual`/`pin-currency` 读取候选目标字面量而红（普通模式还会在写簿记前跑
+   `pnpm test`，其中 `tests/repo/pack/pack-engines.spec.ts` 的 expectedTag/cordis peer 断言同样
+   必红），因此跳过旧 pin verify；候选 checkout、vendor
    lockfile 安装/构建、`pnpm test`、built `release-smoke`、写入簿记后的最终 `verify` 全部保留。
    `vendor/dsh` 受控内容零字节改动；兼容台账加列目标 tag；`engines.dsh` 保持
    `>=0.3.0-rc.2 <0.4.0`；全部 DSH peers 对齐 `^0.3.0-rc.4`（cordis 为 `^4.2.1`）；
@@ -72,7 +74,10 @@ patch 版本和 `expectedTag` 又分别被 `pack-engines` 与 `fresh-clone.yml` 
   仍提供回滚边界；上游变化逐面有判收，过程证据已封存。
 - **代价与边界**：rc.4 仍是 RC，真模型行为与全局 CLI `channel-matrix` 未在本轮重新认证；
   窗口内其他 0.3.x 未逐一执行，不能把 keyless 绿灯当行为承诺；CUA 的 rc.4 新默认被本包有意
-  偏离，若未来公司角色需要 CUA 需另立决定。0.14.2 仅本地发布候选，`npm publish` 仍是人工交接。
+  偏离，若未来公司角色需要 CUA 需另立决定。本机 vendor build 沿用 Swift animator 跳过环，
+  不构建 CUA animator（本包已关闭 `ui-cua`，不消费它）。`engines.dsh` 窗口保留
+  `>=0.3.0-rc.2 <0.4.0` 下界，但 peers 已对齐 `^0.3.0-rc.4`（`engines.dsh` 是唯一硬门，peer
+  范围只是安装锚）；0.14.2 仅本地发布候选，`npm publish` 仍是人工交接。
 
 ## 验证
 
@@ -86,3 +91,20 @@ patch 版本和 `expectedTag` 又分别被 `pack-engines` 与 `fresh-clone.yml` 
   `checks/lanes/release.entry.ts` 与 `pnpm release --verify`。
 - 收口门禁：`pnpm verify`、`pnpm test`、`pnpm typecheck`、`pnpm lint`、`pnpm dup`、
   `pnpm notes:audit --strict` 与 `pnpm release --check`（发布候选点）。
+
+## 发布就绪
+
+- 0.14.2 发布候选点：`release: READY 0.14.2 @ 37ee4813（tgz 136 条目；8 项检查 pass）`。
+  `pnpm release --verify --allow-stale-manifest` 8/8 通过（verify / coverage / release-smoke /
+  preset / company-entry / client-load / replay / present-catalog）；`market-index.staged.json`
+  仍在场 = 未发布哨兵，`npm publish` 归维护者人工。
+
+## 补记（2026-12-19）
+
+- 封存的过程证据 JSON 写于 peer 对齐前，其中「仅更新 cordis peer」与 `--staged` 归因的初稿
+  表述以本补记/现行 Note 为准：全部 DSH peers 已对齐 `^0.3.0-rc.4`；旧 pin verify 的实际红点
+  是 `dist-manual`/`pin-currency`，`BUG-577/578` 属于 `pnpm test` 阶段，普通模式同样会因
+  expectedTag/cordis peer 断言必红。
+- 授权原话：用户 2026-12-18 明确要求把 `vendor/dsh` 升级到 0.3.0-rc.4、按本仓流程推动落地，
+  最后 git tag / commit / push；`--staged` 是执行该授权时能通过旧 pin 预检的唯一官方入口选择，
+  未单独索取旗标名。过程证据 JSON 的封存声明保持不变。
