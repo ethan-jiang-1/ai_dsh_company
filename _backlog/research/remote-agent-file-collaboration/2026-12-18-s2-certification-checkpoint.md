@@ -5,6 +5,9 @@ intent: 用户要求暂停时记录已完成/未完成、暂停时真 key 批次
 
 # S2 真 key 认证暂停点（2026-12-18）
 
+> **2026-12-19 resume**：本暂停点已恢复；S2 真 key 认证随后完成（见 [S2 认证](2026-12-19-s2-real-key-certification.md)）。本文件只保留当时的暂停状态。
+
+
 ## 已完成并提交（S2 代码）
 
 - Hub `node:sqlite` store/server（seats/messages/docs、token 鉴权、长轮询、claimOrSubscribe、ack/cancel、

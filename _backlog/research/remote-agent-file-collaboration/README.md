@@ -58,6 +58,7 @@ opened: 2026-12-13
 | 9 | [2026-12-18-execution-plan.md](2026-12-18-execution-plan.md) | **开工执行计划（辅助材料，非 RFC）**：S0→S4 的切片顺序、代码核对、验证门、检查点与停线；长程执行时先靠它恢复 | 2026-12-18 |
 | 10 | [2026-12-18-s1-real-key-certification.md](2026-12-18-s1-real-key-certification.md) | **S1 真 key 认证证据**：10 场×10 次；安全硬断言 100/100，99/100 120s 内完成，1 次 timeout 后晚 20.8s completed；含 ask/重试/usage 与限制 | 2026-12-18 |
 | 11 | [2026-12-18-s2-certification-checkpoint.md](2026-12-18-s2-certification-checkpoint.md) | **S2 认证暂停点**：S2 代码已提交；S2 10×1 pilot 8/10 + 9/10 重跑 PASS；正式 10×10 在用户暂停时中断，恢复命令与剩余项 | 2026-12-18 |
+| 12 | [2026-12-19-s2-real-key-certification.md](2026-12-19-s2-real-key-certification.md) | **S2 真 key 认证证据**：10 场×10 次、draft 模式；有效 100/100 hardPass；首轮 90/100 中 10 个为 driver draft-slug 假阳性，修正后 scene 6 重跑 10/10 | 2026-12-19 |
 
 ## 已评估路线归类（X-01 ~ X-10）
 

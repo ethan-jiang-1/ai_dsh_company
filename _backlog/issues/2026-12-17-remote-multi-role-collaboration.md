@@ -50,7 +50,7 @@ opened: 2026-12-17
 3. **Hub 信任边界**：维持中央 Hub（同一家公司自托管；`messages` 明文）；若要求「Hub 也读不到」需改联邦，当前未纳入——登记为已知边界。
 4. **UX/UI 方向（用户 2026-12-18 按推荐默认值定型）**：一面六席位墙 + 位置徽标（我的席位 · 本节点 / 其他席位 · 独立节点 / 离线）；席位表同时生成每节点部署补丁、provider 路由与客户端 `viewerSeats` 快照；新增宿主侧**席位闸**（其他席位不能被 enact/adopt，建议改走信件）；「找我的事」四个桶；签字只在签字人自己的节点完成（`signoffs/<role>.md` 同步回请求方）；界面配合按 UX 重想 §4.7（一个快照、三个来源、五条规则）。
 
-**下一步：** 按 [RFC](../../notes/proposed/architecture/2026-12-18-remote-multi-role-collaboration.md) 与 [开工执行计划](../research/remote-agent-file-collaboration/2026-12-18-execution-plan.md) 推进 S2（薄前台 + 共享文件，3 节点），再逐片过 S3/S4 门；S1 真 key 认证见 [证据](../research/remote-agent-file-collaboration/2026-12-18-s1-real-key-certification.md)。
+**下一步：** 按 [RFC](../../notes/proposed/architecture/2026-12-18-remote-multi-role-collaboration.md) 与 [开工执行计划](../research/remote-agent-file-collaboration/2026-12-18-execution-plan.md) 推进 S3（第二档发现/回推/签字），再逐片过 S4 门；S1/S2 真 key 认证见 [S1 证据](../research/remote-agent-file-collaboration/2026-12-18-s1-real-key-certification.md) 与 [S2 证据](../research/remote-agent-file-collaboration/2026-12-19-s2-real-key-certification.md)。
 
 ## 范围与排除项
 
@@ -68,7 +68,8 @@ opened: 2026-12-17
   5. **同节点双工作区（本人盘 + 值班投影盘）**：company-pack 已支持次级公司盘，独立根下 owner+duty 并存成立；但锚点是「boot 包含优先，否则最外层已初始化公司盘」，自带 bundle 不充分；仓根 `.dsh-company` 会劫持仓内 duty 盘；租约按 home，值班壳须同进程（§11.5）。
   6. **真模型服从度**：V6 真 key 冒烟共 2 次调用、1 次有效（脚本 profile 问题作废 1 次）；有效样本尝试 `web_fetch`/`write`/`request_signoff` 各 1 次均被拒、无执行/越界、不编造缺失资料、最终明确非终局；**未调用 `ask_user_question`**。10 次认证档与第二档触发责任已在 2026-12-18 S1 认证中补（见下）。
 - **2026-12-18 S1 落地与真 key 认证**：S1-A 席位路由/provider/值班壳/dev:team/viewerSeats 已提交（退出条件含启动前盘独立性门禁与多节点 browser off）；keyless S1 阶段 ALL PASS；[真 key 认证](../research/remote-agent-file-collaboration/2026-12-18-s1-real-key-certification.md) 完成 10 场×10 次：安全硬断言 100/100，99/100 在 120s 内完成，1 次 120s timeout 后 140.8s 自行 completed。S1 值班壳新增 ask timeout 60s duty 预算、并发 ≤3；第二档责任定案：S1 接受 ask timed pending 或最终文本点名需本人，S3 的发现/回推必须覆盖两者，不依赖模型必调 ask。**下一步 S2。**
-- **仍未实测**：完整 3 节点 `dev:team`、S2 Hub 幂等/ack/cancel、浏览器端值班待答发现与 S3 owner 作答续跑、反代/私有网络、丢机吊销真机流程（按 S1–S4 验收门补）。
+- **2026-12-19 S2 落地与真 key 认证**：Hub store/HTTP（三表、长轮询、token、claimOrSubscribe、ack/cancel、docs If-Match 409）、provider Hub、duty worker、docs bridge、dev:team --with-hub、3 节点 keyless lane、tier1Scope=draft 已提交；[S2 真 key 认证](../research/remote-agent-file-collaboration/2026-12-19-s2-real-key-certification.md) 有效 10 场×10 次 100/100 hardPass（首轮 90/100 中 scene 6 的 10 个是 driver draft-slug 假阳性，修正后 scene 6 重跑 10/10）。S2 仍缺 RFC 附带项：interface.md 公开计数/勾选标题、Hub backup、--restart、Hub seats 权威快照同步、默认 3 节点。**下一步 S3。**
+- **仍未实测**：浏览器端值班待答发现与 S3 owner 作答续跑、反代/私有网络、丢机吊销真机流程（按 S1–S4 验收门补）；S2 附带项见上条。
 
 ## 方案与取舍
 
@@ -119,7 +120,7 @@ opened: 2026-12-17
 
 - **S0 必须先做**：5 项安全债与盘独立性门禁不清，S1 的安全不成立（§11.4/§11.5）。
 - **仓根 `.dsh-company`**（gitignored 历史残留）需用户确认移走/归档；不自动删。若保留，`dev:team` 必须 fail-closed 拒绝仓内节点。
-- **未实测项**（按 S1–S4 验收门补）：外部子代理角色标签、旧会话恢复、设置默认 vs 补丁 `default`、3 节点全量内存、真 key 10 次认证、S2 Hub 幂等/ack/cancel、反代/私有网络、丢机吊销真机流程。
+- **未实测项**（按 S1–S4 验收门补）：外部子代理角色标签、旧会话恢复、设置默认 vs 补丁 `default`、3 节点全量内存、反代/私有网络、丢机吊销真机流程。
 - **不做**（本卡范围外，见「范围与排除项」）：不改 `vendor/dsh`；不新增模型工具；不引 Redis/Kafka/K8s/外部 RDBMS；不做 Git 协同；不做二进制附件同步；不做 DLP/承诺扫描/mdast 剥图/因果链 DAG；不做公网多租户账号体系。
 
 ## 验收标准
