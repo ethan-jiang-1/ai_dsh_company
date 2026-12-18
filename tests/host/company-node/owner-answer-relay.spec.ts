@@ -53,6 +53,7 @@ const textFallbackHistory: DutyOwnerAnswerEventLike[] = [
     data: { turn: 1, message: { id: 'assistant-1', content: [{ type: 'text', text: '这笔折扣需要 CFO 本人签核。' }] } },
   },
   { seq: 3, type: 'turn/end', data: { turn: 1, reason: { kind: 'completed' } } },
+  { seq: 4, type: 'user/message', data: { id: 'owner-msg', content: [], source: { kind: 'user' } } },
 ]
 
 function harness(historyEvents: readonly DutyOwnerAnswerEventLike[]) {
@@ -102,7 +103,7 @@ describe('node-wide owner-answer relay', () => {
     const { emit, stop } = harness(textFallbackHistory)
     try {
       emit({ type: 'turn/start', data: { turn: 2 } })
-      emit({ type: 'user/message', data: { id: 'owner-msg', content: [], source: { kind: 'user' } } })
+      emit({ type: 'user/message', seq: 4, data: { id: 'owner-msg', content: [], source: { kind: 'user' } } })
       emit({
         type: 'assistant/message', data: { turn: 2, message: { content: [{ type: 'text', text: 'FINAL-OWNER-ANSWER' }] } },
       })

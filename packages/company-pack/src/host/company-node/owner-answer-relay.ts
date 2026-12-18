@@ -27,6 +27,7 @@ export interface OwnerAnswerRelaySession {
 export interface OwnerAnswerRelayEvent {
   readonly type: string
   readonly data: unknown
+  readonly seq?: number
 }
 
 export type OwnerAnswerRelayListener = (session: OwnerAnswerRelaySession, event: OwnerAnswerRelayEvent) => void
@@ -68,7 +69,12 @@ export function startOwnerAnswerRelay(options: OwnerAnswerRelayOptions): () => v
         origin = ownerAnswerOrigin(session.snapshotEvents(), mapped.questionReplyCallId)
         answerKey = mapped.questionReplyCallId
       } else if (userMessageSourceKind(event) === 'user') {
-        origin = ownerTextFallbackOrigin(session.snapshotEvents())
+        const snapshot = session.snapshotEvents()
+        const answerSeq = event.seq
+        const beforeAnswer = answerSeq === undefined
+          ? snapshot
+          : snapshot.filter(item => item.seq !== undefined && item.seq < answerSeq)
+        origin = ownerTextFallbackOrigin(beforeAnswer)
         answerKey = mapped.id
       }
       if (origin !== undefined && answerKey !== undefined && state.turn !== undefined) {
