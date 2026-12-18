@@ -65,4 +65,14 @@ describe('companySeats host 服务', () => {
     expect(seats.hub).toEqual({ url: 'http://127.0.0.1:3170', companyId: 'co-test' })
     expect(createCompanySeatsService(join(root, 'missing')).hub).toBeUndefined()
   })
+
+  it('Given collaboration.json 带 tier1Scope draft，Then 服务暴露该角色范围', () => {
+    const ws = workspaceWith('draft', JSON.stringify({
+      enabled: true,
+      self: 'cfo',
+      seats: { ceo: { mode: 'remote', node: 'ceo', url: 'http://127.0.0.1:3171' } },
+      tier1Scope: 'draft',
+    }))
+    expect(createCompanySeatsService(ws).tier1Scope).toBe('draft')
+  })
 })

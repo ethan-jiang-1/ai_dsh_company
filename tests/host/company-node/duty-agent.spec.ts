@@ -139,7 +139,7 @@ afterEach(async () => {
   while (contexts.length > 0) await contexts.pop()!.fiber.dispose()
 })
 
-function fixture() {
+function fixture(options: { readonly tier1Scope?: 'consult-only' | 'draft' } = {}) {
   const agents = new FakeAgents()
   const agentPresets = new FakePresets()
   const sessionPersistence = new FakePersistence()
@@ -156,7 +156,7 @@ function fixture() {
     agentDefaultModel,
     sessionTitle,
   }
-  const port = createDutyAgentPort(services, { dutyWorkspace: '/tmp/duty-workspace' })
+  const port = createDutyAgentPort(services, { dutyWorkspace: '/tmp/duty-workspace', ...options })
   return { port, agents, agentPresets, sessionPersistence, workspaceRegistry, approval, sessionTitle }
 }
 
@@ -218,6 +218,32 @@ describe('Scenario: duty agent port 的真实 DSH 接线', () => {
     expect(f.approval.policies).toHaveLength(1)
     expect(f.sessionTitle.renamed).toHaveLength(1)
     contexts.push(f.agents.resumedAgents[0]!.ctx)
+  })
+
+  it('Given tier1Scope=draft，When 合法自席 draft write/edit，Then 放行；越界写仍拒', async () => {
+    const f = fixture({ tier1Scope: 'draft' })
+    await f.port.ensure({ id: SessionId('duty-draft'), identity, title })
+    const agent = f.agents.createdAgents[0]!
+    const draftPath = '.dsh-company/deliverables/acme/drafts/cfo.md'
+    const write = await agent.ctx.waterfall(
+      'tools/pre-execute',
+      { name: 'write', arguments: { file_path: draftPath } } as ToolExecution,
+      async () => ({ kind: 'allow' }),
+    )
+    expect(write).toEqual({ kind: 'allow' })
+    const edit = await agent.ctx.waterfall(
+      'tools/pre-execute',
+      { name: 'edit', arguments: { file_path: draftPath, old_string: 'a', new_string: 'b' } } as ToolExecution,
+      async () => ({ kind: 'allow' }),
+    )
+    expect(edit).toEqual({ kind: 'allow' })
+    const outside = await agent.ctx.waterfall(
+      'tools/pre-execute',
+      { name: 'write', arguments: { file_path: '.dsh-company/deliverables/acme/final.md' } } as ToolExecution,
+      async () => ({ kind: 'allow' }),
+    )
+    expect(outside).toMatchObject({ kind: 'deny' })
+    contexts.push(agent.ctx)
   })
 
   it('Given 已有 live duty agent，When ensure，Then 不 create/resume，只保持 never 与标题', async () => {

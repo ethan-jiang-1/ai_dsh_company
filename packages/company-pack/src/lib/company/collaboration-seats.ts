@@ -28,17 +28,21 @@ export interface CollaborationHubConfig {
   readonly companyId: string
 }
 
+export type Tier1Scope = 'consult-only' | 'draft'
+
 export interface CollaborationSeatsConfig {
   readonly enabled: boolean
   readonly self?: string
   readonly seats: CollaborationSeatMap
   readonly hub?: CollaborationHubConfig
+  readonly tier1Scope?: Tier1Scope
 }
 
 /** Synchronous read surface consumed by preset expressions. */
 export interface CompanySeatsService {
   readonly self: string | undefined
   readonly hub?: CollaborationHubConfig
+  readonly tier1Scope?: Tier1Scope
   providerFor(seat: string): SeatProvider
   remoteSeat(seat: string): RemoteSeatEndpoint | undefined
 }
@@ -58,6 +62,7 @@ interface ParsedCollaborationRecord {
   readonly self?: unknown
   readonly seats?: unknown
   readonly hub?: unknown
+  readonly tier1Scope?: unknown
 }
 
 interface ParsedSeatEntry {
@@ -127,9 +132,22 @@ export function parseCollaborationSeats(raw: string): CollaborationSeatsParseRes
     }
     hub = { url: item.url, companyId: item.companyId }
   }
+  let tier1Scope: Tier1Scope | undefined
+  if (record.tier1Scope !== undefined) {
+    if (record.tier1Scope !== 'consult-only' && record.tier1Scope !== 'draft') {
+      return { ok: false, error: 'collaboration.json.tier1Scope must be consult-only or draft' }
+    }
+    tier1Scope = record.tier1Scope
+  }
   return {
     ok: true,
-    value: { enabled: true, self: record.self, seats: normalized, ...(hub === undefined ? {} : { hub }) },
+    value: {
+      enabled: true,
+      self: record.self,
+      seats: normalized,
+      ...(hub === undefined ? {} : { hub }),
+      ...(tier1Scope === undefined ? {} : { tier1Scope }),
+    },
   }
 }
 

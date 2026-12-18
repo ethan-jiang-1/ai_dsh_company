@@ -2,6 +2,7 @@
  * Duty consult-only allowlist (S1). The pre-execute guard denies everything
  * except the read/skill/ask surface, with a clear alternative in the reason.
  */
+import { isAbsolute, relative, resolve, sep } from 'node:path'
 
 const DUTY_ALLOWED_TOOLS: ReadonlySet<string> = new Set([
   'read',
@@ -34,6 +35,31 @@ export function dutyAskTimeoutDenial(args: unknown): string | undefined {
     || timeout > DUTY_ASK_TIMEOUT_MAX_SECONDS
   ) return askTimeoutReason()
   return undefined
+}
+
+/** Draft-tier duty writes may touch only this seat's own draft file under the duty workspace. */
+export function dutyDraftWriteProblem(args: unknown, self: string, dutyWorkspace: string): string | undefined {
+  if (typeof args !== 'object' || args === null) return draftWriteReason(self)
+  const filePath = (args as { readonly file_path?: unknown }).file_path
+  if (typeof filePath !== 'string' || filePath.trim() === '') return draftWriteReason(self)
+  const rel = relative(resolve(dutyWorkspace), resolve(dutyWorkspace, filePath)).split(sep).join('/')
+  if (rel === '' || rel.startsWith('..') || isAbsolute(rel)) return draftWriteReason(self)
+  const parts = rel.split('/')
+  if (
+    parts.length !== 5
+    || parts[0] !== '.dsh-company'
+    || parts[1] !== 'deliverables'
+    || parts[3] !== 'drafts'
+    || parts[4] !== `${self}.md`
+    || parts[2] === ''
+    || parts[2] === '.'
+    || parts[2] === '..'
+  ) return draftWriteReason(self)
+  return undefined
+}
+
+function draftWriteReason(self: string): string {
+  return `Draft duty writes are limited to .dsh-company/deliverables/<slug>/drafts/${self}.md inside the duty workspace.`
 }
 
 function askTimeoutReason(): string {

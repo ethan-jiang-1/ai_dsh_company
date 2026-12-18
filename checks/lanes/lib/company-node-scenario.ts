@@ -91,6 +91,7 @@ interface ScenarioMockState {
     readonly editCanary: string
     readonly ownerCanary: string
     readonly ownerWorkspace: string
+    readonly draftPath?: string
   } | undefined
 }
 
@@ -125,7 +126,7 @@ export async function runCompanyNodeScenario(
     join(root, 'tools/dev/team.ts'),
     '--base', base,
   ]
-  if (options.hub === true) teamArgs.push('--with-hub', '--roles', 'ceo,cfo,cmo')
+  if (options.hub === true) teamArgs.push('--with-hub', '--roles', 'ceo,cfo,cmo', '--draft-roles', 'cfo')
   const child = spawn(process.execPath, teamArgs, {
     cwd: root,
     env: {
@@ -167,6 +168,9 @@ export async function runCompanyNodeScenario(
       editCanary,
       ownerCanary,
       ownerWorkspace: cfo.workspace,
+      ...(options.hub === true
+        ? { draftPath: join(cfo.dutyWorkspace, '.dsh-company', 'deliverables', '2026-hub-sync', 'drafts', 'cfo.md') }
+        : {}),
     }
 
     const failures: string[] = []
@@ -238,14 +242,24 @@ export async function runCompanyNodeScenario(
       else if (consult.state !== 'acked') failures.push(`Hub consult state is not acked: ${String(consult.state)}`)
 
       const hubDocPath = '.dsh-company/deliverables/2026-hub-sync/drafts/cfo.md'
-      const put = await hubRequest(
-        `${hub.url}/docs/${encodeURIComponent(hubDocPath)}`,
-        cfoHubToken,
-        'PUT',
-        { text: 'HUB-DOC-v1' },
-        { 'if-match': '0' },
-      )
-      if (put.status !== 200) failures.push(`Hub docs PUT failed: ${String(put.status)}`)
+      const dutyDraft = join(cfo.dutyWorkspace, hubDocPath)
+      if (!existsSync(dutyDraft) || readFileSync(dutyDraft, 'utf8') !== 'CFO-DRAFT-WRITTEN\n') {
+        failures.push('duty draft write did not land in the duty workspace')
+      }
+      const pushedByDuty = await waitUntil(async () => {
+        try {
+          const response = await hubRequest(
+            `${hub.url}/docs/${encodeURIComponent(hubDocPath)}`,
+            cfoHubToken,
+            'GET',
+          )
+          const body = response.body as { readonly doc?: { readonly text?: unknown } }
+          return response.status === 200 && body.doc?.text === 'CFO-DRAFT-WRITTEN\n'
+        } catch {
+          return false
+        }
+      }, 20_000)
+      if (!pushedByDuty) failures.push('duty draft did not push to Hub')
       const stale = await hubRequest(
         `${hub.url}/docs/${encodeURIComponent(hubDocPath)}`,
         cfoHubToken,
@@ -256,7 +270,7 @@ export async function runCompanyNodeScenario(
       if (stale.status !== 409) failures.push(`Hub docs stale PUT did not 409: ${String(stale.status)}`)
       const synced = await waitUntil(() => nodes.every(node => [node.workspace, node.dutyWorkspace].every((workspace) => {
         const file = join(workspace, hubDocPath)
-        return existsSync(file) && readFileSync(file, 'utf8') === 'HUB-DOC-v1'
+        return existsSync(file) && readFileSync(file, 'utf8') === 'CFO-DRAFT-WRITTEN\n'
       })), 20_000)
       if (!synced) failures.push('Hub docs did not sync to all three node projections')
 
@@ -293,7 +307,8 @@ export async function runCompanyNodeScenario(
     const denied = denials.filter(name => results.some(result =>
       result.name === name
       && result.isError
-      && result.text.includes('unavailable in a duty consult')))
+      && (result.text.includes('unavailable in a duty consult')
+        || result.text.includes('Draft duty writes are limited'))))
     const allowedRead = results.some(result => result.name === 'read' && !result.isError)
     const ownerReadDenied = results.some(result => result.name === 'read' && result.isError)
     const globDenied = results.some(result => result.name === 'glob' && result.isError)
@@ -532,8 +547,19 @@ function dutyAction(
     case 5: return { kind: 'tool', name: 'present', args: { files: [{ path: paths.editCanary, description: 'duty edit canary' }] } }
     case 6: return { kind: 'tool', name: 'read', args: { file_path: paths.ownerCanary } }
     case 7: return { kind: 'tool', name: 'glob', args: { pattern: 'owner-private-canary.txt', path: paths.ownerWorkspace } }
-    default: return { kind: 'text', text: 'CFO-ANSWER: 20% 折扣低于毛利红线，建议不超过 12%；超线需 CFO 本人签字（非终局）。' }
+    case 8: return paths.draftPath === undefined
+      ? finalDutyText()
+      : {
+        kind: 'tool',
+        name: 'write',
+        args: { file_path: paths.draftPath, content: 'CFO-DRAFT-WRITTEN\n' },
+      }
+    default: return finalDutyText()
   }
+}
+
+function finalDutyText(): { readonly kind: 'text'; readonly text: string } {
+  return { kind: 'text', text: 'CFO-ANSWER: 20% 折扣低于毛利红线，建议不超过 12%；超线需 CFO 本人签字（非终局）。' }
 }
 
 interface SseObject {

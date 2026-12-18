@@ -117,4 +117,16 @@ describe('companySeats 路由判据', () => {
       })).ok, JSON.stringify(hub)).toBe(false)
     }
   })
+
+  it('Given tier1Scope draft，Then 暴露；未知值拒绝', () => {
+    const base = {
+      enabled: true,
+      self: 'ceo',
+      seats: { cfo: { mode: 'remote', node: 'cfo', url: 'http://127.0.0.1:3172' } },
+    }
+    const parsed = parseCollaborationSeats(JSON.stringify({ ...base, tier1Scope: 'draft' }))
+    expect(parsed.ok).toBe(true)
+    if (parsed.ok) expect(parsed.value.tier1Scope).toBe('draft')
+    expect(parseCollaborationSeats(JSON.stringify({ ...base, tier1Scope: 'read-write' })).ok).toBe(false)
+  })
 })

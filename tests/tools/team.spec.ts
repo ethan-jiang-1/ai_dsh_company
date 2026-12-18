@@ -105,6 +105,12 @@ describe('Scenario: dev:team 协作席位表', () => {
     expect(withHub.hub).toEqual(hub)
     expect(teamCollaboration('ceo', nodes).hub).toBeUndefined()
   })
+
+  it('Given tier1Scope draft，Then collaboration 带该节点范围；默认无该字段', () => {
+    const nodes = [teamNodeLayout(temp(), 'ceo', 4101), teamNodeLayout(temp(), 'cfo', 4102)]
+    expect(teamCollaboration('cfo', nodes, undefined, 'draft').tier1Scope).toBe('draft')
+    expect(teamCollaboration('cfo', nodes).tier1Scope).toBeUndefined()
+  })
 })
 
 describe('Scenario: dev:team 启动前盘独立性门禁', () => {

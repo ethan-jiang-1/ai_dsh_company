@@ -17,6 +17,7 @@ import {
   teamNodePresetPatch,
   type TeamHubConfig,
   type TeamNodeLayout,
+  type TeamTier1Scope,
 } from '../lib/dev/team.ts'
 import {
   applyBootstrap,
@@ -43,6 +44,7 @@ interface Options {
   readonly roles: readonly string[]
   readonly build: boolean
   readonly withHub: boolean
+  readonly draftRoles: readonly string[]
 }
 
 interface RunningNode {
@@ -57,6 +59,7 @@ function parseOptions(argv: readonly string[]): Options {
   let roles = DEFAULT_ROLES
   let build = true
   let withHub = false
+  let draftRoles: string[] = []
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index]
     if (arg === '--base') {
@@ -73,6 +76,11 @@ function parseOptions(argv: readonly string[]): Options {
       build = false
     } else if (arg === '--with-hub') {
       withHub = true
+    } else if (arg === '--draft-roles') {
+      const value = argv[index + 1]
+      if (value === undefined) throw new Error('--draft-roles requires a comma-separated role list')
+      draftRoles = value.split(',').map(role => role.trim()).filter(role => role !== '')
+      index += 1
     } else if (arg === '--help' || arg === '-h') {
       printHelp()
       process.exit(0)
@@ -85,11 +93,14 @@ function parseOptions(argv: readonly string[]): Options {
   for (const role of roles) {
     if (!isRoleId(role)) throw new Error(`unknown company role: ${role}`)
   }
-  return { base, roles, build, withHub }
+  for (const role of draftRoles) {
+    if (!roles.includes(role)) throw new Error(`draft role ${role} is not a team node`)
+  }
+  return { base, roles, build, withHub, draftRoles }
 }
 
 function printHelp(): void {
-  console.log('Usage: pnpm dev:team [--base <dir>] [--roles ceo,cfo] [--no-build] [--with-hub]')
+  console.log('Usage: pnpm dev:team [--base <dir>] [--roles ceo,cfo] [--no-build] [--with-hub] [--draft-roles cfo]')
   console.log('Starts independent company nodes on free 127.0.0.1 ports, writes profiles/token and team.json.')
   console.log('--with-hub also starts the S2 Hub and registers per-node hub tokens.')
 }
@@ -132,6 +143,7 @@ function seedNode(
   token: string,
   hub: TeamHubConfig | undefined,
   hubToken: string | undefined,
+  tier1Scope: TeamTier1Scope | undefined,
 ): void {
   mkdirSync(node.home, { recursive: true })
   mkdirSync(node.logDir, { recursive: true })
@@ -141,7 +153,7 @@ function seedNode(
   seedDisk(node, node.dutyWorkspace, contentDir, pack)
   writeFileSync(
     join(node.workspace, '.dsh-company', 'collaboration.json'),
-    `${JSON.stringify(teamCollaboration(node.role, nodes, hub), null, 2)}\n`,
+    `${JSON.stringify(teamCollaboration(node.role, nodes, hub, tier1Scope), null, 2)}\n`,
   )
   writeFileSync(join(node.home, 'cordis.patch.yml'), teamNodePresetPatch(node.role))
   writeTokenEnvFile(join(node.home, '.env'), token, hubToken)
@@ -304,7 +316,11 @@ async function main(): Promise<void> {
       })
     }
   }
-  for (const node of nodes) seedNode(node, nodes, contentDir, pack, token, hub, hubTokens.get(node.role))
+  const draftRoles = new Set(options.draftRoles)
+  for (const node of nodes) {
+    seedNode(node, nodes, contentDir, pack, token, hub, hubTokens.get(node.role),
+      draftRoles.has(node.role) ? 'draft' : undefined)
+  }
   const problems = teamDiskProblems(nodes)
   if (problems.length > 0) {
     for (const problem of problems) console.error(`dev:team gate: ${problem.role}/${problem.disk} ${problem.code}: ${problem.reason}`)

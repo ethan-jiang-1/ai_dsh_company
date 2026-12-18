@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest'
 import {
   DUTY_ASK_TIMEOUT_MAX_SECONDS,
   dutyAskTimeoutDenial,
+  dutyDraftWriteProblem,
   dutyToolDenialReason,
 } from '../../../packages/company-pack/src/host/company-node/duty-tools.ts'
 
@@ -38,6 +39,28 @@ describe('Scenario: duty ask_user_question 的时间预算', () => {
       const reason = dutyAskTimeoutDenial(args)
       expect(reason, JSON.stringify(args)).toBeDefined()
       expect(reason, JSON.stringify(args)).toContain('60')
+    }
+  })
+})
+
+describe('Scenario: tier1Scope=draft 的写路径归属', () => {
+  it('Given self 的 drafts/<self>.md，Then 允许；其他角色/定稿/meta/越界/空路径拒绝', () => {
+    const workspace = '/tmp/duty-workspace'
+    expect(dutyDraftWriteProblem({ file_path: '.dsh-company/deliverables/acme/drafts/cfo.md' }, 'cfo', workspace)).toBeUndefined()
+    expect(dutyDraftWriteProblem({
+      file_path: '/tmp/duty-workspace/.dsh-company/deliverables/acme/drafts/cfo.md',
+    }, 'cfo', workspace)).toBeUndefined()
+    for (const args of [
+      { file_path: '.dsh-company/deliverables/acme/drafts/cmo.md' },
+      { file_path: '.dsh-company/deliverables/acme/final.md' },
+      { file_path: '.dsh-company/deliverables/acme/meta.md' },
+      { file_path: '.dsh-company/deliverables/acme/drafts/cfo.md/../cmo.md' },
+      { file_path: '../../outside.md' },
+      { file_path: '' },
+      {},
+      null,
+    ]) {
+      expect(dutyDraftWriteProblem(args, 'cfo', workspace), JSON.stringify(args)).toBeDefined()
     }
   })
 })

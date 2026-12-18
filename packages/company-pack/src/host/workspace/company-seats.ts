@@ -30,6 +30,7 @@ export function createCompanySeatsService(workspace: string): CompanySeatsServic
   return Object.freeze({
     self: parsed.value.self,
     ...(parsed.value.hub === undefined ? {} : { hub: parsed.value.hub }),
+    ...(parsed.value.tier1Scope === undefined ? {} : { tier1Scope: parsed.value.tier1Scope }),
     providerFor: (seat: string) => seatProviderFor(parsed.value, seat),
     remoteSeat: (seat: string) => remoteSeatFor(parsed.value, seat),
   })

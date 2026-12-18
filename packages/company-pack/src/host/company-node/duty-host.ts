@@ -38,6 +38,7 @@ export interface RegisterDutyConsultHostOptions {
   readonly ownerWorkspace: string
   readonly hub?: CollaborationHubConfig
   readonly hubToken?: string
+  readonly tier1Scope?: 'consult-only' | 'draft'
 }
 
 export function registerDutyConsultHost(ctx: Context, options: RegisterDutyConsultHostOptions): void {
@@ -85,7 +86,10 @@ export function registerDutyConsultHost(ctx: Context, options: RegisterDutyConsu
       }
       const shell = new DutyShell({
         self,
-        agentPort: createDutyAgentPort(services, { dutyWorkspace }),
+        agentPort: createDutyAgentPort(services, {
+          dutyWorkspace,
+          ...(options.tier1Scope === undefined ? {} : { tier1Scope: options.tier1Scope }),
+        }),
         archivedIds: () => services.workspaceRegistry.archivedSessionIds ?? [],
       })
       const hub = options.hub

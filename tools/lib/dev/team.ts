@@ -32,12 +32,15 @@ export interface TeamCollaboration {
   readonly self: string
   readonly seats: { readonly [seat: string]: TeamCollaborationSeat }
   readonly hub?: TeamHubConfig
+  readonly tier1Scope?: TeamTier1Scope
 }
 
 export interface TeamHubConfig {
   readonly url: string
   readonly companyId: string
 }
+
+export type TeamTier1Scope = 'consult-only' | 'draft'
 
 export function teamNodeLayout(base: string, role: string, port: number): TeamNodeLayout {
   const nodeBase = join(base, role)
@@ -72,6 +75,7 @@ export function teamCollaboration(
   self: string,
   nodes: readonly TeamNodeLayout[],
   hub?: TeamHubConfig,
+  tier1Scope?: TeamTier1Scope,
 ): TeamCollaboration {
   const seats: { [seat: string]: TeamCollaborationSeat } = {}
   for (const node of nodes) {
@@ -82,7 +86,13 @@ export function teamCollaboration(
       url: `http://127.0.0.1:${String(node.port)}`,
     }
   }
-  return { enabled: true, self, seats, ...(hub === undefined ? {} : { hub }) }
+  return {
+    enabled: true,
+    self,
+    seats,
+    ...(hub === undefined ? {} : { hub }),
+    ...(tier1Scope === undefined ? {} : { tier1Scope }),
+  }
 }
 
 /** Per-node home layer: only this seat's company-role preset stays enabled, default = self. */
