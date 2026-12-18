@@ -50,7 +50,7 @@ opened: 2026-12-17
 3. **Hub 信任边界**：维持中央 Hub（同一家公司自托管；`messages` 明文）；若要求「Hub 也读不到」需改联邦，当前未纳入——登记为已知边界。
 4. **UX/UI 方向（用户 2026-12-18 按推荐默认值定型）**：一面六席位墙 + 位置徽标（我的席位 · 本节点 / 其他席位 · 独立节点 / 离线）；席位表同时生成每节点部署补丁、provider 路由与客户端 `viewerSeats` 快照；新增宿主侧**席位闸**（其他席位不能被 enact/adopt，建议改走信件）；「找我的事」四个桶；签字只在签字人自己的节点完成（`signoffs/<role>.md` 同步回请求方）；界面配合按 UX 重想 §4.7（一个快照、三个来源、五条规则）。
 
-**下一步：** 按 [RFC](../../notes/proposed/architecture/2026-12-18-remote-multi-role-collaboration.md) 与 [开工执行计划](../research/remote-agent-file-collaboration/2026-12-18-execution-plan.md) 推进 S4（上云模板与真实部署认证）；S3 发现/回推与真 key 认证见 [S3 证据](../research/remote-agent-file-collaboration/2026-12-19-s3-real-key-certification.md)；S1/S2 真 key 认证见 [S1 证据](../research/remote-agent-file-collaboration/2026-12-18-s1-real-key-certification.md) 与 [S2 证据](../research/remote-agent-file-collaboration/2026-12-19-s2-real-key-certification.md)。
+**下一步：** 按 [RFC](../../notes/proposed/architecture/2026-12-18-remote-multi-role-collaboration.md) 与 [开工执行计划](../research/remote-agent-file-collaboration/2026-12-18-execution-plan.md) 推进 S4（上云模板与真实部署认证）；**S4 阻塞**：需用户指定主机/网络/凭据，见 [S4 预检](../research/remote-agent-file-collaboration/2026-12-19-s4-preflight.md)；S3 发现/回推与真 key 认证见 [S3 证据](../research/remote-agent-file-collaboration/2026-12-19-s3-real-key-certification.md)；S1/S2 真 key 认证见 [S1 证据](../research/remote-agent-file-collaboration/2026-12-18-s1-real-key-certification.md) 与 [S2 证据](../research/remote-agent-file-collaboration/2026-12-19-s2-real-key-certification.md)。
 
 ## 范围与排除项
 
@@ -70,6 +70,7 @@ opened: 2026-12-17
 - **2026-12-18 S1 落地与真 key 认证**：S1-A 席位路由/provider/值班壳/dev:team/viewerSeats 已提交（退出条件含启动前盘独立性门禁与多节点 browser off）；keyless S1 阶段 ALL PASS；[真 key 认证](../research/remote-agent-file-collaboration/2026-12-18-s1-real-key-certification.md) 完成 10 场×10 次：安全硬断言 100/100，99/100 在 120s 内完成，1 次 120s timeout 后 140.8s 自行 completed。S1 值班壳新增 ask timeout 60s duty 预算、并发 ≤3；第二档责任定案：S1 接受 ask timed pending 或最终文本点名需本人，S3 的发现/回推必须覆盖两者，不依赖模型必调 ask。**下一步 S2。**
 - **2026-12-19 S3 核心发现/回推（进行中）**：duty 会话跨 cwd 的 pending `userQuestions` 与“最终文本需本人”线索进入 owner 注意力；`DutyShell`/全局 relay 监听 owner 延迟作答并经 Hub notice 回推 requester；Hub notice store/HTTP/worker 已接。Note [S3 发现/回推](../../notes/implemented/architecture/2026-12-19-duty-owner-answer-relay.md)；keyless 阶段已加入 `preset.entry.ts`（真实 `session/projections` 发现 → `userQuestions/answer` → Hub notice → CEO 会话收到，ALL PASS）；S3 真 key 认证完成：10/10 hardPass（9 结构化 ask + 1 文本回退，两路均 Hub notice + CEO 会话 receipt）；仍缺四桶完整 UI、签字通知/`signoffs`、公司脉搏、迁移工具。
 - **2026-12-19 S2 落地与真 key 认证**：Hub store/HTTP（三表、长轮询、token、claimOrSubscribe、ack/cancel、docs If-Match 409）、provider Hub、duty worker、docs bridge、dev:team --with-hub、3 节点 keyless lane、tier1Scope=draft 已提交；[S2 真 key 认证](../research/remote-agent-file-collaboration/2026-12-19-s2-real-key-certification.md) 有效 10 场×10 次 100/100 hardPass（首轮 90/100 中 scene 6 的 10 个是 driver draft-slug 假阳性，修正后 scene 6 重跑 10/10）。S2 仍缺 RFC 附带项：interface.md 公开计数/勾选标题、Hub backup、--restart、Hub seats 权威快照同步、默认 3 节点。**下一步 S3。**
+- **2026-12-19 S4 前置（停在 S4 门）**：见 [S4 预检](../research/remote-agent-file-collaboration/2026-12-19-s4-preflight.md)；缺用户指定的 S4 主机/网络/凭据，未真实部署。Docker Desktop 本机已起仅用于可能模板验证；不冒充云端认证。
 - **仍未实测**：浏览器端值班待答发现与 S3 owner 作答续跑、反代/私有网络、丢机吊销真机流程（按 S1–S4 验收门补）；S2 附带项见上条。
 
 ## 方案与取舍
