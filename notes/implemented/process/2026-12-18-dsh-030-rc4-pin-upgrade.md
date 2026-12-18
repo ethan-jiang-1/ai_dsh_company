@@ -33,14 +33,19 @@ patch 版本和 `expectedTag` 又分别被 `pack-engines` 与 `fresh-clone.yml` 
 3. **其余上游变化的处置**：user-questions 阻塞超时保留上游默认，本包 timed `ask_user_question`
    与 `PendingQuestion` 读取面兼容，不改协议；Chat preset 收窄不适用于公司自声明 preset；
    app-cast/cua-animations 随 `ui-cua` 关闭不进入公司组合；browser-use 两包仅 package.json
-   版本号变化、源码零 diff，保留原可选 peer 与四角色预设行；`ctx.appCastOverlays` 为新 seam，
+  版本号变化、源码零 diff，保留原可选 peer 与四角色预设行；`ctx.appCastOverlays` 为新 seam，
    本包不消费；vendor 18 包 patch 版本提升采纳。货架判收 = 采纳 cordis 4.2.1 / 禁用 ui-cua 新默认 /
    保留 user-questions 上游默认 / 不采纳 CUA 预览与 Chat 收窄；无新增或退役公司包能力。
+   `tests/host/index/host-loader-and-testkit.spec.ts` 的 patch 代数同步纳入 web-app 的
+   `cua.patch.yml`（先 cua 后 company），否则 `ui-cua` 替换行在单测中会成为无主 patch。
 4. **证据**：人审过程声明与四项复核住
    [2026-12-18-pin-review-dsh-v0.3.0-rc.4.json](../../archived/process/2026-12-18-pin-review-dsh-v0.3.0-rc.4.json)，
    已由 `notes:seal --write` 封存。上一轮 0.3.0-rc.2 毕业决定见
    [2026-12-15-dsh-030-pin-graduation-and-release](2026-12-15-dsh-030-pin-graduation-and-release.md)；
    本轮不改其历史事实，只在本篇续接现行 pin。
+5. **本机构建工作环**：沿用既有 Swift animator 跳过环（`DEVELOPER_DIR=/nonexistent` +
+   `runtime/toolchain-bin` 的 cc/clang wrapper），让 vendor build 的上游 `--check-toolchain` 走
+   "toolchain not installed" 可选跳过路径；公司 pack 已关闭 `ui-cua`，不消费该 animator。
 
 ## 备选方案
 
