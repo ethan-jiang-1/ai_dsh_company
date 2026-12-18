@@ -19,6 +19,9 @@ Docker Desktop 后 daemon 29.1.3 可用），但按 RFC 不能用本机模拟冒
 - `~/.ssh/config` 有若干主机别名（含 `DEV-OCEANUS`、PRD 等），但仓库无“用于 S4”的授权记录。
 - 对 `DEV-OCEANUS` (`3.1.23.222`, `test.pem`) 做只读连通性探针：SSH banner exchange 超时；
   未向其他主机发送写操作。
+- 同轮只读探针：`huibo`（本地 mDNS 名解析失败）、`100.92.184.89`（banner timeout）、
+  `100.108.44.68`（banner timeout）、`1.13.0.45`（connect timeout）均不可达；未向任何主机
+  发送写操作。没有已确认的 S4 目标。
 - Docker CLI `/usr/local/bin/docker` 与 Compose v2.40.3 存在；初始 daemon 未启动，`open -a Docker`
   后 Docker Server 29.1.3 就绪（仅本机）。
 - 没有创建/修改任何 S4 compose、Dockerfile、云端卷或网络。
