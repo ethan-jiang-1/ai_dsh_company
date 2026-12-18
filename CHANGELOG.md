@@ -2,6 +2,13 @@
 
 本文件只记用户/收件人可见的变化；维护者过程证据在 `notes/implemented/` 与 `_dist/release-manifest.json`。
 
+## 0.14.2 — 2026-12-18
+
+### Changed
+
+- **运行时基线升级至 DSH `0.3.0-rc.4`**：同步上游 Computer Use 默认启用、user-questions 阻塞超时、Chat 工具面收窄与 CUA 预览/输入修复；`engines.dsh` 仍为 `>=0.3.0-rc.2 <0.4.0`，`@deepseek-ai/cordis` peer 对齐 4.2.1。
+- **Computer Use 保持默认关闭**：公司角色未声明 CUA，本包在 bundle 层显式关闭 `ui-cua`，避免升级后静默获得 `cua_run_code` 与 `computer-use` skill；需要时仍可在常规设置手动打开。
+
 ## 0.14.1 — 2026-12-16
 
 ### Fixed

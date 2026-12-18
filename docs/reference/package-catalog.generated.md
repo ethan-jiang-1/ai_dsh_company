@@ -5,7 +5,7 @@
 
 ## 1. 包身份与导出面
 
-- **包名**：`dsh-company-pack`（版本 `0.14.1`）
+- **包名**：`dsh-company-pack`（版本 `0.14.2`）
 - **引擎约束**：`node ^24.22.3 || >=26.13.1` · `dsh >=0.3.0-rc.2 <0.4.0`
 
 | 导出子路径 | 产物入口 |
@@ -51,6 +51,7 @@
 | replace | `deepseek-chat-import` | `@deepseek-ai/dsh-deepseek-chat-import` | disabled |
 | replace | `skill-office` | `@deepseek-ai/dsh-skill-office` | disabled |
 | replace | `fs-observation-policy` | `` | override |
+| replace | `ui-cua` | `` | override |
 | replace | `ui-chat` | `@deepseek-ai/dsh-client-ui-chat` | override |
 | replace | `locale` | `@deepseek-ai/dsh-client-locale` | override |
 | replace | `agent-preset-registry` | `@deepseek-ai/dsh-agent-preset-registry` | override |
