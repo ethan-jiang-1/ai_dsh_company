@@ -14,6 +14,8 @@ Status: implemented
 
 > （2026-12-19）
 
+前置：[S1 值班外壳](2026-12-18-company-node-duty-shell.md) · [S2 Hub](2026-12-18-company-hub.md)。
+
 ## 问题
 
 S1/S2 的 owner 注意力只扫同 cwd 会话，值班盘的 `userQuestions` 与“需本人”文本永远不会出现在

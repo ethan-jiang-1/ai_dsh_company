@@ -71,6 +71,6 @@
 根会话归属 ✓×3（cfo/coo/ceo 各自会话写各自稿）、0 spawn、check 违规 0、journal 三在场。
 快照已随真实部署证据移私有归档（2026-10-25）。
 
-## 8. S1 直连节点
+## 8. 多节点（S1–S3）
 
-`company-node` 路由、值班外壳、白名单与 `dev:team` 门禁见 [S1 值班外壳](../../notes/implemented/architecture/2026-12-18-company-node-duty-shell.md)；真 key 已认证。
+S1–S3 机制与认证见 [S3 relay](../../notes/implemented/architecture/2026-12-19-duty-owner-answer-relay.md)；旧单机条款仍适用。
