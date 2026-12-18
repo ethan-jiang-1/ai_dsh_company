@@ -8,7 +8,7 @@ Status: implemented
 
 ## 问题
 
-`vendor/dsh` 从 `dsh-v0.3.0-rc.2` 到 `dsh-v0.3.0-rc.4` 是同一 0.3.0 系列的 102 个上游提交：Computer Use 从
+`vendor/dsh` 从历史 `dsh-v0.3.0-rc.2` 到 `dsh-v0.3.0-rc.4` 是同一 0.3.0 系列的 102 个上游提交：Computer Use 从
 rc.3 起默认开启（`ui-cua.enabled` 与 `offerSkill` 默认 true）、user-questions 增加阻塞超时 API、
 Chat preset 收窄为 Web 搜索/抓取工具、app-cast/CUA 预览与输入修复、vendor 18 个包仅 patch 版本提升
 （含 cordis 4.2.0→4.2.1）。这些变化中，Computer Use 的默认翻转会绕过公司 preset 的自声明工具面，
