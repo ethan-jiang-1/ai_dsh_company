@@ -62,8 +62,8 @@ owner 私有工作区；owner 次日作答也无法把后续结论回推给原�
 - 付出：文本需本人是启发式，可能把一般提到 owner 的句子误标；只有 `duty-` 前缀会话生效；requester
   不在线时 notice 只留 Hub 并警告，不保证再次投递；notice 不自动 ack/清理。
 - 未覆盖（后续 S3 片）：四桶“找我的事”完整 UI、签字通知 / 本节点 `request_signoff` /
-  `signoffs/<role>.md` 同步、公司脉搏、迁移工具、真实 DSH `userQuestions.answer` 的端到端 keyless
-  剧本与 S3 真 key 认证。本 Note 只固定发现与 notice 回推的合同。
+  `signoffs/<role>.md` 同步、公司脉搏、迁移工具与 S3 真 key 认证。本 Note 只固定发现与 notice
+  回推的合同。
 
 ## 验证
 
@@ -75,3 +75,6 @@ owner 私有工作区；owner 次日作答也无法把后续结论回推给原�
   仍回推，文本回退手动回复也回推。
 - `tests/host/hub/hub-store.spec.ts` / `hub-server.spec.ts` / `tests/host/company-node/hub-duty.spec.ts`：
   notice 持久化/幂等/不可 claim/HTTP 认证/worker 回调。
+- `checks/lanes/preset.entry.ts` 的 S3 阶段（真实 dev:team + Hub 三节点 + scripted model）：
+  `session/projections.userQuestions.active(continued)` 发现 → `userQuestions/answer` → Hub notice →
+  CEO 会话收到 `CFO-OWNER-CONFIRMED`；去掉发现/回推任一环，该阶段即红。

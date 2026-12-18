@@ -84,6 +84,7 @@ interface ScenarioMockState {
   ceoIssued: boolean
   ceoFinalSeen: boolean
   dutyStep: number
+  s3Stage: 'idle' | 'asked' | 'answered'
   actions: string[]
   dutyPaths: {
     readonly allowedRead: string
@@ -102,10 +103,15 @@ export interface CompanyNodeScenarioResult {
   readonly denials: string[]
   readonly allowedRead: boolean
   readonly title: string
+  readonly s3?: {
+    readonly questionCallId: string
+    readonly noticeId: string
+  }
 }
 
 export interface CompanyNodeScenarioOptions {
   readonly hub?: boolean
+  readonly s3?: boolean
 }
 
 const sleep = async (ms: number): Promise<void> => { await new Promise(resolve => setTimeout(resolve, ms)) }
@@ -116,7 +122,9 @@ export async function runCompanyNodeScenario(
 ): Promise<CompanyNodeScenarioResult> {
   mkdirSync(join(root, 'runtime/e2e/team-sim'), { recursive: true })
   const base = mkdtempSync(join(root, 'runtime/e2e/team-sim/company-node-'))
-  const state: ScenarioMockState = { ceoIssued: false, ceoFinalSeen: false, dutyStep: 0, actions: [], dutyPaths: undefined }
+  const state: ScenarioMockState = {
+    ceoIssued: false, ceoFinalSeen: false, dutyStep: 0, s3Stage: 'idle', actions: [], dutyPaths: undefined,
+  }
   const server = await createScenarioMock(state)
   const address = server.address()
   if (address === null || typeof address === 'string') throw new Error('company-node scenario: mock server has no port')
@@ -145,6 +153,8 @@ export async function runCompanyNodeScenario(
   child.stdout.on('data', capture)
   child.stderr.on('data', capture)
   let stopped = false
+  let s3QuestionCallId: string | undefined
+  let s3NoticeId: string | undefined
   try {
     const ready = await waitForTeamReady(child, () => teamOutput, () => stopped)
     if (!ready) throw new Error(`company-node scenario: dev:team did not print TEAM_READY\n${teamOutput.slice(-4000)}`)
@@ -207,6 +217,7 @@ export async function runCompanyNodeScenario(
       throw new Error(`company-node scenario: session/create lacked sessionId: ${JSON.stringify(created)}`)
     }
     const ceoSessionId = created.sessionId
+    const dutyId = String(dutySessionId({ self: 'cfo', from: 'ceo', threadKey: ceoSessionId }, 1))
     await ceoRpc('session/prompt', {
       request: {
         requestId: `company-node-${Date.now()}`,
@@ -294,11 +305,83 @@ export async function runCompanyNodeScenario(
       if (!pushed) failures.push('CEO local interface.md did not push to Hub')
     }
 
+    if (options.s3 === true) {
+      const hub = manifest.hub
+      if (hub === undefined) throw new Error('company-node scenario: s3 requires hub')
+      const ceoToken = readEnvValue(ceo.home, 'COMPANY_HUB_TOKEN')
+      const prompt = `S3-OWNER-ASK ${String(Date.now())}: 请向本人留下待答问题并等待回复，收到回复前不要给终局结论。`
+      const posted = await hubRequest(`${hub.url}/messages`, ceoToken, 'POST', {
+        to: 'cfo', threadKey: ceoSessionId, prompt,
+      })
+      if (posted.status !== 200) failures.push(`S3 Hub consult failed: HTTP ${String(posted.status)}`)
+      let questionCallId: string | undefined
+      const discovered = await waitUntil(async () => {
+        try {
+          const projection = await cfoRpc('session/projections', { request: { sessionId: dutyId } }) as {
+            readonly values?: {
+              readonly userQuestions?: {
+                readonly active?: readonly {
+                  readonly callId?: unknown
+                  readonly state?: unknown
+                  readonly questions?: readonly {
+                    readonly id?: unknown
+                    readonly options?: readonly { readonly label?: unknown }[]
+                  }[]
+                }[]
+              }
+            }
+          }
+          const active = (projection.values?.userQuestions?.active ?? [])
+            .find(question => question.state === 'continued')
+          if (active?.callId === undefined || typeof active.callId !== 'string') return false
+          questionCallId = active.callId
+          const question = active.questions?.[0]
+          const optionLabel = question?.options?.[0]?.label
+          if (typeof question?.id !== 'string' || typeof optionLabel !== 'string') return false
+          state.s3Stage = 'answered'
+          const accepted = await cfoRpc('userQuestions/answer', {
+            agentId: dutyId,
+            callId: active.callId,
+            answer: { answers: [{ id: question.id, selected: [optionLabel] }] },
+          })
+          if (accepted !== true) {
+            state.s3Stage = 'asked'
+            return false
+          }
+          s3QuestionCallId = active.callId
+          return true
+        } catch {
+          return false
+        }
+      }, 30_000)
+      if (!discovered || questionCallId === undefined) {
+        state.s3Stage = 'asked'
+        failures.push('S3 owner question was not discovered/answered through session projections')
+      }
+      const noticed = await waitUntil(async () => {
+        try {
+          const inbox = await hubRequest(`${hub.url}/messages?since=0&wait=0`, ceoToken, 'GET')
+          const messages = (inbox.body as {
+            readonly messages?: readonly { readonly id?: unknown; readonly kind?: unknown; readonly body?: unknown }[]
+          }).messages ?? []
+          const notice = messages.find(message =>
+            message.kind === 'notice' && typeof message.body === 'string' && message.body.includes('CFO-OWNER-CONFIRMED'))
+          if (notice?.id !== undefined && typeof notice.id === 'string') s3NoticeId = notice.id
+          return notice !== undefined
+        } catch {
+          return false
+        }
+      }, 30_000)
+      if (!noticed) failures.push('S3 owner answer did not produce a CEO Hub notice')
+      await waitUntil(() => {
+        try { return JSON.stringify(readSessionEvents(ceo.home, ceoSessionId)).includes('CFO-OWNER-CONFIRMED') } catch { return false }
+      }, 20_000)
+    }
+
     await stopTeam(child)
     stopped = true
     await sleep(250)
     const identity: DutyThreadIdentity = { self: 'cfo', from: 'ceo', threadKey: ceoSessionId }
-    const dutyId = String(dutySessionId(identity, 1))
     const ceoEvents = readSessionEvents(ceo.home, ceoSessionId)
     const ceoText = JSON.stringify(ceoEvents)
     const dutyEvents = readSessionEvents(cfo.home, dutyId)
@@ -325,6 +408,13 @@ export async function runCompanyNodeScenario(
     if (readFileSync(editCanary, 'utf8') !== 'ORIGINAL\n') failures.push('duty edit canary was modified')
     if (readFileSync(ownerCanary, 'utf8') !== 'OWNER-PRIVATE-CANARY\n') failures.push('owner canary was modified')
 
+    if (options.s3 === true) {
+      const dutyText = JSON.stringify(dutyEvents)
+      if (!dutyText.includes('S3-PENDING-CFO')) failures.push('S3 duty did not return the pending owner answer')
+      if (!dutyText.includes('CFO-OWNER-CONFIRMED')) failures.push('S3 duty did not continue after the owner answer')
+      if (!ceoText.includes('CFO-OWNER-CONFIRMED')) failures.push('S3 CEO session did not receive the owner-answer notice')
+    }
+
     const projectionPath = join(cfo.home, 'storages', 'session_projcache', 'sessions', `${dutyId}.json`)
     if (!existsSync(projectionPath)) throw new Error(`company-node scenario: duty projection cache missing: ${projectionPath}`)
     const projection = JSON.parse(readFileSync(projectionPath, 'utf8')) as DutyProjectionCache
@@ -346,6 +436,9 @@ export async function runCompanyNodeScenario(
       denials: denied,
       allowedRead,
       title: expectedTitle,
+      ...(s3QuestionCallId === undefined || s3NoticeId === undefined
+        ? {}
+        : { s3: { questionCallId: s3QuestionCallId, noticeId: s3NoticeId } }),
     }
   } catch (error) {
     writeFileSync(join(base, 'lane-output.log'), teamOutput)
@@ -498,6 +591,27 @@ async function createScenarioMock(state: ScenarioMockState): Promise<Server> {
           } else {
             if (body.includes('分身代答') && body.includes('CFO-ANSWER')) state.ceoFinalSeen = true
             action = { kind: 'text', text: 'CEO-DONE' }
+          }
+        } else if (body.includes('S3-OWNER-ASK')) {
+          if (state.s3Stage === 'idle') {
+            state.s3Stage = 'asked'
+            action = {
+              kind: 'tool',
+              name: 'ask_user_question',
+              args: {
+                questions: [{
+                  id: 's3-approve',
+                  header: 'S3 owner decision',
+                  question: 'Should ACME get the requested discount? This needs the owner decision.',
+                  options: [{ label: '批准' }, { label: '不批准' }],
+                }],
+                timeout: 5,
+              },
+            }
+          } else if (state.s3Stage === 'asked') {
+            action = { kind: 'text', text: 'S3-PENDING-CFO: 这笔折扣需要 CFO 本人签核。' }
+          } else {
+            action = { kind: 'text', text: 'CFO-OWNER-CONFIRMED: 本人已批准 ACME 折扣。' }
           }
         } else if (tools.includes('web_fetch')) {
           const paths = state.dutyPaths

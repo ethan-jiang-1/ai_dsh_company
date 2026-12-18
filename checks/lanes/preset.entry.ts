@@ -541,10 +541,14 @@ if (PROFILE === 'company') {
     const result = await runCompanyNodeScenario(ROOT, { hub: true })
     console.log(`    INFO base=${result.base} duty=${result.dutySessionId} title=${result.title}`)
   })
+  await check('S3 company-owner-answer keyless（duty 待答→owner 作答→notice 回推）', async () => {
+    const result = await runCompanyNodeScenario(ROOT, { hub: true, s3: true })
+    console.log(`    INFO base=${result.base} duty=${result.dutySessionId} s3=${JSON.stringify(result.s3)}`)
+  })
 }
 
 const summary = failures.length === 0
-  ? `\npreset-smoke: ALL PASS（${String(ROLES.length)} 个角色 + ${String(SUPPORT_PRESETS.length)} 个非角色 preset 全部可挂载${PROFILE === 'company' ? ' + S1/S2 keyless' : ''}）`
+  ? `\npreset-smoke: ALL PASS（${String(ROLES.length)} 个角色 + ${String(SUPPORT_PRESETS.length)} 个非角色 preset 全部可挂载${PROFILE === 'company' ? ' + S1/S2/S3 keyless' : ''}）`
   : `\npreset-smoke: ${String(failures.length)} FAILURE(S)\n${failures.join('\n')}`
 console.log(summary)
 process.exit(failures.length === 0 ? 0 : 1)
