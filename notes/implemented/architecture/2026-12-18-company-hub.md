@@ -52,6 +52,8 @@ request id 时“重试 vs 新问题”；结果 ack 的 at-least-once/at-most-o
   `PUT /docs/<path>` 用 `If-Match: <version>`；不匹配 409 带 currentVersion；owner token 不符 403。
   `GET /docs?prefix=` 列表 + `GET /docs/<path>` 正文；节点同步先 `lstat` 非软链、写投影后记录版本，
   只 pull/push 归属路径。
+- **S2 的 timeout 边界**：Hub 模式下 DutyShell 的 turn 等待放宽到 30 分钟（S1 直连仍 120s）；
+  provider 不设硬超时，由前台按 updated_at 提示久未答；driver 自身仍有 300s 认证 cap。
 - **provider / worker 接线**：S1 直连 route 保留为无 hub 的兼容路径；有 `collaboration.hub` 时
   provider 走 Hub `claimOrSubscribe` + 长轮询，duty-host 走 Hub worker 取件/回结果，不再用
   进程内 HTTP 直连。120s 超时只在 S1 直连；S2 消息本身没有硬超时，前台显示 updated_at 的

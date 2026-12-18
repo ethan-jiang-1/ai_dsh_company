@@ -91,6 +91,7 @@ export function registerDutyConsultHost(ctx: Context, options: RegisterDutyConsu
           ...(options.tier1Scope === undefined ? {} : { tier1Scope: options.tier1Scope }),
         }),
         archivedIds: () => services.workspaceRegistry.archivedSessionIds ?? [],
+        ...(options.hub === undefined ? {} : { timeoutMs: 30 * 60 * 1000 }),
       })
       const hub = options.hub
       if (hub !== undefined) {
