@@ -15,11 +15,12 @@ import {
   type SubagentRun,
   type SubagentStopReason,
 } from '@deepseek-ai/dsh-subagent'
-import type { RemoteSeatEndpoint } from '../../lib/company/collaboration-seats.ts'
+import type { CollaborationHubConfig, RemoteSeatEndpoint } from '../../lib/company/collaboration-seats.ts'
 
 export const COMPANY_NODE_PROVIDER = 'company-node'
 export const COMPANY_NODE_CONSULT_PATH = '/company-node/consult'
 export const COMPANY_NODE_TOKEN_ENV = 'COMPANY_NODE_TOKEN'
+export const COMPANY_HUB_TOKEN_ENV = 'COMPANY_HUB_TOKEN'
 export const COMPANY_NODE_DEFAULT_TIMEOUT_MS = 120_000
 
 const MAX_DIAGNOSTIC_BYTES = 4096
@@ -28,6 +29,7 @@ const PREFIX_SUFFIX = String.fromCodePoint(0x5206, 0x8eab, 0x4ee3, 0x7b54, 0x20,
 export interface CompanyNodeSeatDirectory {
   readonly self: string | undefined
   remoteSeat(seat: string): RemoteSeatEndpoint | undefined
+  readonly hub?: CollaborationHubConfig
 }
 
 export interface CompanyNodeFetchInit {
@@ -39,10 +41,21 @@ export interface CompanyNodeFetchInit {
 
 export type CompanyNodeFetch = (url: string, init: CompanyNodeFetchInit) => Promise<Response>
 
+export interface CompanyHubFetchInit {
+  readonly method: 'GET' | 'POST'
+  readonly headers: Readonly<Record<string, string>>
+  readonly body?: string
+  readonly signal: AbortSignal
+}
+
+export type CompanyHubFetch = (url: string, init: CompanyHubFetchInit) => Promise<Response>
+
 export interface CompanyNodeProviderOptions {
   readonly seats: CompanyNodeSeatDirectory
   readonly token: () => string | undefined
   readonly fetchImpl?: CompanyNodeFetch
+  readonly hubToken?: () => string | undefined
+  readonly hubFetchImpl?: CompanyHubFetch
   readonly timeoutMs?: number
 }
 
@@ -64,6 +77,12 @@ const CAPABILITIES: SubagentCapabilities = Object.freeze({
 /** Create the provider; registration is separate so tests can pass an explicit fetch. */
 export function createCompanyNodeProvider(options: CompanyNodeProviderOptions): CompanyNodeProvider {
   const fetchImpl: CompanyNodeFetch = options.fetchImpl ?? ((url, init) => fetch(url, init))
+  const hubFetchImpl: CompanyHubFetch = options.hubFetchImpl ?? ((url, init) => fetch(url, {
+    method: init.method,
+    headers: init.headers,
+    ...(init.body === undefined ? {} : { body: init.body }),
+    signal: init.signal,
+  }))
   const timeoutMs = options.timeoutMs ?? COMPANY_NODE_DEFAULT_TIMEOUT_MS
 
   return {
@@ -71,7 +90,7 @@ export function createCompanyNodeProvider(options: CompanyNodeProviderOptions): 
     capabilities: CAPABILITIES,
     inheritsParentContext: false,
     start: (request: ResolvedSubagentStartRequest): Promise<SubagentRun> => {
-      const preflight = preflightConsult(request, options, fetchImpl, timeoutMs)
+      const preflight = preflightConsult(request, options, fetchImpl, hubFetchImpl, timeoutMs)
       return Promise.resolve(preflight)
     },
   }
@@ -95,11 +114,15 @@ function preflightConsult(
   request: ResolvedSubagentStartRequest,
   options: CompanyNodeProviderOptions,
   fetchImpl: CompanyNodeFetch,
+  hubFetchImpl: CompanyHubFetch,
   timeoutMs: number,
 ): SubagentRun {
   if (request.signal.aborted) return errorRun('aborted', 'company-node: consult aborted before start')
   const to = request.agentPreset
   if (typeof to !== 'string' || to === '') return errorRun('error', 'company-node: target seat unavailable')
+  if (options.seats.hub !== undefined) {
+    return preflightHubConsult(request, options, options.seats.hub, to, hubFetchImpl)
+  }
   let endpoint: RemoteSeatEndpoint | undefined
   try {
     endpoint = options.seats.remoteSeat(to)
@@ -136,6 +159,180 @@ function preflightConsult(
 
   const valid: ValidConsult = { from: self, to, endpoint, token, threadKey, prompt }
   return startRun(valid, fetchImpl, timeoutMs, request.signal)
+}
+
+interface ValidHubConsult {
+  readonly from: string
+  readonly to: string
+  readonly hub: CollaborationHubConfig
+  readonly token: string
+  readonly threadKey: string
+  readonly prompt: string
+}
+
+interface HubMessagePayload {
+  readonly id: string
+  readonly state: string
+  readonly result?: { readonly ok?: boolean; readonly text?: string; readonly diagnostic?: string }
+}
+
+function preflightHubConsult(
+  request: ResolvedSubagentStartRequest,
+  options: CompanyNodeProviderOptions,
+  hub: CollaborationHubConfig,
+  to: string,
+  hubFetchImpl: CompanyHubFetch,
+): SubagentRun {
+  const self = options.seats.self
+  if (typeof self !== 'string' || self === '') return errorRun('error', 'company-node: current seat unavailable')
+  let token = ''
+  try {
+    token = options.hubToken?.()?.trim() ?? ''
+  } catch {
+    token = ''
+  }
+  if (token === '') return errorRun('error', 'company-node: hub token unavailable')
+  try {
+    const depth = delegationDepthOf(request.parent)
+    if (typeof request.maxDepth !== 'number' || !Number.isSafeInteger(request.maxDepth) || request.maxDepth < 0) {
+      return errorRun('error', 'company-node: maxDepth is required')
+    }
+    if (depth + 1 > request.maxDepth) {
+      return errorRun('error', `company-node: depth limit exceeded (${String(depth + 1)} > ${String(request.maxDepth)})`)
+    }
+  } catch {
+    return errorRun('error', 'company-node: delegation depth unavailable')
+  }
+  const threadKey = request.parent.session.id
+  if (typeof threadKey !== 'string' || threadKey === '') {
+    return errorRun('error', 'company-node: parent session unavailable')
+  }
+  const prompt = promptText(request.prompt)
+  if (prompt.trim() === '') return errorRun('error', 'company-node: prompt contains no text')
+  return startHubRun({ from: self, to, hub, token, threadKey, prompt }, hubFetchImpl, request.signal)
+}
+
+function startHubRun(
+  consult: ValidHubConsult,
+  fetchImpl: CompanyHubFetch,
+  parentSignal: AbortSignal,
+): SubagentRun {
+  const controller = new AbortController()
+  const signal = AbortSignal.any([parentSignal, controller.signal])
+  let settled = false
+  const result: Promise<SubagentResult> = consultHub(consult, fetchImpl, signal)
+    .catch((): SubagentResult => errorResult('error', `company-node: consult to ${consult.to} failed`))
+    .finally(() => { settled = true })
+  let disposed = false
+  return {
+    id: newRunId(),
+    result,
+    async dispose(): Promise<void> {
+      if (disposed) return
+      disposed = true
+      if (!settled) controller.abort()
+      await result
+    },
+  }
+}
+
+async function consultHub(
+  consult: ValidHubConsult,
+  fetchImpl: CompanyHubFetch,
+  signal: AbortSignal,
+): Promise<SubagentResult> {
+  try {
+    const base = consult.hub.url.replace(/\/+$/u, '')
+    const headers = {
+      authorization: `Bearer ${consult.token}`,
+      'content-type': 'application/json',
+    }
+    let message = parseHubMessage(await hubJson(fetchImpl, `${base}/messages`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ to: consult.to, threadKey: consult.threadKey, prompt: consult.prompt }),
+      signal,
+    }))
+    if (message === undefined) throw new Error('invalid claim response')
+    while (message.state === 'pending' || message.state === 'claimed') {
+      if (signal.aborted) return errorResult('aborted', `company-node: consult to ${consult.to} aborted`)
+      message = parseHubMessage(await hubJson(fetchImpl,
+        `${base}/messages/${encodeURIComponent(message.id)}?wait=25000`,
+        { method: 'GET', headers: { authorization: headers.authorization }, signal },
+      ))
+      if (message === undefined) throw new Error('invalid message response')
+    }
+    if (message.state === 'canceled') return errorResult('aborted', `company-node: consult to ${consult.to} aborted`)
+    if (message.state === 'done' || message.state === 'acked') {
+      const text = message.result?.text
+      if (typeof text !== 'string' || text.trim() === '') throw new Error('returned empty text')
+      await ackHub(fetchImpl, base, consult.token, message.id, signal)
+      const prefix = `[${consult.to} ${PREFIX_SUFFIX}]\n`
+      return {
+        output: [{ type: 'text', text: text.startsWith(prefix) ? text : `${prefix}${text}` }],
+        stopReason: 'completed',
+      }
+    }
+    if (message.state === 'failed') {
+      const diagnostic = message.result?.diagnostic
+      await ackHub(fetchImpl, base, consult.token, message.id, signal)
+      return errorResult('error', `company-node: consult to ${consult.to} failed${typeof diagnostic === 'string' && diagnostic !== '' ? ` (${diagnostic})` : ''}`)
+    }
+    throw new Error(`unexpected hub state ${message.state}`)
+  } catch (error) {
+    if (signal.aborted) return errorResult('aborted', `company-node: consult to ${consult.to} aborted`)
+    const detail = error instanceof Error && error.message !== '' ? `: ${error.message}` : ''
+    return errorResult('error', `company-node: consult to ${consult.to} failed${detail}`)
+  }
+}
+
+async function hubJson(
+  fetchImpl: CompanyHubFetch,
+  url: string,
+  init: CompanyHubFetchInit,
+): Promise<unknown> {
+  const response = await fetchImpl(url, init)
+  if (!response.ok) throw new Error(`HTTP ${String(response.status)}`)
+  return await response.json()
+}
+
+async function ackHub(
+  fetchImpl: CompanyHubFetch,
+  base: string,
+  token: string,
+  id: string,
+  signal: AbortSignal,
+): Promise<void> {
+  await hubJson(fetchImpl, `${base}/messages/${encodeURIComponent(id)}/ack`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${token}` },
+    signal,
+  })
+}
+
+function parseHubMessage(payload: unknown): HubMessagePayload | undefined {
+  const root = asRecord(payload)
+  if (root === undefined) return undefined
+  if (root.ok !== true) return undefined
+  const message = asRecord(root.message)
+  if (message === undefined) return undefined
+  if (typeof message.id !== 'string' || typeof message.state !== 'string') return undefined
+  const rawResult = asRecord(message.result)
+  if (rawResult === undefined) return { id: message.id, state: message.state }
+  return {
+    id: message.id,
+    state: message.state,
+    result: {
+      ...(typeof rawResult.ok === 'boolean' ? { ok: rawResult.ok } : {}),
+      ...(typeof rawResult.text === 'string' ? { text: rawResult.text } : {}),
+      ...(typeof rawResult.diagnostic === 'string' ? { diagnostic: rawResult.diagnostic } : {}),
+    },
+  }
+}
+
+function asRecord(value: unknown): { readonly [key: string]: unknown } | undefined {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined
+  return value as { readonly [key: string]: unknown }
 }
 
 function startRun(

@@ -23,15 +23,22 @@ export interface CollaborationSeatMap {
   readonly [seat: string]: CollaborationSeatEntry
 }
 
+export interface CollaborationHubConfig {
+  readonly url: string
+  readonly companyId: string
+}
+
 export interface CollaborationSeatsConfig {
   readonly enabled: boolean
   readonly self?: string
   readonly seats: CollaborationSeatMap
+  readonly hub?: CollaborationHubConfig
 }
 
 /** Synchronous read surface consumed by preset expressions. */
 export interface CompanySeatsService {
   readonly self: string | undefined
+  readonly hub?: CollaborationHubConfig
   providerFor(seat: string): SeatProvider
   remoteSeat(seat: string): RemoteSeatEndpoint | undefined
 }
@@ -50,6 +57,7 @@ interface ParsedCollaborationRecord {
   readonly enabled?: unknown
   readonly self?: unknown
   readonly seats?: unknown
+  readonly hub?: unknown
 }
 
 interface ParsedSeatEntry {
@@ -105,9 +113,23 @@ export function parseCollaborationSeats(raw: string): CollaborationSeatsParseRes
       normalized[seat] = { mode: 'local' }
     }
   }
+  let hub: CollaborationHubConfig | undefined
+  if (record.hub !== undefined) {
+    if (typeof record.hub !== 'object' || record.hub === null || Array.isArray(record.hub)) {
+      return { ok: false, error: 'collaboration.json.hub must be an object' }
+    }
+    const item = record.hub as { readonly url?: unknown; readonly companyId?: unknown }
+    if (typeof item.url !== 'string' || !isHttpUrl(item.url)) {
+      return { ok: false, error: 'collaboration.json.hub.url must be an http(s) URL' }
+    }
+    if (typeof item.companyId !== 'string' || item.companyId.trim() === '') {
+      return { ok: false, error: 'collaboration.json.hub.companyId must be a non-empty string' }
+    }
+    hub = { url: item.url, companyId: item.companyId }
+  }
   return {
     ok: true,
-    value: { enabled: true, self: record.self, seats: normalized },
+    value: { enabled: true, self: record.self, seats: normalized, ...(hub === undefined ? {} : { hub }) },
   }
 }
 

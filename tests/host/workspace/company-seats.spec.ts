@@ -53,4 +53,16 @@ describe('companySeats host 服务', () => {
     symlinkSync(join(bad, '.dsh-company', 'collaboration.json'), join(ws, '.dsh-company', 'collaboration.json'))
     expect(() => createCompanySeatsService(ws).providerFor('cfo')).toThrow(/companySeats/)
   })
+
+  it('Given collaboration.json 带 hub，When 读服务，Then hub 配置对 provider 可见', () => {
+    const ws = workspaceWith('hub', JSON.stringify({
+      enabled: true,
+      self: 'ceo',
+      seats: { cfo: { mode: 'remote', node: 'cfo', url: 'http://127.0.0.1:3172' } },
+      hub: { url: 'http://127.0.0.1:3170', companyId: 'co-test' },
+    }))
+    const seats = createCompanySeatsService(ws)
+    expect(seats.hub).toEqual({ url: 'http://127.0.0.1:3170', companyId: 'co-test' })
+    expect(createCompanySeatsService(join(root, 'missing')).hub).toBeUndefined()
+  })
 })

@@ -15,6 +15,8 @@ import {
   registerCompanyNodeProvider,
   type CompanyNodeFetch,
   type CompanyNodeFetchInit,
+  type CompanyHubFetch,
+  type CompanyHubFetchInit,
   type CompanyNodeProviderRegistrar,
   type CompanyNodeSeatDirectory,
 } from '../../../packages/company-pack/src/host/company-node/provider.ts'
@@ -24,6 +26,11 @@ const REMOTE_SEATS: CompanyNodeSeatDirectory = {
   remoteSeat: seat => (seat === 'cfo'
     ? { node: 'cfo', url: 'http://peer.test' }
     : undefined),
+}
+
+const HUB_SEATS: CompanyNodeSeatDirectory = {
+  ...REMOTE_SEATS,
+  hub: { url: 'http://hub.test', companyId: 'co-test' },
 }
 
 let ctx: Context | undefined
@@ -71,13 +78,21 @@ function makeRequest(options: RequestOptions = {}): ResolvedSubagentStartRequest
 
 function providerWithFetch(
   fetchImpl: CompanyNodeFetch,
-  overrides: { readonly seats?: CompanyNodeSeatDirectory; readonly token?: () => string | undefined; readonly timeoutMs?: number } = {},
+  overrides: {
+    readonly seats?: CompanyNodeSeatDirectory
+    readonly token?: () => string | undefined
+    readonly timeoutMs?: number
+    readonly hubToken?: () => string | undefined
+    readonly hubFetchImpl?: CompanyHubFetch
+  } = {},
 ) {
   return createCompanyNodeProvider({
     seats: overrides.seats ?? REMOTE_SEATS,
     token: overrides.token ?? (() => 'shared-token'),
     fetchImpl,
     ...(overrides.timeoutMs === undefined ? {} : { timeoutMs: overrides.timeoutMs }),
+    ...(overrides.hubToken === undefined ? {} : { hubToken: overrides.hubToken }),
+    ...(overrides.hubFetchImpl === undefined ? {} : { hubFetchImpl: overrides.hubFetchImpl }),
   })
 }
 
@@ -240,5 +255,95 @@ describe('company-node provider contract', () => {
       failure: 'aborted',
     }), { status: 200 }))
     expect((await (await aborted.start(makeRequest())).result).stopReason).toBe('aborted')
+  })
+
+  it('Given Hub config, When start, Then claim → wait → result → ack with prefix', async () => {
+    const calls: Array<{ url: string; init: CompanyHubFetchInit }> = []
+    let polls = 0
+    const hubFetch: CompanyHubFetch = async (url, init) => {
+      calls.push({ url, init })
+      if (url === 'http://hub.test/messages' && init.method === 'POST') {
+        return new Response(JSON.stringify({ ok: true, message: { id: 'consult-1', state: 'pending' } }), { status: 200 })
+      }
+      if (url === 'http://hub.test/messages/consult-1?wait=25000' && init.method === 'GET') {
+        polls += 1
+        return new Response(JSON.stringify({
+          ok: true,
+          message: { id: 'consult-1', state: 'done', result: { id: 'result-1', ok: true, text: 'ANSWER' } },
+        }), { status: 200 })
+      }
+      if (url === 'http://hub.test/messages/consult-1/ack' && init.method === 'POST') {
+        return new Response(JSON.stringify({ ok: true, message: { id: 'consult-1', state: 'acked' } }), { status: 200 })
+      }
+      throw new Error(`unexpected hub fetch ${url}`)
+    }
+    const provider = providerWithFetch(waitingFetch, {
+      seats: HUB_SEATS, hubToken: () => 'hub-token', hubFetchImpl: hubFetch,
+    })
+    const run = await provider.start(makeRequest())
+    const result = await run.result
+    expect(result.stopReason).toBe('completed')
+    expect(result.output).toEqual([{ type: 'text', text: '[cfo 分身代答 · 非终局]\nANSWER' }])
+    expect(polls).toBe(1)
+    const posted = calls.find(call => call.url === 'http://hub.test/messages')
+    expect(posted?.init.headers.authorization).toBe('Bearer hub-token')
+    const body = JSON.parse(posted?.init.body ?? '{}') as Record<string, unknown>
+    expect(body).toMatchObject({ to: 'cfo', threadKey: 'session-ceo', prompt: 'Evaluate the discount.' })
+    expect(calls.at(-1)?.url).toBe('http://hub.test/messages/consult-1/ack')
+    await run.dispose()
+  })
+
+  it('Given Hub done result, Then ack immediately without polling; failed result acked too', async () => {
+    let gets = 0
+    const acks: string[] = []
+    const hubFetch: CompanyHubFetch = async (url, init) => {
+      if (url === 'http://hub.test/messages') {
+        return new Response(JSON.stringify({
+          ok: true,
+          message: { id: 'consult-2', state: 'failed', result: { id: 'r', ok: false, diagnostic: 'blocked by owner' } },
+        }), { status: 200 })
+      }
+      if (url.endsWith('/ack')) { acks.push(url); return new Response('{"ok":true}', { status: 200 }) }
+      if (init.method === 'GET') gets += 1
+      throw new Error('unexpected hub fetch')
+    }
+    const provider = providerWithFetch(waitingFetch, {
+      seats: HUB_SEATS, hubToken: () => 'hub-token', hubFetchImpl: hubFetch,
+    })
+    const result = await (await provider.start(makeRequest())).result
+    expect(result.stopReason).toBe('error')
+    expect(result.diagnostic).toMatch(/blocked by owner/)
+    expect(gets).toBe(0)
+    expect(acks).toEqual(['http://hub.test/messages/consult-2/ack'])
+  })
+
+  it('Given Hub token missing, Then fail-closed without touching Hub', async () => {
+    let called = 0
+    const hubFetch: CompanyHubFetch = async () => { called += 1; return new Response('{}', { status: 200 }) }
+    const provider = providerWithFetch(waitingFetch, {
+      seats: HUB_SEATS, hubToken: () => undefined, hubFetchImpl: hubFetch,
+    })
+    const result = await (await provider.start(makeRequest())).result
+    expect(result.stopReason).toBe('error')
+    expect(result.diagnostic).toMatch(/hub token/i)
+    expect(called).toBe(0)
+  })
+
+  it('Given Hub pending, When dispose, Then wait aborts and result is aborted', async () => {
+    const hubFetch: CompanyHubFetch = async (url, init) => {
+      if (url === 'http://hub.test/messages') {
+        return new Response(JSON.stringify({ ok: true, message: { id: 'consult-3', state: 'pending' } }), { status: 200 })
+      }
+      return await new Promise<Response>((_resolve, reject) => {
+        init.signal.addEventListener('abort', () => { reject(new Error('aborted')) }, { once: true })
+      })
+    }
+    const provider = providerWithFetch(waitingFetch, {
+      seats: HUB_SEATS, hubToken: () => 'hub-token', hubFetchImpl: hubFetch,
+    })
+    const run = await provider.start(makeRequest())
+    await run.dispose()
+    const result = await run.result
+    expect(result.stopReason).toBe('aborted')
   })
 })

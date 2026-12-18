@@ -93,4 +93,28 @@ describe('companySeats 路由判据', () => {
     expect(remoteSeatFor(parsed.value, 'coo')).toBeUndefined()
     expect(remoteSeatFor(LEGACY_COLLABORATION_SEATS, 'cfo')).toBeUndefined()
   })
+
+  it('Given hub url/companyId，When 解析，Then 暴露 hub；坏 hub 拒绝', () => {
+    const parsed = parseCollaborationSeats(JSON.stringify({
+      enabled: true,
+      self: 'ceo',
+      seats: { cfo: { mode: 'remote', node: 'cfo', url: 'http://127.0.0.1:3172' } },
+      hub: { url: 'http://127.0.0.1:3170', companyId: 'co-test' },
+    }))
+    expect(parsed.ok).toBe(true)
+    if (parsed.ok) expect(parsed.value.hub).toEqual({ url: 'http://127.0.0.1:3170', companyId: 'co-test' })
+    for (const hub of [
+      { url: 'not-a-url', companyId: 'co-test' },
+      { url: 'http://127.0.0.1:3170' },
+      { url: 'http://127.0.0.1:3170', companyId: '' },
+      null,
+    ]) {
+      expect(parseCollaborationSeats(JSON.stringify({
+        enabled: true,
+        self: 'ceo',
+        seats: { cfo: { mode: 'remote', node: 'cfo', url: 'http://127.0.0.1:3172' } },
+        hub,
+      })).ok, JSON.stringify(hub)).toBe(false)
+    }
+  })
 })

@@ -35,7 +35,7 @@ import { registerPrdCommand } from './host/commands/prd-command.ts'
 import { registerPrdGate } from './host/commands/prd-gate.ts'
 import { registerWorkspaceFence } from './host/fs/workspace-fence.ts'
 import { registerCompanySeats } from './host/workspace/company-seats.ts'
-import { COMPANY_NODE_TOKEN_ENV, registerCompanyNodeProvider } from './host/company-node/provider.ts'
+import { COMPANY_HUB_TOKEN_ENV, COMPANY_NODE_TOKEN_ENV, registerCompanyNodeProvider } from './host/company-node/provider.ts'
 import { registerDutyConsultHost } from './host/company-node/duty-host.ts'
 import { registerToolOutputSanitizer } from './host/fs/tool-output-sanitizer.ts'
 import { registerDutyToolGuard } from './host/delegation/duty-tool-guard.ts'
@@ -122,6 +122,7 @@ export async function apply(ctx: Context, config: HostConfig = {}): Promise<void
     registerCompanyNodeProvider(scope.subagents, {
       seats: companySeats,
       token: () => process.env[COMPANY_NODE_TOKEN_ENV],
+      hubToken: () => process.env[COMPANY_HUB_TOKEN_ENV],
     })
   })
   registerDutyConsultHost(ctx, {
