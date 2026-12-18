@@ -308,7 +308,7 @@ describe('company client apply through the whole-client tier', () => {
       updatedAt: 1000,
     })
     await vi.waitFor(() => {
-      expect(readCount).toBe(1)
+      expect(readCount).toBe(2)
       expect(identityStore!.get()).toEqual({
         company: 'Cold Boot Inc',
         productName: 'Cold Brand',
@@ -316,7 +316,7 @@ describe('company client apply through the whole-client tier', () => {
         timeZone: '',
       })
     })
-    expect(readSessionIds).toEqual(['s-cold-boot-1'])
+    expect(readSessionIds).toEqual(['s-cold-boot-1', 's-cold-boot-1'])
     try { (client.ctx.get('uiWorkspace') as { openSession(id: string): void }).openSession('s-cold-boot-1') } catch { /* ok */ }
 
     // Removing the only session triggers target === undefined -> identityStore.reset()
@@ -871,4 +871,49 @@ describe('company client apply through the whole-client tier', () => {
     expect(standard.cultivate, 'standard 不出现培养').toBe(false)
     retained.release()
   })
+})
+
+test('S1 viewerSeats 经既有 workspaceFiles 通道读取 collaboration.json 并广播给 HQ', async ({ mock, start }) => {
+  const readPaths: string[] = []
+  mock.load({
+    unary: {
+      'workspaceFiles/read': (_sessionId: unknown, path: unknown) => {
+        const text = typeof path === 'string' ? path : ''
+        readPaths.push(text)
+        if (text.includes('collaboration.json')) {
+          return ok({
+            text: JSON.stringify({
+              enabled: true,
+              self: 'cfo',
+              seats: { ceo: { mode: 'remote', node: 'ceo', url: 'http://127.0.0.1:3191' } },
+            }),
+            eof: true,
+          })
+        }
+        return ok({ text: '', eof: true })
+      },
+    },
+    stream: { 'session/follow': frames([]) },
+  })
+  const client = await start()
+  const sessions = asSessionsFace(client.ctx.get('sessions'))
+  expect(sessions).toBeDefined()
+  sessions!.handleSessionAdded({
+    sessionId: 's-viewer-seats',
+    cwd: '/tmp/ws-viewer-seats',
+    running: false,
+    blank: false,
+    updatedAt: 1000,
+  })
+  const slots = client.ctx.get('slots') as SlotsRegistry
+  const mainEntry = slots.entries('main').find(entry => entry.options.key === COMPANY_HQ_PANEL_ID)
+  const injected = mainEntry?.inject?.('s-viewer-seats') as {
+    readonly viewerSeatsStore?: { get(): { readonly mode?: unknown; readonly primarySeat?: unknown; readonly self?: unknown } }
+  } | undefined
+  await vi.waitFor(() => {
+    expect(readPaths.some(path => path.includes('collaboration.json'))).toBe(true)
+    expect(injected?.viewerSeatsStore?.get().mode).toBe('multi-node')
+  })
+  expect(injected?.viewerSeatsStore?.get().self).toBe('cfo')
+  expect(injected?.viewerSeatsStore?.get().primarySeat).toBe('cfo')
 })

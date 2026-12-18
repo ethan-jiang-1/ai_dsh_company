@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import { companyLogger } from '../logging/host-observability.ts'
 import { companyDiskIndependenceProblem } from '../workspace/company-disk-independence.ts'
+import { companyPresetIsolationProblem } from '../../lib/company/viewer-seats.ts'
 import { registerCompanyNodeConsultRoute, type ConsultWebServer } from './consult-http.ts'
 import {
   createDutyAgentPort,
@@ -62,18 +63,36 @@ export function registerDutyConsultHost(ctx: Context, options: RegisterDutyConsu
     const services = readDutyAgentServices(scope)
     if (webServer === undefined) return
     if (services === undefined) return
-    const shell = new DutyShell({
-      self,
-      agentPort: createDutyAgentPort(services, { dutyWorkspace }),
-      archivedIds: () => services.workspaceRegistry.archivedSessionIds ?? [],
+    void (async () => {
+      let roster: readonly { readonly id?: unknown; readonly broken?: unknown }[]
+      try {
+        roster = await services.agentPresets.list()
+      } catch {
+        companyLogger(ctx, 'company-node').warn('company-node: company preset roster unavailable; consult route not registered')
+        return
+      }
+      const isolation = companyPresetIsolationProblem(self, roster, services.agentPresets.defaultId)
+      if (isolation !== undefined) {
+        companyLogger(ctx, 'company-node').warn(
+          `company-node: company preset isolation failed (${isolation}); consult route not registered`,
+        )
+        return
+      }
+      const shell = new DutyShell({
+        self,
+        agentPort: createDutyAgentPort(services, { dutyWorkspace }),
+        archivedIds: () => services.workspaceRegistry.archivedSessionIds ?? [],
+      })
+      scope.effect(
+        () => registerCompanyNodeConsultRoute(webServer, {
+          token: process.env[COMPANY_NODE_TOKEN_ENV],
+          consult: input => shell.consult(input),
+        }),
+        'company-node: consult route',
+      )
+    })().catch((error: unknown) => {
+      companyLogger(ctx, 'company-node').warn(`company-node: consult route registration failed: ${String(error)}`)
     })
-    scope.effect(
-      () => registerCompanyNodeConsultRoute(webServer, {
-        token: process.env[COMPANY_NODE_TOKEN_ENV],
-        consult: input => shell.consult(input),
-      }),
-      'company-node: consult route',
-    )
   })
 }
 

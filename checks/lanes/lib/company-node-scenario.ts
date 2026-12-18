@@ -18,6 +18,7 @@ import {
   dutyWorkspaceTitle,
   type DutyThreadIdentity,
 } from '../../../packages/company-pack/src/host/company-node/duty-sessions.ts'
+import { isRoleId } from '../../../packages/company-pack/src/lib/shared/role-copy.ts'
 import { companyCookie, companyRpc } from '../../../tools/lib/probe/probe-web.ts'
 
 interface TeamNode {
@@ -147,19 +148,41 @@ export async function runCompanyNodeScenario(root: string): Promise<CompanyNodeS
       ownerWorkspace: cfo.workspace,
     }
 
-    const ceoUrl = new URL(ceo.url)
-    const token = ceoUrl.searchParams.get('token')
-    if (token === null) throw new Error('company-node scenario: team.json CEO URL lacks token')
-    const baseUrl = ceoUrl.origin
-    const cookie = await companyCookie({ fetch: globalThis.fetch, base: baseUrl, token, onEmptyCookie: 'throw' })
-    const rpcFactory = companyRpc({ fetch: globalThis.fetch, base: baseUrl, cookie, prefix: 'company-node-', dumpBodyOnError: true })
-    const rpc = (endpoint: string, args: Record<string, unknown>): Promise<unknown> => rpcFactory(endpoint, args)
-    const created = (await rpc('session/create', { request: { cwd: ceo.workspace, agentPreset: 'ceo' } })) as { sessionId?: unknown }
+    const failures: string[] = []
+    type Rpc = (endpoint: string, args: Record<string, unknown>) => Promise<unknown>
+    const rpcFor = async (node: TeamNode): Promise<Rpc> => {
+      const nodeUrl = new URL(node.url)
+      const nodeToken = nodeUrl.searchParams.get('token')
+      if (nodeToken === null) throw new Error(`company-node scenario: ${node.role} URL lacks token`)
+      const cookie = await companyCookie({ fetch: globalThis.fetch, base: nodeUrl.origin, token: nodeToken, onEmptyCookie: 'throw' })
+      const factory = companyRpc({ fetch: globalThis.fetch, base: nodeUrl.origin, cookie, prefix: 'company-node-', dumpBodyOnError: true })
+      return (endpoint, args) => factory(endpoint, args)
+    }
+    const ceoRpc = await rpcFor(ceo)
+    const cfoRpc = await rpcFor(cfo)
+    const checkRoleIsolation = async (node: TeamNode, rpc: Rpc): Promise<void> => {
+      const roster = await rpc('agentPresets/list', {}) as {
+        presets?: readonly { readonly id?: unknown; readonly isDefault?: unknown; readonly broken?: unknown }[]
+      }
+      const roleRows = (roster.presets ?? []).filter(row => typeof row.id === 'string' && isRoleId(row.id))
+      if (roleRows.length !== 1 || roleRows[0]?.id !== node.role) {
+        failures.push(`${node.role} role presets not isolated: ${roleRows.map(row => String(row.id)).join(',')}`)
+      }
+      if (!roleRows.some(row => row.id === node.role && row.isDefault === true)) {
+        failures.push(`${node.role} default agent preset is not self`)
+      }
+      if (roleRows.some(row => row.id === node.role && row.broken !== undefined)) {
+        failures.push(`${node.role} own preset is broken`)
+      }
+    }
+    await checkRoleIsolation(ceo, ceoRpc)
+    await checkRoleIsolation(cfo, cfoRpc)
+    const created = (await ceoRpc('session/create', { request: { cwd: ceo.workspace, agentPreset: 'ceo' } })) as { sessionId?: unknown }
     if (typeof created.sessionId !== 'string' || created.sessionId === '') {
       throw new Error(`company-node scenario: session/create lacked sessionId: ${JSON.stringify(created)}`)
     }
     const ceoSessionId = created.sessionId
-    await rpc('session/prompt', {
+    await ceoRpc('session/prompt', {
       request: {
         requestId: `company-node-${Date.now()}`,
         sessionId: ceoSessionId,
@@ -193,7 +216,6 @@ export async function runCompanyNodeScenario(root: string): Promise<CompanyNodeS
     const globDenied = results.some(result => result.name === 'glob' && result.isError)
     const turnCompleted = dutyEvents.some(event => event.type === 'turn/end'
       && event.data?.reason?.kind === 'completed')
-    const failures: string[] = []
     if (denied.length !== denials.length) failures.push(`expected denials for ${denials.join(',')}; got ${denied.join(',')}`)
     if (results.filter(result => result.name === 'read' && !result.isError).length === 0) failures.push('allowed shared read was not granted')
     if (!ownerReadDenied) failures.push('owner-workspace read was not denied')

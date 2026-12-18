@@ -25,6 +25,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { en, zh, type CompanyKey, type CompanyT } from '../../../packages/company-pack/src/client/locales.ts'
 import { createStartupStore } from '../../../packages/company-pack/src/client/contract/startup-store.ts'
+import { createViewerSeatsStore } from '../../../packages/company-pack/src/client/contract/viewer-seats.ts'
 import {
   clearHiddenWorkshopSidebarRows,
   syncHiddenWorkshopSidebarRows,
@@ -99,6 +100,87 @@ const emptyCultivationFiles = () => ({
   readHead: vi.fn(async () => null),
   listRecords: vi.fn(async () => ({ ok: true as const, names: [] })),
   readRecord: vi.fn(async () => null),
+})
+
+it('S1 viewerSeats：旧单机 DOM 零差异；多节点只显示位置徽标与 self 的本地动作', async () => {
+  const hqStore = createHqSectionStore()
+  const startRoleSession = vi.fn()
+  const startStarterMotion = vi.fn()
+  const host = document.createElement('div')
+  document.body.append(host)
+  const root = createRoot(host)
+  const viewerSeatsStore = createViewerSeatsStore()
+  const sharedProps = (tDict: Record<CompanyKey, string>) => hqPageProps({
+    t: makeT(tDict),
+    useHqSection: <S>(sel: (v: HqSection) => S) => sel(hqStore.store.getSnapshot()),
+    useAttentionItems: <S>(sel: (v: readonly unknown[]) => S) => sel([]),
+    selectSection: (s: HqSection) => { hqStore.select(s) },
+    returnToChat: vi.fn(),
+    openSession: vi.fn(),
+    startRoleSession,
+    openRoleProfile: vi.fn(),
+    startStarterMotion,
+    openMotion: vi.fn(),
+    useSessions: <S>(sel: (v: { byId: Record<string, unknown>; projectionsBySession: Record<string, unknown> }) => S) =>
+      sel({ byId: {}, projectionsBySession: {} }),
+    sessions: { retain: vi.fn(), create: vi.fn() },
+    cultivationFiles: emptyCultivationFiles(),
+    cultivationActions: () => ({ run: vi.fn(async () => ({ ok: true as const, text: 'ok' })) }),
+    followEvents: async function* () {},
+    readLedger: vi.fn(async () => ({ ok: true as const, text: '' })),
+    readCatalog: vi.fn(async () => ({ ok: true as const, text: '' })),
+    contextSources: vi.fn(emptyContextSources),
+    openContext: vi.fn(async () => ({ ok: true as const })),
+    openFinal: vi.fn(),
+    startupStore: createStartupStore(),
+    loadStartup: vi.fn(async () => {}),
+    saveStartup: vi.fn(async () => ({ ok: true as const })),
+    resetStartup: vi.fn(async () => ({ ok: true as const })),
+    renderSlot: () => null,
+    SessionProvider: passthroughSessionProvider,
+  })
+  const render = async (tDict: Record<CompanyKey, string>, withStore: boolean): Promise<void> => {
+    await act(async () => {
+      root.render(createElement(CompanyHqPage, {
+        ...sharedProps(tDict),
+        ...(withStore ? { viewerSeatsStore } : {}),
+      }))
+    })
+  }
+
+  try {
+    hqStore.select('cultivation')
+    await render(zh, false)
+    const legacyWithoutStore = host.innerHTML
+    await render(zh, true)
+    expect(host.innerHTML).toBe(legacyWithoutStore)
+    expect(host.querySelectorAll('[data-hq-exec-card]')).toHaveLength(6)
+    expect(host.querySelector('[data-hq-seat-position]')).toBeNull()
+
+    expect(viewerSeatsStore.applyText(JSON.stringify({
+      enabled: true,
+      self: 'cfo',
+      seats: { ceo: { mode: 'remote', node: 'ceo', url: 'http://127.0.0.1:3191' } },
+    }))).toBe(true)
+    await render(zh, true)
+    expect(host.querySelectorAll('[data-hq-exec-card]')).toHaveLength(6)
+    expect(host.querySelector('[data-hq-seat-position="cfo"]')?.textContent).toContain(zh['hq.execSeatSelf'])
+    expect(host.querySelector('[data-hq-seat-position="ceo"]')?.getAttribute('data-position')).toBe('remote')
+    expect(host.querySelector('[data-hq-seat-position="ceo"]')?.textContent).toContain(zh['hq.execSeatRemote'])
+    expect(host.querySelector('[data-hq-start-role="cfo"]')).not.toBeNull()
+    expect(host.querySelector('[data-hq-start-role="ceo"]')).toBeNull()
+    expect(host.querySelector('[data-hq-role-profile="ceo"]')).not.toBeNull()
+
+    hqStore.select('overview')
+    await render(zh, true)
+    const starter = host.querySelector('[data-hq-starter-launch]') as HTMLButtonElement
+    expect(starter).not.toBeNull()
+    act(() => { starter.click() })
+    expect(startStarterMotion).toHaveBeenLastCalledWith('cfo', expect.any(String), undefined)
+  } finally {
+    await act(async () => { root.unmount() })
+    host.remove()
+  }
 })
 const emptyContextSources = () => ({
   listSessions: () => ({ ok: true as const, value: [] }),

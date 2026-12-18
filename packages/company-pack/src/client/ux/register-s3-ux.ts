@@ -19,6 +19,7 @@ import type { HqDomainViews } from '../contract/hq-views.ts'
 import type { StartupStore } from '../contract/startup-store.ts'
 import type { ComposeIntentStore } from '../contract/compose-intent-store.ts'
 import type { DeliverablesFocusStore } from '../contract/deliverables-focus-store.ts'
+import type { ViewerSeatsStore } from '../contract/viewer-seats.ts'
 import { sessionFileAddress } from '../../lib/deliverables/deliverables-address.ts'
 import type { RoleId } from '../../lib/shared/role-copy.ts'
 import { asSessionPageFace, type AttentionOpenTarget } from '../contract/attention-history.ts'
@@ -49,6 +50,7 @@ export interface WaveS3Deps {
   readonly composeIntentStore?: ComposeIntentStore | undefined
   readonly deliverablesFocusStore?: DeliverablesFocusStore | undefined
   readonly inlineCoachingStore?: InlineCoachingStore | undefined
+  readonly viewerSeatsStore?: ViewerSeatsStore | undefined
   /** 打开失败与零会话引导的全局回执（缺省自建，生产由 S1 共享同一份）。 */
   readonly toastSource?: CompanyToastSource | undefined
 }
@@ -289,6 +291,7 @@ export function registerWaveS3Ux(ctx: ClientContext, deps: WaveS3Deps): WaveS3Ha
               },
             }),
             toastSource,
+            viewerSeatsStore: deps.viewerSeatsStore,
             pageHistory: typeof scoped.remote.session.page === 'function'
               ? asSessionPageFace(scoped.remote.session.page)
               : undefined,

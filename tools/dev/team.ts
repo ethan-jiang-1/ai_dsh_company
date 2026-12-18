@@ -14,6 +14,7 @@ import {
   teamChildEnvironment,
   teamCollaboration,
   teamNodeLayout,
+  teamNodePresetPatch,
   type TeamNodeLayout,
 } from '../lib/dev/team.ts'
 import {
@@ -126,6 +127,7 @@ function seedNode(node: TeamNodeLayout, nodes: readonly TeamNodeLayout[], conten
     join(node.workspace, '.dsh-company', 'collaboration.json'),
     `${JSON.stringify(teamCollaboration(node.role, nodes), null, 2)}\n`,
   )
+  writeFileSync(join(node.home, 'cordis.patch.yml'), teamNodePresetPatch(node.role))
   writeTokenEnvFile(join(node.home, '.env'), token)
   ensureProfilesLink(node.home, join(process.env.DSH_DEV_HOME ?? join(ROOT, 'runtime/harness-home'), 'profiles'))
 }

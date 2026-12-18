@@ -79,9 +79,14 @@ class FakeAgents implements DutyAgentsService {
 
 class FakePresets implements DutyAgentPresetsService {
   readonly mounted: Array<{ readonly preset: string; readonly ctx: Context }> = []
+  readonly defaultId = 'cfo'
 
   async mount(agentCtx: Context, preset: string): Promise<void> {
     this.mounted.push({ preset, ctx: agentCtx })
+  }
+
+  async list(): Promise<readonly { readonly id?: unknown }[]> {
+    return [{ id: 'cfo' }]
   }
 }
 

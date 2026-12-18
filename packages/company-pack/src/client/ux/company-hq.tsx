@@ -63,6 +63,7 @@ import {
 } from '../contract/cultivation-actions.ts'
 import type { CompanyToastSource } from './company-toast.tsx'
 import type { InlineCoachingRequest } from './inline-coaching-overlay.tsx'
+import { useViewerSeats, type ViewerSeatsStore } from '../contract/viewer-seats.ts'
 import type { CultivationContextSources } from '../contract/cultivation-context-data.ts'
 import {
   useCultivationFeedback,
@@ -239,6 +240,7 @@ export interface CompanyHqInjected {
   readonly resetStartup: (sessionId: SessionId) => Promise<SaveResult>
   readonly composeIntentStore?: ComposeIntentStore | undefined
   readonly deliverablesFocusStore?: DeliverablesFocusStore | undefined
+  readonly viewerSeatsStore?: ViewerSeatsStore | undefined
   readonly views: HqDomainViews
 }
 
@@ -872,6 +874,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     resetStartup,
     composeIntentStore,
     deliverablesFocusStore,
+    viewerSeatsStore,
     renderSlot,
     SessionProvider,
     views: { CultivationBoard, DeliverablesTab, LedgerTab, StrategyPanel },
@@ -883,6 +886,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
   const requestedCultivationRole = useCultivationRole(value => value)
   const hqFocus = useHqFocus(value => value)
   const strategySectionRef = useRef<HTMLElement | null>(null)
+  const viewerSeats = useViewerSeats(viewerSeatsStore)
   // null = 尚未有上一帧：首次挂载就落在本页且带受控角色时也算一次「切入」，必须滚。
   const livePendingItems = useAttentionItems(value => value)
   const archivedSet = useArchivedSessionSet(useWorkspaces)
@@ -1146,13 +1150,14 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
   }, [hqRulesData.records])
   const triggerInlineEnact = useCallback((defaultRole?: RoleId) => {
     if (primaryId === undefined) return
+    const targetRole = defaultRole ?? viewerSeats.primarySeat
     if (openInlineCoaching !== undefined) {
-      openInlineCoaching({ sessionId: primaryId, defaultRole })
+      openInlineCoaching({ sessionId: primaryId, defaultRole: targetRole })
       return
     }
-    selectCultivationRole?.(defaultRole ?? null)
+    selectCultivationRole?.(targetRole)
     selectSection('cultivation')
-  }, [openInlineCoaching, primaryId, selectCultivationRole, selectSection])
+  }, [openInlineCoaching, primaryId, selectCultivationRole, selectSection, viewerSeats.primarySeat])
 
   const handleRevokeRule = useCallback(async (roleId: string, slug: string): Promise<void> => {
     if (primaryId == null || revokingRef.current || revokingSlug !== null) return
@@ -1315,9 +1320,9 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     || historyState.window === 'some'
   const triggerCeoStarter = useCallback((prompt: string): void => {
     const scopeOpts = primaryWorkspaceId === undefined ? undefined : { workspaceId: primaryWorkspaceId }
-    const status = startStarterMotion?.('ceo', prompt, scopeOpts)
-    if (status === 'draft-blocked') setStarterConflict({ roleId: 'ceo', prompt, ...scopeOpts })
-  }, [primaryWorkspaceId, startStarterMotion])
+    const status = startStarterMotion?.(viewerSeats.primarySeat, prompt, scopeOpts)
+    if (status === 'draft-blocked') setStarterConflict({ roleId: viewerSeats.primarySeat, prompt, ...scopeOpts })
+  }, [primaryWorkspaceId, startStarterMotion, viewerSeats.primarySeat])
   const onCultivationSessionCreated = useCallback(
     (createdId: SessionId) => {
       createdCultivationIdsRef.current.add(String(createdId))
@@ -1835,7 +1840,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                             size="sm"
                             variant="primary"
                             data-hq-rules-new=""
-                            onClick={() => { triggerInlineEnact(rulesFilterRole === 'all' ? 'ceo' : rulesFilterRole) }}
+                            onClick={() => { triggerInlineEnact(rulesFilterRole === 'all' ? viewerSeats.primarySeat : rulesFilterRole) }}
                           >
                             {t('hq.rules.newRule')}
                           </Button>
@@ -2009,6 +2014,14 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                                 ? 'hq.execStatusActive'
                                 : 'hq.execStatusReady'
                             const activeRuleCount = activeRulesByRole.get(roleId) ?? 0
+                            const seat = viewerSeats.seats.find(candidate => candidate.role === roleId)
+                            const seatPosition = seat?.position ?? 'local'
+                            const localOnly = viewerSeats.mode === 'multi-node' && seatPosition !== 'self'
+                            const seatPositionKey: CompanyKey = seatPosition === 'self'
+                              ? 'hq.execSeatSelf'
+                              : seatPosition === 'remote'
+                                ? 'hq.execSeatRemote'
+                                : 'hq.execSeatLocal'
                             return (
                               <article key={roleId} className={cx(s['wk-hq-exec-card'])} data-hq-exec-card={roleId}>
                                 <div className={cx(s['wk-hq-exec-head'])}>
@@ -2016,11 +2029,16 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                                   <div className={cx(s['wk-hq-exec-id'])}>
                                     <div className={cx(s['wk-hq-exec-name'])}>{roleText(roleId, 'label', t)}</div>
                                     <div className={cx(s['wk-hq-exec-tags'])}>
-                                      <Tag tone={statusTone}>{t(statusKey)}</Tag>
-                                      {activeRuleCount > 0 ? (
+                                      {viewerSeats.mode === 'multi-node' ? (
+                                        <span data-hq-seat-position={roleId} data-position={seatPosition}>
+                                          <Tag tone="outline">{t(seatPositionKey)}</Tag>
+                                        </span>
+                                      ) : null}
+                                      {localOnly ? null : <Tag tone={statusTone}>{t(statusKey)}</Tag>}
+                                      {!localOnly && activeRuleCount > 0 ? (
                                         <span className={cx(primitivesCss['wk-meta'], uxSharedCss['wk-tabular'])}>{t('hq.execActiveRules', { count: activeRuleCount })}</span>
                                       ) : null}
-                                      {(pendingByRole.get(roleId) ?? 0) > 0 ? (
+                                      {!localOnly && (pendingByRole.get(roleId) ?? 0) > 0 ? (
                                         <span className={cx(primitivesCss['wk-meta'], uxSharedCss['wk-tabular'])} data-hq-pending={roleId}>{t('hq.execPendingSuggestions', { count: pendingByRole.get(roleId) ?? 0 })}</span>
                                       ) : null}
                                     </div>
@@ -2028,14 +2046,16 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                                 </div>
                                 <p className={cx(s['wk-hq-exec-charter'])}>{t(`roleProfile.${roleId}.charter`)}</p>
                                 <div className={cx(s['wk-hq-exec-actions'])}>
-                                  <Button
-                                    size="sm"
-                                    variant="primary"
-                                    data-hq-start-role={roleId}
-                                    onClick={() => { startRoleSession?.(roleId, primaryWorkspaceId) }}
-                                  >
-                                    {t('hq.execStartSession')}
-                                  </Button>
+                                  {localOnly ? null : (
+                                    <Button
+                                      size="sm"
+                                      variant="primary"
+                                      data-hq-start-role={roleId}
+                                      onClick={() => { startRoleSession?.(roleId, primaryWorkspaceId) }}
+                                    >
+                                      {t('hq.execStartSession')}
+                                    </Button>
+                                  )}
                                   <Button
                                     size="sm"
                                     variant="ghost"
@@ -2044,7 +2064,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                                   >
                                     {t('hq.execViewProfile')}
                                   </Button>
-                                  {primaryId !== undefined ? (
+                                  {primaryId !== undefined && !localOnly ? (
                                     <Button
                                       size="sm"
                                       variant="ghost"
@@ -2054,7 +2074,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                                       {t('hq.execEnactRule')}
                                     </Button>
                                   ) : null}
-                                  {primaryId !== undefined ? (
+                                  {primaryId !== undefined && !localOnly ? (
                                     <Button
                                       size="sm"
                                       variant="primary"

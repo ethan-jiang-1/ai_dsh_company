@@ -46,6 +46,8 @@ export interface DutyResumeAgentOptions {
 
 export interface DutyAgentPresetsService {
   mount(agentCtx: Context, preset: string): Promise<unknown>
+  list(): Promise<readonly { readonly id?: unknown; readonly broken?: unknown }[]>
+  readonly defaultId?: string
 }
 
 export interface DutyApprovalService {

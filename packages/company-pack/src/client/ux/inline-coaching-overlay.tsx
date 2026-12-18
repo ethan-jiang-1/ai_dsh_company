@@ -29,6 +29,7 @@ import type { COMPANY_NS } from '../locales.ts'
 import { roleText } from '../roles.ts'
 import { RolePillContent } from '../contract/RoleBadge.tsx'
 import type { CompanyToastSource } from './company-toast.tsx'
+import { useViewerSeats, type ViewerSeatsStore } from '../contract/viewer-seats.ts'
 import { cx } from '../contract/cx.ts'
 import primitivesCss from '../contract/primitives.module.css'
 import s from './inline-coaching-overlay.module.css'
@@ -74,6 +75,7 @@ export interface InlineCoachingOverlayInjected {
   readonly cultivationActions: CultivationActionsFactory
   readonly toastSource: CompanyToastSource
   readonly openWorkshop?: ((roleId: RoleId) => void) | undefined
+  readonly viewerSeatsStore?: ViewerSeatsStore | undefined
 }
 
 export type InlineCoachingOverlayProps =
@@ -88,6 +90,7 @@ export function InlineCoachingOverlay({
   cultivationActions,
   toastSource,
   openWorkshop,
+  viewerSeatsStore,
   useSessions,
   t,
 }: InlineCoachingOverlayProps): ReactNode {
@@ -107,6 +110,7 @@ export function InlineCoachingOverlay({
       cultivationActions={cultivationActions}
       toastSource={toastSource}
       openWorkshop={openWorkshop}
+      viewerSeatsStore={viewerSeatsStore}
       useSessions={useSessions}
       t={t}
     />
@@ -119,10 +123,14 @@ function InlineCoachingOverlayBody({
   cultivationActions,
   toastSource,
   openWorkshop,
+  viewerSeatsStore,
   useSessions,
   t,
-}: Pick<InlineCoachingOverlayProps, 'close' | 'cultivationActions' | 'toastSource' | 'openWorkshop' | 'useSessions' | 't'> & { readonly request: InlineCoachingRequest }): ReactNode {
-  const initialRole: RoleId = request.defaultRole !== undefined && isRoleId(request.defaultRole) ? request.defaultRole : 'ceo'
+}: Pick<InlineCoachingOverlayProps, 'close' | 'cultivationActions' | 'toastSource' | 'openWorkshop' | 'viewerSeatsStore' | 'useSessions' | 't'> & { readonly request: InlineCoachingRequest }): ReactNode {
+  const viewerSeats = useViewerSeats(viewerSeatsStore)
+  const initialRole: RoleId = request.defaultRole !== undefined && isRoleId(request.defaultRole)
+    ? request.defaultRole
+    : viewerSeats.primarySeat
   const [role, setRole] = useState<RoleId>(initialRole)
   const [expectation, setExpectation] = useState('')
   const [detail, setDetail] = useState('')

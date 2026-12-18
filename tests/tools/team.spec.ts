@@ -12,14 +12,32 @@ import {
   teamChildEnvironment,
   teamCollaboration,
   TEAM_DUTY_WORKSPACE_DIRNAME,
+  TEAM_COMPANY_ROLE_IDS,
   teamNodeLayout,
+  teamNodePresetPatch,
 } from '../../tools/lib/dev/team.ts'
 import { DUTY_WORKSPACE_DIRNAME } from '../../packages/company-pack/src/lib/company/duty-session.ts'
+import { ROLE_IDS } from '../../packages/company-pack/src/lib/shared/role-copy.ts'
 import { teamDiskProblems } from '../../packages/company-pack/src/host/company-node/team-disks.ts'
 
 const dirs: string[] = []
 afterEach(() => {
   while (dirs.length > 0) rmSync(dirs.pop()!, { recursive: true, force: true })
+})
+
+describe('Scenario: dev:team 每节点 preset 补丁', () => {
+  it('Given cfo 节点，Then default=cfo、只禁用其他公司角色 preset，support 保持', () => {
+    expect([...TEAM_COMPANY_ROLE_IDS]).toEqual([...ROLE_IDS])
+    const patch = teamNodePresetPatch('cfo')
+    expect(patch).toContain('    default: cfo')
+    expect(patch).not.toContain('default: ceo')
+    for (const role of ROLE_IDS) {
+      if (role === 'cfo') expect(patch).not.toContain(`id: preset-${role}`)
+      else expect(patch).toContain(`id: preset-${role}\n  disabled: true`)
+    }
+    expect(patch).not.toContain('worker')
+    expect(patch).not.toContain('quality-loop')
+  })
 })
 
 function disk(path: string): void {

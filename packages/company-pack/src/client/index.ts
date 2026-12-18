@@ -31,6 +31,7 @@ import { asSessionPageFace } from './contract/attention-history.ts'
 import { installAttentionObservers } from './wiring/attention-observers.ts'
 import { createCompanyDataPlane, WORKSPACE_TEXT_PATHS } from './contract/company-data-plane.ts'
 import { createCompanyIdentityStore, type CompanyIdentityStore } from './contract/company-identity.ts'
+import { createViewerSeatsStore, type ViewerSeatsStore } from './contract/viewer-seats.ts'
 import { isUnknownArray } from '../lib/shared/guards.ts'
 import { isRoleId, type RoleId } from '../lib/shared/role-copy.ts'
 import { RUN_BUNDLE_PATHS } from '../lib/shared/run-bundle-paths.ts'
@@ -233,6 +234,7 @@ export function apply(ctx: ClientContext): Promise<void> {
   const hubStore = createHubSubViewStore()
   const startupStore = createStartupStore()
   const identityStore = createCompanyIdentityStore()
+  const viewerSeatsStore = createViewerSeatsStore()
   const deliverablesFocusStore = createDeliverablesFocusStore()
   const composeIntentStore = createComposeIntentStore()
   // 全局 Toast 由 S1 与 S3 共享（S3 的 565 引导/打开失败回执与 S1 同一条通道）。
@@ -247,7 +249,7 @@ export function apply(ctx: ClientContext): Promise<void> {
 
   registerToolCards(ctx)
 
-  registerSidebarIdentity(ctx, identityStore)
+  registerSidebarIdentity(ctx, identityStore, viewerSeatsStore)
 
   registerCuratedPresetPicker(ctx, COMPANY_PRESET_PICKER_CONFIG)
   registerLayer0SurfaceShadows(ctx)
@@ -271,6 +273,7 @@ export function apply(ctx: ClientContext): Promise<void> {
     composeIntentStore,
     deliverablesFocusStore,
     inlineCoachingStore,
+    viewerSeatsStore,
     toastSource: s1ToastSource,
   })
 
@@ -356,6 +359,7 @@ export function apply(ctx: ClientContext): Promise<void> {
     composeIntentStore,
     deliverablesFocusStore,
     inlineCoachingStore,
+    viewerSeatsStore,
     toastSource: s1ToastSource,
     openHq: (section, options) => { s3.openHq(section, options) },
   })
@@ -848,7 +852,7 @@ function registerToolCards(ctx: ClientContext): void {
   })
 }
 
-function registerSidebarIdentity(ctx: ClientContext, identityStore: CompanyIdentityStore): void {
+function registerSidebarIdentity(ctx: ClientContext, identityStore: CompanyIdentityStore, viewerSeatsStore: ViewerSeatsStore): void {
   ctx.inject(['sessions', 'remote.workspaceFiles', 'slots'], (scoped) => {
     scoped.slots.inject('sidebar.brand.mark', () =>
       scoped.slots.register({ name: 'sidebar.brand.mark', priority: -1, locale: COMPANY_NS }, DreamTeamSidebarMark))
@@ -910,6 +914,7 @@ function registerSidebarIdentity(ctx: ClientContext, identityStore: CompanyIdent
             activeController?.abort()
             activeController = null
             identityStore.reset()
+            viewerSeatsStore.reset()
           }
           return
         }
@@ -932,6 +937,16 @@ function registerSidebarIdentity(ctx: ClientContext, identityStore: CompanyIdent
               identityStore.reset()
             }
           }
+          try {
+            const seats = await identityFiles.read(target.id, RUN_BUNDLE_PATHS.collaboration, { limit: 500 }, controller.signal)
+            if (!isDisposed() && !isAborted(controller.signal)) {
+              if (seats.ok && seats.value.eof) viewerSeatsStore.applyText(seats.value.text)
+              else viewerSeatsStore.applyText(undefined)
+            }
+          } catch {
+            // intentional-fallback: seat snapshot read failures leave the legacy single-host view; host routing stays fail-closed.
+            if (!isDisposed() && !isAborted(controller.signal)) viewerSeatsStore.applyText(undefined)
+          }
         })()
       }
 
@@ -944,6 +959,7 @@ function registerSidebarIdentity(ctx: ClientContext, identityStore: CompanyIdent
         offList()
         offWorkspaces?.()
         identityStore.reset()
+        viewerSeatsStore.reset()
       }
     })
   })

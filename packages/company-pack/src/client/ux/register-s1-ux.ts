@@ -43,6 +43,7 @@ import {
 } from './inline-coaching-overlay.tsx'
 import { makeCultivationActions } from '../contract/cultivation-actions.ts'
 import { AssistantCultivateAction, DeliverableFinalDocActions } from './contextual-actions.tsx'
+import type { ViewerSeatsStore } from '../contract/viewer-seats.ts'
 import { createRightSidebarExpandedObservable, HuddleRibbon } from './huddle-ribbon.tsx'
 import {
   isSignoffPendingInteraction,
@@ -81,6 +82,7 @@ export interface WaveS1Deps {
   readonly composeIntentStore?: ComposeIntentStore | undefined
   readonly deliverablesFocusStore?: DeliverablesFocusStore | undefined
   readonly inlineCoachingStore?: InlineCoachingStore | undefined
+  readonly viewerSeatsStore?: ViewerSeatsStore | undefined
   readonly toastSource?: CompanyToastSource | undefined
 }
 
@@ -206,6 +208,7 @@ export function registerWaveS1Ux(ctx: ClientContext, deps: WaveS1Deps): void {
               { language: currentLang },
             ),
             toastSource,
+            viewerSeatsStore: deps.viewerSeatsStore,
             openWorkshop: deps.openHq === undefined
               ? undefined
               : (roleId: RoleId) => { deps.openHq?.('cultivation', { cultivationRole: roleId }) },
@@ -443,7 +446,9 @@ export function registerWaveS1Ux(ctx: ClientContext, deps: WaveS1Deps): void {
     }): void => {
       if (deps.inlineCoachingStore !== undefined && typeof context?.sessionId === 'string' && context.sessionId !== '') {
         const targetSession = (context.parentSessionId ?? context.sessionId) as SessionId
-        const defaultRole = typeof context.roleId === 'string' && isRoleId(context.roleId) ? context.roleId : 'ceo'
+        const defaultRole = typeof context.roleId === 'string' && isRoleId(context.roleId)
+          ? context.roleId
+          : (deps.viewerSeatsStore?.get().primarySeat ?? 'ceo')
         deps.inlineCoachingStore.open({
           sessionId: targetSession,
           defaultRole,

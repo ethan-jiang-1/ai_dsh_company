@@ -63,8 +63,9 @@ duty 盘与日志，Bearer 令牌不进入模型可读公司盘，启动前先�
   owner/duty 盘；token 不落公司盘且 home `.env` 是来源。
 - 付出：`verify` 新增 `dev:team` 命令参考项；host 通过 `ctx.inject` 等待 webServer/agents/agentPresets/
   sessionPersistence/workspaceRegistry/approval/agentDefaultModel/sessionTitle；`preset` lane 增加数秒场景。
-  每节点 duty 盘是独立投影盘，不是 owner 盘的一部分；S1 尚无 viewerSeats/客户端选角限制。
-- 未覆盖：S1-D `viewerSeats`/仅本席位选角、S1-E 真 key 10×10 认证、S2 Hub/共享文件、重启恢复与远端取消、
+  每节点 duty 盘是独立投影盘，不是 owner 盘的一部分；客户端席位快照见
+  [viewerSeats](2026-12-18-viewer-seats.md)。
+- 未覆盖：S1-E 真 key 10×10 认证、S2 Hub/共享文件、重启恢复与远端取消、
   ask_user_question 的真模型触发与挂起覆盖。S1 的 generation 指针仅 host 内存，重启从归档列表重新推导；
   `preset` lane 的场景是 keyless 脚本模型，不是模型服从度认证。
 
@@ -84,3 +85,4 @@ duty 盘与日志，Bearer 令牌不进入模型可读公司盘，启动前先�
   waterfall 断言与 S1 场景拒绝次数红；移除 `dev:team` 门禁调用 → `tests/tools/team.spec.ts` 的 inside-boot 用例红。
 - 前置：[company-node provider](2026-12-18-company-node-provider.md)（异步咨询、深度与 provider 前缀）。
 - 相关：[companySeats 席位路由](2026-12-18-company-seats-routing.md)。
+- 相关：[viewerSeats 与每节点席位 preset 隔离](2026-12-18-viewer-seats.md)。

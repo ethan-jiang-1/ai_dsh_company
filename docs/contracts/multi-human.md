@@ -73,4 +73,4 @@
 
 ## 8. S1 直连节点
 
-`company-node` 路由、值班外壳、白名单与 `dev:team` 门禁见 [S1 值班外壳](../../notes/implemented/architecture/2026-12-18-company-node-duty-shell.md)；viewerSeats/真 key 待。
+`company-node` 路由、值班外壳、白名单与 `dev:team` 门禁见 [S1 值班外壳](../../notes/implemented/architecture/2026-12-18-company-node-duty-shell.md)；真 key 待。
