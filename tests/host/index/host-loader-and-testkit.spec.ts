@@ -286,16 +286,18 @@ describe('DSH Host Testkit + Mock LLM Server + Cordis Loader/Include + v4 zstd s
     expect(unwrapped.inject).toEqual(['tools', 'approval', 'commands', 'workspaceRegistry'])
     expect(typeof unwrapped.apply).toBe('function')
 
-    // 2) Real cordis-plugin-include applies base + web-app + packages/company-pack/cordis.patch.yml
+    // 2) Real cordis-plugin-include applies base + web-app (cordis + cua) + packages/company-pack/cordis.patch.yml
     const basePatch = loadCordisYaml(readFileSync(join(ROOT, 'vendor/dsh/packages/bundle/base/cordis.patch.yml'), 'utf8')) as Parameters<typeof applyEntryPatches>[1]
     const webPatch = loadCordisYaml(readFileSync(join(ROOT, 'vendor/dsh/packages/bundle/web-app/cordis.patch.yml'), 'utf8')) as Parameters<typeof applyEntryPatches>[1]
+    const cuaPatch = loadCordisYaml(readFileSync(join(ROOT, 'vendor/dsh/packages/bundle/web-app/cua.patch.yml'), 'utf8')) as Parameters<typeof applyEntryPatches>[1]
     const companyPatch = loadCordisYaml(readFileSync(join(ROOT, 'packages/company-pack/cordis.patch.yml'), 'utf8')) as Parameters<typeof applyEntryPatches>[1]
 
     const warnings: string[] = []
     const warn = (msg: string) => { warnings.push(msg) }
     const afterBase = applyEntryPatches([], basePatch, warn).data
     const afterWeb = applyEntryPatches(afterBase, webPatch, warn).data
-    const patched = applyEntryPatches(afterWeb, companyPatch, warn).data
+    const afterCua = applyEntryPatches(afterWeb, cuaPatch, warn).data
+    const patched = applyEntryPatches(afterCua, companyPatch, warn).data
     expect(patched.some(e => e.name === 'dsh-company-pack')).toBe(true)
 
     const ceoPatch = loadCordisYaml(
