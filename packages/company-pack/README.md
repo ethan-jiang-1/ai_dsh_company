@@ -40,7 +40,7 @@ tarball 的**绝对路径**。安装成功后，必须在完成页点 **Enable n
 ## Compatibility
 
 - `engines.dsh`（`>=0.3.0-rc.2 <0.4.0`）是唯一硬版本门；有它时 peer 范围不参与判定。
-- 已验证运行时：`dsh-v0.3.0-rc.2`（本分支 `pnpm verify` / `pnpm test` / 五组 replay-smoke / release-smoke 通过，兼容台账已加列；全局 CLI `channel-matrix` 与真模型行为未在本轮重新认证）；历史基线 `dsh-v0.2.2-rc.5`（0.13.x，保留对照）；窗口内其他 0.3.x 未执行，不等于承诺。
+- 已验证运行时：`dsh-v0.3.0-rc.4`（本分支 `pnpm verify` / `pnpm test` / 五组 replay-smoke / release-smoke 通过，兼容台账已加列；全局 CLI `channel-matrix` 与真模型行为未在本轮重新认证）；历史基线 `dsh-v0.3.0-rc.2`（0.14.0–0.14.1，保留对照）与 `dsh-v0.2.2-rc.5`（0.13.x，保留对照）；窗口内其他 0.3.x 未执行，不等于承诺。
 - market index 里的 `engines.dsh` 只用于展示/推荐；安装时以包自身 manifest 为准。
 - 不兼容时安装会被拒绝并回滚；`allow-version` 是用户的逃生门，不是作者兼容策略。
 

@@ -6,7 +6,7 @@ intent: 在 v3.0 候选稿与独立评审 R1（含 keyless 真节点实验 E1–
 # 远端多角色协作定稿方案（v4.0）
 
 > **状态**：**定稿（推敲已收敛，待立项实施）**。本稿取代 [v3.0 候选稿](2026-12-16-dsh-030-unified-node-architecture.md) 成为唯一最终方案；v3 稿与[内部红队记录](2026-12-16-adversarial-stress-test-verdict.md)保留为推敲证据（见 §9）。
-> **依据**：`vendor/dsh` `dsh-v0.3.0-rc.2`（`3c8592f5417`）+ `packages/company-pack` `0.14.1` + 独立评审 [R1](2026-12-17-independent-review-r1.md) 的 keyless 真节点实验 E1–E4；全程 `vendor/dsh` 零字节改动、company-pack 零改动。
+> **依据**：历史基线 `vendor/dsh` `dsh-v0.3.0-rc.2`（`3c8592f5417`）+ `packages/company-pack` `0.14.1` + 独立评审 [R1](2026-12-17-independent-review-r1.md) 的 keyless 真节点实验 E1–E4；全程 `vendor/dsh` 零字节改动、company-pack 零改动。
 > **阅读导引**：§0 一页看懂 → §1 最终架构 → §2 跨席位咨询 → §3 值班会话与两档 → §4 安全边界 → §5 工程契约 → §6 本机 → 云端只差部署 → §7 切片 S0–S4 → §8 拍板决定 → §9 与 v3 / R1 / 内部记录的关系 → §10 证据底账 → §11 验证修订。
 >
 > **S1 前置验证修订（2026-12-17）**：V1–V9 独立验证已完成，裁决与证据见 [2026-12-17-s1-verification.md](2026-12-17-s1-verification.md)。本稿正文与 **§11** 冲突处（provider capabilities、席位路由、答复归属、取消/重启、锚点、dev:team、次日发现、模型面）**以 §11 为准**；§11 是定稿的规范补充。

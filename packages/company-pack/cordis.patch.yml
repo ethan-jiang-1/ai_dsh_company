@@ -135,6 +135,14 @@
   disabled: true
 - id: fs-observation-policy
   disabled: false
+# ── DSH 0.3.0-rc.4：Computer Use 默认开启的显式回退 ──
+# rc.3 起 web-app 的 cua.patch.yml 在 macOS/Windows 插入 ui-cua 与 cua-runtime，且 ui-cua 的
+# enabled/offerSkill 默认改为 true；公司 preset 并未声明 CUA，若跟随新默认会静默获得
+# cua_run_code 与 computer-use skill（工具面漂移）。显式关闭 ui-cua，使 cua-runtime 的
+# inject: [cuaEnabled] 行不 apply，保持 0.14.1 的无 CUA 公司工具面；用户仍可手动打开。
+- id: ui-cua
+  config:
+    enabled: false
 
 # ── 对话工作细节缺省紧凑（V6.5 Slice 1）：Web 非桌面端 ui-chat 默认 detailed，改为 compact 降噪 ──
 # 用户仍可在常规设置里手动调回 detailed/verbose；此处只改出厂缺省。

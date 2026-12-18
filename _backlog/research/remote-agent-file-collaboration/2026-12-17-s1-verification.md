@@ -5,7 +5,7 @@ intent: 独立只读验证的汇总证据：逐项裁定、源码与实验依据
 
 # S1 前置验证（V1–V9）：裁决、证据与定稿修订
 
-> 验证日期：2026-12-17（Asia/Shanghai）· 基线：`packages/company-pack` `0.14.1` + `vendor/dsh` `dsh-v0.3.0-rc.2`（`3c8592f5417a5cb74e52832ac656260f3a3b58ee`）· Node v24.23.0（V4 的 follow-up 与 V7 探针已在 v24 复跑）。
+> 验证日期：2026-12-17（Asia/Shanghai）· 基线（历史）：`packages/company-pack` `0.14.1` + `vendor/dsh` `dsh-v0.3.0-rc.2`（`3c8592f5417a5cb74e52832ac656260f3a3b58ee`）· Node v24.23.0（V4 的 follow-up 与 V7 探针已在 v24 复跑）。
 > 方法：独立只读子代理逐项执行；keyless 真 `company` 节点 + 脚本化 Anthropic-Messages 模型（V6 为 2 次真 key 调用、1 次有效冒烟）。实验阶段零 tracked 改动、vendor 零字节；本文与定稿 §11、issue 卡的文档修订是验证后的唯一落盘。
 > 详细实验报告与原始 JSON：`runtime/tmp/remote-review/verify/v1..v9/`（gitignored）；运行时数据在系统临时目录 `dsh-verify/v1..v9/`。本文保留结论、关键输出与证据路径；需要逐行日志时按文末索引找各目录 `FINDINGS.md`。
 > 证据分级：【源码】实读 vendor/本仓代码；【实验】本轮真节点/真测试输出；【推断】由两者外推；【未验证】明确未做。

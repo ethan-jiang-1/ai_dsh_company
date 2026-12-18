@@ -2,7 +2,7 @@
 
 > **读法**：发布、打包、装进真实 profile 或升 vendor pin 时读。
 > 本仓交付 **Harness 发行版**（bundle + `company` profile + workspace 状态 + home 策略 + 生命周期）；发布物 = tarball + 安装手册。
-> 操作步骤 = [release-runbook.md](../guides/release-runbook.md)；入口 = `pnpm release`；执行器 = `release-smoke` / `tools/repo/sync-dsh.ts`；最新升 pin = [0.3.0 Note](../../notes/implemented/process/2026-12-15-dsh-030-pin-graduation-and-release.md)。DSH 合同以 `vendor/dsh` 钉住 tag 为准。
+> 操作步骤 = [release-runbook.md](../guides/release-runbook.md)；入口 = `pnpm release`；执行器 = `release-smoke` / `tools/repo/sync-dsh.ts`；最新升 pin = [0.3.0-rc.4 Note](../../notes/implemented/process/2026-12-18-dsh-030-rc4-pin-upgrade.md)。DSH 合同以 `vendor/dsh` 钉住 tag 为准。
 
 ## 六轴 owner
 
@@ -111,7 +111,7 @@ cwd 会自动迁移。
 4. **规则代谢 `Stress-test & Strip`（policy §P2）**：新文本拐杖写清依据与退役条件；换 pin 或换模型时先跑 `behavior-eval` 与 `replay` 压测——能代码化者下沉 `tools.guard()`，失效拐杖直接删除；安全/合规底线禁自动剪枝，不建双文件编译链。
 
 程序：普通模式先验旧簿记与旧 pin `verify` → fetch/证据 SHA → 候选 checkout/install/vendor `install --frozen-lockfile`+`build`/`test`/built `release-smoke` → 写簿记 → 最终 `verify`。
-跨破坏版本经人类显式授权用 `--staged`：仅跳过旧 pin `verify`，候选验证前暂存簿记（失败按原字节回滚），候选验证与最终 `verify` 不省。
+跨破坏版本，或旧 pin 预检与候选适配因版本耦合门禁互斥时，经人类显式授权用 `--staged`：仅跳过旧 pin `verify`，候选验证前暂存簿记（失败按原字节回滚），候选验证与最终 `verify` 不省。
 失败/TERM/INT 恢复原 HEAD、AGENTS/verify/compat-tags/lockfile；不 reset/clean、不覆盖并发。安装 180 秒、vendor build 与 release-smoke 各 600 秒，其余 120 秒。
 
 ## 版本纪律

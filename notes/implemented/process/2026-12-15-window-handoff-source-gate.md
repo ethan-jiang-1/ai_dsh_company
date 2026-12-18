@@ -10,7 +10,7 @@ Status: implemented
 
 ## 问题
 
-相对旧钉版 `dsh-v0.2.2-rc.5`，DSH 0.3.0 系列（本仓钉 `dsh-v0.3.0-rc.2`）把 Web 来源准入扩展到所有 WebServer 路由：WebServer 为每条路由发 `webserver/authorize`，Connection 的钩子先执行 `isTrustedApiRequest`，拒绝 `Sec-Fetch-Site: cross-site`，随后 WebServer 回 403 `forbidden`（[rpc-host.ts](../../../vendor/dsh/packages/client/connection/src/rpc-host.ts)、[api-request-trust.ts](../../../vendor/dsh/packages/client/connection/src/api-request-trust.ts)）。旧钉版 `dsh-v0.2.2-rc.5` 的来源围栏只作用在 `/api` 与 `/connect`，index 只走 browser cookie 鉴权；按旧版代码推断，同一条 READY URL 在旧版的跨站打开失败形态会是 401（未实跑旧版），而不是这个页面级 403。
+相对旧钉版 `dsh-v0.2.2-rc.5`，DSH 0.3.0 系列（本仓钉 `dsh-v0.3.0-rc.4`）把 Web 来源准入扩展到所有 WebServer 路由：WebServer 为每条路由发 `webserver/authorize`，Connection 的钩子先执行 `isTrustedApiRequest`，拒绝 `Sec-Fetch-Site: cross-site`，随后 WebServer 回 403 `forbidden`（[rpc-host.ts](../../../vendor/dsh/packages/client/connection/src/rpc-host.ts)、[api-request-trust.ts](../../../vendor/dsh/packages/client/connection/src/api-request-trust.ts)）。旧钉版 `dsh-v0.2.2-rc.5` 的来源围栏只作用在 `/api` 与 `/connect`，index 只走 browser cookie 鉴权；按旧版代码推断，同一条 READY URL 在旧版的跨站打开失败形态会是 401（未实跑旧版），而不是这个页面级 403。
 
 观察窗自检与 cdp-probe 是无发起方的直接导航，所以仍然全绿；本仓的交付规范、demo runbook 与 run-ops 此前只写“把 READY URL 交给用户 / 浏览器打开”。2026-12-15 的实际交付因此让用户点开链接只看到 `forbidden`（浏览器具体触发的是 cross-site 还是 Host/Origin 判据，未留证），而升级证据把直开通过当成了交付路径通过。把责任归给公司插件或在 vendor 里开口子都不对；缺的是 0.3.0 这条来源边界在交付面的表达与提醒。
 

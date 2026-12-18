@@ -1,4 +1,4 @@
-# Agent Note: 升至 dsh-v0.3.0-rc.2 并完成 Host/Client/Preset 全仓适配毕业
+# Agent Note: 升至 dsh-v0.3.0-rc.2 并完成 Host/Client/Preset 全仓适配毕业（历史）
 
 Status: implemented
 
@@ -19,7 +19,7 @@ library 与 `dsh-session-store`/`dsh-session-data`，工具执行器改名为 ro
 ## 决定
 
 1. **基线**：人类 `/goal` 明确指示按 DSH 0.3.0 升级问题卡 `settled_issue: 2026-12-15-dsh-030-upgrade-and-adaptation` 自动推进；
-   目标取当前可比对且已验证的 RC 基线 `dsh-v0.3.0-rc.2`（`3c8592f5417a5cb74e52832ac656260f3a3b58ee`；0.3.0
+   当时目标取可比对且已验证的 RC 基线 `dsh-v0.3.0-rc.2`（`3c8592f5417a5cb74e52832ac656260f3a3b58ee`；0.3.0
    正式 tag 尚未发布，alpha 渠道被政策禁止）。`vendor/dsh` 受控内容零改动，只走官方上游 tag。
 2. **Host 与 Preset**：`host-observability` 与测试改从 `@deepseek-ai/dsh-session-store` 导入 `Session`/
    `appendPluginRecord`；`side` 会话不触发根角色初始化（`api-session/added`、workspace doors、team mode、
@@ -95,3 +95,7 @@ library 与 `dsh-session-store`/`dsh-session-data`，工具执行器改名为 ro
 ## 补记（2026-12-15）
 
 本轮 Web 准入盘点漏了 0.3.0 的页面级来源准入（`webserver/authorize` + Connection 来源策略）；观察窗 READY URL 的交付与自检未随升级对齐，曾导致交付链接点开只见 `forbidden`。后续规则与取舍见 [window-handoff-source-gate](2026-12-15-window-handoff-source-gate.md)，升级复核时按该 Note 与 [web-window-ops skill](../../../.agents/skills/web-window-ops/SKILL.md) 核对交付面。
+
+## 补记（2026-12-18）
+
+rc.2→rc.4 的升 pin、Computer Use 新默认的显式回退与过程证据见 [2026-12-18-dsh-030-rc4-pin-upgrade](2026-12-18-dsh-030-rc4-pin-upgrade.md)。
