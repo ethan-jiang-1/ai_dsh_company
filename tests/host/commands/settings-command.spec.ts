@@ -574,6 +574,25 @@ describe('/company-settings 覆盖率补钉', () => {
     const singleDef = mount(root)
     expect((await singleDef.handler({ rawInput: 'pulse on', agent: { session: { header: { cwd: root } } } })).kind).toBe('error')
 
+    const usageDef = mount(workspace())
+    const usageRes = await usageDef.handler({ rawInput: 'pulse maybe', agent: { session: { header: { cwd: root } } } })
+    expect(usageRes.kind).toBe('error')
+
+    const corruptRoot = workspace()
+    writeFileSync(join(corruptRoot, '.dsh-company/collaboration.json'), '{broken')
+    const corruptDef = mount(corruptRoot)
+    expect((await corruptDef.handler({ rawInput: 'pulse on', agent: { session: { header: { cwd: corruptRoot } } } })).kind).toBe('error')
+
+    const warnRoot = workspace()
+    writeFileSync(join(warnRoot, '.dsh-company/collaboration.json'), JSON.stringify({
+      enabled: true,
+      self: 'ceo',
+      seats: {},
+    }))
+    const warnDef = mount(warnRoot)
+    const warnRes = await warnDef.handler({ rawInput: 'pulse on', agent: { session: { header: { cwd: warnRoot } } } })
+    expect(warnRes.kind).toBe('success')
+
     writeFileSync(join(root, '.dsh-company/collaboration.json'), JSON.stringify({
       enabled: true,
       self: 'ceo',

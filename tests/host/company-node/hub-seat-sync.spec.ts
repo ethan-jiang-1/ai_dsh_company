@@ -76,3 +76,71 @@ describe('Hub seats 权威快照同步', () => {
     expect(called).toBe(false)
   })
 })
+
+describe('Hub seats 快照同步边界分支', () => {
+  it('空 workspace/token、缺文件或损坏 JSON、禁用配置都安全返回或抛错', async () => {
+    expect(await syncHubSeatSnapshot({ workspace: '', token: 't' })).toEqual({ changed: false })
+    expect(await syncHubSeatSnapshot({ workspace: root, token: '' })).toEqual({ changed: false })
+
+    const missing = join(root, 'seat-missing')
+    mkdirSync(missing, { recursive: true })
+    expect(await syncHubSeatSnapshot({ workspace: missing, token: 't' })).toEqual({ changed: false })
+
+    const corrupt = join(root, 'seat-corrupt')
+    mkdirSync(join(corrupt, '.dsh-company'), { recursive: true })
+    writeFileSync(join(corrupt, '.dsh-company', 'collaboration.json'), '{bad')
+    await expect(syncHubSeatSnapshot({ workspace: corrupt, token: 't' })).rejects.toThrow(/seat snapshot sync/)
+
+    const disabled = join(root, 'seat-disabled')
+    mkdirSync(join(disabled, '.dsh-company'), { recursive: true })
+    writeFileSync(join(disabled, '.dsh-company', 'collaboration.json'), JSON.stringify({ enabled: false, self: 'ceo', seats: {} }))
+    expect(await syncHubSeatSnapshot({ workspace: disabled, token: 't' })).toEqual({ changed: false })
+  })
+
+  it('HTTP 失败 / 非法载荷 / 非 http endpoint 抛错；跳过坏行；未变化返回 changed=false', async () => {
+    const ws = workspace('sync-edges')
+    await expect(syncHubSeatSnapshot({
+      workspace: ws,
+      token: 't',
+      fetchImpl: async () => new Response('no', { status: 500 }),
+    })).rejects.toThrow(/HTTP 500/)
+
+    await expect(syncHubSeatSnapshot({
+      workspace: ws,
+      token: 't',
+      fetchImpl: async () => new Response('null', { status: 200 }),
+    })).rejects.toThrow(/no seats array/)
+
+    await expect(syncHubSeatSnapshot({
+      workspace: ws,
+      token: 't',
+      fetchImpl: async () => new Response(JSON.stringify({ seats: 'nope' }), { status: 200 }),
+    })).rejects.toThrow(/no seats array/)
+
+    await expect(syncHubSeatSnapshot({
+      workspace: ws,
+      token: 't',
+      fetchImpl: async () => new Response(JSON.stringify({
+        seats: [null, 42, { seat: 1, nodeId: 'cfo', endpoint: 'http://x' }, { seat: 'cfo', nodeId: 'cfo', endpoint: 'http://127.0.0.1:3172' }],
+      }), { status: 200 }),
+    })).resolves.toEqual({ changed: true })
+
+    const before = readFileSync(join(ws, '.dsh-company', 'collaboration.json'), 'utf8')
+    await expect(syncHubSeatSnapshot({
+      workspace: ws,
+      token: 't',
+      fetchImpl: async () => new Response(JSON.stringify({
+        seats: [{ seat: 'cfo', nodeId: 'cfo', endpoint: 'http://127.0.0.1:3172' }],
+      }), { status: 200 }),
+    })).resolves.toEqual({ changed: false })
+    expect(readFileSync(join(ws, '.dsh-company', 'collaboration.json'), 'utf8')).toBe(before)
+
+    await expect(syncHubSeatSnapshot({
+      workspace: ws,
+      token: 't',
+      fetchImpl: async () => new Response(JSON.stringify({
+        seats: [{ seat: 'cfo', nodeId: 'cfo', endpoint: 'not-a-url' }],
+      }), { status: 200 }),
+    })).rejects.toThrow(/non-http endpoint/)
+  })
+})

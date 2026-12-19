@@ -186,3 +186,18 @@ describe('BUG-666：safe-file 的 not-file 与尾分隔符分支', () => {
     }
   })
 })
+
+describe('safe-file list/write 边界', () => {
+  it('listPlainTextFilesInside returns [] when readdir fails (file path as dir)', () => {
+    const root = temp('safe-file-list-')
+    const file = join(root, 'not-a-dir.txt')
+    writeFileSync(file, 'x')
+    expect(listPlainTextFilesInside(root, file)).toEqual([])
+  })
+
+  it('writeTextInside returns false when writing throws', () => {
+    const root = temp('safe-file-write-')
+    expect(writeTextInside(root, join(root, 'bad\u0000name.txt'), 'x')).toBe(false)
+    expect(writeTextInside(root, join(root, '..', 'escape.txt'), 'x')).toBe(false)
+  })
+})

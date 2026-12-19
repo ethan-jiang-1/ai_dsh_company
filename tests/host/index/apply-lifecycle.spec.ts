@@ -7,10 +7,10 @@
  *
  * 不主张：真 profile 装配、真 workspace registry / sessionQuery（那归 preset-smoke / release-smoke）。
  */
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { apply } from '../../../packages/company-pack/src/index.ts'
 import { writeStartupSettings } from '../../../packages/company-pack/src/host/startup/startup-store.ts'
 import { EMPTY_STARTUP_SETTINGS } from '../../../packages/company-pack/src/lib/startup/startup-settings.ts'
@@ -236,6 +236,32 @@ describe('Host apply 生命周期：迟到 inject、双 owner 卸载与热挂载
       expect(JSON.stringify(out)).toContain('需要发起会话')
     } finally {
       await vpEng.disposeAgent(scoped)
+      await ctx.fiber.dispose()
+    }
+  })
+
+  it('COMPANY_HUB_TOKEN + 多席配置触发席位快照同步，Hub 不可达只告警不阻断 apply', async () => {
+    mkdirSync(join(env.company, '.dsh-company'), { recursive: true })
+    writeFileSync(join(env.company, '.dsh-company', 'collaboration.json'), JSON.stringify({
+      enabled: true,
+      self: 'ceo',
+      seats: { cfo: { mode: 'remote', node: 'cfo', url: 'http://127.0.0.1:4101' } },
+      hub: { url: 'http://127.0.0.1:1', companyId: 'co' },
+    }))
+    env.set({ COMPANY_HUB_TOKEN: 'hub-token' })
+    const fetchSpy = vi.fn(async (...args: unknown[]) => {
+      void args
+      throw new TypeError('hub inaccessible')
+    })
+    vi.stubGlobal('fetch', fetchSpy)
+    const { ctx } = mount()
+    try {
+      const { scoped } = await start(ctx)
+      expect(scoped).toBeDefined()
+      expect(fetchSpy).toHaveBeenCalled()
+      expect(String(fetchSpy.mock.calls[0]?.[0])).toContain('/seats')
+    } finally {
+      vi.unstubAllGlobals()
       await ctx.fiber.dispose()
     }
   })

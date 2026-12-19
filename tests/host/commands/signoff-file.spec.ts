@@ -1,11 +1,13 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import { registerSignoffTool } from '../../../packages/company-pack/src/host/commands/signoff-tool.ts'
 import { readCollaborationInbox, writeCollaborationInbox } from '../../../packages/company-pack/src/host/company-node/collaboration-inbox-store.ts'
 import { EMPTY_COLLABORATION_INBOX } from '../../../packages/company-pack/src/lib/company/collaboration-inbox.ts'
+import { blockCompanyWrites, unblockCompanyWrites } from '../../../packages/company-pack/src/host/run-bundle/write-gate.ts'
+import * as companyRootModule from '../../../packages/company-pack/src/host/run-bundle/company-root.ts'
 
 const roots: string[] = []
 afterEach(() => {
@@ -213,5 +215,207 @@ describe('request_signoff → signoffs/<role>.md', () => {
     expect(existsSync(join(workspace, '.dsh-company/deliverables/alpha-deal/signoffs/cfo.md'))).toBe(false)
     expect(readCollaborationInbox(workspace).signoffRequests[0]?.status).toBe('open')
     expect(notices).toEqual([])
+  })
+})
+
+
+describe('request_signoff branch coverage (2B-3)', () => {
+  it('readEvents fallback shapes: throwing log, non-user events and plain text payload', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'dsh-signoff-read-events-'))
+    roots.push(root)
+    const workspace = join(root, 'company-workspace')
+    mkdirSync(join(workspace, '.dsh-company'), { recursive: true })
+    const registered: unknown[] = []
+    const ctx = new Context()
+    Object.assign(ctx, {
+      tools: { register: (definition: unknown) => { registered.push(definition); return () => {} } },
+      approval: { request: async () => 'allowed-once' },
+    })
+    registerSignoffTool(ctx, { workspace })
+    const signoff = registered.find(isCapturedSignoff)
+    if (signoff === undefined) throw new Error('request_signoff not registered')
+
+    await signoff.execute(
+      { line: 'Margin line', summary: 'readEvents throws' },
+      {
+        agent: {
+          ctx: agentCtx('cfo'),
+          session: { id: 'root-cfo', readEvents: async () => { throw new Error('log unavailable') } },
+        },
+        signal: new AbortController().signal,
+      },
+    )
+    expect(existsSync(join(workspace, '.dsh-company/signoffs/cfo.md'))).toBe(true)
+
+    await signoff.execute(
+      { line: 'Margin line', summary: 'plain text slug' },
+      {
+        agent: {
+          ctx: agentCtx('cfo'),
+          session: {
+            id: 'root-cfo',
+            readEvents: async () => [
+              { type: 'assistant/message', data: { content: [{ type: 'text', text: 'ignored' }] } },
+              { type: 'user/message', data: { text: '[deliverable: plain-text-deal] go ahead' } },
+              { type: 'user/message', data: { content: [{ type: 'image' }] } },
+            ],
+          },
+        },
+        signal: new AbortController().signal,
+      },
+    )
+    expect(existsSync(join(workspace, '.dsh-company/deliverables/plain-text-deal/signoffs/cfo.md'))).toBe(true)
+  })
+
+  it('no workspace options: root undefined skips writing; write failure is reported in note', async () => {
+    const registered: unknown[] = []
+    const ctx = new Context()
+    Object.assign(ctx, {
+      tools: { register: (definition: unknown) => { registered.push(definition); return () => {} } },
+      approval: { request: async () => 'allowed-once' },
+    })
+    registerSignoffTool(ctx)
+    const signoff = registered.find(isCapturedSignoff)
+    if (signoff === undefined) throw new Error('request_signoff not registered')
+    const noRoot = await signoff.execute(
+      { line: 'Margin', summary: 'no workspace' },
+      { agent: { ctx: agentCtx('cfo'), session: { id: 'root-cfo' } }, signal: new AbortController().signal },
+    )
+    expect(noRoot.decision).toBe('allowed-once')
+
+    const { workspace, signoff: withWorkspace } = harness()
+    blockCompanyWrites('blocked for test', 'blocked for test')
+    try {
+      const failed = await withWorkspace.execute(
+        { line: 'Margin', summary: 'write failure' },
+        { agent: { ctx: agentCtx('cfo'), session: { id: 'root-cfo' } }, signal: new AbortController().signal },
+      )
+      expect(failed.decision).toBe('allowed-once')
+      expect(failed.note).toContain('签字记录未写入')
+    } finally {
+      unblockCompanyWrites()
+    }
+    expect(existsSync(join(workspace, '.dsh-company/signoffs/cfo.md'))).toBe(false)
+  })
+
+  it('matches by line without slug and posts receipt through default fetch (no fetchImpl)', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'dsh-signoff-no-fetch-'))
+    roots.push(root)
+    const workspace = join(root, 'company-workspace')
+    mkdirSync(join(workspace, '.dsh-company'), { recursive: true })
+    writeCollaborationInbox(workspace, {
+      ...EMPTY_COLLABORATION_INBOX,
+      signoffRequests: [{
+        hubMessageId: 'm-line',
+        requestId: 'req-line',
+        fromSeat: 'ceo',
+        line: 'Margin receipt line',
+        summary: 'Approve without slug',
+        status: 'open',
+        createdAt: '2026-12-19T00:00:00.000Z',
+      }],
+    })
+    const seen: string[] = []
+    const fetchStub = vi.fn(async (_url: string, init?: { readonly body?: string }) => {
+      seen.push(init?.body ?? '')
+      return new Response(JSON.stringify({ ok: true, message: { id: 'n-1' } }), { status: 200 })
+    })
+    vi.stubGlobal('fetch', fetchStub)
+    try {
+      const registered: unknown[] = []
+      const ctx = new Context()
+      Object.assign(ctx, {
+        tools: { register: (definition: unknown) => { registered.push(definition); return () => {} } },
+        approval: { request: async () => 'allowed-once' },
+      })
+      registerSignoffTool(ctx, {
+        workspace,
+        hubCollaboration: { self: 'cfo', hubUrl: 'http://hub.local', hubToken: 'tok' },
+      })
+      const signoff = registered.find(isCapturedSignoff)
+      if (signoff === undefined) throw new Error('request_signoff not registered')
+      await signoff.execute(
+        { line: 'Margin receipt line', summary: 'Approve without slug' },
+        { agent: { ctx: agentCtx('cfo'), session: { id: 'root-cfo' } }, signal: new AbortController().signal },
+      )
+      expect(fetchStub).toHaveBeenCalledOnce()
+      expect(seen[0]).toContain('signoff-receipt')
+      expect(seen[0]).not.toContain('deliverableSlug')
+      expect(readCollaborationInbox(workspace).signoffRequests[0]?.status).toBe('decided')
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+})
+
+
+describe('request_signoff remaining branch coverage', () => {
+  it('no agent context returns unavailable; undefined preset ctx yields empty role', async () => {
+    const { signoff } = harness()
+    const noAgent = await signoff.execute(
+      { line: 'Margin', summary: 'no agent' },
+      { signal: new AbortController().signal },
+    )
+    expect(noAgent.decision).toBe('unavailable')
+
+    const noCtx = await signoff.execute(
+      { line: 'Margin', summary: 'no ctx' },
+      { agent: { session: { id: 'root-cfo' } }, signal: new AbortController().signal },
+    )
+    expect(noCtx.decision).toBe('allowed-once')
+  })
+
+  it('non-Error write failure falls back to String(error)', async () => {
+    const { workspace, signoff } = harness()
+    const spy = vi.spyOn(companyRootModule, 'writeCompanyAtomic').mockImplementation(() => {
+      throw 'string failure'
+    })
+    try {
+      const result = await signoff.execute(
+        { line: 'Margin', summary: 'non error' },
+        { agent: { ctx: agentCtx('cfo'), session: { id: 'root-cfo' } }, signal: new AbortController().signal },
+      )
+      expect(result.decision).toBe('allowed-once')
+      expect(result.note).toContain('string failure')
+    } finally {
+      spy.mockRestore()
+    }
+    expect(existsSync(join(workspace, '.dsh-company/signoffs/cfo.md'))).toBe(false)
+  })
+})
+
+
+describe('request_signoff matched-without-hub branch', () => {
+  it('marks a line-matched request decided locally when no hubCollaboration is configured', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'dsh-signoff-no-hub-'))
+    roots.push(root)
+    const workspace = join(root, 'company-workspace')
+    mkdirSync(join(workspace, '.dsh-company'), { recursive: true })
+    writeCollaborationInbox(workspace, {
+      ...EMPTY_COLLABORATION_INBOX,
+      signoffRequests: [{
+        hubMessageId: 'm-no-hub',
+        requestId: 'req-no-hub',
+        fromSeat: 'ceo',
+        line: 'Margin no hub line',
+        summary: 'Approve no hub',
+        status: 'open',
+        createdAt: '2026-12-19T00:00:00.000Z',
+      }],
+    })
+    const registered: unknown[] = []
+    const ctx = new Context()
+    Object.assign(ctx, {
+      tools: { register: (definition: unknown) => { registered.push(definition); return () => {} } },
+      approval: { request: async () => 'allowed-once' },
+    })
+    registerSignoffTool(ctx, { workspace })
+    const signoff = registered.find(isCapturedSignoff)
+    if (signoff === undefined) throw new Error('request_signoff not registered')
+    await signoff.execute(
+      { line: 'Margin no hub line', summary: 'Approve no hub' },
+      { agent: { ctx: agentCtx('cfo'), session: { id: 'root-cfo' } }, signal: new AbortController().signal },
+    )
+    expect(readCollaborationInbox(workspace).signoffRequests[0]?.status).toBe('decided')
   })
 })

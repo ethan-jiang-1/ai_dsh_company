@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import { blockedCompanyText } from '../../../packages/company-pack/src/host/commands/blocked-text.ts'
-import { acquireCompanyLease, leasePath, parseLinuxProcStartTicks, touchLease } from '../../../packages/company-pack/src/host/run-bundle/lease.ts'
+import { acquireCompanyLease, leasePath, parseLinuxProcStartTicks, readCompanyLeaseStatus, touchLease } from '../../../packages/company-pack/src/host/run-bundle/lease.ts'
 
 describe('同 home writer lease（2026-10-27 R2）', () => {
   it('同进程可重入；全部 release 后锁文件消失', () => {
@@ -227,6 +227,63 @@ describe('BUG-760：容器重建/重启低位 PID 复用锁接管', () => {
       const onDisk = JSON.parse(readFileSync(path, 'utf8')) as { readonly procStartToken?: unknown }
       expect(onDisk.procStartToken).toBe('self:200:950')
       takeover.release()
+    } finally {
+      rmSync(home, { recursive: true, force: true })
+    }
+  })
+})
+
+
+describe('lease 边界状态与异常分支', () => {
+  it('readCompanyLeaseStatus: unlocked → held-self → on-disk missing → held-other / malformed', () => {
+    const home = mkdtempSync(join(tmpdir(), 'company-lease-status-'))
+    try {
+      expect(readCompanyLeaseStatus(home)).toEqual({ state: 'unlocked', path: leasePath(home) })
+
+      const held = acquireCompanyLease(home)
+      expect(held.acquired).toBe(true)
+      expect(readCompanyLeaseStatus(home).state).toBe('held-self')
+      rmSync(leasePath(home), { force: true })
+      expect(readCompanyLeaseStatus(home).state).toBe('unlocked')
+      if (held.acquired) held.release()
+
+      writeFileSync(leasePath(home), JSON.stringify({ schema: 1, pid: 99999, token: 'other', startedAt: 'x' }))
+      expect(readCompanyLeaseStatus(home).state).toBe('held-other')
+
+      writeFileSync(leasePath(home), JSON.stringify({ schema: 1, pid: 'not-a-number', token: 'other', startedAt: 'x' }))
+      expect(readCompanyLeaseStatus(home).state).toBe('unlocked')
+      writeFileSync(leasePath(home), JSON.stringify({ schema: 1, pid: 99999, token: 'other', startedAt: 'x', procStartToken: 123 }))
+      expect(readCompanyLeaseStatus(home).state).toBe('unlocked')
+    } finally {
+      rmSync(home, { recursive: true, force: true })
+    }
+  })
+
+  it('touchLease on missing path returns false; release twice is a no-op; pid<=0 skips proc token; EPERM is alive', () => {
+    const home = mkdtempSync(join(tmpdir(), 'company-lease-edge-'))
+    try {
+      expect(touchLease(leasePath(home), 'x')).toBe(false)
+
+      const held = acquireCompanyLease(home, new Date(), 0)
+      expect(held.acquired).toBe(true)
+      if (held.acquired) {
+        const stored = JSON.parse(readFileSync(leasePath(home), 'utf8')) as { readonly procStartToken?: unknown }
+        expect(stored.procStartToken).toBeUndefined()
+        held.release()
+        held.release()
+      }
+      expect(existsSync(leasePath(home))).toBe(false)
+
+      const kill = vi.spyOn(process, 'kill').mockImplementation(() => {
+        throw Object.assign(new Error('EPERM'), { code: 'EPERM' })
+      })
+      try {
+        writeFileSync(leasePath(home), JSON.stringify({ schema: 1, pid: 99999, token: 'other', startedAt: new Date().toISOString() }))
+        const blocked = acquireCompanyLease(home)
+        expect(blocked.acquired).toBe(false)
+      } finally {
+        kill.mockRestore()
+      }
     } finally {
       rmSync(home, { recursive: true, force: true })
     }

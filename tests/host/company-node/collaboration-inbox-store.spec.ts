@@ -14,6 +14,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   readCollaborationInbox,
   updateCollaborationInbox,
+  writeCollaborationInbox,
 } from '../../../packages/company-pack/src/host/company-node/collaboration-inbox-store.ts'
 import { routeIncomingHubNotice } from '../../../packages/company-pack/src/host/company-node/notice-router.ts'
 import {
@@ -157,5 +158,112 @@ describe('2B-2 collaboration inbox store & notice router', () => {
     routeIncomingHubNotice({ workspace, self: 'ceo', message: ownerMsg, deliverOwnerAnswer })
     expect(deliverOwnerAnswer).toHaveBeenCalledTimes(1)
     expect(readCollaborationInbox(workspace).lastNoticeSeq).toBe(15)
+  })
+
+  it('edge branches: empty workspace no-ops, suggestion dedup by hash/id, optional fields and receipt matching', () => {
+    expect(readCollaborationInbox('').dutyAnswered).toEqual([])
+    writeCollaborationInbox('', readCollaborationInbox(''))
+
+    const workspace = mkdtempSync(join(tmpdir(), 'dsh-notice-router-branches-'))
+    roots.push(workspace)
+    mkdirSync(join(workspace, '.dsh-company'), { recursive: true })
+    const deliverOwnerAnswer = vi.fn()
+
+    routeIncomingHubNotice({
+      workspace: '',
+      self: 'cfo',
+      message: msg(1, 'n-empty', 'ceo', 'cfo', 't', encodeHubNoticePayload({
+        kind: 'suggestion', suggestionId: 's-empty', expectation: 'x', body: 'y',
+      })),
+      deliverOwnerAnswer,
+    })
+    expect(deliverOwnerAnswer).not.toHaveBeenCalled()
+
+    routeIncomingHubNotice({
+      workspace,
+      self: 'cfo',
+      message: msg(1, 'n-sug-1', 'ceo', 'cfo', 't', encodeHubNoticePayload({
+        kind: 'suggestion', suggestionId: 'sug-1', expectation: 'A', body: 'B', work: 'Q4',
+      })),
+      deliverOwnerAnswer,
+    })
+    routeIncomingHubNotice({
+      workspace,
+      self: 'cfo',
+      message: msg(2, 'n-sug-1b', 'ceo', 'cfo', 't', encodeHubNoticePayload({
+        kind: 'suggestion', suggestionId: 'sug-1', expectation: 'A', body: 'B',
+      })),
+      deliverOwnerAnswer,
+    })
+    expect(readCollaborationInbox(workspace).suggestions).toHaveLength(1)
+    expect(readCollaborationInbox(workspace).suggestions[0]?.work).toBe('Q4')
+
+    routeIncomingHubNotice({
+      workspace,
+      self: 'cfo',
+      message: msg(3, 'n-sign-1', 'ceo', 'cfo', 'signoff:r1', encodeHubNoticePayload({
+        kind: 'signoff-request', requestId: 'r1', line: 'Margin', summary: 'ok',
+        detail: 'detail', deliverableSlug: 'alpha', requesterSessionId: 'ceo-s1',
+      })),
+      deliverOwnerAnswer,
+    })
+    routeIncomingHubNotice({
+      workspace,
+      self: 'cfo',
+      message: msg(4, 'n-sign-2', 'ceo', 'cfo', 'signoff:r2', encodeHubNoticePayload({
+        kind: 'signoff-request', requestId: 'r2', line: 'Margin', summary: 'ok2',
+      })),
+      deliverOwnerAnswer,
+    })
+    routeIncomingHubNotice({
+      workspace,
+      self: 'cfo',
+      message: msg(5, 'n-rcpt-1', 'cfo', 'ceo', 'signoff:r1', encodeHubNoticePayload({
+        kind: 'signoff-receipt', requestId: 'r1', role: 'cfo', decision: 'allowed-once',
+        path: '.dsh-company/deliverables/alpha/signoffs/cfo.md', decidedAt: '2026-12-19T00:00:00.000Z',
+      })),
+      deliverOwnerAnswer,
+    })
+    routeIncomingHubNotice({
+      workspace,
+      self: 'cfo',
+      message: msg(6, 'n-rcpt-2', 'cfo', 'ceo', 'signoff:r2', encodeHubNoticePayload({
+        kind: 'signoff-receipt', requestId: 'other', role: 'cfo', decision: 'allowed-once',
+        path: 'p', decidedAt: '2026-12-19T00:00:00.000Z',
+      })),
+      deliverOwnerAnswer,
+    })
+    routeIncomingHubNotice({
+      workspace,
+      self: 'cfo',
+      message: msg(7, 'n-rcpt-3', 'cfo', 'ceo', 'signoff:r2', encodeHubNoticePayload({
+        kind: 'signoff-receipt', role: 'cfo', decision: 'allowed-once', path: 'p', decidedAt: '2026-12-19T00:00:00.000Z',
+      })),
+      deliverOwnerAnswer,
+    })
+    const inbox = readCollaborationInbox(workspace)
+    expect(inbox.signoffRequests.find(r => r.requestId === 'r1')?.status).toBe('decided')
+    expect(inbox.signoffRequests.find(r => r.requestId === 'r2')?.status).toBe('open')
+    expect(inbox.lastNoticeSeq).toBe(7)
+
+    routeIncomingHubNotice({
+      workspace,
+      self: 'cfo',
+      message: msg(8, 'n-cor-1', 'ceo', 'cfo', 't', encodeHubNoticePayload({
+        kind: 'duty-correction', dutySessionId: 'duty-x-g1', text: 'fix',
+      })),
+      deliverOwnerAnswer,
+    })
+    routeIncomingHubNotice({
+      workspace,
+      self: 'cfo',
+      message: msg(9, 'n-sug-1', 'ceo', 'cfo', 't', encodeHubNoticePayload({
+        kind: 'suggestion', suggestionId: 'sug-other', expectation: 'A', body: 'B',
+      })),
+      deliverOwnerAnswer,
+    })
+    expect(readCollaborationInbox(workspace).corrections).toHaveLength(1)
+    expect(readCollaborationInbox(workspace).suggestions).toHaveLength(1)
+    expect(deliverOwnerAnswer).not.toHaveBeenCalled()
   })
 })

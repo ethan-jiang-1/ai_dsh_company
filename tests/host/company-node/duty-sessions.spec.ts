@@ -71,3 +71,22 @@ describe('Scenario: 值班标题', () => {
     expect(dutyWorkspaceTitle('cfo')).toBe('值班 · CFO')
   })
 })
+
+describe('duty title / generation 边界', () => {
+  it('non-role self/from fall back to raw ids in title and workspace title', () => {
+    expect(dutySessionTitle({ self: 'ghost', from: 'nope', threadKey: 't' })).toContain('ghost')
+    expect(dutyWorkspaceTitle('ghost')).toContain('ghost')
+  })
+
+  it('ignores unrelated archived ids while still finding the highest duty generation', () => {
+    const base = dutyThreadBase(identity)
+    const archived = [
+      SessionId('other-session'),
+      SessionId(`duty-${base}-g1`),
+      SessionId(`duty-${base}-g3`),
+      SessionId(`duty-${base}-g2`),
+    ]
+    const book = new DutyGenerationBook(() => archived)
+    expect(book.plan(identity)).toMatchObject({ kind: 'ready', generation: 4 })
+  })
+})

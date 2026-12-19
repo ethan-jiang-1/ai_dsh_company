@@ -61,3 +61,26 @@ describe('S3 单机盘 → dev:team 按席位迁移', () => {
     expect(existsSync(join(workspace, '.dsh-company/kb/ceo/journal/a.md'))).toBe(true)
   })
 })
+
+describe('team-migration 边界分支', () => {
+  it('skips non-md records, directories, unknown roles and non-directory methods; malformed frontmatter warns', () => {
+    const root = mkdtempSync(join(tmpdir(), 'dsh-team-migration-edges-'))
+    roots.push(root)
+    const workspace = join(root, 'company-workspace')
+    const dshHome = join(root, 'harness-home')
+    const records = join(workspace, '.dsh-company/cultivation/records')
+    put(join(records, 'notes.txt'), 'not a record')
+    mkdirSync(join(records, 'dir.md'), { recursive: true })
+    put(join(records, 'unclosed.md'), '---\ntargetRole: ceo\n')
+    put(join(records, 'bad-yaml.md'), '---\ntargetRole: [broken\n---\nbody\n')
+    put(join(records, 'coo-record.md'), '---\ntargetRole: coo\n---\nbody\n')
+    put(join(dshHome, 'company/methods/not-a-dir.txt'), 'x')
+    put(join(dshHome, 'company/methods/ceo/m1/SKILL.md'), 'm')
+    const nodes: TeamMigrationNode[] = [{ role: 'ceo', home: join(root, 'ceo/home'), workspace: join(root, 'ceo/workspace') }]
+    const plan = planTeamMigration({ sourceWorkspace: workspace, sourceDshHome: dshHome, nodes })
+    expect(plan.actions.filter(action => action.kind === 'record')).toEqual([])
+    expect(plan.actions.filter(action => action.kind === 'method')).toHaveLength(1)
+    expect(plan.warnings.join('\n')).toContain('unclosed.md')
+    expect(plan.warnings.join('\n')).toContain('bad-yaml.md')
+  })
+})

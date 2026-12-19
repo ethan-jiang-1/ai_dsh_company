@@ -40,6 +40,7 @@ import {
   type HqSection,
 } from '../../../packages/company-pack/src/client/ux/company-hq.tsx'
 import { registerWaveS3Ux } from '../../../packages/company-pack/src/client/ux/register-s3-ux.ts'
+import { createInlineCoachingStore } from '../../../packages/company-pack/src/client/ux/inline-coaching-overlay.tsx'
 import { createCompanySlotRuntime } from '../../support/company-slot-runtime.ts'
 import { registerWaveS1Ux } from '../../../packages/company-pack/src/client/ux/register-s1-ux.ts'
 import { createHubSubViewStore } from '../../../packages/company-pack/src/client/contract/hub-subview-store.ts'
@@ -4434,4 +4435,241 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     }
   })
 
+})
+
+
+describe('registerWaveS3Ux 2B branch coverage', () => {
+  it('wires readWorkspaceFile, openInlineCoaching and contextSources archivedIds callback', async () => {
+    const harness = await createCompanySlotRuntime('zh')
+    try {
+      harness.provideLayout(vi.fn())
+      harness.provideSidebarRight({ initialMounted: 's-ready' as SessionId, onOpenResource: vi.fn() })
+      const provideUiWorkspace = (name: string, service: unknown): void => {
+        const ctxTarget = harness.ctx as { provide: (name: string, service: unknown) => void }
+        ctxTarget.provide(name, service)
+      }
+      provideUiWorkspace('uiWorkspace', { openSession: vi.fn(), startSession: vi.fn() })
+      const read = vi.fn(async () => ({ ok: true, value: { text: '{"v":1}', eof: true } }))
+      harness.remote.provideNamespaces({
+        session: { follow: async function* () {} },
+        workspaceFiles: { read },
+        commands: { execute: async () => ({ ok: true }) },
+      })
+      const declareSchema = (schema: unknown): Promise<unknown> => {
+        const runtimeTarget = harness.runtime as { declare: (schema: unknown) => Promise<unknown> }
+        return runtimeTarget.declare(schema)
+      }
+      await declareSchema({
+        'sidebar.panellist': { kind: 'list', scope: 'root' },
+        main: { kind: 'keyed', scope: 'root' },
+      })
+      const inlineCoachingStore = createInlineCoachingStore()
+      const mounted = await harness.mountPlugin((ctx) => {
+        registerWaveS3Ux(ctx, {
+          attention: createAttentionRegistry(),
+          startupStore: createStartupStore(),
+          createStartupHandlers,
+          hqViews: HQ_VIEWS,
+          toastSource: createCompanyToastSource(),
+          inlineCoachingStore,
+        })
+      })
+      const injectedRaw = harness.slotEntries('main')[0]?.inject?.() ?? {}
+      const injected = injectedRaw as {
+        readWorkspaceFile?: (sessionId: SessionId, path: string, limit: number, signal: AbortSignal) => Promise<unknown>
+        openInlineCoaching?: (req: unknown) => void
+        contextSources: (sessionId: SessionId) => unknown
+      }
+      expect(injected.readWorkspaceFile).toBeDefined()
+      await injected.readWorkspaceFile?.('s1' as SessionId, '.dsh-company/collaboration-inbox.json', 4500, new AbortController().signal)
+      expect(read).toHaveBeenCalled()
+      injected.openInlineCoaching?.({ sessionId: 's1' as SessionId, defaultRole: 'ceo' })
+      expect(inlineCoachingStore.store.getSnapshot()).toEqual({ sessionId: 's1', defaultRole: 'ceo' })
+      const sources = injected.contextSources('s1' as SessionId) as {
+        listSessions: (currentSessionId: string, targetRole: string) => unknown
+      }
+      expect(sources.listSessions('s1', 'ceo')).toBeTruthy()
+      await mounted.dispose()
+    } finally {
+      await harness.dispose()
+    }
+  })
+})
+
+
+describe('2B-2 四桶分支补全', () => {
+  it('owner-answered/corrected 行、空回车、错误回执、无 slug 签字与脉搏失败分支', async () => {
+    const hqStore = createHqSectionStore()
+    const viewerSeatsStore = createViewerSeatsStore()
+    viewerSeatsStore.applyText(JSON.stringify({
+      enabled: true,
+      self: 'cfo',
+      seats: {
+        ceo: { mode: 'remote', node: 'ceo-1', url: 'http://127.0.0.1:4100' },
+        cfo: { mode: 'local' },
+      },
+    }))
+    const run = vi.fn(async (_line: string): Promise<{ readonly ok: boolean; readonly text: string }> => ({ ok: true, text: 'ok' }))
+    const inboxJson = JSON.stringify({
+      v: 1,
+      lastNoticeSeq: 1,
+      dutyAnswered: [
+        {
+          consultId: 'c-owner', dutySessionId: 'duty-owner-1', fromSeat: 'ceo', threadKey: 't1',
+          promptSummary: '', replySummary: '', status: 'owner-answered', updatedAt: '2026-12-19T01:00:00Z',
+        },
+        {
+          consultId: 'c-corr', dutySessionId: 'duty-corr-1', fromSeat: 'ceo', threadKey: 't2',
+          promptSummary: 'Correct me', replySummary: 'ok', status: 'corrected', updatedAt: '2026-12-19T02:00:00Z',
+        },
+      ],
+      suggestions: [{
+        hubMessageId: 'm-1', suggestionId: 's-1', fromSeat: 'ceo', expectation: 'Lead with cash', body: 'x',
+        chairmanPinned: false, localRecordId: 'rec-s1', status: 'open', createdAt: '2026-12-19T03:00:00Z',
+      }, {
+        hubMessageId: 'm-2', suggestionId: 's-2', fromSeat: 'ceo', expectation: 'Adopted tip', body: 'body2',
+        chairmanPinned: false, localRecordId: 'rec-s2', status: 'adopted', createdAt: '2026-12-19T03:01:00Z',
+      }, {
+        hubMessageId: 'm-3', suggestionId: 's-3', fromSeat: 'ceo', expectation: 'Rejected tip', body: '',
+        chairmanPinned: false, localRecordId: 'rec-s3', status: 'rejected', createdAt: '2026-12-19T03:02:00Z',
+      }],
+      outboundSuggestions: [],
+      signoffRequests: [{
+        hubMessageId: 'm-sig-d', requestId: 'req-decided', fromSeat: 'ceo', line: 'Margin', summary: 'Done',
+        status: 'decided', createdAt: '2026-12-19T03:03:00Z',
+      }],
+      corrections: [
+        { hubMessageId: 'm-corr-1', fromSeat: 'ceo', dutySessionId: 'duty-corr-1', text: 'Fix floor', receivedAt: '2026-12-19T04:00:00Z' },
+        { hubMessageId: 'm-corr-2', fromSeat: 'ghost', dutySessionId: 'duty-corr-1', text: 'Anonymous', receivedAt: '2026-12-19T04:01:00Z' },
+      ],
+    })
+    const readWorkspaceFile = vi.fn(async (_sid: SessionId, path: string) => {
+      if (path === '.dsh-company/collaboration-inbox.json') return { ok: true as const, eof: true, text: inboxJson }
+      return { ok: false as const, reason: 'missing' as const }
+    })
+    const pendingItems = [{
+      kind: 'question' as const, sessionId: 'duty-attn-1', what: 'Need owner', detail: 'Need owner',
+      since: 100, id: 'attn-1',
+    }]
+    const sessionsState = {
+      byId: {
+        's-cfo': { id: 's-cfo' as SessionId, origin: 'human', cwd: '/ws', blank: false, projectionValues: { agentPreset: 'cfo' } },
+        'duty-attn-1': { id: 'duty-attn-1' as SessionId, origin: 'human', cwd: '/ws', blank: false, projectionValues: { agentPreset: 'cfo' } },
+      },
+      projectionsBySession: {},
+    }
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    const render = async (): Promise<void> => {
+      await act(async () => {
+        root.render(createElement(CompanyHqPage, hqPageProps({
+          t: makeT(zh),
+          useHqSection: <S>(sel: (v: HqSection) => S) => sel(hqStore.store.getSnapshot()),
+          useAttentionItems: <S>(sel: (v: readonly unknown[]) => S) => sel(pendingItems),
+          selectSection: (s: HqSection) => { hqStore.select(s) },
+          returnToChat: vi.fn(),
+          openSession: vi.fn(),
+          useSessions: <S>(sel: (v: typeof sessionsState) => S) => sel(sessionsState),
+          sessions: { retain: vi.fn(), create: vi.fn() },
+          cultivationFiles: emptyCultivationFiles(),
+          cultivationActions: () => ({ run }),
+          followEvents: async function* () {},
+          readLedger: vi.fn(async () => ({ ok: true as const, eof: true, text: '' })),
+          readCatalog: vi.fn(async () => ({ ok: true as const, eof: true, text: '' })),
+          readWorkspaceFile,
+          contextSources: vi.fn(emptyContextSources),
+          openContext: vi.fn(async () => ({ ok: true as const })),
+          openFinal: vi.fn(),
+          startupStore: createStartupStore(),
+          loadStartup: vi.fn(async () => {}),
+          saveStartup: vi.fn(async () => ({ ok: true as const })),
+          resetStartup: vi.fn(async () => ({ ok: true as const })),
+          viewerSeatsStore,
+          renderSlot: () => null,
+          SessionProvider: passthroughSessionProvider,
+        })))
+      })
+      await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)) })
+    }
+    const click = async (el: Element | null): Promise<void> => {
+      expect(el).not.toBeNull()
+      await act(async () => { (el as HTMLElement).click(); await Promise.resolve() })
+    }
+    const press = async (el: Element | null, init: KeyboardEventInit = { key: 'Enter' }): Promise<void> => {
+      expect(el).not.toBeNull()
+      await act(async () => { el!.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, ...init })); await Promise.resolve() })
+    }
+    const setValue = async (el: Element | null, value: string): Promise<void> => {
+      expect(el).not.toBeNull()
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(el, value)
+        el!.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+    }
+    try {
+      await render()
+      expect(host.querySelector('[data-hq-bucket="duty-answered"]')?.textContent).toContain('duty-owner-1')
+      expect(host.querySelector('[data-hq-bucket="duty-answered"]')?.textContent).toContain('Correct me')
+      expect(host.querySelector('[data-hq-bucket="pending-questions"]')?.textContent).toContain('Need owner')
+
+      // toggle corrected item open then close (isCorrecting true arm)
+      await click(host.querySelector('[data-hq-duty-correct-toggle="duty-corr-1"]'))
+      expect(host.querySelector('[data-hq-duty-correct-input="duty-corr-1"]')).not.toBeNull()
+      await click(host.querySelector('[data-hq-duty-correct-toggle="duty-corr-1"]'))
+      expect(host.querySelector('[data-hq-duty-correct-input="duty-corr-1"]')).toBeNull()
+
+      // reopen; Enter with empty text returns early; non-Enter/composing/229 are ignored
+      await click(host.querySelector('[data-hq-duty-correct-toggle="duty-corr-1"]'))
+      const corrInput = host.querySelector('[data-hq-duty-correct-input="duty-corr-1"]')
+      await press(corrInput)
+      await press(corrInput, { key: 'a' })
+      await press(corrInput, { key: 'Enter', isComposing: true })
+      const k229 = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })
+      Object.defineProperty(k229, 'keyCode', { value: 229 })
+      await act(async () => { corrInput!.dispatchEvent(k229); await Promise.resolve() })
+      expect(run).not.toHaveBeenCalled()
+
+      await setValue(host.querySelector('[data-hq-duty-correct-input="duty-corr-1"]'), 'Fix it')
+      run.mockResolvedValueOnce({ ok: false as const, text: 'ERR-CORR' })
+      await click(host.querySelector('[data-hq-duty-correct-send="duty-corr-1"]'))
+      expect(host.textContent).toContain('ERR-CORR')
+
+      // adopt error outcome
+      run.mockResolvedValueOnce({ ok: false as const, text: 'ERR-ADOPT' })
+      await click(host.querySelector('[data-hq-suggestion-adopt="rec-s1"]'))
+      expect(host.textContent).toContain('ERR-ADOPT')
+
+      // reject empty Enter -> draft.ok false; then error outcome
+      await click(host.querySelector('[data-hq-suggestion-reject-toggle="rec-s1"]'))
+      await press(host.querySelector('[data-hq-suggestion-reject-input="rec-s1"]'))
+      await setValue(host.querySelector('[data-hq-suggestion-reject-input="rec-s1"]'), 'No good')
+      run.mockResolvedValueOnce({ ok: false as const, text: 'ERR-REJECT' })
+      await click(host.querySelector('[data-hq-suggestion-reject="rec-s1"]'))
+      expect(host.textContent).toContain('ERR-REJECT')
+
+      // pulse toggle error outcome
+      run.mockResolvedValueOnce({ ok: false as const, text: 'ERR-PULSE' })
+      await click(host.querySelector('[data-hq-pulse-toggle]'))
+      expect(host.textContent).toContain('ERR-PULSE')
+
+      // signoff form: Enter with empty line, then with line set but empty summary, then submit without slug
+      hqStore.select('cultivation')
+      await render()
+      await click(host.querySelector('[data-hq-request-signoff="ceo"]'))
+      await press(host.querySelector('[data-hq-request-signoff-summary="ceo"]'))
+      await setValue(host.querySelector('[data-hq-request-signoff-line="ceo"]'), 'Margin')
+      await press(host.querySelector('[data-hq-request-signoff-summary="ceo"]'))
+      await setValue(host.querySelector('[data-hq-request-signoff-summary="ceo"]'), 'Approve')
+      run.mockResolvedValueOnce({ ok: false as const, text: 'ERR-SIGNOFF' })
+      await click(host.querySelector('[data-hq-request-signoff-send="ceo"]'))
+      expect(run).toHaveBeenLastCalledWith('/deliverables request-signoff ceo Margin :: Approve')
+      hqStore.select('overview')
+      await render()
+      expect(host.textContent).toContain('ERR-SIGNOFF')
+    } finally {
+      await act(async () => { root.unmount() })
+      host.remove()
+    }
+  })
 })

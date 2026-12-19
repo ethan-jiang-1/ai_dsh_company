@@ -155,3 +155,58 @@ describe('S2 Hub duty worker', () => {
     expect(Date.now() - start).toBeLessThan(300)
   })
 })
+
+describe('hub-duty 边界/校验分支', () => {
+  it('rejects empty seat, token or hubUrl at start', () => {
+    const base = { seat: 'ceo', hubUrl: 'http://hub.local', token: 'tok', consult: async () => ({ ok: true }) }
+    expect(() => startHubDutyWorker({ ...base, seat: '' })).toThrow(/needs seat/)
+    expect(() => startHubDutyWorker({ ...base, token: '' })).toThrow(/needs seat/)
+    expect(() => startHubDutyWorker({ ...base, hubUrl: '' })).toThrow(/needs seat/)
+  })
+
+  it('postHubNotice sends dedupKey/parentId and surfaces HTTP/invalid responses', async () => {
+    const { postHubNotice } = await import('../../../packages/company-pack/src/host/company-node/hub-duty.ts')
+    let body: Record<string, unknown> | undefined
+    const ok = await postHubNotice({
+      hubUrl: 'http://hub.local/',
+      token: 'tok',
+      to: 'cfo',
+      threadKey: 't1',
+      body: 'B',
+      parentId: 'p1',
+      dedupKey: 'd1',
+      fetchImpl: async (_url, init) => {
+        body = JSON.parse(init.body ?? '{}') as Record<string, unknown>
+        return new Response(JSON.stringify({
+          ok: true,
+          message: {
+            id: 'm1', seq: 1, fromSeat: 'ceo', toSeat: 'cfo', threadKey: 't1', kind: 'notice',
+            state: 'sent', body: 'B', createdAt: 1, updatedAt: 1,
+          },
+        }), { status: 200 })
+      },
+    })
+    expect(ok.id).toBe('m1')
+    expect(body).toMatchObject({ parentId: 'p1', dedupKey: 'd1' })
+
+    await expect(postHubNotice({
+      hubUrl: 'http://hub.local', token: 'tok', to: 'cfo', threadKey: 't1', body: 'B',
+      fetchImpl: async () => new Response('nope', { status: 500 }),
+    })).rejects.toThrow(/Hub notice failed: HTTP 500/)
+
+    await expect(postHubNotice({
+      hubUrl: 'http://hub.local', token: 'tok', to: 'cfo', threadKey: 't1', body: 'B',
+      fetchImpl: async () => new Response('null', { status: 200 }),
+    })).rejects.toThrow(/Hub message response is invalid/)
+
+    await expect(postHubNotice({
+      hubUrl: 'http://hub.local', token: 'tok', to: 'cfo', threadKey: 't1', body: 'B',
+      fetchImpl: async () => new Response('{"ok":false}', { status: 200 }),
+    })).rejects.toThrow(/Hub message response is invalid/)
+
+    await expect(postHubNotice({
+      hubUrl: 'http://hub.local', token: 'tok', to: 'cfo', threadKey: 't1', body: 'B',
+      fetchImpl: async () => new Response('{"ok":true,"message":[]}', { status: 200 }),
+    })).rejects.toThrow(/Hub message response is invalid/)
+  })
+})
