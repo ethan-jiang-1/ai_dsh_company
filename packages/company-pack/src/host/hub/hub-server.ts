@@ -5,6 +5,7 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { timingSafeEqual } from 'node:crypto'
 import { isRoleId } from '../../lib/shared/role-copy.ts'
+import { sleepWithSignal } from '../company-node/hub-duty.ts'
 import { HubError, HubStore, type HubDocRecord, type HubMessageView, type HubSeatRecord } from './hub-store.ts'
 
 export interface HubServerOptions {
@@ -458,21 +459,6 @@ function strictNonNegativeInt(raw: string, name: string): number {
 function queryNonNegativeInt(raw: string | null, name: string, fallback: number): number {
   if (raw === null || raw === '') return fallback
   return strictNonNegativeInt(raw, name)
-}
-
-function sleepWithSignal(ms: number, signal: AbortSignal): Promise<void> {
-  if (signal.aborted) return Promise.resolve()
-  return new Promise((resolve) => {
-    const timer = setTimeout(() => {
-      signal.removeEventListener('abort', onAbort)
-      resolve()
-    }, ms)
-    const onAbort = (): void => {
-      clearTimeout(timer)
-      resolve()
-    }
-    signal.addEventListener('abort', onAbort, { once: true })
-  })
 }
 
 function sendJson(response: ServerResponse, status: number, payload: unknown): void {

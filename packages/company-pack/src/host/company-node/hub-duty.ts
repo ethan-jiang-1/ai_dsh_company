@@ -242,7 +242,7 @@ function asRecord(value: unknown): { readonly [key: string]: unknown } | undefin
   return value as { readonly [key: string]: unknown }
 }
 
-function sleepWithSignal(ms: number, signal: AbortSignal): Promise<void> {
+export function sleepWithSignal(ms: number, signal: AbortSignal): Promise<void> {
   if (signal.aborted) return Promise.resolve()
   return new Promise((resolve) => {
     const timer = setTimeout(() => {

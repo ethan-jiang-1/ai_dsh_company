@@ -233,16 +233,12 @@ export class HubStore {
   }
 
   claimOrSubscribe(input: ClaimOrSubscribeInput): HubMessageView {
-    if (!isRoleId(input.from) || !isRoleId(input.to)) {
-      throw new HubError('invalid', 'from and to must be valid company roles')
-    }
-    if (input.from === input.to) throw new HubError('invalid', 'cannot consult own seat')
+    this.assertValidEndpoints(input.from, input.to, 'cannot consult own seat')
     if (input.threadKey.trim() === '') throw new HubError('invalid', 'threadKey must not be empty')
     if (input.prompt.trim() === '') throw new HubError('invalid', 'prompt must not be empty')
     const promptHash = sha256(input.prompt)
     return this.transaction(() => {
-      if (this.seatRecord(input.from) === undefined) throw new HubError('not-found', `sender seat is not registered: ${input.from}`)
-      if (this.seatRecord(input.to) === undefined) throw new HubError('not-found', `target seat is not registered: ${input.to}`)
+      this.assertSeatsRegistered(input.from, input.to)
       const existing = this.db.prepare(`
         SELECT * FROM messages
         WHERE company_id = ? AND from_seat = ? AND to_seat = ? AND thread_key = ? AND prompt_hash = ?
@@ -385,16 +381,12 @@ export class HubStore {
     if (input.from.trim() === '' || input.to.trim() === '' || input.threadKey.trim() === '') {
       throw new HubError('invalid', 'notice needs from, to and threadKey')
     }
-    if (!isRoleId(input.from) || !isRoleId(input.to)) {
-      throw new HubError('invalid', 'from and to must be valid company roles')
-    }
-    if (input.from === input.to) throw new HubError('invalid', 'cannot send notice to own seat')
+    this.assertValidEndpoints(input.from, input.to, 'cannot send notice to own seat')
     if (input.body.trim() === '') throw new HubError('invalid', 'notice body must not be empty')
     const baseKey = input.dedupKey ?? sha256([input.from, input.to, input.threadKey, input.body].join('\0'))
     const dedupKey = `notice:${this.companyId}:${baseKey}`
     return this.transaction(() => {
-      if (this.seatRecord(input.from) === undefined) throw new HubError('not-found', `sender seat is not registered: ${input.from}`)
-      if (this.seatRecord(input.to) === undefined) throw new HubError('not-found', `target seat is not registered: ${input.to}`)
+      this.assertSeatsRegistered(input.from, input.to)
       const existing = this.db.prepare('SELECT * FROM messages WHERE company_id = ? AND dedup_key = ?')
         .get(this.companyId, dedupKey)
       if (existing !== undefined) return this.messageView(existing)
@@ -556,6 +548,18 @@ export class HubStore {
         ...(typeof body.diagnostic === 'string' ? { diagnostic: body.diagnostic } : {}),
       },
     }
+  }
+
+  private assertValidEndpoints(from: string, to: string, selfMessage: string): void {
+    if (!isRoleId(from) || !isRoleId(to)) {
+      throw new HubError('invalid', 'from and to must be valid company roles')
+    }
+    if (from === to) throw new HubError('invalid', selfMessage)
+  }
+
+  private assertSeatsRegistered(from: string, to: string): void {
+    if (this.seatRecord(from) === undefined) throw new HubError('not-found', `sender seat is not registered: ${from}`)
+    if (this.seatRecord(to) === undefined) throw new HubError('not-found', `target seat is not registered: ${to}`)
   }
 
   private seatRecord(seat: string): HubSeatRecord | undefined {
