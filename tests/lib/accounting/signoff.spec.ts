@@ -1,8 +1,11 @@
 /** 审批闸门纯函数（驾驶舱②切片二的 keyless 完成定义：签字线 → 审批请求映射）。 */
 import { describe, expect, it } from 'vitest'
 import {
+  extractSignoffDeliverableSlug,
+  isValidDeliverableSlug,
   parseSignoffReason,
   renderSignoffRecord,
+  resolveSignoffRecordPath,
   signoffDecisionNote,
   signoffReason,
 } from '../../../packages/company-pack/src/lib/accounting/signoff.ts'
@@ -59,6 +62,26 @@ describe('renderSignoffRecord · 签字结果文件', () => {
     expect(text).toContain('- summary: 报价低于底线')
     expect(text).toContain('- metric: 毛利率 | actual 27% | threshold 31%')
     expect(text).toContain('- stance: vp-sales | oppose | 毛利不足')
+  })
+
+  it('2B-3: 按动议 slug 解析与落盘路径防覆盖', () => {
+    expect(isValidDeliverableSlug('alpha-deal_2026.1')).toBe(true)
+    expect(isValidDeliverableSlug('../escape')).toBe(false)
+    expect(isValidDeliverableSlug('a/b')).toBe(false)
+    expect(extractSignoffDeliverableSlug('[deliverable: alpha-deal] margin line')).toBe('alpha-deal')
+    expect(extractSignoffDeliverableSlug('See .dsh-company/deliverables/beta-deal/final.md')).toBe('beta-deal')
+    expect(extractSignoffDeliverableSlug('plain summary')).toBeUndefined()
+    expect(resolveSignoffRecordPath('cfo', 'alpha-deal')).toBe('.dsh-company/deliverables/alpha-deal/signoffs/cfo.md')
+    expect(resolveSignoffRecordPath('cfo')).toBe('.dsh-company/signoffs/cfo.md')
+    expect(resolveSignoffRecordPath('cfo', '../bad')).toBe('.dsh-company/signoffs/cfo.md')
+    const rendered = renderSignoffRecord({
+      role: 'cfo',
+      decision: 'allowed-once',
+      decidedAt: '2026-12-19T00:00:00.000Z',
+      deliverableSlug: 'alpha-deal',
+      request: { line: 'Margin', summary: 'Approve alpha' },
+    })
+    expect(rendered).toContain('- deliverable: alpha-deal')
   })
 })
 

@@ -1,0 +1,677 @@
+/**
+ * 2B-2 pure Hub notice envelope protocol, node-local durable collaboration inbox
+ * (`.dsh-company/collaboration-inbox.json`), and four-bucket view derivation.
+ * Pure, client-safe, zero Node builtins, zero CJK literals.
+ */
+import { isRoleId, type RoleId } from '../shared/role-copy.ts'
+import type { ViewerSeatsMode } from './viewer-seats.ts'
+
+export const HUB_NOTICE_PREFIX = 'dsh-notice:v1:'
+export const COLLABORATION_INBOX_MAX_ITEMS = 50
+
+export type HubNoticePayload =
+  | { readonly kind: 'owner-answer'; readonly text: string; readonly consultId?: string; readonly dutySessionId?: string }
+  | { readonly kind: 'ignored-invalid'; readonly reason: string }
+  | {
+    readonly kind: 'suggestion'
+    readonly suggestionId: string
+    readonly expectation: string
+    readonly body: string
+    readonly work?: string
+    readonly chairmanPinned?: boolean
+  }
+  | {
+    readonly kind: 'suggestion-receipt'
+    readonly suggestionId: string
+    readonly localRecordId?: string
+    readonly outcome: 'adopted' | 'rejected'
+    readonly methodSlug?: string
+    readonly reason?: string
+    readonly decidedAt: string
+  }
+  | {
+    readonly kind: 'signoff-request'
+    readonly requestId: string
+    readonly line: string
+    readonly summary: string
+    readonly detail?: string
+    readonly deliverableSlug?: string
+    readonly requesterSessionId?: string
+  }
+  | {
+    readonly kind: 'signoff-receipt'
+    readonly requestId?: string
+    readonly deliverableSlug?: string
+    readonly role: string
+    readonly decision: string
+    readonly path: string
+    readonly decidedAt: string
+  }
+  | {
+    readonly kind: 'duty-correction'
+    readonly consultId?: string
+    readonly dutySessionId: string
+    readonly text: string
+  }
+
+export interface DutyAnsweredEntry {
+  readonly consultId: string
+  readonly dutySessionId: string
+  readonly fromSeat: string
+  readonly threadKey: string
+  readonly promptSummary: string
+  readonly replySummary: string
+  readonly status: 'tier1-answered' | 'needs-owner' | 'owner-answered' | 'corrected'
+  readonly updatedAt: string
+  readonly correctionText?: string
+}
+
+export interface IncomingSuggestionEntry {
+  readonly hubMessageId: string
+  readonly suggestionId: string
+  readonly fromSeat: string
+  readonly expectation: string
+  readonly body: string
+  readonly work?: string
+  readonly chairmanPinned: boolean
+  readonly localRecordId: string
+  readonly status: 'open' | 'adopted' | 'rejected'
+  readonly methodSlug?: string
+  readonly reason?: string
+  readonly createdAt: string
+  readonly decidedAt?: string
+}
+
+export interface OutboundSuggestionEntry {
+  readonly suggestionId: string
+  readonly toSeat: string
+  readonly localRecordId: string
+  readonly expectation: string
+  readonly chairmanPinned: boolean
+  readonly status: 'sent' | 'adopted' | 'rejected'
+  readonly methodSlug?: string
+  readonly reason?: string
+  readonly createdAt: string
+  readonly decidedAt?: string
+}
+
+export interface SignoffRequestEntry {
+  readonly hubMessageId: string
+  readonly requestId: string
+  readonly fromSeat: string
+  readonly line: string
+  readonly summary: string
+  readonly detail?: string
+  readonly deliverableSlug?: string
+  readonly requesterSessionId?: string
+  readonly status: 'open' | 'decided'
+  readonly decision?: string
+  readonly signoffPath?: string
+  readonly createdAt: string
+  readonly decidedAt?: string
+}
+
+export interface DutyCorrectionEntry {
+  readonly hubMessageId: string
+  readonly fromSeat: string
+  readonly consultId?: string
+  readonly dutySessionId: string
+  readonly text: string
+  readonly receivedAt: string
+}
+
+export interface CollaborationInboxSnapshot {
+  readonly v: 1
+  readonly lastNoticeSeq: number
+  readonly dutyAnswered: readonly DutyAnsweredEntry[]
+  readonly suggestions: readonly IncomingSuggestionEntry[]
+  readonly outboundSuggestions: readonly OutboundSuggestionEntry[]
+  readonly signoffRequests: readonly SignoffRequestEntry[]
+  readonly corrections: readonly DutyCorrectionEntry[]
+}
+
+export const EMPTY_COLLABORATION_INBOX: CollaborationInboxSnapshot = Object.freeze({
+  v: 1,
+  lastNoticeSeq: 0,
+  dutyAnswered: Object.freeze([]),
+  suggestions: Object.freeze([]),
+  outboundSuggestions: Object.freeze([]),
+  signoffRequests: Object.freeze([]),
+  corrections: Object.freeze([]),
+})
+
+export function encodeHubNoticePayload(payload: HubNoticePayload): string {
+  return `${HUB_NOTICE_PREFIX}${JSON.stringify(payload)}`
+}
+
+type JsonRecord = { readonly [key: string]: unknown }
+
+function asObj(value: unknown): JsonRecord | null {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+    ? (value as JsonRecord)
+    : null
+}
+
+function optStr(obj: JsonRecord, key: string): string | undefined {
+  const val = obj[key]
+  return typeof val === 'string' ? val : undefined
+}
+
+function reqStr(obj: JsonRecord, key: string): string | undefined {
+  const val = obj[key]
+  return typeof val === 'string' && val.trim() !== '' ? val : undefined
+}
+
+/** Decode structured Hub notice envelope; plain text stays backwards-compatible as `owner-answer`. */
+export function decodeHubNoticePayload(raw: string): HubNoticePayload {
+  if (!raw.startsWith(HUB_NOTICE_PREFIX)) {
+    return { kind: 'owner-answer', text: raw }
+  }
+  const jsonText = raw.slice(HUB_NOTICE_PREFIX.length)
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(jsonText)
+  } catch {
+    return { kind: 'ignored-invalid', reason: 'malformed-json' }
+  }
+  const obj = asObj(parsed)
+  if (obj === null) return { kind: 'ignored-invalid', reason: 'non-object' }
+  const kind = optStr(obj, 'kind')
+  if (kind === 'owner-answer') {
+    const text = reqStr(obj, 'text')
+    if (text === undefined) return { kind: 'ignored-invalid', reason: 'missing-owner-answer-text' }
+    const consultId = optStr(obj, 'consultId')
+    const dutySessionId = optStr(obj, 'dutySessionId')
+    return {
+      kind: 'owner-answer',
+      text,
+      ...(consultId !== undefined ? { consultId } : {}),
+      ...(dutySessionId !== undefined ? { dutySessionId } : {}),
+    }
+  }
+  if (kind === 'suggestion') {
+    const suggestionId = reqStr(obj, 'suggestionId')
+    const expectation = reqStr(obj, 'expectation')
+    const body = optStr(obj, 'body')
+    if (suggestionId !== undefined && expectation !== undefined && body !== undefined) {
+      const work = optStr(obj, 'work')
+      return {
+        kind: 'suggestion',
+        suggestionId,
+        expectation,
+        body,
+        ...(work !== undefined ? { work } : {}),
+        ...(obj.chairmanPinned === true ? { chairmanPinned: true } : { chairmanPinned: false }),
+      }
+    }
+  }
+  if (kind === 'suggestion-receipt') {
+    const suggestionId = reqStr(obj, 'suggestionId')
+    const outcome = optStr(obj, 'outcome')
+    const decidedAt = reqStr(obj, 'decidedAt')
+    if (suggestionId !== undefined && (outcome === 'adopted' || outcome === 'rejected') && decidedAt !== undefined) {
+      const localRecordId = optStr(obj, 'localRecordId')
+      const methodSlug = optStr(obj, 'methodSlug')
+      const reason = optStr(obj, 'reason')
+      return {
+        kind: 'suggestion-receipt',
+        suggestionId,
+        outcome,
+        decidedAt,
+        ...(localRecordId !== undefined ? { localRecordId } : {}),
+        ...(methodSlug !== undefined ? { methodSlug } : {}),
+        ...(reason !== undefined ? { reason } : {}),
+      }
+    }
+  }
+  if (kind === 'signoff-request') {
+    const requestId = reqStr(obj, 'requestId')
+    const line = reqStr(obj, 'line')
+    const summary = reqStr(obj, 'summary')
+    if (requestId !== undefined && line !== undefined && summary !== undefined) {
+      const detail = optStr(obj, 'detail')
+      const deliverableSlug = optStr(obj, 'deliverableSlug')
+      const requesterSessionId = optStr(obj, 'requesterSessionId')
+      return {
+        kind: 'signoff-request',
+        requestId,
+        line,
+        summary,
+        ...(detail !== undefined ? { detail } : {}),
+        ...(deliverableSlug !== undefined ? { deliverableSlug } : {}),
+        ...(requesterSessionId !== undefined ? { requesterSessionId } : {}),
+      }
+    }
+  }
+  if (kind === 'signoff-receipt') {
+    const role = reqStr(obj, 'role')
+    const decision = reqStr(obj, 'decision')
+    const path = reqStr(obj, 'path')
+    const decidedAt = reqStr(obj, 'decidedAt')
+    if (role !== undefined && decision !== undefined && path !== undefined && decidedAt !== undefined) {
+      const requestId = optStr(obj, 'requestId')
+      const deliverableSlug = optStr(obj, 'deliverableSlug')
+      return {
+        kind: 'signoff-receipt',
+        role,
+        decision,
+        path,
+        decidedAt,
+        ...(requestId !== undefined ? { requestId } : {}),
+        ...(deliverableSlug !== undefined ? { deliverableSlug } : {}),
+      }
+    }
+  }
+  if (kind === 'duty-correction') {
+    const dutySessionId = reqStr(obj, 'dutySessionId')
+    const text = reqStr(obj, 'text')
+    if (dutySessionId !== undefined && text !== undefined) {
+      const consultId = optStr(obj, 'consultId')
+      return {
+        kind: 'duty-correction',
+        dutySessionId,
+        text,
+        ...(consultId !== undefined ? { consultId } : {}),
+      }
+    }
+  }
+  return { kind: 'ignored-invalid', reason: 'unknown-or-invalid-envelope' }
+}
+
+function capRecent<T>(items: readonly T[]): readonly T[] {
+  return items.length <= COLLABORATION_INBOX_MAX_ITEMS
+    ? items
+    : items.slice(items.length - COLLABORATION_INBOX_MAX_ITEMS)
+}
+
+export function advanceNoticeSeq(inbox: CollaborationInboxSnapshot, seq: number): CollaborationInboxSnapshot {
+  if (!Number.isSafeInteger(seq) || seq <= inbox.lastNoticeSeq) return inbox
+  return { ...inbox, lastNoticeSeq: seq }
+}
+
+export function upsertDutyAnsweredEntry(
+  inbox: CollaborationInboxSnapshot,
+  entry: DutyAnsweredEntry,
+): CollaborationInboxSnapshot {
+  const rest = inbox.dutyAnswered.filter(item => item.consultId !== entry.consultId)
+  return { ...inbox, dutyAnswered: capRecent([...rest, entry]) }
+}
+
+export function upsertIncomingSuggestion(
+  inbox: CollaborationInboxSnapshot,
+  entry: IncomingSuggestionEntry,
+): CollaborationInboxSnapshot {
+  const existing = inbox.suggestions.find(
+    item => item.hubMessageId === entry.hubMessageId || item.suggestionId === entry.suggestionId,
+  )
+  const rest = inbox.suggestions.filter(
+    item => item.hubMessageId !== entry.hubMessageId && item.suggestionId !== entry.suggestionId,
+  )
+  const merged = existing === undefined ? entry : { ...existing, ...entry }
+  return { ...inbox, suggestions: capRecent([...rest, merged]) }
+}
+
+export function upsertOutboundSuggestion(
+  inbox: CollaborationInboxSnapshot,
+  entry: OutboundSuggestionEntry,
+): CollaborationInboxSnapshot {
+  const rest = inbox.outboundSuggestions.filter(item => item.suggestionId !== entry.suggestionId)
+  return { ...inbox, outboundSuggestions: capRecent([...rest, entry]) }
+}
+
+export function applySuggestionReceipt(
+  inbox: CollaborationInboxSnapshot,
+  receipt: Extract<HubNoticePayload, { readonly kind: 'suggestion-receipt' }>,
+): CollaborationInboxSnapshot {
+  const updated = inbox.outboundSuggestions.map(item => (
+    item.suggestionId === receipt.suggestionId
+      ? {
+        ...item,
+        status: receipt.outcome,
+        decidedAt: receipt.decidedAt,
+        ...(receipt.methodSlug !== undefined ? { methodSlug: receipt.methodSlug } : {}),
+        ...(receipt.reason !== undefined ? { reason: receipt.reason } : {}),
+      }
+      : item
+  ))
+  return { ...inbox, outboundSuggestions: updated }
+}
+
+export function upsertSignoffRequest(
+  inbox: CollaborationInboxSnapshot,
+  entry: SignoffRequestEntry,
+): CollaborationInboxSnapshot {
+  const existing = inbox.signoffRequests.find(
+    item => item.hubMessageId === entry.hubMessageId || item.requestId === entry.requestId,
+  )
+  if (existing?.status === 'decided') return inbox
+  const rest = inbox.signoffRequests.filter(
+    item => item.hubMessageId !== entry.hubMessageId && item.requestId !== entry.requestId,
+  )
+  return { ...inbox, signoffRequests: capRecent([...rest, entry]) }
+}
+
+export function markSignoffRequestDecided(
+  inbox: CollaborationInboxSnapshot,
+  requestId: string,
+  update: { readonly decision: string; readonly signoffPath: string; readonly decidedAt: string },
+): CollaborationInboxSnapshot {
+  const updated = inbox.signoffRequests.map(item => (
+    item.requestId === requestId
+      ? { ...item, status: 'decided' as const, ...update }
+      : item
+  ))
+  return { ...inbox, signoffRequests: updated }
+}
+
+export function appendDutyCorrection(
+  inbox: CollaborationInboxSnapshot,
+  entry: DutyCorrectionEntry,
+): CollaborationInboxSnapshot {
+  if (inbox.corrections.some(item => item.hubMessageId === entry.hubMessageId)) return inbox
+  return { ...inbox, corrections: capRecent([...inbox.corrections, entry]) }
+}
+
+export function parseCollaborationInbox(raw: string | null | undefined): CollaborationInboxSnapshot {
+  if (typeof raw !== 'string' || raw.trim() === '') return EMPTY_COLLABORATION_INBOX
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(raw)
+  } catch {
+    return EMPTY_COLLABORATION_INBOX
+  }
+  const obj = asObj(parsed)
+  if (obj === null || obj.v !== 1) return EMPTY_COLLABORATION_INBOX
+  const lastNoticeSeq = typeof obj.lastNoticeSeq === 'number' && Number.isSafeInteger(obj.lastNoticeSeq) && obj.lastNoticeSeq >= 0
+    ? obj.lastNoticeSeq
+    : 0
+  const dutyAnswered = parseDutyAnsweredList(obj.dutyAnswered)
+  const suggestions = parseSuggestionsList(obj.suggestions)
+  const outboundSuggestions = parseOutboundList(obj.outboundSuggestions)
+  const signoffRequests = parseSignoffList(obj.signoffRequests)
+  const corrections = parseCorrectionsList(obj.corrections)
+  return {
+    v: 1,
+    lastNoticeSeq,
+    dutyAnswered,
+    suggestions,
+    outboundSuggestions,
+    signoffRequests,
+    corrections,
+  }
+}
+
+function parseDutyAnsweredList(raw: unknown): readonly DutyAnsweredEntry[] {
+  if (!Array.isArray(raw)) return []
+  const out: DutyAnsweredEntry[] = []
+  for (const item of raw) {
+    const obj = asObj(item)
+    if (obj === null) continue
+    const consultId = reqStr(obj, 'consultId')
+    const dutySessionId = reqStr(obj, 'dutySessionId')
+    const fromSeat = reqStr(obj, 'fromSeat')
+    const threadKey = reqStr(obj, 'threadKey')
+    const promptSummary = optStr(obj, 'promptSummary')
+    const replySummary = optStr(obj, 'replySummary')
+    const status = optStr(obj, 'status')
+    const updatedAt = reqStr(obj, 'updatedAt')
+    if (
+      !consultId || !dutySessionId || !fromSeat || !threadKey || typeof promptSummary !== 'string'
+      || typeof replySummary !== 'string' || !updatedAt
+      || (status !== 'tier1-answered' && status !== 'needs-owner' && status !== 'owner-answered' && status !== 'corrected')
+    ) continue
+    const correctionText = optStr(obj, 'correctionText')
+    out.push({
+      consultId,
+      dutySessionId,
+      fromSeat,
+      threadKey,
+      promptSummary,
+      replySummary,
+      status,
+      updatedAt,
+      ...(correctionText !== undefined ? { correctionText } : {}),
+    })
+  }
+  return capRecent(out)
+}
+
+function parseSuggestionsList(raw: unknown): readonly IncomingSuggestionEntry[] {
+  if (!Array.isArray(raw)) return []
+  const out: IncomingSuggestionEntry[] = []
+  for (const item of raw) {
+    const obj = asObj(item)
+    if (obj === null) continue
+    const hubMessageId = reqStr(obj, 'hubMessageId')
+    const suggestionId = reqStr(obj, 'suggestionId')
+    const fromSeat = reqStr(obj, 'fromSeat')
+    const expectation = reqStr(obj, 'expectation')
+    const body = optStr(obj, 'body')
+    const localRecordId = reqStr(obj, 'localRecordId')
+    const status = optStr(obj, 'status')
+    const createdAt = reqStr(obj, 'createdAt')
+    if (
+      !hubMessageId || !suggestionId || !fromSeat || !expectation || body === undefined
+      || !localRecordId || !createdAt || (status !== 'open' && status !== 'adopted' && status !== 'rejected')
+    ) continue
+    const work = optStr(obj, 'work')
+    const methodSlug = optStr(obj, 'methodSlug')
+    const reason = optStr(obj, 'reason')
+    const decidedAt = optStr(obj, 'decidedAt')
+    out.push({
+      hubMessageId,
+      suggestionId,
+      fromSeat,
+      expectation,
+      body,
+      chairmanPinned: obj.chairmanPinned === true,
+      localRecordId,
+      status,
+      createdAt,
+      ...(work !== undefined ? { work } : {}),
+      ...(methodSlug !== undefined ? { methodSlug } : {}),
+      ...(reason !== undefined ? { reason } : {}),
+      ...(decidedAt !== undefined ? { decidedAt } : {}),
+    })
+  }
+  return capRecent(out)
+}
+
+function parseOutboundList(raw: unknown): readonly OutboundSuggestionEntry[] {
+  if (!Array.isArray(raw)) return []
+  const out: OutboundSuggestionEntry[] = []
+  for (const item of raw) {
+    const obj = asObj(item)
+    if (obj === null) continue
+    const suggestionId = reqStr(obj, 'suggestionId')
+    const toSeat = reqStr(obj, 'toSeat')
+    const localRecordId = reqStr(obj, 'localRecordId')
+    const expectation = reqStr(obj, 'expectation')
+    const status = optStr(obj, 'status')
+    const createdAt = reqStr(obj, 'createdAt')
+    if (
+      !suggestionId || !toSeat || !localRecordId || !expectation || !createdAt
+      || (status !== 'sent' && status !== 'adopted' && status !== 'rejected')
+    ) continue
+    const methodSlug = optStr(obj, 'methodSlug')
+    const reason = optStr(obj, 'reason')
+    const decidedAt = optStr(obj, 'decidedAt')
+    out.push({
+      suggestionId,
+      toSeat,
+      localRecordId,
+      expectation,
+      chairmanPinned: obj.chairmanPinned === true,
+      status,
+      createdAt,
+      ...(methodSlug !== undefined ? { methodSlug } : {}),
+      ...(reason !== undefined ? { reason } : {}),
+      ...(decidedAt !== undefined ? { decidedAt } : {}),
+    })
+  }
+  return capRecent(out)
+}
+
+function parseSignoffList(raw: unknown): readonly SignoffRequestEntry[] {
+  if (!Array.isArray(raw)) return []
+  const out: SignoffRequestEntry[] = []
+  for (const item of raw) {
+    const obj = asObj(item)
+    if (obj === null) continue
+    const hubMessageId = reqStr(obj, 'hubMessageId')
+    const requestId = reqStr(obj, 'requestId')
+    const fromSeat = reqStr(obj, 'fromSeat')
+    const line = reqStr(obj, 'line')
+    const summary = reqStr(obj, 'summary')
+    const status = optStr(obj, 'status')
+    const createdAt = reqStr(obj, 'createdAt')
+    if (!hubMessageId || !requestId || !fromSeat || !line || !summary || !createdAt || (status !== 'open' && status !== 'decided')) {
+      continue
+    }
+    const detail = optStr(obj, 'detail')
+    const deliverableSlug = optStr(obj, 'deliverableSlug')
+    const requesterSessionId = optStr(obj, 'requesterSessionId')
+    const decision = optStr(obj, 'decision')
+    const signoffPath = optStr(obj, 'signoffPath')
+    const decidedAt = optStr(obj, 'decidedAt')
+    out.push({
+      hubMessageId,
+      requestId,
+      fromSeat,
+      line,
+      summary,
+      status,
+      createdAt,
+      ...(detail !== undefined ? { detail } : {}),
+      ...(deliverableSlug !== undefined ? { deliverableSlug } : {}),
+      ...(requesterSessionId !== undefined ? { requesterSessionId } : {}),
+      ...(decision !== undefined ? { decision } : {}),
+      ...(signoffPath !== undefined ? { signoffPath } : {}),
+      ...(decidedAt !== undefined ? { decidedAt } : {}),
+    })
+  }
+  return capRecent(out)
+}
+
+function parseCorrectionsList(raw: unknown): readonly DutyCorrectionEntry[] {
+  if (!Array.isArray(raw)) return []
+  const out: DutyCorrectionEntry[] = []
+  for (const item of raw) {
+    const obj = asObj(item)
+    if (obj === null) continue
+    const hubMessageId = reqStr(obj, 'hubMessageId')
+    const fromSeat = reqStr(obj, 'fromSeat')
+    const dutySessionId = reqStr(obj, 'dutySessionId')
+    const text = reqStr(obj, 'text')
+    const receivedAt = reqStr(obj, 'receivedAt')
+    if (!hubMessageId || !fromSeat || !dutySessionId || !text || !receivedAt) continue
+    const consultId = optStr(obj, 'consultId')
+    out.push({
+      hubMessageId,
+      fromSeat,
+      dutySessionId,
+      text,
+      receivedAt,
+      ...(consultId !== undefined ? { consultId } : {}),
+    })
+  }
+  return capRecent(out)
+}
+
+export interface PendingAttentionSummary {
+  readonly kind: string
+  readonly jumpTo: string
+  readonly detail?: string
+  readonly at?: number
+}
+
+export interface PendingQuestionBucketItem {
+  readonly key: string
+  readonly dutySessionId: string
+  readonly fromSeat?: string
+  readonly summary: string
+  readonly source: 'attention' | 'inbox'
+}
+
+export interface FourBucketsView {
+  readonly multiNodeActive: boolean
+  readonly actionableCount: number
+  readonly pendingQuestions: readonly PendingQuestionBucketItem[]
+  readonly dutyAnswered: readonly DutyAnsweredEntry[]
+  readonly colleagueSuggestions: readonly IncomingSuggestionEntry[]
+  readonly signoffRequests: readonly SignoffRequestEntry[]
+  readonly corrections: readonly DutyCorrectionEntry[]
+  readonly outboundBySeat: Readonly<Partial<Record<RoleId, OutboundSuggestionEntry>>>
+}
+
+/** Derive the unified "Things for me" four-bucket model; quiet in legacy single-host mode. */
+export function deriveFourBuckets(input: {
+  readonly mode: ViewerSeatsMode
+  readonly self: RoleId | undefined
+  readonly pendingAttention: readonly PendingAttentionSummary[]
+  readonly inbox: CollaborationInboxSnapshot
+}): FourBucketsView {
+  if (input.mode !== 'multi-node' || !input.self) {
+    return {
+      multiNodeActive: false,
+      actionableCount: 0,
+      pendingQuestions: [],
+      dutyAnswered: [],
+      colleagueSuggestions: [],
+      signoffRequests: [],
+      corrections: [],
+      outboundBySeat: {},
+    }
+  }
+  const seenDuty = new Set<string>()
+  const pendingQuestions: PendingQuestionBucketItem[] = []
+  for (const item of input.pendingAttention) {
+    if (item.kind !== 'question' && item.kind !== 'approval') continue
+    if (item.jumpTo.trim() === '') continue
+    seenDuty.add(item.jumpTo)
+    pendingQuestions.push({
+      key: `attn:${item.jumpTo}:${item.detail ?? ''}`,
+      dutySessionId: item.jumpTo,
+      summary: item.detail?.trim() || item.jumpTo,
+      source: 'attention',
+    })
+  }
+  for (const row of input.inbox.dutyAnswered) {
+    if (row.status !== 'needs-owner') continue
+    if (seenDuty.has(row.dutySessionId)) continue
+    seenDuty.add(row.dutySessionId)
+    pendingQuestions.push({
+      key: `inbox:${row.consultId}`,
+      dutySessionId: row.dutySessionId,
+      fromSeat: row.fromSeat,
+      summary: row.promptSummary || row.replySummary,
+      source: 'inbox',
+    })
+  }
+  const dutyAnswered = input.inbox.dutyAnswered.filter(row => row.status !== 'needs-owner').slice().reverse()
+  const colleagueSuggestions = input.inbox.suggestions.slice().sort((a, b) => {
+    if (a.status !== b.status) return a.status === 'open' ? -1 : 1
+    if (a.chairmanPinned !== b.chairmanPinned) return a.chairmanPinned ? -1 : 1
+    return b.createdAt.localeCompare(a.createdAt)
+  })
+  const signoffRequests = input.inbox.signoffRequests.slice().sort((a, b) => {
+    if (a.status !== b.status) return a.status === 'open' ? -1 : 1
+    return b.createdAt.localeCompare(a.createdAt)
+  })
+  const outboundBySeat: Partial<Record<RoleId, OutboundSuggestionEntry>> = {}
+  for (const entry of input.inbox.outboundSuggestions) {
+    if (isRoleId(entry.toSeat)) outboundBySeat[entry.toSeat] = entry
+  }
+  const openSuggestions = colleagueSuggestions.filter(item => item.status === 'open').length
+  const openSignoffs = signoffRequests.filter(item => item.status === 'open').length
+  return {
+    multiNodeActive: true,
+    actionableCount: pendingQuestions.length + openSuggestions + openSignoffs,
+    pendingQuestions,
+    dutyAnswered,
+    colleagueSuggestions,
+    signoffRequests,
+    corrections: input.inbox.corrections.slice().reverse(),
+    outboundBySeat,
+  }
+}

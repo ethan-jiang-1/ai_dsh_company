@@ -96,6 +96,37 @@ export function createCompanyNodeProvider(options: CompanyNodeProviderOptions): 
   }
 }
 
+/** Default fetch adapter matching `CompanyHubFetch`. */
+export const defaultCompanyHubFetch: CompanyHubFetch = (url, init) => fetch(url, {
+  method: init.method,
+  headers: init.headers,
+  ...(init.body === undefined ? {} : { body: init.body }),
+  signal: init.signal,
+})
+
+function validateConsultEnvelope(
+  request: ResolvedSubagentStartRequest,
+): { readonly ok: true; readonly threadKey: string; readonly prompt: string } | { readonly ok: false; readonly message: string } {
+  try {
+    const depth = delegationDepthOf(request.parent)
+    if (typeof request.maxDepth !== 'number' || !Number.isSafeInteger(request.maxDepth) || request.maxDepth < 0) {
+      return { ok: false, message: 'company-node: maxDepth is required' }
+    }
+    if (depth + 1 > request.maxDepth) {
+      return { ok: false, message: `company-node: depth limit exceeded (${String(depth + 1)} > ${String(request.maxDepth)})` }
+    }
+  } catch {
+    return { ok: false, message: 'company-node: delegation depth unavailable' }
+  }
+  const threadKey = request.parent.session.id
+  if (typeof threadKey !== 'string' || threadKey === '') {
+    return { ok: false, message: 'company-node: parent session unavailable' }
+  }
+  const prompt = promptText(request.prompt)
+  if (prompt.trim() === '') return { ok: false, message: 'company-node: prompt contains no text' }
+  return { ok: true, threadKey, prompt }
+}
+
 /** Register into the subagent runtime (host calls this under an inject scope). */
 export function registerCompanyNodeProvider(subagents: CompanyNodeProviderRegistrar, options: CompanyNodeProviderOptions): void {
   subagents.registerProvider(createCompanyNodeProvider(options))
@@ -139,25 +170,10 @@ function preflightConsult(
     token = ''
   }
   if (token === '') return errorRun('error', 'company-node: node token unavailable')
-  try {
-    const depth = delegationDepthOf(request.parent)
-    if (typeof request.maxDepth !== 'number' || !Number.isSafeInteger(request.maxDepth) || request.maxDepth < 0) {
-      return errorRun('error', 'company-node: maxDepth is required')
-    }
-    if (depth + 1 > request.maxDepth) {
-      return errorRun('error', `company-node: depth limit exceeded (${String(depth + 1)} > ${String(request.maxDepth)})`)
-    }
-  } catch {
-    return errorRun('error', 'company-node: delegation depth unavailable')
-  }
-  const threadKey = request.parent.session.id
-  if (typeof threadKey !== 'string' || threadKey === '') {
-    return errorRun('error', 'company-node: parent session unavailable')
-  }
-  const prompt = promptText(request.prompt)
-  if (prompt.trim() === '') return errorRun('error', 'company-node: prompt contains no text')
+  const envelope = validateConsultEnvelope(request)
+  if (!envelope.ok) return errorRun('error', envelope.message)
 
-  const valid: ValidConsult = { from: self, to, endpoint, token, threadKey, prompt }
+  const valid: ValidConsult = { from: self, to, endpoint, token, threadKey: envelope.threadKey, prompt: envelope.prompt }
   return startRun(valid, fetchImpl, timeoutMs, request.signal)
 }
 
@@ -192,24 +208,9 @@ function preflightHubConsult(
     token = ''
   }
   if (token === '') return errorRun('error', 'company-node: hub token unavailable')
-  try {
-    const depth = delegationDepthOf(request.parent)
-    if (typeof request.maxDepth !== 'number' || !Number.isSafeInteger(request.maxDepth) || request.maxDepth < 0) {
-      return errorRun('error', 'company-node: maxDepth is required')
-    }
-    if (depth + 1 > request.maxDepth) {
-      return errorRun('error', `company-node: depth limit exceeded (${String(depth + 1)} > ${String(request.maxDepth)})`)
-    }
-  } catch {
-    return errorRun('error', 'company-node: delegation depth unavailable')
-  }
-  const threadKey = request.parent.session.id
-  if (typeof threadKey !== 'string' || threadKey === '') {
-    return errorRun('error', 'company-node: parent session unavailable')
-  }
-  const prompt = promptText(request.prompt)
-  if (prompt.trim() === '') return errorRun('error', 'company-node: prompt contains no text')
-  return startHubRun({ from: self, to, hub, token, threadKey, prompt }, hubFetchImpl, request.signal)
+  const envelope = validateConsultEnvelope(request)
+  if (!envelope.ok) return errorRun('error', envelope.message)
+  return startHubRun({ from: self, to, hub, token, threadKey: envelope.threadKey, prompt: envelope.prompt }, hubFetchImpl, request.signal)
 }
 
 function startHubRun(

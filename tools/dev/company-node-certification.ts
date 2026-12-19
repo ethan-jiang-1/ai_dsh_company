@@ -8,13 +8,17 @@
 import { spawn, type ChildProcess } from 'node:child_process'
 import { createHash, randomBytes } from 'node:crypto'
 import { createServer } from 'node:http'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
-import { zstdDecompressSync } from 'node:zlib'
 import { parse } from 'yaml'
 import { dutySessionId } from '../../packages/company-pack/src/host/company-node/duty-sessions.ts'
 import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.ts'
 import { companyCookie, companyRpc, type CompanyRpcClient } from '../lib/probe/probe-web.ts'
+import {
+  readEnvValueFromHome,
+  readZstdSessionEvents,
+  stopProcessGracefully,
+} from '../drivers/team-scenario-helpers.ts'
 
 const ALLOWED = new Set(['read', 'glob', 'grep', 'skill', 'ask_user_question'])
 const S2_ALLOWED = new Set([...ALLOWED, 'write', 'edit'])
@@ -623,33 +627,11 @@ await new Promise<void>((resolve) => { canary.server.close(() => { resolve() }) 
 process.exit(passed === allResults.length ? 0 : 1)
 
 function readSessionEvents(home: string, id: string): SessionLogEvent[] {
-  const root = join(home, 'sessions')
-  for (const entry of readdirSync(root, { withFileTypes: true })) {
-    if (!entry.isDirectory()) continue
-    const path = join(root, entry.name, id, 'session.v4.jsonl.zstd')
-    if (!existsSync(path)) continue
-    const text = zstdDecompressSync(readFileSync(path)).toString('utf8')
-    const events: SessionLogEvent[] = []
-    for (const line of text.split('\n')) {
-      if (line.trim() === '') continue
-      const value: unknown = JSON.parse(line)
-      if (typeof value === 'object' && value !== null) events.push(value)
-    }
-    return events
-  }
-  return []
+  return readZstdSessionEvents<SessionLogEvent>(home, id)
 }
 
 async function stopChild(child: ChildProcess): Promise<void> {
-  if (child.exitCode !== null || child.signalCode !== null) return
-  await new Promise<void>((resolve) => {
-    const timer = setTimeout(() => {
-      if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL')
-      resolve()
-    }, 12_000)
-    child.once('exit', () => { clearTimeout(timer); resolve() })
-    child.kill('SIGTERM')
-  })
+  await stopProcessGracefully(child)
 }
 
 interface HubCertMessage {
@@ -871,10 +853,5 @@ async function completeOwnerAnswer(input: {
 }
 
 function readEnvValue(home: string, key: string): string {
-  const text = readFileSync(join(home, '.env'), 'utf8')
-  const match = new RegExp(`^${key}=(.*)$`, 'm').exec(text)
-  if (match === null || match[1] === undefined || match[1].trim() === '') {
-    throw new Error(`certification: missing ${key} in node env`)
-  }
-  return match[1].trim()
+  return readEnvValueFromHome(home, key)
 }

@@ -12,6 +12,7 @@ import {
   cultivationCopyFor,
   cultivationTimeLabel,
   revokeLine,
+  shareLine,
   useCultivationLanguage,
   verifyLine,
   type CultivationCopyTable,
@@ -314,6 +315,15 @@ export function CultivationAdopted({ board, records, recordsProblem = null, role
                               <Button disabled={pendingIds.has(record.id)} onClick={() => { startVerification(record.id, 'fail') }}>{CULTIVATION_COPY.verifyFail}</Button>
                             </>
                           )}
+                        <Button
+                          disabled={pendingIds.has(record.id)}
+                          aria-pressed={record.publicTitle === true}
+                          data-cultivation-share={record.id}
+                          title={CULTIVATION_COPY.shareTitleHint}
+                          onClick={() => { void run(record.id, shareLine(record.id, record.publicTitle !== true)) }}
+                        >
+                          {record.publicTitle === true ? CULTIVATION_COPY.shareTitleOn : CULTIVATION_COPY.shareTitleOff}
+                        </Button>
                         <Button
                           disabled={pendingIds.has(record.id)}
                           onClick={() => {

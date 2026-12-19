@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { CULTIVATION_CHANGED_EVENT } from '../../../packages/company-pack/src/client/contract/cultivation-actions.ts'
 import { createCompanyToastSource } from '../../../packages/company-pack/src/client/ux/company-toast.tsx'
+import { createViewerSeatsStore } from '../../../packages/company-pack/src/client/contract/viewer-seats.ts'
 import {
   clipCoachingScene,
   createInlineCoachingStore,
@@ -459,6 +460,54 @@ describe('S1 浮层：子代理命令归并与长选区（BUG-691/692）', () =>
       const work = /--work=(\S+)/.exec(call?.line ?? '')?.[1]
       expect(work).toBeDefined()
       expect(decodeURIComponent(work ?? '').length).toBeLessThanOrEqual(2000)
+    } finally {
+      await rt.dispose()
+    }
+  })
+
+  it('2B-2 multi-node：选中远端同事席位时主按钮改为发送规矩建议（/cultivation suggest）', async () => {
+    const rt = await createCompanySlotRuntime('zh')
+    try {
+      await rt.runtime.declare({ 'shell.overlay': { kind: 'list', scope: 'root' } })
+      const executed: string[] = []
+      const commandsRemote = {
+        execute: vi.fn(async (_sid: SessionId, line: string) => {
+          executed.push(line)
+          return { ok: true as const, value: { result: { kind: 'success' as const, text: 'suggested' } } }
+        }),
+      }
+      Reflect.set(rt.remote, 'commands', commandsRemote)
+      ;(rt.ctx as { provide(name: string, impl: object): void }).provide('remote.commands', commandsRemote)
+      const viewerSeatsStore = createViewerSeatsStore()
+      expect(viewerSeatsStore.applyText(JSON.stringify({
+        enabled: true,
+        self: 'ceo',
+        seats: { cfo: { mode: 'remote', node: 'cfo-1', url: 'http://127.0.0.1:4101' } },
+      }))).toBe(true)
+      const coachingStore = createInlineCoachingStore()
+      await rt.mountPlugin((ctx) => {
+        registerWaveS1Ux(ctx, {
+          attention: createAttentionRegistry(),
+          inlineCoachingStore: coachingStore,
+          toastSource: createCompanyToastSource(),
+          viewerSeatsStore,
+          openHq: vi.fn(),
+        })
+      })
+      rt.runtime.renderSlot('shell.overlay', {})
+      await act(async () => {
+        coachingStore.open({ sessionId: 's-ceo' as SessionId, defaultRole: 'cfo' })
+      })
+      expect(document.body.querySelector('[data-coaching-defer]')).toBeNull()
+      expect(document.body.querySelector('[data-coaching-submit]')?.textContent).toBe('发送规矩建议')
+      const input = document.body.querySelector('[data-coaching-expectation]') as HTMLInputElement
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, '先报毛利红线')
+        input.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+      const submit = document.body.querySelector('[data-coaching-submit]') as HTMLButtonElement
+      await act(async () => { submit.click(); await Promise.resolve(); await Promise.resolve() })
+      expect(executed).toEqual(['/cultivation suggest cfo 先报毛利红线 :: 先报毛利红线'])
     } finally {
       await rt.dispose()
     }

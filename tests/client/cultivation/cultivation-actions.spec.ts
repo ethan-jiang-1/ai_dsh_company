@@ -12,11 +12,13 @@ import { describe, expect, it } from 'vitest'
 import {
   adoptLine,
   correctLine,
+  dutyCorrectLine,
   enactLine,
   makeCultivationActions,
   parseEnactedSlug,
   rejectLine,
   revokeLine,
+  shareLine,
   suggestLine,
   verifyLine,
   type CommandsRemoteFace,
@@ -53,6 +55,9 @@ describe('命令线构造：host 发下来的 id/slug 直接用，自由文本�
     expect(verifyLine('20261017-120000-abcd', 'pass')).toBe('/cultivation verify 20261017-120000-abcd pass')
     expect(verifyLine('20261017-120000-abcd', 'fail')).toBe('/cultivation verify 20261017-120000-abcd fail')
     expect(revokeLine('method-20261017-120000-abcd')).toBe('/cultivation revoke method-20261017-120000-abcd')
+    expect(shareLine('20261017-120000-abcd', true)).toBe('/cultivation share 20261017-120000-abcd on')
+    expect(shareLine('20261017-120000-abcd', false)).toBe('/cultivation share 20261017-120000-abcd off')
+    expect(dutyCorrectLine(' duty-1 ', '核对口径\n补充说明')).toBe('/cultivation duty-correct duty-1 :: 核对口径 补充说明')
   })
 
   it('拒绝：理由压成一行（host 只取首行），空理由被拒', () => {

@@ -26,6 +26,8 @@ import {
 import { STARTUP_COMMAND_COPY } from '../../../packages/company-pack/src/lib/startup/startup-command-copy.ts'
 import { readStartupSettings } from '../../../packages/company-pack/src/host/startup/startup-store.ts'
 import { createCompanyLanguageState } from '../../../packages/company-pack/src/host/language/company-language.ts'
+import { parseCollaborationPulse } from '../../../packages/company-pack/src/lib/company/collaboration-pulse.ts'
+import { readFileSync } from 'node:fs'
 import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layout.ts'
 
 const CONTENT_DIR = join(ROOT, 'packages/company-pack/content')
@@ -561,5 +563,56 @@ describe('/company-settings 覆盖率补钉', () => {
     expect(unknown.kind).toBe('error')
     expect(unknown.text).toContain('可用：（无）')
     expect(readStartupSettings(root).productType).toBeNull()
+  })
+
+  it('2B-4: /company-settings pulse on|off 落盘 collaboration.json 与 collaboration-pulse.json', async () => {
+    expect(parseSettingsCommand('pulse on')).toEqual({ kind: 'pulse', enabled: true })
+    expect(parseSettingsCommand('pulse off')).toEqual({ kind: 'pulse', enabled: false })
+    expect(parseSettingsCommand('pulse maybe')).toEqual({ kind: 'error', code: 'pulse-usage' })
+
+    const root = workspace()
+    const singleDef = mount(root)
+    expect((await singleDef.handler({ rawInput: 'pulse on', agent: { session: { header: { cwd: root } } } })).kind).toBe('error')
+
+    writeFileSync(join(root, '.dsh-company/collaboration.json'), JSON.stringify({
+      enabled: true,
+      self: 'ceo',
+      seats: { cfo: { mode: 'remote', node: 'cfo-1', url: 'http://127.0.0.1:4101' } },
+    }))
+    const calls: string[] = []
+    let def: Definition | undefined
+    const ctx = { commands: { register: (d: Definition) => { def = d } } }
+    registerSettingsCommand(ctx as never, {
+      workspace: root,
+      dataBlocked: false,
+      contentDir: CONTENT_DIR,
+      text: zh => zh,
+      hubCollaboration: {
+        hubUrl: 'http://hub.local',
+        hubToken: 'tok',
+        fetchImpl: async (url, init) => {
+          calls.push(`${init.method} ${url}`)
+          if (url.endsWith('/pulse/opt-in')) {
+            return new Response(JSON.stringify({ ok: true, enabled: true }), { status: 200 })
+          }
+          return new Response(JSON.stringify({
+            ok: true,
+            pulse: { finalDocs: 2, seats: [{ seat: 'ceo', consults: 1, pending: 0 }] },
+          }), { status: 200 })
+        },
+      },
+    })
+    const onRes = await (def as Definition).handler({ rawInput: 'pulse on', agent: { session: { header: { cwd: root } } } })
+    expect(onRes.kind).toBe('success')
+    expect(calls).toEqual(['POST http://hub.local/pulse/opt-in', 'GET http://hub.local/pulse'])
+    const snap = parseCollaborationPulse(readFileSync(join(root, '.dsh-company/collaboration-pulse.json'), 'utf8'))
+    expect(snap.enabled).toBe(true)
+    expect(snap.finalDocs).toBe(2)
+
+    const offRes = await (def as Definition).handler({ rawInput: 'pulse off', agent: { session: { header: { cwd: root } } } })
+    expect(offRes.kind).toBe('success')
+    const offSnap = parseCollaborationPulse(readFileSync(join(root, '.dsh-company/collaboration-pulse.json'), 'utf8'))
+    expect(offSnap.enabled).toBe(false)
+    expect(offSnap.seats).toEqual([])
   })
 })

@@ -23,3 +23,12 @@ export const CHARTER_READ_LIMIT = 200
 
 /** 签字与预算红线（`kb/policy-lines.md`）：行数上限，超出时由 `eof: false` 诚实提示截断。 */
 export const POLICY_LINES_READ_LIMIT = 500
+
+/** 公开角色名片（`kb/<role>/interface.md`）：行数上限。 */
+export const INTERFACE_CARD_READ_LIMIT = 120
+
+/** 节点协作收件箱（`collaboration-inbox.json`）：紧凑单行落盘，保留 4500 行上限兼容手工排版。 */
+export const COLLABORATION_INBOX_READ_LIMIT = 4500
+
+/** 公司脉搏本地元数据快照（`collaboration-pulse.json`）。 */
+export const COLLABORATION_PULSE_READ_LIMIT = 120

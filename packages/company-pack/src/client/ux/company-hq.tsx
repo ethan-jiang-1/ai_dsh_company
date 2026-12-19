@@ -32,6 +32,18 @@ import {
   type CompanyCharterInfo,
   type PolicyLineSummary,
 } from '../../lib/company/charter-docs.ts'
+import { parseRoleInterfaceCard, type RoleInterfaceCard } from '../../lib/company/role-interface-card.ts'
+import {
+  deriveFourBuckets,
+  EMPTY_COLLABORATION_INBOX,
+  parseCollaborationInbox,
+  type CollaborationInboxSnapshot,
+} from '../../lib/company/collaboration-inbox.ts'
+import {
+  EMPTY_COLLABORATION_PULSE,
+  parseCollaborationPulse,
+  type CollaborationPulseSnapshot,
+} from '../../lib/company/collaboration-pulse.ts'
 import { RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
 import { ASKS_CAP, attentionItemKey, mergeAttention, type LivePending } from '../../lib/presence/attention.ts'
 import type { StartupField } from '../../lib/startup/startup-settings.ts'
@@ -57,6 +69,10 @@ import {
   syncHiddenWorkshopSidebarRows,
 } from '../contract/workshop-sessions.ts'
 import {
+  adoptLine,
+  CULTIVATION_CHANGED_EVENT,
+  dutyCorrectLine,
+  rejectLine,
   revokeLine,
   verifyLine,
   type CultivationActionsFactory,
@@ -74,7 +90,12 @@ import {
   type CultivationFollowEvents,
   type WorkspaceTextRead,
 } from '../contract/cultivation-data.ts'
-import { POLICY_LINES_READ_LIMIT } from '../contract/read-limits.ts'
+import {
+  COLLABORATION_INBOX_READ_LIMIT,
+  COLLABORATION_PULSE_READ_LIMIT,
+  INTERFACE_CARD_READ_LIMIT,
+  POLICY_LINES_READ_LIMIT,
+} from '../contract/read-limits.ts'
 import { collectNonCompanySessionIds, deriveCompanySessionStage, expandArchivedSessionIds, filterLivePendingByWorkspace, isNonCompanyPreset, isSubagentEntry, mergeSessionProjectionValues, readCompanyPulse, resolveRootSessionId, sessionCwdOf, useArchivedSessionSet, type ProjectionBag } from '../contract/workspace-text.ts'
 import type { CompanyT } from '../locales.ts'
 import { roleText } from '../roles.ts'
@@ -224,6 +245,12 @@ export interface CompanyHqInjected {
   readonly readCatalog: (sessionId: SessionId, signal: AbortSignal) => Promise<WorkspaceTextRead>
   readonly readCompanyDoc?: ((sessionId: SessionId, signal: AbortSignal) => Promise<WorkspaceTextRead>) | undefined
   readonly readPolicyLines?: ((sessionId: SessionId, signal: AbortSignal) => Promise<WorkspaceTextRead>) | undefined
+  readonly readWorkspaceFile?: ((
+    sessionId: SessionId,
+    path: string,
+    limit: number,
+    signal: AbortSignal,
+  ) => Promise<WorkspaceTextRead>) | undefined
   readonly contextSources: (sessionId: SessionId) => CultivationContextSources
   readonly openContext: (
     sessionId: SessionId,
@@ -821,6 +848,10 @@ function noopUseHqFocus<S>(sel: (value: HqFocusIntent | null) => S): S {
   return sel(null)
 }
 
+function isPlainEnterKey(event: { readonly key: string; readonly nativeEvent: KeyboardEvent }): boolean {
+  return event.key === 'Enter' && !event.nativeEvent.isComposing && Reflect.get(event.nativeEvent, 'keyCode') !== 229
+}
+
 interface WorkspaceItemFace {
   readonly workspaceId?: unknown
   readonly sessionIds?: readonly unknown[] | undefined
@@ -861,6 +892,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     readCatalog,
     readCompanyDoc,
     readPolicyLines,
+    readWorkspaceFile,
     contextSources,
     openContext,
     openFinal,
@@ -1037,6 +1069,62 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
   const [rulesFeedback, setRulesFeedback] = useState<string | null>(null)
 
   const charterScopeKey = `${String(primaryId ?? '')}::${primaryCwd ?? ''}`
+  const [interfaceCards, setInterfaceCards] = useState<Readonly<Partial<Record<RoleId, RoleInterfaceCard>>>>({})
+  const [collaborationInbox, setCollaborationInbox] = useState<CollaborationInboxSnapshot>(EMPTY_COLLABORATION_INBOX)
+  const [collaborationPulse, setCollaborationPulse] = useState<CollaborationPulseSnapshot>(EMPTY_COLLABORATION_PULSE)
+  const [correctingDutyId, setCorrectingDutyId] = useState<string | null>(null)
+  const [correctionDraft, setCorrectionDraft] = useState('')
+  const [rejectingSuggestionId, setRejectingSuggestionId] = useState<string | null>(null)
+  const [rejectDraft, setRejectDraft] = useState('')
+  const [requestingSignoffRole, setRequestingSignoffRole] = useState<RoleId | null>(null)
+  const [signoffSlugDraft, setSignoffSlugDraft] = useState('')
+  const [signoffLineDraft, setSignoffLineDraft] = useState('')
+  const [signoffSummaryDraft, setSignoffSummaryDraft] = useState('')
+  const [bucketBusyKey, setBucketBusyKey] = useState<string | null>(null)
+  const [bucketFeedback, setBucketFeedback] = useState<string | null>(null)
+  const [interfaceRefreshTick, setInterfaceRefreshTick] = useState(0)
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    const onChanged = (): void => { setInterfaceRefreshTick(v => v + 1) }
+    window.addEventListener(CULTIVATION_CHANGED_EVENT, onChanged)
+    window.addEventListener('focus', onChanged)
+    return () => {
+      window.removeEventListener(CULTIVATION_CHANGED_EVENT, onChanged)
+      window.removeEventListener('focus', onChanged)
+    }
+  }, [])
+  useEffect(() => {
+    if (viewerSeats.mode !== 'multi-node' || primaryId === undefined || readWorkspaceFile === undefined) {
+      setInterfaceCards({})
+      setCollaborationInbox(EMPTY_COLLABORATION_INBOX)
+      setCollaborationPulse(EMPTY_COLLABORATION_PULSE)
+      return
+    }
+    const controller = new AbortController()
+    void Promise.all([
+      Promise.all(
+        ROLE_IDS.map(async (roleId) => {
+          const res = await readWorkspaceFile(primaryId, `.dsh-company/kb/${roleId}/interface.md`, INTERFACE_CARD_READ_LIMIT, controller.signal)
+            .catch(() => ({ ok: false as const, reason: 'read-failed' }))
+          return [roleId, res.ok && res.eof ? parseRoleInterfaceCard(res.text) : null] as const
+        }),
+      ),
+      readWorkspaceFile(primaryId, RUN_BUNDLE_PATHS.collaborationInbox, COLLABORATION_INBOX_READ_LIMIT, controller.signal)
+        .catch(() => ({ ok: false as const, reason: 'read-failed' })),
+      readWorkspaceFile(primaryId, RUN_BUNDLE_PATHS.collaborationPulse, COLLABORATION_PULSE_READ_LIMIT, controller.signal)
+        .catch(() => ({ ok: false as const, reason: 'read-failed' })),
+    ]).then(([entries, inboxRes, pulseRes]) => {
+      if (controller.signal.aborted) return
+      const next: Partial<Record<RoleId, RoleInterfaceCard>> = {}
+      for (const [roleId, card] of entries) {
+        if (card !== null) next[roleId] = card
+      }
+      setInterfaceCards(next)
+      setCollaborationInbox(inboxRes.ok && inboxRes.eof ? parseCollaborationInbox(inboxRes.text) : EMPTY_COLLABORATION_INBOX)
+      setCollaborationPulse(pulseRes.ok && pulseRes.eof ? parseCollaborationPulse(pulseRes.text) : EMPTY_COLLABORATION_PULSE)
+    })
+    return () => { controller.abort() }
+  }, [charterScopeKey, interfaceRefreshTick, primaryId, readWorkspaceFile, viewerSeats.mode])
   const mountedRef = useRef(true)
   const revokingRef = useRef(false)
   const verifyingRef = useRef(false)
@@ -1310,6 +1398,99 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     ),
     [scopedLivePendingItems, historyState.items, excludedSessionIds],
   )
+  const fourBuckets = useMemo(
+    () => deriveFourBuckets({
+      mode: viewerSeats.mode,
+      self: viewerSeats.self,
+      pendingAttention: pendingItems.map(item => ({
+        kind: item.kind,
+        jumpTo: item.jumpTo,
+        detail: formatAttentionWhat(item, t),
+      })),
+      inbox: collaborationInbox,
+    }),
+    [collaborationInbox, pendingItems, t, viewerSeats.mode, viewerSeats.self],
+  )
+  const handleDutyCorrect = useCallback(async (dutySessionId: string): Promise<void> => {
+    if (!primaryId || bucketBusyKey !== null) return
+    const text = correctionDraft.trim()
+    if (text === '') return
+    const key = `correct:${dutySessionId}`
+    setBucketBusyKey(key)
+    setBucketFeedback(null)
+    const outcome = await cultivationActions(primaryId).run(dutyCorrectLine(dutySessionId, text))
+    if (!mountedRef.current) return
+    setBucketBusyKey(null)
+    if (!outcome.ok) {
+      setBucketFeedback(outcome.text)
+      return
+    }
+    setCorrectingDutyId(null)
+    setCorrectionDraft('')
+    setBucketFeedback(t('hq.fourBuckets.correctSent'))
+    setInterfaceRefreshTick(v => v + 1)
+  }, [bucketBusyKey, correctionDraft, cultivationActions, primaryId, t])
+  const handleSuggestionAdopt = useCallback(async (recordId: string): Promise<void> => {
+    if (!primaryId || bucketBusyKey !== null) return
+    setBucketBusyKey(`adopt:${recordId}`)
+    setBucketFeedback(null)
+    const outcome = await cultivationActions(primaryId).run(adoptLine(recordId))
+    if (!mountedRef.current) return
+    setBucketBusyKey(null)
+    setBucketFeedback(outcome.text)
+    if (outcome.ok) setInterfaceRefreshTick(v => v + 1)
+  }, [bucketBusyKey, cultivationActions, primaryId])
+  const handleSuggestionReject = useCallback(async (recordId: string): Promise<void> => {
+    if (!primaryId || bucketBusyKey !== null) return
+    const lang = t('meta.language') === 'en' ? 'en' : 'zh'
+    const draft = rejectLine(recordId, rejectDraft, lang)
+    if (!draft.ok) {
+      setBucketFeedback(draft.problem.message)
+      return
+    }
+    setBucketBusyKey(`reject:${recordId}`)
+    setBucketFeedback(null)
+    const outcome = await cultivationActions(primaryId).run(draft.line)
+    if (!mountedRef.current) return
+    setBucketBusyKey(null)
+    if (!outcome.ok) {
+      setBucketFeedback(outcome.text)
+      return
+    }
+    setRejectingSuggestionId(null)
+    setRejectDraft('')
+    setInterfaceRefreshTick(v => v + 1)
+  }, [bucketBusyKey, cultivationActions, primaryId, rejectDraft, t])
+  const handleRequestSignoff = useCallback(async (roleId: RoleId): Promise<void> => {
+    if (!primaryId || bucketBusyKey !== null) return
+    const line = signoffLineDraft.trim()
+    const summary = signoffSummaryDraft.trim()
+    if (line === '' || summary === '') return
+    const slug = signoffSlugDraft.trim()
+    const slugFlag = slug === '' ? '' : ` --slug=${slug}`
+    setBucketBusyKey(`signoff:${roleId}`)
+    setBucketFeedback(null)
+    const outcome = await cultivationActions(primaryId).run(`/deliverables request-signoff ${roleId}${slugFlag} ${line} :: ${summary}`)
+    if (!mountedRef.current) return
+    setBucketBusyKey(null)
+    setBucketFeedback(outcome.text)
+    if (outcome.ok) {
+      setRequestingSignoffRole(null)
+      setSignoffSlugDraft('')
+      setSignoffLineDraft('')
+      setSignoffSummaryDraft('')
+    }
+  }, [bucketBusyKey, cultivationActions, primaryId, signoffLineDraft, signoffSlugDraft, signoffSummaryDraft])
+  const handleTogglePulse = useCallback(async (enabled: boolean): Promise<void> => {
+    if (!primaryId || bucketBusyKey !== null) return
+    setBucketBusyKey('pulse-toggle')
+    setBucketFeedback(null)
+    const outcome = await cultivationActions(primaryId).run(`/company-settings pulse ${enabled ? 'on' : 'off'}`)
+    if (!mountedRef.current) return
+    setBucketBusyKey(null)
+    setBucketFeedback(outcome.text)
+    if (outcome.ok) setInterfaceRefreshTick(v => v + 1)
+  }, [bucketBusyKey, cultivationActions, primaryId])
   const crossWsPending = useMemo(
     () => summarizeCrossWorkspacePending(livePendingItems, byId, primaryCwd ?? mainViewCwd, excludedSessionIds),
     [livePendingItems, byId, primaryCwd, mainViewCwd, excludedSessionIds],
@@ -1385,7 +1566,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
 
   // 2026-12-09：要务页签自带待拍板数角标——页签名自己就说明「有 N 件事等你」。
   // 历史窗口被截断（hqPendingBounded）时只报下限，不假装精确。
-  const pendingBadgeCount = pendingItems.length
+  const pendingBadgeCount = viewerSeats.mode === 'multi-node' ? fourBuckets.actionableCount : pendingItems.length
   const pendingBadgeText = hqPendingBounded
     ? t('hq.tab.pendingBadgeBounded', { count: pendingBadgeCount })
     : t('hq.tab.pendingBadge', { count: pendingBadgeCount })
@@ -1464,7 +1645,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
               {
                 id: 'overview',
                 render: () => {
-                  const collapseStarters = formalSessionEntries.entries.length > 0 || pendingItems.length > 0
+                  const collapseStarters = formalSessionEntries.entries.length > 0 || pendingBadgeCount > 0
                   const starterGrid = (
                     <div className={cx(s['wk-hq-starter-grid'])}>
                       {STARTER_MOTIONS.map(item => (
@@ -1484,6 +1665,26 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                         </article>
                       ))}
                     </div>
+                  )
+                  const historyNotices = (
+                    <>
+                      {historyScan.capped > 0 && historyScan.total > 0 && (
+                        <div className={cx(primitivesCss['wk-meta'])}>{t('attention.candidatesCapped', { count: historyScan.capped })}</div>
+                      )}
+                      {historyState.asksCapped > 0 && (
+                        <div className={cx(primitivesCss['wk-meta'])}>{t('attention.asksCapped', { count: historyState.asksCapped, limit: ASKS_CAP })}</div>
+                      )}
+                      {historyState.failed > 0 && (
+                        <div className={cx(primitivesCss['wk-error'])}>
+                          {historyState.failed === 1
+                            ? t('attention.historyFailedOne')
+                            : t('attention.historyFailed', { count: historyState.failed })}
+                        </div>
+                      )}
+                      {historyState.window === 'some' && (
+                        <div className={cx(primitivesCss['wk-meta'])}>{t('attention.historyWindow', { count: HISTORY_PAGE_MESSAGES })}</div>
+                      )}
+                    </>
                   )
                   return (
                     <div className={cx(uxSharedCss['wk-hq-overview-stack'])} data-hq-space="briefing">
@@ -1517,56 +1718,320 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                         </section>
                       ) : null}
                       <div className={cx(s['wk-hq-grid'])}>
-                        <section className={cx(s['wk-hq-card'])} data-hq-pending="">
-                          <div className={cx(s['wk-hq-card-title'])}>{t('hq.pendingHeading')}</div>
-                          {historyScan.capped > 0 && historyScan.total > 0 && (
-                            <div className={cx(primitivesCss['wk-meta'])}>{t('attention.candidatesCapped', { count: historyScan.capped })}</div>
-                          )}
-                          {historyState.asksCapped > 0 && (
-                            <div className={cx(primitivesCss['wk-meta'])}>{t('attention.asksCapped', { count: historyState.asksCapped, limit: ASKS_CAP })}</div>
-                          )}
-                          {historyState.failed > 0 && (
-                            <div className={cx(primitivesCss['wk-error'])}>
-                              {historyState.failed === 1
-                                ? t('attention.historyFailedOne')
-                                : t('attention.historyFailed', { count: historyState.failed })}
-                            </div>
-                          )}
-                          {historyState.window === 'some' && (
-                            <div className={cx(primitivesCss['wk-meta'])}>{t('attention.historyWindow', { count: HISTORY_PAGE_MESSAGES })}</div>
-                          )}
-                          {pendingItems.length === 0 ? (
-                            <div className={cx(s['wk-hq-empty'])}>
-                              {hqPendingBounded ? t('attention.emptyWaitingBounded') : t('hq.pendingEmpty')}
-                            </div>
-                          ) : (
-                            <div className={cx(s['wk-hq-list'])}>
-                              {pendingItems.map(item => (
-                                <div key={attentionItemKey(item)} className={cx(s['wk-hq-row'])}>
-                                  <Tag tone={item.kind === 'approval' ? 'danger' : 'warning'}>
-                                    {t(ATTENTION_KEYS[item.kind])}
-                                  </Tag>
-                                  <span className={cx(s['wk-hq-row-label'])} title={formatAttentionWhat(item, t)}>{formatAttentionWhat(item, t)}</span>
-                                  <Button
-                                    size="sm"
-                                    variant="ghost"
-                                    aria-label={`${t('hq.openSession')}: ${formatAttentionWhat(item, t)}`}
-                                    onClick={() => {
-                                      openSession(resolveAttentionOpenTarget(
-                                        item,
-                                        byId,
-                                        projectionsBySession,
-                                        primaryId,
-                                      ))
-                                    }}
-                                  >
-                                    {t('hq.openSession')}
-                                  </Button>
+                        {viewerSeats.mode === 'multi-node' ? (
+                          <section className={cx(s['wk-hq-card'])} data-hq-pending="" data-hq-four-buckets="">
+                            <div className={cx(s['wk-hq-card-title'])}>{t('hq.fourBuckets.title')}</div>
+                            {bucketFeedback !== null ? (
+                              <p className={cx(uxSharedCss['wk-signoff-error'])} role="status">{bucketFeedback}</p>
+                            ) : null}
+                            {historyNotices}
+                            <div data-hq-bucket="pending-questions">
+                              <div className={cx(primitivesCss['wk-meta'])}>{t('hq.fourBuckets.bucket1')}</div>
+                              {fourBuckets.pendingQuestions.length === 0 ? (
+                                <div className={cx(s['wk-hq-empty'])}>{t('hq.fourBuckets.bucket1Empty')}</div>
+                              ) : (
+                                <div className={cx(s['wk-hq-list'])}>
+                                  {fourBuckets.pendingQuestions.map(item => (
+                                    <div key={item.key} className={cx(s['wk-hq-row'])}>
+                                      <Tag tone="warning">{item.fromSeat ?? t('hq.fourBuckets.bucket1')}</Tag>
+                                      <span className={cx(s['wk-hq-row-label'])} title={item.summary}>{item.summary}</span>
+                                      <Button
+                                        size="sm"
+                                        variant="ghost"
+                                        onClick={() => { openSession(item.dutySessionId as SessionId) }}
+                                      >
+                                        {t('hq.openSession')}
+                                      </Button>
+                                    </div>
+                                  ))}
                                 </div>
-                              ))}
+                              )}
                             </div>
-                          )}
-                        </section>
+                            <div data-hq-bucket="duty-answered">
+                              <div className={cx(primitivesCss['wk-meta'])}>{t('hq.fourBuckets.bucket2')}</div>
+                              <div className={cx(primitivesCss['wk-meta'])}>{t('hq.fourBuckets.bucket2Note')}</div>
+                              {fourBuckets.dutyAnswered.length === 0 ? (
+                                <div className={cx(s['wk-hq-empty'])}>{t('hq.fourBuckets.bucket2Empty')}</div>
+                              ) : (
+                                <div className={cx(s['wk-hq-list'])}>
+                                  {fourBuckets.dutyAnswered.map((item) => {
+                                    const isCorrecting = correctingDutyId === item.dutySessionId
+                                    const statusKey: CompanyKey = item.status === 'corrected'
+                                      ? 'hq.fourBuckets.bucket2Status.corrected'
+                                      : item.status === 'owner-answered'
+                                        ? 'hq.fourBuckets.bucket2Status.owner'
+                                        : 'hq.fourBuckets.bucket2Status.tier1'
+                                    const summary = item.promptSummary || item.replySummary || item.dutySessionId
+                                    return (
+                                      <div key={item.consultId} className={cx(s['wk-hq-rule-entry'])}>
+                                        <div className={cx(s['wk-hq-row'])}>
+                                          <Tag tone={item.status === 'corrected' ? 'info' : 'outline'}>{t(statusKey)}</Tag>
+                                          <span className={cx(s['wk-hq-row-label'])} title={summary}>{summary}</span>
+                                          <Button
+                                            size="sm"
+                                            variant="ghost"
+                                            onClick={() => { openSession(item.dutySessionId as SessionId) }}
+                                          >
+                                            {t('hq.openSession')}
+                                          </Button>
+                                          <Button
+                                            size="sm"
+                                            variant="outline"
+                                            data-hq-duty-correct-toggle={item.dutySessionId}
+                                            onClick={() => {
+                                              if (isCorrecting) {
+                                                setCorrectingDutyId(null)
+                                                setCorrectionDraft('')
+                                              } else {
+                                                setCorrectingDutyId(item.dutySessionId)
+                                                setCorrectionDraft(item.correctionText ?? '')
+                                              }
+                                            }}
+                                          >
+                                            {t('hq.fourBuckets.correctSend')}
+                                          </Button>
+                                        </div>
+                                        {isCorrecting ? (
+                                          <div className={cx(s['wk-hq-rule-verify-form'])}>
+                                            <Input
+                                              value={correctionDraft}
+                                              onChange={(e) => { setCorrectionDraft(e.target.value) }}
+                                              placeholder={t('hq.fourBuckets.correctPlaceholder')}
+                                              data-hq-duty-correct-input={item.dutySessionId}
+                                              disabled={bucketBusyKey !== null}
+                                              onKeyDown={(e) => {
+                                                if (isPlainEnterKey(e)) {
+                                                  e.preventDefault()
+                                                  void handleDutyCorrect(item.dutySessionId)
+                                                }
+                                              }}
+                                            />
+                                            <Button
+                                              size="sm"
+                                              variant="primary"
+                                              disabled={bucketBusyKey !== null || correctionDraft.trim() === ''}
+                                              data-hq-duty-correct-send={item.dutySessionId}
+                                              onClick={() => { void handleDutyCorrect(item.dutySessionId) }}
+                                            >
+                                              {t('hq.fourBuckets.correctSend')}
+                                            </Button>
+                                          </div>
+                                        ) : null}
+                                      </div>
+                                    )
+                                  })}
+                                </div>
+                              )}
+                              {fourBuckets.corrections.length > 0 ? (
+                                <div className={cx(s['wk-hq-list'])} data-hq-received-corrections="">
+                                  <div className={cx(primitivesCss['wk-meta'])}>{t('hq.fourBuckets.correctionsReceived')}</div>
+                                  {fourBuckets.corrections.map(item => (
+                                    <div key={item.hubMessageId} className={cx(s['wk-hq-row'])}>
+                                      <Tag tone="info">{isRoleId(item.fromSeat) ? roleText(item.fromSeat, 'short', t) : item.fromSeat}</Tag>
+                                      <span className={cx(s['wk-hq-row-label'])} title={item.text}>{item.text}</span>
+                                    </div>
+                                  ))}
+                                </div>
+                              ) : null}
+                            </div>
+                            <div data-hq-bucket="suggestions">
+                              <div className={cx(primitivesCss['wk-meta'])}>{t('hq.fourBuckets.bucket3')}</div>
+                              {fourBuckets.colleagueSuggestions.length === 0 ? (
+                                <div className={cx(s['wk-hq-empty'])}>{t('hq.fourBuckets.bucket3Empty')}</div>
+                              ) : (
+                                <div className={cx(s['wk-hq-list'])}>
+                                  {fourBuckets.colleagueSuggestions.map((item) => {
+                                    const isRejecting = rejectingSuggestionId === item.localRecordId
+                                    const statusKey: CompanyKey = item.status === 'adopted'
+                                      ? 'hq.fourBuckets.suggestionStatus.adopted'
+                                      : item.status === 'rejected'
+                                        ? 'hq.fourBuckets.suggestionStatus.rejected'
+                                        : 'hq.fourBuckets.suggestionStatus.open'
+                                    const fromLabel = isRoleId(item.fromSeat) ? roleText(item.fromSeat, 'short', t) : item.fromSeat
+                                    return (
+                                      <div key={item.suggestionId} className={cx(s['wk-hq-rule-entry'])}>
+                                        <div className={cx(s['wk-hq-row'])}>
+                                          <Tag tone="outline">{fromLabel}</Tag>
+                                          {item.chairmanPinned ? (
+                                            <span data-hq-chairman-pinned="">
+                                              <Tag tone="info">{t('hq.fourBuckets.chairmanPinned')}</Tag>
+                                            </span>
+                                          ) : null}
+                                          <Tag tone={item.status === 'open' ? 'warning' : item.status === 'adopted' ? 'success' : 'outline'}>
+                                            {t(statusKey)}
+                                          </Tag>
+                                          <span className={cx(s['wk-hq-row-label'])} title={item.body ? `${item.expectation}\n${item.body}` : item.expectation}>
+                                            {item.expectation}
+                                          </span>
+                                          {item.status === 'open' ? (
+                                            <>
+                                              <Button
+                                                size="sm"
+                                                variant="primary"
+                                                disabled={bucketBusyKey !== null}
+                                                data-hq-suggestion-adopt={item.localRecordId}
+                                                onClick={() => { void handleSuggestionAdopt(item.localRecordId) }}
+                                              >
+                                                {t('hq.fourBuckets.adopt')}
+                                              </Button>
+                                              <Button
+                                                size="sm"
+                                                variant="ghost"
+                                                disabled={bucketBusyKey !== null}
+                                                data-hq-suggestion-reject-toggle={item.localRecordId}
+                                                onClick={() => {
+                                                  if (isRejecting) {
+                                                    setRejectingSuggestionId(null)
+                                                    setRejectDraft('')
+                                                  } else {
+                                                    setRejectingSuggestionId(item.localRecordId)
+                                                    setRejectDraft('')
+                                                  }
+                                                }}
+                                              >
+                                                {t('hq.fourBuckets.reject')}
+                                              </Button>
+                                            </>
+                                          ) : null}
+                                        </div>
+                                        {isRejecting ? (
+                                          <div className={cx(s['wk-hq-rule-verify-form'])}>
+                                            <Input
+                                              value={rejectDraft}
+                                              onChange={(e) => { setRejectDraft(e.target.value) }}
+                                              placeholder={t('hq.fourBuckets.rejectPlaceholder')}
+                                              data-hq-suggestion-reject-input={item.localRecordId}
+                                              disabled={bucketBusyKey !== null}
+                                              onKeyDown={(e) => {
+                                                if (isPlainEnterKey(e)) {
+                                                  e.preventDefault()
+                                                  void handleSuggestionReject(item.localRecordId)
+                                                }
+                                              }}
+                                            />
+                                            <Button
+                                              size="sm"
+                                              variant="outline"
+                                              disabled={bucketBusyKey !== null || rejectDraft.trim() === ''}
+                                              data-hq-suggestion-reject={item.localRecordId}
+                                              onClick={() => { void handleSuggestionReject(item.localRecordId) }}
+                                            >
+                                              {t('hq.fourBuckets.rejectConfirm')}
+                                            </Button>
+                                          </div>
+                                        ) : null}
+                                      </div>
+                                    )
+                                  })}
+                                </div>
+                              )}
+                            </div>
+                            <div data-hq-bucket="signoffs">
+                              <div className={cx(primitivesCss['wk-meta'])}>{t('hq.fourBuckets.bucket4')}</div>
+                              {fourBuckets.signoffRequests.length === 0 ? (
+                                <div className={cx(s['wk-hq-empty'])}>{t('hq.fourBuckets.bucket4Empty')}</div>
+                              ) : (
+                                <div className={cx(s['wk-hq-list'])}>
+                                  {fourBuckets.signoffRequests.map((item) => {
+                                    const fromLabel = isRoleId(item.fromSeat) ? roleText(item.fromSeat, 'short', t) : item.fromSeat
+                                    const label = item.deliverableSlug ? `[${item.deliverableSlug}] ${item.line}: ${item.summary}` : `${item.line}: ${item.summary}`
+                                    return (
+                                      <div key={item.requestId} className={cx(s['wk-hq-row'])}>
+                                        <Tag tone="outline">{fromLabel}</Tag>
+                                        <span className={cx(s['wk-hq-row-label'])} title={label}>{label}</span>
+                                        {item.status === 'open' ? (
+                                          <Button
+                                            size="sm"
+                                            variant="primary"
+                                            data-hq-signoff-open={item.requestId}
+                                            onClick={() => {
+                                              const slugTag = item.deliverableSlug ? `[deliverable: ${item.deliverableSlug}] ` : ''
+                                              triggerCeoStarter(
+                                                `${slugTag}${item.line}: ${item.summary} (${fromLabel})\n${t('hq.fourBuckets.signoffPrefillInstruction')}`,
+                                              )
+                                            }}
+                                          >
+                                            {t('hq.fourBuckets.signoffOpen')}
+                                          </Button>
+                                        ) : (
+                                          <Tag tone="success">{t('hq.fourBuckets.signoffDecided')}</Tag>
+                                        )}
+                                      </div>
+                                    )
+                                  })}
+                                </div>
+                              )}
+                            </div>
+                            <div data-hq-pulse-controls="">
+                              <div className={cx(s['wk-hq-row'])}>
+                                <span className={cx(primitivesCss['wk-meta'])}>{t('hq.pulse.title')}</span>
+                                <span className={cx(s['wk-hq-row-label'], primitivesCss['wk-meta'])}>{t('hq.pulse.subtitle')}</span>
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  disabled={bucketBusyKey !== null || primaryId === undefined}
+                                  data-hq-pulse-toggle=""
+                                  onClick={() => { void handleTogglePulse(!collaborationPulse.enabled) }}
+                                >
+                                  {collaborationPulse.enabled ? t('hq.pulse.optOut') : t('hq.pulse.optIn')}
+                                </Button>
+                              </div>
+                              {collaborationPulse.enabled ? (
+                                <div data-hq-company-pulse="">
+                                  <div className={cx(primitivesCss['wk-meta'], uxSharedCss['wk-tabular'])}>
+                                    {t('hq.pulse.finalDocs', { count: collaborationPulse.finalDocs })}
+                                  </div>
+                                  <div className={cx(s['wk-hq-list'])}>
+                                    {collaborationPulse.seats.map(row => (
+                                      <div key={row.seat} className={cx(s['wk-hq-row'])}>
+                                        <Tag tone="outline">{isRoleId(row.seat) ? roleText(row.seat, 'short', t) : row.seat}</Tag>
+                                        <span className={cx(primitivesCss['wk-meta'], uxSharedCss['wk-tabular'])}>
+                                          {t('hq.pulse.seatRow', { consults: row.consults, pending: row.pending })}
+                                        </span>
+                                      </div>
+                                    ))}
+                                  </div>
+                                </div>
+                              ) : null}
+                            </div>
+                          </section>
+                        ) : (
+                          <section className={cx(s['wk-hq-card'])} data-hq-pending="">
+                            <div className={cx(s['wk-hq-card-title'])}>{t('hq.pendingHeading')}</div>
+                            {historyNotices}
+                            {pendingItems.length === 0 ? (
+                              <div className={cx(s['wk-hq-empty'])}>
+                                {hqPendingBounded ? t('attention.emptyWaitingBounded') : t('hq.pendingEmpty')}
+                              </div>
+                            ) : (
+                              <div className={cx(s['wk-hq-list'])}>
+                                {pendingItems.map(item => (
+                                  <div key={attentionItemKey(item)} className={cx(s['wk-hq-row'])}>
+                                    <Tag tone={item.kind === 'approval' ? 'danger' : 'warning'}>
+                                      {t(ATTENTION_KEYS[item.kind])}
+                                    </Tag>
+                                    <span className={cx(s['wk-hq-row-label'])} title={formatAttentionWhat(item, t)}>{formatAttentionWhat(item, t)}</span>
+                                    <Button
+                                      size="sm"
+                                      variant="ghost"
+                                      aria-label={`${t('hq.openSession')}: ${formatAttentionWhat(item, t)}`}
+                                      onClick={() => {
+                                        openSession(resolveAttentionOpenTarget(
+                                          item,
+                                          byId,
+                                          projectionsBySession,
+                                          primaryId,
+                                        ))
+                                      }}
+                                    >
+                                      {t('hq.openSession')}
+                                    </Button>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </section>
+                        )}
 
                         <section className={cx(s['wk-hq-card'])} data-hq-initiatives="">
                           <div className={cx(s['wk-hq-card-head'])}>
@@ -2024,6 +2489,9 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                                 : seatPosition === 'unlisted'
                                   ? 'hq.execSeatUnlisted'
                                   : 'hq.execSeatLocal'
+                            const outboundSuggestion = viewerSeats.mode === 'multi-node'
+                              ? fourBuckets.outboundBySeat[roleId]
+                              : undefined
                             return (
                               <article key={roleId} className={cx(s['wk-hq-exec-card'])} data-hq-exec-card={roleId}>
                                 <div className={cx(s['wk-hq-exec-head'])}>
@@ -2034,6 +2502,13 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                                       {viewerSeats.mode === 'multi-node' ? (
                                         <span data-hq-seat-position={roleId} data-position={seatPosition}>
                                           <Tag tone="outline">{t(seatPositionKey)}</Tag>
+                                        </span>
+                                      ) : null}
+                                      {outboundSuggestion !== undefined ? (
+                                        <span data-hq-outbound-suggestion={roleId}>
+                                          <Tag tone={outboundSuggestion.status === 'adopted' ? 'success' : outboundSuggestion.status === 'rejected' ? 'outline' : 'info'}>
+                                            {t(`hq.fourBuckets.outbound.${outboundSuggestion.status}`)}
+                                          </Tag>
                                         </span>
                                       ) : null}
                                       {localOnly ? null : <Tag tone={statusTone}>{t(statusKey)}</Tag>}
@@ -2047,6 +2522,20 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                                   </div>
                                 </div>
                                 <p className={cx(s['wk-hq-exec-charter'])}>{t(`roleProfile.${roleId}.charter`)}</p>
+                                {viewerSeats.mode === 'multi-node' && interfaceCards[roleId] !== undefined ? (
+                                  <div data-hq-interface-card={roleId}>
+                                    <div className={cx(primitivesCss['wk-meta'], uxSharedCss['wk-tabular'])} data-hq-interface-count={roleId}>
+                                      {t('hq.interface.count', { count: interfaceCards[roleId].adoptedRules })}
+                                    </div>
+                                    {interfaceCards[roleId].publicTitles.length > 0 ? (
+                                      <ul className={cx(s['wk-hq-policy-list'])} data-hq-interface-titles={roleId} aria-label={t('hq.interface.titlesHeading')}>
+                                        {interfaceCards[roleId].publicTitles.map((title, idx) => (
+                                          <li key={`${roleId}-title-${String(idx)}`} className={cx(primitivesCss['wk-meta'])}>{title}</li>
+                                        ))}
+                                      </ul>
+                                    ) : null}
+                                  </div>
+                                ) : null}
                                 <div className={cx(s['wk-hq-exec-actions'])}>
                                   {localOnly ? null : (
                                     <Button
@@ -2066,6 +2555,32 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                                   >
                                     {t('hq.execViewProfile')}
                                   </Button>
+                                  {primaryId !== undefined && viewerSeats.mode === 'multi-node' && seatPosition === 'remote' ? (
+                                    <>
+                                      <Button
+                                        size="sm"
+                                        variant="outline"
+                                        data-hq-suggest-role={roleId}
+                                        onClick={() => { triggerInlineEnact(roleId) }}
+                                      >
+                                        {t('hq.execSuggestRule')}
+                                      </Button>
+                                      <Button
+                                        size="sm"
+                                        variant="ghost"
+                                        data-hq-request-signoff={roleId}
+                                        onClick={() => {
+                                          if (requestingSignoffRole === roleId) {
+                                            setRequestingSignoffRole(null)
+                                          } else {
+                                            setRequestingSignoffRole(roleId)
+                                          }
+                                        }}
+                                      >
+                                        {t('hq.execRequestSignoff')}
+                                      </Button>
+                                    </>
+                                  ) : null}
                                   {primaryId !== undefined && !localOnly ? (
                                     <Button
                                       size="sm"
@@ -2087,6 +2602,46 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                                     </Button>
                                   ) : null}
                                 </div>
+                                {primaryId !== undefined && viewerSeats.mode === 'multi-node' && seatPosition === 'remote' && requestingSignoffRole === roleId ? (
+                                  <div className={cx(s['wk-hq-rule-verify-form'])} data-hq-request-signoff-form={roleId}>
+                                    <Input
+                                      value={signoffSlugDraft}
+                                      onChange={(e) => { setSignoffSlugDraft(e.target.value) }}
+                                      placeholder={t('hq.requestSignoff.slugPlaceholder')}
+                                      data-hq-request-signoff-slug={roleId}
+                                      disabled={bucketBusyKey !== null}
+                                    />
+                                    <Input
+                                      value={signoffLineDraft}
+                                      onChange={(e) => { setSignoffLineDraft(e.target.value) }}
+                                      placeholder={t('hq.requestSignoff.linePlaceholder')}
+                                      data-hq-request-signoff-line={roleId}
+                                      disabled={bucketBusyKey !== null}
+                                    />
+                                    <Input
+                                      value={signoffSummaryDraft}
+                                      onChange={(e) => { setSignoffSummaryDraft(e.target.value) }}
+                                      placeholder={t('hq.requestSignoff.summaryPlaceholder')}
+                                      data-hq-request-signoff-summary={roleId}
+                                      disabled={bucketBusyKey !== null}
+                                      onKeyDown={(e) => {
+                                        if (isPlainEnterKey(e)) {
+                                          e.preventDefault()
+                                          void handleRequestSignoff(roleId)
+                                        }
+                                      }}
+                                    />
+                                    <Button
+                                      size="sm"
+                                      variant="primary"
+                                      disabled={bucketBusyKey !== null || signoffLineDraft.trim() === '' || signoffSummaryDraft.trim() === ''}
+                                      data-hq-request-signoff-send={roleId}
+                                      onClick={() => { void handleRequestSignoff(roleId) }}
+                                    >
+                                      {t('hq.requestSignoff.send')}
+                                    </Button>
+                                  </div>
+                                ) : null}
                               </article>
                             )
                           })}

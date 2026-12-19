@@ -4069,4 +4069,369 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     }
   })
 
+  it('2B-1 interface.md：multi-node 席位墙显示公开计数与勾选标题，single-host 不显示', async () => {
+    const hqStore = createHqSectionStore()
+    hqStore.select('cultivation')
+    const viewerSeatsStore = createViewerSeatsStore()
+    const readWorkspaceFile = vi.fn(async (_sid: SessionId, path: string) => {
+      if (path === '.dsh-company/kb/cfo/interface.md') {
+        return {
+          ok: true as const,
+          eof: true,
+          text: '---\nrole: cfo\nadoptedRules: 2\n---\n\n# Role interface card: cfo\n\n## Public titles\n\n- Margin floor check\n',
+        }
+      }
+      return { ok: false as const, reason: 'missing' }
+    })
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    const session = { id: 's-1' as SessionId, cwd: '/ws', blank: false, projectionValues: { agentPreset: 'ceo' } }
+    const render = async (): Promise<void> => {
+      await act(async () => {
+        root.render(createElement(CompanyHqPage, hqPageProps({
+          t: makeT(zh),
+          useHqSection: <S>(sel: (v: HqSection) => S) => sel(hqStore.store.getSnapshot()),
+          useAttentionItems: <S>(sel: (v: readonly unknown[]) => S) => sel([]),
+          selectSection: (s: HqSection) => { hqStore.select(s) },
+          returnToChat: vi.fn(),
+          openSession: vi.fn(),
+          useSessions: <S>(sel: (v: { byId: Record<string, unknown>; projectionsBySession: Record<string, unknown> }) => S) =>
+            sel({ byId: { 's-1': session }, projectionsBySession: {} }),
+          sessions: { retain: vi.fn(), create: vi.fn() },
+          cultivationFiles: emptyCultivationFiles(),
+          cultivationActions: () => ({ run: vi.fn(async () => ({ ok: true as const, text: 'ok' })) }),
+          followEvents: async function* () {},
+          readLedger: vi.fn(async () => ({ ok: true as const, eof: true, text: '' })),
+          readCatalog: vi.fn(async () => ({ ok: true as const, eof: true, text: '' })),
+          readWorkspaceFile,
+          contextSources: vi.fn(emptyContextSources),
+          openContext: vi.fn(async () => ({ ok: true as const })),
+          openFinal: vi.fn(),
+          startupStore: createStartupStore(),
+          loadStartup: vi.fn(async () => {}),
+          saveStartup: vi.fn(async () => ({ ok: true as const })),
+          resetStartup: vi.fn(async () => ({ ok: true as const })),
+          viewerSeatsStore,
+          renderSlot: () => null,
+          SessionProvider: passthroughSessionProvider,
+        })))
+      })
+      await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)) })
+    }
+    try {
+      await render()
+      expect(host.querySelector('[data-hq-interface-card]')).toBeNull()
+      expect(readWorkspaceFile).not.toHaveBeenCalled()
+
+      expect(viewerSeatsStore.applyText(JSON.stringify({
+        enabled: true,
+        self: 'ceo',
+        seats: { cfo: { mode: 'remote', node: 'cfo-1', url: 'http://127.0.0.1:4101' } },
+      }))).toBe(true)
+      await render()
+      expect(host.querySelector('[data-hq-interface-count="cfo"]')?.textContent).toBe('已采纳 2 条规矩')
+      expect(host.querySelector('[data-hq-interface-titles="cfo"]')?.textContent).toContain('Margin floor check')
+      expect(host.querySelector('[data-hq-interface-card="ceo"]')).toBeNull()
+    } finally {
+      await act(async () => { root.unmount() })
+      host.remove()
+    }
+  })
+
+  it('2B-2 四桶协作收件箱：multi-node 显示四桶、桶 2 不计入角标、支持更正/采纳/拒绝与远端席位提建议', async () => {
+    const hqStore = createHqSectionStore()
+    const viewerSeatsStore = createViewerSeatsStore()
+    expect(viewerSeatsStore.applyText(JSON.stringify({
+      enabled: true,
+      self: 'cfo',
+      seats: {
+        ceo: { mode: 'remote', node: 'ceo-1', url: 'http://127.0.0.1:4100' },
+        cfo: { mode: 'local' },
+      },
+    }))).toBe(true)
+    const run = vi.fn(async (line: string) => ({ ok: true as const, text: `ok: ${line}` }))
+    const openSession = vi.fn()
+    const openInlineCoaching = vi.fn()
+    const inboxJson = JSON.stringify({
+      v: 1,
+      lastNoticeSeq: 7,
+      dutyAnswered: [
+        {
+          consultId: 'c-needs',
+          dutySessionId: 'duty-needs-21',
+          fromSeat: 'ceo',
+          threadKey: 't1',
+          promptSummary: 'Need owner pricing approval',
+          replySummary: 'Waiting on owner',
+          status: 'needs-owner',
+          updatedAt: '2026-12-19T01:00:00Z',
+        },
+        {
+          consultId: 'c-done',
+          dutySessionId: 'duty-done-1',
+          fromSeat: 'ceo',
+          threadKey: 't2',
+          promptSummary: 'Overnight cash question',
+          replySummary: 'Shared cash band',
+          status: 'tier1-answered',
+          updatedAt: '2026-12-19T02:00:00Z',
+        },
+      ],
+      suggestions: [
+        {
+          hubMessageId: 'm-1',
+          suggestionId: 's-1',
+          fromSeat: 'ceo',
+          expectation: 'Lead with cash impact',
+          body: 'Check runway first',
+          chairmanPinned: true,
+          localRecordId: 'rec-s1',
+          status: 'open',
+          createdAt: '2026-12-19T03:00:00Z',
+        },
+      ],
+      outboundSuggestions: [
+        {
+          suggestionId: 'out-1',
+          toSeat: 'ceo',
+          localRecordId: 'rec-out-1',
+          expectation: 'Summarize trade-offs',
+          chairmanPinned: false,
+          status: 'adopted',
+          createdAt: '2026-12-19T02:30:00Z',
+        },
+      ],
+      signoffRequests: [],
+      corrections: [],
+    })
+    const readWorkspaceFile = vi.fn(async (_sid: SessionId, path: string) => {
+      if (path === '.dsh-company/collaboration-inbox.json') {
+        return { ok: true as const, eof: true, text: inboxJson }
+      }
+      return { ok: false as const, reason: 'missing' }
+    })
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    const session = { id: 's-cfo' as SessionId, cwd: '/ws', blank: false, projectionValues: { agentPreset: 'cfo' } }
+    const render = async (): Promise<void> => {
+      await act(async () => {
+        root.render(createElement(CompanyHqPage, hqPageProps({
+          t: makeT(zh),
+          useHqSection: <S>(sel: (v: HqSection) => S) => sel(hqStore.store.getSnapshot()),
+          useAttentionItems: <S>(sel: (v: readonly unknown[]) => S) => sel([]),
+          selectSection: (s: HqSection) => { hqStore.select(s) },
+          returnToChat: vi.fn(),
+          openSession,
+          openInlineCoaching,
+          useSessions: <S>(sel: (v: { byId: Record<string, unknown>; projectionsBySession: Record<string, unknown> }) => S) =>
+            sel({ byId: { 's-cfo': session }, projectionsBySession: {} }),
+          sessions: { retain: vi.fn(), create: vi.fn() },
+          cultivationFiles: emptyCultivationFiles(),
+          cultivationActions: () => ({ run }),
+          followEvents: async function* () {},
+          readLedger: vi.fn(async () => ({ ok: true as const, eof: true, text: '' })),
+          readCatalog: vi.fn(async () => ({ ok: true as const, eof: true, text: '' })),
+          readWorkspaceFile,
+          contextSources: vi.fn(emptyContextSources),
+          openContext: vi.fn(async () => ({ ok: true as const })),
+          openFinal: vi.fn(),
+          startupStore: createStartupStore(),
+          loadStartup: vi.fn(async () => {}),
+          saveStartup: vi.fn(async () => ({ ok: true as const })),
+          resetStartup: vi.fn(async () => ({ ok: true as const })),
+          viewerSeatsStore,
+          renderSlot: () => null,
+          SessionProvider: passthroughSessionProvider,
+        })))
+      })
+      await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)) })
+    }
+    try {
+      await render()
+      expect(host.querySelector('[data-hq-four-buckets]')).not.toBeNull()
+      // Bucket 1 durable fallback (1) + Bucket 3 open suggestion (1) = 2; Bucket 2 is non-blocking.
+      expect(host.querySelector('[data-hq-pending-badge]')?.textContent).toBe('2')
+      expect(host.querySelector('[data-hq-bucket="pending-questions"]')?.textContent).toContain('Need owner pricing approval')
+      expect(host.querySelector('[data-hq-bucket="duty-answered"]')?.textContent).toContain('Overnight cash question')
+      expect(host.querySelector('[data-hq-chairman-pinned]')).not.toBeNull()
+
+      // Bucket 2 non-waking duty correction
+      const toggleCorrect = host.querySelector('[data-hq-duty-correct-toggle="duty-done-1"]') as HTMLButtonElement
+      await act(async () => { toggleCorrect.click() })
+      const correctInput = host.querySelector('[data-hq-duty-correct-input="duty-done-1"]') as HTMLInputElement
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(correctInput, 'Revised cash range')
+        correctInput.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+      const sendCorrect = host.querySelector('[data-hq-duty-correct-send="duty-done-1"]') as HTMLButtonElement
+      await act(async () => { sendCorrect.click(); await Promise.resolve() })
+      expect(run).toHaveBeenCalledWith('/cultivation duty-correct duty-done-1 :: Revised cash range')
+
+      // Bucket 3 adopt
+      const adoptBtn = host.querySelector('[data-hq-suggestion-adopt="rec-s1"]') as HTMLButtonElement
+      await act(async () => { adoptBtn.click(); await Promise.resolve() })
+      expect(run).toHaveBeenCalledWith('/cultivation adopt rec-s1')
+
+      // Bucket 3 reject inline
+      const rejectToggle = host.querySelector('[data-hq-suggestion-reject-toggle="rec-s1"]') as HTMLButtonElement
+      await act(async () => { rejectToggle.click() })
+      const rejectInput = host.querySelector('[data-hq-suggestion-reject-input="rec-s1"]') as HTMLInputElement
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(rejectInput, 'Already covered')
+        rejectInput.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+      const rejectConfirm = host.querySelector('[data-hq-suggestion-reject="rec-s1"]') as HTMLButtonElement
+      await act(async () => { rejectConfirm.click(); await Promise.resolve() })
+      expect(run).toHaveBeenCalledWith('/cultivation reject rec-s1 :: Already covered')
+
+      // Seat wall remote suggestion button + outbound receipt badge
+      hqStore.select('cultivation')
+      await render()
+      expect(host.querySelector('[data-hq-outbound-suggestion="ceo"]')?.textContent).toContain('建议已采纳')
+      const suggestCeoBtn = host.querySelector('[data-hq-suggest-role="ceo"]') as HTMLButtonElement
+      await act(async () => { suggestCeoBtn.click() })
+      expect(openInlineCoaching).toHaveBeenCalledWith({ sessionId: 's-cfo', defaultRole: 'ceo' })
+    } finally {
+      await act(async () => { root.unmount() })
+      host.remove()
+    }
+  })
+
+  it('2B-3 & 2B-4: 桶 4 预填本人根会话、远端请求签字与公司脉搏自愿开关', async () => {
+    const hqStore = createHqSectionStore()
+    const viewerSeatsStore = createViewerSeatsStore()
+    expect(viewerSeatsStore.applyText(JSON.stringify({
+      enabled: true,
+      self: 'ceo',
+      seats: {
+        ceo: { mode: 'local' },
+        cfo: { mode: 'remote', node: 'cfo-1', url: 'http://127.0.0.1:4101' },
+      },
+    }))).toBe(true)
+    const run = vi.fn(async (line: string) => ({ ok: true as const, text: `ok: ${line}` }))
+    const startStarterMotion = vi.fn(() => 'started' as const)
+    let pulseEnabled = false
+    const inboxJson = JSON.stringify({
+      v: 1,
+      lastNoticeSeq: 3,
+      dutyAnswered: [],
+      suggestions: [],
+      outboundSuggestions: [],
+      signoffRequests: [{
+        hubMessageId: 'm-sign',
+        requestId: 'req-alpha',
+        fromSeat: 'cfo',
+        line: 'Margin line',
+        summary: 'Approve alpha discount',
+        deliverableSlug: 'alpha-deal',
+        status: 'open',
+        createdAt: '2026-12-19T04:00:00Z',
+      }],
+      corrections: [],
+    })
+    const readWorkspaceFile = vi.fn(async (_sid: SessionId, path: string) => {
+      if (path === '.dsh-company/collaboration-inbox.json') return { ok: true as const, eof: true, text: inboxJson }
+      if (path === '.dsh-company/collaboration-pulse.json') {
+        return {
+          ok: true as const,
+          eof: true,
+          text: JSON.stringify({
+            v: 1,
+            enabled: pulseEnabled,
+            updatedAt: '2026-12-19T05:00:00Z',
+            finalDocs: 3,
+            seats: pulseEnabled ? [{ seat: 'ceo', consults: 2, pending: 1 }] : [],
+          }),
+        }
+      }
+      return { ok: false as const, reason: 'missing' }
+    })
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    const session = { id: 's-ceo' as SessionId, cwd: '/ws', blank: false, projectionValues: { agentPreset: 'ceo' } }
+    const render = async (): Promise<void> => {
+      await act(async () => {
+        root.render(createElement(CompanyHqPage, hqPageProps({
+          t: makeT(zh),
+          useHqSection: <S>(sel: (v: HqSection) => S) => sel(hqStore.store.getSnapshot()),
+          useAttentionItems: <S>(sel: (v: readonly unknown[]) => S) => sel([]),
+          selectSection: (s: HqSection) => { hqStore.select(s) },
+          returnToChat: vi.fn(),
+          openSession: vi.fn(),
+          startStarterMotion,
+          useSessions: <S>(sel: (v: { byId: Record<string, unknown>; projectionsBySession: Record<string, unknown> }) => S) =>
+            sel({ byId: { 's-ceo': session }, projectionsBySession: {} }),
+          sessions: { retain: vi.fn(), create: vi.fn() },
+          cultivationFiles: emptyCultivationFiles(),
+          cultivationActions: () => ({ run }),
+          followEvents: async function* () {},
+          readLedger: vi.fn(async () => ({ ok: true as const, eof: true, text: '' })),
+          readCatalog: vi.fn(async () => ({ ok: true as const, eof: true, text: '' })),
+          readWorkspaceFile,
+          contextSources: vi.fn(emptyContextSources),
+          openContext: vi.fn(async () => ({ ok: true as const })),
+          openFinal: vi.fn(),
+          startupStore: createStartupStore(),
+          loadStartup: vi.fn(async () => {}),
+          saveStartup: vi.fn(async () => ({ ok: true as const })),
+          resetStartup: vi.fn(async () => ({ ok: true as const })),
+          viewerSeatsStore,
+          renderSlot: () => null,
+          SessionProvider: passthroughSessionProvider,
+        })))
+      })
+      await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)) })
+    }
+    try {
+      await render()
+      // Pulse disabled by default: card hidden, toggle turns it on
+      expect(host.querySelector('[data-hq-company-pulse]')).toBeNull()
+      const toggleOn = host.querySelector('[data-hq-pulse-toggle]') as HTMLButtonElement
+      await act(async () => { toggleOn.click(); await Promise.resolve() })
+      expect(run).toHaveBeenCalledWith('/company-settings pulse on')
+
+      // Pulse enabled: metadata counts rendered
+      pulseEnabled = true
+      await act(async () => { window.dispatchEvent(new Event('focus')) })
+      await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)) })
+      expect(host.querySelector('[data-hq-company-pulse]')?.textContent).toContain('共享终稿 3 份')
+      expect(host.querySelector('[data-hq-company-pulse]')?.textContent).toContain('咨询 2 · 待办 1')
+
+      // Bucket 4 open signoff -> own root session prefill with [deliverable: alpha-deal]
+      const signBtn = host.querySelector('[data-hq-signoff-open="req-alpha"]') as HTMLButtonElement
+      await act(async () => { signBtn.click() })
+      expect(startStarterMotion).toHaveBeenCalledWith(
+        'ceo',
+        expect.stringContaining('[deliverable: alpha-deal]'),
+        undefined,
+      )
+
+      // Seat wall remote signoff request form
+      hqStore.select('cultivation')
+      await render()
+      const openReqForm = host.querySelector('[data-hq-request-signoff="cfo"]') as HTMLButtonElement
+      await act(async () => { openReqForm.click() })
+      const slugInput = host.querySelector('[data-hq-request-signoff-slug="cfo"]') as HTMLInputElement
+      const lineInput = host.querySelector('[data-hq-request-signoff-line="cfo"]') as HTMLInputElement
+      const summaryInput = host.querySelector('[data-hq-request-signoff-summary="cfo"]') as HTMLInputElement
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(slugInput, 'beta-deal')
+        slugInput.dispatchEvent(new Event('input', { bubbles: true }))
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(lineInput, 'Margin')
+        lineInput.dispatchEvent(new Event('input', { bubbles: true }))
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(summaryInput, 'Approve beta')
+        summaryInput.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+      const sendReq = host.querySelector('[data-hq-request-signoff-send="cfo"]') as HTMLButtonElement
+      await act(async () => { sendReq.click(); await Promise.resolve() })
+      expect(run).toHaveBeenCalledWith('/deliverables request-signoff cfo --slug=beta-deal Margin :: Approve beta')
+    } finally {
+      await act(async () => { root.unmount() })
+      host.remove()
+    }
+  })
+
 })

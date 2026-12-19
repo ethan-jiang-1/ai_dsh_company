@@ -242,19 +242,52 @@ export function signoffDecisionNote(decision: string, text: SignoffText = zh => 
   }
 }
 
-/** Render the owner-side signoff record written to `.dsh-company/signoffs/<role>.md`. */
+const DELIVERABLE_SLUG_RE = /^[a-z0-9](?:[a-z0-9._-]{0,78}[a-z0-9_-])?$/i
+const DELIVERABLE_TAG_RE = /\[deliverable:\s*([a-z0-9](?:[a-z0-9._-]{0,78}[a-z0-9_-])?)\s*\]/i
+const DELIVERABLE_PATH_RE = /(?:\.dsh-company\/)?deliverables\/([a-z0-9](?:[a-z0-9._-]{0,78}[a-z0-9_-])?)(?:\/|$|\s|\])/i
+
+/** Validate a deliverable directory slug for per-deliverable signoff file paths. */
+export function isValidDeliverableSlug(slug: string): boolean {
+  return DELIVERABLE_SLUG_RE.test(slug) && !slug.includes('..') && !slug.includes('/') && !slug.includes('\\')
+}
+
+/** Extract a deliverable slug from text markers (`[deliverable: <slug>]` or `deliverables/<slug>`). */
+export function extractSignoffDeliverableSlug(...texts: readonly (string | undefined)[]): string | undefined {
+  for (const raw of texts) {
+    if (typeof raw !== 'string' || raw.trim() === '') continue
+    const tagged = DELIVERABLE_TAG_RE.exec(raw)?.[1]
+    if (tagged !== undefined && isValidDeliverableSlug(tagged)) return tagged
+    const pathed = DELIVERABLE_PATH_RE.exec(raw)?.[1]
+    if (pathed !== undefined && isValidDeliverableSlug(pathed)) return pathed
+  }
+  return undefined
+}
+
+/** Resolve signoff markdown path: per-deliverable when slug is known, else legacy flat path. */
+export function resolveSignoffRecordPath(role: string, deliverableSlug?: string): string {
+  if (deliverableSlug !== undefined && isValidDeliverableSlug(deliverableSlug)) {
+    return `.dsh-company/deliverables/${deliverableSlug}/signoffs/${role}.md`
+  }
+  return `.dsh-company/signoffs/${role}.md`
+}
+
+/** Render the owner-side signoff record written to `.dsh-company/signoffs/<role>.md` or per-deliverable path. */
 export function renderSignoffRecord(input: {
   readonly role: string
   readonly decision: string
   readonly decidedAt: string
   readonly request: SignoffRequest
   readonly callId?: string
+  readonly deliverableSlug?: string
 }): string {
   const lines = [
     `# Signoff record · ${input.role}`,
     '',
     `- decision: ${input.decision}`,
     `- decidedAt: ${input.decidedAt}`,
+    ...(input.deliverableSlug !== undefined && isValidDeliverableSlug(input.deliverableSlug)
+      ? [`- deliverable: ${input.deliverableSlug}`]
+      : []),
     ...(input.callId === undefined ? [] : [`- callId: ${input.callId}`]),
     `- line: ${cleanSingleLine(input.request.line)}`,
     `- summary: ${cleanSingleLine(input.request.summary)}`,

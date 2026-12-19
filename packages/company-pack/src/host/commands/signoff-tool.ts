@@ -7,8 +7,22 @@
  */
 import type { Context } from '@deepseek-ai/cordis'
 import { defineTool } from '@deepseek-ai/dsh-tools'
-import { renderSignoffRecord, signoffDecisionNote, signoffReason } from '../../lib/accounting/signoff.ts'
+import {
+  extractSignoffDeliverableSlug,
+  renderSignoffRecord,
+  resolveSignoffRecordPath,
+  signoffDecisionNote,
+  signoffReason,
+} from '../../lib/accounting/signoff.ts'
+import {
+  encodeHubNoticePayload,
+  markSignoffRequestDecided,
+  type SignoffRequestEntry,
+} from '../../lib/company/collaboration-inbox.ts'
 import { isRoleId } from '../../lib/shared/role-copy.ts'
+import { readCollaborationInbox, updateCollaborationInbox } from '../company-node/collaboration-inbox-store.ts'
+import { postHubNotice } from '../company-node/hub-duty.ts'
+import type { CompanyHubFetch } from '../company-node/provider.ts'
 import type { CompanyLanguageState } from '../language/company-language.ts'
 import { composedPresetOf } from '../prompt/handbook.ts'
 import { registerLocalizedRegistration } from './localized-command.ts'
@@ -16,14 +30,70 @@ import { renderJsonToolResult, sanitizeToolContentFinalizer } from '../fs/tool-o
 import { writeCompanyAtomic } from '../run-bundle/company-root.ts'
 import { resolveCompanySessionRoot } from '../workspace/session-company-root.ts'
 
+export interface SignoffHubCollaboration {
+  readonly self: string
+  readonly hubUrl: string
+  readonly hubToken: string
+  readonly fetchImpl?: CompanyHubFetch
+}
+
 function optionalCallId<T>(exec: { readonly callId?: T }): { readonly callId?: T } {
   return exec.callId !== undefined ? { callId: exec.callId } : {}
+}
+
+function sessionIdOf(agent: unknown): string {
+  const session = (agent as { readonly session?: { readonly id?: unknown } } | undefined)?.session
+  return typeof session?.id === 'string' ? session.id : ''
+}
+
+async function recentUserMessageTexts(agent: unknown): Promise<readonly string[]> {
+  const session = (agent as {
+    readonly session?: { readonly readEvents?: () => Promise<readonly unknown[]> }
+  } | undefined)?.session
+  if (typeof session?.readEvents !== 'function') return []
+  let events: readonly unknown[]
+  try {
+    events = await session.readEvents()
+  } catch {
+    // intentional-fallback: session log unavailable during test double or shutdown
+    return []
+  }
+  const texts: string[] = []
+  for (let i = events.length - 1; i >= 0 && texts.length < 8; i -= 1) {
+    const ev = events[i] as { readonly type?: unknown; readonly data?: unknown } | undefined
+    if (ev?.type !== 'user/message') continue
+    const data = ev.data as { readonly content?: unknown; readonly text?: unknown } | undefined
+    if (typeof data?.text === 'string') texts.push(data.text)
+    if (Array.isArray(data?.content)) {
+      for (const block of data.content) {
+        const part = block as { readonly text?: unknown } | undefined
+        if (typeof part?.text === 'string') texts.push(part.text)
+      }
+    }
+  }
+  return texts
+}
+
+function matchOpenSignoffRequest(
+  requests: readonly SignoffRequestEntry[],
+  line: string,
+  slug: string | undefined,
+): SignoffRequestEntry | undefined {
+  const open = requests.filter(item => item.status === 'open')
+  if (open.length === 0) return undefined
+  if (slug !== undefined) {
+    return open.find(item => item.deliverableSlug === slug)
+  }
+  const normalizedLine = line.trim()
+  const byLine = open.filter(item => item.line.trim() === normalizedLine)
+  return byLine.length === 1 ? byLine[0] : undefined
 }
 
 /** 注册签字工具；无 agent 会话时回 unavailable（不抛错、不发审批）。 */
 export function registerSignoffTool(ctx: Context, options: {
   readonly language?: Pick<CompanyLanguageState, 'text' | 'subscribe'>
   readonly workspace?: string
+  readonly hubCollaboration?: SignoffHubCollaboration
 } = {}): void {
   const text = (zh: string, en: string): string => options.language?.text(zh, en) ?? zh
   const definition = () => defineTool({
@@ -102,22 +172,66 @@ export function registerSignoffTool(ctx: Context, options: {
       const note = signoffDecisionNote(decision, text)
       const role = composedPresetOf(exec.agent.ctx) ?? ''
       if (!isRoleId(role)) return { decision, note }
+      if (sessionIdOf(exec.agent).startsWith('duty-')) return { decision, note }
       const root = resolveCompanySessionRoot({
         bootWorkspace: options.workspace,
       }).root
       if (root === undefined) return { decision, note }
+      const decidedAt = new Date().toISOString()
+      const inbox = readCollaborationInbox(root)
+      const extractedSlug = extractSignoffDeliverableSlug(
+        args.line,
+        args.summary,
+        args.detail,
+        ...(await recentUserMessageTexts(exec.agent)),
+      )
+      const matched = matchOpenSignoffRequest(inbox.signoffRequests, args.line, extractedSlug)
+      const deliverableSlug = extractedSlug ?? matched?.deliverableSlug
+      const recordPath = resolveSignoffRecordPath(role, deliverableSlug)
       try {
-        writeCompanyAtomic(root, `.dsh-company/signoffs/${role}.md`, renderSignoffRecord({
+        writeCompanyAtomic(root, recordPath, renderSignoffRecord({
           role,
           decision,
-          decidedAt: new Date().toISOString(),
+          decidedAt,
           request: args,
+          ...(deliverableSlug === undefined ? {} : { deliverableSlug }),
           ...optionalCallId(exec),
         }))
       } catch (error) {
         return {
           decision,
           note: `${note}\n${text('签字记录未写入：', 'Signoff record not written: ')}${error instanceof Error ? error.message : String(error)}`,
+        }
+      }
+      if (matched !== undefined) {
+        updateCollaborationInbox(root, current => markSignoffRequestDecided(current, matched.requestId, {
+          decision,
+          signoffPath: recordPath,
+          decidedAt,
+        }))
+        const hub = options.hubCollaboration
+        if (hub !== undefined) {
+          try {
+            await postHubNotice({
+              hubUrl: hub.hubUrl,
+              token: hub.hubToken,
+              to: matched.fromSeat,
+              threadKey: `signoff:${matched.requestId}`,
+              body: encodeHubNoticePayload({
+                kind: 'signoff-receipt',
+                requestId: matched.requestId,
+                ...(deliverableSlug === undefined ? {} : { deliverableSlug }),
+                role,
+                decision,
+                path: recordPath,
+                decidedAt,
+              }),
+              dedupKey: `signoff-receipt:${matched.requestId}:${decision}`,
+              ...(hub.fetchImpl === undefined ? {} : { fetchImpl: hub.fetchImpl }),
+            })
+          } catch {
+            // intentional-fallback: best-effort receipt notice; local signoff record is already persisted.
+          }
         }
       }
       return { decision, note }

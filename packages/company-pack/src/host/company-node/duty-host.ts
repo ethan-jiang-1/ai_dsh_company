@@ -27,7 +27,11 @@ import { DutyShell } from './duty-shell.ts'
 import { DUTY_WORKSPACE_DIRNAME } from './duty-sessions.ts'
 import { postHubNotice, startHubDutyWorker } from './hub-duty.ts'
 import { startHubDocsBridge } from './hub-docs.ts'
+import { refreshCompanyPulseIfEnabled } from './hub-pulse-sync.ts'
 import { startOwnerAnswerRelay } from './owner-answer-relay.ts'
+import { updateCollaborationInbox } from './collaboration-inbox-store.ts'
+import { routeIncomingHubNotice } from './notice-router.ts'
+import { encodeHubNoticePayload, upsertDutyAnsweredEntry } from '../../lib/company/collaboration-inbox.ts'
 import { COMPANY_HUB_TOKEN_ENV, COMPANY_NODE_TOKEN_ENV } from './provider.ts'
 import type { HubMessageView } from '../hub/hub-store.ts'
 
@@ -107,13 +111,37 @@ export function registerDutyConsultHost(ctx: Context, options: RegisterDutyConsu
         ...(hub === undefined ? {} : {
           onOwnerAnswer: async (answer) => {
             const text = answer.text ?? answer.diagnostic ?? 'owner answered without text'
+            if (options.ownerWorkspace !== '') {
+              try {
+                updateCollaborationInbox(options.ownerWorkspace, (current) => {
+                  const prev = current.dutyAnswered.find(item => item.consultId === answer.consultId)
+                  return upsertDutyAnsweredEntry(current, {
+                    consultId: answer.consultId,
+                    dutySessionId: answer.sessionId,
+                    fromSeat: answer.from,
+                    threadKey: answer.threadKey,
+                    promptSummary: prev?.promptSummary ?? '',
+                    replySummary: text.slice(0, 240),
+                    status: 'owner-answered',
+                    updatedAt: new Date().toISOString(),
+                  })
+                })
+              } catch (error: unknown) {
+                companyLogger(ctx, 'company-node').warn(`company-node: inbox owner-answer update failed: ${String(error)}`)
+              }
+            }
             try {
               await postHubNotice({
                 hubUrl: hub.url,
                 token: hubToken,
                 to: answer.from,
                 threadKey: answer.threadKey,
-                body: `[${self} duty follow-up - owner answered]\n${text}`,
+                body: encodeHubNoticePayload({
+                  kind: 'owner-answer',
+                  text: `[${self} duty follow-up - owner answered]\n${text}`,
+                  consultId: answer.consultId,
+                  dutySessionId: answer.sessionId,
+                }),
                 parentId: answer.consultId,
                 ...(answer.questionCallId === undefined
                   ? {}
@@ -131,8 +159,34 @@ export function registerDutyConsultHost(ctx: Context, options: RegisterDutyConsu
             seat: self,
             hubUrl: hub.url,
             token: hubToken,
-            consult: input => shell.consult(input),
-            notice: (message) => { deliverOwnerAnswerNotice(ctx, services, message) },
+            consult: async (input) => {
+              const reply = await shell.consult(input)
+              if (options.ownerWorkspace !== '' && reply.sessionId !== undefined) {
+                try {
+                  updateCollaborationInbox(options.ownerWorkspace, current => upsertDutyAnsweredEntry(current, {
+                    consultId: input.consultId,
+                    dutySessionId: reply.sessionId as string,
+                    fromSeat: input.from,
+                    threadKey: input.threadKey,
+                    promptSummary: input.prompt.replace(/[\r\n]+/g, ' ').trim().slice(0, 160),
+                    replySummary: (reply.text ?? reply.diagnostic ?? '').replace(/[\r\n]+/g, ' ').trim().slice(0, 240),
+                    status: reply.needsOwner === true ? 'needs-owner' : 'tier1-answered',
+                    updatedAt: new Date().toISOString(),
+                  }))
+                } catch (error: unknown) {
+                  companyLogger(ctx, 'company-node').warn(`company-node: inbox duty summary failed: ${String(error)}`)
+                }
+              }
+              return reply
+            },
+            notice: (message) => {
+              routeIncomingHubNotice({
+                workspace: options.ownerWorkspace,
+                self,
+                message,
+                deliverOwnerAnswer: (msg, text) => { deliverOwnerAnswerNotice(ctx, services, msg, text) },
+              })
+            },
             onError: (error: unknown) => {
               companyLogger(ctx, 'company-node').warn(`company-node: hub duty worker error: ${String(error)}`)
             },
@@ -164,6 +218,27 @@ export function registerDutyConsultHost(ctx: Context, options: RegisterDutyConsu
           })
           return () => { void bridge.stop() }
         }, 'company-node: hub docs bridge')
+        scope.effect(() => {
+          const controller = new AbortController()
+          const tick = (): void => {
+            void refreshCompanyPulseIfEnabled({
+              workspace: options.ownerWorkspace,
+              hubUrl: hub.url,
+              hubToken,
+              signal: controller.signal,
+            }).catch((error: unknown) => {
+              if (!controller.signal.aborted) {
+                companyLogger(ctx, 'company-node').warn(`company-node: pulse refresh failed: ${String(error)}`)
+              }
+            })
+          }
+          tick()
+          const timer = setInterval(tick, 5000)
+          return () => {
+            controller.abort()
+            clearInterval(timer)
+          }
+        }, 'company-node: hub pulse refresh')
         return
       }
       scope.effect(
@@ -201,6 +276,7 @@ function deliverOwnerAnswerNotice(
   ctx: Context,
   services: DutyAgentServices,
   message: HubMessageView,
+  text = message.body,
 ): void {
   const agent = services.agents.get(message.threadKey as SessionId)
   if (agent === undefined) {
@@ -210,7 +286,7 @@ function deliverOwnerAnswerNotice(
     return
   }
   agent.followup(createUserMessage({
-    content: [{ type: 'text', text: message.body }],
+    content: [{ type: 'text', text }],
     source: {
       kind: 'company-owner-answer',
       from: message.fromSeat,

@@ -31,6 +31,7 @@ export function createCompanySeatsService(workspace: string): CompanySeatsServic
     self: parsed.value.self,
     ...(parsed.value.hub === undefined ? {} : { hub: parsed.value.hub }),
     ...(parsed.value.tier1Scope === undefined ? {} : { tier1Scope: parsed.value.tier1Scope }),
+    ...(parsed.value.pulseOptIn === undefined ? {} : { pulseOptIn: parsed.value.pulseOptIn }),
     providerFor: (seat: string) => seatProviderFor(parsed.value, seat),
     remoteSeat: (seat: string) => remoteSeatFor(parsed.value, seat),
   })

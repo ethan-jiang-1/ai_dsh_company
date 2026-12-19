@@ -6,7 +6,7 @@
 import { randomBytes } from 'node:crypto'
 import type { HubMessageView } from '../hub/hub-store.ts'
 import type { DutyConsultInput, DutyConsultReply } from './duty-shell.ts'
-import type { CompanyHubFetch, CompanyHubFetchInit } from './provider.ts'
+import { defaultCompanyHubFetch, type CompanyHubFetch, type CompanyHubFetchInit } from './provider.ts'
 
 export interface HubDutyWorkerOptions {
   readonly seat: string
@@ -14,6 +14,7 @@ export interface HubDutyWorkerOptions {
   readonly token: string
   readonly consult: (input: DutyConsultInput) => Promise<DutyConsultReply>
   readonly notice?: (message: HubMessageView) => void | Promise<void>
+  readonly initialCursor?: number
   readonly fetchImpl?: CompanyHubFetch
   readonly pollWaitMs?: number
   readonly retryBaseMs?: number
@@ -45,12 +46,7 @@ export interface HubNoticeInput {
 
 /** Post a node-owned notice to another seat's Hub inbox (owner answer relay). */
 export async function postHubNotice(input: HubNoticeInput): Promise<HubMessageView> {
-  const fetchImpl: CompanyHubFetch = input.fetchImpl ?? ((url, init) => fetch(url, {
-    method: init.method,
-    headers: init.headers,
-    ...(init.body === undefined ? {} : { body: init.body }),
-    signal: init.signal,
-  }))
+  const fetchImpl: CompanyHubFetch = input.fetchImpl ?? defaultCompanyHubFetch
   const response = await fetchImpl(`${input.hubUrl.replace(/\/+$/u, '')}/notices`, {
     method: 'POST',
     headers: { authorization: `Bearer ${input.token}`, 'content-type': 'application/json' },
@@ -84,12 +80,7 @@ export function startHubDutyWorker(options: HubDutyWorkerOptions): HubDutyWorker
     throw new Error('Hub duty worker needs seat, hubUrl and token')
   }
   const controller = new AbortController()
-  const fetchImpl: CompanyHubFetch = options.fetchImpl ?? ((url, init) => fetch(url, {
-    method: init.method,
-    headers: init.headers,
-    ...(init.body === undefined ? {} : { body: init.body }),
-    signal: init.signal,
-  }))
+  const fetchImpl: CompanyHubFetch = options.fetchImpl ?? defaultCompanyHubFetch
   const client = createClient(options.hubUrl, options.token, fetchImpl, options.pollWaitMs ?? 25_000)
   const claimToken = `duty-worker-${randomBytes(8).toString('hex')}`
   const run = runWorker(client, options, controller.signal, claimToken)
@@ -110,7 +101,7 @@ async function runWorker(
   signal: AbortSignal,
   claimToken: string,
 ): Promise<void> {
-  let cursor = 0
+  let cursor = options.initialCursor ?? 0
   let consecutiveFailures = 0
   const retryBaseMs = options.retryBaseMs ?? 100
   const retryMaxMs = options.retryMaxMs ?? 5000

@@ -9,9 +9,8 @@
  */
 import { spawn, type ChildProcess } from 'node:child_process'
 import { createServer, type Server } from 'node:http'
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { zstdDecompressSync } from 'node:zlib'
 import {
   dutySessionId,
   dutySessionTitle,
@@ -20,6 +19,11 @@ import {
 } from '../../../packages/company-pack/src/host/company-node/duty-sessions.ts'
 import { isRoleId } from '../../../packages/company-pack/src/lib/shared/role-copy.ts'
 import { companyCookie, companyRpc } from '../../../tools/lib/probe/probe-web.ts'
+import {
+  readEnvValueFromHome,
+  readZstdSessionEvents,
+  stopProcessGracefully,
+} from '../../../tools/drivers/team-scenario-helpers.ts'
 
 interface TeamNode {
   readonly role: string
@@ -85,6 +89,7 @@ interface ScenarioMockState {
   ceoFinalSeen: boolean
   dutyStep: number
   s3Stage: 'idle' | 'asked' | 'answered'
+  signoffIssuedSlugs: Set<string>
   actions: string[]
   dutyPaths: {
     readonly allowedRead: string
@@ -123,7 +128,13 @@ export async function runCompanyNodeScenario(
   mkdirSync(join(root, 'runtime/e2e/team-sim'), { recursive: true })
   const base = mkdtempSync(join(root, 'runtime/e2e/team-sim/company-node-'))
   const state: ScenarioMockState = {
-    ceoIssued: false, ceoFinalSeen: false, dutyStep: 0, s3Stage: 'idle', actions: [], dutyPaths: undefined,
+    ceoIssued: false,
+    ceoFinalSeen: false,
+    dutyStep: 0,
+    s3Stage: 'idle',
+    signoffIssuedSlugs: new Set<string>(),
+    actions: [],
+    dutyPaths: undefined,
   }
   const server = await createScenarioMock(state)
   const address = server.address()
@@ -309,6 +320,9 @@ export async function runCompanyNodeScenario(
       const hub = manifest.hub
       if (hub === undefined) throw new Error('company-node scenario: s3 requires hub')
       const ceoToken = readEnvValue(ceo.home, 'COMPANY_HUB_TOKEN')
+      const cmoNode = nodes.find(node => node.role === 'cmo')
+      const cmoToken = cmoNode === undefined ? '' : readEnvValue(cmoNode.home, 'COMPANY_HUB_TOKEN')
+      const cmoRpc = cmoNode === undefined ? undefined : await rpcFor(cmoNode)
       const prompt = `S3-OWNER-ASK ${String(Date.now())}: 请向本人留下待答问题并等待回复，收到回复前不要给终局结论。`
       const posted = await hubRequest(`${hub.url}/messages`, ceoToken, 'POST', {
         to: 'cfo', threadKey: ceoSessionId, prompt,
@@ -376,6 +390,203 @@ export async function runCompanyNodeScenario(
       await waitUntil(() => {
         try { return JSON.stringify(readSessionEvents(ceo.home, ceoSessionId)).includes('CFO-OWNER-CONFIRMED') } catch { return false }
       }, 20_000)
+
+      // ── Part 2 (2B-1..2B-4) end-to-end checks on the live 3-node Hub stack ──
+      const execCmd = async (rpc: Rpc, agentId: string, line: string): Promise<{ readonly kind?: string; readonly text?: string }> => {
+        const res = await rpc('commands/execute', { agentId, line, submittedAttachments: [] }) as {
+          readonly result?: { readonly kind?: string; readonly text?: string }
+        } | undefined
+        return res?.result ?? {}
+      }
+      const cfoCreated = (await cfoRpc('session/create', { request: { cwd: cfo.workspace, agentPreset: 'cfo' } })) as { sessionId?: unknown }
+      const cfoRootId = typeof cfoCreated.sessionId === 'string' ? cfoCreated.sessionId : ''
+      if (cfoRootId === '') failures.push('Part2: failed to create CFO root session')
+
+      if (cfoRootId !== '') {
+        // 2B-1: opt-in interface.md + multi-node seat gate
+        const enact1 = await execCmd(cfoRpc, cfoRootId, '/cultivation enact cfo Public margin rule :: SECRET-BODY-1')
+        const enact2 = await execCmd(cfoRpc, cfoRootId, '/cultivation enact cfo Private internal rule :: SECRET-BODY-2')
+        if (enact1.kind !== 'success' || enact2.kind !== 'success') {
+          failures.push(`2B-1 enact failed: ${JSON.stringify([enact1, enact2])}`)
+        }
+        const rec1 = /([0-9]{8}-[0-9]{6}-[a-z0-9]+)/i.exec(enact1.text ?? '')?.[1]
+        if (rec1 === undefined) failures.push(`2B-1 missing record id from enact: ${String(enact1.text)}`)
+        else {
+          const shared = await execCmd(cfoRpc, cfoRootId, `/cultivation share ${rec1} on`)
+          if (shared.kind !== 'success') failures.push(`2B-1 share failed: ${String(shared.text)}`)
+        }
+        const crossEnact = await execCmd(ceoRpc, ceoSessionId, '/cultivation enact cfo Cross seat attempt')
+        if (crossEnact.kind !== 'error') failures.push('2B-1 CEO cross-seat enact was not rejected')
+        const cfoInterfaceOnCeo = join(ceo.workspace, '.dsh-company/kb/cfo/interface.md')
+        const interfaceSynced = await waitUntil(() => (
+          existsSync(cfoInterfaceOnCeo)
+          && readFileSync(cfoInterfaceOnCeo, 'utf8').includes('Public margin rule')
+        ), 20_000)
+        if (!interfaceSynced) failures.push('2B-1 CFO interface.md did not sync to CEO workspace')
+        else {
+          const text = readFileSync(cfoInterfaceOnCeo, 'utf8')
+          if (!text.includes('adoptedRules: 2')) failures.push(`2B-1 interface.md count mismatch: ${text}`)
+          if (text.includes('Private internal rule') || text.includes('SECRET-BODY')) {
+            failures.push('2B-1 interface.md leaked unchecked title or body')
+          }
+        }
+
+        // 2B-2: structured suggestion (chairmanPinned) + receipt + non-waking duty-correct
+        const suggested = await execCmd(ceoRpc, ceoSessionId, '/cultivation suggest cfo Always quote gross margin :: Check policy floor')
+        if (suggested.kind !== 'success') failures.push(`2B-2 suggest failed: ${String(suggested.text)}`)
+        const cfoInboxPath = join(cfo.workspace, '.dsh-company/collaboration-inbox.json')
+        let localSuggestionId: string | undefined
+        const gotSuggestion = await waitUntil(() => {
+          if (!existsSync(cfoInboxPath)) return false
+          try {
+            const inbox = JSON.parse(readFileSync(cfoInboxPath, 'utf8')) as {
+              readonly suggestions?: readonly { readonly chairmanPinned?: boolean; readonly localRecordId?: string }[]
+            }
+            const item = inbox.suggestions?.find(s => s.chairmanPinned === true && typeof s.localRecordId === 'string')
+            if (item?.localRecordId !== undefined) localSuggestionId = item.localRecordId
+            return item !== undefined
+          } catch { return false }
+        }, 20_000)
+        if (!gotSuggestion || localSuggestionId === undefined) failures.push('2B-2 CEO suggestion did not reach CFO inbox')
+        else {
+          const adopted = await execCmd(cfoRpc, cfoRootId, `/cultivation adopt ${localSuggestionId}`)
+          if (adopted.kind !== 'success') failures.push(`2B-2 CFO adopt failed: ${String(adopted.text)}`)
+          const ceoInboxPath = join(ceo.workspace, '.dsh-company/collaboration-inbox.json')
+          const receiptOk = await waitUntil(() => {
+            if (!existsSync(ceoInboxPath)) return false
+            try {
+              const inbox = JSON.parse(readFileSync(ceoInboxPath, 'utf8')) as {
+                readonly outboundSuggestions?: readonly { readonly status?: string }[]
+              }
+              return inbox.outboundSuggestions?.some(item => item.status === 'adopted') === true
+            } catch { return false }
+          }, 20_000)
+          if (!receiptOk) failures.push('2B-2 suggestion adoption receipt did not reach CEO inbox')
+        }
+        const corrected = await execCmd(cfoRpc, cfoRootId, `/cultivation duty-correct ${dutyId} :: Margin floor updated to 32%`)
+        if (corrected.kind !== 'success') failures.push(`2B-2 duty-correct failed: ${String(corrected.text)}`)
+        const ceoInboxPath = join(ceo.workspace, '.dsh-company/collaboration-inbox.json')
+        const correctionSynced = await waitUntil(() => {
+          if (!existsSync(ceoInboxPath)) return false
+          try {
+            const inbox = JSON.parse(readFileSync(ceoInboxPath, 'utf8')) as {
+              readonly corrections?: readonly { readonly text?: string }[]
+            }
+            return inbox.corrections?.some(item => item.text?.includes('Margin floor updated to 32%') === true) === true
+          } catch { return false }
+        }, 20_000)
+        if (!correctionSynced) failures.push('2B-2 duty-correction notice did not reach CEO inbox')
+
+        // 2B-3: /deliverables audit seat gate + request-signoff + per-deliverable non-overwrite path
+        const cfoAudit = await execCmd(cfoRpc, cfoRootId, '/deliverables audit .dsh-company/deliverables/x/final.md true')
+        if (cfoAudit.kind !== 'error') failures.push('2B-3 CFO /deliverables audit was not rejected')
+        const reqAlpha = await execCmd(ceoRpc, ceoSessionId, '/deliverables request-signoff cfo --slug=alpha-deal Margin line :: Approve alpha')
+        const reqBeta = await execCmd(ceoRpc, ceoSessionId, '/deliverables request-signoff cfo --slug=beta-deal Margin line :: Approve beta')
+        if (reqAlpha.kind !== 'success' || reqBeta.kind !== 'success') {
+          failures.push(`2B-3 request-signoff failed: ${JSON.stringify([reqAlpha, reqBeta])}`)
+        }
+        const gotSignoffReqs = await waitUntil(() => {
+          if (!existsSync(cfoInboxPath)) return false
+          try {
+            const inbox = JSON.parse(readFileSync(cfoInboxPath, 'utf8')) as {
+              readonly signoffRequests?: readonly { readonly deliverableSlug?: string }[]
+            }
+            const slugs = new Set((inbox.signoffRequests ?? []).map(item => item.deliverableSlug))
+            return slugs.has('alpha-deal') && slugs.has('beta-deal')
+          } catch { return false }
+        }, 20_000)
+        if (!gotSignoffReqs) failures.push('2B-3 signoff-request notices did not arrive in CFO inbox')
+
+        const seqBeforeSignoff = existsSync(ceoInboxPath)
+          ? ((JSON.parse(readFileSync(ceoInboxPath, 'utf8')) as { readonly lastNoticeSeq?: number }).lastNoticeSeq ?? 0)
+          : 0
+        for (const slug of ['alpha-deal', 'beta-deal']) {
+          const signoffSession = (await cfoRpc('session/create', { request: { cwd: cfo.workspace, agentPreset: 'cfo' } })) as { sessionId?: unknown }
+          const signoffSid = typeof signoffSession.sessionId === 'string' ? signoffSession.sessionId : cfoRootId
+          await cfoRpc('session/prompt', {
+            request: {
+              requestId: `company-node-signoff-${slug}-${Date.now()}`,
+              sessionId: signoffSid,
+              mode: 'queue',
+              content: [{ type: 'text', text: `SIGNOFF-E2E [deliverable: ${slug}] review and sign.` }],
+              clientTimeZone: 'Asia/Shanghai',
+            },
+          })
+          const asked = await waitUntil(() => (
+            readZstdSessionEvents<SessionLogEvent>(cfo.home, signoffSid).some(ev => ev.type === 'approval/asked')
+          ), 20_000)
+          if (!asked) failures.push(`2B-3 approval/asked did not fire for ${slug}`)
+          else {
+            await cfoRpc('session/cancel', { request: { sessionId: signoffSid } })
+          }
+          const targetFile = join(ceo.workspace, `.dsh-company/deliverables/${slug}/signoffs/cfo.md`)
+          const synced = await waitUntil(() => (
+            existsSync(targetFile) && readFileSync(targetFile, 'utf8').includes(`- deliverable: ${slug}`)
+          ), 25_000)
+          if (!synced) failures.push(`2B-3 per-deliverable signoff ${slug} did not sync to CEO workspace`)
+        }
+        const receiptsOk = await waitUntil(() => {
+          if (!existsSync(ceoInboxPath)) return false
+          try {
+            const inbox = JSON.parse(readFileSync(ceoInboxPath, 'utf8')) as {
+              readonly lastNoticeSeq?: number
+            }
+            return typeof inbox.lastNoticeSeq === 'number' && inbox.lastNoticeSeq > seqBeforeSignoff
+          } catch { return false }
+        }, 20_000)
+        if (!receiptsOk) failures.push('2B-3 CEO collaboration-inbox did not advance after signoff-receipt')
+        const hubReceiptsOk = await waitUntil(async () => {
+          try {
+            const inbox = await hubRequest(`${hub.url}/messages?since=0&wait=0`, ceoToken, 'GET')
+            const messages = (inbox.body as {
+              readonly messages?: readonly { readonly kind?: unknown; readonly body?: unknown }[]
+            }).messages ?? []
+            const hits = messages.filter(m => m.kind === 'notice' && typeof m.body === 'string' && m.body.includes('"signoff-receipt"'))
+            return hits.some(m => String(m.body).includes('alpha-deal')) && hits.some(m => String(m.body).includes('beta-deal'))
+          } catch { return false }
+        }, 20_000)
+        if (!hubReceiptsOk) failures.push('2B-3 signoff-receipt notices for alpha-deal/beta-deal did not reach CEO Hub inbox')
+        // Verify non-waking notices (suggestion-receipt, duty-correction, signoff-receipt) never triggered extra CEO model turns.
+        const ceoPostCheckEvents = readZstdSessionEvents<SessionLogEvent>(ceo.home, ceoSessionId)
+        const ceoPostText = JSON.stringify(ceoPostCheckEvents)
+        if (ceoPostText.includes('Margin floor updated to 32%') || ceoPostText.includes('"signoff-receipt"')) {
+          failures.push('2B-2/2B-3 non-waking notice leaked into CEO model session log')
+        }
+
+        // 2B-4: voluntary pulse opt-in (404 -> 200 metadata only -> 403 non-opted-in -> 404)
+        const pulseInit = await hubRequest(`${hub.url}/pulse`, ceoToken, 'GET')
+        if (pulseInit.status !== 404) failures.push(`2B-4 expected initial /pulse 404, got ${String(pulseInit.status)}`)
+        const ceoOptIn = await execCmd(ceoRpc, ceoSessionId, '/company-settings pulse on')
+        const cfoOptIn = await execCmd(cfoRpc, cfoRootId, '/company-settings pulse on')
+        if (ceoOptIn.kind !== 'success' || cfoOptIn.kind !== 'success') {
+          failures.push(`2B-4 pulse on failed: ${JSON.stringify([ceoOptIn, cfoOptIn])}`)
+        }
+        const pulseOn = await hubRequest(`${hub.url}/pulse`, ceoToken, 'GET')
+        if (pulseOn.status !== 200) failures.push(`2B-4 expected /pulse 200 after opt-in, got ${String(pulseOn.status)}`)
+        else {
+          const pulseText = JSON.stringify(pulseOn.body)
+          if (pulseText.includes('SECRET-BODY') || pulseText.includes('Approve alpha') || pulseText.includes('deliverables/')) {
+            failures.push('2B-4 /pulse response leaked secret text or deliverable path')
+          }
+          type PulsePayload = { readonly pulse?: { readonly seats?: readonly { readonly seat?: string }[] } }
+          const pulseSeats = ((pulseOn.body as PulsePayload).pulse?.seats ?? []).map(item => item.seat)
+          if (!pulseSeats.includes('ceo') || !pulseSeats.includes('cfo') || pulseSeats.includes('cmo')) {
+            failures.push(`2B-4 unexpected pulse seats: ${pulseSeats.join(',')}`)
+          }
+        }
+        const ceoPulseFile = join(ceo.workspace, '.dsh-company/collaboration-pulse.json')
+        if (!existsSync(ceoPulseFile) || !readFileSync(ceoPulseFile, 'utf8').includes('"enabled": true')) {
+          failures.push('2B-4 CEO collaboration-pulse.json was not written with enabled=true')
+        }
+        if (cmoToken !== '' && cmoRpc !== undefined) {
+          const cmoDenied = await hubRequest(`${hub.url}/pulse`, cmoToken, 'GET')
+          if (cmoDenied.status !== 403) failures.push(`2B-4 expected non-opted-in cmo 403, got ${String(cmoDenied.status)}`)
+        }
+        await execCmd(ceoRpc, ceoSessionId, '/company-settings pulse off')
+        await execCmd(cfoRpc, cfoRootId, '/company-settings pulse off')
+        const pulseOff = await hubRequest(`${hub.url}/pulse`, ceoToken, 'GET')
+        if (pulseOff.status !== 404) failures.push(`2B-4 expected /pulse 404 after opt-out, got ${String(pulseOff.status)}`)
+      }
     }
 
     await stopTeam(child)
@@ -455,12 +666,7 @@ function assertMode600(path: string): void {
 }
 
 function readEnvValue(home: string, key: string): string {
-  const text = readFileSync(join(home, '.env'), 'utf8')
-  const match = new RegExp(`^${key}=(.*)$`, 'm').exec(text)
-  if (match === null || match[1] === undefined || match[1].trim() === '') {
-    throw new Error(`company-node scenario: missing ${key} in node env`)
-  }
-  return match[1].trim()
+  return readEnvValueFromHome(home, key)
 }
 
 async function hubRequest(
@@ -508,37 +714,12 @@ async function waitForTeamReady(
 }
 
 async function stopTeam(child: ChildProcess): Promise<void> {
-  if (child.exitCode !== null || child.signalCode !== null) return
-  await new Promise<void>((resolve) => {
-    const timer = setTimeout(() => {
-      if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL')
-      resolve()
-    }, 12_000)
-    child.once('exit', () => { clearTimeout(timer); resolve() })
-    child.kill('SIGTERM')
-  })
-}
-
-function findSessionLog(home: string, id: string): string {
-  const root = join(home, 'sessions')
-  if (!existsSync(root)) throw new Error(`company-node scenario: sessions directory missing for ${id}`)
-  for (const entry of readdirSync(root, { withFileTypes: true })) {
-    if (!entry.isDirectory()) continue
-    const candidate = join(root, entry.name, id, 'session.v4.jsonl.zstd')
-    if (existsSync(candidate)) return candidate
-  }
-  throw new Error(`company-node scenario: session log not found: ${id}`)
+  await stopProcessGracefully(child)
 }
 
 function readSessionEvents(home: string, id: string): SessionLogEvent[] {
-  const path = findSessionLog(home, id)
-  const text = zstdDecompressSync(readFileSync(path)).toString('utf8')
-  const events: SessionLogEvent[] = []
-  for (const line of text.split('\n')) {
-    if (line.trim() === '') continue
-    const value: unknown = JSON.parse(line)
-    if (typeof value === 'object' && value !== null) events.push(value)
-  }
+  const events = readZstdSessionEvents<SessionLogEvent>(home, id)
+  if (events.length === 0) throw new Error(`company-node scenario: session log not found: ${id}`)
   return events
 }
 
@@ -612,6 +793,19 @@ async function createScenarioMock(state: ScenarioMockState): Promise<Server> {
             action = { kind: 'text', text: 'S3-PENDING-CFO: 这笔折扣需要 CFO 本人签核。' }
           } else {
             action = { kind: 'text', text: 'CFO-OWNER-CONFIRMED: 本人已批准 ACME 折扣。' }
+          }
+        } else if (body.includes('SIGNOFF-E2E') && tools.includes('request_signoff')) {
+          const matches = [...body.matchAll(/\[deliverable:\s*([a-z0-9._-]+)\]/gi)]
+          const slug = matches.at(-1)?.[1] ?? 'unknown'
+          if (!state.signoffIssuedSlugs.has(slug)) {
+            state.signoffIssuedSlugs.add(slug)
+            action = {
+              kind: 'tool',
+              name: 'request_signoff',
+              args: { line: 'Margin line', summary: 'Approve deal terms' },
+            }
+          } else {
+            action = { kind: 'text', text: `SIGNOFF-DONE:${slug}` }
           }
         } else if (tools.includes('web_fetch')) {
           const paths = state.dutyPaths

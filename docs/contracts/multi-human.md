@@ -73,4 +73,4 @@
 
 ## 8. 多节点（S1–S3）
 
-S1–S3 机制与认证见 [S3 relay](../../notes/implemented/architecture/2026-12-19-duty-owner-answer-relay.md)；旧单机条款仍适用。
+[S3](../../notes/implemented/architecture/2026-12-19-duty-owner-answer-relay.md) · [Part 2](../../notes/implemented/architecture/2026-12-19-part2-multi-node-ux-and-collaboration-polish.md)

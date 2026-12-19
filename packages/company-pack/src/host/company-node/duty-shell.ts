@@ -7,6 +7,7 @@ import { createUserMessage, type UserMessage } from '@deepseek-ai/dsh-llm'
 import type { SessionId } from '@deepseek-ai/dsh-session'
 import { isRoleId } from '../../lib/shared/role-copy.ts'
 import { DutyConsultTracker, type DutyConsultEvent, type DutyConsultOutcome } from '../../lib/company/duty-consult.ts'
+import { dutyNeedsOwnerText } from '../../lib/company/duty-owner-answer.ts'
 import { DutyGenerationBook, dutySessionTitle, type DutyThreadIdentity } from './duty-sessions.ts'
 
 export interface DutyConsultInput {
@@ -34,6 +35,7 @@ export interface DutyConsultReply {
   readonly diagnostic?: string
   readonly generation?: number
   readonly sessionId?: string
+  readonly needsOwner?: boolean
 }
 
 export interface DutyOwnerAnswer {
@@ -181,7 +183,9 @@ export class DutyShell {
     if (pendingQuestions.length > 0) {
       this.watchOwnerAnswer(agent, pendingQuestions, input, plan.id, plan.generation)
     }
-    return this.replyFromOutcome(outcome, plan.id, plan.generation)
+    const baseReply = this.replyFromOutcome(outcome, plan.id, plan.generation)
+    const needsOwner = pendingQuestions.length > 0 || (baseReply.text !== undefined && dutyNeedsOwnerText(baseReply.text))
+    return needsOwner ? { ...baseReply, needsOwner: true } : baseReply
   }
 
   /**

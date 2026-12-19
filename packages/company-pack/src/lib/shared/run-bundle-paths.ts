@@ -9,6 +9,8 @@ export const RUN_BUNDLE_PATHS = {
   root: RUN_BUNDLE_DIR,
   manifest: `${RUN_BUNDLE_DIR}/bundle.json`,
   collaboration: `${RUN_BUNDLE_DIR}/collaboration.json`,
+  collaborationInbox: `${RUN_BUNDLE_DIR}/collaboration-inbox.json`,
+  collaborationPulse: `${RUN_BUNDLE_DIR}/collaboration-pulse.json`,
   readme: `${RUN_BUNDLE_DIR}/README.md`,
   kb: `${RUN_BUNDLE_DIR}/kb`,
   ledger: `${RUN_BUNDLE_DIR}/kb/motion-ledger.md`,

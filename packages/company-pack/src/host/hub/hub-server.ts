@@ -74,8 +74,32 @@ export async function startHubServer(options: HubServerOptions): Promise<HubServ
     void handle(request, response, options.store, options.adminToken, maxWaitMs, allowedPulseSeats, reqAbort.signal)
       .catch((error: unknown) => {
         if (error instanceof HttpError && error.status === 413) {
-          // Server-side 413 abort during readJson fires request 'aborted' synchronously before catch runs.
-          sendJson(response, 413, { ok: false, error: { code: 'http', message: error.message } })
+          if (!response.headersSent && !response.writableEnded && !response.destroyed) {
+            const body = JSON.stringify({ ok: false, error: { code: 'http', message: error.message } })
+            response.statusCode = 413
+            response.setHeader('content-type', 'application/json; charset=utf-8')
+            response.setHeader('content-length', String(Buffer.byteLength(body, 'utf8')))
+            response.setHeader('connection', 'close')
+            response.write(body)
+            if (request.complete) {
+              response.end()
+              return
+            }
+            let finished = false
+            const finish = (forceDestroy: boolean): void => {
+              if (finished) return
+              finished = true
+              clearTimeout(timer)
+              request.off('end', onEnd)
+              if (!response.writableEnded && !response.destroyed) response.end()
+              if (forceDestroy && !request.destroyed) request.destroy()
+            }
+            const onEnd = (): void => { finish(false) }
+            const timer = setTimeout(() => { finish(true) }, 100)
+            timer.unref()
+            request.once('end', onEnd)
+            request.resume()
+          }
           return
         }
         if (reqAbort.signal.aborted) return
@@ -130,18 +154,29 @@ async function handle(
     sendJson(response, 200, { ok: true })
     return
   }
+  if (path === '/pulse/opt-in' && method === 'POST') {
+    const auth = requireSeat(request, store)
+    const body = await readJson(request)
+    if (typeof body.enabled !== 'boolean') {
+      throw new HttpError(400, 'enabled must be boolean')
+    }
+    store.setPulseOptIn(auth.seat, body.enabled)
+    sendJson(response, 200, { ok: true, enabled: body.enabled })
+    return
+  }
   if (path === '/pulse' && method === 'GET') {
     const auth = requireSeat(request, store)
-    if (allowedPulseSeats.size === 0) {
+    const activePulseSeats = store.effectivePulseSeats(allowedPulseSeats)
+    if (activePulseSeats.size === 0) {
       throw new HttpError(404, 'company pulse is disabled')
     }
-    if (!allowedPulseSeats.has(auth.seat)) {
+    if (!activePulseSeats.has(auth.seat)) {
       throw new HttpError(403, 'company pulse is not enabled for this seat')
     }
     const pulse = store.companyPulse()
     sendJson(response, 200, {
       ok: true,
-      pulse: { ...pulse, seats: pulse.seats.filter(seat => allowedPulseSeats.has(seat.seat)) },
+      pulse: { ...pulse, seats: pulse.seats.filter(seat => activePulseSeats.has(seat.seat)) },
     })
     return
   }
@@ -385,26 +420,56 @@ const MAX_BODY_BYTES = 2_000_000
 const HARD_DROP_BYTES = 16_000_000
 
 async function readJson(request: IncomingMessage): Promise<JsonObject> {
-  const chunks: Buffer[] = []
-  let totalBytes = 0
-  let tooLarge = false
-  for await (const chunk of request) {
-    const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk), 'utf8')
-    totalBytes += buf.byteLength
-    if (totalBytes > HARD_DROP_BYTES) {
-      throw new HttpError(413, 'request body too large')
+  const rawBuf = await new Promise<Buffer>((resolve, reject) => {
+    const chunks: Buffer[] = []
+    let totalBytes = 0
+    let tooLarge = false
+    let settled = false
+    const cleanup = (): void => {
+      request.off('data', onData)
+      request.off('end', onEnd)
+      request.off('error', onError)
     }
-    if (!tooLarge) {
-      if (totalBytes > MAX_BODY_BYTES) {
-        tooLarge = true
-        chunks.length = 0
-      } else {
-        chunks.push(buf)
+    const onError = (err: Error): void => {
+      if (settled) return
+      settled = true
+      cleanup()
+      reject(err)
+    }
+    const onData = (chunk: Buffer | string): void => {
+      const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk, 'utf8')
+      totalBytes += buf.byteLength
+      if (totalBytes > HARD_DROP_BYTES) {
+        settled = true
+        cleanup()
+        request.pause()
+        reject(new HttpError(413, 'request body too large'))
+        return
+      }
+      if (!tooLarge) {
+        if (totalBytes > MAX_BODY_BYTES) {
+          tooLarge = true
+          chunks.length = 0
+        } else {
+          chunks.push(buf)
+        }
       }
     }
-  }
-  if (tooLarge) throw new HttpError(413, 'request body too large')
-  const raw = Buffer.concat(chunks).toString('utf8')
+    const onEnd = (): void => {
+      if (settled) return
+      settled = true
+      cleanup()
+      if (tooLarge) {
+        reject(new HttpError(413, 'request body too large'))
+        return
+      }
+      resolve(Buffer.concat(chunks))
+    }
+    request.on('data', onData)
+    request.on('end', onEnd)
+    request.on('error', onError)
+  })
+  const raw = rawBuf.toString('utf8')
   if (raw.trim() === '') return {}
   let value: unknown
   try {

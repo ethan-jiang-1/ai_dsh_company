@@ -50,6 +50,8 @@
     "lib/types/index.d.ts",
     "lib/types/client/index.d.ts",
     "lib/types/host/cultivation/cultivation.d.ts",
+    "lib/types/host/company-node/provider.d.ts",
+    "lib/types/lib/company/collaboration-seats.d.ts",
     "presets/**",
     "locale/*.json",
     "icon.svg",

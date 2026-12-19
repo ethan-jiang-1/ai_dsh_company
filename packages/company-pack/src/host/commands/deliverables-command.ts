@@ -4,10 +4,27 @@
  * 纯解析 = `parseDeliverablesAudit`（keyless 直测）；注册只做 dataBlocked/账本/写账本/重生成索引。
  * 证明边界：不证 presented-domain 的账本实现（→ presented-domain-real.spec）。
  */
+import { randomUUID } from 'node:crypto'
 import type { Context } from '@deepseek-ai/cordis'
 import { commandWorkspace, type CommandAgent } from './command-workspace.ts'
 import { blockedCompanyTextPair } from './blocked-text.ts'
 import { registerLocalizedCommand } from './localized-command.ts'
+import { isValidDeliverableSlug, extractSignoffDeliverableSlug } from '../../lib/accounting/signoff.ts'
+import { encodeHubNoticePayload } from '../../lib/company/collaboration-inbox.ts'
+import { isRoleId, roleLabelFor } from '../../lib/shared/role-copy.ts'
+import {
+  auditSeatGatePair,
+  auditSeatTableCorruptPair,
+  requestSignoffFailedPair,
+  requestSignoffHubMissingPair,
+  requestSignoffInvalidSlugPair,
+  requestSignoffSelfPair,
+  requestSignoffSentPair,
+  requestSignoffUsagePair,
+} from '../company-node/collaboration-copy.ts'
+import { createCompanySeatsService } from '../workspace/company-seats.ts'
+import { postHubNotice } from '../company-node/hub-duty.ts'
+import type { CompanyHubFetch } from '../company-node/provider.ts'
 import type { CompanyLanguageState } from '../language/company-language.ts'
 import { auditLedger, type PresentedLedgerStore } from '../ledger/presented-domain.ts'
 import { regenerateCatalog } from '../ledger/catalog.ts'
@@ -18,9 +35,68 @@ import { targetWorkspaceWriteBlockReason } from '../run-bundle/bundle-manifest.t
 export const DELIVERABLES_USAGE = '用法：/deliverables audit .dsh-company/deliverables/<dir>/final.md true|false'
 const DELIVERABLES_USAGE_EN = 'Usage: /deliverables audit .dsh-company/deliverables/<dir>/final.md true|false'
 
+export interface DeliverablesHubCollaboration {
+  readonly self: string
+  readonly hubUrl: string
+  readonly hubToken: string
+  readonly fetchImpl?: CompanyHubFetch
+}
+
 export type ParsedDeliverablesAudit =
   | { readonly ok: true; readonly path: string; readonly value: boolean }
   | { readonly ok: false; readonly text: string }
+
+export type ParsedDeliverablesRequestSignoff =
+  | {
+    readonly ok: true
+    readonly role: string
+    readonly deliverableSlug?: string
+    readonly line: string
+    readonly summary: string
+  }
+  | { readonly ok: false; readonly text: string }
+
+/** Parse `request-signoff <role> [--slug=<slug>] <line> :: <summary>`. */
+export function parseDeliverablesRequestSignoff(
+  rawInput: string,
+  text: (zh: string, en: string) => string = zh => zh,
+): ParsedDeliverablesRequestSignoff {
+  const usage = (): string => {
+    const pair = requestSignoffUsagePair()
+    return text(pair.zh, pair.en)
+  }
+  const trimmed = rawInput.trim()
+  const match = /^request-signoff\s+(\S+)\s+([\s\S]+)$/.exec(trimmed)
+  if (match === null) return { ok: false, text: usage() }
+  const role = match[1] ?? ''
+  if (!isRoleId(role)) return { ok: false, text: usage() }
+  let rest = (match[2] ?? '').trim()
+  let deliverableSlug: string | undefined
+  if (rest.startsWith('--slug=')) {
+    const spaceIdx = rest.search(/\s/)
+    if (spaceIdx === -1) return { ok: false, text: usage() }
+    const candidate = rest.slice('--slug='.length, spaceIdx).trim()
+    if (!isValidDeliverableSlug(candidate)) {
+      const pair = requestSignoffInvalidSlugPair(candidate)
+      return { ok: false, text: text(pair.zh, pair.en) }
+    }
+    deliverableSlug = candidate
+    rest = rest.slice(spaceIdx).trim()
+  }
+  const sep = rest.indexOf('::')
+  if (sep === -1) return { ok: false, text: usage() }
+  const line = rest.slice(0, sep).trim()
+  const summary = rest.slice(sep + 2).trim()
+  if (line === '' || summary === '') return { ok: false, text: usage() }
+  const inferred = deliverableSlug ?? extractSignoffDeliverableSlug(line, summary)
+  return {
+    ok: true,
+    role,
+    line,
+    summary,
+    ...(inferred === undefined ? {} : { deliverableSlug: inferred }),
+  }
+}
 
 /** 解析 `audit <path> true|false`；path 取原始剩余串（保留连续空格），只裁两端。 */
 export function parseDeliverablesAudit(
@@ -58,6 +134,7 @@ export interface DeliverablesCommandOptions {
   /** 测试注入；缺省 = 真实账本/索引实现。 */
   readonly audit?: typeof auditLedger
   readonly regenerate?: typeof regenerateCatalog
+  readonly hubCollaboration?: DeliverablesHubCollaboration
 }
 
 function regenerationOutcome(
@@ -118,13 +195,74 @@ export function registerDeliverablesCommand(ctx: Context, options: DeliverablesC
         )
         return { kind: 'error' as const, text: text(livePaused.zh, livePaused.en) }
       }
+      const trimmedInput = rawInput.trim()
+      const targetWorkspace = commandWorkspace(options.workspace, agent)
+      if (trimmedInput.startsWith('request-signoff')) {
+        const parsedReq = parseDeliverablesRequestSignoff(trimmedInput, text)
+        if (!parsedReq.ok) return { kind: 'error' as const, text: parsedReq.text }
+        const hub = options.hubCollaboration
+        if (hub === undefined) {
+          const pair = requestSignoffHubMissingPair()
+          return { kind: 'error' as const, text: text(pair.zh, pair.en) }
+        }
+        if (parsedReq.role === hub.self) {
+          const pair = requestSignoffSelfPair()
+          return { kind: 'error' as const, text: text(pair.zh, pair.en) }
+        }
+        const requestId = randomUUID()
+        try {
+          await postHubNotice({
+            hubUrl: hub.hubUrl,
+            token: hub.hubToken,
+            to: parsedReq.role,
+            threadKey: `signoff:${requestId}`,
+            body: encodeHubNoticePayload({
+              kind: 'signoff-request',
+              requestId,
+              line: parsedReq.line,
+              summary: parsedReq.summary,
+              ...(parsedReq.deliverableSlug === undefined ? {} : { deliverableSlug: parsedReq.deliverableSlug }),
+            }),
+            dedupKey: `signoff-request:${requestId}`,
+            ...(hub.fetchImpl === undefined ? {} : { fetchImpl: hub.fetchImpl }),
+          })
+        } catch (error) {
+          const pair = requestSignoffFailedPair(error instanceof Error ? error.message : String(error))
+          return { kind: 'error' as const, text: text(pair.zh, pair.en) }
+        }
+        const langNow = options.language?.current() ?? 'zh'
+        const pair = requestSignoffSentPair(
+          roleLabelFor(parsedReq.role, langNow),
+          parsedReq.role,
+          parsedReq.line,
+          parsedReq.deliverableSlug,
+        )
+        return { kind: 'success' as const, text: text(pair.zh, pair.en) }
+      }
       const parsed = parseDeliverablesAudit(rawInput, text)
       if (!parsed.ok) return { kind: 'error' as const, text: parsed.text }
-      const targetWorkspace = commandWorkspace(options.workspace, agent)
       const targetBlock = targetWorkspace === '' ? null : targetWorkspaceWriteBlockReason(targetWorkspace)
       if (targetBlock !== null) {
         const paused = blockedCompanyTextPair(targetBlock.zh, AUDIT_ACTION_ZH, 'auditing', targetBlock.en)
         return { kind: 'error' as const, text: text(paused.zh, paused.en) }
+      }
+      if (targetWorkspace !== '') {
+        const seats = createCompanySeatsService(targetWorkspace)
+        let seatError = false
+        try {
+          seats.providerFor('ceo')
+        } catch {
+          seatError = true
+        }
+        if (seatError) {
+          const pair = auditSeatTableCorruptPair()
+          return { kind: 'error' as const, text: text(pair.zh, pair.en) }
+        }
+        if (seats.self !== undefined && seats.self !== 'ceo') {
+          const langNow = options.language?.current() ?? 'zh'
+          const pair = auditSeatGatePair(roleLabelFor(seats.self, langNow), seats.self)
+          return { kind: 'error' as const, text: text(pair.zh, pair.en) }
+        }
       }
       const storePromise = targetWorkspace === ''
         ? undefined

@@ -67,6 +67,8 @@ export interface CultivationRecord {
   readonly decidedAt?: string
   /** 方法撤回时间（在场 = 方法已从方法层删除，新会话不再加载）。 */
   readonly revokedAt?: string
+  /** Optional opt-in flag exposing this adopted rule title on `kb/<role>/interface.md`. */
+  readonly publicTitle?: boolean
   /** 正文首句（收件箱预览标题）。 */
   readonly title: string
   /** 正文是否只加载了摘要（面板分段读；true = 展开也不是全文）。 */
@@ -238,6 +240,9 @@ export function parseRecord(id: string, text: string): CultivationRecord | null 
     if (value !== undefined && value !== '') loose[key] = value
   }
   if (verification !== undefined) loose.verification = verification
+  const publicTitleRaw = fields.get('publicTitle')
+  if (publicTitleRaw === 'true') loose.publicTitle = true
+  else if (publicTitleRaw === 'false') loose.publicTitle = false
   return loose as unknown as CultivationRecord
 }
 

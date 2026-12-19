@@ -29,13 +29,23 @@ import {
 } from '../startup/startup-store.ts'
 import { STARTUP_COMMAND_COPY } from '../../lib/startup/startup-command-copy.ts'
 import type { WikiProblem } from '../../lib/startup/startup-settings.ts'
+import {
+  pulseSingleHostPair,
+  pulseSyncWarnPair,
+  pulseTableCorruptPair,
+  pulseUpdatedPair,
+  pulseUsagePair,
+} from '../company-node/collaboration-copy.ts'
+import { setCompanyPulseOptIn } from '../company-node/hub-pulse-sync.ts'
+import type { CompanyHubFetch } from '../company-node/provider.ts'
 
 export type ParsedSettingsCommand =
   | { readonly kind: 'show' }
   | { readonly kind: 'reset' }
+  | { readonly kind: 'pulse'; readonly enabled: boolean }
   | { readonly kind: 'set'; readonly field: StartupField; readonly value: string | null }
   // 解析器只给**结构化错误码**；文案在 handler 里按当前语言取（zh/en 都可变）。
-  | { readonly kind: 'error'; readonly code: 'usage' | 'unknown-field'; readonly field?: string }
+  | { readonly kind: 'error'; readonly code: 'usage' | 'unknown-field' | 'pulse-usage'; readonly field?: string }
 
 /**
  * 解析子命令。
@@ -48,6 +58,12 @@ export function parseSettingsCommand(rawInput: string): ParsedSettingsCommand {
   const head = trimmed.split(/\s+/, 1).join('')
   if (head === 'show') return trimmed === 'show' ? { kind: 'show' } : { kind: 'error', code: 'usage' }
   if (head === 'reset') return trimmed === 'reset' ? { kind: 'reset' } : { kind: 'error', code: 'usage' }
+  if (head === 'pulse') {
+    const rest = trimmed.slice(head.length).trim()
+    if (rest === 'on') return { kind: 'pulse', enabled: true }
+    if (rest === 'off') return { kind: 'pulse', enabled: false }
+    return { kind: 'error', code: 'pulse-usage' }
+  }
   if (head !== 'set') return { kind: 'error', code: 'usage' }
   // `set wiki` 的值是**原始剩余字符串**（wiki 可以带连续空格）；不要 split 后再 join 折叠（BUG-084）。
   const rest = trimmed.slice(head.length).trim()
@@ -85,6 +101,11 @@ export interface SettingsCommandOptions {
    * 用回调而不是直接 import：spec 不需要真 watcher，host 又能在这里多接一步。
    */
   readonly refreshOptions?: (workspace: string) => void
+  readonly hubCollaboration?: {
+    readonly hubUrl: string
+    readonly hubToken: string
+    readonly fetchImpl?: CompanyHubFetch
+  }
 }
 
 /** 一行「字段 = 值」。 */
@@ -130,7 +151,7 @@ export function registerSettingsCommand(ctx: Context, options: SettingsCommandOp
     name: 'company-settings',
     description: text(STARTUP_COMMAND_COPY.description.zh, STARTUP_COMMAND_COPY.description.en),
     input: { hint: text(STARTUP_COMMAND_COPY.hint.zh, STARTUP_COMMAND_COPY.hint.en) },
-    handler: ({ rawInput, agent }: { readonly rawInput: string; readonly agent?: StartupAgentLike }) => {
+    handler: async ({ rawInput, agent }: { readonly rawInput: string; readonly agent?: StartupAgentLike }) => {
       const lang = langOf()
       // 停写回执也随语言（BUG-338/BUG-510）：结合运行期 lease 与次盘 manifest 状态实时判定（BUG-677）。
       const liveBlock = companyWriteBlockReason()
@@ -157,6 +178,10 @@ export function registerSettingsCommand(ctx: Context, options: SettingsCommandOp
         return { kind: 'error' as const, text: pausedText() }
       }
       if (parsed.kind === 'error') {
+        if (parsed.code === 'pulse-usage') {
+          const pair = pulseUsagePair()
+          return { kind: 'error' as const, text: text(pair.zh, pair.en) }
+        }
         const copy = parsed.code === 'unknown-field'
           ? STARTUP_COMMAND_COPY.unknownField(parsed.field ?? '', STARTUP_FIELDS.join(' / '))
           : STARTUP_COMMAND_COPY.usage
@@ -167,6 +192,27 @@ export function registerSettingsCommand(ctx: Context, options: SettingsCommandOp
         if (targetBlock !== null) {
           const targetPaused = blockedCompanyTextPair(targetBlock.zh, SETTINGS_ACTION_ZH, 'changing settings', targetBlock.en)
           return { kind: 'error' as const, text: text(targetPaused.zh, targetPaused.en) }
+        }
+      }
+      if (parsed.kind === 'pulse') {
+        const outcome = await setCompanyPulseOptIn({
+          workspace,
+          enabled: parsed.enabled,
+          ...(options.hubCollaboration === undefined ? {} : {
+            hubUrl: options.hubCollaboration.hubUrl,
+            hubToken: options.hubCollaboration.hubToken,
+            ...(options.hubCollaboration.fetchImpl === undefined ? {} : { fetchImpl: options.hubCollaboration.fetchImpl }),
+          }),
+        })
+        if (!outcome.ok) {
+          const pair = outcome.code === 'corrupt' ? pulseTableCorruptPair() : pulseSingleHostPair()
+          return { kind: 'error' as const, text: text(pair.zh, pair.en) }
+        }
+        const updated = pulseUpdatedPair(outcome.enabled)
+        const warn = outcome.syncWarning !== undefined ? pulseSyncWarnPair(outcome.syncWarning) : undefined
+        return {
+          kind: 'success' as const,
+          text: text(`${updated.zh}${warn?.zh ?? ''}`, `${updated.en}${warn?.en ?? ''}`),
         }
       }
 

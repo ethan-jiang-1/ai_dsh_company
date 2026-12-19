@@ -36,6 +36,7 @@ export interface CollaborationSeatsConfig {
   readonly seats: CollaborationSeatMap
   readonly hub?: CollaborationHubConfig
   readonly tier1Scope?: Tier1Scope
+  readonly pulseOptIn?: boolean
 }
 
 /** Minimal Hub /seats row used to refresh the local routing snapshot. */
@@ -50,6 +51,7 @@ export interface CompanySeatsService {
   readonly self: string | undefined
   readonly hub?: CollaborationHubConfig
   readonly tier1Scope?: Tier1Scope
+  readonly pulseOptIn?: boolean
   providerFor(seat: string): SeatProvider
   remoteSeat(seat: string): RemoteSeatEndpoint | undefined
 }
@@ -70,6 +72,7 @@ interface ParsedCollaborationRecord {
   readonly seats?: unknown
   readonly hub?: unknown
   readonly tier1Scope?: unknown
+  readonly pulseOptIn?: unknown
 }
 
 interface ParsedSeatEntry {
@@ -146,6 +149,13 @@ export function parseCollaborationSeats(raw: string): CollaborationSeatsParseRes
     }
     tier1Scope = record.tier1Scope
   }
+  let pulseOptIn: boolean | undefined
+  if (record.pulseOptIn !== undefined) {
+    if (typeof record.pulseOptIn !== 'boolean') {
+      return { ok: false, error: 'collaboration.json.pulseOptIn must be boolean' }
+    }
+    pulseOptIn = record.pulseOptIn
+  }
   return {
     ok: true,
     value: {
@@ -154,6 +164,7 @@ export function parseCollaborationSeats(raw: string): CollaborationSeatsParseRes
       seats: normalized,
       ...(hub === undefined ? {} : { hub }),
       ...(tier1Scope === undefined ? {} : { tier1Scope }),
+      ...(pulseOptIn === undefined ? {} : { pulseOptIn }),
     },
   }
 }

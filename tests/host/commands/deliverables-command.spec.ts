@@ -285,4 +285,74 @@ describe('registerDeliverablesCommand', () => {
       rmSync(secV99, { recursive: true, force: true })
     }
   })
+
+  it('2B-3: multi-node audit 仅 ceo 可写（cfo 与损坏配置 fail-closed），request-signoff 发跨节点通知并拒自签/坏 slug', async () => {
+    const cfoWs = mkdtempSync(join(tmpdir(), 'deliv-cfo-'))
+    const corruptWs = mkdtempSync(join(tmpdir(), 'deliv-corrupt-'))
+    const ceoWs = mkdtempSync(join(tmpdir(), 'deliv-ceo-'))
+    try {
+      for (const dir of [cfoWs, corruptWs, ceoWs]) mkdirSync(join(dir, '.dsh-company/kb'), { recursive: true })
+      writeFileSync(join(cfoWs, '.dsh-company/collaboration.json'), JSON.stringify({
+        enabled: true,
+        self: 'cfo',
+        seats: { ceo: { mode: 'remote', node: 'ceo-1', url: 'http://127.0.0.1:4100' } },
+      }))
+      writeFileSync(join(corruptWs, '.dsh-company/collaboration.json'), '{bad json')
+      writeFileSync(join(ceoWs, '.dsh-company/collaboration.json'), JSON.stringify({
+        enabled: true,
+        self: 'ceo',
+        seats: { cfo: { mode: 'remote', node: 'cfo-1', url: 'http://127.0.0.1:4101' } },
+      }))
+      const notices: string[] = []
+      const cfoCmd = mount({ workspace: cfoWs, dataBlocked: false }).definition
+      expect((await cfoCmd.handler({ rawInput: 'audit .dsh-company/deliverables/m1/final.md true' })).kind).toBe('error')
+
+      const corruptCmd = mount({ workspace: corruptWs, dataBlocked: false }).definition
+      expect((await corruptCmd.handler({ rawInput: 'audit .dsh-company/deliverables/m1/final.md true' })).kind).toBe('error')
+
+      const ceoCmd = mount({
+        workspace: ceoWs,
+        dataBlocked: false,
+        hubCollaboration: {
+          self: 'ceo',
+          hubUrl: 'http://hub.local',
+          hubToken: 'tok',
+          fetchImpl: async (_url: string, init: { readonly body?: string }) => {
+            notices.push(init.body ?? '')
+            return new Response(JSON.stringify({ ok: true, message: { id: 'n-1' } }), { status: 200 })
+          },
+        },
+      }).definition
+      expect((await ceoCmd.handler({ rawInput: 'audit .dsh-company/deliverables/m1/final.md true' })).kind).toBe('success')
+      expect((await ceoCmd.handler({ rawInput: 'request-signoff ceo Margin :: self' })).kind).toBe('error')
+      expect((await ceoCmd.handler({ rawInput: 'request-signoff cfo --slug=../bad Margin :: nope' })).kind).toBe('error')
+      expect((await ceoCmd.handler({ rawInput: 'request-signoff' })).kind).toBe('error')
+      expect((await ceoCmd.handler({ rawInput: 'request-signoff unknown-role Margin :: nope' })).kind).toBe('error')
+      expect((await ceoCmd.handler({ rawInput: 'request-signoff cfo --slug=alpha-deal' })).kind).toBe('error')
+      expect((await ceoCmd.handler({ rawInput: 'request-signoff cfo Margin without sep' })).kind).toBe('error')
+      expect((await ceoCmd.handler({ rawInput: 'request-signoff cfo :: empty line' })).kind).toBe('error')
+      const reqRes = await ceoCmd.handler({ rawInput: 'request-signoff cfo --slug=alpha-deal Margin :: Approve alpha' })
+      expect(reqRes.kind).toBe('success')
+      expect(notices.some(raw => raw.includes('signoff-request') && raw.includes('alpha-deal'))).toBe(true)
+
+      const noHubCmd = mount({ workspace: ceoWs, dataBlocked: false }).definition
+      expect((await noHubCmd.handler({ rawInput: 'request-signoff cfo Margin :: Approve' })).kind).toBe('error')
+
+      const failingHubCmd = mount({
+        workspace: ceoWs,
+        dataBlocked: false,
+        hubCollaboration: {
+          self: 'ceo',
+          hubUrl: 'http://hub.local',
+          hubToken: 'tok',
+          fetchImpl: async () => new Response('boom', { status: 500 }),
+        },
+      }).definition
+      expect((await failingHubCmd.handler({ rawInput: 'request-signoff cfo Margin :: Approve' })).kind).toBe('error')
+    } finally {
+      rmSync(cfoWs, { recursive: true, force: true })
+      rmSync(corruptWs, { recursive: true, force: true })
+      rmSync(ceoWs, { recursive: true, force: true })
+    }
+  })
 })

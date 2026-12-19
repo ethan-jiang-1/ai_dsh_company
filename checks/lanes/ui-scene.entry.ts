@@ -632,6 +632,18 @@ async function runClientErrorChainSubcheck(targetUrl: string, dshHome: string): 
     }
     await waitUntil(async () => (await composer.count()) > 0, 10_000, 150)
     if (await composer.count() === 0) {
+      const closeDialog = currentPage.locator('[role="dialog"] button[aria-label="Close"], [role="dialog"] button[aria-label="关闭"]').first()
+      if (await closeDialog.count() > 0 && await closeDialog.isVisible().catch(() => false)) {
+        await closeDialog.click({ timeout: 2_000 }).catch(() => {})
+        await sleepMs(150)
+      }
+      const hqBack = currentPage.locator('[data-hq-back]').first()
+      if (await hqBack.count() > 0 && await hqBack.isVisible().catch(() => false)) {
+        await hqBack.click({ timeout: 2_000 }).catch(() => {})
+        await waitUntil(async () => (await composer.count()) > 0, 10_000, 150)
+      }
+    }
+    if (await composer.count() === 0) {
       failures.push('client-error-chain: 隔离页面没有 composer')
       return failures
     }

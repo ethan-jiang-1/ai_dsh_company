@@ -23,9 +23,13 @@ Part 1 已在本机形成可 Demo 的六席协作栈。Part 2 要解决真实上
 ## 范围
 
 - **2A S4-cloud**：真实主机部署、每节点独立子域名 + TLS、异地浏览器连回、合盖过夜咨询、换机
-  接管、旧设备吊销；`device-hub` / `remote-connection` 是否替换当前 token 轮换 SOP 需真主机验证。
-- **2B 后续打磨**：`interface.md` 公开计数与本人勾选标题；「找我的事」四桶完整 UI；签字通知 +
-  预填本人根会话；公司脉搏 UI 与节点侧开关。
+  接管、旧设备吊销；`device-hub` 源码核证已完成（内存设备目录，重启丢离线行），线上退登作快路径、
+  signing-key / seat-token 轮换 + 容器重启 SOP 留作强制兜底，待真云主机验收。
+- **2B 后续打磨（已落地，见 [Part 2 Note](../../notes/implemented/architecture/2026-12-19-part2-multi-node-ux-and-collaboration-polish.md)）**：
+  - [x] `2B-1`：`interface.md` 公开计数与本人勾选标题 + 宿主席位闸（损坏配置 fail-closed）；
+  - [x] `2B-2`：「找我的事」四桶完整 UI + 结构化 Hub notice 收件箱（仅 `owner-answer` 唤醒模型）；
+  - [x] `2B-3`：签字通知 + 预填本人根会话 + 按动议 `deliverables/<slug>/signoffs/<role>.md` 防覆盖与回执；
+  - [x] `2B-4`：公司脉搏节点自愿开关、UI 与 3 节点 Hub 端到端车道。
 
 ## 验收标准
 

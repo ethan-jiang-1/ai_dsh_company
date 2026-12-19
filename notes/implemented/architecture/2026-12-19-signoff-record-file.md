@@ -5,6 +5,7 @@ Status: implemented
 > Owns: `packages/company-pack/src/host/commands/signoff-tool.ts#registerSignoffTool`
 > Pin: `tests/host/commands/signoff-file.spec.ts`
 > Supersedes: 无
+> Superseded-By: 部分 notes/implemented/architecture/2026-12-19-part2-multi-node-ux-and-collaboration-polish.md（扩展按动议路径与跨节点回执）
 
 > （2026-12-19）
 

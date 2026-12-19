@@ -273,6 +273,8 @@ export function registerWaveS3Ux(ctx: ClientContext, deps: WaveS3Deps): WaveS3Ha
             readCatalog,
             readCompanyDoc,
             readPolicyLines,
+            readWorkspaceFile: (sessionId: SessionId, path: string, limit: number, signal: AbortSignal) =>
+              readWorkspaceText(path, limit)(sessionId, signal),
             contextSources: contextWiring.contextSources,
             openContext: contextWiring.openContext,
             openFinal: (sessionId: SessionId, path: string) => {

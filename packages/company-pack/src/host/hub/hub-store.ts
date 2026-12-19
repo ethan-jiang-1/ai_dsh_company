@@ -149,6 +149,34 @@ export class HubStore {
     this.db.exec('PRAGMA synchronous = FULL')
     this.db.exec('PRAGMA journal_mode = WAL')
     this.db.exec(SCHEMA)
+    this.ensurePulseOptInColumn()
+  }
+
+  private ensurePulseOptInColumn(): void {
+    const columns = this.db.prepare('PRAGMA table_info(seats)').all() as Row[]
+    if (!columns.some(col => String(col.name) === 'pulse_opt_in')) {
+      this.db.exec('ALTER TABLE seats ADD COLUMN pulse_opt_in INTEGER')
+    }
+  }
+
+  setPulseOptIn(seat: string, enabled: boolean): void {
+    if (!isRoleId(seat)) throw new HubError('invalid', `unknown company role: ${seat}`)
+    const info = this.db.prepare('UPDATE seats SET pulse_opt_in = ? WHERE company_id = ? AND seat = ?')
+      .run(enabled ? 1 : 0, this.companyId, seat)
+    if (info.changes === 0) throw new HubError('not-found', `seat is not registered: ${seat}`)
+  }
+
+  effectivePulseSeats(defaultSeats: ReadonlySet<string>): Set<string> {
+    const active = new Set<string>(defaultSeats)
+    const rows = this.db.prepare(
+      'SELECT seat, pulse_opt_in FROM seats WHERE company_id = ? AND pulse_opt_in IS NOT NULL',
+    ).all(this.companyId) as Row[]
+    for (const row of rows) {
+      const seat = String(row.seat)
+      if (Number(row.pulse_opt_in) === 1) active.add(seat)
+      else active.delete(seat)
+    }
+    return active
   }
 
   close(): void {
@@ -205,14 +233,7 @@ export class HubStore {
     const rows = this.db.prepare(
       'SELECT seat, node_id, endpoint, seat_epoch, updated_at, last_seen FROM seats WHERE company_id = ? ORDER BY seat',
     ).all(this.companyId) as Row[]
-    return rows.map(row => ({
-      seat: String(row.seat),
-      nodeId: String(row.node_id),
-      endpoint: String(row.endpoint),
-      seatEpoch: Number(row.seat_epoch),
-      updatedAt: Number(row.updated_at),
-      ...(isNil(row.last_seen) ? {} : { lastSeen: Number(row.last_seen) }),
-    }))
+    return rows.map(row => this.seatFromRow(row))
   }
 
   /** Company-wide metadata only: per-seat consult/pending counts and final doc count. */
@@ -566,7 +587,10 @@ export class HubStore {
     const row = this.db.prepare(
       'SELECT seat, node_id, endpoint, seat_epoch, updated_at, last_seen FROM seats WHERE company_id = ? AND seat = ?',
     ).get(this.companyId, seat)
-    if (row === undefined) return undefined
+    return row === undefined ? undefined : this.seatFromRow(row)
+  }
+
+  private seatFromRow(row: Row): HubSeatRecord {
     return {
       seat: String(row.seat),
       nodeId: String(row.node_id),

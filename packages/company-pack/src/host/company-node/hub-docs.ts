@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import type { HubDocRecord } from '../hub/hub-store.ts'
 import { sharedDocOwner } from '../../lib/company/shared-doc-paths.ts'
 import { listPlainTextFilesInside, writeTextInside } from '../fs/safe-file.ts'
-import type { CompanyHubFetch } from './provider.ts'
+import { defaultCompanyHubFetch, type CompanyHubFetch } from './provider.ts'
 
 export interface HubDocsBridgeOptions {
   readonly seat: string
@@ -28,12 +28,7 @@ export function startHubDocsBridge(options: HubDocsBridgeOptions): HubDocsBridge
     throw new Error('Hub docs bridge needs seat, hubUrl and token')
   }
   const controller = new AbortController()
-  const fetchImpl: CompanyHubFetch = options.fetchImpl ?? ((url, init) => fetch(url, {
-    method: init.method,
-    headers: init.headers,
-    ...(init.body === undefined ? {} : { body: init.body }),
-    signal: init.signal,
-  }))
+  const fetchImpl: CompanyHubFetch = options.fetchImpl ?? defaultCompanyHubFetch
   const loop = runBridge(options, fetchImpl, controller.signal)
     .catch((error: unknown) => {
       if (!controller.signal.aborted) options.onError?.(error)

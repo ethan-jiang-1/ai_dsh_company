@@ -839,4 +839,28 @@ describe('渲染入口自检', () => {
     expect(lines).toHaveLength(1)
     expect(lines[0]).toContain('/cultivation reject r-ime :: 口径需与红线对齐')
   })
+
+  it('2B-1：已采纳方法提供公开标题勾选开关，默认不公开，点击发送 /cultivation share on|off', async () => {
+    const { actions, lines } = stubActions({ ok: true, text: '已更新公开状态。' })
+    const { container, rerender } = mount({
+      records: [record({ id: 'r-pub', status: 'adopted', methodSlug: 'rule-pub', publicTitle: false })],
+      actions,
+    })
+    const btn = container.querySelector('[data-cultivation-share="r-pub"]') as HTMLButtonElement | null
+    expect(btn).not.toBeNull()
+    expect(btn?.getAttribute('aria-pressed')).toBe('false')
+    expect(btn?.textContent).toBe(CULTIVATION_COPY.shareTitleOff)
+    await click(btn!)
+    expect(lines).toEqual(['/cultivation share r-pub on'])
+
+    rerender({
+      records: [record({ id: 'r-pub', status: 'adopted', methodSlug: 'rule-pub', publicTitle: true })],
+      actions,
+    })
+    const btnOn = container.querySelector('[data-cultivation-share="r-pub"]') as HTMLButtonElement | null
+    expect(btnOn?.getAttribute('aria-pressed')).toBe('true')
+    expect(btnOn?.textContent).toBe(CULTIVATION_COPY.shareTitleOn)
+    await click(btnOn!)
+    expect(lines).toEqual(['/cultivation share r-pub on', '/cultivation share r-pub off'])
+  })
 })

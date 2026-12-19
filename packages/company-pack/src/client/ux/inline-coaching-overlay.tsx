@@ -155,6 +155,9 @@ function InlineCoachingOverlayBody({
 
   const lang = t('meta.language') === 'en' ? 'en' : 'zh'
   const sessionId = request.sessionId
+  const isRemoteColleague = viewerSeats.mode === 'multi-node'
+    && viewerSeats.self !== undefined
+    && role !== viewerSeats.self
 
   // 培养卡 S3：现场引文优先作为依据（选中的那几句就是事故点），无现场时回落既有的文件 / 消息出处。
   const derivedWork = (): string | undefined => {
@@ -168,10 +171,20 @@ function InlineCoachingOverlayBody({
           : undefined)
   }
 
+  const composeBody = (): string => {
+    const scenePart = scene !== undefined && scene.trim() !== ''
+      ? `${t('coaching.sceneBodyPrefix')}${clipCoachingScene(scene)}`
+      : ''
+    const composed = [detail.trim(), scenePart].filter(part => part !== '').join('\n')
+    return composed !== '' ? composed : expectation.trim()
+  }
+
   const handleSubmit = async (): Promise<void> => {
     if (submittingRef.current || submitting) return
     const derivedWork0 = derivedWork()
-    const draft = enactLine(role, expectation, detail, request.contextToken, derivedWork0, lang)
+    const draft = isRemoteColleague
+      ? suggestLine(role, expectation, composeBody(), viewerSeats.self, request.contextToken, derivedWork0, lang)
+      : enactLine(role, expectation, detail, request.contextToken, derivedWork0, lang)
     if (!draft.ok) {
       setErrorText(resolveDraftProblem(draft.problem, lang))
       return
@@ -190,8 +203,15 @@ function InlineCoachingOverlayBody({
         return
       }
       const enactedRole = role
-      const enactedSlug = parseEnactedSlug(outcome.text)
       const roleDisplay = roleText(enactedRole, 'short', t)
+      if (isRemoteColleague) {
+        submittingRef.current = false
+        setSubmitting(false)
+        close()
+        toastSource.notify(t('coaching.suggestedToast', { role: roleDisplay }), 'success')
+        return
+      }
+      const enactedSlug = parseEnactedSlug(outcome.text)
       submittingRef.current = false
       setSubmitting(false)
       close()
@@ -289,15 +309,17 @@ function InlineCoachingOverlayBody({
         footer={(
           <div className={cx(s['wk-coaching-footer'])}>
             <div className={cx(s['wk-coaching-footer-left'])}>
-              <Button
-                size="sm"
-                variant="ghost"
-                disabled={submitting || expectation.trim() === ''}
-                data-coaching-defer=""
-                onClick={() => { void handleDefer() }}
-              >
-                {t('coaching.defer')}
-              </Button>
+              {isRemoteColleague ? null : (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  disabled={submitting || expectation.trim() === ''}
+                  data-coaching-defer=""
+                  onClick={() => { void handleDefer() }}
+                >
+                  {t('coaching.defer')}
+                </Button>
+              )}
               {openWorkshop !== undefined ? (
                 <Button
                   size="sm"
@@ -325,7 +347,7 @@ function InlineCoachingOverlayBody({
                 data-coaching-submit=""
                 onClick={() => { void handleSubmit() }}
               >
-                {submitting ? t('coaching.submitting') : t('coaching.submit')}
+                {submitting ? t('coaching.submitting') : isRemoteColleague ? t('coaching.suggestSubmit') : t('coaching.submit')}
               </Button>
             </div>
           </div>

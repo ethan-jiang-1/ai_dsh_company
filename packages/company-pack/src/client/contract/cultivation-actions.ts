@@ -163,6 +163,17 @@ export function rejectLine(id: string, reason: string, language: CultivationLang
   return { ok: true, line: `/cultivation reject ${id} :: ${one}` }
 }
 
+/** `share <记录id> <on|off>`：控制是否将已采纳规矩的标题公开到 `kb/<role>/interface.md`。 */
+export function shareLine(id: string, publicTitle: boolean): string {
+  return `/cultivation share ${id} ${publicTitle ? 'on' : 'off'}`
+}
+
+/** `duty-correct <值班会话id> :: <更正说明>`：仅发送非唤醒更正通知。 */
+export function dutyCorrectLine(dutySessionId: string, correction: string): string {
+  const oneLine = correction.replace(/\s+/g, ' ').trim()
+  return `/cultivation duty-correct ${dutySessionId.trim()} :: ${oneLine}`
+}
+
 /** `verify [--role=<角色>] <记录id> pass|fail [:: <依据>]`。 */
 export function verifyLine(id: string, outcome: 'pass' | 'fail', evidence?: string, role?: string): string {
   const roleFlag = typeof role === 'string' && role.trim() !== '' ? ` --role=${role.trim()}` : ''

@@ -75,6 +75,34 @@ import { isDangerousRoot } from '../workspace/dangerous-roots.ts'
 import { resolveCompanySessionRoot } from '../workspace/session-company-root.ts'
 import { WRITE_ERRNO_CODES, errnoCodeOf, redactHostPaths, writeFailureClause } from '../fs/write-failure.ts'
 import { sanitizeToolContentFinalizer } from '../fs/tool-output-sanitizer.ts'
+import { writeCompanyAtomic } from '../run-bundle/company-root.ts'
+import { createCompanySeatsService } from '../workspace/company-seats.ts'
+import {
+  dutyCorrectFailedPair,
+  dutyCorrectHubMissingPair,
+  dutyCorrectMissingPair,
+  dutyCorrectSentPair,
+  dutyCorrectUsagePair,
+  remoteSeatGatePair,
+  seatTableCorruptPair,
+  shareCasConflictPair,
+  shareNotEligiblePair,
+  shareOwnerOnlyPair,
+  shareUpdatedPair,
+  shareUsagePair,
+  suggestForwardedSuffixPair,
+  suggestForwardFailedSuffixPair,
+} from '../company-node/collaboration-copy.ts'
+import { readCollaborationInbox, updateCollaborationInbox } from '../company-node/collaboration-inbox-store.ts'
+import { postHubNotice } from '../company-node/hub-duty.ts'
+import type { CompanyHubFetch } from '../company-node/provider.ts'
+import {
+  encodeHubNoticePayload,
+  upsertDutyAnsweredEntry,
+  upsertOutboundSuggestion,
+} from '../../lib/company/collaboration-inbox.ts'
+import { deriveRoleInterfaceCardFromRecords, renderRoleInterfaceCard } from '../../lib/company/role-interface-card.ts'
+import { isRoleId } from '../../lib/shared/role-copy.ts'
 import { RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
 
 /** bundle patch 行注入的 host config（cordis.patch.yml `company-client` 行）。 */
@@ -85,9 +113,18 @@ const SESSION_SUBMIT_ZH = '（会话内提交）'
 const VERIFY_USAGE_ZH = '用法：verify <记录id> <pass|fail> :: <后续相似工作的具体依据>。'
 const RECORDS_UNREACHABLE_ZH = '记录目录不可达（.dsh-company/cultivation/records 读不到）：请检查该目录权限或是否被文件占用后重试。'
 
+export interface CultivationHubCollaboration {
+  readonly self: string
+  readonly hubUrl: string
+  readonly hubToken: string
+  readonly fetchImpl?: CompanyHubFetch
+}
+
 export interface CultivationHostConfig {
   /** 方法层根（绝对路径，公司级 `$DSH_HOME/company/methods/`）；缺席时 adopt/revoke 明确报错。 */
   readonly cultivationRoot?: string
+  /** Optional multi-node Hub collaboration bridge for cross-seat suggest/receipt and duty-correct notices. */
+  readonly hubCollaboration?: CultivationHubCollaboration
 }
 
 /** 记录目录（相对会话 cwd；公司盘共享）。 */
@@ -337,7 +374,7 @@ function cultivationCommandHandlerInner(deps: CultivationHandlerDeps) {
     resultLabel,
     blockedReasonEn,
   } = deps
-  return async ({ agent, rawInput }: { readonly agent?: AgentLike; readonly rawInput: string }) => {
+  return async ({ agent, rawInput }: { readonly agent?: AgentLike; readonly rawInput: string }): Promise<CultivationCommandResult> => {
     const face = await resolveSessionFace(ctx, agent)
     if (face === null) {
       return { kind: 'error' as const, text: t('培养命令需要公司角色会话（当前会话不是公司角色 preset，或 cwd 缺席）。', 'Cultivation commands need a company-role session (this session is not a company-role preset, or its cwd is missing).') }
@@ -410,9 +447,22 @@ function cultivationCommandHandlerInner(deps: CultivationHandlerDeps) {
       return commandRevoke({ face, root: scope.root, recordsDir, config, storage, ctx, roleLabel, resultLabel, t }, tokens)
     }
 
+    // share <id> <on|off>
+    if (sub === 'share') {
+      return commandShare({ face, root: scope.root, recordsDir, config, storage, ctx, roleLabel, resultLabel, t }, tokens)
+    }
+
+    // duty-correct <dutySessionId> :: <correctionText>
+    if (sub === 'duty-correct') {
+      return commandDutyCorrect({ face, root: scope.root, recordsDir, config, storage, ctx, roleLabel, resultLabel, t }, tokens, body)
+    }
+
     return {
-      kind: 'error' as const,
-      text: t('子命令只认：correct / suggest / enact / adopt / reject / verify / revoke / archive / purge / check（培养页有各命令的一句话用法）。', 'Known subcommands: correct / suggest / enact / adopt / reject / verify / revoke / archive / purge / check (the cultivation panel shows one-line usage for each).'),
+      kind: 'error',
+      text: t(
+        '子命令只认：correct / suggest / enact / adopt / reject / verify / revoke / share / duty-correct / archive / purge / check（培养页有各命令的一句话用法）。',
+        'Known subcommands: correct / suggest / enact / adopt / reject / verify / revoke / share / duty-correct / archive / purge / check (the cultivation panel shows one-line usage for each).',
+      ),
     }
   }
 }
@@ -771,10 +821,80 @@ async function commandCorrectOrSuggest(
     ? ''
     : t(`；背景「${firstContext.title}」，以提交时服务端读到的版本为准`,
       `; context "${firstContext.title}", per the version the server read at submission time`)
-  return {
-    kind: 'success',
-    text: t(`已提交培养记录 ${id}（${action}${contextNote}）。培养页可查收件箱。`, `Submitted cultivation record ${id} (${action}${contextNote}). The cultivation panel shows the inbox.`),
+  let forwardNote = ''
+  const hub = command.config.hubCollaboration
+  if (isSuggest && hub !== undefined && resolvedTarget !== hub.self) {
+    const chairmanPinned = hub.self === 'ceo'
+    const nowIso = new Date().toISOString()
+    try {
+      await postHubNotice({
+        hubUrl: hub.hubUrl,
+        token: hub.hubToken,
+        to: resolvedTarget,
+        threadKey: `suggestion:${id}`,
+        body: encodeHubNoticePayload({
+          kind: 'suggestion',
+          suggestionId: id,
+          expectation,
+          body,
+          ...(work === undefined ? {} : { work }),
+          chairmanPinned,
+        }),
+        dedupKey: `suggestion:${id}`,
+        ...(hub.fetchImpl === undefined ? {} : { fetchImpl: hub.fetchImpl }),
+      })
+      updateCollaborationInbox(command.root, cur => upsertOutboundSuggestion(cur, {
+        suggestionId: id,
+        toSeat: resolvedTarget,
+        localRecordId: id,
+        expectation,
+        chairmanPinned,
+        status: 'sent',
+        createdAt: nowIso,
+      }))
+      const suffix = suggestForwardedSuffixPair(roleLabelText, resolvedTarget)
+      forwardNote = t(suffix.zh, suffix.en)
+    } catch (error) {
+      const suffix = suggestForwardFailedSuffixPair(error instanceof Error ? error.message : String(error))
+      forwardNote = t(suffix.zh, suffix.en)
+    }
   }
+  const baseText = t(`已提交培养记录 ${id}（${action}${contextNote}）。培养页可查收件箱。`, `Submitted cultivation record ${id} (${action}${contextNote}). The cultivation panel shows the inbox.`)
+  return { kind: 'success', text: forwardNote === '' ? baseText : `${baseText}${forwardNote}` }
+}
+
+function remoteSeatGateError(
+  root: string,
+  targetRole: string,
+  roleLabel: (role: string) => string,
+  t: CultivationText,
+): CultivationCommandResult | null {
+  const seats = createCompanySeatsService(root)
+  try {
+    seats.providerFor('ceo')
+  } catch {
+    const pair = seatTableCorruptPair()
+    return { kind: 'error', text: t(pair.zh, pair.en) }
+  }
+  const selfSeat = seats.self
+  if (!selfSeat || targetRole === selfSeat) return null
+  const pair = remoteSeatGatePair(roleLabel(targetRole), targetRole, roleLabel(selfSeat), selfSeat)
+  return { kind: 'error', text: t(pair.zh, pair.en) }
+}
+
+function syncRoleInterfaceCard(
+  root: string,
+  recordsDir: string,
+  storage: CultivationStorage,
+  role: string,
+): void {
+  if (!isRoleId(role)) return
+  try {
+    const loaded = storage.loadRecords(recordsDir, true)
+    if (!loaded.reachable) return
+    const card = deriveRoleInterfaceCardFromRecords(role, loaded.records)
+    writeCompanyAtomic(root, `.dsh-company/kb/${role}/interface.md`, renderRoleInterfaceCard(card))
+  } catch { /* intentional-fallback: interface card refresh must not undo an already committed method change */ }
 }
 
 /**
@@ -787,11 +907,13 @@ async function commandEnact(
   tokens: readonly string[],
   body: string,
 ): Promise<CultivationCommandResult> {
-  const { face, recordsDir, config, storage, t } = command
+  const { face, root, recordsDir, config, storage, t } = command
   const targetRole = tokens[1]
   if (typeof targetRole !== 'string' || !ROSTER.has(targetRole)) {
     return unknownRoleError(targetRole ?? '', t)
   }
+  const seatBlock = remoteSeatGateError(root, targetRole, command.roleLabel, t)
+  if (seatBlock !== null) return seatBlock
   if (config.cultivationRoot === undefined) return missingCultivationRootError(t)
   const { nextIndex: from, contextToken, workToken, explicitSlug } = parseCultivationCommandFlags(tokens, 2, true)
   if (explicitSlug !== undefined && !SLUG_RE.test(explicitSlug)) return invalidSlugError(explicitSlug, t)
@@ -861,6 +983,7 @@ async function commandEnact(
       return deployFailure.result
     }
 
+    syncRoleInterfaceCard(root, recordsDir, storage, targetRole)
     const undoCmd = targetRole === face.role
       ? `/cultivation revoke ${slug}`
       : `/cultivation revoke --role=${targetRole} ${slug}`
@@ -915,6 +1038,8 @@ function commandRevoke(command: CultivationCommandContext, tokens: readonly stri
   if (slug === undefined) return revokeUsage()
   const targetRole = explicitRole ?? face.role
   if (explicitRole !== undefined && !ROSTER.has(targetRole)) return unknownRoleError(targetRole, t)
+  const seatBlock = remoteSeatGateError(root, targetRole, command.roleLabel, t)
+  if (seatBlock !== null) return seatBlock
   if (config.cultivationRoot === undefined) return missingCultivationRootError(t)
   if (!SLUG_RE.test(slug)) return invalidSlugError(slug, t)
   const recovered = recoverPendingRevoke(root, config.cultivationRoot, storage)
@@ -1015,6 +1140,7 @@ function commandRevoke(command: CultivationCommandContext, tokens: readonly stri
     }
   }
   clearPendingRevoke(root)
+  syncRoleInterfaceCard(root, recordsDir, storage, targetRole)
   const orphanNote = pendingRecords.length === 0
     ? { zh: '；--orphan 显式确认：本 workspace 无采纳记录', en: '; --orphan explicitly confirmed: no adopting record in this workspace' }
     : { zh: '', en: '' }
@@ -1026,8 +1152,8 @@ function commandRevoke(command: CultivationCommandContext, tokens: readonly stri
 }
 
 
-function commandAdopt(command: CultivationCommandContext, tokens: readonly string[]): CultivationCommandResult {
-  const { face, recordsDir, config, storage, t } = command
+async function commandAdopt(command: CultivationCommandContext, tokens: readonly string[]): Promise<CultivationCommandResult> {
+  const { face, root, recordsDir, config, storage, t } = command
   const id = tokens[1]
   if (id === undefined) return { kind: 'error' as const, text: t('用法：adopt <记录id> [as <方法slug>]。', 'Usage: adopt <record-id> [as <method-slug>].') }
   const found = storage.readRecord(recordsDir, id)
@@ -1036,6 +1162,8 @@ function commandAdopt(command: CultivationCommandContext, tokens: readonly strin
   const record = parseRecord(id, text)
   if (record === null) return recordBrokenError(id, t)
   if (record.status !== 'open') return { kind: 'error' as const, text: t(`记录 ${id} 已是 ${record.status === 'adopted' ? '已采纳' : '已拒绝'}，不重复处理。`, `Record ${id} is already ${record.status === 'adopted' ? 'adopted' : 'rejected'}; it is not processed twice.`) }
+  const seatBlock = remoteSeatGateError(root, record.targetRole, command.roleLabel, t)
+  if (seatBlock !== null) return seatBlock
   if (record.targetRole !== face.role) {
     return { kind: 'error' as const, text: t(`仅建议权：${record.id} 的培养对象是 ${command.roleLabel(record.targetRole)}，请在 ${command.roleLabel(record.targetRole)} 的会话里采纳。`, `Suggestion power only: ${record.id} targets ${command.roleLabel(record.targetRole)}; adopt it in a ${command.roleLabel(record.targetRole)} session.`) }
   }
@@ -1057,6 +1185,8 @@ function commandAdopt(command: CultivationCommandContext, tokens: readonly strin
     expectedRecordText: text,
   })
   if (deployFailure !== null) return deployFailure.result
+  syncRoleInterfaceCard(root, recordsDir, storage, record.targetRole)
+  await emitSuggestionReceipt(command, id, 'adopted', { methodSlug: slug })
   return {
     kind: 'success' as const,
     text: t(`已采纳 ${id}：方法 ${slug} 部署到 ${command.roleLabel(record.targetRole)} 方法层。新开的 ${command.roleLabel(record.targetRole)} 会话会带着它开工；已经在跑的会话也会随技能目录刷新看到它（下一步就可能用上）。见效后在培养面板点「这条有用」回填，不灵了点「撤回…」（命令行：/cultivation verify ${id} pass|fail、/cultivation revoke ${slug}）。`, `Adopted ${id}: method ${slug} deployed to the ${command.roleLabel(record.targetRole)} method layer. New ${command.roleLabel(record.targetRole)} sessions start with it; running sessions also see it on their next skill-directory refresh (so it may apply on the next step). After it works, record "This helped" in the cultivation panel; if it stops working, use "Revoke…" (command line: /cultivation verify ${id} pass|fail, /cultivation revoke ${slug}).`),
@@ -1064,8 +1194,12 @@ function commandAdopt(command: CultivationCommandContext, tokens: readonly strin
 
 }
 
-function commandReject(command: CultivationCommandContext, tokens: readonly string[], body: string): CultivationCommandResult {
-  const { face, recordsDir, storage, t } = command
+async function commandReject(
+  command: CultivationCommandContext,
+  tokens: readonly string[],
+  body: string,
+): Promise<CultivationCommandResult> {
+  const { face, root, recordsDir, storage, t } = command
   const id = tokens[1]
   if (id === undefined || body === '') return { kind: 'error' as const, text: t('用法：reject <记录id> :: <一句话理由>。', 'Usage: reject <record-id> :: <one-line reason>.') }
   const found = storage.readRecord(recordsDir, id)
@@ -1073,6 +1207,8 @@ function commandReject(command: CultivationCommandContext, tokens: readonly stri
   const record = parseRecord(id, found.text)
   if (record === null) return recordBrokenError(id, t)
   if (record.status !== 'open') return { kind: 'error' as const, text: t(`记录 ${id} 已处理过（${record.status}）。`, `Record ${id} was already processed (${record.status}).`) }
+  const seatBlock = remoteSeatGateError(root, record.targetRole, command.roleLabel, t)
+  if (seatBlock !== null) return seatBlock
   if (record.targetRole !== face.role) {
     return { kind: 'error' as const, text: t(`${record.id} 的培养对象是 ${command.roleLabel(record.targetRole)}，请在该角色会话里处理。`, `${record.id} targets ${command.roleLabel(record.targetRole)}; handle it in that role's session.`) }
   }
@@ -1080,12 +1216,13 @@ function commandReject(command: CultivationCommandContext, tokens: readonly stri
   if (!storage.updateRecord(recordsDir, id, { status: 'rejected', reason: reasonLine, decidedAt: new Date().toISOString() }, found.text)) {
     return { kind: 'error' as const, text: t(`记录 ${id} 在读取后被改过，拒绝未写；请重试。`, `Record ${id} changed after it was read; the rejection was not written. Retry.`) }
   }
+  await emitSuggestionReceipt(command, id, 'rejected', { reason: reasonLine })
   return { kind: 'success' as const, text: t(`已拒绝 ${id}（理由已留档，提出者可在培养页查回执）。`, `Rejected ${id} (the reason is on file; the proposer can see the receipt in the cultivation panel).`) }
 
 }
 
 function commandVerify(command: CultivationCommandContext, tokens: readonly string[], evidence: string): CultivationCommandResult {
-  const { face, recordsDir, storage, t } = command
+  const { face, root, recordsDir, storage, t } = command
   let explicitRole: string | undefined
   const positional: string[] = []
   for (const token of tokens.slice(1)) {
@@ -1120,6 +1257,8 @@ function commandVerify(command: CultivationCommandContext, tokens: readonly stri
     return { kind: 'error', text: t(`方法 ${record.methodSlug ?? id} 已撤回（${record.revokedAt}），不能再回填验证；如需保留历史观察请另开记录。`, `Method ${record.methodSlug ?? id} was revoked (${record.revokedAt}) and cannot be verified; open a new record if you want to keep the observation.`) }
   }
   const effectiveRole = explicitRole ?? face.role
+  const seatBlock = remoteSeatGateError(root, record.targetRole, command.roleLabel, t)
+  if (seatBlock !== null) return seatBlock
   if (record.targetRole !== effectiveRole) {
     return { kind: 'error', text: t(`${record.id} 归 ${command.roleLabel(record.targetRole)}，请在该角色会话里回填。`, `${record.id} belongs to ${command.roleLabel(record.targetRole)}; record the verification in that role's session.`) }
   }
@@ -1136,6 +1275,139 @@ function commandVerify(command: CultivationCommandContext, tokens: readonly stri
     kind: 'success',
     text: t(`已记录后续工作依据并回填验证：${id} → ${outcome === 'pass' ? '有用' : '没起作用'}。失败观察不会自动撤回方法。`, `Recorded the later-work evidence and verification: ${id} → ${outcome === 'pass' ? 'helped' : 'did not help'}. A failed observation never revokes the method automatically.`),
   }
+}
+
+function commandShare(command: CultivationCommandContext, tokens: readonly string[]): CultivationCommandResult {
+  const { face, root, recordsDir, storage, t } = command
+  const id = tokens[1]
+  const mode = tokens[2]
+  if (tokens.length !== 3 || !id || (mode !== 'on' && mode !== 'off')) {
+    const pair = shareUsagePair()
+    return { kind: 'error', text: t(pair.zh, pair.en) }
+  }
+  const found = storage.readRecord(recordsDir, id)
+  if (found === null) return recordNotFoundError(id, t)
+  const record = parseRecord(id, found.text)
+  if (record === null) return recordBrokenError(id, t)
+  const seatBlock = remoteSeatGateError(root, record.targetRole, command.roleLabel, t)
+  if (seatBlock !== null) return seatBlock
+  if (record.targetRole !== face.role) {
+    const pair = shareOwnerOnlyPair(command.roleLabel(record.targetRole), record.targetRole)
+    return { kind: 'error', text: t(pair.zh, pair.en) }
+  }
+  if (record.status !== 'adopted' || record.revokedAt !== undefined) {
+    const pair = shareNotEligiblePair(id)
+    return { kind: 'error', text: t(pair.zh, pair.en) }
+  }
+  const publicTitle = mode === 'on'
+  if (!storage.updateRecord(recordsDir, id, { publicTitle: String(publicTitle) }, found.text)) {
+    const pair = shareCasConflictPair(id)
+    return { kind: 'error', text: t(pair.zh, pair.en) }
+  }
+  syncRoleInterfaceCard(root, recordsDir, storage, record.targetRole)
+  const pair = shareUpdatedPair(id, publicTitle)
+  return { kind: 'success', text: t(pair.zh, pair.en) }
+}
+
+async function emitSuggestionReceipt(
+  command: CultivationCommandContext,
+  localRecordId: string,
+  outcome: 'adopted' | 'rejected',
+  extra: { readonly methodSlug?: string; readonly reason?: string },
+): Promise<void> {
+  const inbox = readCollaborationInbox(command.root)
+  const item = inbox.suggestions.find(entry => entry.localRecordId === localRecordId)
+  if (item === undefined) return
+  const decidedAt = new Date().toISOString()
+  updateCollaborationInbox(command.root, cur => ({
+    ...cur,
+    suggestions: cur.suggestions.map(entry => (
+      entry.localRecordId === localRecordId
+        ? {
+          ...entry,
+          status: outcome,
+          decidedAt,
+          ...(extra.methodSlug !== undefined ? { methodSlug: extra.methodSlug } : {}),
+          ...(extra.reason !== undefined ? { reason: extra.reason } : {}),
+        }
+        : entry
+    )),
+  }))
+  const hub = command.config.hubCollaboration
+  if (!hub || item.fromSeat === hub.self) return
+  try {
+    await postHubNotice({
+      hubUrl: hub.hubUrl,
+      token: hub.hubToken,
+      to: item.fromSeat,
+      threadKey: `suggestion:${item.suggestionId}`,
+      body: encodeHubNoticePayload({
+        kind: 'suggestion-receipt',
+        suggestionId: item.suggestionId,
+        localRecordId,
+        outcome,
+        decidedAt,
+        ...(extra.methodSlug !== undefined ? { methodSlug: extra.methodSlug } : {}),
+        ...(extra.reason !== undefined ? { reason: extra.reason } : {}),
+      }),
+      dedupKey: `suggestion-receipt:${item.suggestionId}:${outcome}`,
+      ...(hub.fetchImpl === undefined ? {} : { fetchImpl: hub.fetchImpl }),
+    })
+  } catch (error) {
+    logCultivation(command.ctx, 'warn', `company-pack: suggestion receipt notice failed: ${String(error)}`)
+  }
+}
+
+async function commandDutyCorrect(
+  command: CultivationCommandContext,
+  tokens: readonly string[],
+  body: string,
+): Promise<CultivationCommandResult> {
+  const { root, config, roleLabel, t } = command
+  const dutySessionId = tokens[1]
+  const text = body.trim()
+  if (tokens.length !== 2 || !dutySessionId || text === '') {
+    const pair = dutyCorrectUsagePair()
+    return { kind: 'error', text: t(pair.zh, pair.en) }
+  }
+  const hub = config.hubCollaboration
+  if (hub === undefined) {
+    const pair = dutyCorrectHubMissingPair()
+    return { kind: 'error', text: t(pair.zh, pair.en) }
+  }
+  const entry = readCollaborationInbox(root).dutyAnswered.find(item => item.dutySessionId === dutySessionId)
+  if (entry === undefined) {
+    const pair = dutyCorrectMissingPair(dutySessionId)
+    return { kind: 'error', text: t(pair.zh, pair.en) }
+  }
+  try {
+    await postHubNotice({
+      hubUrl: hub.hubUrl,
+      token: hub.hubToken,
+      to: entry.fromSeat,
+      threadKey: entry.threadKey,
+      body: encodeHubNoticePayload({
+        kind: 'duty-correction',
+        consultId: entry.consultId,
+        dutySessionId,
+        text,
+      }),
+      parentId: entry.consultId,
+      dedupKey: `duty-correction:${entry.consultId}:${text.slice(0, 64)}`,
+      ...(hub.fetchImpl === undefined ? {} : { fetchImpl: hub.fetchImpl }),
+    })
+  } catch (error) {
+    const pair = dutyCorrectFailedPair(error instanceof Error ? error.message : String(error))
+    return { kind: 'error', text: t(pair.zh, pair.en) }
+  }
+  updateCollaborationInbox(root, cur => upsertDutyAnsweredEntry(cur, {
+    ...entry,
+    status: 'corrected',
+    correctionText: text,
+    updatedAt: new Date().toISOString(),
+  }))
+  const pair = dutyCorrectSentPair(dutySessionId, roleLabel(entry.fromSeat), entry.fromSeat)
+  return { kind: 'success', text: t(pair.zh, pair.en) }
 }
 
 function commandArchive(command: CultivationCommandContext, tokens: readonly string[]): CultivationCommandResult {

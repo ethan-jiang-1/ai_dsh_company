@@ -1,0 +1,88 @@
+// 负例留证 2026-12-19：若 deriveRoleInterfaceCardFromRecords 未过滤 revoked/open/未勾选标题，
+// 或 parseRoleInterfaceCard 容忍非整数计数/越界字段，下列断言即红。
+/**
+ * 证明什么：`kb/<role>/interface.md` 公开名片的纯派生、渲染与往返解析契约（计数只含未撤回已采纳规矩、
+ * 仅收录本人显式勾选 `publicTitle: true` 的标题、绝不混入未勾选标题/正文/work/journal/验证结果）。
+ * 不证明什么：host 写盘与 Hub 同步（见 `tests/host/cultivation/` 与 `checks/lanes/preset.entry.ts`）。
+ */
+import { describe, expect, it } from 'vitest'
+import {
+  deriveRoleInterfaceCardFromRecords,
+  parseRoleInterfaceCard,
+  renderRoleInterfaceCard,
+} from '../../../packages/company-pack/src/lib/company/role-interface-card.ts'
+import type { CultivationRecord } from '../../../packages/company-pack/src/lib/cultivation/cultivation-record.ts'
+
+function rec(overrides: Partial<CultivationRecord> & { readonly id: string }): CultivationRecord {
+  return {
+    kind: 'correction',
+    targetRole: 'cfo',
+    proposerRole: 'cfo',
+    proposerKind: 'human',
+    source: 'src',
+    expectation: 'default expectation',
+    status: 'adopted',
+    methodSlug: `method-${overrides.id}`,
+    body: 'SECRET-BODY-DO-NOT-LEAK',
+    work: 'SECRET-WORK-DO-NOT-LEAK',
+    verification: 'pass',
+    title: 'SECRET-TITLE',
+    ...overrides,
+  }
+}
+
+describe('role-interface-card (2B-1)', () => {
+  it('derives adopted count and only explicitly opted-in public titles without leaking private fields', () => {
+    const records: CultivationRecord[] = [
+      rec({ id: '1', expectation: 'Always state gross margin floor assumptions', publicTitle: true }),
+      rec({ id: '2', expectation: 'SECRET-UNCHECKED-RULE-TITLE', publicTitle: false }),
+      rec({ id: '3', expectation: 'SECRET-DEFAULT-RULE-TITLE' }),
+      rec({ id: '4', expectation: 'REVOKED-RULE', publicTitle: true, revokedAt: '2026-12-19T00:00:00.000Z' }),
+      rec({ id: '5', expectation: 'OPEN-RULE', status: 'open', publicTitle: true }),
+      rec({ id: '6', expectation: 'OTHER-ROLE-RULE', targetRole: 'cmo', publicTitle: true }),
+    ]
+    const card = deriveRoleInterfaceCardFromRecords('cfo', records)
+    expect(card).toEqual({
+      role: 'cfo',
+      adoptedRules: 3,
+      publicTitles: ['Always state gross margin floor assumptions'],
+    })
+    const rendered = renderRoleInterfaceCard(card)
+    expect(rendered).toContain('adoptedRules: 3')
+    expect(rendered).toContain('Always state gross margin floor assumptions')
+    expect(rendered).not.toContain('SECRET-UNCHECKED-RULE-TITLE')
+    expect(rendered).not.toContain('SECRET-DEFAULT-RULE-TITLE')
+    expect(rendered).not.toContain('SECRET-BODY-DO-NOT-LEAK')
+    expect(rendered).not.toContain('SECRET-WORK-DO-NOT-LEAK')
+    expect(rendered).not.toContain('REVOKED-RULE')
+    expect(rendered).not.toContain('OPEN-RULE')
+    expect(rendered).not.toContain('OTHER-ROLE-RULE')
+    expect(rendered).not.toContain('verification')
+    expect(rendered).not.toContain('journal')
+
+    const parsed = parseRoleInterfaceCard(rendered)
+    expect(parsed).toEqual(card)
+  })
+
+  it('returns null for missing, empty, or malformed interface.md payloads', () => {
+    expect(parseRoleInterfaceCard(undefined)).toBeNull()
+    expect(parseRoleInterfaceCard('')).toBeNull()
+    expect(parseRoleInterfaceCard('# Interface without card fields\n')).toBeNull()
+    expect(parseRoleInterfaceCard('---\nrole: cfo\nadoptedRules: -1\n---\n')).toBeNull()
+    expect(parseRoleInterfaceCard('---\nrole: ghost\nadoptedRules: 1\n---\n')).toBeNull()
+    expect(parseRoleInterfaceCard('---\nrole: cfo\nadoptedRules: abc\n---\n')).toBeNull()
+  })
+
+  it('sanitizes multiline expectations into single-line bullet items on round-trip', () => {
+    const rendered = renderRoleInterfaceCard({
+      role: 'ceo',
+      adoptedRules: 1,
+      publicTitles: ['Line one\nLine two\r\nLine three'],
+    })
+    expect(parseRoleInterfaceCard(rendered)).toEqual({
+      role: 'ceo',
+      adoptedRules: 1,
+      publicTitles: ['Line one Line two Line three'],
+    })
+  })
+})

@@ -11,7 +11,7 @@ import {
   parseCollaborationSeats,
   type HubSeatSnapshot,
 } from '../../lib/company/collaboration-seats.ts'
-import type { CompanyHubFetch } from './provider.ts'
+import { defaultCompanyHubFetch, type CompanyHubFetch } from './provider.ts'
 
 export interface HubSeatSyncOptions {
   readonly workspace: string
@@ -50,12 +50,7 @@ export async function syncHubSeatSnapshot(options: HubSeatSyncOptions): Promise<
   const parsed = parseCollaborationSeats(read.text)
   if (!parsed.ok) throw new Error(`seat snapshot sync: ${parsed.error}`)
   if (!parsed.value.enabled || parsed.value.hub === undefined) return { changed: false }
-  const fetchImpl: CompanyHubFetch = options.fetchImpl ?? ((url, init) => fetch(url, {
-    method: init.method,
-    headers: init.headers,
-    ...(init.body === undefined ? {} : { body: init.body }),
-    signal: init.signal,
-  }))
+  const fetchImpl: CompanyHubFetch = options.fetchImpl ?? defaultCompanyHubFetch
   const response = await fetchImpl(`${parsed.value.hub.url.replace(/\/+$/u, '')}/seats`, {
     method: 'GET',
     headers: { authorization: `Bearer ${options.token}` },

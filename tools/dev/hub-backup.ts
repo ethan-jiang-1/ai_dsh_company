@@ -7,6 +7,11 @@ import { dirname, join, resolve } from 'node:path'
 import { repositoryRoot as ROOT } from '../lib/core/repository-layout.ts'
 import { backupHubDatabase } from '../lib/dev/hub-backup.ts'
 
+if (process.argv.includes('--help') || process.argv.includes('-h')) {
+  console.log('Usage: pnpm exec tsx tools/dev/hub-backup.ts [--team <team.json>] [--db <hub.sqlite>] [--out <file>]')
+  process.exit(0)
+}
+
 function argValue(name: string): string | undefined {
   const index = process.argv.indexOf(`--${name}`)
   return index === -1 ? undefined : process.argv[index + 1]

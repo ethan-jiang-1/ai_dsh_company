@@ -43,8 +43,12 @@ DSH 0.3.0-rc.2 已有 `device-hub`（已认证 Peer ↔ 设备身份、设备目
 [remote-connection README](../../../vendor/dsh/packages/client/remote-connection/README.zh.md)。
 
 当前 S4-cloud 仍只有“轮换 seat token / 重启节点”的手动 SOP；在真主机上做 device-hub spike 前
-不能宣称旧设备吊销已认证。已知风险（R1 评审记录）：设备目录曾为内存态、退登持久化但重启后可能
-找不到旧设备 id；必须用真实主机验证 **重启后的设备列表与退登**，再决定是否替换 token 轮换。
+不能宣称旧设备吊销已认证。**权威源码核证（2026-12-19，`vendor/dsh` `dsh-v0.3.0-rc.2`）**：
+`vendor/dsh/packages/host/device-hub/README.zh.md` 明确写明 `device-hub` 维护的是**内存设备目录**，
+Host 重载或重启后会清空离线历史设备行。因此：
 
-**建议顺序**：S4-cloud 真主机前，先做 device-hub/remote-connection 的只读设计与重启实验；
-若可用，用它作为旧设备吊销主路径，token 轮换保留为兜底；若重启后设备 id 丢失，继续当前 SOP。
+- `deviceHub.requestLogout(deviceId)` 可作为**在线/同生命周期快路径**；
+- 跨重启的离线设备吊销仍**必须保留** signing-key / seat-token 轮换 + 容器重启 SOP 作为强制兜底。
+
+**建议顺序**：S4-cloud 真主机验收时，验证在线设备退登快路径并按 SOP 实演一次重启后 token 轮换吊销，
+不把重启后的 `device-hub` 历史列表当作持久事实源。

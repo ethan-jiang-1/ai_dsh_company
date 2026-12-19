@@ -152,7 +152,21 @@ export async function apply(ctx: Context, config: HostConfig = {}): Promise<void
   presetHealth.start()
   const clientReadiness = createClientReadiness(ctx)
   // 工具描述/回执随公司语言（BUG-367）：必须在 language 之后注册。
-  registerSignoffTool(ctx, { language, workspace: runtime.workspace })
+  const hubCollaboration = companySeats.self !== undefined
+    && companySeats.hub !== undefined
+    && startupHubToken !== undefined
+    && startupHubToken.trim() !== ''
+    ? {
+      self: companySeats.self,
+      hubUrl: companySeats.hub.url,
+      hubToken: startupHubToken,
+    }
+    : undefined
+  registerSignoffTool(ctx, {
+    language,
+    workspace: runtime.workspace,
+    ...(hubCollaboration === undefined ? {} : { hubCollaboration }),
+  })
   const workspace = runtime.workspace
   const hasWorkspace = workspace !== ''
   const dataBlocked = runtime.dataBlocked || !hasWorkspace
@@ -209,7 +223,7 @@ export async function apply(ctx: Context, config: HostConfig = {}): Promise<void
 
   registerCultivation(
     ctx,
-    config,
+    hubCollaboration === undefined ? config : { ...config, hubCollaboration },
     hasWorkspace ? workspace : undefined,
     dataBlocked,
     blockedReason,
@@ -260,6 +274,7 @@ export async function apply(ctx: Context, config: HostConfig = {}): Promise<void
     ...blockedFields,
     workspace,
     ...(ledgerForWorkspace === undefined ? {} : { ledgerStoreFor: ledgerForWorkspace }),
+    ...(hubCollaboration === undefined ? {} : { hubCollaboration }),
     exportNow,
     language,
   })
@@ -277,6 +292,7 @@ export async function apply(ctx: Context, config: HostConfig = {}): Promise<void
     workspace, dataBlocked, ...blockedFields, contentDir,
     text: (zhText, enText) => language.text(zhText, enText),
     language: { current: () => language.current(), subscribe: listener => language.subscribe(listener) },
+    ...(hubCollaboration === undefined ? {} : { hubCollaboration }),
     // 写后重派生 + 按新指针重布 watcher（BUG-082）；不走命令自己再 import 一份刷新逻辑。
     refreshOptions: (target) => {
       try {
