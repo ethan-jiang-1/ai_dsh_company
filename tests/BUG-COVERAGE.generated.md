@@ -7,8 +7,8 @@
 
 | 指标 | 数量 |
 |---|---|
-| 已修卡 | 709 |
-| 有具名守卫 | 604 |
+| 已修卡 | 710 |
+| 有具名守卫 | 605 |
 | 无具名守卫 | 105 |
 | 覆盖率 | 85.2% |
 
@@ -223,6 +223,7 @@
 | tests/tools/refactor-drift.spec.ts | 1 | 202 |
 | tests/tools/retired-paths.spec.ts | 1 | 207 |
 | tests/tools/ui-scene-seeded-session-click.spec.ts | 1 | 643 |
+| tests/tools/window-contract.spec.ts | 1 | 759 |
 | tests/tools/workspace-git-root.spec.ts | 1 | 574 |
 | tests/tools/workspace-roots.spec.ts | 1 | 353 |
 
@@ -944,3 +945,4 @@
 | 756 | 2026-12-18 | tests/host/delegation/duty-tool-guard.spec.ts；tests/host/delegation/no-progress-gate.spec.ts；tests/host/fs/workspace-fence.spec.ts |
 | 757 | 2026-12-18 | tests/host/workspace/company-disk-independence.spec.ts |
 | 758 | 2026-12-18 | tests/tools/e2e-runtime.spec.ts |
+| 759 | 2026-12-19 | tests/tools/window-contract.spec.ts |

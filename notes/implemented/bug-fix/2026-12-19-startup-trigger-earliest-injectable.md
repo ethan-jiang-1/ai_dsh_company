@@ -23,7 +23,7 @@ Status: implemented
 - 根 `AGENTS.md` 顶部「启动口令（零审批）」：触发词、第一动作（`source tools/dev/env.sh && pnpm window --detach`；重启 `--restart --detach`）、不先调 `plugin_manager` / `cordis_inspect` / `orient` 也不加载 `dsh-doc`、不传 `sandbox_permissions`、交付行与首屏。
 - `web-window-ops` 的 `description` 带同一触发词与「零审批」——它出现在会话的 available_skills 目录里，模型不必先读正文才认得。
 - `tests/tools/window-contract.spec.ts` 钉住两处都有触发词与零审批。
-- `AGENTS.md` 的 `doc-budget` 上限 7680B → 8192B：这是首个可注入面，无处可搬；本轮加口令块并压缩后仍 8003B，按既有「先压后提额」的先例留证提额。
+- `AGENTS.md` 的 `doc-budget` 上限 7680B → 8192B 的处置次序：① 搬——启动细则已在 demo-scenes / skill，但触发词只能住首个可注入面 `AGENTS.md`（本轮根因）；② 压——删旧第 5 行重复描述、口令块拆两行过 350 字墙后仍 8003B；③ 提额——按 12-17 先例留证。
 
 ## 备选方案
 
@@ -42,6 +42,10 @@ Status: implemented
 
 - [unprovable] 新会话是否真的不再弹审批只有线上 `approval/asked` 能证；本轮已发生三张卡是它的证据。
 - [covered] 两处文本的触发词与零审批纪律由 `tests/tools/window-contract.spec.ts` 钉住。
+
+## 审查
+
+独立只读盲审（无本会话历史，`bug759-blind-review`）：BLOCKERS 0。非阻塞建议已回填：改动面补 docs / 生成物、提额论证加厚、断言补 AGENTS 的执行命令与位置。结论：根因有 session 证据，修法把触发词送进首两层注入面，vendor 零改。
 
 ## 验证
 

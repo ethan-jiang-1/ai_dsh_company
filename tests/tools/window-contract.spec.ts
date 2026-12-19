@@ -91,6 +91,9 @@ describe('window 交付合同', () => {
     }
     expect(description).toContain('pnpm window --detach')
     expect(description).toContain('dsh-doc')
+    expect(agents).toContain('pnpm window --detach')
+    expect(agents).toContain('--restart --detach')
+    expect(agents.indexOf('启动口令（零审批）')).toBeLessThan(agents.indexOf('## 开工最小路径'))
   })
 
   it('roster：缺项与 broken 都点名，全在场才空', () => {
