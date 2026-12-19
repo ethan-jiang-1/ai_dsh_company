@@ -3,7 +3,7 @@
 Status: proposed
 
 > 批准：用户 2026-12-18 指令（“你这个plan有了，那就要准备落地这个plan吧。Setup goal按照这个repo的流程推进……”）。
-> 批准范围：[执行计划](../../../_backlog/research/remote-agent-file-collaboration/2026-12-18-execution-plan.md)、[问题卡](../../../_backlog/issues/2026-12-17-remote-multi-role-collaboration.md) 与 [v4.0 定稿](../../../_backlog/research/remote-agent-file-collaboration/2026-12-17-final-unified-node-architecture.md) §11。未决项按执行计划 §4 停在对应门。
+> 批准范围：[执行计划](../../../_backlog/research/remote-agent-file-collaboration/2026-12-18-execution-plan.md)、[问题卡](../../../_backlog/_archive/settled_issues/2026-12-17-remote-multi-role-collaboration.md) 与 [v4.0 定稿](../../../_backlog/research/remote-agent-file-collaboration/2026-12-17-final-unified-node-architecture.md) §11。未决项按执行计划 §4 停在对应门。
 > 基准：`vendor/dsh` `dsh-v0.3.0-rc.2`（钉 SHA，只读）；`packages/company-pack` `0.14.1`；[S1 验证](../../../_backlog/research/remote-agent-file-collaboration/2026-12-17-s1-verification.md)；[UX 重想](../../../_backlog/research/remote-agent-file-collaboration/2026-12-17-multi-node-ux-rethink.md)。
 
 ## 问题
@@ -23,7 +23,7 @@ Status: proposed
 
 推进顺序与检查点以[开工执行计划](../../../_backlog/research/remote-agent-file-collaboration/2026-12-18-execution-plan.md)为准。S0 先清单机安全债；S1 只做两节点纯直连闭环；S2 才引入 Hub 与异步幂等；S3 做第二档发现与回推；S4 做上云与真实部署认证。
 
-> 2026-12-19 用户补充：S4 劈为 **S4-local**（本机 Docker 六席栈：1 Hub + 6 个独立角色容器、私有网络、持久卷、备份/SOP 模板、本地浏览器验证；部署物独立在 `tools/deploy/`，不揉进 S1–S3）与 **S4-cloud**（原 S4 行：真实主机/域名 TLS/异地浏览器/合盖过夜/换机接管/旧设备吊销，缺主机/网络/凭据时 blocked）。S4-local 完成不等于 S4-cloud 认证。
+> 2026-12-19 用户补充：S4 劈为 **S4-local**（本机 Docker 六席栈：1 Hub + 6 个独立角色容器、私有网络、持久卷、备份/SOP 模板、本地浏览器验证；部署物独立在 `tools/deploy/`，不揉进 S1–S3）与 **S4-cloud**（原 S4 行：真实主机/域名 TLS/异地浏览器/合盖过夜/换机接管/旧设备吊销，缺主机/网络/凭据时 blocked）。S4-local 完成不等于 S4-cloud 认证。本地 Demo 收口见 [S4-local Docker 栈](../../../notes/implemented/architecture/2026-12-19-s4-local-docker-stack.md)。
 
 ### 已定型口径
 

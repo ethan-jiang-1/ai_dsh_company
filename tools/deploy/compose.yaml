@@ -38,6 +38,7 @@ services:
       DSH_HUB_COMPANY_ID: ${DSH_HUB_COMPANY_ID:?set DSH_HUB_COMPANY_ID in the env file}
       DSH_HUB_ADMIN_TOKEN: ${DSH_HUB_ADMIN_TOKEN:?set DSH_HUB_ADMIN_TOKEN in the env file}
       DSH_HUB_SEAT_ROLES: ceo,cfo,cmo,vp-eng,vp-sales,coo
+      DSH_HUB_PULSE_SEATS: ${DSH_HUB_PULSE_SEATS:-}
       DSH_HUB_TOKEN_CEO: ${DSH_HUB_TOKEN_CEO:?}
       DSH_HUB_TOKEN_CFO: ${DSH_HUB_TOKEN_CFO:?}
       DSH_HUB_TOKEN_CMO: ${DSH_HUB_TOKEN_CMO:?}

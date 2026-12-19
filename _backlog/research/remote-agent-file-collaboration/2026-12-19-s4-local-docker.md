@@ -56,8 +56,9 @@ intent: 记录 2026-12-19 本地 Docker 六席栈的构建/启动/浏览器验�
   换机接管或旧设备吊销证据。
 - 备份/恢复与接管/吊销目前只有模板/SOP 草稿，尚未在真主机验证；cloud compose 与 Caddy
   只做过配置/语法校验，未起公网服务。
-- S2/S3 的宽口径附带项（`interface.md` 公开计数/勾选标题、四桶完整 UI、签字通知/`signoffs`、
-  公司脉搏、迁移工具）仍未落地；本片不宣称它们已完成。
+- 本片（S4-local）时点 S2/S3 宽口径附带项未做；随后 [local-extras-checkpoint](2026-12-19-local-extras-checkpoint.md)
+  记录已完成 Hub 备份、默认三席、`--restart`、seats 快照、公司脉搏元数据、signoff 文件、迁移工具；
+  `interface.md`、四桶完整 UI、签字通知、公司脉搏 UI 仍留 Part 2。
 
 ## 备份 / 恢复演练（2026-12-19）
 
