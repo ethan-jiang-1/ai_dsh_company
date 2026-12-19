@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   parseSignoffReason,
+  renderSignoffRecord,
   signoffDecisionNote,
   signoffReason,
 } from '../../../packages/company-pack/src/lib/accounting/signoff.ts'
@@ -32,6 +33,32 @@ describe('signoffDecisionNote · 结果 → 模型提示语', () => {
     expect(signoffDecisionNote('cancelled')).toContain('不要按原结论落稿')
     expect(signoffDecisionNote('unavailable')).toContain('fail-closed')
     expect(signoffDecisionNote('whatever')).toContain('fail-closed')
+  })
+})
+
+describe('renderSignoffRecord · 签字结果文件', () => {
+  it('包含角色、决定、签字线、摘要、补充、红线与立场，且不丢决定值', () => {
+    const text = renderSignoffRecord({
+      role: 'cfo',
+      decision: 'allowed-once',
+      decidedAt: '2026-12-19T00:00:00.000Z',
+      callId: 'call-1',
+      request: {
+        line: '毛利线双签',
+        summary: '报价低于底线',
+        detail: 'A 27%；B 31%',
+        metric: { label: '毛利率', actual: '27%', threshold: '31%' },
+        stances: [{ role: 'vp-sales', verdict: 'oppose', summary: '毛利不足' }],
+      },
+    })
+    expect(text).toContain('# Signoff record · cfo')
+    expect(text).toContain('- decision: allowed-once')
+    expect(text).toContain('- decidedAt: 2026-12-19T00:00:00.000Z')
+    expect(text).toContain('- callId: call-1')
+    expect(text).toContain('- line: 毛利线双签')
+    expect(text).toContain('- summary: 报价低于底线')
+    expect(text).toContain('- metric: 毛利率 | actual 27% | threshold 31%')
+    expect(text).toContain('- stance: vp-sales | oppose | 毛利不足')
   })
 })
 

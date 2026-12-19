@@ -229,6 +229,14 @@ export const CARRIERS: CarrierEntry[] = [
     companyRoot: true,
     coveredBy: 'company-root-safety',
   },
+  {
+    id: 'signoff.record',
+    module: 'packages/company-pack/src/host/commands/signoff-tool.ts',
+    symbol: 'writeCompanyAtomic',
+    kind: 'writer',
+    companyRoot: true,
+    coveredBy: 'company-root-safety',
+  },
 ]
 
 /** 不写 workspace 公司盘的载体；`reason` 是豁免的唯一凭据。 */

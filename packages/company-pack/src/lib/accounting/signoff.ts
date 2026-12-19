@@ -241,3 +241,32 @@ export function signoffDecisionNote(decision: string, text: SignoffText = zh => 
     default: return text('无人应答（fail-closed）——不要按原结论落稿；把该事项写进稿件未决项并告知 CEO。', 'No decision (fail-closed) — do not finalize the original conclusion; record the item as an open question in the deliverable and tell the CEO.')
   }
 }
+
+/** Render the owner-side signoff record written to `.dsh-company/signoffs/<role>.md`. */
+export function renderSignoffRecord(input: {
+  readonly role: string
+  readonly decision: string
+  readonly decidedAt: string
+  readonly request: SignoffRequest
+  readonly callId?: string
+}): string {
+  const lines = [
+    `# Signoff record · ${input.role}`,
+    '',
+    `- decision: ${input.decision}`,
+    `- decidedAt: ${input.decidedAt}`,
+    ...(input.callId === undefined ? [] : [`- callId: ${input.callId}`]),
+    `- line: ${cleanSingleLine(input.request.line)}`,
+    `- summary: ${cleanSingleLine(input.request.summary)}`,
+  ]
+  if (input.request.detail !== undefined && input.request.detail.trim() !== '') {
+    lines.push(`- detail: ${cleanSingleLine(input.request.detail)}`)
+  }
+  if (input.request.metric !== undefined) {
+    lines.push(`- metric: ${cleanSingleLine(input.request.metric.label)} | actual ${cleanSingleLine(input.request.metric.actual)} | threshold ${cleanSingleLine(input.request.metric.threshold)}`)
+  }
+  for (const stance of input.request.stances ?? []) {
+    lines.push(`- stance: ${cleanSingleLine(stance.role)} | ${cleanSingleLine(stance.verdict)} | ${cleanSingleLine(stance.summary)}`)
+  }
+  return `${lines.join('\n')}\n`
+}

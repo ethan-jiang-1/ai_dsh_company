@@ -7,17 +7,24 @@
  */
 import type { Context } from '@deepseek-ai/cordis'
 import { defineTool } from '@deepseek-ai/dsh-tools'
-import { signoffDecisionNote, signoffReason } from '../../lib/accounting/signoff.ts'
+import { renderSignoffRecord, signoffDecisionNote, signoffReason } from '../../lib/accounting/signoff.ts'
+import { isRoleId } from '../../lib/shared/role-copy.ts'
 import type { CompanyLanguageState } from '../language/company-language.ts'
+import { composedPresetOf } from '../prompt/handbook.ts'
 import { registerLocalizedRegistration } from './localized-command.ts'
 import { renderJsonToolResult, sanitizeToolContentFinalizer } from '../fs/tool-output-sanitizer.ts'
+import { writeCompanyAtomic } from '../run-bundle/company-root.ts'
+import { resolveCompanySessionRoot } from '../workspace/session-company-root.ts'
 
 function optionalCallId<T>(exec: { readonly callId?: T }): { readonly callId?: T } {
   return exec.callId !== undefined ? { callId: exec.callId } : {}
 }
 
 /** 注册签字工具；无 agent 会话时回 unavailable（不抛错、不发审批）。 */
-export function registerSignoffTool(ctx: Context, options: { readonly language?: Pick<CompanyLanguageState, 'text' | 'subscribe'> } = {}): void {
+export function registerSignoffTool(ctx: Context, options: {
+  readonly language?: Pick<CompanyLanguageState, 'text' | 'subscribe'>
+  readonly workspace?: string
+} = {}): void {
   const text = (zh: string, en: string): string => options.language?.text(zh, en) ?? zh
   const definition = () => defineTool({
     name: 'request_signoff',
@@ -92,7 +99,28 @@ export function registerSignoffTool(ctx: Context, options: { readonly language?:
         },
         signal: exec.signal,
       })
-      return { decision, note: signoffDecisionNote(decision, text) }
+      const note = signoffDecisionNote(decision, text)
+      const role = composedPresetOf(exec.agent.ctx) ?? ''
+      if (!isRoleId(role)) return { decision, note }
+      const root = resolveCompanySessionRoot({
+        bootWorkspace: options.workspace,
+      }).root
+      if (root === undefined) return { decision, note }
+      try {
+        writeCompanyAtomic(root, `.dsh-company/signoffs/${role}.md`, renderSignoffRecord({
+          role,
+          decision,
+          decidedAt: new Date().toISOString(),
+          request: args,
+          ...optionalCallId(exec),
+        }))
+      } catch (error) {
+        return {
+          decision,
+          note: `${note}\n${text('签字记录未写入：', 'Signoff record not written: ')}${error instanceof Error ? error.message : String(error)}`,
+        }
+      }
+      return { decision, note }
     },
   })
 

@@ -152,7 +152,7 @@ export async function apply(ctx: Context, config: HostConfig = {}): Promise<void
   presetHealth.start()
   const clientReadiness = createClientReadiness(ctx)
   // 工具描述/回执随公司语言（BUG-367）：必须在 language 之后注册。
-  registerSignoffTool(ctx, { language })
+  registerSignoffTool(ctx, { language, workspace: runtime.workspace })
   const workspace = runtime.workspace
   const hasWorkspace = workspace !== ''
   const dataBlocked = runtime.dataBlocked || !hasWorkspace

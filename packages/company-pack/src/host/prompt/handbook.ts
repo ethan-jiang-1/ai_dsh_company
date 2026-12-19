@@ -176,7 +176,8 @@ interface PresetReader {
 }
 
 /** 读 agent 当前 preset id；没有 preset 服务（测试/无 preset 组合）时返回 undefined。 */
-export function composedPresetOf(ctx: Context): string | undefined {
+export function composedPresetOf(ctx: Context | undefined): string | undefined {
+  if (ctx === undefined) return undefined
   const get = (ctx as unknown as { get?: (name: string) => unknown }).get
   const presets = get?.('agentPresets') as PresetReader | undefined
   return presets?.composedPreset?.(ctx)
