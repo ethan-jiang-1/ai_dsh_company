@@ -1,5 +1,7 @@
 // 负例留证 2026-12-19：registerSeat 未校验纪元单调性允许传入更小 seatEpoch 回退轮换纪元（BUG-764）；
 //   拒绝 seatEpoch < existing.seat_epoch 后绿。
+// 负例留证 2026-12-19：Hub 缺合法角色、已注册目标席位与禁自问校验（BUG-770）；统一用 isRoleId 与存在性校验后绿。
+// 负例留证 2026-12-19：listDocs 直接拼接 SQL LIKE 未转义 _/%/\\ 通配符（BUG-771）；加 ESCAPE 转义后绿。
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { HubError, HubStore } from '../../../packages/company-pack/src/host/hub/hub-store.ts'
 
@@ -134,6 +136,20 @@ describe('S2 HubStore message state machine', () => {
     expect(store.authenticate('ceo-token')).toBeUndefined()
     expect(store.authenticate('ceo-token-2')?.seatEpoch).toBe(2)
   })
+
+  it('BUG-770：HubStore 拒绝假角色、自咨询/自通知及未注册目标席位且零脏写入', () => {
+    expectHubError(() => store.registerSeat({ seat: 'ghost-role', nodeId: 'g', token: 'g' }), 'invalid')
+    expectHubError(() => store.claimOrSubscribe({ from: 'ceo', to: 'ghost-role', threadKey: 't1', prompt: 'hi' }), 'invalid')
+    expectHubError(() => store.claimOrSubscribe({ from: 'ceo', to: 'ceo', threadKey: 't1', prompt: 'self' }), 'invalid')
+    expectHubError(() => store.claimOrSubscribe({ from: 'ceo', to: 'cmo', threadKey: 't1', prompt: 'missing' }), 'not-found')
+    expectHubError(() => store.postNotice({ from: 'ceo', to: 'ghost-role', threadKey: 't1', body: 'hi' }), 'invalid')
+    expectHubError(() => store.postNotice({ from: 'ceo', to: 'ceo', threadKey: 't1', body: 'self' }), 'invalid')
+    expectHubError(() => store.postNotice({ from: 'ceo', to: 'cmo', threadKey: 't1', body: 'missing' }), 'not-found')
+    expect(store.listSeats().map(seat => seat.seat)).toEqual(['ceo', 'cfo'])
+    expect(store.listMessages({ seat: 'ceo', since: 0 })).toEqual([])
+    expect(store.listMessages({ seat: 'cfo', since: 0 })).toEqual([])
+    expect(store.listMessages({ seat: 'cmo', since: 0 })).toEqual([])
+  })
 })
 
 describe('S2 HubStore docs If-Match', () => {
@@ -162,5 +178,18 @@ describe('S2 HubStore docs If-Match', () => {
       ifMatch: 0,
     }), 'forbidden')
     expect(store.listDocs('.dsh-company/deliverables/2026-acme/').map(doc => doc.path)).toEqual([path])
+  })
+
+  it('BUG-771：listDocs 转义 _/%/\\ 通配符，不跨前缀误匹配', () => {
+    const xPath = '.dsh-company/deliverables/q1xbudget/final.md'
+    store.putDoc({ seat: 'ceo', path: xPath, text: 'x', ifMatch: 0 })
+    expect(store.listDocs('.dsh-company/deliverables/q1_budget/')).toEqual([])
+    expect(store.listDocs('%')).toEqual([])
+    expect(store.listDocs('\\')).toEqual([])
+    expect(store.listDocs('.dsh-company/deliverables/q1xbudget/').map(doc => doc.path)).toEqual([xPath])
+
+    const uPath = '.dsh-company/deliverables/q1_budget/final.md'
+    store.putDoc({ seat: 'ceo', path: uPath, text: 'u', ifMatch: 0 })
+    expect(store.listDocs('.dsh-company/deliverables/q1_budget/').map(doc => doc.path)).toEqual([uPath])
   })
 })

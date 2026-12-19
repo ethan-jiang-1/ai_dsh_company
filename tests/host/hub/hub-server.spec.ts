@@ -1,6 +1,8 @@
 // 负例留证 2026-12-19：readJson 逐块 String(chunk) 损坏跨分片中文并用 UTF-16 长度放行 >2MB UTF-8 体（BUG-767）；Buffer 字节累积后绿。
 // 负例留证 2026-12-19：PUT /docs 用 requireString 拒绝空串 "" 导致 0 字节文档与 deleted:true 均返 400（BUG-768）；允许空串与省 text 删除后绿。
 // 负例留证 2026-12-19：decodeURIComponent 未捕 URIError 致 500 且 If-Match/query 用 parseInt 放行 0abc/1.9（BUG-769）；严检后绿。
+// 负例留证 2026-12-19：HTTP 入口缺公司角色、已注册目标与禁自问校验（BUG-770）；HubStore 拒后返 400/404。
+// 负例留证 2026-12-19：GET /docs?prefix= 未转义 LIKE 通配符导致 _/% 越界匹配（BUG-771）；ESCAPE 转义后绿。
 import { createConnection } from 'node:net'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { HubStore, type HubDocRecord, type HubMessageView } from '../../../packages/company-pack/src/host/hub/hub-store.ts'
@@ -122,6 +124,27 @@ describe('S2 Hub HTTP auth and messages', () => {
     expect(posted.body.message).toMatchObject({ fromSeat: 'cfo', kind: 'notice', state: 'sent' })
     const inbox = await json<InboxResponse>('/messages?since=0&wait=20', {}, 'ceo-token')
     expect(inbox.body.messages.map(message => message.id)).toContain(posted.body.message.id)
+  })
+
+  it('BUG-770：HTTP /seats、/messages、/notices 拒绝假角色、自发与未注册目标', async () => {
+    expect((await json('/seats', {
+      method: 'POST', body: JSON.stringify({ seat: 'ghost-role', nodeId: 'n1', token: 'g' }),
+    }, ADMIN)).status).toBe(400)
+    expect((await json('/messages', {
+      method: 'POST', body: JSON.stringify({ to: 'ghost-role', threadKey: 't1', prompt: 'hi' }),
+    }, 'ceo-token')).status).toBe(400)
+    expect((await json('/messages', {
+      method: 'POST', body: JSON.stringify({ to: 'ceo', threadKey: 't1', prompt: 'self' }),
+    }, 'ceo-token')).status).toBe(400)
+    expect((await json('/messages', {
+      method: 'POST', body: JSON.stringify({ to: 'cmo', threadKey: 't1', prompt: 'missing' }),
+    }, 'ceo-token')).status).toBe(404)
+    expect((await json('/notices', {
+      method: 'POST', body: JSON.stringify({ to: 'ghost-role', threadKey: 't1', body: 'hi' }),
+    }, 'ceo-token')).status).toBe(400)
+    expect((await json('/notices', {
+      method: 'POST', body: JSON.stringify({ to: 'cmo', threadKey: 't1', body: 'missing' }),
+    }, 'ceo-token')).status).toBe(404)
   })
 })
 
@@ -253,5 +276,33 @@ describe('S2 Hub HTTP docs', () => {
     expect((await json('/messages?since=0abc', {}, 'ceo-token')).status).toBe(400)
     expect((await json('/messages?wait=1.9', {}, 'ceo-token')).status).toBe(400)
     expect((await json('/messages?wait=-1', {}, 'ceo-token')).status).toBe(400)
+  })
+
+  it('BUG-771：GET /docs?prefix= 对 _ 与 % 字面匹配不越界', async () => {
+    const xPath = '.dsh-company/deliverables/q1xbudget/final.md'
+    const uPath = '.dsh-company/deliverables/q1_budget/final.md'
+    store.putDoc({ seat: 'ceo', path: xPath, text: 'x', ifMatch: 0 })
+    const underscoreOnly = await json<DocsResponse>(
+      `/docs?prefix=${encodeURIComponent('.dsh-company/deliverables/q1_budget/')}`,
+      {},
+      'ceo-token',
+    )
+    expect(underscoreOnly.body.docs).toEqual([])
+    const percentOnly = await json<DocsResponse>('/docs?prefix=%25', {}, 'ceo-token')
+    expect(percentOnly.body.docs).toEqual([])
+    const exactX = await json<DocsResponse>(
+      `/docs?prefix=${encodeURIComponent('.dsh-company/deliverables/q1xbudget/')}`,
+      {},
+      'ceo-token',
+    )
+    expect(exactX.body.docs.map(doc => doc.path)).toEqual([xPath])
+
+    store.putDoc({ seat: 'ceo', path: uPath, text: 'u', ifMatch: 0 })
+    const exactU = await json<DocsResponse>(
+      `/docs?prefix=${encodeURIComponent('.dsh-company/deliverables/q1_budget/')}`,
+      {},
+      'ceo-token',
+    )
+    expect(exactU.body.docs.map(doc => doc.path)).toEqual([uPath])
   })
 })

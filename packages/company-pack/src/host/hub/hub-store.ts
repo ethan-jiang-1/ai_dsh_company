@@ -5,6 +5,7 @@
 import { createHash } from 'node:crypto'
 import { DatabaseSync, type SQLOutputValue } from 'node:sqlite'
 import { sharedDocOwner } from '../../lib/company/shared-doc-paths.ts'
+import { isRoleId } from '../../lib/shared/role-copy.ts'
 
 export type HubErrorCode = 'invalid' | 'not-found' | 'forbidden' | 'conflict' | 'state'
 
@@ -156,6 +157,7 @@ export class HubStore {
 
   registerSeat(input: SeatRegistration): HubSeatRecord {
     if (input.seat === '' || input.nodeId === '' || input.token === '') throw new HubError('invalid', 'seat, nodeId and token are required')
+    if (!isRoleId(input.seat)) throw new HubError('invalid', `unknown company role: ${input.seat}`)
     const existing = this.db.prepare(
       'SELECT seat_epoch, endpoint, last_seen FROM seats WHERE company_id = ? AND seat = ?',
     ).get(this.companyId, input.seat)
@@ -231,9 +233,16 @@ export class HubStore {
   }
 
   claimOrSubscribe(input: ClaimOrSubscribeInput): HubMessageView {
+    if (!isRoleId(input.from) || !isRoleId(input.to)) {
+      throw new HubError('invalid', 'from and to must be valid company roles')
+    }
+    if (input.from === input.to) throw new HubError('invalid', 'cannot consult own seat')
+    if (input.threadKey.trim() === '') throw new HubError('invalid', 'threadKey must not be empty')
     if (input.prompt.trim() === '') throw new HubError('invalid', 'prompt must not be empty')
     const promptHash = sha256(input.prompt)
     return this.transaction(() => {
+      if (this.seatRecord(input.from) === undefined) throw new HubError('not-found', `sender seat is not registered: ${input.from}`)
+      if (this.seatRecord(input.to) === undefined) throw new HubError('not-found', `target seat is not registered: ${input.to}`)
       const existing = this.db.prepare(`
         SELECT * FROM messages
         WHERE company_id = ? AND from_seat = ? AND to_seat = ? AND thread_key = ? AND prompt_hash = ?
@@ -376,10 +385,16 @@ export class HubStore {
     if (input.from.trim() === '' || input.to.trim() === '' || input.threadKey.trim() === '') {
       throw new HubError('invalid', 'notice needs from, to and threadKey')
     }
+    if (!isRoleId(input.from) || !isRoleId(input.to)) {
+      throw new HubError('invalid', 'from and to must be valid company roles')
+    }
+    if (input.from === input.to) throw new HubError('invalid', 'cannot send notice to own seat')
     if (input.body.trim() === '') throw new HubError('invalid', 'notice body must not be empty')
     const baseKey = input.dedupKey ?? sha256([input.from, input.to, input.threadKey, input.body].join('\0'))
     const dedupKey = `notice:${this.companyId}:${baseKey}`
     return this.transaction(() => {
+      if (this.seatRecord(input.from) === undefined) throw new HubError('not-found', `sender seat is not registered: ${input.from}`)
+      if (this.seatRecord(input.to) === undefined) throw new HubError('not-found', `target seat is not registered: ${input.to}`)
       const existing = this.db.prepare('SELECT * FROM messages WHERE company_id = ? AND dedup_key = ?')
         .get(this.companyId, dedupKey)
       if (existing !== undefined) return this.messageView(existing)
@@ -447,8 +462,8 @@ export class HubStore {
 
   listDocs(prefix = ''): readonly HubDocRecord[] {
     const rows = this.db.prepare(
-      'SELECT * FROM docs WHERE company_id = ? AND path LIKE ? ORDER BY path',
-    ).all(this.companyId, `${prefix}%`) as Row[]
+      "SELECT * FROM docs WHERE company_id = ? AND path LIKE ? ESCAPE '\\' ORDER BY path",
+    ).all(this.companyId, `${escapeSqlLike(prefix)}%`) as Row[]
     return rows.map(row => this.docFromRow(row, false))
   }
 
@@ -573,6 +588,10 @@ export class HubStore {
 
 function sha256(value: string): string {
   return createHash('sha256').update(value).digest('hex')
+}
+
+function escapeSqlLike(value: string): string {
+  return value.replace(/[\\%_]/gu, ch => `\\${ch}`)
 }
 
 function isNil(value: unknown): value is null | undefined {
