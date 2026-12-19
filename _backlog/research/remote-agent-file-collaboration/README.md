@@ -66,6 +66,7 @@ opened: 2026-12-13
 | 17 | [2026-12-19-local-extras-checkpoint.md](2026-12-19-local-extras-checkpoint.md) | **本地附带项 checkpoint**：S4-local 与 S2/S3 附带项已完成/剩余清单；S4-cloud 仍 blocked | 2026-12-19 |
 | 18 | [2026-12-19-part2-handoff.md](2026-12-19-part2-handoff.md) | **Part 2 自包含交接包**：假定 Part 1 测试收口后接手 2A S4-cloud + 2B 四项打磨所需的最小必读闭集、源码接缝地图、外部输入与硬门禁 | 2026-12-19 |
 | 19 | [2026-12-19-part1-e2e-test-matrix.md](2026-12-19-part1-e2e-test-matrix.md) | **Part 1 十维对抗端到端测试矩阵（W1–W10）**：45+ 条真容器/真进程/真 HTTP/真 SQLite/真浏览器/真模型探针，配合 20+ Bug 战役卡 | 2026-12-19 |
+| 20 | [2026-12-20-part2-round1-bug-hunt-plan.md](2026-12-20-part2-round1-bug-hunt-plan.md) | **Part 2 2B 第一轮找 bug 计划（W1–W12）**：RE-31 五武器 × RE-51 契约/投影三域 → 2B 新面与 Part 1 残余面，目标 ≥20 张 P0/P1 真复现卡 | 2026-12-20 |
 
 ## 已评估路线归类（X-01 ~ X-10）
 
