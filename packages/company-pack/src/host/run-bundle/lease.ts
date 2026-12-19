@@ -39,13 +39,20 @@ function defaultProcStartToken(targetPid: number): string | undefined {
   try {
     const ticks = parseLinuxProcStartTicks(readFileSync(`/proc/${String(targetPid)}/stat`, 'utf8'))
     if (ticks === undefined) return undefined
+    let bootId = 'noboot'
+    try {
+      const rawBootId = readFileSync('/proc/sys/kernel/random/boot_id', 'utf8').trim()
+      if (rawBootId !== '') bootId = rawBootId
+    } catch {
+      /* intentional-fallback: boot_id may be unreadable in restricted sandboxes */
+    }
     let pid1Ticks = '0'
     try {
       pid1Ticks = parseLinuxProcStartTicks(readFileSync('/proc/1/stat', 'utf8')) ?? '0'
     } catch {
-      /* intentional-fallback: /proc/1/stat may be restricted; still distinguish by hostname + pid ticks */
+      /* intentional-fallback: /proc/1/stat may be restricted; still distinguish by boot_id + hostname + pid ticks */
     }
-    return `${hostname()}:${pid1Ticks}:${ticks}`
+    return `${bootId}:${hostname()}:${pid1Ticks}:${ticks}`
   } catch {
     /* intentional-fallback: non-Linux hosts or exited processes have no /proc/<pid>/stat */
     return undefined
@@ -200,7 +207,7 @@ export function acquireCompanyLease(
     ...(selfStartToken === undefined ? {} : { procStartToken: selfStartToken }),
   }
   const text = `${JSON.stringify(holder, null, 2)}\n`
-  let takeover: LeaseHolder | null = null
+  let takeover: { readonly holder: LeaseHolder; readonly reason: 'fingerprint' | 'mtime' } | null = null
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
       writeFileSync(path, text, { flag: 'wx' })
@@ -216,10 +223,14 @@ export function acquireCompanyLease(
       }, LEASE_HEARTBEAT_MS)
       ;(timer as unknown as { unref?: () => void }).unref?.()
       held.set(path, { holder, refs: 1, timer })
+      const takeoverReason = takeover?.reason === 'fingerprint' ? 'fingerprint mismatch' : 'mtime expired'
+      const takeoverWarning = takeover === null
+        ? undefined
+        : `接管了 stale writer lease（pid ${String(takeover.holder.pid)}，PID 存活但锁已失效；可能是 PID 复用） [${takeoverReason}]`
       return {
         acquired: true,
         path,
-        ...(takeover === null ? {} : { warning: `接管了 stale writer lease（pid ${String(takeover.pid)}，PID 存活但锁 mtime 已过期；可能是 PID 复用）` }),
+        ...(takeoverWarning === undefined ? {} : { warning: takeoverWarning }),
         release: makeRelease(path),
       }
     } catch (error) {
@@ -286,7 +297,7 @@ export function acquireCompanyLease(
           holder: current,
         }
       }
-      if (alive) takeover = current
+      if (alive) takeover = { holder: current, reason: sameInstance ? 'mtime' : 'fingerprint' }
     }
     // 同 pid 但没有进程内登记 = 上次异常残留；stale/坏文件都清掉后重试一次。
     try { unlinkSync(path) } catch { /* intentional-fallback: another writer may have already removed the stale lock */ }

@@ -222,7 +222,8 @@ describe('BUG-760：容器重建/重启低位 PID 复用锁接管', () => {
       )
       expect(takeover.acquired).toBe(true)
       if (!takeover.acquired) return
-      expect(takeover.warning).toContain('stale')
+      expect(takeover.warning).toContain('fingerprint mismatch')
+      expect(takeover.warning).not.toContain('mtime expired')
       const onDisk = JSON.parse(readFileSync(path, 'utf8')) as { readonly procStartToken?: unknown }
       expect(onDisk.procStartToken).toBe('self:200:950')
       takeover.release()

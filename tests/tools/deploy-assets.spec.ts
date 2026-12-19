@@ -140,6 +140,12 @@ describe('BUG-762 / BUG-763 / BUG-764：S4-local 部署入口幂等性与健康�
     expect(merged.seats).toEqual(synced.seats)
     expect(merged.hub).toEqual(seed.hub)
     expect(merged.tier1Scope).toBe('consult-only')
+    // enabled:false, cross-company companyId, and non-http(s) URL must fall back to clean seed (BUG-762)
+    expect(JSON.parse(seedOrMergeNodeCollaboration(JSON.stringify({ enabled: false, self: 'ceo', seats: {} }), seed))).toEqual(seed)
+    const otherCompany = { ...synced, hub: { url: 'http://old-hub:3000', companyId: 'other-co' } }
+    expect(JSON.parse(seedOrMergeNodeCollaboration(JSON.stringify(otherCompany), seed))).toEqual(seed)
+    const badUrl = { ...synced, seats: { cfo: { mode: 'remote', node: 'cfo', url: 'ftp://bad' } } }
+    expect(JSON.parse(seedOrMergeNodeCollaboration(JSON.stringify(badUrl), seed))).toEqual(seed)
     const nodeEntry = readFileSync(join(ROOT, 'tools/deploy/node-entry.ts'), 'utf8')
     expect(nodeEntry).toContain('seedOrMergeNodeCollaboration')
   })

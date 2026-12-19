@@ -23,6 +23,7 @@ export interface HubDutyWorkerOptions {
 
 /** Capped exponential backoff delay for consecutive Hub poll failures (BUG-763). */
 export function hubDutyRetryDelayMs(consecutiveFailures: number, baseMs = 100, maxMs = 5000): number {
+  if (baseMs <= 0) return 0
   const step = Math.max(0, consecutiveFailures - 1)
   return Math.min(maxMs, baseMs * (2 ** step))
 }

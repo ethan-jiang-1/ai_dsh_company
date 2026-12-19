@@ -23,8 +23,8 @@ request id 时“重试 vs 新问题”；结果 ack 的 at-least-once/at-most-o
   自增主键；对外 id 是 `consult_<hash>`/`result_<hash>`，不拿 seq 当幂等键。schema 可带
   `prompt_hash`/`attempt`/`parent_id`/`claim_token`/`lease_until`/`acked_at` 这些状态列。
 - **席位令牌**：每节点一枚随机 Bearer，只把 SHA-256 哈希存 `seats.token_hash`；`seat_epoch` 轮换即
-  作废旧令牌（`registerSeat` 禁止 `seatEpoch` 小于库内现值，`hub-entry.ts` 重启只初始化缺失席位，
-  防止覆写已轮换新 token）；Hub 管理端用独立 `HUB_ADMIN_TOKEN` 的 `POST /seats` 注册/轮换（节点 token 只在
+  作废旧令牌（`registerSeat` 禁止显式 `seatEpoch` 小于库内现值，`hub-entry.ts` 重启只初始化缺失席位，
+  防止用旧 env 覆写已轮换新 token；显式相等 `seatEpoch` 仍允许幂等覆盖）；Hub 管理端用独立 `HUB_ADMIN_TOKEN` 的 `POST /seats` 注册/轮换（节点 token 只在
   节点 `$DSH_HOME/.env` 0600，名 `COMPANY_HUB_TOKEN`，不落公司盘）。普通消息/文档请求的 seat
   只从 token 推导，body 不能冒充别人。`collaboration.json` 增可选 `hub{url,companyId,nodeId}`，
   仍是本地快照；Hub seats 是最终权威，离线按最后快照路由。

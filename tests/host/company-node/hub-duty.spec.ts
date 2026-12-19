@@ -94,6 +94,43 @@ describe('S2 Hub duty worker', () => {
     expect(hubDutyRetryDelayMs(2, 100, 5000)).toBe(200)
     expect(hubDutyRetryDelayMs(3, 100, 5000)).toBe(400)
     expect(hubDutyRetryDelayMs(10, 100, 5000)).toBe(5000)
+    expect(hubDutyRetryDelayMs(2000, 0, 5000)).toBe(0)
+
+    const timestamps: number[] = []
+    let pollStep = 0
+    const backoffWorker = startHubDutyWorker({
+      seat: 'ceo',
+      hubUrl: 'http://hub.invalid',
+      token: 'ceo-token',
+      pollWaitMs: 10,
+      retryBaseMs: 30,
+      retryMaxMs: 300,
+      fetchImpl: async (url) => {
+        if (url.endsWith('/messages/recover')) {
+          return new Response(JSON.stringify({ ok: true, recovered: 0 }), { status: 200 })
+        }
+        pollStep += 1
+        timestamps.push(Date.now())
+        // Sequence: fail(1) -> fail(2) -> fail(3) -> ok(4) -> fail(5) -> fail(6)
+        if (pollStep === 4) {
+          return new Response(JSON.stringify({ ok: true, messages: [] }), { status: 200 })
+        }
+        throw new TypeError('fetch failed')
+      },
+      consult: async () => ({ ok: true, text: 'unused' }),
+    })
+    try {
+      await waitFor(() => pollStep >= 6, 3000)
+    } finally {
+      await backoffWorker.stop()
+    }
+    const fail1to2 = (timestamps[1] ?? 0) - (timestamps[0] ?? 0) // base 30ms
+    const fail2to3 = (timestamps[2] ?? 0) - (timestamps[1] ?? 0) // 2x = 60ms
+    const fail3toOk4 = (timestamps[3] ?? 0) - (timestamps[2] ?? 0) // 4x = 120ms
+    const fail5to6 = (timestamps[5] ?? 0) - (timestamps[4] ?? 0) // reset after ok4 -> base 30ms
+    expect(fail2to3).toBeGreaterThanOrEqual(fail1to2 + 15)
+    expect(fail3toOk4).toBeGreaterThanOrEqual(fail2to3 + 30)
+    expect(fail5to6).toBeLessThan(fail3toOk4 - 30)
 
     let calls = 0
     const worker = startHubDutyWorker({

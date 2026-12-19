@@ -125,6 +125,15 @@ export function missingHubBootstrapRoles(
   return roles.filter(role => !existing.has(role))
 }
 
+function isHttpUrl(value: string): boolean {
+  try {
+    const parsed = new URL(value)
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:'
+  } catch {
+    return false
+  }
+}
+
 function parseRemoteSeats(value: unknown, self: string): { readonly [seat: string]: TeamCollaborationSeat } | undefined {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined
   const out: { [seat: string]: TeamCollaborationSeat } = {}
@@ -135,7 +144,7 @@ function parseRemoteSeats(value: unknown, self: string): { readonly [seat: strin
     const row = entry as { readonly mode?: unknown; readonly node?: unknown; readonly url?: unknown }
     if (row.mode !== 'remote') return undefined
     if (typeof row.node !== 'string' || row.node.trim() === '') return undefined
-    if (typeof row.url !== 'string' || row.url.trim() === '') return undefined
+    if (typeof row.url !== 'string' || !isHttpUrl(row.url)) return undefined
     out[seat] = { mode: 'remote', node: row.node, url: row.url }
   }
   return out
@@ -150,8 +159,21 @@ export function seedOrMergeNodeCollaboration(
     try {
       const parsed: unknown = JSON.parse(existingText)
       if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)) {
-        const record = parsed as { readonly self?: unknown; readonly seats?: unknown }
-        const preservedSeats = record.self === seed.self ? parseRemoteSeats(record.seats, seed.self) : undefined
+        const record = parsed as {
+          readonly enabled?: unknown
+          readonly self?: unknown
+          readonly seats?: unknown
+          readonly hub?: unknown
+        }
+        const existingHub = typeof record.hub === 'object' && record.hub !== null && !Array.isArray(record.hub)
+          ? record.hub as { readonly companyId?: unknown }
+          : undefined
+        const sameCompany = seed.hub === undefined || existingHub === undefined
+          ? true
+          : existingHub.companyId === seed.hub.companyId
+        const preservedSeats = record.enabled === true && record.self === seed.self && sameCompany
+          ? parseRemoteSeats(record.seats, seed.self)
+          : undefined
         if (preservedSeats !== undefined) {
           return `${JSON.stringify({
             enabled: true,

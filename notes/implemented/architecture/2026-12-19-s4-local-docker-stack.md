@@ -28,6 +28,10 @@ loopback 栈写成 S4 认证，又会把未验的异地浏览器、合盖过夜�
   `prepare-env.ts` 把随机 token 写入 `runtime/deploy/s4-local.env`（0600、gitignored）。`compose.yaml` 为 Hub
   配置 `/health` 健康检查且六席 `depends_on` 等待 `service_healthy`；`Dockerfile` 排除宿主预编译 `bin/`
   并在镜像内用上游 `build.ts --host-addon-only` 编译容器平台 `system.node`。
+- **容器重建 writer lease 防误锁（BUG-760）**：`lease.ts` 的 `LeaseHolder` 可选记录 `procStartToken`
+  （Linux 由 `/proc/sys/kernel/random/boot_id` + `hostname` + `/proc/1/stat` + `/proc/<pid>/stat` 组成）。
+  锁新鲜但指纹与当前活 PID 不一致时直接按 stale 接管并给出 `fingerprint mismatch` 告警，避免容器重建复用低位 PID
+  导致席位永久 `dataBlocked=true`。
 - **备份/恢复是整卷替换**：`backup-local.sh` 短暂停栈、打包全部 13 个命名卷、自动重启；
   `restore-local.sh <archive> --yes` 先清空 13 卷再解包，避免“覆盖不删新增文件”的假恢复。
 - **云端单独一层**：`tools/deploy/cloud/` 的 override 用 `!reset []` 移除全部 node/hub 端口，
@@ -54,6 +58,8 @@ loopback 栈写成 S4 认证，又会把未验的异地浏览器、合盖过夜�
 - 付出：镜像要在 Docker 内做 root + vendor 两套依赖安装与 company-pack 构建；本地起七容器
   占端口/内存；`runtime/deploy/` 的 env 不自动清；本地栈只绑定 loopback，**不是** S4-cloud 认证。
 - S4-cloud 的异地连回、合盖过夜、换机接管、旧设备吊销仍等真实主机/网络/凭据。
+- `procStartToken` 边界：升级前无指纹的旧锁与非 Linux 宿主（无 `/proc`）仍回退 120s `mtime` 过期窗口；
+  备选“删除锁文件后再启动”只在手动运维兜底，无法防 `docker compose up -d --build` 自动重建。
 
 ## 验证
 
