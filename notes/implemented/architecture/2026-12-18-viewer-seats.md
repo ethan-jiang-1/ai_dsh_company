@@ -19,9 +19,11 @@ Status: implemented
 
 - **纯派生**：`viewerSeatsFromCollaboration(raw)` 复用 `parseCollaborationSeats`——文件缺失或 disabled 返回
   legacy `single-host`（primarySeat=`ceo`，六席 local）；enabled 返回 `multi-node`、`self`、`primarySeat=self`，
-  seats 按本席/显式 remote/其余 local 给位置；坏 JSON/角色未知返回 `ok:false`，不伪装旧单机。UI 统一读
+  seats 按本席 / 显式 remote / 显式 local / 缺省 unlisted 给位置；坏 JSON/角色未知返回 `ok:false`，不伪装
+  旧单机。UI 统一读
   `viewerSeats.primarySeat`；席位墙只在 multi-node 显示位置徽标（`我的席位 · 本节点` / `其他席位 · 独立节点` /
-  `本节点`），非本席卡片隐藏开始会话、培养与立规矩，保留看名片；旧单机 fallback 与旧 DOM 完全一致。
+  `本节点` / `不在名册`），非本席卡片隐藏开始会话、培养与立规矩，保留看名片；旧单机 fallback 与旧 DOM
+  完全一致。
 - **传输不另开 API**：client 在既有 `registerSidebarIdentity` 的 `remote.workspaceFiles.read` 旁读
   `${RUN_BUNDLE_PATHS.collaboration}`（同时消费 `eof`，读失败/截断不喂坏快照），写入 `createViewerSeatsStore`。
   HQ、起步卡、立规默认与 inline-coaching 默认读该 store；默认值仍 `ceo` 仅用于 legacy/未读快照。坏文本
@@ -51,7 +53,8 @@ Status: implemented
   workspaceFiles/read）；HQ 座位墙有位置徽标，其他席位无本机动作；每节点只启用本席公司 preset，host
   与 keyless 场景都断言一致；旧单机无席位文件/disabled 时 DOM 完全相等。
 - 付出：`dev:team` 节点 home 下新增生成式 `cordis.patch.yml`，若手工改坏会由 host roster 校验让 consult
-  route 不注册；多节点中未配置的席位 position 仍为 local（provider 也按 spawn 路由），不是「在线/离线」。
+  route 不注册；多节点中未配置的席位 position 为 unlisted（显示「不在名册」、无本机动作），显式
+  `mode:local` 仍为 local；provider 的 remote/其余 spawn 路由未改，不是「在线/离线」。
   `workspaceFiles.read` 次数由 1 变 2（测试已对齐）。
 - 未覆盖：Hub 的在线/离线、其他席位的「提建议」通道与公开计数（S2/S3）；真实模型认证；非 HQ 的 lead 语义
   文案和个别旧 helper 仍以 CEO 为 legacy 默认（本轮只切了 HQ 起步/立规、席位墙、coaching 默认）。
@@ -62,7 +65,7 @@ Status: implemented
 - `tests/lib/company/viewer-seats.spec.ts`：legacy/multi-node/缺失 self 表/坏 JSON；`companyPresetIsolationProblem` 正反例。
 - `tests/client/wiring/viewer-seats.spec.ts`：store 迁移/重置/坏文本、roster 只剩 cfo 时 curated 只列 cfo。
 - `tests/client/ux/company-hq.spec.ts`：同一 HQ 在“无 store / legacy store”下 innerHTML 相等且无位置徽标；
-  multi-node 六卡、cfo self badge、ceo remote badge、ceo 无 start、starter 以 primarySeat=cfo 调
+  multi-node 六卡、cfo self badge、ceo remote badge、缺省 cmo 的 unlisted badge、ceo 无 start、starter 以 primarySeat=cfo 调
   startStarterMotion；`tests/client/company-client-composition.spec.ts` 证明 collaboration.json 经
   workspaceFiles 读入并在 HQ inject 中可读。
 - `tests/tools/team.spec.ts`：`teamNodePresetPatch` default/五席 disabled、support 不关；

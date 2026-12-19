@@ -28,7 +28,7 @@
 | [`checks/`](checks/) | judge：会拦人的判断（`gates/`、`lanes/`、`audit/`、`lib/`） | [checks/AGENTS.md](checks/AGENTS.md) · [checks/README.md](checks/README.md) |
 | [`tests/`](tests/) | keyless 回归（真模型/浏览器不进；layering 守卫） | [tests/README.md](tests/README.md) |
 | [`probes/`](probes/) | show：给人看的证据（`analyze/`、`browser-visual/`、`lib/`） | [checks/README.md](checks/README.md) |
-| [`tools/`](tools/) | operate：改世界的操作（`dev/`、`repo/`、`release/`、`lib/`、`drivers/`）；日常入口 `source tools/dev/env.sh` | [checks/README.md](checks/README.md) |
+| [`tools/`](tools/) | operate：改世界的操作（`dev/`、`repo/`、`release/`、`deploy/`、`lib/`、`drivers/`）；见 [tools/AGENTS.md](tools/AGENTS.md) | [checks/README.md](checks/README.md) |
 | [`_dist/`](_dist/) | 发布导出：tarball（gitignored）+ 生成式《安装手册》（唯一 tracked） | [release.md](docs/contracts/release.md) |
 | `runtime/` | 运行残留（整树 gitignored，零 tracked） | [runtime.md](docs/contracts/runtime.md) |
 | [`snapshots/`](snapshots/) | 回归证据资产与场景元数据 | [snapshots/README.md](snapshots/README.md) |

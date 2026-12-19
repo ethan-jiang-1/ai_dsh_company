@@ -240,6 +240,11 @@ export const RUNTIME_SLOTS = Object.freeze({
     owner: 'tools/dev/company.ts',
     retention: 'redacted startup logs; TTL 7d',
   }),
+  deploy: Object.freeze({
+    kind: 'config',
+    owner: 'tools/deploy/prepare-env.ts',
+    retention: 'S4-local/cloud env (0600, gitignored); never auto-pruned; rotate via prepare-env',
+  }),
   reports: Object.freeze({
     kind: 'output',
     owner: 'checks/lanes/behavior-eval & checks/audit/verifier-calibration & tools/repo/feedback-trace-export',

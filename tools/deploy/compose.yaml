@@ -1,0 +1,192 @@
+# S4-local: one Hub + all six isolated company seats on a private Docker bridge network.
+# Start:  docker compose --env-file runtime/deploy/s4-local.env -f tools/deploy/compose.yaml up -d --build
+# Status: docker compose --env-file runtime/deploy/s4-local.env -f tools/deploy/compose.yaml ps
+# Stop:   docker compose --env-file runtime/deploy/s4-local.env -f tools/deploy/compose.yaml down
+# This file has NO TLS and NO public hostnames: node UIs bind 127.0.0.1 for a local check.
+# Remote host / per-node subdomains / Caddy TLS live in cloud/ (separate override), never here.
+
+name: company-s4-local
+
+x-company-node: &company-node
+  build:
+    context: ../..
+    dockerfile: tools/deploy/Dockerfile
+  image: dsh-company-s4:local
+  restart: unless-stopped
+  networks: [company]
+  depends_on: [hub]
+
+x-node-env: &node-env
+  DSH_NODE_HUB_URL: http://hub:3000
+  DSH_NODE_HUB_COMPANY_ID: ${DSH_HUB_COMPANY_ID:?set DSH_HUB_COMPANY_ID in the env file}
+  DSH_NODE_PORT: "3000"
+  DSH_NODE_SEATS: '{"ceo":{"url":"http://ceo:3000"},"cfo":{"url":"http://cfo:3000"},"cmo":{"url":"http://cmo:3000"},"vp-eng":{"url":"http://vp-eng:3000"},"vp-sales":{"url":"http://vp-sales:3000"},"coo":{"url":"http://coo:3000"}}'
+  DSH_TELEMETRY_DISABLED: "1"
+  DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+
+services:
+  hub:
+    build:
+      context: ../..
+      dockerfile: tools/deploy/Dockerfile
+    image: dsh-company-s4:local
+    container_name: company-s4-hub
+    restart: unless-stopped
+    command: ["node", "--import", "tsx/esm", "tools/deploy/hub-entry.ts"]
+    environment:
+      DSH_HUB_DB: /data/hub.sqlite
+      DSH_HUB_COMPANY_ID: ${DSH_HUB_COMPANY_ID:?set DSH_HUB_COMPANY_ID in the env file}
+      DSH_HUB_ADMIN_TOKEN: ${DSH_HUB_ADMIN_TOKEN:?set DSH_HUB_ADMIN_TOKEN in the env file}
+      DSH_HUB_SEAT_ROLES: ceo,cfo,cmo,vp-eng,vp-sales,coo
+      DSH_HUB_TOKEN_CEO: ${DSH_HUB_TOKEN_CEO:?}
+      DSH_HUB_TOKEN_CFO: ${DSH_HUB_TOKEN_CFO:?}
+      DSH_HUB_TOKEN_CMO: ${DSH_HUB_TOKEN_CMO:?}
+      DSH_HUB_TOKEN_VP_ENG: ${DSH_HUB_TOKEN_VP_ENG:?}
+      DSH_HUB_TOKEN_VP_SALES: ${DSH_HUB_TOKEN_VP_SALES:?}
+      DSH_HUB_TOKEN_COO: ${DSH_HUB_TOKEN_COO:?}
+    volumes:
+      - hub-data:/data
+    networks: [company]
+    ports:
+      - "127.0.0.1:${DSH_HUB_HOST_PORT:-3180}:3000"
+
+  ceo:
+    <<: *company-node
+    container_name: company-s4-ceo
+    command: ["node", "--import", "tsx/esm", "tools/deploy/node-entry.ts"]
+    environment:
+      <<: *node-env
+      DSH_NODE_ROLE: ceo
+      DSH_NODE_TOKEN: ${DSH_NODE_TOKEN_CEO:?}
+      DSH_NODE_HUB_TOKEN: ${DSH_HUB_TOKEN_CEO:?}
+      DSH_NODE_TIER1_SCOPE: consult-only
+      DSH_NODE_PUBLIC_URL: ${DSH_CEO_PUBLIC_URL:-http://127.0.0.1:3181}
+      DSH_NODE_TRUSTED_HOSTS: ${DSH_CEO_TRUSTED_HOSTS:-127.0.0.1:3181,localhost:3181}
+    volumes:
+      - ceo-home:/data/home
+      - ceo-workspace:/data/workspace
+    ports:
+      - "127.0.0.1:${DSH_CEO_HOST_PORT:-3181}:3000"
+
+  cfo:
+    <<: *company-node
+    container_name: company-s4-cfo
+    command: ["node", "--import", "tsx/esm", "tools/deploy/node-entry.ts"]
+    environment:
+      <<: *node-env
+      DSH_NODE_ROLE: cfo
+      DSH_NODE_TOKEN: ${DSH_NODE_TOKEN_CFO:?}
+      DSH_NODE_HUB_TOKEN: ${DSH_HUB_TOKEN_CFO:?}
+      DSH_NODE_TIER1_SCOPE: draft
+      DSH_NODE_PUBLIC_URL: ${DSH_CFO_PUBLIC_URL:-http://127.0.0.1:3182}
+      DSH_NODE_TRUSTED_HOSTS: ${DSH_CFO_TRUSTED_HOSTS:-127.0.0.1:3182,localhost:3182}
+    volumes:
+      - cfo-home:/data/home
+      - cfo-workspace:/data/workspace
+    ports:
+      - "127.0.0.1:${DSH_CFO_HOST_PORT:-3182}:3000"
+
+  cmo:
+    <<: *company-node
+    container_name: company-s4-cmo
+    command: ["node", "--import", "tsx/esm", "tools/deploy/node-entry.ts"]
+    environment:
+      <<: *node-env
+      DSH_NODE_ROLE: cmo
+      DSH_NODE_TOKEN: ${DSH_NODE_TOKEN_CMO:?}
+      DSH_NODE_HUB_TOKEN: ${DSH_HUB_TOKEN_CMO:?}
+      DSH_NODE_TIER1_SCOPE: consult-only
+      DSH_NODE_PUBLIC_URL: ${DSH_CMO_PUBLIC_URL:-http://127.0.0.1:3183}
+      DSH_NODE_TRUSTED_HOSTS: ${DSH_CMO_TRUSTED_HOSTS:-127.0.0.1:3183,localhost:3183}
+    volumes:
+      - cmo-home:/data/home
+      - cmo-workspace:/data/workspace
+    ports:
+      - "127.0.0.1:${DSH_CMO_HOST_PORT:-3183}:3000"
+
+  vp-eng:
+    <<: *company-node
+    container_name: company-s4-vp-eng
+    command: ["node", "--import", "tsx/esm", "tools/deploy/node-entry.ts"]
+    environment:
+      <<: *node-env
+      DSH_NODE_ROLE: vp-eng
+      DSH_NODE_TOKEN: ${DSH_NODE_TOKEN_VP_ENG:?}
+      DSH_NODE_HUB_TOKEN: ${DSH_HUB_TOKEN_VP_ENG:?}
+      DSH_NODE_TIER1_SCOPE: consult-only
+      DSH_NODE_PUBLIC_URL: ${DSH_VP_ENG_PUBLIC_URL:-http://127.0.0.1:3184}
+      DSH_NODE_TRUSTED_HOSTS: ${DSH_VP_ENG_TRUSTED_HOSTS:-127.0.0.1:3184,localhost:3184}
+    volumes:
+      - vp-eng-home:/data/home
+      - vp-eng-workspace:/data/workspace
+    ports:
+      - "127.0.0.1:${DSH_VP_ENG_HOST_PORT:-3184}:3000"
+
+  vp-sales:
+    <<: *company-node
+    container_name: company-s4-vp-sales
+    command: ["node", "--import", "tsx/esm", "tools/deploy/node-entry.ts"]
+    environment:
+      <<: *node-env
+      DSH_NODE_ROLE: vp-sales
+      DSH_NODE_TOKEN: ${DSH_NODE_TOKEN_VP_SALES:?}
+      DSH_NODE_HUB_TOKEN: ${DSH_HUB_TOKEN_VP_SALES:?}
+      DSH_NODE_TIER1_SCOPE: consult-only
+      DSH_NODE_PUBLIC_URL: ${DSH_VP_SALES_PUBLIC_URL:-http://127.0.0.1:3185}
+      DSH_NODE_TRUSTED_HOSTS: ${DSH_VP_SALES_TRUSTED_HOSTS:-127.0.0.1:3185,localhost:3185}
+    volumes:
+      - vp-sales-home:/data/home
+      - vp-sales-workspace:/data/workspace
+    ports:
+      - "127.0.0.1:${DSH_VP_SALES_HOST_PORT:-3185}:3000"
+
+  coo:
+    <<: *company-node
+    container_name: company-s4-coo
+    command: ["node", "--import", "tsx/esm", "tools/deploy/node-entry.ts"]
+    environment:
+      <<: *node-env
+      DSH_NODE_ROLE: coo
+      DSH_NODE_TOKEN: ${DSH_NODE_TOKEN_COO:?}
+      DSH_NODE_HUB_TOKEN: ${DSH_HUB_TOKEN_COO:?}
+      DSH_NODE_TIER1_SCOPE: consult-only
+      DSH_NODE_PUBLIC_URL: ${DSH_COO_PUBLIC_URL:-http://127.0.0.1:3186}
+      DSH_NODE_TRUSTED_HOSTS: ${DSH_COO_TRUSTED_HOSTS:-127.0.0.1:3186,localhost:3186}
+    volumes:
+      - coo-home:/data/home
+      - coo-workspace:/data/workspace
+    ports:
+      - "127.0.0.1:${DSH_COO_HOST_PORT:-3186}:3000"
+
+volumes:
+  hub-data:
+    name: company-s4-hub-data
+  ceo-home:
+    name: company-s4-ceo-home
+  ceo-workspace:
+    name: company-s4-ceo-workspace
+  cfo-home:
+    name: company-s4-cfo-home
+  cfo-workspace:
+    name: company-s4-cfo-workspace
+  cmo-home:
+    name: company-s4-cmo-home
+  cmo-workspace:
+    name: company-s4-cmo-workspace
+  vp-eng-home:
+    name: company-s4-vp-eng-home
+  vp-eng-workspace:
+    name: company-s4-vp-eng-workspace
+  vp-sales-home:
+    name: company-s4-vp-sales-home
+  vp-sales-workspace:
+    name: company-s4-vp-sales-workspace
+  coo-home:
+    name: company-s4-coo-home
+  coo-workspace:
+    name: company-s4-coo-workspace
+
+networks:
+  company:
+    name: company-s4-net
+    driver: bridge

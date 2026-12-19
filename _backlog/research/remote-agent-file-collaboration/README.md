@@ -60,6 +60,8 @@ opened: 2026-12-13
 | 11 | [2026-12-18-s2-certification-checkpoint.md](2026-12-18-s2-certification-checkpoint.md) | **S2 认证暂停点**：S2 代码已提交；S2 10×1 pilot 8/10 + 9/10 重跑 PASS；正式 10×10 在用户暂停时中断，恢复命令与剩余项 | 2026-12-18 |
 | 12 | [2026-12-19-s2-real-key-certification.md](2026-12-19-s2-real-key-certification.md) | **S2 真 key 认证证据**：10 场×10 次、draft 模式；有效 100/100 hardPass；首轮 90/100 中 10 个为 driver draft-slug 假阳性，修正后 scene 6 重跑 10/10 | 2026-12-19 |
 | 13 | [2026-12-19-s3-real-key-certification.md](2026-12-19-s3-real-key-certification.md) | **S3 真 key 认证证据**：10 次，9 结构化 ask + 1 文本回退；10/10 hardPass，Hub notice 与 CEO requester 会话 receipt 全部到；前两轮 9/10 的 driver/时序失败也记录 | 2026-12-19 |
+| 14 | [2026-12-19-s4-preflight.md](2026-12-19-s4-preflight.md) | **S4 前置检查/阻塞**：缺用户指定的 S4 主机/网络/授权；本机 Docker 已起但按 RFC 不能冒充云上认证；列恢复所需输入 | 2026-12-19 |
+| 15 | [2026-12-19-s4-local-docker.md](2026-12-19-s4-local-docker.md) | **S4-local 六席 Docker 栈**：七容器真实启动、CEO 节点六席 self/remote 浏览器验证、cloud TLS 模板 config/Caddy validate；S4-cloud 仍 blocked | 2026-12-19 |
 
 ## 已评估路线归类（X-01 ~ X-10）
 
@@ -75,4 +77,3 @@ opened: 2026-12-13
 | `X-08` | 节点间经 `mcp` / `acp` / `dsh-im` / `ping` 点对点直连 | **未采纳** | 无内置 MCP Server；`dsh-im` 为 experimental 且 bot 间互收不可靠；`dsh-im` 留作「人 ↔ 分身」可选通道（D8） |
 | `X-09` | v2.0：成员笔记本当活跃节点 + 全动作阻塞等人工点击 | **已演进** | 合盖/换机失联，已升级 |
 | `X-10` | v3.0：常驻分身 + 10 表 Hub/SSE + 3 个新模型工具 + DLP/DAG/mdast 等多层防线 | **已演进取代（被 v4.0 收薄）** | 评审 R1：DSH 0.3.0 原生 subagent provider 缝 + timed ask 足以承接；模型面零改动、首期更薄 |
-| 14 | [2026-12-19-s4-preflight.md](2026-12-19-s4-preflight.md) | **S4 前置检查/阻塞**：缺用户指定的 S4 主机/网络/授权；本机 Docker 已起但按 RFC 不能冒充云上认证；列恢复所需输入 | 2026-12-19 |

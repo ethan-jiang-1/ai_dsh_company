@@ -23,6 +23,8 @@ Status: proposed
 
 推进顺序与检查点以[开工执行计划](../../../_backlog/research/remote-agent-file-collaboration/2026-12-18-execution-plan.md)为准。S0 先清单机安全债；S1 只做两节点纯直连闭环；S2 才引入 Hub 与异步幂等；S3 做第二档发现与回推；S4 做上云与真实部署认证。
 
+> 2026-12-19 用户补充：S4 劈为 **S4-local**（本机 Docker 六席栈：1 Hub + 6 个独立角色容器、私有网络、持久卷、备份/SOP 模板、本地浏览器验证；部署物独立在 `tools/deploy/`，不揉进 S1–S3）与 **S4-cloud**（原 S4 行：真实主机/域名 TLS/异地浏览器/合盖过夜/换机接管/旧设备吊销，缺主机/网络/凭据时 blocked）。S4-local 完成不等于 S4-cloud 认证。
+
 ### 已定型口径
 
 - 公司角色一律一角一节点，其他角色一律 `company-node`；worker / 质量环等非席位行保持本地 `spawn`。

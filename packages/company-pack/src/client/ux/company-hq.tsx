@@ -2021,7 +2021,9 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                               ? 'hq.execSeatSelf'
                               : seatPosition === 'remote'
                                 ? 'hq.execSeatRemote'
-                                : 'hq.execSeatLocal'
+                                : seatPosition === 'unlisted'
+                                  ? 'hq.execSeatUnlisted'
+                                  : 'hq.execSeatLocal'
                             return (
                               <article key={roleId} className={cx(s['wk-hq-exec-card'])} data-hq-exec-card={roleId}>
                                 <div className={cx(s['wk-hq-exec-head'])}>

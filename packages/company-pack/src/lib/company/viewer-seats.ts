@@ -6,7 +6,7 @@ import { isRoleId, ROLE_IDS, type RoleId } from '../shared/role-copy.ts'
 import { parseCollaborationSeats } from './collaboration-seats.ts'
 
 export type ViewerSeatsMode = 'single-host' | 'multi-node'
-export type ViewerSeatPosition = 'self' | 'remote' | 'local'
+export type ViewerSeatPosition = 'self' | 'remote' | 'local' | 'unlisted'
 
 export interface ViewerSeat {
   readonly role: RoleId
@@ -49,6 +49,7 @@ export function viewerSeatsFromCollaboration(raw: string | undefined | null): Vi
     if (entry?.mode === 'remote' && entry.node !== undefined && entry.url !== undefined) {
       return { role, position: 'remote', node: entry.node, url: entry.url }
     }
+    if (entry === undefined) return { role, position: 'unlisted' }
     return { role, position: 'local' }
   })
   return { ok: true, value: { mode: 'multi-node', self, primarySeat: self, seats } }

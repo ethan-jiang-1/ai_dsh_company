@@ -42,7 +42,12 @@
 
 [cdp-probe](../probes/browser-visual/cdp-probe.ts)
 
-## 维护工具（tools/，31 = 29 tools + 2 queries）
+## 维护工具（tools/，34 = 32 tools + 2 queries）
+
+### deploy/（3）
+
+[hub-entry](../tools/deploy/hub-entry.ts) · [node-entry](../tools/deploy/node-entry.ts)
+[prepare-env](../tools/deploy/prepare-env.ts)
 
 ### dev/（12）
 

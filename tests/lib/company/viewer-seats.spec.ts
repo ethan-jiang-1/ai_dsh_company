@@ -21,7 +21,7 @@ describe('Scenario: viewerSeats 快照', () => {
     expect(LEGACY_VIEWER_SEATS.seats.every(seat => seat.position === 'local')).toBe(true)
   })
 
-  it('Given self=cfo 与 CEO remote，Then 本席位/远端/缺失本地位置正确，primarySeat=self', () => {
+  it('Given self=cfo 与 CEO remote，Then 本席位/远端/缺失未在名册正确，primarySeat=self', () => {
     const read = viewerSeatsFromCollaboration(enabled('cfo', {
       ceo: { mode: 'remote', node: 'ceo', url: 'http://127.0.0.1:3191' },
       cfo: { mode: 'local' },
@@ -39,7 +39,7 @@ describe('Scenario: viewerSeats 快照', () => {
       node: 'ceo',
       url: 'http://127.0.0.1:3191',
     })
-    expect(read.value.seats.find(seat => seat.role === 'vp-eng')?.position).toBe('local')
+    expect(read.value.seats.find(seat => seat.role === 'vp-eng')?.position).toBe('unlisted')
   })
 
   it('Given enabled:false，Then 仍是旧单机', () => {

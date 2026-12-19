@@ -1,0 +1,16 @@
+.git
+.gitignore
+**/.git
+node_modules
+**/node_modules
+.pnpm-store
+runtime
+company-workspace
+_dist
+snapshots
+_backlog
+notes
+docs
+checks
+probes
+**/.DS_Store

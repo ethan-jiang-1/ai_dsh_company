@@ -1,0 +1,41 @@
+# S4-cloud TLS template — one site per seat, all behind Caddy.
+# Required env: DSH_ACME_EMAIL + DSH_CEO_DOMAIN / DSH_CFO_DOMAIN / DSH_CMO_DOMAIN /
+#               DSH_VP_ENG_DOMAIN / DSH_VP_SALES_DOMAIN / DSH_COO_DOMAIN
+# Caddy obtains one certificate per domain (automatic HTTPS). No path-prefix routing:
+# DSH browser-auth does not understand X-Forwarded-Proto, so each node gets its own origin.
+{
+	email {$DSH_ACME_EMAIL}
+}
+
+(dsh_node) {
+	reverse_proxy {args[0]} {
+		# DSH web uses long-lived SSE/WebSocket; don't buffer the stream.
+		flush_interval -1
+		header_up Host {host}
+		header_up X-Forwarded-Proto https
+	}
+}
+
+{$DSH_CEO_DOMAIN} {
+	import dsh_node ceo:3000
+}
+
+{$DSH_CFO_DOMAIN} {
+	import dsh_node cfo:3000
+}
+
+{$DSH_CMO_DOMAIN} {
+	import dsh_node cmo:3000
+}
+
+{$DSH_VP_ENG_DOMAIN} {
+	import dsh_node vp-eng:3000
+}
+
+{$DSH_VP_SALES_DOMAIN} {
+	import dsh_node vp-sales:3000
+}
+
+{$DSH_COO_DOMAIN} {
+	import dsh_node coo:3000
+}

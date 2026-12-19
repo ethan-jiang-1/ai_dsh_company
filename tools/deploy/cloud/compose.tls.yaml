@@ -1,0 +1,75 @@
+# S4-cloud TLS override. Use WITH the base compose:
+#   docker compose --env-file runtime/deploy/s4-cloud.env \
+#     -f tools/deploy/compose.yaml -f tools/deploy/cloud/compose.tls.yaml up -d --build
+#
+# It removes all node/hub host-port publishing (public entry = Caddy only), sets each
+# node's public URL/trusted host to its own subdomain, and adds one Caddy service.
+# This is a template, not S4-cloud certification; real host + DNS + certs still required.
+
+services:
+  hub:
+    ports: !reset []
+
+  ceo:
+    ports: !reset []
+    environment:
+      DSH_NODE_PUBLIC_URL: https://${DSH_CEO_DOMAIN:?set DSH_CEO_DOMAIN}
+      DSH_NODE_TRUSTED_HOSTS: ${DSH_CEO_DOMAIN:?set DSH_CEO_DOMAIN}
+
+  cfo:
+    ports: !reset []
+    environment:
+      DSH_NODE_PUBLIC_URL: https://${DSH_CFO_DOMAIN:?set DSH_CFO_DOMAIN}
+      DSH_NODE_TRUSTED_HOSTS: ${DSH_CFO_DOMAIN:?set DSH_CFO_DOMAIN}
+
+  cmo:
+    ports: !reset []
+    environment:
+      DSH_NODE_PUBLIC_URL: https://${DSH_CMO_DOMAIN:?set DSH_CMO_DOMAIN}
+      DSH_NODE_TRUSTED_HOSTS: ${DSH_CMO_DOMAIN:?set DSH_CMO_DOMAIN}
+
+  vp-eng:
+    ports: !reset []
+    environment:
+      DSH_NODE_PUBLIC_URL: https://${DSH_VP_ENG_DOMAIN:?set DSH_VP_ENG_DOMAIN}
+      DSH_NODE_TRUSTED_HOSTS: ${DSH_VP_ENG_DOMAIN:?set DSH_VP_ENG_DOMAIN}
+
+  vp-sales:
+    ports: !reset []
+    environment:
+      DSH_NODE_PUBLIC_URL: https://${DSH_VP_SALES_DOMAIN:?set DSH_VP_SALES_DOMAIN}
+      DSH_NODE_TRUSTED_HOSTS: ${DSH_VP_SALES_DOMAIN:?set DSH_VP_SALES_DOMAIN}
+
+  coo:
+    ports: !reset []
+    environment:
+      DSH_NODE_PUBLIC_URL: https://${DSH_COO_DOMAIN:?set DSH_COO_DOMAIN}
+      DSH_NODE_TRUSTED_HOSTS: ${DSH_COO_DOMAIN:?set DSH_COO_DOMAIN}
+
+  caddy:
+    image: caddy:2.10
+    container_name: company-s4-caddy
+    restart: unless-stopped
+    networks: [company]
+    depends_on: [hub, ceo, cfo, cmo, vp-eng, vp-sales, coo]
+    environment:
+      DSH_ACME_EMAIL: ${DSH_ACME_EMAIL:?set DSH_ACME_EMAIL}
+      DSH_CEO_DOMAIN: ${DSH_CEO_DOMAIN:?set DSH_CEO_DOMAIN}
+      DSH_CFO_DOMAIN: ${DSH_CFO_DOMAIN:?set DSH_CFO_DOMAIN}
+      DSH_CMO_DOMAIN: ${DSH_CMO_DOMAIN:?set DSH_CMO_DOMAIN}
+      DSH_VP_ENG_DOMAIN: ${DSH_VP_ENG_DOMAIN:?set DSH_VP_ENG_DOMAIN}
+      DSH_VP_SALES_DOMAIN: ${DSH_VP_SALES_DOMAIN:?set DSH_VP_SALES_DOMAIN}
+      DSH_COO_DOMAIN: ${DSH_COO_DOMAIN:?set DSH_COO_DOMAIN}
+    volumes:
+      - ./cloud/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    ports:
+      - "80:80"
+      - "443:443"
+
+volumes:
+  caddy-data:
+    name: company-s4-caddy-data
+  caddy-config:
+    name: company-s4-caddy-config

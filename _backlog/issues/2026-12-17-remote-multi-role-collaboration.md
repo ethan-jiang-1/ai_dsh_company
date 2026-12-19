@@ -71,6 +71,7 @@ opened: 2026-12-17
 - **2026-12-19 S3 核心发现/回推（进行中）**：duty 会话跨 cwd 的 pending `userQuestions` 与“最终文本需本人”线索进入 owner 注意力；`DutyShell`/全局 relay 监听 owner 延迟作答并经 Hub notice 回推 requester；Hub notice store/HTTP/worker 已接。Note [S3 发现/回推](../../notes/implemented/architecture/2026-12-19-duty-owner-answer-relay.md)；keyless 阶段已加入 `preset.entry.ts`（真实 `session/projections` 发现 → `userQuestions/answer` → Hub notice → CEO 会话收到，ALL PASS）；S3 真 key 认证完成：10/10 hardPass（9 结构化 ask + 1 文本回退，两路均 Hub notice + CEO 会话 receipt）；仍缺四桶完整 UI、签字通知/`signoffs`、公司脉搏、迁移工具。
 - **2026-12-19 S2 落地与真 key 认证**：Hub store/HTTP（三表、长轮询、token、claimOrSubscribe、ack/cancel、docs If-Match 409）、provider Hub、duty worker、docs bridge、dev:team --with-hub、3 节点 keyless lane、tier1Scope=draft 已提交；[S2 真 key 认证](../research/remote-agent-file-collaboration/2026-12-19-s2-real-key-certification.md) 有效 10 场×10 次 100/100 hardPass（首轮 90/100 中 scene 6 的 10 个是 driver draft-slug 假阳性，修正后 scene 6 重跑 10/10）。S2 仍缺 RFC 附带项：interface.md 公开计数/勾选标题、Hub backup、--restart、Hub seats 权威快照同步、默认 3 节点。**下一步 S3。**
 - **2026-12-19 S4 前置（停在 S4 门）**：见 [S4 预检](../research/remote-agent-file-collaboration/2026-12-19-s4-preflight.md)；缺用户指定的 S4 主机/网络/凭据，未真实部署。Docker Desktop 本机已起仅用于可能模板验证；不冒充云端认证。
+- **2026-12-19 S4-local 六席 Docker 栈（本机）**：用户把 S4 劈为 S4-local（本机 Docker）与 S4-cloud（真实主机/TLS/异地，仍 blocked）。已落 `tools/deploy/`：1 Hub + 六角色独立容器（ceo/cfo/cmo/vp-eng/vp-sales/coo）、私有网络、独立卷、固定 `company-s4-*` 命名；`docker compose` 实起七容器，CEO 节点浏览器验证 1 self + 5 remote。cloud TLS 模板独立在 `tools/deploy/cloud/`（仅 config/Caddy 语法校验，未认证）。Note [S4-local Docker 栈](../../notes/implemented/architecture/2026-12-19-s4-local-docker-stack.md)；证据 [S4-local 实跑](../research/remote-agent-file-collaboration/2026-12-19-s4-local-docker.md)。**S4-local 不冒充 S4-cloud。**
 - **仍未实测**：浏览器端值班待答发现与 S3 owner 作答续跑、反代/私有网络、丢机吊销真机流程（按 S1–S4 验收门补）；S2 附带项见上条。
 
 ## 方案与取舍
@@ -136,6 +137,8 @@ opened: 2026-12-17
 | S2 | 新 keyless 场景车道（3 节点） | 同路径并发写 409；节点重启同 message id 不重跑（claimOrSubscribe/ack）；重试 vs 新问题、cancel 信件、结果回取；docs 同步到各节点投影 | 去幂等键/去 If-Match/去 ack/重跑 → 红 |
 | S3 | 新 keyless 剧本 + 真 key 认证档 | 夜间挂起/需本人 → **本人私有工作区不打开值班会话即可发现待答** → 作答 → 请求方收到更正/结论；重启后作答仍有效；第二档触发责任：S1 已定案接受 ask timed pending 或文本点名需本人，S3 的发现入口必须覆盖两者，不依赖模型必调 ask；真 key 10 次认证 | 去掉发现入口/续跑/回推/触发 → 红 |
 | S4 | 认证档（真 key） | 异地浏览器连回、合盖过夜咨询、换机接管、旧设备吊销 | 任一不可达 → 不通过 |
+
+> 2026-12-19 用户补充：S4 劈为 **S4-local**（本机 Docker 六席栈、私有网络、持久卷、备份/SOP 模板；本地验证）与 **S4-cloud**（上表 S4 行仍适用，需真实主机/网络/凭据；未验前 blocked）。
 
 > 2026-12-18 用户确认（S0 验收口径）：`dev:team` 启动前盘独立性门禁接线与多节点默认关闭 `browser-use` 归入 S1 第一条退出条件；S0 只交付盘独立性判据与测试，最终范围不变。
 

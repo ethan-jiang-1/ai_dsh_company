@@ -167,6 +167,8 @@ it('S1 viewerSeats：旧单机 DOM 零差异；多节点只显示位置徽标与
     expect(host.querySelector('[data-hq-seat-position="cfo"]')?.textContent).toContain(zh['hq.execSeatSelf'])
     expect(host.querySelector('[data-hq-seat-position="ceo"]')?.getAttribute('data-position')).toBe('remote')
     expect(host.querySelector('[data-hq-seat-position="ceo"]')?.textContent).toContain(zh['hq.execSeatRemote'])
+    expect(host.querySelector('[data-hq-seat-position="cmo"]')?.getAttribute('data-position')).toBe('unlisted')
+    expect(host.querySelector('[data-hq-seat-position="cmo"]')?.textContent).toContain(zh['hq.execSeatUnlisted'])
     expect(host.querySelector('[data-hq-start-role="cfo"]')).not.toBeNull()
     expect(host.querySelector('[data-hq-start-role="ceo"]')).toBeNull()
     expect(host.querySelector('[data-hq-role-profile="ceo"]')).not.toBeNull()
