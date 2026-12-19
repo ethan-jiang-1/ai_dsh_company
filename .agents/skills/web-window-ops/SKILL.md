@@ -1,6 +1,6 @@
 ---
 name: web-window-ops
-description: Use when starting the web observation window, doing live operations during a demo, or before presenting a running instance to the user, to run `pnpm window --detach` — one command that boots, self-checks, prints `READY <token URL>`, and stays alive independently — and to act on the live symptom-to-action runbook.
+description: 用户说“启动/重新启动一下这个插件”“启动一下这个”“把这个跑起来”时用本 skill：第一动作直接 `source tools/dev/env.sh && pnpm window --detach`（重启用 `--restart --detach`），零审批——不先调 plugin_manager / cordis_inspect / orient，不加载 dsh-doc，不传 sandbox_permissions。也用于 web 观察窗的 live 操作与 symptom→action runbook。
 ---
 
 # 观察窗启动与现场运维

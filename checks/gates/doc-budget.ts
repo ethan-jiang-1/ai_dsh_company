@@ -29,6 +29,8 @@ import type { GateContext } from './lib/worktree-files.ts'
 //   ⑥ docs/policy.md 新增 §P4 总纲后 `FAIL doc-budget: docs/policy.md 15444B 超上限 15232B（先搬内容到该去的家，再压；不直接提额）`；
 //     压两轮后仍 `FAIL doc-budget: docs/policy.md …，headroom <5%`；按处置次序③提额（论证住
 //     notes/implemented/process/2026-12-17-zero-prompt-iron-law.md）并再压总纲至骨架 → 绿。
+//   ⑦ 2026-12-19（BUG-759）启动口令上移首个可注入面后 `FAIL doc-budget: AGENTS.md 8003B 超上限 7680B…`；
+//     提额到 8192B（论证住 notes/implemented/bug-fix/2026-12-19-startup-trigger-earliest-injectable.md）→ 绿。
 export const SLACK_FLOOR = 0.2
 export const HEADROOM_FLOOR = 0.05
 export const MAX_PROSE_LINE_CHARS = 350
@@ -47,7 +49,7 @@ export const DOC_BYTE_BUDGETS: ReadonlyArray<readonly [string, number]> = [
   ['_backlog/bugs/AGENTS.md', 1216],
   ['_backlog/_archive/fixed_bugs/AGENTS.md', 1152],
   ['tests/AGENTS.md', 960],
-  ['AGENTS.md', 7680],
+  ['AGENTS.md', 8192], // 2026-12-19 启动口令上移首个可注入面（BUG-759）
   ['docs/README.md', 7424],
   ['docs/AGENTS.md', 6400],
   ['docs/architecture.md', 8448],

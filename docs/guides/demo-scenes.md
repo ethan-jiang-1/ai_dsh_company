@@ -16,7 +16,8 @@
 同一实例上跑 roster + [cdp-probe](./cdp-probe.md)；交付时把 URL **复制到地址栏**打开（跨站 `forbidden` 见 [run-ops §4](./run-ops.md#4-现场排障-runbook症状--动作)）。**不要**再手工串 `client-load` / `preset` / 第二条 `cdp-probe`。
 停窗 = `pnpm window --stop`；重跑会复用已在跑的健康窗口（同一 URL；`--restart` 重起）。
 下面的手排序列用于 window 红或要逐步观察时——两条路径判据相同。
-取舍与时间账（为什么是一条命令）= [2026-11-30 Note](../../notes/implemented/process/2026-11-30-window-one-command-start.md) · [独立常驻 Note](../../notes/implemented/process/2026-12-06-window-detach-daemon.md) · [0.3.0 来源准入交付 Note](../../notes/implemented/process/2026-12-15-window-handoff-source-gate.md)。
+取舍与时间账（为什么是一条命令）= [2026-11-30 Note](../../notes/implemented/process/2026-11-30-window-one-command-start.md) · [独立常驻 Note](../../notes/implemented/process/2026-12-06-window-detach-daemon.md) ·
+[0.3.0 来源准入交付 Note](../../notes/implemented/process/2026-12-15-window-handoff-source-gate.md) · [启动口令首个可注入面 Note](../../notes/implemented/bug-fix/2026-12-19-startup-trigger-earliest-injectable.md)。
 
 **手排序列**：
 

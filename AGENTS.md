@@ -4,6 +4,9 @@
 
 > **身份边界**：你是维护本 repo 的开发 agent；公司角色与 preset 是被维护产物（跑在 DSH 会话里），勿混入或代执行。
 > **分流**：安装使用 → [README.md](README.md) / [安装手册](_dist/安装手册.md)；接手开发 → 读下方三步。
+>
+> **启动口令（零审批）**：用户说“启动/重新启动一下这个插件”“启动一下这个”“把这个跑起来” → **第一动作**直接 `source tools/dev/env.sh && pnpm window --detach`（重启用 `--restart --detach`）。
+> 不先调 `plugin_manager`/`cordis_inspect`/`orient`、不加载 `dsh-doc`、不传 `sandbox_permissions`。交付 = 整行 `READY <token URL>` + 首屏「梦之队总部」。
 
 ## 开工最小路径（feature 先 Plan Mode，见 [policy §P1](docs/policy.md)）
 
@@ -12,7 +15,7 @@
    - **改前查决策理由（ADR 两步）**：① 读受影响域合同的核心 `implemented/` 与全部 `rejected/`，改文件跑 `pnpm notes:for <path>`；② 默认 `rg` 搜活跃 `notes/` 并扫 `notes/rejected/` 树（`.rgignore` 屏蔽 `/notes/archived/`，考古显式查）。
 3. **验证与任务源**：最窄验证 = [tests/README.md](tests/README.md)；任务源仅用户点名 / 已批 `notes/proposed/` / 缺陷 `修复就绪`（[policy §P1-B](docs/policy.md#p1-b-缺陷材料性与修复自授权边界唯一定义家)）；判据 = [_backlog 章程](_backlog/README.md)。
 4. **按需指南**：[开发环](docs/guides/dev-loop.md) · [环境排障](docs/guides/run-ops.md) · [测试宪法](docs/testing.md) · [脚本索引](checks/README.md) · [orient](docs/guides/orient.md) · [notes 规范](notes/README.md)。
-5. **首跑与观察窗**：fresh clone = [bootstrap](docs/guides/bootstrap.md)；全量构建 = `pnpm run setup`（[setup.ts](tools/dev/setup.ts)，macOS）；观察窗起/重启与交付判据 = [web-window-ops](.agents/skills/web-window-ops/SKILL.md)（`source tools/dev/env.sh && pnpm window --detach`）。
+5. **首跑与观察窗**：fresh clone = [bootstrap](docs/guides/bootstrap.md)；全量构建 = `pnpm run setup`；观察窗 = [web-window-ops](.agents/skills/web-window-ops/SKILL.md)（启动口令见上）。
 
 ## 布局（新增根部目录须先与维护者商定）
 

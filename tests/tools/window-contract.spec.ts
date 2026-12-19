@@ -70,7 +70,8 @@ describe('window 交付合同', () => {
     expect(runOps).toContain('复制')
   })
 
-  it('观察窗零审批：skill/agents/runbook 禁止启动前摸底与截断 READY', () => {
+  // 负例留证 2026-12-19：删掉 AGENTS.md 或 skill description 的「启动一下这个插件」触发词 → 本用例红；接回 → 绿。BUG-759
+  it('观察窗零审批（BUG-759）：skill/agents/runbook 禁止启动前摸底与截断 READY', () => {
     const skill = readFileSync(join(ROOT, '.agents/skills/web-window-ops/SKILL.md'), 'utf8')
     const agents = readFileSync(join(ROOT, 'AGENTS.md'), 'utf8')
     const demo = readFileSync(join(ROOT, 'docs/guides/demo-scenes.md'), 'utf8')
@@ -82,6 +83,14 @@ describe('window 交付合同', () => {
     expect(agents).toContain('web-window-ops')
     expect(demo).toContain('零审批')
     expect(demo).toContain('READY ')
+    const description = skill.split('---')[1] ?? ''
+    for (const text of [description, agents]) {
+      expect(text).toContain('启动一下这个插件')
+      expect(text).toContain('零审批')
+      expect(text).toContain('plugin_manager')
+    }
+    expect(description).toContain('pnpm window --detach')
+    expect(description).toContain('dsh-doc')
   })
 
   it('roster：缺项与 broken 都点名，全在场才空', () => {
