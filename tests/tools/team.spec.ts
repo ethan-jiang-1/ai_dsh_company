@@ -11,6 +11,7 @@ import { join } from 'node:path'
 import {
   teamChildEnvironment,
   teamCollaboration,
+  parseTeamRoles,
   TEAM_DUTY_WORKSPACE_DIRNAME,
   TEAM_COMPANY_ROLE_IDS,
   teamNodeLayout,
@@ -37,6 +38,16 @@ describe('Scenario: dev:team 每节点 preset 补丁', () => {
     }
     expect(patch).not.toContain('worker')
     expect(patch).not.toContain('quality-loop')
+  })
+})
+
+describe('Scenario: dev:team 默认三席', () => {
+  it('Given 未给 --roles，Then 默认 ceo,cfo,cmo；显式两席仍允许，坏输入拒绝', () => {
+    expect(parseTeamRoles(undefined)).toEqual(['ceo', 'cfo', 'cmo'])
+    expect(parseTeamRoles('ceo,cfo')).toEqual(['ceo', 'cfo'])
+    expect(() => parseTeamRoles('ceo')).toThrow(/at least two roles/)
+    expect(() => parseTeamRoles('ceo,ceo')).toThrow(/duplicates/)
+    expect(() => parseTeamRoles('nope,cfo')).toThrow(/unknown company role/)
   })
 })
 

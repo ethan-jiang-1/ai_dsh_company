@@ -3,12 +3,29 @@
  * The launcher owns filesystem seeding and spawning; these helpers stay testable.
  */
 import { join } from 'node:path'
+import { isRoleId } from '../../../packages/company-pack/src/lib/shared/role-copy.ts'
 
 /** Mirrors packages/company-pack duty-session; locked equal by tests/tools/team.spec.ts. */
 export const TEAM_DUTY_WORKSPACE_DIRNAME = 'duty-workspace'
 
 /** Mirrors package ROLE_IDS; locked equal by tests/tools/team.spec.ts. */
 export const TEAM_COMPANY_ROLE_IDS = ['ceo', 'vp-eng', 'vp-sales', 'coo', 'cfo', 'cmo'] as const
+
+/** S2 default: a 3-seat team; explicit --roles may still choose two seats. */
+export const TEAM_DEFAULT_ROLES = ['ceo', 'cfo', 'cmo'] as const
+
+/** Parse `--roles` (undefined = default three); reject <2, duplicates, and unknown roles. */
+export function parseTeamRoles(value: string | undefined): string[] {
+  const roles = value === undefined
+    ? [...TEAM_DEFAULT_ROLES]
+    : value.split(',').map(role => role.trim()).filter(role => role !== '')
+  if (roles.length < 2) throw new Error('dev:team needs at least two roles')
+  if (new Set(roles).size !== roles.length) throw new Error('dev:team role list contains duplicates')
+  for (const role of roles) {
+    if (!isRoleId(role)) throw new Error(`unknown company role: ${role}`)
+  }
+  return roles
+}
 
 export interface TeamNodeLayout {
   readonly base: string

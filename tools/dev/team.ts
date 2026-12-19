@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 状态：常驻（repo dev-only）
 // 何时跑：本机起 2–3 个 company 节点（S1 直连或 S2 Hub 协作）时；每节点独立 home/公司盘/duty 盘/日志。
-// 用法：pnpm dev:team [--base <dir>] [--roles ceo,cfo] [--no-build] [--with-hub]
+// 用法：pnpm dev:team [--base <dir>] [--roles ceo,cfo,cmo] [--no-build] [--with-hub]
 // 端口：内部先探测空闲 127.0.0.1 端口再 spawn，默认无固定端口；结果写 <base>/team.json（0600）。
 // 门禁：写入 owner/duty 盘后、spawn 前调用盘独立性门禁；多节点子环境固定 DSH_COMPANY_BROWSER=off。
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
@@ -11,6 +11,8 @@ import { createServer, type Server } from 'node:net'
 import { join, resolve } from 'node:path'
 import { repositoryRoot } from '../lib/core/repository-layout.ts'
 import {
+  parseTeamRoles,
+  TEAM_DEFAULT_ROLES,
   teamChildEnvironment,
   teamCollaboration,
   teamNodeLayout,
@@ -32,11 +34,9 @@ import { COMPANY_HUB_TOKEN_ENV, COMPANY_NODE_TOKEN_ENV } from '../../packages/co
 import { HubStore } from '../../packages/company-pack/src/host/hub/hub-store.ts'
 import { startHubServer, type HubServerHandle } from '../../packages/company-pack/src/host/hub/hub-server.ts'
 import { teamDiskProblems } from '../../packages/company-pack/src/host/company-node/team-disks.ts'
-import { isRoleId } from '../../packages/company-pack/src/lib/shared/role-copy.ts'
 
 const ROOT = repositoryRoot
 const DEFAULT_BASE = join(ROOT, 'runtime/e2e/team-sim')
-const DEFAULT_ROLES = ['ceo', 'cfo']
 const ANSI = /\u001b\[[0-9;]*m/gu
 
 interface Options {
@@ -56,7 +56,7 @@ interface RunningNode {
 
 function parseOptions(argv: readonly string[]): Options {
   let base = DEFAULT_BASE
-  let roles = DEFAULT_ROLES
+  let roles: string[] = [...TEAM_DEFAULT_ROLES]
   let build = true
   let withHub = false
   let draftRoles: string[] = []
@@ -70,7 +70,7 @@ function parseOptions(argv: readonly string[]): Options {
     } else if (arg === '--roles') {
       const value = argv[index + 1]
       if (value === undefined) throw new Error('--roles requires a comma-separated role list')
-      roles = value.split(',').map(role => role.trim()).filter(role => role !== '')
+      roles = parseTeamRoles(value)
       index += 1
     } else if (arg === '--no-build') {
       build = false
@@ -88,11 +88,6 @@ function parseOptions(argv: readonly string[]): Options {
       throw new Error(`unknown argument: ${arg}`)
     }
   }
-  if (roles.length < 2) throw new Error('dev:team needs at least two roles')
-  if (new Set(roles).size !== roles.length) throw new Error('dev:team role list contains duplicates')
-  for (const role of roles) {
-    if (!isRoleId(role)) throw new Error(`unknown company role: ${role}`)
-  }
   for (const role of draftRoles) {
     if (!roles.includes(role)) throw new Error(`draft role ${role} is not a team node`)
   }
@@ -100,7 +95,7 @@ function parseOptions(argv: readonly string[]): Options {
 }
 
 function printHelp(): void {
-  console.log('Usage: pnpm dev:team [--base <dir>] [--roles ceo,cfo] [--no-build] [--with-hub] [--draft-roles cfo]')
+  console.log('Usage: pnpm dev:team [--base <dir>] [--roles ceo,cfo,cmo] [--no-build] [--with-hub] [--draft-roles cfo]')
   console.log('Starts independent company nodes on free 127.0.0.1 ports, writes profiles/token and team.json.')
   console.log('--with-hub also starts the S2 Hub and registers per-node hub tokens.')
 }
