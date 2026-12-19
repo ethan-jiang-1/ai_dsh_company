@@ -74,8 +74,9 @@ request id 时“重试 vs 新问题”；结果 ack 的 at-least-once/at-most-o
   `syncHubSeatSnapshot` 调 Hub `GET /seats`，用权威 seats 替换本地 remote seats（跳过 self/未知/
   空 endpoint），保留 hub/tier1Scope；Hub 不可达只告警并保留旧快照；同步在 `registerCompanySeats` 前。
 - **公司脉搏（元数据，默认关）**：`HubStore.companyPulse()` 只聚合每席 consult/pending 数与
-  `finalDocs` 数（不读正文）；`GET /pulse` 需 seat token，`startHubServer.pulseSeats` 为显式白名单，
-  缺省/空 = 404 关闭。`DSH_HUB_PULSE_SEATS` 可让 dev:team/S4 hub-entry 开启指定席位。
+  `finalDocs` 数（不读正文）；`GET /pulse` 需 seat token，`startHubServer.pulseSeats` 为显式白名单
+  （启动时逐项校 `isRoleId`，非法角色启动即拒，BUG-766），缺省/空 = 404 关闭，非白名单席位调用返 403。
+  `DSH_HUB_PULSE_SEATS` 可让 dev:team/S4 hub-entry 开启指定席位。
 
 ## 备选方案
 

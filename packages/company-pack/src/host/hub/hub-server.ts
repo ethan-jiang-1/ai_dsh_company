@@ -4,6 +4,7 @@
  */
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { timingSafeEqual } from 'node:crypto'
+import { isRoleId } from '../../lib/shared/role-copy.ts'
 import { HubError, HubStore, type HubDocRecord, type HubMessageView, type HubSeatRecord } from './hub-store.ts'
 
 export interface HubServerOptions {
@@ -30,22 +31,60 @@ class HttpError extends Error {
   }
 }
 
+export function formatHubServerUrl(address: { readonly address: string; readonly port: number }): string {
+  const raw = address.address
+  if (raw === '0.0.0.0' || raw === '::ffff:0.0.0.0') return `http://127.0.0.1:${String(address.port)}`
+  if (raw === '::') return `http://[::1]:${String(address.port)}`
+  if (raw.startsWith('::ffff:')) return `http://${raw.slice('::ffff:'.length)}:${String(address.port)}`
+  const host = raw.includes(':') ? `[${raw}]` : raw
+  return `http://${host}:${String(address.port)}`
+}
+
 export async function startHubServer(options: HubServerOptions): Promise<HubServerHandle> {
   if (options.adminToken === '') throw new Error('Hub adminToken must not be empty')
+  if (options.pulseSeats !== undefined) {
+    for (const seat of options.pulseSeats) {
+      if (!isRoleId(seat)) throw new Error(`Hub pulseSeats contains unknown company role: ${seat}`)
+    }
+  }
+  const allowedPulseSeats = new Set(options.pulseSeats ?? [])
   const maxWaitMs = options.maxWaitMs ?? 25_000
+  const shutdown = new AbortController()
   const server = createServer((request, response) => {
-    void handle(request, response, options.store, options.adminToken, maxWaitMs, options.pulseSeats).catch((error: unknown) => {
-      if (error instanceof HttpError) {
-        sendJson(response, error.status, { ok: false, error: { code: 'http', message: error.message } })
-      } else if (error instanceof HubError) {
-        sendJson(response, statusForHubError(error), {
-          ok: false,
-          error: { code: error.code, message: error.message, ...(error.details === undefined ? {} : { details: error.details }) },
-        })
-      } else {
-        sendJson(response, 500, { ok: false, error: { code: 'internal', message: 'hub internal error' } })
-      }
+    const reqAbort = new AbortController()
+    const abortReq = (): void => { reqAbort.abort() }
+    const socket = request.socket
+    const onSocketEnd = (): void => {
+      if (!response.writableEnded) abortReq()
+    }
+    const cleanup = (): void => {
+      shutdown.signal.removeEventListener('abort', abortReq)
+      request.removeListener('aborted', abortReq)
+      socket.removeListener('end', onSocketEnd)
+      socket.removeListener('close', onSocketEnd)
+    }
+    shutdown.signal.addEventListener('abort', abortReq, { once: true })
+    request.once('aborted', abortReq)
+    socket.once('end', onSocketEnd)
+    socket.once('close', onSocketEnd)
+    response.once('close', () => {
+      cleanup()
+      if (!response.writableEnded) abortReq()
     })
+    void handle(request, response, options.store, options.adminToken, maxWaitMs, allowedPulseSeats, reqAbort.signal)
+      .catch((error: unknown) => {
+        if (reqAbort.signal.aborted) return
+        if (error instanceof HttpError) {
+          sendJson(response, error.status, { ok: false, error: { code: 'http', message: error.message } })
+        } else if (error instanceof HubError) {
+          sendJson(response, statusForHubError(error), {
+            ok: false,
+            error: { code: error.code, message: error.message, ...(error.details === undefined ? {} : { details: error.details }) },
+          })
+        } else {
+          sendJson(response, 500, { ok: false, error: { code: 'internal', message: 'hub internal error' } })
+        }
+      })
   })
   await new Promise<void>((resolve, reject) => {
     server.once('error', reject)
@@ -57,9 +96,10 @@ export async function startHubServer(options: HubServerOptions): Promise<HubServ
     throw new Error('Hub server has no TCP port')
   }
   return {
-    url: `http://127.0.0.1:${String(address.port)}`,
+    url: formatHubServerUrl(address),
     port: address.port,
     async close(): Promise<void> {
+      shutdown.abort()
       await new Promise<void>((resolve) => {
         server.close(() => { resolve() })
         server.closeAllConnections()
@@ -74,7 +114,8 @@ async function handle(
   store: HubStore,
   adminToken: string,
   maxWaitMs: number,
-  pulseSeats: readonly string[] | undefined,
+  allowedPulseSeats: ReadonlySet<string>,
+  signal: AbortSignal,
 ): Promise<void> {
   const method = request.method ?? 'GET'
   const url = new URL(request.url ?? '/', 'http://hub.local')
@@ -85,15 +126,17 @@ async function handle(
     return
   }
   if (path === '/pulse' && method === 'GET') {
-    requireSeat(request, store)
-    if ((pulseSeats?.length ?? 0) === 0) {
+    const auth = requireSeat(request, store)
+    if (allowedPulseSeats.size === 0) {
       throw new HttpError(404, 'company pulse is disabled')
     }
+    if (!allowedPulseSeats.has(auth.seat)) {
+      throw new HttpError(403, 'company pulse is not enabled for this seat')
+    }
     const pulse = store.companyPulse()
-    const allowed = new Set(pulseSeats)
     sendJson(response, 200, {
       ok: true,
-      pulse: { ...pulse, seats: pulse.seats.filter(seat => allowed.has(seat.seat)) },
+      pulse: { ...pulse, seats: pulse.seats.filter(seat => allowedPulseSeats.has(seat.seat)) },
     })
     return
   }
@@ -160,7 +203,8 @@ async function handle(
     if (requested !== null && requested !== auth.seat) throw new HttpError(403, 'only the authenticated seat inbox is readable')
     const since = queryNonNegativeInt(url.searchParams.get('since'), 'since', 0)
     const wait = Math.min(queryNonNegativeInt(url.searchParams.get('wait'), 'wait', 0), maxWaitMs)
-    const messages = await waitForInbox(store, auth.seat, since, wait)
+    const messages = await waitForInbox(store, auth.seat, since, wait, signal)
+    if (signal.aborted) return
     sendJson(response, 200, { ok: true, messages, cursor: messages.at(-1)?.seq ?? since })
     return
   }
@@ -181,7 +225,9 @@ async function handle(
     if (action === '' && method === 'GET') {
       const auth = requireSeat(request, store)
       const wait = Math.min(queryNonNegativeInt(url.searchParams.get('wait'), 'wait', 0), maxWaitMs)
-      sendJson(response, 200, { ok: true, message: await waitForMessage(store, id, auth.seat, wait) })
+      const message = await waitForMessage(store, id, auth.seat, wait, signal)
+      if (signal.aborted) return
+      sendJson(response, 200, { ok: true, message })
       return
     }
     if (action === 'claim' && method === 'POST') {
@@ -292,21 +338,37 @@ function sameSecret(left: string, right: string): boolean {
   return a.length === b.length && timingSafeEqual(a, b)
 }
 
-async function waitForInbox(store: HubStore, seat: string, since: number, waitMs: number): Promise<readonly HubMessageView[]> {
+async function waitForInbox(
+  store: HubStore,
+  seat: string,
+  since: number,
+  waitMs: number,
+  signal: AbortSignal,
+): Promise<readonly HubMessageView[]> {
   const deadline = Date.now() + waitMs
   for (;;) {
+    if (signal.aborted) return []
     const messages = store.listMessages({ seat, since })
-    if (messages.length > 0 || Date.now() >= deadline) return messages
-    await sleep(25)
+    const remaining = deadline - Date.now()
+    if (messages.length > 0 || remaining <= 0) return messages
+    await sleepWithSignal(Math.min(25, remaining), signal)
   }
 }
 
-async function waitForMessage(store: HubStore, id: string, seat: string, waitMs: number): Promise<HubMessageView> {
+async function waitForMessage(
+  store: HubStore,
+  id: string,
+  seat: string,
+  waitMs: number,
+  signal: AbortSignal,
+): Promise<HubMessageView | undefined> {
   const deadline = Date.now() + waitMs
   for (;;) {
+    if (signal.aborted) return undefined
     const message = store.getMessage(id, seat)
-    if (isTerminal(message.state) || Date.now() >= deadline) return message
-    await sleep(25)
+    const remaining = deadline - Date.now()
+    if (isTerminal(message.state) || remaining <= 0) return message
+    await sleepWithSignal(Math.min(25, remaining), signal)
   }
 }
 
@@ -398,8 +460,19 @@ function queryNonNegativeInt(raw: string | null, name: string, fallback: number)
   return strictNonNegativeInt(raw, name)
 }
 
-function sleep(ms: number): Promise<void> {
-  return new Promise(resolve => setTimeout(resolve, ms))
+function sleepWithSignal(ms: number, signal: AbortSignal): Promise<void> {
+  if (signal.aborted) return Promise.resolve()
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      signal.removeEventListener('abort', onAbort)
+      resolve()
+    }, ms)
+    const onAbort = (): void => {
+      clearTimeout(timer)
+      resolve()
+    }
+    signal.addEventListener('abort', onAbort, { once: true })
+  })
 }
 
 function sendJson(response: ServerResponse, status: number, payload: unknown): void {

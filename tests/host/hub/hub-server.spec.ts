@@ -3,10 +3,17 @@
 // 负例留证 2026-12-19：decodeURIComponent 未捕 URIError 致 500 且 If-Match/query 用 parseInt 放行 0abc/1.9（BUG-769）；严检后绿。
 // 负例留证 2026-12-19：HTTP 入口缺公司角色、已注册目标与禁自问校验（BUG-770）；HubStore 拒后返 400/404。
 // 负例留证 2026-12-19：GET /docs?prefix= 未转义 LIKE 通配符导致 _/% 越界匹配（BUG-771）；ESCAPE 转义后绿。
+// 负例留证 2026-12-19：长轮询忽略客户端断连持续每 25ms 查 SQLite（BUG-772）；绑定断连与关停 AbortSignal 后绿。
+// 负例留证 2026-12-19：startHubServer 绑非 loopback 地址仍返回 127.0.0.1 URL（BUG-765）；按真实监听地址派生后绿。
 import { createConnection } from 'node:net'
+import { networkInterfaces } from 'node:os'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { HubStore, type HubDocRecord, type HubMessageView } from '../../../packages/company-pack/src/host/hub/hub-store.ts'
-import { startHubServer, type HubServerHandle } from '../../../packages/company-pack/src/host/hub/hub-server.ts'
+import {
+  formatHubServerUrl,
+  startHubServer,
+  type HubServerHandle,
+} from '../../../packages/company-pack/src/host/hub/hub-server.ts'
 
 const ADMIN = 'admin-secret'
 let store: HubStore
@@ -145,6 +152,67 @@ describe('S2 Hub HTTP auth and messages', () => {
     expect((await json('/notices', {
       method: 'POST', body: JSON.stringify({ to: 'cmo', threadKey: 't1', body: 'missing' }),
     }, 'ceo-token')).status).toBe(404)
+  })
+
+  it('BUG-772：长轮询在客户端 abort 后 50ms 内停止查询 SQLite 且关停零残留', async () => {
+    const first = await create('ceo-token')
+    let listCalls = 0
+    let getCalls = 0
+    const origList = store.listMessages.bind(store)
+    const origGet = store.getMessage.bind(store)
+    store.listMessages = (input) => { listCalls += 1; return origList(input) }
+    store.getMessage = (id, seat) => { getCalls += 1; return origGet(id, seat) }
+
+    const ac1 = new AbortController()
+    const ac2 = new AbortController()
+    const p1 = fetch(`${server.url}/messages?since=99&wait=5000`, {
+      headers: { authorization: 'Bearer cfo-token' },
+      signal: ac1.signal,
+    }).catch(() => undefined)
+    const p2 = fetch(`${server.url}/messages/${first.id}?wait=5000`, {
+      headers: { authorization: 'Bearer ceo-token' },
+      signal: ac2.signal,
+    }).catch(() => undefined)
+
+    await new Promise(resolve => setTimeout(resolve, 60))
+    ac1.abort()
+    ac2.abort()
+    await Promise.all([p1, p2])
+    await new Promise(resolve => setTimeout(resolve, 30))
+    const listAtAbort = listCalls
+    const getAtAbort = getCalls
+    await new Promise(resolve => setTimeout(resolve, 180))
+    expect(listCalls).toBe(listAtAbort)
+    expect(getCalls).toBe(getAtAbort)
+  })
+
+  it('BUG-765：formatHubServerUrl 与真实监听地址一致（含非 loopback IPv4 与 0.0.0.0）', async () => {
+    expect(formatHubServerUrl({ address: '0.0.0.0', port: 3000 })).toBe('http://127.0.0.1:3000')
+    expect(formatHubServerUrl({ address: '::', port: 3000 })).toBe('http://[::1]:3000')
+    expect(formatHubServerUrl({ address: '::ffff:0.0.0.0', port: 3000 })).toBe('http://127.0.0.1:3000')
+    expect(formatHubServerUrl({ address: '192.168.71.184', port: 3000 })).toBe('http://192.168.71.184:3000')
+    expect(formatHubServerUrl({ address: '::1', port: 3000 })).toBe('http://[::1]:3000')
+
+    const wildcard = await startHubServer({ store, adminToken: ADMIN, host: '0.0.0.0', port: 0 })
+    try {
+      expect((await fetch(`${wildcard.url}/health`)).status).toBe(200)
+    } finally {
+      await wildcard.close()
+    }
+
+    const nonLoopback = Object.values(networkInterfaces())
+      .flat()
+      .find(item => item !== undefined && item.family === 'IPv4' && !item.internal)
+      ?.address
+    if (nonLoopback !== undefined) {
+      const bound = await startHubServer({ store, adminToken: ADMIN, host: nonLoopback, port: 0 })
+      try {
+        expect(bound.url).toBe(`http://${nonLoopback}:${String(bound.port)}`)
+        expect((await fetch(`${bound.url}/health`)).status).toBe(200)
+      } finally {
+        await bound.close()
+      }
+    }
   })
 })
 
