@@ -1,11 +1,16 @@
 # fixed_bugs/ · 已修复缺陷卡（L0 热池）
 
-从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 113 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
+从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 118 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
 
 ## L0 热池清单（按编号倒序）
 
 | BUG | 状态 | opened | 标题 |
 |---|---|---|---|
+| [BUG-764](BUG-764-hub-entry-resets-seat-epoch-to-1-on-restart.md) | 已修 | 2026-12-19 | BUG-764：hub-entry 启动硬编码 seatEpoch: 1 导致重启后回退轮换纪元并复活旧 token |
+| [BUG-763](BUG-763-compose-no-healthcheck-and-hub-duty-tight-retry.md) | 已修 | 2026-12-19 | BUG-763：compose 缺少 Hub healthcheck 且 hub-duty 以 100ms 固定间隔紧循环报错 |
+| [BUG-762](BUG-762-node-entry-overwrites-collaboration-json-on-boot.md) | 已修 | 2026-12-19 | BUG-762：node-entry 每次启动无条件覆盖 collaboration.json 抹除已同步的 Hub 席位快照 |
+| [BUG-761](BUG-761-docker-image-missing-linux-system-node.md) | 已修 | 2026-12-19 | BUG-761：S4-local Linux 镜像缺失 linux-arm64 原生 system.node 导致全员 team-mode 自动启用跳过 |
+| [BUG-760](BUG-760-container-recreate-writer-lease-pid-collision.md) | 已修 | 2026-12-19 | BUG-760：容器重建后 writer lease 残留与 PID 复用导致 5/6 席位永久 dataBlocked |
 | [BUG-759](BUG-759-startup-trigger-not-first-injectable-surface.md) | 已修 | 2026-12-19 | BUG-759：启动口令不在首个可注入面：「启动一下这个插件」先弹三张技术授权卡 |
 | [BUG-758](BUG-758-e2e-clean-deletes-running-team-sim.md) | 已修 | 2026-12-18 | BUG-758：`pnpm e2e:clean --apply` 删除整个 runtime/e2e，运行中的 team-sim 会被一并删除 |
 | [BUG-757](BUG-757-company-disk-independence-gate-missing.md) | 已修 | 2026-12-18 | BUG-757：公司盘独立性无启动门禁：节点/值班投影盘可嵌在 boot 或已初始化祖先盘下而被错锚 |

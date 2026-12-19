@@ -10,11 +10,6 @@
 
 | 缺陷卡 | 严重级 | 状态 | 一句话 |
 |---|---|---|---|
-| [BUG-760](BUG-760-container-recreate-writer-lease-pid-collision.md) | P0 | 修复就绪 | 容器重建后 writer lease 残留与 PID 复用导致 5/6 席位永久 dataBlocked |
-| [BUG-761](BUG-761-docker-image-missing-linux-system-node.md) | P1 | 修复就绪 | S4-local Linux 镜像缺 linux-arm64 system.node，6 席 team-mode 自动启用跳过 |
-| [BUG-762](BUG-762-node-entry-overwrites-collaboration-json-on-boot.md) | P1 | 修复就绪 | node-entry 每次启动无条件覆盖 collaboration.json，抹除已同步 Hub 席位快照 |
-| [BUG-763](BUG-763-compose-no-healthcheck-and-hub-duty-tight-retry.md) | P2 | 修复就绪 | compose 缺 Hub healthcheck 且 hub-duty 固定 100ms 紧循环报错 |
-| [BUG-764](BUG-764-hub-entry-resets-seat-epoch-to-1-on-restart.md) | P1 | 修复就绪 | hub-entry 启动硬编码 seatEpoch: 1，重启回退轮换纪元并复活旧 token |
 | [BUG-765](BUG-765-hub-server-url-hardcoded-loopback.md) | P2 | 修复就绪 | startHubServer 绑定非 loopback 地址时 server.url 仍硬编码 127.0.0.1 |
 | [BUG-766](BUG-766-hub-pulse-unvalidated-seats-and-open-caller.md) | P2 | 修复就绪 | Hub /pulse 未校验 pulseSeats 角色且非白名单席位可读全局 finalDocs |
 | [BUG-767](BUG-767-hub-readjson-chunk-utf8-corruption-and-limit-bypass.md) | P1 | 修复就绪 | Hub readJson 逐块 String(chunk) 损坏跨分片中文并绕过 2MB 字节上限 |
@@ -28,8 +23,8 @@
 
 | 组 | 卡 | 共同根因（证据） | 修法（唯一事实源） | 顺序 | 留痕与验证 |
 |---|---|---|---|---|---|
-| A | BUG-760 / BUG-761 | 容器锁身份仅看 `(pid, mtime<=120s)` 误撞低 PID；镜像带宿主 `darwin-arm64/system.node` 且 `--ignore-scripts` | `lease.ts` 增加 `procStartToken`（Linux `/proc` + `hostname`，可注入）；`.dockerignore` 排除 `packages/*/bin/`，`Dockerfile` 调上游 `build.ts --host-addon-only` | 1 | `commit`；`lease.spec.ts` + `deploy-assets.spec.ts` |
-| B | BUG-764 / BUG-762 / BUG-763 | 部署入口重启覆写权威状态 + 无健康检查/退避 | `registerSeat` 禁纪元回退且 `hub-entry` 仅初始化缺失席位；`node-entry` 保留既有 `seats`；`compose.yaml` 补 `/health`、`hub-duty` 指数退避 | 2 | `BUG-764` 同步 `2026-12-18-company-hub.md`，余 `commit`；`hub-store.spec.ts` + `deploy-assets.spec.ts` + `hub-duty.spec.ts` |
+| A（已归档） | BUG-760 / BUG-761 | 容器锁身份仅看 `(pid, mtime<=120s)` 误撞低 PID；镜像带宿主 `darwin-arm64/system.node` 且 `--ignore-scripts` | `lease.ts` 增 `procStartToken`；`.dockerignore` 排 `packages/*/bin/`，`Dockerfile` 调 `build.ts --host-addon-only` | 1 | 已修：`5955144b`（复审 `bccdff4d`）；待组 E 真栈实证 |
+| B（已归档） | BUG-764 / BUG-762 / BUG-763 | 部署入口重启覆写权威状态 + 无健康检查/退避 | `registerSeat` 禁纪元回退且 `hub-entry` 仅初始化缺失席位；`node-entry` 保留既有 `seats`；`compose.yaml` 补 `/health`、`hub-duty` 指数退避 | 2 | 已修：`d4733762`（复审 `bccdff4d`） |
 | C | BUG-767 / BUG-768 / BUG-769 | `hub-server.ts` 入站缺字节流累积与严格标量解析 | `readJson` 累积 `Buffer[]` 并按真实字节限 2MB；`PUT /docs` 允许 `""` 且 `deleted: true` 可省 `text`；`URIError`→400、`/^\d+$/u` 严检 | 3 | `commit`；`hub-server.spec.ts` |
 | D | BUG-770 / BUG-771 | `hub-store.ts` 写入口与前缀查询缺边界校验 | 三写入口校验 `isRoleId`/已注册目标/禁自咨询；`listDocs` 转义 `\`/`%`/`_` 并用 `ESCAPE` | 4 | `BUG-770` 同步 `2026-12-18-company-hub.md`，余 `commit`；`hub-store.spec.ts` + `hub-server.spec.ts` |
 | E | BUG-772 / BUG-765 / BUG-766 | 长轮询断连泄漏、硬编码 `127.0.0.1` URL、`/pulse` 未校角色/白名单 | 长轮询绑 `close`/`shutdown` `AbortSignal`；按真实 `address` 派生 `url`；`pulseSeats` 校 `isRoleId` 且非白名单 403；重建 S4-local 七容器总验 | 5 | `BUG-766` 同步 `2026-12-18-company-hub.md`，余 `commit`；`hub-server.spec.ts` + `hub-pulse.spec.ts` + 真栈 |

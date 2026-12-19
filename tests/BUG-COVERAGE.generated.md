@@ -7,10 +7,10 @@
 
 | 指标 | 数量 |
 |---|---|
-| 已修卡 | 710 |
-| 有具名守卫 | 605 |
+| 已修卡 | 715 |
+| 有具名守卫 | 610 |
 | 无具名守卫 | 105 |
-| 覆盖率 | 85.2% |
+| 覆盖率 | 85.3% |
 
 ## 守卫 → 事故（反查，按承接事故数倒序）
 
@@ -63,6 +63,7 @@
 | tests/host/commands/settings-command.spec.ts | 5 | 121、133、338、511、677 |
 | tests/host/cultivation/cultivation-regressions.spec.ts | 5 | 708、709、710、711、712 |
 | tests/host/delegation/subagent-retry.spec.ts | 5 | 045、053、344、501、715 |
+| tests/host/run-bundle/lease.spec.ts | 5 | 124、254、345、653、760 |
 | tests/presets/presets.spec.ts | 5 | 021、055、430、442、521 |
 | tests/tools/deliverables-audit.spec.ts | 5 | 008、019、028、286、422 |
 | tests/checks/fix-evidence.test.ts | 4 | 177、178、181、182 |
@@ -82,12 +83,12 @@
 | tests/host/prompt/delegation-contracts.spec.ts | 4 | 072、077、079、470 |
 | tests/host/prompt/handbook.spec.ts | 4 | 047、342、470、683 |
 | tests/host/run-bundle/bundle-manifest.spec.ts | 4 | 148、255、256、279 |
-| tests/host/run-bundle/lease.spec.ts | 4 | 124、254、345、653 |
 | tests/host/workspace/session-company-root.spec.ts | 4 | 509、689、694、706 |
 | tests/lib/delegation/delegation-tree.spec.ts | 4 | 555、584、598、621 |
 | tests/lib/docs/markdown-shape.property.spec.ts | 4 | 152、181、380、503 |
 | tests/presets/network-channel.spec.ts | 4 | 425、426、427、428 |
 | tests/tools/browser-audit.spec.ts | 4 | 631、638、655、666 |
+| tests/tools/deploy-assets.spec.ts | 4 | 761、762、763、764 |
 | tests/tools/quality-loop.spec.ts | 4 | 056、059、682、705 |
 | tests/client/company-ui-journeys.spec.ts | 3 | 562、564、573 |
 | tests/client/cultivation/cultivation-context-picker.spec.ts | 3 | 366、396、400 |
@@ -167,6 +168,7 @@
 | tests/content/doc-examples-contract.spec.ts | 1 | 519 |
 | tests/evidence/surface-matrix.spec.ts | 1 | 052 |
 | tests/host/commands/blocked-text.spec.ts | 1 | 326 |
+| tests/host/company-node/hub-duty.spec.ts | 1 | 763 |
 | tests/host/contract/cultivation-skill-loader.spec.ts | 1 | 709 |
 | tests/host/contract/structure-agreement.spec.ts | 1 | 181 |
 | tests/host/cultivation/revoke-journal.spec.ts | 1 | 033 |
@@ -174,6 +176,7 @@
 | tests/host/delegation/duty-tool-guard.spec.ts | 1 | 756 |
 | tests/host/delegation/no-progress-gate.spec.ts | 1 | 756 |
 | tests/host/delegation/workflow-runs.spec.ts | 1 | 126 |
+| tests/host/hub/hub-store.spec.ts | 1 | 764 |
 | tests/host/index/host-loader-and-testkit.spec.ts | 1 | 030 |
 | tests/host/index/inject-reentrancy.spec.ts | 1 | 074 |
 | tests/host/prompt/language-policy.spec.ts | 1 | 713 |
@@ -946,3 +949,8 @@
 | 757 | 2026-12-18 | tests/host/workspace/company-disk-independence.spec.ts |
 | 758 | 2026-12-18 | tests/tools/e2e-runtime.spec.ts |
 | 759 | 2026-12-19 | tests/tools/window-contract.spec.ts |
+| 760 | 2026-12-19 | tests/host/run-bundle/lease.spec.ts |
+| 761 | 2026-12-19 | tests/tools/deploy-assets.spec.ts |
+| 762 | 2026-12-19 | tests/tools/deploy-assets.spec.ts |
+| 763 | 2026-12-19 | tests/host/company-node/hub-duty.spec.ts；tests/tools/deploy-assets.spec.ts |
+| 764 | 2026-12-19 | tests/host/hub/hub-store.spec.ts；tests/tools/deploy-assets.spec.ts |
