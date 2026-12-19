@@ -65,6 +65,9 @@ request id 时“重试 vs 新问题”；结果 ack 的 at-least-once/at-most-o
   只额外放行本席 duty 盘 `.dsh-company/deliverables/<slug>/drafts/<self>.md` 的 `write`/`edit`，
   路径由 pre-execute 再校验（`final.md`/meta/其他角色/越界均拒）；`dev:team --draft-roles <roles>`
   只给指定节点写该字段。
+- **Hub 单文件备份**：`tools/dev/hub-backup.ts` 用 Node 24 `node:sqlite backup()` 做在线一致性快照
+  （包含 WAL 内容，不手抄 `-wal`/`-shm`）；从 `team.json.hub.dbPath` 或 `--db` 找 DB，默认写
+  `runtime/deploy/backups/hub-<stamp>.sqlite`（0600）。
 
 ## 备选方案
 
@@ -86,8 +89,8 @@ request id 时“重试 vs 新问题”；结果 ack 的 at-least-once/at-most-o
 - 付出：每个 provider 调用多一次 Hub claim + 至少一次 ack；Hub 是额外进程/DB（dev:team 负责）；
   provider ack 之后父会话崩溃的窄窗口丢答复；S2 无 120s 硬超时，需要前台展示久未答；本地
   collaboration 快照可能落后 Hub seats，重启前不能热切路由。
-- 未覆盖（后续 S2-C/S3）：`interface.md` 公开计数/勾选标题、UI「找我的事」与签字、在线心跳展示、
-  Hub 单文件备份。S1 直连认证不包含这些 S2 能力。
+- 未覆盖（后续 S2-C/S3）：`interface.md` 公开计数/勾选标题、UI「找我的事」与签字、在线心跳展示。
+  S1 直连认证不包含这些 S2 能力。
 - S1 的 120s timeout / 单线程串行 / generation 归档轮转仍是 S1 直连的边界；S2 不复用它们冒充
   持久 claim/ack/cancel。
 
@@ -103,6 +106,8 @@ request id 时“重试 vs 新问题”；结果 ack 的 at-least-once/at-most-o
 - `tests/host/fs/safe-file.spec.ts`：只列普通非软链文件、写前祖先软链拒绝。
 - `tests/host/company-node/duty-tools.spec.ts` / `duty-agent.spec.ts`：draft 自席路径放行、越界拒绝，
   waterfall 真接线；`tests/tools/team.spec.ts` 与 collaboration parser 覆盖 `tier1Scope` 字段。
+- `tests/tools/hub-backup.spec.ts`：打开着 WAL Hub 的在线备份可读且 seat token 仍可鉴权；缺源 DB
+  明确报错。
 - `checks/lanes/preset.entry.ts` 的 S2 阶段：真实 dev:team 三节点 + Hub + CEO→CFO Hub consult ack +
   docs 同步 3 节点 owner/duty 投影 + stale If-Match 409 + CEO interface.md push。
 - 真 key 认证：`tools/dev/company-node-certification.ts --mode s2` 的 draft 模式证据与 driver 修正见

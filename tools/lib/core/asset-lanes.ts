@@ -318,7 +318,7 @@ export const SURFACE_RULES: SurfaceRule[] = [
     globs: [
       'packages/company-pack/src/**/README.md',
       'checks/README.md', 'checks/AGENTS.md', 'checks/INDEX.generated.md', 'checks/lib/**/*.md',
-      'tools/README.md', 'probes/README.md',
+      'tools/README.md', 'tools/AGENTS.md', 'tools/deploy/**/*.md', 'probes/README.md',
       'tests/README.md', 'tests/AGENTS.md', 'tests/failure-classes.md',
       'tests/CENSUS.generated.md', 'tests/BUG-COVERAGE.generated.md', 'tests/fixtures/README.md',
     ],
