@@ -23,6 +23,7 @@ Status: implemented
 - 根 `AGENTS.md` 顶部「启动口令（零审批）」：触发词、第一动作（`source tools/dev/env.sh && pnpm window --detach`；重启 `--restart --detach`）、不先调 `plugin_manager` / `cordis_inspect` / `orient` 也不加载 `dsh-doc`、不传 `sandbox_permissions`、交付行与首屏。
 - `web-window-ops` 的 `description` 带同一触发词与「零审批」——它出现在会话的 available_skills 目录里，模型不必先读正文才认得。
 - `tests/tools/window-contract.spec.ts` 钉住两处都有触发词与零审批。
+- 模型可见面变：`snapshots/replay/company-vp-eng-prd-gate/replay/session.v4.jsonl` 用 authored keyless `--refresh` 同 diff 刷新（workspace oracle 未重写），随后该场景重放绿。
 - `AGENTS.md` 的 `doc-budget` 上限 7680B → 8192B 的处置次序：① 搬——启动细则已在 demo-scenes / skill，但触发词只能住首个可注入面 `AGENTS.md`（本轮根因）；② 压——删旧第 5 行重复描述、口令块拆两行过 350 字墙后仍 8003B；③ 提额——按 12-17 先例留证。
 
 ## 备选方案
@@ -50,4 +51,5 @@ Status: implemented
 ## 验证
 
 - `pnpm test tests/tools/window-contract.spec.ts`：删掉 AGENTS.md 或 skill description 的启动词 → 红；接回 → 绿。
+- `pnpm exec tsx checks/lanes/replay.e2e.ts --scenario company-vp-eng-prd-gate`：刷新前归一化日志红；authored `--refresh` 后绿。
 - `pnpm verify`：`doc-budget`（AGENTS 8192 上限）/ `notes-format` / `md-links` 全绿。

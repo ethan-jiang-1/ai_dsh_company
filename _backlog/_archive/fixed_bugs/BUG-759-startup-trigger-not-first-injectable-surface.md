@@ -55,7 +55,7 @@ pnpm test tests/tools/window-contract.spec.ts
 
 ## 修复证据
 
-- 改动面：`AGENTS.md`、`.agents/skills/web-window-ops/SKILL.md`、`docs/guides/demo-scenes.md`、`tests/tools/window-contract.spec.ts`、`checks/gates/doc-budget.ts`、`tests/BUG-COVERAGE.generated.md`
+- 改动面：`AGENTS.md`、`.agents/skills/web-window-ops/SKILL.md`、`docs/guides/demo-scenes.md`、`tests/tools/window-contract.spec.ts`、`checks/gates/doc-budget.ts`、`tests/BUG-COVERAGE.generated.md`、`snapshots/replay/company-vp-eng-prd-gate/replay/session.v4.jsonl`
 - 红：临时删掉 AGENTS.md / skill description 的触发词后 `pnpm test tests/tools/window-contract.spec.ts` → 1 failed / 10 passed（`expect(text).toContain('启动一下这个插件')` 断言红）
 - 绿：接回触发词后 `pnpm test tests/tools/window-contract.spec.ts` → 1 file / 11 tests passed
 - 提交：commit 08c04aaebe64
