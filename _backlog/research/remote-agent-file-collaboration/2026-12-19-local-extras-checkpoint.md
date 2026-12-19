@@ -29,3 +29,13 @@ intent: 盘点 S4-local 与 S2/S3 宽口径附带项已完成/剩余，供下一
 
 - `pnpm dup` 仍报 6 个既有 clone（都在 S2/S3 未改文件），不是本轮新增；verify 不依赖它。
 - S4-local 不是 S4-cloud 认证；device-hub 仅做过审计，尚未接入。
+
+## 最终 Demo E2E（2026-12-19）
+
+- `docker compose ... up -d --build` 从当前代码重建：company-s4-hub + 六席共 7 容器 Up，
+  端口 3180–3186 仅 127.0.0.1。
+- 无头浏览器逐个打开六个节点：每个节点「高管班子」均为 1 个 `self` + 5 个 `remote`，
+  六席齐全，page error 0。
+- S4-local Hub `GET /seats`（CEO token）HTTP 200，返回
+  `["ceo","cfo","cmo","coo","vp-eng","vp-sales"]`。
+- `tsx checks/lanes/preset.entry.ts`：`preset-smoke: ALL PASS`（S1/S2/S3 keyless 阶段全过）。
