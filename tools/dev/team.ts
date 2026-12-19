@@ -351,7 +351,16 @@ async function main(): Promise<void> {
     hubDbPath = join(hubDir, 'hub.sqlite')
     const companyId = `dev-team-${randomBytes(4).toString('hex')}`
     hubStore = new HubStore({ dbPath: hubDbPath, companyId })
-    hubServer = await startHubServer({ store: hubStore, adminToken: randomBytes(32).toString('hex'), port: 0 })
+    const pulseSeats = (process.env.DSH_HUB_PULSE_SEATS ?? '')
+      .split(',')
+      .map(seat => seat.trim())
+      .filter(seat => seat !== '')
+    hubServer = await startHubServer({
+      store: hubStore,
+      adminToken: randomBytes(32).toString('hex'),
+      port: 0,
+      ...(pulseSeats.length === 0 ? {} : { pulseSeats }),
+    })
     hub = { url: hubServer.url, companyId }
     for (const node of nodes) {
       const hubToken = randomBytes(32).toString('hex')

@@ -71,6 +71,9 @@ request id 时“重试 vs 新问题”；结果 ack 的 at-least-once/at-most-o
 - **席位快照以 Hub 为准**：节点 boot 时若 collaboration 有 hub 且 `COMPANY_HUB_TOKEN` 存在，
   `syncHubSeatSnapshot` 调 Hub `GET /seats`，用权威 seats 替换本地 remote seats（跳过 self/未知/
   空 endpoint），保留 hub/tier1Scope；Hub 不可达只告警并保留旧快照；同步在 `registerCompanySeats` 前。
+- **公司脉搏（元数据，默认关）**：`HubStore.companyPulse()` 只聚合每席 consult/pending 数与
+  `finalDocs` 数（不读正文）；`GET /pulse` 需 seat token，`startHubServer.pulseSeats` 为显式白名单，
+  缺省/空 = 404 关闭。`DSH_HUB_PULSE_SEATS` 可让 dev:team/S4 hub-entry 开启指定席位。
 
 ## 备选方案
 
@@ -113,6 +116,8 @@ request id 时“重试 vs 新问题”；结果 ack 的 at-least-once/at-most-o
   明确报错。
 - `tests/host/company-node/hub-seat-sync.spec.ts`：Hub /seats 替换本地快照、鉴权 header、Hub 不可达
   不改文件、无 hub 不 fetch；`tests/lib/company/collaboration-seats.spec.ts` 覆盖纯合并 helper。
+- `tests/host/hub/hub-pulse.spec.ts`：默认关闭返回 404；白名单开启只返回元数据（consults/pending/
+  finalDocs）且不泄漏 message 正文。
 - `checks/lanes/preset.entry.ts` 的 S2 阶段：真实 dev:team 三节点 + Hub + CEO→CFO Hub consult ack +
   docs 同步 3 节点 owner/duty 投影 + stale If-Match 409 + CEO interface.md push。
 - 真 key 认证：`tools/dev/company-node-certification.ts --mode s2` 的 draft 模式证据与 driver 修正见

@@ -69,6 +69,8 @@ bash tools/deploy/restore-local.sh runtime/deploy/backups/s4-local-<stamp>.tgz -
 - `runtime/deploy/s4-local.env` 是唯一 token/API key 文件（0600、gitignored）；`prepare-env.ts` 只写不打印。
 - `compose.yaml` **不写 TLS**，节点 `--host` 取容器 NIC IP，`--public-url`/`--trusted-host` 由 compose
   env 传入；节点入口拒绝 `0.0.0.0`。
+- 公司脉搏默认关；需要 Hub 元数据面时在 env 设 `DSH_HUB_PULSE_SEATS=ceo,cfo`（只返回白名单席位，
+  不含正文）；不设则 `GET /pulse` 404。
 - `Dockerfile` 在镜像内做 root + vendor 两套 `pnpm install`，再构建 `company-pack`；不复制
   `node_modules` / `runtime` / `.git`（见根 `.dockerignore`）。
 - 镜像名 `dsh-company-s4:local`；容器名固定为 `company-s4-*`，**看名字就知道是谁**。

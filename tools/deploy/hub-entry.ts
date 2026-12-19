@@ -27,6 +27,10 @@ const roles = (process.env.DSH_HUB_SEAT_ROLES ?? 'ceo,cfo,cmo')
   .filter(role => role !== '')
 
 if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('s4-hub: bad DSH_HUB_PORT')
+const pulseSeats = (process.env.DSH_HUB_PULSE_SEATS ?? '')
+  .split(',')
+  .map(seat => seat.trim())
+  .filter(seat => seat !== '')
 mkdirSync(dirname(dbPath), { recursive: true })
 const store = new HubStore({ dbPath, companyId })
 for (const role of roles) {
@@ -39,7 +43,10 @@ for (const role of roles) {
     seatEpoch: 1,
   })
 }
-const server = await startHubServer({ store, adminToken, port, host })
+const server = await startHubServer({
+  store, adminToken, port, host,
+  ...(pulseSeats.length === 0 ? {} : { pulseSeats }),
+})
 console.log(`s4-hub: ready ${server.url} company=${companyId} seats=${roles.join(',')}`)
 let stopping = false
 const stop = (): void => {

@@ -12,6 +12,8 @@ export interface HubServerOptions {
   readonly port?: number
   readonly host?: string
   readonly maxWaitMs?: number
+  /** Opt-in seats for GET /pulse; omitted/empty = company pulse disabled. */
+  readonly pulseSeats?: readonly string[]
 }
 
 export interface HubServerHandle {
@@ -32,7 +34,7 @@ export async function startHubServer(options: HubServerOptions): Promise<HubServ
   if (options.adminToken === '') throw new Error('Hub adminToken must not be empty')
   const maxWaitMs = options.maxWaitMs ?? 25_000
   const server = createServer((request, response) => {
-    void handle(request, response, options.store, options.adminToken, maxWaitMs).catch((error: unknown) => {
+    void handle(request, response, options.store, options.adminToken, maxWaitMs, options.pulseSeats).catch((error: unknown) => {
       if (error instanceof HttpError) {
         sendJson(response, error.status, { ok: false, error: { code: 'http', message: error.message } })
       } else if (error instanceof HubError) {
@@ -72,6 +74,7 @@ async function handle(
   store: HubStore,
   adminToken: string,
   maxWaitMs: number,
+  pulseSeats: readonly string[] | undefined,
 ): Promise<void> {
   const method = request.method ?? 'GET'
   const url = new URL(request.url ?? '/', 'http://hub.local')
@@ -79,6 +82,19 @@ async function handle(
 
   if (path === '/health' && method === 'GET') {
     sendJson(response, 200, { ok: true })
+    return
+  }
+  if (path === '/pulse' && method === 'GET') {
+    requireSeat(request, store)
+    if ((pulseSeats?.length ?? 0) === 0) {
+      throw new HttpError(404, 'company pulse is disabled')
+    }
+    const pulse = store.companyPulse()
+    const allowed = new Set(pulseSeats)
+    sendJson(response, 200, {
+      ok: true,
+      pulse: { ...pulse, seats: pulse.seats.filter(seat => allowed.has(seat.seat)) },
+    })
     return
   }
   if (path === '/seats' && method === 'POST') {

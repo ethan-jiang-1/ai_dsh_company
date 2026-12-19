@@ -75,6 +75,17 @@ export interface HubDocRecord {
   readonly text?: string
 }
 
+export interface HubPulseSeat {
+  readonly seat: string
+  readonly consults: number
+  readonly pending: number
+}
+
+export interface HubPulse {
+  readonly seats: readonly HubPulseSeat[]
+  readonly finalDocs: number
+}
+
 export interface HubStoreOptions {
   readonly dbPath: string
   readonly companyId: string
@@ -196,6 +207,23 @@ export class HubStore {
       updatedAt: Number(row.updated_at),
       ...(isNil(row.last_seen) ? {} : { lastSeen: Number(row.last_seen) }),
     }))
+  }
+
+  /** Company-wide metadata only: per-seat consult/pending counts and final doc count. */
+  companyPulse(): HubPulse {
+    const seats = this.listSeats().map((seat) => {
+      const consults = this.db.prepare(
+        "SELECT COUNT(*) AS c FROM messages WHERE company_id = ? AND to_seat = ? AND kind = 'consult'",
+      ).get(this.companyId, seat.seat) as Row
+      const pending = this.db.prepare(
+        "SELECT COUNT(*) AS c FROM messages WHERE company_id = ? AND to_seat = ? AND kind = 'consult' AND state IN ('pending', 'claimed')",
+      ).get(this.companyId, seat.seat) as Row
+      return { seat: seat.seat, consults: Number(consults.c), pending: Number(pending.c) }
+    })
+    const finalDocs = this.db.prepare(
+      "SELECT COUNT(*) AS c FROM docs WHERE company_id = ? AND deleted = 0 AND path LIKE '%deliverables/%/final.md'",
+    ).get(this.companyId) as Row
+    return { seats, finalDocs: Number(finalDocs.c) }
   }
 
   claimOrSubscribe(input: ClaimOrSubscribeInput): HubMessageView {
