@@ -13,4 +13,5 @@ notes
 docs
 checks
 probes
+vendor/dsh/native/system/packages/*/bin/
 **/.DS_Store

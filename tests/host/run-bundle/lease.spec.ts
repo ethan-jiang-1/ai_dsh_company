@@ -1,12 +1,13 @@
 // 负例留证 2026-11-13：EEXIST 后直接 read/unlink ⇒ 目录锁报 generic 竞争（BUG-124）；lstat 分类即绿。
 // 负例留证 2026-11-18：不可读 live lease 被当 stale 删除并抢占（BUG-254）；读失败 fail-closed 后绿。
 // 负例留证 2026-11-23：重入分支 release 漏掉 clearInterval ⇒ BUG-345（first 先释放、second 后释放时心跳定时器永久泄漏）红；抽出共享 releaseLease 即绿。BUG-345
+// 负例留证 2026-12-19：容器重建/重启在 120s 内复用低位 PID 时仅凭 isAlive+mtime 误判另一个 writer 锁死 dataBlocked（BUG-760）；校验 procStartToken 后异实例接管、同实例仍拒。
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import { blockedCompanyText } from '../../../packages/company-pack/src/host/commands/blocked-text.ts'
-import { acquireCompanyLease, leasePath, touchLease } from '../../../packages/company-pack/src/host/run-bundle/lease.ts'
+import { acquireCompanyLease, leasePath, parseLinuxProcStartTicks, touchLease } from '../../../packages/company-pack/src/host/run-bundle/lease.ts'
 
 describe('同 home writer lease（2026-10-27 R2）', () => {
   it('同进程可重入；全部 release 后锁文件消失', () => {
@@ -179,6 +180,53 @@ describe('BUG-653：lease 失败原因不含主机路径', () => {
       expect(blocked).not.toContain(home)
     } finally {
       chmodSync(dirname(path), 0o755)
+      rmSync(home, { recursive: true, force: true })
+    }
+  })
+})
+
+describe('BUG-760：容器重建/重启低位 PID 复用锁接管', () => {
+  it('BUG-760：parseLinuxProcStartTicks 正确提取含空格/括号 comm 后的 starttime 字段', () => {
+    const statLine = '14 (node (esbuild)) S 1 1 1 0 -1 4194304 100 0 0 0 1 1 0 0 20 0 1 0 985600 12345 100'
+    expect(parseLinuxProcStartTicks(statLine)).toBe('985600')
+    expect(parseLinuxProcStartTicks('malformed')).toBeUndefined()
+  })
+
+  it('BUG-760：锁新鲜且 PID 存活但 procStartToken 不一致时立即接管；一致时仍拒绝', () => {
+    const home = mkdtempSync(join(tmpdir(), 'lease-760-'))
+    try {
+      const path = leasePath(home)
+      writeFileSync(path, JSON.stringify({
+        schema: 1,
+        pid: process.ppid,
+        token: 'old-container',
+        startedAt: new Date().toISOString(),
+        procStartToken: 'containerA:100:500',
+      }))
+      const blocked = acquireCompanyLease(
+        home,
+        new Date(),
+        process.pid,
+        undefined,
+        targetPid => (targetPid === process.ppid ? 'containerA:100:500' : 'containerA:100:550'),
+      )
+      expect(blocked.acquired).toBe(false)
+      if (!blocked.acquired) expect(blocked.reason).toContain('另一个 writer')
+
+      const takeover = acquireCompanyLease(
+        home,
+        new Date(),
+        process.pid,
+        undefined,
+        targetPid => (targetPid === process.ppid ? 'containerB:200:900' : 'self:200:950'),
+      )
+      expect(takeover.acquired).toBe(true)
+      if (!takeover.acquired) return
+      expect(takeover.warning).toContain('stale')
+      const onDisk = JSON.parse(readFileSync(path, 'utf8')) as { readonly procStartToken?: unknown }
+      expect(onDisk.procStartToken).toBe('self:200:950')
+      takeover.release()
+    } finally {
       rmSync(home, { recursive: true, force: true })
     }
   })

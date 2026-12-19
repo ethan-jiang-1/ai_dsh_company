@@ -1,3 +1,5 @@
+// 负例留证 2026-12-19：镜像拷入宿主 darwin system.node 且跳过 Linux 原生构建致 6 席缺 system.node（BUG-761）；
+//   .dockerignore 排除预编译 bin 且 Dockerfile 调 build.ts --host-addon-only 后绿。
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { parse } from 'yaml'
@@ -90,5 +92,17 @@ describe('S4-cloud TLS template', () => {
     expect(caddy).toContain('header_up Host {host}')
     expect(caddy).toContain('import dsh_node ceo:3000')
     expect(caddy).toContain('import dsh_node coo:3000')
+  })
+})
+
+describe('BUG-761：S4-local 镜像原生 system.node 构建', () => {
+  it('BUG-761：.dockerignore 排除宿主预编译 system.node 且 Dockerfile 构建目标平台原生 addon', () => {
+    const dockerignore = readFileSync(join(ROOT, '.dockerignore'), 'utf8')
+    const dockerfile = readFileSync(join(ROOT, 'tools/deploy/Dockerfile'), 'utf8')
+    expect(dockerignore).toContain('vendor/dsh/native/system/packages/*/bin/')
+    const buildIdx = dockerfile.indexOf('vendor/dsh/native/system/scripts/build.ts --host-addon-only')
+    const cmdIdx = dockerfile.indexOf('\nCMD ')
+    expect(buildIdx).toBeGreaterThan(-1)
+    expect(cmdIdx).toBeGreaterThan(buildIdx)
   })
 })

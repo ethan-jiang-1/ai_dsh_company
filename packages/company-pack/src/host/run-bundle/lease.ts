@@ -10,6 +10,7 @@
  */
 import { randomUUID } from 'node:crypto'
 import { lstatSync, readFileSync, statSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs'
+import { hostname } from 'node:os'
 import { join } from 'node:path'
 import { blockCompanyWrites, unblockCompanyWrites } from './write-gate.ts'
 import { writeFailureClause } from '../fs/write-failure.ts'
@@ -21,6 +22,34 @@ export interface LeaseHolder {
   readonly pid: number
   readonly token: string
   readonly startedAt: string
+  readonly procStartToken?: string
+}
+
+/** 从 Linux `/proc/<pid>/stat` 提取第 22 列 starttime ticks（从最后一个 `") "` 起第 20 字段）。 */
+export function parseLinuxProcStartTicks(statText: string): string | undefined {
+  const closeParen = statText.lastIndexOf(') ')
+  if (closeParen === -1) return undefined
+  const fields = statText.slice(closeParen + 2).trim().split(/\s+/u)
+  const ticks = fields[19]
+  return typeof ticks === 'string' && /^\d+$/u.test(ticks) ? ticks : undefined
+}
+
+function defaultProcStartToken(targetPid: number): string | undefined {
+  if (!Number.isSafeInteger(targetPid) || targetPid <= 0) return undefined
+  try {
+    const ticks = parseLinuxProcStartTicks(readFileSync(`/proc/${String(targetPid)}/stat`, 'utf8'))
+    if (ticks === undefined) return undefined
+    let pid1Ticks = '0'
+    try {
+      pid1Ticks = parseLinuxProcStartTicks(readFileSync('/proc/1/stat', 'utf8')) ?? '0'
+    } catch {
+      /* intentional-fallback: /proc/1/stat may be restricted; still distinguish by hostname + pid ticks */
+    }
+    return `${hostname()}:${pid1Ticks}:${ticks}`
+  } catch {
+    /* intentional-fallback: non-Linux hosts or exited processes have no /proc/<pid>/stat */
+    return undefined
+  }
 }
 
 export type LeaseResult =
@@ -76,6 +105,7 @@ function parseHolder(text: string): LeaseHolder | null {
   try {
     const raw = JSON.parse(text) as Partial<LeaseHolder>
     if (raw.schema !== 1 || typeof raw.pid !== 'number' || typeof raw.token !== 'string' || typeof raw.startedAt !== 'string') return null
+    if (raw.procStartToken !== undefined && typeof raw.procStartToken !== 'string') return null
     return raw as LeaseHolder
   } catch {
     return null
@@ -149,6 +179,7 @@ export function acquireCompanyLease(
   now: Date = new Date(),
   pid: number = process.pid,
   onLost?: (reason: string) => void,
+  procStartTokenOf: (targetPid: number) => string | undefined = defaultProcStartToken,
 ): LeaseResult {
   const path = leasePath(dshHome)
   const existing = held.get(path)
@@ -160,11 +191,13 @@ export function acquireCompanyLease(
       release: makeRelease(path),
     }
   }
+  const selfStartToken = procStartTokenOf(pid)
   const holder: LeaseHolder = {
     schema: 1,
     pid,
     token: `${String(pid)}-${String(now.getTime())}-${randomUUID()}`,
     startedAt: now.toISOString(),
+    ...(selfStartToken === undefined ? {} : { procStartToken: selfStartToken }),
   }
   const text = `${JSON.stringify(holder, null, 2)}\n`
   let takeover: LeaseHolder | null = null
@@ -236,8 +269,15 @@ export function acquireCompanyLease(
     }
     if (current !== null && current.pid !== pid) {
       const age = leaseAgeMs(path, now)
-      // PID 存活 + 心跳新鲜 = 真 writer；PID 存活但锁已过期 = 很可能是 PID 复用（BUG-106）。
-      if (isAlive(current.pid) && age <= LEASE_STALE_MS) {
+      // PID 存活 + 进程启动指纹未冲突 + 心跳新鲜 = 真 writer；容器重建复用低 PID 或锁过期均按 stale 接管（BUG-106/760）。
+      const alive = isAlive(current.pid)
+      const liveHolderToken = alive ? procStartTokenOf(current.pid) : undefined
+      const sameInstance = !(
+        typeof current.procStartToken === 'string'
+        && typeof liveHolderToken === 'string'
+        && current.procStartToken !== liveHolderToken
+      )
+      if (alive && sameInstance && age <= LEASE_STALE_MS) {
         return {
           acquired: false,
           path,
@@ -246,7 +286,7 @@ export function acquireCompanyLease(
           holder: current,
         }
       }
-      if (isAlive(current.pid)) takeover = current
+      if (alive) takeover = current
     }
     // 同 pid 但没有进程内登记 = 上次异常残留；stale/坏文件都清掉后重试一次。
     try { unlinkSync(path) } catch { /* intentional-fallback: another writer may have already removed the stale lock */ }
