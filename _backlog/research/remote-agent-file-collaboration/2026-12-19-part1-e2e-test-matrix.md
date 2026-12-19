@@ -5,7 +5,7 @@ intent: 破除作者盲区，用 W1–W10 共 45+ 条真容器/真进程/真 HTT
 
 # Part 1 十维对抗端到端测试矩阵（W1–W10）
 
-> 配套问题卡：[2026-12-19-part1-e2e-bug-hunt-plan.md](../../issues/2026-12-19-part1-e2e-bug-hunt-plan.md)。
+> 配套问题卡：[2026-12-19-part1-e2e-bug-hunt-plan.md](../../_archive/suspended_issues/2026-12-19-part1-e2e-bug-hunt-plan.md)。
 >
 > **用法**：按 W1→W10 顺序在真实运行栈上执行；每条探针记录「实际结果 / 关联 `BUG-NNN` / 复现命令摘要」。**只找不修**（仅阻塞后续测试的 P0 缺陷先最小化修复）；Part 2 已明文延后项（`interface.md` 公开勾选、四桶其余三桶 UI、签字通知预填、公司脉搏 UI、S4-cloud TLS）不入本矩阵缺陷口径。
 

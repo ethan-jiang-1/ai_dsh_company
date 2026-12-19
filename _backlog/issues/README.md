@@ -7,7 +7,6 @@
 | 问题卡 | 状态 | 类型 | 毕业 | 摘要 |
 |---|---|---|---|---|
 | [2026-12-19-remote-multi-role-collaboration-stage2.md](2026-12-19-remote-multi-role-collaboration-stage2.md) | 待落地 | Feature | 做 | 远端多角色协作 Part 2：S4-cloud 真主机/TLS/异地/过夜/换机/吊销 + `interface.md`、四桶、签字通知、公司脉搏 UI 后续打磨 |
-| [2026-12-19-part1-e2e-bug-hunt-plan.md](2026-12-19-part1-e2e-bug-hunt-plan.md) | 待落地 | Task | 做 | 远端多角色协作 Part 1 端到端对抗测试与缺陷深挖计划：10 维真栈探针先找 ≥20+ 真复现 bug（仅阻塞测试的 P0 先修） |
 
 > 本页仅登记活跃问题卡与写卡规范（受 `doc-budget` 活跃索引上限约束，不再堆叠已结卡摘要或近期归档墙）。已结卡片与 L1 冷账索引见 [`_archive/settled_issues/`](../_archive/settled_issues/README.md)，叫停问题见 [`_archive/suspended_issues/`](../_archive/suspended_issues/README.md)，已剪枝 L2 原文按需运行 `pnpm backlog:history -- <stem>`；现行决策与合同索引见 [`docs/`](../../docs/README.md)。
 

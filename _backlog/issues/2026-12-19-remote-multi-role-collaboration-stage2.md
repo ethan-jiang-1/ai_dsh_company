@@ -10,7 +10,7 @@ opened: 2026-12-19
 > **阶段**：Part 2/2。Part 1（本地 Demo）已收口：[Part 1 本地 Demo](../_archive/settled_issues/2026-12-17-remote-multi-role-collaboration.md)。
 > **结论/去向**：rfc — [2026-12-18-remote-multi-role-collaboration.md](../../notes/proposed/architecture/2026-12-18-remote-multi-role-collaboration.md)
 > **批准/切分**：2026-12-18 用户批准 RFC；2026-12-19 用户把工作切成 Part 1 本地 Demo 与 Part 2 远端/后续打磨。Part 1 收口后不再继续加本地功能，Part 2 等第二阶段指令。
-> **下一步**：等用户提供 S4-cloud 主机/网络/凭据；其余 UX 打磨也属于第二阶段。新会话接手交接包：[2026-12-19-part2-handoff.md](../research/remote-agent-file-collaboration/2026-12-19-part2-handoff.md)；前置端到端测试卡：[2026-12-19-part1-e2e-bug-hunt-plan.md](2026-12-19-part1-e2e-bug-hunt-plan.md)。
+> **下一步**：按用户 2026-12-19 启动指令推进 2B 四项本地闭环；2A S4-cloud 仍等用户提供真实主机/网络/凭据。新会话接手交接包：[2026-12-19-part2-handoff.md](../research/remote-agent-file-collaboration/2026-12-19-part2-handoff.md)；前置端到端测试卡（已叫停归档）：[2026-12-19-part1-e2e-bug-hunt-plan.md](../_archive/suspended_issues/2026-12-19-part1-e2e-bug-hunt-plan.md)。
 
 Part 1 的本地 Demo 收口证据：[S4-local Docker 栈](../../notes/implemented/architecture/2026-12-19-s4-local-docker-stack.md)。
 

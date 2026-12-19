@@ -5,13 +5,13 @@ intent: 为接手 Part 2（2A S4-cloud 真主机认证 + 2B 四项 UX/协作后�
 
 # Part 2 自包含交接包：远端上云（S4-cloud）与后续打磨（2B）
 
-> 本文是**新会话冷启动交接包**，假定 Part 1 的端到端找 bug 战役（[2026-12-19-part1-e2e-bug-hunt-plan.md](../../issues/2026-12-19-part1-e2e-bug-hunt-plan.md)）已收口，阻塞/必修缺陷已归档。本文不复述源码与长文，只给最小必读闭集、现成接缝、实施顺序、外部输入与门禁红线。
+> 本文是**新会话冷启动交接包**，假定 Part 1 的端到端找 bug 战役（[2026-12-19-part1-e2e-bug-hunt-plan.md](../../_archive/suspended_issues/2026-12-19-part1-e2e-bug-hunt-plan.md)）已收口/叫停，阻塞/必修缺陷已归档。本文不复述源码与长文，只给最小必读闭集、现成接缝、实施顺序、外部输入与门禁红线。
 
 ## 1. 接手前提与开工自检（5 条命令）
 
 **接手假设前提**：
 
-- Part 1（[已归档 Part 1 卡](../../_archive/settled_issues/2026-12-17-remote-multi-role-collaboration.md)）与端到端测试战役（[2026-12-19-part1-e2e-bug-hunt-plan.md](../../issues/2026-12-19-part1-e2e-bug-hunt-plan.md)）已完成；
+- Part 1（[已归档 Part 1 卡](../../_archive/settled_issues/2026-12-17-remote-multi-role-collaboration.md)）与端到端测试战役（[2026-12-19-part1-e2e-bug-hunt-plan.md](../../_archive/suspended_issues/2026-12-19-part1-e2e-bug-hunt-plan.md)）已收口或按用户指令叫停；
 - 阻塞/必修缺陷已修并归档至 `_backlog/_archive/fixed_bugs/`（明确延后的缺陷已入 `_backlog/_archive/suspended_bugs/`，并在[活跃缺陷清单](../../bugs/README.md)留清去向）；
 - 接手分支基于已收口的 `feature/remote-multi-role-collaboration`（或已合入的新基线）。
 
