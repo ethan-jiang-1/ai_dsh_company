@@ -12,6 +12,7 @@ import {
   teamChildEnvironment,
   teamCollaboration,
   parseTeamRoles,
+  teamLauncherCommandMatches,
   TEAM_DUTY_WORKSPACE_DIRNAME,
   TEAM_COMPANY_ROLE_IDS,
   teamNodeLayout,
@@ -48,6 +49,14 @@ describe('Scenario: dev:team 默认三席', () => {
     expect(() => parseTeamRoles('ceo')).toThrow(/at least two roles/)
     expect(() => parseTeamRoles('ceo,ceo')).toThrow(/duplicates/)
     expect(() => parseTeamRoles('nope,cfo')).toThrow(/unknown company role/)
+  })
+})
+
+describe('Scenario: dev:team --restart 安全校验', () => {
+  it('只认 dev:team 的 launcher 命令行，不认普通 node/tsx 进程', () => {
+    expect(teamLauncherCommandMatches('node /repo/tools/dev/team.ts --base runtime/e2e/team-sim')).toBe(true)
+    expect(teamLauncherCommandMatches('node tools/dev/window.ts --detach')).toBe(false)
+    expect(teamLauncherCommandMatches('node -e console.log(1)')).toBe(false)
   })
 })
 

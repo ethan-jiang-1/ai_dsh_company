@@ -3,7 +3,6 @@
  * The launcher owns filesystem seeding and spawning; these helpers stay testable.
  */
 import { join } from 'node:path'
-import { isRoleId } from '../../../packages/company-pack/src/lib/shared/role-copy.ts'
 
 /** Mirrors packages/company-pack duty-session; locked equal by tests/tools/team.spec.ts. */
 export const TEAM_DUTY_WORKSPACE_DIRNAME = 'duty-workspace'
@@ -22,9 +21,14 @@ export function parseTeamRoles(value: string | undefined): string[] {
   if (roles.length < 2) throw new Error('dev:team needs at least two roles')
   if (new Set(roles).size !== roles.length) throw new Error('dev:team role list contains duplicates')
   for (const role of roles) {
-    if (!isRoleId(role)) throw new Error(`unknown company role: ${role}`)
+    if (!(TEAM_COMPANY_ROLE_IDS as readonly string[]).includes(role)) throw new Error(`unknown company role: ${role}`)
   }
   return roles
+}
+
+/** True when a process command line is the dev:team launcher (never a window/other tsx script). */
+export function teamLauncherCommandMatches(commandLine: string): boolean {
+  return /(?:^|[\\/])tools[\\/]dev[\\/]team\.ts(?:\s|$)/u.test(commandLine)
 }
 
 export interface TeamNodeLayout {

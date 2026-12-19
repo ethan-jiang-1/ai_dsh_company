@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 状态：常驻（repo dev-only）
 // 何时跑：本机起 2–3 个 company 节点（S1 直连或 S2 Hub 协作）时；每节点独立 home/公司盘/duty 盘/日志。
-// 用法：pnpm dev:team [--base <dir>] [--roles ceo,cfo,cmo] [--no-build] [--with-hub]
+// 用法：pnpm dev:team [--base <dir>] [--roles ceo,cfo,cmo] [--no-build] [--with-hub] [--restart]
 // 端口：内部先探测空闲 127.0.0.1 端口再 spawn，默认无固定端口；结果写 <base>/team.json（0600）。
 // 门禁：写入 owner/duty 盘后、spawn 前调用盘独立性门禁；多节点子环境固定 DSH_COMPANY_BROWSER=off。
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
@@ -15,6 +15,7 @@ import {
   TEAM_DEFAULT_ROLES,
   teamChildEnvironment,
   teamCollaboration,
+  teamLauncherCommandMatches,
   teamNodeLayout,
   teamNodePresetPatch,
   type TeamHubConfig,
@@ -45,6 +46,7 @@ interface Options {
   readonly build: boolean
   readonly withHub: boolean
   readonly draftRoles: readonly string[]
+  readonly restart: boolean
 }
 
 interface RunningNode {
@@ -60,6 +62,7 @@ function parseOptions(argv: readonly string[]): Options {
   let build = true
   let withHub = false
   let draftRoles: string[] = []
+  let restart = false
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index]
     if (arg === '--base') {
@@ -76,6 +79,8 @@ function parseOptions(argv: readonly string[]): Options {
       build = false
     } else if (arg === '--with-hub') {
       withHub = true
+    } else if (arg === '--restart') {
+      restart = true
     } else if (arg === '--draft-roles') {
       const value = argv[index + 1]
       if (value === undefined) throw new Error('--draft-roles requires a comma-separated role list')
@@ -91,11 +96,11 @@ function parseOptions(argv: readonly string[]): Options {
   for (const role of draftRoles) {
     if (!roles.includes(role)) throw new Error(`draft role ${role} is not a team node`)
   }
-  return { base, roles, build, withHub, draftRoles }
+  return { base, roles, build, withHub, draftRoles, restart }
 }
 
 function printHelp(): void {
-  console.log('Usage: pnpm dev:team [--base <dir>] [--roles ceo,cfo,cmo] [--no-build] [--with-hub] [--draft-roles cfo]')
+  console.log('Usage: pnpm dev:team [--base <dir>] [--roles ceo,cfo,cmo] [--no-build] [--with-hub] [--draft-roles cfo] [--restart]')
   console.log('Starts independent company nodes on free 127.0.0.1 ports, writes profiles/token and team.json.')
   console.log('--with-hub also starts the S2 Hub and registers per-node hub tokens.')
 }
@@ -251,10 +256,12 @@ function writeTeamManifest(
   const manifestPath = join(base, 'team.json')
   const manifest = {
     version: 1,
+    teamPid: process.pid,
     base,
     ...(hub === undefined ? {} : { hub }),
     nodes: running.map((entry, index) => ({
       role: entry.node.role,
+      pid: entry.child.pid ?? null,
       port: entry.node.port,
       url: urls[index],
       home: entry.node.home,
@@ -269,8 +276,55 @@ function writeTeamManifest(
   return manifestPath
 }
 
+function processAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch {
+    return false
+  }
+}
+
+function launcherOwnsBase(pid: number, base: string): boolean {
+  const ps = spawnSync('ps', ['-p', String(pid), '-o', 'command='], { encoding: 'utf8' })
+  if (ps.status === 0 && teamLauncherCommandMatches(ps.stdout)) return true
+  const lsof = spawnSync('lsof', ['-p', String(pid), '-Fn'], { encoding: 'utf8' })
+  if (lsof.status === 0) {
+    const prefix = `${base}/`
+    return lsof.stdout.split('\n').some(line => line.startsWith('n') && line.slice(1).startsWith(prefix))
+  }
+  return false
+}
+
+async function stopPreviousTeam(base: string): Promise<void> {
+  const manifestPath = join(base, 'team.json')
+  if (!existsSync(manifestPath)) return
+  const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as { readonly teamPid?: unknown }
+  const pid = manifest.teamPid
+  if (typeof pid !== 'number' || !Number.isSafeInteger(pid) || pid <= 0) {
+    throw new Error(`--restart: ${manifestPath} has no teamPid (old manifest); stop the old dev:team manually and retry`)
+  }
+  if (pid === process.pid) return
+  if (!launcherOwnsBase(pid, base)) {
+    throw new Error(`--restart: pid ${pid} is not a dev:team launcher; refusing to stop it`)
+  }
+  console.log(`dev:team: stopping previous launcher pid=${pid}`)
+  process.kill(pid, 'SIGTERM')
+  const deadline = Date.now() + 15_000
+  while (Date.now() < deadline && processAlive(pid)) {
+    await new Promise(resolveSleep => setTimeout(resolveSleep, 200))
+  }
+  if (processAlive(pid)) {
+    process.kill(pid, 'SIGKILL')
+    await new Promise(resolveSleep => setTimeout(resolveSleep, 200))
+  }
+  if (processAlive(pid)) throw new Error(`--restart: previous launcher pid ${pid} did not exit`)
+  await new Promise(resolveSleep => setTimeout(resolveSleep, 300))
+}
+
 async function main(): Promise<void> {
   const options = parseOptions(process.argv.slice(2))
+  if (options.restart) await stopPreviousTeam(options.base)
   mkdirSync(options.base, { recursive: true })
   if (options.build) buildPack()
   const profilesDir = join(process.env.DSH_DEV_HOME ?? join(ROOT, 'runtime/harness-home'), 'profiles')
