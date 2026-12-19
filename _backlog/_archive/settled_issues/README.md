@@ -1,15 +1,15 @@
 # settled_issues/ · 已有结论的问题（L0 热池）
 
-从 [`../../issues/`](../../issues/README.md) 迁入；结论与下游去向写在卡片顶部的 `> **结论/去向**` 块。本页独占本目录 L0 活卡索引（共 65 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- <stem>`。归档总枢见 [`../README.md`](../README.md)。
+从 [`../../issues/`](../../issues/README.md) 迁入；结论与下游去向写在卡片顶部的 `> **结论/去向**` 块。本页独占本目录 L0 活卡索引（共 60 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- <stem>`。归档总枢见 [`../README.md`](../README.md)。
 
 ## L0 热池清单（按日期倒序）
 
 | 日期 | 结论卡 | 状态 | 标题 |
 |---|---|---|---|
-| 2026-12-17 | [2026-12-17-remote-multi-role-collaboration](2026-12-17-remote-multi-role-collaboration.md) | 已结 | 推敲：远端多角色协作 v4.0 — Part 1 本地 Demo 收口 |
 | 2026-12-17 | [2026-12-17-zero-prompt-iron-law](2026-12-17-zero-prompt-iron-law.md) | 已结 | 推敲：零授权弹窗铁律——启动期与运行期默认不向用户要技术授权 |
+| 2026-12-17 | [2026-12-17-remote-multi-role-collaboration](2026-12-17-remote-multi-role-collaboration.md) | 已结 | 推敲：远端多角色协作 v4.0——Part 1 本地 Demo 收口（常驻分身、两档自主与薄前台） |
 | 2026-12-15 | [2026-12-15-dsh-030-web-admission-window-handoff](2026-12-15-dsh-030-web-admission-window-handoff.md) | 已结 | 推敲：DSH 0.3.0 页面级来源校验未消化——观察窗 URL 交付与自检须对齐同站边界 |
-| 2026-12-15 | [2026-12-15-dsh-030-upgrade-and-adaptation](2026-12-15-dsh-030-upgrade-and-adaptation.md) | 已结 | 推敲：升级 `vendor/dsh` 至 `0.3.0-rc.2` 并完成全仓适配与交付验收 |
+| 2026-12-15 | [2026-12-15-dsh-030-upgrade-and-adaptation](2026-12-15-dsh-030-upgrade-and-adaptation.md) | 已结 | 升级 `vendor/dsh` 至 `0.3.0` 并完成全仓适配与交付验收 |
 | 2026-12-14 | [2026-12-14-harness-infra-upgrade](2026-12-14-harness-infra-upgrade.md) | 已结 | 推敲：生产态 × 运行态 Harness 基建升级（对抗复核定稿与七切片落地） |
 | 2026-12-13 | [2026-12-13-verify-archive-rescan-and-serial-closing-cost](2026-12-13-verify-archive-rescan-and-serial-closing-cost.md) | 已结 | 治理：本地收尾链路提速与冻结区重扫治理（verify 16.5s / typecheck 18–81s / 72 门全串行与重复扫描） |
 | 2026-12-13 | [2026-12-13-shallow-clone-silently-drops-gate-faces](2026-12-13-shallow-clone-silently-drops-gate-faces.md) | 已结 | 推敲：浅克隆下两道门禁静默丢掉判定面却仍打印 PASS——同一棵树在两条 CI 通道上的覆盖面不等价 |
@@ -66,12 +66,7 @@
 | 2026-11-28 | [2026-11-28-ux-prototype-gap-closure](2026-11-28-ux-prototype-gap-closure.md) | 已结 | 梦之队旗舰 UX/UI 原型差距收口精修（P1–P2） |
 | 2026-11-28 | [2026-11-28-runtime-logging-and-diagnostic-probes](2026-11-28-runtime-logging-and-diagnostic-probes.md) | 已结 | 推敲：运行态结构化留痕补齐与多角色动议诊断探针体系（DSH 原生优先） |
 | 2026-11-28 | [2026-11-28-flagship-ux-ui-dsh-showcase](2026-11-28-flagship-ux-ui-dsh-showcase.md) | 已结 | 梦之队旗舰 UX/UI 重塑与 DSH 客户端高阶能力标杆示范（W0–W5） |
-| 2026-11-27 | [2026-11-27-ux-ui-round3-deep-audit-and-e2e](2026-11-27-ux-ui-round3-deep-audit-and-e2e.md) | 已结 | 推敲：梦之队 UX/UI Round 3 · 修复回归核验、隐藏深层缝隙、可访问性与真实交互闭环全扫计划 |
-| 2026-11-27 | [2026-11-27-ux-ui-round2-deep-audit-and-e2e](2026-11-27-ux-ui-round2-deep-audit-and-e2e.md) | 已结 | 推敲：梦之队 UX/UI Round 2 · 历史遗漏盲区、交互深水区与契约边界全扫查计划 |
-| 2026-11-27 | [2026-11-27-ux-ui-full-verification-and-e2e](2026-11-27-ux-ui-full-verification-and-e2e.md) | 已结 | 推敲：梦之队 UX/UI 全表面深度走查与端到端实测计划（全面覆盖 + 发现即报 Bug） |
-| 2026-11-26 | [2026-11-26-dsh-native-ux-upgrade](2026-11-26-dsh-native-ux-upgrade.md) | 已结 | 利用 DSH 原生扩展能力升级梦之队 UX/UI 并清退脆弱 CSS/DOM 债（S1–S4） |
-| 2026-11-23 | [2026-11-23-fuzz-bounded-differential-guards](2026-11-23-fuzz-bounded-differential-guards.md) | 已结 | 落地：六大解析器畸形 Fuzz、Bounded<T> 边界原语与 Live↔History 同源差分（质量预防二期） |
 
 ## L1 冷账摘要
 
-- 已剪枝 139 张 settled issue（watermark maxDate = 2026-11-23）；通过 [../ledger.json](../ledger.json) + `pnpm backlog:history -- <stem>` 还原 L2 原文。
+- 已剪枝 144 张 settled issue（watermark maxDate = 2026-11-27）；通过 [../ledger.json](../ledger.json) + `pnpm backlog:history -- <stem>` 还原 L2 原文。

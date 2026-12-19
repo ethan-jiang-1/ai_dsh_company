@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-13T10:36:25.556Z",
-  "watermark": {"maxPrunedBugId":608,"maxPrunedIssueDate":"2026-11-23"},
+  "updatedAt": "2026-12-19T14:39:05.044Z",
+  "watermark": {"maxPrunedBugId":674,"maxPrunedIssueDate":"2026-11-27"},
   "epochs": [
     {
       "id": "epoch-001",
@@ -38,6 +38,18 @@
       "postRatchetBugIntervals": [[290,292],[406,411],[428,430],[575,575]],
       "settledIssues": ["2026-09-29-writing-collab-locks-redis","2026-10-04-doc-snr-cleanup-audit","2026-10-13-agent-cultivation","2026-10-19-board-dag-ux-deep-dive","2026-10-30-cultivation-entry-followup","2026-11-01-plugin-as-product-v3","2026-11-01-plugin-lifecycle-publish","2026-11-02-dev-product-path-parity","2026-11-02-harness-release-alignment","2026-11-07-requirements-command","2026-11-07-requirements-e2e","2026-11-09-company-specificity-externalization","2026-11-09-presets-delegation-architecture","2026-11-10-content-charter","2026-11-10-coo-cfo-delegation","2026-11-10-docs-dsh-alignment","2026-11-10-materiality-and-trace-decision","2026-11-10-motion-product-type","2026-11-10-producer-verifier-quality-loop","2026-11-10-product-type-semantics","2026-11-10-sa-sqa-method-packs","2026-11-11-delegation-contract-truth","2026-11-11-delegation-policy-capability-scoped","2026-11-11-delivery-mode-axis","2026-11-11-delivery-mode-v2","2026-11-12-bilingual-company","2026-11-12-deep-surface-continuous-bug-hunt","2026-11-12-internal-english-canonical","2026-11-12-startup-settings-landing","2026-11-12-wiki-knowledge-map-landing","2026-11-13-adversarial-shape-matrix-p0","2026-11-13-suffix-lane-alignment","2026-11-13-test-asset-fence-p0","2026-11-13-test-asset-loop","2026-11-13-test-asset-naming-contract","2026-11-13-workflow-entry-and-fact-checkpoint","2026-11-14-notes-tree-and-carrier-gates","2026-11-15-src-tests-dir-alignment","2026-11-15-tests-tree-axis","2026-11-17-runtime-shipped-boundary-exploratory","2026-11-20-company-file-read-state","2026-11-20-quality-prevention-contract-pilot","2026-11-23-client-static-guards-and-contract-sweep"],
       "research": ["bilingual-company","capability-placement-and-quality-loop","collaboration","company-specificity-externalization","dsh-native-orchestration-fit","issue-bug-traceability","org-coordination-topology","plugin-as-product-v3","plugin-lifecycle-publish","presets-delegation-architecture","startup-settings","two-product-structure-audit","wiki-knowledge-map","workflow-subagent-exploration"]
+    },
+    {
+      "id": "epoch-004",
+      "gcAt": "2026-12-19T14:39:05.044Z",
+      "parentSha": "f90a718f68872ac46bdf19ed1924c921dab8b2f8",
+      "prunedCount": 71,
+      "prunedBytes": 437155,
+      "bugIntervals": [[609,674]],
+      "nonFixedBugIds": [],
+      "postRatchetBugIntervals": [[609,674]],
+      "settledIssues": ["2026-11-23-fuzz-bounded-differential-guards","2026-11-26-dsh-native-ux-upgrade","2026-11-27-ux-ui-full-verification-and-e2e","2026-11-27-ux-ui-round2-deep-audit-and-e2e","2026-11-27-ux-ui-round3-deep-audit-and-e2e"],
+      "research": []
     }
   ]
 }
