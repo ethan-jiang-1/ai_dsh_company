@@ -20,7 +20,7 @@ import {
   writeBundleManifest,
   type PackMetadata,
 } from '../../packages/company-pack/src/host/run-bundle/bundle-manifest.ts'
-import { teamNodePresetPatch } from '../lib/dev/team.ts'
+import { seedOrMergeNodeCollaboration, teamNodePresetPatch, type TeamTier1Scope } from '../lib/dev/team.ts'
 import { repositoryRoot as ROOT } from '../lib/core/repository-layout.ts'
 
 interface SeatRow {
@@ -121,16 +121,20 @@ async function main(): Promise<void> {
   const pack = readPack()
   seedDisk(workspace, dshHome, pack)
   seedDisk(join(dshHome, 'duty-workspace'), dshHome, pack)
-  writeFileSync(
-    join(workspace, '.dsh-company', 'collaboration.json'),
-    `${JSON.stringify({
-      enabled: true,
-      self: role,
-      seats,
-      hub: { url: hubUrl, companyId },
-      ...(tier1Scope === undefined ? {} : { tier1Scope }),
-    }, null, 2)}\n`,
-  )
+  if (tier1Scope !== undefined && tier1Scope !== 'consult-only' && tier1Scope !== 'draft') {
+    throw new Error(`s4-local: invalid DSH_NODE_TIER1_SCOPE: ${tier1Scope}`)
+  }
+  const resolvedTier1Scope: TeamTier1Scope | undefined = tier1Scope
+  const collaborationFile = join(workspace, '.dsh-company', 'collaboration.json')
+  const existingCollaboration = existsSync(collaborationFile) ? readFileSync(collaborationFile, 'utf8') : undefined
+  const nextCollaboration = seedOrMergeNodeCollaboration(existingCollaboration, {
+    enabled: true,
+    self: role,
+    seats,
+    hub: { url: hubUrl, companyId },
+    ...(resolvedTier1Scope === undefined ? {} : { tier1Scope: resolvedTier1Scope }),
+  })
+  if (existingCollaboration !== nextCollaboration) writeFileSync(collaborationFile, nextCollaboration)
   writeFileSync(join(dshHome, 'cordis.patch.yml'), teamNodePresetPatch(role))
   writeNodeEnv(dshHome, nodeToken, hubToken)
 

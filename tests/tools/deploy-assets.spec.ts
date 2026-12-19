@@ -1,10 +1,13 @@
 // 负例留证 2026-12-19：镜像拷入宿主 darwin system.node 且跳过 Linux 原生构建致 6 席缺 system.node（BUG-761）；
 //   .dockerignore 排除预编译 bin 且 Dockerfile 调 build.ts --host-addon-only 后绿。
+// 负例留证 2026-12-19：node-entry 覆写 collaboration.json（BUG-762）、compose 缺 hub healthcheck（BUG-763）、
+//   hub-entry 硬编码 seatEpoch:1 覆写已轮换席位（BUG-764）；改纯幂等种子与 service_healthy 后绿。
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { parse } from 'yaml'
 import { describe, expect, it } from 'vitest'
 import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.ts'
+import { missingHubBootstrapRoles, seedOrMergeNodeCollaboration } from '../../tools/lib/dev/team.ts'
 
 interface ComposeService {
   readonly container_name?: string
@@ -12,6 +15,8 @@ interface ComposeService {
   readonly environment?: Record<string, unknown>
   readonly ports?: readonly unknown[]
   readonly volumes?: readonly string[]
+  readonly healthcheck?: { readonly test?: readonly string[] | string }
+  readonly depends_on?: Record<string, { readonly condition?: string }> | readonly string[]
 }
 
 interface ComposeFile {
@@ -104,5 +109,53 @@ describe('BUG-761：S4-local 镜像原生 system.node 构建', () => {
     const cmdIdx = dockerfile.indexOf('\nCMD ')
     expect(buildIdx).toBeGreaterThan(-1)
     expect(cmdIdx).toBeGreaterThan(buildIdx)
+  })
+})
+
+describe('BUG-762 / BUG-763 / BUG-764：S4-local 部署入口幂等性与健康检查', () => {
+  it('BUG-762：seedOrMergeNodeCollaboration 空卷写种子、重启保留已同步 seats 快照且 node-entry 走该入口', () => {
+    const seed = {
+      enabled: true as const,
+      self: 'ceo',
+      seats: { cfo: { mode: 'remote' as const, node: 'cfo', url: 'http://cfo:3000' } },
+      hub: { url: 'http://hub:3000', companyId: 'co' },
+      tier1Scope: 'consult-only' as const,
+    }
+    expect(JSON.parse(seedOrMergeNodeCollaboration(undefined, seed))).toEqual(seed)
+    expect(JSON.parse(seedOrMergeNodeCollaboration('not-json', seed))).toEqual(seed)
+    const synced = {
+      enabled: true,
+      self: 'ceo',
+      seats: {
+        cfo: { mode: 'remote', node: 'cfo-new', url: 'http://cfo-v2:3000' },
+        cmo: { mode: 'remote', node: 'cmo', url: 'http://cmo:3000' },
+      },
+      hub: { url: 'http://old-hub:3000', companyId: 'co' },
+    }
+    const merged = JSON.parse(seedOrMergeNodeCollaboration(JSON.stringify(synced), seed)) as {
+      readonly seats: unknown
+      readonly hub: unknown
+      readonly tier1Scope: unknown
+    }
+    expect(merged.seats).toEqual(synced.seats)
+    expect(merged.hub).toEqual(seed.hub)
+    expect(merged.tier1Scope).toBe('consult-only')
+    const nodeEntry = readFileSync(join(ROOT, 'tools/deploy/node-entry.ts'), 'utf8')
+    expect(nodeEntry).toContain('seedOrMergeNodeCollaboration')
+  })
+
+  it('BUG-764：missingHubBootstrapRoles 跳过已入库席位避免重启回退轮换 token 且 hub-entry 走该入口', () => {
+    expect(missingHubBootstrapRoles([{ seat: 'ceo' }], ['ceo', 'cfo'])).toEqual(['cfo'])
+    const hubEntry = readFileSync(join(ROOT, 'tools/deploy/hub-entry.ts'), 'utf8')
+    expect(hubEntry).toContain('missingHubBootstrapRoles')
+  })
+
+  it('BUG-763：compose 为 hub 配置 /health healthcheck 且六席均等待 service_healthy', () => {
+    const compose = parseCompose('tools/deploy/compose.yaml')
+    const hcTest = JSON.stringify(compose.services.hub?.healthcheck?.test ?? '')
+    expect(hcTest).toContain('http://127.0.0.1:3000/health')
+    for (const role of ROLES) {
+      expect(compose.services[role]?.depends_on).toEqual({ hub: { condition: 'service_healthy' } })
+    }
   })
 })

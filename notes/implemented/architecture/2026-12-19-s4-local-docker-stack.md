@@ -23,9 +23,11 @@ loopback 栈写成 S4 认证，又会把未验的异地浏览器、合盖过夜�
   （ceo/cfo/cmo/vp-eng/vp-sales/coo），固定容器名 `company-s4-*`、独立 home/workspace 卷、
   私有 Docker 网络 `company-s4-net`；每个节点只用 `127.0.0.1` 的 3180–3186 本地端口，无 TLS。
 - **节点入口自持**：`tools/deploy/node-entry.ts` 为每个容器种自己的 DSH home、公司盘、duty 盘、
-  最小 company profile 和 `collaboration.json`；监听容器 NIC IP（拒绝 `0.0.0.0`），传
-  `--public-url`/`--trusted-host`；`hub-entry.ts` 独占 `node:sqlite` DB 并注册六席 token；
-  `prepare-env.ts` 把随机 token 写入 `runtime/deploy/s4-local.env`（0600、gitignored）。
+  最小 company profile 和 `collaboration.json`（空卷写种子，重启保留既有已同步 `seats` 快照）；监听容器 NIC IP（拒绝 `0.0.0.0`），传
+  `--public-url`/`--trusted-host`；`hub-entry.ts` 独占 `node:sqlite` DB 并只初始化缺失席位的 token；
+  `prepare-env.ts` 把随机 token 写入 `runtime/deploy/s4-local.env`（0600、gitignored）。`compose.yaml` 为 Hub
+  配置 `/health` 健康检查且六席 `depends_on` 等待 `service_healthy`；`Dockerfile` 排除宿主预编译 `bin/`
+  并在镜像内用上游 `build.ts --host-addon-only` 编译容器平台 `system.node`。
 - **备份/恢复是整卷替换**：`backup-local.sh` 短暂停栈、打包全部 13 个命名卷、自动重启；
   `restore-local.sh <archive> --yes` 先清空 13 卷再解包，避免“覆盖不删新增文件”的假恢复。
 - **云端单独一层**：`tools/deploy/cloud/` 的 override 用 `!reset []` 移除全部 node/hub 端口，

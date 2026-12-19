@@ -1,3 +1,5 @@
+// 负例留证 2026-12-19：registerSeat 未校验纪元单调性允许传入更小 seatEpoch 回退轮换纪元（BUG-764）；
+//   拒绝 seatEpoch < existing.seat_epoch 后绿。
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { HubError, HubStore } from '../../../packages/company-pack/src/host/hub/hub-store.ts'
 
@@ -120,6 +122,17 @@ describe('S2 HubStore message state machine', () => {
     expect(store.authenticate('ceo-token')).toBeUndefined()
     expect(store.authenticate('ceo-token-2')?.seat).toBe('ceo')
     expect(JSON.stringify(store.listSeats())).not.toContain('ceo-token')
+  })
+
+  it('BUG-764：registerSeat 拒绝 seatEpoch 倒退并保持已轮换新 token 有效', () => {
+    const rotated = store.registerSeat({ seat: 'ceo', nodeId: 'ceo-node', token: 'ceo-token-2' })
+    expect(rotated.seatEpoch).toBe(2)
+    expectHubError(
+      () => store.registerSeat({ seat: 'ceo', nodeId: 'ceo-node', token: 'ceo-token', seatEpoch: 1 }),
+      'invalid',
+    )
+    expect(store.authenticate('ceo-token')).toBeUndefined()
+    expect(store.authenticate('ceo-token-2')?.seatEpoch).toBe(2)
   })
 })
 

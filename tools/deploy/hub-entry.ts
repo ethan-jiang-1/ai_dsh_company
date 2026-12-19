@@ -9,6 +9,7 @@ import { mkdirSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { HubStore } from '../../packages/company-pack/src/host/hub/hub-store.ts'
 import { startHubServer } from '../../packages/company-pack/src/host/hub/hub-server.ts'
+import { missingHubBootstrapRoles } from '../lib/dev/team.ts'
 
 function env(name: string): string {
   const value = process.env[name]
@@ -33,8 +34,10 @@ const pulseSeats = (process.env.DSH_HUB_PULSE_SEATS ?? '')
   .filter(seat => seat !== '')
 mkdirSync(dirname(dbPath), { recursive: true })
 const store = new HubStore({ dbPath, companyId })
-for (const role of roles) {
-  const token = env(`DSH_HUB_TOKEN_${role.toUpperCase().replace(/-/gu, '_')}`)
+const roleTokens = new Map(roles.map(role => [role, env(`DSH_HUB_TOKEN_${role.toUpperCase().replace(/-/gu, '_')}`)]))
+for (const role of missingHubBootstrapRoles(store.listSeats(), roles)) {
+  const token = roleTokens.get(role)
+  if (token === undefined) throw new Error(`s4-hub: missing token for ${role}`)
   store.registerSeat({
     seat: role,
     nodeId: role,

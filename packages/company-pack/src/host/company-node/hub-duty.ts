@@ -16,7 +16,15 @@ export interface HubDutyWorkerOptions {
   readonly notice?: (message: HubMessageView) => void | Promise<void>
   readonly fetchImpl?: CompanyHubFetch
   readonly pollWaitMs?: number
+  readonly retryBaseMs?: number
+  readonly retryMaxMs?: number
   readonly onError?: (error: unknown) => void
+}
+
+/** Capped exponential backoff delay for consecutive Hub poll failures (BUG-763). */
+export function hubDutyRetryDelayMs(consecutiveFailures: number, baseMs = 100, maxMs = 5000): number {
+  const step = Math.max(0, consecutiveFailures - 1)
+  return Math.min(maxMs, baseMs * (2 ** step))
 }
 
 export interface HubDutyWorkerHandle {
@@ -102,6 +110,9 @@ async function runWorker(
   claimToken: string,
 ): Promise<void> {
   let cursor = 0
+  let consecutiveFailures = 0
+  const retryBaseMs = options.retryBaseMs ?? 100
+  const retryMaxMs = options.retryMaxMs ?? 5000
   try {
     await client.recover('duty worker restarted mid-turn; re-ask', signal)
   } catch (error) {
@@ -112,10 +123,12 @@ async function runWorker(
     let messages: readonly HubMessageView[]
     try {
       messages = await client.listMessages(cursor, signal)
+      consecutiveFailures = 0
     } catch (error) {
       if (isAborted(signal)) return
+      consecutiveFailures += 1
       options.onError?.(error)
-      await sleep(100)
+      await sleepWithSignal(hubDutyRetryDelayMs(consecutiveFailures, retryBaseMs, retryMaxMs), signal)
       continue
     }
     for (const message of messages) {
@@ -130,7 +143,7 @@ async function runWorker(
         })
       }
     }
-    if (messages.length === 0) await sleep(10)
+    if (messages.length === 0) await sleepWithSignal(10, signal)
   }
 }
 
@@ -228,8 +241,20 @@ function asRecord(value: unknown): { readonly [key: string]: unknown } | undefin
   return value as { readonly [key: string]: unknown }
 }
 
-function sleep(ms: number): Promise<void> {
-  return new Promise(resolve => setTimeout(resolve, ms))
+function sleepWithSignal(ms: number, signal: AbortSignal): Promise<void> {
+  if (signal.aborted) return Promise.resolve()
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      signal.removeEventListener('abort', onAbort)
+      resolve()
+    }, ms)
+    const onAbort = (): void => {
+      clearTimeout(timer)
+      signal.removeEventListener('abort', onAbort)
+      resolve()
+    }
+    signal.addEventListener('abort', onAbort, { once: true })
+  })
 }
 
 function isAborted(signal: AbortSignal): boolean {

@@ -14,7 +14,9 @@ x-company-node: &company-node
   image: dsh-company-s4:local
   restart: unless-stopped
   networks: [company]
-  depends_on: [hub]
+  depends_on:
+    hub:
+      condition: service_healthy
 
 x-node-env: &node-env
   DSH_NODE_HUB_URL: http://hub:3000
@@ -48,6 +50,12 @@ services:
     volumes:
       - hub-data:/data
     networks: [company]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 2s
+      timeout: 2s
+      retries: 15
+      start_period: 2s
     ports:
       - "127.0.0.1:${DSH_HUB_HOST_PORT:-3180}:3000"
 

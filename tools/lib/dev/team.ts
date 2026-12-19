@@ -116,6 +116,59 @@ export function teamCollaboration(
   }
 }
 
+/** Return roles not yet registered in Hub SQLite so restarts never overwrite rotated epochs/tokens (BUG-764). */
+export function missingHubBootstrapRoles(
+  existingSeats: readonly { readonly seat: string }[],
+  roles: readonly string[],
+): string[] {
+  const existing = new Set(existingSeats.map(row => row.seat))
+  return roles.filter(role => !existing.has(role))
+}
+
+function parseRemoteSeats(value: unknown, self: string): { readonly [seat: string]: TeamCollaborationSeat } | undefined {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined
+  const out: { [seat: string]: TeamCollaborationSeat } = {}
+  for (const [seat, entry] of Object.entries(value)) {
+    if (seat === self) return undefined
+    if (!(TEAM_COMPANY_ROLE_IDS as readonly string[]).includes(seat)) return undefined
+    if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) return undefined
+    const row = entry as { readonly mode?: unknown; readonly node?: unknown; readonly url?: unknown }
+    if (row.mode !== 'remote') return undefined
+    if (typeof row.node !== 'string' || row.node.trim() === '') return undefined
+    if (typeof row.url !== 'string' || row.url.trim() === '') return undefined
+    out[seat] = { mode: 'remote', node: row.node, url: row.url }
+  }
+  return out
+}
+
+/** Seed collaboration.json on empty volumes; keep previously synced remote seats on restart (BUG-762). */
+export function seedOrMergeNodeCollaboration(
+  existingText: string | undefined,
+  seed: TeamCollaboration,
+): string {
+  if (existingText !== undefined) {
+    try {
+      const parsed: unknown = JSON.parse(existingText)
+      if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)) {
+        const record = parsed as { readonly self?: unknown; readonly seats?: unknown }
+        const preservedSeats = record.self === seed.self ? parseRemoteSeats(record.seats, seed.self) : undefined
+        if (preservedSeats !== undefined) {
+          return `${JSON.stringify({
+            enabled: true,
+            self: seed.self,
+            seats: preservedSeats,
+            ...(seed.hub === undefined ? {} : { hub: seed.hub }),
+            ...(seed.tier1Scope === undefined ? {} : { tier1Scope: seed.tier1Scope }),
+          }, null, 2)}\n`
+        }
+      }
+    } catch {
+      /* intentional-fallback: malformed existing file is replaced by the clean seed */
+    }
+  }
+  return `${JSON.stringify(seed, null, 2)}\n`
+}
+
 /** Per-node home layer: only this seat's company-role preset stays enabled, default = self. */
 export function teamNodePresetPatch(self: string): string {
   if (!(TEAM_COMPANY_ROLE_IDS as readonly string[]).includes(self)) {

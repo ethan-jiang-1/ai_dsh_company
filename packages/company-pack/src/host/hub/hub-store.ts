@@ -159,7 +159,11 @@ export class HubStore {
     const existing = this.db.prepare(
       'SELECT seat_epoch, endpoint, last_seen FROM seats WHERE company_id = ? AND seat = ?',
     ).get(this.companyId, input.seat)
-    const seatEpoch = input.seatEpoch ?? (existing === undefined ? 1 : Number(existing.seat_epoch) + 1)
+    const existingEpoch = existing === undefined ? 0 : Number(existing.seat_epoch)
+    if (input.seatEpoch !== undefined && input.seatEpoch < existingEpoch) {
+      throw new HubError('invalid', 'seatEpoch must not regress')
+    }
+    const seatEpoch = input.seatEpoch ?? (existing === undefined ? 1 : existingEpoch + 1)
     if (!Number.isSafeInteger(seatEpoch) || seatEpoch < 1) throw new HubError('invalid', 'seatEpoch must be a positive integer')
     const endpoint = input.endpoint ?? (existing === undefined ? '' : String(existing.endpoint))
     const now = this.now()

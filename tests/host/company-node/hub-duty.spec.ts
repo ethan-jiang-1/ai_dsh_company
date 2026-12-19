@@ -1,8 +1,10 @@
+// 负例留证 2026-12-19：hub-duty 拉取失败固定 100ms 无退避紧循环刷屏（BUG-763）；
+//   引入有上限指数退避并在恢复后归零、stop 即刻中断等待后绿。
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { HubStore } from '../../../packages/company-pack/src/host/hub/hub-store.ts'
 import { startHubServer, type HubServerHandle } from '../../../packages/company-pack/src/host/hub/hub-server.ts'
 import type { DutyConsultInput } from '../../../packages/company-pack/src/host/company-node/duty-shell.ts'
-import { startHubDutyWorker } from '../../../packages/company-pack/src/host/company-node/hub-duty.ts'
+import { hubDutyRetryDelayMs, startHubDutyWorker } from '../../../packages/company-pack/src/host/company-node/hub-duty.ts'
 
 let store: HubStore
 let server: HubServerHandle
@@ -85,5 +87,34 @@ describe('S2 Hub duty worker', () => {
     } finally {
       await worker.stop()
     }
+  })
+
+  it('BUG-763：连续拉取失败按指数退避增长、恢复后归零，且 stop 可立即中断长退避等待', async () => {
+    expect(hubDutyRetryDelayMs(1, 100, 5000)).toBe(100)
+    expect(hubDutyRetryDelayMs(2, 100, 5000)).toBe(200)
+    expect(hubDutyRetryDelayMs(3, 100, 5000)).toBe(400)
+    expect(hubDutyRetryDelayMs(10, 100, 5000)).toBe(5000)
+
+    let calls = 0
+    const worker = startHubDutyWorker({
+      seat: 'ceo',
+      hubUrl: 'http://hub.invalid',
+      token: 'ceo-token',
+      pollWaitMs: 50,
+      retryBaseMs: 5000,
+      retryMaxMs: 5000,
+      fetchImpl: async (url) => {
+        if (url.endsWith('/messages/recover')) {
+          return new Response(JSON.stringify({ ok: true, recovered: 0 }), { status: 200 })
+        }
+        calls += 1
+        throw new TypeError('fetch failed')
+      },
+      consult: async () => ({ ok: true, text: 'unused' }),
+    })
+    await waitFor(() => calls >= 1)
+    const start = Date.now()
+    await worker.stop()
+    expect(Date.now() - start).toBeLessThan(300)
   })
 })
