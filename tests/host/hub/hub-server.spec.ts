@@ -184,6 +184,45 @@ describe('S2 Hub HTTP auth and messages', () => {
     await new Promise(resolve => setTimeout(resolve, 180))
     expect(listCalls).toBe(listAtAbort)
     expect(getCalls).toBe(getAtAbort)
+
+    // S1: verify server.close() also aborts in-flight long-polls cleanly with zero post-close DB polling
+    const srv2 = await startHubServer({ store, adminToken: ADMIN, port: 0 })
+    const inflight = fetch(`${srv2.url}/messages?since=99&wait=5000`, {
+      headers: { authorization: 'Bearer cfo-token' },
+    }).catch(() => undefined)
+    await new Promise(resolve => setTimeout(resolve, 40))
+    await srv2.close()
+    await inflight
+    const listAtClose = listCalls
+    await new Promise(resolve => setTimeout(resolve, 120))
+    expect(listCalls).toBe(listAtClose)
+  })
+
+  it('BUG-772：合法 HTTP/1.1 TCP 半关闭异步 PUT 请求仍收到完整 400 响应', async () => {
+    const body = '{"text":"x"}'
+    const statusLine = await new Promise<string>((resolve, reject) => {
+      const socket = createConnection({ host: '127.0.0.1', port: server.port })
+      const chunks: Buffer[] = []
+      socket.on('data', (chunk) => { chunks.push(chunk) })
+      socket.on('error', reject)
+      socket.on('end', () => { resolve(Buffer.concat(chunks).toString('utf8').split('\r\n')[0] ?? '') })
+      socket.on('connect', () => {
+        socket.write([
+          `PUT /docs/${encodeURIComponent('.dsh-company/deliverables/2026-acme/drafts/cfo.md')} HTTP/1.1`,
+          'Host: 127.0.0.1',
+          'Authorization: Bearer cfo-token',
+          'Content-Type: application/json',
+          'If-Match: 0abc',
+          `Content-Length: ${String(Buffer.byteLength(body, 'utf8'))}`,
+          'Connection: close',
+          '',
+          '',
+        ].join('\r\n'))
+        socket.write(body)
+        socket.end()
+      })
+    })
+    expect(statusLine).toBe('HTTP/1.1 400 Bad Request')
   })
 
   it('BUG-765：formatHubServerUrl 与真实监听地址一致（含非 loopback IPv4 与 0.0.0.0）', async () => {
@@ -291,6 +330,37 @@ describe('S2 Hub HTTP docs', () => {
       body: bigPayload,
     }, 'ceo-token')
     expect(bigRes.status).toBe(413)
+    expect(store.getDoc(docPath)?.version).toBe(1)
+
+    // B1: >16MB hard-drop threshold must still return HTTP 413 instead of getting swallowed by req.aborted
+    const hugeRes = await new Promise<{ status: number }>((resolve, reject) => {
+      const socket = createConnection({ host: '127.0.0.1', port: server.port })
+      const chunks: Buffer[] = []
+      const totalLength = 17_000_000
+      socket.on('data', (chunk) => { chunks.push(chunk) })
+      socket.on('error', (error: NodeJS.ErrnoException) => {
+        if (error.code !== 'EPIPE' && error.code !== 'ECONNRESET') reject(error)
+      })
+      socket.on('close', () => {
+        const line = Buffer.concat(chunks).toString('utf8').split('\r\n')[0] ?? ''
+        resolve({ status: Number.parseInt(line.split(' ')[1] ?? '', 10) })
+      })
+      socket.on('connect', () => {
+        socket.write([
+          `PUT /docs/${encodedPath} HTTP/1.1`,
+          'Host: 127.0.0.1',
+          'Authorization: Bearer ceo-token',
+          'Content-Type: application/json',
+          'If-Match: 1',
+          `Content-Length: ${String(totalLength)}`,
+          'Connection: close',
+          '',
+          '',
+        ].join('\r\n'))
+        socket.write('{"text":"' + 'a'.repeat(17_000_000 - 11) + '"}')
+      })
+    })
+    expect(hugeRes.status).toBe(413)
     expect(store.getDoc(docPath)?.version).toBe(1)
   })
 

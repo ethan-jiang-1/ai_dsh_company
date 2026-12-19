@@ -55,25 +55,29 @@ export async function startHubServer(options: HubServerOptions): Promise<HubServ
     const reqAbort = new AbortController()
     const abortReq = (): void => { reqAbort.abort() }
     const socket = request.socket
-    const onSocketEnd = (): void => {
+    const onSocketClose = (): void => {
       if (!response.writableEnded) abortReq()
     }
     const cleanup = (): void => {
       shutdown.signal.removeEventListener('abort', abortReq)
       request.removeListener('aborted', abortReq)
-      socket.removeListener('end', onSocketEnd)
-      socket.removeListener('close', onSocketEnd)
+      socket.removeListener('close', onSocketClose)
     }
     shutdown.signal.addEventListener('abort', abortReq, { once: true })
     request.once('aborted', abortReq)
-    socket.once('end', onSocketEnd)
-    socket.once('close', onSocketEnd)
+    // Do NOT listen to socket 'end': HTTP/1.1 half-close clients send FIN after writing the request while awaiting the response.
+    socket.once('close', onSocketClose)
     response.once('close', () => {
       cleanup()
       if (!response.writableEnded) abortReq()
     })
     void handle(request, response, options.store, options.adminToken, maxWaitMs, allowedPulseSeats, reqAbort.signal)
       .catch((error: unknown) => {
+        if (error instanceof HttpError && error.status === 413) {
+          // Server-side 413 abort during readJson fires request 'aborted' synchronously before catch runs.
+          sendJson(response, 413, { ok: false, error: { code: 'http', message: error.message } })
+          return
+        }
         if (reqAbort.signal.aborted) return
         if (error instanceof HttpError) {
           sendJson(response, error.status, { ok: false, error: { code: 'http', message: error.message } })
@@ -462,7 +466,7 @@ function queryNonNegativeInt(raw: string | null, name: string, fallback: number)
 }
 
 function sendJson(response: ServerResponse, status: number, payload: unknown): void {
-  if (response.writableEnded) return
+  if (response.writableEnded || response.destroyed) return
   response.statusCode = status
   response.setHeader('content-type', 'application/json; charset=utf-8')
   if (!response.req.complete) response.setHeader('connection', 'close')
