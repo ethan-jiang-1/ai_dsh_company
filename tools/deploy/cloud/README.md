@@ -76,6 +76,14 @@ S4-cloud 的异地浏览器、合盖过夜、换机接管、旧设备吊销认�
 - **不要**用把 `DEEPSEEK_API_KEY` 放进 Git 的方式“方便重启”；只走 env / secret。
 - 备份/恢复的具体命令待 S4-cloud 真主机验证后回填；本模板不伪造 SOP 认证。
 
+### 原生 device-hub 选项（尚未集成）
+
+DSH 0.3.0-rc.2 的 `device-hub` + `remote-connection` 提供设备目录、二维码/审批配对和设备退登；
+Token 认证包会在设备退登时撤销该设备关联的浏览器凭据。它可能比“轮换 token + 重启”更贴近
+旧设备吊销，但目前未接入本模板。真主机认证前先做 device-hub spike：验证**重启后的设备列表与
+退登**（评审记录过目录内存态/重启后设备 id 丢失的风险），通过才用它做主路径，token 轮换保留
+为兜底。审计见 [DSH 原生能力审计](../../../_backlog/research/remote-agent-file-collaboration/2026-12-19-dsh-native-capability-audit.md)。
+
 ## 没有公网域名时
 
 按 RFC 默认可走私有网络（Tailscale/WireGuard）：不要用本文件的公网 TLS override；在私有网络

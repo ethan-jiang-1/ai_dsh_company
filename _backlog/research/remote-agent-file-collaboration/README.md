@@ -62,6 +62,7 @@ opened: 2026-12-13
 | 13 | [2026-12-19-s3-real-key-certification.md](2026-12-19-s3-real-key-certification.md) | **S3 真 key 认证证据**：10 次，9 结构化 ask + 1 文本回退；10/10 hardPass，Hub notice 与 CEO requester 会话 receipt 全部到；前两轮 9/10 的 driver/时序失败也记录 | 2026-12-19 |
 | 14 | [2026-12-19-s4-preflight.md](2026-12-19-s4-preflight.md) | **S4 前置检查/阻塞**：缺用户指定的 S4 主机/网络/授权；本机 Docker 已起但按 RFC 不能冒充云上认证；列恢复所需输入 | 2026-12-19 |
 | 15 | [2026-12-19-s4-local-docker.md](2026-12-19-s4-local-docker.md) | **S4-local 六席 Docker 栈**：七容器真实启动、CEO 节点六席 self/remote 浏览器验证、cloud TLS 模板 config/Caddy validate；S4-cloud 仍 blocked | 2026-12-19 |
+| 16 | [2026-12-19-dsh-native-capability-audit.md](2026-12-19-dsh-native-capability-audit.md) | **DSH 0.3.0-rc.2 原生能力审计**：已用 subagent provider/preset/projections/timed ask/auto-resume/approval/workspaceFiles；未用 device-hub（S4-cloud 旧设备吊销机会，需真主机 spike） | 2026-12-19 |
 
 ## 已评估路线归类（X-01 ~ X-10）
 
