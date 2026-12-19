@@ -55,8 +55,9 @@ opened: 2026-12-19
 
 ## 落地证据
 
-- 立项基线：本卡与 [测试矩阵](../research/remote-agent-file-collaboration/2026-12-19-part1-e2e-test-matrix.md) 已落盘，待 `/goal` 战役逐波实跑 W1–W10；基线门禁命令 = `source tools/dev/env.sh && pnpm verify`。
-- 待回填产生物：W1–W10 实跑记录、`_backlog/bugs/BUG-*.md`（编号自 `760` 起，目标 ≥ 20 张）、阻塞先行修复卡（如有）及根因聚类修复批次建议表。
+- 立项基线：本卡与 [测试矩阵](../research/remote-agent-file-collaboration/2026-12-19-part1-e2e-test-matrix.md) 已落盘；基线门禁命令 = `source tools/dev/env.sh && pnpm verify`。
+- Round 1（2026-12-19，完成 W1–W2）：实跑 live S4-local 容器探针与 Hub HTTP/原始 TCP/SQLite 对抗脚本，已入账 **13 张独立根因缺陷卡**（`BUG-760`..`BUG-772`，见 [bugs/README.md](../bugs/README.md)；含 1 张 P0：`BUG-760` 容器重建后 5/6 席位永久 `dataBlocked=true`，W10 前需处理或绕过）；零生产代码改动；剩余波次 W3–W10 待续。
+- 待回填产生物：W3–W10 实跑记录、≥ 20 张 `_backlog/bugs/BUG-*.md` 卡（当前 13/20）、根因聚类修复批次建议表。
 
 ## 关闭条件
 
