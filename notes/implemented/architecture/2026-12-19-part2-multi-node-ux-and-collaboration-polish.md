@@ -2,6 +2,8 @@
 
 Status: implemented
 
+> **范围**：本 Note 只覆盖已落地的 2B-1..2B-4（仅 2B）；**2A S4-cloud 尚未开始/未认证**（blocked，等 5 项外部输入，见 [Stage 2 issue 卡](../../../_backlog/issues/2026-12-19-remote-multi-role-collaboration-stage2.md)），不得按「Part 2 全部完成」理解。
+>
 > Owns: `packages/company-pack/src/host/company-node/collaboration-inbox-store.ts`
 > Pin: `checks/lanes/lib/company-node-scenario.ts`
 > Supersedes: 部分 notes/implemented/architecture/2026-12-19-signoff-record-file.md（扩展按动议路径 `.dsh-company/deliverables/<slug>/signoffs/<role>.md`、签字通知与回执；旧顶层 `.dsh-company/signoffs/<role>.md` 在无 slug 时保留）
