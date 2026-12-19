@@ -1,12 +1,12 @@
 ---
-status: 调查中
+status: 修复就绪
 severity: P1
 opened: 2026-12-19
 ---
 
 # BUG-769：Hub 畸形 percent 编码触发未捕获 500 且 If-Match/query 用宽松 parseInt 放行非法值
 
-> 严重级别：P1（重要）｜发现：2026-12-19｜状态：调查中
+> 严重级别：P1（重要）｜发现：2026-12-19｜状态：修复就绪
 >
 > **留痕**：（待修复归档时填写：`Note <notes/ 下真实路径>` ｜ `commit <sha>` ｜ `none — 理由`）
 
@@ -78,5 +78,6 @@ W2-3a/W2-4: {
 - 材料性（[policy.md §P1-B](../../docs/policy.md#p1-b-缺陷材料性与修复自授权边界唯一定义家)）：**否**。
 
 ## 已修判定
+- `pnpm test tests/host/hub/hub-server.spec.ts` 绿灯（修复前畸形 percent 编码与 `If-Match: 0abc`/`1.9` 用例为红，修复后为绿）；
 - `/docs/%E0%A4%A`、`/messages/%` 返回 HTTP 400 而非 500；
 - `If-Match: 0abc`、`If-Match: 1.9`、`If-Match: -1` 均返回 HTTP 400，合法整数正常通过。

@@ -1,12 +1,12 @@
 ---
-status: 调查中
+status: 修复就绪
 severity: P1
 opened: 2026-12-19
 ---
 
 # BUG-772：Hub 长轮询忽略客户端断连，连接中止后仍每 25ms 持续轮询 SQLite 直至 wait 超时
 
-> 严重级别：P1（重要）｜发现：2026-12-19｜状态：调查中
+> 严重级别：P1（重要）｜发现：2026-12-19｜状态：修复就绪
 >
 > **留痕**：（待修复归档时填写：`Note <notes/ 下真实路径>` ｜ `commit <sha>` ｜ `none — 理由`）
 
@@ -62,4 +62,5 @@ W2-5b-longpoll: { callsAtAbort: 3, callsAfterAbort: 10, closeErr: 'none' }
 - 材料性（[policy.md §P1-B](../../docs/policy.md#p1-b-缺陷材料性与修复自授权边界唯一定义家)）：**否**。
 
 ## 已修判定
+- `pnpm test tests/host/hub/hub-server.spec.ts` 绿灯（修复前长轮询断连后持续轮询用例为红，修复后为绿）；
 - 客户端对 `wait=5000` 长轮询 `abort()` 后 50ms 内，`store.listMessages` / `store.getMessage` 调用计数不再增长；`server.close()` 后零残留定时器与 DB 访问。

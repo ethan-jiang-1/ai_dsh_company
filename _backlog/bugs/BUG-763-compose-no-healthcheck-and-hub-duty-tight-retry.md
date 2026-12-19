@@ -1,12 +1,12 @@
 ---
-status: 调查中
+status: 修复就绪
 severity: P2
 opened: 2026-12-19
 ---
 
 # BUG-763：compose 缺少 Hub healthcheck 且 hub-duty 以 100ms 固定间隔紧循环报错
 
-> 严重级别：P2（次要）｜发现：2026-12-19｜状态：调查中
+> 严重级别：P2（次要）｜发现：2026-12-19｜状态：修复就绪
 >
 > **留痕**：（待修复归档时填写：`Note <notes/ 下真实路径>` ｜ `commit <sha>` ｜ `none — 理由`）
 
@@ -18,12 +18,7 @@ S4-local 冷启动时，由于 `compose.yaml` 只声明 `depends_on: [hub]`（�
 
 ## 复现
 ```sh
-DOCKER_CONFIG=/tmp/docker-empty-config DOCKER_HOST=unix://$HOME/.docker/run/docker.sock sh -c '
-  for r in ceo cfo cmo vp-eng vp-sales coo; do
-    cnt=$(docker exec "company-s4-$r" sh -c "grep -c \"hub duty worker error: TypeError: fetch failed\" /data/home/logs/company-host.log 2>/dev/null || true")
-    echo "$r: duty_fetch_failed=$cnt"
-  done
-'
+sh -c 'DOCKER_CONFIG=/tmp/docker-empty-config DOCKER_HOST=unix://$HOME/.docker/run/docker.sock sh -c "for r in ceo cfo cmo vp-eng vp-sales coo; do cnt=\$(docker exec \"company-s4-\$r\" sh -c \"grep -c \\\"hub duty worker error: TypeError: fetch failed\\\" /data/home/logs/company-host.log 2>/dev/null || true\"); echo \"\$r: duty_fetch_failed=\$cnt\"; done"'
 ```
 实跑输出：
 ```text
@@ -57,5 +52,6 @@ coo: duty_fetch_failed=6
 - 材料性（[policy.md §P1-B](../../docs/policy.md#p1-b-缺陷材料性与修复自授权边界唯一定义家)）：**否**。
 
 ## 已修判定
+- `pnpm test tests/tools/deploy-assets.spec.ts tests/host/company-node/hub-duty.spec.ts` 绿灯（覆盖 `compose.yaml` `healthcheck`/`service_healthy` 与 `hub-duty` 连续失败指数退避，修复前红、修复后绿）；
 - Hub 离线期间节点连续拉取间隔呈指数增长至上限，不再以 10 次/秒刷日志；
 - S4-local 冷启动后 6 个节点 `company-host.log` 无启动竞态 `hub duty worker error` 风暴。

@@ -1,12 +1,12 @@
 ---
-status: 调查中
+status: 修复就绪
 severity: P1
 opened: 2026-12-19
 ---
 
 # BUG-771：Hub listDocs 将 prefix 未转义拼入 SQL LIKE，导致 _ 和 % 通配符越界匹配
 
-> 严重级别：P1（重要）｜发现：2026-12-19｜状态：调查中
+> 严重级别：P1（重要）｜发现：2026-12-19｜状态：修复就绪
 >
 > **留痕**：（待修复归档时填写：`Note <notes/ 下真实路径>` ｜ `commit <sha>` ｜ `none — 理由`）
 
@@ -55,4 +55,5 @@ W2-3b: {
 - 材料性（[policy.md §P1-B](../../docs/policy.md#p1-b-缺陷材料性与修复自授权边界唯一定义家)）：**否**。
 
 ## 已修判定
+- `pnpm test tests/host/hub/hub-store.spec.ts tests/host/hub/hub-server.spec.ts` 绿灯（修复前 `prefix` 含 `_`/`%` 越界匹配用例为红，修复后为绿）；
 - 查询 `prefix=.dsh-company/deliverables/q1_budget/` 与 `prefix=%25` 对 `q1xbudget/final.md` 均返回 `docs: []`；查询真实字面前缀 `q1xbudget/` 正常返回该文档。

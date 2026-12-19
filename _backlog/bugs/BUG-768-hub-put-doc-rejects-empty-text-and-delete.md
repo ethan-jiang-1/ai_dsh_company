@@ -1,12 +1,12 @@
 ---
-status: 调查中
+status: 修复就绪
 severity: P1
 opened: 2026-12-19
 ---
 
 # BUG-768：Hub PUT /docs 拒绝空文本 "" 导致空文件与 deleted: true 删除均返回 HTTP 400
 
-> 严重级别：P1（重要）｜发现：2026-12-19｜状态：调查中
+> 严重级别：P1（重要）｜发现：2026-12-19｜状态：修复就绪
 >
 > **留痕**：（待修复归档时填写：`Note <notes/ 下真实路径>` ｜ `commit <sha>` ｜ `none — 理由`）
 
@@ -65,5 +65,6 @@ W2-2: {
 - 材料性（[policy.md §P1-B](../../docs/policy.md#p1-b-缺陷材料性与修复自授权边界唯一定义家)）：**否**。
 
 ## 已修判定
+- `pnpm test tests/host/hub/hub-server.spec.ts` 绿灯（修复前空文本 `{ text: "" }` 与 `{ text: "", deleted: true }` 用例为红，修复后为绿）；
 - `PUT /docs/:path` 传 `{ text: "" }`（`If-Match: 0`）返回 HTTP 200 并持久化空文本；
 - 传 `{ text: "", deleted: true }` 或 `{ deleted: true }`（匹配当前 version）返回 HTTP 200 并把记录标为 `deleted: true`。

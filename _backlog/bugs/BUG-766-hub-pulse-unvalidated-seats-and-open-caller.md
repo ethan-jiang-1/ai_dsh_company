@@ -1,12 +1,12 @@
 ---
-status: 调查中
+status: 修复就绪
 severity: P2
 opened: 2026-12-19
 ---
 
 # BUG-766：Hub /pulse 未校验 pulseSeats 角色且非白名单席位仍可读取全局 finalDocs 计数
 
-> 严重级别：P2（次要）｜发现：2026-12-19｜状态：调查中
+> 严重级别：P2（次要）｜发现：2026-12-19｜状态：修复就绪｜授权：用户 2026-12-19（全批 13 张缺陷修复授权）
 >
 > **留痕**：（待修复归档时填写：`Note <notes/ 下真实路径>` ｜ `commit <sha>` ｜ `none — 理由`）
 
@@ -52,5 +52,6 @@ await srv.close(); store.close(); rmSync(dir, { recursive: true, force: true })
 - 材料性（[policy.md §P1-B](../../docs/policy.md#p1-b-缺陷材料性与修复自授权边界唯一定义家)）：**否**（可选元数据面边界收紧）。
 
 ## 已修判定
+- `pnpm test tests/host/hub/hub-pulse.spec.ts` 绿灯（修复前非法 `pulseSeats` 静默返回 200 与非白名单读取用例为红，修复后为绿）；
 - 传 `pulseSeats: ['CEO', 'ghost']` 启动时报错或被拒，不再静默返回 `200 { seats: [], finalDocs: 1 }`；
 - 调用 `/pulse` 严格遵守既定白名单与角色集合测试。

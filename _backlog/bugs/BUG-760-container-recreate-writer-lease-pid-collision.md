@@ -1,12 +1,12 @@
 ---
-status: 调查中
+status: 修复就绪
 severity: P0
 opened: 2026-12-19
 ---
 
 # BUG-760：容器重建后 writer lease 残留与 PID 复用导致 5/6 席位永久 dataBlocked
 
-> 严重级别：P0（阻断）｜发现：2026-12-19｜状态：调查中
+> 严重级别：P0（阻断）｜发现：2026-12-19｜状态：修复就绪｜授权：用户 2026-12-19（全批 13 张缺陷修复授权）
 >
 > **留痕**：（待修复归档时填写：`Note <notes/ 下真实路径>` ｜ `commit <sha>` ｜ `none — 理由`）
 
@@ -60,5 +60,6 @@ coo: dataBlocked=false (pid=27)
 - 材料性（[policy.md §P1-B](../../docs/policy.md#p1-b-缺陷材料性与修复自授权边界唯一定义家)）：**是**（P0 且触碰 writer lease 公开行为与 `runtime.md` 边界）；修复前须请示用户并确认是否补 Note。W10 真栈演练前若暂不修代码，只能先用清理陈旧锁/重建干净测试栈绕过。
 
 ## 已修判定
+- `pnpm test tests/host/run-bundle/lease.spec.ts` 绿灯（修复前新增 `BUG-760` 异进程/容器重建低 PID 复用锁用例为红，修复后为绿）；
 - 容器 `docker compose up -d --build` 重建（间隔 < 120s）后，全部 6/6 席位容器均成功获取 writer lease，`company-host.log` 中 `dataBlocked=false` 且零 `seat snapshot sync failed`；
 - 模拟同 home 存在异 boot/已退出旧容器留下的低 PID 复用锁时，`acquireCompanyLease` 可安全接管；真同容器双进程抢同一 home 仍拒绝第二个 writer。

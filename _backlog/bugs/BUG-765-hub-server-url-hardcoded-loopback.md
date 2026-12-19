@@ -1,12 +1,12 @@
 ---
-status: 调查中
+status: 修复就绪
 severity: P2
 opened: 2026-12-19
 ---
 
 # BUG-765：startHubServer 绑定非 loopback 地址时返回的 server.url 仍硬编码为 127.0.0.1
 
-> 严重级别：P2（次要）｜发现：2026-12-19｜状态：调查中
+> 严重级别：P2（次要）｜发现：2026-12-19｜状态：修复就绪
 >
 > **留痕**：（待修复归档时填写：`Note <notes/ 下真实路径>` ｜ `commit <sha>` ｜ `none — 理由`）
 
@@ -57,4 +57,5 @@ await srv.close(); store.close(); rmSync(dir, { recursive: true, force: true })
 - 材料性（[policy.md §P1-B](../../docs/policy.md#p1-b-缺陷材料性与修复自授权边界唯一定义家)）：**否**。
 
 ## 已修判定
+- `pnpm test tests/host/hub/hub-server.spec.ts` 绿灯（修复前绑定非 loopback 地址用例 `fetch(server.url + '/health')` 为红，修复后为绿）；
 - 绑定非 loopback IPv4 后，直接 `fetch(\`${server.url}/health\`)` 返回 HTTP 200；绑定 `0.0.0.0` 时仍返回可达地址。

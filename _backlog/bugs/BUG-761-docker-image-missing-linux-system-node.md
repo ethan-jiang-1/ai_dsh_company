@@ -1,12 +1,12 @@
 ---
-status: 调查中
+status: 修复就绪
 severity: P1
 opened: 2026-12-19
 ---
 
 # BUG-761：S4-local Linux 镜像缺失 linux-arm64 原生 system.node 导致全员 team-mode 自动启用跳过
 
-> 严重级别：P1（重要）｜发现：2026-12-19｜状态：调查中
+> 严重级别：P1（重要）｜发现：2026-12-19｜状态：修复就绪
 >
 > **留痕**：（待修复归档时填写：`Note <notes/ 下真实路径>` ｜ `commit <sha>` ｜ `none — 理由`）
 
@@ -18,9 +18,7 @@ opened: 2026-12-19
 
 ## 复现
 ```sh
-DOCKER_CONFIG=/tmp/docker-empty-config DOCKER_HOST=unix://$HOME/.docker/run/docker.sock \
-  docker exec company-s4-ceo node --import tsx/esm -e \
-  "import { tryLockExclusive } from './vendor/dsh/native/system/packages/entry/src/flock.ts'; import { openSync, closeSync } from 'node:fs'; const fd = openSync('/tmp/fp-test', 'w'); tryLockExclusive(fd).then(() => console.log('FLOCK_OK')).catch(e => console.log('FLOCK_ERR:', e.code, e.message.split('\n')[0])).finally(() => closeSync(fd))"
+sh -c 'DOCKER_CONFIG=/tmp/docker-empty-config DOCKER_HOST=unix://$HOME/.docker/run/docker.sock docker exec company-s4-ceo node --import tsx/esm -e "import { tryLockExclusive } from \"./vendor/dsh/native/system/packages/entry/src/flock.ts\"; import { openSync, closeSync } from \"node:fs\"; const fd = openSync(\"/tmp/fp-test\", \"w\"); tryLockExclusive(fd).then(() => console.log(\"FLOCK_OK\")).catch(e => console.log(\"FLOCK_ERR:\", e.code, e.message.split(\"\\n\")[0])).finally(() => closeSync(fd))"'
 ```
 实跑输出：
 ```text
@@ -45,5 +43,6 @@ ceo: {"ts":"2026-12-19T09:37:54.149Z","level":"warn","name":"company:team-mode",
 - 材料性（[policy.md §P1-B](../../docs/policy.md#p1-b-缺陷材料性与修复自授权边界唯一定义家)）：**否**（部署镜像构建缺陷；但需核对容器依赖安全边界）。
 
 ## 已修判定
+- `pnpm test tests/tools/deploy-assets.spec.ts` 绿灯（断言 `.dockerignore` 排除 `*.node`/预编译 `bin/` 且 `Dockerfile` 构建目标平台原生 addon，修复前红、修复后绿）；
 - 重建 `dsh-company-s4:local` 后，上述 `tryLockExclusive` 复现命令输出 `FLOCK_OK`；
 - 6 个容器 `company-host.log` 中均无 `team-mode auto-enable skipped` 与 `Cannot find module '.../system.node'`。

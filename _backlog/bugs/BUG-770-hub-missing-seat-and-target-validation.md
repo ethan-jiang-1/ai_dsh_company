@@ -1,12 +1,12 @@
 ---
-status: 调查中
+status: 修复就绪
 severity: P1
 opened: 2026-12-19
 ---
 
 # BUG-770：Hub 缺失席位角色与投递目标校验，允许注册假角色、自问及向不存在席位投递
 
-> 严重级别：P1（重要）｜发现：2026-12-19｜状态：调查中
+> 严重级别：P1（重要）｜发现：2026-12-19｜状态：修复就绪｜授权：用户 2026-12-19（全批 13 张缺陷修复授权）
 >
 > **留痕**：（待修复归档时填写：`Note <notes/ 下真实路径>` ｜ `commit <sha>` ｜ `none — 理由`）
 
@@ -67,6 +67,7 @@ W2-5a: { badSeat: 200, badTo: 200, selfConsult: 200, badNotice: 200 }
 - 材料性（[policy.md §P1-B](../../docs/policy.md#p1-b-缺陷材料性与修复自授权边界唯一定义家)）：**是**（改变 Hub HTTP 公开契约；修前需核对既有单测夹具与 Note）。
 
 ## 已修判定
+- `pnpm test tests/host/hub/hub-store.spec.ts tests/host/hub/hub-server.spec.ts` 绿灯（修复前非法角色/未注册目标/自咨询用例为红，修复后为绿）；
 - `POST /seats` 注册非公司角色返回 400；
 - `POST /messages` 向未注册席位或自己发 consult 返回 400/404 且不入库；
 - `POST /notices` 向未注册席位发 notice 返回 400/404 且不入库。

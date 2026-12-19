@@ -1,12 +1,12 @@
 ---
-status: 调查中
+status: 修复就绪
 severity: P1
 opened: 2026-12-19
 ---
 
 # BUG-762：node-entry 每次启动无条件覆盖 collaboration.json 抹除已同步的 Hub 席位快照
 
-> 严重级别：P1（重要）｜发现：2026-12-19｜状态：调查中
+> 严重级别：P1（重要）｜发现：2026-12-19｜状态：修复就绪
 >
 > **留痕**：（待修复归档时填写：`Note <notes/ 下真实路径>` ｜ `commit <sha>` ｜ `none — 理由`）
 
@@ -18,12 +18,7 @@ opened: 2026-12-19
 
 ## 复现
 ```sh
-DOCKER_CONFIG=/tmp/docker-empty-config DOCKER_HOST=unix://$HOME/.docker/run/docker.sock sh -c '
-  for r in ceo coo; do
-    echo "$r StartedAt=$(docker inspect --format "{{.State.StartedAt}}" company-s4-$r)"
-    docker exec "company-s4-$r" ls -l --full-time /data/workspace/.dsh-company/collaboration.json
-  done
-'
+sh -c 'DOCKER_CONFIG=/tmp/docker-empty-config DOCKER_HOST=unix://$HOME/.docker/run/docker.sock sh -c "for r in ceo coo; do echo \"\$r StartedAt=\$(docker inspect --format \"{{.State.StartedAt}}\" company-s4-\$r)\"; docker exec \"company-s4-\$r\" ls -l --full-time /data/workspace/.dsh-company/collaboration.json; done"'
 ```
 实跑输出：
 ```text
@@ -47,4 +42,5 @@ coo StartedAt=2026-12-19T09:37:09.055255875Z
 - 材料性（[policy.md §P1-B](../../docs/policy.md#p1-b-缺陷材料性与修复自授权边界唯一定义家)）：**否**（部署入口未遵守既有 `hub-seat-sync` 保留旧快照的约定）。
 
 ## 已修判定
+- `pnpm test tests/tools/deploy-assets.spec.ts` 绿灯（断言 `node-entry.ts` 启动复用既有 `collaboration.json` 的 `seats` 快照且空卷写入种子，修复前红、修复后绿）；
 - 先在持久卷 `.dsh-company/collaboration.json` 写入由 Hub 同步的变更席位，停止 Hub 后重启节点容器，重启后文件仍保留上次同步的权威席位快照而非退回 `DSH_NODE_SEATS`；首次空卷启动仍正常写入种子 `collaboration.json`。

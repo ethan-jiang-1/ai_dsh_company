@@ -1,12 +1,12 @@
 ---
-status: 调查中
+status: 修复就绪
 severity: P1
 opened: 2026-12-19
 ---
 
 # BUG-764：hub-entry 启动硬编码 seatEpoch: 1 导致重启后回退轮换纪元并复活旧 token
 
-> 严重级别：P1（重要）｜发现：2026-12-19｜状态：调查中
+> 严重级别：P1（重要）｜发现：2026-12-19｜状态：修复就绪｜授权：用户 2026-12-19（全批 13 张缺陷修复授权）
 >
 > **留痕**：（待修复归档时填写：`Note <notes/ 下真实路径>` ｜ `commit <sha>` ｜ `none — 理由`）
 
@@ -58,4 +58,5 @@ OLD_TOK_REVIVED: ceo NEW_TOK: undefined
 - 材料性（[policy.md §P1-B](../../docs/policy.md#p1-b-缺陷材料性与修复自授权边界唯一定义家)）：**是**（涉及 S4 换机/吊销与 Hub 安全语义）；修复前须请示用户并确认同步更新 Note。
 
 ## 已修判定
+- `pnpm test tests/host/hub/hub-store.spec.ts tests/tools/deploy-assets.spec.ts` 绿灯（修复前新增纪元回退拒绝与 `hub-entry` 重启保留已轮换席位用例为红，修复后为绿）；
 - 席位经过轮换升至 `seatEpoch: 2` 且新 token 生效后，重启 `hub-entry.ts`，`seatEpoch` 保持 `2`、旧 token 仍失效、新 token 仍有效；直接向 `HubStore.registerSeat` 传入更小 `seatEpoch` 返回 `invalid` 错误。

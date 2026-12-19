@@ -1,12 +1,12 @@
 ---
-status: 调查中
+status: 修复就绪
 severity: P1
 opened: 2026-12-19
 ---
 
 # BUG-767：Hub readJson 逐块 String(chunk) 损坏跨 TCP 分片中文并绕过 2MB 字节上限
 
-> 严重级别：P1（重要）｜发现：2026-12-19｜状态：调查中
+> 严重级别：P1（重要）｜发现：2026-12-19｜状态：修复就绪
 >
 > **留痕**：（待修复归档时填写：`Note <notes/ 下真实路径>` ｜ `commit <sha>` ｜ `none — 理由`）
 
@@ -69,5 +69,6 @@ W2-1b: { jsLength: 1500011, utf8Bytes: 4500011, status: 200 }
 - 材料性（[policy.md §P1-B](../../docs/policy.md#p1-b-缺陷材料性与修复自授权边界唯一定义家)）：**否**（协议解析 bug；修后可补回归单测）。
 
 ## 已修判定
+- `pnpm test tests/host/hub/hub-server.spec.ts` 绿灯（修复前拆包中文 UTF-8 与 4.5MB UTF-8 用例为红，修复后为绿）；
 - 任意字节位置拆分的中文 UTF-8 请求体原样落盘（零 `\uFFFD`）；
 - `4.5 MB` UTF-8（`< 2M` 字符）请求体返回 `HTTP 413`，不再 `200` 落盘。
