@@ -6,8 +6,8 @@ opened: 2026-12-13
 # 远端多角色协作：常驻分身 + 两档自主 + 薄前台（v4.0 定稿）
 
 > 问题：现有虚拟公司（[`packages/company-pack`](../../../packages/company-pack/src/README.md) `0.14.1` 运行于 `vendor/dsh` `dsh-v0.3.0-rc.2`）仅支持「单机单 DSH Host + 共享目录 + 各自开根会话门」的政策级协作（无隐私隔离、无跨机互斥）。如何在严格不改 `vendor/dsh/` 的前提下，演进为「每位高管的数字分身与私有培养沉淀 24×7 常驻、个人电脑仅作遥控器、合盖期间可按两档安全自主响应、复用存量资产、且本地 Mac 单机舒适同构开发」的远端多角色协作架构？
-> 消费者：[2026-12-17-remote-multi-role-collaboration.md](../../_archive/settled_issues/2026-12-17-remote-multi-role-collaboration.md)（用户 2026-12-17 委托；Part 1 已结，Part 2 为 [stage2](../../issues/2026-12-19-remote-multi-role-collaboration-stage2.md)）
-> 产出的卡：[2026-12-17-remote-multi-role-collaboration.md](../../_archive/settled_issues/2026-12-17-remote-multi-role-collaboration.md)
+> 消费者：[2026-12-17-remote-multi-role-collaboration.md](../../_archive/settled_issues/2026-12-17-remote-multi-role-collaboration.md)（用户 2026-12-17 委托；Part 1 已结，前置端到端找 bug 战役见 [2026-12-19-part1-e2e-bug-hunt-plan.md](../../issues/2026-12-19-part1-e2e-bug-hunt-plan.md)，Part 2 为 [stage2](../../issues/2026-12-19-remote-multi-role-collaboration-stage2.md)）
+> 产出的卡：[2026-12-17-remote-multi-role-collaboration.md](../../_archive/settled_issues/2026-12-17-remote-multi-role-collaboration.md)、[2026-12-19-remote-multi-role-collaboration-stage2.md](../../issues/2026-12-19-remote-multi-role-collaboration-stage2.md)、[2026-12-19-part1-e2e-bug-hunt-plan.md](../../issues/2026-12-19-part1-e2e-bug-hunt-plan.md)
 > 结论：**定稿 v4.0**（[2026-12-17-final-unified-node-architecture.md](2026-12-17-final-unified-node-architecture.md)）。每角色一个常驻 DSH 节点（一角一节点，角色之间相互隔离）+ 席位表 + `company-node` subagent provider 缝 + 值班外壳 + 薄前台（node:sqlite 三表）；**不新增任何模型工具**，`.dsh-company/` 原位路径不动（2B），按 S0→S4 分片落地，每片都能在一台 Mac 上 keyless 验收。S1 前置验证（V1–V9）已完成（[证据](2026-12-17-s1-verification.md)）；定稿按 §11 修订后才可直接开工。
 
 ## 冷启动速览
@@ -64,6 +64,8 @@ opened: 2026-12-13
 | 15 | [2026-12-19-s4-local-docker.md](2026-12-19-s4-local-docker.md) | **S4-local 六席 Docker 栈**：七容器真实启动、CEO 节点六席 self/remote 浏览器验证、cloud TLS 模板 config/Caddy validate；S4-cloud 仍 blocked | 2026-12-19 |
 | 16 | [2026-12-19-dsh-native-capability-audit.md](2026-12-19-dsh-native-capability-audit.md) | **DSH 0.3.0-rc.2 原生能力审计**：已用 subagent provider/preset/projections/timed ask/auto-resume/approval/workspaceFiles；未用 device-hub（S4-cloud 旧设备吊销机会，需真主机 spike） | 2026-12-19 |
 | 17 | [2026-12-19-local-extras-checkpoint.md](2026-12-19-local-extras-checkpoint.md) | **本地附带项 checkpoint**：S4-local 与 S2/S3 附带项已完成/剩余清单；S4-cloud 仍 blocked | 2026-12-19 |
+| 18 | [2026-12-19-part2-handoff.md](2026-12-19-part2-handoff.md) | **Part 2 自包含交接包**：假定 Part 1 测试收口后接手 2A S4-cloud + 2B 四项打磨所需的最小必读闭集、源码接缝地图、外部输入与硬门禁 | 2026-12-19 |
+| 19 | [2026-12-19-part1-e2e-test-matrix.md](2026-12-19-part1-e2e-test-matrix.md) | **Part 1 十维对抗端到端测试矩阵（W1–W10）**：45+ 条真容器/真进程/真 HTTP/真 SQLite/真浏览器/真模型探针，配合 20+ Bug 战役卡 | 2026-12-19 |
 
 ## 已评估路线归类（X-01 ~ X-10）
 
