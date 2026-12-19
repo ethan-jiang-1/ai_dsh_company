@@ -63,9 +63,10 @@ owner 私有工作区；owner 次日作答也无法把后续结论回推给原�
   owner 作答后 requester 收到带原 consult 关联的 Hub notice；重启后会话仍可凭历史叫回。
 - 付出：文本需本人是启发式，可能把一般提到 owner 的句子误标；只有 `duty-` 前缀会话生效；requester
   不在线时 notice 只留 Hub 并警告，不保证再次投递；notice 不自动 ack/清理。
-- 未覆盖（后续 S3 片）：四桶“找我的事”完整 UI、签字通知 / 预填本人会话、公司脉搏 UI/节点开关、
-  迁移工具。本节点 `request_signoff` 落 `signoffs/<role>.md` 已另见
-  [签字记录文件](2026-12-19-signoff-record-file.md)。本 Note 只固定发现与 notice 回推的合同。
+- 未覆盖（后续 S3 片）：四桶“找我的事”完整 UI、签字通知 / 预填本人会话、公司脉搏 UI/节点开关。
+  本节点 `request_signoff` 落 `signoffs/<role>.md` 已另见
+  [签字记录文件](2026-12-19-signoff-record-file.md)；迁移工具见
+  [单机盘按席位迁移](2026-12-19-team-migration-tool.md)。本 Note 只固定发现与 notice 回推的合同。
 
 ## 验证
 

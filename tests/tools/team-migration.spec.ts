@@ -1,0 +1,63 @@
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { afterEach, describe, expect, it } from 'vitest'
+import { applyTeamMigration, planTeamMigration, type TeamMigrationNode } from '../../tools/lib/dev/team-migration.ts'
+
+const roots: string[] = []
+afterEach(() => {
+  while (roots.length > 0) rmSync(roots.pop()!, { recursive: true, force: true })
+})
+
+function put(path: string, text: string): void {
+  mkdirSync(dirname(path), { recursive: true })
+  writeFileSync(path, text)
+}
+
+function fixture() {
+  const root = mkdtempSync(join(tmpdir(), 'dsh-team-migration-'))
+  roots.push(root)
+  const workspace = join(root, 'company-workspace')
+  const dshHome = join(root, 'harness-home')
+  put(join(workspace, '.dsh-company/kb/ceo/journal/a.md'), 'ceo journal')
+  put(join(workspace, '.dsh-company/kb/cfo/journal/b.md'), 'cfo journal')
+  put(join(workspace, '.dsh-company/kb/cfo/interface.md'), 'cfo public')
+  put(join(workspace, '.dsh-company/cultivation/records/ceo-record.md'), '---\ntargetRole: ceo\n---\nceo record\n')
+  put(join(workspace, '.dsh-company/cultivation/records/cfo-record.md'), '---\ntargetRole: cfo\n---\ncfo record\n')
+  put(join(workspace, '.dsh-company/cultivation/records/bad.md'), 'no frontmatter')
+  put(join(dshHome, 'company/methods/ceo/m1/SKILL.md'), 'ceo method')
+  put(join(dshHome, 'company/methods/cfo/m2/SKILL.md'), 'cfo method')
+  put(join(dshHome, 'company/methods/quality-loop-producer/m3/SKILL.md'), 'shared support method')
+  const nodes: TeamMigrationNode[] = [
+    { role: 'ceo', home: join(root, 'ceo/home'), workspace: join(root, 'ceo/workspace') },
+    { role: 'cfo', home: join(root, 'cfo/home'), workspace: join(root, 'cfo/workspace') },
+  ]
+  return { root, workspace, dshHome, nodes }
+}
+
+describe('S3 单机盘 → dev:team 按席位迁移', () => {
+  it('Given 单机盘与两席 team，Then 按角色计划 journal/record/method，support methods 复制到每席', () => {
+    const { workspace, dshHome, nodes } = fixture()
+    const plan = planTeamMigration({ sourceWorkspace: workspace, sourceDshHome: dshHome, nodes })
+    const count = (kind: string) => plan.actions.filter(action => action.kind === kind).length
+    expect(count('journal')).toBe(2)
+    expect(count('interface')).toBe(1)
+    expect(count('record')).toBe(2)
+    expect(count('method')).toBe(4)
+    expect(plan.actions.some(action => action.kind === 'record' && action.role === 'ceo' && action.to.includes('ceo/workspace'))).toBe(true)
+    expect(plan.actions.some(action => action.kind === 'method' && action.role === 'cfo' && action.from.includes('quality-loop-producer'))).toBe(true)
+    expect(plan.warnings.join('\n')).toContain('bad.md')
+  })
+
+  it('Given plan，When apply，Then 目标盘有角色私有数据、旧数据仍保留', () => {
+    const { workspace, dshHome, nodes } = fixture()
+    const plan = planTeamMigration({ sourceWorkspace: workspace, sourceDshHome: dshHome, nodes })
+    const result = applyTeamMigration(plan)
+    expect(result.copied).toBe(plan.actions.length)
+    expect(readFileSync(join(nodes[0]!.workspace, '.dsh-company/kb/ceo/journal/a.md'), 'utf8')).toBe('ceo journal')
+    expect(existsSync(join(nodes[0]!.workspace, '.dsh-company/kb/cfo/journal/b.md'))).toBe(false)
+    expect(readFileSync(join(nodes[1]!.workspace, '.dsh-company/kb/cfo/interface.md'), 'utf8')).toBe('cfo public')
+    expect(readFileSync(join(nodes[0]!.home, 'company/methods/quality-loop-producer/m3/SKILL.md'), 'utf8')).toBe('shared support method')
+    expect(existsSync(join(workspace, '.dsh-company/kb/ceo/journal/a.md'))).toBe(true)
+  })
+})
