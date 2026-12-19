@@ -7,10 +7,10 @@
 
 | 指标 | 数量 |
 |---|---|
-| 已修卡 | 715 |
-| 有具名守卫 | 610 |
+| 已修卡 | 723 |
+| 有具名守卫 | 618 |
 | 无具名守卫 | 105 |
-| 覆盖率 | 85.3% |
+| 覆盖率 | 85.5% |
 
 ## 守卫 → 事故（反查，按承接事故数倒序）
 
@@ -47,6 +47,7 @@
 | tests/client/wiring/attention-source.spec.ts | 7 | 404、438、450、455、535、563、621 |
 | tests/host/commands/deliverables-command.spec.ts | 7 | 058、465、477、552、654、656、677 |
 | tests/host/commands/delivery-command.spec.ts | 7 | 373、375、380、421、512、660、685 |
+| tests/host/hub/hub-server.spec.ts | 7 | 765、767、768、769、770、771、772 |
 | tests/host/index/host-loader-composition.spec.ts | 7 | 444、466、471、474、508、509、706 |
 | tests/repo/docs/live-pointer-paths.spec.ts | 7 | 187、188、189、190、194、195、205 |
 | tests/client/cultivation/cultivation-copy.spec.ts | 6 | 335、340、391、405、579、639 |
@@ -103,6 +104,7 @@
 | tests/client/wiring/session-archive-fallback.spec.ts | 3 | 573、620、690 |
 | tests/host/commands/signoff-language.spec.ts | 3 | 367、389、514 |
 | tests/host/cultivation/cultivation-context.spec.ts | 3 | 405、498、499 |
+| tests/host/hub/hub-store.spec.ts | 3 | 764、770、771 |
 | tests/host/ledger/governance-export.spec.ts | 3 | 114、147、377 |
 | tests/host/run-bundle/bootstrap.spec.ts | 3 | 128、143、507 |
 | tests/host/run-bundle/write-gate.spec.ts | 3 | 144、149、405 |
@@ -176,7 +178,7 @@
 | tests/host/delegation/duty-tool-guard.spec.ts | 1 | 756 |
 | tests/host/delegation/no-progress-gate.spec.ts | 1 | 756 |
 | tests/host/delegation/workflow-runs.spec.ts | 1 | 126 |
-| tests/host/hub/hub-store.spec.ts | 1 | 764 |
+| tests/host/hub/hub-pulse.spec.ts | 1 | 766 |
 | tests/host/index/host-loader-and-testkit.spec.ts | 1 | 030 |
 | tests/host/index/inject-reentrancy.spec.ts | 1 | 074 |
 | tests/host/prompt/language-policy.spec.ts | 1 | 713 |
@@ -954,3 +956,11 @@
 | 762 | 2026-12-19 | tests/tools/deploy-assets.spec.ts |
 | 763 | 2026-12-19 | tests/host/company-node/hub-duty.spec.ts；tests/tools/deploy-assets.spec.ts |
 | 764 | 2026-12-19 | tests/host/hub/hub-store.spec.ts；tests/tools/deploy-assets.spec.ts |
+| 765 | 2026-12-19 | tests/host/hub/hub-server.spec.ts |
+| 766 | 2026-12-19 | tests/host/hub/hub-pulse.spec.ts |
+| 767 | 2026-12-19 | tests/host/hub/hub-server.spec.ts |
+| 768 | 2026-12-19 | tests/host/hub/hub-server.spec.ts |
+| 769 | 2026-12-19 | tests/host/hub/hub-server.spec.ts |
+| 770 | 2026-12-19 | tests/host/hub/hub-server.spec.ts；tests/host/hub/hub-store.spec.ts |
+| 771 | 2026-12-19 | tests/host/hub/hub-server.spec.ts；tests/host/hub/hub-store.spec.ts |
+| 772 | 2026-12-19 | tests/host/hub/hub-server.spec.ts |

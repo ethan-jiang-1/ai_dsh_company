@@ -1,11 +1,19 @@
 # fixed_bugs/ · 已修复缺陷卡（L0 热池）
 
-从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 118 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
+从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 126 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
 
 ## L0 热池清单（按编号倒序）
 
 | BUG | 状态 | opened | 标题 |
 |---|---|---|---|
+| [BUG-772](BUG-772-hub-long-poll-ignores-client-disconnect.md) | 已修 | 2026-12-19 | BUG-772：Hub 长轮询忽略客户端断连，连接中止后仍每 25ms 持续轮询 SQLite 直至 wait 超时 |
+| [BUG-771](BUG-771-hub-listdocs-unescaped-sql-like-wildcards.md) | 已修 | 2026-12-19 | BUG-771：Hub listDocs 将 prefix 未转义拼入 SQL LIKE，导致 _ 和 % 通配符越界匹配 |
+| [BUG-770](BUG-770-hub-missing-seat-and-target-validation.md) | 已修 | 2026-12-19 | BUG-770：Hub 缺失席位角色与投递目标校验，允许注册假角色、自问及向不存在席位投递 |
+| [BUG-769](BUG-769-hub-malformed-uri-500-and-lenient-parseint.md) | 已修 | 2026-12-19 | BUG-769：Hub 畸形 percent 编码触发未捕获 500 且 If-Match/query 用宽松 parseInt 放行非法值 |
+| [BUG-768](BUG-768-hub-put-doc-rejects-empty-text-and-delete.md) | 已修 | 2026-12-19 | BUG-768：Hub PUT /docs 拒绝空文本 "" 导致空文件与 deleted: true 删除均返回 HTTP 400 |
+| [BUG-767](BUG-767-hub-readjson-chunk-utf8-corruption-and-limit-bypass.md) | 已修 | 2026-12-19 | BUG-767：Hub readJson 逐块 String(chunk) 损坏跨 TCP 分片中文并绕过 2MB 字节上限 |
+| [BUG-766](BUG-766-hub-pulse-unvalidated-seats-and-open-caller.md) | 已修 | 2026-12-19 | BUG-766：Hub /pulse 未校验 pulseSeats 角色且非白名单席位仍可读取全局 finalDocs 计数 |
+| [BUG-765](BUG-765-hub-server-url-hardcoded-loopback.md) | 已修 | 2026-12-19 | BUG-765：startHubServer 绑定非 loopback 地址时返回的 server.url 仍硬编码为 127.0.0.1 |
 | [BUG-764](BUG-764-hub-entry-resets-seat-epoch-to-1-on-restart.md) | 已修 | 2026-12-19 | BUG-764：hub-entry 启动硬编码 seatEpoch: 1 导致重启后回退轮换纪元并复活旧 token |
 | [BUG-763](BUG-763-compose-no-healthcheck-and-hub-duty-tight-retry.md) | 已修 | 2026-12-19 | BUG-763：compose 缺少 Hub healthcheck 且 hub-duty 以 100ms 固定间隔紧循环报错 |
 | [BUG-762](BUG-762-node-entry-overwrites-collaboration-json-on-boot.md) | 已修 | 2026-12-19 | BUG-762：node-entry 每次启动无条件覆盖 collaboration.json 抹除已同步的 Hub 席位快照 |
