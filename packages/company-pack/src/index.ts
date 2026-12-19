@@ -36,6 +36,7 @@ import { registerPrdGate } from './host/commands/prd-gate.ts'
 import { registerWorkspaceFence } from './host/fs/workspace-fence.ts'
 import { registerCompanySeats } from './host/workspace/company-seats.ts'
 import { COMPANY_HUB_TOKEN_ENV, COMPANY_NODE_TOKEN_ENV, registerCompanyNodeProvider } from './host/company-node/provider.ts'
+import { syncHubSeatSnapshot } from './host/company-node/hub-seat-sync.ts'
 import { registerDutyConsultHost } from './host/company-node/duty-host.ts'
 import { registerToolOutputSanitizer } from './host/fs/tool-output-sanitizer.ts'
 import { registerDutyToolGuard } from './host/delegation/duty-tool-guard.ts'
@@ -117,6 +118,14 @@ export async function apply(ctx: Context, config: HostConfig = {}): Promise<void
   registerWorkflowRuns(ctx)
 
   const runtime = prepareCompanyRuntime(ctx)
+  const startupHubToken = process.env[COMPANY_HUB_TOKEN_ENV]
+  if (runtime.workspace !== '' && startupHubToken !== undefined) {
+    try {
+      await syncHubSeatSnapshot({ workspace: runtime.workspace, token: startupHubToken, timeoutMs: 3000 })
+    } catch (error) {
+      companyLogger(ctx, 'company-node').warn(`company-pack: seat snapshot sync failed: ${String(error)}`)
+    }
+  }
   const companySeats = registerCompanySeats(ctx, runtime.workspace)
   ctx.inject(['subagents'], (scope) => {
     registerCompanyNodeProvider(scope.subagents, {

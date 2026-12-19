@@ -1,0 +1,78 @@
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterAll, describe, expect, it } from 'vitest'
+import { createCompanySeatsService } from '../../../packages/company-pack/src/host/workspace/company-seats.ts'
+import { syncHubSeatSnapshot } from '../../../packages/company-pack/src/host/company-node/hub-seat-sync.ts'
+import { parseCollaborationSeats } from '../../../packages/company-pack/src/lib/company/collaboration-seats.ts'
+
+const root = mkdtempSync(join(tmpdir(), 'dsh-seat-sync-'))
+afterAll(() => { rmSync(root, { recursive: true, force: true }) })
+
+function workspace(name: string, hub = true): string {
+  const ws = join(root, name)
+  mkdirSync(join(ws, '.dsh-company'), { recursive: true })
+  writeFileSync(join(ws, '.dsh-company', 'collaboration.json'), JSON.stringify({
+    enabled: true,
+    self: 'ceo',
+    seats: { cmo: { mode: 'remote', node: 'cmo', url: 'http://127.0.0.1:3193' } },
+    ...(hub ? { hub: { url: 'http://127.0.0.1:3170', companyId: 'co-test' }, tier1Scope: 'draft' } : {}),
+  }))
+  return ws
+}
+
+describe('Hub seats 权威快照同步', () => {
+  it('Given Hub /seats，Then 用权威列表替换本地 remote seats 并保留 hub/tier1Scope', async () => {
+    const ws = workspace('sync')
+    let authorization: string | undefined
+    const result = await syncHubSeatSnapshot({
+      workspace: ws,
+      token: 'hub-token',
+      fetchImpl: async (_url, init) => {
+        authorization = init.headers.authorization
+        return new Response(JSON.stringify({
+          ok: true,
+          seats: [
+            { seat: 'ceo', nodeId: 'ceo', endpoint: 'http://127.0.0.1:3171' },
+            { seat: 'cfo', nodeId: 'cfo', endpoint: 'http://127.0.0.1:3172' },
+          ],
+        }), { status: 200, headers: { 'content-type': 'application/json' } })
+      },
+    })
+    expect(result.changed).toBe(true)
+    expect(authorization).toBe('Bearer hub-token')
+    const text = readFileSync(join(ws, '.dsh-company', 'collaboration.json'), 'utf8')
+    const parsed = parseCollaborationSeats(text)
+    expect(parsed.ok).toBe(true)
+    if (!parsed.ok) return
+    expect(parsed.value.seats).toEqual({
+      cfo: { mode: 'remote', node: 'cfo', url: 'http://127.0.0.1:3172' },
+    })
+    expect(parsed.value.tier1Scope).toBe('draft')
+    expect(createCompanySeatsService(ws).providerFor('cfo')).toBe('company-node')
+  })
+
+  it('Given Hub 不可达，Then 抛错且本地快照保持不变', async () => {
+    const ws = workspace('offline')
+    const file = join(ws, '.dsh-company', 'collaboration.json')
+    const before = readFileSync(file, 'utf8')
+    await expect(syncHubSeatSnapshot({
+      workspace: ws,
+      token: 'hub-token',
+      fetchImpl: async () => { throw new Error('hub offline') },
+    })).rejects.toThrow(/hub offline/)
+    expect(readFileSync(file, 'utf8')).toBe(before)
+  })
+
+  it('Given 没有 hub 配置，Then 不 fetch 也不改文件', async () => {
+    const ws = workspace('legacy', false)
+    let called = false
+    const result = await syncHubSeatSnapshot({
+      workspace: ws,
+      token: 'hub-token',
+      fetchImpl: async () => { called = true; throw new Error('should not fetch') },
+    })
+    expect(result.changed).toBe(false)
+    expect(called).toBe(false)
+  })
+})

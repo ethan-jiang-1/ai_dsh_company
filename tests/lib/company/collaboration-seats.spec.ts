@@ -6,6 +6,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import {
+  collaborationWithHubSeats,
   LEGACY_COLLABORATION_SEATS,
   parseCollaborationSeats,
   remoteSeatFor,
@@ -29,6 +30,43 @@ describe('companySeats 路由判据', () => {
     if (!parsed.ok) return
     expect(seatProviderFor(parsed.value, 'cfo')).toBe('company-node')
     expect(seatProviderFor(parsed.value, 'coo')).toBe('spawn')
+  })
+
+  it('Given Hub seats 权威快照，Then 替换本地 seats、跳过 self、保留 hub/tier1Scope', () => {
+    const raw = JSON.stringify({
+      enabled: true,
+      self: 'ceo',
+      seats: {
+        cfo: { mode: 'local' },
+        cmo: { mode: 'remote', node: 'cmo', url: 'http://127.0.0.1:3193' },
+      },
+      hub: { url: 'http://127.0.0.1:3170', companyId: 'co-test' },
+      tier1Scope: 'draft',
+    })
+    const next = collaborationWithHubSeats(raw, [
+      { seat: 'ceo', nodeId: 'ceo', endpoint: 'http://127.0.0.1:3171' },
+      { seat: 'cfo', nodeId: 'cfo', endpoint: 'http://127.0.0.1:3172' },
+      { seat: 'cmo', nodeId: 'cmo', endpoint: '' },
+    ])
+    expect(next.ok).toBe(true)
+    if (!next.ok) return
+    const parsed = parseCollaborationSeats(next.text)
+    expect(parsed.ok).toBe(true)
+    if (!parsed.ok) return
+    expect(parsed.value.seats).toEqual({
+      cfo: { mode: 'remote', node: 'cfo', url: 'http://127.0.0.1:3172' },
+    })
+    expect(parsed.value.hub).toEqual({ url: 'http://127.0.0.1:3170', companyId: 'co-test' })
+    expect(parsed.value.tier1Scope).toBe('draft')
+  })
+
+  it('Given 没有 hub 或坏 JSON，When 合并 Hub seats，Then 返回错误而不写假快照', () => {
+    expect(collaborationWithHubSeats('{', []).ok).toBe(false)
+    expect(collaborationWithHubSeats(JSON.stringify({
+      enabled: true,
+      self: 'ceo',
+      seats: {},
+    }), []).ok).toBe(false)
   })
 
   it('Given 协作表是坏 JSON，When 解析，Then 返回错误而不是旧单机', () => {

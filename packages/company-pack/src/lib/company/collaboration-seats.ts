@@ -38,6 +38,13 @@ export interface CollaborationSeatsConfig {
   readonly tier1Scope?: Tier1Scope
 }
 
+/** Minimal Hub /seats row used to refresh the local routing snapshot. */
+export interface HubSeatSnapshot {
+  readonly seat: string
+  readonly nodeId: string
+  readonly endpoint: string
+}
+
 /** Synchronous read surface consumed by preset expressions. */
 export interface CompanySeatsService {
   readonly self: string | undefined
@@ -167,6 +174,36 @@ export function remoteSeatFor(config: CollaborationSeatsConfig, seat: string): R
   if (entry.mode !== 'remote') return undefined
   if (typeof entry.node !== 'string' || typeof entry.url !== 'string') return undefined
   return { node: entry.node, url: entry.url }
+}
+
+/**
+ * Replace the local remote-seat snapshot with the Hub's authoritative seat list.
+ * Self is omitted; explicit local seats and unknown/malformed rows are dropped.
+ * Returns the new JSON text (caller writes it atomically), or an error without
+ * pretending the snapshot is valid.
+ */
+export function collaborationWithHubSeats(
+  raw: string,
+  hubSeats: readonly HubSeatSnapshot[],
+): { readonly ok: true; readonly text: string } | { readonly ok: false; readonly error: string } {
+  const parsed = parseCollaborationSeats(raw)
+  if (!parsed.ok) return parsed
+  if (!parsed.value.enabled || parsed.value.self === undefined) {
+    return { ok: false, error: 'collaboration snapshot is disabled or has no self' }
+  }
+  if (parsed.value.hub === undefined) return { ok: false, error: 'collaboration snapshot has no hub' }
+  const seats: { [seat: string]: CollaborationSeatEntry } = {}
+  for (const row of hubSeats) {
+    if (row.seat === parsed.value.self || !isRoleId(row.seat) || row.endpoint === '') continue
+    if (!isHttpUrl(row.endpoint)) return { ok: false, error: `hub seat ${row.seat} has a non-http endpoint` }
+    seats[row.seat] = {
+      mode: 'remote',
+      node: row.nodeId.trim() === '' ? row.seat : row.nodeId,
+      url: row.endpoint,
+    }
+  }
+  const next: CollaborationSeatsConfig = { ...parsed.value, seats }
+  return { ok: true, text: `${JSON.stringify(next, null, 2)}\n` }
 }
 
 function isHttpUrl(value: string): boolean {
