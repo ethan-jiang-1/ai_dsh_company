@@ -158,8 +158,8 @@ async function handle(
     const auth = requireSeat(request, store)
     const requested = url.searchParams.get('to')
     if (requested !== null && requested !== auth.seat) throw new HttpError(403, 'only the authenticated seat inbox is readable')
-    const since = nonNegativeInt(url.searchParams.get('since'), 0)
-    const wait = Math.min(nonNegativeInt(url.searchParams.get('wait'), 0), maxWaitMs)
+    const since = queryNonNegativeInt(url.searchParams.get('since'), 'since', 0)
+    const wait = Math.min(queryNonNegativeInt(url.searchParams.get('wait'), 'wait', 0), maxWaitMs)
     const messages = await waitForInbox(store, auth.seat, since, wait)
     sendJson(response, 200, { ok: true, messages, cursor: messages.at(-1)?.seq ?? since })
     return
@@ -175,12 +175,12 @@ async function handle(
   if (path.startsWith('/messages/')) {
     const rest = path.slice('/messages/'.length)
     const slash = rest.indexOf('/')
-    const id = decodeURIComponent(slash === -1 ? rest : rest.slice(0, slash))
+    const id = decodePathSegment(slash === -1 ? rest : rest.slice(0, slash))
     const action = slash === -1 ? '' : rest.slice(slash + 1)
     if (id === '') throw new HttpError(404, 'message id is required')
     if (action === '' && method === 'GET') {
       const auth = requireSeat(request, store)
-      const wait = Math.min(nonNegativeInt(url.searchParams.get('wait'), 0), maxWaitMs)
+      const wait = Math.min(queryNonNegativeInt(url.searchParams.get('wait'), 'wait', 0), maxWaitMs)
       sendJson(response, 200, { ok: true, message: await waitForMessage(store, id, auth.seat, wait) })
       return
     }
@@ -225,7 +225,7 @@ async function handle(
   }
   if (path.startsWith('/docs/') && method === 'GET') {
     requireSeat(request, store)
-    const docPath = decodeURIComponent(path.slice('/docs/'.length))
+    const docPath = decodePathSegment(path.slice('/docs/'.length))
     const doc = store.getDoc(docPath)
     if (doc === undefined) throw new HubError('not-found', 'doc not found')
     sendJson(response, 200, { ok: true, doc })
@@ -233,19 +233,20 @@ async function handle(
   }
   if (path.startsWith('/docs/') && method === 'PUT') {
     const auth = requireSeat(request, store)
-    const docPath = decodeURIComponent(path.slice('/docs/'.length))
+    const docPath = decodePathSegment(path.slice('/docs/'.length))
     const ifMatchHeader = request.headers['if-match']
-    const ifMatchText = typeof ifMatchHeader === 'string' ? ifMatchHeader : undefined
-    if (typeof ifMatchText !== 'string' || ifMatchText === '') throw new HttpError(400, 'If-Match is required')
-    const ifMatch = Number.parseInt(ifMatchText, 10)
-    if (!Number.isSafeInteger(ifMatch) || ifMatch < 0) throw new HttpError(400, 'If-Match must be a non-negative integer')
+    if (typeof ifMatchHeader !== 'string' || ifMatchHeader.trim() === '') throw new HttpError(400, 'If-Match is required')
+    const ifMatch = strictNonNegativeInt(ifMatchHeader, 'If-Match')
     const body = await readJson(request)
     const deleted = body.deleted
     if (deleted !== undefined && typeof deleted !== 'boolean') throw new HttpError(400, 'deleted must be boolean')
+    const text = deleted === true
+      ? (optionalString(body, 'text') ?? '')
+      : requireAllowEmptyString(body, 'text')
     const doc = store.putDoc({
       seat: auth.seat,
       path: docPath,
-      text: requireString(body, 'text'),
+      text,
       ifMatch,
       ...(deleted === undefined ? {} : { deleted }),
     })
@@ -313,12 +314,30 @@ function isTerminal(state: HubMessageView['state']): boolean {
   return state === 'done' || state === 'failed' || state === 'canceled' || state === 'acked'
 }
 
+const MAX_BODY_BYTES = 2_000_000
+const HARD_DROP_BYTES = 16_000_000
+
 async function readJson(request: IncomingMessage): Promise<JsonObject> {
-  let raw = ''
+  const chunks: Buffer[] = []
+  let totalBytes = 0
+  let tooLarge = false
   for await (const chunk of request) {
-    raw += String(chunk)
-    if (raw.length > 2_000_000) throw new HttpError(413, 'request body too large')
+    const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk), 'utf8')
+    totalBytes += buf.byteLength
+    if (totalBytes > HARD_DROP_BYTES) {
+      throw new HttpError(413, 'request body too large')
+    }
+    if (!tooLarge) {
+      if (totalBytes > MAX_BODY_BYTES) {
+        tooLarge = true
+        chunks.length = 0
+      } else {
+        chunks.push(buf)
+      }
+    }
   }
+  if (tooLarge) throw new HttpError(413, 'request body too large')
+  const raw = Buffer.concat(chunks).toString('utf8')
   if (raw.trim() === '') return {}
   let value: unknown
   try {
@@ -332,9 +351,23 @@ async function readJson(request: IncomingMessage): Promise<JsonObject> {
   return value as JsonObject
 }
 
+function decodePathSegment(raw: string): string {
+  try {
+    return decodeURIComponent(raw)
+  } catch {
+    throw new HttpError(400, 'invalid path encoding')
+  }
+}
+
 function requireString(body: JsonObject, key: string): string {
   const value = body[key]
   if (typeof value !== 'string' || value === '') throw new HttpError(400, `${key} must be a non-empty string`)
+  return value
+}
+
+function requireAllowEmptyString(body: JsonObject, key: string): string {
+  const value = body[key]
+  if (typeof value !== 'string') throw new HttpError(400, `${key} must be a string`)
   return value
 }
 
@@ -352,10 +385,17 @@ function optionalNumber(body: JsonObject, key: string): number | undefined {
   return value
 }
 
-function nonNegativeInt(raw: string | null, fallback: number): number {
+function strictNonNegativeInt(raw: string, name: string): number {
+  const trimmed = raw.trim()
+  if (!/^\d+$/u.test(trimmed)) throw new HttpError(400, `${name} must be a non-negative integer`)
+  const value = Number(trimmed)
+  if (!Number.isSafeInteger(value)) throw new HttpError(400, `${name} must be a non-negative integer`)
+  return value
+}
+
+function queryNonNegativeInt(raw: string | null, name: string, fallback: number): number {
   if (raw === null || raw === '') return fallback
-  const value = Number.parseInt(raw, 10)
-  return Number.isSafeInteger(value) && value >= 0 ? value : fallback
+  return strictNonNegativeInt(raw, name)
 }
 
 function sleep(ms: number): Promise<void> {
@@ -366,6 +406,7 @@ function sendJson(response: ServerResponse, status: number, payload: unknown): v
   if (response.writableEnded) return
   response.statusCode = status
   response.setHeader('content-type', 'application/json; charset=utf-8')
+  if (!response.req.complete) response.setHeader('connection', 'close')
   response.end(JSON.stringify(payload))
 }
 

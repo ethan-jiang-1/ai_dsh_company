@@ -1,3 +1,7 @@
+// 负例留证 2026-12-19：readJson 逐块 String(chunk) 损坏跨分片中文并用 UTF-16 长度放行 >2MB UTF-8 体（BUG-767）；Buffer 字节累积后绿。
+// 负例留证 2026-12-19：PUT /docs 用 requireString 拒绝空串 "" 导致 0 字节文档与 deleted:true 均返 400（BUG-768）；允许空串与省 text 删除后绿。
+// 负例留证 2026-12-19：decodeURIComponent 未捕 URIError 致 500 且 If-Match/query 用 parseInt 放行 0abc/1.9（BUG-769）；严检后绿。
+import { createConnection } from 'node:net'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { HubStore, type HubDocRecord, type HubMessageView } from '../../../packages/company-pack/src/host/hub/hub-store.ts'
 import { startHubServer, type HubServerHandle } from '../../../packages/company-pack/src/host/hub/hub-server.ts'
@@ -147,5 +151,107 @@ describe('S2 Hub HTTP docs', () => {
     expect(read.body.doc.text).toBe('v1')
     const list = await json<DocsResponse>('/docs?prefix=.dsh-company/deliverables/', {}, 'ceo-token')
     expect(list.body.docs.map(doc => doc.path)).toEqual([path])
+  })
+
+  it('BUG-767：跨 TCP 分片中文 UTF-8 原样落盘且 >2MB UTF-8 请求体返回 413', async () => {
+    const docPath = '.dsh-company/deliverables/2026-acme/final.md'
+    const encodedPath = encodeURIComponent(docPath)
+    const body = Buffer.from(JSON.stringify({ text: '预算结论' }), 'utf8')
+    const splitAt = body.indexOf(Buffer.from('预', 'utf8')) + 1
+    const head = [
+      `PUT /docs/${encodedPath} HTTP/1.1`,
+      'Host: 127.0.0.1',
+      'Authorization: Bearer ceo-token',
+      'Content-Type: application/json',
+      'If-Match: 0',
+      `Content-Length: ${String(body.byteLength)}`,
+      'Connection: close',
+      '',
+      '',
+    ].join('\r\n')
+    const statusLine = await new Promise<string>((resolve, reject) => {
+      const socket = createConnection({ host: '127.0.0.1', port: server.port })
+      const chunks: Buffer[] = []
+      socket.on('data', (chunk) => { chunks.push(chunk) })
+      socket.on('error', reject)
+      socket.on('end', () => {
+        resolve(Buffer.concat(chunks).toString('utf8').split('\r\n')[0] ?? '')
+      })
+      socket.on('connect', () => {
+        socket.write(head)
+        socket.write(body.subarray(0, splitAt))
+        setTimeout(() => {
+          socket.write(body.subarray(splitAt))
+          socket.end()
+        }, 25)
+      })
+    })
+    expect(statusLine).toBe('HTTP/1.1 200 OK')
+    const saved = store.getDoc(docPath)
+    expect(saved?.text).toBe('预算结论')
+    expect(saved?.text?.includes('\uFFFD')).toBe(false)
+
+    const bigPayload = JSON.stringify({ text: '中'.repeat(1_500_000) })
+    expect(bigPayload.length).toBeLessThan(2_000_000)
+    expect(Buffer.byteLength(bigPayload, 'utf8')).toBeGreaterThan(2_000_000)
+    const bigRes = await json(`/docs/${encodedPath}`, {
+      method: 'PUT',
+      headers: { 'if-match': '1' },
+      body: bigPayload,
+    }, 'ceo-token')
+    expect(bigRes.status).toBe(413)
+    expect(store.getDoc(docPath)?.version).toBe(1)
+  })
+
+  it('BUG-768：PUT /docs 允许空串 ""、deleted:true 传空串或省 text，并拒绝非字符串 text', async () => {
+    const docPath = '.dsh-company/deliverables/2026-acme/drafts/cfo.md'
+    const encodedPath = encodeURIComponent(docPath)
+    const empty = await json<DocResponse>(`/docs/${encodedPath}`, {
+      method: 'PUT', headers: { 'if-match': '0' }, body: JSON.stringify({ text: '' }),
+    }, 'cfo-token')
+    expect(empty.status).toBe(200)
+    expect(empty.body.doc).toMatchObject({ text: '', deleted: false, version: 1 })
+
+    const delEmpty = await json<DocResponse>(`/docs/${encodedPath}`, {
+      method: 'PUT', headers: { 'if-match': '1' }, body: JSON.stringify({ text: '', deleted: true }),
+    }, 'cfo-token')
+    expect(delEmpty.status).toBe(200)
+    expect(delEmpty.body.doc).toMatchObject({ text: '', deleted: true, version: 2 })
+
+    const rewrite = await json<DocResponse>(`/docs/${encodedPath}`, {
+      method: 'PUT', headers: { 'if-match': '2' }, body: JSON.stringify({ text: 'v3' }),
+    }, 'cfo-token')
+    expect(rewrite.status).toBe(200)
+    expect(rewrite.body.doc.version).toBe(3)
+
+    const delOmitText = await json<DocResponse>(`/docs/${encodedPath}`, {
+      method: 'PUT', headers: { 'if-match': '3' }, body: JSON.stringify({ deleted: true }),
+    }, 'cfo-token')
+    expect(delOmitText.status).toBe(200)
+    expect(delOmitText.body.doc).toMatchObject({ text: '', deleted: true, version: 4 })
+
+    const badText = await json(`/docs/${encodedPath}`, {
+      method: 'PUT', headers: { 'if-match': '4' }, body: JSON.stringify({ text: 123 }),
+    }, 'cfo-token')
+    expect(badText.status).toBe(400)
+  })
+
+  it('BUG-769：畸形 percent 编码返回 400 且 If-Match/query 拒绝尾随脏字符或负数', async () => {
+    const docPath = '.dsh-company/deliverables/2026-acme/drafts/cfo.md'
+    const encodedPath = encodeURIComponent(docPath)
+    expect((await json('/docs/%E0%A4%A', {}, 'ceo-token')).status).toBe(400)
+    expect((await json('/docs/%E0%A4%A', {
+      method: 'PUT', headers: { 'if-match': '0' }, body: JSON.stringify({ text: 'x' }),
+    }, 'ceo-token')).status).toBe(400)
+    expect((await json('/messages/%', {}, 'ceo-token')).status).toBe(400)
+
+    for (const badIfMatch of ['0abc', '1.9', '-1']) {
+      expect((await json(`/docs/${encodedPath}`, {
+        method: 'PUT', headers: { 'if-match': badIfMatch }, body: JSON.stringify({ text: 'dirty' }),
+      }, 'cfo-token')).status).toBe(400)
+    }
+    expect((await json('/messages?since=0abc', {}, 'ceo-token')).status).toBe(400)
+    expect((await json('/messages?wait=1.9', {}, 'ceo-token')).status).toBe(400)
+    expect((await json('/messages?wait=-1', {}, 'ceo-token')).status).toBe(400)
   })
 })
