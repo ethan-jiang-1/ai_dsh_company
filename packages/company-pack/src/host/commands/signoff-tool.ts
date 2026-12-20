@@ -109,16 +109,22 @@ async function latestUserTurnTexts(agent: unknown): Promise<readonly string[]> {
   const texts: string[] = []
   for (let i = events.length - 1; i >= 0; i -= 1) {
     const ev = events[i] as { readonly type?: unknown; readonly data?: unknown } | undefined
+    if (ev?.type === 'turn/end') break
     if (ev?.type !== 'user/message') continue
     const data = ev.data as { readonly content?: unknown; readonly text?: unknown } | undefined
-    if (typeof data?.text === 'string') texts.push(data.text)
+    const msgTexts: string[] = []
+    if (typeof data?.text === 'string') msgTexts.push(data.text)
     if (Array.isArray(data?.content)) {
       for (const block of data.content) {
         const part = block as { readonly text?: unknown } | undefined
-        if (typeof part?.text === 'string') texts.push(part.text)
+        if (typeof part?.text === 'string') msgTexts.push(part.text)
       }
     }
-    if (texts.length > 0) break
+    const joined = msgTexts.join('\n').trim()
+    // Skip framework-injected <system-reminder> user/message blocks so the real human prompt is inspected.
+    if (joined === '' || joined.startsWith('<system-reminder>')) continue
+    texts.push(...msgTexts)
+    break
   }
   return texts
 }

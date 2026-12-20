@@ -10,6 +10,7 @@
 import { spawn, type ChildProcess } from 'node:child_process'
 import { createServer, type Server } from 'node:http'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import {
   dutySessionId,
@@ -51,6 +52,7 @@ interface SessionLogEvent {
   readonly data?: {
     readonly name?: unknown
     readonly callId?: unknown
+    readonly outcome?: unknown
     readonly message?: {
       readonly toolCallId?: unknown
       readonly isError?: unknown
@@ -86,6 +88,7 @@ interface ToolResult {
 
 interface ScenarioMockState {
   ceoIssued: boolean
+  ceoS3Issued: boolean
   ceoFinalSeen: boolean
   dutyStep: number
   s3Stage: 'idle' | 'asked' | 'answered'
@@ -119,6 +122,80 @@ export interface CompanyNodeScenarioOptions {
   readonly s3?: boolean
 }
 
+interface ScenarioWsLike {
+  on(event: 'open', listener: () => void): void
+  on(event: 'message', listener: (raw: Buffer | string) => void): void
+  on(event: 'error', listener: (err: Error) => void): void
+  send(data: string): void
+  close(): void
+}
+
+async function connectApprovalAnswerer(
+  root: string,
+  node: TeamNode,
+  cookie: string,
+  origin: string,
+  rpc: (endpoint: string, args: Record<string, unknown>) => Promise<unknown>,
+): Promise<{ close(): void }> {
+  const WsCtor = createRequire(join(root, 'vendor/dsh/package.json'))('ws') as new (
+    url: string,
+    options: { readonly headers: Readonly<Record<string, string>> },
+  ) => ScenarioWsLike
+  const ws = new WsCtor(`ws://127.0.0.1:${String(node.port)}/api/remote.mux`, {
+    headers: { Cookie: cookie, Origin: origin },
+  })
+  let clientId: string | undefined
+  await new Promise<void>((resolveReady, rejectReady) => {
+    const timer = setTimeout(() => { rejectReady(new Error('company-node scenario: $events stream ready timeout')) }, 10_000)
+    ws.on('error', (err) => {
+      clearTimeout(timer)
+      rejectReady(err)
+    })
+    ws.on('open', () => {
+      ws.send(JSON.stringify({
+        type: 'open',
+        streamId: 'events-1',
+        endpoint: '$events',
+        payload: { args: {} },
+      }))
+    })
+    ws.on('message', (raw) => {
+      const text = typeof raw === 'string' ? raw : raw.toString('utf8')
+      let msg: {
+        readonly type?: unknown
+        readonly streamId?: unknown
+        readonly value?: {
+          readonly type?: unknown
+          readonly clientId?: unknown
+          readonly event?: unknown
+          readonly eventId?: unknown
+        }
+      }
+      try { msg = JSON.parse(text) as typeof msg } catch { return }
+      if (msg.type !== 'item' || msg.streamId !== 'events-1' || msg.value === undefined) return
+      if (msg.value.type === 'ready' && typeof msg.value.clientId === 'string') {
+        clientId = msg.value.clientId
+        clearTimeout(timer)
+        resolveReady()
+        return
+      }
+      if (
+        msg.value.type === 'waterfall'
+        && msg.value.event === 'approval/request'
+        && typeof msg.value.eventId === 'string'
+        && clientId !== undefined
+      ) {
+        void rpc('$events/result', {
+          clientId,
+          eventId: msg.value.eventId,
+          outcome: { kind: 'result', value: 'allowed-once' },
+        })
+      }
+    })
+  })
+  return { close: () => { ws.close() } }
+}
+
 const sleep = async (ms: number): Promise<void> => { await new Promise(resolve => setTimeout(resolve, ms)) }
 
 export async function runCompanyNodeScenario(
@@ -129,6 +206,7 @@ export async function runCompanyNodeScenario(
   const base = mkdtempSync(join(root, 'runtime/e2e/team-sim/company-node-'))
   const state: ScenarioMockState = {
     ceoIssued: false,
+    ceoS3Issued: false,
     ceoFinalSeen: false,
     dutyStep: 0,
     s3Stage: 'idle',
@@ -196,16 +274,18 @@ export async function runCompanyNodeScenario(
 
     const failures: string[] = []
     type Rpc = (endpoint: string, args: Record<string, unknown>) => Promise<unknown>
-    const rpcFor = async (node: TeamNode): Promise<Rpc> => {
+    const rpcHandleFor = async (node: TeamNode): Promise<{ readonly rpc: Rpc; readonly cookie: string; readonly origin: string }> => {
       const nodeUrl = new URL(node.url)
       const nodeToken = nodeUrl.searchParams.get('token')
       if (nodeToken === null) throw new Error(`company-node scenario: ${node.role} URL lacks token`)
       const cookie = await companyCookie({ fetch: globalThis.fetch, base: nodeUrl.origin, token: nodeToken, onEmptyCookie: 'throw' })
       const factory = companyRpc({ fetch: globalThis.fetch, base: nodeUrl.origin, cookie, prefix: 'company-node-', dumpBodyOnError: true })
-      return (endpoint, args) => factory(endpoint, args)
+      return { rpc: (endpoint, args) => factory(endpoint, args), cookie, origin: nodeUrl.origin }
     }
+    const rpcFor = async (node: TeamNode): Promise<Rpc> => (await rpcHandleFor(node)).rpc
     const ceoRpc = await rpcFor(ceo)
-    const cfoRpc = await rpcFor(cfo)
+    const cfoHandle = await rpcHandleFor(cfo)
+    const cfoRpc = cfoHandle.rpc
     const checkRoleIsolation = async (node: TeamNode, rpc: Rpc): Promise<void> => {
       const roster = await rpc('agentPresets/list', {}) as {
         presets?: readonly { readonly id?: unknown; readonly isDefault?: unknown; readonly broken?: unknown }[]
@@ -323,11 +403,16 @@ export async function runCompanyNodeScenario(
       const cmoNode = nodes.find(node => node.role === 'cmo')
       const cmoToken = cmoNode === undefined ? '' : readEnvValue(cmoNode.home, 'COMPANY_HUB_TOKEN')
       const cmoRpc = cmoNode === undefined ? undefined : await rpcFor(cmoNode)
-      const prompt = `S3-OWNER-ASK ${String(Date.now())}: 请向本人留下待答问题并等待回复，收到回复前不要给终局结论。`
-      const posted = await hubRequest(`${hub.url}/messages`, ceoToken, 'POST', {
-        to: 'cfo', threadKey: ceoSessionId, prompt,
+      // Go through CEO's real company-node provider so outboundConsult is registered for BUG-807 owner-answer correlation.
+      await ceoRpc('session/prompt', {
+        request: {
+          requestId: `company-node-s3-${Date.now()}`,
+          sessionId: ceoSessionId,
+          mode: 'queue',
+          content: [{ type: 'text', text: 'TRIGGER-S3-CONSULT: 请调用 CFO 工具并等待其本人签核答复。' }],
+          clientTimeZone: 'Asia/Shanghai',
+        },
       })
-      if (posted.status !== 200) failures.push(`S3 Hub consult failed: HTTP ${String(posted.status)}`)
       let questionCallId: string | undefined
       const discovered = await waitUntil(async () => {
         try {
@@ -463,7 +548,26 @@ export async function runCompanyNodeScenario(
           }, 20_000)
           if (!receiptOk) failures.push('2B-2 suggestion adoption receipt did not reach CEO inbox')
         }
-        const corrected = await execCmd(cfoRpc, cfoRootId, `/cultivation duty-correct ${dutyId} :: Margin floor updated to 32%`)
+        let targetConsultId: string | undefined
+        await waitUntil(() => {
+          if (!existsSync(cfoInboxPath)) return false
+          try {
+            const inbox = JSON.parse(readFileSync(cfoInboxPath, 'utf8')) as {
+              readonly dutyAnswered?: readonly { readonly dutySessionId?: string; readonly consultId?: string }[]
+            }
+            const hit = inbox.dutyAnswered?.find(row => row.dutySessionId === dutyId && typeof row.consultId === 'string')
+            if (hit?.consultId !== undefined) targetConsultId = hit.consultId
+            return hit !== undefined
+          } catch { return false }
+        }, 10_000)
+        // Bare dutyId must be rejected when multiple consults share the same duty session (BUG-779).
+        const ambiguousCorrect = await execCmd(cfoRpc, cfoRootId, `/cultivation duty-correct ${dutyId} :: Ambiguous check`)
+        if (ambiguousCorrect.kind !== 'error') failures.push(`2B-2 ambiguous duty-correct was not rejected: ${String(ambiguousCorrect.text)}`)
+        const corrected = await execCmd(
+          cfoRpc,
+          cfoRootId,
+          `/cultivation duty-correct ${targetConsultId ?? dutyId} :: Margin floor updated to 32%`,
+        )
         if (corrected.kind !== 'success') failures.push(`2B-2 duty-correct failed: ${String(corrected.text)}`)
         const ceoInboxPath = join(ceo.workspace, '.dsh-company/collaboration-inbox.json')
         const correctionSynced = await waitUntil(() => {
@@ -480,8 +584,8 @@ export async function runCompanyNodeScenario(
         // 2B-3: /deliverables audit seat gate + request-signoff + per-deliverable non-overwrite path
         const cfoAudit = await execCmd(cfoRpc, cfoRootId, '/deliverables audit .dsh-company/deliverables/x/final.md true')
         if (cfoAudit.kind !== 'error') failures.push('2B-3 CFO /deliverables audit was not rejected')
-        const reqAlpha = await execCmd(ceoRpc, ceoSessionId, '/deliverables request-signoff cfo --slug=alpha-deal Margin line :: Approve alpha')
-        const reqBeta = await execCmd(ceoRpc, ceoSessionId, '/deliverables request-signoff cfo --slug=beta-deal Margin line :: Approve beta')
+        const reqAlpha = await execCmd(ceoRpc, ceoSessionId, '/deliverables request-signoff cfo Margin line --slug=alpha-deal :: Approve alpha')
+        const reqBeta = await execCmd(ceoRpc, ceoSessionId, '/deliverables request-signoff cfo Margin line --slug=beta-deal :: Approve beta')
         if (reqAlpha.kind !== 'success' || reqBeta.kind !== 'success') {
           failures.push(`2B-3 request-signoff failed: ${JSON.stringify([reqAlpha, reqBeta])}`)
         }
@@ -500,30 +604,35 @@ export async function runCompanyNodeScenario(
         const seqBeforeSignoff = existsSync(ceoInboxPath)
           ? ((JSON.parse(readFileSync(ceoInboxPath, 'utf8')) as { readonly lastNoticeSeq?: number }).lastNoticeSeq ?? 0)
           : 0
-        for (const slug of ['alpha-deal', 'beta-deal']) {
-          const signoffSession = (await cfoRpc('session/create', { request: { cwd: cfo.workspace, agentPreset: 'cfo' } })) as { sessionId?: unknown }
-          const signoffSid = typeof signoffSession.sessionId === 'string' ? signoffSession.sessionId : cfoRootId
-          await cfoRpc('session/prompt', {
-            request: {
-              requestId: `company-node-signoff-${slug}-${Date.now()}`,
-              sessionId: signoffSid,
-              mode: 'queue',
-              content: [{ type: 'text', text: `SIGNOFF-E2E [deliverable: ${slug}] review and sign.` }],
-              clientTimeZone: 'Asia/Shanghai',
-            },
-          })
-          const asked = await waitUntil(() => (
-            readZstdSessionEvents<SessionLogEvent>(cfo.home, signoffSid).some(ev => ev.type === 'approval/asked')
-          ), 20_000)
-          if (!asked) failures.push(`2B-3 approval/asked did not fire for ${slug}`)
-          else {
-            await cfoRpc('session/cancel', { request: { sessionId: signoffSid } })
+        // Answer real approval/request waterfall frames over DSH $events mux (BUG-817: cancelled never writes signoff files).
+        const approver = await connectApprovalAnswerer(root, cfo, cfoHandle.cookie, cfoHandle.origin, cfoRpc)
+        try {
+          for (const slug of ['alpha-deal', 'beta-deal']) {
+            const signoffSession = (await cfoRpc('session/create', { request: { cwd: cfo.workspace, agentPreset: 'cfo' } })) as { sessionId?: unknown }
+            const signoffSid = typeof signoffSession.sessionId === 'string' ? signoffSession.sessionId : cfoRootId
+            await cfoRpc('session/prompt', {
+              request: {
+                requestId: `company-node-signoff-${slug}-${Date.now()}`,
+                sessionId: signoffSid,
+                mode: 'queue',
+                content: [{ type: 'text', text: `SIGNOFF-E2E [deliverable: ${slug}] review and sign.` }],
+                clientTimeZone: 'Asia/Shanghai',
+              },
+            })
+            const decided = await waitUntil(() => (
+              readZstdSessionEvents<SessionLogEvent>(cfo.home, signoffSid).some(
+                ev => ev.type === 'approval/decided' && ev.data?.outcome === 'allowed-once',
+              )
+            ), 20_000)
+            if (!decided) failures.push(`2B-3 approval/decided allowed-once did not fire for ${slug}`)
+            const targetFile = join(ceo.workspace, `.dsh-company/deliverables/${slug}/signoffs/cfo.md`)
+            const synced = await waitUntil(() => (
+              existsSync(targetFile) && readFileSync(targetFile, 'utf8').includes(`- deliverable: ${slug}`)
+            ), 25_000)
+            if (!synced) failures.push(`2B-3 per-deliverable signoff ${slug} did not sync to CEO workspace`)
           }
-          const targetFile = join(ceo.workspace, `.dsh-company/deliverables/${slug}/signoffs/cfo.md`)
-          const synced = await waitUntil(() => (
-            existsSync(targetFile) && readFileSync(targetFile, 'utf8').includes(`- deliverable: ${slug}`)
-          ), 25_000)
-          if (!synced) failures.push(`2B-3 per-deliverable signoff ${slug} did not sync to CEO workspace`)
+        } finally {
+          approver.close()
         }
         const receiptsOk = await waitUntil(() => {
           if (!existsSync(ceoInboxPath)) return false
@@ -768,6 +877,16 @@ async function createScenarioMock(state: ScenarioMockState): Promise<Server> {
               kind: 'tool',
               name: 'cfo',
               args: { description: 'Finance discount review', prompt: '请评估给 ACME 20% 折扣是否可行，给出非终局意见。' },
+            }
+          } else if (!state.ceoS3Issued && body.includes('TRIGGER-S3-CONSULT')) {
+            state.ceoS3Issued = true
+            action = {
+              kind: 'tool',
+              name: 'cfo',
+              args: {
+                description: 'S3 owner escalation',
+                prompt: 'S3-OWNER-ASK: 请向本人留下待答问题并等待回复，收到回复前不要给终局结论。',
+              },
             }
           } else {
             if (body.includes('分身代答') && body.includes('CFO-ANSWER')) state.ceoFinalSeen = true

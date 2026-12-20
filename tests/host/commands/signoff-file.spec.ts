@@ -589,5 +589,34 @@ describe('request_signoff matched-without-hub branch', () => {
       },
     )
     expect(turn2Res.decision).toBe('allowed-once')
+
+    // 6) 框架注入的 <system-reminder> user/message 不得遮蔽本轮真实人类提问里的 [deliverable: ...] / [signoff-request: ...]
+    writeCollaborationInbox(secondary, {
+      ...EMPTY_COLLABORATION_INBOX,
+      signoffRequests: [
+        { hubMessageId: 'm1', requestId: 'req-a', fromSeat: 'ceo', line: 'Margin line', summary: 'A', deliverableSlug: 'alpha-deal', status: 'open', createdAt: '2026-12-20T00:00:00.000Z' },
+        { hubMessageId: 'm2', requestId: 'req-b', fromSeat: 'ceo', line: 'Margin line', summary: 'B', deliverableSlug: 'beta-deal', status: 'open', createdAt: '2026-12-20T00:00:00.000Z' },
+      ],
+    })
+    const reminderRes = await signoff.execute(
+      { line: 'Margin line', summary: 'Approve deal terms' },
+      {
+        agent: {
+          ctx: agentCtx('cfo'),
+          session: {
+            id: 's-sec',
+            header: { cwd: secondary },
+            readEvents: async () => [
+              { type: 'user/message', data: { content: [{ type: 'text', text: 'SIGNOFF-E2E [deliverable: beta-deal] review and sign.' }], source: { kind: 'user' } } },
+              { type: 'user/message', data: { content: [{ type: 'text', text: '<system-reminder>Current cwd</system-reminder>' }] } },
+              { type: 'user/message', data: { content: [{ type: 'text', text: '<system-reminder>Available skills</system-reminder>' }] } },
+            ],
+          },
+        },
+        signal: new AbortController().signal,
+      },
+    )
+    expect(reminderRes.decision).toBe('allowed-once')
+    expect(existsSync(join(secondary, '.dsh-company/deliverables/beta-deal/signoffs/cfo.md'))).toBe(true)
   })
 })
