@@ -29,6 +29,8 @@ export interface RouteHubNoticeInput {
   readonly deliverOwnerAnswer: (message: HubMessageView, text: string) => void | boolean
   readonly nowIso?: string
   readonly onInboxProblem?: (reason: string) => void
+  /** Only a verified same-Hub legacy watermark may skip seq≤watermark as already handled. */
+  readonly legacyNoticeContinuity?: boolean
 }
 
 export function routeIncomingHubNotice(input: RouteHubNoticeInput): boolean {
@@ -40,7 +42,7 @@ export function routeIncomingHubNotice(input: RouteHubNoticeInput): boolean {
       return false
     }
     if (state.kind === 'ok' && noticeAlreadySeen(state.snapshot, input.message.id)) return true
-    if (state.kind === 'ok' && !state.snapshot.seenNoticeIdsSeeded
+    if (state.kind === 'ok' && !state.snapshot.seenNoticeIdsSeeded && input.legacyNoticeContinuity === true
       && input.message.seq > 0 && input.message.seq <= state.snapshot.lastNoticeSeq) {
       // One-time migration from a pre-seenNoticeIds inbox: the old watermark is
       // the only proof those messages were already processed. Record their IDs

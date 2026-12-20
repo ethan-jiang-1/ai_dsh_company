@@ -2,6 +2,7 @@
 //   引入有上限指数退避并在恢复后归零、stop 即刻中断等待后绿。
 // 负例留证 2026-12-20：BUG-791 —— postHubNotice 5xx 一次就丢关键回执；加有界重试后用同 dedupKey 送达。
 // 负例留证 2026-12-20：BUG-793 —— notice handler 返回 false 时 worker 仍推进 cursor，坏 inbox 下通知被跳。
+// 负例留证 2026-12-20：BUG-777 —— 旧 inbox 水位在换库 seq 回退时会吞新通知；加 Hub 连续性探针后红→绿。
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -283,6 +284,17 @@ describe('hub-duty 边界/校验分支', () => {
     } finally {
       rmSync(workspace, { recursive: true, force: true })
     }
+  })
+
+  it('BUG-777: Hub continuity probe checks the message at the legacy watermark', async () => {
+    const { probeHubNoticeContinuity } = await import('../../../packages/company-pack/src/host/company-node/hub-duty.ts')
+    const notice = store.postNotice({ from: 'cfo', to: 'ceo', threadKey: 't-probe', body: 'PROBE' })
+    expect(await probeHubNoticeContinuity({
+      hubUrl: server.url, hubToken: 'ceo-token', seat: 'ceo', lastNoticeSeq: notice.seq,
+    })).toBe(true)
+    expect(await probeHubNoticeContinuity({
+      hubUrl: server.url, hubToken: 'ceo-token', seat: 'ceo', lastNoticeSeq: notice.seq + 100,
+    })).toBe(false)
   })
 
 })

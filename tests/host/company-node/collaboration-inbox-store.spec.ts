@@ -333,7 +333,7 @@ describe('2B-2 collaboration inbox store & notice router', () => {
     }))
     const deliverOwnerAnswer = vi.fn()
     const oldNotice = msg(100, 'notice_legacy_old_owner', 'cfo', 'ceo', 'old-root', 'OLD ANSWER')
-    routeIncomingHubNotice({ workspace, self: 'ceo', message: oldNotice, deliverOwnerAnswer })
+    routeIncomingHubNotice({ workspace, self: 'ceo', message: oldNotice, deliverOwnerAnswer, legacyNoticeContinuity: true })
     expect(deliverOwnerAnswer).not.toHaveBeenCalled()
     expect(readCollaborationInbox(workspace).seenNoticeIds).toContain('notice_legacy_old_owner')
     expect(readCollaborationInbox(workspace).seenNoticeIdsSeeded).toBe(false)
@@ -347,6 +347,26 @@ describe('2B-2 collaboration inbox store & notice router', () => {
     routeIncomingHubNotice({ workspace, self: 'ceo', message: fresh, deliverOwnerAnswer })
     expect(deliverOwnerAnswer).toHaveBeenCalledTimes(1)
     expect(deliverOwnerAnswer.mock.calls[0]?.[1]).toBe('FRESH ANSWER')
+  })
+
+  it('BUG-777: legacy inbox + Hub seq reset (probe false) delivers new seq1 notice instead of swallowing it', () => {
+    const workspace = mkdtempSync(join(tmpdir(), 'dsh-notice-legacy-reset-'))
+    roots.push(workspace)
+    mkdirSync(join(workspace, '.dsh-company'), { recursive: true })
+    writeFileSync(join(workspace, '.dsh-company/collaboration-inbox.json'), JSON.stringify({
+      v: 1, lastNoticeSeq: 500, dutyAnswered: [], suggestions: [], outboundSuggestions: [],
+      signoffRequests: [], outboundSignoffs: [], corrections: [],
+    }))
+    const deliverOwnerAnswer = vi.fn()
+    routeIncomingHubNotice({
+      workspace, self: 'ceo', deliverOwnerAnswer,
+      message: msg(1, 'notice_legacy_reset_new', 'cfo', 'ceo', 't', encodeHubNoticePayload({
+        kind: 'signoff-request', requestId: 'r-legacy-reset', line: 'Margin', summary: 'Approve',
+      })),
+    })
+    const inbox = readCollaborationInbox(workspace)
+    expect(inbox.signoffRequests.map(item => item.requestId)).toEqual(['r-legacy-reset'])
+    expect(inbox.seenNoticeIdsSeeded).toBe(true)
   })
 
 })
