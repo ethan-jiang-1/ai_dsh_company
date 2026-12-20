@@ -1,0 +1,398 @@
+// 状态：常驻
+// 何时跑：改 `tools/deploy/restore-local.sh`、`backup-local.sh` 或 `rotate-seat-tokens.ts` 后；`pnpm test:checks`。keyless，秒级。
+// 跑法：`pnpm exec vitest run --config vitest.checks.config.ts tests/checks/deploy-scripts.test.ts`
+//
+// 为什么：S4 备份/恢复与轮换 CLI 依赖真实 bash/tar/docker 调用顺序与退出码；用 PATH 假 docker 桩
+// 在 tests/checks 隔离层实跑脚本，锁定坏归档不删卷、失败不拉空栈、0600 stdout 流备份与 dry-run 零泄漏。
+import { execFileSync, spawnSync } from 'node:child_process'
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { gzipSync } from 'node:zlib'
+import { parse } from 'yaml'
+import { afterEach, describe, expect, it } from 'vitest'
+import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.ts'
+
+const tempDirs: string[] = []
+afterEach(() => {
+  while (tempDirs.length > 0) rmSync(tempDirs.pop()!, { recursive: true, force: true })
+})
+
+function makeTemp(): string {
+  const dir = mkdtempSync(join(tmpdir(), 'dsh-deploy-scripts-'))
+  tempDirs.push(dir)
+  return dir
+}
+
+function makeFakeDocker(binDir: string): string {
+  const logFile = join(binDir, 'docker.log')
+  const scriptPath = join(binDir, 'docker')
+  writeFileSync(
+    scriptPath,
+    `#!/usr/bin/env bash
+set -euo pipefail
+echo "$*" >> "$FAKE_DOCKER_LOG"
+if [[ "\${1:-}" == "compose" ]]; then
+  exit 0
+fi
+if [[ "\${1:-}" == "run" ]]; then
+  shift
+  if [[ "\${FAKE_DOCKER_RUN_FAIL:-0}" == "1" ]]; then
+    echo "simulated docker run failure" >&2
+    exit 1
+  fi
+  # Parse -v mounts (<host>:<container>[:ro])
+  archive_host=""
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --rm) shift ;;
+      -v)
+        spec="$2"
+        shift 2
+        if [[ "$spec" == *":/backup/restore.tgz"* ]]; then
+          archive_host="\${spec%%:*}"
+        fi
+        ;;
+      *)
+        break
+        ;;
+    esac
+  done
+  # Next arg is image name
+  shift
+  if [[ "\${1:-}" == "tar" ]]; then
+    # Backup mode: tar czf - -C /data .
+    tar czf - -C "$FAKE_DATA_ROOT" .
+    exit 0
+  fi
+  if [[ "\${1:-}" == "sh" || "\${1:-}" == "bash" ]]; then
+    # Restore mode: rewrite /data and /backup/restore.tgz to fake local dirs
+    shift 2 # (ba)sh -eu(o pipefail)
+    if [[ "\${1:-}" == "pipefail" ]]; then shift; fi
+    shift   # -c
+    code="$1"
+    shift 2 # code _
+    patched="\${code//\\/data\\//$FAKE_DATA_ROOT/}"
+    patched="\${patched//\\/backup\\/restore.tgz/$archive_host}"
+    exec bash -euo pipefail -c "$patched" _ "$@"
+  fi
+fi
+echo "unexpected fake docker args: $*" >&2
+exit 99
+`,
+    { mode: 0o755 },
+  )
+  chmodSync(scriptPath, 0o755)
+  return logFile
+}
+
+function createVolumeTree(dataRoot: string, marker: string): void {
+  const volumes = [
+    'company-s4-hub-data',
+    'company-s4-ceo-home', 'company-s4-ceo-workspace',
+    'company-s4-cfo-home', 'company-s4-cfo-workspace',
+    'company-s4-cmo-home', 'company-s4-cmo-workspace',
+    'company-s4-vp-eng-home', 'company-s4-vp-eng-workspace',
+    'company-s4-vp-sales-home', 'company-s4-vp-sales-workspace',
+    'company-s4-coo-home', 'company-s4-coo-workspace',
+  ]
+  for (const vol of volumes) {
+    mkdirSync(join(dataRoot, vol), { recursive: true })
+    writeFileSync(join(dataRoot, vol, 'marker.txt'), `${marker}:${vol}\n`)
+  }
+}
+
+function createTraversalTgz(targetPath: string, entryName: string, body: string): void {
+  const header = Buffer.alloc(512, 0)
+  header.write(entryName, 0, 'utf8')
+  header.write('0000644\0', 100, 'ascii')
+  header.write('0000000\0', 108, 'ascii')
+  header.write('0000000\0', 116, 'ascii')
+  const payload = Buffer.from(body, 'utf8')
+  header.write(`${payload.byteLength.toString(8).padStart(11, '0')}\0`, 124, 'ascii')
+  header.write('00000000000\0', 136, 'ascii')
+  header.write('        ', 148, 'ascii')
+  header.write('0', 156, 'ascii')
+  let sum = 0
+  for (let i = 0; i < 512; i += 1) sum += header[i] ?? 0
+  header.write(`${sum.toString(8).padStart(6, '0')}\0 `, 148, 'ascii')
+  const padLen = (512 - (payload.byteLength % 512)) % 512
+  const tarBuf = Buffer.concat([header, payload, Buffer.alloc(padLen, 0), Buffer.alloc(1024, 0)])
+  writeFileSync(targetPath, gzipSync(tarBuf))
+}
+
+describe('deploy shell scripts & rotate-seat-tokens CLI (BUG-806 / BUG-830)', () => {
+  it('restore-local.sh rejects corrupt, traversal, partial, and bad-top archives BEFORE stopping stack', () => {
+    const dir = makeTemp()
+    const binDir = join(dir, 'bin')
+    mkdirSync(binDir)
+    const logFile = makeFakeDocker(binDir)
+    const envFile = join(dir, 's4.env')
+    writeFileSync(envFile, 'DSH_HUB_COMPANY_ID=co\n', { mode: 0o600 })
+    const dataRoot = join(dir, 'data')
+    createVolumeTree(dataRoot, 'live')
+
+    const baseEnv = {
+      ...process.env,
+      PATH: `${binDir}:${process.env.PATH ?? ''}`,
+      FAKE_DOCKER_LOG: logFile,
+      FAKE_DATA_ROOT: dataRoot,
+      S4_ENV_FILE: envFile,
+    }
+
+    const corrupt = join(dir, 'corrupt.tgz')
+    writeFileSync(corrupt, 'not-a-gzip')
+    const resCorrupt = spawnSync('bash', [join(ROOT, 'tools/deploy/restore-local.sh'), corrupt, '--yes'], { env: baseEnv, encoding: 'utf8' })
+    expect(resCorrupt.status).not.toBe(0)
+
+    const traversal = join(dir, 'traversal.tgz')
+    createTraversalTgz(traversal, 'company-s4-hub-data/../../evil.txt', 'evil')
+    const resTrav = spawnSync('bash', [join(ROOT, 'tools/deploy/restore-local.sh'), traversal, '--yes'], { env: baseEnv, encoding: 'utf8' })
+    expect(resTrav.status).not.toBe(0)
+    expect(resTrav.stderr).toContain('path traversal')
+
+    const absPath = join(dir, 'abs.tgz')
+    createTraversalTgz(absPath, '/etc/evil.txt', 'evil')
+    const resAbs = spawnSync('bash', [join(ROOT, 'tools/deploy/restore-local.sh'), absPath, '--yes'], { env: baseEnv, encoding: 'utf8' })
+    expect(resAbs.status).not.toBe(0)
+    expect(resAbs.stderr).toContain('absolute path')
+
+    const srcHubOnly = join(dir, 'hub-only')
+    mkdirSync(join(srcHubOnly, 'company-s4-hub-data'), { recursive: true })
+    writeFileSync(join(srcHubOnly, 'company-s4-hub-data', 'x.txt'), 'x')
+    const hubOnlyArchive = join(dir, 'hub-only.tgz')
+    execFileSync('tar', ['czf', hubOnlyArchive, '-C', srcHubOnly, '.'])
+    const resHubOnly = spawnSync('bash', [join(ROOT, 'tools/deploy/restore-local.sh'), hubOnlyArchive, '--yes'], { env: baseEnv, encoding: 'utf8' })
+    expect(resHubOnly.status).not.toBe(0)
+    expect(resHubOnly.stderr).toContain('missing required volume(s)')
+
+    const srcBadTop = join(dir, 'bad-top')
+    mkdirSync(join(srcBadTop, 'rogue-dir'), { recursive: true })
+    writeFileSync(join(srcBadTop, 'rogue-dir', 'x.txt'), 'x')
+    const badTopArchive = join(dir, 'bad-top.tgz')
+    execFileSync('tar', ['czf', badTopArchive, '-C', srcBadTop, '.'])
+    const resBadTop = spawnSync('bash', [join(ROOT, 'tools/deploy/restore-local.sh'), badTopArchive, '--yes'], { env: baseEnv, encoding: 'utf8' })
+    expect(resBadTop.status).not.toBe(0)
+
+    expect(existsSync(logFile)).toBe(false)
+    expect(readFileSync(join(dataRoot, 'company-s4-hub-data', 'marker.txt'), 'utf8')).toBe('live:company-s4-hub-data\n')
+    expect(readFileSync(join(dataRoot, 'company-s4-ceo-home', 'marker.txt'), 'utf8')).toBe('live:company-s4-ceo-home\n')
+  })
+
+  it('restore-local.sh rejects symlink volume directory inside staging before deleting any volume', () => {
+    const dir = makeTemp()
+    const binDir = join(dir, 'bin')
+    mkdirSync(binDir)
+    const logFile = makeFakeDocker(binDir)
+    const envFile = join(dir, 's4.env')
+    writeFileSync(envFile, 'DSH_HUB_COMPANY_ID=co\n', { mode: 0o600 })
+    const liveData = join(dir, 'live-data')
+    createVolumeTree(liveData, 'live')
+
+    const symSrc = join(dir, 'sym-src')
+    createVolumeTree(symSrc, 'bad')
+    rmSync(join(symSrc, 'company-s4-ceo-home'), { recursive: true, force: true })
+    symlinkSync(join(symSrc, 'company-s4-hub-data'), join(symSrc, 'company-s4-ceo-home'))
+    const symArchive = join(dir, 'sym.tgz')
+    execFileSync('tar', ['czf', symArchive, '-C', symSrc, '.'])
+
+    const symRes = spawnSync('bash', [join(ROOT, 'tools/deploy/restore-local.sh'), symArchive, '--yes'], {
+      env: {
+        ...process.env,
+        PATH: `${binDir}:${process.env.PATH ?? ''}`,
+        FAKE_DOCKER_LOG: logFile,
+        FAKE_DATA_ROOT: liveData,
+        S4_ENV_FILE: envFile,
+      },
+      encoding: 'utf8',
+    })
+    expect(symRes.status).not.toBe(0)
+    expect(symRes.stderr).toContain('symlink')
+    expect(readFileSync(logFile, 'utf8')).not.toContain('up -d')
+    expect(readFileSync(join(liveData, 'company-s4-hub-data', 'marker.txt'), 'utf8')).toBe('live:company-s4-hub-data\n')
+    expect(readFileSync(join(liveData, 'company-s4-ceo-home', 'marker.txt'), 'utf8')).toBe('live:company-s4-ceo-home\n')
+  })
+
+  it('restore-local.sh leaves stack stopped on container failure and replaces cleanly on valid archive', () => {
+    const dir = makeTemp()
+    const binDir = join(dir, 'bin')
+    mkdirSync(binDir)
+    const logFile = makeFakeDocker(binDir)
+    const envFile = join(dir, 's4.env')
+    writeFileSync(envFile, 'DSH_HUB_COMPANY_ID=co\n', { mode: 0o600 })
+    const liveData = join(dir, 'live-data')
+    createVolumeTree(liveData, 'old')
+    writeFileSync(join(liveData, 'company-s4-ceo-home', 'extra-after-backup.txt'), 'should-vanish')
+
+    const backupSrc = join(dir, 'backup-src')
+    createVolumeTree(backupSrc, 'restored')
+    const archive = join(dir, 'valid.tgz')
+    execFileSync('tar', ['czf', archive, '-C', backupSrc, '.'])
+
+    const failRes = spawnSync('bash', [join(ROOT, 'tools/deploy/restore-local.sh'), archive, '--yes'], {
+      env: {
+        ...process.env,
+        PATH: `${binDir}:${process.env.PATH ?? ''}`,
+        FAKE_DOCKER_LOG: logFile,
+        FAKE_DATA_ROOT: liveData,
+        FAKE_DOCKER_RUN_FAIL: '1',
+        S4_ENV_FILE: envFile,
+      },
+      encoding: 'utf8',
+    })
+    expect(failRes.status).not.toBe(0)
+    const failLog = readFileSync(logFile, 'utf8')
+    expect(failLog).toContain('compose ')
+    expect(failLog).not.toContain('up -d')
+    expect(readFileSync(join(liveData, 'company-s4-hub-data', 'marker.txt'), 'utf8')).toBe('old:company-s4-hub-data\n')
+
+    rmSync(logFile)
+    const okRes = spawnSync('bash', [join(ROOT, 'tools/deploy/restore-local.sh'), archive, '--yes'], {
+      env: {
+        ...process.env,
+        PATH: `${binDir}:${process.env.PATH ?? ''}`,
+        FAKE_DOCKER_LOG: logFile,
+        FAKE_DATA_ROOT: liveData,
+        S4_ENV_FILE: envFile,
+      },
+      encoding: 'utf8',
+    })
+    expect(okRes.status, okRes.stderr).toBe(0)
+    const okLog = readFileSync(logFile, 'utf8')
+    expect(okLog).toContain('up -d')
+    expect(readFileSync(join(liveData, 'company-s4-hub-data', 'marker.txt'), 'utf8')).toBe('restored:company-s4-hub-data\n')
+    expect(existsSync(join(liveData, 'company-s4-ceo-home', 'extra-after-backup.txt'))).toBe(false)
+  })
+
+  it('backup-local.sh streams stdout into 0600 archive without /backup bind mount and cleans temp on failure', () => {
+    const dir = makeTemp()
+    const binDir = join(dir, 'bin')
+    mkdirSync(binDir)
+    const logFile = makeFakeDocker(binDir)
+    const envFile = join(dir, 's4.env')
+    writeFileSync(envFile, 'DSH_HUB_COMPANY_ID=co\n', { mode: 0o600 })
+    const dataRoot = join(dir, 'data')
+    createVolumeTree(dataRoot, 'live')
+    const outDir = join(dir, 'backups')
+
+    const okRes = spawnSync('bash', [join(ROOT, 'tools/deploy/backup-local.sh')], {
+      env: {
+        ...process.env,
+        PATH: `${binDir}:${process.env.PATH ?? ''}`,
+        FAKE_DOCKER_LOG: logFile,
+        FAKE_DATA_ROOT: dataRoot,
+        S4_ENV_FILE: envFile,
+        S4_BACKUP_DIR: outDir,
+      },
+      encoding: 'utf8',
+    })
+    expect(okRes.status, okRes.stderr).toBe(0)
+    const files = readdirSync(outDir)
+    expect(files).toHaveLength(1)
+    expect(files[0]).toMatch(/^s4-local-.*\.tgz$/u)
+    expect(statSync(join(outDir, files[0]!)).mode & 0o777).toBe(0o600)
+    const okLog = readFileSync(logFile, 'utf8')
+    expect(okLog).not.toContain(':/backup')
+    expect(okLog).toContain(' start')
+
+    const failDir = join(dir, 'backups-fail')
+    rmSync(logFile)
+    const failRes = spawnSync('bash', [join(ROOT, 'tools/deploy/backup-local.sh')], {
+      env: {
+        ...process.env,
+        PATH: `${binDir}:${process.env.PATH ?? ''}`,
+        FAKE_DOCKER_LOG: logFile,
+        FAKE_DATA_ROOT: dataRoot,
+        FAKE_DOCKER_RUN_FAIL: '1',
+        S4_ENV_FILE: envFile,
+        S4_BACKUP_DIR: failDir,
+      },
+      encoding: 'utf8',
+    })
+    expect(failRes.status).not.toBe(0)
+    expect(readdirSync(failDir)).toEqual([])
+    expect(readFileSync(logFile, 'utf8')).toContain(' start')
+  })
+
+  it('rotate-seat-tokens.ts supports --help, dry-run without token leak, and --revoke-browser-only', () => {
+    const dir = makeTemp()
+    const envPath = join(dir, 's4.env')
+    const sentinel = 'sentinel-token-never-print-123'
+    const origEnv = `DSH_HUB_ADMIN_TOKEN=${sentinel}\nDSH_HUB_TOKEN_CFO=cfo-hub-old\nDSH_NODE_TOKEN_CFO=cfo-node-old\n`
+    writeFileSync(envPath, origEnv, { mode: 0o600 })
+
+    const helpRes = spawnSync(
+      process.execPath,
+      ['--import', 'tsx/esm', join(ROOT, 'tools/deploy/rotate-seat-tokens.ts'), '--help'],
+      { encoding: 'utf8' },
+    )
+    expect(helpRes.status).toBe(0)
+    expect(helpRes.stdout).toContain('--apply')
+
+    const dryRes = spawnSync(
+      process.execPath,
+      ['--import', 'tsx/esm', join(ROOT, 'tools/deploy/rotate-seat-tokens.ts'), '--env', envPath, '--roles', 'cfo'],
+      { encoding: 'utf8' },
+    )
+    expect(dryRes.status, dryRes.stderr).toBe(0)
+    expect(dryRes.stdout).toContain('[dry-run]')
+    expect(dryRes.stdout).not.toContain(sentinel)
+    expect(dryRes.stdout).not.toContain('cfo-hub-old')
+    expect(readFileSync(envPath, 'utf8')).toBe(origEnv)
+
+    const nodeHome = join(dir, 'node-home')
+    mkdirSync(nodeHome)
+    const credsPath = join(nodeHome, '.credentials.yaml')
+    writeFileSync(
+      credsPath,
+      [
+        'version: 1',
+        'refs:',
+        '  TEST_REF: ref-val',
+        'records:',
+        '  client-connection/browser-session:',
+        '    kind: grant',
+        '    payload:',
+        '      version: 1',
+        '      secret: secret-val',
+        '  keep/other:',
+        '    kind: grant',
+        '    payload:',
+        '      ok: true',
+        '',
+      ].join('\n'),
+      { mode: 0o600 },
+    )
+    const revokeRes = spawnSync(
+      process.execPath,
+      [
+        '--import', 'tsx/esm',
+        join(ROOT, 'tools/deploy/rotate-seat-tokens.ts'),
+        '--revoke-browser-only',
+        '--node-home', nodeHome,
+        '--apply',
+      ],
+      { encoding: 'utf8' },
+    )
+    expect(revokeRes.status, revokeRes.stderr).toBe(0)
+    expect(statSync(credsPath).mode & 0o777).toBe(0o600)
+    const parsed = parse(readFileSync(credsPath, 'utf8')) as {
+      readonly refs?: Record<string, string>
+      readonly records?: Record<string, unknown>
+    }
+    expect(parsed.refs?.TEST_REF).toBe('ref-val')
+    expect(parsed.records?.['client-connection/browser-session']).toBeUndefined()
+    expect(parsed.records?.['keep/other']).toEqual({ kind: 'grant', payload: { ok: true } })
+  })
+})

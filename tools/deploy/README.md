@@ -59,20 +59,37 @@ bash tools/deploy/backup-local.sh
 bash tools/deploy/restore-local.sh runtime/deploy/backups/s4-local-<stamp>.tgz --yes
 ```
 
-- 备份文件 0600，含节点 home 里的 token / API key；与 `runtime/deploy/s4-local.env` 同保护等级。
-- 恢复是**整卷替换**：先清空 13 个卷，再解包备份，所以备份后新增的文件会被删掉。必须用备份当时
-  同一份 `s4-local.env`；若轮换过 token，恢复后重跑 `prepare-env.ts` 并重启栈。
+- 备份文件 0600（经容器 stdout 流式写回宿主临时文件并校验后原子改名，含节点 home 里的 token / API key）；与 `runtime/deploy/s4-local.env` 同保护等级。
+- 恢复是**整卷替换**：先在宿主机 `tar -tzf` 预校验归档完整性、路径安全性与 `company-s4-hub-data/` 目录，停栈后先解包到容器临时目录校验无误，再清空 13 卷并切换（失败时故意保持停栈，避免拉起空 `hub.sqlite`）。必须用备份当时同一份 `s4-local.env`。
 - 备份期间七容器短暂停止；不要在备份进行中手动 `docker compose start`。
+
+## 轮换席位 token / 吊销旧设备
+
+```sh
+# 1) 预览（dry-run，不调 Hub、不改文件）
+pnpm exec tsx tools/deploy/rotate-seat-tokens.ts --env runtime/deploy/s4-local.env --roles cfo
+
+# 2) 实跑轮换：调 Hub POST /seats 递增 seatEpoch，原子更新 .env（0600），再按提示重建席位容器
+pnpm exec tsx tools/deploy/rotate-seat-tokens.ts --env runtime/deploy/s4-local.env --roles cfo --revoke-browser --apply
+docker compose --env-file runtime/deploy/s4-local.env -f tools/deploy/compose.yaml exec cfo \
+  node --import tsx/esm tools/deploy/rotate-seat-tokens.ts --revoke-browser-only --node-home /data/home --apply
+docker compose --env-file runtime/deploy/s4-local.env -f tools/deploy/compose.yaml up -d --force-recreate cfo
+```
+
+- `hub-entry.ts` 启动不回滚已有席位（BUG-764）；若 `.env` 与 Hub SQLite 不一致会打印漂移告警，必须走 `rotate-seat-tokens.ts`。
+- 仅修改 `.env` 不会吊销 DSH 30 天浏览器 Cookie；需配合 `--revoke-browser` / `--revoke-browser-only` 删除 `$DSH_HOME/.credentials.yaml` 下的 `client-connection/browser-session` 记录并重建容器。
 
 ## 环境与边界
 
-- `runtime/deploy/s4-local.env` 是唯一 token/API key 文件（0600、gitignored）；`prepare-env.ts` 只写不打印。
+- `runtime/deploy/s4-local.env` 是唯一 token/API key 文件（0600、gitignored）；`prepare-env.ts` 仅用于首次生成，只写不打印。
 - `compose.yaml` **不写 TLS**，节点 `--host` 取容器 NIC IP，`--public-url`/`--trusted-host` 由 compose
   env 传入；节点入口拒绝 `0.0.0.0`。
 - 公司脉搏默认关；需要 Hub 元数据面时在 env 设 `DSH_HUB_PULSE_SEATS=ceo,cfo`（只返回白名单席位，
   不含正文）；不设则 `GET /pulse` 404。
-- `Dockerfile` 在镜像内做 root + vendor 两套 `pnpm install`，再构建 `company-pack`；不复制
-  `node_modules` / `runtime` / `.git`（见根 `.dockerignore`）。
+- `Dockerfile` 在镜像内做 root + vendor 两套 `pnpm install`，再跑 `tools/dev/setup.ts --step vendor-runtime`
+  （调用 `vendor/dsh` `build:artifacts`，无 `.git` 时自动注入 `pin.ts` 的 `expectedSha`）与
+  `tools/dev/setup.ts --step pack && --check`；不复制 `node_modules` / `runtime` / `.git` 或宿主机已构建产物
+  （见根 `.dockerignore`）。
 - 镜像名 `dsh-company-s4:local`；容器名固定为 `company-s4-*`，**看名字就知道是谁**。
 - 若 `docker pull` 报 `docker-credential-desktop` 缺失：本机可用空临时 config + Docker Desktop socket：
   `DOCKER_CONFIG=/tmp/docker-empty-config DOCKER_HOST=unix://$HOME/.docker/run/docker.sock docker compose ...`

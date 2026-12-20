@@ -19,7 +19,10 @@ Internet ──80/443──► company-s4-caddy (Caddy TLS, one site per seat)
 - **每个节点独立 origin**：DSH `browser-auth` 不认 `X-Forwarded-Proto`，所以不能用路径前缀把
   多节点揉在一个域名下；`Caddyfile` 为六个子域名分别发证、分别反代。
 - `compose.tls.yaml` 用 `ports: !reset []` 移除 base 的 node/hub loopback 端口；公网只暴露 Caddy。
-- Caddy 反代保留 `Host` 并关闭缓冲（`flush_interval -1`）；长连接/SSE 不积压。
+- Caddy 反代保留 `Host` 并关闭缓冲（`flush_interval -1`）；长连接/SSE 不积压。因后端使用内网明文 HTTP，
+  DSH 签发的 30 天会话 Cookie 不含 `; Secure`，`Caddyfile` 的 `dsh_node` 片段用 Go RE2 安全的两步
+  `header_down Set-Cookie` 幂等补写 `; Secure`，并下发 `Strict-Transport-Security`。80 端口仅用于
+  ACME HTTP-01 与自动 HTTPS 跳转。
 - 节点入口仍绑定容器 NIC IP（不能绑 `0.0.0.0`）；`DSH_NODE_PUBLIC_URL`/`DSH_NODE_TRUSTED_HOSTS`
   在 override 中改为各自 `https://<subdomain>`。
 
@@ -68,11 +71,28 @@ S4-cloud 的异地浏览器、合盖过夜、换机接管、旧设备吊销认�
 ## 换机接管 / 旧设备吊销（SOP）
 
 - **接管**：新主机上拉同一份仓库与 `runtime/deploy/s4-cloud.env`，重新建卷/恢复 hub DB 和该席位的
-  home/workspace 备份；旧主机停掉对应容器；用旧席位的 Hub token 重新注册（`hub-entry` 启动时
-  以 env token 覆盖 seat token，`seatEpoch: 1`）。旧浏览器没有新 token 就不能进入新节点的会话。
-- **旧设备吊销**：轮换该席位的 `DSH_NODE_TOKEN_*` / `DSH_HUB_TOKEN_*`，重启 hub + 该 seat；
-  旧设备继续用旧 token 会 401。若需要更强隔离，同时轮换该席位的公司盘/会话恢复口令与
-  浏览器 cookie；不要只在 UI 上登出。
+  home/workspace 备份；旧主机停掉对应容器。`hub-entry.ts` 启动不覆盖已有席位（避免回滚 `seatEpoch`，
+  见 BUG-764）；若 `.env` 与库内 token 不一致会打印漂移告警，须显式运行下方轮换脚本。
+- **旧设备吊销**：不要只在 UI 上登出，也不要只改 `.env` 后重启（那会导致节点 401 而旧 Hub token 与
+  30 天浏览器 Cookie 仍有效）。在私有网络 `company-s4-net` 内显式轮换：
+
+  ```sh
+  # 1) 绑定挂载目录（勿单文件 bind-mount s4-cloud.env，否则 Linux 原子 rename 会报 EBUSY），
+  #    调 Hub POST /seats（省略 seatEpoch 自动递增）并原子写回 /env/s4-cloud.env（0600）；默认 dry-run，--apply 实跑
+  docker compose --env-file runtime/deploy/s4-cloud.env \
+    -f tools/deploy/compose.yaml -f tools/deploy/cloud/compose.tls.yaml \
+    run --rm --no-deps -v "$(pwd)/runtime/deploy:/env" --entrypoint node ceo --import tsx/esm \
+    tools/deploy/rotate-seat-tokens.ts --env /env/s4-cloud.env --hub-url http://hub:3000 --roles ceo --revoke-browser --apply
+  # （随后在目标席位容器内清 browser-session 并重建容器）
+  docker compose --env-file runtime/deploy/s4-cloud.env \
+    -f tools/deploy/compose.yaml -f tools/deploy/cloud/compose.tls.yaml \
+    exec ceo node --import tsx/esm tools/deploy/rotate-seat-tokens.ts --revoke-browser-only --node-home /data/home --apply
+  docker compose --env-file runtime/deploy/s4-cloud.env \
+    -f tools/deploy/compose.yaml -f tools/deploy/cloud/compose.tls.yaml up -d --force-recreate ceo
+  ```
+
+  旧 Hub token 立即 401；删除 `$DSH_HOME/.credentials.yaml` 的 `client-connection/browser-session` 并重建
+  容器后，旧设备 30 天浏览器 Cookie 立即失效。
 - **不要**用把 `DEEPSEEK_API_KEY` 放进 Git 的方式“方便重启”；只走 env / secret。
 - 备份/恢复的具体命令待 S4-cloud 真主机验证后回填；本模板不伪造 SOP 认证。
 

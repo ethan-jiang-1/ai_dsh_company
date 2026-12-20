@@ -126,11 +126,23 @@ function collectManifestTargets(pkg: RawPackageManifest): Array<{ field: string;
   return targets
 }
 
+function hasNodeAddonRecursive(dir: string): boolean {
+  if (!existsSync(dir)) return false
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const fullPath = join(dir, entry.name)
+    if (entry.isDirectory()) {
+      if (hasNodeAddonRecursive(fullPath)) return true
+    } else if (entry.name.endsWith('.node')) {
+      return true
+    }
+  }
+  return false
+}
+
 function checkPrebuildAddon(relPkgDir: string, pkgName: string, pkgDir: string): VendorArtifactIssue | undefined {
   if (!existsSync(join(pkgDir, 'prebuilds.json'))) return undefined
   const binDir = join(pkgDir, 'bin')
-  const hasNodeAddon = existsSync(binDir) && readdirSync(binDir).some(name => name.endsWith('.node'))
-  if (hasNodeAddon) return undefined
+  if (hasNodeAddonRecursive(binDir)) return undefined
   return {
     pkgDir: relPkgDir,
     name: pkgName,

@@ -14,4 +14,10 @@ docs
 checks
 probes
 vendor/dsh/native/system/packages/*/bin/
+vendor/dsh/**/lib/
+vendor/dsh/apps/web/dist/
+vendor/dsh/.dsh-build/
+vendor/dsh/**/*.tsbuildinfo
+packages/company-pack/lib/
+packages/company-pack/*.tsbuildinfo
 **/.DS_Store

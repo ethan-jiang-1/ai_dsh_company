@@ -13,6 +13,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { writeClientBuildFingerprint } from '../lib/core/client-bundle.ts'
+import { expectedSha } from '../lib/core/pin.ts'
 import { findVendorArtifactIssues, formatVendorArtifactIssues } from '../lib/release/vendor-artifacts.ts'
 
 const envSetupRoot = process.env.DSH_SETUP_ROOT
@@ -171,8 +172,15 @@ function types(): void {
   run('vendor types & typert', pnpm, ['run', 'typecheck'], { cwd: vendor, env })
 }
 
+function vendorClientCommitEnv(): NodeJS.ProcessEnv {
+  if (process.env.DSH_CLIENT_COMMIT_HASH !== undefined && process.env.DSH_CLIENT_COMMIT_HASH.trim() !== '') {
+    return {}
+  }
+  return existsSync(join(vendor, '.git')) ? {} : { DSH_CLIENT_COMMIT_HASH: expectedSha }
+}
+
 function vendorRuntime(): void {
-  const env = { ...vendorTscEnv(), DSH_CLIENT_TITLE: 'DSH 梦之队' }
+  const env = { ...vendorTscEnv(), ...vendorClientCommitEnv(), DSH_CLIENT_TITLE: 'DSH 梦之队' }
   run('vendor build artifacts', pnpm, ['run', 'build:artifacts'], { cwd: vendor, env })
 }
 
@@ -183,7 +191,7 @@ function nativeSystem(): void {
 function webFrontend(): void {
   run('web frontend', pnpm, ['run', 'build:web'], {
     cwd: vendor,
-    env: { ...vendorTscEnv(), DSH_CLIENT_TITLE: 'DSH 梦之队' },
+    env: { ...vendorTscEnv(), ...vendorClientCommitEnv(), DSH_CLIENT_TITLE: 'DSH 梦之队' },
   })
 }
 

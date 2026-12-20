@@ -3,12 +3,28 @@
 // 负例留证 2026-12-19：node-entry 覆写 collaboration.json（BUG-762）、compose 缺 hub healthcheck（BUG-763）、
 //   hub-entry 硬编码 seatEpoch:1 覆写已轮换席位（BUG-764）；改纯幂等种子与 service_healthy 后绿。
 // 负例留证 2026-12-20：BUG-785 —— seed merge 白名单漏 pulseOptIn，节点重启丢失脉搏自愿开关。
-import { readFileSync } from 'node:fs'
+// 负例留证 2026-12-20：BUG-806 —— hub-entry 重启跳过已注册席位致轮换 SOP 反噬且未提供 browser-session 吊销入口。
+// 负例留证 2026-12-20：BUG-814 —— Caddyfile 缺 Set-Cookie ; Secure 重写与 HSTS。
+import { randomBytes } from 'node:crypto'
+import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { parse } from 'yaml'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
+import { HubStore } from '../../packages/company-pack/src/host/hub/hub-store.ts'
+import { startHubServer } from '../../packages/company-pack/src/host/hub/hub-server.ts'
 import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.ts'
 import { missingHubBootstrapRoles, seedOrMergeNodeCollaboration } from '../../tools/lib/dev/team.ts'
+import {
+  BROWSER_SESSION_CREDENTIAL_KEY,
+  hubTokenEnvKey,
+  mismatchedHubBootstrapRoles,
+  nodeTokenEnvKey,
+  parseEnvFile,
+  revokeBrowserSessionSecret,
+  rotateHubSeatToken,
+  updateEnvFileTokens,
+} from '../../tools/lib/dev/rotate-seats.ts'
 
 interface ComposeService {
   readonly container_name?: string
@@ -27,6 +43,15 @@ interface ComposeFile {
 }
 
 const ROLES = ['ceo', 'cfo', 'cmo', 'vp-eng', 'vp-sales', 'coo'] as const
+const tempDirs: string[] = []
+afterEach(() => {
+  while (tempDirs.length > 0) rmSync(tempDirs.pop()!, { recursive: true, force: true })
+})
+const makeTempDir = (): string => {
+  const dir = mkdtempSync(join(tmpdir(), 'dsh-deploy-assets-'))
+  tempDirs.push(dir)
+  return dir
+}
 const parseCompose = (rel: string): ComposeFile =>
   parse(readFileSync(join(ROOT, rel), 'utf8'), { logLevel: 'error', merge: true }) as ComposeFile
 
@@ -102,14 +127,23 @@ describe('S4-cloud TLS template', () => {
 })
 
 describe('BUG-761：S4-local 镜像原生 system.node 构建', () => {
-  it('BUG-761：.dockerignore 排除宿主预编译 system.node 且 Dockerfile 构建目标平台原生 addon', () => {
+  it('BUG-761：.dockerignore 排除宿主预编译 system.node 且 Dockerfile 经 setup --step vendor-runtime 构建目标平台原生 addon', () => {
     const dockerignore = readFileSync(join(ROOT, '.dockerignore'), 'utf8')
     const dockerfile = readFileSync(join(ROOT, 'tools/deploy/Dockerfile'), 'utf8')
+    const setupScript = readFileSync(join(ROOT, 'tools/dev/setup.ts'), 'utf8')
+    const vendorPkg = JSON.parse(readFileSync(join(ROOT, 'vendor/dsh/package.json'), 'utf8')) as {
+      readonly scripts?: Record<string, string>
+    }
+    const vendorBuildScript = readFileSync(join(ROOT, 'vendor/dsh/scripts/build.ts'), 'utf8')
     expect(dockerignore).toContain('vendor/dsh/native/system/packages/*/bin/')
-    const buildIdx = dockerfile.indexOf('vendor/dsh/native/system/scripts/build.ts --host-addon-only')
+    const buildIdx = dockerfile.indexOf('tools/dev/setup.ts --step vendor-runtime')
     const cmdIdx = dockerfile.indexOf('\nCMD ')
     expect(buildIdx).toBeGreaterThan(-1)
     expect(cmdIdx).toBeGreaterThan(buildIdx)
+    expect(setupScript).toContain('build:artifacts')
+    expect(vendorPkg.scripts?.['build:artifacts']).toContain('scripts/build.ts --scope artifacts')
+    expect(vendorBuildScript).toContain('build:native-system')
+    expect(vendorPkg.scripts?.['build:native-system']).toContain('native/system/scripts/build.ts --host-addon-only')
   })
 })
 
@@ -170,6 +204,7 @@ describe('BUG-762 / BUG-763 / BUG-764：S4-local 部署入口幂等性与健康�
     expect(missingHubBootstrapRoles([{ seat: 'ceo' }], ['ceo', 'cfo'])).toEqual(['cfo'])
     const hubEntry = readFileSync(join(ROOT, 'tools/deploy/hub-entry.ts'), 'utf8')
     expect(hubEntry).toContain('missingHubBootstrapRoles')
+    expect(hubEntry).toContain('mismatchedHubBootstrapRoles')
   })
 
   it('BUG-763：compose 为 hub 配置 /health healthcheck 且六席均等待 service_healthy', () => {
@@ -179,5 +214,240 @@ describe('BUG-762 / BUG-763 / BUG-764：S4-local 部署入口幂等性与健康�
     for (const role of ROLES) {
       expect(compose.services[role]?.depends_on).toEqual({ hub: { condition: 'service_healthy' } })
     }
+  })
+})
+
+describe('BUG-806：席位 token 轮换、漂移告警与浏览器会话密钥吊销', () => {
+  it('BUG-806：经真实 Hub POST /seats 轮换 token 递增 seatEpoch，旧 token 401、新 token 200 且保留 endpoint', async () => {
+    const dir = makeTempDir()
+    const store = new HubStore({ dbPath: join(dir, 'hub.sqlite'), companyId: 'co-rotate' })
+    const adminToken = randomBytes(16).toString('hex')
+    const oldToken = randomBytes(16).toString('hex')
+    const newToken = randomBytes(16).toString('hex')
+    store.registerSeat({
+      seat: 'cfo',
+      nodeId: 'cfo',
+      token: oldToken,
+      endpoint: 'http://cfo-custom:3000',
+      seatEpoch: 1,
+    })
+    const server = await startHubServer({ store, adminToken, port: 0 })
+    try {
+      const rotated = await rotateHubSeatToken({
+        hubUrl: server.url,
+        adminToken,
+        role: 'cfo',
+        newToken,
+        requestJson: (url, init) => fetch(url, init),
+      })
+      expect(rotated).toEqual({ seat: 'cfo', seatEpoch: 2 })
+      const seatRow = store.listSeats().find(row => row.seat === 'cfo')
+      expect(seatRow?.endpoint).toBe('http://cfo-custom:3000')
+      const oldRes = await fetch(`${server.url}/seats/heartbeat`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${oldToken}` },
+      })
+      expect(oldRes.status).toBe(401)
+      const newRes = await fetch(`${server.url}/seats/heartbeat`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${newToken}` },
+      })
+      expect(newRes.status).toBe(200)
+    } finally {
+      await server.close()
+      store.close()
+    }
+  })
+
+  it('BUG-806：updateEnvFileTokens 保留注释与未动键并以 0600 原子更新；mismatchedHubBootstrapRoles 检出漂移', () => {
+    const dir = makeTempDir()
+    const envPath = join(dir, 's4.env')
+    writeFileSync(
+      envPath,
+      '# header comment\nDSH_HUB_TOKEN_CEO=ceo-keep\nDSH_HUB_TOKEN_CFO=cfo-old\nDSH_NODE_TOKEN_CFO=node-old\n',
+      { mode: 0o644 },
+    )
+    chmodSync(envPath, 0o644)
+    const updates = new Map<string, string>([
+      [hubTokenEnvKey('cfo'), 'cfo-new'],
+      [nodeTokenEnvKey('cfo'), 'node-new'],
+      [hubTokenEnvKey('vp-eng'), 'eng-added'],
+    ])
+    updateEnvFileTokens(envPath, updates)
+    expect(statSync(envPath).mode & 0o777).toBe(0o600)
+    const updatedText = readFileSync(envPath, 'utf8')
+    expect(updatedText).toContain('# header comment')
+    const parsed = parseEnvFile(updatedText)
+    expect(parsed.get('DSH_HUB_TOKEN_CEO')).toBe('ceo-keep')
+    expect(parsed.get('DSH_HUB_TOKEN_CFO')).toBe('cfo-new')
+    expect(parsed.get('DSH_NODE_TOKEN_CFO')).toBe('node-new')
+    expect(parsed.get('DSH_HUB_TOKEN_VP_ENG')).toBe('eng-added')
+
+    const drifted = mismatchedHubBootstrapRoles(
+      [{ seat: 'ceo' }, { seat: 'cfo' }],
+      ['ceo', 'cfo', 'cmo'],
+      token => (token === 'ceo-live' ? { seat: 'ceo' } : token === 'cfo-live' ? { seat: 'cfo' } : undefined),
+      new Map([['ceo', 'ceo-live'], ['cfo', 'cfo-stale'], ['cmo', 'cmo-unregistered']]),
+    )
+    expect(drifted).toEqual(['cfo'])
+  })
+
+  it('BUG-806：revokeBrowserSessionSecret 仅删除 browser-session 记录并保持 0600 与其它字段', () => {
+    const dir = makeTempDir()
+    const credsPath = join(dir, 'creds.yml')
+    expect(revokeBrowserSessionSecret(credsPath)).toEqual({ status: 'missing', changed: false })
+    writeFileSync(
+      credsPath,
+      [
+        '# keep comment',
+        'version: 1',
+        'refs:',
+        '  TEST_REF: placeholder-val',
+        'records:',
+        `  ${BROWSER_SESSION_CREDENTIAL_KEY}:`,
+        '    kind: grant',
+        '    payload:',
+        '      version: 1',
+        '      secret: placeholder',
+        '  other/grant:',
+        '    kind: grant',
+        '    payload:',
+        '      ok: true',
+        '',
+      ].join('\n'),
+      { mode: 0o600 },
+    )
+    expect(revokeBrowserSessionSecret(credsPath)).toEqual({ status: 'revoked', changed: true })
+    expect(statSync(credsPath).mode & 0o777).toBe(0o600)
+    const afterFirst = parse(readFileSync(credsPath, 'utf8')) as {
+      readonly version?: number
+      readonly refs?: Record<string, string>
+      readonly records?: Record<string, unknown>
+    }
+    expect(afterFirst.version).toBe(1)
+    expect(afterFirst.refs?.TEST_REF).toBe('placeholder-val')
+    expect(afterFirst.records?.[BROWSER_SESSION_CREDENTIAL_KEY]).toBeUndefined()
+    expect(afterFirst.records?.['other/grant']).toEqual({ kind: 'grant', payload: { ok: true } })
+    expect(revokeBrowserSessionSecret(credsPath)).toEqual({ status: 'absent', changed: false })
+
+    // When browser-session was the sole entry under records, the empty records key is removed cleanly.
+    const solePath = join(dir, 'sole-creds.yml')
+    writeFileSync(
+      solePath,
+      [
+        'version: 1',
+        'refs:',
+        '  TEST_REF: keep-me',
+        'records:',
+        `  ${BROWSER_SESSION_CREDENTIAL_KEY}:`,
+        '    kind: grant',
+        '    payload:',
+        '      version: 1',
+        '      secret: secret-only',
+        '',
+      ].join('\n'),
+      { mode: 0o600 },
+    )
+    expect(revokeBrowserSessionSecret(solePath)).toEqual({ status: 'revoked', changed: true })
+    const afterSole = parse(readFileSync(solePath, 'utf8')) as Record<string, unknown>
+    expect('records' in afterSole).toBe(false)
+    expect(existsSync(solePath)).toBe(true)
+
+    // Malformed YAML error must never echo the secret-bearing source line.
+    const badPath = join(dir, 'bad-creds.yml')
+    const secretLine = '  TOP_SECRET_LINE: do-not-leak-me'
+    writeFileSync(badPath, `version: 1\nrefs:\n${secretLine}\n bad_indent: oops\n`, { mode: 0o600 })
+    let badMessage = ''
+    try {
+      revokeBrowserSessionSecret(badPath)
+    } catch (error) {
+      badMessage = error instanceof Error ? error.message : String(error)
+    }
+    expect(badMessage).toContain('invalid YAML')
+    expect(badMessage).not.toContain('do-not-leak-me')
+  })
+
+  it('BUG-806：rotateHubSeatToken 在 HTTP 错误与网络异常时均脱敏 adminToken 与 newToken', async () => {
+    const adminToken = randomBytes(12).toString('hex')
+    const newToken = randomBytes(12).toString('hex')
+    await expect(rotateHubSeatToken({
+      hubUrl: 'http://hub.local:3000',
+      adminToken,
+      role: 'cfo',
+      newToken,
+      requestJson: () => Promise.resolve({
+        status: 403,
+        text: () => Promise.resolve(JSON.stringify({ error: { message: `bad ${adminToken} / ${newToken}` } })),
+      }),
+    })).rejects.toSatisfy((error: unknown) => {
+      const msg = error instanceof Error ? error.message : String(error)
+      return msg.includes('HTTP 403') && msg.includes('<redacted>') && !msg.includes(adminToken) && !msg.includes(newToken)
+    })
+
+    await expect(rotateHubSeatToken({
+      hubUrl: 'http://hub.local:3000',
+      adminToken,
+      role: 'cfo',
+      newToken,
+      requestJson: () => Promise.reject(new Error(`network leak ${adminToken} and ${newToken}`)),
+    })).rejects.toSatisfy((error: unknown) => {
+      const msg = error instanceof Error ? error.message : String(error)
+      return msg.includes('request failed') && msg.includes('<redacted>') && !msg.includes(adminToken) && !msg.includes(newToken)
+    })
+  })
+})
+
+describe('BUG-814：Caddyfile TLS Cookie Secure 重写与 HSTS', () => {
+  it('BUG-814：dsh_node 启用 HSTS 并用 Go RE2 安全的两步 header_down 幂等补写 ; Secure', () => {
+    const caddy = readFileSync(join(ROOT, 'tools/deploy/cloud/Caddyfile'), 'utf8')
+    expect(caddy).toContain('header Strict-Transport-Security "max-age=31536000; includeSubDomains"')
+    expect(caddy).toContain('header_down Set-Cookie "(?i);[ \\t]*Secure\\b" ""')
+    expect(caddy).toContain('header_down Set-Cookie "$" "; Secure"')
+    expect(caddy).not.toContain('(?!')
+
+    // Simulate both Go RE2 header_down replacements in sequence for idempotency.
+    const rewrite = (cookie: string): string => cookie
+      .replace(/;[ \t]*Secure\b/giu, '')
+      .replace(/$/u, '; Secure')
+    const plain = 'dsh-auth-abc=v1.payload.sig; Max-Age=2592000; Path=/; HttpOnly; SameSite=Strict'
+    expect(rewrite(plain)).toBe(`${plain}; Secure`)
+    expect(rewrite(`${plain}; Secure`)).toBe(`${plain}; Secure`)
+    expect(rewrite(`${plain}; secure`)).toBe(`${plain}; Secure`)
+  })
+})
+
+describe('S4 Docker 镜像干净构建排除宿主产物并跑完整 vendor/dsh build:artifacts 与 pack 校验', () => {
+  it('.dockerignore 排除宿主产物且 Dockerfile 顺序执行 setup --step vendor-runtime → --step pack → --check（无 .git 自动注入 expectedSha）', () => {
+    const dockerignore = readFileSync(join(ROOT, '.dockerignore'), 'utf8')
+    for (const pattern of [
+      'vendor/dsh/native/system/packages/*/bin/',
+      'vendor/dsh/**/lib/',
+      'vendor/dsh/apps/web/dist/',
+      'vendor/dsh/.dsh-build/',
+      'vendor/dsh/**/*.tsbuildinfo',
+      'packages/company-pack/lib/',
+      'packages/company-pack/*.tsbuildinfo',
+    ]) {
+      expect(dockerignore).toContain(pattern)
+    }
+    const dockerfile = readFileSync(join(ROOT, 'tools/deploy/Dockerfile'), 'utf8')
+    const artifactsIdx = dockerfile.indexOf('tools/dev/setup.ts --step vendor-runtime')
+    const packIdx = dockerfile.indexOf('tools/dev/setup.ts --step pack')
+    const checkIdx = dockerfile.indexOf('tools/dev/setup.ts --check')
+    const cmdIdx = dockerfile.indexOf('\nCMD ')
+    expect(dockerfile).toContain('ARG DSH_CLIENT_COMMIT_HASH')
+    expect(artifactsIdx).toBeGreaterThan(-1)
+    expect(packIdx).toBeGreaterThan(artifactsIdx)
+    expect(checkIdx).toBeGreaterThan(packIdx)
+    expect(cmdIdx).toBeGreaterThan(checkIdx)
+
+    const setupScript = readFileSync(join(ROOT, 'tools/dev/setup.ts'), 'utf8')
+    expect(setupScript).toContain('DSH_CLIENT_COMMIT_HASH: expectedSha')
+
+    const vendorPkg = JSON.parse(readFileSync(join(ROOT, 'vendor/dsh/package.json'), 'utf8')) as {
+      readonly scripts?: Record<string, string>
+    }
+    expect(vendorPkg.scripts?.['build:artifacts']).toContain('scripts/build.ts --scope artifacts')
+    expect(vendorPkg.scripts?.['build:native-system']).toContain('native/system/scripts/build.ts --host-addon-only')
   })
 })

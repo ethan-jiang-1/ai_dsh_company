@@ -1,0 +1,222 @@
+/**
+ * Keyless helpers for S4 seat token rotation, Hub bootstrap drift detection,
+ * atomic .env updates, and browser-session credential revocation (BUG-806).
+ * Pure fs/yaml helpers only: no child_process, http, or fetch calls live here.
+ */
+import { randomBytes } from 'node:crypto'
+import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { basename, dirname, join } from 'node:path'
+import { isMap, parseDocument, type YAMLError } from 'yaml'
+import { mismatchedHubBootstrapRoles, TEAM_COMPANY_ROLE_IDS } from './team.ts'
+
+export { mismatchedHubBootstrapRoles }
+
+/** DSH browser-session HMAC signing key record inside $DSH_HOME/.credentials.yaml. */
+export const BROWSER_SESSION_CREDENTIAL_KEY = 'client-connection/browser-session'
+
+/** Env var name holding one role's Hub Bearer token. */
+export function hubTokenEnvKey(role: string): string {
+  return `DSH_HUB_TOKEN_${role.toUpperCase().replace(/-/gu, '_')}`
+}
+
+/** Env var name holding one role's node Bearer token. */
+export function nodeTokenEnvKey(role: string): string {
+  return `DSH_NODE_TOKEN_${role.toUpperCase().replace(/-/gu, '_')}`
+}
+
+/** Parse simple dotenv text into a key/value map (ignores blanks and comments). */
+export function parseEnvFile(text: string): Map<string, string> {
+  const out = new Map<string, string>()
+  for (const rawLine of text.split(/\r?\n/u)) {
+    const line = rawLine.trim()
+    if (line === '' || line.startsWith('#')) continue
+    const eq = line.indexOf('=')
+    if (eq <= 0) continue
+    const key = line.slice(0, eq).trim()
+    if (key === '') continue
+    let value = line.slice(eq + 1)
+    if (
+      value.length >= 2
+      && ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'")))
+    ) {
+      value = value.slice(1, -1)
+    }
+    out.set(key, value)
+  }
+  return out
+}
+
+function writeFileAtomic0600(targetPath: string, content: string): void {
+  const dir = dirname(targetPath)
+  mkdirSync(dir, { recursive: true })
+  const tmpPath = join(dir, `.${basename(targetPath)}.${process.pid}.${randomBytes(6).toString('hex')}.tmp`)
+  try {
+    writeFileSync(tmpPath, content, { flag: 'wx', mode: 0o600 })
+    chmodSync(tmpPath, 0o600)
+    renameSync(tmpPath, targetPath)
+    chmodSync(targetPath, 0o600)
+  } catch (error) {
+    rmSync(tmpPath, { force: true })
+    throw error
+  }
+}
+
+/** Atomically update matching KEY=VALUE entries in an env file at mode 0600, preserving comments and order. */
+export function updateEnvFileTokens(envPath: string, updates: ReadonlyMap<string, string>): void {
+  if (updates.size === 0) return
+  const existing = existsSync(envPath) ? readFileSync(envPath, 'utf8') : ''
+  const rawLines = existing === '' ? [] : existing.split(/\r?\n/u)
+  if (rawLines.length > 0 && rawLines[rawLines.length - 1] === '') rawLines.pop()
+  const applied = new Set<string>()
+  const nextLines = rawLines.map((line) => {
+    const trimmed = line.trim()
+    if (trimmed === '' || trimmed.startsWith('#')) return line
+    const eq = line.indexOf('=')
+    if (eq <= 0) return line
+    const key = line.slice(0, eq).trim()
+    const nextValue = updates.get(key)
+    if (nextValue === undefined) return line
+    applied.add(key)
+    return `${key}=${nextValue}`
+  })
+  for (const [key, value] of updates.entries()) {
+    if (!applied.has(key)) nextLines.push(`${key}=${value}`)
+  }
+  writeFileAtomic0600(envPath, `${nextLines.join('\n')}\n`)
+}
+
+/** Injected HTTP transport callback (named requestJson to keep tools/lib strictly keyless). */
+export type HubJsonRequester = (
+  url: string,
+  init: {
+    readonly method: 'POST'
+    readonly headers: Record<string, string>
+    readonly body: string
+  },
+) => Promise<{
+  readonly status: number
+  readonly text: () => Promise<string>
+}>
+
+export interface RotateHubSeatTokenInput {
+  readonly hubUrl: string
+  readonly adminToken: string
+  readonly role: string
+  readonly nodeId?: string
+  readonly newToken: string
+  readonly endpoint?: string
+  readonly requestJson: HubJsonRequester
+}
+
+function isHttpOrHttpsUrl(raw: string): boolean {
+  try {
+    const parsed = new URL(raw)
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:'
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Rotate one seat's Hub Bearer token via POST /seats.
+ * Omits seatEpoch so HubStore.registerSeat atomically increments seat_epoch + 1,
+ * and omits endpoint unless explicitly supplied so existing endpoints are preserved.
+ */
+export async function rotateHubSeatToken(
+  input: RotateHubSeatTokenInput,
+): Promise<{ readonly seat: string; readonly seatEpoch: number }> {
+  if (!(TEAM_COMPANY_ROLE_IDS as readonly string[]).includes(input.role)) {
+    throw new Error(`rotate seat: unknown company role: ${input.role}`)
+  }
+  if (input.adminToken.trim() === '') {
+    throw new Error('rotate seat: admin token is required')
+  }
+  if (input.newToken.trim() === '') {
+    throw new Error('rotate seat: new token is required')
+  }
+  if (!isHttpOrHttpsUrl(input.hubUrl)) {
+    throw new Error(`rotate seat: invalid hubUrl: ${input.hubUrl}`)
+  }
+  const base = input.hubUrl.replace(/\/+$/u, '')
+  const body = JSON.stringify({
+    seat: input.role,
+    nodeId: input.nodeId ?? input.role,
+    token: input.newToken,
+    ...(input.endpoint === undefined ? {} : { endpoint: input.endpoint }),
+  })
+  let response: Awaited<ReturnType<HubJsonRequester>>
+  try {
+    response = await input.requestJson(`${base}/seats`, {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${input.adminToken}`,
+        'content-type': 'application/json',
+      },
+      body,
+    })
+  } catch (error) {
+    const rawMsg = error instanceof Error ? error.message : String(error)
+    const redacted = rawMsg.replaceAll(input.adminToken, '<redacted>').replaceAll(input.newToken, '<redacted>')
+    throw new Error(`rotate seat ${input.role} request failed: ${redacted}`)
+  }
+  const rawBody = await response.text()
+  if (response.status < 200 || response.status >= 300) {
+    let reason = `HTTP ${String(response.status)}`
+    try {
+      const parsed = JSON.parse(rawBody) as { readonly error?: { readonly message?: unknown } }
+      if (typeof parsed.error?.message === 'string' && parsed.error.message.trim() !== '') {
+        reason = `${reason}: ${parsed.error.message.replaceAll(input.adminToken, '<redacted>').replaceAll(input.newToken, '<redacted>')}`
+      }
+    } catch {
+      // intentional-fallback: keep status-only reason without echoing raw response body or secrets
+    }
+    throw new Error(`rotate seat ${input.role} failed (${reason})`)
+  }
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(rawBody)
+  } catch {
+    throw new Error(`rotate seat ${input.role} failed: invalid JSON response from Hub`)
+  }
+  const seat = (parsed as { readonly seat?: { readonly seat?: unknown; readonly seatEpoch?: unknown } } | null)?.seat
+  if (
+    typeof seat?.seat !== 'string'
+    || typeof seat.seatEpoch !== 'number'
+    || !Number.isSafeInteger(seat.seatEpoch)
+    || seat.seatEpoch < 1
+  ) {
+    throw new Error(`rotate seat ${input.role} failed: response missing valid seat.seatEpoch`)
+  }
+  return { seat: seat.seat, seatEpoch: seat.seatEpoch }
+}
+
+function describeYamlError(error: YAMLError): string {
+  const at = error.linePos?.[0]
+  const where = at === undefined ? '' : ` at line ${String(at.line)}, column ${String(at.col)}`
+  return `${error.code}${where}`
+}
+
+/**
+ * Remove only records['client-connection/browser-session'] from a DSH credentials YAML document
+ * while preserving version, refs, comments, and every other record entry. Writes atomically at 0600.
+ */
+export function revokeBrowserSessionSecret(
+  credentialsPath: string,
+): { readonly status: 'revoked' | 'absent' | 'missing'; readonly changed: boolean } {
+  if (!existsSync(credentialsPath)) return { status: 'missing', changed: false }
+  const raw = readFileSync(credentialsPath, 'utf8')
+  const doc = parseDocument(raw, { prettyErrors: true, uniqueKeys: true })
+  if (doc.errors.length > 0) {
+    throw new Error(
+      `revoke browser-session: invalid YAML at ${credentialsPath}: ${doc.errors.map(describeYamlError).join('; ')}`,
+    )
+  }
+  const records = doc.get('records', true)
+  if (!isMap(records) || !records.has(BROWSER_SESSION_CREDENTIAL_KEY)) {
+    return { status: 'absent', changed: false }
+  }
+  records.delete(BROWSER_SESSION_CREDENTIAL_KEY)
+  if (records.items.length === 0) doc.delete('records')
+  writeFileAtomic0600(credentialsPath, String(doc))
+  return { status: 'revoked', changed: true }
+}

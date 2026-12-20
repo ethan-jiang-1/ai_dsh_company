@@ -33,19 +33,29 @@ for volume in "${VOLUMES[@]}"; do
   ARGS+=(-v "$volume:/data/$volume:ro")
 done
 
+TMP_ARCHIVE=""
 STOPPED=0
-restart_stack() {
+cleanup() {
+  if [[ -n "$TMP_ARCHIVE" && -f "$TMP_ARCHIVE" ]]; then
+    rm -f "$TMP_ARCHIVE" || true
+  fi
   if [[ "$STOPPED" == "1" ]]; then
     docker compose --env-file "$ENV_FILE" -f "$COMPOSE" start >/dev/null || true
   fi
 }
-trap restart_stack EXIT
+trap cleanup EXIT
 
+TMP_ARCHIVE="$(mktemp "$OUT_DIR/.s4-local-$STAMP.tgz.tmp.XXXXXX")"
 echo "s4-backup: stopping stack..."
 docker compose --env-file "$ENV_FILE" -f "$COMPOSE" stop >/dev/null
 STOPPED=1
-echo "s4-backup: archiving 13 volumes..."
-docker run --rm "${ARGS[@]}" -v "$OUT_DIR:/backup" "$IMAGE" \
-  tar czf "/backup/$(basename "$ARCHIVE")" -C /data .
-chmod 600 "$ARCHIVE"
+echo "s4-backup: archiving 13 volumes via host stdout stream..."
+docker run --rm "${ARGS[@]}" "$IMAGE" tar czf - -C /data . > "$TMP_ARCHIVE"
+if [[ ! -s "$TMP_ARCHIVE" ]] || ! tar -tzf "$TMP_ARCHIVE" >/dev/null; then
+  echo "s4-backup: generated archive is empty or invalid" >&2
+  exit 1
+fi
+chmod 600 "$TMP_ARCHIVE"
+mv -f "$TMP_ARCHIVE" "$ARCHIVE"
+TMP_ARCHIVE=""
 echo "s4-backup: written $ARCHIVE (0600; contains node tokens/API key inside volume .env files)"

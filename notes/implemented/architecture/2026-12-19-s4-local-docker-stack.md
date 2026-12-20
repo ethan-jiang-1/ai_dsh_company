@@ -74,3 +74,4 @@ loopback 栈写成 S4 认证，又会把未验的异地浏览器、合盖过夜�
   Caddy 容器 `caddy validate`。这些是本机/模板证据，不替代 S4-cloud 认证。
 - 备份/恢复演练：备份产出 0600 tgz；写入 CEO home 的 marker 经恢复后消失、七容器重启；
   首次演练曾发现 tar 覆盖不删 marker，改成先清空卷后重跑通过。
+- 后续加固：[S4 席位轮换吊销、Caddy Cookie/HSTS、容器全量构建与备份恢复原子性加固](../bug-fix/2026-12-20-deploy-tls-rotation-and-backup-hardening.md)。

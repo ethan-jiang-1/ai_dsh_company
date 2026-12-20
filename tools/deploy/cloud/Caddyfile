@@ -8,11 +8,16 @@
 }
 
 (dsh_node) {
+	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
 	reverse_proxy {args[0]} {
 		# DSH web uses long-lived SSE/WebSocket; don't buffer the stream.
 		flush_interval -1
 		header_up Host {host}
 		header_up X-Forwarded-Proto https
+		# Backend speaks plain HTTP so DSH omits Secure on its 30-day session cookie.
+		# Go RE2 forbids negative lookahead, so strip any existing Secure flag before appending once.
+		header_down Set-Cookie "(?i);[ \t]*Secure\b" ""
+		header_down Set-Cookie "$" "; Secure"
 	}
 }
 

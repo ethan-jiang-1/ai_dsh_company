@@ -2,7 +2,10 @@
  * Pure path/environment/seat-table/gate helpers for `pnpm dev:team` (S1).
  * The launcher owns filesystem seeding and spawning; these helpers stay testable.
  */
+import { randomBytes } from 'node:crypto'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 
 /** Mirrors packages/company-pack duty-session; locked equal by tests/tools/team.spec.ts. */
 export const TEAM_DUTY_WORKSPACE_DIRNAME = 'duty-workspace'
@@ -29,6 +32,93 @@ export function parseTeamRoles(value: string | undefined): string[] {
 /** True when a process command line is the dev:team launcher (never a window/other tsx script). */
 export function teamLauncherCommandMatches(commandLine: string): boolean {
   return /(?:^|[\\/])tools[\\/]dev[\\/]team\.ts(?:\s|$)/u.test(commandLine)
+}
+
+export type PreviousTeamAction =
+  | { readonly action: 'skip'; readonly reason: 'self' | 'not-running'; readonly pid: number }
+  | { readonly action: 'stop'; readonly pid: number }
+  | { readonly action: 'reject'; readonly pid: number }
+
+/**
+ * Decide whether --restart should stop, skip, or reject a previous team.json launcher PID (BUG-830).
+ * Checks liveness BEFORE ownership so stale manifests never fail on exited PIDs.
+ */
+export function decidePreviousTeamAction(
+  manifestText: string,
+  deps: {
+    readonly isAlive: (pid: number) => boolean
+    readonly ownsBase: (pid: number) => boolean
+    readonly selfPid: number
+  },
+): PreviousTeamAction {
+  let manifest: { readonly teamPid?: unknown }
+  try {
+    const parsed: unknown = JSON.parse(manifestText)
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+      throw new Error('not an object')
+    }
+    manifest = parsed
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error)
+    throw new Error(`--restart: malformed team.json (${detail}); remove or inspect it and retry`)
+  }
+  const pid = manifest.teamPid
+  if (typeof pid !== 'number' || !Number.isSafeInteger(pid) || pid <= 0) {
+    throw new Error('--restart: team.json has no valid teamPid (old manifest); stop the old dev:team manually and retry')
+  }
+  if (pid === deps.selfPid) return { action: 'skip', reason: 'self', pid }
+  if (!deps.isAlive(pid)) return { action: 'skip', reason: 'not-running', pid }
+  if (!deps.ownsBase(pid)) return { action: 'reject', pid }
+  return { action: 'stop', pid }
+}
+
+function readCompanyIdFromHubDb(hubDbPath: string): string | undefined {
+  if (!existsSync(hubDbPath)) return undefined
+  const db = new DatabaseSync(hubDbPath, { readOnly: true, timeout: 5000 })
+  try {
+    const queries = [
+      'SELECT company_id FROM seats ORDER BY updated_at DESC LIMIT 1',
+      'SELECT company_id FROM messages ORDER BY seq DESC LIMIT 1',
+      'SELECT company_id FROM docs ORDER BY updated_at DESC LIMIT 1',
+    ]
+    for (const sql of queries) {
+      try {
+        const row = db.prepare(sql).get() as { readonly company_id?: unknown } | undefined
+        if (typeof row?.company_id === 'string' && row.company_id.trim() !== '') return row.company_id
+      } catch {
+        // intentional-fallback: table may not exist yet in a freshly created or partial Hub DB
+      }
+    }
+    return undefined
+  } finally {
+    db.close()
+  }
+}
+
+/**
+ * Reuse the persisted Hub companyId across restarts so existing SQLite rows stay reachable (BUG-830).
+ * Priority: existing hub.sqlite rows (seats/messages/docs) -> team.json hub.companyId -> generator.
+ */
+export function resolveHubCompanyId(
+  base: string,
+  hubDbPath: string,
+  generateId: () => string = () => `dev-team-${randomBytes(4).toString('hex')}`,
+): string {
+  const fromDb = readCompanyIdFromHubDb(hubDbPath)
+  if (fromDb !== undefined) return fromDb
+  const manifestPath = join(base, 'team.json')
+  if (existsSync(manifestPath)) {
+    try {
+      const parsed = JSON.parse(readFileSync(manifestPath, 'utf8')) as {
+        readonly hub?: { readonly companyId?: unknown }
+      }
+      const companyId = parsed.hub?.companyId
+      if (typeof companyId === 'string' && companyId.trim() !== '') return companyId
+    } catch {
+      // intentional-fallback: malformed team.json falls through to a fresh companyId
+    }
+  }
+  return generateId()
 }
 
 export interface TeamNodeLayout {
@@ -123,6 +213,28 @@ export function missingHubBootstrapRoles(
 ): string[] {
   const existing = new Set(existingSeats.map(row => row.seat))
   return roles.filter(role => !existing.has(role))
+}
+
+/**
+ * Return already-registered roles whose bootstrap env token no longer matches Hub SQLite.
+ * Complements missingHubBootstrapRoles (BUG-764): never rolls back Hub epochs, only flags drift (BUG-806).
+ */
+export function mismatchedHubBootstrapRoles(
+  existingSeats: readonly { readonly seat: string }[],
+  roles: readonly string[],
+  authenticateSeat: (token: string) => { readonly seat: string } | undefined,
+  roleTokens: ReadonlyMap<string, string>,
+): string[] {
+  const existing = new Set(existingSeats.map(row => row.seat))
+  const drifted: string[] = []
+  for (const role of roles) {
+    if (!existing.has(role)) continue
+    const token = roleTokens.get(role)
+    if (token === undefined || token === '' || authenticateSeat(token)?.seat !== role) {
+      drifted.push(role)
+    }
+  }
+  return drifted
 }
 
 function isHttpUrl(value: string): boolean {

@@ -11,7 +11,9 @@ import { createServer, type Server } from 'node:net'
 import { join, resolve } from 'node:path'
 import { repositoryRoot } from '../lib/core/repository-layout.ts'
 import {
+  decidePreviousTeamAction,
   parseTeamRoles,
+  resolveHubCompanyId,
   TEAM_DEFAULT_ROLES,
   teamChildEnvironment,
   teamCollaboration,
@@ -22,6 +24,7 @@ import {
   type TeamNodeLayout,
   type TeamTier1Scope,
 } from '../lib/dev/team.ts'
+import { redactTokenUrls } from '../lib/session/session-diagnose.ts'
 import {
   applyBootstrap,
   planBootstrap,
@@ -146,9 +149,10 @@ function seedNode(
   tier1Scope: TeamTier1Scope | undefined,
 ): void {
   mkdirSync(node.home, { recursive: true })
-  mkdirSync(node.logDir, { recursive: true })
+  mkdirSync(node.logDir, { recursive: true, mode: 0o700 })
   mkdirSync(node.workspace, { recursive: true })
   chmodSync(node.home, 0o700)
+  chmodSync(node.logDir, 0o700)
   seedDisk(node, node.workspace, contentDir, pack)
   seedDisk(node, node.dutyWorkspace, contentDir, pack)
   const collaborationPath = join(node.workspace, '.dsh-company', 'collaboration.json')
@@ -212,7 +216,9 @@ async function reservePorts(count: number): Promise<number[]> {
 }
 
 function runningNode(node: TeamNodeLayout): RunningNode {
-  const log = createWriteStream(node.logFile, { flags: 'a' })
+  if (!existsSync(node.logFile)) writeFileSync(node.logFile, '', { mode: 0o600 })
+  chmodSync(node.logFile, 0o600)
+  const log = createWriteStream(node.logFile, { flags: 'a', mode: 0o600 })
   const args = [
     '--import', 'tsx/esm',
     'vendor/dsh/apps/cli/src/bin.ts',
@@ -227,17 +233,39 @@ function runningNode(node: TeamNodeLayout): RunningNode {
     stdio: ['ignore', 'pipe', 'pipe'],
   })
   let output = ''
+  let pendingStdout = ''
+  let pendingStderr = ''
   let settled = false
+  const flushLineBuffer = (stream: 'stdout' | 'stderr', text: string, flushRemainder: boolean): void => {
+    const combined = (stream === 'stdout' ? pendingStdout : pendingStderr) + text
+    const lastNewline = combined.lastIndexOf('\n')
+    if (lastNewline >= 0) {
+      log.write(redactTokenUrls(combined.slice(0, lastNewline + 1)))
+      const rest = combined.slice(lastNewline + 1)
+      if (stream === 'stdout') pendingStdout = rest
+      else pendingStderr = rest
+    } else if (stream === 'stdout') {
+      pendingStdout = combined
+    } else {
+      pendingStderr = combined
+    }
+    if (flushRemainder) {
+      const remainder = stream === 'stdout' ? pendingStdout : pendingStderr
+      if (remainder !== '') log.write(redactTokenUrls(remainder))
+      if (stream === 'stdout') pendingStdout = ''
+      else pendingStderr = ''
+    }
+  }
   const ready = new Promise<string>((resolveReady, rejectReady) => {
     const pattern = new RegExp(`http://127\\.0\\.0\\.1:${String(node.port)}/\\?token=\\S+`, 'u')
     const timer = setTimeout(() => {
       if (settled) return
       settled = true
-      rejectReady(new Error(`${node.role} boot timeout\n${output.slice(-3000)}`))
+      rejectReady(new Error(`${node.role} boot timeout\n${redactTokenUrls(output.slice(-3000))}`))
     }, 180_000)
-    const onData = (chunk: Buffer | string): void => {
+    const onData = (stream: 'stdout' | 'stderr', chunk: Buffer | string): void => {
       const text = chunk.toString()
-      log.write(text)
+      flushLineBuffer(stream, text, false)
       output = `${output}${text}`.replace(ANSI, '')
       if (output.length > 128_000) output = output.slice(-64_000)
       if (settled) return
@@ -248,13 +276,15 @@ function runningNode(node: TeamNodeLayout): RunningNode {
         resolveReady(match[0])
       }
     }
-    child.stdout.on('data', onData)
-    child.stderr.on('data', onData)
+    child.stdout.on('data', (chunk: Buffer | string) => { onData('stdout', chunk) })
+    child.stderr.on('data', (chunk: Buffer | string) => { onData('stderr', chunk) })
+    child.stdout.once('end', () => { flushLineBuffer('stdout', '', true) })
+    child.stderr.once('end', () => { flushLineBuffer('stderr', '', true) })
     child.once('exit', (code, signal) => {
       if (!settled) {
         settled = true
         clearTimeout(timer)
-        rejectReady(new Error(`${node.role} exited before ready (${String(code ?? signal)})\n${output.slice(-3000)}`))
+        rejectReady(new Error(`${node.role} exited before ready (${String(code ?? signal)})\n${redactTokenUrls(output.slice(-3000))}`))
       }
     })
   })
@@ -295,8 +325,8 @@ function processAlive(pid: number): boolean {
   try {
     process.kill(pid, 0)
     return true
-  } catch {
-    return false
+  } catch (error) {
+    return (error as NodeJS.ErrnoException | undefined)?.code === 'EPERM'
   }
 }
 
@@ -314,15 +344,21 @@ function launcherOwnsBase(pid: number, base: string): boolean {
 async function stopPreviousTeam(base: string): Promise<void> {
   const manifestPath = join(base, 'team.json')
   if (!existsSync(manifestPath)) return
-  const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as { readonly teamPid?: unknown }
-  const pid = manifest.teamPid
-  if (typeof pid !== 'number' || !Number.isSafeInteger(pid) || pid <= 0) {
-    throw new Error(`--restart: ${manifestPath} has no teamPid (old manifest); stop the old dev:team manually and retry`)
+  const decision = decidePreviousTeamAction(readFileSync(manifestPath, 'utf8'), {
+    isAlive: processAlive,
+    ownsBase: pid => launcherOwnsBase(pid, base),
+    selfPid: process.pid,
+  })
+  if (decision.action === 'skip') {
+    if (decision.reason === 'not-running') {
+      console.log(`dev:team: stale team.json pid=${decision.pid} is not running; continuing`)
+    }
+    return
   }
-  if (pid === process.pid) return
-  if (!launcherOwnsBase(pid, base)) {
-    throw new Error(`--restart: pid ${pid} is not a dev:team launcher; refusing to stop it`)
+  if (decision.action === 'reject') {
+    throw new Error(`--restart: pid ${decision.pid} is not a dev:team launcher; refusing to stop it`)
   }
+  const { pid } = decision
   console.log(`dev:team: stopping previous launcher pid=${pid}`)
   process.kill(pid, 'SIGTERM')
   const deadline = Date.now() + 15_000
@@ -364,7 +400,7 @@ async function main(): Promise<void> {
     const hubDir = join(options.base, 'hub')
     mkdirSync(hubDir, { recursive: true })
     hubDbPath = join(hubDir, 'hub.sqlite')
-    const companyId = `dev-team-${randomBytes(4).toString('hex')}`
+    const companyId = resolveHubCompanyId(options.base, hubDbPath)
     hubStore = new HubStore({ dbPath: hubDbPath, companyId })
     const pulseSeats = (process.env.DSH_HUB_PULSE_SEATS ?? '')
       .split(',')
@@ -385,7 +421,6 @@ async function main(): Promise<void> {
         nodeId: node.role,
         endpoint: `http://127.0.0.1:${String(node.port)}`,
         token: hubToken,
-        seatEpoch: 1,
       })
     }
   }
@@ -432,7 +467,7 @@ async function main(): Promise<void> {
     force.unref()
     let remaining = running.length
     for (const entry of running) {
-      entry.child.once('exit', () => {
+      entry.child.once('close', () => {
         entry.log.end()
         remaining -= 1
         if (remaining === 0) process.exit(code)

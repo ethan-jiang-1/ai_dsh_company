@@ -9,7 +9,7 @@ import { mkdirSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { HubStore } from '../../packages/company-pack/src/host/hub/hub-store.ts'
 import { startHubServer } from '../../packages/company-pack/src/host/hub/hub-server.ts'
-import { missingHubBootstrapRoles } from '../lib/dev/team.ts'
+import { mismatchedHubBootstrapRoles, missingHubBootstrapRoles } from '../lib/dev/team.ts'
 
 function env(name: string): string {
   const value = process.env[name]
@@ -45,6 +45,18 @@ for (const role of missingHubBootstrapRoles(store.listSeats(), roles)) {
     endpoint: `http://${role}:3000`,
     seatEpoch: 1,
   })
+}
+const driftedRoles = mismatchedHubBootstrapRoles(
+  store.listSeats(),
+  roles,
+  token => store.authenticate(token),
+  roleTokens,
+)
+if (driftedRoles.length > 0) {
+  console.warn(
+    `s4-hub: WARNING env token differs from Hub SQLite for seat(s): ${driftedRoles.join(', ')}. `
+    + 'Existing seats are not rolled back on boot (BUG-764); run tools/deploy/rotate-seat-tokens.ts to rotate.',
+  )
 }
 const server = await startHubServer({
   store, adminToken, port, host,

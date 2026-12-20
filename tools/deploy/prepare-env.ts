@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// 状态：常驻（手动，生成 S4-local Docker env）
-// 何时跑：首次 docker compose up 前，或轮换 S4-local 的 seat token 时；只写 gitignored 的 runtime/deploy/s4-local.env。
+// 状态：常驻（手动，生成 S4-local Docker 初始 env）
+// 何时跑：仅首次 docker compose up 前生成 gitignored 的 runtime/deploy/s4-local.env；已有部署轮换 token 请用 tools/deploy/rotate-seat-tokens.ts。
 /**
  * Generate the local S4 Docker env file. Tokens are random; DEEPSEEK_API_KEY is
  * read from the process env or the dev credentials file and never printed.

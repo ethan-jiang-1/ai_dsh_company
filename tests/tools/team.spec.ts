@@ -1,3 +1,4 @@
+// 负例留证 2026-12-20：BUG-830 —— dev:team --restart 遇陈旧 PID 崩溃、重启随机生成 companyId 孤立旧 Hub 数据、日志明文写 token URL。
 /**
  * dev:team pure launch plan (S1):
  * 证明：每节点独立 home/公司盘/duty 盘；子进程默认 DSH_COMPANY_BROWSER=off 且不继承令牌 env；
@@ -5,10 +6,14 @@
  * 不证明：真实 spawn / profile bootstrap / 网络（dev:team 与 keyless 车道实跑另证）。
  */
 import { afterEach, describe, expect, it } from 'vitest'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { HubStore } from '../../packages/company-pack/src/host/hub/hub-store.ts'
+import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.ts'
 import {
+  decidePreviousTeamAction,
+  resolveHubCompanyId,
   teamChildEnvironment,
   teamCollaboration,
   parseTeamRoles,
@@ -18,6 +23,7 @@ import {
   teamNodeLayout,
   teamNodePresetPatch,
 } from '../../tools/lib/dev/team.ts'
+import { redactTokenUrls } from '../../tools/lib/session/session-diagnose.ts'
 import { DUTY_WORKSPACE_DIRNAME } from '../../packages/company-pack/src/lib/company/duty-session.ts'
 import { ROLE_IDS } from '../../packages/company-pack/src/lib/shared/role-copy.ts'
 import { teamDiskProblems } from '../../packages/company-pack/src/host/company-node/team-disks.ts'
@@ -153,5 +159,69 @@ describe('Scenario: dev:team 启动前盘独立性门禁', () => {
     const problem = teamDiskProblems([{ ...node, dutyWorkspace: nestedDuty }])
     expect(problem).toHaveLength(1)
     expect(problem[0]).toMatchObject({ role: 'ceo', disk: 'duty', code: 'inside-boot' })
+  })
+})
+
+describe('BUG-830：dev:team --restart 存活判定、Hub companyId 复用与日志脱敏', () => {
+  it('decidePreviousTeamAction 先判存活再判归属，陈旧 PID 不触发 ownsBase', () => {
+    let ownsCalls = 0
+    const owns = (): boolean => { ownsCalls += 1; return true }
+    expect(decidePreviousTeamAction(JSON.stringify({ teamPid: 4242 }), {
+      isAlive: () => false,
+      ownsBase: owns,
+      selfPid: 9999,
+    })).toEqual({ action: 'skip', reason: 'not-running', pid: 4242 })
+    expect(ownsCalls).toBe(0)
+
+    expect(decidePreviousTeamAction(JSON.stringify({ teamPid: 9999 }), {
+      isAlive: () => true,
+      ownsBase: owns,
+      selfPid: 9999,
+    })).toEqual({ action: 'skip', reason: 'self', pid: 9999 })
+    expect(ownsCalls).toBe(0)
+
+    expect(decidePreviousTeamAction(JSON.stringify({ teamPid: 5555 }), {
+      isAlive: () => true,
+      ownsBase: () => true,
+      selfPid: 9999,
+    })).toEqual({ action: 'stop', pid: 5555 })
+
+    expect(decidePreviousTeamAction(JSON.stringify({ teamPid: 6666 }), {
+      isAlive: () => true,
+      ownsBase: () => false,
+      selfPid: 9999,
+    })).toEqual({ action: 'reject', pid: 6666 })
+
+    expect(() => decidePreviousTeamAction('{}', {
+      isAlive: () => false,
+      ownsBase: owns,
+      selfPid: 9999,
+    })).toThrow(/teamPid/)
+  })
+
+  it('resolveHubCompanyId 优先从 hub.sqlite 复用原 company_id，再退回 team.json 与生成器', () => {
+    const base = temp()
+    const hubDb = join(base, 'hub.sqlite')
+    expect(resolveHubCompanyId(base, hubDb, () => 'generated-co')).toBe('generated-co')
+
+    writeFileSync(join(base, 'team.json'), JSON.stringify({ hub: { companyId: 'manifest-co' } }))
+    expect(resolveHubCompanyId(base, hubDb, () => 'generated-co')).toBe('manifest-co')
+
+    const store = new HubStore({ dbPath: hubDb, companyId: 'db-persisted-co' })
+    store.registerSeat({ seat: 'ceo', nodeId: 'ceo', token: 'ceo-tok-v1', endpoint: 'http://127.0.0.1:1' })
+    store.close()
+    expect(resolveHubCompanyId(base, hubDb, () => 'generated-co')).toBe('db-persisted-co')
+  })
+
+  it('node.log 与启动错误接入 redactTokenUrls、0600 权限且 registerSeat 不硬编码 seatEpoch: 1', () => {
+    expect(redactTokenUrls('dsh web: http://127.0.0.1:4101/?token=sample-secret-value\n'))
+      .toBe('dsh web: http://127.0.0.1:4101/?token=<redacted>\n')
+    const teamSource = readFileSync(join(ROOT, 'tools/dev/team.ts'), 'utf8')
+    expect(teamSource).toContain('decidePreviousTeamAction')
+    expect(teamSource).toContain('resolveHubCompanyId')
+    expect(teamSource).toContain('flushLineBuffer')
+    expect(teamSource).toContain('log.write(redactTokenUrls(')
+    expect(teamSource).toContain('mode: 0o600')
+    expect(teamSource).not.toContain('seatEpoch: 1')
   })
 })

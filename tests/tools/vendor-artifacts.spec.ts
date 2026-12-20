@@ -127,6 +127,28 @@ describe('vendor 全工作区产物预检（Issue 1）', () => {
       writeFileSync(join(dir, 'apps/cli/package.json'), '{bad json', 'utf8')
       const badJson = findVendorArtifactIssues(dir, { platform: 'darwin', arch: 'arm64' })
       expect(badJson.missing.some(m => m.pkgDir === 'apps/cli' && m.reason.includes('JSON'))).toBe(true)
+
+      // 4. Linux prebuild 子目录布局（bin/glibc/system.node）—— BUG-815 盲审发现非递归扫 bin/ 导致 Linux 假红
+      const linuxDir = mkdtempSync(join(tmpdir(), 'vendor-artifacts-linux-'))
+      try {
+        writeJson(join(linuxDir, 'package.json'), { name: 'vendor-root', private: true })
+        writeJson(join(linuxDir, 'native/system/packages/linux-x64/package.json'), {
+          name: '@native/linux-x64',
+          os: ['linux'],
+          cpu: ['x64'],
+        })
+        writeJson(join(linuxDir, 'native/system/packages/linux-x64/prebuilds.json'), { platform: 'linux-x64' })
+        mkdirSync(join(linuxDir, 'native/system/packages/linux-x64/bin/glibc'), { recursive: true })
+        const missingLinux = findVendorArtifactIssues(linuxDir, { platform: 'linux', arch: 'x64' })
+        expect(missingLinux.missing.map(m => `${m.pkgDir}:${m.field}`)).toEqual([
+          'native/system/packages/linux-x64:native-bin',
+        ])
+        touch(join(linuxDir, 'native/system/packages/linux-x64/bin/glibc/system.node'))
+        const okLinux = findVendorArtifactIssues(linuxDir, { platform: 'linux', arch: 'x64' })
+        expect(okLinux.missing).toEqual([])
+      } finally {
+        rmSync(linuxDir, { recursive: true, force: true })
+      }
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }

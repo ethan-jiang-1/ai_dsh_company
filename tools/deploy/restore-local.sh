@@ -10,6 +10,10 @@ if [[ $# -lt 2 || "$2" != "--yes" || ! -f "$1" ]]; then
   exit 2
 fi
 ARCHIVE="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
+if [[ "$ARCHIVE" == *:* ]]; then
+  echo "s4-restore: archive path must not contain ':': $ARCHIVE" >&2
+  exit 2
+fi
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 ENV_FILE="${S4_ENV_FILE:-$ROOT/runtime/deploy/s4-local.env}"
 COMPOSE="$ROOT/tools/deploy/compose.yaml"
@@ -33,12 +37,82 @@ if [[ ! -f "$ENV_FILE" ]]; then
   exit 1
 fi
 
+is_known_volume() {
+  local name="$1"
+  local vol
+  for vol in "${VOLUMES[@]}"; do
+    if [[ "$vol" == "$name" ]]; then
+      return 0
+    fi
+  done
+  return 1
+}
+
+echo "s4-restore: validating archive before stopping stack..."
+if ! ENTRIES="$(tar -tzf "$ARCHIVE")"; then
+  echo "s4-restore: corrupt or unreadable archive: $ARCHIVE (stack untouched)" >&2
+  exit 1
+fi
+if [[ -z "$ENTRIES" ]]; then
+  echo "s4-restore: empty archive: $ARCHIVE (stack untouched)" >&2
+  exit 1
+fi
+SEEN_VOLUMES=" "
+while IFS= read -r entry; do
+  [[ -z "$entry" ]] && continue
+  if [[ "$entry" == /* ]]; then
+    echo "s4-restore: refusing archive entry with absolute path: $entry (stack untouched)" >&2
+    exit 1
+  fi
+  if [[ "$entry" =~ (^|/)\.\.(/|$) ]]; then
+    echo "s4-restore: refusing archive entry with path traversal: $entry (stack untouched)" >&2
+    exit 1
+  fi
+  rel="${entry#./}"
+  if [[ -z "$rel" || "$rel" == "." ]]; then
+    continue
+  fi
+  top="${rel%%/*}"
+  if ! is_known_volume "$top"; then
+    echo "s4-restore: refusing archive with unexpected top-level entry: $top (stack untouched)" >&2
+    exit 1
+  fi
+  if [[ "$SEEN_VOLUMES" != *" $top "* ]]; then
+    SEEN_VOLUMES="$SEEN_VOLUMES$top "
+  fi
+done <<< "$ENTRIES"
+MISSING_VOLUMES=()
+for vol in "${VOLUMES[@]}"; do
+  if [[ "$SEEN_VOLUMES" != *" $vol "* ]]; then
+    MISSING_VOLUMES+=("$vol")
+  fi
+done
+if [[ "${#MISSING_VOLUMES[@]}" -gt 0 ]]; then
+  echo "s4-restore: archive missing required volume(s): ${MISSING_VOLUMES[*]} (stack untouched)" >&2
+  exit 1
+fi
+
 echo "s4-restore: stopping stack..."
 docker compose --env-file "$ENV_FILE" -f "$COMPOSE" stop >/dev/null
-trap 'docker compose --env-file "$ENV_FILE" -f "$COMPOSE" up -d >/dev/null || true' EXIT
-echo "s4-restore: clearing 13 volumes and extracting backup (destructive)..."
-docker run --rm "${ARGS[@]}" -v "$ARCHIVE:/backup/restore.tgz:ro" "$IMAGE" \
-  sh -c 'for dir in /data/*/; do find "$dir" -mindepth 1 -delete; done; tar xzf /backup/restore.tgz -C /data'
+echo "s4-restore: staging archive, verifying all 13 volumes, and replacing volumes..."
+if ! docker run --rm "${ARGS[@]}" -v "$ARCHIVE:/backup/restore.tgz:ro" "$IMAGE" \
+  bash -euo pipefail -c '
+    STAGE="$(mktemp -d)"
+    trap '\''rm -rf "$STAGE"'\'' EXIT
+    tar xzf /backup/restore.tgz -C "$STAGE"
+    for vol in "$@"; do
+      if [ ! -d "$STAGE/$vol" ] || [ -L "$STAGE/$vol" ]; then
+        echo "s4-restore: staged volume missing or is a symlink: $vol" >&2
+        exit 1
+      fi
+    done
+    for vol in "$@"; do
+      find "/data/$vol" -mindepth 1 -delete
+      (cd "$STAGE/$vol" && tar cf - .) | (cd "/data/$vol" && tar xf -)
+    done
+  ' _ "${VOLUMES[@]}"; then
+  echo "s4-restore: restore failed; stack remains stopped intentionally to avoid booting an empty hub.sqlite" >&2
+  exit 1
+fi
 docker compose --env-file "$ENV_FILE" -f "$COMPOSE" up -d >/dev/null
-trap - EXIT
 echo "s4-restore: restored $ARCHIVE; stack restarted"
