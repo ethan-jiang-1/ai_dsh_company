@@ -1,5 +1,6 @@
 // 负例留证 2026-12-19：若撤掉宿主席位闸（targetRole !== self 拦截）或撤掉 /cultivation share 刷新
 // kb/<role>/interface.md，下列用例即红。
+// 负例留证 2026-12-20：BUG-792 —— 已 adopted 记录没有启动回填时，registerCultivation 后仍无 interface.md。
 /**
  * 证明什么：多节点模式下宿主席位闸拦截跨席 enact/adopt/reject/revoke/verify/share，
  * 单机模式行为不变，且本人 adopt/enact/revoke/share 原子刷新 `kb/<role>/interface.md`（仅计数与已勾选标题）。
@@ -275,4 +276,30 @@ describe('2B-1 host seat gate + /cultivation share + interface.md', () => {
     ]
     for (const pair of pairs) assertEnglishUiClean(pair.en, 'collaboration-copy.en')
   })
+  it('BUG-792: 启动时为已有的 adopted 记录回填 interface.md', async () => {
+    const base = mkdtempSync(join(tmpdir(), 'dsh-cultivation-interface-backfill-'))
+    roots.push(base)
+    const workspace = join(base, 'ws')
+    const methodsRoot = join(base, 'methods')
+    mkdirSync(join(workspace, '.dsh-company'), { recursive: true })
+    mkdirSync(methodsRoot, { recursive: true })
+    const recordsDir = join(workspace, '.dsh-company', 'cultivation', 'records')
+    const id = nodeCultivationStorage.writeRecord(recordsDir, {
+      kind: 'correction', targetRole: 'cfo', proposerRole: 'cfo', proposerKind: 'human',
+      source: 'legacy', expectation: 'Existing adopted rule', body: 'Body',
+    })
+    const text = nodeCultivationStorage.readRecord(recordsDir, id)?.text ?? ''
+    expect(nodeCultivationStorage.updateRecord(recordsDir, id, {
+      status: 'adopted', methodSlug: 'legacy-rule', decidedAt: '2026-01-01T00:00:00.000Z',
+    }, text)).toBe(true)
+    const ctx = new Context()
+    Object.assign(ctx, { tools: { register: () => () => {} }, commands: { register: () => () => {} } })
+    registerCultivation(ctx, { cultivationRoot: methodsRoot }, workspace, false)
+    const file = join(workspace, '.dsh-company', 'kb', 'cfo', 'interface.md')
+    expect(existsSync(file)).toBe(true)
+    expect(parseRoleInterfaceCard(readFileSync(file, 'utf8'))).toEqual({
+      role: 'cfo', adoptedRules: 1, publicTitles: [],
+    })
+  })
+
 })

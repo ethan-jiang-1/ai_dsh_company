@@ -897,6 +897,26 @@ function syncRoleInterfaceCard(
   } catch { /* intentional-fallback: interface card refresh must not undo an already committed method change */ }
 }
 
+/** Upgrade/migration backfill: adopted rules that predate 2B-1 get an interface.md at host boot. */
+function backfillRoleInterfaceCards(
+  ctx: Context,
+  root: string,
+  recordsDir: string,
+  storage: CultivationStorage,
+): void {
+  try {
+    const loaded = storage.loadRecords(recordsDir, true)
+    if (!loaded.reachable) return
+    for (const role of ROSTER) {
+      const card = deriveRoleInterfaceCardFromRecords(role, loaded.records)
+      if (card.adoptedRules === 0) continue
+      writeCompanyAtomic(root, `.dsh-company/kb/${role}/interface.md`, renderRoleInterfaceCard(card))
+    }
+  } catch (error) {
+    logCultivation(ctx, 'warn', `company-pack: interface card backfill skipped: ${(error as Error).message}`)
+  }
+}
+
 /**
  * V6.5 Slice 4 · `enact <角色> [--context=…] [--work=…] [--slug=…] <期望行为一句话> [:: <做法正文>]`：
  * 仅限人侧命令通道（模型侧零写工具，严守 `rejected/2026-09-24-runtime-self-modifying-skills`），
@@ -1622,6 +1642,7 @@ export function registerCultivation(
     } catch (error) {
       logCultivation(ctx, 'warn', `company-pack：revoke 恢复跳过（不影响运行）：${(error as Error).message}`)
     }
+    backfillRoleInterfaceCards(ctx, companyHome, join(companyHome, RUN_BUNDLE_PATHS.records), storage)
   }
   // ── 分身提案工具（V3）：只开提案，不开采纳 ──────────────────────────────────
   ctx.tools.register(defineTool({
