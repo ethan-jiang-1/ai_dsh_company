@@ -1,14 +1,14 @@
 ---
-status: 调查中
+status: 已修
 severity: P0
 opened: 2026-12-20
 ---
 
 # BUG-801：`prd-gate` 漏拦 `deliverables-archive` 且 `dirSlugs` 剥日期前缀将受阻活交付物标为 `presented: true`
 
-> 严重级别：P0（阻断）｜发现：2026-12-20｜状态：调查中
+> 严重级别：P0（阻断）｜发现：2026-12-20｜状态：已修｜授权：用户 2026-12-20「终极目标所有bug都要修好」｜审查：agent（独立盲审）— Batch A 三轮盲审：BLOCKERS 0（2026-12-20）
 >
-> **留痕**：（待修复归档时填写：`Note <notes/ 下真实路径>` ｜ `commit <sha>` ｜ `none — 理由`）
+> **留痕**：Note [2026-12-20-host-security-boundary-and-root-anchor-hardening.md](../../../../notes/implemented/bug-fix/2026-12-20-host-security-boundary-and-root-anchor-hardening.md)
 
 ## 症状
 `present` 前置质量门禁（`prd-gate`）存在两条直接绕过路径，且能互相放大：
@@ -58,13 +58,21 @@ try {
 - `packages/company-pack/src/host/ledger/presented-ledger.ts:110-116, 198-203`（配合 `deliverables-catalog.ts:138-140`）：`slugFromDirName` 剥掉 `YYYY-MM-DD-` 前缀写入 `dirSlugs`，导致任意同后缀目录（含 `deliverables-archive/` 与不同日期诱饵目录）互相污染 `presentedOf`。
 
 ## 失败类与同类排查
-- 失败类：[failure classes](../../tests/failure-classes.md) `#6`（台账契约）与 `#13`（Agent 质量门禁）。
+- 失败类：[failure classes](../../../tests/failure-classes.md) `#6`（台账契约）与 `#13`（Agent 质量门禁）。
 - 同类排查：现有 `tests/host/commands/prd-gate.spec.ts` 未测 `deliverables-archive`；BUG-707 单测用了不同后缀（`2026-12-14-decoy` vs `2026-12-01-motion`），漏掉同后缀不同日期场景；同时应联动 [BUG-799](BUG-799-host-owned-authority-files-writable-by-models.md) 锁定 `kb/deliverables-presented.json`。
 
 ## 修复方案与范围
 - 根因方向（本轮只报不修，暂不动代码）：统一 `prd-gate` 与 `presented-ledger` 对 `deliverables-archive` 的口径（禁止 `present` 归档目录或同标准校验，且 `presentedFromEvent` 不让 archive 反向点亮 live）；`presentedOf` 按精确规范化相对路径/完整目录名匹配，废弃剥日期前缀的 `dirSlugs` 模糊点亮逻辑。
-- 材料性（[policy.md §P1-B](../../docs/policy.md#p1-b-缺陷材料性与修复自授权边界唯一定义家)）：**是**（质量门禁与权威呈交台账一致性失效）。
+- 材料性（[policy.md §P1-B](../../../docs/policy.md#p1-b-缺陷材料性与修复自授权边界唯一定义家)）：**是**（质量门禁与权威呈交台账一致性失效）。
 
 ## 已修判定
 - `present` 指向 `deliverables-archive/<dir>/final.md` 不能绕过 `prd-gate`，且不会让活交付物变为 `presented: true`；
 - 呈交 `2026-01-01-deal/final.md` 不会把 `2026-12-20-deal/final.md` 标为 `presented: true`；补齐两类负例单测。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/host/commands/prd-gate.ts`
+- 改动面：`packages/company-pack/src/host/ledger/presented-ledger.ts`
+- 红：修复前同一 `pnpm test tests/host/commands/prd-gate.spec.ts tests/host/ledger/catalog.spec.ts` 对应 BUG 回归断言为红（旧实现放行 deliverables-archive present 且剥日期前缀 dirSlugs 点亮不同日期活交付物）。
+- 绿：修复后同一 `pnpm test tests/host/commands/prd-gate.spec.ts tests/host/ledger/catalog.spec.ts` 通过（prd-gate 拒绝 deliverables-archive，presentedFromEvent 排除 archive，dirSlugs 改存完整目录名）。
+- 提交：commit c0f42685d7e4adb604a5c34029ae7702610c0a52

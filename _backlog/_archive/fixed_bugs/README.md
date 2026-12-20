@@ -1,11 +1,22 @@
 # fixed_bugs/ · 已修复缺陷卡（L0 热池）
 
-从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 84 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
+从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 95 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
 
 ## L0 热池清单（按编号倒序）
 
 | BUG | 状态 | opened | 标题 |
 |---|---|---|---|
+| [BUG-827](BUG-827-export-governance-follows-exports-symlink-materializes-outside-files.md) | 已修 | 2026-12-20 | BUG-827：`exportGovernance` 沿 `.dsh-company/exports` 软链拷入外部文件 |
+| [BUG-826](BUG-826-host-root-anchor-and-write-gate-bypasses.md) | 已修 | 2026-12-20 | BUG-826：宿主根锚点倒置与多处停写闸绕过（含无 `header.cwd` fail-open） |
+| [BUG-825](BUG-825-vp-eng-named-spawns-unguarded-and-tool-diet-misses-agent-tool-registry.md) | 已修 | 2026-12-20 | BUG-825：`vp-eng` 具名派生绕过编制与冒名校验，且 `tool-diet` 漏藏 `team_task_*` |
+| [BUG-809](BUG-809-data-blocked-runtime-still-starts-hub-duty-and-docs-bridge.md) | 已修 | 2026-12-20 | BUG-809：`dataBlocked` 下仍启 duty worker 与 docs bridge 且绕写闸 |
+| [BUG-803](BUG-803-company-root-symlink-bypasses-safe-file-exfiltrates-hub-token.md) | 已修 | 2026-12-20 | BUG-803：`.dsh-company` 根软链绕过 `safe-file` 且启动外泄 Hub token |
+| [BUG-802](BUG-802-mkdir-directory-squatting-bypasses-mrd-and-host-locks.md) | 已修 | 2026-12-20 | BUG-802：`mkdir -p` 目录占位绕过 MRD 门禁与 `hostOwnedWorkspaceWrite` |
+| [BUG-801](BUG-801-prd-gate-archive-bypass-and-dirslugs-live-stamp.md) | 已修 | 2026-12-20 | BUG-801：`prd-gate` 漏拦 `deliverables-archive` 且 `dirSlugs` 误标活交付物 |
+| [BUG-800](BUG-800-records-archive-symlink-revoke-journal-skill-injection.md) | 已修 | 2026-12-20 | BUG-800：`records-archive` 软链逃逸 + `revokedAt` 换行注入覆写外部 `SKILL.md` |
+| [BUG-799](BUG-799-host-owned-authority-files-writable-by-models.md) | 已修 | 2026-12-20 | BUG-799：5 个 host 权威状态文件未纳入 `HOST_OWNED_WRITE_FILES` |
+| [BUG-798](BUG-798-tool-schedule-cross-workspace-role-shell-escape.md) | 已修 | 2026-12-20 | BUG-798：`tool-schedule` 无鉴权致跨区/跨角色注入与 shell 逃逸 |
+| [BUG-797](BUG-797-playwright-mcp-core-tools-bypass-fence.md) | 已修 | 2026-12-20 | BUG-797：Playwright MCP core 工具绕过围栏与写权限 |
 | [BUG-796](BUG-796-hub-docs-pull-ignores-writeTextInside-false.md) | 已修 | 2026-12-20 | BUG-796：hub-docs 拉取忽略 writeTextInside 的 false，静默不落盘 |
 | [BUG-795](BUG-795-outbound-suggestions-by-seat-only-keeps-latest.md) | 已修 | 2026-12-20 | BUG-795：outboundBySeat 每席只保留最后一条建议，早先状态消失 |
 | [BUG-794](BUG-794-request-signoff-slug-whitespace-truncates-line.md) | 已修 | 2026-12-20 | BUG-794：request-signoff 的 slug 含空格被静默截断、line 被吞 |

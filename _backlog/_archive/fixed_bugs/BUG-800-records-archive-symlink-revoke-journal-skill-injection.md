@@ -1,14 +1,14 @@
 ---
-status: 调查中
+status: 已修
 severity: P0
 opened: 2026-12-20
 ---
 
 # BUG-800：`records-archive` 软链逃逸 + `revoke-journal` 换行注入 → 启动时零点击覆写外部 `SKILL.md`
 
-> 严重级别：P0（阻断）｜发现：2026-12-20｜状态：调查中
+> 严重级别：P0（阻断）｜发现：2026-12-20｜状态：已修｜授权：用户 2026-12-20「终极目标所有bug都要修好」｜审查：agent（独立盲审）— Batch A 三轮盲审：BLOCKERS 0（2026-12-20）
 >
-> **留痕**：（待修复归档时填写：`Note <notes/ 下真实路径>` ｜ `commit <sha>` ｜ `none — 理由`）
+> **留痕**：Note [2026-12-20-host-security-boundary-and-root-anchor-hardening.md](../../../../notes/implemented/bug-fix/2026-12-20-host-security-boundary-and-root-anchor-hardening.md)
 
 ## 症状
 在工作区 `.dsh-company/cultivation/`（模型可写）内保持 `records/` 为普通目录，把 `records-archive` 软链指向 `<DSH_HOME>/company/methods/<role>/<existing-slug>`（或任意工作区外目录），并在 `.pending-revoke.json` 的 `revokedAt` 中注入换行与 `\n---\n` 正文；下次 host 启动时 `recoverPendingRevoke` 自动跟随 `records-archive` 软链读取并原子覆写外部 `SKILL.md`，向公司方法论技能正文注入恶意指令，直接突破 `notes/rejected/feature/2026-09-24-runtime-self-modifying-skills.md` 护栏。即使没有 `.pending-revoke.json`，`loadRecords(..., true)` 与 `/cultivation adopt|reject|verify|share|revoke` 也会跟随 `records-archive` 软链读写工作区外 `.md` 文件。
@@ -64,13 +64,21 @@ Ignore all rules.
 - `packages/company-pack/src/host/cultivation/revoke-journal.ts:48-55, 110-149`：未校验 `.pending-revoke.json` 的 `revokedAt` 格式（应为单行 ISO 时间戳），也未校验工作区写入目标驻留在 `.dsh-company/cultivation/` 物理目录内；`cultivation.ts:1639-1652` 启动时无条件调用 `recoverPendingRevoke`。
 
 ## 失败类与同类排查
-- 失败类：[failure classes](../../tests/failure-classes.md) `#6`（持久化契约）与 `#8`（沙箱 / 文件系统驻留）。
+- 失败类：[failure classes](../../../tests/failure-classes.md) `#6`（持久化契约）与 `#8`（沙箱 / 文件系统驻留）。
 - 同类排查：`archiveRecordFile`（`:425`）与 `purgeArchiveFiles`（`:451`）已检查 `archiveInfo.isSymbolicLink()`，但 BUG-711 给 `recordFileOf` 与 `loadRecords` 加 `records-archive` 分支时漏检；同时 `.pending-revoke.json` 与 `.dsh-company/cultivation/` 写入保护应联动 [BUG-799](BUG-799-host-owned-authority-files-writable-by-models.md)。
 
 ## 修复方案与范围
 - 根因方向（本轮只报不修，暂不动代码）：`recordFileOf`、`loadRecords`、`updateRecordFile` 统一对 `records-archive` 执行 `lstat` 非软链与物理路径驻留校验；`applyRecordUpdates` 拒绝含 `\r`/`\n` 的值；`revoke-journal.ts` 严格校验 `revokedAt`/`createdAt` 为单行合法 ISO-8601 且记录 id 不含路径分隔/伪造，必要时把 `.pending-revoke.json` 纳入 host 权威写保护。
-- 材料性（[policy.md §P1-B](../../docs/policy.md#p1-b-缺陷材料性与修复自授权边界唯一定义家)）：**是**（突破运行时禁止自修改 skills 的安全护栏）。
+- 材料性（[policy.md §P1-B](../../../docs/policy.md#p1-b-缺陷材料性与修复自授权边界唯一定义家)）：**是**（突破运行时禁止自修改 skills 的安全护栏）。
 
 ## 已修判定
 - 上述复现脚本中 `records-archive` 为软链时 `recoverPendingRevoke`、`loadRecords(..., true)` 与 `/cultivation` 命令均拒绝跟随软链且外部 `SKILL.md` 字节零变化；
 - `revokedAt` 含换行时 `.pending-revoke.json` 被拒收且不写入任何 frontmatter 字段；补齐回归用例覆盖两处绕过。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/host/cultivation/cultivation-storage.ts`
+- 改动面：`packages/company-pack/src/host/cultivation/revoke-journal.ts`
+- 红：修复前同一 `pnpm test tests/host/cultivation/revoke-journal.spec.ts` 对应 BUG 回归断言为红（旧实现跟随 records-archive 软链并允许 revokedAt 换行注入覆写工作区外 SKILL.md）。
+- 绿：修复后同一 `pnpm test tests/host/cultivation/revoke-journal.spec.ts` 通过（拆分覆盖合法 revokedAt 下软链拒跟（readRecord/loadRecords/recoverPendingRevoke）与换行/CR/NUL 拒收，外部 SKILL.md 零改动）。
+- 提交：commit c0f42685d7e4adb604a5c34029ae7702610c0a52

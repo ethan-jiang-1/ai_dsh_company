@@ -1,14 +1,14 @@
 ---
-status: 调查中
+status: 已修
 severity: P0
 opened: 2026-12-20
 ---
 
 # BUG-798：`tool-schedule` 宿主机级任务无调用者鉴权，可跨工作区/跨角色注入并经 `standard` 会话逃逸 shell
 
-> 严重级别：P0（阻断）｜发现：2026-12-20｜状态：调查中
+> 严重级别：P0（阻断）｜发现：2026-12-20｜状态：已修｜授权：用户 2026-12-20「终极目标所有bug都要修好」｜审查：agent（独立盲审）— Batch A 三轮盲审：BLOCKERS 0（2026-12-20）
 >
-> **留痕**：（待修复归档时填写：`Note <notes/ 下真实路径>` ｜ `commit <sha>` ｜ `none — 理由`）
+> **留痕**：Note [2026-12-20-host-security-boundary-and-root-anchor-hardening.md](../../../../notes/implemented/bug-fix/2026-12-20-host-security-boundary-and-root-anchor-hardening.md)
 
 ## 症状
 全部 6 个高管 preset（`ceo`/`cfo`/`cmo`/`coo`/`vp-eng`/`vp-sales`）均挂载 `@deepseek-ai/dsh-tool-schedule`，而 `schedule_list`/`schedule_view`/`schedule_edit` 作用范围是整个 Host（非当前 Session/工作区），且零调用者归属、工作区与 preset 鉴权。任意低权限公司角色（如工作区 B 的 `cfo`）可读取全 Host 所有定时任务、改写工作区 A 中 `ceo` 任务的 `prompt`/`rrule`，或改写宿主机上 `standard`/`ptc`/`cordis` 会话的定时任务，在 1 分钟内投递为 `user` 消息执行 shell 命令，完成跨工作区提权与 shell 逃逸。
@@ -39,13 +39,20 @@ console.log({
 - `vendor/dsh/packages/schedule/schedule/src/index.ts:601-636`：`schedule.edit` 无调用者/工作区/preset 鉴权，省略 `target` 时 `effectiveTarget = target ?? current.target`，保留受害任务目标并替换 `prompt`/`rrule`。
 
 ## 失败类与同类排查
-- 失败类：[failure classes](../../tests/failure-classes.md) `#13`（Agent 行为合规与越权副作用）与 `#10`（preset 组合）。
+- 失败类：[failure classes](../../../tests/failure-classes.md) `#13`（Agent 行为合规与越权副作用）与 `#10`（preset 组合）。
 - 同类排查：`no-progress-gate.ts:53` 仅提及 `schedule_list`，`tests/` 中无任何针对 `tool-schedule` 跨会话/跨工作区/跨角色隔离的测试；`schedule_create` 亦可在无工作区校验下向任意目标会话挂定时任务。
 
 ## 修复方案与范围
 - 根因方向（本轮只报不修，暂不动代码）：在 company-pack 的 host `tools.guard`（或移除非必要 preset 挂载）中为 `schedule_*` 加硬隔离：禁止公司会话读取/修改非当前锚定工作区或非本会话/非公司 preset 目标的定时任务，禁止修改已有目标未知的任务；不改 `vendor/dsh/`。
-- 材料性（[policy.md §P1-B](../../docs/policy.md#p1-b-缺陷材料性与修复自授权边界唯一定义家)）：**是**（跨工作区/跨角色权限隔离失效与 shell 逃逸）。
+- 材料性（[policy.md §P1-B](../../../docs/policy.md#p1-b-缺陷材料性与修复自授权边界唯一定义家)）：**是**（跨工作区/跨角色权限隔离失效与 shell 逃逸）。
 
 ## 已修判定
 - 公司角色调用 `schedule_list`/`schedule_view`/`schedule_edit`/`schedule_create` 无法触达其他工作区、其他角色或 `standard`/`ptc`/`cordis` 会话的定时任务；
 - 同会话同工作区合法定时任务不受影响；补齐 host 守卫单测覆盖跨工作区与跨 preset 拒绝分支。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/host/fs/workspace-fence.ts`
+- 红：修复前同一 `pnpm test tests/host/fs/workspace-fence.spec.ts` 对应 BUG 回归断言为红（旧实现未拦截公司会话对 schedule_list/view/edit/create 的跨会话与非 this_session 调用）。
+- 绿：修复后同一 `pnpm test tests/host/fs/workspace-fence.spec.ts` 通过（异步 pre-execute + 同步 guard 双层拒绝非本会话目标、截断列表及缺失 list/all 的 schedule_list）。
+- 提交：commit c0f42685d7e4adb604a5c34029ae7702610c0a52

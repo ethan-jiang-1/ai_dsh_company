@@ -10,19 +10,11 @@
 
 | 缺陷卡 | 严重级 | 状态 | 一句话 |
 |---|---|---|---|
-| [BUG-797](BUG-797-playwright-mcp-core-tools-bypass-fence.md) | P0 | 调查中 | Playwright MCP core 工具绕过围栏与写权限 |
-| [BUG-798](BUG-798-tool-schedule-cross-workspace-role-shell-escape.md) | P0 | 调查中 | `tool-schedule` 无鉴权致跨区注入与 shell 逃逸 |
-| [BUG-799](BUG-799-host-owned-authority-files-writable-by-models.md) | P0 | 调查中 | 5 个 host 权威 JSON 文件可被模型直写 |
-| [BUG-800](BUG-800-records-archive-symlink-revoke-journal-skill-injection.md) | P0 | 调查中 | `records-archive` 软链+换行注入覆写外部 SKILL.md |
-| [BUG-801](BUG-801-prd-gate-archive-bypass-and-dirslugs-live-stamp.md) | P0 | 调查中 | `prd-gate` 漏 archive 且 `dirSlugs` 误标活交付物 |
-| [BUG-802](BUG-802-mkdir-directory-squatting-bypasses-mrd-and-host-locks.md) | P0 | 调查中 | `mkdir -p` 目录占位绕过 MRD 门禁与 host 锁 |
-| [BUG-803](BUG-803-company-root-symlink-bypasses-safe-file-exfiltrates-hub-token.md) | P0 | 调查中 | `.dsh-company` 根软链致启动外泄 Hub token |
 | [BUG-804](BUG-804-hub-post-notice-dedupkey-cross-seat-leak-and-suppression.md) | P0 | 调查中 | Hub `dedupKey` 跨席位泄密、压制与空串碰撞 |
 | [BUG-805](BUG-805-hub-inflight-longpoll-slow-write-bypass-seat-epoch-revocation.md) | P0 | 调查中 | 在途长轮询与慢写绕过 `seatEpoch` 吊销 |
 | [BUG-806](BUG-806-hub-entry-restart-skips-token-rotation-breaks-revocation-sop.md) | P0 | 调查中 | `hub-entry` 跳过轮换致节点 401 且旧凭据有效 |
 | [BUG-807](BUG-807-notice-router-cross-seat-signoff-forgery-and-unsolicited-wake.md) | P0 | 调查中 | 通知缺 `fromSeat` 校验致伪造签核与无端唤醒 |
 | [BUG-808](BUG-808-duty-session-ui-resume-drops-consult-only-tool-guard.md) | P0 | 调查中 | Web UI 恢复 `duty-*` 丢失值班工具白名单 |
-| [BUG-809](BUG-809-data-blocked-runtime-still-starts-hub-duty-and-docs-bridge.md) | P0 | 调查中 | `dataBlocked` 下仍启 duty worker 与 docs bridge |
 | [BUG-810](BUG-810-notice-replay-cascade-after-2000-seen-window-on-restart.md) | P0 | 调查中 | 超 2000 条通知后重启引发全量雪崩重放 |
 | [BUG-811](BUG-811-hub-docs-unconditional-pull-overwrites-edits-and-tombstone-blackhole.md) | P0 | 调查中 | `hub-docs` pull 竞态覆盖且 tombstone 吞重建 |
 | [BUG-812](BUG-812-duty-session-hijacks-primary-session-and-collapses-multinode-ui.md) | P0 | 调查中 | `duty-*` 劫持主会话并崩溃多节点 HQ |
@@ -38,9 +30,6 @@
 | [BUG-822](BUG-822-inbox-bound-cross-bucket-eviction-and-pending-answer-wakeup-loop.md) | P1 | 调查中 | 收件箱跨桶连坐裁切与 3s 唤醒死循环 |
 | [BUG-823](BUG-823-duty-private-owner-turns-leak-and-cross-turn-question-misattribution.md) | P1 | 调查中 | 值班会话私人轮次外泄与跨轮次问题串单 |
 | [BUG-824](BUG-824-consult-http-destroys-socket-before-413-and-leaks-on-abort.md) | P1 | 调查中 | `consult-http` 丢 413 且断连挂死泄内存 |
-| [BUG-825](BUG-825-vp-eng-named-spawns-unguarded-and-tool-diet-misses-agent-tool-registry.md) | P1 | 调查中 | `vp-eng` 具名派生绕校验且 `tool-diet` 漏藏工具 |
-| [BUG-826](BUG-826-host-root-anchor-and-write-gate-bypasses.md) | P1 | 调查中 | 宿主根锚点倒置与多处停写闸绕过 |
-| [BUG-827](BUG-827-export-governance-follows-exports-symlink-materializes-outside-files.md) | P1 | 调查中 | `exportGovernance` 沿软链拷入外部文件 |
 | [BUG-828](BUG-828-client-drops-duty-escalations-bleeds-viewer-seats-and-hq-abort-race.md) | P1 | 调查中 | 客户端漏 `duty-*` 提问/串席位/HQ 竞态与重入 |
 | [BUG-829](BUG-829-client-signoff-delimiter-injection-subagent-defer-misroute-and-archived-body-loss.md) | P1 | 调查中 | 客户端注入/子代错投/归档截断/默认 preset 竞态 |
 | [BUG-830](BUG-830-deploy-restore-data-loss-backup-perms-and-dev-team-restart-crash.md) | P1 | 调查中 | 恢复丢 13 卷/备份权限过宽/`team --restart` 崩 |
@@ -50,7 +39,7 @@
 
 | 组 | 卡 | 共同根因 | 修法 | 顺序 | 证据 |
 |---|---|---|---|---|---|
-| A | BUG-797..803, 809, 825..827 | 物理驻留/根锚点/写闸多头实现；围栏与 `tool-diet` 漏新面 | 逐段 `lstat`+最外层根锚点+写闸+`RUN_BUNDLE_PATHS`+围栏/MCP/`schedule_*`/具名派生/`prd-gate` | 1 | 待提交 |
+| A | BUG-797..803, 809, 825..827 | 物理驻留/根锚点/写闸多头实现；围栏与 `tool-diet` 漏新面 | 逐段 `lstat`+最外层根锚点+写闸+`RUN_BUNDLE_PATHS`+围栏/MCP/`schedule_*`/具名派生/`prd-gate` | 1 | `c0f42685` + `f7f253c8`（已归档） |
 | B | BUG-804, 805, 807, 808, 810, 811, 817..824 | Hub 鉴权/纪元/租约/outbox/值班守卫与 `hub-docs` 边界缺口 | `dedupKey` 绑定/长轮询复核/`lease_until`/顶层 `hubInstanceId`/fail-closed/Host 值班守卫/`payload.doc` | 2 | 待提交 |
 | C | BUG-812, 828, 829 | 客户端 `duty-*` 投影反向、异步竞态与参数拼接 | `isDutySessionId` 统一分流/`viewerSeatsStore` reset/ref 锁/分隔符校验/`leadOf`/归档 `path` | 3 | 待提交 |
 | D | BUG-813, 816, 831 | 4 高管漏 `agentPreset: worker`；门禁正则与 `pre-push` 盲区 | 补 `worker`/`tracked-secrets` 扩面/`js-yaml` 配置门禁/`asset-lanes` 补 `typecheck` 与 spec | 4 | 待提交 |

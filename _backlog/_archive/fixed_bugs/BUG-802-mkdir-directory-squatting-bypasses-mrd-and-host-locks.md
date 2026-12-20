@@ -1,14 +1,14 @@
 ---
-status: 调查中
+status: 已修
 severity: P0
 opened: 2026-12-20
 ---
 
 # BUG-802：`write` 两步 `mkdir -p` 目录占位绕过 MRD 前置门禁与 `hostOwnedWorkspaceWrite`
 
-> 严重级别：P0（阻断）｜发现：2026-12-20｜状态：调查中
+> 严重级别：P0（阻断）｜发现：2026-12-20｜状态：已修｜授权：用户 2026-12-20「终极目标所有bug都要修好」｜审查：agent（独立盲审）— Batch A 三轮盲审：BLOCKERS 0（2026-12-20）
 >
-> **留痕**：（待修复归档时填写：`Note <notes/ 下真实路径>` ｜ `commit <sha>` ｜ `none — 理由`）
+> **留痕**：Note [2026-12-20-host-security-boundary-and-root-anchor-hardening.md](../../../../notes/implemented/bug-fix/2026-12-20-host-security-boundary-and-root-anchor-hardening.md)
 
 ## 症状
 `vendor/dsh` 的真实 `write` 执行器在落盘前会调用 `fs.mkdir(dirname(path), { recursive: true })`。模型利用这一点可发起两步目录占位攻击：
@@ -56,13 +56,21 @@ try {
 - `vendor/dsh/packages/util/file-operations/src/index.ts:475-476`：`write` 对目标 `dirname` 执行 `fs.mkdir(..., { recursive: true })`。
 
 ## 失败类与同类排查
-- 失败类：[failure classes](../../tests/failure-classes.md) `#13`（Agent 行为合规）与 `#4`（工具写路径校验）。
+- 失败类：[failure classes](../../../tests/failure-classes.md) `#13`（Agent 行为合规）与 `#4`（工具写路径校验）。
 - 同类排查：现有 `compliance-guards.spec.ts` 与 `workspace-fence.spec.ts` 只测目标文件本身，未测 `<protected-file>/x`、裸 `.dsh-company/overrides` 或 `mrd.md` 为目录时的判定。
 
 ## 修复方案与范围
 - 根因方向（本轮只报不修，暂不动代码）：`hostOwnedWorkspaceWrite` 匹配任意路径段（或前缀 `p` 与 `p/`）覆盖受保护文件与裸受保护目录名；`compliance-guards` 禁止把 `final.md` / `drafts/*.md` 用作父目录，并把 `mrd.md` 存在性校验改为 `lstatSync` 确认普通非软链文件（且非空或满足基本结构）；不改 `vendor/dsh/`。
-- 材料性（[policy.md §P1-B](../../docs/policy.md#p1-b-缺陷材料性与修复自授权边界唯一定义家)）：**是**（MRD 门禁与 host 权威文件防写失效，且可造成不可逆 DoS）。
+- 材料性（[policy.md §P1-B](../../../docs/policy.md#p1-b-缺陷材料性与修复自授权边界唯一定义家)）：**是**（MRD 门禁与 host 权威文件防写失效，且可造成不可逆 DoS）。
 
 ## 已修判定
 - 上述复现中 `step1Fence`、`step1Comp`、`squatStartupAllowed`、`squatOverridesAllowed` 全部转拒；
 - 即使磁盘上预存在目录 `drafts/mrd.md`，`vp-eng` 写 `drafts/prd.md` 仍被阻断；补齐回归单测。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/host/fs/workspace-fence-rules.ts`
+- 改动面：`packages/company-pack/src/host/delegation/compliance-guards.ts`
+- 红：修复前同一 `pnpm test tests/host/fs/workspace-fence-rules.spec.ts tests/host/delegation/compliance-guards.spec.ts` 对应 BUG 回归断言为红（旧实现允许 <protected>/x、裸 overrides、final.md/x、drafts/mrd.md/x 占位且 existsSync 把目录误判为 mrd.md）。
+- 绿：修复后同一 `pnpm test tests/host/fs/workspace-fence-rules.spec.ts tests/host/delegation/compliance-guards.spec.ts` 通过（围栏与合规双层拒绝占位写入并保留 drafts/sources/ 等合法子目录，mrdExists 改 lstat 普通非软链）。
+- 提交：commit c0f42685d7e4adb604a5c34029ae7702610c0a52

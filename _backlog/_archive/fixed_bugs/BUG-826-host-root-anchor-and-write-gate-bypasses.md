@@ -1,14 +1,14 @@
 ---
-status: 调查中
+status: 已修
 severity: P1
 opened: 2026-12-20
 ---
 
 # BUG-826：宿主根锚点倒置与多处绕过 `resolveCompanySessionRoot` / 写闸（含无 `header.cwd` fail-open）
 
-> 严重级别：P1（重要）｜发现：2026-12-20｜状态：调查中
+> 严重级别：P1（重要）｜发现：2026-12-20｜状态：已修｜授权：用户 2026-12-20「终极目标所有bug都要修好」｜审查：agent（独立盲审）— Batch A 三轮盲审：BLOCKERS 0（2026-12-20）
 >
-> **留痕**：（待修复归档时填写：`Note <notes/ 下真实路径>` ｜ `commit <sha>` ｜ `none — 理由`）
+> **留痕**：Note [2026-12-20-host-security-boundary-and-root-anchor-hardening.md](../../../../notes/implemented/bug-fix/2026-12-20-host-security-boundary-and-root-anchor-hardening.md)
 
 ## 症状
 多处宿主根锚点解析不一致，导致高版本/损坏（`v: 99`）工作区停写闸与未锚定拒写保护被绕过：
@@ -52,13 +52,24 @@ try {
 - `packages/company-pack/src/host/fs/workspace-fence.ts:106-135, 173-190` 与 `workspace-fence-rules.ts:313-325`：缺 `header.cwd` 时 `denyWhenUnanchored=false`；`wikiRootFor` 词法校验与缓存未检物理路径重指。
 
 ## 失败类与同类排查
-- 失败类：[failure classes](../../tests/failure-classes.md) `#6`（公司根与写闸契约）与 `#13`（越权写边界）。
+- 失败类：[failure classes](../../../tests/failure-classes.md) `#6`（公司根与写闸契约）与 `#13`（越权写边界）。
 - 同类排查：现有 `session-company-root.spec.ts` 的 `withBundle()` 总是同时建 `kb/` 掩盖倒置；`cultivation-command.spec.ts` BUG-686 仅测了 `companyHome === undefined`；`verdict-hash-tool` / `deliverables-command` 均未测子目录与危险根；`workspace-fence.spec.ts` 仅 mock `ensuredCwd: null`。
 
 ## 修复方案与范围
 - 根因方向（本轮只报不修，暂不动代码）：以 `resolveCompanySessionRoot` 为唯一根锚点原语并修正为始终取最外层合法祖先（包含仅含 `bundle.json` 的外层根）；收拢 `cultivation.ts`、`verdict-hash-tool.ts`（且改用 `ctx.fs` 遵守沙箱）、`deliverables-command.ts`（前置写闸与禁空根外发）复用之；`workspace-fence.ts` 在无锚点时默认 fail-closed，并对 `wikiRootFor` 先 `realpathSync` 再跑全部白名单/非内含校验。
-- 材料性（[policy.md §P1-B](../../docs/policy.md#p1-b-缺陷材料性与修复自授权边界唯一定义家)）：**是**（多处突破 v99/损坏停写保护、危险根拒写与白名单物理边界）。
+- 材料性（[policy.md §P1-B](../../../docs/policy.md#p1-b-缺陷材料性与修复自授权边界唯一定义家)）：**是**（多处突破 v99/损坏停写保护、危险根拒写与白名单物理边界）。
 
 ## 已修判定
 - 上述复现中 `resolvedEndsWithSub === false`（锚定外层 `ws-v99` 并受写闸阻断）；
 - `cultivation`、`verdict-hash-tool`、`deliverables request-signoff` 与 `workspace-fence` 在危险根/无 `header.cwd`/子目录 `v: 99`/软链 `wiki` 指向系统顶层目录时全部 fail-closed；补齐对应单测。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/host/workspace/session-company-root.ts`
+- 改动面：`packages/company-pack/src/host/cultivation/cultivation.ts`
+- 改动面：`packages/company-pack/src/host/commands/verdict-hash-tool.ts`
+- 改动面：`packages/company-pack/src/host/commands/deliverables-command.ts`
+- 改动面：`packages/company-pack/src/host/fs/workspace-fence.ts`
+- 红：修复前同一 `pnpm test tests/host/workspace/session-company-root.spec.ts tests/host/cultivation/cultivation-command.spec.ts tests/host/commands/deliverables-command.spec.ts tests/host/delegation/compliance-guards.spec.ts tests/host/fs/workspace-fence.spec.ts` 对应 BUG 回归断言为红（旧实现外层 bundle 根被内层 kb 倒置，cultivation/verdict-hash-tool/request-signoff/workspace-fence 各有绕过）。
+- 绿：修复后同一 `pnpm test tests/host/workspace/session-company-root.spec.ts tests/host/cultivation/cultivation-command.spec.ts tests/host/commands/deliverables-command.spec.ts tests/host/delegation/compliance-guards.spec.ts tests/host/fs/workspace-fence.spec.ts` 通过（统一取最外层 bundle 根并收拢 resolveCompanySessionRoot 与写闸（保留 BUG-480 边界），sandboxPolicy read-only 与 wiki 物理校验全部 fail-closed）。
+- 提交：commit c0f42685d7e4adb604a5c34029ae7702610c0a52

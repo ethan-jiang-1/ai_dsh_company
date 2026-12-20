@@ -1,14 +1,14 @@
 ---
-status: 调查中
+status: 已修
 severity: P0
 opened: 2026-12-20
 ---
 
 # BUG-797：Playwright MCP core 工具（`browser_network_request` / `browser_file_upload` / `browser_drop`）绕过围栏与写权限
 
-> 严重级别：P0（阻断）｜发现：2026-12-20｜状态：调查中
+> 严重级别：P0（阻断）｜发现：2026-12-20｜状态：已修｜授权：用户 2026-12-20「终极目标所有bug都要修好」｜审查：agent（独立盲审）— Batch A 三轮盲审：BLOCKERS 0（2026-12-20）
 >
-> **留痕**：（待修复归档时填写：`Note <notes/ 下真实路径>` ｜ `commit <sha>` ｜ `none — 理由`）
+> **留痕**：Note [2026-12-20-host-security-boundary-and-root-anchor-hardening.md](../../../../notes/implemented/bug-fix/2026-12-20-host-security-boundary-and-root-anchor-hardening.md)
 
 ## 症状
 `ceo`、`vp-eng`、`vp-sales`、`cmo` 挂载的 Playwright MCP 暴露多个 `capability: "core"` 工具，均不在 `workspace-fence`、`hostOwnedWorkspaceWrite` 或 `compliance-guards` 拦截面内，也不经 `fs-sandbox`：
@@ -44,13 +44,22 @@ console.log({
 - `node_modules/.pnpm/playwright-core@1.63.0/node_modules/playwright-core/lib/coreBundle.js:64529-64565, 65074-65099, 65526-65558, 67010-67013, 67108-67133`：`browser_network_request` 调 `mkdir(..., { recursive: true })` 与 `writeFile` 落盘；`checkFile` 的 `isPathInside`（`:8395-8400`）仅做词法比较，无 `realpath`。
 
 ## 失败类与同类排查
-- 失败类：[failure classes](../../tests/failure-classes.md) `#4`（工具定义 / 拦截面）、`#8`（子进程 / 沙箱）与 `#13`（Agent 行为合规）。
+- 失败类：[failure classes](../../../tests/failure-classes.md) `#4`（工具定义 / 拦截面）、`#8`（子进程 / 沙箱）与 `#13`（Agent 行为合规）。
 - 同类排查：Playwright MCP 其他 `capability: "core"` 带 `filename` 参数工具（`browser_snapshot`、`browser_console_messages`、`browser_network_requests`、`browser_take_screenshot`）均同源绕过围栏；现有 `tests/host/fs/workspace-fence.spec.ts` 只测了 `browser_run_code*` 与 `browser_evaluate` stub。
 
 ## 修复方案与范围
 - 根因方向（本轮只报不修，暂不动代码）：按前缀/白名单收口 MCP 工具（禁止或严格校验所有带 `filename`/`paths` 的 Playwright MCP 工具参数经 `workspace-fence` 与 `compliance-guards`）；对 `filename`/`paths` 执行物理路径（`realpath`）锚点校验及 `hostOwnedWorkspaceWrite` 拦截；未锚定会话或 `read-only` 沙箱禁止启动/调用可写 MCP 工具。不改 `vendor/dsh/`。
-- 材料性（[policy.md §P1-B](../../docs/policy.md#p1-b-缺陷材料性与修复自授权边界唯一定义家)）：**是**（安全围栏与 host 权威文件写保护失效）。
+- 材料性（[policy.md §P1-B](../../../docs/policy.md#p1-b-缺陷材料性与修复自授权边界唯一定义家)）：**是**（安全围栏与 host 权威文件写保护失效）。
 
 ## 已修判定
 - `browser_network_request`、`browser_file_upload`、`browser_drop` 及同类带 `filename`/`paths` 的 MCP 工具在越界、软链、未锚定及写宿主权威文件/越权交付物路径时一律被拒绝；
 - 正常允许域内的浏览与只读操作不回归；补齐覆盖真实工具名的围栏与合规单测。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/host/fs/workspace-fence-rules.ts`
+- 改动面：`packages/company-pack/src/host/fs/workspace-fence.ts`
+- 改动面：`packages/company-pack/src/host/delegation/compliance-guards.ts`
+- 红：修复前同一 `pnpm test tests/host/fs/workspace-fence-rules.spec.ts tests/host/fs/workspace-fence.spec.ts` 对应 BUG 回归断言为红（旧实现未将 Playwright MCP 文件参数工具及省略 filename 写 outputDir 工具纳入围栏与 read-only 校验）。
+- 绿：修复后同一 `pnpm test tests/host/fs/workspace-fence-rules.spec.ts tests/host/fs/workspace-fence.spec.ts` 通过（6 个默认写工具（与 playwright-core@1.63.0 对齐）与带文件参数调用在越界/软链/未锚定/read-only 下全部拒斥）。
+- 提交：commit c0f42685d7e4adb604a5c34029ae7702610c0a52
