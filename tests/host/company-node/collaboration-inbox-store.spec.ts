@@ -374,4 +374,22 @@ describe('2B-2 collaboration inbox store & notice router', () => {
     expect(inbox.seenNoticeIds).toEqual(['notice_new_epoch_3'])
   })
 
+  it('BUG-777: first notice in a brand-new workspace records hubInstanceId and is not replayed after restart', () => {
+    const workspace = mkdtempSync(join(tmpdir(), 'dsh-notice-new-epoch-'))
+    roots.push(workspace)
+    mkdirSync(join(workspace, '.dsh-company'), { recursive: true })
+    const deliverOwnerAnswer = vi.fn()
+    const message = {
+      ...msg(1, 'notice_new_workspace_owner', 'cfo', 'ceo', 't', 'HELLO'),
+      hubInstanceId: 'hub-a',
+    }
+    routeIncomingHubNotice({ workspace, self: 'ceo', message, deliverOwnerAnswer })
+    expect(readCollaborationInbox(workspace).hubInstanceId).toBe('hub-a')
+    expect(deliverOwnerAnswer).toHaveBeenCalledTimes(1)
+    // Simulate a host/worker restart re-listing the same message from cursor 0.
+    routeIncomingHubNotice({ workspace, self: 'ceo', message, deliverOwnerAnswer })
+    expect(deliverOwnerAnswer).toHaveBeenCalledTimes(1)
+    expect(readCollaborationInbox(workspace).seenNoticeIds).toEqual(['notice_new_workspace_owner'])
+  })
+
 })

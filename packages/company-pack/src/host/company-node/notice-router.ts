@@ -39,18 +39,19 @@ export function routeIncomingHubNotice(input: RouteHubNoticeInput): boolean {
       input.onInboxProblem?.(state.reason)
       return false
     }
-    if (state.kind === 'ok') {
-      const epoch = input.message.hubInstanceId
-      if (epoch !== undefined && state.snapshot.hubInstanceId !== epoch) {
-        // Hub was replaced/reset (or this is a pre-epoch snapshot whose old
-        // instance is unknowable): treat its low seqs as new, never as old
-        // history. Keeping the old seen IDs would drop re-used dedup IDs.
-        updateCollaborationInbox(input.workspace, current => current.hubInstanceId === epoch
-          ? current
-          : { ...current, hubInstanceId: epoch, seenNoticeIds: [], lastNoticeSeq: 0 })
-      } else if (noticeAlreadySeen(state.snapshot, input.message.id)) {
-        return true
-      }
+    const epoch = input.message.hubInstanceId
+    const epochChanged = epoch !== undefined && (
+      state.kind === 'missing' || (state.kind === 'ok' && state.snapshot.hubInstanceId !== epoch)
+    )
+    if (epochChanged) {
+      // First notice in a brand-new workspace, or a replaced/reset Hub (or a
+      // pre-epoch snapshot whose old instance is unknowable): persist the new
+      // instance and treat low seqs as new, never as old history.
+      updateCollaborationInbox(input.workspace, current => current.hubInstanceId === epoch
+        ? current
+        : { ...current, hubInstanceId: epoch, seenNoticeIds: [], lastNoticeSeq: 0 })
+    } else if (state.kind === 'ok' && noticeAlreadySeen(state.snapshot, input.message.id)) {
+      return true
     }
   }
   routeIncomingHubNoticeInner(input, hasWorkspace)
