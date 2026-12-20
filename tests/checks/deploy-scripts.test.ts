@@ -395,4 +395,70 @@ describe('deploy shell scripts & rotate-seat-tokens CLI (BUG-806 / BUG-830)', ()
     expect(parsed.records?.['client-connection/browser-session']).toBeUndefined()
     expect(parsed.records?.['keep/other']).toEqual({ kind: 'grant', payload: { ok: true } })
   })
+
+  it('verify-docker.ts --help exits 0 and --quick validates base/cloud compose and Caddyfile via docker stub', () => {
+    const dir = makeTemp()
+    const binDir = join(dir, 'bin')
+    mkdirSync(binDir)
+    const logFile = join(dir, 'verify-docker.log')
+    const dockerStub = join(binDir, 'docker')
+    writeFileSync(
+      dockerStub,
+      `#!/usr/bin/env bash
+set -euo pipefail
+echo "$*" >> "$FAKE_DOCKER_LOG"
+case "\${1:-}" in
+  info)
+    echo "29.1.3 linux/arm64"
+    exit 0
+    ;;
+  compose)
+    exit 0
+    ;;
+  run)
+    if [[ "\${FAKE_CADDY_FAIL:-0}" == "1" ]]; then
+      echo "invalid caddyfile" >&2
+      exit 1
+    fi
+    echo "Valid configuration"
+    echo '{"Strict-Transport-Security":"max-age=31536000","Set-Cookie":[{"replace":"; Secure"}]}'
+    exit 0
+    ;;
+esac
+echo "unexpected args: $*" >&2
+exit 99
+`,
+      { mode: 0o755 },
+    )
+    chmodSync(dockerStub, 0o755)
+
+    const helpRes = spawnSync(
+      process.execPath,
+      ['--import', 'tsx/esm', join(ROOT, 'tools/deploy/verify-docker.ts'), '--help'],
+      { encoding: 'utf8' },
+    )
+    expect(helpRes.status).toBe(0)
+    expect(helpRes.stdout).toContain('--quick')
+
+    const stubEnv = { ...process.env, PATH: `${binDir}:${process.env.PATH ?? ''}`, FAKE_DOCKER_LOG: logFile }
+    const okRes = spawnSync(
+      process.execPath,
+      ['--import', 'tsx/esm', join(ROOT, 'tools/deploy/verify-docker.ts'), '--quick'],
+      { encoding: 'utf8', env: stubEnv },
+    )
+    expect(okRes.status, okRes.stderr).toBe(0)
+    const logged = readFileSync(logFile, 'utf8')
+    expect(logged).toContain('info --format')
+    expect(logged).toContain('tools/deploy/compose.yaml config --quiet')
+    expect(logged).toContain('tools/deploy/cloud/compose.tls.yaml config --quiet')
+    expect(logged).toContain('caddy validate --config /etc/caddy/Caddyfile')
+
+    const failRes = spawnSync(
+      process.execPath,
+      ['--import', 'tsx/esm', join(ROOT, 'tools/deploy/verify-docker.ts'), '--quick'],
+      { encoding: 'utf8', env: { ...stubEnv, FAKE_CADDY_FAIL: '1' } },
+    )
+    expect(failRes.status).not.toBe(0)
+    expect(failRes.stderr).toContain('caddy validate/adapt')
+  })
 })

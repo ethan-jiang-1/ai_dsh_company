@@ -49,7 +49,7 @@ Status: implemented
 
 - **买到**：本地暖树与干净 checkout / 远端 CI 的结构门禁判定完全等价；浅克隆降级显性可测、不可静默假绿；CJS/ESM 混合加载彻底免疫安装顺序差异；消除双 OS 前导浪费并将远程 `ci.yml` 恢复至全绿。
 - **付出与边界**：`repo-closed` 首推全量依赖 `git check-ignore` 与 `git -C vendor/dsh ls-tree`，运行环境须保留 `git`；`.github/workflows/ci.yml` 依赖 `git diff` 基线可达（不可达时自动 fail-closed 回退全链）。
-- **Linux CI 重启条件**：仅当上游 `vendor/dsh` 官方正式支持无双锁的 Linux 全量构建与原生运行环境，且本仓明确将 Linux 纳入发行运行目标矩阵时，方可通过新决策重启 Linux CI 作业；此前跨环境文本与脚本卫生由 `tracked-portability` 静态门禁机械守护。
+- **Linux CI 重启条件**：仅当上游 `vendor/dsh` 官方正式支持无双锁的 Linux 全量构建与原生运行环境，且本仓明确将 Linux 纳入发行运行目标矩阵时，方可通过新决策重启 Linux CI 作业；此前跨环境文本与脚本卫生由 `tracked-portability` 静态门禁机械守护。S4 Docker 容器交付面已另立窄路径 `docker-smoke.yml`（仅跑容器验收、不重复跑宿主单测），见 [S4 Docker 验证分档与分层缓存 Note](../architecture/2026-12-21-docker-verification-tiering-and-build-caching.md)。
 
 ## 验证
 

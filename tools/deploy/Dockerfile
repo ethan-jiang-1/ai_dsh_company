@@ -4,16 +4,26 @@ FROM node:24.23.0-bookworm
 WORKDIR /app
 RUN corepack enable
 
-# Workspace inputs only. node_modules / runtime / .git / host build artifacts are excluded by .dockerignore.
+# Workspace inputs ordered by change frequency so edits to company-pack/tools keep vendor layers cached.
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig*.json ./
-COPY packages ./packages
+COPY packages/company-pack/package.json ./packages/company-pack/package.json
+COPY tools/dev/hooks-install.mjs ./tools/dev/hooks-install.mjs
+COPY tools/dev/setup.ts ./tools/dev/setup.ts
+COPY tools/lib/core/client-bundle.ts tools/lib/core/pin.ts ./tools/lib/core/
+COPY tools/lib/release/vendor-artifacts.ts ./tools/lib/release/vendor-artifacts.ts
 COPY vendor/dsh ./vendor/dsh
-COPY tools ./tools
 
 ARG DSH_CLIENT_COMMIT_HASH
-RUN pnpm install --frozen-lockfile
-RUN pnpm --dir vendor/dsh install --frozen-lockfile --ignore-scripts
+RUN pnpm --version
+RUN --mount=type=cache,id=pnpm-store,target=/root/.local/share/pnpm/store \
+    pnpm install --frozen-lockfile
+RUN --mount=type=cache,id=pnpm-store,target=/root/.local/share/pnpm/store \
+    pnpm --dir vendor/dsh install --frozen-lockfile --ignore-scripts
 RUN pnpm exec tsx tools/dev/setup.ts --step vendor-runtime
+
+# Frequently changing company-pack source & repo tools — rebuilds in seconds on cache hit.
+COPY packages ./packages
+COPY tools ./tools
 RUN pnpm exec tsx tools/dev/setup.ts --step pack && pnpm exec tsx tools/dev/setup.ts --check
 
 ENV NODE_ENV=production

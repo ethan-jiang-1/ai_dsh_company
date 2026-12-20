@@ -5,6 +5,7 @@
 // 负例留证 2026-12-20：BUG-785 —— seed merge 白名单漏 pulseOptIn，节点重启丢失脉搏自愿开关。
 // 负例留证 2026-12-20：BUG-806 —— hub-entry 重启跳过已注册席位致轮换 SOP 反噬且未提供 browser-session 吊销入口。
 // 负例留证 2026-12-20：BUG-814 —— Caddyfile 缺 Set-Cookie ; Secure 重写与 HSTS。
+// 负例留证 2026-12-20：BUG-815 —— Dockerfile 未跑 vendor/dsh build:artifacts 且 .dockerignore 未排除宿主残留产物。
 import { randomBytes } from 'node:crypto'
 import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -28,6 +29,7 @@ import {
 
 interface ComposeService {
   readonly container_name?: string
+  readonly restart?: string
   readonly command?: readonly string[]
   readonly environment?: Record<string, unknown>
   readonly ports?: readonly unknown[]
@@ -95,6 +97,7 @@ describe('S4-local Docker compose', () => {
 
   it('publishes only loopback ports and keeps TLS out of the local compose', () => {
     for (const service of Object.values(compose.services)) {
+      expect(service.restart).toBe('no')
       for (const port of service.ports ?? []) {
         expect(String(port)).toMatch(/^127\.0\.0\.1:/u)
       }
@@ -108,9 +111,13 @@ describe('S4-cloud TLS template', () => {
   const caddy = readFileSync(join(ROOT, 'tools/deploy/cloud/Caddyfile'), 'utf8')
 
   it('removes every node/hub host port and leaves only Caddy on 80/443', () => {
-    for (const name of ['hub', ...ROLES]) expect(compose.services[name]?.ports).toEqual([])
+    for (const name of ['hub', ...ROLES]) {
+      expect(compose.services[name]?.ports).toEqual([])
+      expect(compose.services[name]?.restart).toBe('unless-stopped')
+    }
     expect(compose.services.caddy?.ports).toEqual(['80:80', '443:443'])
     expect(compose.services.caddy?.container_name).toBe('company-s4-caddy')
+    expect(compose.services.caddy?.restart).toBe('unless-stopped')
   })
 
   it('routes each of the six subdomains to its own seat and disables response buffering', () => {
@@ -416,8 +423,8 @@ describe('BUG-814：Caddyfile TLS Cookie Secure 重写与 HSTS', () => {
   })
 })
 
-describe('S4 Docker 镜像干净构建排除宿主产物并跑完整 vendor/dsh build:artifacts 与 pack 校验', () => {
-  it('.dockerignore 排除宿主产物且 Dockerfile 顺序执行 setup --step vendor-runtime → --step pack → --check（无 .git 自动注入 expectedSha）', () => {
+describe('BUG-815：S4 Docker 镜像干净构建排除宿主产物并跑完整 vendor/dsh build:artifacts 与 pack 校验', () => {
+  it('BUG-815：.dockerignore 排除宿主产物且 Dockerfile 按频率分层执行 setup --step vendor-runtime → --step pack → --check', () => {
     const dockerignore = readFileSync(join(ROOT, '.dockerignore'), 'utf8')
     for (const pattern of [
       'vendor/dsh/native/system/packages/*/bin/',
@@ -431,13 +438,21 @@ describe('S4 Docker 镜像干净构建排除宿主产物并跑完整 vendor/dsh 
       expect(dockerignore).toContain(pattern)
     }
     const dockerfile = readFileSync(join(ROOT, 'tools/deploy/Dockerfile'), 'utf8')
+    const cacheMount = '--mount=type=cache,id=pnpm-store,target=/root/.local/share/pnpm/store'
+    const cacheMounts = dockerfile.match(new RegExp(cacheMount.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&'), 'gu')) ?? []
+    expect(cacheMounts).toHaveLength(2)
     const artifactsIdx = dockerfile.indexOf('tools/dev/setup.ts --step vendor-runtime')
+    const copyPackagesIdx = dockerfile.indexOf('COPY packages ./packages')
+    const copyToolsIdx = dockerfile.indexOf('COPY tools ./tools')
     const packIdx = dockerfile.indexOf('tools/dev/setup.ts --step pack')
     const checkIdx = dockerfile.indexOf('tools/dev/setup.ts --check')
     const cmdIdx = dockerfile.indexOf('\nCMD ')
     expect(dockerfile).toContain('ARG DSH_CLIENT_COMMIT_HASH')
     expect(artifactsIdx).toBeGreaterThan(-1)
-    expect(packIdx).toBeGreaterThan(artifactsIdx)
+    expect(copyPackagesIdx).toBeGreaterThan(artifactsIdx)
+    expect(copyToolsIdx).toBeGreaterThan(artifactsIdx)
+    expect(packIdx).toBeGreaterThan(copyPackagesIdx)
+    expect(packIdx).toBeGreaterThan(copyToolsIdx)
     expect(checkIdx).toBeGreaterThan(packIdx)
     expect(cmdIdx).toBeGreaterThan(checkIdx)
 

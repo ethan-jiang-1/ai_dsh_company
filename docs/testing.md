@@ -1,8 +1,6 @@
 # 测试宪法：什么算证据
 
-> 性质：合同层——本仓测试政策的**唯一家**。什么时候读 = 挑验证、写验收、判断「这算不算证据」时。规则的目标不是让测试变多，是**让绿有意义**。
-> 本文件管**政策与证明边界**；行级映射与命令预算 = [tests/README](../tests/README.md)，脚本索引 = [checks/README](../checks/README.md)；每个脚本头注自述「何时跑/成本/状态」（门禁强制）。
-> 快照树规则 = [snapshots/README.md](../snapshots/README.md)；理由与教训 = `notes/`。思想源头 = DSH `docs/testing.md` 本仓投影（登记见 [external.md](./reference/external.md)）。
+> 性质：合同层——测试政策**唯一家**。管**政策与证明边界**；行级映射 = [tests/README](../tests/README.md)，脚本索引 = [checks/README](../checks/README.md)，快照 = [snapshots/README](../snapshots/README.md)，思想源自 DSH `docs/testing.md`（[external](./reference/external.md)）。
 
 ## 1. 分层与证明边界（每层只证明自己能观察的性质）
 
@@ -15,6 +13,7 @@
 | 重放 lane（`replay-smoke`；会话日志 + sidecar 回放，无 key；`--ui` 无可用场景） | 会话级行为复现与回归锚 | 录制之外的行为、设计取舍 |
 | CLI 集成（`snapshot-motion-smoke`；真实 CLI + 临时 fixture，不进 `pnpm test`） | 真实 CLI 进程路径 | 语义 |
 | 发布与分发（`release-smoke`） | 安装形状、built 入口可达 | 语义 |
+| 容器交付（`verify-docker`：`--quick`/全量） | 构建隔离、Linux 原生、编排/反代 | 业务、公网 TLS |
 | 认证档（真模型） | 真行为 | 跨面正确 |
 | 行为质量档（`candidate-scan-eval` 已耗，恢复语料重跑；角色评估见第 8 级） | 候选扫描内容质量 | 机制回归 |
 
@@ -68,17 +67,17 @@
 
 - 不默认全量：按 §2 选最小证据；CI = 门禁 + 干净环境；pre-push = 免浏览器/免 `DSH_HOME` 安全网（`verify` + `tools/lib/core/asset-lanes.ts`）。
 - **真入口面（`client-load`/`preset`/`ui-scene`/`replay`）**：不拦 `push`，由 `pnpm smoke:surface`、CI 与 `release --verify` 兜底。
+- **容器分档**：`tools/deploy/verify-docker.ts` 不进 `pre-push`，仅提示；冷建归 `docker-smoke.yml`（[Note](../notes/implemented/architecture/2026-12-21-docker-verification-tiering-and-build-caching.md)）。
 - **执行下限** = [`vitest.config.ts`](../vitest.config.ts) / [`vitest.checks.config.ts`](../vitest.checks.config.ts) + `pre-push` 增量覆盖（[Note](../notes/implemented/process/2026-12-03-prepush-incremental-coverage-and-dev-discipline.md)）+ `coverage-baseline.json`（只升不降，新文件 80/70）。
-- **前道防线**：[前道防逃逸](../notes/implemented/testing/2026-12-03-front-loaded-escape-prevention.md) · [探针红线](../notes/implemented/testing/2026-12-03-probe-dirty-fixtures-and-ux-redlines.md)。
-- **防线演进**：[W1](../notes/implemented/testing/2026-12-05-defense-wave1-true-renderer-browser-ci-doc-as-test.md) ·
+- **前道防线**：[防逃逸](../notes/implemented/testing/2026-12-03-front-loaded-escape-prevention.md) · [探针红线](../notes/implemented/testing/2026-12-03-probe-dirty-fixtures-and-ux-redlines.md)。
+- **演进**：[W1](../notes/implemented/testing/2026-12-05-defense-wave1-true-renderer-browser-ci-doc-as-test.md) ·
   [W2](../notes/implemented/testing/2026-12-05-defense-wave2-dsh-contract-fidelity-and-static-fitness.md) ·
   [W3](../notes/implemented/architecture/2026-12-05-defense-wave3-world-matrix-client-seams-and-dual-engine.md) ·
   [UI](../notes/implemented/testing/2026-12-05-ui-ux-regression-defense-seams-journeys-and-stress-browser.md) ·
   [0.2.2](../notes/implemented/testing/2026-12-07-dsh-022-native-testing-and-observability-harvest.md) ·
-  [探索增强](../notes/implemented/testing/2026-12-07-dsh-022-testing-and-probe-ergonomics.md) ·
-  [二轮收口](../notes/implemented/testing/2026-12-07-dsh-022-testing-harvest-round2.md) ·
-  [TS对齐1](../notes/implemented/process/2026-12-08-ts-align-phase1-toolchain-lint-guards.md)。
-- **矩阵与旅程**：`host-world-matrix` + 23 槽 `company-panel-contract-generator` + `company-ui-journeys`；指标 = `escape-rate-audit.ts`。
-- **覆盖与失败类**：`pnpm coverage:ratchet` 在收口/CI 跑；失败类 = [failure-classes](../tests/failure-classes.md)。
-- **类型与静态**：`tsconfig.{test-*,scripts}.json` 盖全 spec/脚本；`pnpm lint`/`dup`；预算 = [policy §P3](./policy.md)。
-- **已知未覆盖**：多人协作 UX（[probe-evidence](../notes/archived/testing/2026-10-09-collaboration-probe-evidence.md)，并发写由 `company-root-process.e2e` 承接）。
+  [探索](../notes/implemented/testing/2026-12-07-dsh-022-testing-and-probe-ergonomics.md) ·
+  [二轮](../notes/implemented/testing/2026-12-07-dsh-022-testing-harvest-round2.md) ·
+  [TS1](../notes/implemented/process/2026-12-08-ts-align-phase1-toolchain-lint-guards.md)。
+- **矩阵**：`host-world-matrix`、`company-panel-contract-generator`、`company-ui-journeys`；指标 `escape-rate-audit.ts`。
+- **覆盖与静态**：`coverage:ratchet` 在收口/CI 跑；失败类 = [failure-classes](../tests/failure-classes.md)；类型/静态 = `tsconfig.{test-*,scripts}.json`、`lint`/`dup`；预算 = [§P3](./policy.md)。
+- **未覆盖**：多人协作 UX（[evidence](../notes/archived/testing/2026-10-09-collaboration-probe-evidence.md)，并发写归 `company-root-process.e2e`）。

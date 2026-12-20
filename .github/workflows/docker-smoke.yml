@@ -1,0 +1,82 @@
+# S4 Linux 容器交付面验收工作流（ubuntu-latest，仅容器构建/编排/反代路径或周频触发）。
+# 分工边界（见 notes/implemented/architecture/2026-12-21-docker-verification-tiering-and-build-caching.md）：
+# - 日常宿主单测/门禁/真浏览器仍由 ci.yml（macos-latest）单一认证，不在此重复跑宿主单测；
+# - 本工作流仅证明 macOS runner 无法原生执行的 Linux Docker 镜像构建、产物完整性、席位 Web UI 启动与 Caddyfile 校验。
+name: docker-smoke
+on:
+  workflow_dispatch:
+    inputs:
+      no_cache:
+        description: 'Force clean --no-cache Docker build'
+        required: false
+        type: boolean
+        default: false
+  schedule:
+    # Weekly Monday 03:30 UTC (staggered 30m after fresh-clone.yml)
+    - cron: '30 3 * * 1'
+  push:
+    paths:
+      - 'tools/deploy/**'
+      - '.dockerignore'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - 'tsconfig*.json'
+      - 'packages/company-pack/package.json'
+      - 'tools/dev/hooks-install.mjs'
+      - 'tools/dev/setup.ts'
+      - 'tools/lib/core/client-bundle.ts'
+      - 'tools/lib/core/pin.ts'
+      - 'tools/lib/dev/docker-verify.ts'
+      - 'tools/lib/release/vendor-artifacts.ts'
+      - 'vendor/dsh'
+      - '.github/workflows/docker-smoke.yml'
+  pull_request:
+    paths:
+      - 'tools/deploy/**'
+      - '.dockerignore'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - 'tsconfig*.json'
+      - 'packages/company-pack/package.json'
+      - 'tools/dev/hooks-install.mjs'
+      - 'tools/dev/setup.ts'
+      - 'tools/lib/core/client-bundle.ts'
+      - 'tools/lib/core/pin.ts'
+      - 'tools/lib/dev/docker-verify.ts'
+      - 'tools/lib/release/vendor-artifacts.ts'
+      - 'vendor/dsh'
+      - '.github/workflows/docker-smoke.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docker-smoke-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  docker-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: false
+      - name: Init vendor/dsh submodule (shallow at pinned commit)
+        run: |
+          git submodule update --init --depth 1 vendor/dsh || git submodule update --init vendor/dsh
+      - run: corepack enable pnpm
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Verify S4 Docker build, container Web UI, and Caddyfile
+        run: |
+          if [ "${{ github.event_name }}" = "schedule" ] || [ "${{ inputs.no_cache }}" = "true" ]; then
+            pnpm exec tsx tools/deploy/verify-docker.ts --no-cache
+          else
+            pnpm exec tsx tools/deploy/verify-docker.ts
+          fi

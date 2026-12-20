@@ -8,9 +8,9 @@
 | 指标 | 数量 |
 |---|---|
 | 已修卡 | 782 |
-| 有具名守卫 | 677 |
-| 无具名守卫 | 105 |
-| 覆盖率 | 86.6% |
+| 有具名守卫 | 678 |
+| 无具名守卫 | 104 |
+| 覆盖率 | 86.7% |
 
 ## 守卫 → 事故（反查，按承接事故数倒序）
 
@@ -44,6 +44,7 @@
 | tests/client/wiring/attention-source.spec.ts | 8 | 404、438、450、455、535、563、621、812 |
 | tests/host/ledger/presented-domain.spec.ts | 8 | 346、457、466、477、478、479、576、652 |
 | tests/tools/content-contract.spec.ts | 8 | 265、266、267、268、269、270、273、274 |
+| tests/tools/deploy-assets.spec.ts | 8 | 761、762、763、764、785、806、814、815 |
 | tests/client/tabs/company-panels.spec.ts | 7 | 027、277、278、336、354、358、401 |
 | tests/client/ux/company-hub-tabs.spec.ts | 7 | 387、403、583、585、596、603、622 |
 | tests/client/ux/company-resources.spec.ts | 7 | 411、416、489、522、546、548、627 |
@@ -53,7 +54,6 @@
 | tests/host/index/host-loader-composition.spec.ts | 7 | 444、466、471、474、508、509、706 |
 | tests/lib/company/collaboration-inbox.spec.ts | 7 | 775、776、779、781、795、807、822 |
 | tests/repo/docs/live-pointer-paths.spec.ts | 7 | 187、188、189、190、194、195、205 |
-| tests/tools/deploy-assets.spec.ts | 7 | 761、762、763、764、785、806、814 |
 | tests/client/cultivation/cultivation-copy.spec.ts | 6 | 335、340、391、405、579、639 |
 | tests/client/ui/brand.spec.ts | 6 | 341、368、394、472、592、608 |
 | tests/client/ux/company-triggers-shortcuts.spec.ts | 6 | 399、414、486、556、602、618 |
@@ -259,7 +259,6 @@
 
 | BUG | opened | slug |
 |---|---|---|
-| 815 | 2026-12-20 | dockerfile-never-builds-vendor-dsh-artifacts-clean-clone-fails |
 | 183 | — | cold (epoch-001) |
 | 180 | — | cold (epoch-001) |
 | 179 | — | cold (epoch-001) |
@@ -1030,6 +1029,7 @@
 | 812 | 2026-12-20 | tests/client/contract/workspace-text.spec.ts；tests/client/ux/company-hq.spec.ts；tests/client/wiring/attention-source.spec.ts |
 | 813 | 2026-12-20 | tests/presets/delegation-composition.spec.ts |
 | 814 | 2026-12-20 | tests/tools/deploy-assets.spec.ts |
+| 815 | 2026-12-20 | tests/tools/deploy-assets.spec.ts |
 | 816 | 2026-12-20 | tests/checks/gates-negative.test.ts；tests/repo/security/tracked-secrets.spec.ts |
 | 817 | 2026-12-20 | tests/host/commands/signoff-file.spec.ts |
 | 818 | 2026-12-20 | tests/host/company-node/hub-docs.spec.ts |

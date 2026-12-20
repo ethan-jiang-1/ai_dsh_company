@@ -3,7 +3,7 @@
 > 什么时候读：选最窄检查、加 spec、判断某一层能证明什么时。
 > 本文件管「改动面 → 检查」与「命令与预算」；政策与证明边界 = [testing.md](../docs/testing.md)，逐脚本触发/成本 = 头注 + [checks/README](../checks/README.md)。
 > 各区各测什么、**不证明什么**、改动面 → 最窄检查怎么选——本文件做导航 + 改动面映射表（单家，2026-10-10 自 testing.md §2 迁入行级表）。分层与证据政策唯一家 =
-> [docs/testing.md](../docs/testing.md)（九层证明边界 / 证据纪律 / 改动面→最小证据）；逐脚本触发/成本/状态
+> [docs/testing.md](../docs/testing.md)（十层证明边界 / 证据纪律 / 改动面→最小证据）；逐脚本触发/成本/状态
 > 唯一源 = 脚本头注（[检查索引](../checks/README.md) 只索引，门禁强制自述）——本文件不复述，防漂移。
 > 真模型 / 真浏览器**不进本树**（[repo/layering.spec](./repo/structure/layering.spec.ts) 机械守卫）。
 > 行业三分 → 本仓层的对照：**单元 ≈ keyless 单测（本树）；集成 ≈ 装配/机制冒烟与 CLI 集成（[checks/lanes/](../checks/lanes/)）；
@@ -40,6 +40,7 @@ spec 清单 = 各区**目录本身**（DSH no-index 教义——清单随仓库�
 | pack 导出/注册面（Host / Client 注册改动） | `pnpm test tests/repo`（导出形态）+ `pnpm test tests/host`（Host 注册回调行为）+ `pnpm test tests/client`（Client 槽注册） | [release-smoke](../checks/lanes/release.entry.ts)（真实安装形状；含 researcher） | — |
 | 发布 / 升 pin | `pnpm test tests/repo`（release-foundation 等） | [release-smoke](../checks/lanes/release.entry.ts) + 升 pin 程序（合同 = [release.md](../docs/contracts/release.md)；合成回放含 `company-handbook-smoke` 验 pack 装配与手册注入，多角色业务录制仍在部署仓） | — |
 | 检查与工具入口（`checks/**`、`probes/**`、`tools/**`） | 消费它的 keyless spec + `pnpm verify`（头注/结构门禁） | 真实入口冒烟按脚本头注「何时跑」 | — |
+| S4 Docker 部署面（`tools/deploy/`、`.dockerignore`） | `pnpm test tests/tools/deploy-assets.spec.ts tests/tools/docker-verify.spec.ts` + `pnpm test:checks` | `--quick`（compose/Caddy）；改构建链/入口/升 pin → [verify-docker](../tools/deploy/verify-docker.ts) | `pre-push` 命中容器面仅打印提醒，不阻断 |
 | 文档 / 指针 | `pnpm verify`（md-links / bare-path / doc-budget） | [entry-probe-smoke](../checks/lanes/entry-probe.entry.ts)（入口链文档改动后） | — |
 
 **按面触发（2026-11-13 起；2026-11-16 扩 coveredBy / fail-closed；2026-11-27 BUG-406/407 职责归位）**：pre-push 定位为免浏览器/免 `DSH_HOME` 的确定性安全网——无条件跑 `verify`，其余按出站改动面由 `planPrePush` 精准分派（docs-only 只跑 `verify`；代码/测试/探针跑受影响面检查 + 最多一次合并去重 vitest）。真入口面（`client-load`/`preset`/`replay`）解耦至开发收口 `source tools/dev/env.sh && pnpm smoke:surface` 与 `release:verify` 强制兜底；全量 `coverage:ratchet` 下沉至 `release:verify` / 每周 CI（`fresh-clone.yml` 另覆盖 `replay` 与 `channel-matrix`）/ 手动。**面成员与 `coveredBy` 唯一家 = [`tools/lib/core/asset-lanes.ts`](../tools/lib/core/asset-lanes.ts)，本文件不复述面表**。没有额外 lane 的面须用 `coveredBy` 申报由哪条无条件或按面步骤覆盖，且该步骤须真实加载/解析该面（`probes/**` = 按面 `test:spec` 跑入口图 spec）；未分类路径退出非零，另由 verify 的 `surface-coverage` 判红。`pnpm smoke:all` = 本地全量 keyless，每周 CI 跑 `--ci`；新增冒烟不登记 = `pnpm verify` 红。失败类→层决策表 = [failure-classes.md](failure-classes.md)；资产盘子 = [CENSUS.generated.md](CENSUS.generated.md)（生成物）。
@@ -70,6 +71,7 @@ spec 清单 = 各区**目录本身**（DSH no-index 教义——清单随仓库�
 | **重放 lane（第三档，无 key）** | 现行 5 场景 ~14s | `replay-smoke`（默认跑全部 5 个 runnable 合成场景：`foundation-workspace` + `company-handbook-smoke` [CEO] + `company-vp-eng-prd-gate` + `company-cfo-signoff-surface` + `company-support-isolation`；三态活性门见 [replay-liveness](../notes/implemented/testing/2026-10-09-replay-scene-liveness.md)）——要起进程，不进 `pnpm test`。真页面车道 = `ui-scene-smoke`（自起实例，~40s） |
 | CLI 集成（keyless，需子进程） | 秒级 | `tsx checks/lanes/snapshot-motion.e2e.ts`（真实 CLI + 临时 fixture；不进 `pnpm test`） |
 | 发布与分发（无 key） | 分钟级 | `release-smoke`（构建→npm pack→干净 profile→plugin add→built 入口 boot 冒烟；合同 [release.md](../docs/contracts/release.md)） |
+| 容器交付（无 key，按需） | `--quick` ~2s；增量 ~20s；冷建分钟级 | `pnpm exec tsx tools/deploy/verify-docker.ts [--quick\|--no-cache]`（触发与边界见头注及 [deploy README](../tools/deploy/README.md)） |
 | 认证档（真模型） | 分钟级 | 按面选择（**逐个脚本的触发条件与成本见其头注「何时跑」**；`script-triggers` 门禁强制） |
 | 行为质量档（认证） | 分钟级 | `candidate-scan-eval` 已耗（语料移出本仓；产品 Agent 行为评估见 Eval 底座） |
 

@@ -18,7 +18,7 @@ Internet ──80/443──► company-s4-caddy (Caddy TLS, one site per seat)
 
 - **每个节点独立 origin**：DSH `browser-auth` 不认 `X-Forwarded-Proto`，所以不能用路径前缀把
   多节点揉在一个域名下；`Caddyfile` 为六个子域名分别发证、分别反代。
-- `compose.tls.yaml` 用 `ports: !reset []` 移除 base 的 node/hub loopback 端口；公网只暴露 Caddy。
+- `compose.tls.yaml` 用 `ports: !reset []` 移除 base 的 node/hub loopback 端口；公网只暴露 Caddy，并为 Hub 与六席显式设置 `restart: unless-stopped`（与本地 base `compose.yaml` 的 `restart: "no"` 解耦）。
 - Caddy 反代保留 `Host` 并关闭缓冲（`flush_interval -1`）；长连接/SSE 不积压。因后端使用内网明文 HTTP，
   DSH 签发的 30 天会话 Cookie 不含 `; Secure`，`Caddyfile` 的 `dsh_node` 片段用 Go RE2 安全的两步
   `header_down Set-Cookie` 幂等补写 `; Secure`，并下发 `Strict-Transport-Security`。80 端口仅用于

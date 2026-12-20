@@ -79,17 +79,33 @@ docker compose --env-file runtime/deploy/s4-local.env -f tools/deploy/compose.ya
 - `hub-entry.ts` 启动不回滚已有席位（BUG-764）；若 `.env` 与 Hub SQLite 不一致会打印漂移告警，必须走 `rotate-seat-tokens.ts`。
 - 仅修改 `.env` 不会吊销 DSH 30 天浏览器 Cookie；需配合 `--revoke-browser` / `--revoke-browser-only` 删除 `$DSH_HOME/.credentials.yaml` 下的 `client-connection/browser-session` 记录并重建容器。
 
+## 分档验收（日常免起 Docker）
+
+```sh
+# Tier 1（~2s）：只校验 base/cloud compose 配置与 Caddyfile validate/adapt，不构建业务镜像
+pnpm exec tsx tools/deploy/verify-docker.ts --quick
+
+# Tier 2（增量，命中 vendor 缓存时 ~20s）：Tier 1 + 镜像构建 + setup --check + 临时 Hub/CEO Web UI 首屏冒烟
+pnpm exec tsx tools/deploy/verify-docker.ts
+
+# Tier 2 冷构建（Dockerfile / .dockerignore / 升 vendor pin / 周频 Linux CI）
+pnpm exec tsx tools/deploy/verify-docker.ts --no-cache
+```
+
+- `verify-docker.ts` 不进 `pnpm test` 与 `pre-push`（命中容器面时 `pre-push` 只打印非阻塞提醒）；每次运行自动清理临时网络、容器与默认临时标签。
+- 业务/多席位协作/脚本错误分支优先走 `pnpm test`、`pnpm dev:team --with-hub` 与 `pnpm test:checks`（[deploy-scripts.test.ts](../../tests/checks/deploy-scripts.test.ts)），分层政策见 [docs/testing.md](../../docs/testing.md)。
+
 ## 环境与边界
 
 - `runtime/deploy/s4-local.env` 是唯一 token/API key 文件（0600、gitignored）；`prepare-env.ts` 仅用于首次生成，只写不打印。
-- `compose.yaml` **不写 TLS**，节点 `--host` 取容器 NIC IP，`--public-url`/`--trusted-host` 由 compose
+- `compose.yaml` **不写 TLS**，默认 `restart: "no"`（避免打开 Docker Desktop 时本地历史容器自动抢占端口与内存；云端 `cloud/compose.tls.yaml` 才设 `restart: unless-stopped`），节点 `--host` 取容器 NIC IP，`--public-url`/`--trusted-host` 由 compose
   env 传入；节点入口拒绝 `0.0.0.0`。
 - 公司脉搏默认关；需要 Hub 元数据面时在 env 设 `DSH_HUB_PULSE_SEATS=ceo,cfo`（只返回白名单席位，
   不含正文）；不设则 `GET /pulse` 404。
-- `Dockerfile` 在镜像内做 root + vendor 两套 `pnpm install`，再跑 `tools/dev/setup.ts --step vendor-runtime`
-  （调用 `vendor/dsh` `build:artifacts`，无 `.git` 时自动注入 `pin.ts` 的 `expectedSha`）与
-  `tools/dev/setup.ts --step pack && --check`；不复制 `node_modules` / `runtime` / `.git` 或宿主机已构建产物
-  （见根 `.dockerignore`）。
+- `Dockerfile` 按变更频率分层：先复制根锁文件、`packages/company-pack/package.json`、`setup.ts` 最小依赖与 `vendor/dsh`，
+  以 BuildKit pnpm store cache mount 装依赖并跑 `tools/dev/setup.ts --step vendor-runtime`（无 `.git` 时自动注入 `pin.ts` 的 `expectedSha`）；
+  最后再复制完整 `packages/` 与 `tools/` 跑 `tools/dev/setup.ts --step pack && --check`，改动业务代码无需重编 `vendor/dsh`。
+  不复制 `node_modules` / `runtime` / `.git` 或宿主机已构建产物（见根 `.dockerignore`）。
 - 镜像名 `dsh-company-s4:local`；容器名固定为 `company-s4-*`，**看名字就知道是谁**。
 - 若 `docker pull` 报 `docker-credential-desktop` 缺失：本机可用空临时 config + Docker Desktop socket：
   `DOCKER_CONFIG=/tmp/docker-empty-config DOCKER_HOST=unix://$HOME/.docker/run/docker.sock docker compose ...`

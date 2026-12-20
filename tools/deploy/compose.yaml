@@ -12,7 +12,7 @@ x-company-node: &company-node
     context: ../..
     dockerfile: tools/deploy/Dockerfile
   image: dsh-company-s4:local
-  restart: unless-stopped
+  restart: "no"
   networks: [company]
   depends_on:
     hub:
@@ -33,7 +33,7 @@ services:
       dockerfile: tools/deploy/Dockerfile
     image: dsh-company-s4:local
     container_name: company-s4-hub
-    restart: unless-stopped
+    restart: "no"
     command: ["node", "--import", "tsx/esm", "tools/deploy/hub-entry.ts"]
     environment:
       DSH_HUB_DB: /data/hub.sqlite

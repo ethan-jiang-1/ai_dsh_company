@@ -8,39 +8,46 @@
 
 services:
   hub:
+    restart: unless-stopped
     ports: !reset []
 
   ceo:
+    restart: unless-stopped
     ports: !reset []
     environment:
       DSH_NODE_PUBLIC_URL: https://${DSH_CEO_DOMAIN:?set DSH_CEO_DOMAIN}
       DSH_NODE_TRUSTED_HOSTS: ${DSH_CEO_DOMAIN:?set DSH_CEO_DOMAIN}
 
   cfo:
+    restart: unless-stopped
     ports: !reset []
     environment:
       DSH_NODE_PUBLIC_URL: https://${DSH_CFO_DOMAIN:?set DSH_CFO_DOMAIN}
       DSH_NODE_TRUSTED_HOSTS: ${DSH_CFO_DOMAIN:?set DSH_CFO_DOMAIN}
 
   cmo:
+    restart: unless-stopped
     ports: !reset []
     environment:
       DSH_NODE_PUBLIC_URL: https://${DSH_CMO_DOMAIN:?set DSH_CMO_DOMAIN}
       DSH_NODE_TRUSTED_HOSTS: ${DSH_CMO_DOMAIN:?set DSH_CMO_DOMAIN}
 
   vp-eng:
+    restart: unless-stopped
     ports: !reset []
     environment:
       DSH_NODE_PUBLIC_URL: https://${DSH_VP_ENG_DOMAIN:?set DSH_VP_ENG_DOMAIN}
       DSH_NODE_TRUSTED_HOSTS: ${DSH_VP_ENG_DOMAIN:?set DSH_VP_ENG_DOMAIN}
 
   vp-sales:
+    restart: unless-stopped
     ports: !reset []
     environment:
       DSH_NODE_PUBLIC_URL: https://${DSH_VP_SALES_DOMAIN:?set DSH_VP_SALES_DOMAIN}
       DSH_NODE_TRUSTED_HOSTS: ${DSH_VP_SALES_DOMAIN:?set DSH_VP_SALES_DOMAIN}
 
   coo:
+    restart: unless-stopped
     ports: !reset []
     environment:
       DSH_NODE_PUBLIC_URL: https://${DSH_COO_DOMAIN:?set DSH_COO_DOMAIN}

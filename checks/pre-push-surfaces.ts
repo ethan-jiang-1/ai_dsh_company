@@ -32,6 +32,7 @@ import {
   type SurfaceMatch,
   type VitestRunPlan,
 } from '../tools/lib/core/asset-lanes.ts'
+import { classifyDockerImpact } from '../tools/lib/dev/docker-verify.ts'
 import {
   checkIncrementalCoverage,
   indexCoverage,
@@ -168,6 +169,17 @@ const targetPaths = allLanes
 const { assets: matchedAssets, matches, covered, unseen } = selectSurfaces(targetPaths)
 const assets = allLanes ? [...SURFACE_LANE_ASSETS] : matchedAssets
 const plan = execPlan ? planPrePush(targetPaths) : null
+const dockerImpact = classifyDockerImpact(targetPaths)
+
+function printDockerReminder(): void {
+  if (dockerImpact.tier === 'none' || dockerImpact.recommendedCommand === undefined) return
+  const preview = dockerImpact.matched.slice(0, 3).join('、')
+  const more = dockerImpact.matched.length > 3 ? ` 等 ${String(dockerImpact.matched.length)} 处` : ''
+  console.log(
+    `pre-push docker: 提示——本次改动命中容器面（${dockerImpact.tier}：${preview}${more}），`
+    + `不阻断 push；收口请按需跑 \`${dockerImpact.recommendedCommand}\``,
+  )
+}
 
 const coveredByRule = new Map<string, SurfaceCoveredEntry & { count: number }>()
 for (const entry of covered) {
@@ -325,6 +337,7 @@ if (dryRun) {
     if (resolved.incrementalCoverageTargets.length > 0) {
       console.log(`pre-push plan: --dry-run incrementalCoverage = ${resolved.incrementalCoverageTargets.join('、')}`)
     }
+    printDockerReminder()
   }
   process.exit(unseen.length > 0 ? 1 : 0)
 }
@@ -415,6 +428,7 @@ if (plan !== null) {
       + '（发版前由 `pnpm release --verify` 强制执行）',
     )
   }
+  printDockerReminder()
 }
 
 const shouldRunLanes = !execPlan && (lanesOnly || assets.length > 0)

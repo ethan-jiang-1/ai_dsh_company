@@ -110,6 +110,9 @@ describe('资产 lane 注册表（空间完备）', () => {
     const teamFile = planPrePush(['tools/dev/team.ts'])
     expect(teamFile.steps).toContain('typecheck')
     expect(teamFile.targetedSpecs).toContain('tests/tools/team.spec.ts')
+    const dockerignore = planPrePush(['.dockerignore'])
+    expect(dockerignore.steps).toContain('test:spec')
+    expect(dockerignore.targetedSpecs).toContain('tests/tools/deploy-assets.spec.ts')
   })
 
   it('每个资产的文件名 = <name>.<suffix>.ts，且后缀在注册表里', () => {

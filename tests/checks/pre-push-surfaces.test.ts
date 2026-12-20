@@ -205,6 +205,14 @@ test('--exec-plan --dry-run：docs-only 走快速路径，代码/探针改动按
   const fullFallback = runPlan('vitest.config.ts')
   assert.equal(fullFallback.status, 0, fullFallback.stdout + fullFallback.stderr)
   assert.match(fullFallback.stdout, /vitest = full/, fullFallback.stdout)
+
+  const caddyReminder = runPlan('tools/deploy/cloud/Caddyfile')
+  assert.equal(caddyReminder.status, 0, caddyReminder.stdout + caddyReminder.stderr)
+  assert.match(caddyReminder.stdout, /pre-push docker:.*verify-docker\.ts --quick/, caddyReminder.stdout)
+
+  const dockerFullReminder = runPlan('tools/deploy/Dockerfile')
+  assert.equal(dockerFullReminder.status, 0, dockerFullReminder.stdout + dockerFullReminder.stderr)
+  assert.match(dockerFullReminder.stdout, /pre-push docker:.*（full：tools\/deploy\/Dockerfile）/, dockerFullReminder.stdout)
 })
 
 // 负例留证 2026-11-27（BUG-407）：把 localSurfacePaths 改回退化 HEAD~1..HEAD → 单 commit 仓报 bad object 崩红、

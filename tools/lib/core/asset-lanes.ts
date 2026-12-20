@@ -366,6 +366,11 @@ export const SURFACE_RULES: SurfaceRule[] = [
     why: 'lint / dup 配置文件改动 → 触发 lint + dup + 结构门禁',
   },
   {
+    globs: ['.dockerignore'],
+    coveredBy: ['test:spec', 'verify'],
+    why: '容器构建排除面由 deploy-assets.spec + 结构门禁覆盖；真镜像验收按需跑 tools/deploy/verify-docker.ts',
+  },
+  {
     // 2026-12-03：旧 runtime README 已退役并整树忽略，保留此处仅用于删档 diff 分类（同下方退役目录规则）。
     globs: ['market-index*.json', '_dist/**', 'runtime/harness-home/README.md', '.*'],
     coveredBy: ['verify'],
@@ -654,6 +659,7 @@ export function planPrePush(paths: readonly string[]): PrePushPlan {
       // BUG-831：部署与开发入口变动调度属主单测，避免跳过 deploy-assets / hub-backup / team / dev-instance。
       if (path.startsWith('tools/deploy/')) {
         targetedSpecs.add('tests/tools/deploy-assets.spec.ts')
+        targetedSpecs.add('tests/tools/docker-verify.spec.ts')
         targetedSpecs.add('tests/tools/hub-backup.spec.ts')
       } else if (path === 'tools/dev/team.ts') {
         targetedSpecs.add('tests/tools/team.spec.ts')
@@ -672,6 +678,11 @@ export function planPrePush(paths: readonly string[]): PrePushPlan {
       stepSet.add('test:spec')
       targetedSpecs.add('tests/repo/structure/entry-import-graph.spec.ts')
       if (path.startsWith('probes/lib/')) relatedFiles.add(path)
+      continue
+    }
+    if (path === '.dockerignore') {
+      stepSet.add('test:spec')
+      targetedSpecs.add('tests/tools/deploy-assets.spec.ts')
       continue
     }
     if (path === '.oxlintrc.json' || path === '.jscpd.json') {
