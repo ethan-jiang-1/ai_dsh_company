@@ -56,5 +56,5 @@ stop()
 - 材料性（[policy.md §P1-B](../../docs/policy.md#p1-b-缺陷材料性与修复自授权边界唯一定义家)）：**是**（owner-answer 事件交付契约）。
 
 ## 已修判定
-- `postHubNotice` 对 5xx/abort 传输失败做有界重试（最多 3 次、固定退避 150/450ms），同 `dedupKey` 幂等；不再只打一次日志就丢；
-- 回归用例模拟 fetch 先 503 后 200，断言最终成功送达（调用次数 > 1，同 dedupKey）。owner-answer 的跨请求持久可靠性另由 BUG-778 的 `pendingOwnerAnswers` 承接。
+- `postHubNotice` 对 5xx/abort 传输失败做有界重试（最多 3 次、固定退避 150/450ms），同 `dedupKey` 幂等；最终失败由 `postHubNoticeDurably` 写入 `.dsh-company/collaboration-notice-outbox.json`（按 dedupKey 去重、上限 100），duty-host 每 5s `flushHubNoticeOutbox` 重发；全部 `postHubNotice` 调用点（owner-answer、suggestion/receipt、duty-correction、request-signoff、signoff-receipt）走 durable；
+- 回归：fetch 先 503 后 200 同 dedupKey 成功；durable 失败入 outbox → 后续 flush 用同 dedupKey 送达并清空。

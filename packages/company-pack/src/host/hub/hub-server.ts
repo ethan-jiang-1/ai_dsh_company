@@ -245,7 +245,8 @@ async function handle(
     const wait = Math.min(queryNonNegativeInt(url.searchParams.get('wait'), 'wait', 0), maxWaitMs)
     const messages = await waitForInbox(store, auth.seat, since, wait, signal)
     if (signal.aborted) return
-    sendJson(response, 200, { ok: true, messages, cursor: messages.at(-1)?.seq ?? since })
+    const messagesWithInstance = messages.map(message => ({ ...message, hubInstanceId: store.instanceId }))
+    sendJson(response, 200, { ok: true, messages: messagesWithInstance, cursor: messages.at(-1)?.seq ?? since })
     return
   }
   if (path === '/messages/recover' && method === 'POST') {

@@ -15,8 +15,6 @@ export interface HubDutyWorkerOptions {
   readonly token: string
   readonly consult: (input: DutyConsultInput) => Promise<DutyConsultReply>
   readonly notice?: (message: HubMessageView) => void | boolean | Promise<void | boolean>
-  /** Called after one poll batch so the inbox can finish its seen-ID migration. */
-  readonly noticeBatchDone?: (cursor: number) => void | Promise<void>
   readonly initialCursor?: number
   readonly fetchImpl?: CompanyHubFetch
   readonly pollWaitMs?: number
@@ -115,33 +113,6 @@ export async function postHubNoticeDurably(
     }
     throw error
   }
-}
-
-/**
- * A legacy inbox only has `lastNoticeSeq`; before trusting it as proof that
- * seq≤watermark are old messages, verify the Hub still has a message at that
- * exact seq for this seat. A replaced/reset Hub (seq restarted) answers false,
- * so the watermark must not swallow its new low-seq notices.
- */
-export async function probeHubNoticeContinuity(options: {
-  readonly hubUrl: string
-  readonly hubToken: string
-  readonly seat: string
-  readonly lastNoticeSeq: number
-  readonly fetchImpl?: CompanyHubFetch
-}): Promise<boolean> {
-  if (options.lastNoticeSeq <= 0) return true
-  const fetchImpl: CompanyHubFetch = options.fetchImpl ?? defaultCompanyHubFetch
-  const base = options.hubUrl.replace(/\/+$/u, '')
-  const res = await fetchImpl(`${base}/messages?since=${String(options.lastNoticeSeq - 1)}&wait=0`, {
-    method: 'GET',
-    headers: { authorization: `Bearer ${options.hubToken}` },
-    signal: AbortSignal.timeout(5000),
-  })
-  if (!res.ok) throw new Error(`Hub messages probe failed: HTTP ${String(res.status)}`)
-  const payload = asRecord(await res.json())
-  if (payload?.ok !== true || !Array.isArray(payload.messages)) throw new Error('Hub messages probe response is invalid')
-  return payload.messages.some(message => asRecord(message)?.seq === options.lastNoticeSeq)
 }
 
 /** Retry one pass over durable notices; called by duty-host's 5s tick. */
@@ -260,13 +231,6 @@ async function runWorker(
     }
     if (blocked) await sleepWithSignal(100, signal)
     else if (messages.length === 0) await sleepWithSignal(10, signal)
-    if (!blocked && options.noticeBatchDone !== undefined) {
-      try {
-        await options.noticeBatchDone(cursor)
-      } catch (error) {
-        options.onError?.(error)
-      }
-    }
   }
 }
 

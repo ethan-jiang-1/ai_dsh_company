@@ -2,7 +2,7 @@
 //   引入有上限指数退避并在恢复后归零、stop 即刻中断等待后绿。
 // 负例留证 2026-12-20：BUG-791 —— postHubNotice 5xx 一次就丢关键回执；加有界重试后用同 dedupKey 送达。
 // 负例留证 2026-12-20：BUG-793 —— notice handler 返回 false 时 worker 仍推进 cursor，坏 inbox 下通知被跳。
-// 负例留证 2026-12-20：BUG-777 —— 旧 inbox 水位在换库 seq 回退时会吞新通知；加 Hub 连续性探针后红→绿。
+// 负例留证 2026-12-20：BUG-777 —— Hub 实例身份变化（换库）后 seq 回退会吞新通知；用持久 hubInstanceId 检测纪元后红→绿。
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -286,15 +286,16 @@ describe('hub-duty 边界/校验分支', () => {
     }
   })
 
-  it('BUG-777: Hub continuity probe checks the message at the legacy watermark', async () => {
-    const { probeHubNoticeContinuity } = await import('../../../packages/company-pack/src/host/company-node/hub-duty.ts')
-    const notice = store.postNotice({ from: 'cfo', to: 'ceo', threadKey: 't-probe', body: 'PROBE' })
-    expect(await probeHubNoticeContinuity({
-      hubUrl: server.url, hubToken: 'ceo-token', seat: 'ceo', lastNoticeSeq: notice.seq,
-    })).toBe(true)
-    expect(await probeHubNoticeContinuity({
-      hubUrl: server.url, hubToken: 'ceo-token', seat: 'ceo', lastNoticeSeq: notice.seq + 100,
-    })).toBe(false)
+  it('BUG-777: Hub /messages carries a persistent instance id for epoch detection', async () => {
+    const notice = store.postNotice({ from: 'cfo', to: 'ceo', threadKey: 't-instance', body: 'PROBE' })
+    const res = await fetch(`${server.url}/messages?since=0&wait=0`, {
+      headers: { authorization: 'Bearer ceo-token' },
+    })
+    const body = await res.json() as { readonly messages?: readonly { readonly id?: string; readonly hubInstanceId?: string }[] }
+    expect(body.messages?.find(item => item.id === notice.id)?.hubInstanceId).toBe(store.instanceId)
+    const other = new HubStore({ dbPath: ':memory:', companyId: 'co' })
+    expect(other.instanceId).not.toBe(store.instanceId)
+    other.close()
   })
 
 })

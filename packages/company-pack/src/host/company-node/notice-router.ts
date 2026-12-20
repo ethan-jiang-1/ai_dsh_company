@@ -29,8 +29,6 @@ export interface RouteHubNoticeInput {
   readonly deliverOwnerAnswer: (message: HubMessageView, text: string) => void | boolean
   readonly nowIso?: string
   readonly onInboxProblem?: (reason: string) => void
-  /** Only a verified same-Hub legacy watermark may skip seq≤watermark as already handled. */
-  readonly legacyNoticeContinuity?: boolean
 }
 
 export function routeIncomingHubNotice(input: RouteHubNoticeInput): boolean {
@@ -41,17 +39,18 @@ export function routeIncomingHubNotice(input: RouteHubNoticeInput): boolean {
       input.onInboxProblem?.(state.reason)
       return false
     }
-    if (state.kind === 'ok' && noticeAlreadySeen(state.snapshot, input.message.id)) return true
-    if (state.kind === 'ok' && !state.snapshot.seenNoticeIdsSeeded && input.legacyNoticeContinuity === true
-      && input.message.seq > 0 && input.message.seq <= state.snapshot.lastNoticeSeq) {
-      // One-time migration from a pre-seenNoticeIds inbox: the old watermark is
-      // the only proof those messages were already processed. Record their IDs
-      // so later seq resets (with new IDs) can still be delivered.
-      updateCollaborationInbox(input.workspace, (current) => {
-        const advanced = advanceNoticeSeq(current, input.message.seq, input.message.id)
-        return advanced === current ? current : { ...advanced, seenNoticeIdsSeeded: current.seenNoticeIdsSeeded }
-      })
-      return true
+    if (state.kind === 'ok') {
+      const epoch = input.message.hubInstanceId
+      if (epoch !== undefined && state.snapshot.hubInstanceId !== epoch) {
+        // Hub was replaced/reset (or this is a pre-epoch snapshot whose old
+        // instance is unknowable): treat its low seqs as new, never as old
+        // history. Keeping the old seen IDs would drop re-used dedup IDs.
+        updateCollaborationInbox(input.workspace, current => current.hubInstanceId === epoch
+          ? current
+          : { ...current, hubInstanceId: epoch, seenNoticeIds: [], lastNoticeSeq: 0 })
+      } else if (noticeAlreadySeen(state.snapshot, input.message.id)) {
+        return true
+      }
     }
   }
   routeIncomingHubNoticeInner(input, hasWorkspace)

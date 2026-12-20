@@ -25,11 +25,11 @@ import {
 } from './duty-agent.ts'
 import { DutyShell } from './duty-shell.ts'
 import { DUTY_WORKSPACE_DIRNAME } from './duty-sessions.ts'
-import { flushHubNoticeOutbox, postHubNoticeDurably, probeHubNoticeContinuity, startHubDutyWorker } from './hub-duty.ts'
+import { flushHubNoticeOutbox, postHubNoticeDurably, startHubDutyWorker } from './hub-duty.ts'
 import { startHubDocsBridge } from './hub-docs.ts'
 import { refreshCompanyPulseIfEnabled } from './hub-pulse-sync.ts'
 import { startOwnerAnswerRelay } from './owner-answer-relay.ts'
-import { markNoticeSeenMigrationComplete, readCollaborationInboxState, updateCollaborationInbox } from './collaboration-inbox-store.ts'
+import { updateCollaborationInbox } from './collaboration-inbox-store.ts'
 import { deliverPendingOwnerAnswers, routeIncomingHubNotice } from './notice-router.ts'
 import { encodeHubNoticePayload, upsertDutyAnsweredEntry } from '../../lib/company/collaboration-inbox.ts'
 import { COMPANY_HUB_TOKEN_ENV, COMPANY_NODE_TOKEN_ENV } from './provider.ts'
@@ -156,7 +156,6 @@ export function registerDutyConsultHost(ctx: Context, options: RegisterDutyConsu
       })
       if (hub !== undefined) {
         let lastInboxProblem = ''
-        let legacyNoticeContinuity: boolean | undefined
         scope.effect(() => {
           const worker = startHubDutyWorker({
             seat: self,
@@ -182,38 +181,12 @@ export function registerDutyConsultHost(ctx: Context, options: RegisterDutyConsu
               }
               return reply
             },
-            noticeBatchDone: (cursor) => {
-              markNoticeSeenMigrationComplete(options.ownerWorkspace, cursor)
-            },
-            notice: async (message) => {
-              if (legacyNoticeContinuity === undefined) {
-                const state = readCollaborationInboxState(options.ownerWorkspace)
-                if (state.kind === 'ok' && !state.snapshot.seenNoticeIdsSeeded && state.snapshot.lastNoticeSeq > 0) {
-                  try {
-                    legacyNoticeContinuity = await probeHubNoticeContinuity({
-                      hubUrl: hub.url,
-                      hubToken,
-                      seat: self,
-                      lastNoticeSeq: state.snapshot.lastNoticeSeq,
-                    })
-                  } catch {
-                    return false
-                  }
-                  if (!legacyNoticeContinuity) {
-                    updateCollaborationInbox(options.ownerWorkspace, current => current.seenNoticeIdsSeeded
-                      ? current
-                      : { ...current, lastNoticeSeq: 0, seenNoticeIdsSeeded: true })
-                  }
-                } else {
-                  legacyNoticeContinuity = true
-                }
-              }
+            notice: (message) => {
               return routeIncomingHubNotice({
                 workspace: options.ownerWorkspace,
                 self,
                 message,
                 deliverOwnerAnswer: (msg, text) => deliverOwnerAnswerNotice(ctx, services, msg, text),
-                ...(legacyNoticeContinuity ? { legacyNoticeContinuity: true } : {}),
                 onInboxProblem: (reason: string) => {
                   if (reason === lastInboxProblem) return
                   lastInboxProblem = reason

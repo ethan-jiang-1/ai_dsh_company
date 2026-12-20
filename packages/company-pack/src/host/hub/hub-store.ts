@@ -2,7 +2,7 @@
  * S2 Hub durable state (node:sqlite): seats, messages, docs.
  * The store is synchronous and transport-free; HTTP/auth wrappers live in hub-server.ts.
  */
-import { createHash } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { DatabaseSync, type SQLOutputValue } from 'node:sqlite'
 import { sharedDocOwner } from '../../lib/company/shared-doc-paths.ts'
 import { isRoleId } from '../../lib/shared/role-copy.ts'
@@ -55,6 +55,8 @@ export interface HubMessageView {
   readonly kind: HubMessageKind
   readonly state: HubMessageState
   readonly body: string
+  /** Present on HTTP inbox responses; lets clients detect a replaced Hub DB. */
+  readonly hubInstanceId?: string
   readonly attempt?: number
   readonly promptHash?: string
   readonly parentId?: string
@@ -140,6 +142,8 @@ export class HubStore {
   private readonly db: DatabaseSync
   private readonly companyId: string
   private readonly now: () => number
+  /** Stable per Hub database; a reset/replaced DB gets a new value. */
+  readonly instanceId: string
 
   constructor(options: HubStoreOptions) {
     this.companyId = options.companyId
@@ -150,6 +154,9 @@ export class HubStore {
     this.db.exec('PRAGMA journal_mode = WAL')
     this.db.exec(SCHEMA)
     this.ensurePulseOptInColumn()
+    this.db.prepare('INSERT OR IGNORE INTO hub_meta (key, value) VALUES (?, ?)').run('instanceId', randomUUID())
+    const instanceRow = this.db.prepare('SELECT value FROM hub_meta WHERE key = ?').get('instanceId')
+    this.instanceId = instanceRow === undefined ? '' : String(instanceRow.value)
   }
 
   private ensurePulseOptInColumn(): void {
@@ -627,6 +634,10 @@ function isNil(value: unknown): value is null | undefined {
 }
 
 const SCHEMA = `
+CREATE TABLE IF NOT EXISTS hub_meta (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS seats (
   company_id TEXT NOT NULL,
   seat TEXT NOT NULL,

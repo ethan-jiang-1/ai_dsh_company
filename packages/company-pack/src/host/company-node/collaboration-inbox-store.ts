@@ -57,13 +57,3 @@ export function updateCollaborationInbox(
 }
 
 
-/** Called by hub-duty after a poll batch: old snapshots seed seen IDs via the legacy watermark. */
-export function markNoticeSeenMigrationComplete(workspace: string, cursor: number): void {
-  if (workspace.trim() === '') return
-  const state = readCollaborationInboxState(workspace)
-  if (state.kind !== 'ok' || state.snapshot.seenNoticeIdsSeeded) return
-  if (cursor < state.snapshot.lastNoticeSeq) return
-  updateCollaborationInbox(workspace, current => current.seenNoticeIdsSeeded
-    ? current
-    : { ...current, seenNoticeIdsSeeded: true })
-}

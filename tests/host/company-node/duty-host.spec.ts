@@ -121,17 +121,22 @@ const H = vi.hoisted(() => ({
   listThrows: false,
 }))
 
-vi.mock('../../../packages/company-pack/src/host/company-node/hub-duty.ts', () => ({
-  postHubNotice: vi.fn(async (input: PostNoticeInputLike) => {
+vi.mock('../../../packages/company-pack/src/host/company-node/hub-duty.ts', () => {
+  const post = vi.fn(async (input: PostNoticeInputLike) => {
     H.postNoticeInputs.push(input)
     if (H.postNoticeThrows) throw new Error('notice failed')
     return { id: 'n-1' }
-  }),
-  startHubDutyWorker: vi.fn((options: WorkerOptionsLike) => {
-    H.workerOptions = options
-    return { stop: async () => { H.workerStops += 1 } }
-  }),
-}))
+  })
+  return {
+    postHubNotice: post,
+    postHubNoticeDurably: post,
+    flushHubNoticeOutbox: vi.fn(async () => 0),
+    startHubDutyWorker: vi.fn((options: WorkerOptionsLike) => {
+      H.workerOptions = options
+      return { stop: async () => { H.workerStops += 1 } }
+    }),
+  }
+})
 
 vi.mock('../../../packages/company-pack/src/host/company-node/hub-docs.ts', () => ({
   startHubDocsBridge: vi.fn((options: DocsOptionsLike) => {

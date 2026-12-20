@@ -14,7 +14,6 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
-  markNoticeSeenMigrationComplete,
   readCollaborationInbox,
   updateCollaborationInbox,
   writeCollaborationInbox,
@@ -322,51 +321,57 @@ describe('2B-2 collaboration inbox store & notice router', () => {
     expect(deliverOwnerAnswer).not.toHaveBeenCalled()
   })
 
-  it('BUG-777: legacy inbox (watermark, no seen IDs) skips old notices then resumes on new IDs', () => {
-    const workspace = mkdtempSync(join(tmpdir(), 'dsh-notice-legacy-'))
-    roots.push(workspace)
-    mkdirSync(join(workspace, '.dsh-company'), { recursive: true })
-    const file = join(workspace, '.dsh-company/collaboration-inbox.json')
-    writeFileSync(file, JSON.stringify({
-      v: 1, lastNoticeSeq: 500, dutyAnswered: [], suggestions: [], outboundSuggestions: [],
-      signoffRequests: [], outboundSignoffs: [], corrections: [],
-    }))
-    const deliverOwnerAnswer = vi.fn()
-    const oldNotice = msg(100, 'notice_legacy_old_owner', 'cfo', 'ceo', 'old-root', 'OLD ANSWER')
-    routeIncomingHubNotice({ workspace, self: 'ceo', message: oldNotice, deliverOwnerAnswer, legacyNoticeContinuity: true })
-    expect(deliverOwnerAnswer).not.toHaveBeenCalled()
-    expect(readCollaborationInbox(workspace).seenNoticeIds).toContain('notice_legacy_old_owner')
-    expect(readCollaborationInbox(workspace).seenNoticeIdsSeeded).toBe(false)
-
-    markNoticeSeenMigrationComplete(workspace, 100)
-    expect(readCollaborationInbox(workspace).seenNoticeIdsSeeded).toBe(false)
-    markNoticeSeenMigrationComplete(workspace, 500)
-    expect(readCollaborationInbox(workspace).seenNoticeIdsSeeded).toBe(true)
-
-    const fresh = msg(1, 'notice_legacy_new_owner', 'cfo', 'ceo', 'new-root', 'FRESH ANSWER')
-    routeIncomingHubNotice({ workspace, self: 'ceo', message: fresh, deliverOwnerAnswer })
-    expect(deliverOwnerAnswer).toHaveBeenCalledTimes(1)
-    expect(deliverOwnerAnswer.mock.calls[0]?.[1]).toBe('FRESH ANSWER')
-  })
-
-  it('BUG-777: legacy inbox + Hub seq reset (probe false) delivers new seq1 notice instead of swallowing it', () => {
-    const workspace = mkdtempSync(join(tmpdir(), 'dsh-notice-legacy-reset-'))
+  it('BUG-777: legacy inbox without Hub instance identity treats seq1 as new epoch', () => {
+    const workspace = mkdtempSync(join(tmpdir(), 'dsh-notice-legacy-epoch-'))
     roots.push(workspace)
     mkdirSync(join(workspace, '.dsh-company'), { recursive: true })
     writeFileSync(join(workspace, '.dsh-company/collaboration-inbox.json'), JSON.stringify({
       v: 1, lastNoticeSeq: 500, dutyAnswered: [], suggestions: [], outboundSuggestions: [],
       signoffRequests: [], outboundSignoffs: [], corrections: [],
     }))
-    const deliverOwnerAnswer = vi.fn()
     routeIncomingHubNotice({
-      workspace, self: 'ceo', deliverOwnerAnswer,
-      message: msg(1, 'notice_legacy_reset_new', 'cfo', 'ceo', 't', encodeHubNoticePayload({
-        kind: 'signoff-request', requestId: 'r-legacy-reset', line: 'Margin', summary: 'Approve',
-      })),
+      workspace, self: 'ceo', deliverOwnerAnswer: vi.fn(),
+      message: {
+        ...msg(1, 'notice_legacy_epoch_new', 'cfo', 'ceo', 't', encodeHubNoticePayload({
+          kind: 'signoff-request', requestId: 'r-legacy-epoch', line: 'Margin', summary: 'Approve',
+        })),
+        hubInstanceId: 'hub-a',
+      },
     })
     const inbox = readCollaborationInbox(workspace)
-    expect(inbox.signoffRequests.map(item => item.requestId)).toEqual(['r-legacy-reset'])
-    expect(inbox.seenNoticeIdsSeeded).toBe(true)
+    expect(inbox.signoffRequests.map(item => item.requestId)).toEqual(['r-legacy-epoch'])
+    expect(inbox.hubInstanceId).toBe('hub-a')
+    expect(inbox.seenNoticeIds).toContain('notice_legacy_epoch_new')
+  })
+
+  it('BUG-777: Hub instance change resets seen IDs even when the new Hub reaches the old watermark seq', () => {
+    const workspace = mkdtempSync(join(tmpdir(), 'dsh-notice-instance-change-'))
+    roots.push(workspace)
+    mkdirSync(join(workspace, '.dsh-company'), { recursive: true })
+    writeCollaborationInbox(workspace, {
+      ...EMPTY_COLLABORATION_INBOX,
+      hubInstanceId: 'hub-a',
+      lastNoticeSeq: 3,
+      seenNoticeIds: ['old-notice'],
+    })
+    routeIncomingHubNotice({
+      workspace, self: 'ceo', deliverOwnerAnswer: vi.fn(),
+      message: { ...msg(2, 'old-notice', 'cfo', 'ceo', 't', 'OLD'), hubInstanceId: 'hub-a' },
+    })
+    expect(readCollaborationInbox(workspace).signoffRequests).toEqual([])
+    routeIncomingHubNotice({
+      workspace, self: 'ceo', deliverOwnerAnswer: vi.fn(),
+      message: {
+        ...msg(3, 'notice_new_epoch_3', 'cfo', 'ceo', 't', encodeHubNoticePayload({
+          kind: 'signoff-request', requestId: 'r-new-epoch-3', line: 'Margin', summary: 'Approve',
+        })),
+        hubInstanceId: 'hub-b',
+      },
+    })
+    const inbox = readCollaborationInbox(workspace)
+    expect(inbox.signoffRequests.map(item => item.requestId)).toEqual(['r-new-epoch-3'])
+    expect(inbox.hubInstanceId).toBe('hub-b')
+    expect(inbox.seenNoticeIds).toEqual(['notice_new_epoch_3'])
   })
 
 })

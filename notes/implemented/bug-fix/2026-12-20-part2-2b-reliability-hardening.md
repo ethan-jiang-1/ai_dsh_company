@@ -23,7 +23,7 @@ Status: implemented
 ## 决定
 
 1. **Hub docs 以 tombstone 和显式冲突为契约**：pull 对 `deleted:true` 删除本地投影，push 不把本地旧副本推回；409 或任意推送失败阻塞该 path 的 pull，保留本地字节并 `onError`；同一份冲突在本地文件改变前不反复 auto-resolve。逐文件 try/catch，任何单文件失败不阻塞其余文档；`writeTextInside` 返回 false 要报告，不再静默成功。
-2. **通知以消息身份去重、以本地持久待投递处理离线**：inbox 增加 `seenNoticeIds`（2000 个上限），`routeIncomingHubNotice` 先查 ID 命中，再清掉旧的 seq≤水位 skip（水位仅保留为诊断/序号推进）；旧快照缺 `seenNoticeIds` 时用 `seenNoticeIdsSeeded=false` 与旧水位做一次性迁移（seq≤水位只播种 ID 不投递，worker 批次结束 `noticeBatchDone` 在 cursor≥水位后 `markNoticeSeenMigrationComplete`），迁移完成后 seq 回退的新 ID 仍会投递。坏 JSON / 未知 v 状态必须由 `readCollaborationInboxState` 辨为 invalid，route 返回 `false`，hub-duty worker 不推进 cursor 并 100ms 退避重试，不再把坏文件当空快照重放。owner-answer 投递失败（回调返回 false）入 `pendingOwnerAnswers`，duty-host 每 3s `deliverPendingOwnerAnswers` 重试成功才删。`postHubNotice` 对 5xx/传输错误做有界 3 次重试（同 dedupKey，Hub 侧幂等）；最终失败再由 `postHubNoticeDurably` 写入 `.dsh-company/collaboration-notice-outbox.json`（按 dedupKey 去重、最多 100 条），duty-host 每 5s `flushHubNoticeOutbox` 重发；所有 `postHubNotice` 调用点（owner-answer、suggestion/receipt、duty-correction、request-signoff、signoff-receipt）均走 durable。
+2. **通知以消息身份去重、以持久 Hub 实例身份判纪元**：inbox 增加 `seenNoticeIds`（2000 个上限）与 `hubInstanceId`；`HubStore` 把随机 `instanceId` 持久在 `hub_meta`（同 DB 重启稳定，换库重置），`/messages` 每条消息带 `hubInstanceId`。`routeIncomingHubNotice` 见到不同 `hubInstanceId`（或旧快照没有它）就清空 `seenNoticeIds`/`lastNoticeSeq` 并记新 id，只有同一 epoch 才按 ID 去重；不再用 seq 水位 skip。**边界**：旧 inbox 没有 `hubInstanceId`，无法证明与当前 Hub 同一纪元，首次消息按新纪元保守处理（可能重放旧历史一次；不再用不可靠的 seq 探针）。坏 JSON / 未知 v 状态必须由 `readCollaborationInboxState` 辨为 invalid，route 返回 `false`，hub-duty worker 不推进 cursor 并 100ms 退避重试，不再把坏文件当空快照重放。owner-answer 投递失败（回调返回 false）入 `pendingOwnerAnswers`，duty-host 每 3s `deliverPendingOwnerAnswers` 重试成功才删。`postHubNotice` 对 5xx/传输错误做有界 3 次重试（同 dedupKey，Hub 侧幂等）；最终失败再由 `postHubNoticeDurably` 写入 `.dsh-company/collaboration-notice-outbox.json`（按 dedupKey 去重、最多 100 条），duty-host 每 5s `flushHubNoticeOutbox` 重发；所有 `postHubNotice` 调用点（owner-answer、suggestion/receipt、duty-correction、request-signoff、signoff-receipt）均走 durable。
 3. **把 row 身份统一到 consult：** `deriveFourBuckets` 不再按 `dutySessionId` 折叠 `needs-owner`，允许 `escalation` attention 入桶；`duty-correct` 先按 `consultId` 定位，只有唯一 `dutySessionId` 命中才兼容旧输入，多条则明确报 ambiguous；HQ 的 `correctingConsultId` 与 data 属性全部用 consultId。owner-answer relay 也写本地 `dutyAnswered`（保留原 `promptSummary`），与 DutyShell 内存路径同效。
 4. **inbox 有界：** `boundCollaborationInbox` 截断所有超 4000 字符的字符串（尾部加 `…`），并在序列化超过 1,000,000 字节时丢弃最旧条目；`writeCollaborationInbox` 统一走该函数；`company-hq` 读失败/截断时显示 `data-hq-inbox-problem` 错误态（四桶为空态），不再把它当正常空态；`workspaceFileExists` 存在性探针区分“缺文件”（正常空态）与“存在但读失败/too-large”（`unreadable` 错误态）。
 5. **签字请求的身份与回执可追：** HQ 预填 prompt 增加 `[signoff-request: <requestId>]`；`extractSignoffRequestId` 与 `matchOpenSignoffRequest` 优先按 requestId 命中，否则仅在 slug/line 唯一时匹配；歧义/过期 requestId 返回 `decision:'request-unmatched'`（不写记录、不发回执、不假成功），无关 slug 的本地签字仍可写本地记录。inbox 增加 `outboundSignoffs`，`request-signoff` 成功即记 sent，`signoff-receipt` 同时更新 incoming 与 outbound 的 decided/decision/path；HQ 的桶 4 展示 outbound 列表。`request-signoff` 的 `--slug` 改为尾置（line 之后）并以 `::` 为值边界，parser 拒绝含空格/旧前缀，UI 也发送前校验；损坏 seat table fail-closed。
@@ -32,7 +32,8 @@ Status: implemented
 
 ## 备选方案
 
-- **给 Hub 加持久 epoch，继续用 seq 水位**：需要数据库 schema/迁移，且在备份恢复时 epoch 与 seq 可能一起回退；改用已处理的 notice ID 是更小的身份判据。代价是已见过 ID 列表有上限（2000）。
+- **用旧的 lastNoticeSeq + 连续性探针（检查 seq 处仍有消息）判同一 Hub**：被否——新 Hub 长到同一 seq 会假命中；改为 HubStore 持久随机 `instanceId` 并随 `/messages` 下发。旧 inbox 没有 instanceId 时无法证明同一纪元，按新纪元保守处理。
+- **只用 seenNoticeIds、完全不做旧快照迁移**：会让旧 inbox 升级首轮按新纪元重放历史；接受并写入后果，不假装有足够身份信息。
 - **通知只做内存重试、不做持久 outbox**：初版更小，但 Hub 短暂不可达超过重试窗口后 owner-answer/回执仍永久丢；最终加 `hub-notice-outbox`（不存 token，flush 用调用方凭据），按 dedupKey 幂等重发。
 - **409 后把远端写入本地冲突副本**：需要新的冲突文件/UI；本轮保留本地字节并停在冲突态，等用户改本地或后续处理，绝不静默覆写。
 - **duty-correct 继续只用 dutySessionId**：多 consult 同 session 必然歧义；以 consultId 为主键，唯一 dutySessionId 仅作兼容。
@@ -42,7 +43,7 @@ Status: implemented
 ## 后果
 
 - 买到：删除与冲突不再被静默吞掉；通知重放/丢失有 ID 去重与持久待投递；同一 duty 会话多条待答可见且可更正；签字可追到唯一请求与回执；脉搏的 consent 不再被旧 tick/重启静默翻面；inbox 不再靠 2 MiB 阈值把四桶清零；旧 adopted 记录升级后有名片。
-- 付出：inbox JSON 增加字段并在 1,000,000 字节/4000 字符处有损裁剪（最旧行丢弃）；`seenNoticeIds` 上限 2000（超量后旧通知可能被重新处理，属显式边界）；`postHubNotice` 最多 3 次尝试、增加少量延迟；409 冲突停在本地，需用户改本地或处理冲突——不会自动化合并。
+- 付出：inbox JSON 增加字段并在 1,000,000 字节/4000 字符处有损裁剪（最旧行丢弃）；同 epoch 的 `seenNoticeIds` 上限 2000（超量后旧通知可能被重新处理，属显式边界）；旧 inbox 无 `hubInstanceId` 时升级首轮可能重放历史一次；`postHubNotice` 最多 3 次尝试、增加少量延迟；409 冲突停在本地，需用户改本地或处理冲突——不会自动化合并。
 - 未覆盖：outbox flush 仅由 duty-host 的 5s tick 驱动（非多节点上下文只走调用内重试）；3 节点真 Docker / 真浏览器 / 真模型认证档未在本轮重跑（2A S4-cloud 仍 blocked）。
 - 不改变：`vendor/dsh/` 零字节；单机分支 DOM 与旧 `/deliverables audit` 行为不变；Hub 协议既有路径不变。
 

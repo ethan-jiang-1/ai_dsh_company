@@ -57,5 +57,6 @@ console.log({ requests: readCollaborationInbox(ws).signoffRequests.length, lastN
 - 材料性（[policy.md §P1-B](../../docs/policy.md#p1-b-缺陷材料性与修复自授权边界唯一定义家)）：**是**（跨节点协议/升级恢复契约）。
 
 ## 已修判定
-- Hub 序号回退/换库后，节点不会因旧的 `lastNoticeSeq` 丢掉新 notice：事件身份改用 `seenNoticeIds`（上限 2000）做去重，不再以 seq 比较作为唯一 skip；同一 message id 的重复投递仍跳过；
-- 新增“inbox lastNoticeSeq=500 + 新 Hub 消息 seq=1 的新 id”的回归用例红→绿（同一 id 重放仍被跳）。
+- `HubStore` 生成持久 `hubInstanceId`（`hub_meta`；同 DB 重启稳定、换库重置），`/messages` 每条消息带 `hubInstanceId`；inbox 记 `hubInstanceId`，不同 epoch（或旧快照无该字段）时清空 `seenNoticeIds`/`lastNoticeSeq` 并按新消息处理，同 epoch 才按 `seenNoticeIds` 去重（上限 2000）。不再用 seq 水位 skip；
+- 旧 inbox 没有 `hubInstanceId` 时无法证明同一纪元：按新纪元保守处理（已知边界：升级首轮可能重放历史一次）；旧水位不再作为跳过依据；
+- 新增同 epoch 新 id 即使 seq 小也投递、换 `hubInstanceId` 后新 Hub 恰好到达旧水位 seq 仍投递、旧 inbox 无实例 id 的 seq1 投递、同 id 重放仍跳过的回归。

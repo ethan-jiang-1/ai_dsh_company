@@ -155,7 +155,8 @@ export interface CollaborationInboxSnapshot {
   readonly corrections: readonly DutyCorrectionEntry[]
   readonly pendingOwnerAnswers: readonly PendingOwnerAnswerEntry[]
   readonly seenNoticeIds: readonly string[]
-  readonly seenNoticeIdsSeeded: boolean
+  /** Last Hub instance this inbox observed (optional on legacy snapshots). */
+  readonly hubInstanceId?: string
 }
 
 export const EMPTY_COLLABORATION_INBOX: CollaborationInboxSnapshot = Object.freeze({
@@ -169,7 +170,6 @@ export const EMPTY_COLLABORATION_INBOX: CollaborationInboxSnapshot = Object.free
   corrections: Object.freeze([]),
   pendingOwnerAnswers: Object.freeze([]),
   seenNoticeIds: Object.freeze([]),
-  seenNoticeIdsSeeded: true,
 })
 
 export function encodeHubNoticePayload(payload: HubNoticePayload): string {
@@ -371,8 +371,8 @@ export function advanceNoticeSeq(inbox: CollaborationInboxSnapshot, seq: number,
   if (noticeId !== undefined && noticeId !== '' && !seen.includes(noticeId)) {
     seen = [...seen, noticeId].slice(-SEEN_NOTICE_ID_LIMIT)
   }
-  if (nextSeq === inbox.lastNoticeSeq && seen === inbox.seenNoticeIds && inbox.seenNoticeIdsSeeded) return inbox
-  return { ...inbox, lastNoticeSeq: nextSeq, seenNoticeIds: seen, seenNoticeIdsSeeded: true }
+  if (nextSeq === inbox.lastNoticeSeq && seen === inbox.seenNoticeIds) return inbox
+  return { ...inbox, lastNoticeSeq: nextSeq, seenNoticeIds: seen }
 }
 
 export function noticeAlreadySeen(inbox: CollaborationInboxSnapshot, noticeId: string): boolean {
@@ -539,9 +539,7 @@ export function parseCollaborationInboxResult(raw: string | null | undefined): C
   const corrections = parseCorrectionsList(obj.corrections)
   const pendingOwnerAnswers = parsePendingOwnerAnswersList(obj.pendingOwnerAnswers)
   const seenNoticeIds = parseSeenNoticeIds(obj.seenNoticeIds)
-  const seenNoticeIdsSeeded = typeof obj.seenNoticeIdsSeeded === 'boolean'
-    ? obj.seenNoticeIdsSeeded
-    : Array.isArray(obj.seenNoticeIds) || seenNoticeIds.length > 0
+  const hubInstanceId = typeof obj.hubInstanceId === 'string' && obj.hubInstanceId !== '' ? obj.hubInstanceId : undefined
   return {
     ok: true,
     snapshot: boundCollaborationInbox({
@@ -555,7 +553,7 @@ export function parseCollaborationInboxResult(raw: string | null | undefined): C
       corrections,
       pendingOwnerAnswers,
       seenNoticeIds,
-      seenNoticeIdsSeeded,
+      ...(hubInstanceId === undefined ? {} : { hubInstanceId }),
     }),
   }
 }

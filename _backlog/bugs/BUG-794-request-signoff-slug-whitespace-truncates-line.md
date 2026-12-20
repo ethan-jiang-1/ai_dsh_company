@@ -47,5 +47,5 @@ console.log(parseDeliverablesRequestSignoff('request-signoff cfo --slug=alpha de
 - 材料性（[policy.md §P1-B](../../docs/policy.md#p1-b-缺陷材料性与修复自授权边界唯一定义家)）：**否**（解析/表单修复型）。
 
 ## 已修判定
-- UI 输入含空格 slug 时被 `isValidDeliverableSlug` 拒绝、`run` 不被调用并显示 invalid-slug 反馈；不会发出 `slug=alpha / line=deal ...` 的请求。
-- 新增 `company-hq.spec.ts` 的带空格 slug 回归（输入控件 + 发送按钮）。
+- `--slug` 改为尾置选项（`line --slug=<slug> :: summary`），parser 以 `::` 为界取整个 candidate 校验；旧前缀/内嵌空白被 `isValidDeliverableSlug` 拒绝并报 invalid slug；UI 同步尾置发送并在发送前校验、`run` 不被调用；不会发出 `slug=alpha / line=deal ...` 的请求。
+- 新增 parser 级（deliverables-command.spec.ts）与 UI 输入（company-hq.spec.ts）的带空格 slug 回归。

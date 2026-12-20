@@ -60,5 +60,5 @@ console.log({ bytes: statSync(p).size, over2MiB: statSync(p).size > 2 * 1024 * 1
 - 材料性（[policy.md §P1-B](../../docs/policy.md#p1-b-缺陷材料性与修复自授权边界唯一定义家)）：**是**（公开 UI 行为/数据上限契约）。
 
 ## 已修判定
-- 超大 suggestion 通知不会让 inbox 文件突破 vendor 2 MiB 读上限，或 UI 在超限时仍显示明确的错误态而非全部空；
-- 新增大 body suggestion 回归（至少覆盖 `COLLABORATION_INBOX_READ_LIMIT`/2 MiB 两阈值）。
+- `boundCollaborationInbox` 把超长文本截到 4000 字符并在序列化 >1,000,000 字节时丢最旧条目，`writeCollaborationInbox` 统一写有界快照；旧有超大文件读失败时，HQ 用 `workspaceFileExists` 探针区分“缺文件（正常空态）”与“存在但读失败（`data-hq-inbox-problem=unreadable` 错误态）”，不再静默全部空；
+- 新增 1,000,000 字节 bound 回归（collaboration-inbox.spec.ts）与 `ok:false + 文件存在` 的 HQ 错误态回归（company-hq.spec.ts）。
