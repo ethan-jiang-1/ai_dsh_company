@@ -47,6 +47,43 @@ interface SyncedDocBaseline {
   readonly deleted: boolean
 }
 
+/** Host-only durable pull/push baseline; never shared through sharedDocOwner. */
+const SYNC_STATE_REL = '.dsh-company/collaboration-docs-sync.json'
+/** When no durable baseline exists, only a clearly later local write is a recreation (avoid same-ms tombstone races). */
+const TOMBSTONE_RECREATION_SKEW_MS = 5000
+
+function loadSyncedBaselines(roots: readonly string[]): Map<string, SyncedDocBaseline> {
+  const map = new Map<string, SyncedDocBaseline>()
+  for (const root of roots) {
+    const read = readFileInsideState(root, join(root, SYNC_STATE_REL))
+    if (read.kind !== 'text') continue
+    try {
+      const parsed = asRecord(JSON.parse(read.text))
+      const docs = parsed?.v === 1 ? asRecord(parsed.docs) : undefined
+      if (!docs) continue
+      for (const [path, raw] of Object.entries(docs)) {
+        const row = asRecord(raw)
+        if (!row || typeof row.version !== 'number' || typeof row.sha256 !== 'string' || typeof row.deleted !== 'boolean') continue
+        map.set(`${root}\u0000${path}`, { version: row.version, sha256: row.sha256, deleted: row.deleted })
+      }
+    } catch {
+      // intentional-fallback: corrupt baseline is discarded; the next tick rebuilds it from observed sync state.
+    }
+  }
+  return map
+}
+
+function persistSyncedBaselines(roots: readonly string[], synced: ReadonlyMap<string, SyncedDocBaseline>): void {
+  for (const root of roots) {
+    const docs: Record<string, SyncedDocBaseline> = {}
+    const prefix = `${root}\u0000`
+    for (const [key, value] of synced) {
+      if (key.startsWith(prefix)) docs[key.slice(prefix.length)] = value
+    }
+    writeTextInside(root, join(root, SYNC_STATE_REL), `${JSON.stringify({ v: 1, docs })}\n`)
+  }
+}
+
 async function runBridge(
   options: HubDocsBridgeOptions,
   fetchImpl: CompanyHubFetch,
@@ -55,10 +92,16 @@ async function runBridge(
   const pollMs = options.pollMs ?? 1000
   const reported = new Set<string>()
   const conflicts = new Map<string, string>()
-  const synced = new Map<string, SyncedDocBaseline>()
+  const synced = loadSyncedBaselines(options.roots)
+  let lastSerialized = JSON.stringify([...synced.entries()].sort())
   while (!signal.aborted) {
     try {
       await syncOnce(options, fetchImpl, signal, reported, conflicts, synced)
+      const serialized = JSON.stringify([...synced.entries()].sort())
+      if (serialized !== lastSerialized) {
+        persistSyncedBaselines(options.roots, synced)
+        lastSerialized = serialized
+      }
     } catch (error) {
       if (isAborted(signal)) return
       options.onError?.(error)
@@ -81,12 +124,14 @@ async function syncOnce(
   const byPath = new Map(hubDocs.map(doc => [doc.path, doc]))
   const localOwned = new Map<
     string,
-    { readonly text: string; readonly mtimeMs: number; readonly sha256: string; readonly matchesPulled: boolean }
+    { readonly root: string; readonly text: string; readonly mtimeMs: number; readonly sha256: string; readonly matchesPulled: boolean }
   >()
+  const localSnapshot = new Map<string, { readonly mtimeMs: number; readonly sha256: string }>()
   for (const root of options.roots) {
     for (const file of listPlainTextFilesInside(root, join(root, '.dsh-company'))) {
-      if (sharedDocOwner(file.path) !== options.seat) continue
       const fileSha = sha256Text(file.text)
+      localSnapshot.set(`${root}\u0000${file.path}`, { mtimeMs: file.mtimeMs, sha256: fileSha })
+      if (sharedDocOwner(file.path) !== options.seat) continue
       const prevBaseline = synced.get(`${root}\u0000${file.path}`)
       const matchesPulled = prevBaseline !== undefined && !prevBaseline.deleted && prevBaseline.sha256 === fileSha
       const previous = localOwned.get(file.path)
@@ -95,8 +140,23 @@ async function syncOnce(
         if (!previous.matchesPulled && matchesPulled) continue
         if (previous.matchesPulled === matchesPulled && file.mtimeMs <= previous.mtimeMs) continue
       }
-      localOwned.set(file.path, { text: file.text, mtimeMs: file.mtimeMs, sha256: fileSha, matchesPulled })
+      localOwned.set(file.path, { root, text: file.text, mtimeMs: file.mtimeMs, sha256: fileSha, matchesPulled })
     }
+  }
+  const localWasRecreatedAfterTombstone = (path: string, hub: HubDocRecord): boolean => {
+    for (const root of options.roots) {
+      const current = readFileInsideState(root, join(root, path))
+      if (current.kind !== 'text') continue
+      const sha = sha256Text(current.text)
+      const baseline = synced.get(`${root}\u0000${path}`)
+      if (baseline == null) {
+        const st = localSnapshot.get(`${root}\u0000${path}`)
+        if (st !== undefined && st.mtimeMs > hub.updatedAt + TOMBSTONE_RECREATION_SKEW_MS) return true
+      } else if (baseline.deleted || baseline.sha256 !== sha) {
+        return true
+      }
+    }
+    return false
   }
   // A push that failed (409 conflict or any transport error) must not be
   // followed by a pull over the same path: that would silently discard the
@@ -107,11 +167,15 @@ async function syncOnce(
     // BUG-773 / BUG-811：未同步删除前绝不推回旧副本；一旦墓碑版本已在所有根清理落盘，
     // owner 后续重新创建的同名文件允许带 ifMatch 升版本重建。
     if (hub?.deleted === true) {
-      const tombstoneSynced = options.roots.every((root) => {
-        const prev = synced.get(`${root}\u0000${path}`)
-        return prev?.deleted === true && prev.version === hub.version
-      })
-      if (!tombstoneSynced) continue
+      // A local file whose content changed since its baseline (or which appeared
+      // after the Hub tombstone was observed) is an owner recreation: push it
+      // with If-Match rather than treating it as stale. Unchanged stale files
+      // still fall through to the pull-delete branch.
+      const baseline = synced.get(`${local.root}\u0000${path}`)
+      const recreated = baseline == null
+        ? local.mtimeMs > hub.updatedAt + TOMBSTONE_RECREATION_SKEW_MS
+        : baseline.deleted || baseline.sha256 !== local.sha256
+      if (!recreated) continue
     }
     const localSha = local.sha256
     if (conflicts.get(path) === localSha) {
@@ -173,17 +237,47 @@ async function syncOnce(
       reportOnce(options, reported, `${path}\u0000push:${errorText(error)}`, error)
     }
   }
+  // Owner deleted a previously synced file locally: propagate a Hub tombstone
+  // instead of letting the next pull resurrect it (BUG-841).
+  for (const doc of hubDocs) {
+    if (doc.deleted || blockedPull.has(doc.path) || sharedDocOwner(doc.path) !== options.seat) continue
+    const hasLocal = options.roots.some(root => readFileInsideState(root, join(root, doc.path)).kind === 'text')
+    if (hasLocal) continue
+    const baseline = options.roots.map(root => synced.get(`${root}\u0000${doc.path}`)).find(item => item !== undefined)
+    if (baseline == null || baseline.deleted || baseline.sha256 !== doc.sha256) continue
+    try {
+      const response = await fetchImpl(`${base}/docs/${encodeURIComponent(doc.path)}`, {
+        method: 'PUT',
+        headers: { ...auth, 'content-type': 'application/json', 'if-match': String(doc.version) },
+        body: JSON.stringify({ deleted: true, text: '' }),
+        signal,
+      })
+      if (!response.ok) throw new Error(`Hub docs local-delete push failed: HTTP ${String(response.status)}`)
+      const payload = asRecord(await response.json())
+      const saved = payload?.ok === true ? parseDoc(payload.doc, false) : undefined
+      if (saved == null) throw new Error('Hub docs local-delete response is invalid')
+      byPath.set(doc.path, saved)
+      for (const root of options.roots) {
+        synced.set(`${root}\u0000${doc.path}`, { version: saved.version, sha256: saved.sha256, deleted: true })
+      }
+    } catch (error) {
+      blockedPull.add(doc.path)
+      reportOnce(options, reported, `${doc.path}\u0000local-delete:${errorText(error)}`, error)
+    }
+  }
   hubDocs = await listHubDocs(fetchImpl, base, auth, signal)
   for (const doc of hubDocs) {
     if (blockedPull.has(doc.path)) continue
+    const owner = sharedDocOwner(doc.path)
+    // BUG-840：host-owned / 非白名单路径在墓碑分支前一律拒绝（纵深防御，不信任 Hub 覆写）。
+    if (doc.ownerSeat === 'host' || owner == null) continue
     if (doc.deleted) {
+      if (owner === options.seat && localWasRecreatedAfterTombstone(doc.path, doc)) {
+        blockedPull.add(doc.path)
+        continue
+      }
       for (const root of options.roots) {
         const key = `${root}\u0000${doc.path}`
-        const prev = synced.get(key)
-        if (prev?.deleted === true && prev.version === doc.version && sharedDocOwner(doc.path) === options.seat) {
-          // 已同步过该墓碑版本：保留 owner 后续新建文件，留待下轮 push 重建。
-          continue
-        }
         const problem = removeProjection(root, doc.path)
         if (problem !== null) {
           reportOnce(
@@ -198,10 +292,9 @@ async function syncOnce(
       }
       continue
     }
-    if (doc.ownerSeat === 'host') continue
-    if (sharedDocOwner(doc.path) === undefined) continue
     // 跳过本地哈希已完全匹配的文档，避免每秒重复 GET 与覆盖写入；并按 (root, path) 记录拉取前基线 SHA（BUG-811）。
     const pullBaselines = new Map<string, string>()
+    const isOwned = owner === options.seat
     const needsPullRoots = options.roots.filter((root) => {
       const current = readFileInsideState(root, join(root, doc.path))
       if (current.kind === 'text') {
@@ -210,14 +303,27 @@ async function syncOnce(
           synced.set(`${root}\u0000${doc.path}`, { version: doc.version, sha256: doc.sha256, deleted: false })
           return false
         }
+        if (isOwned) {
+          const snap = localSnapshot.get(`${root}\u0000${doc.path}`)
+          if (snap == null || snap.sha256 !== currentSha) {
+            blockedPull.add(doc.path)
+            return false
+          }
+        }
         pullBaselines.set(root, currentSha)
+      } else if (isOwned) {
+        const snap = localSnapshot.get(`${root}\u0000${doc.path}`)
+        if (snap !== undefined) {
+          // File vanished mid-sync (local delete); let the next tick propagate tombstone.
+          blockedPull.add(doc.path)
+          return false
+        }
       }
       return true
     })
     if (needsPullRoots.length === 0) continue
     try {
       const text = await getHubDocText(fetchImpl, base, auth, doc.path, signal)
-      const isOwned = sharedDocOwner(doc.path) === options.seat
       for (const root of needsPullRoots) {
         // BUG-811：写回前按该 root 自身基线哈希复检；若 owner 在异步 GET 窗口并发修改了本地文件，跳过覆写留待下轮 push。
         if (isOwned) {

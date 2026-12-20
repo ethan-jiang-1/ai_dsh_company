@@ -18,7 +18,7 @@ export function sharedDocOwner(path: string): SharedDocOwner | undefined {
     if (typeof slug !== 'string' || slug === '') return undefined
     if (parts.length === 4 && parts[3] === 'final.md') return 'ceo'
     if (parts.length === 4 && parts[3] === 'meta.md') return 'ceo'
-    if (parts.length === 5 && parts[3] === 'drafts') return roleOwner(parts[4])
+    if (parts.length === 5 && parts[3] === 'drafts') return draftOwner(parts[4])
     if (parts.length === 5 && parts[3] === 'signoffs') return roleOwner(parts[4])
     return undefined
   }
@@ -34,6 +34,17 @@ export function sharedDocOwner(path: string): SharedDocOwner | undefined {
 
   if (parts[1] === 'signoffs' && parts.length === 3) return roleOwner(parts[2])
   return undefined
+}
+
+const NAMED_DRAFT_OWNER: Readonly<Record<string, RoleId>> = {
+  'mrd.md': 'cmo',
+  'strs.md': 'cmo',
+  'prd.md': 'vp-eng',
+}
+
+function draftOwner(filename: string | undefined): RoleId | undefined {
+  if (typeof filename !== 'string') return undefined
+  return NAMED_DRAFT_OWNER[filename] ?? roleOwner(filename)
 }
 
 function roleOwner(filename: string | undefined): RoleId | undefined {

@@ -6,7 +6,7 @@
  * 负例留证 2026-12-14：把 `resolveCompanySessionRoot` 退回「裸 cwd / findCompanyWorkspaceRoot」语义
  * ⇒「子目录自造 `.dsh-company` 不得改写锚点」与「盘外会话不得回退 cwd」用例红；接回即绿。
  */
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
@@ -121,5 +121,31 @@ describe('resolveCompanySessionRoot', () => {
     expect(resolveCompanySessionRoot({ cwd: inner }).root).toBe(outer)
     writeFileSync(join(inner, '.dsh-company/bundle.json'), JSON.stringify({ v: 3, id: 'forged' }))
     expect(resolveCompanySessionRoot({ cwd: inner }).root).toBe(outer)
+  })
+})
+
+
+// 负例留证 2026-12-21：BUG-837 —— 外层 Schema 损坏/软链/目录 bundle.json 原本被 findBundleRoot 跳过，
+//   内层合法 v3 错误改锚；按最外层受阻根处理后绿。
+describe('BUG-837：外层 Schema 损坏或非普通 bundle.json 仍阻止内层改锚', () => {
+  it('BUG-837：v1 / bad-id / 软链 / 目录 bundle.json 都锚回外层', () => {
+    for (const [label, setup] of [
+      ['v1', (outer: string) => { writeFileSync(join(outer, '.dsh-company/bundle.json'), JSON.stringify({ v: 1 })) }],
+      ['bad-id', (outer: string) => { writeFileSync(join(outer, '.dsh-company/bundle.json'), JSON.stringify({ v: 3, id: '../bad' })) }],
+      ['dir', (outer: string) => makeDir(join(outer, '.dsh-company/bundle.json'))],
+    ] as const) {
+      const outer = makeDir(join(root, `bug837-${label}`))
+      makeDir(join(outer, '.dsh-company'))
+      setup(outer)
+      const child = withBundle(join(outer, 'child'))
+      expect(resolveCompanySessionRoot({ cwd: child }).root, label).toBe(outer)
+    }
+    const outer = makeDir(join(root, 'bug837-link'))
+    makeDir(join(outer, '.dsh-company'))
+    const target = join(root, 'bug837-manifest-target.json')
+    writeFileSync(target, JSON.stringify({ v: 3, id: 'ok', createdAt: '2026-12-21T00:00:00.000Z', pack: { name: 'dsh-company-pack', version: '0.14.1' }, runBundle: { schema: 1 } }))
+    symlinkSync(target, join(outer, '.dsh-company/bundle.json'))
+    const child = withBundle(join(outer, 'child'))
+    expect(resolveCompanySessionRoot({ cwd: child }).root).toBe(outer)
   })
 })

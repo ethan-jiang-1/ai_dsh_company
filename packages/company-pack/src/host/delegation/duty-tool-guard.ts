@@ -14,6 +14,8 @@ import {
   dutyDraftWriteProblem,
   dutyToolDenialReason,
 } from '../company-node/duty-tools.ts'
+import { companyWriteBlockReason, companyWriteBlockReasonEn } from '../run-bundle/write-gate.ts'
+import { targetWorkspaceWriteBlockReason } from '../run-bundle/bundle-manifest.ts'
 
 /** 值班咨询/等待上限（秒），与 `duty-tools.ts` 保持单一事实源。 */
 export const DUTY_ASK_USER_TIMEOUT_MAX_SECONDS = DUTY_ASK_TIMEOUT_MAX_SECONDS
@@ -58,6 +60,12 @@ export function dutyToolDenyReason(
     && options.self !== undefined
     && options.dutyWorkspace !== undefined
   ) {
+    const blocked = companyWriteBlockReason()
+    if (blocked !== null) {
+      return `Duty draft writes paused: ${companyWriteBlockReasonEn() ?? blocked}`
+    }
+    const targetBlock = targetWorkspaceWriteBlockReason(options.dutyWorkspace)
+    if (targetBlock !== null) return targetBlock.en
     return dutyDraftWriteProblem(exec.arguments, options.self, options.dutyWorkspace)
   }
   const allowlistDenial = dutyToolDenialReason(toolName)

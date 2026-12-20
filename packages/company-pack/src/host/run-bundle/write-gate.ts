@@ -36,7 +36,8 @@ export function blockCompanyWrites(reason: string, reasonEn?: string, owner?: sy
 
 /** 恢复公司盘写（拿到 lease 时；带 `owner` 时仅清理自己持有的那把停写锁，BUG-477）。 */
 export function unblockCompanyWrites(owner?: symbol): void {
-  if (owner !== undefined && blockedOwner !== owner) return
+  if (owner == null && blockedOwner != null) return
+  if (owner !== undefined && blockedOwner !== null && blockedOwner !== owner) return
   blockedReason = null
   blockedReasonEn = null
   blockedOwner = null

@@ -33,3 +33,14 @@ describe('S2 shared docs 2B ownership', () => {
     }
   })
 })
+
+
+// 负例留证 2026-12-21：BUG-839 —— 草稿白名单只认 <role>.md 漏掉 mrd/prd/strs，多节点 PRD 链路必断。
+describe('BUG-839：named draft 所有权', () => {
+  it('BUG-839：mrd/strs 归 cmo，prd 归 vp-eng，未知仍拒绝', () => {
+    expect(sharedDocOwner('.dsh-company/deliverables/demo/drafts/mrd.md')).toBe('cmo')
+    expect(sharedDocOwner('.dsh-company/deliverables/demo/drafts/strs.md')).toBe('cmo')
+    expect(sharedDocOwner('.dsh-company/deliverables/demo/drafts/prd.md')).toBe('vp-eng')
+    expect(sharedDocOwner('.dsh-company/deliverables/demo/drafts/unknown.md')).toBeUndefined()
+  })
+})

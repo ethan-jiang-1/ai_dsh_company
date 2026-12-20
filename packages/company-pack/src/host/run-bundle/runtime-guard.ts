@@ -123,13 +123,13 @@ export function prepareCompanyRuntime(ctx: Context): CompanyRuntime {
       if (ownsWriteBlock) unblockCompanyWrites(guardOwner)
     }
   } else {
-    unblockCompanyWrites()
+    unblockCompanyWrites(guardOwner)
     leaseLog.info(`company-pack: writer lease acquired (pid=${String(process.pid)}, path=${lease.path})`)
     writeGateLog.info('company-pack: write-gate writable')
     if (lease.warning !== undefined) warn(ctx, `company-pack：${lease.warning}`)
     cleanup = () => {
       lease.release()
-      unblockCompanyWrites()
+      unblockCompanyWrites(guardOwner)
       leaseLog.info(`company-pack: writer lease released (pid=${String(process.pid)})`)
     }
   }
@@ -160,6 +160,8 @@ export function prepareCompanyRuntime(ctx: Context): CompanyRuntime {
     const reason = `workspace 不存在：${configured}`
     const reasonEn = `Workspace does not exist: ${configured}`
     activateWriteBlock(reason, reasonEn)
+    // A dataBlocked host never writes; do not keep holding the writer lease against a healthy host (BUG-854).
+    if (lease.acquired) lease.release()
     return {
       dshHome,
       workspace: configured,
@@ -197,6 +199,8 @@ export function prepareCompanyRuntime(ctx: Context): CompanyRuntime {
 
   // check.ok=false 已在上面 block()；保留这一行只防后续分支漏判（幂等）。
   if (!check.ok) dataBlocked = true
+  // Corrupt/unsupported/unsafe homes have nothing the writer lease protects; release it (BUG-854).
+  if (dataBlocked && lease.acquired) lease.release()
   try {
     const profiles = profilesWithCompanyPack(join(dshHome, 'profiles'))
     if (profiles.length > 1) {

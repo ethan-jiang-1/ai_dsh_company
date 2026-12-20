@@ -115,7 +115,7 @@ describe('2B-4 hub-pulse-sync', () => {
       enabled: false,
       fetchImpl: async () => { called = true; return new Response('{}', { status: 200 }) },
     })
-    expect(off).toEqual({ ok: true, enabled: false })
+    expect(off).toEqual({ ok: false, code: 'hub-failed', message: 'Hub token unavailable; consent was not withdrawn' })
     expect(called).toBe(false)
   })
 
@@ -135,7 +135,7 @@ describe('2B-4 hub-pulse-sync', () => {
       hubUrl: 'http://hub.local',
       hubToken: 'tok',
       fetchImpl: async () => new Response('no', { status: 403 }),
-    })).toEqual({ ok: true, enabled: false, syncWarning: 'HTTP 403' })
+    })).toEqual({ ok: false, code: 'hub-failed', message: 'HTTP 403' })
     const failedSeats = parseCollaborationSeats(readFileSync(join(failed, '.dsh-company/collaboration.json'), 'utf8'))
     expect(failedSeats.ok && failedSeats.value.pulseOptIn).toBeUndefined()
 
@@ -146,7 +146,7 @@ describe('2B-4 hub-pulse-sync', () => {
       hubUrl: 'http://hub.local',
       hubToken: 'tok',
       fetchImpl: async () => { throw new Error('network down') },
-    })).toEqual({ ok: true, enabled: false, syncWarning: 'network down' })
+    })).toEqual({ ok: false, code: 'hub-failed', message: 'network down' })
   })
 
   it('opts in, pulls metadata only and writes the pulse snapshot; pull errors propagate; missing fields default', async () => {
@@ -305,4 +305,20 @@ describe('2B-4 hub-pulse-sync', () => {
     expect(pulseFile(ws).finalDocs).toBe(0)
   })
 
+})
+
+
+// 负例留证 2026-12-21：BUG-862 —— opt-in 500 返 ok:true enabled:false；双并发 opt-in/opt-out 乱序覆盖。
+describe('BUG-862：opt-in 失败为错误、并发操作串行化', () => {
+  it('BUG-862：不泄漏同意（无 token 返 hub-failed）且 500 返 false', async () => {
+    const ws = workspace({ ...HUB_CONFIG, pulseOptIn: true })
+    expect(await setCompanyPulseOptIn({ workspace: ws, enabled: false })).toMatchObject({ ok: false, code: 'hub-failed' })
+    const cfg = parseCollaborationSeats(readFileSync(join(ws, '.dsh-company/collaboration.json'), 'utf8'))
+    expect(cfg.ok && cfg.value.pulseOptIn).toBe(true)
+    const ws2 = workspace({ ...HUB_CONFIG })
+    expect(await setCompanyPulseOptIn({
+      workspace: ws2, enabled: true, hubUrl: 'http://hub.local', hubToken: 'tok',
+      fetchImpl: async () => new Response('no', { status: 500 }),
+    })).toMatchObject({ ok: false, code: 'hub-failed' })
+  })
 })

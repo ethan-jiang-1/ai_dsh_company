@@ -336,7 +336,8 @@ describe('company-node provider contract', () => {
       seats: HUB_SEATS, hubToken: () => 'hub-token', hubFetchImpl: hubFetch, timeoutMs: 30,
     })
     const result = await (await provider.start(makeRequest())).result
-    expect(result.stopReason).toBe('aborted')
+    expect(result.stopReason).toBe('error')
+    expect(result.diagnostic).toContain('timed out')
     expect(canceled).toEqual(['http://hub.test/messages/consult-cancel-1/cancel'])
   })
 
@@ -368,5 +369,30 @@ describe('company-node provider contract', () => {
     await run.dispose()
     const result = await run.result
     expect(result.stopReason).toBe('aborted')
+  })
+})
+
+
+// 负例留证 2026-12-21：BUG-861 —— ackHub 503 丢弃已收到的 done 答案；长轮询 503 无瞬态重试。
+describe('BUG-861：Hub 已收答案不受 ack 瞬态失败影响，GET 瞬态 5xx 有界重试', () => {
+  it('BUG-861：ack 返回 503 仍完成并交付答案；GET 503 后重试成功', async () => {
+    let gets = 0
+    const hubFetch: CompanyHubFetch = async (url, init) => {
+      if (url === 'http://hub.test/messages' && init.method === 'POST') {
+        return new Response(JSON.stringify({ ok: true, message: { id: 'c861', state: 'pending' } }), { status: 200 })
+      }
+      if (url.includes('/messages/c861?wait=')) {
+        gets += 1
+        if (gets === 1) return new Response('busy', { status: 503 })
+        return new Response(JSON.stringify({ ok: true, message: { id: 'c861', state: 'done', result: { ok: true, text: 'FULL-ANSWER' } } }), { status: 200 })
+      }
+      if (url.endsWith('/messages/c861/ack')) return new Response('busy', { status: 503 })
+      return new Response('not found', { status: 404 })
+    }
+    const provider = providerWithFetch(waitingFetch, { seats: HUB_SEATS, hubToken: () => 'hub-token', hubFetchImpl: hubFetch })
+    const result = await (await provider.start(makeRequest())).result
+    expect(result.stopReason).toBe('completed')
+    expect(gets).toBeGreaterThanOrEqual(2)
+    expect(result.output.map(block => block.type === 'text' ? block.text : '').join('')).toContain('FULL-ANSWER')
   })
 })

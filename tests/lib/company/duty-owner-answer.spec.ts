@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ownerAnswerOrigin } from '../../../packages/company-pack/src/lib/company/duty-owner-answer.ts'
+import { ownerAnswerOrigin, ownerTextFallbackOrigin } from '../../../packages/company-pack/src/lib/company/duty-owner-answer.ts'
 
 describe('ownerAnswerOrigin：把 owner 延迟回答关联回原 company-consult', () => {
   it('按 ask_user_question 的 callId 找其之前的 company-consult（即使之后又来新 consult）', () => {
@@ -38,5 +38,29 @@ describe('ownerAnswerOrigin：把 owner 延迟回答关联回原 company-consult
     expect(dutyNeedsOwnerText('已记录 CFO 的建议，待 CFO 本人批准。')).toBe(true)
     expect(dutyNeedsOwnerText('已记录 CFO 本人批准的 10% 方案，当前 15% 折扣由 CFO 本人决定。')).toBe(true)
     expect(ownerAnswerOrigin([...events, { type: 'tool/call', data: { name: 'ask_user_question', callId: 'q2' } }], 'q2')).toBeUndefined()
+  })
+})
+
+
+// 负例留证 2026-12-21：BUG-838 —— 真 DSH 在 consult 后注入 time-context/runtime-context user/message，
+//   BUG-823 的非 consult 清空逻辑把所有 owner 回答回传判成 undefined（红）；忽略合成来源后绿。
+describe('BUG-838：真实 DSH 合成上下文消息不打断 owner 回答关联', () => {
+  it('BUG-838：time-context / runtime-context 插在 consult 与 ask 之间仍正确归属和扫出文本回退', () => {
+    const consult = { kind: 'company-consult', from: 'ceo', threadKey: 't838', consultId: 'c838' }
+    const events = [
+      { type: 'turn/start', data: { turn: 1 } },
+      { type: 'user/message', data: { source: consult, content: [{ type: 'text', text: 'check margin' }] } },
+      { type: 'user/message', data: { source: { kind: 'time-context', form: 'snapshot' }, content: [{ type: 'text', text: 'now=...' }] } },
+      { type: 'user/message', data: { source: { kind: 'runtime-context' }, content: [{ type: 'text', text: 'cwd=...' }] } },
+      { type: 'tool/call', data: { name: 'ask_user_question', callId: 'q838' } },
+      { type: 'assistant/message', data: { turn: 1, message: { content: [{ type: 'text', text: '需要 CFO 本人批准。' }] } } },
+      { type: 'turn/end', data: { turn: 1, reason: { kind: 'completed' } } },
+    ]
+    expect(ownerAnswerOrigin(events, 'q838')).toEqual({ from: 'ceo', threadKey: 't838', consultId: 'c838' })
+    expect(ownerTextFallbackOrigin(events)).toEqual({ from: 'ceo', threadKey: 't838', consultId: 'c838' })
+    // A real human follow-up still clears origination (BUG-823 privacy boundary).
+    const withHuman = [...events, { type: 'user/message', data: { source: { kind: 'user' } } }]
+    expect(ownerAnswerOrigin(withHuman, 'q838')).toEqual({ from: 'ceo', threadKey: 't838', consultId: 'c838' })
+    expect(ownerTextFallbackOrigin(withHuman)).toBeUndefined()
   })
 })

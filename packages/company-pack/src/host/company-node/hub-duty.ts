@@ -4,7 +4,7 @@
  * claimed messages failed instead of rerunning them.
  */
 import { randomBytes, randomUUID } from 'node:crypto'
-import type { HubMessageView } from '../hub/hub-store.ts'
+import { HUB_CONSULT_LEASE_MS, type HubMessageView } from '../hub/hub-store.ts'
 import type { DutyConsultInput, DutyConsultReply } from './duty-shell.ts'
 import { defaultCompanyHubFetch, type CompanyHubFetch, type CompanyHubFetchInit } from './provider.ts'
 import { enqueueHubNotice, readHubNoticeOutbox, recordHubNoticeAttempt, removeHubNotice } from './hub-notice-outbox.ts'
@@ -13,7 +13,7 @@ export interface HubDutyWorkerOptions {
   readonly seat: string
   readonly hubUrl: string
   readonly token: string
-  readonly consult: (input: DutyConsultInput) => Promise<DutyConsultReply>
+  readonly consult: (input: DutyConsultInput, signal?: AbortSignal) => Promise<DutyConsultReply>
   readonly notice?: (message: HubMessageView) => void | boolean | Promise<void | boolean>
   readonly initialCursor?: number
   readonly initialHubInstanceId?: string
@@ -22,6 +22,8 @@ export interface HubDutyWorkerOptions {
   readonly retryBaseMs?: number
   readonly retryMaxMs?: number
   readonly onError?: (error: unknown) => void
+  /** Lease renewal period in tests; defaults to one third of the Hub claim lease. */
+  readonly leaseRenewMs?: number
 }
 
 /** Capped exponential backoff delay for consecutive Hub poll failures (BUG-763). */
@@ -55,8 +57,11 @@ export class HubNoticeHttpError extends Error {
   }
 }
 
+const PERMANENT_HUB_NOTICE_STATUSES: ReadonlySet<number> = new Set([400, 413, 415, 422])
+
 export function isPermanentHubNoticeError(error: unknown): boolean {
-  return error instanceof HubNoticeHttpError && error.status >= 400 && error.status < 500 && error.status !== 429
+  // BUG-858：408/401/403/404/429 可能是超时、轮换或重置窗口的瞬态错误，绝不能永久删 outbox。
+  return error instanceof HubNoticeHttpError && PERMANENT_HUB_NOTICE_STATUSES.has(error.status)
 }
 
 export type DurableHubNoticeResult =
@@ -195,6 +200,7 @@ interface HubDutyClient {
     result: { readonly ok: boolean; readonly text?: string; readonly diagnostic?: string },
     signal: AbortSignal,
   ): Promise<HubMessageView>
+  renew(id: string, claimToken: string, signal: AbortSignal): Promise<HubMessageView>
 }
 
 export function startHubDutyWorker(options: HubDutyWorkerOptions): HubDutyWorkerHandle {
@@ -203,8 +209,8 @@ export function startHubDutyWorker(options: HubDutyWorkerOptions): HubDutyWorker
   }
   const controller = new AbortController()
   const fetchImpl: CompanyHubFetch = options.fetchImpl ?? defaultCompanyHubFetch
-  const client = createClient(options.hubUrl, options.token, fetchImpl, options.pollWaitMs ?? 25_000)
   const claimToken = `duty-worker-${randomBytes(8).toString('hex')}`
+  const client = createClient(options.hubUrl, options.token, fetchImpl, options.pollWaitMs ?? 25_000, claimToken)
   const run = runWorker(client, options, controller.signal, claimToken)
     .catch((error: unknown) => {
       if (!controller.signal.aborted) options.onError?.(error)
@@ -228,6 +234,7 @@ async function runWorker(
   let recovered = false
   let consecutiveFailures = 0
   const inFlightConsults = new Set<string>()
+  const inFlightControllers = new Map<string, AbortController>()
   const retryBaseMs = options.retryBaseMs ?? 100
   const retryMaxMs = options.retryMaxMs ?? 5000
   while (!signal.aborted) {
@@ -274,12 +281,16 @@ async function runWorker(
         if (!inFlightConsults.has(message.id)) {
           inFlightConsults.add(message.id)
           progressed = true
-          void handleConsult(client, options, message, claimToken, signal)
+          void handleConsult(client, options, message, claimToken, signal, inFlightControllers)
             .catch((error: unknown) => {
               if (!signal.aborted) options.onError?.(error)
             })
             .finally(() => { inFlightConsults.delete(message.id) })
         }
+      } else if (message.kind === 'cancel') {
+        // Hub cancel is delivered as a separate message with parentId = consult id (BUG-861).
+        const parentId = typeof message.parentId === 'string' ? message.parentId : ''
+        if (parentId !== '') inFlightControllers.get(parentId)?.abort()
       } else if (message.kind === 'notice' && message.state === 'sent' && options.notice !== undefined) {
         try {
           // false or thrown error means local delivery/inbox failed: fail closed and pause cursor (BUG-820).
@@ -299,7 +310,12 @@ async function runWorker(
       }
     }
     if (blocked) await sleepWithSignal(100, signal)
-    else if (messages.length === 0 || !progressed) await sleepWithSignal(25, signal)
+    else if (messages.length === 0) await sleepWithSignal(25, signal)
+    else if (!progressed) {
+      // Old pending consults already in flight have seq <= cursor and make listMessages non-empty;
+      // don't hot-loop at 40 req/s while waiting for their result (BUG-855).
+      await sleepWithSignal(Math.min(1000, Math.max(100, options.pollWaitMs ?? 25_000)), signal)
+    }
   }
 }
 
@@ -324,20 +340,45 @@ async function handleConsult(
   message: HubMessageView,
   claimToken: string,
   signal: AbortSignal,
+  inFlightControllers: Map<string, AbortController>,
 ): Promise<void> {
-  await retryDutyOp(() => client.claim(message.id, claimToken, signal), signal)
-  const reply = await options.consult({
-    consultId: message.id,
-    from: message.fromSeat,
-    to: message.toSeat,
-    threadKey: message.threadKey,
-    prompt: message.body,
-  })
-  await retryDutyOp(() => client.postResult(message.id, {
-    ok: reply.ok,
-    ...(reply.text === undefined ? {} : { text: reply.text }),
-    ...(reply.ok ? {} : { diagnostic: reply.diagnostic ?? reply.failure ?? 'duty consult failed' }),
-  }, signal), signal, [100, 300, 900])
+  const localAbort = new AbortController()
+  const combined = AbortSignal.any([signal, localAbort.signal])
+  inFlightControllers.set(message.id, localAbort)
+  try {
+    await retryDutyOp(() => client.claim(message.id, claimToken, combined), combined)
+    // BUG-842：Hub claim lease is 10m while a Hub duty turn may run 30m; keep it alive while consulting.
+    const renewEveryMs = options.leaseRenewMs ?? Math.max(1000, Math.floor(HUB_CONSULT_LEASE_MS / 3))
+    let stopped = false
+    const timer = setInterval(() => {
+      if (stopped || combined.aborted) return
+      void client.renew(message.id, claimToken, combined).catch((error: unknown) => {
+        if (!combined.aborted) options.onError?.(error)
+      })
+    }, renewEveryMs)
+    timer.unref()
+    let reply
+    try {
+      reply = await options.consult({
+        consultId: message.id,
+        from: message.fromSeat,
+        to: message.toSeat,
+        threadKey: message.threadKey,
+        prompt: message.body,
+      }, combined)
+    } finally {
+      stopped = true
+      clearInterval(timer)
+    }
+    if (combined.aborted) return
+    await retryDutyOp(() => client.postResult(message.id, {
+      ok: reply.ok,
+      ...(reply.text == null ? {} : { text: reply.text }),
+      ...(reply.ok ? {} : { diagnostic: reply.diagnostic ?? reply.failure ?? 'duty consult failed' }),
+    }, combined), combined, [100, 300, 900])
+  } finally {
+    inFlightControllers.delete(message.id)
+  }
 }
 
 function createClient(
@@ -345,6 +386,7 @@ function createClient(
   token: string,
   fetchImpl: CompanyHubFetch,
   pollWaitMs: number,
+  claimToken: string,
 ): HubDutyClient {
   const base = hubUrl.replace(/\/+$/u, '')
   const authorization = `Bearer ${token}`
@@ -391,7 +433,13 @@ function createClient(
     },
     async postResult(id, result, signal): Promise<HubMessageView> {
       const payload = asRecord(await request(`/messages/${encodeURIComponent(id)}/result`, {
-        method: 'POST', headers, body: JSON.stringify(result), signal,
+        method: 'POST', headers, body: JSON.stringify({ ...result, claimToken }), signal,
+      }))
+      return messageFromPayload(payload)
+    },
+    async renew(id, token, signal): Promise<HubMessageView> {
+      const payload = asRecord(await request(`/messages/${encodeURIComponent(id)}/renew`, {
+        method: 'POST', headers, body: JSON.stringify({ claimToken: token }), signal,
       }))
       return messageFromPayload(payload)
     },

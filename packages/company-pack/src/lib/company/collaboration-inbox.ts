@@ -482,6 +482,26 @@ export function applySuggestionReceipt(
   return { ...inbox, outboundSuggestions: updated }
 }
 
+function capSignoffRequests(items: readonly SignoffRequestEntry[]): readonly SignoffRequestEntry[] {
+  // BUG-857：按发起席位分桶并优先保留 open，拒绝任一被控席位用 50 条垃圾驱逐他人的待签请求。
+  const groups = new Map<string, SignoffRequestEntry[]>()
+  for (const item of items) {
+    const list = groups.get(item.fromSeat) ?? []
+    list.push(item)
+    groups.set(item.fromSeat, list)
+  }
+  const keep = new Set<SignoffRequestEntry>()
+  for (const group of groups.values()) {
+    const open = group.filter(item => item.status === 'open')
+    const decided = group.filter(item => item.status !== 'open')
+    const keptOpen = open.slice(-COLLABORATION_INBOX_MAX_ITEMS)
+    const room = Math.max(0, COLLABORATION_INBOX_MAX_ITEMS - keptOpen.length)
+    for (const item of keptOpen) keep.add(item)
+    for (const item of decided.slice(-room)) keep.add(item)
+  }
+  return items.filter(item => keep.has(item))
+}
+
 export function upsertSignoffRequest(
   inbox: CollaborationInboxSnapshot,
   entry: SignoffRequestEntry,
@@ -489,11 +509,15 @@ export function upsertSignoffRequest(
   const existing = inbox.signoffRequests.find(
     item => item.hubMessageId === entry.hubMessageId || item.requestId === entry.requestId,
   )
-  if (existing?.status === 'decided') return inbox
+  if (existing !== undefined) {
+    if (existing.status === 'decided') return inbox
+    if (existing.fromSeat !== entry.fromSeat) return inbox
+    if (existing.hubMessageId !== entry.hubMessageId) return inbox
+  }
   const rest = inbox.signoffRequests.filter(
     item => item.hubMessageId !== entry.hubMessageId && item.requestId !== entry.requestId,
   )
-  return { ...inbox, signoffRequests: capRecent([...rest, entry]) }
+  return { ...inbox, signoffRequests: capSignoffRequests([...rest, entry]) }
 }
 
 export function markSignoffRequestDecided(

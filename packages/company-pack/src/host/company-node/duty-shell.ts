@@ -128,7 +128,7 @@ export class DutyShell {
     this.ownerAnswerStops.clear()
   }
 
-  async consult(input: DutyConsultInput): Promise<DutyConsultReply> {
+  async consult(input: DutyConsultInput, signal?: AbortSignal): Promise<DutyConsultReply> {
     const invalid = inputProblem(input, this.options.self)
     if (invalid !== undefined) return { ok: false, failure: 'invalid', diagnostic: invalid }
     const identity: DutyThreadIdentity = {
@@ -137,7 +137,7 @@ export class DutyShell {
       threadKey: input.threadKey,
     }
     const queueKey = `${identity.self}:${identity.from}:${identity.threadKey}`
-    return this.enqueue(queueKey, () => this.deliver(input, identity))
+    return this.enqueue(queueKey, () => this.deliver(input, identity, signal))
       .catch((): DutyConsultReply => ({
         ok: false,
         failure: 'error',
@@ -145,7 +145,8 @@ export class DutyShell {
       }))
   }
 
-  private async deliver(input: DutyConsultInput, identity: DutyThreadIdentity): Promise<DutyConsultReply> {
+  private async deliver(input: DutyConsultInput, identity: DutyThreadIdentity, signal?: AbortSignal): Promise<DutyConsultReply> {
+    const abortRequested = (): boolean => signal?.aborted === true
     const plan = this.generations.plan(identity)
     if (plan.kind === 'archived-rotated') {
       return {
@@ -174,6 +175,9 @@ export class DutyShell {
       }
     }
 
+    if (abortRequested()) {
+      return { ok: false, failure: 'aborted', diagnostic: 'duty consult aborted before start', generation: plan.generation, sessionId: String(plan.id) }
+    }
     const message = createUserMessage({
       content: [{ type: 'text', text: input.prompt }],
       source: {
@@ -187,9 +191,9 @@ export class DutyShell {
       },
     })
     const tracker = new DutyConsultTracker(message.id)
-    const outcome = await this.waitForOutcome(agent, tracker, message)
+    const outcome = await this.waitForOutcome(agent, tracker, message, signal)
     const pendingQuestions = tracker.pendingOwnerQuestions
-    if (pendingQuestions.length > 0) {
+    if (!abortRequested() && pendingQuestions.length > 0) {
       this.watchOwnerAnswer(agent, pendingQuestions, input, plan.id, plan.generation)
     }
     const baseReply = this.replyFromOutcome(outcome, plan.id, plan.generation)
@@ -276,13 +280,15 @@ export class DutyShell {
     agent: DutyAgentSession,
     tracker: DutyConsultTracker,
     message: UserMessage,
+    signal?: AbortSignal,
   ): Promise<DutyConsultOutcome | 'timeout'> {
     return await new Promise<DutyConsultOutcome | 'timeout'>((resolve) => {
-      const state: { settled: boolean; timer?: ReturnType<typeof setTimeout>; stop?: () => void } = { settled: false }
+      const state: { settled: boolean; timer?: ReturnType<typeof setTimeout>; stop?: () => void; onAbort?: () => void } = { settled: false }
       const finish = (outcome: DutyConsultOutcome | 'timeout'): void => {
         if (state.settled) return
         state.settled = true
         state.stop?.()
+        if (state.onAbort !== undefined) signal?.removeEventListener('abort', state.onAbort)
         if (state.timer !== undefined) clearTimeout(state.timer)
         resolve(outcome)
       }
@@ -291,6 +297,12 @@ export class DutyShell {
         if (outcome !== undefined) finish(outcome)
       })
       state.timer = setTimeout(() => { finish('timeout') }, this.timeoutMs)
+      state.onAbort = () => { finish({ kind: 'aborted' }) }
+      if (signal?.aborted === true) {
+        finish({ kind: 'aborted' })
+        return
+      }
+      signal?.addEventListener('abort', state.onAbort, { once: true })
       if (state.settled) clearTimeout(state.timer)
       try {
         agent.followup(message)

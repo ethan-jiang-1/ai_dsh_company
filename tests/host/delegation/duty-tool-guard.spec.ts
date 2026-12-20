@@ -99,3 +99,26 @@ describe('duty_session tool guard (BUG-756 / BUG-808)', () => {
     expect(dutyToolDenyReason({ name: 'read', agent: { session: { id: 'duty-resumed-g1' } } })).toBeUndefined()
   })
 })
+
+
+// 负例留证 2026-12-21：BUG-854 —— 值班守卫只读取启动期 tier1Scope，运行期失锁后仍放行 draft write。
+describe('BUG-854：duty draft 写实时复核写锁与目标盘停写', () => {
+  it('BUG-854：全局写锁激活后 draft write 被拒，解除后恢复放行', async () => {
+    const { dutyToolDenyReason } = await import('../../../packages/company-pack/src/host/delegation/duty-tool-guard.ts')
+    const { blockCompanyWrites, unblockCompanyWrites } = await import('../../../packages/company-pack/src/host/run-bundle/write-gate.ts')
+    const owner = Symbol('duty-test')
+    const options = { self: 'cfo', dutyWorkspace: join(tmpdir(), 'duty-ws-854'), tier1Scope: 'draft' as const }
+    const exec = {
+      name: 'write',
+      arguments: { file_path: '.dsh-company/deliverables/d1/drafts/cfo.md' },
+      agent: { session: { id: 'duty-cfo-854' } },
+    }
+    blockCompanyWrites('lease lost in test', 'lease lost in test', owner)
+    try {
+      expect(dutyToolDenyReason(exec, options)).toContain('Duty draft writes paused')
+    } finally {
+      unblockCompanyWrites(owner)
+    }
+    expect(dutyToolDenyReason(exec, options)).toBeUndefined()
+  })
+})

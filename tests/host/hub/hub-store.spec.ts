@@ -54,7 +54,7 @@ describe('S2 HubStore message state machine', () => {
   it('done result is returned without rerun until ack; after ack the same prompt is a new question', () => {
     const first = claim('Q')
     expect(store.claimMessage(first.id, 'cfo', 'claim-a').state).toBe('claimed')
-    const done = store.postResult(first.id, 'cfo', { ok: true, text: 'ANSWER-1' })
+    const done = store.postResult(first.id, 'cfo', { ok: true, text: 'ANSWER-1' }, 'claim-a')
     expect(done.state).toBe('done')
     expect(done.result?.text).toBe('ANSWER-1')
     expect(claim('Q').id).toBe(first.id)
@@ -85,12 +85,12 @@ describe('S2 HubStore message state machine', () => {
     const first = claim('Q')
     expect(store.cancelMessage(first.id, 'ceo', 'owner canceled').state).toBe('canceled')
     expect(store.cancelMessage(first.id, 'ceo', 'again').state).toBe('canceled')
-    expectHubError(() => store.postResult(first.id, 'cfo', { ok: true, text: 'LATE' }), 'state')
+    expectHubError(() => store.postResult(first.id, 'cfo', { ok: true, text: 'LATE' }, 'claim'), 'state')
     expect(store.getMessage(first.id, 'ceo').state).toBe('canceled')
     const second = claim('Q')
     expect(second.id).not.toBe(first.id)
     store.claimMessage(second.id, 'cfo', 'worker-1')
-    store.postResult(second.id, 'cfo', { ok: true, text: 'ANSWER' })
+    store.postResult(second.id, 'cfo', { ok: true, text: 'ANSWER' }, 'worker-1')
     expect(store.cancelMessage(second.id, 'ceo', 'too late').state).toBe('done')
   })
 
@@ -100,7 +100,7 @@ describe('S2 HubStore message state machine', () => {
     expectHubError(() => store.claimMessage(first.id, 'ceo', 'w'), 'forbidden')
     expectHubError(() => store.cancelMessage(first.id, 'cfo'), 'forbidden')
     store.claimMessage(first.id, 'cfo', 'w')
-    store.postResult(first.id, 'cfo', { ok: true, text: 'A' })
+    store.postResult(first.id, 'cfo', { ok: true, text: 'A' }, 'w')
     expectHubError(() => store.ackMessage(first.id, 'cfo'), 'forbidden')
     expect(store.ackMessage(first.id, 'ceo').state).toBe('acked')
   })
@@ -108,7 +108,7 @@ describe('S2 HubStore message state machine', () => {
   it('failed results and cancel are acked/idempotent without resurrecting the message', () => {
     const first = claim('Q')
     store.claimMessage(first.id, 'cfo', 'w')
-    const failed = store.postResult(first.id, 'cfo', { ok: false, diagnostic: 'no answer' })
+    const failed = store.postResult(first.id, 'cfo', { ok: false, diagnostic: 'no answer' }, 'w')
     expect(failed.state).toBe('failed')
     expect(failed.result?.diagnostic).toBe('no answer')
     expect(claim('Q').id).toBe(first.id)
@@ -225,6 +225,60 @@ describe('S2 HubStore docs If-Match', () => {
       expect(reclaimed.state).toBe('claimed')
     } finally {
       clocked.close()
+    }
+  })
+})
+
+
+// 负例留证 2026-12-21：BUG-842 —— 10m 租约无续约、postResult 无 claimToken 围栏、recoverClaimed 先过期改回 pending 后重跑。
+describe('BUG-842：consult claim fencing / renew / recover ordering', () => {
+  it('BUG-842：过期前 recoverClaimed 仍终结旧 claimed 行且不重跑；旧 worker 结果被拒；renew 延租', () => {
+    let clock = 2_000_000
+    const clocked = new HubStore({ dbPath: ':memory:', companyId: 'co', now: () => clock })
+    try {
+      clocked.registerSeat({ seat: 'ceo', nodeId: 'ceo-node', token: 'ceo-token', seatEpoch: 1 })
+      clocked.registerSeat({ seat: 'cfo', nodeId: 'cfo-node', token: 'cfo-token', seatEpoch: 1 })
+      const msg = clocked.claimOrSubscribe({ from: 'ceo', to: 'cfo', threadKey: 't842', prompt: 'Q842' })
+      clocked.claimMessage(msg.id, 'cfo', 'worker-old')
+      clock += 11 * 60 * 1000
+      expect(clocked.recoverClaimed('cfo', 'worker restarted mid-turn')).toBe(1)
+      const failed = clocked.getMessage(msg.id, 'ceo')
+      expect(failed.state).toBe('failed')
+      expect(failed.result?.diagnostic).toContain('worker restarted')
+
+      clocked.ackMessage(msg.id, 'ceo')
+      const next = clocked.claimOrSubscribe({ from: 'ceo', to: 'cfo', threadKey: 't842', prompt: 'Q842-next' })
+      clocked.claimMessage(next.id, 'cfo', 'worker-A')
+      clock += 5 * 60 * 1000
+      expect(clocked.renewClaim(next.id, 'cfo', 'worker-A').id).toBe(next.id)
+      clock += 8 * 60 * 1000
+      expect(clocked.getMessage(next.id, 'cfo').state).toBe('claimed')
+      expectHubError(() => clocked.postResult(next.id, 'cfo', { ok: true, text: 'STALE' }, 'worker-wrong'), 'conflict')
+      const done = clocked.postResult(next.id, 'cfo', { ok: true, text: 'FRESH' }, 'worker-A')
+      expect(done.state).toBe('done')
+      expect(done.result?.text).toBe('FRESH')
+    } finally {
+      clocked.close()
+    }
+  })
+})
+
+
+// 负例留证 2026-12-21：BUG-855 —— pending consult 占用 LIMIT 1000 导致 since 之后的新通知永久饿死；游标按 messages.at(-1) 倒退。
+describe('BUG-855：旧 pending consult 不饿死新通知', () => {
+  it('BUG-855：1000 条旧 pending consult 之后的新通知仍出现在 listMessages 结果', () => {
+    const local = new HubStore({ dbPath: ':memory:', companyId: 'co-855' })
+    try {
+      local.registerSeat({ seat: 'ceo', nodeId: 'ceo-node', token: 'ceo-token', seatEpoch: 1 })
+      local.registerSeat({ seat: 'cfo', nodeId: 'cfo-node', token: 'cfo-token', seatEpoch: 1 })
+      for (let i = 0; i < 1000; i += 1) {
+        local.claimOrSubscribe({ from: 'ceo', to: 'cfo', threadKey: `t855-${String(i)}`, prompt: `Q855-${String(i)}` })
+      }
+      const notice = local.postNotice({ from: 'ceo', to: 'cfo', threadKey: 't855', body: 'IMPORTANT-NOTICE' })
+      const messages = local.listMessages({ seat: 'cfo', since: 1000 })
+      expect(messages.some(item => item.id === notice.id)).toBe(true)
+    } finally {
+      local.close()
     }
   })
 })

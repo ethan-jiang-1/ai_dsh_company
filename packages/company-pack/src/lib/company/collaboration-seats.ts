@@ -107,6 +107,7 @@ export function parseCollaborationSeats(raw: string): CollaborationSeatsParseRes
     return { ok: false, error: 'collaboration.json.seats must be an object' }
   }
   const normalized: { [seat: string]: CollaborationSeatEntry } = {}
+  const remoteWithoutUrl: string[] = []
   for (const [seat, entry] of Object.entries(seats)) {
     if (!isRoleId(seat)) return { ok: false, error: `collaboration.json.seats contains unknown seat: ${seat}` }
     if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) {
@@ -120,10 +121,15 @@ export function parseCollaborationSeats(raw: string): CollaborationSeatsParseRes
       if (typeof item.node !== 'string' || item.node.trim() === '') {
         return { ok: false, error: `collaboration.json.seats.${seat}.node must be a non-empty string` }
       }
-      if (typeof item.url !== 'string' || !isHttpUrl(item.url)) {
+      if (item.url !== undefined && typeof item.url !== 'string') {
         return { ok: false, error: `collaboration.json.seats.${seat}.url must be an http(s) URL` }
       }
-      normalized[seat] = { mode: 'remote', node: item.node, url: item.url }
+      const url = typeof item.url === 'string' && item.url.trim() !== '' ? item.url.trim() : undefined
+      if (url !== undefined && !isHttpUrl(url)) {
+        return { ok: false, error: `collaboration.json.seats.${seat}.url must be an http(s) URL` }
+      }
+      normalized[seat] = { mode: 'remote', node: item.node, ...(url == null ? {} : { url }) }
+      if (url == null) remoteWithoutUrl.push(seat)
     } else {
       normalized[seat] = { mode: 'local' }
     }
@@ -141,6 +147,9 @@ export function parseCollaborationSeats(raw: string): CollaborationSeatsParseRes
       return { ok: false, error: 'collaboration.json.hub.companyId must be a non-empty string' }
     }
     hub = { url: item.url, companyId: item.companyId }
+  }
+  if (hub == null && remoteWithoutUrl.length > 0) {
+    return { ok: false, error: `collaboration.json.seats.${remoteWithoutUrl.join(', ')}.url must be an http(s) URL` }
   }
   let tier1Scope: Tier1Scope | undefined
   if (record.tier1Scope !== undefined) {
@@ -205,12 +214,13 @@ export function collaborationWithHubSeats(
   if (parsed.value.hub === undefined) return { ok: false, error: 'collaboration snapshot has no hub' }
   const seats: { [seat: string]: CollaborationSeatEntry } = {}
   for (const row of hubSeats) {
-    if (row.seat === parsed.value.self || !isRoleId(row.seat) || row.endpoint === '') continue
-    if (!isHttpUrl(row.endpoint)) return { ok: false, error: `hub seat ${row.seat} has a non-http endpoint` }
+    if (row.seat === parsed.value.self || !isRoleId(row.seat)) continue
+    const hasEndpoint = row.endpoint.trim() !== ''
+    if (hasEndpoint && !isHttpUrl(row.endpoint)) return { ok: false, error: `hub seat ${row.seat} has a non-http endpoint` }
     seats[row.seat] = {
       mode: 'remote',
       node: row.nodeId.trim() === '' ? row.seat : row.nodeId,
-      url: row.endpoint,
+      ...(hasEndpoint ? { url: row.endpoint } : {}),
     }
   }
   const next: CollaborationSeatsConfig = { ...parsed.value, seats }

@@ -463,3 +463,32 @@ describe('hub-duty 边界/校验分支', () => {
     }
   })
 })
+
+
+// 负例留证 2026-12-21：BUG-858 —— 408/401/404 等瞬态错误被 isPermanentHubNoticeError 当毒丸永久删 outbox。
+describe('BUG-858：outbox 遇瞬态 408 保留通知', () => {
+  it('BUG-858：flushHubNoticeOutbox 收到 408 不删条目，后续成功才清空', async () => {
+    const { enqueueHubNotice, readHubNoticeOutbox } = await import('../../../packages/company-pack/src/host/company-node/hub-notice-outbox.ts')
+    const { flushHubNoticeOutbox } = await import('../../../packages/company-pack/src/host/company-node/hub-duty.ts')
+    const ws = mkdtempSync(join(tmpdir(), 'hub-outbox-858-'))
+    try {
+      mkdirSync(join(ws, '.dsh-company'), { recursive: true })
+      enqueueHubNotice(ws, {
+        dedupKey: 'notice-858', hubUrl: 'http://hub.local', to: 'ceo', threadKey: 't858', body: 'B',
+        createdAt: '2026-12-21T00:00:00.000Z', attempts: 0,
+      })
+      expect(readHubNoticeOutbox(ws)).toHaveLength(1)
+      await flushHubNoticeOutbox({
+        workspace: ws, hubUrl: 'http://hub.local', hubToken: 't', fetchImpl: async () => new Response('', { status: 408 }),
+      })
+      expect(readHubNoticeOutbox(ws)).toHaveLength(1)
+      await flushHubNoticeOutbox({
+        workspace: ws, hubUrl: 'http://hub.local', hubToken: 't', nowMs: Date.now() + 60_000,
+        fetchImpl: async () => new Response(JSON.stringify({ ok: true, message: { id: 'notice-result' } }), { status: 200 }),
+      })
+      expect(readHubNoticeOutbox(ws)).toHaveLength(0)
+    } finally {
+      rmSync(ws, { recursive: true, force: true })
+    }
+  })
+})

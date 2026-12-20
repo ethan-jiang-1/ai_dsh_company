@@ -72,7 +72,7 @@ export class DutyConsultTracker {
           event.pending
           && this.consultTurn !== undefined
           && (event.turn !== undefined ? event.turn === this.consultTurn : true)
-          && (event.toolName !== undefined ? event.toolName === 'ask_user_question' : true)
+          && event.toolName === 'ask_user_question'
         ) {
           this.pendingQuestionCallIds.add(event.callId)
         }

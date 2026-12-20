@@ -7,8 +7,8 @@
  */
 import { afterEach, describe, expect, it } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
-import type { UserMessage } from '@deepseek-ai/dsh-llm'
-import { SessionId } from '@deepseek-ai/dsh-session'
+import { ToolCallId, type UserMessage } from '@deepseek-ai/dsh-llm'
+import { SessionId, SessionSeq } from '@deepseek-ai/dsh-session'
 import type { ToolExecution } from '@deepseek-ai/dsh-tools'
 import {
   createDutyAgentPort,
@@ -284,5 +284,33 @@ describe('Scenario: duty session event mapping', () => {
       type: 'tool/result',
       data: { message: { toolCallId: 'ask-1', content: [{ type: 'text', text: '{}' }] } },
     })).toBeUndefined()
+  })
+})
+
+
+// 负例留证 2026-12-21：BUG-856 —— 真实 DSH tool/result 无 toolName，duty-agent 读幻影字段致 read 挂起也进 pendingOwnerQuestions。
+describe('BUG-856：tool/call 映射真实工具名并过滤非 ask_user_question', () => {
+  it('BUG-856：read 的 TOOL_OUTCOME_UNKNOWN 不再形成 pendingOwnerQuestions，真正 ask 仍可形成', async () => {
+    const { DutyConsultTracker } = await import('../../../packages/company-pack/src/lib/company/duty-consult.ts')
+    const toolNames = new Map<string, string>()
+    mapDutySessionEvent({ type: 'tool/call', seq: SessionSeq(1), time: 1, data: { callId: ToolCallId('read-856'), name: 'read', turn: 1, step: 1, arguments: '{}' } }, toolNames)
+    const readResult = mapDutySessionEvent({
+      type: 'tool/result',
+      data: { turn: 1, message: { toolCallId: 'read-856', content: [{ type: 'text', text: '{"pending":true}' }] } },
+    }, toolNames)
+    expect(readResult).toMatchObject({ callId: 'read-856', pending: true, toolName: 'read' })
+    const tracker = new DutyConsultTracker('consult-856')
+    tracker.observe({ type: 'turn/start', turn: 1 })
+    tracker.observe({ type: 'user/message', id: 'consult-856' })
+    if (readResult !== undefined) tracker.observe(readResult)
+    expect(tracker.pendingOwnerQuestions).toEqual([])
+
+    mapDutySessionEvent({ type: 'tool/call', seq: SessionSeq(2), time: 2, data: { callId: ToolCallId('ask-856'), name: 'ask_user_question', turn: 1, step: 1, arguments: '{}' } }, toolNames)
+    const askResult = mapDutySessionEvent({
+      type: 'tool/result',
+      data: { turn: 1, message: { toolCallId: 'ask-856', content: [{ type: 'text', text: '{"pending":true}' }] } },
+    }, toolNames)
+    if (askResult !== undefined) tracker.observe(askResult)
+    expect(tracker.pendingOwnerQuestions).toEqual(['ask-856'])
   })
 })

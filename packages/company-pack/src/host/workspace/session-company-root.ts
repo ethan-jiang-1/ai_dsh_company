@@ -37,16 +37,15 @@ export interface CompanyRootResolution {
 }
 
 /** 目标是否是 root 内、非 symlink 的普通文件（复用 host/fs 的唯一安全读判据）。 */
-function isPlainFile(dir: string, target: string): boolean {
-  return plainFileProblem(dir, target) === null
-}
-
 function isUnsupportedOrUnparseableBundle(root: string): boolean {
   const read = readFileInsideState(root, join(root, '.dsh-company', 'bundle.json'))
   if (read.kind !== 'text') return read.kind !== 'missing'
   try {
     const parsed: unknown = JSON.parse(read.text)
-    return validateBundleManifestValue(parsed).unsupportedVersion !== undefined
+    const validation = validateBundleManifestValue(parsed)
+    const blockedCodes = new Set(['not-object', 'bad-version', 'unsupported-version', 'unsupported-exact-version', 'bad-id'])
+    return validation.unsupportedVersion !== undefined
+      || (!validation.ok && validation.legacyVersion == null && validation.code != null && blockedCodes.has(validation.code))
   } catch {
     return true
   }
@@ -61,7 +60,8 @@ function findBundleRoot(start: string): string | undefined {
   let nearest: string | undefined
   let outermostBlocked: string | undefined
   while (cursor !== '' && !isDangerousRoot(cursor)) {
-    if (isPlainFile(cursor, join(cursor, '.dsh-company', 'bundle.json'))) {
+    const bundlePath = join(cursor, '.dsh-company', 'bundle.json')
+    if (plainFileProblem(cursor, bundlePath) !== 'missing') {
       if (nearest === undefined) nearest = cursor
       if (isUnsupportedOrUnparseableBundle(cursor)) outermostBlocked = cursor
     }

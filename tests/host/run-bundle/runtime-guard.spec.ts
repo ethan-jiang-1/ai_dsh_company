@@ -181,3 +181,26 @@ describe('运行前提守卫：写盘决策（R5-07）', () => {
     }
   })
 })
+
+
+// 负例留证 2026-12-21：BUG-854 —— dataBlocked 分支持 lease 不释、无主 unblock 清掉他人写锁。
+describe('BUG-854：停写即释放 writer lease；跨 fiber 不误清写锁', () => {
+  it('BUG-854：bundle 损坏停写后不继续持有 company-pack.lock', () => {
+    mkdirSync(join(env.company, '.dsh-company'), { recursive: true })
+    writeFileSync(join(env.company, '.dsh-company/bundle.json'), '{bad-json')
+    const { value } = ctx()
+    const runtime = prepareCompanyRuntime(value)
+    expect(runtime.dataBlocked).toBe(true)
+    expect(existsSync(join(env.home, 'company-pack.lock'))).toBe(false)
+  })
+
+  it('BUG-854：无主 unblockCompanyWrites 不清除他人 held block，带 owner 可清', async () => {
+    const { blockCompanyWrites, unblockCompanyWrites, companyWriteBlockReason } = await import('../../../packages/company-pack/src/host/run-bundle/write-gate.ts')
+    const owner = Symbol('other-fiber')
+    expect(blockCompanyWrites('other fiber block', 'other fiber block', owner)).toBe(true)
+    unblockCompanyWrites()
+    expect(companyWriteBlockReason()).toBe('other fiber block')
+    unblockCompanyWrites(owner)
+    expect(companyWriteBlockReason()).toBeNull()
+  })
+})

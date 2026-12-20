@@ -53,6 +53,8 @@ function readCollaboration(workspace: string): {
   return { parsed: parseCollaborationSeats(read.text), root }
 }
 
+const pulseOptInTails = new Map<string, Promise<void>>()
+
 export async function setCompanyPulseOptIn(options: {
   readonly workspace: string
   readonly enabled: boolean
@@ -60,7 +62,24 @@ export async function setCompanyPulseOptIn(options: {
   readonly hubToken?: string
   readonly fetchImpl?: CompanyHubFetch
 }): Promise<PulseOptInResult> {
-  const { parsed } = readCollaboration(options.workspace)
+  const previous = pulseOptInTails.get(options.workspace) ?? Promise.resolve()
+  const run = previous.then(() => setCompanyPulseOptInUnlocked(options))
+  const tail = run.then(() => undefined, () => undefined)
+  pulseOptInTails.set(options.workspace, tail)
+  void tail.finally(() => {
+    if (pulseOptInTails.get(options.workspace) === tail) pulseOptInTails.delete(options.workspace)
+  })
+  return run
+}
+
+async function setCompanyPulseOptInUnlocked(options: {
+  readonly workspace: string
+  readonly enabled: boolean
+  readonly hubUrl?: string
+  readonly hubToken?: string
+  readonly fetchImpl?: CompanyHubFetch
+}): Promise<PulseOptInResult> {
+  let { parsed } = readCollaboration(options.workspace)
   if (!parsed.ok) {
     // Preserve the previous distinction: a missing file is the legacy single-host
     // case while an unreadable/malformed existing file is corruption.
@@ -75,6 +94,9 @@ export async function setCompanyPulseOptIn(options: {
   if (!options.enabled) {
     // Withdraw consent on the Hub first: on failure the local and Hub state stay
     // both "enabled" (no false success) and the next attempt can retry.
+    if (parsed.value.hub != null && (!options.hubUrl || !options.hubToken)) {
+      return { ok: false, code: 'hub-failed', message: 'Hub token unavailable; consent was not withdrawn' }
+    }
     if (options.hubUrl !== undefined && options.hubToken !== undefined) {
       try {
         const res = await fetchImpl(`${base}/pulse/opt-in`, {
@@ -88,12 +110,18 @@ export async function setCompanyPulseOptIn(options: {
         return { ok: false, code: 'hub-failed', message: error instanceof Error ? error.message : String(error) }
       }
     }
+    const latest = readCollaboration(options.workspace)
+    if (!latest.parsed.ok) return { ok: false, code: latest.parsed.error === 'missing' ? 'single-host' : 'corrupt' }
+    parsed = latest.parsed
     const nextConfig = { ...parsed.value, pulseOptIn: false }
     writeCompanyAtomic(options.workspace, '.dsh-company/collaboration.json', `${JSON.stringify(nextConfig, null, 2)}\n`)
     writePulseFile(options.workspace, false, 0, [])
     return { ok: true, enabled: false }
   }
 
+  if (parsed.value.hub != null && (!options.hubUrl || !options.hubToken)) {
+    return { ok: false, code: 'hub-failed', message: 'Hub token unavailable; pulse opt-in was not changed' }
+  }
   if (!options.hubUrl || !options.hubToken) {
     const nextConfig = { ...parsed.value, pulseOptIn: true }
     writeCompanyAtomic(options.workspace, '.dsh-company/collaboration.json', `${JSON.stringify(nextConfig, null, 2)}\n`)
@@ -110,11 +138,14 @@ export async function setCompanyPulseOptIn(options: {
       signal: AbortSignal.timeout(5000),
     })
   } catch (error) {
-    return { ok: true, enabled: false, syncWarning: error instanceof Error ? error.message : String(error) }
+    return { ok: false, code: 'hub-failed', message: error instanceof Error ? error.message : String(error) }
   }
   if (!optRes.ok) {
-    return { ok: true, enabled: false, syncWarning: `HTTP ${String(optRes.status)}` }
+    return { ok: false, code: 'hub-failed', message: `HTTP ${String(optRes.status)}` }
   }
+  const latest = readCollaboration(options.workspace)
+  if (!latest.parsed.ok) return { ok: false, code: latest.parsed.error === 'missing' ? 'single-host' : 'corrupt' }
+  parsed = latest.parsed
   const nextConfig = { ...parsed.value, pulseOptIn: true }
   writeCompanyAtomic(options.workspace, '.dsh-company/collaboration.json', `${JSON.stringify(nextConfig, null, 2)}\n`)
   try {

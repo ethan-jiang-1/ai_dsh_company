@@ -37,7 +37,12 @@ export function ownerAnswerOrigin(
     if (event?.type !== 'user/message') continue
     const data = isRecord(event.data) ? event.data : undefined
     const source = isRecord(data?.source) ? data.source : undefined
-    if (source?.kind !== 'company-consult') return undefined
+    // BUG-838：真实 DSH 每轮会注入 time-context / runtime-context 等合成 user/message；
+    // 只有明确 source.kind==='user' 才代表私人人类轮次，合成上下文不得终止回溯。
+    if (source?.kind !== 'company-consult') {
+      if (source?.kind === 'user') return undefined
+      continue
+    }
     if (typeof source.from !== 'string' || typeof source.threadKey !== 'string' || typeof source.consultId !== 'string') {
       return undefined
     }
@@ -73,11 +78,12 @@ export function ownerTextFallbackOrigin(events: readonly DutyOwnerAnswerEventLik
         && typeof source.threadKey === 'string'
         && typeof source.consultId === 'string') {
         origin = { from: source.from, threadKey: source.threadKey, consultId: source.consultId }
-      } else {
-        // BUG-823：普通非 consult 用户轮次清空旧 origin，杜绝私人后续讨论外泄给远端席位。
+      } else if (source?.kind === 'user') {
+        // BUG-823：普通非 consult 人类轮次清空旧 origin，杜绝私人后续讨论外泄给远端席位。
         origin = undefined
+        lastText = undefined
       }
-      lastText = undefined
+      // BUG-838：合成 time-context/runtime-context 等消息忽略，不得清掉本轮 consult origin。
       continue
     }
     if (event.type === 'assistant/message') {

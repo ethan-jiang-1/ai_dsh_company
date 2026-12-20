@@ -39,9 +39,6 @@ const FENCED_TOOL_KEYS: Readonly<Record<string, readonly ('file_path' | 'path' |
   working_directory: ['cd', 'path'],
 }
 
-/** `path` 可省略、缺省语义为当前工作目录的只读工具；围栏必须把一个明确目标交给后续判据。 */
-const CWD_DEFAULT_PATH_TOOLS: ReadonlySet<string> = new Set(['glob', 'grep'])
-
 /** 写/变目录工具集：只许落在 `anchor` 工作区内，不得写入任何盘外只读白名单根。 */
 const MUTATING_TOOLS = new Set(['write', 'edit', 'working_directory', 'apply_patch'])
 
@@ -59,6 +56,16 @@ const PLAYWRIGHT_MCP_ALWAYS_WRITING_TOOLS: ReadonlySet<string> = new Set([
   'mcp__playwright-mcp__browser_stop_video',
 ])
 
+/** Playwright interactions that can trigger a browser download into `<cwd>/.playwright-mcp` (BUG-853). */
+const PLAYWRIGHT_MCP_DOWNLOAD_CAPABLE_TOOLS: ReadonlySet<string> = new Set([
+  'mcp__playwright-mcp__browser_navigate',
+  'mcp__playwright-mcp__browser_click',
+  'mcp__playwright-mcp__browser_press_key',
+  'mcp__playwright-mcp__browser_type',
+  'mcp__playwright-mcp__browser_select_option',
+  'mcp__playwright-mcp__browser_drag',
+])
+
 /** 共享判据：判定 `deliverables/<slug>/...` 路径段是否把 `final.md` 或 `drafts/<file>.md` 当父目录占位（BUG-802）。 */
 export function isDeliverableFileSquat(parts: readonly string[]): { readonly finalAsDir: boolean; readonly draftAsDir: boolean } {
   const leaf = (parts[1] ?? '').toLowerCase()
@@ -71,10 +78,29 @@ export function isDeliverableFileSquat(parts: readonly string[]): { readonly fin
 /** 判断该工具调用是否会修改工作区文件或目录（含 Playwright MCP 落盘参数与默认写 outputDir 工具，BUG-797）。 */
 export function isMutatingToolCall(tool: string, args: unknown): boolean {
   if (MUTATING_TOOLS.has(tool) || PLAYWRIGHT_MCP_ALWAYS_WRITING_TOOLS.has(tool)) return true
+  if (PLAYWRIGHT_MCP_DOWNLOAD_CAPABLE_TOOLS.has(tool)) return true
+  if (tool === 'mcp__playwright-mcp__browser_network_request' && isRecord(args) && args.part === 'response-body') return true
   if (tool.startsWith(PLAYWRIGHT_MCP_PREFIX) && isRecord(args)) {
     return PLAYWRIGHT_MCP_WRITE_KEYS.some(key => typeof args[key] === 'string' && args[key].length > 0)
   }
   return false
+}
+
+function hasNonEmptyStringArg(args: unknown, key: string): boolean {
+  return isRecord(args) && typeof args[key] === 'string' && args[key].trim() !== ''
+}
+
+/** Whether the tool's own authoritative parameters make it use `<cwd>` by default (BUG-755 / BUG-797 / BUG-835 / BUG-853). */
+function usesAuthoritativeDefaultCwd(tool: string, args: unknown): boolean {
+  if (tool === 'glob' || tool === 'grep') return !hasNonEmptyStringArg(args, 'path')
+  if (tool === 'mcp__playwright-mcp__browser_network_request') {
+    return isRecord(args) && args.part === 'response-body' && !hasNonEmptyStringArg(args, 'filename')
+  }
+  if (PLAYWRIGHT_MCP_ALWAYS_WRITING_TOOLS.has(tool)) {
+    if (tool === 'mcp__playwright-mcp__browser_start_tracing' || tool === 'mcp__playwright-mcp__browser_stop_video') return true
+    return !hasNonEmptyStringArg(args, 'filename')
+  }
+  return PLAYWRIGHT_MCP_DOWNLOAD_CAPABLE_TOOLS.has(tool)
 }
 
 /**
@@ -106,6 +132,7 @@ const HOST_OWNED_WRITE_FILES: ReadonlySet<string> = new Set([
   RUN_BUNDLE_PATHS.catalog.toLowerCase(),
   RUN_BUNDLE_PATHS.presented.toLowerCase(),
   `${RUN_BUNDLE_PATHS.root}/collaboration-notice-outbox.json`.toLowerCase(),
+  `${RUN_BUNDLE_PATHS.root}/collaboration-docs-sync.json`.toLowerCase(),
   `${RUN_BUNDLE_PATHS.cultivation}/.pending-revoke.json`.toLowerCase(),
 ])
 
@@ -118,7 +145,12 @@ const HOST_OWNED_INSTRUCTION_BASENAMES: ReadonlySet<string> = new Set([
 ])
 
 /** 界内 host/人所有的目录前缀（相对 anchor；`overrides` 整树与裸目录本身均归人，BUG-802）。 */
-const HOST_OWNED_WRITE_DIRS: readonly string[] = [RUN_BUNDLE_PATHS.overrides.toLowerCase()]
+const HOST_OWNED_WRITE_DIRS: readonly string[] = [
+  RUN_BUNDLE_PATHS.overrides.toLowerCase(),
+  RUN_BUNDLE_PATHS.records.toLowerCase(),
+  RUN_BUNDLE_PATHS.recordsArchive.toLowerCase(),
+  `${RUN_BUNDLE_PATHS.root}/signoffs`.toLowerCase(),
+]
 
 const PATCH_BEGIN = '*** Begin Patch'
 const PATCH_END = '*** End Patch'
@@ -253,7 +285,7 @@ export function acceptableWhitelistRoot(resolved: string): string | undefined {
 
 /** 真实路径里有没有 `.dsh-company` 段（用来挡住「wiki 指向公司盘」）。 */
 export function hasCompanySegment(physical: string): boolean {
-  return physical.split(/[\\/]/).includes('.dsh-company')
+  return physical.split(/[\\/]/).some(part => part.toLowerCase() === '.dsh-company')
 }
 
 /** 该工具这次调用要碰的路径（相对 = 相对 cwd；缺省不产生条目）。 */
@@ -339,6 +371,9 @@ export function hostOwnedWorkspaceWrite(anchorRoot: string, target: string): str
   if (deliverableIdx !== -1) {
     const rest = lower.slice(deliverableIdx + deliverableMarker.length)
     const parts = rest.split('/').filter(Boolean)
+    if ((parts[1] ?? '') === 'signoffs') {
+      return `"${normalized}" is host-owned: signoff records are written only by the approval tool.`
+    }
     const squat = isDeliverableFileSquat(parts)
     if (squat.finalAsDir) {
       return `"${normalized}" attempts to use deliverable file "final.md" as a directory (BUG-802).`
@@ -373,8 +408,7 @@ export function fenceVerdict(input: FenceInput): FenceVerdict {
     }
   }
   const explicitPaths = fencedPathsOf(input.tool, input.args)
-  const usesDefaultCwd = explicitPaths.length === 0
-    && (CWD_DEFAULT_PATH_TOOLS.has(input.tool) || PLAYWRIGHT_MCP_ALWAYS_WRITING_TOOLS.has(input.tool))
+  const usesDefaultCwd = usesAuthoritativeDefaultCwd(input.tool, input.args)
   if (explicitPaths.length === 0 && !usesDefaultCwd) return { kind: 'allow' }
   let paths: readonly string[] = explicitPaths
   if (usesDefaultCwd) {
@@ -383,11 +417,11 @@ export function fenceVerdict(input: FenceInput): FenceVerdict {
       return {
         kind: 'deny',
         reason:
-          'This session has no known working directory, so glob/grep cannot be safely constrained. '
+          'This session has no known working directory, so default-path tools cannot be safely constrained. '
           + 'Restore a company workspace session or pass an explicit path inside the workspace.',
       }
     }
-    paths = [cwd]
+    paths = [cwd, ...explicitPaths]
   }
   // 盘外会话（denyWhenUnanchored）不许回退 live cwd——那正是 BUG-694 的洞。
   const rawAnchor = input.denyWhenUnanchored === true ? input.anchorRoot : (input.anchorRoot ?? input.cwd)

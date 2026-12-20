@@ -15,9 +15,11 @@ import {
   extractApplyPatchPaths,
   fenceVerdict,
   fencedPathsOf,
+  hasCompanySegment,
   hostOwnedWorkspaceWrite,
   isMutatingToolCall,
 } from '../../../packages/company-pack/src/host/fs/workspace-fence-rules.ts'
+import { pathComparisonKey } from '../../../packages/company-pack/src/host/fs/safe-file.ts'
 import { RUN_BUNDLE_PATHS } from '../../../packages/company-pack/src/lib/shared/run-bundle-paths.ts'
 
 const root = mkdtempSync(join(tmpdir(), 'workspace-fence-'))
@@ -420,4 +422,47 @@ describe('公司角色的工作区读围栏（判据）', () => {
     }
   })
 
+})
+
+
+// 负例留证 2026-12-21：BUG-833 / 834 / 835 / 853 —— 大写段、宿主审计目录、诱饵别名与 Playwright 自动写点。
+describe('BUG-833/834/835/853：跨平台路径、权威目录与默认 cwd 防线', () => {
+  it('BUG-833：大写 .DSH-COMPANY 仍按公司段处理，darwin/win32 路径键折叠大小写', () => {
+    expect(hasCompanySegment('/tmp/other/.DSH-COMPANY/kb/company.md')).toBe(true)
+    expect(pathComparisonKey('/A', 'darwin')).toBe(pathComparisonKey('/a', 'darwin'))
+    expect(pathComparisonKey('/A', 'linux')).not.toBe(pathComparisonKey('/a', 'linux'))
+    const otherCompany = join(other, '.DSH-COMPANY', 'kb')
+    mkdirSync(otherCompany, { recursive: true })
+    writeFileSync(join(otherCompany, 'company.md'), '# other')
+    expect(fenceVerdict({ ...base, allowedRoots: [root], tool: 'read', args: { file_path: join(otherCompany, 'company.md') } }).kind).toBe('deny')
+  })
+
+  it('BUG-834：cultivation records / records-archive / signoffs 不可由模型直写，正常草稿仍可写', () => {
+    for (const rel of [
+      '.dsh-company/cultivation/records/2026-12-20-forged.md',
+      '.dsh-company/cultivation/records-archive/2026-12-20-forged.md',
+      '.dsh-company/signoffs/cfo.md',
+      '.dsh-company/deliverables/d1/signoffs/cfo.md',
+    ]) {
+      expect(fenceVerdict({ ...base, tool: 'write', args: { file_path: rel, content: 'x' } }).kind, rel).toBe('deny')
+    }
+    expect(fenceVerdict({ ...base, tool: 'write', args: { file_path: '.dsh-company/deliverables/d1/drafts/cfo.md', content: 'ok' } }).kind).toBe('allow')
+  })
+
+  it('BUG-835：glob / Playwright 诱饵别名不能跳过默认 cwd 校验，权威键缺失时仍拒绝盘外 cwd', () => {
+    const anchored = { ...base, anchorRoot: ws, cwd: other, allowedRoots: [] } as const
+    expect(fenceVerdict({ ...anchored, tool: 'glob', args: { pattern: '**/*', file_path: ws } }).kind).toBe('deny')
+    expect(fenceVerdict({ ...anchored, tool: 'grep', args: { pattern: 'x', file_path: ws } }).kind).toBe('deny')
+    expect(fenceVerdict({ ...anchored, tool: 'mcp__playwright-mcp__browser_start_tracing', args: { file_path: ws } }).kind).toBe('deny')
+    expect(fenceVerdict({ ...anchored, tool: 'mcp__playwright-mcp__browser_take_screenshot', args: { file_path: ws } }).kind).toBe('deny')
+    expect(fenceVerdict({ ...anchored, cwd: ws, tool: 'glob', args: { pattern: '**/*', file_path: ws } }).kind).toBe('allow')
+  })
+
+  it('BUG-853：browser_network_request response-body 与下载交互按默认 cwd / read-only 规则校验', () => {
+    expect(isMutatingToolCall('mcp__playwright-mcp__browser_network_request', { index: 1, part: 'response-body' })).toBe(true)
+    const anchored = { ...base, anchorRoot: ws, cwd: other, allowedRoots: [] } as const
+    expect(fenceVerdict({ ...anchored, tool: 'mcp__playwright-mcp__browser_network_request', args: { index: 1, part: 'response-body' } }).kind).toBe('deny')
+    expect(fenceVerdict({ ...anchored, tool: 'mcp__playwright-mcp__browser_navigate', args: { url: 'https://example.com' } }).kind).toBe('deny')
+    expect(fenceVerdict({ ...anchored, cwd: ws, tool: 'mcp__playwright-mcp__browser_navigate', args: { url: 'https://example.com' } }).kind).toBe('allow')
+  })
 })

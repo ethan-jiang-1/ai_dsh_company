@@ -201,3 +201,27 @@ describe('safe-file list/write 边界', () => {
     expect(writeTextInside(root, join(root, '..', 'escape.txt'), 'x')).toBe(false)
   })
 })
+
+
+// 负例留证 2026-12-21：BUG-836 —— `hasSymlinkBetween` 先词法 `resolve()` 并漏检 list 根软链
+//   ⇒ `<root>/sub/../escaped.txt` 可写到 root 外、软链 root 仍被枚举；改为按原始路径逐段 lstat 后绿。
+describe('BUG-836：软链后 .. 不逃出 root，软链 root 不枚举', () => {
+  it('BUG-836：raw sub/../escaped.txt 被拒绝，且 symlink root 枚举为空', () => {
+    const base = temp('safe-file-836-')
+    const root = join(base, 'root')
+    const outside = join(base, 'outside')
+    const nested = join(outside, 'nested')
+    mkdirSync(root)
+    mkdirSync(nested, { recursive: true })
+    symlinkSync(nested, join(root, 'sub'))
+    expect(writeTextInside(root, `${root}/sub/../escaped.txt`, 'pwn')).toBe(false)
+    expect(readFileInsideState(root, `${root}/sub/../escaped.txt`).kind).not.toBe('text')
+    expect(() => readFileSync(join(outside, 'escaped.txt'))).toThrow()
+
+    mkdirSync(join(outside, '.dsh-company', 'kb'), { recursive: true })
+    writeFileSync(join(outside, '.dsh-company', 'kb', 'secret.md'), 'secret')
+    const linkRoot = join(base, 'link-ws')
+    symlinkSync(outside, linkRoot)
+    expect(listPlainTextFilesInside(linkRoot, join(linkRoot, '.dsh-company'))).toEqual([])
+  })
+})

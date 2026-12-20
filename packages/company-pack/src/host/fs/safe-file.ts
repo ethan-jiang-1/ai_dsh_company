@@ -7,7 +7,7 @@
  */
 import { randomUUID } from 'node:crypto'
 import { lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
-import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { basename, dirname, isAbsolute, join, parse, relative, resolve, sep } from 'node:path'
 import { RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
 import { validateBundleManifestValue } from '../run-bundle/bundle-manifest-check.ts'
 import { companyWriteBlockReason } from '../run-bundle/write-gate.ts'
@@ -18,65 +18,72 @@ export type PlainFileProblem = 'missing' | 'symlink' | 'not-file' | 'outside' | 
 /** 目录的同类问题集：目录存在性/类型/非软链/是否在 root 内。 */
 export type PlainDirectoryProblem = 'missing' | 'symlink' | 'not-directory' | 'outside' | null
 
-function realOf(path: string): string {
-  try { return realpathSync(path) } catch { return resolve(path) }
+
+export function canonicalRealPath(path: string): string {
+  try { return realpathSync.native(path) } catch { return resolve(path) }
 }
 
-/** 真实路径是否在 root 内（root 自身算内）。 */
+export function pathComparisonKey(path: string, platform: string = process.platform): string {
+  const canonical = canonicalRealPath(path)
+  return platform === 'darwin' || platform === 'win32' ? canonical.toLowerCase() : canonical
+}
+
+export function isCaseInsensitivePlatform(platform: string = process.platform): boolean {
+  return platform === 'darwin' || platform === 'win32'
+}
+
+function realOf(path: string): string {
+  return canonicalRealPath(path)
+}
+
+/** 真实路径是否在 root 内（root 自身算内）；darwin/win32 按大小写不敏感比较。 */
 export function isInside(root: string, target: string): boolean {
-  const rel = relative(realOf(root), realOf(target))
+  const rootReal = realOf(root)
+  const targetReal = realOf(target)
+  const fold = isCaseInsensitivePlatform()
+  const rel = relative(fold ? rootReal.toLowerCase() : rootReal, fold ? targetReal.toLowerCase() : targetReal)
   return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel))
 }
 
-/** 检查 root 自身及 root 到 target 的每个已存在中间目录段均非符号链接（BUG-803）。 */
+/**
+ * 检查 root 自身及 root 到 target 的每个已存在中间目录段均非符号链接（BUG-803）。
+ * 不先 `resolve(target)`：`<symlink>/..` 必须按内核“先跟随软链再回退父目录”的语义检查。
+ */
 function hasSymlinkBetween(root: string, target: string): boolean {
-  try {
-    if (lstatSync(root).isSymbolicLink()) return true
-  } catch {
-    return false
-  }
-  const resolvedRoot = resolve(root)
-  const resolvedTarget = resolve(target)
-  let base = resolvedRoot
-  let rel = relative(resolvedRoot, resolvedTarget)
-  // macOS 等环境中 root 与 target 分属 `/var` 与 `/private/var` 时（任意方向），
-  // 向上定位与 realOf(root) 同物理目录的祖先再逐段 lstat，避免跳过中间软链检查。
-  if (rel.startsWith('..')) {
-    const physicalRoot = realOf(root)
-    const relFromReal = relative(physicalRoot, resolvedTarget)
-    if (relFromReal !== '' && !relFromReal.startsWith('..') && !isAbsolute(relFromReal)) {
-      base = physicalRoot
-      rel = relFromReal
+  let rootInfo
+  try { rootInfo = lstatSync(root) } catch { return false }
+  if (rootInfo.isSymbolicLink()) return true
+  const splitParts = (value: string): readonly string[] => value.slice(parse(value).root.length).split(/[\\/]/).filter(part => part !== '' && part !== '.')
+  const rootParts = splitParts(root)
+  const targetParts = splitParts(isAbsolute(target) ? target : resolve(target))
+  const realRoot = realOf(root)
+  const realRootParts = splitParts(realRoot)
+  const startsWith = (parts: readonly string[], prefix: readonly string[]): boolean => (
+    prefix.length <= parts.length && prefix.every((part, index) => parts[index] === part)
+  )
+  let base = root
+  let tailStart = rootParts.length
+  if (!(targetParts.length >= rootParts.length && startsWith(targetParts, rootParts))) {
+    const physicalAlias = targetParts.length >= realRootParts.length && startsWith(targetParts, realRootParts)
+    const rootUnderPhysical = realRootParts.length >= rootParts.length && startsWith(realRootParts, rootParts)
+    if (physicalAlias || rootUnderPhysical) {
+      // 目标或 root 写法经过 /var → /private/var 之类的别名：以物理根为起点。
+      base = realRoot
+      tailStart = realRootParts.length
     } else {
-      const reversed: string[] = []
-      let cursor = dirname(resolvedTarget)
-      let matched: string | undefined
-      while (true) {
-        if (realOf(cursor) === physicalRoot) {
-          matched = cursor
-          break
-        }
-        const parent = dirname(cursor)
-        if (parent === cursor) break
-        reversed.push(basename(cursor))
-        cursor = parent
-      }
-      if (matched === undefined) return false
-      if (reversed.length === 0) return false
-      let walk = matched
-      for (let i = reversed.length - 1; i >= 0; i -= 1) {
-        walk = join(walk, reversed[i] as string)
-        let info
-        try { info = lstatSync(walk) } catch { break }
-        if (info.isSymbolicLink() || !info.isDirectory()) return true
-      }
       return false
     }
-  } else if (rel === '' || isAbsolute(rel)) {
-    return false
   }
+  const tail = targetParts.slice(tailStart)
+  if (tail.length === 0) return false
   let current = base
-  for (const part of rel.split(sep).slice(0, -1)) {
+  const intermediate = tail.slice(0, -1)
+  for (const part of intermediate) {
+    if (part === '..') {
+      current = dirname(current)
+      continue
+    }
+    if (part === '' || part === '.') continue
     current = join(current, part)
     let info
     try { info = lstatSync(current) } catch { break }
@@ -177,6 +184,7 @@ export interface PlainTextFile {
 /** List regular, non-symlink text files under a directory; paths are root-relative POSIX paths. */
 export function listPlainTextFilesInside(root: string, dir: string): readonly PlainTextFile[] {
   if (!isInside(root, dir)) return []
+  if (hasSymlinkBetween(root, dir)) return []
   const out: PlainTextFile[] = []
   const walk = (path: string): void => {
     let entries
@@ -217,13 +225,14 @@ export function writeTextInside(root: string, path: string, text: string): boole
   const rel = relative(resolve(root), resolve(path))
   if (rel === '' || rel.startsWith('..') || isAbsolute(rel)) return false
   if (hasSymlinkBetween(root, path)) return false
-  const existing = plainFileProblem(root, path)
+  const target = resolve(path)
+  const existing = plainFileProblem(root, target)
   if (existing !== null && existing !== 'missing') return false
-  const tmp = join(dirname(path), `.${basename(path)}.${randomUUID()}.tmp`)
+  const tmp = join(dirname(target), `.${basename(target)}.${randomUUID()}.tmp`)
   try {
-    mkdirSync(dirname(path), { recursive: true })
+    mkdirSync(dirname(target), { recursive: true })
     writeFileSync(tmp, text, { encoding: 'utf8', flag: 'wx' })
-    renameSync(tmp, path)
+    renameSync(tmp, target)
     return true
   } catch {
     try { unlinkSync(tmp) } catch { /* intentional-fallback: temp file may not exist */ }
@@ -237,11 +246,12 @@ export function removeTextInside(root: string, path: string): boolean {
   const rel = relative(resolve(root), resolve(path))
   if (rel === '' || rel.startsWith('..') || isAbsolute(rel)) return false
   if (hasSymlinkBetween(root, path)) return false
-  const problem = plainFileProblem(root, path)
+  const target = resolve(path)
+  const problem = plainFileProblem(root, target)
   if (problem === 'missing') return true
   if (problem !== null) return false
   try {
-    unlinkSync(path)
+    unlinkSync(target)
     return true
   } catch {
     return false

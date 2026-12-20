@@ -252,7 +252,7 @@ describe('Scenario: 值班 consult 编排与接线', () => {
     const script: ScriptFactory = messageId => [
       { delayMs: 0, event: { type: 'turn/start', turn: 1 } },
       { delayMs: 0, event: { type: 'user/message', id: messageId } },
-      { delayMs: 0, event: { type: 'tool/result', callId: 'ask-1', pending: true } },
+      { delayMs: 0, event: { type: 'tool/result', callId: 'ask-1', pending: true, toolName: 'ask_user_question' } },
       { delayMs: 0, event: { type: 'assistant/message', turn: 1, content: [{ type: 'text', text: 'PENDING-OWNER' }] } },
       { delayMs: 0, event: { type: 'turn/end', turn: 1, reason: 'completed' } },
       { delayMs: 20, event: { type: 'turn/start', turn: 2 } },
@@ -309,8 +309,8 @@ describe('Scenario: 值班 consult 编排与接线', () => {
           for (const event of [
             { type: 'turn/start' as const, turn: 1 },
             { type: 'user/message' as const, id: message.id },
-            { type: 'tool/result' as const, callId: 'ask-1', pending: true },
-            { type: 'tool/result' as const, callId: 'ask-2', pending: true },
+            { type: 'tool/result' as const, callId: 'ask-1', pending: true, toolName: 'ask_user_question' },
+            { type: 'tool/result' as const, callId: 'ask-2', pending: true, toolName: 'ask_user_question' },
             { type: 'assistant/message' as const, turn: 1, content: [{ type: 'text', text: 'NEED-OWNER' }] },
             { type: 'turn/end' as const, turn: 1, reason: 'completed' },
           ]) for (const l of [...listeners]) l(event)

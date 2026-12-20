@@ -136,7 +136,8 @@ export interface PutDocInput {
 
 type Row = { readonly [key: string]: SQLOutputValue }
 
-const LEASE_MS = 10 * 60 * 1000
+export const HUB_CONSULT_LEASE_MS = 10 * 60 * 1000
+const LEASE_MS = HUB_CONSULT_LEASE_MS
 
 export class HubStore {
   private readonly db: DatabaseSync
@@ -318,14 +319,28 @@ export class HubStore {
 
   listMessages(input: ListMessagesInput): readonly HubMessageView[] {
     this.expireStaleLeases()
-    // BUG-820：同时暴露过期回收或暂未认领的 pending consult，避免 cursor 先行跳过后永久失联。
-    const clauses = ['company_id = ?', 'to_seat = ?', "(seq > ? OR (kind = 'consult' AND state = 'pending'))"]
-    const params: Array<string | number> = [this.companyId, input.seat, input.since ?? 0]
-    if (input.kind !== undefined) { clauses.push('kind = ?'); params.push(input.kind) }
-    if (input.state !== undefined) { clauses.push('state = ?'); params.push(input.state) }
-    const rows = this.db.prepare(
-      `SELECT * FROM messages WHERE ${clauses.join(' AND ')} ORDER BY seq ASC LIMIT 1000`,
-    ).all(...params) as Row[]
+    // BUG-855：把「seq > since 的新消息」与「旧 pending consult 补拉」分两路限流，
+    // 避免低 seq 的 pending consult 占满 LIMIT 1000 饿死后续签核/回答通知。
+    const since = input.since ?? 0
+    const newClauses = ['company_id = ?', 'to_seat = ?', 'seq > ?']
+    const newParams: Array<string | number> = [this.companyId, input.seat, since]
+    if (input.kind !== undefined) { newClauses.push('kind = ?'); newParams.push(input.kind) }
+    if (input.state !== undefined) { newClauses.push('state = ?'); newParams.push(input.state) }
+    let rows = this.db.prepare(
+      `SELECT * FROM messages WHERE ${newClauses.join(' AND ')} ORDER BY seq ASC LIMIT 1000`,
+    ).all(...newParams) as Row[]
+    const wantPending = (input.kind == null || input.kind === 'consult')
+      && (input.state == null || input.state === 'pending')
+    if (wantPending) {
+      const pendingRows = this.db.prepare(
+        "SELECT * FROM messages WHERE company_id = ? AND to_seat = ? AND kind = 'consult' AND state = 'pending' AND seq <= ? ORDER BY seq ASC LIMIT 1000",
+      ).all(this.companyId, input.seat, since) as Row[]
+      if (pendingRows.length > 0) {
+        const seen = new Set(rows.map(row => String(row.id)))
+        rows = [...rows, ...pendingRows.filter(row => !seen.has(String(row.id)))]
+        rows.sort((a, b) => Number(a.seq) - Number(b.seq))
+      }
+    }
     return rows.map(row => this.messageView(row))
   }
 
@@ -342,7 +357,12 @@ export class HubStore {
           "UPDATE messages SET state = 'claimed', claim_token = ?, lease_until = ?, updated_at = ? WHERE id = ?",
         ).run(claimToken, this.now() + LEASE_MS, this.now(), id)
       } else if (String(row.state) === 'claimed' && String(row.claim_token) === claimToken) {
-        return this.messageView(row)
+        // Same worker re-claims/renews: extend its lease instead of letting a long turn expire.
+        this.db.prepare('UPDATE messages SET lease_until = ?, updated_at = ? WHERE id = ?')
+          .run(this.now() + LEASE_MS, this.now(), id)
+        const renewed = this.messageRow(id)
+        if (renewed == null) throw new HubError('state', 'message disappeared')
+        return this.messageView(renewed)
       } else if (String(row.state) === 'claimed') {
         throw new HubError('conflict', 'message is already claimed by another worker')
       } else {
@@ -358,19 +378,45 @@ export class HubStore {
     id: string,
     seat: string,
     result: { readonly ok: boolean; readonly text?: string; readonly diagnostic?: string },
+    claimToken: string,
   ): HubMessageView {
     return this.transaction(() => {
+      this.expireStaleLeases()
       const row = this.messageRow(id)
       if (row === undefined) throw new HubError('not-found', 'message not found')
       if (String(row.to_seat) !== seat) throw new HubError('forbidden', 'only the target seat may post a result')
       if (String(row.kind) !== 'consult') throw new HubError('state', 'only consults accept results')
       const state = String(row.state)
-      if (state === 'done' || state === 'failed') return this.messageView(row)
-      if (state !== 'pending' && state !== 'claimed') throw new HubError('state', `cannot post a result to a ${state} message`)
+      if (state === 'done' || state === 'failed') {
+        if (claimToken !== '' && String(row.claim_token) === claimToken) return this.messageView(row)
+        throw new HubError('conflict', 'claim token does not own this result')
+      }
+      if (state !== 'claimed') throw new HubError('state', `cannot post a result to a ${state} message`)
+      if (claimToken === '' || String(row.claim_token) !== claimToken) {
+        throw new HubError('conflict', 'claim token does not match the active claim')
+      }
       if (result.ok && (isNil(result.text) || result.text.trim() === '')) {
         throw new HubError('invalid', 'successful result needs non-empty text')
       }
       this.finishMessage(row, result)
+      const saved = this.messageRow(id)
+      if (saved === undefined) throw new HubError('state', 'message disappeared')
+      return this.messageView(saved)
+    })
+  }
+
+  renewClaim(id: string, seat: string, claimToken: string): HubMessageView {
+    if (claimToken === '') throw new HubError('invalid', 'claimToken is required')
+    return this.transaction(() => {
+      this.expireStaleLeases()
+      const row = this.messageRow(id)
+      if (row === undefined) throw new HubError('not-found', 'message not found')
+      if (String(row.to_seat) !== seat) throw new HubError('forbidden', 'only the target seat may renew a claim')
+      if (String(row.kind) !== 'consult') throw new HubError('state', 'only consults have claims')
+      if (String(row.state) !== 'claimed') throw new HubError('state', `cannot renew a ${String(row.state)} message`)
+      if (String(row.claim_token) !== claimToken) throw new HubError('conflict', 'claim token does not match the active claim')
+      this.db.prepare('UPDATE messages SET lease_until = ?, updated_at = ? WHERE id = ?')
+        .run(this.now() + LEASE_MS, this.now(), id)
       const saved = this.messageRow(id)
       if (saved === undefined) throw new HubError('state', 'message disappeared')
       return this.messageView(saved)
@@ -455,7 +501,8 @@ export class HubStore {
 
   recoverClaimed(seat: string, diagnostic = 'duty worker restarted mid-turn; re-ask'): number {
     return this.transaction(() => {
-      this.expireStaleLeases()
+      // BUG-842：必须先看原本的 claimed 行再谈过期；先 expireStaleLeases 会把崩溃超时轮次
+      // 改回 pending 并被重新认领执行（违反“不重跑”契约）。
       const rows = this.db.prepare(`
         SELECT * FROM messages WHERE company_id = ? AND to_seat = ? AND kind = 'consult' AND state = 'claimed'
         ORDER BY seq ASC

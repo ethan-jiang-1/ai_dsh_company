@@ -286,3 +286,78 @@ describe('S2 Hub docs bridge', () => {
     expect(readFileSync(join(dutyWs, path), 'utf8')).toBe('V2-OWNER-EDIT')
   })
 })
+
+
+// 负例留证 2026-12-21：BUG-840 —— host/非白名单墓碑在 ownerSeat/sharedDocOwner 守卫前被 removeProjection。
+describe('BUG-840：Hub 墓碑不得删除 host 或非白名单路径', () => {
+  it('BUG-840：ownerSeat=host 墓碑对普通文件不生效', async () => {
+    const root = temp()
+    const victim = join(root, 'important-user-file.txt')
+    writeFileSync(victim, 'KEEP')
+    const badDoc = { path: 'important-user-file.txt', ownerSeat: 'host', sha256: '', version: 1, updatedAt: 1, deleted: true, scope: 'company' }
+    const fetchImpl: CompanyHubFetch = async (url, init) => {
+      if (init.method === 'GET' && url.endsWith('/docs')) {
+        return new Response(JSON.stringify({ ok: true, docs: [badDoc] }), { status: 200, headers: { 'content-type': 'application/json' } })
+      }
+      return new Response(JSON.stringify({ ok: true }), { status: 200 })
+    }
+    bridges.push(startHubDocsBridge({ seat: 'ceo', hubUrl: 'http://hub.invalid', token: 't', roots: [root], pollMs: 20, fetchImpl }))
+    await sleep(80)
+    expect(readFileSync(victim, 'utf8')).toBe('KEEP')
+  })
+})
+
+// 负例留证 2026-12-21：BUG-841 —— 二次 list 窗口覆写 V2、重启删新件、本地删除被拉取复活。
+describe('BUG-841：并发窗口、持久基线与本地删除', () => {
+  it('BUG-841：第二次 listHubDocs 期间写入 V2 不被 V1 覆写且随后推送 V2', async () => {
+    const path = '.dsh-company/deliverables/bug841-list/final.md'
+    const root = temp()
+    mkdirSync(dirname(join(root, path)), { recursive: true })
+    writeFileSync(join(root, path), 'V1')
+    store.putDoc({ seat: 'ceo', path, text: 'V1', ifMatch: 0 })
+    let listCalls = 0
+    const fetchImpl: CompanyHubFetch = async (url, init) => {
+      if (init.method === 'GET' && url.endsWith('/docs')) {
+        listCalls += 1
+        if (listCalls === 2) writeFileSync(join(root, path), 'V2-LOCAL-WINDOW')
+      }
+      return fetch(url, init)
+    }
+    bridges.push(startHubDocsBridge({ seat: 'ceo', hubUrl: server.url, token: 'ceo-token', roots: [root], pollMs: 20, fetchImpl }))
+    await waitFor(() => store.getDoc(path)?.text === 'V2-LOCAL-WINDOW')
+    expect(readFileSync(join(root, path), 'utf8')).toBe('V2-LOCAL-WINDOW')
+  })
+
+  it('BUG-841：重启后 Hub 墓碑仍在时，新建本地文件不被删且推送 v3', async () => {
+    const path = '.dsh-company/deliverables/bug841-restart/final.md'
+    const root = temp()
+    mkdirSync(dirname(join(root, path)), { recursive: true })
+    writeFileSync(join(root, path), 'V1')
+    const first = startHubDocsBridge({ seat: 'ceo', hubUrl: server.url, token: 'ceo-token', roots: [root], pollMs: 20 })
+    bridges.push(first)
+    await waitFor(() => store.getDoc(path)?.version === 1)
+    await waitFor(() => existsSync(join(root, '.dsh-company/collaboration-docs-sync.json')))
+    await first.stop()
+    bridges.splice(bridges.indexOf(first), 1)
+    store.putDoc({ seat: 'ceo', path, text: '', deleted: true, ifMatch: 1 })
+    writeFileSync(join(root, path), 'V3-RECREATED')
+    bridges.push(startHubDocsBridge({ seat: 'ceo', hubUrl: server.url, token: 'ceo-token', roots: [root], pollMs: 20 }))
+    await waitFor(() => store.getDoc(path)?.version === 3 && store.getDoc(path)?.deleted === false)
+    expect(readFileSync(join(root, path), 'utf8')).toBe('V3-RECREATED')
+  })
+
+  it('BUG-841：owner 本地删除已同步文件后推送墓碑且不被拉取复活', async () => {
+    const path = '.dsh-company/deliverables/bug841-delete/final.md'
+    const root = temp()
+    mkdirSync(dirname(join(root, path)), { recursive: true })
+    writeFileSync(join(root, path), 'V1')
+    bridges.push(startHubDocsBridge({ seat: 'ceo', hubUrl: server.url, token: 'ceo-token', roots: [root], pollMs: 20 }))
+    await waitFor(() => store.getDoc(path)?.version === 1)
+    await waitFor(() => existsSync(join(root, '.dsh-company/collaboration-docs-sync.json')))
+    rmSync(join(root, path))
+    await waitFor(() => store.getDoc(path)?.deleted === true)
+    await sleep(80)
+    expect(existsSync(join(root, path))).toBe(false)
+    expect(store.getDoc(path)?.version).toBe(2)
+  })
+})

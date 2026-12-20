@@ -6,12 +6,13 @@
  * 为什么住 host/：用了 `node:fs`，不能进 lib/（lib 会被编进浏览器叶，TS2591 已实证）。
  */
 import { lstatSync, realpathSync } from 'node:fs'
+import { canonicalRealPath } from '../fs/safe-file.ts'
 import { dirname, isAbsolute, join, parse, resolve } from 'node:path'
 import { isDangerousRoot } from '../workspace/dangerous-roots.ts'
 
 /** 规范路径：能 realpath 就 realpath，否则 resolve。 */
 export function canonicalPath(path: string): string {
-  try { return realpathSync(path) } catch { return resolve(path) }
+  return canonicalRealPath(path)
 }
 
 /**
@@ -27,7 +28,7 @@ export function resolvePhysicalPath(path: string, base: string): string {
   for (const segment of segments) {
     if (segment === '..') { current = dirname(current); continue }
     const next = join(current, segment)
-    try { current = realpathSync(next) } catch { current = next }
+    try { current = realpathSync.native(next) } catch { current = next }
   }
   return current
 }

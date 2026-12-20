@@ -5,13 +5,12 @@
  * 手写枚举，tmpdir 只活在注释里；macOS 的 `/tmp` 还是 `/private/tmp` 的 symlink，字符串比较必漏。
  * 这里从平台事实（`homedir()` / `tmpdir()` 的 realpath）派生，两处共用。
  */
-import { realpathSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
-import { resolve } from 'node:path'
+import { canonicalRealPath, pathComparisonKey } from '../fs/safe-file.ts'
 
 /** realpath；路径不存在时退回字面 path。 */
 export function canonicalOf(path: string): string {
-  try { return realpathSync(path) } catch { return resolve(path) }
+  return canonicalRealPath(path)
 }
 
 /**
@@ -26,5 +25,6 @@ export function dangerousRoots(): readonly string[] {
 
 /** path（规范化后）是否是危险落点本身。 */
 export function isDangerousRoot(path: string): boolean {
-  return dangerousRoots().includes(canonicalOf(path))
+  const key = pathComparisonKey(path)
+  return dangerousRoots().some(root => pathComparisonKey(root) === key)
 }

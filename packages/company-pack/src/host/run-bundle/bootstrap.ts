@@ -15,6 +15,7 @@ import { yamlScalar } from '../../lib/docs/yaml-scalar.ts'
 import { ROLE_CANONICAL } from '../../lib/shared/role-copy.ts'
 import { RUN_BUNDLE_DIR, RUN_BUNDLE_REL } from './run-bundle.ts'
 import { isDangerousRoot } from '../workspace/dangerous-roots.ts'
+import { canonicalRealPath, pathComparisonKey } from '../fs/safe-file.ts'
 import { assertCompanyWritesAllowed } from './write-gate.ts'
 
 /** 六角色（researcher 没有 CHARTER）。 */
@@ -633,30 +634,28 @@ export function validateCompanyHome(
   workspace: string,
 ): { readonly ok: true } | { readonly ok: false; readonly error: string } {
   if (workspace.trim() === '') return { ok: false, error: '未指定 workspace' }
-  const canonicalOf = (path: string): string => {
-    try { return realpathSync(path) } catch { return resolve(path) }
-  }
-  const home = canonicalOf(dshHome)
-  const osHome = canonicalOf(homedir())
+  const homeKey = pathComparisonKey(dshHome)
+  const osHomeKey = pathComparisonKey(homedir())
   const target = resolve(workspace)
   let canonical = target
   try {
     if (existsSync(target)) {
       const info = lstatSync(target)
       if (!info.isSymbolicLink() && !info.isDirectory()) return { ok: false, error: `workspace 落点不是目录：${target}` }
-      canonical = realpathSync(target)
+      canonical = canonicalRealPath(target)
       if (!lstatSync(canonical).isDirectory()) return { ok: false, error: `workspace 落点不是目录：${canonical}` }
     }
   } catch (error) {
     return { ok: false, error: `workspace 落点读不到：${(error as Error).message}` }
   }
-  const isAncestor = (parent: string, child: string): boolean => {
-    const rel = relative(parent, child)
+  const canonicalKey = pathComparisonKey(canonical)
+  const isAncestor = (parentKey: string, childKey: string): boolean => {
+    const rel = relative(parentKey, childKey)
     return rel !== '' && !rel.startsWith('..') && !isAbsolute(rel)
   }
-  if (canonical === home) return { ok: false, error: `workspace 不能等于 DSH_HOME：${canonical}` }
-  if (isAncestor(canonical, home)) return { ok: false, error: `workspace 不能包含 DSH_HOME：${canonical}` }
-  if (canonical === osHome || isAncestor(canonical, osHome)) {
+  if (canonicalKey === homeKey) return { ok: false, error: `workspace 不能等于 DSH_HOME：${canonical}` }
+  if (isAncestor(canonicalKey, homeKey)) return { ok: false, error: `workspace 不能包含 DSH_HOME：${canonical}` }
+  if (canonicalKey === osHomeKey || isAncestor(canonicalKey, osHomeKey)) {
     return { ok: false, error: `workspace 不能等于/包含 OS home：${canonical}` }
   }
   if (isDangerousRoot(canonical)) {

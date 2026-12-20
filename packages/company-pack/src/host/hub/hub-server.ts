@@ -257,7 +257,7 @@ async function handle(
       ok: true,
       hubInstanceId: store.instanceId,
       messages: messagesWithInstance,
-      cursor: messages.at(-1)?.seq ?? since,
+      cursor: messages.reduce((max, message) => Math.max(max, message.seq), since),
     })
     return
   }
@@ -304,8 +304,15 @@ async function handle(
         ok,
         ...(text === undefined ? {} : { text }),
         ...(diagnostic === undefined ? {} : { diagnostic }),
-      })
+      }, requireString(body, 'claimToken'))
       sendJson(response, 200, { ok: true, message })
+      return
+    }
+    if (action === 'renew' && method === 'POST') {
+      const auth = requireSeat(request, store)
+      const body = await readJson(request)
+      assertSeatStillValid(auth, store)
+      sendJson(response, 200, { ok: true, message: store.renewClaim(id, auth.seat, requireString(body, 'claimToken')) })
       return
     }
     if (action === 'ack' && method === 'POST') {

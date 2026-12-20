@@ -73,6 +73,7 @@ export function registerDutyConsultHost(ctx: Context, options: RegisterDutyConsu
   const dutyWorkspace = dutyWorkspacePath(options.dshHome)
   const problem = companyDiskIndependenceProblem({
     disk: dutyWorkspace,
+    disallowEqualBoot: true,
     ...(options.ownerWorkspace.trim() === '' ? {} : { bootWorkspace: options.ownerWorkspace }),
   })
   if (problem !== undefined) {
@@ -198,8 +199,8 @@ export function registerDutyConsultHost(ctx: Context, options: RegisterDutyConsu
             token: hubToken,
             initialCursor,
             ...(initialHubInstanceId === undefined ? {} : { initialHubInstanceId }),
-            consult: async (input) => {
-              const reply = await shell.consult(input)
+            consult: async (input, signal) => {
+              const reply = await shell.consult(input, signal)
               if (options.ownerWorkspace !== '' && reply.sessionId !== undefined) {
                 try {
                   updateCollaborationInbox(options.ownerWorkspace, current => upsertDutyAnsweredEntry(current, {

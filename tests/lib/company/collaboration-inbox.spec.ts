@@ -228,3 +228,22 @@ describe('collaboration-inbox (2B-2)', () => {
     expect(out.suggestions.length).toBeLessThan(30)
   })
 })
+
+
+// 负例留证 2026-12-21：BUG-857 —— 跨席位同 requestId 可覆盖 open 签核并劫持回执；全局 FIFO 50 条可被垃圾刷爆。
+describe('BUG-857：签核请求来源保护与按席位上限', () => {
+  const entry = (fromSeat: string, requestId: string, hubMessageId: string, status: 'open' | 'decided' = 'open') => ({
+    hubMessageId, requestId, fromSeat, line: 'Margin', summary: 'Approve', status,
+    createdAt: '2026-12-21T00:00:00.000Z',
+  })
+  it('BUG-857：跨席位同 requestId 不能覆写，50 条他席垃圾不能驱逐合法 open', async () => {
+    const { EMPTY_COLLABORATION_INBOX, upsertSignoffRequest } = await import('../../../packages/company-pack/src/lib/company/collaboration-inbox.ts')
+    let inbox = upsertSignoffRequest(EMPTY_COLLABORATION_INBOX, entry('ceo', 'req-857', 'm-ceo'))
+    inbox = upsertSignoffRequest(inbox, entry('vp-sales', 'req-857', 'm-sales'))
+    expect(inbox.signoffRequests.filter(item => item.requestId === 'req-857')).toEqual([entry('ceo', 'req-857', 'm-ceo')])
+    for (let i = 0; i < 60; i += 1) {
+      inbox = upsertSignoffRequest(inbox, entry('vp-sales', `spam-${String(i)}`, `spam-msg-${String(i)}`, i % 2 === 0 ? 'open' : 'decided'))
+    }
+    expect(inbox.signoffRequests.some(item => item.requestId === 'req-857' && item.status === 'open')).toBe(true)
+  })
+})

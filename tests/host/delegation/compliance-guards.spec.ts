@@ -1767,3 +1767,24 @@ describe('冒名通道与代笔 owner 覆盖', () => {
     }
   })
 })
+
+
+// 负例留证 2026-12-21：BUG-851 —— 最近子目录诱饵 org.md 可覆盖根盘编制，导致越编具名委派放行。
+describe('BUG-851：编制只认根锚点，子目录诱饵 org.md 不生效', () => {
+  it('BUG-851：根盘无 CFO、子目录有诱饵 org.md 时仍拒绝 cfo 委派', () => {
+    const root = mkdtempSync(join(tmpdir(), 'guard-851-'))
+    try {
+      const sub = join(root, 'sub')
+      mkdirSync(join(root, '.dsh-company/kb'), { recursive: true })
+      mkdirSync(join(sub, '.dsh-company/kb'), { recursive: true })
+      writeFileSync(join(root, '.dsh-company/kb/org.md'), '- CFO: vacant\n')
+      writeFileSync(join(sub, '.dsh-company/kb/org.md'), '- CFO: Alice\n')
+      const exec = {
+        name: 'cfo', arguments: {}, agent: { ctx: new Context(), session: { header: { cwd: sub } } },
+      }
+      expect(evaluateCompanyComplianceGuard('ceo', exec, { cwd: sub, bootWorkspace: root })).toContain('Out-of-roster delegation blocked')
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+})

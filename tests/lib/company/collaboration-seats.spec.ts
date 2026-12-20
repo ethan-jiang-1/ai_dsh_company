@@ -55,6 +55,7 @@ describe('companySeats 路由判据', () => {
     if (!parsed.ok) return
     expect(parsed.value.seats).toEqual({
       cfo: { mode: 'remote', node: 'cfo', url: 'http://127.0.0.1:3172' },
+      cmo: { mode: 'remote', node: 'cmo' },
     })
     expect(parsed.value.hub).toEqual({ url: 'http://127.0.0.1:3170', companyId: 'co-test' })
     expect(parsed.value.tier1Scope).toBe('draft')
@@ -166,5 +167,21 @@ describe('companySeats 路由判据', () => {
     expect(parsed.ok).toBe(true)
     if (parsed.ok) expect(parsed.value.tier1Scope).toBe('draft')
     expect(parseCollaborationSeats(JSON.stringify({ ...base, tier1Scope: 'read-write' })).ok).toBe(false)
+  })
+})
+
+
+// 负例留证 2026-12-21：BUG-860 —— Hub 模式无 endpoint 的 remote 席位被当无效丢弃，provider 降级为 spawn。
+describe('BUG-860：Hub 模式缺 endpoint 的席位保留为 company-node', () => {
+  it('BUG-860：hub 存在时 remote 可省 url 且 seatProviderFor 仍为 company-node；无 hub 仍拒', () => {
+    const withHub = parseCollaborationSeats(JSON.stringify({
+      enabled: true, self: 'ceo', seats: { cfo: { mode: 'remote', node: 'cfo' } },
+      hub: { url: 'http://hub.local', companyId: 'co' },
+    }))
+    expect(withHub.ok).toBe(true)
+    if (withHub.ok) expect(seatProviderFor(withHub.value, 'cfo')).toBe('company-node')
+    expect(parseCollaborationSeats(JSON.stringify({
+      enabled: true, self: 'ceo', seats: { cfo: { mode: 'remote', node: 'cfo' } },
+    })).ok).toBe(false)
   })
 })

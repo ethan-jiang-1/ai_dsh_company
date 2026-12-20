@@ -1,5 +1,5 @@
 // 负例留证 2026-12-20：BUG-780 —— 同 slug 多条开放签字请求只按 slug 命中第一条，requestId 预填未参与匹配。
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -291,8 +291,8 @@ describe('request_signoff branch coverage (2B-3)', () => {
         { line: 'Margin', summary: 'write failure' },
         { agent: { ctx: agentCtx('cfo'), session: { id: 'root-cfo' } }, signal: new AbortController().signal },
       )
-      expect(failed.decision).toBe('allowed-once')
-      expect(failed.note).toContain('签字记录未写入')
+      expect(failed.decision).toBe('unavailable')
+      expect(failed.note).toContain('公司数据已停写')
     } finally {
       unblockCompanyWrites()
     }
@@ -547,7 +547,7 @@ describe('request_signoff matched-without-hub branch', () => {
     const beforeSub = prompts
     const subRes = await signoff.execute(
       { line: 'Margin', summary: 'subagent attempt' },
-      { agent: { ctx: agentCtx('cfo'), session: { id: 's-sub', header: { cwd: secondary, parentSession: 'root-ceo' } } }, signal: new AbortController().signal },
+      { agent: { ctx: agentCtx('cfo'), session: { id: 's-sub', header: { cwd: secondary, parentSession: 'root-ceo', origin: 'subagent' } } }, signal: new AbortController().signal },
     )
     expect(subRes.decision).toBe('unavailable')
     expect(prompts).toBe(beforeSub)
@@ -618,5 +618,80 @@ describe('request_signoff matched-without-hub branch', () => {
     )
     expect(reminderRes.decision).toBe('allowed-once')
     expect(existsSync(join(secondary, '.dsh-company/deliverables/beta-deal/signoffs/cfo.md'))).toBe(true)
+  })
+})
+
+
+// 负例留证 2026-12-21：BUG-843 —— DSH side/fork 根会话被误判子代理；模型参数覆盖权威用户轮；失锁仍弹审批；被拒早退不闭环。
+describe('BUG-843：side 会话合法签核、用户轮优先、写锁与回执闭环', () => {
+  it('BUG-843：origin=side + parentSession 可签核，真正的 subagent 仍被拒', async () => {
+    const { workspace, signoff } = harness()
+    const side = await signoff.execute(
+      { line: 'Margin', summary: 'side signoff' },
+      { agent: { ctx: agentCtx('cfo'), session: { id: 'side-843', header: { origin: 'side', parentSession: 'root-843', delegationDepth: 0, cwd: workspace } } }, signal: new AbortController().signal },
+    )
+    expect(side.decision).toBe('allowed-once')
+    const sub = await signoff.execute(
+      { line: 'Margin', summary: 'subagent signoff' },
+      { agent: { ctx: agentCtx('cfo'), session: { id: 'sub-843', header: { origin: 'subagent', parentSession: 'root-843', delegationDepth: 1, cwd: workspace } } }, signal: new AbortController().signal },
+    )
+    expect(sub.decision).toBe('unavailable')
+  })
+
+  it('BUG-843：用户轮 [signoff-request: req-A]/[deliverable: deal-alpha] 优先于模型 args 的 req-B/deal-beta', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'dsh-signoff-843-'))
+    roots.push(root)
+    const workspace = join(root, 'company-workspace')
+    mkdirSync(join(workspace, '.dsh-company'), { recursive: true })
+    writeCollaborationInbox(workspace, {
+      ...EMPTY_COLLABORATION_INBOX,
+      signoffRequests: [
+        { hubMessageId: 'm-a', requestId: 'req-A', fromSeat: 'ceo', line: 'Margin', summary: 'Approve A', deliverableSlug: 'deal-alpha', status: 'open', createdAt: '2026-12-21T00:00:00.000Z' },
+        { hubMessageId: 'm-b', requestId: 'req-B', fromSeat: 'ceo', line: 'Margin', summary: 'Approve B', deliverableSlug: 'deal-beta', status: 'open', createdAt: '2026-12-21T00:00:00.000Z' },
+      ],
+    })
+    const registered: unknown[] = []
+    const ctx = new Context()
+    Object.assign(ctx, { tools: { register: (definition: unknown) => { registered.push(definition); return () => {} } }, approval: { request: async () => 'allowed-once' } })
+    registerSignoffTool(ctx, { workspace })
+    const signoff = registered.find(isCapturedSignoff)!
+    await signoff.execute(
+      { line: 'Margin', summary: '[signoff-request: req-B] [deliverable: deal-beta]', detail: 'compare deliverables/deal-beta/final.md' },
+      { agent: { ctx: agentCtx('cfo'), session: { id: 'root-cfo-843', header: { cwd: workspace }, readEvents: async () => [{ type: 'user/message', data: { source: { kind: 'user' }, content: [{ type: 'text', text: '[signoff-request: req-A] [deliverable: deal-alpha] review' }] } }] } }, signal: new AbortController().signal },
+    )
+    const inbox = readCollaborationInbox(workspace)
+    expect(inbox.signoffRequests.find(item => item.requestId === 'req-A')?.status).toBe('decided')
+    expect(inbox.signoffRequests.find(item => item.requestId === 'req-B')?.status).toBe('open')
+    expect(existsSync(join(workspace, '.dsh-company/deliverables/deal-alpha/signoffs/cfo.md'))).toBe(true)
+  })
+
+  it('BUG-843：全局 write-gate 失锁在审批前返回 unavailable；既有 allowed-once 被拒仍关闭请求并回执', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'dsh-signoff-843b-'))
+    roots.push(root)
+    const workspace = join(root, 'company-workspace')
+    mkdirSync(join(workspace, '.dsh-company'), { recursive: true })
+    writeCollaborationInbox(workspace, {
+      ...EMPTY_COLLABORATION_INBOX,
+      signoffRequests: [{ hubMessageId: 'm-r', requestId: 'req-r', fromSeat: 'ceo', line: 'Margin', summary: 'Approve', status: 'open', createdAt: '2026-12-21T00:00:00.000Z' }],
+    })
+    const owner = Symbol('signoff-843-owner')
+    blockCompanyWrites('lease lost 843', 'lease lost 843', owner)
+    let approvalCalls = 0
+    const registered: unknown[] = []
+    const ctx = new Context()
+    Object.assign(ctx, { tools: { register: (definition: unknown) => { registered.push(definition); return () => {} } }, approval: { request: async () => { approvalCalls += 1; return 'rejected' } } })
+    registerSignoffTool(ctx, { workspace, hubCollaboration: { self: 'cfo', hubUrl: 'http://hub.local', hubToken: 'tok', fetchImpl: async () => new Response(JSON.stringify({ ok: true, message: { id: 'n-843' } }), { status: 200 }) } })
+    const signoff = registered.find(isCapturedSignoff)!
+    try {
+      const blocked = await signoff.execute({ line: 'Margin', summary: 'blocked' }, { agent: { ctx: agentCtx('cfo'), session: { id: 'root-843b', header: { cwd: workspace } } }, signal: new AbortController().signal })
+      expect(blocked.decision).toBe('unavailable')
+      expect(approvalCalls).toBe(0)
+    } finally { unblockCompanyWrites(owner) }
+    mkdirSync(join(workspace, '.dsh-company/signoffs'), { recursive: true })
+    writeFileSync(join(workspace, '.dsh-company/signoffs/cfo.md'), '# Signoff record · cfo\n\n- decision: allowed-once\n- line: Margin\n- summary: earlier\n')
+    const rejected = await signoff.execute({ line: 'Margin', summary: 'Approve' }, { agent: { ctx: agentCtx('cfo'), session: { id: 'root-843b', header: { cwd: workspace } } }, signal: new AbortController().signal })
+    expect(rejected.decision).toBe('rejected')
+    expect(approvalCalls).toBe(1)
+    expect(readCollaborationInbox(workspace).signoffRequests[0]?.status).toBe('decided')
   })
 })

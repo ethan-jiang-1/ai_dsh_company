@@ -54,3 +54,34 @@ describe('writeRecordViaFs 的真 fs-sandbox 行为', () => {
     expect(existsSync(deniedPath)).toBe(false)
   })
 })
+
+
+// 负例留证 2026-12-21：BUG-852 —— read-only 下 ensureRecordsDirectory 在 fs.writeText 拒写前先建目录。
+describe('BUG-852：read-only 沙箱不先建 records 目录', () => {
+  it('BUG-852：recordsDir 不存在且 policy 为 read-only 时，writeText 拒绝后磁盘无目录', async () => {
+    const base = mkdtempSync(join(tmpdir(), 'fs-record-ro-852-'))
+    try {
+      const recordsDir = join(base, 'cultivation', 'records')
+      const failingFs = {
+        resolve: async (path: string) => path,
+        writeText: async () => {
+          const error = new Error('sandbox denied') as Error & { code?: string }
+          error.code = 'FS_SANDBOX_DENIED'
+          throw error
+        },
+      }
+      await expect(writeRecordViaFs(failingFs, recordsDir, {
+        kind: 'correction',
+        targetRole: 'ceo',
+        proposerRole: 'ceo',
+        proposerKind: 'agent',
+        source: 'test',
+        expectation: '只读不建目录',
+        body: '正文',
+      }, undefined, { mode: 'read-only' })).rejects.toMatchObject({ code: 'FS_SANDBOX_DENIED' })
+      expect(existsSync(recordsDir)).toBe(false)
+    } finally {
+      rmSync(base, { recursive: true, force: true })
+    }
+  })
+})

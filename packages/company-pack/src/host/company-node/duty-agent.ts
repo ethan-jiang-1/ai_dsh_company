@@ -182,11 +182,12 @@ function createSetup(
 }
 
 function wrapAgent(agent: DutyAgentRuntime): DutyAgentSession {
+  const toolNames = new Map<string, string>()
   return {
     id: agent.id,
     onEvent: listener => agent.ctx.on('session/event', (session, event) => {
       if (session !== agent.session) return
-      const mapped = mapDutySessionEvent(event)
+      const mapped = mapDutySessionEvent(event, toolNames)
       if (mapped !== undefined) listener(mapped)
     }),
     followup: (message) => { agent.followup(message) },
@@ -215,7 +216,17 @@ export type DutySessionEvent =
     }
   }
 
-export function mapDutySessionEvent(event: SessionEvent | DutySessionEvent): DutyConsultEvent | undefined {
+export function mapDutySessionEvent(
+  event: SessionEvent | DutySessionEvent,
+  toolNames?: Map<string, string>,
+): DutyConsultEvent | undefined {
+  // DSH's tool/result has no toolName field. Capture callId -> name from earlier tool/call events
+  // so pending question filtering can identify ask_user_question rather than accepting every tool (BUG-856).
+  if (event.type === 'tool/call' && toolNames !== undefined) {
+    const data = event.data as { readonly callId?: unknown; readonly name?: unknown }
+    if (typeof data.callId === 'string' && typeof data.name === 'string') toolNames.set(data.callId, data.name)
+    return undefined
+  }
   switch (event.type) {
     case 'turn/start':
       return { type: 'turn/start', turn: event.data.turn }
@@ -235,7 +246,8 @@ export function mapDutySessionEvent(event: SessionEvent | DutySessionEvent): Dut
       if (callId === '') return undefined
       const dataRec = event.data as { readonly turn?: unknown; readonly message?: { readonly toolName?: unknown } }
       const turn = typeof dataRec.turn === 'number' ? dataRec.turn : undefined
-      const toolName = typeof dataRec.message?.toolName === 'string' ? dataRec.message.toolName : undefined
+      const explicitToolName = typeof dataRec.message?.toolName === 'string' ? dataRec.message.toolName : undefined
+      const toolName = explicitToolName ?? toolNames?.get(callId)
       return {
         type: 'tool/result',
         callId,

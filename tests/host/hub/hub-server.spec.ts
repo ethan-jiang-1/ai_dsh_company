@@ -87,7 +87,7 @@ describe('S2 Hub HTTP auth and messages', () => {
     expect(other.body.message.id).not.toBe(first.id)
     const claimed = await json<MessageResponse>(`/messages/${first.id}/claim`, { method: 'POST', body: JSON.stringify({ claimToken: 'worker-1' }) }, 'cfo-token')
     expect(claimed.body.message.state).toBe('claimed')
-    const result = await json<MessageResponse>(`/messages/${first.id}/result`, { method: 'POST', body: JSON.stringify({ ok: true, text: 'ANSWER' }) }, 'cfo-token')
+    const result = await json<MessageResponse>(`/messages/${first.id}/result`, { method: 'POST', body: JSON.stringify({ ok: true, text: 'ANSWER', claimToken: 'worker-1' }) }, 'cfo-token')
     expect(result.body.message.state).toBe('done')
     const read = await json<MessageResponse>(`/messages/${first.id}`, {}, 'ceo-token')
     expect(read.body.message.result?.text).toBe('ANSWER')
@@ -101,7 +101,7 @@ describe('S2 Hub HTTP auth and messages', () => {
     await json(`/messages/${first.id}/claim`, { method: 'POST', body: JSON.stringify({ claimToken: 'w' }) }, 'cfo-token')
     const wait = json<MessageResponse>(`/messages/${first.id}?wait=2000`, {}, 'ceo-token')
     await new Promise(resolve => setTimeout(resolve, 30))
-    await json(`/messages/${first.id}/result`, { method: 'POST', body: JSON.stringify({ ok: true, text: 'LATER' }) }, 'cfo-token')
+    await json(`/messages/${first.id}/result`, { method: 'POST', body: JSON.stringify({ ok: true, text: 'LATER', claimToken: 'w' }) }, 'cfo-token')
     const settled = await wait
     expect(settled.status).toBe(200)
     expect(settled.body.message.state).toBe('done')
@@ -113,7 +113,7 @@ describe('S2 Hub HTTP auth and messages', () => {
     const first = await create('ceo-token')
     const canceled = await json<MessageResponse>(`/messages/${first.id}/cancel`, { method: 'POST', body: JSON.stringify({ reason: 'owner' }) }, 'ceo-token')
     expect(canceled.body.message.state).toBe('canceled')
-    const late = await json(`/messages/${first.id}/result`, { method: 'POST', body: JSON.stringify({ ok: true, text: 'LATE' }) }, 'cfo-token')
+    const late = await json(`/messages/${first.id}/result`, { method: 'POST', body: JSON.stringify({ ok: true, text: 'LATE', claimToken: 'w' }) }, 'cfo-token')
     expect(late.status).toBe(409)
     const read = await json<MessageResponse>(`/messages/${first.id}`, {}, 'ceo-token')
     expect(read.body.message.state).toBe('canceled')
@@ -515,5 +515,20 @@ describe('S2 Hub HTTP docs', () => {
     expect(res.status).toBe(200)
     expect(res.body.messages).toEqual([])
     expect(res.body.hubInstanceId).toBe(store.instanceId)
+  })
+})
+
+
+// 负例留证 2026-12-21：BUG-855 —— GET /messages?since= 遇旧 pending consult 返回 cursor=1 回退并引发重放。
+describe('BUG-855：cursor 单调不倒退', () => {
+  it('BUG-855：旧 pending consult 在 since 之前时 cursor 不回退', async () => {
+    await register('ceo', 'ceo-token')
+    await register('cfo', 'cfo-token')
+    const first = await create('ceo-token')
+    const notice = store.postNotice({ from: 'ceo', to: 'cfo', threadKey: 't855srv', body: 'N855' })
+    const inbox = await json<{ cursor: number; messages: HubMessageView[] }>(`/messages?since=${String(notice.seq)}&wait=0`, {}, 'cfo-token')
+    expect(inbox.status).toBe(200)
+    expect(inbox.body.cursor).toBeGreaterThanOrEqual(notice.seq)
+    expect(inbox.body.messages.some(item => item.id === first.id)).toBe(true)
   })
 })

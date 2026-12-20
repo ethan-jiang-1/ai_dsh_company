@@ -30,6 +30,8 @@ export interface CompanyDiskIndependenceProblem {
 export interface CompanyDiskIndependenceInput {
   readonly disk: string
   readonly bootWorkspace?: string
+  /** Duty/node disks must not equal or nest their owner/boot disk; owner disks may equal their own boot. */
+  readonly disallowEqualBoot?: boolean
 }
 
 /** 返回首个阻止该盘成为独立公司根的问题；`undefined` = 通过。 */
@@ -57,11 +59,13 @@ export function companyDiskIndependenceProblem(input: CompanyDiskIndependenceInp
   let boot: string | undefined
   if (typeof input.bootWorkspace === 'string' && input.bootWorkspace.trim() !== '') {
     boot = canonicalPath(input.bootWorkspace)
-    if (boot !== disk && isInside(boot, disk)) {
+    const overlap = (boot !== disk && isInside(boot, disk))
+      || (input.disallowEqualBoot === true && (boot === disk || isInside(disk, boot)))
+    if (overlap) {
       return {
         code: 'inside-boot',
-        reason: `Company disk is inside the boot workspace (${boot}): ${disk}. `
-          + 'A node or duty disk must not live under its boot company disk.',
+        reason: `Company disk overlaps its boot workspace (${boot}): ${disk}. `
+          + 'A node or duty disk must live outside its owner workspace, not equal or nested within it.',
       }
     }
   }

@@ -236,11 +236,11 @@ function startHubRun(
 ): SubagentRun {
   const controller = new AbortController()
   const timeoutSignal = timeoutMs > 0 ? AbortSignal.timeout(timeoutMs) : undefined
-  const signal = timeoutSignal === undefined
-    ? AbortSignal.any([parentSignal, controller.signal])
-    : AbortSignal.any([parentSignal, controller.signal, timeoutSignal])
+  const callerSignal = AbortSignal.any([parentSignal, controller.signal])
+  const signal = timeoutSignal == null ? callerSignal : AbortSignal.any([callerSignal, timeoutSignal])
+  const callerAborted = (): boolean => callerSignal.aborted
   let settled = false
-  const result: Promise<SubagentResult> = consultHub(consult, fetchImpl, signal, onOutboundConsult)
+  const result: Promise<SubagentResult> = consultHub(consult, fetchImpl, signal, callerAborted, onOutboundConsult)
     .catch((): SubagentResult => errorResult('error', `company-node: consult to ${consult.to} failed`))
     .finally(() => { settled = true })
   let disposed = false
@@ -279,6 +279,7 @@ async function consultHub(
   consult: ValidHubConsult,
   fetchImpl: CompanyHubFetch,
   signal: AbortSignal,
+  callerAborted: () => boolean,
   onOutboundConsult?: (entry: OutboundConsultRecord) => void,
 ): Promise<SubagentResult> {
   const base = consult.hub.url.replace(/\/+$/u, '')
@@ -310,12 +311,14 @@ async function consultHub(
     }
     while (message.state === 'pending' || message.state === 'claimed') {
       if (signal.aborted) {
-        await cancelHubBestEffort(fetchImpl, base, consult.token, message.id, 'caller aborted')
-        return errorResult('aborted', `company-node: consult to ${consult.to} aborted`)
+        await cancelHubBestEffort(fetchImpl, base, consult.token, message.id, callerAborted() ? 'caller aborted' : 'consult timed out')
+        return callerAborted()
+          ? errorResult('aborted', `company-node: consult to ${consult.to} aborted`)
+          : errorResult('error', `company-node: consult to ${consult.to} timed out`)
       }
-      message = parseHubMessage(await hubJson(fetchImpl,
+      message = parseHubMessage(await hubJsonWithRetry(fetchImpl,
         `${base}/messages/${encodeURIComponent(message.id)}?wait=25000`,
-        { method: 'GET', headers: { authorization: headers.authorization }, signal },
+        { method: 'GET', headers: { authorization: headers.authorization }, signal }, signal,
       ))
       if (message === undefined) throw new Error('invalid message response')
     }
@@ -323,7 +326,7 @@ async function consultHub(
     if (message.state === 'done' || message.state === 'acked') {
       const text = message.result?.text
       if (typeof text !== 'string' || text.trim() === '') throw new Error('returned empty text')
-      await ackHub(fetchImpl, base, consult.token, message.id, signal)
+      await ackHubBestEffort(fetchImpl, base, consult.token, message.id)
       const prefix = `[${consult.to} ${PREFIX_SUFFIX}]\n`
       return {
         output: [{ type: 'text', text: text.startsWith(prefix) ? text : `${prefix}${text}` }],
@@ -332,19 +335,75 @@ async function consultHub(
     }
     if (message.state === 'failed') {
       const diagnostic = message.result?.diagnostic
-      await ackHub(fetchImpl, base, consult.token, message.id, signal)
+      await ackHubBestEffort(fetchImpl, base, consult.token, message.id)
       return errorResult('error', `company-node: consult to ${consult.to} failed${typeof diagnostic === 'string' && diagnostic !== '' ? ` (${diagnostic})` : ''}`)
     }
     throw new Error(`unexpected hub state ${message.state}`)
   } catch (error) {
     if (signal.aborted) {
       if (createdMessageId !== undefined) {
-        await cancelHubBestEffort(fetchImpl, base, consult.token, createdMessageId, 'caller aborted or timed out')
+        await cancelHubBestEffort(fetchImpl, base, consult.token, createdMessageId, callerAborted() ? 'caller aborted' : 'consult timed out')
       }
-      return errorResult('aborted', `company-node: consult to ${consult.to} aborted`)
+      return callerAborted()
+        ? errorResult('aborted', `company-node: consult to ${consult.to} aborted`)
+        : errorResult('error', `company-node: consult to ${consult.to} timed out`)
     }
     const detail = error instanceof Error && error.message !== '' ? `: ${error.message}` : ''
     return errorResult('error', `company-node: consult to ${consult.to} failed${detail}`)
+  }
+}
+
+class HubHttpStatusError extends Error {
+  constructor(readonly status: number) {
+    super(`HTTP ${String(status)}`)
+    this.name = 'HubHttpStatusError'
+  }
+}
+
+function isTransientHubError(error: unknown): boolean {
+  if (error instanceof HubHttpStatusError) return error.status >= 500 || error.status === 429
+  return true
+}
+
+function abortableDelay(ms: number, signal: AbortSignal): Promise<void> {
+  if (signal.aborted) return Promise.resolve()
+  return new Promise((resolve) => {
+    const timer = setTimeout(done, ms)
+    function done(): void {
+      clearTimeout(timer)
+      signal.removeEventListener('abort', done)
+      resolve()
+    }
+    signal.addEventListener('abort', done, { once: true })
+  })
+}
+
+async function hubJsonWithRetry(
+  fetchImpl: CompanyHubFetch,
+  url: string,
+  init: CompanyHubFetchInit,
+  signal: AbortSignal,
+): Promise<unknown> {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      return await hubJson(fetchImpl, url, init)
+    } catch (error) {
+      if (signal.aborted || attempt >= 2 || !isTransientHubError(error)) throw error
+      await abortableDelay(150 * (attempt + 1), signal)
+    }
+  }
+}
+
+async function ackHubBestEffort(
+  fetchImpl: CompanyHubFetch,
+  base: string,
+  token: string,
+  id: string,
+): Promise<void> {
+  try {
+    await ackHub(fetchImpl, base, token, id, AbortSignal.timeout(5_000))
+  } catch {
+    // intentional-fallback: a completed result is delivered even if its best-effort ack fails (BUG-861)
   }
 }
 
@@ -354,7 +413,7 @@ async function hubJson(
   init: CompanyHubFetchInit,
 ): Promise<unknown> {
   const response = await fetchImpl(url, init)
-  if (!response.ok) throw new Error(`HTTP ${String(response.status)}`)
+  if (!response.ok) throw new HubHttpStatusError(response.status)
   return await response.json()
 }
 

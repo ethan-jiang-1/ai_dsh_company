@@ -31,7 +31,7 @@ import { resolveContentDir } from '../run-bundle/bootstrap.ts'
 import { checkWikiPointer, readStartupSettings, resolveWikiDir } from '../startup/startup-store.ts'
 import { resolveCompanySessionRoot } from '../workspace/session-company-root.ts'
 import { acceptableWhitelistRoot, fenceVerdict, hasCompanySegment, isMutatingToolCall } from './workspace-fence-rules.ts'
-import { isInside } from './safe-file.ts'
+import { isInside, pathComparisonKey } from './safe-file.ts'
 
 /** 公司角色 preset（与 `presets/` 下的六个角色目录同名）。 */
 const COMPANY_ROLE_PRESETS: readonly string[] = ['ceo', 'cfo', 'cmo', 'coo', 'vp-eng', 'vp-sales']
@@ -158,7 +158,7 @@ export function registerWorkspaceFence(ctx: Context, overrides: Partial<Workspac
     }
   }
   const realOfOrUndefined = (target: string): string | undefined => {
-    try { return realpathSync(target) } catch { return undefined }
+    try { return realpathSync.native(target) } catch { return undefined }
   }
   const wikiRootFor = overrides.wikiRootFor ?? ((cwd: string): string | undefined => {
     const stamp = startupSettingsStamp(cwd)
@@ -167,7 +167,12 @@ export function registerWorkspaceFence(ctx: Context, overrides: Partial<Workspac
       if (cached.root === undefined) return undefined
       // BUG-826：缓存命中也复核物理路径未发生软链重指。
       const liveReal = realOfOrUndefined(cached.root)
-      if (liveReal !== undefined && liveReal === cached.realRoot && existsSync(cached.root)) return cached.root
+      if (
+        liveReal !== undefined
+        && cached.realRoot !== undefined
+        && pathComparisonKey(liveReal) === pathComparisonKey(cached.realRoot)
+        && existsSync(cached.root)
+      ) return cached.root
     }
     let root: string | undefined
     let realRoot: string | undefined

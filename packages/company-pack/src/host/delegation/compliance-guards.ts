@@ -15,14 +15,16 @@
  *    `subagent_fork` workers after other company functions (`ceo`/`cmo`/`vp-eng`/`vp-sales`/`coo`/`cfo`).
  */
 import type { Context } from '@deepseek-ai/cordis'
-import { existsSync, lstatSync, readFileSync } from 'node:fs'
+import { lstatSync } from 'node:fs'
 import { dirname, isAbsolute, join, posix, resolve } from 'node:path'
 import { isSupportPreset } from '../../lib/delegation/delegation-surface.ts'
 import { canonicalizeGuardToken, sanitizeHostPath } from '../../lib/shared/path-sanitize.ts'
 import { RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
 import { companyLogger, recordCompanySessionTrace } from '../logging/host-observability.ts'
 import { composedPresetOf } from '../prompt/handbook.ts'
-import { findCompanyWorkspaceRoot, resolvePhysicalPath } from '../run-bundle/paths.ts'
+import { resolvePhysicalPath } from '../run-bundle/paths.ts'
+import { resolveCompanySessionRoot } from '../workspace/session-company-root.ts'
+import { readFileInsideState } from '../fs/safe-file.ts'
 import {
   extractApplyPatchPaths,
   fencedPathsOf,
@@ -180,15 +182,6 @@ function resolveLiveAgentCwd(agent: AgentLike | undefined, hostCtx?: Context): s
   return session?.header?.cwd
 }
 
-function defaultReadText(absPath: string): string | undefined {
-  if (!existsSync(absPath)) return undefined
-  try {
-    return readFileSync(absPath, 'utf8')
-  } catch (error) {
-    void error
-    return undefined
-  }
-}
 
 function canonicalRoleName(raw: string | undefined): string | undefined {
   if (typeof raw !== 'string') return undefined
@@ -574,8 +567,6 @@ export function evaluateCompanyComplianceGuard(
   const namedChildRole = deps.isChild === true && preset === 'ceo' ? canonicalRoleName(deps.agentName) : undefined
   const effectiveRole = namedChildRole ?? preset
   const cwd = deps.cwd ?? resolveLiveAgentCwd(exec.agent)
-  const readText = deps.readText ?? defaultReadText
-  const fileExists = deps.fileExists ?? existsSync
   const mrdExists = deps.fileExists ?? isRegularNonSymlinkFile
 
   if (isMutatingToolCall(exec.name, exec.arguments)) {
@@ -623,36 +614,38 @@ export function evaluateCompanyComplianceGuard(
   const namedVpTarget = CEO_NAMED_VP_TOOLS[exec.name]
   // BUG-825：不限 CEO，凡调用具名高管工具（如 vp-eng 调 vp_cmo）一律过 org.md 编制与冒名校验。
   if (namedVpTarget !== undefined) {
-    // BUG-527：优先锚定不可变 session.header.cwd 所属公司盘根，防止 `cd` 切出工作区后误读外部/回退编制。
+    // BUG-851：编制只认与围栏/根锚点同一事实源 resolveCompanySessionRoot；不再信任最近子目录的诱饵 org.md。
+    // BUG-527：优先使用不可变 session.header.cwd 所属公司盘根，防止 `cd` 切出工作区后误改编制。
     const headerCwd = exec.agent?.session?.header?.cwd
-    const headerOrgRoot = typeof headerCwd === 'string' && headerCwd.trim() !== ''
-      ? (findCompanyWorkspaceRoot(headerCwd, true)
-        ?? (fileExists(resolve(headerCwd, RUN_BUNDLE_PATHS.kb, 'org.md')) ? headerCwd : undefined))
+    const bootWorkspace = typeof deps.bootWorkspace === 'string' && deps.bootWorkspace.trim() !== ''
+      ? deps.bootWorkspace
       : undefined
-    const fallbackRoot = typeof cwd === 'string' && cwd.trim() !== ''
-      ? (findCompanyWorkspaceRoot(cwd, true)
-        ?? (fileExists(resolve(cwd, RUN_BUNDLE_PATHS.kb, 'org.md')) ? cwd : undefined))
-      : undefined
-    // BUG-699：会话开在公司盘外时，header/fallback 都找不到 org.md，旧逻辑把「找不到」当
-    // 「未初始化 → 默认 5 席」而放行全部具名工具。盘外会话必须回退 boot 公司盘的编制；
-    // boot 也没有 org.md（或根本没有 boot）时 fail-closed（空名册 = 全拒），不再默认 5 席。
-    let orgRoot = headerOrgRoot ?? fallbackRoot
-    let failClosed = false
-    if (orgRoot === undefined) {
-      const boot = typeof deps.bootWorkspace === 'string' && deps.bootWorkspace.trim() !== ''
-        ? deps.bootWorkspace
-        : undefined
-      const bootOrg = boot === undefined ? undefined : readText(resolve(boot, RUN_BUNDLE_PATHS.kb, 'org.md'))
-      if (bootOrg !== undefined) orgRoot = boot
-      else failClosed = true
+    const resolveRosterRoot = (raw: string | undefined): string | undefined => {
+      if (typeof raw !== 'string' || raw.trim() === '') return undefined
+      const resolution = resolveCompanySessionRoot({
+        cwd: raw,
+        ...(bootWorkspace == null ? {} : { bootWorkspace }),
+      })
+      return resolution.root
     }
-    const orgPath = orgRoot === undefined ? undefined : resolve(orgRoot, RUN_BUNDLE_PATHS.kb, 'org.md')
-    const orgText = orgPath === undefined ? undefined : readText(orgPath)
+    const readOrgAt = (root: string): { readonly kind: 'text' | 'missing' | 'unsafe'; readonly text?: string } => {
+      const orgPath = resolve(root, RUN_BUNDLE_PATHS.kb, 'org.md')
+      if (deps.readText !== undefined) {
+        const text = deps.readText(orgPath)
+        return text === undefined ? { kind: 'missing' } : { kind: 'text', text }
+      }
+      const read = readFileInsideState(root, orgPath)
+      if (read.kind === 'text') return { kind: 'text', text: read.text }
+      if (read.kind === 'missing') return { kind: 'missing' }
+      return { kind: 'unsafe' }
+    }
+    const orgRoot = resolveRosterRoot(headerCwd) ?? resolveRosterRoot(cwd) ?? bootWorkspace
+    const failClosed = orgRoot == null
+    const orgRead = orgRoot == null ? { kind: 'missing' as const } : readOrgAt(orgRoot)
+    const orgText = orgRead.kind === 'text' ? orgRead.text : undefined
     // BUG-699 收口：cwd 里自造/残留的 `.dsh-company/kb` 没有 org.md 时，不得靠「默认五席」放行。
-    // 只有 boot 盘（或无编制的合法盘）保留默认；其余解析到的盘缺 org.md 一律空名册。
-    const boot = typeof deps.bootWorkspace === 'string' ? deps.bootWorkspace : ''
-    const isBootRoot = boot !== '' && orgRoot !== undefined && orgRoot === boot
-    const failClosedNow = failClosed || (orgText === undefined && !isBootRoot)
+    // 只有 boot 盘（或无编制的合法盘）保留默认；其余解析到的盘缺 org.md 一律空名册；软链/非普通 org.md fail-closed。
+    const failClosedNow = failClosed || orgRead.kind !== 'text'
     const allowedRoster = failClosedNow ? new Set<string>() : parseOrgRosterDirectReports(orgText)
     if (!allowedRoster.has(namedVpTarget)) {
       const listed = allowedRoster.size > 0 ? [...allowedRoster].sort().join(', ') : 'none'

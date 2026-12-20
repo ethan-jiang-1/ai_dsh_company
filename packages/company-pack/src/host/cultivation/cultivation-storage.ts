@@ -565,7 +565,11 @@ export async function writeRecordViaFs(
   signal?: AbortSignal,
   sandboxPolicy?: unknown,
 ): Promise<string> {
-  ensureRecordsDirectory(recordsDir)
+  const policyMode = typeof sandboxPolicy === 'object' && sandboxPolicy !== null
+    ? (sandboxPolicy as { readonly mode?: unknown }).mode
+    : undefined
+  // A read-only sandbox must not receive a side-effecting mkdir before fs.writeText rejects it (BUG-852).
+  if (policyMode !== 'read-only') ensureRecordsDirectory(recordsDir)
   for (let attempt = 0; attempt < 8; attempt++) {
     const id = newRecordId()
     const path = recordPath(recordsDir, id)

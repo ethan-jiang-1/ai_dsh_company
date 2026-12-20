@@ -37,6 +37,7 @@ import { registerLocalizedRegistration } from './localized-command.ts'
 import { renderJsonToolResult, sanitizeToolContentFinalizer } from '../fs/tool-output-sanitizer.ts'
 import { readCompanyText, writeCompanyAtomic } from '../run-bundle/company-root.ts'
 import { targetWorkspaceWriteBlockReason } from '../run-bundle/bundle-manifest.ts'
+import { companyWriteBlockReason, companyWriteBlockReasonEn } from '../run-bundle/write-gate.ts'
 import { resolveCompanySessionRoot } from '../workspace/session-company-root.ts'
 
 export interface SignoffHubCollaboration {
@@ -78,19 +79,22 @@ function isDelegatedSubagent(agent: unknown): boolean {
       }
     }
   } | undefined
-  if (target?.session?.header?.origin === 'subagent') return true
-  const parentSession = target?.session?.header?.parentSession
-  if (typeof parentSession === 'string' && parentSession.trim() !== '') return true
+  // BUG-843：只有 origin='subagent' 或真实委派深度 >0 才是子代理；
+  // 可交互 side/fork(origin='side'/'rewind') 会话带 parentSession 但不是子代理。
+  const origin = target?.session?.header?.origin
+  if (origin === 'subagent') return true
   if (typeof target?.delegationDepth === 'number' && target.delegationDepth > 0) return true
   if (target?.ctx !== undefined) {
-    return delegationDepthOf({
+    if (delegationDepthOf({
       ctx: target.ctx,
       ...(target.session === undefined ? {} : { session: target.session }),
       ...(target.options === undefined ? {} : { options: target.options }),
-    }) > 0
+    }) > 0) return true
   }
   const headerDepth = target?.session?.header?.delegationDepth
-  return typeof headerDepth === 'number' && headerDepth > 0
+  if (typeof headerDepth === 'number' && headerDepth > 0) return true
+  if (typeof target?.options?.subagentDepth === 'number' && target.options.subagentDepth > 0) return true
+  return false
 }
 
 /** BUG-817：只取当前最新一轮 user/message 文本，不回扫前 8 轮旧消息携带的历史 requestId。 */
@@ -111,7 +115,14 @@ async function latestUserTurnTexts(agent: unknown): Promise<readonly string[]> {
     const ev = events[i] as { readonly type?: unknown; readonly data?: unknown } | undefined
     if (ev?.type === 'turn/end') break
     if (ev?.type !== 'user/message') continue
-    const data = ev.data as { readonly content?: unknown; readonly text?: unknown } | undefined
+    const data = ev.data as {
+      readonly content?: unknown
+      readonly text?: unknown
+      readonly source?: { readonly kind?: unknown }
+    } | undefined
+    const sourceKind = typeof data?.source?.kind === 'string' ? data.source.kind : undefined
+    // Only real human input counts; synthetic time-context/runtime-context notices are not prompt authority.
+    if (sourceKind !== undefined && sourceKind !== 'user') continue
     const msgTexts: string[] = []
     if (typeof data?.text === 'string') msgTexts.push(data.text)
     if (Array.isArray(data?.content)) {
@@ -248,6 +259,13 @@ export function registerSignoffTool(ctx: Context, options: {
         const pair = signoffSubagentBlockedPair()
         return { decision: 'unavailable', note: text(pair.zh, pair.en) }
       }
+      const globalBlocked = companyWriteBlockReason()
+      if (globalBlocked !== null) {
+        return {
+          decision: 'unavailable',
+          note: text(globalBlocked, `Company data writes are paused: ${companyWriteBlockReasonEn() ?? globalBlocked}`),
+        }
+      }
       const role = composedPresetOf(exec.agent.ctx) ?? ''
       const isDuty = sessionIdOf(exec.agent).startsWith('duty-')
       const rawCwd = sessionHeaderCwd(exec.agent)
@@ -268,13 +286,14 @@ export function registerSignoffTool(ctx: Context, options: {
       if (root !== undefined) {
         const inbox = readCollaborationInbox(root)
         const recentTexts = await latestUserTurnTexts(exec.agent)
+        // BUG-843：权威用户轮优先于模型自选的 args（模型参数只可补充，不能劫持用户标签）。
         extractedSlug = extractSignoffDeliverableSlug(
+          ...recentTexts,
           args.line,
           args.summary,
           args.detail,
-          ...recentTexts,
         )
-        const requestId = extractSignoffRequestId(args.line, args.summary, args.detail, ...recentTexts)
+        const requestId = extractSignoffRequestId(...recentTexts, args.line, args.summary, args.detail)
         const match = matchOpenSignoffRequest(inbox.signoffRequests, args.line, extractedSlug, requestId)
         if (match.kind === 'ambiguous' || match.kind === 'stale-request-id') {
           const pair = match.kind === 'ambiguous' ? requestSignoffAmbiguousPair() : requestSignoffStalePair()
@@ -299,26 +318,31 @@ export function registerSignoffTool(ctx: Context, options: {
       const decidedAt = new Date().toISOString()
       const deliverableSlug = extractedSlug ?? matched?.deliverableSlug
       const recordPath = resolveSignoffRecordPath(role, deliverableSlug)
+      let preservedExisting = false
       if (decision === 'rejected') {
         const existing = readCompanyText(root, recordPath)
-        if (existing !== undefined && existing.includes('- decision: allowed-once')) {
-          const pair = signoffPreservedApprovedPair()
-          return { decision, note: `${note}\n${text(pair.zh, pair.en)}` }
+        if (existing !== undefined && /^- decision:\s*allowed-once\s*$/mu.test(existing)) {
+          // Never overwrite a prior approval record, but still close this distinct request
+          // and send its rejection receipt below (BUG-843). The narrowing prevents arbitrary
+          // summary text containing the token from freezing future decisions.
+          preservedExisting = true
         }
       }
-      try {
-        writeCompanyAtomic(root, recordPath, renderSignoffRecord({
-          role,
-          decision,
-          decidedAt,
-          request: args,
-          ...(deliverableSlug === undefined ? {} : { deliverableSlug }),
-          ...optionalCallId(exec),
-        }))
-      } catch (error) {
-        return {
-          decision,
-          note: `${note}\n${text('签字记录未写入：', 'Signoff record not written: ')}${error instanceof Error ? error.message : String(error)}`,
+      if (!preservedExisting) {
+        try {
+          writeCompanyAtomic(root, recordPath, renderSignoffRecord({
+            role,
+            decision,
+            decidedAt,
+            request: args,
+            ...(deliverableSlug === undefined ? {} : { deliverableSlug }),
+            ...optionalCallId(exec),
+          }))
+        } catch (error) {
+          return {
+            decision,
+            note: `${note}\n${text('签字记录未写入：', 'Signoff record not written: ')}${error instanceof Error ? error.message : String(error)}`,
+          }
         }
       }
       if (matched !== undefined) {
@@ -352,6 +376,10 @@ export function registerSignoffTool(ctx: Context, options: {
             // intentional-fallback: best-effort receipt notice; local signoff record is already persisted.
           }
         }
+      }
+      if (preservedExisting) {
+        const pair = signoffPreservedApprovedPair()
+        return { decision, note: `${note}\n${text(pair.zh, pair.en)}` }
       }
       return { decision, note }
     },

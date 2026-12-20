@@ -12,6 +12,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 import { companyDiskIndependenceProblem } from '../../../packages/company-pack/src/host/workspace/company-disk-independence.ts'
+import { teamDiskProblems } from '../../../packages/company-pack/src/host/company-node/team-disks.ts'
 
 const root = realpathSync(mkdtempSync(join(tmpdir(), 'company-disk-independence-')))
 afterAll(() => { rmSync(root, { recursive: true, force: true }) })
@@ -72,5 +73,19 @@ describe('companyDiskIndependenceProblem (BUG-757)', () => {
     writeFileSync(join(bundleOnlyParent, '.dsh-company', 'bundle.json'), JSON.stringify({ v: 3, id: 'test' }))
     const child = withBundle(join(bundleOnlyParent, 'child'))
     expect(companyDiskIndependenceProblem({ disk: child })).toBeUndefined()
+  })
+})
+
+
+// 负例留证 2026-12-21：BUG-859 —— duty 复用了 owner 的 boot!=disk 豁免且未查反向嵌套/跨节点重叠。
+describe('BUG-859：duty 与 owner 盘不得相等或反向嵌套，跨节点盘不得重叠', () => {
+  it('BUG-859：disallowEqualBoot 拒绝相等盘与 owner 在 duty 内，teamDiskProblems 检出重叠', () => {
+    const disk = withBundle(join(root, 'bug859-duty'))
+    expect(companyDiskIndependenceProblem({ disk, bootWorkspace: disk })).toBeUndefined()
+    expect(companyDiskIndependenceProblem({ disk, bootWorkspace: disk, disallowEqualBoot: true })?.code).toBe('inside-boot')
+    const duty = withBundle(join(root, 'bug859-duty-parent'))
+    const ownerInside = withBundle(join(duty, 'owner'))
+    expect(companyDiskIndependenceProblem({ disk: duty, bootWorkspace: ownerInside, disallowEqualBoot: true })?.code).toBe('inside-boot')
+    expect(teamDiskProblems([{ role: 'cfo', workspace: disk, dutyWorkspace: disk }]).length).toBeGreaterThan(0)
   })
 })
