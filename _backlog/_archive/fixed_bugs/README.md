@@ -1,12 +1,13 @@
 # fixed_bugs/ · 已修复缺陷卡（L0 热池）
 
-从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 115 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
+从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 118 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
 
 ## L0 热池清单（按编号倒序）
 
 | BUG | 状态 | opened | 标题 |
 |---|---|---|---|
 | [BUG-831](BUG-831-preset-required-config-and-pre-push-surface-blindspots.md) | 已修 | 2026-12-20 | BUG-831：`preset-required-config` 漏检 11 插件与 5 support preset，且 `pre-push` 跳过 `tools/`/`checks/` 的 `typecheck` 与属主单测 |
+| [BUG-830](BUG-830-deploy-restore-data-loss-backup-perms-and-dev-team-restart-crash.md) | 已修 | 2026-12-20 | BUG-830：部署备份/恢复丢数与权限过宽，且 `dev:team --restart` 崩溃并孤立旧 Hub 数据 |
 | [BUG-829](BUG-829-client-signoff-delimiter-injection-subagent-defer-misroute-and-archived-body-loss.md) | 已修 | 2026-12-20 | BUG-829：客户端 `request-signoff` 分隔符注入、子代理培养错投、归档正文截断与默认 preset 竞态 |
 | [BUG-828](BUG-828-client-drops-duty-escalations-bleeds-viewer-seats-and-hq-abort-race.md) | 已修 | 2026-12-20 | BUG-828：客户端漏掉 `duty-*` 升级提问、`viewerSeatsStore` 跨工作区污染，且 HQ 异步竞态与缺重入锁 |
 | [BUG-827](BUG-827-export-governance-follows-exports-symlink-materializes-outside-files.md) | 已修 | 2026-12-20 | BUG-827：`exportGovernance` 沿 `.dsh-company/exports` 软链拷入外部文件 |
@@ -21,12 +22,14 @@
 | [BUG-818](BUG-818-hub-docs-put-response-envelope-unwrapped-breaks-every-push.md) | 已修 | 2026-12-20 | BUG-818：`hub-docs` 未解包 `PUT /docs` 信封致必报错 |
 | [BUG-817](BUG-817-signoff-tool-ignores-cwd-allows-subagent-overwrite-and-8turn-stale-id.md) | 已修 | 2026-12-20 | BUG-817：`request_signoff` 漏 `cwd`/允子代覆写/扫 8 轮 |
 | [BUG-816](BUG-816-tracked-secrets-gate-blind-to-real-repo-credentials.md) | 已修 | 2026-12-20 | BUG-816：`tracked-secrets` 与 `security-scan` 对仓内真实凭据名、未加引号 `.env` 与非 `content/` 私钥完全失明 |
+| [BUG-814](BUG-814-caddy-tls-omits-secure-cookie-rewrite-and-hsts.md) | 已修 | 2026-12-20 | BUG-814：S4-Cloud Caddy TLS 代理缺少 `Set-Cookie` `; Secure` 重写与 HSTS，30 天 Cookie 可明文泄露 |
 | [BUG-813](BUG-813-four-executive-presets-omit-worker-agent-preset-bypass-tool-diet.md) | 已修 | 2026-12-20 | BUG-813：四个高管 preset（`vp-sales`/`coo`/`cfo`/`cmo`）遗漏 `agentPreset: worker`，子工继承全权高管面 |
 | [BUG-812](BUG-812-duty-session-hijacks-primary-session-and-collapses-multinode-ui.md) | 已修 | 2026-12-20 | BUG-812：`duty-*` 会话劫持 `primarySession`、`viewerSeatsStore` 与 `pickBaseSessionId`，崩溃多节点 HQ 视图 |
 | [BUG-811](BUG-811-hub-docs-unconditional-pull-overwrites-edits-and-tombstone-blackhole.md) | 已修 | 2026-12-20 | BUG-811：`hub-docs` pull 竞态覆盖且 tombstone 吞重建 |
 | [BUG-810](BUG-810-notice-replay-cascade-after-2000-seen-window-on-restart.md) | 已修 | 2026-12-20 | BUG-810：超 2000 条通知后重启引发全量雪崩重放 |
 | [BUG-808](BUG-808-duty-session-ui-resume-drops-consult-only-tool-guard.md) | 已修 | 2026-12-20 | BUG-808：Web UI 恢复 `duty-*` 丢失值班工具白名单 |
 | [BUG-807](BUG-807-notice-router-cross-seat-signoff-forgery-and-unsolicited-wake.md) | 已修 | 2026-12-20 | BUG-807：通知缺 `fromSeat` 校验致伪造签核与无端唤醒 |
+| [BUG-806](BUG-806-hub-entry-restart-skips-token-rotation-breaks-revocation-sop.md) | 已修 | 2026-12-20 | BUG-806：`hub-entry` 重启跳过已有席位 token 轮换，导致新节点 401 且旧 token / 30 天 Cookie 持续有效 |
 | [BUG-805](BUG-805-hub-inflight-longpoll-slow-write-bypass-seat-epoch-revocation.md) | 已修 | 2026-12-20 | BUG-805：在途长轮询与慢写绕过 `seatEpoch` 吊销 |
 | [BUG-804](BUG-804-hub-post-notice-dedupkey-cross-seat-leak-and-suppression.md) | 已修 | 2026-12-20 | BUG-804：Hub `dedupKey` 跨席位泄密、压制与空串碰撞 |
 | [BUG-809](BUG-809-data-blocked-runtime-still-starts-hub-duty-and-docs-bridge.md) | 已修 | 2026-12-20 | BUG-809：`dataBlocked` 下仍启 duty worker 与 docs bridge 且绕写闸 |

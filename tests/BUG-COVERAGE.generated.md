@@ -7,10 +7,10 @@
 
 | 指标 | 数量 |
 |---|---|
-| 已修卡 | 778 |
-| 有具名守卫 | 674 |
+| 已修卡 | 781 |
+| 有具名守卫 | 677 |
 | 无具名守卫 | 104 |
-| 覆盖率 | 86.6% |
+| 覆盖率 | 86.7% |
 
 ## 守卫 → 事故（反查，按承接事故数倒序）
 
@@ -53,6 +53,7 @@
 | tests/host/index/host-loader-composition.spec.ts | 7 | 444、466、471、474、508、509、706 |
 | tests/lib/company/collaboration-inbox.spec.ts | 7 | 775、776、779、781、795、807、822 |
 | tests/repo/docs/live-pointer-paths.spec.ts | 7 | 187、188、189、190、194、195、205 |
+| tests/tools/deploy-assets.spec.ts | 7 | 761、762、763、764、785、806、814 |
 | tests/client/cultivation/cultivation-copy.spec.ts | 6 | 335、340、391、405、579、639 |
 | tests/client/ui/brand.spec.ts | 6 | 341、368、394、472、592、608 |
 | tests/client/ux/company-triggers-shortcuts.spec.ts | 6 | 399、414、486、556、602、618 |
@@ -75,7 +76,6 @@
 | tests/host/workspace/session-company-root.spec.ts | 5 | 509、689、694、706、826 |
 | tests/presets/presets.spec.ts | 5 | 021、055、430、442、521 |
 | tests/tools/deliverables-audit.spec.ts | 5 | 008、019、028、286、422 |
-| tests/tools/deploy-assets.spec.ts | 5 | 761、762、763、764、785 |
 | tests/checks/fix-evidence.test.ts | 4 | 177、178、181、182 |
 | tests/checks/pre-push-surfaces.test.ts | 4 | 199、201、406、407 |
 | tests/client/cultivation/cultivation-context-data.spec.ts | 4 | 366、468、485、684 |
@@ -126,6 +126,7 @@
 | tests/tools/converge-rules.spec.ts | 3 | 014、016、020 |
 | tests/tools/deliverables-catalog-tools.spec.ts | 3 | 347、356、362 |
 | tests/tools/seed-session.spec.ts | 3 | 630、635、641 |
+| tests/checks/deploy-scripts.test.ts | 2 | 806、830 |
 | tests/checks/gates-negative.test.ts | 2 | 816、831 |
 | tests/client/company-client-composition.spec.ts | 2 | 341、544 |
 | tests/client/company-client-lifecycle-and-surface.spec.ts | 2 | 610、612 |
@@ -241,12 +242,14 @@
 | tests/tools/deliverables.spec.ts | 1 | 381 |
 | tests/tools/dev-instance.spec.ts | 1 | 667 |
 | tests/tools/e2e-runtime.spec.ts | 1 | 758 |
+| tests/tools/hub-backup.spec.ts | 1 | 830 |
 | tests/tools/markdown-lines-parity.spec.ts | 1 | 381 |
 | tests/tools/markdown-table-parity.spec.ts | 1 | 356 |
 | tests/tools/meta-shape-parity.spec.ts | 1 | 371 |
 | tests/tools/question-stop.spec.ts | 1 | 022 |
 | tests/tools/refactor-drift.spec.ts | 1 | 202 |
 | tests/tools/retired-paths.spec.ts | 1 | 207 |
+| tests/tools/team.spec.ts | 1 | 830 |
 | tests/tools/ui-scene-seeded-session-click.spec.ts | 1 | 643 |
 | tests/tools/window-contract.spec.ts | 1 | 759 |
 | tests/tools/workspace-git-root.spec.ts | 1 | 574 |
@@ -1017,6 +1020,7 @@
 | 803 | 2026-12-20 | tests/host/index/apply-lifecycle.spec.ts；tests/host/workspace/company-seats.spec.ts |
 | 804 | 2026-12-20 | tests/host/hub/hub-server.spec.ts；tests/host/hub/hub-store.spec.ts |
 | 805 | 2026-12-20 | tests/host/hub/hub-server.spec.ts |
+| 806 | 2026-12-20 | tests/checks/deploy-scripts.test.ts；tests/tools/deploy-assets.spec.ts |
 | 807 | 2026-12-20 | tests/host/company-node/collaboration-inbox-store.spec.ts；tests/host/company-node/owner-answer-relay.spec.ts；tests/lib/company/collaboration-inbox.spec.ts |
 | 808 | 2026-12-20 | tests/host/company-node/duty-tools.spec.ts；tests/host/delegation/duty-tool-guard.spec.ts |
 | 809 | 2026-12-20 | tests/host/company-node/duty-host.spec.ts；tests/host/index/apply-lifecycle.spec.ts |
@@ -1024,6 +1028,7 @@
 | 811 | 2026-12-20 | tests/host/company-node/hub-docs.spec.ts |
 | 812 | 2026-12-20 | tests/client/contract/workspace-text.spec.ts；tests/client/ux/company-hq.spec.ts；tests/client/wiring/attention-source.spec.ts |
 | 813 | 2026-12-20 | tests/presets/delegation-composition.spec.ts |
+| 814 | 2026-12-20 | tests/tools/deploy-assets.spec.ts |
 | 816 | 2026-12-20 | tests/checks/gates-negative.test.ts；tests/repo/security/tracked-secrets.spec.ts |
 | 817 | 2026-12-20 | tests/host/commands/signoff-file.spec.ts |
 | 818 | 2026-12-20 | tests/host/company-node/hub-docs.spec.ts |
@@ -1038,4 +1043,5 @@
 | 827 | 2026-12-20 | tests/host/ledger/governance-export.spec.ts |
 | 828 | 2026-12-20 | tests/client/contract/workspace-text.spec.ts；tests/client/ux/company-hq.spec.ts；tests/client/wiring/viewer-seats.spec.ts |
 | 829 | 2026-12-20 | tests/client/cultivation/cultivation-data.spec.ts；tests/client/preset-picker/curated-preset-picker.spec.ts；tests/client/ux/company-hq.spec.ts；tests/client/ux/inline-coaching-overlay.spec.ts |
+| 830 | 2026-12-20 | tests/checks/deploy-scripts.test.ts；tests/tools/hub-backup.spec.ts；tests/tools/team.spec.ts |
 | 831 | 2026-12-20 | tests/checks/gates-negative.test.ts；tests/repo/budget/asset-lanes.spec.ts |

@@ -10,10 +10,7 @@
 
 | 缺陷卡 | 严重级 | 状态 | 一句话 |
 |---|---|---|---|
-| [BUG-806](BUG-806-hub-entry-restart-skips-token-rotation-breaks-revocation-sop.md) | P0 | 调查中 | `hub-entry` 跳过轮换致节点 401 且旧凭据有效 |
-| [BUG-814](BUG-814-caddy-tls-omits-secure-cookie-rewrite-and-hsts.md) | P0 | 调查中 | Caddy 缺 `Set-Cookie` `; Secure` 与 HSTS |
-| [BUG-815](BUG-815-dockerfile-never-builds-vendor-dsh-artifacts-clean-clone-fails.md) | P0 | 调查中 | `Dockerfile` 未构建 `vendor/dsh`，干净构建必败 |
-| [BUG-830](BUG-830-deploy-restore-data-loss-backup-perms-and-dev-team-restart-crash.md) | P1 | 调查中 | 恢复丢 13 卷/备份权限过宽/`team --restart` 崩 |
+| [BUG-815](BUG-815-dockerfile-never-builds-vendor-dsh-artifacts-clean-clone-fails.md) | P0 | 修复已落地 | 修复已入 `92a42ac7`（盲审 0 blocker）；待 Docker daemon 在线实跑镜像构建后归档 |
 
 ### 修复交接（2026-12-20 A–E 批次）
 
@@ -23,7 +20,7 @@
 | B | BUG-804, 805, 807, 808, 810, 811, 817..824 | Hub 鉴权/纪元/租约/outbox/值班守卫与 `hub-docs` 边界缺口 | `dedupKey` 绑定/长轮询复核/`lease_until`/顶层 `hubInstanceId`/fail-closed/Host 值班守卫/`payload.doc` | 2 | `9bd4117a`（已归档） |
 | C | BUG-812, 828, 829 | 客户端 `duty-*` 投影反向、异步竞态与参数拼接 | `isDutySessionId` 统一分流/`viewerSeatsStore` reset/ref 锁/分隔符校验/`leadOf`/归档 `path` | 3 | `ddeaec6a`（已归档） |
 | D | BUG-813, 816, 831 | 4 高管漏 `agentPreset: worker`；门禁正则与 `pre-push` 盲区 | 补 `worker`/`tracked-secrets` 扩面/`js-yaml` 配置门禁/`asset-lanes` 补 `typecheck` 与 spec | 4 | `967ded40`（已归档） |
-| E | BUG-806, 814, 815, 830 | 容器依赖暖机产物、TLS 缺 `Secure`/HSTS、轮换与备份非原子 | `Dockerfile`+`.dockerignore`/`Caddyfile`/轮换递增 `seatEpoch`/原子恢复备份/`team.ts` 存活检查 | 5 | 待提交 |
+| E | BUG-806, 814, 815, 830 | 容器依赖暖机产物、TLS 缺 `Secure`/HSTS、轮换与备份非原子 | `Dockerfile`+`.dockerignore`+`setup` SHA/Linux `bin/`/`Caddyfile`/轮换递增 `seatEpoch`/原子恢复备份/`team.ts` | 5 | `92a42ac7`（806/814/830 已归档；815 待 Docker 验收） |
 
 > 本页仅登记活跃缺陷卡、单调编号水位与建卡模板（受 `doc-budget` 活跃索引上限约束）；已修与撤回缺陷清单见 [`_archive/fixed_bugs/`](../_archive/fixed_bugs/README.md)，挂起缺陷见 [`_archive/suspended_bugs/`](../_archive/suspended_bugs/README.md)，历史批次记录与已剪枝 L2 原文按需运行 `pnpm backlog:history -- BUG-NNN+`。
 

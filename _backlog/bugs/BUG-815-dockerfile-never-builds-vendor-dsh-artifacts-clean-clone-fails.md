@@ -1,14 +1,14 @@
 ---
-status: 调查中
+status: 修复已落地
 severity: P0
 opened: 2026-12-20
 ---
 
 # BUG-815：`Dockerfile` 从未构建 `vendor/dsh` 产物与前端静态包，干净 clone 构建必败
 
-> 严重级别：P0（阻断）｜发现：2026-12-20｜状态：调查中
+> 严重级别：P0（阻断）｜发现：2026-12-20｜状态：修复已落地
 >
-> **留痕**：（待修复归档时填写：`Note <notes/ 下真实路径>` ｜ `commit <sha>` ｜ `none — 理由`）
+> **留痕**：Note [2026-12-20-deploy-tls-rotation-and-backup-hardening.md](../../notes/implemented/bug-fix/2026-12-20-deploy-tls-rotation-and-backup-hardening.md) ｜ `commit 92a42ac70741dcbfbf8cad5f867925dbc7708abd`（独立盲审 R3 `BLOCKERS: 0`；阻塞：`docker info` 报 `dial unix $HOME/.docker/run/docker.sock: connect: no such file or directory`，未在无真镜像构建证据前归档）
 
 ## 症状
 在干净 clone 或云主机上按文档执行 `docker compose ... up -d --build` 构建镜像时必然失败：
