@@ -40,7 +40,7 @@ git submodule status vendor/dsh
 
 | 顺序 | 文档 | 读什么 |
 |---|---|---|
-| 1 | [2026-12-19-remote-multi-role-collaboration-stage2.md](../../issues/2026-12-19-remote-multi-role-collaboration-stage2.md) | Part 2 唯一范围与验收标准表（2A S4-cloud + 2B 四项打磨） |
+| 1 | [2026-12-19-remote-multi-role-collaboration-stage2.md](../../_archive/settled_issues/2026-12-19-remote-multi-role-collaboration-stage2.md)（已结） / [2026-12-21-s4-cloud-remote-deployment-certification.md](../../issues/2026-12-21-s4-cloud-remote-deployment-certification.md)（活跃 2A） | Part 2 本地收口归档（2B + 缺陷清零 + S4-local）与拆出的 2A S4-cloud 唯一范围/验收标准表 |
 | 2 | [2026-12-18-remote-multi-role-collaboration.md](../../../notes/proposed/architecture/2026-12-18-remote-multi-role-collaboration.md) | 已批总 RFC：接口边界、S0–S4 验收表与已登记风险 |
 | 3 | [2026-12-17-final-unified-node-architecture.md](2026-12-17-final-unified-node-architecture.md) | v4.0 定稿：重点读 §1.4 执行体、§4–§7 边界/工程契约/切片、§11 S1 验证修订 |
 | 4 | [2026-12-17-multi-node-ux-rethink.md](2026-12-17-multi-node-ux-rethink.md) + [原型](ux/multi-node-ux-proposal.html) | 2B 设计基线：重点读 §3 逐面行为、§4.7（一个快照、三个来源、五条规则）、Q0–Q7 |

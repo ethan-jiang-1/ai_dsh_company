@@ -9,7 +9,7 @@ opened: 2026-12-19
 >
 > **结论/去向**：pending — 2026-12-19 用户确认 Part 1 已挖出并修完 BUG-760..772，停止后续找 bug 波次并启动 Part 2；重启需用户明确新决定
 
-**问题与期望结果：** Part 1（[已归档 Part 1 卡](../settled_issues/2026-12-17-remote-multi-role-collaboration.md)）虽已完成单测、keyless 车道与首屏浏览器检查，但实现者自查存在天然盲区，尚未经过真实容器栈、原始 TCP/HTTP 边界、并发租约、双根同步、冷会话唤醒与六席真浏览器的系统对抗测试。本计划通过 **W1–W10 十维对抗矩阵**（[测试矩阵](../../research/remote-agent-file-collaboration/2026-12-19-part1-e2e-test-matrix.md)）开展端到端找 bug 战役：先集中挖出并入账 **≥ 20 张经根因去重的真复现缺陷卡**，为后续集中批次修复与进入 [Part 2](../../issues/2026-12-19-remote-multi-role-collaboration-stage2.md) 扫清暗坑。
+**问题与期望结果：** Part 1（[已归档 Part 1 卡](../settled_issues/2026-12-17-remote-multi-role-collaboration.md)）虽已完成单测、keyless 车道与首屏浏览器检查，但实现者自查存在天然盲区，尚未经过真实容器栈、原始 TCP/HTTP 边界、并发租约、双根同步、冷会话唤醒与六席真浏览器的系统对抗测试。本计划通过 **W1–W10 十维对抗矩阵**（[测试矩阵](../../research/remote-agent-file-collaboration/2026-12-19-part1-e2e-test-matrix.md)）开展端到端找 bug 战役：先集中挖出并入账 **≥ 20 张经根因去重的真复现缺陷卡**，为后续集中批次修复与进入 [Part 2](../settled_issues/2026-12-19-remote-multi-role-collaboration-stage2.md) 扫清暗坑。
 
 **当前情况：**
 - S4-local 七容器（Hub + 六席）与 Part 1 代码基线已就绪；
@@ -34,7 +34,7 @@ opened: 2026-12-19
 
 ### 明确排除项
 
-- [Part 2 问题卡](../../issues/2026-12-19-remote-multi-role-collaboration-stage2.md) 已明文延后的范围（`interface.md` 公开勾选、四桶其余三桶 UI、签字通知预填、公司脉搏 UI、S4-cloud 真实主机与域名 TLS）**严禁算作 Part 1 Bug**；
+- [Part 2 问题卡](../settled_issues/2026-12-19-remote-multi-role-collaboration-stage2.md) 已明文延后的范围（`interface.md` 公开勾选、四桶其余三桶 UI、签字通知预填、公司脉搏 UI、S4-cloud 真实主机与域名 TLS）**严禁算作 Part 1 Bug**；
 - 严禁修改 `vendor/dsh/` 一字节（[policy.md §P0](../../../docs/policy.md#p0-绝对铁律严禁改动-vendordsh)）；
 - 遵守 [policy.md §P3/§P4](../../../docs/policy.md)：单次 keyless 探针硬超时 ≤ 60s、真模型单轮 ≤ 180s；零技术授权弹窗；临时探针脚本放 `runtime/e2e/` 或系统临时目录，不污染业务代码与提交树。
 

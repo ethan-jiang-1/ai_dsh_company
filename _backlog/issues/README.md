@@ -6,7 +6,7 @@
 
 | 问题卡 | 状态 | 类型 | 毕业 | 摘要 |
 |---|---|---|---|---|
-| [2026-12-19-remote-multi-role-collaboration-stage2.md](2026-12-19-remote-multi-role-collaboration-stage2.md) | 待落地 | Feature | 做 | 远端多角色协作 Part 2：2B 四项已落地；2A S4-cloud 未认证、blocked 等 5 项外部输入（暂不测试，卡继续挂） |
+| [2026-12-21-s4-cloud-remote-deployment-certification.md](2026-12-21-s4-cloud-remote-deployment-certification.md) | 待落地 | Feature | 做 | S4-cloud 远端上云真主机部署与 4 项跨设备硬认证（从 Part 2 本地收口卡拆出；blocked 等 5 项外部输入） |
 
 > 本页仅登记活跃问题卡与写卡规范（受 `doc-budget` 活跃索引上限约束，不再堆叠已结卡摘要或近期归档墙）。已结卡片与 L1 冷账索引见 [`_archive/settled_issues/`](../_archive/settled_issues/README.md)，叫停问题见 [`_archive/suspended_issues/`](../_archive/suspended_issues/README.md)，已剪枝 L2 原文按需运行 `pnpm backlog:history -- <stem>`；现行决策与合同索引见 [`docs/`](../../docs/README.md)。
 

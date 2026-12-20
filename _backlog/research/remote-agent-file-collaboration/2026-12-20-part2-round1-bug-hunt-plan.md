@@ -5,7 +5,7 @@ intent: 把两套经典测试手册的可用方法转成本仓第一轮可实跑
 
 # Part 2（2B）第一轮找 bug 计划：五武器 × 契约/投影 × 20+ P0/P1
 
-> 状态：第一轮计划 + 实跑记录（2026-12-20）。范围 = 已落地的 2B-1..2B-4 新面 + 它们踩到的 Part 1 残余面（Hub docs / notice / duty）；2A S4-cloud 仍按 [stage2](../../issues/2026-12-19-remote-multi-role-collaboration-stage2.md) 的 blocked 口径不测、不认证。
+> 状态：第一轮计划 + 实跑记录（2026-12-20）。范围 = 已落地的 2B-1..2B-4 新面 + 它们踩到的 Part 1 残余面（Hub docs / notice / duty）；2A S4-cloud 仍按 [stage2 本地收口卡](../../_archive/settled_issues/2026-12-19-remote-multi-role-collaboration-stage2.md) 与 [S4-cloud 活跃卡](../../issues/2026-12-21-s4-cloud-remote-deployment-certification.md) 的 blocked 口径不测、不认证。
 >
 > 方法来源（仓外）：RE-31 动态验证五武器（变异 / 差分蜕变 / PBT / Fuzzing / 特征测试）+ RE-51 契约（Tests-as-Data、双投影、三域保护、Runner 元验证）。本仓自己的政策仍以 [testing.md](../../../docs/testing.md) 为唯一家。
 

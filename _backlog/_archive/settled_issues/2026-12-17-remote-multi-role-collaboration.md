@@ -9,7 +9,7 @@ opened: 2026-12-17
 >
 > **结论/去向**：note — [S4-local Docker 栈](../../../notes/implemented/architecture/2026-12-19-s4-local-docker-stack.md)（Part 1 本地 Demo 收口；历史 RFC 见 [2026-12-18 RFC](../../../notes/proposed/architecture/2026-12-18-remote-multi-role-collaboration.md)）
 >
-> **阶段**：Part 1/2 — 本地 Demo 收口（本卡）。Part 2 = [远端上云与后续打磨](../../issues/2026-12-19-remote-multi-role-collaboration-stage2.md)。
+> **阶段**：Part 1/2 — 本地 Demo 收口（本卡）。Part 2（本地闭环已结）= [远端上云与后续打磨](./2026-12-19-remote-multi-role-collaboration-stage2.md)；2A 上云 = [S4-cloud 真主机认证](../../issues/2026-12-21-s4-cloud-remote-deployment-certification.md)。
 >
 > **批准记录**：2026-12-18 · 用户批准 [开工执行计划](../../research/remote-agent-file-collaboration/2026-12-18-execution-plan.md) 并建立长程 goal；RFC 已落，成为当前任务源。
 >
@@ -19,7 +19,7 @@ opened: 2026-12-17
 
 ## 第一阶段（本地 Demo）收口
 
-2026-12-19 用户把本卡切成 Part 1（本地 Demo，本卡，收口）与 [Part 2](../../issues/2026-12-19-remote-multi-role-collaboration-stage2.md)。Part 1 的交付范围：
+2026-12-19 用户把本卡切成 Part 1（本地 Demo，本卡，收口）与 [Part 2](./2026-12-19-remote-multi-role-collaboration-stage2.md)。Part 1 的交付范围：
 
 - S0–S3 RFC 验收（S1/S2/S3 真 key 认证见研究题名页）；
 - S4-local 六席 Docker 栈与 cloud TLS 模板；

@@ -2,7 +2,7 @@
 
 Status: implemented
 
-> **范围**：本 Note 只覆盖已落地的 2B-1..2B-4（仅 2B）；**2A S4-cloud 尚未开始/未认证**（blocked，等 5 项外部输入，见 [Stage 2 issue 卡](../../../_backlog/issues/2026-12-19-remote-multi-role-collaboration-stage2.md)），不得按「Part 2 全部完成」理解。
+> **范围**：本 Note 只覆盖已落地的 2B-1..2B-4（仅 2B，对应已归档的 `settled_issue: 2026-12-19-remote-multi-role-collaboration-stage2`）；**2A S4-cloud 尚未开始/未认证**（blocked，等 5 项外部输入，见独立活跃卡 [S4-cloud 上云认证卡](../../../_backlog/issues/2026-12-21-s4-cloud-remote-deployment-certification.md)），不得按「S4-cloud 已完成」理解。
 >
 > Owns: `packages/company-pack/src/host/company-node/collaboration-inbox-store.ts`
 > Pin: `checks/lanes/lib/company-node-scenario.ts`
