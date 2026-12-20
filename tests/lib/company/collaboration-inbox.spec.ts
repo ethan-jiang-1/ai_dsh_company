@@ -24,6 +24,7 @@ import {
   upsertSignoffRequest,
 } from '../../../packages/company-pack/src/lib/company/collaboration-inbox.ts'
 
+// 负例留证 2026-12-20：BUG-807 —— 放开纯文本 owner-answer 或允许 applySignoffReceipt 改写入站 signoffRequests ⇒ 下列断言即红。
 describe('collaboration-inbox (2B-2)', () => {
   it('round-trips every structured notice subtype and rejects plain-text owner-answer envelopes (BUG-807)', () => {
     const samples = [

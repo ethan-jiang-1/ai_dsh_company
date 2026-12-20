@@ -1,6 +1,6 @@
 # fixed_bugs/ · 已修复缺陷卡（L0 热池）
 
-从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 95 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
+从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 109 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
 
 ## L0 热池清单（按编号倒序）
 
@@ -9,6 +9,20 @@
 | [BUG-827](BUG-827-export-governance-follows-exports-symlink-materializes-outside-files.md) | 已修 | 2026-12-20 | BUG-827：`exportGovernance` 沿 `.dsh-company/exports` 软链拷入外部文件 |
 | [BUG-826](BUG-826-host-root-anchor-and-write-gate-bypasses.md) | 已修 | 2026-12-20 | BUG-826：宿主根锚点倒置与多处停写闸绕过（含无 `header.cwd` fail-open） |
 | [BUG-825](BUG-825-vp-eng-named-spawns-unguarded-and-tool-diet-misses-agent-tool-registry.md) | 已修 | 2026-12-20 | BUG-825：`vp-eng` 具名派生绕过编制与冒名校验，且 `tool-diet` 漏藏 `team_task_*` |
+| [BUG-824](BUG-824-consult-http-destroys-socket-before-413-and-leaks-on-abort.md) | 已修 | 2026-12-20 | BUG-824：`consult-http` 丢 413 且断连挂死泄内存 |
+| [BUG-823](BUG-823-duty-private-owner-turns-leak-and-cross-turn-question-misattribution.md) | 已修 | 2026-12-20 | BUG-823：值班会话私人轮次外泄与跨轮次问题串单 |
+| [BUG-822](BUG-822-inbox-bound-cross-bucket-eviction-and-pending-answer-wakeup-loop.md) | 已修 | 2026-12-20 | BUG-822：收件箱跨桶连坐裁切与 3s 唤醒死循环 |
+| [BUG-821](BUG-821-live-hub-duty-blind-after-db-reset-and-outbox-split-brain-4xx-loop.md) | 已修 | 2026-12-20 | BUG-821：换库后 worker 失明与 outbox 脑裂/4xx 循环 |
+| [BUG-820](BUG-820-hub-duty-deadlocks-on-transient-claim-result-recover-and-drops-throwing-notice.md) | 已修 | 2026-12-20 | BUG-820：`hub-duty` 无重试/死租约卡死且吞抛错通知 |
+| [BUG-819](BUG-819-update-collaboration-inbox-overwrites-corrupt-v2-defeats-bug793.md) | 已修 | 2026-12-20 | BUG-819：`updateCollaborationInbox` 覆写损坏收件箱 |
+| [BUG-818](BUG-818-hub-docs-put-response-envelope-unwrapped-breaks-every-push.md) | 已修 | 2026-12-20 | BUG-818：`hub-docs` 未解包 `PUT /docs` 信封致必报错 |
+| [BUG-817](BUG-817-signoff-tool-ignores-cwd-allows-subagent-overwrite-and-8turn-stale-id.md) | 已修 | 2026-12-20 | BUG-817：`request_signoff` 漏 `cwd`/允子代覆写/扫 8 轮 |
+| [BUG-811](BUG-811-hub-docs-unconditional-pull-overwrites-edits-and-tombstone-blackhole.md) | 已修 | 2026-12-20 | BUG-811：`hub-docs` pull 竞态覆盖且 tombstone 吞重建 |
+| [BUG-810](BUG-810-notice-replay-cascade-after-2000-seen-window-on-restart.md) | 已修 | 2026-12-20 | BUG-810：超 2000 条通知后重启引发全量雪崩重放 |
+| [BUG-808](BUG-808-duty-session-ui-resume-drops-consult-only-tool-guard.md) | 已修 | 2026-12-20 | BUG-808：Web UI 恢复 `duty-*` 丢失值班工具白名单 |
+| [BUG-807](BUG-807-notice-router-cross-seat-signoff-forgery-and-unsolicited-wake.md) | 已修 | 2026-12-20 | BUG-807：通知缺 `fromSeat` 校验致伪造签核与无端唤醒 |
+| [BUG-805](BUG-805-hub-inflight-longpoll-slow-write-bypass-seat-epoch-revocation.md) | 已修 | 2026-12-20 | BUG-805：在途长轮询与慢写绕过 `seatEpoch` 吊销 |
+| [BUG-804](BUG-804-hub-post-notice-dedupkey-cross-seat-leak-and-suppression.md) | 已修 | 2026-12-20 | BUG-804：Hub `dedupKey` 跨席位泄密、压制与空串碰撞 |
 | [BUG-809](BUG-809-data-blocked-runtime-still-starts-hub-duty-and-docs-bridge.md) | 已修 | 2026-12-20 | BUG-809：`dataBlocked` 下仍启 duty worker 与 docs bridge 且绕写闸 |
 | [BUG-803](BUG-803-company-root-symlink-bypasses-safe-file-exfiltrates-hub-token.md) | 已修 | 2026-12-20 | BUG-803：`.dsh-company` 根软链绕过 `safe-file` 且启动外泄 Hub token |
 | [BUG-802](BUG-802-mkdir-directory-squatting-bypasses-mrd-and-host-locks.md) | 已修 | 2026-12-20 | BUG-802：`mkdir -p` 目录占位绕过 MRD 门禁与 `hostOwnedWorkspaceWrite` |

@@ -1,14 +1,14 @@
 ---
-status: 调查中
+status: 已修
 severity: P1
 opened: 2026-12-20
 ---
 
 # BUG-821：Hub 换库后活体 worker 永久失明，且 durable outbox 脑裂 + 4xx 毒丸死循环
 
-> 严重级别：P1（重要）｜发现：2026-12-20｜状态：调查中
+> 严重级别：P1（重要）｜发现：2026-12-20｜状态：已修｜授权：用户 2026-12-20「终极目标所有bug都要修好」｜审查：agent（独立盲审）— Batch B 三轮盲审：BLOCKERS 0（2026-12-20）
 >
-> **留痕**：（待修复归档时填写：`Note <notes/ 下真实路径>` ｜ `commit <sha>` ｜ `none — 理由`）
+> **留痕**：Note [2026-12-20-multi-node-hub-duty-and-docs-hardening.md](../../../../notes/implemented/bug-fix/2026-12-20-multi-node-hub-duty-and-docs-hardening.md)
 
 ## 症状
 Hub 重置与瞬态 503/4xx 两条主路径存在严重失步：
@@ -35,14 +35,24 @@ rg -n -C 6 "postHubNoticeDurably" packages/company-pack/src/host/commands/delive
 - `packages/company-pack/src/host/commands/deliverables-command.ts:229-262` 与 `packages/company-pack/src/host/cultivation/cultivation.ts:831-860, 1417-1443`：抛错跳过出站记录。
 
 ## 失败类与同类排查
-- 失败类：[failure classes](../../tests/failure-classes.md) `#6`（Hub 实例代际与 outbox 契约）与 `#8`（瞬态故障重放）。
+- 失败类：[failure classes](../../../tests/failure-classes.md) `#6`（Hub 实例代际与 outbox 契约）与 `#8`（瞬态故障重放）。
 - 同类排查：BUG-777 只测试了重启 `cursor=0` + 非空响应；`hub-duty.spec.ts:255` 只测了孤立 `postHubNoticeDurably`+`flushHubNoticeOutbox` with 503，未连 `deliverables-command.ts`/`cultivation.ts` 端到端，也未测 4xx 与损坏 outbox。
 
 ## 修复方案与范围
 - 根因方向（本轮只报不修，暂不动代码）：① `GET /messages` 顶层始终返回 `hubInstanceId`，`runWorker` 检测到变更即归零 `cursor = 0`；② `postHubNoticeDurably` 返回显式状态（`sent | queued | failed`）——仅对网络/5xx/429 入队并在 `queued` 时照常登记出站追踪记录（带“待补发”状态），不重抛诱导重复发送；③ 对永久 4xx 拒不入队，对 queued 项设指数退避、最大尝试/TTL 与显式死信；④ `readHubNoticeOutbox` 对损坏/软链 fail-closed 不覆写。
-- 材料性（[policy.md §P1-B](../../docs/policy.md#p1-b-缺陷材料性与修复自授权边界唯一定义家)）：**是**（换库后活节点失联、签核/建议回执丢弃或重复锁死 `ambiguous`、4xx 无限重试风暴）。
+- 材料性（[policy.md §P1-B](../../../docs/policy.md#p1-b-缺陷材料性与修复自授权边界唯一定义家)）：**是**（换库后活节点失联、签核/建议回执丢弃或重复锁死 `ambiguous`、4xx 无限重试风暴）。
 
 ## 已修判定
 - 活体 worker 在 Hub 换库（`seq` 从高位回 1）后自动重置 `cursor` 并收到 `seq=1` 消息；
 - `request-signoff` 遇瞬态 503 仍记录出站追踪且后续补发成功时回执可正常闭环、不产生 `ambiguous` 重复请求；
 - 400/404/413 不入 outbox 循环重试，损坏 outbox 不被静默清空；补齐单测。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/host/hub/hub-server.ts`
+- 改动面：`packages/company-pack/src/host/company-node/hub-notice-outbox.ts`
+- 改动面：`packages/company-pack/src/host/company-node/hub-duty.ts`
+- 改动面：`packages/company-pack/src/host/company-node/duty-host.ts`
+- 红：修复前同一 `pnpm test tests/host/hub/hub-server.spec.ts tests/host/company-node/hub-duty.spec.ts tests/host/commands/deliverables-command.spec.ts` 对应 BUG 回归断言为红（旧实现 GET /messages 缺顶层 hubInstanceId、永久 4xx 入 outbox 无限重试且损坏 outbox 被静默清空。）。
+- 绿：修复后同一 `pnpm test tests/host/hub/hub-server.spec.ts tests/host/company-node/hub-duty.spec.ts tests/host/commands/deliverables-command.spec.ts` 通过（返回顶层 hubInstanceId 并在活体 worker 归零 cursor、4xx 抛错不入队/flush 剔除、outbox fail-closed 且可重试错误返 { delivery: "queued" }。）。
+- 提交：commit 9bd4117a930dd64c2a04e4d0baa5df93cef0573c

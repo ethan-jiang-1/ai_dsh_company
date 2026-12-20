@@ -1,14 +1,14 @@
 ---
-status: 调查中
+status: 已修
 severity: P0
 opened: 2026-12-20
 ---
 
 # BUG-807：`notice-router` 缺失 `fromSeat` 校验，导致跨席位伪造签核、冒充董事长置顶与无关联唤醒全权会话
 
-> 严重级别：P0（阻断）｜发现：2026-12-20｜状态：调查中
+> 严重级别：P0（阻断）｜发现：2026-12-20｜状态：已修｜授权：用户 2026-12-20「终极目标所有bug都要修好」｜审查：agent（独立盲审）— Batch B 三轮盲审：BLOCKERS 0（2026-12-20）
 >
-> **留痕**：（待修复归档时填写：`Note <notes/ 下真实路径>` ｜ `commit <sha>` ｜ `none — 理由`）
+> **留痕**：Note [2026-12-20-multi-node-hub-duty-and-docs-hardening.md](../../../../notes/implemented/bug-fix/2026-12-20-multi-node-hub-duty-and-docs-hardening.md)
 
 ## 症状
 入站 Hub 通知路由 `routeIncomingHubNotice` 与收件箱应用函数完全信任发送方 JSON 载荷且不校验 `message.fromSeat` 或会话关联：
@@ -73,13 +73,25 @@ cmoForgedChairmanPinned: true
 - `packages/company-pack/src/host/company-node/duty-host.ts:318-339`：`deliverOwnerAnswerNotice` 不核验 `parentId`/`consultId` 是否匹配本会话向 `fromSeat` 发出的在途 consult，也不拒绝 `duty-*` 目标会话。
 
 ## 失败类与同类排查
-- 失败类：[failure classes](../../tests/failure-classes.md) `#6`（通知协议与收件箱契约）与 `#13`（签核治理与零无端唤醒不变量）。
+- 失败类：[failure classes](../../../tests/failure-classes.md) `#6`（通知协议与收件箱契约）与 `#13`（签核治理与零无端唤醒不变量）。
 - 同类排查：现有 `tests/host/company-node/collaboration-inbox-store.spec.ts:201` 实际上向同一工作区的 `signoffRequests` 发送回执，把不安全行为误钉进单测。
 
 ## 修复方案与范围
 - 根因方向（本轮只报不修，暂不动代码）：`applySignoffReceipt`/`applySuggestionReceipt` 仅更新**出站**数组并严格要求 `message.fromSeat === item.toSeat` 与 `payload.role === message.fromSeat`；`chairmanPinned` 仅在 `message.fromSeat === 'ceo'` 时生效；`deliverOwnerAnswerNotice` 必须绑定经验证的在途 consult（匹配 `consultId`/`parentId` 与 `fromSeat`）且禁止唤醒 `duty-*` 会话，拒绝未带协议头的纯文本唤醒。
-- 材料性（[policy.md §P1-B](../../docs/policy.md#p1-b-缺陷材料性与修复自授权边界唯一定义家)）：**是**（破坏签核治理、席位权威与零无端唤醒不变量）。
+- 材料性（[policy.md §P1-B](../../../docs/policy.md#p1-b-缺陷材料性与修复自授权边界唯一定义家)）：**是**（破坏签核治理、席位权威与零无端唤醒不变量）。
 
 ## 已修判定
 - `ceo`/第三席位发往签核人的 `signoff-receipt` 不得修改 `signoffRequests`；第三席位回执不得修改他人的 `outboundSignoffs`/`outboundSuggestions`；
 - 非 CEO 席位发送 `chairmanPinned: true` 后落盘仍为 `false`；无在途 consult 关联的 `owner-answer`/纯文本不得唤醒 owner 或 `duty-*` 会话；补齐负例单测。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/lib/company/collaboration-inbox.ts`
+- 改动面：`packages/company-pack/src/host/company-node/notice-router.ts`
+- 改动面：`packages/company-pack/src/host/company-node/owner-answer-relay.ts`
+- 改动面：`packages/company-pack/src/host/company-node/provider.ts`
+- 改动面：`packages/company-pack/src/host/company-node/duty-host.ts`
+- 改动面：`packages/company-pack/src/index.ts`
+- 红：修复前同一 `pnpm test tests/lib/company/collaboration-inbox.spec.ts tests/host/company-node/collaboration-inbox-store.spec.ts tests/host/company-node/owner-answer-relay.spec.ts tests/host/company-node/duty-host.spec.ts` 对应 BUG 回归断言为红（旧实现接受无信封纯文本、允许非 CEO 置顶、允许回执改写 signoffRequests 并跳过 fromSeat/role 核验及 outboundConsults 关联。）。
+- 绿：修复后同一 `pnpm test tests/lib/company/collaboration-inbox.spec.ts tests/host/company-node/collaboration-inbox-store.spec.ts tests/host/company-node/owner-answer-relay.spec.ts tests/host/company-node/duty-host.spec.ts` 通过（纯文本拒收、chairmanPinned 限 ceo、signoff-receipt 仅改匹配 outboundSignoffs、owner-answer 强绑定 outboundConsults 且拒 duty-*。）。
+- 提交：commit 9bd4117a930dd64c2a04e4d0baa5df93cef0573c

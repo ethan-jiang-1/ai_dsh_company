@@ -1,14 +1,14 @@
 ---
-status: 调查中
+status: 已修
 severity: P1
 opened: 2026-12-20
 ---
 
 # BUG-823：值班会话中 owner 私人后续轮次经 Hub 泄露并唤醒远端，且跨轮次误归属挂起问题
 
-> 严重级别：P1（重要）｜发现：2026-12-20｜状态：调查中
+> 严重级别：P1（重要）｜发现：2026-12-20｜状态：已修｜授权：用户 2026-12-20「终极目标所有bug都要修好」｜审查：agent（独立盲审）— Batch B 三轮盲审：BLOCKERS 0（2026-12-20）
 >
-> **留痕**：（待修复归档时填写：`Note <notes/ 下真实路径>` ｜ `commit <sha>` ｜ `none — 理由`）
+> **留痕**：Note [2026-12-20-multi-node-hub-duty-and-docs-hardening.md](../../../../notes/implemented/bug-fix/2026-12-20-multi-node-hub-duty-and-docs-hardening.md)
 
 ## 症状
 在同一个 `duty-<hash>-g1` 会话中混合远端 consult 与 owner 私人追问时，存在三处串话与丢答缺陷：
@@ -60,13 +60,24 @@ POC-S3-7 FULLY VERIFIED: {
 - `packages/company-pack/src/host/company-node/owner-answer-relay.ts:84-90` 与 `duty-shell.ts:197-247`：每个值班会话仅存单个 `tracker`/`origin` 槽位，且监听绑在 `agent.ctx` 缺 `dispose()` 清理。
 
 ## 失败类与同类排查
-- 失败类：[failure classes](../../tests/failure-classes.md) `#6`（事件契约与归属关联）与 `#2`（监听器生命周期）。
+- 失败类：[failure classes](../../../tests/failure-classes.md) `#6`（事件契约与归属关联）与 `#2`（监听器生命周期）。
 - 同类排查：现有 `duty-owner-answer.spec.ts` 仅 20 行测单轮历史；`duty-consult.spec.ts` 未测早于 `consultTurn` 抵达的 `pending` 结果；`owner-answer-relay.spec.ts` 未测单轮连续 steer 两个答复与 HMR dispose。
 
 ## 修复方案与范围
 - 根因方向（本轮只报不修，暂不动代码）：`ownerAnswerOrigin` 与 `ownerTextFallbackOrigin` 均须在遇到 `turn/end` 或非 consult 的普通 `user/message` 时终止/清空 `origin`（且文本回退仅针对“本轮仍在等待 owner 答复”的未结案 consult）；`DutyConsultTracker` 按 `consultTurn` 过滤事件；`owner-answer-relay` 与 `DutyShell` 改按 `questionCallId` Map 追踪多答复并把监听挂在插件 `scope`（补 `dispose()`）。
-- 材料性（[policy.md §P1-B](../../docs/policy.md#p1-b-缺陷材料性与修复自授权边界唯一定义家)）：**是**（私密 owner 讨论外泄至远端席位、串单双唤醒与丢答）。
+- 材料性（[policy.md §P1-B](../../../docs/policy.md#p1-b-缺陷材料性与修复自授权边界唯一定义家)）：**是**（私密 owner 讨论外泄至远端席位、串单双唤醒与丢答）。
 
 ## 已修判定
 - 上述复现中 `ownerTextFallbackOrigin`（Turn 3）与跨轮次 `ownerAnswerOrigin` 均返回 `undefined`，`leakedPendingOwnerQuestions` 为 `[]`；
 - 同一轮次先后 steer 两个问题答复时两条 `consultId` 均正确回投且 HMR `dispose()` 清理全部监听；补齐回归单测。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/lib/company/duty-owner-answer.ts`
+- 改动面：`packages/company-pack/src/lib/company/duty-consult.ts`
+- 改动面：`packages/company-pack/src/host/company-node/duty-agent.ts`
+- 改动面：`packages/company-pack/src/host/company-node/owner-answer-relay.ts`
+- 改动面：`packages/company-pack/src/host/company-node/duty-shell.ts`
+- 红：修复前同一 `pnpm test tests/lib/company/duty-owner-answer.spec.ts tests/lib/company/duty-consult.spec.ts tests/host/company-node/owner-answer-relay.spec.ts tests/host/company-node/duty-shell.spec.ts` 对应 BUG 回归断言为红（旧实现未终止跨轮回溯、未清 origin、未按 consultTurn 过滤、单槽覆写连续 steer 答复且 watchOwnerAnswer 无 dispose()。）。
+- 绿：修复后同一 `pnpm test tests/lib/company/duty-owner-answer.spec.ts tests/lib/company/duty-consult.spec.ts tests/host/company-node/owner-answer-relay.spec.ts tests/host/company-node/duty-shell.spec.ts` 通过（turn/end 与普通用户消息终止/清 origin、分句排除过去时保留待办词、按 consultTurn 过滤、Map 追踪多答复并接 shell.dispose()。）。
+- 提交：commit 9bd4117a930dd64c2a04e4d0baa5df93cef0573c

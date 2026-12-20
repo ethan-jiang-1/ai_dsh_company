@@ -1,14 +1,14 @@
 ---
-status: 调查中
+status: 已修
 severity: P0
 opened: 2026-12-20
 ---
 
 # BUG-805：Hub 在途长轮询与慢写请求绕过 `seatEpoch` / token 吊销
 
-> 严重级别：P0（阻断）｜发现：2026-12-20｜状态：调查中
+> 严重级别：P0（阻断）｜发现：2026-12-20｜状态：已修｜授权：用户 2026-12-20「终极目标所有bug都要修好」｜审查：agent（独立盲审）— Batch B 三轮盲审：BLOCKERS 0（2026-12-20）
 >
-> **留痕**：（待修复归档时填写：`Note <notes/ 下真实路径>` ｜ `commit <sha>` ｜ `none — 理由`）
+> **留痕**：Note [2026-12-20-multi-node-hub-duty-and-docs-hardening.md](../../../../notes/implemented/bug-fix/2026-12-20-multi-node-hub-duty-and-docs-hardening.md)
 
 ## 症状
 Hub 仅在请求抵达首部时调用一次 `requireSeat` 并丢弃 `seatEpoch` / `nodeId`：
@@ -57,13 +57,20 @@ try {
 - `packages/company-pack/src/host/hub/hub-server.ts:210-341`：所有 `POST`/`PUT` 路由都在 `await readJson(request)` 之前做一次鉴权，既无请求体读超时，也未在提交写库前复核 token / `seatEpoch`；`hub-store.ts:224-231` 只提供入口一次性校验。
 
 ## 失败类与同类排查
-- 失败类：[failure classes](../../tests/failure-classes.md) `#6`（吊销与会话契约）与 `#8`（并发时序）。
+- 失败类：[failure classes](../../../tests/failure-classes.md) `#6`（吊销与会话契约）与 `#8`（并发时序）。
 - 同类排查：现有 `BUG-764` 测试仅同步校验轮换后的 `store.authenticate(oldToken)`，未测跨轮换的在途长轮询与慢请求体写入。
 
 ## 修复方案与范围
 - 根因方向（本轮只报不修，暂不动代码）：`requireSeat` 保留 `(seat, nodeId, seatEpoch, token)` 并在长轮询每轮返回前与 `readJson` 完成后写库前复核 `authenticate(token)` 且 `seatEpoch` 未变（失效即 401 终止）；为 `readJson` 增设合理请求体读超时。
-- 材料性（[policy.md §P1-B](../../docs/policy.md#p1-b-缺陷材料性与修复自授权边界唯一定义家)）：**是**（token 吊销语义失效，吊销后可继续泄密或写入）。
+- 材料性（[policy.md §P1-B](../../../docs/policy.md#p1-b-缺陷材料性与修复自授权边界唯一定义家)）：**是**（token 吊销语义失效，吊销后可继续泄密或写入）。
 
 ## 已修判定
 - 上述在途长轮询复现中，token 轮换后旧长轮询立即返回 401 且不送达 `POST-REVOCATION-SECRET`；
 - 跨轮换完成的慢 `POST`/`PUT` 写请求返回 401 且数据库零变更；补齐 `hub-server` 时序单测。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/host/hub/hub-server.ts`
+- 红：修复前同一 `pnpm test tests/host/hub/hub-server.spec.ts` 对应 BUG 回归断言为红（旧实现仅在入口鉴权一次，长轮询与慢请求体等待期间 token/seatEpoch 被吊销后仍继续返回消息或写入。）。
+- 绿：修复后同一 `pnpm test tests/host/hub/hub-server.spec.ts` 通过（assertSeatStillValid 在长轮询回调及每次 await readJson 后写入前复核并返回 401。）。
+- 提交：commit 9bd4117a930dd64c2a04e4d0baa5df93cef0573c

@@ -1,14 +1,14 @@
 ---
-status: 调查中
+status: 已修
 severity: P1
 opened: 2026-12-20
 ---
 
 # BUG-822：`boundCollaborationInbox` 跨桶连坐裁切删光待签核与待投递答复，且部分失败引发 3s 唤醒死循环
 
-> 严重级别：P1（重要）｜发现：2026-12-20｜状态：调查中
+> 严重级别：P1（重要）｜发现：2026-12-20｜状态：已修｜授权：用户 2026-12-20「终极目标所有bug都要修好」｜审查：agent（独立盲审）— Batch B 三轮盲审：BLOCKERS 0（2026-12-20）
 >
-> **留痕**：（待修复归档时填写：`Note <notes/ 下真实路径>` ｜ `commit <sha>` ｜ `none — 理由`）
+> **留痕**：Note [2026-12-20-multi-node-hub-duty-and-docs-hardening.md](../../../../notes/implemented/bug-fix/2026-12-20-multi-node-hub-duty-and-docs-hardening.md)
 
 ## 症状
 收件箱配额与离线答复补投存在两处数据损失/放大缺陷：
@@ -44,13 +44,21 @@ console.log({ suggestionsLeft: out.suggestions.length, signoffsLeft: out.signoff
 - `packages/company-pack/src/host/company-node/notice-router.ts:193-221` 与 `duty-host.ts:250-264`：循环内缺单条 `try/catch` 与即时持久化剔除，一旦后面条目抛错则前面已投递条目不移出队列，下个 3s 定时器重复 `followup`。
 
 ## 失败类与同类排查
-- 失败类：[failure classes](../../tests/failure-classes.md) `#1`（纯函数裁剪算法）与 `#6`（重试投递幂等）。
+- 失败类：[failure classes](../../../tests/failure-classes.md) `#1`（纯函数裁剪算法）与 `#6`（重试投递幂等）。
 - 同类排查：现有 `tests/lib/company/collaboration-inbox.spec.ts` 仅断言裁剪后总字节 `<= 1_000_000`，未断言小桶/待办桶不被误删；BUG-778 测试只测单条且永不抛错。
 
 ## 修复方案与范围
 - 根因方向（本轮只报不修，暂不动代码）：`boundCollaborationInbox` 改为按 UTF-8 字节预算限制单字段，超总字节时优先裁最大桶内的已结案历史项，严禁连坐删光含 `open` 签核与 `pendingOwnerAnswers` 的小桶；`deliverPendingOwnerAnswers` 单条 `try/catch` 并立即记录/剔除已投递项（或加 `deliveryAttempt`/`ttl` 清理已归档会话）。
-- 材料性（[policy.md §P1-B](../../docs/policy.md#p1-b-缺陷材料性与修复自授权边界唯一定义家)）：**是**（吵闹席位可挤掉真实待审批签核与答复，局部异常触发无限烧 token 循环）。
+- 材料性（[policy.md §P1-B](../../../docs/policy.md#p1-b-缺陷材料性与修复自授权边界唯一定义家)）：**是**（吵闹席位可挤掉真实待审批签核与答复，局部异常触发无限烧 token 循环）。
 
 ## 已修判定
 - 上述复现中 `signoffsLeft === 1` 且 `pendingOwnerAnswersLeft === 1`（仅淘汰大体积 `suggestions`）；
 - `deliverPendingOwnerAnswers` 中 B 抛错时 A 已被移出队列，下次 tick 不再重复调用 `agentA.followup`；补齐单测。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/lib/company/collaboration-inbox.ts`
+- 改动面：`packages/company-pack/src/host/company-node/notice-router.ts`
+- 红：修复前同一 `pnpm test tests/lib/company/collaboration-inbox.spec.ts tests/host/company-node/collaboration-inbox-store.spec.ts` 对应 BUG 回归断言为红（旧 boundCollaborationInbox 每轮对 7 桶同时 slice(1) 连坐删光小桶；deliverPendingOwnerAnswers 批量失败导致每 3s 重复唤醒。）。
+- 绿：修复后同一 `pnpm test tests/lib/company/collaboration-inbox.spec.ts tests/host/company-node/collaboration-inbox-store.spec.ts` 通过（按字节权重仅裁最大桶（优先已结案项），deliverPendingOwnerAnswers 逐条隔离异常立即落盘剔除并清超 7d 项。）。
+- 提交：commit 9bd4117a930dd64c2a04e4d0baa5df93cef0573c
