@@ -103,8 +103,8 @@ describe('Hub docs bridge error branches', () => {
       onError: (error) => { errors.push(error) }, fetchImpl,
     })
     try {
-      await waitFor(() => putCalls > 0)
-      expect(errors).toEqual([])
+      await waitFor(() => putCalls > 0 && errors.length > 0)
+      expect(String(errors[0])).toContain('Hub docs conflict')
     } finally {
       await bridge.stop()
     }
