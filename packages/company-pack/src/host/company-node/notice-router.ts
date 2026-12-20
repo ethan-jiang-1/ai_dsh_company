@@ -41,7 +41,7 @@ export function routeIncomingHubNotice(input: RouteHubNoticeInput): boolean {
     }
     const epoch = input.message.hubInstanceId
     const epochChanged = epoch !== undefined && (
-      state.kind === 'missing' || (state.kind === 'ok' && state.snapshot.hubInstanceId !== epoch)
+      state.kind === 'missing' || state.snapshot.hubInstanceId !== epoch
     )
     if (epochChanged) {
       // First notice in a brand-new workspace, or a replaced/reset Hub (or a
