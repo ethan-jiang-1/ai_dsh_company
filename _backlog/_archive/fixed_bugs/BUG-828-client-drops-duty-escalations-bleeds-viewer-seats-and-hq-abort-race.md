@@ -1,14 +1,14 @@
 ---
-status: 调查中
+status: 已修
 severity: P1
 opened: 2026-12-20
 ---
 
 # BUG-828：客户端漏掉 `duty-*` 升级提问、`viewerSeatsStore` 跨工作区污染，且 HQ 异步竞态与缺重入锁
 
-> 严重级别：P1（重要）｜发现：2026-12-20｜状态：调查中
+> 严重级别：P1（重要）｜发现：2026-12-20｜状态：已修｜授权：用户 2026-12-20「终极目标所有bug都要修好」｜审查：agent（独立盲审，0 blocker）
 >
-> **留痕**：（待修复归档时填写：`Note <notes/ 下真实路径>` ｜ `commit <sha>` ｜ `none — 理由`）
+> **留痕**：Note [2026-12-20-client-duty-projection-and-hq-race-fixes.md](../../../notes/implemented/bug-fix/2026-12-20-client-duty-projection-and-hq-race-fixes.md)
 
 ## 症状
 多节点浏览器端存在四处投影失真与并发竞态：
@@ -51,14 +51,24 @@ misclassifiedCrossWs: { otherWorkspaces: 1, pendingCount: 1 }
 - `packages/company-pack/src/client/ux/company-hq.tsx:1126-1158`（`workspaceFileExists` 后缺 `if (controller.signal.aborted) return`）与 `:1445-1528`（5 个桶 handler 缺 ref 锁、`activeScopeRef` 守卫与 `charterScopeKey` 重置）。
 
 ## 失败类与同类排查
-- 失败类：[failure classes](../../tests/failure-classes.md) `#9`（client UI 状态机与双投影一致性）。
+- 失败类：[failure classes](../../../tests/failure-classes.md) `#9`（client UI 状态机与双投影一致性）。
 - 同类排查：`company-hq.spec.ts:4563` 的假 `duty-attn-1` 用了 `/ws` 而非独立 `duty-ws`；`viewer-seats.spec.ts` 未测切工作区；`company-hq.spec.ts` 未测中止竞态与双击重入。
 
 ## 修复方案与范围
 - 根因方向（本轮只报不修，暂不动代码）：统一用共享 helper 对 `duty-*` 提问在 `AttentionTab`/HQ 豁免工作区剔除且排除出 `crossWsPending`；`viewerSeatsStore` 解析失败（或切工作区时）显式 reset 并补注入 `'workspaces'`；`await workspaceFileExists` 后补 abort 守卫；5 个桶 handler 补同步 ref 锁、`capturedScope` 校验与 `charterScopeKey` 重置。
-- 材料性（[policy.md §P1-B](../../docs/policy.md#p1-b-缺陷材料性与修复自授权边界唯一定义家)）：**是**（远端升级提问丢失、跨工作区席位串染、双击重复发 Hub 签核与异步覆写）。
+- 材料性（[policy.md §P1-B](../../../docs/policy.md#p1-b-缺陷材料性与修复自授权边界唯一定义家)）：**是**（远端升级提问丢失、跨工作区席位串染、双击重复发 Hub 签核与异步覆写）。
 
 ## 已修判定
 - 上述复现中 `keptInOwnerScope === 1`、`misclassifiedCrossWs.pendingCount === 0`；
 - 切到损坏 `collaboration.json` 工作区后 `viewerSeatsStore` 立即重置不残留上一工作区席位；
 - 中止 `workspaceFileExists` 不清空新工作区数据；双击桶按钮仅发出一次命令且切工作区后旧响应不污染新视图；补齐 client 单测。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/client/contract/workspace-text.ts`
+- 改动面：`packages/company-pack/src/client/contract/viewer-seats.ts`
+- 改动面：`packages/company-pack/src/client/index.ts`
+- 改动面：`packages/company-pack/src/client/ux/company-hq.tsx`
+- 红：修复前 跨盘/坏 JSON 污染 viewerSeatsStore，duty-* 升级提问被过滤，HQ 异步中止与双击重入竞争（对应 `pnpm test tests/client/wiring/viewer-seats.spec.ts tests/client/ux/company-hq.spec.ts tests/client/contract/workspace-text.spec.ts` 失败）。
+- 绿：修复后 豁免 duty-* 升级提问、坏配置 reset、提取 runBucketAction 与 attachLateWorkspacesSubscription 后通过（同一 `pnpm test tests/client/wiring/viewer-seats.spec.ts tests/client/ux/company-hq.spec.ts tests/client/contract/workspace-text.spec.ts` 通过）。
+- 提交：commit ddeaec6a458892c6773ff000296b8f7b8b1c2c65

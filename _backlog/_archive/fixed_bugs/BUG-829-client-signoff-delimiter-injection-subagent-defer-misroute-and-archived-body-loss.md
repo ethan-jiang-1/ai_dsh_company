@@ -1,14 +1,14 @@
 ---
-status: 调查中
+status: 已修
 severity: P1
 opened: 2026-12-20
 ---
 
 # BUG-829：客户端 `request-signoff` 分隔符注入、子代理培养错投、归档正文截断与默认 preset 竞态
 
-> 严重级别：P1（重要）｜发现：2026-12-20｜状态：调查中
+> 严重级别：P1（重要）｜发现：2026-12-20｜状态：已修｜授权：用户 2026-12-20「终极目标所有bug都要修好」｜审查：agent（独立盲审，0 blocker）
 >
-> **留痕**：（待修复归档时填写：`Note <notes/ 下真实路径>` ｜ `commit <sha>` ｜ `none — 理由`）
+> **留痕**：Note [2026-12-20-client-duty-projection-and-hq-race-fixes.md](../../../notes/implemented/bug-fix/2026-12-20-client-duty-projection-and-hq-race-fixes.md)
 
 ## 症状
 四处客户端交互与编解码缺陷（均为用户输入/正常路径静默出错）：
@@ -47,15 +47,26 @@ console.log({
 - `packages/company-pack/src/client/preset-picker/picker-store.ts:278-283, 320-346`：`makeDefault` 在 `settings.update` 后直接 `await this.load()`，错误复用更新前尚未结算的 `this.loading`。
 
 ## 失败类与同类排查
-- 失败类：[failure classes](../../tests/failure-classes.md) `#9`（client 交互/双投影）与 `#1`（命令参数编解码）。
+- 失败类：[failure classes](../../../tests/failure-classes.md) `#9`（client 交互/双投影）与 `#1`（命令参数编解码）。
 - 同类排查：现有 `company-hq.spec.ts:4674, 4799` 自己切回 `overview` 才断言 `bucketFeedback`；`inline-coaching-overlay.spec.ts:421-468` 只点 submit 未点 defer；`cultivation-data.spec.ts:712-715` 的 mock 忽略了 `path` 参数；`curated-preset-picker.spec.ts:179-192` 未测 `load()` 与 `makeDefault()` 并发重叠。
 
 ## 修复方案与范围
 - 根因方向（本轮只报不修，暂不动代码）：① `request-signoff` 禁止/校验 `line` 含 `::` 或 `--slug=`（或改用结构化参数），并在 `cultivation` 表单旁渲染 `bucketFeedback`；② `InlineCoachingOverlay` 判断 `isSelfRole` 应按实际执行命令的 `leadOf(sessionId)` 角色，或始终显式传 `targetRole`；③ `cultivation-data.ts` Loop 2 沿用 Loop 1 的 `path`；④ `makeDefault` 强制发起更新后的新读取（或带世代号作废旧 `loading`）。
-- 材料性（[policy.md §P1-B](../../docs/policy.md#p1-b-缺陷材料性与修复自授权边界唯一定义家)）：**是**（静默错投培养/签核目标、已归档记录截断与默认角色回滚）。
+- 材料性（[policy.md §P1-B](../../../docs/policy.md#p1-b-缺陷材料性与修复自授权边界唯一定义家)）：**是**（静默错投培养/签核目标、已归档记录截断与默认角色回滚）。
 
 ## 已修判定
 - 签字线含 `::` 或 `--slug=` 不再吞掉/劫持 `deliverableSlug`，且 `cultivation` 页签直接可见操作反馈；
 - 子代理上点“先记一笔”落盘 `targetRole` 等于该子代理角色而非 `ceo`；
 - 已归档记录按 `records-archive/` 读取完整正文且 `unexpandedRecords === 0`；
 - `load()` 与 `makeDefault()` 重叠时 UI 与空白会话稳定落在新默认 preset；补齐四处 client 单测。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/lib/company/charter-docs.ts`
+- 改动面：`packages/company-pack/src/client/ux/inline-coaching-overlay.tsx`
+- 改动面：`packages/company-pack/src/client/contract/cultivation-data.ts`
+- 改动面：`packages/company-pack/src/client/preset-picker/picker-store.ts`
+- 改动面：`packages/company-pack/src/client/ux/company-hq.tsx`
+- 红：修复前 request-signoff 分隔符注入、子代理错投 ceo、归档正文被截断及默认 preset 加载竞态（对应 `pnpm test tests/client/ux/company-hq.spec.ts tests/client/ux/inline-coaching-overlay.spec.ts tests/client/preset-picker/curated-preset-picker.spec.ts tests/lib/company/charter-docs.spec.ts` 失败）。
+- 绿：修复后 严格分隔符校验、feedback 提升至卡片区、leadOf 归属、按 path 读归档及 load 竞态保护后通过（同一 `pnpm test tests/client/ux/company-hq.spec.ts tests/client/ux/inline-coaching-overlay.spec.ts tests/client/preset-picker/curated-preset-picker.spec.ts tests/lib/company/charter-docs.spec.ts` 通过）。
+- 提交：commit ddeaec6a458892c6773ff000296b8f7b8b1c2c65

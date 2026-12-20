@@ -11,15 +11,9 @@
 | 缺陷卡 | 严重级 | 状态 | 一句话 |
 |---|---|---|---|
 | [BUG-806](BUG-806-hub-entry-restart-skips-token-rotation-breaks-revocation-sop.md) | P0 | 调查中 | `hub-entry` 跳过轮换致节点 401 且旧凭据有效 |
-| [BUG-812](BUG-812-duty-session-hijacks-primary-session-and-collapses-multinode-ui.md) | P0 | 调查中 | `duty-*` 劫持主会话并崩溃多节点 HQ |
-| [BUG-813](BUG-813-four-executive-presets-omit-worker-agent-preset-bypass-tool-diet.md) | P0 | 调查中 | 4 高管 preset 漏 `agentPreset: worker` 绕裁剪 |
 | [BUG-814](BUG-814-caddy-tls-omits-secure-cookie-rewrite-and-hsts.md) | P0 | 调查中 | Caddy 缺 `Set-Cookie` `; Secure` 与 HSTS |
 | [BUG-815](BUG-815-dockerfile-never-builds-vendor-dsh-artifacts-clean-clone-fails.md) | P0 | 调查中 | `Dockerfile` 未构建 `vendor/dsh`，干净构建必败 |
-| [BUG-816](BUG-816-tracked-secrets-gate-blind-to-real-repo-credentials.md) | P0 | 调查中 | 密钥门禁对仓内真实凭据名与非 `content/` 失明 |
-| [BUG-828](BUG-828-client-drops-duty-escalations-bleeds-viewer-seats-and-hq-abort-race.md) | P1 | 调查中 | 客户端漏 `duty-*` 提问/串席位/HQ 竞态与重入 |
-| [BUG-829](BUG-829-client-signoff-delimiter-injection-subagent-defer-misroute-and-archived-body-loss.md) | P1 | 调查中 | 客户端注入/子代错投/归档截断/默认 preset 竞态 |
 | [BUG-830](BUG-830-deploy-restore-data-loss-backup-perms-and-dev-team-restart-crash.md) | P1 | 调查中 | 恢复丢 13 卷/备份权限过宽/`team --restart` 崩 |
-| [BUG-831](BUG-831-preset-required-config-and-pre-push-surface-blindspots.md) | P1 | 调查中 | `preset-required-config` 与 `pre-push` 盲区 |
 
 ### 修复交接（2026-12-20 A–E 批次）
 
@@ -27,8 +21,8 @@
 |---|---|---|---|---|---|
 | A | BUG-797..803, 809, 825..827 | 物理驻留/根锚点/写闸多头实现；围栏与 `tool-diet` 漏新面 | 逐段 `lstat`+最外层根锚点+写闸+`RUN_BUNDLE_PATHS`+围栏/MCP/`schedule_*`/具名派生/`prd-gate` | 1 | `c0f42685` + `f7f253c8`（已归档） |
 | B | BUG-804, 805, 807, 808, 810, 811, 817..824 | Hub 鉴权/纪元/租约/outbox/值班守卫与 `hub-docs` 边界缺口 | `dedupKey` 绑定/长轮询复核/`lease_until`/顶层 `hubInstanceId`/fail-closed/Host 值班守卫/`payload.doc` | 2 | `9bd4117a`（已归档） |
-| C | BUG-812, 828, 829 | 客户端 `duty-*` 投影反向、异步竞态与参数拼接 | `isDutySessionId` 统一分流/`viewerSeatsStore` reset/ref 锁/分隔符校验/`leadOf`/归档 `path` | 3 | 待提交 |
-| D | BUG-813, 816, 831 | 4 高管漏 `agentPreset: worker`；门禁正则与 `pre-push` 盲区 | 补 `worker`/`tracked-secrets` 扩面/`js-yaml` 配置门禁/`asset-lanes` 补 `typecheck` 与 spec | 4 | 待提交 |
+| C | BUG-812, 828, 829 | 客户端 `duty-*` 投影反向、异步竞态与参数拼接 | `isDutySessionId` 统一分流/`viewerSeatsStore` reset/ref 锁/分隔符校验/`leadOf`/归档 `path` | 3 | `ddeaec6a`（已归档） |
+| D | BUG-813, 816, 831 | 4 高管漏 `agentPreset: worker`；门禁正则与 `pre-push` 盲区 | 补 `worker`/`tracked-secrets` 扩面/`js-yaml` 配置门禁/`asset-lanes` 补 `typecheck` 与 spec | 4 | `967ded40`（已归档） |
 | E | BUG-806, 814, 815, 830 | 容器依赖暖机产物、TLS 缺 `Secure`/HSTS、轮换与备份非原子 | `Dockerfile`+`.dockerignore`/`Caddyfile`/轮换递增 `seatEpoch`/原子恢复备份/`team.ts` 存活检查 | 5 | 待提交 |
 
 > 本页仅登记活跃缺陷卡、单调编号水位与建卡模板（受 `doc-budget` 活跃索引上限约束）；已修与撤回缺陷清单见 [`_archive/fixed_bugs/`](../_archive/fixed_bugs/README.md)，挂起缺陷见 [`_archive/suspended_bugs/`](../_archive/suspended_bugs/README.md)，历史批次记录与已剪枝 L2 原文按需运行 `pnpm backlog:history -- BUG-NNN+`。

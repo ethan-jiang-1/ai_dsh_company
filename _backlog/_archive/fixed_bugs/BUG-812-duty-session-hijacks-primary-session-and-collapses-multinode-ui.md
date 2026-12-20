@@ -1,14 +1,14 @@
 ---
-status: 调查中
+status: 已修
 severity: P0
 opened: 2026-12-20
 ---
 
 # BUG-812：`duty-*` 会话劫持 `primarySession`、`viewerSeatsStore` 与 `pickBaseSessionId`，崩溃多节点 HQ 视图
 
-> 严重级别：P0（阻断）｜发现：2026-12-20｜状态：调查中
+> 严重级别：P0（阻断）｜发现：2026-12-20｜状态：已修｜授权：用户 2026-12-20「终极目标所有bug都要修好」｜审查：agent（独立盲审，0 blocker）
 >
-> **留痕**：（待修复归档时填写：`Note <notes/ 下真实路径>` ｜ `commit <sha>` ｜ `none — 理由`）
+> **留痕**：Note [2026-12-20-client-duty-projection-and-hq-race-fixes.md](../../../notes/implemented/bug-fix/2026-12-20-client-duty-projection-and-hq-race-fixes.md)
 
 ## 症状
 多节点下 `duty-<hash>-g1` 会话强制住独立的 `<dshHome>/duty-workspace`（无 `.dsh-company/collaboration.json` 及公司盘），但其 `origin !== 'subagent'` 且 `agentPreset` 是有效角色。客户端多处选择逻辑未排除 `duty-*`：
@@ -52,13 +52,23 @@ console.log({ whenMainView, whenColdBoot })
 - `packages/company-pack/src/client/contract/attention-source.ts:122-139`：`pickBaseSessionId` 未排除 `duty-*`。
 
 ## 失败类与同类排查
-- 失败类：[failure classes](../../tests/failure-classes.md) `#9`（client 双投影一致性与 UI 状态机）。
+- 失败类：[failure classes](../../../tests/failure-classes.md) `#9`（client 双投影一致性与 UI 状态机）。
 - 同类排查：现有 `tests/client/ux/company-hq.spec.ts:4563` 伪造 `duty-attn-1` 时把 `cwd` 写成了 `/ws`（违反 host 的 `companyDiskIndependenceProblem`），`workspace-text.spec.ts` 零 `duty-*` 用例；联动 [BUG-828](BUG-828-client-drops-duty-escalations-bleeds-viewer-seats-and-hq-abort-race.md)（`AttentionTab`/HQ 对 `duty-*` 的反向漏排）。
 
 ## 修复方案与范围
 - 根因方向（本轮只报不修，暂不动代码）：抽取单一谓词 `isDutySessionId(id)` 在 `pickCompanySessionTarget`、`sessionSummaryList`/`pickPrimarySession`、`pickBaseSessionId` 统一排除 `duty-*`（或仅把 `duty-*` 作为可跳转视图，绝不作为公司主会话/席位表/HQ 工作区锚点）；在 `mainView` 切到 `duty-*` 时保持上一 owner 工作区的 `viewerSeatsStore` 与 `primarySession`。
-- 材料性（[policy.md §P1-B](../../docs/policy.md#p1-b-缺陷材料性与修复自授权边界唯一定义家)）：**是**（多节点核心入口“Open session”及过夜冷启动即崩溃多节点模式）。
+- 材料性（[policy.md §P1-B](../../../docs/policy.md#p1-b-缺陷材料性与修复自授权边界唯一定义家)）：**是**（多节点核心入口“Open session”及过夜冷启动即崩溃多节点模式）。
 
 ## 已修判定
 - 上述复现中 `whenMainView` 与 `whenColdBoot` 均返回 `'owner-cfo'`；
 - 在真实不相交 `cwd`（`/ws` vs `/duty-ws`）下打开 `duty-*` 后返回 HQ，`viewerSeatsStore` 保持多节点本席位、`primarySession` 与 HQ 读盘仍指向 `/ws`；补齐 client 单测。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/client/contract/workspace-text.ts`
+- 改动面：`packages/company-pack/src/client/contract/attention-source.ts`
+- 改动面：`packages/company-pack/src/client/ux/company-hq.tsx`
+- 改动面：`packages/company-pack/src/client/index.ts`
+- 红：修复前 未排除 duty-* 会话时，冷启动与点开 duty-* 劫持主会话并退回单机 HQ（对应 `pnpm test tests/client/contract/workspace-text.spec.ts tests/client/wiring/attention-source.spec.ts tests/client/ux/company-hq.spec.ts` 失败）。
+- 绿：修复后 isDutySessionId 统一分流并隔离主会话投影与 viewerSeatsStore 后通过（同一 `pnpm test tests/client/contract/workspace-text.spec.ts tests/client/wiring/attention-source.spec.ts tests/client/ux/company-hq.spec.ts` 通过）。
+- 提交：commit ddeaec6a458892c6773ff000296b8f7b8b1c2c65
