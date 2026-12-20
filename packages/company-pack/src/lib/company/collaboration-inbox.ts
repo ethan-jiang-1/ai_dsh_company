@@ -852,9 +852,15 @@ export function deriveFourBuckets(input: {
     }
   }
   const pendingQuestions: PendingQuestionBucketItem[] = []
+  const seenDuty = new Set<string>()
+  const needsOwnerPerDuty = new Map<string, number>()
+  for (const row of input.inbox.dutyAnswered) {
+    if (row.status === 'needs-owner') needsOwnerPerDuty.set(row.dutySessionId, (needsOwnerPerDuty.get(row.dutySessionId) ?? 0) + 1)
+  }
   for (const item of input.pendingAttention) {
     if (item.kind !== 'question' && item.kind !== 'approval' && item.kind !== 'escalation') continue
     if (item.jumpTo.trim() === '') continue
+    seenDuty.add(item.jumpTo)
     pendingQuestions.push({
       key: `attn:${item.jumpTo}:${item.detail ?? ''}`,
       dutySessionId: item.jumpTo,
@@ -864,6 +870,9 @@ export function deriveFourBuckets(input: {
   }
   for (const row of input.inbox.dutyAnswered) {
     if (row.status !== 'needs-owner') continue
+    // Deduplicate the usual single-consult ref with a live attention row, but
+    // never collapse multiple consults that share one dutySessionId (BUG-779).
+    if (seenDuty.has(row.dutySessionId) && (needsOwnerPerDuty.get(row.dutySessionId) ?? 0) <= 1) continue
     pendingQuestions.push({
       key: `inbox:${row.consultId}`,
       dutySessionId: row.dutySessionId,
