@@ -159,7 +159,7 @@ describe('planPrePush 按改动面精准选步', () => {
     expect(planPrePush(['tests/support/bug-coverage-baseline.json']).targetedSpecs).toEqual(['tests/repo/budget/bug-coverage.spec.ts'])
 
     const toolsLib = planPrePush(['tools/lib/core/asset-lanes.ts'])
-    expect(toolsLib.steps).toEqual(['lint', 'dup', 'smoke:fast', 'test:checks', 'test:spec'])
+    expect(toolsLib.steps).toEqual(['typecheck', 'lint', 'dup', 'smoke:fast', 'test:checks', 'test:spec'])
     expect(toolsLib.relatedFiles).toEqual(['tools/lib/core/asset-lanes.ts'])
     expect(toolsLib.targetedSpecs).toContain('tests/repo/structure/entry-import-graph.spec.ts')
 
