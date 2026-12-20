@@ -1,14 +1,14 @@
 ---
-status: 调查中
+status: 已修
 severity: P1
 opened: 2026-12-20
 ---
 
 # BUG-784：脉搏刷新在途中用户 opt-out，旧 tick 返回后仍写回 `enabled:true` 快照并永久残留
 
-> 严重级别：P1（重要）｜发现：2026-12-20｜状态：调查中
+> 严重级别：P1（重要）｜发现：2026-12-20｜状态：已修｜授权：用户 2026-12-20「终极目标所有bug都要修好」｜审查：agent（独立盲审）— blind-review-2b-fixes：复审 BLOCKERS 0（2026-12-20）
 >
-> **留痕**：（待修复归档时填写：`Note <notes/ 下真实路径>` ｜ `commit <sha>` ｜ `none — 理由`）
+> **留痕**：Note [2026-12-20-part2-2b-reliability-hardening.md](../../../notes/implemented/bug-fix/2026-12-20-part2-2b-reliability-hardening.md)
 
 ## 症状
 `refreshCompanyPulseIfEnabled` 在 await `pullCompanyPulseSnapshot` 之前只读过一次 `collaboration.json`；await 期间用户执行 `/company-settings pulse off`，本地 config 与 pulse 文件都被写成 disabled，但旧 tick 不重读 config、也不比对世代，返回后照旧 `writePulseFile(workspace, true, snapshot)`。最终 `collaboration.json.pulseOptIn=false` 而 `collaboration-pulse.json.enabled=true`（还带着旧计数）；而 `refreshCompanyPulseIfEnabled` 后续 tick 因 config 为 false 直接 return，**再也不会把文件改回 false**。HQ 继续把脉搏卡显示为已开启并展示旧计数（并可能继续在 Hub 上 opt-in/可见）。
@@ -48,13 +48,20 @@ console.log({ afterOptOut: off.enabled, afterStaleTick: after.enabled, finalDocs
 - 证据：逐字复现 `afterOptOut:false → afterStaleTick:true`。
 
 ## 失败类与同类排查
-- 失败类：[failure classes](../../tests/failure-classes.md) `#8`（并发）＋ `#9`（UI 状态）。
+- 失败类：[failure classes](../../../tests/failure-classes.md) `#8`（并发）＋ `#9`（UI 状态）。
 - 同类排查：`setCompanyPulseOptIn` enable 分支也先读 config→await→写回（与 `syncHubSeatSnapshot` 等并发写可能互相覆盖，同样缺少 CAS）；`refreshCompanyPulseIfEnabled` 在 dispose 的 AbortSignal 下同样只 abort fetch，无写前复检。
 
 ## 修复方案与范围
 - 根因方向（找 bug 阶段暂不动代码）：await 后重读 config（generation/optIn 校验），仅在仍 `pulseOptIn===true` 时写；写前与 `setCompanyPulseOptIn` 使用同一把串行/CAS 锁；或给 pulse 快照加 generation，不允许旧 token 覆盖新状态。
-- 材料性（[policy.md §P1-B](../../docs/policy.md#p1-b-缺陷材料性与修复自授权边界唯一定义家)）：**否**（内部异步健壮性）。
+- 材料性（[policy.md §P1-B](../../../docs/policy.md#p1-b-缺陷材料性与修复自授权边界唯一定义家)）：**否**（内部异步健壮性）。
 
 ## 已修判定
 - opt-out 后有在途 refresh 返回时，pulse 文件仍为 disabled、UI 不显示脉搏；不会永久残留 enabled:true；
 - 回归用例用可控 deferred fetch 复现并断言 opt-out 后旧 tick 不写回。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/host/company-node/hub-pulse-sync.ts`
+- 红：修复前同一 `pnpm test tests/host/company-node/hub-pulse-sync.spec.ts` 中 BUG-784 的回归断言为红（旧逻辑见本卡复现）。
+- 绿：修复后同一 `pnpm test tests/host/company-node/hub-pulse-sync.spec.ts` 通过。
+- 提交：commit 4d41d8bc4e3b458b7956e2df68d440dc24656445

@@ -1,11 +1,35 @@
 # fixed_bugs/ · 已修复缺陷卡（L0 热池）
 
-从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 60 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
+从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 84 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
 
 ## L0 热池清单（按编号倒序）
 
 | BUG | 状态 | opened | 标题 |
 |---|---|---|---|
+| [BUG-796](BUG-796-hub-docs-pull-ignores-writeTextInside-false.md) | 已修 | 2026-12-20 | BUG-796：hub-docs 拉取忽略 writeTextInside 的 false，静默不落盘 |
+| [BUG-795](BUG-795-outbound-suggestions-by-seat-only-keeps-latest.md) | 已修 | 2026-12-20 | BUG-795：outboundBySeat 每席只保留最后一条建议，早先状态消失 |
+| [BUG-794](BUG-794-request-signoff-slug-whitespace-truncates-line.md) | 已修 | 2026-12-20 | BUG-794：request-signoff 的 slug 含空格被静默截断、line 被吞 |
+| [BUG-793](BUG-793-corrupt-inbox-resets-notice-seq-and-replays-owner-answers.md) | 已修 | 2026-12-20 | BUG-793：inbox 损坏/未知版本把 lastNoticeSeq 归零并重放旧 owner-answer |
+| [BUG-792](BUG-792-interface-card-not-backfilled-for-pre-existing-adopted-rules.md) | 已修 | 2026-12-20 | BUG-792：已有 adopted 规矩不回填 interface.md |
+| [BUG-791](BUG-791-critical-hub-notices-lost-on-transient-failure-no-retry-outbox.md) | 已修 | 2026-12-20 | BUG-791：关键异步通知 5xx 后无 outbox/重试，永久丢失 |
+| [BUG-790](BUG-790-pulse-snapshot-stays-enabled-after-hub-403-404.md) | 已修 | 2026-12-20 | BUG-790：/pulse 403/404 后旧快照仍 enabled 且 UI 展示 |
+| [BUG-789](BUG-789-one-oversized-shared-doc-blocks-all-hub-docs-sync.md) | 已修 | 2026-12-20 | BUG-789：一个超限文档阻塞全部 Hub docs 同步 |
+| [BUG-788](BUG-788-relay-owner-answer-never-updates-needs-owner-inbox.md) | 已修 | 2026-12-20 | BUG-788：owner-answer-relay 迟答不清 needs-owner inbox |
+| [BUG-787](BUG-787-pulse-optout-hub-failure-leaves-hub-optin-enabled.md) | 已修 | 2026-12-20 | BUG-787：pulse off Hub 失败后 Hub 仍 opt-in、仍可读 |
+| [BUG-786](BUG-786-pulse-opt-in-result-contradicts-written-config.md) | 已修 | 2026-12-20 | BUG-786：opt-in pull 失败：返回 false 但 config 已 true |
+| [BUG-785](BUG-785-node-entry-seed-merge-drops-pulse-opt-in.md) | 已修 | 2026-12-20 | BUG-785：容器重启 seed merge 丢弃 pulseOptIn |
+| [BUG-784](BUG-784-pulse-inflight-refresh-reenables-after-optout.md) | 已修 | 2026-12-20 | BUG-784：opt-out 后旧 refresh 写回 enabled:true 快照 |
+| [BUG-783](BUG-783-pulse-refresh-timeout-overridden-unbounded-stacked-fetches.md) | 已修 | 2026-12-20 | BUG-783：脉搏刷新 5s 超时被长期 signal 覆盖，请求堆积 |
+| [BUG-782](BUG-782-request-signoff-bypasses-corrupt-seat-table-gate.md) | 已修 | 2026-12-20 | BUG-782：request-signoff 绕过损坏 collaboration.json 席位闸 |
+| [BUG-781](BUG-781-outbound-signoff-request-not-tracked-receipt-discarded.md) | 已修 | 2026-12-20 | BUG-781：请求方无 outbound 签字记录，signoff-receipt 被丢弃 |
+| [BUG-780](BUG-780-signoff-request-matching-takes-first-same-slug.md) | 已修 | 2026-12-20 | BUG-780：同交付多条签字请求只匹配第一条 |
+| [BUG-779](BUG-779-duty-session-id-shared-collapses-consult-rows.md) | 已修 | 2026-12-20 | BUG-779：共享 dutySessionId 折叠待答并把 duty-correct 发错 consult |
+| [BUG-778](BUG-778-owner-answer-lost-when-requester-session-offline.md) | 已修 | 2026-12-20 | BUG-778：owner-answer 会话离线仍推进水位，回答永久丢失 |
+| [BUG-777](BUG-777-last-notice-seq-stale-after-hub-seq-epoch-change.md) | 已修 | 2026-12-20 | BUG-777：Hub 序号回退后 lastNoticeSeq 跳过所有新通知 |
+| [BUG-776](BUG-776-collaboration-inbox-over-2mib-clears-all-four-buckets.md) | 已修 | 2026-12-20 | BUG-776：inbox 超 2 MiB 读上限后四桶整面清空 |
+| [BUG-775](BUG-775-multi-node-four-buckets-drop-escalation-attention.md) | 已修 | 2026-12-20 | BUG-775：多节点四桶丢掉 escalation 待办与角标 |
+| [BUG-774](BUG-774-hub-docs-409-silently-overwrites-local-edit.md) | 已修 | 2026-12-20 | BUG-774：Hub docs 409 冲突后静默覆盖本地 owner 编辑 |
+| [BUG-773](BUG-773-hub-docs-deleted-doc-resurrected-by-owner-bridge.md) | 已修 | 2026-12-20 | BUG-773：Hub 共享文档删除后被 owner bridge 推回复活 |
 | [BUG-772](BUG-772-hub-long-poll-ignores-client-disconnect.md) | 已修 | 2026-12-19 | BUG-772：Hub 长轮询忽略客户端断连，连接中止后仍每 25ms 持续轮询 SQLite 直至 wait 超时 |
 | [BUG-771](BUG-771-hub-listdocs-unescaped-sql-like-wildcards.md) | 已修 | 2026-12-19 | BUG-771：Hub listDocs 将 prefix 未转义拼入 SQL LIKE，导致 _ 和 % 通配符越界匹配 |
 | [BUG-770](BUG-770-hub-missing-seat-and-target-validation.md) | 已修 | 2026-12-19 | BUG-770：Hub 缺失席位角色与投递目标校验，允许注册假角色、自问及向不存在席位投递 |

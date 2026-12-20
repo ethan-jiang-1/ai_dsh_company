@@ -1,3 +1,8 @@
+// 负例留证 2026-12-20：BUG-783 长 signal 覆盖 5s 超时/重复 refresh。
+// 负例留证 2026-12-20：BUG-784 opt-out 后旧 tick 写回 enabled。
+// 负例留证 2026-12-20：BUG-786 opt-in pull 失败返回与 config 相反。
+// 负例留证 2026-12-20：BUG-787 Hub 拒绝关闭仍报成功。
+// 负例留证 2026-12-20：BUG-790 403/404 保留旧快照。
 /**
  * 2B-4 company pulse host bridge: voluntary opt-in/out, metadata-only snapshot pulls,
  * fallback on Hub failure and refresh polling guard (only when enabled && pulseOptIn).

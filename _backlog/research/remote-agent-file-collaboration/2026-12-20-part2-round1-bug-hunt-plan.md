@@ -77,14 +77,14 @@ intent: 把两套经典测试手册的可用方法转成本仓第一轮可实跑
 
 | 组 | 卡 | 共同根因 | 建议顺序 |
 |---|---|---|---|
-| A · Hub docs bridge 协议 | [BUG-773](../../bugs/BUG-773-hub-docs-deleted-doc-resurrected-by-owner-bridge.md)、[BUG-774](../../bugs/BUG-774-hub-docs-409-silently-overwrites-local-edit.md)、[BUG-789](../../bugs/BUG-789-one-oversized-shared-doc-blocks-all-hub-docs-sync.md) | `syncOnce` 无 tombstone/冲突裁决/逐文件失败隔离：拉起整轮失败或静默覆盖删除 | 1 |
-| B · 通知投递与水位 | [BUG-777](../../bugs/BUG-777-last-notice-seq-stale-after-hub-seq-epoch-change.md)、[BUG-778](../../bugs/BUG-778-owner-answer-lost-when-requester-session-offline.md)、[BUG-791](../../bugs/BUG-791-critical-hub-notices-lost-on-transient-failure-no-retry-outbox.md)、[BUG-793](../../bugs/BUG-793-corrupt-inbox-resets-notice-seq-and-replays-owner-answers.md) | `lastNoticeSeq` 是无纪元的水位；`owner-answer` 无持久待投递；关键通知无 outbox/重试 | 2 |
-| C · 四桶/inbox 模型 | [BUG-775](../../bugs/BUG-775-multi-node-four-buckets-drop-escalation-attention.md)、[BUG-776](../../bugs/BUG-776-collaboration-inbox-over-2mib-clears-all-four-buckets.md)、[BUG-779](../../bugs/BUG-779-duty-session-id-shared-collapses-consult-rows.md)、[BUG-788](../../bugs/BUG-788-relay-owner-answer-never-updates-needs-owner-inbox.md) | `dutySessionId` 被当 consult 主键、四桶 kind 白名单、按条数不按字节的 inbox 上限、relay 缺 inbox 更新 | 3 |
-| D · 签字请求生命周期 | [BUG-780](../../bugs/BUG-780-signoff-request-matching-takes-first-same-slug.md)、[BUG-781](../../bugs/BUG-781-outbound-signoff-request-not-tracked-receipt-discarded.md)、[BUG-782](../../bugs/BUG-782-request-signoff-bypasses-corrupt-seat-table-gate.md) | 无 outbound key/requestId、requester 无 outbound 容器、公共 seat gate 放在子命令后 | 4 |
-| E · 脉搏自愿状态机 | [BUG-783](../../bugs/BUG-783-pulse-refresh-timeout-overridden-unbounded-stacked-fetches.md)、[BUG-784](../../bugs/BUG-784-pulse-inflight-refresh-reenables-after-optout.md)、[BUG-785](../../bugs/BUG-785-node-entry-seed-merge-drops-pulse-opt-in.md)、[BUG-786](../../bugs/BUG-786-pulse-opt-in-result-contradicts-written-config.md)、[BUG-787](../../bugs/BUG-787-pulse-optout-hub-failure-leaves-hub-optin-enabled.md)、[BUG-790](../../bugs/BUG-790-pulse-snapshot-stays-enabled-after-hub-403-404.md) | 本地 config / pulse 文件 / Hub `pulse_opt_in` 三份状态无事务、无 generation、无超时/失败降级；seed merge 不保留新字段 | 5 |
-| F · 名片回填 | [BUG-792](../../bugs/BUG-792-interface-card-not-backfilled-for-pre-existing-adopted-rules.md) | `interface.md` 只在 4 个命令成功路径生成，无启动/迁移回填 | 6 |
+| A · Hub docs bridge 协议 | [BUG-773](../../_archive/fixed_bugs/BUG-773-hub-docs-deleted-doc-resurrected-by-owner-bridge.md)、[BUG-774](../../_archive/fixed_bugs/BUG-774-hub-docs-409-silently-overwrites-local-edit.md)、[BUG-789](../../_archive/fixed_bugs/BUG-789-one-oversized-shared-doc-blocks-all-hub-docs-sync.md) | `syncOnce` 无 tombstone/冲突裁决/逐文件失败隔离：拉起整轮失败或静默覆盖删除 | 1 |
+| B · 通知投递与水位 | [BUG-777](../../_archive/fixed_bugs/BUG-777-last-notice-seq-stale-after-hub-seq-epoch-change.md)、[BUG-778](../../_archive/fixed_bugs/BUG-778-owner-answer-lost-when-requester-session-offline.md)、[BUG-791](../../_archive/fixed_bugs/BUG-791-critical-hub-notices-lost-on-transient-failure-no-retry-outbox.md)、[BUG-793](../../_archive/fixed_bugs/BUG-793-corrupt-inbox-resets-notice-seq-and-replays-owner-answers.md) | `lastNoticeSeq` 是无纪元的水位；`owner-answer` 无持久待投递；关键通知无 outbox/重试 | 2 |
+| C · 四桶/inbox 模型 | [BUG-775](../../_archive/fixed_bugs/BUG-775-multi-node-four-buckets-drop-escalation-attention.md)、[BUG-776](../../_archive/fixed_bugs/BUG-776-collaboration-inbox-over-2mib-clears-all-four-buckets.md)、[BUG-779](../../_archive/fixed_bugs/BUG-779-duty-session-id-shared-collapses-consult-rows.md)、[BUG-788](../../_archive/fixed_bugs/BUG-788-relay-owner-answer-never-updates-needs-owner-inbox.md) | `dutySessionId` 被当 consult 主键、四桶 kind 白名单、按条数不按字节的 inbox 上限、relay 缺 inbox 更新 | 3 |
+| D · 签字请求生命周期 | [BUG-780](../../_archive/fixed_bugs/BUG-780-signoff-request-matching-takes-first-same-slug.md)、[BUG-781](../../_archive/fixed_bugs/BUG-781-outbound-signoff-request-not-tracked-receipt-discarded.md)、[BUG-782](../../_archive/fixed_bugs/BUG-782-request-signoff-bypasses-corrupt-seat-table-gate.md) | 无 outbound key/requestId、requester 无 outbound 容器、公共 seat gate 放在子命令后 | 4 |
+| E · 脉搏自愿状态机 | [BUG-783](../../_archive/fixed_bugs/BUG-783-pulse-refresh-timeout-overridden-unbounded-stacked-fetches.md)、[BUG-784](../../_archive/fixed_bugs/BUG-784-pulse-inflight-refresh-reenables-after-optout.md)、[BUG-785](../../_archive/fixed_bugs/BUG-785-node-entry-seed-merge-drops-pulse-opt-in.md)、[BUG-786](../../_archive/fixed_bugs/BUG-786-pulse-opt-in-result-contradicts-written-config.md)、[BUG-787](../../_archive/fixed_bugs/BUG-787-pulse-optout-hub-failure-leaves-hub-optin-enabled.md)、[BUG-790](../../_archive/fixed_bugs/BUG-790-pulse-snapshot-stays-enabled-after-hub-403-404.md) | 本地 config / pulse 文件 / Hub `pulse_opt_in` 三份状态无事务、无 generation、无超时/失败降级；seed merge 不保留新字段 | 5 |
+| F · 名片回填 | [BUG-792](../../_archive/fixed_bugs/BUG-792-interface-card-not-backfilled-for-pre-existing-adopted-rules.md) | `interface.md` 只在 4 个命令成功路径生成，无启动/迁移回填 | 6 |
 
-> 下一步由用户拍板是否进入修复批次；这 24 张全部保持 `调查中`，本轮未改任何生产代码。
+> （历史阶段记录；2026-12-20 用户授权后 24 张全部修复并归档，见 §7。）
 
 ## 7. 修复计划与结果（2026-12-20，用户授权全部修复）
 
@@ -96,6 +96,7 @@ intent: 把两套经典测试手册的可用方法转成本仓第一轮可实跑
 | B · 名片回填 | 792 | 启动/迁移既有 adopted 记录无 `interface.md`；`registerCultivation` 启动幂等回填 | `baedfb33` |
 | C · inbox/通知/签字/脉搏 | 775、776、777、778、779、780、781、782、783、784、785、786、787、788、790、791、793、794、795 | 见 [2B 可靠性 Note](../../../notes/implemented/bug-fix/2026-12-20-part2-2b-reliability-hardening.md) 的 1–6 条：ID 去重、持久待投递、consultId、inbox 有界、requestId/outbound、脉搏状态机、seed merge | `4d41d8bc` |
 
-- 实跑：`pnpm typecheck`、`pnpm lint`、`pnpm test`（全量 4235 passed，收口前最后一次）与 `pnpm verify`（收口后）。
-- 盲审：见 `notes/implemented/bug-fix/2026-12-20-part2-2b-reliability-hardening.md` 与各卡 `审查：`；结论以最终收尾回执为准。
+- 复审闭环补提交：`26448786`（779 去重细化）→ `30c1004c`（5 blockers）→ `ce249fb5`（2 blockers）→ `a34ec61f`（Hub instance epoch）→ `ce7f3634` / `4e83e893`（missing-state + lint）。
+- 实跑：`pnpm typecheck`、`pnpm lint`、`pnpm test` 与 `pnpm verify`（见收尾回执）。
+- 盲审：agent 独立盲审 `blind-review-2b-fixes`，4 轮 blocker 5→2→1→0，最终 `BLOCKERS 0`（2026-12-20）；结论写入各卡 `审查：` 与 Note。
 - 所有卡最终归档至 `_backlog/_archive/fixed_bugs/`；卡内 `## 修复证据` 给出同一条命令的红/绿、改动面与提交。

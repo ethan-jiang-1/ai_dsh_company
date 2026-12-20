@@ -1,14 +1,14 @@
 ---
-status: 调查中
+status: 已修
 severity: P1
 opened: 2026-12-20
 ---
 
 # BUG-778：`owner-answer` 通知在请求方会话不在线时仍推进 `lastNoticeSeq`，回答永久丢失
 
-> 严重级别：P1（重要）｜发现：2026-12-20｜状态：调查中
+> 严重级别：P1（重要）｜发现：2026-12-20｜状态：已修｜授权：用户 2026-12-20「终极目标所有bug都要修好」｜审查：agent（独立盲审）— blind-review-2b-fixes：复审 BLOCKERS 0（2026-12-20）
 >
-> **留痕**：（待修复归档时填写：`Note <notes/ 下真实路径>` ｜ `commit <sha>` ｜ `none — 理由`）
+> **留痕**：Note [2026-12-20-part2-2b-reliability-hardening.md](../../../notes/implemented/bug-fix/2026-12-20-part2-2b-reliability-hardening.md)
 
 ## 症状
 `routeIncomingHubNotice` 处理 `owner-answer` 时先调 `deliverOwnerAnswer`，然后无条件 `advanceNoticeSeq`。真实回调 `deliverOwnerAnswerNotice` 只看 `services.agents.get(message.threadKey)`：请求方根会话不在内存（合盖、换机、重启、会话归档等）时只写一条 warn 然后返回，**没有把 owner answer 存进收件箱**。但序号已经推进到该 notice 的 seq，之后即使请求方会话恢复，同一通知也会在 `message.seq <= lastNoticeSeq` 处被永久跳过——owner 的回答丢失，且无任何恢复入口。
@@ -49,13 +49,21 @@ console.log({ lastNoticeSeq: readCollaborationInbox(ws).lastNoticeSeq, deliverie
 - 证据：上面用与真实回调同样语义的 no-op 回调模拟“请求方会话不在线”，`deliveries` 保持 0 且水位变成 7。
 
 ## 失败类与同类排查
-- 失败类：[failure classes](../../tests/failure-classes.md) `#6`（事件契约 / 持久化）与 `#5`（模型可见回推）。
+- 失败类：[failure classes](../../../tests/failure-classes.md) `#6`（事件契约 / 持久化）与 `#5`（模型可见回推）。
 - 同类排查：`routeIncomingHubNotice` 的 `owner-answer` 唯此一路；`owner-answer-relay` 与 `DutyShell.onOwnerAnswer` 发出的通知最终都经过它。修复时需同时考虑重复投递（另一根因）与重启后重放。
 
 ## 修复方案与范围
 - 根因方向（找 bug 阶段暂不动代码）：在 `deliverOwnerAnswer` 失败/找不到 live session 时**不**推进 `lastNoticeSeq` 并把该 owner-answer 持久化到收件箱（带 consultId/dutySessionId）以便下轮或重启重试；或由 watcher 确认投递成功后再落水位。
-- 材料性（[policy.md §P1-B](../../docs/policy.md#p1-b-缺陷材料性与修复自授权边界唯一定义家)）：**是**（owner-answer 投递语义）。
+- 材料性（[policy.md §P1-B](../../../docs/policy.md#p1-b-缺陷材料性与修复自授权边界唯一定义家)）：**是**（owner-answer 投递语义）。
 
 ## 已修判定
 - 请求方会话不在线时 owner-answer 不会丢失（持久化待投递，恢复后补投）；`lastNoticeSeq` 只在确认投递后推进；
 - 回归用例覆盖“离线收到 owner-answer → 会话恢复 → 仍能收到且不重复”。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/host/company-node/notice-router.ts`
+- 改动面：`packages/company-pack/src/host/company-node/duty-host.ts`
+- 红：修复前同一 `pnpm test tests/host/company-node/collaboration-inbox-store.spec.ts` 中 BUG-778 的回归断言为红（旧逻辑见本卡复现）。
+- 绿：修复后同一 `pnpm test tests/host/company-node/collaboration-inbox-store.spec.ts` 通过。
+- 提交：commit 4d41d8bc4e3b458b7956e2df68d440dc24656445

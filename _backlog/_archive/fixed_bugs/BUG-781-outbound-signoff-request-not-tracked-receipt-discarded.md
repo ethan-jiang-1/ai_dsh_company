@@ -1,14 +1,14 @@
 ---
-status: 调查中
+status: 已修
 severity: P1
 opened: 2026-12-20
 ---
 
 # BUG-781：请求方无 outbound 签字记录，`signoff-receipt` 到达后只推进 `lastNoticeSeq`、回执永久丢弃
 
-> 严重级别：P1（重要）｜发现：2026-12-20｜状态：调查中
+> 严重级别：P1（重要）｜发现：2026-12-20｜状态：已修｜授权：用户 2026-12-20「终极目标所有bug都要修好」｜审查：agent（独立盲审）— blind-review-2b-fixes：复审 BLOCKERS 0（2026-12-20）
 >
-> **留痕**：（待修复归档时填写：`Note <notes/ 下真实路径>` ｜ `commit <sha>` ｜ `none — 理由`）
+> **留痕**：Note [2026-12-20-part2-2b-reliability-hardening.md](../../../notes/implemented/bug-fix/2026-12-20-part2-2b-reliability-hardening.md)
 
 ## 症状
 `/deliverables request-signoff` 只 `postHubNotice` 发出一条 `signoff-request`，**不在本地 inbox 写任何 outbound 记录**（也没有 outbound signoff 容器）；被请求席位签完后 `signoff-receipt` 回到请求方，但 `routeIncomingHubNotice` 的 `signoff-receipt` 分支只遍历本地的 `signoffRequests` 按 `requestId` 找条目——请求方从来没有该条目，于是 `map` 空转、什么都没改，只把 `lastNoticeSeq` 加一。请求方 UI 永远看不到“已签 / 驳回 / 签字文件路径”，也无法追踪自己发过哪些签字请求。
@@ -51,13 +51,23 @@ console.log(JSON.stringify({ sent: res.kind, requestId, signoffRequests: box.sig
 - 证据：签字请求 `sent:success` 后请求方 `signoffRequests:0`；收到对应 receipt 后仍是 0、只有 `lastNoticeSeq:1`——回执对用户完全不可见。
 
 ## 失败类与同类排查
-- 失败类：[failure classes](../../tests/failure-classes.md) `#6`（事件/持久化契约）＋ `#9`（UI 可见性）。
+- 失败类：[failure classes](../../../tests/failure-classes.md) `#6`（事件/持久化契约）＋ `#9`（UI 可见性）。
 - 同类排查：`outboundSuggestions` 有完整 outbound 状态且四桶 seat wall 有 `outboundBySeat`；signoff 少了对称的 outbound。`signoff-request` 的 requestId 只存在于请求方发给 Hub 的 body 中（请求方没存），后续无任何关联物。
 
 ## 修复方案与范围
 - 根因方向（找 bug 阶段暂不动代码）：在请求方 inbox 增加 outbound signoff 请求（requestId、to、slug、line、summary、createdAt、status）并让 signoff-receipt 更新它；四桶 UI 显示“已请求/已签/驳回/路径”；或至少把 receipt 落成可查询的本地记录并在 UI 提示。
-- 材料性（[policy.md §P1-B](../../docs/policy.md#p1-b-缺陷材料性与修复自授权边界唯一定义家)）：**是**（2B-3 公开协作行为）。
+- 材料性（[policy.md §P1-B](../../../docs/policy.md#p1-b-缺陷材料性与修复自授权边界唯一定义家)）：**是**（2B-3 公开协作行为）。
 
 ## 已修判定
 - request-signoff 成功后请求方本地可列出该 outbound 请求；收到 `signoff-receipt` 后对应条目变 decided 并能在 UI 看到决定与路径；不会只剩一个 `lastNoticeSeq` 增量；
 - 新增 request→receipt 回归用例，断言请求方状态可见变化。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/host/commands/deliverables-command.ts`
+- 改动面：`packages/company-pack/src/lib/company/collaboration-inbox.ts`
+- 改动面：`packages/company-pack/src/host/company-node/notice-router.ts`
+- 改动面：`packages/company-pack/src/client/ux/company-hq.tsx`
+- 红：修复前同一 `pnpm test tests/host/commands/deliverables-command.spec.ts` 中 BUG-781 的回归断言为红（旧逻辑见本卡复现）。
+- 绿：修复后同一 `pnpm test tests/host/commands/deliverables-command.spec.ts` 通过。
+- 提交：commit 4d41d8bc4e3b458b7956e2df68d440dc24656445

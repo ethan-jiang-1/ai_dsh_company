@@ -10,30 +10,7 @@
 
 | 缺陷卡 | 严重级 | 状态 | 一句话 |
 |---|---|---|---|
-| [BUG-773](BUG-773-hub-docs-deleted-doc-resurrected-by-owner-bridge.md) | P1 | 调查中 | Hub 共享文档删除后被 owner bridge 推回复活 |
-| [BUG-774](BUG-774-hub-docs-409-silently-overwrites-local-edit.md) | P1 | 调查中 | Hub docs 409 冲突后静默覆盖本地 owner 编辑 |
-| [BUG-775](BUG-775-multi-node-four-buckets-drop-escalation-attention.md) | P1 | 调查中 | 多节点四桶丢掉 escalation 待办与角标 |
-| [BUG-776](BUG-776-collaboration-inbox-over-2mib-clears-all-four-buckets.md) | P1 | 调查中 | inbox 超 2 MiB 读上限后四桶整面清空 |
-| [BUG-777](BUG-777-last-notice-seq-stale-after-hub-seq-epoch-change.md) | P1 | 调查中 | Hub 序号回退后 lastNoticeSeq 跳过所有新通知 |
-| [BUG-778](BUG-778-owner-answer-lost-when-requester-session-offline.md) | P1 | 调查中 | owner-answer 会话离线仍推进水位，回答永久丢失 |
-| [BUG-779](BUG-779-duty-session-id-shared-collapses-consult-rows.md) | P1 | 调查中 | 共享 dutySessionId 折叠待答并把 duty-correct 发错 consult |
-| [BUG-780](BUG-780-signoff-request-matching-takes-first-same-slug.md) | P1 | 调查中 | 同交付多条签字请求只匹配第一条 |
-| [BUG-781](BUG-781-outbound-signoff-request-not-tracked-receipt-discarded.md) | P1 | 调查中 | 请求方无 outbound 签字记录，signoff-receipt 被丢弃 |
-| [BUG-782](BUG-782-request-signoff-bypasses-corrupt-seat-table-gate.md) | P1 | 调查中 | request-signoff 绕过损坏 collaboration.json 席位闸 |
-| [BUG-783](BUG-783-pulse-refresh-timeout-overridden-unbounded-stacked-fetches.md) | P1 | 调查中 | 脉搏刷新 5s 超时被长期 signal 覆盖，请求堆积 |
-| [BUG-784](BUG-784-pulse-inflight-refresh-reenables-after-optout.md) | P1 | 调查中 | opt-out 后旧 refresh 写回 enabled:true 快照 |
-| [BUG-785](BUG-785-node-entry-seed-merge-drops-pulse-opt-in.md) | P1 | 调查中 | 容器重启 seed merge 丢弃 pulseOptIn |
-| [BUG-786](BUG-786-pulse-opt-in-result-contradicts-written-config.md) | P1 | 调查中 | opt-in pull 失败：返回 false 但 config 已 true |
-| [BUG-787](BUG-787-pulse-optout-hub-failure-leaves-hub-optin-enabled.md) | P1 | 调查中 | pulse off Hub 失败后 Hub 仍 opt-in、仍可读 |
-| [BUG-788](BUG-788-relay-owner-answer-never-updates-needs-owner-inbox.md) | P1 | 调查中 | owner-answer-relay 迟答不清 needs-owner inbox |
-| [BUG-789](BUG-789-one-oversized-shared-doc-blocks-all-hub-docs-sync.md) | P1 | 调查中 | 一个超限文档阻塞全部 Hub docs 同步 |
-| [BUG-790](BUG-790-pulse-snapshot-stays-enabled-after-hub-403-404.md) | P1 | 调查中 | /pulse 403/404 后旧快照仍 enabled 且 UI 展示 |
-| [BUG-791](BUG-791-critical-hub-notices-lost-on-transient-failure-no-retry-outbox.md) | P1 | 调查中 | 关键异步通知 5xx 后无 outbox/重试，永久丢失 |
-| [BUG-792](BUG-792-interface-card-not-backfilled-for-pre-existing-adopted-rules.md) | P1 | 调查中 | 已有 adopted 规矩不回填 interface.md |
-| [BUG-793](BUG-793-corrupt-inbox-resets-notice-seq-and-replays-owner-answers.md) | P1 | 调查中 | inbox 损坏/未知版本把 lastNoticeSeq 归零并重放旧 owner-answer |
-| [BUG-794](BUG-794-request-signoff-slug-whitespace-truncates-line.md) | P2 | 调查中 | request-signoff 的 slug 含空格被静默截断、line 被吞 |
-| [BUG-795](BUG-795-outbound-suggestions-by-seat-only-keeps-latest.md) | P2 | 调查中 | outboundBySeat 每席只保留最后一条建议，早先状态消失 |
-| [BUG-796](BUG-796-hub-docs-pull-ignores-writeTextInside-false.md) | P2 | 调查中 | hub-docs 拉取忽略 writeTextInside 的 false，静默不落盘 |
+| （无） | — | — | 2026-12-20：BUG-773..796 全批已修并归档至 [fixed_bugs](../_archive/fixed_bugs/README.md) |
 
 > 本页仅登记活跃缺陷卡、单调编号水位与建卡模板（受 `doc-budget` 活跃索引上限约束）；已修与撤回缺陷清单见 [`_archive/fixed_bugs/`](../_archive/fixed_bugs/README.md)，挂起缺陷见 [`_archive/suspended_bugs/`](../_archive/suspended_bugs/README.md)，历史批次记录与已剪枝 L2 原文按需运行 `pnpm backlog:history -- BUG-NNN`。
 
