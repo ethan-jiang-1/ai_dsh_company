@@ -30,6 +30,7 @@ import {
 import { STARTUP_COMMAND_COPY } from '../../lib/startup/startup-command-copy.ts'
 import type { WikiProblem } from '../../lib/startup/startup-settings.ts'
 import {
+  pulseHubFailedPair,
   pulseSingleHostPair,
   pulseSyncWarnPair,
   pulseTableCorruptPair,
@@ -205,6 +206,10 @@ export function registerSettingsCommand(ctx: Context, options: SettingsCommandOp
           }),
         })
         if (!outcome.ok) {
+          if (outcome.code === 'hub-failed') {
+            const pair = pulseHubFailedPair(outcome.message ?? 'unknown')
+            return { kind: 'error' as const, text: text(pair.zh, pair.en) }
+          }
           const pair = outcome.code === 'corrupt' ? pulseTableCorruptPair() : pulseSingleHostPair()
           return { kind: 'error' as const, text: text(pair.zh, pair.en) }
         }

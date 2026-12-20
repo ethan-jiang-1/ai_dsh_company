@@ -16,6 +16,8 @@ import {
   type DutyOwnerAnswerOrigin,
 } from '../../lib/company/duty-owner-answer.ts'
 import { isRecord } from '../../lib/shared/guards.ts'
+import { upsertDutyAnsweredEntry } from '../../lib/company/collaboration-inbox.ts'
+import { updateCollaborationInbox } from './collaboration-inbox-store.ts'
 import { postHubNotice } from './hub-duty.ts'
 import type { CompanyHubFetch } from './provider.ts'
 
@@ -39,6 +41,7 @@ export interface OwnerAnswerRelayOptions {
   readonly token: string
   readonly fetchImpl?: CompanyHubFetch
   readonly onError?: (error: unknown) => void
+  readonly workspace?: string
 }
 
 interface RelayState {
@@ -98,6 +101,25 @@ export function startOwnerAnswerRelay(options: OwnerAnswerRelayOptions): () => v
     if (origin === undefined) return
     if (questionCallId === undefined) return
     const body = ownerAnswerBody(options.seat, outcome)
+    if (options.workspace !== undefined && options.workspace.trim() !== '') {
+      try {
+        updateCollaborationInbox(options.workspace, (current) => {
+          const prev = current.dutyAnswered.find(item => item.consultId === origin.consultId)
+          return upsertDutyAnsweredEntry(current, {
+            consultId: origin.consultId,
+            dutySessionId: id,
+            fromSeat: origin.from,
+            threadKey: origin.threadKey,
+            promptSummary: prev?.promptSummary ?? '',
+            replySummary: body.replace(/\s+/g, ' ').trim().slice(0, 240),
+            status: 'owner-answered',
+            updatedAt: new Date().toISOString(),
+          })
+        })
+      } catch (error) {
+        options.onError?.(error)
+      }
+    }
     void postHubNotice({
       hubUrl: options.hubUrl,
       token: options.token,

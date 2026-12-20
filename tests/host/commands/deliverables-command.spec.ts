@@ -3,6 +3,7 @@
  * 解析分支 + dataBlocked/无账本/成功路径；账本实现本身归 presented-domain-real.spec。
  */
 // 负例留证 2026-11-10：去掉 blockedReason / 改回旧「无 workspace/身份/lease 问题」文案 ⇒「回执点名真实原因（BUG-058）」用例红；还原即绿。
+// 负例留证 2026-12-20：BUG-782（损坏 collaboration.json 仍可 request-signoff）、BUG-781（请求方无 outbound 签字记录/回执丢弃）——下列用例实跑红→绿。
 
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -15,6 +16,9 @@ import { createCompanyLanguageState } from '../../../packages/company-pack/src/h
 import { ledgerStoreLabel, parseDeliverablesAudit, registerDeliverablesCommand } from '../../../packages/company-pack/src/host/commands/deliverables-command.ts'
 import { commandWorkspace } from '../../../packages/company-pack/src/host/commands/command-workspace.ts'
 import { blockCompanyWrites, unblockCompanyWrites } from '../../../packages/company-pack/src/host/run-bundle/write-gate.ts'
+import { readCollaborationInbox } from '../../../packages/company-pack/src/host/company-node/collaboration-inbox-store.ts'
+import { routeIncomingHubNotice } from '../../../packages/company-pack/src/host/company-node/notice-router.ts'
+import { encodeHubNoticePayload } from '../../../packages/company-pack/src/lib/company/collaboration-inbox.ts'
 
 const disposers: Array<() => Promise<void>> = []
 afterEach(async () => {
@@ -355,4 +359,58 @@ describe('registerDeliverablesCommand', () => {
       rmSync(ceoWs, { recursive: true, force: true })
     }
   })
+  it('BUG-782: request-signoff fail-closed on corrupt collaboration.json', async () => {
+    const ws = mkdtempSync(join(tmpdir(), 'deliv-signoff-corrupt-'))
+    try {
+      mkdirSync(join(ws, '.dsh-company'), { recursive: true })
+      writeFileSync(join(ws, '.dsh-company/collaboration.json'), '{bad json')
+      let calls = 0
+      const cmd = mount({
+        workspace: ws, dataBlocked: false,
+        hubCollaboration: {
+          self: 'ceo', hubUrl: 'http://hub.local', hubToken: 'tok',
+          fetchImpl: async () => { calls += 1; return new Response(JSON.stringify({ ok: true, message: { id: 'n' } }), { status: 200 }) },
+        },
+      }).definition
+      const res = await cmd.handler({ rawInput: 'request-signoff cfo Margin :: Approve' })
+      expect(res.kind).toBe('error')
+      expect(res.text).toContain('collaboration.json')
+      expect(calls).toBe(0)
+    } finally {
+      rmSync(ws, { recursive: true, force: true })
+    }
+  })
+
+  it('BUG-781: request-signoff 写 outbound 记录，signoff-receipt 将其置为 decided', async () => {
+    const ws = mkdtempSync(join(tmpdir(), 'deliv-signoff-outbound-'))
+    try {
+      mkdirSync(join(ws, '.dsh-company'), { recursive: true })
+      writeFileSync(join(ws, '.dsh-company/collaboration.json'), JSON.stringify({
+        enabled: true, self: 'ceo',
+        seats: { cfo: { mode: 'remote', node: 'cfo-1', url: 'http://127.0.0.1:4101' } },
+      }))
+      const cmd = mount({
+        workspace: ws, dataBlocked: false,
+        hubCollaboration: {
+          self: 'ceo', hubUrl: 'http://hub.local', hubToken: 'tok',
+          fetchImpl: async () => new Response(JSON.stringify({ ok: true, message: { id: 'n' } }), { status: 200 }),
+        },
+      }).definition
+      expect((await cmd.handler({ rawInput: 'request-signoff cfo --slug=alpha Margin :: Approve' })).kind).toBe('success')
+      const outbound = readCollaborationInbox(ws).outboundSignoffs
+      expect(outbound).toHaveLength(1)
+      const requestId = outbound[0]!.requestId
+      expect(outbound[0]).toMatchObject({ toSeat: 'cfo', deliverableSlug: 'alpha', status: 'sent' })
+      routeIncomingHubNotice({
+        workspace: ws, self: 'ceo',
+        message: { id: 'receipt-1', seq: 1, fromSeat: 'cfo', toSeat: 'ceo', threadKey: `signoff:${requestId}`, kind: 'notice', state: 'sent', createdAt: 1, updatedAt: 1,
+          body: encodeHubNoticePayload({ kind: 'signoff-receipt', requestId, role: 'cfo', decision: 'allowed-once', path: '.dsh-company/deliverables/alpha/signoffs/cfo.md', decidedAt: '2026-12-20T00:00:00.000Z' }) },
+        deliverOwnerAnswer: () => {},
+      })
+      expect(readCollaborationInbox(ws).outboundSignoffs[0]).toMatchObject({ status: 'decided', decision: 'allowed-once' })
+    } finally {
+      rmSync(ws, { recursive: true, force: true })
+    }
+  })
+
 })

@@ -8,18 +8,33 @@ import { readFileInsideState } from '../fs/safe-file.ts'
 import { writeCompanyAtomic } from '../run-bundle/company-root.ts'
 import { RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
 import {
+  boundCollaborationInbox,
   EMPTY_COLLABORATION_INBOX,
-  parseCollaborationInbox,
+  parseCollaborationInboxResult,
   type CollaborationInboxSnapshot,
 } from '../../lib/company/collaboration-inbox.ts'
 
-export function readCollaborationInbox(workspace: string): CollaborationInboxSnapshot {
-  if (workspace.trim() === '') return EMPTY_COLLABORATION_INBOX
+export type CollaborationInboxRead =
+  | { readonly kind: 'ok'; readonly snapshot: CollaborationInboxSnapshot }
+  | { readonly kind: 'missing' }
+  | { readonly kind: 'invalid'; readonly reason: string }
+  | { readonly kind: 'unsafe'; readonly reason: string }
+
+/** Read inbox with corruption/unsafe distinction (route must fail closed on invalid state). */
+export function readCollaborationInboxState(workspace: string): CollaborationInboxRead {
+  if (workspace.trim() === '') return { kind: 'missing' }
   const root = join(workspace, '.dsh-company')
   const file = join(root, 'collaboration-inbox.json')
   const read = readFileInsideState(root, file)
-  if (read.kind !== 'text') return EMPTY_COLLABORATION_INBOX
-  return parseCollaborationInbox(read.text)
+  if (read.kind === 'missing') return { kind: 'missing' }
+  if (read.kind === 'unsafe') return { kind: 'unsafe', reason: read.reasonEn }
+  const parsed = parseCollaborationInboxResult(read.text)
+  return parsed.ok ? { kind: 'ok', snapshot: parsed.snapshot } : { kind: 'invalid', reason: parsed.reason }
+}
+
+export function readCollaborationInbox(workspace: string): CollaborationInboxSnapshot {
+  const state = readCollaborationInboxState(workspace)
+  return state.kind === 'ok' ? state.snapshot : EMPTY_COLLABORATION_INBOX
 }
 
 export function writeCollaborationInbox(workspace: string, snapshot: CollaborationInboxSnapshot): void {
@@ -27,7 +42,7 @@ export function writeCollaborationInbox(workspace: string, snapshot: Collaborati
   writeCompanyAtomic(
     workspace,
     RUN_BUNDLE_PATHS.collaborationInbox,
-    `${JSON.stringify(snapshot)}\n`,
+    `${JSON.stringify(boundCollaborationInbox(snapshot))}\n`,
   )
 }
 

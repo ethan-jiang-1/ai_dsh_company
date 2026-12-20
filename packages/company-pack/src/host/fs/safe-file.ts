@@ -5,7 +5,7 @@
  * `final.md` / `drafts/mrd.md` 指向 workspace 外时，catalog 与命令面都会把外部文件当内部成品读。
  * 这里把「存在 + 是普通文件 + 不是 symlink + realpath 在 root 内」收成一份判据，读面统一消费。
  */
-import { lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
+import { lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, unlinkSync, writeFileSync } from 'node:fs'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { writeFailureClause } from './write-failure.ts'
 
@@ -151,6 +151,21 @@ export function writeTextInside(root: string, path: string, text: string): boole
   try {
     mkdirSync(dirname(path), { recursive: true })
     writeFileSync(path, text, 'utf8')
+    return true
+  } catch {
+    return false
+  }
+}
+
+/** Remove one regular projection file inside root; missing is a no-op, unsafe targets are refused. */
+export function removeTextInside(root: string, path: string): boolean {
+  const rel = relative(resolve(root), resolve(path))
+  if (rel === '' || rel.startsWith('..') || isAbsolute(rel)) return false
+  const problem = plainFileProblem(root, path)
+  if (problem === 'missing') return true
+  if (problem !== null) return false
+  try {
+    unlinkSync(path)
     return true
   } catch {
     return false

@@ -76,6 +76,13 @@ export function dutyCorrectMissingPair(dutySessionId: string): LocalizedPair {
   }
 }
 
+export function dutyCorrectAmbiguousPair(dutySessionId: string): LocalizedPair {
+  return {
+    zh: `值班会话 ${dutySessionId} 对应多条代答记录，无法确定要更正哪一条；请改用 consultId（待答桶行自带）。`,
+    en: `Duty session ${dutySessionId} has multiple answered consults; specify the consultId instead.`,
+  }
+}
+
 export function dutyCorrectHubMissingPair(): LocalizedPair {
   return {
     zh: '当前节点未配置 Hub 协作连接，无法跨节点发送更正。',
@@ -153,6 +160,13 @@ export function requestSignoffHubMissingPair(): LocalizedPair {
   }
 }
 
+export function requestSignoffSeatTableCorruptPair(): LocalizedPair {
+  return {
+    zh: '多节点席位配置 collaboration.json 损坏或不可安全读取，已拒绝签字请求。',
+    en: 'The collaboration.json seat table is malformed or unsafe to read; the sign-off request is refused (fail-closed).',
+  }
+}
+
 export function requestSignoffSentPair(roleLabel: string, role: string, line: string, slug?: string): LocalizedPair {
   const slugSuffixZh = slug ? `（动议 ${slug}）` : ''
   const slugSuffixEn = slug ? ` (deliverable ${slug})` : ''
@@ -193,6 +207,13 @@ export function pulseUpdatedPair(enabled: boolean): LocalizedPair {
       zh: '已关闭公司脉搏（本节点不再共享或拉取脉搏元数据）。',
       en: 'Disabled company pulse opt-in (this node no longer shares or pulls pulse metadata).',
     }
+}
+
+export function pulseHubFailedPair(reason: string): LocalizedPair {
+  return {
+    zh: `关闭公司脉搏失败：Hub 未确认（${reason}），本地状态未改。`,
+    en: `Failed to disable company pulse: Hub did not confirm (${reason}); local state is unchanged.`,
+  }
 }
 
 export function pulseSyncWarnPair(reason: string): LocalizedPair {

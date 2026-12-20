@@ -13,7 +13,7 @@ export interface HubDutyWorkerOptions {
   readonly hubUrl: string
   readonly token: string
   readonly consult: (input: DutyConsultInput) => Promise<DutyConsultReply>
-  readonly notice?: (message: HubMessageView) => void | Promise<void>
+  readonly notice?: (message: HubMessageView) => void | boolean | Promise<void | boolean>
   readonly initialCursor?: number
   readonly fetchImpl?: CompanyHubFetch
   readonly pollWaitMs?: number
@@ -44,24 +44,41 @@ export interface HubNoticeInput {
   readonly fetchImpl?: CompanyHubFetch
 }
 
+const NOTICE_RETRY_DELAYS_MS = [150, 450] as const
+
 /** Post a node-owned notice to another seat's Hub inbox (owner answer relay). */
 export async function postHubNotice(input: HubNoticeInput): Promise<HubMessageView> {
   const fetchImpl: CompanyHubFetch = input.fetchImpl ?? defaultCompanyHubFetch
-  const response = await fetchImpl(`${input.hubUrl.replace(/\/+$/u, '')}/notices`, {
-    method: 'POST',
-    headers: { authorization: `Bearer ${input.token}`, 'content-type': 'application/json' },
-    body: JSON.stringify({
-      to: input.to,
-      threadKey: input.threadKey,
-      body: input.body,
-      ...(input.parentId === undefined ? {} : { parentId: input.parentId }),
-      ...(input.dedupKey === undefined ? {} : { dedupKey: input.dedupKey }),
-    }),
-    signal: AbortSignal.timeout(30_000),
+  const url = `${input.hubUrl.replace(/\/+$/u, '')}/notices`
+  const requestBody = JSON.stringify({
+    to: input.to,
+    threadKey: input.threadKey,
+    body: input.body,
+    ...(input.parentId === undefined ? {} : { parentId: input.parentId }),
+    ...(input.dedupKey === undefined ? {} : { dedupKey: input.dedupKey }),
   })
-  if (!response.ok) throw new Error(`Hub notice failed: HTTP ${String(response.status)}`)
-  const payload = asRecord(await response.json())
-  return messageFromPayload(payload)
+  for (let attempt = 0; ; attempt += 1) {
+    let response: Response
+    try {
+      response = await fetchImpl(url, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${input.token}`, 'content-type': 'application/json' },
+        body: requestBody,
+        signal: AbortSignal.timeout(30_000),
+      })
+    } catch (error) {
+      if (attempt >= NOTICE_RETRY_DELAYS_MS.length) throw error
+      await new Promise(resolve => setTimeout(resolve, NOTICE_RETRY_DELAYS_MS[attempt]))
+      continue
+    }
+    if (response.status >= 500 && attempt < NOTICE_RETRY_DELAYS_MS.length) {
+      await new Promise(resolve => setTimeout(resolve, NOTICE_RETRY_DELAYS_MS[attempt]))
+      continue
+    }
+    if (!response.ok) throw new Error(`Hub notice failed: HTTP ${String(response.status)}`)
+    const payload = asRecord(await response.json())
+    return messageFromPayload(payload)
+  }
 }
 
 interface HubDutyClient {
@@ -123,19 +140,30 @@ async function runWorker(
       await sleepWithSignal(hubDutyRetryDelayMs(consecutiveFailures, retryBaseMs, retryMaxMs), signal)
       continue
     }
+    let blocked = false
     for (const message of messages) {
-      if (message.seq > cursor) cursor = message.seq
+      let handled = true
       if (message.kind === 'consult' && message.state === 'pending') {
         void handleConsult(client, options, message, claimToken, signal).catch((error: unknown) => {
           if (!signal.aborted) options.onError?.(error)
         })
       } else if (message.kind === 'notice' && message.state === 'sent' && options.notice !== undefined) {
-        void Promise.resolve(options.notice(message)).catch((error: unknown) => {
-          if (!signal.aborted) options.onError?.(error)
-        })
+        try {
+          // false means the local inbox is corrupt/unsafe: fail closed and do
+          // not advance past this notice until the state file is repaired.
+          if (await options.notice(message) === false) handled = false
+        } catch (error) {
+          options.onError?.(error)
+        }
       }
+      if (!handled) {
+        blocked = true
+        break
+      }
+      if (message.seq > cursor) cursor = message.seq
     }
-    if (messages.length === 0) await sleepWithSignal(10, signal)
+    if (blocked) await sleepWithSignal(100, signal)
+    else if (messages.length === 0) await sleepWithSignal(10, signal)
   }
 }
 

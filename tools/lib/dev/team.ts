@@ -164,6 +164,7 @@ export function seedOrMergeNodeCollaboration(
           readonly self?: unknown
           readonly seats?: unknown
           readonly hub?: unknown
+          readonly pulseOptIn?: unknown
         }
         const existingHub = typeof record.hub === 'object' && record.hub !== null && !Array.isArray(record.hub)
           ? record.hub as { readonly companyId?: unknown }
@@ -181,6 +182,7 @@ export function seedOrMergeNodeCollaboration(
             seats: preservedSeats,
             ...(seed.hub === undefined ? {} : { hub: seed.hub }),
             ...(seed.tier1Scope === undefined ? {} : { tier1Scope: seed.tier1Scope }),
+            ...(record.pulseOptIn === true ? { pulseOptIn: true } : record.pulseOptIn === false ? { pulseOptIn: false } : {}),
           }, null, 2)}\n`
         }
       }

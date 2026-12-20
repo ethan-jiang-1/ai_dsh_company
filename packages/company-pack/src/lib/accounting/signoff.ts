@@ -245,6 +245,7 @@ export function signoffDecisionNote(decision: string, text: SignoffText = zh => 
 const DELIVERABLE_SLUG_RE = /^[a-z0-9](?:[a-z0-9._-]{0,78}[a-z0-9_-])?$/i
 const DELIVERABLE_TAG_RE = /\[deliverable:\s*([a-z0-9](?:[a-z0-9._-]{0,78}[a-z0-9_-])?)\s*\]/i
 const DELIVERABLE_PATH_RE = /(?:\.dsh-company\/)?deliverables\/([a-z0-9](?:[a-z0-9._-]{0,78}[a-z0-9_-])?)(?:\/|$|\s|\])/i
+const SIGNOFF_REQUEST_TAG_RE = /\[signoff-request:\s*([a-z0-9][a-z0-9_-]{0,127})\s*\]/i
 
 /** Validate a deliverable directory slug for per-deliverable signoff file paths. */
 export function isValidDeliverableSlug(slug: string): boolean {
@@ -259,6 +260,16 @@ export function extractSignoffDeliverableSlug(...texts: readonly (string | undef
     if (tagged !== undefined && isValidDeliverableSlug(tagged)) return tagged
     const pathed = DELIVERABLE_PATH_RE.exec(raw)?.[1]
     if (pathed !== undefined && isValidDeliverableSlug(pathed)) return pathed
+  }
+  return undefined
+}
+
+/** Extract the unique signoff request id from the prefill prompt (or any explicit message text). */
+export function extractSignoffRequestId(...texts: readonly (string | undefined)[]): string | undefined {
+  for (const raw of texts) {
+    if (typeof raw !== 'string' || raw.trim() === '') continue
+    const requestId = SIGNOFF_REQUEST_TAG_RE.exec(raw)?.[1]
+    if (requestId !== undefined) return requestId
   }
   return undefined
 }

@@ -1,7 +1,13 @@
+// 负例留证 2026-12-20：BUG-788 —— owner-answer relay 只发 Hub 通知，不更新本地 needs-owner inbox。
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { DutyOwnerAnswerEventLike } from '../../../packages/company-pack/src/lib/company/duty-owner-answer.ts'
 import { HubStore } from '../../../packages/company-pack/src/host/hub/hub-store.ts'
 import { startHubServer, type HubServerHandle } from '../../../packages/company-pack/src/host/hub/hub-server.ts'
+import { readCollaborationInbox, writeCollaborationInbox } from '../../../packages/company-pack/src/host/company-node/collaboration-inbox-store.ts'
+import { EMPTY_COLLABORATION_INBOX } from '../../../packages/company-pack/src/lib/company/collaboration-inbox.ts'
 import {
   startOwnerAnswerRelay,
   type OwnerAnswerRelayEvent,
@@ -11,6 +17,8 @@ import {
 
 let store: HubStore
 let server: HubServerHandle
+const roots: string[] = []
+afterEach(() => { while (roots.length > 0) rmSync(roots.pop()!, { recursive: true, force: true }) })
 
 const waitFor = async (predicate: () => boolean, timeoutMs = 2000): Promise<void> => {
   const deadline = Date.now() + timeoutMs
@@ -56,7 +64,7 @@ const textFallbackHistory: DutyOwnerAnswerEventLike[] = [
   { seq: 4, type: 'user/message', data: { id: 'owner-msg', content: [], source: { kind: 'user' } } },
 ]
 
-function harness(historyEvents: readonly DutyOwnerAnswerEventLike[]) {
+function harness(historyEvents: readonly DutyOwnerAnswerEventLike[], workspace?: string) {
   const listeners: OwnerAnswerRelayListener[] = []
   const scope = {
     subscribe: (listener: OwnerAnswerRelayListener) => {
@@ -69,6 +77,7 @@ function harness(historyEvents: readonly DutyOwnerAnswerEventLike[]) {
     seat: 'cfo',
     hubUrl: server.url,
     token: 'cfo-token',
+    ...(workspace === undefined ? {} : { workspace }),
   })
   const session: OwnerAnswerRelaySession = { id: 'duty-abc-g1', snapshotEvents: () => historyEvents }
   const emit = (event: OwnerAnswerRelayEvent): void => { for (const listener of listeners) listener(session, event) }
@@ -116,4 +125,32 @@ describe('node-wide owner-answer relay', () => {
       stop()
     }
   })
+  it('BUG-788: late owner-answer relay also clears the local needs-owner inbox row', async () => {
+    const workspace = mkdtempSync(join(tmpdir(), 'relay-inbox-'))
+    roots.push(workspace)
+    mkdirSync(join(workspace, '.dsh-company'), { recursive: true })
+    writeCollaborationInbox(workspace, {
+      ...EMPTY_COLLABORATION_INBOX,
+      dutyAnswered: [{
+        consultId: 'consult-1', dutySessionId: 'duty-abc-g1', fromSeat: 'ceo', threadKey: 'thread-1',
+        promptSummary: 'Should we sign?', replySummary: 'needs owner', status: 'needs-owner', updatedAt: 't',
+      }],
+    })
+    const { emit, stop } = harness(history, workspace)
+    try {
+      emit({ type: 'turn/start', data: { turn: 2 } })
+      emit({
+        type: 'user/message', data: {
+          id: 'answer-msg', content: [{ type: 'text', text: 'APPROVED' }],
+          source: { kind: 'user-question-reply', callId: 'ask-1', outcome: 'answered' },
+        },
+      })
+      emit({ type: 'assistant/message', data: { turn: 2, message: { content: [{ type: 'text', text: 'FINAL-AFTER-ANSWER' }] } } })
+      emit({ type: 'turn/end', data: { turn: 2, reason: { kind: 'completed' } } })
+      await waitFor(() => readCollaborationInbox(workspace).dutyAnswered[0]?.status === 'owner-answered')
+    } finally {
+      stop()
+    }
+  })
+
 })

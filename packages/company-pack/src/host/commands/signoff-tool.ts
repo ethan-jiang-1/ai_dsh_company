@@ -9,6 +9,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import {
   extractSignoffDeliverableSlug,
+  extractSignoffRequestId,
   renderSignoffRecord,
   resolveSignoffRecordPath,
   signoffDecisionNote,
@@ -78,13 +79,18 @@ function matchOpenSignoffRequest(
   requests: readonly SignoffRequestEntry[],
   line: string,
   slug: string | undefined,
+  requestId?: string,
 ): SignoffRequestEntry | undefined {
   const open = requests.filter(item => item.status === 'open')
   if (open.length === 0) return undefined
-  if (slug !== undefined) {
-    return open.find(item => item.deliverableSlug === slug)
-  }
+  if (requestId !== undefined) return open.find(item => item.requestId === requestId)
   const normalizedLine = line.trim()
+  if (slug !== undefined) {
+    const bySlug = open.filter(item => item.deliverableSlug === slug)
+    if (bySlug.length === 1) return bySlug[0]
+    const byLine = bySlug.filter(item => item.line.trim() === normalizedLine)
+    return byLine.length === 1 ? byLine[0] : undefined
+  }
   const byLine = open.filter(item => item.line.trim() === normalizedLine)
   return byLine.length === 1 ? byLine[0] : undefined
 }
@@ -179,13 +185,15 @@ export function registerSignoffTool(ctx: Context, options: {
       if (root === undefined) return { decision, note }
       const decidedAt = new Date().toISOString()
       const inbox = readCollaborationInbox(root)
+      const recentTexts = await recentUserMessageTexts(exec.agent)
       const extractedSlug = extractSignoffDeliverableSlug(
         args.line,
         args.summary,
         args.detail,
-        ...(await recentUserMessageTexts(exec.agent)),
+        ...recentTexts,
       )
-      const matched = matchOpenSignoffRequest(inbox.signoffRequests, args.line, extractedSlug)
+      const requestId = extractSignoffRequestId(args.line, args.summary, args.detail, ...recentTexts)
+      const matched = matchOpenSignoffRequest(inbox.signoffRequests, args.line, extractedSlug, requestId)
       const deliverableSlug = extractedSlug ?? matched?.deliverableSlug
       const recordPath = resolveSignoffRecordPath(role, deliverableSlug)
       try {

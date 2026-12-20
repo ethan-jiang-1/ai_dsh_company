@@ -1,6 +1,7 @@
 // 负例留证 2026-12-19：若撤掉宿主席位闸（targetRole !== self 拦截）或撤掉 /cultivation share 刷新
 // kb/<role>/interface.md，下列用例即红。
 // 负例留证 2026-12-20：BUG-792 —— 已 adopted 记录没有启动回填时，registerCultivation 后仍无 interface.md。
+// 负例留证 2026-12-20：BUG-779 —— duty-correct 按 dutySessionId 只命中第一条同会话代答记录。
 /**
  * 证明什么：多节点模式下宿主席位闸拦截跨席 enact/adopt/reject/revoke/verify/share，
  * 单机模式行为不变，且本人 adopt/enact/revoke/share 原子刷新 `kb/<role>/interface.md`（仅计数与已勾选标题）。
@@ -300,6 +301,54 @@ describe('2B-1 host seat gate + /cultivation share + interface.md', () => {
     expect(parseRoleInterfaceCard(readFileSync(file, 'utf8'))).toEqual({
       role: 'cfo', adoptedRules: 1, publicTitles: [],
     })
+  })
+
+  it('BUG-779: duty-correct 用 consultId 命中同一 dutySessionId 的第二条记录', async () => {
+    const base = mkdtempSync(join(tmpdir(), 'dsh-duty-correct-consult-'))
+    roots.push(base)
+    const workspace = join(base, 'ws')
+    const methodsRoot = join(base, 'methods')
+    mkdirSync(join(workspace, '.dsh-company', 'kb'), { recursive: true })
+    mkdirSync(methodsRoot, { recursive: true })
+    writeFileSync(join(workspace, '.dsh-company', 'collaboration.json'), JSON.stringify({
+      enabled: true, self: 'cfo',
+      seats: { ceo: { mode: 'remote', node: 'ceo-1', url: 'http://127.0.0.1:4100' } },
+      hub: { url: 'http://127.0.0.1:4100', companyId: 'co' },
+    }))
+    const posted: string[] = []
+    const commands = new Map<string, CommandDef>()
+    const ctx = new Context()
+    Object.assign(ctx, {
+      tools: { register: () => () => {} },
+      commands: { register: (def: CommandDef) => { commands.set(def.name, def); return () => {} } },
+    })
+    registerCultivation(ctx, {
+      cultivationRoot: methodsRoot,
+      hubCollaboration: {
+        self: 'cfo', hubUrl: 'http://127.0.0.1:4100', hubToken: 't',
+        fetchImpl: async (_url, init) => {
+          posted.push(init.body ?? '')
+          return new Response(JSON.stringify({ ok: true, message: { id: 'n' } }), { status: 200 })
+        },
+      },
+    }, workspace, false)
+    updateCollaborationInbox(workspace, cur => upsertDutyAnsweredEntry(cur, {
+      consultId: 'consult-old', dutySessionId: 'duty-x-g1', fromSeat: 'ceo', threadKey: 'thread-old',
+      promptSummary: 'OLD', replySummary: 'old', status: 'tier1-answered', updatedAt: 't',
+    }))
+    updateCollaborationInbox(workspace, cur => upsertDutyAnsweredEntry(cur, {
+      consultId: 'consult-new', dutySessionId: 'duty-x-g1', fromSeat: 'cmo', threadKey: 'thread-new',
+      promptSummary: 'NEW', replySummary: 'new', status: 'needs-owner', updatedAt: 't',
+    }))
+    const cmd = commands.get('cultivation')
+    if (cmd === undefined) throw new Error('cultivation command not registered')
+    const run = makeRunner(cmd, workspace)
+    const res = await run('cfo', 'duty-correct consult-new :: correction for new')
+    expect(res.kind).toBe('success')
+    const sent = JSON.parse(posted[0] ?? '{}') as { readonly to?: string; readonly threadKey?: string; readonly body?: string; readonly parentId?: string }
+    const payload = JSON.parse((sent.body ?? '').slice('dsh-notice:v1:'.length)) as { readonly dutySessionId?: string; readonly consultId?: string }
+    expect(sent).toMatchObject({ to: 'cmo', threadKey: 'thread-new', parentId: 'consult-new' })
+    expect(payload).toMatchObject({ dutySessionId: 'duty-x-g1', consultId: 'consult-new' })
   })
 
 })

@@ -1,5 +1,7 @@
 // 负例留证 2026-12-19：若把 suggestion/signoff-request/duty-correction/receipt 错误投递给 agent.followup，
 // 或重启重复消费同一个 hubMessageId，下列断言即红。
+// 负例留证 2026-12-20：BUG-777（seq 回退后新通知被跳过）、BUG-778（离线 owner-answer 永久丢）、
+// BUG-793（损坏 inbox 归零水位后旧 owner-answer 重放）。
 /**
  * 证明什么：结构化 Hub notice 按子类型分流——仅 `owner-answer` 投递给存活父会话；
  * `suggestion` 落本节点 `open` 培养记录 + 桶 3（幂等去重、零模型唤醒）；
@@ -7,7 +9,7 @@
  * `.dsh-company/collaboration-inbox.json` 并推进 `lastNoticeSeq`（零模型唤醒、零 Hub /ack）。
  * 不证明什么：浏览器四桶 UI 渲染（见 `tests/client/ux/company-hq.spec.ts`）。
  */
-import { mkdtempSync, mkdirSync, rmSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -16,8 +18,9 @@ import {
   updateCollaborationInbox,
   writeCollaborationInbox,
 } from '../../../packages/company-pack/src/host/company-node/collaboration-inbox-store.ts'
-import { routeIncomingHubNotice } from '../../../packages/company-pack/src/host/company-node/notice-router.ts'
+import { deliverPendingOwnerAnswers, routeIncomingHubNotice } from '../../../packages/company-pack/src/host/company-node/notice-router.ts'
 import {
+  EMPTY_COLLABORATION_INBOX,
   encodeHubNoticePayload,
   upsertOutboundSuggestion,
 } from '../../../packages/company-pack/src/lib/company/collaboration-inbox.ts'
@@ -142,7 +145,8 @@ describe('2B-2 collaboration inbox store & notice router', () => {
     routeIncomingHubNotice({ workspace, self: 'cfo', message: sugMsg, deliverOwnerAnswer })
     const replayedOwner = msg(10, 'notice_old_owner', 'ceo', 'cfo', 'ceo-s1', 'old answer')
     routeIncomingHubNotice({ workspace, self: 'cfo', message: replayedOwner, deliverOwnerAnswer })
-    expect(deliverOwnerAnswer).not.toHaveBeenCalled()
+    // BUG-777: seq 回退不再是“已处理”的证据——同一个 ID 才去重，未见过的新 ID 即使 seq 小也照常交付。
+    expect(deliverOwnerAnswer).toHaveBeenCalledTimes(1)
     expect(readCollaborationInbox(workspace).lastNoticeSeq).toBe(14)
     expect(nodeCultivationStorage.loadRecords(recordsDir).records).toHaveLength(1)
     expect(loaded.records).toHaveLength(1)
@@ -156,7 +160,7 @@ describe('2B-2 collaboration inbox store & notice router', () => {
 
     const ownerMsg = msg(15, 'notice_owner_1', 'cfo', 'ceo', 'ceo-s1', '[cfo duty follow-up - owner answered]\nCONFIRMED')
     routeIncomingHubNotice({ workspace, self: 'ceo', message: ownerMsg, deliverOwnerAnswer })
-    expect(deliverOwnerAnswer).toHaveBeenCalledTimes(1)
+    expect(deliverOwnerAnswer).toHaveBeenCalledTimes(2)
     expect(readCollaborationInbox(workspace).lastNoticeSeq).toBe(15)
   })
 
@@ -266,4 +270,55 @@ describe('2B-2 collaboration inbox store & notice router', () => {
     expect(readCollaborationInbox(workspace).suggestions).toHaveLength(1)
     expect(deliverOwnerAnswer).not.toHaveBeenCalled()
   })
+  it('BUG-777: Hub 序号回退后未约定的 notice ID 仍被处理，不因旧 lastNoticeSeq 跳过', () => {
+    const workspace = mkdtempSync(join(tmpdir(), 'dsh-notice-epoch-'))
+    roots.push(workspace)
+    mkdirSync(join(workspace, '.dsh-company'), { recursive: true })
+    writeCollaborationInbox(workspace, { ...EMPTY_COLLABORATION_INBOX, lastNoticeSeq: 500 })
+    const deliverOwnerAnswer = vi.fn()
+    routeIncomingHubNotice({
+      workspace, self: 'ceo', deliverOwnerAnswer,
+      message: msg(1, 'notice_after_epoch', 'cfo', 'ceo', 't', encodeHubNoticePayload({
+        kind: 'signoff-request', requestId: 'r-epoch', line: 'Margin', summary: 'Approve',
+      })),
+    })
+    const inbox = readCollaborationInbox(workspace)
+    expect(inbox.signoffRequests.map(item => item.requestId)).toEqual(['r-epoch'])
+    expect(inbox.seenNoticeIds).toContain('notice_after_epoch')
+  })
+
+  it('BUG-778: owner-answer 投递失败会持久化，恢复后 deliverPendingOwnerAnswers 补投', () => {
+    const workspace = mkdtempSync(join(tmpdir(), 'dsh-notice-pending-owner-'))
+    roots.push(workspace)
+    mkdirSync(join(workspace, '.dsh-company'), { recursive: true })
+    const deliverOwnerAnswer = vi.fn().mockReturnValue(false)
+    const message = msg(7, 'notice_owner_pending', 'cfo', 'ceo', 'offline-root', encodeHubNoticePayload({
+      kind: 'owner-answer', text: 'the owner answer', consultId: 'c-1',
+    }))
+    expect(routeIncomingHubNotice({ workspace, self: 'ceo', message, deliverOwnerAnswer })).toBe(true)
+    expect(readCollaborationInbox(workspace).pendingOwnerAnswers).toHaveLength(1)
+    expect(readCollaborationInbox(workspace).lastNoticeSeq).toBe(7)
+    const retry = vi.fn().mockReturnValue(true)
+    expect(deliverPendingOwnerAnswers({ workspace, deliverOwnerAnswer: retry })).toBe(1)
+    expect(retry).toHaveBeenCalledTimes(1)
+    expect(retry.mock.calls[0]?.[1]).toBe('the owner answer')
+    expect(readCollaborationInbox(workspace).pendingOwnerAnswers).toEqual([])
+  })
+
+  it('BUG-793: 损坏 inbox 返回 false 且不处理/不覆盖坏文件，修复后才恢复', () => {
+    const workspace = mkdtempSync(join(tmpdir(), 'dsh-notice-corrupt-'))
+    roots.push(workspace)
+    mkdirSync(join(workspace, '.dsh-company'), { recursive: true })
+    const file = join(workspace, '.dsh-company/collaboration-inbox.json')
+    writeFileSync(file, '{broken')
+    const deliverOwnerAnswer = vi.fn()
+    const message = msg(5, 'notice_after_corrupt', 'cfo', 'ceo', 'ceo-root', 'OLD ANSWER')
+    expect(routeIncomingHubNotice({ workspace, self: 'ceo', message, deliverOwnerAnswer })).toBe(false)
+    expect(deliverOwnerAnswer).not.toHaveBeenCalled()
+    expect(readFileSync(file, 'utf8')).toBe('{broken')
+    writeCollaborationInbox(workspace, { ...EMPTY_COLLABORATION_INBOX, lastNoticeSeq: 5, seenNoticeIds: ['notice_after_corrupt'] })
+    expect(routeIncomingHubNotice({ workspace, self: 'ceo', message, deliverOwnerAnswer })).toBe(true)
+    expect(deliverOwnerAnswer).not.toHaveBeenCalled()
+  })
+
 })

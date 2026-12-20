@@ -2,6 +2,7 @@
 //   .dockerignore 排除预编译 bin 且 Dockerfile 调 build.ts --host-addon-only 后绿。
 // 负例留证 2026-12-19：node-entry 覆写 collaboration.json（BUG-762）、compose 缺 hub healthcheck（BUG-763）、
 //   hub-entry 硬编码 seatEpoch:1 覆写已轮换席位（BUG-764）；改纯幂等种子与 service_healthy 后绿。
+// 负例留证 2026-12-20：BUG-785 —— seed merge 白名单漏 pulseOptIn，节点重启丢失脉搏自愿开关。
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { parse } from 'yaml'
@@ -148,6 +149,21 @@ describe('BUG-762 / BUG-763 / BUG-764：S4-local 部署入口幂等性与健康�
     expect(JSON.parse(seedOrMergeNodeCollaboration(JSON.stringify(badUrl), seed))).toEqual(seed)
     const nodeEntry = readFileSync(join(ROOT, 'tools/deploy/node-entry.ts'), 'utf8')
     expect(nodeEntry).toContain('seedOrMergeNodeCollaboration')
+  })
+
+  it('BUG-785: seedOrMergeNodeCollaboration 保留 pulseOptIn 自愿开关', () => {
+    const seed = {
+      enabled: true as const,
+      self: 'cfo',
+      seats: {},
+      hub: { url: 'http://hub:3000', companyId: 'co' },
+    }
+    const existing = JSON.stringify({ ...seed, pulseOptIn: true })
+    const merged = JSON.parse(seedOrMergeNodeCollaboration(existing, seed)) as { readonly pulseOptIn?: unknown }
+    expect(merged.pulseOptIn).toBe(true)
+    const offJson = seedOrMergeNodeCollaboration(JSON.stringify({ ...seed, pulseOptIn: false }), seed)
+    const off = JSON.parse(offJson) as { readonly pulseOptIn?: unknown }
+    expect(off.pulseOptIn).toBe(false)
   })
 
   it('BUG-764：missingHubBootstrapRoles 跳过已入库席位避免重启回退轮换 token 且 hub-entry 走该入口', () => {

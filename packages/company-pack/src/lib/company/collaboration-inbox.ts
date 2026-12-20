@@ -111,12 +111,36 @@ export interface SignoffRequestEntry {
   readonly decidedAt?: string
 }
 
+export interface OutboundSignoffEntry {
+  readonly requestId: string
+  readonly toSeat: string
+  readonly line: string
+  readonly summary: string
+  readonly deliverableSlug?: string
+  readonly status: 'sent' | 'decided'
+  readonly decision?: string
+  readonly signoffPath?: string
+  readonly createdAt: string
+  readonly decidedAt?: string
+}
+
 export interface DutyCorrectionEntry {
   readonly hubMessageId: string
   readonly fromSeat: string
   readonly consultId?: string
   readonly dutySessionId: string
   readonly text: string
+  readonly receivedAt: string
+}
+
+export interface PendingOwnerAnswerEntry {
+  readonly hubMessageId: string
+  readonly seq: number
+  readonly fromSeat: string
+  readonly threadKey: string
+  readonly text: string
+  readonly consultId?: string
+  readonly dutySessionId?: string
   readonly receivedAt: string
 }
 
@@ -127,7 +151,10 @@ export interface CollaborationInboxSnapshot {
   readonly suggestions: readonly IncomingSuggestionEntry[]
   readonly outboundSuggestions: readonly OutboundSuggestionEntry[]
   readonly signoffRequests: readonly SignoffRequestEntry[]
+  readonly outboundSignoffs: readonly OutboundSignoffEntry[]
   readonly corrections: readonly DutyCorrectionEntry[]
+  readonly pendingOwnerAnswers: readonly PendingOwnerAnswerEntry[]
+  readonly seenNoticeIds: readonly string[]
 }
 
 export const EMPTY_COLLABORATION_INBOX: CollaborationInboxSnapshot = Object.freeze({
@@ -137,7 +164,10 @@ export const EMPTY_COLLABORATION_INBOX: CollaborationInboxSnapshot = Object.free
   suggestions: Object.freeze([]),
   outboundSuggestions: Object.freeze([]),
   signoffRequests: Object.freeze([]),
+  outboundSignoffs: Object.freeze([]),
   corrections: Object.freeze([]),
+  pendingOwnerAnswers: Object.freeze([]),
+  seenNoticeIds: Object.freeze([]),
 })
 
 export function encodeHubNoticePayload(payload: HubNoticePayload): string {
@@ -284,9 +314,84 @@ function capRecent<T>(items: readonly T[]): readonly T[] {
     : items.slice(items.length - COLLABORATION_INBOX_MAX_ITEMS)
 }
 
-export function advanceNoticeSeq(inbox: CollaborationInboxSnapshot, seq: number): CollaborationInboxSnapshot {
-  if (!Number.isSafeInteger(seq) || seq <= inbox.lastNoticeSeq) return inbox
-  return { ...inbox, lastNoticeSeq: seq }
+/** Per-string cap for inbox payloads; 2 MiB is the read-face hard limit, so stay well below it. */
+export const COLLABORATION_INBOX_TEXT_LIMIT = 4000
+/** Total serialized byte budget (before the vendor 2 MiB read cap); oldest rows are dropped to fit. */
+export const COLLABORATION_INBOX_MAX_BYTES = 1_000_000
+
+function clipInboxStrings(value: unknown): unknown {
+  if (typeof value === 'string') {
+    return value.length <= COLLABORATION_INBOX_TEXT_LIMIT
+      ? value
+      : `${value.slice(0, COLLABORATION_INBOX_TEXT_LIMIT - 1)}…`
+  }
+  if (Array.isArray(value)) return value.map(clipInboxStrings)
+  if (typeof value === 'object' && value !== null) {
+    const out: { [key: string]: unknown } = {}
+    for (const [key, item] of Object.entries(value)) out[key] = clipInboxStrings(item)
+    return out
+  }
+  return value
+}
+
+function inboxByteLength(snapshot: CollaborationInboxSnapshot): number {
+  return new TextEncoder().encode(JSON.stringify(snapshot)).byteLength
+}
+
+/** Bound every inbox string and drop oldest rows until the snapshot fits the read-face budget. */
+export function boundCollaborationInbox(snapshot: CollaborationInboxSnapshot): CollaborationInboxSnapshot {
+  let next = clipInboxStrings(snapshot) as CollaborationInboxSnapshot
+  while (inboxByteLength(next) > COLLABORATION_INBOX_MAX_BYTES) {
+    const any = next.dutyAnswered.length > 0 || next.suggestions.length > 0
+      || next.outboundSuggestions.length > 0 || next.signoffRequests.length > 0
+      || next.outboundSignoffs.length > 0 || next.corrections.length > 0
+      || next.pendingOwnerAnswers.length > 0
+    if (!any) break
+    next = {
+      ...next,
+      dutyAnswered: next.dutyAnswered.length > 0 ? next.dutyAnswered.slice(1) : next.dutyAnswered,
+      suggestions: next.suggestions.length > 0 ? next.suggestions.slice(1) : next.suggestions,
+      outboundSuggestions: next.outboundSuggestions.length > 0 ? next.outboundSuggestions.slice(1) : next.outboundSuggestions,
+      signoffRequests: next.signoffRequests.length > 0 ? next.signoffRequests.slice(1) : next.signoffRequests,
+      outboundSignoffs: next.outboundSignoffs.length > 0 ? next.outboundSignoffs.slice(1) : next.outboundSignoffs,
+      corrections: next.corrections.length > 0 ? next.corrections.slice(1) : next.corrections,
+      pendingOwnerAnswers: next.pendingOwnerAnswers.length > 0 ? next.pendingOwnerAnswers.slice(1) : next.pendingOwnerAnswers,
+    }
+  }
+  return next
+}
+
+export const SEEN_NOTICE_ID_LIMIT = 2000
+
+export function advanceNoticeSeq(inbox: CollaborationInboxSnapshot, seq: number, noticeId?: string): CollaborationInboxSnapshot {
+  const nextSeq = Number.isSafeInteger(seq) && seq > inbox.lastNoticeSeq ? seq : inbox.lastNoticeSeq
+  let seen = inbox.seenNoticeIds
+  if (noticeId !== undefined && noticeId !== '' && !seen.includes(noticeId)) {
+    seen = [...seen, noticeId].slice(-SEEN_NOTICE_ID_LIMIT)
+  }
+  if (nextSeq === inbox.lastNoticeSeq && seen === inbox.seenNoticeIds) return inbox
+  return { ...inbox, lastNoticeSeq: nextSeq, seenNoticeIds: seen }
+}
+
+export function noticeAlreadySeen(inbox: CollaborationInboxSnapshot, noticeId: string): boolean {
+  return noticeId !== '' && inbox.seenNoticeIds.includes(noticeId)
+}
+
+export function queuePendingOwnerAnswer(
+  inbox: CollaborationInboxSnapshot,
+  entry: PendingOwnerAnswerEntry,
+): CollaborationInboxSnapshot {
+  if (inbox.pendingOwnerAnswers.some(item => item.hubMessageId === entry.hubMessageId)) return inbox
+  return { ...inbox, pendingOwnerAnswers: capRecent([...inbox.pendingOwnerAnswers, entry]) }
+}
+
+export function dropPendingOwnerAnswers(
+  inbox: CollaborationInboxSnapshot,
+  delivered: ReadonlySet<string>,
+): CollaborationInboxSnapshot {
+  if (delivered.size === 0) return inbox
+  const pendingOwnerAnswers = inbox.pendingOwnerAnswers.filter(item => !delivered.has(item.hubMessageId))
+  return pendingOwnerAnswers.length === inbox.pendingOwnerAnswers.length ? inbox : { ...inbox, pendingOwnerAnswers }
 }
 
 export function upsertDutyAnsweredEntry(
@@ -364,6 +469,39 @@ export function markSignoffRequestDecided(
   return { ...inbox, signoffRequests: updated }
 }
 
+export function upsertOutboundSignoff(
+  inbox: CollaborationInboxSnapshot,
+  entry: OutboundSignoffEntry,
+): CollaborationInboxSnapshot {
+  const rest = inbox.outboundSignoffs.filter(item => item.requestId !== entry.requestId)
+  return { ...inbox, outboundSignoffs: capRecent([...rest, entry]) }
+}
+
+/** A signoff receipt is meaningful to both sides: the signer's request and the requester's outbound record. */
+export function applySignoffReceipt(
+  inbox: CollaborationInboxSnapshot,
+  receipt: {
+    readonly requestId?: string
+    readonly decision: string
+    readonly signoffPath: string
+    readonly decidedAt: string
+  },
+): CollaborationInboxSnapshot {
+  if (receipt.requestId === undefined) return inbox
+  const decided = (item: { readonly requestId: string }) => item.requestId === receipt.requestId
+  const signoffRequests = inbox.signoffRequests.map(item => (
+    decided(item)
+      ? { ...item, status: 'decided' as const, decision: receipt.decision, signoffPath: receipt.signoffPath, decidedAt: receipt.decidedAt }
+      : item
+  ))
+  const outboundSignoffs = inbox.outboundSignoffs.map(item => (
+    decided(item)
+      ? { ...item, status: 'decided' as const, decision: receipt.decision, signoffPath: receipt.signoffPath, decidedAt: receipt.decidedAt }
+      : item
+  ))
+  return { ...inbox, signoffRequests, outboundSignoffs }
+}
+
 export function appendDutyCorrection(
   inbox: CollaborationInboxSnapshot,
   entry: DutyCorrectionEntry,
@@ -372,16 +510,22 @@ export function appendDutyCorrection(
   return { ...inbox, corrections: capRecent([...inbox.corrections, entry]) }
 }
 
-export function parseCollaborationInbox(raw: string | null | undefined): CollaborationInboxSnapshot {
-  if (typeof raw !== 'string' || raw.trim() === '') return EMPTY_COLLABORATION_INBOX
+export type CollaborationInboxParseResult =
+  | { readonly ok: true; readonly snapshot: CollaborationInboxSnapshot }
+  | { readonly ok: false; readonly reason: 'empty' | 'malformed-json' | 'bad-shape' | 'unsupported-version' }
+
+/** Distinguish a valid empty snapshot from a corrupt/unsupported inbox before trusting its watermark. */
+export function parseCollaborationInboxResult(raw: string | null | undefined): CollaborationInboxParseResult {
+  if (typeof raw !== 'string' || raw.trim() === '') return { ok: false, reason: 'empty' }
   let parsed: unknown
   try {
     parsed = JSON.parse(raw)
   } catch {
-    return EMPTY_COLLABORATION_INBOX
+    return { ok: false, reason: 'malformed-json' }
   }
   const obj = asObj(parsed)
-  if (obj === null || obj.v !== 1) return EMPTY_COLLABORATION_INBOX
+  if (obj === null) return { ok: false, reason: 'bad-shape' }
+  if (obj.v !== 1) return { ok: false, reason: 'unsupported-version' }
   const lastNoticeSeq = typeof obj.lastNoticeSeq === 'number' && Number.isSafeInteger(obj.lastNoticeSeq) && obj.lastNoticeSeq >= 0
     ? obj.lastNoticeSeq
     : 0
@@ -389,16 +533,30 @@ export function parseCollaborationInbox(raw: string | null | undefined): Collabo
   const suggestions = parseSuggestionsList(obj.suggestions)
   const outboundSuggestions = parseOutboundList(obj.outboundSuggestions)
   const signoffRequests = parseSignoffList(obj.signoffRequests)
+  const outboundSignoffs = parseOutboundSignoffList(obj.outboundSignoffs)
   const corrections = parseCorrectionsList(obj.corrections)
+  const pendingOwnerAnswers = parsePendingOwnerAnswersList(obj.pendingOwnerAnswers)
+  const seenNoticeIds = parseSeenNoticeIds(obj.seenNoticeIds)
   return {
-    v: 1,
-    lastNoticeSeq,
-    dutyAnswered,
-    suggestions,
-    outboundSuggestions,
-    signoffRequests,
-    corrections,
+    ok: true,
+    snapshot: boundCollaborationInbox({
+      v: 1,
+      lastNoticeSeq,
+      dutyAnswered,
+      suggestions,
+      outboundSuggestions,
+      signoffRequests,
+      outboundSignoffs,
+      corrections,
+      pendingOwnerAnswers,
+      seenNoticeIds,
+    }),
   }
+}
+
+export function parseCollaborationInbox(raw: string | null | undefined): CollaborationInboxSnapshot {
+  const parsed = parseCollaborationInboxResult(raw)
+  return parsed.ok ? parsed.snapshot : EMPTY_COLLABORATION_INBOX
 }
 
 function parseDutyAnsweredList(raw: unknown): readonly DutyAnsweredEntry[] {
@@ -553,6 +711,39 @@ function parseSignoffList(raw: unknown): readonly SignoffRequestEntry[] {
   return capRecent(out)
 }
 
+function parseOutboundSignoffList(raw: unknown): readonly OutboundSignoffEntry[] {
+  if (!Array.isArray(raw)) return []
+  const out: OutboundSignoffEntry[] = []
+  for (const item of raw) {
+    const obj = asObj(item)
+    if (obj === null) continue
+    const requestId = reqStr(obj, 'requestId')
+    const toSeat = reqStr(obj, 'toSeat')
+    const line = reqStr(obj, 'line')
+    const summary = reqStr(obj, 'summary')
+    const status = optStr(obj, 'status')
+    const createdAt = reqStr(obj, 'createdAt')
+    if (!requestId || !toSeat || !line || !summary || !createdAt || (status !== 'sent' && status !== 'decided')) continue
+    const deliverableSlug = optStr(obj, 'deliverableSlug')
+    const decision = optStr(obj, 'decision')
+    const signoffPath = optStr(obj, 'signoffPath')
+    const decidedAt = optStr(obj, 'decidedAt')
+    out.push({
+      requestId,
+      toSeat,
+      line,
+      summary,
+      status,
+      createdAt,
+      ...(deliverableSlug !== undefined ? { deliverableSlug } : {}),
+      ...(decision !== undefined ? { decision } : {}),
+      ...(signoffPath !== undefined ? { signoffPath } : {}),
+      ...(decidedAt !== undefined ? { decidedAt } : {}),
+    })
+  }
+  return capRecent(out)
+}
+
 function parseCorrectionsList(raw: unknown): readonly DutyCorrectionEntry[] {
   if (!Array.isArray(raw)) return []
   const out: DutyCorrectionEntry[] = []
@@ -578,6 +769,40 @@ function parseCorrectionsList(raw: unknown): readonly DutyCorrectionEntry[] {
   return capRecent(out)
 }
 
+function parseSeenNoticeIds(raw: unknown): readonly string[] {
+  if (!Array.isArray(raw)) return []
+  const out: string[] = []
+  for (const item of raw) {
+    if (typeof item === 'string' && item !== '' && !out.includes(item)) out.push(item)
+  }
+  return out.slice(-SEEN_NOTICE_ID_LIMIT)
+}
+
+function parsePendingOwnerAnswersList(raw: unknown): readonly PendingOwnerAnswerEntry[] {
+  if (!Array.isArray(raw)) return []
+  const out: PendingOwnerAnswerEntry[] = []
+  for (const item of raw) {
+    const obj = asObj(item)
+    if (obj === null) continue
+    const hubMessageId = reqStr(obj, 'hubMessageId')
+    const fromSeat = reqStr(obj, 'fromSeat')
+    const threadKey = reqStr(obj, 'threadKey')
+    const text = reqStr(obj, 'text')
+    const receivedAt = reqStr(obj, 'receivedAt')
+    const seq = typeof obj.seq === 'number' && Number.isSafeInteger(obj.seq) && obj.seq >= 0 ? obj.seq : undefined
+    if (!hubMessageId || !fromSeat || !threadKey || !text || !receivedAt) continue
+    if (seq === undefined) continue
+    const consultId = optStr(obj, 'consultId')
+    const dutySessionId = optStr(obj, 'dutySessionId')
+    out.push({
+      hubMessageId, seq, fromSeat, threadKey, text, receivedAt,
+      ...(consultId !== undefined ? { consultId } : {}),
+      ...(dutySessionId !== undefined ? { dutySessionId } : {}),
+    })
+  }
+  return capRecent(out)
+}
+
 export interface PendingAttentionSummary {
   readonly kind: string
   readonly jumpTo: string
@@ -588,6 +813,7 @@ export interface PendingAttentionSummary {
 export interface PendingQuestionBucketItem {
   readonly key: string
   readonly dutySessionId: string
+  readonly consultId?: string
   readonly fromSeat?: string
   readonly summary: string
   readonly source: 'attention' | 'inbox'
@@ -600,8 +826,9 @@ export interface FourBucketsView {
   readonly dutyAnswered: readonly DutyAnsweredEntry[]
   readonly colleagueSuggestions: readonly IncomingSuggestionEntry[]
   readonly signoffRequests: readonly SignoffRequestEntry[]
+  readonly outboundSignoffs: readonly OutboundSignoffEntry[]
   readonly corrections: readonly DutyCorrectionEntry[]
-  readonly outboundBySeat: Readonly<Partial<Record<RoleId, OutboundSuggestionEntry>>>
+  readonly outboundBySeat: Readonly<Partial<Record<RoleId, readonly OutboundSuggestionEntry[]>>>
 }
 
 /** Derive the unified "Things for me" four-bucket model; quiet in legacy single-host mode. */
@@ -619,16 +846,15 @@ export function deriveFourBuckets(input: {
       dutyAnswered: [],
       colleagueSuggestions: [],
       signoffRequests: [],
+      outboundSignoffs: [],
       corrections: [],
       outboundBySeat: {},
     }
   }
-  const seenDuty = new Set<string>()
   const pendingQuestions: PendingQuestionBucketItem[] = []
   for (const item of input.pendingAttention) {
-    if (item.kind !== 'question' && item.kind !== 'approval') continue
+    if (item.kind !== 'question' && item.kind !== 'approval' && item.kind !== 'escalation') continue
     if (item.jumpTo.trim() === '') continue
-    seenDuty.add(item.jumpTo)
     pendingQuestions.push({
       key: `attn:${item.jumpTo}:${item.detail ?? ''}`,
       dutySessionId: item.jumpTo,
@@ -638,11 +864,10 @@ export function deriveFourBuckets(input: {
   }
   for (const row of input.inbox.dutyAnswered) {
     if (row.status !== 'needs-owner') continue
-    if (seenDuty.has(row.dutySessionId)) continue
-    seenDuty.add(row.dutySessionId)
     pendingQuestions.push({
       key: `inbox:${row.consultId}`,
       dutySessionId: row.dutySessionId,
+      consultId: row.consultId,
       fromSeat: row.fromSeat,
       summary: row.promptSummary || row.replySummary,
       source: 'inbox',
@@ -658,9 +883,12 @@ export function deriveFourBuckets(input: {
     if (a.status !== b.status) return a.status === 'open' ? -1 : 1
     return b.createdAt.localeCompare(a.createdAt)
   })
-  const outboundBySeat: Partial<Record<RoleId, OutboundSuggestionEntry>> = {}
+  const outboundBySeat: Partial<Record<RoleId, OutboundSuggestionEntry[]>> = {}
   for (const entry of input.inbox.outboundSuggestions) {
-    if (isRoleId(entry.toSeat)) outboundBySeat[entry.toSeat] = entry
+    if (isRoleId(entry.toSeat)) {
+      const list = outboundBySeat[entry.toSeat] ?? []
+      outboundBySeat[entry.toSeat] = [...list, entry]
+    }
   }
   const openSuggestions = colleagueSuggestions.filter(item => item.status === 'open').length
   const openSignoffs = signoffRequests.filter(item => item.status === 'open').length
@@ -671,6 +899,7 @@ export function deriveFourBuckets(input: {
     dutyAnswered,
     colleagueSuggestions,
     signoffRequests,
+    outboundSignoffs: input.inbox.outboundSignoffs.slice().reverse(),
     corrections: input.inbox.corrections.slice().reverse(),
     outboundBySeat,
   }

@@ -50,6 +50,7 @@ import type { StartupField } from '../../lib/startup/startup-settings.ts'
 import { asOptional } from '../../lib/shared/guards.ts'
 import { isRoleId, ROLE_IDS, type RoleId } from '../../lib/shared/role-copy.ts'
 import { resolveSessionDisplayRole, resolveSessionEffectiveCwd } from '../../lib/delegation/delegation-tree.ts'
+import { isValidDeliverableSlug } from '../../lib/accounting/signoff.ts'
 import type { CompanyKey } from '../locales.ts'
 import {
   HISTORY_PAGE_MESSAGES,
@@ -1072,7 +1073,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
   const [interfaceCards, setInterfaceCards] = useState<Readonly<Partial<Record<RoleId, RoleInterfaceCard>>>>({})
   const [collaborationInbox, setCollaborationInbox] = useState<CollaborationInboxSnapshot>(EMPTY_COLLABORATION_INBOX)
   const [collaborationPulse, setCollaborationPulse] = useState<CollaborationPulseSnapshot>(EMPTY_COLLABORATION_PULSE)
-  const [correctingDutyId, setCorrectingDutyId] = useState<string | null>(null)
+  const [correctingConsultId, setCorrectingConsultId] = useState<string | null>(null)
   const [correctionDraft, setCorrectionDraft] = useState('')
   const [rejectingSuggestionId, setRejectingSuggestionId] = useState<string | null>(null)
   const [rejectDraft, setRejectDraft] = useState('')
@@ -1083,6 +1084,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
   const [bucketBusyKey, setBucketBusyKey] = useState<string | null>(null)
   const [bucketFeedback, setBucketFeedback] = useState<string | null>(null)
   const [interfaceRefreshTick, setInterfaceRefreshTick] = useState(0)
+  const [inboxProblem, setInboxProblem] = useState<'truncated' | 'unreadable' | null>(null)
   useEffect(() => {
     if (typeof window === 'undefined') return
     const onChanged = (): void => { setInterfaceRefreshTick(v => v + 1) }
@@ -1098,6 +1100,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
       setInterfaceCards({})
       setCollaborationInbox(EMPTY_COLLABORATION_INBOX)
       setCollaborationPulse(EMPTY_COLLABORATION_PULSE)
+      setInboxProblem(null)
       return
     }
     const controller = new AbortController()
@@ -1120,7 +1123,21 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
         if (card !== null) next[roleId] = card
       }
       setInterfaceCards(next)
-      setCollaborationInbox(inboxRes.ok && inboxRes.eof ? parseCollaborationInbox(inboxRes.text) : EMPTY_COLLABORATION_INBOX)
+      if (inboxRes.ok && inboxRes.eof) {
+        setCollaborationInbox(parseCollaborationInbox(inboxRes.text))
+        setInboxProblem(null)
+      } else if (inboxRes.ok) {
+        setCollaborationInbox(EMPTY_COLLABORATION_INBOX)
+        setInboxProblem('truncated')
+      } else if (inboxRes.reason.startsWith('read-denied:')) {
+        // Missing inbox file is the normal state of a new workspace; only
+        // real read failures (e.g. over the vendor byte cap) deserve an alert.
+        setCollaborationInbox(EMPTY_COLLABORATION_INBOX)
+        setInboxProblem(null)
+      } else {
+        setCollaborationInbox(EMPTY_COLLABORATION_INBOX)
+        setInboxProblem('unreadable')
+      }
       setCollaborationPulse(pulseRes.ok && pulseRes.eof ? parseCollaborationPulse(pulseRes.text) : EMPTY_COLLABORATION_PULSE)
     })
     return () => { controller.abort() }
@@ -1411,21 +1428,21 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     }),
     [collaborationInbox, pendingItems, t, viewerSeats.mode, viewerSeats.self],
   )
-  const handleDutyCorrect = useCallback(async (dutySessionId: string): Promise<void> => {
+  const handleDutyCorrect = useCallback(async (consultId: string): Promise<void> => {
     if (!primaryId || bucketBusyKey !== null) return
     const text = correctionDraft.trim()
     if (text === '') return
-    const key = `correct:${dutySessionId}`
+    const key = `correct:${consultId}`
     setBucketBusyKey(key)
     setBucketFeedback(null)
-    const outcome = await cultivationActions(primaryId).run(dutyCorrectLine(dutySessionId, text))
+    const outcome = await cultivationActions(primaryId).run(dutyCorrectLine(consultId, text))
     if (!mountedRef.current) return
     setBucketBusyKey(null)
     if (!outcome.ok) {
       setBucketFeedback(outcome.text)
       return
     }
-    setCorrectingDutyId(null)
+    setCorrectingConsultId(null)
     setCorrectionDraft('')
     setBucketFeedback(t('hq.fourBuckets.correctSent'))
     setInterfaceRefreshTick(v => v + 1)
@@ -1467,6 +1484,10 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     const summary = signoffSummaryDraft.trim()
     if (line === '' || summary === '') return
     const slug = signoffSlugDraft.trim()
+    if (slug !== '' && !isValidDeliverableSlug(slug)) {
+      setBucketFeedback(t('hq.requestSignoff.invalidSlug'))
+      return
+    }
     const slugFlag = slug === '' ? '' : ` --slug=${slug}`
     setBucketBusyKey(`signoff:${roleId}`)
     setBucketFeedback(null)
@@ -1480,7 +1501,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
       setSignoffLineDraft('')
       setSignoffSummaryDraft('')
     }
-  }, [bucketBusyKey, cultivationActions, primaryId, signoffLineDraft, signoffSlugDraft, signoffSummaryDraft])
+  }, [bucketBusyKey, cultivationActions, primaryId, signoffLineDraft, signoffSlugDraft, signoffSummaryDraft, t])
   const handleTogglePulse = useCallback(async (enabled: boolean): Promise<void> => {
     if (!primaryId || bucketBusyKey !== null) return
     setBucketBusyKey('pulse-toggle')
@@ -1724,6 +1745,11 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                             {bucketFeedback !== null ? (
                               <p className={cx(uxSharedCss['wk-signoff-error'])} role="status">{bucketFeedback}</p>
                             ) : null}
+                            {inboxProblem !== null ? (
+                              <p className={cx(uxSharedCss['wk-signoff-error'])} role="alert" data-hq-inbox-problem={inboxProblem}>
+                                {t('hq.fourBuckets.inboxProblem')}
+                              </p>
+                            ) : null}
                             {historyNotices}
                             <div data-hq-bucket="pending-questions">
                               <div className={cx(primitivesCss['wk-meta'])}>{t('hq.fourBuckets.bucket1')}</div>
@@ -1755,7 +1781,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                               ) : (
                                 <div className={cx(s['wk-hq-list'])}>
                                   {fourBuckets.dutyAnswered.map((item) => {
-                                    const isCorrecting = correctingDutyId === item.dutySessionId
+                                    const isCorrecting = correctingConsultId === item.consultId
                                     const statusKey: CompanyKey = item.status === 'corrected'
                                       ? 'hq.fourBuckets.bucket2Status.corrected'
                                       : item.status === 'owner-answered'
@@ -1777,13 +1803,13 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                                           <Button
                                             size="sm"
                                             variant="outline"
-                                            data-hq-duty-correct-toggle={item.dutySessionId}
+                                            data-hq-duty-correct-toggle={item.consultId}
                                             onClick={() => {
                                               if (isCorrecting) {
-                                                setCorrectingDutyId(null)
+                                                setCorrectingConsultId(null)
                                                 setCorrectionDraft('')
                                               } else {
-                                                setCorrectingDutyId(item.dutySessionId)
+                                                setCorrectingConsultId(item.consultId)
                                                 setCorrectionDraft(item.correctionText ?? '')
                                               }
                                             }}
@@ -1797,12 +1823,12 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                                               value={correctionDraft}
                                               onChange={(e) => { setCorrectionDraft(e.target.value) }}
                                               placeholder={t('hq.fourBuckets.correctPlaceholder')}
-                                              data-hq-duty-correct-input={item.dutySessionId}
+                                              data-hq-duty-correct-input={item.consultId}
                                               disabled={bucketBusyKey !== null}
                                               onKeyDown={(e) => {
                                                 if (isPlainEnterKey(e)) {
                                                   e.preventDefault()
-                                                  void handleDutyCorrect(item.dutySessionId)
+                                                  void handleDutyCorrect(item.consultId)
                                                 }
                                               }}
                                             />
@@ -1810,8 +1836,8 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                                               size="sm"
                                               variant="primary"
                                               disabled={bucketBusyKey !== null || correctionDraft.trim() === ''}
-                                              data-hq-duty-correct-send={item.dutySessionId}
-                                              onClick={() => { void handleDutyCorrect(item.dutySessionId) }}
+                                              data-hq-duty-correct-send={item.consultId}
+                                              onClick={() => { void handleDutyCorrect(item.consultId) }}
                                             >
                                               {t('hq.fourBuckets.correctSend')}
                                             </Button>
@@ -1946,8 +1972,9 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                                             data-hq-signoff-open={item.requestId}
                                             onClick={() => {
                                               const slugTag = item.deliverableSlug ? `[deliverable: ${item.deliverableSlug}] ` : ''
+                                              const requestTag = `[signoff-request: ${item.requestId}] `
                                               triggerCeoStarter(
-                                                `${slugTag}${item.line}: ${item.summary} (${fromLabel})\n${t('hq.fourBuckets.signoffPrefillInstruction')}`,
+                                                `${requestTag}${slugTag}${item.line}: ${item.summary} (${fromLabel})\n${t('hq.fourBuckets.signoffPrefillInstruction')}`,
                                               )
                                             }}
                                           >
@@ -1961,6 +1988,31 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                                   })}
                                 </div>
                               )}
+                              {fourBuckets.outboundSignoffs.length > 0 ? (
+                                <div data-hq-outbound-signoffs="">
+                                  <div className={cx(primitivesCss['wk-meta'])}>{t('hq.fourBuckets.outboundSignoffsHeading')}</div>
+                                  <div className={cx(s['wk-hq-list'])}>
+                                    {fourBuckets.outboundSignoffs.map((item) => {
+                                      const toLabel = isRoleId(item.toSeat) ? roleText(item.toSeat, 'short', t) : item.toSeat
+                                      const base = item.deliverableSlug ? `[${item.deliverableSlug}] ${item.line}: ${item.summary}` : `${item.line}: ${item.summary}`
+                                      return (
+                                        <div key={item.requestId} className={cx(s['wk-hq-row'])} data-hq-outbound-signoff={item.requestId}>
+                                          <Tag tone="outline">{toLabel}</Tag>
+                                          <span className={cx(s['wk-hq-row-label'])} title={base}>{base}</span>
+                                          {item.status === 'decided' ? (
+                                            <span className={cx(primitivesCss['wk-meta'])}>
+                                              {t('hq.fourBuckets.outboundSignoffDecided', { decision: item.decision ?? '' })}
+                                              {item.signoffPath ? ` · ${item.signoffPath}` : ''}
+                                            </span>
+                                          ) : (
+                                            <Tag tone="info">{t('hq.fourBuckets.outboundSignoffSent')}</Tag>
+                                          )}
+                                        </div>
+                                      )
+                                    })}
+                                  </div>
+                                </div>
+                              ) : null}
                             </div>
                             <div data-hq-pulse-controls="">
                               <div className={cx(s['wk-hq-row'])}>
@@ -2489,9 +2541,9 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                                 : seatPosition === 'unlisted'
                                   ? 'hq.execSeatUnlisted'
                                   : 'hq.execSeatLocal'
-                            const outboundSuggestion = viewerSeats.mode === 'multi-node'
-                              ? fourBuckets.outboundBySeat[roleId]
-                              : undefined
+                            const outboundSuggestions = viewerSeats.mode === 'multi-node'
+                              ? (fourBuckets.outboundBySeat[roleId] ?? [])
+                              : []
                             return (
                               <article key={roleId} className={cx(s['wk-hq-exec-card'])} data-hq-exec-card={roleId}>
                                 <div className={cx(s['wk-hq-exec-head'])}>
@@ -2504,13 +2556,13 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                                           <Tag tone="outline">{t(seatPositionKey)}</Tag>
                                         </span>
                                       ) : null}
-                                      {outboundSuggestion !== undefined ? (
-                                        <span data-hq-outbound-suggestion={roleId}>
-                                          <Tag tone={outboundSuggestion.status === 'adopted' ? 'success' : outboundSuggestion.status === 'rejected' ? 'outline' : 'info'}>
-                                            {t(`hq.fourBuckets.outbound.${outboundSuggestion.status}`)}
+                                      {outboundSuggestions.map(entry => (
+                                        <span key={entry.suggestionId} data-hq-outbound-suggestion={roleId}>
+                                          <Tag tone={entry.status === 'adopted' ? 'success' : entry.status === 'rejected' ? 'outline' : 'info'}>
+                                            {t(`hq.fourBuckets.outbound.${entry.status}`)}
                                           </Tag>
                                         </span>
-                                      ) : null}
+                                      ))}
                                       {localOnly ? null : <Tag tone={statusTone}>{t(statusKey)}</Tag>}
                                       {!localOnly && activeRuleCount > 0 ? (
                                         <span className={cx(primitivesCss['wk-meta'], uxSharedCss['wk-tabular'])}>{t('hq.execActiveRules', { count: activeRuleCount })}</span>

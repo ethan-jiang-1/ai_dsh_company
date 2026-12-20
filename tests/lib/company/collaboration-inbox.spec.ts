@@ -1,5 +1,7 @@
 // 负例留证 2026-12-19：若 deriveFourBuckets 在 single-host 泄露多节点条目、未按 chairmanPinned 置顶、
 // 或 decodeHubNoticePayload 丢弃旧纯文本 owner-answer 兼容，下列断言即红。
+// 负例留证 2026-12-20：BUG-775（escalation 被丢）、BUG-779（同 dutySessionId 多条 needs-owner 被折叠）、
+// BUG-795（outboundBySeat 只留最后一条）、BUG-781（signoff receipt 不更新 outbound）、BUG-776（inbox 文本无界）。
 /**
  * 证明什么：结构化 Hub notice 信封编解码（含 S3 旧纯文本 owner-answer 兼容）、持久化协作收件箱
  * 有界去重与解析、以及「找我的事」四桶纯派生契约（single-host 零噪音 / multi-node 四桶齐全）。
@@ -11,9 +13,14 @@ import {
   deriveFourBuckets,
   EMPTY_COLLABORATION_INBOX,
   encodeHubNoticePayload,
+  applySignoffReceipt,
+  boundCollaborationInbox,
+  COLLABORATION_INBOX_MAX_BYTES,
+  COLLABORATION_INBOX_TEXT_LIMIT,
   parseCollaborationInbox,
   upsertDutyAnsweredEntry,
   upsertIncomingSuggestion,
+  upsertOutboundSignoff,
   upsertSignoffRequest,
 } from '../../../packages/company-pack/src/lib/company/collaboration-inbox.ts'
 
@@ -130,4 +137,66 @@ describe('collaboration-inbox (2B-2)', () => {
     const roundTrip = parseCollaborationInbox(JSON.stringify(inbox))
     expect(roundTrip).toEqual(inbox)
   })
+  it('BUG-775: escalation attention 进入待答桶并计入 actionableCount', () => {
+    const view = deriveFourBuckets({
+      mode: 'multi-node', self: 'ceo', inbox: EMPTY_COLLABORATION_INBOX,
+      pendingAttention: [{ kind: 'escalation', jumpTo: 'esc-1', detail: 'Subagent needs a decision' }],
+    })
+    expect(view.pendingQuestions.map(item => item.dutySessionId)).toEqual(['esc-1'])
+    expect(view.actionableCount).toBe(1)
+  })
+
+  it('BUG-779: 同一 dutySessionId 的两条 needs-owner consult 都保留在待答桶', () => {
+    let inbox = EMPTY_COLLABORATION_INBOX
+    for (const [consultId, summary] of [['c-old', 'OLD'], ['c-new', 'NEW']] as const) {
+      inbox = upsertDutyAnsweredEntry(inbox, {
+        consultId, dutySessionId: 'duty-shared-g1', fromSeat: 'ceo', threadKey: 't',
+        promptSummary: summary, replySummary: 'r', status: 'needs-owner', updatedAt: '2026-12-19T00:00:00.000Z',
+      })
+    }
+    const view = deriveFourBuckets({ mode: 'multi-node', self: 'ceo', pendingAttention: [], inbox })
+    expect(view.pendingQuestions.map(item => item.consultId)).toEqual(['c-old', 'c-new'])
+    expect(view.actionableCount).toBe(2)
+  })
+
+  it('BUG-795: 同一目标席位的多条 outbound suggestion 全部保留，不只最后一条', () => {
+    const inbox = {
+      ...EMPTY_COLLABORATION_INBOX,
+      outboundSuggestions: [
+        { suggestionId: 's1', toSeat: 'cfo', localRecordId: 'r1', expectation: 'first', chairmanPinned: false, status: 'adopted' as const, createdAt: 't1' },
+        { suggestionId: 's2', toSeat: 'cfo', localRecordId: 'r2', expectation: 'second', chairmanPinned: false, status: 'sent' as const, createdAt: 't2' },
+      ],
+    }
+    const view = deriveFourBuckets({ mode: 'multi-node', self: 'ceo', pendingAttention: [], inbox })
+    expect(view.outboundBySeat.cfo?.map(item => item.suggestionId)).toEqual(['s1', 's2'])
+  })
+
+  it('BUG-781: signoff receipt 同时更新 outboundSignoffs 与 incoming signoffRequests', () => {
+    let inbox = upsertOutboundSignoff(EMPTY_COLLABORATION_INBOX, {
+      requestId: 'req-1', toSeat: 'cfo', line: 'Margin', summary: 'Approve',
+      deliverableSlug: 'deal-a', status: 'sent', createdAt: '2026-12-19T00:00:00.000Z',
+    })
+    inbox = upsertSignoffRequest(inbox, {
+      hubMessageId: 'm-1', requestId: 'req-1', fromSeat: 'ceo', line: 'Margin', summary: 'Approve',
+      deliverableSlug: 'deal-a', status: 'open', createdAt: '2026-12-19T00:00:00.000Z',
+    })
+    const next = applySignoffReceipt(inbox, {
+      requestId: 'req-1', decision: 'allowed-once',
+      signoffPath: '.dsh-company/deliverables/deal-a/signoffs/cfo.md', decidedAt: '2026-12-19T01:00:00.000Z',
+    })
+    expect(next.outboundSignoffs[0]).toMatchObject({ status: 'decided', decision: 'allowed-once' })
+    expect(next.signoffRequests[0]).toMatchObject({ status: 'decided', decision: 'allowed-once' })
+  })
+
+  it('BUG-776: boundCollaborationInbox 截断文本并保证序列化字节低于读取预算', () => {
+    const inbox = upsertIncomingSuggestion(EMPTY_COLLABORATION_INBOX, {
+      hubMessageId: 'm-big', suggestionId: 's-big', fromSeat: 'cfo', expectation: 'E'.repeat(10_000),
+      body: 'B'.repeat(2_000_000), chairmanPinned: false, localRecordId: 'r-big', status: 'open', createdAt: 't',
+    })
+    const bounded = boundCollaborationInbox(inbox)
+    expect(Buffer.byteLength(JSON.stringify(bounded))).toBeLessThanOrEqual(COLLABORATION_INBOX_MAX_BYTES)
+    expect(bounded.suggestions[0]?.body.length).toBeLessThanOrEqual(COLLABORATION_INBOX_TEXT_LIMIT)
+    expect(bounded.suggestions[0]?.expectation.length).toBeLessThanOrEqual(COLLABORATION_INBOX_TEXT_LIMIT)
+  })
+
 })

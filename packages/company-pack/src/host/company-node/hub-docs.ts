@@ -3,11 +3,10 @@
  * shared role docs into both local projection roots (owner + duty workspace).
  */
 import { createHash } from 'node:crypto'
-import { unlinkSync } from 'node:fs'
 import { join } from 'node:path'
 import type { HubDocRecord } from '../hub/hub-store.ts'
 import { sharedDocOwner } from '../../lib/company/shared-doc-paths.ts'
-import { listPlainTextFilesInside, plainFileProblem, writeTextInside } from '../fs/safe-file.ts'
+import { listPlainTextFilesInside, removeTextInside, writeTextInside } from '../fs/safe-file.ts'
 import { defaultCompanyHubFetch, type CompanyHubFetch } from './provider.ts'
 
 export interface HubDocsBridgeOptions {
@@ -120,7 +119,7 @@ async function syncOnce(
         reportOnce(
           options,
           reported,
-          `${path}\u0000conflict:${String(hub?.version ?? 0)}:${String(hub?.sha256 ?? '')}`,
+          `${path}\u0000conflict:${hub?.version ?? 0}:${hub?.sha256 ?? ''}`,
           new Error(`Hub docs conflict for ${path}; local edit preserved`),
         )
         continue
@@ -194,16 +193,7 @@ function errorText(error: unknown): string {
 
 /** Remove one pulled projection file without following symlinks or crossing the root. */
 function removeProjection(root: string, docPath: string): string | null {
-  const path = join(root, docPath)
-  const problem = plainFileProblem(root, path)
-  if (problem === 'missing') return null
-  if (problem !== null) return problem
-  try {
-    unlinkSync(path)
-    return null
-  } catch (error) {
-    return errorText(error)
-  }
+  return removeTextInside(root, join(root, docPath)) ? null : 'remove failed'
 }
 
 async function listHubDocs(

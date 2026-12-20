@@ -7,45 +7,74 @@
 import { join } from 'node:path'
 import {
   advanceNoticeSeq,
+  applySignoffReceipt,
   appendDutyCorrection,
   applySuggestionReceipt,
   decodeHubNoticePayload,
+  dropPendingOwnerAnswers,
+  noticeAlreadySeen,
+  queuePendingOwnerAnswer,
   upsertIncomingSuggestion,
   upsertSignoffRequest,
 } from '../../lib/company/collaboration-inbox.ts'
 import { RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
 import { nodeCultivationStorage } from '../cultivation/cultivation-storage.ts'
 import type { HubMessageView } from '../hub/hub-store.ts'
-import { readCollaborationInbox, updateCollaborationInbox } from './collaboration-inbox-store.ts'
+import { readCollaborationInbox, readCollaborationInboxState, updateCollaborationInbox } from './collaboration-inbox-store.ts'
 
 export interface RouteHubNoticeInput {
   readonly workspace: string
   readonly self: string
   readonly message: HubMessageView
-  readonly deliverOwnerAnswer: (message: HubMessageView, text: string) => void
+  readonly deliverOwnerAnswer: (message: HubMessageView, text: string) => void | boolean
   readonly nowIso?: string
+  readonly onInboxProblem?: (reason: string) => void
 }
 
-export function routeIncomingHubNotice(input: RouteHubNoticeInput): void {
+export function routeIncomingHubNotice(input: RouteHubNoticeInput): boolean {
+  const hasWorkspace = input.workspace.trim() !== ''
+  if (hasWorkspace) {
+    const state = readCollaborationInboxState(input.workspace)
+    if (state.kind === 'invalid' || state.kind === 'unsafe') {
+      input.onInboxProblem?.(state.reason)
+      return false
+    }
+    if (state.kind === 'ok' && noticeAlreadySeen(state.snapshot, input.message.id)) return true
+  }
+  routeIncomingHubNoticeInner(input, hasWorkspace)
+  return true
+}
+
+function routeIncomingHubNoticeInner(input: RouteHubNoticeInput, hasWorkspace: boolean): void {
   const { workspace, self, message } = input
   const nowIso = input.nowIso ?? new Date().toISOString()
   const payload = decodeHubNoticePayload(message.body)
-  const hasWorkspace = workspace.trim() !== ''
-  if (hasWorkspace && message.seq > 0 && message.seq <= readCollaborationInbox(workspace).lastNoticeSeq) {
-    return
-  }
 
   if (payload.kind === 'ignored-invalid') {
     if (hasWorkspace) {
-      updateCollaborationInbox(workspace, current => advanceNoticeSeq(current, message.seq))
+      updateCollaborationInbox(workspace, current => advanceNoticeSeq(current, message.seq, message.id))
     }
     return
   }
 
   if (payload.kind === 'owner-answer') {
-    input.deliverOwnerAnswer(message, payload.text)
+    const delivered = input.deliverOwnerAnswer(message, payload.text) !== false
     if (hasWorkspace) {
-      updateCollaborationInbox(workspace, current => advanceNoticeSeq(current, message.seq))
+      updateCollaborationInbox(workspace, (current) => {
+        const next = delivered
+          ? dropPendingOwnerAnswers(current, new Set([message.id]))
+          : queuePendingOwnerAnswer(current, {
+            hubMessageId: message.id,
+            seq: message.seq,
+            fromSeat: message.fromSeat,
+            threadKey: message.threadKey,
+            text: payload.text,
+            ...(payload.consultId === undefined ? {} : { consultId: payload.consultId }),
+            ...(payload.dutySessionId === undefined ? {} : { dutySessionId: payload.dutySessionId }),
+            receivedAt: nowIso,
+          })
+        return advanceNoticeSeq(next, message.seq, message.id)
+      })
     }
     return
   }
@@ -57,7 +86,7 @@ export function routeIncomingHubNotice(input: RouteHubNoticeInput): void {
       item => item.hubMessageId === message.id || item.suggestionId === payload.suggestionId,
     )
     if (existing !== undefined) {
-      updateCollaborationInbox(workspace, current => advanceNoticeSeq(current, message.seq))
+      updateCollaborationInbox(workspace, current => advanceNoticeSeq(current, message.seq, message.id))
       return
     }
     const recordsDir = join(workspace, RUN_BUNDLE_PATHS.records)
@@ -85,6 +114,7 @@ export function routeIncomingHubNotice(input: RouteHubNoticeInput): void {
         createdAt: nowIso,
       }),
       message.seq,
+      message.id,
     ))
     return
   }
@@ -93,6 +123,7 @@ export function routeIncomingHubNotice(input: RouteHubNoticeInput): void {
     updateCollaborationInbox(workspace, current => advanceNoticeSeq(
       applySuggestionReceipt(current, payload),
       message.seq,
+      message.id,
     ))
     return
   }
@@ -112,25 +143,22 @@ export function routeIncomingHubNotice(input: RouteHubNoticeInput): void {
         createdAt: nowIso,
       }),
       message.seq,
+      message.id,
     ))
     return
   }
 
   if (payload.kind === 'signoff-receipt') {
-    updateCollaborationInbox(workspace, current => advanceNoticeSeq({
-      ...current,
-      signoffRequests: current.signoffRequests.map(item => (
-        payload.requestId !== undefined && item.requestId === payload.requestId
-          ? {
-            ...item,
-            status: 'decided' as const,
-            decision: payload.decision,
-            signoffPath: payload.path,
-            decidedAt: payload.decidedAt,
-          }
-          : item
-      )),
-    }, message.seq))
+    updateCollaborationInbox(workspace, current => advanceNoticeSeq(
+      applySignoffReceipt(current, {
+        ...(payload.requestId === undefined ? {} : { requestId: payload.requestId }),
+        decision: payload.decision,
+        signoffPath: payload.path,
+        decidedAt: payload.decidedAt,
+      }),
+      message.seq,
+      message.id,
+    ))
     return
   }
 
@@ -144,5 +172,37 @@ export function routeIncomingHubNotice(input: RouteHubNoticeInput): void {
       ...(payload.consultId !== undefined ? { consultId: payload.consultId } : {}),
     }),
     message.seq,
+    message.id,
   ))
+}
+
+
+/** Retry persisted owner-answer notices once the requester session is live again. */
+export function deliverPendingOwnerAnswers(input: {
+  readonly workspace: string
+  readonly deliverOwnerAnswer: (message: HubMessageView, text: string) => void | boolean
+}): number {
+  if (input.workspace.trim() === '') return 0
+  const state = readCollaborationInboxState(input.workspace)
+  if (state.kind !== 'ok') return 0
+  const delivered = new Set<string>()
+  for (const entry of state.snapshot.pendingOwnerAnswers) {
+    const message: HubMessageView = {
+      id: entry.hubMessageId,
+      seq: entry.seq,
+      fromSeat: entry.fromSeat,
+      toSeat: '',
+      threadKey: entry.threadKey,
+      kind: 'notice',
+      state: 'sent',
+      body: entry.text,
+      createdAt: 0,
+      updatedAt: 0,
+    }
+    if (input.deliverOwnerAnswer(message, entry.text) !== false) delivered.add(entry.hubMessageId)
+  }
+  if (delivered.size > 0) {
+    updateCollaborationInbox(input.workspace, current => dropPendingOwnerAnswers(current, delivered))
+  }
+  return delivered.size
 }

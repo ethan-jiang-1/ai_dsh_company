@@ -78,6 +78,7 @@ import { sanitizeToolContentFinalizer } from '../fs/tool-output-sanitizer.ts'
 import { writeCompanyAtomic } from '../run-bundle/company-root.ts'
 import { createCompanySeatsService } from '../workspace/company-seats.ts'
 import {
+  dutyCorrectAmbiguousPair,
   dutyCorrectFailedPair,
   dutyCorrectHubMissingPair,
   dutyCorrectMissingPair,
@@ -908,6 +909,7 @@ function backfillRoleInterfaceCards(
     const loaded = storage.loadRecords(recordsDir, true)
     if (!loaded.reachable) return
     for (const role of ROSTER) {
+      if (!isRoleId(role)) continue
       const card = deriveRoleInterfaceCardFromRecords(role, loaded.records)
       if (card.adoptedRules === 0) continue
       writeCompanyAtomic(root, `.dsh-company/kb/${role}/interface.md`, renderRoleInterfaceCard(card))
@@ -1384,9 +1386,9 @@ async function commandDutyCorrect(
   body: string,
 ): Promise<CultivationCommandResult> {
   const { root, config, roleLabel, t } = command
-  const dutySessionId = tokens[1]
+  const lookup = tokens[1]
   const text = body.trim()
-  if (tokens.length !== 2 || !dutySessionId || text === '') {
+  if (tokens.length !== 2 || !lookup || text === '') {
     const pair = dutyCorrectUsagePair()
     return { kind: 'error', text: t(pair.zh, pair.en) }
   }
@@ -1395,9 +1397,18 @@ async function commandDutyCorrect(
     const pair = dutyCorrectHubMissingPair()
     return { kind: 'error', text: t(pair.zh, pair.en) }
   }
-  const entry = readCollaborationInbox(root).dutyAnswered.find(item => item.dutySessionId === dutySessionId)
+  const answered = readCollaborationInbox(root).dutyAnswered
+  let entry = answered.find(item => item.consultId === lookup)
   if (entry === undefined) {
-    const pair = dutyCorrectMissingPair(dutySessionId)
+    const bySession = answered.filter(item => item.dutySessionId === lookup)
+    if (bySession.length > 1) {
+      const pair = dutyCorrectAmbiguousPair(lookup)
+      return { kind: 'error', text: t(pair.zh, pair.en) }
+    }
+    entry = bySession[0]
+  }
+  if (entry === undefined) {
+    const pair = dutyCorrectMissingPair(lookup)
     return { kind: 'error', text: t(pair.zh, pair.en) }
   }
   try {
@@ -1409,7 +1420,7 @@ async function commandDutyCorrect(
       body: encodeHubNoticePayload({
         kind: 'duty-correction',
         consultId: entry.consultId,
-        dutySessionId,
+        dutySessionId: entry.dutySessionId,
         text,
       }),
       parentId: entry.consultId,
@@ -1426,7 +1437,7 @@ async function commandDutyCorrect(
     correctionText: text,
     updatedAt: new Date().toISOString(),
   }))
-  const pair = dutyCorrectSentPair(dutySessionId, roleLabel(entry.fromSeat), entry.fromSeat)
+  const pair = dutyCorrectSentPair(entry.dutySessionId, roleLabel(entry.fromSeat), entry.fromSeat)
   return { kind: 'success', text: t(pair.zh, pair.en) }
 }
 

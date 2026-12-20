@@ -10,7 +10,7 @@ import { commandWorkspace, type CommandAgent } from './command-workspace.ts'
 import { blockedCompanyTextPair } from './blocked-text.ts'
 import { registerLocalizedCommand } from './localized-command.ts'
 import { isValidDeliverableSlug, extractSignoffDeliverableSlug } from '../../lib/accounting/signoff.ts'
-import { encodeHubNoticePayload } from '../../lib/company/collaboration-inbox.ts'
+import { encodeHubNoticePayload, upsertOutboundSignoff } from '../../lib/company/collaboration-inbox.ts'
 import { isRoleId, roleLabelFor } from '../../lib/shared/role-copy.ts'
 import {
   auditSeatGatePair,
@@ -19,10 +19,12 @@ import {
   requestSignoffHubMissingPair,
   requestSignoffInvalidSlugPair,
   requestSignoffSelfPair,
+  requestSignoffSeatTableCorruptPair,
   requestSignoffSentPair,
   requestSignoffUsagePair,
 } from '../company-node/collaboration-copy.ts'
 import { createCompanySeatsService } from '../workspace/company-seats.ts'
+import { updateCollaborationInbox } from '../company-node/collaboration-inbox-store.ts'
 import { postHubNotice } from '../company-node/hub-duty.ts'
 import type { CompanyHubFetch } from '../company-node/provider.ts'
 import type { CompanyLanguageState } from '../language/company-language.ts'
@@ -209,6 +211,14 @@ export function registerDeliverablesCommand(ctx: Context, options: DeliverablesC
           const pair = requestSignoffSelfPair()
           return { kind: 'error' as const, text: text(pair.zh, pair.en) }
         }
+        if (targetWorkspace !== '') {
+          try {
+            createCompanySeatsService(targetWorkspace).providerFor('ceo')
+          } catch {
+            const pair = requestSignoffSeatTableCorruptPair()
+            return { kind: 'error' as const, text: text(pair.zh, pair.en) }
+          }
+        }
         const requestId = randomUUID()
         try {
           await postHubNotice({
@@ -229,6 +239,17 @@ export function registerDeliverablesCommand(ctx: Context, options: DeliverablesC
         } catch (error) {
           const pair = requestSignoffFailedPair(error instanceof Error ? error.message : String(error))
           return { kind: 'error' as const, text: text(pair.zh, pair.en) }
+        }
+        if (targetWorkspace !== '') {
+          updateCollaborationInbox(targetWorkspace, current => upsertOutboundSignoff(current, {
+            requestId,
+            toSeat: parsedReq.role,
+            line: parsedReq.line,
+            summary: parsedReq.summary,
+            ...(parsedReq.deliverableSlug === undefined ? {} : { deliverableSlug: parsedReq.deliverableSlug }),
+            status: 'sent',
+            createdAt: new Date().toISOString(),
+          }))
         }
         const langNow = options.language?.current() ?? 'zh'
         const pair = requestSignoffSentPair(

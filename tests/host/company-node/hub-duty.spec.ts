@@ -1,5 +1,7 @@
 // 负例留证 2026-12-19：hub-duty 拉取失败固定 100ms 无退避紧循环刷屏（BUG-763）；
 //   引入有上限指数退避并在恢复后归零、stop 即刻中断等待后绿。
+// 负例留证 2026-12-20：BUG-791 —— postHubNotice 5xx 一次就丢关键回执；加有界重试后用同 dedupKey 送达。
+// 负例留证 2026-12-20：BUG-793 —— notice handler 返回 false 时 worker 仍推进 cursor，坏 inbox 下通知被跳。
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { HubStore } from '../../../packages/company-pack/src/host/hub/hub-store.ts'
 import { startHubServer, type HubServerHandle } from '../../../packages/company-pack/src/host/hub/hub-server.ts'
@@ -164,6 +166,24 @@ describe('hub-duty 边界/校验分支', () => {
     expect(() => startHubDutyWorker({ ...base, hubUrl: '' })).toThrow(/needs seat/)
   })
 
+  it('BUG-791: postHubNotice retries a transient 5xx and delivers the same notice', async () => {
+    const { postHubNotice } = await import('../../../packages/company-pack/src/host/company-node/hub-duty.ts')
+    let calls = 0
+    const ok = await postHubNotice({
+      hubUrl: 'http://hub.local', token: 'tok', to: 'cfo', threadKey: 't1', body: 'B', dedupKey: 'd1',
+      fetchImpl: async () => {
+        calls += 1
+        if (calls === 1) return new Response('nope', { status: 503 })
+        return new Response(JSON.stringify({ ok: true, message: {
+          id: 'm-retry', seq: 2, fromSeat: 'ceo', toSeat: 'cfo', threadKey: 't1', kind: 'notice',
+          state: 'sent', body: 'B', createdAt: 1, updatedAt: 1,
+        } }), { status: 200 })
+      },
+    })
+    expect(calls).toBe(2)
+    expect(ok.id).toBe('m-retry')
+  })
+
   it('postHubNotice sends dedupKey/parentId and surfaces HTTP/invalid responses', async () => {
     const { postHubNotice } = await import('../../../packages/company-pack/src/host/company-node/hub-duty.ts')
     let body: Record<string, unknown> | undefined
@@ -209,4 +229,26 @@ describe('hub-duty 边界/校验分支', () => {
       fetchImpl: async () => new Response('{"ok":true,"message":[]}', { status: 200 }),
     })).rejects.toThrow(/Hub message response is invalid/)
   })
+  it('BUG-793: notice handler returning false keeps the cursor and retries', async () => {
+    store.postNotice({ from: 'cfo', to: 'ceo', threadKey: 't-retry', body: 'NOTICE-FOR-RETRY' })
+    let attempts = 0
+    const seen: string[] = []
+    const worker = startHubDutyWorker({
+      seat: 'ceo', hubUrl: server.url, token: 'ceo-token', pollWaitMs: 100,
+      consult: async () => ({ ok: true, text: 'SHOULD-NOT-RUN' }),
+      notice: (message) => {
+        attempts += 1
+        if (attempts === 1) return false
+        seen.push(message.id)
+        return true
+      },
+    })
+    try {
+      await waitFor(() => seen.length === 1)
+      expect(attempts).toBeGreaterThan(1)
+    } finally {
+      await worker.stop()
+    }
+  })
+
 })

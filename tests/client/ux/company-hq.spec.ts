@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+// 负例留证 2026-12-20：BUG-776 —— inbox 截断/不可读被静默当空四桶；改错误态提示后绿。
 /** Wave S3 全局总部 (`main` 面板 + `sidebar.panellist` + 内嵌培养会话) 单测。 */
 // 负例留证 2026-11-26：en 字典混入 CJK ⇒ company-hq.spec.ts BUG-308 用例红；清除后绿。BUG-308
 // 负例留证 2026-11-26：去掉 company-hq.tsx catch 后 `if (cancelled) return` 守卫 ⇒ BUG-348 用例红（卸载后清 storage key 并建孤儿会话）；还原后绿。BUG-348
@@ -4259,16 +4260,16 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
       expect(host.querySelector('[data-hq-chairman-pinned]')).not.toBeNull()
 
       // Bucket 2 non-waking duty correction
-      const toggleCorrect = host.querySelector('[data-hq-duty-correct-toggle="duty-done-1"]') as HTMLButtonElement
+      const toggleCorrect = host.querySelector('[data-hq-duty-correct-toggle="c-done"]') as HTMLButtonElement
       await act(async () => { toggleCorrect.click() })
-      const correctInput = host.querySelector('[data-hq-duty-correct-input="duty-done-1"]') as HTMLInputElement
+      const correctInput = host.querySelector('[data-hq-duty-correct-input="c-done"]') as HTMLInputElement
       await act(async () => {
         Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(correctInput, 'Revised cash range')
         correctInput.dispatchEvent(new Event('input', { bubbles: true }))
       })
-      const sendCorrect = host.querySelector('[data-hq-duty-correct-send="duty-done-1"]') as HTMLButtonElement
+      const sendCorrect = host.querySelector('[data-hq-duty-correct-send="c-done"]') as HTMLButtonElement
       await act(async () => { sendCorrect.click(); await Promise.resolve() })
-      expect(run).toHaveBeenCalledWith('/cultivation duty-correct duty-done-1 :: Revised cash range')
+      expect(run).toHaveBeenCalledWith('/cultivation duty-correct c-done :: Revised cash range')
 
       // Bucket 3 adopt
       const adoptBtn = host.querySelector('[data-hq-suggestion-adopt="rec-s1"]') as HTMLButtonElement
@@ -4407,6 +4408,11 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
       expect(startStarterMotion).toHaveBeenCalledWith(
         'ceo',
         expect.stringContaining('[deliverable: alpha-deal]'),
+        undefined,
+      )
+      expect(startStarterMotion).toHaveBeenCalledWith(
+        'ceo',
+        expect.stringContaining('[signoff-request: req-alpha]'),
         undefined,
       )
 
@@ -4614,14 +4620,14 @@ describe('2B-2 四桶分支补全', () => {
       expect(host.querySelector('[data-hq-bucket="pending-questions"]')?.textContent).toContain('Need owner')
 
       // toggle corrected item open then close (isCorrecting true arm)
-      await click(host.querySelector('[data-hq-duty-correct-toggle="duty-corr-1"]'))
-      expect(host.querySelector('[data-hq-duty-correct-input="duty-corr-1"]')).not.toBeNull()
-      await click(host.querySelector('[data-hq-duty-correct-toggle="duty-corr-1"]'))
-      expect(host.querySelector('[data-hq-duty-correct-input="duty-corr-1"]')).toBeNull()
+      await click(host.querySelector('[data-hq-duty-correct-toggle="c-corr"]'))
+      expect(host.querySelector('[data-hq-duty-correct-input="c-corr"]')).not.toBeNull()
+      await click(host.querySelector('[data-hq-duty-correct-toggle="c-corr"]'))
+      expect(host.querySelector('[data-hq-duty-correct-input="c-corr"]')).toBeNull()
 
       // reopen; Enter with empty text returns early; non-Enter/composing/229 are ignored
-      await click(host.querySelector('[data-hq-duty-correct-toggle="duty-corr-1"]'))
-      const corrInput = host.querySelector('[data-hq-duty-correct-input="duty-corr-1"]')
+      await click(host.querySelector('[data-hq-duty-correct-toggle="c-corr"]'))
+      const corrInput = host.querySelector('[data-hq-duty-correct-input="c-corr"]')
       await press(corrInput)
       await press(corrInput, { key: 'a' })
       await press(corrInput, { key: 'Enter', isComposing: true })
@@ -4630,9 +4636,9 @@ describe('2B-2 四桶分支补全', () => {
       await act(async () => { corrInput!.dispatchEvent(k229); await Promise.resolve() })
       expect(run).not.toHaveBeenCalled()
 
-      await setValue(host.querySelector('[data-hq-duty-correct-input="duty-corr-1"]'), 'Fix it')
+      await setValue(host.querySelector('[data-hq-duty-correct-input="c-corr"]'), 'Fix it')
       run.mockResolvedValueOnce({ ok: false as const, text: 'ERR-CORR' })
-      await click(host.querySelector('[data-hq-duty-correct-send="duty-corr-1"]'))
+      await click(host.querySelector('[data-hq-duty-correct-send="c-corr"]'))
       expect(host.textContent).toContain('ERR-CORR')
 
       // adopt error outcome
@@ -4667,6 +4673,123 @@ describe('2B-2 四桶分支补全', () => {
       hqStore.select('overview')
       await render()
       expect(host.textContent).toContain('ERR-SIGNOFF')
+    } finally {
+      await act(async () => { root.unmount() })
+      host.remove()
+    }
+  })
+})
+
+describe('2B round1 UI — BUG-776/794/795/781', () => {
+  it('收件箱错误态、slug 校验、多条 outbound suggestion 与 outbound 签字回执均可见', async () => {
+    const hqStore = createHqSectionStore()
+    const viewerSeatsStore = createViewerSeatsStore()
+    viewerSeatsStore.applyText(JSON.stringify({
+      enabled: true, self: 'cfo',
+      seats: {
+        ceo: { mode: 'remote', node: 'ceo-1', url: 'http://127.0.0.1:4100' },
+        cfo: { mode: 'local' },
+      },
+    }))
+    const run = vi.fn(async (_line: string) => ({ ok: true as const, text: 'ok' }))
+    const outboundInflight = JSON.stringify({
+      v: 1, lastNoticeSeq: 1,
+      dutyAnswered: [], suggestions: [], signoffRequests: [], corrections: [],
+      outboundSuggestions: [
+        { suggestionId: 'out-1', toSeat: 'ceo', localRecordId: 'r1', expectation: 'First', chairmanPinned: false, status: 'adopted', createdAt: 't1' },
+        { suggestionId: 'out-2', toSeat: 'ceo', localRecordId: 'r2', expectation: 'Second', chairmanPinned: false, status: 'sent', createdAt: 't2' },
+      ],
+      outboundSignoffs: [{
+        requestId: 'req-out', toSeat: 'ceo', line: 'Margin', summary: 'Approve alpha', deliverableSlug: 'alpha',
+        status: 'decided', decision: 'allowed-once', signoffPath: '.dsh-company/deliverables/alpha/signoffs/ceo.md',
+        createdAt: 't1', decidedAt: 't2',
+      }],
+    })
+    type InboxRead = { readonly ok: true; readonly eof: boolean; readonly text: string }
+      | { readonly ok: false; readonly reason: string }
+    let inboxResponse: InboxRead = { ok: true, eof: true, text: outboundInflight }
+    const readWorkspaceFile = vi.fn(async (_sid: SessionId, path: string) => {
+      if (path === '.dsh-company/collaboration-inbox.json') return inboxResponse
+      return { ok: false as const, reason: 'missing' }
+    })
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    const session = { id: 's-cfo' as SessionId, cwd: '/ws', blank: false, projectionValues: { agentPreset: 'cfo' } }
+    const render = async (): Promise<void> => {
+      await act(async () => {
+        root.render(createElement(CompanyHqPage, hqPageProps({
+          t: makeT(zh),
+          useHqSection: <S>(sel: (v: HqSection) => S) => sel(hqStore.store.getSnapshot()),
+          useAttentionItems: <S>(sel: (v: readonly unknown[]) => S) => sel([]),
+          selectSection: (s: HqSection) => { hqStore.select(s) },
+          returnToChat: vi.fn(),
+          openSession: vi.fn(),
+          useSessions: <S>(sel: (v: { byId: Record<string, unknown>; projectionsBySession: Record<string, unknown> }) => S) =>
+            sel({ byId: { 's-cfo': session }, projectionsBySession: {} }),
+          sessions: { retain: vi.fn(), create: vi.fn() },
+          cultivationFiles: emptyCultivationFiles(),
+          cultivationActions: () => ({ run }),
+          followEvents: async function* () {},
+          readLedger: vi.fn(async () => ({ ok: true as const, eof: true, text: '' })),
+          readCatalog: vi.fn(async () => ({ ok: true as const, eof: true, text: '' })),
+          readWorkspaceFile,
+          contextSources: vi.fn(emptyContextSources),
+          openContext: vi.fn(async () => ({ ok: true as const })),
+          openFinal: vi.fn(),
+          startupStore: createStartupStore(),
+          loadStartup: vi.fn(async () => {}),
+          saveStartup: vi.fn(async () => ({ ok: true as const })),
+          resetStartup: vi.fn(async () => ({ ok: true as const })),
+          viewerSeatsStore,
+          renderSlot: () => null,
+          SessionProvider: passthroughSessionProvider,
+        })))
+      })
+      await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)) })
+    }
+    try {
+      await render()
+      const outboundSignoff = host.querySelector('[data-hq-outbound-signoff="req-out"]')
+      expect(outboundSignoff?.textContent).toContain('已签：allowed-once')
+      expect(outboundSignoff?.textContent).toContain('.dsh-company/deliverables/alpha/signoffs/ceo.md')
+
+      hqStore.select('cultivation')
+      await render()
+      expect(host.querySelectorAll('[data-hq-outbound-suggestion="ceo"]')).toHaveLength(2)
+      expect(host.querySelectorAll('[data-hq-outbound-suggestion="ceo"]')[0]?.textContent).toContain('建议已采纳')
+      expect(host.querySelectorAll('[data-hq-outbound-suggestion="ceo"]')[1]?.textContent).toContain('已提建议（待对方处理）')
+
+      // BUG-776: truncated / unreadable inbox shows an explicit error instead of silently empty buckets
+      hqStore.select('overview')
+      await render()
+      inboxResponse = { ok: true, eof: false, text: outboundInflight }
+      await act(async () => { window.dispatchEvent(new Event('focus')) })
+      await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)) })
+      expect(host.querySelector('[data-hq-inbox-problem="truncated"]')).not.toBeNull()
+
+      // BUG-794: slug with a space is rejected before a command is sent
+      inboxResponse = { ok: true, eof: true, text: outboundInflight }
+      hqStore.select('cultivation')
+      await render()
+      const openForm = host.querySelector('[data-hq-request-signoff="ceo"]') as HTMLButtonElement
+      await act(async () => { openForm.click() })
+      const setInput = async (selector: string, value: string): Promise<void> => {
+        const input = host.querySelector(selector) as HTMLInputElement
+        await act(async () => {
+          Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, value)
+          input.dispatchEvent(new Event('input', { bubbles: true }))
+        })
+      }
+      await setInput('[data-hq-request-signoff-slug="ceo"]', 'alpha deal')
+      await setInput('[data-hq-request-signoff-line="ceo"]', 'Margin')
+      await setInput('[data-hq-request-signoff-summary="ceo"]', 'Approve')
+      const send = host.querySelector('[data-hq-request-signoff-send="ceo"]') as HTMLButtonElement
+      await act(async () => { send.click(); await Promise.resolve() })
+      expect(run).not.toHaveBeenCalled()
+      hqStore.select('overview')
+      await render()
+      expect(host.textContent).toContain('不能包含空格')
     } finally {
       await act(async () => { root.unmount() })
       host.remove()

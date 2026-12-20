@@ -1,6 +1,9 @@
 /**
  * 2B-4 company pulse host bridge: voluntary opt-in/out, metadata-only snapshot pulls,
  * fallback on Hub failure and refresh polling guard (only when enabled && pulseOptIn).
+ *
+ * 负例留证 2026-12-20：BUG-783（超时被长 signal 覆盖/重复 refresh）、BUG-784（opt-out 后旧 tick 写回 enabled）、
+ * BUG-786（opt-in pull 失败返回与 config 相反）、BUG-787（Hub 拒绝关闭仍报成功）、BUG-790（403/404 保留旧快照）。
  */
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -86,7 +89,9 @@ describe('2B-4 hub-pulse-sync', () => {
       hubUrl: 'http://hub.local',
       hubToken: 'tok',
       fetchImpl: async () => new Response('nope', { status: 500 }),
-    })).toEqual({ ok: true, enabled: false, syncWarning: 'HTTP 500' })
+    })).toEqual({ ok: false, code: 'hub-failed', message: 'HTTP 500' })
+    const stillOn = parseCollaborationSeats(readFileSync(join(failing, '.dsh-company/collaboration.json'), 'utf8'))
+    expect(stillOn.ok && stillOn.value.pulseOptIn).toBeUndefined()
 
     const throwing = workspace()
     expect(await setCompanyPulseOptIn({
@@ -95,7 +100,7 @@ describe('2B-4 hub-pulse-sync', () => {
       hubUrl: 'http://hub.local',
       hubToken: 'tok',
       fetchImpl: async () => { throw new Error('hub down') },
-    })).toEqual({ ok: true, enabled: false, syncWarning: 'hub down' })
+    })).toEqual({ ok: false, code: 'hub-failed', message: 'hub down' })
 
 
     const localOnly = workspace()
@@ -210,4 +215,89 @@ describe('2B-4 hub-pulse-sync', () => {
     expect(seenUrl).toBe('http://hub.local/pulse')
     expect(pulseFile(on)).toMatchObject({ enabled: true, finalDocs: 2 })
   })
+  it('BUG-783: refresh uses its own timeout and does not stack concurrent refreshes', async () => {
+    const ws = workspace({ ...HUB_CONFIG, pulseOptIn: true })
+    let calls = 0
+    const hang: Parameters<typeof refreshCompanyPulseIfEnabled>[0]['fetchImpl'] = (_url, init) => {
+      calls += 1
+      return new Promise((_resolve, reject) => {
+        init.signal?.addEventListener('abort', () => { reject(new Error('aborted')) })
+      })
+    }
+    const started = Date.now()
+    await expect(refreshCompanyPulseIfEnabled({
+      workspace: ws, hubUrl: 'http://hub.local', hubToken: 'tok', fetchImpl: hang, timeoutMs: 20,
+    })).rejects.toThrow()
+    expect(calls).toBe(1)
+    expect(Date.now() - started).toBeLessThan(1000)
+
+    const ws2 = workspace({ ...HUB_CONFIG, pulseOptIn: true })
+    let gateResolve: (response: Response) => void = () => {}
+    const gate = new Promise<Response>((resolve) => { gateResolve = resolve })
+    let fetches = 0
+    const fetchImpl = async (): Promise<Response> => { fetches += 1; return gate }
+    const first = refreshCompanyPulseIfEnabled({ workspace: ws2, hubUrl: 'http://hub.local', hubToken: 'tok', fetchImpl })
+    await refreshCompanyPulseIfEnabled({ workspace: ws2, hubUrl: 'http://hub.local', hubToken: 'tok', fetchImpl })
+    expect(fetches).toBe(1)
+    gateResolve(new Response(JSON.stringify({ pulse: { finalDocs: 1, seats: [] } }), { status: 200 }))
+    await first
+    expect(pulseFile(ws2).enabled).toBe(true)
+  })
+
+  it('BUG-784: an in-flight refresh returning after opt-out does not write enabled:true', async () => {
+    const ws = workspace({ ...HUB_CONFIG, pulseOptIn: true })
+    let release: (response: Response) => void = () => {}
+    const pending = new Promise<Response>((resolve) => { release = resolve })
+    const stale = refreshCompanyPulseIfEnabled({
+      workspace: ws, hubUrl: 'http://hub.local', hubToken: 'tok', fetchImpl: () => pending,
+    })
+    await new Promise(resolve => setTimeout(resolve, 10))
+    expect(await setCompanyPulseOptIn({
+      workspace: ws, enabled: false, hubUrl: 'http://hub.local', hubToken: 'tok',
+      fetchImpl: async () => new Response('{"ok":true}', { status: 200 }),
+    })).toEqual({ ok: true, enabled: false })
+    release(new Response(JSON.stringify({ pulse: { finalDocs: 9, seats: [] } }), { status: 200 }))
+    await stale
+    expect(pulseFile(ws).enabled).toBe(false)
+  })
+
+  it('BUG-786: Hub opt-in succeeded but snapshot pull fails → report enabled:true, config true', async () => {
+    const ws = workspace()
+    let n = 0
+    const result = await setCompanyPulseOptIn({
+      workspace: ws, enabled: true, hubUrl: 'http://hub.local', hubToken: 'tok',
+      fetchImpl: async () => {
+        n += 1
+        return n === 1 ? new Response('{"ok":true}', { status: 200 }) : new Response('no', { status: 503 })
+      },
+    })
+    expect(result).toEqual({ ok: true, enabled: true, syncWarning: 'HTTP 503' })
+    const cfg = parseCollaborationSeats(readFileSync(join(ws, '.dsh-company/collaboration.json'), 'utf8'))
+    expect(cfg.ok && cfg.value.pulseOptIn).toBe(true)
+    expect(pulseFile(ws).enabled).toBe(true)
+  })
+
+  it('BUG-787: pulse off hub failure returns error and leaves local opt-in true', async () => {
+    const ws = workspace({ ...HUB_CONFIG, pulseOptIn: true })
+    expect(await setCompanyPulseOptIn({
+      workspace: ws, enabled: false, hubUrl: 'http://hub.local', hubToken: 'tok',
+      fetchImpl: async () => new Response('down', { status: 503 }),
+    })).toEqual({ ok: false, code: 'hub-failed', message: 'HTTP 503' })
+    const cfg = parseCollaborationSeats(readFileSync(join(ws, '.dsh-company/collaboration.json'), 'utf8'))
+    expect(cfg.ok && cfg.value.pulseOptIn).toBe(true)
+  })
+
+  it('BUG-790: 403/404 from /pulse hides the enabled snapshot', async () => {
+    const ws = workspace({ ...HUB_CONFIG, pulseOptIn: true })
+    writeFileSync(join(ws, '.dsh-company/collaboration-pulse.json'), JSON.stringify({
+      v: 1, enabled: true, updatedAt: 'x', finalDocs: 7, seats: [{ seat: 'ceo', consults: 2, pending: 1 }],
+    }))
+    await expect(refreshCompanyPulseIfEnabled({
+      workspace: ws, hubUrl: 'http://hub.local', hubToken: 'tok',
+      fetchImpl: async () => new Response('forbidden', { status: 403 }),
+    })).rejects.toThrow('HTTP 403')
+    expect(pulseFile(ws).enabled).toBe(false)
+    expect(pulseFile(ws).finalDocs).toBe(0)
+  })
+
 })

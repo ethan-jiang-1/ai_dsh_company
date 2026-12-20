@@ -1,3 +1,4 @@
+// 负例留证 2026-12-20：BUG-780 —— 同 slug 多条开放签字请求只按 slug 命中第一条，requestId 预填未参与匹配。
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -418,4 +419,49 @@ describe('request_signoff matched-without-hub branch', () => {
     )
     expect(readCollaborationInbox(workspace).signoffRequests[0]?.status).toBe('decided')
   })
+  it('BUG-780: requestId in prefill 选中同 slug 的第二条请求，不误标第一条', async () => {
+    const workspace = mkdtempSync(join(tmpdir(), 'dsh-signoff-request-id-'))
+    roots.push(workspace)
+    mkdirSync(join(workspace, '.dsh-company'), { recursive: true })
+    writeCollaborationInbox(workspace, {
+      ...EMPTY_COLLABORATION_INBOX,
+      signoffRequests: [
+        { hubMessageId: 'msg-1', requestId: 'req-1', fromSeat: 'ceo', line: 'Margin line', summary: 'Approve A', deliverableSlug: 'alpha-deal', status: 'open', createdAt: '2026-12-19T00:00:00.000Z' },
+        { hubMessageId: 'msg-2', requestId: 'req-2', fromSeat: 'ceo', line: 'Margin line', summary: 'Approve B', deliverableSlug: 'alpha-deal', status: 'open', createdAt: '2026-12-19T00:00:01.000Z' },
+      ],
+    })
+    const notices: string[] = []
+    const registered: unknown[] = []
+    const ctx = new Context()
+    Object.assign(ctx, {
+      tools: { register: (definition: unknown) => { registered.push(definition); return () => {} } },
+      approval: { request: async () => 'allowed-once' },
+    })
+    registerSignoffTool(ctx, {
+      workspace,
+      hubCollaboration: {
+        self: 'cfo', hubUrl: 'http://hub.local', hubToken: 'tok',
+        fetchImpl: async (_url, init) => { notices.push(init.body ?? ''); return new Response(JSON.stringify({ ok: true, message: { id: 'n-1' } }), { status: 200 }) },
+      },
+    })
+    const signoff = registered.find(isCapturedSignoff)
+    if (signoff === undefined) throw new Error('request_signoff not registered')
+    await signoff.execute(
+      { line: 'Margin line', summary: '[deliverable: alpha-deal] Approve B', detail: 'B' },
+      {
+        agent: {
+          ctx: agentCtx('cfo'),
+          session: {
+            id: 'root-cfo',
+            readEvents: async () => [{ type: 'user/message', data: { content: [{ type: 'text', text: '[signoff-request: req-2] [deliverable: alpha-deal] Margin line: Approve B' }] } }],
+          },
+        },
+        signal: new AbortController().signal, callId: 'c-1',
+      },
+    )
+    const after = readCollaborationInbox(workspace)
+    expect(after.signoffRequests.map(item => item.status)).toEqual(['open', 'decided'])
+    expect(notices.some(raw => raw.includes('signoff-receipt') && raw.includes('req-2') && !raw.includes('req-1'))).toBe(true)
+  })
+
 })

@@ -30,7 +30,7 @@ import { startHubDocsBridge } from './hub-docs.ts'
 import { refreshCompanyPulseIfEnabled } from './hub-pulse-sync.ts'
 import { startOwnerAnswerRelay } from './owner-answer-relay.ts'
 import { updateCollaborationInbox } from './collaboration-inbox-store.ts'
-import { routeIncomingHubNotice } from './notice-router.ts'
+import { deliverPendingOwnerAnswers, routeIncomingHubNotice } from './notice-router.ts'
 import { encodeHubNoticePayload, upsertDutyAnsweredEntry } from '../../lib/company/collaboration-inbox.ts'
 import { COMPANY_HUB_TOKEN_ENV, COMPANY_NODE_TOKEN_ENV } from './provider.ts'
 import type { HubMessageView } from '../hub/hub-store.ts'
@@ -180,11 +180,17 @@ export function registerDutyConsultHost(ctx: Context, options: RegisterDutyConsu
               return reply
             },
             notice: (message) => {
-              routeIncomingHubNotice({
+              let lastInboxProblem = ''
+              return routeIncomingHubNotice({
                 workspace: options.ownerWorkspace,
                 self,
                 message,
-                deliverOwnerAnswer: (msg, text) => { deliverOwnerAnswerNotice(ctx, services, msg, text) },
+                deliverOwnerAnswer: (msg, text) => deliverOwnerAnswerNotice(ctx, services, msg, text),
+                onInboxProblem: (reason: string) => {
+                  if (reason === lastInboxProblem) return
+                  lastInboxProblem = reason
+                  companyLogger(ctx, 'company-node').warn(`company-node: collaboration inbox unreadable (${reason}); notice processing paused`)
+                },
               })
             },
             onError: (error: unknown) => {
@@ -201,6 +207,7 @@ export function registerDutyConsultHost(ctx: Context, options: RegisterDutyConsu
           seat: self,
           hubUrl: hub.url,
           token: hubToken,
+          workspace: options.ownerWorkspace,
           onError: (error: unknown) => {
             companyLogger(ctx, 'company-node').warn(`company-node: owner-answer relay failed: ${String(error)}`)
           },
@@ -239,6 +246,21 @@ export function registerDutyConsultHost(ctx: Context, options: RegisterDutyConsu
             clearInterval(timer)
           }
         }, 'company-node: hub pulse refresh')
+        scope.effect(() => {
+          const flush = (): void => {
+            try {
+              deliverPendingOwnerAnswers({
+                workspace: options.ownerWorkspace,
+                deliverOwnerAnswer: (msg, text) => deliverOwnerAnswerNotice(ctx, services, msg, text),
+              })
+            } catch (error: unknown) {
+              companyLogger(ctx, 'company-node').warn(`company-node: pending owner-answer retry failed: ${String(error)}`)
+            }
+          }
+          flush()
+          const timer = setInterval(flush, 3000)
+          return () => { clearInterval(timer) }
+        }, 'company-node: pending owner-answer retry')
         return
       }
       scope.effect(
@@ -277,13 +299,13 @@ function deliverOwnerAnswerNotice(
   services: DutyAgentServices,
   message: HubMessageView,
   text = message.body,
-): void {
+): boolean {
   const agent = services.agents.get(message.threadKey as SessionId)
   if (agent === undefined) {
     companyLogger(ctx, 'company-node').warn(
-      `company-node: owner-answer notice ${message.id} has no live requester session; not delivered`,
+      `company-node: owner-answer notice ${message.id} has no live requester session; queued for retry`,
     )
-    return
+    return false
   }
   agent.followup(createUserMessage({
     content: [{ type: 'text', text }],
@@ -294,4 +316,5 @@ function deliverOwnerAnswerNotice(
       summary: 'owner answered a duty question',
     },
   }))
+  return true
 }
