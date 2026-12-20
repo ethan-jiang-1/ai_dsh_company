@@ -1734,7 +1734,7 @@ describe('冒名通道与代笔 owner 覆盖', () => {
       const tool = registered[0]!
 
       const homeCheck = await tool.execute(
-        { action: 'check', path: '.dsh/.credentials.yaml' },
+        { action: 'check', path: '.dsh/secret-fixture.yaml' },
         { agent: { ctx, session: { header: { cwd: process.env.HOME ?? '/' } } } },
       ) as { ok: boolean }
       expect(homeCheck.ok).toBe(false)

@@ -194,9 +194,24 @@ interface ManifestValidation {
   readonly legacyVersion?: number
 }
 
-/** 校验 v3 身份形状；委托纯叶子模块 `bundle-manifest-check.ts`（单一事实源）。 */
+/** 校验 v3 身份形状；委托纯叶子模块 `bundle-manifest-check.ts` 并映射为既有中文错误文（BUG-256）。 */
 function validateBundleManifest(value: unknown, expectedPack?: PackMetadata): ManifestValidation {
-  return validateBundleManifestValue(value, expectedPack)
+  const result = validateBundleManifestValue(value, expectedPack)
+  if (result.ok) return result
+  switch (result.code) {
+    case 'not-object': return { ...result, error: '不是对象' }
+    case 'bad-version': return { ...result, error: `v 不是正整数（${String(result.versionDetail)}）` }
+    case 'unsupported-version': return { ...result, error: `manifest 版本 ${String(result.unsupportedVersion)} 高于本包支持的 ${String(BUNDLE_MANIFEST_VERSION)}` }
+    case 'legacy-v2': return { ...result, error: 'v2 身份待原地升级' }
+    case 'unsupported-exact-version': return { ...result, error: `不支持的 manifest 版本 ${String(result.versionDetail)}` }
+    case 'bad-id': return { ...result, error: 'id 缺失或不是安全的单段文件名' }
+    case 'missing-created-at': return { ...result, error: 'createdAt 缺失' }
+    case 'bad-created-at': return { ...result, error: 'createdAt 不是 ISO 往返日期' }
+    case 'missing-pack': return { ...result, error: 'pack.name/pack.version 缺失' }
+    case 'pack-mismatch': return { ...result, error: `pack 名称不匹配（manifest ${result.manifestPackLabel ?? ''}；当前 ${result.expectedPackLabel ?? ''}）` }
+    case 'bad-run-bundle': return { ...result, error: 'runBundle.schema 缺失或不是 1' }
+    default: return result
+  }
 }
 
 /** 读 manifest 状态；不存在/坏/更高版本/legacy 分开报。 */

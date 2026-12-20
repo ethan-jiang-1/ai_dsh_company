@@ -188,14 +188,21 @@ export function ensurePresentedLedger(companyHome: string, now: Date = new Date(
  * @param _slug - 保留的成品身份 slug（当前只用于调用方/导出，不参与 true 回退）。
  */
 export function presentedOf(ledger: PresentedLedger, path: string, _slug: string): boolean | null {
-  const byPath = ledger.paths[normalizeRel(path)]
+  const norm = normalizeRel(path)
+  const byPath = ledger.paths[norm]
   // 目录名在归档迁移中稳定：人工否决随目录延续，但不污染同 slug 的新成品（BUG-383）。
-  const dirMatch = /\.dsh-company\/deliverables(?:-archive)?\/([^/]+)\/final\.md$/.exec(normalizeRel(path))
+  const dirMatch = /\.dsh-company\/deliverables(?:-archive)?\/([^/]+)\/final\.md$/.exec(norm)
   const dirKey = dirMatch?.[1] ?? ''
   const veto = dirKey === '' ? undefined : ledger.dirVeto?.[dirKey]
   if (byPath === true) return veto === false ? false : true
   if (byPath === false) return false
   if (veto === false) return false
+  // 归档路径回查同名目录 live 路径的显式结论；绝不反向由 archive 点亮 live（BUG-801）。
+  if (dirKey !== '' && norm.startsWith(`${RUN_BUNDLE_PATHS.archive}/`)) {
+    const liveByPath = ledger.paths[`${RUN_BUNDLE_PATHS.deliverables}/${dirKey}/final.md`]
+    if (liveByPath === true) return true
+    if (liveByPath === false) return false
+  }
   // 兼容升级前账本（无 dirSlugs 时把 slugs 视作目录名集）；新账本按完整目录名 dirKey 精确延续归档，防不同日期诱饵串染（BUG-801）。
   if (dirMatch === null) return null
   if (ledger.dirSlugs === undefined) {
@@ -327,14 +334,14 @@ export function applyAuditToLedger(
   let next: PresentedLedger = { ...base, schema: 1, updatedAt: now.toISOString(), paths, slugs: base.slugs }
   const rootRel = rel.startsWith(`${RUN_BUNDLE_PATHS.archive}/`) ? RUN_BUNDLE_PATHS.archive : RUN_BUNDLE_PATHS.deliverables
   const dirName = rel.split('/').slice(-2)[0] ?? ''
-  const dirSlug = slugFromDirName(dirName)
   if (presented) {
     const slug = presentedSlugOf(companyHome, rootRel, dirName)
     if (slug !== '') {
       next = {
         ...next,
         slugs: { ...next.slugs, [slug]: true },
-        ...(dirSlug === '' ? {} : { dirSlugs: Object.assign({}, next.dirSlugs, { [dirSlug]: true }) }),
+        // BUG-801：与 mergePresented / presentedOf 同口径，dirSlugs 存完整目录名防不同日期诱饵串染。
+        ...(dirName === '' ? {} : { dirSlugs: Object.assign({}, next.dirSlugs, { [dirName]: true }) }),
       }
     }
     if (dirName !== '' && next.dirVeto !== undefined && dirName in next.dirVeto) {

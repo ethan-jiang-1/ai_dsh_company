@@ -333,9 +333,9 @@ describe('公司角色的工作区读围栏（判据）', () => {
     expect(fenceVerdict({ ...base, tool: 'mcp__playwright-mcp__browser_evaluate', args: { function: '() => document.title' } })).toEqual({ kind: 'allow' })
   })
 
-  // 负例留证 2026-12-20：BUG-797 —— `FENCED_TOOL_KEYS`/`MUTATING_TOOLS` 漏掉 Playwright MCP 文件参数工具
+  // 负例留证 2026-12-20：BUG-797 —— `FENCED_TOOL_KEYS`/`MUTATING_TOOLS` 漏掉 pw-mcp 文件参数工具
   //   及省略 filename 仍写 outputDir 的工具 ⇒ 写宿主权威文件、越界上传与默认写工具均放行（红）；按前缀与写参/默认写工具集纳入围栏后绿。
-  it('BUG-797：Playwright MCP core 文件读写工具受围栏与 host-owned 写保护约束', () => {
+  it('BUG-797：pw-mcp core 文件读写工具受围栏与 host-owned 写保护约束', () => {
     expect(fenceVerdict({
       ...base,
       tool: 'mcp__playwright-mcp__browser_network_request',

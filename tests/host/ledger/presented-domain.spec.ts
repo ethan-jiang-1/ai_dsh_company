@@ -244,7 +244,8 @@ describe('presented domain v3', () => {
 
     const t1 = await auditLedger(env.workspace, store, alphaFinal, true)
     expect(t1.ledger?.slugs['custom-alpha']).toBe(true)
-    expect(t1.ledger?.dirSlugs?.alpha).toBe(true)
+    // BUG-801：dirSlugs 改存完整目录名以防止不同日期同后缀诱饵相互污染。
+    expect(t1.ledger?.dirSlugs?.[dir]).toBe(true)
 
     const f1 = await auditLedger(env.workspace, store, alphaFinal, false)
     expect(f1.ledger?.dirVeto?.[dir]).toBe(false)
@@ -252,13 +253,13 @@ describe('presented domain v3', () => {
     // 再触发另一个交付物 recordLedger，不得抹除 alpha 的 dirVeto 与 dirSlugs
     const r2 = await recordLedger(store, { paths: [betaFinal], slugs: ['beta'] })
     expect(r2.ledger?.dirVeto?.[dir]).toBe(false)
-    expect(r2.ledger?.dirSlugs?.alpha).toBe(true)
+    expect(r2.ledger?.dirSlugs?.[dir]).toBe(true)
 
     const persisted = store.read()
     expect(persisted.status).toBe('ok')
     if (persisted.status === 'ok') {
       expect(persisted.ledger.dirVeto?.[dir]).toBe(false)
-      expect(persisted.ledger.dirSlugs?.alpha).toBe(true)
+      expect(persisted.ledger.dirSlugs?.[dir]).toBe(true)
     }
   })
 

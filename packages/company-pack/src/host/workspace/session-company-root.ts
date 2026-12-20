@@ -11,7 +11,7 @@
  *
  * 判据（从严到宽，命中即返回）：
  * 1. `cwd` 是危险落点（`/`、OS home、系统临时根）→ 拒绝；
- * 2. `cwd` 自身或其最近祖先带 `.dsh-company/bundle.json`（host 身份清单）→ 该盘根；
+ * 2. `cwd` 自身或其最近带 `.dsh-company/bundle.json` 的盘根（若更外层祖先存在损坏或更高版本 manifest，则优先取最外层受阻根，BUG-826）；
  * 3. `cwd` 在 boot workspace 内 → boot 盘根（子目录会话锚回启动盘，BUG-676 的不可变锚点语义）；
  * 4. `cwd` 自身是**已初始化**公司盘（`.dsh-company/kb` 普通目录；兼容 bundle 前/合成盘）→ 自身；
  * 5. 其余 → `none`（调用方必须 fail-closed；不再回退任意 cwd）。
@@ -20,7 +20,8 @@
  * `targetWorkspaceWriteBlockReason`）、不判 symlink 逃逸（路径消费方各自 `resolvePhysicalPath`）。
  */
 import { dirname, join } from 'node:path'
-import { isInside, plainFileProblem } from '../fs/safe-file.ts'
+import { isInside, plainFileProblem, readFileInsideState } from '../fs/safe-file.ts'
+import { validateBundleManifestValue } from '../run-bundle/bundle-manifest-check.ts'
 import { canonicalPath, hasSafeCompanyRoot } from '../run-bundle/paths.ts'
 import { isDangerousRoot } from './dangerous-roots.ts'
 
@@ -40,17 +41,35 @@ function isPlainFile(dir: string, target: string): boolean {
   return plainFileProblem(dir, target) === null
 }
 
-/** 从 `start` 向上找**最外层**带 `.dsh-company/bundle.json` 的盘根（含自身）；遇危险根即止（BUG-826）。 */
+function isUnsupportedOrUnparseableBundle(root: string): boolean {
+  const read = readFileInsideState(root, join(root, '.dsh-company', 'bundle.json'))
+  if (read.kind !== 'text') return read.kind !== 'missing'
+  try {
+    const parsed: unknown = JSON.parse(read.text)
+    return validateBundleManifestValue(parsed).unsupportedVersion !== undefined
+  } catch {
+    return true
+  }
+}
+
+/**
+ * 从 `start` 向上找最近带 `.dsh-company/bundle.json` 的盘根（保留 BUG-757 独立子盘不遭正常父盘劫持）；
+ * 若更外层祖先存在不可解析或更高版本 manifest（如 v: 99），则优先锚回最外层受阻根（BUG-826）。
+ */
 function findBundleRoot(start: string): string | undefined {
   let cursor = canonicalPath(start)
-  let outermost: string | undefined
+  let nearest: string | undefined
+  let outermostBlocked: string | undefined
   while (cursor !== '' && !isDangerousRoot(cursor)) {
-    if (isPlainFile(cursor, join(cursor, '.dsh-company', 'bundle.json'))) outermost = cursor
+    if (isPlainFile(cursor, join(cursor, '.dsh-company', 'bundle.json'))) {
+      if (nearest === undefined) nearest = cursor
+      if (isUnsupportedOrUnparseableBundle(cursor)) outermostBlocked = cursor
+    }
     const parent = dirname(cursor)
     if (parent === cursor) break
     cursor = parent
   }
-  return outermost
+  return outermostBlocked ?? nearest
 }
 
 /**

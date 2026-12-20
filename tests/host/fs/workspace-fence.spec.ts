@@ -752,9 +752,9 @@ describe('接线面的派生与失效面（覆盖补洞）', () => {
     expect((await noEnumFence.runTool('schedule_list', {})).kind).toBe('deny')
   })
 
-  // 负例留证 2026-12-20：BUG-797 —— 真 ToolRuntime 下 Playwright MCP 写调用未检查 `sandboxPolicy` `read-only` 模式，
+  // 负例留证 2026-12-20：BUG-797 —— 真 ToolRuntime 下 pw-mcp 写调用未检查 `sandboxPolicy` `read-only` 模式，
   //   且工作区内指向盘外的软链经 `browser_file_upload`/`browser_drop` 放行（红）。
-  it('BUG-797：read-only 沙箱拒绝 Playwright MCP 写调用，且拒绝软链越界 upload/drop', async () => {
+  it('BUG-797：read-only 沙箱拒绝 pw-mcp 写调用，且拒绝软链越界 upload/drop', async () => {
     const linkPath = join(ws, 'pw-escape-link.txt')
     symlinkSync(join(other, 'ledger.md'), linkPath)
     const roFence = await mount({
