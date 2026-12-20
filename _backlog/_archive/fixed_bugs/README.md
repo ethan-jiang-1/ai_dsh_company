@@ -1,6 +1,6 @@
 # fixed_bugs/ · 已修复缺陷卡（L0 热池）
 
-从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 118 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
+从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 119 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
 
 ## L0 热池清单（按编号倒序）
 
@@ -22,6 +22,7 @@
 | [BUG-818](BUG-818-hub-docs-put-response-envelope-unwrapped-breaks-every-push.md) | 已修 | 2026-12-20 | BUG-818：`hub-docs` 未解包 `PUT /docs` 信封致必报错 |
 | [BUG-817](BUG-817-signoff-tool-ignores-cwd-allows-subagent-overwrite-and-8turn-stale-id.md) | 已修 | 2026-12-20 | BUG-817：`request_signoff` 漏 `cwd`/允子代覆写/扫 8 轮 |
 | [BUG-816](BUG-816-tracked-secrets-gate-blind-to-real-repo-credentials.md) | 已修 | 2026-12-20 | BUG-816：`tracked-secrets` 与 `security-scan` 对仓内真实凭据名、未加引号 `.env` 与非 `content/` 私钥完全失明 |
+| [BUG-815](BUG-815-dockerfile-never-builds-vendor-dsh-artifacts-clean-clone-fails.md) | 已修 | 2026-12-20 | BUG-815：`Dockerfile` 从未构建 `vendor/dsh` 产物与前端静态包，干净 clone 构建必败 |
 | [BUG-814](BUG-814-caddy-tls-omits-secure-cookie-rewrite-and-hsts.md) | 已修 | 2026-12-20 | BUG-814：S4-Cloud Caddy TLS 代理缺少 `Set-Cookie` `; Secure` 重写与 HSTS，30 天 Cookie 可明文泄露 |
 | [BUG-813](BUG-813-four-executive-presets-omit-worker-agent-preset-bypass-tool-diet.md) | 已修 | 2026-12-20 | BUG-813：四个高管 preset（`vp-sales`/`coo`/`cfo`/`cmo`）遗漏 `agentPreset: worker`，子工继承全权高管面 |
 | [BUG-812](BUG-812-duty-session-hijacks-primary-session-and-collapses-multinode-ui.md) | 已修 | 2026-12-20 | BUG-812：`duty-*` 会话劫持 `primarySession`、`viewerSeatsStore` 与 `pickBaseSessionId`，崩溃多节点 HQ 视图 |

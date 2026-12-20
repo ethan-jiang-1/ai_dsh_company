@@ -8,19 +8,7 @@
 
 ## 活跃清单
 
-| 缺陷卡 | 严重级 | 状态 | 一句话 |
-|---|---|---|---|
-| [BUG-815](BUG-815-dockerfile-never-builds-vendor-dsh-artifacts-clean-clone-fails.md) | P0 | 修复已落地 | 修复已入 `92a42ac7`（盲审 0 blocker）；待 Docker daemon 在线实跑镜像构建后归档 |
-
-### 修复交接（2026-12-20 A–E 批次）
-
-| 组 | 卡 | 共同根因 | 修法 | 顺序 | 证据 |
-|---|---|---|---|---|---|
-| A | BUG-797..803, 809, 825..827 | 物理驻留/根锚点/写闸多头实现；围栏与 `tool-diet` 漏新面 | 逐段 `lstat`+最外层根锚点+写闸+`RUN_BUNDLE_PATHS`+围栏/MCP/`schedule_*`/具名派生/`prd-gate` | 1 | `c0f42685` + `f7f253c8`（已归档） |
-| B | BUG-804, 805, 807, 808, 810, 811, 817..824 | Hub 鉴权/纪元/租约/outbox/值班守卫与 `hub-docs` 边界缺口 | `dedupKey` 绑定/长轮询复核/`lease_until`/顶层 `hubInstanceId`/fail-closed/Host 值班守卫/`payload.doc` | 2 | `9bd4117a`（已归档） |
-| C | BUG-812, 828, 829 | 客户端 `duty-*` 投影反向、异步竞态与参数拼接 | `isDutySessionId` 统一分流/`viewerSeatsStore` reset/ref 锁/分隔符校验/`leadOf`/归档 `path` | 3 | `ddeaec6a`（已归档） |
-| D | BUG-813, 816, 831 | 4 高管漏 `agentPreset: worker`；门禁正则与 `pre-push` 盲区 | 补 `worker`/`tracked-secrets` 扩面/`js-yaml` 配置门禁/`asset-lanes` 补 `typecheck` 与 spec | 4 | `967ded40`（已归档） |
-| E | BUG-806, 814, 815, 830 | 容器依赖暖机产物、TLS 缺 `Secure`/HSTS、轮换与备份非原子 | `Dockerfile`+`.dockerignore`+`setup` SHA/Linux `bin/`/`Caddyfile`/轮换递增 `seatEpoch`/原子恢复备份/`team.ts` | 5 | `92a42ac7`（806/814/830 已归档；815 待 Docker 验收） |
+（当前无活跃缺陷卡）
 
 > 本页仅登记活跃缺陷卡、单调编号水位与建卡模板（受 `doc-budget` 活跃索引上限约束）；已修与撤回缺陷清单见 [`_archive/fixed_bugs/`](../_archive/fixed_bugs/README.md)，挂起缺陷见 [`_archive/suspended_bugs/`](../_archive/suspended_bugs/README.md)，历史批次记录与已剪枝 L2 原文按需运行 `pnpm backlog:history -- BUG-NNN+`。
 
