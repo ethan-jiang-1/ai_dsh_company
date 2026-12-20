@@ -743,6 +743,30 @@ describe('成品索引是派生面：presented 必须与盘上 final.md 对账',
       rmSync(root, { recursive: true, force: true })
     }
   })
+
+  // 负例留证 2026-12-20：BUG-801 —— `presentedFromEvent` 收录 archive 且 `dirSlugs` 剥日期前缀
+  //   ⇒ 归档或不同日期诱饵给未呈交活交付物盖 `presented: true`（红）。
+  it('BUG-801：deliverables-archive 与不同日期同后缀目录不得点亮未呈交活交付物', () => {
+    const root = workspace()
+    try {
+      const archDir = `${RUN_BUNDLE_PATHS.archive}/2026-12-20-deal`
+      mkdirSync(join(root, archDir), { recursive: true })
+      writeFileSync(join(root, archDir, 'final.md'), '# final\n')
+      const archObs = presentedFromEvent({ data: { files: [{ path: join(root, archDir, 'final.md') }] } }, root)
+      expect([...archObs.paths]).toEqual([])
+      expect([...archObs.slugs]).toEqual([])
+
+      const decoyRel = `${RUN_BUNDLE_PATHS.deliverables}/2026-01-01-deal/final.md`
+      const victimRel = `${RUN_BUNDLE_PATHS.deliverables}/2026-12-20-deal/final.md`
+      const ledger = mergePresented(emptyPresentedLedger(), { paths: [decoyRel], slugs: ['deal'] })
+      expect(presentedOf(ledger, decoyRel, 'deal')).toBe(true)
+      expect(presentedOf(ledger, victimRel, 'deal')).toBeNull()
+      // 同一完整目录名归档迁出仍延续 true
+      expect(presentedOf(ledger, `${RUN_BUNDLE_PATHS.archive}/2026-01-01-deal/final.md`, 'deal')).toBe(true)
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
 })
 
 // 负例留证 2026-12-14：BUG-704/707 —— mergePresented 把 false 翻 true、byPath 优先于 dirVeto、

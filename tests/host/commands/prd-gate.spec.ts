@@ -1013,4 +1013,21 @@ describe('交付闸门覆盖率补钉', () => {
       rmSync(outside, { recursive: true, force: true })
     }
   })
+
+  // 负例留证 2026-12-20：BUG-801 —— `prd-gate` 忽略 `deliverables-archive/` ⇒ 归档目录 `final.md` 绕过门禁放行（红）。
+  it('BUG-801：present 指向 deliverables-archive 不得绕过 prd-gate', () => {
+    const ws = mkdtempSync(join(tmpdir(), 'prd-gate-arch-'))
+    try {
+      const arch = join(ws, '.dsh-company/deliverables-archive/2026-12-20-deal')
+      mkdirSync(arch, { recursive: true })
+      writeFileSync(join(arch, 'final.md'), '# Final\n')
+      const verdict = gateToolCall(
+        present(ws, '.dsh-company/deliverables-archive/2026-12-20-deal/final.md'),
+        { check: validateProductDocs, readFile: readCompanyFileAt },
+      )
+      expect(verdict?.kind).toBe('deny')
+    } finally {
+      rmSync(ws, { recursive: true, force: true })
+    }
+  })
 })

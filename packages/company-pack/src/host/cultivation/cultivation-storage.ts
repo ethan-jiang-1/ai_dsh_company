@@ -14,6 +14,7 @@
  *
  * keyless 判据 = `tests/host/cultivation/cultivation-maintenance.spec.ts` 与 `revoke-journal.spec.ts`（命令行为经 `CultivationStorage` 观察同一面）。
  */
+import { plainDirectoryProblem } from '../fs/safe-file.ts'
 import { assertCompanyWritesAllowed } from '../run-bundle/write-gate.ts'
 import { ensureCompanyDir } from '../run-bundle/company-root.ts'
 import {
@@ -295,13 +296,15 @@ function recordsArchiveDirOf(recordsDir: string): string {
   return join(dirname(recordsDir), 'records-archive')
 }
 
-/** 记录的物理文件：live 优先，其次 records-archive/（BUG-711：归档不等于消失）。 */
+/** 记录的物理文件：live 优先，其次 records-archive/（BUG-711；BUG-800 校验归档目录驻留且非软链）。 */
 function recordFileOf(recordsDir: string, id: string): string | null {
   const live = recordPath(recordsDir, id)
   if (live === null) return null
   const liveInfo = lstatOrNull(live)
   if (liveInfo !== null && !liveInfo.isSymbolicLink() && liveInfo.isFile()) return live
-  const archived = join(recordsArchiveDirOf(recordsDir), `${id}.md`)
+  const archiveDir = recordsArchiveDirOf(recordsDir)
+  if (plainDirectoryProblem(dirname(recordsDir), archiveDir) !== null) return null
+  const archived = join(archiveDir, `${id}.md`)
   const archivedInfo = lstatOrNull(archived)
   return archivedInfo !== null && !archivedInfo.isSymbolicLink() && archivedInfo.isFile() ? archived : null
 }
@@ -338,7 +341,15 @@ function loadRecords(
   const records: CultivationRecord[] = []
   const seen = new Set<string>()
   let broken = readRecordsFrom(recordsDir, seen, records)
-  if (includeArchive) broken += readRecordsFrom(recordsArchiveDirOf(recordsDir), seen, records)
+  if (includeArchive) {
+    const archiveDir = recordsArchiveDirOf(recordsDir)
+    const archiveProblem = plainDirectoryProblem(dirname(recordsDir), archiveDir)
+    if (archiveProblem === null) {
+      broken += readRecordsFrom(archiveDir, seen, records)
+    } else if (archiveProblem !== 'missing') {
+      broken += 1
+    }
+  }
   return { records, broken, reachable: true }
 }
 
@@ -354,6 +365,9 @@ export function applyRecordUpdates(text: string, updates: Readonly<Record<string
   if (match === null) return null
   const lines = (match[1] ?? '').split('\n')
   for (const [key, value] of Object.entries(updates)) {
+    if (/[\r\n\0]/.test(key) || /[\r\n\0]/.test(value)) {
+      throw new Error(`Refusing frontmatter field with newline or control character: ${key}`)
+    }
     const indices = lines.flatMap((line, index) => (line.startsWith(`${key}:`) ? [index] : []))
     if (indices.length === 0) {
       lines.push(`${key}: ${value}`)

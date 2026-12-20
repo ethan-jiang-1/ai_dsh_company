@@ -59,8 +59,7 @@ function parseEntry(value: unknown): HubNoticeOutboxEntry | undefined {
 
 export function readHubNoticeOutbox(workspace: string): readonly HubNoticeOutboxEntry[] {
   if (workspace.trim() === '') return []
-  const root = join(workspace, '.dsh-company')
-  const read = readFileInsideState(root, join(root, 'collaboration-notice-outbox.json'))
+  const read = readFileInsideState(workspace, join(workspace, '.dsh-company', 'collaboration-notice-outbox.json'))
   if (read.kind !== 'text') return []
   let parsed: unknown
   try {

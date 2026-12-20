@@ -47,7 +47,7 @@ function readCollaboration(workspace: string): {
   readonly root: string
 } {
   const root = join(workspace, '.dsh-company')
-  const read = readFileInsideState(root, join(root, 'collaboration.json'))
+  const read = readFileInsideState(workspace, join(root, 'collaboration.json'))
   if (read.kind === 'missing') return { parsed: { ok: false, error: 'missing' }, root }
   if (read.kind === 'unsafe') return { parsed: { ok: false, error: 'unsafe' }, root }
   return { parsed: parseCollaborationSeats(read.text), root }
@@ -64,8 +64,7 @@ export async function setCompanyPulseOptIn(options: {
   if (!parsed.ok) {
     // Preserve the previous distinction: a missing file is the legacy single-host
     // case while an unreadable/malformed existing file is corruption.
-    const root = join(options.workspace, '.dsh-company')
-    const read = readFileInsideState(root, join(root, 'collaboration.json'))
+    const read = readFileInsideState(options.workspace, join(options.workspace, '.dsh-company', 'collaboration.json'))
     return { ok: false, code: read.kind === 'missing' ? 'single-host' : 'corrupt' }
   }
   if (!parsed.value.enabled) return { ok: false, code: 'single-host' }

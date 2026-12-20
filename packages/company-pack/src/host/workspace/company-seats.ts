@@ -21,8 +21,7 @@ export const COMPANY_SEATS_FILE = 'collaboration.json'
 /** Read one workspace's seat routing; empty workspace or missing file = legacy. */
 export function createCompanySeatsService(workspace: string): CompanySeatsService {
   if (workspace === '') return legacyService()
-  const root = join(workspace, '.dsh-company')
-  const read = readFileInsideState(root, join(root, COMPANY_SEATS_FILE))
+  const read = readFileInsideState(workspace, join(workspace, '.dsh-company', COMPANY_SEATS_FILE))
   if (read.kind === 'missing') return legacyService()
   if (read.kind === 'unsafe') return invalidService(`collaboration.json unavailable: ${read.reasonZh}`)
   const parsed = parseCollaborationSeats(read.text)

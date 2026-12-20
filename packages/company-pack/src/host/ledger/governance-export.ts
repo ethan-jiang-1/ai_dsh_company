@@ -11,6 +11,7 @@
 import { cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { assertCompanyWritesAllowed } from '../run-bundle/write-gate.ts'
+import { plainDirectoryProblem } from '../fs/safe-file.ts'
 import { targetWorkspaceWriteBlockReason } from '../run-bundle/bundle-manifest.ts'
 import { ensureCompanyRoot, readCompanyText } from '../run-bundle/company-root.ts'
 import { randomUUID } from 'node:crypto'
@@ -102,6 +103,15 @@ export function exportGovernance(options: {
     return { methods: false, ledger: false, warnings: ['target workspace is write-blocked (corrupt or newer bundle.json); governance export skipped'] }
   }
   const exportRoot = join(root, 'exports')
+  // BUG-827：exports 目录自身为软链/非目录时拒绝沿用或替换，防止将工作区外文件实体化拷入模型可读域。
+  const exportProblem = plainDirectoryProblem(root, exportRoot)
+  if (exportProblem !== null && exportProblem !== 'missing') {
+    return {
+      methods: false,
+      ledger: false,
+      warnings: [`exports directory is unsafe (${exportProblem}); carryover and swap skipped`],
+    }
+  }
   const staging = `${exportRoot}.tmp-${String(process.pid)}-${randomUUID()}`
   let methods = false
   let ledger = false

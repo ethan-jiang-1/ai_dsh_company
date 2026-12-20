@@ -39,6 +39,15 @@ export type RecoverRevokeResult =
 
 export const pendingRevokePath = (companyRoot: string): string => join(companyRoot, RUN_BUNDLE_PATHS.cultivation, '.pending-revoke.json')
 
+const ISO_TIMESTAMP_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?(?:Z|[+-]\d{2}:\d{2})$/
+const SAFE_RECORD_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,160}$/
+
+function isSingleLineIso(value: unknown): value is string {
+  return typeof value === 'string'
+    && ISO_TIMESTAMP_RE.test(value)
+    && Number.isFinite(Date.parse(value))
+}
+
 export function readPendingRevoke(companyRoot: string): PendingRevoke | null {
   const text = readCompanyText(companyRoot, `${RUN_BUNDLE_PATHS.cultivation}/.pending-revoke.json`)
   if (text === undefined) return null
@@ -46,11 +55,11 @@ export function readPendingRevoke(companyRoot: string): PendingRevoke | null {
     const raw: unknown = JSON.parse(text)
     if (!isRecord(raw) || raw.schema !== 1) return null
     if (typeof raw.role !== 'string' || typeof raw.slug !== 'string') return null
-    if (typeof raw.revokedAt !== 'string' || typeof raw.createdAt !== 'string') return null
+    if (!isSingleLineIso(raw.revokedAt) || typeof raw.createdAt !== 'string' || /[\r\n\0]/.test(raw.createdAt)) return null
     if (!Array.isArray(raw.records)) return null
     const records: PendingRevokeRecord[] = []
     for (const entry of raw.records) {
-      if (!isRecord(entry) || typeof entry.id !== 'string' || typeof entry.text !== 'string') return null
+      if (!isRecord(entry) || typeof entry.id !== 'string' || !SAFE_RECORD_ID_RE.test(entry.id) || typeof entry.text !== 'string') return null
       records.push({ id: entry.id, text: entry.text })
     }
     return {

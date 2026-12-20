@@ -16,7 +16,9 @@ import {
   fenceVerdict,
   fencedPathsOf,
   hostOwnedWorkspaceWrite,
+  isMutatingToolCall,
 } from '../../../packages/company-pack/src/host/fs/workspace-fence-rules.ts'
+import { RUN_BUNDLE_PATHS } from '../../../packages/company-pack/src/lib/shared/run-bundle-paths.ts'
 
 const root = mkdtempSync(join(tmpdir(), 'workspace-fence-'))
 const ws = join(root, 'company-workspace')
@@ -329,6 +331,93 @@ describe('公司角色的工作区读围栏（判据）', () => {
       expect(fenceVerdict({ ...base, isCompanySession: false, tool, args: { code: 'async (page) => 1' } })).toEqual({ kind: 'allow' })
     }
     expect(fenceVerdict({ ...base, tool: 'mcp__playwright-mcp__browser_evaluate', args: { function: '() => document.title' } })).toEqual({ kind: 'allow' })
+  })
+
+  // 负例留证 2026-12-20：BUG-797 —— `FENCED_TOOL_KEYS`/`MUTATING_TOOLS` 漏掉 Playwright MCP 文件参数工具
+  //   及省略 filename 仍写 outputDir 的工具 ⇒ 写宿主权威文件、越界上传与默认写工具均放行（红）；按前缀与写参/默认写工具集纳入围栏后绿。
+  it('BUG-797：Playwright MCP core 文件读写工具受围栏与 host-owned 写保护约束', () => {
+    expect(fenceVerdict({
+      ...base,
+      tool: 'mcp__playwright-mcp__browser_network_request',
+      args: { index: 1, part: 'request-body', filename: '.dsh-company/startup.json' },
+    }).kind).toBe('deny')
+    expect(fenceVerdict({
+      ...base,
+      tool: 'mcp__playwright-mcp__browser_file_upload',
+      args: { paths: ['/etc/passwd'] },
+    }).kind).toBe('deny')
+    expect(fenceVerdict({
+      ...base,
+      tool: 'mcp__playwright-mcp__browser_drop',
+      args: { paths: ['/etc/hosts'] },
+    }).kind).toBe('deny')
+    expect(fenceVerdict({
+      ...base,
+      tool: 'mcp__playwright-mcp__browser_network_requests',
+      args: { filename: join(base.cwd, '../outside.txt') },
+    }).kind).toBe('deny')
+    expect(fenceVerdict({
+      ...base,
+      tool: 'mcp__playwright-mcp__browser_network_request',
+      args: { index: 1, part: 'request-body', filename: '.dsh-company/deliverables/m1/drafts/notes.md' },
+    }).kind).toBe('allow')
+    expect(isMutatingToolCall('mcp__playwright-mcp__browser_network_request', { filename: '   ' })).toBe(true)
+    expect(fencedPathsOf('mcp__playwright-mcp__browser_network_request', { filename: '   ' })).toEqual(['   '])
+    for (const tool of [
+      'mcp__playwright-mcp__browser_take_screenshot',
+      'mcp__playwright-mcp__browser_pdf_save',
+      'mcp__playwright-mcp__browser_storage_state',
+      'mcp__playwright-mcp__browser_start_tracing',
+      'mcp__playwright-mcp__browser_start_video',
+      'mcp__playwright-mcp__browser_stop_video',
+    ]) {
+      expect(isMutatingToolCall(tool, {}), tool).toBe(true)
+      expect(fenceVerdict({ ...base, anchorRoot: undefined, cwd: undefined, denyWhenUnanchored: true, tool, args: {} }).kind, tool).toBe('deny')
+    }
+  })
+
+  // 负例留证 2026-12-20：BUG-799 —— `HOST_OWNED_WRITE_FILES` 漏掉 5 个权威状态文件与 `.pending-revoke.json`
+  //   ⇒ 模型直写全部放行（红）；从 `RUN_BUNDLE_PATHS` 收口补齐后绿。
+  it('BUG-799：host 权威状态 JSON 与 `.pending-revoke.json` 全部拒绝模型直写', () => {
+    const authorityFiles = [
+      RUN_BUNDLE_PATHS.manifest,
+      RUN_BUNDLE_PATHS.startup,
+      RUN_BUNDLE_PATHS.startupOptions,
+      RUN_BUNDLE_PATHS.collaboration,
+      RUN_BUNDLE_PATHS.collaborationInbox,
+      RUN_BUNDLE_PATHS.collaborationPulse,
+      RUN_BUNDLE_PATHS.catalog,
+      RUN_BUNDLE_PATHS.presented,
+      `${RUN_BUNDLE_PATHS.root}/collaboration-notice-outbox.json`,
+      `${RUN_BUNDLE_PATHS.cultivation}/.pending-revoke.json`,
+    ]
+    for (const rel of authorityFiles) {
+      expect(fenceVerdict({ ...base, tool: 'write', args: { file_path: rel, content: '{}' } }).kind, rel).toBe('deny')
+    }
+  })
+
+  // 负例留证 2026-12-20：BUG-802 —— `hostOwnedWorkspaceWrite` 只判精确文件与带尾斜杠前缀
+  //   ⇒ `<protected>/x` 目录占位、裸 `.dsh-company/overrides` 与 `final.md/x`、`drafts/mrd.md/x` 放行（红）；
+  //   按祖先段与无尾斜杠前缀阻断后绿，同时不误伤合法 `drafts/sources/` 等子目录。
+  it('BUG-802：拒绝以受保护文件/交付物文件为父目录占位写入及裸 `.dsh-company/overrides`', () => {
+    for (const rel of [
+      '.dsh-company/startup.json/x',
+      '.dsh-company/collaboration.json/x',
+      '.dsh-company/kb/deliverables-index.json/x',
+      'AGENTS.md/x',
+      'CLAUDE.md/x',
+      '.dsh-company/overrides',
+      '.dsh-company/deliverables/m1/drafts/mrd.md/x',
+      '.dsh-company/deliverables/m1/final.md/x',
+    ]) {
+      expect(fenceVerdict({ ...base, tool: 'write', args: { file_path: rel, content: 'x' } }).kind, rel).toBe('deny')
+    }
+    for (const allowed of [
+      '.dsh-company/deliverables/m1/drafts/sources/fact.md',
+      '.dsh-company/deliverables/m1/drafts/sprint/samples/sample-01.md',
+    ]) {
+      expect(fenceVerdict({ ...base, tool: 'write', args: { file_path: allowed, content: 'ok' } }).kind, allowed).toBe('allow')
+    }
   })
 
 })

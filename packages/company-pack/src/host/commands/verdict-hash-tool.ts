@@ -13,7 +13,8 @@ import type { CompanyLanguageState } from '../language/company-language.ts'
 import { isInside, plainFileProblem } from '../fs/safe-file.ts'
 import { redactHostPaths } from '../fs/write-failure.ts'
 import { sanitizeToolContentFinalizer } from '../fs/tool-output-sanitizer.ts'
-import { canonicalPath, findCompanyWorkspaceRoot } from '../run-bundle/paths.ts'
+import { canonicalPath } from '../run-bundle/paths.ts'
+import { resolveCompanySessionRoot } from '../workspace/session-company-root.ts'
 import { writeCompanyAtomic } from '../run-bundle/company-root.ts'
 import { targetWorkspaceWriteBlockReason } from '../run-bundle/bundle-manifest.ts'
 import { companyWriteBlockReason, companyWriteBlockReasonEn } from '../run-bundle/write-gate.ts'
@@ -38,6 +39,10 @@ function sha256Normalized(normalizedBody: string): string {
 
 const VERDICT_REL_RE = /^\.dsh-company\/deliverables\/[^/]+\/quality-loop\/[^/]+\.md$/
 
+interface SandboxPolicyLike {
+  resolve?(request: { readonly session?: unknown }): { readonly mode?: unknown } | undefined
+}
+
 function resolveSessionWorkspaces(
   ctx: Context,
   exec: { readonly agent?: unknown },
@@ -56,13 +61,15 @@ function resolveSessionWorkspaces(
     } catch { /* intentional-fallback: fall back to frozen header cwd */ }
   }
   const sessionCwd = agent?.session?.header?.cwd
-  const headerAnchor = typeof sessionCwd === 'string' && sessionCwd.trim() !== ''
-    ? (findCompanyWorkspaceRoot(sessionCwd, false) ?? sessionCwd)
-    : undefined
+  const headerCwd = typeof sessionCwd === 'string' && sessionCwd.trim() !== '' ? sessionCwd : undefined
   const configured = configuredWorkspace !== undefined && configuredWorkspace.trim() !== '' ? configuredWorkspace : undefined
-  const liveAnchor = liveCwd !== undefined ? (findCompanyWorkspaceRoot(liveCwd, false) ?? liveCwd) : undefined
+  // BUG-826：统一使用 resolveCompanySessionRoot，严禁 `?? sessionCwd` 回落到危险根或内层 v99 子目录。
+  const resolved = resolveCompanySessionRoot({
+    ...(headerCwd === undefined ? {} : { cwd: headerCwd }),
+    ...(configured === undefined ? {} : { bootWorkspace: configured }),
+  })
   return {
-    anchorRoot: headerAnchor ?? configured ?? liveAnchor,
+    anchorRoot: resolved.root,
     liveCwd,
   }
 }
@@ -159,6 +166,24 @@ export function registerVerdictHashTool(ctx: Context, options: VerdictHashToolOp
         try {
           const current = readFileSync(target, 'utf8')
           if (action === 'fix') {
+            const getSvc = (ctx as { readonly get?: (name: string) => unknown }).get
+            const hostPolicy = typeof getSvc === 'function'
+              ? getSvc.call(ctx, 'sandboxPolicy') as SandboxPolicyLike | undefined
+              : undefined
+            const agentCtx = exec.agent as {
+              readonly ctx?: { readonly get?: (name: string) => unknown }
+              readonly session?: unknown
+            } | undefined
+            const agentPolicy = typeof agentCtx?.ctx?.get === 'function'
+              ? agentCtx.ctx.get('sandboxPolicy') as SandboxPolicyLike | undefined
+              : undefined
+            const policySvc = agentPolicy ?? hostPolicy
+            const resolvedPolicy = typeof policySvc?.resolve === 'function'
+              ? policySvc.resolve(agentCtx?.session === undefined ? {} : { session: agentCtx.session })
+              : undefined
+            if (resolvedPolicy?.mode === 'read-only') {
+              return { ok: false, note: 'Cannot modify verdict file in read-only sandbox mode.' }
+            }
             const liveBlocked = companyWriteBlockReason()
             if (options.dataBlocked === true || liveBlocked !== null) {
               const reason = liveBlocked !== null

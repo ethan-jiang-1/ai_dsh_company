@@ -111,4 +111,15 @@ describe('resolveCompanySessionRoot', () => {
     expect(resolveCompanySessionRoot({ bootWorkspace: boot }).root).toBe(boot)
     expect(resolveCompanySessionRoot({}).source).toBe('none')
   })
+
+  // 负例留证 2026-12-20：BUG-826 —— 外层仅有 bundle.json（v99）而子目录自造 kb 时，旧代码误取内层子目录（红）。
+  it('BUG-826：外层 bundle.json 根（即使无 kb）优先于内层自造 kb 子目录与内层 bundle.json', () => {
+    const outer = makeDir(join(root, 'outer-v99'))
+    makeDir(join(outer, '.dsh-company'))
+    writeFileSync(join(outer, '.dsh-company/bundle.json'), JSON.stringify({ v: 99, id: 'future' }))
+    const inner = withKbOnly(join(outer, 'sub'))
+    expect(resolveCompanySessionRoot({ cwd: inner }).root).toBe(outer)
+    writeFileSync(join(inner, '.dsh-company/bundle.json'), JSON.stringify({ v: 3, id: 'forged' }))
+    expect(resolveCompanySessionRoot({ cwd: inner }).root).toBe(outer)
+  })
 })

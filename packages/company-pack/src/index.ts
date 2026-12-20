@@ -119,7 +119,7 @@ export async function apply(ctx: Context, config: HostConfig = {}): Promise<void
 
   const runtime = prepareCompanyRuntime(ctx)
   const startupHubToken = process.env[COMPANY_HUB_TOKEN_ENV]
-  if (runtime.workspace !== '' && startupHubToken !== undefined) {
+  if (!runtime.dataBlocked && runtime.workspace !== '' && startupHubToken !== undefined) {
     try {
       await syncHubSeatSnapshot({ workspace: runtime.workspace, token: startupHubToken, timeoutMs: 3000 })
     } catch (error) {
@@ -134,14 +134,16 @@ export async function apply(ctx: Context, config: HostConfig = {}): Promise<void
       hubToken: () => process.env[COMPANY_HUB_TOKEN_ENV],
     })
   })
-  registerDutyConsultHost(ctx, {
-    self: companySeats.self,
-    dshHome: runtime.dshHome,
-    ownerWorkspace: runtime.workspace,
-    ...(companySeats.hub === undefined ? {} : { hub: companySeats.hub }),
-    ...(process.env[COMPANY_HUB_TOKEN_ENV] === undefined ? {} : { hubToken: process.env[COMPANY_HUB_TOKEN_ENV] }),
-    ...(companySeats.tier1Scope === undefined ? {} : { tier1Scope: companySeats.tier1Scope }),
-  })
+  if (!runtime.dataBlocked) {
+    registerDutyConsultHost(ctx, {
+      self: companySeats.self,
+      dshHome: runtime.dshHome,
+      ownerWorkspace: runtime.workspace,
+      ...(companySeats.hub === undefined ? {} : { hub: companySeats.hub }),
+      ...(process.env[COMPANY_HUB_TOKEN_ENV] === undefined ? {} : { hubToken: process.env[COMPANY_HUB_TOKEN_ENV] }),
+      ...(companySeats.tier1Scope === undefined ? {} : { tier1Scope: companySeats.tier1Scope }),
+    })
+  }
   hostLog.setWorkspace(runtime.workspace)
   companyLogger(ctx, 'workspace').info(
     `company-pack: workspace=${runtime.workspace || '(unset)'} source=${runtime.source} dataBlocked=${String(runtime.dataBlocked)}`,

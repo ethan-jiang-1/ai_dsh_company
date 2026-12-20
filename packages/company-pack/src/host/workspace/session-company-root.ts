@@ -40,16 +40,17 @@ function isPlainFile(dir: string, target: string): boolean {
   return plainFileProblem(dir, target) === null
 }
 
-/** 从 `start` 向上找最近带 `.dsh-company/bundle.json` 的盘根（含自身）；遇危险根即止。 */
+/** 从 `start` 向上找**最外层**带 `.dsh-company/bundle.json` 的盘根（含自身）；遇危险根即止（BUG-826）。 */
 function findBundleRoot(start: string): string | undefined {
   let cursor = canonicalPath(start)
+  let outermost: string | undefined
   while (cursor !== '' && !isDangerousRoot(cursor)) {
-    if (isPlainFile(cursor, join(cursor, '.dsh-company', 'bundle.json'))) return cursor
+    if (isPlainFile(cursor, join(cursor, '.dsh-company', 'bundle.json'))) outermost = cursor
     const parent = dirname(cursor)
     if (parent === cursor) break
     cursor = parent
   }
-  return undefined
+  return outermost
 }
 
 /**
@@ -95,11 +96,12 @@ export function resolveCompanySessionRoot(input: {
   // 不能让它压过启动盘身份）。
   if (bootUsable && isInside(boot, cwd)) return { root: boot, source: 'boot', dangerous: false }
   const bundleRoot = findBundleRoot(cwd)
-  // 最外层已初始化盘（含自身）：非 boot 次盘上的嵌套 bundle.json 是「自造盘抢锚」的同族，
-  // 只要它嵌在一个已初始化真盘里就按真盘锚（BUG-706 复核）。独立盘无公司祖先时不受影响。
+  // 最外层已初始化盘（含自身）与最外层 bundle 根取真正更外层的祖先，
+  // 防止内层自造 kb 或内层 bundle.json 劫持外层 v99/损坏根（BUG-706 / BUG-826）。
   const outermost = findInitializedAncestor(cwd, true)
   if (bundleRoot !== undefined && outermost !== undefined && bundleRoot !== outermost) {
-    return { root: outermost, source: 'session', dangerous: false }
+    const outerWinner = isInside(bundleRoot, outermost) ? bundleRoot : outermost
+    return { root: outerWinner, source: outerWinner === boot ? 'boot' : 'session', dangerous: false }
   }
   if (bundleRoot !== undefined) {
     return { root: bundleRoot, source: bundleRoot === boot ? 'boot' : 'session', dangerous: false }

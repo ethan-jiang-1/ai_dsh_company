@@ -206,7 +206,18 @@ export function registerDeliverablesCommand(ctx: Context, options: DeliverablesC
       }
       const trimmedInput = rawInput.trim()
       const targetWorkspace = commandWorkspace(options.workspace, agent)
+      const targetBlock = targetWorkspace === '' ? null : targetWorkspaceWriteBlockReason(targetWorkspace)
+      if (targetBlock !== null) {
+        const paused = blockedCompanyTextPair(targetBlock.zh, AUDIT_ACTION_ZH, 'auditing', targetBlock.en)
+        return { kind: 'error' as const, text: text(paused.zh, paused.en) }
+      }
       if (trimmedInput.startsWith('request-signoff')) {
+        if (targetWorkspace === '') {
+          return {
+            kind: 'error' as const,
+            text: 'This session is not anchored to a valid company workspace root; sign-off request refused.',
+          }
+        }
         const parsedReq = parseDeliverablesRequestSignoff(trimmedInput, text)
         if (!parsedReq.ok) return { kind: 'error' as const, text: parsedReq.text }
         const hub = options.hubCollaboration
@@ -218,13 +229,11 @@ export function registerDeliverablesCommand(ctx: Context, options: DeliverablesC
           const pair = requestSignoffSelfPair()
           return { kind: 'error' as const, text: text(pair.zh, pair.en) }
         }
-        if (targetWorkspace !== '') {
-          try {
-            createCompanySeatsService(targetWorkspace).providerFor('ceo')
-          } catch {
-            const pair = requestSignoffSeatTableCorruptPair()
-            return { kind: 'error' as const, text: text(pair.zh, pair.en) }
-          }
+        try {
+          createCompanySeatsService(targetWorkspace).providerFor('ceo')
+        } catch {
+          const pair = requestSignoffSeatTableCorruptPair()
+          return { kind: 'error' as const, text: text(pair.zh, pair.en) }
         }
         const requestId = randomUUID()
         try {
@@ -248,17 +257,15 @@ export function registerDeliverablesCommand(ctx: Context, options: DeliverablesC
           const pair = requestSignoffFailedPair(error instanceof Error ? error.message : String(error))
           return { kind: 'error' as const, text: text(pair.zh, pair.en) }
         }
-        if (targetWorkspace !== '') {
-          updateCollaborationInbox(targetWorkspace, current => upsertOutboundSignoff(current, {
-            requestId,
-            toSeat: parsedReq.role,
-            line: parsedReq.line,
-            summary: parsedReq.summary,
-            ...(parsedReq.deliverableSlug === undefined ? {} : { deliverableSlug: parsedReq.deliverableSlug }),
-            status: 'sent',
-            createdAt: new Date().toISOString(),
-          }))
-        }
+        updateCollaborationInbox(targetWorkspace, current => upsertOutboundSignoff(current, {
+          requestId,
+          toSeat: parsedReq.role,
+          line: parsedReq.line,
+          summary: parsedReq.summary,
+          ...(parsedReq.deliverableSlug === undefined ? {} : { deliverableSlug: parsedReq.deliverableSlug }),
+          status: 'sent',
+          createdAt: new Date().toISOString(),
+        }))
         const langNow = options.language?.current() ?? 'zh'
         const pair = requestSignoffSentPair(
           roleLabelFor(parsedReq.role, langNow),
@@ -270,11 +277,6 @@ export function registerDeliverablesCommand(ctx: Context, options: DeliverablesC
       }
       const parsed = parseDeliverablesAudit(rawInput, text)
       if (!parsed.ok) return { kind: 'error' as const, text: parsed.text }
-      const targetBlock = targetWorkspace === '' ? null : targetWorkspaceWriteBlockReason(targetWorkspace)
-      if (targetBlock !== null) {
-        const paused = blockedCompanyTextPair(targetBlock.zh, AUDIT_ACTION_ZH, 'auditing', targetBlock.en)
-        return { kind: 'error' as const, text: text(paused.zh, paused.en) }
-      }
       if (targetWorkspace !== '') {
         const seats = createCompanySeatsService(targetWorkspace)
         let seatError = false

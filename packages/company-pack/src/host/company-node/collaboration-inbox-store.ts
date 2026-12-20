@@ -23,9 +23,8 @@ export type CollaborationInboxRead =
 /** Read inbox with corruption/unsafe distinction (route must fail closed on invalid state). */
 export function readCollaborationInboxState(workspace: string): CollaborationInboxRead {
   if (workspace.trim() === '') return { kind: 'missing' }
-  const root = join(workspace, '.dsh-company')
-  const file = join(root, 'collaboration-inbox.json')
-  const read = readFileInsideState(root, file)
+  const file = join(workspace, '.dsh-company', 'collaboration-inbox.json')
+  const read = readFileInsideState(workspace, file)
   if (read.kind === 'missing') return { kind: 'missing' }
   if (read.kind === 'unsafe') return { kind: 'unsafe', reason: read.reasonEn }
   const parsed = parseCollaborationInboxResult(read.text)

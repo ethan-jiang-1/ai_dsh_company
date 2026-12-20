@@ -24,6 +24,7 @@
 import { isAbsolute, parse, relative } from 'node:path'
 import { isRecord } from '../../lib/shared/guards.ts'
 import { canonicalizeGuardToken, hasInvisibleOrBidiChars } from '../../lib/shared/path-sanitize.ts'
+import { RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
 import { resolvePhysicalPath } from '../run-bundle/paths.ts'
 import { isInside } from './safe-file.ts'
 
@@ -44,6 +45,38 @@ const CWD_DEFAULT_PATH_TOOLS: ReadonlySet<string> = new Set(['glob', 'grep'])
 /** 写/变目录工具集：只许落在 `anchor` 工作区内，不得写入任何盘外只读白名单根。 */
 const MUTATING_TOOLS = new Set(['write', 'edit', 'working_directory', 'apply_patch'])
 
+/** Playwright MCP 文件读写工具前缀（BUG-797）：带 filename/paths 等参数者均须过围栏，带 filename/output 者视作写工具。 */
+const PLAYWRIGHT_MCP_PREFIX = 'mcp__playwright-mcp__'
+const PLAYWRIGHT_MCP_WRITE_KEYS = ['filename', 'output'] as const
+const PLAYWRIGHT_MCP_PATH_KEYS = ['filename', 'file_path', 'path', 'filePath', 'output'] as const
+/** 省略 filename 仍向 `<cwd>/.playwright-mcp`（或 tmpdir/traces）落盘的 Playwright MCP 工具（BUG-797；与 playwright-core@1.63.0 对齐）。 */
+const PLAYWRIGHT_MCP_ALWAYS_WRITING_TOOLS: ReadonlySet<string> = new Set([
+  'mcp__playwright-mcp__browser_take_screenshot',
+  'mcp__playwright-mcp__browser_pdf_save',
+  'mcp__playwright-mcp__browser_storage_state',
+  'mcp__playwright-mcp__browser_start_tracing',
+  'mcp__playwright-mcp__browser_start_video',
+  'mcp__playwright-mcp__browser_stop_video',
+])
+
+/** 共享判据：判定 `deliverables/<slug>/...` 路径段是否把 `final.md` 或 `drafts/<file>.md` 当父目录占位（BUG-802）。 */
+export function isDeliverableFileSquat(parts: readonly string[]): { readonly finalAsDir: boolean; readonly draftAsDir: boolean } {
+  const leaf = (parts[1] ?? '').toLowerCase()
+  const finalAsDir = parts.length > 2 && leaf === 'final.md'
+  const draftName = parts[2] ?? ''
+  const draftAsDir = parts.length > 3 && leaf === 'drafts' && /\.md$/i.test(draftName)
+  return { finalAsDir, draftAsDir }
+}
+
+/** 判断该工具调用是否会修改工作区文件或目录（含 Playwright MCP 落盘参数与默认写 outputDir 工具，BUG-797）。 */
+export function isMutatingToolCall(tool: string, args: unknown): boolean {
+  if (MUTATING_TOOLS.has(tool) || PLAYWRIGHT_MCP_ALWAYS_WRITING_TOOLS.has(tool)) return true
+  if (tool.startsWith(PLAYWRIGHT_MCP_PREFIX) && isRecord(args)) {
+    return PLAYWRIGHT_MCP_WRITE_KEYS.some(key => typeof args[key] === 'string' && args[key].length > 0)
+  }
+  return false
+}
+
 /**
  * 只许落在 `anchor` 内的非写工具：`present` 会把路径写进会话账本事件，越界呈递等于
  * 把盘外/跨公司盘路径带进本工作区可见面（BUG-689）。
@@ -60,15 +93,20 @@ const BLOCKED_HOST_EXEC_TOOLS = new Set([
 ])
 
 /**
- * 界内 host/人所有、模型角色不得写的文件（相对 anchor；BUG-695/696/697/698）。
- * 这些文件会被读面当成权威：指令文件进系统提示词、overrides 跨角色注入、startup.json
- * 放宽读白名单、deliverables-index 伪造审计状态。人类编辑/`/company-settings` 是唯一写通道。
+ * 界内 host/人所有、模型角色不得写的文件（相对 anchor；BUG-695/696/697/698/799）。
+ * 由 `RUN_BUNDLE_PATHS` 单一事实源派生权威 JSON，再补 `collaboration-notice-outbox.json` 与 `.pending-revoke.json`。
  */
 const HOST_OWNED_WRITE_FILES: ReadonlySet<string> = new Set([
-  '.dsh-company/bundle.json',
-  '.dsh-company/startup.json',
-  '.dsh-company/collaboration.json',
-  '.dsh-company/kb/deliverables-index.json',
+  RUN_BUNDLE_PATHS.manifest.toLowerCase(),
+  RUN_BUNDLE_PATHS.startup.toLowerCase(),
+  RUN_BUNDLE_PATHS.startupOptions.toLowerCase(),
+  RUN_BUNDLE_PATHS.collaboration.toLowerCase(),
+  RUN_BUNDLE_PATHS.collaborationInbox.toLowerCase(),
+  RUN_BUNDLE_PATHS.collaborationPulse.toLowerCase(),
+  RUN_BUNDLE_PATHS.catalog.toLowerCase(),
+  RUN_BUNDLE_PATHS.presented.toLowerCase(),
+  `${RUN_BUNDLE_PATHS.root}/collaboration-notice-outbox.json`.toLowerCase(),
+  `${RUN_BUNDLE_PATHS.cultivation}/.pending-revoke.json`.toLowerCase(),
 ])
 
 /** 指令文件按 basename 全深度拒绝（vendor `agent-instructions` 的 local 候选也在内）。 */
@@ -79,8 +117,8 @@ const HOST_OWNED_INSTRUCTION_BASENAMES: ReadonlySet<string> = new Set([
   'claude.local.md',
 ])
 
-/** 界内 host/人所有的目录前缀（相对 anchor；`overrides/` 整树归人）。 */
-const HOST_OWNED_WRITE_PREFIXES: readonly string[] = ['.dsh-company/overrides/']
+/** 界内 host/人所有的目录前缀（相对 anchor；`overrides` 整树与裸目录本身均归人，BUG-802）。 */
+const HOST_OWNED_WRITE_DIRS: readonly string[] = [RUN_BUNDLE_PATHS.overrides.toLowerCase()]
 
 const PATCH_BEGIN = '*** Begin Patch'
 const PATCH_END = '*** End Patch'
@@ -237,6 +275,24 @@ export function fencedPathsOf(tool: string, args: unknown): readonly string[] {
     }
     return paths
   }
+  if (tool.startsWith(PLAYWRIGHT_MCP_PREFIX)) {
+    const paths: string[] = []
+    for (const key of PLAYWRIGHT_MCP_PATH_KEYS) {
+      const value = args[key]
+      if (typeof value === 'string' && value.length > 0 && !paths.includes(value)) {
+        paths.push(value)
+      }
+    }
+    const list = args.paths
+    if (Array.isArray(list)) {
+      for (const item of list) {
+        if (typeof item === 'string' && item.length > 0 && !paths.includes(item)) {
+          paths.push(item)
+        }
+      }
+    }
+    return paths
+  }
   const keys = FENCED_TOOL_KEYS[tool]
   if (keys === undefined) return []
   const paths: string[] = []
@@ -258,19 +314,38 @@ export function hostOwnedWorkspaceWrite(anchorRoot: string, target: string): str
   if (rel === '' || rel.startsWith('..') || isAbsolute(rel)) return undefined
   const normalized = canonicalizeGuardToken(rel).replaceAll('\\', '/').replace(/\/+/g, '/')
   const lower = normalized.toLowerCase()
-  const basename = lower.split('/').at(-1) ?? ''
-  if (HOST_OWNED_INSTRUCTION_BASENAMES.has(basename)) {
+  const segments = lower.split('/').filter(Boolean)
+  if (segments.some(seg => HOST_OWNED_INSTRUCTION_BASENAMES.has(seg))) {
     return `"${normalized}" is an instruction file (human-owned). Company roles must not write AGENTS.md/CLAUDE.md variants; the human operator edits them.`
   }
-  if (
-    HOST_OWNED_WRITE_FILES.has(lower)
-    || /(?:^|\/)\.dsh-company\/(?:bundle\.json|startup\.json|collaboration\.json|kb\/deliverables-index\.json)$/.test(lower)
-  ) {
-    // bundle.json / startup.json / deliverables-index.json 是 host 身份与配置权威：任意深度与大小写均不得由角色写入。
-    return `"${normalized}" is host-owned: the host or the human operator writes it. Company roles must not modify it from a tool call.`
+  for (const protectedFile of HOST_OWNED_WRITE_FILES) {
+    const tail = protectedFile.slice(RUN_BUNDLE_PATHS.root.length + 1)
+    if (
+      lower === protectedFile
+      || lower.startsWith(`${protectedFile}/`)
+      || lower.includes(`/${protectedFile}/`)
+      || lower.endsWith(`/${protectedFile}`)
+      || new RegExp(`(?:^|/)\\.dsh-company/${tail.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:$|/)`).test(lower)
+    ) {
+      // host 权威文件（任意深度、大小写与目录占位 `<file>/x`，BUG-799 / BUG-802）均不得由角色写入。
+      return `"${normalized}" is host-owned: the host or the human operator writes it. Company roles must not modify it from a tool call.`
+    }
   }
-  if (HOST_OWNED_WRITE_PREFIXES.some(prefix => lower.startsWith(prefix) || lower.includes(`/${prefix}`))) {
+  if (HOST_OWNED_WRITE_DIRS.some(dir => lower === dir || lower.startsWith(`${dir}/`) || lower.includes(`/${dir}/`) || lower.endsWith(`/${dir}`))) {
     return `"${normalized}" is human-owned (.dsh-company/overrides/ is written by the human operator). Company roles must not modify overrides.`
+  }
+  const deliverableMarker = `${RUN_BUNDLE_PATHS.deliverables.toLowerCase()}/`
+  const deliverableIdx = lower.indexOf(deliverableMarker)
+  if (deliverableIdx !== -1) {
+    const rest = lower.slice(deliverableIdx + deliverableMarker.length)
+    const parts = rest.split('/').filter(Boolean)
+    const squat = isDeliverableFileSquat(parts)
+    if (squat.finalAsDir) {
+      return `"${normalized}" attempts to use deliverable file "final.md" as a directory (BUG-802).`
+    }
+    if (squat.draftAsDir) {
+      return `"${normalized}" attempts to use draft file "drafts/${parts[2] ?? ''}" as a directory (BUG-802).`
+    }
   }
   return undefined
 }
@@ -298,7 +373,8 @@ export function fenceVerdict(input: FenceInput): FenceVerdict {
     }
   }
   const explicitPaths = fencedPathsOf(input.tool, input.args)
-  const usesDefaultCwd = explicitPaths.length === 0 && CWD_DEFAULT_PATH_TOOLS.has(input.tool)
+  const usesDefaultCwd = explicitPaths.length === 0
+    && (CWD_DEFAULT_PATH_TOOLS.has(input.tool) || PLAYWRIGHT_MCP_ALWAYS_WRITING_TOOLS.has(input.tool))
   if (explicitPaths.length === 0 && !usesDefaultCwd) return { kind: 'allow' }
   let paths: readonly string[] = explicitPaths
   if (usesDefaultCwd) {
@@ -330,7 +406,7 @@ export function fenceVerdict(input: FenceInput): FenceVerdict {
   // 白名单根（尤其是按工作区配置解析出来的外置 wiki）不许落在公司盘里：物理判，不信字面。
   // 坏根**丢掉**而不是 deny——否则一个投毒的 wiki 指针会让整个会话寸步难行（宁可漏放不可误杀）。
   const usableRoots = roots.filter((root, index) => index === 0 || !hasCompanySegment(root))
-  const isMutatingTool = MUTATING_TOOLS.has(input.tool)
+  const isMutatingTool = isMutatingToolCall(input.tool, input.args)
   const isStrictAnchorTool = STRICT_ANCHOR_TOOLS.has(input.tool)
   for (const path of paths) {
     if (path.trimStart().startsWith('~')) {

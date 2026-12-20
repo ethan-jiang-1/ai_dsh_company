@@ -5,8 +5,12 @@
  * `final.md` / `drafts/mrd.md` 指向 workspace 外时，catalog 与命令面都会把外部文件当内部成品读。
  * 这里把「存在 + 是普通文件 + 不是 symlink + realpath 在 root 内」收成一份判据，读面统一消费。
  */
-import { lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, unlinkSync, writeFileSync } from 'node:fs'
+import { randomUUID } from 'node:crypto'
+import { lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
+import { validateBundleManifestValue } from '../run-bundle/bundle-manifest-check.ts'
+import { companyWriteBlockReason } from '../run-bundle/write-gate.ts'
 import { writeFailureClause } from './write-failure.ts'
 
 export type PlainFileProblem = 'missing' | 'symlink' | 'not-file' | 'outside' | null
@@ -24,11 +28,69 @@ export function isInside(root: string, target: string): boolean {
   return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel))
 }
 
+/** 检查 root 自身及 root 到 target 的每个已存在中间目录段均非符号链接（BUG-803）。 */
+function hasSymlinkBetween(root: string, target: string): boolean {
+  try {
+    if (lstatSync(root).isSymbolicLink()) return true
+  } catch {
+    return false
+  }
+  const resolvedRoot = resolve(root)
+  const resolvedTarget = resolve(target)
+  let base = resolvedRoot
+  let rel = relative(resolvedRoot, resolvedTarget)
+  // macOS 等环境中 root 与 target 分属 `/var` 与 `/private/var` 时（任意方向），
+  // 向上定位与 realOf(root) 同物理目录的祖先再逐段 lstat，避免跳过中间软链检查。
+  if (rel.startsWith('..')) {
+    const physicalRoot = realOf(root)
+    const relFromReal = relative(physicalRoot, resolvedTarget)
+    if (relFromReal !== '' && !relFromReal.startsWith('..') && !isAbsolute(relFromReal)) {
+      base = physicalRoot
+      rel = relFromReal
+    } else {
+      const reversed: string[] = []
+      let cursor = dirname(resolvedTarget)
+      let matched: string | undefined
+      while (true) {
+        if (realOf(cursor) === physicalRoot) {
+          matched = cursor
+          break
+        }
+        const parent = dirname(cursor)
+        if (parent === cursor) break
+        reversed.push(basename(cursor))
+        cursor = parent
+      }
+      if (matched === undefined) return false
+      if (reversed.length === 0) return false
+      let walk = matched
+      for (let i = reversed.length - 1; i >= 0; i -= 1) {
+        walk = join(walk, reversed[i] as string)
+        let info
+        try { info = lstatSync(walk) } catch { break }
+        if (info.isSymbolicLink() || !info.isDirectory()) return true
+      }
+      return false
+    }
+  } else if (rel === '' || isAbsolute(rel)) {
+    return false
+  }
+  let current = base
+  for (const part of rel.split(sep).slice(0, -1)) {
+    current = join(current, part)
+    let info
+    try { info = lstatSync(current) } catch { break }
+    if (info.isSymbolicLink() || !info.isDirectory()) return true
+  }
+  return false
+}
+
 /**
  * 目标相对于 root 的问题；`null` = 可读普通文件。
  * 缺失单独标 `missing`（调用方通常当「没有」而不是坏形状）。
  */
 export function plainFileProblem(root: string, path: string): PlainFileProblem {
+  if (hasSymlinkBetween(root, path)) return 'symlink'
   let info
   try { info = lstatSync(path) } catch { return 'missing' }
   if (info.isSymbolicLink()) return 'symlink'
@@ -38,6 +100,7 @@ export function plainFileProblem(root: string, path: string): PlainFileProblem {
 
 /** 目录版 `plainFileProblem`：拒绝缺失、软链、非目录与 root 外目标（同 realpath 判据）。 */
 export function plainDirectoryProblem(root: string, path: string): PlainDirectoryProblem {
+  if (hasSymlinkBetween(root, path)) return 'symlink'
   let info
   try { info = lstatSync(path) } catch { return 'missing' }
   if (info.isSymbolicLink()) return 'symlink'
@@ -134,33 +197,46 @@ export function listPlainTextFilesInside(root: string, dir: string): readonly Pl
   return out
 }
 
-/** Write a plain text file inside root only when the target and existing ancestors are not symlinks. */
+function isTargetWorkspaceManifestBlocked(root: string): boolean {
+  const manifestPath = join(root, RUN_BUNDLE_PATHS.manifest)
+  const problem = plainFileProblem(root, manifestPath)
+  if (problem === 'missing') return false
+  if (problem !== null) return true
+  try {
+    const parsed: unknown = JSON.parse(readFileSync(manifestPath, 'utf8'))
+    const validation = validateBundleManifestValue(parsed)
+    return !validation.ok && validation.legacyVersion === undefined
+  } catch {
+    return true
+  }
+}
+
+/** Write a plain text file inside root atomically only when writes are allowed and no segment is a symlink. */
 export function writeTextInside(root: string, path: string, text: string): boolean {
+  if (companyWriteBlockReason() !== null || isTargetWorkspaceManifestBlocked(root)) return false
   const rel = relative(resolve(root), resolve(path))
   if (rel === '' || rel.startsWith('..') || isAbsolute(rel)) return false
+  if (hasSymlinkBetween(root, path)) return false
   const existing = plainFileProblem(root, path)
   if (existing !== null && existing !== 'missing') return false
-  const parts = rel.split(sep)
-  let current = root
-  for (const part of parts.slice(0, -1)) {
-    current = join(current, part)
-    let info
-    try { info = lstatSync(current) } catch { break }
-    if (info.isSymbolicLink() || !info.isDirectory()) return false
-  }
+  const tmp = join(dirname(path), `.${basename(path)}.${randomUUID()}.tmp`)
   try {
     mkdirSync(dirname(path), { recursive: true })
-    writeFileSync(path, text, 'utf8')
+    writeFileSync(tmp, text, { encoding: 'utf8', flag: 'wx' })
+    renameSync(tmp, path)
     return true
   } catch {
+    try { unlinkSync(tmp) } catch { /* intentional-fallback: temp file may not exist */ }
     return false
   }
 }
 
-/** Remove one regular projection file inside root; missing is a no-op, unsafe targets are refused. */
+/** Remove one regular projection file inside root; missing is a no-op, write-blocked or unsafe targets are refused. */
 export function removeTextInside(root: string, path: string): boolean {
+  if (companyWriteBlockReason() !== null || isTargetWorkspaceManifestBlocked(root)) return false
   const rel = relative(resolve(root), resolve(path))
   if (rel === '' || rel.startsWith('..') || isAbsolute(rel)) return false
+  if (hasSymlinkBetween(root, path)) return false
   const problem = plainFileProblem(root, path)
   if (problem === 'missing') return true
   if (problem !== null) return false

@@ -107,11 +107,12 @@ export function mergePresented(
     // BUG-704：`paths[rel] = false` 是操作员 `/deliverables audit ... false` 的否决，模型 present
     // 不得把它翻回 true；只有人再跑 audit true 才开。（历史 true 仍保持幂等。）
     if (paths[rel] === undefined) { paths[rel] = true; changed = true }
-    const match = /^\.dsh-company\/deliverables(?:-archive)?\/([^/]+)\/final\.md$/.exec(rel)
-    const dirSlug = match === null ? '' : slugFromDirName(match[1] ?? '')
-    if (dirSlug !== '') {
+    // BUG-801：只按完整目录名延续（避免 2026-01-01-deal 诱饵点亮 2026-12-20-deal），且 archive 路径不反向点亮 live。
+    const match = /^\.dsh-company\/deliverables\/([^/]+)\/final\.md$/.exec(rel)
+    const dirName = match?.[1] ?? ''
+    if (dirName !== '') {
       dirSlugs ??= {}
-      if (dirSlugs[dirSlug] !== true) { dirSlugs[dirSlug] = true; changed = true }
+      if (dirSlugs[dirName] !== true) { dirSlugs[dirName] = true; changed = true }
     }
   }
   for (const value of observation.slugs ?? []) {
@@ -195,11 +196,13 @@ export function presentedOf(ledger: PresentedLedger, path: string, _slug: string
   if (byPath === true) return veto === false ? false : true
   if (byPath === false) return false
   if (veto === false) return false
-  // 兼容升级前账本（只写目录名 slug）：回退只查 dirSlugs（老账本没有该字段时把 slugs 视作目录名集）。
-  const dirSlug = dirMatch === null ? '' : slugFromDirName(dirMatch[1] ?? '')
-  const dirSlugs = ledger.dirSlugs ?? ledger.slugs
-  // 回退只认 true（旧账本的 false 是路径级结论，不随目录名泛化）。
-  return dirSlug !== '' && dirSlugs[dirSlug] === true ? true : null
+  // 兼容升级前账本（无 dirSlugs 时把 slugs 视作目录名集）；新账本按完整目录名 dirKey 精确延续归档，防不同日期诱饵串染（BUG-801）。
+  if (dirMatch === null) return null
+  if (ledger.dirSlugs === undefined) {
+    const dirSlug = slugFromDirName(dirKey)
+    return dirSlug !== '' && ledger.slugs[dirSlug] === true ? true : null
+  }
+  return ledger.dirSlugs[dirKey] === true ? true : null
 }
 
 /**
@@ -465,7 +468,8 @@ export function presentedFromEvent(event: unknown, companyHome: string): { paths
     const absolute = isAbsolute(raw) ? raw : join(root, raw)
     const rel = normalizeRel(relative(root, canonicalPath(absolute)))
     if (rel === '' || rel.startsWith('..') || isAbsolute(rel)) continue
-    const match = /^(\.dsh-company\/deliverables|\.dsh-company\/deliverables-archive)\/([^/]+)\/final\.md$/.exec(rel)
+    // BUG-801：deliverables-archive 路径不得反向写入权威 presented 账本点亮活交付物。
+    const match = /^(\.dsh-company\/deliverables)\/([^/]+)\/final\.md$/.exec(rel)
     if (match === null) continue
     const dirName = match[2] ?? ''
     if (dirName === '') continue

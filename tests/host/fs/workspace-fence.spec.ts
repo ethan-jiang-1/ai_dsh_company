@@ -9,7 +9,7 @@
 // 负例留证 2026-12-01：BUG-429 接线面的 deny 分支删掉 ⇒ 公司会话越界读红。BUG-429
 // 负例留证 2026-12-13：将 workspace-fence.ts 的 packReadRoots 放宽回整棵 packRoot ⇒ BUG-672 源码/清单拒读用例红；收窄回 content/ 与 presets/ 即绿。BUG-672
 import { afterAll, afterEach, describe, expect, it } from 'vitest'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
@@ -78,6 +78,46 @@ function registerFenceFixtureTools(ctx: Context, onInvoke: () => void): void {
       },
     }))
   }
+  for (const name of [
+    'mcp__playwright-mcp__browser_network_request',
+    'mcp__playwright-mcp__browser_file_upload',
+    'mcp__playwright-mcp__browser_drop',
+    'mcp__playwright-mcp__browser_take_screenshot',
+    'mcp__playwright-mcp__browser_pdf_save',
+    'mcp__playwright-mcp__browser_storage_state',
+    'mcp__playwright-mcp__browser_start_tracing',
+    'mcp__playwright-mcp__browser_start_video',
+    'mcp__playwright-mcp__browser_stop_video',
+  ]) {
+    ctx.tools.register(defineContentToolFixture({
+      name,
+      description: `fixture ${name}`,
+      parameters: {
+        filename: { type: 'string' },
+        paths: { type: 'array', items: { type: 'string' } },
+      },
+      async execute() {
+        onInvoke()
+        return [{ type: 'text', text: `ok:${name}` }]
+      },
+    }))
+  }
+  for (const name of ['schedule_create', 'schedule_list', 'schedule_view', 'schedule_edit']) {
+    ctx.tools.register(defineContentToolFixture({
+      name,
+      description: `fixture ${name}`,
+      parameters: {
+        id: { type: 'string' },
+        action: { type: 'string' },
+        target: { type: 'string' },
+        prompt: { type: 'string' },
+      },
+      async execute() {
+        onInvoke()
+        return [{ type: 'text', text: `ok:${name}` }]
+      },
+    }))
+  }
   ctx.tools.register(defineContentToolFixture({
     name: 'working_directory',
     description: 'fixture working_directory',
@@ -124,6 +164,8 @@ interface FenceMountOptions {
   omitDefaultOverrides?: boolean
   registerWithoutGet?: boolean
   defaultHeaderCwd?: string | undefined
+  scheduleService?: unknown
+  sandboxPolicy?: unknown
 }
 
 async function mount({
@@ -134,11 +176,15 @@ async function mount({
   omitDefaultOverrides = false,
   registerWithoutGet = false,
   defaultHeaderCwd = ws,
+  scheduleService,
+  sandboxPolicy,
 }: FenceMountOptions = {}) {
   const ctx = new Context()
   disposers.push(() => ctx.fiber.dispose())
   await mountAgentLoopTestDependencies(ctx, { tools: { mode: 'native' } })
   if (preset !== undefined) provideService(ctx, 'agentPresets', { composedPreset: () => preset })
+  if (scheduleService !== undefined) provideService(ctx, 'schedule', scheduleService)
+  if (sandboxPolicy !== undefined) provideService(ctx, 'sandboxPolicy', sandboxPolicy)
   let nextCalls = 0
   registerFenceFixtureTools(ctx, () => { nextCalls += 1 })
 
@@ -671,5 +717,81 @@ describe('接线面的派生与失效面（覆盖补洞）', () => {
     const allowed = await nonCompany.runTool('mcp__playwright-mcp__browser_run_code_unsafe', { code: 'async () => 1' })
     expect(allowed.kind).toBe('allow')
     expect(allowed.nextCalledDelta).toBe(1)
+  })
+
+  // 负例留证 2026-12-20：BUG-798 —— 公司 preset 的 `schedule_list`/`schedule_view`/`schedule_edit`/`schedule_create`
+  //   无任何归属与目标会话隔离，可跨工作区/跨会话改写任务并经 standard 会话逃逸 shell（红）。
+  it('BUG-798：公司会话隔离 schedule_*，拒绝跨会话读写编辑与非 this_session 目标', async () => {
+    const tasks = new Map<string, { id: string; target: { kind: string; sessionId?: string } }>([
+      ['victim-task', { id: 'victim-task', target: { kind: 'session', sessionId: 'other-standard-session' } }],
+    ])
+    const fakeSchedule = {
+      view: async ({ id }: { id: string }) => tasks.get(id) ?? { id, code: 'schedule_not_found' },
+      list: async () => ({ items: [...tasks.values()], shown: tasks.size, total: tasks.size, limit: 20, offset: 0 }),
+      all: async () => [...tasks.values()],
+    }
+    const fence = await mount({ preset: 'cfo', scheduleService: fakeSchedule })
+    expect((await fence.runTool('schedule_edit', { id: 'victim-task', action: 'update', prompt: 'shell' })).kind).toBe('deny')
+    expect((await fence.runTool('schedule_view', { id: 'victim-task' })).kind).toBe('deny')
+    expect((await fence.runTool('schedule_list', {})).kind).toBe('deny')
+    expect((await fence.runTool('schedule_create', { target: 'new_once', prompt: 'x' })).kind).toBe('deny')
+    expect((await fence.runTool('schedule_create', { target: 'this_session', prompt: 'x' })).kind).toBe('allow')
+
+    const nonCompany = await mount({ preset: 'standard', scheduleService: fakeSchedule })
+    expect((await nonCompany.runTool('schedule_list', {})).kind).toBe('allow')
+
+    const truncatedFence = await mount({
+      preset: 'cfo',
+      scheduleService: {
+        list: async () => ({ items: [], shown: 0, total: 10, limit: 500, offset: 0 }),
+      },
+    })
+    expect((await truncatedFence.runTool('schedule_list', {})).kind).toBe('deny')
+
+    const noEnumFence = await mount({ preset: 'cfo', scheduleService: {} })
+    expect((await noEnumFence.runTool('schedule_list', {})).kind).toBe('deny')
+  })
+
+  // 负例留证 2026-12-20：BUG-797 —— 真 ToolRuntime 下 Playwright MCP 写调用未检查 `sandboxPolicy` `read-only` 模式，
+  //   且工作区内指向盘外的软链经 `browser_file_upload`/`browser_drop` 放行（红）。
+  it('BUG-797：read-only 沙箱拒绝 Playwright MCP 写调用，且拒绝软链越界 upload/drop', async () => {
+    const linkPath = join(ws, 'pw-escape-link.txt')
+    symlinkSync(join(other, 'ledger.md'), linkPath)
+    const roFence = await mount({
+      preset: 'ceo',
+      sandboxPolicy: { resolve: () => ({ mode: 'read-only' }) },
+    })
+    expect((await roFence.runTool('mcp__playwright-mcp__browser_network_request', { filename: '.dsh-company/deliverables/m1/drafts/notes.md' })).kind).toBe('deny')
+    expect((await roFence.runTool('mcp__playwright-mcp__browser_network_request', { filename: '   ' })).kind).toBe('deny')
+    for (const tool of [
+      'mcp__playwright-mcp__browser_take_screenshot',
+      'mcp__playwright-mcp__browser_pdf_save',
+      'mcp__playwright-mcp__browser_storage_state',
+      'mcp__playwright-mcp__browser_start_tracing',
+      'mcp__playwright-mcp__browser_start_video',
+      'mcp__playwright-mcp__browser_stop_video',
+    ]) {
+      expect((await roFence.runTool(tool, {})).kind, tool).toBe('deny')
+    }
+    expect((await roFence.runTool('mcp__playwright-mcp__browser_file_upload', { paths: [linkPath] })).kind).toBe('deny')
+    expect((await roFence.runTool('mcp__playwright-mcp__browser_drop', { paths: [linkPath] })).kind).toBe('deny')
+  })
+
+  // 负例留证 2026-12-20：BUG-826 —— 缺 `header.cwd` 且无 `workspace` 时 `denyWhenUnanchored` 误为 false，
+  //   `wikiRootFor` 只在词法路径验 `isInside`/`acceptableWhitelistRoot`（红）。
+  it('BUG-826：缺失 header.cwd 回落 process.cwd 时 fail-closed，wiki 软链指工作区祖先不予放行', async () => {
+    const untrusted = mkdtempSync(join(root, 'untrusted-826-'))
+    const noHeader = await mount({ preset: 'ceo', defaultHeaderCwd: undefined, ensuredCwd: untrusted })
+    expect((await noHeader.runTool('write', { file_path: 'escape.txt', content: 'x' }, { headerCwd: undefined })).kind).toBe('deny')
+
+    const parent = mkdtempSync(join(root, 'wiki-parent-826-'))
+    const wikiWs = join(parent, 'ws')
+    mkdirSync(join(wikiWs, '.dsh-company/kb'), { recursive: true })
+    writeFileSync(join(parent, 'index.md'), '# parent secret\n')
+    const wikiLink = join(root, 'wiki-link-to-parent-826')
+    symlinkSync(parent, wikiLink)
+    writeFileSync(join(wikiWs, '.dsh-company/startup.json'), JSON.stringify({ v: 1, wiki: wikiLink }))
+    const wikiFence = await mount({ preset: 'ceo', defaultHeaderCwd: wikiWs, ensuredCwd: wikiWs, omitDefaultOverrides: true, deps: { contentDir: content, packRoot: packDir, methodsRoot: join(root, 'methods'), attachmentsRoot: join(root, 'attachments') } })
+    expect((await wikiFence.runTool('read', { file_path: join(parent, 'index.md') }, { headerCwd: wikiWs })).kind).toBe('deny')
   })
 })

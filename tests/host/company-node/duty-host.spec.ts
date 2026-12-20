@@ -4,7 +4,7 @@
  * 非 Hub 路径的 consult 路由登记、磁盘独立性与席位隔离失败早退。
  * 仅替换副作用边界（网络 worker / shell / router / inbox），直接调用回调以验证分支。
  */
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -505,5 +505,52 @@ describe('duty-host S1 组合层', () => {
     expect(result.text).toBe('ROUTE-OK')
     for (const dispose of H.disposers) dispose()
     expect(H.consultRouteStops).toBeGreaterThan(0)
+  })
+
+  // 负例留证 2026-12-20：BUG-809 —— `write-gate` 生效时 `duty-host` 仍启动 hub duty worker 与 docs bridge，
+  //   且 `writeTextInside`/`removeTextInside` 绕过停写闸（红）。
+  it('BUG-809：停写闸生效时 duty-host 拒绝启动 worker/docs bridge，且 writeTextInside/removeTextInside 拒写', async () => {
+    const { blockCompanyWrites, unblockCompanyWrites } = await import('../../../packages/company-pack/src/host/run-bundle/write-gate.ts')
+    const { writeTextInside, removeTextInside } = await import('../../../packages/company-pack/src/host/fs/safe-file.ts')
+    const dirs = setupDirs()
+    const token = Symbol('bug-809')
+    blockCompanyWrites('lease held', 'lease held', token)
+    try {
+      const ctx = makeCtx()
+      registerDutyConsultHost(ctx, {
+        self: 'cfo',
+        dshHome: dirs.dshHome,
+        ownerWorkspace: dirs.ownerWorkspace,
+        hub: { url: 'http://hub.local', companyId: 'co' },
+        hubToken: 'tok',
+      })
+      for (const cb of H.injectCallbacks) cb(makeScope(defaultServices()))
+      await flush()
+      expect(H.workerOptions).toBeUndefined()
+      expect(H.docsOptions).toBeUndefined()
+
+      const target = join(dirs.ownerWorkspace, 'blocked.md')
+      expect(writeTextInside(dirs.ownerWorkspace, target, 'NO')).toBe(false)
+      expect(existsSync(target)).toBe(false)
+      unblockCompanyWrites(token)
+      expect(writeTextInside(dirs.ownerWorkspace, target, 'YES')).toBe(true)
+      blockCompanyWrites('lease held', 'lease held', token)
+      expect(removeTextInside(dirs.ownerWorkspace, target)).toBe(false)
+      expect(existsSync(target)).toBe(true)
+      unblockCompanyWrites(token)
+
+      // 目标工作区自身 bundle.json 为更高版本（v: 99）时，即使全局写闸未锁也拒绝写删
+      const v99Ws = join(dirs.ownerWorkspace, '../v99-ws')
+      mkdirSync(join(v99Ws, '.dsh-company'), { recursive: true })
+      writeFileSync(join(v99Ws, '.dsh-company/bundle.json'), JSON.stringify({ v: 99, id: 'future' }))
+      const existing = join(v99Ws, 'keep.md')
+      writeFileSync(existing, 'KEEP')
+      expect(writeTextInside(v99Ws, join(v99Ws, 'new.md'), 'NO')).toBe(false)
+      expect(existsSync(join(v99Ws, 'new.md'))).toBe(false)
+      expect(removeTextInside(v99Ws, existing)).toBe(false)
+      expect(existsSync(existing)).toBe(true)
+    } finally {
+      unblockCompanyWrites(token)
+    }
   })
 })

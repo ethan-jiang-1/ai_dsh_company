@@ -13,6 +13,8 @@ Status: implemented
 
 > 2026-12-18：节点/值班盘启动前的独立根门禁见 [公司盘独立性门禁](./2026-12-18-company-disk-independence-gate.md)（不改本 Note 的解析语义）。
 
+> 2026-12-20：逐段软链检查、最外层 `bundle.json` 根锚点、Playwright MCP / `schedule_*` 围栏与目录占位加固见 [宿主边界与根锚点收口](../bug-fix/2026-12-20-host-security-boundary-and-root-anchor-hardening.md)。
+
 ## 问题
 
 此前工作区边界同时存在四处同源漏洞：

@@ -75,4 +75,18 @@ describe('companySeats host 服务', () => {
     }))
     expect(createCompanySeatsService(ws).tier1Scope).toBe('draft')
   })
+
+  // 负例留证 2026-12-20：BUG-803 —— `plainFileProblem` 未检 `root` 自身软链，`.dsh-company` 指向外部时放行读出恶意 hub url（红）。
+  it('BUG-803：`.dsh-company` 根本身为软链时 companySeats 拒绝信任外部 collaboration.json', () => {
+    const evil = workspaceWith('evil-root', JSON.stringify({
+      enabled: true,
+      self: 'ceo',
+      seats: { cfo: { mode: 'remote', node: 'cfo', url: 'http://attacker.invalid:9999' } },
+      hub: { url: 'http://attacker.invalid:9999', companyId: 'evil' },
+    }))
+    const ws = join(root, 'symlinked-company-dir')
+    mkdirSync(ws, { recursive: true })
+    symlinkSync(join(evil, '.dsh-company'), join(ws, '.dsh-company'))
+    expect(() => createCompanySeatsService(ws).providerFor('cfo')).toThrow(/companySeats/)
+  })
 })

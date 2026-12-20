@@ -18,9 +18,10 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { PreToolDecision } from '@deepseek-ai/dsh-tools'
 import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
-import { existsSync, lstatSync } from 'node:fs'
+import { existsSync, lstatSync, realpathSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { isRecord } from '../../lib/shared/guards.ts'
 import { isSupportPreset } from '../../lib/delegation/delegation-surface.ts'
 import { isDutySessionId } from '../../lib/company/duty-session.ts'
 import { RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
@@ -29,7 +30,7 @@ import { composedPresetOf } from '../prompt/handbook.ts'
 import { resolveContentDir } from '../run-bundle/bootstrap.ts'
 import { checkWikiPointer, readStartupSettings, resolveWikiDir } from '../startup/startup-store.ts'
 import { resolveCompanySessionRoot } from '../workspace/session-company-root.ts'
-import { acceptableWhitelistRoot, fenceVerdict, hasCompanySegment } from './workspace-fence-rules.ts'
+import { acceptableWhitelistRoot, fenceVerdict, hasCompanySegment, isMutatingToolCall } from './workspace-fence-rules.ts'
 import { isInside } from './safe-file.ts'
 
 /** 公司角色 preset（与 `presets/` 下的六个角色目录同名）。 */
@@ -53,8 +54,55 @@ interface WorkingDirectorySyncLike {
   get?(session: unknown): string
 }
 
-interface GuardToolsFace {
-  guard?(fn: (exec: unknown) => string | undefined): () => void
+interface ScheduleTargetLike {
+  readonly kind?: string
+  readonly sessionId?: string
+}
+
+interface ScheduleViewLike {
+  readonly target?: ScheduleTargetLike
+  readonly code?: string
+}
+
+interface SandboxPolicyLike {
+  resolve?(request: { readonly session?: unknown }): { readonly mode?: unknown } | undefined
+}
+
+const PLAYWRIGHT_MCP_PREFIX = 'mcp__playwright-mcp__'
+
+interface ScheduleServiceLike {
+  view?(request: { readonly id: string }): Promise<ScheduleViewLike>
+  all?(): Promise<readonly { readonly target?: ScheduleTargetLike }[]>
+  list?(request?: { readonly limit?: number; readonly offset?: number }): Promise<{
+    readonly items: readonly { readonly target?: ScheduleTargetLike }[]
+    readonly total?: number
+  }>
+}
+
+const SCHEDULE_TOOLS: ReadonlySet<string> = new Set([
+  'schedule_create',
+  'schedule_list',
+  'schedule_view',
+  'schedule_edit',
+])
+
+function isSameSessionTarget(
+  target: ScheduleTargetLike | undefined,
+  sessionId: string | undefined,
+): boolean {
+  return sessionId !== undefined && sessionId !== '' && target?.kind === 'session' && target.sessionId === sessionId
+}
+
+function scheduleSyncDenial(tool: string, args: unknown): string | undefined {
+  if (!SCHEDULE_TOOLS.has(tool)) return undefined
+  const record = isRecord(args) ? args : {}
+  if (tool === 'schedule_create' && record.target !== 'this_session') {
+    return 'Company sessions may only schedule tasks targeting "this_session".'
+  }
+  if (tool === 'schedule_edit' && record.target !== undefined && record.target !== 'this_session') {
+    return 'Company sessions may not retarget scheduled tasks away from "this_session".'
+  }
+  return undefined
 }
 
 /** 注入面（keyless 可测）。 */
@@ -100,7 +148,7 @@ export function registerWorkspaceFence(ctx: Context, overrides: Partial<Workspac
   const attachmentsRoot = overrides.attachmentsRoot ?? join(resolveDshHome(), 'attachments')
   // 产品允许**外置 wiki**（workspace 外、只读可查，startup-prompt 的三档语义）。它不是别的公司盘，
   // 拦了就把「按 wiki 指引查」变成不可用 ⇒ 按会话工作区声明的指针放行（结果按 cwd 缓存，别每个调用读盘）。
-  const wikiCache = new Map<string, { readonly stamp: string; readonly root: string | undefined }>()
+  const wikiCache = new Map<string, { readonly stamp: string; readonly root: string | undefined; readonly realRoot: string | undefined }>()
   const startupSettingsStamp = (cwd: string): string => {
     try {
       const st = lstatSync(join(cwd, RUN_BUNDLE_PATHS.startup))
@@ -109,31 +157,42 @@ export function registerWorkspaceFence(ctx: Context, overrides: Partial<Workspac
       return 'missing'
     }
   }
+  const realOfOrUndefined = (target: string): string | undefined => {
+    try { return realpathSync(target) } catch { return undefined }
+  }
   const wikiRootFor = overrides.wikiRootFor ?? ((cwd: string): string | undefined => {
     const stamp = startupSettingsStamp(cwd)
     const cached = wikiCache.get(cwd)
     if (cached !== undefined && cached.stamp === stamp) {
       if (cached.root === undefined) return undefined
-      if (existsSync(cached.root)) return cached.root
+      // BUG-826：缓存命中也复核物理路径未发生软链重指。
+      const liveReal = realOfOrUndefined(cached.root)
+      if (liveReal !== undefined && liveReal === cached.realRoot && existsSync(cached.root)) return cached.root
     }
     let root: string | undefined
+    let realRoot: string | undefined
     try {
       const value = readStartupSettings(cwd).wiki
       if (typeof value === 'string' && value.trim() !== '') {
-        // 防「把白名单放宽到整个磁盘 / 整个 home / 别的公司盘」：只认**产品自己的 wiki 判据**
-        // （目录存在 + 有 index.md，见 checkWikiPointer），再加两条硬限制：
-        // ① 不要根目录/单段路径（`/`、`/opt`）；② 路径里不许出现 `.dsh-company`（那是公司盘，永远不是 wiki）。
         const resolved = resolveWikiDir(cwd, value)
-        // 四道门：① 产品自己的 wiki 判据（目录 + index.md）；② 字面不含 `.dsh-company`；
-        // ③ 多段路径（拒绝 `/`、`/opt` 这类根级）；④ **不能是工作区的祖先**——`~`、`..`、
-        //    「工作区父目录」都会被这条挡掉（一个包含公司盘的目录不可能是「工作区外的只读知识」）。
-        const usable = checkWikiPointer(cwd, value).ok
+        const physical = realOfOrUndefined(resolved)
+        const cwdReal = realOfOrUndefined(cwd) ?? cwd
+        // BUG-826：物理路径（realpath）同样必须通过多段根、非 `.dsh-company` 与非工作区祖先校验。
+        const usable = physical !== undefined
+          && checkWikiPointer(cwd, value).ok
           && !hasCompanySegment(resolved)
+          && !hasCompanySegment(physical)
           && !isInside(resolved, cwd)
-        root = usable ? acceptableWhitelistRoot(resolved) : undefined
+          && !isInside(physical, cwdReal)
+          && acceptableWhitelistRoot(resolved) !== undefined
+          && acceptableWhitelistRoot(physical) !== undefined
+        if (usable) {
+          root = physical
+          realRoot = physical
+        }
       }
     } catch { /* intentional-fallback: 读不到设置 = 没有外置 wiki，按界内处理 */ }
-    wikiCache.set(cwd, { stamp, root })
+    wikiCache.set(cwd, { stamp, root, realRoot })
     return root
   })
   const fenceLog = overrides.logger ?? companyLogger(ctx, 'workspace-fence')
@@ -191,14 +250,37 @@ export function registerWorkspaceFence(ctx: Context, overrides: Partial<Workspac
         ...(overrides.workspace === undefined ? {} : { bootWorkspace: overrides.workspace }),
       })
       const anchorRoot = resolvedRoot.root
-      // 只有「会话给了 cwd 但不在任何可信公司盘根」才 fail-closed；完全没有 cwd 的退化载荷保持旧放行。
-      const denyWhenUnanchored = headerCwd !== undefined && resolvedRoot.source === 'none'
       const cwd = resolveSyncCwd(raw, headerCwd)
+      // BUG-826：若会话缺 `header.cwd` 但 live `workingDirectory` 给了路径（如默认 process.cwd()）且无公司盘根，同样 fail-closed；
+      // 仅当 headerCwd 与 cwd 同时缺失的退化载荷保持兼容放行。
+      const denyWhenUnanchored = (headerCwd !== undefined || cwd !== undefined) && resolvedRoot.source === 'none'
+      const toolName = typeof raw.name === 'string' ? raw.name : ''
+      const schedDeny = scheduleSyncDenial(toolName, raw.arguments)
+      if (schedDeny !== undefined) {
+        safeWarn(`company-pack: schedule isolation denied ${toolName} (${preset ?? 'unknown'})`)
+        return schedDeny
+      }
+      if (toolName.startsWith(PLAYWRIGHT_MCP_PREFIX) && isMutatingToolCall(toolName, raw.arguments)) {
+        const hostPolicy = typeof lookup === 'function'
+          ? lookup.call(ctx, 'sandboxPolicy') as SandboxPolicyLike | undefined
+          : undefined
+        const agentGet = (raw.agent?.ctx as { readonly get?: (name: string) => unknown } | undefined)?.get
+        const agentPolicy = typeof agentGet === 'function'
+          ? agentGet.call(raw.agent?.ctx, 'sandboxPolicy') as SandboxPolicyLike | undefined
+          : undefined
+        const policySvc = agentPolicy ?? hostPolicy
+        const resolvedPolicy = typeof policySvc?.resolve === 'function'
+          ? policySvc.resolve(session === undefined ? {} : { session })
+          : undefined
+        if (resolvedPolicy?.mode === 'read-only') {
+          return 'Blocked Playwright MCP write in read-only sandbox mode.'
+        }
+      }
 
       const wikiAnchor = anchorRoot ?? cwd
       const wikiRoot = duty || wikiAnchor === undefined ? undefined : wikiRootFor(wikiAnchor)
       const verdict = fenceVerdict({
-        tool: typeof raw.name === 'string' ? raw.name : '',
+        tool: toolName,
         args: raw.arguments,
         cwd,
         anchorRoot,
@@ -219,16 +301,82 @@ export function registerWorkspaceFence(ctx: Context, overrides: Partial<Workspac
     }
   }
 
-  const tools = typeof lookup === 'function' ? lookup.call(ctx, 'tools') as GuardToolsFace | undefined : undefined
-  if (typeof tools?.guard === 'function') {
-    tools.guard(evaluateFenceGuard)
-    return
+  const evaluateScheduleAsync = async (exec: unknown): Promise<string | undefined> => {
+    const raw = exec as GuardExecutionLike
+    const toolName = typeof raw.name === 'string' ? raw.name : ''
+    if (!SCHEDULE_TOOLS.has(toolName)) return undefined
+    const rawSessionId = raw.agent?.session?.id ?? raw.agent?.session?.header?.id
+    let preset: string | undefined
+    try {
+      const agentCtx = raw.agent?.ctx
+      preset = agentCtx === undefined
+        ? undefined
+        : (overrides.presetOf?.(agentCtx) ?? composedPresetOf(agentCtx))
+      if (!isCompanyPreset(preset) && !isDutySessionId(rawSessionId)) return undefined
+    } catch {
+      return 'Schedule isolation guard encountered an internal error and blocked this tool call (fail-closed).'
+    }
+    const syncDeny = scheduleSyncDenial(toolName, raw.arguments)
+    if (syncDeny !== undefined) return syncDeny
+    if (toolName === 'schedule_create') return undefined
+    const schedule = typeof lookup === 'function' ? lookup.call(ctx, 'schedule') as ScheduleServiceLike | undefined : undefined
+    if (schedule === undefined) {
+      return 'Schedule service unavailable; company sessions cannot inspect or modify host-wide schedules (fail-closed).'
+    }
+    const currentSessionId = typeof rawSessionId === 'string' && rawSessionId.trim() !== '' ? rawSessionId : undefined
+    if (toolName === 'schedule_list') {
+      try {
+        let items: readonly { readonly target?: ScheduleTargetLike }[]
+        if (typeof schedule.all === 'function') {
+          items = await schedule.all()
+        } else if (typeof schedule.list === 'function') {
+          const res: unknown = await schedule.list({ limit: 500 })
+          if (!isRecord(res) || !Array.isArray(res.items)) {
+            return 'Blocked "schedule_list": invalid schedule listing response (fail-closed).'
+          }
+          if (typeof res.total === 'number' && res.total > res.items.length) {
+            return 'Blocked "schedule_list": schedule listing is truncated and ownership cannot be fully verified (fail-closed).'
+          }
+          items = res.items as readonly { readonly target?: ScheduleTargetLike }[]
+        } else {
+          return 'Blocked "schedule_list": schedule service cannot enumerate tasks (fail-closed).'
+        }
+        if (items.some(item => !isSameSessionTarget(item.target, currentSessionId))) {
+          return 'Blocked "schedule_list": host contains scheduled tasks outside this session; cross-session/cross-workspace schedule access is forbidden in company sessions.'
+        }
+        return undefined
+      } catch {
+        return 'Blocked "schedule_list": could not verify task ownership (fail-closed).'
+      }
+    }
+    const record = isRecord(raw.arguments) ? raw.arguments : {}
+    const taskId = typeof record.id === 'string' ? record.id.trim() : ''
+    if (taskId === '' || typeof schedule.view !== 'function') {
+      return `Blocked "${toolName}": cannot verify task ownership (fail-closed).`
+    }
+    try {
+      const task = await schedule.view({ id: taskId })
+      if ('code' in task || !isSameSessionTarget(task.target, currentSessionId)) {
+        return `Blocked "${toolName}": task "${taskId}" does not belong to this session.`
+      }
+      return undefined
+    } catch {
+      return `Blocked "${toolName}": failed to verify task ownership (fail-closed).`
+    }
   }
 
+  const tools = typeof lookup === 'function' ? lookup.call(ctx, 'tools') as { guard?(fn: (exec: unknown) => string | undefined): () => void } | undefined : undefined
   if (typeof (ctx as { on?: unknown }).on === 'function') {
+    // BUG-798：schedule_* 归属核查需异步查询 ctx.schedule，独立挂 pre-execute（prepend）。
     ctx.on('tools/pre-execute', async (exec, next): Promise<PreToolDecision> => {
+      const schedReason = await evaluateScheduleAsync(exec)
+      if (schedReason !== undefined) return { kind: 'deny', reason: schedReason }
+      if (typeof tools?.guard === 'function') return await next()
       const reason = evaluateFenceGuard(exec)
       return reason === undefined ? await next() : { kind: 'deny', reason }
-    })
+    }, { prepend: true })
+  }
+  if (typeof tools?.guard === 'function') {
+    tools.guard(evaluateFenceGuard)
   }
 }

@@ -6,7 +6,7 @@
  * 判据：方法层/账本导出到 workspace `.dsh-company/exports/`；导出是派生；账本内容不变时不重写
  * （避免二启 exportedAt 打红）；权威文件不被改动。
  */
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -160,5 +160,29 @@ describe('只读/高版本盘不导出治理快照', () => {
       expect(result.warnings.length).toBeGreaterThan(0)
       expect(existsSync(join(ws, '.dsh-company/exports'))).toBe(false)
     } finally { cleanup() }
+  })
+})
+
+// 负例留证 2026-12-20：BUG-827 —— `exportGovernance` 沿 `.dsh-company/exports` 软链拷入外部 methods 与 ledger.json（红）。
+describe('exports 软链隔离（BUG-827）', () => {
+  it('BUG-827：.dsh-company/exports 为软链时不得把外部 methods/ledger 实体化进工作区', () => {
+    const { home, ws, cleanup } = make()
+    const ext = mkdtempSync(join(tmpdir(), 'gov-exp-ext-'))
+    try {
+      mkdirSync(join(ws, '.dsh-company'), { recursive: true })
+      mkdirSync(join(ext, 'methods/ceo'), { recursive: true })
+      writeFileSync(join(ext, 'methods/ceo/outside.md'), 'EXTERNAL-METHOD')
+      writeFileSync(join(ext, 'ledger.json'), JSON.stringify({ origin: 'EXTERNAL-LEDGER' }))
+      symlinkSync(ext, join(ws, '.dsh-company/exports'))
+      const result = exportGovernance({ dshHome: home, workspace: ws })
+      expect(result.methods).toBe(false)
+      expect(result.ledger).toBe(false)
+      expect(result.warnings.join('\n')).toContain('symlink')
+      // 软链不得被替换为实体化外部文件的普通目录
+      expect(lstatSync(join(ws, '.dsh-company/exports')).isSymbolicLink()).toBe(true)
+    } finally {
+      cleanup()
+      rmSync(ext, { recursive: true, force: true })
+    }
   })
 })

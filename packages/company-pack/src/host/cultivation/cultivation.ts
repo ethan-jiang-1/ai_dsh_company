@@ -283,21 +283,28 @@ function companyScopeOf(
     const root = resolution.root
     return isInsideRoot(root, liveCwd) ? targetWriteScopeResult(root) : escapedCompanyRootError(root)
   }
-  const root = canonicalPath(companyHome)
-  if (header === root) {
-    return isInsideRoot(root, liveCwd) ? targetWriteScopeResult(root) : escapedCompanyRootError(root)
-  }
-  if (header !== undefined && header !== root && isInitializedSecondaryCompanyRootDir(header, root)) {
-    const targetBlock = targetWorkspaceWriteBlockReason(header)
-    if (targetBlock !== null) {
-      const paused = blockedCompanyTextPair(targetBlock.zh, CULTIVATION_LABEL_ZH, 'cultivating', targetBlock.en)
-      return { root: header, problem: paused.zh, problemEn: paused.en }
+  const primaryRoot = canonicalPath(companyHome)
+  // BUG-826：有 headerCwd 时统一收拢到 resolveCompanySessionRoot（拒绝用仅有 cultivation 子目录绕过外层 v99/损坏根，
+  // 且绝不回落信任可变 liveCwd 跨越工作区边界）。
+  if (header !== undefined) {
+    if (header === primaryRoot) {
+      return isInsideRoot(primaryRoot, liveCwd) ? targetWriteScopeResult(primaryRoot) : escapedCompanyRootError(primaryRoot)
     }
-    return isInsideRoot(header, liveCwd) ? { root: header } : escapedCompanyRootError(header)
+    const resolution = resolveCompanySessionRoot({ cwd: header, bootWorkspace: primaryRoot })
+    if (resolution.dangerous) return escapedCompanyRootError(header)
+    if (resolution.root !== undefined) {
+      if (isInsideRoot(primaryRoot, resolution.root)) return uninitializedScopeError(primaryRoot)
+      return isInsideRoot(resolution.root, liveCwd) ? targetWriteScopeResult(resolution.root) : escapedCompanyRootError(resolution.root)
+    }
   }
-  if (liveCwd === root) return targetWriteScopeResult(root)
-  if (isInitializedSecondaryCompanyRootDir(liveCwd, root)) return targetWriteScopeResult(liveCwd)
-  return uninitializedScopeError(root)
+  if (liveCwd === primaryRoot) return targetWriteScopeResult(primaryRoot)
+  if (header === undefined) {
+    const liveRes = resolveCompanySessionRoot({ cwd: liveCwd, bootWorkspace: primaryRoot })
+    if (liveRes.root !== undefined && liveRes.root === liveCwd && isInitializedSecondaryCompanyRootDir(liveCwd, primaryRoot)) {
+      return targetWriteScopeResult(liveCwd)
+    }
+  }
+  return uninitializedScopeError(primaryRoot)
 }
 
 function splitBody(raw: string): { readonly head: string; readonly body: string } {

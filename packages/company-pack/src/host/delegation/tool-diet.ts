@@ -116,7 +116,7 @@ export function registerRoleToolDiet(ctx: Context): void {
     const dietLog = companyLogger(ctx, 'tool-diet')
     let restrictableNames: ReadonlySet<string> | undefined
     let canRestrict = typeof tools.restrict === 'function'
-    if (canRestrict && typeof tools.getAll === 'function') {
+    if (canRestrict && typeof tools.getAll === 'function' && !isSupportPreset(preset)) {
       try {
         const scopeKey = scopeOf(scope)
         const parentKey = scopeKey === undefined ? undefined : scopeParentOf(scopeKey)
@@ -130,7 +130,11 @@ export function registerRoleToolDiet(ctx: Context): void {
       }
     }
 
-    const deny = canRestrict ? restrictedToolsForPreset(preset, restrictableNames) : []
+    // BUG-825：support preset 直接传递完整 SUPPORT_DENY（vendor tools.restrict({ deny }) 允许尚未出现在
+    // preset generation scope 的 AgentToolRegistry 工具如 team_task_*，避免 getAll(generation.key) 返回空导致漏藏）。
+    const deny = canRestrict
+      ? (isSupportPreset(preset) ? allCandidates : restrictedToolsForPreset(preset, restrictableNames))
+      : []
     const denySet = new Set(allCandidates)
 
     scope.effect(() => {

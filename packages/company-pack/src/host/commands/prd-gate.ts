@@ -97,8 +97,9 @@ function inspectLexicalDeliverablePath(path: string, cwd: string | undefined): D
   const isAbs = normPath.startsWith('/') || /^[A-Za-z]:\//.test(normPath)
   const rawNonEmpty = normPath.split('/').filter(part => part !== '' && part !== '.')
   const rawCompanyIndex = rawNonEmpty.findIndex(part => canonicalSegmentLower(part) === '.dsh-company')
-  const mentionsDeliverables = rawCompanyIndex !== -1 && canonicalSegmentLower(rawNonEmpty[rawCompanyIndex + 1] ?? '') === 'deliverables'
-  const rawSlugHint = mentionsDeliverables ? (rawNonEmpty[rawCompanyIndex + 2] ?? 'deliverables') : 'deliverables'
+  const rawNext = canonicalSegmentLower(rawNonEmpty[rawCompanyIndex + 1] ?? '')
+  const mentionsDeliverables = rawCompanyIndex !== -1 && (rawNext === 'deliverables' || rawNext === 'deliverables-archive')
+  const rawSlugHint = mentionsDeliverables ? (rawNonEmpty[rawCompanyIndex + 2] ?? rawNext) : 'deliverables'
 
   let combined: string
   if (isAbs) {
@@ -119,8 +120,9 @@ function inspectLexicalDeliverablePath(path: string, cwd: string | undefined): D
 
   const afterParts = rawParts.slice(companyIndex + 1)
   const afterNonEmpty = afterParts.filter(part => part !== '' && part !== '.')
-  const combinedMentionsDeliverables = mentionsDeliverables || canonicalSegmentLower(afterNonEmpty[0] ?? '') === 'deliverables'
-  const slugHint = canonicalSegmentLower(afterNonEmpty[0] ?? '') === 'deliverables' && afterNonEmpty[1] !== undefined && afterNonEmpty[1] !== '..'
+  const afterFirst = canonicalSegmentLower(afterNonEmpty[0] ?? '')
+  const combinedMentionsDeliverables = mentionsDeliverables || afterFirst === 'deliverables' || afterFirst === 'deliverables-archive'
+  const slugHint = (afterFirst === 'deliverables' || afterFirst === 'deliverables-archive') && afterNonEmpty[1] !== undefined && afterNonEmpty[1] !== '..'
     ? afterNonEmpty[1]
     : rawSlugHint
   const relInsideCompany = afterParts.join('/')
@@ -167,7 +169,16 @@ function inspectLexicalDeliverablePath(path: string, cwd: string | undefined): D
       ? { kind: 'unsafe', slug: slugHint, reason: (error as Error).message }
       : { kind: 'non-deliverable' }
   }
-  if (canonicalSegmentLower(segments[0] ?? '') !== 'deliverables') {
+  const firstSegment = canonicalSegmentLower(segments[0] ?? '')
+  if (firstSegment === 'deliverables-archive') {
+    const archSlug = segments[1] !== undefined && segments[1] !== '' ? segments[1] : 'deliverables-archive'
+    return {
+      kind: 'unsafe',
+      slug: archSlug,
+      reason: 'Presenting deliverables-archive is blocked; present a validated live deliverable instead.',
+    }
+  }
+  if (firstSegment !== 'deliverables') {
     return combinedMentionsDeliverables
       ? { kind: 'unsafe', slug: slugHint, reason: '交付物路径经由 `..` 回退出了 deliverables 目录' }
       : { kind: 'non-deliverable' }

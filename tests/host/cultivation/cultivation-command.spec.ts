@@ -1118,4 +1118,71 @@ describe('BUG-663：不安全路径回执不含主机前缀', () => {
     )
     expect(proposal.timeoutMs).toBe(30_000)
   })
+
+  // 负例留证 2026-12-20：BUG-826 —— `cultivation.ts` 的 `companyScopeOf` 在 `companyHome !== undefined` 时
+  //   未走 `resolveCompanySessionRoot`，导致外层 v99 次盘下的 `.dsh-company/cultivation/` 子目录绕过停写闸（红）。
+  it('BUG-826：有主启动盘时 v99 次盘内含 cultivation 的子目录仍被停写闸拒绝', async () => {
+    const { Context } = await import('@deepseek-ai/cordis')
+    const { registerCultivation } = await import('../../../packages/company-pack/src/host/cultivation/cultivation.ts')
+    await withCultivationWorkspace(async (primaryWorkspace, methods) => {
+      const base = mkdtempSync(join(tmpdir(), 'cult-v99-sub-'))
+      try {
+        const v99Root = join(base, 'ws-v99')
+        const sub = join(v99Root, 'sub')
+        mkdirSync(join(v99Root, '.dsh-company'), { recursive: true })
+        mkdirSync(join(sub, '.dsh-company/cultivation'), { recursive: true })
+        writeFileSync(join(v99Root, '.dsh-company/bundle.json'), JSON.stringify({ v: 99, id: 'future' }))
+
+        const ctx = new Context()
+        const tools: Array<{ execute: (args: unknown, exec: unknown) => Promise<{ recorded: boolean }> }> = []
+        const provide = Reflect.get(ctx, 'provide') as (name: string, value: unknown) => void
+        provide.call(ctx, 'tools', { register: (def: { execute: (args: unknown, exec: unknown) => Promise<{ recorded: boolean }> }) => { tools.push(def); return () => {} } })
+        provide.call(ctx, 'commands', { register: () => () => {} })
+        provide.call(ctx, 'agentPresets', { composedPreset: () => 'ceo' })
+        provide.call(ctx, 'workingDirectory', { get: () => sub, ensure: async () => sub })
+        registerCultivation(ctx, { cultivationRoot: methods }, primaryWorkspace)
+
+        const agent = { ctx, session: { header: { agentPreset: 'ceo', cwd: sub } } }
+        const res = await tools[0]!.execute({
+          kind: 'correction',
+          targetRole: 'ceo',
+          expectation: '应被外层 v99 阻断',
+          body: '不得在子目录写第二份记录',
+        }, { agent, signal: new AbortController().signal })
+        expect(res.recorded).toBe(false)
+        expect(existsSync(join(sub, '.dsh-company/cultivation/records'))).toBe(false)
+
+        const secondaryWs = join(base, 'ws-secondary')
+        mkdirSync(join(secondaryWs, '.dsh-company/kb'), { recursive: true })
+        let liveTarget = secondaryWs
+        const ctx2 = new Context()
+        const provide2 = Reflect.get(ctx2, 'provide') as (name: string, value: unknown) => void
+        const tools2: Array<{ execute: (args: unknown, exec: unknown) => Promise<{ recorded: boolean }> }> = []
+        provide2.call(ctx2, 'tools', { register: (def: { execute: (args: unknown, exec: unknown) => Promise<{ recorded: boolean }> }) => { tools2.push(def); return () => {} } })
+        provide2.call(ctx2, 'commands', { register: () => () => {} })
+        provide2.call(ctx2, 'agentPresets', { composedPreset: () => 'ceo' })
+        provide2.call(ctx2, 'workingDirectory', { get: () => liveTarget, ensure: async () => liveTarget })
+        registerCultivation(ctx2, { cultivationRoot: methods }, primaryWorkspace)
+        const nonCompanyAgent = { ctx: ctx2, session: { header: { agentPreset: 'ceo', cwd: join(base, 'non-company') } } }
+        const blockedSec = await tools2[0]!.execute({
+          kind: 'correction',
+          targetRole: 'ceo',
+          expectation: '不得借 liveCwd 落入次盘',
+          body: 'header 非公司目录时拒绝次盘回落',
+        }, { agent: nonCompanyAgent, signal: new AbortController().signal })
+        expect(blockedSec.recorded).toBe(false)
+        expect(existsSync(join(secondaryWs, '.dsh-company/cultivation/records'))).toBe(false)
+        liveTarget = primaryWorkspace
+        const allowedPrim = await tools2[0]!.execute({
+          kind: 'correction',
+          targetRole: 'ceo',
+          expectation: '保留 BUG-480 空白切启动盘根目录边界',
+          body: 'liveCwd 为主盘根时仍可提案',
+        }, { agent: nonCompanyAgent, signal: new AbortController().signal })
+        expect(allowedPrim.recorded).toBe(true)
+      } finally {
+        rmSync(base, { recursive: true, force: true })
+      }
+    })
+  })
 })

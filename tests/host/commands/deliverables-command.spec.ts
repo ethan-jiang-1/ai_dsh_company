@@ -424,4 +424,34 @@ describe('registerDeliverablesCommand', () => {
     expect(good).toMatchObject({ ok: true, deliverableSlug: 'alpha-deal', line: 'Margin', summary: 'Approve' })
   })
 
+  // 负例留证 2026-12-20：BUG-826 —— `request-signoff` 在 `targetWorkspaceWriteBlockReason` 之前提前执行并返回，
+  //   导致 v99 副工作区仍写 inbox 且空根/危险根会话仍外发 Hub 通知（红）。
+  it('BUG-826：request-signoff 在 v99 副工作区与无合法根会话下 fail-closed 拒写拒发', async () => {
+    const bootWs = mkdtempSync(join(tmpdir(), 'deliv-boot-826-'))
+    const v99Ws = mkdtempSync(join(tmpdir(), 'deliv-v99-826-'))
+    try {
+      mkdirSync(join(bootWs, '.dsh-company'), { recursive: true })
+      mkdirSync(join(v99Ws, '.dsh-company/kb'), { recursive: true })
+      writeFileSync(join(v99Ws, '.dsh-company/bundle.json'), JSON.stringify({ v: 99, id: 'future' }))
+      let hubCalls = 0
+      const cmd = mount({
+        workspace: bootWs,
+        dataBlocked: false,
+        hubCollaboration: {
+          self: 'ceo', hubUrl: 'http://hub.local', hubToken: 'tok',
+          fetchImpl: async () => { hubCalls += 1; return new Response(JSON.stringify({ ok: true, message: { id: 'n' } }), { status: 200 }) },
+        },
+      }).definition
+      const v99Res = await cmd.handler({ rawInput: 'request-signoff cfo Margin --slug=alpha :: Approve', agent: { session: { header: { cwd: v99Ws } } } })
+      expect(v99Res.kind).toBe('error')
+      expect(hubCalls).toBe(0)
+      const rootRes = await cmd.handler({ rawInput: 'request-signoff cfo Margin --slug=alpha :: Approve', agent: { session: { header: { cwd: '/' } } } })
+      expect(rootRes.kind).toBe('error')
+      expect(hubCalls).toBe(0)
+    } finally {
+      rmSync(bootWs, { recursive: true, force: true })
+      rmSync(v99Ws, { recursive: true, force: true })
+    }
+  })
+
 })

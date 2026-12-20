@@ -43,9 +43,8 @@ function asHubSeatRow(value: unknown): HubSeatRow | undefined {
 /** Returns whether the local snapshot changed. No hub / no token / no file = no-op. */
 export async function syncHubSeatSnapshot(options: HubSeatSyncOptions): Promise<{ readonly changed: boolean }> {
   if (options.workspace === '' || options.token === '') return { changed: false }
-  const root = join(options.workspace, '.dsh-company')
-  const file = join(root, 'collaboration.json')
-  const read = readFileInsideState(root, file)
+  const file = join(options.workspace, '.dsh-company', 'collaboration.json')
+  const read = readFileInsideState(options.workspace, file)
   if (read.kind !== 'text') return { changed: false }
   const parsed = parseCollaborationSeats(read.text)
   if (!parsed.ok) throw new Error(`seat snapshot sync: ${parsed.error}`)

@@ -26,6 +26,7 @@ import { createScope, scopeOf, type Scope } from '../../../vendor/dsh/packages/c
 import SystemPrompt from '../../../vendor/dsh/packages/core/system-prompt/src/index.ts'
 import ToolRuntime, { type ToolDefinition } from '@deepseek-ai/dsh-tools'
 import * as NativeToolRegistry from '../../../vendor/dsh/packages/core/tool-registry-native/src/index.ts'
+import { AgentToolRegistry } from '../../../vendor/dsh/packages/core/tools/src/agent-tools.ts'
 import AgentPresets from '../../../vendor/dsh/packages/preset/agent-preset-registry/src/index.ts'
 import { ToolCallId } from '../../../vendor/dsh/packages/llm/llm/src/index.ts'
 import { MemorySessionDataService, mountAgentLoopTestDependencies, mountAgentLoopTestHarness } from '@deepseek-ai/dsh-agent-loop-testkit'
@@ -1605,5 +1606,164 @@ describe('冒名通道与代笔 owner 覆盖', () => {
     // 对照：final 独占与未知草稿的既有语义不变
     expect(guard('vp-eng', 'write', { file_path: join(ws, '.dsh-company/deliverables/m1/final.md'), content: 'x' }))
       .toContain('belongs exclusively to CEO')
+  })
+
+  // 负例留证 2026-12-20：BUG-802 —— `matchNormalizedDeliverable` 未拦 `drafts/mrd.md/x`/`final.md/x`，
+  //   且默认 `fileExists = existsSync` 把 `mrd.md` 目录当普通文件放行 `drafts/prd.md`（红）。
+  it('BUG-802：拒绝 `drafts/mrd.md/x`、`final.md/x` 目录占位且目录 `mrd.md` 不能解锁 PRD 门禁', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'guard-802-'))
+    try {
+      expect(evaluateCompanyComplianceGuard('vp-eng', {
+        name: 'write',
+        arguments: { file_path: join(dir, '.dsh-company/deliverables/m1/drafts/mrd.md/x'), content: 'x' },
+        agent: { ctx: new Context(), session: { header: { cwd: dir } } },
+      })).toContain('drafts/mrd.md')
+      expect(evaluateCompanyComplianceGuard('vp-eng', {
+        name: 'write',
+        arguments: { file_path: join(dir, '.dsh-company/deliverables/m1/final.md/x'), content: 'x' },
+        agent: { ctx: new Context(), session: { header: { cwd: dir } } },
+      })).toContain('final.md')
+      expect(evaluateCompanyComplianceGuard('ceo', {
+        name: 'write',
+        arguments: { file_path: join(dir, '.dsh-company/deliverables/m1/final.md/x'), content: 'x' },
+        agent: { ctx: new Context(), session: { header: { cwd: dir } } },
+      })).toContain('final.md')
+      expect(evaluateCompanyComplianceGuard('cmo', {
+        name: 'write',
+        arguments: { file_path: join(dir, '.dsh-company/deliverables/m1/drafts/mrd.md/x'), content: 'x' },
+        agent: { ctx: new Context(), session: { header: { cwd: dir } } },
+      })).toContain('drafts/mrd.md')
+      expect(evaluateCompanyComplianceGuard('ceo', {
+        name: 'write',
+        arguments: { file_path: join(dir, '.dsh-company/deliverables/m1/drafts/sources/fact.md'), content: 'ok' },
+        agent: { ctx: new Context(), session: { header: { cwd: dir } } },
+      })).toBeUndefined()
+      expect(evaluateCompanyComplianceGuard('vp-eng', {
+        name: 'write',
+        arguments: { file_path: join(dir, '.dsh-company/deliverables/m1/drafts/sprint/samples/sample-01.md'), content: 'ok' },
+        agent: { ctx: new Context(), session: { header: { cwd: dir } } },
+      })).toBeUndefined()
+      mkdirSync(join(dir, '.dsh-company/deliverables/m1/drafts/mrd.md'), { recursive: true })
+      expect(evaluateCompanyComplianceGuard('vp-eng', {
+        name: 'write',
+        arguments: { file_path: join(dir, '.dsh-company/deliverables/m1/drafts/prd.md'), content: '# PRD' },
+        agent: { ctx: new Context(), session: { header: { cwd: dir } } },
+      })).toContain('drafts/mrd.md')
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  // 负例留证 2026-12-20：BUG-825 —— 具名工具编制与冒名校验限定 `effectiveRole === 'ceo'`，
+  //   且 `tool-diet` 用 `tools.getAll(generation.key)` 查 `AgentToolRegistry` 返回 `[]` 漏藏 `team_task_*`（红）。
+  it('BUG-825：vp-eng 的 vp_cmo/quality_loop_produce 受编制与冒名校验，且 support 隐藏 team_task_*', async () => {
+    const vacantOrg = '# Org\n- ceo\n- vp-eng\n- cmo (vacant)\n'
+    const run = (preset: string, tool: string, name: string) => evaluateCompanyComplianceGuard(preset, {
+      name: tool,
+      arguments: { name, description: 'd', prompt: 'p' },
+      agent: { ctx: new Context(), session: { header: { cwd: ws } } },
+    }, {
+      readText: (absPath: string) => absPath.endsWith('org.md') ? vacantOrg : undefined,
+      fileExists: () => true,
+    })
+    expect(run('vp-eng', 'vp_cmo', 'cmo-1')).toContain('Out-of-roster delegation blocked')
+    expect(run('vp-eng', 'quality_loop_produce', 'cmo')).toContain('not company functions')
+
+    // 验证 tool-diet：真 AgentToolRegistry + 真 ToolRuntime + preset scope 下，全部 5 个 support preset 均隐藏 team_task_*，ceo 保留。
+    const host = new Context()
+    await host.plugin(MemorySessionDataService)
+    await host.plugin(SessionProjectionRegistry)
+    await host.plugin(SystemPrompt, {})
+    await host.plugin(ToolRuntime)
+    await host.plugin(NativeToolRegistry)
+    const teamRegistry = new AgentToolRegistry()
+    const teamToolNames = ['team_task_create', 'team_task_list', 'team_task_get', 'team_task_update']
+    for (const name of teamToolNames) teamRegistry.register(stubTool(name))
+    host.tools.include(teamRegistry)
+    const presetByAgent = new WeakMap<object, string>()
+    const provideHost = Reflect.get(host, 'provide') as (name: string, value: unknown) => void
+    provideHost.call(host, 'agentPresets', {
+      composedPreset: (ctx: Context) => {
+        const key = scopeOf(ctx)
+        return key === undefined ? undefined : presetByAgent.get(key)
+      },
+    })
+    provideHost.call(host, 'subagents', { namesOf: () => ({ self: 'root' }) })
+    const fiber = await host.plugin(registerRoleToolDiet)
+    try {
+      const supportPresets = ['worker', 'worker-researcher', 'worker-orchestrator', 'quality-loop-producer', 'quality-loop-verifier']
+      for (const preset of [...supportPresets, 'ceo']) {
+        const { agent } = await createScopedAgent({ host, workspace: ws, presetByAgent, namesByAgent: new WeakMap() }, {
+          id: `agent-825-${preset}`,
+          preset,
+          cwd: ws,
+        })
+        teamRegistry.set(agent, teamToolNames)
+        emitAgentCreated(host, agent)
+        await flushInjectTick()
+        const visible = new Set(host.tools.getAll(agent).map(tool => tool.name))
+        for (const name of teamToolNames) {
+          expect(visible.has(name), `${preset}:${name}`).toBe(preset === 'ceo')
+        }
+      }
+    } finally {
+      await fiber.dispose()
+      await host.fiber.dispose()
+    }
+  })
+
+  // 负例留证 2026-12-20：BUG-826 —— `verdict-hash-tool` 旧代码用 `?? sessionCwd` 回落危险根、停在最内层子目录、
+  //   且绕过 `sandboxPolicy` `read-only` 直写 `node:fs`（红）；收拢 `resolveCompanySessionRoot` 与 `sandboxPolicy` 校验后绿。
+  it('BUG-826：verdict-hash-tool 拒绝危险根、v99 子目录与 read-only 沙箱写入', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'verdict-826-'))
+    try {
+      const v99Root = join(dir, 'ws-v99')
+      const subDir = join(v99Root, 'sub')
+      const verdictRel = '.dsh-company/deliverables/s1/quality-loop/verdict-r1.md'
+      mkdirSync(join(v99Root, '.dsh-company'), { recursive: true })
+      mkdirSync(join(subDir, '.dsh-company/deliverables/s1/quality-loop'), { recursive: true })
+      writeFileSync(join(v99Root, '.dsh-company/bundle.json'), JSON.stringify({ v: 99, id: 'future' }))
+      writeFileSync(join(subDir, verdictRel), '<!-- quality-loop: round=1 session=s-v preset=quality-loop-verifier depth=2 producer=s-p method=vv-plan@1.0.0 body-sha256=to-fill -->\nbody\n')
+
+      const ctx = new Context()
+      const registered: Array<{ execute: (args: Record<string, unknown>, exec: Record<string, unknown>) => unknown }> = []
+      ctx.provide('tools', { register: (def: { execute: (args: Record<string, unknown>, exec: Record<string, unknown>) => unknown }) => { registered.push(def); return () => {} } } as never)
+      let sandboxMode: 'read-only' | 'workspace-write' = 'read-only'
+      ctx.provide('sandboxPolicy', { resolve: () => ({ mode: sandboxMode }) } as never)
+      registerVerdictHashTool(ctx, {})
+      const tool = registered[0]!
+
+      const homeCheck = await tool.execute(
+        { action: 'check', path: '.dsh/.credentials.yaml' },
+        { agent: { ctx, session: { header: { cwd: process.env.HOME ?? '/' } } } },
+      ) as { ok: boolean }
+      expect(homeCheck.ok).toBe(false)
+
+      const subFix = await tool.execute(
+        { action: 'fix', path: verdictRel },
+        { agent: { ctx, session: { header: { cwd: subDir } } } },
+      ) as { ok: boolean }
+      expect(subFix.ok).toBe(false)
+
+      const okWs = join(dir, 'ws-ok')
+      mkdirSync(join(okWs, '.dsh-company/kb'), { recursive: true })
+      mkdirSync(join(okWs, '.dsh-company/deliverables/s1/quality-loop'), { recursive: true })
+      writeFileSync(join(okWs, verdictRel), '<!-- quality-loop: round=1 session=s-v preset=quality-loop-verifier depth=2 producer=s-p method=vv-plan@1.0.0 body-sha256=to-fill -->\nbody\n')
+      const roFix = await tool.execute(
+        { action: 'fix', path: verdictRel },
+        { agent: { ctx, session: { header: { cwd: okWs } } } },
+      ) as { ok: boolean; note: string }
+      expect(roFix.ok).toBe(false)
+      expect(roFix.note).toContain('read-only')
+
+      sandboxMode = 'workspace-write'
+      const rwFix = await tool.execute(
+        { action: 'fix', path: verdictRel },
+        { agent: { ctx, session: { header: { cwd: okWs } } } },
+      ) as { ok: boolean; note: string }
+      expect(rwFix.ok, rwFix.note).toBe(true)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 })

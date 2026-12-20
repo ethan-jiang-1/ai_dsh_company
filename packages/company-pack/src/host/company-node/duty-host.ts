@@ -8,6 +8,8 @@ import type { Context } from '@deepseek-ai/cordis'
 import { createUserMessage } from '@deepseek-ai/dsh-llm'
 import type { SessionId } from '@deepseek-ai/dsh-session'
 import { companyLogger } from '../logging/host-observability.ts'
+import { targetWorkspaceWriteBlockReason } from '../run-bundle/bundle-manifest.ts'
+import { companyWriteBlockReason } from '../run-bundle/write-gate.ts'
 import { companyDiskIndependenceProblem } from '../workspace/company-disk-independence.ts'
 import { companyPresetIsolationProblem } from '../../lib/company/viewer-seats.ts'
 import type { CollaborationHubConfig } from '../../lib/company/collaboration-seats.ts'
@@ -52,6 +54,14 @@ export interface RegisterDutyConsultHostOptions {
 export function registerDutyConsultHost(ctx: Context, options: RegisterDutyConsultHostOptions): void {
   const self = options.self
   if (self === undefined) return
+  const writeBlock = companyWriteBlockReason()
+    ?? (options.ownerWorkspace.trim() === '' ? null : targetWorkspaceWriteBlockReason(options.ownerWorkspace)?.zh ?? null)
+  if (writeBlock !== null) {
+    companyLogger(ctx, 'company-node').warn(
+      `company-node: company writes paused (${writeBlock}); duty host not registered`,
+    )
+    return
+  }
   const dutyWorkspace = dutyWorkspacePath(options.dshHome)
   const problem = companyDiskIndependenceProblem({
     disk: dutyWorkspace,

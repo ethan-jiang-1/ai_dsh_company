@@ -15,7 +15,7 @@
  *    `subagent_fork` workers after other company functions (`ceo`/`cmo`/`vp-eng`/`vp-sales`/`coo`/`cfo`).
  */
 import type { Context } from '@deepseek-ai/cordis'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, lstatSync, readFileSync } from 'node:fs'
 import { dirname, isAbsolute, join, posix, resolve } from 'node:path'
 import { isSupportPreset } from '../../lib/delegation/delegation-surface.ts'
 import { canonicalizeGuardToken, sanitizeHostPath } from '../../lib/shared/path-sanitize.ts'
@@ -23,7 +23,12 @@ import { RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
 import { companyLogger, recordCompanySessionTrace } from '../logging/host-observability.ts'
 import { composedPresetOf } from '../prompt/handbook.ts'
 import { findCompanyWorkspaceRoot, resolvePhysicalPath } from '../run-bundle/paths.ts'
-import { extractApplyPatchPaths } from '../fs/workspace-fence-rules.ts'
+import {
+  extractApplyPatchPaths,
+  fencedPathsOf,
+  isDeliverableFileSquat,
+  isMutatingToolCall,
+} from '../fs/workspace-fence-rules.ts'
 import { injectEachAgent } from '../run-bundle/for-each-agent.ts'
 
 const COMPANY_ROLE_SET = new Set(['ceo', 'cmo', 'vp-eng', 'vp-sales', 'coo', 'cfo'])
@@ -111,6 +116,21 @@ const CEO_NAMED_VP_TOOLS: Readonly<Record<string, string>> = {
   vp_cmo: 'cmo',
   coo: 'coo',
   cfo: 'cfo',
+}
+
+/** 非高管编制类具名派生工具（BUG-825：仍需禁冒名公司职能）。 */
+const NAMED_SUPPORT_SPAWN_TOOLS: ReadonlySet<string> = new Set([
+  'quality_loop_produce',
+  'quality_loop_verify',
+])
+
+function isRegularNonSymlinkFile(path: string): boolean {
+  try {
+    const info = lstatSync(path)
+    return info.isFile() && !info.isSymbolicLink()
+  } catch {
+    return false
+  }
 }
 
 interface SubagentsNamesReader {
@@ -224,7 +244,9 @@ function extractSpawnName(args: unknown): string | undefined {
 interface ParsedDeliverableTarget {
   readonly slug: string
   readonly isFinal: boolean
+  readonly finalAsDir: boolean
   readonly draftFile: string | undefined
+  readonly draftAsDir: boolean
   readonly absPath: string | undefined
 }
 
@@ -238,9 +260,13 @@ function matchNormalizedDeliverable(normPath: string, absPath: string | undefine
   if (parts.length < 2) return undefined
   const slug = parts[0] as string
   const leaf = (parts[1] ?? '').toLowerCase()
-  const isFinal = parts.length === 2 && leaf === 'final.md'
-  const draftFile = parts.length === 3 && leaf === 'drafts' ? (parts[2] as string).toLowerCase() : undefined
-  return { slug, isFinal, draftFile, absPath }
+  // BUG-802：仅拒绝以 final.md 或 drafts/<file>.md 为父目录的占位写入（不误伤 drafts/sources/ 等合法子目录）。
+  const squat = isDeliverableFileSquat(parts)
+  const isFinal = parts.length >= 2 && leaf === 'final.md'
+  const draftFile = leaf === 'drafts' && (parts.length === 3 || squat.draftAsDir)
+    ? (parts[2] as string).toLowerCase()
+    : undefined
+  return { slug, isFinal, finalAsDir: squat.finalAsDir, draftFile, draftAsDir: squat.draftAsDir, absPath }
 }
 
 function parseDeliverableTarget(rawPath: string, cwd: string | undefined): ParsedDeliverableTarget | undefined {
@@ -550,12 +576,22 @@ export function evaluateCompanyComplianceGuard(
   const cwd = deps.cwd ?? resolveLiveAgentCwd(exec.agent)
   const readText = deps.readText ?? defaultReadText
   const fileExists = deps.fileExists ?? existsSync
+  const mrdExists = deps.fileExists ?? isRegularNonSymlinkFile
 
-  if (exec.name === 'write' || exec.name === 'edit' || exec.name === 'apply_patch') {
-    const rawPaths = extractWritePaths(exec.name, exec.arguments)
+  if (isMutatingToolCall(exec.name, exec.arguments)) {
+    const rawPaths = exec.name === 'write' || exec.name === 'edit' || exec.name === 'apply_patch'
+      ? extractWritePaths(exec.name, exec.arguments)
+      : fencedPathsOf(exec.name, exec.arguments)
     for (const rawPath of rawPaths) {
       const target = parseDeliverableTarget(rawPath, cwd)
       if (target === undefined) continue
+
+      if (target.finalAsDir) {
+        return `Blocked directory squatting under deliverable file "final.md" for "${target.slug}".`
+      }
+      if (target.draftAsDir && target.draftFile !== undefined) {
+        return `Blocked directory squatting under deliverable file "drafts/${target.draftFile}" for "${target.slug}".`
+      }
 
       if (target.isFinal && effectiveRole !== 'ceo') {
         return `Deliverable "final.md" belongs exclusively to CEO; preset "${effectiveRole}" must write under "drafts/" instead.`
@@ -575,7 +611,7 @@ export function evaluateCompanyComplianceGuard(
             return `Blocked "drafts/prd.md" for "${target.slug}": missing agent session cwd; cannot verify upstream "drafts/mrd.md".`
           }
           const mrdPath = join(dirname(target.absPath), 'mrd.md')
-          if (!fileExists(mrdPath)) {
+          if (!mrdExists(mrdPath)) {
             return `Blocked "drafts/prd.md" for "${target.slug}": upstream "drafts/mrd.md" does not exist yet. Route CMO to author MRD before writing PRD.`
           }
         }
@@ -585,7 +621,8 @@ export function evaluateCompanyComplianceGuard(
   }
 
   const namedVpTarget = CEO_NAMED_VP_TOOLS[exec.name]
-  if (effectiveRole === 'ceo' && namedVpTarget !== undefined) {
+  // BUG-825：不限 CEO，凡调用具名高管工具（如 vp-eng 调 vp_cmo）一律过 org.md 编制与冒名校验。
+  if (namedVpTarget !== undefined) {
     // BUG-527：优先锚定不可变 session.header.cwd 所属公司盘根，防止 `cd` 切出工作区后误读外部/回退编制。
     const headerCwd = exec.agent?.session?.header?.cwd
     const headerOrgRoot = typeof headerCwd === 'string' && headerCwd.trim() !== ''
@@ -630,9 +667,8 @@ export function evaluateCompanyComplianceGuard(
     return undefined
   }
 
-  // BUG-700：CEO preset 实际使用的通用委托行是 `subagent_research`，不是字面 `subagent`；
-  // 按「该工具是不是通用 spawn 通道」识别，而不是按某一个工具名。
-  if (isCompanyScopedPreset(effectiveRole) && GENERIC_SPAWN_TOOLS.has(exec.name)) {
+  // BUG-700 / BUG-825：通用委托通道与具名 support 通道（quality_loop_produce/verify）均禁冒名公司职能。
+  if (isCompanyScopedPreset(effectiveRole) && (GENERIC_SPAWN_TOOLS.has(exec.name) || NAMED_SUPPORT_SPAWN_TOOLS.has(exec.name))) {
     const rawName = extractSpawnName(exec.arguments)
     if (rawName === undefined) return undefined
     const exactKey = canonicalizeGuardToken(rawName).trim().toLowerCase().replace(/[\s_]+/g, '-')

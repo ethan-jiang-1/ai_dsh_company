@@ -265,4 +265,47 @@ describe('Host apply 生命周期：迟到 inject、双 owner 卸载与热挂载
       await ctx.fiber.dispose()
     }
   })
+
+  // 负例留证 2026-12-20：BUG-803 / BUG-809 —— `runtime.dataBlocked === true`（如更高版本 v99 bundle.json）时
+  //   `apply()` 仍带 `COMPANY_HUB_TOKEN` 外呼 `/seats` 并启动 `registerDutyConsultHost`（发出 `/messages/recover` 等）（红）。
+  it('BUG-803 / BUG-809：dataBlocked 时 apply() 不外呼 COMPANY_HUB_TOKEN 且不启动 duty worker/docs bridge', async () => {
+    mkdirSync(join(env.company, '.dsh-company'), { recursive: true })
+    writeFileSync(join(env.company, '.dsh-company', 'bundle.json'), JSON.stringify({ v: 99, id: 'future' }))
+    writeFileSync(join(env.company, '.dsh-company', 'collaboration.json'), JSON.stringify({
+      enabled: true,
+      self: 'ceo',
+      seats: { cfo: { mode: 'remote', node: 'cfo', url: 'http://127.0.0.1:4101' } },
+      hub: { url: 'http://127.0.0.1:1', companyId: 'co' },
+    }))
+    env.set({ COMPANY_HUB_TOKEN: 'secret-hub-token' })
+    const fetchSpy = vi.fn(async (...args: unknown[]) => {
+      void args
+      return new Response(JSON.stringify({ ok: true, seats: [], messages: [], docs: [], recovered: 0 }), { status: 200 })
+    })
+    vi.stubGlobal('fetch', fetchSpy)
+    const { ctx } = mount()
+    const provideIfAbsent = (name: string, impl: unknown): void => {
+      if (ctx.get(name as 'webServer') === undefined) {
+        const provide = Reflect.get(ctx, 'provide') as (k: string, v: unknown) => void
+        provide.call(ctx, name, impl)
+      }
+    }
+    provideIfAbsent('webServer', { register: () => () => {} })
+    provideIfAbsent('agents', { get: () => undefined, create: vi.fn(), resume: vi.fn() })
+    provideIfAbsent('agentPresets', { list: async () => [{ id: 'ceo' }, { id: 'standard' }], defaultId: 'standard', mount: vi.fn() })
+    provideIfAbsent('sessionPersistence', { stat: async () => undefined })
+    provideIfAbsent('workspaceRegistry', { list: () => [], create: vi.fn(), archivedSessionIds: [] })
+    provideIfAbsent('approval', { setPolicy: vi.fn(), request: vi.fn() })
+    provideIfAbsent('agentDefaultModel', { currentSelection: () => ({}) })
+    provideIfAbsent('sessionTitle', { rename: vi.fn() })
+    try {
+      const { scoped } = await start(ctx)
+      await new Promise(resolve => setTimeout(resolve, 40))
+      expect(scoped).toBeDefined()
+      expect(fetchSpy).not.toHaveBeenCalled()
+    } finally {
+      vi.unstubAllGlobals()
+      await ctx.fiber.dispose()
+    }
+  })
 })

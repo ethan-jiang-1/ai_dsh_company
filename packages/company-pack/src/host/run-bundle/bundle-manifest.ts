@@ -29,28 +29,19 @@ import { fileURLToPath } from 'node:url'
 import { isRecord } from '../../lib/shared/guards.ts'
 import { RUN_BUNDLE_REL } from './run-bundle.ts'
 import { appendRotatingLine } from '../logging/rotating-log.ts'
+import {
+  BUNDLE_MANIFEST_VERSION,
+  isSafeBundleId,
+  validateBundleManifestValue,
+} from './bundle-manifest-check.ts'
 
-/** 当前 manifest 形状版本。 */
-export const BUNDLE_MANIFEST_VERSION = 3
+export { BUNDLE_MANIFEST_VERSION, isSafeBundleId }
 const BUNDLE_MANIFEST_REL = RUN_BUNDLE_REL.manifest
 const BUNDLE_UPGRADE_LOG = `${RUN_BUNDLE_REL.logs}/company-pack-upgrade.log`
 const BUNDLE_IDENTITY_DIR = 'company/identity'
 
 /** manifest 的绝对路径（`<workspace>/.dsh-company/bundle.json`）。 */
 export const bundleManifestPath = (workspace: string): string => join(workspace, BUNDLE_MANIFEST_REL)
-
-/**
- * 合法的 bundle id：单段、可做文件名、长度有上限。
- *
- * manifest 在 workspace 是**模型可写**的；id 会被拿去 `join` 身份备份路径，所以它必须被当成
- * 不可信输入（BUG-094）：拒绝 `/`、`\`、`..`、`.`、NUL、盘符与空白。
- */
-export function isSafeBundleId(value: unknown): value is string {
-  return typeof value === 'string'
-    && value.length > 0
-    && value.length <= 128
-    && /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(value)
-}
 
 /** home 身份备份路径；不安全 id 直接拒绝，结果必须仍在 `company/identity/` 下。 */
 export const identityBackupPath = (dshHome: string, id: string): string => {
@@ -203,49 +194,9 @@ interface ManifestValidation {
   readonly legacyVersion?: number
 }
 
-/** 校验 v3 身份形状；v2 单独标 legacy 供原地升级。 */
+/** 校验 v3 身份形状；委托纯叶子模块 `bundle-manifest-check.ts`（单一事实源）。 */
 function validateBundleManifest(value: unknown, expectedPack?: PackMetadata): ManifestValidation {
-  if (!isRecord(value)) return { ok: false, error: '不是对象' }
-  const version = value.v
-  if (typeof version !== 'number' || !Number.isSafeInteger(version) || version < 1) {
-    return { ok: false, error: `v 不是正整数（${String(version)}）` }
-  }
-  if (version > BUNDLE_MANIFEST_VERSION) {
-    return {
-      ok: false,
-      error: `manifest 版本 ${String(version)} 高于本包支持的 ${String(BUNDLE_MANIFEST_VERSION)}`,
-      unsupportedVersion: version,
-    }
-  }
-  if (version === 2) return { ok: false, legacyVersion: 2, error: 'v2 身份待原地升级' }
-  if (version !== BUNDLE_MANIFEST_VERSION) {
-    return { ok: false, error: `不支持的 manifest 版本 ${String(version)}` }
-  }
-  if (!isSafeBundleId(value.id)) return { ok: false, error: 'id 缺失或不是安全的单段文件名' }
-  if (typeof value.createdAt !== 'string' || value.createdAt.trim() === '') return { ok: false, error: 'createdAt 缺失' }
-  const createdAt = new Date(value.createdAt)
-  if (Number.isNaN(createdAt.getTime()) || createdAt.toISOString() !== value.createdAt) {
-    return { ok: false, error: 'createdAt 不是 ISO 往返日期' }
-  }
-  const pack = value.pack
-  if (!isRecord(pack) || typeof pack.name !== 'string' || typeof pack.version !== 'string') {
-    return { ok: false, error: 'pack.name/pack.version 缺失' }
-  }
-  if (expectedPack !== undefined && pack.name !== expectedPack.name) {
-    return { ok: false, error: `pack 名称不匹配（manifest ${pack.name}@${pack.version}；当前 ${expectedPack.name}@${expectedPack.version}）` }
-  }
-  const runBundle = value.runBundle
-  if (!isRecord(runBundle) || runBundle.schema !== 1) return { ok: false, error: 'runBundle.schema 缺失或不是 1' }
-  return {
-    ok: true,
-    manifest: {
-      v: BUNDLE_MANIFEST_VERSION,
-      id: value.id,
-      createdAt: value.createdAt,
-      pack: { name: pack.name, version: pack.version },
-      runBundle: { schema: 1 },
-    },
-  }
+  return validateBundleManifestValue(value, expectedPack)
 }
 
 /** 读 manifest 状态；不存在/坏/更高版本/legacy 分开报。 */
