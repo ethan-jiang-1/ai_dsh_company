@@ -164,4 +164,33 @@ describe('Eval Wave 4 Slice 4C: escape-rate ledger & failure-class attribution',
     expect(computeInclusiveSinceDate(now, 0)).toBe('2026-12-14')
     expect(computeInclusiveSinceDate(now, -3)).toBe('2026-12-14')
   })
+
+  it('4 位编号与 3 位编号按数值排序与热点聚合', () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'escape-4digit-'))
+    try {
+      const fixedDir = join(tmp, 'fixed')
+      mkdirSync(fixedDir, { recursive: true })
+      const body = (title: string): string => [
+        '---', 'status: 已修', 'severity: P2', 'opened: 2026-12-20', '---', '',
+        `# ${title}`, '',
+        '## 修复证据', '',
+        '- 改动面：`packages/company-pack/src/host/demo.ts`',
+      ].join('\n')
+      writeFileSync(join(fixedDir, 'BUG-200-a.md'), body('BUG-200：a'))
+      writeFileSync(join(fixedDir, 'BUG-999-b.md'), body('BUG-999：b'))
+      writeFileSync(join(fixedDir, 'BUG-1000-c.md'), body('BUG-1000：c'))
+
+      const loaded = loadBugRecords({ fixedDir, openDir: join(tmp, 'missing-open'), includeLedger: false })
+      expect(loaded.map(r => r.bugId)).toEqual(['BUG-1000', 'BUG-999', 'BUG-200'])
+
+      const ledger = computeEscapeRateLedger({
+        bugs: loaded,
+        totalCommits: 10,
+        sinceDate: '2026-12-01',
+      })
+      expect(ledger.recurrenceHotspots[0]?.bugIds).toEqual(['BUG-200', 'BUG-999', 'BUG-1000'])
+    } finally {
+      rmSync(tmp, { recursive: true, force: true })
+    }
+  })
 })

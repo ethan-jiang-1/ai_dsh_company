@@ -559,3 +559,57 @@ test('backlog:gc 与 backlog:history 端到端闭环（dry-run / 脏树拒绝 / 
     rmSync(root, { recursive: true, force: true })
   }
 })
+
+test('4 位 BUG 编号（1000+）：guard-red-record 精确边界与 backlog-liveness 单调水位', () => {
+  const root = mkdtempSync(join(tmpdir(), 'backlog-4digit-'))
+  try {
+    // 1. guard-red-record: 4-digit card + matching red-record passes
+    writeFileRel(root, '_backlog/_archive/fixed_bugs/BUG-1000-four-digit.md', '---\nstatus: 已修\nseverity: P2\nopened: 2026-12-20\n---\n\n# BUG-1000：four\n')
+    writeFileRel(
+      root,
+      'tests/four-digit.spec.ts',
+      [
+        '// 负例留证 2026-12-20：BUG-1000 回归',
+        "it('guards BUG-1000', () => {})",
+      ].join('\n'),
+    )
+    const okMsgs = runGateMsgs(guardRedRecordGate, root)
+    assert.equal(okMsgs.some(m => m.startsWith('OK guard-red-record')), true, okMsgs.join(' | '))
+
+    // 2. guard-red-record: BUG-1000 in comment must NOT satisfy claim for BUG-100
+    writeFileRel(root, '_backlog/_archive/fixed_bugs/BUG-100-old.md', '---\nstatus: 已修\nseverity: P2\nopened: 2026-10-01\n---\n\n# BUG-100：old\n')
+    writeFileRel(
+      root,
+      'tests/prefix-collision.spec.ts',
+      [
+        '// 负例留证 2026-12-20：BUG-1000 回归',
+        "it('guards BUG-100', () => {})",
+      ].join('\n'),
+    )
+    const collisionMsgs = runGateMsgs(guardRedRecordGate, root)
+    assert.equal(
+      collisionMsgs.some(m => m.startsWith('FAIL guard-red-record:') && m.includes('BUG-100')),
+      true,
+      collisionMsgs.join(' | '),
+    )
+
+    // 3. backlog-liveness: Next BUG ID must be strictly greater than 1000
+    writeFileRel(root, '_backlog/bugs/BUG-1000-live.md', '---\nstatus: 调查中\nseverity: P2\nopened: 2026-12-20\n---\n\n# BUG-1000：live\n')
+    writeFileRel(root, '_backlog/bugs/README.md', '# bugs\n\nNext BUG ID = 1000\n')
+    const staleMsgs = runGateMsgs(backlogLivenessGate, root)
+    assert.equal(
+      staleMsgs.some(m => m.includes('Next BUG ID = 1000 必须大于') && m.includes('(1000)')),
+      true,
+      staleMsgs.join(' | '),
+    )
+    writeFileRel(root, '_backlog/bugs/README.md', '# bugs\n\nNext BUG ID = 1001\n')
+    const bumpedMsgs = runGateMsgs(backlogLivenessGate, root)
+    assert.equal(
+      bumpedMsgs.some(m => m.includes('Next BUG ID')),
+      false,
+      bumpedMsgs.join(' | '),
+    )
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})

@@ -1,16 +1,16 @@
 # 历史缺陷 → 具名守卫覆盖（生成物，勿手改）
 
 > 生成 = `pnpm exec tsx tools/repo/bug-coverage.ts --write`；一致门 = `tests/repo/budget/bug-coverage.spec.ts`。
-> 口径 = `it/test/describe` 标题里的 `BUG-<nnn>`；标题没写 BUG 的守卫不计入——「无守卫」是候选缺口，不是「一定没测」。
+> 口径 = `it/test/describe` 标题里的 `BUG-<NNN+>`；标题没写 BUG 的守卫不计入——「无守卫」是候选缺口，不是「一定没测」。
 
 ## 汇总
 
 | 指标 | 数量 |
 |---|---|
 | 已修卡 | 772 |
-| 有具名守卫 | 667 |
-| 无具名守卫 | 105 |
-| 覆盖率 | 86.4% |
+| 有具名守卫 | 668 |
+| 无具名守卫 | 104 |
+| 覆盖率 | 86.5% |
 
 ## 守卫 → 事故（反查，按承接事故数倒序）
 
@@ -169,6 +169,7 @@
 | tests/tools/dev-command.spec.ts | 2 | 271、272 |
 | tests/tools/kb-seeds.spec.ts | 2 | 054、268 |
 | tests/checks/audit-scripts.test.ts | 1 | 422 |
+| tests/checks/backlog-metabolism.test.ts | 1 | 100 |
 | tests/checks/dev-instance-and-probe.test.ts | 1 | 575 |
 | tests/client/contract/company-stream.spec.ts | 1 | 365 |
 | tests/client/contract/scoped-store.spec.ts | 1 | 451 |
@@ -294,7 +295,6 @@
 | 104 | — | cold (epoch-001) |
 | 102 | — | cold (epoch-001) |
 | 101 | — | cold (epoch-001) |
-| 100 | — | cold (epoch-001) |
 | 099 | — | cold (epoch-001) |
 | 098 | — | cold (epoch-001) |
 | 097 | — | cold (epoch-001) |
@@ -393,6 +393,7 @@
 | 074 | — | tests/host/index/inject-reentrancy.spec.ts |
 | 077 | — | tests/host/prompt/delegation-contracts.spec.ts |
 | 079 | — | tests/host/delegation/seat.spec.ts；tests/host/prompt/delegation-contracts.spec.ts |
+| 100 | — | tests/checks/backlog-metabolism.test.ts |
 | 103 | — | tests/lib/presence/presence-board.spec.ts |
 | 114 | — | tests/host/ledger/governance-export.spec.ts |
 | 117 | — | tests/host/cultivation/cultivation-command.spec.ts |

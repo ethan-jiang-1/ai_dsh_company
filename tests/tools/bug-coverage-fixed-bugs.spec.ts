@@ -74,4 +74,40 @@ describe('fixedBugs：目录里有撤回卡时只收「已修」', () => {
       expect(boundaryBugs.some(b => b.id === '903')).toBe(false)
     } finally { rmSync(root, { recursive: true, force: true }) }
   })
+
+  it('4 位编号（1000+）与 3 位编号按数值排序且具名守卫精确匹配', () => {
+    const root = mkdtempSync(join(tmpdir(), 'bugcov-4digit-'))
+    try {
+      const dir = join(root, '_backlog/_archive/fixed_bugs')
+      mkdirSync(dir, { recursive: true })
+      writeFileSync(join(dir, 'BUG-100-old.md'), card('已修', '2026-12-20'))
+      writeFileSync(join(dir, 'BUG-998-uncovered3.md'), card('已修', '2026-12-20'))
+      writeFileSync(join(dir, 'BUG-999-last3.md'), card('已修', '2026-12-20'))
+      writeFileSync(join(dir, 'BUG-1000-first4.md'), card('已修', '2026-12-20'))
+      writeFileSync(join(dir, 'BUG-1001-uncovered4.md'), card('已修', '2026-12-20'))
+      const specDir = join(root, 'tests/unit')
+      mkdirSync(specDir, { recursive: true })
+      writeFileSync(
+        join(specDir, 'four.spec.ts'),
+        [
+          "import { it } from 'vitest'",
+          "it('guards BUG-999 and BUG-1000', () => {})",
+        ].join('\n'),
+      )
+
+      const bugs = fixedBugs(root)
+      expect(bugs.map(bug => bug.id)).toEqual(['100', '998', '999', '1000', '1001'])
+
+      const model = coverageReport(root)
+      expect(model.covered.map(bug => bug.id)).toEqual(['999', '1000'])
+      expect(model.uncovered.map(bug => bug.id)).toEqual(['100', '998', '1001'])
+      expect(model.byGuard[0]?.bugs).toEqual(['999', '1000'])
+
+      const md = renderCoverage(model)
+      const idx1001 = md.indexOf('| 1001 | 2026-12-20 |')
+      const idx998 = md.indexOf('| 998 | 2026-12-20 |')
+      expect(idx1001).toBeGreaterThan(-1)
+      expect(idx998).toBeGreaterThan(idx1001)
+    } finally { rmSync(root, { recursive: true, force: true }) }
+  })
 })

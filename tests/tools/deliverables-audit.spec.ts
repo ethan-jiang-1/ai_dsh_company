@@ -513,7 +513,7 @@ describe('非 Lead present 过程稿的观察档（BUG-003，2026-10-06 多人 U
 })
 
 // 负例留证 2026-10-16：把 `auditDeliverables` 里 `evidenceMissingBefore` 的分支去掉 →
-// 本块「声明给不可考」那条红（`expected [ 'final-not-presented' ] to deeply equal []`）；还原 → 绿。
+// 本块「声明给不可考」那条红（`expected [ 'final-not-presented' ] to deeply equal []`）；还原 → 绿。（BUG-019）
 describe('证据可得性：声明给「这段时期拿不到」时，判据不再把「证据不可考」报成「声明缺失」（BUG-019 的可修部分）', () => {
   // ⚠ 射程（如实）：**只有能从路径/slug 认出日期的件**才吃这条声明——
   //   ① 活跃形状的目录名前缀（`deliverables/<日期>-<slug>/…`，本块用的就是它）；

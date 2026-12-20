@@ -4,7 +4,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { basename, join, resolve } from 'node:path'
 import { parseFrontmatter, sectionBody } from '../core/repo-markdown.ts'
-import { buildPrunedColdBugsForStats, readBacklogEscapeStatsFile } from './backlog-ledger.ts'
+import { buildPrunedColdBugsForStats, compareBugIds, readBacklogEscapeStatsFile } from './backlog-ledger.ts'
 
 /** Canonical 13 failure classes aligned with `tests/failure-classes.md`. */
 export const CANONICAL_FAILURE_CLASSES = [
@@ -186,7 +186,10 @@ export function loadBugRecords({
   const records: BugRecord[] = []
   const scan = (dir: string | undefined, pool: 'fixed' | 'open'): void => {
     if (!dir || !existsSync(dir)) return
-    for (const entry of readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+    const entries = readdirSync(dir, { withFileTypes: true }).sort((a, b) => (
+      compareBugIds(a.name.replace(/-.*$/, ''), b.name.replace(/-.*$/, '')) || a.name.localeCompare(b.name)
+    ))
+    for (const entry of entries) {
       if (!entry.isFile() || !/^BUG-\d+.*\.md$/.test(entry.name)) continue
       const bugId = String(/^(BUG-\d+)/.exec(entry.name)?.[1])
       const text = readFileSync(join(dir, entry.name), 'utf8')
@@ -223,7 +226,7 @@ export function loadBugRecords({
       }
     }
   }
-  return records.sort((a, b) => b.bugId.localeCompare(a.bugId))
+  return records.sort((a, b) => compareBugIds(b.bugId, a.bugId))
 }
 
 function sumValues(mapObj: unknown): number {
@@ -378,7 +381,7 @@ export function computeEscapeRateLedger({
 
   const recurrenceHotspots = [...byModule.entries()]
     .map(([key, ids]) => {
-      const uniqueIds = [...new Set(ids)].sort((a, b) => a.localeCompare(b))
+      const uniqueIds = [...new Set(ids)].sort(compareBugIds)
       return { key, count: uniqueIds.length, bugIds: uniqueIds }
     })
     .filter(row => row.count >= recurrenceThreshold)

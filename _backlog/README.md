@@ -131,7 +131,7 @@
 
 ## 文件与维护
 
-研究按研究题组织（细则见[调研](research/README.md)）；问题与研究材料文件用 `YYYY-MM-DD-<slug>.md`，缺陷用 `BUG-<NNN>-<slug>.md`。新问题/缺陷第一项 frontmatter 为 `status`，研究题名页为 `status: 调研中｜已定性` + `opened`，材料第一项为 `topic`，具体模板见各目录 README；历史归档不批量回填字段。
+研究按研究题组织（细则见[调研](research/README.md)）；问题与研究材料文件用 `YYYY-MM-DD-<slug>.md`，缺陷用 `BUG-<NNN+>-<slug>.md`（历史 `001–999` 为 3 位，满 `1000` 起自然升 4 位）。新问题/缺陷第一项 frontmatter 为 `status`，研究题名页为 `status: 调研中｜已定性` + `opened`，材料第一项为 `topic`，具体模板见各目录 README；历史归档不批量回填字段。
 
 清单与目录保持一致，机械形状由 `pnpm verify` 检查（状态行↔frontmatter 镜像、`毕业：` 封闭头、门票非空、`去向` 封闭集、`审查：` 在场、题名页状态）；检查通过不证明问题结论正确或方法有效。章程只写制度，现值和条目进各目录清单。状态行带 🔒 的卡仅用户可判定触发，agent 只报告与建议。本区门牌 = [AGENTS.md](AGENTS.md)（薄：定位、五道门、状态→下一步、门票与枚举，随第一方文件操作自动注入；规则唯一家仍是本章程与各 README，门牌不复述事实）。
 

@@ -555,7 +555,7 @@ function renderFixedBugsReadme(bugs: readonly BugCardMeta[], ledger: BacklogArch
   const lines: string[] = [
     '# fixed_bugs/ · 已修复缺陷卡（L0 热池）',
     '',
-    `从 [\`../../bugs/\`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 ${String(bugs.length)} 张）；L1 冷账见 ${ledgerPointer(hasLedger)}，L2 原文回溯运行 \`pnpm backlog:history -- BUG-NNN\`。归档总枢见 [\`../README.md\`](../README.md)，制度见 [\`../../README.md\`](../../README.md)。`,
+    `从 [\`../../bugs/\`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 ${String(bugs.length)} 张）；L1 冷账见 ${ledgerPointer(hasLedger)}，L2 原文回溯运行 \`pnpm backlog:history -- BUG-NNN+\`。归档总枢见 [\`../README.md\`](../README.md)，制度见 [\`../../README.md\`](../../README.md)。`,
     '',
     '## L0 热池清单（按编号倒序）',
     '',
@@ -573,7 +573,7 @@ function renderFixedBugsReadme(bugs: readonly BugCardMeta[], ledger: BacklogArch
       '',
       '## L1 冷账摘要',
       '',
-      `- 已剪枝 ${String(countBugIntervals(coldIntervals))} 张（区间：${formatIntervalsCompact(coldIntervals)}）；通过 ${ledgerPointer(hasLedger)} + \`pnpm backlog:history -- BUG-NNN\` 按需还原 L2 原文。`,
+      `- 已剪枝 ${String(countBugIntervals(coldIntervals))} 张（区间：${formatIntervalsCompact(coldIntervals)}）；通过 ${ledgerPointer(hasLedger)} + \`pnpm backlog:history -- BUG-NNN+\` 按需还原 L2 原文。`,
     )
   }
   return `${lines.join('\n')}\n`

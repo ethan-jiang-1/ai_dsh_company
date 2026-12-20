@@ -15,6 +15,7 @@ import {
   BUG_COVERAGE_RATCHET_SINCE,
   LEDGER_REL_PATH,
   bugIntervalsContain,
+  compareBugIds,
   expandBugIntervals,
   formatBugId,
   readBacklogArchiveLedger,
@@ -86,7 +87,7 @@ export function fixedBugs(root: string): FixedBugRecord[] {
     for (const name of readdirSync(dir)) {
       const match = /^BUG-(\d{3,})-(.+)\.md$/.exec(name)
       if (match === null) continue
-      const id = String(match[1])
+      const id = String(Number(match[1])).padStart(3, '0')
       const slug = String(match[2])
       const text = readBugHead(join(dir, name))
       const fm = parseFrontmatter(text)
@@ -121,7 +122,7 @@ export function fixedBugs(root: string): FixedBugRecord[] {
       }
     }
   }
-  return bugs.sort((a, b) => a.id.localeCompare(b.id))
+  return bugs.sort((a, b) => compareBugIds(a.id, b.id))
 }
 
 /** 收集 tests 下的 spec/checks 自测文件（相对路径）。 */
@@ -147,8 +148,8 @@ export function bugGuards(root: string): Map<string, string[]> {
     const lines = readFileSync(path, 'utf8').split('\n')
     for (const line of lines) {
       if (!/\b(?:it|test|describe)(?:\.each\([^)]*\))?\s*\(/.test(line)) continue
-      for (const match of line.matchAll(/BUG-(\d{3,})/g)) {
-        const id = String(match[1])
+      for (const match of line.matchAll(/BUG-(\d{3,})(?!\d)/g)) {
+        const id = String(Number(match[1])).padStart(3, '0')
         let files = byId.get(id)
         if (files === undefined) {
           files = new Set<string>()
@@ -182,7 +183,7 @@ export function coverageReport(root: string): BugCoverageModel {
     }
   }
   const byGuard = [...byGuardMap.entries()]
-    .map(([file, bugs]) => ({ file, bugs: [...bugs].sort() }))
+    .map(([file, bugs]) => ({ file, bugs: [...bugs].sort(compareBugIds) }))
     .sort((a, b) => b.bugs.length - a.bugs.length || a.file.localeCompare(b.file))
   return { rows, covered, uncovered, byGuard, total: rows.length }
 }
@@ -193,7 +194,7 @@ export function renderCoverage(model: BugCoverageModel): string {
   lines.push('# 历史缺陷 → 具名守卫覆盖（生成物，勿手改）')
   lines.push('')
   lines.push('> 生成 = `pnpm exec tsx tools/repo/bug-coverage.ts --write`；一致门 = `tests/repo/budget/bug-coverage.spec.ts`。')
-  lines.push('> 口径 = `it/test/describe` 标题里的 `BUG-<nnn>`；标题没写 BUG 的守卫不计入——「无守卫」是候选缺口，不是「一定没测」。')
+  lines.push('> 口径 = `it/test/describe` 标题里的 `BUG-<NNN+>`；标题没写 BUG 的守卫不计入——「无守卫」是候选缺口，不是「一定没测」。')
   lines.push('')
   lines.push('## 汇总')
   lines.push('')
@@ -216,7 +217,7 @@ export function renderCoverage(model: BugCoverageModel): string {
   lines.push('')
   lines.push('| BUG | opened | slug |')
   lines.push('|---|---|---|')
-  for (const bug of [...model.uncovered].sort((a, b) => b.opened.localeCompare(a.opened) || b.id.localeCompare(a.id))) {
+  for (const bug of [...model.uncovered].sort((a, b) => b.opened.localeCompare(a.opened) || compareBugIds(b.id, a.id))) {
     lines.push(`| ${bug.id} | ${bug.opened} | ${bug.slug} |`)
   }
   lines.push('')

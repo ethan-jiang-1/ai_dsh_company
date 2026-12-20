@@ -630,3 +630,22 @@ test('archive-cache：仅存在磁盘的红绿命令目标被删时缓存失活�
     assert.deepEqual(afterDelete.problems, gate(dir, { noCache: true }).problems)
   } finally { cleanup() }
 })
+
+test('4 位编号卡（BUG-1000）缺 ## 修复证据 → 红', () => {
+  const { dir, cleanup } = repo()
+  try {
+    card(dir, { name: 'BUG-1000-four-digit.md' })
+    assert.match(gate(dir).problems.join(), /缺「## 修复证据」/)
+  } finally { cleanup() }
+})
+
+test('4 位编号卡（BUG-1000）证据齐全 → 绿', () => {
+  const { dir, commit, cleanup } = repo()
+  try {
+    const sha = commit('packages/demo/a.ts', 'export const a = 1\n', 'feat: a')
+    card(dir, { name: 'BUG-1000-four-digit.md', evidence: evidence(sha) })
+    const { problems, okLine } = gate(dir)
+    assert.deepEqual(problems, [])
+    assert.match(okLine, /fix-evidence ×1/)
+  } finally { cleanup() }
+})

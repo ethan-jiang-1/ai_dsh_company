@@ -586,7 +586,7 @@ describe('BUG-666：来源串拆分只有备注的分支', () => {
 // 读盘失败的分级告警（BUG-291 / BUG-302）：失败必须点名目录与原因进 console，但面板只收代号；
 // 取消（abort / gateway/cancelled）是正常中断，不刷告警。
 // 负例留证 2026-12-11：把 `if (!signal.aborted && code !== 'gateway/cancelled')` 的条件去掉后
-// `vitest run tests/client/cultivation/cultivation-data.spec.ts` 红（取消态也告警）。
+// `vitest run tests/client/cultivation/cultivation-data.spec.ts` 红（取消态也告警）。（BUG-291 / BUG-302）
 describe('读盘失败的分级告警（BUG-291 / BUG-302）', () => {
   const recordHead = '---\nkind: correction\ntargetRole: ceo\nproposerRole: ceo\nproposerKind: human\nsource: test\nexpectation: e\nstatus: open\n---\n\nbody\n'
 

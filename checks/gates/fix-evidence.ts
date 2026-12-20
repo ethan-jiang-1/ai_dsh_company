@@ -28,8 +28,9 @@ import type { GateContext } from './lib/worktree-files.ts'
 //      进入 verify 汇总告警（宿主无 `warn` 时 fail-closed 拒当通过）。
 // 负例留证 2026-12-09（A3）/ 2026-12-13（S2）：在 `_backlog/_archive/fixed_bugs/` 放一张无 `## 修复证据` 卡 →
 //   `FAIL fix-evidence: … 缺「## 修复证据」（已修卡必须给改动面/红/绿/提交…）`；浅克隆无 `warn` 时 fail-closed、有 `warn` 时告警。
+// 负例留证 2026-12-20（4 位编号）：`BUG-1000-four-digit.md` 此前被 `\d{3}` 静默跳过，改为 `\d{3,}` 后红/绿双证（`tests/checks/fix-evidence.test.ts`）。
 const EFFECTIVE = '2026-11-14'
-const CARD = /^BUG-\d{3}-.*\.md$/
+const CARD = /^BUG-\d{3,}-.*\.md$/
 const EVIDENCE_HEADING = '修复证据'
 /** 不允许充当「系统面」的路径前缀：卡、决策记忆、vendor 钉树。 */
 const NOT_SURFACE = ['_backlog/', 'notes/', 'vendor/']

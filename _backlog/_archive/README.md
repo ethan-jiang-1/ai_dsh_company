@@ -17,7 +17,7 @@
 ## 冷账与按需回溯（L1 / L2）
 
 - **L1 冷账（机器只读索引）**：[ledger.json](ledger.json)（紧致 epoch 元数据、`bugIntervals`、`nonFixedBugIds`、`postRatchetBugIntervals`、`settledIssues`、`research` slug 与 `watermark`）；[escape-stats.json](escape-stats.json)（按天单行的 90d 逃逸统计桶）。仅供门禁与 CLI 读取，Agent 请用下方 `pnpm backlog:history` 查询。
-- **L2 回溯**：运行 `pnpm backlog:history -- --list` 查看剪枝批次，运行 `pnpm backlog:history -- <BUG-NNN|stem|slug>` 从对应 `parentSha` 还原完整原文；制度总则见 [`../README.md`](../README.md)。
+- **L2 回溯**：运行 `pnpm backlog:history -- --list` 查看剪枝批次，运行 `pnpm backlog:history -- <BUG-NNN+|stem|slug>` 从对应 `parentSha` 还原完整原文；制度总则见 [`../README.md`](../README.md)。
 
 ## 退役约束
 

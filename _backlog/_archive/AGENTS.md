@@ -32,7 +32,7 @@
 - 预览剪枝计划（只读 dry-run）：`pnpm backlog:gc`
 - 落地剪枝（需 `_backlog/_archive/` 干净已提交）：`pnpm backlog:gc -- --apply`
 - 列出所有冷账 epoch 与水位：`pnpm backlog:history -- --list`
-- 回溯任意 BUG / settled issue / research 原文：`pnpm backlog:history -- <BUG-NNN | NNN | stem | slug | 仓内路径>`（研究材料子文件加 `--file <rel>`）
+- 回溯任意 BUG / settled issue / research 原文：`pnpm backlog:history -- <BUG-NNN+ | NNN+ | stem | slug | 仓内路径>`（研究材料子文件加 `--file <rel>`）
 - 剪枝后刷新具名守卫生成物：`pnpm exec tsx tools/repo/bug-coverage.ts --write`
 
 ## 四、联动门禁与消费方（修改时须同批核对）

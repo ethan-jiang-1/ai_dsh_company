@@ -120,6 +120,28 @@ export function formatBugId(id: number): string {
   return `BUG-${String(id).padStart(3, '0')}`
 }
 
+/** Parse numeric ID from `BUG-832`, `BUG-0832`, `BUG-1000`, or bare 3+ digit string. */
+export function parseBugNumber(value: string): number | undefined {
+  const match = /^(?:BUG-)?(\d{3,})$/i.exec(value)
+  if (match?.[1] === undefined) return undefined
+  const num = Number(match[1])
+  return Number.isSafeInteger(num) && num > 0 ? num : undefined
+}
+
+/** Numeric ascending comparator for BUG IDs (`BUG-999` < `BUG-1000`), falling back to lexicographic. */
+export function compareBugIds(a: string, b: string): number {
+  const na = parseBugNumber(a)
+  const nb = parseBugNumber(b)
+  if (na !== undefined && nb !== undefined) return na - nb || a.localeCompare(b)
+  return a.localeCompare(b)
+}
+
+/** True when a card filename matches `bugNumber` regardless of 3-digit vs 4+-digit zero padding. */
+export function bugFileMatchesNumber(fileName: string, bugNumber: number): boolean {
+  const match = /^BUG-(\d{3,})-.*\.md$/.exec(fileName)
+  return match?.[1] !== undefined && Number(match[1]) === bugNumber
+}
+
 export function normalizeBugIntervals(raw: readonly BugInterval[]): BugInterval[] {
   const valid = raw.filter(([a, b]) => Number.isInteger(a) && Number.isInteger(b) && a >= 1 && b >= 1)
   if (valid.length === 0) return []

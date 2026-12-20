@@ -76,7 +76,7 @@ describe('subagentchat 页签标题回退（BUG-636）', () => {
 // 按 `definition.id` 取 entry，见 `tab-registry.ts` L18-21 与 `SidebarRight.tsx` TabSlot
 // `renderSlot(seat, {}, { entryKey: definition?.id ?? tab.kind })`）。本包只注册 title 不注册 body
 // ⇒ body 座位按本包 id 找 entry 落空 ⇒「推门直聊」页签正文空白（用户症状）。
-// 现行修法 = 不碰 kind，只在 title 座位按上游 builtin id 注册标题组件。本用例按上游派发口径复刻。
+// 现行修法 = 不碰 kind，只在 title 座位按上游 builtin id 注册标题组件。本用例按上游派发口径复刻。（BUG-668）
 describe('BUG-668：subagentchat 标题修法不得接管 kind（否则 body 座位落空）', () => {
   const UPSTREAM_ID = '@deepseek-ai/dsh-client-ui-subagent'
 

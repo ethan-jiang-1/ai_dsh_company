@@ -8,6 +8,7 @@ import { repositoryRoot as DEFAULT_ROOT } from '../lib/core/repository-layout.ts
 import { errorMessage } from '../lib/core/window-contract.ts'
 import {
   type BacklogArchiveEpoch,
+  bugFileMatchesNumber,
   countBugIntervals,
   findEpochForBugId,
   findEpochForResearch,
@@ -192,7 +193,7 @@ function findInL0(root: string, query: NormalizedHistoryQuery, subfile?: string)
   }
 
   if (query.kind === 'bug' && query.bugNumber !== undefined) {
-    const prefix = `${formatBugId(query.bugNumber)}-`
+    const bugNumber = query.bugNumber
     const bugPools = [
       '_backlog/bugs',
       '_backlog/_archive/fixed_bugs',
@@ -202,7 +203,7 @@ function findInL0(root: string, query: NormalizedHistoryQuery, subfile?: string)
       const dir = join(root, pool)
       if (!existsSync(dir)) continue
       const match = readdirSync(dir, { withFileTypes: true })
-        .filter(e => e.isFile() && e.name.startsWith(prefix) && e.name.endsWith('.md'))
+        .filter(e => e.isFile() && bugFileMatchesNumber(e.name, bugNumber))
         .map(e => e.name)
         .sort()[0]
       if (match !== undefined) {
@@ -273,7 +274,7 @@ function resolveBugInEpoch(
   const matched = listing.stdout
     .split('\n')
     .map(s => s.trim())
-    .find(rel => basename(rel).startsWith(prefix) && rel.endsWith('.md'))
+    .find(rel => bugFileMatchesNumber(basename(rel), bugNumber))
   if (matched === undefined) {
     throw new Error(`L1 指向 ${epoch.id} (${epoch.parentSha})，但 Git 树中未找到 ${prefix}*.md`)
   }
@@ -460,7 +461,7 @@ function main(): void {
   const cli = parseCli(process.argv.slice(2))
   if (cli.help || (!cli.list && cli.query === undefined)) {
     console.log([
-      '用法：pnpm backlog:history -- [选项] <BUG-NNN | NNN | settled-issue-stem | research-slug | 仓内路径>',
+      '用法：pnpm backlog:history -- [选项] <BUG-NNN+ | NNN+ | settled-issue-stem | research-slug | 仓内路径>',
       '  --list             列出所有 L1 剪枝 epoch 与 watermark',
       '  --file <rel>       查询 research 主题目录内指定材料（默认 README.md）',
       '  --path-only        仅输出定位结果头与路径（不打印原文）',

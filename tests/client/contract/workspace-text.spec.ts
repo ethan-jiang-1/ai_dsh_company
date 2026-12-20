@@ -174,7 +174,7 @@ describe('useWorkspaceText：loading → ready / null → unreadable / 卸载中
 })
 
 // 负例留证 2026-11-22：把 makeWorkspaceTextReader 改回「只返回 text」后 `vitest run tests/client/contract/workspace-text.spec.ts` 失败（eof 无法区分，
-// limit-1 档把截断当完整）；还原后绿。BUG-298
+// limit-1 档把截断当完整）；还原后绿。BUG-297 / BUG-298
 describe('workspaceFileExists & makeWorkspaceTextReader / asWindowReader（BUG-297 / BUG-298）', () => {
   it('workspaceFileExists 区分文件存在/缺失/列目录失败与根路径', async () => {
     const { workspaceFileExists } = await import('../../../packages/company-pack/src/client/contract/cultivation-data.ts')

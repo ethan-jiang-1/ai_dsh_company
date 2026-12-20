@@ -11,8 +11,10 @@ import {
   LEDGER_REL_PATH,
   backlogEscapeStatsProblems,
   backlogLedgerProblems,
+  bugFileMatchesNumber,
   bugIntervalsContain,
   buildPrunedColdBugsForStats,
+  compareBugIds,
   countBugIntervals,
   derivePrunedIds,
   emptyBacklogArchiveLedger,
@@ -21,6 +23,7 @@ import {
   findEpochForResearch,
   findEpochForSettledIssue,
   findPrunableArchiveRefsInMarkdown,
+  formatBugId,
   idsToBugIntervals,
   isPrunableArchiveRelPath,
   isPrunedArchiveRelPath,
@@ -28,6 +31,7 @@ import {
   maxBugIdInIntervals,
   maxSettledIssueDate,
   mergeBugIntervals,
+  parseBugNumber,
   normalizeBugIntervals,
   parseBacklogArchiveLedger,
   parseBacklogEscapeStatsFile,
@@ -649,5 +653,20 @@ describe('backlog-ledger: 盘面读取、L0-L1 非重检查与逃逸滚动统计
     expect(prunableArchivePinKey('_backlog/_archive/research/topic-b/2026-11-01-doc.md')).toBe('_backlog/_archive/research/topic-b')
     expect(prunableArchivePinKey('_backlog/_archive/fixed_bugs/BUG-001-foo.md')).toBe('_backlog/_archive/fixed_bugs/BUG-001-foo.md')
     expect(prunableArchivePinKey('_backlog/_archive/AGENTS.md')).toBeNull()
+  })
+
+  it('4 位编号（1000+）格式化、解析、数值比较与文件名匹配', () => {
+    expect(formatBugId(832)).toBe('BUG-832')
+    expect(formatBugId(1000)).toBe('BUG-1000')
+    expect(parseBugNumber('BUG-1000')).toBe(1000)
+    expect(parseBugNumber('BUG-0832')).toBe(832)
+    expect(parseBugNumber('0999')).toBe(999)
+    expect(parseBugNumber('BUG-12')).toBeUndefined()
+    expect(compareBugIds('BUG-999', 'BUG-1000')).toBeLessThan(0)
+    expect(compareBugIds('BUG-1000', 'BUG-999')).toBeGreaterThan(0)
+    expect(compareBugIds('BUG-0832', 'BUG-832')).not.toBe(0)
+    expect(bugFileMatchesNumber('BUG-1000-x.md', 1000)).toBe(true)
+    expect(bugFileMatchesNumber('BUG-0832-x.md', 832)).toBe(true)
+    expect(bugFileMatchesNumber('BUG-1000-x.md', 100)).toBe(false)
   })
 })
