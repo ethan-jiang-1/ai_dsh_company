@@ -12,6 +12,7 @@ import type {} from '@deepseek-ai/dsh-client-ui-sidebar/client'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
 import type {} from '@deepseek-ai/dsh-client-ui-workspace/client'
 import { createCompanyDataPlane, WORKSPACE_TEXT_PATHS } from '../contract/company-data-plane.ts'
+import { workspaceFileExists } from '../contract/cultivation-data.ts'
 import { CATALOG_READ_LIMIT, CHARTER_READ_LIMIT, LEDGER_READ_LIMIT, POLICY_LINES_READ_LIMIT } from '../contract/read-limits.ts'
 import { COMPANY_NS } from '../locales.ts'
 import type { CreateStartupHandlersFn } from '../contract/startup-types.ts'
@@ -275,6 +276,8 @@ export function registerWaveS3Ux(ctx: ClientContext, deps: WaveS3Deps): WaveS3Ha
             readPolicyLines,
             readWorkspaceFile: (sessionId: SessionId, path: string, limit: number, signal: AbortSignal) =>
               readWorkspaceText(path, limit)(sessionId, signal),
+            workspaceFileExists: (sessionId: SessionId, path: string, signal: AbortSignal) =>
+              workspaceFileExists(scoped.remote, leadOf, sessionId, path, signal),
             contextSources: contextWiring.contextSources,
             openContext: contextWiring.openContext,
             openFinal: (sessionId: SessionId, path: string) => {

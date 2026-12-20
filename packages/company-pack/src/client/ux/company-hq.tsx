@@ -252,6 +252,7 @@ export interface CompanyHqInjected {
     limit: number,
     signal: AbortSignal,
   ) => Promise<WorkspaceTextRead>) | undefined
+  readonly workspaceFileExists?: ((sessionId: SessionId, path: string, signal: AbortSignal) => Promise<boolean>) | undefined
   readonly contextSources: (sessionId: SessionId) => CultivationContextSources
   readonly openContext: (
     sessionId: SessionId,
@@ -894,6 +895,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     readCompanyDoc,
     readPolicyLines,
     readWorkspaceFile,
+    workspaceFileExists,
     contextSources,
     openContext,
     openFinal,
@@ -1116,7 +1118,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
         .catch(() => ({ ok: false as const, reason: 'read-failed' })),
       readWorkspaceFile(primaryId, RUN_BUNDLE_PATHS.collaborationPulse, COLLABORATION_PULSE_READ_LIMIT, controller.signal)
         .catch(() => ({ ok: false as const, reason: 'read-failed' })),
-    ]).then(([entries, inboxRes, pulseRes]) => {
+    ]).then(async ([entries, inboxRes, pulseRes]) => {
       if (controller.signal.aborted) return
       const next: Partial<Record<RoleId, RoleInterfaceCard>> = {}
       for (const [roleId, card] of entries) {
@@ -1129,9 +1131,21 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
       } else if (inboxRes.ok) {
         setCollaborationInbox(EMPTY_COLLABORATION_INBOX)
         setInboxProblem('truncated')
+      } else if (inboxRes.reason.startsWith('read-denied:') && workspaceFileExists !== undefined) {
+        // The client reader folds every failure into `read-denied`; only a real
+        // existence probe can tell a missing inbox (normal) from a too-large or
+        // unreadable file that must surface an alert instead of empty buckets.
+        let exists = false
+        try {
+          exists = await workspaceFileExists(primaryId, RUN_BUNDLE_PATHS.collaborationInbox, controller.signal)
+        } catch {
+          exists = false
+        }
+        setCollaborationInbox(EMPTY_COLLABORATION_INBOX)
+        setInboxProblem(exists ? 'unreadable' : null)
       } else if (inboxRes.reason.startsWith('read-denied:')) {
-        // Missing inbox file is the normal state of a new workspace; only
-        // real read failures (e.g. over the vendor byte cap) deserve an alert.
+        // Legacy prop shape (tests/older compositions) has no probe; keep the
+        // historical missing-file meaning rather than alarming on every render.
         setCollaborationInbox(EMPTY_COLLABORATION_INBOX)
         setInboxProblem(null)
       } else {
@@ -1141,7 +1155,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
       setCollaborationPulse(pulseRes.ok && pulseRes.eof ? parseCollaborationPulse(pulseRes.text) : EMPTY_COLLABORATION_PULSE)
     })
     return () => { controller.abort() }
-  }, [charterScopeKey, interfaceRefreshTick, primaryId, readWorkspaceFile, viewerSeats.mode])
+  }, [charterScopeKey, interfaceRefreshTick, primaryId, readWorkspaceFile, viewerSeats.mode, workspaceFileExists])
   const mountedRef = useRef(true)
   const revokingRef = useRef(false)
   const verifyingRef = useRef(false)
@@ -1491,7 +1505,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     const slugFlag = slug === '' ? '' : ` --slug=${slug}`
     setBucketBusyKey(`signoff:${roleId}`)
     setBucketFeedback(null)
-    const outcome = await cultivationActions(primaryId).run(`/deliverables request-signoff ${roleId}${slugFlag} ${line} :: ${summary}`)
+    const outcome = await cultivationActions(primaryId).run(`/deliverables request-signoff ${roleId} ${line}${slugFlag} :: ${summary}`)
     if (!mountedRef.current) return
     setBucketBusyKey(null)
     setBucketFeedback(outcome.text)

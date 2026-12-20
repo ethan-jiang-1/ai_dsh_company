@@ -57,5 +57,5 @@ console.log({ requests: readCollaborationInbox(ws).signoffRequests.length, lastN
 - 材料性（[policy.md §P1-B](../../docs/policy.md#p1-b-缺陷材料性与修复自授权边界唯一定义家)）：**是**（跨节点协议/升级恢复契约）。
 
 ## 已修判定
-- Hub 序号回退/换库后，节点不会因旧的 `lastNoticeSeq` 丢掉新 notice；能检测到纪元变化并重建游标（重放需可去重）；
-- 新增“inbox lastNoticeSeq=500 + 新 Hub 消息 seq=1”的回归用例红→绿。
+- Hub 序号回退/换库后，节点不会因旧的 `lastNoticeSeq` 丢掉新 notice：事件身份改用 `seenNoticeIds`（上限 2000）做去重，不再以 seq 比较作为唯一 skip；同一 message id 的重复投递仍跳过；
+- 新增“inbox lastNoticeSeq=500 + 新 Hub 消息 seq=1 的新 id”的回归用例红→绿（同一 id 重放仍被跳）。

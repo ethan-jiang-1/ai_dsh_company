@@ -56,5 +56,5 @@ stop()
 - 材料性（[policy.md §P1-B](../../docs/policy.md#p1-b-缺陷材料性与修复自授权边界唯一定义家)）：**是**（owner-answer 事件交付契约）。
 
 ## 已修判定
-- 上述路径在 fetch 5xx/超时后仍会重试（有 outbox/重试计数）并能最终送达（靠 dedup 去重）；不再只打一次日志就丢；
-- 回归用例模拟 fetch 先失败后成功，断言最终收到 1 条去重后的 owner-answer / receipt。
+- `postHubNotice` 对 5xx/abort 传输失败做有界重试（最多 3 次、固定退避 150/450ms），同 `dedupKey` 幂等；不再只打一次日志就丢；
+- 回归用例模拟 fetch 先 503 后 200，断言最终成功送达（调用次数 > 1，同 dedupKey）。owner-answer 的跨请求持久可靠性另由 BUG-778 的 `pendingOwnerAnswers` 承接。

@@ -25,11 +25,11 @@ import {
 } from './duty-agent.ts'
 import { DutyShell } from './duty-shell.ts'
 import { DUTY_WORKSPACE_DIRNAME } from './duty-sessions.ts'
-import { postHubNotice, startHubDutyWorker } from './hub-duty.ts'
+import { flushHubNoticeOutbox, postHubNoticeDurably, startHubDutyWorker } from './hub-duty.ts'
 import { startHubDocsBridge } from './hub-docs.ts'
 import { refreshCompanyPulseIfEnabled } from './hub-pulse-sync.ts'
 import { startOwnerAnswerRelay } from './owner-answer-relay.ts'
-import { updateCollaborationInbox } from './collaboration-inbox-store.ts'
+import { markNoticeSeenMigrationComplete, updateCollaborationInbox } from './collaboration-inbox-store.ts'
 import { deliverPendingOwnerAnswers, routeIncomingHubNotice } from './notice-router.ts'
 import { encodeHubNoticePayload, upsertDutyAnsweredEntry } from '../../lib/company/collaboration-inbox.ts'
 import { COMPANY_HUB_TOKEN_ENV, COMPANY_NODE_TOKEN_ENV } from './provider.ts'
@@ -131,7 +131,8 @@ export function registerDutyConsultHost(ctx: Context, options: RegisterDutyConsu
               }
             }
             try {
-              await postHubNotice({
+              await postHubNoticeDurably({
+                workspace: options.ownerWorkspace,
                 hubUrl: hub.url,
                 token: hubToken,
                 to: answer.from,
@@ -154,6 +155,7 @@ export function registerDutyConsultHost(ctx: Context, options: RegisterDutyConsu
         }),
       })
       if (hub !== undefined) {
+        let lastInboxProblem = ''
         scope.effect(() => {
           const worker = startHubDutyWorker({
             seat: self,
@@ -179,8 +181,10 @@ export function registerDutyConsultHost(ctx: Context, options: RegisterDutyConsu
               }
               return reply
             },
+            noticeBatchDone: (cursor) => {
+              markNoticeSeenMigrationComplete(options.ownerWorkspace, cursor)
+            },
             notice: (message) => {
-              let lastInboxProblem = ''
               return routeIncomingHubNotice({
                 workspace: options.ownerWorkspace,
                 self,
@@ -261,6 +265,24 @@ export function registerDutyConsultHost(ctx: Context, options: RegisterDutyConsu
           const timer = setInterval(flush, 3000)
           return () => { clearInterval(timer) }
         }, 'company-node: pending owner-answer retry')
+        scope.effect(() => {
+          let flushing = false
+          const flush = (): void => {
+            if (flushing) return
+            flushing = true
+            void flushHubNoticeOutbox({
+              workspace: options.ownerWorkspace,
+              hubUrl: hub.url,
+              hubToken,
+            }).then(() => { flushing = false }).catch((error: unknown) => {
+              flushing = false
+              companyLogger(ctx, 'company-node').warn(`company-node: hub notice outbox flush failed: ${String(error)}`)
+            })
+          }
+          flush()
+          const timer = setInterval(flush, 5000)
+          return () => { clearInterval(timer) }
+        }, 'company-node: hub notice outbox')
         return
       }
       scope.effect(

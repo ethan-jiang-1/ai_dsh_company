@@ -14,6 +14,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
+  markNoticeSeenMigrationComplete,
   readCollaborationInbox,
   updateCollaborationInbox,
   writeCollaborationInbox,
@@ -319,6 +320,33 @@ describe('2B-2 collaboration inbox store & notice router', () => {
     writeCollaborationInbox(workspace, { ...EMPTY_COLLABORATION_INBOX, lastNoticeSeq: 5, seenNoticeIds: ['notice_after_corrupt'] })
     expect(routeIncomingHubNotice({ workspace, self: 'ceo', message, deliverOwnerAnswer })).toBe(true)
     expect(deliverOwnerAnswer).not.toHaveBeenCalled()
+  })
+
+  it('BUG-777: legacy inbox (watermark, no seen IDs) skips old notices then resumes on new IDs', () => {
+    const workspace = mkdtempSync(join(tmpdir(), 'dsh-notice-legacy-'))
+    roots.push(workspace)
+    mkdirSync(join(workspace, '.dsh-company'), { recursive: true })
+    const file = join(workspace, '.dsh-company/collaboration-inbox.json')
+    writeFileSync(file, JSON.stringify({
+      v: 1, lastNoticeSeq: 500, dutyAnswered: [], suggestions: [], outboundSuggestions: [],
+      signoffRequests: [], outboundSignoffs: [], corrections: [],
+    }))
+    const deliverOwnerAnswer = vi.fn()
+    const oldNotice = msg(100, 'notice_legacy_old_owner', 'cfo', 'ceo', 'old-root', 'OLD ANSWER')
+    routeIncomingHubNotice({ workspace, self: 'ceo', message: oldNotice, deliverOwnerAnswer })
+    expect(deliverOwnerAnswer).not.toHaveBeenCalled()
+    expect(readCollaborationInbox(workspace).seenNoticeIds).toContain('notice_legacy_old_owner')
+    expect(readCollaborationInbox(workspace).seenNoticeIdsSeeded).toBe(false)
+
+    markNoticeSeenMigrationComplete(workspace, 100)
+    expect(readCollaborationInbox(workspace).seenNoticeIdsSeeded).toBe(false)
+    markNoticeSeenMigrationComplete(workspace, 500)
+    expect(readCollaborationInbox(workspace).seenNoticeIdsSeeded).toBe(true)
+
+    const fresh = msg(1, 'notice_legacy_new_owner', 'cfo', 'ceo', 'new-root', 'FRESH ANSWER')
+    routeIncomingHubNotice({ workspace, self: 'ceo', message: fresh, deliverOwnerAnswer })
+    expect(deliverOwnerAnswer).toHaveBeenCalledTimes(1)
+    expect(deliverOwnerAnswer.mock.calls[0]?.[1]).toBe('FRESH ANSWER')
   })
 
 })

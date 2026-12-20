@@ -3,10 +3,11 @@
  * the existing DutyShell, and posts the result. On startup it marks leftover
  * claimed messages failed instead of rerunning them.
  */
-import { randomBytes } from 'node:crypto'
+import { randomBytes, randomUUID } from 'node:crypto'
 import type { HubMessageView } from '../hub/hub-store.ts'
 import type { DutyConsultInput, DutyConsultReply } from './duty-shell.ts'
 import { defaultCompanyHubFetch, type CompanyHubFetch, type CompanyHubFetchInit } from './provider.ts'
+import { enqueueHubNotice, readHubNoticeOutbox, recordHubNoticeAttempt, removeHubNotice } from './hub-notice-outbox.ts'
 
 export interface HubDutyWorkerOptions {
   readonly seat: string
@@ -14,6 +15,8 @@ export interface HubDutyWorkerOptions {
   readonly token: string
   readonly consult: (input: DutyConsultInput) => Promise<DutyConsultReply>
   readonly notice?: (message: HubMessageView) => void | boolean | Promise<void | boolean>
+  /** Called after one poll batch so the inbox can finish its seen-ID migration. */
+  readonly noticeBatchDone?: (cursor: number) => void | Promise<void>
   readonly initialCursor?: number
   readonly fetchImpl?: CompanyHubFetch
   readonly pollWaitMs?: number
@@ -42,6 +45,8 @@ export interface HubNoticeInput {
   readonly parentId?: string
   readonly dedupKey?: string
   readonly fetchImpl?: CompanyHubFetch
+  /** Override the in-call retry delays (outbox flush uses one attempt per tick). */
+  readonly retryDelaysMs?: readonly number[]
 }
 
 const NOTICE_RETRY_DELAYS_MS = [150, 450] as const
@@ -57,6 +62,7 @@ export async function postHubNotice(input: HubNoticeInput): Promise<HubMessageVi
     ...(input.parentId === undefined ? {} : { parentId: input.parentId }),
     ...(input.dedupKey === undefined ? {} : { dedupKey: input.dedupKey }),
   })
+  const retryDelays = input.retryDelaysMs ?? NOTICE_RETRY_DELAYS_MS
   for (let attempt = 0; ; attempt += 1) {
     let response: Response
     try {
@@ -67,18 +73,81 @@ export async function postHubNotice(input: HubNoticeInput): Promise<HubMessageVi
         signal: AbortSignal.timeout(30_000),
       })
     } catch (error) {
-      if (attempt >= NOTICE_RETRY_DELAYS_MS.length) throw error
-      await new Promise(resolve => setTimeout(resolve, NOTICE_RETRY_DELAYS_MS[attempt]))
+      if (attempt >= retryDelays.length) throw error
+      await new Promise(resolve => setTimeout(resolve, retryDelays[attempt]))
       continue
     }
-    if (response.status >= 500 && attempt < NOTICE_RETRY_DELAYS_MS.length) {
-      await new Promise(resolve => setTimeout(resolve, NOTICE_RETRY_DELAYS_MS[attempt]))
+    if (response.status >= 500 && attempt < retryDelays.length) {
+      await new Promise(resolve => setTimeout(resolve, retryDelays[attempt]))
       continue
     }
     if (!response.ok) throw new Error(`Hub notice failed: HTTP ${String(response.status)}`)
     const payload = asRecord(await response.json())
     return messageFromPayload(payload)
   }
+}
+
+/**
+ * Post a critical notice and, if the Hub stays unreachable after the in-call
+ * retries, persist it in the node outbox for the duty-host tick to retry.
+ * The generated dedupKey is reused by every attempt, so a response-loss retry
+ * is idempotent on the Hub side.
+ */
+export async function postHubNoticeDurably(
+  input: HubNoticeInput & { readonly workspace: string },
+): Promise<HubMessageView> {
+  const dedupKey = input.dedupKey ?? `hub-notice:${randomUUID()}`
+  try {
+    return await postHubNotice({ ...input, dedupKey })
+  } catch (error) {
+    if (input.workspace.trim() !== '') {
+      enqueueHubNotice(input.workspace, {
+        dedupKey,
+        hubUrl: input.hubUrl.replace(/\/+$/u, ''),
+        to: input.to,
+        threadKey: input.threadKey,
+        body: input.body,
+        ...(input.parentId === undefined ? {} : { parentId: input.parentId }),
+        createdAt: new Date().toISOString(),
+        attempts: 0,
+        lastError: error instanceof Error ? error.message : String(error),
+      })
+    }
+    throw error
+  }
+}
+
+/** Retry one pass over durable notices; called by duty-host's 5s tick. */
+export async function flushHubNoticeOutbox(options: {
+  readonly workspace: string
+  readonly hubUrl: string
+  readonly hubToken: string
+  readonly fetchImpl?: CompanyHubFetch
+}): Promise<number> {
+  if (options.workspace.trim() === '') return 0
+  const base = options.hubUrl.replace(/\/+$/u, '')
+  let delivered = 0
+  for (const entry of readHubNoticeOutbox(options.workspace)) {
+    if (entry.hubUrl !== base) continue
+    try {
+      await postHubNotice({
+        hubUrl: base,
+        token: options.hubToken,
+        to: entry.to,
+        threadKey: entry.threadKey,
+        body: entry.body,
+        ...(entry.parentId === undefined ? {} : { parentId: entry.parentId }),
+        dedupKey: entry.dedupKey,
+        ...(options.fetchImpl === undefined ? {} : { fetchImpl: options.fetchImpl }),
+        retryDelaysMs: [],
+      })
+      removeHubNotice(options.workspace, entry.dedupKey)
+      delivered += 1
+    } catch (error) {
+      recordHubNoticeAttempt(options.workspace, entry.dedupKey, error instanceof Error ? error.message : String(error))
+    }
+  }
+  return delivered
 }
 
 interface HubDutyClient {
@@ -164,6 +233,13 @@ async function runWorker(
     }
     if (blocked) await sleepWithSignal(100, signal)
     else if (messages.length === 0) await sleepWithSignal(10, signal)
+    if (!blocked && options.noticeBatchDone !== undefined) {
+      try {
+        await options.noticeBatchDone(cursor)
+      } catch (error) {
+        options.onError?.(error)
+      }
+    }
   }
 }
 

@@ -85,3 +85,17 @@ intent: 把两套经典测试手册的可用方法转成本仓第一轮可实跑
 | F · 名片回填 | [BUG-792](../../bugs/BUG-792-interface-card-not-backfilled-for-pre-existing-adopted-rules.md) | `interface.md` 只在 4 个命令成功路径生成，无启动/迁移回填 | 6 |
 
 > 下一步由用户拍板是否进入修复批次；这 24 张全部保持 `调查中`，本轮未改任何生产代码。
+
+## 7. 修复计划与结果（2026-12-20，用户授权全部修复）
+
+用户 2026-12-20 明确指令：审计 root cause、计划并修复全部 `BUG-773..796`（静默自主推进）。以下按根因分 6 组、顺序 A→F，均保留红→绿回归，不改 vendor。
+
+| 批次 | 卡 | 共同根因 / 修法摘要 | 证据提交 |
+|---|---|---|---|
+| A · Hub docs bridge | 773、774、789、796 | `syncOnce` 无 tombstone、冲突裁决与逐文件失败隔离；改删除投影、409 保留本地、按文件隔离、检查 `writeTextInside` | `cfe3eefd` |
+| B · 名片回填 | 792 | 启动/迁移既有 adopted 记录无 `interface.md`；`registerCultivation` 启动幂等回填 | `baedfb33` |
+| C · inbox/通知/签字/脉搏 | 775、776、777、778、779、780、781、782、783、784、785、786、787、788、790、791、793、794、795 | 见 [2B 可靠性 Note](../../../notes/implemented/bug-fix/2026-12-20-part2-2b-reliability-hardening.md) 的 1–6 条：ID 去重、持久待投递、consultId、inbox 有界、requestId/outbound、脉搏状态机、seed merge | `4d41d8bc` |
+
+- 实跑：`pnpm typecheck`、`pnpm lint`、`pnpm test`（全量 4235 passed，收口前最后一次）与 `pnpm verify`（收口后）。
+- 盲审：见 `notes/implemented/bug-fix/2026-12-20-part2-2b-reliability-hardening.md` 与各卡 `审查：`；结论以最终收尾回执为准。
+- 所有卡最终归档至 `_backlog/_archive/fixed_bugs/`；卡内 `## 修复证据` 给出同一条命令的红/绿、改动面与提交。

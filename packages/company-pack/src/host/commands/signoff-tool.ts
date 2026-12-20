@@ -22,7 +22,8 @@ import {
 } from '../../lib/company/collaboration-inbox.ts'
 import { isRoleId } from '../../lib/shared/role-copy.ts'
 import { readCollaborationInbox, updateCollaborationInbox } from '../company-node/collaboration-inbox-store.ts'
-import { postHubNotice } from '../company-node/hub-duty.ts'
+import { requestSignoffAmbiguousPair, requestSignoffStalePair } from '../company-node/collaboration-copy.ts'
+import { postHubNoticeDurably } from '../company-node/hub-duty.ts'
 import type { CompanyHubFetch } from '../company-node/provider.ts'
 import type { CompanyLanguageState } from '../language/company-language.ts'
 import { composedPresetOf } from '../prompt/handbook.ts'
@@ -75,24 +76,45 @@ async function recentUserMessageTexts(agent: unknown): Promise<readonly string[]
   return texts
 }
 
+type OpenSignoffMatch =
+  | { readonly kind: 'matched'; readonly entry: SignoffRequestEntry }
+  | { readonly kind: 'none' }
+  | { readonly kind: 'ambiguous' }
+  | { readonly kind: 'stale-request-id' }
+
 function matchOpenSignoffRequest(
   requests: readonly SignoffRequestEntry[],
   line: string,
   slug: string | undefined,
   requestId?: string,
-): SignoffRequestEntry | undefined {
+): OpenSignoffMatch {
   const open = requests.filter(item => item.status === 'open')
-  if (open.length === 0) return undefined
-  if (requestId !== undefined) return open.find(item => item.requestId === requestId)
+  if (requestId !== undefined) {
+    const entry = open.find(item => item.requestId === requestId)
+    return entry === undefined ? { kind: 'stale-request-id' } : { kind: 'matched', entry }
+  }
   const normalizedLine = line.trim()
   if (slug !== undefined) {
     const bySlug = open.filter(item => item.deliverableSlug === slug)
-    if (bySlug.length === 1) return bySlug[0]
+    if (bySlug.length === 0) return { kind: 'none' }
+    if (bySlug.length === 1) {
+      const only = bySlug[0]
+      if (only !== undefined) return { kind: 'matched', entry: only }
+    }
     const byLine = bySlug.filter(item => item.line.trim() === normalizedLine)
-    return byLine.length === 1 ? byLine[0] : undefined
+    if (byLine.length === 1) {
+      const only = byLine[0]
+      if (only !== undefined) return { kind: 'matched', entry: only }
+    }
+    return { kind: 'ambiguous' }
   }
   const byLine = open.filter(item => item.line.trim() === normalizedLine)
-  return byLine.length === 1 ? byLine[0] : undefined
+  if (byLine.length === 0) return { kind: 'none' }
+  if (byLine.length === 1) {
+    const only = byLine[0]
+    if (only !== undefined) return { kind: 'matched', entry: only }
+  }
+  return { kind: 'ambiguous' }
 }
 
 /** 注册签字工具；无 agent 会话时回 unavailable（不抛错、不发审批）。 */
@@ -193,7 +215,12 @@ export function registerSignoffTool(ctx: Context, options: {
         ...recentTexts,
       )
       const requestId = extractSignoffRequestId(args.line, args.summary, args.detail, ...recentTexts)
-      const matched = matchOpenSignoffRequest(inbox.signoffRequests, args.line, extractedSlug, requestId)
+      const match = matchOpenSignoffRequest(inbox.signoffRequests, args.line, extractedSlug, requestId)
+      const matched = match.kind === 'matched' ? match.entry : undefined
+      if (match.kind === 'ambiguous' || match.kind === 'stale-request-id') {
+        const pair = match.kind === 'ambiguous' ? requestSignoffAmbiguousPair() : requestSignoffStalePair()
+        return { decision: 'request-unmatched', note: text(pair.zh, pair.en) }
+      }
       const deliverableSlug = extractedSlug ?? matched?.deliverableSlug
       const recordPath = resolveSignoffRecordPath(role, deliverableSlug)
       try {
@@ -220,7 +247,8 @@ export function registerSignoffTool(ctx: Context, options: {
         const hub = options.hubCollaboration
         if (hub !== undefined) {
           try {
-            await postHubNotice({
+            await postHubNoticeDurably({
+              workspace: root,
               hubUrl: hub.hubUrl,
               token: hub.hubToken,
               to: matched.fromSeat,

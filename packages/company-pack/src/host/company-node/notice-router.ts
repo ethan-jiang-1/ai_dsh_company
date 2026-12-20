@@ -40,6 +40,17 @@ export function routeIncomingHubNotice(input: RouteHubNoticeInput): boolean {
       return false
     }
     if (state.kind === 'ok' && noticeAlreadySeen(state.snapshot, input.message.id)) return true
+    if (state.kind === 'ok' && !state.snapshot.seenNoticeIdsSeeded
+      && input.message.seq > 0 && input.message.seq <= state.snapshot.lastNoticeSeq) {
+      // One-time migration from a pre-seenNoticeIds inbox: the old watermark is
+      // the only proof those messages were already processed. Record their IDs
+      // so later seq resets (with new IDs) can still be delivered.
+      updateCollaborationInbox(input.workspace, (current) => {
+        const advanced = advanceNoticeSeq(current, input.message.seq, input.message.id)
+        return advanced === current ? current : { ...advanced, seenNoticeIdsSeeded: current.seenNoticeIdsSeeded }
+      })
+      return true
+    }
   }
   routeIncomingHubNoticeInner(input, hasWorkspace)
   return true

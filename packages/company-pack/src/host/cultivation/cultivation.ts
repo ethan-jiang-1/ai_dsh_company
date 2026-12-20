@@ -95,7 +95,7 @@ import {
   suggestForwardFailedSuffixPair,
 } from '../company-node/collaboration-copy.ts'
 import { readCollaborationInbox, updateCollaborationInbox } from '../company-node/collaboration-inbox-store.ts'
-import { postHubNotice } from '../company-node/hub-duty.ts'
+import { postHubNoticeDurably } from '../company-node/hub-duty.ts'
 import type { CompanyHubFetch } from '../company-node/provider.ts'
 import {
   encodeHubNoticePayload,
@@ -828,7 +828,8 @@ async function commandCorrectOrSuggest(
     const chairmanPinned = hub.self === 'ceo'
     const nowIso = new Date().toISOString()
     try {
-      await postHubNotice({
+      await postHubNoticeDurably({
+        workspace: command.root,
         hubUrl: hub.hubUrl,
         token: hub.hubToken,
         to: resolvedTarget,
@@ -1358,7 +1359,8 @@ async function emitSuggestionReceipt(
   const hub = command.config.hubCollaboration
   if (!hub || item.fromSeat === hub.self) return
   try {
-    await postHubNotice({
+    await postHubNoticeDurably({
+      workspace: command.root,
       hubUrl: hub.hubUrl,
       token: hub.hubToken,
       to: item.fromSeat,
@@ -1412,7 +1414,8 @@ async function commandDutyCorrect(
     return { kind: 'error', text: t(pair.zh, pair.en) }
   }
   try {
-    await postHubNotice({
+    await postHubNoticeDurably({
+      workspace: command.root,
       hubUrl: hub.hubUrl,
       token: hub.hubToken,
       to: entry.fromSeat,

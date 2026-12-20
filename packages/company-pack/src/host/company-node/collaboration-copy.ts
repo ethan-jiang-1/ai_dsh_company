@@ -134,8 +134,8 @@ export function auditSeatTableCorruptPair(): LocalizedPair {
 
 export function requestSignoffUsagePair(): LocalizedPair {
   return {
-    zh: '用法：request-signoff <角色> [--slug=<动议slug>] <签字线> :: <摘要>。',
-    en: 'Usage: request-signoff <role> [--slug=<deliverable-slug>] <sign-line> :: <summary>.',
+    zh: '用法：request-signoff <角色> <签字线> [--slug=<动议slug>] :: <摘要>。',
+    en: 'Usage: request-signoff <role> <sign-line> [--slug=<deliverable-slug>] :: <summary>.',
   }
 }
 
@@ -143,6 +143,20 @@ export function requestSignoffInvalidSlugPair(slug: string): LocalizedPair {
   return {
     zh: `非法动议 slug：${slug}（只允许字母、数字、点、下划线与连字符）。`,
     en: `Invalid deliverable slug: ${slug} (letters, digits, dots, underscores and hyphens only).`,
+  }
+}
+
+export function requestSignoffAmbiguousPair(): LocalizedPair {
+  return {
+    zh: '无法唯一匹配开放的签字请求：同 slug/同签字线有多条开放请求。未写签字记录、未发送回执；请从待签清单重新打开对应请求（预填会带 [signoff-request: …]）。',
+    en: 'Could not match exactly one open sign-off request: multiple requests share the slug/sign-line. No sign-off record or receipt was written; reopen the request from the waiting list (the prefill carries [signoff-request: …]).',
+  }
+}
+
+export function requestSignoffStalePair(): LocalizedPair {
+  return {
+    zh: '请求携带的 requestId 已无对应的开放签字请求（可能已签或已过期）。未写签字记录、未发送回执；请从待签清单重新打开对应请求。',
+    en: 'The requestId in this request has no matching open sign-off request (it may be decided or expired). No sign-off record or receipt was written; reopen the request from the waiting list.',
   }
 }
 

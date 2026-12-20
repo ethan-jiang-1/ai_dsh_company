@@ -4434,7 +4434,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
       })
       const sendReq = host.querySelector('[data-hq-request-signoff-send="cfo"]') as HTMLButtonElement
       await act(async () => { sendReq.click(); await Promise.resolve() })
-      expect(run).toHaveBeenCalledWith('/deliverables request-signoff cfo --slug=beta-deal Margin :: Approve beta')
+      expect(run).toHaveBeenCalledWith('/deliverables request-signoff cfo Margin --slug=beta-deal :: Approve beta')
     } finally {
       await act(async () => { root.unmount() })
       host.remove()
@@ -4708,6 +4708,7 @@ describe('2B round1 UI — BUG-776/794/795/781', () => {
     type InboxRead = { readonly ok: true; readonly eof: boolean; readonly text: string }
       | { readonly ok: false; readonly reason: string }
     let inboxResponse: InboxRead = { ok: true, eof: true, text: outboundInflight }
+    let inboxExists = false
     const readWorkspaceFile = vi.fn(async (_sid: SessionId, path: string) => {
       if (path === '.dsh-company/collaboration-inbox.json') return inboxResponse
       return { ok: false as const, reason: 'missing' }
@@ -4734,6 +4735,7 @@ describe('2B round1 UI — BUG-776/794/795/781', () => {
           readLedger: vi.fn(async () => ({ ok: true as const, eof: true, text: '' })),
           readCatalog: vi.fn(async () => ({ ok: true as const, eof: true, text: '' })),
           readWorkspaceFile,
+          workspaceFileExists: vi.fn(async () => inboxExists),
           contextSources: vi.fn(emptyContextSources),
           openContext: vi.fn(async () => ({ ok: true as const })),
           openFinal: vi.fn(),
@@ -4767,6 +4769,14 @@ describe('2B round1 UI — BUG-776/794/795/781', () => {
       await act(async () => { window.dispatchEvent(new Event('focus')) })
       await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)) })
       expect(host.querySelector('[data-hq-inbox-problem="truncated"]')).not.toBeNull()
+
+      // BUG-776: the real too-large/read-failure shape is `ok:false` + read-denied;
+      // only the existence probe can tell it from a missing file.
+      inboxResponse = { ok: false, reason: 'read-denied:.dsh-company/collaboration-inbox.json' }
+      inboxExists = true
+      await act(async () => { window.dispatchEvent(new Event('focus')) })
+      await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)) })
+      expect(host.querySelector('[data-hq-inbox-problem="unreadable"]')).not.toBeNull()
 
       // BUG-794: slug with a space is rejected before a command is sent
       inboxResponse = { ok: true, eof: true, text: outboundInflight }

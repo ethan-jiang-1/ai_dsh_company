@@ -36,16 +36,16 @@ console.log(parseDeliverablesRequestSignoff('request-signoff cfo --slug=alpha de
 
 ## 根因与证据
 - `deliverables-command.ts:76-86`：`const spaceIdx = rest.search(/\s/)` → `candidate = rest.slice('--slug='.length, spaceIdx).trim()`。只截到第一个空白（不验证是否有空格后随），剩余 `deal Margin ...` 被 `rest.slice(spaceIdx).trim()` 当 line 继续解析，最终 `ok:true`。
-- UI `handleRequestSignoff`（`company-hq.tsx:1460+`）直接模板拼 `--slug=${slug}`，无空格/格式预检。
+- UI `handleRequestSignoff`（`company-hq.tsx:1460+`）直接模板拼 `--slug=${slug}`，无空格/格式预检——这是用户入口的根因；命令行语法本身以空白分词，`--slug=alpha` + line `deal Margin` 在语法上是一个合法但非用户意图的请求，不能靠 parser 猜意图。
 
 ## 失败类与同类排查
 - 失败类：[failure classes](../../tests/failure-classes.md) `#1`（解析器）＋ `#9`（表单输入）。
 - 同类排查：`parseDeliverablesRequestSignoff` 其余 token 也没做 `--slug` 多值/位置约束；`--slug=` 的值若合法但后面紧跟第二个 `--slug=` 也会被吞进 line。建议一次只接受一个 `--slug=` 且必须以空白结束 + 校验非法就报错。
 
 ## 修复方案与范围
-- 根因方向（找 bug 阶段暂不动代码）：把 `--slug=` 参数按完整 token 解析（token 内不得有空白/后缀），非法值走 `requestSignoffInvalidSlugPair` 明确报错；UI 侧加同一校验（或把字段拆成不接收空格）。
+- 根因方向（已修）：在 UI 发送前用 `isValidDeliverableSlug` 校验 slug；非法（含空格、路径等）时显示 `hq.requestSignoff.invalidSlug` 并**不发送**命令。保留 CLI 的空白分词语法，不把合法但歧义的 token 猜回用户意图。
 - 材料性（[policy.md §P1-B](../../docs/policy.md#p1-b-缺陷材料性与修复自授权边界唯一定义家)）：**否**（解析/表单修复型）。
 
 ## 已修判定
-- `--slug=alpha deal` 被拒绝为非法 slug 或完整校验报错；不会再生成 `slug=alpha / line=deal ...` 的合法请求。
-- 新增带空格 slug 的回归用例。
+- UI 输入含空格 slug 时被 `isValidDeliverableSlug` 拒绝、`run` 不被调用并显示 invalid-slug 反馈；不会发出 `slug=alpha / line=deal ...` 的请求。
+- 新增 `company-hq.spec.ts` 的带空格 slug 回归（输入控件 + 发送按钮）。

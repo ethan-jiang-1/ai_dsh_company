@@ -464,4 +464,41 @@ describe('request_signoff matched-without-hub branch', () => {
     expect(notices.some(raw => raw.includes('signoff-receipt') && raw.includes('req-2') && !raw.includes('req-1'))).toBe(true)
   })
 
+  it('BUG-780: 同 slug/line 多条且无 requestId 时明确报 request-unmatched，不再假成功', async () => {
+    const workspace = mkdtempSync(join(tmpdir(), 'dsh-signoff-ambiguous-'))
+    roots.push(workspace)
+    mkdirSync(join(workspace, '.dsh-company'), { recursive: true })
+    writeCollaborationInbox(workspace, {
+      ...EMPTY_COLLABORATION_INBOX,
+      signoffRequests: [
+        { hubMessageId: 'msg-1', requestId: 'req-1', fromSeat: 'ceo', line: 'Margin line', summary: 'Approve A', deliverableSlug: 'alpha-deal', status: 'open', createdAt: '2026-12-19T00:00:00.000Z' },
+        { hubMessageId: 'msg-2', requestId: 'req-2', fromSeat: 'ceo', line: 'Margin line', summary: 'Approve B', deliverableSlug: 'alpha-deal', status: 'open', createdAt: '2026-12-19T00:00:01.000Z' },
+      ],
+    })
+    const notices: string[] = []
+    const registered: unknown[] = []
+    const ctx = new Context()
+    Object.assign(ctx, {
+      tools: { register: (definition: unknown) => { registered.push(definition); return () => {} } },
+      approval: { request: async () => 'allowed-once' },
+    })
+    registerSignoffTool(ctx, {
+      workspace,
+      hubCollaboration: {
+        self: 'cfo', hubUrl: 'http://hub.local', hubToken: 'tok',
+        fetchImpl: async (_url, init) => { notices.push(init.body ?? ''); return new Response(JSON.stringify({ ok: true, message: { id: 'n-1' } }), { status: 200 }) },
+      },
+    })
+    const signoff = registered.find(isCapturedSignoff)
+    if (signoff === undefined) throw new Error('request_signoff not registered')
+    const result = await signoff.execute(
+      { line: 'Margin line', summary: '[deliverable: alpha-deal] Approve B', detail: 'B' },
+      { agent: { ctx: agentCtx('cfo'), session: { id: 'root-cfo' } }, signal: new AbortController().signal, callId: 'c-1' },
+    )
+    expect(result.decision).toBe('request-unmatched')
+    expect(result.note).toContain('无法唯一匹配')
+    expect(readCollaborationInbox(workspace).signoffRequests.map(item => item.status)).toEqual(['open', 'open'])
+    expect(notices).toHaveLength(0)
+  })
+
 })

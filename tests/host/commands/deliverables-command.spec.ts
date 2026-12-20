@@ -4,6 +4,7 @@
  */
 // 负例留证 2026-11-10：去掉 blockedReason / 改回旧「无 workspace/身份/lease 问题」文案 ⇒「回执点名真实原因（BUG-058）」用例红；还原即绿。
 // 负例留证 2026-12-20：BUG-782（损坏 collaboration.json 仍可 request-signoff）、BUG-781（请求方无 outbound 签字记录/回执丢弃）——下列用例实跑红→绿。
+// 负例留证 2026-12-20：BUG-794 —— `--slug=alpha deal` 的空白被截成 alpha + line deal；改尾置 slug 校验后红→绿。
 
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -13,7 +14,7 @@ import { Context } from '@deepseek-ai/cordis'
 import { auditLedger } from '../../../packages/company-pack/src/host/ledger/presented-domain.ts'
 import { regenerateCatalog } from '../../../packages/company-pack/src/host/ledger/catalog.ts'
 import { createCompanyLanguageState } from '../../../packages/company-pack/src/host/language/company-language.ts'
-import { ledgerStoreLabel, parseDeliverablesAudit, registerDeliverablesCommand } from '../../../packages/company-pack/src/host/commands/deliverables-command.ts'
+import { ledgerStoreLabel, parseDeliverablesAudit, parseDeliverablesRequestSignoff, registerDeliverablesCommand } from '../../../packages/company-pack/src/host/commands/deliverables-command.ts'
 import { commandWorkspace } from '../../../packages/company-pack/src/host/commands/command-workspace.ts'
 import { blockCompanyWrites, unblockCompanyWrites } from '../../../packages/company-pack/src/host/run-bundle/write-gate.ts'
 import { readCollaborationInbox } from '../../../packages/company-pack/src/host/company-node/collaboration-inbox-store.ts'
@@ -329,13 +330,13 @@ describe('registerDeliverablesCommand', () => {
       }).definition
       expect((await ceoCmd.handler({ rawInput: 'audit .dsh-company/deliverables/m1/final.md true' })).kind).toBe('success')
       expect((await ceoCmd.handler({ rawInput: 'request-signoff ceo Margin :: self' })).kind).toBe('error')
-      expect((await ceoCmd.handler({ rawInput: 'request-signoff cfo --slug=../bad Margin :: nope' })).kind).toBe('error')
+      expect((await ceoCmd.handler({ rawInput: 'request-signoff cfo Margin --slug=../bad :: nope' })).kind).toBe('error')
       expect((await ceoCmd.handler({ rawInput: 'request-signoff' })).kind).toBe('error')
       expect((await ceoCmd.handler({ rawInput: 'request-signoff unknown-role Margin :: nope' })).kind).toBe('error')
       expect((await ceoCmd.handler({ rawInput: 'request-signoff cfo --slug=alpha-deal' })).kind).toBe('error')
       expect((await ceoCmd.handler({ rawInput: 'request-signoff cfo Margin without sep' })).kind).toBe('error')
       expect((await ceoCmd.handler({ rawInput: 'request-signoff cfo :: empty line' })).kind).toBe('error')
-      const reqRes = await ceoCmd.handler({ rawInput: 'request-signoff cfo --slug=alpha-deal Margin :: Approve alpha' })
+      const reqRes = await ceoCmd.handler({ rawInput: 'request-signoff cfo Margin --slug=alpha-deal :: Approve alpha' })
       expect(reqRes.kind).toBe('success')
       expect(notices.some(raw => raw.includes('signoff-request') && raw.includes('alpha-deal'))).toBe(true)
 
@@ -396,7 +397,7 @@ describe('registerDeliverablesCommand', () => {
           fetchImpl: async () => new Response(JSON.stringify({ ok: true, message: { id: 'n' } }), { status: 200 }),
         },
       }).definition
-      expect((await cmd.handler({ rawInput: 'request-signoff cfo --slug=alpha Margin :: Approve' })).kind).toBe('success')
+      expect((await cmd.handler({ rawInput: 'request-signoff cfo Margin --slug=alpha :: Approve' })).kind).toBe('success')
       const outbound = readCollaborationInbox(ws).outboundSignoffs
       expect(outbound).toHaveLength(1)
       const requestId = outbound[0]!.requestId
@@ -411,6 +412,16 @@ describe('registerDeliverablesCommand', () => {
     } finally {
       rmSync(ws, { recursive: true, force: true })
     }
+  })
+
+  it('BUG-794: parser rejects whitespace-truncated --slug and accepts trailing slug only', () => {
+    const bad = parseDeliverablesRequestSignoff('request-signoff cfo --slug=alpha deal Margin :: Approve')
+    expect(bad.ok).toBe(false)
+    if (!bad.ok) expect(bad.text).toContain('非法动议 slug')
+    const oldPlacement = parseDeliverablesRequestSignoff('request-signoff cfo --slug=alpha-deal Margin :: Approve')
+    expect(oldPlacement.ok).toBe(false)
+    const good = parseDeliverablesRequestSignoff('request-signoff cfo Margin --slug=alpha-deal :: Approve')
+    expect(good).toMatchObject({ ok: true, deliverableSlug: 'alpha-deal', line: 'Margin', summary: 'Approve' })
   })
 
 })

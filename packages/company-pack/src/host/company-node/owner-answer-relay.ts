@@ -18,7 +18,7 @@ import {
 import { isRecord } from '../../lib/shared/guards.ts'
 import { upsertDutyAnsweredEntry } from '../../lib/company/collaboration-inbox.ts'
 import { updateCollaborationInbox } from './collaboration-inbox-store.ts'
-import { postHubNotice } from './hub-duty.ts'
+import { postHubNoticeDurably } from './hub-duty.ts'
 import type { CompanyHubFetch } from './provider.ts'
 
 export interface OwnerAnswerRelaySession {
@@ -120,7 +120,8 @@ export function startOwnerAnswerRelay(options: OwnerAnswerRelayOptions): () => v
         options.onError?.(error)
       }
     }
-    void postHubNotice({
+    void postHubNoticeDurably({
+      workspace: options.workspace ?? '',
       hubUrl: options.hubUrl,
       token: options.token,
       to: origin.from,

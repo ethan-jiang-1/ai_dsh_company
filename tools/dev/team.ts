@@ -151,9 +151,24 @@ function seedNode(
   chmodSync(node.home, 0o700)
   seedDisk(node, node.workspace, contentDir, pack)
   seedDisk(node, node.dutyWorkspace, contentDir, pack)
+  const collaborationPath = join(node.workspace, '.dsh-company', 'collaboration.json')
+  const nextCollaboration = teamCollaboration(node.role, nodes, hub, tier1Scope)
+  let preservedPulseOptIn: boolean | undefined
+  if (existsSync(collaborationPath)) {
+    try {
+      const existing = JSON.parse(readFileSync(collaborationPath, 'utf8')) as { readonly pulseOptIn?: unknown }
+      if (typeof existing.pulseOptIn === 'boolean') preservedPulseOptIn = existing.pulseOptIn
+    } catch {
+      // intentional-fallback: malformed collaboration.json is reseeded from the team topology
+    }
+  }
   writeFileSync(
-    join(node.workspace, '.dsh-company', 'collaboration.json'),
-    `${JSON.stringify(teamCollaboration(node.role, nodes, hub, tier1Scope), null, 2)}\n`,
+    collaborationPath,
+    `${JSON.stringify(
+      preservedPulseOptIn === undefined ? nextCollaboration : { ...nextCollaboration, pulseOptIn: preservedPulseOptIn },
+      null,
+      2,
+    )}\n`,
   )
   writeFileSync(join(node.home, 'cordis.patch.yml'), teamNodePresetPatch(node.role))
   writeTokenEnvFile(join(node.home, '.env'), token, hubToken)

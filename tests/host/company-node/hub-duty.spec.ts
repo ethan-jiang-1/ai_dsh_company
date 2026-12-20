@@ -2,6 +2,9 @@
 //   引入有上限指数退避并在恢复后归零、stop 即刻中断等待后绿。
 // 负例留证 2026-12-20：BUG-791 —— postHubNotice 5xx 一次就丢关键回执；加有界重试后用同 dedupKey 送达。
 // 负例留证 2026-12-20：BUG-793 —— notice handler 返回 false 时 worker 仍推进 cursor，坏 inbox 下通知被跳。
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { HubStore } from '../../../packages/company-pack/src/host/hub/hub-store.ts'
 import { startHubServer, type HubServerHandle } from '../../../packages/company-pack/src/host/hub/hub-server.ts'
@@ -248,6 +251,37 @@ describe('hub-duty 边界/校验分支', () => {
       expect(attempts).toBeGreaterThan(1)
     } finally {
       await worker.stop()
+    }
+  })
+
+  it('BUG-791: durable outbox keeps a failed notice and a later flush delivers it with the same dedupKey', async () => {
+    const { flushHubNoticeOutbox, postHubNoticeDurably } = await import('../../../packages/company-pack/src/host/company-node/hub-duty.ts')
+    const { readHubNoticeOutbox } = await import('../../../packages/company-pack/src/host/company-node/hub-notice-outbox.ts')
+    const workspace = mkdtempSync(join(tmpdir(), 'dsh-notice-outbox-'))
+    mkdirSync(join(workspace, '.dsh-company'), { recursive: true })
+    try {
+      await expect(postHubNoticeDurably({
+        workspace, hubUrl: 'http://hub.local', token: 'tok', to: 'cfo', threadKey: 't-outbox', body: 'BODY',
+        dedupKey: 'outbox-1', retryDelaysMs: [],
+        fetchImpl: async () => new Response('nope', { status: 503 }),
+      })).rejects.toThrow('HTTP 503')
+      expect(readHubNoticeOutbox(workspace).map(entry => entry.dedupKey)).toEqual(['outbox-1'])
+      let sentBody = ''
+      const delivered = await flushHubNoticeOutbox({
+        workspace, hubUrl: 'http://hub.local', hubToken: 'tok',
+        fetchImpl: async (_url, init) => {
+          sentBody = init.body ?? ''
+          return new Response(JSON.stringify({ ok: true, message: {
+            id: 'm-outbox', seq: 1, fromSeat: 'ceo', toSeat: 'cfo', threadKey: 't-outbox', kind: 'notice',
+            state: 'sent', body: 'BODY', createdAt: 1, updatedAt: 1,
+          } }), { status: 200 })
+        },
+      })
+      expect(delivered).toBe(1)
+      expect(readHubNoticeOutbox(workspace)).toEqual([])
+      expect(JSON.parse(sentBody)).toMatchObject({ dedupKey: 'outbox-1', threadKey: 't-outbox', body: 'BODY' })
+    } finally {
+      rmSync(workspace, { recursive: true, force: true })
     }
   })
 

@@ -25,7 +25,7 @@ import {
 } from '../company-node/collaboration-copy.ts'
 import { createCompanySeatsService } from '../workspace/company-seats.ts'
 import { updateCollaborationInbox } from '../company-node/collaboration-inbox-store.ts'
-import { postHubNotice } from '../company-node/hub-duty.ts'
+import { postHubNoticeDurably } from '../company-node/hub-duty.ts'
 import type { CompanyHubFetch } from '../company-node/provider.ts'
 import type { CompanyLanguageState } from '../language/company-language.ts'
 import { auditLedger, type PresentedLedgerStore } from '../ledger/presented-domain.ts'
@@ -58,7 +58,7 @@ export type ParsedDeliverablesRequestSignoff =
   }
   | { readonly ok: false; readonly text: string }
 
-/** Parse `request-signoff <role> [--slug=<slug>] <line> :: <summary>`. */
+/** Parse `request-signoff <role> <line> [--slug=<slug>] :: <summary>` (slug is a trailing option). */
 export function parseDeliverablesRequestSignoff(
   rawInput: string,
   text: (zh: string, en: string) => string = zh => zh,
@@ -74,22 +74,29 @@ export function parseDeliverablesRequestSignoff(
   if (!isRoleId(role)) return { ok: false, text: usage() }
   let rest = (match[2] ?? '').trim()
   let deliverableSlug: string | undefined
-  if (rest.startsWith('--slug=')) {
-    const spaceIdx = rest.search(/\s/)
-    if (spaceIdx === -1) return { ok: false, text: usage() }
-    const candidate = rest.slice('--slug='.length, spaceIdx).trim()
-    if (!isValidDeliverableSlug(candidate)) {
+  const sep = rest.indexOf('::')
+  if (sep === -1) return { ok: false, text: usage() }
+  let linePart = rest.slice(0, sep).trim()
+  const summary = rest.slice(sep + 2).trim()
+  if (linePart === '' || summary === '') return { ok: false, text: usage() }
+  const slugMarker = '--slug='
+  const slugAt = linePart.indexOf(slugMarker)
+  if (slugAt !== -1) {
+    const candidate = linePart.slice(slugAt + slugMarker.length).trim()
+    const hasBoundary = slugAt > 0 && /\s/.test(linePart[slugAt - 1] ?? '')
+    if (!hasBoundary || !isValidDeliverableSlug(candidate)) {
+      // The slug value ends at `::` and must be a whole valid slug. The old
+      // prefix form (`--slug=alpha deal Margin :: …`) is therefore rejected as
+      // an invalid slug instead of silently turning `deal Margin` into the line.
       const pair = requestSignoffInvalidSlugPair(candidate)
       return { ok: false, text: text(pair.zh, pair.en) }
     }
     deliverableSlug = candidate
-    rest = rest.slice(spaceIdx).trim()
+    linePart = linePart.slice(0, slugAt).trim()
   }
-  const sep = rest.indexOf('::')
-  if (sep === -1) return { ok: false, text: usage() }
-  const line = rest.slice(0, sep).trim()
-  const summary = rest.slice(sep + 2).trim()
-  if (line === '' || summary === '') return { ok: false, text: usage() }
+  const line = linePart
+  if (line === '') return { ok: false, text: usage() }
+  rest = linePart
   const inferred = deliverableSlug ?? extractSignoffDeliverableSlug(line, summary)
   return {
     ok: true,
@@ -221,7 +228,8 @@ export function registerDeliverablesCommand(ctx: Context, options: DeliverablesC
         }
         const requestId = randomUUID()
         try {
-          await postHubNotice({
+          await postHubNoticeDurably({
+            workspace: targetWorkspace,
             hubUrl: hub.hubUrl,
             token: hub.hubToken,
             to: parsedReq.role,
