@@ -124,7 +124,7 @@ request id 时“重试 vs 新问题”；结果 ack 的 at-least-once/at-most-o
 - `checks/lanes/preset.entry.ts` 的 S2 阶段：真实 dev:team 三节点 + Hub + CEO→CFO Hub consult ack +
   docs 同步 3 节点 owner/duty 投影 + stale If-Match 409 + CEO interface.md push。
 - 真 key 认证：`tools/dev/company-node-certification.ts --mode s2` 的 draft 模式证据与 driver 修正见
-  [S2 真 key 认证](../../../_backlog/research/remote-agent-file-collaboration/2026-12-19-s2-real-key-certification.md)。
+  `research:remote-agent-file-collaboration`（`2026-12-19-s2-real-key-certification.md`）。
 - 红形态：去掉 promptHash 匹配→同 prompt 重试新建消息；把 seq 加进 dedup→取旧结果测试红；
   去掉 ack→同 prompt 永远返回旧终态；去掉 terminal guard→迟到 result 覆盖 canceled；
   docs 不加 If-Match→并发 409 测试红；去掉 worker recover→重启重跑用例红。

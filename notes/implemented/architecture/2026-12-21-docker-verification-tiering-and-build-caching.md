@@ -10,7 +10,7 @@ Status: implemented
 
 ## 问题
 
-S4 Docker 容器栈落地后，缺少「哪些改动才必须起容器、平时如何压低重建成本、谁来兜底冷构建」的长期结构：
+[S4 Docker 容器栈](2026-12-19-s4-local-docker-stack.md)落地后，缺少「哪些改动才必须起容器、平时如何压低重建成本、谁来兜底冷构建」的长期结构：
 
 1. **重建成本倒挂**：旧版 `tools/deploy/Dockerfile` 在 `pnpm install` 与 `vendor/dsh` `build:artifacts` 之前就执行完整 `COPY packages ./packages` 与 `COPY tools ./tools`，且未挂 BuildKit pnpm cache mount；改动任意业务源码或部署脚本都会击穿全部上游层缓存，迫使全量重装依赖与重编 `vendor/dsh`。
 2. **本地与云端 `restart` 策略耦合**：本地验证壳 `tools/deploy/compose.yaml` 写死 `restart: unless-stopped`，导致启动 Docker Desktop 时历史本地容器自动拉起并抢占内存与端口。

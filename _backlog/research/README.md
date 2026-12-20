@@ -58,9 +58,7 @@ opened: YYYY-MM-DD
 
 ## 索引
 
-| 研究题 | 状态 | 开题日 | 一句话说明 |
-|---|---|---|---|
-| [remote-agent-file-collaboration](remote-agent-file-collaboration/README.md) | 已定性 | 2026-12-13 | v4.0 定稿：常驻节点 + 席位表 + `company-node` subagent provider + 值班外壳 + 薄前台（三表）；不新增模型工具、路径原位（2B）、S0–S4 分片 |
+（当前无活跃研究题）
 
 > 本页仅登记活跃研究题名与写作规范（受 `doc-budget` 活跃索引上限约束，不再堆叠历史归档迁移流水）。已归档研究题与 L1 冷账索引见 [研究归档](../_archive/research/README.md)，已剪枝 L2 原文按需运行 `pnpm backlog:history -- <slug>`；逐文件清单不在索引里重复。
 

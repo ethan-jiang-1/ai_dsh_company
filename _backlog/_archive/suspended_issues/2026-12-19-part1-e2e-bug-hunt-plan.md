@@ -9,12 +9,12 @@ opened: 2026-12-19
 >
 > **结论/去向**：pending — 2026-12-19 用户确认 Part 1 已挖出并修完 BUG-760..772，停止后续找 bug 波次并启动 Part 2；重启需用户明确新决定
 
-**问题与期望结果：** Part 1（[已归档 Part 1 卡](../settled_issues/2026-12-17-remote-multi-role-collaboration.md)）虽已完成单测、keyless 车道与首屏浏览器检查，但实现者自查存在天然盲区，尚未经过真实容器栈、原始 TCP/HTTP 边界、并发租约、双根同步、冷会话唤醒与六席真浏览器的系统对抗测试。本计划通过 **W1–W10 十维对抗矩阵**（[测试矩阵](../../research/remote-agent-file-collaboration/2026-12-19-part1-e2e-test-matrix.md)）开展端到端找 bug 战役：先集中挖出并入账 **≥ 20 张经根因去重的真复现缺陷卡**，为后续集中批次修复与进入 [Part 2](../settled_issues/2026-12-19-remote-multi-role-collaboration-stage2.md) 扫清暗坑。
+**问题与期望结果：** Part 1（[已归档 Part 1 卡](../settled_issues/2026-12-17-remote-multi-role-collaboration.md)）虽已完成单测、keyless 车道与首屏浏览器检查，但实现者自查存在天然盲区，尚未经过真实容器栈、原始 TCP/HTTP 边界、并发租约、双根同步、冷会话唤醒与六席真浏览器的系统对抗测试。本计划通过 **W1–W10 十维对抗矩阵**（[测试矩阵](../research/remote-agent-file-collaboration/2026-12-19-part1-e2e-test-matrix.md)）开展端到端找 bug 战役：先集中挖出并入账 **≥ 20 张经根因去重的真复现缺陷卡**，为后续集中批次修复与进入 [Part 2](../settled_issues/2026-12-19-remote-multi-role-collaboration-stage2.md) 扫清暗坑。
 
 **当前情况：**
 - S4-local 七容器（Hub + 六席）与 Part 1 代码基线已就绪；
 - [bugs/README.md](../../bugs/README.md) 当前活跃缺陷 0 张，`BUG-760..772` 已修复归档，`Next BUG ID = 773`；
-- Part 2 自包含交接包已落盘：[2026-12-19-part2-handoff.md](../../research/remote-agent-file-collaboration/2026-12-19-part2-handoff.md)。
+- Part 2 自包含交接包已落盘：[2026-12-19-part2-handoff.md](../research/remote-agent-file-collaboration/2026-12-19-part2-handoff.md)。
 
 **未决问题：** W3–W10 尚未执行；2026-12-19 用户确认 Part 1 bug 全部解决并指示直接启动 Part 2，故本卡暂停归入 `suspended_issues/`。
 
@@ -30,7 +30,7 @@ opened: 2026-12-19
    - 同一根因跨 6 个席位或 N 条命令复现只计 **1 张卡**（其余受影响点写入该卡 `## 失败类与同类排查`）；
    - 无运行态可观察故障的纯代码风格或主观优化建议不计入；
    - 每张入账卡必须包含主代理**实跑出的红复现命令与真实输出**，绝不凭静态猜测直接建卡。
-4. **破除作者盲区执行法**：按 [测试矩阵](../../research/remote-agent-file-collaboration/2026-12-19-part1-e2e-test-matrix.md) 逐波在真实 Docker 栈、真实多进程、原始 socket、真实 SQLite 与真实 Playwright 浏览器上执行探针；可并行拉起无实现上下文的只读对抗子代理补充边界/竞态假设，但入账前一律经主代理实跑复现坐实。
+4. **破除作者盲区执行法**：按 [测试矩阵](../research/remote-agent-file-collaboration/2026-12-19-part1-e2e-test-matrix.md) 逐波在真实 Docker 栈、真实多进程、原始 socket、真实 SQLite 与真实 Playwright 浏览器上执行探针；可并行拉起无实现上下文的只读对抗子代理补充边界/竞态假设，但入账前一律经主代理实跑复现坐实。
 
 ### 明确排除项
 
@@ -55,7 +55,7 @@ opened: 2026-12-19
 
 ## 落地证据
 
-- 立项基线：本卡与 [测试矩阵](../../research/remote-agent-file-collaboration/2026-12-19-part1-e2e-test-matrix.md) 已落盘；基线门禁命令 = `source tools/dev/env.sh && pnpm verify`。
+- 立项基线：本卡与 [测试矩阵](../research/remote-agent-file-collaboration/2026-12-19-part1-e2e-test-matrix.md) 已落盘；基线门禁命令 = `source tools/dev/env.sh && pnpm verify`。
 - Round 1（2026-12-19，完成 W1–W2）：实跑 live S4-local 容器探针与 Hub HTTP/原始 TCP/SQLite 对抗脚本，已入账 **13 张独立根因缺陷卡**（`BUG-760`..`BUG-772`，见 [bugs/README.md](../../bugs/README.md)；已全部修复归档至 `_backlog/_archive/fixed_bugs/`）；剩余波次 W3–W10 随 2026-12-19 用户启动 Part 2 指令叫停归档。
 
 ## 关闭条件

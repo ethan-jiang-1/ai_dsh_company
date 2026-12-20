@@ -3,14 +3,14 @@
 Status: proposed
 
 > 批准：用户 2026-12-18 指令（“你这个plan有了，那就要准备落地这个plan吧。Setup goal按照这个repo的流程推进……”）。
-> 批准范围：[执行计划](../../../_backlog/research/remote-agent-file-collaboration/2026-12-18-execution-plan.md)、[问题卡](../../../_backlog/_archive/settled_issues/2026-12-17-remote-multi-role-collaboration.md) 与 [v4.0 定稿](../../../_backlog/research/remote-agent-file-collaboration/2026-12-17-final-unified-node-architecture.md) §11。未决项按执行计划 §4 停在对应门。
-> 基准：`vendor/dsh` `dsh-v0.3.0-rc.2`（钉 SHA，只读）；`packages/company-pack` `0.14.1`；[S1 验证](../../../_backlog/research/remote-agent-file-collaboration/2026-12-17-s1-verification.md)；[UX 重想](../../../_backlog/research/remote-agent-file-collaboration/2026-12-17-multi-node-ux-rethink.md)。
+> 批准范围：[执行计划](../../../_backlog/_archive/research/remote-agent-file-collaboration/2026-12-18-execution-plan.md)、[问题卡](../../../_backlog/_archive/settled_issues/2026-12-17-remote-multi-role-collaboration.md) 与 [v4.0 定稿](../../../_backlog/_archive/research/remote-agent-file-collaboration/2026-12-17-final-unified-node-architecture.md) §11。未决项按执行计划 §4 停在对应门。
+> 基准：`vendor/dsh` `dsh-v0.3.0-rc.2`（钉 SHA，只读）；`packages/company-pack` `0.14.1`；[S1 验证](../../../_backlog/_archive/research/remote-agent-file-collaboration/2026-12-17-s1-verification.md)；[UX 重想](../../../_backlog/_archive/research/remote-agent-file-collaboration/2026-12-17-multi-node-ux-rethink.md)。
 
 ## 问题
 
 现行 `company-pack` 的多人协作是一个 Host、一块共享公司盘、每人开自己的根会话：它只做政策级分工，没有机器级隐私隔离；跨机无法协作；高管合盖后，其数字分身与培养沉淀随之失联。实际需要的是：每个角色的分身与培养沉淀常驻在自己的节点，角色之间相互隔离但能通过席位认识彼此、交换信息；个人电脑只作浏览器遥控器；本人不在时，其他高管能问到分身，常规问题得到带“非终局”标的参考回答，碰红线、签字或定稿则挂起等本人回到自己的节点作答；同一套代码能在一台 Mac 上同构模拟全网，云端只差部署壳；`vendor/dsh` 零字节只读。
 
-[S1 验证](../../../_backlog/research/remote-agent-file-collaboration/2026-12-17-s1-verification.md) 已证明方向成立，也证明不能按 v4.0 原稿直接开工：真实 5 行 `agentPreset + maxDepth:1` 与全部 capability 为 false 互斥；`whenIdle + 最后 assistant` 会在并发、owner 注入或归档时串答；`~`、`glob/grep` 缺 `path`、duty 的 `methods/` / `attachments/` 读根、`no-progress` 硬停与 `timeout:-1` 都是实测或源码级缺口。本提案按定稿 §11 修订后的路径开工。
+[S1 验证](../../../_backlog/_archive/research/remote-agent-file-collaboration/2026-12-17-s1-verification.md) 已证明方向成立，也证明不能按 v4.0 原稿直接开工：真实 5 行 `agentPreset + maxDepth:1` 与全部 capability 为 false 互斥；`whenIdle + 最后 assistant` 会在并发、owner 注入或归档时串答；`~`、`glob/grep` 缺 `path`、duty 的 `methods/` / `attachments/` 读根、`no-progress` 硬停与 `timeout:-1` 都是实测或源码级缺口。本提案按定稿 §11 修订后的路径开工。
 
 ## 提案
 
@@ -21,7 +21,7 @@ Status: proposed
 3. **`company-node` provider + 值班外壳**：`tool-subagent` 的席位行经 `companySeats.providerFor(seat)` 路由；远端值班会话跑在只含共享投影的独立盘，审批 `never`，pre-execute 白名单只放 `read` / `glob` / `grep` / `skill` / `ask_user_question`；姓名、前缀与回执统一带“分身代答 · 非终局”。
 4. **薄前台**：S2 起单进程 Node 24 `node:sqlite`，`seats` / `messages` / `docs` 三表 + 长轮询，节点只出站；信件默认仅收发双方可见，docs 按归属表 + 版本号 CAS。
 
-推进顺序与检查点以[开工执行计划](../../../_backlog/research/remote-agent-file-collaboration/2026-12-18-execution-plan.md)为准。S0 先清单机安全债；S1 只做两节点纯直连闭环；S2 才引入 Hub 与异步幂等；S3 做第二档发现与回推；S4 做上云与真实部署认证。
+推进顺序与检查点以[开工执行计划](../../../_backlog/_archive/research/remote-agent-file-collaboration/2026-12-18-execution-plan.md)为准。S0 先清单机安全债；S1 只做两节点纯直连闭环；S2 才引入 Hub 与异步幂等；S3 做第二档发现与回推；S4 做上云与真实部署认证。
 
 > 2026-12-19 用户补充：S4 劈为 **S4-local**（本机 Docker 六席栈：1 Hub + 6 个独立角色容器、私有网络、持久卷、备份/SOP 模板、本地浏览器验证；部署物独立在 `tools/deploy/`，不揉进 S1–S3）与 **S4-cloud**（原 S4 行：真实主机/域名 TLS/异地浏览器/合盖过夜/换机接管/旧设备吊销，缺主机/网络/凭据时 blocked）。S4-local 完成不等于 S4-cloud 认证。本地 Demo 收口见 [S4-local Docker 栈](../../../notes/implemented/architecture/2026-12-19-s4-local-docker-stack.md)。
 
@@ -51,7 +51,7 @@ Status: proposed
 
 ## 备选方案
 
-- **单 Host 全员进同一会话 / LiveShare / NFS / fs-ssh / Redis TTL 锁 / 外部 DB / 嵌套 Git / MCP·ACP·dsh-im 点对点**：或隐私归零，或跨进程文件语义不成立，或引入重型中间件、外部主事实源、不可靠的 bot 间通信；详见定稿 §9 与 [R1](../../../_backlog/research/remote-agent-file-collaboration/2026-12-17-independent-review-r1.md)。
+- **单 Host 全员进同一会话 / LiveShare / NFS / fs-ssh / Redis TTL 锁 / 外部 DB / 嵌套 Git / MCP·ACP·dsh-im 点对点**：或隐私归零，或跨进程文件语义不成立，或引入重型中间件、外部主事实源、不可靠的 bot 间通信；详见定稿 §9 与 [R1](../../../_backlog/_archive/research/remote-agent-file-collaboration/2026-12-17-independent-review-r1.md)。
 - **给席位行固定 `provider: company-node`，provider 内再决定本地 spawn**：本地 provider 是 continuable，不会走 `start()`；在 `start()` 内再嵌套本地 activation 会产生双重 catalog / name / completion 语义。弃用，改用 `!!js` + `companySeats` 席位路由。
 - **provider 全 capability false + `maxDepth:'provider-managed'`**：这一组合在 V9 实验中可挂载，但它与“保留真实 5 行 `maxDepth:1`”的定稿 §11.1 选择不同，也把深度预算交给远端；不得混用。采用 `agentPreset:true, depthLimit:true` 并真正执行 `maxDepth`。
 - **客户端另开 Typert remote / 独立 session projection 提供 `viewerSeats`**：需要新增 host API 生成面与客户端接线，S1 只需读一份已有 host-owned 配置；现有 `workspaceFiles` 通道 + 共享纯函数已能覆盖，不是最小改动。S2 的 Hub 缓存仍沿这一通道。
@@ -77,7 +77,7 @@ S1/S2 均需按验证材料 §2.6 的 10 场夜间剧本各跑 10 次真 key 认
 ## 风险
 
 - **真 key 认证是硬门且成本最高**：S1、S2 各 10 场 × 10 次，缺少可用 key、预算或夜间窗口时只能停在对应门，不能以 keyless 或单次冒烟签收。
-- **第二档触发责任（2026-12-18 S1 认证后定案）**：S1 接受两条线索——`ask_user_question` 的 timed pending，或最终文本点名需本人；不假设模型必调 `ask_user_question`，也不靠关键词扫描偷偷替代。S3 的发现/回推必须覆盖两者，并据此验收（见 [S1 真 key 认证](../../../_backlog/research/remote-agent-file-collaboration/2026-12-18-s1-real-key-certification.md) 与 S1 值班 Note）。
+- **第二档触发责任（2026-12-18 S1 认证后定案）**：S1 接受两条线索——`ask_user_question` 的 timed pending，或最终文本点名需本人；不假设模型必调 `ask_user_question`，也不靠关键词扫描偷偷替代。S3 的发现/回推必须覆盖两者，并据此验收（见 [S1 真 key 认证](../../../_backlog/_archive/research/remote-agent-file-collaboration/2026-12-18-s1-real-key-certification.md) 与 S1 值班 Note）。
 - **S2 的 claim/ack/cancel 与重试 vs 新问题尚无实现合同**：定稿 §11.3 已点名冲突；S1 不提前承诺这些能力，S2 开工前必须写死状态机。
 - **直连认证的边界**：S1 使用公司级共享 Bearer，只能把节点间的咨询流量与普通浏览器访问分开，不能区分伪造 `from` 的节点内鬼；线上必须走私有网络（S4 默认），S2 换成 Hub 的每节点令牌。不得把 HTTP 断开当远端取消。
 - **仓根 `.dsh-company` 仍待维护者处置**：它会让 `runtime/e2e/team-sim` 的投影盘错锚到仓根；用户批准移走/归档前，S1 `dev:team` 必须按 §11.5 fail-closed，不得自动删除。

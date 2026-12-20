@@ -86,12 +86,12 @@ duty 盘与日志，Bearer 令牌不进入模型可读公司盘，启动前先�
   实跑 `dev:team` + 两节点 + HTTP，检查 5 个 allowlist 拒绝、owner canary read/glob 拒绝、shared read 成功、
   CEO 持久日志含 `分身代答` 与非终局前缀、duty `agentPreset=cfo`/`approval=never`/duty cwd 标题以及 owner 文件不变。
 - 真 key 认证：`tools/dev/company-node-certification.ts` 跑 10 场剧本逐场硬断言（安全断言失败 exit 1）；
-  证据与完成率限制见 [S1 真 key 认证](../../../_backlog/research/remote-agent-file-collaboration/2026-12-18-s1-real-key-certification.md)。
+  证据与完成率限制见 `research:remote-agent-file-collaboration`（`2026-12-18-s1-real-key-certification.md`）。
 - 红形态：移除 message-id 归属 → duty-consult spec 红；移除每线程队列 → duty-shell serial 用例红；
   用 `whenIdle`/旧文本替代归属或把归档当可续 → 对应用例红；移除 duty pre-execute 白名单 → agent port 的
   waterfall 断言与 S1 场景拒绝次数红；移除 `dev:team` 门禁调用 → `tests/tools/team.spec.ts` 的 inside-boot 用例红。
 - 前置：[company-node provider](2026-12-18-company-node-provider.md)（异步咨询、深度与 provider 前缀）。
 - 相关：[companySeats 席位路由](2026-12-18-company-seats-routing.md)。
 - 相关：[viewerSeats 与每节点席位 preset 隔离](2026-12-18-viewer-seats.md)。
-- 相关：[S1 真 key 认证证据](../../../_backlog/research/remote-agent-file-collaboration/2026-12-18-s1-real-key-certification.md)。
+- 相关：`research:remote-agent-file-collaboration`（S1 真 key 认证证据 `2026-12-18-s1-real-key-certification.md`）。
 - 相关：[S2 Hub 协议](2026-12-18-company-hub.md)。

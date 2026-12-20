@@ -19,7 +19,7 @@ opened: 2026-12-21
   - `tools/deploy/rotate-seat-tokens.ts`（显式轮换 `seatEpoch` 与 `--revoke-browser-only` 吊销 30 天浏览器会话）、`tools/deploy/{backup,restore}-local.sh`、`tools/deploy/Dockerfile` 分层缓存与 `tools/deploy/verify-docker.ts` 已就绪（见 [加固 Note](../../notes/implemented/bug-fix/2026-12-20-deploy-tls-rotation-and-backup-hardening.md) · [分档缓存 Note](../../notes/implemented/architecture/2026-12-21-docker-verification-tiering-and-build-caching.md)）；
   - `.github/workflows/docker-smoke.yml` 已接入窄路径 `ubuntu-latest` 容器验证（待远端首次实跑）。
 - **未启动 / 缺失**：真实云主机、DNS、ACME 证书、生产模型凭据与外部设备异地验收窗口。
-- 预检/审计依据：[S4 上云前置检查与阻塞点](../research/remote-agent-file-collaboration/2026-12-19-s4-preflight.md) · [原生能力审计](../research/remote-agent-file-collaboration/2026-12-19-dsh-native-capability-audit.md) · [cloud 模板前置](../../tools/deploy/cloud/README.md)。
+- 预检/审计依据：[S4 上云前置检查与阻塞点](../_archive/research/remote-agent-file-collaboration/2026-12-19-s4-preflight.md) · [原生能力审计](../_archive/research/remote-agent-file-collaboration/2026-12-19-dsh-native-capability-audit.md) · [cloud 模板前置](../../tools/deploy/cloud/README.md)。
 
 ## 开工前提：5 项外部输入（缺一即保持 blocked）
 
@@ -36,7 +36,7 @@ opened: 2026-12-21
 1. 按 [cloud 模板前置](../../tools/deploy/cloud/README.md) 核对云主机、六席子域名、80/443、Docker + ACME 与安全组。
 2. 复制 `runtime/deploy/s4-local.env` → `runtime/deploy/s4-cloud.env`（token 保持不变、不入 Git），追加 `DSH_ACME_EMAIL`、`DSH_CEO_DOMAIN` … `DSH_COO_DOMAIN`。
 3. 部署：`docker compose --env-file runtime/deploy/s4-cloud.env -f tools/deploy/compose.yaml -f tools/deploy/cloud/compose.tls.yaml up -d --build`，确认 `ps` / Caddy 证书日志 / 各 `dsh web:` URL 健康。
-4. **先做 `device-hub` + `remote-connection` 小 spike**（[原生能力审计](../research/remote-agent-file-collaboration/2026-12-19-dsh-native-capability-audit.md)：设备目录为内存态，重启后离线设备行会丢）：在线退登作快路径；跨重启吊销保留 token 轮换 + 容器重启 SOP 为强制兜底。
+4. **先做 `device-hub` + `remote-connection` 小 spike**（[原生能力审计](../_archive/research/remote-agent-file-collaboration/2026-12-19-dsh-native-capability-audit.md)：设备目录为内存态，重启后离线设备行会丢）：在线退登作快路径；跨重启吊销保留 token 轮换 + 容器重启 SOP 为强制兜底。
 5. 执行四项真机硬认证并留脱敏证据：异地浏览器连回六子域名、合盖过夜咨询（一档代答 + 二档挂起）、换机接管（完整状态延续）、旧设备吊销（旧凭据与 30 天 Cookie 立即失效）。
 6. 回填云端备份/恢复 SOP 与 S4-cloud 认证 Note，用户确认后归档本卡并推动 [2026-12-18 RFC](../../notes/proposed/architecture/2026-12-18-remote-multi-role-collaboration.md) 毕业。
 

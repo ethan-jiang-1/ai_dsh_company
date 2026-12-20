@@ -79,7 +79,7 @@ owner 私有工作区；owner 次日作答也无法把后续结论回推给原�
 - `tests/host/hub/hub-store.spec.ts` / `hub-server.spec.ts` / `tests/host/company-node/hub-duty.spec.ts`：
   notice 持久化/幂等/不可 claim/HTTP 认证/worker 回调。
 - S3 真 key 认证（10 次，结构化 ask 与文本回退两路）见
-  [S3 真 key 认证](../../../_backlog/research/remote-agent-file-collaboration/2026-12-19-s3-real-key-certification.md)。
+  `research:remote-agent-file-collaboration`（`2026-12-19-s3-real-key-certification.md`）。
 - `checks/lanes/preset.entry.ts` 的 S3 阶段（真实 dev:team + Hub 三节点 + scripted model）：
   `session/projections.userQuestions.active(continued)` 发现 → `userQuestions/answer` → Hub notice →
   CEO 会话收到 `CFO-OWNER-CONFIRMED`；去掉发现/回推任一环，该阶段即红。

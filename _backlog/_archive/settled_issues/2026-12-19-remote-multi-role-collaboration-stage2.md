@@ -12,7 +12,7 @@ opened: 2026-12-19
 > **阶段**：Part 2 本地收口。Part 1（本地 Demo）见 [Part 1 本地 Demo](./2026-12-17-remote-multi-role-collaboration.md)；Part 3 / 2A（S4-cloud 真主机上云认证）见独立活跃卡 [2026-12-21-s4-cloud-remote-deployment-certification.md](../../issues/2026-12-21-s4-cloud-remote-deployment-certification.md)。
 > **批准/切分**：2026-12-18 用户批准 RFC；2026-12-19 切分为 Part 1 与 Part 2；2026-12-21 用户显式批准选项 B，将「2B 四项 + 2026-12-20 累计 59 张缺陷卡（2B 第一轮 BUG-773..796 共 24 张 + 全仓审计 Batch A–E BUG-797..831 共 35 张）全量清零 + S4-local 容器化就绪」作为本卡收口归档，把未启动的 `2A S4-cloud` 真主机上云认证拆成独立活跃卡。
 
-Part 1 的本地 Demo 收口证据：[S4-local Docker 栈](../../../notes/implemented/architecture/2026-12-19-s4-local-docker-stack.md)。前置端到端测试卡（已叫停归档）：[2026-12-19-part1-e2e-bug-hunt-plan.md](../suspended_issues/2026-12-19-part1-e2e-bug-hunt-plan.md)；交接包：[2026-12-19-part2-handoff.md](../../research/remote-agent-file-collaboration/2026-12-19-part2-handoff.md)。
+Part 1 的本地 Demo 收口证据：[S4-local Docker 栈](../../../notes/implemented/architecture/2026-12-19-s4-local-docker-stack.md)。前置端到端测试卡（已叫停归档）：[2026-12-19-part1-e2e-bug-hunt-plan.md](../suspended_issues/2026-12-19-part1-e2e-bug-hunt-plan.md)；交接包：[2026-12-19-part2-handoff.md](../research/remote-agent-file-collaboration/2026-12-19-part2-handoff.md)。
 
 ## 当前状态（2026-12-21 收口）
 
@@ -26,7 +26,7 @@ Part 1 的本地 Demo 收口证据：[S4-local Docker 栈](../../../notes/implem
   - `tools/deploy/` 完成轮换/吊销 CLI、Caddyfile HSTS 与 `; Secure`（`caddy:2.10` `caddy validate` + `caddy adapt` 通过）、原子备份/恢复与 `dev:team --restart` 加固（[加固 Note](../../../notes/implemented/bug-fix/2026-12-20-deploy-tls-rotation-and-backup-hardening.md)）；
   - `Dockerfile` 频率分层与 BuildKit pnpm cache mount、本地/云端 `restart` 策略解耦、统一分档入口 `tools/deploy/verify-docker.ts`（`--quick` / 增量 / `--no-cache`）、非阻塞 `pre-push` 提醒与窄路径 `ubuntu-latest` CI（`.github/workflows/docker-smoke.yml`）已落地并经真实 Docker Desktop 验证与盲审（[分档缓存 Note](../../../notes/implemented/architecture/2026-12-21-docker-verification-tiering-and-build-caching.md)）。
 - **2A `S4-cloud` ⛔ 未开始，已拆出独立卡**：没有用户提供的真实云主机 / 域名 / 网络 / 凭据；本卡归档**不代表** `S4-cloud` 已认证，未完成项全部迁至 [2026-12-21-s4-cloud-remote-deployment-certification.md](../../issues/2026-12-21-s4-cloud-remote-deployment-certification.md)。
-- 预检/审计依据：[S4 上云前置检查与阻塞点](../../research/remote-agent-file-collaboration/2026-12-19-s4-preflight.md) · [原生能力审计](../../research/remote-agent-file-collaboration/2026-12-19-dsh-native-capability-audit.md) · [cloud 模板前置](../../../tools/deploy/cloud/README.md)。
+- 预检/审计依据：[S4 上云前置检查与阻塞点](../research/remote-agent-file-collaboration/2026-12-19-s4-preflight.md) · [原生能力审计](../research/remote-agent-file-collaboration/2026-12-19-dsh-native-capability-audit.md) · [cloud 模板前置](../../../tools/deploy/cloud/README.md)。
 
 ## 范围
 

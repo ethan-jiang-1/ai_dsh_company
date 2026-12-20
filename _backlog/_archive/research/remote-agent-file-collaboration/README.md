@@ -5,10 +5,11 @@ opened: 2026-12-13
 
 # 远端多角色协作：常驻分身 + 两档自主 + 薄前台（v4.0 定稿）
 
-> 问题：现有虚拟公司（[`packages/company-pack`](../../../packages/company-pack/src/README.md) `0.14.1` 运行于 `vendor/dsh` `dsh-v0.3.0-rc.2`）仅支持「单机单 DSH Host + 共享目录 + 各自开根会话门」的政策级协作（无隐私隔离、无跨机互斥）。如何在严格不改 `vendor/dsh/` 的前提下，演进为「每位高管的数字分身与私有培养沉淀 24×7 常驻、个人电脑仅作遥控器、合盖期间可按两档安全自主响应、复用存量资产、且本地 Mac 单机舒适同构开发」的远端多角色协作架构？
-> 消费者：[2026-12-17-remote-multi-role-collaboration.md](../../_archive/settled_issues/2026-12-17-remote-multi-role-collaboration.md)（用户 2026-12-17 委托；Part 1 已结，前置端到端找 bug 战役见 [2026-12-19-part1-e2e-bug-hunt-plan.md](../../_archive/suspended_issues/2026-12-19-part1-e2e-bug-hunt-plan.md)，Part 2 本地收口见 [stage2](../../_archive/settled_issues/2026-12-19-remote-multi-role-collaboration-stage2.md)，2A 上云见 [s4-cloud](../../issues/2026-12-21-s4-cloud-remote-deployment-certification.md)）
-> 产出的卡：[2026-12-17-remote-multi-role-collaboration.md](../../_archive/settled_issues/2026-12-17-remote-multi-role-collaboration.md)、[2026-12-19-remote-multi-role-collaboration-stage2.md](../../_archive/settled_issues/2026-12-19-remote-multi-role-collaboration-stage2.md)、[2026-12-21-s4-cloud-remote-deployment-certification.md](../../issues/2026-12-21-s4-cloud-remote-deployment-certification.md)、[2026-12-19-part1-e2e-bug-hunt-plan.md](../../_archive/suspended_issues/2026-12-19-part1-e2e-bug-hunt-plan.md)
+> 问题：现有虚拟公司（[`packages/company-pack`](../../../../packages/company-pack/src/README.md) `0.14.1` 运行于 `vendor/dsh` `dsh-v0.3.0-rc.2`）仅支持「单机单 DSH Host + 共享目录 + 各自开根会话门」的政策级协作（无隐私隔离、无跨机互斥）。如何在严格不改 `vendor/dsh/` 的前提下，演进为「每位高管的数字分身与私有培养沉淀 24×7 常驻、个人电脑仅作遥控器、合盖期间可按两档安全自主响应、复用存量资产、且本地 Mac 单机舒适同构开发」的远端多角色协作架构？
+> 消费者：[2026-12-17-remote-multi-role-collaboration.md](../../settled_issues/2026-12-17-remote-multi-role-collaboration.md)（用户 2026-12-17 委托；Part 1 已结，前置端到端找 bug 战役见 [2026-12-19-part1-e2e-bug-hunt-plan.md](../../suspended_issues/2026-12-19-part1-e2e-bug-hunt-plan.md)，Part 2 本地收口见 [stage2](../../settled_issues/2026-12-19-remote-multi-role-collaboration-stage2.md)，2A 上云见 [s4-cloud](../../../issues/2026-12-21-s4-cloud-remote-deployment-certification.md)）
+> 产出的卡：[2026-12-17-remote-multi-role-collaboration.md](../../settled_issues/2026-12-17-remote-multi-role-collaboration.md)、[2026-12-19-remote-multi-role-collaboration-stage2.md](../../settled_issues/2026-12-19-remote-multi-role-collaboration-stage2.md)、[2026-12-21-s4-cloud-remote-deployment-certification.md](../../../issues/2026-12-21-s4-cloud-remote-deployment-certification.md)、[2026-12-19-part1-e2e-bug-hunt-plan.md](../../suspended_issues/2026-12-19-part1-e2e-bug-hunt-plan.md)
 > 结论：**定稿 v4.0**（[2026-12-17-final-unified-node-architecture.md](2026-12-17-final-unified-node-architecture.md)）。每角色一个常驻 DSH 节点（一角一节点，角色之间相互隔离）+ 席位表 + `company-node` subagent provider 缝 + 值班外壳 + 薄前台（node:sqlite 三表）；**不新增任何模型工具**，`.dsh-company/` 原位路径不动（2B），按 S0→S4 分片落地，每片都能在一台 Mac 上 keyless 验收。S1 前置验证（V1–V9）已完成（[证据](2026-12-17-s1-verification.md)）；定稿按 §11 修订后才可直接开工。
+> 归档：2026-12-21
 
 ## 冷启动速览
 
@@ -76,7 +77,7 @@ opened: 2026-12-13
 | `X-02` | 单 Host 内 `remote-access` / `LiveShare` 非 Owner 隔离 | **已否决** | 仅 `owner` 可答审批、附件一体、缺工具与 Relay |
 | `X-03` | 多 Host 共挂 NFS/SMB 共享盘 + 原生乐观锁 | **已否决** | `fs-local` 限单进程，跨进程必互踩 |
 | `X-04` | 用 `fs-ssh` / `fs-exec-host` 远程读写同一公司盘 | **已否决** | host 侧 31 文件直调 `node:fs`，不支持 watch / 跨进程锁 |
-| `X-05` | 引入 Redis TTL 锁 / Streams 守护进程 | **未采纳** | [2026-09-29 Note](../../../notes/rejected/architecture/2026-09-29-redis-writing-collab-locks.md) 已否决 |
+| `X-05` | 引入 Redis TTL 锁 / Streams 守护进程 | **未采纳** | [2026-09-29 Note](../../../../notes/rejected/architecture/2026-09-29-redis-writing-collab-locks.md) 已否决 |
 | `X-06` | 放弃目录文件，改外部数据库为主事实源 | **未采纳** | 推翻可读目录与 `present` 合同 |
 | `X-07` | 嵌套 `.git` + 私有 Git 共享仓 | **已否决** | `Probe 1A` 击穿（无 Hook、伪造签字、毒头锁死等） |
 | `X-08` | 节点间经 `mcp` / `acp` / `dsh-im` / `ping` 点对点直连 | **未采纳** | 无内置 MCP Server；`dsh-im` 为 experimental 且 bot 间互收不可靠；`dsh-im` 留作「人 ↔ 分身」可选通道（D8） |
