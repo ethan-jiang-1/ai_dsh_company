@@ -50,6 +50,8 @@ import * as gitignoreShape from '../../checks/gates/gitignore-shape.ts'
 import * as vendorPin from '../../checks/gates/vendor-pin.ts'
 import * as srcLayering from '../../checks/gates/src-layering.ts'
 import * as backlogLivenessGate from '../../checks/gates/backlog-liveness.ts'
+import * as trackedSecretsGate from '../../checks/gates/tracked-secrets.ts'
+import * as presetRequiredConfigGate from '../../checks/gates/preset-required-config.ts'
 import { verifyPreflightProblems } from '../../checks/run-gates.ts'
 import { releasePipelineFingerprint, sourceFingerprint } from '../../tools/lib/core/pack-source.ts'
 import { mutateFile } from '../support/mutation.ts'
@@ -1656,6 +1658,88 @@ test('backlog-liveness archive-cache：命中时仍捕活跃区错；改动 _arc
     writeTree('docs/zz-live.md', '# x\n\n`docs/missing-target.md`\n')
     assertFail('bare-path default', run(barePath, root, { verbose: false }), '不存在')
     assertFail('bare-path verbose', run(barePath, root, { verbose: true }), '不存在')
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+// 负例留证 2026-12-20：BUG-816 / BUG-831 —— tracked-secrets/g-a2-secret-scan 漏检无引号环境变量与非 content/ PEM，
+//   preset-required-config 漏检 tool-subagent extends、support preset 及整块删除 config:。
+test('BUG-816：tracked-secrets 与 g-a2-secret-scan 拦截无引号 .env、非 content/ PEM 与带前缀环境变量', () => {
+  const root = mkdtempSync(join(tmpdir(), 'gates-neg-816-'))
+  try {
+    const gitInit = spawnSync('git', ['init', '-q'], { cwd: root })
+    assert.equal(gitInit.status, 0)
+    const hex = ['01234567', '89abcdef', 'fedcba98', '76543210'].join('')
+    const pem = ['-----BEGIN ', 'RSA PRIVATE KEY-----'].join('')
+    writeFileSync(join(root, 'sample.env'), `DSH_HUB_TOKEN_CEO=${hex}\n${pem}\n`)
+    const msgs = run(trackedSecretsGate, root)
+    assertFail('tracked-secrets 无引号 env', msgs, 'key=DSH_HUB_TOKEN_CEO')
+    assertFail('tracked-secrets 非 content PEM', msgs, 'key=private-key')
+
+    const a2Cases: readonly [string, string, string][] = [
+      ['hub.env', `DSH_HUB_ADMIN_TOKEN=${hex}\n`, 'DSH_HUB_ADMIN_TOKEN'],
+      ['special-unquoted.env', `DB_PASSWORD=!@#${hex}\n`, 'DB_PASSWORD'],
+      ['special-quoted.env', `DSH_HUB_ADMIN_TOKEN="Abc!123@${hex}"\n`, 'DSH_HUB_ADMIN_TOKEN'],
+      ['cfg.json', `{"DSH_HUB_ADMIN_TOKEN": "${hex}"}\n`, 'DSH_HUB_ADMIN_TOKEN'],
+      ['camel.ts', `const hubTokenProd = "${hex}"\nconst hubToken_prod = "${hex}"\n`, 'hubTokenProd'],
+      ['camel-snake.ts', `const hubToken_prod = "${hex}"\n`, 'hubToken_prod'],
+      ['camel-multi.ts', `const hubToken_foo_bar = "${hex}"\n`, 'hubToken_foo_bar'],
+      ['camel-prefix.ts', `const my_hubToken = "${hex}"\n`, 'my_hubToken'],
+      ['sk.txt', `${['sk-proj-', 'a1B2c3D4e5F6g7H8i9J0k1L2'].join('')}\n`, 'OPENAI-STYLE-KEY'],
+    ]
+    for (const [name, content, needle] of a2Cases) {
+      const subDir = join(root, `a2-${name}`)
+      mkdirSync(subDir, { recursive: true })
+      writeFileSync(join(subDir, name), content)
+      const a2Run = spawnSync(
+        process.execPath,
+        [join(ROOT, 'checks/lib/ci-security-gates/g-a2-secret-scan.ts'), `--target=${subDir}`],
+        { encoding: 'utf8' },
+      )
+      assert.equal(a2Run.status, 2, `${name}: expected g-a2 exit 2, got ${String(a2Run.status)}\n${a2Run.stdout}\n${a2Run.stderr}`)
+      assert.ok(a2Run.stdout.includes(needle), `${name}: expected ${needle} in ${a2Run.stdout}`)
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('BUG-831：preset-required-config 捕获 tool-subagent extends、support preset、整块缺失 config 与缺文件', () => {
+  const root = makeRoot()
+  try {
+    symlinkSync(join(ROOT, 'vendor'), join(root, 'vendor'), 'dir')
+    const patchPath = join(root, 'packages/company-pack/cordis.patch.yml')
+    writeFileSync(patchPath, readFileSync(join(ROOT, 'packages/company-pack/cordis.patch.yml'), 'utf8'))
+
+    const okMsgs = run(presetRequiredConfigGate, root)
+    assert.ok(okMsgs.some(m => m.startsWith('OK preset-required-config')), okMsgs.join(' | '))
+
+    // 1. 删除 vp-eng 的 tool-subagent provider:（Config extends PresetSelectionConfig）
+    const vpEngFile = join(root, 'packages/company-pack/presets/vp-eng/agent.cordis.yml')
+    const vpEngOrig = readFileSync(vpEngFile, 'utf8')
+    mutateOrFail('删 tool-subagent provider', vpEngFile, text => text.replace('                  provider: spawn\n', ''))
+    assertFail('tool-subagent 缺 provider', run(presetRequiredConfigGate, root), 'vp-eng: tool-subagent')
+    writeFileSync(vpEngFile, vpEngOrig)
+
+    // 2. 删除 support preset（worker）必填项
+    const workerFile = join(root, 'packages/company-pack/presets/worker/agent.cordis.yml')
+    const workerOrig = readFileSync(workerFile, 'utf8')
+    mutateOrFail('删 worker sampleOverCapGlobResults', workerFile, text => text.replace(/^\s*sampleOverCapGlobResults:.*\n/m, ''))
+    assertFail('support preset 缺必填项', run(presetRequiredConfigGate, root), 'worker:')
+    writeFileSync(workerFile, workerOrig)
+
+    // 3. 整块删除必填插件 config:
+    const orchFile = join(root, 'packages/company-pack/presets/worker-orchestrator/agent.cordis.yml')
+    const orchOrig = readFileSync(orchFile, 'utf8')
+    mutateOrFail('删 worker-orchestrator tool-subagent config 块', orchFile, text =>
+      text.replace(/(\s*- id: tool-subagent\n\s*name: '@deepseek-ai\/dsh-tool-subagent'\n)\s*config:\n(?:\s{14}.*\n)+/u, '$1'))
+    assertFail('整块缺 config', run(presetRequiredConfigGate, root), 'worker-orchestrator: tool-subagent')
+    writeFileSync(orchFile, orchOrig)
+
+    // 4. 删除 preset 文件应报缺失而非抛异常中断 runner
+    rmSync(workerFile)
+    assertFail('缺 preset 文件不崩', run(presetRequiredConfigGate, root), '缺失')
   } finally {
     rmSync(root, { recursive: true, force: true })
   }

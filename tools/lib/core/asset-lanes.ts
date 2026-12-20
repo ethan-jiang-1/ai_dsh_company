@@ -632,6 +632,7 @@ export function planPrePush(paths: readonly string[]): PrePushPlan {
       continue
     }
     if ((path.startsWith('checks/') || path.startsWith('tools/')) && !path.endsWith('.md')) {
+      if (/\.(?:ts|tsx|mts)$/.test(path)) stepSet.add('typecheck')
       stepSet.add('lint')
       stepSet.add('dup')
       stepSet.add('smoke:fast')
@@ -649,6 +650,17 @@ export function planPrePush(paths: readonly string[]): PrePushPlan {
       } else if (path.startsWith('checks/lib/') || path.startsWith('tools/lib/')) {
         relatedFiles.add(path)
         if (path.endsWith('.json')) targetedSpecs.add('tests/tools')
+      }
+      // BUG-831：部署与开发入口变动调度属主单测，避免跳过 deploy-assets / hub-backup / team / dev-instance。
+      if (path.startsWith('tools/deploy/')) {
+        targetedSpecs.add('tests/tools/deploy-assets.spec.ts')
+        targetedSpecs.add('tests/tools/hub-backup.spec.ts')
+      } else if (path === 'tools/dev/team.ts') {
+        targetedSpecs.add('tests/tools/team.spec.ts')
+      } else if (path === 'tools/dev/hub-backup.ts') {
+        targetedSpecs.add('tests/tools/hub-backup.spec.ts')
+      } else if (path === 'tools/dev/window.ts' || path === 'tools/dev/company.ts') {
+        targetedSpecs.add('tests/tools/dev-instance.spec.ts')
       }
       if (path === 'checks/pre-push-surfaces.ts' || path.startsWith('checks/lanes/')) {
         targetedSpecs.add('tests/repo/budget/asset-lanes.spec.ts')

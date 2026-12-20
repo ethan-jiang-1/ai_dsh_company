@@ -149,6 +149,23 @@ describe('delegation composition：YAML 是模型的投影', () => {
     expect(pluginConfig(fork).agentPreset, 'fork 不能钉 preset（provider 不支持）').toBeUndefined()
   })
 
+  // 负例留证 2026-12-20：BUG-813 —— vp-sales/cmo/coo/cfo 的通用 tool-subagent 遗漏 agentPreset: worker，子工继承全权高管面（红）。
+  it('BUG-813：所有带通用 subagent 行的公司高管 preset 必须显式钉 agentPreset: worker', () => {
+    for (const id of COMPANY_ROLE_IDS) {
+      const rows = allRows(loadPresetDocWithExpressions(id))
+      const genericSpawn = rows.find((row) => {
+        if (row.name !== TOOL_SUBAGENT) return false
+        const config = pluginConfig(row)
+        return resolvePresetExpression(config.provider, legacySeats) === 'spawn'
+          && stringOr(config.toolName, 'subagent') === 'subagent'
+      })
+      if (genericSpawn === undefined) continue
+      const preset = pluginConfig(genericSpawn).agentPreset
+      expect(preset, `${id}: 通用 tool-subagent 必须显式钉 worker，禁止继承高管全权面`).toBe('worker')
+      expect(COMPANY_SUPPORT_PRESET_IDS, `${id}: agentPreset 必须是 support preset`).toContain(preset)
+    }
+  })
+
   it('worker preset：只有执行手工具面，没有 subagent/team/workflow/control/ask-user/present/手册', () => {
     const doc = loadPresetDoc('worker')
     const names = new Set(allRows(doc).map(row => row.name).filter((name): name is string => typeof name === 'string'))

@@ -1,21 +1,65 @@
 // 纯逻辑：从一段文本里找「硬编码的凭据赋值」——补 tracked-token 只认 URL 查询串的形状缺口。
 //
-// 为什么：BUG-013 的真实形状是 `const TOKEN = '...'`（不是 `?token=`），tracked-token 抓不到；
-// BUG-029 的 URL 形状抓到了。两类都该被看见。本模块只认**带引号的字面量赋值**：
-//   secret/token/password/passwd/api_key/access_key/private_key/credential = '<16+ 字符>'
-// 动态取值（`token: url.searchParams.get('token')`）不命中；模板字面量不命中（可能含插值）。
-// 高熵阈值 3.5 与 a2 对齐；已知测试占位串显式放行（值不回传，只给行号/键名/长度/熵）。
-const ASSIGN_RE = new RegExp(
-  '(?:^|[^a-z0-9_])(secret|token|password|passwd|api[_-]?key|access[_-]?key|private[_-]?key|credential)'
-  + '\\s*[:=]\\s*([\'"])([^\'"\\n]{16,})\\2',
+// 为什么：BUG-013 的真实形状是 `const TOKEN = '...'`（不是 `?token=`），BUG-816 补齐带前后缀环境变量名、
+// camelCase（`DEEPSEEK_API_KEY` / `DSH_HUB_ADMIN_TOKEN` / `hubToken` / `hubToken_foo_bar` / `my_hubToken`）、
+// 无引号 `.env`/YAML/JSON/flow-map 赋值、`Authorization: Bearer ...`、已知令牌前缀
+// （`sk-`/`AKIA`/`ghp_`/`github_pat_`/`xox*-`/`AIza`）与仓内非 `content/` 的 PEM 私钥头。
+// 动态取值（`token: url.searchParams.get('token')`）与安全 `${VAR}` / `${VAR:?msg}` 不命中；已知占位串显式放行（值不回传）。
+const KEY_PART = '(?:(?:[A-Za-z0-9_]*_)?(?:secret|token|password|passwd|api[_-]?key|access[_-]?key|private[_-]?key|credential)'
+  + '(?:_[A-Za-z0-9_]+)?|(?:[A-Za-z0-9_]*_)?[a-z][A-Za-z0-9]*(?:Secret|Token|Password|Passwd|ApiKey|AccessKey|PrivateKey|Credential)'
+  + '(?:_[A-Za-z0-9_]+|[0-9]+|Env|Prod|Dev|Test|Staging|Local|Hub|Node|Admin|Auth|Api|Key|Val|Value|Str|Hex)?)'
+const QUOTED_ASSIGN_RE = new RegExp(
+  `(?:^|[^A-Za-z0-9_])["']?(${KEY_PART})["']?\\s*[:=]\\s*(?:'([^'\\n]{16,})'|"([^"\\n]{16,})")`,
   'gi',
 )
+const UNQUOTED_ASSIGN_RE = new RegExp(
+  `(?:^|[\\s,{;'"\\-])["']?(${KEY_PART})["']?\\s*[:=]\\s*([^\\s'"\`][^\\s]*)`,
+  'gi',
+)
+const BEARER_RE = /\bBearer\s+([A-Za-z0-9+/=_.-]{20,})/g
+const PRIV_KEY_RE = /-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----/
+const KNOWN_PREFIX_RES: ReadonlyArray<readonly [RegExp, string]> = [
+  [/\bAKIA[0-9A-Z]{16}\b/g, 'AWS-ACCESS-KEY-ID'],
+  [/\bghp_[A-Za-z0-9]{36}\b/g, 'GITHUB-PAT-CLASSIC'],
+  [/\bgithub_pat_[A-Za-z0-9_]{22,}\b/g, 'GITHUB-PAT-FINE'],
+  [/\bsk-[A-Za-z0-9_-]{20,}\b/g, 'API-KEY-PREFIX'],
+  [/\bxox[baprs]-[A-Za-z0-9-]{10,}\b/g, 'SLACK-TOKEN'],
+  [/\bAIza[0-9A-Za-z\-_]{35}\b/g, 'GOOGLE-API-KEY'],
+]
+const PH_WORD = '(?:replace|with|your|set|insert|enter|paste|example|placeholder|ambient|changeme|me|only'
+  + '|token|secret|key|api|hub|node|admin|password|value|here|ceo|cfo|cmo)'
+const ANGLE_PLACEHOLDER_RE = new RegExp(`^<${PH_WORD}(?:[-_]${PH_WORD}){0,3}>$`, 'i')
+const WORD_PLACEHOLDER_RE = new RegExp(
+  `^(?:(?:example[-_])?placeholder(?:[-_]${PH_WORD}){0,3}(?:[-_]\\d{1,4})?`
+  + `|ambient(?:[-_]${PH_WORD}){0,2}[-_]placeholder`
+  + `|(?:your|replace[-_]?me|changeme)(?:[-_]${PH_WORD}){0,3})$`,
+  'i',
+)
+const QUOTED_VAR_SUB_RE = /^\$\{([A-Z]+(?:_[A-Z]+)*)(?::(-|\?[^}\n]*))?\}$/
+const UNQUOTED_VAR_SUB_RE = /^\$\{([A-Z]+(?:_[A-Z]+)*)(?::(-|\?[^}\n]*))?\}(?:'?,?|[,;}]|\s+(?:#\s.*)?)$/
+const HASH_DOC_PLACEHOLDER_RE = /^body-sha256=<[^\x00-\x7f]+>$/
+const SHORT_LIT_PROP_RE = /^(?:'[^']{0,15}'|"[^"]{0,15}")\.[a-zA-Z_][a-zA-Z0-9_]*$/
+const SAFE_CALL_TRAIL_RE = new RegExp(
+  '^(?:\\s*\\?\\?\\s*(?:\'\'|""|undefined|null))?'
+  + '(?:[\\s,;}\\])\'"]*(?:\\.(?:toEqual|toBe)\\(\\[\\]\\))?$|,\\s*[a-zA-Z_][a-zA-Z0-9_]*\\s*:)',
+)
+const DOTTED_REF_RE = /^[a-z][A-Za-z0-9_]*(?:\.[a-z][A-Za-z0-9_]*)+$/
+const ENV_NAME_KEY_RE = /(?:_ENV|Env)$/
+const ENV_NAME_VALUE_RE = /^[A-Z]+(?:_[A-Z]+)+$/
+const REGEX_KEY_RE = /(?:_RE|_REGEX|_PATTERN|Regex|Pattern)$/
+const REGEX_META_RE = /[\^$*+?\[\]()|\\]/
+const SAFE_PROCESS_ENV_RE = /^process\.env\[(?:'([A-Z]+(?:_[A-Z]+)+)'|"([A-Z]+(?:_[A-Z]+)+)"|([a-zA-Z_][a-zA-Z0-9_.]*))\]$/
+const HIGH_ENT_TOKEN_RE = /[A-Za-z0-9+/=_\-!@#$%^&*]{16,}/g
+const ALNUM_RUN_RE = /[A-Za-z0-9_-]{16,}/g
+const VAR_MSG_TOKEN_RE = HIGH_ENT_TOKEN_RE
+const JS_DECL_PREFIX_RE = /\b(?:const|let|var)\s+$/
 
 /** 仓库里合法的测试占位串（不是凭据）。新增占位串必须同时加到这里并在测试里说明。 */
 const ALLOWED_VALUES = new Set([
   'never-render-this-placeholder',
   '0123456789abcdefghijABCDEFGHIJ',
   '0123456789abcdefghij',
+  'OTHER_COMPANY_LEDGER',
 ])
 
 export interface SecretAssignmentHit {
@@ -36,8 +80,126 @@ function entropy(value: string): number {
   return result
 }
 
+function isBenignDottedRef(value: string): boolean {
+  if (!DOTTED_REF_RE.test(value)) return false
+  return value.split('.').every(seg => seg.length < 16 || entropy(seg) < 3.5)
+}
+
+function isSafeProcessEnv(value: string): boolean {
+  const match = SAFE_PROCESS_ENV_RE.exec(value)
+  if (match === null) return false
+  const bare = match[3]
+  if (bare === undefined) return true
+  if (ENV_NAME_VALUE_RE.test(bare) || isBenignDottedRef(bare)) return true
+  return bare.length < 16 || entropy(bare) < 3.5
+}
+
+function isSafeVarSubstitution(text: string, allowUnquotedTail: boolean): boolean {
+  const match = (allowUnquotedTail ? UNQUOTED_VAR_SUB_RE : QUOTED_VAR_SUB_RE).exec(text)
+  if (match === null) return false
+  const modifier = match[2]
+  if (modifier !== undefined && modifier.startsWith('?')) {
+    VAR_MSG_TOKEN_RE.lastIndex = 0
+    for (const tokenMatch of modifier.slice(1).matchAll(VAR_MSG_TOKEN_RE)) {
+      const token = tokenMatch[0]
+      if (!ENV_NAME_VALUE_RE.test(token) && entropy(token) >= 3.5) return false
+    }
+  }
+  return true
+}
+
+function isSkippableValue(value: string, tail?: string): boolean {
+  return ALLOWED_VALUES.has(value)
+    || ANGLE_PLACEHOLDER_RE.test(value)
+    || WORD_PLACEHOLDER_RE.test(value)
+    || HASH_DOC_PLACEHOLDER_RE.test(value)
+    || isSafeVarSubstitution(value, false)
+    || (tail !== undefined && isSafeVarSubstitution(tail, true))
+}
+
+function isBenignRegexLiteral(value: string): boolean {
+  const match = /^\/(.+)\/[a-z]*$/.exec(value)
+  if (match?.[1] === undefined) return false
+  const inner = match[1]
+  if (!REGEX_META_RE.test(inner)) return false
+  ALNUM_RUN_RE.lastIndex = 0
+  for (const run of inner.matchAll(ALNUM_RUN_RE)) {
+    if (entropy(run[0]) >= 3.5) return false
+  }
+  return true
+}
+
+function hasHighEntropyCallArg(argText: string): boolean {
+  const args = argText.split(',').map(part => part.trim()).filter(part => part !== '')
+  for (const rawArg of args) {
+    const unquoted = (
+      (rawArg.startsWith("'") && rawArg.endsWith("'"))
+      || (rawArg.startsWith('"') && rawArg.endsWith('"'))
+    )
+      ? rawArg.slice(1, -1)
+      : rawArg
+    if (isBenignRegexLiteral(unquoted) || ENV_NAME_VALUE_RE.test(unquoted) || isBenignDottedRef(unquoted)) continue
+    if (SHORT_LIT_PROP_RE.test(unquoted)) continue
+    if (unquoted.length >= 16 && entropy(unquoted) >= 3.5) return true
+    HIGH_ENT_TOKEN_RE.lastIndex = 0
+    for (const chunk of unquoted.matchAll(HIGH_ENT_TOKEN_RE)) {
+      if (!ENV_NAME_VALUE_RE.test(chunk[0]) && !isBenignDottedRef(chunk[0]) && entropy(chunk[0]) >= 3.5) return true
+    }
+  }
+  return false
+}
+
+function isSafeCallExpression(tail: string): boolean {
+  const s = tail.trim()
+  const head = /^[a-zA-Z_][a-zA-Z0-9_?.]*\(/.exec(s)
+  if (head === null) return false
+  let i = head[0].length - 1
+  let depth = 0
+  let spanStart = -1
+  let quote: string | undefined
+  while (i < s.length) {
+    const ch = s[i]
+    if (quote !== undefined) {
+      if (ch === '\\') { i += 2; continue }
+      if (ch === quote) quote = undefined
+      i += 1
+      continue
+    }
+    if (ch === "'" || ch === '"') {
+      quote = ch
+      i += 1
+      continue
+    }
+    if (ch === '(') {
+      if (depth === 0) spanStart = i + 1
+      depth += 1
+    } else if (ch === ')') {
+      depth -= 1
+      if (depth === 0) {
+        if (hasHighEntropyCallArg(s.slice(spanStart, i))) return false
+        const rest = s.slice(i + 1)
+        if (SAFE_CALL_TRAIL_RE.test(rest)) return true
+        const next = /^\??\.[a-zA-Z_][a-zA-Z0-9_]*\(/.exec(rest)
+        if (next === null) return false
+        spanStart = i + 1 + next[0].length
+        i = spanStart
+        depth = 1
+        continue
+      }
+    }
+    i += 1
+  }
+  return false
+}
+
+function isBenignKeyValue(key: string, value: string): boolean {
+  if (ENV_NAME_KEY_RE.test(key) && ENV_NAME_VALUE_RE.test(value)) return true
+  if (REGEX_KEY_RE.test(key) && isBenignRegexLiteral(value)) return true
+  return false
+}
+
 /**
- * 找文本中的硬编码凭据赋值。
+ * 找文本中的硬编码凭据赋值、已知令牌前缀、高熵 Bearer 与 PEM 私钥头。
  * @param text - 文件全文。
  */
 export function findSecretAssignments(text: string): readonly SecretAssignmentHit[] {
@@ -45,16 +207,71 @@ export function findSecretAssignments(text: string): readonly SecretAssignmentHi
   const lines = text.split('\n')
   for (let index = 0; index < lines.length; index++) {
     const line = String(lines[index])
-    ASSIGN_RE.lastIndex = 0
+    const lineNo = index + 1
+    if (PRIV_KEY_RE.test(line)) {
+      hits.push({ line: lineNo, key: 'private-key', valueLength: line.trim().length, entropy: 0 })
+      continue
+    }
+    let matched = false
+    for (const [prefixRe, label] of KNOWN_PREFIX_RES) {
+      prefixRe.lastIndex = 0
+      const prefixMatch = prefixRe.exec(line)
+      if (prefixMatch !== null && !ALLOWED_VALUES.has(prefixMatch[0])) {
+        hits.push({ line: lineNo, key: label, valueLength: prefixMatch[0].length, entropy: entropy(prefixMatch[0]) })
+        matched = true
+        break
+      }
+    }
+    if (matched) continue
+    BEARER_RE.lastIndex = 0
+    const bearerMatch = BEARER_RE.exec(line)
+    if (bearerMatch !== null) {
+      const value = String(bearerMatch[1])
+      const score = entropy(value)
+      if (!isSkippableValue(value) && score >= 3.5) {
+        hits.push({ line: lineNo, key: 'Bearer', valueLength: value.length, entropy: score })
+        continue
+      }
+    }
+    QUOTED_ASSIGN_RE.lastIndex = 0
     let match: RegExpExecArray | null
-    while ((match = ASSIGN_RE.exec(line)) !== null) {
-      const value = String(match[3])
-      if (value.length < 16) continue
-      if (ALLOWED_VALUES.has(value)) continue
+    while ((match = QUOTED_ASSIGN_RE.exec(line)) !== null) {
+      const key = String(match[1])
+      const value = match[2] ?? match[3] ?? ''
+      if (value.length < 16 || isSkippableValue(value) || isBenignKeyValue(key, value)) continue
       const score = entropy(value)
       if (score < 3.5) continue
-      hits.push({ line: index + 1, key: String(match[1]), valueLength: value.length, entropy: score })
-      break // 每行首个足够强的赋值足够定位；避免同一行重复报
+      hits.push({ line: lineNo, key, valueLength: value.length, entropy: score })
+      matched = true
+      break
+    }
+    if (matched) continue
+    UNQUOTED_ASSIGN_RE.lastIndex = 0
+    while ((match = UNQUOTED_ASSIGN_RE.exec(line)) !== null) {
+      const key = String(match[1])
+      const rawValue = String(match[2])
+      const valueStart = match.index + match[0].length - rawValue.length
+      const keyStart = match.index + match[0].indexOf(key)
+      if (JS_DECL_PREFIX_RE.test(line.slice(0, keyStart))) {
+        UNQUOTED_ASSIGN_RE.lastIndex = valueStart
+        continue
+      }
+      const value = rawValue.replace(/[,;\}"']+$/, '')
+      const tail = line.slice(valueStart)
+      if (value.length < 16 || isBenignDottedRef(value) || isSkippableValue(value, tail) || isBenignKeyValue(key, value)) {
+        UNQUOTED_ASSIGN_RE.lastIndex = valueStart
+        continue
+      }
+      if (isSafeProcessEnv(value) || isSafeCallExpression(tail)) {
+        UNQUOTED_ASSIGN_RE.lastIndex = valueStart
+        continue
+      }
+      const score = entropy(value)
+      if (score >= 3.5) {
+        hits.push({ line: lineNo, key, valueLength: value.length, entropy: score })
+        break
+      }
+      UNQUOTED_ASSIGN_RE.lastIndex = valueStart
     }
   }
   return hits

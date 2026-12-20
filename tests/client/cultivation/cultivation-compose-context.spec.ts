@@ -112,7 +112,8 @@ const type = async (input: HTMLInputElement | HTMLTextAreaElement, text: string)
 describe('可选背景：默认值 / 移除 / 手选 / 明说', () => {
   it('背景含密钥样式 ⇒ 在写入前明示警告', async () => {
     const { actions } = stubActions()
-    const sources = stubSources({ readPreview: async () => ({ ok: true, turn: { turn: 1, text: 'api_key = sk-abcdefghijklmnop1234' } }) })
+    const syntheticSk = ['sk-', 'abcdefghijklmnop1234'].join('')
+    const sources = stubSources({ readPreview: async () => ({ ok: true, turn: { turn: 1, text: `api_key = ${syntheticSk}` } }) })
     const container = mount({ actions, sources, currentSessionId: 'session-1' })
     await openCorrection(container)
     await flush()

@@ -170,4 +170,5 @@ Observation（静态矩阵 / 图 spec / 场景 / 探针 / UI）
 - worker-orchestrator（2026-11-09）：`preset-smoke` 6+5；P-J 真探针 PASS（child depth 1 / 两个 leaf depth 2、preset=worker；会话 `session-016a598c-4817-4104-bdb8-ede9fa76de75`）。worker-workflow no-go：P-K 一次成功（child `1e3f5b79…` → 两分支 depth 2，2 agents/wf-ok），更强 persona 后仍多次未跑 workflow；planned/profile/docs/probe 全部移除；`pnpm test` **1300/164**；typecheck/verify 全绿。
 - P-H 采用（2026-11-09）：`subagent_retry` 真被 vp-eng 调用；结果 `attempts=1/completed/exhausted=false/output=retry-ok`；child `worker` depth 1（child `f0ea4735-3e9a-40bb-9980-3dea55842feb`）。真实失败注入仍待；keyless fake-subagents 已覆盖分类。
 - 未跑/待补：无（P5 生成器为 no-go，P-H/P-I 见残差 Note）。P2 section 注入、P3 树形连接线、P1b 去重已 PASS（2026-11-09）。
+- 后续加固：其余 4 位叶高管（`vp-sales`/`cmo`/`coo`/`cfo`）通用 `subagent` 补钉 `worker` 及门禁/`pre-push` 盲区收口见 [Batch D Note](../bug-fix/2026-12-20-preset-worker-isolation-and-gate-blindspots.md)。
 - 交付时本 Note 迁 `notes/implemented/`，把每条命令的真跑红/绿形态与未覆盖项写入验证节。

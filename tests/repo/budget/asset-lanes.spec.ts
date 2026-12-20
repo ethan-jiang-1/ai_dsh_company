@@ -97,6 +97,21 @@ describe('资产 lane 注册表（空间完备）', () => {
     for (const name of FAST) expect(assetByName(name), `fast 指向未登记资产 ${name}`).toBeTruthy()
   })
 
+  // 负例留证 2026-12-20：BUG-831 —— tools/deploy 与 checks/ 改动未调度 typecheck 与属主单测（红）。
+  it('BUG-831：tools/ 与 checks/ TS 改动调度 typecheck，且部署/开发入口命中属主单测', () => {
+    const hubEntry = planPrePush(['tools/deploy/hub-entry.ts'])
+    expect(hubEntry.steps).toContain('typecheck')
+    expect(hubEntry.targetedSpecs).toContain('tests/tools/deploy-assets.spec.ts')
+    expect(hubEntry.targetedSpecs).toContain('tests/tools/hub-backup.spec.ts')
+    const compose = planPrePush(['tools/deploy/compose.yaml'])
+    expect(compose.targetedSpecs).toContain('tests/tools/deploy-assets.spec.ts')
+    const gateFile = planPrePush(['checks/gates/presets.ts'])
+    expect(gateFile.steps).toContain('typecheck')
+    const teamFile = planPrePush(['tools/dev/team.ts'])
+    expect(teamFile.steps).toContain('typecheck')
+    expect(teamFile.targetedSpecs).toContain('tests/tools/team.spec.ts')
+  })
+
   it('每个资产的文件名 = <name>.<suffix>.ts，且后缀在注册表里', () => {
     for (const asset of ASSETS) {
       expect(['e2e', 'entry'], `${asset.name} 的 suffix 非法`).toContain(suffixOf(asset.name))

@@ -3,6 +3,8 @@
 // 为什么：合并硬编码凭据赋值与 URL token 扫描（同域 working-tree 密钥防泄露），分别保有独立豁免前缀。
 // 负例留证 2026-10-25：`notes/zz-secret-test.md` 写 `const TOKEN = '<value>'` + `git add` → `FAIL tracked-secrets`；删除 → 绿。
 // 负例留证 2026-12-09（A3）：根目录写含 `?token=<≥20 字符>` URL 的未提交文件 → `FAIL tracked-token`；删除 → 绿。
+// 负例留证 2026-12-20（BUG-816）：`notes/zz-bug816-probe.env` 写无引号 `DSH_HUB_TOKEN_CEO=<hex>` 与非 `content/` PEM 头 →
+//   `FAIL tracked-secrets: 2 件 ...`；删除 → 绿。
 import { readFileSync } from 'node:fs'
 import { findSecretAssignments } from '../lib/tracked-secrets.ts'
 import { findTokenUrls } from '../lib/tracked-token.ts'

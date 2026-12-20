@@ -40,7 +40,7 @@ describe('dev-instance 纯判据与 live 诊断格式化', () => {
     const raw = [
       'http://127.0.0.1:51234/?token=secret123&foo=1',
       'Authorization: Bearer abcdefgh123456',
-      'key=sk-proj-1234567890abcdef',
+      `key=${['sk-proj-', '1234567890abcdef'].join('')}`,
       'api_key=my_secret_val password=hunter2',
       '{"api_key":"json_secret_1","password": "json_pw_2","client_secret":"json_sec_3","other":"keep_ok"}',
       "{'secret':'single_quoted_4'}",

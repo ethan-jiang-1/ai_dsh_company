@@ -97,11 +97,11 @@ describe('delegation model：唯一期望源', () => {
     expect(WORKER_PROFILES['worker-orchestrator'].fanOut).toEqual({ policy: 'parent-brief', hardMax: null })
   })
 
-  it('worker 铺开目标：vp-eng 已钉 leaf，其余 full role 记 target；CEO 不直接钉 worker', () => {
+  it('worker 铺开目标：5 位非 CEO 高管均已钉 leaf worker；CEO 不直接钉 worker', () => {
     expect(COMPOSITION_TABLE['vp-eng']!.workerProfile).toBe('worker')
     expect(COMPOSITION_TABLE['vp-eng']!.allowedWorkerProfiles).toEqual(['worker', 'worker-orchestrator'])
     for (const id of ['vp-sales', 'coo', 'cfo', 'cmo']) {
-      expect(COMPOSITION_TABLE[id]!.workerProfile, `${id} 不该先铺开`).toBeNull()
+      expect(COMPOSITION_TABLE[id]!.workerProfile, `${id} 应钉 worker（BUG-813）`).toBe('worker')
       expect(COMPOSITION_TABLE[id]!.targetWorkerProfile, `${id} 缺目标`).toBe('worker')
     }
     expect(COMPOSITIONS.ceo.workerProfile).toBeNull()

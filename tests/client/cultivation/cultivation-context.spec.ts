@@ -364,7 +364,10 @@ describe('背景编解码与扫描（en 语言错误信息，BUG-405）', () => 
 
   it('只报类别不回显值；干净文本空；lang="en" 下摘录与密钥类别均无中文（BUG-415）', () => {
     expect(secretLikeFindings('普通讨论：先列假设')).toEqual([])
-    const findings = secretLikeFindings('api_key = sk-abcdefghijklmnop1234\nAuthorization: Bearer abcdefghijklmnopqrstuvwxyz')
+    const syntheticSk = ['sk-', 'abcdefghijklmnop1234'].join('')
+    const syntheticBearer = ['Authorization: Bearer ', 'abcdefghijklmnopqrstuvwxyz'].join('')
+    const syntheticPem = ['-----BEGIN ', 'RSA PRIVATE KEY-----'].join('')
+    const findings = secretLikeFindings(`api_key = ${syntheticSk}\n${syntheticBearer}`)
     expect(findings).toContain('sk- token')
     expect(findings).toContain('Bearer token')
     expect(findings).toContain('password/secret 赋值')
@@ -372,7 +375,7 @@ describe('背景编解码与扫描（en 语言错误信息，BUG-405）', () => 
 
     // 负例留证 2026-11-28：pickSessionTurn 与 secretLikeFindings 硬编码中文「用户：」「分身：」「私钥」「password/secret 赋值」⇒ en 界面露出 CJK（BUG-415）；
     // 加 lang='en' 后无中文即绿。BUG-415
-    const enFindings = secretLikeFindings('password = verysecretvalue123\n-----BEGIN RSA PRIVATE KEY-----', 'en')
+    const enFindings = secretLikeFindings(`password = verysecretvalue123\n${syntheticPem}`, 'en')
     expect(enFindings).toContain('private key')
     expect(enFindings).toContain('password/secret assignment')
     expect(enFindings.join(' ')).not.toMatch(cjk)

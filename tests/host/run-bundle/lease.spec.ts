@@ -196,12 +196,13 @@ describe('BUG-760：容器重建/重启低位 PID 复用锁接管', () => {
     const home = mkdtempSync(join(tmpdir(), 'lease-760-'))
     try {
       const path = leasePath(home)
+      const procId = 'containerA:100:500'
       writeFileSync(path, JSON.stringify({
         schema: 1,
         pid: process.ppid,
         token: 'old-container',
         startedAt: new Date().toISOString(),
-        procStartToken: 'containerA:100:500',
+        procStartToken: procId,
       }))
       const blocked = acquireCompanyLease(
         home,

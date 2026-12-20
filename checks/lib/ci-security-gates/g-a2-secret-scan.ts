@@ -70,13 +70,15 @@ const TOKEN_RES: ReadonlyArray<readonly [RegExp, string]> = [
   [/AKIA[0-9A-Z]{16}/g, 'AWS-ACCESS-KEY-ID'],
   [/ghp_[A-Za-z0-9]{36}/g, 'GITHUB-PAT-CLASSIC'],
   [/github_pat_[A-Za-z0-9_]{22,}/g, 'GITHUB-PAT-FINE'],
-  [/sk-[A-Za-z0-9]{20,}/g, 'OPENAI-STYLE-KEY'],
+  [/sk-[A-Za-z0-9_-]{20,}/g, 'OPENAI-STYLE-KEY'],
   [/xox[baprs]-[A-Za-z0-9-]{10,}/g, 'SLACK-TOKEN'],
   [/AIza[0-9A-Za-z\-_]{35}/g, 'GOOGLE-API-KEY'],
 ]
 const ASSIGN_RE = new RegExp(
-  '(?:^|[^a-z0-9_])(secret|token|password|passwd|api[_-]?key|access[_-]?key|private[_-]?key|credential)'
-  + '\\s*[:=]\\s*["\'`]?([a-z0-9+/=_.-]{8,})["\'`]?',
+  '(?:^|[^a-z0-9_])["\']?((?:[a-z0-9_]*_)?(?:secret|token|password|passwd|api[_-]?key|access[_-]?key|private[_-]?key|credential)'
+  + '(?:_[a-z0-9_]+)?|(?:[a-z0-9_]*_)?[a-z][a-z0-9]*(?:Secret|Token|Password|Passwd|ApiKey|AccessKey|PrivateKey|Credential)'
+  + '(?:_[a-z0-9_]+|[a-z0-9]+)?)["\']?'
+  + '\\s*[:=]\\s*(?:\'([^\'\\n]+)\'|"([^"\\n]+)"|`([^`\\n]+)`|([^\\s\'"`][^\\s]*))',
   'gi',
 )
 
@@ -160,7 +162,8 @@ for (const f of files) {
   ASSIGN_RE.lastIndex = 0
   let a: RegExpExecArray | null
   while ((a = ASSIGN_RE.exec(text)) !== null) {
-    const val = String(a[2])
+    const rawVal = a[2] ?? a[3] ?? a[4] ?? a[5] ?? ''
+    const val = a[5] !== undefined ? rawVal.replace(/[,;\}"']+$/, '') : rawVal
     if (val.length < minLen) continue
     const h = entropy(val)
     if (h < entropyMin) continue

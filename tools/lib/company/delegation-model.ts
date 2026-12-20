@@ -201,8 +201,8 @@ export const CONTRACTS = {
  * - teamLeadWhenRoot：preset 级期望——这个 preset 作为根会话时是不是 Team Lead（full role 都是；leaf/worker/support 不是）。
  *   运行时任何 root 都是 Lead，注入侧必须用 membership/parentSession 判，不能只看这个字段。
  * - genericSpawn：是否有通用 `subagent` 行（toolName = subagent）。
- * - workerProfile：当前已钉的 worker profile；null = 仍继承父组合（待铺开）。
- * - targetWorkerProfile：目标 profile（长期）；pilot 阶段只 vp-eng 已落地。
+ * - workerProfile：当前已钉的 worker profile；null = 无通用 spawn（如 CEO / support）。
+ * - targetWorkerProfile：目标 profile（长期）；5 位非 CEO 高管已全部钉 worker。
  * - channels：组合能开的通道（team 由 teamLeadWhenRoot 推导，不在 YAML 行里）。
  * - namedDelegates：命名委托行的 toolName。
  * - depthRows：toolName → 行上 maxDepth（'default' = 省略，读 Host 默认 1）。
@@ -230,7 +230,7 @@ const leafExecutiveCapabilities = (): CompositionSpec => ({
   archetype: 'full',
   teamLeadWhenRoot: true,
   genericSpawn: true,
-  workerProfile: null,
+  workerProfile: 'worker',
   targetWorkerProfile: 'worker',
   channels: ['spawn', 'fork', 'team'],
   namedDelegates: [],

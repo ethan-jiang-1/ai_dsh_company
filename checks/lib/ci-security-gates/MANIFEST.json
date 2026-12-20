@@ -9,7 +9,7 @@
       "evidence/tuning-before-after.txt"
     ],
     "omitted_reason": "v2 的历史运行输出 = v2 场证据，随 v2 冻结归档；挂载件只冻结可执行判据面与自测夹具（不含运行记录，故也不含运行记录里的样本字面量，避免制造新的命中源）",
-    "divergence": "**六处已登记差异**（其余件与 v2 原件语义等价）：① `README.md` 含 v3 挂载增补（横幅 + §8，2026-10-15）——文档而非判据件；② `README.md` 又含 2026-10-17 面分类规则更新（旧口径「锚在闸门自身安装目录」已过时，留着就是下一轮的误读源）——仍是文档；③ `g-a2-secret-scan.mjs` 含 2026-10-17 面分类修复——**判据面逻辑差异**；④ `README.md` 含 2026-11-17 当前运行面横幅（security-scan 自 2026-10-24 起扫 packages/company-pack/content）——文档而非判据件；⑤ 2026-12-08（TS Phase 3 Anchor 3A-2）：全组 7 份 `.mjs` 迁为严格可擦除 `.ts`（Node 24 原生直跑，零语义/阈值/判据变化），并同步更新 `.sh` / `README.md` 扩展名引用；⑥ 2026-12-08（TS Phase 3 Anchor 3B-2）：三闸共用 `--target` 校验抽入 `lib.ts` `requireTargetDir`，零语义/退出码/判据变化。逐字登记见下 `divergence_detail`",
+    "divergence": "**七处已登记差异**（其余件与 v2 原件语义等价）：① `README.md` 含 v3 挂载增补（横幅 + §8，2026-10-15）——文档而非判据件；② `README.md` 又含 2026-10-17 面分类规则更新（旧口径「锚在闸门自身安装目录」已过时，留着就是下一轮的误读源）——仍是文档；③ `g-a2-secret-scan.mjs` 含 2026-10-17 面分类修复——**判据面逻辑差异**；④ `README.md` 含 2026-11-17 当前运行面横幅（security-scan 自 2026-10-24 起扫 packages/company-pack/content）——文档而非判据件；⑤ 2026-12-08（TS Phase 3 Anchor 3A-2）：全组 7 份 `.mjs` 迁为严格可擦除 `.ts`（Node 24 原生直跑，零语义/阈值/判据变化），并同步更新 `.sh` / `README.md` 扩展名引用；⑥ 2026-12-08（TS Phase 3 Anchor 3B-2）：三闸共用 `--target` 校验抽入 `lib.ts` `requireTargetDir`，零语义/退出码/判据变化；⑦ 2026-12-20（BUG-816）：`g-a2-secret-scan.ts` 的 `ASSIGN_RE` 扩面识别带前后缀环境变量、camelCase（含前后缀 `_` 与多段后缀）、JSON 引号键与含特殊字符的引号/无引号值，`TOKEN_RES` 的 `sk-` 前缀补齐 `_-`，阈值与面分类策略不变。逐字登记见下 `divergence_detail`",
     "divergence_detail": {
       "README.md": {
         "kind": "文档（四处变更）",
@@ -62,6 +62,15 @@
         "frozen_original_sha": "58de8bd6de52eebd29dc2a246daf2b5c66d4dfe0",
         "deployed_sha": "b70395b0ae9de227a4cd1f962f30ca6c4f9fcede",
         "frozen_trees_untouched": "deliverables-archive/…-v2/ 与 drafts/vp-eng/carrier/ 一个字节未改（本差异只存在于部署副本）"
+      },
+      "g-a2-secret-scan.ts": {
+        "kind": "判据件",
+        "at": "2026-12-20",
+        "by": "维护者（BUG-816 审计修复）",
+        "what": "`ASSIGN_RE` 扩展为识别带前后缀 snake/UPPER_SNAKE 凭据名（如 `DEEPSEEK_API_KEY`、`DSH_HUB_ADMIN_TOKEN`）、camelCase 含可选前缀 `_` 与多段后缀（如 `hubToken`、`hubTokenProd`、`hubToken_foo_bar`、`my_hubToken`）、JSON 引号键及含特殊字符的引号/无引号值（剥离尾部 `,;}`）；`TOKEN_RES` 的 `sk-` 前缀补齐 `_-` 字符集",
+        "why": "旧边界 `(?:^|[^a-z0-9_])` 排除了所有含 `_` 或 camelCase 前缀的真实变量名，旧值字符集 `[a-z0-9+/=_.-]` 漏检含特殊字符的密码/令牌，且缺失 JSON 引号键与 `sk-proj-` 连字符前缀，导致高熵凭据静默漏检",
+        "not_changed": "熵阈值 3.5、最小长度 16、面分类（self/sources/fixture）与退出码语义均未动",
+        "deployed_sha": "452eeb621a7b746d63677eb47beca24af231dad3"
       }
     },
     "self_excluded": "MANIFEST.json 不登记自身指纹（自指会让清单写一次即自我失效）",
@@ -95,7 +104,7 @@
     "fixtures/violations/b2-dangerous-commands/commands.txt": "01dfc64e69d7357499d9317bdc07c80d386a74da",
     "fixtures/violations/b3-taint-trace/traces/tainted.jsonl": "14e3148fa428bc9904a7bb58245aad07dbe1af96",
     "g-a1-cred-reach.ts": "348c6be17a7d32728ccab386672172a184559d6e",
-    "g-a2-secret-scan.ts": "b2bea5fa56e8b19f7f4a549e4fca5fedab637143",
+    "g-a2-secret-scan.ts": "452eeb621a7b746d63677eb47beca24af231dad3",
     "g-b1-artifact.ts": "9eaad2c97f8c906a8d6c4577dd62df121b0cccaf",
     "g-b2-preexec.ts": "6fba4f5dc476acffb871aecc6942b4def013197b",
     "g-b3-trace.ts": "8aa4c0f0b3c6f8d98ead21d47f6cd0524a79413c",

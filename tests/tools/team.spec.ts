@@ -90,8 +90,8 @@ describe('Scenario: dev:team 每节点布局与环境', () => {
     const env = teamChildEnvironment({
       PATH: process.env.PATH,
       DSH_COMPANY_BROWSER: 'on',
-      COMPANY_NODE_TOKEN: 'ambient-secret',
-      COMPANY_HUB_TOKEN: 'ambient-hub-secret',
+      COMPANY_NODE_TOKEN: 'ambient-placeholder',
+      COMPANY_HUB_TOKEN: 'ambient-hub-placeholder',
       DSH_HOME: '/ambient/home',
     }, node)
     expect(env.DSH_COMPANY_BROWSER).toBe('off')
