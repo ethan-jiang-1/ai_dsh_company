@@ -320,8 +320,10 @@ export function useCultivationPanelData(
       const recordEntries = live.ok ? paths : null
       if (recordEntries !== null) {
         const summaries: CultivationRecord[] = []
+        const pathById = new Map<string, string>()
         for (const { name, path } of [...recordEntries].sort((a, b) => b.name.localeCompare(a.name))) {
           const id = name.replace(/\.md$/, '')
+          pathById.set(id, path)
           const head = await files.readRecordHead(sessionId, path, controller.signal)
           if (stale()) return
           let summary = head === null ? null : parseRecord(id, head)
@@ -350,7 +352,9 @@ export function useCultivationPanelData(
         for (let index = 0; index < summaries.length; index += 1) {
           const summary = summaries[index]
           if (summary === undefined || !full.has(summary.id)) continue
-          const read = await files.readRecord(sessionId, `${RUN_BUNDLE_PATHS.records}/${summary.id}.md`, controller.signal)
+          // BUG-829：沿用第一轮解析出的真实路径（含 records-archive/），避免归档记录正文 ENOENT 截断。
+          const fullPath = pathById.get(summary.id) ?? `${RUN_BUNDLE_PATHS.records}/${summary.id}.md`
+          const read = await files.readRecord(sessionId, fullPath, controller.signal)
           if (stale()) return
           const record = read.ok ? parseRecord(summary.id, read.text) : null
           if (record !== null) {

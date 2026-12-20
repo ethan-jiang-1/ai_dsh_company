@@ -17,7 +17,7 @@ export interface ViewerSeatsStore {
   reset(scope?: string | ClientScopeKeyInput): void
 }
 
-/** Apply parser result to the scoped store without clearing a previous valid snapshot on bad shape. */
+/** Apply parser result to the scoped store; invalid/corrupt input resets to legacy single-host (BUG-828). */
 export function createViewerSeatsStore(): ViewerSeatsStore {
   const scoped = createScopedStore<ViewerSeats>(LEGACY_VIEWER_SEATS)
   return {
@@ -25,7 +25,10 @@ export function createViewerSeatsStore(): ViewerSeatsStore {
     subscribe: listener => scoped.subscribe(listener),
     applyText(text, scope) {
       const result = viewerSeatsFromCollaboration(text)
-      if (!result.ok) return false
+      if (!result.ok) {
+        scoped.set(LEGACY_VIEWER_SEATS, scope)
+        return false
+      }
       scoped.set(result.value, scope)
       return true
     },
@@ -42,4 +45,57 @@ export function useViewerSeats(store: ViewerSeatsStore | undefined): ViewerSeats
     () => (store === undefined ? LEGACY_VIEWER_SEATS : store.get()),
     () => LEGACY_VIEWER_SEATS,
   )
+}
+
+export interface LateWorkspacesListLike {
+  readonly subscribe?: ((listener: () => void) => () => void) | undefined
+}
+
+export interface LateWorkspacesScopeLike {
+  get?(name: string): unknown
+  inject?(deps: readonly string[], callback: (wsScoped: LateWorkspacesScopeLike) => void): unknown
+  effect?(callback: () => () => void): unknown
+}
+
+/**
+ * Subscribe to a late-arriving `workspaces` service with early-dispose and HMR re-injection safety (BUG-828).
+ * Reads `workspaces.list` from the injected `wsScoped` rather than a stale outer `ctx`.
+ */
+export function attachLateWorkspacesSubscription<TList extends LateWorkspacesListLike>(
+  scoped: LateWorkspacesScopeLike,
+  readList: (scope: unknown) => TList | undefined,
+  onList: (nextList: TList | undefined) => void,
+  onChange: () => void,
+  isDisposed: () => boolean,
+): () => void {
+  let offLate: (() => void) | undefined
+  let currentList: TList | undefined
+  if (typeof scoped.inject === 'function') {
+    scoped.inject(['workspaces'], (wsScoped) => {
+      if (isDisposed()) return
+      const nextWsList = readList(wsScoped)
+      if (typeof nextWsList?.subscribe !== 'function') return
+      offLate?.()
+      currentList = nextWsList
+      onList(nextWsList)
+      const off = nextWsList.subscribe(onChange)
+      offLate = off
+      onChange()
+      if (typeof wsScoped.effect === 'function') {
+        wsScoped.effect(() => () => {
+          off()
+          if (offLate === off) offLate = undefined
+          if (currentList === nextWsList) {
+            currentList = undefined
+            onList(undefined)
+          }
+        })
+      }
+    })
+  }
+  return () => {
+    offLate?.()
+    offLate = undefined
+    currentList = undefined
+  }
 }

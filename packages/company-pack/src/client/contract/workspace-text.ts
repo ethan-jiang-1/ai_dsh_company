@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { isWorkshopSessionTitle } from './workshop-sessions.ts'
 import { isRoleId } from '../../lib/shared/role-copy.ts'
+import { isDutySessionId } from '../../lib/company/duty-session.ts'
 import { isRecord, isUnknownArray, safeTypedArray } from '../../lib/shared/guards.ts'
 import type { WorkspaceTextRead } from './cultivation-data.ts'
 
@@ -288,7 +289,7 @@ type LineageProjectionMap = Readonly<Record<string, {
   readonly values?: {
     readonly agentPreset?: unknown
     readonly subagentCatalog?: unknown
-  }
+  } | undefined
 } | undefined>>
 
 /** 读会话的父链 id（DSH 真实字段 `parentId`，兼容历史 `parentSessionId`）。 */
@@ -495,7 +496,9 @@ export function pickCompanySessionTarget<T extends TargetSessionRowLike>(
 ): T | undefined {
   const archivedIds = new Set((workspacesSnapshot?.archivedSessionIds ?? []).map(String))
   const excludedIds = collectNonCompanySessionIds(sessionsSnapshot.byId, sessionsSnapshot.projectionsBySession)
-  const rows = Object.values(sessionsSnapshot.byId).filter((s): s is T => s !== undefined && !archivedIds.has(s.id))
+  // BUG-812：duty-* 会话住独立 duty-workspace，绝不可作为主会话/席位表锚点。
+  const rows = Object.values(sessionsSnapshot.byId)
+    .filter((s): s is T => s !== undefined && !archivedIds.has(s.id) && !isDutySessionId(s.id))
   const mainView = rows.find(s => (s.retainedBy?.mainView ?? 0) > 0)
   if (mainView !== undefined) return mainView
 
@@ -547,6 +550,8 @@ export function filterLivePendingByWorkspace<T extends { readonly sessionId: str
 ): readonly T[] {
   if (typeof workspaceCwd !== 'string') return options.failClosedOnUnknown === false ? items : []
   return items.filter((item) => {
+    // BUG-828：duty-* 升级提问常驻独立 duty-ws，豁免跨工作区过滤以免丢失远端待办。
+    if (isDutySessionId(item.sessionId)) return true
     const itemCwd = sessionCwdOf(byId, item.sessionId) ?? item.cwd
     return typeof itemCwd !== 'string' || itemCwd === workspaceCwd
   })

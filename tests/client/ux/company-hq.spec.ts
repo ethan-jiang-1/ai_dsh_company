@@ -4805,4 +4805,161 @@ describe('2B round1 UI — BUG-776/794/795/781', () => {
       host.remove()
     }
   })
+
+  // 负例留证 2026-12-20：BUG-812 / BUG-828 / BUG-829 —— duty-* 劫持 primarySession、
+  //   aborted workspaceFileExists 清空数据、双击重复发签核、::/--slug= 注入与 cultivation 页签无反馈（红）。
+  it('BUG-812 / BUG-828 / BUG-829：排除 duty-* 作主会话、abort 守卫、ref 防重入、拒绝 ::/--slug= 注入且 cultivation 页签可见反馈', async () => {
+    const hqStore = createHqSectionStore()
+    const viewerSeatsStore = createViewerSeatsStore()
+    viewerSeatsStore.applyText(JSON.stringify({
+      enabled: true, self: 'cfo',
+      seats: {
+        ceo: { mode: 'remote', node: 'ceo-1', url: 'http://127.0.0.1:4100' },
+        cfo: { mode: 'local' },
+      },
+    }))
+    let releaseRun = (): void => {}
+    const runGate = new Promise<{ ok: true; text: string }>((resolve) => {
+      releaseRun = () => { resolve({ ok: true, text: 'SENT-ONCE' }) }
+    })
+    const run = vi.fn(async (_line: string) => runGate)
+    let releaseExists = (): void => {}
+    let existsSignal: AbortSignal | undefined
+    const existsGate = new Promise<boolean>((resolve) => {
+      releaseExists = () => { resolve(true) }
+    })
+    const inboxJson = JSON.stringify({
+      v: 1, lastNoticeSeq: 1,
+      dutyAnswered: [{ consultId: 'c1', dutySessionId: 'duty-1', fromSeat: 'ceo', threadKey: 't', promptSummary: 'Q', replySummary: 'A', status: 'tier1-answered', updatedAt: 't' }],
+      suggestions: [], signoffRequests: [], corrections: [], outboundSuggestions: [], outboundSignoffs: [],
+    })
+    let inboxMode: 'ok' | 'denied' = 'ok'
+    const readWorkspaceFile = vi.fn(async (_sid: SessionId, path: string) => {
+      if (path === '.dsh-company/collaboration-inbox.json') {
+        return inboxMode === 'ok'
+          ? { ok: true as const, eof: true, text: inboxJson }
+          : { ok: false as const, reason: 'read-denied:.dsh-company/collaboration-inbox.json' }
+      }
+      return { ok: false as const, reason: 'missing' }
+    })
+    const workspaceFileExists = vi.fn(async (_sid: SessionId, _path: string, signal?: AbortSignal) => {
+      existsSignal = signal
+      return existsGate
+    })
+    const pendingItems = [{ kind: 'question' as const, sessionId: 'duty-abc-g1', what: 'Duty Q', detail: 'Duty Q', since: 100, id: 'dq-1' }]
+    let currentById: Record<string, {
+      id: SessionId
+      origin: string
+      cwd: string
+      updatedAt: number
+      blank: boolean
+      retainedBy?: { mainView: number }
+      projectionValues: { agentPreset: string }
+    }> = {
+      'owner-cfo': { id: 'owner-cfo' as SessionId, origin: 'human', cwd: '/ws', updatedAt: 100, blank: false, projectionValues: { agentPreset: 'cfo' } },
+      'duty-abc-g1': { id: 'duty-abc-g1' as SessionId, origin: 'human', cwd: '/duty-ws', updatedAt: 200, blank: false, retainedBy: { mainView: 1 }, projectionValues: { agentPreset: 'cfo' } },
+    }
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    const render = async (): Promise<void> => {
+      await act(async () => {
+        root.render(createElement(CompanyHqPage, hqPageProps({
+          t: makeT(zh),
+          useHqSection: <S>(sel: (v: HqSection) => S) => sel(hqStore.store.getSnapshot()),
+          useAttentionItems: <S>(sel: (v: readonly unknown[]) => S) => sel(pendingItems),
+          selectSection: (s: HqSection) => { hqStore.select(s) },
+          returnToChat: vi.fn(),
+          openSession: vi.fn(),
+          useSessions: <S>(sel: (v: { byId: typeof currentById; projectionsBySession: Record<string, unknown> }) => S) =>
+            sel({ byId: currentById, projectionsBySession: {} }),
+          sessions: { retain: vi.fn(), create: vi.fn() },
+          cultivationFiles: emptyCultivationFiles(),
+          cultivationActions: () => ({ run }),
+          followEvents: async function* () {},
+          readLedger: vi.fn(async () => ({ ok: true as const, eof: true, text: '' })),
+          readCatalog: vi.fn(async () => ({ ok: true as const, eof: true, text: '' })),
+          readWorkspaceFile,
+          workspaceFileExists,
+          contextSources: vi.fn(emptyContextSources),
+          openContext: vi.fn(async () => ({ ok: true as const })),
+          openFinal: vi.fn(),
+          startupStore: createStartupStore(),
+          loadStartup: vi.fn(async () => {}),
+          saveStartup: vi.fn(async () => ({ ok: true as const })),
+          resetStartup: vi.fn(async () => ({ ok: true as const })),
+          viewerSeatsStore,
+          renderSlot: () => null,
+          SessionProvider: passthroughSessionProvider,
+        })))
+      })
+      await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)) })
+    }
+    const fillInput = async (selector: string, value: string): Promise<void> => {
+      const target = host.querySelector(selector)
+      if (!(target instanceof HTMLInputElement)) throw new Error(`missing input: ${selector}`)
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(target, value)
+        target.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+    }
+    try {
+      await render()
+      // BUG-812 & BUG-828: duty-abc-g1 is NOT picked as primarySession; its question IS shown in bucket 1 and inbox loads from owner-cfo
+      expect(readWorkspaceFile).toHaveBeenCalledWith(
+        'owner-cfo',
+        '.dsh-company/collaboration-inbox.json',
+        expect.anything(),
+        expect.anything(),
+      )
+      expect(host.querySelector('[data-hq-bucket="pending-questions"]')?.textContent).toContain('Duty Q')
+      expect(host.querySelector('[data-hq-bucket="duty-answered"]')?.textContent).toContain('Q')
+
+      // BUG-828: aborted workspaceFileExists does NOT wipe inbox or set unreadable
+      inboxMode = 'denied'
+      await act(async () => { window.dispatchEvent(new Event('focus')) })
+      await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)) })
+      expect(existsSignal?.aborted).toBe(false)
+      inboxMode = 'ok'
+      currentById = {
+        ...currentById,
+        'owner-cfo': { ...currentById['owner-cfo']!, cwd: '/ws-b' },
+      }
+      await render()
+      expect(existsSignal?.aborted).toBe(true)
+      await act(async () => { releaseExists(); await new Promise(resolve => setTimeout(resolve, 0)) })
+      expect(host.querySelector('[data-hq-inbox-problem="unreadable"]')).toBeNull()
+
+      // BUG-829: :: or --slug= in line rejected with feedback VISIBLE inside cultivation tab
+      hqStore.select('cultivation')
+      await render()
+      await act(async () => { (host.querySelector('[data-hq-request-signoff="ceo"]') as HTMLButtonElement).click() })
+      await fillInput('[data-hq-request-signoff-line="ceo"]', 'Margin::Q4')
+      await fillInput('[data-hq-request-signoff-summary="ceo"]', 'Approve')
+      await act(async () => { (host.querySelector('[data-hq-request-signoff-send="ceo"]') as HTMLButtonElement).click(); await Promise.resolve() })
+      expect(run).not.toHaveBeenCalled()
+      expect(host.querySelector('[data-hq-signoff-feedback]')?.textContent ?? '').not.toBe('')
+
+      await fillInput('[data-hq-request-signoff-line="ceo"]', 'Margin --slug=other')
+      await act(async () => { (host.querySelector('[data-hq-request-signoff-send="ceo"]') as HTMLButtonElement).click(); await Promise.resolve() })
+      expect(run).not.toHaveBeenCalled()
+
+      // BUG-828: synchronous double-click only dispatches once
+      await fillInput('[data-hq-request-signoff-line="ceo"]', 'Margin')
+      const sendBtn = host.querySelector('[data-hq-request-signoff-send="ceo"]') as HTMLButtonElement
+      await act(async () => {
+        sendBtn.click()
+        sendBtn.click()
+        await Promise.resolve()
+      })
+      expect(run).toHaveBeenCalledTimes(1)
+      await act(async () => { releaseRun(); await Promise.resolve() })
+      // BUG-829: post-submit success feedback remains visible directly in cultivation tab after form closes
+      expect(host.querySelector('[data-hq-request-signoff-form="ceo"]')).toBeNull()
+      expect(host.querySelector('[data-hq-signoff-feedback]')?.textContent ?? '').toContain('SENT-ONCE')
+    } finally {
+      await act(async () => { root.unmount() })
+      host.remove()
+    }
+  })
 })

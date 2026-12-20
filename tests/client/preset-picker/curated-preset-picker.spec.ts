@@ -195,6 +195,46 @@ describe('curated preset picker — pure allowlist & store invariants', () => {
     expect(settingsCtrl.store.getSnapshot().defaultId).toBe('cmo')
     expect(settingsCtrl.store.getSnapshot().error).toBeNull()
   })
+
+  // 负例留证 2026-12-20：BUG-829 —— makeDefault 复用更新前在途的 this.loading Promise，读回旧 defaultId 回滚 UI（红）。
+  it('BUG-829：load() 与 makeDefault() 重叠时，makeDefault 强制重拉并稳定落在新 defaultId', async () => {
+    let currentDefault = 'ceo'
+    let listCalls = 0
+    let releaseFirstList = (): void => {}
+    const firstListGate = new Promise<void>((resolve) => { releaseFirstList = resolve })
+    const remote: PresetRosterRemoteLike = {
+      list: async () => {
+        listCalls += 1
+        const snapshotDefault = currentDefault
+        if (listCalls === 1) await firstListGate
+        return {
+          ok: true,
+          value: { presets: ALL_15_PRESETS.map(p => ({ ...p, isDefault: p.id === snapshotDefault })) },
+        }
+      },
+      select: async (_sid, id) => ({ ok: true, value: id }),
+    }
+    const ctrl = new CuratedPresetSettingsController(
+      remote,
+      COMPANY_PRESET_PICKER_CONFIG,
+      () => ({
+        update: async (_ns, patch) => {
+          currentDefault = patch.selectedDefault
+          return { ok: true, value: { selectedDefault: currentDefault } }
+        },
+      }),
+      () => 'settings unavailable',
+    )
+    const initialLoad = ctrl.load()
+    const synced: string[] = []
+    const makeDef = ctrl.makeDefault('cmo', async (id) => { synced.push(id); return undefined })
+    await new Promise(resolve => setTimeout(resolve, 10))
+    releaseFirstList()
+    await Promise.all([initialLoad, makeDef])
+    expect(listCalls).toBe(2)
+    expect(synced).toEqual(['cmo'])
+    expect(ctrl.store.getSnapshot().defaultId).toBe('cmo')
+  })
 })
 
 describe('curated preset picker — DSH SlotTestRuntime priority -1 shadowing, zh/en, and HMR two-half safety', () => {

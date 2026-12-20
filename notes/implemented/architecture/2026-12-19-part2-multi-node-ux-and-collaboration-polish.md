@@ -9,6 +9,7 @@ Status: implemented
 > Supersedes: 部分 notes/implemented/architecture/2026-12-19-signoff-record-file.md（扩展按动议路径 `.dsh-company/deliverables/<slug>/signoffs/<role>.md`、签字通知与回执；旧顶层 `.dsh-company/signoffs/<role>.md` 在无 slug 时保留）
 
 > （2026-12-19）
+> 关联后续：[客户端值班投影与 HQ 竞态修复](../bug-fix/2026-12-20-client-duty-projection-and-hq-race-fixes.md)
 
 ## 问题
 

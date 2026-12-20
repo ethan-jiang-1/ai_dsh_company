@@ -702,7 +702,7 @@ describe('读盘失败的分级告警（BUG-291 / BUG-302）', () => {
 
   // 负例留证 2026-12-14：BUG-711 —— 读模型只列 records/ 时归档记录不出现（面板失去撤回/验证入口）；
   // 并入 records-archive/ 后本用例红转绿。
-  it('records-archive 里的记录也进入面板读模型（BUG-711）', async () => {
+  it('records-archive 里的记录也进入面板读模型且正文从归档路径完整读回（BUG-711 / BUG-829）', async () => {
     const valid = '---\nkind: correction\ntargetRole: cfo\nproposerRole: ceo\nproposerKind: human\nsource: test\nexpectation: 收口\nstatus: adopted\nmethodSlug: m-1\n---\n\nbody\n'
     const files = {
       listJournal: async () => [],
@@ -711,7 +711,11 @@ describe('读盘失败的分级告警（BUG-291 / BUG-302）', () => {
       listRecords: async () => ({ ok: true as const, names: ['live.md'] }),
       listArchivedRecords: async () => ({ ok: true as const, names: ['archived.md'] }),
       readRecordHead: async () => valid,
-      readRecord: async () => ({ ok: true as const, eof: true, text: valid }),
+      readRecord: async (_sid: unknown, path: string) => (
+        path.includes('records-archive/archived.md') || path.includes('records/live.md')
+          ? { ok: true as const, eof: true, text: valid }
+          : { ok: false as const, reason: 'ENOENT' }
+      ),
     }
     let data: CultivationPanelData | undefined
     function Probe(): null {
@@ -724,6 +728,9 @@ describe('读盘失败的分级告警（BUG-291 / BUG-302）', () => {
     await act(async () => { root.render(createElement(Probe)) })
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)) })
     expect(data?.records?.map(record => record.id).sort()).toEqual(['archived', 'live'])
+    // 负例留证 2026-12-20：BUG-829 —— 第二轮硬编码读 records/<id>.md 导致归档记录 100% ENOENT 截断（红）。
+    expect(data?.unexpandedRecords).toBe(0)
+    expect(data?.records?.find(r => r.id === 'archived')?.bodyTruncated).toBe(false)
     await act(async () => { root.unmount() })
     container.remove()
   })

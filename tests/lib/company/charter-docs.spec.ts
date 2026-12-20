@@ -105,6 +105,16 @@ describe('charter-docs · 公司底牌、红线摘要与跨工作区未决计数
       otherWorkspaces: 1,
       pendingCount: 1,
     })
+
+    // 负例留证 2026-12-20：BUG-828 —— duty-* 会话常驻独立 duty-ws，不得被误统计为跨工作区待办（红）。
+    expect(summarizeCrossWorkspacePending(
+      [{ kind: 'question', sessionId: 'duty-abc-g1', cwd: '/duty-ws' }],
+      { 'duty-abc-g1': { cwd: '/duty-ws' } },
+      '/ws/alpha',
+    )).toEqual({
+      otherWorkspaces: 0,
+      pendingCount: 0,
+    })
   })
 
   it('V6.5 复审回归：YAML 行尾注释/引号复用 yamlScalar，policy-lines 兼容中文加粗内冒号、* 列表与上限截断诚实回报', () => {

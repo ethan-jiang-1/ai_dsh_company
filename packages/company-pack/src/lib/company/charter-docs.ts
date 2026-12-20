@@ -1,4 +1,5 @@
 import { yamlScalar, yamlScalarOrProblem } from '../docs/yaml-scalar.ts'
+import { isDutySessionId } from './duty-session.ts'
 
 /**
  * V6.5 Slice 4：公司底牌（`.dsh-company/kb/company.md`）、签字红线（`.dsh-company/kb/policy-lines.md`）
@@ -253,6 +254,8 @@ export function summarizeCrossWorkspacePending(
   let pendingCount = 0
   for (const item of items) {
     if (item.kind === 'completion') continue
+    // BUG-828：duty-* 升级提问属于本节点值班会话，不计入「其它工作区」提醒。
+    if (isDutySessionId(item.sessionId)) continue
     if (excludedSessionIds?.has(item.sessionId) === true) continue
     const cwd = resolveSessionCwd(byId, item.sessionId) ?? (typeof item.cwd === 'string' && item.cwd.trim() !== '' ? item.cwd : undefined)
     if (typeof cwd !== 'string' || cwd.trim() === '' || cwd === currentCwd) continue

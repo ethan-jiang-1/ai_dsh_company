@@ -15,6 +15,7 @@ import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type {} from '@deepseek-ai/dsh-client-ui-layout/client'
 import { isRoleId, ROLE_IDS, type RoleId } from '../../lib/shared/role-copy.ts'
 import { resolveSessionDisplayRole, type DelegationSessionStoreLike } from '../../lib/delegation/delegation-tree.ts'
+import { resolveRootSessionId } from '../contract/workspace-text.ts'
 import { WORK_TEXT_LIMIT } from '../../lib/cultivation/cultivation.ts'
 import {
   correctLine,
@@ -76,6 +77,7 @@ export interface InlineCoachingOverlayInjected {
   readonly toastSource: CompanyToastSource
   readonly openWorkshop?: ((roleId: RoleId) => void) | undefined
   readonly viewerSeatsStore?: ViewerSeatsStore | undefined
+  readonly leadOf?: ((sessionId: SessionId) => SessionId) | undefined
 }
 
 export type InlineCoachingOverlayProps =
@@ -91,6 +93,7 @@ export function InlineCoachingOverlay({
   toastSource,
   openWorkshop,
   viewerSeatsStore,
+  leadOf,
   useSessions,
   t,
 }: InlineCoachingOverlayProps): ReactNode {
@@ -111,6 +114,7 @@ export function InlineCoachingOverlay({
       toastSource={toastSource}
       openWorkshop={openWorkshop}
       viewerSeatsStore={viewerSeatsStore}
+      leadOf={leadOf}
       useSessions={useSessions}
       t={t}
     />
@@ -124,9 +128,13 @@ function InlineCoachingOverlayBody({
   toastSource,
   openWorkshop,
   viewerSeatsStore,
+  leadOf,
   useSessions,
   t,
-}: Pick<InlineCoachingOverlayProps, 'close' | 'cultivationActions' | 'toastSource' | 'openWorkshop' | 'viewerSeatsStore' | 'useSessions' | 't'> & { readonly request: InlineCoachingRequest }): ReactNode {
+}: Pick<
+  InlineCoachingOverlayProps,
+  'close' | 'cultivationActions' | 'toastSource' | 'openWorkshop' | 'viewerSeatsStore' | 'leadOf' | 'useSessions' | 't'
+> & { readonly request: InlineCoachingRequest }): ReactNode {
   const viewerSeats = useViewerSeats(viewerSeatsStore)
   const initialRole: RoleId = request.defaultRole !== undefined && isRoleId(request.defaultRole)
     ? request.defaultRole
@@ -140,13 +148,16 @@ function InlineCoachingOverlayBody({
   const mountedRef = useRef(true)
   const submittingRef = useRef(false)
 
-  // 会话本人角色（BUG-673）：`suggest` 指向自己必被宿主拒；先认出来就能一次派给 `correct`，
-  // 而不是把双语报错文本当控制流（英文界面下 `/自己/` 曾永久失配）。
-  const sessionRole = useSessions((state: DelegationSessionStoreLike) =>
-    resolveSessionDisplayRole(String(request.sessionId), {
-      byId: state.byId ?? {},
-      projectionsBySession: state.projectionsBySession ?? {},
-    }))
+  // BUG-673 / BUG-829：命令经 `leadOf` 归并到 Lead 根会话；判断 `isSelfRole` 必须比对实际执行会话（Lead）的角色，
+  // 避免子代理 `child-cfo` 上点「先记一笔」发出不带目标角色的 `/cultivation correct` 而错投给 `lead-ceo`。
+  const sessionRole = useSessions((state: DelegationSessionStoreLike) => {
+    const byId = state.byId ?? {}
+    const projectionsBySession = state.projectionsBySession ?? {}
+    const commandSessionId = leadOf !== undefined
+      ? leadOf(request.sessionId)
+      : (resolveRootSessionId(byId, String(request.sessionId), projectionsBySession) ?? request.sessionId)
+    return resolveSessionDisplayRole(commandSessionId, { byId, projectionsBySession })
+  })
 
   useEffect(() => {
     mountedRef.current = true

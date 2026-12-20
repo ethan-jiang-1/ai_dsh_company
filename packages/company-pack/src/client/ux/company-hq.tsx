@@ -33,6 +33,7 @@ import {
   type PolicyLineSummary,
 } from '../../lib/company/charter-docs.ts'
 import { parseRoleInterfaceCard, type RoleInterfaceCard } from '../../lib/company/role-interface-card.ts'
+import { isDutySessionId } from '../../lib/company/duty-session.ts'
 import {
   deriveFourBuckets,
   EMPTY_COLLABORATION_INBOX,
@@ -403,6 +404,8 @@ function sessionSummaryList(
   return Object.values(state.byId)
     .filter((entry): entry is NonNullable<typeof entry> => {
       if (!entry || entry.origin === 'subagent' || archivedIds.has(String(entry.id))) return false
+      // BUG-812：duty-* 会话住独立 duty-workspace，不进入 HQ 主会话候选列表。
+      if (isDutySessionId(String(entry.id))) return false
       const preset = state.projectionsBySession?.[entry.id]?.values.agentPreset ?? entry.projectionValues?.agentPreset
       return !isNonCompanyPreset(preset)
     })
@@ -962,14 +965,14 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
       if (row === undefined) continue
       const retained: { readonly mainView?: number } | undefined = asOptional(row.retainedBy)
       if ((retained?.mainView ?? 0) <= 0) continue
-      if (knownCultivationIds.has(row.id)) continue
+      if (knownCultivationIds.has(row.id) || isDutySessionId(String(row.id))) continue
       const rootId = resolveRootSessionId(byId, row.id, projectionsBySession)
       if (rootId !== undefined) return rootId
     }
     return undefined
   }, [byId, projectionsBySession, knownCultivationIds, byIdValues])
   const primarySession = pickPrimarySession(rawSummaryList, knownCultivationIds, pinnedSessionIdRef.current, activeMainRootId)
-  if (primarySession !== undefined && !knownCultivationIds.has(primarySession.id)) {
+  if (primarySession !== undefined && !knownCultivationIds.has(primarySession.id) && !isDutySessionId(String(primarySession.id))) {
     pinnedSessionIdRef.current = primarySession.id
   }
   const primaryCwd = primarySession?.cwd
@@ -999,6 +1002,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
   const mainViewCwd = useMemo(() => {
     for (const row of byIdValues) {
       if (row === undefined) continue
+      if (isDutySessionId(row.id)) continue
       const retained: { readonly mainView?: number } | undefined = asOptional(row.retainedBy)
       if ((retained?.mainView ?? 0) <= 0) continue
       const resolvedCwd = sessionCwdOf(byId, row.id)
@@ -1021,7 +1025,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     const status = new Map<RoleId, 'running' | 'active' | 'ready'>()
     for (const roleId of ROLE_IDS) status.set(roleId, 'ready')
     for (const item of byIdValues) {
-      if (item === undefined || expandedArchivedSet.has(item.id) || knownCultivationIds.has(item.id)) continue
+      if (item === undefined || isDutySessionId(item.id) || expandedArchivedSet.has(item.id) || knownCultivationIds.has(item.id)) continue
       const isSubagent = isSubagentEntry(item.id, item, byId, projectionsBySession)
       if (isSubagent && !item.running) continue
       const effectiveCwd = isSubagent ? resolveSessionEffectiveCwd(item.id, byId) : item.cwd
@@ -1141,6 +1145,8 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
         } catch {
           exists = false
         }
+        // BUG-828：异步探测期间切换工作区已 abort，不得把新工作区收件箱清空或误标 unreadable。
+        if (isSignalAborted(controller.signal)) return
         setCollaborationInbox(EMPTY_COLLABORATION_INBOX)
         setInboxProblem(exists ? 'unreadable' : null)
       } else if (inboxRes.reason.startsWith('read-denied:')) {
@@ -1159,6 +1165,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
   const mountedRef = useRef(true)
   const revokingRef = useRef(false)
   const verifyingRef = useRef(false)
+  const bucketBusyRef = useRef(false)
   const activeScopeRef = useRef(charterScopeKey)
   activeScopeRef.current = charterScopeKey
   useEffect(() => {
@@ -1168,6 +1175,17 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
   useEffect(() => {
     revokingRef.current = false
     verifyingRef.current = false
+    bucketBusyRef.current = false
+    setBucketBusyKey(null)
+    setBucketFeedback(null)
+    setCorrectingConsultId(null)
+    setCorrectionDraft('')
+    setRejectingSuggestionId(null)
+    setRejectDraft('')
+    setRequestingSignoffRole(null)
+    setSignoffSlugDraft('')
+    setSignoffLineDraft('')
+    setSignoffSummaryDraft('')
     setRulesFeedback(null)
     setRevokingSlug(null)
     setVerifyingId(null)
@@ -1442,16 +1460,33 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     }),
     [collaborationInbox, pendingItems, t, viewerSeats.mode, viewerSeats.self],
   )
-  const handleDutyCorrect = useCallback(async (consultId: string): Promise<void> => {
-    if (!primaryId || bucketBusyKey !== null) return
-    const text = correctionDraft.trim()
-    if (text === '') return
-    const key = `correct:${consultId}`
+  const runBucketAction = useCallback(async (
+    key: string,
+    command: string,
+  ): Promise<Awaited<ReturnType<ReturnType<typeof cultivationActions>['run']>> | undefined> => {
+    if (!primaryId || bucketBusyRef.current || bucketBusyKey !== null) return undefined
+    const capturedScope = charterScopeKey
+    bucketBusyRef.current = true
     setBucketBusyKey(key)
     setBucketFeedback(null)
-    const outcome = await cultivationActions(primaryId).run(dutyCorrectLine(consultId, text))
-    if (!mountedRef.current) return
-    setBucketBusyKey(null)
+    let outcome: Awaited<ReturnType<ReturnType<typeof cultivationActions>['run']>>
+    try {
+      outcome = await cultivationActions(primaryId).run(command)
+    } finally {
+      if (mountedRef.current && activeScopeRef.current === capturedScope) {
+        bucketBusyRef.current = false
+        setBucketBusyKey(null)
+      }
+    }
+    if (!mountedRef.current || activeScopeRef.current !== capturedScope) return undefined
+    return outcome
+  }, [bucketBusyKey, charterScopeKey, cultivationActions, primaryId])
+  const handleDutyCorrect = useCallback(async (consultId: string): Promise<void> => {
+    if (!primaryId || bucketBusyRef.current || bucketBusyKey !== null) return
+    const text = correctionDraft.trim()
+    if (text === '') return
+    const outcome = await runBucketAction(`correct:${consultId}`, dutyCorrectLine(consultId, text))
+    if (outcome === undefined) return
     if (!outcome.ok) {
       setBucketFeedback(outcome.text)
       return
@@ -1460,30 +1495,23 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     setCorrectionDraft('')
     setBucketFeedback(t('hq.fourBuckets.correctSent'))
     setInterfaceRefreshTick(v => v + 1)
-  }, [bucketBusyKey, correctionDraft, cultivationActions, primaryId, t])
+  }, [bucketBusyKey, correctionDraft, primaryId, runBucketAction, t])
   const handleSuggestionAdopt = useCallback(async (recordId: string): Promise<void> => {
-    if (!primaryId || bucketBusyKey !== null) return
-    setBucketBusyKey(`adopt:${recordId}`)
-    setBucketFeedback(null)
-    const outcome = await cultivationActions(primaryId).run(adoptLine(recordId))
-    if (!mountedRef.current) return
-    setBucketBusyKey(null)
+    const outcome = await runBucketAction(`adopt:${recordId}`, adoptLine(recordId))
+    if (outcome === undefined) return
     setBucketFeedback(outcome.text)
     if (outcome.ok) setInterfaceRefreshTick(v => v + 1)
-  }, [bucketBusyKey, cultivationActions, primaryId])
+  }, [runBucketAction])
   const handleSuggestionReject = useCallback(async (recordId: string): Promise<void> => {
-    if (!primaryId || bucketBusyKey !== null) return
+    if (!primaryId || bucketBusyRef.current || bucketBusyKey !== null) return
     const lang = t('meta.language') === 'en' ? 'en' : 'zh'
     const draft = rejectLine(recordId, rejectDraft, lang)
     if (!draft.ok) {
       setBucketFeedback(draft.problem.message)
       return
     }
-    setBucketBusyKey(`reject:${recordId}`)
-    setBucketFeedback(null)
-    const outcome = await cultivationActions(primaryId).run(draft.line)
-    if (!mountedRef.current) return
-    setBucketBusyKey(null)
+    const outcome = await runBucketAction(`reject:${recordId}`, draft.line)
+    if (outcome === undefined) return
     if (!outcome.ok) {
       setBucketFeedback(outcome.text)
       return
@@ -1491,23 +1519,28 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     setRejectingSuggestionId(null)
     setRejectDraft('')
     setInterfaceRefreshTick(v => v + 1)
-  }, [bucketBusyKey, cultivationActions, primaryId, rejectDraft, t])
+  }, [bucketBusyKey, primaryId, rejectDraft, runBucketAction, t])
   const handleRequestSignoff = useCallback(async (roleId: RoleId): Promise<void> => {
-    if (!primaryId || bucketBusyKey !== null) return
+    if (!primaryId || bucketBusyRef.current || bucketBusyKey !== null) return
     const line = signoffLineDraft.trim()
     const summary = signoffSummaryDraft.trim()
     if (line === '' || summary === '') return
+    // BUG-829：阻止签字线里的 :: 或 --slug= 劫持后续命令解析。
+    if (line.includes('::') || line.includes('--slug=')) {
+      setBucketFeedback(t('hq.requestSignoff.invalidLine'))
+      return
+    }
     const slug = signoffSlugDraft.trim()
     if (slug !== '' && !isValidDeliverableSlug(slug)) {
       setBucketFeedback(t('hq.requestSignoff.invalidSlug'))
       return
     }
     const slugFlag = slug === '' ? '' : ` --slug=${slug}`
-    setBucketBusyKey(`signoff:${roleId}`)
-    setBucketFeedback(null)
-    const outcome = await cultivationActions(primaryId).run(`/deliverables request-signoff ${roleId} ${line}${slugFlag} :: ${summary}`)
-    if (!mountedRef.current) return
-    setBucketBusyKey(null)
+    const outcome = await runBucketAction(
+      `signoff:${roleId}`,
+      `/deliverables request-signoff ${roleId} ${line}${slugFlag} :: ${summary}`,
+    )
+    if (outcome === undefined) return
     setBucketFeedback(outcome.text)
     if (outcome.ok) {
       setRequestingSignoffRole(null)
@@ -1515,17 +1548,13 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
       setSignoffLineDraft('')
       setSignoffSummaryDraft('')
     }
-  }, [bucketBusyKey, cultivationActions, primaryId, signoffLineDraft, signoffSlugDraft, signoffSummaryDraft, t])
+  }, [bucketBusyKey, primaryId, runBucketAction, signoffLineDraft, signoffSlugDraft, signoffSummaryDraft, t])
   const handleTogglePulse = useCallback(async (enabled: boolean): Promise<void> => {
-    if (!primaryId || bucketBusyKey !== null) return
-    setBucketBusyKey('pulse-toggle')
-    setBucketFeedback(null)
-    const outcome = await cultivationActions(primaryId).run(`/company-settings pulse ${enabled ? 'on' : 'off'}`)
-    if (!mountedRef.current) return
-    setBucketBusyKey(null)
+    const outcome = await runBucketAction('pulse-toggle', `/company-settings pulse ${enabled ? 'on' : 'off'}`)
+    if (outcome === undefined) return
     setBucketFeedback(outcome.text)
     if (outcome.ok) setInterfaceRefreshTick(v => v + 1)
-  }, [bucketBusyKey, cultivationActions, primaryId])
+  }, [runBucketAction])
   const crossWsPending = useMemo(
     () => summarizeCrossWorkspacePending(livePendingItems, byId, primaryCwd ?? mainViewCwd, excludedSessionIds),
     [livePendingItems, byId, primaryCwd, mainViewCwd, excludedSessionIds],
@@ -2535,6 +2564,11 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                           <h2 className={cx(s['wk-hq-section-title'])}>{t('hq.execWallHeading')}</h2>
                           <p className={cx(s['wk-hq-subtitle'])}>{t('hq.execWallSubtitle')}</p>
                         </div>
+                        {bucketFeedback !== null ? (
+                          <p className={cx(uxSharedCss['wk-signoff-error'])} role="status" data-hq-signoff-feedback="">
+                            {bucketFeedback}
+                          </p>
+                        ) : null}
                         <div className={cx(s['wk-hq-exec-grid'])}>
                           {ROLE_IDS.map((roleId) => {
                             const status = roleStatusMap.get(roleId) ?? 'ready'

@@ -31,7 +31,7 @@ import { asSessionPageFace } from './contract/attention-history.ts'
 import { installAttentionObservers } from './wiring/attention-observers.ts'
 import { createCompanyDataPlane, WORKSPACE_TEXT_PATHS } from './contract/company-data-plane.ts'
 import { createCompanyIdentityStore, type CompanyIdentityStore } from './contract/company-identity.ts'
-import { createViewerSeatsStore, type ViewerSeatsStore } from './contract/viewer-seats.ts'
+import { attachLateWorkspacesSubscription, createViewerSeatsStore, type ViewerSeatsStore } from './contract/viewer-seats.ts'
 import { isUnknownArray } from '../lib/shared/guards.ts'
 import { isRoleId, type RoleId } from '../lib/shared/role-copy.ts'
 import { RUN_BUNDLE_PATHS } from '../lib/shared/run-bundle-paths.ts'
@@ -895,13 +895,14 @@ function registerSidebarIdentity(ctx: ClientContext, identityStore: CompanyIdent
       let activeController: AbortController | null = null
       let lastTargetKey: string | null = null
 
+      let wsList = workspacesListOf(ctx)
       const pickTarget = (): { readonly id: SessionId; readonly cwd?: string } | undefined => {
         const snapshot = list.getSnapshot() as {
           readonly byId: Readonly<Record<string, (TargetSessionRowLike & { readonly id: SessionId }) | undefined>>
           readonly projectionsBySession?: Readonly<Record<string, { readonly values?: Readonly<Record<string, unknown>> } | undefined>>
         }
-        const wsList = workspacesListOf(ctx)
-        const wsSnap = typeof wsList?.getSnapshot === 'function' ? wsList.getSnapshot() : undefined
+        const activeWsList = wsList ?? workspacesListOf(ctx)
+        const wsSnap = typeof activeWsList?.getSnapshot === 'function' ? activeWsList.getSnapshot() : undefined
         return pickCompanySessionTarget(snapshot, wsSnap)
       }
 
@@ -952,12 +953,23 @@ function registerSidebarIdentity(ctx: ClientContext, identityStore: CompanyIdent
 
       syncIdentity()
       const offList = list.subscribe(syncIdentity)
-      const offWorkspaces = workspacesListOf(ctx)?.subscribe?.(syncIdentity)
+      const offWorkspaces = wsList?.subscribe?.(syncIdentity)
+      // BUG-828：workspaces 服务晚于 registerSidebarIdentity 就绪时重新挂载订阅与同步（支持早退销毁与 HMR 重注入）。
+      const offLateWorkspaces = offWorkspaces === undefined
+        ? attachLateWorkspacesSubscription(
+          scoped,
+          workspacesListOf,
+          (nextList) => { wsList = nextList },
+          syncIdentity,
+          isDisposed,
+        )
+        : undefined
       return () => {
         disposed = true
         activeController?.abort()
         offList()
         offWorkspaces?.()
+        offLateWorkspaces?.()
         identityStore.reset()
         viewerSeatsStore.reset()
       }

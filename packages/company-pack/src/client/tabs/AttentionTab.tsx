@@ -13,6 +13,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { TabId } from '@deepseek-ai/dsh-client-ui-dockkit/client'
 import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
+import { isDutySessionId } from '../../lib/company/duty-session.ts'
 import { Button, Tag } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import {
   ASKS_CAP,
@@ -271,7 +272,7 @@ export function AttentionTab(props: AttentionTabProps) {
     () => mergeAttention(scopedLive, [...ownAsks.items, ...history.items, ...streamAttention(events, leadId, 'CEO')])
       .filter(item => !excludedSet.has(item.jumpTo))
       .filter((item) => {
-        if (item.kind === 'completion' || typeof hostCwd !== 'string') return true
+        if (item.kind === 'completion' || isDutySessionId(item.jumpTo) || typeof hostCwd !== 'string') return true
         const itemCwd = sessionCwdOf(byId, item.jumpTo)
         return typeof itemCwd !== 'string' || itemCwd === hostCwd
       }),

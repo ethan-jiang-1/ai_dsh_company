@@ -314,4 +314,25 @@ describe('workspaceFileExists & makeWorkspaceTextReader / asWindowReader（BUG-2
       },
     })).toBe(true)
   })
+
+  // 负例留证 2026-12-20：BUG-812 —— pickCompanySessionTarget 未排除 duty-*，冷启动或点开 duty-* 即劫持主会话并退回单机（红）；
+  //   BUG-828 —— filterLivePendingByWorkspace 过滤掉独立 duty-ws 上的 duty-* 升级提问（红）。
+  it('BUG-812 / BUG-828：pickCompanySessionTarget 排除 duty-*，filterLivePendingByWorkspace 豁免 duty-*', () => {
+    const snap = {
+      byId: {
+        'owner-cfo': { id: 'owner-cfo', cwd: '/ws', updatedAt: 100, retainedBy: {} },
+        'duty-abc-g1': { id: 'duty-abc-g1', cwd: '/duty-ws', updatedAt: 200, retainedBy: { mainView: 1 } },
+      },
+      projectionsBySession: {
+        'owner-cfo': { values: { agentPreset: 'cfo' } },
+        'duty-abc-g1': { values: { agentPreset: 'cfo' } },
+      },
+    }
+    expect(pickCompanySessionTarget(snap)?.id).toBe('owner-cfo')
+    snap.byId['duty-abc-g1'].retainedBy = {} as { mainView: number }
+    expect(pickCompanySessionTarget(snap)?.id).toBe('owner-cfo')
+
+    const live = [{ sessionId: 'duty-abc-g1', cwd: '/duty-ws' }]
+    expect(filterLivePendingByWorkspace(live, snap.byId, '/ws')).toHaveLength(1)
+  })
 })

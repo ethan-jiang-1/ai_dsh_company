@@ -264,6 +264,7 @@ export class CuratedPresetSettingsController {
   readonly store: SnapshotStore<CuratedPresetSettingsState> = createSnapshotStore(INITIAL_SETTINGS_STATE)
   allById: Readonly<Record<string, AgentPresetRowLike>> = {}
   private loading: Promise<void> | undefined
+  private loadSeq = 0
 
   constructor(
     private readonly remote: PresetRosterRemoteLike,
@@ -276,20 +277,24 @@ export class CuratedPresetSettingsController {
     this.store.set({ ...this.store.getSnapshot(), ...patch })
   }
 
-  /** Load or refresh the roster; concurrent calls share one in-flight request. */
-  load(): Promise<void> {
-    this.loading ??= this.readRosterState().finally(() => {
-      this.loading = undefined
+  /** Load or refresh the roster; concurrent calls share one in-flight request unless `force` is set (BUG-829). */
+  load(options?: { readonly force?: boolean }): Promise<void> {
+    if (options?.force !== true && this.loading !== undefined) return this.loading
+    const seq = ++this.loadSeq
+    const task = this.readRosterState(seq).finally(() => {
+      if (this.loadSeq === seq) this.loading = undefined
     })
-    return this.loading
+    this.loading = task
+    return task
   }
 
-  private async readRosterState(): Promise<void> {
+  private async readRosterState(seq: number): Promise<void> {
     if (this.store.getSnapshot().status === 'idle') {
       this.set({ status: 'loading', error: null })
     }
     try {
       const roster = await readRoster(this.remote)
+      if (seq !== this.loadSeq) return
       if (!roster.ok) {
         this.set({ status: 'error', error: roster.error })
         return
@@ -309,6 +314,7 @@ export class CuratedPresetSettingsController {
         defaultId: filtered.defaultId,
       })
     } catch (error) {
+      if (seq !== this.loadSeq) return
       this.set({
         status: 'error',
         error: error instanceof Error ? error.message : String(error),
@@ -330,7 +336,7 @@ export class CuratedPresetSettingsController {
         return
       }
       const response = await settings.update(AGENT_PRESET_SETTINGS_NS, { selectedDefault: id }, undefined)
-      await this.load()
+      await this.load({ force: true })
       if (!response.ok) {
         throw new Error(response.error.message)
       }

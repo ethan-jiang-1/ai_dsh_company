@@ -465,6 +465,53 @@ describe('S1 浮层：子代理命令归并与长选区（BUG-691/692）', () =>
     }
   })
 
+  // 负例留证 2026-12-20：BUG-829 —— 子代理 child-cfo 点「先记一笔」误用自身角色判 isSelfRole，发 /cultivation correct 错投 lead-ceo（红）。
+  it('BUG-829：子代理 child-cfo 点先记一笔时发 /cultivation suggest cfo，不错投给 lead-ceo', async () => {
+    const rt = await createCompanySlotRuntime('zh')
+    try {
+      await rt.runtime.declare({ 'shell.overlay': { kind: 'list', scope: 'root' } })
+      const executed: Array<{ sid: string; line: string }> = []
+      const commandsRemote = {
+        execute: vi.fn(async (sid: SessionId, line: string) => {
+          executed.push({ sid: String(sid), line })
+          return { ok: true as const, value: { result: { kind: 'success' as const, text: 'deferred' } } }
+        }),
+      }
+      Reflect.set(rt.remote, 'commands', commandsRemote)
+      ;(rt.ctx as { provide(name: string, impl: object): void }).provide('remote.commands', commandsRemote)
+      const leadId = await rt.sessions.add({ id: 'lead-ceo' })
+      const childId = await rt.sessions.add({ id: 'child-cfo' })
+      await rt.setSessionProjection('lead-ceo', { agentPreset: 'ceo', subagentCatalog: [{ id: 'child-cfo', mode: 'continuable' }] })
+      await rt.setSessionProjection('child-cfo', { agentPreset: 'cfo' })
+      const coachingStore = createInlineCoachingStore()
+      await rt.mountPlugin((ctx) => {
+        registerWaveS1Ux(ctx, {
+          attention: createAttentionRegistry(),
+          inlineCoachingStore: coachingStore,
+          toastSource: createCompanyToastSource(),
+          openHq: vi.fn(),
+        })
+      })
+      rt.runtime.renderSlot('shell.overlay', {})
+      await act(async () => {
+        coachingStore.open({ sessionId: childId, defaultRole: 'cfo' })
+      })
+      const input = document.body.querySelector('[data-coaching-expectation]') as HTMLInputElement
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, 'Keep margin note')
+        input.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+      const deferBtn = document.body.querySelector('[data-coaching-defer]') as HTMLButtonElement
+      expect(deferBtn).not.toBeNull()
+      await act(async () => { deferBtn.click(); await Promise.resolve(); await Promise.resolve() })
+      const call = executed.at(-1)
+      expect(call?.sid).toBe(String(leadId))
+      expect(call?.line).toContain('/cultivation suggest cfo ')
+    } finally {
+      await rt.dispose()
+    }
+  })
+
   it('2B-2 multi-node：选中远端同事席位时主按钮改为发送规矩建议（/cultivation suggest）', async () => {
     const rt = await createCompanySlotRuntime('zh')
     try {

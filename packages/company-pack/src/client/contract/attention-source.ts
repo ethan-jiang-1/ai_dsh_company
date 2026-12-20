@@ -6,6 +6,7 @@
  */
 import type { ObservableSnapshot } from '@deepseek-ai/dsh-client-store'
 import { mergeAttention, type AttentionItem } from '../../lib/presence/attention.ts'
+import { isDutySessionId } from '../../lib/company/duty-session.ts'
 import {
   historyCandidates,
   readPendingAcrossSessions,
@@ -124,7 +125,10 @@ function pickBaseSessionId(
   excludedIds: ReadonlySet<string>,
   projectionsBySession?: SessionsSnapshotLike['projectionsBySession'],
 ): string | undefined {
-  const entries = Object.values(byId).filter((s): s is NonNullable<typeof s> => s !== undefined && !excludedIds.has(s.id))
+  // BUG-812：duty-* 会话住独立 duty-workspace，不作为扫描兄弟会话的工作区基准。
+  const entries = Object.values(byId).filter((s): s is NonNullable<typeof s> => (
+    s !== undefined && !excludedIds.has(s.id) && !isDutySessionId(s.id)
+  ))
   const main = entries.find(s => (s.retainedBy?.mainView ?? 0) > 0)
   if (main !== undefined) {
     const normalized = normalizeRootSessionId(byId, main.id, excludedIds, projectionsBySession)
@@ -274,7 +278,7 @@ export function createMergedAttentionObservable(options: MergedAttentionSourceOp
       if (item.kind === 'completion' || excludedIds.has(item.jumpTo)) return false
       if (typeof baseCwd !== 'string') return true
       const itemCwd = sessionCwdOf(snapshot.byId, item.jumpTo)
-      if (item.jumpTo.startsWith('duty-')) return item.kind === 'question'
+      if (isDutySessionId(item.jumpTo)) return true
       return typeof itemCwd !== 'string' || itemCwd === baseCwd
     })
   }

@@ -574,3 +574,33 @@ describe('createSwitchableAttentionObservable', () => {
     expect(observed).toEqual([1, 2, 1])
   })
 })
+
+// 负例留证 2026-12-20：BUG-812 —— pickBaseSessionId 未排除 duty-*，打开值班会话时把基准工作区切到 /duty-ws（红）。
+describe('BUG-812: pickBaseSessionId 排除 duty-*', () => {
+  it('duty-* 处于 mainView 时仍以 owner 会话工作区为基准扫描兄弟会话', async () => {
+    const attention = createAttentionRegistry()
+    const sessionsList = createStubSessionsList({
+      byId: {
+        'owner-cfo': { id: 'owner-cfo', cwd: '/ws/company', updatedAt: 10 },
+        'peer-ceo': { id: 'peer-ceo', cwd: '/ws/company', updatedAt: 15 },
+        'duty-abc-g1': { id: 'duty-abc-g1', cwd: '/duty-ws', updatedAt: 20, retainedBy: { mainView: 1 } },
+      },
+    })
+    const scanned: string[] = []
+    const pageHistory = vi.fn<SessionPageFace>(async (req) => {
+      const sid = (req.address as { sessionId: string }).sessionId
+      scanned.push(sid)
+      return okPage([])
+    })
+    const handle = createMergedAttentionObservable({ attention, sessionsList, pageHistory, refreshMs: 0 })
+    const off = handle.observable.subscribe(() => {})
+    try {
+      await new Promise(resolve => setTimeout(resolve, 25))
+      expect(scanned).toContain('owner-cfo')
+      expect(scanned).toContain('peer-ceo')
+    } finally {
+      off()
+      handle.dispose()
+    }
+  })
+})

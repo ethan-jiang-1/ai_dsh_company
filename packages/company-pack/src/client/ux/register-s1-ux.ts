@@ -207,6 +207,7 @@ export function registerWaveS1Ux(ctx: ClientContext, deps: WaveS1Deps): void {
               leadOf(sessionId),
               { language: currentLang },
             ),
+            leadOf,
             toastSource,
             viewerSeatsStore: deps.viewerSeatsStore,
             openWorkshop: deps.openHq === undefined
