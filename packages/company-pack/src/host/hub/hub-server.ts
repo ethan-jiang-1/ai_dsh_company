@@ -157,6 +157,7 @@ async function handle(
   if (path === '/pulse/opt-in' && method === 'POST') {
     const auth = requireSeat(request, store)
     const body = await readJson(request)
+    assertSeatStillValid(auth, store)
     if (typeof body.enabled !== 'boolean') {
       throw new HttpError(400, 'enabled must be boolean')
     }
@@ -210,6 +211,7 @@ async function handle(
   if (path === '/messages' && method === 'POST') {
     const auth = requireSeat(request, store)
     const body = await readJson(request)
+    assertSeatStillValid(auth, store)
     const from = optionalString(body, 'from')
     if (from !== undefined && from !== auth.seat) throw new HttpError(403, 'from does not match the authenticated seat')
     const message = store.claimOrSubscribe({
@@ -224,8 +226,12 @@ async function handle(
   if (path === '/notices' && method === 'POST') {
     const auth = requireSeat(request, store)
     const body = await readJson(request)
+    assertSeatStillValid(auth, store)
     const parentId = optionalString(body, 'parentId')
     const dedupKey = optionalString(body, 'dedupKey')
+    if (dedupKey !== undefined && dedupKey.trim() === '') {
+      throw new HttpError(400, 'dedupKey must not be blank')
+    }
     const message = store.postNotice({
       from: auth.seat,
       to: requireString(body, 'to'),
@@ -243,15 +249,22 @@ async function handle(
     if (requested !== null && requested !== auth.seat) throw new HttpError(403, 'only the authenticated seat inbox is readable')
     const since = queryNonNegativeInt(url.searchParams.get('since'), 'since', 0)
     const wait = Math.min(queryNonNegativeInt(url.searchParams.get('wait'), 'wait', 0), maxWaitMs)
-    const messages = await waitForInbox(store, auth.seat, since, wait, signal)
+    const messages = await waitForInbox(store, auth, since, wait, signal)
     if (signal.aborted) return
+    assertSeatStillValid(auth, store)
     const messagesWithInstance = messages.map(message => ({ ...message, hubInstanceId: store.instanceId }))
-    sendJson(response, 200, { ok: true, messages: messagesWithInstance, cursor: messages.at(-1)?.seq ?? since })
+    sendJson(response, 200, {
+      ok: true,
+      hubInstanceId: store.instanceId,
+      messages: messagesWithInstance,
+      cursor: messages.at(-1)?.seq ?? since,
+    })
     return
   }
   if (path === '/messages/recover' && method === 'POST') {
     const auth = requireSeat(request, store)
     const body = await readJson(request)
+    assertSeatStillValid(auth, store)
     const diagnostic = optionalString(body, 'diagnostic')
     const recovered = store.recoverClaimed(auth.seat, diagnostic)
     sendJson(response, 200, { ok: true, recovered })
@@ -266,20 +279,23 @@ async function handle(
     if (action === '' && method === 'GET') {
       const auth = requireSeat(request, store)
       const wait = Math.min(queryNonNegativeInt(url.searchParams.get('wait'), 'wait', 0), maxWaitMs)
-      const message = await waitForMessage(store, id, auth.seat, wait, signal)
+      const message = await waitForMessage(store, id, auth, wait, signal)
       if (signal.aborted) return
+      assertSeatStillValid(auth, store)
       sendJson(response, 200, { ok: true, message })
       return
     }
     if (action === 'claim' && method === 'POST') {
       const auth = requireSeat(request, store)
       const body = await readJson(request)
+      assertSeatStillValid(auth, store)
       sendJson(response, 200, { ok: true, message: store.claimMessage(id, auth.seat, requireString(body, 'claimToken')) })
       return
     }
     if (action === 'result' && method === 'POST') {
       const auth = requireSeat(request, store)
       const body = await readJson(request)
+      assertSeatStillValid(auth, store)
       const ok = body.ok
       if (typeof ok !== 'boolean') throw new HttpError(400, 'ok must be boolean')
       const text = optionalString(body, 'text')
@@ -294,12 +310,14 @@ async function handle(
     }
     if (action === 'ack' && method === 'POST') {
       const auth = requireSeat(request, store)
+      assertSeatStillValid(auth, store)
       sendJson(response, 200, { ok: true, message: store.ackMessage(id, auth.seat) })
       return
     }
     if (action === 'cancel' && method === 'POST') {
       const auth = requireSeat(request, store)
       const body = await readJson(request)
+      assertSeatStillValid(auth, store)
       const reason = optionalString(body, 'reason') ?? ''
       sendJson(response, 200, { ok: true, message: store.cancelMessage(id, auth.seat, reason) })
       return
@@ -325,6 +343,7 @@ async function handle(
     if (typeof ifMatchHeader !== 'string' || ifMatchHeader.trim() === '') throw new HttpError(400, 'If-Match is required')
     const ifMatch = strictNonNegativeInt(ifMatchHeader, 'If-Match')
     const body = await readJson(request)
+    assertSeatStillValid(auth, store)
     const deleted = body.deleted
     if (deleted !== undefined && typeof deleted !== 'boolean') throw new HttpError(400, 'deleted must be boolean')
     const text = deleted === true
@@ -366,11 +385,27 @@ function requireAdmin(request: IncomingMessage, adminToken: string): void {
   if (!sameSecret(token, adminToken)) throw new HttpError(403, 'admin token required')
 }
 
-function requireSeat(request: IncomingMessage, store: HubStore): { readonly seat: string } {
+interface AuthenticatedSeat {
+  readonly seat: string
+  readonly nodeId: string
+  readonly seatEpoch: number
+  readonly token: string
+}
+
+function requireSeat(request: IncomingMessage, store: HubStore): AuthenticatedSeat {
   const token = requireBearer(request)
   const auth = store.authenticate(token)
   if (auth === undefined) throw new HttpError(401, 'invalid node token')
-  return auth
+  return { seat: auth.seat, nodeId: auth.nodeId, seatEpoch: auth.seatEpoch, token }
+}
+
+/** BUG-805：长轮询与慢请求体完成后写库前复核 token 与 seatEpoch，杜绝吊销后继续泄密或提交。 */
+function assertSeatStillValid(auth: AuthenticatedSeat, store: HubStore): void {
+  const live = store.authenticate(auth.token)
+  if (live === undefined) throw new HttpError(401, 'node token revoked or seatEpoch rotated')
+  if (live.seat !== auth.seat || live.seatEpoch !== auth.seatEpoch) {
+    throw new HttpError(401, 'node token revoked or seatEpoch rotated')
+  }
 }
 
 function sameSecret(left: string, right: string): boolean {
@@ -381,7 +416,7 @@ function sameSecret(left: string, right: string): boolean {
 
 async function waitForInbox(
   store: HubStore,
-  seat: string,
+  auth: AuthenticatedSeat,
   since: number,
   waitMs: number,
   signal: AbortSignal,
@@ -389,7 +424,8 @@ async function waitForInbox(
   const deadline = Date.now() + waitMs
   for (;;) {
     if (signal.aborted) return []
-    const messages = store.listMessages({ seat, since })
+    assertSeatStillValid(auth, store)
+    const messages = store.listMessages({ seat: auth.seat, since })
     const remaining = deadline - Date.now()
     if (messages.length > 0 || remaining <= 0) return messages
     await sleepWithSignal(Math.min(25, remaining), signal)
@@ -399,14 +435,15 @@ async function waitForInbox(
 async function waitForMessage(
   store: HubStore,
   id: string,
-  seat: string,
+  auth: AuthenticatedSeat,
   waitMs: number,
   signal: AbortSignal,
 ): Promise<HubMessageView | undefined> {
   const deadline = Date.now() + waitMs
   for (;;) {
     if (signal.aborted) return undefined
-    const message = store.getMessage(id, seat)
+    assertSeatStillValid(auth, store)
+    const message = store.getMessage(id, auth.seat)
     const remaining = deadline - Date.now()
     if (isTerminal(message.state) || remaining <= 0) return message
     await sleepWithSignal(Math.min(25, remaining), signal)
@@ -419,6 +456,7 @@ function isTerminal(state: HubMessageView['state']): boolean {
 
 const MAX_BODY_BYTES = 2_000_000
 const HARD_DROP_BYTES = 16_000_000
+const BODY_READ_TIMEOUT_MS = 30_000
 
 async function readJson(request: IncomingMessage): Promise<JsonObject> {
   const rawBuf = await new Promise<Buffer>((resolve, reject) => {
@@ -426,10 +464,32 @@ async function readJson(request: IncomingMessage): Promise<JsonObject> {
     let totalBytes = 0
     let tooLarge = false
     let settled = false
+    const timer = setTimeout(() => {
+      if (settled) return
+      settled = true
+      cleanup()
+      reject(new HttpError(408, 'request body timeout'))
+    }, BODY_READ_TIMEOUT_MS)
+    timer.unref()
     const cleanup = (): void => {
+      clearTimeout(timer)
       request.off('data', onData)
       request.off('end', onEnd)
       request.off('error', onError)
+      request.off('aborted', onAborted)
+      request.off('close', onClose)
+    }
+    const onAborted = (): void => {
+      if (settled) return
+      settled = true
+      cleanup()
+      reject(new HttpError(400, 'request aborted'))
+    }
+    const onClose = (): void => {
+      if (settled || request.complete) return
+      settled = true
+      cleanup()
+      reject(new HttpError(400, 'request closed before end'))
     }
     const onError = (err: Error): void => {
       if (settled) return
@@ -469,6 +529,8 @@ async function readJson(request: IncomingMessage): Promise<JsonObject> {
     request.on('data', onData)
     request.on('end', onEnd)
     request.on('error', onError)
+    request.once('aborted', onAborted)
+    request.once('close', onClose)
   })
   const raw = rawBuf.toString('utf8')
   if (raw.trim() === '') return {}

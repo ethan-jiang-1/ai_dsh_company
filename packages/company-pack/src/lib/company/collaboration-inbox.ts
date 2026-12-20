@@ -144,6 +144,13 @@ export interface PendingOwnerAnswerEntry {
   readonly receivedAt: string
 }
 
+export interface OutboundConsultEntry {
+  readonly consultId: string
+  readonly toSeat: string
+  readonly threadKey: string
+  readonly createdAt: string
+}
+
 export interface CollaborationInboxSnapshot {
   readonly v: 1
   readonly lastNoticeSeq: number
@@ -155,6 +162,8 @@ export interface CollaborationInboxSnapshot {
   readonly corrections: readonly DutyCorrectionEntry[]
   readonly pendingOwnerAnswers: readonly PendingOwnerAnswerEntry[]
   readonly seenNoticeIds: readonly string[]
+  /** Outbound Hub consults correlated to prevent unsolicited owner-answer wakes (BUG-807). */
+  readonly outboundConsults?: readonly OutboundConsultEntry[]
   /** Last Hub instance this inbox observed (optional on legacy snapshots). */
   readonly hubInstanceId?: string
 }
@@ -194,10 +203,10 @@ function reqStr(obj: JsonRecord, key: string): string | undefined {
   return typeof val === 'string' && val.trim() !== '' ? val : undefined
 }
 
-/** Decode structured Hub notice envelope; plain text stays backwards-compatible as `owner-answer`. */
+/** Decode structured Hub notice envelope; reject raw plain text without envelope prefix (BUG-807). */
 export function decodeHubNoticePayload(raw: string): HubNoticePayload {
   if (!raw.startsWith(HUB_NOTICE_PREFIX)) {
-    return { kind: 'owner-answer', text: raw }
+    return { kind: 'ignored-invalid', reason: 'missing-envelope-prefix' }
   }
   const jsonText = raw.slice(HUB_NOTICE_PREFIX.length)
   let parsed: unknown
@@ -340,25 +349,52 @@ function inboxByteLength(snapshot: CollaborationInboxSnapshot): number {
   return new TextEncoder().encode(JSON.stringify(snapshot)).byteLength
 }
 
-/** Bound every inbox string and drop oldest rows until the snapshot fits the read-face budget. */
+/** Bound every inbox string and evict from the largest byte-weight bucket (settled rows first; BUG-822). */
 export function boundCollaborationInbox(snapshot: CollaborationInboxSnapshot): CollaborationInboxSnapshot {
   let next = clipInboxStrings(snapshot) as CollaborationInboxSnapshot
+  type BucketKey =
+    | 'dutyAnswered'
+    | 'suggestions'
+    | 'outboundSuggestions'
+    | 'signoffRequests'
+    | 'outboundSignoffs'
+    | 'corrections'
+    | 'pendingOwnerAnswers'
+  const bucketKeys: readonly BucketKey[] = [
+    'suggestions',
+    'outboundSuggestions',
+    'corrections',
+    'dutyAnswered',
+    'outboundSignoffs',
+    'signoffRequests',
+    'pendingOwnerAnswers',
+  ]
+  const isSettled = (bucket: BucketKey, item: unknown): boolean => {
+    if (typeof item !== 'object' || item === null) return false
+    const status = (item as { readonly status?: unknown }).status
+    if (bucket === 'suggestions' || bucket === 'outboundSuggestions') return status === 'adopted' || status === 'rejected'
+    if (bucket === 'signoffRequests' || bucket === 'outboundSignoffs') return status === 'decided'
+    if (bucket === 'dutyAnswered') return status === 'owner-answered' || status === 'corrected'
+    return bucket === 'corrections'
+  }
   while (inboxByteLength(next) > COLLABORATION_INBOX_MAX_BYTES) {
-    const any = next.dutyAnswered.length > 0 || next.suggestions.length > 0
-      || next.outboundSuggestions.length > 0 || next.signoffRequests.length > 0
-      || next.outboundSignoffs.length > 0 || next.corrections.length > 0
-      || next.pendingOwnerAnswers.length > 0
-    if (!any) break
-    next = {
-      ...next,
-      dutyAnswered: next.dutyAnswered.length > 0 ? next.dutyAnswered.slice(1) : next.dutyAnswered,
-      suggestions: next.suggestions.length > 0 ? next.suggestions.slice(1) : next.suggestions,
-      outboundSuggestions: next.outboundSuggestions.length > 0 ? next.outboundSuggestions.slice(1) : next.outboundSuggestions,
-      signoffRequests: next.signoffRequests.length > 0 ? next.signoffRequests.slice(1) : next.signoffRequests,
-      outboundSignoffs: next.outboundSignoffs.length > 0 ? next.outboundSignoffs.slice(1) : next.outboundSignoffs,
-      corrections: next.corrections.length > 0 ? next.corrections.slice(1) : next.corrections,
-      pendingOwnerAnswers: next.pendingOwnerAnswers.length > 0 ? next.pendingOwnerAnswers.slice(1) : next.pendingOwnerAnswers,
+    let targetBucket: BucketKey | undefined
+    let targetBytes = -1
+    for (const key of bucketKeys) {
+      const items = next[key]
+      if (items.length === 0) continue
+      const bytes = new TextEncoder().encode(JSON.stringify(items)).byteLength
+      if (bytes > targetBytes) {
+        targetBytes = bytes
+        targetBucket = key
+      }
     }
+    if (targetBucket === undefined) break
+    const list = next[targetBucket]
+    const settledIdx = list.findIndex(item => isSettled(targetBucket, item))
+    const dropIdx = settledIdx !== -1 ? settledIdx : 0
+    const trimmed = [...list.slice(0, dropIdx), ...list.slice(dropIdx + 1)]
+    next = { ...next, [targetBucket]: trimmed }
   }
   return next
 }
@@ -429,9 +465,11 @@ export function upsertOutboundSuggestion(
 export function applySuggestionReceipt(
   inbox: CollaborationInboxSnapshot,
   receipt: Extract<HubNoticePayload, { readonly kind: 'suggestion-receipt' }>,
+  fromSeat?: string,
 ): CollaborationInboxSnapshot {
+  // BUG-807：仅接受原建议目标席位（item.toSeat === fromSeat）回发的建议回执。
   const updated = inbox.outboundSuggestions.map(item => (
-    item.suggestionId === receipt.suggestionId
+    item.suggestionId === receipt.suggestionId && (fromSeat !== undefined ? item.toSeat === fromSeat : true)
       ? {
         ...item,
         status: receipt.outcome,
@@ -479,7 +517,19 @@ export function upsertOutboundSignoff(
   return { ...inbox, outboundSignoffs: capRecent([...rest, entry]) }
 }
 
-/** A signoff receipt is meaningful to both sides: the signer's request and the requester's outbound record. */
+export function recordOutboundConsult(
+  inbox: CollaborationInboxSnapshot,
+  entry: OutboundConsultEntry,
+): CollaborationInboxSnapshot {
+  const existing = inbox.outboundConsults ?? []
+  const rest = existing.filter(item => item.consultId !== entry.consultId)
+  return { ...inbox, outboundConsults: capRecent([...rest, entry]) }
+}
+
+/**
+ * BUG-807：签核回执仅允许更新发起人的 outboundSignoffs，绝不远程篡改签核人的 signoffRequests，
+ * 且必须来自目标签核席位（fromSeat === item.toSeat 且 role === fromSeat）。
+ */
 export function applySignoffReceipt(
   inbox: CollaborationInboxSnapshot,
   receipt: {
@@ -487,21 +537,20 @@ export function applySignoffReceipt(
     readonly decision: string
     readonly signoffPath: string
     readonly decidedAt: string
+    readonly fromSeat?: string
+    readonly role?: string
   },
 ): CollaborationInboxSnapshot {
   if (receipt.requestId === undefined) return inbox
-  const decided = (item: { readonly requestId: string }) => item.requestId === receipt.requestId
-  const signoffRequests = inbox.signoffRequests.map(item => (
-    decided(item)
-      ? { ...item, status: 'decided' as const, decision: receipt.decision, signoffPath: receipt.signoffPath, decidedAt: receipt.decidedAt }
-      : item
-  ))
+  if (receipt.fromSeat !== undefined && receipt.role !== undefined && receipt.role !== receipt.fromSeat) {
+    return inbox
+  }
   const outboundSignoffs = inbox.outboundSignoffs.map(item => (
-    decided(item)
+    item.requestId === receipt.requestId && (receipt.fromSeat !== undefined ? item.toSeat === receipt.fromSeat : true)
       ? { ...item, status: 'decided' as const, decision: receipt.decision, signoffPath: receipt.signoffPath, decidedAt: receipt.decidedAt }
       : item
   ))
-  return { ...inbox, signoffRequests, outboundSignoffs }
+  return { ...inbox, outboundSignoffs }
 }
 
 export function appendDutyCorrection(
@@ -539,6 +588,7 @@ export function parseCollaborationInboxResult(raw: string | null | undefined): C
   const corrections = parseCorrectionsList(obj.corrections)
   const pendingOwnerAnswers = parsePendingOwnerAnswersList(obj.pendingOwnerAnswers)
   const seenNoticeIds = parseSeenNoticeIds(obj.seenNoticeIds)
+  const outboundConsults = parseOutboundConsultsList(obj.outboundConsults)
   const hubInstanceId = typeof obj.hubInstanceId === 'string' && obj.hubInstanceId !== '' ? obj.hubInstanceId : undefined
   return {
     ok: true,
@@ -553,9 +603,29 @@ export function parseCollaborationInboxResult(raw: string | null | undefined): C
       corrections,
       pendingOwnerAnswers,
       seenNoticeIds,
+      ...(outboundConsults.length === 0 ? {} : { outboundConsults }),
       ...(hubInstanceId === undefined ? {} : { hubInstanceId }),
     }),
   }
+}
+
+function parseOutboundConsultsList(raw: unknown): readonly OutboundConsultEntry[] {
+  if (!Array.isArray(raw)) return []
+  const out: OutboundConsultEntry[] = []
+  for (const item of raw) {
+    const obj = asObj(item)
+    if (obj === null) continue
+    const consultId = reqStr(obj, 'consultId')
+    if (consultId === undefined) continue
+    const toSeat = reqStr(obj, 'toSeat')
+    if (toSeat === undefined) continue
+    const threadKey = reqStr(obj, 'threadKey')
+    if (threadKey === undefined) continue
+    const createdAt = reqStr(obj, 'createdAt')
+    if (createdAt === undefined) continue
+    out.push({ consultId, toSeat, threadKey, createdAt })
+  }
+  return out
 }
 
 export function parseCollaborationInbox(raw: string | null | undefined): CollaborationInboxSnapshot {

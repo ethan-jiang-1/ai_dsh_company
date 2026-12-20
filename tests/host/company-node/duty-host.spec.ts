@@ -176,6 +176,7 @@ vi.mock('../../../packages/company-pack/src/host/company-node/duty-shell.ts', ()
       H.consultCalls += 1
       return H.consultReply ?? { ok: true, text: 'ANSWER', sessionId: 'duty-x' }
     }
+    dispose(): void {}
   },
 }))
 
@@ -191,6 +192,11 @@ vi.mock('../../../packages/company-pack/src/host/company-node/notice-router.ts',
 }))
 
 vi.mock('../../../packages/company-pack/src/host/company-node/collaboration-inbox-store.ts', () => ({
+  readCollaborationInboxState: vi.fn(() => (
+    H.inbox === undefined
+      ? { kind: 'missing' }
+      : { kind: 'ok', snapshot: H.inbox }
+  )),
   updateCollaborationInbox: vi.fn(
     (workspace: string, updater: (current: CollaborationInboxSnapshot) => CollaborationInboxSnapshot) => {
       H.updateCalls.push(workspace)
@@ -395,16 +401,24 @@ describe('duty-host S1 组合层', () => {
     await workerOptions.consult({ consultId: 'c-3', from: 'ceo', to: 'cfo', threadKey: 't1', prompt: 'q3' })
     H.updateThrows = false
 
-    // notice → route → deliverOwnerAnswerNotice (agent missing then present)
+    // notice → route → deliverOwnerAnswerNotice (BUG-807: correlated only; drop duty-* and uncorrelated)
     const hubMessage = {
-      id: 'n-1', seq: 1, fromSeat: 'ceo', toSeat: 'cfo', threadKey: 't1', kind: 'notice',
+      id: 'n-1', seq: 1, fromSeat: 'ceo', toSeat: 'cfo', threadKey: 't1', parentId: 'c-out-1', kind: 'notice',
       state: 'sent', body: 'B', createdAt: 1, updatedAt: 1,
+    }
+    H.inbox = {
+      ...(H.inbox ?? EMPTY_COLLABORATION_INBOX),
+      outboundConsults: [{ consultId: 'c-out-1', toSeat: 'ceo', threadKey: 't1', createdAt: '2026-12-20T00:00:00Z' }],
     }
     H.routeDeliver = true
     await workerOptions.notice(hubMessage)
     expect(H.routeInputs.length).toBe(1)
     const followup = vi.fn()
     H.agentBySession.set('t1', { followup })
+    await workerOptions.notice({ ...hubMessage, parentId: undefined })
+    await workerOptions.notice({ ...hubMessage, parentId: 'unknown-consult' })
+    await workerOptions.notice({ ...hubMessage, threadKey: 'duty-evil-g1' })
+    expect(followup).not.toHaveBeenCalled()
     await workerOptions.notice(hubMessage)
     expect(followup).toHaveBeenCalledOnce()
     workerOptions.onError(new Error('worker failed'))

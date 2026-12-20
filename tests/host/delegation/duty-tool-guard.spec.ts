@@ -64,8 +64,10 @@ async function mountDutyGuardHost() {
   }
 }
 
-describe('duty_session tool guard (BUG-756)', () => {
-  it('BUG-756：duty 的 ask_user_question 只允许省略 timeout 或 1..120 秒；owner 仍可用 -1', async () => {
+describe('duty_session tool guard (BUG-756 / BUG-808)', () => {
+  // 负例留证 2026-12-20：BUG-808 —— Host 级单调守卫只检查 `ask_user_question`（且上限 120s/允许省略），
+  //   外部/Web UI 恢复 `duty-*` 会话后可直接调用 `write`/`web_fetch`/`subagent`/`vp_cmo` 等全量工具（红）。
+  it('BUG-756 / BUG-808：duty 统一 1..60s 必填 timeout 且 Host 守卫拒非白名单工具；owner 不受影响', async () => {
     const host = await mountDutyGuardHost()
     const owner = await host.createAgent('owner-ask-756')
     const duty = await host.createAgent('duty-ask-756-g1')
@@ -74,18 +76,26 @@ describe('duty_session tool guard (BUG-756)', () => {
     expect(ownerUnlimited.isError).toBe(false)
     expect(host.executed()).toBe(1)
 
-    for (const timeout of [-1, 0, 121, 1.5]) {
+    for (const args of [{}, { timeout: -1 }, { timeout: 0 }, { timeout: 61 }, { timeout: 120 }, { timeout: 1.5 }]) {
       const before = host.executed()
-      const result = await host.invoke(duty, { timeout })
-      expect(result.isError, `timeout=${String(timeout)}`).toBe(true)
-      expect(host.executed(), `timeout=${String(timeout)}`).toBe(before)
+      const result = await host.invoke(duty, args)
+      expect(result.isError, JSON.stringify(args)).toBe(true)
+      expect(host.executed(), JSON.stringify(args)).toBe(before)
     }
 
-    for (const args of [{}, { timeout: 1 }, { timeout: 120 }]) {
+    for (const args of [{ timeout: 1 }, { timeout: 60 }]) {
       const before = host.executed()
       const result = await host.invoke(duty, args)
       expect(result.isError, JSON.stringify(args)).toBe(false)
       expect(host.executed(), JSON.stringify(args)).toBe(before + 1)
     }
+
+    const { dutyToolDenyReason } = await import('../../../packages/company-pack/src/host/delegation/duty-tool-guard.ts')
+    for (const blocked of ['write', 'edit', 'web_fetch', 'subagent', 'vp_cmo', 'schedule_create', 'present', 'mcp__playwright-mcp__browser_evaluate']) {
+      expect(dutyToolDenyReason({ name: blocked, agent: { session: { id: 'duty-resumed-g1' } } }), blocked).toBeDefined()
+      expect(dutyToolDenyReason({ name: blocked, agent: { session: { header: { id: 'duty-header-g1' } } } }), `${blocked}:header`).toBeDefined()
+      expect(dutyToolDenyReason({ name: blocked, agent: { session: { id: 'owner-normal' } } }), `${blocked}:owner`).toBeUndefined()
+    }
+    expect(dutyToolDenyReason({ name: 'read', agent: { session: { id: 'duty-resumed-g1' } } })).toBeUndefined()
   })
 })

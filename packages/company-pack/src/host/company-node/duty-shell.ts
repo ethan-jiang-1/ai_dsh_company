@@ -110,6 +110,8 @@ export class DutyShell {
   private readonly timeoutMs: number
   private readonly maxConcurrent: number
   private readonly threadTails = new Map<string, Promise<void>>()
+  private readonly ownerAnswerStops = new Set<() => void>()
+  private disposed = false
   private active = 0
   private readonly slots: Array<() => void> = []
 
@@ -117,6 +119,13 @@ export class DutyShell {
     this.generations = new DutyGenerationBook(options.archivedIds)
     this.timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS
     this.maxConcurrent = options.maxConcurrent ?? DEFAULT_MAX_CONCURRENT
+  }
+
+  /** Dispose all lingering owner-answer session listeners (BUG-823 / HMR safety). */
+  dispose(): void {
+    this.disposed = true
+    for (const cleanup of [...this.ownerAnswerStops]) cleanup()
+    this.ownerAnswerStops.clear()
   }
 
   async consult(input: DutyConsultInput): Promise<DutyConsultReply> {
@@ -200,51 +209,67 @@ export class DutyShell {
     sessionId: SessionId,
     generation: number,
   ): void {
+    if (this.disposed) return
     if (this.options.onOwnerAnswer === undefined) return
     const pending = new Set(callIds)
+    const activeTrackers = new Map<string, { readonly tracker: DutyConsultTracker; readonly answerCallId: string }>()
     let activeTurn: number | undefined
-    let tracker: DutyConsultTracker | undefined
-    let answerCallId: string | undefined
-    const stop = agent.onEvent((event) => {
+    const state: { cleaned: boolean; rawStop?: () => void } = { cleaned: false }
+    const cleanup = (): void => {
+      if (state.cleaned) return
+      state.cleaned = true
+      this.ownerAnswerStops.delete(cleanup)
+      state.rawStop?.()
+    }
+    const rawStop = agent.onEvent((event) => {
       if (event.type === 'turn/start') {
         activeTurn = event.turn
       }
       if (event.type === 'user/message' && event.questionReplyCallId !== undefined && pending.has(event.questionReplyCallId)) {
-        pending.delete(event.questionReplyCallId)
-        answerCallId = event.questionReplyCallId
-        tracker = new DutyConsultTracker(event.id)
+        const replyCallId = event.questionReplyCallId
+        pending.delete(replyCallId)
+        const tracker = new DutyConsultTracker(event.id)
         if (activeTurn !== undefined) tracker.observe({ type: 'turn/start', turn: activeTurn })
         tracker.observe(event)
+        activeTrackers.set(replyCallId, { tracker, answerCallId: replyCallId })
         return
       }
-      if (tracker === undefined) return
-      const outcome = tracker.observe(event)
-      if (outcome === undefined) return
-      const reply = this.replyFromOutcome(outcome, sessionId, generation)
-      tracker = undefined
-      const answer: DutyOwnerAnswer = {
-        consultId: input.consultId,
-        from: input.from,
-        to: input.to,
-        threadKey: input.threadKey,
-        sessionId: String(sessionId),
-        generation,
-        ...(answerCallId === undefined ? {} : { questionCallId: answerCallId }),
-        ok: reply.ok,
-        ...(reply.text === undefined ? {} : { text: reply.text }),
-        ...(reply.failure === undefined ? {} : { failure: reply.failure }),
-        ...(reply.diagnostic === undefined ? {} : { diagnostic: reply.diagnostic }),
-      }
-      try {
-        const reported = this.options.onOwnerAnswer?.(answer)
-        if (reported !== undefined) {
-          void Promise.resolve(reported).catch(() => { /* intentional-fallback: relay errors never break the duty session */ })
+      if (activeTrackers.size === 0) return
+      for (const [key, entry] of [...activeTrackers.entries()]) {
+        const outcome = entry.tracker.observe(event)
+        if (outcome === undefined) continue
+        activeTrackers.delete(key)
+        const reply = this.replyFromOutcome(outcome, sessionId, generation)
+        const answer: DutyOwnerAnswer = {
+          consultId: input.consultId,
+          from: input.from,
+          to: input.to,
+          threadKey: input.threadKey,
+          sessionId: String(sessionId),
+          generation,
+          questionCallId: entry.answerCallId,
+          ok: reply.ok,
+          ...(reply.text === undefined ? {} : { text: reply.text }),
+          ...(reply.failure === undefined ? {} : { failure: reply.failure }),
+          ...(reply.diagnostic === undefined ? {} : { diagnostic: reply.diagnostic }),
         }
-      } catch {
-        /* intentional-fallback: a relay failure must not break the duty session or its next owner turn */
+        try {
+          const reported = this.options.onOwnerAnswer?.(answer)
+          if (reported !== undefined) {
+            void Promise.resolve(reported).catch(() => { /* intentional-fallback: relay errors never break the duty session */ })
+          }
+        } catch {
+          /* intentional-fallback: a relay failure must not break the duty session or its next owner turn */
+        }
       }
-      if (pending.size === 0) stop()
+      if (pending.size === 0 && activeTrackers.size === 0) cleanup()
     })
+    state.rawStop = rawStop
+    if (state.cleaned) {
+      rawStop()
+    } else {
+      this.ownerAnswerStops.add(cleanup)
+    }
   }
 
   private async waitForOutcome(

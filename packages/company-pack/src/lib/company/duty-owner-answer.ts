@@ -32,10 +32,12 @@ export function ownerAnswerOrigin(
   if (askIndex < 0) return undefined
   for (let i = askIndex - 1; i >= 0; i -= 1) {
     const event = events[i]
+    // BUG-823：遇到 turn/end 或普通非 consult 用户消息立即终止回溯，避免私人问题串回旧 consult。
+    if (event?.type === 'turn/end') return undefined
     if (event?.type !== 'user/message') continue
     const data = isRecord(event.data) ? event.data : undefined
     const source = isRecord(data?.source) ? data.source : undefined
-    if (source?.kind !== 'company-consult') continue
+    if (source?.kind !== 'company-consult') return undefined
     if (typeof source.from !== 'string' || typeof source.threadKey !== 'string' || typeof source.consultId !== 'string') {
       return undefined
     }
@@ -49,6 +51,11 @@ export function dutyNeedsOwnerText(text: string): boolean {
   const flat = text.replace(/\s+/gu, ' ').trim()
   if (flat === '') return false
   if (/(?:无需|不需要|不用|不必)[^。\n]{0,8}(?:本人|owner)/iu.test(flat)) return false
+  // BUG-823：排除过去时确认分句（如“已记录 CFO 本人批准…”），但不得吞掉含待办指示词的分句（如“已收到请求，需要 CFO 本人批准。”）。
+  const hasPendingCue = /(?:需要?|请|待|等|由|交|向|仍需|还需|尚需|等待)[^。\n，；,;]{0,18}(?:本人|owner)/iu.test(flat)
+  if (!hasPendingCue && /(?:已|已经)(?:记录|保存|确认|批准|签核|拍板|完成|收到|回复)[^。\n，；,;]{0,18}(?:本人|owner)/iu.test(flat)) {
+    return false
+  }
   return /(?:需要?|请|待|等|由|交|向)[^。\n]{0,18}(?:本人|owner)[^。\n]{0,28}(?:签核|决定|确认|批准|拍板|作答|处理|指示|回复|保存|写入?|补充?)/iu.test(flat)
     || /(?:本人|owner)[^。\n]{0,12}(?:决定|签核|确认|批准|拍板|作答|处理)/iu.test(flat)
 }
@@ -66,6 +73,9 @@ export function ownerTextFallbackOrigin(events: readonly DutyOwnerAnswerEventLik
         && typeof source.threadKey === 'string'
         && typeof source.consultId === 'string') {
         origin = { from: source.from, threadKey: source.threadKey, consultId: source.consultId }
+      } else {
+        // BUG-823：普通非 consult 用户轮次清空旧 origin，杜绝私人后续讨论外泄给远端席位。
+        origin = undefined
       }
       lastText = undefined
       continue

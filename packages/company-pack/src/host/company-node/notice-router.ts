@@ -17,6 +17,7 @@ import {
   upsertIncomingSuggestion,
   upsertSignoffRequest,
 } from '../../lib/company/collaboration-inbox.ts'
+import { isDutySessionId } from '../../lib/company/duty-session.ts'
 import { RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
 import { nodeCultivationStorage } from '../cultivation/cultivation-storage.ts'
 import type { HubMessageView } from '../hub/hub-store.ts'
@@ -50,7 +51,17 @@ export function routeIncomingHubNotice(input: RouteHubNoticeInput): boolean {
       updateCollaborationInbox(input.workspace, current => current.hubInstanceId === epoch
         ? current
         : { ...current, hubInstanceId: epoch, seenNoticeIds: [], lastNoticeSeq: 0 })
-    } else if (state.kind === 'ok' && noticeAlreadySeen(state.snapshot, input.message.id)) {
+    } else if (
+      state.kind === 'ok'
+      && (
+        // BUG-810：同 hubInstanceId 下用单调 lastNoticeSeq 防 >2000 窗口滑出后雪崩重放，并保留 seenNoticeIds 双保险。
+        (epoch !== undefined
+          && state.snapshot.hubInstanceId === epoch
+          && Number.isSafeInteger(input.message.seq)
+          && input.message.seq <= state.snapshot.lastNoticeSeq)
+        || noticeAlreadySeen(state.snapshot, input.message.id)
+      )
+    ) {
       return true
     }
   }
@@ -71,7 +82,16 @@ function routeIncomingHubNoticeInner(input: RouteHubNoticeInput, hasWorkspace: b
   }
 
   if (payload.kind === 'owner-answer') {
-    const delivered = input.deliverOwnerAnswer(message, payload.text) !== false
+    const consultId = (payload.consultId ?? message.parentId)?.trim() ?? ''
+    // BUG-807：禁止唤醒 duty-* 目标或缺少 consultId 关联的 owner-answer 通知。
+    if (isDutySessionId(message.threadKey) || consultId === '') {
+      if (hasWorkspace) {
+        updateCollaborationInbox(workspace, current => advanceNoticeSeq(current, message.seq, message.id))
+      }
+      return
+    }
+    const correlatedMsg: HubMessageView = message.parentId === undefined ? { ...message, parentId: consultId } : message
+    const delivered = input.deliverOwnerAnswer(correlatedMsg, payload.text) !== false
     if (hasWorkspace) {
       updateCollaborationInbox(workspace, (current) => {
         const next = delivered
@@ -82,7 +102,7 @@ function routeIncomingHubNoticeInner(input: RouteHubNoticeInput, hasWorkspace: b
             fromSeat: message.fromSeat,
             threadKey: message.threadKey,
             text: payload.text,
-            ...(payload.consultId === undefined ? {} : { consultId: payload.consultId }),
+            consultId,
             ...(payload.dutySessionId === undefined ? {} : { dutySessionId: payload.dutySessionId }),
             receivedAt: nowIso,
           })
@@ -121,7 +141,8 @@ function routeIncomingHubNoticeInner(input: RouteHubNoticeInput, hasWorkspace: b
         expectation: payload.expectation,
         body: payload.body,
         ...(payload.work !== undefined ? { work: payload.work } : {}),
-        chairmanPinned: payload.chairmanPinned === true,
+        // BUG-807：仅 CEO 席位可置顶董事长建议，其余席位一律强制 false。
+        chairmanPinned: message.fromSeat === 'ceo' && payload.chairmanPinned === true,
         localRecordId,
         status: 'open',
         createdAt: nowIso,
@@ -134,7 +155,7 @@ function routeIncomingHubNoticeInner(input: RouteHubNoticeInput, hasWorkspace: b
 
   if (payload.kind === 'suggestion-receipt') {
     updateCollaborationInbox(workspace, current => advanceNoticeSeq(
-      applySuggestionReceipt(current, payload),
+      applySuggestionReceipt(current, payload, message.fromSeat),
       message.seq,
       message.id,
     ))
@@ -168,6 +189,8 @@ function routeIncomingHubNoticeInner(input: RouteHubNoticeInput, hasWorkspace: b
         decision: payload.decision,
         signoffPath: payload.path,
         decidedAt: payload.decidedAt,
+        fromSeat: message.fromSeat,
+        role: payload.role,
       }),
       message.seq,
       message.id,
@@ -190,16 +213,25 @@ function routeIncomingHubNoticeInner(input: RouteHubNoticeInput, hasWorkspace: b
 }
 
 
+const PENDING_OWNER_ANSWER_TTL_MS = 7 * 24 * 60 * 60 * 1000
+
 /** Retry persisted owner-answer notices once the requester session is live again. */
 export function deliverPendingOwnerAnswers(input: {
   readonly workspace: string
   readonly deliverOwnerAnswer: (message: HubMessageView, text: string) => void | boolean
+  readonly nowMs?: number
 }): number {
   if (input.workspace.trim() === '') return 0
   const state = readCollaborationInboxState(input.workspace)
   if (state.kind !== 'ok') return 0
-  const delivered = new Set<string>()
+  const nowMs = input.nowMs ?? Date.now()
+  let deliveredCount = 0
   for (const entry of state.snapshot.pendingOwnerAnswers) {
+    const receivedMs = Date.parse(entry.receivedAt)
+    if (Number.isFinite(receivedMs) && nowMs - receivedMs > PENDING_OWNER_ANSWER_TTL_MS) {
+      updateCollaborationInbox(input.workspace, current => dropPendingOwnerAnswers(current, new Set([entry.hubMessageId])))
+      continue
+    }
     const message: HubMessageView = {
       id: entry.hubMessageId,
       seq: entry.seq,
@@ -209,13 +241,21 @@ export function deliverPendingOwnerAnswers(input: {
       kind: 'notice',
       state: 'sent',
       body: entry.text,
+      ...(entry.consultId === undefined ? {} : { parentId: entry.consultId }),
       createdAt: 0,
       updatedAt: 0,
     }
-    if (input.deliverOwnerAnswer(message, entry.text) !== false) delivered.add(entry.hubMessageId)
+    // BUG-822：逐条隔离异常并立刻落盘剔除已投递项，避免后续条目报错导致前序会话每 3s 重复唤醒。
+    let ok = false
+    try {
+      ok = input.deliverOwnerAnswer(message, entry.text) !== false
+    } catch {
+      ok = false
+    }
+    if (ok) {
+      updateCollaborationInbox(input.workspace, current => dropPendingOwnerAnswers(current, new Set([entry.hubMessageId])))
+      deliveredCount += 1
+    }
   }
-  if (delivered.size > 0) {
-    updateCollaborationInbox(input.workspace, current => dropPendingOwnerAnswers(current, delivered))
-  }
-  return delivered.size
+  return deliveredCount
 }

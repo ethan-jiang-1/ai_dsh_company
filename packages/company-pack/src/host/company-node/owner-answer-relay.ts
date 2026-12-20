@@ -16,7 +16,7 @@ import {
   type DutyOwnerAnswerOrigin,
 } from '../../lib/company/duty-owner-answer.ts'
 import { isRecord } from '../../lib/shared/guards.ts'
-import { upsertDutyAnsweredEntry } from '../../lib/company/collaboration-inbox.ts'
+import { encodeHubNoticePayload, upsertDutyAnsweredEntry } from '../../lib/company/collaboration-inbox.ts'
 import { updateCollaborationInbox } from './collaboration-inbox-store.ts'
 import { postHubNoticeDurably } from './hub-duty.ts'
 import type { CompanyHubFetch } from './provider.ts'
@@ -44,11 +44,15 @@ export interface OwnerAnswerRelayOptions {
   readonly workspace?: string
 }
 
+interface ActiveRelayTracker {
+  readonly tracker: DutyConsultTracker
+  readonly origin: DutyOwnerAnswerOrigin
+  readonly questionCallId: string
+}
+
 interface RelayState {
   turn?: number
-  tracker?: DutyConsultTracker
-  origin?: DutyOwnerAnswerOrigin
-  questionCallId?: string
+  readonly active: Map<string, ActiveRelayTracker>
 }
 
 /** Watch all live duty sessions for late owner-answer turns and post a Hub notice. */
@@ -57,8 +61,11 @@ export function startOwnerAnswerRelay(options: OwnerAnswerRelayOptions): () => v
   const stop = options.subscribe((session, event) => {
     const id = session.id
     if (!id.startsWith('duty-')) return
-    const state = sessions.get(id) ?? {}
-    sessions.set(id, state)
+    let state = sessions.get(id)
+    if (state === undefined) {
+      state = { active: new Map<string, ActiveRelayTracker>() }
+      sessions.set(id, state)
+    }
     const mapped = mapRelayEvent(event)
     if (mapped === undefined) return
     if (mapped.type === 'turn/start') {
@@ -84,53 +91,57 @@ export function startOwnerAnswerRelay(options: OwnerAnswerRelayOptions): () => v
         const tracker = new DutyConsultTracker(mapped.id)
         tracker.observe({ type: 'turn/start', turn: state.turn })
         tracker.observe(mapped)
-        state.tracker = tracker
-        state.origin = origin
-        state.questionCallId = answerKey
+        state.active.set(answerKey, { tracker, origin, questionCallId: answerKey })
       }
       return
     }
-    if (state.tracker === undefined) return
-    const outcome = state.tracker.observe(mapped)
-    if (outcome === undefined) return
-    const origin = state.origin
-    const questionCallId = state.questionCallId
-    delete state.tracker
-    delete state.origin
-    delete state.questionCallId
-    if (origin === undefined) return
-    if (questionCallId === undefined) return
-    const body = ownerAnswerBody(options.seat, outcome)
-    if (options.workspace !== undefined && options.workspace.trim() !== '') {
-      try {
-        updateCollaborationInbox(options.workspace, (current) => {
-          const prev = current.dutyAnswered.find(item => item.consultId === origin.consultId)
-          return upsertDutyAnsweredEntry(current, {
-            consultId: origin.consultId,
+    if (state.active.size === 0) return
+    const finished: ActiveRelayTracker[] = []
+    for (const [key, item] of state.active) {
+      const outcome = item.tracker.observe(mapped)
+      if (outcome !== undefined) {
+        state.active.delete(key)
+        finished.push({ ...item })
+        const body = ownerAnswerBody(options.seat, outcome)
+        if (options.workspace !== undefined && options.workspace.trim() !== '') {
+          try {
+            updateCollaborationInbox(options.workspace, (current) => {
+              const prev = current.dutyAnswered.find(row => row.consultId === item.origin.consultId)
+              return upsertDutyAnsweredEntry(current, {
+                consultId: item.origin.consultId,
+                dutySessionId: id,
+                fromSeat: item.origin.from,
+                threadKey: item.origin.threadKey,
+                promptSummary: prev?.promptSummary ?? '',
+                replySummary: body.replace(/\s+/g, ' ').trim().slice(0, 240),
+                status: 'owner-answered',
+                updatedAt: new Date().toISOString(),
+              })
+            })
+          } catch (error) {
+            options.onError?.(error)
+          }
+        }
+        // BUG-807：owner-answer 必须使用 dsh-notice:v1: 信封编码并携带 consultId 与 dutySessionId。
+        void postHubNoticeDurably({
+          workspace: options.workspace ?? '',
+          hubUrl: options.hubUrl,
+          token: options.token,
+          to: item.origin.from,
+          threadKey: item.origin.threadKey,
+          body: encodeHubNoticePayload({
+            kind: 'owner-answer',
+            text: body,
+            consultId: item.origin.consultId,
             dutySessionId: id,
-            fromSeat: origin.from,
-            threadKey: origin.threadKey,
-            promptSummary: prev?.promptSummary ?? '',
-            replySummary: body.replace(/\s+/g, ' ').trim().slice(0, 240),
-            status: 'owner-answered',
-            updatedAt: new Date().toISOString(),
-          })
-        })
-      } catch (error) {
-        options.onError?.(error)
+          }),
+          parentId: item.origin.consultId,
+          dedupKey: `owner-answer:${item.origin.consultId}:${item.questionCallId}`,
+          ...(options.fetchImpl === undefined ? {} : { fetchImpl: options.fetchImpl }),
+        }).catch((error: unknown) => { options.onError?.(error) })
       }
     }
-    void postHubNoticeDurably({
-      workspace: options.workspace ?? '',
-      hubUrl: options.hubUrl,
-      token: options.token,
-      to: origin.from,
-      threadKey: origin.threadKey,
-      body,
-      parentId: origin.consultId,
-      dedupKey: `owner-answer:${origin.consultId}:${questionCallId}`,
-      ...(options.fetchImpl === undefined ? {} : { fetchImpl: options.fetchImpl }),
-    }).catch((error: unknown) => { options.onError?.(error) })
+    void finished
   })
   return () => {
     stop()

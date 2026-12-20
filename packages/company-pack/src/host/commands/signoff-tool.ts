@@ -22,14 +22,21 @@ import {
 } from '../../lib/company/collaboration-inbox.ts'
 import { isRoleId } from '../../lib/shared/role-copy.ts'
 import { readCollaborationInbox, updateCollaborationInbox } from '../company-node/collaboration-inbox-store.ts'
-import { requestSignoffAmbiguousPair, requestSignoffStalePair } from '../company-node/collaboration-copy.ts'
+import {
+  requestSignoffAmbiguousPair,
+  requestSignoffStalePair,
+  signoffPreservedApprovedPair,
+  signoffSubagentBlockedPair,
+} from '../company-node/collaboration-copy.ts'
+import { delegationDepthOf } from '../delegation/seat.ts'
 import { postHubNoticeDurably } from '../company-node/hub-duty.ts'
 import type { CompanyHubFetch } from '../company-node/provider.ts'
 import type { CompanyLanguageState } from '../language/company-language.ts'
 import { composedPresetOf } from '../prompt/handbook.ts'
 import { registerLocalizedRegistration } from './localized-command.ts'
 import { renderJsonToolResult, sanitizeToolContentFinalizer } from '../fs/tool-output-sanitizer.ts'
-import { writeCompanyAtomic } from '../run-bundle/company-root.ts'
+import { readCompanyText, writeCompanyAtomic } from '../run-bundle/company-root.ts'
+import { targetWorkspaceWriteBlockReason } from '../run-bundle/bundle-manifest.ts'
 import { resolveCompanySessionRoot } from '../workspace/session-company-root.ts'
 
 export interface SignoffHubCollaboration {
@@ -44,11 +51,50 @@ function optionalCallId<T>(exec: { readonly callId?: T }): { readonly callId?: T
 }
 
 function sessionIdOf(agent: unknown): string {
-  const session = (agent as { readonly session?: { readonly id?: unknown } } | undefined)?.session
-  return typeof session?.id === 'string' ? session.id : ''
+  const session = (agent as {
+    readonly session?: { readonly id?: unknown; readonly header?: { readonly id?: unknown } }
+  } | undefined)?.session
+  if (typeof session?.id === 'string') return session.id
+  return typeof session?.header?.id === 'string' ? session.header.id : ''
 }
 
-async function recentUserMessageTexts(agent: unknown): Promise<readonly string[]> {
+function sessionHeaderCwd(agent: unknown): string | undefined {
+  const header = (agent as {
+    readonly session?: { readonly header?: { readonly cwd?: unknown } }
+  } | undefined)?.session?.header
+  return typeof header?.cwd === 'string' && header.cwd.trim() !== '' ? header.cwd : undefined
+}
+
+function isDelegatedSubagent(agent: unknown): boolean {
+  const target = agent as {
+    readonly ctx?: Context
+    readonly delegationDepth?: unknown
+    readonly options?: { readonly subagentDepth?: number | string }
+    readonly session?: {
+      readonly header?: {
+        readonly origin?: unknown
+        readonly parentSession?: unknown
+        readonly delegationDepth?: unknown
+      }
+    }
+  } | undefined
+  if (target?.session?.header?.origin === 'subagent') return true
+  const parentSession = target?.session?.header?.parentSession
+  if (typeof parentSession === 'string' && parentSession.trim() !== '') return true
+  if (typeof target?.delegationDepth === 'number' && target.delegationDepth > 0) return true
+  if (target?.ctx !== undefined) {
+    return delegationDepthOf({
+      ctx: target.ctx,
+      ...(target.session === undefined ? {} : { session: target.session }),
+      ...(target.options === undefined ? {} : { options: target.options }),
+    }) > 0
+  }
+  const headerDepth = target?.session?.header?.delegationDepth
+  return typeof headerDepth === 'number' && headerDepth > 0
+}
+
+/** BUG-817：只取当前最新一轮 user/message 文本，不回扫前 8 轮旧消息携带的历史 requestId。 */
+async function latestUserTurnTexts(agent: unknown): Promise<readonly string[]> {
   const session = (agent as {
     readonly session?: { readonly readEvents?: () => Promise<readonly unknown[]> }
   } | undefined)?.session
@@ -61,7 +107,7 @@ async function recentUserMessageTexts(agent: unknown): Promise<readonly string[]
     return []
   }
   const texts: string[] = []
-  for (let i = events.length - 1; i >= 0 && texts.length < 8; i -= 1) {
+  for (let i = events.length - 1; i >= 0; i -= 1) {
     const ev = events[i] as { readonly type?: unknown; readonly data?: unknown } | undefined
     if (ev?.type !== 'user/message') continue
     const data = ev.data as { readonly content?: unknown; readonly text?: unknown } | undefined
@@ -72,6 +118,7 @@ async function recentUserMessageTexts(agent: unknown): Promise<readonly string[]
         if (typeof part?.text === 'string') texts.push(part.text)
       }
     }
+    if (texts.length > 0) break
   }
   return texts
 }
@@ -91,7 +138,11 @@ function matchOpenSignoffRequest(
   const open = requests.filter(item => item.status === 'open')
   if (requestId !== undefined) {
     const entry = open.find(item => item.requestId === requestId)
-    return entry === undefined ? { kind: 'stale-request-id' } : { kind: 'matched', entry }
+    if (entry === undefined) return { kind: 'stale-request-id' }
+    if (slug !== undefined && entry.deliverableSlug !== undefined && entry.deliverableSlug !== slug) {
+      return { kind: 'stale-request-id' }
+    }
+    return { kind: 'matched', entry }
   }
   const normalizedLine = line.trim()
   if (slug !== undefined) {
@@ -186,6 +237,45 @@ export function registerSignoffTool(ctx: Context, options: {
       if (exec.agent === undefined) {
         return { decision: 'unavailable', note: text('审批请求需要发起会话（agent）上下文。', 'A sign-off request needs the originating agent session context.') }
       }
+      // BUG-817：子代理默认 approvalPolicy='never'，禁止代人类签核或覆写既有批准。
+      if (isDelegatedSubagent(exec.agent)) {
+        const pair = signoffSubagentBlockedPair()
+        return { decision: 'unavailable', note: text(pair.zh, pair.en) }
+      }
+      const role = composedPresetOf(exec.agent.ctx) ?? ''
+      const isDuty = sessionIdOf(exec.agent).startsWith('duty-')
+      const rawCwd = sessionHeaderCwd(exec.agent)
+      const root = isRoleId(role) && !isDuty
+        ? resolveCompanySessionRoot({
+          ...(rawCwd === undefined ? {} : { cwd: rawCwd }),
+          bootWorkspace: options.workspace,
+        }).root
+        : undefined
+      if (root !== undefined) {
+        const blocked = targetWorkspaceWriteBlockReason(root)
+        if (blocked !== null) {
+          return { decision: 'unavailable', note: text(blocked.zh, blocked.en) }
+        }
+      }
+      let extractedSlug: string | undefined
+      let matched: SignoffRequestEntry | undefined
+      if (root !== undefined) {
+        const inbox = readCollaborationInbox(root)
+        const recentTexts = await latestUserTurnTexts(exec.agent)
+        extractedSlug = extractSignoffDeliverableSlug(
+          args.line,
+          args.summary,
+          args.detail,
+          ...recentTexts,
+        )
+        const requestId = extractSignoffRequestId(args.line, args.summary, args.detail, ...recentTexts)
+        const match = matchOpenSignoffRequest(inbox.signoffRequests, args.line, extractedSlug, requestId)
+        if (match.kind === 'ambiguous' || match.kind === 'stale-request-id') {
+          const pair = match.kind === 'ambiguous' ? requestSignoffAmbiguousPair() : requestSignoffStalePair()
+          return { decision: 'request-unmatched', note: text(pair.zh, pair.en) }
+        }
+        matched = match.kind === 'matched' ? match.entry : undefined
+      }
       const decision = await ctx.approval.request({
         agent: exec.agent,
         toolName: 'request_signoff',
@@ -198,31 +288,18 @@ export function registerSignoffTool(ctx: Context, options: {
         signal: exec.signal,
       })
       const note = signoffDecisionNote(decision, text)
-      const role = composedPresetOf(exec.agent.ctx) ?? ''
-      if (!isRoleId(role)) return { decision, note }
-      if (sessionIdOf(exec.agent).startsWith('duty-')) return { decision, note }
-      const root = resolveCompanySessionRoot({
-        bootWorkspace: options.workspace,
-      }).root
-      if (root === undefined) return { decision, note }
+      if (!isRoleId(role) || isDuty || root === undefined) return { decision, note }
+      if (decision === 'cancelled' || decision === 'unavailable') return { decision, note }
       const decidedAt = new Date().toISOString()
-      const inbox = readCollaborationInbox(root)
-      const recentTexts = await recentUserMessageTexts(exec.agent)
-      const extractedSlug = extractSignoffDeliverableSlug(
-        args.line,
-        args.summary,
-        args.detail,
-        ...recentTexts,
-      )
-      const requestId = extractSignoffRequestId(args.line, args.summary, args.detail, ...recentTexts)
-      const match = matchOpenSignoffRequest(inbox.signoffRequests, args.line, extractedSlug, requestId)
-      const matched = match.kind === 'matched' ? match.entry : undefined
-      if (match.kind === 'ambiguous' || match.kind === 'stale-request-id') {
-        const pair = match.kind === 'ambiguous' ? requestSignoffAmbiguousPair() : requestSignoffStalePair()
-        return { decision: 'request-unmatched', note: text(pair.zh, pair.en) }
-      }
       const deliverableSlug = extractedSlug ?? matched?.deliverableSlug
       const recordPath = resolveSignoffRecordPath(role, deliverableSlug)
+      if (decision === 'rejected') {
+        const existing = readCompanyText(root, recordPath)
+        if (existing !== undefined && existing.includes('- decision: allowed-once')) {
+          const pair = signoffPreservedApprovedPair()
+          return { decision, note: `${note}\n${text(pair.zh, pair.en)}` }
+        }
+      }
       try {
         writeCompanyAtomic(root, recordPath, renderSignoffRecord({
           role,

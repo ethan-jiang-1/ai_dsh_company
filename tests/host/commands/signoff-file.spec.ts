@@ -501,4 +501,93 @@ describe('request_signoff matched-without-hub branch', () => {
     expect(notices).toHaveLength(0)
   })
 
+  // 负例留证 2026-12-20：BUG-817 —— `request_signoff` 忽略 `session.header.cwd` 与写闸、允许子代理覆写人类签核、
+  //   在 `matchOpenSignoffRequest` 之前弹窗审批、且回扫 8 轮旧消息（红）。
+  it('BUG-817：遵循 session.header.cwd、拒绝子代理与过期请求前置拦截、仅扫最新一轮且 cancelled 不覆写 allowed-once', async () => {
+    const { writeFileSync } = await import('node:fs')
+    const root = mkdtempSync(join(tmpdir(), 'dsh-signoff-817-'))
+    roots.push(root)
+    const primary = join(root, 'primary')
+    const secondary = join(root, 'secondary')
+    const v99 = join(root, 'v99')
+    mkdirSync(join(primary, '.dsh-company/kb'), { recursive: true })
+    mkdirSync(join(secondary, '.dsh-company/kb'), { recursive: true })
+    mkdirSync(join(v99, '.dsh-company'), { recursive: true })
+    writeFileSync(join(v99, '.dsh-company/bundle.json'), JSON.stringify({ v: 99, id: 'future' }))
+
+    let prompts = 0
+    let decision: string = 'allowed-once'
+    const registered: unknown[] = []
+    const ctx = new Context()
+    Object.assign(ctx, {
+      tools: { register: (definition: unknown) => { registered.push(definition); return () => {} } },
+      approval: { request: async () => { prompts += 1; return decision } },
+    })
+    registerSignoffTool(ctx, { workspace: primary })
+    const signoff = registered.find(isCapturedSignoff)!
+
+    // 1) 副工作区签核仅落盘副工作区
+    await signoff.execute(
+      { line: 'Margin', summary: 'secondary ok' },
+      { agent: { ctx: agentCtx('cfo'), session: { id: 's-sec', header: { cwd: secondary } } }, signal: new AbortController().signal },
+    )
+    expect(existsSync(join(secondary, '.dsh-company/signoffs/cfo.md'))).toBe(true)
+    expect(existsSync(join(primary, '.dsh-company/signoffs/cfo.md'))).toBe(false)
+
+    // 2) v99 目标工作区拒绝写入且不弹窗
+    const beforeV99 = prompts
+    const v99Res = await signoff.execute(
+      { line: 'Margin', summary: 'blocked' },
+      { agent: { ctx: agentCtx('cfo'), session: { id: 's-v99', header: { cwd: v99 } } }, signal: new AbortController().signal },
+    )
+    expect(v99Res.decision).toBe('unavailable')
+    expect(prompts).toBe(beforeV99)
+
+    // 3) 子代理（parentSession 存在）拒绝调用且不覆写已有 allowed-once
+    const beforeSub = prompts
+    const subRes = await signoff.execute(
+      { line: 'Margin', summary: 'subagent attempt' },
+      { agent: { ctx: agentCtx('cfo'), session: { id: 's-sub', header: { cwd: secondary, parentSession: 'root-ceo' } } }, signal: new AbortController().signal },
+    )
+    expect(subRes.decision).toBe('unavailable')
+    expect(prompts).toBe(beforeSub)
+    expect(readFileSync(join(secondary, '.dsh-company/signoffs/cfo.md'), 'utf8')).toContain('allowed-once')
+
+    // 4) cancelled 不得覆写已有 allowed-once
+    decision = 'cancelled'
+    await signoff.execute(
+      { line: 'Margin', summary: 'cancelled later' },
+      { agent: { ctx: agentCtx('cfo'), session: { id: 's-sec', header: { cwd: secondary } } }, signal: new AbortController().signal },
+    )
+    expect(readFileSync(join(secondary, '.dsh-company/signoffs/cfo.md'), 'utf8')).toContain('allowed-once')
+
+    // 5) 仅扫最新一轮：Turn 1 的 [signoff-request: req-old] 不得干扰 Turn 2；显式过期 requestId 在弹窗前失败
+    decision = 'allowed-once'
+    const beforeStale = prompts
+    const staleRes = await signoff.execute(
+      { line: 'Margin', summary: '[signoff-request: req-stale] old' },
+      { agent: { ctx: agentCtx('cfo'), session: { id: 's-sec', header: { cwd: secondary } } }, signal: new AbortController().signal },
+    )
+    expect(staleRes.decision).toBe('request-unmatched')
+    expect(prompts).toBe(beforeStale)
+
+    const turn2Res = await signoff.execute(
+      { line: 'Margin', summary: 'local turn 2' },
+      {
+        agent: {
+          ctx: agentCtx('cfo'),
+          session: {
+            id: 's-sec',
+            header: { cwd: secondary },
+            readEvents: async () => [
+              { type: 'user/message', data: { content: [{ type: 'text', text: '[signoff-request: req-old-turn1]' }] } },
+              { type: 'user/message', data: { content: [{ type: 'text', text: 'unrelated local approval' }] } },
+            ],
+          },
+        },
+        signal: new AbortController().signal,
+      },
+    )
+    expect(turn2Res.decision).toBe('allowed-once')
+  })
 })

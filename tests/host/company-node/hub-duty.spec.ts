@@ -261,11 +261,13 @@ describe('hub-duty 边界/校验分支', () => {
     const workspace = mkdtempSync(join(tmpdir(), 'dsh-notice-outbox-'))
     mkdirSync(join(workspace, '.dsh-company'), { recursive: true })
     try {
-      await expect(postHubNoticeDurably({
+      const queued = await postHubNoticeDurably({
         workspace, hubUrl: 'http://hub.local', token: 'tok', to: 'cfo', threadKey: 't-outbox', body: 'BODY',
         dedupKey: 'outbox-1', retryDelaysMs: [],
         fetchImpl: async () => new Response('nope', { status: 503 }),
-      })).rejects.toThrow('HTTP 503')
+      })
+      // BUG-821：可重试 5xx 入队成功后返回 `{ delivery: 'queued' }`，不再抛出诱导调用方重复发请求。
+      expect(queued).toMatchObject({ delivery: 'queued', dedupKey: 'outbox-1' })
       expect(readHubNoticeOutbox(workspace).map(entry => entry.dedupKey)).toEqual(['outbox-1'])
       let sentBody = ''
       const delivered = await flushHubNoticeOutbox({
@@ -298,4 +300,166 @@ describe('hub-duty 边界/校验分支', () => {
     other.close()
   })
 
+  // 负例留证 2026-12-20：BUG-820 —— `options.notice` 抛错时 `handled` 仍为 true 跳过通知，
+  //   `recover`/`claim`/`postResult` 瞬态失败不重试（红）。
+  it('BUG-820：notice 抛错不推进 cursor，recover/claim/result 首次 503 后续自动重试', async () => {
+    let recoverCalls = 0
+    let claimCalls = 0
+    let resultCalls = 0
+    let noticeCalls = 0
+    let consultDone = false
+    const seen: string[] = []
+    const worker = startHubDutyWorker({
+      seat: 'ceo', hubUrl: 'http://hub.invalid', token: 'tok', pollWaitMs: 10, retryBaseMs: 10, retryMaxMs: 20,
+      consult: async () => ({ ok: true, text: 'OK-ANSWER' }),
+      fetchImpl: async (url) => {
+        if (url.endsWith('/messages/recover')) {
+          recoverCalls += 1
+          return recoverCalls === 1
+            ? new Response('down', { status: 503 })
+            : new Response(JSON.stringify({ ok: true, recovered: 0 }), { status: 200 })
+        }
+        if (url.endsWith('/c-retry/claim')) {
+          claimCalls += 1
+          return claimCalls === 1
+            ? new Response('down', { status: 503 })
+            : new Response(JSON.stringify({ ok: true, message: { id: 'c-retry', seq: 2, fromSeat: 'cfo', toSeat: 'ceo', threadKey: 't', kind: 'consult', state: 'claimed', body: 'Q', createdAt: 1, updatedAt: 1 } }), { status: 200 })
+        }
+        if (url.endsWith('/c-retry/result')) {
+          resultCalls += 1
+          if (resultCalls === 1) return new Response('down', { status: 503 })
+          consultDone = true
+          return new Response(JSON.stringify({ ok: true, message: { id: 'c-retry', seq: 2, fromSeat: 'cfo', toSeat: 'ceo', threadKey: 't', kind: 'consult', state: 'done', body: 'Q', createdAt: 1, updatedAt: 1 } }), { status: 200 })
+        }
+        const since = Number(new URL(url).searchParams.get('since') ?? '0')
+        const msgs = [
+          { id: 'n-throw', seq: 1, fromSeat: 'cfo', toSeat: 'ceo', threadKey: 't', kind: 'notice', state: 'sent', body: 'B', createdAt: 1, updatedAt: 1 },
+          { id: 'c-retry', seq: 2, fromSeat: 'cfo', toSeat: 'ceo', threadKey: 't', kind: 'consult', state: 'pending', body: 'Q', createdAt: 1, updatedAt: 1 },
+        ].filter(item => item.seq > since)
+        return new Response(JSON.stringify({ ok: true, hubInstanceId: 'hub-1', messages: msgs }), { status: 200 })
+      },
+      notice: (msg) => {
+        noticeCalls += 1
+        if (noticeCalls === 1) throw new Error('disk busy')
+        seen.push(msg.id)
+        return true
+      },
+    })
+    try {
+      await waitFor(() => recoverCalls >= 2 && seen.length === 1 && consultDone)
+      expect(noticeCalls).toBe(2)
+      expect(claimCalls).toBe(2)
+      expect(resultCalls).toBe(2)
+    } finally {
+      await worker.stop()
+    }
+  })
+
+  it('BUG-820：recover() 未成功前不拉取或认领新 consult，避免迟到 recover 误杀在途咨询', async () => {
+    const events: string[] = []
+    let recoverCalls = 0
+    let done = false
+    const worker = startHubDutyWorker({
+      seat: 'ceo', hubUrl: 'http://hub.invalid', token: 'tok', pollWaitMs: 10, retryBaseMs: 10, retryMaxMs: 20,
+      consult: async () => ({ ok: true, text: 'SAFE-ANSWER' }),
+      fetchImpl: async (url) => {
+        if (url.endsWith('/messages/recover')) {
+          recoverCalls += 1
+          events.push(`recover:${String(recoverCalls)}`)
+          return recoverCalls === 1
+            ? new Response('down', { status: 503 })
+            : new Response(JSON.stringify({ ok: true, recovered: 0 }), { status: 200 })
+        }
+        if (url.endsWith('/c-safe/claim')) {
+          events.push('claim')
+          return new Response(JSON.stringify({ ok: true, message: { id: 'c-safe', seq: 1, fromSeat: 'cfo', toSeat: 'ceo', threadKey: 't', kind: 'consult', state: 'claimed', body: 'Q', createdAt: 1, updatedAt: 1 } }), { status: 200 })
+        }
+        if (url.endsWith('/c-safe/result')) {
+          events.push('result')
+          done = true
+          return new Response(JSON.stringify({ ok: true, message: { id: 'c-safe', seq: 1, fromSeat: 'cfo', toSeat: 'ceo', threadKey: 't', kind: 'consult', state: 'done', body: 'Q', createdAt: 1, updatedAt: 1 } }), { status: 200 })
+        }
+        events.push('list')
+        const since = Number(new URL(url).searchParams.get('since') ?? '0')
+        const msgs = since < 1
+          ? [{ id: 'c-safe', seq: 1, fromSeat: 'cfo', toSeat: 'ceo', threadKey: 't', kind: 'consult', state: 'pending', body: 'Q', createdAt: 1, updatedAt: 1 }]
+          : []
+        return new Response(JSON.stringify({ ok: true, hubInstanceId: 'hub-1', messages: msgs }), { status: 200 })
+      },
+    })
+    try {
+      await waitFor(() => done)
+      expect(events.slice(0, 4)).toEqual(['recover:1', 'recover:2', 'list', 'claim'])
+    } finally {
+      await worker.stop()
+    }
+  })
+
+  // 负例留证 2026-12-20：BUG-821 —— Hub 换库后活体 worker 未归零 cursor；4xx 毒丸被入 outbox；损坏 outbox 被清（红）。
+  it('BUG-821：活体 worker 随顶层 hubInstanceId 变化重置 cursor，且 4xx 不入 outbox/损坏 outbox 拒覆写', async () => {
+    const { flushHubNoticeOutbox, postHubNoticeDurably } = await import('../../../packages/company-pack/src/host/company-node/hub-duty.ts')
+    const { enqueueHubNotice, readHubNoticeOutbox, readHubNoticeOutboxState } = await import('../../../packages/company-pack/src/host/company-node/hub-notice-outbox.ts')
+    const { readFileSync, writeFileSync } = await import('node:fs')
+    const workspace = mkdtempSync(join(tmpdir(), 'dsh-outbox-821-'))
+    mkdirSync(join(workspace, '.dsh-company'), { recursive: true })
+    try {
+      await expect(postHubNoticeDurably({
+        workspace, hubUrl: 'http://hub.local', token: 'tok', to: 'cfo', threadKey: 't', body: 'B',
+        dedupKey: 'bad-400', retryDelaysMs: [],
+        fetchImpl: async () => new Response('bad', { status: 400 }),
+      })).rejects.toThrow('HTTP 400')
+      expect(readHubNoticeOutbox(workspace)).toEqual([])
+      const queued = await postHubNoticeDurably({
+        workspace, hubUrl: 'http://hub.local', token: 'tok', to: 'cfo', threadKey: 't', body: 'B',
+        dedupKey: 'tmp-503', retryDelaysMs: [],
+        fetchImpl: async () => new Response('down', { status: 503 }),
+      })
+      expect(queued).toMatchObject({ delivery: 'queued', dedupKey: 'tmp-503' })
+      // flush 遇永久 4xx 毒丸时直接移除，不无限重试
+      await flushHubNoticeOutbox({
+        workspace, hubUrl: 'http://hub.local', hubToken: 'tok',
+        fetchImpl: async () => new Response('bad', { status: 400 }),
+      })
+      expect(readHubNoticeOutbox(workspace)).toEqual([])
+      // 损坏 outbox 文件 fail-closed，不静默清空覆写
+      const outboxFile = join(workspace, '.dsh-company/collaboration-notice-outbox.json')
+      writeFileSync(outboxFile, '{bad-json')
+      expect(readHubNoticeOutboxState(workspace).kind).toBe('invalid')
+      expect(enqueueHubNotice(workspace, {
+        dedupKey: 'x', hubUrl: 'http://hub.local', to: 'cfo', threadKey: 't', body: 'B',
+        createdAt: new Date().toISOString(), attempts: 0,
+      })).toBe(false)
+      expect(readFileSync(outboxFile, 'utf8')).toBe('{bad-json')
+    } finally {
+      rmSync(workspace, { recursive: true, force: true })
+    }
+
+    let step = 0
+    const seenIds: string[] = []
+    const worker = startHubDutyWorker({
+      seat: 'ceo', hubUrl: 'http://hub.invalid', token: 'tok', initialCursor: 200, initialHubInstanceId: 'hub-old',
+      pollWaitMs: 10, retryBaseMs: 10, retryMaxMs: 20,
+      consult: async () => ({ ok: true, text: 'x' }),
+      fetchImpl: async (url) => {
+        if (url.endsWith('/messages/recover')) return new Response(JSON.stringify({ ok: true, recovered: 0 }), { status: 200 })
+        step += 1
+        const parsed = new URL(url)
+        const since = Number(parsed.searchParams.get('since') ?? '0')
+        if (since === 0) {
+          return new Response(JSON.stringify({
+            ok: true, hubInstanceId: 'hub-new',
+            messages: [{ id: 'new-seq-1', seq: 1, fromSeat: 'cfo', toSeat: 'ceo', threadKey: 't', kind: 'notice', state: 'sent', body: 'B', createdAt: 1, updatedAt: 1 }],
+          }), { status: 200 })
+        }
+        return new Response(JSON.stringify({ ok: true, hubInstanceId: 'hub-new', messages: [] }), { status: 200 })
+      },
+      notice: (msg) => { seenIds.push(msg.id); return true },
+    })
+    try {
+      await waitFor(() => seenIds.includes('new-seq-1') && step >= 2)
+      expect(seenIds).toEqual(['new-seq-1'])
+    } finally {
+      await worker.stop()
+    }
+  })
 })

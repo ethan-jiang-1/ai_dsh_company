@@ -25,7 +25,7 @@ import {
 } from '../../../packages/company-pack/src/lib/company/collaboration-inbox.ts'
 
 describe('collaboration-inbox (2B-2)', () => {
-  it('round-trips every structured notice subtype and keeps plain-text S3 owner-answer compatibility', () => {
+  it('round-trips every structured notice subtype and rejects plain-text owner-answer envelopes (BUG-807)', () => {
     const samples = [
       { kind: 'suggestion' as const, suggestionId: 'sug-1', expectation: 'List assumptions', body: 'Detail', work: 'Q4', chairmanPinned: true },
       { kind: 'suggestion-receipt' as const, suggestionId: 'sug-1', localRecordId: 'rec-1', outcome: 'adopted' as const, methodSlug: 'rule-1', decidedAt: '2026-12-19T00:00:00.000Z' },
@@ -37,10 +37,11 @@ describe('collaboration-inbox (2B-2)', () => {
       const encoded = encodeHubNoticePayload(sample)
       expect(decodeHubNoticePayload(encoded)).toEqual(sample)
     }
+    // BUG-807：纯文本 notice 不再解为 owner-answer，防止同行无关联唤醒全权会话。
     const legacy = decodeHubNoticePayload('[cfo duty follow-up - owner answered]\nCFO-OWNER-CONFIRMED')
     expect(legacy).toEqual({
-      kind: 'owner-answer',
-      text: '[cfo duty follow-up - owner answered]\nCFO-OWNER-CONFIRMED',
+      kind: 'ignored-invalid',
+      reason: 'missing-envelope-prefix',
     })
     expect(decodeHubNoticePayload('dsh-notice:v1:{broken').kind).toBe('ignored-invalid')
     expect(decodeHubNoticePayload('dsh-notice:v1:{"kind":"future-v9","text":"hi"}').kind).toBe('ignored-invalid')
@@ -171,7 +172,7 @@ describe('collaboration-inbox (2B-2)', () => {
     expect(view.outboundBySeat.cfo?.map(item => item.suggestionId)).toEqual(['s1', 's2'])
   })
 
-  it('BUG-781: signoff receipt 同时更新 outboundSignoffs 与 incoming signoffRequests', () => {
+  it('BUG-781 / BUG-807: signoff receipt 仅更新出站 outboundSignoffs，不篡改入站 signoffRequests', () => {
     let inbox = upsertOutboundSignoff(EMPTY_COLLABORATION_INBOX, {
       requestId: 'req-1', toSeat: 'cfo', line: 'Margin', summary: 'Approve',
       deliverableSlug: 'deal-a', status: 'sent', createdAt: '2026-12-19T00:00:00.000Z',
@@ -181,11 +182,11 @@ describe('collaboration-inbox (2B-2)', () => {
       deliverableSlug: 'deal-a', status: 'open', createdAt: '2026-12-19T00:00:00.000Z',
     })
     const next = applySignoffReceipt(inbox, {
-      requestId: 'req-1', decision: 'allowed-once',
+      requestId: 'req-1', decision: 'allowed-once', fromSeat: 'cfo', role: 'cfo',
       signoffPath: '.dsh-company/deliverables/deal-a/signoffs/cfo.md', decidedAt: '2026-12-19T01:00:00.000Z',
     })
     expect(next.outboundSignoffs[0]).toMatchObject({ status: 'decided', decision: 'allowed-once' })
-    expect(next.signoffRequests[0]).toMatchObject({ status: 'decided', decision: 'allowed-once' })
+    expect(next.signoffRequests[0]).toMatchObject({ status: 'open' })
   })
 
   it('BUG-776: boundCollaborationInbox 截断文本并保证序列化字节低于读取预算', () => {
@@ -199,4 +200,30 @@ describe('collaboration-inbox (2B-2)', () => {
     expect(bounded.suggestions[0]?.expectation.length).toBeLessThanOrEqual(COLLABORATION_INBOX_TEXT_LIMIT)
   })
 
+  // 负例留证 2026-12-20：BUG-822 —— `boundCollaborationInbox` 每轮对全部 7 个桶同时 `.slice(1)`
+  //   ⇒ 30 条大中文建议直接删光只有 1 条的 `signoffRequests` 和 `pendingOwnerAnswers`（红）。
+  it('BUG-822：boundCollaborationInbox 仅裁最大桶，不连坐删光待签核与待投递答复小桶', () => {
+    const big = '中'.repeat(4000)
+    const snap = {
+      ...EMPTY_COLLABORATION_INBOX,
+      suggestions: Array.from({ length: 30 }, (_, i) => ({
+        hubMessageId: `m${String(i)}`, suggestionId: `s${String(i)}`, fromSeat: 'cmo',
+        expectation: big, body: big, work: big, chairmanPinned: false, localRecordId: `r${String(i)}`,
+        status: i === 0 ? 'adopted' as const : 'open' as const, createdAt: '2026-12-20T00:00:00Z',
+      })),
+      signoffRequests: [{
+        hubMessageId: 'sg1', requestId: 'r1', fromSeat: 'ceo', line: 'Margin', summary: 'Approve',
+        status: 'open' as const, createdAt: '2026-12-20T00:00:00Z',
+      }],
+      pendingOwnerAnswers: [{
+        hubMessageId: 'pa1', seq: 1, fromSeat: 'cfo', threadKey: 's1', text: 'yes',
+        receivedAt: '2026-12-20T00:00:00Z',
+      }],
+    }
+    const out = boundCollaborationInbox(snap)
+    expect(Buffer.byteLength(JSON.stringify(out))).toBeLessThanOrEqual(COLLABORATION_INBOX_MAX_BYTES)
+    expect(out.signoffRequests).toHaveLength(1)
+    expect(out.pendingOwnerAnswers).toHaveLength(1)
+    expect(out.suggestions.length).toBeLessThan(30)
+  })
 })

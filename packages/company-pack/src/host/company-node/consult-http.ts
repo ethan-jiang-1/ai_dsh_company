@@ -139,7 +139,11 @@ export function registerCompanyNodeConsultRoute(webServer: ConsultWebServer, dep
     handler: async (req, res) => {
       const authorization = normalizeAuthorization(req.headers.authorization)
       if (req.method !== 'POST' || !isAuthorizedCompanyNodeRequest(authorization, deps.token)) {
-        writeJson(res, await handleCompanyNodeConsultRequest({ method: req.method, ...(authorization === undefined ? {} : { authorization }), body: '' }, deps))
+        writeJson(
+          res,
+          await handleCompanyNodeConsultRequest({ method: req.method, ...(authorization === undefined ? {} : { authorization }), body: '' }, deps),
+          true,
+        )
         return
       }
       let body: string
@@ -147,10 +151,14 @@ export function registerCompanyNodeConsultRoute(webServer: ConsultWebServer, dep
         body = await readLimitedBody(req)
       } catch (error) {
         if (error instanceof BodyTooLargeError) {
-          writeJson(res, jsonResponse(413, { error: 'request body too large' }))
+          // BUG-824：先发送完整 413 + connection: close，待响应 finish 再销毁 req，避免客户端收到 ECONNRESET。
+          res.once('finish', () => {
+            if (!req.destroyed) req.destroy()
+          })
+          writeJson(res, jsonResponse(413, { error: 'request body too large' }), true)
           return
         }
-        writeJson(res, jsonResponse(400, { error: 'request body unreadable' }))
+        writeJson(res, jsonResponse(400, { error: 'request body unreadable' }), true)
         return
       }
       const response = await handleCompanyNodeConsultRequest({
@@ -165,21 +173,73 @@ export function registerCompanyNodeConsultRoute(webServer: ConsultWebServer, dep
 
 class BodyTooLargeError extends Error {}
 
+const BODY_READ_TIMEOUT_MS = 30_000
+
 async function readLimitedBody(req: IncomingMessage): Promise<string> {
   return await new Promise<string>((resolve, reject) => {
     const chunks: Buffer[] = []
     let total = 0
-    req.on('data', (chunk: Buffer) => {
-      total += chunk.length
+    let settled = false
+    const timer = setTimeout(() => {
+      if (settled) return
+      settled = true
+      cleanup()
+      reject(new Error('request body timeout'))
+    }, BODY_READ_TIMEOUT_MS)
+    timer.unref()
+    const cleanup = (): void => {
+      clearTimeout(timer)
+      req.off('data', onData)
+      req.off('end', onEnd)
+      req.off('error', onError)
+      req.off('aborted', onAborted)
+      req.off('close', onClose)
+    }
+    const onData = (chunk: Buffer | string): void => {
+      if (settled) return
+      const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk, 'utf8')
+      total += buf.byteLength
       if (total > MAX_CONSULT_REQUEST_BYTES) {
-        req.destroy()
+        settled = true
+        cleanup()
+        chunks.length = 0
+        req.pause()
         reject(new BodyTooLargeError())
         return
       }
-      chunks.push(chunk)
-    })
-    req.on('end', () => { resolve(Buffer.concat(chunks).toString('utf8')) })
-    req.on('error', reject)
+      chunks.push(buf)
+    }
+    const onEnd = (): void => {
+      if (settled) return
+      settled = true
+      cleanup()
+      resolve(Buffer.concat(chunks).toString('utf8'))
+    }
+    const onError = (err: Error): void => {
+      if (settled) return
+      settled = true
+      cleanup()
+      reject(err)
+    }
+    const onAborted = (): void => {
+      if (settled) return
+      settled = true
+      cleanup()
+      chunks.length = 0
+      reject(new Error('request aborted'))
+    }
+    const onClose = (): void => {
+      if (settled || req.complete) return
+      settled = true
+      cleanup()
+      chunks.length = 0
+      reject(new Error('request closed before end'))
+    }
+    req.on('data', onData)
+    req.on('end', onEnd)
+    req.on('error', onError)
+    req.once('aborted', onAborted)
+    req.once('close', onClose)
   })
 }
 
@@ -193,10 +253,12 @@ function jsonResponse(status: number, payload: unknown): ConsultHttpResponse {
   return { status, body: JSON.stringify(payload) }
 }
 
-function writeJson(res: ServerResponse, response: ConsultHttpResponse): void {
+function writeJson(res: ServerResponse, response: ConsultHttpResponse, closeConnection = false): void {
+  if (res.writableEnded || res.destroyed) return
   res.writeHead(response.status, {
     'content-type': 'application/json; charset=utf-8',
     'content-length': String(Buffer.byteLength(response.body)),
+    ...(closeConnection ? { connection: 'close' } : {}),
   })
   res.end(response.body)
 }

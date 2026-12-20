@@ -3,6 +3,9 @@
  * 证明：只放行 read/glob/grep/skill/ask_user_question；其他工具被拒并提供可读原因。
  * 不证明：真实 DSH pre-execute 接线（真实双节点场景另证）。
  */
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
   DUTY_ASK_TIMEOUT_MAX_SECONDS,
@@ -61,6 +64,21 @@ describe('Scenario: tier1Scope=draft 的写路径归属', () => {
       null,
     ]) {
       expect(dutyDraftWriteProblem(args, 'cfo', workspace), JSON.stringify(args)).toBeDefined()
+    }
+  })
+
+  // 负例留证 2026-12-20：BUG-808 —— dutyDraftWriteProblem 仅做词法 path.resolve，软链父目录可绕出 dutyWorkspace（红）。
+  it('BUG-808: 经软链逃逸 dutyWorkspace 的 draft 路径被物理解析拒绝', () => {
+    const root = mkdtempSync(join(tmpdir(), 'duty-draft-sym-'))
+    try {
+      const ws = join(root, 'duty-ws')
+      const outside = join(root, 'outside')
+      mkdirSync(join(ws, '.dsh-company/deliverables/acme'), { recursive: true })
+      mkdirSync(outside, { recursive: true })
+      symlinkSync(outside, join(ws, '.dsh-company/deliverables/acme/drafts'))
+      expect(dutyDraftWriteProblem({ file_path: '.dsh-company/deliverables/acme/drafts/cfo.md' }, 'cfo', ws)).toBeDefined()
+    } finally {
+      rmSync(root, { recursive: true, force: true })
     }
   })
 })

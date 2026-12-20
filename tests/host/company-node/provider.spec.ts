@@ -317,6 +317,29 @@ describe('company-node provider contract', () => {
     expect(acks).toEqual(['http://hub.test/messages/consult-2/ack'])
   })
 
+  // 负例留证 2026-12-20：BUG-820 —— `provider.ts` Hub 模式忽略 `timeoutMs` 且取消时未调用 `/cancel`（红）。
+  it('BUG-820：Hub 模式遵守 timeoutMs 并在中止后尽力调用 POST /messages/:id/cancel', async () => {
+    const canceled: string[] = []
+    const hubFetch: CompanyHubFetch = async (url, init) => {
+      if (url === 'http://hub.test/messages' && init.method === 'POST') {
+        return new Response(JSON.stringify({ ok: true, message: { id: 'consult-cancel-1', state: 'pending' } }), { status: 200 })
+      }
+      if (url.endsWith('/cancel') && init.method === 'POST') {
+        canceled.push(url)
+        return new Response('{"ok":true}', { status: 200 })
+      }
+      return await new Promise<Response>((_resolve, reject) => {
+        init.signal.addEventListener('abort', () => { reject(new DOMException('aborted', 'AbortError')) }, { once: true })
+      })
+    }
+    const provider = providerWithFetch(waitingFetch, {
+      seats: HUB_SEATS, hubToken: () => 'hub-token', hubFetchImpl: hubFetch, timeoutMs: 30,
+    })
+    const result = await (await provider.start(makeRequest())).result
+    expect(result.stopReason).toBe('aborted')
+    expect(canceled).toEqual(['http://hub.test/messages/consult-cancel-1/cancel'])
+  })
+
   it('Given Hub token missing, Then fail-closed without touching Hub', async () => {
     let called = 0
     const hubFetch: CompanyHubFetch = async () => { called += 1; return new Response('{}', { status: 200 }) }

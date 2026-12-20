@@ -443,4 +443,77 @@ describe('S2 Hub HTTP docs', () => {
     )
     expect(exactU.body.docs.map(doc => doc.path)).toEqual([uPath])
   })
+
+  // 负例留证 2026-12-20：BUG-804 —— HTTP POST /notices 放行空串 dedupKey 且跨席位共享碰撞（红）。
+  it('BUG-804：POST /notices 拒绝空白 dedupKey 且跨席位同 key 不泄露正文', async () => {
+    await register('cmo', 'cmo-token')
+    const emptyRes = await json('/notices', {
+      method: 'POST', body: JSON.stringify({ to: 'ceo', threadKey: 't', body: 'hi', dedupKey: '  ' }),
+    }, 'cfo-token')
+    expect(emptyRes.status).toBe(400)
+    const first = await json<{ ok: true; message: { id: string; body: string } }>('/notices', {
+      method: 'POST', body: JSON.stringify({ to: 'ceo', threadKey: 't1', body: 'SECRET', dedupKey: 'dup-k' }),
+    }, 'cfo-token')
+    const second = await json<{ ok: true; message: { id: string; body: string; fromSeat: string } }>('/notices', {
+      method: 'POST', body: JSON.stringify({ to: 'ceo', threadKey: 't2', body: 'MINE', dedupKey: 'dup-k' }),
+    }, 'cmo-token')
+    expect(second.status).toBe(200)
+    expect(second.body.message.id).not.toBe(first.body.message.id)
+    expect(second.body.message.body).toBe('MINE')
+    expect(second.body.message.fromSeat).toBe('cmo')
+  })
+
+  // 负例留证 2026-12-20：BUG-805 —— 长轮询与慢请求体未复检 `authenticate(token)` + `seatEpoch`
+  //   ⇒ 吊销后仍推送信件并返回 200（红）。
+  it('BUG-805：token 轮换/seatEpoch 递增后，在途长轮询与跨轮换慢写均返回 401 且零落库', async () => {
+    const poll = fetch(`${server.url}/messages?since=0&wait=5000`, {
+      headers: { authorization: 'Bearer cfo-token' },
+    })
+    await new Promise(resolve => setTimeout(resolve, 60))
+    store.registerSeat({ seat: 'cfo', nodeId: 'cfo-node', token: 'cfo-token-v2', seatEpoch: 2 })
+    store.postNotice({ from: 'ceo', to: 'cfo', threadKey: 't1', body: 'POST-REVOCATION-SECRET' })
+    const pollRes = await poll
+    expect(pollRes.status).toBe(401)
+    expect(await pollRes.text()).not.toContain('POST-REVOCATION-SECRET')
+
+    const slowBody = JSON.stringify({ to: 'ceo', threadKey: 't-slow', body: 'SHOULD-NOT-WRITE' })
+    const slowStatus = await new Promise<number>((resolve, reject) => {
+      const socket = createConnection({ host: '127.0.0.1', port: server.port })
+      const chunks: Buffer[] = []
+      socket.on('data', (chunk) => { chunks.push(chunk) })
+      socket.on('error', reject)
+      socket.on('end', () => {
+        const line = Buffer.concat(chunks).toString('utf8').split('\r\n')[0] ?? ''
+        resolve(Number.parseInt(line.split(' ')[1] ?? '', 10))
+      })
+      socket.on('connect', () => {
+        socket.write([
+          'POST /notices HTTP/1.1',
+          'Host: 127.0.0.1',
+          'Authorization: Bearer ceo-token',
+          'Content-Type: application/json',
+          `Content-Length: ${String(Buffer.byteLength(slowBody, 'utf8'))}`,
+          'Connection: close',
+          '',
+          '',
+        ].join('\r\n'))
+        socket.write(slowBody.slice(0, 5))
+        setTimeout(() => {
+          store.registerSeat({ seat: 'ceo', nodeId: 'ceo-node', token: 'ceo-token-v2', seatEpoch: 2 })
+          socket.write(slowBody.slice(5))
+          socket.end()
+        }, 60)
+      })
+    })
+    expect(slowStatus).toBe(401)
+    expect(store.listMessages({ seat: 'ceo', since: 0 }).some(m => m.body === 'SHOULD-NOT-WRITE')).toBe(false)
+  })
+
+  // 负例留证 2026-12-20：BUG-821 —— `GET /messages` 在空消息时不带顶层 `hubInstanceId`（红）。
+  it('BUG-821：GET /messages 空列表亦返回顶层 hubInstanceId', async () => {
+    const res = await json<{ ok: true; hubInstanceId?: string; messages: unknown[] }>('/messages?since=0&wait=0', {}, 'ceo-token')
+    expect(res.status).toBe(200)
+    expect(res.body.messages).toEqual([])
+    expect(res.body.hubInstanceId).toBe(store.instanceId)
+  })
 })

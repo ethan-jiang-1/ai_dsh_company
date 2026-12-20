@@ -85,4 +85,16 @@ describe('Scenario: 值班 consult 只从自己的 message id 所在 turn 取答
     tracker.observe(assistant(8, 'MINE'))
     expect(tracker.observe(end(8, 'completed'))).toEqual({ kind: 'completed', text: 'MINE' })
   })
+
+  // 负例留证 2026-12-20：BUG-823 —— `DutyConsultTracker` 吸收早于 `consultTurn` 或他轮的 `tool/result(pending)`（红）。
+  it('BUG-823：忽略 consultTurn 之前或不同 turn 的 tool/result(pending)', () => {
+    const tracker = new DutyConsultTracker('c2-msg')
+    tracker.observe({ type: 'tool/result', callId: 'ask-from-turn-1', pending: true })
+    tracker.observe(start(2))
+    tracker.observe(user('c2-msg'))
+    tracker.observe({ type: 'tool/result', callId: 'ask-wrong-turn', pending: true, turn: 1 })
+    tracker.observe(assistant(2, 'Clean tier1 answer'))
+    expect(tracker.observe(end(2, 'completed'))).toEqual({ kind: 'completed', text: 'Clean tier1 answer' })
+    expect(tracker.pendingOwnerQuestions).toEqual([])
+  })
 })

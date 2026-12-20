@@ -1,24 +1,40 @@
 /**
- * Duty 会话的工具参数边界（BUG-756）。
+ * Duty 会话的工具边界（BUG-756 / BUG-808）。
  *
- * 值班在无人值守时用 `ask_user_question` 挂起等本人，vendor 允许 `timeout:-1` 无限等；
- * duty 必须把每次前台等待限制在 120 秒咨询预算内，否则请求方/线程会被无限占住。
- * 只拦 duty；owner 仍按 vendor 默认语义。
+ * Host 级同步单调守卫对所有 `duty-*` 会话（含 Web UI / 外部 `agents.resume` 恢复路径）
+ * 统一强制 `DUTY_ALLOWED_TOOLS`、`tier1Scope` 草稿写围栏与 `ask_user_question` 1..60s 必填上限。
+ * owner 会话仍按 vendor 默认语义。
  */
 import type { Context } from '@deepseek-ai/cordis'
 import type { PreToolDecision } from '@deepseek-ai/dsh-tools'
 import { isDutySessionId } from '../../lib/company/duty-session.ts'
-import { isRecord } from '../../lib/shared/guards.ts'
+import {
+  DUTY_ASK_TIMEOUT_MAX_SECONDS,
+  dutyAskTimeoutDenial,
+  dutyDraftWriteProblem,
+  dutyToolDenialReason,
+} from '../company-node/duty-tools.ts'
 
-/** 值班咨询/等待的上限（秒），与 provider 的 120 秒预算同轴。 */
-export const DUTY_ASK_USER_TIMEOUT_MAX_SECONDS = 120
+/** 值班咨询/等待上限（秒），与 `duty-tools.ts` 保持单一事实源。 */
+export const DUTY_ASK_USER_TIMEOUT_MAX_SECONDS = DUTY_ASK_TIMEOUT_MAX_SECONDS
 
 const ASK_USER_QUESTION = 'ask_user_question'
+
+export interface DutyToolGuardOptions {
+  readonly self?: string
+  readonly dutyWorkspace?: string
+  readonly tier1Scope?: 'consult-only' | 'draft'
+}
 
 interface DutyToolGuardExecution {
   readonly name?: unknown
   readonly arguments?: unknown
-  readonly agent?: { readonly session?: { readonly id?: unknown } }
+  readonly agent?: {
+    readonly session?: {
+      readonly id?: unknown
+      readonly header?: { readonly id?: unknown }
+    }
+  }
 }
 
 interface GuardToolsFace {
@@ -26,27 +42,33 @@ interface GuardToolsFace {
 }
 
 /** 判一次调用；返回拒绝原因，`undefined` = 放行。纯函数，供接线与直测。 */
-export function dutyToolDenyReason(exec: DutyToolGuardExecution): string | undefined {
-  if (exec.name !== ASK_USER_QUESTION) return undefined
-  if (!isDutySessionId(exec.agent?.session?.id)) return undefined
-  if (!isRecord(exec.arguments)) return undefined
-  const timeout = exec.arguments.timeout
-  if (timeout === undefined) return undefined
+export function dutyToolDenyReason(
+  exec: DutyToolGuardExecution,
+  options: DutyToolGuardOptions = {},
+): string | undefined {
+  const rawSessionId = exec.agent?.session?.id
+  const sessionId = typeof rawSessionId === 'string' && rawSessionId !== ''
+    ? rawSessionId
+    : exec.agent?.session?.header?.id
+  if (!isDutySessionId(sessionId)) return undefined
+  const toolName = typeof exec.name === 'string' ? exec.name : ''
   if (
-    typeof timeout !== 'number'
-    || !Number.isInteger(timeout)
-    || timeout < 1
-    || timeout > DUTY_ASK_USER_TIMEOUT_MAX_SECONDS
+    options.tier1Scope === 'draft'
+    && (toolName === 'write' || toolName === 'edit')
+    && options.self !== undefined
+    && options.dutyWorkspace !== undefined
   ) {
-    return `Duty sessions may only wait for the owner for 1..${String(DUTY_ASK_USER_TIMEOUT_MAX_SECONDS)} seconds. `
-      + 'Omit timeout to use the 120-second default, or state the pending decision in your answer without waiting indefinitely.'
+    return dutyDraftWriteProblem(exec.arguments, options.self, options.dutyWorkspace)
   }
+  const allowlistDenial = dutyToolDenialReason(toolName)
+  if (allowlistDenial !== undefined) return allowlistDenial
+  if (toolName === ASK_USER_QUESTION) return dutyAskTimeoutDenial(exec.arguments)
   return undefined
 }
 
 /** 注册同步单调的 duty 工具守卫；`tools.guard` 缺席时退回 `tools/pre-execute`。 */
-export function registerDutyToolGuard(ctx: Context): void {
-  const evaluate = (exec: unknown): string | undefined => dutyToolDenyReason(exec as DutyToolGuardExecution)
+export function registerDutyToolGuard(ctx: Context, options: DutyToolGuardOptions = {}): void {
+  const evaluate = (exec: unknown): string | undefined => dutyToolDenyReason(exec as DutyToolGuardExecution, options)
   const lookup = (ctx as { get?: (name: string) => unknown }).get
   const tools = typeof lookup === 'function' ? lookup.call(ctx, 'tools') as GuardToolsFace | undefined : undefined
   if (typeof tools?.guard === 'function') {

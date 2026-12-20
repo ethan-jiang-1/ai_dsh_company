@@ -243,3 +243,17 @@ export function pulseTableCorruptPair(): LocalizedPair {
     en: 'collaboration.json is malformed or unsafe to read; cannot update company pulse opt-in.',
   }
 }
+
+export function signoffSubagentBlockedPair(): LocalizedPair {
+  return {
+    zh: '委派子代理不可发起或覆写签核，请由主会话发起。',
+    en: 'Delegated subagents cannot request or overwrite sign-off; ask from the root session.',
+  }
+}
+
+export function signoffPreservedApprovedPair(): LocalizedPair {
+  return {
+    zh: '已保留既有 allowed-once 签字记录。',
+    en: 'Existing allowed-once signoff record preserved.',
+  }
+}

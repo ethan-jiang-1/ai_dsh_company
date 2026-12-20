@@ -296,7 +296,18 @@ export class HubStore {
     })
   }
 
+  private expireStaleLeases(): void {
+    const now = this.now()
+    this.db.prepare(`
+      UPDATE messages
+      SET state = 'pending', claim_token = NULL, lease_until = NULL, updated_at = ?
+      WHERE company_id = ? AND kind = 'consult' AND state = 'claimed'
+        AND lease_until IS NOT NULL AND lease_until <= ?
+    `).run(now, this.companyId, now)
+  }
+
   getMessage(id: string, seat: string): HubMessageView {
+    this.expireStaleLeases()
     const row = this.messageRow(id)
     if (row === undefined) throw new HubError('not-found', 'message not found')
     if (seat !== String(row.from_seat) && seat !== String(row.to_seat)) {
@@ -306,7 +317,9 @@ export class HubStore {
   }
 
   listMessages(input: ListMessagesInput): readonly HubMessageView[] {
-    const clauses = ['company_id = ?', 'to_seat = ?', 'seq > ?']
+    this.expireStaleLeases()
+    // BUG-820：同时暴露过期回收或暂未认领的 pending consult，避免 cursor 先行跳过后永久失联。
+    const clauses = ['company_id = ?', 'to_seat = ?', "(seq > ? OR (kind = 'consult' AND state = 'pending'))"]
     const params: Array<string | number> = [this.companyId, input.seat, input.since ?? 0]
     if (input.kind !== undefined) { clauses.push('kind = ?'); params.push(input.kind) }
     if (input.state !== undefined) { clauses.push('state = ?'); params.push(input.state) }
@@ -319,6 +332,7 @@ export class HubStore {
   claimMessage(id: string, seat: string, claimToken: string): HubMessageView {
     if (claimToken === '') throw new HubError('invalid', 'claimToken is required')
     return this.transaction(() => {
+      this.expireStaleLeases()
       const row = this.messageRow(id)
       if (row === undefined) throw new HubError('not-found', 'message not found')
       if (String(row.to_seat) !== seat) throw new HubError('forbidden', 'only the target seat may claim')
@@ -411,8 +425,14 @@ export class HubStore {
     }
     this.assertValidEndpoints(input.from, input.to, 'cannot send notice to own seat')
     if (input.body.trim() === '') throw new HubError('invalid', 'notice body must not be empty')
-    const baseKey = input.dedupKey ?? sha256([input.from, input.to, input.threadKey, input.body].join('\0'))
-    const dedupKey = `notice:${this.companyId}:${baseKey}`
+    if (input.dedupKey !== undefined && input.dedupKey.trim() === '') {
+      throw new HubError('invalid', 'dedupKey must not be blank')
+    }
+    // BUG-804：dedupKey 强制绑定 (companyId, from, to)，彻底消除跨席位泄密、抢注压制与空串全局碰撞。
+    const baseKey = input.dedupKey !== undefined
+      ? input.dedupKey.trim()
+      : sha256([input.from, input.to, input.threadKey, input.body].join('\0'))
+    const dedupKey = `notice:${this.companyId}:${input.from}:${input.to}:${baseKey}`
     return this.transaction(() => {
       this.assertSeatsRegistered(input.from, input.to)
       const existing = this.db.prepare('SELECT * FROM messages WHERE company_id = ? AND dedup_key = ?')
@@ -435,6 +455,7 @@ export class HubStore {
 
   recoverClaimed(seat: string, diagnostic = 'duty worker restarted mid-turn; re-ask'): number {
     return this.transaction(() => {
+      this.expireStaleLeases()
       const rows = this.db.prepare(`
         SELECT * FROM messages WHERE company_id = ? AND to_seat = ? AND kind = 'consult' AND state = 'claimed'
         ORDER BY seq ASC

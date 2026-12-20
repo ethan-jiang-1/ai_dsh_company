@@ -2,7 +2,8 @@
  * Duty consult-only allowlist (S1). The pre-execute guard denies everything
  * except the read/skill/ask surface, with a clear alternative in the reason.
  */
-import { isAbsolute, relative, resolve, sep } from 'node:path'
+import { isAbsolute, relative, sep } from 'node:path'
+import { resolvePhysicalPath } from '../run-bundle/paths.ts'
 
 const DUTY_ALLOWED_TOOLS: ReadonlySet<string> = new Set([
   'read',
@@ -42,7 +43,9 @@ export function dutyDraftWriteProblem(args: unknown, self: string, dutyWorkspace
   if (typeof args !== 'object' || args === null) return draftWriteReason(self)
   const filePath = (args as { readonly file_path?: unknown }).file_path
   if (typeof filePath !== 'string' || filePath.trim() === '') return draftWriteReason(self)
-  const rel = relative(resolve(dutyWorkspace), resolve(dutyWorkspace, filePath)).split(sep).join('/')
+  const workspaceRoot = resolvePhysicalPath(dutyWorkspace, dutyWorkspace)
+  const targetPath = resolvePhysicalPath(filePath, workspaceRoot)
+  const rel = relative(workspaceRoot, targetPath).split(sep).join('/')
   if (rel === '' || rel.startsWith('..') || isAbsolute(rel)) return draftWriteReason(self)
   const parts = rel.split('/')
   if (

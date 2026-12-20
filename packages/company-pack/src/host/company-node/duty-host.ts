@@ -31,15 +31,22 @@ import { flushHubNoticeOutbox, postHubNoticeDurably, startHubDutyWorker } from '
 import { startHubDocsBridge } from './hub-docs.ts'
 import { refreshCompanyPulseIfEnabled } from './hub-pulse-sync.ts'
 import { startOwnerAnswerRelay } from './owner-answer-relay.ts'
-import { updateCollaborationInbox } from './collaboration-inbox-store.ts'
+import { readCollaborationInboxState, updateCollaborationInbox } from './collaboration-inbox-store.ts'
 import { deliverPendingOwnerAnswers, routeIncomingHubNotice } from './notice-router.ts'
 import { encodeHubNoticePayload, upsertDutyAnsweredEntry } from '../../lib/company/collaboration-inbox.ts'
+import { isDutySessionId } from '../../lib/company/duty-session.ts'
 import { COMPANY_HUB_TOKEN_ENV, COMPANY_NODE_TOKEN_ENV } from './provider.ts'
 import type { HubMessageView } from '../hub/hub-store.ts'
 
 /** The node-local duty projection disk lives outside the owner company disk. */
 export function dutyWorkspacePath(dshHome: string): string {
   return join(dshHome, DUTY_WORKSPACE_DIRNAME)
+}
+
+export interface OutboundConsultQuery {
+  readonly consultId: string
+  readonly fromSeat: string
+  readonly threadKey: string
 }
 
 export interface RegisterDutyConsultHostOptions {
@@ -49,6 +56,7 @@ export interface RegisterDutyConsultHostOptions {
   readonly hub?: CollaborationHubConfig
   readonly hubToken?: string
   readonly tier1Scope?: 'consult-only' | 'draft'
+  readonly isOutboundConsult?: (query: OutboundConsultQuery) => boolean
 }
 
 export function registerDutyConsultHost(ctx: Context, options: RegisterDutyConsultHostOptions): void {
@@ -164,13 +172,32 @@ export function registerDutyConsultHost(ctx: Context, options: RegisterDutyConsu
           },
         }),
       })
+      scope.effect(() => () => { shell.dispose() }, 'company-node: duty shell listeners')
+      const matchesOutboundConsult = (query: OutboundConsultQuery): boolean => {
+        if (options.isOutboundConsult?.(query) === true) return true
+        if (options.ownerWorkspace.trim() === '') return false
+        const inbox = readCollaborationInboxState(options.ownerWorkspace)
+        if (inbox.kind !== 'ok') return false
+        return (inbox.snapshot.outboundConsults ?? []).some(entry => (
+          entry.consultId === query.consultId
+          && entry.toSeat === query.fromSeat
+          && entry.threadKey === query.threadKey
+        ))
+      }
       if (hub !== undefined) {
         let lastInboxProblem = ''
         scope.effect(() => {
+          const initialInbox = options.ownerWorkspace === '' ? { kind: 'missing' as const } : readCollaborationInboxState(options.ownerWorkspace)
+          const initialCursor = initialInbox.kind === 'ok' && initialInbox.snapshot.hubInstanceId !== undefined
+            ? initialInbox.snapshot.lastNoticeSeq
+            : 0
+          const initialHubInstanceId = initialInbox.kind === 'ok' ? initialInbox.snapshot.hubInstanceId : undefined
           const worker = startHubDutyWorker({
             seat: self,
             hubUrl: hub.url,
             token: hubToken,
+            initialCursor,
+            ...(initialHubInstanceId === undefined ? {} : { initialHubInstanceId }),
             consult: async (input) => {
               const reply = await shell.consult(input)
               if (options.ownerWorkspace !== '' && reply.sessionId !== undefined) {
@@ -196,7 +223,7 @@ export function registerDutyConsultHost(ctx: Context, options: RegisterDutyConsu
                 workspace: options.ownerWorkspace,
                 self,
                 message,
-                deliverOwnerAnswer: (msg, text) => deliverOwnerAnswerNotice(ctx, services, msg, text),
+                deliverOwnerAnswer: (msg, text) => deliverOwnerAnswerNotice(ctx, services, msg, text, matchesOutboundConsult),
                 onInboxProblem: (reason: string) => {
                   if (reason === lastInboxProblem) return
                   lastInboxProblem = reason
@@ -262,7 +289,7 @@ export function registerDutyConsultHost(ctx: Context, options: RegisterDutyConsu
             try {
               deliverPendingOwnerAnswers({
                 workspace: options.ownerWorkspace,
-                deliverOwnerAnswer: (msg, text) => deliverOwnerAnswerNotice(ctx, services, msg, text),
+                deliverOwnerAnswer: (msg, text) => deliverOwnerAnswerNotice(ctx, services, msg, text, matchesOutboundConsult),
               })
             } catch (error: unknown) {
               companyLogger(ctx, 'company-node').warn(`company-node: pending owner-answer retry failed: ${String(error)}`)
@@ -328,7 +355,28 @@ function deliverOwnerAnswerNotice(
   services: DutyAgentServices,
   message: HubMessageView,
   text = message.body,
+  isOutboundConsult: (query: OutboundConsultQuery) => boolean,
 ): boolean {
+  // BUG-807：禁止无关联唤醒全权 owner/duty 会话，必须绑定已登记的在途出站 consult。
+  if (isDutySessionId(message.threadKey)) {
+    companyLogger(ctx, 'company-node').warn(
+      `company-node: owner-answer notice ${message.id} targeted duty session ${message.threadKey}; dropped`,
+    )
+    return true
+  }
+  const consultId = message.parentId
+  if (typeof consultId !== 'string' || consultId.trim() === '') {
+    companyLogger(ctx, 'company-node').warn(
+      `company-node: owner-answer notice ${message.id} missing consultId correlation; dropped`,
+    )
+    return true
+  }
+  if (!isOutboundConsult({ consultId, fromSeat: message.fromSeat, threadKey: message.threadKey })) {
+    companyLogger(ctx, 'company-node').warn(
+      `company-node: owner-answer notice ${message.id} does not match any outbound consult (${consultId}); dropped`,
+    )
+    return true
+  }
   const agent = services.agents.get(message.threadKey as SessionId)
   if (agent === undefined) {
     companyLogger(ctx, 'company-node').warn(

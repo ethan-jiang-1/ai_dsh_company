@@ -17,6 +17,13 @@ import {
 } from '@deepseek-ai/dsh-subagent'
 import type { CollaborationHubConfig, RemoteSeatEndpoint } from '../../lib/company/collaboration-seats.ts'
 
+export interface OutboundConsultRecord {
+  readonly consultId: string
+  readonly toSeat: string
+  readonly threadKey: string
+  readonly createdAt: string
+}
+
 export const COMPANY_NODE_PROVIDER = 'company-node'
 export const COMPANY_NODE_CONSULT_PATH = '/company-node/consult'
 export const COMPANY_NODE_TOKEN_ENV = 'COMPANY_NODE_TOKEN'
@@ -57,6 +64,7 @@ export interface CompanyNodeProviderOptions {
   readonly hubToken?: () => string | undefined
   readonly hubFetchImpl?: CompanyHubFetch
   readonly timeoutMs?: number
+  readonly onOutboundConsult?: (entry: OutboundConsultRecord) => void
 }
 
 export interface CompanyNodeProvider extends SubagentProvider {
@@ -210,18 +218,29 @@ function preflightHubConsult(
   if (token === '') return errorRun('error', 'company-node: hub token unavailable')
   const envelope = validateConsultEnvelope(request)
   if (!envelope.ok) return errorRun('error', envelope.message)
-  return startHubRun({ from: self, to, hub, token, threadKey: envelope.threadKey, prompt: envelope.prompt }, hubFetchImpl, request.signal)
+  return startHubRun(
+    { from: self, to, hub, token, threadKey: envelope.threadKey, prompt: envelope.prompt },
+    hubFetchImpl,
+    request.signal,
+    options.timeoutMs ?? COMPANY_NODE_DEFAULT_TIMEOUT_MS,
+    options.onOutboundConsult,
+  )
 }
 
 function startHubRun(
   consult: ValidHubConsult,
   fetchImpl: CompanyHubFetch,
   parentSignal: AbortSignal,
+  timeoutMs: number,
+  onOutboundConsult?: (entry: OutboundConsultRecord) => void,
 ): SubagentRun {
   const controller = new AbortController()
-  const signal = AbortSignal.any([parentSignal, controller.signal])
+  const timeoutSignal = timeoutMs > 0 ? AbortSignal.timeout(timeoutMs) : undefined
+  const signal = timeoutSignal === undefined
+    ? AbortSignal.any([parentSignal, controller.signal])
+    : AbortSignal.any([parentSignal, controller.signal, timeoutSignal])
   let settled = false
-  const result: Promise<SubagentResult> = consultHub(consult, fetchImpl, signal)
+  const result: Promise<SubagentResult> = consultHub(consult, fetchImpl, signal, onOutboundConsult)
     .catch((): SubagentResult => errorResult('error', `company-node: consult to ${consult.to} failed`))
     .finally(() => { settled = true })
   let disposed = false
@@ -237,13 +256,34 @@ function startHubRun(
   }
 }
 
+async function cancelHubBestEffort(
+  fetchImpl: CompanyHubFetch,
+  base: string,
+  token: string,
+  id: string,
+  reason: string,
+): Promise<void> {
+  try {
+    await fetchImpl(`${base}/messages/${encodeURIComponent(id)}/cancel`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ reason }),
+      signal: AbortSignal.timeout(5_000),
+    })
+  } catch {
+    // intentional-fallback: best-effort cancel when caller aborted/timed out
+  }
+}
+
 async function consultHub(
   consult: ValidHubConsult,
   fetchImpl: CompanyHubFetch,
   signal: AbortSignal,
+  onOutboundConsult?: (entry: OutboundConsultRecord) => void,
 ): Promise<SubagentResult> {
+  const base = consult.hub.url.replace(/\/+$/u, '')
+  let createdMessageId: string | undefined
   try {
-    const base = consult.hub.url.replace(/\/+$/u, '')
     const headers = {
       authorization: `Bearer ${consult.token}`,
       'content-type': 'application/json',
@@ -255,8 +295,24 @@ async function consultHub(
       signal,
     }))
     if (message === undefined) throw new Error('invalid claim response')
+    createdMessageId = message.id
+    if (onOutboundConsult !== undefined) {
+      try {
+        onOutboundConsult({
+          consultId: message.id,
+          toSeat: consult.to,
+          threadKey: consult.threadKey,
+          createdAt: new Date().toISOString(),
+        })
+      } catch {
+        // intentional-fallback: correlation tracking errors must not break an active consult
+      }
+    }
     while (message.state === 'pending' || message.state === 'claimed') {
-      if (signal.aborted) return errorResult('aborted', `company-node: consult to ${consult.to} aborted`)
+      if (signal.aborted) {
+        await cancelHubBestEffort(fetchImpl, base, consult.token, message.id, 'caller aborted')
+        return errorResult('aborted', `company-node: consult to ${consult.to} aborted`)
+      }
       message = parseHubMessage(await hubJson(fetchImpl,
         `${base}/messages/${encodeURIComponent(message.id)}?wait=25000`,
         { method: 'GET', headers: { authorization: headers.authorization }, signal },
@@ -281,7 +337,12 @@ async function consultHub(
     }
     throw new Error(`unexpected hub state ${message.state}`)
   } catch (error) {
-    if (signal.aborted) return errorResult('aborted', `company-node: consult to ${consult.to} aborted`)
+    if (signal.aborted) {
+      if (createdMessageId !== undefined) {
+        await cancelHubBestEffort(fetchImpl, base, consult.token, createdMessageId, 'caller aborted or timed out')
+      }
+      return errorResult('aborted', `company-node: consult to ${consult.to} aborted`)
+    }
     const detail = error instanceof Error && error.message !== '' ? `: ${error.message}` : ''
     return errorResult('error', `company-node: consult to ${consult.to} failed${detail}`)
   }

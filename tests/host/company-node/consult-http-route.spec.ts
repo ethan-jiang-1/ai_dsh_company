@@ -115,4 +115,51 @@ describe('consult-http Node adapter (real HTTP server)', () => {
       ok: false, error: 'threadKey is required',
     })
   })
+
+  // 负例留证 2026-12-20：BUG-824 —— `consult-http.ts` 超大请求先调 `req.destroy()` 导致客户端收不到 413（红）。
+  it('BUG-824：超大请求返回完整 HTTP 413 JSON 且非 ECONNRESET', async () => {
+    const server = await startRouteServer({})
+    try {
+      const res = await fetch(server.url, {
+        method: 'POST',
+        headers: { authorization: 'Bearer shared-token', 'content-type': 'application/json' },
+        body: JSON.stringify({ ...VALID, prompt: 'x'.repeat(MAX_CONSULT_REQUEST_BYTES + 1024) }),
+      })
+      expect(res.status).toBe(413)
+      expect(await res.text()).toContain('too large')
+    } finally {
+      await server.close()
+    }
+  })
+
+  it('BUG-824：客户端传输中途断开不挂死服务，后续请求仍返回 200', async () => {
+    const { createConnection } = await import('node:net')
+    const server = await startRouteServer({})
+    try {
+      const port = Number(new URL(server.url).port)
+      await new Promise<void>((resolve) => {
+        const socket = createConnection({ host: '127.0.0.1', port })
+        socket.on('connect', () => {
+          socket.write([
+            'POST /company-node/consult HTTP/1.1',
+            'Host: 127.0.0.1',
+            'Authorization: Bearer shared-token',
+            'Content-Type: application/json',
+            'Content-Length: 200',
+            '',
+            '{"partial":',
+          ].join('\r\n'))
+          setTimeout(() => { socket.destroy(); resolve() }, 20)
+        })
+      })
+      const ok = await fetch(server.url, {
+        method: 'POST',
+        headers: { authorization: 'Bearer shared-token', 'content-type': 'application/json' },
+        body: JSON.stringify(VALID),
+      })
+      expect(ok.status).toBe(200)
+    } finally {
+      await server.close()
+    }
+  })
 })

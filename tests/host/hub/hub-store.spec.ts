@@ -192,4 +192,39 @@ describe('S2 HubStore docs If-Match', () => {
     store.putDoc({ seat: 'ceo', path: uPath, text: 'u', ifMatch: 0 })
     expect(store.listDocs('.dsh-company/deliverables/q1_budget/').map(doc => doc.path)).toEqual([uPath])
   })
+
+  // 负例留证 2026-12-20：BUG-804 —— `postNotice` 的 `dedupKey` 未绑定 `(from, to)` 且放行空串 `""`
+  //   ⇒ 第三席位读到他人私信并压制原发送者、空串导致全局碰撞（红）。
+  it('BUG-804：postNotice 的 dedupKey 按 (from, to) 隔离且拒绝空白 dedupKey', () => {
+    store.registerSeat({ seat: 'cmo', nodeId: 'cmo-node', token: 'cmo-token', seatEpoch: 1 })
+    store.registerSeat({ seat: 'vp-eng', nodeId: 'eng-node', token: 'eng-token', seatEpoch: 1 })
+    const a = store.postNotice({ from: 'cfo', to: 'ceo', threadKey: 't1', body: 'SECRET-FIN', dedupKey: 'signoff-receipt:r1' })
+    const b = store.postNotice({ from: 'cmo', to: 'ceo', threadKey: 'probe', body: 'OTHER', dedupKey: 'signoff-receipt:r1' })
+    expect(b.id).not.toBe(a.id)
+    expect(b.fromSeat).toBe('cmo')
+    expect(b.body).toBe('OTHER')
+    expectHubError(() => store.postNotice({ from: 'cfo', to: 'ceo', threadKey: 't2', body: 'x', dedupKey: '' }), 'invalid')
+    expectHubError(() => store.postNotice({ from: 'cfo', to: 'ceo', threadKey: 't2', body: 'x', dedupKey: '   ' }), 'invalid')
+  })
+
+  // 负例留证 2026-12-20：BUG-820 —— `lease_until` 写入后从未过期回收且 `listMessages` 只查 `seq > since`
+  //   ⇒ 过期租约 consult 永远卡在 `claimed`（红）。
+  it('BUG-820：lease_until 过期的 claimed consult 自动回退 pending 并重新暴露', () => {
+    let clock = 1_000_000
+    const clocked = new HubStore({ dbPath: ':memory:', companyId: 'co', now: () => clock })
+    try {
+      clocked.registerSeat({ seat: 'ceo', nodeId: 'ceo-node', token: 'ceo-token', seatEpoch: 1 })
+      clocked.registerSeat({ seat: 'cfo', nodeId: 'cfo-node', token: 'cfo-token', seatEpoch: 1 })
+      const msg = clocked.claimOrSubscribe({ from: 'ceo', to: 'cfo', threadKey: 't1', prompt: 'Q' })
+      clocked.claimMessage(msg.id, 'cfo', 'dead-worker')
+      expect(clocked.getMessage(msg.id, 'cfo').state).toBe('claimed')
+      clock += 10 * 60 * 1000
+      const pending = clocked.listMessages({ seat: 'cfo', since: msg.seq })
+      expect(pending.some(item => item.id === msg.id && item.state === 'pending')).toBe(true)
+      const reclaimed = clocked.claimMessage(msg.id, 'cfo', 'live-worker')
+      expect(reclaimed.state).toBe('claimed')
+    } finally {
+      clocked.close()
+    }
+  })
 })

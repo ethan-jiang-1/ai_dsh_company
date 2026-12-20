@@ -18,11 +18,22 @@ export interface HubNoticeOutboxEntry {
   readonly parentId?: string
   readonly createdAt: string
   readonly attempts: number
+  readonly nextRetryAt?: number
   readonly lastError?: string
 }
 
+export type HubNoticeOutboxRead =
+  | { readonly kind: 'ok'; readonly entries: readonly HubNoticeOutboxEntry[] }
+  | { readonly kind: 'missing' }
+  | { readonly kind: 'invalid'; readonly reason: string }
+  | { readonly kind: 'unsafe'; readonly reason: string }
+
 const OUTBOX_FILE = '.dsh-company/collaboration-notice-outbox.json'
 const OUTBOX_LIMIT = 100
+export const OUTBOX_MAX_ATTEMPTS = 20
+export const OUTBOX_TTL_MS = 7 * 24 * 60 * 60 * 1000
+const OUTBOX_BASE_BACKOFF_MS = 5_000
+const OUTBOX_MAX_BACKOFF_MS = 10 * 60 * 1000
 
 function isRecord(value: unknown): value is { readonly [key: string]: unknown } {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -50,53 +61,84 @@ function parseEntry(value: unknown): HubNoticeOutboxEntry | undefined {
   const parentId = stringField(value, 'parentId')
   const lastError = typeof value.lastError === 'string' ? value.lastError : undefined
   const attempts = typeof value.attempts === 'number' && Number.isFinite(value.attempts) ? value.attempts : 0
+  const nextRetryAt = typeof value.nextRetryAt === 'number' && Number.isFinite(value.nextRetryAt) ? value.nextRetryAt : undefined
   return {
     dedupKey, hubUrl, to, threadKey, body, createdAt, attempts,
     ...(parentId === undefined ? {} : { parentId }),
+    ...(nextRetryAt === undefined ? {} : { nextRetryAt }),
     ...(lastError === undefined ? {} : { lastError }),
   }
 }
 
-export function readHubNoticeOutbox(workspace: string): readonly HubNoticeOutboxEntry[] {
-  if (workspace.trim() === '') return []
+export function readHubNoticeOutboxState(workspace: string): HubNoticeOutboxRead {
+  if (workspace.trim() === '') return { kind: 'missing' }
   const read = readFileInsideState(workspace, join(workspace, '.dsh-company', 'collaboration-notice-outbox.json'))
-  if (read.kind !== 'text') return []
+  if (read.kind === 'missing') return { kind: 'missing' }
+  if (read.kind === 'unsafe') return { kind: 'unsafe', reason: read.reasonEn }
   let parsed: unknown
   try {
     parsed = JSON.parse(read.text)
   } catch {
-    return []
+    return { kind: 'invalid', reason: 'malformed-json' }
   }
-  if (!isRecord(parsed) || parsed.v !== 1 || !Array.isArray(parsed.entries)) return []
+  if (!isRecord(parsed) || parsed.v !== 1 || !Array.isArray(parsed.entries)) {
+    return { kind: 'invalid', reason: 'bad-shape-or-version' }
+  }
   const out: HubNoticeOutboxEntry[] = []
   for (const raw of parsed.entries) {
     const entry = parseEntry(raw)
     if (entry !== undefined) out.push(entry)
   }
-  return out
+  return { kind: 'ok', entries: out }
+}
+
+export function readHubNoticeOutbox(workspace: string): readonly HubNoticeOutboxEntry[] {
+  const state = readHubNoticeOutboxState(workspace)
+  return state.kind === 'ok' ? state.entries : []
 }
 
 function writeEntries(workspace: string, entries: readonly HubNoticeOutboxEntry[]): void {
   writeCompanyAtomic(workspace, OUTBOX_FILE, `${JSON.stringify({ v: 1, entries }, null, 2)}\n`)
 }
 
-export function enqueueHubNotice(workspace: string, entry: HubNoticeOutboxEntry): void {
-  if (workspace.trim() === '') return
-  const current = readHubNoticeOutbox(workspace)
-  if (current.some(item => item.dedupKey === entry.dedupKey)) return
+/** BUG-821：损坏/软链 outbox 拒绝覆写（fail-closed），返回是否成功入队。 */
+export function enqueueHubNotice(workspace: string, entry: HubNoticeOutboxEntry): boolean {
+  if (workspace.trim() === '') return false
+  const state = readHubNoticeOutboxState(workspace)
+  if (state.kind === 'invalid' || state.kind === 'unsafe') return false
+  const current = state.kind === 'ok' ? state.entries : []
+  if (current.some(item => item.dedupKey === entry.dedupKey)) return true
   writeEntries(workspace, [...current, entry].slice(-OUTBOX_LIMIT))
+  return true
 }
 
 export function removeHubNotice(workspace: string, dedupKey: string): void {
-  const current = readHubNoticeOutbox(workspace)
-  const next = current.filter(item => item.dedupKey !== dedupKey)
-  if (next.length !== current.length) writeEntries(workspace, next)
+  const state = readHubNoticeOutboxState(workspace)
+  if (state.kind !== 'ok') return
+  const next = state.entries.filter(item => item.dedupKey !== dedupKey)
+  if (next.length !== state.entries.length) writeEntries(workspace, next)
 }
 
-export function recordHubNoticeAttempt(workspace: string, dedupKey: string, error: string): void {
-  const current = readHubNoticeOutbox(workspace)
-  const next = current.map(item => item.dedupKey === dedupKey
-    ? { ...item, attempts: item.attempts + 1, lastError: error }
-    : item)
+export function recordHubNoticeAttempt(
+  workspace: string,
+  dedupKey: string,
+  error: string,
+  nowMs = Date.now(),
+): void {
+  const state = readHubNoticeOutboxState(workspace)
+  if (state.kind !== 'ok') return
+  const next: HubNoticeOutboxEntry[] = []
+  for (const item of state.entries) {
+    if (item.dedupKey !== dedupKey) {
+      next.push(item)
+      continue
+    }
+    const attempts = item.attempts + 1
+    const createdMs = Date.parse(item.createdAt)
+    const expired = Number.isFinite(createdMs) && nowMs - createdMs > OUTBOX_TTL_MS
+    if (attempts >= OUTBOX_MAX_ATTEMPTS || expired) continue
+    const backoff = Math.min(OUTBOX_MAX_BACKOFF_MS, OUTBOX_BASE_BACKOFF_MS * (2 ** Math.min(attempts - 1, 10)))
+    next.push({ ...item, attempts, nextRetryAt: nowMs + backoff, lastError: error })
+  }
   writeEntries(workspace, next)
 }

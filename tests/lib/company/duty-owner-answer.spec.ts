@@ -17,4 +17,26 @@ describe('ownerAnswerOrigin：把 owner 延迟回答关联回原 company-consult
     expect(ownerAnswerOrigin([{ seq: 1, type: 'tool/call', data: { name: 'ask_user_question', callId: 'ask-1' } }], 'ask-1')).toBeUndefined()
     expect(ownerAnswerOrigin([], 'ask-1')).toBeUndefined()
   })
+
+  // 负例留证 2026-12-20：BUG-823 —— `ownerTextFallbackOrigin` 在普通用户轮次不清 origin 且误匹配过去时，
+  //   `ownerAnswerOrigin` 逆向扫描越过 `turn/end` 与普通用户消息绑回旧 consult（红）。
+  it('BUG-823：普通用户轮次终止 origin 回溯且过去时确认不触发 text fallback', async () => {
+    const { dutyNeedsOwnerText, ownerTextFallbackOrigin } = await import('../../../packages/company-pack/src/lib/company/duty-owner-answer.ts')
+    const src = { kind: 'company-consult', from: 'ceo', threadKey: 'ceo-s1', consultId: 'c1' }
+    const events = [
+      { type: 'user/message', data: { source: src, content: [{ type: 'text', text: 'check margin' }] } },
+      { type: 'assistant/message', data: { message: { content: [{ type: 'text', text: '需要 CFO 本人批准。' }] } } },
+      { type: 'turn/end', data: { reason: { kind: 'completed' } } },
+      { type: 'user/message', data: { source: { kind: 'user' }, content: [{ type: 'text', text: 'approved 15%' }] } },
+      { type: 'assistant/message', data: { message: { content: [{ type: 'text', text: '已记录 CFO 本人批准 15% 折扣的决定。' }] } } },
+      { type: 'turn/end', data: { reason: { kind: 'completed' } } },
+    ]
+    expect(ownerTextFallbackOrigin(events)).toBeUndefined()
+    expect(dutyNeedsOwnerText('已记录 CFO 本人批准 15% 折扣的决定。')).toBe(false)
+    expect(dutyNeedsOwnerText('已收到请求，需要 CFO 本人批准。')).toBe(true)
+    expect(dutyNeedsOwnerText('已记录你的问题，还需要 CFO 本人签核。')).toBe(true)
+    expect(dutyNeedsOwnerText('已记录 CFO 的建议，待 CFO 本人批准。')).toBe(true)
+    expect(dutyNeedsOwnerText('已记录 CFO 本人批准的 10% 方案，当前 15% 折扣由 CFO 本人决定。')).toBe(true)
+    expect(ownerAnswerOrigin([...events, { type: 'tool/call', data: { name: 'ask_user_question', callId: 'q2' } }], 'q2')).toBeUndefined()
+  })
 })

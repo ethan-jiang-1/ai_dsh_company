@@ -7,7 +7,7 @@ Status: implemented
 > Supersedes: 无
 
 > （2026-12-20）
-> 关联：[Part 2 多节点协作 Note](../architecture/2026-12-19-part2-multi-node-ux-and-collaboration-polish.md) · [BUG-773..796](../../../_backlog/bugs/README.md) · 第一轮找 bug 计划 `2026-12-20-part2-round1-bug-hunt-plan.md`（research）。
+> 关联：[Part 2 多节点协作 Note](../architecture/2026-12-19-part2-multi-node-ux-and-collaboration-polish.md) · [后续 Hub/值班/文档加固](2026-12-20-multi-node-hub-duty-and-docs-hardening.md) · [BUG-773..796](../../../_backlog/bugs/README.md) · 第一轮找 bug 计划 `2026-12-20-part2-round1-bug-hunt-plan.md`（research）。
 
 ## 问题
 

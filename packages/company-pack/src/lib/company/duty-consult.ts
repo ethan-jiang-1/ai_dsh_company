@@ -15,7 +15,7 @@ export type DutyConsultEvent =
   | { readonly type: 'user/message'; readonly id: string; readonly questionReplyCallId?: string }
   | { readonly type: 'assistant/message'; readonly turn: number; readonly content: readonly DutyContentBlock[] }
   | { readonly type: 'turn/end'; readonly turn: number; readonly reason: string }
-  | { readonly type: 'tool/result'; readonly callId: string; readonly pending: boolean }
+  | { readonly type: 'tool/result'; readonly callId: string; readonly pending: boolean; readonly turn?: number; readonly toolName?: string }
 
 export type DutyConsultOutcome =
   | { readonly kind: 'completed'; readonly text: string }
@@ -67,7 +67,15 @@ export class DutyConsultTracker {
         }
         break
       case 'tool/result':
-        if (event.pending) this.pendingQuestionCallIds.add(event.callId)
+        // BUG-823：仅收本轮 consultTurn 内真实 ask_user_question 的挂起结果。
+        if (
+          event.pending
+          && this.consultTurn !== undefined
+          && (event.turn !== undefined ? event.turn === this.consultTurn : true)
+          && (event.toolName !== undefined ? event.toolName === 'ask_user_question' : true)
+        ) {
+          this.pendingQuestionCallIds.add(event.callId)
+        }
         break
     }
     return this.outcome

@@ -353,7 +353,22 @@ describe('registerDeliverablesCommand', () => {
           fetchImpl: async () => new Response('boom', { status: 500 }),
         },
       }).definition
-      expect((await failingHubCmd.handler({ rawInput: 'request-signoff cfo Margin :: Approve' })).kind).toBe('error')
+      // BUG-821：可重试 5xx 已入 durable outbox 并返回 `{ delivery: 'queued' }`，仍记录 outboundSignoffs 防重发锁死 ambiguous。
+      const queuedRes = await failingHubCmd.handler({ rawInput: 'request-signoff cfo Margin :: Approve' })
+      expect(queuedRes.kind).toBe('success')
+      expect(readCollaborationInbox(ceoWs).outboundSignoffs.length).toBeGreaterThanOrEqual(2)
+
+      const bad400HubCmd = mount({
+        workspace: ceoWs,
+        dataBlocked: false,
+        hubCollaboration: {
+          self: 'ceo',
+          hubUrl: 'http://hub.local',
+          hubToken: 'tok',
+          fetchImpl: async () => new Response('bad request', { status: 400 }),
+        },
+      }).definition
+      expect((await bad400HubCmd.handler({ rawInput: 'request-signoff cfo Margin :: Bad' })).kind).toBe('error')
     } finally {
       rmSync(cfoWs, { recursive: true, force: true })
       rmSync(corruptWs, { recursive: true, force: true })

@@ -290,6 +290,58 @@ describe('Scenario: 值班 consult 编排与接线', () => {
     expect(await shell.consult(input({ from: 'not-a-role' }))).toMatchObject({ ok: false, failure: 'invalid' })
     expect(port.ensured).toHaveLength(0)
   })
+
+  // 负例留证 2026-12-20：BUG-823 —— watchOwnerAnswer 单槽覆写同轮连续 steer 的两个答复，且无 dispose() 清理监听（红）。
+  it('BUG-823: 同轮连续 steer 两个 questionReplyCallId 均回投，且 dispose() 卸载悬留监听', async () => {
+    const answers: Array<{ readonly questionCallId?: string; readonly text?: string }> = []
+    let stopped = 0
+    const listeners = new Set<(event: DutyConsultEvent) => void>()
+    const fakeAgent: DutyAgentSession = {
+      id: SessionId('duty-823-g1'),
+      onEvent: (listener) => {
+        listeners.add(listener)
+        return () => {
+          if (listeners.delete(listener)) stopped += 1
+        }
+      },
+      followup: (message) => {
+        queueMicrotask(() => {
+          for (const event of [
+            { type: 'turn/start' as const, turn: 1 },
+            { type: 'user/message' as const, id: message.id },
+            { type: 'tool/result' as const, callId: 'ask-1', pending: true },
+            { type: 'tool/result' as const, callId: 'ask-2', pending: true },
+            { type: 'assistant/message' as const, turn: 1, content: [{ type: 'text', text: 'NEED-OWNER' }] },
+            { type: 'turn/end' as const, turn: 1, reason: 'completed' },
+          ]) for (const l of [...listeners]) l(event)
+        })
+      },
+    }
+    const shell = new DutyShell({
+      self: 'cfo',
+      agentPort: { ensure: async () => fakeAgent },
+      archivedIds: () => [],
+      timeoutMs: 200,
+      onOwnerAnswer: (answer) => { answers.push(answer) },
+    })
+    await shell.consult(input())
+    for (const event of [
+      { type: 'turn/start' as const, turn: 2 },
+      { type: 'user/message' as const, id: 'r1', questionReplyCallId: 'ask-1' },
+      { type: 'user/message' as const, id: 'r2', questionReplyCallId: 'ask-2' },
+      { type: 'assistant/message' as const, turn: 2, content: [{ type: 'text', text: 'BOTH-DONE' }] },
+      { type: 'turn/end' as const, turn: 2, reason: 'completed' },
+    ]) for (const l of [...listeners]) l(event)
+    expect(answers.map(a => a.questionCallId).sort()).toEqual(['ask-1', 'ask-2'])
+    expect(listeners.size).toBe(0)
+
+    await shell.consult(input({ consultId: 'consult-2' }))
+    expect(listeners.size).toBe(1)
+    const stoppedBeforeDispose = stopped
+    shell.dispose()
+    expect(listeners.size).toBe(0)
+    expect(stopped).toBe(stoppedBeforeDispose + 1)
+  })
 })
 
 // Small compile-time usage anchor for the reply union without environment casts.

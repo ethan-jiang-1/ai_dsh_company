@@ -16,6 +16,7 @@ export interface HubDutyWorkerOptions {
   readonly consult: (input: DutyConsultInput) => Promise<DutyConsultReply>
   readonly notice?: (message: HubMessageView) => void | boolean | Promise<void | boolean>
   readonly initialCursor?: number
+  readonly initialHubInstanceId?: string
   readonly fetchImpl?: CompanyHubFetch
   readonly pollWaitMs?: number
   readonly retryBaseMs?: number
@@ -47,6 +48,21 @@ export interface HubNoticeInput {
   readonly retryDelaysMs?: readonly number[]
 }
 
+export class HubNoticeHttpError extends Error {
+  constructor(readonly status: number, message: string) {
+    super(message)
+    this.name = 'HubNoticeHttpError'
+  }
+}
+
+export function isPermanentHubNoticeError(error: unknown): boolean {
+  return error instanceof HubNoticeHttpError && error.status >= 400 && error.status < 500 && error.status !== 429
+}
+
+export type DurableHubNoticeResult =
+  | { readonly delivery: 'sent'; readonly dedupKey: string; readonly message: HubMessageView }
+  | { readonly delivery: 'queued'; readonly dedupKey: string; readonly error: string }
+
 const NOTICE_RETRY_DELAYS_MS = [150, 450] as const
 
 /** Post a node-owned notice to another seat's Hub inbox (owner answer relay). */
@@ -75,31 +91,34 @@ export async function postHubNotice(input: HubNoticeInput): Promise<HubMessageVi
       await new Promise(resolve => setTimeout(resolve, retryDelays[attempt]))
       continue
     }
-    if (response.status >= 500 && attempt < retryDelays.length) {
+    if ((response.status >= 500 || response.status === 429) && attempt < retryDelays.length) {
       await new Promise(resolve => setTimeout(resolve, retryDelays[attempt]))
       continue
     }
-    if (!response.ok) throw new Error(`Hub notice failed: HTTP ${String(response.status)}`)
+    if (!response.ok) throw new HubNoticeHttpError(response.status, `Hub notice failed: HTTP ${String(response.status)}`)
     const payload = asRecord(await response.json())
     return messageFromPayload(payload)
   }
 }
 
 /**
- * Post a critical notice and, if the Hub stays unreachable after the in-call
- * retries, persist it in the node outbox for the duty-host tick to retry.
- * The generated dedupKey is reused by every attempt, so a response-loss retry
- * is idempotent on the Hub side.
+ * Post a critical notice and, if the Hub stays transiently unreachable (5xx/429/network),
+ * persist it in the node outbox and return `{ delivery: 'queued' }` so callers can record
+ * outbound tracking without causing duplicate ambiguous retries (BUG-821).
+ * Permanent 4xx errors (except 429) are never enqueued and rethrow immediately.
  */
 export async function postHubNoticeDurably(
   input: HubNoticeInput & { readonly workspace: string },
-): Promise<HubMessageView> {
+): Promise<DurableHubNoticeResult> {
   const dedupKey = input.dedupKey ?? `hub-notice:${randomUUID()}`
   try {
-    return await postHubNotice({ ...input, dedupKey })
+    const message = await postHubNotice({ ...input, dedupKey })
+    return { delivery: 'sent', dedupKey, message }
   } catch (error) {
+    if (isPermanentHubNoticeError(error)) throw error
+    const errorText = error instanceof Error ? error.message : String(error)
     if (input.workspace.trim() !== '') {
-      enqueueHubNotice(input.workspace, {
+      const queued = enqueueHubNotice(input.workspace, {
         dedupKey,
         hubUrl: input.hubUrl.replace(/\/+$/u, ''),
         to: input.to,
@@ -108,8 +127,9 @@ export async function postHubNoticeDurably(
         ...(input.parentId === undefined ? {} : { parentId: input.parentId }),
         createdAt: new Date().toISOString(),
         attempts: 0,
-        lastError: error instanceof Error ? error.message : String(error),
+        lastError: errorText,
       })
+      if (queued) return { delivery: 'queued', dedupKey, error: errorText }
     }
     throw error
   }
@@ -121,12 +141,15 @@ export async function flushHubNoticeOutbox(options: {
   readonly hubUrl: string
   readonly hubToken: string
   readonly fetchImpl?: CompanyHubFetch
+  readonly nowMs?: number
 }): Promise<number> {
   if (options.workspace.trim() === '') return 0
   const base = options.hubUrl.replace(/\/+$/u, '')
+  const nowMs = options.nowMs ?? Date.now()
   let delivered = 0
   for (const entry of readHubNoticeOutbox(options.workspace)) {
     if (entry.hubUrl !== base) continue
+    if (entry.nextRetryAt !== undefined && nowMs < entry.nextRetryAt) continue
     try {
       await postHubNotice({
         hubUrl: base,
@@ -142,15 +165,30 @@ export async function flushHubNoticeOutbox(options: {
       removeHubNotice(options.workspace, entry.dedupKey)
       delivered += 1
     } catch (error) {
-      recordHubNoticeAttempt(options.workspace, entry.dedupKey, error instanceof Error ? error.message : String(error))
+      if (isPermanentHubNoticeError(error)) {
+        // 永久 4xx 毒丸直接移出 outbox，避免无限重试风暴（BUG-821）。
+        removeHubNotice(options.workspace, entry.dedupKey)
+      } else {
+        recordHubNoticeAttempt(
+          options.workspace,
+          entry.dedupKey,
+          error instanceof Error ? error.message : String(error),
+          nowMs,
+        )
+      }
     }
   }
   return delivered
 }
 
+interface HubListResult {
+  readonly messages: readonly HubMessageView[]
+  readonly hubInstanceId?: string
+}
+
 interface HubDutyClient {
   recover(diagnostic: string, signal: AbortSignal): Promise<number>
-  listMessages(since: number, signal: AbortSignal): Promise<readonly HubMessageView[]>
+  listMessages(since: number, signal: AbortSignal): Promise<HubListResult>
   claim(id: string, claimToken: string, signal: AbortSignal): Promise<HubMessageView>
   postResult(
     id: string,
@@ -186,19 +224,29 @@ async function runWorker(
   claimToken: string,
 ): Promise<void> {
   let cursor = options.initialCursor ?? 0
+  let currentHubInstanceId = options.initialHubInstanceId
+  let recovered = false
   let consecutiveFailures = 0
+  const inFlightConsults = new Set<string>()
   const retryBaseMs = options.retryBaseMs ?? 100
   const retryMaxMs = options.retryMaxMs ?? 5000
-  try {
-    await client.recover('duty worker restarted mid-turn; re-ask', signal)
-  } catch (error) {
-    if (signal.aborted) return
-    options.onError?.(error)
-  }
   while (!signal.aborted) {
-    let messages: readonly HubMessageView[]
+    if (!recovered) {
+      try {
+        await client.recover('duty worker restarted mid-turn; re-ask', signal)
+        recovered = true
+        consecutiveFailures = 0
+      } catch (error) {
+        if (isAborted(signal)) return
+        consecutiveFailures += 1
+        options.onError?.(error)
+        await sleepWithSignal(hubDutyRetryDelayMs(consecutiveFailures, retryBaseMs, retryMaxMs), signal)
+        continue
+      }
+    }
+    let listed: HubListResult
     try {
-      messages = await client.listMessages(cursor, signal)
+      listed = await client.listMessages(cursor, signal)
       consecutiveFailures = 0
     } catch (error) {
       if (isAborted(signal)) return
@@ -207,19 +255,37 @@ async function runWorker(
       await sleepWithSignal(hubDutyRetryDelayMs(consecutiveFailures, retryBaseMs, retryMaxMs), signal)
       continue
     }
+    // BUG-821：Hub 换库/重置后顶层 hubInstanceId 变更，活体 worker 立即归零 cursor 并从 0 重拉。
+    if (listed.hubInstanceId !== undefined) {
+      if (currentHubInstanceId !== undefined && listed.hubInstanceId !== currentHubInstanceId) {
+        cursor = 0
+        currentHubInstanceId = listed.hubInstanceId
+        await sleepWithSignal(10, signal)
+        continue
+      }
+      currentHubInstanceId = listed.hubInstanceId
+    }
+    const messages = listed.messages
     let blocked = false
+    let progressed = false
     for (const message of messages) {
       let handled = true
       if (message.kind === 'consult' && message.state === 'pending') {
-        void handleConsult(client, options, message, claimToken, signal).catch((error: unknown) => {
-          if (!signal.aborted) options.onError?.(error)
-        })
+        if (!inFlightConsults.has(message.id)) {
+          inFlightConsults.add(message.id)
+          progressed = true
+          void handleConsult(client, options, message, claimToken, signal)
+            .catch((error: unknown) => {
+              if (!signal.aborted) options.onError?.(error)
+            })
+            .finally(() => { inFlightConsults.delete(message.id) })
+        }
       } else if (message.kind === 'notice' && message.state === 'sent' && options.notice !== undefined) {
         try {
-          // false means the local inbox is corrupt/unsafe: fail closed and do
-          // not advance past this notice until the state file is repaired.
+          // false or thrown error means local delivery/inbox failed: fail closed and pause cursor (BUG-820).
           if (await options.notice(message) === false) handled = false
         } catch (error) {
+          handled = false
           options.onError?.(error)
         }
       }
@@ -227,10 +293,28 @@ async function runWorker(
         blocked = true
         break
       }
-      if (message.seq > cursor) cursor = message.seq
+      if (message.seq > cursor) {
+        cursor = message.seq
+        progressed = true
+      }
     }
     if (blocked) await sleepWithSignal(100, signal)
-    else if (messages.length === 0) await sleepWithSignal(10, signal)
+    else if (messages.length === 0 || !progressed) await sleepWithSignal(25, signal)
+  }
+}
+
+async function retryDutyOp<T>(
+  op: () => Promise<T>,
+  signal: AbortSignal,
+  delaysMs: readonly number[] = [100, 300],
+): Promise<T> {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      return await op()
+    } catch (error) {
+      if (isAborted(signal) || attempt >= delaysMs.length) throw error
+      await sleepWithSignal(delaysMs[attempt] ?? 100, signal)
+    }
   }
 }
 
@@ -241,7 +325,7 @@ async function handleConsult(
   claimToken: string,
   signal: AbortSignal,
 ): Promise<void> {
-  await client.claim(message.id, claimToken, signal)
+  await retryDutyOp(() => client.claim(message.id, claimToken, signal), signal)
   const reply = await options.consult({
     consultId: message.id,
     from: message.fromSeat,
@@ -249,11 +333,11 @@ async function handleConsult(
     threadKey: message.threadKey,
     prompt: message.body,
   })
-  await client.postResult(message.id, {
+  await retryDutyOp(() => client.postResult(message.id, {
     ok: reply.ok,
     ...(reply.text === undefined ? {} : { text: reply.text }),
     ...(reply.ok ? {} : { diagnostic: reply.diagnostic ?? reply.failure ?? 'duty consult failed' }),
-  }, signal)
+  }, signal), signal, [100, 300, 900])
 }
 
 function createClient(
@@ -265,8 +349,11 @@ function createClient(
   const base = hubUrl.replace(/\/+$/u, '')
   const authorization = `Bearer ${token}`
   const headers = { authorization, 'content-type': 'application/json' }
-  const request = (path: string, init: CompanyHubFetchInit): Promise<unknown> =>
-    requestJson(fetchImpl, `${base}${path}`, init)
+  const request = (path: string, init: CompanyHubFetchInit, timeoutMs = 30_000): Promise<unknown> =>
+    requestJson(fetchImpl, `${base}${path}`, {
+      ...init,
+      signal: AbortSignal.any([init.signal, AbortSignal.timeout(timeoutMs)]),
+    })
   return {
     async recover(diagnostic: string, signal: AbortSignal): Promise<number> {
       const payload = asRecord(await request('/messages/recover', {
@@ -278,15 +365,23 @@ function createClient(
       }
       return payload.recovered
     },
-    async listMessages(since: number, signal: AbortSignal): Promise<readonly HubMessageView[]> {
-      const payload = asRecord(await request(`/messages?since=${String(since)}&wait=${String(pollWaitMs)}`, {
-        method: 'GET', headers: { authorization }, signal,
-      }))
+    async listMessages(since: number, signal: AbortSignal): Promise<HubListResult> {
+      const payload = asRecord(await request(
+        `/messages?since=${String(since)}&wait=${String(pollWaitMs)}`,
+        { method: 'GET', headers: { authorization }, signal },
+        pollWaitMs + 15_000,
+      ))
       if (payload === undefined) throw new Error('Hub inbox response is invalid')
       if (payload.ok !== true || !Array.isArray(payload.messages)) {
         throw new Error('Hub inbox response is invalid')
       }
-      return payload.messages as HubMessageView[]
+      const hubInstanceId = typeof payload.hubInstanceId === 'string' && payload.hubInstanceId !== ''
+        ? payload.hubInstanceId
+        : undefined
+      return {
+        messages: payload.messages as HubMessageView[],
+        ...(hubInstanceId === undefined ? {} : { hubInstanceId }),
+      }
     },
     async claim(id: string, claimToken: string, signal: AbortSignal): Promise<HubMessageView> {
       const payload = asRecord(await request(`/messages/${encodeURIComponent(id)}/claim`, {

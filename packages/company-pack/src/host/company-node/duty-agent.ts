@@ -232,7 +232,17 @@ export function mapDutySessionEvent(event: SessionEvent | DutySessionEvent): Dut
     case 'tool/result': {
       if (!isPendingQuestionResult(event.data)) return undefined
       const callId = toolResultCallId(event.data)
-      return callId === '' ? undefined : { type: 'tool/result', callId, pending: true }
+      if (callId === '') return undefined
+      const dataRec = event.data as { readonly turn?: unknown; readonly message?: { readonly toolName?: unknown } }
+      const turn = typeof dataRec.turn === 'number' ? dataRec.turn : undefined
+      const toolName = typeof dataRec.message?.toolName === 'string' ? dataRec.message.toolName : undefined
+      return {
+        type: 'tool/result',
+        callId,
+        pending: true,
+        ...(turn === undefined ? {} : { turn }),
+        ...(toolName === undefined ? {} : { toolName }),
+      }
     }
     case 'assistant/message':
       return {

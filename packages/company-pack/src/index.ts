@@ -37,7 +37,9 @@ import { registerWorkspaceFence } from './host/fs/workspace-fence.ts'
 import { registerCompanySeats } from './host/workspace/company-seats.ts'
 import { COMPANY_HUB_TOKEN_ENV, COMPANY_NODE_TOKEN_ENV, registerCompanyNodeProvider } from './host/company-node/provider.ts'
 import { syncHubSeatSnapshot } from './host/company-node/hub-seat-sync.ts'
-import { registerDutyConsultHost } from './host/company-node/duty-host.ts'
+import { registerDutyConsultHost, dutyWorkspacePath } from './host/company-node/duty-host.ts'
+import { readCollaborationInboxState, updateCollaborationInbox } from './host/company-node/collaboration-inbox-store.ts'
+import { recordOutboundConsult, type OutboundConsultEntry } from './lib/company/collaboration-inbox.ts'
 import { registerToolOutputSanitizer } from './host/fs/tool-output-sanitizer.ts'
 import { registerDutyToolGuard } from './host/delegation/duty-tool-guard.ts'
 import { registerNoProgressGate } from './host/delegation/no-progress-gate.ts'
@@ -127,11 +129,27 @@ export async function apply(ctx: Context, config: HostConfig = {}): Promise<void
     }
   }
   const companySeats = registerCompanySeats(ctx, runtime.workspace)
+  const outboundConsults = new Map<string, OutboundConsultEntry>()
   ctx.inject(['subagents'], (scope) => {
     registerCompanyNodeProvider(scope.subagents, {
       seats: companySeats,
       token: () => process.env[COMPANY_NODE_TOKEN_ENV],
       hubToken: () => process.env[COMPANY_HUB_TOKEN_ENV],
+      onOutboundConsult: (entry) => {
+        outboundConsults.delete(entry.consultId)
+        outboundConsults.set(entry.consultId, entry)
+        if (outboundConsults.size > 500) {
+          const oldest = outboundConsults.keys().next().value
+          if (oldest !== undefined) outboundConsults.delete(oldest)
+        }
+        if (!runtime.dataBlocked && runtime.workspace !== '') {
+          try {
+            updateCollaborationInbox(runtime.workspace, current => recordOutboundConsult(current, entry))
+          } catch (error) {
+            companyLogger(ctx, 'company-node').warn(`company-pack: outbound consult persistence failed: ${String(error)}`)
+          }
+        }
+      },
     })
   })
   if (!runtime.dataBlocked) {
@@ -142,6 +160,20 @@ export async function apply(ctx: Context, config: HostConfig = {}): Promise<void
       ...(companySeats.hub === undefined ? {} : { hub: companySeats.hub }),
       ...(process.env[COMPANY_HUB_TOKEN_ENV] === undefined ? {} : { hubToken: process.env[COMPANY_HUB_TOKEN_ENV] }),
       ...(companySeats.tier1Scope === undefined ? {} : { tier1Scope: companySeats.tier1Scope }),
+      isOutboundConsult: (query) => {
+        const live = outboundConsults.get(query.consultId)
+        if (live !== undefined) {
+          return live.toSeat === query.fromSeat && live.threadKey === query.threadKey
+        }
+        if (runtime.workspace === '') return false
+        const state = readCollaborationInboxState(runtime.workspace)
+        if (state.kind !== 'ok') return false
+        return (state.snapshot.outboundConsults ?? []).some(entry => (
+          entry.consultId === query.consultId
+          && entry.toSeat === query.fromSeat
+          && entry.threadKey === query.threadKey
+        ))
+      },
     })
   }
   hostLog.setWorkspace(runtime.workspace)
@@ -285,7 +317,11 @@ export async function apply(ctx: Context, config: HostConfig = {}): Promise<void
   registerPrdGate(ctx, { contentDir, text: (zhText, enText) => language.text(zhText, enText) })
   // 工作区读围栏（BUG-429）：DSH 的 fs 沙箱只围写，公司角色的「不出工作区」得有人兑现。
   registerWorkspaceFence(ctx, { contentDir, workspace })
-  registerDutyToolGuard(ctx)
+  registerDutyToolGuard(ctx, {
+    ...(companySeats.self === undefined ? {} : { self: companySeats.self }),
+    dutyWorkspace: dutyWorkspacePath(runtime.dshHome),
+    tier1Scope: runtime.dataBlocked ? 'consult-only' : (companySeats.tier1Scope ?? 'consult-only'),
+  })
   registerToolOutputSanitizer(ctx)
   registerNoProgressGate(ctx)
   registerReqCommand(ctx, { dataBlocked, ...blockedFields, workspace, contentDir, language })

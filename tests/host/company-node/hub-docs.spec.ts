@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { HubStore } from '../../../packages/company-pack/src/host/hub/hub-store.ts'
@@ -155,5 +155,134 @@ describe('S2 Hub docs bridge', () => {
     }))
     await waitFor(() => errors.some(error => String(error).includes('Hub docs write failed')))
     expect(statSync(join(root, remotePath)).isDirectory()).toBe(true)
+  })
+
+  // 负例留证 2026-12-20：BUG-818 —— `PUT /docs` 返回 `{ ok, doc }` 信封未解包导致每次真实推送报错（红）。
+  it('BUG-818：真实 HubServer PUT /docs 成功推送零错误', async () => {
+    const path = '.dsh-company/deliverables/env-818/final.md'
+    const root = temp()
+    mkdirSync(dirname(join(root, path)), { recursive: true })
+    writeFileSync(join(root, path), 'V1')
+    const errors: unknown[] = []
+    bridges.push(startHubDocsBridge({
+      seat: 'ceo', hubUrl: server.url, token: 'ceo-token', roots: [root], pollMs: 20,
+      onError: (error) => { errors.push(error) },
+    }))
+    await waitFor(() => store.getDoc(path)?.version === 1)
+    await sleep(60)
+    expect(errors).toEqual([])
+  })
+
+  // 负例留证 2026-12-20：BUG-811 —— pull 异步窗口覆盖 owner 并发编辑，且 tombstone 同步后永久吞掉重建（红）。
+  it('BUG-811：TOCTOU pull 不覆写并发编辑，且 tombstone 清理后 owner 可重建新版本', async () => {
+    const path = '.dsh-company/deliverables/tomb-811/final.md'
+    const root = temp()
+    mkdirSync(dirname(join(root, path)), { recursive: true })
+    writeFileSync(join(root, path), 'V1')
+    store.putDoc({ seat: 'ceo', path, text: 'V1', ifMatch: 0 })
+    const errors: unknown[] = []
+    bridges.push(startHubDocsBridge({
+      seat: 'ceo', hubUrl: server.url, token: 'ceo-token', roots: [root], pollMs: 20,
+      onError: (error) => { errors.push(error) },
+    }))
+    await waitFor(() => existsSync(join(root, path)))
+    store.putDoc({ seat: 'ceo', path, text: '', deleted: true, ifMatch: 1 })
+    await waitFor(() => !existsSync(join(root, path)))
+    // tombstone 已同步清理本地后，owner 合法重新创建同名文档应推送升版本（v3, deleted: false）
+    writeFileSync(join(root, path), 'RECREATED-V3')
+    await waitFor(() => store.getDoc(path)?.deleted === false && store.getDoc(path)?.version === 3)
+    expect(readFileSync(join(root, path), 'utf8')).toBe('RECREATED-V3')
+    expect(errors).toEqual([])
+  })
+
+  it('BUG-811：async GET 窗口内 owner 并发写入 V2 后 pull 不得覆写回 V1', async () => {
+    const path = '.dsh-company/deliverables/toctou-811/final.md'
+    const root = temp()
+    mkdirSync(dirname(join(root, path)), { recursive: true })
+    writeFileSync(join(root, path), 'V1-OLD')
+    store.putDoc({ seat: 'ceo', path, text: 'V1-OLD', ifMatch: 0 })
+    let listCalls = 0
+    let raced = false
+    const fetchImpl: CompanyHubFetch = async (url, init) => {
+      if (init.method === 'GET' && url.endsWith('/docs')) {
+        listCalls += 1
+        // 首次 list (push 前) 匹配 V1-OLD；第二次 list (pull 前) 模拟远端先行推进到 V1-REMOTE 触发 async GET pull。
+        if (listCalls === 2) store.putDoc({ seat: 'ceo', path, text: 'V1-REMOTE', ifMatch: 1 })
+      }
+      if (!raced && init.method === 'GET' && url.includes(encodeURIComponent(path))) {
+        raced = true
+        const res = await fetch(url, init)
+        writeFileSync(join(root, path), 'V2-CONCURRENT')
+        return res
+      }
+      return fetch(url, init)
+    }
+    bridges.push(startHubDocsBridge({
+      seat: 'ceo', hubUrl: server.url, token: 'ceo-token', roots: [root], pollMs: 20, fetchImpl,
+    }))
+    await waitFor(() => raced)
+    await sleep(60)
+    expect(readFileSync(join(root, path), 'utf8')).toBe('V2-CONCURRENT')
+  })
+
+  it('BUG-811：双根 [ownerWs, dutyWs] 下 owner 改写 V2 后 dutyWs 正常拉取 V2 且不循环 GET', async () => {
+    const path = '.dsh-company/deliverables/two-root-811/final.md'
+    const ownerWs = temp()
+    const dutyWs = temp()
+    mkdirSync(dirname(join(ownerWs, path)), { recursive: true })
+    mkdirSync(dirname(join(dutyWs, path)), { recursive: true })
+    writeFileSync(join(ownerWs, path), 'V2-OWNER')
+    writeFileSync(join(dutyWs, path), 'V1-DUTY')
+    const older = new Date(Date.now() - 5000)
+    utimesSync(join(dutyWs, path), older, older)
+    store.putDoc({ seat: 'ceo', path, text: 'V1-DUTY', ifMatch: 0 })
+    let docGets = 0
+    const fetchImpl: CompanyHubFetch = async (url, init) => {
+      if (init.method === 'GET' && url.includes(encodeURIComponent(path))) docGets += 1
+      return fetch(url, init)
+    }
+    bridges.push(startHubDocsBridge({
+      seat: 'ceo', hubUrl: server.url, token: 'ceo-token', roots: [ownerWs, dutyWs], pollMs: 20, fetchImpl,
+    }))
+    await waitFor(() => readFileSync(join(dutyWs, path), 'utf8') === 'V2-OWNER')
+    const getsAfterSync = docGets
+    await sleep(100)
+    expect(readFileSync(join(ownerWs, path), 'utf8')).toBe('V2-OWNER')
+    expect(docGets).toBe(getsAfterSync)
+  })
+
+  it('BUG-811：双根 [ownerWs, dutyWs] TOCTOU 时，dutyWs 拉取的新 mtime 投影不得在下一轮反覆盖 ownerWs 未同步编辑', async () => {
+    const path = '.dsh-company/deliverables/two-root-toctou-811/final.md'
+    const ownerWs = temp()
+    const dutyWs = temp()
+    mkdirSync(dirname(join(ownerWs, path)), { recursive: true })
+    mkdirSync(dirname(join(dutyWs, path)), { recursive: true })
+    writeFileSync(join(ownerWs, path), 'V1-OLD')
+    writeFileSync(join(dutyWs, path), 'V1-OLD')
+    store.putDoc({ seat: 'ceo', path, text: 'V1-OLD', ifMatch: 0 })
+    let listCalls = 0
+    let raced = false
+    const fetchImpl: CompanyHubFetch = async (url, init) => {
+      if (init.method === 'GET' && url.endsWith('/docs')) {
+        listCalls += 1
+        if (listCalls === 2) store.putDoc({ seat: 'ceo', path, text: 'V1-REMOTE', ifMatch: 1 })
+      }
+      if (!raced && init.method === 'GET' && url.includes(encodeURIComponent(path))) {
+        raced = true
+        const res = await fetch(url, init)
+        writeFileSync(join(ownerWs, path), 'V2-OWNER-EDIT')
+        // 模拟 dutyWs 随后写入时拿到更新的 mtimeMs
+        await sleep(15)
+        return res
+      }
+      return fetch(url, init)
+    }
+    bridges.push(startHubDocsBridge({
+      seat: 'ceo', hubUrl: server.url, token: 'ceo-token', roots: [ownerWs, dutyWs], pollMs: 20, fetchImpl,
+    }))
+    await waitFor(() => raced)
+    await sleep(120)
+    expect(readFileSync(join(ownerWs, path), 'utf8')).toBe('V2-OWNER-EDIT')
+    expect(readFileSync(join(dutyWs, path), 'utf8')).toBe('V2-OWNER-EDIT')
   })
 })

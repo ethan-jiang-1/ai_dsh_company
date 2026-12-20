@@ -49,7 +49,12 @@ export function updateCollaborationInbox(
   workspace: string,
   updater: (current: CollaborationInboxSnapshot) => CollaborationInboxSnapshot,
 ): CollaborationInboxSnapshot {
-  const current = readCollaborationInbox(workspace)
+  // BUG-819：禁止将损坏/高版本/软链收件箱折叠为空快照覆写（守住 BUG-793 防重放边界）。
+  const state = readCollaborationInboxState(workspace)
+  if (state.kind === 'invalid' || state.kind === 'unsafe') {
+    throw new Error(`collaboration inbox is ${state.kind} (${state.reason}); refusing to overwrite`)
+  }
+  const current = state.kind === 'ok' ? state.snapshot : EMPTY_COLLABORATION_INBOX
   const next = updater(current)
   if (next !== current) writeCollaborationInbox(workspace, next)
   return next

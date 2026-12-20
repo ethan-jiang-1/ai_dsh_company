@@ -153,4 +153,29 @@ describe('node-wide owner-answer relay', () => {
     }
   })
 
+  // 负例留证 2026-12-20：BUG-823 —— `owner-answer-relay` 每会话单槽覆写导致同轮连续 steer 两个答复丢答；
+  //   BUG-807 —— `owner-answer-relay` 需以 `dsh-notice:v1:` 信封编码（红）。
+  it('BUG-823 / BUG-807：同轮连续 steer 两个答复均以标准信封各自回投', async () => {
+    const twoHistory: DutyOwnerAnswerEventLike[] = [
+      { seq: 1, type: 'user/message', data: { id: 'c1-msg', content: [], source: { kind: 'company-consult', from: 'ceo', threadKey: 't-1', consultId: 'c-1' } } },
+      { seq: 2, type: 'tool/call', data: { name: 'ask_user_question', callId: 'ask-1' } },
+      { seq: 3, type: 'turn/end', data: { turn: 1, reason: { kind: 'completed' } } },
+      { seq: 4, type: 'user/message', data: { id: 'c2-msg', content: [], source: { kind: 'company-consult', from: 'ceo', threadKey: 't-2', consultId: 'c-2' } } },
+      { seq: 5, type: 'tool/call', data: { name: 'ask_user_question', callId: 'ask-2' } },
+    ]
+    const { emit, stop } = harness(twoHistory)
+    try {
+      emit({ type: 'turn/start', data: { turn: 3 } })
+      emit({ type: 'user/message', data: { id: 'r1', content: [{ type: 'text', text: 'A1' }], source: { kind: 'user-question-reply', callId: 'ask-1', outcome: 'answered' } } })
+      emit({ type: 'user/message', data: { id: 'r2', content: [{ type: 'text', text: 'A2' }], source: { kind: 'user-question-reply', callId: 'ask-2', outcome: 'answered' } } })
+      emit({ type: 'assistant/message', data: { turn: 3, message: { content: [{ type: 'text', text: 'BOTH-ANSWERED' }] } } })
+      emit({ type: 'turn/end', data: { turn: 3, reason: { kind: 'completed' } } })
+      await waitFor(() => store.listMessages({ seat: 'ceo', since: 0 }).filter(m => m.kind === 'notice').length === 2)
+      const notices = store.listMessages({ seat: 'ceo', since: 0 }).filter(m => m.kind === 'notice')
+      expect(notices.map(n => n.parentId).sort()).toEqual(['c-1', 'c-2'])
+      for (const n of notices) expect(n.body.startsWith('dsh-notice:v1:')).toBe(true)
+    } finally {
+      stop()
+    }
+  })
 })
