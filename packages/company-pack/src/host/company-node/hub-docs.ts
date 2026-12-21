@@ -196,6 +196,11 @@ async function syncOnce(
       forgetPath(reported, path)
       continue
     }
+    // BUG-870：本地内容 == 自己上次同步的 baseline（没改过）而 Hub 已前进 → 不能拿刚 list 到的版本号当
+    // If-Match 把旧内容 PUT 回去（200 静默覆盖）。留给下面 pull 循环拉新版。
+    const localBaseline = synced.get(`${local.root}\u0000${path}`)
+    if (hub !== undefined && !hub.deleted && localBaseline !== undefined && !localBaseline.deleted
+      && localBaseline.sha256 === localSha) continue
     try {
       const response = await fetchImpl(`${base}/docs/${encodeURIComponent(path)}`, {
         method: 'PUT',
@@ -241,10 +246,14 @@ async function syncOnce(
   // instead of letting the next pull resurrect it (BUG-841).
   for (const doc of hubDocs) {
     if (doc.deleted || blockedPull.has(doc.path) || sharedDocOwner(doc.path) !== options.seat) continue
-    const hasLocal = options.roots.some(root => readFileInsideState(root, join(root, doc.path)).kind === 'text')
-    if (hasLocal) continue
-    const baseline = options.roots.map(root => synced.get(`${root}\u0000${doc.path}`)).find(item => item !== undefined)
-    if (baseline == null || baseline.deleted || baseline.sha256 !== doc.sha256) continue
+    // BUG-869：双根（owner + duty）下 owner 根删了文件、duty 根仍留投影 → 旧 `some` 永远 true，tombstone 永不发。
+    // 只按 owner 根（roots[0]，duty-host 传 [ownerWorkspace, dutyWorkspace]）判本地删除：它缺文件且自己的
+    // baseline 仍等于 Hub 当前 sha ⇒ 用户删了已同步文件，duty 根只是待删的投影。
+    const ownerRoot = options.roots[0]
+    if (ownerRoot === undefined) continue
+    if (readFileInsideState(ownerRoot, join(ownerRoot, doc.path)).kind === 'text') continue
+    const ownerBaseline = synced.get(`${ownerRoot}\u0000${doc.path}`)
+    if (ownerBaseline === undefined || ownerBaseline.deleted || ownerBaseline.sha256 !== doc.sha256) continue
     try {
       const response = await fetchImpl(`${base}/docs/${encodeURIComponent(doc.path)}`, {
         method: 'PUT',
@@ -259,6 +268,8 @@ async function syncOnce(
       byPath.set(doc.path, saved)
       for (const root of options.roots) {
         synced.set(`${root}\u0000${doc.path}`, { version: saved.version, sha256: saved.sha256, deleted: true })
+        // BUG-869：tombstone 已发出 → 立即删掉各根残留投影（duty 根那份不是「重建」，不得被当成 recreation 推回）。
+        removeProjection(root, doc.path)
       }
     } catch (error) {
       blockedPull.add(doc.path)

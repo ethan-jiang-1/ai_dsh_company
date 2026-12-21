@@ -361,3 +361,38 @@ describe('BUG-841：并发窗口、持久基线与本地删除', () => {
     expect(store.getDoc(path)?.version).toBe(2)
   })
 })
+
+// 负例留证 2026-12-21：BUG-869 —— 双根（owner+duty）下 owner 本地删除被 duty 残留挡住，tombstone 不发、被拉回复活。
+// 负例留证 2026-12-21：BUG-870 —— 未改动的本地旧副本被当本地编辑，用刚 list 到的新版本 If-Match 静默覆盖 Hub 新内容。
+describe('BUG-869/870：双根本地删除与落后基线', () => {
+  it('BUG-869：双根下 owner 删除已同步文档 → 墓碑传播且 duty 投影一并删除', async () => {
+    const path = '.dsh-company/deliverables/bug869-delete/final.md'
+    const owner = temp()
+    const duty = temp()
+    mkdirSync(dirname(join(owner, path)), { recursive: true })
+    writeFileSync(join(owner, path), 'V1')
+    bridges.push(startHubDocsBridge({ seat: 'ceo', hubUrl: server.url, token: 'ceo-token', roots: [owner, duty], pollMs: 20 }))
+    await waitFor(() => store.getDoc(path)?.version === 1)
+    await waitFor(() => existsSync(join(duty, path)))
+    rmSync(join(owner, path))
+    await waitFor(() => store.getDoc(path)?.deleted === true)
+    await waitFor(() => !existsSync(join(duty, path)))
+    await sleep(80)
+    expect(existsSync(join(owner, path))).toBe(false)
+  })
+
+  it('BUG-870：Hub 文档被推进到 v2 时，未改动的本地旧副本不得把它覆盖回 v1', async () => {
+    const path = '.dsh-company/deliverables/bug870-stale/drafts/cfo.md'
+    const root = temp()
+    mkdirSync(dirname(join(root, path)), { recursive: true })
+    writeFileSync(join(root, path), 'V1')
+    bridges.push(startHubDocsBridge({ seat: 'cfo', hubUrl: server.url, token: 'cfo-token', roots: [root], pollMs: 20 }))
+    await waitFor(() => store.getDoc(path)?.version === 1)
+    await waitFor(() => existsSync(join(root, '.dsh-company/collaboration-docs-sync.json')))
+    store.putDoc({ seat: 'cfo', path, text: 'V2-FROM-OTHER-NODE', ifMatch: 1 })
+    await waitFor(() => readFileSync(join(root, path), 'utf8') === 'V2-FROM-OTHER-NODE')
+    await sleep(80)
+    expect(store.getDoc(path)?.text).toBe('V2-FROM-OTHER-NODE')
+    expect(store.getDoc(path)?.version).toBe(2)
+  })
+})
