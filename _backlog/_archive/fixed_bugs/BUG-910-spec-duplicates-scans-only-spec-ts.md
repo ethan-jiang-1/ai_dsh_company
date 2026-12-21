@@ -1,13 +1,13 @@
 ---
-status: 调查中
+status: 已修
 severity: P1
 opened: 2026-12-21
 ---
 # BUG-910：spec-duplicates 只扫 .spec.ts——同内容的 .test.ts / .spec.tsx 复制不红（扫描全集只剩 1 个文件）
 
-> 严重级别：P1（重要）｜发现：2026-12-21｜状态：调查中
+> 严重级别：P1（重要）｜发现：2026-12-21｜状态：已修｜授权：用户 2026-12-21「bug都得修啊……静默自主执行」
 >
-> **留痕**：（待修复归档时填写：`Note <notes/ 下真实路径>` ｜ `commit <sha>` ｜ `none — 理由`）
+> **留痕**：commit 055aefea9dfc6d1069694faea126f5b939ad7769
 
 ## 症状
 `spec-duplicates` 的 walk 只收 `entry.name.endsWith('.spec.ts')`。仓库里 `tests/checks/*.test.ts` 有 26 个文件、`*.spec.tsx` 有 0 个；把同内容的测试复制成 `.test.ts` / `.spec.tsx` 时门禁仍 `ok`，并且计数只报 1（`spec-duplicates ×1`）。同样的漏扫也在 `tests-literals`（只 `.spec.ts`/`.spec.tsx`，漏 `.test.ts`）。
@@ -54,3 +54,10 @@ status = ok [ 'spec-duplicates ×1（测试文件正文唯一；复制即红）'
 
 ## 已修判定
 - 上述复现 `status = fail` 并点名两份文件；正常的 .spec.ts 唯一性判断不回归。
+
+## 修复证据
+
+- 改动面：`checks/gates/spec-duplicates.ts`、`checks/gates/tests-literals.ts`、`tests/checks/gates-negative.test.ts`
+- 红：修复前 `pnpm test:checks tests/checks/gates-negative.test.ts` 的 BUG-910 回归断言失败（原复现命令实跑红）。
+- 绿：接回修复后同一 `pnpm test:checks tests/checks/gates-negative.test.ts` 通过（绿）。
+- 提交：commit 055aefea9dfc6d1069694faea126f5b939ad7769

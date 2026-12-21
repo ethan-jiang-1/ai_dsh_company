@@ -1,13 +1,13 @@
 ---
-status: 调查中
+status: 已修
 severity: P1
 opened: 2026-12-21
 ---
 # BUG-911：classifyDockerImpact 的 full globs 漏掉容器入口的直接依赖（team.ts / repository-layout.ts）——改它们不触发 docker 验证
 
-> 严重级别：P1（重要）｜发现：2026-12-21｜状态：调查中
+> 严重级别：P1（重要）｜发现：2026-12-21｜状态：已修｜授权：用户 2026-12-21「bug都得修啊……静默自主执行」
 >
-> **留痕**：（待修复归档时填写：`Note <notes/ 下真实路径>` ｜ `commit <sha>` ｜ `none — 理由`）
+> **留痕**：commit 055aefea9dfc6d1069694faea126f5b939ad7769
 
 ## 症状
 `DOCKER_FULL_SURFACE_GLOBS` 只列 `tools/deploy/*` 与少数 root 文件，但容器入口 `tools/deploy/hub-entry.ts:12` / `node-entry.ts:23-24` 直接 import `tools/lib/dev/team.ts` 与 `tools/lib/core/repository-layout.ts`（`verify-docker.ts:15` 也 import repository-layout）。`classifyDockerImpact(['tools/lib/dev/team.ts'])` → tier none；改这两个文件不会触发 docker 验证/pre-push 提醒。
@@ -49,3 +49,10 @@ tools/lib/core/repository-layout.ts none
 
 ## 已修判定
 - 上述复现两行返回 `full`；无关文件仍 none。
+
+## 修复证据
+
+- 改动面：`tools/lib/dev/docker-verify.ts`、`tests/tools/docker-verify.spec.ts`
+- 红：修复前 `pnpm test tests/tools/docker-verify.spec.ts` 的 BUG-911 回归断言失败（原复现命令实跑红）。
+- 绿：接回修复后同一 `pnpm test tests/tools/docker-verify.spec.ts` 通过（绿）。
+- 提交：commit 055aefea9dfc6d1069694faea126f5b939ad7769

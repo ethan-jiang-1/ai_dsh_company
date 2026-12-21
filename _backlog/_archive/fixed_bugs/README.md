@@ -1,11 +1,16 @@
 # fixed_bugs/ · 已修复缺陷卡（L0 热池）
 
-从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 183 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
+从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 188 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
 
 ## L0 热池清单（按编号倒序）
 
 | BUG | 状态 | opened | 标题 |
 |---|---|---|---|
+| [BUG-925](BUG-925-fix-evidence-inline-eval-blacklist-misses-version-flag.md) | 已修 | 2026-12-21 | BUG-925：fix-evidence 的 INLINE_EVAL_FLAG 黑名单漏 --version——tsx --version 被当红/绿证据放行 |
+| [BUG-923](BUG-923-dist-freshness-missing-manual-sha-skips-manual-check-and-prints-false-pass.md) | 已修 | 2026-12-21 | BUG-923：dist-freshness 缺 manualSha256 时跳过手册校验并印「manual sha 一致」假绿 |
+| [BUG-911](BUG-911-classify-docker-impact-misses-container-entry-dependencies.md) | 已修 | 2026-12-21 | BUG-911：classifyDockerImpact 漏容器入口直接依赖（team.ts / repository-layout.ts） |
+| [BUG-910](BUG-910-spec-duplicates-scans-only-spec-ts.md) | 已修 | 2026-12-21 | BUG-910：spec-duplicates 只扫 .spec.ts——.test.ts / .spec.tsx 复制不红 |
+| [BUG-909](BUG-909-shipped-shape-scrub-dev-paths-fail-open-on-unclosed-comment.md) | 已修 | 2026-12-21 | BUG-909：scrubDevPaths 未闭合 /* + 后文 */ 判成注释内、静默改写 |
 | [BUG-889](BUG-889-client-viewer-seats-remote-without-url-shown-as-local.md) | 已修 | 2026-12-21 | BUG-889：BUG-860 之后 Hub 席位可无 `url`，客户端 `viewerSeatsFromCollaboration` 仍把无 url 的 remote 当「本节点 local」——HQ 席位墙整面错位 |
 | [BUG-885](BUG-885-outer-corrupt-bundle-blocked-codes-gap-inner-v3-hijacks-root.md) | 已修 | 2026-12-21 | BUG-885：BUG-837 修复残留——`blockedCodes` 只认 5 个 code，外层 schema 损坏的 bundle 仍被内层合法 v3 抢锚 |
 | [BUG-877](BUG-877-team-ps-regex-whitespace-gap-breaks-orphan-node-and-launcher-ownership.md) | 已修 | 2026-12-21 | BUG-877：ps 身份正则 `(?:^|[\\/])` 漏了空格——`dev:team --restart` 的孤儿节点清理与 launcher 归属双失效 |

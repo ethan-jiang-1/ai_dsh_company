@@ -1,13 +1,13 @@
 ---
-status: 调查中
+status: 已修
 severity: P1
 opened: 2026-12-21
 ---
 # BUG-923：dist-freshness 缺 manualSha256 时整段跳过手册校验并印「manual sha 一致」的假绿——手册不在盘上也 PASS
 
-> 严重级别：P1（重要）｜发现：2026-12-21｜状态：调查中
+> 严重级别：P1（重要）｜发现：2026-12-21｜状态：已修｜授权：用户 2026-12-21「bug都得修啊……静默自主执行」
 >
-> **留痕**：（待修复归档时填写：`Note <notes/ 下真实路径>` ｜ `commit <sha>` ｜ `none — 理由`）
+> **留痕**：commit 055aefea9dfc6d1069694faea126f5b939ad7769
 
 ## 症状
 `checks/gates/dist-freshness.ts:106-114` 只有在 `artifact.manual` 与 `artifact.manualSha256` **同时**是 string 时才校验手册。把 `artifact.manual` 保留、删掉/漏写 `artifact.manualSha256`（手改 manifest、旧记录、部分写入）时，该门禁不报任何 problem，一路走到 PASS，还明确印出「tarball/manual sha 与 manifest 一致」。实测此时 `_dist/安装手册.md` **根本不在盘上**也 PASS。缺输入不是 fail-closed，而是变绿。
@@ -69,3 +69,10 @@ PASS dist-freshness（0.14.1；tarball/manual sha 与 manifest 一致；与当�
 
 ## 已修判定
 - 上述夹具（manual 有、manualSha256 缺、手册不在盘）不再 PASS（fail 或 warn）；manualSha256 正确时照常 PASS。
+
+## 修复证据
+
+- 改动面：`checks/gates/dist-freshness.ts`、`tests/checks/gates-negative.test.ts`
+- 红：修复前 `pnpm test:checks tests/checks/gates-negative.test.ts` 的 BUG-923 回归断言失败（原复现命令实跑红）。
+- 绿：接回修复后同一 `pnpm test:checks tests/checks/gates-negative.test.ts` 通过（绿）。
+- 提交：commit 055aefea9dfc6d1069694faea126f5b939ad7769

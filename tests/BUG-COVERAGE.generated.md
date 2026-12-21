@@ -7,16 +7,16 @@
 
 | 指标 | 数量 |
 |---|---|
-| 已修卡 | 846 |
-| 有具名守卫 | 741 |
+| 已修卡 | 851 |
+| 有具名守卫 | 746 |
 | 无具名守卫 | 105 |
-| 覆盖率 | 87.6% |
+| 覆盖率 | 87.7% |
 
 ## 守卫 → 事故（反查，按承接事故数倒序）
 
 | 守卫资产 | 承接 BUG 数 | BUG |
 |---|---|---|
-| tests/repo/release/shipped-shape.spec.ts | 41 | 213、214、215、216、217、218、219、220、221、222、223、224、225、226、227、228、233、234、235、236、237、243、244、245、246、247、248、249、250、251、252、253、256、261、262、263、264、265、271、272、866 |
+| tests/repo/release/shipped-shape.spec.ts | 42 | 213、214、215、216、217、218、219、220、221、222、223、224、225、226、227、228、233、234、235、236、237、243、244、245、246、247、248、249、250、251、252、253、256、261、262、263、264、265、271、272、866、909 |
 | tests/client/ux/company-hq.spec.ts | 38 | 308、348、384、385、390、393、398、399、403、409、410、415、446、449、453、454、482、484、533、534、540、547、565、566、567、594、595、600、601、607、619、622、628、776、812、828、829、864 |
 | tests/client/ui/client-css.spec.ts | 28 | 386、387、398、402、403、411、412、419、440、441、487、488、516、545、551、559、560、561、587、588、590、591、611、613、614、615、632、644 |
 | tests/host/cultivation/cultivation-command.spec.ts | 24 | 117、139、316、326、349、351、405、480、481、497、542、629、647、648、649、650、657、658、659、662、663、676、686、826 |
@@ -51,6 +51,7 @@
 | tests/host/hub/hub-store.spec.ts | 8 | 764、770、771、804、820、842、855、871 |
 | tests/host/ledger/presented-domain.spec.ts | 8 | 346、457、466、477、478、479、576、652 |
 | tests/tools/content-contract.spec.ts | 8 | 265、266、267、268、269、270、273、274 |
+| tests/checks/fix-evidence.test.ts | 7 | 177、178、181、182、867、873、925 |
 | tests/client/tabs/company-panels.spec.ts | 7 | 027、277、278、336、354、358、401 |
 | tests/client/ux/company-resources.spec.ts | 7 | 411、416、489、522、546、548、627 |
 | tests/host/commands/delivery-command.spec.ts | 7 | 373、375、380、421、512、660、685 |
@@ -58,7 +59,7 @@
 | tests/host/index/host-loader-composition.spec.ts | 7 | 444、466、471、474、508、509、706 |
 | tests/host/workspace/session-company-root.spec.ts | 7 | 509、689、694、706、826、837、885 |
 | tests/repo/docs/live-pointer-paths.spec.ts | 7 | 187、188、189、190、194、195、205 |
-| tests/checks/fix-evidence.test.ts | 6 | 177、178、181、182、867、873 |
+| tests/checks/gates-negative.test.ts | 6 | 816、831、849、867、910、923 |
 | tests/client/cultivation/cultivation-copy.spec.ts | 6 | 335、340、391、405、579、639 |
 | tests/client/ui/brand.spec.ts | 6 | 341、368、394、472、592、608 |
 | tests/client/ux/company-triggers-shortcuts.spec.ts | 6 | 399、414、486、556、602、618 |
@@ -82,7 +83,6 @@
 | tests/tools/deliverables-audit.spec.ts | 5 | 008、019、028、286、422 |
 | tests/checks/ci-security-gates-round2.test.ts | 4 | 878、879、890、891 |
 | tests/checks/deploy-scripts.test.ts | 4 | 806、830、847、865 |
-| tests/checks/gates-negative.test.ts | 4 | 816、831、849、867 |
 | tests/checks/pre-push-surfaces.test.ts | 4 | 199、201、406、407 |
 | tests/client/startup/command-scope-hint.spec.ts | 4 | 290、293、393、400 |
 | tests/client/ui/team-tool-card.spec.ts | 4 | 329、333、515、617 |
@@ -178,6 +178,7 @@
 | tests/tools/authorship.spec.ts | 2 | 018、422 |
 | tests/tools/company-static-audit.spec.ts | 2 | 340、867 |
 | tests/tools/dev-command.spec.ts | 2 | 271、272 |
+| tests/tools/docker-verify.spec.ts | 2 | 880、911 |
 | tests/tools/kb-seeds.spec.ts | 2 | 054、268 |
 | tests/tools/verifier-calibration.spec.ts | 2 | 850、896 |
 | tests/checks/audit-scripts.test.ts | 1 | 422 |
@@ -255,7 +256,6 @@
 | tests/tools/coverage-ratchet-retry.spec.ts | 1 | 665 |
 | tests/tools/deliverables.spec.ts | 1 | 381 |
 | tests/tools/dev-instance.spec.ts | 1 | 667 |
-| tests/tools/docker-verify.spec.ts | 1 | 880 |
 | tests/tools/e2e-runtime.spec.ts | 1 | 758 |
 | tests/tools/hub-backup.spec.ts | 1 | 830 |
 | tests/tools/markdown-lines-parity.spec.ts | 1 | 381 |
@@ -1125,3 +1125,8 @@
 | 894 | 2026-12-21 | tests/host/company-node/hub-duty.spec.ts |
 | 895 | 2026-12-21 | tests/tools/bug-coverage-fixed-bugs.spec.ts |
 | 896 | 2026-12-21 | tests/tools/verifier-calibration.spec.ts |
+| 909 | 2026-12-21 | tests/repo/release/shipped-shape.spec.ts |
+| 910 | 2026-12-21 | tests/checks/gates-negative.test.ts |
+| 911 | 2026-12-21 | tests/tools/docker-verify.spec.ts |
+| 923 | 2026-12-21 | tests/checks/gates-negative.test.ts |
+| 925 | 2026-12-21 | tests/checks/fix-evidence.test.ts |

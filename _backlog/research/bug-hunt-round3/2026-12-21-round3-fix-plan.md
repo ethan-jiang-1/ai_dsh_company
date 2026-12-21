@@ -22,7 +22,7 @@ intent: 用户 2026-12-21「bug都得修啊……静默自主执行」授权后�
 
 | 序 | 批 | 卡 | 共同机制 / 修法 | 状态 |
 |---|---|---|---|---|
-| 1 | G1 · 门禁与扫描盲区 | 909、910、911、923、925 | 五个 gate/扫描判据 fail-open：注释态判据、测试后缀全集、容器依赖 globs、缺 manualSha256、fix-evidence 黑名单 | 待修 |
+| 1 | G1 · 门禁与扫描盲区 | 909、910、911、923、925 | 五个 gate/扫描判据 fail-open：注释态判据、测试后缀全集、容器依赖 globs、缺 manualSha256、fix-evidence 黑名单 | 已修 `055aefea` |
 | 2 | G2 · 文档判据双投影 | 900、901、902、914、915 | `requirements-check` / `prd-check` / `delivery-check` 的分词、引号、枚举、null、路径判据各一套 | 待修 |
 | 3 | G3 · 写闸 / 落点 / 凭据 | 918、919、920、924、907 | 权限边界：workspace 落点反向包含、restoreRecordFile 漏闸、凭据 parse 泄漏、duty-workspace 落点放行、stale lock | 待修 |
 | 4 | G4 · ledger / inbox / outbox 状态 | 897、903、908 | 账本 veto 清理、字节预算漏桶、outbox dedupKey 不带 hubUrl | 待修 |
@@ -84,4 +84,11 @@ intent: 用户 2026-12-21「bug都得修啊……静默自主执行」授权后�
 
 ## 5. 实跑记录（逐批回填）
 
-（待回填）
+### G1 · 门禁与扫描盲区（已修，commit `055aefea`）
+
+- 909：`scrubDevPaths` 注释判据改 TS scanner 注释区间 + 模板串内 CSS 注释；字符串里未闭合的 `/*` 不再被后文 `*/` 配平。
+- 910：`spec-duplicates` 的 walk 收 `.(spec|test).ts(x)`；`tests-literals` 的 specs() 同补。
+- 911：`DOCKER_FULL_SURFACE_GLOBS` 补 `tools/lib/dev/team.ts`、`tools/lib/core/repository-layout.ts`。
+- 923：`dist-freshness` 的 manual / manualSha256 必须成对；缺一个 → FAIL；两个都缺 → PASS 文案改「无手册记录」。
+- 925：`INLINE_EVAL_FLAG` 补 `--version|-v|-V`。
+- 验证：5 张卡复现命令由红转绿；`pnpm test:checks` / `pnpm test tests/repo/release/shipped-shape.spec.ts` / `pnpm test tests/tools/docker-verify.spec.ts` 通过；`pnpm typecheck` 通过；`pnpm verify` ALL PASS；5 卡已归档并刷新 BUG-COVERAGE。

@@ -1,13 +1,13 @@
 ---
-status: 调查中
+status: 已修
 severity: P1
 opened: 2026-12-21
 ---
 # BUG-909：scrubDevPaths 的「在 CSS 注释内」判据 fail-open——未闭合 /* 与后文 */ 之间会被静默改写
 
-> 严重级别：P1（重要）｜发现：2026-12-21｜状态：调查中
+> 严重级别：P1（重要）｜发现：2026-12-21｜状态：已修｜授权：用户 2026-12-21「bug都得修啊……静默自主执行」
 >
-> **留痕**：（待修复归档时填写：`Note <notes/ 下真实路径>` ｜ `commit <sha>` ｜ `none — 理由`）
+> **留痕**：commit 055aefea9dfc6d1069694faea126f5b939ad7769
 
 ## 症状
 `scrubDevPaths` 用 `text.lastIndexOf('/*', index)` + `text.indexOf('*/', open)` 判「dev 路径落在 CSS 注释内」。若之前有一个未闭合的 `/*`（在运行时字符串里，例如 `const a = "/* …"`），而后面另有任意一个 `*/`，`closeAfterOpen > index` 成立 → 判定为注释内 → 静默把运行时字符串里的 dev 路径换成「仓库内路径（不随包）」。函数合同写的是「不在注释内的 dev 路径直接拒绝，不静默改写用户可见字符串/错误文案」。
@@ -44,3 +44,10 @@ returned: "const a = \"/* not a comment\"; const p = \"仓库内路径（不随�
 
 ## 已修判定
 - 上述复现抛 `shipped-shape: dev 路径出现在非注释运行时字节…`；真正 CSS 注释内的 dev 路径仍被替换。
+
+## 修复证据
+
+- 改动面：`tools/lib/release/shipped-shape.ts`、`tests/repo/release/shipped-shape.spec.ts`
+- 红：修复前 `pnpm test tests/repo/release/shipped-shape.spec.ts` 的 BUG-909 回归断言失败（原复现命令实跑红）。
+- 绿：接回修复后同一 `pnpm test tests/repo/release/shipped-shape.spec.ts` 通过（绿）。
+- 提交：commit 055aefea9dfc6d1069694faea126f5b939ad7769

@@ -1,13 +1,13 @@
 ---
-status: 调查中
+status: 已修
 severity: P1
 opened: 2026-12-21
 ---
 # BUG-925：fix-evidence 的 INLINE_EVAL_FLAG 黑名单漏 --version——pnpm exec tsx --version 被当「红/绿证据命令」放行
 
-> 严重级别：P1（重要）｜发现：2026-12-21｜状态：调查中
+> 严重级别：P1（重要）｜发现：2026-12-21｜状态：已修｜授权：用户 2026-12-21「bug都得修啊……静默自主执行」
 >
-> **留痕**：（待修复归档时填写：`Note <notes/ 下真实路径>` ｜ `commit <sha>` ｜ `none — 理由`）
+> **留痕**：commit 055aefea9dfc6d1069694faea126f5b939ad7769
 
 ## 症状
 `checks/gates/fix-evidence.ts` 的 BUG-873 修复用**黑名单** `INLINE_EVAL_FLAG = /^(?:-e|--eval(?:=.*)?|-p|--print(?:=.*)?|--help|-h)$/` 拦「内联求值/帮助类」命令，但没覆盖 `--version`。`pnpm exec tsx --version` 走 `validateEvidenceArgs(args.slice(2))`——`args.slice(2)` 是空数组，循环一次都不跑 → 返回 undefined → 该命令被当合法「红/绿证据」。实测：临时 git 仓里一张已修卡的 `- 红：… \`pnpm exec tsx --version\` 红` / `- 绿：…` 过门禁，`problems: []`、`fix-evidence ×1 张新已修卡（改动面真实 + 红/绿齐 + 证据提交改到改动面）`。同族（BUG-873）已定为 P1。
@@ -76,3 +76,10 @@ okLine: fix-evidence ×1 张新已修卡（改动面真实 + 红/绿齐 + 证据
 
 ## 已修判定
 - 上述夹具（红/绿写成 `pnpm exec tsx --version`）不再通过（fail）；真正的 `pnpm test tests/demo.spec.ts` 仍绿。
+
+## 修复证据
+
+- 改动面：`checks/gates/fix-evidence.ts`、`tests/checks/fix-evidence.test.ts`
+- 红：修复前 `pnpm test:checks tests/checks/fix-evidence.test.ts` 的 BUG-925 回归断言失败（原复现命令实跑红）。
+- 绿：接回修复后同一 `pnpm test:checks tests/checks/fix-evidence.test.ts` 通过（绿）。
+- 提交：commit 055aefea9dfc6d1069694faea126f5b939ad7769

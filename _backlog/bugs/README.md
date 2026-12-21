@@ -10,9 +10,7 @@
 
 | 缺陷卡 | 严重级 | 状态 | 一句话 |
 |---|---|---|---|
-| [BUG-925](BUG-925-fix-evidence-inline-eval-blacklist-misses-version-flag.md) | P1 | 调查中 | fix-evidence 的 INLINE_EVAL_FLAG 黑名单漏 --version——tsx --version 被当红/绿证据放行 |
 | [BUG-924](BUG-924-safe-company-workspace-id-preferred-branch-skips-duty-path-check.md) | P1 | 调查中 | safeCompanyWorkspaceId 的 preferred 分支不按 workspaceId 回查 path——duty-workspace 的 workspaceId 被放行 |
-| [BUG-923](BUG-923-dist-freshness-missing-manual-sha-skips-manual-check-and-prints-false-pass.md) | P1 | 调查中 | dist-freshness 缺 manualSha256 时跳过手册校验并印「manual sha 一致」假绿 |
 | [BUG-922](BUG-922-subagent-view-attention-tab-uses-leadid-duplicate-and-wrong-jump.md) | P1 | 调查中 | 子代理主视图下 AttentionTab 用 leadId 重建本会话待办——两行重复、去处理跳 lead 根 |
 | [BUG-921](BUG-921-hub-consult-provider-default-timeout-cancels-30min-duty-turn.md) | P1 | 调查中 | Hub consult 的 provider 默认 120s 超时 cancel 掉 30 分钟预算的值班回合 |
 | [BUG-918](BUG-918-workspace-inside-dsh-home-allows-model-write-to-host-methods.md) | P1 | 调查中 | workspace 选在 DSH_HOME 之内时 validateCompanyHome 通过、围栏放行写 host 权威 methods/identity |
@@ -30,9 +28,6 @@
 | [BUG-906](BUG-906-blank-mainview-falls-back-to-other-workspace-company-session.md) | P1 | 调查中 | blank mainView 被过滤后回落到另一工作区的公司会话 |
 | [BUG-907](BUG-907-rotate-seats-credentials-lock-never-takes-over-dead-pid-stale-lock.md) | P1 | 调查中 | withCredentialsLockSync 不接管死 PID stale lock——rotate-seats 卡 5s 后失败 |
 | [BUG-908](BUG-908-hub-notice-outbox-dedupkey-reuses-stale-hub-url-entry.md) | P1 | 调查中 | hub-notice-outbox 同 dedupKey 换 hubUrl 仍保留旧 URL 条目 |
-| [BUG-909](BUG-909-shipped-shape-scrub-dev-paths-fail-open-on-unclosed-comment.md) | P1 | 调查中 | scrubDevPaths 未闭合 /* + 后文 */ 判成注释内、静默改写 |
-| [BUG-910](BUG-910-spec-duplicates-scans-only-spec-ts.md) | P1 | 调查中 | spec-duplicates 只扫 .spec.ts——.test.ts / .spec.tsx 复制不红 |
-| [BUG-911](BUG-911-classify-docker-impact-misses-container-entry-dependencies.md) | P1 | 调查中 | classifyDockerImpact 漏容器入口直接依赖（team.ts / repository-layout.ts） |
 | [BUG-912](BUG-912-startup-options-watch-keeps-watchers-when-workspace-becomes-unsyncable.md) | P2 | 调查中 | StartupOptionsWatch 不可同步时 early return 不 forget watcher |
 | [BUG-913](BUG-913-project-context-sessions-grandchild-of-archived-subagent-remains-candidate.md) | P2 | 调查中 | projectContextSessions 只查直接 parentId——已归档子代理的孙代仍在候选 |
 | [BUG-914](BUG-914-validate-delivery-rules-typeerror-on-null-document-rule.md) | P2 | 调查中 | validateDeliveryRules 遇 documents:{sow:null} 抛 TypeError |
