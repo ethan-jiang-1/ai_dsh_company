@@ -140,36 +140,90 @@ function testFiles(root: string): string[] {
   return out
 }
 
-/** 具名守卫：it/test/describe 行里的 BUG-nnn → 去重排序后的守卫文件路径（不锁 `:line` 防尾税）。 */
+/** 从 openIndex 处的 `(` 找配对的 `)`（跳过字符串字面量）；找不到返回 -1。 */
+function matchingParen(text: string, openIndex: number): number {
+  let depth = 0
+  let quote: string | null = null
+  for (let i = openIndex; i < text.length; i += 1) {
+    const ch = text[i] ?? ''
+    if (quote !== null) {
+      if (ch === '\\') { i += 1; continue }
+      if (ch === quote) quote = null
+      continue
+    }
+    if (ch === "'" || ch === '"' || ch === '`') { quote = ch; continue }
+    if (ch === '(') depth += 1
+    else if (ch === ')') {
+      depth -= 1
+      if (depth === 0) return i
+    }
+  }
+  return -1
+}
+
+/** 该行前缀是否落在字符串/模板字面量里（奇数次引号 = 是）——跳过 fixture 字符串里的假 `it(`。 */
+function insideStringLiteral(prefix: string): boolean {
+  let quotes = 0
+  let escaped = false
+  for (const ch of prefix) {
+    if (escaped) { escaped = false; continue }
+    if (ch === '\\') { escaped = true; continue }
+    if (ch === "'" || ch === '"' || ch === '`') quotes += 1
+  }
+  return quotes % 2 === 1
+}
+
+/**
+ * 具名守卫：it/test/describe 调用里的 BUG-nnn → 去重排序后的守卫文件路径（不锁 `:line` 防尾税）。
+ * BUG-895：标题可跨行（`it(\n 'BUG-121 …'`），`.each(...)` 的参数可含嵌套括号（`cases.map(c => c)`）——
+ * 不能按单行正则扫；这里用括号配平 + 第一个字符串字面量（标题）判。
+ */
 export function bugGuards(root: string): Map<string, string[]> {
   const byId = new Map<string, Set<string>>()
   for (const path of testFiles(root)) {
     const rel = relative(root, path)
-    const lines = readFileSync(path, 'utf8').split('\n')
+    const text = readFileSync(path, 'utf8')
+    const lines = text.split('\n')
+    let lineStart = 0
     for (const line of lines) {
-      if (/^\s*(?:\/\/|\*)/.test(line)) continue
-      const call = /\b(?:it|test|describe)(?:\.each\([^)]*\))?\s*\(/.exec(line)
-      if (call === null) continue
-      // A guard declaration is code, not a quoted example inside a fixture builder: skip when
-      // the matched call sits inside a string/template literal (BUG-867 scanner alignment).
-      const prefix = line.slice(0, call.index)
-      let quotes = 0
-      let escaped = false
-      for (const ch of prefix) {
-        if (escaped) { escaped = false; continue }
-        if (ch === '\\') { escaped = true; continue }
-        if (ch === "'" || ch === '"' || ch === '`') quotes += 1
-      }
-      if (quotes % 2 === 1) continue
-      for (const match of line.matchAll(/BUG-(\d{3,})(?!\d)/g)) {
-        const id = String(Number(match[1])).padStart(3, '0')
-        let files = byId.get(id)
-        if (files === undefined) {
-          files = new Set<string>()
-          byId.set(id, files)
+      const lineEnd = lineStart + line.length
+      if (!/^\s*(?:\/\/|\*)/.test(line)) {
+        const callRe = /\b(?:it|test|describe)\b/g
+        for (let match = callRe.exec(line); match !== null; match = callRe.exec(line)) {
+          if (insideStringLiteral(line.slice(0, match.index))) continue
+          let cursor = lineStart + match.index + match[0].length
+          // 跳过可嵌套的 .each(...) 链
+          let ok = true
+          for (;;) {
+            const rest = text.slice(cursor)
+            const each = /^\s*\.each\s*\(/.exec(rest)
+            if (each === null) break
+            const open = cursor + each[0].length - 1
+            const close = matchingParen(text, open)
+            if (close === -1) { ok = false; break }
+            cursor = close + 1
+          }
+          if (!ok) continue
+          const paren = /^\s*\(/.exec(text.slice(cursor))
+          if (paren === null) continue
+          const open = cursor + paren[0].length - 1
+          const close = matchingParen(text, open)
+          if (close === -1) continue
+          const arg = text.slice(open + 1, close)
+          const literal = /^\s*(['"`])([\s\S]*?)\1/.exec(arg)
+          const title = literal?.[2] ?? arg
+          for (const idMatch of title.matchAll(/BUG-(\d{3,})(?!\d)/g)) {
+            const id = String(Number(idMatch[1])).padStart(3, '0')
+            let files = byId.get(id)
+            if (files === undefined) {
+              files = new Set<string>()
+              byId.set(id, files)
+            }
+            files.add(rel)
+          }
         }
-        files.add(rel)
       }
+      lineStart = lineEnd + 1
     }
   }
   const guards = new Map<string, string[]>()

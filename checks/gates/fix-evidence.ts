@@ -71,6 +71,8 @@ const VALUE_FLAGS = {
 /** 证据命令允许的入口面：测试/门禁/工具/运行脚本；任意配置文件不算证据。 */
 const EVIDENCE_SURFACE = /^(?:tests|checks|tools)\//
 const SCRIPT_FILE = /\.(?:mjs|js|ts|tsx|sh)$/
+/** BUG-873：内联求值/打印/帮助类 flag —— 无入口文件，不构成可复跑证据。 */
+const INLINE_EVAL_FLAG = /^(?:-e|--eval(?:=.*)?|-p|--print(?:=.*)?|--help|-h)$/
 
 /** 取出位置参数（跳过选项；带值选项连同值一起跳过）。 */
 function positionals(tokens: readonly string[], valueFlags: ReadonlySet<string>): string[] {
@@ -138,6 +140,10 @@ function commandProblem(
       if (name === undefined) return 'pnpm exec 缺可执行名'
       scriptsCache.bins?.add(name)
       if (!existsSync(join(root, 'node_modules/.bin', name))) return `本地没有可执行 ${name}`
+      // BUG-873：内联求值（tsx -e 'console.log(1)' 等）不是可复跑证据——与 `sh -c` 同判据。
+      if (tokens.some(token => INLINE_EVAL_FLAG.test(token))) {
+        return `pnpm exec 内联求值不算可复跑证据（${name}）：写成脚本文件`
+      }
       return validateEvidenceArgs(args.slice(2))
     }
     const script = args[0] === 'run' ? args[1] : args[0]

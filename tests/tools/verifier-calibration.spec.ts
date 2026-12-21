@@ -134,3 +134,13 @@ describe('BUG-850：verifier 文本判决冲突/非顶层 fail-closed', () => {
     expect(parseVerifierVerdictText('## Verdict: fail\n## Verdict: pass')).toBe('unverified')
   })
 })
+
+// 负例留证 2026-12-21：BUG-896 —— verifier prompt 的惩罚倍数中文审计规则被 \b 废掉（惩罚：扣 20 分 / 加权得分 / 扣 5 分 全 0 violations）。
+describe('BUG-896：中文惩罚倍数审计规则', () => {
+  it('BUG-896：三条中文惩罚/加权写法均被检出（\b 不适用于 CJK）', () => {
+    for (const text of ['惩罚：扣 20 分', '加权得分', '扣 5 分']) {
+      expect(auditVerifierPromptNoPenaltyMultipliers(text).violations.length, text).toBeGreaterThan(0)
+    }
+    expect(auditVerifierPromptNoPenaltyMultipliers('10x penalty').violations.length).toBeGreaterThan(0)
+  })
+})

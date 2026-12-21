@@ -14,6 +14,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { repositoryRoot as ROOT } from '../lib/core/repository-layout.ts'
 import {
+  CONTAINER_ARTIFACT_CHECK_SCRIPT,
   buildDockerSubprocessEnv,
   caddyValidateEnvPairs,
   dummyComposeEnvText,
@@ -236,17 +237,7 @@ async function runTier2Full(
     console.log(`verify-docker: PASS docker build ${options.tag} (${formatElapsed(tBuild)})`)
 
     const tArtifacts = Date.now()
-    const artifactCheck = [
-      'set -e',
-      'test -s /app/vendor/dsh/apps/web/dist/index.html',
-      'test -s /app/vendor/dsh/apps/cli/lib/bin.js',
-      'test -s /app/packages/company-pack/lib/index.js',
-      'test -s /app/packages/company-pack/lib/client.js',
-      'test -n "$(find /app/vendor/dsh/native/system/packages -name system.node)"',
-      'test -n "$(find /app/vendor/dsh/native/system/packages -name landlock-run -type f -perm -u+x)" || command -v bwrap >/dev/null',
-      'pnpm exec tsx tools/deploy/verify-sandbox.ts',
-      'pnpm exec tsx tools/dev/setup.ts --check',
-    ].join(' && ')
+    const artifactCheck = CONTAINER_ARTIFACT_CHECK_SCRIPT
     runDocker(['run', '--rm', '--entrypoint', 'sh', options.tag, '-c', artifactCheck], env, remainingMs, {
       label: 'container artifact check',
     })

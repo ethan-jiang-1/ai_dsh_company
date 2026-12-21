@@ -208,7 +208,12 @@ function parseCatalogRequired(root: string): Map<string, string[]> {
       rawRequired = requiredFieldsFromSchemaSource(readVendorFile(sourcePath))
     }
     const defaulted = sourcePath === undefined ? new Set<string>() : defaultedFieldsFromSource(sourcePath)
-    const strictRequired = rawRequired.filter(field => !defaulted.has(field))
+    // BUG-890：Volatile<T> 字段被 interface 扫描整行剔除，但 schema 的 .required().volatile() 仍是必填
+    //（speech-to-text 的 defaultProvider）。以 schema 源里的 .required() 补回必填集，再减掉有 default 的。
+    const schemaRequired = sourcePath !== undefined && existsSync(sourcePath)
+      ? requiredFieldsFromSchemaSource(readVendorFile(sourcePath))
+      : []
+    const strictRequired = [...new Set([...rawRequired, ...schemaRequired])].filter(field => !defaulted.has(field))
     if (strictRequired.length > 0) requiredByPkg.set(pkg, strictRequired)
   }
   return requiredByPkg

@@ -33,9 +33,10 @@ const PENALTY_MULTIPLIER_RE = new RegExp(
     '\\bweighted\\s+score\\b',
     '\\bweight\\s*[:=]',
     '\\b\\d+\\s*倍',
-    '\\b惩罚',
-    '\\b加权',
-    '\\b扣\\s*\\d+\\s*分',
+    // BUG-896：JS 的 \\b 对 CJK 不成立（行首/空格后永不匹配）——中文分支不能带 \\b。
+    '惩罚',
+    '加权',
+    '扣\\s*\\d+\\s*分',
     '\\bscore\\s*[<>=]+\\s*\\d+',
   ].join('|'),
   'i',

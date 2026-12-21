@@ -15,6 +15,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { HubStore } from '../../packages/company-pack/src/host/hub/hub-store.ts'
 import { startHubServer } from '../../packages/company-pack/src/host/hub/hub-server.ts'
 import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.ts'
+import { CONTAINER_ARTIFACT_CHECK_SCRIPT } from '../../tools/lib/dev/docker-verify.ts'
 import { missingHubBootstrapRoles, seedOrMergeNodeCollaboration } from '../../tools/lib/dev/team.ts'
 import {
   BROWSER_SESSION_CREDENTIAL_KEY,
@@ -27,6 +28,7 @@ import {
   revokeBrowserSessionSecret,
   rotateHubSeatToken,
   updateEnvFileTokens,
+  deepSeekApiKeyFromCredentialsText,
 } from '../../tools/lib/dev/rotate-seats.ts'
 
 interface ComposeService {
@@ -508,12 +510,22 @@ describe('BUG-832：镜像沙箱后端与探活', () => {
   it('BUG-832：Dockerfile 安装/构建沙箱后端，忽略表不再排除 bin，verify-docker 真实探活', () => {
     const dockerfile = readFileSync(join(ROOT, 'tools/deploy/Dockerfile'), 'utf8')
     const ignore = readFileSync(join(ROOT, '.dockerignore'), 'utf8')
-    const verify = readFileSync(join(ROOT, 'tools/deploy/verify-docker.ts'), 'utf8')
     expect(dockerfile).toContain('bubblewrap')
     expect(dockerfile).toContain('musl-tools')
     expect(dockerfile).toContain('native/system/scripts/build.ts')
     expect(ignore).not.toContain('vendor/dsh/native/system/packages/*/bin/')
-    expect(verify).toContain('verify-sandbox.ts')
-    expect(verify).toContain('landlock-run')
+    expect(CONTAINER_ARTIFACT_CHECK_SCRIPT).toContain('verify-sandbox.ts')
+    expect(CONTAINER_ARTIFACT_CHECK_SCRIPT).toContain('landlock-run')
+  })
+})
+
+// 负例留证 2026-12-21：BUG-881 —— prepare-env 的 parse(credentials) 无 try/catch，malformed YAML 把含 API key 的源行打到 stderr。
+describe('BUG-881：credentials YAML 解析失败不泄露源行', () => {
+  it('BUG-881：malformed credentials 文本返回空串且不抛（不把源行带进异常消息）', () => {
+    const malformed = 'refs:\n  DEEPSEEK_API_KEY: sk-FAKE-SECRET\n bad_indent: x\n'
+    expect(() => deepSeekApiKeyFromCredentialsText(malformed)).not.toThrow()
+    expect(deepSeekApiKeyFromCredentialsText(malformed)).toBe('')
+    expect(deepSeekApiKeyFromCredentialsText('refs:\n  DEEPSEEK_API_KEY: real-key-123\n')).toBe('real-key-123')
+    expect(deepSeekApiKeyFromCredentialsText('not: [yaml')).toBe('')
   })
 })

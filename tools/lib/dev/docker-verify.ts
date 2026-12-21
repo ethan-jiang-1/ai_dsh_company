@@ -206,3 +206,19 @@ export function buildDockerSubprocessEnv(
   }
   return env
 }
+
+/**
+ * BUG-880：容器产物断言脚本（verify-docker 的 artifactCheck）。`||` 必须包在分组 `( ... )` 里，
+ * 否则 POSIX sh 的 `&&`/`||` 同优先级左结合会把前面所有 `test -s` 短路掉（bwrap 恒存在 → 假 PASS）。
+ */
+export const CONTAINER_ARTIFACT_CHECK_SCRIPT = [
+  'set -e',
+  'test -s /app/vendor/dsh/apps/web/dist/index.html',
+  'test -s /app/vendor/dsh/apps/cli/lib/bin.js',
+  'test -s /app/packages/company-pack/lib/index.js',
+  'test -s /app/packages/company-pack/lib/client.js',
+  'test -n "$(find /app/vendor/dsh/native/system/packages -name system.node)"',
+  '( test -n "$(find /app/vendor/dsh/native/system/packages -name landlock-run -type f -perm -u+x)" || command -v bwrap >/dev/null )',
+  'pnpm exec tsx tools/deploy/verify-sandbox.ts',
+  'pnpm exec tsx tools/dev/setup.ts --check',
+].join(' && ')

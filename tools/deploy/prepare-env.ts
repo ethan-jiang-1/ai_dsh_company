@@ -9,8 +9,8 @@
 import { randomBytes } from 'node:crypto'
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
-import { parse } from 'yaml'
 import { repositoryRoot as ROOT } from '../lib/core/repository-layout.ts'
+import { deepSeekApiKeyFromCredentialsText } from '../lib/dev/rotate-seats.ts'
 
 function argValue(name: string): string | undefined {
   const index = process.argv.indexOf(`--${name}`)
@@ -22,10 +22,8 @@ function deepSeekKey(): string {
   if (typeof fromEnv === 'string' && fromEnv.trim() !== '') return fromEnv.trim()
   const credentials = join(ROOT, 'runtime/harness-home/.credentials.yaml')
   if (!existsSync(credentials)) return ''
-  const parsed = parse(readFileSync(credentials, 'utf8')) as { readonly refs?: { readonly DEEPSEEK_API_KEY?: unknown } } | null
-  if (parsed === null || typeof parsed !== 'object') return ''
-  const value = parsed.refs?.DEEPSEEK_API_KEY
-  return typeof value === 'string' ? value.trim() : ''
+  // BUG-881：解析失败不得让 YAMLParseError 把含 API key 的源行打到 stderr。
+  return deepSeekApiKeyFromCredentialsText(readFileSync(credentials, 'utf8'))
 }
 
 const out = resolve(argValue('out') ?? join(ROOT, 'runtime/deploy/s4-local.env'))

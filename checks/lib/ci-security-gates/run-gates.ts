@@ -52,8 +52,17 @@ function argsFor(id: string): string[] {
   return out
 }
 
+const GATE_IDS: readonly string[] = ['a1', 'a2', 'b1', 'b2', 'b3']
 const onlyRaw = flag(flags, 'only', null)
 const only = onlyRaw === null ? null : onlyRaw.split(',').map(s => s.trim())
+// BUG-891：`--only` 的值必须逐个是已知闸门 id；未知/空值曾让 jobs=[] 直接 exit 0 假绿。
+if (only !== null) {
+  const unknown = only.filter(id => !GATE_IDS.includes(id))
+  if (only.length === 0 || unknown.length > 0) {
+    console.log(`GATE run verdict=UNDECIDABLE hits=0 reason=usage-error detail="--only 含未知或空闸门 id：${onlyRaw}"`)
+    process.exit(EXIT.USAGE)
+  }
+}
 const want = (id: string): boolean => !only || only.includes(id)
 
 const liveCreds = has(flags, 'live-creds')
@@ -71,6 +80,10 @@ if (want('b1')) jobs.push(['b1', 'g-b1-artifact.ts', ['--target', target, ...arg
 if (want('b2')) jobs.push(['b2', 'g-b2-preexec.ts', ['--target', target, ...argsFor('b2')]])
 if (want('b3')) jobs.push(['b3', 'g-b3-trace.ts', ['--target', target, ...argsFor('b3')]])
 
+if (jobs.length === 0) {
+  console.log('GATE run verdict=UNDECIDABLE hits=0 reason=no-gates-selected detail="--only 选中 0 闸（不得当通过）"')
+  process.exit(EXIT.UNDECIDABLE)
+}
 console.log(`GATE run begin target=${target} live_creds=${liveCreds} cred_surface_in_target=${credInTarget} gates=${jobs.map(j => j[0]).join(',')}`)
 
 const results: Array<{ id: string; code: number; out: string }> = []

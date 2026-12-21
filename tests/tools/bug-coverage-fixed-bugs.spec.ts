@@ -6,7 +6,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { coverageReport, fixedBugs, renderCoverage } from '../../tools/lib/repo/bug-coverage.ts'
+import { bugGuards, coverageReport, fixedBugs, renderCoverage } from '../../tools/lib/repo/bug-coverage.ts'
 
 function card(status: string, opened = '2026-11-20'): string {
   return ['---', `status: ${status}`, 'severity: P2', `opened: ${opened}`, '---', '', '# BUG-999：示例', ''].join('\n')
@@ -109,5 +109,30 @@ describe('fixedBugs：目录里有撤回卡时只收「已修」', () => {
       expect(idx1001).toBeGreaterThan(-1)
       expect(idx998).toBeGreaterThan(idx1001)
     } finally { rmSync(root, { recursive: true, force: true }) }
+  })
+})
+
+// 负例留证 2026-12-21：BUG-895 —— bugGuards 只按单行扫 it/test/describe，多行 it( 与嵌套 .each(...) 的守卫声明漏检。
+describe('BUG-895：多行 it / 嵌套 each 的守卫声明', () => {
+  it('BUG-895：多行 it( 与 it.each(cases.map(...)) 里的 BUG 号都能扫到', () => {
+    const root = mkdtempSync(join(tmpdir(), 'bugcov-895-'))
+    try {
+      mkdirSync(join(root, 'tests/x'), { recursive: true })
+      writeFileSync(join(root, 'tests/x/multi.spec.ts'), [
+        'it(',
+        "  'BUG-121 multiline title',",
+        '  () => { expect(1).toBe(1) }',
+        ')',
+        "it.each(cases.map(c => c))('BUG-122 each nested', () => {})",
+        "it.each([[1],[2]])('BUG-123 each plain', () => {})",
+        '',
+      ].join('\n'))
+      const guards = bugGuards(root)
+      expect(guards.get('121')).toBeDefined()
+      expect(guards.get('122')).toBeDefined()
+      expect(guards.get('123')).toBeDefined()
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
   })
 })

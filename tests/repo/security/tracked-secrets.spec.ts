@@ -189,3 +189,17 @@ describe('BUG-848：新增凭据形状不被漏扫', () => {
     }
   })
 })
+
+// 负例留证 2026-12-21：BUG-874 —— YAML 块标量 `|2` 显式缩进 / 空首行 / 行尾注释三种合法写法仍漏扫。
+describe('BUG-874：YAML block scalar 变体不漏扫', () => {
+  it('BUG-874：|2、空首行、行尾注释三种块标量均命中', () => {
+    const v = SAMPLE
+    for (const text of [
+      `API_TOKEN: |2\n  ${v}\n`,
+      `API_TOKEN: |\n\n  ${v}\n`,
+      `API_TOKEN: | # secret\n  ${v}\n`,
+    ]) {
+      expect(findSecretAssignments(text).length, text.split('\n')[0]).toBeGreaterThanOrEqual(1)
+    }
+  })
+})

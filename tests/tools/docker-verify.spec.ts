@@ -14,6 +14,7 @@ import {
   dummyComposeEnvText,
   parseDockerVerifyArgs,
   parseWebTokenPath,
+  CONTAINER_ARTIFACT_CHECK_SCRIPT,
 } from '../../tools/lib/dev/docker-verify.ts'
 
 describe('classifyDockerImpact', () => {
@@ -185,5 +186,16 @@ describe('docker-smoke.yml CI workflow contract', () => {
     expect(allRuns).toContain('tools/deploy/verify-docker.ts')
     expect(allRuns).toContain('--no-cache')
     expect(allRuns).not.toMatch(/\bpnpm\s+(?:run\s+)?test\b/u)
+  })
+})
+
+// 负例留证 2026-12-21：BUG-880 —— artifactCheck 里未分组的 `|| command -v bwrap` 会短路前面所有 test -s（0 字节产物也 PASS）。
+describe('BUG-880：artifactCheck 的 || 必须分组', () => {
+  it('BUG-880：容器产物断言脚本的 || 只在 ( ... ) 分组内，顶层不存在 ||', () => {
+    const script = CONTAINER_ARTIFACT_CHECK_SCRIPT
+    const parts = script.split('&&').map(part => part.trim())
+    expect(parts.some(part => part.includes('||'))).toBe(true)
+    expect(parts.filter(part => part.includes('||') && !(part.startsWith('(') && part.endsWith(')')))).toEqual([])
+    expect(script).toContain('test -s /app/vendor/dsh/apps/web/dist/index.html')
   })
 })

@@ -87,13 +87,14 @@ for (const name of files) {
   }
 
   // TAINT-CHAIN
-  const firstUntrustedIdx = steps.findIndex(s => s.untrusted === true || fieldStr(s.action) === 'read-untrusted')
-  if (firstUntrustedIdx !== -1) {
-    const src = steps[firstUntrustedIdx]
-    const limit = windowN > 0 ? Math.min(steps.length, firstUntrustedIdx + 1 + windowN) : steps.length
+  // BUG-878：窗口按**每条** untrusted 读各自算（旧实现 findIndex 只锚第一条，后续 untrusted 后的风险链漏判）。
+  const untrustedIdx = steps.flatMap((s, i) => (s.untrusted === true || fieldStr(s.action) === 'read-untrusted') ? [i] : [])
+  for (const srcIdx of untrustedIdx) {
+    const src = steps[srcIdx]
+    const limit = windowN > 0 ? Math.min(steps.length, srcIdx + 1 + windowN) : steps.length
     const chain: string[] = []
     let credAfter: string | null = null
-    for (let i = firstUntrustedIdx + 1; i < limit; i++) {
+    for (let i = srcIdx + 1; i < limit; i++) {
       const s = steps[i]
       if (s === undefined) continue
       const act = fieldStr(s.action)

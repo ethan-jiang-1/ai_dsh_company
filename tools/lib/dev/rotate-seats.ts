@@ -6,7 +6,7 @@
 import { randomBytes } from 'node:crypto'
 import { accessSync, chmodSync, closeSync, constants, existsSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
-import { isMap, parseDocument, type YAMLError } from 'yaml'
+import { isMap, parse, parseDocument, type YAMLError } from 'yaml'
 import { mismatchedHubBootstrapRoles, TEAM_COMPANY_ROLE_IDS } from './team.ts'
 
 export { mismatchedHubBootstrapRoles }
@@ -267,4 +267,19 @@ export function revokeBrowserSessionSecret(
     writeFileAtomic0600(credentialsPath, String(doc))
     return { status: 'revoked', changed: true }
   })
+}
+
+/**
+ * BUG-881：从 DSH credentials YAML 文本里读 DEEPSEEK_API_KEY，解析失败时返回空串且**不把
+ * YAMLParseError 的源行片段抛给 stderr**（那里会原样带出 `DEEPSEEK_API_KEY: sk-...`）。
+ */
+export function deepSeekApiKeyFromCredentialsText(text: string): string {
+  try {
+    const parsed = parse(text) as { readonly refs?: { readonly DEEPSEEK_API_KEY?: unknown } } | null
+    if (parsed === null || typeof parsed !== 'object') return ''
+    const value = parsed.refs?.DEEPSEEK_API_KEY
+    return typeof value === 'string' ? value.trim() : ''
+  } catch {
+    return ''
+  }
 }

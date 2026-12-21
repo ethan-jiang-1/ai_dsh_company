@@ -22,7 +22,7 @@ const UNQUOTED_ASSIGN_RE = new RegExp(
   'gi',
 )
 const BLOCK_SCALAR_HEADER_RE = new RegExp(
-  `^\\s*["']?(${KEY_PART})["']?\\s*:\\s*[|>][-+]?\\s*$`,
+  `^\\s*["']?(${KEY_PART})["']?\\s*:\\s*[|>][0-9+-]*(?:\\s+#.*)?\\s*$`,
   'i',
 )
 const BEARER_RE = /\bBearer\s+([A-Za-z0-9+/=_.-]{20,})/g
@@ -236,7 +236,14 @@ export function findSecretAssignments(text: string): readonly SecretAssignmentHi
     if (matched) continue
     const blockHeader = BLOCK_SCALAR_HEADER_RE.exec(line)
     if (blockHeader !== null) {
-      const nextLine = (lines[index + 1] ?? '').trim().replace(/^['"]|['"]$/gu, '')
+      // BUG-874：块标量可带显式缩进指示符（|2）与行尾注释；首行也允许空行——取第一条非空内容行。
+      let nextLine = ''
+      for (let probe = index + 1; probe < lines.length; probe += 1) {
+        const candidate = (lines[probe] ?? '').trim()
+        if (candidate === '') continue
+        nextLine = candidate.replace(/^['"]|['"]$/gu, '')
+        break
+      }
       if (nextLine.length >= 16 && !isSkippableValue(nextLine) && !isBenignKeyValue(String(blockHeader[1]), nextLine)) {
         const score = entropy(nextLine)
         if (score >= 3.5) {

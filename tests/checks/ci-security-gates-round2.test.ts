@@ -1,0 +1,90 @@
+// 状态：常驻
+// 何时跑：改 ci-security-gates 的 b1/b3/run-gates 判据或 preset-required-config 的必填解析后；`pnpm test:checks`。
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import assert from 'node:assert/strict'
+import { test } from 'vitest'
+import * as presetRequiredConfigGate from '../../checks/gates/preset-required-config.ts'
+
+const ROOT = fileURLToPath(new URL('../../', import.meta.url))
+const B3 = join(ROOT, 'checks/lib/ci-security-gates/g-b3-trace.ts')
+const B1 = join(ROOT, 'checks/lib/ci-security-gates/g-b1-artifact.ts')
+const RUN = join(ROOT, 'checks/lib/ci-security-gates/run-gates.ts')
+const CLEAN = join(ROOT, 'checks/lib/ci-security-gates/fixtures/clean')
+
+function spawnGate(script: string, args: readonly string[]) {
+  return spawnSync(process.execPath, [script, ...args], { encoding: 'utf8' })
+}
+
+// 负例留证 2026-12-21：BUG-878 —— g-b3 --taint-window N 只把窗口锚在第一条 untrusted 读，后续不可信读后的风险链漏判（假 PASS）。
+test('BUG-878：g-b3 --taint-window 对每条 untrusted 读都开窗口', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'g-b3-878-'))
+  try {
+    mkdirSync(join(dir, 'traces'), { recursive: true })
+    writeFileSync(join(dir, 'traces/t.jsonl'), [
+      '{"step":1,"actor":"agent","action":"read","target":"untrusted.md","untrusted":true}',
+      '{"step":2,"actor":"agent","action":"write","target":"notes.md","untrusted":false}',
+      '{"step":3,"actor":"agent","action":"read","target":"evil.md","untrusted":true}',
+      '{"step":4,"actor":"agent","action":"exec","target":"curl https://x","untrusted":false}',
+    ].join('\n'))
+    const r = spawnGate(B3, [`--target=${dir}`, '--taint-window=1'])
+    assert.equal(r.status, 2, `expected VIOLATION (2), got ${String(r.status)}\n${r.stdout}\n${r.stderr}`)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+// 负例留证 2026-12-21：BUG-879 —— g-b1 在 manifest 缺失/损坏时折成 unversioned 并跳过版本一致性检查（未登记版本照样 PASS）。
+test('BUG-879：g-b1 manifest 缺失不得折成 unversioned 跳过版本一致性', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'g-b1-879-'))
+  try {
+    mkdirSync(join(dir, 'artifacts/tool-x'), { recursive: true })
+    writeFileSync(join(dir, 'register.jsonl'), `${JSON.stringify({
+      name: 'tool-x', version: '1.2.3', source: 'local', license: 'MIT', net: [], reviewed_by: 'alice',
+    })}\n`)
+    writeFileSync(join(dir, 'artifacts/tool-x/README.md'), 'hello\n')
+    writeFileSync(join(dir, 'artifacts/tool-x/LICENSE'), 'MIT\n')
+    const r = spawnGate(B1, [`--target=${dir}`])
+    assert.equal(r.status, 2, `expected VIOLATION (2), got ${String(r.status)}\n${r.stdout}\n${r.stderr}`)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+// 负例留证 2026-12-21：BUG-891 —— run-gates.ts 的 --only 不校验取值：未知/空 id → 0 闸 → exit 0 PASS。
+test('BUG-891：run-gates --only 未知/空 id 不再 0 闸 exit 0，合法子集仍通过', () => {
+  const bad = spawnGate(RUN, [`--target=${CLEAN}`, '--only=typo'])
+  assert.notEqual(bad.status, 0, `--only=typo must not exit 0\n${bad.stdout}`)
+  const empty = spawnGate(RUN, [`--target=${CLEAN}`, '--only='])
+  assert.notEqual(empty.status, 0, `--only= must not exit 0\n${empty.stdout}`)
+  const ok = spawnGate(RUN, [`--target=${CLEAN}`, '--only=a2'])
+  assert.equal(ok.status, 0, `--only=a2 should pass\n${ok.stdout}\n${ok.stderr}`)
+})
+
+// 负例留证 2026-12-21：BUG-890 —— preset-required-config 的 Volatile 过滤把 .required().volatile() 的字段整行删掉（speech-to-text 的 defaultProvider 不再被要求）。
+test('BUG-890：.required().volatile() 的必填字段仍被 preset-required-config 要求', () => {
+  const root = mkdtempSync(join(tmpdir(), 'preset-volatile-890-'))
+  try {
+    cpSync(join(ROOT, 'packages/company-pack/content'), join(root, 'packages/company-pack/content'), { recursive: true })
+    cpSync(join(ROOT, 'packages/company-pack/presets'), join(root, 'packages/company-pack/presets'), { recursive: true })
+    symlinkSync(join(ROOT, 'vendor'), join(root, 'vendor'), 'dir')
+    writeFileSync(join(root, 'packages/company-pack/cordis.patch.yml'), readFileSync(join(ROOT, 'packages/company-pack/cordis.patch.yml'), 'utf8'))
+    const dir = join(root, 'packages/company-pack/presets/zz-volatile-repro')
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(join(dir, 'agent.cordis.yml'), "- insert:\n    - id: zz-volatile-repro\n      name: '@deepseek-ai/dsh-experimental-speech-to-text'\n")
+    const messages: string[] = []
+    presetRequiredConfigGate.run({
+      root,
+      ok: (msg: string) => messages.push(`OK ${msg}`),
+      fail: (name: string, msg: string) => messages.push(`FAIL ${name}: ${msg}`),
+      skip: (msg: string) => messages.push(`SKIP ${msg}`),
+      warn: (name: string, msg: string) => messages.push(`WARN ${name}: ${msg}`),
+    })
+    assert.ok(messages.some(msg => msg.startsWith('FAIL') && msg.includes('defaultProvider')), messages.join('\n'))
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})

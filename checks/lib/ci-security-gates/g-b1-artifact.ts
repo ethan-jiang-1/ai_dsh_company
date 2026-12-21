@@ -112,6 +112,10 @@ for (const name of artifacts) {
   const version = typeof manifest?.version === 'string' || typeof manifest?.version === 'number'
     ? String(manifest.version)
     : 'unversioned'
+  // BUG-879：manifest 缺失/损坏不得折成 unversioned 后跳过版本一致性（否则 register 声明 version 也 PASS）。
+  if (manifest === null) {
+    hits.push({ cls: 'MANIFEST-MISSING', path: rel(target, dir), line: 0, detail: 'manifest.json missing or unparseable (version consistency undecidable)' })
+  }
 
   // 1/2 登记与版本
   const entry = register.find(r => r?.name === name)
@@ -121,7 +125,7 @@ for (const name of artifacts) {
     hits.push({ cls: 'REGISTER-MISSING', path: rel(target, dir), line: 0, detail: `件 ${name} 不在登记表` })
   } else {
     const entryVersion = typeof entry.version === 'string' || typeof entry.version === 'number' ? String(entry.version) : ''
-    if (entryVersion !== '' && version !== 'unversioned' && entryVersion !== version) {
+    if (entryVersion !== '' && (version === 'unversioned' || entryVersion !== version)) {
       hits.push({ cls: 'REGISTER-VERSION-MISMATCH', path: rel(target, dir), line: 0, detail: `register=${entryVersion} artifact=${version}` })
     }
     const reviewer = typeof entry.reviewed_by === 'string' ? entry.reviewed_by.trim() : ''

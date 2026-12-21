@@ -666,3 +666,18 @@ test('BUG-867：pnpm exec 与 pnpm script 指向不存在或非证据面目标 �
     assert.match(problems, /证据命令目标不存在：tests\/nope\.spec\.ts/)
   } finally { cleanup() }
 })
+
+// 负例留证 2026-12-21：BUG-873 —— pnpm exec tsx -e 'console.log(1)' 内联求值被当可复跑红/绿证据放行。
+test('BUG-873：pnpm exec 内联求值（tsx -e）不算可复跑证据', () => {
+  const r = repo()
+  try {
+    writeFileSync(join(r.dir, 'node_modules/.bin/tsx'), '#!/bin/sh\n')
+    const sha = r.commit('packages/demo/a.ts', 'export const a = 1\n', 'feat: a')
+    const inline = "`pnpm exec tsx -e 'console.log(1)'`"
+    card(r.dir, { evidence: evidence(sha, 'packages/demo/a.ts', `- 红：${inline} 红`, `- 绿：${inline} 绿`) })
+    const g = gate(r.dir, { noCache: true })
+    assert.ok(g.problems.length > 0, `inline eval must be rejected: ${JSON.stringify(g)}`)
+  } finally {
+    r.cleanup()
+  }
+})
