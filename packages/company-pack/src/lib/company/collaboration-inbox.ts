@@ -497,7 +497,8 @@ function capSignoffRequests(items: readonly SignoffRequestEntry[]): readonly Sig
     const keptOpen = open.slice(-COLLABORATION_INBOX_MAX_ITEMS)
     const room = Math.max(0, COLLABORATION_INBOX_MAX_ITEMS - keptOpen.length)
     for (const item of keptOpen) keep.add(item)
-    for (const item of decided.slice(-room)) keep.add(item)
+    // BUG-888：room === 0 时 `decided.slice(-0)` === `decided.slice(0)` 会全量保留。
+    for (const item of room === 0 ? [] : decided.slice(-room)) keep.add(item)
   }
   return items.filter(item => keep.has(item))
 }
@@ -541,13 +542,16 @@ export function upsertOutboundSignoff(
   return { ...inbox, outboundSignoffs: capRecent([...rest, entry]) }
 }
 
+/** BUG-882：与 index.ts 的 500 条内存 outbound 表对齐，避免重启后 50 条以外的 owner-answer 关联失配被丢。 */
+export const OUTBOUND_CONSULT_MAX_ITEMS = 500
+
 export function recordOutboundConsult(
   inbox: CollaborationInboxSnapshot,
   entry: OutboundConsultEntry,
 ): CollaborationInboxSnapshot {
   const existing = inbox.outboundConsults ?? []
   const rest = existing.filter(item => item.consultId !== entry.consultId)
-  return { ...inbox, outboundConsults: capRecent([...rest, entry]) }
+  return { ...inbox, outboundConsults: [...rest, entry].slice(-OUTBOUND_CONSULT_MAX_ITEMS) }
 }
 
 /**
@@ -806,7 +810,8 @@ function parseSignoffList(raw: unknown): readonly SignoffRequestEntry[] {
       ...(decidedAt !== undefined ? { decidedAt } : {}),
     })
   }
-  return capRecent(out)
+  // BUG-872：与写路径 capSignoffRequests 同口径（按 fromSeat 分桶），不能退回全局 capRecent(50)。
+  return capSignoffRequests(out)
 }
 
 function parseOutboundSignoffList(raw: unknown): readonly OutboundSignoffEntry[] {

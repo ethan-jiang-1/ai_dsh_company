@@ -18,6 +18,7 @@ import {
   COLLABORATION_INBOX_MAX_BYTES,
   COLLABORATION_INBOX_TEXT_LIMIT,
   parseCollaborationInbox,
+  recordOutboundConsult,
   upsertDutyAnsweredEntry,
   upsertIncomingSuggestion,
   upsertOutboundSignoff,
@@ -266,5 +267,49 @@ describe('BUG-845：四桶唯一 key/needs-owner 保留/目标透传', () => {
     expect(new Set(buckets.pendingQuestions.map(item => item.key)).size).toBe(buckets.pendingQuestions.length)
     expect(buckets.pendingQuestions.some(item => item.source === 'inbox')).toBe(true)
     expect(buckets.pendingQuestions.some(item => item.targetSession?.childSessionId === 'duty-cfo-1')).toBe(true)
+  })
+})
+
+// 负例留证 2026-12-21：BUG-872 —— parseSignoffList 读回仍用全局 capRecent(50)，撤销按席位保留，别的席位 open 请求被静默删。
+// 负例留证 2026-12-21：BUG-888 —— capSignoffRequests 的 decided.slice(-room) 在 room===0 时退化成 slice(0)，decided 永不淘汰。
+describe('BUG-872/888：signoff 收件箱按席位保留与 slice(-0)', () => {
+  const row = (i: number, status: 'open' | 'decided' = 'open', fromSeat = 'ceo') => ({
+    hubMessageId: `m-${i}`, requestId: `r-${i}`, fromSeat, line: `line ${i}`, summary: `s ${i}`, status,
+    createdAt: `2026-12-21T00:00:${String(i % 60).padStart(2, '0')}Z`,
+    ...(status === 'decided' ? { decision: 'approved', signoffPath: `p-${i}`, decidedAt: '2026-12-21T00:01:00Z' } : {}),
+  })
+  it('BUG-872：50 条他席 open 后，读回仍保留本席更早的 open signoff 请求', () => {
+    let inbox = upsertSignoffRequest(EMPTY_COLLABORATION_INBOX, {
+      hubMessageId: 'm-ceo', requestId: 'req-ceo', fromSeat: 'ceo', line: 'margin', summary: 'ceo request',
+      status: 'open', createdAt: '2026-12-21T00:00:00.000Z',
+    })
+    for (let i = 0; i < 50; i += 1) inbox = upsertSignoffRequest(inbox, row(i, 'open', 'vp-sales'))
+    expect(inbox.signoffRequests.length).toBe(51)
+    const round = parseCollaborationInbox(JSON.stringify(inbox))
+    expect(round.signoffRequests.length).toBe(51)
+    expect(round.signoffRequests.some(item => item.requestId === 'req-ceo')).toBe(true)
+  })
+
+  it('BUG-888：50 条 open 之后 decided 记录不再无界保留（slice(-0) 不取全量）', () => {
+    let inbox = EMPTY_COLLABORATION_INBOX
+    for (let i = 0; i < 50; i += 1) inbox = upsertSignoffRequest(inbox, row(i))
+    for (let i = 50; i < 60; i += 1) inbox = upsertSignoffRequest(inbox, row(i, 'decided'))
+    expect(inbox.signoffRequests.length).toBe(50)
+    expect(inbox.signoffRequests.every(item => item.status === 'open')).toBe(true)
+  })
+})
+
+// 负例留证 2026-12-21：BUG-882 —— outboundConsults 持久只留 50 条，重启后旧 consult 的 owner-answer 被当伪造通知永久丢弃。
+describe('BUG-882：outboundConsults 上限与内存对齐', () => {
+  it('BUG-882：60 条 outbound consult 后最早的仍在（cap ≥ 500）', () => {
+    let inbox = EMPTY_COLLABORATION_INBOX
+    for (let i = 0; i < 60; i += 1) {
+      inbox = recordOutboundConsult(inbox, {
+        consultId: `consult-${String(i)}`, toSeat: 'cfo', threadKey: `thread-${String(i)}`, createdAt: '2026-12-21T00:00:00.000Z',
+      })
+    }
+    expect(inbox.outboundConsults?.some(item => item.consultId === 'consult-0')).toBe(true)
+    const round = parseCollaborationInbox(JSON.stringify(inbox))
+    expect(round.outboundConsults?.some(item => item.consultId === 'consult-0')).toBe(true)
   })
 })

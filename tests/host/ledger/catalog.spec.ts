@@ -800,3 +800,25 @@ describe('人工否决与 slug 背书的目录域', () => {
     expect(presentedOf(sameDir, victim, 'motion-x')).toBe(true)
   })
 })
+
+// 负例留证 2026-12-21：BUG-887 —— applyAuditToLedger 对 archive 的 presented=true 仍写 dirSlugs[完整目录名]，把同名 live 交付物点成 presented。
+describe('BUG-887：archive 审计不得反向点亮 live', () => {
+  it('BUG-887：audit archive final.md 不把同名 live 交付物标为 presented', () => {
+    const root = workspace()
+    try {
+      const dir = '2026-12-20-deal'
+      mkdirSync(join(root, '.dsh-company/deliverables', dir, 'drafts'), { recursive: true })
+      mkdirSync(join(root, '.dsh-company/deliverables-archive', dir), { recursive: true })
+      writeFileSync(join(root, '.dsh-company/deliverables', dir, 'meta.md'), 'slug: deal\nnumbering: identity\n')
+      writeFileSync(join(root, '.dsh-company/deliverables', dir, 'final.md'), '# live never presented\n')
+      writeFileSync(join(root, '.dsh-company/deliverables-archive', dir, 'final.md'), '# archive\n')
+      writeFileSync(join(root, '.dsh-company/deliverables-archive', dir, 'meta.md'), 'slug: deal\n')
+      const r = setPresentedAudit(root, `.dsh-company/deliverables-archive/${dir}/final.md`, true)
+      expect(r.ledger).toBeDefined()
+      if (r.ledger === undefined) return
+      expect(presentedOf(r.ledger, `.dsh-company/deliverables/${dir}/final.md`, 'deal')).not.toBe(true)
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+})

@@ -332,6 +332,8 @@ export function applyAuditToLedger(
 ): PresentedLedger {
   const paths: Record<string, boolean> = { ...base.paths, [rel]: presented }
   let next: PresentedLedger = { ...base, schema: 1, updatedAt: now.toISOString(), paths, slugs: base.slugs }
+  // BUG-887：archive 的审计结论只落精确路径；不得写 dirSlugs / dirVeto / slugs 反向点亮同名 live 交付物。
+  if (rel.startsWith(`${RUN_BUNDLE_PATHS.archive}/`)) return next
   const rootRel = rel.startsWith(`${RUN_BUNDLE_PATHS.archive}/`) ? RUN_BUNDLE_PATHS.archive : RUN_BUNDLE_PATHS.deliverables
   const dirName = rel.split('/').slice(-2)[0] ?? ''
   if (presented) {
