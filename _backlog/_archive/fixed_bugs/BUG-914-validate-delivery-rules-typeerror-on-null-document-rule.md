@@ -1,13 +1,13 @@
 ---
-status: 调查中
+status: 已修
 severity: P2
 opened: 2026-12-21
 ---
 # BUG-914：validateDeliveryRules 遇到 documents:{sow:null} 抛 TypeError——坏形状规则不是结构化 problem，/delivery check 直接崩
 
-> 严重级别：P2（次要）｜发现：2026-12-21｜状态：调查中
+> 严重级别：P2（次要）｜发现：2026-12-21｜状态：已修｜授权：用户 2026-12-21「bug都得修啊……静默自主执行」
 >
-> **留痕**：（待修复归档时填写：`Note <notes/ 下真实路径>` ｜ `commit <sha>` ｜ `none — 理由`）
+> **留痕**：commit 20f406800dd73b2e0223e408e4f55ab4493b845e
 
 ## 症状
 `validateDeliveryRules` 的 `const file = doc.file` 在 `doc` 为 null 时抛 `TypeError: Cannot read properties of null (reading 'file')`。`delivery-rules.json` 形状坏（null 条目）时，`/delivery check` / prd-gate 的调用链抛异常，而不是把 `bad-file` 作为结构化 problem 返回。同函数对 `file` 类型已有 `typeof file !== 'string'` 的校验，但没防 doc 自身。
@@ -46,3 +46,10 @@ threw: TypeError Cannot read properties of null (reading 'file')
 
 ## 已修判定
 - 上述复现不再抛 TypeError，返回 `ok:false` 与 `bad-file` problem。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/lib/docs/delivery-check.ts`、`tests/lib/docs/delivery-check.spec.ts`
+- 红：修复前 `pnpm test tests/lib/docs/delivery-check.spec.ts` 的 BUG-914 回归断言失败（原复现命令实跑红）。
+- 绿：接回修复后同一 `pnpm test tests/lib/docs/delivery-check.spec.ts` 通过（绿）。
+- 提交：commit 20f406800dd73b2e0223e408e4f55ab4493b845e

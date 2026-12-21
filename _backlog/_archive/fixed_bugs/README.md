@@ -1,11 +1,16 @@
 # fixed_bugs/ · 已修复缺陷卡（L0 热池）
 
-从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 188 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
+从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 193 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
 
 ## L0 热池清单（按编号倒序）
 
 | BUG | 状态 | opened | 标题 |
 |---|---|---|---|
+| [BUG-915](BUG-915-delivery-check-drafts-prefix-allows-traversal-relative-paths.md) | 已修 | 2026-12-21 | BUG-915：delivery-check 只查 drafts/ 前缀——drafts/../../ 穿越通过 |
+| [BUG-914](BUG-914-validate-delivery-rules-typeerror-on-null-document-rule.md) | 已修 | 2026-12-21 | BUG-914：validateDeliveryRules 遇 documents:{sow:null} 抛 TypeError |
+| [BUG-902](BUG-902-prd-check-accepts-legacy-verification-enum-on-headings-prd.md) | 已修 | 2026-12-21 | BUG-902：headings PRD 接受旧 verification 的 demo/review 枚举 |
+| [BUG-901](BUG-901-prd-check-source-quoted-flow-list-diverges-from-requirements-check.md) | 已修 | 2026-12-21 | BUG-901：source 引号 flow 列表：/req check 过、/prd check 判红 |
+| [BUG-900](BUG-900-requirements-check-layers-split-diverges-from-validate-product-type-layers.md) | 已修 | 2026-12-21 | BUG-900：layers 空白/分号：validateProductTypeLayers 过、checkRequirements 判未知层 |
 | [BUG-925](BUG-925-fix-evidence-inline-eval-blacklist-misses-version-flag.md) | 已修 | 2026-12-21 | BUG-925：fix-evidence 的 INLINE_EVAL_FLAG 黑名单漏 --version——tsx --version 被当红/绿证据放行 |
 | [BUG-923](BUG-923-dist-freshness-missing-manual-sha-skips-manual-check-and-prints-false-pass.md) | 已修 | 2026-12-21 | BUG-923：dist-freshness 缺 manualSha256 时跳过手册校验并印「manual sha 一致」假绿 |
 | [BUG-911](BUG-911-classify-docker-impact-misses-container-entry-dependencies.md) | 已修 | 2026-12-21 | BUG-911：classifyDockerImpact 漏容器入口直接依赖（team.ts / repository-layout.ts） |

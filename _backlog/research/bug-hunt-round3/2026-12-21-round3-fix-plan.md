@@ -23,7 +23,7 @@ intent: 用户 2026-12-21「bug都得修啊……静默自主执行」授权后�
 | 序 | 批 | 卡 | 共同机制 / 修法 | 状态 |
 |---|---|---|---|---|
 | 1 | G1 · 门禁与扫描盲区 | 909、910、911、923、925 | 五个 gate/扫描判据 fail-open：注释态判据、测试后缀全集、容器依赖 globs、缺 manualSha256、fix-evidence 黑名单 | 已修 `055aefea` |
-| 2 | G2 · 文档判据双投影 | 900、901、902、914、915 | `requirements-check` / `prd-check` / `delivery-check` 的分词、引号、枚举、null、路径判据各一套 | 待修 |
+| 2 | G2 · 文档判据双投影 | 900、901、902、914、915 | `requirements-check` / `prd-check` / `delivery-check` 的分词、引号、枚举、null、路径判据各一套 | 已修 `20f40680` |
 | 3 | G3 · 写闸 / 落点 / 凭据 | 918、919、920、924、907 | 权限边界：workspace 落点反向包含、restoreRecordFile 漏闸、凭据 parse 泄漏、duty-workspace 落点放行、stale lock | 待修 |
 | 4 | G4 · ledger / inbox / outbox 状态 | 897、903、908 | 账本 veto 清理、字节预算漏桶、outbox dedupKey 不带 hubUrl | 待修 |
 | 5 | G5 · client 投影 / 四桶 / 注意力 | 898、899、904、905、906、922 | live↔summary merge、hasMore 透传、needs-owner 去重、cwd 缺失、blank mainView、pendingAsks jumpTo | 待修 |
@@ -92,3 +92,12 @@ intent: 用户 2026-12-21「bug都得修啊……静默自主执行」授权后�
 - 923：`dist-freshness` 的 manual / manualSha256 必须成对；缺一个 → FAIL；两个都缺 → PASS 文案改「无手册记录」。
 - 925：`INLINE_EVAL_FLAG` 补 `--version|-v|-V`。
 - 验证：5 张卡复现命令由红转绿；`pnpm test:checks` / `pnpm test tests/repo/release/shipped-shape.spec.ts` / `pnpm test tests/tools/docker-verify.spec.ts` 通过；`pnpm typecheck` 通过；`pnpm verify` ALL PASS；5 卡已归档并刷新 BUG-COVERAGE。
+
+### G2 · 文档判据双投影（已修，commit `20f40680`）
+
+- 900：`metaLayers` 的裸值按 `[,，、;；\s]+` 拆（与 req-command 同口径），`[...]`/引号仍走 parseList。
+- 901：`prd-check` 的 `splitListItems` 去成对引号（与 requirements-check 的 parseList 同口径）。
+- 902：headings PRD 用 `HEADING_VERIFICATIONS`（4 个 ISO 值）；legacy 的 demo/review 只留 json-ledger 兼容层。
+- 914：`validateDeliveryRules` 对非对象 doc 给 `bad-file`，不再抛 TypeError。
+- 915：`isSafeDraftRel` 拒 `..`/空段/反斜杠（`drafts/../../kb/company.md` 不再通过）。
+- 验证：`pnpm test tests/lib/docs` 102 passed；`pnpm typecheck` 通过；5 张卡复现由红转绿；已归档、刷新 BUG-COVERAGE 与 CENSUS。

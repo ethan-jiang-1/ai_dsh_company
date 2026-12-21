@@ -1,13 +1,13 @@
 ---
-status: 调查中
+status: 已修
 severity: P2
 opened: 2026-12-21
 ---
 # BUG-915：validateDeliveryRules 只查 file.startsWith('drafts/')——drafts/../../kb/company.md 这样的穿越能通过前缀检查
 
-> 严重级别：P2（次要）｜发现：2026-12-21｜状态：调查中
+> 严重级别：P2（次要）｜发现：2026-12-21｜状态：已修｜授权：用户 2026-12-21「bug都得修啊……静默自主执行」
 >
-> **留痕**：（待修复归档时填写：`Note <notes/ 下真实路径>` ｜ `commit <sha>` ｜ `none — 理由`）
+> **留痕**：commit 20f406800dd73b2e0223e408e4f55ab4493b845e
 
 ## 症状
 `validateDeliveryRules` 对 `doc.file` 的路径判据只有 `file.startsWith('drafts/')`。规则里写 `drafts/../../kb/company.md` 时通过；调用方 `prd-gate.ts:345` 是 `join(base, rel)` → 变成 companyRoot 下的 `kb/company.md` 去读——可越出该交付物的 drafts 目录（读的是 company 盘内文件，所以不是越出 company root）。规则来自可信 content，只有规则内容出错/被改才会触发。
@@ -44,3 +44,10 @@ readDraft got = [ 'drafts/../../kb/company.md' ] problems = [ 'missing' ]
 
 ## 已修判定
 - 上述复现 `readDraft` 不被调用（或得到 bad-file problem）；正常 drafts 路径不回归。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/lib/docs/delivery-check.ts`、`tests/lib/docs/delivery-check.spec.ts`
+- 红：修复前 `pnpm test tests/lib/docs/delivery-check.spec.ts` 的 BUG-915 回归断言失败（原复现命令实跑红）。
+- 绿：接回修复后同一 `pnpm test tests/lib/docs/delivery-check.spec.ts` 通过（绿）。
+- 提交：commit 20f406800dd73b2e0223e408e4f55ab4493b845e

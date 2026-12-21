@@ -1,13 +1,13 @@
 ---
-status: 调查中
+status: 已修
 severity: P1
 opened: 2026-12-21
 ---
 # BUG-900：layers: 的空白/分号写法被 validateProductTypeLayers 接受、却被 checkRequirements 判未知层——同一 meta 两套分隔符解析
 
-> 严重级别：P1（重要）｜发现：2026-12-21｜状态：调查中
+> 严重级别：P1（重要）｜发现：2026-12-21｜状态：已修｜授权：用户 2026-12-21「bug都得修啊……静默自主执行」
 >
-> **留痕**：（待修复归档时填写：`Note <notes/ 下真实路径>` ｜ `commit <sha>` ｜ `none — 理由`）
+> **留痕**：commit 20f406800dd73b2e0223e408e4f55ab4493b845e
 
 ## 症状
 同一份 meta 写 `layers: MRD StRS PRD`（或 `MRD;StRS;PRD`）时：`validateProductTypeLayers` 返回 null（通过）；紧接着 `checkRequirements` 的 `metaLayers` 用只按 `[,，、]` 拆的 `parseList`，把整串当一层 → 报 `meta 的 需求层 含未知层：MRD StRS PRD`，`/req check` 假红（prd-gate 同走）。`req-command.ts:83-91` 的注释还自称空白/分号是「历史上合法写法」。
@@ -53,3 +53,10 @@ checkRequirements ok = false [ 'meta 的 `需求层` 含未知层：MRD StRS PRD
 
 ## 已修判定
 - 上述复现 `checkRequirements ok = true`；`validateProductTypeLayers` 与 `checkRequirements` 对同一 meta 结论一致。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/lib/docs/requirements-check.ts`、`tests/lib/docs/requirements-check.spec.ts`
+- 红：修复前 `pnpm test tests/lib/docs/requirements-check.spec.ts` 的 BUG-900 回归断言失败（原复现命令实跑红）。
+- 绿：接回修复后同一 `pnpm test tests/lib/docs/requirements-check.spec.ts` 通过（绿）。
+- 提交：commit 20f406800dd73b2e0223e408e4f55ab4493b845e

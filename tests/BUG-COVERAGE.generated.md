@@ -7,8 +7,8 @@
 
 | 指标 | 数量 |
 |---|---|
-| 已修卡 | 851 |
-| 有具名守卫 | 746 |
+| 已修卡 | 856 |
+| 有具名守卫 | 751 |
 | 无具名守卫 | 105 |
 | 覆盖率 | 87.7% |
 
@@ -23,7 +23,7 @@
 | tests/host/ledger/catalog.spec.ts | 20 | 138、231、232、238、239、259、260、275、276、357、362、383、530、651、654、687、704、707、801、887 |
 | tests/host/delegation/compliance-guards.spec.ts | 19 | 467、476、520、523、527、529、536、674、675、680、681、688、699、700、701、802、825、826、851 |
 | tests/client/tabs/attention-tab.spec.ts | 18 | 292、305、317、318、319、320、323、327、328、330、388、390、438、473、535、540、563、624 |
-| tests/lib/docs/prd-check.spec.ts | 15 | 152、153、157、162、164、165、166、168、172、173、176、338、420、495、506 |
+| tests/lib/docs/prd-check.spec.ts | 17 | 152、153、157、162、164、165、166、168、172、173、176、338、420、495、506、901、902 |
 | tests/lib/presence/presence-board.spec.ts | 15 | 103、118、145、229、230、240、241、242、257、258、372、376、390、463、623 |
 | tests/client/cultivation/cultivation-board.spec.ts | 14 | 291、294、302、306、307、315、334、408、553、579、591、640、662、666 |
 | tests/client/wiring/attention.spec.ts | 14 | 295、299、312、319、320、325、328、331、359、388、401、432、436、557 |
@@ -33,10 +33,10 @@
 | tests/host/fs/workspace-fence-rules.spec.ts | 13 | 527、678、716、755、797、799、802、833、834、835、853、868、884 |
 | tests/lib/company/collaboration-inbox.spec.ts | 13 | 775、776、779、781、795、807、822、845、857、872、882、888、893 |
 | tests/tools/deploy-assets.spec.ts | 13 | 761、762、763、764、785、806、814、815、832、846、865、876、881 |
+| tests/lib/docs/requirements-check.spec.ts | 12 | 160、169、338、370、382、420、491、492、504、505、543、900 |
 | tests/host/commands/deliverables-command.spec.ts | 11 | 058、465、477、552、654、656、677、781、782、794、826 |
 | tests/host/delegation/company-session-pulse.spec.ts | 11 | 433、434、435、436、437、446、456、493、524、525、526 |
 | tests/host/hub/hub-server.spec.ts | 11 | 765、767、768、769、770、771、772、804、805、821、855 |
-| tests/lib/docs/requirements-check.spec.ts | 11 | 160、169、338、370、382、420、491、492、504、505、543 |
 | tests/client/contract/attention-history.spec.ts | 10 | 292、304、323、332、450、458、473、540、621、624 |
 | tests/host/commands/req-command.spec.ts | 10 | 057、058、060、343、374、420、513、543、661、685 |
 | tests/host/company-node/hub-docs.spec.ts | 10 | 773、774、789、796、811、818、840、841、869、870 |
@@ -166,6 +166,7 @@
 | tests/lib/accounting/signoff.spec.ts | 2 | 367、626 |
 | tests/lib/company/duty-owner-answer.spec.ts | 2 | 823、838 |
 | tests/lib/cultivation/cultivation.spec.ts | 2 | 309、629 |
+| tests/lib/docs/delivery-check.spec.ts | 2 | 914、915 |
 | tests/lib/presence/board.spec.ts | 2 | 027、277 |
 | tests/lib/shared/text-and-status.spec.ts | 2 | 361、390 |
 | tests/presets/delegation-composition.spec.ts | 2 | 051、813 |
@@ -1125,8 +1126,13 @@
 | 894 | 2026-12-21 | tests/host/company-node/hub-duty.spec.ts |
 | 895 | 2026-12-21 | tests/tools/bug-coverage-fixed-bugs.spec.ts |
 | 896 | 2026-12-21 | tests/tools/verifier-calibration.spec.ts |
+| 900 | 2026-12-21 | tests/lib/docs/requirements-check.spec.ts |
+| 901 | 2026-12-21 | tests/lib/docs/prd-check.spec.ts |
+| 902 | 2026-12-21 | tests/lib/docs/prd-check.spec.ts |
 | 909 | 2026-12-21 | tests/repo/release/shipped-shape.spec.ts |
 | 910 | 2026-12-21 | tests/checks/gates-negative.test.ts |
 | 911 | 2026-12-21 | tests/tools/docker-verify.spec.ts |
+| 914 | 2026-12-21 | tests/lib/docs/delivery-check.spec.ts |
+| 915 | 2026-12-21 | tests/lib/docs/delivery-check.spec.ts |
 | 923 | 2026-12-21 | tests/checks/gates-negative.test.ts |
 | 925 | 2026-12-21 | tests/checks/fix-evidence.test.ts |

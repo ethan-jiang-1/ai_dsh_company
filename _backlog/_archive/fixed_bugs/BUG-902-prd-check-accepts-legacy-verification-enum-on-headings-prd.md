@@ -1,13 +1,13 @@
 ---
-status: 调查中
+status: 已修
 severity: P1
 opened: 2026-12-21
 ---
 # BUG-902：headings PRD 接受旧 json-ledger 专属 verification: demo|review——判据宽于模板合同
 
-> 严重级别：P1（重要）｜发现：2026-12-21｜状态：调查中
+> 严重级别：P1（重要）｜发现：2026-12-21｜状态：已修｜授权：用户 2026-12-21「bug都得修啊……静默自主执行」
 >
-> **留痕**：（待修复归档时填写：`Note <notes/ 下真实路径>` ｜ `commit <sha>` ｜ `none — 理由`）
+> **留痕**：commit 20f406800dd73b2e0223e408e4f55ab4493b845e
 
 ## 症状
 `content/templates/prd.md:67` 明写 headings PRD 的 `verification ∈ test | demonstration | analysis | inspection`；`prd-check.ts` 的 `VERIFICATIONS` 却包含 legacy 的 `demo`/`review`，且 `parsePrdHeadings` 的 verification 校验用同一数组。把模板的 `verification: test` 改成 `verification: demo`（或 `review`）→ `validateProductDocs` 仍返回 `ok: true`，`/prd check`、`prd-gate` 放行。
@@ -49,3 +49,10 @@ validateProductDocs(demo) ok = true
 
 ## 已修判定
 - 上述复现 `validateProductDocs(demo) ok = false`；四个合法值仍通过。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/lib/docs/prd-check.ts`、`tests/lib/docs/prd-check.spec.ts`
+- 红：修复前 `pnpm test tests/lib/docs/prd-check.spec.ts` 的 BUG-902 回归断言失败（原复现命令实跑红）。
+- 绿：接回修复后同一 `pnpm test tests/lib/docs/prd-check.spec.ts` 通过（绿）。
+- 提交：commit 20f406800dd73b2e0223e408e4f55ab4493b845e

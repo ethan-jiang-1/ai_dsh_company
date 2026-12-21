@@ -1,13 +1,13 @@
 ---
-status: 调查中
+status: 已修
 severity: P1
 opened: 2026-12-21
 ---
 # BUG-901：source: ["MR-001"] 在 /req check 通过、/prd check 判红——列表引号解析双投影
 
-> 严重级别：P1（重要）｜发现：2026-12-21｜状态：调查中
+> 严重级别：P1（重要）｜发现：2026-12-21｜状态：已修｜授权：用户 2026-12-21「bug都得修啊……静默自主执行」
 >
-> **留痕**：（待修复归档时填写：`Note <notes/ 下真实路径>` ｜ `commit <sha>` ｜ `none — 理由`）
+> **留痕**：commit 20f406800dd73b2e0223e408e4f55ab4493b845e
 
 ## 症状
 PRD headings 字段 `- source: ["MR-001"]`（合法 YAML flow 序列写法，模板与 `/req check` 的 `parseList` 都接受并去引号）：`checkRequirements` → ok；`validateProductDocs` → false：`REQ-002.source 含非法 MR id："MR-001"` + `指向不存在的 MR："MR-001"`。同一文档两个判据结论相反（prd-gate 走 validateProductDocs 会 deny；/req check 会放过）。
@@ -56,3 +56,10 @@ validateProductDocs ok = false [
 
 ## 已修判定
 - 上述复现 `validateProductDocs ok = true`；两判据对同一 PRD 结论一致。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/lib/docs/prd-check.ts`、`tests/lib/docs/prd-check.spec.ts`
+- 红：修复前 `pnpm test tests/lib/docs/prd-check.spec.ts` 的 BUG-901 回归断言失败（原复现命令实跑红）。
+- 绿：接回修复后同一 `pnpm test tests/lib/docs/prd-check.spec.ts` 通过（绿）。
+- 提交：commit 20f406800dd73b2e0223e408e4f55ab4493b845e
