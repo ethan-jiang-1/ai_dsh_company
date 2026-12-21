@@ -14,7 +14,7 @@
 | `presets/` | 角色与 support preset（`agent.cordis.yml` 含内联 `@deepseek-ai/dsh-persona` + `skills/`） | 自包含声明工具行，无 patch 继承 |
 | `content/` | 只读出厂手册、模板、默认章程与状态默认值（由 `manifest.json` 登记） | 零仓库路径、零部署历史 |
 
-- **严禁反向导入**：`client ↛ host`、`lib ↛ {host, client}`，客户域依赖图（`src-layering`）、NodeNext 类型导出（`pack-shape`）、type-aware `oxlint`、禁 `as unknown` / 默认导出与导出 JSDoc（`R3`/`R6`）同受守；**`vendor/dsh/` 绝对零字节只读**（[policy §P0](../../docs/policy.md#p0-绝对铁律严禁改动-vendordsh)）；本文件不进 `files`。
+- **严禁反向导入**：`client ↛ host`、`lib ↛ {host, client}`，客户域依赖图（`src-layering`）、NodeNext 类型导出（`pack-shape`）、type-aware `oxlint`；`as unknown`/默认导出/导出 JSDoc 由 `company-static-audit` 的 R3/R6 棘轮守（新代码 0，旧基线只降不升，现 59 个）；**`vendor/dsh/` 绝对零字节只读**（[policy §P0](../../docs/policy.md#p0-绝对铁律严禁改动-vendordsh)）；本文件不进 `files`。
 
 ## 2. Client UI 与内容硬红线
 
