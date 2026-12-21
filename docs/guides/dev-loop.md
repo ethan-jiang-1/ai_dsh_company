@@ -58,8 +58,8 @@
 |---|---|---|
 | ① 占哪个 ctx 键 / 发哪些事件 | 每个新能力一个自己的键，`inject` 声明依赖，不劫持别人的 | company-pack `src/` 的设计节 |
 | ② 模型会看见什么新状态 | **日志税**：每个新的模型可见输入配 `SessionEventMap` 成员（并定 `ignorable`），否则 JSONL 回放不出来 | [architecture Note](../../notes/implemented/architecture/2026-11-10-architecture-rationale.md) §8 |
-| ③ UI 与平台三区 | presenter 纯函数 → 槽位包装缝（`company-slot-register.ts`）→ `dsh.client.inject`；**平台红黄绿三区审问**：绿区用原生 API、黄区用通用 CSS/槽、动红区外挂须先证原生替代并在 [client-ui §3](../contracts/client-ui.md#3-安全红线平台红区外挂登记与设计语言守卫) 登记退役条件 | [client-ui §3](../contracts/client-ui.md#3-安全红线平台红区外挂登记与设计语言守卫) |
-| ④ 证据是什么 | **红/场景先行**：机制面先写会红测试；行为/UX 面先立 Given/When/Then 场景；口头担忧第二次提起 → 立卡或明确否决 | 该变更 Note 的验证表或探针头注 |
+| ③ UI 与平台三区 | presenter 纯函数 → `company-slot-register.ts` → `dsh.client.inject`；红黄绿三区：绿区原生 API、黄区通用 CSS/槽、动红区须证原生替代并登记退役 | [client-ui §3](../contracts/client-ui.md#3-安全红线平台红区外挂登记与设计语言守卫) |
+| ④ 证据是什么 | **红/场景先行 + 首写不变量**：机制先红测、UX 先立场景；高危四面（状态机/双投影/写闸围栏/多端隔离）首写即带穷尽表与不变量测试（[首提防漏 Note](../../notes/implemented/process/2026-12-21-first-shot-commit-quality-system.md)） | 该变更 Note 验证表或探针头注 |
 
 ## 4. 门禁分层：连通档（秒级）与行为评估分治
 

@@ -1,11 +1,12 @@
 # settled_issues/ · 已有结论的问题（L0 热池）
 
-从 [`../../issues/`](../../issues/README.md) 迁入；结论与下游去向写在卡片顶部的 `> **结论/去向**` 块。本页独占本目录 L0 活卡索引（共 61 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- <stem>`。归档总枢见 [`../README.md`](../README.md)。
+从 [`../../issues/`](../../issues/README.md) 迁入；结论与下游去向写在卡片顶部的 `> **结论/去向**` 块。本页独占本目录 L0 活卡索引（共 62 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- <stem>`。归档总枢见 [`../README.md`](../README.md)。
 
 ## L0 热池清单（按日期倒序）
 
 | 日期 | 结论卡 | 状态 | 标题 |
 |---|---|---|---|
+| 2026-12-21 | [2026-12-21-first-shot-commit-quality-system](2026-12-21-first-shot-commit-quality-system.md) | 已结 | 推敲：首次提交高质量（First-Shot Commit Quality）四层防漏体系系统补齐 |
 | 2026-12-19 | [2026-12-19-remote-multi-role-collaboration-stage2](2026-12-19-remote-multi-role-collaboration-stage2.md) | 已结 | 推敲：远端多角色协作 Part 2（本地闭环与容器化就绪收口；2A 上云拆出独立卡） |
 | 2026-12-17 | [2026-12-17-zero-prompt-iron-law](2026-12-17-zero-prompt-iron-law.md) | 已结 | 推敲：零授权弹窗铁律——启动期与运行期默认不向用户要技术授权 |
 | 2026-12-17 | [2026-12-17-remote-multi-role-collaboration](2026-12-17-remote-multi-role-collaboration.md) | 已结 | 推敲：远端多角色协作 v4.0——Part 1 本地 Demo 收口（常驻分身、两档自主与薄前台） |
