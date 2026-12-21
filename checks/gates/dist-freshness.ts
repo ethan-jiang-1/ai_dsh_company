@@ -104,12 +104,18 @@ export function run({ root, ok, fail, skip, warn }: GateContext): void {
     }
   }
   const manualName = typeof artifact.manual === 'string' ? artifact.manual : ''
-  if (manualName !== '' && typeof artifact.manualSha256 === 'string') {
-    const manualPath = join(root, '_dist', manualName)
-    if (!existsSync(manualPath)) problems.push(`manifest 指的手册不在盘上：${manualName}`)
-    else {
-      const actual = createHash('sha256').update(readFileSync(manualPath)).digest('hex')
-      if (artifact.manualSha256 !== actual) problems.push(`${manualName} 的 sha256 与 manifest 不一致——手册与 tarball 不同代`)
+  const manualSha = typeof artifact.manualSha256 === 'string' ? artifact.manualSha256 : ''
+  // BUG-923：manual 与 manualSha256 必须成对出现——任一在场就要求两者齐备并校验（缺字段 = 无法判定，不是同代）。
+  if (manualName !== '' || manualSha !== '') {
+    if (manualName === '' || manualSha === '') {
+      problems.push('manifest 的 artifact.manual 与 manualSha256 必须成对出现（缺字段 = 无法判定，不是同代）')
+    } else {
+      const manualPath = join(root, '_dist', manualName)
+      if (!existsSync(manualPath)) problems.push(`manifest 指的手册不在盘上：${manualName}`)
+      else {
+        const actual = createHash('sha256').update(readFileSync(manualPath)).digest('hex')
+        if (manualSha !== actual) problems.push(`${manualName} 的 sha256 与 manifest 不一致——手册与 tarball 不同代`)
+      }
     }
   }
   if (problems.length > 0) {
@@ -131,7 +137,7 @@ export function run({ root, ok, fail, skip, warn }: GateContext): void {
     drift.push(`pipelineFingerprint ${manifestPipeline.slice(0, 8)}≠当前发布管线 ${headPipeline.slice(0, 8)}`)
   }
   if (drift.length === 0) {
-    ok(`dist-freshness（${packVersion}；tarball/manual sha 与 manifest 一致；与当前源码+发布管线同代；可发布性看 release --check）`)
+    ok(`dist-freshness（${packVersion}；${manualName === '' ? '无手册记录' : 'tarball/manual sha 与 manifest 一致'}；与当前源码+发布管线同代；可发布性看 release --check）`)
     return
   }
   const detail = `RELEASE NOT READY：_dist 产物落后（${drift.join('；')}）`

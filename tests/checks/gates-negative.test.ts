@@ -53,6 +53,7 @@ import * as srcLayering from '../../checks/gates/src-layering.ts'
 import * as backlogLivenessGate from '../../checks/gates/backlog-liveness.ts'
 import * as trackedSecretsGate from '../../checks/gates/tracked-secrets.ts'
 import * as presetRequiredConfigGate from '../../checks/gates/preset-required-config.ts'
+import * as specDuplicates from '../../checks/gates/spec-duplicates.ts'
 import { verifyPreflightProblems } from '../../checks/run-gates.ts'
 import { releasePipelineFingerprint, sourceFingerprint } from '../../tools/lib/core/pack-source.ts'
 import { mutateFile } from '../support/mutation.ts'
@@ -1801,4 +1802,49 @@ test('BUG-867：vendor-pin 校验父仓 HEAD/索引 gitlink 与 .gitmodules 精�
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
+})
+
+// 负例留证 2026-12-21：BUG-910 —— spec-duplicates 只扫 .spec.ts（.test.ts / .spec.tsx 复制不红）。
+test('BUG-910：spec-duplicates 的扫描全集包含 .test.ts 与 .spec.tsx', () => {
+  const root = mkdtempSync(join(tmpdir(), 'bug910-'))
+  try {
+    mkdirSync(join(root, 'tests'), { recursive: true })
+    const body = "import { it, expect } from 'vitest'\nit('x', () => { expect(1).toBe(1) })\n"
+    writeFileSync(join(root, 'tests', 'a.spec.ts'), body)
+    writeFileSync(join(root, 'tests', 'b.test.ts'), body)
+    writeFileSync(join(root, 'tests', 'c.spec.tsx'), body)
+    const msgs: string[] = []
+    specDuplicates.run({ root, ok: (m: string) => msgs.push(m), fail: (_n: string, m: string) => msgs.push(`FAIL ${m}`), skip: () => {} } as never)
+    assert.equal(msgs.some(m => m.startsWith('FAIL')), true)
+    assert.match(msgs.join('\n'), /b\.test\.ts|c\.spec\.tsx/)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+// 负例留证 2026-12-21：BUG-923 —— dist-freshness 缺 manualSha256 时跳过手册校验并印「manual sha 一致」假绿。
+test('BUG-923：artifact.manual 有而 manualSha256 缺 → 不得 PASS', () => {
+  const root = mkdtempSync(join(tmpdir(), 'bug923-'))
+  try {
+    mkdirSync(join(root, 'packages/company-pack'), { recursive: true })
+    mkdirSync(join(root, '_dist'), { recursive: true })
+    mkdirSync(join(root, 'tmp/package'), { recursive: true })
+    const fakePack = `${JSON.stringify({ name: 'dsh-company-pack', version: '0.1.0', dsh: { bundle: { patch: [] } } }, null, 2)}\n`
+    writeFileSync(join(root, 'packages/company-pack/package.json'), fakePack)
+    writeFileSync(join(root, 'tmp/package/package.json'), fakePack)
+    const tgzPath = join(root, '_dist/dsh-company-pack-0.1.0.tgz')
+    const tarRes = spawnSync('tar', ['-czf', tgzPath, '-C', join(root, 'tmp'), 'package'], { encoding: 'utf8' })
+    if (tarRes.status !== 0) throw new Error(`tar 建夹具失败：${tarRes.stderr}`)
+    const tgzSha = createHash('sha256').update(readFileSync(tgzPath)).digest('hex')
+    writeFileSync(join(root, '_dist/release-manifest.json'), `${JSON.stringify({
+      schema: 1,
+      version: '0.1.0',
+      sourceFingerprint: sourceFingerprint(join(root, 'packages/company-pack')),
+      pipelineFingerprint: releasePipelineFingerprint(root),
+      artifact: { file: 'dsh-company-pack-0.1.0.tgz', sha256: tgzSha, manual: '安装手册.md' },
+    }, null, 2)}\n`)
+    const msgs = run(distFreshness, root)
+    assert.equal(msgs.some(msg => msg.startsWith('FAIL')), true)
+    assert.match(msgs.join('\n'), /manualSha256/)
+  } finally { rmSync(root, { recursive: true, force: true }) }
 })

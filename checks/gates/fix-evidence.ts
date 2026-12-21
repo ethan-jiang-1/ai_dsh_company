@@ -72,7 +72,7 @@ const VALUE_FLAGS = {
 const EVIDENCE_SURFACE = /^(?:tests|checks|tools)\//
 const SCRIPT_FILE = /\.(?:mjs|js|ts|tsx|sh)$/
 /** BUG-873：内联求值/打印/帮助类 flag —— 无入口文件，不构成可复跑证据。 */
-const INLINE_EVAL_FLAG = /^(?:-e|--eval(?:=.*)?|-p|--print(?:=.*)?|--help|-h)$/
+const INLINE_EVAL_FLAG = /^(?:-e|--eval(?:=.*)?|-p|--print(?:=.*)?|--help|-h|--version|-v|-V)$/
 
 /** 取出位置参数（跳过选项；带值选项连同值一起跳过）。 */
 function positionals(tokens: readonly string[], valueFlags: ReadonlySet<string>): string[] {

@@ -199,3 +199,12 @@ describe('BUG-880：artifactCheck 的 || 必须分组', () => {
     expect(script).toContain('test -s /app/vendor/dsh/apps/web/dist/index.html')
   })
 })
+
+// 负例留证 2026-12-21：BUG-911 —— classifyDockerImpact 的 full globs 漏容器入口的直接依赖。
+describe('BUG-911：容器入口直接依赖', () => {
+  it('BUG-911：team.ts / repository-layout.ts 改动触发 full docker 验证', () => {
+    for (const file of ['tools/lib/dev/team.ts', 'tools/lib/core/repository-layout.ts']) {
+      expect(classifyDockerImpact([file]).tier, file).toBe('full')
+    }
+  })
+})

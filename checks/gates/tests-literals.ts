@@ -32,7 +32,7 @@ function specs(dir: string, prefix = ''): string[] {
     if (entry.isDirectory()) {
       if (entry.name === 'fixtures' || entry.name === 'node_modules') continue
       out.push(...specs(join(dir, entry.name), rel))
-    } else if (entry.name.endsWith('.spec.ts') || entry.name.endsWith('.spec.tsx')) {
+    } else if (/\.(?:spec|test)\.tsx?$/.test(entry.name)) {
       out.push(rel)
     }
   }

@@ -857,3 +857,11 @@ describe('BUG-866：shipped-shape 注释安全与 ASI', () => {
     expect(stripComments('const a = 1 /*\n*/ const b = 2')).toContain('\n')
   })
 })
+
+// 负例留证 2026-12-21：BUG-909 —— scrubDevPaths 的「在注释内」判据被字符串里未闭合的 /* 与后文 */ 骗过（静默改写运行时字符串）。
+describe('BUG-909：scrubDevPaths 注释判据', () => {
+  it('BUG-909：未闭合 /* + 后文 */ 不得把 JS 字符串里的 dev 路径当注释', () => {
+    expect(() => scrubDevPaths('const a = "/* not a comment"; const p = "tools/lib/release/shipped-shape.ts"; const b = "*/";')).toThrow(/拒绝自动改写/)
+    expect(scrubDevPaths('const css = `/* tests/x.spec.ts */`')).toContain('仓库内路径')
+  })
+})

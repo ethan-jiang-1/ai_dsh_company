@@ -28,7 +28,7 @@ export function run({ root, ok, fail }: GateContext): void {
   const walk = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const path = join(dir, entry.name)
     if (entry.isDirectory()) return entry.name === 'node_modules' ? [] : walk(path)
-    return entry.name.endsWith('.spec.ts') ? [path] : []
+    return /\.(?:spec|test)\.tsx?$/.test(entry.name) ? [path] : []
   })
   const files = walk(testsDir).sort()
   const byHash = new Map<string, string[]>()

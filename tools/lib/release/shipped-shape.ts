@@ -143,18 +143,49 @@ export function stripComments(text: string, scriptKind: ts.ScriptKind = ts.Scrip
 }
 
 /**
+ * 真实注释区间：TS scanner 的注释 token，加模板字符串内的 CSS 注释（slash-star 到 star-slash，BUG-909）。
+ * 不能用「前一个 slash-star + 后一个 star-slash」的启发式——字符串里的未闭合注释会被后文配平（BUG-909）。
+ */
+function commentSpans(text: string): readonly (readonly [number, number])[] {
+  const scanner = ts.createScanner(ts.ScriptTarget.Latest, false, ts.LanguageVariant.Standard, text)
+  const spans: Array<readonly [number, number]> = []
+  for (let token = scanner.scan(); token !== ts.SyntaxKind.EndOfFileToken; token = scanner.scan()) {
+    const start = scanner.getTokenPos()
+    const end = scanner.getTextPos()
+    if (token === ts.SyntaxKind.MultiLineCommentTrivia || token === ts.SyntaxKind.SingleLineCommentTrivia) {
+      spans.push([start, end])
+    } else if (
+      token === ts.SyntaxKind.NoSubstitutionTemplateLiteral
+      || token === ts.SyntaxKind.TemplateHead
+      || token === ts.SyntaxKind.TemplateMiddle
+      || token === ts.SyntaxKind.TemplateTail
+    ) {
+      let cursor = start
+      for (;;) {
+        const open = text.indexOf('/*', cursor)
+        if (open === -1 || open >= end) break
+        const close = text.indexOf('*/', open + 2)
+        if (close === -1 || close + 2 > end) break
+        spans.push([open, close + 2])
+        cursor = close + 2
+      }
+    }
+  }
+  return spans
+}
+
+/**
  * 替换运行时字节里落在 **CSS 注释** 内的 dev 路径。任何不在注释内的 dev 路径直接拒绝，
  * 不静默改写用户可见字符串/错误文案。
  */
 export function scrubDevPaths(text: string): string {
   const matches = [...text.matchAll(SCRUB)]
   if (matches.length === 0) return text
+  const spans = commentSpans(text)
   const replacements: [number, number][] = []
   for (const match of matches) {
     const index = match.index
-    const open = text.lastIndexOf('/*', index)
-    const closeAfterOpen = open === -1 ? -1 : text.indexOf('*/', open)
-    const inCssComment = open !== -1 && closeAfterOpen !== -1 && open < index && closeAfterOpen > index
+    const inCssComment = spans.some(([start, end]) => start < index && index < end)
     if (!inCssComment) throw new Error(`shipped-shape: dev 路径出现在非注释运行时字节（${match[0]}）——先改源文案，拒绝自动改写`)
     replacements.push([index, index + match[0].length])
   }

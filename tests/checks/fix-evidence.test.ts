@@ -681,3 +681,16 @@ test('BUG-873：pnpm exec 内联求值（tsx -e）不算可复跑证据', () => 
     r.cleanup()
   }
 })
+
+// 负例留证 2026-12-21：BUG-925 —— INLINE_EVAL_FLAG 黑名单漏 --version，pnpm exec tsx --version 被当红/绿证据。
+test('BUG-925：pnpm exec tsx --version 不得当红/绿证据', () => {
+  const { dir, commit, cleanup } = repo()
+  try {
+    writeFileSync(join(dir, 'node_modules/.bin/tsx'), '#!/bin/sh\n')
+    const sha = commit('packages/demo/a.ts', 'export const a = 1\n', 'feat: a')
+    card(dir, { evidence: evidence(sha, 'packages/demo/a.ts',
+      '- 红：拆掉守卫 → `pnpm exec tsx --version` 红',
+      '- 绿：接回守卫 → `pnpm exec tsx --version` 绿') })
+    assert.match(gate(dir).problems.join(), /内联求值|--version/)
+  } finally { cleanup() }
+})

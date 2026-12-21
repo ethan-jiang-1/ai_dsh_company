@@ -34,6 +34,9 @@ export const DOCKER_FULL_SURFACE_GLOBS = [
   'tools/dev/setup.ts',
   'tools/lib/core/client-bundle.ts',
   'tools/lib/core/pin.ts',
+  // BUG-911：容器入口的直接依赖（hub-entry/node-entry/verify-docker import）。
+  'tools/lib/core/repository-layout.ts',
+  'tools/lib/dev/team.ts',
   'tools/lib/dev/docker-verify.ts',
   'tools/lib/release/vendor-artifacts.ts',
   'packages/company-pack/package.json',
