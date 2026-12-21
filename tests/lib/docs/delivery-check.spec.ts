@@ -1,0 +1,27 @@
+/** delivery-check 判据的 keyless 回归（BUG-914/915）。 */
+import { describe, expect, it } from 'vitest'
+import { validateDeliveryRules, type DeliveryRules } from '../../../packages/company-pack/src/lib/docs/delivery-check.ts'
+
+// 负例留证 2026-12-21：BUG-914 —— documents:{sow:null} 抛 TypeError（应给结构化 bad-file）。
+describe('BUG-914：delivery-rules 坏形状不抛 TypeError', () => {
+  it('BUG-914：doc 为 null → bad-file problem 而非异常', () => {
+    const rules = { documents: { sow: null } } as unknown as DeliveryRules
+    const res = validateDeliveryRules(rules, () => ({ kind: 'missing' }))
+    expect(res.ok).toBe(false)
+    expect(res.problems).toEqual([{ code: 'bad-file', key: 'sow', value: 'null' }])
+  })
+})
+
+// 负例留证 2026-12-21：BUG-915 —— 只查 drafts/ 前缀，drafts/../../kb/company.md 穿越通过。
+describe('BUG-915：delivery-check 的 drafts 路径不许 ..', () => {
+  it('BUG-915：drafts/../../kb/company.md 被拒（不调 readDraft）', () => {
+    const calls: string[] = []
+    const res = validateDeliveryRules(
+      { documents: { sow: { file: 'drafts/../../kb/company.md' } } },
+      (rel) => { calls.push(rel); return { kind: 'missing' } },
+    )
+    expect(res.ok).toBe(false)
+    expect(res.problems[0]).toEqual({ code: 'bad-file', key: 'sow', value: 'drafts/../../kb/company.md' })
+    expect(calls).toEqual([])
+  })
+})

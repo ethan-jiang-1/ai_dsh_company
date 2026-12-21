@@ -77,6 +77,12 @@ export function hasStructuralSection(text: string, needle: string): boolean {
   return scan.lines.some(line => line.structural && line.text.includes(wanted))
 }
 
+/** `drafts/` 下的相对路径：拒绝 `..`/空段/反斜杠与绝对路径（BUG-915）。 */
+function isSafeDraftRel(file: string): boolean {
+  if (!file.startsWith('drafts/') || file.includes('\\')) return false
+  return file.split('/').every(seg => seg !== '' && seg !== '.' && seg !== '..')
+}
+
 /** 按 `delivery-rules.json` 校验交付文档是否在场及必填 section 是否结构出现。 */
 export function validateDeliveryRules(
   rules: DeliveryRules,
@@ -87,8 +93,14 @@ export function validateDeliveryRules(
   let docs = 0
   let sections = 0
   for (const [key, doc] of Object.entries(rules.documents ?? {})) {
+    // BUG-914：doc 不是对象（null/字符串…）时给结构化 bad-file，不抛 TypeError。
+    if (doc === null || typeof doc !== 'object' || Array.isArray(doc)) {
+      problems.push({ code: 'bad-file', key, value: String(doc) })
+      continue
+    }
     const file = doc.file
-    if (typeof file !== 'string' || !file.startsWith('drafts/')) {
+    // BUG-915：drafts/ 前缀不够——拒绝 .. 段 / 空段 / 反斜杠（`drafts/../../kb/company.md` 曾穿过）。
+    if (typeof file !== 'string' || !isSafeDraftRel(file)) {
       problems.push({ code: 'bad-file', key, value: String(file) })
       continue
     }

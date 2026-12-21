@@ -568,7 +568,11 @@ function metaLayers(
     ))
     return { layers: undefined, skipped: false, reason: '', invalidLayers: true }
   }
-  const parsedItems = parseList(layersField.value)
+  // BUG-900：与 req-command.parseDeclaredLayers 同口径——裸值按空白/分号/逗号拆；`[...]`/引号走 parseList。
+  const rawLayers = layersField.value.trim()
+  const parsedItems = rawLayers.startsWith('[') || rawLayers.startsWith('"') || rawLayers.startsWith("'")
+    ? parseList(rawLayers)
+    : rawLayers.split(/[,，、;；\s]+/).map(item => item.trim()).filter(item => item !== '')
   if (parsedItems.length === 0) {
     errors.push(text('meta 的 `layers` 不能为空', 'meta `layers` must not be empty'))
     return { layers: undefined, skipped: false, reason: '', invalidLayers: true }

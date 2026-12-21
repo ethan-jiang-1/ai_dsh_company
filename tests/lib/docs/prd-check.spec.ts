@@ -533,3 +533,19 @@ describe('中文分隔符兼容与 defer 规则对齐（BUG-420）', () => {
     expect(res.doc?.requirements[0]?.acceptance).toHaveLength(2)
   })
 })
+
+// 负例留证 2026-12-21：BUG-901 —— source 引号 flow 列表：/req check 过、/prd check 判红（splitListItems 不去引号）。
+// 负例留证 2026-12-21：BUG-902 —— headings PRD 接受旧 json-ledger 的 verification: demo/review 枚举。
+describe('BUG-901/902：PRD headings 判据与 requirements-check 同口径', () => {
+  const mrdText = readFileSync(join(ROOT, 'packages/company-pack/content/templates/mrd.md'), 'utf8')
+  const prdText = readFileSync(join(ROOT, 'packages/company-pack/content/templates/prd.md'), 'utf8')
+  it('BUG-901：带引号的 source flow 列表被接受', () => {
+    const quoted = prdText.replace(/(-\s*source:\s*)\[([^\]]+)\]/, (_m, p: string, inner: string) =>
+      `${p}[${inner.split(',').map(s => `"${s.trim()}"`).join(', ')}]`)
+    expect(validateProductDocs(mrdText, quoted).ok).toBe(true)
+  })
+  it('BUG-902：headings PRD 的 verification 只认 4 个 ISO 值', () => {
+    const demo = prdText.replace(/(-\s*verification:\s*)(test|demonstration|analysis|inspection)/, '$1demo')
+    expect(validateProductDocs(mrdText, demo).ok).toBe(false)
+  })
+})

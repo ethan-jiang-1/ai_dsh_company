@@ -22,11 +22,12 @@ import { readFileSync } from 'node:fs'
 import { checkRequirements } from './packages/company-pack/src/lib/docs/requirements-check.ts'
 import { validateProductTypeLayers } from './packages/company-pack/src/host/commands/req-command.ts'
 const mrd = readFileSync('packages/company-pack/content/templates/mrd.md','utf8')
+const strs = readFileSync('packages/company-pack/content/templates/strs.md','utf8')
 const prd = readFileSync('packages/company-pack/content/templates/prd.md','utf8')
 const rules = JSON.parse(readFileSync('packages/company-pack/content/product-types/business-software/check-rules.json','utf8'))
 const meta = '---\nproductType: business-software\nnumbering: identity\nlayers: MRD StRS PRD\n---\n'
 console.log('validateProductTypeLayers =', validateProductTypeLayers(rules, 'business-software', meta))
-const r = checkRequirements({ meta: {rel:'meta.md', text: meta}, docs: [{rel:'drafts/mrd.md',text:mrd},{rel:'drafts/strs.md',text:prd},{rel:'drafts/prd.md',text:prd}] })
+const r = checkRequirements({ meta: {rel:'meta.md', text: meta}, docs: [{rel:'drafts/mrd.md',text:mrd},{rel:'drafts/strs.md',text:strs},{rel:'drafts/prd.md',text:prd}] })
 console.log('checkRequirements ok =', r.ok, r.errors.filter(e=>e.includes('层')))
 EOF
 ```

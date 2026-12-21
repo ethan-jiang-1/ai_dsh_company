@@ -14,6 +14,9 @@
 // 负例留证 2026-11-14：headingDefinitions 改回 split('\n') → 围栏/注释幽灵 REQ 用例红（BUG-162）
 // 负例留证 2026-11-14：去掉未闭合注释检测 → 注释未闭合用例红（BUG-169）
 import { describe, expect, it } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layout.ts'
 import {
   checkRequirements,
   numberingMarker,
@@ -578,5 +581,19 @@ describe('多层传递覆盖与切片/表解析边界（BUG-491/492/504/505）',
     })
     expect(nullElem.ok).toBe(false)
     expect(nullElem.errors.length).toBeGreaterThan(0)
+  })
+})
+
+// 负例留证 2026-12-21：BUG-900 —— layers 的空白/分号写法被 validateProductTypeLayers 接受、却被 checkRequirements 判未知层。
+describe('BUG-900：layers 的空白/分号分词', () => {
+  it('BUG-900：layers: MRD StRS PRD（空白/分号）不再被判未知层', () => {
+    const mrd = readFileSync(join(ROOT, 'packages/company-pack/content/templates/mrd.md'), 'utf8')
+    const strs = readFileSync(join(ROOT, 'packages/company-pack/content/templates/strs.md'), 'utf8')
+    const prd = readFileSync(join(ROOT, 'packages/company-pack/content/templates/prd.md'), 'utf8')
+    const meta = '---\nproductType: business-software\nnumbering: identity\nlayers: MRD StRS PRD\n---\n'
+    const r = checkRequirements({ meta: { rel: 'meta.md', text: meta }, docs: [
+      { rel: 'drafts/mrd.md', text: mrd }, { rel: 'drafts/strs.md', text: strs }, { rel: 'drafts/prd.md', text: prd },
+    ] })
+    expect(r.ok).toBe(true)
   })
 })

@@ -310,7 +310,8 @@ const PRD_SECTION_HEADING = /^[ ]{0,3}###\s+(REQ-\d{3})\b\s*(.*)$/
 const TYPES: readonly ReqType[] = ['functional', 'non-functional', 'constraint']
 const PRIORITIES: readonly ReqPriority[] = ['P0', 'P1', 'P2']
 const STATUSES: readonly ReqStatus[] = ['draft', 'ready', 'in-dev', 'accepted', 'deferred', 'withdrawn']
-const VERIFICATIONS: readonly Verification[] = ['test', 'demonstration', 'analysis', 'inspection', 'demo', 'review']
+// BUG-902：headings PRD 的合同只认 4 个 ISO 值；legacy 的 demo/review 只属于 json-ledger 兼容层（:241/:296）。
+const HEADING_VERIFICATIONS: readonly Verification[] = ['test', 'demonstration', 'analysis', 'inspection']
 
 /** 枚举容错：`nonFunctional` / `Non-Functional` → `non-functional`（大小写与驼峰都不判红）。 */
 function normalizeToken(value: string): string {
@@ -331,7 +332,8 @@ function isCalendarDate(value: string): boolean {
 
 /** 列表拆分（兼容 ASCII 逗号 `,`、全角逗号 `，` 与中文顿号 `、`；BUG-420）。 */
 function splitListItems(raw: string): string[] {
-  return raw.split(/[,，、]/).map(item => item.trim()).filter(item => item !== '')
+  // BUG-901：去成对引号（与 requirements-check 的 parseList 同口径）——`["MR-001"]` 是合法 flow 序列。
+  return raw.split(/[,，、]/).map(item => item.trim().replace(/^["']/, '').replace(/["']$/, '')).filter(item => item !== '')
 }
 
 function parseBracketList(raw: string): string[] {
@@ -548,7 +550,7 @@ export function parsePrdHeadings(text: string, tr: Tr = ZH_ONLY): { readonly doc
     const status = STATUSES.find(candidate => candidate === statusValue)
     if (status === undefined) errors.push(tr(`${where}.status 必须是 draft|ready|in-dev|accepted|deferred|withdrawn（实际 ${statusValue === '' ? '缺失' : statusValue}）`, `${where}.status must be draft|ready|in-dev|accepted|deferred|withdrawn (got ${statusValue === '' ? 'missing' : statusValue})`))
     const verificationValue = scalar('verification').toLowerCase()
-    const verification = VERIFICATIONS.find(candidate => candidate === verificationValue)
+    const verification = HEADING_VERIFICATIONS.find(candidate => candidate === verificationValue)
     if (verification === undefined) errors.push(tr(`${where}.verification 必须是 test|demonstration|analysis|inspection（实际 ${scalar('verification') === '' ? '缺失' : scalar('verification')}）`, `${where}.verification must be test|demonstration|analysis|inspection (got ${scalar('verification') === '' ? 'missing' : scalar('verification')})`))
     if (fields.acceptance.length === 0) errors.push(tr(`${where}.acceptance 不能为空（每条 REQ 至少一条可判真假的 AC）`, `${where}.acceptance must not be empty (each REQ needs at least one falsifiable AC)`))
     for (const ac of fields.acceptance) {
