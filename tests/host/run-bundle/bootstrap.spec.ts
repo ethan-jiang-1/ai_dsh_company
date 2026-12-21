@@ -424,7 +424,7 @@ describe('workspace 落点校验', () => {
     try {
       mkdirSync(home, { recursive: true })
       writeFileSync(file, 'x')
-      expect(validateCompanyHome(home, join(root, 'company-workspace'))).toEqual({ ok: true })
+      expect(validateCompanyHome(home, join(home, 'company-workspace'))).toEqual({ ok: true })
       expect(validateCompanyHome(home, home).ok).toBe(false)
       expect(validateCompanyHome(home, root).ok).toBe(false)
       expect(validateCompanyHome(home, homedir()).ok).toBe(false)

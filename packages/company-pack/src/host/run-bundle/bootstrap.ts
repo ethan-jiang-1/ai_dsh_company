@@ -655,8 +655,14 @@ export function validateCompanyHome(
   }
   if (canonicalKey === homeKey) return { ok: false, error: `workspace 不能等于 DSH_HOME：${canonical}` }
   if (isAncestor(canonicalKey, homeKey)) return { ok: false, error: `workspace 不能包含 DSH_HOME：${canonical}` }
-  // BUG-918：反向包含也要拒——workspace 选在 DSH_HOME/company 时 host 权威 methods/identity 会落进锚点。
-  if (isAncestor(homeKey, canonicalKey)) return { ok: false, error: `workspace 不能位于 DSH_HOME 之内：${canonical}` }
+  // BUG-918：workspace 在 DSH_HOME 内且与 host 权威目录重叠（等于/包含）时，围栏锚点会把
+  // methods/identity/ledger/storages/sessions 变成可写——拒；普通子目录（DSH_HOME/workspace）仍允许。
+  for (const authoritySub of ['company', 'storages', 'sessions']) {
+    const authorityKey = pathComparisonKey(join(dshHome, authoritySub))
+    if (canonicalKey === authorityKey || isAncestor(canonicalKey, authorityKey)) {
+      return { ok: false, error: `workspace 不能覆盖 DSH_HOME 的 host 权威目录（${authoritySub}）：${canonical}` }
+    }
+  }
   if (canonicalKey === osHomeKey || isAncestor(canonicalKey, osHomeKey)) {
     return { ok: false, error: `workspace 不能等于/包含 OS home：${canonical}` }
   }

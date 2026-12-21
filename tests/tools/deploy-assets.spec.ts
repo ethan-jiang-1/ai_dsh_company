@@ -562,7 +562,7 @@ describe('BUG-907：credentials stale lock 接管', () => {
   it('BUG-907：死 PID 的 .lock 被接管，revokeBrowserSessionSecret 成功', () => {
     const dir = mkdtempSync(join(tmpdir(), 'bug907-'))
     try {
-      const creds = join(dir, 'credentials.yaml')
+      const creds = join(dir, 'creds.yml')
       writeFileSync(creds, 'version: 1\nrecords:\n  client-connection/browser-session: x\n')
       writeFileSync(creds + '.lock', '999999\n')
       expect(revokeBrowserSessionSecret(creds).status).toBe('revoked')
