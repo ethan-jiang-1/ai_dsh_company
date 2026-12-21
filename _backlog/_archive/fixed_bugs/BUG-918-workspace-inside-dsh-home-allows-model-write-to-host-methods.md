@@ -63,3 +63,5 @@ fence write identity => {"kind":"allow"}
 - 红：修复前 `pnpm test tests/host/run-bundle/bootstrap.spec.ts` 的 BUG-918 回归断言失败（原复现命令实跑红）。
 - 绿：接回修复后同一 `pnpm test tests/host/run-bundle/bootstrap.spec.ts` 通过（绿）。
 - 提交：commit 76c86465470eb2a8ca2759e7708ba0d289493c73
+
+- 修正（同轮）：`validateCompanyHome` 的反向包含收窄为「与 host 权威目录重叠（`company` / `storages` / `sessions`）」——原 blanket 拒「workspace 位于 DSH_HOME 之内」会打破 `createTempEnv`（DSH_HOME=dir, workspace=dir/workspace）等 9 条既有测试。commit `82610b0f`；`pnpm test` 415 files / 4430 passed。
