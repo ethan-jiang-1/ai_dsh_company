@@ -7,10 +7,10 @@
 
 | 指标 | 数量 |
 |---|---|
-| 已修卡 | 823 |
-| 有具名守卫 | 718 |
+| 已修卡 | 825 |
+| 有具名守卫 | 720 |
 | 无具名守卫 | 105 |
-| 覆盖率 | 87.2% |
+| 覆盖率 | 87.3% |
 
 ## 守卫 → 事故（反查，按承接事故数倒序）
 
@@ -38,6 +38,7 @@
 | tests/tools/deploy-assets.spec.ts | 11 | 761、762、763、764、785、806、814、815、832、846、865 |
 | tests/client/contract/attention-history.spec.ts | 10 | 292、304、323、332、450、458、473、540、621、624 |
 | tests/host/commands/req-command.spec.ts | 10 | 057、058、060、343、374、420、513、543、661、685 |
+| tests/host/company-node/hub-docs.spec.ts | 10 | 773、774、789、796、811、818、840、841、869、870 |
 | tests/repo/structure/dev-entry-guards.spec.ts | 10 | 283、284、285、287、289、531、537、538、539、580 |
 | tests/client/startup/strategy-panel.spec.ts | 9 | 297、301、394、419、439、451、564、582、628 |
 | tests/host/commands/prd-gate.spec.ts | 9 | 421、467、494、528、543、702、703、714、801 |
@@ -47,7 +48,6 @@
 | tests/client/tabs/deliverables-tab-states.spec.ts | 8 | 298、310、395、398、412、418、447、517 |
 | tests/client/ux/company-hub-tabs.spec.ts | 8 | 387、403、583、585、596、603、622、863 |
 | tests/client/wiring/attention-source.spec.ts | 8 | 404、438、450、455、535、563、621、812 |
-| tests/host/company-node/hub-docs.spec.ts | 8 | 773、774、789、796、811、818、840、841 |
 | tests/host/hub/hub-store.spec.ts | 8 | 764、770、771、804、820、842、855、871 |
 | tests/host/ledger/presented-domain.spec.ts | 8 | 346、457、466、477、478、479、576、652 |
 | tests/tools/content-contract.spec.ts | 8 | 265、266、267、268、269、270、273、274 |
@@ -1094,6 +1094,8 @@
 | 866 | 2026-12-21 | tests/repo/release/docs-only.spec.ts；tests/repo/release/shipped-shape.spec.ts；tests/tools/team-migration.spec.ts |
 | 867 | 2026-12-21 | tests/checks/company-root-carriers.test.ts；tests/checks/fix-evidence.test.ts；tests/checks/gates-negative.test.ts；tests/repo/budget/asset-lanes.spec.ts；tests/repo/structure/src-layering.spec.ts；tests/session/replay-logic.spec.ts；tests/tools/company-static-audit.spec.ts |
 | 868 | 2026-12-21 | tests/host/fs/workspace-fence-rules.spec.ts |
+| 869 | 2026-12-21 | tests/host/company-node/hub-docs.spec.ts |
+| 870 | 2026-12-21 | tests/host/company-node/hub-docs.spec.ts |
 | 871 | 2026-12-21 | tests/host/hub/hub-store.spec.ts |
 | 883 | 2026-12-21 | tests/host/company-node/hub-duty.spec.ts |
 | 884 | 2026-12-21 | tests/host/fs/workspace-fence-rules.spec.ts |
