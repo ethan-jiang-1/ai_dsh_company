@@ -42,6 +42,20 @@
 
 > 本页仅登记活跃缺陷卡、单调编号水位与建卡模板（受 `doc-budget` 活跃索引上限约束）；已修与撤回缺陷清单见 [`_archive/fixed_bugs/`](../_archive/fixed_bugs/README.md)，挂起缺陷见 [`_archive/suspended_bugs/`](../_archive/suspended_bugs/README.md)，历史批次记录与已剪枝 L2 原文按需运行 `pnpm backlog:history -- BUG-NNN+`。
 
+## 第三轮修复交接（2026-12-21，用户已授权全部）
+
+> 批次表 = 修法的唯一记录；每卡仍是每 bug 的合同。计划与实跑记录 = [第三轮修复计划](../research/bug-hunt-round3/2026-12-21-round3-fix-plan.md)。
+
+| 序 | 组 | 卡 | 共同机制 / 修法 | 状态 |
+|---|---|---|---|---|
+| 1 | G1 门禁与扫描盲区 | 909、910、911、923、925 | 五个 gate 判据 fail-open | 待修 |
+| 2 | G2 文档判据双投影 | 900、901、902、914、915 | docs 三检查器的分词/引号/枚举/null/路径 | 待修 |
+| 3 | G3 写闸 / 落点 / 凭据 | 918、919、920、924、907 | workspace 落点、restore 漏闸、凭据 parse、duty 落点、stale lock | 待修 |
+| 4 | G4 ledger / inbox / outbox | 897、903、908 | veto 清理、字节预算漏桶、outbox dedupKey | 待修 |
+| 5 | G5 client 投影 / 四桶 / 注意力 | 898、899、904、905、906、922 | merge、hasMore、needs-owner 去重、cwd、blank mainView、jumpTo | 待修 |
+| 6 | G6 hub / duty 协议 | 916、917、921 | abort 先判、wait 终态、provider timeout 对齐 | 待修 |
+| 7 | G7 生命周期 / 上下文 | 912、913 | watcher forget、祖先归档链 | 待修 |
+
 ## frontmatter 与模板
 
 第一行 `---`，字段按 `status` / `severity` / `opened` 顺序。活跃状态 = `调查中`（原 `活跃`，2026-10-12 改名——与「活跃清单」撞词）/ `修复就绪` / `修复已落地` / `等人拍板`，出口值 `已修`/`待修`；翻转法与修复授权边界唯一家 = 章程「双轨状态生命周期」「缺陷的通道」。严重级为 `P0` 阻断 / `P1` 重要 / `P2` 次要——哪个级别走哪条通道见章程（severity 的消费者）。迁档时仅改 `status`，其余字段保留，状态行补 `审查：agent｜用户｜跳过 — 理由`。
