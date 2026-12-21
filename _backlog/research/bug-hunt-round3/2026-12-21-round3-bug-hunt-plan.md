@@ -75,7 +75,7 @@ intent: 消化两套经典测试手册后，对 2026-12-21 第二轮 28 张修�
 **结果：入账 26 张独立根因缺陷卡（BUG-897..922；13 P1 + 13 P2），全部 `status: 调查中`、只报不修；`pnpm verify` ALL PASS；26 张卡的 `## 复现` 命令逐条实跑过（rc=0）并回填真实输出。**
 
 - 已跑：8 个域并行侦察（docs / ledger / cultivation / delegation / presence / client-ux / client-contract / runtime-tools）+ 主 agent 复核；**上轮 18 条 P2 候选逐条复验**；round2 28 张修复的 diff 回咬；真 HubStore + 真 HTTP server + 真文件/临时目录。
-- 入账 11 P1：897（archive 审计 true 被 dirVeto 吞）、898（lead pulse 缺 merge）、899（follow 快照 hasMore 丢）、900（layers 两套分词）、901（source 引号两判据分裂）、907（credentials stale lock 不接管）、909（scrubDevPaths fail-open）、910（spec-duplicates 只扫 .spec.ts）、918（workspace 在 DSH_HOME 内 → 模型可写 host 权威 methods/identity）、919（restoreRecordFile 绕过写闸）、920（company-node-certification malformed credentials 泄 API key 行）、921（Hub consult provider 默认 120s 超时 cancel 30 分钟值班回合）、922（子代理主视图 AttentionTab 用 leadId 建待办 → 重复 + 错跳）。
+- 入账 13 P1：897（archive 审计 true 被 dirVeto 吞）、898（lead pulse 缺 merge）、899（follow 快照 hasMore 丢）、900（layers 两套分词）、901（source 引号两判据分裂）、907（credentials stale lock 不接管）、909（scrubDevPaths fail-open）、910（spec-duplicates 只扫 .spec.ts）、918（workspace 在 DSH_HOME 内 → 模型可写 host 权威 methods/identity）、919（restoreRecordFile 绕过写闸）、920（company-node-certification malformed credentials 泄 API key 行）、921（Hub consult provider 默认 120s 超时 cancel 30 分钟值班回合）、922（子代理主视图 AttentionTab 用 leadId 建待办 → 重复 + 错跳）。
 - 13 P2：902-906、908、911-917（逐张见 [_backlog/bugs/README.md](../../bugs/README.md) 活跃清单）。
 - 未确认/未入卡：各域报告 `runtime/tmp/round3/round3-*.md` 与补猎报告 `runtime/tmp/round3b/r3b-*.md`（gitignored，本轮素材）；低置信线索留报告，不凑数。
 - 补猎（goal round 1）：4 个窄域子代理（client-hq / attention / cultivation / provider）；确认 P1 3 条（919 写闸绕过、921 provider 超时、922 AttentionTab 跳转），主 agent 另确认 918（DSH_HOME 反向包含）与 920（BUG-881 同类泄漏）。client-hq 0 条。
