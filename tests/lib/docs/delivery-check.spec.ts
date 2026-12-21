@@ -5,7 +5,7 @@ import { validateDeliveryRules, type DeliveryRules } from '../../../packages/com
 // 负例留证 2026-12-21：BUG-914 —— documents:{sow:null} 抛 TypeError（应给结构化 bad-file）。
 describe('BUG-914：delivery-rules 坏形状不抛 TypeError', () => {
   it('BUG-914：doc 为 null → bad-file problem 而非异常', () => {
-    const rules = { documents: { sow: null } } as unknown as DeliveryRules
+    const rules = JSON.parse('{"documents":{"sow":null}}') as DeliveryRules
     const res = validateDeliveryRules(rules, () => ({ kind: 'missing' }))
     expect(res.ok).toBe(false)
     expect(res.problems).toEqual([{ code: 'bad-file', key: 'sow', value: 'null' }])

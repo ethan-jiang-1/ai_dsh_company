@@ -352,7 +352,7 @@ async function handleConsult(
     // BUG-842：Hub claim lease is 10m while a Hub duty turn may run 30m; keep it alive while consulting.
     const renewEveryMs = options.leaseRenewMs ?? Math.max(1000, Math.floor(HUB_CONSULT_LEASE_MS / 3))
     let stopped = false
-    let leaseLost = false
+    const lease = { lost: false }
     const timer = setInterval(() => {
       if (stopped || combined.aborted) return
       void client.renew(message.id, claimToken, combined).catch((error: unknown) => {
@@ -360,7 +360,7 @@ async function handleConsult(
         options.onError?.(error)
         // BUG-883：租约已失（409/404/401 等）→ 立即中止本轮并标 failed，绝不 postResult 后重新 claim 重跑。
         if (isLeaseLostHubError(error)) {
-          leaseLost = true
+          lease.lost = true
           localAbort.abort()
         }
       })
@@ -376,13 +376,13 @@ async function handleConsult(
         prompt: message.body,
       }, combined)
     } catch (error) {
-      if (!leaseLost) throw error
+      if (!lease.lost) throw error
       reply = undefined
     } finally {
       stopped = true
       clearInterval(timer)
     }
-    if (leaseLost) {
+    if (lease.lost) {
       await settleLeaseLost(client, message.id, claimToken)
       return
     }

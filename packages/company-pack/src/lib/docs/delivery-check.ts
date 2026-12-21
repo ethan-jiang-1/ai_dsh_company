@@ -92,7 +92,8 @@ export function validateDeliveryRules(
   const unsafePaths: Array<{ readonly file: string; readonly reason: string }> = []
   let docs = 0
   let sections = 0
-  for (const [key, doc] of Object.entries(rules.documents ?? {})) {
+  const documents: Readonly<Record<string, { readonly file?: unknown } | null | undefined>> = rules.documents ?? {}
+  for (const [key, doc] of Object.entries(documents)) {
     // BUG-914：doc 不是对象（null/字符串…）时给结构化 bad-file，不抛 TypeError。
     if (doc === null || typeof doc !== 'object' || Array.isArray(doc)) {
       problems.push({ code: 'bad-file', key, value: String(doc) })

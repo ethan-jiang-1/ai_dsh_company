@@ -144,6 +144,16 @@ function displayPath(root: string, path: string): string {
 }
 
 /** 读取普通文件并保留 missing 与 unsafe（symlink/非普通文件/越界）区分（BUG-512/BUG-513）。 */
+/** Host-local (non-workspace) small text read — best effort, undefined when missing/unreadable (BUG-871 watermark). */
+export function readHostLocalText(path: string): string | undefined {
+  try { return readFileSync(path, 'utf8') } catch { return undefined }
+}
+
+/** Host-local (non-workspace) small text write — best effort, returns whether written (BUG-871 watermark). */
+export function writeHostLocalText(path: string, text: string): boolean {
+  try { writeFileSync(path, text); return true } catch { return false }
+}
+
 export function readFileInsideState(root: string, path: string): CompanySafeRead {
   const problem = plainFileProblem(root, path)
   if (problem === 'missing') return { kind: 'missing' }

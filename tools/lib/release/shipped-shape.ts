@@ -150,8 +150,8 @@ function commentSpans(text: string): readonly (readonly [number, number])[] {
   const scanner = ts.createScanner(ts.ScriptTarget.Latest, false, ts.LanguageVariant.Standard, text)
   const spans: Array<readonly [number, number]> = []
   for (let token = scanner.scan(); token !== ts.SyntaxKind.EndOfFileToken; token = scanner.scan()) {
-    const start = scanner.getTokenPos()
-    const end = scanner.getTextPos()
+    const start = scanner.getTokenStart()
+    const end = scanner.getTokenEnd()
     if (token === ts.SyntaxKind.MultiLineCommentTrivia || token === ts.SyntaxKind.SingleLineCommentTrivia) {
       spans.push([start, end])
     } else if (

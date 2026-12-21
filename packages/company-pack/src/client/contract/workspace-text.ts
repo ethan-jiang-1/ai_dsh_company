@@ -176,7 +176,7 @@ export function useLeadCompanySessionPulse(
     const live = state.projectionsBySession?.[leadId]?.values
     // BUG-898：live 投影只带部分键时仍要 merge summary——不能因为 live 存在就丢掉 companySessionPulse。
     const summary = state.byId?.[leadId]?.projectionValues
-    return mergeSessionProjectionValues(live as ProjectionBag | undefined, summary as ProjectionBag | undefined)
+    return mergeSessionProjectionValues(live, summary)
   })
   return readCompanyPulse(leadValues) ?? ownPulse
 }
@@ -602,7 +602,8 @@ export function safeCompanyWorkspaceId(
     // BUG-924：preferred 是 workspaceId，不是 path——必须按 workspaceId 回查 items[].path 再判 duty。
     const hit = (items ?? []).find(raw => raw !== null && typeof raw === 'object'
       && (raw as { readonly workspaceId?: unknown }).workspaceId === preferred) as { readonly path?: unknown } | undefined
-    if (hit === undefined || !isDutyPath(hit.path)) return preferred
+    if (hit === undefined) return preferred
+    if (!isDutyPath(hit.path)) return preferred
   }
   for (const raw of items ?? []) {
     if (raw === null || typeof raw !== 'object') continue

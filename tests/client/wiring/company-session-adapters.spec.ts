@@ -127,8 +127,12 @@ describe('BUG-899：snapshot hasMore 透传', () => {
       hasMore: true,
       projections: { asOfSeq: 1, values: {} },
     })]
-    const remote = { follow() { return (async function* () { yield* frames })() } }
-    const adapters = createCompanySessionAdapters({ subagentAddress: () => undefined }, remote as never)
+    const remote = {
+      follow() {
+        return Object.assign((async function* () { yield* frames })(), { send() {}, end() {}, dispose() {} })
+      },
+    }
+    const adapters = createCompanySessionAdapters({ subagentAddress: () => undefined }, remote)
     const got = await collect(adapters.follow(lead, new AbortController().signal))
     expect(got).toHaveLength(1)
     expect(got[0]).toMatchObject({ kind: 'history', hasMore: true })

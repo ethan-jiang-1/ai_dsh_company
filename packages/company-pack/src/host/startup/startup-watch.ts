@@ -180,7 +180,8 @@ export class StartupOptionsWatch {
   /** 去抖后重算；重算会重新布哨（含关掉刚刚触发的那一个）。 */
   private schedule(workspace: string): void {
     const armed = this.armed.get(workspace)
-    if (armed === undefined || this.disposed) return
+    if (armed === undefined) return
+    if (this.disposed) return
     if (armed.timer !== null) clearTimeout(armed.timer)
     const timer = setTimeout(() => {
       const current = this.armed.get(workspace)

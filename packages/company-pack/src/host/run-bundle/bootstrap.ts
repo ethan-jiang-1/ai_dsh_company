@@ -640,10 +640,12 @@ export function validateCompanyHome(
   let canonical = target
   try {
     if (existsSync(target)) {
+      const notDirectory = (path: string): { readonly ok: false; readonly error: string } =>
+        ({ ok: false, error: `workspace 落点不是目录：${path}` })
       const info = lstatSync(target)
-      if (!info.isSymbolicLink() && !info.isDirectory()) return { ok: false, error: `workspace 落点不是目录：${target}` }
+      if (!info.isSymbolicLink() && !info.isDirectory()) return notDirectory(target)
       canonical = canonicalRealPath(target)
-      if (!lstatSync(canonical).isDirectory()) return { ok: false, error: `workspace 落点不是目录：${canonical}` }
+      if (!lstatSync(canonical).isDirectory()) return notDirectory(canonical)
     }
   } catch (error) {
     return { ok: false, error: `workspace 落点读不到：${(error as Error).message}` }
@@ -660,7 +662,7 @@ export function validateCompanyHome(
   for (const authoritySub of ['company', 'storages', 'sessions']) {
     const authorityKey = pathComparisonKey(join(dshHome, authoritySub))
     if (canonicalKey === authorityKey || isAncestor(canonicalKey, authorityKey)) {
-      return { ok: false, error: `workspace 不能覆盖 DSH_HOME 的 host 权威目录（${authoritySub}）：${canonical}` }
+      return { ok: false, error: `workspace 不能覆盖 DSH_HOME 的 host 权威目录：${authoritySub}/${canonical}` }
     }
   }
   if (canonicalKey === osHomeKey || isAncestor(canonicalKey, osHomeKey)) {

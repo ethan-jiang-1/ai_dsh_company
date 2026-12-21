@@ -3,7 +3,7 @@
  * The store is synchronous and transport-free; HTTP/auth wrappers live in hub-server.ts.
  */
 import { createHash, randomUUID } from 'node:crypto'
-import { readFileSync, writeFileSync } from 'node:fs'
+import { readHostLocalText, writeHostLocalText } from '../fs/safe-file.ts'
 import { DatabaseSync, type SQLOutputValue } from 'node:sqlite'
 import { sharedDocOwner } from '../../lib/company/shared-doc-paths.ts'
 import { isRoleId } from '../../lib/shared/role-copy.ts'
@@ -183,7 +183,7 @@ export class HubStore {
     let recorded: number | undefined
     let recordedId: unknown
     try {
-      const parsed = JSON.parse(readFileSync(path, 'utf8')) as { readonly instanceId?: unknown; readonly maxSeq?: unknown }
+      const parsed = JSON.parse(readHostLocalText(path) ?? '') as { readonly instanceId?: unknown; readonly maxSeq?: unknown }
       recordedId = parsed.instanceId
       if (typeof parsed.maxSeq === 'number' && Number.isSafeInteger(parsed.maxSeq)) recorded = parsed.maxSeq
     } catch {
@@ -204,11 +204,8 @@ export class HubStore {
 
   private writeSeqWatermark(): void {
     if (this.seqWatermarkPath === undefined) return
-    try {
-      writeFileSync(this.seqWatermarkPath, `${JSON.stringify({ instanceId: this.instanceId, maxSeq: this.seqWatermark })}\n`)
-    } catch {
-      // intentional-fallback: watermark is best-effort; DB correctness does not depend on it.
-    }
+    // intentional-fallback: watermark is best-effort; DB correctness does not depend on it.
+    writeHostLocalText(this.seqWatermarkPath, `${JSON.stringify({ instanceId: this.instanceId, maxSeq: this.seqWatermark })}\n`)
   }
 
   private ensurePulseOptInColumn(): void {

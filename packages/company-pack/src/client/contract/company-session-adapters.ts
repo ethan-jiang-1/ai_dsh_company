@@ -15,7 +15,7 @@ async function* companyFrames(frames: AsyncIterable<SessionFollowFrame>): AsyncI
   for await (const frame of frames) {
     if (frame.type === 'snapshot') {
       // BUG-899：vendor 快照的 hasMore 透传——窗口外还有更早事件（可能藏审批/问询）。
-      yield { kind: 'history', events: frame.records.map(record => record.event), ...(frame.hasMore === true ? { hasMore: true } : {}) }
+      yield { kind: 'history', events: frame.records.map(record => record.event), ...(frame.hasMore ? { hasMore: true } : {}) }
     } else if (frame.type === 'event') {
       yield { kind: 'event', event: frame.event }
     }

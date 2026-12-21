@@ -355,7 +355,7 @@ describe('BUG-916：已 abort 的 consult 不先 ensure', () => {
     const port: DutyAgentPort = {
       async ensure() {
         ensures += 1
-        return { id: SessionId('duty-x'), onEvent: () => () => {}, followup: () => {} } as DutyAgentSession
+        return { id: SessionId('duty-x'), onEvent: () => () => {}, followup: () => {} }
       },
     }
     const shell = new DutyShell({ self: 'cfo', agentPort: port, archivedIds: () => [] })

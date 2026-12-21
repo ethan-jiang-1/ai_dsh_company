@@ -1814,7 +1814,7 @@ test('BUG-910：spec-duplicates 的扫描全集包含 .test.ts 与 .spec.tsx', (
     writeFileSync(join(root, 'tests', 'b.test.ts'), body)
     writeFileSync(join(root, 'tests', 'c.spec.tsx'), body)
     const msgs: string[] = []
-    specDuplicates.run({ root, ok: (m: string) => msgs.push(m), fail: (_n: string, m: string) => msgs.push(`FAIL ${m}`), skip: () => {} } as never)
+    specDuplicates.run({ root, ok: (m: string) => msgs.push(m), fail: (_n: string, m: string) => msgs.push(`FAIL ${m}`), skip: () => {} })
     assert.equal(msgs.some(m => m.startsWith('FAIL')), true)
     assert.match(msgs.join('\n'), /b\.test\.ts|c\.spec\.tsx/)
   } finally {

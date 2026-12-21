@@ -9,6 +9,7 @@
 import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import {
   collectNonCompanySessionIds,
   filterLivePendingByWorkspace,
@@ -402,7 +403,7 @@ describe('BUG-898：lead pulse 的 live 投影要 merge summary', () => {
       byId: { [lead]: { projectionValues: { companySessionPulse: { presentedCount: 3, revision: 7 } } } },
     }
     const pulse = useLeadCompanySessionPulse(
-      lead as never,
+      lead as SessionId,
       undefined,
       (sel: (s: unknown) => unknown) => sel(state),
       id => id,
