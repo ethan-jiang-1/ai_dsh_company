@@ -655,6 +655,8 @@ export function validateCompanyHome(
   }
   if (canonicalKey === homeKey) return { ok: false, error: `workspace 不能等于 DSH_HOME：${canonical}` }
   if (isAncestor(canonicalKey, homeKey)) return { ok: false, error: `workspace 不能包含 DSH_HOME：${canonical}` }
+  // BUG-918：反向包含也要拒——workspace 选在 DSH_HOME/company 时 host 权威 methods/identity 会落进锚点。
+  if (isAncestor(homeKey, canonicalKey)) return { ok: false, error: `workspace 不能位于 DSH_HOME 之内：${canonical}` }
   if (canonicalKey === osHomeKey || isAncestor(canonicalKey, osHomeKey)) {
     return { ok: false, error: `workspace 不能等于/包含 OS home：${canonical}` }
   }

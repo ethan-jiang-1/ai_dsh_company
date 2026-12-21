@@ -413,6 +413,8 @@ function updateRecordFile(recordsDir: string, id: string, updates: Readonly<Reco
 
 /** 恢复一条记录到先前读到的全文（revoke 失败回滚用；只写普通文件，原子替换）。 */
 function restoreRecordFile(recordsDir: string, id: string, text: string): boolean {
+  // BUG-919：写闸 block 时恢复路径也不得写盘（其余 7 个写入口都有这一句）。
+  assertCompanyWritesAllowed()
   const path = recordFileOf(recordsDir, id)
   if (path === null) return false
   if (recordsDirectoryState(recordsDir) !== 'ready') return false

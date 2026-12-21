@@ -6,6 +6,7 @@ import { Context } from '@deepseek-ai/cordis'
 import { describe, expect, it } from 'vitest'
 import { apply } from '../../../packages/company-pack/src/index.ts'
 import { applyRecordUpdates, nodeCultivationStorage } from '../../../packages/company-pack/src/host/cultivation/cultivation-storage.ts'
+import { blockCompanyWrites, unblockCompanyWrites } from '../../../packages/company-pack/src/host/run-bundle/write-gate.ts'
 import {
   clearPendingRevoke,
   pendingRevokePath,
@@ -311,6 +312,30 @@ describe('BUG-886：revoke journal 与 record 读取面 id 文法一致', () => 
       const result = recoverPendingRevoke(f.root, f.methods, nodeCultivationStorage)
       expect(result.status).not.toBe('conflict')
     } finally {
+      rmSync(f.root, { recursive: true, force: true })
+    }
+  })
+})
+
+// 负例留证 2026-12-21：BUG-919 —— restoreRecordFile 缺 assertCompanyWritesAllowed；写闸 block 时 recoverPendingRevoke 仍改记录。
+describe('BUG-919：写闸 block 时 revoke 恢复不得写记录', () => {
+  it('BUG-919：blockCompanyWrites 生效时 recoverPendingRevoke 不改记录', () => {
+    const f = fixture()
+    try {
+      const old = nodeCultivationStorage.readRecord(f.records, f.id)!.text
+      nodeCultivationStorage.updateRecord(f.records, f.id, { revokedAt: '2026-12-21T00:00:00.000Z' }, old)
+      writePendingRevoke(f.root, {
+        schema: 1, role: 'ceo', slug: 'm', revokedAt: '2026-12-21T00:00:00.000Z', createdAt: '2026-12-21T00:00:00.000Z',
+        records: [{ id: f.id, text: old }],
+      })
+      blockCompanyWrites('simulated mid-run lease loss', 'simulated mid-run lease loss')
+      const before = readFileSync(join(f.records, `${f.id}.md`), 'utf8')
+      const result = recoverPendingRevoke(f.root, f.methods, nodeCultivationStorage)
+      const after = readFileSync(join(f.records, `${f.id}.md`), 'utf8')
+      expect(result.status).toBe('error')
+      expect(after).toBe(before)
+    } finally {
+      unblockCompanyWrites()
       rmSync(f.root, { recursive: true, force: true })
     }
   })

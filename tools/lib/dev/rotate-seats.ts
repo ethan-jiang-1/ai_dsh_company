@@ -71,7 +71,8 @@ function sleepSync(ms: number): void {
 /** Match credentials-local's `<file>.lock` writer lock for the read-render-commit cycle (BUG-846). */
 function withCredentialsLockSync<T>(credentialsPath: string, operation: () => T): T {
   const lockPath = `${credentialsPath}.lock`
-  const deadline = Date.now() + 5_000
+  // BUG-907：与 DSH credentials-local 的 DOCUMENT_LOCK_WAIT_MS 对齐（30s）；死 PID 的 stale lock 直接接管。
+  const deadline = Date.now() + 30_000
   for (;;) {
     try {
       const fd = openSync(lockPath, 'wx', 0o600)
@@ -79,6 +80,14 @@ function withCredentialsLockSync<T>(credentialsPath: string, operation: () => T)
       break
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
+      try {
+        const pid = Number(readFileSync(lockPath, 'utf8').trim())
+        if (Number.isSafeInteger(pid) && pid > 0) {
+          try { process.kill(pid, 0) } catch (probe) {
+            if ((probe as NodeJS.ErrnoException).code === 'ESRCH') { rmSync(lockPath, { force: true }); continue }
+          }
+        }
+      } catch { /* lock 读不到 → 继续等 */ }
       if (Date.now() >= deadline) throw new Error(`credentials file is locked: ${lockPath}`)
       sleepSync(25)
     }

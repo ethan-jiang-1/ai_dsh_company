@@ -379,3 +379,15 @@ describe('BUG-892：self 席位会话必须与主会话同工作区', () => {
     expect(pickSelfSeatSession(matches, undefined)?.id).toBe('s-ceo-b')
   })
 })
+
+// 负例留证 2026-12-21：BUG-924 —— safeCompanyWorkspaceId 的 preferred 分支不按 workspaceId 回查 path（duty-workspace 的 workspaceId 被放行）。
+describe('BUG-924：safeCompanyWorkspaceId 按 workspaceId 回查 duty path', () => {
+  it('BUG-924：duty-workspace 的 workspaceId 被拒，回退 owner workspace', () => {
+    const items = [
+      { workspaceId: 'ws-duty-1', path: '/opt/company/duty-workspace' },
+      { workspaceId: 'ws-owner-1', path: '/opt/company/owner' },
+    ]
+    expect(safeCompanyWorkspaceId(items, 'ws-duty-1')).toBe('ws-owner-1')
+    expect(safeCompanyWorkspaceId(items, '/opt/company/duty-workspace')).toBe('ws-owner-1')
+  })
+})

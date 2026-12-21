@@ -424,7 +424,7 @@ describe('workspace 落点校验', () => {
     try {
       mkdirSync(home, { recursive: true })
       writeFileSync(file, 'x')
-      expect(validateCompanyHome(home, join(home, 'company-workspace'))).toEqual({ ok: true })
+      expect(validateCompanyHome(home, join(root, 'company-workspace'))).toEqual({ ok: true })
       expect(validateCompanyHome(home, home).ok).toBe(false)
       expect(validateCompanyHome(home, root).ok).toBe(false)
       expect(validateCompanyHome(home, homedir()).ok).toBe(false)
@@ -656,5 +656,18 @@ describe('host apply() 权限/缺骨架/坏索引恢复（下沉自 permissions-
       rmSync(pack, { recursive: true, force: true })
       rmSync(workspace, { recursive: true, force: true })
     }
+  })
+})
+
+// 负例留证 2026-12-21：BUG-918 —— validateCompanyHome 未拒 workspace 位于 DSH_HOME 之内（围栏放行写 host 权威 methods/identity）。
+describe('BUG-918：workspace 不得位于 DSH_HOME 之内', () => {
+  it('BUG-918：DSH_HOME/company 被拒（host 权威 methods/identity 在锚点内）', () => {
+    const root = mkdtempSync(join(tmpdir(), 'bug918-'))
+    try {
+      const home = join(root, 'dsh')
+      mkdirSync(join(home, 'company'), { recursive: true })
+      expect(validateCompanyHome(home, join(home, 'company')).ok).toBe(false)
+      expect(validateCompanyHome(home, join(root, 'workspace')).ok).toBe(true)
+    } finally { rmSync(root, { recursive: true, force: true }) }
   })
 })

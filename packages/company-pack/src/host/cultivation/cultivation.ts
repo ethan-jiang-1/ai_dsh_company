@@ -1652,7 +1652,8 @@ export function registerCultivation(
   blockedReasonEn?: string,
 ): void {
   const storage = nodeCultivationStorage
-  if (!dataBlocked && companyHome !== undefined && config.cultivationRoot !== undefined) {
+  // BUG-919：boot 快照的 dataBlocked 之外还要看 live 写闸（运行中丢租约后重注册）。
+  if (!dataBlocked && companyHome !== undefined && config.cultivationRoot !== undefined && companyWriteBlockReason() === null) {
     try {
       const recovered = recoverPendingRevoke(companyHome, config.cultivationRoot, storage)
       if (recovered.status === 'rolled-back' || recovered.status === 'completed') {

@@ -10,8 +10,8 @@ import { createHash, randomBytes } from 'node:crypto'
 import { createServer } from 'node:http'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
-import { parse } from 'yaml'
 import { dutySessionId } from '../../packages/company-pack/src/host/company-node/duty-sessions.ts'
+import { deepSeekApiKeyFromCredentialsText } from '../lib/dev/rotate-seats.ts'
 import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.ts'
 import { companyCookie, companyRpc, type CompanyRpcClient } from '../lib/probe/probe-web.ts'
 import {
@@ -178,9 +178,9 @@ function readApiKey(): string {
   const env = process.env.DEEPSEEK_API_KEY
   if (typeof env === 'string' && env.trim() !== '') return env
   const file = join(ROOT, 'runtime/harness-home/.credentials.yaml')
-  const parsed = parse(readFileSync(file, 'utf8')) as { refs?: { DEEPSEEK_API_KEY?: unknown } }
-  const value = parsed.refs?.DEEPSEEK_API_KEY
-  if (typeof value !== 'string' || value.trim() === '') throw new Error('no DEEPSEEK_API_KEY available')
+  // BUG-920：复用 rotate-seats 的脱敏读法（malformed 返回空串，不把 YAMLParseError 的源行打进 stderr）。
+  const value = deepSeekApiKeyFromCredentialsText(readFileSync(file, 'utf8'))
+  if (value === '') throw new Error('no DEEPSEEK_API_KEY available')
   return value
 }
 

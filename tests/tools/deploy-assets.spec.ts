@@ -547,3 +547,25 @@ describe('BUG-876：dev company 启动日志流不再 chmod 异步未建文件',
     }
   })
 })
+
+// 负例留证 2026-12-21：BUG-920 —— company-node-certification 的 readApiKey 直接 parse(credentials) 无 try/catch。
+describe('BUG-920：company-node-certification 凭据读取复用脱敏读法', () => {
+  it('BUG-920：源码不再裸 parse(readFileSync(file…))，改走 deepSeekApiKeyFromCredentialsText', () => {
+    const src = readFileSync(join(ROOT, 'tools/dev/company-node-certification.ts'), 'utf8')
+    expect(src).toContain('deepSeekApiKeyFromCredentialsText')
+    expect(src).not.toContain('parse(readFileSync(file')
+  })
+})
+
+// 负例留证 2026-12-21：BUG-907 —— withCredentialsLockSync 不接管死 PID 的 stale lock（卡 5s 后失败）。
+describe('BUG-907：credentials stale lock 接管', () => {
+  it('BUG-907：死 PID 的 .lock 被接管，revokeBrowserSessionSecret 成功', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'bug907-'))
+    try {
+      const creds = join(dir, 'credentials.yaml')
+      writeFileSync(creds, 'version: 1\nrecords:\n  client-connection/browser-session: x\n')
+      writeFileSync(creds + '.lock', '999999\n')
+      expect(revokeBrowserSessionSecret(creds).status).toBe('revoked')
+    } finally { rmSync(dir, { recursive: true, force: true }) }
+  })
+})

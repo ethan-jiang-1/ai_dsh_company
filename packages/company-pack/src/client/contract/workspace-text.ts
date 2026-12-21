@@ -592,7 +592,12 @@ export function safeCompanyWorkspaceId(
     const normalized = value.replaceAll('\\', '/').replace(/\/+$/u, '')
     return normalized === 'duty-workspace' || normalized.endsWith('/duty-workspace')
   }
-  if (typeof preferred === 'string' && preferred !== '' && !isDutyPath(preferred)) return preferred
+  if (typeof preferred === 'string' && preferred !== '' && !isDutyPath(preferred)) {
+    // BUG-924：preferred 是 workspaceId，不是 path——必须按 workspaceId 回查 items[].path 再判 duty。
+    const hit = (items ?? []).find(raw => raw !== null && typeof raw === 'object'
+      && (raw as { readonly workspaceId?: unknown }).workspaceId === preferred) as { readonly path?: unknown } | undefined
+    if (hit === undefined || !isDutyPath(hit.path)) return preferred
+  }
   for (const raw of items ?? []) {
     if (raw === null || typeof raw !== 'object') continue
     const item = raw as { readonly workspaceId?: unknown; readonly path?: unknown }
