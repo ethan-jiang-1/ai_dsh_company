@@ -59,6 +59,9 @@ export interface RegisterDutyConsultHostOptions {
   readonly isOutboundConsult?: (query: OutboundConsultQuery) => boolean
 }
 
+/** Hub 模式下 DutyShell 的单轮预算（30 分钟）；provider 的 timeout 必须 ≥ 它（BUG-921）。 */
+export const HUB_DUTY_CONSULT_TIMEOUT_MS = 30 * 60 * 1000
+
 export function registerDutyConsultHost(ctx: Context, options: RegisterDutyConsultHostOptions): void {
   const self = options.self
   if (self === undefined) return
@@ -126,7 +129,7 @@ export function registerDutyConsultHost(ctx: Context, options: RegisterDutyConsu
           ...(options.tier1Scope === undefined ? {} : { tier1Scope: options.tier1Scope }),
         }),
         archivedIds: () => services.workspaceRegistry.archivedSessionIds ?? [],
-        ...(options.hub === undefined ? {} : { timeoutMs: 30 * 60 * 1000 }),
+        ...(options.hub === undefined ? {} : { timeoutMs: HUB_DUTY_CONSULT_TIMEOUT_MS }),
         ...(hub === undefined ? {} : {
           onOwnerAnswer: async (answer) => {
             const text = answer.text ?? answer.diagnostic ?? 'owner answered without text'

@@ -5,12 +5,17 @@
  * 不证明：对端值班外壳、真实双节点网络、DSH manager 发布后的取消（后续 keyless/真实场景另证）。
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layout.ts'
+import { HUB_DUTY_CONSULT_TIMEOUT_MS } from '../../../packages/company-pack/src/host/company-node/duty-host.ts'
 import { Context } from '@deepseek-ai/cordis'
 import { mountAgentLoopTestDependencies, mountAgentLoopTestHarness } from '@deepseek-ai/dsh-agent-loop-testkit'
 import type { ContentBlock } from '@deepseek-ai/dsh-llm'
 import { SessionId } from '@deepseek-ai/dsh-session'
 import type { ResolvedSubagentStartRequest, SubagentProvider } from '@deepseek-ai/dsh-subagent'
 import {
+  COMPANY_NODE_DEFAULT_TIMEOUT_MS,
   createCompanyNodeProvider,
   registerCompanyNodeProvider,
   type CompanyNodeFetch,
@@ -394,5 +399,15 @@ describe('BUG-861：Hub 已收答案不受 ack 瞬态失败影响，GET 瞬态 5
     expect(result.stopReason).toBe('completed')
     expect(gets).toBeGreaterThanOrEqual(2)
     expect(result.output.map(block => block.type === 'text' ? block.text : '').join('')).toContain('FULL-ANSWER')
+  })
+})
+
+// 负例留证 2026-12-21：BUG-921 —— provider 默认 120s 超时 cancel 掉 30 分钟预算的值班回合。
+describe('BUG-921：hub 模式 provider timeout 与 duty 预算对齐', () => {
+  it('BUG-921：index 的 hub 模式传 timeoutMs = HUB_DUTY_CONSULT_TIMEOUT_MS + 余量（≥ 30min）', () => {
+    expect(HUB_DUTY_CONSULT_TIMEOUT_MS).toBeGreaterThanOrEqual(30 * 60 * 1000)
+    expect(COMPANY_NODE_DEFAULT_TIMEOUT_MS).toBeLessThan(HUB_DUTY_CONSULT_TIMEOUT_MS)
+    const src = readFileSync(join(ROOT, 'packages/company-pack/src/index.ts'), 'utf8')
+    expect(src).toContain('timeoutMs: HUB_DUTY_CONSULT_TIMEOUT_MS')
   })
 })

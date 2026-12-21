@@ -532,3 +532,21 @@ describe('BUG-855：cursor 单调不倒退', () => {
     expect(inbox.body.messages.some(item => item.id === first.id)).toBe(true)
   })
 })
+
+// 负例留证 2026-12-21：BUG-917 —— waitForMessage 的 isTerminal 不含 sent，对 notice 的 wait 要等到超时。
+describe('BUG-917：notice 的 ?wait 立即返回', () => {
+  beforeEach(async () => {
+    await register('ceo', 'ceo-token')
+    await register('cfo', 'cfo-token')
+  })
+  it('BUG-917：sent 的 notice 长轮询不等满 wait', async () => {
+    const posted = await json<MessageResponse>('/notices', {
+      method: 'POST',
+      body: JSON.stringify({ from: 'cfo', to: 'ceo', threadKey: 'thread-1', body: 'OWNER-ANSWER' }),
+    }, 'cfo-token')
+    const t0 = Date.now()
+    const read = await json<MessageResponse>(`/messages/${posted.body.message.id}?wait=500`, {}, 'ceo-token')
+    expect(read.status).toBe(200)
+    expect(Date.now() - t0).toBeLessThan(400)
+  })
+})

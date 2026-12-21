@@ -78,4 +78,4 @@ hub messages: []
 - 材料性（[policy.md §P1-B](../../docs/policy.md#p1-b-缺陷材料性与修复自授权边界唯一定义家)）：**是**。
 
 ## 已修判定
-- 上面复现中 provider 不再在 400ms 后 cancel 值班回合（用 30min 预算替身时 consult 正常跑完）；local 模式的超时语义不回归。
+- `index.ts` 的 hub 模式 `registerCompanyNodeProvider` 传 `timeoutMs: HUB_DUTY_CONSULT_TIMEOUT_MS + 60_000`（30min + 1min 余量，与 duty-host 的 30min 预算同源常量）；provider 默认 120s 不再作用于 hub 模式；local 模式超时语义不回归。

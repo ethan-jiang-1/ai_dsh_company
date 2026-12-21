@@ -37,7 +37,7 @@ import { registerWorkspaceFence } from './host/fs/workspace-fence.ts'
 import { registerCompanySeats } from './host/workspace/company-seats.ts'
 import { COMPANY_HUB_TOKEN_ENV, COMPANY_NODE_TOKEN_ENV, registerCompanyNodeProvider } from './host/company-node/provider.ts'
 import { syncHubSeatSnapshot } from './host/company-node/hub-seat-sync.ts'
-import { registerDutyConsultHost, dutyWorkspacePath } from './host/company-node/duty-host.ts'
+import { registerDutyConsultHost, dutyWorkspacePath, HUB_DUTY_CONSULT_TIMEOUT_MS } from './host/company-node/duty-host.ts'
 import { readCollaborationInboxState, updateCollaborationInbox } from './host/company-node/collaboration-inbox-store.ts'
 import { recordOutboundConsult, type OutboundConsultEntry } from './lib/company/collaboration-inbox.ts'
 import { registerToolOutputSanitizer } from './host/fs/tool-output-sanitizer.ts'
@@ -135,6 +135,8 @@ export async function apply(ctx: Context, config: HostConfig = {}): Promise<void
       seats: companySeats,
       token: () => process.env[COMPANY_NODE_TOKEN_ENV],
       hubToken: () => process.env[COMPANY_HUB_TOKEN_ENV],
+      // BUG-921：provider 默认 120s 会 cancel 30 分钟预算的值班回合——hub 模式传对齐后的 timeout。
+      ...(companySeats.hub === undefined ? {} : { timeoutMs: HUB_DUTY_CONSULT_TIMEOUT_MS + 60_000 }),
       onOutboundConsult: (entry) => {
         outboundConsults.delete(entry.consultId)
         outboundConsults.set(entry.consultId, entry)

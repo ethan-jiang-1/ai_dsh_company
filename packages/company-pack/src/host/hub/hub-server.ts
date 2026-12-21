@@ -458,7 +458,8 @@ async function waitForMessage(
 }
 
 function isTerminal(state: HubMessageView['state']): boolean {
-  return state === 'done' || state === 'failed' || state === 'canceled' || state === 'acked'
+  // BUG-917：notice 的终态是 sent——不认它会等到 wait 超时。
+  return state === 'done' || state === 'failed' || state === 'canceled' || state === 'acked' || state === 'sent'
 }
 
 const MAX_BODY_BYTES = 2_000_000

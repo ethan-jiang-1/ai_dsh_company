@@ -347,3 +347,23 @@ describe('Scenario: 值班 consult 编排与接线', () => {
 // Small compile-time usage anchor for the reply union without environment casts.
 const _replyShape: DutyConsultReply = { ok: false, failure: 'invalid' }
 void _replyShape
+
+// 负例留证 2026-12-21：BUG-916 —— DutyShell.consult 在已 abort 的 signal 下仍先 ensure（打开/恢复值班会话）。
+describe('BUG-916：已 abort 的 consult 不先 ensure', () => {
+  it('BUG-916：已 abort 的 signal → failure=aborted 且 ensure 不被调用', async () => {
+    let ensures = 0
+    const port: DutyAgentPort = {
+      async ensure() {
+        ensures += 1
+        return { id: SessionId('duty-x'), onEvent: () => () => {}, followup: () => {} } as DutyAgentSession
+      },
+    }
+    const shell = new DutyShell({ self: 'cfo', agentPort: port, archivedIds: () => [] })
+    const ac = new AbortController()
+    ac.abort()
+    const reply = await shell.consult(input(), ac.signal)
+    expect(reply.failure).toBe('aborted')
+    expect(ensures).toBe(0)
+    shell.dispose()
+  })
+})

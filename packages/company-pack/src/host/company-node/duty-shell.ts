@@ -158,6 +158,10 @@ export class DutyShell {
       }
     }
 
+    // BUG-916：已 abort 的 signal 不得先 ensure（会打开/恢复值班会话）再报 aborted。
+    if (abortRequested()) {
+      return { ok: false, failure: 'aborted', diagnostic: 'duty consult aborted before start', generation: plan.generation, sessionId: String(plan.id) }
+    }
     let agent: DutyAgentSession
     try {
       agent = await this.options.agentPort.ensure({
