@@ -10,10 +10,6 @@
 
 | 缺陷卡 | 严重级 | 状态 | 一句话 |
 |---|---|---|---|
-| [BUG-876](BUG-876-dev-company-chmod-after-createwritestream-enoent-crashes-startup.md) | P1 | 调查中 | `pnpm company` 每次启动在 `chmodSync(logPath)` 处 ENOENT 崩溃——`createWriteStream` 是异步建文件，BUG-866 的 0600 修复引入的回归 |
-| [BUG-877](BUG-877-team-ps-regex-whitespace-gap-breaks-orphan-node-and-launcher-ownership.md) | P1 | 调查中 | ps 身份正则 `(?:^\|[\\/])` 漏了空格——`dev:team --restart` 的孤儿节点清理与 launcher 归属双失效 |
-| [BUG-885](BUG-885-outer-corrupt-bundle-blocked-codes-gap-inner-v3-hijacks-root.md) | P1 | 调查中 | BUG-837 修复残留——`blockedCodes` 只认 5 个 code，外层 schema 损坏的 bundle 仍被内层合法 v3 抢锚 |
-| [BUG-889](BUG-889-client-viewer-seats-remote-without-url-shown-as-local.md) | P1 | 调查中 | BUG-860 之后 Hub 席位可无 `url`，客户端 `viewerSeatsFromCollaboration` 仍把无 url 的 remote 当「本节点 local」——HQ 席位墙整面错位 |
 
 > 本页仅登记活跃缺陷卡、单调编号水位与建卡模板（受 `doc-budget` 活跃索引上限约束）；已修与撤回缺陷清单见 [`_archive/fixed_bugs/`](../_archive/fixed_bugs/README.md)，挂起缺陷见 [`_archive/suspended_bugs/`](../_archive/suspended_bugs/README.md)，历史批次记录与已剪枝 L2 原文按需运行 `pnpm backlog:history -- BUG-NNN+`。
 

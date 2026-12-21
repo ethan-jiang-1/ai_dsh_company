@@ -1,14 +1,14 @@
 ---
-status: 调查中
+status: 已修
 severity: P1
 opened: 2026-12-21
 ---
 
 # BUG-877：ps 身份正则 `(?:^|[\\/])` 漏了空格——`dev:team --restart` 的孤儿节点清理与 launcher 归属双失效
 
-> 严重级别：P1（重要）｜发现：2026-12-21｜状态：调查中
+> 严重级别：P1（重要）｜发现：2026-12-21｜状态：已修｜授权：用户 2026-12-21「bug都得修啊……静默自主执行」
 >
-> **留痕**：（待修复归档时填写：`Note <notes/ 下真实路径>` ｜ `commit <sha>` ｜ `none — 理由`）
+> **留痕**：commit e3c3eecaed503513db6d3fa0a227c1b0cb8db7a3
 
 ## 症状
 `dev:team` 启动的 node 子进程 argv 是**相对**路径 `vendor/dsh/apps/cli/src/bin.ts`（`tools/dev/team.ts:224`），`ps -o command=` 里 `vendor` 前面是空格；而 `teamNodeProcessMatches` 的正则要求 `vendor` 前是行首或 `/`（`(?:^|[\\/])`）→ 永不匹配。于是 launcher 崩溃/被杀后（`team.json` 还在、`teamPid` 已死）再 `--restart`，`stopOrphanTeamNodes` 对每个真实节点都返回 false，孤儿节点继续持有 `<base>/<role>/home` 的会话锁，新 team 起不来。`teamLauncherCommandMatches` 同一形状的漏空格使 `--restart` 的 `--base` 归属核验 ps 分支也永不命中，只剩 `lsof` 前缀回退（可误杀复用 PID / 无 lsof 时拒绝正确 launcher）。
@@ -40,13 +40,20 @@ orphanNodeMatch: false
 - 对照 `tools/lib/core/dev-instance.ts` 的 `DSH_COMMAND_RE` 用的是 `(?:^|[/\\s])`。
 
 ## 失败类与同类排查
-- 失败类：[failure classes](../../tests/failure-classes.md) `#8`（子进程 / 锁）与 `#2`（生命周期 / 残留）。
+- 失败类：[failure classes](../../../tests/failure-classes.md) `#8`（子进程 / 锁）与 `#2`（生命周期 / 残留）。
 - 同类排查：同文件/同家族所有 ps 身份正则（`teamLauncherCommandMatches`、`teamNodeProcessMatches`）；`--port` 正则正确可作对照。`BUG-865` 新加的 `teamNodeProcessMatches`/`stopOrphanTeamNodes` 未覆盖此形状；`tests/tools/team.spec.ts:64` 只测了绝对路径 `/repo/tools/dev/team.ts`（盲区）。
 
 ## 修复方案与范围
 - 根因方向（本轮只报不修，暂不动代码；不改 `vendor/dsh/`）：两个正则的分隔符前置改为 `(?:^|[\\/\\s])`；补「相对 argv」用例；lsof 回退应同时核验 command 含 team.ts 而非只比路径前缀。
-- 材料性（[policy.md §P1-B](../../docs/policy.md#p1-b-缺陷材料性与修复自授权边界唯一定义家)）：**是**（`--restart` 无法清理孤儿节点、无法识别正确 launcher → 工作流走不通 / 可能误杀）。
+- 材料性（[policy.md §P1-B](../../../docs/policy.md#p1-b-缺陷材料性与修复自授权边界唯一定义家)）：**是**（`--restart` 无法清理孤儿节点、无法识别正确 launcher → 工作流走不通 / 可能误杀）。
 
 ## 已修判定
 - 上面复现的 `launcherRelative` 与 `orphanNodeMatch` 都变 true；绝对路径与旧有正例不回归；
 - `stopOrphanTeamNodes` 能按真实 argv 命中并终止孤儿；`--restart` 的 `--base` 归属核验走 ps 分支成立。
+
+## 修复证据
+
+- 改动面：`tools/lib/dev/team.ts`、`tools/dev/team.ts`、`tests/tools/team.spec.ts`
+- 红：修复前 `pnpm test tests/tools/team.spec.ts` 新增的 BUG 回归断言失败（实跑红）。
+- 绿：接回修复后同一 `pnpm test tests/tools/team.spec.ts` 通过（绿）。
+- 提交：commit e3c3eecaed503513db6d3fa0a227c1b0cb8db7a3

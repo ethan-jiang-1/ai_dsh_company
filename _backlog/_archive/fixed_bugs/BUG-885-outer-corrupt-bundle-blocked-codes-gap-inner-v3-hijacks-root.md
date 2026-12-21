@@ -1,13 +1,13 @@
 ---
-status: 调查中
+status: 已修
 severity: P1
 opened: 2026-12-21
 ---
 # BUG-885：BUG-837 修复残留——`blockedCodes` 只认 5 个 code，外层 schema 损坏的 bundle 仍被内层合法 v3 抢锚
 
-> 严重级别：P1（重要）｜发现：2026-12-21｜状态：调查中
+> 严重级别：P1（重要）｜发现：2026-12-21｜状态：已修｜授权：用户 2026-12-21「bug都得修啊……静默自主执行」
 >
-> **留痕**：（待修复归档时填写：`Note <notes/ 下真实路径>` ｜ `commit <sha>` ｜ `none — 理由`）
+> **留痕**：commit e3c3eecaed503513db6d3fa0a227c1b0cb8db7a3
 
 ## 症状
 外层 `.dsh-company/bundle.json` 是 schema 损坏（`missing-created-at` / `bad-created-at` / `missing-pack` / `bad-run-bundle`），内层 child 有合法 v3 bundle（有 `kb/`）。`resolveCompanySessionRoot({cwd: child})` 返回 **child**，而不是外层受阻根；同时 `readBundleManifestState(outer)` = `corrupt`。`pack.name` 不匹配（`pack-mismatch`）也漏，因为 `validateBundleManifestValue(parsed)` 没传 `expectedPack`。→ 外层停写/根锚点被绕开，inner 可写。
@@ -53,12 +53,19 @@ bad-run-bundle outerState= corrupt -> root= CHILD(bypassed) source= session
 - BUG-837 的已修判定明写「与停写判据一致，无死代码分支」，实际未一致；现有 spec 只覆盖 v1 / bad-id / 目录 / 软链。
 
 ## 失败类与同类排查
-- 失败类：[failure classes](../../tests/failure-classes.md) `#10`（配置 / 组合）与 `#12`（契约门禁）。
+- 失败类：[failure classes](../../../tests/failure-classes.md) `#10`（配置 / 组合）与 `#12`（契约门禁）。
 - 同类排查：`blockedCodes` 与 `validateBundleManifestValue` 的 code 集合、`expectedPack` 的传入；`BUG-837` 已修但漏了这些分支（不是重复，是残留）。
 
 ## 修复方案与范围
 - 根因方向（本轮只报不修，暂不动代码；不改 `vendor/dsh/`）：`isUnsupportedOrUnparseableBundle` 改用与 `bundle-manifest.ts`/`safe-file.ts` 同一判据（`!validation.ok && legacyVersion === undefined` → blocked），并传 `expectedPack`；补四个 code 的负例。
-- 材料性（[policy.md §P1-B](../../docs/policy.md#p1-b-缺陷材料性与修复自授权边界唯一定义家)）：**是**（外层 corrupt 停写锚点被 inner 绕过）。
+- 材料性（[policy.md §P1-B](../../../docs/policy.md#p1-b-缺陷材料性与修复自授权边界唯一定义家)）：**是**（外层 corrupt 停写锚点被 inner 绕过）。
 
 ## 已修判定
 - 上面四个外层损坏的 case `resolveCompanySessionRoot` 都锚回 outer（blocked）；正常 v3 外层仍锚 outer；既有 BUG-837 正例不回归。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/host/workspace/session-company-root.ts`、`tests/host/workspace/session-company-root.spec.ts`
+- 红：修复前 `pnpm test tests/host/workspace/session-company-root.spec.ts` 新增的 BUG 回归断言失败（实跑红）。
+- 绿：接回修复后同一 `pnpm test tests/host/workspace/session-company-root.spec.ts` 通过（绿）。
+- 提交：commit e3c3eecaed503513db6d3fa0a227c1b0cb8db7a3
