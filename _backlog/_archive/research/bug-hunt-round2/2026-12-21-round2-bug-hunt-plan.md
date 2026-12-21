@@ -7,7 +7,7 @@ intent: 消化两套经典测试手册后，针对 2026-12-20 首轮审计之后
 
 > 状态：第二轮计划 + 实跑记录。上一轮（`BUG-797..867`）已全部修复并归档；本轮只看**修复之后**的代码现状（HEAD `303a0d9f`）与首轮之后新落地的面：S4 部署/席位轮换/备份恢复、Hub 存储与 HTTP、hub-docs 桥、值班/咨询/签核/脉搏、围栏与写闸、client 多节点 HQ、门禁与发布工具。
 >
-> 方法来源（仓外）：`20-deliverables-classics-dynamic/re-31-dynamic-verification-weapons`（变异 / 差分蜕变 / PBT / Fuzzing / 特征测试 + 分诊工厂 + 反博弈）与 `20-deliverables-classics-craft/re-51-tests-as-data-and-constrained-dsls`（契约数据、双投影、三域保护、Runner 元验证、多 Runner）。本仓政策唯一家仍是 [docs/testing.md](../../../docs/testing.md)。
+> 方法来源（仓外）：`20-deliverables-classics-dynamic/re-31-dynamic-verification-weapons`（变异 / 差分蜕变 / PBT / Fuzzing / 特征测试 + 分诊工厂 + 反博弈）与 `20-deliverables-classics-craft/re-51-tests-as-data-and-constrained-dsls`（契约数据、双投影、三域保护、Runner 元验证、多 Runner）。本仓政策唯一家仍是 [docs/testing.md](../../../../docs/testing.md)。
 
 ## 0. 读后判断：两套手册给本轮补什么
 

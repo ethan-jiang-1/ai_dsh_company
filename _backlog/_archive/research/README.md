@@ -1,6 +1,6 @@
 # research/ · 归档研究题（L0 热池）
 
-从活跃区迁入的题目录：slug 与题名页原样保留；触发条件与模型见[活跃页](../../research/README.md)。本页独占本目录 L0 题名索引（共 34 题）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- <slug>`。归档总枢见 [`../README.md`](../README.md)。
+从活跃区迁入的题目录：slug 与题名页原样保留；触发条件与模型见[活跃页](../../research/README.md)。本页独占本目录 L0 题名索引（共 35 题）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- <slug>`。归档总枢见 [`../README.md`](../README.md)。
 
 归档是冻结证据，**不是实施授权**；引用归档材料不使研究「复活」。跨卡、长期仍需使用的现行参考不住这里——登记在 [`docs/README.md`](../../../docs/README.md) 与其实际 owner。
 
@@ -14,6 +14,7 @@
 
 | 名头 | 材料 | 历史消费者 | 产出的卡 | 归档 |
 |---|---|---|---|---|
+| [bug-hunt-round2/](bug-hunt-round2/README.md) · 第二轮全仓找 bug：RE-31 五武器 × RE-51 契约/投影（W1–W12 矩阵 → 28 张 P0/P1 缺陷卡，9 组根因） | 1 份 | 用户 2026-12-21 第二轮找 bug 委托；修复授权（「bug都得修啊……静默自主执行」） | [BUG-868..896（28 张，已修）](../fixed_bugs/README.md) | 2026-12-21 |
 | [remote-agent-file-collaboration/](remote-agent-file-collaboration/README.md) · 远端多角色协作 v4.0 定稿（常驻分身 + 席位表 + `company-node` provider + 值班外壳 + 薄前台；含 S1–S3 真 key 认证、S4-local 与 Part 2 交接/找 bug 矩阵） | 20 份（含 2 份 HTML 原型） | [Part 1 本地 Demo 卡](../settled_issues/2026-12-17-remote-multi-role-collaboration.md)、[Part 2 本地收口卡](../settled_issues/2026-12-19-remote-multi-role-collaboration-stage2.md)、[S4-cloud 上云认证卡](../../issues/2026-12-21-s4-cloud-remote-deployment-certification.md) | 同 3 张卡 + [Part 1 对抗测试卡](../suspended_issues/2026-12-19-part1-e2e-bug-hunt-plan.md)（[Part 2 Note](../../../notes/implemented/architecture/2026-12-19-part2-multi-node-ux-and-collaboration-polish.md) · [proposed RFC](../../../notes/proposed/architecture/2026-12-18-remote-multi-role-collaboration.md)） | 2026-12-21 |
 | [dsh-030-migration-readiness/](dsh-030-migration-readiness/README.md) · DSH 0.2.2 → 0.3.0 升级迁移就绪度与适配盘点（P0/P1/P2、D1–D4、Slice 0–4） | 2 份 | 用户 2026-12-15 `/goal` 自动推进授权；[升级适配卡](../settled_issues/2026-12-15-dsh-030-upgrade-and-adaptation.md) | 同卡（[Note](../../../notes/implemented/process/2026-12-15-dsh-030-pin-graduation-and-release.md)） | 2026-12-15 |
 | [single-agent-harness-borrowing/](single-agent-harness-borrowing/README.md) · 生产态与运行态全 Harness 借鉴（DSH 原生盘点、Git 704 缺陷考古、`EXP-1..7` 与 18 项对抗拆弹后的 4 波 7 切片升级方案） | 4 份 | 用户 2026-12-14 显性立题与 `/goal` 自主落地授权；[Harness 基建升级卡](../settled_issues/2026-12-14-harness-infra-upgrade.md) | 同卡（[四波七切片升级 Note](../../../notes/implemented/process/2026-12-14-harness-infra-upgrade.md)） | 2026-12-14 |
