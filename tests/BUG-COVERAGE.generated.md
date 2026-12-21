@@ -7,8 +7,8 @@
 
 | 指标 | 数量 |
 |---|---|
-| 已修卡 | 820 |
-| 有具名守卫 | 715 |
+| 已修卡 | 823 |
+| 有具名守卫 | 718 |
 | 无具名守卫 | 105 |
 | 覆盖率 | 87.2% |
 
@@ -41,20 +41,20 @@
 | tests/repo/structure/dev-entry-guards.spec.ts | 10 | 283、284、285、287、289、531、537、538、539、580 |
 | tests/client/startup/strategy-panel.spec.ts | 9 | 297、301、394、419、439、451、564、582、628 |
 | tests/host/commands/prd-gate.spec.ts | 9 | 421、467、494、528、543、702、703、714、801 |
+| tests/host/company-node/hub-duty.spec.ts | 9 | 763、777、791、793、820、821、858、883、894 |
 | tests/lib/company/collaboration-inbox.spec.ts | 9 | 775、776、779、781、795、807、822、845、857 |
 | tests/client/cultivation/cultivation-compose-context.spec.ts | 8 | 350、396、397、468、485、490、541、562 |
 | tests/client/tabs/deliverables-tab-states.spec.ts | 8 | 298、310、395、398、412、418、447、517 |
 | tests/client/ux/company-hub-tabs.spec.ts | 8 | 387、403、583、585、596、603、622、863 |
 | tests/client/wiring/attention-source.spec.ts | 8 | 404、438、450、455、535、563、621、812 |
 | tests/host/company-node/hub-docs.spec.ts | 8 | 773、774、789、796、811、818、840、841 |
+| tests/host/hub/hub-store.spec.ts | 8 | 764、770、771、804、820、842、855、871 |
 | tests/host/ledger/presented-domain.spec.ts | 8 | 346、457、466、477、478、479、576、652 |
 | tests/tools/content-contract.spec.ts | 8 | 265、266、267、268、269、270、273、274 |
 | tests/client/tabs/company-panels.spec.ts | 7 | 027、277、278、336、354、358、401 |
 | tests/client/ux/company-resources.spec.ts | 7 | 411、416、489、522、546、548、627 |
 | tests/host/commands/delivery-command.spec.ts | 7 | 373、375、380、421、512、660、685 |
 | tests/host/company-node/collaboration-inbox-store.spec.ts | 7 | 777、778、793、807、810、819、822 |
-| tests/host/company-node/hub-duty.spec.ts | 7 | 763、777、791、793、820、821、858 |
-| tests/host/hub/hub-store.spec.ts | 7 | 764、770、771、804、820、842、855 |
 | tests/host/index/host-loader-composition.spec.ts | 7 | 444、466、471、474、508、509、706 |
 | tests/repo/docs/live-pointer-paths.spec.ts | 7 | 187、188、189、190、194、195、205 |
 | tests/client/cultivation/cultivation-copy.spec.ts | 6 | 335、340、391、405、579、639 |
@@ -1094,4 +1094,7 @@
 | 866 | 2026-12-21 | tests/repo/release/docs-only.spec.ts；tests/repo/release/shipped-shape.spec.ts；tests/tools/team-migration.spec.ts |
 | 867 | 2026-12-21 | tests/checks/company-root-carriers.test.ts；tests/checks/fix-evidence.test.ts；tests/checks/gates-negative.test.ts；tests/repo/budget/asset-lanes.spec.ts；tests/repo/structure/src-layering.spec.ts；tests/session/replay-logic.spec.ts；tests/tools/company-static-audit.spec.ts |
 | 868 | 2026-12-21 | tests/host/fs/workspace-fence-rules.spec.ts |
+| 871 | 2026-12-21 | tests/host/hub/hub-store.spec.ts |
+| 883 | 2026-12-21 | tests/host/company-node/hub-duty.spec.ts |
 | 884 | 2026-12-21 | tests/host/fs/workspace-fence-rules.spec.ts |
+| 894 | 2026-12-21 | tests/host/company-node/hub-duty.spec.ts |

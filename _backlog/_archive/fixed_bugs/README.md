@@ -1,11 +1,14 @@
 # fixed_bugs/ · 已修复缺陷卡（L0 热池）
 
-从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 157 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
+从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 160 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
 
 ## L0 热池清单（按编号倒序）
 
 | BUG | 状态 | opened | 标题 |
 |---|---|---|---|
+| [BUG-883](BUG-883-lease-renew-failure-swallowed-worker-reclaims-and-reruns-consult.md) | 已修 | 2026-12-21 | BUG-883：续约失败被吞——租约过期后同一 worker 重新 claim 并重跑整轮 consult（双执行、首答丢弃） |
+| [BUG-894](BUG-894-hub-duty-epoch-switch-skips-recover-reruns-claimed-consult.md) | 已修 | 2026-12-21 | BUG-894：Hub 实例中途切换只重置 cursor、不再跑 `recover`——新 Hub 里 `claimed` 的 consult 租约到期后被重跑（重复执行） |
+| [BUG-871](BUG-871-hub-restore-keeps-instance-id-and-seq-rolls-back-cursors-skip-notices.md) | 已修 | 2026-12-21 | BUG-871：Hub 从备份恢复后 `instanceId` 不变而 `seq` 回退——活体 worker 的 cursor 与收件箱 `lastNoticeSeq` 永久跳过恢复后的新消息 |
 | [BUG-884](BUG-884-macos-linkfile-dotdot-realpath-mismatch-bypasses-workspace-fence.md) | 已修 | 2026-12-21 | BUG-884：macOS 上「指向普通文件的软链 + `..`」被 `resolvePhysicalPath` 错算成目标父目录——围栏 allow 后内核写穿 anchor |
 | [BUG-868](BUG-868-posix-backslash-filename-symlink-bypasses-workspace-fence.md) | 已修 | 2026-12-21 | BUG-868：POSIX 反斜杠文件名被当路径分隔符——工作区内 `evil\link` 软链让围栏判 `allow` 并写穿盘外 |
 | [BUG-867](BUG-867-repo-gates-blindspots-vendor-gitlink-guard-red-replay-layering-prepush-diagnose.md) | 已修 | 2026-12-21 | BUG-867：仓级门禁与工具盲区——`vendor-pin`、负例留证、`replay`、分层、`fix-evidence`、`pre-push` 与探针 |

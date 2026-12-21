@@ -1,13 +1,13 @@
 ---
-status: 调查中
+status: 已修
 severity: P1
 opened: 2026-12-21
 ---
 # BUG-883：续约失败被吞——租约过期后同一 worker 重新 claim 并重跑整轮 consult（双执行、首答丢弃）
 
-> 严重级别：P1（重要）｜发现：2026-12-21｜状态：调查中
+> 严重级别：P1（重要）｜发现：2026-12-21｜状态：已修｜授权：用户 2026-12-21「bug都得修啊……静默自主执行」
 >
-> **留痕**：（待修复归档时填写：`Note <notes/ 下真实路径>` ｜ `commit <sha>` ｜ `none — 理由`）
+> **留痕**：commit 6197494187de60cbe9f3f94838198f838929ef3a
 
 ## 症状
 consult 最长 30 分钟、Hub 租约 10 分钟，靠 1/3 租约周期的 `renew` 续期（`hub-duty.ts:353-357`）。但续约**失败只 `onError` 一下，不 abort 正在跑的 consult**。一旦续约失败/超时累计 10 分钟（Hub 短暂不可达、长 GC 等），`HubStore.renewClaim` 自己先 `expireStaleLeases()`（`hub-store.ts:411`）把消息改回 `pending`；consult 返回后 `postResult` 因 state 不是 `claimed` 失败，3 次重试后抛出；`finally` 删除 `inFlightConsults`（`:378-380`）；主循环的 pending 回补（`hub-store.ts:331-342`）重新列出它 → 再 claim → **同一 worker 把整轮 consult 再跑一遍**。第一轮答案丢失，模型/工具双执行（draft tier 还会重复写草稿），与 BUG-842 的「不重跑」契约相反。
@@ -54,13 +54,20 @@ result text = ANSWER-2
 - 不是 BUG-842（那条是「根本没有续约」）；这是修复后的**续约失败分支**漏洞。
 
 ## 失败类与同类排查
-- 失败类：[failure classes](../../tests/failure-classes.md) `#6`（状态机 / 租约）与 `#8`（并发写）。
+- 失败类：[failure classes](../../../tests/failure-classes.md) `#6`（状态机 / 租约）与 `#8`（并发写）。
 - 同类排查：`renew` 失败后的状态处理、`expireStaleLeases` 的 pending 回补与 `inFlightConsults` 的交互；`BUG-855` 的 pending 回补引入的新触发路径。
 
 ## 修复方案与范围
 - 根因方向（本轮只报不修，暂不动代码；不改 `vendor/dsh/`）：续约失败/租约丢失时立即 abort 当前 consult（或标记失租，不再 postResult 后重跑）；`expireStaleLeases` 对「同一 worker 仍在跑」的轮次不应回补成可重新 claim；补「续约失败→不重跑」的 spec。
-- 材料性（[policy.md §P1-B](../../docs/policy.md#p1-b-缺陷材料性与修复自授权边界唯一定义家)）：**是**（同一 consult 双执行、首答丢失）。
+- 材料性（[policy.md §P1-B](../../../docs/policy.md#p1-b-缺陷材料性与修复自授权边界唯一定义家)）：**是**（同一 consult 双执行、首答丢失）。
 
 ## 已修判定
 - 上述复现 `runs` 保持 1（或续约失败后该轮不再被 claim）；`result text` 为 `ANSWER-1` 或明确 failed，绝不出现 `ANSWER-2`；
 - 正常续约 / 启动 recover 的既有行为不回归。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/host/company-node/hub-duty.ts`、`tests/host/company-node/hub-duty.spec.ts`
+- 红：修复前 `pnpm test tests/host/company-node/hub-duty.spec.ts` 新增的 BUG 回归断言失败（实跑红）。
+- 绿：接回修复后同一 `pnpm test tests/host/company-node/hub-duty.spec.ts` 通过（绿）。
+- 提交：commit 6197494187de60cbe9f3f94838198f838929ef3a

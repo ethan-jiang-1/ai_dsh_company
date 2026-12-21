@@ -12,7 +12,6 @@
 |---|---|---|---|
 | [BUG-869](BUG-869-hub-docs-two-root-local-delete-never-propagates-and-resurrects.md) | P1 | 调查中 | hub-docs 双根（owner + duty）下 owner 本地删除被另一根残留挡住——tombstone 不发、下一秒被拉回复活 |
 | [BUG-870](BUG-870-hub-docs-stale-local-copy-overwrites-newer-hub-doc-without-conflict.md) | P1 | 调查中 | hub-docs 不认 baseline——未改动的本地旧副本被当「本地编辑」，拿刚列出的新版 If-Match 静默覆盖 Hub 新内容 |
-| [BUG-871](BUG-871-hub-restore-keeps-instance-id-and-seq-rolls-back-cursors-skip-notices.md) | P1 | 调查中 | Hub 从备份恢复后 `instanceId` 不变而 `seq` 回退——活体 worker 的 cursor 与收件箱 `lastNoticeSeq` 永久跳过恢复后的新消息 |
 | [BUG-872](BUG-872-signoff-inbox-read-path-global-cap-50-drops-per-seat-open-requests.md) | P1 | 调查中 | `parseSignoffList` 读回仍用全局 `capRecent(50)`——BUG-857 的按席位保留在重启读回时被撤销，别人的待签核请求被静默删掉 |
 | [BUG-873](BUG-873-fix-evidence-accepts-inline-eval-as-reproducible-red-green-command.md) | P1 | 调查中 | `fix-evidence` 把 `pnpm exec tsx -e 'console.log(1)'` 这类内联求值当「可复跑红/绿证据」放行 |
 | [BUG-874](BUG-874-tracked-secrets-misses-yaml-block-scalar-indent-blank-and-comment-forms.md) | P1 | 调查中 | `tracked-secrets` 的 YAML 块标量仍漏 `\|2` 显式缩进 / 空首行 / 行尾注释三种合法写法 |
@@ -23,7 +22,6 @@
 | [BUG-880](BUG-880-verify-docker-artifact-check-or-short-circuit-false-pass.md) | P1 | 调查中 | `verify-docker` 的 `artifactCheck` 里 `\|\| command -v bwrap` 短路掉前面所有 `test -s`——0 字节产物也 PASS |
 | [BUG-881](BUG-881-prepare-env-malformed-credentials-yaml-leaks-api-key-line.md) | P1 | 调查中 | `prepare-env` 的 `parse(credentials)` 无 try/catch——malformed credentials 的 YAMLParseError 把含 API key 的源行原样打到 stderr |
 | [BUG-882](BUG-882-outbound-consults-cap-50-drops-old-owner-answers-after-restart.md) | P1 | 调查中 | `outboundConsults` 持久只留最近 50 条——重启后旧 consult 的 owner-answer 被当「伪造通知」永久丢弃 |
-| [BUG-883](BUG-883-lease-renew-failure-swallowed-worker-reclaims-and-reruns-consult.md) | P1 | 调查中 | 续约失败被吞——租约过期后同一 worker 重新 claim 并重跑整轮 consult（双执行、首答丢弃） |
 | [BUG-885](BUG-885-outer-corrupt-bundle-blocked-codes-gap-inner-v3-hijacks-root.md) | P1 | 调查中 | BUG-837 修复残留——`blockedCodes` 只认 5 个 code，外层 schema 损坏的 bundle 仍被内层合法 v3 抢锚 |
 | [BUG-886](BUG-886-revoke-journal-id-grammar-mismatch-permanent-conflict.md) | P1 | 调查中 | revoke 日志的 record id 文法与记录读取面不一致——写进去的日志自己读不回来，revoke 永久卡在 conflict |
 | [BUG-887](BUG-887-archive-audit-lights-live-presented-via-dirslugs.md) | P1 | 调查中 | `applyAuditToLedger` 对 archive 的 `presented=true` 仍写 `dirSlugs[完整目录名]`，把同名 live 交付物直接点成 presented |
@@ -33,7 +31,6 @@
 | [BUG-891](BUG-891-ci-security-gates-only-unknown-id-runs-zero-gates-exit-0.md) | P1 | 调查中 | `ci-security-gates/run-gates.ts` 的 `--only` 不校验取值——未知/空 id → 0 闸 → `exit 0` PASS |
 | [BUG-892](BUG-892-hq-bucket3-self-session-cross-workspace-fallback.md) | P1 | 调查中 | HQ Bucket 3 的 `selfSessionId` 回退 `matches[0]` 会跨工作区投递采纳/拒绝命令——合法建议永远采纳不了 / 可能改错工作区 |
 | [BUG-893](BUG-893-duty-failed-reply-recorded-as-tier1-answered.md) | P1 | 调查中 | duty 的失败回复（timeout / blocked / error / empty）仍写成 `tier1-answered`——HQ 显示成「分身代答」并掩盖 diagnostic |
-| [BUG-894](BUG-894-hub-duty-epoch-switch-skips-recover-reruns-claimed-consult.md) | P1 | 调查中 | Hub 实例中途切换只重置 cursor、不再跑 `recover`——新 Hub 里 `claimed` 的 consult 租约到期后被重跑（重复执行） |
 | [BUG-895](BUG-895-guard-scan-multiline-it-and-nested-each-missed.md) | P1 | 调查中 | `bugGuards` / `guard-red-record` 只按单行扫 `it\|test\|describe`——多行 `it(` 与嵌套 `.each(...)` 的守卫声明完全漏检 |
 | [BUG-896](BUG-896-verifier-penalty-regex-cjk-word-boundary-dead.md) | P1 | 调查中 | verifier prompt 的「惩罚倍数」中文审计规则被 `\b` 废掉——`惩罚：扣 20 分` / `加权得分` / `扣 5 分` 全部 0 violations |
 
