@@ -16,6 +16,7 @@ import { HubStore } from '../../packages/company-pack/src/host/hub/hub-store.ts'
 import { startHubServer } from '../../packages/company-pack/src/host/hub/hub-server.ts'
 import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.ts'
 import { CONTAINER_ARTIFACT_CHECK_SCRIPT } from '../../tools/lib/dev/docker-verify.ts'
+import { openCompanyLogStream } from '../../tools/lib/dev/company-log.ts'
 import { missingHubBootstrapRoles, seedOrMergeNodeCollaboration } from '../../tools/lib/dev/team.ts'
 import {
   BROWSER_SESSION_CREDENTIAL_KEY,
@@ -528,5 +529,21 @@ describe('BUG-881：credentials YAML 解析失败不泄露源行', () => {
     expect(deepSeekApiKeyFromCredentialsText(malformed)).toBe('')
     expect(deepSeekApiKeyFromCredentialsText(`refs:\n  ${key}: real-key-123\n`)).toBe('real-key-123')
     expect(deepSeekApiKeyFromCredentialsText('not: [yaml')).toBe('')
+  })
+})
+
+// 负例留证 2026-12-21：BUG-876 —— company.ts 在 createWriteStream 后立刻 chmodSync（异步建文件，必 ENOENT）使 pnpm company 启动即崩。
+describe('BUG-876：dev company 启动日志流不再 chmod 异步未建文件', () => {
+  it('BUG-876：openCompanyLogStream 不抛 ENOENT，落盘文件 0600', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'company-log-876-'))
+    try {
+      const { logPath, logStream } = openCompanyLogStream(dir, 'stamp')
+      await new Promise((resolve) => { logStream.once('open', resolve); setTimeout(resolve, 200) })
+      logStream.end()
+      expect(existsSync(logPath)).toBe(true)
+      expect(statSync(logPath).mode & 0o777).toBe(0o600)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 })

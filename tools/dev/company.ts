@@ -11,10 +11,9 @@
 // 差异表与允许差异 = docs/guides/dev-product-parity.md；本文件只做：定位、pack/add、exec。
 // 不建 profile 之外的写操作（缺 profile 时才用 web 模板初始化）、不写 profile patch、不问 workspace。
 import { spawn, spawnSync, type SpawnSyncOptionsWithBufferEncoding } from 'node:child_process'
+import { openCompanyLogStream } from '../lib/dev/company-log.ts'
 import { createHash } from 'node:crypto'
 import {
-  chmodSync,
-  createWriteStream,
   existsSync,
   lstatSync,
   mkdirSync,
@@ -331,11 +330,9 @@ if (args.includes('--install-only')) {
 // 启动输出同时落盘：起窗崩溃时不再只剩终端（2026-11-03 R5-33）。
 // 日志写 redact 后的文本（token URL 会被替换）；终端仍显示原文。
 const logDir = join(root, 'runtime/web-logs')
-mkdirSync(logDir, { recursive: true })
 const stamp = new Date().toISOString().replace(/[:.]/g, '-')
-const logPath = join(logDir, `company-${stamp}.log`)
-const logStream = createWriteStream(logPath, { flags: 'a', mode: 0o600 })
-chmodSync(logPath, 0o600)
+// BUG-876：createWriteStream 异步建文件，不能立刻 chmodSync（ENOENT）——交给 mode: 0o600。
+const { logPath, logStream } = openCompanyLogStream(logDir, stamp)
 console.log(`company(dev): 启动日志 → ${logPath}（含运行输出，token 已脱敏；勿提交）`)
 const child = spawn(process.execPath, [cli, '--profile', 'company', ...launcherArgs, '--', ...childArgs], {
   cwd: workspace,

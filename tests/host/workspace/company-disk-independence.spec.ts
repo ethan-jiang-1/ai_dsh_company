@@ -17,9 +17,11 @@ import { teamDiskProblems } from '../../../packages/company-pack/src/host/compan
 const root = realpathSync(mkdtempSync(join(tmpdir(), 'company-disk-independence-')))
 afterAll(() => { rmSync(root, { recursive: true, force: true }) })
 
+const VALID_MANIFEST = { v: 3, id: 'test', createdAt: '2026-12-21T00:00:00.000Z', pack: { name: 'dsh-company-pack', version: '0.14.1' }, runBundle: { schema: 1 } }
+
 function withBundle(path: string): string {
   mkdirSync(join(path, '.dsh-company', 'kb'), { recursive: true })
-  writeFileSync(join(path, '.dsh-company', 'bundle.json'), JSON.stringify({ v: 3, id: 'test' }))
+  writeFileSync(join(path, '.dsh-company', 'bundle.json'), JSON.stringify(VALID_MANIFEST))
   return path
 }
 
@@ -65,12 +67,12 @@ describe('companyDiskIndependenceProblem (BUG-757)', () => {
 
     const bundleOnlyDisk = join(root, 'bundle-only-disk')
     mkdirSync(join(bundleOnlyDisk, '.dsh-company'), { recursive: true })
-    writeFileSync(join(bundleOnlyDisk, '.dsh-company', 'bundle.json'), JSON.stringify({ v: 3, id: 'test' }))
+    writeFileSync(join(bundleOnlyDisk, '.dsh-company', 'bundle.json'), JSON.stringify(VALID_MANIFEST))
     expect(companyDiskIndependenceProblem({ disk: bundleOnlyDisk })).toBeUndefined()
 
     const bundleOnlyParent = join(root, 'bundle-only-parent')
     mkdirSync(join(bundleOnlyParent, '.dsh-company'), { recursive: true })
-    writeFileSync(join(bundleOnlyParent, '.dsh-company', 'bundle.json'), JSON.stringify({ v: 3, id: 'test' }))
+    writeFileSync(join(bundleOnlyParent, '.dsh-company', 'bundle.json'), JSON.stringify(VALID_MANIFEST))
     const child = withBundle(join(bundleOnlyParent, 'child'))
     expect(companyDiskIndependenceProblem({ disk: child })).toBeUndefined()
   })

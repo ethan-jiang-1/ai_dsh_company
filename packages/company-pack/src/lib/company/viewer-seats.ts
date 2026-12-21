@@ -46,8 +46,9 @@ export function viewerSeatsFromCollaboration(raw: string | undefined | null): Vi
   const seats: ViewerSeat[] = ROLE_IDS.map((role) => {
     if (role === self) return { role, position: 'self' }
     const entry = parsed.value.seats[role]
-    if (entry?.mode === 'remote' && entry.node !== undefined && entry.url !== undefined) {
-      return { role, position: 'remote', node: entry.node, url: entry.url }
+    // BUG-889：Hub 席位可无 url（BUG-860 后合法）；按 mode 判 remote，url 可选。
+    if (entry?.mode === 'remote' && entry.node !== undefined) {
+      return { role, position: 'remote', node: entry.node, ...(entry.url === undefined ? {} : { url: entry.url }) }
     }
     if (entry === undefined) return { role, position: 'unlisted' }
     return { role, position: 'local' }

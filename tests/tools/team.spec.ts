@@ -19,6 +19,7 @@ import {
   parseTeamRoles,
   teamLauncherCommandMatches,
   teamLauncherCommandBaseMatches,
+  teamNodeCommandMatches,
   TEAM_DUTY_WORKSPACE_DIRNAME,
   TEAM_COMPANY_ROLE_IDS,
   teamNodeLayout,
@@ -234,5 +235,15 @@ describe('BUG-865：team launcher base 精确匹配', () => {
     const line = `node ${join(ROOT, 'tools/dev/team.ts')} --base ${join(ROOT, 'runtime/e2e/team-a')} --roles ceo,cfo`
     expect(teamLauncherCommandBaseMatches(line, join(ROOT, 'runtime/e2e/team-a'), join(ROOT, 'runtime/e2e/team-sim'))).toBe(true)
     expect(teamLauncherCommandBaseMatches(line, join(ROOT, 'runtime/e2e/team-b'), join(ROOT, 'runtime/e2e/team-sim'))).toBe(false)
+  })
+})
+
+// 负例留证 2026-12-21：BUG-877 —— ps 身份正则 (?:^|[\/]) 漏了空格：相对 argv 的 launcher 与 node 子进程都匹配不到。
+describe('BUG-877：相对 argv 的 ps 身份匹配', () => {
+  it('BUG-877：teamLauncherCommandMatches 与 teamNodeCommandMatches 接受空格前的相对路径', () => {
+    expect(teamLauncherCommandMatches('node --require /app/node_modules/tsx/dist/preflight.cjs --import file:///app/node_modules/tsx/dist/loader.mjs tools/dev/team.ts --base /x')).toBe(true)
+    expect(teamLauncherCommandMatches('node /repo/tools/dev/team.ts --base /x')).toBe(true)
+    expect(teamNodeCommandMatches('node --import tsx/esm vendor/dsh/apps/cli/src/bin.ts --profile company -- --port 45678 --no-open', 45678)).toBe(true)
+    expect(teamNodeCommandMatches('node --import tsx/esm vendor/dsh/apps/cli/src/bin.ts --profile company -- --port 45678 --no-open', 45679)).toBe(false)
   })
 })

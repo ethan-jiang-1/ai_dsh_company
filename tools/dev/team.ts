@@ -18,6 +18,7 @@ import {
   teamChildEnvironment,
   teamCollaboration,
   teamLauncherCommandBaseMatches,
+  teamNodeCommandMatches,
   teamNodeLayout,
   teamNodePresetPatch,
   type TeamHubConfig,
@@ -344,9 +345,7 @@ function launcherOwnsBase(pid: number, base: string): boolean {
 function teamNodeProcessMatches(pid: number, port: number): boolean {
   const ps = spawnSync('ps', ['-p', String(pid), '-o', 'command='], { encoding: 'utf8' })
   if (ps.status !== 0) return false
-  const command = ps.stdout
-  return /(?:^|[\\/])vendor[\\/]dsh[\\/]apps[\\/]cli[\\/]src[\\/]bin\.ts(?:\s|$)/u.test(command)
-    && new RegExp(`(?:^|\\s)--port\\s+${String(port)}(?:\\s|$)`, 'u').test(command)
+  return teamNodeCommandMatches(ps.stdout, port)
 }
 
 async function stopOrphanTeamNodes(manifestText: string): Promise<void> {

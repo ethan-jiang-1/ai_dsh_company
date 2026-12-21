@@ -64,3 +64,20 @@ describe('Scenario: 每节点公司 preset 隔离', () => {
     expect(companyPresetIsolationProblem('cfo', [{ id: 'cfo', broken: 'x' }], 'cfo')).toMatch(/broken/)
   })
 })
+
+// 负例留证 2026-12-21：BUG-889 —— BUG-860 后 Hub 席位可无 url，viewerSeatsFromCollaboration 仍把无 url 的 remote 当 local。
+describe('BUG-889：无 url 的 remote 席位仍为 remote', () => {
+  it('BUG-889：remote 无 url 不再落到 local；有 url 的 remote 不回归', () => {
+    const read = viewerSeatsFromCollaboration(JSON.stringify({
+      enabled: true, self: 'ceo', seats: { 'vp-eng': { mode: 'remote', node: 'node-b' } },
+      hub: { url: 'http://hub.local:3000', companyId: 'c1' },
+    }))
+    expect(read.ok).toBe(true)
+    if (!read.ok) return
+    expect(read.value.seats.find(seat => seat.role === 'vp-eng')?.position).toBe('remote')
+    const withUrl = viewerSeatsFromCollaboration(enabled('ceo', { 'vp-eng': { mode: 'remote', node: 'node-b', url: 'http://h:1' } }))
+    expect(withUrl.ok).toBe(true)
+    if (!withUrl.ok) return
+    expect(withUrl.value.seats.find(seat => seat.role === 'vp-eng')?.position).toBe('remote')
+  })
+})

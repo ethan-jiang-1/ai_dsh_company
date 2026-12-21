@@ -22,6 +22,7 @@
 import { dirname, join } from 'node:path'
 import { isInside, plainFileProblem, readFileInsideState } from '../fs/safe-file.ts'
 import { validateBundleManifestValue } from '../run-bundle/bundle-manifest-check.ts'
+import { currentPackMetadata } from '../run-bundle/bundle-manifest.ts'
 import { canonicalPath, hasSafeCompanyRoot } from '../run-bundle/paths.ts'
 import { isDangerousRoot } from './dangerous-roots.ts'
 
@@ -42,10 +43,11 @@ function isUnsupportedOrUnparseableBundle(root: string): boolean {
   if (read.kind !== 'text') return read.kind !== 'missing'
   try {
     const parsed: unknown = JSON.parse(read.text)
-    const validation = validateBundleManifestValue(parsed)
-    const blockedCodes = new Set(['not-object', 'bad-version', 'unsupported-version', 'unsupported-exact-version', 'bad-id'])
+    // BUG-885：与 bundle-manifest.ts / safe-file.ts 同一判据——任何 !ok 且非 legacy 的 manifest 都是受阻根
+    //（旧 blockedCodes 只认 5 个 code，missing-created-at / missing-pack / bad-run-bundle / pack-mismatch 漏）。
+    const validation = validateBundleManifestValue(parsed, currentPackMetadata())
     return validation.unsupportedVersion !== undefined
-      || (!validation.ok && validation.legacyVersion == null && validation.code != null && blockedCodes.has(validation.code))
+      || (!validation.ok && validation.legacyVersion === undefined)
   } catch {
     return true
   }

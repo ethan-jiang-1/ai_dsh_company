@@ -31,7 +31,8 @@ export function parseTeamRoles(value: string | undefined): string[] {
 
 /** True when a process command line is the dev:team launcher (never a window/other tsx script). */
 export function teamLauncherCommandMatches(commandLine: string): boolean {
-  return /(?:^|[\\/])tools[\\/]dev[\\/]team\.ts(?:\s|$)/u.test(commandLine)
+  // BUG-877：真实 argv 里 `tools/dev/team.ts` 前面是空格（相对路径），分隔符集要含 \s。
+  return /(?:^|[\\/\s])tools[\\/]dev[\\/]team\.ts(?:\s|$)/u.test(commandLine)
 }
 
 
@@ -335,4 +336,11 @@ export function teamNodePresetPatch(self: string): string {
     lines.push(`- id: preset-${role}`, '  disabled: true')
   }
   return `${lines.join('\n')}\n`
+}
+
+
+/** BUG-877：dev:team node 子进程的命令行匹配（真实 argv 是相对 `vendor/...`，前面是空格）。 */
+export function teamNodeCommandMatches(commandLine: string, port: number): boolean {
+  return /(?:^|[\\/\s])vendor[\\/]dsh[\\/]apps[\\/]cli[\\/]src[\\/]bin\.ts(?:\s|$)/u.test(commandLine)
+    && new RegExp(`(?:^|\\s)--port\\s+${String(port)}(?:\\s|$)`, 'u').test(commandLine)
 }

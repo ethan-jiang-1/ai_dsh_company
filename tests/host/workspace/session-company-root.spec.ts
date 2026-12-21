@@ -150,3 +150,25 @@ describe('BUG-837：外层 Schema 损坏或非普通 bundle.json 仍阻止内层
     expect(resolveCompanySessionRoot({ cwd: child }).root).toBe(outer)
   })
 })
+
+// 负例留证 2026-12-21：BUG-885 —— blockedCodes 只认 5 个 code，missing-created-at / missing-pack /
+// bad-run-bundle / pack-mismatch 的外层损坏 bundle 仍被内层合法 v3 抢锚。
+describe('BUG-885：外层 schema 损坏（缺失字段）与 pack-mismatch 仍阻止内层改锚', () => {
+  it('BUG-885：missing-createdAt / bad-createdAt / missing-pack / bad-run-bundle / pack-mismatch 都锚回外层', () => {
+    const validPack = { name: 'dsh-company-pack', version: '0.14.1' }
+    const manifests = [
+      ['missing-createdAt', { v: 3, id: 'ok' }],
+      ['bad-createdAt', { v: 3, id: 'ok', createdAt: 'yesterday', pack: validPack, runBundle: { schema: 1 } }],
+      ['missing-pack', { v: 3, id: 'ok', createdAt: '2026-01-01T00:00:00.000Z', runBundle: { schema: 1 } }],
+      ['bad-run-bundle', { v: 3, id: 'ok', createdAt: '2026-01-01T00:00:00.000Z', pack: validPack, runBundle: { schema: 2 } }],
+      ['pack-mismatch', { v: 3, id: 'ok', createdAt: '2026-01-01T00:00:00.000Z', pack: { name: 'other-pack', version: '1.0.0' }, runBundle: { schema: 1 } }],
+    ] as const
+    for (const [label, manifest] of manifests) {
+      const outer = makeDir(join(root, `bug885-${label}`))
+      makeDir(join(outer, '.dsh-company'))
+      writeFileSync(join(outer, '.dsh-company/bundle.json'), JSON.stringify(manifest))
+      const child = withBundle(join(outer, 'child'))
+      expect(resolveCompanySessionRoot({ cwd: child }).root, label).toBe(outer)
+    }
+  })
+})

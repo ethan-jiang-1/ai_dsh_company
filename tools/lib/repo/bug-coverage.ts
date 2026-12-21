@@ -173,10 +173,40 @@ function insideStringLiteral(prefix: string): boolean {
   return quotes % 2 === 1
 }
 
+/** 取调用第一个实参（标题）：字符串字面量原样；非字面量则读到顶层 `,` / `)`。 */
+function firstArgumentTitle(text: string, openIndex: number): string {
+  let i = openIndex + 1
+  while (i < text.length && /\s/.test(text[i] ?? '')) i += 1
+  const quote = text[i]
+  if (quote === "'" || quote === '"' || quote === '`') {
+    let out = ''
+    for (i += 1; i < text.length; i += 1) {
+      const ch = text[i] ?? ''
+      if (ch === '\\') { out += text[i + 1] ?? ''; i += 1; continue }
+      if (ch === quote) break
+      out += ch
+    }
+    return out
+  }
+  let out = ''
+  let depth = 0
+  for (; i < text.length; i += 1) {
+    const ch = text[i] ?? ''
+    if (ch === '(' || ch === '[' || ch === '{') depth += 1
+    else if (ch === ')' || ch === ']' || ch === '}') {
+      if (depth === 0) break
+      depth -= 1
+    }
+    if (ch === ',' && depth === 0) break
+    out += ch
+  }
+  return out
+}
+
 /**
  * 具名守卫：it/test/describe 调用里的 BUG-nnn → 去重排序后的守卫文件路径（不锁 `:line` 防尾税）。
  * BUG-895：标题可跨行（`it(\n 'BUG-121 …'`），`.each(...)` 的参数可含嵌套括号（`cases.map(c => c)`）——
- * 不能按单行正则扫；这里用括号配平 + 第一个字符串字面量（标题）判。
+ * 不能按单行正则扫；这里用括号配平 + 第一个实参（标题）判。
  */
 export function bugGuards(root: string): Map<string, string[]> {
   const byId = new Map<string, Set<string>>()
@@ -186,13 +216,12 @@ export function bugGuards(root: string): Map<string, string[]> {
     const lines = text.split('\n')
     let lineStart = 0
     for (const line of lines) {
-      const lineEnd = lineStart + line.length
       if (!/^\s*(?:\/\/|\*)/.test(line)) {
         const callRe = /\b(?:it|test|describe)\b/g
         for (let match = callRe.exec(line); match !== null; match = callRe.exec(line)) {
           if (insideStringLiteral(line.slice(0, match.index))) continue
           let cursor = lineStart + match.index + match[0].length
-          // 跳过可嵌套的 .each(...) 链
+          // 跳过可嵌套的 .each(...) 链（括号配平）
           let ok = true
           for (;;) {
             const rest = text.slice(cursor)
@@ -207,11 +236,7 @@ export function bugGuards(root: string): Map<string, string[]> {
           const paren = /^\s*\(/.exec(text.slice(cursor))
           if (paren === null) continue
           const open = cursor + paren[0].length - 1
-          const close = matchingParen(text, open)
-          if (close === -1) continue
-          const arg = text.slice(open + 1, close)
-          const literal = /^\s*(['"`])([\s\S]*?)\1/.exec(arg)
-          const title = literal?.[2] ?? arg
+          const title = firstArgumentTitle(text, open)
           for (const idMatch of title.matchAll(/BUG-(\d{3,})(?!\d)/g)) {
             const id = String(Number(idMatch[1])).padStart(3, '0')
             let files = byId.get(id)
@@ -223,7 +248,7 @@ export function bugGuards(root: string): Map<string, string[]> {
           }
         }
       }
-      lineStart = lineEnd + 1
+      lineStart += line.length + 1
     }
   }
   const guards = new Map<string, string[]>()
