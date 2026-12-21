@@ -179,8 +179,9 @@ try {
 }
 // BUG-667：本车道的前提是**独占** E2E home。另一个活着的 writer（并发的 E2E 车道）占着同一个 home 时，
 // pack 会停写公司数据（它自己会打印「另一个 writer 正在使用这个 home」），
-// 而角色 skills 冷读在 11 路并发下会被对端关连接——`FAIL vp-sales … fetch failed；cause=read ECONNRESET`，
 // 红的是环境而不是 preset。这里 fail-closed 并指名 pid。
+// 注：ECONNRESET 另有一个已修的独立成因——skills/list 的 11 路并发复用了空闲 keep-alive
+// 连接（见下方 companyRpc 的 connectionClose 注释）；两者不要混为一谈。
 const foreignWriter = readForeignWriterLease(home)
 if (foreignWriter !== null) {
   console.error(
