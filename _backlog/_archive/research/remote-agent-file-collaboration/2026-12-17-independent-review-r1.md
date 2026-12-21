@@ -5,7 +5,7 @@ intent: 以第二位独立评审身份复核 v3.0 正本与内审记录，用真
 
 # 独立评审 R1：方向对，内核太重；DSH 0.3.0 已经给了三条原生缝
 
-> **性质**：外部评审意见（**已并入 [v4.0 定稿](2026-12-17-final-unified-node-architecture.md)**；未决项按定稿 §8–§9 为准）。评审基线：`vendor/dsh` `dsh-v0.3.0-rc.2`（`3c8592f5417`）+ `packages/company-pack` `0.14.1`；全程零改 `vendor/dsh`、零改 company-pack。
+> **性质**：外部评审意见（**已并入 [v4.0 定稿](2026-12-17-final-unified-node-architecture.md)**；未决项按定稿 §8–§9 为准）。评审基线（历史）：`vendor/dsh` `dsh-v0.3.0-rc.2`（`3c8592f5417`）+ `packages/company-pack` `0.14.1`；全程零改 `vendor/dsh`、零改 company-pack。
 > **对照材料**：[v4.0 定稿](2026-12-17-final-unified-node-architecture.md) · [v3.0 正本（已被取代）](2026-12-16-dsh-030-unified-node-architecture.md) · [内审记录](2026-12-16-adversarial-stress-test-verdict.md) · [题名页](README.md)
 > **证据分级沿用 C6**：【源码】= 实读源码；【实验】= 本轮在本机用真 DSH 进程 + 真 company-pack 跑出的结果；【推断】= 有依据但未实测。
 >

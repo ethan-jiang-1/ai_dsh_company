@@ -9,7 +9,7 @@ intent: 将 v2.0 实证底座（去 Git、Node 24 SQLite/SSE Sync Hub、安全�
 
 > **阅读导引（先问题与人话，后源码契约）**：**§0** 先把「到底解决什么问题、期望的 `C1–C6` 硬约束是什么、为什么走写字楼常驻分身、现有 80% 怎么移过去（含 `2A vs 2B` 路径张力）」说透；**§1–§4** 讲清 Mac 单机开发流、合盖两档自主、四防线与上云差异；**§5–§8** 下沉完整源码级工程契约、已评估路线、`R1–R6` 待外部挑战议题、`D0–D6` 默认拍板项及分级实证底账。
 > **关联材料**：[调研题名页与冷启动简报](README.md) · [内部两轮红队与内审记录](2026-12-16-adversarial-stress-test-verdict.md) · [离线交互全景图解（HTML + SVG，当前为定稿版）](ux/unified-architecture-explainer.html)
-> **性质与状态声明**：本文基于 `vendor/dsh` **`dsh-v0.3.0-rc.2`**（`3c8592f5417a5cb74e52832ac656260f3a3b58ee`）与本仓 `packages/company-pack` **`0.14.1`** 推敲形成。内部两轮 10 路红队（v2.0 42 项 + v3.0 60 项 = 102 项）、8 组本地探针与内部黑盒盲审（v2/v3 `Round-3 PASS`）已构成**内部自洽基线**，但**当前仍停留在推敲打磨阶段（非最终定案，亦非改动运行时代码授权）**；正等待第二位外部独立架构师评审合议。全程严守 `vendor/dsh/` 零字节只读铁律。
+> **性质与状态声明**：本文基于（历史基线）`vendor/dsh` **`dsh-v0.3.0-rc.2`**（`3c8592f5417a5cb74e52832ac656260f3a3b58ee`）与本仓 `packages/company-pack` **`0.14.1`** 推敲形成。内部两轮 10 路红队（v2.0 42 项 + v3.0 60 项 = 102 项）、8 组本地探针与内部黑盒盲审（v2/v3 `Round-3 PASS`）已构成**内部自洽基线**，但**当前仍停留在推敲打磨阶段（非最终定案，亦非改动运行时代码授权）**；正等待第二位外部独立架构师评审合议。全程严守 `vendor/dsh/` 零字节只读铁律。
 
 ---
 
@@ -19,7 +19,7 @@ intent: 将 v2.0 实证底座（去 Git、Node 24 SQLite/SSE Sync Hub、安全�
 
 1. **我们到底要解决什么问题（起点与演化）**：
    - **起点现状**：【源码事实】本仓 [`packages/company-pack`](../../../packages/company-pack/src/README.md)（`0.14.1`）在单机上已经运行良好——含 `11` 个 preset（`6` 位高管 `ceo`/`cfo`/`coo`/`cmo`/`vp-eng`/`vp-sales` + `5` 个辅助角色）、制度手册与 [`seed.json`](../../../packages/company-pack/content/kb-setup/seed.json)（`17` 份公司档案）、私有培养体系（`<DSH_HOME>/company/methods/<role>/`）、Web 工作台以及 `prd-gate`/`workspace-fence` 等门禁；现行 [multi-human.md](../../../docs/contracts/multi-human.md) 支持「单机单 DSH Host + 共享盘 + 各自开根会话门」，但只是政策口头约定——同一台机器上无安全隔离、无跨进程写互斥、也无法跨设备/合盖使用。
-   - **演化脉络**：本题于 2026-12-13 在旧 pin `dsh-v0.2.2-rc.5` 开题；2026-12-14 因当时单机阻塞与上游 `0.3.0` 重构暂停；随仓升 pin 至 `dsh-v0.3.0-rc.2` 后重启。v1 初稿（嵌套 `.git` 共享仓 `X-07`）被 `Probe 1A` 证伪；v2.0（`X-09`：PC 当活跃节点 + 每次外发阻塞等人工点）升级为当前 **v3.0 候选方案**。
+   - **演化脉络**：本题于 2026-12-13 在旧 pin `dsh-v0.2.2-rc.5` 开题；2026-12-14 因当时单机阻塞与上游 `0.3.0` 重构暂停；当时随仓升 pin 至 `dsh-v0.3.0-rc.2` 后重启。v1 初稿（嵌套 `.git` 共享仓 `X-07`）被 `Probe 1A` 证伪；v2.0（`X-09`：PC 当活跃节点 + 每次外发阻塞等人工点）升级为当前 **v3.0 候选方案**。
    - **我们要同时满足的 6 条核心诉求**：
      1. **真隐私隔离的多人协作**：各角色私密草稿、日记、个人培养方法物理隔离，外部只能看主动公开的 `interface.md`、授权共享交付物与有权限往来的信件；
      2. **常驻分身 + 个人电脑只作遥控器**：分身与多年培养沉淀 24×7 住在常驻节点里，换电脑、丢电脑或合盖都不失联、不丢沉淀；
@@ -300,7 +300,7 @@ Red Team `RT-V3-B` 实证点破：一旦没人点确认就回信，单纯靠 Pro
 
 1. **`R1` · 最小内核与反过度设计（能否再做减法？）**：
    - 当前候选方案包含：`Sync Hub`（`hub.sqlite` 10 张表 + SSE + 四端点 ACL + `wal_generation`）、端侧 `node-state.sqlite`（含 `wake_ledger`）、双根会话隔离、两档分流、`UnattendedEnvelope` + 因果链 DAG + `motionEpoch`、三层 mdast 剥图、HQ `MorningBriefingBoard` 与跨节点 `/cultivation enact`。
-   - **想听挑战**：站在 `dsh-v0.3.0-rc.2` 上，这套组件是否对首期上线偏重？哪几层可以进一步删薄（或合并进 DSH 已有原语），同时不失守隐私隔离与合盖两档诉求？
+   - **想听挑战**：站在历史基线 `dsh-v0.3.0-rc.2` 上，这套组件是否对首期上线偏重？哪几层可以进一步删薄（或合并进 DSH 已有原语），同时不失守隐私隔离与合盖两档诉求？
 2. **`R2` · `layoutVersion: 2` 路径映射张力（`方案 2A` vs `方案 2B` 怎么选？）**：
    - 本轮自审发现：`presets/`（`28` 文件 / `143` 处）与 `content/`（`26` 文件 / `113` 处）硬编码了 `.dsh-company/kb/...`、`.dsh-company/kb/<role>/journal/` 与 `.dsh-company/deliverables/<slug>/drafts/<role>.md`，且 `ceo` 人设余 `0 B`、`vp-eng` 真实常驻仅余 `399 B`。
    - **想听挑战**：是按 **方案 `2A`**（物理拆 `private/` + `shared/`，同步改写 `content/` 路径说明而不挤爆角色人设）更稳，还是按 **方案 `2B`**（保留 `.dsh-company/` 原位路径 + 由 `resolveCompanyLayout` 路径归属表执行分权与同步）在迁移成本与安全性上综合更优？

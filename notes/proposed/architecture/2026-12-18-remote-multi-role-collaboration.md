@@ -4,7 +4,7 @@ Status: proposed
 
 > 批准：用户 2026-12-18 指令（“你这个plan有了，那就要准备落地这个plan吧。Setup goal按照这个repo的流程推进……”）。
 > 批准范围：[执行计划](../../../_backlog/_archive/research/remote-agent-file-collaboration/2026-12-18-execution-plan.md)、[问题卡](../../../_backlog/_archive/settled_issues/2026-12-17-remote-multi-role-collaboration.md) 与 [v4.0 定稿](../../../_backlog/_archive/research/remote-agent-file-collaboration/2026-12-17-final-unified-node-architecture.md) §11。未决项按执行计划 §4 停在对应门。
-> 基准：`vendor/dsh` `dsh-v0.3.0-rc.2`（钉 SHA，只读）；`packages/company-pack` `0.14.1`；[S1 验证](../../../_backlog/_archive/research/remote-agent-file-collaboration/2026-12-17-s1-verification.md)；[UX 重想](../../../_backlog/_archive/research/remote-agent-file-collaboration/2026-12-17-multi-node-ux-rethink.md)。
+> 批准时基准（历史）：`vendor/dsh` `dsh-v0.3.0-rc.2`（钉 SHA，只读）；`packages/company-pack` `0.14.1`；[S1 验证](../../../_backlog/_archive/research/remote-agent-file-collaboration/2026-12-17-s1-verification.md)；[UX 重想](../../../_backlog/_archive/research/remote-agent-file-collaboration/2026-12-17-multi-node-ux-rethink.md)。
 
 ## 问题
 

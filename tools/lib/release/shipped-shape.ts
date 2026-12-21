@@ -630,7 +630,7 @@ export function sanitizePackage({ dir, shippedReadme }: { dir: string; shippedRe
   ]
   pkg.peerDependencies = {
     ...(pkg.peerDependencies ?? {}),
-    '@deepseek-ai/dsh-client-ui-primitives': '^0.3.0-rc.2',
+    '@deepseek-ai/dsh-client-ui-primitives': '^0.3.0-rc.4',
   }
   pkg.dsh = pkg.dsh ?? {}
   const rawExistingInject = pkg.dsh.client?.inject

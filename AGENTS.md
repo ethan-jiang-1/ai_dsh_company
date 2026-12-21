@@ -64,4 +64,4 @@ source tools/dev/env.sh && tsx checks/lanes/preset.entry.ts  # preset 真挂载�
 
 ## vendor 簿记
 
-- upstream `https://github.com/deepseek-ai/deepseek-harness.git`；当前钉住：tag `dsh-v0.3.0-rc.2` = `3c8592f5417a5cb74e52832ac656260f3a3b58ee`。`_digested/` 为仓外审计资料，不随 pin 同步：基线可能落后于当前 pin，机制以 `vendor/dsh/` 为准（口径见 [external](./docs/reference/external.md)）。
+- upstream `https://github.com/deepseek-ai/deepseek-harness.git`；当前钉住：tag `dsh-v0.3.0-rc.4` = `22a53e17f6b4c38096bfa655da76c46f2f9887b3`。`_digested/` 为仓外审计资料，不随 pin 同步：基线可能落后于当前 pin，机制以 `vendor/dsh/` 为准（口径见 [external](./docs/reference/external.md)）。
