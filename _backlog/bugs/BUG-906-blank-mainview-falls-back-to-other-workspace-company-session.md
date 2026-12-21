@@ -1,0 +1,52 @@
+---
+status: 调查中
+severity: P2
+opened: 2026-12-21
+---
+# BUG-906：blank mainView 被候选过滤后 pickCompanySessionTarget 回落到另一工作区的公司会话——当前工作区锚点被丢掉
+
+> 严重级别：P2（次要）｜发现：2026-12-21｜状态：调查中
+>
+> **留痕**：（待修复归档时填写：`Note <notes/ 下真实路径>` ｜ `commit <sha>` ｜ `none — 理由`）
+
+## 症状
+打开一个新的空白会话（`blank: true`, `retainedBy.mainView > 0`, cwd=/ws2）后，`pickCompanySessionTarget` 的 candidates 把 blank 过滤掉 → mainView 分支落空 → 走 defaultWorkspaceId（w1）匹配，返回 w1 的旧公司会话 a。HQ 的身份锚点于是从当前工作区（ws2）跳到另一工作区（ws1）。
+
+## 运行面
+`client`（`packages/company-pack/src/client/contract/workspace-text.ts:490-535`；调用 `client/ux/register-s3-ux.ts:222`、`client/index.ts:492`）。
+
+## 复现
+```sh
+node --import tsx/esm --input-type=module <<'EOF'
+import { pickCompanySessionTarget } from './packages/company-pack/src/client/contract/workspace-text.ts'
+const snap = { byId: {
+  a: { id: 'a', cwd: '/ws1', projectionValues: { agentPreset: 'ceo' }, updatedAt: 1 },
+  b: { id: 'b', cwd: '/ws2', blank: true, retainedBy: { mainView: 1 }, projectionValues: { agentPreset: 'ceo' }, updatedAt: 2 },
+}, projectionsBySession: {} }
+const ws = { defaultWorkspaceId: 'w1', items: [
+  { workspaceId: 'w1', path: '/ws1', sessionIds: ['a'] }, { workspaceId: 'w2', path: '/ws2', sessionIds: ['b'] },
+] }
+console.log('picked =', pickCompanySessionTarget(snap, ws)?.id)
+EOF
+```
+实跑输出：
+```text
+picked = a
+```
+
+## 根因与证据
+- `packages/company-pack/src/client/contract/workspace-text.ts:520-535`：candidates 先 `.filter(... s.blank !== true ...)`，之后 `const mainView = candidates.find(s => (s.retainedBy?.mainView ?? 0) > 0)` —— blank mainView 已被过滤，mainView 分支永远找不到它。
+- 之后 `preferredWs`（defaultWorkspaceId）匹配返回 w1 的 `a` → 跨工作区锚点。
+- 调用点 `client/ux/register-s3-ux.ts:222`（openRoleProfile）、`client/index.ts:492`（currentSessionId）。
+
+## 失败类与同类排查
+- 失败类：[failure classes](../../tests/failure-classes.md) `#9`（client UI）与 `#1`（纯逻辑）。
+
+- 同类排查：BUG-844 的修复要求 mainView 不得绕过 blank/非公司过滤；这里过滤之后没有「blank mainView 是当前工作区」的补偿支。`activeMainRootId`（company-hq.tsx:965-973）对 mainView 只看 retainedBy、不看 blank。
+
+## 修复方案与范围
+- 根因方向（本轮只报不修，暂不动代码）：在过滤前记下 mainView 的 cwd，作为「当前工作区」优先；或在 blank mainView 存在时不回落到别的 cwd 的会话。补「blank mainView + 另一工作区有公司会话 → 不跨区锚定」的 spec。
+- 材料性（[policy.md §P1-B](../../docs/policy.md#p1-b-缺陷材料性与修复自授权边界唯一定义家)）：**否（边界修复型）**。
+
+## 已修判定
+- 上述复现不再返回 `a`（返回 undefined 或同 cwd 的合法候选）；无 blank mainView 时原优先级不回归。
