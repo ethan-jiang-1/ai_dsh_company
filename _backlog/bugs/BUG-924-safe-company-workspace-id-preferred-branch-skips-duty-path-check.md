@@ -12,7 +12,7 @@ opened: 2026-12-21
 ## 症状
 `safeCompanyWorkspaceId(items, preferred)` 的契约（BUG-845）是「HQ/侧栏新建会话只许落到真实 owner 工作区；duty-workspace 绝不能成为新建普通会话的落点」。但 `preferred` 分支只做 `isDutyPath(preferred)`——从不按 `workspaceId` 回查 `items[].path`。DSH 的 `WorkspaceView.workspaceId` 是生成的 WorkspaceId，与 `path` 是两个独立字段（`vendor/dsh/packages/extensions/cordis-host-runner/src/api-catalog.ts:14293-14295` 的 `WorkspaceView`）。因此传 duty-workspace 的 **workspaceId**（不是 path）时守卫放行、返回该 id；只有传 duty path 或走 fallback 循环时才认得出。实跑：`preferred='ws-duty-1'`（其 path 是 `.../duty-workspace`）→ 返回 `"ws-duty-1"`（应回退 `"ws-owner-1"` / undefined）。
 
-调用面：`client/index.ts:515-536` 的 `startRoleSession(roleId, sessionId)` 由 `sessionId` 反查 workspaceId（`wsSnapshot.items.find(item => item.sessionIds.includes(sessionId))?.workspaceId`）→ `safeCompanyWorkspaceId(wsSnapshot?.items, workspaceId)` → `scoped.uiWorkspace.startSession(safeWorkspaceId, { agentPreset: roleId })`；`company-resources.tsx:1011` 的 `startRoleSession(roleId, scopedSessionId)` 传的是当前会话。当前会话是 duty-* 会话（用户可在侧栏打开 duty 会话）时，反查到的 workspaceId 正是 duty-workspace 的 id → 守卫放行 → 新建会话落进 duty-workspace。
+**可达链（补证，r3d 实跑 `runtime/tmp/round3d/r3d-duty-reach.ts`）**：duty-* 会话挂在 duty-workspace 的 `sessionIds` 里、在侧栏可见可开（`host/company-node/duty-agent.ts:129-139` 的 workspaceRegistry.create + attachSession，`agentPreset = identity.self`）→ 公司 `@role` 芯片在该会话里可交互（`client/ux/company-user-text.tsx:146-158` 只判 `isRoleId(preset)`，`:237-239` 把当前会话 id 传给 `openRole(roleId, sessionId)`）→ `client/index.ts:451-455` 生成 `companyRoleAddress`（`dsh-resource://company-role/ceo?session=duty-…`）→ `company-resources.tsx:1386` 的 `activeSid = target.sessionId ?? deps.currentSessionId()`、`:1435` 回填、`:979` 的 `scopedSessionId` = duty id → `:1011` `startRoleSession(roleId, scopedSessionId)` → `client/index.ts:515-536` 由 duty session 反查 workspaceId = duty-workspace 的 id → `safeCompanyWorkspaceId(wsSnapshot?.items, workspaceId)` 的 preferred 分支原样返回 → `:539-542` `scoped.uiWorkspace.startSession(safeWorkspaceId, { agentPreset: roleId })` → 新普通会话落进 duty-workspace。对照 `pickCompanySessionTarget` 那条路被 duty 过滤（`:499-501`），不是入口。
 
 ## 运行面
 `client`（`packages/company-pack/src/client/contract/workspace-text.ts:590-602`；调用 `client/index.ts:515-536`、`client/ux/company-resources.tsx:1011`、`client/ux/register-s3-ux.ts:204-214`）。
@@ -44,7 +44,7 @@ no preferred -> "ws-owner-1"
 
 ## 失败类与同类排查
 - 失败类：[failure classes](../../tests/failure-classes.md) `#9`（client UI / 路由目标）与 `#10`（配置 / profile / 组合）。
-- 同类排查：同函数 fallback 循环已按 `item.path` / `item.workspaceId` 双查；缺口只在 `preferred` 提前返回分支。已修 BUG-845 修的是 `startSession(undefined, …)` 落到 `currentWorkspaceId ?? recent` 的路径，这一条是「有 workspaceId 时守卫误放行」的另一入口。`filterLivePendingByWorkspace` 的 duty 豁免（BUG-828）不涉此；`pickCompanySessionTarget` 的 duty 过滤（BUG-812）不涉此。
+- 同类排查：同函数 fallback 循环已按 `item.path` / `item.workspaceId` 双查；缺口只在 `preferred` 提前返回分支。`company-user-text.tsx` 的 @role 芯片只判 isRoleId（duty 会话里也生效）——入口。已修 BUG-845 修的是 `startSession(undefined, …)` 落到 `currentWorkspaceId ?? recent` 的路径，这一条是「有 workspaceId 时守卫误放行」的另一入口。`filterLivePendingByWorkspace` 的 duty 豁免（BUG-828）不涉此；`pickCompanySessionTarget` 的 duty 过滤（BUG-812）不涉此。
 
 ## 修复方案与范围
 - 根因方向（本轮只报不修，暂不动代码）：`preferred` 分支也要在 `items` 里按 `workspaceId` 找到对应项并检查其 `path`（找不到时不得直接返回）；或统一走 fallback 循环的同一判据。补「preferred= duty workspaceId → 不返回它」的 spec。
@@ -52,3 +52,4 @@ no preferred -> "ws-owner-1"
 
 ## 已修判定
 - 上面复现第一行不再返回 `"ws-duty-1"`（回退 `"ws-owner-1"` / undefined）；传 duty path 与无 preferred 的既有行为不回归。
+- 端到端：duty 会话里点 @role 芯片 → 角色档案 → 「开始会话」不得落进 duty-workspace。

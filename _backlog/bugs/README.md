@@ -23,16 +23,16 @@
 | [BUG-899](BUG-899-company-frames-drop-follow-snapshot-hasmore.md) | P1 | 调查中 | companyFrames 丢 follow 快照 hasMore——窗口外审批/问询静默消失 |
 | [BUG-900](BUG-900-requirements-check-layers-split-diverges-from-validate-product-type-layers.md) | P1 | 调查中 | layers 空白/分号：validateProductTypeLayers 过、checkRequirements 判未知层 |
 | [BUG-901](BUG-901-prd-check-source-quoted-flow-list-diverges-from-requirements-check.md) | P1 | 调查中 | source 引号 flow 列表：/req check 过、/prd check 判红 |
-| [BUG-902](BUG-902-prd-check-accepts-legacy-verification-enum-on-headings-prd.md) | P2 | 调查中 | headings PRD 接受旧 verification 的 demo/review 枚举 |
+| [BUG-902](BUG-902-prd-check-accepts-legacy-verification-enum-on-headings-prd.md) | P1 | 调查中 | headings PRD 接受旧 verification 的 demo/review 枚举 |
 | [BUG-903](BUG-903-bound-collaboration-inbox-excludes-seen-notice-ids-from-byte-budget.md) | P2 | 调查中 | boundCollaborationInbox 字节预算漏 seenNoticeIds/outboundConsults |
 | [BUG-904](BUG-904-derive-four-buckets-needs-owner-duplicates-with-attention-question.md) | P2 | 调查中 | 同 duty ≥2 needs-owner + question → 三行重复、actionableCount 多算 |
 | [BUG-905](BUG-905-pick-self-seat-session-returns-undefined-for-cwd-less-match.md) | P2 | 调查中 | pickSelfSeatSession 在 self 行 cwd 缺失时返回 undefined |
-| [BUG-906](BUG-906-blank-mainview-falls-back-to-other-workspace-company-session.md) | P2 | 调查中 | blank mainView 被过滤后回落到另一工作区的公司会话 |
+| [BUG-906](BUG-906-blank-mainview-falls-back-to-other-workspace-company-session.md) | P1 | 调查中 | blank mainView 被过滤后回落到另一工作区的公司会话 |
 | [BUG-907](BUG-907-rotate-seats-credentials-lock-never-takes-over-dead-pid-stale-lock.md) | P1 | 调查中 | withCredentialsLockSync 不接管死 PID stale lock——rotate-seats 卡 5s 后失败 |
-| [BUG-908](BUG-908-hub-notice-outbox-dedupkey-reuses-stale-hub-url-entry.md) | P2 | 调查中 | hub-notice-outbox 同 dedupKey 换 hubUrl 仍保留旧 URL 条目 |
+| [BUG-908](BUG-908-hub-notice-outbox-dedupkey-reuses-stale-hub-url-entry.md) | P1 | 调查中 | hub-notice-outbox 同 dedupKey 换 hubUrl 仍保留旧 URL 条目 |
 | [BUG-909](BUG-909-shipped-shape-scrub-dev-paths-fail-open-on-unclosed-comment.md) | P1 | 调查中 | scrubDevPaths 未闭合 /* + 后文 */ 判成注释内、静默改写 |
 | [BUG-910](BUG-910-spec-duplicates-scans-only-spec-ts.md) | P1 | 调查中 | spec-duplicates 只扫 .spec.ts——.test.ts / .spec.tsx 复制不红 |
-| [BUG-911](BUG-911-classify-docker-impact-misses-container-entry-dependencies.md) | P2 | 调查中 | classifyDockerImpact 漏容器入口直接依赖（team.ts / repository-layout.ts） |
+| [BUG-911](BUG-911-classify-docker-impact-misses-container-entry-dependencies.md) | P1 | 调查中 | classifyDockerImpact 漏容器入口直接依赖（team.ts / repository-layout.ts） |
 | [BUG-912](BUG-912-startup-options-watch-keeps-watchers-when-workspace-becomes-unsyncable.md) | P2 | 调查中 | StartupOptionsWatch 不可同步时 early return 不 forget watcher |
 | [BUG-913](BUG-913-project-context-sessions-grandchild-of-archived-subagent-remains-candidate.md) | P2 | 调查中 | projectContextSessions 只查直接 parentId——已归档子代理的孙代仍在候选 |
 | [BUG-914](BUG-914-validate-delivery-rules-typeerror-on-null-document-rule.md) | P2 | 调查中 | validateDeliveryRules 遇 documents:{sow:null} 抛 TypeError |

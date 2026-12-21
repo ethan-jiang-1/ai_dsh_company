@@ -1,16 +1,18 @@
 ---
 status: 调查中
-severity: P2
+severity: P1
 opened: 2026-12-21
 ---
 # BUG-902：headings PRD 接受旧 json-ledger 专属 verification: demo|review——判据宽于模板合同
 
-> 严重级别：P2（次要）｜发现：2026-12-21｜状态：调查中
+> 严重级别：P1（重要）｜发现：2026-12-21｜状态：调查中
 >
 > **留痕**：（待修复归档时填写：`Note <notes/ 下真实路径>` ｜ `commit <sha>` ｜ `none — 理由`）
 
 ## 症状
 `content/templates/prd.md:67` 明写 headings PRD 的 `verification ∈ test | demonstration | analysis | inspection`；`prd-check.ts` 的 `VERIFICATIONS` 却包含 legacy 的 `demo`/`review`，且 `parsePrdHeadings` 的 verification 校验用同一数组。把模板的 `verification: test` 改成 `verification: demo`（或 `review`）→ `validateProductDocs` 仍返回 `ok: true`，`/prd check`、`prd-gate` 放行。
+
+> 复核定级（2026-12-21）：`/prd check` 的判据把旧 json-ledger 专属枚举（demo/review）当合法值 → 与模板合同冲突的判据盲区（第二轮口径「gate/判据盲区 = P1」）。
 
 ## 运行面
 `lib`（`packages/company-pack/src/lib/docs/prd-check.ts:313`、`:550-552`；合同 `packages/company-pack/content/templates/prd.md:67`）。
@@ -43,7 +45,7 @@ validateProductDocs(demo) ok = true
 
 ## 修复方案与范围
 - 根因方向（本轮只报不修，暂不动代码）：headings 校验用只含 4 个新值的集合，legacy 枚举仅用于 json-ledger 兼容层；补「headings PRD verification: demo → 红」的 spec。
-- 材料性（[policy.md §P1-B](../../docs/policy.md#p1-b-缺陷材料性与修复自授权边界唯一定义家)）：**否（判据宽放 / 枚举修复型）**。
+- 材料性（[policy.md §P1-B](../../docs/policy.md#p1-b-缺陷材料性与修复自授权边界唯一定义家)）：**是**。
 
 ## 已修判定
 - 上述复现 `validateProductDocs(demo) ok = false`；四个合法值仍通过。

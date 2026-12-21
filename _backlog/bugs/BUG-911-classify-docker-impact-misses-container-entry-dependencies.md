@@ -1,16 +1,18 @@
 ---
 status: 调查中
-severity: P2
+severity: P1
 opened: 2026-12-21
 ---
 # BUG-911：classifyDockerImpact 的 full globs 漏掉容器入口的直接依赖（team.ts / repository-layout.ts）——改它们不触发 docker 验证
 
-> 严重级别：P2（次要）｜发现：2026-12-21｜状态：调查中
+> 严重级别：P1（重要）｜发现：2026-12-21｜状态：调查中
 >
 > **留痕**：（待修复归档时填写：`Note <notes/ 下真实路径>` ｜ `commit <sha>` ｜ `none — 理由`）
 
 ## 症状
 `DOCKER_FULL_SURFACE_GLOBS` 只列 `tools/deploy/*` 与少数 root 文件，但容器入口 `tools/deploy/hub-entry.ts:12` / `node-entry.ts:23-24` 直接 import `tools/lib/dev/team.ts` 与 `tools/lib/core/repository-layout.ts`（`verify-docker.ts:15` 也 import repository-layout）。`classifyDockerImpact(['tools/lib/dev/team.ts'])` → tier none；改这两个文件不会触发 docker 验证/pre-push 提醒。
+
+> 复核定级（2026-12-21）：容器入口直接依赖改动不触发 docker 验证（CI path filter 盲区）→ 门禁假绿（第二轮口径 gate 盲区 = P1）。
 
 ## 运行面
 `tooling`（`tools/lib/dev/docker-verify.ts:30-55`；`checks/pre-push-surfaces.ts:172`）。
@@ -43,7 +45,7 @@ tools/lib/core/repository-layout.ts none
 
 ## 修复方案与范围
 - 根因方向（本轮只报不修，暂不动代码）：把容器入口的直接依赖纳入 full globs（或从入口 import 图自动派生）；补「改 team.ts → tier full」的 spec。
-- 材料性（[policy.md §P1-B](../../docs/policy.md#p1-b-缺陷材料性与修复自授权边界唯一定义家)）：**否（CI 覆盖边界修复型）**。
+- 材料性（[policy.md §P1-B](../../docs/policy.md#p1-b-缺陷材料性与修复自授权边界唯一定义家)）：**是**。
 
 ## 已修判定
 - 上述复现两行返回 `full`；无关文件仍 none。

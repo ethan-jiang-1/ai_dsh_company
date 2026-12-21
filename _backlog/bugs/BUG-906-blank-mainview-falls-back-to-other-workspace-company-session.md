@@ -1,16 +1,18 @@
 ---
 status: 调查中
-severity: P2
+severity: P1
 opened: 2026-12-21
 ---
 # BUG-906：blank mainView 被候选过滤后 pickCompanySessionTarget 回落到另一工作区的公司会话——当前工作区锚点被丢掉
 
-> 严重级别：P2（次要）｜发现：2026-12-21｜状态：调查中
+> 严重级别：P1（重要）｜发现：2026-12-21｜状态：调查中
 >
 > **留痕**：（待修复归档时填写：`Note <notes/ 下真实路径>` ｜ `commit <sha>` ｜ `none — 理由`）
 
 ## 症状
 打开一个新的空白会话（`blank: true`, `retainedBy.mainView > 0`, cwd=/ws2）后，`pickCompanySessionTarget` 的 candidates 把 blank 过滤掉 → mainView 分支落空 → 走 defaultWorkspaceId（w1）匹配，返回 w1 的旧公司会话 a。HQ 的身份锚点于是从当前工作区（ws2）跳到另一工作区（ws1）。
+
+> 复核定级（2026-12-21）：blank mainView 存在时身份锚点回落到另一工作区的公司会话 → 用户可见的跨工作区错投（同 BUG-844/892 一类）。
 
 ## 运行面
 `client`（`packages/company-pack/src/client/contract/workspace-text.ts:490-535`；调用 `client/ux/register-s3-ux.ts:222`、`client/index.ts:492`）。
@@ -46,7 +48,7 @@ picked = a
 
 ## 修复方案与范围
 - 根因方向（本轮只报不修，暂不动代码）：在过滤前记下 mainView 的 cwd，作为「当前工作区」优先；或在 blank mainView 存在时不回落到别的 cwd 的会话。补「blank mainView + 另一工作区有公司会话 → 不跨区锚定」的 spec。
-- 材料性（[policy.md §P1-B](../../docs/policy.md#p1-b-缺陷材料性与修复自授权边界唯一定义家)）：**否（边界修复型）**。
+- 材料性（[policy.md §P1-B](../../docs/policy.md#p1-b-缺陷材料性与修复自授权边界唯一定义家)）：**是**。
 
 ## 已修判定
 - 上述复现不再返回 `a`（返回 undefined 或同 cwd 的合法候选）；无 blank mainView 时原优先级不回归。
