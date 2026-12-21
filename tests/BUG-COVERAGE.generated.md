@@ -7,8 +7,8 @@
 
 | 指标 | 数量 |
 |---|---|
-| 已修卡 | 873 |
-| 有具名守卫 | 768 |
+| 已修卡 | 875 |
+| 有具名守卫 | 770 |
 | 无具名守卫 | 105 |
 | 覆盖率 | 88.0% |
 
@@ -60,6 +60,7 @@
 | tests/host/workspace/session-company-root.spec.ts | 7 | 509、689、694、706、826、837、885 |
 | tests/repo/docs/live-pointer-paths.spec.ts | 7 | 187、188、189、190、194、195、205 |
 | tests/checks/gates-negative.test.ts | 6 | 816、831、849、867、910、923 |
+| tests/client/cultivation/cultivation-context-data.spec.ts | 6 | 366、468、485、684、863、913 |
 | tests/client/cultivation/cultivation-copy.spec.ts | 6 | 335、340、391、405、579、639 |
 | tests/client/ui/brand.spec.ts | 6 | 341、368、394、472、592、608 |
 | tests/client/ux/company-triggers-shortcuts.spec.ts | 6 | 399、414、486、556、602、618 |
@@ -69,7 +70,6 @@
 | tests/host/company-node/hub-pulse-sync.spec.ts | 6 | 783、784、786、787、790、862 |
 | tests/host/contract/dsh-producer-consumer-contract.spec.ts | 6 | 432、433、436、526、533、540 |
 | tests/client/cultivation/cultivation-board-actions.spec.ts | 5 | 397、400、404、413、629 |
-| tests/client/cultivation/cultivation-context-data.spec.ts | 5 | 366、468、485、684、863 |
 | tests/client/startup/startup-handlers.spec.ts | 5 | 297、314、394、451、864 |
 | tests/client/tabs/company-tab-registration.spec.ts | 5 | 460、464、483、605、637 |
 | tests/client/tabs/dag-panel.spec.ts | 5 | 337、395、397、418、585 |
@@ -164,6 +164,7 @@
 | tests/host/cultivation/interface-card-and-seat-gate.spec.ts | 2 | 779、792 |
 | tests/host/delegation/seat.spec.ts | 2 | 079、470 |
 | tests/host/index/apply-lifecycle.spec.ts | 2 | 803、809 |
+| tests/host/startup/startup-watch.spec.ts | 2 | 532、912 |
 | tests/host/workspace/company-disk-independence.spec.ts | 2 | 757、859 |
 | tests/lib/accounting/signoff.spec.ts | 2 | 367、626 |
 | tests/lib/company/duty-owner-answer.spec.ts | 2 | 823、838 |
@@ -215,7 +216,6 @@
 | tests/host/prompt/language-policy.spec.ts | 1 | 713 |
 | tests/host/run-bundle/for-each-agent.spec.ts | 1 | 523 |
 | tests/host/startup/startup-store.spec.ts | 1 | 123 |
-| tests/host/startup/startup-watch.spec.ts | 1 | 532 |
 | tests/host/startup/startup-workspace.spec.ts | 1 | 685 |
 | tests/host/workspace/company-seats.spec.ts | 1 | 803 |
 | tests/lib/accounting/budget.spec.ts | 1 | 360 |
@@ -1141,6 +1141,8 @@
 | 909 | 2026-12-21 | tests/repo/release/shipped-shape.spec.ts |
 | 910 | 2026-12-21 | tests/checks/gates-negative.test.ts |
 | 911 | 2026-12-21 | tests/tools/docker-verify.spec.ts |
+| 912 | 2026-12-21 | tests/host/startup/startup-watch.spec.ts |
+| 913 | 2026-12-21 | tests/client/cultivation/cultivation-context-data.spec.ts |
 | 914 | 2026-12-21 | tests/lib/docs/delivery-check.spec.ts |
 | 915 | 2026-12-21 | tests/lib/docs/delivery-check.spec.ts |
 | 916 | 2026-12-21 | tests/host/company-node/duty-shell.spec.ts |

@@ -1,13 +1,13 @@
 ---
-status: 调查中
+status: 已修
 severity: P2
 opened: 2026-12-21
 ---
 # BUG-913：projectContextSessions 只查直接 parentId 是否归档——已归档子代理的孙代仍进培养背景候选
 
-> 严重级别：P2（次要）｜发现：2026-12-21｜状态：调查中
+> 严重级别：P2（次要）｜发现：2026-12-21｜状态：已修｜授权：用户 2026-12-21「bug都得修啊……静默自主执行」
 >
-> **留痕**：（待修复归档时填写：`Note <notes/ 下真实路径>` ｜ `commit <sha>` ｜ `none — 理由`）
+> **留痕**：commit 072224e6c4b48ea33db0b83ed06687cb52044fd1
 
 ## 症状
 `projectContextSessions` 的归档过滤只判 `row.origin === 'subagent' && archivedIds.has(row.parentId)`。一个子代理的父会话（子代理）已归档时，它的孙代（`parentId` 指向那个已归档子代理）仍留在候选里：实跑 `rows` 中 gp 已归档（`archivedIds = {gp}`），但 p（parentId gp）与 c（parentId p）都出现，只有 p 被直接过滤掉…… 实测候选 = ['cur', 'c']。
@@ -50,3 +50,10 @@ candidates: [ 'cur', 'c' ]
 
 ## 已修判定
 - 上述复现 candidates 只剩 ['cur']；未归档链的孙代仍保留。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/client/contract/cultivation-context-data.ts`、`tests/client/cultivation/cultivation-context-data.spec.ts`
+- 红：修复前 `pnpm test tests/client/cultivation/cultivation-context-data.spec.ts` 的 BUG-913 回归断言失败（原复现命令实跑红）。
+- 绿：接回修复后同一 `pnpm test tests/client/cultivation/cultivation-context-data.spec.ts` 通过（绿）。
+- 提交：commit 072224e6c4b48ea33db0b83ed06687cb52044fd1
