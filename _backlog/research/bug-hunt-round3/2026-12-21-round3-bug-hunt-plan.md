@@ -72,12 +72,13 @@ intent: 消化两套经典测试手册后，对 2026-12-21 第二轮 28 张修�
 
 ## 6. 本轮实跑记录（2026-12-21）
 
-**结果：入账 21 张独立根因缺陷卡（BUG-897..917；8 P1 + 13 P2），全部 `status: 调查中`、只报不修；`pnpm verify` ALL PASS；21 张卡的 `## 复现` 命令逐条实跑过（rc=0）并回填真实输出。**
+**结果：入账 26 张独立根因缺陷卡（BUG-897..922；13 P1 + 13 P2），全部 `status: 调查中`、只报不修；`pnpm verify` ALL PASS；26 张卡的 `## 复现` 命令逐条实跑过（rc=0）并回填真实输出。**
 
 - 已跑：8 个域并行侦察（docs / ledger / cultivation / delegation / presence / client-ux / client-contract / runtime-tools）+ 主 agent 复核；**上轮 18 条 P2 候选逐条复验**；round2 28 张修复的 diff 回咬；真 HubStore + 真 HTTP server + 真文件/临时目录。
-- 入账 8 P1：897（archive 审计 true 被 dirVeto 吞）、898（lead pulse 缺 merge）、899（follow 快照 hasMore 丢）、900（layers 两套分词）、901（source 引号两判据分裂）、907（credentials stale lock 不接管）、909（scrubDevPaths fail-open）、910（spec-duplicates 只扫 .spec.ts）。
+- 入账 11 P1：897（archive 审计 true 被 dirVeto 吞）、898（lead pulse 缺 merge）、899（follow 快照 hasMore 丢）、900（layers 两套分词）、901（source 引号两判据分裂）、907（credentials stale lock 不接管）、909（scrubDevPaths fail-open）、910（spec-duplicates 只扫 .spec.ts）、918（workspace 在 DSH_HOME 内 → 模型可写 host 权威 methods/identity）、919（restoreRecordFile 绕过写闸）、920（company-node-certification malformed credentials 泄 API key 行）、921（Hub consult provider 默认 120s 超时 cancel 30 分钟值班回合）、922（子代理主视图 AttentionTab 用 leadId 建待办 → 重复 + 错跳）。
 - 13 P2：902-906、908、911-917（逐张见 [_backlog/bugs/README.md](../../bugs/README.md) 活跃清单）。
-- 未确认/未入卡：各域报告 `runtime/tmp/round3/round3-*.md`（gitignored，本轮素材）；低置信线索留报告，不凑数。
+- 未确认/未入卡：各域报告 `runtime/tmp/round3/round3-*.md` 与补猎报告 `runtime/tmp/round3b/r3b-*.md`（gitignored，本轮素材）；低置信线索留报告，不凑数。
+- 补猎（goal round 1）：4 个窄域子代理（client-hq / attention / cultivation / provider）；确认 P1 3 条（919 写闸绕过、921 provider 超时、922 AttentionTab 跳转），主 agent 另确认 918（DSH_HOME 反向包含）与 920（BUG-881 同类泄漏）。client-hq 0 条。
 - 没打穿：`pnpm test` 4404/4404 绿、`pnpm verify` 绿（无 round2 修复回归）；`hub-store` / HTTP / fence 路径面本轮未再找到新洞。
 - 未跑（本轮不宣称）：真 Docker / 真浏览器 / 真模型。
 
@@ -89,6 +90,8 @@ intent: 消化两套经典测试手册后，对 2026-12-21 第二轮 28 张修�
 | B · 第二轮 P2 候选升格（预算 / 计数 / 派生 / 锁） | BUG-903、BUG-904、BUG-906、BUG-908、BUG-912、BUG-913、BUG-916、BUG-917、BUG-907 | 上轮「未入卡备查」的 18 条里，实跑确认 9 条；多为边界/生命周期，根因互不相同 | 2 |
 | C · 文档判据双投影分裂 | BUG-900、BUG-901、BUG-902、BUG-914、BUG-915 | `requirements-check` / `prd-check` / `delivery-check` 各自一套分词/引号/枚举/路径判据 | 3 |
 | D · 工具 / 门禁边界 | BUG-909、BUG-910、BUG-911 | 门禁扫描全集或判据 fail-open（未闭合注释、只扫 .spec.ts、漏直接依赖） | 4 |
+| E · 写闸 / 权威 / 凭据（补猎） | BUG-918、BUG-919、BUG-920 | workspace 落点校验漏反向包含；cultivation 唯一漏闸的写 helper；BUG-881 同类凭据泄漏漏网 | 1 |
+| F · 补猎：预算与注意力投影 | BUG-921、BUG-922 | provider 120s 默认超时 vs duty 30min 预算；subagent 主视图 pendingAsks 的 jumpTo 用 leadId | 2 |
 
 > 备注：每张卡各自有独立 `## 复现`（可复跑）与 `## 根因与证据`；这里只是聚类建议，不代表已授权修复。
 

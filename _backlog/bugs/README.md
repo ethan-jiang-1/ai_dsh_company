@@ -2,7 +2,7 @@
 
 当场修掉的不建卡——**仅限非材料性**（判据唯一家 = [章程](../README.md)「缺陷的通道」；材料性修复要请示授权并报留痕）。建卡表示发现时决定这次不修。一文件一张 `BUG-<NNN+>-<slug>.md`（满 1000 自动升 4 位，历史 `001–999` 保持 3 位），新卡与索引行同次新增。同一轮有多张卡（哪怕两张），先按根因聚类并写批次计划（组 / 卡 / 共同根因 / 顺序 / 证据）再逐卡修——逐症状打补丁会把同一根因修三遍；**批次是本轮选择一起修的子集，不是所有活跃卡**。**修复流程 = [诊断与修复缺陷](../methods/bug-fix.md)**；本文件管编号、清单、模板与流水，不重复方法正文。
 
-**下一个缺陷号**：Next BUG ID = 918；已分配 BUG-001..716、BUG-754..917（717–753 历史预留、尚未建卡）。历史 `BUG-001..999` 保持 3 位不重命名，满 1000 起自然升 4 位 `BUG-1000+`（全仓门禁与排序按数值兼容 3+ 位）。本目录、[已修缺陷](../_archive/fixed_bugs/README.md)、[待修缺陷](../_archive/suspended_bugs/README.md) 与 L1 [冷账](../_archive/ledger.json) `watermark.maxPrunedBugId` 一起算，取最大号加一（单调不复用已剪枝旧号）；编号在本文件维护并由 `backlog-liveness` 自动校对水位，Agent 直接读本行即可，无需打开 `ledger.json`。
+**下一个缺陷号**：Next BUG ID = 923；已分配 BUG-001..716、BUG-754..922（717–753 历史预留、尚未建卡）。历史 `BUG-001..999` 保持 3 位不重命名，满 1000 起自然升 4 位 `BUG-1000+`（全仓门禁与排序按数值兼容 3+ 位）。本目录、[已修缺陷](../_archive/fixed_bugs/README.md)、[待修缺陷](../_archive/suspended_bugs/README.md) 与 L1 [冷账](../_archive/ledger.json) `watermark.maxPrunedBugId` 一起算，取最大号加一（单调不复用已剪枝旧号）；编号在本文件维护并由 `backlog-liveness` 自动校对水位，Agent 直接读本行即可，无需打开 `ledger.json`。
 
 修好 `git mv` 到 [fixed_bugs](../_archive/fixed_bugs/README.md)，查明未修到 [suspended_bugs](../_archive/suspended_bugs/README.md)；挂起不是修好。保留文件名与讨论正文，frontmatter 的 `status` 分别改成 `已修` / `待修`，状态行补修复或未修原因，卡顶补 `留痕：` 行，修相对链接并更新两边清单。 **已修卡还必须有 `## 修复证据`（改动面 / 红 / 绿 / 提交）；只翻状态 + `git mv`、仓库一行没变 = `fix-evidence` 门禁红（判据 = [章程](../README.md)「缺陷的通道」）。**
 
@@ -10,6 +10,11 @@
 
 | 缺陷卡 | 严重级 | 状态 | 一句话 |
 |---|---|---|---|
+| [BUG-922](BUG-922-subagent-view-attention-tab-uses-leadid-duplicate-and-wrong-jump.md) | P1 | 调查中 | 子代理主视图下 AttentionTab 用 leadId 重建本会话待办——两行重复、去处理跳 lead 根 |
+| [BUG-921](BUG-921-hub-consult-provider-default-timeout-cancels-30min-duty-turn.md) | P1 | 调查中 | Hub consult 的 provider 默认 120s 超时 cancel 掉 30 分钟预算的值班回合 |
+| [BUG-918](BUG-918-workspace-inside-dsh-home-allows-model-write-to-host-methods.md) | P1 | 调查中 | workspace 选在 DSH_HOME 之内时 validateCompanyHome 通过、围栏放行写 host 权威 methods/identity |
+| [BUG-919](BUG-919-restore-record-file-bypasses-company-write-gate-on-revoke-recovery.md) | P1 | 调查中 | restoreRecordFile 缺 assertCompanyWritesAllowed——写闸 block 时 recoverPendingRevoke 仍改记录 |
+| [BUG-920](BUG-920-company-node-certification-malformed-credentials-leaks-api-key-line.md) | P1 | 调查中 | company-node-certification 的 parse(credentials) 无 try/catch——malformed YAML 把 API key 行打到 stderr |
 | [BUG-897](BUG-897-ledger-archive-audit-true-swallowed-by-dir-veto.md) | P1 | 调查中 | archive 审计 true 被遗留 dirVeto 吞掉——成功回执但 presentedOf 仍 false |
 | [BUG-898](BUG-898-lead-session-pulse-live-projection-drops-summary-merge.md) | P1 | 调查中 | lead live 投影缺 companySessionPulse 时不回落 summary——present 后索引不重读 |
 | [BUG-899](BUG-899-company-frames-drop-follow-snapshot-hasmore.md) | P1 | 调查中 | companyFrames 丢 follow 快照 hasMore——窗口外审批/问询静默消失 |
