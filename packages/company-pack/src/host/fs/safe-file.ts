@@ -9,6 +9,7 @@ import { randomUUID } from 'node:crypto'
 import { lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
 import { basename, dirname, isAbsolute, join, parse, relative, resolve, sep } from 'node:path'
 import { RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
+import { splitPathSegments } from '../../lib/shared/path-sanitize.ts'
 import { validateBundleManifestValue } from '../run-bundle/bundle-manifest-check.ts'
 import { companyWriteBlockReason } from '../run-bundle/write-gate.ts'
 import { writeFailureClause } from './write-failure.ts'
@@ -53,7 +54,7 @@ function hasSymlinkBetween(root: string, target: string): boolean {
   let rootInfo
   try { rootInfo = lstatSync(root) } catch { return false }
   if (rootInfo.isSymbolicLink()) return true
-  const splitParts = (value: string): readonly string[] => value.slice(parse(value).root.length).split(/[\\/]/).filter(part => part !== '' && part !== '.')
+  const splitParts = (value: string): readonly string[] => splitPathSegments(value.slice(parse(value).root.length), process.platform)
   const rootParts = splitParts(root)
   const targetParts = splitParts(isAbsolute(target) ? target : resolve(target))
   const realRoot = realOf(root)

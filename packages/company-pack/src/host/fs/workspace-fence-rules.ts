@@ -21,9 +21,9 @@
  * 边界（不证明什么）：这不是安全边界——能读到的 OS 权限照旧；它拦的是**产品语义上的越界读与越权写**
  * （模型伸手去翻别的公司盘或写只读治理/内容区），失败时给可读原因而不是静默。
  */
-import { isAbsolute, parse, relative } from 'node:path'
+import { isAbsolute, parse, relative, resolve } from 'node:path'
 import { isRecord } from '../../lib/shared/guards.ts'
-import { canonicalizeGuardToken, hasInvisibleOrBidiChars } from '../../lib/shared/path-sanitize.ts'
+import { canonicalizeGuardToken, hasInvisibleOrBidiChars, splitPathSegments } from '../../lib/shared/path-sanitize.ts'
 import { RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
 import { resolvePhysicalPath } from '../run-bundle/paths.ts'
 import { isInside } from './safe-file.ts'
@@ -279,13 +279,13 @@ export interface FenceInput {
 export function acceptableWhitelistRoot(resolved: string): string | undefined {
   const volumeRoot = parse(resolved).root
   if (resolved === volumeRoot) return undefined
-  const segments = resolved.slice(volumeRoot.length).split(/[\\/]/).filter(Boolean)
+  const segments = splitPathSegments(resolved.slice(volumeRoot.length), process.platform)
   return segments.length < 2 ? undefined : resolved
 }
 
 /** 真实路径里有没有 `.dsh-company` 段（用来挡住「wiki 指向公司盘」）。 */
 export function hasCompanySegment(physical: string): boolean {
-  return physical.split(/[\\/]/).some(part => part.toLowerCase() === '.dsh-company')
+  return splitPathSegments(physical, process.platform).some(part => part.toLowerCase() === '.dsh-company')
 }
 
 /** 该工具这次调用要碰的路径（相对 = 相对 cwd；缺省不产生条目）。 */
@@ -458,10 +458,13 @@ export function fenceVerdict(input: FenceInput): FenceVerdict {
       }
     }
     const target = resolvePhysicalPath(path, relBase)
+    // BUG-884：executor 的 fs.resolve 先词法折叠 `..` 再把结果交内核；只按物理 `..` 解析会漏
+    // `linkfile/../linkdir/x` 这类「词法目标落在软链上」的逃逸。两种解释都必须是界内。
+    const lexicalTarget = resolvePhysicalPath(resolve(relBase, path), relBase)
     // BUG-527 / BUG-678：全部写与目录切换工具严格锁在不可变工作区锚点内；`present` 同样只许呈递本盘文件。
     const permitted = isMutatingTool || isStrictAnchorTool
-      ? isInside(anchor, target)
-      : usableRoots.some(root => isInside(root, target))
+      ? isInside(anchor, target) && isInside(anchor, lexicalTarget)
+      : usableRoots.some(root => isInside(root, target)) && usableRoots.some(root => isInside(root, lexicalTarget))
     if (!permitted) {
       // 只回显模型自己给的那个路径（它已经知道），不打印 realpath 后的绝对目标。
       return {
@@ -473,9 +476,10 @@ export function fenceVerdict(input: FenceInput): FenceVerdict {
       }
     }
     if (isMutatingTool) {
-      const hostOwned = hostOwnedWorkspaceWrite(anchor, target)
+      const hostOwned = hostOwnedWorkspaceWrite(anchor, target) ?? hostOwnedWorkspaceWrite(anchor, lexicalTarget)
       if (hostOwned !== undefined) return { kind: 'deny', reason: hostOwned }
-    } else if (hasCompanySegment(target) && !isInside(anchor, target)) {
+    } else if ((hasCompanySegment(target) && !isInside(anchor, target))
+      || (hasCompanySegment(lexicalTarget) && !isInside(anchor, lexicalTarget))) {
       // 只读白名单根（如外置 wiki 指向另一块公司盘）不得把手伸进别人的 `.dsh-company`（BUG-697）。
       return {
         kind: 'deny',

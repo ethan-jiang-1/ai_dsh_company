@@ -9,6 +9,7 @@ import { lstatSync, realpathSync } from 'node:fs'
 import { canonicalRealPath } from '../fs/safe-file.ts'
 import { dirname, isAbsolute, join, parse, resolve } from 'node:path'
 import { isDangerousRoot } from '../workspace/dangerous-roots.ts'
+import { splitPathSegments } from '../../lib/shared/path-sanitize.ts'
 
 /** 规范路径：能 realpath 就 realpath，否则 resolve。 */
 export function canonicalPath(path: string): string {
@@ -23,7 +24,7 @@ export function resolvePhysicalPath(path: string, base: string): string {
   const absoluteBase = isAbsolute(base) ? base : resolve(base)
   const joined = isAbsolute(path) ? path : `${absoluteBase}/${path}`
   const volumeRoot = parse(joined).root
-  const segments = joined.slice(volumeRoot.length).split(/[\\/]/).filter(segment => segment !== '' && segment !== '.')
+  const segments = splitPathSegments(joined.slice(volumeRoot.length), process.platform)
   let current = volumeRoot
   for (const segment of segments) {
     if (segment === '..') { current = dirname(current); continue }

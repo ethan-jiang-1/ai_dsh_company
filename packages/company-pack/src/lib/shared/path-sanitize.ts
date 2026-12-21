@@ -7,6 +7,15 @@ const INVISIBLE_AND_BIDI_RE = /[\u061c\u200b-\u200f\u202a-\u202e\u2060-\u2069\uf
 const INVISIBLE_AND_BIDI_TEST_RE = /[\u061c\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/u
 const DANGEROUS_BIDI_RE = /[\u202a-\u202e\u2066-\u2069]/u
 
+/**
+ * Split a filesystem path into non-empty, non-`.` segments using the platform's separator set.
+ * POSIX only treats `/` as a separator (a backslash is a legal filename character); win32 treats both.
+ */
+export function splitPathSegments(value: string, platform: string): readonly string[] {
+  const separator = platform === 'win32' ? /[\\/]/u : /\//u
+  return value.split(separator).filter(part => part !== '' && part !== '.')
+}
+
 /** Strip invisible zero-width and Unicode bidirectional override characters from a guard input token. */
 export function stripInvisibleAndBidi(value: string): string {
   return value.replace(INVISIBLE_AND_BIDI_RE, '')

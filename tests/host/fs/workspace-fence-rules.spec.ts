@@ -467,3 +467,50 @@ describe('BUG-833/834/835/853：跨平台路径、权威目录与默认 cwd 防�
     expect(fenceVerdict({ ...anchored, cwd: ws, tool: 'mcp__playwright-mcp__browser_navigate', args: { url: 'https://example.com' } }).kind).toBe('allow')
   })
 })
+
+// 负例留证 2026-12-21：BUG-868 / BUG-884 —— 反斜杠文件名被当分隔符、以及软链+`..` 的物理/词法两解分裂。
+// 把 fix 的「POSIX 只按 / 拆段」与「lexical target 双查」去掉 ⇒ 下面两条 deny 断言转红；接回即绿。
+describe('BUG-868/884：路径段拆分与 `..` 双语义', () => {
+  it('BUG-868：POSIX 文件名里的反斜杠不是分隔符——`evil\\link` 软链不能把围栏骗成 allow', () => {
+    const base2 = mkdtempSync(join(tmpdir(), 'fence-bs-'))
+    try {
+      const ws2 = join(base2, 'ws')
+      const out2 = join(base2, 'outside')
+      mkdirSync(join(ws2, '.dsh-company'), { recursive: true })
+      mkdirSync(out2, { recursive: true })
+      writeFileSync(join(out2, 'secret.txt'), 'SECRET')
+      symlinkSync(out2, join(ws2, 'evil\\link'))
+      const verdict = fenceVerdict({
+        tool: 'write', args: { file_path: 'evil\\link/secret.txt', content: 'pwn' },
+        cwd: ws2, anchorRoot: ws2, allowedRoots: [], isCompanySession: true, denyWhenUnanchored: true,
+      })
+      expect(verdict.kind).toBe('deny')
+    } finally {
+      rmSync(base2, { recursive: true, force: true })
+    }
+  })
+
+  it('BUG-884：`linkfile/../linkdir/x` 的词法目标（executor 实际落盘）越界必须 deny', () => {
+    const base2 = mkdtempSync(join(tmpdir(), 'fence-linkfile-'))
+    try {
+      const ws2 = join(base2, 'ws')
+      const out2 = join(base2, 'out')
+      mkdirSync(join(ws2, 'a'), { recursive: true })
+      mkdirSync(out2, { recursive: true })
+      writeFileSync(join(ws2, 'a', 'file.txt'), 'x')
+      symlinkSync(join(ws2, 'a', 'file.txt'), join(ws2, 'linkfile'))
+      symlinkSync(out2, join(ws2, 'linkdir'))
+      const verdict = fenceVerdict({
+        tool: 'write', args: { file_path: 'linkfile/../linkdir/pwn.txt', content: 'pwn' },
+        cwd: ws2, anchorRoot: ws2, allowedRoots: [], isCompanySession: true, denyWhenUnanchored: true,
+      })
+      expect(verdict.kind).toBe('deny')
+      expect(fenceVerdict({
+        tool: 'read', args: { file_path: 'a/file.txt' },
+        cwd: ws2, anchorRoot: ws2, allowedRoots: [], isCompanySession: true, denyWhenUnanchored: true,
+      }).kind).toBe('allow')
+    } finally {
+      rmSync(base2, { recursive: true, force: true })
+    }
+  })
+})
