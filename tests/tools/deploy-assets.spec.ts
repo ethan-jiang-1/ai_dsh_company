@@ -513,7 +513,7 @@ describe('BUG-832：镜像沙箱后端与探活', () => {
     expect(dockerfile).toContain('musl-tools')
     expect(dockerfile).toContain('native/system/scripts/build.ts')
     expect(ignore).not.toContain('vendor/dsh/native/system/packages/*/bin/')
-    expect(verify).toContain('verify-sandbox.mjs')
+    expect(verify).toContain('verify-sandbox.ts')
     expect(verify).toContain('landlock-run')
   })
 })

@@ -61,7 +61,7 @@ function collectSessionSubtree(
     changed = false
     for (const [id, entry] of Object.entries(byId)) {
       // BUG-863：side/fork 的 origin 为 side/rewind，不再并入父会话角标；legacy 无 origin 的测试/旧快照仍按子会话兼容。
-      if ((entry?.origin === 'subagent' || entry?.origin === undefined) && entry.parentId !== undefined && family.has(String(entry.parentId)) && !family.has(id) && !archivedSet.has(id)) {
+      if (entry !== undefined && (entry.origin === 'subagent' || entry.origin === undefined) && entry.parentId !== undefined && family.has(String(entry.parentId)) && !family.has(id) && !archivedSet.has(id)) {
         family.add(id)
         changed = true
       }

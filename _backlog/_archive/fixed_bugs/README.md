@@ -1,11 +1,47 @@
 # fixed_bugs/ · 已修复缺陷卡（L0 热池）
 
-从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 119 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
+从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 155 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
 
 ## L0 热池清单（按编号倒序）
 
 | BUG | 状态 | opened | 标题 |
 |---|---|---|---|
+| [BUG-867](BUG-867-repo-gates-blindspots-vendor-gitlink-guard-red-replay-layering-prepush-diagnose.md) | 已修 | 2026-12-21 | BUG-867：仓级门禁与工具盲区——`vendor-pin`、负例留证、`replay`、分层、`fix-evidence`、`pre-push` 与探针 |
+| [BUG-866](BUG-866-team-migration-yaml-parse-drops-records-and-shipped-shape-corrupts-runtime-js.md) | 已修 | 2026-12-21 | BUG-866：迁移 YAML 解析丢培养记录、`shipped-shape` 改写运行时 JS 串、发布与 pin 事务缺口及未缓冲日志漏令牌 |
+| [BUG-865](BUG-865-deploy-scripts-non-atomic-restore-swallowed-restart-token-loss-and-pid-mis-kill.md) | 已修 | 2026-12-21 | BUG-865：部署/开发脚本缺陷——非原子恢复、吞重启失败、令牌轮换丢明文、悬空软链崩溃与 PID 误杀 |
+| [BUG-864](BUG-864-multinode-hq-bucket3-role-mismatch-stale-buckets-picker-and-startup-lockup.md) | 已修 | 2026-12-21 | BUG-864：多节点 HQ Bucket 3 角色错配失败、四桶不自动刷新、preset 选择器漏 `{ force: true }` 与 `StrategyPanel` 永久锁死 |
+| [BUG-863](BUG-863-client-side-fork-misroute-subagent-guide-drop-and-dated-draft-starvation.md) | 已修 | 2026-12-21 | BUG-863：客户端 `side`/fork 误投父会话、支援子代理丢 Guide/@/快捷键且 `live-matter-desk` 饿死日期草稿 |
+| [BUG-862](BUG-862-hub-pulse-sync-optout-consent-leak-unserialized-clobber-and-inverted-500.md) | 已修 | 2026-12-21 | BUG-862：`hub-pulse-sync.ts` 退订静默泄漏同意、无锁竞态覆盖 `collaboration.json` 且开启失败返反转成功 |
+| [BUG-861](BUG-861-hub-provider-timeout-misclassified-ack-drops-answer-and-cancel-ignored.md) | 已修 | 2026-12-21 | BUG-861：`provider.ts` Hub 咨询超时误标为 `aborted`、`ackHub` 失败丢已收答案且无瞬态重试与取消 |
+| [BUG-860](BUG-860-hub-seat-sync-drops-empty-endpoint-seats-downgrades-to-spawn.md) | 已修 | 2026-12-21 | BUG-860：`collaborationWithHubSeats` 丢弃缺可选 `endpoint` 的 Hub 席位，将远端咨询静默降级为本地 `spawn` |
+| [BUG-859](BUG-859-company-disk-independence-allows-equal-and-reversed-duty-nesting.md) | 已修 | 2026-12-21 | BUG-859：`companyDiskIndependenceProblem` 放行 `dutyWorkspace === ownerWorkspace` 与反向嵌套 `owner` 在 `duty` 内 |
+| [BUG-858](BUG-858-hub-outbox-deletes-durable-notices-on-transient-408-401-404.md) | 已修 | 2026-12-21 | BUG-858：`BUG-821` 回归——`isPermanentHubNoticeError` 在瞬态 `408`/`401`/`404` 下永久删除 durable 通知 |
+| [BUG-857](BUG-857-signoff-request-cross-seat-overwrite-receipt-diversion-and-fifo-eviction.md) | 已修 | 2026-12-21 | BUG-857：`upsertSignoffRequest` 允许跨席位覆盖打开中的签核请求、劫持回执并触发全局 FIFO 驱逐 DoS |
+| [BUG-856](BUG-856-duty-agent-phantom-toolname-breaks-ask-user-question-filter.md) | 已修 | 2026-12-21 | BUG-856：`BUG-823` 幻影字段——`duty-agent.ts` 读取不存在的 `message.toolName` 致 `ask_user_question` 过滤成死代码 |
+| [BUG-855](BUG-855-hub-messages-cursor-regression-longpoll-hotspin-and-notice-starvation.md) | 已修 | 2026-12-21 | BUG-855：`BUG-820` 回归——`GET /messages` 游标倒退、长轮询 40 req/s 空转且 `LIMIT 1000` 饿死通知 |
+| [BUG-854](BUG-854-runtime-guard-lease-leak-unowned-unblock-and-frozen-duty-tier1-scope.md) | 已修 | 2026-12-21 | BUG-854：`dataBlocked` 启动泄漏写锁、无主 `unblockCompanyWrites()` 误清他 fiber 停写且 `tier1Scope` 启动冻结 |
+| [BUG-853](BUG-853-playwright-mcp-network-response-and-download-bypass-readonly-fence.md) | 已修 | 2026-12-21 | BUG-853：Playwright MCP `browser_network_request` 响应体保存与自动下载绕过 `read-only` 围栏 |
+| [BUG-852](BUG-852-cultivation-scope-fallthrough-live-cwd-and-readonly-mkdir.md) | 已修 | 2026-12-21 | BUG-852：`cultivation.ts` `companyScopeOf` 在 `headerCwd` 位于盘外时回落信任可变 `liveCwd`，且 `read-only` 下先行 `mkdirSync` |
+| [BUG-851](BUG-851-compliance-guards-roster-reads-nearest-decoy-org-md.md) | 已修 | 2026-12-21 | BUG-851：`compliance-guards.ts` 编制校验读最近诱饵 `org.md` 且裸 `readFileSync` 跟软链 |
+| [BUG-850](BUG-850-eval-verifiers-fail-open-calibration-exit-path-bypass-and-dataset-hash-gaps.md) | 已修 | 2026-12-21 | BUG-850：行为评测与校准裁判三重 fail-open——`--live` 拒绝却退 `0`、矛盾判决翻绿、轨迹与基线锁版旁路 |
+| [BUG-849](BUG-849-preset-required-config-blind-to-type-alias-configs-and-patch-replacements.md) | 已修 | 2026-12-21 | BUG-849：`preset-required-config` 对全部 15 个 `export type Config` 包失明且漏扫顶层替换行与未登记 preset |
+| [BUG-848](BUG-848-secret-scanning-gates-bypassed-by-typed-ts-camel-suffix-yaml-blocks-and-urls.md) | 已修 | 2026-12-21 | BUG-848：密钥门禁漏带类型 TS 常量、驼峰角色后缀、YAML 块标量、多 `Bearer` 行与 Basic/query URL |
+| [BUG-847](BUG-847-restore-local-tar-nested-symlink-and-cross-volume-hardlink-bypass.md) | 已修 | 2026-12-21 | BUG-847：`restore-local.sh` 归档校验漏嵌套软链与跨卷硬链，致 `root` 任意文件覆写与跨卷窃取 Hub SQLite |
+| [BUG-846](BUG-846-rotate-seat-tokens-misses-remote-connection-browser-session-cookie.md) | 已修 | 2026-12-21 | BUG-846：`rotate-seat-tokens --revoke-browser` 漏吊销 `client-remote-connection/browser-session`（30 天配对 Cookie 持续有效）且写凭据无锁 |
+| [BUG-845](BUG-845-multinode-hq-bucket1-crash-key-collision-and-duty-workspace-hijack.md) | 已修 | 2026-12-21 | BUG-845：多节点 HQ Bucket 1 冷子代理崩溃、React key 碰撞与压制 `needs-owner`，且开新会话落入 `duty-workspace` 绕过 `BUG-812` |
+| [BUG-844](BUG-844-viewer-seats-store-non-company-mainview-corruption-and-cold-boot-freeze.md) | 已修 | 2026-12-21 | BUG-844：`viewerSeatsStore` 遇非公司 `mainView` 被重置为单机 `ceo`，且瞬态读盘失败致冷启动永久冻结 |
+| [BUG-843](BUG-843-signoff-tool-blocks-side-fork-sessions-precedence-hijack-and-early-return.md) | 已修 | 2026-12-21 | BUG-843：`request_signoff` 误封 `side`/fork 根会话、模型参数抢先用户轮劫持请求、早退丢回执且漏查写锁 |
+| [BUG-842](BUG-842-hub-consult-lease-split-brain-unfenced-result-and-recover-rerun.md) | 已修 | 2026-12-21 | BUG-842：Hub consult 10m 租约与 30m 轮次脑裂、`postResult` 无 `claimToken` 围栏且 `recoverClaimed` 反向重跑 |
+| [BUG-841](BUG-841-hub-docs-sync-overwrites-local-edits-destroys-recreated-docs-and-resurrects-deletes.md) | 已修 | 2026-12-21 | BUG-841：`hub-docs.ts` 同步状态机三重数据破坏——二次拉取窗口覆写编辑、重启删重建文档、本地删除复活 |
+| [BUG-840](BUG-840-hub-docs-tombstone-delete-bypasses-host-and-shared-owner-guards.md) | 已修 | 2026-12-21 | BUG-840：`hub-docs.ts` 的 `doc.deleted` 分支置于 `ownerSeat`/`sharedDocOwner` 守卫之前，可删除工作区内任意文件 |
+| [BUG-839](BUG-839-shared-doc-paths-omits-mrd-prd-strs-blocks-multinode-prd.md) | 已修 | 2026-12-21 | BUG-839：`sharedDocOwner` 漏白名单 `mrd.md`、`prd.md`、`strs.md`，多节点模式下 VP-Eng 永被阻断无法写 PRD |
+| [BUG-838](BUG-838-duty-owner-answer-broken-by-dsh-time-context-user-messages.md) | 已修 | 2026-12-21 | BUG-838：`BUG-823` 回归——真 DSH `time-context`/`runtime-context` 消息使 `ownerAnswerOrigin` 与文本回退 100% 失效 |
+| [BUG-837](BUG-837-session-company-root-skips-schema-corrupt-and-symlink-outer-bundle.md) | 已修 | 2026-12-21 | BUG-837：`session-company-root.ts` 跳过外层 Schema 损坏或软链/目录形态 `bundle.json`，绕过写锁锚定 |
+| [BUG-836](BUG-836-safe-file-lexical-resolve-escape-and-root-symlink-walk.md) | 已修 | 2026-12-21 | BUG-836：`safe-file.ts` 词法 `resolve` 折叠 `symlink/..` 致盘外建档，且 `listPlainTextFilesInside` 漏根软链校验 |
+| [BUG-835](BUG-835-decoy-path-alias-defeats-default-cwd-fence-for-glob-grep-playwright.md) | 已修 | 2026-12-21 | BUG-835：开放参数诱饵别名 `ParseGap` 击穿 `glob`/`grep` 与 Playwright MCP 默认 `cwd` 围栏 |
+| [BUG-834](BUG-834-cultivation-records-and-signoffs-writable-by-models.md) | 已修 | 2026-12-21 | BUG-834：`cultivation/records`、`records-archive` 与 `signoffs` 目录未入写围栏，模型可伪造纠偏与签核 |
+| [BUG-833](BUG-833-macos-case-insensitive-realpath-bypasses-fence-and-root-guards.md) | 已修 | 2026-12-21 | BUG-833：macOS 大小写不敏感路径下 `realpathSync` 保留入参大小写绕过跨盘围栏与危险根校验 |
+| [BUG-832](BUG-832-docker-image-missing-bwrap-and-landlock-run-sandbox.md) | 已修 | 2026-12-21 | BUG-832：Linux S4 Docker 镜像缺少 `bwrap` 与 `landlock-run` 沙箱后端且 `verify-docker` 假绿 |
 | [BUG-831](BUG-831-preset-required-config-and-pre-push-surface-blindspots.md) | 已修 | 2026-12-20 | BUG-831：`preset-required-config` 漏检 11 插件与 5 support preset，且 `pre-push` 跳过 `tools/`/`checks/` 的 `typecheck` 与属主单测 |
 | [BUG-830](BUG-830-deploy-restore-data-loss-backup-perms-and-dev-team-restart-crash.md) | 已修 | 2026-12-20 | BUG-830：部署备份/恢复丢数与权限过宽，且 `dev:team --restart` 崩溃并孤立旧 Hub 数据 |
 | [BUG-829](BUG-829-client-signoff-delimiter-injection-subagent-defer-misroute-and-archived-body-loss.md) | 已修 | 2026-12-20 | BUG-829：客户端 `request-signoff` 分隔符注入、子代理培养错投、归档正文截断与默认 preset 竞态 |
