@@ -266,7 +266,13 @@ const { base, token } = await startWeb({
 try {
   const cookie = await companyCookie({ fetch, base, token, onEmptyCookie: 'throw' })
   // 四参旧签名保留给下方既有调用点（base/cookie 已由工厂闭包持有），调用点一字不动。
-  const rpcFactory = companyRpc({ fetch, base, cookie, prefix: 'smoke-', dumpBodyOnError: true })
+  // 传输面：本车道在 `--dump-config-schema` 子进程（约 4.3s）之后马上并发 11 路 skills/list。
+  // Node HTTP server 的 keepAliveTimeout 默认 5s，空闲连接会在并发读复用的瞬间被服务端关闭 →
+  // 偶发 `fetch failed；cause=read ECONNRESET`（2026-12-18 master ci 与 12-21 weekly 都栽在
+  // vp-eng 的这一读）。Connection: close 让每条请求走新连接，只改传输，不重试、不弱化断言。
+  const rpcFactory = companyRpc({
+    fetch, base, cookie, prefix: 'smoke-', dumpBodyOnError: true, connectionClose: true,
+  })
   const rpc = (_b: string, _ck: string, endpoint: string, args: Record<string, unknown>): Promise<unknown> =>
     rpcFactory(endpoint, args)
 

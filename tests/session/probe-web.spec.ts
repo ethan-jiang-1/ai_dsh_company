@@ -267,4 +267,20 @@ describe('companyRpc：请求形状', () => {
     })
     await expect(withMessage('x', {})).rejects.toThrow('x: boom')
   })
+
+  it('connectionClose：显式请求时每条 RPC 带 Connection: close，默认不带', async () => {
+    const headers: Array<Record<string, string>> = []
+    const fetchImpl = vi.fn(async (_url: unknown, init: { readonly headers: Record<string, string> }) => {
+      headers.push(init.headers)
+      return { json: async () => ({ result: { ok: true, value: null } }) }
+    })
+    const closeRpc = companyRpc({
+      base: 'http://127.0.0.1:1', cookie: 'a=1', fetch: fetchImpl, prefix: 'cc-', connectionClose: true,
+    })
+    await closeRpc('skills/list', {})
+    const plainRpc = companyRpc({ base: 'http://127.0.0.1:1', cookie: 'a=1', fetch: fetchImpl, prefix: 'cc-' })
+    await plainRpc('skills/list', {})
+    expect(headers[0]?.connection).toBe('close')
+    expect(headers[1]?.connection).toBeUndefined()
+  })
 })

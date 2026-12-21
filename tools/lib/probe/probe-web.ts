@@ -129,7 +129,7 @@ export type RpcFetchLike = (
   url: string,
   init: {
     method: 'POST'
-    headers: { 'content-type': string; cookie: string }
+    headers: { 'content-type': string; cookie: string; connection?: string }
     body: string
     signal?: AbortSignal
   },
@@ -163,6 +163,11 @@ export type CompanyRpcClient = (
 
 /**
  * 造一个 RPC 发送函数。（`fetch` 由调用方注入。）
+ *
+ * `connectionClose`：请求带 `Connection: close`，每次新建连接。用于「同一批并发读前刚有
+ * 数秒空档」的车道：Node HTTP server 的 keepAliveTimeout 默认 5s，空闲连接会在下一批
+ * 并发读刚复用时被服务端关闭，客户端看到 `fetch failed；cause=read ECONNRESET`。
+ * 只改传输（不重试、不弱化断言），不是测试掩盖。
  */
 export function companyRpc({
   fetch: fetchImpl,
@@ -172,6 +177,7 @@ export function companyRpc({
   errorFallback = 'unknown',
   dumpBodyOnError = false,
   counter = { n: 0 },
+  connectionClose = false,
 }: {
   fetch: RpcFetchLike
   base: string
@@ -180,10 +186,16 @@ export function companyRpc({
   errorFallback?: string
   dumpBodyOnError?: boolean
   counter?: { n: number }
+  connectionClose?: boolean
 }): CompanyRpcClient {
   return async (endpoint, args, { signal } = {}) => {
     const response = await fetchImpl(`${base}/api/${endpoint}`, {
-      method: 'POST', headers: { 'content-type': 'application/json', cookie },
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        cookie,
+        ...(connectionClose ? { connection: 'close' } : {}),
+      },
       body: JSON.stringify({ type: 'client-request', rpcId: `${prefix}${String(++counter.n)}`, method: endpoint, payload: { args } }),
       ...(signal === undefined ? {} : { signal }),
     })
