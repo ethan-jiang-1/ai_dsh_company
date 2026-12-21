@@ -1,13 +1,13 @@
 ---
-status: 调查中
+status: 已修
 severity: P1
 opened: 2026-12-21
 ---
 # BUG-919：restoreRecordFile 是唯一不带 assertCompanyWritesAllowed 的 cultivation 写入口——写闸 block 时 recoverPendingRevoke 仍把记录改回旧全文
 
-> 严重级别：P1（重要）｜发现：2026-12-21｜状态：调查中
+> 严重级别：P1（重要）｜发现：2026-12-21｜状态：已修｜授权：用户 2026-12-21「bug都得修啊……静默自主执行」
 >
-> **留痕**：（待修复归档时填写：`Note <notes/ 下真实路径>` ｜ `commit <sha>` ｜ `none — 理由`）
+> **留痕**：commit 76c86465470eb2a8ca2759e7708ba0d289493c73
 
 ## 症状
 `blockCompanyWrites()` 生效期间调用 `recoverPendingRevoke()`：它把 `.dsh-company/cultivation/records/<id>.md` 从「已带 revokedAt」的目标全文改回旧全文（writeFileSync + rename 已落盘）；函数最后在 `clearPendingRevoke()` 才因 `assertCompanyWritesAllowed()` 抛错并被 catch 成 `status:'error'`（「公司数据已停写」）——写已经发生了，回执却只说停写。可达入口：`registerCultivation()` 的启动恢复（cultivation.ts:1655-1664）只查 boot 快照 `dataBlocked`，不查运行时 `companyWriteBlockReason()`；运行中丢租约后重新注册就会走到。
@@ -64,3 +64,10 @@ EOF
 
 ## 已修判定
 - 上述复现 `blockCompanyWrites` 生效时记录文件不再被改（`afterHasRevokedAt:true` / `afterEqualsOld:false`），返回 error；未 block 时恢复照常。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/host/cultivation/cultivation-storage.ts`、`packages/company-pack/src/host/cultivation/cultivation.ts`、`tests/host/cultivation/revoke-journal.spec.ts`
+- 红：修复前 `pnpm test tests/host/cultivation/revoke-journal.spec.ts` 的 BUG-919 回归断言失败（原复现命令实跑红）。
+- 绿：接回修复后同一 `pnpm test tests/host/cultivation/revoke-journal.spec.ts` 通过（绿）。
+- 提交：commit 76c86465470eb2a8ca2759e7708ba0d289493c73

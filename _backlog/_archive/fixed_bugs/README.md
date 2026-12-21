@@ -1,11 +1,16 @@
 # fixed_bugs/ · 已修复缺陷卡（L0 热池）
 
-从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 193 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
+从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 198 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
 
 ## L0 热池清单（按编号倒序）
 
 | BUG | 状态 | opened | 标题 |
 |---|---|---|---|
+| [BUG-924](BUG-924-safe-company-workspace-id-preferred-branch-skips-duty-path-check.md) | 已修 | 2026-12-21 | BUG-924：safeCompanyWorkspaceId 的 preferred 分支不按 workspaceId 回查 path——duty-workspace 的 workspaceId 被放行 |
+| [BUG-920](BUG-920-company-node-certification-malformed-credentials-leaks-api-key-line.md) | 已修 | 2026-12-21 | BUG-920：company-node-certification 的 parse(credentials) 无 try/catch——malformed YAML 把 API key 行打到 stderr |
+| [BUG-919](BUG-919-restore-record-file-bypasses-company-write-gate-on-revoke-recovery.md) | 已修 | 2026-12-21 | BUG-919：restoreRecordFile 缺 assertCompanyWritesAllowed——写闸 block 时 recoverPendingRevoke 仍改记录 |
+| [BUG-918](BUG-918-workspace-inside-dsh-home-allows-model-write-to-host-methods.md) | 已修 | 2026-12-21 | BUG-918：workspace 选在 DSH_HOME 之内时 validateCompanyHome 通过、围栏放行写 host 权威 methods/identity |
+| [BUG-907](BUG-907-rotate-seats-credentials-lock-never-takes-over-dead-pid-stale-lock.md) | 已修 | 2026-12-21 | BUG-907：withCredentialsLockSync 不接管死 PID stale lock——rotate-seats 卡 5s 后失败 |
 | [BUG-915](BUG-915-delivery-check-drafts-prefix-allows-traversal-relative-paths.md) | 已修 | 2026-12-21 | BUG-915：delivery-check 只查 drafts/ 前缀——drafts/../../ 穿越通过 |
 | [BUG-914](BUG-914-validate-delivery-rules-typeerror-on-null-document-rule.md) | 已修 | 2026-12-21 | BUG-914：validateDeliveryRules 遇 documents:{sow:null} 抛 TypeError |
 | [BUG-902](BUG-902-prd-check-accepts-legacy-verification-enum-on-headings-prd.md) | 已修 | 2026-12-21 | BUG-902：headings PRD 接受旧 verification 的 demo/review 枚举 |

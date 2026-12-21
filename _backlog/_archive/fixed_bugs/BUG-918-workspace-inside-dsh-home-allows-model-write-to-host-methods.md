@@ -1,13 +1,13 @@
 ---
-status: 调查中
+status: 已修
 severity: P1
 opened: 2026-12-21
 ---
 # BUG-918：validateCompanyHome 未拒 workspace 位于 DSH_HOME 之内——选在 DSH_HOME/company 时围栏放行模型写 host 权威 methods/identity
 
-> 严重级别：P1（重要）｜发现：2026-12-21｜状态：调查中
+> 严重级别：P1（重要）｜发现：2026-12-21｜状态：已修｜授权：用户 2026-12-21「bug都得修啊……静默自主执行」
 >
-> **留痕**：（待修复归档时填写：`Note <notes/ 下真实路径>` ｜ `commit <sha>` ｜ `none — 理由`）
+> **留痕**：commit 76c86465470eb2a8ca2759e7708ba0d289493c73
 
 ## 症状
 `validateCompanyHome(dshHome, dshHome/company)` 返回 `{ok:true}`（只查「等于/包含 DSH_HOME」，没查「被 DSH_HOME 包含」）。此时 workspace 锚点 = `<DSH_HOME>/company`，而 host 权威目录 `<DSH_HOME>/company/methods`（公司级方法层）、`<DSH_HOME>/company/identity` 就在锚点内：`fenceVerdict` 对 `methods/ceo/x/SKILL.md`、`identity/foo.json` 都返回 `{kind:"allow"}`（不在 `HOST_OWNED_WRITE_FILES` / `HOST_OWNED_WRITE_DIRS` 的判据里）。模型用普通 write 工具就能改公司级方法层与身份权威。
@@ -56,3 +56,10 @@ fence write identity => {"kind":"allow"}
 
 ## 已修判定
 - 上述复现 `validateCompanyHome` 返回 ok:false；workspace 在 DSH_HOME 之外时行为不回归。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/host/run-bundle/bootstrap.ts`、`tests/host/run-bundle/bootstrap.spec.ts`
+- 红：修复前 `pnpm test tests/host/run-bundle/bootstrap.spec.ts` 的 BUG-918 回归断言失败（原复现命令实跑红）。
+- 绿：接回修复后同一 `pnpm test tests/host/run-bundle/bootstrap.spec.ts` 通过（绿）。
+- 提交：commit 76c86465470eb2a8ca2759e7708ba0d289493c73

@@ -24,7 +24,7 @@ intent: 用户 2026-12-21「bug都得修啊……静默自主执行」授权后�
 |---|---|---|---|---|
 | 1 | G1 · 门禁与扫描盲区 | 909、910、911、923、925 | 五个 gate/扫描判据 fail-open：注释态判据、测试后缀全集、容器依赖 globs、缺 manualSha256、fix-evidence 黑名单 | 已修 `055aefea` |
 | 2 | G2 · 文档判据双投影 | 900、901、902、914、915 | `requirements-check` / `prd-check` / `delivery-check` 的分词、引号、枚举、null、路径判据各一套 | 已修 `20f40680` |
-| 3 | G3 · 写闸 / 落点 / 凭据 | 918、919、920、924、907 | 权限边界：workspace 落点反向包含、restoreRecordFile 漏闸、凭据 parse 泄漏、duty-workspace 落点放行、stale lock | 待修 |
+| 3 | G3 · 写闸 / 落点 / 凭据 | 918、919、920、924、907 | 权限边界：workspace 落点反向包含、restoreRecordFile 漏闸、凭据 parse 泄漏、duty-workspace 落点放行、stale lock | 已修 `76c86465` |
 | 4 | G4 · ledger / inbox / outbox 状态 | 897、903、908 | 账本 veto 清理、字节预算漏桶、outbox dedupKey 不带 hubUrl | 待修 |
 | 5 | G5 · client 投影 / 四桶 / 注意力 | 898、899、904、905、906、922 | live↔summary merge、hasMore 透传、needs-owner 去重、cwd 缺失、blank mainView、pendingAsks jumpTo | 待修 |
 | 6 | G6 · hub / duty 协议 | 916、917、921 | DutyShell abort 先判、waitForMessage 终态、provider timeout 与 duty 预算对齐 | 待修 |
@@ -101,3 +101,12 @@ intent: 用户 2026-12-21「bug都得修啊……静默自主执行」授权后�
 - 914：`validateDeliveryRules` 对非对象 doc 给 `bad-file`，不再抛 TypeError。
 - 915：`isSafeDraftRel` 拒 `..`/空段/反斜杠（`drafts/../../kb/company.md` 不再通过）。
 - 验证：`pnpm test tests/lib/docs` 102 passed；`pnpm typecheck` 通过；5 张卡复现由红转绿；已归档、刷新 BUG-COVERAGE 与 CENSUS。
+
+### G3 · 写闸 / 落点 / 凭据（已修，commit `76c86465`）
+
+- 918：`validateCompanyHome` 补反向包含（`isAncestor(homeKey, canonicalKey)` → 拒）；既有「普通子目录」测试夹具改用 DSH_HOME 外的目录。
+- 919：`restoreRecordFile` 补 `assertCompanyWritesAllowed()`；`registerCultivation` 恢复条件加 `companyWriteBlockReason() === null`。
+- 920：`company-node-certification` 的 `readApiKey` 改用 `deepSeekApiKeyFromCredentialsText`（malformed 返回空串、不打印源行）。
+- 924：`safeCompanyWorkspaceId` 的 preferred 分支按 workspaceId 回查 `items[].path`；duty path → 落回 fallback 循环（owner workspace）。
+- 907：`withCredentialsLockSync` 读锁内 PID，`ESRCH` 时接管 stale lock；等待上限对齐 DSH credentials-local 的 30s。
+- 验证：`pnpm test tests/host/run-bundle tests/host/cultivation` 205 passed；`pnpm typecheck` 通过；5 张卡复现由红转绿；已归档、刷新 BUG-COVERAGE。

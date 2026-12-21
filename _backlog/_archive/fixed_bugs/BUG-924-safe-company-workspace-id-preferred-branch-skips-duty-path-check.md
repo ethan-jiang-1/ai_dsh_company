@@ -1,13 +1,13 @@
 ---
-status: 调查中
+status: 已修
 severity: P1
 opened: 2026-12-21
 ---
 # BUG-924：safeCompanyWorkspaceId 的 preferred 分支不按 workspaceId 回查 path——duty-workspace 的 workspaceId 被守卫放行，startSession 可落回 duty-workspace
 
-> 严重级别：P1（重要）｜发现：2026-12-21｜状态：调查中
+> 严重级别：P1（重要）｜发现：2026-12-21｜状态：已修｜授权：用户 2026-12-21「bug都得修啊……静默自主执行」
 >
-> **留痕**：（待修复归档时填写：`Note <notes/ 下真实路径>` ｜ `commit <sha>` ｜ `none — 理由`）
+> **留痕**：commit 76c86465470eb2a8ca2759e7708ba0d289493c73
 
 ## 症状
 `safeCompanyWorkspaceId(items, preferred)` 的契约（BUG-845）是「HQ/侧栏新建会话只许落到真实 owner 工作区；duty-workspace 绝不能成为新建普通会话的落点」。但 `preferred` 分支只做 `isDutyPath(preferred)`——从不按 `workspaceId` 回查 `items[].path`。DSH 的 `WorkspaceView.workspaceId` 是生成的 WorkspaceId，与 `path` 是两个独立字段（`vendor/dsh/packages/extensions/cordis-host-runner/src/api-catalog.ts:14293-14295` 的 `WorkspaceView`）。因此传 duty-workspace 的 **workspaceId**（不是 path）时守卫放行、返回该 id；只有传 duty path 或走 fallback 循环时才认得出。实跑：`preferred='ws-duty-1'`（其 path 是 `.../duty-workspace`）→ 返回 `"ws-duty-1"`（应回退 `"ws-owner-1"` / undefined）。
@@ -53,3 +53,10 @@ no preferred -> "ws-owner-1"
 ## 已修判定
 - 上面复现第一行不再返回 `"ws-duty-1"`（回退 `"ws-owner-1"` / undefined）；传 duty path 与无 preferred 的既有行为不回归。
 - 端到端：duty 会话里点 @role 芯片 → 角色档案 → 「开始会话」不得落进 duty-workspace。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/client/contract/workspace-text.ts`、`tests/client/contract/workspace-text.spec.ts`
+- 红：修复前 `pnpm test tests/client/contract/workspace-text.spec.ts` 的 BUG-924 回归断言失败（原复现命令实跑红）。
+- 绿：接回修复后同一 `pnpm test tests/client/contract/workspace-text.spec.ts` 通过（绿）。
+- 提交：commit 76c86465470eb2a8ca2759e7708ba0d289493c73

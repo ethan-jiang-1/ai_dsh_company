@@ -1,13 +1,13 @@
 ---
-status: 调查中
+status: 已修
 severity: P1
 opened: 2026-12-21
 ---
 # BUG-907：withCredentialsLockSync 不接管死 PID 的 stale lock——rotate-seats 卡 5s 后报 credentials file is locked，只能手工删锁
 
-> 严重级别：P1（重要）｜发现：2026-12-21｜状态：调查中
+> 严重级别：P1（重要）｜发现：2026-12-21｜状态：已修｜授权：用户 2026-12-21「bug都得修啊……静默自主执行」
 >
-> **留痕**：（待修复归档时填写：`Note <notes/ 下真实路径>` ｜ `commit <sha>` ｜ `none — 理由`）
+> **留痕**：commit 76c86465470eb2a8ca2759e7708ba0d289493c73
 
 ## 症状
 `withCredentialsLockSync` 只做 `openSync(lockPath, 'wx')` 重试 5 秒，从不检查锁里的 PID 是否存活、也不接管 stale lock。上一次 rotate-seats 崩在写凭据期间会留下 `<credentials>.lock`（内容只有一行 pid）→ 之后每次 `rotate-seats --revoke-browser` 都卡 5 秒后抛 `credentials file is locked: …`，seat 轮换工作流走不通，只能手工删锁。对照：lease 模块有 PID 存活/指纹/mtime 三判据的 stale 接管（`host/run-bundle/lease.ts:270-290`）。
@@ -52,3 +52,10 @@ threw after 5016 ms: credentials file is locked: /var/folders/0_/42sp51652_79fdj
 
 ## 已修判定
 - 上述复现不再等 5 秒超时：死 PID 锁被接管，`revokeBrowserSessionSecret` 成功；活 PID 的锁仍拒绝。
+
+## 修复证据
+
+- 改动面：`tools/lib/dev/rotate-seats.ts`、`tests/tools/deploy-assets.spec.ts`
+- 红：修复前 `pnpm test tests/tools/deploy-assets.spec.ts` 的 BUG-907 回归断言失败（原复现命令实跑红）。
+- 绿：接回修复后同一 `pnpm test tests/tools/deploy-assets.spec.ts` 通过（绿）。
+- 提交：commit 76c86465470eb2a8ca2759e7708ba0d289493c73

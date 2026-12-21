@@ -1,13 +1,13 @@
 ---
-status: 调查中
+status: 已修
 severity: P1
 opened: 2026-12-21
 ---
 # BUG-920：company-node-certification 的 readApiKey 直接 parse(credentials) 无 try/catch——malformed YAML 把含 API key 的源行打到 stderr（BUG-881 同类）
 
-> 严重级别：P1（重要）｜发现：2026-12-21｜状态：调查中
+> 严重级别：P1（重要）｜发现：2026-12-21｜状态：已修｜授权：用户 2026-12-21「bug都得修啊……静默自主执行」
 >
-> **留痕**：（待修复归档时填写：`Note <notes/ 下真实路径>` ｜ `commit <sha>` ｜ `none — 理由`）
+> **留痕**：commit 76c86465470eb2a8ca2759e7708ba0d289493c73
 
 ## 症状
 `tools/dev/company-node-certification.ts:181` 对 `runtime/harness-home/.credentials.yaml` 直接 `parse(readFileSync(file, 'utf8'))`，无 try/catch。YAML 稍有损坏（缩进错 / 重复 key）时 `yaml` 的 YAMLParseError 消息自带出错行上下文，未捕获异常直出 stderr，**含 `DEEPSEEK_API_KEY: sk-…` 整行**。BUG-881 修了 prepare-env 与 rotate-seats 的同一路径，漏了这里。
@@ -44,3 +44,10 @@ All mapping items must start at the same column at line 3, column 1:
 
 ## 已修判定
 - 上述 malformed credentials 下不再把 `sk-…` 行打到 stderr（只给无内容错误）；正常 credentials 的 key 仍能读出且不打印。
+
+## 修复证据
+
+- 改动面：`tools/dev/company-node-certification.ts`、`tests/tools/deploy-assets.spec.ts`
+- 红：修复前 `pnpm test tests/tools/deploy-assets.spec.ts` 的 BUG-920 回归断言失败（原复现命令实跑红）。
+- 绿：接回修复后同一 `pnpm test tests/tools/deploy-assets.spec.ts` 通过（绿）。
+- 提交：commit 76c86465470eb2a8ca2759e7708ba0d289493c73

@@ -10,12 +10,8 @@
 
 | 缺陷卡 | 严重级 | 状态 | 一句话 |
 |---|---|---|---|
-| [BUG-924](BUG-924-safe-company-workspace-id-preferred-branch-skips-duty-path-check.md) | P1 | 调查中 | safeCompanyWorkspaceId 的 preferred 分支不按 workspaceId 回查 path——duty-workspace 的 workspaceId 被放行 |
 | [BUG-922](BUG-922-subagent-view-attention-tab-uses-leadid-duplicate-and-wrong-jump.md) | P1 | 调查中 | 子代理主视图下 AttentionTab 用 leadId 重建本会话待办——两行重复、去处理跳 lead 根 |
 | [BUG-921](BUG-921-hub-consult-provider-default-timeout-cancels-30min-duty-turn.md) | P1 | 调查中 | Hub consult 的 provider 默认 120s 超时 cancel 掉 30 分钟预算的值班回合 |
-| [BUG-918](BUG-918-workspace-inside-dsh-home-allows-model-write-to-host-methods.md) | P1 | 调查中 | workspace 选在 DSH_HOME 之内时 validateCompanyHome 通过、围栏放行写 host 权威 methods/identity |
-| [BUG-919](BUG-919-restore-record-file-bypasses-company-write-gate-on-revoke-recovery.md) | P1 | 调查中 | restoreRecordFile 缺 assertCompanyWritesAllowed——写闸 block 时 recoverPendingRevoke 仍改记录 |
-| [BUG-920](BUG-920-company-node-certification-malformed-credentials-leaks-api-key-line.md) | P1 | 调查中 | company-node-certification 的 parse(credentials) 无 try/catch——malformed YAML 把 API key 行打到 stderr |
 | [BUG-897](BUG-897-ledger-archive-audit-true-swallowed-by-dir-veto.md) | P1 | 调查中 | archive 审计 true 被遗留 dirVeto 吞掉——成功回执但 presentedOf 仍 false |
 | [BUG-898](BUG-898-lead-session-pulse-live-projection-drops-summary-merge.md) | P1 | 调查中 | lead live 投影缺 companySessionPulse 时不回落 summary——present 后索引不重读 |
 | [BUG-899](BUG-899-company-frames-drop-follow-snapshot-hasmore.md) | P1 | 调查中 | companyFrames 丢 follow 快照 hasMore——窗口外审批/问询静默消失 |
@@ -23,7 +19,6 @@
 | [BUG-904](BUG-904-derive-four-buckets-needs-owner-duplicates-with-attention-question.md) | P2 | 调查中 | 同 duty ≥2 needs-owner + question → 三行重复、actionableCount 多算 |
 | [BUG-905](BUG-905-pick-self-seat-session-returns-undefined-for-cwd-less-match.md) | P2 | 调查中 | pickSelfSeatSession 在 self 行 cwd 缺失时返回 undefined |
 | [BUG-906](BUG-906-blank-mainview-falls-back-to-other-workspace-company-session.md) | P1 | 调查中 | blank mainView 被过滤后回落到另一工作区的公司会话 |
-| [BUG-907](BUG-907-rotate-seats-credentials-lock-never-takes-over-dead-pid-stale-lock.md) | P1 | 调查中 | withCredentialsLockSync 不接管死 PID stale lock——rotate-seats 卡 5s 后失败 |
 | [BUG-908](BUG-908-hub-notice-outbox-dedupkey-reuses-stale-hub-url-entry.md) | P1 | 调查中 | hub-notice-outbox 同 dedupKey 换 hubUrl 仍保留旧 URL 条目 |
 | [BUG-912](BUG-912-startup-options-watch-keeps-watchers-when-workspace-becomes-unsyncable.md) | P2 | 调查中 | StartupOptionsWatch 不可同步时 early return 不 forget watcher |
 | [BUG-913](BUG-913-project-context-sessions-grandchild-of-archived-subagent-remains-candidate.md) | P2 | 调查中 | projectContextSessions 只查直接 parentId——已归档子代理的孙代仍在候选 |

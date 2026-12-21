@@ -7,10 +7,10 @@
 
 | 指标 | 数量 |
 |---|---|
-| 已修卡 | 856 |
-| 有具名守卫 | 751 |
+| 已修卡 | 861 |
+| 有具名守卫 | 756 |
 | 无具名守卫 | 105 |
-| 覆盖率 | 87.7% |
+| 覆盖率 | 87.8% |
 
 ## 守卫 → 事故（反查，按承接事故数倒序）
 
@@ -25,14 +25,14 @@
 | tests/client/tabs/attention-tab.spec.ts | 18 | 292、305、317、318、319、320、323、327、328、330、388、390、438、473、535、540、563、624 |
 | tests/lib/docs/prd-check.spec.ts | 17 | 152、153、157、162、164、165、166、168、172、173、176、338、420、495、506、901、902 |
 | tests/lib/presence/presence-board.spec.ts | 15 | 103、118、145、229、230、240、241、242、257、258、372、376、390、463、623 |
+| tests/tools/deploy-assets.spec.ts | 15 | 761、762、763、764、785、806、814、815、832、846、865、876、881、907、920 |
+| tests/client/contract/workspace-text.spec.ts | 14 | 297、298、394、473、490、518、558、563、812、828、844、845、892、924 |
 | tests/client/cultivation/cultivation-board.spec.ts | 14 | 291、294、302、306、307、315、334、408、553、579、591、640、662、666 |
 | tests/client/wiring/attention.spec.ts | 14 | 295、299、312、319、320、325、328、331、359、388、401、432、436、557 |
 | tests/host/fs/workspace-fence.spec.ts | 14 | 429、459、527、672、695、696、697、698、716、755、756、797、798、826 |
-| tests/client/contract/workspace-text.spec.ts | 13 | 297、298、394、473、490、518、558、563、812、828、844、845、892 |
 | tests/client/cultivation/cultivation-data.spec.ts | 13 | 291、298、302、306、321、322、355、400、452、662、666、711、829 |
 | tests/host/fs/workspace-fence-rules.spec.ts | 13 | 527、678、716、755、797、799、802、833、834、835、853、868、884 |
 | tests/lib/company/collaboration-inbox.spec.ts | 13 | 775、776、779、781、795、807、822、845、857、872、882、888、893 |
-| tests/tools/deploy-assets.spec.ts | 13 | 761、762、763、764、785、806、814、815、832、846、865、876、881 |
 | tests/lib/docs/requirements-check.spec.ts | 12 | 160、169、338、370、382、420、491、492、504、505、543、900 |
 | tests/host/commands/deliverables-command.spec.ts | 11 | 058、465、477、552、654、656、677、781、782、794、826 |
 | tests/host/delegation/company-session-pulse.spec.ts | 11 | 433、434、435、436、437、446、456、493、524、525、526 |
@@ -94,9 +94,11 @@
 | tests/client/wiring/instance-guard.spec.ts | 4 | 364、397、403、551 |
 | tests/client/wiring/sidebar-tree-keyboard.spec.ts | 4 | 570、606、614、620 |
 | tests/host/commands/command-language.spec.ts | 4 | 338、510、514、576 |
+| tests/host/cultivation/revoke-journal.spec.ts | 4 | 033、800、886、919 |
 | tests/host/ledger/governance-export.spec.ts | 4 | 114、147、377、827 |
 | tests/host/prompt/delegation-contracts.spec.ts | 4 | 072、077、079、470 |
 | tests/host/prompt/handbook.spec.ts | 4 | 047、342、470、683 |
+| tests/host/run-bundle/bootstrap.spec.ts | 4 | 128、143、507、918 |
 | tests/host/run-bundle/bundle-manifest.spec.ts | 4 | 148、255、256、279 |
 | tests/lib/delegation/delegation-tree.spec.ts | 4 | 555、584、598、621 |
 | tests/lib/docs/markdown-shape.property.spec.ts | 4 | 152、181、380、503 |
@@ -121,10 +123,8 @@
 | tests/host/commands/signoff-language.spec.ts | 3 | 367、389、514 |
 | tests/host/company-node/owner-answer-relay.spec.ts | 3 | 788、807、823 |
 | tests/host/cultivation/cultivation-context.spec.ts | 3 | 405、498、499 |
-| tests/host/cultivation/revoke-journal.spec.ts | 3 | 033、800、886 |
 | tests/host/delegation/duty-tool-guard.spec.ts | 3 | 756、808、854 |
 | tests/host/fs/safe-file.spec.ts | 3 | 664、666、836 |
-| tests/host/run-bundle/bootstrap.spec.ts | 3 | 128、143、507 |
 | tests/host/run-bundle/runtime-guard.spec.ts | 3 | 477、529、854 |
 | tests/host/run-bundle/write-gate.spec.ts | 3 | 144、149、405 |
 | tests/host/startup/startup-prompt.spec.ts | 3 | 119、470、532 |
@@ -1129,10 +1129,15 @@
 | 900 | 2026-12-21 | tests/lib/docs/requirements-check.spec.ts |
 | 901 | 2026-12-21 | tests/lib/docs/prd-check.spec.ts |
 | 902 | 2026-12-21 | tests/lib/docs/prd-check.spec.ts |
+| 907 | 2026-12-21 | tests/tools/deploy-assets.spec.ts |
 | 909 | 2026-12-21 | tests/repo/release/shipped-shape.spec.ts |
 | 910 | 2026-12-21 | tests/checks/gates-negative.test.ts |
 | 911 | 2026-12-21 | tests/tools/docker-verify.spec.ts |
 | 914 | 2026-12-21 | tests/lib/docs/delivery-check.spec.ts |
 | 915 | 2026-12-21 | tests/lib/docs/delivery-check.spec.ts |
+| 918 | 2026-12-21 | tests/host/run-bundle/bootstrap.spec.ts |
+| 919 | 2026-12-21 | tests/host/cultivation/revoke-journal.spec.ts |
+| 920 | 2026-12-21 | tests/tools/deploy-assets.spec.ts |
 | 923 | 2026-12-21 | tests/checks/gates-negative.test.ts |
+| 924 | 2026-12-21 | tests/client/contract/workspace-text.spec.ts |
 | 925 | 2026-12-21 | tests/checks/fix-evidence.test.ts |
