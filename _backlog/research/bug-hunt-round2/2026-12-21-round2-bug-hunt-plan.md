@@ -113,3 +113,22 @@ intent: 消化两套经典测试手册后，针对 2026-12-20 首轮审计之后
 - `classifyDockerImpact` / docker-smoke path filter 漏掉容器入口的直接依赖（team.ts、repository-layout.ts、verify-sandbox.ts、prepare-env.ts）。
 - `blank` mainView 被候选过滤 → 身份锚点跨工作区回落（`pickCompanySessionTarget`，BUG-844 修复的边角）。
 - `StartupOptionsWatch.sync` 在 workspace 不可同步时不 forget 已布 watcher（dispose 前泄漏）；`hub-server.isTerminal` 不含 `sent`；`hub-notice-outbox` 同 dedupKey 换 hubUrl 不更新；`hub-seat-sync` 读-await-写无锁。
+
+## 7. 修复结果（2026-12-21，用户授权「bug都得修啊……静默自主执行」）
+
+**28 张 P0/P1 全部修复并归档**（`_backlog/_archive/fixed_bugs/`，status 已修）；每张有独立红→绿回归（`BUG-nnn` 标题 + `// 负例留证 2026-12-21`）与 `## 修复证据`（改动面 / 红 / 绿 / 提交）。`pnpm verify` ALL PASS；`pnpm test` 4404/4404 通过；`pnpm typecheck` 通过。
+
+| 批 | 卡 | 修复提交 | 一句话 |
+|---|---|---|---|
+| A | 868, 884 | 01c44e9f | `splitPathSegments` 按平台分派分隔符；fenceVerdict 对物理/词法两个 target 双查 |
+| B | 871, 894, 883 | 61974941 | HubStore seq 水位识别备份回拷换 instanceId；epoch 切换重 recover；续约 4xx → abort + settle failed |
+| C | 869, 870 | 4ca94105 | hub-docs 只按 owner 根判本地删除、tombstone 后清各根投影；本地==baseline 且 hub 前进 → 留给 pull |
+| D | 872, 888, 882, 887 | f18a9c7a | signoff 读回按席 cap；`room===0` 空集；outboundConsults cap 500；archive 审计只写精确 path |
+| E | 893, 886, 892 | eae089d9 | 新增 failed 状态（needsOwner 优先）+ UI/locale；revoke journal 复用 isSafeRecordId；`pickSelfSeatSession` 同 cwd |
+| F | 873, 874, 878, 879, 880, 881, 890, 891, 895, 896 | 8701c927 | 10 个门禁/扫描修复（见各卡）；MANIFEST 抬指纹 + divergence ⑨ |
+| G/H | 876, 877, 885, 889 | e3c3eeca | `openCompanyLogStream`（不 chmod 异步未建文件）；`teamNodeCommandMatches` 共享；blockedCodes 统一判据 + expectedPack；viewerSeats remote 按 mode |
+
+- 每批随后一个 `docs(backlog)` 归档提交（3527151f、e8abc285、c30644f0、32a54664、004985dc、c4e6d0f1、18fb17c6），归档时同步 `tests/BUG-COVERAGE.generated.md` 与两处索引。
+- 顺手修了 `bugGuards` 首参提取（不扫整段调用体）——初版扫整段会因注释里的引号配平失败而漏掉 BUG-282 等旧守卫，已改用 `firstArgumentTitle` 并补 BUG-895 回归。
+- 既有（非本轮引入）失败：`tests/checks/dev-instance-and-probe.test.ts` 的「dshPid 收 SIGTERM」断言在 `303a0d9f` 上已同样失败（已在 base worktree 复现，非本轮改动）；本轮未修。
+- 未覆盖：P2 候选（见 §6 末尾）本轮未修。
