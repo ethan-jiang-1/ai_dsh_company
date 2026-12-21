@@ -1,13 +1,13 @@
 ---
-status: 调查中
+status: 已修
 severity: P2
 opened: 2026-12-21
 ---
 # BUG-917：waitForMessage 的 isTerminal 不含 sent——对 notice 的 ?wait= 长轮询要等到超时才返回（实测 511ms）
 
-> 严重级别：P2（次要）｜发现：2026-12-21｜状态：调查中
+> 严重级别：P2（次要）｜发现：2026-12-21｜状态：已修｜授权：用户 2026-12-21「bug都得修啊……静默自主执行」
 >
-> **留痕**：（待修复归档时填写：`Note <notes/ 下真实路径>` ｜ `commit <sha>` ｜ `none — 理由`）
+> **留痕**：commit 59879e2dd0b60f49c4185dd1f3ca24de1e7354b3
 
 ## 症状
 `isTerminal` 只认 `done | failed | canceled | acked`，不含 notice 的终态 `sent`。对已发出的 notice（state=sent）发 `GET /messages/:id?wait=500`，`waitForMessage` 的 `isTerminal(message.state)` 为 false → 循环到 deadline 才返回（实测 511ms）。对 consult 的等待（pending/claimed）不受影响，但任何对 notice 用 wait 的调用方（或未来的统一 wait 语义）都被白白延迟。
@@ -53,3 +53,10 @@ status 200 state sent elapsed ms 511
 
 ## 已修判定
 - 上述复现 elapsed ms 明显小于 500（立即返回）；pending/claimed consult 的等待语义不回归。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/host/hub/hub-server.ts`、`tests/host/hub/hub-server.spec.ts`
+- 红：修复前 `pnpm test tests/host/hub/hub-server.spec.ts` 的 BUG-917 回归断言失败（原复现命令实跑红）。
+- 绿：接回修复后同一 `pnpm test tests/host/hub/hub-server.spec.ts` 通过（绿）。
+- 提交：commit 59879e2dd0b60f49c4185dd1f3ca24de1e7354b3

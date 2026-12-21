@@ -1,11 +1,14 @@
 # fixed_bugs/ · 已修复缺陷卡（L0 热池）
 
-从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 207 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
+从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 210 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
 
 ## L0 热池清单（按编号倒序）
 
 | BUG | 状态 | opened | 标题 |
 |---|---|---|---|
+| [BUG-921](BUG-921-hub-consult-provider-default-timeout-cancels-30min-duty-turn.md) | 已修 | 2026-12-21 | BUG-921：Hub consult 的 provider 默认 120s 超时 cancel 掉 30 分钟预算的值班回合 |
+| [BUG-917](BUG-917-hub-server-wait-for-message-does-not-treat-sent-as-terminal.md) | 已修 | 2026-12-21 | BUG-917：hub-server waitForMessage isTerminal 不含 sent——notice wait 等到超时 |
+| [BUG-916](BUG-916-duty-shell-consult-ensures-session-after-abort.md) | 已修 | 2026-12-21 | BUG-916：DutyShell.consult 已 abort 仍先 ensure 值班会话 |
 | [BUG-922](BUG-922-subagent-view-attention-tab-uses-leadid-duplicate-and-wrong-jump.md) | 已修 | 2026-12-21 | BUG-922：子代理主视图下 AttentionTab 用 leadId 重建本会话待办——两行重复、去处理跳 lead 根 |
 | [BUG-906](BUG-906-blank-mainview-falls-back-to-other-workspace-company-session.md) | 已修 | 2026-12-21 | BUG-906：blank mainView 被过滤后回落到另一工作区的公司会话 |
 | [BUG-905](BUG-905-pick-self-seat-session-returns-undefined-for-cwd-less-match.md) | 已修 | 2026-12-21 | BUG-905：pickSelfSeatSession 在 self 行 cwd 缺失时返回 undefined |

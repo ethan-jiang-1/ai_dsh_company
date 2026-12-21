@@ -1,13 +1,13 @@
 ---
-status: 调查中
+status: 已修
 severity: P1
 opened: 2026-12-21
 ---
 # BUG-921：Hub consult 的 provider 默认 120s 超时会 cancel 掉 30 分钟预算的值班回合——长 consult 一律 timed out 并被 abort
 
-> 严重级别：P1（重要）｜发现：2026-12-21｜状态：调查中
+> 严重级别：P1（重要）｜发现：2026-12-21｜状态：已修｜授权：用户 2026-12-21「bug都得修啊……静默自主执行」
 >
-> **留痕**：（待修复归档时填写：`Note <notes/ 下真实路径>` ｜ `commit <sha>` ｜ `none — 理由`）
+> **留痕**：commit 59879e2dd0b60f49c4185dd1f3ca24de1e7354b3
 
 ## 症状
 Hub 模式下 `registerCompanyNodeProvider`（`src/index.ts:134-155`）没传 `timeoutMs` → provider 用默认 `COMPANY_NODE_DEFAULT_TIMEOUT_MS = 120_000`（`provider.ts:31/94/225`）。但 hub 模式给 DutyShell 的预算是 **30 分钟**（`duty-host.ts:129`；`hub-duty.ts:352` 注释：Hub claim lease 10m while a Hub duty turn may run 30m，靠 renew 续租）。到 120s 时 provider 的 `timeoutSignal` 触发 → `cancelHubBestEffort` 发 `POST /messages/:id/cancel` → Hub 把 consult 置 `canceled` 并插入 `kind='cancel'` 消息 → duty worker 收到 cancel 后 `inFlightControllers.get(parentId)?.abort()` 中止**正在跑的值班回合**。超过 2 分钟的 hub consult 一律被 requester 判 timed out，30 分钟预算实际永远用不到。
@@ -79,3 +79,10 @@ hub messages: []
 
 ## 已修判定
 - `index.ts` 的 hub 模式 `registerCompanyNodeProvider` 传 `timeoutMs: HUB_DUTY_CONSULT_TIMEOUT_MS + 60_000`（30min + 1min 余量，与 duty-host 的 30min 预算同源常量）；provider 默认 120s 不再作用于 hub 模式；local 模式超时语义不回归。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/index.ts`、`packages/company-pack/src/host/company-node/duty-host.ts`、`tests/host/company-node/provider.spec.ts`
+- 红：修复前 `pnpm test tests/host/company-node/provider.spec.ts` 的 BUG-921 回归断言失败（原复现命令实跑红）。
+- 绿：接回修复后同一 `pnpm test tests/host/company-node/provider.spec.ts` 通过（绿）。
+- 提交：commit 59879e2dd0b60f49c4185dd1f3ca24de1e7354b3

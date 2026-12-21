@@ -27,7 +27,7 @@ intent: 用户 2026-12-21「bug都得修啊……静默自主执行」授权后�
 | 3 | G3 · 写闸 / 落点 / 凭据 | 918、919、920、924、907 | 权限边界：workspace 落点反向包含、restoreRecordFile 漏闸、凭据 parse 泄漏、duty-workspace 落点放行、stale lock | 已修 `76c86465` |
 | 4 | G4 · ledger / inbox / outbox 状态 | 897、903、908 | 账本 veto 清理、字节预算漏桶、outbox dedupKey 不带 hubUrl | 已修 `3265bc97` |
 | 5 | G5 · client 投影 / 四桶 / 注意力 | 898、899、904、905、906、922 | live↔summary merge、hasMore 透传、needs-owner 去重、cwd 缺失、blank mainView、pendingAsks jumpTo | 已修 `bbf71c98` |
-| 6 | G6 · hub / duty 协议 | 916、917、921 | DutyShell abort 先判、waitForMessage 终态、provider timeout 与 duty 预算对齐 | 待修 |
+| 6 | G6 · hub / duty 协议 | 916、917、921 | DutyShell abort 先判、waitForMessage 终态、provider timeout 与 duty 预算对齐 | 已修 `59879e2d` |
 | 7 | G7 · 生命周期 / 上下文 | 912、913 | StartupOptionsWatch 早退 forget、projectContextSessions 祖先归档链 | 待修 |
 
 > 备注：G1 的 923/925 是门禁假绿（P1）；G2 的 902 复核后为 P1；G3 的 907/918/919/920/924 全是 P1。每卡 severity 以卡 frontmatter 为准。
@@ -127,3 +127,10 @@ intent: 用户 2026-12-21「bug都得修啊……静默自主执行」授权后�
 - 906：`pickCompanySessionTarget` 在 mainView 被 blank 过滤后以 blank mainView 的 cwd 锚定（无同 cwd 候选 → undefined）。
 - 922：`pendingAsks(events, sessionId)`（不再用 leadId）。
 - 验证：4 个 spec 75 passed；`pnpm typecheck` 通过；6 张卡复现转绿；已归档、刷新 BUG-COVERAGE。
+
+### G6 · hub / duty 协议（已修，commit `59879e2d`）
+
+- 916：`DutyShell.deliver` 入口先判 `abortRequested()`（不再先 ensure）。
+- 917：`hub-server` 的 `isTerminal` 加 `sent`（notice 的终态）。
+- 921：`duty-host` 导出 `HUB_DUTY_CONSULT_TIMEOUT_MS = 30min` 并替换内联值；`index.ts` 的 hub 模式 `registerCompanyNodeProvider` 传 `timeoutMs: HUB_DUTY_CONSULT_TIMEOUT_MS + 60_000`。
+- 验证：hub-server + duty-shell 29 passed；provider.spec 16 passed；`pnpm typecheck` 通过；3 张卡复现转绿；已归档、刷新 BUG-COVERAGE。

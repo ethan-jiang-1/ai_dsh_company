@@ -7,10 +7,10 @@
 
 | 指标 | 数量 |
 |---|---|
-| 已修卡 | 870 |
-| 有具名守卫 | 765 |
+| 已修卡 | 873 |
+| 有具名守卫 | 768 |
 | 无具名守卫 | 105 |
-| 覆盖率 | 87.9% |
+| 覆盖率 | 88.0% |
 
 ## 守卫 → 事故（反查，按承接事故数倒序）
 
@@ -33,10 +33,10 @@
 | tests/host/fs/workspace-fence.spec.ts | 14 | 429、459、527、672、695、696、697、698、716、755、756、797、798、826 |
 | tests/client/cultivation/cultivation-data.spec.ts | 13 | 291、298、302、306、321、322、355、400、452、662、666、711、829 |
 | tests/host/fs/workspace-fence-rules.spec.ts | 13 | 527、678、716、755、797、799、802、833、834、835、853、868、884 |
+| tests/host/hub/hub-server.spec.ts | 12 | 765、767、768、769、770、771、772、804、805、821、855、917 |
 | tests/lib/docs/requirements-check.spec.ts | 12 | 160、169、338、370、382、420、491、492、504、505、543、900 |
 | tests/host/commands/deliverables-command.spec.ts | 11 | 058、465、477、552、654、656、677、781、782、794、826 |
 | tests/host/delegation/company-session-pulse.spec.ts | 11 | 433、434、435、436、437、446、456、493、524、525、526 |
-| tests/host/hub/hub-server.spec.ts | 11 | 765、767、768、769、770、771、772、804、805、821、855 |
 | tests/client/contract/attention-history.spec.ts | 10 | 292、304、323、332、450、458、473、540、621、624 |
 | tests/host/commands/req-command.spec.ts | 10 | 057、058、060、343、374、420、513、543、661、685 |
 | tests/host/company-node/hub-docs.spec.ts | 10 | 773、774、789、796、811、818、840、841、869、870 |
@@ -122,6 +122,7 @@
 | tests/host/commands/signoff-file.spec.ts | 3 | 780、817、843 |
 | tests/host/commands/signoff-language.spec.ts | 3 | 367、389、514 |
 | tests/host/company-node/owner-answer-relay.spec.ts | 3 | 788、807、823 |
+| tests/host/company-node/provider.spec.ts | 3 | 820、861、921 |
 | tests/host/cultivation/cultivation-context.spec.ts | 3 | 405、498、499 |
 | tests/host/delegation/duty-tool-guard.spec.ts | 3 | 756、808、854 |
 | tests/host/fs/safe-file.spec.ts | 3 | 664、666、836 |
@@ -156,7 +157,7 @@
 | tests/client/wiring/dock-tab-strip-in-view.spec.ts | 2 | 569、589 |
 | tests/client/wiring/error-ring.spec.ts | 2 | 363、401 |
 | tests/client/wiring/new-session-focus-return.spec.ts | 2 | 572、606 |
-| tests/host/company-node/provider.spec.ts | 2 | 820、861 |
+| tests/host/company-node/duty-shell.spec.ts | 2 | 823、916 |
 | tests/host/contract/file-shape-agreement.spec.ts | 2 | 156、170 |
 | tests/host/contract/tool-pipeline-testkit.spec.ts | 2 | 688、715 |
 | tests/host/cultivation/cultivation-maintenance.spec.ts | 2 | 378、379 |
@@ -201,7 +202,6 @@
 | tests/host/company-node/consult-http-route.spec.ts | 1 | 824 |
 | tests/host/company-node/duty-agent.spec.ts | 1 | 856 |
 | tests/host/company-node/duty-host.spec.ts | 1 | 809 |
-| tests/host/company-node/duty-shell.spec.ts | 1 | 823 |
 | tests/host/company-node/duty-tools.spec.ts | 1 | 808 |
 | tests/host/contract/cultivation-skill-loader.spec.ts | 1 | 709 |
 | tests/host/contract/structure-agreement.spec.ts | 1 | 181 |
@@ -1143,9 +1143,12 @@
 | 911 | 2026-12-21 | tests/tools/docker-verify.spec.ts |
 | 914 | 2026-12-21 | tests/lib/docs/delivery-check.spec.ts |
 | 915 | 2026-12-21 | tests/lib/docs/delivery-check.spec.ts |
+| 916 | 2026-12-21 | tests/host/company-node/duty-shell.spec.ts |
+| 917 | 2026-12-21 | tests/host/hub/hub-server.spec.ts |
 | 918 | 2026-12-21 | tests/host/run-bundle/bootstrap.spec.ts |
 | 919 | 2026-12-21 | tests/host/cultivation/revoke-journal.spec.ts |
 | 920 | 2026-12-21 | tests/tools/deploy-assets.spec.ts |
+| 921 | 2026-12-21 | tests/host/company-node/provider.spec.ts |
 | 922 | 2026-12-21 | tests/client/tabs/attention-tab.spec.ts |
 | 923 | 2026-12-21 | tests/checks/gates-negative.test.ts |
 | 924 | 2026-12-21 | tests/client/contract/workspace-text.spec.ts |
