@@ -23,7 +23,8 @@ import { historyCandidates, subagentHistoryTargets } from './packages/company-pa
 const byId = { 'lead-1': { id: 'lead-1', cwd: '/w', updatedAt: 2 }, 'sub-1': { id: 'sub-1', cwd: '/w', origin: 'subagent', parentId: 'lead-1', updatedAt: 1 } }
 const events = [{ type: 'tool/call', time: 10, seq: 1, data: { name: 'ask_user_question', callId: 'c1', arguments: JSON.stringify({ questions: [{ question: '要发吗？' }] }) } }]
 const leadId = 'lead-1'
-const ownAsks = pendingAsks(events, leadId)
+const sessionId = 'sub-1'  // 修复后 AttentionTab 的 ownAsks 用 sessionId（不是 leadId）
+const ownAsks = pendingAsks(events, sessionId)
 const candidates = historyCandidates(byId, leadId, 20, new Set())
 const scanTargets = candidates.ok ? [...candidates.ids, ...subagentHistoryTargets(byId, undefined, [leadId, ...candidates.ids], new Set())] : []
 console.log('scanTargets:', scanTargets.map(t => typeof t === 'string' ? t : t.id))
@@ -43,10 +44,9 @@ EOF
 实跑输出：
 ```text
 scanTargets: [ 'sub-1' ]
-ownAsks jumpTo: [ 'lead-1' ] history jumpTo: [ 'sub-1' ]
-merged rows: 2
- - question c1 jumpTo=lead-1 key="question\u0000lead-1\u0000#c1" noTargetSession
- - question c1 jumpTo=sub-1 key="question\u0000sub-1\u0000#c1" hasTargetSession
+ownAsks jumpTo: [ 'sub-1' ] history jumpTo: [ 'sub-1' ]
+merged rows: 1
+ - question c1 jumpTo=sub-1 key="question\u0000sub-1\u0000#c1" noTargetSession
 ```
 
 ## 根因与证据

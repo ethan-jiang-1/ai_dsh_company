@@ -641,7 +641,7 @@ export function activityFromEvents(
 
 /** 公司视图消费的团队事件流帧：快照（历史）/ 单条（实时）。 */
 export type TeamStreamFrame =
-  | { readonly kind: 'history'; readonly events: readonly TeamEventLike[] }
+  | { readonly kind: 'history'; readonly events: readonly TeamEventLike[]; readonly hasMore?: boolean }
   | { readonly kind: 'event'; readonly event: TeamEventLike }
 
 /**

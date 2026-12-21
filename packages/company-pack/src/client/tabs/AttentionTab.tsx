@@ -120,6 +120,8 @@ export function AttentionTab(props: AttentionTabProps) {
   const [live, setLive] = useState<readonly LivePending[]>([])
   const [events, setEvents] = useState<readonly AttentionEventLike[]>([])
   const [eventsSeen, setEventsSeen] = useState(0)
+  // BUG-899：follow 快照 hasMore=true 时窗口外还有更早事件（可能藏待办）。
+  const [snapshotTruncated, setSnapshotTruncated] = useState(false)
   const [streamError, setStreamError] = useState<string | null>(null)
   const byId = props.useSessions(state => state.byId)
   const projectionsBySession = props.useSessions(state => state.projectionsBySession)
@@ -161,12 +163,14 @@ export function AttentionTab(props: AttentionTabProps) {
     const controller = new AbortController()
     setEvents([])
     setEventsSeen(0)
+    setSnapshotTruncated(false)
     setStreamError(null)
     void (async () => {
       try {
         for await (const frame of follow(sessionId, controller.signal)) {
           if (controller.signal.aborted) return
           const incoming = frame.kind === 'history' ? frame.events.length : 1
+          if (frame.kind === 'history' && frame.hasMore === true) setSnapshotTruncated(true)
           setEventsSeen(seen => seen + incoming)
           setEvents(prev => (frame.kind === 'history' ? frame.events : [...prev, frame.event]).slice(-MAX_EVENTS))
         }
@@ -257,9 +261,10 @@ export function AttentionTab(props: AttentionTabProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- scanTargets key encodes id/revision/catalog; avoids refetch loops
   }, [historyKey, pageHistory])
 
-  const eventsTruncated = eventsSeen > MAX_EVENTS
+  const eventsTruncated = eventsSeen > MAX_EVENTS || snapshotTruncated
   // 本会话的「待你处理」结果算一次：items 与 capped 都从它来（BUG-327：过去 capped 被丢）。
-  const ownAsks = useMemo(() => pendingAsks(events, leadId), [events, leadId])
+  // BUG-922：事件属于 sessionId（可能是子代理）——jumpTo 不能用 leadId，否则与历史扫描的 key 对不上、还会跳错会话。
+  const ownAsks = useMemo(() => pendingAsks(events, sessionId), [events, sessionId])
   // **单一**边界对象（BUG-327/328/330）：一处算、一处渲染、一处决定空态。
   const boundaries: AttentionBoundaries = useMemo(() => ({
     eventsTruncated,

@@ -16,6 +16,7 @@ import {
   pickCompanySessionTarget,
   pickSelfSeatSession,
   safeCompanyWorkspaceId,
+  useLeadCompanySessionPulse,
   useWorkspaceText,
   type WorkspaceTextLoader,
 } from '../../../packages/company-pack/src/client/contract/workspace-text.ts'
@@ -389,5 +390,45 @@ describe('BUG-924：safeCompanyWorkspaceId 按 workspaceId 回查 duty path', ()
     ]
     expect(safeCompanyWorkspaceId(items, 'ws-duty-1')).toBe('ws-owner-1')
     expect(safeCompanyWorkspaceId(items, '/opt/company/duty-workspace')).toBe('ws-owner-1')
+  })
+})
+
+// 负例留证 2026-12-21：BUG-898 —— useLeadCompanySessionPulse 的 live 投影缺 companySessionPulse 时不回落 summary。
+describe('BUG-898：lead pulse 的 live 投影要 merge summary', () => {
+  it('BUG-898：live 只有 agentPreset 时仍从 summary 取到 pulse', () => {
+    const lead = 'lead-session'
+    const state = {
+      projectionsBySession: { [lead]: { values: { agentPreset: 'ceo' } } },
+      byId: { [lead]: { projectionValues: { companySessionPulse: { presentedCount: 3, revision: 7 } } } },
+    }
+    const pulse = useLeadCompanySessionPulse(
+      lead as never,
+      undefined,
+      (sel: (s: unknown) => unknown) => sel(state),
+      id => id,
+    )
+    expect(pulse).toEqual({ presentedCount: 3, revision: 7 })
+  })
+})
+
+// 负例留证 2026-12-21：BUG-905 —— pickSelfSeatSession 在 self 行 cwd 缺失时返回 undefined。
+describe('BUG-905：pickSelfSeatSession 对 cwd 缺失的 self 行', () => {
+  it('BUG-905：cwd 缺失的 self 行仍可选；跨 cwd 的仍被挡住', () => {
+    expect(pickSelfSeatSession([{ id: 's1' }], '/ws/a')?.id).toBe('s1')
+    expect(pickSelfSeatSession([{ id: 's1', cwd: '/ws/b' }], '/ws/a')).toBeUndefined()
+  })
+})
+
+// 负例留证 2026-12-21：BUG-906 —— blank mainView 被候选过滤后 pickCompanySessionTarget 回落到另一工作区的公司会话。
+describe('BUG-906：blank mainView 的 cwd 锚点', () => {
+  it('BUG-906：blank mainView 所在工作区无候选 → undefined（不跨区回落）', () => {
+    const snap = { byId: {
+      a: { id: 'a', cwd: '/ws1', projectionValues: { agentPreset: 'ceo' }, updatedAt: 1 },
+      b: { id: 'b', cwd: '/ws2', blank: true, retainedBy: { mainView: 1 }, projectionValues: { agentPreset: 'ceo' }, updatedAt: 2 },
+    }, projectionsBySession: {} }
+    const ws = { defaultWorkspaceId: 'w1', items: [
+      { workspaceId: 'w1', path: '/ws1', sessionIds: ['a'] }, { workspaceId: 'w2', path: '/ws2', sessionIds: ['b'] },
+    ] }
+    expect(pickCompanySessionTarget(snap, ws)).toBeUndefined()
   })
 })

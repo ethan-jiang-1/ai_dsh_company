@@ -982,10 +982,6 @@ export function deriveFourBuckets(input: {
   }
   const pendingQuestions: PendingQuestionBucketItem[] = []
   const seenDuty = new Set<string>()
-  const needsOwnerPerDuty = new Map<string, number>()
-  for (const row of input.inbox.dutyAnswered) {
-    if (row.status === 'needs-owner') needsOwnerPerDuty.set(row.dutySessionId, (needsOwnerPerDuty.get(row.dutySessionId) ?? 0) + 1)
-  }
   for (const [index, item] of input.pendingAttention.entries()) {
     if (item.kind !== 'question' && item.kind !== 'approval' && item.kind !== 'escalation') continue
     if (item.jumpTo.trim() === '') continue
@@ -1002,9 +998,9 @@ export function deriveFourBuckets(input: {
   }
   for (const row of input.inbox.dutyAnswered) {
     if (row.status !== 'needs-owner') continue
-    // Deduplicate the usual single-consult ref with a live attention row, but
-    // never collapse multiple consults that share one dutySessionId (BUG-779).
-    if (seenDuty.has(row.dutySessionId) && (needsOwnerPerDuty.get(row.dutySessionId) ?? 0) <= 1) continue
+    // BUG-904：同一 duty 已有 live question 时，needs-owner 行全部折叠进那条 question（不管有几条 consult）。
+    // 无 live question 时仍保留多条 needs-owner（BUG-779 的多 consult 可见性）。
+    if (seenDuty.has(row.dutySessionId)) continue
     pendingQuestions.push({
       key: `inbox:${row.consultId}`,
       dutySessionId: row.dutySessionId,

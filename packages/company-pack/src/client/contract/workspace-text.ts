@@ -174,8 +174,9 @@ export function useLeadCompanySessionPulse(
   const leadValues = hook((state) => {
     if (leadId === undefined) return undefined
     const live = state.projectionsBySession?.[leadId]?.values
-    if (live !== undefined) return live
-    return state.byId?.[leadId]?.projectionValues
+    // BUG-898：live 投影只带部分键时仍要 merge summary——不能因为 live 存在就丢掉 companySessionPulse。
+    const summary = state.byId?.[leadId]?.projectionValues
+    return mergeSessionProjectionValues(live as ProjectionBag | undefined, summary as ProjectionBag | undefined)
   })
   return readCompanyPulse(leadValues) ?? ownPulse
 }
@@ -509,6 +510,11 @@ export function pickCompanySessionTarget<T extends TargetSessionRowLike>(
     .sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0))
   const mainView = candidates.find(s => (s.retainedBy?.mainView ?? 0) > 0)
   if (mainView !== undefined) return mainView
+  // BUG-906：blank mainView 被候选过滤后，仍以它的 cwd 当当前工作区锚点——不跨区回落到别的公司会话。
+  const blankMainView = rows.find(s => s.blank === true && (s.retainedBy?.mainView ?? 0) > 0)
+  if (typeof blankMainView?.cwd === 'string' && blankMainView.cwd !== '') {
+    return candidates.find(s => s.cwd === blankMainView.cwd)
+  }
 
   const items = workspacesSnapshot?.items ?? []
   const preferredWs = (workspacesSnapshot?.defaultWorkspaceId !== undefined
@@ -616,5 +622,6 @@ export function pickSelfSeatSession<T extends { readonly id: string; readonly cw
   primaryCwd: string | undefined,
 ): T | undefined {
   if (primaryCwd === undefined) return matches[0]
-  return matches.find(row => row.cwd === primaryCwd)
+  // BUG-905：cwd 缺失的 self 行不能因「不知道 cwd」被判 undefined——它仍可当目标；跨 cwd 的仍被挡住。
+  return matches.find(row => row.cwd === primaryCwd || row.cwd === undefined)
 }

@@ -115,3 +115,22 @@ describe('company session adapters', () => {
     expect([cycA, cycB]).toContain(leadOf(cycA))
   })
 })
+
+// 负例留证 2026-12-21：BUG-899 —— companyFrames 丢 follow 快照的 hasMore（窗口外审批/问询静默消失）。
+describe('BUG-899：snapshot hasMore 透传', () => {
+  it('BUG-899：hasMore=true 的 snapshot → history 帧带 hasMore', async () => {
+    const frames = [sessionFrame({
+      type: 'snapshot',
+      header: { version: 1, id: lead, createdAt: 0, isSeeded: false },
+      cursor: 1,
+      records: [{ type: 'event', event }],
+      hasMore: true,
+      projections: { asOfSeq: 1, values: {} },
+    })]
+    const remote = { follow() { return (async function* () { yield* frames })() } }
+    const adapters = createCompanySessionAdapters({ subagentAddress: () => undefined }, remote as never)
+    const got = await collect(adapters.follow(lead, new AbortController().signal))
+    expect(got).toHaveLength(1)
+    expect(got[0]).toMatchObject({ kind: 'history', hasMore: true })
+  })
+})

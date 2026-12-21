@@ -817,3 +817,35 @@ describe('AttentionTab i18n（空态 / 边界态 / 多源 token 填充态）', (
     expect(host.textContent).toContain(zh['attention.minuteAgo'])
   })
 })
+
+// 负例留证 2026-12-21：BUG-922 —— subagent 主视图下 AttentionTab 用 leadId 建本会话待办 → 同一条两行 + 去处理跳 lead 根。
+describe('BUG-922：subagent 主视图的 pendingAsks jumpTo', () => {
+  it('BUG-922：同一条待办只显示一行，且「去处理」跳子代理地址', async () => {
+    const openSession = vi.fn()
+    const useSessions = makeSessionsHook([
+      makeSessionSummary({ id: 'lead-a', cwd: '/ws', updatedAt: 20 }),
+      makeSessionSummary({ id: 'sub-a', origin: 'subagent', parentId: asSessionId('lead-a'), cwd: '/ws', updatedAt: 25 }),
+    ])
+    const question = { type: 'tool/call', time: 10, seq: 1, data: { name: 'ask_user_question', callId: 'c1', arguments: JSON.stringify({ questions: [{ question: '要发吗？' }] }) } }
+    const pageHistory: SessionPageFace = vi.fn<SessionPageFace>(async (req) => {
+      if (req.address.kind === 'subagent' && req.address.childSessionId === 'sub-a') {
+        return makeSessionPageOk([makeSessionHistoryRecord(question)])
+      }
+      if (req.throughSeq === Number.MAX_SAFE_INTEGER) return makeSessionPageOk([makeSessionHistoryRecord(question)])
+      return makeSessionPageOk([])
+    })
+    const host = await mount(createElement(AttentionTab, props({
+      sessionId: 'sub-a',
+      leadOf: (id: string) => (id === 'sub-a' ? 'lead-a' : id),
+      openSession,
+      useSessions,
+      pageHistory,
+      follow: async function* () { yield { kind: 'history', events: [question] } },
+    })))
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 30)) })
+    const handles = [...host.querySelectorAll('button')].filter(btn => btn.textContent?.includes(zh['attention.handle']))
+    expect(handles).toHaveLength(1)
+    await act(async () => { handles[0]!.click() })
+    expect(openSession).toHaveBeenCalledWith({ parentSessionId: 'lead-a', childSessionId: 'sub-a', mode: 'unknown' })
+  })
+})

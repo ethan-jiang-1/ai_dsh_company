@@ -345,3 +345,16 @@ describe('BUG-903：字节预算覆盖 seenNoticeIds', () => {
     expect(JSON.stringify(after).length).toBeLessThanOrEqual(COLLABORATION_INBOX_MAX_BYTES)
   })
 })
+
+// 负例留证 2026-12-21：BUG-904 —— 同 duty ≥2 needs-owner + 1 attention question → 三行重复、actionableCount 多算。
+describe('BUG-904：同 duty 的 needs-owner 与 live question 去重', () => {
+  it('BUG-904：同 duty 2 条 needs-owner + 1 question → pendingQuestions 1 条、actionableCount 1', () => {
+    const inbox = { ...EMPTY_COLLABORATION_INBOX, dutyAnswered: [
+      { consultId: 'c1', toSeat: 'ceo', line: 'x', promptSummary: 'p1', replySummary: 'r1', status: 'needs-owner' as const, createdAt: '2026-12-21T00:00:00Z', fromSeat: 'cto', dutySessionId: 'duty-1', threadKey: 't1', updatedAt: 't' },
+      { consultId: 'c2', toSeat: 'ceo', line: 'x', promptSummary: 'p2', replySummary: 'r2', status: 'needs-owner' as const, createdAt: '2026-12-21T00:00:01Z', fromSeat: 'cfo', dutySessionId: 'duty-1', threadKey: 't2', updatedAt: 't' },
+    ] }
+    const view = deriveFourBuckets({ mode: 'multi-node', self: 'ceo', pendingAttention: [{ kind: 'question', jumpTo: 'duty-1', detail: 'waiting', id: 'q1' }], inbox })
+    expect(view.pendingQuestions).toHaveLength(1)
+    expect(view.actionableCount).toBe(1)
+  })
+})
