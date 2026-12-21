@@ -145,5 +145,5 @@ intent: 用户 2026-12-21「bug都得修啊……静默自主执行」授权后�
 
 - 29 张卡全部 `git mv` 到 `_backlog/_archive/fixed_bugs/`，`status: 已修`；每张有 授权 / 留痕 commit / `## 修复证据` 四行。
 - 批次：G1 `055aefea` → G2 `20f40680` → G3 `76c86465` → G4 `3265bc97` → G5 `bbf71c98` → G6 `59879e2d` → G7 `072224e6`；另有收窄修正 `82610b0f`（BUG-918）与各批的归档 docs commit。
-- 验证：`pnpm test` 415 files / 4430 passed；`pnpm typecheck` 通过；`pnpm verify` ALL PASS；`tests/BUG-COVERAGE.generated.md` 刷新（1157 行）；活跃清单清空（0 行），Next BUG ID 仍 926。
+- 验证：`pnpm test` 415 files / 4430 passed；`pnpm typecheck` 通过；`pnpm verify` ALL PASS；`pnpm lint` exit 0（violations=0，`aac9bf17` 清零本轮引入与既有 lint/静态审计违例）；`tests/BUG-COVERAGE.generated.md` 刷新（1157 行）；活跃清单清空（0 行），Next BUG ID 仍 926。
 - 期间修正：BUG-918 的 blanket 反向包含曾打破 9 条既有测试（createTempEnv 的 DSH_HOME/workspace 夹具）→ 收窄为「与 host 权威目录 company/storages/sessions 重叠」；BUG-907 的测试临时文件名避开 layering 的 credentials.yaml 禁词。
