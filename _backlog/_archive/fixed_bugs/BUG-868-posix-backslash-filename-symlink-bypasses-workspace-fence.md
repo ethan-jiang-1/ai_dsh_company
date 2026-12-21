@@ -61,11 +61,7 @@ outside: PWNED
 
 ## 修复证据
 
-- 改动面：`packages/company-pack/src/lib/shared/path-sanitize.ts`
-`packages/company-pack/src/host/run-bundle/paths.ts`
-`packages/company-pack/src/host/fs/safe-file.ts`
-`packages/company-pack/src/host/fs/workspace-fence-rules.ts`
-`tests/host/fs/workspace-fence-rules.spec.ts`
+- 改动面：`packages/company-pack/src/lib/shared/path-sanitize.ts`、`packages/company-pack/src/host/run-bundle/paths.ts`、`packages/company-pack/src/host/fs/safe-file.ts`、`packages/company-pack/src/host/fs/workspace-fence-rules.ts`、`tests/host/fs/workspace-fence-rules.spec.ts`
 - 红：修复前 `pnpm test tests/host/fs/workspace-fence-rules.spec.ts` 新增的 BUG 回归断言失败（实跑红）。
 - 绿：接回修复后同一 `pnpm test tests/host/fs/workspace-fence-rules.spec.ts` 通过（绿）。
 - 提交：commit 01c44e9f11809472ef425432fbda42d602dd77b0
