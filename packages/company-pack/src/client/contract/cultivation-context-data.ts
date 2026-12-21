@@ -221,11 +221,22 @@ export function projectContextSessions(
     // 未知 ≠ 匹配（BUG-323 同口径）：这一轮不产候选，由面板说「还不知道这个会话属于哪个工作区」。
     return { items: [], total: 0, capped: 0, truncated: false, problem: copy.contextCwdUnknown }
   }
+  // BUG-913：归档过滤沿 parent 链上溯（visited 防环）——只查直接 parentId 会放过已归档祖先的孙代。
+  const hasArchivedAncestor = (row: ContextSessionRowLike): boolean => {
+    const seen = new Set<string>()
+    let current = row.parentId
+    while (typeof current === 'string' && current !== '' && !seen.has(current)) {
+      if (archivedIds?.has(current) === true) return true
+      seen.add(current)
+      current = byId.get(current)?.parentId
+    }
+    return false
+  }
   const scope = rows.filter((row) => {
     if (row.blank || rowCwdOf(row, byId) !== currentCwd) return false
     if (row.sessionId === currentSessionId) return true
     if (archivedIds?.has(row.sessionId) === true) return false
-    if (row.origin === 'subagent' && row.parentId !== undefined && archivedIds?.has(row.parentId) === true) return false
+    if (row.origin === 'subagent' && hasArchivedAncestor(row)) return false
     if (isWorkshopSessionTitle(row.title) || isWorkshopSessionTitle(row.displayTitle)) return false
     return true
   })

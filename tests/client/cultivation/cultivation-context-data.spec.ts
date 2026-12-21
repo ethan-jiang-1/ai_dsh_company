@@ -566,3 +566,17 @@ describe('BUG-863：上下文候选深度继承与 fork 独立', () => {
     expect(res.items.some(i => i.sessionId === 'fork-side')).toBe(true)
   })
 })
+
+// 负例留证 2026-12-21：BUG-913 —— projectContextSessions 只查直接 parentId，已归档子代理的孙代仍进候选。
+describe('BUG-913：已归档祖先的孙代被过滤', () => {
+  it('BUG-913：已归档祖先链上的孙代不再进候选', () => {
+    const rows = [
+      row({ sessionId: 'cur', cwd: '/ws', updatedAt: 100 }),
+      row({ sessionId: 'gp', origin: 'subagent', parentId: 'cur', cwd: '/ws', updatedAt: 99 }),
+      row({ sessionId: 'p', origin: 'subagent', parentId: 'gp', cwd: '/ws', updatedAt: 98 }),
+      row({ sessionId: 'c', origin: 'subagent', parentId: 'p', cwd: '/ws', updatedAt: 97 }),
+    ]
+    const res = projectContextSessions(rows, 'cur', undefined, 'zh', new Set(['gp']))
+    expect(res.items.map(item => item.sessionId)).not.toContain('c')
+  })
+})

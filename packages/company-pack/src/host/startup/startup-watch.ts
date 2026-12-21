@@ -113,9 +113,10 @@ export class StartupOptionsWatch {
    * @returns 本次派生内容；空 workspace 返回 null。
    */
   sync(workspace: string): StartupOptions | null {
-    if (this.disposed || !hasSyncableCompanyRoot(workspace)) return null
+    // BUG-912：不可同步（或已 dispose）时要 forget 已布 watcher——early return 不能把它们留到 dispose。
+    if (this.disposed || !hasSyncableCompanyRoot(workspace)) { this.forget(workspace); return null }
     // BUG-687：`corrupt` / 更高版本（v99）盘彻底只读停写——派生选项与 watcher 都不许布。
-    if (targetWorkspaceWriteBlockReason(workspace) !== null) return null
+    if (targetWorkspaceWriteBlockReason(workspace) !== null) { this.forget(workspace); return null }
     const settings = readStartupSettings(workspace)
     const next: StartupOptions = {
       ...enumerateStartupOptions(this.options.contentDir),

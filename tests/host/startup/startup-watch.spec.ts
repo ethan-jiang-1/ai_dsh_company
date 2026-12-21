@@ -175,3 +175,22 @@ describe('v99/损坏盘不派生启动策略', () => {
     } finally { watch.dispose() }
   })
 })
+
+// 负例留证 2026-12-21：BUG-912 —— StartupOptionsWatch.sync 不可同步时 early return 不 forget 已布 watcher。
+describe('BUG-912：不可同步时 forget watcher', () => {
+  it('BUG-912：sync 后删除 .dsh-company → 再 sync 关闭已布 watcher', () => {
+    const root = temp()
+    mkdirSync(join(root, 'wiki'), { recursive: true })
+    writeFileSync(join(root, 'wiki', 'index.md'), '# i\n')
+    seed(root, 'wiki')
+    const fake = fakePort()
+    const watch = new StartupOptionsWatch({ port: fake.port })
+    try {
+      watch.sync(root)
+      expect(fake.watched.length).toBeGreaterThan(0)
+      rmSync(join(root, '.dsh-company'), { recursive: true, force: true })
+      watch.sync(root)
+      expect(fake.listeners.size).toBe(0)
+    } finally { watch.dispose() }
+  })
+})
