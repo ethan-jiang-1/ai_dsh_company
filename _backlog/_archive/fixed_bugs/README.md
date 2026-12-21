@@ -1,11 +1,15 @@
 # fixed_bugs/ · 已修复缺陷卡（L0 热池）
 
-从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 162 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
+从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 166 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
 
 ## L0 热池清单（按编号倒序）
 
 | BUG | 状态 | opened | 标题 |
 |---|---|---|---|
+| [BUG-887](BUG-887-archive-audit-lights-live-presented-via-dirslugs.md) | 已修 | 2026-12-21 | BUG-887：`applyAuditToLedger` 对 archive 的 `presented=true` 仍写 `dirSlugs[完整目录名]`，把同名 live 交付物直接点成 presented |
+| [BUG-882](BUG-882-outbound-consults-cap-50-drops-old-owner-answers-after-restart.md) | 已修 | 2026-12-21 | BUG-882：`outboundConsults` 持久只留最近 50 条——重启后旧 consult 的 owner-answer 被当「伪造通知」永久丢弃 |
+| [BUG-888](BUG-888-cap-signoff-requests-slice-minus-zero-decided-never-evicted.md) | 已修 | 2026-12-21 | BUG-888：`capSignoffRequests` 的 `decided.slice(-room)` 在 `room === 0` 时退化成 `slice(0)`——50 条 open 后 decided 记录永不淘汰、每席上限被绕过 |
+| [BUG-872](BUG-872-signoff-inbox-read-path-global-cap-50-drops-per-seat-open-requests.md) | 已修 | 2026-12-21 | BUG-872：`parseSignoffList` 读回仍用全局 `capRecent(50)`——BUG-857 的按席位保留在重启读回时被撤销，别人的待签核请求被静默删掉 |
 | [BUG-870](BUG-870-hub-docs-stale-local-copy-overwrites-newer-hub-doc-without-conflict.md) | 已修 | 2026-12-21 | BUG-870：hub-docs 不认 baseline——未改动的本地旧副本被当「本地编辑」，拿刚列出的新版 If-Match 静默覆盖 Hub 新内容 |
 | [BUG-869](BUG-869-hub-docs-two-root-local-delete-never-propagates-and-resurrects.md) | 已修 | 2026-12-21 | BUG-869：hub-docs 双根（owner + duty）下 owner 本地删除被另一根残留挡住——tombstone 不发、下一秒被拉回复活 |
 | [BUG-883](BUG-883-lease-renew-failure-swallowed-worker-reclaims-and-reruns-consult.md) | 已修 | 2026-12-21 | BUG-883：续约失败被吞——租约过期后同一 worker 重新 claim 并重跑整轮 consult（双执行、首答丢弃） |

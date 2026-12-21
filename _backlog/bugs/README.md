@@ -10,7 +10,6 @@
 
 | 缺陷卡 | 严重级 | 状态 | 一句话 |
 |---|---|---|---|
-| [BUG-872](BUG-872-signoff-inbox-read-path-global-cap-50-drops-per-seat-open-requests.md) | P1 | 调查中 | `parseSignoffList` 读回仍用全局 `capRecent(50)`——BUG-857 的按席位保留在重启读回时被撤销，别人的待签核请求被静默删掉 |
 | [BUG-873](BUG-873-fix-evidence-accepts-inline-eval-as-reproducible-red-green-command.md) | P1 | 调查中 | `fix-evidence` 把 `pnpm exec tsx -e 'console.log(1)'` 这类内联求值当「可复跑红/绿证据」放行 |
 | [BUG-874](BUG-874-tracked-secrets-misses-yaml-block-scalar-indent-blank-and-comment-forms.md) | P1 | 调查中 | `tracked-secrets` 的 YAML 块标量仍漏 `\|2` 显式缩进 / 空首行 / 行尾注释三种合法写法 |
 | [BUG-876](BUG-876-dev-company-chmod-after-createwritestream-enoent-crashes-startup.md) | P1 | 调查中 | `pnpm company` 每次启动在 `chmodSync(logPath)` 处 ENOENT 崩溃——`createWriteStream` 是异步建文件，BUG-866 的 0600 修复引入的回归 |
@@ -19,11 +18,8 @@
 | [BUG-879](BUG-879-g-b1-missing-manifest-unversioned-skips-version-consistency-check.md) | P1 | 调查中 | `g-b1` 在 manifest 缺失/损坏时折成 `unversioned` 并跳过版本一致性检查——未登记版本照样 PASS |
 | [BUG-880](BUG-880-verify-docker-artifact-check-or-short-circuit-false-pass.md) | P1 | 调查中 | `verify-docker` 的 `artifactCheck` 里 `\|\| command -v bwrap` 短路掉前面所有 `test -s`——0 字节产物也 PASS |
 | [BUG-881](BUG-881-prepare-env-malformed-credentials-yaml-leaks-api-key-line.md) | P1 | 调查中 | `prepare-env` 的 `parse(credentials)` 无 try/catch——malformed credentials 的 YAMLParseError 把含 API key 的源行原样打到 stderr |
-| [BUG-882](BUG-882-outbound-consults-cap-50-drops-old-owner-answers-after-restart.md) | P1 | 调查中 | `outboundConsults` 持久只留最近 50 条——重启后旧 consult 的 owner-answer 被当「伪造通知」永久丢弃 |
 | [BUG-885](BUG-885-outer-corrupt-bundle-blocked-codes-gap-inner-v3-hijacks-root.md) | P1 | 调查中 | BUG-837 修复残留——`blockedCodes` 只认 5 个 code，外层 schema 损坏的 bundle 仍被内层合法 v3 抢锚 |
 | [BUG-886](BUG-886-revoke-journal-id-grammar-mismatch-permanent-conflict.md) | P1 | 调查中 | revoke 日志的 record id 文法与记录读取面不一致——写进去的日志自己读不回来，revoke 永久卡在 conflict |
-| [BUG-887](BUG-887-archive-audit-lights-live-presented-via-dirslugs.md) | P1 | 调查中 | `applyAuditToLedger` 对 archive 的 `presented=true` 仍写 `dirSlugs[完整目录名]`，把同名 live 交付物直接点成 presented |
-| [BUG-888](BUG-888-cap-signoff-requests-slice-minus-zero-decided-never-evicted.md) | P1 | 调查中 | `capSignoffRequests` 的 `decided.slice(-room)` 在 `room === 0` 时退化成 `slice(0)`——50 条 open 后 decided 记录永不淘汰、每席上限被绕过 |
 | [BUG-889](BUG-889-client-viewer-seats-remote-without-url-shown-as-local.md) | P1 | 调查中 | BUG-860 之后 Hub 席位可无 `url`，客户端 `viewerSeatsFromCollaboration` 仍把无 url 的 remote 当「本节点 local」——HQ 席位墙整面错位 |
 | [BUG-890](BUG-890-preset-required-config-volatile-filter-drops-required-fields.md) | P1 | 调查中 | `preset-required-config` 的 Volatile 过滤把真正 `.required().volatile()` 的字段整行删掉——speech-to-text 的必填 `defaultProvider` 不再被要求 |
 | [BUG-891](BUG-891-ci-security-gates-only-unknown-id-runs-zero-gates-exit-0.md) | P1 | 调查中 | `ci-security-gates/run-gates.ts` 的 `--only` 不校验取值——未知/空 id → 0 闸 → `exit 0` PASS |

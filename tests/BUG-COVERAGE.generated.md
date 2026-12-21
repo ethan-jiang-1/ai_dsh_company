@@ -7,8 +7,8 @@
 
 | 指标 | 数量 |
 |---|---|
-| 已修卡 | 825 |
-| 有具名守卫 | 720 |
+| 已修卡 | 829 |
+| 有具名守卫 | 724 |
 | 无具名守卫 | 105 |
 | 覆盖率 | 87.3% |
 
@@ -20,8 +20,8 @@
 | tests/client/ux/company-hq.spec.ts | 38 | 308、348、384、385、390、393、398、399、403、409、410、415、446、449、453、454、482、484、533、534、540、547、565、566、567、594、595、600、601、607、619、622、628、776、812、828、829、864 |
 | tests/client/ui/client-css.spec.ts | 28 | 386、387、398、402、403、411、412、419、440、441、487、488、516、545、551、559、560、561、587、588、590、591、611、613、614、615、632、644 |
 | tests/host/cultivation/cultivation-command.spec.ts | 24 | 117、139、316、326、349、351、405、480、481、497、542、629、647、648、649、650、657、658、659、662、663、676、686、826 |
+| tests/host/ledger/catalog.spec.ts | 20 | 138、231、232、238、239、259、260、275、276、357、362、383、530、651、654、687、704、707、801、887 |
 | tests/host/delegation/compliance-guards.spec.ts | 19 | 467、476、520、523、527、529、536、674、675、680、681、688、699、700、701、802、825、826、851 |
-| tests/host/ledger/catalog.spec.ts | 19 | 138、231、232、238、239、259、260、275、276、357、362、383、530、651、654、687、704、707、801 |
 | tests/client/tabs/attention-tab.spec.ts | 18 | 292、305、317、318、319、320、323、327、328、330、388、390、438、473、535、540、563、624 |
 | tests/lib/docs/prd-check.spec.ts | 15 | 152、153、157、162、164、165、166、168、172、173、176、338、420、495、506 |
 | tests/lib/presence/presence-board.spec.ts | 15 | 103、118、145、229、230、240、241、242、257、258、372、376、390、463、623 |
@@ -31,6 +31,7 @@
 | tests/client/cultivation/cultivation-data.spec.ts | 13 | 291、298、302、306、321、322、355、400、452、662、666、711、829 |
 | tests/host/fs/workspace-fence-rules.spec.ts | 13 | 527、678、716、755、797、799、802、833、834、835、853、868、884 |
 | tests/client/contract/workspace-text.spec.ts | 12 | 297、298、394、473、490、518、558、563、812、828、844、845 |
+| tests/lib/company/collaboration-inbox.spec.ts | 12 | 775、776、779、781、795、807、822、845、857、872、882、888 |
 | tests/host/commands/deliverables-command.spec.ts | 11 | 058、465、477、552、654、656、677、781、782、794、826 |
 | tests/host/delegation/company-session-pulse.spec.ts | 11 | 433、434、435、436、437、446、456、493、524、525、526 |
 | tests/host/hub/hub-server.spec.ts | 11 | 765、767、768、769、770、771、772、804、805、821、855 |
@@ -43,7 +44,6 @@
 | tests/client/startup/strategy-panel.spec.ts | 9 | 297、301、394、419、439、451、564、582、628 |
 | tests/host/commands/prd-gate.spec.ts | 9 | 421、467、494、528、543、702、703、714、801 |
 | tests/host/company-node/hub-duty.spec.ts | 9 | 763、777、791、793、820、821、858、883、894 |
-| tests/lib/company/collaboration-inbox.spec.ts | 9 | 775、776、779、781、795、807、822、845、857 |
 | tests/client/cultivation/cultivation-compose-context.spec.ts | 8 | 350、396、397、468、485、490、541、562 |
 | tests/client/tabs/deliverables-tab-states.spec.ts | 8 | 298、310、395、398、412、418、447、517 |
 | tests/client/ux/company-hub-tabs.spec.ts | 8 | 387、403、583、585、596、603、622、863 |
@@ -1097,6 +1097,10 @@
 | 869 | 2026-12-21 | tests/host/company-node/hub-docs.spec.ts |
 | 870 | 2026-12-21 | tests/host/company-node/hub-docs.spec.ts |
 | 871 | 2026-12-21 | tests/host/hub/hub-store.spec.ts |
+| 872 | 2026-12-21 | tests/lib/company/collaboration-inbox.spec.ts |
+| 882 | 2026-12-21 | tests/lib/company/collaboration-inbox.spec.ts |
 | 883 | 2026-12-21 | tests/host/company-node/hub-duty.spec.ts |
 | 884 | 2026-12-21 | tests/host/fs/workspace-fence-rules.spec.ts |
+| 887 | 2026-12-21 | tests/host/ledger/catalog.spec.ts |
+| 888 | 2026-12-21 | tests/lib/company/collaboration-inbox.spec.ts |
 | 894 | 2026-12-21 | tests/host/company-node/hub-duty.spec.ts |
