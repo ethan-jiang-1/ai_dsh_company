@@ -492,3 +492,81 @@ describe('BUG-858：outbox 遇瞬态 408 保留通知', () => {
     }
   })
 })
+
+// 负例留证 2026-12-21：BUG-894 —— epoch 切换只重置 cursor 不重跑 recover，新 Hub 的 claimed consult 租约到期后被重跑。
+describe('BUG-894：epoch 切换重新 recover', () => {
+  it('BUG-894：hubInstanceId 变化后再次 recover，新 Hub 的 claimed consult 被标 failed 而非重跑', async () => {
+    let epoch = 'hub-old'
+    let recoverCalls = 0
+    let consultCalls = 0
+    let claimState = 'claimed'
+    const json = (v: unknown) => new Response(JSON.stringify(v), { status: 200 })
+    const msg = (state: string) => ({ id: 'c-894', seq: 7, fromSeat: 'cfo', toSeat: 'ceo', threadKey: 't894', kind: 'consult', state, body: 'Q894', createdAt: 1, updatedAt: 1 })
+    const worker = startHubDutyWorker({
+      seat: 'ceo', hubUrl: 'http://hub.invalid', token: 'tok', initialCursor: 0, initialHubInstanceId: 'hub-old',
+      pollWaitMs: 10, retryBaseMs: 10, retryMaxMs: 20,
+      consult: async () => { consultCalls += 1; return { ok: true, text: 'ANSWER' } },
+      fetchImpl: async (url) => {
+        if (url.endsWith('/messages/recover')) {
+          recoverCalls += 1
+          if (epoch === 'hub-new') claimState = 'failed'
+          return json({ ok: true, recovered: 0 })
+        }
+        if (url.includes('/messages?')) {
+          const since = Number(new URL(url).searchParams.get('since') ?? '0')
+          if (epoch === 'hub-old') return json({ ok: true, hubInstanceId: 'hub-old', messages: [] })
+          if (since === 0) return json({ ok: true, hubInstanceId: 'hub-new', messages: [msg(claimState)] })
+          return json({ ok: true, hubInstanceId: 'hub-new', messages: claimState === 'claimed' ? [msg('pending')] : [] })
+        }
+        return json({ ok: true })
+      },
+    })
+    try {
+      await waitFor(() => recoverCalls >= 1)
+      epoch = 'hub-new'
+      await waitFor(() => recoverCalls >= 2)
+      await new Promise(resolve => setTimeout(resolve, 80))
+      expect(consultCalls).toBe(0)
+    } finally {
+      await worker.stop()
+    }
+  })
+})
+
+// 负例留证 2026-12-21：BUG-883 —— 续约失败被吞，租约过期后同一 worker 重新 claim 并重跑整轮 consult。
+describe('BUG-883：续约失败不重跑', () => {
+  it('BUG-883：租约过期续约 409 → abort + 标 failed，同一 worker 不重跑 consult', async () => {
+    let nowMs = 1_000_000
+    const local = new HubStore({ dbPath: ':memory:', companyId: 'co-883', now: () => nowMs })
+    local.registerSeat({ seat: 'ceo', nodeId: 'ceo-node', token: 'ceo-token', seatEpoch: 1 })
+    local.registerSeat({ seat: 'cfo', nodeId: 'cfo-node', token: 'cfo-token', seatEpoch: 1 })
+    const srv = await startHubServer({ store: local, adminToken: 'admin-secret', port: 0 })
+    try {
+      const msg = local.claimOrSubscribe({ from: 'ceo', to: 'cfo', threadKey: 't883', prompt: 'Q883' })
+      let runs = 0
+      let release!: () => void
+      const gate = new Promise<void>((resolve) => { release = resolve })
+      let started!: () => void
+      const startedP = new Promise<void>((resolve) => { started = resolve })
+      const worker = startHubDutyWorker({
+        seat: 'cfo', hubUrl: srv.url, token: 'cfo-token', pollWaitMs: 20, leaseRenewMs: 20, retryBaseMs: 10, retryMaxMs: 20,
+        consult: async () => { runs += 1; if (runs === 1) { started(); await gate } return { ok: true, text: `ANSWER-${String(runs)}` } },
+        onError: () => {},
+      })
+      try {
+        await startedP
+        nowMs += 11 * 60 * 1000
+        await new Promise(resolve => setTimeout(resolve, 120))
+        release()
+        await waitFor(() => local.getMessage(msg.id, 'ceo').state === 'failed')
+        expect(runs).toBe(1)
+        expect(local.getMessage(msg.id, 'ceo').result?.text).toBeUndefined()
+      } finally {
+        await worker.stop()
+      }
+    } finally {
+      await srv.close()
+      local.close()
+    }
+  })
+})

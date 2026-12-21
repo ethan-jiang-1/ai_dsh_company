@@ -3,6 +3,7 @@
  * The store is synchronous and transport-free; HTTP/auth wrappers live in hub-server.ts.
  */
 import { createHash, randomUUID } from 'node:crypto'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { DatabaseSync, type SQLOutputValue } from 'node:sqlite'
 import { sharedDocOwner } from '../../lib/company/shared-doc-paths.ts'
 import { isRoleId } from '../../lib/shared/role-copy.ts'
@@ -144,7 +145,10 @@ export class HubStore {
   private readonly companyId: string
   private readonly now: () => number
   /** Stable per Hub database; a reset/replaced DB gets a new value. */
-  readonly instanceId: string
+  instanceId: string
+  /** BUG-871：DB 文件旁的 seq 水位（不随单库备份恢复），用来识别「旧库回拷」并换纪元。 */
+  private readonly seqWatermarkPath: string | undefined
+  private seqWatermark = 0
 
   constructor(options: HubStoreOptions) {
     this.companyId = options.companyId
@@ -158,6 +162,53 @@ export class HubStore {
     this.db.prepare('INSERT OR IGNORE INTO hub_meta (key, value) VALUES (?, ?)').run('instanceId', randomUUID())
     const instanceRow = this.db.prepare('SELECT value FROM hub_meta WHERE key = ?').get('instanceId')
     this.instanceId = instanceRow === undefined ? '' : String(instanceRow.value)
+    this.seqWatermarkPath = options.dbPath === ':memory:' ? undefined : `${options.dbPath}.seq-watermark.json`
+    this.reconcileSeqWatermark()
+  }
+
+  /** Highest message seq currently in this DB. */
+  private maxSeq(): number {
+    const row = this.db.prepare('SELECT COALESCE(MAX(seq), 0) AS m FROM messages').get() as Row
+    return Number(row.m)
+  }
+
+  /**
+   * BUG-871：备份恢复会把 `sqlite_sequence` 与 `hub_meta.instanceId` 一起带回旧值——活体 worker 的 cursor
+   * 与收件箱 `lastNoticeSeq` 不会归零，新消息被永久跳过。DB 文件旁留一个不随单库备份恢复的 seq 水位：
+   * 库内 max(seq) 低于水位 = 旧库回拷 → 换新的 instanceId（下游 epoch-change 逻辑自然归零 cursor 与水位）。
+   */
+  private reconcileSeqWatermark(): void {
+    const path = this.seqWatermarkPath
+    if (path === undefined) return
+    let recorded: number | undefined
+    let recordedId: unknown
+    try {
+      const parsed = JSON.parse(readFileSync(path, 'utf8')) as { readonly instanceId?: unknown; readonly maxSeq?: unknown }
+      recordedId = parsed.instanceId
+      if (typeof parsed.maxSeq === 'number' && Number.isSafeInteger(parsed.maxSeq)) recorded = parsed.maxSeq
+    } catch {
+      // intentional-fallback: no watermark yet (first run / corrupt watermark) — seed from the DB below.
+    }
+    const dbMax = this.maxSeq()
+    if (recorded !== undefined && recordedId === this.instanceId && dbMax < recorded) {
+      const fresh = randomUUID()
+      this.db.prepare('UPDATE hub_meta SET value = ? WHERE key = ?').run(fresh, 'instanceId')
+      this.instanceId = fresh
+      this.seqWatermark = dbMax
+      this.writeSeqWatermark()
+      return
+    }
+    this.seqWatermark = Math.max(dbMax, recorded ?? 0)
+    this.writeSeqWatermark()
+  }
+
+  private writeSeqWatermark(): void {
+    if (this.seqWatermarkPath === undefined) return
+    try {
+      writeFileSync(this.seqWatermarkPath, `${JSON.stringify({ instanceId: this.instanceId, maxSeq: this.seqWatermark })}\n`)
+    } catch {
+      // intentional-fallback: watermark is best-effort; DB correctness does not depend on it.
+    }
   }
 
   private ensurePulseOptInColumn(): void {
@@ -681,6 +732,11 @@ export class HubStore {
     try {
       const value = operation()
       this.db.exec('COMMIT')
+      const maxSeq = this.maxSeq()
+      if (maxSeq > this.seqWatermark) {
+        this.seqWatermark = maxSeq
+        this.writeSeqWatermark()
+      }
       return value
     } catch (error) {
       this.db.exec('ROLLBACK')

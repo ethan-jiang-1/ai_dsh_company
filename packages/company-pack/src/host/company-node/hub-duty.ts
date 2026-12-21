@@ -266,6 +266,8 @@ async function runWorker(
     if (listed.hubInstanceId !== undefined) {
       if (currentHubInstanceId !== undefined && listed.hubInstanceId !== currentHubInstanceId) {
         cursor = 0
+        // BUG-894：换纪元后必须重新 recover——新 Hub 里本席 claimed 的 consult 要标 failed 而不是等租约过期后重跑。
+        recovered = false
         currentHubInstanceId = listed.hubInstanceId
         await sleepWithSignal(10, signal)
         continue
@@ -350,10 +352,17 @@ async function handleConsult(
     // BUG-842：Hub claim lease is 10m while a Hub duty turn may run 30m; keep it alive while consulting.
     const renewEveryMs = options.leaseRenewMs ?? Math.max(1000, Math.floor(HUB_CONSULT_LEASE_MS / 3))
     let stopped = false
+    let leaseLost = false
     const timer = setInterval(() => {
       if (stopped || combined.aborted) return
       void client.renew(message.id, claimToken, combined).catch((error: unknown) => {
-        if (!combined.aborted) options.onError?.(error)
+        if (combined.aborted) return
+        options.onError?.(error)
+        // BUG-883：租约已失（409/404/401 等）→ 立即中止本轮并标 failed，绝不 postResult 后重新 claim 重跑。
+        if (isLeaseLostHubError(error)) {
+          leaseLost = true
+          localAbort.abort()
+        }
       })
     }, renewEveryMs)
     timer.unref()
@@ -366,10 +375,18 @@ async function handleConsult(
         threadKey: message.threadKey,
         prompt: message.body,
       }, combined)
+    } catch (error) {
+      if (!leaseLost) throw error
+      reply = undefined
     } finally {
       stopped = true
       clearInterval(timer)
     }
+    if (leaseLost) {
+      await settleLeaseLost(client, message.id, claimToken)
+      return
+    }
+    if (reply === undefined) return
     if (combined.aborted) return
     await retryDutyOp(() => client.postResult(message.id, {
       ok: reply.ok,
@@ -446,13 +463,41 @@ function createClient(
   }
 }
 
+/** BUG-883：带 HTTP 状态的 Hub 错误，供续约失败区分「租约已失」与瞬态网络错。 */
+class HubDutyHttpError extends Error {
+  constructor(readonly status: number) {
+    super(`Hub request failed: HTTP ${String(status)}`)
+    this.name = 'HubDutyHttpError'
+  }
+}
+
+function isLeaseLostHubError(error: unknown): boolean {
+  return error instanceof HubDutyHttpError && error.status >= 400 && error.status < 500 && error.status !== 429
+}
+
+/** BUG-883：租约已失后不再重跑同一 consult——若仍可 claim（pending）就直接记 failed。 */
+async function settleLeaseLost(client: HubDutyClient, id: string, claimToken: string): Promise<void> {
+  const signal = AbortSignal.timeout(10_000)
+  try {
+    await client.claim(id, claimToken, signal)
+  } catch {
+    // intentional-fallback: another worker owns it now, or the state is not claimable — do not re-run.
+    return
+  }
+  try {
+    await client.postResult(id, { ok: false, diagnostic: 'duty consult lease lost; worker aborted without re-running' }, signal)
+  } catch {
+    // intentional-fallback: the claim was taken back by someone else; leave it to that worker.
+  }
+}
+
 async function requestJson(
   fetchImpl: CompanyHubFetch,
   url: string,
   init: CompanyHubFetchInit,
 ): Promise<unknown> {
   const response = await fetchImpl(url, init)
-  if (!response.ok) throw new Error(`Hub request failed: HTTP ${String(response.status)}`)
+  if (!response.ok) throw new HubDutyHttpError(response.status)
   return await response.json()
 }
 

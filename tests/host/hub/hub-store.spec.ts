@@ -2,6 +2,9 @@
 //   拒绝 seatEpoch < existing.seat_epoch 后绿。
 // 负例留证 2026-12-19：Hub 缺合法角色、已注册目标席位与禁自问校验（BUG-770）；统一用 isRoleId 与存在性校验后绿。
 // 负例留证 2026-12-19：listDocs 直接拼接 SQL LIKE 未转义 _/%/\\ 通配符（BUG-771）；加 ESCAPE 转义后绿。
+import { copyFileSync, mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { HubError, HubStore } from '../../../packages/company-pack/src/host/hub/hub-store.ts'
 
@@ -279,6 +282,43 @@ describe('BUG-855：旧 pending consult 不饿死新通知', () => {
       expect(messages.some(item => item.id === notice.id)).toBe(true)
     } finally {
       local.close()
+    }
+  })
+})
+
+// 负例留证 2026-12-21：BUG-871 —— Hub 从备份恢复后 seq 回退但 instanceId 不变，活体 cursor/lastNoticeSeq 跳过新消息。
+describe('BUG-871：备份恢复换纪元', () => {
+  it('BUG-871：DB 回拷到旧 seq 后 instanceId 换新，正常重开则保持稳定', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'hub-871-'))
+    const db = join(dir, 'hub.sqlite')
+    const backup = join(dir, 'hub.backup.sqlite')
+    try {
+      let store = new HubStore({ dbPath: db, companyId: 'co' })
+      store.registerSeat({ seat: 'ceo', nodeId: 'n', token: 'ceo-token', seatEpoch: 1 })
+      store.registerSeat({ seat: 'cfo', nodeId: 'n', token: 'cfo-token', seatEpoch: 1 })
+      store.claimOrSubscribe({ from: 'ceo', to: 'cfo', threadKey: 't1', prompt: 'Q1' })
+      store.postNotice({ from: 'ceo', to: 'cfo', threadKey: 't1', body: 'N1' })
+      const original = store.instanceId
+      store.close()
+      copyFileSync(db, backup)
+
+      store = new HubStore({ dbPath: db, companyId: 'co' })
+      expect(store.instanceId).toBe(original)
+      store.postNotice({ from: 'ceo', to: 'cfo', threadKey: 't1', body: 'N2' })
+      const cursor = store.postNotice({ from: 'ceo', to: 'cfo', threadKey: 't1', body: 'N3' }).seq
+      store.close()
+
+      copyFileSync(backup, db)
+      rmSync(`${db}-wal`, { force: true })
+      rmSync(`${db}-shm`, { force: true })
+      store = new HubStore({ dbPath: db, companyId: 'co' })
+      expect(store.instanceId).not.toBe(original)
+      const fresh = store.postNotice({ from: 'ceo', to: 'cfo', threadKey: 't1', body: 'AFTER-RESTORE' })
+      expect(fresh.seq).toBeLessThan(cursor)
+      expect(store.listMessages({ seat: 'cfo', since: 0 }).some(m => m.id === fresh.id)).toBe(true)
+      store.close()
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
     }
   })
 })
