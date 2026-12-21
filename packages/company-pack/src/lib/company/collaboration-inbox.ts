@@ -349,43 +349,81 @@ function inboxByteLength(snapshot: CollaborationInboxSnapshot): number {
   return new TextEncoder().encode(JSON.stringify(snapshot)).byteLength
 }
 
+/** Eviction classification for every top-level field on `CollaborationInboxSnapshot`. */
+export type CollaborationInboxFieldPolicy = 'meta' | 'evictable'
+
+/**
+ * Exhaustive eviction policy for every field on `CollaborationInboxSnapshot`.
+ * Adding a new field to the snapshot without classifying it here fails `tsc`.
+ */
+export const INBOX_FIELD_EVICTION_POLICY = {
+  v: 'meta',
+  lastNoticeSeq: 'meta',
+  hubInstanceId: 'meta',
+  dutyAnswered: 'evictable',
+  suggestions: 'evictable',
+  outboundSuggestions: 'evictable',
+  signoffRequests: 'evictable',
+  outboundSignoffs: 'evictable',
+  corrections: 'evictable',
+  pendingOwnerAnswers: 'evictable',
+  seenNoticeIds: 'evictable',
+  outboundConsults: 'evictable',
+} as const satisfies Readonly<Record<keyof CollaborationInboxSnapshot, CollaborationInboxFieldPolicy>>
+
+export type CollaborationInboxBucketKey = {
+  [K in keyof typeof INBOX_FIELD_EVICTION_POLICY]: (typeof INBOX_FIELD_EVICTION_POLICY)[K] extends 'evictable' ? K : never
+}[keyof typeof INBOX_FIELD_EVICTION_POLICY]
+
+const EVICTION_BUCKET_PRIORITY = {
+  suggestions: 1,
+  outboundSuggestions: 2,
+  corrections: 3,
+  dutyAnswered: 4,
+  outboundSignoffs: 5,
+  signoffRequests: 6,
+  pendingOwnerAnswers: 7,
+  seenNoticeIds: 8,
+  outboundConsults: 9,
+} as const satisfies Readonly<Record<CollaborationInboxBucketKey, number>>
+
+/** Priority-ordered evictable bucket keys derived exhaustively from `INBOX_FIELD_EVICTION_POLICY`. */
+export const COLLABORATION_INBOX_BUCKET_KEYS: readonly CollaborationInboxBucketKey[] = Object.keys(EVICTION_BUCKET_PRIORITY)
+  .filter((key): key is CollaborationInboxBucketKey => Object.prototype.hasOwnProperty.call(EVICTION_BUCKET_PRIORITY, key))
+  .sort((a, b) => EVICTION_BUCKET_PRIORITY[a] - EVICTION_BUCKET_PRIORITY[b])
+
+function isSettledInboxEntry(bucket: CollaborationInboxBucketKey, item: unknown): boolean {
+  if (typeof item !== 'object' || item === null) return false
+  const status = 'status' in item ? item.status : undefined
+  switch (bucket) {
+    case 'suggestions':
+    case 'outboundSuggestions':
+      return status === 'adopted' || status === 'rejected'
+    case 'signoffRequests':
+    case 'outboundSignoffs':
+      return status === 'decided'
+    case 'dutyAnswered':
+      return status === 'owner-answered' || status === 'corrected'
+    case 'corrections':
+      return true
+    case 'pendingOwnerAnswers':
+    case 'seenNoticeIds':
+    case 'outboundConsults':
+      return false
+    default: {
+      const exhaustive: never = bucket
+      return exhaustive
+    }
+  }
+}
+
 /** Bound every inbox string and evict from the largest byte-weight bucket (settled rows first; BUG-822). */
 export function boundCollaborationInbox(snapshot: CollaborationInboxSnapshot): CollaborationInboxSnapshot {
   let next = clipInboxStrings(snapshot) as CollaborationInboxSnapshot
-  type BucketKey =
-    | 'dutyAnswered'
-    | 'suggestions'
-    | 'outboundSuggestions'
-    | 'signoffRequests'
-    | 'outboundSignoffs'
-    | 'corrections'
-    | 'pendingOwnerAnswers'
-    | 'seenNoticeIds'
-    | 'outboundConsults'
-  const bucketKeys: readonly BucketKey[] = [
-    'suggestions',
-    'outboundSuggestions',
-    'corrections',
-    'dutyAnswered',
-    'outboundSignoffs',
-    'signoffRequests',
-    'pendingOwnerAnswers',
-    // BUG-903：字节预算也要覆盖 seenNoticeIds / outboundConsults（此前只裁 7 个条目桶）。
-    'seenNoticeIds',
-    'outboundConsults',
-  ]
-  const isSettled = (bucket: BucketKey, item: unknown): boolean => {
-    if (typeof item !== 'object' || item === null) return false
-    const status = (item as { readonly status?: unknown }).status
-    if (bucket === 'suggestions' || bucket === 'outboundSuggestions') return status === 'adopted' || status === 'rejected'
-    if (bucket === 'signoffRequests' || bucket === 'outboundSignoffs') return status === 'decided'
-    if (bucket === 'dutyAnswered') return status === 'owner-answered' || status === 'corrected'
-    return bucket === 'corrections'
-  }
   while (inboxByteLength(next) > COLLABORATION_INBOX_MAX_BYTES) {
-    let targetBucket: BucketKey | undefined
+    let targetBucket: CollaborationInboxBucketKey | undefined
     let targetBytes = -1
-    for (const key of bucketKeys) {
+    for (const key of COLLABORATION_INBOX_BUCKET_KEYS) {
       const items = next[key] ?? []
       if (items.length === 0) continue
       const bytes = new TextEncoder().encode(JSON.stringify(items)).byteLength
@@ -396,7 +434,7 @@ export function boundCollaborationInbox(snapshot: CollaborationInboxSnapshot): C
     }
     if (targetBucket === undefined) break
     const list = next[targetBucket] ?? []
-    const settledIdx = list.findIndex(item => isSettled(targetBucket, item))
+    const settledIdx = list.findIndex(item => isSettledInboxEntry(targetBucket, item))
     const dropIdx = settledIdx !== -1 ? settledIdx : 0
     const trimmed = [...list.slice(0, dropIdx), ...list.slice(dropIdx + 1)]
     next = { ...next, [targetBucket]: trimmed }

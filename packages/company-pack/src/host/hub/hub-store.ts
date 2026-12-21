@@ -392,14 +392,19 @@ export class HubStore {
     return rows.map(row => this.messageView(row))
   }
 
+  private loadOwnedConsultRow(id: string, seat: string, forbiddenMsg: string, nonConsultMsg: string): Row {
+    this.expireStaleLeases()
+    const row = this.messageRow(id)
+    if (row === undefined) throw new HubError('not-found', 'message not found')
+    if (String(row.to_seat) !== seat) throw new HubError('forbidden', forbiddenMsg)
+    if (String(row.kind) !== 'consult') throw new HubError('state', nonConsultMsg)
+    return row
+  }
+
   claimMessage(id: string, seat: string, claimToken: string): HubMessageView {
     if (claimToken === '') throw new HubError('invalid', 'claimToken is required')
     return this.transaction(() => {
-      this.expireStaleLeases()
-      const row = this.messageRow(id)
-      if (row === undefined) throw new HubError('not-found', 'message not found')
-      if (String(row.to_seat) !== seat) throw new HubError('forbidden', 'only the target seat may claim')
-      if (String(row.kind) !== 'consult') throw new HubError('state', 'only consults can be claimed')
+      const row = this.loadOwnedConsultRow(id, seat, 'only the target seat may claim', 'only consults can be claimed')
       if (String(row.state) === 'pending') {
         this.db.prepare(
           "UPDATE messages SET state = 'claimed', claim_token = ?, lease_until = ?, updated_at = ? WHERE id = ?",
@@ -429,11 +434,7 @@ export class HubStore {
     claimToken: string,
   ): HubMessageView {
     return this.transaction(() => {
-      this.expireStaleLeases()
-      const row = this.messageRow(id)
-      if (row === undefined) throw new HubError('not-found', 'message not found')
-      if (String(row.to_seat) !== seat) throw new HubError('forbidden', 'only the target seat may post a result')
-      if (String(row.kind) !== 'consult') throw new HubError('state', 'only consults accept results')
+      const row = this.loadOwnedConsultRow(id, seat, 'only the target seat may post a result', 'only consults accept results')
       const state = String(row.state)
       if (state === 'done' || state === 'failed') {
         if (claimToken !== '' && String(row.claim_token) === claimToken) return this.messageView(row)
@@ -456,11 +457,7 @@ export class HubStore {
   renewClaim(id: string, seat: string, claimToken: string): HubMessageView {
     if (claimToken === '') throw new HubError('invalid', 'claimToken is required')
     return this.transaction(() => {
-      this.expireStaleLeases()
-      const row = this.messageRow(id)
-      if (row === undefined) throw new HubError('not-found', 'message not found')
-      if (String(row.to_seat) !== seat) throw new HubError('forbidden', 'only the target seat may renew a claim')
-      if (String(row.kind) !== 'consult') throw new HubError('state', 'only consults have claims')
+      const row = this.loadOwnedConsultRow(id, seat, 'only the target seat may renew a claim', 'only consults have claims')
       if (String(row.state) !== 'claimed') throw new HubError('state', `cannot renew a ${String(row.state)} message`)
       if (String(row.claim_token) !== claimToken) throw new HubError('conflict', 'claim token does not match the active claim')
       this.db.prepare('UPDATE messages SET lease_until = ?, updated_at = ? WHERE id = ?')

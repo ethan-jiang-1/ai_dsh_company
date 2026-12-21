@@ -152,6 +152,9 @@ describe('orientState + renderOrient', () => {
     const secret = 'never-render-this-placeholder'
     const text = `version: 1\nrefs:\n  ${DEEPSEEK_CREDENTIAL}: ${secret}\n  OTHER_API_KEY: x\nrecords: {}\n`
     expect(parseCredentialKeys(text), '嵌套 refs 块里的键名要读出来').toEqual([DEEPSEEK_CREDENTIAL, 'OTHER_API_KEY'].sort())
+    expect(parseCredentialKeys('refs: [bad'), '畸形 YAML 必须静默返回空集不抛错不泄密').toEqual([])
+    expect(parseCredentialKeys('refs:\n  - array-item\n'), '数组 refs 必须返回空集').toEqual([])
+    expect(parseCredentialKeys('refs:\n  lower_key: 1\n  A: 2\n  VALID_KEY: 3\n'), '只保留大写全词键名').toEqual(['VALID_KEY'])
     writeFileSync(join(home, CREDENTIALS_FILE), text)
     const state = orientState({ env: { DSH_HOME: home }, dailyHome: daily, workspaceRoot: workspace })
     expect(state.credentials.keys).toContain(DEEPSEEK_CREDENTIAL)

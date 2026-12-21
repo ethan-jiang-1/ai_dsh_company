@@ -76,6 +76,7 @@ export async function readSessionEvents(
   const probe = await page({ address, throughSeq: Number.MAX_SAFE_INTEGER, maxMessages: 1 }, signal)
   if (probe.ok) {
     cursor = lastRecordSeq(probe.value.records)
+    if (probe.value.records.length === 0 && !probe.value.hasMore) return { events: [], windowTruncated: false }
   } else {
     cursor = cursorFromError(probe.error?.message)
   }

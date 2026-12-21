@@ -11,6 +11,7 @@ import { devHomeStatus, type DevHomeStatus } from '../../tools/lib/core/runtime-
 import { scanR3Dual, type ScanR3Result } from '../../tools/lib/company/candidate-scan.ts'
 import { repositoryRoot, snapshotScenes } from '../../tools/lib/core/repository-layout.ts'
 import { FULL_ROLE_IDS, SUPPORT_PRESET_IDS } from '../../tools/lib/company/delegation-model.ts'
+import { credentialKeyNamesFromCredentialsText } from '../../tools/lib/dev/rotate-seats.ts'
 
 export interface SessionSummaryRow {
   readonly slug: string
@@ -280,30 +281,16 @@ function formatCacheSize(bytes: number): string {
 }
 
 /**
- * 解析凭据库文本里的键名（纯函数；值一律不取）。键**嵌在顶层 `refs:` 块里**。
+ * 解析凭据库文本里的顶层 `refs:` 键名（纯函数，收口至唯一凭据 owner `tools/lib/dev/rotate-seats.ts`，值一律不取、不外泄）。
  */
-export function parseCredentialKeys(text: string): string[] {
-  const lines = text.split('\n')
-  const refsAt = lines.findIndex(line => /^refs:\s*$/.test(line))
-  const keys: string[] = []
-  for (let i = refsAt + 1; refsAt !== -1 && i < lines.length; i++) {
-    const line = lines[i]
-    if (line === undefined || line.trim() === '') continue
-    if (!/^\s/.test(line)) break   // 回到顶层缩进 = refs 块结束
-    const name = /^\s+([A-Z][A-Z0-9_]+):/.exec(line)?.[1]
-    if (name !== undefined) keys.push(name)
-  }
-  return [...new Set(keys)].sort()
-}
+export const parseCredentialKeys = credentialKeyNamesFromCredentialsText
 
-/**
- * 读 DSH 凭据库的**键名**（`<home>/.credentials.yaml`）。值一律不读、不外泄。
- */
+/** 返回 `<home>/.credentials.yaml` 存在性与键名摘要（值一律不外泄）。 */
 export function credentialsState(home: string | null | undefined): CredentialsState {
   if (home === null || home === undefined) return { present: false, keys: [] }
   const path = join(home, CREDENTIALS_FILE)
   if (!existsSync(path)) return { present: false, keys: [] }
-  return { present: true, keys: parseCredentialKeys(readFileSync(path, 'utf8')) }
+  return { present: true, keys: credentialKeyNamesFromCredentialsText(readFileSync(path, 'utf8')) }
 }
 
 /** 组装观测态。 */

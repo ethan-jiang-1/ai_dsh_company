@@ -71,6 +71,22 @@ if (selfTest) {
         classId: 9, classLabel: 'Client UI / 浏览器 / 布局',
         modules: ['packages/company-pack/src/client/ux/company-hq.tsx'],
       },
+      // Same-day batch (3 bugs on 1 day): raw hotspot, must NOT enter multi-wave structuralDebtTop.
+      {
+        bugId: 'BUG-904', pool: 'fixed', date: '2026-11-30',
+        classId: 9, classLabel: 'Client UI / 浏览器 / 布局',
+        modules: ['packages/company-pack/src/client/ui/styles.ts'],
+      },
+      {
+        bugId: 'BUG-905', pool: 'fixed', date: '2026-11-30',
+        classId: 9, classLabel: 'Client UI / 浏览器 / 布局',
+        modules: ['packages/company-pack/src/client/ui/styles.ts'],
+      },
+      {
+        bugId: 'BUG-906', pool: 'fixed', date: '2026-11-30',
+        classId: 9, classLabel: 'Client UI / 浏览器 / 布局',
+        modules: ['packages/company-pack/src/client/ui/styles.ts'],
+      },
     ],
     totalCommits: 50,
     windowDays: 14,
@@ -79,12 +95,19 @@ if (selfTest) {
     typeEscapeInventory: inventory,
   })
   const formatted = formatEscapeRateLedger(synthetic)
-  const ok = synthetic.escapeRatePer100Commits === 6
+  const firstDebt = synthetic.structuralDebtTop[0]
+  const ok = synthetic.escapeRatePer100Commits === 12
     && synthetic.byFailureClass.length === 2
-    && synthetic.recurrenceHotspots.length === 1
+    && synthetic.recurrenceHotspots.length === 2
     && synthetic.recurrenceHotspots[0]?.count === 3
+    && synthetic.multiWaveHotspotCount === 1
+    && synthetic.structuralDebtTop.length === 1
+    && firstDebt !== undefined
+    && firstDebt.key === 'packages/company-pack/src/client/ux/company-hq.tsx'
+    && firstDebt.distinctDates === 3
     && inventory !== null
     && formatted.includes('recurrence-hotspots')
+    && formatted.includes('structural-debt-top')
     && formatted.includes('type-escape-inventory')
   if (!ok) {
     console.error('escape-rate-audit --self-test FAIL')
@@ -92,7 +115,7 @@ if (selfTest) {
   }
   console.log(jsonFlag
     ? JSON.stringify({ ok: true, selfTest: true, synthetic }, null, 2)
-    : 'escape-rate-audit --self-test PASS (rate=6.00/100 commits, classes=2, hotspots=1, '
+    : 'escape-rate-audit --self-test PASS (rate=12.00/100 commits, classes=2, hotspots=2, multiWave=1, '
       + `tests.total=${String(inventory.totalTestEscapes)})`)
   process.exit(0)
 }
@@ -151,7 +174,8 @@ else {
     + '——口径 = it/test/describe 标题里的 BUG-nnn（保守下界）',
   )
   console.log(
-    `audit-semantics: denominator excludes merges (--no-merges) over inclusive window [${sinceDate}..today] `
-    + '(sensitive to commit squashing/batching); pool reads live bugs plus frozen historical archive (L0/L1)',
+    'audit-semantics: numerator counts cards by opened date (discovery rate, mixing newly introduced defects and hunted latent backlog); '
+    + `denominator excludes merges (--no-merges) over inclusive window [${sinceDate}..today]; `
+    + 'use structural-debt-top (multi-wave distinct dates) to prioritize architectural deepening',
   )
 }

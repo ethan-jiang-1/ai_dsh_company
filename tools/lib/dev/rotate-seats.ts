@@ -292,3 +292,27 @@ export function deepSeekApiKeyFromCredentialsText(text: string): string {
     return ''
   }
 }
+
+/**
+ * Extract sorted credential key names under `refs:` from DSH `.credentials.yaml` text.
+ * Values are never returned, and malformed YAML fails closed to `[]` without printing secret snippets.
+ */
+export function credentialKeyNamesFromCredentialsText(text: string): string[] {
+  try {
+    const parsed = parse(text) as { readonly refs?: unknown } | null
+    if (
+      parsed === null
+      || typeof parsed !== 'object'
+      || parsed.refs === null
+      || typeof parsed.refs !== 'object'
+      || Array.isArray(parsed.refs)
+    ) {
+      return []
+    }
+    return Object.keys(parsed.refs)
+      .filter(key => /^[A-Z][A-Z0-9_]+$/.test(key))
+      .sort()
+  } catch {
+    return []
+  }
+}

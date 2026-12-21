@@ -181,6 +181,8 @@ interface EscapeJson {
     readonly totalCommits: number
     readonly escapeRatePer100Commits: number
     readonly recurrenceHotspots?: unknown[]
+    readonly multiWaveHotspotCount?: number
+    readonly structuralDebtTop?: unknown[]
     readonly typeEscapeInventory?: { readonly totalTestEscapes: number }
   }
 }
@@ -189,6 +191,8 @@ interface LiveEscapeJson {
   readonly totalPoolBugs: number
   readonly byFailureClass: unknown[]
   readonly recurrenceHotspots: unknown[]
+  readonly multiWaveHotspotCount: number
+  readonly structuralDebtTop: unknown[]
   readonly typeEscapeInventory?: { readonly totalTestEscapes: number }
 }
 
@@ -273,10 +277,12 @@ test('Eval Wave 4 CLI：tool-usage-audit --self-test & escape-rate-audit --self-
   assert.equal(esRes.code, 0, esRes.stdout + esRes.stderr)
   const esJson = JSON.parse(esRes.stdout) as EscapeJson
   assert.equal(esJson.ok, true)
-  assert.equal(esJson.synthetic?.inWindowBugs, 3)
+  assert.equal(esJson.synthetic?.inWindowBugs, 6)
   assert.equal(esJson.synthetic?.totalCommits, 50)
-  assert.equal(esJson.synthetic?.escapeRatePer100Commits, 6)
-  assert.equal(esJson.synthetic?.recurrenceHotspots?.length, 1)
+  assert.equal(esJson.synthetic?.escapeRatePer100Commits, 12)
+  assert.equal(esJson.synthetic?.recurrenceHotspots?.length, 2)
+  assert.equal(esJson.synthetic?.multiWaveHotspotCount, 1)
+  assert.equal(esJson.synthetic?.structuralDebtTop?.length, 1)
   assert.ok((esJson.synthetic?.typeEscapeInventory?.totalTestEscapes ?? 0) > 0)
 
   const liveWindowRes = runScript('checks/audit/escape-rate-audit.ts', ['--window-days', '30', '--json'])
@@ -285,5 +291,6 @@ test('Eval Wave 4 CLI：tool-usage-audit --self-test & escape-rate-audit --self-
   assert.ok(liveWindow.totalCommits > 0 && liveWindow.totalPoolBugs > 0)
   assert.ok(Array.isArray(liveWindow.byFailureClass) && liveWindow.byFailureClass.length > 0)
   assert.ok(Array.isArray(liveWindow.recurrenceHotspots))
+  assert.ok(Array.isArray(liveWindow.structuralDebtTop))
   assert.ok((liveWindow.typeEscapeInventory?.totalTestEscapes ?? 0) > 0)
 })

@@ -301,6 +301,15 @@ export interface RecurrenceHotspot {
   bugIds: string[]
 }
 
+/** Actionable multi-wave structural debt module ranked by distinct recurrence days, then bug count. */
+export interface StructuralDebtModule {
+  key: string
+  count: number
+  distinctDates: number
+  latestDate: string | null
+  bugIds: string[]
+}
+
 export interface EscapeRateLedger {
   windowDays: number
   sinceDate: string | null
@@ -315,6 +324,10 @@ export interface EscapeRateLedger {
   byFailureClass: FailureClassStat[]
   recurrenceThreshold: number
   recurrenceHotspots: RecurrenceHotspot[]
+  /** Count of modules recurring across >= 2 distinct dates in the window (filters single-day batch noise). */
+  multiWaveHotspotCount: number
+  /** Ranked Top-N actionable multi-wave structural debt modules (`distinctDates >= 2`, default limit 10). */
+  structuralDebtTop: StructuralDebtModule[]
   typeEscapeInventory: TypeEscapeInventorySnapshot | null
 }
 
@@ -330,6 +343,7 @@ export function computeEscapeRateLedger({
   windowDays = 30,
   sinceDate = null,
   recurrenceThreshold = 3,
+  structuralDebtLimit = 10,
   typeEscapeInventory = null,
 }: {
   bugs: readonly EscapeLedgerBugInput[]
@@ -337,6 +351,7 @@ export function computeEscapeRateLedger({
   windowDays?: number
   sinceDate?: string | null
   recurrenceThreshold?: number
+  structuralDebtLimit?: number
   typeEscapeInventory?: TypeEscapeInventorySnapshot | null
 }): EscapeRateLedger {
   if (typeof totalCommits !== 'number' || !Number.isInteger(totalCommits) || totalCommits <= 0) {
@@ -347,7 +362,7 @@ export function computeEscapeRateLedger({
   let openInWindow = 0
   let undatedBugs = 0
   const byClass = new Map<number, { classId: number; label: string; count: number }>()
-  const byModule = new Map<string, string[]>()
+  const byModule = new Map<string, Map<string, string | null>>()
 
   for (const bug of bugs) {
     if (bug.date === null) undatedBugs += 1
@@ -364,9 +379,12 @@ export function computeEscapeRateLedger({
     for (const mod of bug.modules ?? []) {
       if (typeof mod !== 'string' || mod === '' || seenForBug.has(mod)) continue
       seenForBug.add(mod)
-      const list = byModule.get(mod) ?? []
-      list.push(bug.bugId)
-      byModule.set(mod, list)
+      const bugDates = byModule.get(mod) ?? new Map<string, string | null>()
+      const existing = bugDates.get(bug.bugId)
+      if (existing === undefined || (existing === null && bug.date !== null)) {
+        bugDates.set(bug.bugId, bug.date)
+      }
+      byModule.set(mod, bugDates)
     }
   }
 
@@ -380,12 +398,36 @@ export function computeEscapeRateLedger({
     }))
 
   const recurrenceHotspots = [...byModule.entries()]
-    .map(([key, ids]) => {
-      const uniqueIds = [...new Set(ids)].sort(compareBugIds)
+    .map(([key, bugDates]) => {
+      const uniqueIds = [...bugDates.keys()].sort(compareBugIds)
       return { key, count: uniqueIds.length, bugIds: uniqueIds }
     })
     .filter(row => row.count >= recurrenceThreshold)
     .sort((a, b) => b.count - a.count || a.key.localeCompare(b.key))
+
+  const multiWaveAll: StructuralDebtModule[] = [...byModule.entries()]
+    .map(([key, bugDates]) => {
+      const uniqueIds = [...bugDates.keys()].sort(compareBugIds)
+      const dates = new Set<string>()
+      let latestDate: string | null = null
+      for (const date of bugDates.values()) {
+        if (date === null) continue
+        dates.add(date)
+        if (latestDate === null || date > latestDate) latestDate = date
+      }
+      return {
+        key,
+        count: uniqueIds.length,
+        distinctDates: dates.size,
+        latestDate,
+        bugIds: uniqueIds,
+      }
+    })
+    .filter(row => row.count >= recurrenceThreshold && row.distinctDates >= 2)
+    .sort((a, b) => b.distinctDates - a.distinctDates || b.count - a.count || a.key.localeCompare(b.key))
+
+  const limit = Number.isFinite(structuralDebtLimit) ? Math.max(0, Math.floor(structuralDebtLimit)) : 10
+  const structuralDebtTop = multiWaveAll.slice(0, limit)
 
   return {
     windowDays,
@@ -401,6 +443,8 @@ export function computeEscapeRateLedger({
     byFailureClass,
     recurrenceThreshold,
     recurrenceHotspots,
+    multiWaveHotspotCount: multiWaveAll.length,
+    structuralDebtTop,
     typeEscapeInventory,
   }
 }
@@ -430,6 +474,18 @@ export function formatEscapeRateLedger(ledger: EscapeRateLedger): string {
     lines.push('|---|---:|---|')
     for (const h of hotspots.slice(0, 15)) {
       lines.push(`| ${h.key} | ${h.count} | ${h.bugIds.join(', ')} |`)
+    }
+  }
+  lines.push('')
+  lines.push(
+    `structural-debt-top (multi-wave >=2 distinct dates & >=${threshold} bugs in ${ledger.windowDays}d): `
+    + `showing ${ledger.structuralDebtTop.length}/${ledger.multiWaveHotspotCount} (of ${hotspots.length} raw hotspots)`,
+  )
+  if (ledger.structuralDebtTop.length > 0) {
+    lines.push('| Module / Theme | Waves(days) | Bugs | Latest |')
+    lines.push('|---|---:|---:|---|')
+    for (const row of ledger.structuralDebtTop) {
+      lines.push(`| ${row.key} | ${row.distinctDates} | ${row.count} | ${row.latestDate ?? '—'} |`)
     }
   }
   if (ledger.typeEscapeInventory) {

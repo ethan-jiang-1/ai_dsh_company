@@ -64,6 +64,18 @@ describe('跨会话挂起审批重建（BUG-292）', () => {
       'session-empty',
     )
     expect(empty022).toEqual({ events: [], windowTruncated: false })
+
+    const emptyOkProbe = await readSessionEvents(
+      async () => ({ ok: true as const, value: { records: [], hasMore: false } }),
+      'session-empty-ok',
+    )
+    expect(emptyOkProbe).toEqual({ events: [], windowTruncated: false })
+
+    const malformedNonEmptyProbe = await readSessionEvents(
+      async () => JSON.parse('{"ok":true,"value":{"records":[{"event":{}}],"hasMore":false}}') as Awaited<ReturnType<SessionPageFace>>,
+      'session-malformed-probe',
+    )
+    expect(malformedNonEmptyProbe).toBeUndefined()
   })
 
   it('别的会话里 asked 未 decided ⇒ 重建出一条挂起项，jumpTo 指那条会话', async () => {

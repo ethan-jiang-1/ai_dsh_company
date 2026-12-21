@@ -189,8 +189,60 @@ describe('Eval Wave 4 Slice 4C: escape-rate ledger & failure-class attribution',
         sinceDate: '2026-12-01',
       })
       expect(ledger.recurrenceHotspots[0]?.bugIds).toEqual(['BUG-200', 'BUG-999', 'BUG-1000'])
+      // 同日批量卡（1 个 distinctDate）不充当跨日多波次结构债
+      expect(ledger.multiWaveHotspotCount).toBe(0)
+      expect(ledger.structuralDebtTop).toEqual([])
     } finally {
       rmSync(tmp, { recursive: true, force: true })
     }
+  })
+
+  it('structuralDebtTop 过滤单日批量噪音，按跨日波次数优先排序并受 structuralDebtLimit 封顶', () => {
+    const ledger = computeEscapeRateLedger({
+      bugs: [
+        // same-day batch: 5 bugs on 1 day -> raw hotspot, NOT multi-wave debt
+        { bugId: 'BUG-1', pool: 'fixed', date: '2026-12-10', classId: 9, classLabel: 'UI', modules: ['single-day.ts'] },
+        { bugId: 'BUG-2', pool: 'fixed', date: '2026-12-10', classId: 9, classLabel: 'UI', modules: ['single-day.ts'] },
+        { bugId: 'BUG-3', pool: 'fixed', date: '2026-12-10', classId: 9, classLabel: 'UI', modules: ['single-day.ts'] },
+        { bugId: 'BUG-4', pool: 'fixed', date: '2026-12-10', classId: 9, classLabel: 'UI', modules: ['single-day.ts'] },
+        { bugId: 'BUG-5', pool: 'fixed', date: '2026-12-10', classId: 9, classLabel: 'UI', modules: ['single-day.ts'] },
+        // 3 distinct dates, 3 bugs -> #1 multi-wave debt
+        { bugId: 'BUG-6', pool: 'fixed', date: '2026-12-01', classId: 1, classLabel: 'Logic', modules: ['wave3.ts'] },
+        { bugId: 'BUG-7', pool: 'fixed', date: '2026-12-05', classId: 1, classLabel: 'Logic', modules: ['wave3.ts'] },
+        { bugId: 'BUG-8', pool: 'fixed', date: '2026-12-12', classId: 1, classLabel: 'Logic', modules: ['wave3.ts'] },
+        // 2 distinct dates, 4 bugs -> #2 multi-wave debt
+        { bugId: 'BUG-9', pool: 'fixed', date: '2026-12-02', classId: 1, classLabel: 'Logic', modules: ['wave2.ts'] },
+        { bugId: 'BUG-10', pool: 'fixed', date: '2026-12-02', classId: 1, classLabel: 'Logic', modules: ['wave2.ts'] },
+        { bugId: 'BUG-11', pool: 'fixed', date: '2026-12-09', classId: 1, classLabel: 'Logic', modules: ['wave2.ts'] },
+        { bugId: 'BUG-12', pool: 'fixed', date: '2026-12-09', classId: 1, classLabel: 'Logic', modules: ['wave2.ts'] },
+      ],
+      totalCommits: 50,
+      sinceDate: '2026-12-01',
+      structuralDebtLimit: 1,
+    })
+
+    expect(ledger.recurrenceHotspots.map(h => h.key)).toEqual(['single-day.ts', 'wave2.ts', 'wave3.ts'])
+    expect(ledger.multiWaveHotspotCount).toBe(2)
+    expect(ledger.structuralDebtTop).toEqual([
+      { key: 'wave3.ts', count: 3, distinctDates: 3, latestDate: '2026-12-12', bugIds: ['BUG-6', 'BUG-7', 'BUG-8'] },
+    ])
+    const formatted = formatEscapeRateLedger(ledger)
+    expect(formatted).toContain('structural-debt-top (multi-wave >=2 distinct dates & >=3 bugs in 30d): showing 1/2 (of 3 raw hotspots)')
+    expect(formatted).toContain('| wave3.ts | 3 | 3 | 2026-12-12 |')
+
+    // NaN limit falls back to default (10) and duplicate bugId rows do not inflate distinctDates
+    const nanLedger = computeEscapeRateLedger({
+      bugs: [
+        { bugId: 'BUG-1', pool: 'fixed', date: '2026-12-01', classId: 1, classLabel: 'Logic', modules: ['dup.ts'] },
+        { bugId: 'BUG-1', pool: 'fixed', date: '2026-12-05', classId: 1, classLabel: 'Logic', modules: ['dup.ts'] },
+        { bugId: 'BUG-2', pool: 'fixed', date: '2026-12-01', classId: 1, classLabel: 'Logic', modules: ['dup.ts'] },
+        { bugId: 'BUG-3', pool: 'fixed', date: '2026-12-01', classId: 1, classLabel: 'Logic', modules: ['dup.ts'] },
+      ],
+      totalCommits: 10,
+      sinceDate: '2026-12-01',
+      structuralDebtLimit: Number.NaN,
+    })
+    expect(nanLedger.multiWaveHotspotCount).toBe(0)
+    expect(nanLedger.structuralDebtTop).toEqual([])
   })
 })

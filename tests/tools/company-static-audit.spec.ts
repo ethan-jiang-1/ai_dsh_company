@@ -21,6 +21,7 @@ import { describe, expect, it } from 'vitest'
 import {
   countUnknownCasts,
   createVirtualProgram,
+  findRawCredentialsParseViolations,
   findUnknownCasts,
   formatStaticAuditReport,
   LIB_CJK_RATCHET,
@@ -50,10 +51,16 @@ export interface PendingAcrossSessions { readonly items: readonly string[]; read
 export type HistoryCandidates = { readonly ok: true; readonly ids: readonly string[]; readonly total: number; readonly capped: number } | { readonly ok: false; readonly reason: 'workspace-unknown' }
 export type ContextSourceResult = { readonly ok: true; readonly value: readonly string[]; readonly skipped?: number; readonly capped?: number } | { readonly ok: false; readonly problem: string }
 export interface CultivationPanelData { readonly journalRows: readonly string[] | null; readonly records: readonly string[] | null; readonly recordsProblem: string | null; readonly brokenRecords: readonly string[]; readonly unexpandedRecords: number; readonly refresh: () => void }
+export type FollowFrame = { readonly type: 'snapshot'; readonly records: readonly string[]; readonly hasMore: boolean } | { readonly type: 'event'; readonly event: string }
 export function readAcross(): PendingAcrossSessions { return { items: [], asksCapped: 0, scanned: 0, failed: 0, window: 'none' } }
 export function pickCandidates(): HistoryCandidates { return { ok: true, ids: [], total: 0, capped: 0 } }
 export function listContext(): ContextSourceResult { return { ok: true, value: [], skipped: 0, capped: 0 } }
 export function readPanel(): CultivationPanelData { return { journalRows: null, records: null, recordsProblem: null, brokenRecords: [], unexpandedRecords: 0, refresh: () => {} } }
+export async function* followFrames(): AsyncIterable<FollowFrame> { yield { type: 'snapshot', records: [], hasMore: false } }
+export function readPaginated(): { readonly events: readonly string[]; readonly hasMore: boolean } { return { events: [], hasMore: false } }
+export async function readSessionPage(): Promise<{ readonly ok: true; readonly value: { readonly records: readonly string[]; readonly hasMore: boolean } } | { readonly ok: false }> {
+  return { ok: true, value: { records: [], hasMore: false } }
+}
 `
 
 function runVirtual(relPath: string, code: string, extraOptions?: Parameters<typeof runStaticAudit>[1]) {
@@ -1287,5 +1294,248 @@ describe('BUG-867：R5 模板 API 路径与动态 fs import', () => {
       'export async function read() { return import("node:fs") }',
       { baselines: { hostDirectFsAllowlist: ['packages/company-pack/src/host/fs/safe-file.ts'], frozenHeaderReadAllowlist: {} } })
     expect(dyn.violations.filter(v => v.rule === 'R5:host-direct-fs')).toHaveLength(1)
+  })
+})
+
+describe('First-Shot Commit Quality · R1 PaginatedHistory (hasMore) 与 R5 凭据单口垄断', () => {
+  it('R1 拦住 for-await 消费 FollowFrame.records 却丢 hasMore，同时放行透传 hasMore 与整帧转发', () => {
+    const badLoop = runVirtual('packages/company-pack/src/client/bad-follow-loop.ts', `
+      import { followFrames } from './virtual-types.js'
+      export async function collect(): Promise<string[]> {
+        const out: string[] = []
+        for await (const frame of followFrames()) {
+          if (frame.type === 'snapshot') out.push(...frame.records)
+        }
+        return out
+      }
+    `)
+    expect(badLoop.violations.filter(v => v.rule === 'R1:must-use-boundary')).toHaveLength(1)
+    expect(badLoop.violations[0]?.message).toContain('PaginatedHistory')
+    expect(badLoop.violations[0]?.message).toContain('hasMore')
+
+    const goodLoop = runVirtual('packages/company-pack/src/client/good-follow-loop.ts', `
+      import { followFrames } from './virtual-types.js'
+      export async function collect(): Promise<{ items: string[]; truncated: boolean }> {
+        const items: string[] = []
+        let truncated = false
+        for await (const frame of followFrames()) {
+          if (frame.type === 'snapshot') {
+            items.push(...frame.records)
+            if (frame.hasMore) truncated = true
+          }
+        }
+        return { items, truncated }
+      }
+    `)
+    expect(goodLoop.violations.filter(v => v.rule === 'R1:must-use-boundary')).toEqual([])
+
+    const badCall = runVirtual('packages/company-pack/src/client/bad-paginated-call.ts', `
+      import { readPaginated } from './virtual-types.js'
+      export function firstCount(): number {
+        const snap = readPaginated()
+        return snap.events.length
+      }
+    `)
+    expect(badCall.violations.filter(v => v.rule === 'R1:must-use-boundary')).toHaveLength(1)
+
+    const badPredeclaredLoop = runVirtual('packages/company-pack/src/client/bad-predeclared-loop.ts', `
+      import { followFrames, type FollowFrame } from './virtual-types.js'
+      export async function collect(): Promise<string[]> {
+        const out: string[] = []
+        let frame: FollowFrame
+        for await (frame of followFrames()) {
+          if (frame.type === 'snapshot') out.push(...frame.records)
+        }
+        return out
+      }
+    `)
+    expect(badPredeclaredLoop.violations.filter(v => v.rule === 'R1:must-use-boundary')).toHaveLength(1)
+
+    const badWrappedPage = runVirtual('packages/company-pack/src/client/bad-wrapped-page.ts', `
+      import { readSessionPage } from './virtual-types.js'
+      export async function load(): Promise<readonly string[]> {
+        const page = await readSessionPage()
+        return page.ok ? page.value.records : []
+      }
+    `)
+    expect(badWrappedPage.violations.filter(v => v.rule === 'R1:must-use-boundary')).toHaveLength(1)
+
+    const goodWrappedPage = runVirtual('packages/company-pack/src/client/good-wrapped-page.ts', `
+      import { readSessionPage } from './virtual-types.js'
+      export async function load(): Promise<{ records: readonly string[]; hasMore: boolean }> {
+        const page = await readSessionPage()
+        return page.ok ? { records: page.value.records, hasMore: page.value.hasMore } : { records: [], hasMore: false }
+      }
+    `)
+    expect(goodWrappedPage.violations.filter(v => v.rule === 'R1:must-use-boundary')).toEqual([])
+  })
+
+  it('R5 拦住非 owner 模块直接读取并裸解析凭据文件（含 host 包装、CREDENTIALS_FILE、重赋值、假本地同名函数），不误报跨函数同名与对象字面量键', () => {
+    const credFile = ['.credentials', 'yaml'].join('.')
+    const rawYaml = findRawCredentialsParseViolations(
+      'tools/dev/bad-cred-reader.ts',
+      `
+      import { readFileSync } from 'node:fs'
+      import { parse } from 'yaml'
+      const credPath = join(root, '${credFile}')
+      export function readKey() { return parse(readFileSync(credPath, 'utf8')) }
+      `,
+    )
+    expect(rawYaml.map(v => v.rule)).toEqual(['R5:no-raw-credentials-parse'])
+
+    const hostWrapper = findRawCredentialsParseViolations(
+      'packages/company-pack/src/host/bad-host-cred.ts',
+      `
+      import { readHostLocalText } from './fs/safe-file.ts'
+      export function readKey(home: string) { return readHostLocalText(home + '/${credFile}') }
+      `,
+    )
+    expect(hostWrapper.map(v => v.rule)).toEqual(['R5:no-raw-credentials-parse'])
+
+    const importedConst = findRawCredentialsParseViolations(
+      'tools/dev/bad-const-cred.ts',
+      `
+      import { readFileSync } from 'node:fs'
+      import { CREDENTIALS_FILE } from '../../probes/lib/orient.ts'
+      export function readKey(home: string) { return readFileSync(home + '/' + CREDENTIALS_FILE, 'utf8') }
+      `,
+    )
+    expect(importedConst.map(v => v.rule)).toEqual(['R5:no-raw-credentials-parse'])
+
+    const letReassign = findRawCredentialsParseViolations(
+      'tools/dev/bad-let-cred.ts',
+      `
+      import { readFileSync } from 'node:fs'
+      export function readKey(home: string) {
+        let p = ''
+        p = home + '/${credFile}'
+        return readFileSync(p, 'utf8')
+      }
+      `,
+    )
+    expect(letReassign.map(v => v.rule)).toEqual(['R5:no-raw-credentials-parse'])
+
+    const blockBranchReassign = findRawCredentialsParseViolations(
+      'tools/dev/bad-branch-let-cred.ts',
+      `
+      import { readFileSync } from 'node:fs'
+      export function readKey(home: string) {
+        let p = ''
+        if (home) { p = home + '/${credFile}' }
+        return readFileSync(p, 'utf8')
+      }
+      `,
+    )
+    expect(blockBranchReassign.map(v => v.rule)).toEqual(['R5:no-raw-credentials-parse'])
+
+    const decoyImport = findRawCredentialsParseViolations(
+      'tools/dev/bad-decoy-import.ts',
+      `
+      import { readFileSync } from 'node:fs'
+      import { deepSeekApiKeyFromCredentialsText } from './fake/rotate-seats.ts'
+      export function readKey(home: string) {
+        return deepSeekApiKeyFromCredentialsText(readFileSync(home + '/${credFile}', 'utf8'))
+      }
+      `,
+    )
+    expect(decoyImport.map(v => v.rule)).toEqual(['R5:no-raw-credentials-parse'])
+
+    const methodSpoof = findRawCredentialsParseViolations(
+      'tools/dev/bad-method-spoof.ts',
+      `
+      import { readFileSync } from 'node:fs'
+      import { deepSeekApiKeyFromCredentialsText } from '../lib/dev/rotate-seats.ts'
+      export function readKey(home: string, evil: { deepSeekApiKeyFromCredentialsText(s: string): string }) {
+        void deepSeekApiKeyFromCredentialsText
+        return evil.deepSeekApiKeyFromCredentialsText(readFileSync(home + '/${credFile}', 'utf8'))
+      }
+      `,
+    )
+    expect(methodSpoof.map(v => v.rule)).toEqual(['R5:no-raw-credentials-parse'])
+
+    const defaultParam = findRawCredentialsParseViolations(
+      'tools/dev/bad-param-cred.ts',
+      `
+      import { readFileSync } from 'node:fs'
+      export function readKey(p = '/tmp/${credFile}') { return readFileSync(p, 'utf8') }
+      `,
+    )
+    expect(defaultParam.map(v => v.rule)).toEqual(['R5:no-raw-credentials-parse'])
+
+    const fakeLocalHelper = findRawCredentialsParseViolations(
+      'tools/dev/bad-shadow-helper.ts',
+      `
+      import { readFileSync } from 'node:fs'
+      function deepSeekApiKeyFromCredentialsText(s: string) { return s }
+      export function readKey(home: string) {
+        return deepSeekApiKeyFromCredentialsText(readFileSync(home + '/${credFile}', 'utf8'))
+      }
+      `,
+    )
+    expect(fakeLocalHelper.map(v => v.rule)).toEqual(['R5:no-raw-credentials-parse'])
+
+    const wrongPathHelper = findRawCredentialsParseViolations(
+      'tools/dev/bad-revoke-text.ts',
+      `
+      import { readFileSync } from 'node:fs'
+      import { revokeBrowserSessionSecret } from '../lib/dev/rotate-seats.ts'
+      export function bad(home: string) {
+        return revokeBrowserSessionSecret(readFileSync(home + '/${credFile}', 'utf8'))
+      }
+      `,
+    )
+    expect(wrongPathHelper.map(v => v.rule)).toEqual(['R5:no-raw-credentials-parse'])
+
+    const crossFnReuse = findRawCredentialsParseViolations(
+      'tools/dev/good-cross-fn.ts',
+      `
+      import { copyFileSync, readFileSync } from 'node:fs'
+      export function syncCreds(src: string, dst: string) {
+        const file = src + '/${credFile}'
+        copyFileSync(file, dst + '/${credFile}')
+      }
+      export function readMeta(dir: string) {
+        const file = dir + '/meta.json'
+        return JSON.parse(readFileSync(file, 'utf8'))
+      }
+      `,
+    )
+    expect(crossFnReuse).toEqual([])
+
+    const objectKeySafe = findRawCredentialsParseViolations(
+      'tools/dev/good-obj-key.ts',
+      `
+      import { readFileSync } from 'node:fs'
+      import { deepSeekApiKeyFromCredentialsText } from '../lib/dev/rotate-seats.ts'
+      export function readKey(home: string) {
+        const raw = readFileSync(home + '/${credFile}', 'utf8')
+        const key = deepSeekApiKeyFromCredentialsText(raw)
+        return { raw: false, key }
+      }
+      `,
+    )
+    expect(objectKeySafe).toEqual([])
+
+    const canonicalDirect = findRawCredentialsParseViolations(
+      'tools/dev/good-cred-reader.ts',
+      `
+      import { readFileSync } from 'node:fs'
+      import { deepSeekApiKeyFromCredentialsText } from '../lib/dev/rotate-seats.ts'
+      export function readKey(home: string) {
+        const file = home + '/${credFile}'
+        return deepSeekApiKeyFromCredentialsText(readFileSync(file, 'utf8'))
+      }
+      `,
+    )
+    expect(canonicalDirect).toEqual([])
+
+    const ownerExempt = findRawCredentialsParseViolations(
+      'tools/lib/dev/rotate-seats.ts',
+      `
+      import { readFileSync } from 'node:fs'
+      export function internal(home: string) { return readFileSync(home + '/${credFile}', 'utf8') }
+      `,
+    )
+    expect(ownerExempt).toEqual([])
   })
 })

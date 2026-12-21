@@ -457,9 +457,22 @@ async function waitForMessage(
   }
 }
 
+/**
+ * Exhaustive terminal-state table for `HubMessageView['state']`.
+ * Adding a new state to `HubMessageState` without classifying it here fails `tsc`.
+ */
+export const HUB_MESSAGE_TERMINAL_STATE = {
+  pending: false,
+  claimed: false,
+  done: true,
+  failed: true,
+  canceled: true,
+  acked: true,
+  sent: true,
+} as const satisfies Readonly<Record<HubMessageView['state'], boolean>>
+
 function isTerminal(state: HubMessageView['state']): boolean {
-  // BUG-917：notice 的终态是 sent——不认它会等到 wait 超时。
-  return state === 'done' || state === 'failed' || state === 'canceled' || state === 'acked' || state === 'sent'
+  return HUB_MESSAGE_TERMINAL_STATE[state]
 }
 
 const MAX_BODY_BYTES = 2_000_000

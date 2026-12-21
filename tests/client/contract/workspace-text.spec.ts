@@ -14,6 +14,7 @@ import {
   collectNonCompanySessionIds,
   filterLivePendingByWorkspace,
   hasActiveCompanySession,
+  mergeSessionProjectionValues,
   pickCompanySessionTarget,
   pickSelfSeatSession,
   safeCompanyWorkspaceId,
@@ -431,5 +432,40 @@ describe('BUG-906：blank mainView 的 cwd 锚点', () => {
       { workspaceId: 'w1', path: '/ws1', sessionIds: ['a'] }, { workspaceId: 'w2', path: '/ws2', sessionIds: ['b'] },
     ] }
     expect(pickCompanySessionTarget(snap, ws)).toBeUndefined()
+  })
+})
+
+describe('First-Shot 不变量 · safeCompanyWorkspaceId 隔离与 mergeSessionProjectionValues 单调性', () => {
+  it('safeCompanyWorkspaceId 在任意 preferred 与 duty/owner 组合下永不返回指向 duty-workspace 的 id', () => {
+    const dutyPaths = [
+      'duty-workspace',
+      '/tmp/company/duty-workspace',
+      '/tmp/company/duty-workspace/',
+      'C:\\company\\duty-workspace\\',
+    ]
+    const ownerItems = [{ workspaceId: 'ws-owner', path: '/tmp/company/owner-ws' }]
+    for (const dutyPath of dutyPaths) {
+      const items = [
+        { workspaceId: 'ws-duty', path: dutyPath },
+        ...ownerItems,
+      ]
+      expect(safeCompanyWorkspaceId(items, 'ws-duty')).toBe('ws-owner')
+      expect(safeCompanyWorkspaceId(items, dutyPath)).toBe('ws-owner')
+      expect(safeCompanyWorkspaceId([{ workspaceId: 'ws-duty', path: dutyPath }], 'ws-duty')).toBeUndefined()
+      expect(safeCompanyWorkspaceId(items, 'ws-owner')).toBe('ws-owner')
+    }
+  })
+
+  it('mergeSessionProjectionValues 永不丢失仅在 live 或仅在 summary 中存在的键，且同名键 live 优先', () => {
+    const cases = [
+      { live: { a: 1 }, summary: { b: 2 }, expected: { a: 1, b: 2 } },
+      { live: { a: 1, b: 20 }, summary: { b: 2, c: 3 }, expected: { a: 1, b: 20, c: 3 } },
+      { live: { a: undefined }, summary: { a: 'from-summary', b: 1 }, expected: { a: 'from-summary', b: 1 } },
+      { live: undefined, summary: { a: 1 }, expected: { a: 1 } },
+      { live: { a: 1 }, summary: undefined, expected: { a: 1 } },
+    ]
+    for (const { live, summary, expected } of cases) {
+      expect(mergeSessionProjectionValues(live, summary)).toEqual(expected)
+    }
   })
 })

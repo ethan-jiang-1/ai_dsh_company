@@ -230,13 +230,18 @@ function isTargetWorkspaceManifestBlocked(root: string): boolean {
   }
 }
 
+function resolveMutableTargetInside(root: string, path: string): string | null {
+  if (companyWriteBlockReason() !== null || isTargetWorkspaceManifestBlocked(root)) return null
+  const rel = relative(resolve(root), resolve(path))
+  if (rel === '' || rel.startsWith('..') || isAbsolute(rel)) return null
+  if (hasSymlinkBetween(root, path)) return null
+  return resolve(path)
+}
+
 /** Write a plain text file inside root atomically only when writes are allowed and no segment is a symlink. */
 export function writeTextInside(root: string, path: string, text: string): boolean {
-  if (companyWriteBlockReason() !== null || isTargetWorkspaceManifestBlocked(root)) return false
-  const rel = relative(resolve(root), resolve(path))
-  if (rel === '' || rel.startsWith('..') || isAbsolute(rel)) return false
-  if (hasSymlinkBetween(root, path)) return false
-  const target = resolve(path)
+  const target = resolveMutableTargetInside(root, path)
+  if (target === null) return false
   const existing = plainFileProblem(root, target)
   if (existing !== null && existing !== 'missing') return false
   const tmp = join(dirname(target), `.${basename(target)}.${randomUUID()}.tmp`)
@@ -253,11 +258,8 @@ export function writeTextInside(root: string, path: string, text: string): boole
 
 /** Remove one regular projection file inside root; missing is a no-op, write-blocked or unsafe targets are refused. */
 export function removeTextInside(root: string, path: string): boolean {
-  if (companyWriteBlockReason() !== null || isTargetWorkspaceManifestBlocked(root)) return false
-  const rel = relative(resolve(root), resolve(path))
-  if (rel === '' || rel.startsWith('..') || isAbsolute(rel)) return false
-  if (hasSymlinkBetween(root, path)) return false
-  const target = resolve(path)
+  const target = resolveMutableTargetInside(root, path)
+  if (target === null) return false
   const problem = plainFileProblem(root, target)
   if (problem === 'missing') return true
   if (problem !== null) return false

@@ -5,8 +5,9 @@
  * - R1 (`must-use-boundary`, blocking): TypeChecker-based check ensuring callers that read data
  *   fields from boundary-bearing types (`WorkspaceTextRead`, `DeliverablesCatalog`, `PendingApprovals`,
  *   `MotionLedger`, `Bounded`, `PendingAcrossSessions`, `HistoryCandidates`, `ContextSourceResult`,
- *   `CultivationPanelData`, or `workspaceFiles.read`) also consume the corresponding diagnostic/boundary
- *   fields (`eof`, `skipped`, `capped`, `truncated`, `badRows`, `headerOk`, ...) or forward the whole container.
+ *   `CultivationPanelData`, `PaginatedHistory` [calls + `for`/`for await` loops], or `workspaceFiles.read`)
+ *   also consume the corresponding diagnostic/boundary fields (`eof`, `skipped`, `capped`, `truncated`,
+ *   `hasMore`, `badRows`, `headerOk`, ...) or forward the whole container.
  * - R2 (`no-literal-cjk-or-punct`, blocking): AST check ensuring zero literal CJK strings or JSX text
  *   or hardcoded Chinese joiners (`.join('、'|'；')`) inside `src/client/**` (outside explicit dictionaries),
  *   ratchet in `src/lib/**` and `src/host/**` (host ratchet map; host entry `src/index.ts` included).
@@ -18,10 +19,12 @@
  *   `intentional-fallback:`, JSX `defaultValue=`, and `x === undefined || ...` fail-open guards;
  *   enforces non-increasing caps (`R4_RATCHET_CAPS`, both `silentCatch` and `silentPromiseCatch` = 0).
  * - R5 (`dual-owner-agent-inject`, `scoped-inject-escape`, `no-client-module-singleton`,
- *   `no-slot-inject-static-t`, `host-direct-fs`, `frozen-header-read`, `no-fake-cordis-ctx`, blocking):
+ *   `no-slot-inject-static-t`, `host-direct-fs`, `frozen-header-read`, `no-fake-cordis-ctx`,
+ *   `no-raw-credentials-parse`, blocking):
  *   Forbids raw `<agent>.ctx.inject(...)`, escaping child fiber inside `inject`, client module singletons,
  *   slot `inject()` returning static `t` (BUG-483), non-allowlisted `src/host/**` direct `node:fs` imports,
- *   non-allowlisted `.header.cwd`/`.header.agentPreset` reads, and fake `{ inject }` Cordis contexts.
+ *   non-allowlisted `.header.cwd`/`.header.agentPreset` reads, fake `{ inject }` Cordis contexts,
+ *   and reading `.credentials.yaml` outside `tools/lib/dev/rotate-seats.ts` without canonical helpers.
  */
 // 负例留证 2026-11-28：重构前 `packages/company-pack/src/host/delegation/subagent-retry.ts:119` 留裸 `agent.ctx.inject`
 //   → `FAIL [R5:dual-owner-agent-inject] packages/company-pack/src/host/delegation/subagent-retry.ts:119:19`；改用 `injectEachAgent` 后 → 0。
@@ -30,7 +33,7 @@
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync, lstatSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { dirname, join, relative, resolve } from 'node:path'
+import { dirname, join, posix, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 
@@ -80,6 +83,7 @@ export interface StaticAuditOptions {
   checkUnknownCasts?: boolean
   pruneUnknownCasts?: boolean
   unknownCastsBaselinePath?: string
+  checkRawCredentialsParse?: boolean
   checkPluginEntryExports?: boolean
   pluginEntryFiles?: readonly string[]
   checkExportJsdoc?: boolean
@@ -254,6 +258,13 @@ const BOUNDARY_SPECS: BoundarySpec[] = [
     boundaryProps: ['recordsProblem', 'brokenRecords', 'unexpandedRecords'],
     requireAllBoundaryProps: true,
   },
+  {
+    // BUG-899：流式/分页历史快照或帧（SessionFollowFrame / TeamStreamFrame 等）读 records/events 必须消费 hasMore。
+    name: 'PaginatedHistory',
+    requiredProps: ['hasMore'],
+    dataProps: ['events', 'records'],
+    boundaryProps: ['hasMore'],
+  },
 ]
 
 /**
@@ -421,7 +432,7 @@ function hasBoundaryPropsOf(member: ts.Type, spec: BoundarySpec): boolean {
     : spec.boundaryProps.some(p => member.getProperty(p) !== undefined)
 }
 
-function matchBoundarySpec(checker: ts.TypeChecker, type: ts.Type, callExpr: ts.CallExpression): BoundarySpec | null {
+function matchBoundarySpec(checker: ts.TypeChecker, type: ts.Type, locNode: ts.Node): BoundarySpec | null {
   const target = unwrapPromiseType(checker, type)
   // Direct or nullable union of named boundary interface (e.g. DeliverablesCatalog | null)
   const members = target.isUnion() ? target.types : [target]
@@ -435,14 +446,27 @@ function matchBoundarySpec(checker: ts.TypeChecker, type: ts.Type, callExpr: ts.
         && (spec.requiredBoundaryProps ?? []).every(p => member.getProperty(p) !== undefined)
       if (hasRequired && hasData && hasBoundary) return { ...spec, viaValueWrapper: false }
     }
-    // Check workspaceFiles.read style wrapper: { ok: true; value: { text: string; eof?: boolean } }
+    // Check workspaceFiles.read / session.page style wrappers:
+    // `{ ok: true; value: { text: string; eof?: boolean } }` or `{ ok: true; value: { records/events, hasMore } }`
     const okProp = member.getProperty('ok')
     const valProp = member.getProperty('value')
     if (okProp !== undefined && valProp !== undefined) {
-      const loc = valProp.valueDeclaration ?? member.symbol.valueDeclaration ?? callExpr
+      const loc = valProp.valueDeclaration ?? member.symbol.valueDeclaration ?? locNode
       const valType = checker.getTypeOfSymbolAtLocation(valProp, loc)
       if (valType.getProperty('text') !== undefined && valType.getProperty('eof') !== undefined) {
         return { name: 'WorkspaceReadResult', dataProps: ['text'], boundaryProps: ['eof'], viaValueWrapper: true }
+      }
+      if (
+        valType.getProperty('hasMore') !== undefined
+        && (valType.getProperty('events') !== undefined || valType.getProperty('records') !== undefined)
+      ) {
+        return {
+          name: 'PaginatedHistory',
+          requiredProps: ['hasMore'],
+          dataProps: ['events', 'records'],
+          boundaryProps: ['hasMore'],
+          viaValueWrapper: true,
+        }
       }
     }
   }
@@ -742,7 +766,7 @@ function reportMissingBoundaryProps(
   accessedProps: ReadonlySet<string>,
   sf: ts.SourceFile,
   relFile: string,
-  callExpr: ts.CallExpression,
+  anchorNode: ts.Node,
   detailConnector: string,
   violations: StaticAuditViolation[],
 ): void {
@@ -752,7 +776,7 @@ function reportMissingBoundaryProps(
     : spec.boundaryProps.some(p => accessedProps.has(p)))
     && (spec.requiredBoundaryProps ?? []).every(p => accessedProps.has(p))
   if (readsData && !readsBoundary) {
-    const { line, col } = lineOf(sf, callExpr)
+    const { line, col } = lineOf(sf, anchorNode)
     violations.push({
       rule: 'R1:must-use-boundary',
       file: relFile,
@@ -760,6 +784,60 @@ function reportMissingBoundaryProps(
       col,
       message: `${spec.name}${detailConnector}${spec.boundaryProps.join('/')}`,
     })
+  }
+}
+
+/** R1: Inspect `for` / `for await` loop variable receiving a boundary-bearing frame/item (e.g. `SessionFollowFrame`). */
+function checkForOfBoundaryUse(
+  checker: ts.TypeChecker,
+  sf: ts.SourceFile,
+  relFile: string,
+  stmt: ts.ForOfStatement,
+  seenR1: Set<string>,
+  violations: StaticAuditViolation[],
+): void {
+  let targetName: ts.BindingName | ts.Identifier
+  let anchorNode: ts.Node
+  if (ts.isVariableDeclarationList(stmt.initializer)) {
+    const decl = stmt.initializer.declarations[0]
+    if (decl === undefined) return
+    targetName = decl.name
+    anchorNode = decl
+  } else if (ts.isIdentifier(stmt.initializer)) {
+    targetName = stmt.initializer
+    anchorNode = stmt.initializer
+  } else {
+    return
+  }
+  const sigKey = `forof:${relFile}:${String(anchorNode.getStart(sf))}:${String(anchorNode.getEnd())}`
+  if (seenR1.has(sigKey)) return
+  const elemType = checker.getTypeAtLocation(targetName)
+  const spec = matchBoundarySpec(checker, elemType, anchorNode)
+  if (spec === null) return
+  seenR1.add(sigKey)
+  const accessedProps = new Set<string>()
+  if (ts.isObjectBindingPattern(targetName)) {
+    const valueBindings: ts.Identifier[] = []
+    collectObjectBindingProps(targetName, accessedProps, valueBindings)
+    const forwarded = valueBindings.length > 0 && spec.viaValueWrapper
+      ? scanSymbolProps(checker, stmt.statement, valueBindings, spec, accessedProps)
+      : false
+    if (!forwarded) {
+      reportMissingBoundaryProps(spec, accessedProps, sf, relFile, anchorNode, ' destructures loop item without ', violations)
+    }
+    return
+  }
+  const forwarded = scanSymbolProps(checker, stmt.statement, [targetName], spec, accessedProps)
+  if (!forwarded) {
+    reportMissingBoundaryProps(
+      spec,
+      accessedProps,
+      sf,
+      relFile,
+      anchorNode,
+      ` reads loop item data (${spec.dataProps.filter(p => accessedProps.has(p)).join(', ')}) without reading `,
+      violations,
+    )
   }
 }
 
@@ -1343,42 +1421,27 @@ function checkCordisLifecycleRules(
         }
       }
     }
-    if (
-      isHostDir
-      && ts.isImportDeclaration(node)
-      && ts.isStringLiteral(node.moduleSpecifier)
-      && DIRECT_FS_MODULES.has(node.moduleSpecifier.text)
-    ) {
-      const allowlist = seamState?.hostDirectFsAllowlist
-      if (allowlist !== undefined && !allowlist.has(relFile)) {
-        const { line, col } = lineOf(sf, node)
-        violations.push({
-          rule: 'R5:host-direct-fs',
-          file: relFile,
-          line,
-          col,
-          message: `New direct \`${node.moduleSpecifier.text}\` import in src/host/** is forbidden — route file I/O through host/fs/ safe primitives`,
-        })
-      }
-    }
-    if (
-      isHostDir
-      && ts.isCallExpression(node)
-      && node.expression.kind === ts.SyntaxKind.ImportKeyword
-      && node.arguments[0] !== undefined
-      && ts.isStringLiteralLike(node.arguments[0])
-      && DIRECT_FS_MODULES.has(node.arguments[0].text)
-    ) {
-      const allowlist = seamState?.hostDirectFsAllowlist
-      if (allowlist !== undefined && !allowlist.has(relFile)) {
-        const { line, col } = lineOf(sf, node)
-        violations.push({
-          rule: 'R5:host-direct-fs',
-          file: relFile,
-          line,
-          col,
-          message: `New direct \`${node.arguments[0].text}\` import in src/host/** is forbidden — route file I/O through host/fs/ safe primitives`,
-        })
+    if (isHostDir) {
+      const directFsSpec = ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)
+        ? node.moduleSpecifier.text
+        : ts.isCallExpression(node)
+          && node.expression.kind === ts.SyntaxKind.ImportKeyword
+          && node.arguments[0] !== undefined
+          && ts.isStringLiteralLike(node.arguments[0])
+          ? node.arguments[0].text
+          : undefined
+      if (directFsSpec !== undefined && DIRECT_FS_MODULES.has(directFsSpec)) {
+        const allowlist = seamState?.hostDirectFsAllowlist
+        if (allowlist !== undefined && !allowlist.has(relFile)) {
+          const { line, col } = lineOf(sf, node)
+          violations.push({
+            rule: 'R5:host-direct-fs',
+            file: relFile,
+            line,
+            col,
+            message: `New direct \`${directFsSpec}\` import in src/host/** is forbidden — route file I/O through host/fs/ safe primitives`,
+          })
+        }
       }
     }
     if (isClientSrc) {
@@ -1773,6 +1836,8 @@ export function runStaticAudit(root: string, options: StaticAuditOptions = {}): 
                 checkCallBoundaryUse(checker, sf, relFile, node, spec, violations)
               }
             }
+          } else if (ts.isForOfStatement(node)) {
+            checkForOfBoundaryUse(checker, sf, relFile, node, seenR1, violations)
           }
           ts.forEachChild(node, walkR1)
         }
@@ -1906,6 +1971,9 @@ export function runStaticAudit(root: string, options: StaticAuditOptions = {}): 
       baselinePath: options.unknownCastsBaselinePath ?? UNKNOWN_CASTS_BASELINE_REL,
       prune: options.pruneUnknownCasts === true,
     })
+  }
+  if (options.checkRawCredentialsParse ?? fullRepoMode) {
+    checkRepoRawCredentialsParse(root, violations)
   }
   if (options.checkPluginEntryExports ?? fullRepoMode) {
     checkPluginEntryExports(root, programs, options.pluginEntryFiles ?? PLUGIN_ENTRY_PATHS, violations)
@@ -2581,5 +2649,323 @@ function checkExportJsdoc(
         }
       }
     }
+  }
+}
+
+// ── R5: repo-wide `.credentials.yaml` parse monopoly (prevents BUG-881 / BUG-920 class secret leaks) ────
+
+const CREDENTIALS_PARSE_OWNER = 'tools/lib/dev/rotate-seats.ts'
+const CREDENTIALS_FILE_MARKER = '.credentials.yaml'
+const CREDENTIALS_FILE_CONST_NAME = 'CREDENTIALS_FILE'
+const CREDENTIALS_TEXT_HELPERS = new Set([
+  'deepSeekApiKeyFromCredentialsText',
+  'credentialKeyNamesFromCredentialsText',
+])
+const CREDENTIALS_FS_READ_CALLEES = new Set([
+  'readFileSync',
+  'readFile',
+  'readHostLocalText',
+  'readFileInsideState',
+  'readTextInside',
+])
+const CREDENTIALS_SCAN_PREFIXES = ['packages/', 'tools/', 'checks/', 'probes/'] as const
+
+function isNonReferenceIdentifier(cur: ts.Identifier): boolean {
+  const parent = cur.parent
+  if (ts.isPropertyAccessExpression(parent) && parent.name === cur) return true
+  if (ts.isPropertyAssignment(parent) && parent.name === cur) return true
+  if (ts.isBindingElement(parent) && parent.propertyName === cur) return true
+  return false
+}
+
+function containsCredentialsSignal(node: ts.Node): boolean {
+  let found = false
+  const visit = (cur: ts.Node): void => {
+    if (found) return
+    if (
+      (
+        ts.isStringLiteral(cur)
+        || ts.isNoSubstitutionTemplateLiteral(cur)
+        || ts.isTemplateHead(cur)
+        || ts.isTemplateMiddle(cur)
+        || ts.isTemplateTail(cur)
+      )
+      && cur.text.includes(CREDENTIALS_FILE_MARKER)
+    ) {
+      found = true
+      return
+    }
+    if (ts.isIdentifier(cur) && cur.text === CREDENTIALS_FILE_CONST_NAME && !isNonReferenceIdentifier(cur)) {
+      found = true
+      return
+    }
+    ts.forEachChild(cur, visit)
+  }
+  visit(node)
+  return found
+}
+
+function containsIdentifierName(node: ts.Node, names: ReadonlySet<string>): boolean {
+  if (names.size === 0) return false
+  let found = false
+  const visit = (cur: ts.Node): void => {
+    if (found) return
+    if (ts.isIdentifier(cur) && names.has(cur.text) && !isNonReferenceIdentifier(cur)) {
+      found = true
+      return
+    }
+    ts.forEachChild(cur, visit)
+  }
+  visit(node)
+  return found
+}
+
+function callNameOf(call: ts.CallExpression): string | null {
+  if (ts.isIdentifier(call.expression)) return call.expression.text
+  if (ts.isPropertyAccessExpression(call.expression)) return call.expression.name.text
+  return null
+}
+
+function isFsReadCall(call: ts.CallExpression): boolean {
+  const name = callNameOf(call)
+  return name !== null && CREDENTIALS_FS_READ_CALLEES.has(name)
+}
+
+function unwrapValueParent(node: ts.Node): ts.Node {
+  let cur: ts.Node = node
+  while (cur.parent as ts.Node | undefined) {
+    const p = cur.parent
+    if (
+      ts.isAwaitExpression(p)
+      || ts.isParenthesizedExpression(p)
+      || ts.isAsExpression(p)
+      || ts.isSatisfiesExpression(p)
+      || ts.isNonNullExpression(p)
+    ) {
+      cur = p
+      continue
+    }
+    break
+  }
+  return cur
+}
+
+const CREDENTIALS_PARSE_OWNER_BASE = 'tools/lib/dev/rotate-seats'
+
+function collectImportedCanonicalHelpers(sf: ts.SourceFile, normalizedFile: string): Set<string> {
+  const locals = new Set<string>()
+  const fromDir = posix.dirname(normalizedFile)
+  for (const stmt of sf.statements) {
+    if (!ts.isImportDeclaration(stmt) || !ts.isStringLiteral(stmt.moduleSpecifier)) continue
+    if (stmt.importClause?.phaseModifier === ts.SyntaxKind.TypeKeyword) continue
+    const spec = stmt.moduleSpecifier.text
+    if (!spec.startsWith('.')) continue
+    const resolved = posix.normalize(posix.join(fromDir, spec)).replace(/\.(?:ts|js|mts|mjs)$/, '')
+    if (resolved !== CREDENTIALS_PARSE_OWNER_BASE) continue
+    const bindings = stmt.importClause?.namedBindings
+    if (bindings === undefined || !ts.isNamedImports(bindings)) continue
+    for (const el of bindings.elements) {
+      if (el.isTypeOnly) continue
+      const imported = (el.propertyName ?? el.name).text
+      if (CREDENTIALS_TEXT_HELPERS.has(imported)) locals.add(el.name.text)
+    }
+  }
+  return locals
+}
+
+function isDirectCanonicalHelperCall(call: ts.CallExpression, importedHelpers: ReadonlySet<string>): boolean {
+  return ts.isIdentifier(call.expression) && importedHelpers.has(call.expression.text)
+}
+
+type ConcreteFunctionNode =
+  | ts.FunctionDeclaration
+  | ts.FunctionExpression
+  | ts.ArrowFunction
+  | ts.MethodDeclaration
+  | ts.GetAccessorDeclaration
+  | ts.SetAccessorDeclaration
+  | ts.ConstructorDeclaration
+
+function isConcreteFunction(node: ts.Node): node is ConcreteFunctionNode {
+  return ts.isFunctionDeclaration(node)
+    || ts.isFunctionExpression(node)
+    || ts.isArrowFunction(node)
+    || ts.isMethodDeclaration(node)
+    || ts.isGetAccessorDeclaration(node)
+    || ts.isSetAccessorDeclaration(node)
+    || ts.isConstructorDeclaration(node)
+}
+
+function scopeDeclaresName(scope: ts.Node, name: string, excludeNode?: ts.Node): boolean {
+  if (isConcreteFunction(scope)) {
+    for (const param of scope.parameters) {
+      if (ts.isIdentifier(param.name) && param.name.text === name && param.name !== excludeNode) return true
+    }
+  }
+  const stmts = ts.isSourceFile(scope) || ts.isBlock(scope)
+    ? scope.statements
+    : (isConcreteFunction(scope) && scope.body !== undefined && ts.isBlock(scope.body) ? scope.body.statements : [])
+  for (const stmt of stmts) {
+    if (!ts.isVariableStatement(stmt)) continue
+    for (const decl of stmt.declarationList.declarations) {
+      if (ts.isIdentifier(decl.name) && decl.name.text === name && decl.name !== excludeNode) return true
+    }
+  }
+  return false
+}
+
+function collectScopeCredVars(scope: ts.Node, inherited: ReadonlySet<string>): Set<string> {
+  const vars = new Set<string>()
+  for (const name of inherited) {
+    if (!scopeDeclaresName(scope, name)) vars.add(name)
+  }
+  let changed = true
+  while (changed) {
+    changed = false
+    const checkExpr = (name: string, expr: ts.Expression): void => {
+      if (!vars.has(name) && (containsCredentialsSignal(expr) || containsIdentifierName(expr, vars))) {
+        vars.add(name)
+        changed = true
+      }
+    }
+    const visitLocal = (node: ts.Node, shadowed: ReadonlySet<string>): void => {
+      if (node !== scope && isConcreteFunction(node)) return
+      if (node !== scope && ts.isBlock(node)) {
+        const innerShadowed = new Set(shadowed)
+        for (const stmt of node.statements) {
+          if (!ts.isVariableStatement(stmt)) continue
+          for (const decl of stmt.declarationList.declarations) {
+            if (ts.isIdentifier(decl.name)) innerShadowed.add(decl.name.text)
+          }
+        }
+        ts.forEachChild(node, (child) => { visitLocal(child, innerShadowed) })
+        return
+      }
+      if (shadowed.size === 0 && ts.isParameter(node) && ts.isIdentifier(node.name) && node.initializer !== undefined) {
+        checkExpr(node.name.text, node.initializer)
+      } else if (shadowed.size === 0 && ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer !== undefined) {
+        checkExpr(node.name.text, node.initializer)
+      } else if (
+        ts.isBinaryExpression(node)
+        && node.operatorToken.kind === ts.SyntaxKind.EqualsToken
+        && ts.isIdentifier(node.left)
+        && !shadowed.has(node.left.text)
+      ) {
+        checkExpr(node.left.text, node.right)
+      }
+      ts.forEachChild(node, (child) => { visitLocal(child, shadowed) })
+    }
+    const emptyShadowed = new Set<string>()
+    if (isConcreteFunction(scope)) {
+      for (const param of scope.parameters) {
+        if (ts.isIdentifier(param.name) && param.initializer !== undefined) checkExpr(param.name.text, param.initializer)
+      }
+      if (scope.body !== undefined) ts.forEachChild(scope.body, (child) => { visitLocal(child, emptyShadowed) })
+    } else {
+      ts.forEachChild(scope, (child) => { visitLocal(child, emptyShadowed) })
+    }
+  }
+  return vars
+}
+
+/**
+ * Inspect one source file for reads of `.credentials.yaml` (or `CREDENTIALS_FILE`) that bypass
+ * canonical text helpers imported from `tools/lib/dev/rotate-seats.ts`.
+ * Uses lexical-scope variable tracking so unrelated functions reusing local names never false-positive.
+ */
+export function findRawCredentialsParseViolations(relFile: string, text: string): StaticAuditViolation[] {
+  const normalized = toPosix(relFile)
+  if (normalized === CREDENTIALS_PARSE_OWNER || normalized === 'checks/lib/company-static-audit.ts') return []
+  if (!text.includes(CREDENTIALS_FILE_MARKER) && !text.includes(CREDENTIALS_FILE_CONST_NAME)) return []
+
+  const sf = ts.createSourceFile(normalized, text, ts.ScriptTarget.Latest, true)
+  const importedHelpers = collectImportedCanonicalHelpers(sf, normalized)
+  const violations: StaticAuditViolation[] = []
+
+  const isConsumedByCanonicalHelperOnly = (varName: string, scope: ts.Node, declNode: ts.Node): boolean => {
+    const state = { passedToCanonical: false, unsafeUse: false }
+    const scan = (cur: ts.Node): void => {
+      if (cur === declNode) return
+      if (cur !== scope && (isConcreteFunction(cur) || ts.isBlock(cur)) && scopeDeclaresName(cur, varName, declNode)) {
+        return
+      }
+      if (ts.isIdentifier(cur) && cur.text === varName && !isNonReferenceIdentifier(cur)) {
+        const val = unwrapValueParent(cur)
+        const vp = val.parent
+        if (ts.isCallExpression(vp) && vp.arguments.includes(val as ts.Expression)) {
+          if (isDirectCanonicalHelperCall(vp, importedHelpers)) {
+            state.passedToCanonical = true
+          } else {
+            state.unsafeUse = true
+          }
+        } else {
+          state.unsafeUse = true
+        }
+      }
+      ts.forEachChild(cur, scan)
+    }
+    ts.forEachChild(scope, scan)
+    return state.passedToCanonical && !state.unsafeUse
+  }
+
+  const walkScope = (node: ts.Node, credVars: ReadonlySet<string>): void => {
+    if (ts.isCallExpression(node) && isFsReadCall(node)) {
+      const readsCreds = node.arguments.some(
+        arg => containsCredentialsSignal(arg) || containsIdentifierName(arg, credVars),
+      )
+      if (readsCreds) {
+        const valueExpr = unwrapValueParent(node)
+        const parent = valueExpr.parent
+        let allowed = false
+        if (ts.isCallExpression(parent) && parent.arguments.includes(valueExpr as ts.Expression)) {
+          if (isDirectCanonicalHelperCall(parent, importedHelpers)) allowed = true
+        } else if (ts.isVariableDeclaration(parent) && parent.initializer === valueExpr && ts.isIdentifier(parent.name)) {
+          allowed = isConsumedByCanonicalHelperOnly(parent.name.text, findEnclosingScope(parent), parent.name)
+        }
+        if (!allowed) {
+          const { line, col } = lineOf(sf, node)
+          violations.push({
+            rule: 'R5:no-raw-credentials-parse',
+            file: normalized,
+            line,
+            col,
+            message: 'Reading `.credentials.yaml` outside `tools/lib/dev/rotate-seats.ts` must pass directly to an imported canonical helper (`deepSeekApiKeyFromCredentialsText` / `credentialKeyNamesFromCredentialsText`)',
+          })
+        }
+      }
+    }
+    ts.forEachChild(node, (child) => {
+      if (isConcreteFunction(child) || ts.isBlock(child)) {
+        walkScope(child, collectScopeCredVars(child, credVars))
+      } else {
+        walkScope(child, credVars)
+      }
+    })
+  }
+
+  walkScope(sf, collectScopeCredVars(sf, new Set()))
+  return violations
+}
+
+function checkRepoRawCredentialsParse(root: string, violations: StaticAuditViolation[]): void {
+  const files = existsSync(join(root, '.git'))
+    ? [...new Set(
+      execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', '-z'], {
+        cwd: root,
+        encoding: 'utf8',
+        maxBuffer: 32 * 1024 * 1024,
+      }).split('\0').map(file => file.replaceAll('\\', '/')),
+    )].sort()
+    : walkUnknownCastFiles(root).sort()
+
+  for (const rel of files) {
+    if (!/\.(?:[cm]?[jt]s|[jt]sx)$/u.test(rel)) continue
+    if (!CREDENTIALS_SCAN_PREFIXES.some(prefix => rel.startsWith(prefix))) continue
+    if (UNKNOWN_CAST_EXCLUDED_PREFIXES.some(prefix => `${rel}/`.startsWith(prefix))) continue
+    const abs = resolve(root, rel)
+    const stat = lstatSync(abs, { throwIfNoEntry: false })
+    if (stat?.isFile() !== true) continue
+    const text = readFileSync(abs, 'utf8')
+    violations.push(...findRawCredentialsParseViolations(rel, text))
   }
 }
