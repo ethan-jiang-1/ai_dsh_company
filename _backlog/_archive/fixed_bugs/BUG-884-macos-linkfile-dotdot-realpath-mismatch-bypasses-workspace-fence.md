@@ -1,13 +1,13 @@
 ---
-status: 调查中
+status: 已修
 severity: P0
 opened: 2026-12-21
 ---
 # BUG-884：macOS 上「指向普通文件的软链 + `..`」被 `resolvePhysicalPath` 错算成目标父目录——围栏 allow 后内核写穿 anchor
 
-> 严重级别：P0（阻断）｜发现：2026-12-21｜状态：调查中
+> 严重级别：P0（阻断）｜发现：2026-12-21｜状态：已修｜授权：用户 2026-12-21「bug都得修啊……静默自主执行」
 >
-> **留痕**：（待修复归档时填写：`Note <notes/ 下真实路径>` ｜ `commit <sha>` ｜ `none — 理由`）
+> **留痕**：commit 01c44e9f11809472ef425432fbda42d602dd77b0
 
 ## 症状
 anchor 内有一个指向普通文件的软链 `linkfile`（→ `a/file.txt`）与目录软链 `linkdir`（→ 盘外）。给 `write` 传 `linkfile/../linkdir/pwn.txt`：
@@ -52,13 +52,21 @@ outside file = PWNED
 - 对照：`safe-file` 的 `hasSymlinkBetween` 直接 `lstatSync(linkfile)` → `symlink` → `plainFileProblem = symlink` / `writeTextInside = false`，判官面不一致本身是佐证。
 
 ## 失败类与同类排查
-- 失败类：[failure classes](../../tests/failure-classes.md) `#8`（沙箱）与 `#13`（工具围栏）。
+- 失败类：[failure classes](../../../tests/failure-classes.md) `#8`（沙箱）与 `#13`（工具围栏）。
 - 同类排查：`resolvePhysicalPath` 的其它消费方同样错判（`compliance-guards.ts:272`、`prd-gate.ts:207`、`duty-tools.ts:46-47`）；`safe-file` 不受影响。与 `BUG-868`（反斜杠文件名被当分隔符）是不同根因，与 `BUG-836`（`symlink/..` 词法 resolve）也不同。
 
 ## 修复方案与范围
 - 根因方向（本轮只报不修，暂不动代码；不改 `vendor/dsh/`）：`..` 回退前不能先把「非目录的 symlink」realpath 成目标文件；按内核语义（POSIX: 若当前段解析结果不是目录则 `..` 使路径无效；macOS: 软链的 `..` 回软链所在目录）处理；或对含 `..` 的路径走一次内核 `stat`/`realpathSync` 结果与解析结果双对拍。
-- 材料性（[policy.md §P1-B](../../docs/policy.md#p1-b-缺陷材料性与修复自授权边界唯一定义家)）：**是**（工作区围栏可被绕过写盘外文件）。
+- 材料性（[policy.md §P1-B](../../../docs/policy.md#p1-b-缺陷材料性与修复自授权边界唯一定义家)）：**是**（工作区围栏可被绕过写盘外文件）。
 
 ## 已修判定
 - 上述复现 `fenceVerdict` 对 `linkfile/../linkdir/pwn.txt` 返回 deny、盘外文件不被写；`resolvePhysicalPath` 的 `..` 语义与内核一致；
 - 合法的 `dir/../x` 界内路径仍 allow；既有围栏 spec 不回归。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/host/fs/workspace-fence-rules.ts`
+`tests/host/fs/workspace-fence-rules.spec.ts`
+- 红：修复前 `pnpm test tests/host/fs/workspace-fence-rules.spec.ts` 新增的 BUG 回归断言失败（实跑红）。
+- 绿：接回修复后同一 `pnpm test tests/host/fs/workspace-fence-rules.spec.ts` 通过（绿）。
+- 提交：commit 01c44e9f11809472ef425432fbda42d602dd77b0

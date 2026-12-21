@@ -7,8 +7,8 @@
 
 | 指标 | 数量 |
 |---|---|
-| 已修卡 | 818 |
-| 有具名守卫 | 713 |
+| 已修卡 | 820 |
+| 有具名守卫 | 715 |
 | 无具名守卫 | 105 |
 | 覆盖率 | 87.2% |
 
@@ -29,10 +29,10 @@
 | tests/client/wiring/attention.spec.ts | 14 | 295、299、312、319、320、325、328、331、359、388、401、432、436、557 |
 | tests/host/fs/workspace-fence.spec.ts | 14 | 429、459、527、672、695、696、697、698、716、755、756、797、798、826 |
 | tests/client/cultivation/cultivation-data.spec.ts | 13 | 291、298、302、306、321、322、355、400、452、662、666、711、829 |
+| tests/host/fs/workspace-fence-rules.spec.ts | 13 | 527、678、716、755、797、799、802、833、834、835、853、868、884 |
 | tests/client/contract/workspace-text.spec.ts | 12 | 297、298、394、473、490、518、558、563、812、828、844、845 |
 | tests/host/commands/deliverables-command.spec.ts | 11 | 058、465、477、552、654、656、677、781、782、794、826 |
 | tests/host/delegation/company-session-pulse.spec.ts | 11 | 433、434、435、436、437、446、456、493、524、525、526 |
-| tests/host/fs/workspace-fence-rules.spec.ts | 11 | 527、678、716、755、797、799、802、833、834、835、853 |
 | tests/host/hub/hub-server.spec.ts | 11 | 765、767、768、769、770、771、772、804、805、821、855 |
 | tests/lib/docs/requirements-check.spec.ts | 11 | 160、169、338、370、382、420、491、492、504、505、543 |
 | tests/tools/deploy-assets.spec.ts | 11 | 761、762、763、764、785、806、814、815、832、846、865 |
@@ -1093,3 +1093,5 @@
 | 865 | 2026-12-21 | tests/checks/deploy-scripts.test.ts；tests/tools/deploy-assets.spec.ts；tests/tools/team.spec.ts |
 | 866 | 2026-12-21 | tests/repo/release/docs-only.spec.ts；tests/repo/release/shipped-shape.spec.ts；tests/tools/team-migration.spec.ts |
 | 867 | 2026-12-21 | tests/checks/company-root-carriers.test.ts；tests/checks/fix-evidence.test.ts；tests/checks/gates-negative.test.ts；tests/repo/budget/asset-lanes.spec.ts；tests/repo/structure/src-layering.spec.ts；tests/session/replay-logic.spec.ts；tests/tools/company-static-audit.spec.ts |
+| 868 | 2026-12-21 | tests/host/fs/workspace-fence-rules.spec.ts |
+| 884 | 2026-12-21 | tests/host/fs/workspace-fence-rules.spec.ts |
