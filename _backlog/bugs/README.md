@@ -12,14 +12,11 @@
 |---|---|---|---|
 | [BUG-922](BUG-922-subagent-view-attention-tab-uses-leadid-duplicate-and-wrong-jump.md) | P1 | 调查中 | 子代理主视图下 AttentionTab 用 leadId 重建本会话待办——两行重复、去处理跳 lead 根 |
 | [BUG-921](BUG-921-hub-consult-provider-default-timeout-cancels-30min-duty-turn.md) | P1 | 调查中 | Hub consult 的 provider 默认 120s 超时 cancel 掉 30 分钟预算的值班回合 |
-| [BUG-897](BUG-897-ledger-archive-audit-true-swallowed-by-dir-veto.md) | P1 | 调查中 | archive 审计 true 被遗留 dirVeto 吞掉——成功回执但 presentedOf 仍 false |
 | [BUG-898](BUG-898-lead-session-pulse-live-projection-drops-summary-merge.md) | P1 | 调查中 | lead live 投影缺 companySessionPulse 时不回落 summary——present 后索引不重读 |
 | [BUG-899](BUG-899-company-frames-drop-follow-snapshot-hasmore.md) | P1 | 调查中 | companyFrames 丢 follow 快照 hasMore——窗口外审批/问询静默消失 |
-| [BUG-903](BUG-903-bound-collaboration-inbox-excludes-seen-notice-ids-from-byte-budget.md) | P2 | 调查中 | boundCollaborationInbox 字节预算漏 seenNoticeIds/outboundConsults |
 | [BUG-904](BUG-904-derive-four-buckets-needs-owner-duplicates-with-attention-question.md) | P2 | 调查中 | 同 duty ≥2 needs-owner + question → 三行重复、actionableCount 多算 |
 | [BUG-905](BUG-905-pick-self-seat-session-returns-undefined-for-cwd-less-match.md) | P2 | 调查中 | pickSelfSeatSession 在 self 行 cwd 缺失时返回 undefined |
 | [BUG-906](BUG-906-blank-mainview-falls-back-to-other-workspace-company-session.md) | P1 | 调查中 | blank mainView 被过滤后回落到另一工作区的公司会话 |
-| [BUG-908](BUG-908-hub-notice-outbox-dedupkey-reuses-stale-hub-url-entry.md) | P1 | 调查中 | hub-notice-outbox 同 dedupKey 换 hubUrl 仍保留旧 URL 条目 |
 | [BUG-912](BUG-912-startup-options-watch-keeps-watchers-when-workspace-becomes-unsyncable.md) | P2 | 调查中 | StartupOptionsWatch 不可同步时 early return 不 forget watcher |
 | [BUG-913](BUG-913-project-context-sessions-grandchild-of-archived-subagent-remains-candidate.md) | P2 | 调查中 | projectContextSessions 只查直接 parentId——已归档子代理的孙代仍在候选 |
 | [BUG-916](BUG-916-duty-shell-consult-ensures-session-after-abort.md) | P2 | 调查中 | DutyShell.consult 已 abort 仍先 ensure 值班会话 |

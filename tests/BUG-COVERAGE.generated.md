@@ -7,8 +7,8 @@
 
 | 指标 | 数量 |
 |---|---|
-| 已修卡 | 861 |
-| 有具名守卫 | 756 |
+| 已修卡 | 864 |
+| 有具名守卫 | 759 |
 | 无具名守卫 | 105 |
 | 覆盖率 | 87.8% |
 
@@ -20,7 +20,7 @@
 | tests/client/ux/company-hq.spec.ts | 38 | 308、348、384、385、390、393、398、399、403、409、410、415、446、449、453、454、482、484、533、534、540、547、565、566、567、594、595、600、601、607、619、622、628、776、812、828、829、864 |
 | tests/client/ui/client-css.spec.ts | 28 | 386、387、398、402、403、411、412、419、440、441、487、488、516、545、551、559、560、561、587、588、590、591、611、613、614、615、632、644 |
 | tests/host/cultivation/cultivation-command.spec.ts | 24 | 117、139、316、326、349、351、405、480、481、497、542、629、647、648、649、650、657、658、659、662、663、676、686、826 |
-| tests/host/ledger/catalog.spec.ts | 20 | 138、231、232、238、239、259、260、275、276、357、362、383、530、651、654、687、704、707、801、887 |
+| tests/host/ledger/catalog.spec.ts | 21 | 138、231、232、238、239、259、260、275、276、357、362、383、530、651、654、687、704、707、801、887、897 |
 | tests/host/delegation/compliance-guards.spec.ts | 19 | 467、476、520、523、527、529、536、674、675、680、681、688、699、700、701、802、825、826、851 |
 | tests/client/tabs/attention-tab.spec.ts | 18 | 292、305、317、318、319、320、323、327、328、330、388、390、438、473、535、540、563、624 |
 | tests/lib/docs/prd-check.spec.ts | 17 | 152、153、157、162、164、165、166、168、172、173、176、338、420、495、506、901、902 |
@@ -30,9 +30,9 @@
 | tests/client/cultivation/cultivation-board.spec.ts | 14 | 291、294、302、306、307、315、334、408、553、579、591、640、662、666 |
 | tests/client/wiring/attention.spec.ts | 14 | 295、299、312、319、320、325、328、331、359、388、401、432、436、557 |
 | tests/host/fs/workspace-fence.spec.ts | 14 | 429、459、527、672、695、696、697、698、716、755、756、797、798、826 |
+| tests/lib/company/collaboration-inbox.spec.ts | 14 | 775、776、779、781、795、807、822、845、857、872、882、888、893、903 |
 | tests/client/cultivation/cultivation-data.spec.ts | 13 | 291、298、302、306、321、322、355、400、452、662、666、711、829 |
 | tests/host/fs/workspace-fence-rules.spec.ts | 13 | 527、678、716、755、797、799、802、833、834、835、853、868、884 |
-| tests/lib/company/collaboration-inbox.spec.ts | 13 | 775、776、779、781、795、807、822、845、857、872、882、888、893 |
 | tests/lib/docs/requirements-check.spec.ts | 12 | 160、169、338、370、382、420、491、492、504、505、543、900 |
 | tests/host/commands/deliverables-command.spec.ts | 11 | 058、465、477、552、654、656、677、781、782、794、826 |
 | tests/host/delegation/company-session-pulse.spec.ts | 11 | 433、434、435、436、437、446、456、493、524、525、526 |
@@ -40,10 +40,10 @@
 | tests/client/contract/attention-history.spec.ts | 10 | 292、304、323、332、450、458、473、540、621、624 |
 | tests/host/commands/req-command.spec.ts | 10 | 057、058、060、343、374、420、513、543、661、685 |
 | tests/host/company-node/hub-docs.spec.ts | 10 | 773、774、789、796、811、818、840、841、869、870 |
+| tests/host/company-node/hub-duty.spec.ts | 10 | 763、777、791、793、820、821、858、883、894、908 |
 | tests/repo/structure/dev-entry-guards.spec.ts | 10 | 283、284、285、287、289、531、537、538、539、580 |
 | tests/client/startup/strategy-panel.spec.ts | 9 | 297、301、394、419、439、451、564、582、628 |
 | tests/host/commands/prd-gate.spec.ts | 9 | 421、467、494、528、543、702、703、714、801 |
-| tests/host/company-node/hub-duty.spec.ts | 9 | 763、777、791、793、820、821、858、883、894 |
 | tests/client/cultivation/cultivation-compose-context.spec.ts | 8 | 350、396、397、468、485、490、541、562 |
 | tests/client/tabs/deliverables-tab-states.spec.ts | 8 | 298、310、395、398、412、418、447、517 |
 | tests/client/ux/company-hub-tabs.spec.ts | 8 | 387、403、583、585、596、603、622、863 |
@@ -1126,10 +1126,13 @@
 | 894 | 2026-12-21 | tests/host/company-node/hub-duty.spec.ts |
 | 895 | 2026-12-21 | tests/tools/bug-coverage-fixed-bugs.spec.ts |
 | 896 | 2026-12-21 | tests/tools/verifier-calibration.spec.ts |
+| 897 | 2026-12-21 | tests/host/ledger/catalog.spec.ts |
 | 900 | 2026-12-21 | tests/lib/docs/requirements-check.spec.ts |
 | 901 | 2026-12-21 | tests/lib/docs/prd-check.spec.ts |
 | 902 | 2026-12-21 | tests/lib/docs/prd-check.spec.ts |
+| 903 | 2026-12-21 | tests/lib/company/collaboration-inbox.spec.ts |
 | 907 | 2026-12-21 | tests/tools/deploy-assets.spec.ts |
+| 908 | 2026-12-21 | tests/host/company-node/hub-duty.spec.ts |
 | 909 | 2026-12-21 | tests/repo/release/shipped-shape.spec.ts |
 | 910 | 2026-12-21 | tests/checks/gates-negative.test.ts |
 | 911 | 2026-12-21 | tests/tools/docker-verify.spec.ts |

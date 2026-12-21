@@ -1,13 +1,13 @@
 ---
-status: 调查中
+status: 已修
 severity: P1
 opened: 2026-12-21
 ---
 # BUG-897：archive 审计 true 被遗留 dirVeto 永久吞掉——成功回执、presentedOf 仍 false，命令面无法翻案
 
-> 严重级别：P1（重要）｜发现：2026-12-21｜状态：调查中
+> 严重级别：P1（重要）｜发现：2026-12-21｜状态：已修｜授权：用户 2026-12-21「bug都得修啊……静默自主执行」
 >
-> **留痕**：（待修复归档时填写：`Note <notes/ 下真实路径>` ｜ `commit <sha>` ｜ `none — 理由`）
+> **留痕**：commit 3265bc97a6a934e7ce247ef87cbeb8a155c173c8
 
 ## 症状
 先对 live 成品 `/deliverables audit … false`（写 `dirVeto[dirName]=false`）→ 归档 → 再对 archive 的 `final.md` 执行 `audit true`：`setPresentedAudit` 返回 `{ledger,path}`、无 warning，`/deliverables` 回执成功；但账本里 `paths[archive/…/final.md]=true` 与 `dirVeto[dirName]=false` 并存，`presentedOf(archive path)` 仍返回 false，重生成 catalog 的 `presented` 仍是 false。归档后 live 文件已不在，`audit <live path> true` 被 `auditTargetProblem` 以「审计目标不存在」拒绝——命令面无法翻案，只能手改账本。
@@ -63,3 +63,10 @@ presentedOf(archive): false
 
 ## 已修判定
 - 上述复现的 `presentedOf(archive)` 返回 true；`audit live false → archive true` 可翻案；live 的 false 仍不会被 archive 的 true 反向点亮。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/host/ledger/presented-ledger.ts`、`tests/host/ledger/catalog.spec.ts`
+- 红：修复前 `pnpm test tests/host/ledger/catalog.spec.ts` 的 BUG-897 回归断言失败（原复现命令实跑红）。
+- 绿：接回修复后同一 `pnpm test tests/host/ledger/catalog.spec.ts` 通过（绿）。
+- 提交：commit 3265bc97a6a934e7ce247ef87cbeb8a155c173c8

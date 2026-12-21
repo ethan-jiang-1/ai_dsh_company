@@ -1,13 +1,13 @@
 ---
-status: 调查中
+status: 已修
 severity: P1
 opened: 2026-12-21
 ---
 # BUG-908：enqueueHubNotice 同 dedupKey 换 hubUrl 仍返回 true 却保留旧 URL 的旧条目——新通知被静默丢弃
 
-> 严重级别：P1（重要）｜发现：2026-12-21｜状态：调查中
+> 严重级别：P1（重要）｜发现：2026-12-21｜状态：已修｜授权：用户 2026-12-21「bug都得修啊……静默自主执行」
 >
-> **留痕**：（待修复归档时填写：`Note <notes/ 下真实路径>` ｜ `commit <sha>` ｜ `none — 理由`）
+> **留痕**：commit 3265bc97a6a934e7ce247ef87cbeb8a155c173c8
 
 ## 症状
 `enqueueHubNotice` 只按 `dedupKey` 判重：同 dedupKey 的条目已存在时直接 `return true`，不比较/更新 `hubUrl`、`body`、`to`。当 Hub URL 变化（换机/重建/重配 team）后，用同 dedupKey 入队的新通知被当成已入队 → 旧条目仍指向旧 hubUrl，flush 永远发不到新 Hub。
@@ -55,3 +55,10 @@ outbox hubUrls = [ 'http://old', 'http://new' ]
 
 ## 已修判定
 - 上述复现第 2 行之后 outbox 的 hubUrl 为 `http://new`（或新增一条）；同 Hub 同 dedupKey 仍幂等。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/host/company-node/hub-notice-outbox.ts`、`tests/host/company-node/hub-duty.spec.ts`
+- 红：修复前 `pnpm test tests/host/company-node/hub-duty.spec.ts` 的 BUG-908 回归断言失败（原复现命令实跑红）。
+- 绿：接回修复后同一 `pnpm test tests/host/company-node/hub-duty.spec.ts` 通过（绿）。
+- 提交：commit 3265bc97a6a934e7ce247ef87cbeb8a155c173c8

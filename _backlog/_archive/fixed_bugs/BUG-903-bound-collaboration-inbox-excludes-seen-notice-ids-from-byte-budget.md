@@ -1,13 +1,13 @@
 ---
-status: 调查中
+status: 已修
 severity: P2
 opened: 2026-12-21
 ---
 # BUG-903：boundCollaborationInbox 的字节预算漏了 seenNoticeIds/outboundConsults——bound 后仍 >1MB，越过 2MiB 读上限时四桶整页消失
 
-> 严重级别：P2（次要）｜发现：2026-12-21｜状态：调查中
+> 严重级别：P2（次要）｜发现：2026-12-21｜状态：已修｜授权：用户 2026-12-21「bug都得修啊……静默自主执行」
 >
-> **留痕**：（待修复归档时填写：`Note <notes/ 下真实路径>` ｜ `commit <sha>` ｜ `none — 理由`）
+> **留痕**：commit 3265bc97a6a934e7ce247ef87cbeb8a155c173c8
 
 ## 症状
 `boundCollaborationInbox` 的 `bucketKeys` 只列 7 个条目桶，不含 `seenNoticeIds` 与 `outboundConsults`；`clipInboxStrings` 只把每条字符串剪到 4000 字符（`COLLABORATION_INBOX_TEXT_LIMIT`），2000 条 `seenNoticeIds` 仍可撑到 ~8MB。实跑：300 条 4004 字符 id 的 inbox 在 `boundCollaborationInbox` 前后 = 1,202,290 → 1,201,090 字节（预算常量 1,000,000 名不副实）。继续增长越过 vendor `workspace-files` 默认 `maxBytes` 2 MiB 后，客户端 `readWorkspaceFile` 返回 !ok → `inboxProblem='unreadable'` → 四桶不显示。
@@ -45,3 +45,10 @@ seen 300 bytes before 1202290 after bound 1201090
 
 ## 已修判定
 - 上述复现 `after bound` ≤ 1,000,000；`seenNoticeIds` 仍保留最近 2000 条的正常语义。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/lib/company/collaboration-inbox.ts`、`tests/lib/company/collaboration-inbox.spec.ts`
+- 红：修复前 `pnpm test tests/lib/company/collaboration-inbox.spec.ts` 的 BUG-903 回归断言失败（原复现命令实跑红）。
+- 绿：接回修复后同一 `pnpm test tests/lib/company/collaboration-inbox.spec.ts` 通过（绿）。
+- 提交：commit 3265bc97a6a934e7ce247ef87cbeb8a155c173c8
