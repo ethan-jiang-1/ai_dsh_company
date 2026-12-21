@@ -95,3 +95,21 @@ intent: 消化两套经典测试手册后，针对 2026-12-20 首轮审计之后
 | I · root 锚点 | BUG-885 | `blockedCodes` 不全，外层 corrupt bundle 被 inner v3 抢锚 | 9 |
 
 > 备注：每张卡各自有独立 `## 复现`（可复跑）与 `## 根因与证据`；这里只是聚类建议，不代表已授权修复。
+
+### 未入卡的 P2 候选（备查，不凑数）
+
+- `boundCollaborationInbox` 的字节预算 `bucketKeys` 不含 `seenNoticeIds` / `outboundConsults`（可造 8MB inbox 令客户端读回截断）。
+- `projectContextSessions` 只查直接 `parentId` 是否归档，孙代子代理仍进培养背景候选。
+- `useLeadCompanySessionPulse` 在 live 投影对象存在但缺 `companySessionPulse` 时不 merge summary。
+- hub-docs 无基线时 tombstone 重建用本机 mtime 比 `hub.updatedAt + 5s`（跨机时钟差 / 5s 内重建会误删合法重建）。
+- `persistSyncedBaselines` 忽略 `writeTextInside` 的 false 仍推进 `lastSerialized`（写闸期间基线静默丢失）。
+- `withCredentialsLockSync` 不接管死 PID 的 stale lock 且只等 5s（DSH 写者最长持锁 30s）。
+- `shipped-shape.scrubDevPaths` 仍 fail-open：未闭合 `/*` 与另一处 `*/` 之间的运行时字符串被静默改写。
+- `spec-duplicates` / `tests-literals` 只扫 `.spec.ts(x)`，`.test.ts` 与 `.spec.tsx` 复制不红（空集不 fail-closed）。
+- `unblockCompanyWrites(owner)` 能清掉无主（lease-loss）停写锁；`restoreRecordFile` 缺 `assertCompanyWritesAllowed`。
+- `kb/<role>/interface.md`（派生公开名片）不在 host-owned 写围栏，模型可伪造（设计口径待定）。
+- `deriveFourBuckets` 同 `dutySessionId` ≥2 条 needs-owner 时 attention 与 inbox 行同时出现、`actionableCount` 多算。
+- `DutyShell.consult` 排队期间的 abort 不被尊重：取消后仍会 `ensure`（打开/恢复值班会话）。
+- `classifyDockerImpact` / docker-smoke path filter 漏掉容器入口的直接依赖（team.ts、repository-layout.ts、verify-sandbox.ts、prepare-env.ts）。
+- `blank` mainView 被候选过滤 → 身份锚点跨工作区回落（`pickCompanySessionTarget`，BUG-844 修复的边角）。
+- `StartupOptionsWatch.sync` 在 workspace 不可同步时不 forget 已布 watcher（dispose 前泄漏）；`hub-server.isTerminal` 不含 `sent`；`hub-notice-outbox` 同 dedupKey 换 hubUrl 不更新；`hub-seat-sync` 读-await-写无锁。
