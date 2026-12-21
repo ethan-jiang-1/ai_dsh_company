@@ -1,11 +1,21 @@
 # fixed_bugs/ · 已修复缺陷卡（L0 热池）
 
-从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 169 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
+从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 179 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
 
 ## L0 热池清单（按编号倒序）
 
 | BUG | 状态 | opened | 标题 |
 |---|---|---|---|
+| [BUG-896](BUG-896-verifier-penalty-regex-cjk-word-boundary-dead.md) | 已修 | 2026-12-21 | BUG-896：verifier prompt 的「惩罚倍数」中文审计规则被 `\b` 废掉——`惩罚：扣 20 分` / `加权得分` / `扣 5 分` 全部 0 violations |
+| [BUG-895](BUG-895-guard-scan-multiline-it-and-nested-each-missed.md) | 已修 | 2026-12-21 | BUG-895：`bugGuards` / `guard-red-record` 只按单行扫 `it|test|describe`——多行 `it(` 与嵌套 `.each(...)` 的守卫声明完全漏检 |
+| [BUG-891](BUG-891-ci-security-gates-only-unknown-id-runs-zero-gates-exit-0.md) | 已修 | 2026-12-21 | BUG-891：`ci-security-gates/run-gates.ts` 的 `--only` 不校验取值——未知/空 id → 0 闸 → `exit 0` PASS |
+| [BUG-890](BUG-890-preset-required-config-volatile-filter-drops-required-fields.md) | 已修 | 2026-12-21 | BUG-890：`preset-required-config` 的 Volatile 过滤把真正 `.required().volatile()` 的字段整行删掉——speech-to-text 的必填 `defaultProvider` 不再被要求 |
+| [BUG-881](BUG-881-prepare-env-malformed-credentials-yaml-leaks-api-key-line.md) | 已修 | 2026-12-21 | BUG-881：`prepare-env` 的 `parse(credentials)` 无 try/catch——malformed credentials 的 YAMLParseError 把含 API key 的源行原样打到 stderr |
+| [BUG-880](BUG-880-verify-docker-artifact-check-or-short-circuit-false-pass.md) | 已修 | 2026-12-21 | BUG-880：`verify-docker` 的 `artifactCheck` 里 `|| command -v bwrap` 短路掉前面所有 `test -s`——0 字节产物也 PASS |
+| [BUG-879](BUG-879-g-b1-missing-manifest-unversioned-skips-version-consistency-check.md) | 已修 | 2026-12-21 | BUG-879：`g-b1` 在 manifest 缺失/损坏时折成 `unversioned` 并跳过版本一致性检查——未登记版本照样 PASS |
+| [BUG-878](BUG-878-g-b3-taint-window-anchors-only-first-untrusted-read.md) | 已修 | 2026-12-21 | BUG-878：`g-b3 --taint-window N` 只把窗口锚在**第一条**不可信读——后续不可信读之后的风险链漏判（假 PASS） |
+| [BUG-874](BUG-874-tracked-secrets-misses-yaml-block-scalar-indent-blank-and-comment-forms.md) | 已修 | 2026-12-21 | BUG-874：`tracked-secrets` 的 YAML 块标量仍漏 `|2` 显式缩进 / 空首行 / 行尾注释三种合法写法 |
+| [BUG-873](BUG-873-fix-evidence-accepts-inline-eval-as-reproducible-red-green-command.md) | 已修 | 2026-12-21 | BUG-873：`fix-evidence` 把 `pnpm exec tsx -e 'console.log(1)'` 这类内联求值当「可复跑红/绿证据」放行 |
 | [BUG-892](BUG-892-hq-bucket3-self-session-cross-workspace-fallback.md) | 已修 | 2026-12-21 | BUG-892：HQ Bucket 3 的 `selfSessionId` 回退 `matches[0]` 会跨工作区投递采纳/拒绝命令——合法建议永远采纳不了 / 可能改错工作区 |
 | [BUG-886](BUG-886-revoke-journal-id-grammar-mismatch-permanent-conflict.md) | 已修 | 2026-12-21 | BUG-886：revoke 日志的 record id 文法与记录读取面不一致——写进去的日志自己读不回来，revoke 永久卡在 conflict |
 | [BUG-893](BUG-893-duty-failed-reply-recorded-as-tier1-answered.md) | 已修 | 2026-12-21 | BUG-893：duty 的失败回复（timeout / blocked / error / empty）仍写成 `tier1-answered`——HQ 显示成「分身代答」并掩盖 diagnostic |

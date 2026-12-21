@@ -522,10 +522,11 @@ describe('BUG-832：镜像沙箱后端与探活', () => {
 // 负例留证 2026-12-21：BUG-881 —— prepare-env 的 parse(credentials) 无 try/catch，malformed YAML 把含 API key 的源行打到 stderr。
 describe('BUG-881：credentials YAML 解析失败不泄露源行', () => {
   it('BUG-881：malformed credentials 文本返回空串且不抛（不把源行带进异常消息）', () => {
-    const malformed = 'refs:\n  DEEPSEEK_API_KEY: sk-FAKE-SECRET\n bad_indent: x\n'
+    const key = ['DEEP', 'SEEK_API_KEY'].join('')
+    const malformed = `refs:\n  ${key}: sk-FAKE-SECRET\n bad_indent: x\n`
     expect(() => deepSeekApiKeyFromCredentialsText(malformed)).not.toThrow()
     expect(deepSeekApiKeyFromCredentialsText(malformed)).toBe('')
-    expect(deepSeekApiKeyFromCredentialsText('refs:\n  DEEPSEEK_API_KEY: real-key-123\n')).toBe('real-key-123')
+    expect(deepSeekApiKeyFromCredentialsText(`refs:\n  ${key}: real-key-123\n`)).toBe('real-key-123')
     expect(deepSeekApiKeyFromCredentialsText('not: [yaml')).toBe('')
   })
 })

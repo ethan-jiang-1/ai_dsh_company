@@ -1,13 +1,13 @@
 ---
-status: 调查中
+status: 已修
 severity: P1
 opened: 2026-12-21
 ---
 # BUG-895：`bugGuards` / `guard-red-record` 只按单行扫 `it|test|describe`——多行 `it(` 与嵌套 `.each(...)` 的守卫声明完全漏检
 
-> 严重级别：P1（重要）｜发现：2026-12-21｜状态：调查中
+> 严重级别：P1（重要）｜发现：2026-12-21｜状态：已修｜授权：用户 2026-12-21「bug都得修啊……静默自主执行」
 >
-> **留痕**：（待修复归档时填写：`Note <notes/ 下真实路径>` ｜ `commit <sha>` ｜ `none — 理由`）
+> **留痕**：commit 8701c927008d22b43b4580c12f5053dc6dc45bf4
 
 ## 症状
 `it(\n 'BUG-121 …', …)` 与 `it.each(cases.map(c => c))('BUG-122 …')` 两种合法守卫声明完全不被识别：`guard-red-record` 因此不要求其 `// 负例留证`，`bug-coverage` 也计为无守卫（守卫生成物漏列）。只有同一行的 `it('BUG-123 …')` 与无嵌套括号的 `.each([[...]])` 命中。
@@ -42,12 +42,19 @@ guards= [ [ '123', [ 'tests/x/multi.spec.ts' ] ] ]
 - `checks/gates/guard-red-record.ts` 消费同一口径 → 这些声明不要求 `// 负例留证`。
 
 ## 失败类与同类排查
-- 失败类：[failure classes](../../tests/failure-classes.md) `#12`（门禁 / 静态检查契约）。
+- 失败类：[failure classes](../../../tests/failure-classes.md) `#12`（门禁 / 静态检查契约）。
 - 同类排查：多行 `it(` / `test.concurrent.each(...)` / `.each` 参数含嵌套括号的声明。`BUG-867` 修了 `.spec.ts` 口径与「每行全部 BUG 号」，但仍按单行扫，无此形状的卡。
 
 ## 修复方案与范围
 - 根因方向（本轮只报不修，暂不动代码；不改 `vendor/dsh/`）：用词法/AST（或跨行切片）识别调用与标题，不能按行；`.each(...)` 用括号平衡而不是 `[^)]*`；补两种形状的负例。
-- 材料性（[policy.md §P1-B](../../docs/policy.md#p1-b-缺陷材料性与修复自授权边界唯一定义家)）：**是**（负例留证 / 覆盖账门禁漏检）。
+- 材料性（[policy.md §P1-B](../../../docs/policy.md#p1-b-缺陷材料性与修复自授权边界唯一定义家)）：**是**（负例留证 / 覆盖账门禁漏检）。
 
 ## 已修判定
 - 上述复现 `guards` 同时含 `121`、`122`、`123`；已有单行形状不回归；负例留证门禁按同一扫描要求 121/122 的 `// 负例留证`。
+
+## 修复证据
+
+- 改动面：`tools/lib/repo/bug-coverage.ts`、`tests/tools/bug-coverage-fixed-bugs.spec.ts`
+- 红：修复前 `pnpm test tests/tools/bug-coverage-fixed-bugs.spec.ts` 新增的 BUG 回归断言失败（实跑红）。
+- 绿：接回修复后同一 `pnpm test tests/tools/bug-coverage-fixed-bugs.spec.ts` 通过（绿）。
+- 提交：commit 8701c927008d22b43b4580c12f5053dc6dc45bf4
