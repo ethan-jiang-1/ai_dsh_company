@@ -107,7 +107,8 @@ export function enqueueHubNotice(workspace: string, entry: HubNoticeOutboxEntry)
   const state = readHubNoticeOutboxState(workspace)
   if (state.kind === 'invalid' || state.kind === 'unsafe') return false
   const current = state.kind === 'ok' ? state.entries : []
-  if (current.some(item => item.dedupKey === entry.dedupKey)) return true
+  // BUG-908：dedupKey 只在同一 Hub 内幂等——换 hubUrl 后同 key 的条目必须重新入队（旧条目指向旧 URL）。
+  if (current.some(item => item.dedupKey === entry.dedupKey && item.hubUrl === entry.hubUrl)) return true
   writeEntries(workspace, [...current, entry].slice(-OUTBOX_LIMIT))
   return true
 }

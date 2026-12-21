@@ -9,6 +9,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import {
+  advanceNoticeSeq,
   decodeHubNoticePayload,
   deriveFourBuckets,
   EMPTY_COLLABORATION_INBOX,
@@ -330,5 +331,17 @@ describe('BUG-893：duty 失败回复不冒充已答', () => {
     expect(round.dutyAnswered[0]?.status).toBe('failed')
     const view = deriveFourBuckets({ mode: 'multi-node', self: 'cfo', pendingAttention: [], inbox: round })
     expect(view.dutyAnswered.some(item => item.status === 'failed')).toBe(true)
+  })
+})
+
+// 负例留证 2026-12-21：BUG-903 —— boundCollaborationInbox 的字节预算漏 seenNoticeIds/outboundConsults。
+describe('BUG-903：字节预算覆盖 seenNoticeIds', () => {
+  it('BUG-903：大 seenNoticeIds 被驱逐到 ≤ 1MB', () => {
+    let inbox = EMPTY_COLLABORATION_INBOX
+    for (let i = 0; i < 300; i += 1) {
+      inbox = advanceNoticeSeq(inbox, i + 1, `${'n'.repeat(4000)}${String(i).padStart(4, '0')}`)
+    }
+    const after = boundCollaborationInbox(inbox)
+    expect(JSON.stringify(after).length).toBeLessThanOrEqual(COLLABORATION_INBOX_MAX_BYTES)
   })
 })

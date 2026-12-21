@@ -822,3 +822,19 @@ describe('BUG-887：archive 审计不得反向点亮 live', () => {
     }
   })
 })
+
+// 负例留证 2026-12-21：BUG-897 —— archive 审计 true 被遗留 dirVeto 吞掉（精确 path=true 被目录 veto 压掉）。
+describe('BUG-897：archive 的 audit true 清同名 dirVeto', () => {
+  it('BUG-897：live false → archive true → presentedOf(archive) 为 true', () => {
+    const root = workspace()
+    const dir = '2026-12-20-deal'
+    deliverable(root, `${RUN_BUNDLE_PATHS.deliverables}/${dir}`)
+    deliverable(root, `${RUN_BUNDLE_PATHS.archive}/${dir}`)
+    const live = `${RUN_BUNDLE_PATHS.deliverables}/${dir}/final.md`
+    const arch = `${RUN_BUNDLE_PATHS.archive}/${dir}/final.md`
+    setPresentedAudit(root, live, false)
+    const r2 = setPresentedAudit(root, arch, true)
+    expect(r2.ledger).toBeDefined()
+    expect(presentedOf(r2.ledger!, arch, 'alpha')).toBe(true)
+  })
+})

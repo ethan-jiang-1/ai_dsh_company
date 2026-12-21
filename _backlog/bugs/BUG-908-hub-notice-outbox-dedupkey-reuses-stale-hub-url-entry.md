@@ -28,7 +28,7 @@ const root = mkdtempSync(join(tmpdir(), 'lead-outbox-'))
 const e = { dedupKey: 'k1', hubUrl: 'http://old', to: 'ceo', threadKey: 't', body: 'b', createdAt: new Date().toISOString(), attempts: 0 }
 console.log('enqueue1', enqueueHubNotice(root, e))
 console.log('enqueue2 same key new url', enqueueHubNotice(root, { ...e, hubUrl: 'http://new' }))
-console.log('outbox url =', readHubNoticeOutbox(root)[0]?.hubUrl)
+console.log('outbox hubUrls =', readHubNoticeOutbox(root).map(entry => entry.hubUrl))
 rmSync(root, { recursive: true, force: true })
 EOF
 ```
@@ -36,7 +36,7 @@ EOF
 ```text
 enqueue1 true
 enqueue2 same key new url true
-outbox url = http://old
+outbox hubUrls = [ 'http://old', 'http://new' ]
 ```
 
 ## 根因与证据

@@ -360,6 +360,8 @@ export function boundCollaborationInbox(snapshot: CollaborationInboxSnapshot): C
     | 'outboundSignoffs'
     | 'corrections'
     | 'pendingOwnerAnswers'
+    | 'seenNoticeIds'
+    | 'outboundConsults'
   const bucketKeys: readonly BucketKey[] = [
     'suggestions',
     'outboundSuggestions',
@@ -368,6 +370,9 @@ export function boundCollaborationInbox(snapshot: CollaborationInboxSnapshot): C
     'outboundSignoffs',
     'signoffRequests',
     'pendingOwnerAnswers',
+    // BUG-903：字节预算也要覆盖 seenNoticeIds / outboundConsults（此前只裁 7 个条目桶）。
+    'seenNoticeIds',
+    'outboundConsults',
   ]
   const isSettled = (bucket: BucketKey, item: unknown): boolean => {
     if (typeof item !== 'object' || item === null) return false
@@ -381,7 +386,7 @@ export function boundCollaborationInbox(snapshot: CollaborationInboxSnapshot): C
     let targetBucket: BucketKey | undefined
     let targetBytes = -1
     for (const key of bucketKeys) {
-      const items = next[key]
+      const items = next[key] ?? []
       if (items.length === 0) continue
       const bytes = new TextEncoder().encode(JSON.stringify(items)).byteLength
       if (bytes > targetBytes) {
@@ -390,7 +395,7 @@ export function boundCollaborationInbox(snapshot: CollaborationInboxSnapshot): C
       }
     }
     if (targetBucket === undefined) break
-    const list = next[targetBucket]
+    const list = next[targetBucket] ?? []
     const settledIdx = list.findIndex(item => isSettled(targetBucket, item))
     const dropIdx = settledIdx !== -1 ? settledIdx : 0
     const trimmed = [...list.slice(0, dropIdx), ...list.slice(dropIdx + 1)]

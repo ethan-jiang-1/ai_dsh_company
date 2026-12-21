@@ -333,7 +333,18 @@ export function applyAuditToLedger(
   const paths: Record<string, boolean> = { ...base.paths, [rel]: presented }
   let next: PresentedLedger = { ...base, schema: 1, updatedAt: now.toISOString(), paths, slugs: base.slugs }
   // BUG-887：archive 的审计结论只落精确路径；不得写 dirSlugs / dirVeto / slugs 反向点亮同名 live 交付物。
-  if (rel.startsWith(`${RUN_BUNDLE_PATHS.archive}/`)) return next
+  if (rel.startsWith(`${RUN_BUNDLE_PATHS.archive}/`)) {
+    // BUG-897：archive 的 true 仍要清掉同名目录的 dirVeto（BUG-478 的同一动作）——否则精确 path=true 被 veto 压掉。
+    if (presented) {
+      const archiveDirName = rel.split('/').slice(-2)[0] ?? ''
+      if (archiveDirName !== '' && next.dirVeto !== undefined && archiveDirName in next.dirVeto) {
+        const remaining = Object.fromEntries(Object.entries(next.dirVeto).filter(([key]) => key !== archiveDirName))
+        const { dirVeto: _dropped, ...withoutVeto } = next
+        next = Object.keys(remaining).length > 0 ? { ...withoutVeto, dirVeto: remaining } : withoutVeto
+      }
+    }
+    return next
+  }
   const rootRel = rel.startsWith(`${RUN_BUNDLE_PATHS.archive}/`) ? RUN_BUNDLE_PATHS.archive : RUN_BUNDLE_PATHS.deliverables
   const dirName = rel.split('/').slice(-2)[0] ?? ''
   if (presented) {

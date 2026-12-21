@@ -570,3 +570,18 @@ describe('BUG-883：续约失败不重跑', () => {
     }
   })
 })
+
+// 负例留证 2026-12-21：BUG-908 —— hub-notice-outbox 同 dedupKey 换 hubUrl 仍保留旧 URL 条目。
+describe('BUG-908：outbox dedupKey 绑定 hubUrl', () => {
+  it('BUG-908：同 dedupKey 换 hubUrl → 新条目入队（不是复用旧 URL 的条目）', async () => {
+    const { enqueueHubNotice, readHubNoticeOutbox } = await import('../../../packages/company-pack/src/host/company-node/hub-notice-outbox.ts')
+    const ws = mkdtempSync(join(tmpdir(), 'hub-outbox-908-'))
+    try {
+      mkdirSync(join(ws, '.dsh-company'), { recursive: true })
+      const base = { dedupKey: 'k908', to: 'ceo', threadKey: 't908', body: 'B', createdAt: '2026-12-21T00:00:00.000Z', attempts: 0 }
+      enqueueHubNotice(ws, { ...base, hubUrl: 'http://old' })
+      enqueueHubNotice(ws, { ...base, hubUrl: 'http://new' })
+      expect(readHubNoticeOutbox(ws).map(entry => entry.hubUrl).sort()).toEqual(['http://new', 'http://old'])
+    } finally { rmSync(ws, { recursive: true, force: true }) }
+  })
+})
