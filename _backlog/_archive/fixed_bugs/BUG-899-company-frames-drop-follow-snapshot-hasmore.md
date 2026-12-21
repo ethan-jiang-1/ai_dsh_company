@@ -1,13 +1,13 @@
 ---
-status: 调查中
+status: 已修
 severity: P1
 opened: 2026-12-21
 ---
 # BUG-899：companyFrames 丢掉 follow 快照的 hasMore——窗口外审批/问询静默消失，AttentionTab 空态仍称「暂无待你拍板」
 
-> 严重级别：P1（重要）｜发现：2026-12-21｜状态：调查中
+> 严重级别：P1（重要）｜发现：2026-12-21｜状态：已修｜授权：用户 2026-12-21「bug都得修啊……静默自主执行」
 >
-> **留痕**：（待修复归档时填写：`Note <notes/ 下真实路径>` ｜ `commit <sha>` ｜ `none — 理由`）
+> **留痕**：commit bbf71c985c270b767b4ce065f91aa995897b9cab
 
 ## 症状
 vendor `session/follow` 的 snapshot 带 `hasMore: boolean`（`vendor/dsh/packages/api/session-controller/src/types.ts:489` 起；默认开窗只取 50 条消息，`history.ts:26`）。`createCompanySessionAdapters` 的 `companyFrames` 把 snapshot 帧折成 `{kind:'history', events}`，**丢掉 hasMore**。AttentionTab 只用 `eventsSeen > 1000` 判截断 → hasMore=true 但 eventsSeen ≤1000 时既无截断提示，窗口外的审批/问询也静默消失；空态仍显示「暂无待你拍板的事项」。
@@ -55,3 +55,10 @@ snapshot hasMore present in adapter output: false
 
 ## 已修判定
 - 上述复现的 adapter 输出含 `hasMore: true`；AttentionTab 在 hasMore=true 时不再显示「暂无待你拍板」的空态。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/client/contract/company-session-adapters.ts`、`packages/company-pack/src/client/tabs/AttentionTab.tsx`、`packages/company-pack/src/lib/presence/presence.ts`、`tests/client/wiring/company-session-adapters.spec.ts`
+- 红：修复前 `pnpm test tests/client/wiring/company-session-adapters.spec.ts` 的 BUG-899 回归断言失败（原复现命令实跑红）。
+- 绿：接回修复后同一 `pnpm test tests/client/wiring/company-session-adapters.spec.ts` 通过（绿）。
+- 提交：commit bbf71c985c270b767b4ce065f91aa995897b9cab

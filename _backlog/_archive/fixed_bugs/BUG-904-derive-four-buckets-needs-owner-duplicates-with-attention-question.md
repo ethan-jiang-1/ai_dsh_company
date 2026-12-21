@@ -1,13 +1,13 @@
 ---
-status: 调查中
+status: 已修
 severity: P2
 opened: 2026-12-21
 ---
 # BUG-904：同 dutySessionId 两条 needs-owner + 一条 attention question 时三行同时入桶，actionableCount 多算 2
 
-> 严重级别：P2（次要）｜发现：2026-12-21｜状态：调查中
+> 严重级别：P2（次要）｜发现：2026-12-21｜状态：已修｜授权：用户 2026-12-21「bug都得修啊……静默自主执行」
 >
-> **留痕**：（待修复归档时填写：`Note <notes/ 下真实路径>` ｜ `commit <sha>` ｜ `none — 理由`）
+> **留痕**：commit bbf71c985c270b767b4ce065f91aa995897b9cab
 
 ## 症状
 `deriveFourBuckets` 的 needs-owner 去重条件是 `seenDuty.has(dutySessionId) && needsOwnerPerDuty.get(dutySessionId) <= 1`。同一 duty 会话有 ≥2 条 needs-owner 时条件恒假：两条 inbox 行全部入桶，再加一条 live attention question，一共 3 条待答、`actionableCount = 3`（真实只有 1 个待答 question）。用户看到重复条目、角标多算。
@@ -50,3 +50,10 @@ actionableCount 3
 
 ## 已修判定
 - 上述复现 `pendingQuestions` 只剩 1 条、`actionableCount = 1`；无 attention 行时多条 needs-owner 仍各自可见。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/lib/company/collaboration-inbox.ts`、`tests/lib/company/collaboration-inbox.spec.ts`
+- 红：修复前 `pnpm test tests/lib/company/collaboration-inbox.spec.ts` 的 BUG-904 回归断言失败（原复现命令实跑红）。
+- 绿：接回修复后同一 `pnpm test tests/lib/company/collaboration-inbox.spec.ts` 通过（绿）。
+- 提交：commit bbf71c985c270b767b4ce065f91aa995897b9cab

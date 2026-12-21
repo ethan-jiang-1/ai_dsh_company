@@ -1,13 +1,13 @@
 ---
-status: 调查中
+status: 已修
 severity: P2
 opened: 2026-12-21
 ---
 # BUG-905：pickSelfSeatSession 在 primaryCwd 已知而 self 会话行 cwd 缺失时返回 undefined——BUG-892 的收紧把可用的 self 会话也挡掉
 
-> 严重级别：P2（次要）｜发现：2026-12-21｜状态：调查中
+> 严重级别：P2（次要）｜发现：2026-12-21｜状态：已修｜授权：用户 2026-12-21「bug都得修啊……静默自主执行」
 >
-> **留痕**：（待修复归档时填写：`Note <notes/ 下真实路径>` ｜ `commit <sha>` ｜ `none — 理由`）
+> **留痕**：commit bbf71c985c270b767b4ce065f91aa995897b9cab
 
 ## 症状
 `pickSelfSeatSession(matches, primaryCwd)` 在 `primaryCwd !== undefined` 时只 `matches.find(row => row.cwd === primaryCwd)`，没有回退。若 self 席位的候选行 `cwd` 为 undefined（session summary 的 `cwd?` 是可选字段，旧行/摘要缺 cwd），返回值是 undefined——此前 `matches.find(...) ?? matches[0]` 至少能拿到 `matches[0]`。结果 `selfSessionId` 变 undefined → HQ Bucket 3 的采纳/拒绝按钮失去目标会话。
@@ -45,3 +45,10 @@ primaryCwd unknown -> s1
 
 ## 已修判定
 - 上述复现第一行返回 `s1`（而不是 undefined）；跨 cwd 的匹配仍被挡住。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/client/contract/workspace-text.ts`、`tests/client/contract/workspace-text.spec.ts`
+- 红：修复前 `pnpm test tests/client/contract/workspace-text.spec.ts` 的 BUG-905 回归断言失败（原复现命令实跑红）。
+- 绿：接回修复后同一 `pnpm test tests/client/contract/workspace-text.spec.ts` 通过（绿）。
+- 提交：commit bbf71c985c270b767b4ce065f91aa995897b9cab

@@ -26,7 +26,7 @@ intent: 用户 2026-12-21「bug都得修啊……静默自主执行」授权后�
 | 2 | G2 · 文档判据双投影 | 900、901、902、914、915 | `requirements-check` / `prd-check` / `delivery-check` 的分词、引号、枚举、null、路径判据各一套 | 已修 `20f40680` |
 | 3 | G3 · 写闸 / 落点 / 凭据 | 918、919、920、924、907 | 权限边界：workspace 落点反向包含、restoreRecordFile 漏闸、凭据 parse 泄漏、duty-workspace 落点放行、stale lock | 已修 `76c86465` |
 | 4 | G4 · ledger / inbox / outbox 状态 | 897、903、908 | 账本 veto 清理、字节预算漏桶、outbox dedupKey 不带 hubUrl | 已修 `3265bc97` |
-| 5 | G5 · client 投影 / 四桶 / 注意力 | 898、899、904、905、906、922 | live↔summary merge、hasMore 透传、needs-owner 去重、cwd 缺失、blank mainView、pendingAsks jumpTo | 待修 |
+| 5 | G5 · client 投影 / 四桶 / 注意力 | 898、899、904、905、906、922 | live↔summary merge、hasMore 透传、needs-owner 去重、cwd 缺失、blank mainView、pendingAsks jumpTo | 已修 `bbf71c98` |
 | 6 | G6 · hub / duty 协议 | 916、917、921 | DutyShell abort 先判、waitForMessage 终态、provider timeout 与 duty 预算对齐 | 待修 |
 | 7 | G7 · 生命周期 / 上下文 | 912、913 | StartupOptionsWatch 早退 forget、projectContextSessions 祖先归档链 | 待修 |
 
@@ -117,3 +117,13 @@ intent: 用户 2026-12-21「bug都得修啊……静默自主执行」授权后�
 - 903：`boundCollaborationInbox` 的 bucketKeys 加 `seenNoticeIds` / `outboundConsults`（optional 用 `?? []`）。
 - 908：`enqueueHubNotice` 的判重键加 `hubUrl`；同 Hub 同 key 仍幂等。
 - 验证：三个 spec 87 passed；`pnpm typecheck` 通过；3 张卡复现转绿；已归档、刷新 BUG-COVERAGE。
+
+### G5 · client 投影 / 四桶 / 注意力（已修，commit `bbf71c98`）
+
+- 898：`useLeadCompanySessionPulse` 的 selector 用 `mergeSessionProjectionValues(live, summary)`。
+- 899：`TeamStreamFrame.history` 加 `hasMore?`；`companyFrames` 透传 snapshot.hasMore；AttentionTab 记 `snapshotTruncated` 并入 `eventsTruncated`。
+- 904：`deriveFourBuckets` 在 `seenDuty.has(duty)`（有 live question）时折叠 needs-owner 行（无 question 时仍多条可见，BUG-779 不回归）。
+- 905：`pickSelfSeatSession` 允许 `row.cwd === undefined` 的匹配；跨 cwd 仍挡。
+- 906：`pickCompanySessionTarget` 在 mainView 被 blank 过滤后以 blank mainView 的 cwd 锚定（无同 cwd 候选 → undefined）。
+- 922：`pendingAsks(events, sessionId)`（不再用 leadId）。
+- 验证：4 个 spec 75 passed；`pnpm typecheck` 通过；6 张卡复现转绿；已归档、刷新 BUG-COVERAGE。

@@ -7,10 +7,10 @@
 
 | 指标 | 数量 |
 |---|---|
-| 已修卡 | 864 |
-| 有具名守卫 | 759 |
+| 已修卡 | 870 |
+| 有具名守卫 | 765 |
 | 无具名守卫 | 105 |
-| 覆盖率 | 87.8% |
+| 覆盖率 | 87.9% |
 
 ## 守卫 → 事故（反查，按承接事故数倒序）
 
@@ -21,16 +21,16 @@
 | tests/client/ui/client-css.spec.ts | 28 | 386、387、398、402、403、411、412、419、440、441、487、488、516、545、551、559、560、561、587、588、590、591、611、613、614、615、632、644 |
 | tests/host/cultivation/cultivation-command.spec.ts | 24 | 117、139、316、326、349、351、405、480、481、497、542、629、647、648、649、650、657、658、659、662、663、676、686、826 |
 | tests/host/ledger/catalog.spec.ts | 21 | 138、231、232、238、239、259、260、275、276、357、362、383、530、651、654、687、704、707、801、887、897 |
+| tests/client/tabs/attention-tab.spec.ts | 19 | 292、305、317、318、319、320、323、327、328、330、388、390、438、473、535、540、563、624、922 |
 | tests/host/delegation/compliance-guards.spec.ts | 19 | 467、476、520、523、527、529、536、674、675、680、681、688、699、700、701、802、825、826、851 |
-| tests/client/tabs/attention-tab.spec.ts | 18 | 292、305、317、318、319、320、323、327、328、330、388、390、438、473、535、540、563、624 |
+| tests/client/contract/workspace-text.spec.ts | 17 | 297、298、394、473、490、518、558、563、812、828、844、845、892、898、905、906、924 |
 | tests/lib/docs/prd-check.spec.ts | 17 | 152、153、157、162、164、165、166、168、172、173、176、338、420、495、506、901、902 |
+| tests/lib/company/collaboration-inbox.spec.ts | 15 | 775、776、779、781、795、807、822、845、857、872、882、888、893、903、904 |
 | tests/lib/presence/presence-board.spec.ts | 15 | 103、118、145、229、230、240、241、242、257、258、372、376、390、463、623 |
 | tests/tools/deploy-assets.spec.ts | 15 | 761、762、763、764、785、806、814、815、832、846、865、876、881、907、920 |
-| tests/client/contract/workspace-text.spec.ts | 14 | 297、298、394、473、490、518、558、563、812、828、844、845、892、924 |
 | tests/client/cultivation/cultivation-board.spec.ts | 14 | 291、294、302、306、307、315、334、408、553、579、591、640、662、666 |
 | tests/client/wiring/attention.spec.ts | 14 | 295、299、312、319、320、325、328、331、359、388、401、432、436、557 |
 | tests/host/fs/workspace-fence.spec.ts | 14 | 429、459、527、672、695、696、697、698、716、755、756、797、798、826 |
-| tests/lib/company/collaboration-inbox.spec.ts | 14 | 775、776、779、781、795、807、822、845、857、872、882、888、893、903 |
 | tests/client/cultivation/cultivation-data.spec.ts | 13 | 291、298、302、306、321、322、355、400、452、662、666、711、829 |
 | tests/host/fs/workspace-fence-rules.spec.ts | 13 | 527、678、716、755、797、799、802、833、834、835、853、868、884 |
 | tests/lib/docs/requirements-check.spec.ts | 12 | 160、169、338、370、382、420、491、492、504、505、543、900 |
@@ -151,6 +151,7 @@
 | tests/client/ux/company-user-text.spec.ts | 2 | 417、448 |
 | tests/client/ux/cultivation-selection-action.spec.ts | 2 | 669、693 |
 | tests/client/ux/register-s2-ux.spec.ts | 2 | 549、593 |
+| tests/client/wiring/company-session-adapters.spec.ts | 2 | 601、899 |
 | tests/client/wiring/company-slot-register.spec.ts | 2 | 439、483 |
 | tests/client/wiring/dock-tab-strip-in-view.spec.ts | 2 | 569、589 |
 | tests/client/wiring/error-ring.spec.ts | 2 | 363、401 |
@@ -191,7 +192,6 @@
 | tests/client/ui/delegation-card.spec.ts | 1 | 616 |
 | tests/client/ui/styles-contrast.spec.ts | 1 | 609 |
 | tests/client/ux/register-s1-ux.spec.ts | 1 | 554 |
-| tests/client/wiring/company-session-adapters.spec.ts | 1 | 601 |
 | tests/client/wiring/error-relay.spec.ts | 1 | 401 |
 | tests/client/wiring/title-state.spec.ts | 1 | 518 |
 | tests/client/wiring/viewer-seats.spec.ts | 1 | 828 |
@@ -1127,10 +1127,15 @@
 | 895 | 2026-12-21 | tests/tools/bug-coverage-fixed-bugs.spec.ts |
 | 896 | 2026-12-21 | tests/tools/verifier-calibration.spec.ts |
 | 897 | 2026-12-21 | tests/host/ledger/catalog.spec.ts |
+| 898 | 2026-12-21 | tests/client/contract/workspace-text.spec.ts |
+| 899 | 2026-12-21 | tests/client/wiring/company-session-adapters.spec.ts |
 | 900 | 2026-12-21 | tests/lib/docs/requirements-check.spec.ts |
 | 901 | 2026-12-21 | tests/lib/docs/prd-check.spec.ts |
 | 902 | 2026-12-21 | tests/lib/docs/prd-check.spec.ts |
 | 903 | 2026-12-21 | tests/lib/company/collaboration-inbox.spec.ts |
+| 904 | 2026-12-21 | tests/lib/company/collaboration-inbox.spec.ts |
+| 905 | 2026-12-21 | tests/client/contract/workspace-text.spec.ts |
+| 906 | 2026-12-21 | tests/client/contract/workspace-text.spec.ts |
 | 907 | 2026-12-21 | tests/tools/deploy-assets.spec.ts |
 | 908 | 2026-12-21 | tests/host/company-node/hub-duty.spec.ts |
 | 909 | 2026-12-21 | tests/repo/release/shipped-shape.spec.ts |
@@ -1141,6 +1146,7 @@
 | 918 | 2026-12-21 | tests/host/run-bundle/bootstrap.spec.ts |
 | 919 | 2026-12-21 | tests/host/cultivation/revoke-journal.spec.ts |
 | 920 | 2026-12-21 | tests/tools/deploy-assets.spec.ts |
+| 922 | 2026-12-21 | tests/client/tabs/attention-tab.spec.ts |
 | 923 | 2026-12-21 | tests/checks/gates-negative.test.ts |
 | 924 | 2026-12-21 | tests/client/contract/workspace-text.spec.ts |
 | 925 | 2026-12-21 | tests/checks/fix-evidence.test.ts |

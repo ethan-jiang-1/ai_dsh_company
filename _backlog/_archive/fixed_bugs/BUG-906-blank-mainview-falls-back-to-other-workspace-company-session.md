@@ -1,13 +1,13 @@
 ---
-status: 调查中
+status: 已修
 severity: P1
 opened: 2026-12-21
 ---
 # BUG-906：blank mainView 被候选过滤后 pickCompanySessionTarget 回落到另一工作区的公司会话——当前工作区锚点被丢掉
 
-> 严重级别：P1（重要）｜发现：2026-12-21｜状态：调查中
+> 严重级别：P1（重要）｜发现：2026-12-21｜状态：已修｜授权：用户 2026-12-21「bug都得修啊……静默自主执行」
 >
-> **留痕**：（待修复归档时填写：`Note <notes/ 下真实路径>` ｜ `commit <sha>` ｜ `none — 理由`）
+> **留痕**：commit bbf71c985c270b767b4ce065f91aa995897b9cab
 
 ## 症状
 打开一个新的空白会话（`blank: true`, `retainedBy.mainView > 0`, cwd=/ws2）后，`pickCompanySessionTarget` 的 candidates 把 blank 过滤掉 → mainView 分支落空 → 走 defaultWorkspaceId（w1）匹配，返回 w1 的旧公司会话 a。HQ 的身份锚点于是从当前工作区（ws2）跳到另一工作区（ws1）。
@@ -52,3 +52,10 @@ picked = a
 
 ## 已修判定
 - 上述复现不再返回 `a`（返回 undefined 或同 cwd 的合法候选）；无 blank mainView 时原优先级不回归。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/client/contract/workspace-text.ts`、`tests/client/contract/workspace-text.spec.ts`
+- 红：修复前 `pnpm test tests/client/contract/workspace-text.spec.ts` 的 BUG-906 回归断言失败（原复现命令实跑红）。
+- 绿：接回修复后同一 `pnpm test tests/client/contract/workspace-text.spec.ts` 通过（绿）。
+- 提交：commit bbf71c985c270b767b4ce065f91aa995897b9cab

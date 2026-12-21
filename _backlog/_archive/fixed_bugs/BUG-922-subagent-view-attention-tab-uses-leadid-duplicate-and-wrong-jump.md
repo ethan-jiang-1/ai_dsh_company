@@ -1,13 +1,13 @@
 ---
-status: 调查中
+status: 已修
 severity: P1
 opened: 2026-12-21
 ---
 # BUG-922：子代理主视图下 AttentionTab 用 leadId 重建本会话待办——同一条待办两行，且「去处理」跳到 lead 根会话
 
-> 严重级别：P1（重要）｜发现：2026-12-21｜状态：调查中
+> 严重级别：P1（重要）｜发现：2026-12-21｜状态：已修｜授权：用户 2026-12-21「bug都得修啊……静默自主执行」
 >
-> **留痕**：（待修复归档时填写：`Note <notes/ 下真实路径>` ｜ `commit <sha>` ｜ `none — 理由`）
+> **留痕**：commit bbf71c985c270b767b4ce065f91aa995897b9cab
 
 ## 症状
 主视图是**子代理会话**（`sessionId !== leadId`）时，`AttentionTab.tsx:262` 的 `pendingAsks(events, leadId)` 把 `jumpTo` 写成 lead 根会话；同一时刻 `scanTargets` 经 `subagentHistoryTargets(rootParents=[leadId, …])` 把**当前子代理**也列为历史扫描目标，历史重建的同一条待办 `jumpTo` = 子代理 id（带 `targetSession`）。`mergeAttention` 的去重键（`attentionItemKey` / `questionContentKey` 都含 `jumpTo`）因 jumpTo 不同而不合并 → 同一条未答问询/未决审批在「等你处理」里出现**两行**（同一 id/callId），`asksCapped` 也双计；点 ownAsks 那行「去处理」经 `resolveAttentionOpenTarget` 打开 lead 根会话，而不是发起该问询的子代理。lead 主视图无此问题。
@@ -66,3 +66,10 @@ merged rows: 1
 
 ## 已修判定
 - 上面复现的 `merged rows` 为 1；`jumpTo` 为子代理会话并带 `targetSession`；lead 主视图不变。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/client/tabs/AttentionTab.tsx`、`tests/client/tabs/attention-tab.spec.ts`
+- 红：修复前 `pnpm test tests/client/tabs/attention-tab.spec.ts` 的 BUG-922 回归断言失败（原复现命令实跑红）。
+- 绿：接回修复后同一 `pnpm test tests/client/tabs/attention-tab.spec.ts` 通过（绿）。
+- 提交：commit bbf71c985c270b767b4ce065f91aa995897b9cab

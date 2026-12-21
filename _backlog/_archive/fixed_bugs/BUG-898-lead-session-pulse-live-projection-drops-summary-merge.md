@@ -1,13 +1,13 @@
 ---
-status: 调查中
+status: 已修
 severity: P1
 opened: 2026-12-21
 ---
 # BUG-898：lead 会话 live 投影缺 companySessionPulse 键时不回落 summary——DeliverablesTab 的失效键恒 undefined，present 后索引不重读
 
-> 严重级别：P1（重要）｜发现：2026-12-21｜状态：调查中
+> 严重级别：P1（重要）｜发现：2026-12-21｜状态：已修｜授权：用户 2026-12-21「bug都得修啊……静默自主执行」
 >
-> **留痕**：（待修复归档时填写：`Note <notes/ 下真实路径>` ｜ `commit <sha>` ｜ `none — 理由`）
+> **留痕**：commit bbf71c985c270b767b4ce065f91aa995897b9cab
 
 ## 症状
 `useLeadCompanySessionPulse` 的 selector 只要 `state.projectionsBySession[leadId].values` 存在就原样返回，不做 `mergeSessionProjectionValues`。若 live 投影对象只含部分键（例如仅 `agentPreset`）而 `companySessionPulse` 只在 `byId[leadId].projectionValues` 摘要里，`readCompanyPulse` 得到 undefined → 最后返回 undefined（ownPulse 通常也没有）。结果：`DeliverablesTab` 的 `invalidationKey: pulse?.presentedCount` 恒 undefined → present 后 host 重建索引不再触发重读（该页签无 refreshMs，只有手动「重读」）；`LedgerTab` 的 `pulse?.revision` 同样失效（尚有轮询兜底）。
@@ -49,3 +49,10 @@ useLeadCompanySessionPulse => undefined
 
 ## 已修判定
 - 上述复现 `useLeadCompanySessionPulse(...)` 返回 `{ presentedCount: 3, revision: 7 }`；live 与 summary 都缺 pulse 时仍返回 undefined。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/client/contract/workspace-text.ts`、`tests/client/contract/workspace-text.spec.ts`
+- 红：修复前 `pnpm test tests/client/contract/workspace-text.spec.ts` 的 BUG-898 回归断言失败（原复现命令实跑红）。
+- 绿：接回修复后同一 `pnpm test tests/client/contract/workspace-text.spec.ts` 通过（绿）。
+- 提交：commit bbf71c985c270b767b4ce065f91aa995897b9cab

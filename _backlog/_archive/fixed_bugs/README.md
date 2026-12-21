@@ -1,11 +1,17 @@
 # fixed_bugs/ · 已修复缺陷卡（L0 热池）
 
-从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 201 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
+从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 207 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
 
 ## L0 热池清单（按编号倒序）
 
 | BUG | 状态 | opened | 标题 |
 |---|---|---|---|
+| [BUG-922](BUG-922-subagent-view-attention-tab-uses-leadid-duplicate-and-wrong-jump.md) | 已修 | 2026-12-21 | BUG-922：子代理主视图下 AttentionTab 用 leadId 重建本会话待办——两行重复、去处理跳 lead 根 |
+| [BUG-906](BUG-906-blank-mainview-falls-back-to-other-workspace-company-session.md) | 已修 | 2026-12-21 | BUG-906：blank mainView 被过滤后回落到另一工作区的公司会话 |
+| [BUG-905](BUG-905-pick-self-seat-session-returns-undefined-for-cwd-less-match.md) | 已修 | 2026-12-21 | BUG-905：pickSelfSeatSession 在 self 行 cwd 缺失时返回 undefined |
+| [BUG-904](BUG-904-derive-four-buckets-needs-owner-duplicates-with-attention-question.md) | 已修 | 2026-12-21 | BUG-904：同 duty ≥2 needs-owner + question → 三行重复、actionableCount 多算 |
+| [BUG-899](BUG-899-company-frames-drop-follow-snapshot-hasmore.md) | 已修 | 2026-12-21 | BUG-899：companyFrames 丢 follow 快照 hasMore——窗口外审批/问询静默消失 |
+| [BUG-898](BUG-898-lead-session-pulse-live-projection-drops-summary-merge.md) | 已修 | 2026-12-21 | BUG-898：lead live 投影缺 companySessionPulse 时不回落 summary——present 后索引不重读 |
 | [BUG-908](BUG-908-hub-notice-outbox-dedupkey-reuses-stale-hub-url-entry.md) | 已修 | 2026-12-21 | BUG-908：hub-notice-outbox 同 dedupKey 换 hubUrl 仍保留旧 URL 条目 |
 | [BUG-903](BUG-903-bound-collaboration-inbox-excludes-seen-notice-ids-from-byte-budget.md) | 已修 | 2026-12-21 | BUG-903：boundCollaborationInbox 字节预算漏 seenNoticeIds/outboundConsults |
 | [BUG-897](BUG-897-ledger-archive-audit-true-swallowed-by-dir-veto.md) | 已修 | 2026-12-21 | BUG-897：archive 审计 true 被遗留 dirVeto 吞掉——成功回执但 presentedOf 仍 false |
