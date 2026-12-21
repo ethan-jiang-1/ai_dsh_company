@@ -111,8 +111,8 @@ export function platformModules(base = root): string[] {
 }
 
 /** 去注释但保留其余字节（TypeScript parser 收集 leading comments；字符串/正则里的注释记号不动）。 */
-export function stripComments(text: string): string {
-  const source = ts.createSourceFile('bundle.js', text, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS)
+export function stripComments(text: string, scriptKind: ts.ScriptKind = ts.ScriptKind.JS): string {
+  const source = ts.createSourceFile(scriptKind === ts.ScriptKind.TS ? 'bundle.d.ts' : 'bundle.js', text, ts.ScriptTarget.Latest, true, scriptKind)
   const ranges: ts.CommentRange[] = []
   const visit = (node: ts.Node): void => {
     for (const range of ts.getLeadingCommentRanges(text, node.getFullStart()) ?? []) ranges.push(range)
@@ -126,10 +126,17 @@ export function stripComments(text: string): string {
   for (const range of ranges) {
     if (range.pos < last) continue
     out += text.slice(last, range.pos)
-    // 注释相邻两个 token 且两侧都没空白时补一个空格，避免 `a/*c*/b` 合成 `ab`。
-    const before = out === '' ? '' : out.charAt(out.length - 1)
-    const after = text.charAt(range.end)
-    if (before !== '' && !/\s/.test(before) && after !== '' && !/\s/.test(after)) out += ' '
+    const removed = text.slice(range.pos, range.end)
+    const newlines = (removed.match(/\n/g) ?? []).length
+    if (newlines > 0) {
+      // BUG-866: preserve newlines in block comments so ASI between `a = 1 /*\n*/ const b = 2` stays intact.
+      out += '\n'.repeat(newlines)
+    } else {
+      // 注释相邻两个 token 且两侧都没空白时补一个空格，避免 `a/*c*/b` 合成 `ab`。
+      const before = out === '' ? '' : out.charAt(out.length - 1)
+      const after = text.charAt(range.end)
+      if (before !== '' && !/\s/.test(before) && after !== '' && !/\s/.test(after)) out += ' '
+    }
     last = range.end
   }
   return out + text.slice(last)
@@ -146,8 +153,8 @@ export function scrubDevPaths(text: string): string {
   for (const match of matches) {
     const index = match.index
     const open = text.lastIndexOf('/*', index)
-    const close = text.indexOf('*/', index)
-    const inCssComment = open !== -1 && close !== -1 && open < index && close > index
+    const closeAfterOpen = open === -1 ? -1 : text.indexOf('*/', open)
+    const inCssComment = open !== -1 && closeAfterOpen !== -1 && open < index && closeAfterOpen > index
     if (!inCssComment) throw new Error(`shipped-shape: dev 路径出现在非注释运行时字节（${match[0]}）——先改源文案，拒绝自动改写`)
     replacements.push([index, index + match[0].length])
   }
@@ -581,6 +588,8 @@ export function sanitizePackage({ dir, shippedReadme }: { dir: string; shippedRe
     'lib/types/index.d.ts',
     'lib/types/client/index.d.ts',
     'lib/types/host/cultivation/cultivation.d.ts',
+    'lib/types/host/company-node/provider.d.ts',
+    'lib/types/lib/company/collaboration-seats.d.ts',
     'presets/**',
     'locale/*.json',
     'icon.svg',
@@ -601,11 +610,13 @@ export function sanitizePackage({ dir, shippedReadme }: { dir: string; shippedRe
   }
   writeFileSync(manifestPath, `${JSON.stringify(pkg, null, 2)}\n`, 'utf8')
 
-  // 类型：只留两个 exports 入口
+  // 类型：只留 exports 入口可达闭包
   const keep = new Set([
     join(dir, 'lib/types/index.d.ts'),
     join(dir, 'lib/types/client/index.d.ts'),
     join(dir, 'lib/types/host/cultivation/cultivation.d.ts'),
+    join(dir, 'lib/types/host/company-node/provider.d.ts'),
+    join(dir, 'lib/types/lib/company/collaboration-seats.d.ts'),
   ])
   const walk = (current: string): void => {
     if (!existsSync(current)) return
@@ -624,11 +635,13 @@ export function sanitizePackage({ dir, shippedReadme }: { dir: string; shippedRe
     'lib/types/index.d.ts',
     'lib/types/client/index.d.ts',
     'lib/types/host/cultivation/cultivation.d.ts',
+    'lib/types/host/company-node/provider.d.ts',
+    'lib/types/lib/company/collaboration-seats.d.ts',
   ]
   for (const rel of cleanTargets) {
     const path = join(dir, rel)
     if (existsSync(path) && statSync(path).isFile()) {
-      const stripped = stripComments(readFileSync(path, 'utf8'))
+      const stripped = stripComments(readFileSync(path, 'utf8'), rel.endsWith('.d.ts') ? ts.ScriptKind.TS : ts.ScriptKind.JS)
       const rewritten = scrubDevPaths(stripped)
       writeFileSync(path, rewritten.replace(/(from\s+['"])(\.[^'"]+)\.ts(['"])/g, '$1$2.js$3'), 'utf8')
     }

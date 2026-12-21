@@ -9,6 +9,16 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 ENV_FILE="${S4_ENV_FILE:-$ROOT/runtime/deploy/s4-local.env}"
 OUT_DIR="${S4_BACKUP_DIR:-$ROOT/runtime/deploy/backups}"
 COMPOSE="$ROOT/tools/deploy/compose.yaml"
+COMPOSE_ARGS=(-f "$COMPOSE")
+if [[ "${S4_CLOUD:-0}" == "1" || "${S4_COMPOSE_TLS:-0}" == "1" ]]; then
+  COMPOSE_ARGS+=(-f "$ROOT/tools/deploy/cloud/compose.tls.yaml")
+fi
+if [[ -n "${S4_COMPOSE_FILES:-}" ]]; then
+  IFS=":" read -r -a EXTRA_COMPOSE <<< "$S4_COMPOSE_FILES"
+  for f in "${EXTRA_COMPOSE[@]}"; do
+    [[ -n "$f" ]] && COMPOSE_ARGS+=(-f "$f")
+  done
+fi
 IMAGE="dsh-company-s4:local"
 VOLUMES=(
   company-s4-hub-data
@@ -40,15 +50,18 @@ cleanup() {
     rm -f "$TMP_ARCHIVE" || true
   fi
   if [[ "$STOPPED" == "1" ]]; then
-    docker compose --env-file "$ENV_FILE" -f "$COMPOSE" start >/dev/null || true
+    if ! docker compose --env-file "$ENV_FILE" "${COMPOSE_ARGS[@]}" start >/dev/null; then
+      echo "s4-backup: failed to restart stopped stack" >&2
+      exit 1
+    fi
   fi
 }
 trap cleanup EXIT
 
 TMP_ARCHIVE="$(mktemp "$OUT_DIR/.s4-local-$STAMP.tgz.tmp.XXXXXX")"
 echo "s4-backup: stopping stack..."
-docker compose --env-file "$ENV_FILE" -f "$COMPOSE" stop >/dev/null
 STOPPED=1
+docker compose --env-file "$ENV_FILE" "${COMPOSE_ARGS[@]}" stop >/dev/null
 echo "s4-backup: archiving 13 volumes via host stdout stream..."
 docker run --rm "${ARGS[@]}" "$IMAGE" tar czf - -C /data . > "$TMP_ARCHIVE"
 if [[ ! -s "$TMP_ARCHIVE" ]] || ! tar -tzf "$TMP_ARCHIVE" >/dev/null; then

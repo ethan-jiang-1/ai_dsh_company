@@ -18,6 +18,7 @@ import {
   teamCollaboration,
   parseTeamRoles,
   teamLauncherCommandMatches,
+  teamLauncherCommandBaseMatches,
   TEAM_DUTY_WORKSPACE_DIRNAME,
   TEAM_COMPANY_ROLE_IDS,
   teamNodeLayout,
@@ -223,5 +224,15 @@ describe('BUG-830：dev:team --restart 存活判定、Hub companyId 复用与日
     expect(teamSource).toContain('log.write(redactTokenUrls(')
     expect(teamSource).toContain('mode: 0o600')
     expect(teamSource).not.toContain('seatEpoch: 1')
+  })
+})
+
+
+// 负例留证 2026-12-21：BUG-865 —— launcherOwnsBase 只匹配 team.ts，未核验 --base，可误杀另一集群。
+describe('BUG-865：team launcher base 精确匹配', () => {
+  it('BUG-865：不同 --base 不匹配，同 base 才匹配', () => {
+    const line = `node ${join(ROOT, 'tools/dev/team.ts')} --base ${join(ROOT, 'runtime/e2e/team-a')} --roles ceo,cfo`
+    expect(teamLauncherCommandBaseMatches(line, join(ROOT, 'runtime/e2e/team-a'), join(ROOT, 'runtime/e2e/team-sim'))).toBe(true)
+    expect(teamLauncherCommandBaseMatches(line, join(ROOT, 'runtime/e2e/team-b'), join(ROOT, 'runtime/e2e/team-sim'))).toBe(false)
   })
 })

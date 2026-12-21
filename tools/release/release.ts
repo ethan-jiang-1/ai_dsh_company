@@ -321,6 +321,14 @@ function sharedReadinessProblems(manifest: ReleaseManifestShape, artifact: Artif
   })
 }
 
+function worktreeDirtyForManifest(): string {
+  return capture('git', ['-c', 'core.quotePath=false', 'status', '--porcelain'])
+    .trim()
+    .split('\n')
+    .filter(line => line !== '' && !line.endsWith(' _dist/安装手册.md'))
+    .join('\n')
+}
+
 function writeManifest(checks: Record<string, string>): ReleaseManifestShape {
   const version = pack().version
   const artifact = artifactCheck()
@@ -329,7 +337,7 @@ function writeManifest(checks: Record<string, string>): ReleaseManifestShape {
     version,
     gitSha: capture('git', ['rev-parse', 'HEAD']).trim(),
     generatedAt: new Date().toISOString(),
-    dirty: capture('git', ['status', '--porcelain']).trim() !== '',
+    dirty: worktreeDirtyForManifest() !== '',
     sourceFingerprint: sourceFingerprint(PACK),
     pipelineFingerprint: releasePipelineFingerprint(ROOT),
     vendor: vendorInfo(),

@@ -36,7 +36,7 @@ export interface ContextSessionRowLike {
   readonly displayTitle: string
   readonly cwd?: string
   readonly parentId?: string
-  readonly origin?: 'subagent'
+  readonly origin?: 'subagent' | 'side' | 'rewind'
   readonly running: boolean
   readonly blank: boolean
   readonly updatedAt: number
@@ -143,7 +143,7 @@ export interface ClientSessionSummaryLike {
   readonly displayTitle: string
   readonly cwd?: string
   readonly parentId?: string
-  readonly origin?: 'subagent'
+  readonly origin?: 'subagent' | 'side' | 'rewind'
   readonly running: boolean
   readonly blank: boolean
   readonly updatedAt: number
@@ -189,10 +189,14 @@ function normalizeCwd(value: string): string {
  * @returns 归一后的 cwd 或 undefined。
  */
 function rowCwdOf(row: ContextSessionRowLike, byId: ReadonlyMap<string, ContextSessionRowLike>): string | undefined {
-  const direct = row.cwd !== undefined && row.cwd !== '' ? row.cwd : undefined
-  if (direct !== undefined) return normalizeCwd(direct)
-  const parent = row.parentId !== undefined ? byId.get(row.parentId) : undefined
-  return parent?.cwd !== undefined && parent.cwd !== '' ? normalizeCwd(parent.cwd) : undefined
+  const seen = new Set<string>()
+  let current: ContextSessionRowLike | undefined = row
+  while (current !== undefined && !seen.has(current.sessionId)) {
+    seen.add(current.sessionId)
+    if (current.cwd !== undefined && current.cwd !== '') return normalizeCwd(current.cwd)
+    current = current.parentId === undefined ? undefined : byId.get(current.parentId)
+  }
+  return undefined
 }
 
 /**
@@ -221,7 +225,7 @@ export function projectContextSessions(
     if (row.blank || rowCwdOf(row, byId) !== currentCwd) return false
     if (row.sessionId === currentSessionId) return true
     if (archivedIds?.has(row.sessionId) === true) return false
-    if (row.parentId !== undefined && archivedIds?.has(row.parentId) === true) return false
+    if (row.origin === 'subagent' && row.parentId !== undefined && archivedIds?.has(row.parentId) === true) return false
     if (isWorkshopSessionTitle(row.title) || isWorkshopSessionTitle(row.displayTitle)) return false
     return true
   })

@@ -903,3 +903,28 @@ describe('Wave W1 cohesive 2-hub tabs & tab menu actions', () => {
     }
   })
 })
+
+
+// 负例留证 2026-12-21：BUG-863 —— 字典序前 3 个无日期目录把 2026-* 活跃草稿永久挤出。
+describe('BUG-863：日期动议草稿不被无日期目录饿死', () => {
+  it('BUG-863：alpha/beta/gamma 空目录存在时日期草稿仍可见', async () => {
+    const workspaceFiles = {
+      list: vi.fn(async (_sid: string, path: string) => {
+        if (path === RUN_BUNDLE_PATHS.deliverables) {
+          return { ok: true as const, value: { entries: [
+            { name: 'alpha', type: 'directory' as const },
+            { name: 'beta', type: 'directory' as const },
+            { name: 'gamma', type: 'directory' as const },
+            { name: '2026-12-20-active', type: 'directory' as const },
+          ] } }
+        }
+        if (path.endsWith('/2026-12-20-active/drafts')) {
+          return { ok: true as const, value: { entries: [{ name: 'ceo.md', type: 'file' as const }] } }
+        }
+        return { ok: true as const, value: { entries: [] } }
+      }),
+    }
+    const drafts = await listRecentMotionDrafts(workspaceFiles, sid => sid, 's-lead' as SessionId, new AbortController().signal)
+    expect(drafts.some(draft => draft.slug === '2026-12-20-active')).toBe(true)
+  })
+})

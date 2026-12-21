@@ -17,6 +17,7 @@ export type { StartupHandlers }
 
 /** 构造共享一份 `StartupStore` 的读写动作闭包包。 */
 const isAborted = (sig: { readonly aborted: boolean }): boolean => sig.aborted
+const COMMAND_TIMEOUT_MS = 20_000
 
 export function createStartupHandlers(deps: {
   readonly remote: StartupHandlersRemote
@@ -44,14 +45,21 @@ export function createStartupHandlers(deps: {
   }
 
   const runSettingsCommand = async (sessionId: SessionId, line: string): Promise<SaveResult> => {
+    const target = leadOf(sessionId)
+    let timer: ReturnType<typeof setTimeout> | undefined
     try {
-      const settled = await remote.commands.execute(sessionId, line, [])
+      const timeout = new Promise<never>((_resolve, reject) => {
+        timer = setTimeout(() => { reject(new Error('settings command timed out')) }, COMMAND_TIMEOUT_MS)
+      })
+      const settled = await Promise.race([remote.commands.execute(target, line, []), timeout])
       if (!settled.ok) return { ok: false, message: settled.error.message }
       const result = settled.value?.result
       if (result === undefined) return { ok: false, message: 'command unavailable' }
       return result.kind === 'success' ? { ok: true } : { ok: false, message: result.text ?? result.kind }
     } catch (cause) {
       return { ok: false, message: (cause as Error).message }
+    } finally {
+      if (timer !== undefined) clearTimeout(timer)
     }
   }
 

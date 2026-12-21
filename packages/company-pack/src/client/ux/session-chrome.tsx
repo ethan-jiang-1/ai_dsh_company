@@ -51,7 +51,7 @@ export type SessionRowPulseHoverProps =
 
 function collectSessionSubtree(
   sessionId: SessionId,
-  byId: Readonly<Record<string, { readonly parentId?: SessionId } | undefined>> | undefined,
+  byId: Readonly<Record<string, { readonly parentId?: SessionId; readonly origin?: unknown } | undefined>> | undefined,
   archivedSet: ReadonlySet<string>,
 ): ReadonlySet<string> {
   const family = new Set<string>([String(sessionId)])
@@ -60,7 +60,8 @@ function collectSessionSubtree(
   while (changed) {
     changed = false
     for (const [id, entry] of Object.entries(byId)) {
-      if (entry?.parentId !== undefined && family.has(String(entry.parentId)) && !family.has(id) && !archivedSet.has(id)) {
+      // BUG-863：side/fork 的 origin 为 side/rewind，不再并入父会话角标；legacy 无 origin 的测试/旧快照仍按子会话兼容。
+      if ((entry?.origin === 'subagent' || entry?.origin === undefined) && entry.parentId !== undefined && family.has(String(entry.parentId)) && !family.has(id) && !archivedSet.has(id)) {
         family.add(id)
         changed = true
       }

@@ -499,9 +499,7 @@ export function pickCompanySessionTarget<T extends TargetSessionRowLike>(
   // BUG-812：duty-* 会话住独立 duty-workspace，绝不可作为主会话/席位表锚点。
   const rows = Object.values(sessionsSnapshot.byId)
     .filter((s): s is T => s !== undefined && !archivedIds.has(s.id) && !isDutySessionId(s.id))
-  const mainView = rows.find(s => (s.retainedBy?.mainView ?? 0) > 0)
-  if (mainView !== undefined) return mainView
-
+  // BUG-844：先完成非公司/子代理/空/工坊过滤，mainView 不得绕过过滤器。
   const candidates = rows
     .filter(s => !excludedIds.has(s.id)
       && !isSubagentEntry(s.id, s, sessionsSnapshot.byId, sessionsSnapshot.projectionsBySession)
@@ -509,6 +507,8 @@ export function pickCompanySessionTarget<T extends TargetSessionRowLike>(
       && !isWorkshopSessionTitle(s.title)
       && !isWorkshopSessionTitle(s.displayTitle))
     .sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0))
+  const mainView = candidates.find(s => (s.retainedBy?.mainView ?? 0) > 0)
+  if (mainView !== undefined) return mainView
 
   const items = workspacesSnapshot?.items ?? []
   const preferredWs = (workspacesSnapshot?.defaultWorkspaceId !== undefined
@@ -519,18 +519,7 @@ export function pickCompanySessionTarget<T extends TargetSessionRowLike>(
     const wsMatch = candidates.find(s => wsIds.has(s.id) || (preferredWs.path !== undefined && preferredWs.path !== '' && s.cwd === preferredWs.path))
     if (wsMatch !== undefined) return wsMatch
   }
-  if (candidates[0] !== undefined) return candidates[0]
-
-  const fallback = rows.filter(s => !excludedIds.has(s.id)
-    && !isSubagentEntry(s.id, s, sessionsSnapshot.byId, sessionsSnapshot.projectionsBySession)
-    && !isWorkshopSessionTitle(s.title)
-    && !isWorkshopSessionTitle(s.displayTitle))
-  if (preferredWs !== undefined) {
-    const wsIds = new Set(preferredWs.sessionIds ?? [])
-    const wsFallback = fallback.find(s => wsIds.has(s.id) || (preferredWs.path !== undefined && preferredWs.path !== '' && s.cwd === preferredWs.path))
-    if (wsFallback !== undefined) return wsFallback
-  }
-  return fallback[0] ?? rows[0]
+  return candidates[0]
 }
 
 /**
@@ -583,10 +572,32 @@ export function hasActiveCompanySession(
 ): boolean {
   for (const [id, entry] of Object.entries(snapshot.byId)) {
     if (!entry || entry.origin === 'subagent' || archivedIds.has(id)) continue
+    if (isDutySessionId(id)) continue
     if (isWorkshopSessionTitle(entry.title) || isWorkshopSessionTitle(entry.displayTitle)) continue
     const preset = snapshot.projectionsBySession?.[id]?.values?.agentPreset ?? entry.projectionValues?.agentPreset
     if (typeof preset !== 'string' || !isRoleId(preset)) continue
     return true
   }
   return false
+}
+
+
+/** BUG-845：HQ/侧栏新建会话只许落到真实 owner 工作区；duty-workspace 绝不能成为新建普通会话的落点。 */
+export function safeCompanyWorkspaceId(
+  items: readonly unknown[] | undefined,
+  preferred?: string,
+): string | undefined {
+  const isDutyPath = (value: unknown): boolean => {
+    if (typeof value !== 'string') return false
+    const normalized = value.replaceAll('\\', '/').replace(/\/+$/u, '')
+    return normalized === 'duty-workspace' || normalized.endsWith('/duty-workspace')
+  }
+  if (typeof preferred === 'string' && preferred !== '' && !isDutyPath(preferred)) return preferred
+  for (const raw of items ?? []) {
+    if (raw === null || typeof raw !== 'object') continue
+    const item = raw as { readonly workspaceId?: unknown; readonly path?: unknown }
+    if (typeof item.workspaceId === 'string' && item.workspaceId !== ''
+      && !isDutyPath(item.path) && !isDutyPath(item.workspaceId)) return item.workspaceId
+  }
+  return undefined
 }

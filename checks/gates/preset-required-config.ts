@@ -1,5 +1,5 @@
 // 状态：常驻（门禁模块，由 run-gates.ts 装配；跑法 = pnpm verify）
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { flattenCordisRows, loadCordisYaml } from '../../tools/lib/core/repo-markdown.ts'
 import { roles, supportPresets } from './presets.ts'
@@ -41,16 +41,83 @@ function splitTopLevelCommas(ext: string): string[] {
 function defaultedFieldsFromSource(sourcePath: string): ReadonlySet<string> {
   if (!existsSync(sourcePath)) return new Set()
   const text = readFileSync(sourcePath, 'utf8')
-  const match = /export const Config(?:\s*:\s*[^=]+)?\s*=\s*z\.object\(\{([\s\S]*?)\n\}\)/.exec(text)
+  const match = /(?:export\s+const|static)\s+Config(?:\s*:\s*[^=]+)?\s*=\s*(?:z|Schema)\.object\(\{([\s\S]*?)\n\s*\}\)/.exec(text)
   if (match?.[1] === undefined) return new Set()
   const defaulted = new Set<string>()
-  const fieldRe = /^ {2}([A-Za-z_][A-Za-z0-9_]*)\s*:\s*([\s\S]*?)(?=,\n {2}[A-Za-z_][A-Za-z0-9_]*\s*:|\n*$)/gm
+  const fieldRe = /^ {2,6}([A-Za-z_][A-Za-z0-9_]*)\s*:\s*([\s\S]*?)(?=,\n {2,6}[A-Za-z_][A-Za-z0-9_]*\s*:|\n*$)/gm
   for (const [, fieldName, body] of match[1].matchAll(fieldRe)) {
-    if (fieldName !== undefined && body !== undefined && body.includes('.default(') && !body.includes('.required()')) {
+    if (fieldName !== undefined && body !== undefined && (body.includes('.default(') || body.includes('.volatile(')) && !body.includes('.required()')) {
       defaulted.add(fieldName)
     }
   }
   return defaulted
+}
+
+function parseInterfacesFromText(text: string): Map<string, ParsedInterface> {
+  const interfaces = new Map<string, ParsedInterface>()
+  const ifaceRe = /^export interface ([A-Za-z_][A-Za-z0-9_]*)(?:\s+extends\s+([^{]+))?\s*\{\n?([\s\S]*?)^\}/gm
+  for (const [, name, ext, inner] of text.matchAll(ifaceRe)) {
+    if (name === undefined || inner === undefined) continue
+    const required: string[] = []
+    for (const line of inner.split('\n')) {
+      const m = /^ {2}(?:readonly\s+)?([A-Za-z_][A-Za-z0-9_]*):/.exec(line)
+      if (m?.[1] !== undefined && !/\bVolatile\s*</.test(line)) required.push(m[1])
+    }
+    const parents = ext === undefined ? [] : splitTopLevelCommas(ext)
+    interfaces.set(name, { required, parents })
+  }
+  return interfaces
+}
+
+function collectInterfaceFields(
+  name: string,
+  interfaces: ReadonlyMap<string, ParsedInterface>,
+  seen = new Set<string>(),
+): string[] {
+  if (seen.has(name)) return []
+  seen.add(name)
+  const info = interfaces.get(name)
+  if (info === undefined) return []
+  const fields = [...info.required]
+  for (const parent of info.parents) {
+    const simple = /^([A-Za-z_][A-Za-z0-9_]*)$/.exec(parent)?.[1]
+    if (simple !== undefined) {
+      fields.push(...collectInterfaceFields(simple, interfaces, seen))
+      continue
+    }
+    const omit = /^Omit<([A-Za-z_][A-Za-z0-9_]*),\s*([^>]+)>$/.exec(parent)
+    if (omit?.[1] !== undefined && omit[2] !== undefined) {
+      const omitted = new Set([...omit[2].matchAll(/['"]([^'"]+)['"]/g)].map(m => m[1]))
+      fields.push(...collectInterfaceFields(omit[1], interfaces, seen).filter(field => !omitted.has(field)))
+    }
+  }
+  return [...new Set(fields)]
+}
+
+function requiredFieldsFromSchemaSource(text: string): string[] {
+  const match = /(?:static\s+Config|export\s+const\s+Config)(?:\s*:\s*[^=]+)?\s*=\s*(?:z|Schema)\.object\(\{([\s\S]*?)\n\s*\}\)/.exec(text)
+  if (match?.[1] === undefined) return []
+  const fields: string[] = []
+  let depth = 0
+  let current: { name: string; text: string } | undefined
+  for (const rawLine of match[1].split('\n')) {
+    const line = rawLine.replace(/\/\/.*$/u, '')
+    if (current === undefined && depth === 0) {
+      const field = /^\s*([A-Za-z_][A-Za-z0-9_]*)\s*:\s*(.*)$/.exec(line)
+      if (field !== null) current = { name: field[1] ?? '', text: field[2] ?? '' }
+    } else if (current !== undefined) {
+      current.text += `\n${line}`
+    }
+    for (const ch of line) {
+      if (ch === '{' || ch === '[' || ch === '(') depth += 1
+      else if (ch === '}' || ch === ']' || ch === ')') depth = Math.max(0, depth - 1)
+    }
+    if (current !== undefined && depth === 0) {
+      if (current.text.includes('.required(') && !current.text.includes('.default(')) fields.push(current.name)
+      current = undefined
+    }
+  }
+  return [...new Set(fields)]
 }
 
 function parseCatalogRequired(root: string): Map<string, string[]> {
@@ -59,60 +126,103 @@ function parseCatalogRequired(root: string): Map<string, string[]> {
   if (!existsSync(catalogPath)) return requiredByPkg
   const catalog = readFileSync(catalogPath, 'utf8')
   const blockRe = /<!-- BEGIN GENERATED config-catalog:(@\S+) -->([\s\S]*?)<!-- END GENERATED config-catalog:\1 -->/g
-  for (const [, pkg, body] of catalog.matchAll(blockRe)) {
+  const blocks = [...catalog.matchAll(blockRe)]
+  const globalInterfaces = new Map<string, ParsedInterface>()
+  for (const [, , body] of blocks) {
+    if (body === undefined) continue
+    const fence = /```ts config-catalog\n([\s\S]*?)```/.exec(body)
+    if (fence?.[1] === undefined) continue
+    for (const [name, info] of parseInterfacesFromText(fence[1])) globalInterfaces.set(name, info)
+  }
+  let vendorFiles: string[] | undefined
+  const readVendorFile = (() => {
+    const cache = new Map<string, string>()
+    return (file: string): string => {
+      const cached = cache.get(file)
+      if (cached !== undefined) return cached
+      const text = readFileSync(file, 'utf8')
+      cache.set(file, text)
+      return text
+    }
+  })()
+  const listVendorFiles = (): readonly string[] => {
+    if (vendorFiles !== undefined) return vendorFiles
+    const out: string[] = []
+    const walk = (dir: string): void => {
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        if (entry.name === 'node_modules' || entry.name === 'lib' || entry.name === 'dist') continue
+        const full = join(dir, entry.name)
+        if (entry.isDirectory()) walk(full)
+        else if (entry.name.endsWith('.ts') || entry.name.endsWith('.tsx')) out.push(full)
+      }
+    }
+    walk(join(root, 'vendor/dsh/packages'))
+    vendorFiles = out
+    return out
+  }
+  const findDeclarationText = (name: string): string | undefined => {
+    const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    const re = new RegExp(`^export (?:interface|type) ${escaped}\\b`, 'm')
+    for (const file of listVendorFiles()) {
+      const text = readVendorFile(file)
+      if (re.test(text)) return `${text}\n/*__file:${file}*/`
+    }
+    return undefined
+  }
+  const fieldsForAliasName = (name: string, extraText?: string): string[] => {
+    const local = extraText === undefined ? undefined : parseInterfacesFromText(extraText)
+    const localFields = local === undefined ? [] : collectInterfaceFields(name, local)
+    if (localFields.length > 0) return localFields
+    const globalFields = collectInterfaceFields(name, globalInterfaces)
+    if (globalFields.length > 0) return globalFields
+    const text = findDeclarationText(name)
+    if (text === undefined) return []
+    const parsed = parseInterfacesFromText(text)
+    const direct = collectInterfaceFields(name, parsed)
+    if (direct.length > 0) return direct
+    const aliasLine = new RegExp(`^export type ${name} = (.+)$`, 'm').exec(text)?.[1]?.trim()
+    if (aliasLine === undefined) return []
+    const names = aliasLine.split('|').map(part => part.trim()).filter(part => /^[A-Za-z_][A-Za-z0-9_]*$/.test(part))
+    if (names.length === 0) return []
+    const branchSets = names.map(branch => collectInterfaceFields(branch, parsed)).filter(fields => fields.length > 0)
+    if (branchSets.length === 0) return []
+    return (branchSets[0] ?? []).filter(field => branchSets.every(fields => fields.includes(field)))
+  }
+  for (const [, pkg, body] of blocks) {
     if (pkg === undefined || body === undefined) continue
     const fence = /```ts config-catalog\n([\s\S]*?)```/.exec(body)
     if (fence?.[1] === undefined) continue
-    const interfaces = new Map<string, ParsedInterface>()
-    const ifaceRe = /^export interface ([A-Za-z_][A-Za-z0-9_]*)(?:\s+extends\s+([^{]+))?\s*\{\n?([\s\S]*?)^\}/gm
-    for (const [, name, ext, inner] of fence[1].matchAll(ifaceRe)) {
-      if (name === undefined || inner === undefined) continue
-      const required: string[] = []
-      for (const line of inner.split('\n')) {
-        const m = /^ {2}(?:readonly\s+)?([A-Za-z_][A-Za-z0-9_]*):/.exec(line)
-        if (m?.[1] !== undefined) required.push(m[1])
+    const interfaces = parseInterfacesFromText(fence[1])
+    let rawRequired = collectInterfaceFields('Config', interfaces)
+    if (rawRequired.length === 0) {
+      const typeAlias = /^export type Config = (.+)$/m.exec(fence[1])?.[1]?.trim()
+      if (typeAlias !== undefined && /^[A-Za-z_][A-Za-z0-9_]*(?:\s*\|\s*[A-Za-z_][A-Za-z0-9_]*)*$/.test(typeAlias)) {
+        const names = typeAlias.split('|').map(part => part.trim()).filter(part => part !== '')
+        const sets = names.map(name => fieldsForAliasName(name, fence[1])).filter(fields => fields.length > 0)
+        if (sets.length > 0) rawRequired = (sets[0] ?? []).filter(field => sets.every(fields => fields.includes(field)))
       }
-      const parents = ext === undefined ? [] : splitTopLevelCommas(ext)
-      interfaces.set(name, { required, parents })
     }
-    const collect = (name: string, seen = new Set<string>()): string[] => {
-      if (seen.has(name)) return []
-      seen.add(name)
-      const info = interfaces.get(name)
-      if (info === undefined) return []
-      const fields = [...info.required]
-      for (const parent of info.parents) {
-        const simple = /^([A-Za-z_][A-Za-z0-9_]*)$/.exec(parent)?.[1]
-        if (simple !== undefined) {
-          fields.push(...collect(simple, seen))
-          continue
-        }
-        const omit = /^Omit<([A-Za-z_][A-Za-z0-9_]*),\s*([^>]+)>$/.exec(parent)
-        if (omit?.[1] !== undefined && omit[2] !== undefined) {
-          const omitted = new Set([...omit[2].matchAll(/['"]([^'"]+)['"]/g)].map(m => m[1]))
-          fields.push(...collect(omit[1], seen).filter(field => !omitted.has(field)))
-        }
-      }
-      return [...new Set(fields)]
-    }
-    const rawRequired = collect('Config')
-    if (rawRequired.length === 0) continue
     const sourceRel = /- `source`: \[`([^`]+)`\]/.exec(body)?.[1]
-    const defaulted = sourceRel === undefined
-      ? new Set<string>()
-      : defaultedFieldsFromSource(join(root, 'vendor/dsh', sourceRel))
+    const sourcePath = sourceRel === undefined ? undefined : join(root, 'vendor/dsh', sourceRel)
+    if (rawRequired.length === 0 && sourcePath !== undefined && existsSync(sourcePath)) {
+      rawRequired = requiredFieldsFromSchemaSource(readVendorFile(sourcePath))
+    }
+    const defaulted = sourcePath === undefined ? new Set<string>() : defaultedFieldsFromSource(sourcePath)
     const strictRequired = rawRequired.filter(field => !defaulted.has(field))
     if (strictRequired.length > 0) requiredByPkg.set(pkg, strictRequired)
   }
   return requiredByPkg
 }
 
-function collectInsertRows(operations: unknown): ReturnType<typeof flattenCordisRows> {
+function collectPatchRows(operations: unknown): ReturnType<typeof flattenCordisRows> {
   if (!Array.isArray(operations)) return []
   const inserts = operations.filter((item): item is { readonly insert: unknown[] } => (
     item !== null && typeof item === 'object' && 'insert' in item && Array.isArray((item as { insert?: unknown }).insert)
   ))
-  return flattenCordisRows(inserts)
+  const replacements = operations.filter((item): item is Exclude<ReturnType<typeof flattenCordisRows>[number], undefined> => (
+    item !== null && typeof item === 'object' && !('insert' in item)
+  ))
+  return [...replacements, ...flattenCordisRows(inserts)]
 }
 
 export function run({ root, ok, fail }: GateContext): void {
@@ -128,10 +238,18 @@ export function run({ root, ok, fail }: GateContext): void {
     return
   }
 
+  const presetsRoot = join(root, 'packages/company-pack/presets')
+  const discovered = existsSync(presetsRoot)
+    ? readdirSync(presetsRoot, { withFileTypes: true })
+      .filter(entry => entry.isDirectory() && existsSync(join(presetsRoot, entry.name, 'agent.cordis.yml')))
+      .map(entry => entry.name)
+      .sort()
+    : []
+  const presetIds = [...new Set([...roles, ...supportPresets, ...discovered])]
   const targets: Array<{ readonly label: string; readonly file: string; readonly insertOnly: boolean }> = [
-    ...[...roles, ...supportPresets].map(id => ({
+    ...presetIds.map(id => ({
       label: id,
-      file: join(root, 'packages/company-pack/presets', id, 'agent.cordis.yml'),
+      file: join(presetsRoot, id, 'agent.cordis.yml'),
       insertOnly: false,
     })),
     {
@@ -155,7 +273,7 @@ export function run({ root, ok, fail }: GateContext): void {
       fail('preset-required-config', `${target.label} YAML 解析失败：${error instanceof Error ? error.message : String(error)}`)
       return
     }
-    const rows = target.insertOnly ? collectInsertRows(parsed) : flattenCordisRows(parsed)
+    const rows = target.insertOnly ? collectPatchRows(parsed) : flattenCordisRows(parsed)
     for (const row of rows) {
       if (typeof row.name !== 'string' || row.disabled === true) continue
       const required = presetRequired.get(row.name)

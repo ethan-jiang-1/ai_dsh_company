@@ -1053,6 +1053,18 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     window: 'none',
   })
   const primaryId = primarySession?.id
+  // BUG-864：Bucket 3 同事建议必须由 viewerSeats.self 对应本地席位会话采纳/拒绝。
+  const selfSessionId = useMemo(() => {
+    const self = viewerSeats.self
+    if (self === undefined) return undefined
+    const matches = rawSummaryList.filter((row) => {
+      const rootId = resolveRootSessionId(byId, row.id, projectionsBySession)
+      if (rootId !== String(row.id)) return false
+      const preset = projectionsBySession[row.id]?.values.agentPreset ?? row.projectionValues?.agentPreset
+      return preset === self
+    })
+    return (matches.find(row => row.cwd === primaryCwd) ?? matches[0])?.id
+  }, [byId, primaryCwd, projectionsBySession, rawSummaryList, viewerSeats.self])
   const effectiveHqSessionId = (primaryId ?? 'hq-none') as SessionId
   // 轻量规矩摘要加载器：仅扫 `cultivation/records`（零 6 路 journal RPC），同步驱动规矩库与高管规矩数。
   // 2026-12-09：高管班子卡墙搬到 cultivation 页后，生效规矩数在该页展示；overview 不再消费这份摘要。
@@ -1101,6 +1113,12 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
       window.removeEventListener('focus', onChanged)
     }
   }, [])
+  useEffect(() => {
+    if (viewerSeats.mode !== 'multi-node' || primaryId === undefined) return
+    setInterfaceRefreshTick(v => v + 1)
+    const timer = setInterval(() => { setInterfaceRefreshTick(v => v + 1) }, 5000)
+    return () => { clearInterval(timer) }
+  }, [primaryId, section, viewerSeats.mode])
   useEffect(() => {
     if (viewerSeats.mode !== 'multi-node' || primaryId === undefined || readWorkspaceFile === undefined) {
       setInterfaceCards({})
@@ -1455,6 +1473,10 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
         kind: item.kind,
         jumpTo: item.jumpTo,
         detail: formatAttentionWhat(item, t),
+        ...(item.id === undefined ? {} : { id: item.id }),
+        ...(item.callId === undefined ? {} : { callId: item.callId }),
+        ...(item.eventKey === undefined ? {} : { eventKey: item.eventKey }),
+        ...(item.targetSession === undefined ? {} : { targetSession: item.targetSession }),
       })),
       inbox: collaborationInbox,
     }),
@@ -1463,15 +1485,16 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
   const runBucketAction = useCallback(async (
     key: string,
     command: string,
+    targetSessionId: SessionId | undefined = primaryId,
   ): Promise<Awaited<ReturnType<ReturnType<typeof cultivationActions>['run']>> | undefined> => {
-    if (!primaryId || bucketBusyRef.current || bucketBusyKey !== null) return undefined
+    if (!targetSessionId || bucketBusyRef.current || bucketBusyKey !== null) return undefined
     const capturedScope = charterScopeKey
     bucketBusyRef.current = true
     setBucketBusyKey(key)
     setBucketFeedback(null)
     let outcome: Awaited<ReturnType<ReturnType<typeof cultivationActions>['run']>>
     try {
-      outcome = await cultivationActions(primaryId).run(command)
+      outcome = await cultivationActions(targetSessionId).run(command)
     } finally {
       if (mountedRef.current && activeScopeRef.current === capturedScope) {
         bucketBusyRef.current = false
@@ -1497,20 +1520,30 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     setInterfaceRefreshTick(v => v + 1)
   }, [bucketBusyKey, correctionDraft, primaryId, runBucketAction, t])
   const handleSuggestionAdopt = useCallback(async (recordId: string): Promise<void> => {
-    const outcome = await runBucketAction(`adopt:${recordId}`, adoptLine(recordId))
+    const targetSessionId = viewerSeats.mode === 'multi-node' ? selfSessionId : primaryId
+    if (targetSessionId === undefined) {
+      setBucketFeedback(t('toast.cultivationNeedSession'))
+      return
+    }
+    const outcome = await runBucketAction(`adopt:${recordId}`, adoptLine(recordId), targetSessionId)
     if (outcome === undefined) return
     setBucketFeedback(outcome.text)
     if (outcome.ok) setInterfaceRefreshTick(v => v + 1)
-  }, [runBucketAction])
+  }, [primaryId, runBucketAction, selfSessionId, t, viewerSeats.mode])
   const handleSuggestionReject = useCallback(async (recordId: string): Promise<void> => {
-    if (!primaryId || bucketBusyRef.current || bucketBusyKey !== null) return
+    if (bucketBusyRef.current || bucketBusyKey !== null) return
+    const targetSessionId = viewerSeats.mode === 'multi-node' ? selfSessionId : primaryId
+    if (targetSessionId === undefined) {
+      setBucketFeedback(t('toast.cultivationNeedSession'))
+      return
+    }
     const lang = t('meta.language') === 'en' ? 'en' : 'zh'
     const draft = rejectLine(recordId, rejectDraft, lang)
     if (!draft.ok) {
       setBucketFeedback(draft.problem.message)
       return
     }
-    const outcome = await runBucketAction(`reject:${recordId}`, draft.line)
+    const outcome = await runBucketAction(`reject:${recordId}`, draft.line, targetSessionId)
     if (outcome === undefined) return
     if (!outcome.ok) {
       setBucketFeedback(outcome.text)
@@ -1519,7 +1552,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     setRejectingSuggestionId(null)
     setRejectDraft('')
     setInterfaceRefreshTick(v => v + 1)
-  }, [bucketBusyKey, primaryId, rejectDraft, runBucketAction, t])
+  }, [bucketBusyKey, primaryId, rejectDraft, runBucketAction, selfSessionId, t, viewerSeats.mode])
   const handleRequestSignoff = useCallback(async (roleId: RoleId): Promise<void> => {
     if (!primaryId || bucketBusyRef.current || bucketBusyKey !== null) return
     const line = signoffLineDraft.trim()
@@ -1807,7 +1840,17 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                                       <Button
                                         size="sm"
                                         variant="ghost"
-                                        onClick={() => { openSession(item.dutySessionId as SessionId) }}
+                                        onClick={() => {
+                                          openSession(resolveAttentionOpenTarget(
+                                            {
+                                              jumpTo: item.dutySessionId,
+                                              ...(item.targetSession === undefined ? {} : { targetSession: item.targetSession }),
+                                            },
+                                            byId,
+                                            projectionsBySession,
+                                            primaryId,
+                                          ))
+                                        }}
                                       >
                                         {t('hq.openSession')}
                                       </Button>

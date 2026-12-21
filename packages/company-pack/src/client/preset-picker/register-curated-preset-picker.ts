@@ -217,7 +217,7 @@ export function registerCuratedPresetPicker(
     // Refresh curated stores when Settings update or connection resets.
     scoped.effect(() => {
       const refresh = (): void => {
-        void settingsController.load()
+        void settingsController.load({ force: true })
         void unboundSeat.load()
         for (const seat of activeSeats) {
           void seat.load()

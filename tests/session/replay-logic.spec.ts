@@ -256,3 +256,13 @@ describe('replay temp path normalization · 不碰 cwd 字段', () => {
       .toEqual(['content: .dsh-company/bundle.json'])
   })
 })
+
+
+// 负例留证 2026-12-21：BUG-867 —— 空会话数组/缺失实际会话曾被 judgeReplaySessions 放行。
+describe('BUG-867：replay 空/缺会话 fail-closed', () => {
+  it('BUG-867：双空、缺实际会话都报 difference', () => {
+    expect(judgeReplaySessions([], [[{ type: 'turn/end' }]], 'full').length).toBeGreaterThan(0)
+    expect(judgeReplaySessions([[{ type: 'turn/end' }]], [], 'presence').length).toBeGreaterThan(0)
+    expect(judgeReplaySessions([], [], 'full').length).toBeGreaterThan(0)
+  })
+})

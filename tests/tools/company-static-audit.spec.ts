@@ -1275,3 +1275,17 @@ describe('company-static-audit · R3 no-unknown-casts / R6a entry exports / R6b 
     }
   })
 })
+
+
+// 负例留证 2026-12-21：BUG-867 —— R5 只看字符串字面量 fetch、只查静态 import，模板/动态 import 漏过。
+describe('BUG-867：R5 模板 API 路径与动态 fs import', () => {
+  it('BUG-867：模板 fetch 根路径与 import(node:fs) 都判红', () => {
+    const tpl = runVirtual('packages/company-pack/src/client/bad-template-api.ts',
+      'export async function load(id: string) { await fetch(`/api/sessions/${id}`) }')
+    expect(tpl.violations.filter(v => v.rule === 'R5:no-client-root-api-path')).toHaveLength(1)
+    const dyn = runVirtual('packages/company-pack/src/host/bad-dynamic-fs.ts',
+      'export async function read() { return import("node:fs") }',
+      { baselines: { hostDirectFsAllowlist: ['packages/company-pack/src/host/fs/safe-file.ts'], frozenHeaderReadAllowlist: {} } })
+    expect(dyn.violations.filter(v => v.rule === 'R5:host-direct-fs')).toHaveLength(1)
+  })
+})

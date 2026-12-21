@@ -589,10 +589,12 @@ export function planPrePush(paths: readonly string[]): PrePushPlan {
       continue
     }
     if (path.startsWith('tests/checks/')) {
+      stepSet.add('typecheck')
+      stepSet.add('lint')
       stepSet.add('test:checks')
       continue
     }
-    if (path.startsWith('tests/') && path.endsWith('.spec.ts')) {
+    if (path.startsWith('tests/') && /\.spec\.tsx?$/.test(path)) {
       stepSet.add('typecheck')
       stepSet.add('lint')
       stepSet.add('test:spec')
@@ -674,6 +676,7 @@ export function planPrePush(paths: readonly string[]): PrePushPlan {
       continue
     }
     if (path.startsWith('probes/') && !path.endsWith('.md')) {
+      stepSet.add('typecheck')
       stepSet.add('lint')
       stepSet.add('test:spec')
       targetedSpecs.add('tests/repo/structure/entry-import-graph.spec.ts')

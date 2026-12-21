@@ -147,7 +147,20 @@ export function bugGuards(root: string): Map<string, string[]> {
     const rel = relative(root, path)
     const lines = readFileSync(path, 'utf8').split('\n')
     for (const line of lines) {
-      if (!/\b(?:it|test|describe)(?:\.each\([^)]*\))?\s*\(/.test(line)) continue
+      if (/^\s*(?:\/\/|\*)/.test(line)) continue
+      const call = /\b(?:it|test|describe)(?:\.each\([^)]*\))?\s*\(/.exec(line)
+      if (call === null) continue
+      // A guard declaration is code, not a quoted example inside a fixture builder: skip when
+      // the matched call sits inside a string/template literal (BUG-867 scanner alignment).
+      const prefix = line.slice(0, call.index)
+      let quotes = 0
+      let escaped = false
+      for (const ch of prefix) {
+        if (escaped) { escaped = false; continue }
+        if (ch === '\\') { escaped = true; continue }
+        if (ch === "'" || ch === '"' || ch === '`') quotes += 1
+      }
+      if (quotes % 2 === 1) continue
       for (const match of line.matchAll(/BUG-(\d{3,})(?!\d)/g)) {
         const id = String(Number(match[1])).padStart(3, '0')
         let files = byId.get(id)

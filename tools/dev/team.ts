@@ -17,7 +17,7 @@ import {
   TEAM_DEFAULT_ROLES,
   teamChildEnvironment,
   teamCollaboration,
-  teamLauncherCommandMatches,
+  teamLauncherCommandBaseMatches,
   teamNodeLayout,
   teamNodePresetPatch,
   type TeamHubConfig,
@@ -332,7 +332,7 @@ function processAlive(pid: number): boolean {
 
 function launcherOwnsBase(pid: number, base: string): boolean {
   const ps = spawnSync('ps', ['-p', String(pid), '-o', 'command='], { encoding: 'utf8' })
-  if (ps.status === 0 && teamLauncherCommandMatches(ps.stdout)) return true
+  if (ps.status === 0 && teamLauncherCommandBaseMatches(ps.stdout, base, join(ROOT, 'runtime/e2e/team-sim'))) return true
   const lsof = spawnSync('lsof', ['-p', String(pid), '-Fn'], { encoding: 'utf8' })
   if (lsof.status === 0) {
     const prefix = `${base}/`
@@ -341,10 +341,38 @@ function launcherOwnsBase(pid: number, base: string): boolean {
   return false
 }
 
+function teamNodeProcessMatches(pid: number, port: number): boolean {
+  const ps = spawnSync('ps', ['-p', String(pid), '-o', 'command='], { encoding: 'utf8' })
+  if (ps.status !== 0) return false
+  const command = ps.stdout
+  return /(?:^|[\\/])vendor[\\/]dsh[\\/]apps[\\/]cli[\\/]src[\\/]bin\.ts(?:\s|$)/u.test(command)
+    && new RegExp(`(?:^|\\s)--port\\s+${String(port)}(?:\\s|$)`, 'u').test(command)
+}
+
+async function stopOrphanTeamNodes(manifestText: string): Promise<void> {
+  let parsed: { readonly nodes?: readonly { readonly pid?: unknown; readonly port?: unknown }[] }
+  try {
+    parsed = JSON.parse(manifestText) as typeof parsed
+  } catch {
+    return
+  }
+  for (const node of parsed.nodes ?? []) {
+    const pid = node.pid
+    const port = node.port
+    if (typeof pid !== 'number' || typeof port !== 'number' || !processAlive(pid)) continue
+    if (!teamNodeProcessMatches(pid, port)) continue
+    try { process.kill(pid, 'SIGTERM') } catch { /* intentional-fallback: already exited */ }
+    const deadline = Date.now() + 2_000
+    while (Date.now() < deadline && processAlive(pid)) await new Promise(resolveSleep => setTimeout(resolveSleep, 100))
+    if (processAlive(pid)) { try { process.kill(pid, 'SIGKILL') } catch { /* intentional-fallback: already exited */ } }
+  }
+}
+
 async function stopPreviousTeam(base: string): Promise<void> {
   const manifestPath = join(base, 'team.json')
   if (!existsSync(manifestPath)) return
-  const decision = decidePreviousTeamAction(readFileSync(manifestPath, 'utf8'), {
+  const manifestText = readFileSync(manifestPath, 'utf8')
+  const decision = decidePreviousTeamAction(manifestText, {
     isAlive: processAlive,
     ownsBase: pid => launcherOwnsBase(pid, base),
     selfPid: process.pid,
@@ -352,6 +380,7 @@ async function stopPreviousTeam(base: string): Promise<void> {
   if (decision.action === 'skip') {
     if (decision.reason === 'not-running') {
       console.log(`dev:team: stale team.json pid=${decision.pid} is not running; continuing`)
+      await stopOrphanTeamNodes(manifestText)
     }
     return
   }
@@ -371,6 +400,7 @@ async function stopPreviousTeam(base: string): Promise<void> {
   }
   if (processAlive(pid)) throw new Error(`--restart: previous launcher pid ${pid} did not exit`)
   await new Promise(resolveSleep => setTimeout(resolveSleep, 300))
+  await stopOrphanTeamNodes(manifestText)
 }
 
 async function main(): Promise<void> {
@@ -454,17 +484,17 @@ async function main(): Promise<void> {
   })
   console.log(`TEAM_READY ${manifestPath}`)
   let stopping = false
-  const stop = (code: number): void => {
+  const stop = async (code: number): Promise<void> => {
     if (stopping) return
     stopping = true
     for (const entry of running) entry.child.kill('SIGTERM')
-    if (hubServer !== undefined) void hubServer.close()
-    hubStore?.close()
     const force = setTimeout(() => {
       for (const entry of running) entry.child.kill('SIGKILL')
       process.exit(code)
     }, 10_000)
     force.unref()
+    if (hubServer !== undefined) await hubServer.close()
+    hubStore?.close()
     let remaining = running.length
     for (const entry of running) {
       entry.child.once('close', () => {
@@ -474,13 +504,13 @@ async function main(): Promise<void> {
       })
     }
   }
-  process.on('SIGINT', () => { stop(0) })
-  process.on('SIGTERM', () => { stop(0) })
+  process.on('SIGINT', () => { void stop(0) })
+  process.on('SIGTERM', () => { void stop(0) })
   for (const entry of running) {
     entry.child.once('exit', (code, signal) => {
       if (!stopping) {
         console.error(`dev:team: ${entry.node.role} exited (${String(code ?? signal)}); see ${entry.node.logFile}`)
-        stop(1)
+        void stop(1)
       }
     })
   }

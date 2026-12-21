@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { errorMessage } from '../core/window-contract.ts'
 
 export interface PinUpdate {
@@ -81,8 +81,16 @@ export async function pinTransaction({
       if (!same(read(entry.path), entry.before)) throw new Error(`concurrent metadata edit; refusing publish: ${entry.path}`)
     }
     for (const entry of entries) {
-      entry.applied = true
-      writeFileSync(entry.path, entry.after)
+      const temporary = `${entry.path}.pin-tmp-${String(process.pid)}-${String(Date.now())}`
+      try {
+        writeFileSync(temporary, entry.after)
+        renameSync(temporary, entry.path)
+        // BUG-866: mark ownership only after the atomic rename succeeded.
+        entry.applied = true
+      } catch (error) {
+        rmSync(temporary, { force: true })
+        throw error
+      }
     }
   }
   try {

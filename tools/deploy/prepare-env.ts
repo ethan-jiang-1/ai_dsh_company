@@ -22,12 +22,16 @@ function deepSeekKey(): string {
   if (typeof fromEnv === 'string' && fromEnv.trim() !== '') return fromEnv.trim()
   const credentials = join(ROOT, 'runtime/harness-home/.credentials.yaml')
   if (!existsSync(credentials)) return ''
-  const parsed = parse(readFileSync(credentials, 'utf8')) as { readonly refs?: { readonly DEEPSEEK_API_KEY?: unknown } }
+  const parsed = parse(readFileSync(credentials, 'utf8')) as { readonly refs?: { readonly DEEPSEEK_API_KEY?: unknown } } | null
+  if (parsed === null || typeof parsed !== 'object') return ''
   const value = parsed.refs?.DEEPSEEK_API_KEY
   return typeof value === 'string' ? value.trim() : ''
 }
 
 const out = resolve(argValue('out') ?? join(ROOT, 'runtime/deploy/s4-local.env'))
+if (existsSync(out) && !process.argv.includes('--force')) {
+  throw new Error(`refusing to overwrite existing env file: ${out} (use --force or rotate-seat-tokens.ts)`)
+}
 const token = (): string => randomBytes(32).toString('hex')
 const key = deepSeekKey()
 const lines = [

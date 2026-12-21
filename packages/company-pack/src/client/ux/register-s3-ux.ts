@@ -26,7 +26,7 @@ import type { RoleId } from '../../lib/shared/role-copy.ts'
 import { asSessionPageFace, type AttentionOpenTarget } from '../contract/attention-history.ts'
 import type { AttentionRegistry } from '../contract/attention-registry.ts'
 import { makeContextWiring } from '../contract/context-wiring.ts'
-import { archivedSessionIdsFromContext, pickCompanySessionTarget, resolveRootSessionId } from '../contract/workspace-text.ts'
+import { archivedSessionIdsFromContext, pickCompanySessionTarget, resolveRootSessionId, safeCompanyWorkspaceId } from '../contract/workspace-text.ts'
 import { openOnSessionSurface } from '../contract/sidebar-right-guard.ts'
 import { createCompanyToastSource, type CompanyToastSource } from './company-toast.tsx'
 import type { InlineCoachingRequest, InlineCoachingStore } from './inline-coaching-overlay.tsx'
@@ -204,13 +204,14 @@ export function registerWaveS3Ux(ctx: ClientContext, deps: WaveS3Deps): WaveS3Ha
             startRoleSession: (roleId: RoleId, workspaceId?: string) => {
               // BUG-565：零工作区时 startSession(undefined) 会静默清空主视图——先给出可读引导，留在 HQ。
               const items = workspaceItemsOf(scoped)
-              if (workspaceId === undefined && items !== undefined && items.length === 0) {
+              const safeWorkspaceId = safeCompanyWorkspaceId(items, workspaceId)
+              if (safeWorkspaceId === undefined) {
                 toastSource.notify(t('toast.roleSessionNeedWorkspace'))
                 return
               }
               scoped.layout.selectPanel(null)
               scoped.uiWorkspace.startSession(
-                workspaceId as Parameters<typeof scoped.uiWorkspace.startSession>[0],
+                safeWorkspaceId as Parameters<typeof scoped.uiWorkspace.startSession>[0],
                 { agentPreset: roleId },
               )
             },
@@ -250,13 +251,14 @@ export function registerWaveS3Ux(ctx: ClientContext, deps: WaveS3Deps): WaveS3Ha
               // BUG-566：与 startRoleSession 同口径——零工作区时先引导，不先关 HQ 再静默失败；
               // 同时透传 options.workspaceId，避免异盘停留时在错误工作区启动 Day 0 / 底牌更新。
               const items = workspaceItemsOf(scoped)
-              if (options?.workspaceId === undefined && items !== undefined && items.length === 0) {
+              const safeWorkspaceId = safeCompanyWorkspaceId(items, options?.workspaceId)
+              if (safeWorkspaceId === undefined) {
                 toastSource.notify(t('toast.roleSessionNeedWorkspace'))
                 return 'no-workspace' as const
               }
               scoped.layout.selectPanel(null)
               scoped.uiWorkspace.startSession(
-                options?.workspaceId as Parameters<typeof scoped.uiWorkspace.startSession>[0],
+                safeWorkspaceId as Parameters<typeof scoped.uiWorkspace.startSession>[0],
                 { agentPreset: roleId, prompt, whenDraftExists: 'replace' },
               )
               return 'started' as const

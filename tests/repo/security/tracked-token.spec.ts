@@ -31,3 +31,18 @@ describe('tracked-token 纯逻辑', () => {
     ])
   })
 })
+
+
+// 负例留证 2026-12-21：BUG-848 —— tracked-token 只认 ?token=，漏 Basic-auth URL 与 api_key/access_token 查询。
+describe('BUG-848：URL/认证形状 token 扫描', () => {
+  it('BUG-848：?api_key / ?access_token / userinfo 命中', () => {
+    const v = 'Ab9xK2mQ7pR4tY8w' + 'Zn3L5vC6bN1sD0fG'
+    for (const url of [
+      `https://hub.example.invalid/?api_key=${v}`,
+      `https://hub.example.invalid/?access_token=${v}`,
+      `https://admin:${v}@hub.example.invalid/api`,
+    ]) {
+      expect(findTokenUrls(url).length, url).toBeGreaterThanOrEqual(1)
+    }
+  })
+})

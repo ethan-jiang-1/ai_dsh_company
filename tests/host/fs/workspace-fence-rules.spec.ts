@@ -425,7 +425,7 @@ describe('公司角色的工作区读围栏（判据）', () => {
 })
 
 
-// 负例留证 2026-12-21：BUG-833 / 834 / 835 / 853 —— 大写段、宿主审计目录、诱饵别名与 Playwright 自动写点。
+// 负例留证 2026-12-21：BUG-833 / 834 / 835 / 853 —— 大写段、宿主审计目录、诱饵别名与浏览器自动写点。
 describe('BUG-833/834/835/853：跨平台路径、权威目录与默认 cwd 防线', () => {
   it('BUG-833：大写 .DSH-COMPANY 仍按公司段处理，darwin/win32 路径键折叠大小写', () => {
     expect(hasCompanySegment('/tmp/other/.DSH-COMPANY/kb/company.md')).toBe(true)
@@ -449,7 +449,7 @@ describe('BUG-833/834/835/853：跨平台路径、权威目录与默认 cwd 防�
     expect(fenceVerdict({ ...base, tool: 'write', args: { file_path: '.dsh-company/deliverables/d1/drafts/cfo.md', content: 'ok' } }).kind).toBe('allow')
   })
 
-  it('BUG-835：glob / Playwright 诱饵别名不能跳过默认 cwd 校验，权威键缺失时仍拒绝盘外 cwd', () => {
+  it('BUG-835：glob / 浏览器诱饵别名不能跳过默认 cwd 校验，权威键缺失时仍拒绝盘外 cwd', () => {
     const anchored = { ...base, anchorRoot: ws, cwd: other, allowedRoots: [] } as const
     expect(fenceVerdict({ ...anchored, tool: 'glob', args: { pattern: '**/*', file_path: ws } }).kind).toBe('deny')
     expect(fenceVerdict({ ...anchored, tool: 'grep', args: { pattern: 'x', file_path: ws } }).kind).toBe('deny')

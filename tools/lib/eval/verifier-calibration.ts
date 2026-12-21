@@ -223,12 +223,15 @@ export type VerifierVerdict = 'pass' | 'fail' | 'unverified'
  */
 export function parseVerifierVerdictText(assistantText: unknown): VerifierVerdict {
   const text = unknownText(assistantText)
-  const matches = [...text.matchAll(/^(?:#{1,6}\s*)?\*{0,2}Verdict\s*[:：]\s*\*{0,2}\s*(pass|fail|unverified)\b/gim)]
+  // BUG-850：只认顶层结构（Markdown 标题或整行粗体），正文/发现栏引用不算；多值冲突 fail-closed。
+  const matches = [...text.matchAll(
+    /^(?:#{1,6}\s*\*{0,2}|\*{2})Verdict\s*[:：]\s*\*{0,2}\s*(pass|fail|unverified)\b[^\n]*$/gim,
+  )]
   if (matches.length === 0) return 'unverified'
-  const lastMatch = matches[matches.length - 1]
-  const last = (lastMatch?.[1] ?? '').toLowerCase()
-  if (last === 'pass' || last === 'fail') return last
-  return 'unverified'
+  const values = new Set(matches.map(match => (match[1] ?? '').toLowerCase()))
+  if (values.size !== 1) return 'unverified'
+  const only = [...values][0]
+  return only === 'pass' || only === 'fail' ? only : 'unverified'
 }
 
 function normalizePredictedVerdict(raw: unknown): VerifierVerdict {

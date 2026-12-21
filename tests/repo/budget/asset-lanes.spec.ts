@@ -264,3 +264,17 @@ describe('资产 lane 注册表（空间完备）', () => {
     expect(routed.targetedSpecs).toContain('tests/repo/budget/debt-ceiling.spec.ts')
   })
 })
+
+
+// 负例留证 2026-12-21：BUG-867 —— probes/tests:checks 漏 typecheck/lint，.spec.tsx 被当普通文件。
+describe('BUG-867：pre-push 计划补齐 typecheck/lint 与 .spec.tsx', () => {
+  it('BUG-867：probes 与 tests/checks 都含 typecheck/lint，spec.tsx 走 spec 路径', () => {
+    expect(planPrePush(['probes/analyze/diagnose-probe.ts']).steps).toContain('typecheck')
+    const checkSteps = planPrePush(['tests/checks/fix-evidence.test.ts']).steps
+    expect(checkSteps).toContain('typecheck')
+    expect(checkSteps).toContain('lint')
+    const tsxSteps = planPrePush(['tests/client/ui/sample.spec.tsx']).steps
+    expect(tsxSteps).toContain('typecheck')
+    expect(tsxSteps).toContain('test:spec')
+  })
+})

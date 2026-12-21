@@ -13,6 +13,7 @@
 import { spawn, spawnSync, type SpawnSyncOptionsWithBufferEncoding } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import {
+  chmodSync,
   createWriteStream,
   existsSync,
   lstatSync,
@@ -333,7 +334,8 @@ const logDir = join(root, 'runtime/web-logs')
 mkdirSync(logDir, { recursive: true })
 const stamp = new Date().toISOString().replace(/[:.]/g, '-')
 const logPath = join(logDir, `company-${stamp}.log`)
-const logStream = createWriteStream(logPath, { flags: 'a' })
+const logStream = createWriteStream(logPath, { flags: 'a', mode: 0o600 })
+chmodSync(logPath, 0o600)
 console.log(`company(dev): 启动日志 → ${logPath}（含运行输出，token 已脱敏；勿提交）`)
 const child = spawn(process.execPath, [cli, '--profile', 'company', ...launcherArgs, '--', ...childArgs], {
   cwd: workspace,
@@ -355,11 +357,25 @@ const removeOwnLedger = (): void => {
 for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) {
   process.on(signal, () => { try { child.kill(signal) } catch { /* 子进程已退出 */ } })
 }
-const tee = (stream: Readable, target: NodeJS.WriteStream, sink: NodeJS.WritableStream): void => {
+const logBuffers: { stdout: string; stderr: string } = { stdout: '', stderr: '' }
+const flushLog = (stream: 'stdout' | 'stderr'): void => {
+  const rest = logBuffers[stream]
+  logBuffers[stream] = ''
+  if (rest !== '') logStream.write(redactTokenUrls(rest))
+}
+const tee = (stream: Readable, target: NodeJS.WriteStream, streamName: 'stdout' | 'stderr'): void => {
   stream.on('data', (chunk: Buffer) => {
     target.write(chunk)
     const text = chunk.toString()
-    sink.write(redactTokenUrls(text))
+    // BUG-866: redact complete lines after buffering so a token URL split across chunks cannot leak.
+    const combined = logBuffers[streamName] + text
+    const lastNewline = combined.lastIndexOf('\n')
+    if (lastNewline >= 0) {
+      logStream.write(redactTokenUrls(combined.slice(0, lastNewline + 1)))
+      logBuffers[streamName] = combined.slice(lastNewline + 1)
+    } else {
+      logBuffers[streamName] = combined
+    }
     if (!ledgerRecorded && child.pid !== undefined) {
       bannerBuffer = `${bannerBuffer}${text}`.slice(-8_000)
       const banner = parseBanner(bannerBuffer)
@@ -378,16 +394,21 @@ const tee = (stream: Readable, target: NodeJS.WriteStream, sink: NodeJS.Writable
       }
     }
   })
+  stream.on('end', () => { flushLog(streamName) })
 }
-tee(child.stdout, process.stdout, logStream)
-tee(child.stderr, process.stderr, logStream)
+tee(child.stdout, process.stdout, 'stdout')
+tee(child.stderr, process.stderr, 'stderr')
 child.on('error', (error: Error) => {
   console.error(`company(dev): 子进程启动失败：${error.message}`)
+  flushLog('stdout')
+  flushLog('stderr')
   removeOwnLedger()
   logStream.end()
   process.exit(1)
 })
 child.on('close', (code: number | null) => {
+  flushLog('stdout')
+  flushLog('stderr')
   removeOwnLedger()
   logStream.end()
   process.exit(code ?? 1)

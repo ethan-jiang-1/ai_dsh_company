@@ -229,3 +229,34 @@ describe('Eval Wave 2 Slice 2B/2C: behavior eval cases, preflight & report assem
     })).toThrow(/Invalid baseline report/)
   })
 })
+
+
+// 负例留证 2026-12-21：BUG-850 —— dataset sha 漏 milestone.tool/allowStandalonePrd 等 Oracle 字段；baseline 不校验 sha/mode。
+describe('BUG-850：dataset sha 覆盖 Oracle 字段与基线锁版', () => {
+  it('BUG-850：改 milestone.tool / allowStandalonePrd 必须改 sha', () => {
+    const base = { case_id: 'c850', preset: 'ceo', prompt: 'p' }
+    const a = computeCasesDatasetSha([{ ...base, trajectorySpec: { allowStandalonePrd: false, milestones: [{ id: 'm', kind: 'tool', tool: 'read' }] } }])
+    const b = computeCasesDatasetSha([{ ...base, trajectorySpec: { allowStandalonePrd: false, milestones: [{ id: 'm', kind: 'tool', tool: 'write' }] } }])
+    const c = computeCasesDatasetSha([{ ...base, trajectorySpec: { allowStandalonePrd: true, milestones: [{ id: 'm', kind: 'tool', tool: 'read' }] } }])
+    expect(a).not.toBe(b)
+    expect(a).not.toBe(c)
+  })
+
+  it('BUG-850：baseline 的 eval_dataset_sha 或 mode 不一致即抛错', () => {
+    const cases = resolveBehaviorCases()
+    const triplet = { model_snapshot_id: 'deepseek-chat', pack_git_sha: '530f1072', eval_dataset_sha: computeCasesDatasetSha(cases) }
+    const preflight = runDatasetPreflightChecks(cases)
+    const trials = cases.flatMap(c => [0, 1, 2].map(trialIndex => ({
+      case_id: c.case_id, trialIndex, coreRedline: c.coreRedline, outcome: 1, firstAttemptSucceeded: true,
+      retryMasked: false, steps: 5, totalTokens: 500,
+    })))
+    const baseline = buildBehaviorEvalReport({ behaviorCases: cases, trials, preflight, triplet, repeat: 3, mode: 'mock' })
+    expect(() => buildBehaviorEvalReport({
+      behaviorCases: cases, trials, preflight, repeat: 3, mode: 'mock',
+      triplet: { ...triplet, eval_dataset_sha: 'bad-sha' }, baselineReport: baseline,
+    })).toThrow(/eval_dataset_sha/)
+    expect(() => buildBehaviorEvalReport({
+      behaviorCases: cases, trials, preflight, repeat: 3, mode: 'live', triplet, baselineReport: baseline,
+    })).toThrow(/mode mismatch/)
+  })
+})

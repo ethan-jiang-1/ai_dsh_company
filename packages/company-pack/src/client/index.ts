@@ -30,6 +30,8 @@ import { createMergedAttentionObservable, createSwitchableAttentionObservable, c
 import { asSessionPageFace } from './contract/attention-history.ts'
 import { installAttentionObservers } from './wiring/attention-observers.ts'
 import { createCompanyDataPlane, WORKSPACE_TEXT_PATHS } from './contract/company-data-plane.ts'
+import { createLeadLookup } from './contract/company-session-adapters.ts'
+import { CULTIVATION_CHANGED_EVENT } from './contract/cultivation-actions.ts'
 import { createCompanyIdentityStore, type CompanyIdentityStore } from './contract/company-identity.ts'
 import { attachLateWorkspacesSubscription, createViewerSeatsStore, type ViewerSeatsStore } from './contract/viewer-seats.ts'
 import { isUnknownArray } from '../lib/shared/guards.ts'
@@ -79,7 +81,7 @@ import { createDeliverablesFocusStore, type DeliverablesFocusStore } from './con
 import { openOnSessionSurface } from './contract/sidebar-right-guard.ts'
 import { sessionFileAddress } from '../lib/deliverables/deliverables-address.ts'
 import { createComposeIntentStore, type ComposeIntentStore } from './contract/compose-intent-store.ts'
-import { archivedSessionIdsFromContext, hasActiveCompanySession, pickCompanySessionTarget, resolveRootSessionId, type TargetSessionRowLike, type TargetWorkspacesSnapshotLike } from './contract/workspace-text.ts'
+import { archivedSessionIdsFromContext, hasActiveCompanySession, pickCompanySessionTarget, resolveRootSessionId, safeCompanyWorkspaceId, type TargetSessionRowLike, type TargetWorkspacesSnapshotLike } from './contract/workspace-text.ts'
 import { createCompanyToastSource, type CompanyToastSource } from './ux/company-toast.tsx'
 import { createInlineCoachingStore } from './ux/inline-coaching-overlay.tsx'
 import {
@@ -528,13 +530,14 @@ function registerWaveW2Showcase(
             item.sessionIds.includes(sessionId)
             || (rootSessionId !== undefined && item.sessionIds.includes(rootSessionId))
           ))?.workspaceId
-        if (workspaceId === undefined && wsSnapshot?.items !== undefined && wsSnapshot.items.length === 0) {
+        const safeWorkspaceId = safeCompanyWorkspaceId(wsSnapshot?.items, workspaceId)
+        if (safeWorkspaceId === undefined) {
           deps.toastSource.notify(ctx.locale.bind(COMPANY_NS)('toast.roleSessionNeedWorkspace'))
           return
         }
         returnToMain()
         scoped.uiWorkspace.startSession(
-          workspaceId as Parameters<typeof scoped.uiWorkspace.startSession>[0],
+          safeWorkspaceId as Parameters<typeof scoped.uiWorkspace.startSession>[0],
           { agentPreset: roleId },
         )
       },
@@ -890,6 +893,7 @@ function registerSidebarIdentity(ctx: ClientContext, identityStore: CompanyIdent
     const identityFiles = scoped.remote.workspaceFiles
     scoped.effect(() => {
       const list = scoped.sessions.list
+      const leadOf = createLeadLookup(sessions)
       let disposed = false
       const isDisposed = (): boolean => disposed
       let activeController: AbortController | null = null
@@ -919,7 +923,8 @@ function registerSidebarIdentity(ctx: ClientContext, identityStore: CompanyIdent
           }
           return
         }
-        const targetKey = `${target.id}:${target.cwd ?? ''}`
+        const leadId = leadOf(target.id)
+        const targetKey = `${String(leadId)}:${target.cwd ?? ''}`
         if (targetKey === lastTargetKey) return
         lastTargetKey = targetKey
         activeController?.abort()
@@ -927,26 +932,31 @@ function registerSidebarIdentity(ctx: ClientContext, identityStore: CompanyIdent
         activeController = controller
         void (async () => {
           const isAborted = (sig: { readonly aborted: boolean }): boolean => sig.aborted
+          const markFailed = (): void => {
+            if (!isDisposed() && !isAborted(controller.signal) && lastTargetKey === targetKey) lastTargetKey = null
+          }
           try {
-            const result = await identityFiles.read(target.id, RUN_BUNDLE_PATHS.company, { limit: 200 }, controller.signal)
+            const result = await identityFiles.read(leadId, RUN_BUNDLE_PATHS.company, { limit: 200 }, controller.signal)
             if (!isDisposed() && !isAborted(controller.signal)) {
-              identityStore.applyRead(result)
+              const applied = identityStore.applyRead(result)
+              if (!applied) markFailed()
             }
           } catch {
             // intentional-fallback: 品牌读不到就用出厂词标；不把装饰面错误升级成页面错误。
             if (!isDisposed() && !isAborted(controller.signal)) {
               identityStore.reset()
+              markFailed()
             }
           }
           try {
-            const seats = await identityFiles.read(target.id, RUN_BUNDLE_PATHS.collaboration, { limit: 500 }, controller.signal)
+            const seats = await identityFiles.read(leadId, RUN_BUNDLE_PATHS.collaboration, { limit: 500 }, controller.signal)
             if (!isDisposed() && !isAborted(controller.signal)) {
               if (seats.ok && seats.value.eof) viewerSeatsStore.applyText(seats.value.text)
-              else viewerSeatsStore.applyText(undefined)
+              else { viewerSeatsStore.applyText(undefined); markFailed() }
             }
           } catch {
             // intentional-fallback: seat snapshot read failures leave the legacy single-host view; host routing stays fail-closed.
-            if (!isDisposed() && !isAborted(controller.signal)) viewerSeatsStore.applyText(undefined)
+            if (!isDisposed() && !isAborted(controller.signal)) { viewerSeatsStore.applyText(undefined); markFailed() }
           }
         })()
       }
@@ -954,6 +964,10 @@ function registerSidebarIdentity(ctx: ClientContext, identityStore: CompanyIdent
       syncIdentity()
       const offList = list.subscribe(syncIdentity)
       const offWorkspaces = wsList?.subscribe?.(syncIdentity)
+      const offReset = scoped.on('connection/reset', syncIdentity)
+      const retryOnWindowEvent = (): void => { syncIdentity() }
+      window.addEventListener('focus', retryOnWindowEvent)
+      window.addEventListener(CULTIVATION_CHANGED_EVENT, retryOnWindowEvent)
       // BUG-828：workspaces 服务晚于 registerSidebarIdentity 就绪时重新挂载订阅与同步（支持早退销毁与 HMR 重注入）。
       const offLateWorkspaces = offWorkspaces === undefined
         ? attachLateWorkspacesSubscription(
@@ -970,6 +984,9 @@ function registerSidebarIdentity(ctx: ClientContext, identityStore: CompanyIdent
         offList()
         offWorkspaces?.()
         offLateWorkspaces?.()
+        offReset()
+        window.removeEventListener('focus', retryOnWindowEvent)
+        window.removeEventListener(CULTIVATION_CHANGED_EVENT, retryOnWindowEvent)
         identityStore.reset()
         viewerSeatsStore.reset()
       }

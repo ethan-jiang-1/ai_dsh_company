@@ -105,6 +105,9 @@ export function readinessProblems({ manifest, version, sourceFingerprint, pipeli
   if (rec.dirty !== false) problems.push('manifest 记录的是脏树（发布字节不对应一个干净 commit；重跑 --verify）')
   const checks = rec.checks ?? {}
   if (checks.verify !== 'pass' || checks.test !== 'pass') problems.push('manifest 未记录 verify/test 通过（--prepare 后必须 --verify）')
+  const requiredSmokes = ['release-smoke', 'preset-smoke', 'company-entry-smoke', 'client-load-smoke', 'replay-smoke', 'present-catalog-smoke']
+  const missingSmokes = requiredSmokes.filter(key => checks[key] !== 'pass')
+  if (missingSmokes.length > 0) problems.push(`manifest 缺发布 smoke 通过：${missingSmokes.join(', ')}`)
   const notPass = Object.entries(checks).filter(([, status]) => status !== 'pass')
   if (notPass.length > 0) {
     problems.push(`manifest 有未通过的检查：${notPass.map(([name, status]) => `${name}=${unknownText(status, 'undefined')}`).join(', ')}`)

@@ -297,3 +297,18 @@ describe('Eval Wave 2 Slice 2A: preflight self-check & unbiased pass@k/pass^k st
     expect(strict.strictFirstAttempt).toBe(true)
   })
 })
+
+
+// 负例留证 2026-12-21：BUG-850 —— added 文件满足 kind:'modified'；workspaceSpec.allowUnchanged 未进入 RcMb。
+describe('BUG-850：RcMb modified/allowUnchanged 契约', () => {
+  it('BUG-850：added 不满足 modified；spec 级 allowUnchanged 让未改动目标通过', () => {
+    const added = evaluateWorkspaceRcMb({}, { 'new.md': 'hello' }, { targets: [{ path: 'new.md', kind: 'modified' }] })
+    expect(added.Rc).toBe(0)
+    expect(added.strictPass).toBe(false)
+    const unchanged = evaluateWorkspaceRcMb({ 'same.md': 'hello' }, { 'same.md': 'hello' }, {
+      targets: [{ path: 'same.md' }],
+      allowUnchanged: true,
+    })
+    expect(unchanged.strictPass).toBe(true)
+  })
+})

@@ -79,6 +79,10 @@ describe('registerWaveS2Ux (SlotTestRuntime + HMR dispose)', () => {
       expect(await roleSource.candidates({ sessionId: 's-std' as SessionId }, triggerRequest)).toHaveLength(0)
       expect(await roleSource.candidates({ sessionId: 's-unknown' as SessionId }, triggerRequest)).toHaveLength(0)
       expect(await roleSource.candidates({ sessionId: 's-ceo' as SessionId }, triggerRequest)).toHaveLength(6)
+      // BUG-863：支援 preset 子代理经根会话继承 ceo 身份，不得让 @ 提及返回空。
+      await harness.sessions.add({ id: 's-sub-support', summary: { blank: false, origin: 'subagent', parentId: 's-ceo' as SessionId } })
+      await harness.setSessionProjection('s-sub-support', { agentPreset: 'worker-research' })
+      expect(await roleSource.candidates({ sessionId: 's-sub-support' as SessionId }, triggerRequest)).toHaveLength(6)
       expect(fixedShortcuts.size).toBe(3)
       expect(observers.size).toBe(1)
 

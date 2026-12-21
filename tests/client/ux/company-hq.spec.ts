@@ -4963,3 +4963,75 @@ describe('2B round1 UI — BUG-776/794/795/781', () => {
     }
   })
 })
+
+
+// 负例留证 2026-12-21：BUG-864 —— Bucket 3 采纳/拒绝固定发 primaryId，异席本地 CEO 会话被主机拒。
+describe('BUG-864：Bucket 3 路由到 self 席位', () => {
+  it('BUG-864：primary 为 vp-eng 时采纳/拒绝仍发往 self=ceo 会话', async () => {
+    const hqStore = createHqSectionStore()
+    hqStore.select('overview')
+    const viewerSeatsStore = createViewerSeatsStore()
+    expect(viewerSeatsStore.applyText(JSON.stringify({
+      enabled: true, self: 'ceo', seats: { 'vp-eng': { mode: 'local' } },
+    }))).toBe(true)
+    const calls: Array<{ readonly sid: string; readonly line: string }> = []
+    const cultivationActions = (sid: SessionId) => ({
+      run: async (line: string) => { calls.push({ sid: String(sid), line }); return { ok: true as const, text: `ok: ${line}` } },
+    })
+    const inboxJson = JSON.stringify({
+      v: 1, lastNoticeSeq: 0, dutyAnswered: [], outboundSuggestions: [], signoffRequests: [], corrections: [],
+      suggestions: [{
+        hubMessageId: 'm-864', suggestionId: 's-864', fromSeat: 'vp-eng', expectation: 'Lead with cash',
+        body: 'Check runway', chairmanPinned: false, localRecordId: 'rec-864', status: 'open', createdAt: '2026-12-21T00:00:00Z',
+      }],
+    })
+    const readWorkspaceFile = vi.fn(async (_sid: SessionId, path: string) => (
+      path === '.dsh-company/collaboration-inbox.json'
+        ? { ok: true as const, eof: true, text: inboxJson }
+        : { ok: false as const, reason: 'missing' }
+    ))
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    try {
+      await act(async () => {
+        root.render(createElement(CompanyHqPage, hqPageProps({
+          t: makeT(zh),
+          useHqSection: <S>(sel: (v: HqSection) => S) => sel(hqStore.store.getSnapshot()),
+          useAttentionItems: <S>(sel: (v: readonly unknown[]) => S) => sel([]),
+          selectSection: (s: HqSection) => { hqStore.select(s) },
+          returnToChat: vi.fn(), openSession: vi.fn(),
+          useSessions: <S>(sel: (v: { byId: Record<string, unknown>; projectionsBySession: Record<string, unknown> }) => S) => sel({
+            byId: {
+              's-ceo': { id: 's-ceo', cwd: '/ws', blank: false, projectionValues: { agentPreset: 'ceo' } },
+              's-vp-eng': { id: 's-vp-eng', cwd: '/ws', blank: false, retainedBy: { mainView: 1 }, projectionValues: { agentPreset: 'vp-eng' } },
+            },
+            projectionsBySession: {},
+          }),
+          sessions: { retain: vi.fn(), create: vi.fn() },
+          cultivationFiles: emptyCultivationFiles(),
+          cultivationActions,
+          followEvents: async function* () {},
+          readLedger: vi.fn(async () => ({ ok: true as const, eof: true, text: '' })),
+          readCatalog: vi.fn(async () => ({ ok: true as const, eof: true, text: '' })),
+          readWorkspaceFile,
+          contextSources: vi.fn(emptyContextSources),
+          openContext: vi.fn(async () => ({ ok: true as const })),
+          openFinal: vi.fn(), startupStore: createStartupStore(),
+          loadStartup: vi.fn(async () => {}), saveStartup: vi.fn(async () => ({ ok: true as const })),
+          resetStartup: vi.fn(async () => ({ ok: true as const })),
+          viewerSeatsStore, renderSlot: () => null, SessionProvider: passthroughSessionProvider,
+        })))
+      })
+      await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)) })
+      const adopt = host.querySelector('[data-hq-suggestion-adopt="rec-864"]') as HTMLButtonElement | null
+      expect(adopt).not.toBeNull()
+      await act(async () => { adopt!.click(); await Promise.resolve() })
+      expect(calls[0]?.sid).toBe('s-ceo')
+      expect(calls[0]?.line).toContain('/cultivation adopt rec-864')
+    } finally {
+      await act(async () => { root.unmount() })
+      host.remove()
+    }
+  })
+})

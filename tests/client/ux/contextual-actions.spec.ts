@@ -485,3 +485,34 @@ describe('DeliverableFinalDocActions & AssistantCultivateAction', () => {
     }
   })
 })
+
+
+// 负例留证 2026-12-21：BUG-863 —— side/fork 会话的 parentId 被误当作子代理目标，内联培养投到父会话。
+describe('BUG-863：side/fork 内联培养目标是自身', () => {
+  it('BUG-863：origin=side 不传 parentSessionId', () => {
+    const openCultivation = vi.fn()
+    const useSubSessions = <S>(sel: (v: {
+      byId: Record<string, unknown>
+      projectionsBySession: Record<string, { values: Record<string, unknown> } | undefined>
+    }) => S) => sel({
+      byId: {
+        'root-ceo': { id: 'root-ceo', projectionValues: { agentPreset: 'ceo' } },
+        'fork-cfo': { id: 'fork-cfo', origin: 'side', parentId: 'root-ceo', projectionValues: { agentPreset: 'cfo', companySessionPulse: { delegationCount: 1 } } },
+      },
+      projectionsBySession: {},
+    })
+    const { container } = mountDom(createElement(AssistantCultivateAction, {
+      sessionId: 'fork-cfo',
+      useSessions: useSubSessions,
+      messageId: 'msg-fork-1',
+      t: makeT(zh),
+      openCultivation,
+    } as ComponentProps<typeof AssistantCultivateAction>))
+    act(() => { container.querySelector('button')!.click() })
+    expect(openCultivation).toHaveBeenCalledWith({
+      sessionId: 'fork-cfo',
+      roleId: 'cfo',
+      messageId: 'msg-fork-1',
+    })
+  })
+})

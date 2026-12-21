@@ -446,7 +446,15 @@ export function registerWaveS1Ux(ctx: ClientContext, deps: WaveS1Deps): void {
       readonly filePath?: string
     }): void => {
       if (deps.inlineCoachingStore !== undefined && typeof context?.sessionId === 'string' && context.sessionId !== '') {
-        const targetSession = (context.parentSessionId ?? context.sessionId) as SessionId
+        const entry = liveSessions?.list.getSnapshot().byId[context.sessionId as SessionId] as
+          { readonly origin?: unknown; readonly parentId?: unknown; readonly parentSessionId?: unknown } | undefined
+        const isSubagent = entry?.origin === 'subagent'
+        const parentId = isSubagent
+          ? (typeof entry.parentId === 'string' && entry.parentId !== ''
+            ? entry.parentId
+            : (typeof entry.parentSessionId === 'string' && entry.parentSessionId !== '' ? entry.parentSessionId : context.parentSessionId))
+          : undefined
+        const targetSession = (parentId ?? context.sessionId) as SessionId
         const defaultRole = typeof context.roleId === 'string' && isRoleId(context.roleId)
           ? context.roleId
           : (deps.viewerSeatsStore?.get().primarySeat ?? 'ceo')

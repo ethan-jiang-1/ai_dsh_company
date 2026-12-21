@@ -126,7 +126,8 @@ export function AssistantCultivateAction({
     const stage = deriveCompanySessionStage(entryValues)
     return {
       presetRaw,
-      parentId: entry?.origin === 'subagent' || parentId !== undefined ? parentId : undefined,
+      // BUG-863：只有 origin=subagent 才是真子代理；side/fork 的 parentId 不是投递目标。
+      parentId: entry?.origin === 'subagent' ? parentId : undefined,
       mode,
       stage,
     }

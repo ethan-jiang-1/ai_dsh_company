@@ -139,17 +139,46 @@ function hasNodeAddonRecursive(dir: string): boolean {
   return false
 }
 
-function checkPrebuildAddon(relPkgDir: string, pkgName: string, pkgDir: string): VendorArtifactIssue | undefined {
-  if (!existsSync(join(pkgDir, 'prebuilds.json'))) return undefined
-  const binDir = join(pkgDir, 'bin')
-  if (hasNodeAddonRecursive(binDir)) return undefined
-  return {
-    pkgDir: relPkgDir,
-    name: pkgName,
-    field: 'native-bin',
-    target: 'bin/*.node',
-    reason: '缺少 native prebuild `.node` 二进制',
+function checkPrebuildAddon(relPkgDir: string, pkgName: string, pkgDir: string): VendorArtifactIssue[] {
+  const manifestPath = join(pkgDir, 'prebuilds.json')
+  if (!existsSync(manifestPath)) return []
+  let raw: unknown
+  try {
+    raw = JSON.parse(readFileSync(manifestPath, 'utf8'))
+  } catch (error) {
+    return [{
+      pkgDir: relPkgDir,
+      name: pkgName,
+      field: 'prebuilds.json',
+      target: 'prebuilds.json',
+      reason: `prebuilds.json 解析失败：${error instanceof Error ? error.message : String(error)}`,
+    }]
   }
+  const binaries = (raw as { readonly binaries?: unknown } | null)?.binaries
+  if (!Array.isArray(binaries)) {
+    if (hasNodeAddonRecursive(join(pkgDir, 'bin'))) return []
+    return [{
+      pkgDir: relPkgDir,
+      name: pkgName,
+      field: 'native-bin',
+      target: 'bin/*.node',
+      reason: '缺少 native prebuild `.node` 二进制',
+    }]
+  }
+  const issues: VendorArtifactIssue[] = []
+  for (const binary of binaries) {
+    const path = (binary as { readonly path?: unknown } | null)?.path
+    if (typeof path !== 'string' || path === '' || !existsSync(join(pkgDir, path))) {
+      issues.push({
+        pkgDir: relPkgDir,
+        name: pkgName,
+        field: 'native-bin',
+        target: typeof path === 'string' ? path : 'binaries[*].path',
+        reason: '缺少 prebuilds.json 声明的 native 二进制',
+      })
+    }
+  }
+  return issues
 }
 
 function checkSinglePackage(
@@ -181,10 +210,10 @@ function checkSinglePackage(
   }
 
   const issues: VendorArtifactIssue[] = []
-  const addonIssue = checkPrebuildAddon(relPkgDir, pkgName, pkgDir)
-  if (addonIssue !== undefined) issues.push(addonIssue)
+  const prebuildIssues = checkPrebuildAddon(relPkgDir, pkgName, pkgDir)
+  issues.push(...prebuildIssues)
 
-  let checked = addonIssue === undefined && existsSync(join(pkgDir, 'prebuilds.json')) ? 1 : 0
+  let checked = prebuildIssues.length === 0 && existsSync(join(pkgDir, 'prebuilds.json')) ? 1 : 0
   for (const { field, target } of collectManifestTargets(pkg)) {
     const clean = (target.split(/[?#]/)[0] ?? '').trim()
     if (clean === '' || clean.includes('*') || clean.startsWith('node:')) continue

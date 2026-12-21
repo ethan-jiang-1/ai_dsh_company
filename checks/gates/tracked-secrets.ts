@@ -26,9 +26,18 @@ function runSecretAssignments({ root, ok, fail }: GateContext): void {
   let skipped = candidates.skipped
   for (const { rel, abs } of candidates.files) {
     const buffer = readFileSync(abs)
-    if (buffer.includes(0)) { skipped++; continue }
+    let text: string
+    if (buffer.length >= 2 && buffer[0] === 0xff && buffer[1] === 0xfe) {
+      text = buffer.subarray(2).toString('utf16le')
+    } else if (buffer.length >= 2 && buffer[0] === 0xfe && buffer[1] === 0xff) {
+      const swapped = Buffer.from(buffer.subarray(2))
+      swapped.swap16()
+      text = swapped.toString('utf16le')
+    } else if (buffer.includes(0)) { skipped++; continue } else {
+      text = buffer.toString('utf8')
+    }
     scanned++
-    for (const hit of findSecretAssignments(buffer.toString('utf8'))) {
+    for (const hit of findSecretAssignments(text)) {
       hits.push(`${rel}:${String(hit.line)} key=${hit.key} len=${String(hit.valueLength)}`)
     }
   }

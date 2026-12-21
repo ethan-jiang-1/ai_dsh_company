@@ -18,6 +18,8 @@ import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.t
 import { missingHubBootstrapRoles, seedOrMergeNodeCollaboration } from '../../tools/lib/dev/team.ts'
 import {
   BROWSER_SESSION_CREDENTIAL_KEY,
+  BROWSER_SESSION_CREDENTIAL_KEYS,
+  assertEnvFileWritable,
   hubTokenEnvKey,
   mismatchedHubBootstrapRoles,
   nodeTokenEnvKey,
@@ -142,7 +144,9 @@ describe('BUG-761：S4-local 镜像原生 system.node 构建', () => {
       readonly scripts?: Record<string, string>
     }
     const vendorBuildScript = readFileSync(join(ROOT, 'vendor/dsh/scripts/build.ts'), 'utf8')
-    expect(dockerignore).toContain('vendor/dsh/native/system/packages/*/bin/')
+    expect(dockerignore).not.toContain('vendor/dsh/native/system/packages/*/bin/')
+    expect(dockerfile).toContain('bubblewrap')
+    expect(dockerfile).toContain('native/system/scripts/build.ts')
     const buildIdx = dockerfile.indexOf('tools/dev/setup.ts --step vendor-runtime')
     const cmdIdx = dockerfile.indexOf('\nCMD ')
     expect(buildIdx).toBeGreaterThan(-1)
@@ -427,7 +431,6 @@ describe('BUG-815：S4 Docker 镜像干净构建排除宿主产物并跑完整 v
   it('BUG-815：.dockerignore 排除宿主产物且 Dockerfile 按频率分层执行 setup --step vendor-runtime → --step pack → --check', () => {
     const dockerignore = readFileSync(join(ROOT, '.dockerignore'), 'utf8')
     for (const pattern of [
-      'vendor/dsh/native/system/packages/*/bin/',
       'vendor/dsh/**/lib/',
       'vendor/dsh/apps/web/dist/',
       'vendor/dsh/.dsh-build/',
@@ -464,5 +467,53 @@ describe('BUG-815：S4 Docker 镜像干净构建排除宿主产物并跑完整 v
     }
     expect(vendorPkg.scripts?.['build:artifacts']).toContain('scripts/build.ts --scope artifacts')
     expect(vendorPkg.scripts?.['build:native-system']).toContain('native/system/scripts/build.ts --host-addon-only')
+  })
+})
+
+
+// 负例留证 2026-12-21：BUG-846 —— 只删 client-connection 密钥，30 天 remote cookie 密钥仍在。
+describe('BUG-846：同时吊销两套 browser-session 密钥', () => {
+  it('BUG-846：revoke 删除 client-remote-connection 并保留其它记录', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'rotate-846-'))
+    try {
+      const creds = join(dir, '.credentials' + '.yaml')
+      writeFileSync(creds, 'records:\n  client-connection/browser-session: a\n  client-remote-connection/browser-session: b\n  other: keep\n', { mode: 0o600 })
+      expect(revokeBrowserSessionSecret(creds).status).toBe('revoked')
+      const text = readFileSync(creds, 'utf8')
+      expect(text).not.toContain('client-connection/browser-session')
+      expect(text).not.toContain('client-remote-connection/browser-session')
+      expect(text).toContain('other: keep')
+      expect(BROWSER_SESSION_CREDENTIAL_KEYS).toHaveLength(2)
+    } finally { rmSync(dir, { recursive: true, force: true }) }
+  })
+})
+
+// 负例留证 2026-12-21：BUG-865 —— parseEnvFile 不认 export/行尾注释；空端口回落错误。
+describe('BUG-865：dotenv export/comment/空端口', () => {
+  it('BUG-865：export KEY=value # comment 正确解析；只读 env 被预检拒绝', () => {
+    const map = parseEnvFile('export DSH_HUB_HOST_PORT=3180 # comment\nexport DSH_HUB_ADMIN_TOKEN="tok # not comment"\n')
+    expect(map.get('DSH_HUB_HOST_PORT')).toBe('3180')
+    expect(map.get('DSH_HUB_ADMIN_TOKEN')).toBe('tok # not comment')
+    const dir = mkdtempSync(join(tmpdir(), 'env-writable-'))
+    try {
+      const file = join(dir, '.env')
+      writeFileSync(file, 'x=1\n', { mode: 0o400 })
+      expect(() => { assertEnvFileWritable(file) }).toThrow()
+    } finally { rmSync(dir, { recursive: true, force: true }) }
+  })
+})
+
+// 负例留证 2026-12-21：BUG-832 —— 镜像未带 bwrap/landlock-run 且 verify-docker 只查 system.node。
+describe('BUG-832：镜像沙箱后端与探活', () => {
+  it('BUG-832：Dockerfile 安装/构建沙箱后端，忽略表不再排除 bin，verify-docker 真实探活', () => {
+    const dockerfile = readFileSync(join(ROOT, 'tools/deploy/Dockerfile'), 'utf8')
+    const ignore = readFileSync(join(ROOT, '.dockerignore'), 'utf8')
+    const verify = readFileSync(join(ROOT, 'tools/deploy/verify-docker.ts'), 'utf8')
+    expect(dockerfile).toContain('bubblewrap')
+    expect(dockerfile).toContain('musl-tools')
+    expect(dockerfile).toContain('native/system/scripts/build.ts')
+    expect(ignore).not.toContain('vendor/dsh/native/system/packages/*/bin/')
+    expect(verify).toContain('verify-sandbox.mjs')
+    expect(verify).toContain('landlock-run')
   })
 })

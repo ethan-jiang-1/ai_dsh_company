@@ -211,10 +211,8 @@ const stopExisting = async (): Promise<boolean> => {
   }
   const hasDshPid = typeof state.dshPid === 'number'
   const stateUrl = typeof state.url === 'string' ? state.url : undefined
-  // 状态文件是本命令 0600 写下的自证记录。沙箱禁 `ps` 时 verify 只能证明“活”，不能证明“是 DSH”；
-  // 此时仍对记录里的 dshPid 发低权限 SIGTERM（绝不盲发 SIGKILL），否则 `--stop` 会对自己刚起的窗口
-  // 说“没有窗口在跑”（test:checks 的 graceful-stop 契约）。
-  const dshPidAlive = hasDshPid && isPidAlive(state.dshPid)
+  // BUG-865：不得用裸 isPidAlive 短路身份核验（PID 复用会误杀无关进程）；verify 自带 ps EPERM 的 lsof 回退。
+  const dshPidAlive = hasDshPid && verifyPidIsDshInstance(state.dshPid, { home: DSH_HOME, url: stateUrl })
   const wrapperAlive = typeof state.pid === 'number' && state.pid !== state.dshPid
     && verifyPidIsDshInstance(state.pid, { home: DSH_HOME, startedAt: state.startedAt })
   // 快路径：状态文件里的 pid 仍活时不再做昂贵的 ps/lsof 身份核验；只有都不可判时才回退到完整核验。

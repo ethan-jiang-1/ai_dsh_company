@@ -5,18 +5,29 @@
 // 无引号 `.env`/YAML/JSON/flow-map 赋值、`Authorization: Bearer ...`、已知令牌前缀
 // （`sk-`/`AKIA`/`ghp_`/`github_pat_`/`xox*-`/`AIza`）与仓内非 `content/` 的 PEM 私钥头。
 // 动态取值（`token: url.searchParams.get('token')`）与安全 `${VAR}` / `${VAR:?msg}` 不命中；已知占位串显式放行（值不回传）。
-const KEY_PART = '(?:(?:[A-Za-z0-9_]*_)?(?:secret|token|password|passwd|api[_-]?key|access[_-]?key|private[_-]?key|credential)'
-  + '(?:_[A-Za-z0-9_]+)?|(?:[A-Za-z0-9_]*_)?[a-z][A-Za-z0-9]*(?:Secret|Token|Password|Passwd|ApiKey|AccessKey|PrivateKey|Credential)'
-  + '(?:_[A-Za-z0-9_]+|[0-9]+|Env|Prod|Dev|Test|Staging|Local|Hub|Node|Admin|Auth|Api|Key|Val|Value|Str|Hex)?)'
+const KEY_CORE = '(?:secret|token|password|passwd|api[_-]?key|access[_-]?key|private[_-]?key|credential)'
+const ROLE_SUFFIX = '(?:-(?:ceo|cfo|cmo|coo|vp-eng|vp-sales|eng|sales|admin|hub|node|live|backup))'
+const KEY_PART = '(?:(?:[A-Za-z0-9_]+[_-])?'
+  + KEY_CORE + '(?:_[A-Za-z0-9_]+)?' + ROLE_SUFFIX + '?'
+  + '|(?:[A-Za-z0-9_]*_)?[a-z][A-Za-z0-9]*(?:Secret|Token|Password|Passwd|ApiKey|AccessKey|PrivateKey|Credential)'
+  + '(?:_[A-Za-z0-9_]+|[0-9]+|Env|Prod|Dev|Test|Staging|Local|Hub|Node|Admin|Auth|Api|Key|Val|Value|Str|Hex|Ceo|Cfo|Cmo|Coo|Sales|Eng|Live|Backup)?)'
+const TYPE_ANNOTATION = '(?:\\s*\\??\\s*:\\s*[A-Za-z_][A-Za-z0-9_<>\\[\\]|.\\s]*)?'
+const ASSIGN_SEP = `${TYPE_ANNOTATION}\\s*[:=]\\s*`
 const QUOTED_ASSIGN_RE = new RegExp(
-  `(?:^|[^A-Za-z0-9_])["']?(${KEY_PART})["']?\\s*[:=]\\s*(?:'([^'\\n]{16,})'|"([^"\\n]{16,})")`,
+  `(?:^|[^A-Za-z0-9_])["']?(${KEY_PART})["']?${ASSIGN_SEP}(?:'([^'\\n]{16,})'|"([^"\\n]{16,})")`,
   'gi',
 )
 const UNQUOTED_ASSIGN_RE = new RegExp(
-  `(?:^|[\\s,{;'"\\-])["']?(${KEY_PART})["']?\\s*[:=]\\s*([^\\s'"\`][^\\s]*)`,
+  `(?:^|[\\s,{;'"\\-])["']?(${KEY_PART})["']?${ASSIGN_SEP}([^\\s'"\`][^\\s]*)`,
   'gi',
 )
+const BLOCK_SCALAR_HEADER_RE = new RegExp(
+  `^\\s*["']?(${KEY_PART})["']?\\s*:\\s*[|>][-+]?\\s*$`,
+  'i',
+)
 const BEARER_RE = /\bBearer\s+([A-Za-z0-9+/=_.-]{20,})/g
+const BASIC_AUTH_RE = /\bBasic\s+([A-Za-z0-9+/=]{20,})/g
+const COOKIE_SECRET_RE = /\bCookie:\s*[^=;\n]*\b(dsh-(?:auth|remote)-[^=;\s]+)=([^;\s]{20,})/gi
 const PRIV_KEY_RE = /-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----/
 const KNOWN_PREFIX_RES: ReadonlyArray<readonly [RegExp, string]> = [
   [/\bAKIA[0-9A-Z]{16}\b/g, 'AWS-ACCESS-KEY-ID'],
@@ -223,16 +234,52 @@ export function findSecretAssignments(text: string): readonly SecretAssignmentHi
       }
     }
     if (matched) continue
+    const blockHeader = BLOCK_SCALAR_HEADER_RE.exec(line)
+    if (blockHeader !== null) {
+      const nextLine = (lines[index + 1] ?? '').trim().replace(/^['"]|['"]$/gu, '')
+      if (nextLine.length >= 16 && !isSkippableValue(nextLine) && !isBenignKeyValue(String(blockHeader[1]), nextLine)) {
+        const score = entropy(nextLine)
+        if (score >= 3.5) {
+          hits.push({ line: lineNo + 1, key: String(blockHeader[1]), valueLength: nextLine.length, entropy: score })
+          continue
+        }
+      }
+    }
     BEARER_RE.lastIndex = 0
-    const bearerMatch = BEARER_RE.exec(line)
-    if (bearerMatch !== null) {
+    let bearerScanned = false
+    for (const bearerMatch of line.matchAll(BEARER_RE)) {
       const value = String(bearerMatch[1])
       const score = entropy(value)
       if (!isSkippableValue(value) && score >= 3.5) {
         hits.push({ line: lineNo, key: 'Bearer', valueLength: value.length, entropy: score })
-        continue
+        bearerScanned = true
+        break
       }
     }
+    if (bearerScanned) continue
+    let authScanned = false
+    for (const authRe of [BASIC_AUTH_RE]) {
+      authRe.lastIndex = 0
+      for (const authMatch of line.matchAll(authRe)) {
+        const value = String(authMatch[1])
+        if (!isSkippableValue(value) && entropy(value) >= 3.5) {
+          hits.push({ line: lineNo, key: 'Basic', valueLength: value.length, entropy: entropy(value) })
+          authScanned = true
+          break
+        }
+      }
+    }
+    if (authScanned) continue
+    COOKIE_SECRET_RE.lastIndex = 0
+    for (const cookieMatch of line.matchAll(COOKIE_SECRET_RE)) {
+      const value = String(cookieMatch[2])
+      if (!isSkippableValue(value) && entropy(value) >= 3.5) {
+        hits.push({ line: lineNo, key: String(cookieMatch[1]), valueLength: value.length, entropy: entropy(value) })
+        authScanned = true
+        break
+      }
+    }
+    if (authScanned) continue
     QUOTED_ASSIGN_RE.lastIndex = 0
     let match: RegExpExecArray | null
     while ((match = QUOTED_ASSIGN_RE.exec(line)) !== null) {

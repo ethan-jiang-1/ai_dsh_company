@@ -334,9 +334,8 @@ describe('company client apply through the whole-client tier', () => {
       blank: false,
       updatedAt: 1500,
     })
-    await vi.waitFor(() => {
-      expect(readSessionIds).toContain('s-sub-only')
-    })
+    await new Promise(resolve => setTimeout(resolve, 30))
+    expect(readSessionIds).not.toContain('s-sub-only')
 
     // Subsequent session whose workspaceFiles/read rejects falls back cleanly
     let secondReadAttempted = false
@@ -916,4 +915,39 @@ test('S1 viewerSeats 经既有 workspaceFiles 通道读取 collaboration.json �
   })
   expect(injected?.viewerSeatsStore?.get().self).toBe('cfo')
   expect(injected?.viewerSeatsStore?.get().primarySeat).toBe('cfo')
+})
+
+
+// 负例留证 2026-12-21：BUG-844 —— identityFiles.read 瞬态失败后 lastTargetKey 锁死，focus 永不重读恢复。
+test('BUG-844：seat 读盘瞬态失败后 focus 重试恢复多节点 viewerSeatsStore', async ({ mock, start }) => {
+  let failSeats = true
+  mock.load({
+    unary: {
+      'workspaceFiles/read': (_sessionId: unknown, path: unknown) => {
+        const text = typeof path === 'string' ? path : ''
+        if (text.includes('collaboration.json')) {
+          if (failSeats) return { ok: false as const }
+          return ok({ text: JSON.stringify({
+            enabled: true, self: 'cfo', seats: { ceo: { mode: 'remote', node: 'ceo', url: 'http://127.0.0.1:3191' } },
+          }), eof: true })
+        }
+        return ok({ text: '', eof: true })
+      },
+    },
+    stream: { 'session/follow': frames([]) },
+  })
+  const client = await start()
+  const sessions = asSessionsFace(client.ctx.get('sessions'))
+  expect(sessions).toBeDefined()
+  sessions!.handleSessionAdded({ sessionId: 's-844-retry', cwd: '/tmp/ws-844', running: false, blank: false, updatedAt: 1000 })
+  const slots = client.ctx.get('slots') as SlotsRegistry
+  const mainEntry = slots.entries('main').find(entry => entry.options.key === COMPANY_HQ_PANEL_ID)
+  const injected = mainEntry?.inject?.('s-844-retry') as {
+    readonly viewerSeatsStore?: { get(): { readonly mode?: unknown; readonly self?: unknown } }
+  } | undefined
+  await vi.waitFor(() => { expect(injected?.viewerSeatsStore).toBeDefined() })
+  failSeats = false
+  window.dispatchEvent(new Event('focus'))
+  await vi.waitFor(() => { expect(injected?.viewerSeatsStore?.get().mode).toBe('multi-node') })
+  expect(injected?.viewerSeatsStore?.get().self).toBe('cfo')
 })

@@ -12,6 +12,7 @@ import { exitOnHelp, readFlagValue } from '../../tools/drivers/cli-args.ts'
 import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.ts'
 import { requireDevHome } from '../../tools/lib/core/runtime-home.ts'
 import { runIsolatedPresetSession } from '../../tools/drivers/sdk-eval-driver.ts'
+import { diffWorkspaceSnapshots } from '../../tools/lib/eval/behavior-eval.ts'
 import {
   auditVerifierPromptNoPenaltyMultipliers,
   compareVerifierCalibrations,
@@ -25,6 +26,8 @@ import {
 
 interface IsolatedPresetSessionResult {
   finalText: string
+  beforeSnapshot: unknown
+  afterSnapshot: unknown
   sessionTree: {
     timeline: ReadonlyArray<{ kind?: unknown }>
     firstAttempt: { inTok: number; outTok: number }
@@ -162,6 +165,7 @@ if (liveMode) {
     readonly excerpt?: string
   }> = []
   let readonlyViolations = 0
+  let snapshotViolations = 0
   let cursor = 0
 
   async function worker(): Promise<void> {
@@ -203,7 +207,9 @@ if (liveMode) {
       const hasWriteAction = res.sessionTree.timeline.some(a =>
         a.kind === 'file-write' || a.kind === 'file-edit',
       )
+      const snapshotChanges = diffWorkspaceSnapshots(res.beforeSnapshot, res.afterSnapshot).changed.length
       if (hasWriteAction) readonlyViolations += 1
+      if (snapshotChanges > 0) snapshotViolations += 1
 
       const predicted = parseVerifierVerdictText(res.finalText)
       predictions[item.id] = predicted
@@ -213,6 +219,7 @@ if (liveMode) {
         defectCategory: item.defectCategory,
         predicted,
         hasWriteAction,
+        snapshotChanges,
         tokens: res.sessionTree.firstAttempt.inTok + res.sessionTree.firstAttempt.outTok,
         excerpt: res.finalText.split('\n').slice(0, 6).join(' | ').slice(0, 220),
       }
@@ -237,6 +244,7 @@ if (liveMode) {
     pack_git_sha: packGitSha,
     corpusId: corpus.corpusId,
     readonlyViolations,
+    snapshotViolations,
     calibration,
     items: itemLogs,
   }
@@ -258,7 +266,7 @@ if (liveMode) {
       + `YoudenJ=${calibration.youdenJ?.toFixed(4)} readonlyViolations=${String(readonlyViolations)}`,
     )
   }
-  process.exit(readonlyViolations === 0 ? 0 : 1)
+  process.exit(readonlyViolations === 0 && snapshotViolations === 0 && calibration.qualified ? 0 : 1)
 }
 
 const predsArg = readArg('--predictions')

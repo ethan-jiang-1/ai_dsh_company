@@ -1,3 +1,4 @@
+// 负例留证 2026-12-21：既有守卫 BUG-806 BUG-830（对齐 guard-red-record 扫描口径补记；原测试仍覆盖其回归）
 // 状态：常驻
 // 何时跑：改 `tools/deploy/restore-local.sh`、`backup-local.sh` 或 `rotate-seat-tokens.ts` 后；`pnpm test:checks`。keyless，秒级。
 // 跑法：`pnpm exec vitest run --config vitest.checks.config.ts tests/checks/deploy-scripts.test.ts`
@@ -9,6 +10,7 @@ import {
   chmodSync,
   existsSync,
   mkdirSync,
+  linkSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
@@ -44,6 +46,7 @@ function makeFakeDocker(binDir: string): string {
 set -euo pipefail
 echo "$*" >> "$FAKE_DOCKER_LOG"
 if [[ "\${1:-}" == "compose" ]]; then
+  if [[ "\${FAKE_DOCKER_COMPOSE_START_FAIL:-0}" == "1" && "$*" == *" start"* ]]; then exit 1; fi
   exit 0
 fi
 if [[ "\${1:-}" == "run" ]]; then
@@ -219,7 +222,7 @@ describe('deploy shell scripts & rotate-seat-tokens CLI (BUG-806 / BUG-830)', ()
     })
     expect(symRes.status).not.toBe(0)
     expect(symRes.stderr).toContain('symlink')
-    expect(readFileSync(logFile, 'utf8')).not.toContain('up -d')
+    if (existsSync(logFile)) expect(readFileSync(logFile, 'utf8')).not.toContain('up -d')
     expect(readFileSync(join(liveData, 'company-s4-hub-data', 'marker.txt'), 'utf8')).toBe('live:company-s4-hub-data\n')
     expect(readFileSync(join(liveData, 'company-s4-ceo-home', 'marker.txt'), 'utf8')).toBe('live:company-s4-ceo-home\n')
   })
@@ -461,4 +464,49 @@ exit 99
     expect(failRes.status).not.toBe(0)
     expect(failRes.stderr).toContain('caddy validate/adapt')
   })
+})
+
+
+// 负例留证 2026-12-21：BUG-865 —— backup-local 的 cleanup 用 || true 吞掉 compose start 失败。
+it('BUG-865：backup-local restart failure exits nonzero', () => {
+  const dir = makeTemp()
+  const binDir = join(dir, 'bin')
+  mkdirSync(binDir)
+  const logFile = makeFakeDocker(binDir)
+  const envFile = join(dir, 's4.env')
+  writeFileSync(envFile, 'DSH_HUB_COMPANY_ID=co\n', { mode: 0o600 })
+  const dataRoot = join(dir, 'data')
+  createVolumeTree(dataRoot, 'live')
+  const res = spawnSync('bash', [join(ROOT, 'tools/deploy/backup-local.sh')], {
+    env: { ...process.env, PATH: `${binDir}:${process.env.PATH ?? ''}`, FAKE_DOCKER_LOG: logFile, FAKE_DATA_ROOT: dataRoot, S4_ENV_FILE: envFile, S4_BACKUP_DIR: join(dir, 'out'), FAKE_DOCKER_COMPOSE_START_FAIL: '1' },
+    encoding: 'utf8',
+  })
+  expect(res.status).not.toBe(0)
+  expect(readFileSync(logFile, 'utf8')).toContain('start')
+})
+
+// 负例留证 2026-12-21：BUG-847 —— 归档内嵌套 symlink 未被顶层检查拦截。
+it('BUG-847：restore-local rejects nested symlink/hardlink before touching volumes', () => {
+  const dir = makeTemp()
+  const envFile = join(dir, 's4.env')
+  writeFileSync(envFile, 'DSH_HUB_COMPANY_ID=co\n', { mode: 0o600 })
+  const live = join(dir, 'data')
+  createVolumeTree(live, 'live')
+  for (const kind of ['symlink', 'hardlink'] as const) {
+    const src = join(dir, `src-${kind}`)
+    createVolumeTree(src, 'bad')
+    if (kind === 'symlink') symlinkSync('/app/target', join(src, 'company-s4-ceo-home', '.env'))
+    else {
+      writeFileSync(join(src, 'company-s4-hub-data', 'hub.sqlite'), 'secret')
+      linkSync(join(src, 'company-s4-hub-data', 'hub.sqlite'), join(src, 'company-s4-ceo-home', 'exfil.sqlite'))
+    }
+    const archive = join(dir, `${kind}.tgz`)
+    execFileSync('tar', ['czf', archive, '-C', src, '.'])
+    const res = spawnSync('bash', [join(ROOT, 'tools/deploy/restore-local.sh'), archive, '--yes'], {
+      env: { ...process.env, S4_ENV_FILE: envFile }, encoding: 'utf8',
+    })
+    expect(res.status).not.toBe(0)
+    expect(res.stderr).toContain(kind)
+    expect(readFileSync(join(live, 'company-s4-hub-data', 'marker.txt'), 'utf8')).toBe('live:company-s4-hub-data\n')
+  }
 })

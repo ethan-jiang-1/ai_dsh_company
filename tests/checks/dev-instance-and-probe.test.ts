@@ -1,3 +1,4 @@
+// 负例留证 2026-12-21：既有守卫 BUG-575（对齐 guard-red-record 扫描口径补记；原测试仍覆盖其回归）
 // 状态：常驻
 // 何时跑：改动 tools/drivers/dev-process.ts、tools/dev/{window,company,dev-tab-diag}/ 或
 //   probes/analyze/diagnose-probe.ts --live 后（`pnpm test:checks`，pre-push 也跑）。

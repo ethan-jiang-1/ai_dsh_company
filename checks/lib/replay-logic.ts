@@ -116,11 +116,11 @@ export function judgeReplaySessions(
 ): Array<ReplayRecordDifference | ReplayPresenceDifference> {
   if (mode === 'presence') {
     const differences: ReplayPresenceDifference[] = []
+    const pick = (rows: readonly ReplayRecord[]): string[] => rows
+      .filter(row => typeof row.type === 'string' && ['team/member', 'team/task', 'subagent/catalog'].includes(row.type))
+      .map(row => JSON.stringify(row)).sort()
     for (const [sessionIndex, actual] of actualSessions.entries()) {
       const expected = expectedSessions[sessionIndex] ?? []
-      const pick = (rows: readonly ReplayRecord[]): string[] => rows
-        .filter(row => typeof row.type === 'string' && ['team/member', 'team/task', 'subagent/catalog'].includes(row.type))
-        .map(row => JSON.stringify(row)).sort()
       const actualRows = pick(actual)
       const expectedRows = pick(expected)
       if (JSON.stringify(actualRows) !== JSON.stringify(expectedRows)) {
@@ -131,6 +131,17 @@ export function judgeReplaySessions(
           actualRows,
         })
       }
+    }
+    for (let sessionIndex = actualSessions.length; sessionIndex < expectedSessions.length; sessionIndex += 1) {
+      const expectedRows = pick(expectedSessions[sessionIndex] ?? [])
+      differences.push({ sessionIndex, differingIndex: 0, expectedRows, actualRows: [] })
+    }
+    for (let sessionIndex = expectedSessions.length; sessionIndex < actualSessions.length; sessionIndex += 1) {
+      if (differences.some(difference => difference.sessionIndex === sessionIndex)) continue
+      differences.push({ sessionIndex, differingIndex: 0, expectedRows: [], actualRows: pick(actualSessions[sessionIndex] ?? []) })
+    }
+    if (actualSessions.length === 0 && expectedSessions.length === 0) {
+      differences.push({ sessionIndex: 0, differingIndex: 0, expectedRows: [], actualRows: [] })
     }
     return differences
   }
@@ -144,6 +155,12 @@ export function judgeReplaySessions(
         break
       }
     }
+  }
+  for (let sessionIndex = actualSessions.length; sessionIndex < expectedSessions.length; sessionIndex += 1) {
+    differences.push({ sessionIndex, rowIndex: 0, expected: expectedSessions[sessionIndex]?.[0], actual: undefined })
+  }
+  if (actualSessions.length === 0 && expectedSessions.length === 0) {
+    differences.push({ sessionIndex: 0, rowIndex: 0, expected: undefined, actual: undefined })
   }
   return differences
 }

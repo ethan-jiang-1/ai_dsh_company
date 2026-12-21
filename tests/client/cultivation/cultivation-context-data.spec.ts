@@ -546,3 +546,23 @@ describe('预览读与索引读的失败面（覆盖率补齐）', () => {
     if (!withString.ok) expect(withString.problem).toContain('offline')
   })
 })
+
+
+// 负例留证 2026-12-21：BUG-863 —— rowCwdOf 只上溯一跳丢 depth-2 子代理；归档父会话隐藏活着的 side/fork。
+describe('BUG-863：上下文候选深度继承与 fork 独立', () => {
+  it('BUG-863：depth-2 cwd 可继承，归档父会话不隐藏 side/fork', () => {
+    const rows = [
+      row({ sessionId: 'current', cwd: '/company' }),
+      row({ sessionId: 'root', cwd: '/company' }),
+      row({ sessionId: 'mid', cwd: '', origin: 'subagent', parentId: 'root' }),
+      row({ sessionId: 'leaf', cwd: '', origin: 'subagent', parentId: 'mid' }),
+    ]
+    expect(projectContextSessions(rows, 'current').items.map(i => i.sessionId)).toContain('leaf')
+    const fork = row({ sessionId: 'fork-side', cwd: '/company', origin: 'side', parentId: 'archived-root' })
+    const res = projectContextSessions(
+      [row({ sessionId: 'current', cwd: '/company' }), fork],
+      'current', undefined, 'zh', new Set(['archived-root']),
+    )
+    expect(res.items.some(i => i.sessionId === 'fork-side')).toBe(true)
+  })
+})

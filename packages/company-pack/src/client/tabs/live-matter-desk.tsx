@@ -72,7 +72,6 @@ export interface LiveDraftsWorkspaceFilesFace {
   >
 }
 
-const MAX_DRAFT_MOTION_DIRS = 3
 const MAX_DRAFT_ITEMS = 8
 
 /** 列出近期动议目录里已落盘的过程草稿（`.dsh-company/deliverables/<slug>/drafts/*.md`）。 */
@@ -89,8 +88,13 @@ export async function listRecentMotionDrafts(
     .filter(entry => entry.type === 'directory')
     .map(entry => entry.name)
     .filter(name => name !== '' && !name.startsWith('.') && name !== 'archive')
-    .sort((a, b) => b.localeCompare(a))
-    .slice(0, MAX_DRAFT_MOTION_DIRS)
+    // BUG-863：日期动议优先，不再让 alpha/beta/gamma 等无日期目录的字典序把 2026-* 活跃草稿挤出前 3。
+    .sort((a, b) => {
+      const aDated = /^\d{4}[-_]/.test(a)
+      const bDated = /^\d{4}[-_]/.test(b)
+      if (aDated !== bDated) return aDated ? -1 : 1
+      return b.localeCompare(a)
+    })
 
   const isAborted = (sig: { readonly aborted: boolean }): boolean => sig.aborted
   const drafts: LiveDraftEntry[] = []

@@ -70,7 +70,7 @@ const VALUE_FLAGS = {
 }
 /** 证据命令允许的入口面：测试/门禁/工具/运行脚本；任意配置文件不算证据。 */
 const EVIDENCE_SURFACE = /^(?:tests|checks|tools)\//
-const SCRIPT_FILE = /\.(?:mjs|js|ts|sh)$/
+const SCRIPT_FILE = /\.(?:mjs|js|ts|tsx|sh)$/
 
 /** 取出位置参数（跳过选项；带值选项连同值一起跳过）。 */
 function positionals(tokens: readonly string[], valueFlags: ReadonlySet<string>): string[] {
@@ -124,15 +124,26 @@ function commandProblem(
         return 'package.json 不可读'
       }
     }
+    const validateEvidenceArgs = (rest: readonly string[]): string | undefined => {
+      for (const target of rest) {
+        if (!target.includes('/') && !SCRIPT_FILE.test(target)) continue
+        if (!targetExists(target)) return `证据命令目标不存在：${target}`
+        if (!SCRIPT_FILE.test(target)) return `证据命令目标须是脚本文件：${target}`
+        if (!EVIDENCE_SURFACE.test(target)) return `证据命令目标须在 tests/checks/tools 面：${target}`
+      }
+      return undefined
+    }
     if (args[0] === 'exec') {
       const name = args[1]
       if (name === undefined) return 'pnpm exec 缺可执行名'
       scriptsCache.bins?.add(name)
-      return existsSync(join(root, 'node_modules/.bin', name)) ? undefined : `本地没有可执行 ${name}`
+      if (!existsSync(join(root, 'node_modules/.bin', name))) return `本地没有可执行 ${name}`
+      return validateEvidenceArgs(args.slice(2))
     }
     const script = args[0] === 'run' ? args[1] : args[0]
     if (script === undefined) return '缺脚本名'
-    return typeof scripts[script] === 'string' ? undefined : `pnpm 没有脚本 ${script}`
+    if (typeof scripts[script] !== 'string') return `pnpm 没有脚本 ${script}`
+    return validateEvidenceArgs(args.slice(args[0] === 'run' ? 2 : 1))
   }
   if (bin === 'node' || bin === 'tsx') {
     const target = positionals(tokens.slice(1), VALUE_FLAGS.node)[0]

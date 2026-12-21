@@ -205,3 +205,32 @@ describe('createStartupStore & createStartupHandlers 会话隔离（BUG-451）',
     expect(store.getSnapshot('s-A' as SessionId).settings.deliveryMode).toBeNull()
   })
 })
+
+
+// 负例留证 2026-12-21：BUG-864 —— commands.execute 直发子代理原 id 且永不 resolve 时面板永久 busy。
+describe('BUG-864：settings 命令 leadOf + 超时', () => {
+  it('BUG-864：子代理 id 归一 lead；挂起命令 20s 超时返回失败', async () => {
+    vi.useFakeTimers()
+    try {
+      const execute = vi.fn(async (_sid: SessionId, _line: string, _attachments: readonly unknown[]) => new Promise<never>(() => {}))
+      const handlers = createStartupHandlers({
+        remote: {
+          commands: { execute },
+          workspaceFiles: {
+            read: vi.fn(async () => ({ ok: false as const })),
+            list: vi.fn(async () => ({ ok: false as const })),
+          },
+        },
+        leadOf: id => `lead-${String(id)}` as SessionId,
+        readWorkspaceText: vi.fn(() => async () => ({ ok: true as const, text: '{}', eof: true })),
+        startupStore: createStartupStore(),
+      })
+      const pending = handlers.saveStartup('sub-1' as SessionId, 'productType', 'b2b')
+      await vi.advanceTimersByTimeAsync(20_000)
+      await expect(pending).resolves.toMatchObject({ ok: false })
+      expect(execute).toHaveBeenCalledWith('lead-sub-1', expect.stringContaining('/company-settings set productType'), [])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})

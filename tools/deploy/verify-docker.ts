@@ -243,6 +243,8 @@ async function runTier2Full(
       'test -s /app/packages/company-pack/lib/index.js',
       'test -s /app/packages/company-pack/lib/client.js',
       'test -n "$(find /app/vendor/dsh/native/system/packages -name system.node)"',
+      'test -n "$(find /app/vendor/dsh/native/system/packages -name landlock-run -type f -perm -u+x)" || command -v bwrap >/dev/null',
+      'node --import tsx/esm tools/deploy/verify-sandbox.mjs',
       'pnpm exec tsx tools/dev/setup.ts --check',
     ].join(' && ')
     runDocker(['run', '--rm', '--entrypoint', 'sh', options.tag, '-c', artifactCheck], env, remainingMs, {

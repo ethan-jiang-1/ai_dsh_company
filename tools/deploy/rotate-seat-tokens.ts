@@ -21,6 +21,7 @@ import {
   nodeTokenEnvKey,
   parseEnvFile,
   revokeBrowserSessionSecret,
+  assertEnvFileWritable,
   rotateHubSeatToken,
   updateEnvFileTokens,
 } from '../lib/dev/rotate-seats.ts'
@@ -152,6 +153,7 @@ function runRevokeBrowserOnly(options: CliOptions): void {
     const result = revokeBrowserSessionSecret(credsPath)
     console.log(`rotate-seats: browser-session ${result.status} (${credsPath})`)
   }
+  console.log('rotate-seats: restart the affected containers to clear in-memory browser-session secrets')
 }
 
 async function main(): Promise<void> {
@@ -171,7 +173,7 @@ async function main(): Promise<void> {
     throw new Error(`env file not found: ${options.envPath}`)
   }
   const envMap = parseEnvFile(readFileSync(options.envPath, 'utf8'))
-  const hubUrl = options.hubUrl ?? `http://127.0.0.1:${envMap.get('DSH_HUB_HOST_PORT') ?? '3180'}`
+  const hubUrl = options.hubUrl ?? `http://127.0.0.1:${envMap.get('DSH_HUB_HOST_PORT')?.trim() || '3180'}`
   const nodeHomeMap = parseNodeHomeMap(options.nodeHomes, options.roles)
 
   if (!options.apply) {
@@ -195,6 +197,8 @@ async function main(): Promise<void> {
   if (adminToken === undefined || adminToken.trim() === '') {
     throw new Error(`missing DSH_HUB_ADMIN_TOKEN in ${options.envPath}`)
   }
+  // BUG-865: verify .env is writable before the first Hub mutation so plaintext never gets lost.
+  assertEnvFileWritable(options.envPath)
 
   const updates = new Map<string, string>()
   const succeeded: Array<{ readonly role: string; readonly seatEpoch: number }> = []
@@ -214,14 +218,13 @@ async function main(): Promise<void> {
       updates.set(hubTokenEnvKey(role), newHubToken)
       updates.set(nodeTokenEnvKey(role), newNodeToken)
       succeeded.push({ role: result.seat, seatEpoch: result.seatEpoch })
+      // BUG-865: persist immediately after each Hub mutation, not only after the whole loop.
+      updateEnvFileTokens(options.envPath, updates)
     } catch (error) {
       failure = { role, message: error instanceof Error ? error.message : String(error) }
       break
     }
   }
-
-  // Persist every role that already rotated on Hub so Hub DB and .env never diverge on partial failure.
-  if (updates.size > 0) updateEnvFileTokens(options.envPath, updates)
 
   for (const row of succeeded) {
     console.log(`rotate-seats: rotated ${row.role} (seatEpoch=${String(row.seatEpoch)})`)
@@ -243,6 +246,7 @@ async function main(): Promise<void> {
     }
   }
   if (succeeded.length > 0) {
+    if (options.revokeBrowser) console.log('rotate-seats: restart the affected containers to clear in-memory browser-session secrets')
     const roleArgs = succeeded.map(row => row.role).join(' ')
     console.log(
       'rotate-seats: next recreate rotated seat container(s):\n'

@@ -1,3 +1,4 @@
+// 负例留证 2026-12-21：既有守卫 BUG-473（对齐 guard-red-record 扫描口径补记；原测试仍覆盖其回归）
 // @vitest-environment happy-dom
 /**
  * 「待办」页签体的 keyless 渲染判据（R3-10，2026-10-27 第三轮六维度审计）。

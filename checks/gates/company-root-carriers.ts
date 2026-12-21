@@ -82,6 +82,7 @@ function walkMatching(dir: string, matches: (name: string) => boolean): string[]
 const WRITE_CALLS = new Set([
   'writeFileSync', 'appendFileSync', 'renameSync', 'mkdirSync', 'rmSync', 'cpSync', 'unlinkSync', 'linkSync', 'writeCompanyAtomic',
   'writeFile', 'appendFile', 'rename', 'mkdir', 'rm', 'cp', 'unlink', 'link',
+  'createWriteStream', 'openSync', 'open', 'copyFileSync', 'copyFile', 'writeSync', 'truncateSync', 'truncate',
 ])
 
 /** session-store 键派生的唯一家（BUG-286 / F3「根与键各自派生」同族）。 */
@@ -142,6 +143,14 @@ const RAW_COMPANY_DIR_LITERAL = /['"`](?:[^'"`\n]*?[\\/])?\.dsh-company(?:[\\/]|
 
 /** 写调用**路径实参**里出现 `.dsh-company` 的位置；只在写目标上判，内容/错误消息不算。 */
 function companyDirWritePos(sf: ts.SourceFile, text: string): number | undefined {
+  const initializers = new Map<string, string>()
+  const collect = (node: ts.Node): void => {
+    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer !== undefined) {
+      initializers.set(node.name.text, text.slice(node.initializer.getStart(sf), node.initializer.getEnd()))
+    }
+    ts.forEachChild(node, collect)
+  }
+  collect(sf)
   let pos: number | undefined
   const visit = (node: ts.Node): void => {
     if (pos !== undefined) return
@@ -150,7 +159,10 @@ function companyDirWritePos(sf: ts.SourceFile, text: string): number | undefined
       if (name !== undefined && WRITE_CALLS.has(name)) {
         const targets = CONTENT_LAST.has(name) ? node.arguments.slice(0, 1) : node.arguments.slice(0, 2)
         for (const arg of targets) {
-          if (RAW_COMPANY_DIR_LITERAL.test(text.slice(arg.getStart(sf), arg.getEnd()))) {
+          const own = text.slice(arg.getStart(sf), arg.getEnd())
+          let scan = own
+          if (ts.isIdentifier(arg)) scan = `${own} ${initializers.get(arg.text) ?? ''}`
+          if (RAW_COMPANY_DIR_LITERAL.test(scan)) {
             pos = arg.getStart(sf)
             return
           }

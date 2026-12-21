@@ -702,6 +702,22 @@ describe('sanitizer 与字节工具', () => {
     expect(readFileSync(join(packageDir, 'README.md'), 'utf8')).toContain('Enable now')
   })
 
+  it('sanitizePackage 的 .d.ts 清单与源码 package.json files 同步', () => {
+    const source = JSON.parse(readFileSync(join(ROOT, 'packages/company-pack/package.json'), 'utf8')) as {
+      files?: unknown
+    }
+    const dtsEntries = (files: unknown): string[] => (Array.isArray(files) ? files : [])
+      .filter((item): item is string => typeof item === 'string' && item.endsWith('.d.ts'))
+      .sort()
+    const packageDir = join(dir, 'package-dts-sync')
+    mkdirSync(packageDir, { recursive: true })
+    writeFileSync(join(packageDir, 'package.json'), `${JSON.stringify({ name: 'x', version: '0' })}\n`)
+    const shipped = sanitizePackage({ dir: packageDir, shippedReadme: join(dir, 'missing-readme.md') }) as {
+      files?: unknown
+    }
+    expect(dtsEntries(shipped.files)).toEqual(dtsEntries(source.files))
+  })
+
   it('stripComments 只剥注释，不碰字符串；注释邻接 token 补空格', () => {
     const text = 'const u = "http://x/y" // comment\n/* block */\nexport const x = 1\n'
     expect(stripComments(text)).toContain('http://x/y')
@@ -830,5 +846,14 @@ describe('sanitizer 与字节工具', () => {
     expect(packageRootOf('react/jsx-runtime')).toBe('react')
     expect(packageRootOf('@scope/name/sub')).toBe('@scope/name')
     expect(packageRootOf('name')).toBe('name')
+  })
+})
+
+
+// 负例留证 2026-12-21：BUG-866 —— scrubDevPaths 未确认注释已闭合；stripComments 丢块注释换行破坏 ASI。
+describe('BUG-866：shipped-shape 注释安全与 ASI', () => {
+  it('BUG-866：CSS 注释之间的 JS 字符串 dev 路径被拒；块注释换行保留', () => {
+    expect(() => scrubDevPaths('const css1 = "/* header */";\nconst msg = "see tools/dev/setup.ts for help";\nconst css2 = "/* footer */";\n')).toThrow()
+    expect(stripComments('const a = 1 /*\n*/ const b = 2')).toContain('\n')
   })
 })

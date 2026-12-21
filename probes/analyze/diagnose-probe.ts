@@ -446,10 +446,10 @@ if (Array.isArray(summary.children) && summary.children.length > 0) {
   for (const child of summary.children) {
     const who = child.name !== '' ? child.name : (child.label || child.id)
     const meta = [child.mode, child.phase].filter(Boolean).join(', ')
-    console.log(
-      `  - ${who} (${child.id})${meta ? ` [${meta}]` : ''}`
-      + child.label && child.name !== '' ? `：${redactTokenUrls(child.label).slice(0, 120)}` : '',
-    )
+    const labelSuffix = child.label !== '' && child.name !== ''
+      ? `：${redactTokenUrls(child.label).slice(0, 120)}`
+      : ''
+    console.log(`  - ${who} (${child.id})${meta ? ` [${meta}]` : ''}${labelSuffix}`)
   }
 }
 if (summary.toolCalls.total > 0) {

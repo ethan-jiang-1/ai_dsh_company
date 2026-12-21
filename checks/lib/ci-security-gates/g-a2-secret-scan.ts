@@ -75,10 +75,9 @@ const TOKEN_RES: ReadonlyArray<readonly [RegExp, string]> = [
   [/AIza[0-9A-Za-z\-_]{35}/g, 'GOOGLE-API-KEY'],
 ]
 const ASSIGN_RE = new RegExp(
-  '(?:^|[^a-z0-9_])["\']?((?:[a-z0-9_]*_)?(?:secret|token|password|passwd|api[_-]?key|access[_-]?key|private[_-]?key|credential)'
-  + '(?:_[a-z0-9_]+)?|(?:[a-z0-9_]*_)?[a-z][a-z0-9]*(?:Secret|Token|Password|Passwd|ApiKey|AccessKey|PrivateKey|Credential)'
-  + '(?:_[a-z0-9_]+|[a-z0-9]+)?)["\']?'
-  + '\\s*[:=]\\s*(?:\'([^\'\\n]+)\'|"([^"\\n]+)"|`([^`\\n]+)`|([^\\s\'"`][^\\s]*))',
+  '(?:^|[^a-z0-9_])["\']?((?:(?:[A-Z0-9_]+[_-])?(?:secret|token|password|passwd|api[_-]?key|access[_-]?key|private[_-]?key|credential)(?:_[A-Z0-9_]+)?(?:-(?:ceo|cfo|cmo|coo|vp-eng|vp-sales|eng|sales|admin|hub|node|live|backup))?'
+  + '|(?:[A-Z0-9_]*_)?[A-Z][A-Z0-9]*(?:Secret|Token|Password|Passwd|ApiKey|AccessKey|PrivateKey|Credential)(?:_[A-Z0-9_]+|[0-9]+|Env|Prod|Dev|Test|Staging|Local|Hub|Node|Admin|Auth|Api|Key|Val|Value|Str|Hex|Ceo|Cfo|Cmo|Coo|Sales|Eng|Live|Backup)?))["\']?'
+  + '\\s*\\??\\s*(?::\\s*[A-Z_][A-Z0-9_<>,.|\\s]*?)?\\s*[:=]\\s*(?:\'([^\'\\n]+)\'|"([^"\\n]+)"|`([^`\\n]+)`|([^\\s\'"`][^\\s]*))',
   'gi',
 )
 

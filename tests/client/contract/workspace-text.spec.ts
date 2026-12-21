@@ -14,6 +14,7 @@ import {
   filterLivePendingByWorkspace,
   hasActiveCompanySession,
   pickCompanySessionTarget,
+  safeCompanyWorkspaceId,
   useWorkspaceText,
   type WorkspaceTextLoader,
 } from '../../../packages/company-pack/src/client/contract/workspace-text.ts'
@@ -334,5 +335,33 @@ describe('workspaceFileExists & makeWorkspaceTextReader / asWindowReader（BUG-2
 
     const live = [{ sessionId: 'duty-abc-g1', cwd: '/duty-ws' }]
     expect(filterLivePendingByWorkspace(live, snap.byId, '/ws')).toHaveLength(1)
+  })
+})
+
+
+// 负例留证 2026-12-21：BUG-844 —— standard mainView 在过滤前被选中，且 duty 会话误报 hasActiveCompanySession。
+describe('BUG-844：公司会话目标先过滤再选 mainView', () => {
+  it('BUG-844：standard mainView 与 cfo 共存时返回 cfo；仅 duty 不算活跃公司会话', () => {
+    const snap = {
+      byId: {
+        std: { id: 'std', cwd: '/tmp/scratch', retainedBy: { mainView: 1 }, projectionValues: { agentPreset: 'standard' } },
+        cfo: { id: 'cfo', cwd: '/cfo', projectionValues: { agentPreset: 'cfo' } },
+      },
+    }
+    expect(pickCompanySessionTarget(snap)?.id).toBe('cfo')
+    expect(hasActiveCompanySession({
+      byId: { 'duty-cfo-ceo-1': { id: 'duty-cfo-ceo-1', projectionValues: { agentPreset: 'cfo' } } },
+    })).toBe(false)
+  })
+})
+
+// 负例留证 2026-12-21：BUG-845 —— 新建会话回落到 duty-workspace；safeCompanyWorkspaceId 必须排除它。
+describe('BUG-845：安全 owner 工作区选择', () => {
+  it('BUG-845：跳过 duty-workspace，优先真实工作区', () => {
+    expect(safeCompanyWorkspaceId([
+      { workspaceId: 'duty-ws', path: '/home/.dsh/duty-workspace' },
+      { workspaceId: 'owner-ws', path: '/home/company' },
+    ])).toBe('owner-ws')
+    expect(safeCompanyWorkspaceId([{ workspaceId: 'duty-ws', path: '/home/.dsh/duty-workspace' }])).toBeUndefined()
   })
 })

@@ -2,9 +2,8 @@
  * S3 per-seat migration plan (single-host company workspace → dev:team nodes).
  * Pure planning; the CLI owns team.json parsing and apply.
  */
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { parse } from 'yaml'
 import { TEAM_COMPANY_ROLE_IDS } from './team.ts'
 
 export type TeamMigrationKind = 'journal' | 'interface' | 'record' | 'method'
@@ -27,24 +26,27 @@ export interface TeamMigrationPlan {
   readonly warnings: readonly string[]
 }
 
-function targetRoleOfRecord(text: string): string | undefined {
+function targetRoleOfRecord(name: string, text: string): string | undefined {
+  // BUG-866: flat frontmatter line parse (same key/value contract as cultivation-record.ts; no YAML interpretation).
   if (!text.startsWith('---')) return undefined
   const end = text.indexOf('\n---', 3)
   if (end === -1) return undefined
-  try {
-    const parsed = parse(text.slice(3, end)) as { readonly targetRole?: unknown }
-    return typeof parsed.targetRole === 'string' ? parsed.targetRole : undefined
-  } catch {
-    return undefined
+  for (const line of text.slice(3, end).split('\n')) {
+    const match = /^targetRole:\s*(.*?)\s*$/u.exec(line)
+    if (match?.[1] !== undefined && match[1] !== '') {
+      const value = match[1].replace(/^['"]|['"]$/gu, '')
+      if (/^[a-z][a-z0-9-]*$/u.test(value)) return value
+    }
   }
+  return undefined
 }
 
 function isDirectory(path: string): boolean {
-  try { return statSync(path).isDirectory() } catch { return false }
+  try { const stat = lstatSync(path); return stat.isDirectory() && !stat.isSymbolicLink() } catch { return false }
 }
 
 function isFile(path: string): boolean {
-  try { return statSync(path).isFile() } catch { return false }
+  try { const stat = lstatSync(path); return stat.isFile() && !stat.isSymbolicLink() } catch { return false }
 }
 
 /** Plan the per-seat copy from a single-host company disk / DSH home into existing team nodes. */
@@ -76,7 +78,7 @@ export function planTeamMigration(input: {
       if (!name.endsWith('.md')) continue
       const from = join(recordsDir, name)
       if (!isFile(from)) continue
-      const targetRole = targetRoleOfRecord(readFileSync(from, 'utf8'))
+      const targetRole = targetRoleOfRecord(name, readFileSync(from, 'utf8'))
       if (targetRole === undefined) {
         warnings.push(`record without targetRole skipped: ${name}`)
         continue
@@ -109,6 +111,12 @@ export function planTeamMigration(input: {
 /** Apply a plan; the source disk is never modified and existing destination files are kept unless force. */
 export function applyTeamMigration(plan: TeamMigrationPlan, options: { readonly force?: boolean } = {}): { readonly copied: number } {
   for (const action of plan.actions) {
+    try { if (lstatSync(action.from).isSymbolicLink()) throw new Error(`team migration: refusing symlink source ${action.from}`) } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+    }
+    try { if (lstatSync(action.to).isSymbolicLink()) throw new Error(`team migration: refusing symlink destination ${action.to}`) } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+    }
     mkdirSync(dirname(action.to), { recursive: true })
     cpSync(action.from, action.to, {
       recursive: true,

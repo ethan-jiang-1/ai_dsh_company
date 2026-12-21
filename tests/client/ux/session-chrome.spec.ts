@@ -429,3 +429,32 @@ describe('Wave W2 session row hover pulse & menu actions', () => {
     host.remove()
   })
 })
+
+
+// 负例留证 2026-12-21：BUG-863 —— side/fork 被并入父会话 subtree，把 fork 的待办算到父会话角标。
+describe('BUG-863：悬浮角标不串计 fork', () => {
+  it('BUG-863：父会话不把 side fork 的 attention 计入 family', async () => {
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    const useSessions = (sel: (state: unknown) => unknown) => sel({
+      byId: { 's-root': {}, 's-fork': { origin: 'side', parentId: 's-root' } },
+      projectionsBySession: {
+        's-root': { values: { agentPreset: 'ceo', companySessionPulse: { delegationCount: 1 } } },
+      },
+    })
+    const useAttentionItems = (sel: (items: readonly { jumpTo?: string; kind: string }[]) => unknown) =>
+      sel([{ jumpTo: 's-fork', kind: 'approval' }])
+    await act(async () => {
+      root.render(createElement(SessionRowPulseHover, {
+        sessionId: 's-root' as SessionId,
+        useSessions,
+        useAttentionItems,
+        t: makeT(zh),
+      } as ComponentProps<typeof SessionRowPulseHover>))
+    })
+    expect(host.textContent ?? '').not.toContain(makeT(zh)('sessionPulse.pending', { count: 1 }))
+    act(() => { root.unmount() })
+    host.remove()
+  })
+})

@@ -3,6 +3,10 @@ FROM node:24.23.0-bookworm
 
 WORKDIR /app
 RUN corepack enable
+# BUG-832: sandbox backend + musl toolchain for the bundled landlock-run launcher.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends bubblewrap musl-tools build-essential \
+    && rm -rf /var/lib/apt/lists/*
 
 # Workspace inputs ordered by change frequency so edits to company-pack/tools keep vendor layers cached.
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig*.json ./
@@ -20,6 +24,7 @@ RUN --mount=type=cache,id=pnpm-store,target=/root/.local/share/pnpm/store \
 RUN --mount=type=cache,id=pnpm-store,target=/root/.local/share/pnpm/store \
     pnpm --dir vendor/dsh install --frozen-lockfile --ignore-scripts
 RUN pnpm exec tsx tools/dev/setup.ts --step vendor-runtime
+RUN pnpm --dir vendor/dsh exec tsx native/system/scripts/build.ts
 
 # Frequently changing company-pack source & repo tools — rebuilds in seconds on cache hit.
 COPY packages ./packages

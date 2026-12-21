@@ -292,7 +292,7 @@ describe('request_signoff branch coverage (2B-3)', () => {
         { agent: { ctx: agentCtx('cfo'), session: { id: 'root-cfo' } }, signal: new AbortController().signal },
       )
       expect(failed.decision).toBe('unavailable')
-      expect(failed.note).toContain('公司数据已停写')
+      expect(failed.note).toContain('blocked for test')
     } finally {
       unblockCompanyWrites()
     }

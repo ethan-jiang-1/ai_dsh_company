@@ -148,3 +148,16 @@ describe('pack 源码面分层判据', () => {
     expect(selfLoop).toEqual(['client 自环依赖：ux/a.ts ↔ ux/a.ts'])
   })
 })
+
+
+// 负例留证 2026-12-21：BUG-867 —— 裸 fs、带 ./x/.. 的越界路径与 .js 后缀循环曾漏判。
+describe('BUG-867：src-layering 严格判定', () => {
+  it('BUG-867：裸 node 内建、posix 越界与 .js 后缀循环均判红', () => {
+    expect(importProblem({ fromLayer: 'client', relativePath: 'client/a.ts', specifier: 'fs' })).not.toBeNull()
+    expect(importProblem({ fromLayer: 'host', relativePath: 'host/a.ts', specifier: './x/../../../../lib/outside.ts' })).not.toBeNull()
+    expect(findClientImportCycles(['a/x.ts', 'a/y.ts'], [
+      { from: 'a/x.ts', to: 'a/y.js' },
+      { from: 'a/y.ts', to: 'a/x.js' },
+    ]).length).toBeGreaterThan(0)
+  })
+})

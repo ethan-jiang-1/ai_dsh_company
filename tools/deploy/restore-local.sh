@@ -17,6 +17,16 @@ fi
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 ENV_FILE="${S4_ENV_FILE:-$ROOT/runtime/deploy/s4-local.env}"
 COMPOSE="$ROOT/tools/deploy/compose.yaml"
+COMPOSE_ARGS=(-f "$COMPOSE")
+if [[ "${S4_CLOUD:-0}" == "1" || "${S4_COMPOSE_TLS:-0}" == "1" ]]; then
+  COMPOSE_ARGS+=(-f "$ROOT/tools/deploy/cloud/compose.tls.yaml")
+fi
+if [[ -n "${S4_COMPOSE_FILES:-}" ]]; then
+  IFS=":" read -r -a EXTRA_COMPOSE <<< "$S4_COMPOSE_FILES"
+  for f in "${EXTRA_COMPOSE[@]}"; do
+    [[ -n "$f" ]] && COMPOSE_ARGS+=(-f "$f")
+  done
+fi
 IMAGE="dsh-company-s4:local"
 VOLUMES=(
   company-s4-hub-data
@@ -57,6 +67,20 @@ if [[ -z "$ENTRIES" ]]; then
   echo "s4-restore: empty archive: $ARCHIVE (stack untouched)" >&2
   exit 1
 fi
+# BUG-847: verbose listing carries entry type; reject links/devices/FIFOs before extraction.
+if ! DETAILS="$(tar -tvzf "$ARCHIVE")"; then
+  echo "s4-restore: corrupt or unreadable archive details: $ARCHIVE (stack untouched)" >&2
+  exit 1
+fi
+while IFS= read -r detail; do
+  [[ -z "$detail" ]] && continue
+  case "${detail:0:1}" in
+    -|d) ;;
+    l) echo "s4-restore: refusing archive entry with symlink: $detail (stack untouched)" >&2; exit 1 ;;
+    h) echo "s4-restore: refusing archive entry with hardlink: $detail (stack untouched)" >&2; exit 1 ;;
+    *) echo "s4-restore: refusing archive entry with unsupported special type (${detail:0:1}): $detail (stack untouched)" >&2; exit 1 ;;
+  esac
+done <<< "$DETAILS"
 SEEN_VOLUMES=" "
 while IFS= read -r entry; do
   [[ -z "$entry" ]] && continue
@@ -93,7 +117,7 @@ if [[ "${#MISSING_VOLUMES[@]}" -gt 0 ]]; then
 fi
 
 echo "s4-restore: stopping stack..."
-docker compose --env-file "$ENV_FILE" -f "$COMPOSE" stop >/dev/null
+docker compose --env-file "$ENV_FILE" "${COMPOSE_ARGS[@]}" stop >/dev/null
 echo "s4-restore: staging archive, verifying all 13 volumes, and replacing volumes..."
 if ! docker run --rm "${ARGS[@]}" -v "$ARCHIVE:/backup/restore.tgz:ro" "$IMAGE" \
   bash -euo pipefail -c '
@@ -105,14 +129,39 @@ if ! docker run --rm "${ARGS[@]}" -v "$ARCHIVE:/backup/restore.tgz:ro" "$IMAGE" 
         echo "s4-restore: staged volume missing or is a symlink: $vol" >&2
         exit 1
       fi
+      if [ -n "$(find "$STAGE/$vol" -mindepth 1 ! -type f ! -type d -print -quit)" ]; then
+        echo "s4-restore: staged volume contains unsupported special entry: $vol" >&2
+        exit 1
+      fi
     done
+    BACKUP_SUFFIX=".s4-restore-backup-$$"
+    rollback() {
+      trap - ERR
+      for vol in "$@"; do
+        backup="/data/$vol/$BACKUP_SUFFIX"
+        [ -d "$backup" ] || continue
+        find "/data/$vol" -mindepth 1 -maxdepth 1 ! -name "$BACKUP_SUFFIX" -exec sh -c '\''for p do rm -rf "$p"; done'\'' _ {} +
+        find "$backup" -mindepth 1 -maxdepth 1 -exec sh -c '\''for p do mv "$p" "$0/"; done'\'' "/data/$vol" {} +
+        rmdir "$backup" 2>/dev/null || true
+      done
+    }
     for vol in "$@"; do
-      find "/data/$vol" -mindepth 1 -delete
+      backup="/data/$vol/$BACKUP_SUFFIX"
+      rm -rf "$backup"
+      mkdir "$backup"
+      find "/data/$vol" -mindepth 1 -maxdepth 1 ! -name "$BACKUP_SUFFIX" -exec sh -c '\''for p do mv "$p" "$0/"; done'\'' "$backup" {} +
+    done
+    trap '\''rollback "$@"; exit 1'\'' ERR
+    for vol in "$@"; do
       (cd "$STAGE/$vol" && tar cf - .) | (cd "/data/$vol" && tar xf -)
+    done
+    trap - ERR
+    for vol in "$@"; do
+      rm -rf "/data/$vol/$BACKUP_SUFFIX"
     done
   ' _ "${VOLUMES[@]}"; then
   echo "s4-restore: restore failed; stack remains stopped intentionally to avoid booting an empty hub.sqlite" >&2
   exit 1
 fi
-docker compose --env-file "$ENV_FILE" -f "$COMPOSE" up -d >/dev/null
+docker compose --env-file "$ENV_FILE" "${COMPOSE_ARGS[@]}" up -d >/dev/null
 echo "s4-restore: restored $ARCHIVE; stack restarted"

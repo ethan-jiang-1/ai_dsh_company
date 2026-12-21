@@ -311,3 +311,16 @@ test('split().join() 形态的等价手写也算红（换个写法不等于换�
     rmSync(root, { recursive: true, force: true })
   }
 })
+
+
+// 负例留证 2026-12-21：BUG-867 —— createWriteStream 与局部变量路径曾逃过 company-root-carriers。
+test('BUG-867：createWriteStream + 局部变量公司盘路径仍判未登记写入口', () => {
+  const root = fixture()
+  try {
+    writeFileSync(join(root, 'packages/company-pack/src/host/local-writer.ts'), [
+      "import { createWriteStream } from 'node:fs'",
+      "export function save() { const target = '.dsh-company/kb/x'; return createWriteStream(target) }",
+    ].join('\n'))
+    assert.match(gate(root).problems.join(), /local-writer\.ts:2 → 未登记的公司盘写入口/)
+  } finally { rmSync(root, { recursive: true, force: true }) }
+})

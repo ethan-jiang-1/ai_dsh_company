@@ -8,7 +8,8 @@
 //
 // 返回值只给行号与 token 长度，**不回传 token 值**（防二次扩散）。
 
-const TOKEN_URL = /https?:\/\/[^\s"'<>]*[?&]token=([A-Za-z0-9_-]{20,})/g
+const TOKEN_URL = /https?:\/\/[^\s"'<>]*[?&](?:token|api[_-]?key|access[_-]?token)=([A-Z0-9_-]{20,})/gi
+const BASIC_URL = /https?:\/\/[^\s/:"'<>@]+:([^\s/@"'<>]{16,})@[^\s"'<>]+/g
 
 export interface TokenUrlHit {
   line: number
@@ -26,6 +27,9 @@ export function findTokenUrls(text: string): readonly TokenUrlHit[] {
   for (let index = 0; index < lines.length; index++) {
     const line = String(lines[index])
     for (const match of line.matchAll(TOKEN_URL)) {
+      hits.push({ line: index + 1, tokenLength: String(match[1]).length })
+    }
+    for (const match of line.matchAll(BASIC_URL)) {
       hits.push({ line: index + 1, tokenLength: String(match[1]).length })
     }
   }

@@ -19,6 +19,7 @@ import { FALLBACK_IDENTITY, type CompanyIdentity, type CompanyIdentityStore } fr
 import { COMPANY_NS } from '../locales.ts'
 import { readPresetOf } from '../contract/RoleBadge.tsx'
 import { isEmbeddedWorkshopSession } from '../contract/workshop-sessions.ts'
+import { resolveRootSessionId } from '../contract/workspace-text.ts'
 import type { HubSubViewStore } from '../contract/hub-subview-store.ts'
 import { openOnSessionSurface, trackReturnToMain } from '../contract/sidebar-right-guard.ts'
 import { registerCompanySlot, type CompanySlotRegistryLike } from '../contract/company-slot-register.ts'
@@ -71,9 +72,17 @@ export function registerWaveS2Ux(ctx: ClientContext, deps: WaveS2Deps): void {
   const t = ctx.locale.bind(COMPANY_NS)
   const returnToMain = trackReturnToMain(ctx)
 
+  const controlPresetOf = (list: Parameters<typeof readPresetOf>[0], sessionId: SessionId): string | null => {
+    if (isEmbeddedWorkshopSession(sessionId)) return null
+    const snapshot = list.getSnapshot() as {
+      readonly byId: Parameters<typeof resolveRootSessionId>[0]
+      readonly projectionsBySession?: Parameters<typeof resolveRootSessionId>[2]
+    }
+    const rootId = resolveRootSessionId(snapshot.byId, sessionId, snapshot.projectionsBySession) ?? sessionId
+    return readPresetOf(list, rootId as SessionId)
+  }
   const isCompanyControlSession = (list: Parameters<typeof readPresetOf>[0], sessionId: SessionId): boolean => {
-    if (isEmbeddedWorkshopSession(sessionId)) return false
-    const preset = readPresetOf(list, sessionId)
+    const preset = controlPresetOf(list, sessionId)
     return preset !== null && isRoleId(preset)
   }
 
@@ -127,7 +136,7 @@ export function registerWaveS2Ux(ctx: ClientContext, deps: WaveS2Deps): void {
             ?? mainViewSessionIdFromById(scoped.sessions.list.getSnapshot().byId)
           if (sid === undefined) return true
           if (isEmbeddedWorkshopSession(sid)) return null
-          const preset = readPresetOf(scoped.sessions.list, sid)
+          const preset = controlPresetOf(scoped.sessions.list, sid)
           return preset === null || isRoleId(preset) ? true : null
         },
         inject: () => ({

@@ -135,8 +135,12 @@ export function run({ root, ok, fail }: GateContext): void {
     fail('gitmodules', '.gitmodules 缺失')
   } else {
     const gm = readFileSync(gmPath, 'utf8')
-    if (!gm.includes('vendor/dsh') || !gm.includes('deepseek-ai/deepseek-harness')) fail('gitmodules', 'URL/路径不符')
-    else {
+    const sections = gm.split(/(?=^\[submodule\s)/m).filter(part => /^\[submodule\s/.test(part))
+    const dshSection = sections.find(part => /^\s*path\s*=\s*vendor\/dsh\s*$/m.test(part))
+    const url = dshSection === undefined ? undefined : /^\s*url\s*=\s*(.+?)\s*$/m.exec(dshSection)?.[1]
+    if (dshSection === undefined || url === undefined || !/^https:\/\/github\.com\/deepseek-ai\/deepseek-harness(?:\.git)?$/.test(url)) {
+      fail('gitmodules', '.gitmodules 缺少 path=vendor/dsh 且 URL 精确指向 deepseek-ai/deepseek-harness 的 submodule 段')
+    } else {
       const git = (args: readonly string[]): string => execFileSync('git', ['-C', vendorDir, ...args], {
         encoding: 'utf8',
         stdio: ['ignore', 'pipe', 'pipe'],
@@ -149,6 +153,28 @@ export function run({ root, ok, fail }: GateContext): void {
         if (dirty === '') ok('vendor-clean (工作树零改动)')
         else fail('vendor-clean', `vendor/dsh 被改动（铁律：只读；改动应走 upstream 升 pin 或本仓覆盖）→ ${dirty.split('\n').slice(0, 5).join(' | ')}`)
       } catch { fail('vendor-pin', 'vendor/dsh 未初始化（git submodule update --init）') }
+      // BUG-867：只读 vendor 内 HEAD 不够，父仓 gitlink（HEAD 与索引）也必须钉在同一 SHA。
+      try {
+        const rootGit = (args: readonly string[]): string => execFileSync('git', ['-C', root, ...args], {
+          encoding: 'utf8',
+          stdio: ['ignore', 'pipe', 'pipe'],
+        }).trim()
+        const headTree = rootGit(['ls-tree', 'HEAD', '--', 'vendor/dsh'])
+        const headTokens = headTree.split(/\s+/)
+        const indexLine = rootGit(['ls-files', '-s', '--', 'vendor/dsh'])
+        const indexTokens = indexLine.split(/\s+/)
+        if (headTokens[0] !== '160000' || headTokens[2] !== expectedSha) {
+          fail('vendor-pin-gitlink', `父仓 HEAD gitlink 不是 160000 ${expectedSha}（实际：${headTree || '无'}）`)
+        }
+        if (indexTokens[0] !== '160000' || indexTokens[1] !== expectedSha) {
+          fail('vendor-pin-gitlink', `父仓索引 gitlink 不是 160000 ${expectedSha}（实际：${indexLine || '无'}）`)
+        }
+        if (headTokens[0] === '160000' && headTokens[2] === expectedSha && indexTokens[0] === '160000' && indexTokens[1] === expectedSha) {
+          ok(`vendor-pin-gitlink (HEAD 与索引 = ${expectedSha.slice(0, 8)})`)
+        }
+      } catch (error: unknown) {
+        fail('vendor-pin-gitlink', `无法读取父仓 vendor/dsh gitlink：${errorMessage(error)}`)
+      }
     }
   }
 

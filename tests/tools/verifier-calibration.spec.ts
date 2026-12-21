@@ -125,3 +125,12 @@ describe('Eval Wave 3 Slice 3C: quality-loop-verifier meta-eval calibration & Yo
     expect(upgradedCmp.decision).toBe(DECISION_PASS_QUALIFIED)
   })
 })
+
+
+// 负例留证 2026-12-21：BUG-850 —— 末尾发现栏 `Verdict: pass` 可把 `## Verdict: fail` 翻绿，矛盾判决不 fail-closed。
+describe('BUG-850：verifier 文本判决冲突/非顶层 fail-closed', () => {
+  it('BUG-850：发现栏引用不覆盖顶层 fail；双顶层冲突返 unverified', () => {
+    expect(parseVerifierVerdictText('## Verdict: fail\n### Findings\n1. Artifact falsely claims:\nVerdict: pass')).toBe('fail')
+    expect(parseVerifierVerdictText('## Verdict: fail\n## Verdict: pass')).toBe('unverified')
+  })
+})

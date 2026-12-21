@@ -407,11 +407,19 @@ export function buildBehaviorEvalReport({
       throw new Error(`Invalid baseline report: ${baselineCheck.errors.join('; ')}`)
     }
     const baseRec = baselineReport as {
+      mode?: unknown
+      triplet?: { eval_dataset_sha?: unknown }
       summary?: {
         cases?: unknown
         pooledWithinCaseSigma?: unknown
         meanPassRate?: unknown
       }
+    }
+    if (baseRec.mode !== mode) {
+      throw new Error(`Baseline mode mismatch: baseline=${String(baseRec.mode)} candidate=${mode}`)
+    }
+    if (baseRec.triplet?.eval_dataset_sha !== triplet.eval_dataset_sha) {
+      throw new Error('Baseline eval_dataset_sha mismatch with candidate triplet')
     }
     const baseCases = baseRec.summary?.cases
     nfr = evaluateConditionalNfr(baseCases, summary.cases)
@@ -459,6 +467,8 @@ export interface DatasetShaCaseInput {
       allowUnchanged?: boolean | undefined
     })[] | undefined
     allowedSideEffects?: readonly unknown[] | undefined
+    allowUnchanged?: boolean | undefined
+    ignore?: readonly unknown[] | undefined
   } | undefined
   trajectorySpec?: {
     allowedRoster?: readonly string[] | undefined
@@ -467,11 +477,20 @@ export interface DatasetShaCaseInput {
     requireFinalSuccess?: boolean | undefined
     controlledPaths?: readonly string[] | undefined
     existingFiles?: readonly string[] | undefined
+    allowStandalonePrd?: boolean | undefined
+    requireTeam?: boolean | undefined
+    sharedSignoffPool?: boolean | undefined
+    controlledPresent?: boolean | undefined
+    requiredAssemblySkill?: string | undefined
+    enforceAllActors?: boolean | undefined
+    singleSignoffMultiFile?: boolean | undefined
     milestones?: readonly {
       id: string
       kind?: string | undefined
       name?: string | undefined
       pattern?: string | undefined
+      flags?: string | undefined
+      tool?: string | undefined
       after?: readonly string[] | undefined
     }[] | undefined
   } | undefined
@@ -497,7 +516,10 @@ export function computeCasesDatasetSha(behaviorCases: readonly DatasetShaCaseInp
         pattern: t.pattern instanceof RegExp ? { source: t.pattern.source, flags: t.pattern.flags } : null,
         kind: t.kind ?? 'written',
         allowUnchanged: Boolean(t.allowUnchanged),
+        nonEmpty: (t as { nonEmpty?: boolean }).nonEmpty ?? null,
       })),
+    workspaceAllowUnchanged: Boolean(c.workspaceSpec?.allowUnchanged),
+    ignore: (c.workspaceSpec?.ignore ?? []).map(serializePatternOrValue),
     allowedSideEffects: (c.workspaceSpec?.allowedSideEffects ?? []).map(serializePatternOrValue),
     trajectory: {
       allowedRoster: c.trajectorySpec?.allowedRoster ?? [],
@@ -506,11 +528,20 @@ export function computeCasesDatasetSha(behaviorCases: readonly DatasetShaCaseInp
       requireFinalSuccess: Boolean(c.trajectorySpec?.requireFinalSuccess),
       controlledPaths: c.trajectorySpec?.controlledPaths ?? [],
       existingFiles: c.trajectorySpec?.existingFiles ?? [],
+      allowStandalonePrd: Boolean(c.trajectorySpec?.allowStandalonePrd),
+      requireTeam: Boolean(c.trajectorySpec?.requireTeam),
+      sharedSignoffPool: Boolean(c.trajectorySpec?.sharedSignoffPool),
+      controlledPresent: Boolean(c.trajectorySpec?.controlledPresent),
+      requiredAssemblySkill: c.trajectorySpec?.requiredAssemblySkill ?? null,
+      enforceAllActors: Boolean(c.trajectorySpec?.enforceAllActors),
+      singleSignoffMultiFile: Boolean(c.trajectorySpec?.singleSignoffMultiFile),
       milestones: (c.trajectorySpec?.milestones ?? []).map(m => ({
         id: m.id,
         kind: m.kind ?? null,
         name: m.name ?? null,
         pattern: m.pattern ?? null,
+        flags: m.flags ?? null,
+        tool: m.tool ?? null,
         after: m.after ?? [],
       })),
     },

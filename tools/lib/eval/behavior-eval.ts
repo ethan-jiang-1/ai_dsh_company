@@ -186,6 +186,8 @@ export interface WorkspaceEvalSpec {
   targets?: readonly WorkspaceTargetEntry[] | undefined
   allowedSideEffects?: readonly SnapshotPathMatcher[] | undefined
   ignore?: readonly SnapshotPathMatcher[] | undefined
+  /** Corpus-level default for targets that did not state allowUnchanged explicitly (BUG-850). */
+  allowUnchanged?: boolean | undefined
 }
 
 export interface WorkspaceTargetResult {
@@ -214,7 +216,7 @@ export interface WorkspaceRcMbVerdict {
   diff: WorkspaceSnapshotDiff
 }
 
-function normalizeTargetRule(rule: WorkspaceTargetEntry, index: number): NormalizedTargetRule {
+function normalizeTargetRule(rule: WorkspaceTargetEntry, index: number, defaultAllowUnchanged = false): NormalizedTargetRule {
   if (typeof rule === 'string') {
     return {
       id: `target-${String(index + 1)}`,
@@ -223,7 +225,7 @@ function normalizeTargetRule(rule: WorkspaceTargetEntry, index: number): Normali
       predicate: undefined,
       kind: 'written',
       nonEmpty: true,
-      allowUnchanged: false,
+      allowUnchanged: defaultAllowUnchanged,
       check: undefined,
     }
   }
@@ -241,7 +243,7 @@ function normalizeTargetRule(rule: WorkspaceTargetEntry, index: number): Normali
     predicate: rule.predicate,
     kind,
     nonEmpty: rule.nonEmpty ?? true,
-    allowUnchanged: rule.allowUnchanged ?? (kind === 'present'),
+    allowUnchanged: rule.allowUnchanged ?? (kind === 'present' || defaultAllowUnchanged),
     check: rule.check,
   }
 }
@@ -257,6 +259,7 @@ function evaluateSingleTarget(
   rule: NormalizedTargetRule,
   afterMap: ReadonlyMap<string, Buffer>,
   changedSet: ReadonlySet<string>,
+  diff: WorkspaceSnapshotDiff,
 ): WorkspaceTargetResult {
   const afterMatches = [...afterMap.keys()].filter(path => matchesTargetRule(path, rule))
   if (rule.kind === 'absent') {
@@ -265,6 +268,8 @@ function evaluateSingleTarget(
   }
   const validMatches = afterMatches.filter((path) => {
     const bytes = afterMap.get(path)
+    if (rule.kind === 'modified' && diff.added.includes(path)) return false
+    if (rule.kind === 'modified' && !diff.modified.includes(path) && !(rule.allowUnchanged && diff.unchanged.includes(path))) return false
     if (!rule.allowUnchanged && !changedSet.has(path)) return false
     if (rule.nonEmpty && (bytes === undefined || bytes.length === 0)) return false
     if (typeof rule.check === 'function' && !Boolean(rule.check(bytes, path))) return false
@@ -310,10 +315,10 @@ export function evaluateWorkspaceRcMb(beforeInput: unknown, afterInput: unknown,
   const afterMap = normalizeSnapshotMap(afterInput, { ignore: spec.ignore })
   const diff = diffWorkspaceSnapshots(beforeMap, afterMap)
   const changedSet = new Set(diff.changed)
-  const rules = (spec.targets ?? []).map((rule, idx) => normalizeTargetRule(rule, idx))
+  const rules = (spec.targets ?? []).map((rule, idx) => normalizeTargetRule(rule, idx, spec.allowUnchanged === true))
   const allowedSideEffects = spec.allowedSideEffects ?? []
 
-  const targetResults = rules.map(rule => evaluateSingleTarget(rule, afterMap, changedSet))
+  const targetResults = rules.map(rule => evaluateSingleTarget(rule, afterMap, changedSet, diff))
   const targetsTotal = rules.length
   const targetsSatisfied = targetResults.filter(item => item.satisfied).length
   const Rc = targetsTotal === 0 ? 1 : targetsSatisfied / targetsTotal

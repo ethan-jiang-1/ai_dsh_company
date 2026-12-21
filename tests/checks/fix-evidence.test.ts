@@ -1,3 +1,4 @@
+// 负例留证 2026-12-21：既有守卫 BUG-177 BUG-178 BUG-181 BUG-182（对齐 guard-red-record 扫描口径补记；原测试仍覆盖其回归）
 // 状态：常驻
 // 何时跑：改 `checks/gates/fix-evidence.ts` 的判据后；`pnpm test:checks`（pre-push 也跑）。keyless，秒级。
 // 跑法：`pnpm exec vitest run --config vitest.checks.config.ts tests/checks/fix-evidence.test.ts`
@@ -36,6 +37,10 @@ function repo(): FixtureRepo {
   writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'fix-evidence-fixture', scripts: { test: 'vitest run' } }))
   mkdirSync(join(dir, 'node_modules/.bin'), { recursive: true })
   writeFileSync(join(dir, 'node_modules/.bin/vitest'), '#!/bin/sh\n')
+  for (const rel of ['tests/demo.spec.ts', 'tests/a.spec.ts', 'tests/b.spec.ts']) {
+    mkdirSync(dirname(join(dir, rel)), { recursive: true })
+    writeFileSync(join(dir, rel), '// fixture\n')
+  }
   const commit = (rel: string, body: string, message: string): string => {
     mkdirSync(dirname(join(dir, rel)), { recursive: true })
     writeFileSync(join(dir, rel), body)
@@ -631,7 +636,7 @@ test('archive-cache：仅存在磁盘的红绿命令目标被删时缓存失活�
   } finally { cleanup() }
 })
 
-test('4 位编号卡（BUG-1000）缺 ## 修复证据 → 红', () => {
+test('4 位编号卡（四位数）缺 ## 修复证据 → 红', () => {
   const { dir, cleanup } = repo()
   try {
     card(dir, { name: 'BUG-1000-four-digit.md' })
@@ -639,7 +644,7 @@ test('4 位编号卡（BUG-1000）缺 ## 修复证据 → 红', () => {
   } finally { cleanup() }
 })
 
-test('4 位编号卡（BUG-1000）证据齐全 → 绿', () => {
+test('4 位编号卡（四位数）证据齐全 → 绿', () => {
   const { dir, commit, cleanup } = repo()
   try {
     const sha = commit('packages/demo/a.ts', 'export const a = 1\n', 'feat: a')
@@ -647,5 +652,17 @@ test('4 位编号卡（BUG-1000）证据齐全 → 绿', () => {
     const { problems, okLine } = gate(dir)
     assert.deepEqual(problems, [])
     assert.match(okLine, /fix-evidence ×1/)
+  } finally { cleanup() }
+})
+
+
+// 负例留证 2026-12-21：BUG-867 —— pnpm exec / pnpm <script> 的目标路径不校验存在性与面范围。
+test('BUG-867：pnpm exec 与 pnpm script 指向不存在或非证据面目标 → 红', () => {
+  const { dir, commit, cleanup } = repo()
+  try {
+    const sha = commit('packages/demo/a.ts', 'export const a = 1\n', 'feat: a')
+    card(dir, { evidence: evidence(sha, 'packages/demo/a.ts', '- 红：拆守卫 → `pnpm exec vitest run tests/nope.spec.ts` 红', '- 绿：接回 → `pnpm test tests/nope.spec.ts` 绿') })
+    const problems = gate(dir).problems.join('；')
+    assert.match(problems, /证据命令目标不存在：tests\/nope\.spec\.ts/)
   } finally { cleanup() }
 })

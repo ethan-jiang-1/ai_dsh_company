@@ -2,6 +2,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { bugIntervalsContain, derivePrunedIds, readBacklogArchiveLedger } from '../../tools/lib/repo/backlog-ledger.ts'
+import { bugGuards } from '../../tools/lib/repo/bug-coverage.ts'
 import type { GateContext } from './lib/worktree-files.ts'
 
 // ── 守卫负例门禁（guard-red-record，2026-10-09 立）──────────────────────────────
@@ -22,16 +23,6 @@ import type { GateContext } from './lib/worktree-files.ts'
 // 负例留证 2026-12-13（三层物理代谢）：冷账 `ledger.json` 覆盖的 `BUG-nnn` 不再判悬空；悬空 `BUG-9999` 或坏账本仍红（`tests/checks/backlog-metabolism.test.ts`）。
 // 负例留证 2026-12-20（4 位编号边界）：`BUG-1000` 留证不再误满足 `BUG-100` 声明，卡索引与声明均按数值匹配加 `(?!\d)` 边界（`tests/checks/backlog-metabolism.test.ts`）。
 export function run({ root, ok, fail }: GateContext): void {
-  const specFiles: string[] = []
-  const walkSpecs = (d: string): void => {
-    if (!existsSync(d)) return
-    for (const e of readdirSync(d, { withFileTypes: true })) {
-      const p = join(d, e.name)
-      if (e.isDirectory()) walkSpecs(p)
-      else if (e.name.endsWith('.spec.ts')) specFiles.push(p)
-    }
-  }
-  walkSpecs(join(root, 'tests'))
   const fixedBugsDir = join(root, '_backlog/_archive/fixed_bugs')
   const fixedBugNums = new Set<number>()
   if (existsSync(fixedBugsDir)) {
@@ -45,33 +36,29 @@ export function run({ root, ok, fail }: GateContext): void {
   const bugCardExists = (num: number): boolean => fixedBugNums.has(num) || bugIntervalsContain(coldBugIntervals, num)
   const problems: string[] = [...ledgerResult.problems]
   let claims = 0
-  for (const file of specFiles.sort()) {
-    const text = readFileSync(file, 'utf8')
-    const rel = file.slice(root.length + 1)
-    // ① 标题里的 BUG 号 = 守卫声明
-    const claimed = new Set<string>()
-    for (const m of text.matchAll(/^\s*(?:describe|it)\(\s*['"`][^'"`]*?(BUG-\d{3,})(?!\d)/gm)) claimed.add(m[1] ?? '')
-    if (claimed.size === 0) continue
-    // ② 事故必须可解析 + ③ 每个声明要自己的留证行
-    for (const id of [...claimed].sort()) {
+  // 与 bug-coverage 共用同一扫描口径（.spec.ts/.spec.tsx/.test.ts、it/test/describe 含 .each、每行全部 BUG 号）。
+  const guards = bugGuards(root)
+  for (const id of [...guards.keys()].sort()) {
+    const num = Number(id)
+    const label = `BUG-${id}`
+    for (const rel of guards.get(id) ?? []) {
       claims++
-      const num = Number(id.slice(4))
       if (!bugCardExists(num)) {
-        problems.push(`${rel}：标题声称守卫 ${id}，既不在 _backlog/_archive/fixed_bugs/ 也不在 ledger.json 中（悬空事故号）`)
+        problems.push(`${rel}：标题声称守卫 ${label}，既不在 _backlog/_archive/fixed_bugs/ 也不在 ledger.json 中（悬空事故号）`)
         continue
       }
-      // 留证是**块**（首行「// 负例留证 日期：…」，续行是 // …）——与 run-gates 自身同形。
+      const text = readFileSync(join(root, rel), 'utf8')
       const record = new RegExp(
-        `^\\s*//\\s*负例留证\\s+\\d{4}-\\d{2}-\\d{2}：(?:[^\\n]*\\n(?:\\s*//[^\\n]*\\n)*\\s*//)?[^\\n]*${id}(?!\\d)`,
+        `^\\s*//\\s*负例留证\\s+\\d{4}-\\d{2}-\\d{2}：(?:[^\\n]*\\n(?:\\s*//[^\\n]*\\n)*\\s*//)?[^\\n]*${label}(?!\\d)`,
         'm',
       )
       if (!record.test(text)) {
-        problems.push(`${rel}：标题声称守卫 ${id}，但文件里没有「// 负例留证 YYYY-MM-DD：…${id}…」行（这条守卫没人知道能不能红）`)
+        problems.push(`${rel}：标题声称守卫 ${label}，但文件里没有「// 负例留证 YYYY-MM-DD：…${label}…」行（这条守卫没人知道能不能红）`)
       }
     }
   }
   if (problems.length === 0) {
-    ok(`guard-red-record ×${String(claims)} 条守卫声明（${String(specFiles.length)} 个 spec；每条都对到真事故卡 + 自带红配方）`)
+    ok(`guard-red-record ×${String(claims)} 条守卫声明（${String(guards.size)} 个 BUG 号；每条都对到真事故卡 + 自带红配方）`)
   } else {
     fail(
       'guard-red-record',

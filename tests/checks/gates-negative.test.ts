@@ -48,6 +48,7 @@ import * as gateWiring from '../../checks/gates/gate-wiring.ts'
 import * as distFreshness from '../../checks/gates/dist-freshness.ts'
 import * as gitignoreShape from '../../checks/gates/gitignore-shape.ts'
 import * as vendorPin from '../../checks/gates/vendor-pin.ts'
+import { expectedSha } from '../../tools/lib/core/pin.ts'
 import * as srcLayering from '../../checks/gates/src-layering.ts'
 import * as backlogLivenessGate from '../../checks/gates/backlog-liveness.ts'
 import * as trackedSecretsGate from '../../checks/gates/tracked-secrets.ts'
@@ -1740,6 +1741,63 @@ test('BUG-831：preset-required-config 捕获 tool-subagent extends、support pr
     // 4. 删除 preset 文件应报缺失而非抛异常中断 runner
     rmSync(workerFile)
     assertFail('缺 preset 文件不崩', run(presetRequiredConfigGate, root), '缺失')
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+// 负例留证 2026-12-21：BUG-849 —— export type Config 别名、static Config 与 patch 顶层替换行都曾绕过必填校验。
+test('BUG-849：preset-required-config 覆盖 type alias/static Config、动态 preset 与 cordis.patch 顶层替换行', () => {
+  const root = makeRoot()
+  try {
+    symlinkSync(join(ROOT, 'vendor'), join(root, 'vendor'), 'dir')
+    const patchPath = join(root, 'packages/company-pack/cordis.patch.yml')
+    writeFileSync(patchPath, readFileSync(join(ROOT, 'packages/company-pack/cordis.patch.yml'), 'utf8'))
+    assert.ok(run(presetRequiredConfigGate, root).some(m => m.startsWith('OK preset-required-config')))
+
+    const ceoFile = join(root, 'packages/company-pack/presets/ceo/agent.cordis.yml')
+    const ceoOrig = readFileSync(ceoFile, 'utf8')
+    mutateOrFail('删 agent-preset 必填 id', ceoFile, text => text.replace(/^        id: ceo\n/m, ''))
+    assertFail('type alias 的 id 必填', run(presetRequiredConfigGate, root), 'ceo: preset-ceo')
+    writeFileSync(ceoFile, ceoOrig)
+
+    const extra = join(root, 'packages/company-pack/presets/extra-849')
+    mkdirSync(extra, { recursive: true })
+    writeFileSync(join(extra, 'agent.cordis.yml'), "- insert:\n    - id: extra-subagent\n      name: '@deepseek-ai/dsh-tool-subagent'\n")
+    assertFail('动态发现的 preset 也要检查', run(presetRequiredConfigGate, root), 'extra-849:')
+    rmSync(extra, { recursive: true, force: true })
+
+    const patchOrig = readFileSync(patchPath, 'utf8')
+    writeFileSync(patchPath, `${patchOrig}\n- id: top-level-849\n  name: '@deepseek-ai/dsh-tool-subagent'\n`)
+    assertFail('patch 顶层替换行', run(presetRequiredConfigGate, root), 'cordis.patch.yml: top-level-849')
+    writeFileSync(patchPath, patchOrig)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+
+// 负例留证 2026-12-21：BUG-867 —— vendor-pin 不校验父仓 gitlink SHA，.gitmodules 只做无锚 includes。
+test('BUG-867：vendor-pin 校验父仓 HEAD/索引 gitlink 与 .gitmodules 精确 URL', () => {
+  const root = mkdtempSync(join(tmpdir(), 'gates-vendor-gitlink-'))
+  try {
+    spawnSync('git', ['init', '-q'], { cwd: root })
+    spawnSync('git', ['config', 'user.email', 't@t'], { cwd: root })
+    spawnSync('git', ['config', 'user.name', 't'], { cwd: root })
+    const gm = '[submodule "dsh"]\n\tpath = vendor/dsh\n\turl = https://github.com/deepseek-ai/deepseek-harness.git\n'
+    writeFileSync(join(root, '.gitmodules'), gm)
+    spawnSync('git', ['update-index', '--add', '--cacheinfo', `160000,${expectedSha},vendor/dsh`], { cwd: root })
+    spawnSync('git', ['add', '.gitmodules'], { cwd: root })
+    spawnSync('git', ['commit', '-q', '-m', 'pin'], { cwd: root })
+    const good = run(vendorPin, root)
+    assert.ok(good.some(m => m.startsWith('OK vendor-pin-gitlink')), good.join('\n'))
+
+    const other = '1'.repeat(40)
+    spawnSync('git', ['update-index', '--cacheinfo', `160000,${other},vendor/dsh`], { cwd: root })
+    assertFail('索引 gitlink 被篡改', run(vendorPin, root), '父仓索引 gitlink')
+
+    writeFileSync(join(root, '.gitmodules'), gm.replace('https://github.com/deepseek-ai/deepseek-harness.git', 'https://evil.example/deepseek-ai/deepseek-harness.git'))
+    assertFail('.gitmodules 恶意 URL', run(vendorPin, root), 'URL 精确指向')
   } finally {
     rmSync(root, { recursive: true, force: true })
   }

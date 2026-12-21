@@ -1,3 +1,4 @@
+// 负例留证 2026-12-21：既有守卫 BUG-170（对齐 guard-red-record 扫描口径补记；原测试仍覆盖其回归）
 // 负例留证 2026-11-13（P0 矩阵落地时补）：把 `companyFileProblemAt` 的根 symlink 检查去掉 ⇒
 // root-symlink-out 用例里 fileProblemAt 说 ok / 其它载体说 not-ok，Agreement 红；还原即绿。
 // 负例留证 2026-11-14：把 prd-gate 的 unsafe 分支改回 continue（折成旧动议）⇒ BUG-156 的 symlink 用例红；还原即绿。

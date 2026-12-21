@@ -1,4 +1,5 @@
 // 纯逻辑：pack 源码面的分层判据（keyless，无 I/O）。
+import { isBuiltin } from 'node:module'
 import { posix } from 'node:path'
 //
 // 为什么（2026-10-27 R3-01）：host/lib/client 的分层今天**只由 tsconfig 的 include 保证**——
@@ -52,7 +53,7 @@ export function edgeProblem(fromLayer: string | null, toLayer: string | null): s
 
 /** lib 与 client 会编进浏览器叶，node 内建在客户端没有实现（TS2591 的同一类事故）。 */
 export function isNodeBuiltinSpecifier(specifier: string): boolean {
-  return specifier.startsWith('node:')
+  return specifier.startsWith('node:') || isBuiltin(specifier)
 }
 
 /**
@@ -123,13 +124,12 @@ export function importProblem(
       ? (isNodeBuiltinSpecifier(clean) ? `${fromLayer} 不许依赖 ${clean}（会编进浏览器叶）` : null)
       : null
   }
-  const depth = relativePath.split('/').length - 1
-  const segments = clean.split('/')
-  let up = 0
-  while (segments[up] === '..') up += 1
-  // ⚠ 不能用 `/^\.\.\//g` 数：`^` 只在串首匹配一次，`../../x` 会被数成 1 段。
-  if (up > depth) return `${String(fromLayer)} 的相对引用越出 src/（${specifier}）`
-  const resolved = new URL(clean, `file:///${relativePath}`).pathname.replace(/^\//, '')
+  // posix.normalize 必须先做：`./x/../../../../lib/outside.ts` 的中间 `x/..` 抵消后仍可能越界，
+  // new URL 的路径名会把逃出 src 的部分保留为 ..，而旧的数前导 `..` 永远看不到它（BUG-867）。
+  const resolved = posix.normalize(posix.join(posix.dirname(relativePath), clean))
+  if (resolved === '.' || resolved === '..' || resolved.startsWith('../') || resolved.startsWith('/')) {
+    return `${String(fromLayer)} 的相对引用越出 src/（${specifier}）`
+  }
   const toLayer = layerOf(resolved)
   return edgeProblem(fromLayer, toLayer)
 }
@@ -178,14 +178,25 @@ export function findClientImportCycles(
   clientFiles: readonly string[],
   edges: readonly { readonly from: string; readonly to: string }[],
 ): string[] {
-  const nodes = [...new Set(clientFiles)].sort()
+  const nodes = [...new Set(clientFiles.map(path => posix.normalize(path)))].sort()
   const nodeSet = new Set(nodes)
+  const resolveNode = (raw: string): string | undefined => {
+    const normalized = posix.normalize(raw.split('?')[0] ?? raw)
+    if (nodeSet.has(normalized)) return normalized
+    const stem = normalized.replace(/[.](?:js|jsx|mjs|cjs)$/u, '')
+    for (const candidate of [`${stem}.ts`, `${stem}.tsx`, normalized.replace(/[.]js$/u, '.tsx'), normalized.replace(/[.]jsx$/u, '.tsx')]) {
+      if (nodeSet.has(candidate)) return candidate
+    }
+    return undefined
+  }
   const adj = new Map<string, Set<string>>(nodes.map(node => [node, new Set()]))
   const selfLoops: string[] = []
   for (const { from, to } of edges) {
-    if (!nodeSet.has(from) || !nodeSet.has(to)) continue
-    if (from === to) selfLoops.push(from)
-    else adj.get(from)?.add(to)
+    const resolvedFrom = resolveNode(from)
+    const resolvedTo = resolveNode(to)
+    if (resolvedFrom === undefined || resolvedTo === undefined) continue
+    if (resolvedFrom === resolvedTo) selfLoops.push(resolvedFrom)
+    else adj.get(resolvedFrom)?.add(resolvedTo)
   }
 
   let nextIndex = 0

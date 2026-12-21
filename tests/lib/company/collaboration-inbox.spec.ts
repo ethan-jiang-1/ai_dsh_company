@@ -247,3 +247,24 @@ describe('BUG-857：签核请求来源保护与按席位上限', () => {
     expect(inbox.signoffRequests.some(item => item.requestId === 'req-857' && item.status === 'open')).toBe(true)
   })
 })
+
+
+// 负例留证 2026-12-21：BUG-845 —— Bucket1 重复 key、approval 压掉 needs-owner、targetSession 丢失。
+describe('BUG-845：四桶唯一 key/needs-owner 保留/目标透传', () => {
+  it('BUG-845：同文案两待办 key 不同，approval 不吞 needs-owner，targetSession 透传', () => {
+    const buckets = deriveFourBuckets({
+      mode: 'multi-node', self: 'cfo',
+      pendingAttention: [
+        { kind: 'approval', jumpTo: 'duty-cfo-1', detail: 'Sign margin', id: 'a1', targetSession: { parentSessionId: 'root', childSessionId: 'duty-cfo-1', mode: 'continuable' } },
+        { kind: 'approval', jumpTo: 'duty-cfo-1', detail: 'Sign margin', id: 'a2' },
+      ],
+      inbox: {
+        ...EMPTY_COLLABORATION_INBOX,
+        dutyAnswered: [{ consultId: 'q1', dutySessionId: 'duty-cfo-1', threadKey: 't', fromSeat: 'ceo', promptSummary: 'Owner call', replySummary: '', status: 'needs-owner', updatedAt: '2026-12-21T00:00:00.000Z' }],
+      },
+    })
+    expect(new Set(buckets.pendingQuestions.map(item => item.key)).size).toBe(buckets.pendingQuestions.length)
+    expect(buckets.pendingQuestions.some(item => item.source === 'inbox')).toBe(true)
+    expect(buckets.pendingQuestions.some(item => item.targetSession?.childSessionId === 'duty-cfo-1')).toBe(true)
+  })
+})

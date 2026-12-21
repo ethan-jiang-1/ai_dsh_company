@@ -901,11 +901,21 @@ function parsePendingOwnerAnswersList(raw: unknown): readonly PendingOwnerAnswer
   return capRecent(out)
 }
 
+export interface PendingAttentionTarget {
+  readonly parentSessionId: string
+  readonly childSessionId: string
+  readonly mode?: 'continuable' | 'one-shot' | 'unknown'
+}
+
 export interface PendingAttentionSummary {
   readonly kind: string
   readonly jumpTo: string
   readonly detail?: string
   readonly at?: number
+  readonly id?: string
+  readonly callId?: string
+  readonly eventKey?: number
+  readonly targetSession?: PendingAttentionTarget
 }
 
 export interface PendingQuestionBucketItem {
@@ -915,6 +925,7 @@ export interface PendingQuestionBucketItem {
   readonly fromSeat?: string
   readonly summary: string
   readonly source: 'attention' | 'inbox'
+  readonly targetSession?: PendingAttentionTarget
 }
 
 export interface FourBucketsView {
@@ -955,15 +966,18 @@ export function deriveFourBuckets(input: {
   for (const row of input.inbox.dutyAnswered) {
     if (row.status === 'needs-owner') needsOwnerPerDuty.set(row.dutySessionId, (needsOwnerPerDuty.get(row.dutySessionId) ?? 0) + 1)
   }
-  for (const item of input.pendingAttention) {
+  for (const [index, item] of input.pendingAttention.entries()) {
     if (item.kind !== 'question' && item.kind !== 'approval' && item.kind !== 'escalation') continue
     if (item.jumpTo.trim() === '') continue
-    seenDuty.add(item.jumpTo)
+    // BUG-845：approval/escalation 不是同一条 question 的重复，不得压制 needs-owner。
+    if (item.kind === 'question') seenDuty.add(item.jumpTo)
+    const identity = item.id ?? item.callId ?? (item.eventKey !== undefined ? String(item.eventKey) : String(index))
     pendingQuestions.push({
-      key: `attn:${item.jumpTo}:${item.detail ?? ''}`,
+      key: `attn:${identity}:${item.kind}:${item.jumpTo}:${item.detail ?? ''}`,
       dutySessionId: item.jumpTo,
       summary: item.detail?.trim() || item.jumpTo,
       source: 'attention',
+      ...(item.targetSession === undefined ? {} : { targetSession: item.targetSession }),
     })
   }
   for (const row of input.inbox.dutyAnswered) {

@@ -32,7 +32,9 @@ export function createLeadLookup(sessions: CompanySessions): (sessionId: Session
     let current: SessionId = sessionId
     while (!visited.has(String(current))) {
       visited.add(String(current))
-      const parent = sessions.subagentAddress(current)?.parentSessionId
+      const parent = typeof sessions.subagentAddress === 'function'
+        ? sessions.subagentAddress(current)?.parentSessionId
+        : undefined
       if (parent === undefined) break
       if (parent === current) break
       current = parent

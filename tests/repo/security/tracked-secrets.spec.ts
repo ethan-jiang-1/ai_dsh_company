@@ -170,3 +170,22 @@ describe('tracked-secrets（硬编码凭据赋值）', () => {
     }
   })
 })
+
+
+// 负例留证 2026-12-21：BUG-848 —— 新扫描仍漏 TS 类型注解、角色驼峰后缀、YAML 块标量、多 Bearer、Basic/Cookie。
+describe('BUG-848：新增凭据形状不被漏扫', () => {
+  it('BUG-848：typed/camelRole/YAML block/Bearer/Basic/Cookie 均命中', () => {
+    const v = 'Ab9xK2mQ7pR4tY8w' + 'Zn3L5vC6bN1sD0fG'
+    const lines = [
+      `const hubToken: string = "${v}"`,
+      `const hubTokenCeo = "${v}"`,
+      `SERVICE_API_KEY: |\n  ${v}`,
+      `Authorization: Bearer example-placeholder-value-1234 ; Authorization: Bearer ${v}`,
+      `Authorization: Basic ${Buffer.from(`user:${v}`).toString('base64')}`,
+      `Cookie: dsh-auth-x-abc=${v}`,
+    ]
+    for (const line of lines) {
+      expect(findSecretAssignments(line).length, line.split('\n')[0]?.slice(0, 24)).toBeGreaterThanOrEqual(1)
+    }
+  })
+})

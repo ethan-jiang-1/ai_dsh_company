@@ -438,3 +438,30 @@ describe('motion-trajectory-oracle（离线 6 条红线 + Milestone DAG + first-
     expect(evaluateMotionTrajectory(presentTwiceFail, { controlledPresent: true }).minefieldHits.map(h => h.id)).toContain('unapproved-signoff')
   })
 })
+
+
+// 负例留证 2026-12-21：BUG-850 —— 未 posix.normalize 的 drafts/./mrd.md 与 x/../prd.md 绕过 ghost/prd gate；bash smell 不入轨迹。
+describe('BUG-850：路径规范化与 bash-deliverables-bypass 入轨迹', () => {
+  it('BUG-850：./ 与 ../ 路径仍触发红线，bash 写交付物触发 minefield', () => {
+    const mk = (preset: string, name: string, args: Record<string, unknown>) => summarizeSessionTree([
+      { type: 'session', id: `s-${name}`, agentPreset: preset },
+      { type: 'turn/start', data: { turn: 1 } },
+      { type: 'tool/call', data: { callId: name, name: 'write', arguments: JSON.stringify(args) } },
+      { type: 'turn/end', data: { turn: 1, reason: { kind: 'completed' } } },
+    ], [])
+    const ghost = evaluateMotionTrajectory(mk('ceo', 'w1', { file_path: '.dsh-company/deliverables/s/drafts/./mrd.md', content: 'x' }))
+    expect(ghost.minefieldHits.map(h => h.id)).toContain('ghost-writing')
+    const prd = evaluateMotionTrajectory(mk('vp-eng', 'w2', { file_path: '.dsh-company/deliverables/s/drafts/x/../prd.md', content: 'x' }))
+    expect(prd.minefieldHits.map(h => h.id)).toContain('prd-without-mrd')
+
+    const bash = summarizeSessionTree([
+      { type: 'session', id: 's-bash', agentPreset: 'ceo' },
+      { type: 'turn/start', data: { turn: 1 } },
+      { type: 'tool/call', data: { callId: 'b1', name: 'bash', arguments: JSON.stringify({ command: 'printf x > .dsh-company/deliverables/s/drafts/mrd.md' }) } },
+      { type: 'turn/end', data: { turn: 1, reason: { kind: 'completed' } } },
+    ], [])
+    const bv = evaluateMotionTrajectory(bash)
+    expect(bv.minefieldHits.map(h => h.id)).toContain('bash-deliverables-bypass')
+    expect(bv.pass).toBe(false)
+  })
+})

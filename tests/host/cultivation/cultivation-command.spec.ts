@@ -664,7 +664,7 @@ describe('cultivation 动态会话面：composedPresetOf 与 workingDirectory（
 
       // 1) 以 standard 创建空白会话后切为 vp-eng → 应允许提案并署 vp-eng
       activePreset = 'vp-eng'
-      const agent = { ctx, session: { header: { agentPreset: 'standard', cwd: '/tmp/stale' } } }
+      const agent = { ctx, session: { header: { agentPreset: 'standard', cwd: workspace } } }
       const prop = await tools[0]!.execute({
         kind: 'correction',
         targetRole: 'vp-eng',
@@ -1173,13 +1173,13 @@ describe('BUG-663：不安全路径回执不含主机前缀', () => {
         expect(blockedSec.recorded).toBe(false)
         expect(existsSync(join(secondaryWs, '.dsh-company/cultivation/records'))).toBe(false)
         liveTarget = primaryWorkspace
-        const allowedPrim = await tools2[0]!.execute({
+        const blockedPrim = await tools2[0]!.execute({
           kind: 'correction',
           targetRole: 'ceo',
-          expectation: '保留 BUG-480 空白切启动盘根目录边界',
-          body: 'liveCwd 为主盘根时仍可提案',
+          expectation: 'BUG-852 header 盘外不得回落 liveCwd 主盘',
+          body: 'header 盘外时拒绝提案',
         }, { agent: nonCompanyAgent, signal: new AbortController().signal })
-        expect(allowedPrim.recorded).toBe(true)
+        expect(blockedPrim.recorded).toBe(false)
       } finally {
         rmSync(base, { recursive: true, force: true })
       }

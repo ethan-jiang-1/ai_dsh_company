@@ -84,3 +84,20 @@ describe('team-migration 边界分支', () => {
     expect(plan.warnings.join('\n')).toContain('bad-yaml.md')
   })
 })
+
+
+// 负例留证 2026-12-21：BUG-866 —— yaml.parse 把含冒号/方括号/星号的平面 frontmatter 当语法错误并丢记录。
+describe('BUG-866：迁移平面记录含 YAML 标点仍保留', () => {
+  it('BUG-866：[Q4]/冒号/星号文本完整迁移', () => {
+    const root = mkdtempSync(join(tmpdir(), 'team-migration-866-'))
+    roots.push(root)
+    const workspace = join(root, 'workspace')
+    const home = join(root, 'home')
+    const records = join(workspace, '.dsh-company/cultivation/records')
+    put(join(records, 'punct.md'), '---\nschema: 2\nkind: correction\ntargetRole: ceo\nproposerRole: cfo\nproposerKind: human\nwork: [Q4] pricing review\nexpectation: API: always return JSON\nstatus: open\n---\nbody\n')
+    const nodes: TeamMigrationNode[] = [{ role: 'ceo', home: join(root, 'ceo/home'), workspace: join(root, 'ceo/workspace') }]
+    const plan = planTeamMigration({ sourceWorkspace: workspace, sourceDshHome: home, nodes })
+    expect(plan.actions.some(a => a.kind === 'record' && a.role === 'ceo')).toBe(true)
+    expect(plan.warnings).toEqual([])
+  })
+})

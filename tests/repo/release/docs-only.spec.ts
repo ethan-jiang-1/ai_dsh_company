@@ -91,7 +91,11 @@ describe('就绪判据（BUG-282）', () => {
     pipelineFingerprint: 'p',
     artifact: { sha256: 'a' },
     dirty: false,
-    checks: { verify: 'pass', test: 'pass' },
+    checks: {
+      verify: 'pass', test: 'pass',
+      'release-smoke': 'pass', 'preset-smoke': 'pass', 'company-entry-smoke': 'pass',
+      'client-load-smoke': 'pass', 'replay-smoke': 'pass', 'present-catalog-smoke': 'pass',
+    },
   }
   const expected = { version: '0.0.0', sourceFingerprint: 's', pipelineFingerprint: 'p', artifactSha256: 'a' }
 
@@ -120,7 +124,11 @@ describe('就绪判据（BUG-282）', () => {
         pipelineFingerprint: 'p',
         artifact: { sha256: 'a' },
         dirty: false,
-        checks: { verify: 'pass', test: 'pass' },
+        checks: {
+          verify: 'pass', test: 'pass',
+          'release-smoke': 'pass', 'preset-smoke': 'pass', 'company-entry-smoke': 'pass',
+          'client-load-smoke': 'pass', 'replay-smoke': 'pass', 'present-catalog-smoke': 'pass',
+        },
       },
       ...expected,
     }
@@ -157,5 +165,16 @@ describe('bump/prepare 自动联动契约', () => {
     expect(code).toContain('updateStagedMarketIndex(')
     expect(code).toContain("gen-catalog.ts', '--write'")
     expect(code).toContain('writeClientBuildFingerprint(ROOT)')
+  })
+})
+
+
+// 负例留证 2026-12-21：BUG-866 —— readiness 不要求 6 项发布 smoke 全 pass。
+describe('BUG-866：readiness 要求发布 smoke 键', () => {
+  it('BUG-866：缺任一 smoke 即拒绝', () => {
+    const manifest = { version: '0.0.0', sourceFingerprint: 's', pipelineFingerprint: 'p', artifact: { sha256: 'a' }, dirty: false, checks: { verify: 'pass', test: 'pass' } }
+    const problems = readinessProblems({ manifest, version: '0.0.0', sourceFingerprint: 's', pipelineFingerprint: 'p', artifactSha256: 'a' }).join()
+    expect(problems).toContain('release-smoke')
+    expect(problems).toContain('present-catalog-smoke')
   })
 })

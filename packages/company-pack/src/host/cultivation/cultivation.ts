@@ -296,13 +296,13 @@ function companyScopeOf(
       if (isInsideRoot(primaryRoot, resolution.root)) return uninitializedScopeError(primaryRoot)
       return isInsideRoot(resolution.root, liveCwd) ? targetWriteScopeResult(resolution.root) : escapedCompanyRootError(resolution.root)
     }
+    // BUG-852：header 指向盘外未初始化目录时绝不穿透回落到可变 liveCwd === primaryRoot。
+    return uninitializedScopeError(header)
   }
   if (liveCwd === primaryRoot) return targetWriteScopeResult(primaryRoot)
-  if (header === undefined) {
-    const liveRes = resolveCompanySessionRoot({ cwd: liveCwd, bootWorkspace: primaryRoot })
-    if (liveRes.root !== undefined && liveRes.root === liveCwd && isInitializedSecondaryCompanyRootDir(liveCwd, primaryRoot)) {
-      return targetWriteScopeResult(liveCwd)
-    }
+  const liveRes = resolveCompanySessionRoot({ cwd: liveCwd, bootWorkspace: primaryRoot })
+  if (liveRes.root !== undefined && liveRes.root === liveCwd && isInitializedSecondaryCompanyRootDir(liveCwd, primaryRoot)) {
+    return targetWriteScopeResult(liveCwd)
   }
   return uninitializedScopeError(primaryRoot)
 }

@@ -4,7 +4,7 @@
  */
 import { randomBytes } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 
 /** Mirrors packages/company-pack duty-session; locked equal by tests/tools/team.spec.ts. */
@@ -32,6 +32,20 @@ export function parseTeamRoles(value: string | undefined): string[] {
 /** True when a process command line is the dev:team launcher (never a window/other tsx script). */
 export function teamLauncherCommandMatches(commandLine: string): boolean {
   return /(?:^|[\\/])tools[\\/]dev[\\/]team\.ts(?:\s|$)/u.test(commandLine)
+}
+
+
+/** BUG-865: a ps-matched team launcher must also own the same --base, not merely run team.ts. */
+export function teamLauncherCommandBaseMatches(
+  commandLine: string,
+  base: string,
+  defaultBase?: string,
+): boolean {
+  if (!teamLauncherCommandMatches(commandLine)) return false
+  const match = /(?:^|\s)--base(?:\s+|=)(?:"([^"]*)"|'([^']*)'|(\S+))/u.exec(commandLine)
+  const raw = match?.[1] ?? match?.[2] ?? match?.[3]
+  if (raw === undefined) return defaultBase !== undefined && resolve(defaultBase) === resolve(base)
+  return resolve(raw) === resolve(base)
 }
 
 export type PreviousTeamAction =

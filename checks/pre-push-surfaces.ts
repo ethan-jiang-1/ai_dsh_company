@@ -249,7 +249,7 @@ function expandSpecTargets(targets: readonly string[]): string[] {
     for (const entry of readdirSync(absDir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
       const full = join(absDir, entry.name)
       if (entry.isDirectory()) walk(full)
-      else if (entry.isFile() && entry.name.endsWith('.spec.ts')) {
+      else if (entry.isFile() && /\.spec\.tsx?$/.test(entry.name)) {
         files.push(relative(root, full).split(sep).join('/'))
       }
     }

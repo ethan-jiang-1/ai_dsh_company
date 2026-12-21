@@ -100,6 +100,7 @@ interface ScenarioRunResult {
   parsed: ParsedSessionEntry[]
   baseUrl: string
   workspaceBaseline: ReadonlyMap<string, Buffer> | null
+  timedOut: boolean
 }
 
 interface ReplayEvent {
@@ -340,6 +341,7 @@ function driveHeadless({
       parsed: logs.map(text => ({ text, header: headerOfSessionLog(text) })),
       baseUrl: '',
       workspaceBaseline: null,
+      timedOut: false,
     }
   } catch (error) {
     if (KEEP) console.log(`  （--keep：现场保留 ${runRoot}）`)
@@ -459,6 +461,7 @@ async function driveScenario({
     }
 
     let seenTurnEnds = 0
+    let timedOut = false
     const answeredCalls = new Set<string>()
     for (const [index, task] of tasks.entries()) {
       await rpc('session/prompt', {
@@ -471,7 +474,7 @@ async function driveScenario({
         },
       })
       for (;;) {
-        if (Date.now() - startedAt > WALL_MS) break
+        if (Date.now() - startedAt > WALL_MS) { timedOut = true; break }
         await sleep(250)
         const events = await readEvents()
         const turnEnds = events.filter(e => e.type === 'turn/end').length
@@ -513,7 +516,7 @@ async function driveScenario({
       .sort((a, b) =>
         ((a.header.parentSession !== undefined ? 1 : 0) - (b.header.parentSession !== undefined ? 1 : 0))
         || Number(a.header.createdAt ?? 0) - Number(b.header.createdAt ?? 0))
-    return { workspace, runRoot, child: webChild, parsed, baseUrl: base, workspaceBaseline }
+    return { workspace, runRoot, child: webChild, parsed, baseUrl: base, workspaceBaseline, timedOut }
   } catch (error) {
     webChild?.kill('SIGTERM')
     throw error
@@ -603,8 +606,9 @@ let parsed: ParsedSessionEntry[] = []
 let webChild: ChildProcess | undefined
 let replayBase = ''
 let workspaceBaseline: ReadonlyMap<string, Buffer> | null = null
+let timedOut = false
 try {
-  ;({ workspace, runRoot, parsed, child: webChild, baseUrl: replayBase, workspaceBaseline } = await driveScenario({
+  ;({ workspace, runRoot, parsed, child: webChild, baseUrl: replayBase, workspaceBaseline, timedOut } = await driveScenario({
     patchSource: join(replayDir, 'cordis.snapshot.yml'),
     env: {
       DSH_SNAPSHOT: 'replay',
@@ -635,8 +639,9 @@ try {
     parsed.length === expectedSessions,
     `实际 ${String(parsed.length)}`,
   )
+  check('回放未触发 WALL_MS 超时', !timedOut, timedOut ? 'WALL_MS 超时后禁止刷新金样' : '')
   if (REFRESH) {
-    if (failures.some(f => f.startsWith('完整 workspace'))) throw new Error('Refusing refresh after workspace oracle failure')
+    if (failures.length > 0) throw new Error('Refusing refresh after replay failure')
     const raws = parsed.map(p => p.text)
     if (existsSync(join(replayDir, 'raw'))) writeFileSync(rawLead, raws[0] ?? '', 'utf8')
     const written = writeNormalizedAndSidecars(raws)

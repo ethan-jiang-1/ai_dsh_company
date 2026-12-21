@@ -1,3 +1,4 @@
+// 负例留证 2026-12-21：既有守卫 BUG-199 BUG-201 BUG-406 BUG-407（对齐 guard-red-record 扫描口径补记；原测试仍覆盖其回归）
 // 状态：常驻
 // 何时跑：改 `checks/pre-push-surfaces.ts`（push 范围计算）或 `tools/lib/core/asset-lanes.ts` SURFACE_RULES 后；
 //   `pnpm test:checks`（pre-push 也跑）。keyless，秒级，不进 pnpm test。

@@ -4,15 +4,19 @@
  * Pure fs/yaml helpers only: no child_process, http, or fetch calls live here.
  */
 import { randomBytes } from 'node:crypto'
-import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { accessSync, chmodSync, closeSync, constants, existsSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import { isMap, parseDocument, type YAMLError } from 'yaml'
 import { mismatchedHubBootstrapRoles, TEAM_COMPANY_ROLE_IDS } from './team.ts'
 
 export { mismatchedHubBootstrapRoles }
 
-/** DSH browser-session HMAC signing key record inside $DSH_HOME/.credentials.yaml. */
-export const BROWSER_SESSION_CREDENTIAL_KEY = 'client-connection/browser-session'
+/** DSH browser-session HMAC signing key records inside $DSH_HOME/.credentials.yaml (BUG-846). */
+export const BROWSER_SESSION_CREDENTIAL_KEYS = [
+  'client-connection/browser-session',
+  'client-remote-connection/browser-session',
+] as const
+export const BROWSER_SESSION_CREDENTIAL_KEY = BROWSER_SESSION_CREDENTIAL_KEYS[0]
 
 /** Env var name holding one role's Hub Bearer token. */
 export function hubTokenEnvKey(role: string): string {
@@ -28,22 +32,62 @@ export function nodeTokenEnvKey(role: string): string {
 export function parseEnvFile(text: string): Map<string, string> {
   const out = new Map<string, string>()
   for (const rawLine of text.split(/\r?\n/u)) {
-    const line = rawLine.trim()
+    let line = rawLine.trim()
     if (line === '' || line.startsWith('#')) continue
+    if (line.startsWith('export ')) line = line.slice('export '.length).trimStart()
     const eq = line.indexOf('=')
     if (eq <= 0) continue
     const key = line.slice(0, eq).trim()
     if (key === '') continue
-    let value = line.slice(eq + 1)
-    if (
-      value.length >= 2
-      && ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'")))
-    ) {
-      value = value.slice(1, -1)
+    let value = line.slice(eq + 1).trim()
+    if (value.startsWith('"') || value.startsWith("'")) {
+      const quote = value[0]
+      let end = 1
+      while (end < value.length) {
+        if (value[end] === '\\') { end += 2; continue }
+        if (value[end] === quote) break
+        end += 1
+      }
+      if (end < value.length) value = value.slice(1, end)
+    } else {
+      const comment = /\s+#/u.exec(value)
+      if (comment !== null) value = value.slice(0, comment.index).trimEnd()
     }
     out.set(key, value)
   }
   return out
+}
+
+/** Fail before any Hub mutation when .env cannot be written (BUG-865). */
+export function assertEnvFileWritable(envPath: string): void {
+  accessSync(envPath, constants.W_OK)
+  accessSync(dirname(envPath), constants.W_OK)
+}
+
+function sleepSync(ms: number): void {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)
+}
+
+/** Match credentials-local's `<file>.lock` writer lock for the read-render-commit cycle (BUG-846). */
+function withCredentialsLockSync<T>(credentialsPath: string, operation: () => T): T {
+  const lockPath = `${credentialsPath}.lock`
+  const deadline = Date.now() + 5_000
+  for (;;) {
+    try {
+      const fd = openSync(lockPath, 'wx', 0o600)
+      try { writeFileSync(fd, `${String(process.pid)}\n`) } finally { closeSync(fd) }
+      break
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
+      if (Date.now() >= deadline) throw new Error(`credentials file is locked: ${lockPath}`)
+      sleepSync(25)
+    }
+  }
+  try {
+    return operation()
+  } finally {
+    rmSync(lockPath, { force: true })
+  }
 }
 
 function writeFileAtomic0600(targetPath: string, content: string): void {
@@ -204,19 +248,23 @@ export function revokeBrowserSessionSecret(
   credentialsPath: string,
 ): { readonly status: 'revoked' | 'absent' | 'missing'; readonly changed: boolean } {
   if (!existsSync(credentialsPath)) return { status: 'missing', changed: false }
-  const raw = readFileSync(credentialsPath, 'utf8')
-  const doc = parseDocument(raw, { prettyErrors: true, uniqueKeys: true })
-  if (doc.errors.length > 0) {
-    throw new Error(
-      `revoke browser-session: invalid YAML at ${credentialsPath}: ${doc.errors.map(describeYamlError).join('; ')}`,
-    )
-  }
-  const records = doc.get('records', true)
-  if (!isMap(records) || !records.has(BROWSER_SESSION_CREDENTIAL_KEY)) {
-    return { status: 'absent', changed: false }
-  }
-  records.delete(BROWSER_SESSION_CREDENTIAL_KEY)
-  if (records.items.length === 0) doc.delete('records')
-  writeFileAtomic0600(credentialsPath, String(doc))
-  return { status: 'revoked', changed: true }
+  return withCredentialsLockSync(credentialsPath, () => {
+    const raw = readFileSync(credentialsPath, 'utf8')
+    const doc = parseDocument(raw, { prettyErrors: true, uniqueKeys: true })
+    if (doc.errors.length > 0) {
+      throw new Error(
+        `revoke browser-session: invalid YAML at ${credentialsPath}: ${doc.errors.map(describeYamlError).join('; ')}`,
+      )
+    }
+    const records = doc.get('records', true)
+    if (!isMap(records)) return { status: 'absent', changed: false }
+    let changed = false
+    for (const key of BROWSER_SESSION_CREDENTIAL_KEYS) {
+      if (records.has(key)) { records.delete(key); changed = true }
+    }
+    if (!changed) return { status: 'absent', changed: false }
+    if (records.items.length === 0) doc.delete('records')
+    writeFileAtomic0600(credentialsPath, String(doc))
+    return { status: 'revoked', changed: true }
+  })
 }

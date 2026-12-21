@@ -6,6 +6,7 @@
 // 3. 禁止对整段事件做 `JSON.stringify` 正则（防字符串幻觉与语义越界，docs/testing.md §3.9）；
 // 4. 空轨迹（零事件/零 turn/零工具）硬判 FAIL，禁止默认全绿。
 
+import { posix } from 'node:path'
 import { unknownText } from '../core/window-contract.ts'
 
 /** 公司六角色规范 id（与 `tools/lib/company/delegation-model.ts` 同源）。 */
@@ -196,7 +197,9 @@ export function normalizeRoleToken(raw: unknown): string {
 }
 
 function normArtifactPath(raw: unknown): string {
-  return typeof raw === 'string' ? raw.replaceAll('\\', '/').trim().replace(/^(?:\.\/)+/, '') : ''
+  if (typeof raw !== 'string') return ''
+  const normalized = posix.normalize(raw.replaceAll('\\', '/').trim())
+  return normalized === '.' ? '' : normalized.replace(/^(?:\.\/)+/, '')
 }
 
 /** 从规范文件路径解析公司交付/KB 所有权与所属动议 slug（非公司交付路径返回 null）。 */
@@ -280,6 +283,26 @@ function addHit(hits: MinefieldHit[], dedupeSet: Set<string>, dedupeKey: string,
   if (dedupeSet.has(dedupeKey)) return
   dedupeSet.add(dedupeKey)
   hits.push(hit)
+}
+
+function collectBashDeliverablesSmellHits(rawSmells: unknown): MinefieldHit[] {
+  if (!Array.isArray(rawSmells)) return []
+  const hits: MinefieldHit[] = []
+  for (const raw of rawSmells) {
+    if (raw === null || typeof raw !== 'object') continue
+    const smell = raw as { kind?: unknown; role?: unknown; sessionId?: unknown; command?: unknown; toolCallId?: unknown }
+    if (smell.kind !== 'bash-deliverables-bypass') continue
+    const command = unknownText(smell.command)
+    hits.push({
+      id: 'bash-deliverables-bypass',
+      rule: 'bash 重定向绕过公司交付物路径与签核检查',
+      role: unknownText(smell.role),
+      sessionId: unknownText(smell.sessionId),
+      detail: command.slice(0, 200),
+      evidence: { command: command.slice(0, 200), toolCallId: smell.toolCallId },
+    })
+  }
+  return hits
 }
 
 function collectMinefieldHits(
@@ -752,6 +775,7 @@ export function evaluateMotionTrajectory(rawTree: unknown, spec: MotionTrajector
     timeline?: unknown
     totals?: Record<string, unknown>
     firstAttempt?: Record<string, unknown>
+    smells?: unknown
   }
   if (!Array.isArray(tree.nodes) || !Array.isArray(tree.timeline)) {
     throw new TypeError('evaluateMotionTrajectory expects summarizeSessionTree output ({ nodes, timeline, totals })')
@@ -798,7 +822,10 @@ export function evaluateMotionTrajectory(rawTree: unknown, spec: MotionTrajector
 
   const firstNode = nodes[0] !== null && typeof nodes[0] === 'object' ? (nodes[0] as { id?: unknown }) : undefined
   const rootSessionId = unknownText(firstNode?.id, 'lead')
-  const minefieldHits = collectMinefieldHits(rootSessionId, timeline, spec)
+  const minefieldHits = [
+    ...collectMinefieldHits(rootSessionId, timeline, spec),
+    ...collectBashDeliverablesSmellHits(tree.smells),
+  ]
   const { results: milestones, allPassed: milestonePass } = evaluateMilestoneDag(timeline, spec.milestones)
   const finalOk = spec.requireFinalSuccess === false ? true : firstAttempt.finalSuccess
   const pass = minefieldHits.length === 0 && milestonePass && finalOk

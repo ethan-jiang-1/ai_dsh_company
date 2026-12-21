@@ -1361,14 +1361,34 @@ function checkCordisLifecycleRules(
         })
       }
     }
+    if (
+      isHostDir
+      && ts.isCallExpression(node)
+      && node.expression.kind === ts.SyntaxKind.ImportKeyword
+      && node.arguments[0] !== undefined
+      && ts.isStringLiteralLike(node.arguments[0])
+      && DIRECT_FS_MODULES.has(node.arguments[0].text)
+    ) {
+      const allowlist = seamState?.hostDirectFsAllowlist
+      if (allowlist !== undefined && !allowlist.has(relFile)) {
+        const { line, col } = lineOf(sf, node)
+        violations.push({
+          rule: 'R5:host-direct-fs',
+          file: relFile,
+          line,
+          col,
+          message: `New direct \`${node.arguments[0].text}\` import in src/host/** is forbidden — route file I/O through host/fs/ safe primitives`,
+        })
+      }
+    }
     if (isClientSrc) {
       const firstFetchArg = ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === 'fetch'
         ? node.arguments[0]
         : undefined
       if (
         firstFetchArg !== undefined
-        && (ts.isStringLiteral(firstFetchArg) || ts.isNoSubstitutionTemplateLiteral(firstFetchArg))
-        && firstFetchArg.text.startsWith('/api/')
+        && ((ts.isStringLiteral(firstFetchArg) || ts.isNoSubstitutionTemplateLiteral(firstFetchArg)) && firstFetchArg.text.startsWith('/api/')
+          || (ts.isTemplateExpression(firstFetchArg) && firstFetchArg.head.text.startsWith('/api/')))
       ) {
         const { line, col } = lineOf(sf, firstFetchArg)
         violations.push({
@@ -1376,7 +1396,7 @@ function checkCordisLifecycleRules(
           file: relFile,
           line,
           col,
-          message: `Root-relative API path \`${firstFetchArg.text}\` breaks non-root baseURI deployments — use relative \`api/...\` with document.baseURI or DSH remote RPC`,
+          message: 'Root-relative API path (template or literal) breaks non-root baseURI deployments — use relative `api/...` with document.baseURI or DSH remote RPC',
         })
       }
       const firstUrlArg = ts.isNewExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === 'URL'
@@ -1384,8 +1404,8 @@ function checkCordisLifecycleRules(
         : undefined
       if (
         firstUrlArg !== undefined
-        && (ts.isStringLiteral(firstUrlArg) || ts.isNoSubstitutionTemplateLiteral(firstUrlArg))
-        && firstUrlArg.text.startsWith('/api/')
+        && ((ts.isStringLiteral(firstUrlArg) || ts.isNoSubstitutionTemplateLiteral(firstUrlArg)) && firstUrlArg.text.startsWith('/api/')
+          || (ts.isTemplateExpression(firstUrlArg) && firstUrlArg.head.text.startsWith('/api/')))
       ) {
         const { line, col } = lineOf(sf, firstUrlArg)
         violations.push({
@@ -1393,7 +1413,7 @@ function checkCordisLifecycleRules(
           file: relFile,
           line,
           col,
-          message: `Root-relative API URL \`${firstUrlArg.text}\` breaks non-root baseURI deployments — use relative \`api/...\` with document.baseURI or DSH remote RPC`,
+          message: 'Root-relative API URL (template or literal) breaks non-root baseURI deployments — use relative `api/...` with document.baseURI or DSH remote RPC',
         })
       }
       if (ts.isCallExpression(node)

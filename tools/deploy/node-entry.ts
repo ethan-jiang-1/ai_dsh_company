@@ -11,7 +11,7 @@
  * because the DSH webserver refuses 0.0.0.0.
  */
 import { spawn } from 'node:child_process'
-import { chmodSync, existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, lstatSync, mkdirSync, readFileSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
 import { networkInterfaces } from 'node:os'
 import { join, resolve } from 'node:path'
 import { applyBootstrap, planBootstrap } from '../../packages/company-pack/src/host/run-bundle/bootstrap.ts'
@@ -56,6 +56,15 @@ function readPack(): PackMetadata {
   return { name: parsed.name, version: parsed.version }
 }
 
+function assertNotSymlink(path: string, label: string): void {
+  try {
+    if (lstatSync(path).isSymbolicLink()) throw new Error(`s4-local: refusing symlink at ${label}: ${path}`)
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return
+    throw error
+  }
+}
+
 function ensureProfile(dshHome: string): void {
   const profile = join(dshHome, 'profiles', 'company')
   const packageFile = join(profile, 'package.json')
@@ -71,7 +80,15 @@ function ensureProfile(dshHome: string): void {
     writeFileSync(join(profile, 'cordis.patch.yml'), '[]\n')
   }
   const link = join(profile, 'node_modules', 'dsh-company-pack')
-  if (!existsSync(link)) symlinkSync(join(ROOT, 'packages/company-pack'), link, 'dir')
+  let linkStat: ReturnType<typeof lstatSync> | undefined
+  try { linkStat = lstatSync(link) } catch { linkStat = undefined }
+  if (linkStat === undefined) {
+    symlinkSync(join(ROOT, 'packages/company-pack'), link, 'dir')
+  } else if (linkStat.isSymbolicLink() && !existsSync(link)) {
+    // BUG-865: existsSync() is false for a dangling symlink; lstat + unlink avoids the EEXIST loop.
+    unlinkSync(link)
+    symlinkSync(join(ROOT, 'packages/company-pack'), link, 'dir')
+  }
 }
 
 function seedDisk(disk: string, dshHome: string, pack: PackMetadata): void {
@@ -88,8 +105,22 @@ function seedDisk(disk: string, dshHome: string, pack: PackMetadata): void {
 
 function writeNodeEnv(dshHome: string, nodeToken: string, hubToken: string): void {
   const file = join(dshHome, '.env')
-  const lines = [`COMPANY_NODE_TOKEN=${nodeToken}`, `COMPANY_HUB_TOKEN=${hubToken}`]
-  writeFileSync(file, `${lines.join('\n')}\n`, { mode: 0o600 })
+  assertNotSymlink(file, '.env')
+  let existing = ''
+  try { existing = readFileSync(file, 'utf8') } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+  }
+  const kept = existing.split(/\r?\n/u).filter((line) => {
+    const trimmed = line.trim()
+    if (trimmed === '' || trimmed.startsWith('#')) return true
+    const withoutExport = trimmed.startsWith('export ') ? trimmed.slice('export '.length).trimStart() : trimmed
+    const eq = withoutExport.indexOf('=')
+    const key = eq > 0 ? withoutExport.slice(0, eq).trim() : ''
+    return !/^COMPANY_.*_TOKEN$/u.test(key)
+  })
+  while (kept.length > 0 && kept[kept.length - 1] === '') kept.pop()
+  kept.push(`COMPANY_NODE_TOKEN=${nodeToken}`, `COMPANY_HUB_TOKEN=${hubToken}`)
+  writeFileSync(file, `${kept.join('\n')}\n`, { mode: 0o600 })
   chmodSync(file, 0o600)
 }
 
@@ -126,6 +157,8 @@ async function main(): Promise<void> {
   }
   const resolvedTier1Scope: TeamTier1Scope | undefined = tier1Scope
   const collaborationFile = join(workspace, '.dsh-company', 'collaboration.json')
+  assertNotSymlink(collaborationFile, 'collaboration.json')
+  assertNotSymlink(join(dshHome, 'cordis.patch.yml'), 'cordis.patch.yml')
   const existingCollaboration = existsSync(collaborationFile) ? readFileSync(collaborationFile, 'utf8') : undefined
   const nextCollaboration = seedOrMergeNodeCollaboration(existingCollaboration, {
     enabled: true,
@@ -159,10 +192,16 @@ async function main(): Promise<void> {
   if (trustedHosts.length > 0) args.push('--trusted-host', ...trustedHosts)
 
   console.log(`s4-local: role=${role} host=${host}:${String(port)} workspace=${workspace}`)
+  const childEnv: NodeJS.ProcessEnv = { ...process.env }
+  for (const key of Object.keys(childEnv)) {
+    if (/^COMPANY_.*_TOKEN$/u.test(key)) childEnv[key] = undefined
+  }
   const child = spawn(process.execPath, args, {
     cwd: ROOT,
     env: {
-      ...process.env,
+      ...childEnv,
+      COMPANY_NODE_TOKEN: nodeToken,
+      COMPANY_HUB_TOKEN: hubToken,
       DSH_HOME: dshHome,
       DSH_COMPANY_HOME: workspace,
       DSH_COMPANY_BROWSER: 'off',
