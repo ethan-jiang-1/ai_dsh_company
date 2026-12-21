@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-19T14:39:05.044Z",
-  "watermark": {"maxPrunedBugId":674,"maxPrunedIssueDate":"2026-11-27"},
+  "updatedAt": "2026-12-21T14:50:45.850Z",
+  "watermark": {"maxPrunedBugId":864,"maxPrunedIssueDate":"2026-11-28"},
   "epochs": [
     {
       "id": "epoch-001",
@@ -49,6 +49,18 @@
       "nonFixedBugIds": [],
       "postRatchetBugIntervals": [[609,674]],
       "settledIssues": ["2026-11-23-fuzz-bounded-differential-guards","2026-11-26-dsh-native-ux-upgrade","2026-11-27-ux-ui-full-verification-and-e2e","2026-11-27-ux-ui-round2-deep-audit-and-e2e","2026-11-27-ux-ui-round3-deep-audit-and-e2e"],
+      "research": []
+    },
+    {
+      "id": "epoch-005",
+      "gcAt": "2026-12-21T14:50:45.850Z",
+      "parentSha": "479ffe6e99edf78e52a11601b268aa257f4bc785",
+      "prunedCount": 155,
+      "prunedBytes": 840291,
+      "bugIntervals": [[675,716],[755,864]],
+      "nonFixedBugIds": [],
+      "postRatchetBugIntervals": [[675,716],[755,864]],
+      "settledIssues": ["2026-11-28-flagship-ux-ui-dsh-showcase","2026-11-28-runtime-logging-and-diagnostic-probes","2026-11-28-ux-prototype-gap-closure"],
       "research": []
     }
   ]
