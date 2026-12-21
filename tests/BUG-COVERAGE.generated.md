@@ -7,10 +7,10 @@
 
 | 指标 | 数量 |
 |---|---|
-| 已修卡 | 829 |
-| 有具名守卫 | 724 |
+| 已修卡 | 832 |
+| 有具名守卫 | 727 |
 | 无具名守卫 | 105 |
-| 覆盖率 | 87.3% |
+| 覆盖率 | 87.4% |
 
 ## 守卫 → 事故（反查，按承接事故数倒序）
 
@@ -28,10 +28,10 @@
 | tests/client/cultivation/cultivation-board.spec.ts | 14 | 291、294、302、306、307、315、334、408、553、579、591、640、662、666 |
 | tests/client/wiring/attention.spec.ts | 14 | 295、299、312、319、320、325、328、331、359、388、401、432、436、557 |
 | tests/host/fs/workspace-fence.spec.ts | 14 | 429、459、527、672、695、696、697、698、716、755、756、797、798、826 |
+| tests/client/contract/workspace-text.spec.ts | 13 | 297、298、394、473、490、518、558、563、812、828、844、845、892 |
 | tests/client/cultivation/cultivation-data.spec.ts | 13 | 291、298、302、306、321、322、355、400、452、662、666、711、829 |
 | tests/host/fs/workspace-fence-rules.spec.ts | 13 | 527、678、716、755、797、799、802、833、834、835、853、868、884 |
-| tests/client/contract/workspace-text.spec.ts | 12 | 297、298、394、473、490、518、558、563、812、828、844、845 |
-| tests/lib/company/collaboration-inbox.spec.ts | 12 | 775、776、779、781、795、807、822、845、857、872、882、888 |
+| tests/lib/company/collaboration-inbox.spec.ts | 13 | 775、776、779、781、795、807、822、845、857、872、882、888、893 |
 | tests/host/commands/deliverables-command.spec.ts | 11 | 058、465、477、552、654、656、677、781、782、794、826 |
 | tests/host/delegation/company-session-pulse.spec.ts | 11 | 433、434、435、436、437、446、456、493、524、525、526 |
 | tests/host/hub/hub-server.spec.ts | 11 | 765、767、768、769、770、771、772、804、805、821、855 |
@@ -119,6 +119,7 @@
 | tests/host/commands/signoff-language.spec.ts | 3 | 367、389、514 |
 | tests/host/company-node/owner-answer-relay.spec.ts | 3 | 788、807、823 |
 | tests/host/cultivation/cultivation-context.spec.ts | 3 | 405、498、499 |
+| tests/host/cultivation/revoke-journal.spec.ts | 3 | 033、800、886 |
 | tests/host/delegation/duty-tool-guard.spec.ts | 3 | 756、808、854 |
 | tests/host/fs/safe-file.spec.ts | 3 | 664、666、836 |
 | tests/host/run-bundle/bootstrap.spec.ts | 3 | 128、143、507 |
@@ -157,7 +158,6 @@
 | tests/host/contract/tool-pipeline-testkit.spec.ts | 2 | 688、715 |
 | tests/host/cultivation/cultivation-maintenance.spec.ts | 2 | 378、379 |
 | tests/host/cultivation/interface-card-and-seat-gate.spec.ts | 2 | 779、792 |
-| tests/host/cultivation/revoke-journal.spec.ts | 2 | 033、800 |
 | tests/host/delegation/seat.spec.ts | 2 | 079、470 |
 | tests/host/index/apply-lifecycle.spec.ts | 2 | 803、809 |
 | tests/host/workspace/company-disk-independence.spec.ts | 2 | 757、859 |
@@ -1101,6 +1101,9 @@
 | 882 | 2026-12-21 | tests/lib/company/collaboration-inbox.spec.ts |
 | 883 | 2026-12-21 | tests/host/company-node/hub-duty.spec.ts |
 | 884 | 2026-12-21 | tests/host/fs/workspace-fence-rules.spec.ts |
+| 886 | 2026-12-21 | tests/host/cultivation/revoke-journal.spec.ts |
 | 887 | 2026-12-21 | tests/host/ledger/catalog.spec.ts |
 | 888 | 2026-12-21 | tests/lib/company/collaboration-inbox.spec.ts |
+| 892 | 2026-12-21 | tests/client/contract/workspace-text.spec.ts |
+| 893 | 2026-12-21 | tests/lib/company/collaboration-inbox.spec.ts |
 | 894 | 2026-12-21 | tests/host/company-node/hub-duty.spec.ts |

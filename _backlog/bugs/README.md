@@ -19,12 +19,9 @@
 | [BUG-880](BUG-880-verify-docker-artifact-check-or-short-circuit-false-pass.md) | P1 | 调查中 | `verify-docker` 的 `artifactCheck` 里 `\|\| command -v bwrap` 短路掉前面所有 `test -s`——0 字节产物也 PASS |
 | [BUG-881](BUG-881-prepare-env-malformed-credentials-yaml-leaks-api-key-line.md) | P1 | 调查中 | `prepare-env` 的 `parse(credentials)` 无 try/catch——malformed credentials 的 YAMLParseError 把含 API key 的源行原样打到 stderr |
 | [BUG-885](BUG-885-outer-corrupt-bundle-blocked-codes-gap-inner-v3-hijacks-root.md) | P1 | 调查中 | BUG-837 修复残留——`blockedCodes` 只认 5 个 code，外层 schema 损坏的 bundle 仍被内层合法 v3 抢锚 |
-| [BUG-886](BUG-886-revoke-journal-id-grammar-mismatch-permanent-conflict.md) | P1 | 调查中 | revoke 日志的 record id 文法与记录读取面不一致——写进去的日志自己读不回来，revoke 永久卡在 conflict |
 | [BUG-889](BUG-889-client-viewer-seats-remote-without-url-shown-as-local.md) | P1 | 调查中 | BUG-860 之后 Hub 席位可无 `url`，客户端 `viewerSeatsFromCollaboration` 仍把无 url 的 remote 当「本节点 local」——HQ 席位墙整面错位 |
 | [BUG-890](BUG-890-preset-required-config-volatile-filter-drops-required-fields.md) | P1 | 调查中 | `preset-required-config` 的 Volatile 过滤把真正 `.required().volatile()` 的字段整行删掉——speech-to-text 的必填 `defaultProvider` 不再被要求 |
 | [BUG-891](BUG-891-ci-security-gates-only-unknown-id-runs-zero-gates-exit-0.md) | P1 | 调查中 | `ci-security-gates/run-gates.ts` 的 `--only` 不校验取值——未知/空 id → 0 闸 → `exit 0` PASS |
-| [BUG-892](BUG-892-hq-bucket3-self-session-cross-workspace-fallback.md) | P1 | 调查中 | HQ Bucket 3 的 `selfSessionId` 回退 `matches[0]` 会跨工作区投递采纳/拒绝命令——合法建议永远采纳不了 / 可能改错工作区 |
-| [BUG-893](BUG-893-duty-failed-reply-recorded-as-tier1-answered.md) | P1 | 调查中 | duty 的失败回复（timeout / blocked / error / empty）仍写成 `tier1-answered`——HQ 显示成「分身代答」并掩盖 diagnostic |
 | [BUG-895](BUG-895-guard-scan-multiline-it-and-nested-each-missed.md) | P1 | 调查中 | `bugGuards` / `guard-red-record` 只按单行扫 `it\|test\|describe`——多行 `it(` 与嵌套 `.each(...)` 的守卫声明完全漏检 |
 | [BUG-896](BUG-896-verifier-penalty-regex-cjk-word-boundary-dead.md) | P1 | 调查中 | verifier prompt 的「惩罚倍数」中文审计规则被 `\b` 废掉——`惩罚：扣 20 分` / `加权得分` / `扣 5 分` 全部 0 violations |
 
