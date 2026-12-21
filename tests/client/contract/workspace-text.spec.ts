@@ -14,6 +14,7 @@ import {
   filterLivePendingByWorkspace,
   hasActiveCompanySession,
   pickCompanySessionTarget,
+  pickSelfSeatSession,
   safeCompanyWorkspaceId,
   useWorkspaceText,
   type WorkspaceTextLoader,
@@ -363,5 +364,18 @@ describe('BUG-845：安全 owner 工作区选择', () => {
       { workspaceId: 'owner-ws', path: '/home/company' },
     ])).toBe('owner-ws')
     expect(safeCompanyWorkspaceId([{ workspaceId: 'duty-ws', path: '/home/.dsh/duty-workspace' }])).toBeUndefined()
+  })
+})
+
+// 负例留证 2026-12-21：BUG-892 —— HQ Bucket 3 的 selfSessionId 回退 matches[0]，primaryCwd 已知时跨工作区投递命令。
+describe('BUG-892：self 席位会话必须与主会话同工作区', () => {
+  it('BUG-892：primaryCwd 已知时 pickSelfSeatSession 只接受同 cwd，未知时才 fallback', () => {
+    const matches = [
+      { id: 's-ceo-b', cwd: '/ws-b' },
+      { id: 's-ceo-a', cwd: '/ws-a' },
+    ]
+    expect(pickSelfSeatSession(matches, '/ws-a')?.id).toBe('s-ceo-a')
+    expect(pickSelfSeatSession(matches, '/ws-c')).toBeUndefined()
+    expect(pickSelfSeatSession(matches, undefined)?.id).toBe('s-ceo-b')
   })
 })

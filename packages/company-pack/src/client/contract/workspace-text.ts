@@ -601,3 +601,15 @@ export function safeCompanyWorkspaceId(
   }
   return undefined
 }
+
+/**
+ * BUG-892：HQ Bucket 3 的 self 席位会话必须与主会话同工作区。primaryCwd 已知时不得回退到别的 cwd
+ * 的 self 会话（否则 /cultivation adopt 会被投到另一个 workspace，recordId 查不到）。
+ */
+export function pickSelfSeatSession<T extends { readonly id: string; readonly cwd?: string }>(
+  matches: readonly T[],
+  primaryCwd: string | undefined,
+): T | undefined {
+  if (primaryCwd === undefined) return matches[0]
+  return matches.find(row => row.cwd === primaryCwd)
+}

@@ -13,7 +13,7 @@ import { ensureCompanyDir, readCompanyText, writeCompanyAtomic } from '../run-bu
 import { isRecord } from '../../lib/shared/guards.ts'
 import { existsSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
-import { applyRecordUpdates, type CultivationStorage } from './cultivation-storage.ts'
+import { applyRecordUpdates, isSafeRecordId, type CultivationStorage } from './cultivation-storage.ts'
 import { RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
 
 export interface PendingRevokeRecord {
@@ -40,7 +40,6 @@ export type RecoverRevokeResult =
 export const pendingRevokePath = (companyRoot: string): string => join(companyRoot, RUN_BUNDLE_PATHS.cultivation, '.pending-revoke.json')
 
 const ISO_TIMESTAMP_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?(?:Z|[+-]\d{2}:\d{2})$/
-const SAFE_RECORD_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,160}$/
 
 function isSingleLineIso(value: unknown): value is string {
   return typeof value === 'string'
@@ -59,7 +58,8 @@ export function readPendingRevoke(companyRoot: string): PendingRevoke | null {
     if (!Array.isArray(raw.records)) return null
     const records: PendingRevokeRecord[] = []
     for (const entry of raw.records) {
-      if (!isRecord(entry) || typeof entry.id !== 'string' || !SAFE_RECORD_ID_RE.test(entry.id) || typeof entry.text !== 'string') return null
+      // BUG-886：与记录读取面 isSafeRecordId 同一条判据（legacy 中文/空格 id 的日志必须能读回，不能当损坏永久 conflict）。
+      if (!isRecord(entry) || typeof entry.id !== 'string' || !isSafeRecordId(entry.id) || typeof entry.text !== 'string') return null
       records.push({ id: entry.id, text: entry.text })
     }
     return {

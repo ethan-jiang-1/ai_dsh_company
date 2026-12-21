@@ -98,7 +98,7 @@ import {
   INTERFACE_CARD_READ_LIMIT,
   POLICY_LINES_READ_LIMIT,
 } from '../contract/read-limits.ts'
-import { collectNonCompanySessionIds, deriveCompanySessionStage, expandArchivedSessionIds, filterLivePendingByWorkspace, isNonCompanyPreset, isSubagentEntry, mergeSessionProjectionValues, readCompanyPulse, resolveRootSessionId, sessionCwdOf, useArchivedSessionSet, type ProjectionBag } from '../contract/workspace-text.ts'
+import { collectNonCompanySessionIds, deriveCompanySessionStage, expandArchivedSessionIds, filterLivePendingByWorkspace, isNonCompanyPreset, isSubagentEntry, mergeSessionProjectionValues, pickSelfSeatSession, readCompanyPulse, resolveRootSessionId, sessionCwdOf, useArchivedSessionSet, type ProjectionBag } from '../contract/workspace-text.ts'
 import type { CompanyT } from '../locales.ts'
 import { roleText } from '../roles.ts'
 import { formatStartupOptionLabel, type SaveResult, type StrategyPanelProps } from '../contract/startup-types.ts'
@@ -1063,7 +1063,8 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
       const preset = projectionsBySession[row.id]?.values.agentPreset ?? row.projectionValues?.agentPreset
       return preset === self
     })
-    return (matches.find(row => row.cwd === primaryCwd) ?? matches[0])?.id
+    // BUG-892：primaryCwd 已知时不回退到别的 cwd 的 self 会话（跨工作区投递采纳/拒绝命令）。
+    return pickSelfSeatSession(matches, primaryCwd)?.id
   }, [byId, primaryCwd, projectionsBySession, rawSummaryList, viewerSeats.self])
   const effectiveHqSessionId = (primaryId ?? 'hq-none') as SessionId
   // 轻量规矩摘要加载器：仅扫 `cultivation/records`（零 6 路 journal RPC），同步驱动规矩库与高管规矩数。
@@ -1872,8 +1873,13 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                                       ? 'hq.fourBuckets.bucket2Status.corrected'
                                       : item.status === 'owner-answered'
                                         ? 'hq.fourBuckets.bucket2Status.owner'
-                                        : 'hq.fourBuckets.bucket2Status.tier1'
-                                    const summary = item.promptSummary || item.replySummary || item.dutySessionId
+                                        : item.status === 'failed'
+                                          ? 'hq.fourBuckets.bucket2Status.failed'
+                                          : 'hq.fourBuckets.bucket2Status.tier1'
+                                    // BUG-893：失败时把 diagnostic 摆在前面，别被 promptSummary 盖住。
+                                    const summary = item.status === 'failed'
+                                      ? item.replySummary || item.promptSummary || item.dutySessionId
+                                      : item.promptSummary || item.replySummary || item.dutySessionId
                                     return (
                                       <div key={item.consultId} className={cx(s['wk-hq-rule-entry'])}>
                                         <div className={cx(s['wk-hq-row'])}>

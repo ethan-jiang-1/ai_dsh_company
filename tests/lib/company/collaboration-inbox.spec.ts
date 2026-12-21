@@ -19,6 +19,7 @@ import {
   COLLABORATION_INBOX_TEXT_LIMIT,
   parseCollaborationInbox,
   recordOutboundConsult,
+  dutyAnsweredStatus,
   upsertDutyAnsweredEntry,
   upsertIncomingSuggestion,
   upsertOutboundSignoff,
@@ -311,5 +312,23 @@ describe('BUG-882：outboundConsults 上限与内存对齐', () => {
     expect(inbox.outboundConsults?.some(item => item.consultId === 'consult-0')).toBe(true)
     const round = parseCollaborationInbox(JSON.stringify(inbox))
     expect(round.outboundConsults?.some(item => item.consultId === 'consult-0')).toBe(true)
+  })
+})
+
+// 负例留证 2026-12-21：BUG-893 —— duty 失败回复（timeout/blocked/error/empty）仍写成 tier1-answered，HQ 显示成「分身代答」。
+describe('BUG-893：duty 失败回复不冒充已答', () => {
+  it('BUG-893：ok=false → failed；成功时按 needsOwner 分 tier1 / needs-owner', () => {
+    expect(dutyAnsweredStatus({ ok: false, needsOwner: false })).toBe('failed')
+    expect(dutyAnsweredStatus({ ok: false, needsOwner: true })).toBe('needs-owner')
+    expect(dutyAnsweredStatus({ ok: true, needsOwner: false })).toBe('tier1-answered')
+    expect(dutyAnsweredStatus({ ok: true, needsOwner: true })).toBe('needs-owner')
+    const inbox = {
+      ...EMPTY_COLLABORATION_INBOX,
+      dutyAnswered: [{ consultId: 'c-1', dutySessionId: 'duty-x-g1', fromSeat: 'ceo', threadKey: 't', promptSummary: 'Q', replySummary: 'duty consult timed out', status: 'failed' as const, updatedAt: 't' }],
+    }
+    const round = parseCollaborationInbox(JSON.stringify(inbox))
+    expect(round.dutyAnswered[0]?.status).toBe('failed')
+    const view = deriveFourBuckets({ mode: 'multi-node', self: 'cfo', pendingAttention: [], inbox: round })
+    expect(view.dutyAnswered.some(item => item.status === 'failed')).toBe(true)
   })
 })

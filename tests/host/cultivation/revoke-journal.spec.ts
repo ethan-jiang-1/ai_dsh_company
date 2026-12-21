@@ -293,3 +293,25 @@ describe('revoke journal 异常与损坏日志分支恢复', () => {
     }
   })
 })
+
+// 负例留证 2026-12-21：BUG-886 —— revoke 日志的 record id 文法比记录读取面 isSafeRecordId 窄，legacy id 的日志读不回、revoke 永久卡 conflict。
+describe('BUG-886：revoke journal 与 record 读取面 id 文法一致', () => {
+  it('BUG-886：legacy 中文 id 的 pending revoke 可读回并恢复，不再永久 conflict', () => {
+    const f = fixture()
+    try {
+      const id = '记录一'
+      const text = nodeCultivationStorage.readRecord(f.records, f.id)!.text
+      writeFileSync(join(f.records, `${id}.md`), text)
+      expect(nodeCultivationStorage.readRecord(f.records, id)).not.toBeNull()
+      writePendingRevoke(f.root, {
+        schema: 1, role: 'ceo', slug: 'm', revokedAt: '2026-12-21T00:00:00.000Z', createdAt: '2026-12-21T00:00:00.000Z',
+        records: [{ id, text }],
+      })
+      expect(readPendingRevoke(f.root)).not.toBeNull()
+      const result = recoverPendingRevoke(f.root, f.methods, nodeCultivationStorage)
+      expect(result.status).not.toBe('conflict')
+    } finally {
+      rmSync(f.root, { recursive: true, force: true })
+    }
+  })
+})

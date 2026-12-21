@@ -397,6 +397,10 @@ describe('duty-host S1 组合层', () => {
     H.consultReply = { ok: false, needsOwner: true, diagnostic: 'D', sessionId: 'duty-y' }
     await workerOptions.consult({ consultId: 'c-2', from: 'ceo', to: 'cfo', threadKey: 't1', prompt: 'q2' })
     expect(H.inbox?.dutyAnswered.find(item => item.consultId === 'c-2')?.status).toBe('needs-owner')
+    // BUG-893：失败回复（ok=false）不得写成 tier1-answered
+    H.consultReply = { ok: false, diagnostic: 'timeout', sessionId: 'duty-z' }
+    await workerOptions.consult({ consultId: 'c-2b', from: 'ceo', to: 'cfo', threadKey: 't1', prompt: 'q2b' })
+    expect(H.inbox?.dutyAnswered.find(item => item.consultId === 'c-2b')?.status).toBe('failed')
     H.updateThrows = true
     await workerOptions.consult({ consultId: 'c-3', from: 'ceo', to: 'cfo', threadKey: 't1', prompt: 'q3' })
     H.updateThrows = false

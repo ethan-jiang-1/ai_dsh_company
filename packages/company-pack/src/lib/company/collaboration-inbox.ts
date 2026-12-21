@@ -61,7 +61,7 @@ export interface DutyAnsweredEntry {
   readonly threadKey: string
   readonly promptSummary: string
   readonly replySummary: string
-  readonly status: 'tier1-answered' | 'needs-owner' | 'owner-answered' | 'corrected'
+  readonly status: 'tier1-answered' | 'needs-owner' | 'owner-answered' | 'corrected' | 'failed'
   readonly updatedAt: string
   readonly correctionText?: string
 }
@@ -432,6 +432,16 @@ export function dropPendingOwnerAnswers(
   return pendingOwnerAnswers.length === inbox.pendingOwnerAnswers.length ? inbox : { ...inbox, pendingOwnerAnswers }
 }
 
+/**
+ * BUG-893：duty 的失败回复（timeout / blocked / error / empty）不得写成 tier1-answered（否则 HQ 显示「分身代答」）。
+ * 成功时仍按 needsOwner 分流 tier1-answered / needs-owner。
+ */
+export function dutyAnsweredStatus(reply: { readonly ok: boolean; readonly needsOwner?: boolean }): DutyAnsweredEntry['status'] {
+  if (reply.needsOwner === true) return 'needs-owner'
+  if (!reply.ok) return 'failed'
+  return 'tier1-answered'
+}
+
 export function upsertDutyAnsweredEntry(
   inbox: CollaborationInboxSnapshot,
   entry: DutyAnsweredEntry,
@@ -678,7 +688,7 @@ function parseDutyAnsweredList(raw: unknown): readonly DutyAnsweredEntry[] {
     if (
       !consultId || !dutySessionId || !fromSeat || !threadKey || typeof promptSummary !== 'string'
       || typeof replySummary !== 'string' || !updatedAt
-      || (status !== 'tier1-answered' && status !== 'needs-owner' && status !== 'owner-answered' && status !== 'corrected')
+      || (status !== 'tier1-answered' && status !== 'needs-owner' && status !== 'owner-answered' && status !== 'corrected' && status !== 'failed')
     ) continue
     const correctionText = optStr(obj, 'correctionText')
     out.push({

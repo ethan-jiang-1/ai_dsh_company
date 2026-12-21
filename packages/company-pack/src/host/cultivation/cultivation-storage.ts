@@ -57,7 +57,7 @@ const MIGRATION_SYMLINK_REJECTED = '：目录是 symlink，已拒绝迁移'
 export const SLUG_RE = /^(?!(?:true|false|yes|no|on|off|null|\d+)$)(?=.{1,64}$)[a-z0-9]+(?:-[a-z0-9]+)*$/
 
 /** Record IDs may be legacy text, but never a path, drive prefix, or dot segment. */
-function isSafeRecordId(id: string): boolean {
+export function isSafeRecordId(id: string): boolean {
   return id !== '' && id.length <= 128 && id !== '.' && id !== '..'
     && !id.includes('/') && !id.includes('\\') && !id.includes('\0') && !id.includes(':')
     && !isAbsolute(id) && !win32.isAbsolute(id)

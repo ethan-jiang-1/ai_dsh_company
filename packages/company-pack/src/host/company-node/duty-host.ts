@@ -33,7 +33,7 @@ import { refreshCompanyPulseIfEnabled } from './hub-pulse-sync.ts'
 import { startOwnerAnswerRelay } from './owner-answer-relay.ts'
 import { readCollaborationInboxState, updateCollaborationInbox } from './collaboration-inbox-store.ts'
 import { deliverPendingOwnerAnswers, routeIncomingHubNotice } from './notice-router.ts'
-import { encodeHubNoticePayload, upsertDutyAnsweredEntry } from '../../lib/company/collaboration-inbox.ts'
+import { dutyAnsweredStatus, encodeHubNoticePayload, upsertDutyAnsweredEntry } from '../../lib/company/collaboration-inbox.ts'
 import { isDutySessionId } from '../../lib/company/duty-session.ts'
 import { COMPANY_HUB_TOKEN_ENV, COMPANY_NODE_TOKEN_ENV } from './provider.ts'
 import type { HubMessageView } from '../hub/hub-store.ts'
@@ -210,7 +210,7 @@ export function registerDutyConsultHost(ctx: Context, options: RegisterDutyConsu
                     threadKey: input.threadKey,
                     promptSummary: input.prompt.replace(/[\r\n]+/g, ' ').trim().slice(0, 160),
                     replySummary: (reply.text ?? reply.diagnostic ?? '').replace(/[\r\n]+/g, ' ').trim().slice(0, 240),
-                    status: reply.needsOwner === true ? 'needs-owner' : 'tier1-answered',
+                    status: dutyAnsweredStatus(reply),
                     updatedAt: new Date().toISOString(),
                   }))
                 } catch (error: unknown) {
