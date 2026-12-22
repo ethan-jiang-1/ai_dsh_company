@@ -882,6 +882,13 @@ test('command-refs 拦截 pnpm setup；release-ready 拦截 README 窗口 / Plug
     writeFileSync(patchPath, ':\n  - [unterminated\n')
     assertFail('release-ready：cordis.patch.yml 损坏时 fail-closed → 红', run(releaseReady, root), '不可解析')
     writeFileSync(patchPath, origPatch)
+
+    // 负例留证 2026-12-22：BUG-998 —— 损坏 package.json 走 fail() 不抛未捕获 SyntaxError。
+    const packPath = join(root, 'packages/company-pack/package.json')
+    const origPack = readFileSync(packPath, 'utf8')
+    writeFileSync(packPath, '{broken')
+    assertFail('release-ready：package.json 损坏时 fail-closed 不抛错 → 红', run(releaseReady, root), 'JSON 不可解析')
+    writeFileSync(packPath, origPack)
   } finally { rmSync(root, { recursive: true, force: true }) }
 })
 

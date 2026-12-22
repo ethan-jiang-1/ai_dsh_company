@@ -839,6 +839,42 @@ describe('BUG-897：archive 的 audit true 清同名 dirVeto', () => {
   })
 })
 
+// 负例留证 2026-12-22：BUG-996 —— 旧账本升级清 legacy slugs；veto 路径误写 dirSlugs；archive true 删共享 dirVeto 反转 BUG-887。
+describe('BUG-996：presented-ledger 兼容旧 slugs、不污染 dirSlugs 且保留 live dirVeto', () => {
+  it('BUG-996：旧 slugs 归档延续保持 true；已否决路径不置 dirSlugs=true；archive true 不反转 live veto', () => {
+    const legacy = {
+      schema: 1 as const,
+      updatedAt: '2026-12-01T00:00:00.000Z',
+      paths: { '.dsh-company/deliverables/2026-12-01-bad/final.md': false },
+      slugs: { oldproj: true },
+      dirVeto: { '2026-12-01-bad': false },
+    }
+    const merged = mergePresented(legacy, {
+      paths: ['.dsh-company/deliverables/2026-12-01-bad/final.md', '.dsh-company/deliverables/2026-12-22-new/final.md'],
+      slugs: [],
+    })
+    expect(presentedOf(merged, '.dsh-company/deliverables-archive/2026-11-01-oldproj/final.md', 'oldproj')).toBe(true)
+    expect(presentedOf(merged, '.dsh-company/deliverables/2026-12-22-oldproj/final.md', 'oldproj')).toBeNull()
+    expect(merged.dirSlugs?.['2026-12-01-bad']).toBeUndefined()
+
+    const root = workspace()
+    try {
+      const dir = '2026-12-22-shared'
+      deliverable(root, `${RUN_BUNDLE_PATHS.deliverables}/${dir}`)
+      deliverable(root, `${RUN_BUNDLE_PATHS.archive}/${dir}`)
+      const live = `${RUN_BUNDLE_PATHS.deliverables}/${dir}/final.md`
+      const arch = `${RUN_BUNDLE_PATHS.archive}/${dir}/final.md`
+      setPresentedAudit(root, live, false)
+      const r2 = setPresentedAudit(root, arch, true)
+      expect(presentedOf(r2.ledger!, arch, 'alpha')).toBe(true)
+      expect(presentedOf(r2.ledger!, live, 'alpha')).toBe(false)
+      expect(r2.ledger?.dirVeto?.[dir]).toBe(false)
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+})
+
 // 负例留证 2026-12-22：BUG-941 —— counts 是 entries 派生面却没校验；篡改后 entries 未变就永久保留假数。
 describe('BUG-941：catalog counts 按 entries 重算', () => {
   it('BUG-941：篡改 counts 后 regenerate 返回与 entries 一致的真 counts', () => {

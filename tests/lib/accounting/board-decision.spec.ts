@@ -133,3 +133,14 @@ describe('board-decision · 严格解析与普通提问零劫持', () => {
     expect(parsedFw?.cleanQuestion).toBe('请董事长确认返点方案')
   })
 })
+
+// 负例留证 2026-12-22：BUG-998 —— parseStanceKind 把「无条件支持」「反对，除非满足条件」误判为 caution。
+describe('BUG-998：parseStanceKind 否定与除非条件边界', () => {
+  it('BUG-998：无条件支持 → support；反对，除非满足条件 → oppose；附条件支持 → caution', async () => {
+    const { parseStanceKind } = await import('../../../packages/company-pack/src/lib/accounting/board-decision.ts')
+    expect(parseStanceKind('无条件支持')).toBe('support')
+    expect(parseStanceKind('反对，除非满足条件')).toBe('oppose')
+    expect(parseStanceKind('不反对，除非满足条件')).toBe('caution')
+    expect(parseStanceKind('附条件支持')).toBe('caution')
+  })
+})

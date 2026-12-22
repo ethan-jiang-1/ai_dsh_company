@@ -506,6 +506,15 @@ describe('BUG-865：dotenv export/comment/空端口', () => {
   })
 })
 
+// 负例留证 2026-12-22：BUG-998 —— parseEnvFile 在 POSIX 单引号内误将反斜杠当转义字符导致未剥引号。
+describe('BUG-998：parseEnvFile POSIX 单引号字面规则', () => {
+  it('BUG-998：单引号内尾随反斜杠按字面保留并正确剥离引号', () => {
+    const map = parseEnvFile("A='C:\\foo\\'\nB=\"x\\\"y\"\n")
+    expect(map.get('A')).toBe('C:\\foo\\')
+    expect(map.get('B')).toBe('x\\"y')
+  })
+})
+
 // 负例留证 2026-12-21：BUG-832 —— 镜像未带 bwrap/landlock-run 且 verify-docker 只查 system.node。
 describe('BUG-832：镜像沙箱后端与探活', () => {
   it('BUG-832：Dockerfile 安装/构建沙箱后端，忽略表不再排除 bin，verify-docker 真实探活', () => {

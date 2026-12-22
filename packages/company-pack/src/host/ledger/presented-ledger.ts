@@ -35,6 +35,8 @@ export interface PresentedLedger {
    * 不再拿自定 meta slug 与目录名混在同一命名空间里。
    */
   readonly dirSlugs?: Readonly<Record<string, boolean>>
+  /** BUG-996：从无 dirSlugs 的旧账本首次迁移时保留历史 slugs，避免历史归档延续由 true 退回 null。 */
+  readonly legacySlugs?: Readonly<Record<string, boolean>>
   /**
    * 目录名 → 人工审计否决（BUG-383）。目录名在 live→archive 迁移中保持不变，
    * 用它承载「这条成品被判定未交付」，避免 slug 旧 true 在归档后翻案，也不污染同 slug 的新成品。
@@ -70,6 +72,7 @@ export function readPresentedLedger(workspace: string): PresentedLedgerState {
     if (!validateBooleanMap(raw.paths)) return { status: 'corrupt', path, error: 'paths 不是 boolean map' }
     if (!validateBooleanMap(raw.slugs)) return { status: 'corrupt', path, error: 'slugs 不是 boolean map' }
     if (raw.dirSlugs !== undefined && !validateBooleanMap(raw.dirSlugs)) return { status: 'corrupt', path, error: 'dirSlugs 不是 boolean map' }
+    if (raw.legacySlugs !== undefined && !validateBooleanMap(raw.legacySlugs)) return { status: 'corrupt', path, error: 'legacySlugs 不是 boolean map' }
     if (raw.dirVeto !== undefined && !validateBooleanMap(raw.dirVeto)) return { status: 'corrupt', path, error: 'dirVeto 不是 boolean map' }
     // SAFETY: 上方已逐字段校验 schema/updatedAt/paths/slugs 的形状与版本，剩余字段即合同本身；
     // isRecord 只保证 Record<string, unknown>，这里按已验证字段收窄成只读账本视图。
@@ -101,6 +104,8 @@ export function mergePresented(
   const paths: Record<string, boolean> = { ...ledger.paths }
   const slugs: Record<string, boolean> = { ...ledger.slugs }
   let dirSlugs: Record<string, boolean> | undefined = ledger.dirSlugs === undefined ? undefined : { ...ledger.dirSlugs }
+  // BUG-996：旧账本（无 dirSlugs）首次升级为 dirSlugs 时保存既有 slugs，防止历史归档延续丢 true。
+  let legacySlugs: Record<string, boolean> | undefined = ledger.legacySlugs === undefined ? undefined : { ...ledger.legacySlugs }
   let changed = false
   for (const value of observation.paths ?? []) {
     const rel = normalizeRel(value)
@@ -109,10 +114,16 @@ export function mergePresented(
     // 不得把它翻回 true；只有人再跑 audit true 才开。（历史 true 仍保持幂等。）
     if (paths[rel] === undefined) { paths[rel] = true; changed = true }
     // BUG-801：只按完整目录名延续（避免 2026-01-01-deal 诱饵点亮 2026-12-20-deal），且 archive 路径不反向点亮 live。
+    // BUG-996：已被否决（paths[rel] === false）的目录绝不写 dirSlugs[dirName] = true。
     const match = /^\.dsh-company\/deliverables\/([^/]+)\/final\.md$/.exec(rel)
     const dirName = match?.[1] ?? ''
-    if (dirName !== '') {
-      dirSlugs ??= {}
+    if (dirName !== '' && paths[rel] === true) {
+      if (dirSlugs === undefined) {
+        if (legacySlugs === undefined && Object.keys(ledger.slugs).length > 0) {
+          legacySlugs = { ...ledger.slugs }
+        }
+        dirSlugs = {}
+      }
       if (dirSlugs[dirName] !== true) { dirSlugs[dirName] = true; changed = true }
     }
   }
@@ -127,6 +138,7 @@ export function mergePresented(
     paths,
     slugs,
     ...(dirSlugs === undefined ? {} : { dirSlugs }),
+    ...(legacySlugs === undefined ? {} : { legacySlugs }),
     ...(ledger.dirVeto === undefined ? {} : { dirVeto: ledger.dirVeto }),
   }
 }
@@ -195,7 +207,11 @@ export function presentedOf(ledger: PresentedLedger, path: string, _slug: string
   const dirMatch = /\.dsh-company\/deliverables(?:-archive)?\/([^/]+)\/final\.md$/.exec(norm)
   const dirKey = dirMatch?.[1] ?? ''
   const veto = dirKey === '' ? undefined : ledger.dirVeto?.[dirKey]
-  if (byPath === true) return veto === false ? false : true
+  if (byPath === true) {
+    // BUG-897 / BUG-996：archive 的显式 audit true 优先于共享 dirVeto，且保留 dirVeto 保护 live 不被反转（BUG-887）。
+    if (norm.startsWith(`${RUN_BUNDLE_PATHS.archive}/`)) return true
+    return veto === false ? false : true
+  }
   if (byPath === false) return false
   if (veto === false) return false
   // 归档路径回查同名目录 live 路径的显式结论；绝不反向由 archive 点亮 live（BUG-801）。
@@ -210,7 +226,13 @@ export function presentedOf(ledger: PresentedLedger, path: string, _slug: string
     const dirSlug = slugFromDirName(dirKey)
     return dirSlug !== '' && ledger.slugs[dirSlug] === true ? true : null
   }
-  return ledger.dirSlugs[dirKey] === true ? true : null
+  if (ledger.dirSlugs[dirKey] === true) return true
+  // BUG-996：旧账本首次迁移时保留的 legacySlugs 仅用于历史归档延续背书，绝不反向点亮活交付物（BUG-801）。
+  if (ledger.legacySlugs !== undefined && norm.startsWith(`${RUN_BUNDLE_PATHS.archive}/`)) {
+    const dirSlug = slugFromDirName(dirKey)
+    if (dirSlug !== '' && ledger.legacySlugs[dirSlug] === true) return true
+  }
+  return null
 }
 
 /**
@@ -333,29 +355,25 @@ export function applyAuditToLedger(
 ): PresentedLedger {
   const paths: Record<string, boolean> = { ...base.paths, [rel]: presented }
   let next: PresentedLedger = { ...base, schema: 1, updatedAt: now.toISOString(), paths, slugs: base.slugs }
-  // BUG-887：archive 的审计结论只落精确路径；不得写 dirSlugs / dirVeto / slugs 反向点亮同名 live 交付物。
+  // BUG-887 / BUG-996：archive 的审计结论只落精确路径；不得写 dirSlugs / slugs，亦不得删除保护 live 的共享 dirVeto。
+  // BUG-897 由 presentedOf 对 archive 精确 path=true 优先于 dirVeto 实现。
   if (rel.startsWith(`${RUN_BUNDLE_PATHS.archive}/`)) {
-    // BUG-897：archive 的 true 仍要清掉同名目录的 dirVeto（BUG-478 的同一动作）——否则精确 path=true 被 veto 压掉。
-    if (presented) {
-      const archiveDirName = rel.split('/').slice(-2)[0] ?? ''
-      if (archiveDirName !== '' && next.dirVeto !== undefined && archiveDirName in next.dirVeto) {
-        const remaining = Object.fromEntries(Object.entries(next.dirVeto).filter(([key]) => key !== archiveDirName))
-        const { dirVeto: _dropped, ...withoutVeto } = next
-        next = Object.keys(remaining).length > 0 ? { ...withoutVeto, dirVeto: remaining } : withoutVeto
-      }
-    }
     return next
   }
-  const rootRel = rel.startsWith(`${RUN_BUNDLE_PATHS.archive}/`) ? RUN_BUNDLE_PATHS.archive : RUN_BUNDLE_PATHS.deliverables
   const dirName = rel.split('/').slice(-2)[0] ?? ''
   if (presented) {
-    const slug = presentedSlugOf(companyHome, rootRel, dirName)
+    const slug = presentedSlugOf(companyHome, RUN_BUNDLE_PATHS.deliverables, dirName)
     if (slug !== '') {
+      // BUG-996：applyAuditToLedger 首次初始化 dirSlugs 时同样保留既有 slugs 为 legacySlugs，避免历史归档延续丢 true。
+      const legacySlugs = next.legacySlugs !== undefined
+        ? next.legacySlugs
+        : (next.dirSlugs === undefined && Object.keys(base.slugs).length > 0 ? { ...base.slugs } : undefined)
       next = {
         ...next,
         slugs: { ...next.slugs, [slug]: true },
         // BUG-801：与 mergePresented / presentedOf 同口径，dirSlugs 存完整目录名防不同日期诱饵串染。
         ...(dirName === '' ? {} : { dirSlugs: Object.assign({}, next.dirSlugs, { [dirName]: true }) }),
+        ...(legacySlugs === undefined ? {} : { legacySlugs }),
       }
     }
     if (dirName !== '' && next.dirVeto !== undefined && dirName in next.dirVeto) {

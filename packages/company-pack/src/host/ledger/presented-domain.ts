@@ -50,6 +50,7 @@ const ledgerRecordSchema = z.object({
   paths: z.record(z.string(), z.boolean()),
   slugs: z.record(z.string(), z.boolean()),
   dirSlugs: z.record(z.string(), z.boolean()).optional(),
+  legacySlugs: z.record(z.string(), z.boolean()).optional(),
   dirVeto: z.record(z.string(), z.boolean()).optional(),
 })
 
@@ -104,6 +105,9 @@ function stateFromRecord(record: unknown, path: string): PresentedLedgerState {
   if (value.dirSlugs !== undefined && !isBoolMap(value.dirSlugs)) {
     return { status: 'corrupt', path, error: 'invalid dirSlugs map' }
   }
+  if (value.legacySlugs !== undefined && !isBoolMap(value.legacySlugs)) {
+    return { status: 'corrupt', path, error: 'invalid legacySlugs map' }
+  }
   if (value.dirVeto !== undefined && !isBoolMap(value.dirVeto)) {
     return { status: 'corrupt', path, error: 'invalid dirVeto map' }
   }
@@ -116,6 +120,7 @@ function stateFromRecord(record: unknown, path: string): PresentedLedgerState {
       paths: value.paths,
       slugs: value.slugs,
       ...(value.dirSlugs === undefined ? {} : { dirSlugs: value.dirSlugs }),
+      ...(value.legacySlugs === undefined ? {} : { legacySlugs: value.legacySlugs }),
       ...(value.dirVeto === undefined ? {} : { dirVeto: value.dirVeto }),
     },
   }

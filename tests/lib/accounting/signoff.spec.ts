@@ -258,3 +258,14 @@ describe('parseSignoffReason · 结构化回读（zh + en + 兜底）', () => {
     expect(cases).toBeGreaterThanOrEqual(60)
   })
 })
+
+// 负例留证 2026-12-22：BUG-998 —— parseSignoffReason 把首行 [metric] 误吞进 summary。
+describe('BUG-998：首行 [metric] 保留在标题行', () => {
+  it('BUG-998：首行以 [metric] 开头时不吞进 summary/metric', () => {
+    const parsed = parseSignoffReason('line: [metric] foo | 10% | 20%')
+    expect(parsed.metric).toBeUndefined()
+    expect(parsed.line).toContain('line')
+    const direct = parseSignoffReason('[metric] foo | 10% | 20%')
+    expect(direct.metric).toBeUndefined()
+  })
+})

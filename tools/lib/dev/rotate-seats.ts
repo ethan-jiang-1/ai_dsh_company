@@ -44,7 +44,8 @@ export function parseEnvFile(text: string): Map<string, string> {
       const quote = value[0]
       let end = 1
       while (end < value.length) {
-        if (value[end] === '\\') { end += 2; continue }
+        // BUG-998：POSIX 单引号内反斜杠是字面字符，仅双引号内才转义下一字符。
+        if (quote === '"' && value[end] === '\\') { end += 2; continue }
         if (value[end] === quote) break
         end += 1
       }

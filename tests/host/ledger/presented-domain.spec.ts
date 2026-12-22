@@ -29,6 +29,7 @@ import {
   type PresentedLedgerStore,
 } from '../../../packages/company-pack/src/host/ledger/presented-domain.ts'
 import { RUN_BUNDLE_PATHS } from '../../../packages/company-pack/src/lib/shared/run-bundle-paths.ts'
+import { canonicalOf } from '../../../packages/company-pack/src/host/workspace/dangerous-roots.ts'
 import { createTempEnv, type TempEnv } from '../../support/temp-env.ts'
 
 // 负例留证 2026-12-04：BUG-477/478/479 —— write-gate blocked 下 domain/fileStore 仍写盘、applyAuditToLedger(true) 不清 dirVeto 导致归档翻案、
@@ -369,7 +370,7 @@ describe('presented domain v3', () => {
     await openReady
     holdApply()
     expect(storeKind).toBe('domain')
-    expect(domain.records.has(ledgerKey(env.workspace))).toBe(true)
+    expect(domain.records.has(ledgerKey(canonicalOf(env.workspace)))).toBe(true)
   })
 })
 

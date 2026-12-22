@@ -87,21 +87,31 @@ const ZH_CAUTION = [
   String.fromCharCode(0x6761, 0x4ef6), // 条件
 ] as const
 
-/** 解析高管立场关键字（支持英文标准词与中文短词；先判附条件与否定词，防止「附条件支持」「不支持」误绿）。 */
+const ZH_UNCONDITIONAL = String.fromCharCode(0x65e0, 0x6761, 0x4ef6) // 无条件
+const ZH_UNLESS = String.fromCharCode(0x9664, 0x975e) // 除非
+
+/** 解析高管立场关键字（支持英文标准词与中文短词；先判否定/附条件，防止「附条件支持」「无条件支持」「反对，除非满足条件」误判）。 */
 export function parseStanceKind(value: unknown): BoardDecisionStanceKind {
   if (typeof value !== 'string') return 'neutral'
   const lower = value.trim().toLowerCase()
   if (lower === '') return 'neutral'
-  if (lower === 'caution' || lower === 'conditional' || lower === 'warn' || ZH_CAUTION.some(w => lower.includes(w))) {
-    return 'caution'
-  }
-  if (lower.includes(ZH_NOT_OPPOSE)) {
-    return 'caution'
-  }
-  if (lower === 'oppose' || lower === 'reject' || lower === 'no-go' || ZH_OPPOSE.some(w => lower.includes(w))) {
+  // BUG-998：剥除「无条件」再判谨慎词，且排除「不反对」后再判「反对 + 除非…条件」。
+  const normalized = lower.replaceAll(ZH_UNCONDITIONAL, '')
+  const withoutNotOppose = normalized.replaceAll(ZH_NOT_OPPOSE, '')
+  const hasOppose = lower === 'oppose' || lower === 'reject' || lower === 'no-go' || ZH_OPPOSE.some(w => withoutNotOppose.includes(w))
+  if (hasOppose && normalized.includes(ZH_UNLESS)) {
     return 'oppose'
   }
-  if (lower === 'support' || lower === 'approve' || lower === 'go' || ZH_SUPPORT.some(w => lower.includes(w))) {
+  if (normalized === 'caution' || normalized === 'conditional' || normalized === 'warn' || ZH_CAUTION.some(w => normalized.includes(w))) {
+    return 'caution'
+  }
+  if (normalized.includes(ZH_NOT_OPPOSE)) {
+    return 'caution'
+  }
+  if (hasOppose) {
+    return 'oppose'
+  }
+  if (normalized === 'support' || normalized === 'approve' || normalized === 'go' || ZH_SUPPORT.some(w => normalized.includes(w))) {
     return 'support'
   }
   return 'neutral'

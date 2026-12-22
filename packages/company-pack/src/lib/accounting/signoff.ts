@@ -137,7 +137,7 @@ export function parseSignoffReason(reason: string | undefined): ParsedSignoffRea
   let hasExplicitDetail = false
   let explicitLine: string | undefined
   const stances: SignoffExecutiveStance[] = []
-  for (const rawLine of lines) {
+  for (const [lineIdx, rawLine] of lines.entries()) {
     const trimmed = rawLine.trim()
     if (trimmed === DETAIL_MARKER_ONLY) {
       hasExplicitDetail = true
@@ -155,7 +155,8 @@ export function parseSignoffReason(reason: string | undefined): ParsedSignoffRea
         explicitLine = value
         continue
       }
-    } else if (trimmed.startsWith(METRIC_LINE_PREFIX)) {
+    } else if (lineIdx > 0 && trimmed.startsWith(METRIC_LINE_PREFIX)) {
+      // BUG-998：[metric] 仅在非首行作为结构化指标行解析，首行标题不得被误吞进 summary。
       const [label = '', actual = '', threshold = ''] = trimmed.slice(METRIC_LINE_PREFIX.length).split('|').map(p => p.trim())
       if (label !== '' && actual !== '' && threshold !== '') {
         metric = { label, actual, threshold }

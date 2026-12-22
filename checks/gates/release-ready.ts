@@ -30,10 +30,22 @@ function readPluginManagerDisabled(root: string): { ok: true; disabled: boolean 
 export function run({ root, ok, fail }: GateContext): void {
   const packPath = join(root, 'packages/company-pack/package.json')
   const changelogPath = join(root, 'CHANGELOG.md')
-  const pack = JSON.parse(readFileSync(packPath, 'utf8')) as {
+  // BUG-998：损坏 package.json 走 fail() 而不抛未捕获 SyntaxError。
+  let pack: {
     version?: unknown
     dsh?: { compatibility?: unknown }
     engines?: { dsh?: unknown }
+  }
+  try {
+    const parsed: unknown = JSON.parse(readFileSync(packPath, 'utf8'))
+    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      fail('release-ready', `${packPath} 顶层必须是 JSON 对象`)
+      return
+    }
+    pack = parsed as typeof pack
+  } catch (error: unknown) {
+    fail('release-ready', `${packPath} JSON 不可解析：${error instanceof Error ? error.message : String(error)}`)
+    return
   }
   const version = pack.version
   if (typeof version !== 'string' || !/^\d+\.\d+\.\d+$/.test(version)) {
@@ -71,7 +83,10 @@ export function run({ root, ok, fail }: GateContext): void {
   const rootReadmePath = join(root, 'README.md')
   if (typeof enginesDsh === 'string' && existsSync(rootReadmePath)) {
     const rootReadme = readFileSync(rootReadmePath, 'utf8')
-    if (!rootReadme.includes(enginesDsh)) {
+    // BUG-998：校验 engines.dsh 精确边界，防止子串误匹配（如 >=0.3.0 <0.4.0 命中 >=0.3.0 <0.4.00）。
+    const escaped = enginesDsh.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    const windowRe = new RegExp(`(?<![\\d.<>=~^])${escaped}(?![\\d.a-zA-Z+-])`)
+    if (!windowRe.test(rootReadme)) {
       fail('release-ready', `README.md 缺或偏离 package.json engines.dsh 窗口（期望 \`${enginesDsh}\`）`)
       return
     }
