@@ -707,26 +707,43 @@ test('pack-shape & preset-row-deps：files 整树收 lib/types/** 与根 devDepe
 })
 
 test('prepack-check 与 tools/dev/env.sh：发布拦截、bash/zsh 双 shell 隔离 home', () => {
-  const pubBlocked = spawnSync(process.execPath, [join(ROOT, 'packages/company-pack/scripts/prepack-check.mjs'), '--publish'], {
-    cwd: ROOT,
-    env: { ...process.env, DSH_SANITIZED_PUBLISH: '' },
-    encoding: 'utf8',
-  })
-  assert.ok(pubBlocked.status !== 0 && pubBlocked.stderr.includes('禁止在源码包目录直接'), 'prepack-check 裸 publish 应硬拒')
+  // docs-only CI 车道不构建 lib/：用带齐必需产物桩的临时夹具跑 prepack-check，别依赖当前树的构建态。
+  const fixture = mkdtempSync(join(tmpdir(), 'prepack-check-'))
+  const script = join(fixture, 'scripts/prepack-check.mjs')
+  try {
+    mkdirSync(join(fixture, 'scripts'), { recursive: true })
+    cpSync(join(ROOT, 'packages/company-pack/scripts/prepack-check.mjs'), script)
+    for (const rel of [
+      'lib/index.js', 'lib/client.js', 'lib/types/index.d.ts', 'lib/types/client/index.d.ts',
+      'lib/types/host/cultivation/cultivation.d.ts',
+    ]) {
+      mkdirSync(dirname(join(fixture, rel)), { recursive: true })
+      writeFileSync(join(fixture, rel), '')
+    }
 
-  const rawPackWarn = spawnSync(process.execPath, [join(ROOT, 'packages/company-pack/scripts/prepack-check.mjs')], {
-    cwd: ROOT,
-    env: { ...process.env, DSH_SANITIZED_PACK: '' },
-    encoding: 'utf8',
-  })
-  assert.ok(rawPackWarn.status === 0 && rawPackWarn.stderr.includes('未清洗原始包'), 'prepack-check 裸 pack 应打印告警')
+    const pubBlocked = spawnSync(process.execPath, [script, '--publish'], {
+      cwd: ROOT,
+      env: { ...process.env, DSH_SANITIZED_PUBLISH: '' },
+      encoding: 'utf8',
+    })
+    assert.ok(pubBlocked.status !== 0 && pubBlocked.stderr.includes('禁止在源码包目录直接'), 'prepack-check 裸 publish 应硬拒')
 
-  const sanitizedPackQuiet = spawnSync(process.execPath, [join(ROOT, 'packages/company-pack/scripts/prepack-check.mjs')], {
-    cwd: ROOT,
-    env: { ...process.env, DSH_SANITIZED_PACK: '1' },
-    encoding: 'utf8',
-  })
-  assert.ok(sanitizedPackQuiet.status === 0 && sanitizedPackQuiet.stderr.trim() === '', 'DSH_SANITIZED_PACK=1 应静默放行')
+    const rawPackWarn = spawnSync(process.execPath, [script], {
+      cwd: ROOT,
+      env: { ...process.env, DSH_SANITIZED_PACK: '' },
+      encoding: 'utf8',
+    })
+    assert.ok(rawPackWarn.status === 0 && rawPackWarn.stderr.includes('未清洗原始包'), 'prepack-check 裸 pack 应打印告警')
+
+    const sanitizedPackQuiet = spawnSync(process.execPath, [script], {
+      cwd: ROOT,
+      env: { ...process.env, DSH_SANITIZED_PACK: '1' },
+      encoding: 'utf8',
+    })
+    assert.ok(sanitizedPackQuiet.status === 0 && sanitizedPackQuiet.stderr.trim() === '', 'DSH_SANITIZED_PACK=1 应静默放行')
+  } finally {
+    rmSync(fixture, { recursive: true, force: true })
+  }
 
   const expectedHome = `${ROOT.replace(/\/$/, '')}/runtime/harness-home`
   for (const shell of ['bash', 'zsh']) {
