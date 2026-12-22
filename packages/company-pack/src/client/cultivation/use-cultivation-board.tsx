@@ -171,12 +171,15 @@ export function useCultivationBoard(props: CultivationBoardStateProps) {
       // 契约上 `run` 永不抛；真抛了也必须把 pending 收回来，否则按钮永久停在「处理中…」。
       result = { ok: false, text: copy.unexpected(renderThrown(error, lang)) }
     } finally {
-      inFlight.current.delete(key)
-      setPendingIds((previous) => {
-        const next = new Set(previous)
-        next.delete(key)
-        return next
-      })
+      // BUG-1012：仅在仍处于同一作用域时清理 inFlight 与 pendingIds，防旧 RPC 晚到解除新作用域双击锁。
+      if (lastScopeRef.current === runScope) {
+        inFlight.current.delete(key)
+        setPendingIds((previous) => {
+          const next = new Set(previous)
+          next.delete(key)
+          return next
+        })
+      }
     }
     // 动作飞行期间若已切会话或视角，不再把旧作用域回执/回调写进新面板状态。
     if (lastScopeRef.current !== runScope) return

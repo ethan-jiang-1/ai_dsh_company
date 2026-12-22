@@ -891,4 +891,20 @@ describe('useCultivationFeedback 的缺席与禁用（降级不写 null 态）',
     await act(async () => { root.unmount() })
     container.remove()
   })
+
+  // 负例留证 2026-12-23：BUG-1013 —— enabled=true 且 followEvents=undefined 时永久停在 reachable:true。
+  it('BUG-1013：enabled=true 且缺 followEvents 流时置 reachable=false', async () => {
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    let state: ReturnType<typeof useCultivationFeedbackState> | undefined
+    function MissingProbe(): null {
+      state = useCultivationFeedbackState(undefined, sid('s-missing'), true)
+      return null
+    }
+    await act(async () => { root.render(createElement(MissingProbe)) })
+    expect(state).toEqual({ items: null, reachable: false })
+    await act(async () => { root.unmount() })
+    container.remove()
+  })
 })

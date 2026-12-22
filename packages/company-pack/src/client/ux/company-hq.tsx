@@ -1560,8 +1560,8 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     const line = signoffLineDraft.trim()
     const summary = signoffSummaryDraft.trim()
     if (line === '' || summary === '') return
-    // BUG-829：阻止签字线里的 :: 或 --slug= 劫持后续命令解析。
-    if (line.includes('::') || line.includes('--slug=')) {
+    // BUG-829 / BUG-1051：阻止签字线/摘要里的 ::、--slug= 与 \r/\n/\0 劫持后续命令解析与外发 notice。
+    if (line.includes('::') || line.includes('--slug=') || /[\r\n\u0000]/.test(line) || /[\r\n\u0000]/.test(summary)) {
       setBucketFeedback(t('hq.requestSignoff.invalidLine'))
       return
     }

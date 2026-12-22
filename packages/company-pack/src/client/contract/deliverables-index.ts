@@ -45,6 +45,15 @@ export type CatalogFilter = 'all' | 'active' | 'archive' | 'unledgered' | 'unpre
  * @param text - 索引文件全文。
  * @returns 目录或 null。
  */
+function isSafeCatalogRelPath(rel: string): boolean {
+  if (rel === '' || rel.startsWith('/') || rel.includes('\\') || /[\u0000-\u001f\u007f]/.test(rel)) return false
+  return rel.split('/').every(seg => seg !== '' && seg !== '.' && seg !== '..' && !seg.startsWith('-'))
+}
+
+function isSafeCatalogDir(dir: string): boolean {
+  return dir === '' || isSafeCatalogRelPath(dir)
+}
+
 export function parseCatalog(text: string): DeliverablesCatalog | null {
   let raw: unknown
   try { raw = JSON.parse(text) } catch { return null }
@@ -75,7 +84,9 @@ export function parseCatalog(text: string): DeliverablesCatalog | null {
     const textOf = (key: string): string => (typeof row[key] === 'string' ? row[key] : '')
     const slug = textOf('slug').trim()
     const path = textOf('path').trim()
-    if (slug === '' || path === '') { skipped += 1; continue }
+    const dir = textOf('dir').trim()
+    // BUG-1044：拒绝含 ..、反斜杠、绝对路径、前导 - 或控制字符的目录/路径。
+    if (slug === '' || path === '' || !isSafeCatalogRelPath(path) || !isSafeCatalogDir(dir)) { skipped += 1; continue }
     entries.push({
       slug,
       kickoff: textOf('kickoff'),
@@ -83,7 +94,7 @@ export function parseCatalog(text: string): DeliverablesCatalog | null {
       result: textOf('result'),
       summary: textOf('summary'),
       root,
-      dir: textOf('dir'),
+      dir,
       path,
       ledgered: row.ledgered !== false,
       presented: row.presented === true ? true : row.presented === false ? false : null,

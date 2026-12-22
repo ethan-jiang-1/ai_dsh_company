@@ -1390,4 +1390,19 @@ describe('Wave W2 company resource URIs & views', () => {
       host.remove()
     }
   })
+
+  // 负例留证 2026-12-23：BUG-1011 & BUG-1044 —— motion URI 解码后 sessionId 未校验且放行 %20..%20；
+  //   makeMotionCheckRunner 拼入 --flag/../控制字符。
+  it('BUG-1011 & BUG-1044：parseCompanyMotionAddress 与 makeMotionCheckRunner 拒绝越界/注入段', async () => {
+    const { parseCompanyMotionAddress } = await import('../../../packages/company-pack/src/client/contract/resource-addresses.ts')
+    expect(parseCompanyMotionAddress('dsh-resource://company-motion/session/%2e%2e%2fetc%0afoo/my-slug')).toBeNull()
+    expect(parseCompanyMotionAddress('dsh-resource://company-motion/session/abc/%20..%20')).toBeNull()
+    const execute = vi.fn(async () => ({ ok: true as const, value: { result: { kind: 'success' as const, text: 'ok' } } }))
+    const runner = makeMotionCheckRunner({ execute }, id => id)
+    for (const bad of ['--flag', '../other', 'a\nb', 'a\\b', 'a b']) {
+      const out = await runner('s1' as SessionId, 'req', bad)
+      expect(out.ok, bad).toBe(false)
+    }
+    expect(execute).not.toHaveBeenCalled()
+  })
 })

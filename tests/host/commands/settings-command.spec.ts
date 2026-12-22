@@ -634,4 +634,11 @@ describe('/company-settings 覆盖率补钉', () => {
     expect(offSnap.enabled).toBe(false)
     expect(offSnap.seats).toEqual([])
   })
+
+  // 负例留证 2026-12-23：BUG-1051 —— 宿主 parseSettingsCommand 未拒 \r/\n/\0 控制字符。
+  it('BUG-1051：parseSettingsCommand 拒绝含 \\r/\\n/\\0 的 set 值', () => {
+    expect(parseSettingsCommand('set wiki a\nb')).toEqual({ kind: 'error', code: 'usage' })
+    expect(parseSettingsCommand('set wiki a\rb')).toEqual({ kind: 'error', code: 'usage' })
+    expect(parseSettingsCommand('set wiki a\0b')).toEqual({ kind: 'error', code: 'usage' })
+  })
 })

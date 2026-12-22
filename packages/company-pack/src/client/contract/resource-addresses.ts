@@ -21,6 +21,21 @@ export function companyMotionAddress(sessionId: SessionId, slug: string): string
   return `${MOTION_PREFIX}${encodeURIComponent(sessionId)}/${encodeURIComponent(slug)}`
 }
 
+/** 安全 URI / 路径段校验（BUG-987 / BUG-1011 / BUG-1044）：拒绝空白、`.`/`..`、`/`、`\`、前导 `--` 与控制字符。 */
+export function normalizeSafeSegment(raw: string): string | null {
+  const trimmed = raw.trim()
+  if (
+    trimmed === ''
+    || trimmed === '.'
+    || trimmed === '..'
+    || trimmed.includes('/')
+    || trimmed.includes('\\')
+    || trimmed.startsWith('-')
+    || /[\u0000-\u001f\u007f]/.test(trimmed)
+  ) return null
+  return trimmed
+}
+
 /** 解析动议卷宗资源 URI；非法路径返回 null。 */
 export function parseCompanyMotionAddress(address: string): { readonly sessionId: SessionId; readonly slug: string } | null {
   if (!address.startsWith(MOTION_PREFIX)) return null
@@ -28,19 +43,9 @@ export function parseCompanyMotionAddress(address: string): { readonly sessionId
   const slash = rest.indexOf('/')
   if (slash <= 0 || slash >= rest.length - 1) return null
   try {
-    const sessionId = decodeURIComponent(rest.slice(0, slash))
-    const slug = decodeURIComponent(rest.slice(slash + 1))
-    // BUG-987：拒绝 . / .. / / / \ / 控制字符 / 前导 --，防止 motion URI 越界探测 .dsh-company/。
-    if (
-      sessionId.trim() === ''
-      || slug.trim() === ''
-      || slug === '.'
-      || slug === '..'
-      || slug.includes('/')
-      || slug.includes('\\')
-      || slug.startsWith('--')
-      || /[\u0000-\u001f\u007f]/.test(slug)
-    ) return null
+    const sessionId = normalizeSafeSegment(decodeURIComponent(rest.slice(0, slash)))
+    const slug = normalizeSafeSegment(decodeURIComponent(rest.slice(slash + 1)))
+    if (sessionId === null || slug === null) return null
     return { sessionId: sessionId as SessionId, slug }
   } catch {
     return null

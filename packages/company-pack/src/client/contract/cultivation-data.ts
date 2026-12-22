@@ -550,8 +550,12 @@ export function useCultivationFeedbackState(
 ): CultivationFeedbackState {
   const [state, setState] = useState<CultivationFeedbackState>({ items: null, reachable: true })
   useEffect(() => {
+    // BUG-1013：enabled 为真但宿主缺 followEvents 流时显式置 reachable=false，不永久停在加载态。
+    if (!enabled || followEvents === undefined) {
+      setState({ items: null, reachable: !enabled })
+      return
+    }
     setState({ items: null, reachable: true })
-    if (!enabled || followEvents === undefined) return
     const controller = new AbortController()
     const consume = async (): Promise<void> => {
       const events: unknown[] = []

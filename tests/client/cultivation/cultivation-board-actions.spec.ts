@@ -863,4 +863,57 @@ describe('渲染入口自检', () => {
     await click(btnOn!)
     expect(lines).toEqual(['/cultivation share r-pub on', '/cultivation share r-pub off'])
   })
+
+  // 负例留证 2026-12-23：BUG-1012 —— 作用域 A 的 RPC 在切换至作用域 B 并再发起同 id 操作后晚到，
+  // 若 finally 无条件 delete(key)，会把新作用域 B 的 inFlight 与 pendingIds 清掉放开双击。
+  it('BUG-1012：旧作用域晚到 finally 不解除新作用域对同 id 的 pending/inFlight 锁', async () => {
+    const resolvers: Array<(v: ActionOutcome) => void> = []
+    const lines: string[] = []
+    const actions: CultivationActions = {
+      run: (line) => {
+        lines.push(line)
+        return new Promise<ActionOutcome>((resolve) => { resolvers.push(resolve) })
+      },
+    }
+    const { container, rerender } = mount({
+      viewerRole: 'ceo',
+      viewerLabel: 'CEO',
+      currentSessionId: 'scope-A',
+      records: [record({ id: 'r-same' })],
+      actions,
+    })
+    // 作用域 A 发起 adopt r-same（挂起）
+    await click(button(container, CULTIVATION_COPY.adopt)!)
+    expect(lines).toEqual(['/cultivation adopt r-same'])
+
+    // 切换到作用域 B 并对同 id 发起 adopt r-same（挂起）
+    rerender({
+      viewerRole: 'ceo',
+      viewerLabel: 'CEO',
+      currentSessionId: 'scope-B',
+      records: [record({ id: 'r-same' })],
+      actions,
+    })
+    await click(button(container, CULTIVATION_COPY.adopt)!)
+    expect(lines).toEqual(['/cultivation adopt r-same', '/cultivation adopt r-same'])
+
+    // 作用域 A 的 RPC 晚到完成 —— 不得解除作用域 B 的双击锁
+    await act(async () => {
+      resolvers[0]!({ ok: true, text: 'stale-A' })
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    const btnInB = button(container, CULTIVATION_COPY.running) ?? button(container, CULTIVATION_COPY.adopt)
+    expect(btnInB?.disabled).toBe(true)
+    if (btnInB !== null) await click(btnInB)
+    expect(lines, '作用域 B 仍在飞行中，重复点击不得再发命令').toHaveLength(2)
+
+    // 作用域 B 自己完成后才解锁
+    await act(async () => {
+      resolvers[1]!({ ok: true, text: 'ok-B' })
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    expect(container.textContent).toContain('ok-B')
+  })
 })

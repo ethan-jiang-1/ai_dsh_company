@@ -63,8 +63,13 @@ export function createStartupHandlers(deps: {
     }
   }
 
-  const saveStartup = (sessionId: SessionId, field: StartupField, value: string | null): Promise<SaveResult> =>
-    runSettingsCommand(sessionId, `/company-settings set ${field} ${value ?? 'auto'}`)
+  const saveStartup = (sessionId: SessionId, field: StartupField, value: string | null): Promise<SaveResult> => {
+    // BUG-1051：拒绝换行与空字节穿透命令边界。
+    if (value !== null && /[\r\n\u0000]/.test(value)) {
+      return Promise.resolve({ ok: false, message: 'invalid control character in value' })
+    }
+    return runSettingsCommand(sessionId, `/company-settings set ${field} ${value ?? 'auto'}`)
+  }
 
   const resetStartup = (sessionId: SessionId): Promise<SaveResult> =>
     runSettingsCommand(sessionId, '/company-settings reset')

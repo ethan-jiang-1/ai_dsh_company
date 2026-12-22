@@ -233,4 +233,25 @@ describe('BUG-864：settings 命令 leadOf + 超时', () => {
       vi.useRealTimers()
     }
   })
+
+  // 负例留证 2026-12-23：BUG-1051 —— saveStartup 未拒绝 \r/\n/\0 控制字符。
+  it('BUG-1051：saveStartup 拒绝含 \\r/\\n/\\0 的值且不发命令', async () => {
+    const execute = vi.fn()
+    const handlers = createStartupHandlers({
+      remote: {
+        commands: { execute },
+        workspaceFiles: {
+          read: vi.fn(async () => ({ ok: false as const })),
+          list: vi.fn(async () => ({ ok: false as const })),
+        },
+      },
+      leadOf: id => `lead-${String(id)}` as SessionId,
+      readWorkspaceText: vi.fn(() => async () => ({ ok: true as const, text: '{}', eof: true })),
+      startupStore: createStartupStore(),
+    })
+    for (const bad of ['a\nb', 'a\rb', 'a\0b']) {
+      await expect(handlers.saveStartup('sub-1' as SessionId, 'wiki', bad)).resolves.toMatchObject({ ok: false })
+    }
+    expect(execute).not.toHaveBeenCalled()
+  })
 })

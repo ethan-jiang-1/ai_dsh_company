@@ -144,4 +144,20 @@ describe('成品目录契约（生成器 ↔ 页签 parser 共钉一份夹具）
     expect(catalogTypeLabel('constructor', defaultCompanyT)).toBe('constructor')
     expect(catalogResultLabel('toString', defaultCompanyT)).toBe('toString')
   })
+
+  // 负例留证 2026-12-23：BUG-1044 —— parseCatalog 放行 ..、反斜杠、绝对路径、前导 - 与控制字符。
+  it('BUG-1044：parseCatalog 跳过含穿越/绝对路径/前导 -/控制字符的条目', () => {
+    const parsed = parseCatalog(JSON.stringify({
+      schema: 1,
+      entries: [
+        { slug: 'bad1', path: '../secret', dir: 'd1' },
+        { slug: 'bad2', path: '/etc/passwd', dir: 'd2' },
+        { slug: 'bad3', path: 'a\\b/final.md', dir: 'd3' },
+        { slug: 'bad4', path: '.dsh-company/deliverables/d4/final.md', dir: '--flag' },
+        { slug: 'good', path: '.dsh-company/deliverables/ok/final.md', dir: 'ok' },
+      ],
+    }))
+    expect(parsed?.entries.map(e => e.slug)).toEqual(['good'])
+    expect(parsed?.skipped).toBe(4)
+  })
 })

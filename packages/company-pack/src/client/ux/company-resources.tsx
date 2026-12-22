@@ -1206,7 +1206,18 @@ export function makeMotionCheckRunner(
   leadOf: (sessionId: SessionId) => SessionId,
 ): NonNullable<CompanyResourcesDeps['runCheck']> {
   return async (sessionId, kind, dir) => {
-    const safeDir = dir.trim().replace(/\s+/g, '')
+    const safeDir = dir.trim()
+    // BUG-1044：拒绝含空白、..、/、\、前导 - 或控制字符的 dir，防命令参数注入与路径穿越。
+    if (
+      safeDir === ''
+      || safeDir === '.'
+      || safeDir === '..'
+      || safeDir.startsWith('-')
+      || /[\s/\\]/.test(safeDir)
+      || /[\u0000-\u001f\u007f]/.test(safeDir)
+    ) {
+      return { ok: false, text: '' }
+    }
     const res = await commands.execute(leadOf(sessionId), `/${kind} check ${safeDir}`, [])
     if (!res.ok) {
       return { ok: false, text: res.error?.message ?? '' }
