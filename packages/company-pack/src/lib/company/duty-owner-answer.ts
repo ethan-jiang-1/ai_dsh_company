@@ -55,14 +55,23 @@ export function ownerAnswerOrigin(
 export function dutyNeedsOwnerText(text: string): boolean {
   const flat = text.replace(/\s+/gu, ' ').trim()
   if (flat === '') return false
-  if (/(?:无需|不需要|不用|不必)[^。\n]{0,8}(?:本人|owner)/iu.test(flat)) return false
-  // BUG-823：排除过去时确认分句（如“已记录 CFO 本人批准…”），但不得吞掉含待办指示词的分句（如“已收到请求，需要 CFO 本人批准。”）。
-  const hasPendingCue = /(?:需要?|请|待|等|由|交|向|仍需|还需|尚需|等待)[^。\n，；,;]{0,18}(?:本人|owner)/iu.test(flat)
-  if (!hasPendingCue && /(?:已|已经)(?:记录|保存|确认|批准|签核|拍板|完成|收到|回复)[^。\n，；,;]{0,18}(?:本人|owner)/iu.test(flat)) {
-    return false
+  // BUG-1043：按句判断而非全文否定，防前句“无需本人签核”吞掉后句“需要本人批准”。
+  const clauses = flat.split(/[。\n；;]+/u).map(part => part.trim()).filter(Boolean)
+  for (const clause of clauses) {
+    if (/(?:无需|不需要|不用|不必)[^，,]{0,8}(?:本人|owner)/iu.test(clause)) continue
+    // BUG-823：排除过去时确认分句（如“已记录 CFO 本人批准…”），但不得吞掉含待办指示词的分句。
+    const hasPendingCue = /(?:需要?|请|待|等|由|交|向|仍需|还需|尚需|等待)[^，,]{0,18}(?:本人|owner)/iu.test(clause)
+    if (!hasPendingCue && /(?:已|已经)(?:记录|保存|确认|批准|签核|拍板|完成|收到|回复)[^，,]{0,18}(?:本人|owner)/iu.test(clause)) {
+      continue
+    }
+    if (
+      /(?:需要?|请|待|等|由|交|向)[^，,]{0,18}(?:本人|owner).{0,28}(?:签核|决定|确认|批准|拍板|作答|处理|指示|回复|保存|写入?|补充?)/iu.test(clause)
+      || /(?:本人|owner)[^，,]{0,12}(?:决定|签核|确认|批准|拍板|作答|处理)/iu.test(clause)
+    ) {
+      return true
+    }
   }
-  return /(?:需要?|请|待|等|由|交|向)[^。\n]{0,18}(?:本人|owner)[^。\n]{0,28}(?:签核|决定|确认|批准|拍板|作答|处理|指示|回复|保存|写入?|补充?)/iu.test(flat)
-    || /(?:本人|owner)[^。\n]{0,12}(?:决定|签核|确认|批准|拍板|作答|处理)/iu.test(flat)
+  return false
 }
 
 /** Find the last company consult whose completed assistant text named the owner (text fallback). */

@@ -25,24 +25,45 @@ function closingQuoteIndex(value: string, quote: '"' | "'"): number {
   return -1
 }
 
+function unescapeQuotedScalar(inner: string, quote: '"' | "'"): string {
+  if (quote === "'") return inner.replaceAll("''", "'")
+  let out = ''
+  for (let i = 0; i < inner.length; i += 1) {
+    const ch = inner[i]
+    if (ch === '\\' && i + 1 < inner.length) {
+      const next = inner[i + 1] ?? ''
+      out += next === 'n' ? '\n' : next === 't' ? '\t' : next === 'r' ? '\r' : next
+      i += 1
+      continue
+    }
+    out += ch ?? ''
+  }
+  return out
+}
+
 /**
- * 解析标量并保留问题（BUG-368）：未闭合引号 / 闭合后带非注释尾巴都算坏形状。
+ * 解析标量并保留问题（BUG-368 / BUG-1041）：反转义引号串、支持行首 `#` 与 `[ \t]#` 注释，
+ * 未闭合引号 / 闭合后带非注释尾巴（含 `"foo"#bar`）都算坏形状。
  * @param raw - `key:` 后的原始值。
  * @returns 解析值与问题代号（合法时 null）。
  */
 export function yamlScalarOrProblem(raw: string): YamlScalarRead {
   const value = raw.trim()
-  if (value === '') return { value: '', problem: null }
+  if (value === '' || value.startsWith('#')) return { value: '', problem: null }
   const quote = value[0]
   if (quote === '"' || quote === "'") {
     const end = closingQuoteIndex(value, quote)
     if (end === -1) return { value, problem: 'unbalanced-quote' }
-    const rest = value.slice(end + 1).trim()
-    if (rest !== '' && !rest.startsWith('#')) return { value: value.slice(1, end), problem: 'trailing-after-quote' }
-    return { value: value.slice(1, end), problem: null }
+    const afterRaw = value.slice(end + 1)
+    const rest = afterRaw.trim()
+    const unescaped = unescapeQuotedScalar(value.slice(1, end), quote)
+    if (rest !== '' && !(rest.startsWith('#') && /^[ \t]/.test(afterRaw))) {
+      return { value: unescaped, problem: 'trailing-after-quote' }
+    }
+    return { value: unescaped, problem: null }
   }
-  const comment = value.indexOf(' #')
-  return { value: (comment === -1 ? value : value.slice(0, comment)).trim(), problem: null }
+  const comment = /[ \t]#/.exec(value)
+  return { value: (comment === null ? value : value.slice(0, comment.index)).trim(), problem: null }
 }
 
 /**

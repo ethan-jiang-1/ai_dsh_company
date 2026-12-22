@@ -19,7 +19,9 @@ function isUnknownArray(value: unknown): value is readonly unknown[] {
 export function firstText(content: readonly TextBlock[] | undefined | null): string {
   // 部分/旧 wire 可以缺 content；字符串 content 也不是块数组（BUG-242）。
   if (!isUnknownArray(content)) return ''
-  for (const block of content) {
+  for (const rawBlock of content as readonly unknown[]) {
+    if (rawBlock === null || typeof rawBlock !== 'object') continue
+    const block = rawBlock as { readonly type?: unknown; readonly text?: unknown }
     if (block.type === 'text' && typeof block.text === 'string' && block.text.trim() !== '') {
       // CRLF/孤立 CR 先归一（BUG-361）：`a\r\nb` 的首行不能带 `\r`。
       const normalized = block.text.replace(/\r\n?/g, '\n').trim()
@@ -36,9 +38,11 @@ export function shortSessionId(id: string): string {
   return (stripped !== '' ? stripped : id).slice(0, 8)
 }
 
-/** 截断长文本到 `max` 个字符；超出补省略号（动态流/标题共用）。 */
+/** 截断长文本到 `max` 个字符；超出补省略号（按码点截断不劈裂代理对，负/零 max 返回空串，BUG-1040）。 */
 export function clip(text: string, max: number): string {
-  return text.length <= max ? text : `${text.slice(0, max)}…`
+  if (!Number.isFinite(max) || max <= 0) return ''
+  const chars = Array.from(text)
+  return chars.length <= max ? text : `${chars.slice(0, max).join('')}…`
 }
 
 /** 头 7 成 + 尾 3 成的摘录（保留结论与结尾；由调用方决定是否展示 truncated）。 */

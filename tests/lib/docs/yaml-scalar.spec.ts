@@ -33,12 +33,15 @@ describe('yamlScalar 坏引号（BUG-368）', () => {
     expect(yamlScalar("'a' trailing")).toBe('')
   })
 
-  it('闭合后接注释仍合法；转义引号可闭合', () => {
+  it('闭合后接注释仍合法；转义引号正确反转义；支持 Tab/# 与拒 "foo"#bar（BUG-1041）', () => {
     expect(yamlScalarOrProblem("'a' # note")).toEqual({ value: 'a', problem: null })
-    expect(yamlScalarOrProblem('"a \\"quoted\\" b"')).toEqual({ value: 'a \\"quoted\\" b', problem: null })
-    // 单引号成对转义（YAML `''`）不应把值提前截断。
-    expect(yamlScalarOrProblem("'It''s a'")).toEqual({ value: "It''s a", problem: null })
-    // 合法反斜杠转义（Windows 路径）不应被判成未闭合。
-    expect(yamlScalarOrProblem('"C:\\\\Tools\\\\"')).toEqual({ value: 'C:\\\\Tools\\\\', problem: null })
+    expect(yamlScalarOrProblem('"a \\"quoted\\" b"')).toEqual({ value: 'a "quoted" b', problem: null })
+    // 单引号成对转义（YAML `''`）应反转义为单引号。
+    expect(yamlScalarOrProblem("'It''s a'")).toEqual({ value: "It's a", problem: null })
+    // 合法反斜杠转义（Windows 路径）正确反转义。
+    expect(yamlScalarOrProblem('"C:\\\\Tools\\\\"')).toEqual({ value: 'C:\\Tools\\', problem: null })
+    expect(yamlScalarOrProblem('identity\t# note')).toEqual({ value: 'identity', problem: null })
+    expect(yamlScalarOrProblem('# comment')).toEqual({ value: '', problem: null })
+    expect(yamlScalarOrProblem('"foo"#bar').problem).toBe('trailing-after-quote')
   })
 })

@@ -211,15 +211,16 @@ function inlineCommentClose(source: readonly string[], offset: number, fromCol: 
   return undefined
 }
 
-/** 识别文档首行起的紧凑 YAML frontmatter 结束行下标（无空行且含键值行，不误伤 `---` 分隔线）。 */
+/** 识别文档首行起的 YAML frontmatter 结束行下标（允许空行/注释行，拒绝散文与孤立 `---` 分隔线）。 */
 function frontmatterEndOffset(source: readonly string[]): number {
   if ((source[0] ?? '') !== '---') return -1
   let hasField = false
   for (let index = 1; index < source.length; index += 1) {
     const line = source[index] ?? ''
     if (line === '---') return hasField ? index : -1
-    if (line.trim() === '') return -1
-    if (/^[A-Za-z_][\w-]*\s*:/.test(line.trim())) hasField = true
+    const trimmed = line.trim()
+    if (trimmed === '' || trimmed.startsWith('#')) continue
+    if (/^[A-Za-z_][\w-]*\s*:/.test(trimmed)) hasField = true
   }
   return -1
 }

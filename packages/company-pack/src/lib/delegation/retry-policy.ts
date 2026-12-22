@@ -58,6 +58,7 @@ export const SUBAGENT_RETRY_SURFACE: SubagentRetrySurface = {
  */
 export function subagentRetryDecision(terminal: string, attempt: number, idempotent: boolean): { retry: boolean; reason: string } {
   if (!idempotent) return { retry: false, reason: 'non-idempotent' }
+  if (!Number.isSafeInteger(attempt) || attempt < 0) return { retry: false, reason: 'invalid-attempt' }
   if (attempt >= SUBAGENT_RETRY.maxAttempts) return { retry: false, reason: 'exhausted' }
   if (SUBAGENT_RETRY.retryable.includes(terminal)) return { retry: true, reason: `retryable ${terminal}` }
   return { retry: false, reason: `not retryable ${terminal}` }

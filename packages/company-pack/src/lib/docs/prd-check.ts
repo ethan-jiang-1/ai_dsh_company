@@ -306,7 +306,7 @@ function coerceLegacyPrd(root: unknown, tr: Tr = ZH_ONLY): { readonly doc?: PrdD
 
 // ── 新形状：headings（定义点 = `### REQ-###` 小节；正文/表格只引用）────────────────
 
-const PRD_SECTION_HEADING = /^[ ]{0,3}###\s+(REQ-\d{3})\b\s*(.*)$/
+const PRD_SECTION_HEADING = /^[ ]{0,3}#{2,4}\s+(REQ-\d{3})\b\s*(.*)$/
 const TYPES: readonly ReqType[] = ['functional', 'non-functional', 'constraint']
 const PRIORITIES: readonly ReqPriority[] = ['P0', 'P1', 'P2']
 const STATUSES: readonly ReqStatus[] = ['draft', 'ready', 'in-dev', 'accepted', 'deferred', 'withdrawn']

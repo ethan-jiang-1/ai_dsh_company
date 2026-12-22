@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ownerAnswerOrigin, ownerTextFallbackOrigin } from '../../../packages/company-pack/src/lib/company/duty-owner-answer.ts'
+import { dutyNeedsOwnerText, ownerAnswerOrigin, ownerTextFallbackOrigin } from '../../../packages/company-pack/src/lib/company/duty-owner-answer.ts'
 
 describe('ownerAnswerOrigin：把 owner 延迟回答关联回原 company-consult', () => {
   it('按 ask_user_question 的 callId 找其之前的 company-consult（即使之后又来新 consult）', () => {
@@ -76,5 +76,16 @@ describe('BUG-972：新 company-consult 重置 lastText', () => {
       { type: 'turn/end', data: { reason: { kind: 'completed' } } },
     ]
     expect(ownerTextFallbackOrigin(events)).toBeUndefined()
+  })
+})
+
+// 负例留证 2026-12-23：BUG-1043 —— subagentRetryDecision 放行 NaN/-1；dutyNeedsOwnerText 全局否定吞掉后句待签条款。
+describe('BUG-1043：retry attempt 守卫与 dutyNeedsOwnerText 分句判断', () => {
+  it('BUG-1043：NaN/-1 返回 retry:false；前句无需本人不吞后句需要本人批准', async () => {
+    const { subagentRetryDecision } = await import('../../../packages/company-pack/src/lib/delegation/retry-policy.ts')
+    expect(subagentRetryDecision('error', Number.NaN, true).retry).toBe(false)
+    expect(subagentRetryDecision('error', -1, true).retry).toBe(false)
+    expect(dutyNeedsOwnerText('A 项无需本人签核。B 项需要本人批准。')).toBe(true)
+    expect(dutyNeedsOwnerText('无需本人签核，已完成。')).toBe(false)
   })
 })

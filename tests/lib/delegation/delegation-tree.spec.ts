@@ -357,3 +357,23 @@ describe('BUG-984：buildDelegationTree 识别 parentSessionId 与 cancelled 终
     expect(tree.nodes.find(n => n.id === 'c2')?.terminal).toBe('aborted')
   })
 })
+
+// 负例留证 2026-12-23：BUG-1039 —— buildDelegationTree 提前 .filter(!seen.has) 导致同一 DAG 节点重复挂接。
+describe('BUG-1039：buildDelegationTree DAG 去重', () => {
+  it('BUG-1039：root 含 [a, b] 且 a 也含 b 时 tree.nodes 每个 id 仅出现一次', () => {
+    const tree = buildDelegationTree({
+      byId: {
+        root: { origin: 'human', running: false },
+        a: { origin: 'subagent', parentSessionId: 'root', running: false },
+        b: { origin: 'subagent', parentSessionId: 'a', running: false },
+      },
+      projectionsBySession: {
+        root: { values: { subagentCatalog: [{ childId: 'a', createdAt: 1 }, { childId: 'b', createdAt: 2 }] } },
+        a: { values: { subagentCatalog: [{ childId: 'b', createdAt: 2 }] } },
+      },
+    }, 'root')
+    const ids = tree.nodes.map(n => n.id)
+    expect(ids).toEqual(['root', 'a', 'b'])
+    expect(new Set(ids).size).toBe(ids.length)
+  })
+})

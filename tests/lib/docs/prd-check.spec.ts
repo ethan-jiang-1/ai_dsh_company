@@ -548,4 +548,12 @@ describe('BUG-901/902：PRD headings 判据与 requirements-check 同口径', ()
     const demo = prdText.replace(/(-\s*verification:\s*)(test|demonstration|analysis|inspection)/, '$1demo')
     expect(validateProductDocs(mrdText, demo).ok).toBe(false)
   })
+
+  // 负例留证 2026-12-23：BUG-1042 —— prd-check 仅认 ### REQ-001 且 frontmatterEndOffset 遇空行截断。
+  it('BUG-1042：#### REQ-001 与含空行 frontmatter 在两检查器下保持一致', () => {
+    const h4Prd = prdText.replace(/^(###\s+REQ-\d{3})/m, '#$1')
+    expect(validateProductDocs(mrdText, h4Prd).ok).toBe(true)
+    const blankFm = prdText.replace(/^---\n/, '---\n\n')
+    expect(validateProductDocs(mrdText, blankFm).ok).toBe(true)
+  })
 })

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { firstText, shortSessionId } from '../../../packages/company-pack/src/lib/shared/text.ts'
+import { clip, firstText, shortSessionId, type TextBlock } from '../../../packages/company-pack/src/lib/shared/text.ts'
 import { memberDot } from '../../../packages/company-pack/src/lib/presence/presence-status.ts'
 
 // 2026-10-20 审计：presence.ts / attention.ts 各有一份 firstText；tabs/panels 各有一份 memberDot。
@@ -34,5 +34,16 @@ describe('firstText 换行归一（BUG-361）', () => {
     expect(shortSessionId('session-abcdef1234')).toBe('abcdef12')
     expect(shortSessionId('session-')).toBe('session-')
     expect(shortSessionId('plain123456')).toBe('plain123')
+  })
+})
+
+// 负例留证 2026-12-23：BUG-1040 —— firstText 遇 null 块抛错；clip 劈裂代理对且负 max 反向切片。
+describe('BUG-1040：firstText 空块防护与 clip 码点安全/负 max 边界', () => {
+  it('BUG-1040：firstText 跳过 null；clip 按码点截断不产孤立代理且负/零 max 返回空串', () => {
+    const malformed: readonly TextBlock[] = JSON.parse('[null,{"type":"text","text":"hi"}]') as TextBlock[]
+    expect(firstText(malformed)).toBe('hi')
+    expect(clip('🚀abc', 1)).toBe('🚀…')
+    expect(clip('hello', -1)).toBe('')
+    expect(clip('hello', 0)).toBe('')
   })
 })

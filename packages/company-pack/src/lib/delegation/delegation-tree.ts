@@ -245,10 +245,14 @@ export function buildDelegationTree(store: DelegationSessionStoreLike, rootSessi
             || terminalKind === 'max-tokens' || terminalKind === 'refusal' || terminalKind === 'lost'
             ? terminalKind
             : timing?.lastTurnCompleted === true ? 'completed' : timing?.lastTurnCompleted === false ? 'failed' : 'unavailable'
-    const children = [...childEntries.values()]
-      .filter(child => !seen.has(child.id))
+    // BUG-1039：遍历排序后候选时即时检查 seen，避免先 .filter() 放行同一 DAG 节点导致重复挂接。
+    const sortedChildren = [...childEntries.values()]
       .sort((left, right) => (left.createdAt ?? 0) - (right.createdAt ?? 0) || left.id.localeCompare(right.id))
-      .map(child => visit(child.id, id, depth + 1, child, memberNames.get(child.id)))
+    const children: DelegationNode[] = []
+    for (const child of sortedChildren) {
+      if (seen.has(child.id)) continue
+      children.push(visit(child.id, id, depth + 1, child, memberNames.get(child.id)))
+    }
     const inheritedPreset = readAgentPreset(projections)
     const memberPreset = memberName !== undefined && isRoleId(memberName) ? memberName : null
     const catalogName = entry?.name?.trim()
