@@ -1,13 +1,13 @@
 ---
-status: 调查中
+status: 已修
 severity: P2
 opened: 2026-12-22
 ---
 # BUG-942：`parseHeader` 的闭合 `---` 不锚行尾：`---junk` 被 `/req check` 当合法头，`/prd check` 判缺头
 
-> 严重级别：P2（次要）｜发现：2026-12-22｜状态：调查中
+> 严重级别：P2（次要）｜发现：2026-12-22｜状态：已修｜授权：用户 2026-12-22「静默自主推进，直到所有bug全部解决」
 >
-> **留痕**：（本轮用户委托只报不修；修复归档时按章程填 `Note …` / `commit <sha>` / `none — 理由`）
+> **留痕**：commit 7a2dd0cf2b3c5a16d7eeacb4ec0d2018d94b6a99
 
 ## 症状
 把 PRD 的 frontmatter 闭合行从 `---` 改成 `---junk`：`/req check` 的 `parseHeader` 仍读出 `layer: PRD, definition: headings` → `checkRequirements ok=true`；`/prd check` 的 `parsePrdHeader`（要求 `\n|$`）判 null →「缺 definition 头或非法」。同一文档两个命令结论相反。
@@ -43,3 +43,10 @@ prd check ok= false [
 
 ## 已修判定
 - `---junk` 分隔时 `/req check` 也判缺头（与 `/prd check` 同），不再假绿。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/lib/docs/requirements-check.ts`、`tests/lib/docs/requirements-check.spec.ts`
+- 红：临时回退本批源码后 `pnpm exec vitest run tests/lib/docs/requirements-check.spec.ts tests/host/commands/delivery-command.spec.ts tests/host/commands/req-command.spec.ts tests/host/ledger/catalog.spec.ts` → 6 failed / 173 passed（BUG-942 的断言红）
+- 绿：接回后 `pnpm exec vitest run tests/lib/docs/requirements-check.spec.ts tests/host/commands/delivery-command.spec.ts tests/host/commands/req-command.spec.ts tests/host/ledger/catalog.spec.ts` → 179 passed
+- 提交：commit 7a2dd0cf2b3c5a16d7eeacb4ec0d2018d94b6a99

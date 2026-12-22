@@ -1,11 +1,16 @@
 # fixed_bugs/ · 已修复缺陷卡（L0 热池）
 
-从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 68 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
+从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 73 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
 
 ## L0 热池清单（按编号倒序）
 
 | BUG | 状态 | opened | 标题 |
 |---|---|---|---|
+| [BUG-940](BUG-940-requirements-check-layers-do-not-scope-indexed-documents.md) | 已结（非缺陷·撤回） | 2026-12-22 | BUG-940：`layers:` 声明不约束被索引文档——复核为非缺陷（layers 是要求层不是过滤器） |
+| [BUG-942](BUG-942-requirements-parse-header-closing-delimiter-not-anchored.md) | 已修 | 2026-12-22 | BUG-942：`parseHeader` 的闭合 `---` 不锚行尾：`---junk` 被 `/req check` 当合法头，`/prd check` 判缺头 |
+| [BUG-941](BUG-941-deliverables-catalog-counts-never-validated-or-recomputed.md) | 已修 | 2026-12-22 | BUG-941：catalog 的 `counts` 从不校验/重算：篡改后 entries 未变就永久保留假数 |
+| [BUG-939](BUG-939-requirements-check-ac-number-parent-section-mismatch-undetected.md) | 已修 | 2026-12-22 | BUG-939：`/req check` 不校验 AC 编号与所在 REQ 小节一致，`/prd check` 判红——同一个 AC 两套判据分裂 |
+| [BUG-930](BUG-930-delivery-mode-bad-quote-silently-falls-back-to-productized.md) | 已修 | 2026-12-22 | BUG-930：meta 标量坏引号被折成「未声明」：`deliveryMode` 静默回落 `productized` 跳过整道交付闸门；`productType` 同根回落 company 默认 |
 | [BUG-946](BUG-946-attention-empty-state-still-claims-all-clear-when-follow-stream-errored.md) | 已修 | 2026-12-22 | BUG-946：AttentionTab 流断时仍同时显示空态「暂无待你拍板的事项」——`hasBoundary` 没有 streamError 维度 |
 | [BUG-943](BUG-943-pick-self-seat-session-prefers-cwd-less-row-over-exact-cwd-match.md) | 已修 | 2026-12-22 | BUG-943：`pickSelfSeatSession` 把 cwd 缺失的 self 行与精确匹配行同权、按 `find` 顺序——较新的无 cwd self 会话赢过同 cwd 正确席位，采纳/拒绝重新跨工作区错投 |
 | [BUG-938](BUG-938-attention-source-cwd-arrival-same-key-keeps-stale-cross-workspace.md) | 已修 | 2026-12-22 | BUG-938：`createMergedAttentionObservable`：cwd 从 undefined 变已知但候选集不变时 `syncFromSessions` 提前 return → 跨工作区 live attention 留在角标快照里（最长 15s；refreshMs:0 时永久） |

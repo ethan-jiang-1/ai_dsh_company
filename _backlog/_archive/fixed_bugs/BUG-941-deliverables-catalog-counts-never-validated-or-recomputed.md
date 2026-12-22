@@ -1,13 +1,13 @@
 ---
-status: 调查中
+status: 已修
 severity: P2
 opened: 2026-12-22
 ---
 # BUG-941：catalog 的 `counts` 从不校验/重算：篡改后 entries 未变就永久保留假数
 
-> 严重级别：P2（次要）｜发现：2026-12-22｜状态：调查中
+> 严重级别：P2（次要）｜发现：2026-12-22｜状态：已修｜授权：用户 2026-12-22「静默自主推进，直到所有bug全部解决」
 >
-> **留痕**：（本轮用户委托只报不修；修复归档时按章程填 `Note …` / `commit <sha>` / `none — 理由`）
+> **留痕**：commit 7a2dd0cf2b3c5a16d7eeacb4ec0d2018d94b6a99
 
 ## 症状
 `kb/deliverables-index.json` 是 workspace 内文件（模型可写）。把 `counts` 改成 99（entries 不变）再调 `regenerateCatalog`：`written=false`、返回 `previous`，**伪造 counts 原样保留**（entries=1）。`DeliverablesTab.tsx:191-207` 的头部数字、筛选器（notPresented/unledgered 计数）全用 counts → 显示面永久错误，直到 entries 变化。`readCatalogState` 也只校验 entries，不校验 counts 形状。
@@ -40,3 +40,10 @@ catalog after tamper written= false counts= {"total":99,"active":99,"archive":99
 
 ## 已修判定
 - 篡改 counts 后再 regenerate：返回/写入的 counts 与 entries 一致（不保留 99）；正常未变时仍可 written=false。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/host/ledger/catalog-state.ts`、`tests/host/ledger/catalog.spec.ts`
+- 红：临时回退本批源码后 `pnpm exec vitest run tests/lib/docs/requirements-check.spec.ts tests/host/commands/delivery-command.spec.ts tests/host/commands/req-command.spec.ts tests/host/ledger/catalog.spec.ts` → 6 failed / 173 passed（BUG-941 的断言红）
+- 绿：接回后 `pnpm exec vitest run tests/lib/docs/requirements-check.spec.ts tests/host/commands/delivery-command.spec.ts tests/host/commands/req-command.spec.ts tests/host/ledger/catalog.spec.ts` → 179 passed
+- 提交：commit 7a2dd0cf2b3c5a16d7eeacb4ec0d2018d94b6a99

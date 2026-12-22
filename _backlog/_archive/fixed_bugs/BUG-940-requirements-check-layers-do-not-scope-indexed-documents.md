@@ -1,13 +1,21 @@
 ---
-status: 调查中
+status: 已结
 severity: P2
 opened: 2026-12-22
 ---
 # BUG-940：`layers:` 声明不约束被索引文档：范围外层文档照样进 definitions/counts，且可让 `/req check` 变红
 
-> 严重级别：P2（次要）｜发现：2026-12-22｜状态：调查中
+> 严重级别：P2（次要）｜发现：2026-12-22｜状态：已结｜审查：agent — 复核证伪，非缺陷撤回
 >
 > **留痕**：（本轮用户委托只报不修；修复归档时按章程填 `Note …` / `commit <sha>` / `none — 理由`）
+
+> **复核（2026-12-22）：非缺陷 — 撤回 BUG-940。**「layers 声明应当过滤被索引文档」不是本仓合同：
+> `content/templates/meta.md` 只写「layers declares the layers this round reaches; missing layers are judged red against the declaration」，
+> 没有把 layers 写成检查范围；既有判据 `tests/lib/docs/requirements-check.spec.ts` 的「退役词/区间断言的结构敏感（BUG-382）」
+> 用 `layers: MRD, PRD` + 含 StRS/SyRS/IRS/V&V 的 clean() 文档断言 `errors=[]`，把「layers 是要求层、不是过滤器」钉成合同。
+> 若把 layers 当过滤，PRD 的 trace 指向范围外的 REQ-001 会成悬空 → 该既有测试红。
+> `counts` 含全部被校验文档是该合同的自然结果；w7-probe1 D3 的 `ok=true counts.REQ=3` 不是判错，是口径按「layers=本轮要求层」读。
+> 结论：原「层口径与计数口径矛盾」主张不成立（非缺陷），撤回；无修复改动、无「修复证据」。
 
 ## 症状
 meta 写 `layers: MRD StRS PRD`，但 drafts 里还有 `syrs.md`（`layer: SyRS`）：`checkRequirements` 返回 `ok=true`、`layers=['MRD','StRS','PRD']`，但 `counts.REQ=3`（含范围外 SyRS 的 REQ-005）、definitions 5 条 vs baseline（无 syrs）REQ=2。层口径与计数口径矛盾。范围外层文档的孤儿/重复照样报错；而相邻层覆盖检查又按 `layers.includes(next)` 跳过 → 范围外层「有人管」却没有覆盖。

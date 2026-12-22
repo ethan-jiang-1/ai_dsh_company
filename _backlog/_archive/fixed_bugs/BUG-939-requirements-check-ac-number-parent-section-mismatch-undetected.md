@@ -1,13 +1,13 @@
 ---
-status: 调查中
+status: 已修
 severity: P2
 opened: 2026-12-22
 ---
 # BUG-939：`/req check` 不校验 AC 编号与所在 REQ 小节一致，`/prd check` 判红——同一个 AC 两套判据分裂
 
-> 严重级别：P2（次要）｜发现：2026-12-22｜状态：调查中
+> 严重级别：P2（次要）｜发现：2026-12-22｜状态：已修｜授权：用户 2026-12-22「静默自主推进，直到所有bug全部解决」
 >
-> **留痕**：（本轮用户委托只报不修；修复归档时按章程填 `Note …` / `commit <sha>` / `none — 理由`）
+> **留痕**：commit 7a2dd0cf2b3c5a16d7eeacb4ec0d2018d94b6a99
 
 ## 症状
 把模板 `### REQ-002` 小节里的 `AC-002-1` 改成 `AC-001-1`：`/prd check` 报「REQ-002.acceptance 的 id 与父 REQ 编号不一致：AC-001-1」；`/req check` 仍 `ok=true`（父号边由 AC 编号派生 → 指向 REQ-001，而 REQ-001 存在、类型检查就过）。同一份 PRD 一个判绿一个判红；只跑 `/req check` 的操作员拿到假绿回执。
@@ -41,3 +41,10 @@ AC-mismatch req ok= true []
 
 ## 已修判定
 - 上述 `AC-001-1` 写在 `### REQ-002` 下时 `/req check` 也 `ok=false` 并给同义错误。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/lib/docs/requirements-check.ts`、`tests/lib/docs/requirements-check.spec.ts`
+- 红：临时回退本批源码后 `pnpm exec vitest run tests/lib/docs/requirements-check.spec.ts tests/host/commands/delivery-command.spec.ts tests/host/commands/req-command.spec.ts tests/host/ledger/catalog.spec.ts` → 6 failed / 173 passed（BUG-939 的断言红）
+- 绿：接回后 `pnpm exec vitest run tests/lib/docs/requirements-check.spec.ts tests/host/commands/delivery-command.spec.ts tests/host/commands/req-command.spec.ts tests/host/ledger/catalog.spec.ts` → 179 passed
+- 提交：commit 7a2dd0cf2b3c5a16d7eeacb4ec0d2018d94b6a99

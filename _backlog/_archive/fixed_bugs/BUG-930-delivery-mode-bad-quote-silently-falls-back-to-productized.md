@@ -1,13 +1,13 @@
 ---
-status: 调查中
+status: 已修
 severity: P1
 opened: 2026-12-22
 ---
 # BUG-930：meta 标量坏引号被折成「未声明」：`deliveryMode` 静默回落 `productized` 跳过整道交付闸门；`productType` 同根回落 company 默认
 
-> 严重级别：P1（重要）｜发现：2026-12-22｜状态：调查中
+> 严重级别：P1（重要）｜发现：2026-12-22｜状态：已修｜授权：用户 2026-12-22「静默自主推进，直到所有bug全部解决」
 >
-> **留痕**：（本轮用户委托只报不修；修复归档时按章程填 `Note …` / `commit <sha>` / `none — 理由`）
+> **留痕**：commit 7a2dd0cf2b3c5a16d7eeacb4ec0d2018d94b6a99
 
 ## 症状
 `meta.md` 写 `deliveryMode: "project-services`（漏闭合引号）时，`parseDeliveryMode()` 返回 `'productized'`。「/delivery check」走 productized 分支直接 success；`prd-gate` 的 `mode !== 'productized'` 判定整段跳过 `validateDeliveryRules` → 缺 SOW/UAT/MILESTONES 也能 present。`/req check` 回执只写「交付模式 = productized（默认）」，无任何报错。同一份 `metaScalarField` 的 `problem` 被丢掉：`productType` 坏引号同样回落 company.md 默认（如 hardware-software → business-software，layers 也换一套）。合同（notes/archived/bug-fix/2026-11-24-meta-single-source-and-presence-parity.md:16）要求「坏引号 = 已声明但非法，保留原文报错，不折成未声明」。
@@ -46,3 +46,10 @@ productType good -> {"id":"hardware-software","source":"motion"}
 
 ## 已修判定
 - `deliveryMode: "project-services` 的 meta 在 `/req check` / `/delivery check` 报非法（不返回 productized）；`productType: "hardware-software` 报非法（不静默回落 business-software）。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/lib/docs/delivery-check.ts`、`packages/company-pack/src/host/commands/req-command.ts`、`packages/company-pack/src/host/commands/delivery-command.ts`、`packages/company-pack/src/host/commands/prd-gate.ts`、`tests/host/commands/delivery-command.spec.ts`、`tests/host/commands/req-command.spec.ts`
+- 红：临时回退本批源码后 `pnpm exec vitest run tests/lib/docs/requirements-check.spec.ts tests/host/commands/delivery-command.spec.ts tests/host/commands/req-command.spec.ts tests/host/ledger/catalog.spec.ts` → 6 failed / 173 passed（BUG-930 三条）
+- 绿：接回后 `pnpm exec vitest run tests/lib/docs/requirements-check.spec.ts tests/host/commands/delivery-command.spec.ts tests/host/commands/req-command.spec.ts tests/host/ledger/catalog.spec.ts` → 179 passed
+- 提交：commit 7a2dd0cf2b3c5a16d7eeacb4ec0d2018d94b6a99
