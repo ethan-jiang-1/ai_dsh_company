@@ -29,7 +29,7 @@ intent: 用户 2026-12-22「你来盘算盘算系统性的修复……set up goa
 | 4 | G4 · cultivation 边界 | 934、935 | correct/suggest 缺 500/16000 上限；corrupt `verificationHistory` 被 verify 覆盖 | 已修 `5d3ed136` |
 | 5 | G5 · delegation pulse / roster | 936、937 | `subagent_retry` 的 depth-exceeded 结构化返回被二次计为委派；org.md 短职责格误当状态格 | 已修 `dd87503f` |
 | 6 | G6 · hub outbox / duty 队列 | 932、933 | BUG-908/916 的「同类排查已点名、未修」残留：removeHubNotice/recordHubNoticeAttempt 只按 dedupKey；排队等待不看 signal | 已修 `0f098b55` |
-| 7 | G7 · tools / fs 边界 | 944、945 | migrate-team `copied` 回执与实际拷贝不符；`isInside` 的 `startsWith('..')` 误杀界内 `..foo` | 待修 |
+| 7 | G7 · tools / fs 边界 | 944、945 | migrate-team `copied` 回执与实际拷贝不符；`isInside` 的 `startsWith('..')` 误杀界内 `..foo` | 已修 `adb94b1b` |
 
 > 备注：G1 全是 P1；G2 的 931 是 P1 余 3 P2；G3 的 930 是 P1 余 4 P2。每卡 severity 以卡 frontmatter 为准（6 P1 + 15 P2）。
 
@@ -124,3 +124,10 @@ intent: 用户 2026-12-22「你来盘算盘算系统性的修复……set up goa
 - 932：`removeHubNotice(workspace, dedupKey, hubUrl?)` / `recordHubNoticeAttempt(..., nowMs, hubUrl?)` 加 hubUrl 维度（与 enqueue 同键）；`hub-duty.ts` 三处调用传 `entry.hubUrl`；不传 hubUrl 时保留旧行为。同 key 双 hub：B 投递成功/记次只影响 B，A 保留。
 - 933：`DutyShell.enqueue(key, task, signal?)` / `acquireSlot(signal?)` 的 threadTails 等待与槽位等待可被 abort 取消（排队 abort → 立即 `failure: aborted`，不 ensure、不等队头）；`consult` catch 把排队 abort 映为 aborted reply。槽位等待者在 abort 时自摘 `slots`，不会 double release。
 - 验证：**红 2 failed / 27 passed → 绿 29 passed**（`pnpm exec vitest run tests/host/company-node/hub-duty.spec.ts tests/host/company-node/duty-shell.spec.ts`）；`pnpm typecheck` 通过。
+
+### G7 · tools / fs 边界（已修，commit `adb94b1b`）
+
+- 944：`tools/lib/dev/team-migration.ts` 新增 `sourceFilePaths` 并按「目标缺失 or force」统计 `copied`，另给 `skipped`；返回 `{copied, skipped}` 不再恒等 actions 数；`tools/dev/migrate-team.ts` 回执印 files/skipped。
+- 945：`lib/shared/path-sanitize.ts` 新增 `isRelativeEscape(rel)`（`rel === '..' || rel.startsWith('../') || rel.startsWith('..\\')`），替换全仓 16 处 `rel.startsWith('..')` 边界判据（safe-file isInside/`resolveMutableTargetInside`、workspace-fence-rules、presented-ledger、bootstrap、bundle-manifest、duty-tools、cultivation、content-id、deliverable-path、startup-store、src/index.ts 等）；`..notes.md` / `..data/` 界内可读可写可删且 fenceVerdict allow，`../x` 仍拒。
+- 附：为 G3/G4 新增的成对 zh/en 报错同步抬 CJK ratchet（requirements-check 50→54、delivery-command 36→38、req-command 53→59、prd-gate 45→47、cultivation 219→222，均在 `company-static-audit.ts` 带 BUG 注释）；修 G1 测试里 `.credentials.yaml` 字面量（改 `CRED_FILE` 变量，通过 layering keyless 禁词门）与 933 测试 void 箭头 lint。
+- 验证：**红 3 failed / 48 passed → 绿 51 passed**（`pnpm exec vitest run tests/tools/team-migration.spec.ts tests/host/fs/safe-file.spec.ts tests/host/fs/workspace-fence-rules.spec.ts`）；全量 `pnpm test` **4599 passed / 442 files**；`pnpm typecheck` 通过；`pnpm lint` 的 static audit 0 违例（仅剩另一会话未提交的 ui-scene.entry.ts 3 条 no-unnecessary-condition，非本轮）。

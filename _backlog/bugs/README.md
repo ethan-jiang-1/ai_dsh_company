@@ -10,8 +10,6 @@
 
 | 缺陷卡 | 严重级 | 状态 | 一句话 |
 |---|---|---|---|
-| [BUG-944](BUG-944-migrate-team-apply-reports-copied-when-destination-exists.md) | P2 | 调查中 | `migrate-team --apply` 目标已存在仍报 applied N；实际 0 个文件被拷 |
-| [BUG-945](BUG-945-filesystem-isinside-treats-dotdot-prefixed-names-as-outside.md) | P2 | 调查中 | `isInside` 的 `startsWith('..')` 把界内 `..notes.md` 判越界，读写删围栏全拒 |
 
 > 第四轮（2026-12-22，用户委托只报不修）新立 21 张 BUG-926..946（6 P1 + 15 P2）：见 [bug-hunt-round4 研究计划与实跑记录](../research/bug-hunt-round4/2026-12-22-round4-bug-hunt-plan.md)。
 >
@@ -29,7 +27,7 @@
 | 4 | G4 cultivation 边界 | 934、935 | 长度上限 / corrupt verificationHistory | 已修 `5d3ed136` |
 | 5 | G5 delegation 状态 | 936、937 | subagent_retry 误计 / org 短职责格 | 已修 `dd87503f` |
 | 6 | G6 hub outbox / duty 队列 | 932、933 | BUG-908/916 同类残留 | 已修 `0f098b55` |
-| 7 | G7 tools / fs 边界 | 944、945 | migrate-team copied / isInside `..foo` | 待修 |
+| 7 | G7 tools / fs 边界 | 944、945 | migrate-team copied / isInside `..foo` | 已修 `adb94b1b` |
 
 ## 第三轮修复交接（2026-12-21，用户已授权全部）
 

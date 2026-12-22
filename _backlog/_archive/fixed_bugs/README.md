@@ -1,11 +1,13 @@
 # fixed_bugs/ · 已修复缺陷卡（L0 热池）
 
-从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 79 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
+从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 81 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
 
 ## L0 热池清单（按编号倒序）
 
 | BUG | 状态 | opened | 标题 |
 |---|---|---|---|
+| [BUG-945](BUG-945-filesystem-isinside-treats-dotdot-prefixed-names-as-outside.md) | 已修 | 2026-12-22 | BUG-945：`isInside` 用 `rel.startsWith('..')` 判界外，把工作区内合法 `..notes.md` / `..data/` 判成越界，读、写、删、围栏全拒 |
+| [BUG-944](BUG-944-migrate-team-apply-reports-copied-when-destination-exists.md) | 已修 | 2026-12-22 | BUG-944：`migrate-team --apply` 在目标已存在（未给 --force）时仍报「applied N actions」/返回 `copied=N`，实际 0 个文件被拷 |
 | [BUG-933](BUG-933-duty-shell-queued-consult-abort-not-observed.md) | 已修 | 2026-12-22 | BUG-933：`DutyShell` 排队中的 consult 被 abort 后仍排到队头才返回——最长等一整个 30min 值班回合 |
 | [BUG-932](BUG-932-hub-notice-outbox-remove-and-attempt-still-dedupkey-only.md) | 已修 | 2026-12-22 | BUG-932：outbox 的 `removeHubNotice`/`recordHubNoticeAttempt` 只按 dedupKey：BUG-908 后同 key 可多 hubUrl 共存，给 hub B 投递成功会静默删掉 hub A 的待投条目 |
 | [BUG-937](BUG-937-org-roster-short-responsibility-cell-misread-as-vacancy.md) | 已修 | 2026-12-22 | BUG-937：org.md 无 Status 列时，≤24 字的短职责格被当状态格——`Hiring and finance` 让在编 CFO 判空缺、具名委派被误拒 |

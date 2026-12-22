@@ -7,10 +7,10 @@
 
 | 指标 | 数量 |
 |---|---|
-| 已修卡 | 893 |
-| 有具名守卫 | 788 |
+| 已修卡 | 895 |
+| 有具名守卫 | 790 |
 | 无具名守卫 | 105 |
-| 覆盖率 | 88.2% |
+| 覆盖率 | 88.3% |
 
 ## 守卫 → 事故（反查，按承接事故数倒序）
 
@@ -30,10 +30,10 @@
 | tests/tools/deploy-assets.spec.ts | 15 | 761、762、763、764、785、806、814、815、832、846、865、876、881、907、920 |
 | tests/client/cultivation/cultivation-board.spec.ts | 14 | 291、294、302、306、307、315、334、408、553、579、591、640、662、666 |
 | tests/client/wiring/attention.spec.ts | 14 | 295、299、312、319、320、325、328、331、359、388、401、432、436、557 |
+| tests/host/fs/workspace-fence-rules.spec.ts | 14 | 527、678、716、755、797、799、802、833、834、835、853、868、884、945 |
 | tests/host/fs/workspace-fence.spec.ts | 14 | 429、459、527、672、695、696、697、698、716、755、756、797、798、826 |
 | tests/lib/docs/requirements-check.spec.ts | 14 | 160、169、338、370、382、420、491、492、504、505、543、900、939、942 |
 | tests/client/cultivation/cultivation-data.spec.ts | 13 | 291、298、302、306、321、322、355、400、452、662、666、711、829 |
-| tests/host/fs/workspace-fence-rules.spec.ts | 13 | 527、678、716、755、797、799、802、833、834、835、853、868、884 |
 | tests/host/delegation/company-session-pulse.spec.ts | 12 | 433、434、435、436、437、446、456、493、524、525、526、936 |
 | tests/host/hub/hub-server.spec.ts | 12 | 765、767、768、769、770、771、772、804、805、821、855、917 |
 | tests/host/commands/deliverables-command.spec.ts | 11 | 058、465、477、552、654、656、677、781、782、794、826 |
@@ -96,6 +96,7 @@
 | tests/client/wiring/sidebar-tree-keyboard.spec.ts | 4 | 570、606、614、620 |
 | tests/host/commands/command-language.spec.ts | 4 | 338、510、514、576 |
 | tests/host/cultivation/revoke-journal.spec.ts | 4 | 033、800、886、919 |
+| tests/host/fs/safe-file.spec.ts | 4 | 664、666、836、945 |
 | tests/host/ledger/governance-export.spec.ts | 4 | 114、147、377、827 |
 | tests/host/prompt/delegation-contracts.spec.ts | 4 | 072、077、079、470 |
 | tests/host/prompt/handbook.spec.ts | 4 | 047、342、470、683 |
@@ -127,7 +128,6 @@
 | tests/host/company-node/provider.spec.ts | 3 | 820、861、921 |
 | tests/host/cultivation/cultivation-context.spec.ts | 3 | 405、498、499 |
 | tests/host/delegation/duty-tool-guard.spec.ts | 3 | 756、808、854 |
-| tests/host/fs/safe-file.spec.ts | 3 | 664、666、836 |
 | tests/host/run-bundle/runtime-guard.spec.ts | 3 | 477、529、854 |
 | tests/host/run-bundle/write-gate.spec.ts | 3 | 144、149、405 |
 | tests/host/startup/startup-prompt.spec.ts | 3 | 119、470、532 |
@@ -185,6 +185,7 @@
 | tests/tools/dev-command.spec.ts | 2 | 271、272 |
 | tests/tools/docker-verify.spec.ts | 2 | 880、911 |
 | tests/tools/kb-seeds.spec.ts | 2 | 054、268 |
+| tests/tools/team-migration.spec.ts | 2 | 866、944 |
 | tests/tools/verifier-calibration.spec.ts | 2 | 850、896 |
 | tests/checks/audit-scripts.test.ts | 1 | 422 |
 | tests/checks/company-root-carriers.test.ts | 1 | 867 |
@@ -266,7 +267,6 @@
 | tests/tools/question-stop.spec.ts | 1 | 022 |
 | tests/tools/refactor-drift.spec.ts | 1 | 202 |
 | tests/tools/retired-paths.spec.ts | 1 | 207 |
-| tests/tools/team-migration.spec.ts | 1 | 866 |
 | tests/tools/ui-scene-seeded-session-click.spec.ts | 1 | 643 |
 | tests/tools/window-contract.spec.ts | 1 | 759 |
 | tests/tools/workspace-git-root.spec.ts | 1 | 574 |
@@ -1173,4 +1173,6 @@
 | 941 | 2026-12-22 | tests/host/ledger/catalog.spec.ts |
 | 942 | 2026-12-22 | tests/lib/docs/requirements-check.spec.ts |
 | 943 | 2026-12-22 | tests/client/contract/workspace-text.spec.ts |
+| 944 | 2026-12-22 | tests/tools/team-migration.spec.ts |
+| 945 | 2026-12-22 | tests/host/fs/safe-file.spec.ts；tests/host/fs/workspace-fence-rules.spec.ts |
 | 946 | 2026-12-22 | tests/client/tabs/attention-tab.spec.ts |

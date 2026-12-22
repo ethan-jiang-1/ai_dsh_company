@@ -1,13 +1,13 @@
 ---
-status: 调查中
+status: 已修
 severity: P2
 opened: 2026-12-22
 ---
 # BUG-944：`migrate-team --apply` 在目标已存在（未给 --force）时仍报「applied N actions」/返回 `copied=N`，实际 0 个文件被拷
 
-> 严重级别：P2（次要）｜发现：2026-12-22｜状态：调查中
+> 严重级别：P2（次要）｜发现：2026-12-22｜状态：已修｜授权：用户 2026-12-22「静默自主推进，直到所有bug全部解决」
 >
-> **留痕**：（本轮用户委托只报不修；修复归档时按章程填 `Note …` / `commit <sha>` / `none — 理由`）
+> **留痕**：commit adb94b1b16e8cc0349183a07c0ea2ada4b83bcbb
 
 ## 症状
 重复执行 `pnpm exec tsx tools/dev/migrate-team.ts --apply`（幂等场景）时，`applyTeamMigration` 用 `cpSync(..., force:false, errorOnExist:false)` 对已存在的目标文件静默跳过，但函数无条件返回 `{ copied: plan.actions.length }`，CLI 打印 `migrate-team: applied N actions`。用户以为迁移已落地，实际一个字节没写，后续照常启动 team 节点，席位拿到旧 journal/interface/record。只影响计数/回执，不丢数据。
@@ -51,3 +51,10 @@ second run copied = 1
 
 ## 已修判定
 - 无 `--force` 且目标已存在时回执为 copied=0（或 skipped=N）而非 applied N；`--force` 时按实际写入计数。
+
+## 修复证据
+
+- 改动面：`tools/lib/dev/team-migration.ts`、`tools/dev/migrate-team.ts`、`tests/tools/team-migration.spec.ts`
+- 红：临时回退本批源码后 `pnpm exec vitest run tests/tools/team-migration.spec.ts tests/host/fs/safe-file.spec.ts tests/host/fs/workspace-fence-rules.spec.ts` → 3 failed / 48 passed（BUG-944 断言红）
+- 绿：接回后 `pnpm exec vitest run tests/tools/team-migration.spec.ts tests/host/fs/safe-file.spec.ts tests/host/fs/workspace-fence-rules.spec.ts` → 51 passed
+- 提交：commit adb94b1b16e8cc0349183a07c0ea2ada4b83bcbb
