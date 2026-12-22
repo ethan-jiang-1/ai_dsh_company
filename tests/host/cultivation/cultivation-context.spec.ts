@@ -416,3 +416,47 @@ describe('可选参考背景（RFC：命令只带引用，host 读后写 context
     })
   })
 })
+
+// 负例留证 2026-12-23：BUG-1007 —— readSessionContext 仅比对不可信的 ref.parentSessionId，未核验真实调用会话 ID。
+describe('BUG-1007：subagent 上下文读取核验真实调用会话 ID', () => {
+  it('BUG-1007：传入他人子会话 ID 与其真实 parentSessionId 时仍被拒绝读取，真实父会话可读取', async () => {
+    await withCultivationWorkspace(async (workspace) => {
+      const at = '2026-10-23T14:02:00.000Z'
+      const sampleEvents = [
+        { type: 'turn/start', data: { turn: 1 }, time: at },
+        { type: 'user/message', data: { source: { kind: 'user' }, content: [{ type: 'text', text: '用户：check' }] }, time: at },
+        { type: 'assistant/message', data: { turn: 1, step: 1, message: { content: [{ type: 'text', text: '分身：ok' }] } }, time: at },
+      ]
+      const subQuery = {
+        observeSession: async (sessionId: string) => ({
+          header: { id: sessionId, agentPreset: 'cfo', origin: 'subagent', parentSession: 'victim-parent' },
+          events: sampleEvents,
+        }),
+      }
+      const { command } = cultivationRegistrations({}, subQuery)
+      const encoded = encodeContextToken({
+        v: 1,
+        mode: 'correct',
+        items: [{ kind: 'session', ref: 'victim-child', parentSessionId: 'victim-parent', mode: 'continuable' }],
+      })
+      if (!encoded.ok) throw new Error(encoded.problem)
+      const spoofed = await invokeCultivation(
+        command,
+        'ceo',
+        workspace,
+        `correct --context=${encoded.token} 越权读 ::`,
+        'attacker-session',
+      )
+      expect(spoofed.kind).toBe('error')
+
+      const owner = await invokeCultivation(
+        command,
+        'ceo',
+        workspace,
+        `correct --context=${encoded.token} 合法读 ::`,
+        'victim-parent',
+      )
+      expect(owner.kind).toBe('success')
+    })
+  })
+})

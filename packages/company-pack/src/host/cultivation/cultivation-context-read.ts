@@ -78,15 +78,20 @@ async function readSessionContext(
   ref: CultivationContextRef,
   roleLabel: (role: string) => string,
   t: ContextText,
+  callerSessionId?: string,
 ): Promise<ContextRead> {
   const observation = await query.observeSession(ref.ref, {
     projectionMode: 'none',
     signal: AbortSignal.timeout(5_000),
   })
   try {
-    // BUG-949：origin=subagent 时强制要求 parentSessionId 并校验归属（防止省略 parentSessionId 越权读取）。
+    // BUG-949 / BUG-1007：origin=subagent 时必须匹配真实调用会话 ID，绝不回退信任 ref.parentSessionId。
     if (observation.header.origin === 'subagent') {
-      if (!ref.parentSessionId || observation.header.parentSession !== ref.parentSessionId) {
+      if (
+        !callerSessionId
+        || observation.header.parentSession !== callerSessionId
+        || (ref.parentSessionId !== undefined && ref.parentSessionId !== callerSessionId)
+      ) {
         return { problem: t('背景会话不是这个 parent 的子会话。', 'This context session is not a child of the current parent session.') }
       }
     } else if (ref.parentSessionId !== undefined) {
@@ -214,6 +219,7 @@ export async function readContext(
   roleLabel: (role: string) => string = defaultRoleLabel,
   resultLabel: (result: string) => string = result => result,
   t: ContextText = zh => zh,
+  callerSessionId?: string,
 ): Promise<ContextRead> {
   if (ref.kind === 'session') {
     const query = sessionQueryOf(ctx)
@@ -221,7 +227,7 @@ export async function readContext(
       return { problem: t('这个界面读不了会话历史（sessionQuery 未挂）。', 'This surface cannot read session history (sessionQuery is not mounted).') }
     }
     try {
-      return await readSessionContext(query, ref, roleLabel, t)
+      return await readSessionContext(query, ref, roleLabel, t, callerSessionId)
     } catch (error) {
       return { problem: t(`这段背景读不到：${errorMessage(error, t)}。`, `Unable to read this background context: ${errorMessage(error, t)}.`) }
     }

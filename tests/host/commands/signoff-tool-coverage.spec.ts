@@ -179,8 +179,18 @@ describe('request_signoff 覆盖率补钉', () => {
     seedInbox(root, [openRequest()])
     const { signoff, prompts } = harness({ workspace: root })
     const result = await signoff.execute(
-      { line: 'Margin line', summary: '[signoff-request: req-1] [deliverable: beta-deal] approve' },
-      { agent: { ctx: agentCtx('cfo'), session: { id: 'root-cfo', header: { cwd: root } } }, signal },
+      { line: 'Margin line', summary: '[deliverable: beta-deal] approve' },
+      {
+        agent: {
+          ctx: agentCtx('cfo'),
+          session: {
+            id: 'root-cfo',
+            header: { cwd: root },
+            readEvents: async () => [{ type: 'user/message', data: { source: { kind: 'user' }, content: [{ type: 'text', text: '[signoff-request: req-1] [deliverable: beta-deal] approve' }] } }],
+          },
+        },
+        signal,
+      },
     )
     expect(result.decision).toBe('request-unmatched')
     expect(prompts()).toBe(0)
@@ -246,7 +256,7 @@ describe('request_signoff 覆盖率补钉', () => {
         agent: { ctx: agentCtx('cfo'), session: { id: 'root-cfo', header: { cwd: root } } },
         signal,
       })
-      expect(result.decision).toBe('allowed-once')
+      expect(result.decision).toBe('unavailable')
       expect(result.note).toContain('EIO boom')
     } finally {
       spy.mockRestore()
@@ -295,6 +305,63 @@ describe('request_signoff 覆盖率补钉', () => {
         expect(result.decision).toBe('request-unmatched')
       }
       expect(prompts()).toBe(0)
+    } finally {
+      spy.mockRestore()
+    }
+  })
+})
+
+// 负例留证 2026-12-23：BUG-1005 & BUG-1006 —— 模型在 args.detail 走私他人 requestId 可误关他人审批；
+//   且 line 不匹配时仍关闭请求；写签字记录失败后仍返回 allowed-once。
+describe('BUG-1005/1006：权威 requestId 绑定、line 匹配与写失败 fail-closed', () => {
+  it('BUG-1005：仅 args.detail 含他人 [signoff-request: req-other] 时不得关闭目标请求；权威 user 轮 line 不匹配时返回 request-unmatched', async () => {
+    const root = workspace()
+    seedInbox(root, [
+      openRequest({ requestId: 'req-other', line: 'Secret line', deliverableSlug: 'secret-deal' }),
+    ])
+    const { signoff, prompts } = harness({ workspace: root })
+    // 1) Smuggled in args.detail with no user turn tag -> must NOT match or close req-other
+    const smuggled = await signoff.execute(
+      { line: 'Unrelated line', summary: 'Harmless', detail: 'note [signoff-request: req-other]' },
+      { agent: { ctx: agentCtx('cfo'), session: { id: 'root-cfo', header: { cwd: root } } }, signal },
+    )
+    expect(smuggled.decision).toBe('allowed-once')
+    expect(readCollaborationInbox(root).signoffRequests[0]?.status).toBe('open')
+
+    // 2) Authoritative user turn has req-other, but args.line mismatches entry.line -> request-unmatched
+    const beforePrompts = prompts()
+    const lineMismatch = await signoff.execute(
+      { line: 'Wrong line', summary: 'Approve' },
+      {
+        agent: {
+          ctx: agentCtx('cfo'),
+          session: {
+            id: 'root-cfo',
+            header: { cwd: root },
+            readEvents: async () => [{ type: 'user/message', data: { source: { kind: 'user' }, content: [{ type: 'text', text: '[signoff-request: req-other] approve' }] } }],
+          },
+        },
+        signal,
+      },
+    )
+    expect(lineMismatch.decision).toBe('request-unmatched')
+    expect(prompts()).toBe(beforePrompts)
+    expect(readCollaborationInbox(root).signoffRequests[0]?.status).toBe('open')
+  })
+
+  it('BUG-1006：writeCompanyAtomic 抛错时不得返回 allowed-once（fail-closed 返回 unavailable）', async () => {
+    const root = workspace()
+    const { signoff } = harness({ workspace: root })
+    const spy = vi.spyOn(companyRootModule, 'writeCompanyAtomic').mockImplementation(() => {
+      throw new Error('ENOSPC disk full')
+    })
+    try {
+      const result = await signoff.execute(ARGS, {
+        agent: { ctx: agentCtx('cfo'), session: { id: 'root-cfo', header: { cwd: root } } },
+        signal,
+      })
+      expect(result.decision).toBe('unavailable')
+      expect(result.note).toContain('ENOSPC disk full')
     } finally {
       spy.mockRestore()
     }

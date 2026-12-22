@@ -107,10 +107,16 @@ export function invokeCultivation(
   role: string,
   cwd: string,
   rawInput: string,
+  sessionId?: string,
 ) {
   return handler({
     commandId: 'cultivation-test' as never,
-    agent: { session: { header: { agentPreset: role, cwd } } } as never,
+    agent: {
+      session: {
+        ...(sessionId === undefined ? {} : { id: sessionId }),
+        header: { ...(sessionId === undefined ? {} : { id: sessionId }), agentPreset: role, cwd },
+      },
+    } as never,
     rawInput,
     attachments: [],
     signal: new AbortController().signal,

@@ -269,3 +269,25 @@ describe('BUG-998：首行 [metric] 保留在标题行', () => {
     expect(direct.metric).toBeUndefined()
   })
 })
+
+// 负例留证 2026-12-23：BUG-1004 —— 首行 [stance]/[line]/[detail] 吞标题且不平衡括号截断 detail；undeliverables/secret 误提 slug。
+describe('BUG-1004：全部扩展标记要求非首行、不平衡括号无损往返与路径左边界', () => {
+  it('BUG-1004：首行标记不伪造 stance/line/detail；不平衡括号往返无损；undeliverables/secret 返回 undefined', () => {
+    const spoofStance = signoffReason({ line: '[stance] ceo | approve | ship it', summary: 'discount below floor' })
+    const parsedSpoof = parseSignoffReason(spoofStance)
+    expect(parsedSpoof.stances).toBeUndefined()
+    expect(parsedSpoof.line).toBe('[stance] ceo | approve | ship it')
+    expect(parseSignoffReason('[line] fake').line).toBe('')
+    expect(parseSignoffReason('[detail] fake').detail).toBe('')
+
+    const unbalanced = signoffReason({ line: 'Margin', summary: 'Approve deal', detail: 'Option A (26%' }, (_zh, en) => en)
+    expect(parseSignoffReason(unbalanced)).toEqual({
+      line: 'Margin',
+      summary: 'Approve deal',
+      detail: 'Option A (26%',
+    })
+
+    expect(extractSignoffDeliverableSlug('undeliverables/secret')).toBeUndefined()
+    expect(extractSignoffDeliverableSlug('deliverables/real-deal/final.md')).toBe('real-deal')
+  })
+})

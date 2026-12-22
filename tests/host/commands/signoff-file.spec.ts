@@ -376,7 +376,7 @@ describe('request_signoff remaining branch coverage', () => {
         { line: 'Margin', summary: 'non error' },
         { agent: { ctx: agentCtx('cfo'), session: { id: 'root-cfo' } }, signal: new AbortController().signal },
       )
-      expect(result.decision).toBe('allowed-once')
+      expect(result.decision).toBe('unavailable')
       expect(result.note).toContain('string failure')
     } finally {
       spy.mockRestore()
@@ -565,8 +565,18 @@ describe('request_signoff matched-without-hub branch', () => {
     decision = 'allowed-once'
     const beforeStale = prompts
     const staleRes = await signoff.execute(
-      { line: 'Margin', summary: '[signoff-request: req-stale] old' },
-      { agent: { ctx: agentCtx('cfo'), session: { id: 's-sec', header: { cwd: secondary } } }, signal: new AbortController().signal },
+      { line: 'Margin', summary: 'old' },
+      {
+        agent: {
+          ctx: agentCtx('cfo'),
+          session: {
+            id: 's-sec',
+            header: { cwd: secondary },
+            readEvents: async () => [{ type: 'user/message', data: { source: { kind: 'user' }, content: [{ type: 'text', text: '[signoff-request: req-stale] old' }] } }],
+          },
+        },
+        signal: new AbortController().signal,
+      },
     )
     expect(staleRes.decision).toBe('request-unmatched')
     expect(prompts).toBe(beforeStale)

@@ -138,12 +138,16 @@ interface SessionFace {
   readonly role: string
   readonly cwd: string
   readonly headerCwd?: string | undefined
+  readonly sessionId?: string | undefined
 }
 
 /** 命令/工具执行上下文里 Agent 的最小结构面（本地声明，不引 dsh-agent 类型图）。 */
 interface AgentLike {
   readonly ctx?: Context
-  readonly session?: { readonly header?: { readonly cwd?: string; readonly agentPreset?: string } } | undefined
+  readonly session?: {
+    readonly id?: string
+    readonly header?: { readonly id?: string; readonly cwd?: string; readonly agentPreset?: string }
+  } | undefined
 }
 
 interface WorkingDirectoryLike {
@@ -214,7 +218,15 @@ async function resolveSessionFace(ctx: Context, agent: AgentLike | undefined, si
   const cwd = await resolveAgentCwd(ctx, agent, signal)
   if (typeof cwd !== 'string' || cwd === '') return null
   const headerCwd = typeof header?.cwd === 'string' && header.cwd !== '' ? header.cwd : undefined
-  return { role, cwd, ...(headerCwd === undefined ? {} : { headerCwd }) }
+  const directSessionId = typeof agent?.session?.id === 'string' && agent.session.id !== '' ? agent.session.id : undefined
+  const headerSessionId = typeof header?.id === 'string' && header.id !== '' ? header.id : undefined
+  const sessionId = directSessionId ?? headerSessionId
+  return {
+    role,
+    cwd,
+    ...(headerCwd === undefined ? {} : { headerCwd }),
+    ...(sessionId === undefined ? {} : { sessionId }),
+  }
 }
 
 function isPlainDirNoSymlink(target: string): boolean {
@@ -609,7 +621,7 @@ async function resolveOptionalContextAndWork(
     if (!decoded.ok) return { ok: false, result: { kind: 'error', text: decoded.problem } }
     const item = decoded.command.items[0]
     if (item === undefined) return { ok: false, result: { kind: 'error', text: t('背景只能带一段（v1）。', 'Only one context block is supported (v1).') } }
-    const read = await readContext(ctx, root, item, command.roleLabel, command.resultLabel, t)
+    const read = await readContext(ctx, root, item, command.roleLabel, command.resultLabel, t, command.face.sessionId)
     if ('problem' in read) return { ok: false, result: { kind: 'error', text: read.problem } }
     contexts = [read.context]
   }

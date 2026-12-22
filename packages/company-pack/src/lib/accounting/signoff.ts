@@ -82,12 +82,28 @@ function findBalancedTrailingGroup(raw: string, openChar: string, closeChar: str
   return -1
 }
 
+function hasBalancedParens(text: string, openChar: string, closeChar: string): boolean {
+  let depth = 0
+  for (const ch of text) {
+    if (ch === openChar) depth += 1
+    else if (ch === closeChar) {
+      depth -= 1
+      if (depth < 0) return false
+    }
+  }
+  return depth === 0
+}
+
 /** 审批请求的 reason（给应答人看的）：`<签字线>：<摘要>（<补充>）`；有结构化红线/立场时在换行后附带可逆解析行。 */
 export function signoffReason(request: SignoffRequest, text: SignoffText = zh => zh): string {
   const line = cleanSingleLine(request.line)
   const summary = cleanSingleLine(request.summary)
   const detail = typeof request.detail === 'string' ? cleanSingleLine(request.detail) : ''
-  const needsStructuredDetail = summary.endsWith(ZH_CLOSE_PAREN) || summary.endsWith(')')
+  // BUG-1004：detail 含不平衡括号时也启用结构化 [detail] 行，避免末尾括号往返截断。
+  const detailUnbalanced = detail !== '' && (
+    !hasBalancedParens(detail, '(', ')') || !hasBalancedParens(detail, ZH_OPEN_PAREN, ZH_CLOSE_PAREN)
+  )
+  const needsStructuredDetail = summary.endsWith(ZH_CLOSE_PAREN) || summary.endsWith(')') || detailUnbalanced
   const needsStructuredLine = line.includes(ZH_COLON_CHAR) || line.includes(': ')
   const base = text(`${line}${ZH_COLON_CHAR}${summary}`, `${line}: ${summary}`)
   const header = detail === '' || needsStructuredDetail
@@ -139,30 +155,30 @@ export function parseSignoffReason(reason: string | undefined): ParsedSignoffRea
   const stances: SignoffExecutiveStance[] = []
   for (const [lineIdx, rawLine] of lines.entries()) {
     const trimmed = rawLine.trim()
-    if (trimmed === DETAIL_MARKER_ONLY) {
+    // BUG-998 / BUG-1004：全部扩展标记行均仅在非首行解析，首行标题不得被吞噬或伪造立场/字段。
+    if (lineIdx > 0 && trimmed === DETAIL_MARKER_ONLY) {
       hasExplicitDetail = true
       continue
-    } else if (trimmed.startsWith(DETAIL_LINE_PREFIX)) {
+    } else if (lineIdx > 0 && trimmed.startsWith(DETAIL_LINE_PREFIX)) {
       hasExplicitDetail = true
       const value = trimmed.slice(DETAIL_LINE_PREFIX.length).trim()
       if (value !== '') {
         explicitDetail = explicitDetail === undefined ? value : `${explicitDetail} ${value}`
       }
       continue
-    } else if (trimmed.startsWith(LINE_LINE_PREFIX)) {
+    } else if (lineIdx > 0 && trimmed.startsWith(LINE_LINE_PREFIX)) {
       const value = trimmed.slice(LINE_LINE_PREFIX.length).trim()
       if (value !== '' && explicitLine === undefined) {
         explicitLine = value
         continue
       }
     } else if (lineIdx > 0 && trimmed.startsWith(METRIC_LINE_PREFIX)) {
-      // BUG-998：[metric] 仅在非首行作为结构化指标行解析，首行标题不得被误吞进 summary。
       const [label = '', actual = '', threshold = ''] = trimmed.slice(METRIC_LINE_PREFIX.length).split('|').map(p => p.trim())
       if (label !== '' && actual !== '' && threshold !== '') {
         metric = { label, actual, threshold }
         continue
       }
-    } else if (trimmed.startsWith(STANCE_LINE_PREFIX)) {
+    } else if (lineIdx > 0 && trimmed.startsWith(STANCE_LINE_PREFIX)) {
       const parts = trimmed.slice(STANCE_LINE_PREFIX.length).split('|').map(p => p.trim())
       const [role = '', verdict = ''] = parts
       if (parts.length >= 3 && role !== '' && verdict !== '' && parts[2] !== '' && stances.length < MAX_SIGNOFF_STANCES) {
@@ -245,7 +261,10 @@ export function signoffDecisionNote(decision: string, text: SignoffText = zh => 
 
 const DELIVERABLE_SLUG_RE = /^[a-z0-9](?:[a-z0-9._-]{0,78}[a-z0-9_-])?$/i
 const DELIVERABLE_TAG_RE = /\[deliverable:\s*([a-z0-9](?:[a-z0-9._-]{0,78}[a-z0-9_-])?)\s*\]/i
-const DELIVERABLE_PATH_RE = /(?:\.dsh-company\/)?deliverables\/([a-z0-9](?:[a-z0-9._-]{0,78}[a-z0-9_-])?)(?:\/|$|\s|\])/i
+const DELIVERABLE_PATH_RE = new RegExp(
+  '(?:^|[\\s([{"\':=/`])(?:\\.dsh-company/)?deliverables/([a-z0-9](?:[a-z0-9._-]{0,78}[a-z0-9_-])?)(?:/|$|\\s|\\]|\\)|`)',
+  'i',
+)
 const SIGNOFF_REQUEST_TAG_RE = /\[signoff-request:\s*([a-z0-9][a-z0-9_-]{0,127})\s*\]/i
 
 /** Validate a deliverable directory slug for per-deliverable signoff file paths. */

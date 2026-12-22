@@ -151,23 +151,32 @@ function matchOpenSignoffRequest(
   line: string,
   slug: string | undefined,
   requestId?: string,
+  slugAuthoritative = false,
 ): OpenSignoffMatch {
   const open = requests.filter(item => item.status === 'open')
+  const normalizedLine = line.trim()
   if (requestId !== undefined) {
     const entry = open.find(item => item.requestId === requestId)
     if (entry === undefined) return { kind: 'stale-request-id' }
     if (slug !== undefined && entry.deliverableSlug !== undefined && entry.deliverableSlug !== slug) {
       return { kind: 'stale-request-id' }
     }
+    // BUG-1005：即使来自权威 user 轮的 requestId，也必须核对 sign line 一致才允许关闭。
+    if (entry.line.trim() !== normalizedLine) {
+      return { kind: 'stale-request-id' }
+    }
     return { kind: 'matched', entry }
   }
-  const normalizedLine = line.trim()
   if (slug !== undefined) {
     const bySlug = open.filter(item => item.deliverableSlug === slug)
     if (bySlug.length === 0) return { kind: 'none' }
     if (bySlug.length === 1) {
       const only = bySlug[0]
-      if (only !== undefined) return { kind: 'matched', entry: only }
+      // BUG-1005：slug 来自模型可控 args 而非权威 user 轮时，仍必须核对 sign line 一致，防经 [deliverable:] 越权关闭他人请求。
+      if (only !== undefined && (slugAuthoritative || only.line.trim() === normalizedLine)) {
+        return { kind: 'matched', entry: only }
+      }
+      if (only !== undefined) return { kind: 'none' }
     }
     const byLine = bySlug.filter(item => item.line.trim() === normalizedLine)
     if (byLine.length === 1) {
@@ -286,15 +295,16 @@ export function registerSignoffTool(ctx: Context, options: {
       if (root !== undefined) {
         const inbox = readCollaborationInbox(root)
         const recentTexts = await latestUserTurnTexts(exec.agent)
-        // BUG-843：权威用户轮优先于模型自选的 args（模型参数只可补充，不能劫持用户标签）。
-        extractedSlug = extractSignoffDeliverableSlug(
-          ...recentTexts,
+        // BUG-843 / BUG-1005：权威用户轮优先于模型自选的 args，并记录 slug 是否源自权威用户轮。
+        const slugFromUserTurn = extractSignoffDeliverableSlug(...recentTexts)
+        extractedSlug = slugFromUserTurn ?? extractSignoffDeliverableSlug(
           args.line,
           args.summary,
           args.detail,
         )
-        const requestId = extractSignoffRequestId(...recentTexts, args.line, args.summary, args.detail)
-        const match = matchOpenSignoffRequest(inbox.signoffRequests, args.line, extractedSlug, requestId)
+        // BUG-1005：requestId 仅从权威用户轮提取，禁止模型经 args.line/summary/detail 走私他人审批 ID。
+        const requestId = extractSignoffRequestId(...recentTexts)
+        const match = matchOpenSignoffRequest(inbox.signoffRequests, args.line, extractedSlug, requestId, slugFromUserTurn !== undefined)
         if (match.kind === 'ambiguous' || match.kind === 'stale-request-id') {
           const pair = match.kind === 'ambiguous' ? requestSignoffAmbiguousPair() : requestSignoffStalePair()
           return { decision: 'request-unmatched', note: text(pair.zh, pair.en) }
@@ -339,9 +349,10 @@ export function registerSignoffTool(ctx: Context, options: {
             ...optionalCallId(exec),
           }))
         } catch (error) {
+          // BUG-1006：签字记录落盘失败必须 fail-closed（不得向模型返回 allowed-once 诱导越线落稿）。
           return {
-            decision,
-            note: `${note}\n${text('签字记录未写入：', 'Signoff record not written: ')}${error instanceof Error ? error.message : String(error)}`,
+            decision: 'unavailable',
+            note: `${text('签字记录未写入（未生效，请重试）：', 'Signoff record not written (not effective; retry): ')}${error instanceof Error ? error.message : String(error)}`,
           }
         }
       }
