@@ -65,16 +65,56 @@ export function isExemptReadOrPollTool(toolName: string): boolean {
   return EXEMPT_READ_POLL_TOOLS.has(toolName) || toolName.startsWith('session_')
 }
 
-function canonicalJson(value: unknown): string {
+/** Canonical signature serializer handling BigInt, non-finite numbers, built-ins, and circular refs (BUG-1017). */
+export function canonicalJson(value: unknown, seen: WeakSet<object> = new WeakSet()): string {
+  if (value === undefined) return '{"$undef":1}'
+  if (typeof value === 'bigint') return `{"$bigint":${JSON.stringify(value.toString())}}`
+  if (typeof value === 'symbol') return `{"$sym":${JSON.stringify(value.toString())}}`
+  if (typeof value === 'number') {
+    if (Number.isNaN(value)) return '{"$num":"NaN"}'
+    if (!Number.isFinite(value)) return `{"$num":${JSON.stringify(String(value))}}`
+    return Object.is(value, -0) ? '{"$num":"-0"}' : JSON.stringify(value)
+  }
   if (value === null || typeof value !== 'object') {
     const encoded = JSON.stringify(value)
     return typeof encoded === 'string' ? encoded : 'null'
   }
-  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`
-  const entries = Object.entries(value)
-    .filter(([, entry]) => entry !== undefined)
-    .sort(([a], [b]) => a.localeCompare(b))
-  return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${canonicalJson(v)}`).join(',')}}`
+  if (seen.has(value)) return '{"$circular":1}'
+  seen.add(value)
+  try {
+    if (value instanceof Date) {
+      const iso = Number.isNaN(value.getTime()) ? 'Invalid Date' : value.toISOString()
+      return `{"$date":${JSON.stringify(iso)}}`
+    }
+    if (value instanceof RegExp) {
+      return `{"$re":${JSON.stringify(value.source)},"flags":${JSON.stringify(value.flags)}}`
+    }
+    if (value instanceof Error) {
+      return `{"$err":${JSON.stringify(value.name)},"message":${JSON.stringify(value.message)}}`
+    }
+    if (value instanceof Map) {
+      const pairs = [...value.entries()]
+        .map(([k, v]) => [canonicalJson(k, seen), canonicalJson(v, seen)] as const)
+        .sort(([a], [b]) => a.localeCompare(b))
+      return `{"$map":[${pairs.map(([k, v]) => `[${k},${v}]`).join(',')}]}`
+    }
+    if (value instanceof Set) {
+      const items = [...value.values()].map(v => canonicalJson(v, seen)).sort((a, b) => a.localeCompare(b))
+      return `{"$set":[${items.join(',')}]}`
+    }
+    if (Array.isArray(value)) return `[${value.map(item => canonicalJson(item, seen)).join(',')}]`
+    let entries: Array<[string, unknown]>
+    try {
+      entries = Object.entries(value)
+        .filter(([, entry]) => entry !== undefined)
+        .sort(([a], [b]) => a.localeCompare(b))
+    } catch {
+      return '{"$unreadable":1}'
+    }
+    return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${canonicalJson(v, seen)}`).join(',')}}`
+  } finally {
+    seen.delete(value)
+  }
 }
 
 function contentSignature(blocks: readonly { readonly type?: unknown; readonly text?: unknown }[]): string {

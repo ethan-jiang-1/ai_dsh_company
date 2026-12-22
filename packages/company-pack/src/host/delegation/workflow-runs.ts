@@ -106,12 +106,12 @@ export function workflowRunRows(
       const observed = results.get(call.callId)
       return observed === undefined || observed.seq > start.seq || runEvidence.test(observed.text)
     })
-    // 同名并发：优先按 explicit callId 配对；否则按 start 顺序取最早未用且通过证据规则的 call（BUG-126 / BUG-097）。
+    // 同名并发：优先按 explicit callId 配对；显式 callId 未命中时禁止回退 eligible[0] 串用旧 call（BUG-1021）。
     // BUG-983：移除 `?? preceding[0]` 失败回退，防止已失败的前置调用被重新抢配给后续 run。
     const exactCall = start.callId !== undefined
       ? calls.find(candidate => candidate.callId === start.callId && !usedCalls.has(candidate.callId))
       : undefined
-    const call = exactCall ?? eligible[0]
+    const call = start.callId !== undefined ? exactCall : eligible[0]
     if (call === undefined) continue
     usedCalls.add(call.callId)
     const text = results.get(call.callId)?.text ?? ''
@@ -120,8 +120,9 @@ export function workflowRunRows(
     const jobId = jobMatch?.[1]
     const background = call.background || jobId !== undefined
     const end = ends.get(start.runId)
-    const status: WorkflowRunRow['status'] = end !== undefined && TERMINAL.has(end)
-      ? end as WorkflowRunRow['status']
+    // BUG-1021：只要记录了 run-end，就不得把 timeout/max-tokens/refusal 等非枚举终态误塌缩为 lost。
+    const status: WorkflowRunRow['status'] = end !== undefined
+      ? (TERMINAL.has(end) ? end as WorkflowRunRow['status'] : 'failed')
       : background && jobId !== undefined && jobKnown(jobId)
         ? 'running'
         : 'lost'
@@ -144,7 +145,7 @@ export function workflowRunRows(
       runId: start.runId,
       name: start.name,
       background: false,
-      status: end !== undefined && TERMINAL.has(end) ? end as WorkflowRunRow['status'] : 'lost',
+      status: end !== undefined ? (TERMINAL.has(end) ? end as WorkflowRunRow['status'] : 'failed') : 'lost',
       children: children.get(start.runId) ?? [],
     })
   }

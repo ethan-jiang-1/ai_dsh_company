@@ -169,6 +169,8 @@ export function registerWorkspaceDoors(ctx: Context): void {
                 }
               }
               throwIfAborted(batchSignal)
+              // BUG-1022：await observeSession 期间会话可能被删除或转为实时态，丢弃过期冷水合结果。
+              if (removedIds.has(sid) || doorFacts.has(sid)) continue
               doorFacts.set(sid, {
                 cwd,
                 agentPreset: preset,

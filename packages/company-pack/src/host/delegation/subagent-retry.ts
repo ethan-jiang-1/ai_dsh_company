@@ -320,8 +320,9 @@ export function registerSubagentRetry(ctx: Context, options: SubagentRetryOption
               // BUG-501：每轮重试清空上一轮结果，避免第 2 次异常退出沿用第 1 次 stopReason/output；仅在 startActivation 建子会话成功后递增 attempts。
                 last = undefined
                 let activation: ActivationLike
+                let startPromise: Promise<ActivationLike> | undefined
                 try {
-                  activation = await abortable(subagents.startActivation({
+                  startPromise = subagents.startActivation({
                     provider,
                     label: args.description,
                     delivery: 'caller',
@@ -330,10 +331,18 @@ export function registerSubagentRetry(ctx: Context, options: SubagentRetryOption
                     parent: exec.agent,
                     agentPreset: surface.childPreset,
                     maxDepth,
-                  }), exec.signal, 'subagent start')
+                  })
+                  activation = await abortable(startPromise, exec.signal, 'subagent start')
                 } catch (error) {
                   const isAbortedStart = (exec.signal as { readonly aborted: boolean }).aborted
                   if (isAbortedStart) {
+                    // BUG-1020：startActivation 晚到 resolve 时补偿 interrupt 并吞掉其 result reject，避免泄漏孤儿 child。
+                    void startPromise?.then((late) => {
+                      Promise.resolve(late.result).catch(() => { /* intentional-fallback: late interrupted child result ignored */ })
+                      try {
+                        subagents.interrupt?.(late.childId, { kind: 'ancestor', agent: exec.agent })
+                      } catch { /* intentional-fallback: child may already be terminal or interrupt unsupported */ }
+                    }, () => { /* intentional-fallback: startActivation itself failed */ })
                     const diag = text('parent turn cancelled while starting child。', 'parent turn cancelled while starting child.')
                     emitRetryTrace(caller.session, {
                       attempts: childIds.length,

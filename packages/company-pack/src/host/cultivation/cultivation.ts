@@ -1243,10 +1243,17 @@ async function commandAdopt(command: CultivationCommandContext, tokens: readonly
   })
   if (deployFailure !== null) return deployFailure.result
   syncRoleInterfaceCard(root, recordsDir, storage, record.targetRole)
-  await emitSuggestionReceipt(command, id, 'adopted', { methodSlug: slug })
+  let inboxWarning = ''
+  try {
+    await emitSuggestionReceipt(command, id, 'adopted', { methodSlug: slug })
+  } catch (error) {
+    // BUG-1019：主副作用（部署技能与更新记录）已提交，收件箱回写失败须返回可读告警而非未捕获异常。
+    const detail = redactHostPaths(error instanceof Error ? error.message : String(error))
+    inboxWarning = ` (note: collaboration inbox update failed: ${detail})`
+  }
   return {
     kind: 'success' as const,
-    text: t(`已采纳 ${id}：方法 ${slug} 部署到 ${command.roleLabel(record.targetRole)} 方法层。新开的 ${command.roleLabel(record.targetRole)} 会话会带着它开工；已经在跑的会话也会随技能目录刷新看到它（下一步就可能用上）。见效后在培养面板点「这条有用」回填，不灵了点「撤回…」（命令行：/cultivation verify ${id} pass|fail、/cultivation revoke ${slug}）。`, `Adopted ${id}: method ${slug} deployed to the ${command.roleLabel(record.targetRole)} method layer. New ${command.roleLabel(record.targetRole)} sessions start with it; running sessions also see it on their next skill-directory refresh (so it may apply on the next step). After it works, record "This helped" in the cultivation panel; if it stops working, use "Revoke…" (command line: /cultivation verify ${id} pass|fail, /cultivation revoke ${slug}).`),
+    text: `${t(`已采纳 ${id}：方法 ${slug} 部署到 ${command.roleLabel(record.targetRole)} 方法层。新开的 ${command.roleLabel(record.targetRole)} 会话会带着它开工；已经在跑的会话也会随技能目录刷新看到它（下一步就可能用上）。见效后在培养面板点「这条有用」回填，不灵了点「撤回…」（命令行：/cultivation verify ${id} pass|fail、/cultivation revoke ${slug}）。`, `Adopted ${id}: method ${slug} deployed to the ${command.roleLabel(record.targetRole)} method layer. New ${command.roleLabel(record.targetRole)} sessions start with it; running sessions also see it on their next skill-directory refresh (so it may apply on the next step). After it works, record "This helped" in the cultivation panel; if it stops working, use "Revoke…" (command line: /cultivation verify ${id} pass|fail, /cultivation revoke ${slug}).`)}${inboxWarning}`,
   }
 
 }
@@ -1273,8 +1280,14 @@ async function commandReject(
   if (!storage.updateRecord(recordsDir, id, { status: 'rejected', reason: reasonLine, decidedAt: new Date().toISOString() }, found.text)) {
     return { kind: 'error' as const, text: t(`记录 ${id} 在读取后被改过，拒绝未写；请重试。`, `Record ${id} changed after it was read; the rejection was not written. Retry.`) }
   }
-  await emitSuggestionReceipt(command, id, 'rejected', { reason: reasonLine })
-  return { kind: 'success' as const, text: t(`已拒绝 ${id}（理由已留档，提出者可在培养页查回执）。`, `Rejected ${id} (the reason is on file; the proposer can see the receipt in the cultivation panel).`) }
+  let inboxWarning = ''
+  try {
+    await emitSuggestionReceipt(command, id, 'rejected', { reason: reasonLine })
+  } catch (error) {
+    const detail = redactHostPaths(error instanceof Error ? error.message : String(error))
+    inboxWarning = ` (note: collaboration inbox update failed: ${detail})`
+  }
+  return { kind: 'success' as const, text: `${t(`已拒绝 ${id}（理由已留档，提出者可在培养页查回执）。`, `Rejected ${id} (the reason is on file; the proposer can see the receipt in the cultivation panel).`)}${inboxWarning}` }
 
 }
 
@@ -1479,14 +1492,20 @@ async function commandDutyCorrect(
     const pair = dutyCorrectFailedPair(error instanceof Error ? error.message : String(error))
     return { kind: 'error', text: t(pair.zh, pair.en) }
   }
-  updateCollaborationInbox(root, cur => upsertDutyAnsweredEntry(cur, {
-    ...entry,
-    status: 'corrected',
-    correctionText: text,
-    updatedAt: new Date().toISOString(),
-  }))
+  let inboxWarning = ''
+  try {
+    updateCollaborationInbox(root, cur => upsertDutyAnsweredEntry(cur, {
+      ...entry,
+      status: 'corrected',
+      correctionText: text,
+      updatedAt: new Date().toISOString(),
+    }))
+  } catch (error) {
+    const detail = redactHostPaths(error instanceof Error ? error.message : String(error))
+    inboxWarning = ` (note: collaboration inbox update failed: ${detail})`
+  }
   const pair = dutyCorrectSentPair(entry.dutySessionId, roleLabel(entry.fromSeat), entry.fromSeat)
-  return { kind: 'success', text: t(pair.zh, pair.en) }
+  return { kind: 'success', text: `${t(pair.zh, pair.en)}${inboxWarning}` }
 }
 
 function commandArchive(command: CultivationCommandContext, tokens: readonly string[]): CultivationCommandResult {

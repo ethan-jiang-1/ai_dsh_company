@@ -44,6 +44,7 @@ interface HarnessOptions {
   readonly neverResolve?: boolean
   /** 指定第几次 startActivation 调用永不 resolve（模拟启动阶段取消）。 */
   readonly hangStartOnAttempt?: number
+  readonly startFactory?: () => Promise<{ childId: string; result: Promise<FakeResult> }>
   /** 公司语言选择器（BUG-715：诊断随语言）。 */
   readonly language?: { readonly text: (zh: string, en: string) => string }
 }
@@ -62,6 +63,9 @@ async function harness(options: HarnessOptions): Promise<Harness> {
       })
       if (options.hangStartOnAttempt === calls.length) {
         return await new Promise<never>(() => {})
+      }
+      if (options.startFactory !== undefined) {
+        return await options.startFactory()
       }
       if (options.neverResolve === true) {
         return { childId: `child-${String(calls.length)}`, result: new Promise<never>(() => {}) }
@@ -405,5 +409,23 @@ describe('subagent_retry 诊断随公司语言（BUG-715）', () => {
     const errRes = await run(enErr, true)
     expect(String(errRes.diagnostic)).toContain('<host-path>')
     expect(String(errRes.diagnostic)).not.toContain('alice')
+  })
+})
+
+// 负例留证 2026-12-23：BUG-1020 —— startActivation 在途时 abort 未挂补偿 interrupt，晚到 resolve 泄漏孤儿 child。
+describe('BUG-1020：startActivation 竞态 abort 补偿 interrupt', () => {
+  it('BUG-1020：延迟 resolve 的 startActivation 在调用中 abort 后仍触发 interrupt', async () => {
+    let resolveStart!: (act: { childId: string; result: Promise<FakeResult> }) => void
+    const startP = new Promise<{ childId: string; result: Promise<FakeResult> }>((resolve) => { resolveStart = resolve })
+    const h = await harness({ preset: 'vp-eng', results: [], startFactory: () => startP })
+    const ctrl = new AbortController()
+    const pending = run(h, true, ctrl.signal)
+    for (let i = 0; i < 50 && h.calls.length === 0; i += 1) await new Promise(resolve => setTimeout(resolve, 2))
+    ctrl.abort(new Error('cancel mid-start'))
+    const res = await pending
+    expect(res.stopReason).toBe('aborted')
+    resolveStart({ childId: 'late-orphan-child', result: Promise.resolve(completed('late')) })
+    await new Promise(resolve => setTimeout(resolve, 20))
+    expect(h.interrupts.some(item => item.childId === 'late-orphan-child')).toBe(true)
   })
 })

@@ -318,3 +318,20 @@ describe('BUG-983：workflowRunRows 工具名过滤、移除失败回退与 abor
     }])
   })
 })
+
+// 负例留证 2026-12-23：BUG-1021 —— 显式 start.callId 未命中时回退 eligible[0] 串用旧 call；run-end 为 timeout 误报 lost。
+describe('BUG-1021：显式 callId 禁回退与非枚举终态不误报 lost', () => {
+  it('BUG-1021：显式 callId 未命中时不盗用更早同名 call 的 background/jobId；timeout 终态不报 lost', () => {
+    const rows = workflowRunRows([
+      { type: 'tool/call', seq: 0, data: { callId: 'c-old', name: 'workflow', arguments: { script: 'x', meta: { name: 'wf' }, run_in_background: true } } },
+      { type: 'tool/result', seq: 1, data: { message: { toolCallId: 'c-old', content: [{ type: 'text', text: 'started in the background as job job-old' }] } } },
+      { type: 'tool-workflow/run-start', seq: 2, data: { runId: 'r-new', name: 'wf', callId: 'c-missing' } },
+      { type: 'tool-workflow/run-end', seq: 3, data: { runId: 'r-new', stopReason: 'timeout' } },
+    ])
+    const row = rows.find(item => item.runId === 'r-new')
+    expect(row).toBeDefined()
+    expect(row?.jobId).toBeUndefined()
+    expect(row?.background).toBe(false)
+    expect(row?.status).not.toBe('lost')
+  })
+})

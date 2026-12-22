@@ -236,8 +236,9 @@ function promoteBackgroundWorkflows(
   bgRunId: string | undefined,
 ): readonly string[] {
   const wfEntries = activeDelegationIds.filter(entry => entry.startsWith('wf:'))
-  // BUG-981：缺 bgRunId 时仅在唯一候选 wf:* 下升级，绝不把并发前台 workflow 批量升为 bgwf:*。
-  if (bgRunId === undefined && wfEntries.length !== 1) return activeDelegationIds
+  // BUG-981 / BUG-1003：若 bgRunId 已知仅升级目标 runId；若上游未带 runId/callId（real DSH seam），
+  // 当且仅当确有已确认后台 tool/result 到达时，保留当前尚未 run-end 的 wf:* 直至其各自 run-end（防并发场景 turn/end 全清）。
+  if (bgRunId === undefined && wfEntries.length === 0) return activeDelegationIds
   const next = activeDelegationIds.map((entry) => {
     if (!entry.startsWith('wf:')) return entry
     const runId = entry.slice('wf:'.length)
@@ -450,7 +451,6 @@ export const companySessionPulseDefinition = {
         const hadPendingDelegation = state.activeDelegationIds.includes(callKey)
         const pendingMeta = state.pendingCalls[callId]
         const nextPendingCalls = removePendingCall(state.pendingCalls, callId)
-        const wasBgCall = state.bgCallIds.includes(callId)
         const nextBgCalls = removeId(state.bgCallIds, callId)
         let nextDelegations = removeId(state.activeDelegationIds, callKey)
         let nextDelegationCount = state.delegationCount
@@ -504,9 +504,9 @@ export const companySessionPulseDefinition = {
             })
           }
           const bgRes = backgroundWorkflowResult(event.data)
-          if (wasBgCall || bgRes !== null) {
-            // BUG-525：已确认后台启动的 workflow 升级为 bgwf:<runId>，跨 turn/end 存活至 run-end。
-            nextDelegations = promoteBackgroundWorkflows(nextDelegations, bgRes?.runId)
+          if (bgRes !== null) {
+            // BUG-525 / BUG-1003：仅当 tool/result 确认后台启动时才升级 wf:* 为 bgwf:*，跨 turn/end 存活至 run-end。
+            nextDelegations = promoteBackgroundWorkflows(nextDelegations, bgRes.runId)
           }
           if (childId === '' && rawMemberId === '' && pendingMeta !== undefined && pendingMeta.toolName !== 'workflow') {
             // BUG-980：attempts >= 1 的 subagent_retry 若 exhausted 或 stopReason 非 completed，记为 failed 而非 done。
@@ -554,9 +554,17 @@ export const companySessionPulseDefinition = {
         const label = compactSeatLabel(event.data?.label)
         const inferredRole = normalizeSeatRoleId(childName) ?? normalizeSeatRoleId(label)
         const existingSeat = state.seats.find(seat => seat.id === childId || seat.childSessionId === childId)
+        // BUG-456 / BUG-1018：若 workflow 已在跑且本条 subagent/catalog 无显式独立身份（或已归属 workflowChildren），
+        //   不重复计次也不残留 child:*；同时避免 bgwf 活跃时误吞带显式 name + continuable 模式的独立子会话。
+        const hasWorkflowChild = state.workflowChildren.some(entry => entry.childId === childId)
+        const isStandaloneNamedChild = !hasWorkflowChild
+          && !hasPendingCall(state.activeDelegationIds)
+          && !state.activeDelegationIds.some(entry => entry.startsWith('wf:'))
+          && childName !== ''
+          && mode === 'continuable'
         const isOwnedElsewhere = hasPendingCall(state.activeDelegationIds)
-          || hasActiveWorkflow(state.activeDelegationIds)
-          || state.workflowChildren.some(entry => entry.childId === childId)
+          || (hasActiveWorkflow(state.activeDelegationIds) && !isStandaloneNamedChild)
+          || hasWorkflowChild
         // BUG-456 / BUG-525：workflow 内部或 pending call 派发的 subagent/catalog 不得重复计次或残留 child:*；
         // 但真 DSH 顺序中 subagent/catalog 在 tool/result 或 agent-start 之前到达：
         // - 先记录 v3 `name → childId` 映射与有界 catalogMeta 供后续 tool/result / agent-start 消费；
@@ -921,9 +929,16 @@ export const companySessionPulseDefinition = {
           : 'done'
         const nextSeats = state.seats.map((seat) => {
           if (seat.status !== 'running') return seat
+          // BUG-1018：同时检查 seat.id 与 seat.childSessionId，防 ID 不等时 turn/end 误结案在途子席位。
+          const childSid = seat.childSessionId
           const stillActive = nextDelegations.includes(`child:${seat.id}`)
             || nextDelegations.includes(`member:${seat.id}`)
             || liveBgChildren.has(seat.id)
+            || (childSid !== undefined && (
+              nextDelegations.includes(`child:${childSid}`)
+              || nextDelegations.includes(`member:${childSid}`)
+              || liveBgChildren.has(childSid)
+            ))
           if (stillActive) return seat
           return { ...seat, status: turnEndSeatStatus }
         })

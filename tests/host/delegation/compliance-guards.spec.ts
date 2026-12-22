@@ -1860,3 +1860,29 @@ describe('BUG-1009：祖先目录含 .dsh-company/deliverables/ 时仍拦截内�
     }
   })
 })
+
+// 负例留证 2026-12-23：BUG-1008 & BUG-1010 —— vp-eng.lead/ceo/helper/ceo.assistant/cfo(1) 绕过防冒充；
+//   非角色名 ceo 子会话回退 effectiveRole='ceo' 绕过 final.md 锁。
+describe('BUG-1008/1010：分隔符归一化防冒充与非角色名 ceo 子会话禁写 final.md', () => {
+  it('BUG-1008：vp-eng.lead / ceo/helper / ceo.assistant / cfo(1) 均被防冒充守卫拦截', () => {
+    const base = { ctx: new Context(), session: { header: {} } }
+    expect(evaluateCompanyComplianceGuard('vp-eng', { name: 'subagent', arguments: { name: 'vp-eng.lead' }, agent: base })).toBeDefined()
+    expect(evaluateCompanyComplianceGuard('vp-sales', { name: 'subagent', arguments: { name: 'ceo/helper' }, agent: base })).toBeDefined()
+    expect(evaluateCompanyComplianceGuard('cfo', { name: 'subagent', arguments: { name: 'ceo.assistant' }, agent: base })).toBeDefined()
+    expect(evaluateCompanyComplianceGuard('cmo', { name: 'subagent', arguments: { name: 'cfo(1)' }, agent: base })).toBeDefined()
+  })
+
+  it('BUG-1010：ceo preset 且非角色名的子会话写 final.md 与 drafts/ceo.md 被拒', () => {
+    const base = { ctx: new Context(), session: { header: { cwd: '/ws' } } }
+    expect(evaluateCompanyComplianceGuard('ceo', {
+      name: 'write',
+      arguments: { file_path: '/ws/.dsh-company/deliverables/m1/final.md', content: '# f' },
+      agent: base,
+    }, { isChild: true, agentName: 'research-helper', fileExists: () => true })).toBeDefined()
+    expect(evaluateCompanyComplianceGuard('ceo', {
+      name: 'write',
+      arguments: { file_path: '/ws/.dsh-company/deliverables/m1/drafts/ceo.md', content: '# c' },
+      agent: base,
+    }, { isChild: true, agentName: 'research-helper', fileExists: () => true })).toBeDefined()
+  })
+})

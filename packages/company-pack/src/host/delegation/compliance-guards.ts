@@ -186,10 +186,11 @@ function resolveLiveAgentCwd(agent: AgentLike | undefined, hostCtx?: Context): s
 
 function canonicalRoleName(raw: string | undefined): string | undefined {
   if (typeof raw !== 'string') return undefined
-  // BUG-700 复核：全角/零宽/双向控制/组合重音字符是上游 name 校验放行的旁路，先过单源规范化再匹配。
-  const key = canonicalizeGuardToken(raw).replace(/[.\u3002]/g, '').trim().toLowerCase()
-  if (key in ROLE_ALIASES) return ROLE_ALIASES[key]
-  const compact = key.replace(/[\s_]+/g, '-')
+  // BUG-700 / BUG-1008：先过单源规范化，再将分隔符（./()[] 等）统一折叠到 '-'，防 vp-eng.lead/ceo/helper/cfo(1) 绕过。
+  const key = canonicalizeGuardToken(raw).trim().toLowerCase()
+  const keyNoDot = key.replace(/[.\u3002]/g, '')
+  if (keyNoDot in ROLE_ALIASES) return ROLE_ALIASES[keyNoDot]
+  const compact = key.replace(/[\s_.\u3002/\\()[\]{},;#=!@%^&*+~'"<>?|]+/g, '-').replace(/^-+|-+$/g, '')
   if (compact in ROLE_ALIASES) return ROLE_ALIASES[compact]
   for (const [token, roleId] of Object.entries(ROLE_ALIASES)) {
     if (token.length >= 3 && (compact.startsWith(`${token}-`) || compact.startsWith(`${token}:`))) {
@@ -593,7 +594,9 @@ export function evaluateCompanyComplianceGuard(
   // Non-company presets (e.g. `standard` or third-party) must never be blocked by company deliverable/roster guards.
   if (!isCompanyScopedPreset(preset)) return undefined
   const namedChildRole = deps.isChild === true && preset === 'ceo' ? canonicalRoleName(deps.agentName) : undefined
-  const effectiveRole = namedChildRole ?? preset
+  // BUG-1010：ceo preset 的非角色名子会话不得回退为 'ceo' 获得 final.md / drafts/ceo.md 独占写权。
+  const isUnnamedCeoChild = deps.isChild === true && preset === 'ceo' && namedChildRole === undefined
+  const effectiveRole = namedChildRole ?? (isUnnamedCeoChild ? 'ceo-child' : preset)
   const cwd = deps.cwd ?? resolveLiveAgentCwd(exec.agent)
   const mrdExists = deps.fileExists ?? isRegularNonSymlinkFile
 
@@ -616,7 +619,7 @@ export function evaluateCompanyComplianceGuard(
 
         if (target.draftFile !== undefined) {
           const owner = draftOwnerOf(target.draftFile)
-          const knownActor = COMPANY_ROLE_SET.has(effectiveRole) || isSupportPreset(effectiveRole)
+          const knownActor = COMPANY_ROLE_SET.has(effectiveRole) || isSupportPreset(effectiveRole) || isUnnamedCeoChild
           if (owner !== undefined && knownActor) {
             const permittedProducer = target.draftFile === 'prd.md' && effectiveRole === 'quality-loop-producer'
             if (effectiveRole !== owner && !permittedProducer) {
@@ -688,17 +691,18 @@ export function evaluateCompanyComplianceGuard(
   }
 
   // BUG-700 / BUG-825：通用委托通道与具名 support 通道（quality_loop_produce/verify）均禁冒名公司职能。
-  if (isCompanyScopedPreset(effectiveRole) && (GENERIC_SPAWN_TOOLS.has(exec.name) || NAMED_SUPPORT_SPAWN_TOOLS.has(exec.name))) {
+  const isSpawnChannel = GENERIC_SPAWN_TOOLS.has(exec.name) || NAMED_SUPPORT_SPAWN_TOOLS.has(exec.name)
+  if ((isCompanyScopedPreset(effectiveRole) || isUnnamedCeoChild) && isSpawnChannel) {
     const rawName = extractSpawnName(exec.arguments)
     if (rawName === undefined) return undefined
     const exactKey = canonicalizeGuardToken(rawName).trim().toLowerCase().replace(/[\s_]+/g, '-')
     const matchedRole = canonicalRoleName(rawName)
     if (effectiveRole === 'vp-eng') {
-      // BUG-978：vp-eng 委派子代理不得使用 vp-eng 自身别名/标点/lead（vp-engineering、vp-eng.、研发总监、vp-eng-lead），
+      // BUG-978 / BUG-1008：vp-eng 委派子代理不得使用 vp-eng 自身别名/标点/lead（含 vp-eng.lead），
       // 仅豁免纯数字工程分叉命名（如 vp-eng-1）。
       const strippedKey = exactKey.replace(/[.\u3002]+$/gu, '')
       const isNumericWorkerFork = /^vp[\s_-]*eng[\s_-]*\d+$/i.test(strippedKey)
-      const isVpEngLead = /^vp[\s_-]*eng[\s_-]+lead$/i.test(strippedKey)
+      const isVpEngLead = /^vp[\s_.-]*eng[\s_.-]+lead$/i.test(exactKey)
       if ((matchedRole !== undefined && !isNumericWorkerFork) || isVpEngLead) {
         return `VP-Eng subagents are engineering workers, not company functions ("${rawName}"). Use named delegation (e.g. "vp_cmo") for cross-function artifacts.`
       }

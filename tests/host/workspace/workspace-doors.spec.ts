@@ -339,4 +339,31 @@ describe('workspace_doors 未设置与同名 preset 可区分（BUG-369）', () 
       rows: [{ preset: 'ceo', sessionCount: 1, duplicateWarning: false }],
     })
   })
+
+  // 负例留证 2026-12-23：BUG-1022 —— 冷水合 await observeSession 返回后未复检 removedIds/doorFacts，复活已删会话。
+  it('BUG-1022：冷水合期间会话被删除或变为 running:true 时，不得被旧水合结果复活或覆写', async () => {
+    let releaseHydration!: (obs: {
+      header: { id: string; cwd: string; origin: string; agentPreset: string }
+      events: unknown[]
+      projections: { values: { agentPreset: string } }
+      [Symbol.dispose]: () => void
+    }) => void
+    const { ctx, emit, tools } = fakeCtx()
+    ctx.provide('sessionQuery', {
+      listSessions: async () => [{ header: { id: 'ghost-1', cwd: '/ws/race', origin: 'human', agentPreset: 'ceo' } }],
+      observeSession: async () => new Promise((resolve) => { releaseHydration = resolve }),
+    })
+    registerWorkspaceDoors(ctx)
+    const call = tools[0]!.execute({}, execFor('/ws/race'))
+    await new Promise(resolve => setImmediate(resolve))
+    emit('api-session/removed', 'ghost-1')
+    releaseHydration({
+      header: { id: 'ghost-1', cwd: '/ws/race', origin: 'human', agentPreset: 'ceo' },
+      events: [],
+      projections: { values: { agentPreset: 'ceo' } },
+      [Symbol.dispose]: () => {},
+    })
+    const res = await call as { hasDuplicate: boolean; rows: Array<{ sessionCount: number }> }
+    expect(res.rows).toEqual([])
+  })
 })

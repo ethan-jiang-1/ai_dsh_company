@@ -933,6 +933,69 @@ describe('BUG-980 & BUG-981 & BUG-982：retry 失败终态、bgwf 隔离与 sign
     expect(state.workflowChildren).toEqual([])
   })
 
+  // 负例留证 2026-12-23：BUG-1003 & BUG-1018 —— 并发后台工作流在无 callId 的 run-start 下被 turn/end 清零；
+  //   bgwf 活跃时吞掉独立 subagent/catalog 且 turn/end 只查 seat.id 忽略 childSessionId。
+  it('BUG-1003：1 前台 + 1 后台（无 callId 的 run-start）且已确认 bg tool/result 时，turn/end 保留未结束工作流', () => {
+    let state = companySessionPulseDefinition.init()
+    state = companySessionPulseDefinition.apply(state, {
+      type: 'tool/call', data: { callId: 'c-fg', name: 'workflow', arguments: JSON.stringify({}) },
+    })
+    state = companySessionPulseDefinition.apply(state, {
+      type: 'tool/call', data: { callId: 'c-bg', name: 'workflow', arguments: JSON.stringify({ run_in_background: true }) },
+    })
+    state = companySessionPulseDefinition.apply(state, {
+      type: 'tool-workflow/run-start', data: { runId: 'r_fg', name: 'fg' },
+    })
+    state = companySessionPulseDefinition.apply(state, {
+      type: 'tool-workflow/run-start', data: { runId: 'r_bg', name: 'bg' },
+    })
+    state = companySessionPulseDefinition.apply(state, {
+      type: 'tool-workflow/agent-start', data: { runId: 'r_bg', childId: 'child-bg', seq: 1 },
+    })
+    state = companySessionPulseDefinition.apply(state, {
+      type: 'tool/result',
+      data: { message: { toolCallId: 'c-bg', content: [{ type: 'text', text: 'started in the background as job job-1' }] } },
+    })
+    state = companySessionPulseDefinition.apply(state, {
+      type: 'tool-workflow/run-end', data: { runId: 'r_fg', stopReason: 'completed' },
+    })
+    state = companySessionPulseDefinition.apply(state, {
+      type: 'turn/end', data: { reason: { kind: 'completed' } },
+    })
+    expect(state.activeDelegationIds).toContain('bgwf:r_bg')
+    expect(state.workflowChildren.some(entry => entry.childId === 'child-bg')).toBe(true)
+  })
+
+  it('BUG-1018：bgwf 活跃时独立 subagent/catalog 正常计数；turn/end 同时查 seat.childSessionId 不误结案', () => {
+    let state = companySessionPulseDefinition.init()
+    state = companySessionPulseDefinition.apply(state, {
+      type: 'tool/call', data: { callId: 'c-bg', name: 'workflow', arguments: JSON.stringify({ run_in_background: true }) },
+    })
+    state = companySessionPulseDefinition.apply(state, {
+      type: 'tool-workflow/run-start', data: { runId: 'r_bg', name: 'bg' },
+    })
+    state = companySessionPulseDefinition.apply(state, {
+      type: 'tool-workflow/agent-start', data: { runId: 'r_bg', childId: 'child-bg', seq: 1 },
+    })
+    state = companySessionPulseDefinition.apply(state, {
+      type: 'tool/result',
+      data: { message: { toolCallId: 'c-bg', content: [{ type: 'text', text: 'started in the background as job job-1' }] } },
+    })
+    state = companySessionPulseDefinition.apply(state, {
+      type: 'subagent/catalog', data: { childId: 'solo-child', name: 'cfo', mode: 'continuable' },
+    })
+    expect(state.activeDelegationIds).toContain('child:solo-child')
+    // Simulate a seat whose logical id differs from its childSessionId
+    state = {
+      ...state,
+      seats: [...state.seats, { id: 'call-seat', childSessionId: 'child-bg', status: 'running', mode: 'continuable' }],
+    }
+    state = companySessionPulseDefinition.apply(state, {
+      type: 'turn/end', data: { reason: { kind: 'completed' } },
+    })
+    expect(state.seats.find(seat => seat.id === 'call-seat')?.status).toBe('running')
+  })
+
   it('BUG-982：重复 approval/asked 不虚增 signoffCount，denied 回退计数，普通 bash 拒绝不误减正式签核', () => {
     let state = companySessionPulseDefinition.init()
     const asked = { type: 'approval/asked', data: { id: 'a1', toolName: 'request_signoff' } }

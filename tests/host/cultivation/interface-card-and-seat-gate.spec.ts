@@ -351,4 +351,35 @@ describe('2B-1 host seat gate + /cultivation share + interface.md', () => {
     expect(payload).toMatchObject({ dutySessionId: 'duty-x-g1', consultId: 'consult-new' })
   })
 
+  // 负例留证 2026-12-23：BUG-1019 —— commandDutyCorrect 在 Hub 通知已发出后裸调 updateCollaborationInbox，坏收件箱下抛未捕获 Error。
+  it('BUG-1019：损坏收件箱下 duty-correct 主副作用完成后不抛未捕获 Error，返回可读告警', async () => {
+    const { workspace, methodsRoot } = setup({ multiNode: true, self: 'cfo' })
+    const commands = new Map<string, CommandDef>()
+    const ctx = new Context()
+    Object.assign(ctx, {
+      tools: { register: () => () => {} },
+      commands: { register: (def: CommandDef) => { commands.set(def.name, def); return () => {} } },
+    })
+    registerCultivation(ctx, {
+      cultivationRoot: methodsRoot,
+      hubCollaboration: {
+        self: 'cfo', hubUrl: 'http://127.0.0.1:4100', hubToken: 't',
+        fetchImpl: async () => {
+          // Simulate inbox corruption right as the Hub notice succeeds (before post-commit inbox update)
+          writeFileSync(join(workspace, '.dsh-company', 'collaboration-inbox.json'), '{not-json')
+          return new Response(JSON.stringify({ ok: true, message: { id: 'n' } }), { status: 200 })
+        },
+      },
+    }, workspace, false)
+    updateCollaborationInbox(workspace, cur => upsertDutyAnsweredEntry(cur, {
+      consultId: 'consult-1019', dutySessionId: 'duty-x-g1', fromSeat: 'cmo', threadKey: 'thread-1019',
+      promptSummary: 'Q', replySummary: 'A', status: 'needs-owner', updatedAt: 't',
+    }))
+    const cmd = commands.get('cultivation')
+    if (cmd === undefined) throw new Error('cultivation command not registered')
+    const run = makeRunner(cmd, workspace)
+    const res = await run('cfo', 'duty-correct consult-1019 :: fix')
+    expect(res.kind).toBe('success')
+    expect(res.text).toContain('collaboration inbox')
+  })
 })

@@ -24,7 +24,7 @@ import * as RepeatToolReminder from '@deepseek-ai/dsh-repeat-tool-reminder'
 import { ToolCallId, createUserMessage } from '@deepseek-ai/dsh-llm'
 import { scopeTarget } from '@deepseek-ai/dsh-scope'
 import { registerToolOutputSanitizer } from '../../../packages/company-pack/src/host/fs/tool-output-sanitizer.ts'
-import { isExemptReadOrPollTool, registerNoProgressGate } from '../../../packages/company-pack/src/host/delegation/no-progress-gate.ts'
+import { canonicalJson, isExemptReadOrPollTool, registerNoProgressGate } from '../../../packages/company-pack/src/host/delegation/no-progress-gate.ts'
 import type { NoProgressTrace } from '../../../packages/company-pack/src/host/logging/host-observability.ts'
 
 const disposers: Array<() => Promise<void> | void> = []
@@ -478,5 +478,32 @@ describe('Wave 2 Slice 3: progress-based no-progress-gate', () => {
     }
     expect(noProgressTraces(duty)).toHaveLength(0)
     expect((await dispatchPreStep(host.ctx, duty, null, 2)).kind).toBe('enter')
+  })
+
+  // 负例留证 2026-12-23：BUG-1017 —— canonicalJson 遇 BigInt/循环引用抛 TypeError 且碰撞 Date/Error/NaN/Infinity。
+  it('BUG-1017：含 BigInt、循环引用、抛错 getter 及不同 Date/Error/NaN/Infinity/Map/Set 时不抛错且签名互异', () => {
+    const cyclic: { big: bigint; self?: unknown } = { big: 42n }
+    cyclic.self = cyclic
+    const throwingObj = Object.defineProperty({}, 'boom', {
+      enumerable: true,
+      get() { throw new Error('getter boom') },
+    })
+    const sigs = [
+      canonicalJson(new Date('2026-01-01T00:00:00Z')),
+      canonicalJson(new Date('2026-01-02T00:00:00Z')),
+      canonicalJson(new Error('err-a')),
+      canonicalJson(new Error('err-b')),
+      canonicalJson(Number.NaN),
+      canonicalJson(Number.POSITIVE_INFINITY),
+      canonicalJson(Number.NEGATIVE_INFINITY),
+      canonicalJson(new Map([['a', 1]])),
+      canonicalJson(new Map([['a', 2]])),
+      canonicalJson(new Set([1])),
+      canonicalJson(new Set([2])),
+      canonicalJson(cyclic),
+      canonicalJson(throwingObj),
+    ]
+    expect(new Set(sigs).size).toBe(sigs.length)
+    expect(canonicalJson(Object.assign(Object.create(null) as Record<string, unknown>, { b: 1, a: 2 }))).toBe('{"a":2,"b":1}')
   })
 })
