@@ -84,7 +84,7 @@ import type { InlineCoachingRequest } from './inline-coaching-overlay.tsx'
 import { useViewerSeats, type ViewerSeatsStore } from '../contract/viewer-seats.ts'
 import type { CultivationContextSources } from '../contract/cultivation-context-data.ts'
 import {
-  useCultivationFeedback,
+  useCultivationFeedbackState,
   useCultivationPanelData,
   useCultivationRecordSummaries,
   workspaceLabelOf,
@@ -505,7 +505,8 @@ function HqCultivationWorkshop({
   const effectiveSessionId = (mainSessionId ?? 'hq-none') as SessionId
   // BUG-453：无公司主会话时不传假 'hq-none' ID 触发后端 read/follow RPC 与轮询。
   const panelData = useCultivationPanelData(cultivationFiles, effectiveSessionId, { enabled: hasMainSession })
-  const feedback = useCultivationFeedback(followEvents, effectiveSessionId, hasMainSession)
+  const feedbackState = useCultivationFeedbackState(followEvents, effectiveSessionId, hasMainSession)
+  const feedback = feedbackState.items
   const scopedSources = useMemo(() => contextSources(effectiveSessionId), [contextSources, effectiveSessionId])
 
   const [localRole, setLocalRole] = useState<RoleId | null>(null)
@@ -772,7 +773,7 @@ function HqCultivationWorkshop({
               brokenRecords={panelData.brokenRecords}
               unexpandedRecords={panelData.unexpandedRecords}
               feedback={feedback}
-              feedbackReachable
+              feedbackReachable={feedbackState.reachable}
               actions={actions}
               onRefresh={panelData.refresh}
               contextSources={scopedSources}

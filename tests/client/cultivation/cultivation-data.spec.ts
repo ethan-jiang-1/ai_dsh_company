@@ -14,7 +14,7 @@ import { Context } from '@deepseek-ai/cordis'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { RemoteError, TestRemote } from '@deepseek-ai/dsh-client-test-runtime'
 import { CULTIVATION_CHANGED_EVENT } from '../../../packages/company-pack/src/client/contract/cultivation-actions.ts'
-import { FULL_RECORD_LIMIT, makeCultivationFiles, textOrNull, useCultivationFeedback, useCultivationPanelData,
+import { FULL_RECORD_LIMIT, makeCultivationFiles, textOrNull, useCultivationFeedback, useCultivationFeedbackState, useCultivationPanelData,
   useCultivationRecordSummaries, type CultivationPanelData,
   workspaceLabelOf,
 } from '../../../packages/company-pack/src/client/contract/cultivation-data.ts'
@@ -855,6 +855,39 @@ describe('useCultivationFeedback 的缺席与禁用（降级不写 null 态）',
     expect(absent).toBeNull()
     expect(disabled).toBeNull()
     expect(subscribed).toBe(0)
+    await act(async () => { root.unmount() })
+    container.remove()
+  })
+
+  // 负例留证 2026-12-22：BUG-962 —— useCultivationFeedbackState 首连失败保持 reachable=true 致永久加载；重连 history 重复追加。
+  it('BUG-962：首连抛错置 reachable=false；重连 history 帧替换旧缓冲', async () => {
+    const failFollow = async function* (): AsyncGenerator<{ readonly kind: 'history'; readonly events: readonly unknown[] }> {
+      throw new Error('offline')
+    }
+    let state: { readonly items: readonly unknown[] | null; readonly reachable: boolean } | undefined
+    function FailProbe(): null {
+      state = useCultivationFeedbackState(failFollow, sid('s-fail'), true)
+      return null
+    }
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    await act(async () => { root.render(createElement(FailProbe)) })
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)) })
+    expect(state?.reachable).toBe(false)
+    expect(state?.items).toBeNull()
+
+    const dupHistoryFollow = async function* () {
+      yield { kind: 'history' as const, events: [{ type: 'feedback/message-put', data: { item: { messageId: 'm1', rating: 'positive', updatedAt: 10 } } }] }
+      yield { kind: 'history' as const, events: [{ type: 'feedback/message-put', data: { item: { messageId: 'm2', rating: 'negative', updatedAt: 20 } } }] }
+    }
+    function DupProbe(): null {
+      state = useCultivationFeedbackState(dupHistoryFollow, sid('s-dup'), true)
+      return null
+    }
+    await act(async () => { root.render(createElement(DupProbe)) })
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)) })
+    expect(state?.items?.length).toBe(1)
     await act(async () => { root.unmount() })
     container.remove()
   })

@@ -22,6 +22,7 @@ import { clipExcerpt, encodeContextToken, secretLikeFindings, type CultivationCo
 import {
   correctLine,
   cultivationCopyFor,
+  renderThrown,
   resolveDraftProblem,
   suggestLine,
   useCultivationLanguage,
@@ -87,12 +88,18 @@ const cardFromSession = (row: ContextSessionRow, text: string, turn: number | un
   }
 }
 
-const cardFromDeliverable = (row: ContextDeliverableRow): ComposeContextCard => ({
-  ref: { kind: 'deliverable', ref: row.path, label: row.slug },
-  title: row.slug,
-  subtitle: row.result,
-  excerpt: row.summary,
-})
+const clipContextLabel = (raw: string): string =>
+  [...raw.replace(/[\u0000-\u001f\u007f]/gu, ' ')].slice(0, 200).join('').trim()
+
+const cardFromDeliverable = (row: ContextDeliverableRow): ComposeContextCard => {
+  const safeLabel = clipContextLabel(row.slug)
+  return {
+    ref: { kind: 'deliverable', ref: row.path, ...(safeLabel === '' ? {} : { label: safeLabel }) },
+    title: row.slug,
+    subtitle: row.result,
+    excerpt: row.summary,
+  }
+}
 
 /**
  * 创作入手处（单表单：工作 → 下次做法 → 目标角色 → 可选补充/背景 → 预览 → 提交）。
@@ -202,12 +209,13 @@ export function CultivationCompose(props: CultivationComposeProps) {
       if (intent.filePath !== undefined) {
         const relPath = extractDeliverableRelativePath(intent.filePath)
         const slug = extractDeliverableTarget(intent.filePath) ?? intent.filePath
+        const safeLabel = clipContextLabel(slug)
         setContextStatus('idle')
         setContextProblem(null)
         setContext(relPath === null
           ? null
           : {
-            ref: { kind: 'deliverable', ref: relPath, label: slug },
+            ref: { kind: 'deliverable', ref: relPath, ...(safeLabel === '' ? {} : { label: safeLabel }) },
             title: slug,
             excerpt: relPath,
           })
@@ -371,11 +379,14 @@ export function CultivationCompose(props: CultivationComposeProps) {
     let result: ActionOutcome
     try {
       result = await props.actions.run(draft.line)
+    } catch (error) {
+      // BUG-958：保证 setPending(false) 在 finally 内执行并兜底异常，避免表单永久卡死在「处理中…」。
+      result = { ok: false, text: renderThrown(error, lang) }
     } finally {
       submittingRef.current = false
+      if (mountedRef.current) setPending(false)
     }
     if (!mountedRef.current) return
-    setPending(false)
     setOutcome(result)
     if (!result.ok) return
     const savedId = extractSubmittedRecordId(result.text)

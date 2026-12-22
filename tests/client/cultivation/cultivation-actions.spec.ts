@@ -297,3 +297,27 @@ describe('划选培养的命令会话归并（BUG-691）', () => {
     expect(calls[0]?.line).toContain('/cultivation enact cfo')
   })
 })
+
+// 负例留证 2026-12-22：BUG-956 —— clipCoachingScene 劈裂代理对抛 URIError。
+// 负例留证 2026-12-22：BUG-960 —— 客户端漏校 16000 字 body 上限。
+// 负例留证 2026-12-22：BUG-961 —— rejectLine 保留裸 \r；contextToken 可注入额外 flag。
+describe('培养命令构建往返守卫（BUG-956 / BUG-960 / BUG-961）', () => {
+  it('BUG-956：孤立代理对不抛 URIError', () => {
+    const split = `${'a'.repeat(1999)}👍${'b'.repeat(10)}`.slice(0, 2000)
+    expect(() => enactLine('vp-eng', 'do x', '', undefined, split, 'zh')).not.toThrow()
+    expect(enactLine('vp-eng', 'do x', '', undefined, split, 'zh').ok).toBe(true)
+  })
+
+  it('BUG-960：body 超过 16000 字被客户端拒绝', () => {
+    const huge = 'x'.repeat(16_001)
+    expect(correctLine('do x', huge).ok).toBe(false)
+    expect(enactLine('vp-eng', 'do x', huge).ok).toBe(false)
+    expect(suggestLine('cfo', 'do x', huge, 'ceo').ok).toBe(false)
+  })
+
+  it('BUG-961：rejectLine 压平裸 CR；contextToken 拒绝含空白/走私参数', () => {
+    expect(rejectLine('r1', 'line1\rline2')).toEqual({ ok: true, line: '/cultivation reject r1 :: line1 line2' })
+    expect(correctLine('real', 'body', 'tok --work=injected').ok).toBe(false)
+    expect(enactLine('vp-eng', 'real', '', 'tok --work=injected').ok).toBe(false)
+  })
+})

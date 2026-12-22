@@ -537,31 +537,53 @@ export type CultivationFollowEvents = (
  * 本会话赞/踩（feedback 读模型半边）：历史快照折当前态、实时追加重折；注入缺席或首连
  * 失败给 null（块内降级文案，不影响 journal/记录面）。
  */
-export function useCultivationFeedback(
+export interface CultivationFeedbackState {
+  readonly items: readonly FeedbackItem[] | null
+  readonly reachable: boolean
+}
+
+/** 含可达性信号的赞/踩读模型（BUG-962：首连失败或零帧断开时置 reachable=false，不永久加载）。 */
+export function useCultivationFeedbackState(
   followEvents: CultivationFollowEvents | undefined,
   sessionId: SessionId,
   enabled = true,
-): readonly FeedbackItem[] | null {
-  const [feedback, setFeedback] = useState<readonly FeedbackItem[] | null>(null)
+): CultivationFeedbackState {
+  const [state, setState] = useState<CultivationFeedbackState>({ items: null, reachable: true })
   useEffect(() => {
-    setFeedback(null)
+    setState({ items: null, reachable: true })
     if (!enabled || followEvents === undefined) return
     const controller = new AbortController()
     const consume = async (): Promise<void> => {
       const events: unknown[] = []
+      let receivedAny = false
       try {
         for await (const frame of followEvents(sessionId, controller.signal)) {
-          if (frame.kind === 'history') events.push(...frame.events)
-          else events.push(frame.event)
+          receivedAny = true
+          // BUG-962：重连 history 帧应替换旧缓冲，避免赞/踩事件重复追加。
+          if (frame.kind === 'history') {
+            events.length = 0
+            events.push(...frame.events)
+          } else {
+            events.push(frame.event)
+          }
           if (controller.signal.aborted) return
-          setFeedback([...feedbackItems(events)])
+          setState({ items: [...feedbackItems(events)], reachable: true })
         }
+        if (!controller.signal.aborted && !receivedAny) setState({ items: null, reachable: false })
       } catch {
-        // intentional-fallback: 流断开：已收到过帧则保持最后已知态；一帧未收（首连失败）保持 null——块内降级。
+        if (!controller.signal.aborted && !receivedAny) setState({ items: null, reachable: false })
       }
     }
     void consume()
     return () => { controller.abort() }
   }, [enabled, sessionId, followEvents])
-  return feedback
+  return state
+}
+
+export function useCultivationFeedback(
+  followEvents: CultivationFollowEvents | undefined,
+  sessionId: SessionId,
+  enabled = true,
+): readonly FeedbackItem[] | null {
+  return useCultivationFeedbackState(followEvents, sessionId, enabled).items
 }

@@ -145,9 +145,30 @@ function escapeLeadingFlags(trimmedExpectation: string): string {
     : trimmedExpectation
 }
 
-/** 拒绝理由压成一行（host 只取首行，多行理由会被截断——这里替它压平）。 */
+const BODY_MAX_CHARS = 16_000
+
+/** 按码点裁剪孤立 UTF-16 代理项，防止 encodeURIComponent 抛 URIError（BUG-956）。 */
+function encodeWorkFlag(workText: string): string {
+  const safe = workText.replace(/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g, '')
+  return `--work=${encodeURIComponent(safe)}`
+}
+
+/** 拒绝含空白或控制字符的 contextToken，防参数走私（BUG-961）。 */
+function validateContextToken(
+  contextToken: string | undefined,
+  language: CultivationLanguage,
+): DraftResult | null {
+  if (contextToken === undefined) return null
+  if (contextToken === '' || /[\s\u0000-\u0008\u000e-\u001f\u007f]/.test(contextToken)) {
+    const msg = language === 'en' ? 'Invalid context token' : '背景引用令牌不合法'
+    return { ok: false, problem: { field: 'body', message: msg, code: 'bodyEmpty' } }
+  }
+  return null
+}
+
+/** 拒绝理由压成一行（host 只取首行，兼容 CRLF 与裸 CR，防粘连 BUG-961）。 */
 function flattenReason(reason: string): string {
-  return reason.split('\n').map(line => line.trim()).filter(line => line !== '').join(' ')
+  return reason.split(/\r\n|\r|\n/).map(line => line.trim()).filter(line => line !== '').join(' ')
 }
 
 /** `adopt <记录id>`：id 由读模型发下，可信。 */
@@ -216,6 +237,17 @@ function validateDraftInputs(
  * V6.5 Slice 4 · `enact <角色> [--context=…] [--work=…] <期望行为> [:: <正文>]`：
  * 单人董事长人侧一句话直立规矩给任意 6 高管（可选正文省略时 host 以期望句作正文）。
  */
+function validateBodyLimit(body: string, language: CultivationLanguage): DraftResult | null {
+  // BUG-960：与 host 16000 字 body 上限对齐，避免客户端放行后被 host 拒收。
+  if (body.trim().length > BODY_MAX_CHARS) {
+    const msg = language === 'en'
+      ? `Details must not exceed ${String(BODY_MAX_CHARS)} characters.`
+      : `补充说明不得超过 ${String(BODY_MAX_CHARS)} 字。`
+    return { ok: false, problem: { field: 'body', message: msg, code: 'workTooLong' } }
+  }
+  return null
+}
+
 export function enactLine(
   targetRole: string,
   expectation: string,
@@ -226,10 +258,14 @@ export function enactLine(
 ): DraftResult {
   const check = validateDraftInputs(targetRole, expectation, work, language)
   if (!check.ok) return check.draft
+  const ctxErr = validateContextToken(contextToken, language)
+  if (ctxErr !== null) return ctxErr
+  const bodyErr = validateBodyLimit(body, language)
+  if (bodyErr !== null) return bodyErr
   const { workText } = check
   const flags = [
     contextToken === undefined ? '' : `--context=${contextToken}`,
-    workText === '' ? '' : `--work=${encodeURIComponent(workText)}`,
+    workText === '' ? '' : encodeWorkFlag(workText),
   ].filter(flag => flag !== '').join(' ')
   const prefix = flags === '' ? '' : ` ${flags}`
   const trimmedBody = body.trim()
@@ -256,13 +292,17 @@ export function correctLine(
   const copy = cultivationCopyFor(language)
   const check = validateDraftInputs(undefined, expectation, work, language)
   if (!check.ok) return check.draft
+  const ctxErr = validateContextToken(contextToken, language)
+  if (ctxErr !== null) return ctxErr
+  const bodyErr = validateBodyLimit(body, language)
+  if (bodyErr !== null) return bodyErr
   const { workText } = check
   if (body.trim() === '' && contextToken === undefined && workText === '') {
     return { ok: false, problem: { field: 'body', message: copy.problemBodyEmpty, code: 'bodyEmpty' } }
   }
   const flags = [
     contextToken === undefined ? '' : `--context=${contextToken}`,
-    workText === '' ? '' : `--work=${encodeURIComponent(workText)}`,
+    workText === '' ? '' : encodeWorkFlag(workText),
   ].filter(flag => flag !== '').join(' ')
   const prefix = flags === '' ? '' : ` ${flags}`
   return { ok: true, line: `/cultivation correct${prefix} ${escapeLeadingFlags(expectation.trim())} :: ${body.trim()}` }

@@ -73,17 +73,32 @@ export function useCultivationBoard(props: CultivationBoardStateProps) {
   /** 每条记录背景卡的展开状态（每个记录独立）。 */
   const [expandedContexts, setExpandedContexts] = useState<Readonly<Record<string, boolean>>>({})
   /** 背景原文打开中的记录 id / 失败原话。 */
-  const [openingContextId, setOpeningContextId] = useState<string | null>(null)
+  const [openingContextIds, setOpeningContextIds] = useState<ReadonlySet<string>>(() => new Set())
   const [contextOutcomes, setContextOutcomes] = useState<Readonly<Record<string, string>>>({})
 
   const openContextOf = async (recordId: string, context: CultivationContext): Promise<void> => {
     if (props.openContext === undefined) return
-    setOpeningContextId(recordId)
+    const runScope = lastScopeRef.current
+    setOpeningContextIds(previous => new Set(previous).add(recordId))
     setContextOutcomes(previous => ({ ...previous, [recordId]: '' }))
-    const result = await props.openContext(context)
-    setOpeningContextId(null)
+    let result: { readonly ok: true } | { readonly ok: false; readonly problem: string }
+    try {
+      result = await props.openContext(context)
+    } catch (error) {
+      result = { ok: false, problem: copy.unexpected(renderThrown(error, lang)) }
+    } finally {
+      if (lastScopeRef.current === runScope) {
+        setOpeningContextIds((previous) => {
+          const next = new Set(previous)
+          next.delete(recordId)
+          return next
+        })
+      }
+    }
+    if (lastScopeRef.current !== runScope) return
     if (!result.ok) setContextOutcomes(previous => ({ ...previous, [recordId]: result.problem }))
   }
+  const openingContextId = openingContextIds.values().next().value ?? null
   const [reason, setReason] = useState('')
   const [reasonProblem, setReasonProblem] = useState<DraftProblem | null>(null)
   /** 正在确认撤回的方法 slug（两步：先讲后果再确认）。 */
@@ -107,6 +122,10 @@ export function useCultivationBoard(props: CultivationBoardStateProps) {
     setRevokingSlug(null)
     setOutcomes({})
     setContextOutcomes({})
+    setOpeningContextIds(new Set())
+    setHighlightId(null)
+    setPendingIds(new Set())
+    inFlight.current.clear()
   }, [scopeKey])
   /** 时间标签的锚点：挂载时取一次（轮询重渲染不跳动；跨小时误差可接受，30s 轮询会带新 now）。 */
   const now = Date.now()

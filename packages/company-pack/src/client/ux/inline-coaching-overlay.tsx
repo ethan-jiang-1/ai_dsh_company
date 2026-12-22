@@ -49,9 +49,14 @@ export interface InlineCoachingRequest {
   readonly sceneText?: string | undefined
 }
 
-/** 选区现场的可提交摘录（BUG-692）：保留开头，最多 WORK_TEXT_LIMIT 个字符。 */
+/** 选区现场的可提交摘录（BUG-692 / BUG-956）：按码点边界裁剪，绝不劈裂 UTF-16 代理对。 */
 export function clipCoachingScene(text: string): string {
-  return text.trim().slice(0, WORK_TEXT_LIMIT)
+  const trimmed = text.trim()
+  if (trimmed.length <= WORK_TEXT_LIMIT) return trimmed
+  let end = WORK_TEXT_LIMIT
+  const code = trimmed.charCodeAt(end - 1)
+  if (code >= 0xd800 && code <= 0xdbff) end -= 1
+  return trimmed.slice(0, end)
 }
 
 export interface InlineCoachingStore {

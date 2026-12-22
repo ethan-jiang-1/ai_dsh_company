@@ -250,11 +250,14 @@ export function projectContextSessions(
     const presetRole = typeof preset === 'string' && (CULTIVATION_ROLES as readonly string[]).includes(preset) ? preset : undefined
     const role = isChild ? (info.role ?? presetRole) : presetRole
     const title = row.displayTitle !== '' ? row.displayTitle : row.title ?? row.sessionId
+    // BUG-957：对齐 encodeContextToken 的码点上限与控制字符禁令（label<=200, role<=40）。
+    const safeLabel = [...title.replace(/[\u0000-\u001f\u007f]/gu, ' ')].slice(0, 200).join('').trim()
+    const safeRole = role === undefined ? undefined : [...role.replace(/[\u0000-\u001f\u007f]/gu, ' ')].slice(0, 40).join('').trim()
     const ref: CultivationContextRef = {
       kind: 'session',
       ref: row.sessionId,
-      ...(title === '' ? {} : { label: title }),
-      ...(role === undefined ? {} : { role }),
+      ...(safeLabel === '' ? {} : { label: safeLabel }),
+      ...(safeRole === undefined || safeRole === '' ? {} : { role: safeRole }),
       ...(isChild && row.parentId !== undefined
         ? { parentSessionId: row.parentId, mode: info.mode ?? 'unknown' }
         : {}),
