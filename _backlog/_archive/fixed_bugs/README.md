@@ -1,11 +1,17 @@
 # fixed_bugs/ · 已修复缺陷卡（L0 热池）
 
-从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 166 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
+从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 172 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
 
 ## L0 热池清单（按编号倒序）
 
 | BUG | 状态 | opened | 标题 |
 |---|---|---|---|
+| [BUG-1031](BUG-1031-catalog-state-accepts-arbitrary-presented-file.md) | 已修 | 2026-12-23 | BUG-1031：readCatalogState 接受任意盘内文件与空白 final.md 作为 presented:true |
+| [BUG-1030](BUG-1030-catalog-regenerate-bypasses-write-gates.md) | 已修 | 2026-12-23 | BUG-1030：regenerateCatalog 备份损坏索引前未检查全局与目标盘写闸 |
+| [BUG-1028](BUG-1028-bootstrap-mkdir-before-gate-and-windows-symlink.md) | 已修 | 2026-12-23 | BUG-1028：applyBootstrap 写闸前先 mkdir，Windows 跳过父目录 symlink 检查，replace 缺复检 |
+| [BUG-1027](BUG-1027-runtime-guard-saves-unvalidated-workspace.md) | 已修 | 2026-12-23 | BUG-1027：runtime-guard 在安全与版本校验前就持久化写入 company/settings.json |
+| [BUG-1026](BUG-1026-bundle-manifest-append-upgrade-log-bypasses-gate.md) | 已修 | 2026-12-23 | BUG-1026：appendUpgradeLog 绕过全局写闸与 targetWorkspaceWriteBlockReason |
+| [BUG-1025](BUG-1025-bundle-manifest-rename-before-write-no-rollback.md) | 已修 | 2026-12-23 | BUG-1025：writeBundleManifest 升级时先 renameSync 移走 bundle.json 且写失败无回滚 |
 | [BUG-1022](BUG-1022-workspace-doors-cold-hydrate-resurrection.md) | 已修 | 2026-12-23 | BUG-1022：workspace_doors 冷水合 await 后未复检 removedIds/doorFacts 复活已删会话 |
 | [BUG-1021](BUG-1021-workflow-runs-callid-fallback-and-terminal-enum.md) | 已修 | 2026-12-23 | BUG-1021：workflow-runs 在显式 start.callId 未命中时回退 eligible[0] 且未知终态塌缩为 lost |
 | [BUG-1020](BUG-1020-subagent-retry-orphans-child-on-start-abort.md) | 已修 | 2026-12-23 | BUG-1020：subagent-retry 在 startActivation 在途时 abort 会泄漏孤儿 child 会话 |

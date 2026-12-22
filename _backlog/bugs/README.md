@@ -13,12 +13,6 @@
 | [BUG-1011](BUG-1011-motion-address-unvalidated-session-id-and-trim.md) | P1 | 调查中 | BUG-987 不完整：解码后 `sessionId` 未校验、`slug` 放行 `%20..%20` |
 | [BUG-1012](BUG-1012-cultivation-board-run-clears-new-scope-lock.md) | P1 | 调查中 | BUG-959 不完整：`run()` 在 `finally` 误删新作用域 `inFlight` 锁 |
 | [BUG-1013](BUG-1013-cultivation-feedback-reachable-true-without-stream.md) | P1 | 调查中 | BUG-962 不完整：`followEvents` 为空时反馈卡永久显示可达加载中 |
-| [BUG-1025](BUG-1025-bundle-manifest-rename-before-write-no-rollback.md) | P1 | 调查中 | manifest 升级先 `rename` 后写，失败即丢失权威 `bundle.json` |
-| [BUG-1026](BUG-1026-bundle-manifest-append-upgrade-log-bypasses-gate.md) | P1 | 调查中 | `appendUpgradeLog` 在冻结/v99/损坏盘上仍建 `logs/` 并写入 |
-| [BUG-1027](BUG-1027-runtime-guard-saves-unvalidated-workspace.md) | P1 | 调查中 | 未校验/损坏/v99 工作区先被写入默认 `settings.json` 污染后续启动 |
-| [BUG-1028](BUG-1028-bootstrap-mkdir-before-gate-and-windows-symlink.md) | P1 | 调查中 | `applyBootstrap` 写闸前建目录、Win 跳软链检查、`replace` 缺复检 |
-| [BUG-1030](BUG-1030-catalog-regenerate-bypasses-write-gates.md) | P1 | 调查中 | `regenerateCatalog` 在冻结/v99/损坏盘上仍执行备份拷贝或重命名 |
-| [BUG-1031](BUG-1031-catalog-state-accepts-arbitrary-presented-file.md) | P1 | 调查中 | `readCatalogState` 与 `catalog.ts` 分裂：任意盘内文件可伪造 `presented:true` |
 | [BUG-1032](BUG-1032-presented-ledger-proto-and-domain-handle-cache.md) | P1 | 调查中 | `__proto__` `dirVeto` 静默丢失；`auditRelPath` 用 `indexOf`；dispose 后缓存死 handle |
 | [BUG-1033](BUG-1033-shared-doc-owner-prototype-lookup.md) | P1 | 调查中 | `sharedDocOwner('.../drafts/constructor')` 返回 `Function Object()` |
 | [BUG-1034](BUG-1034-normalize-seat-role-id-prototype-function.md) | P1 | 调查中 | `normalizeSeatRoleId('constructor')` 返回 `Function`，崩溃委派树等 |
@@ -56,7 +50,7 @@
 | 5 | B5 收件箱/水位/路由 | 1001(P0),1014..1016 | Note | 已修（a3379f81） |
 | 6 | B6 审批与授权绑定 | 1004..1007 | commit | 已修（64dcbf4e） |
 | 7 | B7 委派/Workflow/培养 | 1003,1008,1010,1017..1022 | Note | 已修（c634a581） |
-| 8 | B8 Run-Bundle/写闸 | 1025..1028,1030,1031 | commit | 待授权 |
+| 8 | B8 Run-Bundle/写闸 | 1025..1028,1030,1031 | commit | 已修（d92ac972） |
 | 9 | B9 原型链收口 | 1032..1038,1050 | commit | 待授权 |
 | 10 | B10 Lib 解析/边界 | 1039..1043 | commit | 待授权 |
 | 11 | B11 Client 安全/地址 | 1011..1013,1044,1051 | commit | 待授权 |
