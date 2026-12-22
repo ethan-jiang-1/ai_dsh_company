@@ -3,7 +3,7 @@
  * Pure planning; the CLI owns team.json parsing and apply.
  */
 import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { TEAM_COMPANY_ROLE_IDS } from './team.ts'
 
 export type TeamMigrationKind = 'journal' | 'interface' | 'record' | 'method'
@@ -108,21 +108,77 @@ export function planTeamMigration(input: {
   return { actions, warnings }
 }
 
-/** BUG-944：列出源（文件或目录）里将被复制的文件（相对源根的路径；文件自身用 ''）。 */
-function sourceFilePaths(source: string): readonly string[] {
+/** Return true if target exists (including dangling symlinks). */
+function entryExistsLstat(target: string): boolean {
   try {
-    const info = lstatSync(source)
-    if (info.isFile()) return ['']
-    if (!info.isDirectory() || info.isSymbolicLink()) return []
+    lstatSync(target)
+    return true
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false
+    throw error
+  }
+}
+
+/** Number of relative path segments beneath workspace/home for each migration action kind. */
+function actionDepth(kind: TeamMigrationKind): number {
+  return kind === 'method' ? 3 : 4
+}
+
+/** Reject symlinks at the action root, at each segment beneath its base dir (avoiding OS /var->/private/var aliases), or nested inside. */
+function assertNoSymlinkInActionChain(path: string, kind: TeamMigrationKind, label: 'source' | 'destination'): void {
+  const depth = actionDepth(kind)
+  let current = resolve(path)
+  for (let i = 0; i <= depth; i += 1) {
+    try {
+      if (lstatSync(current).isSymbolicLink()) {
+        throw new Error(`team migration: refusing symlink ${label} ${current}`)
+      }
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+    }
+    const parent = dirname(current)
+    if (parent === current) break
+    current = parent
+  }
+}
+
+/** Check every segment downward from actionRoot through rel (inclusive) for symlinks (BUG-1061). */
+function assertNoSymlinkUnderActionRoot(actionRoot: string, rel: string, label: 'source' | 'destination'): void {
+  if (rel === '') return
+  let current = resolve(actionRoot)
+  for (const seg of rel.split('/')) {
+    if (seg === '') continue
+    current = join(current, seg)
+    try {
+      if (lstatSync(current).isSymbolicLink()) {
+        throw new Error(`team migration: refusing symlink ${label} ${current}`)
+      }
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+    }
+  }
+}
+
+/** Recursively list non-symlink regular source files and refuse any nested symlink or special file (BUG-1061). */
+function sourceFilePaths(source: string): readonly string[] {
+  let info
+  try {
+    info = lstatSync(source)
   } catch {
     return []
   }
+  if (info.isSymbolicLink()) throw new Error(`team migration: refusing symlink source ${source}`)
+  if (info.isFile()) return ['']
+  if (!info.isDirectory()) return []
   const out: string[] = []
   const walk = (dir: string, prefix: string): void => {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const child = join(dir, entry.name)
       const rel = prefix === '' ? entry.name : `${prefix}/${entry.name}`
-      if (entry.isDirectory()) walk(join(dir, entry.name), rel)
-      else out.push(rel)
+      const childInfo = lstatSync(child)
+      if (childInfo.isSymbolicLink()) throw new Error(`team migration: refusing symlink source ${child}`)
+      if (childInfo.isDirectory()) walk(child, rel)
+      else if (childInfo.isFile()) out.push(rel)
     }
   }
   walk(source, '')
@@ -132,6 +188,7 @@ function sourceFilePaths(source: string): readonly string[] {
 /**
  * Apply a plan; the source disk is never modified and existing destination files are kept unless force.
  * BUG-944：`copied` 数实际会写下去的文件数、`skipped` 数被已存在目标挡下来的文件数——不再恒等 plan.actions.length。
+ * BUG-1061：检查动作链上全部父/根/嵌套（含目标内部中间目录）软链，并用 lstatSync 判定目标存在（拒绝悬空软链被计为 copied）。
  */
 export function applyTeamMigration(plan: TeamMigrationPlan, options: { readonly force?: boolean } = {}): {
   readonly copied: number
@@ -140,15 +197,13 @@ export function applyTeamMigration(plan: TeamMigrationPlan, options: { readonly 
   let copied = 0
   let skipped = 0
   for (const action of plan.actions) {
-    try { if (lstatSync(action.from).isSymbolicLink()) throw new Error(`team migration: refusing symlink source ${action.from}`) } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
-    }
-    try { if (lstatSync(action.to).isSymbolicLink()) throw new Error(`team migration: refusing symlink destination ${action.to}`) } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
-    }
-    for (const rel of sourceFilePaths(action.from)) {
+    assertNoSymlinkInActionChain(action.from, action.kind, 'source')
+    assertNoSymlinkInActionChain(action.to, action.kind, 'destination')
+    const rels = sourceFilePaths(action.from)
+    for (const rel of rels) {
+      assertNoSymlinkUnderActionRoot(action.to, rel, 'destination')
       const target = rel === '' ? action.to : join(action.to, rel)
-      if (options.force === true || !existsSync(target)) copied += 1
+      if (options.force === true || !entryExistsLstat(target)) copied += 1
       else skipped += 1
     }
     mkdirSync(dirname(action.to), { recursive: true })

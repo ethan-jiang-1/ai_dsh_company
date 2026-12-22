@@ -118,7 +118,7 @@ export function flattenCordisRows(operations: unknown): CordisOpRow[] {
     for (const item of list) {
       const row = item as CordisOpRow | null | undefined
       if (row && typeof row === 'object') rows.push(row)
-      if (row?.group === true && Array.isArray(row.config)) walk(row.config)
+      if ((row?.group === true || row?.name === 'cordis:group') && Array.isArray(row.config)) walk(row.config)
       const plugins = pluginsOf(row?.config)
       if (plugins !== undefined) walk(plugins)
     }

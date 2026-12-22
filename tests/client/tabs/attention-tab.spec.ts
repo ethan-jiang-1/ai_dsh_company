@@ -298,7 +298,7 @@ describe('AttentionTab · 注意力管线的边界', () => {
   })
 
   it('本会话事件超窗 ⇒ 「只保留最近 N 条事件」，且压住空态（BUG-317）', async () => {
-    const frames: TeamStreamFrame[] = Array.from({ length: 1001 }, (_, i) => ({ kind: 'history' as const, events: [{ type: 'turn/start', time: 1000 + i, data: { i } }] }))
+    const frames: TeamStreamFrame[] = Array.from({ length: 1001 }, (_, i) => ({ kind: 'event' as const, event: { type: 'turn/start', time: 1000 + i, data: { i } } }))
     const follow = async function* (): AsyncIterable<TeamStreamFrame> { for (const frame of frames) yield frame }
     const host = await mount(createElement(AttentionTab, props({ follow })))
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 60)) })
@@ -408,7 +408,7 @@ describe('AttentionTab · 边界组合矩阵（BUG-328）', () => {
   })
 
   it('⑥ 本会话事件超窗 ⇒ 提示「只保留最近 N 条」且压住空态', async () => {
-    const frames: TeamStreamFrame[] = Array.from({ length: 1001 }, (_, i) => ({ kind: 'history' as const, events: [{ type: 'turn/start', time: i, data: {} }] }))
+    const frames: TeamStreamFrame[] = Array.from({ length: 1001 }, (_, i) => ({ kind: 'event' as const, event: { type: 'turn/start', time: i, data: {} } }))
     const follow = async function* (): AsyncIterable<TeamStreamFrame> { for (const frame of frames) yield frame }
     await expectBoundary(createElement(AttentionTab, props({ follow, useSessions: makeSessionsHook(readyRows) })), '只保留最近')
   })

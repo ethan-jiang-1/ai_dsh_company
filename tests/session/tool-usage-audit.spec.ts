@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -163,6 +163,76 @@ describe('Eval Wave 4 Slice 4A: session tool-usage frequency audit & DSH loop gu
       expect(badGuards.issues.some(i => i.includes('must not disable'))).toBe(true)
       expect(badGuards.issues.some(i => i.includes('disables loop guard'))).toBe(true)
       expect(badGuards.issues.some(i => i.includes('unbounded/invalid tool-web'))).toBe(true)
+    } finally {
+      rmSync(tmp, { recursive: true, force: true })
+    }
+  })
+
+  // 负例留证 2026-12-23：BUG-1061 —— tool-usage-audit 双计同目录 v3+v4 日志且漏审 group:true（非 cordis:group）组。
+  it('BUG-1061：多代会话目录仅计最新一代且审计 group:true 组', () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'tool-usage-audit-1061-'))
+    try {
+      const sDir = join(tmp, 'sessions', 's-multi')
+      mkdirSync(sDir, { recursive: true })
+      writeFileSync(join(sDir, 'session.v3.jsonl'), [
+        JSON.stringify({ type: 'session', version: 3, id: 's-multi', agentPreset: 'cfo' }),
+        JSON.stringify({ type: 'tool/call', data: { name: 'old_tool' } }),
+      ].join('\n'))
+      writeFileSync(join(sDir, 'session.v4.jsonl'), [
+        JSON.stringify({ type: 'session', version: 4, id: 's-multi', agentPreset: 'cfo' }),
+        JSON.stringify({ type: 'tool/call', data: { name: 'new_tool' } }),
+      ].join('\n'))
+      const usage = collectToolUsageByPreset({ sessionDirs: [join(tmp, 'sessions')] })
+      expect(usage.scannedFiles).toBe(1)
+      expect(usage.parsedSessions).toBe(1)
+      expect(usage.byPreset.cfo?.tools).toEqual({ new_tool: 1 })
+
+      const badRoot = join(tmp, 'repo')
+      mkdirSync(join(badRoot, 'vendor/dsh/packages/bundle/base'), { recursive: true })
+      mkdirSync(join(badRoot, 'packages/company-pack/presets/ceo'), { recursive: true })
+      writeFileSync(join(badRoot, 'vendor/dsh/packages/bundle/base/cordis.patch.yml'), [
+        '- insert:',
+        '  - id: g',
+        '    group: true',
+        '    config:',
+        '      - id: repeat',
+        '        name: "@deepseek-ai/dsh-repeat-tool-reminder"',
+        '        config:',
+        '          thresholds: [3, 5]',
+        '      - id: timeout',
+        '        name: "@deepseek-ai/dsh-tool-call-timeout-policy"',
+      ].join('\n'))
+      writeFileSync(join(badRoot, 'packages/company-pack/presets/ceo/agent.cordis.yml'), [
+        '- insert:',
+        '  - id: g',
+        '    group: true',
+        '    config:',
+        '      - id: dis',
+        '        name: "@deepseek-ai/dsh-repeat-tool-reminder"',
+        '        disabled: true',
+      ].join('\n'))
+      const res = auditDshLoopGuards(badRoot)
+      expect(res.baseGuards.timeoutPolicyPresent).toBe(true)
+      expect(res.baseGuards.repeatToolReminderThresholds).toEqual([3, 5])
+      expect(res.issues.some(i => i.includes('Preset ceo disables loop guard'))).toBe(true)
+
+      // 顶层替换行（非 insert 包裹）禁用 repeat-tool-reminder 也必须被拦住
+      mkdirSync(join(badRoot, 'packages/company-pack'), { recursive: true })
+      writeFileSync(join(badRoot, 'packages/company-pack/cordis.patch.yml'), [
+        '- id: repeat-override',
+        '  name: "@deepseek-ai/dsh-repeat-tool-reminder"',
+        '  disabled: true',
+      ].join('\n'))
+      const resTop = auditDshLoopGuards(badRoot)
+      expect(resTop.ok).toBe(false)
+      expect(resTop.issues.some(i => i.includes('must not disable @deepseek-ai/dsh-repeat-tool-reminder'))).toBe(true)
+
+      // 软链 session.v4.jsonl 必须被忽略
+      const symDir = join(tmp, 'sessions', 's-sym')
+      mkdirSync(symDir, { recursive: true })
+      symlinkSync(join(sDir, 'session.v4.jsonl'), join(symDir, 'session.v4.jsonl'))
+      const usageWithSym = collectToolUsageByPreset({ sessionDirs: [join(tmp, 'sessions')] })
+      expect(usageWithSym.scannedFiles).toBe(1)
     } finally {
       rmSync(tmp, { recursive: true, force: true })
     }

@@ -152,13 +152,14 @@ function scanPlanFromSnapshot(
   readonly targets: readonly HistoryTarget[]
   readonly key: string
   readonly excludedSig: string
+  readonly baseCwd: string | undefined
   readonly candidatesCapped: number
   readonly candidatesTotal: number
 } {
   const excludedIds = collectExcludedSessionIds(snapshot, archivedIds)
   const excludedSig = [...excludedIds].sort().join(',')
   const baseId = pickBaseSessionId(snapshot.byId, excludedIds, snapshot.projectionsBySession)
-  if (baseId === undefined) return { ids: [], targets: [], key: `#excl:${excludedSig}`, excludedSig, candidatesCapped: 0, candidatesTotal: 0 }
+  if (baseId === undefined) return { ids: [], targets: [], key: `#excl:${excludedSig}`, excludedSig, baseCwd: undefined, candidatesCapped: 0, candidatesTotal: 0 }
   const candidates = historyCandidates(snapshot.byId as Readonly<Record<string, CandidateSession>>, baseId, cap, excludedIds)
   const ids = !candidates.ok ? [baseId] : [...new Set([baseId, ...candidates.ids])]
   const subTargets = subagentHistoryTargets(
@@ -170,7 +171,8 @@ function scanPlanFromSnapshot(
   const targets: HistoryTarget[] = [...ids, ...subTargets]
   // BUG-938：base 会话的 cwd 也是过滤输入（cwd 未知时放行全部 live attention）——必须进失效键，
   // 否则 cwd 从 undefined 变已知时候选集不变 → key 相同 → 早退 → 跨工作区项继续留在角标。
-  const baseCwd = sessionCwdOf(snapshot.byId, baseId) ?? ''
+  const rawBaseCwd = sessionCwdOf(snapshot.byId, baseId)
+  const baseCwd = rawBaseCwd ?? ''
   // 将每个候选会话（含子代理）的 Host `companySessionPulse.revision` 与排除集签名编入失效键（W4 / BUG-438 / BUG-450 / BUG-455）。
   const key = `${targets
     .map((target) => {
@@ -180,13 +182,14 @@ function scanPlanFromSnapshot(
     })
     .join('\n')}\n#excl:${excludedSig}\n#cwd:${JSON.stringify(baseCwd)}`
   if (!candidates.ok) {
-    return { ids, targets, key, excludedSig, candidatesCapped: 0, candidatesTotal: 0 }
+    return { ids, targets, key, excludedSig, baseCwd: rawBaseCwd, candidatesCapped: 0, candidatesTotal: 0 }
   }
   return {
     ids,
     targets,
     key,
     excludedSig,
+    baseCwd: rawBaseCwd,
     candidatesCapped: candidates.capped,
     candidatesTotal: candidates.total,
   }
@@ -286,10 +289,22 @@ export function createMergedAttentionObservable(options: MergedAttentionSourceOp
     })
   }
   let cached: readonly AttentionItem[] = computeMerged(readArchivedSet())
+  const initSnapshot = sessionsList.getSnapshot()
+  const initExcluded = collectExcludedSessionIds(initSnapshot, readArchivedSet())
+  const initBaseId = pickBaseSessionId(initSnapshot.byId, initExcluded, initSnapshot.projectionsBySession)
   let lastScanKey = ''
   let lastExcludedSig = ''
+  let lastBaseCwd: string | undefined = initBaseId === undefined ? undefined : sessionCwdOf(initSnapshot.byId, initBaseId)
+  let lastLiveCwdSig = ''
   let disposed = false
   let controller: AbortController | null = null
+
+  const liveCwdSigOf = (snapshot: SessionsSnapshotLike): string =>
+    attention.snapshot()
+      .map(item => `${item.sessionId}=${JSON.stringify(sessionCwdOf(snapshot.byId, item.sessionId) ?? '')}`)
+      .sort()
+      .join('\n')
+  lastLiveCwdSig = liveCwdSigOf(initSnapshot)
 
   const recompute = (): void => {
     cached = computeMerged(readArchivedSet())
@@ -331,19 +346,39 @@ export function createMergedAttentionObservable(options: MergedAttentionSourceOp
   const syncFromSessions = (force: boolean): void => {
     if (disposed) return
     const prevExcludedSig = lastExcludedSig
+    const prevBaseCwd = lastBaseCwd
     const archivedIds = readArchivedSet()
-    const plan = scanPlanFromSnapshot(sessionsList.getSnapshot(), cap, archivedIds)
-    if (!force && plan.key === lastScanKey) return
+    const snapshot = sessionsList.getSnapshot()
+    const plan = scanPlanFromSnapshot(snapshot, cap, archivedIds)
+    const liveCwdSig = liveCwdSigOf(snapshot)
+    const liveCwdChanged = liveCwdSig !== lastLiveCwdSig
+    lastLiveCwdSig = liveCwdSig
+    if (!force && plan.key === lastScanKey) {
+      // BUG-1046：live 条目所属会话的他盘 cwd 迟到时不在 targets 中，plan.key 不变也必须立即重算逐出。
+      if (liveCwdChanged) recompute()
+      return
+    }
+    const baseCwdChanged = prevBaseCwd !== plan.baseCwd
     lastScanKey = plan.key
     lastExcludedSig = plan.excludedSig
+    lastBaseCwd = plan.baseCwd
+    // BUG-1046：切工作区时先清空旧盘历史并重算，防新盘扫描失败或挂起期间旧盘条目滞留。
+    if (baseCwdChanged) {
+      historical = []
+      boundaryState = { candidatesCapped: 0, candidatesTotal: 0, asksCapped: 0, failed: 0, window: 'none' }
+      recompute()
+    }
     runScan(plan)
     // BUG-455：若仍有其他公司候选会话待异步重扫而排除集变化（如本会话切为 standard），同步立刻逐出脏待办。
-    if (plan.ids.length > 0 && plan.excludedSig !== prevExcludedSig) {
+    if (!baseCwdChanged && ((plan.ids.length > 0 && plan.excludedSig !== prevExcludedSig) || liveCwdChanged)) {
       recompute()
     }
   }
 
-  const offAttention = attention.subscribe(() => { recompute() })
+  const offAttention = attention.subscribe(() => {
+    lastLiveCwdSig = liveCwdSigOf(sessionsList.getSnapshot())
+    recompute()
+  })
   let offSessions: (() => void) | null = null
   let offWorkspaces: (() => void) | null = null
   let timer: ReturnType<typeof setInterval> | null = null

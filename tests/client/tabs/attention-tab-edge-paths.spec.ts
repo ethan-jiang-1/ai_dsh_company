@@ -138,4 +138,25 @@ describe('AttentionTab 边界补测', () => {
     expect(host.textContent).toContain(zh['attention.historyFailed'].replace('{count}', '2'))
     expect(host.textContent).not.toContain(zh['attention.historyFailedOne'])
   })
+
+  // 负例留证 2026-12-23：BUG-1045 —— 单次 session/follow 重连再收完整 history（如 550 条）时
+  // eventsSeen 累加到 1100 > MAX_EVENTS 且 snapshotTruncated 不复位 false，永久误报截断。
+  it('BUG-1045：重连收到完整 550 条 history 帧后复位 eventsSeen 与 snapshotTruncated', async () => {
+    const events550 = Array.from({ length: 550 }, (_, i) => ({ type: 'turn/start', time: i + 1, data: {} }))
+    let pushNext!: () => void
+    const waitSecond = new Promise<void>((resolve) => { pushNext = resolve })
+    const follow = async function* (): AsyncIterable<TeamStreamFrame> {
+      yield { kind: 'history', events: events550, hasMore: true }
+      await waitSecond
+      yield { kind: 'history', events: events550, hasMore: false }
+    }
+    const host = await mount(createElement(AttentionTab, props({ follow })))
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)) })
+    expect(host.textContent).toContain('本会话只保留最近 1000 条事件')
+    await act(async () => {
+      pushNext()
+      await new Promise(resolve => setTimeout(resolve, 20))
+    })
+    expect(host.textContent).not.toContain('本会话只保留最近 1000 条事件')
+  })
 })

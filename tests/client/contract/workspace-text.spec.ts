@@ -480,4 +480,27 @@ describe('First-Shot 不变量 · safeCompanyWorkspaceId 隔离与 mergeSessionP
       expect(mergeSessionProjectionValues(live, summary)).toEqual(expected)
     }
   })
+
+  // 负例留证 2026-12-23：BUG-1049 —— collectNonCompanySessionIds 与 hasActiveCompanySession
+  // 仅检查 entry.origin === 'subagent'，漏认仅在 subagentCatalog 登记的 DSH 0.2.2+ 子会话。
+  it('BUG-1049：无 origin 的 subagentCatalog 子会话在排除集与活跃公司会话判定中均被识别为子会话，普通分叉不被误判', () => {
+    const byId = {
+      'std-root': { id: 'std-root', projectionValues: { agentPreset: 'standard', subagentCatalog: [{ id: 'cat-child' }] } },
+      'cat-child': { id: 'cat-child', parentId: 'std-root', projectionValues: { agentPreset: 'ceo' } },
+      'plain-fork': { id: 'plain-fork', parentId: 'std-root', projectionValues: { agentPreset: 'cfo' } },
+    }
+    const excluded = collectNonCompanySessionIds(byId)
+    expect(excluded.has('cat-child')).toBe(true)
+    expect(excluded.has('plain-fork')).toBe(false)
+    // live projectionsBySession 中的 subagentCatalog 同样生效
+    const byIdLive = {
+      'std-root': { id: 'std-root', projectionValues: { agentPreset: 'standard' } },
+      'live-child': { id: 'live-child', parentId: 'std-root', projectionValues: { agentPreset: 'ceo' } },
+    }
+    const liveProj = {
+      'std-root': { values: { agentPreset: 'standard', subagentCatalog: [{ id: 'live-child' }] } },
+    }
+    expect(collectNonCompanySessionIds(byIdLive, liveProj).has('live-child')).toBe(true)
+    expect(hasActiveCompanySession({ byId: byIdLive, projectionsBySession: liveProj })).toBe(false)
+  })
 })

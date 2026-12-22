@@ -247,8 +247,13 @@ function InlineCoachingOverlayBody({
                 if (revoked.ok) {
                   toastSource.notify(t('coaching.undoneToast'), 'success')
                 } else {
+                  undoing = false
                   toastSource.notify(t('coaching.undoFailed', { message: revoked.text }))
                 }
+              }).catch((error: unknown) => {
+                // BUG-1048：撤销 Promise 拒绝时复位 undoing 并弹失败 Toast，防永久锁死与 unhandled rejection。
+                undoing = false
+                toastSource.notify(t('coaching.undoFailed', { message: error instanceof Error ? error.message : String(error) }))
               })
             },
           }],

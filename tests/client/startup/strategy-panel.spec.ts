@@ -318,6 +318,53 @@ describe('策略 wiki 输入：受控、切会话清理与并发护栏（BUG-301
     expect(wikiInput(host).value).toBe('')
   })
 
+  // 负例留证 2026-12-23：BUG-1052 —— 在清除/重置按钮 onMouseDown 后拖离释放（不触发 onClick），
+  // skipBlurRef 永久停 true 导致下次编辑 wiki 失焦被静默丢弃。
+  it('BUG-1052：重置/清除按钮按下后拖离取消不卡死 skipBlurRef，下次编辑 wiki 失焦正常保存', async () => {
+    const store = createStartupStore({
+      loaded: true,
+      settings: { v: 1, updatedAt: null, productType: null, deliveryMode: null, wiki: 'old-wiki' },
+      options: EMPTY_STARTUP_OPTIONS,
+    })
+    const save = vi.fn(async () => ({ ok: true }))
+    const host = await mountWith(store, save)
+    const clearBtn = [...host.querySelectorAll('button')].find(b => b.textContent?.trim() === zh['strategy.auto'])
+    const resetBtn = [...host.querySelectorAll('button')].find(b => b.textContent?.trim() === zh['strategy.reset'])
+    const input = wikiInput(host)
+    expect(clearBtn).toBeDefined()
+    expect(resetBtn).toBeDefined()
+    // 按下清除按钮后拖离（不触发 click）
+    await act(async () => {
+      clearBtn!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
+      clearBtn!.dispatchEvent(new MouseEvent('mouseleave', { bubbles: false }))
+      clearBtn!.dispatchEvent(new MouseEvent('mouseout', { bubbles: true }))
+    })
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, 'new-wiki-1')
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    await act(async () => {
+      input.dispatchEvent(new FocusEvent('focusout', { bubbles: true }))
+    })
+    expect(save).toHaveBeenNthCalledWith(1, 'session-1', 'wiki', 'new-wiki-1')
+
+    // 按下重置按钮后拖离（不触发 click）
+    await act(async () => {
+      resetBtn!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
+      resetBtn!.dispatchEvent(new MouseEvent('mouseleave', { bubbles: false }))
+      resetBtn!.dispatchEvent(new MouseEvent('mouseout', { bubbles: true }))
+    })
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, 'new-wiki-2')
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    await act(async () => {
+      input.dispatchEvent(new FocusEvent('focusout', { bubbles: true }))
+    })
+    expect(save).toHaveBeenCalledTimes(2)
+    expect(save).toHaveBeenNthCalledWith(2, 'session-1', 'wiki', 'new-wiki-2')
+  })
+
   it('formatCheckedAt、wiki Escape/Enter 键盘流与 Menu 展开切换', async () => {
     expect(formatCheckedAt('not-a-date')).toBe('not-a-date')
 

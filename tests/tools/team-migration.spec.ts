@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -115,5 +115,44 @@ describe('BUG-944：applyTeamMigration 的 copied/skipped 计数', () => {
     const forced = applyTeamMigration(plan, { force: true })
     expect(forced.copied).toBe(plan.actions.length)
     expect(forced.skipped).toBe(0)
+  })
+})
+
+// 负例留证 2026-12-23：BUG-1061 —— applyTeamMigration 仅查动作根软链，漏检父链/嵌套软链并把悬空软链计 copied。
+describe('BUG-1061：team-migration 递归/父链软链与悬空计数', () => {
+  it('BUG-1061：拒绝嵌套源软链、父链目标软链与悬空目标软链', () => {
+    const { root, workspace, dshHome, nodes } = fixture()
+    const outside = join(root, 'outside.md')
+    writeFileSync(outside, 'secret')
+
+    // 1. 嵌套源软链
+    const planNested = planTeamMigration({ sourceWorkspace: workspace, sourceDshHome: dshHome, nodes })
+    const journalAction = planNested.actions.find(a => a.kind === 'journal' && a.role === 'ceo')!
+    symlinkSync(outside, join(journalAction.from, 'evil.md'))
+    expect(() => applyTeamMigration({ actions: [journalAction], warnings: [] })).toThrow(/symlink/i)
+    rmSync(join(journalAction.from, 'evil.md'))
+
+    // 2. 父链目标软链（.dsh-company/kb 为软链）
+    const evilTargetBase = join(root, 'evil-target')
+    mkdirSync(evilTargetBase, { recursive: true })
+    mkdirSync(join(nodes[0]!.workspace, '.dsh-company'), { recursive: true })
+    symlinkSync(evilTargetBase, join(nodes[0]!.workspace, '.dsh-company', 'kb'))
+    expect(() => applyTeamMigration({ actions: [journalAction], warnings: [] })).toThrow(/symlink/i)
+    rmSync(join(nodes[0]!.workspace, '.dsh-company', 'kb'))
+
+    // 3. 悬空目标软链
+    const danglingDir = join(nodes[0]!.workspace, '.dsh-company/kb/ceo/journal')
+    mkdirSync(danglingDir, { recursive: true })
+    symlinkSync(join(root, 'does-not-exist.md'), join(danglingDir, 'a.md'))
+    expect(() => applyTeamMigration({ actions: [journalAction], warnings: [] })).toThrow(/symlink/i)
+    rmSync(join(danglingDir, 'a.md'))
+
+    // 4. 目标内部嵌套中间目录软链（journal/sub -> evilTargetBase）
+    mkdirSync(join(journalAction.from, 'sub'), { recursive: true })
+    writeFileSync(join(journalAction.from, 'sub', 'nested.md'), 'nested data')
+    symlinkSync(evilTargetBase, join(danglingDir, 'sub'))
+    expect(() => applyTeamMigration({ actions: [journalAction], warnings: [] })).toThrow(/symlink/i)
+    expect(existsSync(join(evilTargetBase, 'nested.md'))).toBe(false)
+    rmSync(join(danglingDir, 'sub'))
   })
 })

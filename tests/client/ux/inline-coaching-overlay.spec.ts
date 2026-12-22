@@ -559,4 +559,61 @@ describe('S1 浮层：子代理命令归并与长选区（BUG-691/692）', () =>
       await rt.dispose()
     }
   })
+
+  // 负例留证 2026-12-23：BUG-1048 —— Toast 撤销缺 .catch()，拒绝时无失败 Toast 且 undoing 永久锁死。
+  it('BUG-1048：Toast 撤销 Promise 拒绝时弹出失败 Toast 且不触发未处理拒绝', async () => {
+    const rt = await createCompanySlotRuntime('zh')
+    try {
+      await rt.runtime.declare({ 'shell.overlay': { kind: 'list', scope: 'root' } })
+      let call = 0
+      const commandsRemote = {
+        execute: vi.fn(async () => {
+          call += 1
+          if (call === 1) return { ok: true as const, value: { result: { kind: 'success' as const, text: '已立规矩，撤销：/cultivation revoke slug-1048' } } }
+          throw new Error('revoke rpc boom')
+        }),
+      }
+      Reflect.set(rt.remote, 'commands', commandsRemote)
+      ;(rt.ctx as { provide(name: string, impl: object): void }).provide('remote.commands', commandsRemote)
+      const coachingStore = createInlineCoachingStore()
+      const toastSource = createCompanyToastSource()
+      await rt.mountPlugin((ctx) => {
+        registerWaveS1Ux(ctx, {
+          attention: createAttentionRegistry(),
+          inlineCoachingStore: coachingStore,
+          toastSource,
+          openHq: vi.fn(),
+        })
+      })
+      rt.runtime.renderSlot('shell.overlay', {})
+      await act(async () => {
+        coachingStore.open({ sessionId: 's-1' as SessionId, defaultRole: 'ceo' })
+      })
+      const input = document.body.querySelector('[data-coaching-expectation]') as HTMLInputElement
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, '验证撤销失败提示')
+        input.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+      const submit = document.body.querySelector('[data-coaching-submit]') as HTMLButtonElement
+      await act(async () => { submit.click(); await Promise.resolve(); await Promise.resolve() })
+      const undoAction = toastSource.store.getSnapshot()?.actions?.[0]
+      expect(undoAction).toBeDefined()
+      await act(async () => {
+        undoAction!.onClick()
+        await Promise.resolve()
+        await Promise.resolve()
+      })
+      const toast = toastSource.store.getSnapshot()
+      expect(toast?.text).toContain('revoke rpc boom')
+      // undoing 必须已复位，再次调用回调仍会触发撤销 RPC（而非被永久锁死）
+      await act(async () => {
+        undoAction!.onClick()
+        await Promise.resolve()
+        await Promise.resolve()
+      })
+      expect(call).toBe(3)
+    } finally {
+      await rt.dispose()
+    }
+  })
 })

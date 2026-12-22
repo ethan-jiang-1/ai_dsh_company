@@ -185,6 +185,9 @@ describe('tools/lib/repo-markdown 单原语契约', () => {
     // group 的 config 不是数组 → 不下钻；config.plugins 不是数组 → 不下钻（两条守卫的负侧）。
     expect(flattenCordisRows([{ insert: [{ id: 'g', group: true, config: {} }, { id: 'p', config: { plugins: 'x' } }] }])
       .map(row => row.id)).toEqual(['g', 'p'])
+    // name: 'cordis:group'（即使未标 group: true）同样下钻展平（BUG-1061）。
+    expect(flattenCordisRows([{ insert: [{ id: 'cg', name: 'cordis:group', config: [{ id: 'cg-child' }] }] }])
+      .map(row => row.id)).toEqual(['cg', 'cg-child'])
   })
 
   it('splitGfmTableCells 正确处理转义竖线、双反斜杠与行尾转义', () => {

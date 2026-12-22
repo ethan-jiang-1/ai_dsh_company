@@ -12,7 +12,7 @@ import type {} from '@deepseek-ai/dsh-client-ui-sidebar-documentpreview/client'
 import { ROLE_COPY } from '../../lib/shared/role-copy.ts'
 import { resolveSessionDisplayRole } from '../../lib/delegation/delegation-tree.ts'
 import { normalizeSeatRoleId } from '../../lib/presence/session-events.ts'
-import { deriveCompanySessionStage, type ProjectionBag } from '../contract/workspace-text.ts'
+import { deriveCompanySessionStage, mergeSessionProjectionValues, type ProjectionBag } from '../contract/workspace-text.ts'
 import type { COMPANY_NS } from '../locales.ts'
 import { isEmbeddedWorkshopSession, subscribeEmbeddedWorkshopSessions } from '../contract/workshop-sessions.ts'
 import { roleText } from '../roles.ts'
@@ -118,11 +118,8 @@ export function AssistantCultivateAction({
     const presetRaw = resolvedRole ?? catalogRole ?? teamMemberRole
     const liveValues = projMap?.[sessionId]?.values as ProjectionBag | undefined
     const summaryValues = entry?.projectionValues
-    const entryValues = summaryValues === undefined
-      ? liveValues
-      : liveValues === undefined
-        ? summaryValues
-        : { ...summaryValues, ...liveValues }
+    // BUG-1049：复用 mergeSessionProjectionValues，防止 liveValues 中的 undefined 键覆盖摘要投影。
+    const entryValues = mergeSessionProjectionValues(liveValues, summaryValues)
     const stage = deriveCompanySessionStage(entryValues)
     return {
       presetRaw,

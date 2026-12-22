@@ -5034,4 +5034,138 @@ describe('BUG-864：Bucket 3 路由到 self 席位', () => {
       host.remove()
     }
   })
+
+  // 负例留证 2026-12-23：BUG-1047 —— runBucketAction 无 catch，RPC reject 时吞错且抛 unhandled rejection；
+  // BUG-1049 —— HQ 列表手写对象展开导致 liveValues 中 undefined 键覆盖 summaryValues 的 companySessionPulse。
+  it('BUG-1047：治理动作 RPC reject 时写入可读错误提示且不抛 unhandled rejection', async () => {
+    const hqStore = createHqSectionStore()
+    hqStore.select('overview')
+    const viewerSeatsStore = createViewerSeatsStore()
+    expect(viewerSeatsStore.applyText(JSON.stringify({
+      enabled: true, self: 'ceo', seats: { 'vp-eng': { mode: 'local' } },
+    }))).toBe(true)
+    const cultivationActions = () => ({
+      run: async () => { throw new Error('bucket rpc down') },
+    })
+    const inboxJson = JSON.stringify({
+      v: 1, lastNoticeSeq: 0, dutyAnswered: [], outboundSuggestions: [], signoffRequests: [], corrections: [],
+      suggestions: [{
+        hubMessageId: 'm-1047', suggestionId: 's-1047', fromSeat: 'vp-eng', expectation: 'Lead with cash',
+        body: 'Check runway', chairmanPinned: false, localRecordId: 'rec-1047', status: 'open', createdAt: '2026-12-23T00:00:00Z',
+      }],
+    })
+    const readWorkspaceFile = vi.fn(async (_sid: SessionId, path: string) => (
+      path === '.dsh-company/collaboration-inbox.json'
+        ? { ok: true as const, eof: true, text: inboxJson }
+        : { ok: false as const, reason: 'missing' }
+    ))
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    try {
+      await act(async () => {
+        root.render(createElement(CompanyHqPage, hqPageProps({
+          t: makeT(zh),
+          useHqSection: <S>(sel: (v: HqSection) => S) => sel(hqStore.store.getSnapshot()),
+          useAttentionItems: <S>(sel: (v: readonly unknown[]) => S) => sel([]),
+          selectSection: (s: HqSection) => { hqStore.select(s) },
+          returnToChat: vi.fn(), openSession: vi.fn(),
+          useSessions: <S>(sel: (v: { byId: Record<string, unknown>; projectionsBySession: Record<string, unknown> }) => S) => sel({
+            byId: {
+              's-ceo': {
+                id: 's-ceo', cwd: '/ws', blank: false, retainedBy: { mainView: 1 },
+                projectionValues: { agentPreset: 'ceo', companySessionPulse: { delegationCount: 1, presentedCount: 0, revision: 1 } },
+              },
+            },
+            projectionsBySession: {
+              's-ceo': { values: { agentPreset: 'ceo', companySessionPulse: undefined } },
+            },
+          }),
+          sessions: { retain: vi.fn(), create: vi.fn() },
+          cultivationFiles: emptyCultivationFiles(),
+          cultivationActions,
+          followEvents: async function* () {},
+          readLedger: vi.fn(async () => ({ ok: true as const, eof: true, text: '' })),
+          readCatalog: vi.fn(async () => ({ ok: true as const, eof: true, text: '' })),
+          readWorkspaceFile,
+          contextSources: vi.fn(emptyContextSources),
+          openContext: vi.fn(async () => ({ ok: true as const })),
+          openFinal: vi.fn(), startupStore: createStartupStore(),
+          loadStartup: vi.fn(async () => {}), saveStartup: vi.fn(async () => ({ ok: true as const })),
+          resetStartup: vi.fn(async () => ({ ok: true as const })),
+          viewerSeatsStore, renderSlot: () => null, SessionProvider: passthroughSessionProvider,
+        })))
+      })
+      await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)) })
+      // BUG-1049：liveValues 里的 undefined 不得抹掉 summaryValues 的 companySessionPulse（否则 s-ceo 退化为 normal 隐藏）。
+      expect(host.querySelector('[data-hq-initiative-stage="initiative"]')).not.toBeNull()
+      const adopt = host.querySelector('[data-hq-suggestion-adopt="rec-1047"]') as HTMLButtonElement | null
+      expect(adopt).not.toBeNull()
+      await act(async () => { adopt!.click(); await Promise.resolve(); await Promise.resolve() })
+      expect(host.textContent).toContain('bucket rpc down')
+      expect(adopt!.disabled).toBe(false)
+    } finally {
+      await act(async () => { root.unmount() })
+      host.remove()
+    }
+  })
+
+  // 负例留证 2026-12-23：BUG-1048 —— HqCultivationWorkshop isKnownCultivationRef 分支打开失败未释放 retain 引用。
+  it('BUG-1048：工坊 isKnownCultivationRef 分支打开失败时释放 SessionReference', async () => {
+    const hqStore = createHqSectionStore()
+    hqStore.select('cultivation')
+    hqStore.selectCultivationRole('ceo')
+    const release = vi.fn()
+    const retain = vi.fn(() => ({
+      id: 's-known' as SessionId,
+      ready: Promise.reject(new Error('open known boom')),
+      release,
+    }))
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    try {
+      await act(async () => {
+        root.render(createElement(CompanyHqPage, hqPageProps({
+          t: makeT(zh),
+          useHqSection: <S>(sel: (v: HqSection) => S) => sel(hqStore.store.getSnapshot()),
+          useCultivationRole: (sel: (v: string | null) => unknown) => sel(hqStore.cultivationRole.getSnapshot()),
+          selectCultivationRole: (next: Parameters<typeof hqStore.selectCultivationRole>[0]) => { hqStore.selectCultivationRole(next) },
+          useAttentionItems: <S>(sel: (v: readonly unknown[]) => S) => sel([]),
+          selectSection: (s: HqSection) => { hqStore.select(s) },
+          returnToChat: vi.fn(), openSession: vi.fn(),
+          useSessions: <S>(sel: (v: { byId: Record<string, unknown>; projectionsBySession: Record<string, unknown> }) => S) => sel({
+            byId: {
+              's-known': {
+                id: 's-known', cwd: '/ws', blank: false, title: '[培养工坊] CEO',
+                retainedBy: { mainView: 1 },
+                projectionValues: { agentPreset: 'ceo' },
+              },
+            },
+            projectionsBySession: {},
+          }),
+          sessions: { retain, create: vi.fn() },
+          cultivationFiles: emptyCultivationFiles(),
+          cultivationActions: () => ({ run: async () => ({ ok: true as const, text: '' }) }),
+          followEvents: async function* () {},
+          readLedger: vi.fn(async () => ({ ok: true as const, eof: true, text: '' })),
+          readCatalog: vi.fn(async () => ({ ok: true as const, eof: true, text: '' })),
+          contextSources: vi.fn(emptyContextSources),
+          openContext: vi.fn(async () => ({ ok: true as const })),
+          openFinal: vi.fn(), startupStore: createStartupStore(),
+          loadStartup: vi.fn(async () => {}), saveStartup: vi.fn(async () => ({ ok: true as const })),
+          resetStartup: vi.fn(async () => ({ ok: true as const })),
+          viewerSeatsStore: createViewerSeatsStore(),
+          renderSlot: () => null,
+          SessionProvider: passthroughSessionProvider,
+        })))
+      })
+      await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)) })
+      expect(retain).toHaveBeenCalledTimes(1)
+      expect(release).toHaveBeenCalledTimes(1)
+    } finally {
+      await act(async () => { root.unmount() })
+      host.remove()
+    }
+  })
 })

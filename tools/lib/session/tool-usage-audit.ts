@@ -1,11 +1,13 @@
 // 纯逻辑：基于本地会话日志与 preset 声明做工具使用频次审计，并核对 DSH 原生循环防护（repeat-tool-reminder / timeout-policy）。
 // 只读、零子进程、零网络；供 `checks/audit/tool-usage-audit.ts` 与 keyless 单测共用。
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { existsSync, lstatSync, readdirSync, readFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { createRequire } from 'node:module'
+import { flattenCordisRows } from '../core/repo-markdown.ts'
 import { repositoryRoot as ROOT } from '../core/repository-layout.ts'
 import { unknownText } from '../core/window-contract.ts'
 import { summarizeSessionEvents } from './session-diagnose.ts'
+import { pickSessionLog } from './session-log-generation.ts'
 
 interface JsYamlModule {
   load: (text: string, options?: { schema?: unknown }) => unknown
@@ -67,16 +69,24 @@ export const DEPENDENCY_PROTECTED_TOOLS = new Set([
   'job_kill',
 ])
 
-function isSessionLogFile(name: string): boolean {
-  return /^session\.v[34]\.jsonl(?:\.zstd)?$/.test(name) || name === 'lead.jsonl'
-}
-
 function walkSessionFiles(dir: string, out: string[] = []): string[] {
   if (!existsSync(dir)) return out
+  // BUG-1061：复用 pickSessionLog，同一会话目录并存多代日志（v3+v4）时仅计最新 canonical 一代；
+  // 仅在无 canonical 日志时回退 lead.jsonl（两端均用 lstatSync 忽略软链）。
+  const picked = pickSessionLog(dir)
+  if (picked !== undefined) {
+    const pickedPath = join(dir, picked.name)
+    try {
+      if (lstatSync(pickedPath).isFile()) out.push(pickedPath)
+    } catch { /* missing */ }
+  } else {
+    const leadPath = join(dir, 'lead.jsonl')
+    try {
+      if (lstatSync(leadPath).isFile()) out.push(leadPath)
+    } catch { /* missing */ }
+  }
   for (const entry of readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
-    const abs = join(dir, entry.name)
-    if (entry.isDirectory()) walkSessionFiles(abs, out)
-    else if (entry.isFile() && isSessionLogFile(entry.name)) out.push(abs)
+    if (entry.isDirectory()) walkSessionFiles(join(dir, entry.name), out)
   }
   return out
 }
@@ -281,24 +291,28 @@ interface PluginRowNode {
 function findPluginRows(
   nodes: unknown,
   targetNames: ReadonlySet<string>,
-  acc: (PluginRowNode & { name: string })[] = [],
 ): (PluginRowNode & { name: string })[] {
-  if (!Array.isArray(nodes)) return acc
-  const list: unknown[] = nodes
-  for (const node of list) {
-    if (node === null || typeof node !== 'object') continue
-    const rec = node as PluginRowNode
-    if (Array.isArray(rec.insert)) {
-      findPluginRows(rec.insert, targetNames, acc)
-      continue
+  // BUG-1061：复用 flattenCordisRows，同时补齐顶层替换/覆盖行（如 cordis.patch.yml 的 `- id: ... disabled: true`）
+  // 以及 insert / group:true / cordis:group / config.plugins 全形态。
+  if (!Array.isArray(nodes)) return []
+  const inserts: unknown[] = []
+  const replacements: unknown[] = []
+  for (const item of nodes) {
+    if (item !== null && typeof item === 'object' && Array.isArray((item as { insert?: unknown }).insert)) {
+      inserts.push(item)
+    } else if (item !== null && typeof item === 'object') {
+      replacements.push(item)
     }
-    if (typeof rec.name === 'string' && targetNames.has(rec.name)) {
-      acc.push(rec as PluginRowNode & { name: string })
-    }
-    if (rec.name === 'cordis:group' && Array.isArray(rec.config)) findPluginRows(rec.config, targetNames, acc)
-    if (rec.name === '@deepseek-ai/dsh-agent-preset' && rec.config !== null && typeof rec.config === 'object') {
-      const plugins = (rec.config as { plugins?: unknown }).plugins
-      if (Array.isArray(plugins)) findPluginRows(plugins, targetNames, acc)
+  }
+  const allRows = [
+    ...flattenCordisRows(inserts),
+    ...(replacements.length > 0 ? flattenCordisRows([{ insert: replacements }]) : []),
+  ]
+  const acc: (PluginRowNode & { name: string })[] = []
+  for (const row of allRows) {
+    const name = row.name
+    if (typeof name === 'string' && targetNames.has(name)) {
+      acc.push({ ...row, name })
     }
   }
   return acc

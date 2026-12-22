@@ -638,3 +638,77 @@ describe('BUG-938：cwd 迟到后跨工作区 live attention 被逐出', () => {
     }
   })
 })
+
+// 负例留证 2026-12-23：BUG-1046 —— 切盘（baseCwd 从 A 切到 B 且新盘扫描失败）滞留旧盘历史；
+// 或 live 条目先于他盘 cwd 到达时 plan.key 不变早退，跨工作区条目留在角标。
+describe('BUG-1046：切盘与他盘 cwd 迟到即时逐出', () => {
+  it('BUG-1046：live 条目所属会话的他盘 cwd 迟到时立即逐出角标', async () => {
+    const attention = createAttentionRegistry()
+    const sessionsList = createStubSessionsList({
+      byId: {
+        ceo: { id: 'ceo', cwd: '/ws/current', updatedAt: 20, retainedBy: { mainView: 1 } },
+      },
+    })
+    attention.begin({ kind: 'approval', sessionId: 'foreign-late', id: 'apr-late', what: 'late cwd approval', since: 1 })
+    const handle = createMergedAttentionObservable({
+      attention,
+      sessionsList,
+      refreshMs: 0,
+    })
+    const off = handle.observable.subscribe(() => {})
+    try {
+      expect(handle.observable.getSnapshot().map(item => item.id)).toContain('apr-late')
+      sessionsList.setSnapshot({
+        byId: {
+          ceo: { id: 'ceo', cwd: '/ws/current', updatedAt: 20, retainedBy: { mainView: 1 } },
+          'foreign-late': { id: 'foreign-late', cwd: '/ws/other', updatedAt: 25 },
+        },
+      })
+      await new Promise(resolve => setTimeout(resolve, 20))
+      expect(handle.observable.getSnapshot().map(item => item.id)).toEqual([])
+    } finally {
+      off()
+      handle.dispose()
+    }
+  })
+
+  it('BUG-1046：从 A 盘切到 B 盘且 B 盘扫描挂起未完成时立即清空 A 盘历史条目', async () => {
+    const attention = createAttentionRegistry()
+    const sessionsList = createStubSessionsList({
+      byId: {
+        'ceo-a': { id: 'ceo-a', cwd: '/ws/a', updatedAt: 20, retainedBy: { mainView: 1 }, projectionValues: { agentPreset: 'ceo' } },
+      },
+    })
+    const pageHistory = vi.fn<SessionPageFace>(async (req) => {
+      const sid = (req.address as { sessionId: string }).sessionId
+      if (sid === 'ceo-a') {
+        return okPage([
+          { event: { seq: 1, type: 'approval/asked', time: 1, data: { id: 'ask-a', toolName: 'bash' } } },
+        ])
+      }
+      // 模拟 B 盘扫描一直挂起未完成：同步清空必须由 baseCwdChanged 触发而非等 runScan 返回。
+      return await new Promise(() => {})
+    })
+    const handle = createMergedAttentionObservable({
+      attention,
+      sessionsList,
+      pageHistory,
+      refreshMs: 0,
+    })
+    const off = handle.observable.subscribe(() => {})
+    try {
+      await new Promise(resolve => setTimeout(resolve, 30))
+      expect(handle.observable.getSnapshot().map(item => item.id)).toContain('ask-a')
+      sessionsList.setSnapshot({
+        byId: {
+          'ceo-b': { id: 'ceo-b', cwd: '/ws/b', updatedAt: 30, retainedBy: { mainView: 1 }, projectionValues: { agentPreset: 'ceo' } },
+        },
+      })
+      // 不等 B 盘扫描返回，立即断言 A 盘历史已被同步逐出
+      expect(handle.observable.getSnapshot().map(item => item.id)).toEqual([])
+    } finally {
+      off()
+      handle.dispose()
+    }
+  })
+})

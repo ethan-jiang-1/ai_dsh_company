@@ -418,7 +418,8 @@ export function collectNonCompanySessionIds(
   const presetOf = (id: string): unknown =>
     projectionsBySession?.[id]?.values?.agentPreset ?? byId[id]?.projectionValues?.agentPreset
   for (const [id, entry] of Object.entries(byId)) {
-    if (!entry || entry.origin === 'subagent') continue
+    // BUG-1049：复用 isSubagentEntry，正确识别仅在 subagentCatalog 中登记的 DSH 0.2.2+ 子会话。
+    if (!entry || isSubagentEntry(id, entry, byId, projectionsBySession)) continue
     if (isNonCompanyPreset(presetOf(id))) excluded.add(id)
   }
   const rootOf = (id: string): string | undefined => {
@@ -428,7 +429,7 @@ export function collectNonCompanySessionIds(
       visited.add(current)
       const entry = byId[current]
       if (entry === undefined) return undefined
-      if (entry.origin !== 'subagent') return current
+      if (!isSubagentEntry(current, entry, byId, projectionsBySession)) return current
       current = parentSessionIdOf(entry)
     }
     return undefined
@@ -437,7 +438,7 @@ export function collectNonCompanySessionIds(
   while (changed) {
     changed = false
     for (const [id, entry] of Object.entries(byId)) {
-      if (!entry || entry.origin !== 'subagent' || excluded.has(id)) continue
+      if (!entry || !isSubagentEntry(id, entry, byId, projectionsBySession) || excluded.has(id)) continue
       const parentId = parentSessionIdOf(entry)
       if (parentId !== undefined && excluded.has(parentId)) {
         excluded.add(id)
@@ -565,19 +566,20 @@ export function archivedSessionIdsFromContext(ctx: unknown): ReadonlySet<string>
 /** 判断客户端快照里是否存在活跃且未归档的非工坊公司主/角色会话（供培养上下文入口守卫，BUG-469）。 */
 export function hasActiveCompanySession(
   snapshot: {
-    readonly byId: Readonly<Record<string, {
+    readonly byId: Readonly<Record<string, ({
       readonly id?: unknown
       readonly origin?: unknown
       readonly title?: unknown
       readonly displayTitle?: unknown
       readonly projectionValues?: Readonly<Record<string, unknown>>
-    } | undefined>>
+    } & SessionLineageEntry) | undefined>>
     readonly projectionsBySession?: Readonly<Record<string, { readonly values?: Readonly<Record<string, unknown>> } | undefined>>
   },
   archivedIds: ReadonlySet<string> = new Set(),
 ): boolean {
   for (const [id, entry] of Object.entries(snapshot.byId)) {
-    if (!entry || entry.origin === 'subagent' || archivedIds.has(id)) continue
+    // BUG-1049：复用 isSubagentEntry，避免无 origin 的 subagentCatalog 子会话被误计为活跃公司根会话。
+    if (!entry || isSubagentEntry(id, entry, snapshot.byId, snapshot.projectionsBySession) || archivedIds.has(id)) continue
     if (isDutySessionId(id)) continue
     if (isWorkshopSessionTitle(entry.title) || isWorkshopSessionTitle(entry.displayTitle)) continue
     const preset = snapshot.projectionsBySession?.[id]?.values?.agentPreset ?? entry.projectionValues?.agentPreset

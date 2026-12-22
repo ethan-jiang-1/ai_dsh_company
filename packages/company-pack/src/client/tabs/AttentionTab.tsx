@@ -169,10 +169,15 @@ export function AttentionTab(props: AttentionTabProps) {
       try {
         for await (const frame of follow(sessionId, controller.signal)) {
           if (controller.signal.aborted) return
-          const incoming = frame.kind === 'history' ? frame.events.length : 1
-          if (frame.kind === 'history' && frame.hasMore === true) setSnapshotTruncated(true)
-          setEventsSeen(seen => seen + incoming)
-          setEvents(prev => (frame.kind === 'history' ? frame.events : [...prev, frame.event]).slice(-MAX_EVENTS))
+          // BUG-1045：history 帧是全量快照替换而非增量追加，重连必须重置 eventsSeen 与 snapshotTruncated，防永久误报截断。
+          if (frame.kind === 'history') {
+            setSnapshotTruncated(frame.hasMore === true)
+            setEventsSeen(frame.events.length)
+            setEvents(frame.events.slice(-MAX_EVENTS))
+          } else {
+            setEventsSeen(seen => seen + 1)
+            setEvents(prev => [...prev, frame.event].slice(-MAX_EVENTS))
+          }
         }
       } catch (cause) {
         if (!controller.signal.aborted) {

@@ -649,8 +649,14 @@ function HqCultivationWorkshop({
 
     const run = async (): Promise<void> => {
       if (isKnownCultivationRef.current(mainSessionId)) {
-        await open(mainSessionId, false)
-        return
+        // BUG-1048：isKnownCultivationRef 分支打开失败时同样释放已 retain 的会话引用，防泄漏。
+        try {
+          await open(mainSessionId, false)
+          return
+        } catch (error) {
+          releaseRef(reference)
+          throw error
+        }
       }
       const stored = safeStorageGet(storageKey)
       if (stored !== null && stored !== '') {
@@ -1497,6 +1503,12 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     let outcome: Awaited<ReturnType<ReturnType<typeof cultivationActions>['run']>>
     try {
       outcome = await cultivationActions(targetSessionId).run(command)
+    } catch (error) {
+      // BUG-1047：统一捕获治理动作 RPC 拒绝并写入 bucketFeedback，杜绝静默吞错与 unhandled rejection。
+      if (mountedRef.current && activeScopeRef.current === capturedScope) {
+        setBucketFeedback(error instanceof Error ? error.message : String(error))
+      }
+      return undefined
     } finally {
       if (mountedRef.current && activeScopeRef.current === capturedScope) {
         bucketBusyRef.current = false
@@ -1648,11 +1660,8 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
       if (item.blank === true) continue
       const liveValues = liveProjections?.[item.id]?.values
       const summaryValues = item.projectionValues
-      const values = summaryValues === undefined
-        ? liveValues
-        : liveValues === undefined
-          ? summaryValues
-          : { ...summaryValues, ...liveValues }
+      // BUG-1049：复用 mergeSessionProjectionValues，防止 liveValues 中的 undefined 键覆盖摘要投影。
+      const values = mergeSessionProjectionValues(liveValues, summaryValues)
       const stage = deriveCompanySessionStage(values)
       if (stage !== 'normal' || item.running === true) {
         entries.push({ item, stage })

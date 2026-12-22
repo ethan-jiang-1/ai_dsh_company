@@ -170,6 +170,10 @@ function StrategyRow({ row, t, onPick, onWiki, busy, wikiCheck, checkCurrent, te
                   className={cx(s['wk-strategy-clear'])}
                   disabled={busy}
                   onMouseDown={() => { skipBlurRef.current = true }}
+                  // BUG-1052：按下后拖出/取消释放（不触发 onClick）也必须复位 skipBlurRef，防静默丢弃下次 wiki 保存。
+                  onPointerUp={() => { skipBlurRef.current = false }}
+                  onPointerCancel={() => { skipBlurRef.current = false }}
+                  onMouseLeave={() => { skipBlurRef.current = false }}
                   onClick={() => {
                     skipBlurRef.current = false
                     onWiki(null)
@@ -352,6 +356,10 @@ export function StrategyPanel(props: StrategyPanelProps): ReactNode {
           className={cx(s['wk-strategy-reset'])}
           disabled={busy}
           onMouseDown={() => { skipBlurRef.current = true }}
+          // BUG-1052：按下后拖出/取消释放（不触发 onClick）也必须复位 skipBlurRef，防静默丢弃下次 wiki 保存。
+          onPointerUp={() => { skipBlurRef.current = false }}
+          onPointerCancel={() => { skipBlurRef.current = false }}
+          onMouseLeave={() => { skipBlurRef.current = false }}
           onClick={() => {
             skipBlurRef.current = false
             setResetNonce(value => value + 1)
