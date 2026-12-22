@@ -1,11 +1,16 @@
 # fixed_bugs/ · 已修复缺陷卡（L0 热池）
 
-从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 180 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
+从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 185 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
 
 ## L0 热池清单（按编号倒序）
 
 | BUG | 状态 | opened | 标题 |
 |---|---|---|---|
+| [BUG-1043](BUG-1043-retry-policy-nan-and-duty-global-negation.md) | 已修 | 2026-12-23 | BUG-1043：subagentRetryDecision 遇 NaN/-1 fail-open；dutyNeedsOwnerText 全局否定吞待签条款 |
+| [BUG-1042](BUG-1042-prd-req-frontmatter-three-way-divergence.md) | 已修 | 2026-12-23 | BUG-1042：prd-check、requirements-check 与 frontmatterEndOffset 三方解析分裂 |
+| [BUG-1041](BUG-1041-yaml-scalar-no-unescape-and-comment-drift.md) | 已修 | 2026-12-23 | BUG-1041：yamlScalarOrProblem 从不反转义引号串且漏处理 Tab #、行首 # 与 "foo"#bar |
+| [BUG-1040](BUG-1040-shared-text-firsttext-null-and-clip-surrogate.md) | 已修 | 2026-12-23 | BUG-1040：firstText 遇 null 块抛 TypeError；clip 劈裂 UTF-16 代理对且负 max 反向切片 |
+| [BUG-1039](BUG-1039-delegation-tree-eager-filter-duplicate-nodes.md) | 已修 | 2026-12-23 | BUG-1039：buildDelegationTree 先 .filter(!seen.has) 再递归 visit() 产出重复节点 |
 | [BUG-1050](BUG-1050-client-ui-five-prototype-chain-misses.md) | 已修 | 2026-12-23 | BUG-1050：BUG-985/986 漏网 5 处 UI 原型链查找可将 Function 传入 t() 崩溃 |
 | [BUG-1038](BUG-1038-charter-and-pending-sources-proto-and-fence.md) | 已修 | 2026-12-23 | BUG-1038：parseLegacyCharterFields 原型键污染；两处自写 fence 剥离与 scanDocumentDetailed 分裂 |
 | [BUG-1037](BUG-1037-deliverables-catalog-proto-quotes-and-date.md) | 已修 | 2026-12-23 | BUG-1037：normalizeMetaType/Result 返回原型函数；parseMeta 拒引号/注释且放行 2026-02-31 |

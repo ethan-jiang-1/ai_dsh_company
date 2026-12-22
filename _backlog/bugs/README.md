@@ -13,11 +13,6 @@
 | [BUG-1011](BUG-1011-motion-address-unvalidated-session-id-and-trim.md) | P1 | 调查中 | BUG-987 不完整：解码后 `sessionId` 未校验、`slug` 放行 `%20..%20` |
 | [BUG-1012](BUG-1012-cultivation-board-run-clears-new-scope-lock.md) | P1 | 调查中 | BUG-959 不完整：`run()` 在 `finally` 误删新作用域 `inFlight` 锁 |
 | [BUG-1013](BUG-1013-cultivation-feedback-reachable-true-without-stream.md) | P1 | 调查中 | BUG-962 不完整：`followEvents` 为空时反馈卡永久显示可达加载中 |
-| [BUG-1039](BUG-1039-delegation-tree-eager-filter-duplicate-nodes.md) | P1 | 调查中 | 委派树提前 `.filter` 导致同一子会话同时挂在 depth 1 与 depth 2 |
-| [BUG-1040](BUG-1040-shared-text-firsttext-null-and-clip-surrogate.md) | P1 | 调查中 | `firstText([null])` 崩溃；`clip` 劈裂 emoji 代理对与负 `max` 尾切 |
-| [BUG-1041](BUG-1041-yaml-scalar-no-unescape-and-comment-drift.md) | P1 | 调查中 | `yamlScalarOrProblem` 保留 `''`/`\"`, 漏 `\t#` 与行首 `#` |
-| [BUG-1042](BUG-1042-prd-req-frontmatter-three-way-divergence.md) | P1 | 调查中 | `#### REQ-001` 与 frontmatter 空行在三检查器间结果矛盾 |
-| [BUG-1043](BUG-1043-retry-policy-nan-and-duty-global-negation.md) | P1 | 调查中 | `subagentRetryDecision(NaN)` 放行重试；前句“无需本人”吞掉后句“需要本人” |
 | [BUG-1044](BUG-1044-motion-check-injection-and-catalog-traversal.md) | P1 | 调查中 | 卷宗检查命令可注入 `--flag`/控制字符；`parseCatalog` 放行 `..`/绝对路径 |
 | [BUG-1045](BUG-1045-attention-tab-reconnect-false-truncation.md) | P1 | 调查中 | `history` 快照替换 `events` 却累加 `eventsSeen`，重连永久误报截断 |
 | [BUG-1046](BUG-1046-attention-source-cross-workspace-bleed.md) | P1 | 调查中 | 切盘（`excludedSig` 不变）或他盘 `cwd` 迟到时角标泄漏旧盘条目 |
@@ -44,7 +39,7 @@
 | 7 | B7 委派/Workflow/培养 | 1003,1008,1010,1017..1022 | Note | 已修（c634a581） |
 | 8 | B8 Run-Bundle/写闸 | 1025..1028,1030,1031 | commit | 已修（d92ac972） |
 | 9 | B9 原型链收口 | 1032..1038,1050 | commit | 已修（c207605c） |
-| 10 | B10 Lib 解析/边界 | 1039..1043 | commit | 待授权 |
+| 10 | B10 Lib 解析/边界 | 1039..1043 | commit | 已修（e56d8e91） |
 | 11 | B11 Client 安全/地址 | 1011..1013,1044,1051 | commit | 待授权 |
 | 12 | B12 Client 状态/迁移 | 1045..1049,1052,1061 | commit | 待授权 |
 
