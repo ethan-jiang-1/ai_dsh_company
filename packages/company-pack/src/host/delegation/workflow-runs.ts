@@ -53,10 +53,10 @@ export function workflowRunRows(
   const calls: Array<{ seq: number; callId: string; name: string; background: boolean }> = []
   const results = new Map<string, { seq: number; text: string }>()
   for (const [index, event] of events.entries()) {
-    const data = event.data as Record<string, unknown> | undefined
+    const data = event.data as { [key: string]: unknown } | undefined
     const seq = typeof event.seq === 'number' ? event.seq : index
     if (event.type === 'tool-workflow/run-start' && typeof data?.runId === 'string') {
-      const source = typeof data.source === 'object' && data.source !== null ? data.source as Record<string, unknown> : undefined
+      const source = typeof data.source === 'object' && data.source !== null ? data.source as { [key: string]: unknown } : undefined
       const callId = typeof data.callId === 'string' && data.callId !== ''
         ? data.callId
         : (typeof source?.callId === 'string' && source.callId !== '' ? source.callId : undefined)

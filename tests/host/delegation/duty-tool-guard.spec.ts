@@ -126,17 +126,19 @@ describe('BUG-854：duty draft 写实时复核写锁与目标盘停写', () => {
 // 负例留证 2026-12-22：BUG-984 —— registerDutyToolGuard 丢弃 disposer 且空 dutyWorkspace 回退 cwd。
 describe('BUG-984：duty 守卫 disposer 进 ctx.effect 且空 dutyWorkspace fail-closed', () => {
   it('BUG-984：卸载 effect 调用 tools.guard 返回的 disposer；空 dutyWorkspace 拒写', async () => {
+    const { Context } = await import('@deepseek-ai/cordis')
     const { dutyToolDenyReason, registerDutyToolGuard } = await import('../../../packages/company-pack/src/host/delegation/duty-tool-guard.ts')
     let disposed = 0
-    const effects: Array<() => () => void> = []
-    const ctx = {
-      get: (name: string) => name === 'tools' ? { guard: () => () => { disposed += 1 } } : undefined,
-      effect: (fn: () => () => void) => { effects.push(fn) },
-    }
-    registerDutyToolGuard(ctx as never, { self: 'cfo', tier1Scope: 'draft', dutyWorkspace: '' })
-    expect(effects).toHaveLength(1)
-    const cleanup = effects[0]?.()
-    cleanup?.()
+    const root = new Context()
+    root.provide('tools', { guard: () => () => { disposed += 1 } })
+    const fiber = root.plugin({
+      name: 'duty-guard-test',
+      apply(scope: typeof root) {
+        registerDutyToolGuard(scope, { self: 'cfo', tier1Scope: 'draft', dutyWorkspace: '' })
+      },
+    })
+    await fiber
+    await fiber.dispose()
     expect(disposed).toBe(1)
     expect(dutyToolDenyReason({
       name: 'write',

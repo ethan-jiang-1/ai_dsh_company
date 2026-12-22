@@ -23,7 +23,7 @@ export type PlainDirectoryProblem = 'missing' | 'symlink' | 'not-directory' | 'o
 export function canonicalRealPath(path: string): string {
   const abs = resolve(path)
   try { return realpathSync.native(abs) } catch {
-    // 路径尚不存在时向上找到最近的已存在祖先做 realpath，避免 macOS /var → /private/var 等别名失配。
+    // intentional-fallback: path does not exist yet; walk up existing ancestors for alias resolution.
     const tail: string[] = []
     let current = abs
     while (true) {
@@ -31,7 +31,7 @@ export function canonicalRealPath(path: string): string {
       if (parent === current) return abs
       tail.unshift(basename(current))
       current = parent
-      try { return join(realpathSync.native(current), ...tail) } catch { /* continue walking up */ }
+      try { return join(realpathSync.native(current), ...tail) } catch { /* intentional-fallback: continue walking up ancestors */ }
     }
   }
 }

@@ -89,7 +89,7 @@ const cardFromSession = (row: ContextSessionRow, text: string, turn: number | un
 }
 
 const clipContextLabel = (raw: string): string =>
-  [...raw.replace(/[\u0000-\u001f\u007f]/gu, ' ')].slice(0, 200).join('').trim()
+  Array.from(raw.replace(/[\u0000-\u001f\u007f]/gu, ' ')).slice(0, 200).join('').trim()
 
 const cardFromDeliverable = (row: ContextDeliverableRow): ComposeContextCard => {
   const safeLabel = clipContextLabel(row.slug)

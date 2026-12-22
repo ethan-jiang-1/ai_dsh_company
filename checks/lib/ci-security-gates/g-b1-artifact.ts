@@ -66,7 +66,7 @@ if (fs.existsSync(registerPath)) {
     try {
       const parsed: unknown = JSON.parse(line)
       if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) registerMalformed++
-      else register.push(parsed as RegisterEntry)
+      else register.push(parsed)
     } catch { registerMalformed++ }
   }
 }

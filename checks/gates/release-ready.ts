@@ -42,7 +42,7 @@ export function run({ root, ok, fail }: GateContext): void {
       fail('release-ready', `${packPath} 顶层必须是 JSON 对象`)
       return
     }
-    pack = parsed as typeof pack
+    pack = parsed
   } catch (error: unknown) {
     fail('release-ready', `${packPath} JSON 不可解析：${error instanceof Error ? error.message : String(error)}`)
     return

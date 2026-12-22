@@ -396,7 +396,8 @@ describe('BUG-869/870：双根本地删除与落后基线', () => {
     expect(store.getDoc(path)?.version).toBe(2)
   })
 
-  // 负例留证 2026-12-22：BUG-963/964/965/966/967/968 —— hub-docs 写基线吞 false、symlink 误删 Hub 文档、双根丢更新、无基线时钟偏移复活墓碑、get 丢元数据、先写 deleted:true。
+  // 负例留证 2026-12-22：BUG-963 BUG-964 BUG-965 BUG-966 BUG-967 BUG-968
+  // hub-docs 写基线吞 false、symlink 误删 Hub 文档、双根丢更新、无基线时钟偏移复活墓碑、get 丢元数据、先写 deleted:true。
   it('BUG-964：owner 本地文件替换为 symlink（unsafe）时不得向 Hub 推墓碑', async () => {
     const path = '.dsh-company/deliverables/bug964-sym/drafts/cfo.md'
     const root = temp()

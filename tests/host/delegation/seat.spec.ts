@@ -150,7 +150,7 @@ describe('BUG-984：side/subagent origin 不得升为公司 lead', () => {
     expect(delegationSeatOf(subAgent, 'ceo').teamLead).toBe(false)
     // 真实 DSH 会给活跃 teammate 设 origin='subagent' + parentSession，必须保持 teamRole='teammate'
     const ctx = new Context()
-    ctx.provide('agentTeams', { isEnabled: () => true } as never)
+    ctx.provide('agentTeams', { isEnabled: () => true } as Parameters<typeof ctx.provide>[1])
     ;(Reflect.get(ctx, 'provide') as (k: string, v: unknown) => void).call(ctx, 'subagents', { rootOf: () => ({}) })
     const teammate = { ctx, session: { header: { origin: 'subagent', parentSession: 'root-1' } } }
     expect(delegationSeatOf(teammate, 'cfo').teamRole).toBe('teammate')

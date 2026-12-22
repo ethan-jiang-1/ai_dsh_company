@@ -119,11 +119,16 @@ export function recoverPendingRevoke(
       : { status: 'none' }
   }
   let methodRootInfo
-  try { methodRootInfo = lstatSync(methodRoot) } catch { methodRootInfo = null }
+  try {
+    methodRootInfo = lstatSync(methodRoot)
+  } catch {
+    // intentional-fallback: missing or unreadable method root
+    methodRootInfo = null
+  }
   if (methodRootInfo === null || methodRootInfo.isSymbolicLink() || !methodRootInfo.isDirectory()) {
     return {
       status: 'conflict',
-      problem: `方法层根不存在或非普通目录：${methodRoot}`,
+      problem: `method layer root is missing or not a regular directory: ${methodRoot}`,
       problemEn: `method layer root is missing or not a regular directory: ${methodRoot}`,
     }
   }
@@ -131,11 +136,16 @@ export function recoverPendingRevoke(
   // BUG-948：records/ 目录本身缺失/非普通目录时不得静默清除日志并报 completed；
   // （单个记录在 healthy records/ 中已删除仍按旧合同与 BUG-800 跳过。）
   let recordsDirInfo
-  try { recordsDirInfo = lstatSync(recordsDir) } catch { recordsDirInfo = null }
+  try {
+    recordsDirInfo = lstatSync(recordsDir)
+  } catch {
+    // intentional-fallback: missing or unreadable records dir
+    recordsDirInfo = null
+  }
   if (recordsDirInfo === null || recordsDirInfo.isSymbolicLink() || !recordsDirInfo.isDirectory()) {
     return {
       status: 'conflict',
-      problem: `记录目录缺失或非普通目录，已保留恢复日志：${recordsDir}`,
+      problem: `records directory is missing or not a regular directory; recovery journal preserved: ${recordsDir}`,
       problemEn: `records directory is missing or not a regular directory; recovery journal preserved: ${recordsDir}`,
     }
   }

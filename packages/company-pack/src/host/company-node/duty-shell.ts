@@ -368,7 +368,7 @@ export class DutyShell {
         if (aborted()) { reject(new DutyQueueAbortedError()); return }
         const onAbort = (): void => { reject(new DutyQueueAbortedError()) }
         signal.addEventListener('abort', onAbort, { once: true })
-        previous.then(() => {
+        void previous.then(() => {
           signal.removeEventListener('abort', onAbort)
           resolve()
         })

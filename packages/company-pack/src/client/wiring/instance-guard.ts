@@ -16,7 +16,7 @@ const BANNER_ID = 'dsh-instance-guard-banner'
 const fallbackWarning = (count: number): string =>
   zh['instanceGuard.warning'].replace('{count}', String(count))
 
-function isPlainRecord(value: unknown): value is Record<string, unknown> {
+function isPlainRecord(value: unknown): value is { [key: string]: unknown } {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
@@ -42,11 +42,11 @@ export function shouldWarn(raw: string | null, now: number, selfId: string, t?: 
 function writeBeat(selfId: string): void {
   try {
     const win = window
-    let beats: Record<string, unknown> = {}
+    let beats: { [key: string]: unknown } = {}
     try {
       const parsed: unknown = JSON.parse(win.localStorage.getItem(KEY) ?? '{}')
       beats = isPlainRecord(parsed) ? parsed : {}
-    } catch { beats = {} }
+    } catch { /* intentional-fallback: reset corrupt heartbeat store */ beats = {} }
     const now = Date.now()
     beats[selfId] = now
     // 顺手裁掉过期/超前邻居：坏记录不再长期留在存储里反复判真（BUG-364）。

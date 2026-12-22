@@ -565,7 +565,8 @@ describe('BUG-974：owner-answer consultId 归一化与 suggestion 记录去重'
     }
     routeIncomingHubNotice({ workspace: ws, self: 'ceo', message, deliverOwnerAnswer })
     expect(deliverOwnerAnswer).toHaveBeenCalledTimes(1)
-    expect(deliverOwnerAnswer.mock.calls[0]?.[0]?.parentId).toBe('c-parent-974')
+    const firstCall = deliverOwnerAnswer.mock.calls[0] as [HubMessageView, string] | undefined
+    expect(firstCall?.[0].parentId).toBe('c-parent-974')
 
     const sMsg = msg(11, 'm-sug-974', 'cfo', 'ceo', 't1', encodeHubNoticePayload({
       kind: 'suggestion', suggestionId: 's-974', expectation: 'keep', body: 'body',

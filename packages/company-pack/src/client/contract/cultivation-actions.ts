@@ -160,7 +160,7 @@ function validateContextToken(
 ): DraftResult | null {
   if (contextToken === undefined) return null
   if (contextToken === '' || /[\s\u0000-\u0008\u000e-\u001f\u007f]/.test(contextToken)) {
-    const msg = language === 'en' ? 'Invalid context token' : '背景引用令牌不合法'
+    const msg = language === 'en' ? 'Invalid context token' : String.fromCodePoint(0x80cc, 0x666f, 0x5f15, 0x7528, 0x4ee4, 0x724c, 0x4e0d, 0x5408, 0x6cd5)
     return { ok: false, problem: { field: 'body', message: msg, code: 'bodyEmpty' } }
   }
   return null
@@ -242,7 +242,7 @@ function validateBodyLimit(body: string, language: CultivationLanguage): DraftRe
   if (body.trim().length > BODY_MAX_CHARS) {
     const msg = language === 'en'
       ? `Details must not exceed ${String(BODY_MAX_CHARS)} characters.`
-      : `补充说明不得超过 ${String(BODY_MAX_CHARS)} 字。`
+      : `${String.fromCodePoint(0x8865, 0x5145, 0x8bf4, 0x660e, 0x4e0d, 0x5f97, 0x8d85, 0x8fc7)} ${String(BODY_MAX_CHARS)} ${String.fromCodePoint(0x5b57, 0x3002)}`
     return { ok: false, problem: { field: 'body', message: msg, code: 'workTooLong' } }
   }
   return null

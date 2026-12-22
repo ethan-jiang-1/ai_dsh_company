@@ -326,9 +326,11 @@ export function MotionDossierTab({
   const info = useTabInfo()
   const address = info.tab.contentId
   const baseSnap = useResource<'company-motion'>(address)
+  const baseKey = useMemo(() => JSON.stringify(baseSnap), [baseSnap])
   const [refreshedSnap, setRefreshedSnap] = useState<{
     readonly address: string
     readonly snap: ResourceSnapshot<CompanyMotionResourceData>
+    readonly baseKey: string
   } | null>(null)
   const [refreshTick, setRefreshTick] = useState(0)
   const labels = useMemo(() => companyMarkdownLabels(t), [t])
@@ -388,21 +390,20 @@ export function MotionDossierTab({
       void reloadResource(address, controller.signal)
         .then((nextSnap) => {
           if (controller.signal.aborted || !mountedRef.current) return
-          setRefreshedSnap({ address, snap: nextSnap })
+          setRefreshedSnap({ address, snap: nextSnap, baseKey })
         })
         .catch(() => {
           // intentional-fallback: manual refresh failure preserves last live dossier snapshot.
         })
     }
-  }, [address, reloadResource])
+  }, [address, reloadResource, baseKey])
 
   useEffect(() => bindTabCommandsEffect(info.tab.actions, handleRefresh), [info.tab.actions, handleRefresh])
 
-  // BUG-990：baseSnap 更新（实时刷新到达）时清除旧手动刷新快照，避免永久遮蔽最新数据。
-  useEffect(() => {
-    setRefreshedSnap(null)
-  }, [baseSnap])
-  const snap = refreshedSnap !== null && refreshedSnap.address === address ? refreshedSnap.snap : baseSnap
+  // BUG-990：仅当宿主 baseSnap 内容未变化时沿用手动刷新快照；一旦实时数据变化立即让位给 baseSnap。
+  const snap = refreshedSnap !== null && refreshedSnap.address === address && refreshedSnap.baseKey === baseKey
+    ? refreshedSnap.snap
+    : baseSnap
   const data = snap.status === 'failed' || snap.status === 'loading' || snap.status === 'none'
     ? undefined
     : snap.value
@@ -943,9 +944,11 @@ export function RoleProfileTab({
   const info = useTabInfo()
   const address = info.tab.contentId
   const baseSnap = useResource<'company-role'>(address)
+  const baseKey = useMemo(() => JSON.stringify(baseSnap), [baseSnap])
   const [refreshedSnap, setRefreshedSnap] = useState<{
     readonly address: string
     readonly snap: ResourceSnapshot<CompanyRoleResourceData>
+    readonly baseKey: string
   } | null>(null)
   const mountedRef = useRef(true)
   const refreshAbortRef = useRef<AbortController | null>(null)
@@ -969,18 +972,17 @@ export function RoleProfileTab({
     void reloadResource(address, controller.signal)
       .then((nextSnap) => {
         if (controller.signal.aborted || !mountedRef.current) return
-        setRefreshedSnap({ address, snap: nextSnap })
+        setRefreshedSnap({ address, snap: nextSnap, baseKey })
       })
       .catch(() => {
         // intentional-fallback: manual refresh failure preserves last live role snapshot.
       })
-  }, [address, reloadResource])
+  }, [address, reloadResource, baseKey])
   useEffect(() => bindTabCommandsEffect(info.tab.actions, handleRefresh), [info.tab.actions, handleRefresh])
-  // BUG-990：baseSnap 更新（实时刷新到达）时清除旧手动刷新快照，避免永久遮蔽最新数据。
-  useEffect(() => {
-    setRefreshedSnap(null)
-  }, [baseSnap])
-  const snap = refreshedSnap !== null && refreshedSnap.address === address ? refreshedSnap.snap : baseSnap
+  // BUG-990：仅当宿主 baseSnap 内容未变化时沿用手动刷新快照；一旦实时数据变化立即让位给 baseSnap。
+  const snap = refreshedSnap !== null && refreshedSnap.address === address && refreshedSnap.baseKey === baseKey
+    ? refreshedSnap.snap
+    : baseSnap
   const target = parseCompanyRoleTarget(address)
   const roleId = snap.value?.roleId ?? target?.roleId ?? null
   // BUG-547：按 provider 真正读台账的会话打开动议，而不是右栏宿主会话（跨盘/standard 时会找不到）。

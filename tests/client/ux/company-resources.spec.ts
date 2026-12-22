@@ -41,7 +41,7 @@ const makeT = (dict: Record<CompanyKey, string>): CompanyT =>
   }) as unknown as CompanyT
 
 describe('Wave W2 company resource URIs & views', () => {
-  it('编解码 company-motion:// 与 company-role:// 地址并拒绝畸形路径', () => {
+  it('BUG-987：编解码 company-motion:// 与 company-role:// 地址并拒绝畸形/越界路径', () => {
     expect(COMPANY_MOTION_PROTOCOL).toBe('company-motion')
     expect(COMPANY_ROLE_PROTOCOL).toBe('company-role')
 

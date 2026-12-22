@@ -86,7 +86,7 @@ async function readSessionContext(
   try {
     // BUG-949：origin=subagent 时强制要求 parentSessionId 并校验归属（防止省略 parentSessionId 越权读取）。
     if (observation.header.origin === 'subagent') {
-      if (ref.parentSessionId === undefined || observation.header.parentSession !== ref.parentSessionId) {
+      if (!ref.parentSessionId || observation.header.parentSession !== ref.parentSessionId) {
         return { problem: t('背景会话不是这个 parent 的子会话。', 'This context session is not a child of the current parent session.') }
       }
     } else if (ref.parentSessionId !== undefined) {
@@ -116,7 +116,7 @@ async function readSessionContext(
     const turnLabel = t(`第 ${String(picked.turn)} 轮`, `Turn ${String(picked.turn)}`)
     if (title === '') title = turnLabel
     // BUG-952：写端对齐读端 title 上限（200 码点）与控制字符过滤，避免落盘后自损坏。
-    title = [...title.replace(/[\u0000-\u001f\u007f]/gu, ' ')].slice(0, 200).join('').trim() || turnLabel
+    title = Array.from(title.replace(/[\u0000-\u001f\u007f]/gu, ' ')).slice(0, 200).join('').trim() || turnLabel
     const preset = observation.header.agentPreset
     const role = ref.role !== undefined && ref.role.trim() !== ''
       ? ref.role.trim()

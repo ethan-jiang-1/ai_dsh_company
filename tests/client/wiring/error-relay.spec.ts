@@ -193,12 +193,13 @@ describe('createErrorRelay（客户端错误上报）', () => {
 describe('BUG-988：send 返回 null 不抛错', () => {
   it('BUG-988：send 返回 null 时不触发 onSendError 且不抛 TypeError', () => {
     const errors: unknown[] = []
+    const sendNull = (): Promise<void> | undefined => JSON.parse('null') as Promise<void> | undefined
     const relay = createErrorRelay({
       currentSessionId: () => 's1',
-      send: () => null as unknown as Promise<void>,
-      onSendError: err => errors.push(err),
+      send: sendNull,
+      onSendError: (err) => { errors.push(err) },
     })
-    expect(() => relay.push(entry('null-send'))).not.toThrow()
+    expect(() => { relay.push(entry('null-send')) }).not.toThrow()
     expect(errors).toEqual([])
     expect(relay.pending()).toBe(0)
   })

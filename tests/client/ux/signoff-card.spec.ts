@@ -708,13 +708,10 @@ describe('SignoffToolView & SlotCore chain 透传整合', () => {
       await act(async () => {
         root.render(createElement(SignoffToolView, signoffToolProps({
           phase: 'result',
-          block: {
-            kind: 'result',
-            callId: 'c-985',
+          block: settledSignoffBlock('c-985', { line: 'l', summary: 's' }, {
             isError: false,
-            call: { name: 'request_signoff', argsRaw: JSON.stringify({ line: 'l', summary: 's' }) },
             content: [{ type: 'text', text: JSON.stringify({ decision: 'toString', note: 'x' }) }],
-          } as unknown as SignoffResultBlock,
+          }),
           t: makeT(zh),
         })))
       })

@@ -102,7 +102,7 @@ function routeIncomingHubNoticeInner(input: RouteHubNoticeInput, hasWorkspace: b
       : { ...message, parentId: consultId }
     const delivered = input.deliverOwnerAnswer(correlatedMsg, payload.text) !== false
     if (hasWorkspace) {
-      let backpressured = false
+      const state = { backpressured: false }
       updateCollaborationInbox(workspace, (current) => {
         const next = delivered
           ? dropPendingOwnerAnswers(current, new Set([message.id]))
@@ -121,14 +121,14 @@ function routeIncomingHubNoticeInner(input: RouteHubNoticeInput, hasWorkspace: b
           // BUG-975：若 1MB 上限迫使任一未投递 owner-answer 被驱逐，实施反压——不推进水位也不丢条目。
           const bounded = boundCollaborationInbox(candidate)
           if (bounded.pendingOwnerAnswers.length < next.pendingOwnerAnswers.length) {
-            backpressured = true
+            state.backpressured = true
             return current
           }
           return bounded
         }
         return candidate
       })
-      if (backpressured) return false
+      if (state.backpressured) return false
     }
     return true
   }

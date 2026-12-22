@@ -623,3 +623,75 @@ describe('跨会话/视角切换的表单隔离（BUG-350）', () => {
     void withParentBox
   })
 })
+
+// 负例留证 2026-12-22：BUG-958 —— CultivationCompose submit 抛错后 pending 永不复位；
+// 负例留证 2026-12-22：BUG-959 —— openContextOf 抛错未收口并共享状态锁。
+describe('BUG-958 & BUG-959：CultivationCompose 提交异常复位与 openContext 异常释放', () => {
+  it('BUG-958：actions.run 抛错后表单解除 pending 可再次提交', async () => {
+    let calls = 0
+    const container = mount({
+      actions: {
+        run: async () => {
+          calls += 1
+          if (calls === 1) throw new Error('boom-958')
+          return { ok: true, text: 'ok' }
+        },
+      },
+      sources: stubSources(),
+      currentSessionId: 'session-1',
+    })
+    await openCorrection(container)
+    await flush()
+    await type(container.querySelector('input') as HTMLInputElement, '异常后可重试')
+    await click(button(container, CULTIVATION_COPY.submit))
+    await flush()
+    expect(container.textContent).toContain('boom-958')
+    await click(button(container, CULTIVATION_COPY.submit))
+    await flush()
+    expect(calls).toBe(2)
+  })
+
+  it('BUG-959：openContext 抛错后正确显示错误并可再次触发（不卡死）', async () => {
+    let openCalls = 0
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    act(() => {
+      root.render(createElement(CultivationBoard, {
+        viewerRole: 'ceo',
+        viewerLabel: 'CEO',
+        journalRows: [],
+        records: [{
+          id: 'r-959',
+          title: 'S959',
+          kind: 'correction',
+          targetRole: 'ceo',
+          proposerRole: 'ceo',
+          proposerKind: 'human',
+          source: 'test',
+          expectation: 'exp',
+          body: '',
+          status: 'open',
+          contexts: [{ kind: 'session', ref: 's-959', title: 'S959', subtitle: 'CEO', excerpt: 'x', truncated: false }],
+        }],
+        feedback: null,
+        feedbackReachable: false,
+        actions: stubActions().actions,
+        currentSessionId: 'session-1',
+        openContext: async () => {
+          openCalls += 1
+          if (openCalls === 1) throw new Error('open-boom-959')
+          return { ok: true as const }
+        },
+      }))
+    })
+    mounted.push({ root, container })
+    await flush()
+    await click(buttonContaining(container, '打开会话'))
+    await flush()
+    expect(container.textContent).toContain('open-boom-959')
+    await click(buttonContaining(container, '打开会话'))
+    await flush()
+    expect(openCalls).toBe(2)
+  })
+})

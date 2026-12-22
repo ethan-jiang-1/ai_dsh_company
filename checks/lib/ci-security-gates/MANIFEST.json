@@ -132,7 +132,7 @@
     "fixtures/violations/b3-taint-trace/traces/tainted.jsonl": "14e3148fa428bc9904a7bb58245aad07dbe1af96",
     "g-a1-cred-reach.ts": "348c6be17a7d32728ccab386672172a184559d6e",
     "g-a2-secret-scan.ts": "cb10793b80913740353b3ddfed80c6c9a53c1ad6",
-    "g-b1-artifact.ts": "ce7b611f13824352b8ac361ec8b63bd41f92d0f4",
+    "g-b1-artifact.ts": "84a46f6260a059efb06133a4fb6cdb0f557fbd61",
     "g-b2-preexec.ts": "6fba4f5dc476acffb871aecc6942b4def013197b",
     "g-b3-trace.ts": "e99b9a69bbfa4ca3091b27653f99bd622ec8ecd8",
     "lib.ts": "f8bb4a53a72e6fa44a1c2682f1fdccf0a19a0457",

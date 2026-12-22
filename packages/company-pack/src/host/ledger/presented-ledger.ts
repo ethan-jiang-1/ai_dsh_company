@@ -72,7 +72,7 @@ export function readPresentedLedger(workspace: string): PresentedLedgerState {
     if (!validateBooleanMap(raw.paths)) return { status: 'corrupt', path, error: 'paths 不是 boolean map' }
     if (!validateBooleanMap(raw.slugs)) return { status: 'corrupt', path, error: 'slugs 不是 boolean map' }
     if (raw.dirSlugs !== undefined && !validateBooleanMap(raw.dirSlugs)) return { status: 'corrupt', path, error: 'dirSlugs 不是 boolean map' }
-    if (raw.legacySlugs !== undefined && !validateBooleanMap(raw.legacySlugs)) return { status: 'corrupt', path, error: 'legacySlugs 不是 boolean map' }
+    if (raw.legacySlugs !== undefined && !validateBooleanMap(raw.legacySlugs)) return { status: 'corrupt', path, error: 'legacySlugs is not a boolean map' }
     if (raw.dirVeto !== undefined && !validateBooleanMap(raw.dirVeto)) return { status: 'corrupt', path, error: 'dirVeto 不是 boolean map' }
     // SAFETY: 上方已逐字段校验 schema/updatedAt/paths/slugs 的形状与版本，剩余字段即合同本身；
     // isRecord 只保证 Record<string, unknown>，这里按已验证字段收窄成只读账本视图。
@@ -117,7 +117,7 @@ export function mergePresented(
     // BUG-996：已被否决（paths[rel] === false）的目录绝不写 dirSlugs[dirName] = true。
     const match = /^\.dsh-company\/deliverables\/([^/]+)\/final\.md$/.exec(rel)
     const dirName = match?.[1] ?? ''
-    if (dirName !== '' && paths[rel] === true) {
+    if (dirName !== '' && paths[rel]) {
       if (dirSlugs === undefined) {
         if (legacySlugs === undefined && Object.keys(ledger.slugs).length > 0) {
           legacySlugs = { ...ledger.slugs }

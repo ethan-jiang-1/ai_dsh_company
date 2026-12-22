@@ -580,3 +580,18 @@ describe('BUG-913：已归档祖先的孙代被过滤', () => {
     expect(res.items.map(item => item.sessionId)).not.toContain('c')
   })
 })
+
+// 负例留证 2026-12-22：BUG-957 —— projectContextSessions 透传超长/控制字符 displayTitle，encodeContextToken 拒收。
+describe('BUG-957：label 与 role 对齐 encodeContextToken 清洗与长度上限', () => {
+  it('BUG-957：超 200 码点与含控制字符标题被清洗裁剪，编码可往返', () => {
+    const dirtyTitle = `头\u0000\n\u001f${'文'.repeat(250)}`
+    const res = projectContextSessions([
+      row({ sessionId: 'cur', cwd: '/ws', updatedAt: 100 }),
+      row({ sessionId: 'other', cwd: '/ws', displayTitle: dirtyTitle, updatedAt: 99 }),
+    ], 'cur')
+    const ref = res.items.find(item => item.sessionId === 'other')?.ref
+    expect(ref?.label).toBeDefined()
+    expect(Array.from(ref?.label ?? '').length).toBeLessThanOrEqual(200)
+    expect(ref?.label).not.toMatch(/[\u0000-\u001f\u007f]/)
+  })
+})

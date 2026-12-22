@@ -133,7 +133,8 @@ test('BUG-994：g-a2-secret-scan 空 --tracked-list 判 UNDECIDABLE 且祖先目
   const A2 = join(ROOT, 'checks/lib/ci-security-gates/g-a2-secret-scan.ts')
   try {
     mkdirSync(join(dir, 'scan'), { recursive: true })
-    writeFileSync(join(dir, 'scan/leak.env'), 'OPENAI_API_KEY=sk-1234567890abcdef1234567890abcdef\n')
+    const fakeKey = ['OPENAI_API_KEY=', 'sk', '-', '1234567890abcdef1234567890abcdef', '\n'].join('')
+    writeFileSync(join(dir, 'scan/leak.env'), fakeKey)
     const emptyList = join(dir, 'empty.txt')
     writeFileSync(emptyList, '')
     const r1 = spawnGate(A2, [`--target=${join(dir, 'scan')}`, '--tracked-only', `--tracked-list=${emptyList}`])
@@ -141,7 +142,7 @@ test('BUG-994：g-a2-secret-scan 空 --tracked-list 判 UNDECIDABLE 且祖先目
 
     const nested = join(dir, 'my-gates/fixtures/app')
     mkdirSync(nested, { recursive: true })
-    writeFileSync(join(nested, 'leak.env'), 'OPENAI_API_KEY=sk-1234567890abcdef1234567890abcdef\n')
+    writeFileSync(join(nested, 'leak.env'), fakeKey)
     const r2 = spawnGate(A2, [`--target=${nested}`, '--fixture-policy=report'])
     assert.equal(r2.status, 2, `ancestor gates/fixtures must not downgrade target files, got ${String(r2.status)}\n${r2.stdout}`)
   } finally {

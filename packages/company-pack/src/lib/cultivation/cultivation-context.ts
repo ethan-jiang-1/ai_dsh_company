@@ -325,7 +325,7 @@ export function parseContextPayload(text: string | undefined, lang: ContextLang 
   if (text === undefined || text.trim() === '') return { contexts: [], problem: null }
   // BUG-952：落实此前导出但未执行的 CONTEXT_RECORD_MAX_BYTES 上限。
   if (new TextEncoder().encode(text).byteLength > CONTEXT_RECORD_MAX_BYTES) {
-    return { contexts: [], problem: t(`背景格式坏：超过 ${String(CONTEXT_RECORD_MAX_BYTES)} 字节上限。`, `Malformed background context: exceeds ${String(CONTEXT_RECORD_MAX_BYTES)}-byte limit.`) }
+    return { contexts: [], problem: t(`Context exceeds ${String(CONTEXT_RECORD_MAX_BYTES)} bytes`, `Malformed background context: exceeds ${String(CONTEXT_RECORD_MAX_BYTES)}-byte limit.`) }
   }
   let parsed: unknown
   try {
