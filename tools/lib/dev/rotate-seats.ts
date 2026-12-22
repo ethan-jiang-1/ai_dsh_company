@@ -3,9 +3,9 @@
  * atomic .env updates, and browser-session credential revocation (BUG-806).
  * Pure fs/yaml helpers only: no child_process, http, or fetch calls live here.
  */
-import { randomBytes } from 'node:crypto'
-import { accessSync, chmodSync, closeSync, constants, existsSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
-import { basename, dirname, join } from 'node:path'
+import { createHash, randomBytes } from 'node:crypto'
+import { accessSync, chmodSync, closeSync, constants, existsSync, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { basename, dirname, join, resolve } from 'node:path'
 import { isMap, parse, parseDocument, type YAMLError } from 'yaml'
 import { mismatchedHubBootstrapRoles, TEAM_COMPANY_ROLE_IDS } from './team.ts'
 
@@ -28,18 +28,36 @@ export function nodeTokenEnvKey(role: string): string {
   return `DSH_NODE_TOKEN_${role.toUpperCase().replace(/-/gu, '_')}`
 }
 
+interface ParsedEnvAssignmentLine {
+  readonly key: string
+  readonly hasExport: boolean
+  readonly rawValue: string
+}
+
+/** Shared dotenv assignment line parser used by both parseEnvFile and updateEnvFileTokens (BUG-1060). */
+function parseEnvAssignmentLine(rawLine: string): ParsedEnvAssignmentLine | null {
+  let line = rawLine.trim()
+  if (line === '' || line.startsWith('#')) return null
+  let hasExport = false
+  const exportMatch = /^export[ \t]+/u.exec(line)
+  if (exportMatch !== null) {
+    hasExport = true
+    line = line.slice(exportMatch[0].length).trimStart()
+  }
+  const eq = line.indexOf('=')
+  if (eq <= 0) return null
+  const key = line.slice(0, eq).trim()
+  if (key === '') return null
+  return { key, hasExport, rawValue: line.slice(eq + 1).trim() }
+}
+
 /** Parse simple dotenv text into a key/value map (ignores blanks and comments). */
 export function parseEnvFile(text: string): Map<string, string> {
   const out = new Map<string, string>()
   for (const rawLine of text.split(/\r?\n/u)) {
-    let line = rawLine.trim()
-    if (line === '' || line.startsWith('#')) continue
-    if (line.startsWith('export ')) line = line.slice('export '.length).trimStart()
-    const eq = line.indexOf('=')
-    if (eq <= 0) continue
-    const key = line.slice(0, eq).trim()
-    if (key === '') continue
-    let value = line.slice(eq + 1).trim()
+    const parsed = parseEnvAssignmentLine(rawLine)
+    if (parsed === null) continue
+    let value = parsed.rawValue
     if (value.startsWith('"') || value.startsWith("'")) {
       const quote = value[0]
       let end = 1
@@ -54,7 +72,7 @@ export function parseEnvFile(text: string): Map<string, string> {
       const comment = /\s+#/u.exec(value)
       if (comment !== null) value = value.slice(0, comment.index).trimEnd()
     }
-    out.set(key, value)
+    out.set(parsed.key, value)
   }
   return out
 }
@@ -69,23 +87,66 @@ function sleepSync(ms: number): void {
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)
 }
 
-/** Match credentials-local's `<file>.lock` writer lock for the read-render-commit cycle (BUG-846). */
+function canonicalLockBase(filePath: string): string {
+  const abs = resolve(filePath)
+  try { return realpathSync(abs) } catch {
+    try { return join(realpathSync(dirname(abs)), basename(abs)) } catch { return abs }
+  }
+}
+
+/** Match credentials-local's `<file>.lock` writer lock (`<pid>\n` format for upstream compatibility; BUG-846/1060). */
 function withCredentialsLockSync<T>(credentialsPath: string, operation: () => T): T {
-  const lockPath = `${credentialsPath}.lock`
-  // BUG-907：与 DSH credentials-local 的 DOCUMENT_LOCK_WAIT_MS 对齐（30s）；死 PID 的 stale lock 直接接管。
+  const lockPath = `${canonicalLockBase(credentialsPath)}.lock`
+  const lockPayload = `${String(process.pid)}\n`
+  let ownedIno = -1
+  let ownedDev = -1
+  // BUG-907：与 DSH credentials-local 的 DOCUMENT_LOCK_WAIT_MS 对齐（30s）；死 PID 的 stale lock 经 record-scoped 护栏复核后接管。
   const deadline = Date.now() + 30_000
   for (;;) {
     try {
       const fd = openSync(lockPath, 'wx', 0o600)
-      try { writeFileSync(fd, `${String(process.pid)}\n`) } finally { closeSync(fd) }
+      try {
+        writeFileSync(fd, lockPayload)
+        const st = fstatSync(fd)
+        ownedIno = st.ino
+        ownedDev = st.dev
+      } finally { closeSync(fd) }
       break
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
       try {
-        const pid = Number(readFileSync(lockPath, 'utf8').trim())
-        if (Number.isSafeInteger(pid) && pid > 0) {
-          try { process.kill(pid, 0) } catch (probe) {
-            if ((probe as NodeJS.ErrnoException).code === 'ESRCH') { rmSync(lockPath, { force: true }); continue }
+        const info = lstatSync(lockPath)
+        if (!info.isSymbolicLink() && info.isFile()) {
+          const raw = readFileSync(lockPath, 'utf8')
+          const pid = Number(raw.trim())
+          if (/^\d+\n?$/u.test(raw) && Number.isSafeInteger(pid) && pid > 0) {
+            let dead = false
+            try { process.kill(pid, 0) } catch (probe) {
+              dead = (probe as NodeJS.ErrnoException).code === 'ESRCH'
+            }
+            if (dead) {
+              const suffix = createHash('sha256').update(`${String(info.dev)}:${String(info.ino)}:${raw}`).digest('hex').slice(0, 16)
+              const guardPath = `${lockPath}.takeover-${suffix}`
+              try {
+                const gfd = openSync(guardPath, 'wx', 0o600)
+                closeSync(gfd)
+                try {
+                  const recheck = lstatSync(lockPath)
+                  if (
+                    !recheck.isSymbolicLink()
+                    && recheck.isFile()
+                    && recheck.ino === info.ino
+                    && recheck.dev === info.dev
+                    && readFileSync(lockPath, 'utf8') === raw
+                  ) {
+                    rmSync(lockPath, { force: true })
+                    continue
+                  }
+                } finally {
+                  rmSync(guardPath, { force: true })
+                }
+              } catch { /* another waiter is already handling this dead lock record */ }
+            }
           }
         }
       } catch { /* lock 读不到 → 继续等 */ }
@@ -96,7 +157,18 @@ function withCredentialsLockSync<T>(credentialsPath: string, operation: () => T)
   try {
     return operation()
   } finally {
-    rmSync(lockPath, { force: true })
+    try {
+      const info = lstatSync(lockPath)
+      if (
+        !info.isSymbolicLink()
+        && info.isFile()
+        && info.ino === ownedIno
+        && info.dev === ownedDev
+        && readFileSync(lockPath, 'utf8') === lockPayload
+      ) {
+        rmSync(lockPath, { force: true })
+      }
+    } catch { /* lock already gone or replaced */ }
   }
 }
 
@@ -118,20 +190,22 @@ function writeFileAtomic0600(targetPath: string, content: string): void {
 /** Atomically update matching KEY=VALUE entries in an env file at mode 0600, preserving comments and order. */
 export function updateEnvFileTokens(envPath: string, updates: ReadonlyMap<string, string>): void {
   if (updates.size === 0) return
+  for (const [key, value] of updates.entries()) {
+    if (/[\r\n\0]/u.test(key) || /[\r\n\0]/u.test(value)) {
+      throw new Error(`updateEnvFileTokens: control character rejected for key "${key.replace(/[\r\n\0]/gu, '')}"`)
+    }
+  }
   const existing = existsSync(envPath) ? readFileSync(envPath, 'utf8') : ''
   const rawLines = existing === '' ? [] : existing.split(/\r?\n/u)
   if (rawLines.length > 0 && rawLines[rawLines.length - 1] === '') rawLines.pop()
   const applied = new Set<string>()
   const nextLines = rawLines.map((line) => {
-    const trimmed = line.trim()
-    if (trimmed === '' || trimmed.startsWith('#')) return line
-    const eq = line.indexOf('=')
-    if (eq <= 0) return line
-    const key = line.slice(0, eq).trim()
-    const nextValue = updates.get(key)
+    const parsed = parseEnvAssignmentLine(line)
+    if (parsed === null) return line
+    const nextValue = updates.get(parsed.key)
     if (nextValue === undefined) return line
-    applied.add(key)
-    return `${key}=${nextValue}`
+    applied.add(parsed.key)
+    return `${parsed.hasExport ? 'export ' : ''}${parsed.key}=${nextValue}`
   })
   for (const [key, value] of updates.entries()) {
     if (!applied.has(key)) nextLines.push(`${key}=${value}`)

@@ -515,6 +515,26 @@ describe('BUG-998：parseEnvFile POSIX 单引号字面规则', () => {
   })
 })
 
+// 负例留证 2026-12-23：BUG-1060 —— updateEnvFileTokens 漏剥 export 前缀导致保留旧 token，且未拒绝换行/空字节。
+describe('BUG-1060：rotate-seats export 替换与控制字符拒绝', () => {
+  it('BUG-1060：updateEnvFileTokens 正确替换 export KEY=old，并拒绝含 \\n/\\r/\\0 的键值', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'env-1060-'))
+    try {
+      const envPath = join(dir, '.env')
+      writeFileSync(envPath, 'export DSH_HUB_TOKEN_CEO=old-tok\nexport\tDSH_HUB_TOKEN_CFO=cfo-old\n')
+      updateEnvFileTokens(envPath, new Map([['DSH_HUB_TOKEN_CEO', 'new-tok'], ['DSH_HUB_TOKEN_CFO', 'cfo-new']]))
+      const updated = readFileSync(envPath, 'utf8')
+      expect(updated).not.toContain('old-tok')
+      expect(updated).not.toContain('cfo-old')
+      expect(parseEnvFile(updated).get('DSH_HUB_TOKEN_CEO')).toBe('new-tok')
+      expect(parseEnvFile(updated).get('DSH_HUB_TOKEN_CFO')).toBe('cfo-new')
+      expect(() => { updateEnvFileTokens(envPath, new Map([['DSH_HUB_TOKEN_CEO', 'bad\nINJECT=1']])) }).toThrow()
+      expect(() => { updateEnvFileTokens(envPath, new Map([['DSH_HUB_TOKEN_CEO', 'bad\rvalue']])) }).toThrow()
+      expect(() => { updateEnvFileTokens(envPath, new Map([['DSH_HUB_TOKEN_CEO', 'bad\0value']])) }).toThrow()
+    } finally { rmSync(dir, { recursive: true, force: true }) }
+  })
+})
+
 // 负例留证 2026-12-21：BUG-832 —— 镜像未带 bwrap/landlock-run 且 verify-docker 只查 system.node。
 describe('BUG-832：镜像沙箱后端与探活', () => {
   it('BUG-832：Dockerfile 安装/构建沙箱后端，忽略表不再排除 bin，verify-docker 真实探活', () => {

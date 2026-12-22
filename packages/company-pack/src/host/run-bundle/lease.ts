@@ -8,10 +8,11 @@
  * 边界：lease 不提供事务、不跨机器、不防同进程内两个 fiber 的并发（DSH 组合层负责 dispose）；
  * 它是“防静默互写”的护栏，不是高可用锁。
  */
-import { randomUUID } from 'node:crypto'
-import { lstatSync, readFileSync, statSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs'
+import { createHash, randomUUID } from 'node:crypto'
+import { lstatSync, readFileSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs'
 import { hostname } from 'node:os'
-import { join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
+import { canonicalRealPath, isCaseInsensitivePlatform } from '../fs/safe-file.ts'
 import { blockCompanyWrites, unblockCompanyWrites } from './write-gate.ts'
 import { writeFailureClause } from '../fs/write-failure.ts'
 
@@ -73,11 +74,19 @@ interface HeldLease {
 export const LEASE_HEARTBEAT_MS = 30_000
 /** 超过这个 mtime age 且 PID 存活 = 很可能是 PID 复用留下的旧锁（真 writer 会持续心跳）。 */
 export const LEASE_STALE_MS = 120_000
+/** 新建 0 字节锁（wx 与 write 之间的短暂窗口）的宽限期（BUG-1000）。 */
+export const LEASE_EMPTY_GRACE_MS = 2_000
 
 const held = new Map<string, HeldLease>()
 
 /** lease 文件路径（`<DSH_HOME>/company-pack.lock`）。 */
 export const leasePath = (dshHome: string): string => join(dshHome, LEASE_FILENAME)
+
+/** 规范化后的内存持锁键：只规范化父目录（防止 symlink 别名 dshHome 绕过重入表），保留叶文件名（防止叶软链绕过拒绝检查）。 */
+const heldKey = (path: string): string => {
+  const joined = join(canonicalRealPath(dirname(path)), basename(path))
+  return isCaseInsensitivePlatform() ? joined.toLowerCase() : joined
+}
 
 function isAlive(pid: number): boolean {
   if (!Number.isSafeInteger(pid) || pid <= 0) return false
@@ -89,15 +98,29 @@ function isAlive(pid: number): boolean {
   }
 }
 
-/** 锁文件 mtime 距今毫秒；读不到返回 Infinity（按 stale）。 */
+/** 锁文件 mtime 距今毫秒（不跟随 symlink）；读不到返回 Infinity（按 stale）。 */
 function leaseAgeMs(path: string, now: Date): number {
-  try { return Math.max(0, now.getTime() - statSync(path).mtimeMs) } catch { return Number.POSITIVE_INFINITY }
+  try {
+    const info = lstatSync(path)
+    if (info.isSymbolicLink() || !info.isFile()) return 0
+    return Math.max(0, now.getTime() - info.mtimeMs)
+  } catch {
+    return Number.POSITIVE_INFINITY
+  }
 }
 
-/** 心跳：只在 token 仍属于自己时 touch mtime，不覆盖别人的锁。 */
+function readRegularLockText(path: string): string | null {
+  const info = lstatSync(path)
+  if (info.isSymbolicLink() || !info.isFile()) return null
+  return readFileSync(path, 'utf8')
+}
+
+/** 心跳：只在非软链普通文件且 token 仍属于自己时 touch mtime，不覆盖别人的锁。 */
 export function touchLease(path: string, token: string): boolean {
   try {
-    const current = parseHolder(readFileSync(path, 'utf8'))
+    const raw = readRegularLockText(path)
+    if (raw === null) return false
+    const current = parseHolder(raw)
     if (current?.token !== token) return false
     const now = new Date()
     utimesSync(path, now, now)
@@ -119,24 +142,25 @@ function parseHolder(text: string): LeaseHolder | null {
   }
 }
 
-function releaseLease(path: string): void {
-  const entry = held.get(path)
+function releaseLease(key: string, path: string): void {
+  const entry = held.get(key)
   if (entry === undefined) return
   if (entry.refs > 1) { entry.refs -= 1; return }
   if (entry.timer !== undefined) clearInterval(entry.timer)
   try {
-    const current = parseHolder(readFileSync(path, 'utf8'))
+    const raw = readRegularLockText(path)
+    const current = raw === null ? null : parseHolder(raw)
     if (current?.token === entry.holder.token) unlinkSync(path)
   } catch { /* intentional-fallback: 文件已被删/替换，不删别人的锁 */ }
-  held.delete(path)
+  held.delete(key)
 }
 
-function makeRelease(path: string): () => void {
+function makeRelease(key: string, path: string): () => void {
   let released = false
   return () => {
     if (released) return
     released = true
-    releaseLease(path)
+    releaseLease(key, path)
   }
 }
 
@@ -151,10 +175,11 @@ export interface CompanyLeaseStatus {
 /** 只读检查当前 home 的 writer lease 状态（同时校验盘上 token，避免掉锁未到心跳前谎报 held-self）。 */
 export function readCompanyLeaseStatus(dshHome: string): CompanyLeaseStatus {
   const path = leasePath(dshHome)
-  const local = held.get(path)
+  const local = held.get(heldKey(path))
   let onDisk: LeaseHolder | null = null
   try {
-    onDisk = parseHolder(readFileSync(path, 'utf8'))
+    const raw = readRegularLockText(path)
+    if (raw !== null) onDisk = parseHolder(raw)
   } catch {
     // intentional-fallback: 锁文件不存在或不可读按无盘上锁处理
   }
@@ -174,6 +199,32 @@ export function readCompanyLeaseStatus(dshHome: string): CompanyLeaseStatus {
 }
 
 /**
+ * Record-scoped exclusive takeover guard (matching DSH atomic-write):
+ * `<lock>.takeover-<sha256(dev:ino:raw).slice(0,16)>` ensures a crashed claim for one dead record
+ * never permanently deadlocks recovery of future records (BUG-1000).
+ */
+function withTakeoverGuard(path: string, recordFingerprint: string, operation: () => boolean): boolean {
+  const suffix = createHash('sha256').update(recordFingerprint).digest('hex').slice(0, 16)
+  const guardPath = `${path}.takeover-${suffix}`
+  const token = randomUUID()
+  try {
+    writeFileSync(guardPath, `${String(process.pid)}:${token}\n`, { flag: 'wx' })
+  } catch {
+    return false
+  }
+  try {
+    return operation()
+  } finally {
+    try {
+      const raw = readRegularLockText(guardPath)
+      if (raw !== null && raw.trim() === `${String(process.pid)}:${token}`) {
+        unlinkSync(guardPath)
+      }
+    } catch { /* intentional-fallback: takeover guard already removed or replaced */ }
+  }
+}
+
+/**
  * 获取/共享同 home 的 writer lease。
  * @param dshHome - DSH home。
  * @param now - 时钟（测试注入）。
@@ -189,13 +240,14 @@ export function acquireCompanyLease(
   procStartTokenOf: (targetPid: number) => string | undefined = defaultProcStartToken,
 ): LeaseResult {
   const path = leasePath(dshHome)
-  const existing = held.get(path)
+  const key = heldKey(path)
+  const existing = held.get(key)
   if (existing !== undefined) {
     existing.refs += 1
     return {
       acquired: true,
       path,
-      release: makeRelease(path),
+      release: makeRelease(key, path),
     }
   }
   const selfStartToken = procStartTokenOf(pid)
@@ -207,32 +259,35 @@ export function acquireCompanyLease(
     ...(selfStartToken === undefined ? {} : { procStartToken: selfStartToken }),
   }
   const text = `${JSON.stringify(holder, null, 2)}\n`
+  const finishAcquired = (takeoverInfo: { readonly holder: LeaseHolder; readonly reason: 'fingerprint' | 'mtime' } | null): LeaseResult => {
+    unblockCompanyWrites()
+    const timer = setInterval(() => {
+      if (!touchLease(path, holder.token)) {
+        clearInterval(timer)
+        if (held.get(key)?.holder.token === holder.token) held.delete(key)
+        const reason = 'writer lease 已被接管（盘上 token 已变化），本 host 停止写公司数据'
+        blockCompanyWrites(reason, 'Writer lease was taken over (on-disk token changed); this host paused company data writes.')
+        onLost?.(reason)
+      }
+    }, LEASE_HEARTBEAT_MS)
+    ;(timer as unknown as { unref?: () => void }).unref?.()
+    held.set(key, { holder, refs: 1, timer })
+    const takeoverReason = takeoverInfo?.reason === 'fingerprint' ? 'fingerprint mismatch' : 'mtime expired'
+    const takeoverWarning = takeoverInfo === null
+      ? undefined
+      : `接管了 stale writer lease（pid ${String(takeoverInfo.holder.pid)}，PID 存活但锁已失效；可能是 PID 复用） [${takeoverReason}]`
+    return {
+      acquired: true,
+      path,
+      ...(takeoverWarning === undefined ? {} : { warning: takeoverWarning }),
+      release: makeRelease(key, path),
+    }
+  }
   let takeover: { readonly holder: LeaseHolder; readonly reason: 'fingerprint' | 'mtime' } | null = null
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
       writeFileSync(path, text, { flag: 'wx' })
-      unblockCompanyWrites()
-      const timer = setInterval(() => {
-        if (!touchLease(path, holder.token)) {
-          clearInterval(timer)
-          if (held.get(path)?.holder.token === holder.token) held.delete(path)
-          const reason = 'writer lease 已被接管（盘上 token 已变化），本 host 停止写公司数据'
-          blockCompanyWrites(reason, 'Writer lease was taken over (on-disk token changed); this host paused company data writes.')
-          onLost?.(reason)
-        }
-      }, LEASE_HEARTBEAT_MS)
-      ;(timer as unknown as { unref?: () => void }).unref?.()
-      held.set(path, { holder, refs: 1, timer })
-      const takeoverReason = takeover?.reason === 'fingerprint' ? 'fingerprint mismatch' : 'mtime expired'
-      const takeoverWarning = takeover === null
-        ? undefined
-        : `接管了 stale writer lease（pid ${String(takeover.holder.pid)}，PID 存活但锁已失效；可能是 PID 复用） [${takeoverReason}]`
-      return {
-        acquired: true,
-        path,
-        ...(takeoverWarning === undefined ? {} : { warning: takeoverWarning }),
-        release: makeRelease(path),
-      }
+      return finishAcquired(takeover)
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'EEXIST') {
         // BUG-653：不回显主机绝对路径（锁文件名也在原文里）；只留 errno 码。
@@ -246,28 +301,38 @@ export function acquireCompanyLease(
     }
     // 锁路径可能是目录/symlink（BUG-124）：形状先 fail loud，不把「读不了」当竞争。
     let lockInfo
-    try { lockInfo = lstatSync(path) } catch { lockInfo = null }
-    if (lockInfo !== null) {
-      if (lockInfo.isSymbolicLink()) {
-        return {
-          acquired: false,
-          path,
-          reason: `writer lease 路径是 symlink，拒绝：${path}（请手工删除该链接后重试）`,
-          reasonEn: `Writer lease path is a symlink, refusing: ${path} (remove the symlink manually and retry)`,
-        }
-      }
-      if (!lockInfo.isFile()) {
-        return {
-          acquired: false,
-          path,
-          reason: `writer lease 路径不是普通文件（目录？）：${path}（删除后重试）`,
-          reasonEn: `Writer lease path is not a regular file (directory?): ${path} (remove it and retry)`,
-        }
+    try {
+      lockInfo = lstatSync(path)
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') continue
+      return {
+        acquired: false,
+        path,
+        reason: `Writer lease is unreadable, refusing takeover: ${writeFailureClause(error, (_zh, en) => en)}`,
+        reasonEn: `Writer lease is unreadable, refusing takeover: ${writeFailureClause(error, (_zh, en) => en)}`,
       }
     }
+    if (lockInfo.isSymbolicLink()) {
+      return {
+        acquired: false,
+        path,
+        reason: `writer lease 路径是 symlink，拒绝：${path}（请手工删除该链接后重试）`,
+        reasonEn: `Writer lease path is a symlink, refusing: ${path} (remove the symlink manually and retry)`,
+      }
+    }
+    if (!lockInfo.isFile()) {
+      return {
+        acquired: false,
+        path,
+        reason: `writer lease 路径不是普通文件（目录？）：${path}（删除后重试）`,
+        reasonEn: `Writer lease path is not a regular file (directory?): ${path} (remove it and retry)`,
+      }
+    }
+    let rawBefore = ''
     let current: LeaseHolder | null = null
     try {
-      current = parseHolder(readFileSync(path, 'utf8'))
+      rawBefore = readFileSync(path, 'utf8')
+      current = parseHolder(rawBefore)
     } catch (error) {
       // 不可读 ≠ stale：EACCES/EPERM 的活锁不能删除后抢占（BUG-254）；ENOENT 可重试。
       if ((error as NodeJS.ErrnoException).code === 'ENOENT') continue
@@ -276,6 +341,15 @@ export function acquireCompanyLease(
         path,
         reason: `writer lease 不可读，拒绝接管：${(error as Error).message}`,
         reasonEn: `Writer lease is unreadable, refusing takeover: ${(error as Error).message}`,
+      }
+    }
+    // 新建 0 字节文件可能正处于另一进程 wx → write 的短暂窗口内，给予宽限不误删（BUG-1000）。
+    if (current === null && rawBefore.trim() === '' && leaseAgeMs(path, now) <= LEASE_EMPTY_GRACE_MS) {
+      return {
+        acquired: false,
+        path,
+        reason: 'Writer lease is being created (refusing takeover during grace window)',
+        reasonEn: 'Writer lease is being created (refusing takeover during grace window)',
       }
     }
     if (current !== null && current.pid !== pid) {
@@ -299,8 +373,35 @@ export function acquireCompanyLease(
       }
       if (alive) takeover = { holder: current, reason: sameInstance ? 'mtime' : 'fingerprint' }
     }
-    // 同 pid 但没有进程内登记 = 上次异常残留；stale/坏文件都清掉后重试一次。
-    try { unlinkSync(path) } catch { /* intentional-fallback: another writer may have already removed the stale lock */ }
+    // 独占 record-scoped takeover 护栏 + inode/dev/内容复核后才删旧锁并写入新锁，防并发双写竞态（BUG-1000）。
+    const fingerprint = `${String(lockInfo.dev)}:${String(lockInfo.ino)}:${rawBefore}`
+    const replaced = withTakeoverGuard(path, fingerprint, () => {
+      try {
+        let infoNow
+        try { infoNow = lstatSync(path) } catch (error) {
+          if ((error as NodeJS.ErrnoException).code !== 'ENOENT') return false
+          writeFileSync(path, text, { flag: 'wx' })
+          return true
+        }
+        if (infoNow.isSymbolicLink() || !infoNow.isFile()) return false
+        if (infoNow.ino !== lockInfo.ino || infoNow.dev !== lockInfo.dev) return false
+        let rawNow
+        try { rawNow = readFileSync(path, 'utf8') } catch { return false }
+        if (rawNow !== rawBefore) return false
+        unlinkSync(path)
+        writeFileSync(path, text, { flag: 'wx' })
+        return true
+      } catch {
+        return false
+      }
+    })
+    if (replaced) return finishAcquired(takeover)
+    return {
+      acquired: false,
+      path,
+      reason: 'Writer lease contention failed (another process is taking over)',
+      reasonEn: 'Writer lease contention failed (another process is taking over)',
+    }
   }
   return {
     acquired: false,

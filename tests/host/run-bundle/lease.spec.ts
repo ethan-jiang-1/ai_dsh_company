@@ -2,7 +2,8 @@
 // 负例留证 2026-11-18：不可读 live lease 被当 stale 删除并抢占（BUG-254）；读失败 fail-closed 后绿。
 // 负例留证 2026-11-23：重入分支 release 漏掉 clearInterval ⇒ BUG-345（first 先释放、second 后释放时心跳定时器永久泄漏）红；抽出共享 releaseLease 即绿。BUG-345
 // 负例留证 2026-12-19：容器重建/重启在 120s 内复用低位 PID 时仅凭 isAlive+mtime 误判另一个 writer 锁死 dataBlocked（BUG-760）；校验 procStartToken 后异实例接管、同实例仍拒。
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
@@ -69,6 +70,8 @@ describe('同 home writer lease（2026-10-27 R2）', () => {
       expect(bad.acquired).toBe(true)
       if (bad.acquired) bad.release()
       writeFileSync(leasePath(home), '')
+      const agedEmpty = new Date(Date.now() - 10_000)
+      utimesSync(leasePath(home), agedEmpty, agedEmpty)
       const empty = acquireCompanyLease(home)
       expect(empty.acquired).toBe(true)
       if (empty.acquired) empty.release()
@@ -287,6 +290,93 @@ describe('lease 边界状态与异常分支', () => {
       }
     } finally {
       rmSync(home, { recursive: true, force: true })
+    }
+  })
+})
+
+// 负例留证 2026-12-23：BUG-1000 —— 0 字节新建锁窗口被直接误删、symlink 别名 dshHome 未命中 held 自删活锁、
+//   且 touchLease/leaseAgeMs 跟随 symlink。
+describe('BUG-1000：writer lease 0 字节宽限、别名重入与 symlink 隔离', () => {
+  it('BUG-1000：新鲜 0 字节锁不被抢删；symlink 别名 dshHome 命中同进程 held 不自删活锁；touchLease 拒 symlink', () => {
+    const base = mkdtempSync(join(tmpdir(), 'company-lease-1000-'))
+    const realHome = join(base, 'real')
+    const aliasHome = join(base, 'alias')
+    mkdirSync(realHome, { recursive: true })
+    symlinkSync(realHome, aliasHome)
+    try {
+      const path = leasePath(realHome)
+      writeFileSync(path, '')
+      const freshEmpty = acquireCompanyLease(realHome, new Date())
+      expect(freshEmpty.acquired).toBe(false)
+      expect(existsSync(path)).toBe(true)
+
+      const aged = new Date(Date.now() - 10_000)
+      utimesSync(path, aged, aged)
+      const staleEmpty = acquireCompanyLease(realHome, new Date())
+      expect(staleEmpty.acquired).toBe(true)
+      if (!staleEmpty.acquired) return
+
+      const reentered = acquireCompanyLease(aliasHome, new Date())
+      expect(reentered.acquired).toBe(true)
+      const before = readFileSync(path, 'utf8')
+      if (reentered.acquired) reentered.release()
+      expect(readFileSync(path, 'utf8')).toBe(before)
+      staleEmpty.release()
+      expect(existsSync(path)).toBe(false)
+
+      // touchLease 拒绝 symlink 目标
+      const target = join(base, 'real.lock')
+      writeFileSync(target, JSON.stringify({ schema: 1, pid: process.pid, token: 'mine', startedAt: 'x' }))
+      const link = join(base, 'link.lock')
+      symlinkSync(target, link)
+      expect(touchLease(link, 'mine')).toBe(false)
+    } finally {
+      rmSync(base, { recursive: true, force: true })
+    }
+  })
+
+  it('BUG-1000：并发接管 stale 锁时存在 record-scoped takeover 护栏时后到者不删活锁，且旧死记录护栏不阻塞新记录', () => {
+    const home = mkdtempSync(join(tmpdir(), 'company-lease-1000-race-'))
+    try {
+      const path = leasePath(home)
+      const deadText = JSON.stringify({ schema: 1, pid: 0, token: 'dead', startedAt: 'x' })
+      writeFileSync(path, deadText)
+      const st = lstatSync(path)
+      const suffix = createHash('sha256').update(`${String(st.dev)}:${String(st.ino)}:${deadText}`).digest('hex').slice(0, 16)
+      // 模拟另一进程正在接管这条完全相同的死锁记录
+      writeFileSync(`${path}.takeover-${suffix}`, 'other-process')
+      const contested = acquireCompanyLease(home, new Date())
+      expect(contested.acquired).toBe(false)
+      expect(existsSync(path)).toBe(true)
+
+      // 换成另一条新死锁记录：遗留的旧 record-scoped 护栏不得永久死锁
+      rmSync(path)
+      writeFileSync(path, JSON.stringify({ schema: 1, pid: 0, token: 'dead-2', startedAt: 'y' }))
+      const recovered = acquireCompanyLease(home, new Date())
+      expect(recovered.acquired).toBe(true)
+      if (recovered.acquired) recovered.release()
+    } finally {
+      rmSync(home, { recursive: true, force: true })
+    }
+  })
+
+  it('BUG-1000：叶文件名 symlink 指向已持有锁时仍按 symlink 拒绝而不误命中 held', () => {
+    const base = mkdtempSync(join(tmpdir(), 'company-lease-1000-leaf-'))
+    const realHome = join(base, 'real')
+    const otherHome = join(base, 'other')
+    mkdirSync(realHome, { recursive: true })
+    mkdirSync(otherHome, { recursive: true })
+    try {
+      const held = acquireCompanyLease(realHome, new Date())
+      expect(held.acquired).toBe(true)
+      symlinkSync(leasePath(realHome), leasePath(otherHome))
+      const viaLink = acquireCompanyLease(otherHome, new Date())
+      expect(viaLink.acquired).toBe(false)
+      if (!viaLink.acquired) expect(viaLink.reason).toContain('symlink')
+      if (held.acquired) held.release()
+      expect(existsSync(leasePath(realHome))).toBe(false)
+    } finally {
+      rmSync(base, { recursive: true, force: true })
     }
   })
 })
