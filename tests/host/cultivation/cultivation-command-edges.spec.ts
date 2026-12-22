@@ -1,0 +1,195 @@
+/**
+ * `/cultivation` 命令的用法与早退边界（覆盖率补测）。
+ *
+ * 只走真命令 handler：每种错用都要回 error（而不是抛到命令面），且不得留下记录。
+ * 这些分支此前没有行为用例——它们决定了用户打错子命令参数时看到的是可操作回执还是崩栈。
+ */
+import { readdirSync } from 'node:fs'
+import { join } from 'node:path'
+import type { ToolRunContext } from '@deepseek-ai/dsh-tools'
+import { ToolCallId } from '@deepseek-ai/dsh-llm'
+import { describe, expect, it } from 'vitest'
+import { cultivationRegistrations, invokeCultivation, withCultivationWorkspace } from '../../support/cultivation-harness.ts'
+
+/** 提案工具只读 agent.session.header 与 signal；其余必填字段给无副作用的空实现。 */
+function proposalRunContext(workspace: string): ToolRunContext {
+  const callId = ToolCallId('cultivation-propose-edge')
+  const agent = { session: { header: { agentPreset: 'ceo', cwd: workspace } } } as
+    Partial<NonNullable<ToolRunContext['agent']>> as NonNullable<ToolRunContext['agent']>
+  const token = Symbol('cultivation-propose-edge') as ToolRunContext['token']
+  return {
+    callId,
+    rootCallId: callId,
+    token,
+    name: 'cultivation_propose',
+    arguments: {},
+    signal: new AbortController().signal,
+    agent,
+    deferContext: () => {},
+    concludeTurn: () => {},
+  }
+}
+
+describe('/cultivation 命令的用法与早退边界', () => {
+  it('suggest 缺角色 / 指向自己：回错误用法，不写记录', async () => {
+    await withCultivationWorkspace(async (workspace, methods) => {
+      const { command } = cultivationRegistrations({ cultivationRoot: methods }, undefined, workspace)
+      const missingRole = await invokeCultivation(command, 'ceo', workspace, 'suggest')
+      expect(missingRole).toMatchObject({ kind: 'error' })
+      expect(missingRole.text).toContain('suggest')
+      const selfRole = await invokeCultivation(command, 'ceo', workspace, 'suggest ceo 该做 :: 正文')
+      expect(selfRole).toMatchObject({ kind: 'error' })
+      expect(selfRole.text).toContain('correct')
+      expect(readdirSync(join(workspace, '.dsh-company/cultivation/records'))).toHaveLength(0)
+    })
+  })
+
+  it('enact：缺角色 / 正文超长 / 空 work 事实都回错误', async () => {
+    await withCultivationWorkspace(async (workspace, methods) => {
+      const { command } = cultivationRegistrations({ cultivationRoot: methods }, undefined, workspace)
+      const noRole = await invokeCultivation(command, 'ceo', workspace, 'enact')
+      expect(noRole).toMatchObject({ kind: 'error' })
+      expect(noRole.text).toContain('不在名册')
+
+      const hugeBody = await invokeCultivation(command, 'ceo', workspace, `enact cfo 简短期望 :: ${'x'.repeat(16_001)}`)
+      expect(hugeBody).toMatchObject({ kind: 'error' })
+      expect(hugeBody.text).toContain('16000')
+
+      const emptyWork = await invokeCultivation(command, 'ceo', workspace, 'enact cfo --work= 简短期望')
+      expect(emptyWork).toMatchObject({ kind: 'error' })
+      expect(emptyWork.text).toContain('工作事实不能为空')
+      expect(readdirSync(join(workspace, '.dsh-company/cultivation/records'))).toHaveLength(0)
+    })
+  })
+
+  it('revoke / adopt / reject / share 缺参数时回用法错误', async () => {
+    await withCultivationWorkspace(async (workspace, methods) => {
+      const { command } = cultivationRegistrations({ cultivationRoot: methods }, undefined, workspace)
+      for (const input of ['revoke', 'adopt', 'reject', 'share']) {
+        const result = await invokeCultivation(command, 'ceo', workspace, input)
+        expect(result, input).toMatchObject({ kind: 'error' })
+        expect(result.text, input).toContain('用法')
+      }
+    })
+  })
+
+  it('verify：未知 --role / 坏 outcome / 记录不存在都回错误', async () => {
+    await withCultivationWorkspace(async (workspace, methods) => {
+      const { command } = cultivationRegistrations({ cultivationRoot: methods }, undefined, workspace)
+      const badRole = await invokeCultivation(command, 'ceo', workspace, 'verify --role=nobody id pass :: 依据')
+      expect(badRole).toMatchObject({ kind: 'error' })
+      expect(badRole.text).toContain('不在名册')
+
+      const badOutcome = await invokeCultivation(command, 'ceo', workspace, 'verify id maybe :: 依据')
+      expect(badOutcome).toMatchObject({ kind: 'error' })
+      expect(badOutcome.text).toContain('verify')
+
+      const missing = await invokeCultivation(command, 'ceo', workspace, 'verify no-such-record pass :: 依据')
+      expect(missing).toMatchObject({ kind: 'error' })
+      expect(missing.text).toContain('不存在')
+    })
+  })
+
+  it('share 指向不存在的记录：回记录不存在', async () => {
+    await withCultivationWorkspace(async (workspace, methods) => {
+      const { command } = cultivationRegistrations({ cultivationRoot: methods }, undefined, workspace)
+      const result = await invokeCultivation(command, 'ceo', workspace, 'share no-such-record on')
+      expect(result).toMatchObject({ kind: 'error' })
+      expect(result.text).toContain('不存在')
+    })
+  })
+
+  it('duty-correct：用法错与 hub 未配置都回错误', async () => {
+    await withCultivationWorkspace(async (workspace, methods) => {
+      const { command } = cultivationRegistrations({ cultivationRoot: methods }, undefined, workspace)
+      const usage = await invokeCultivation(command, 'ceo', workspace, 'duty-correct')
+      expect(usage).toMatchObject({ kind: 'error' })
+      const noHub = await invokeCultivation(command, 'ceo', workspace, 'duty-correct consult-1 :: 更正')
+      expect(noHub).toMatchObject({ kind: 'error' })
+      expect(noHub.text).toContain('Hub')
+    })
+  })
+
+  it('archive / purge 缺天数：回用法错误', async () => {
+    await withCultivationWorkspace(async (workspace, methods) => {
+      const { command } = cultivationRegistrations({ cultivationRoot: methods }, undefined, workspace)
+      const archive = await invokeCultivation(command, 'ceo', workspace, 'archive')
+      expect(archive).toMatchObject({ kind: 'error' })
+      expect(archive.text).toContain('archive')
+      const purge = await invokeCultivation(command, 'ceo', workspace, 'purge')
+      expect(purge).toMatchObject({ kind: 'error' })
+      expect(purge.text).toContain('purge')
+    })
+  })
+
+  it('check 在方法层根缺席时回错误（不抛）', async () => {
+    await withCultivationWorkspace(async (workspace) => {
+      const { command } = cultivationRegistrations({}, undefined, workspace)
+      const result = await invokeCultivation(command, 'ceo', workspace, 'check')
+      expect(result).toMatchObject({ kind: 'error' })
+      expect(result.text).toContain('cultivationRoot')
+    })
+  })
+})
+
+describe('cultivation_propose 的入参校验边界', () => {
+  interface ProposalArgs {
+    readonly kind: string
+    readonly targetRole: string
+    readonly expectation: string
+    readonly body: string
+    readonly source?: string
+  }
+
+  const run = (proposal: ReturnType<typeof cultivationRegistrations>['proposal'], workspace: string, args: ProposalArgs) =>
+    proposal.execute(args, proposalRunContext(workspace)) as Promise<{ id: string; recorded: boolean; note: string }>
+
+  it('目标角色不在名册 / 纠正指向别角色 / 建议指向自己 / kind 非法都被拒', async () => {
+    await withCultivationWorkspace(async (workspace, methods) => {
+      const { proposal } = cultivationRegistrations({ cultivationRoot: methods }, undefined, workspace)
+      const base = { expectation: '一句话期望', body: '做法与证据' }
+      const badRole = await run(proposal, workspace, { ...base, kind: 'correction', targetRole: 'hacker' })
+      expect(badRole.recorded).toBe(false)
+      expect(badRole.note).toContain('不在名册')
+      const crossCorrection = await run(proposal, workspace, { ...base, kind: 'correction', targetRole: 'cfo' })
+      expect(crossCorrection.recorded).toBe(false)
+      expect(crossCorrection.note).toContain('自己的角色')
+      const selfSuggestion = await run(proposal, workspace, { ...base, kind: 'suggestion', targetRole: 'ceo' })
+      expect(selfSuggestion.recorded).toBe(false)
+      expect(selfSuggestion.note).toContain('correction')
+      const badKind = await run(proposal, workspace, { ...base, kind: 'other', targetRole: 'cfo' })
+      expect(badKind.recorded).toBe(false)
+      expect(badKind.note).toContain('kind')
+    })
+  })
+
+  it('期望 >500 或正文 >16000 都拒绝落盘', async () => {
+    await withCultivationWorkspace(async (workspace, methods) => {
+      const { proposal } = cultivationRegistrations({ cultivationRoot: methods }, undefined, workspace)
+      const longExpectation = await run(proposal, workspace, {
+        kind: 'correction', targetRole: 'ceo', expectation: 'a'.repeat(501), body: '正文',
+      })
+      expect(longExpectation.recorded).toBe(false)
+      expect(longExpectation.note).toContain('500')
+      const longBody = await run(proposal, workspace, {
+        kind: 'correction', targetRole: 'ceo', expectation: '一句话期望', body: 'b'.repeat(16_001),
+      })
+      expect(longBody.recorded).toBe(false)
+      expect(longBody.note).toContain('16000')
+      expect(readdirSync(join(workspace, '.dsh-company/cultivation/records'))).toHaveLength(0)
+    })
+  })
+
+  it('建议提案成功：recorded=true，回执说明去向（suggestion 路径）', async () => {
+    await withCultivationWorkspace(async (workspace, methods) => {
+      const { proposal } = cultivationRegistrations({ cultivationRoot: methods }, undefined, workspace)
+      const result = await run(proposal, workspace, {
+        kind: 'suggestion', targetRole: 'cfo', expectation: '每次报价附敏感性分析', body: '列三档情景',
+      })
+      expect(result.recorded).toBe(true)
+      expect(result.id).not.toBe('')
+      expect(result.note).toContain('建议')
+      expect(readdirSync(join(workspace, '.dsh-company/cultivation/records'))).toHaveLength(1)
+    })
+  })
+})
