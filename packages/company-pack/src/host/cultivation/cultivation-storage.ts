@@ -94,7 +94,8 @@ function lstatOrNull(path: string): NonNullable<ReturnType<typeof lstatSync>> | 
 /** 路径若在公司盘内，逐级证明 `.dsh-company` 根与父目录不是 symlink（BUG-149/BUG-497）。 */
 function assertCompanyResidency(path: string, create = true): void {
   const marker = `${sep}.dsh-company${sep}`
-  const index = path.indexOf(marker)
+  // BUG-951：使用 lastIndexOf 定位最内层工作区 .dsh-company，避免祖先目录含同名段时误截根。
+  const index = path.lastIndexOf(marker)
   if (index < 0) return
   const workspace = path.slice(0, index)
   ensureCompanyDir(workspace, relative(join(workspace, '.dsh-company'), dirname(path)), { create })
@@ -309,10 +310,17 @@ function recordFileOf(recordsDir: string, id: string): string | null {
   return archivedInfo !== null && !archivedInfo.isSymbolicLink() && archivedInfo.isFile() ? archived : null
 }
 
-function readRecordsFrom(dir: string, seen: Set<string>, records: CultivationRecord[]): number {
+function readRecordsFrom(dir: string, seen: Set<string>, records: CultivationRecord[]): { broken: number; unreadable: boolean } {
   let broken = 0
   let names: string[]
-  try { names = readdirSync(dir).filter(n => n.endsWith('.md')).sort().reverse() } catch { return 0 }
+  // BUG-947：区分 ENOENT（空）与 EACCES/其他读取异常，避免 chmod 000 被伪装成 reachable=true 零记录击穿 BUG-090。
+  try {
+    names = readdirSync(dir).filter(n => n.endsWith('.md')).sort().reverse()
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code
+    if (code === 'ENOENT') return { broken: 0, unreadable: false }
+    return { broken: 1, unreadable: true }
+  }
   for (const name of names) {
     const id = name.replace(/\.md$/, '')
     if (seen.has(id)) continue
@@ -326,7 +334,7 @@ function readRecordsFrom(dir: string, seen: Set<string>, records: CultivationRec
     seen.add(id)
     records.push(record)
   }
-  return broken
+  return { broken, unreadable: false }
 }
 
 /**
@@ -340,17 +348,22 @@ function loadRecords(
   if (recordsDirectoryState(recordsDir) === 'missing') return { records: [], broken: 0, reachable: false }
   const records: CultivationRecord[] = []
   const seen = new Set<string>()
-  let broken = readRecordsFrom(recordsDir, seen, records)
+  const live = readRecordsFrom(recordsDir, seen, records)
+  let broken = live.broken
+  let reachable = !live.unreadable
   if (includeArchive) {
     const archiveDir = recordsArchiveDirOf(recordsDir)
     const archiveProblem = plainDirectoryProblem(dirname(recordsDir), archiveDir)
     if (archiveProblem === null) {
-      broken += readRecordsFrom(archiveDir, seen, records)
+      const archived = readRecordsFrom(archiveDir, seen, records)
+      broken += archived.broken
+      if (archived.unreadable) reachable = false
     } else if (archiveProblem !== 'missing') {
       broken += 1
+      reachable = false
     }
   }
-  return { records, broken, reachable: true }
+  return { records, broken, reachable }
 }
 
 /**
@@ -388,11 +401,13 @@ export function applyRecordUpdates(text: string, updates: Readonly<Record<string
 
 /** 改写 frontmatter 字段（upsert）；正文原样保留，并以 sibling-temp + rename 避免截断。 */
 function updateRecordFile(recordsDir: string, id: string, updates: Readonly<Record<string, string>>, expectedText?: string): boolean {
-  assertCompanyResidency(recordsDir)
+  // BUG-951：先以 create=false 校验驻留与目标存在性，避免无操作/错误路径创建目录。
+  assertCompanyResidency(recordsDir, false)
   assertCompanyWritesAllowed()
   const path = recordFileOf(recordsDir, id)
   if (path === null) throw new Error(`拒绝更新非普通记录：${id}`)
   if (recordsDirectoryState(recordsDir) !== 'ready') throw new Error(`记录目录不可达：${recordsDir}`)
+  assertCompanyResidency(recordsDir, true)
   // recordFileOf 已保证目标是普通文件；这里不再重复 lstat（也避免同一文案写两份）。
   const text = readFileSync(path, 'utf8')
   if (expectedText !== undefined && text !== expectedText) return false
@@ -433,13 +448,15 @@ function restoreRecordFile(recordsDir: string, id: string, text: string): boolea
 
 /** 把一条记录移动到归档目录（同一公司盘内；只用于已处理/旧记录）。 */
 function archiveRecordFile(recordsDir: string, archiveDir: string, id: string): boolean {
-  assertCompanyResidency(archiveDir)
+  // BUG-951：目标存在性校验前不创建归档目录。
+  assertCompanyResidency(archiveDir, false)
   assertCompanyWritesAllowed()
   const path = recordPath(recordsDir, id)
   if (path === null) return false
   if (recordsDirectoryState(recordsDir) !== 'ready') return false
   const info = lstatOrNull(path)
   if (info === null || info.isSymbolicLink() || !info.isFile()) return false
+  assertCompanyResidency(archiveDir, true)
   const archiveInfo = lstatOrNull(archiveDir)
   if (archiveInfo === null) mkdirSync(archiveDir, { recursive: true })
   else if (archiveInfo.isSymbolicLink() || !archiveInfo.isDirectory()) throw new UnsafeCultivationPathError(archiveDir)
@@ -472,7 +489,8 @@ function listMethodSlugs(root: string, role: string): string[] {
 
 /** 删除归档目录里早于 cutoff 的记录（只动 .md 普通文件；open 不在这里）。 */
 function purgeArchiveFiles(archiveDir: string, cutoff: number): { removed: number; failed: number } {
-  assertCompanyResidency(archiveDir)
+  // BUG-951：空工作区 purgeArchive 不得创建 `.dsh-company/cultivation/`。
+  assertCompanyResidency(archiveDir, false)
   assertCompanyWritesAllowed()
   const info = lstatOrNull(archiveDir)
   if (info === null) return { removed: 0, failed: 0 }

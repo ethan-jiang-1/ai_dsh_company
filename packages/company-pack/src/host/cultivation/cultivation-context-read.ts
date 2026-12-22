@@ -9,7 +9,7 @@
  */
 import { isRecord } from '../../lib/shared/guards.ts'
 import type { Context } from '@deepseek-ai/cordis'
-import { readFileSync } from 'node:fs'
+import { readFileInsideState } from '../fs/safe-file.ts'
 import { join } from 'node:path'
 import {
   clipExcerpt,
@@ -84,13 +84,13 @@ async function readSessionContext(
     signal: AbortSignal.timeout(5_000),
   })
   try {
-    if (ref.parentSessionId !== undefined) {
-      if (observation.header.parentSession !== ref.parentSessionId) {
+    // BUG-949：origin=subagent 时强制要求 parentSessionId 并校验归属（防止省略 parentSessionId 越权读取）。
+    if (observation.header.origin === 'subagent') {
+      if (ref.parentSessionId === undefined || observation.header.parentSession !== ref.parentSessionId) {
         return { problem: t('背景会话不是这个 parent 的子会话。', 'This context session is not a child of the current parent session.') }
       }
-      if (observation.header.origin !== 'subagent') {
-        return { problem: t('背景会话不是子会话（origin 不是 subagent）。', 'This context session is not a subagent session (origin is not subagent).') }
-      }
+    } else if (ref.parentSessionId !== undefined) {
+      return { problem: t('背景会话不是子会话（origin 不是 subagent）。', 'This context session is not a subagent session (origin is not subagent).') }
     }
     const lang = t('zh', 'en') === 'en' ? 'en' : 'zh'
     const picked = pickSessionTurn(observation.events, ref.turn, lang)
@@ -115,6 +115,8 @@ async function readSessionContext(
     }
     const turnLabel = t(`第 ${String(picked.turn)} 轮`, `Turn ${String(picked.turn)}`)
     if (title === '') title = turnLabel
+    // BUG-952：写端对齐读端 title 上限（200 码点）与控制字符过滤，避免落盘后自损坏。
+    title = [...title.replace(/[\u0000-\u001f\u007f]/gu, ' ')].slice(0, 200).join('').trim() || turnLabel
     const preset = observation.header.agentPreset
     const role = ref.role !== undefined && ref.role.trim() !== ''
       ? ref.role.trim()
@@ -149,8 +151,18 @@ function readDeliverableContext(
   t: ContextText,
 ): ContextRead {
   let raw: unknown
+  // BUG-950：走 readFileInsideState 校验驻留与非 symlink，防止 catalog.json 软链读取仓外 JSON。
+  const catalogRead = readFileInsideState(companyRoot, join(companyRoot, RUN_BUNDLE_PATHS.catalog))
+  if (catalogRead.kind !== 'text') {
+    return {
+      problem: t(
+        '读不到成品目录（生成器未跑、索引缺失或路径不安全）——仍可选会话，或直接手写。',
+        'Cannot read the deliverables catalog (generator has not run, index missing, or unsafe path) — you can still pick a session or write directly.',
+      ),
+    }
+  }
   try {
-    raw = JSON.parse(readFileSync(join(companyRoot, RUN_BUNDLE_PATHS.catalog), 'utf8'))
+    raw = JSON.parse(catalogRead.text)
   } catch {
     return {
       problem: t(

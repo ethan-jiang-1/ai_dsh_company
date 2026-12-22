@@ -11,7 +11,7 @@
 import { assertCompanyWritesAllowed } from '../run-bundle/write-gate.ts'
 import { ensureCompanyDir, readCompanyText, writeCompanyAtomic } from '../run-bundle/company-root.ts'
 import { isRecord } from '../../lib/shared/guards.ts'
-import { existsSync, rmSync } from 'node:fs'
+import { lstatSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { applyRecordUpdates, isSafeRecordId, type CultivationStorage } from './cultivation-storage.ts'
 import { RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
@@ -93,6 +93,15 @@ export function clearPendingRevoke(companyRoot: string): void {
  * @param methodRoot - 方法层根（profile 下）。
  * @param storage - 培养存储。
  */
+function lstatExists(path: string): boolean {
+  try {
+    lstatSync(path)
+    return true
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code !== 'ENOENT'
+  }
+}
+
 export function recoverPendingRevoke(
   companyRoot: string,
   methodRoot: string,
@@ -100,7 +109,8 @@ export function recoverPendingRevoke(
 ): RecoverRevokeResult {
   const pending = readPendingRevoke(companyRoot)
   if (pending === null) {
-    return existsSync(pendingRevokePath(companyRoot))
+    // BUG-948：用 lstat 判断存在性，悬空 symlink 日志不得误报 status: 'none'。
+    return lstatExists(pendingRevokePath(companyRoot))
       ? {
         status: 'conflict',
         problem: 'revoke 恢复日志损坏，未自动处理',
@@ -108,14 +118,27 @@ export function recoverPendingRevoke(
       }
       : { status: 'none' }
   }
-  if (!existsSync(methodRoot)) {
+  let methodRootInfo
+  try { methodRootInfo = lstatSync(methodRoot) } catch { methodRootInfo = null }
+  if (methodRootInfo === null || methodRootInfo.isSymbolicLink() || !methodRootInfo.isDirectory()) {
     return {
       status: 'conflict',
-      problem: `方法层根不存在：${methodRoot}`,
-      problemEn: `method layer root does not exist: ${methodRoot}`,
+      problem: `方法层根不存在或非普通目录：${methodRoot}`,
+      problemEn: `method layer root is missing or not a regular directory: ${methodRoot}`,
     }
   }
   const recordsDir = join(companyRoot, RUN_BUNDLE_PATHS.records)
+  // BUG-948：records/ 目录本身缺失/非普通目录时不得静默清除日志并报 completed；
+  // （单个记录在 healthy records/ 中已删除仍按旧合同与 BUG-800 跳过。）
+  let recordsDirInfo
+  try { recordsDirInfo = lstatSync(recordsDir) } catch { recordsDirInfo = null }
+  if (recordsDirInfo === null || recordsDirInfo.isSymbolicLink() || !recordsDirInfo.isDirectory()) {
+    return {
+      status: 'conflict',
+      problem: `记录目录缺失或非普通目录，已保留恢复日志：${recordsDir}`,
+      problemEn: `records directory is missing or not a regular directory; recovery journal preserved: ${recordsDir}`,
+    }
+  }
   try {
     const methodExists = storage.readMethod(methodRoot, pending.role, pending.slug) !== null
     let changed = 0

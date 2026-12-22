@@ -30,7 +30,8 @@ const isItemShape = (value: unknown): value is ItemShape => {
   const item = value as Record<string, unknown>
   return typeof item.messageId === 'string' && item.messageId !== ''
     && (item.rating === 'positive' || item.rating === 'negative')
-    && typeof item.updatedAt === 'number'
+    // BUG-955：过滤 NaN / Infinity，避免破坏后续 updatedAt 排序传递性。
+    && typeof item.updatedAt === 'number' && Number.isFinite(item.updatedAt)
 }
 
 /**

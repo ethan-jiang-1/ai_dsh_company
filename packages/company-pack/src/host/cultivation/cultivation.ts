@@ -22,6 +22,7 @@
  * keyless 判据 = `tests/host/cultivation/`（command / context / maintenance / revoke-journal / sandbox：读模型 +
  * 已注册命令与临时文件行为）；真启动恢复 = `tests/host/cultivation/revoke-journal.spec.ts`（不随包分发）。
  */
+import { createHash } from 'node:crypto'
 import { isRelativeEscape } from '../../lib/shared/path-sanitize.ts'
 import type { Context } from '@deepseek-ai/cordis'
 import { targetWorkspaceWriteBlockReason } from '../run-bundle/bundle-manifest.ts'
@@ -989,18 +990,27 @@ async function commandEnact(
     body: effectiveBody,
     ...(contexts === undefined ? {} : { contexts }),
   })
-  const cleanupNewRecord = (): void => {
-    try { storage.removeRecord?.(recordsDir, id) } catch { /* intentional-fallback: preserve primary deploy error */ }
+  const cleanupNewRecord = (expectedText?: string): void => {
+    try {
+      // BUG-953：异常回滚亦须做 CAS 校验，防止误删并发改写后的记录。
+      if (expectedText !== undefined) {
+        const latest = storage.readRecord(recordsDir, id)
+        if (latest !== null && latest.text !== expectedText) return
+      }
+      storage.removeRecord?.(recordsDir, id)
+    } catch { /* intentional-fallback: preserve primary deploy error */ }
   }
+  let createdText: string | undefined
   try {
     const found = storage.readRecord(recordsDir, id)
     if (found === null) {
       cleanupNewRecord()
       return recordNotFoundError(id, t)
     }
+    createdText = found.text
     const slug = explicitSlug ?? `method-${id}`
     if (!SLUG_RE.test(slug)) {
-      cleanupNewRecord()
+      cleanupNewRecord(createdText)
       return invalidSlugError(slug, t)
     }
 
@@ -1014,10 +1024,7 @@ async function commandEnact(
     })
     if (deployFailure !== null) {
       // CAS 冲突说明其他写入者已并发改写该记录：不可盲删，避免吞掉并发修改。
-      if (!deployFailure.casConflict) {
-        const latest = storage.readRecord(recordsDir, id)
-        if (latest === null || latest.text === found.text) cleanupNewRecord()
-      }
+      if (!deployFailure.casConflict) cleanupNewRecord(createdText)
       return deployFailure.result
     }
 
@@ -1033,7 +1040,7 @@ async function commandEnact(
       ),
     }
   } catch (error) {
-    cleanupNewRecord()
+    cleanupNewRecord(createdText)
     throw error
   }
 }
@@ -1452,7 +1459,8 @@ async function commandDutyCorrect(
         text,
       }),
       parentId: entry.consultId,
-      dedupKey: `duty-correction:${entry.consultId}:${text.slice(0, 64)}`,
+      // BUG-954：使用完整纠偏文本哈希作为幂等键，避免前 64 字符相同的不同纠偏被 Hub 去重丢弃。
+      dedupKey: `duty-correction:${entry.consultId}:${createHash('sha256').update(text).digest('hex').slice(0, 32)}`,
       ...(hub.fetchImpl === undefined ? {} : { fetchImpl: hub.fetchImpl }),
     })
   } catch (error) {

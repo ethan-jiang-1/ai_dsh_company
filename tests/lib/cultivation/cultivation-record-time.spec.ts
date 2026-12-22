@@ -6,7 +6,8 @@
  * 判据钉两件：ISO 必须变成相对人话；解析失败回落原值（不编时间、不吞值）。
  */
 import { describe, expect, it } from 'vitest'
-import { decidedAtLabel, timeParts } from '../../../packages/company-pack/src/lib/cultivation/cultivation-record.ts'
+import { decidedAtLabel, timeLabel, timeParts } from '../../../packages/company-pack/src/lib/cultivation/cultivation-record.ts'
+import { feedbackItems } from '../../../packages/company-pack/src/lib/cultivation/cultivation-feedback.ts'
 
 // 负例留证 2026-11-22：把面板改回直接渲染 record.decidedAt（裸 ISO）后 `vitest run tests/client/cultivation/cultivation-board.spec.ts` 1 failed；
 // 改回 decidedAtLabel 后 27/27 绿。BUG-300
@@ -47,5 +48,18 @@ describe('timeParts 非法时间（BUG-335）', () => {
     expect(timeParts(Number.NaN, Date.now())).toEqual({ kind: 'invalid' })
     expect(timeParts(Date.now(), Number.NaN)).toEqual({ kind: 'invalid' })
     expect(timeParts(Number.POSITIVE_INFINITY, Date.now())).toEqual({ kind: 'invalid' })
+  })
+})
+
+// 负例留证 2026-12-22：BUG-955 —— timeLabel 漏 Number.isFinite 守卫输出 NaN；feedbackItems 接收 NaN/Infinity 破坏排序。
+describe('timeLabel 与 feedbackItems 非法时间（BUG-955）', () => {
+  it('BUG-955：timeLabel(NaN) 不产出 NaN；feedbackItems 过滤非有限 updatedAt', () => {
+    expect(timeLabel(Number.NaN, Date.now())).toBe('')
+    expect(timeLabel(Date.now(), Number.NaN)).toBe('')
+    expect(feedbackItems([
+      { type: 'feedback/message-put', data: { item: { messageId: 'm1', rating: 'positive', updatedAt: Number.NaN } } },
+      { type: 'feedback/message-put', data: { item: { messageId: 'm2', rating: 'negative', updatedAt: Number.POSITIVE_INFINITY } } },
+      { type: 'feedback/message-put', data: { item: { messageId: 'm3', rating: 'positive', updatedAt: 1000 } } },
+    ]).map(i => i.messageId)).toEqual(['m3'])
   })
 })

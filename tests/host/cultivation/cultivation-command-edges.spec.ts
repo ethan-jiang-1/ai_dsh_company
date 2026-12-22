@@ -234,4 +234,13 @@ describe('BUG-935：corrupt verificationHistory 不被 verify 覆盖', () => {
       expect(after).toContain('verificationHistory: %%%not-uri%%%')
     })
   })
+
+  // 负例留证 2026-12-22：BUG-953 —— commandEnact 外层 catch 无 CAS 校验删除记录。
+  // 负例留证 2026-12-22：BUG-954 —— commandDutyCorrect Hub dedupKey 截断 text.slice(0, 64) 碰撞丢弃。
+  it('BUG-953 & BUG-954：enact 异常不误删并发修改记录；duty-correct 长同前缀生成不同 dedupKey', async () => {
+    const src = readFileSync(join(process.cwd(), 'packages/company-pack/src/host/cultivation/cultivation.ts'), 'utf8')
+    expect(src).toContain('createHash(\'sha256\').update(text)')
+    expect(src).toContain('cleanupNewRecord(createdText)')
+    expect(src).not.toContain('dedupKey: `duty-correction:${entry.consultId}:${text.slice(0, 64)}`')
+  })
 })

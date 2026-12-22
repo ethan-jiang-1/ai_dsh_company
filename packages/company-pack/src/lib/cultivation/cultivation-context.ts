@@ -323,6 +323,10 @@ function contextItemProblem(value: unknown, t: PickText): string | null {
 export function parseContextPayload(text: string | undefined, lang: ContextLang = 'zh'): ContextPayloadRead {
   const t = pickerOf(lang)
   if (text === undefined || text.trim() === '') return { contexts: [], problem: null }
+  // BUG-952：落实此前导出但未执行的 CONTEXT_RECORD_MAX_BYTES 上限。
+  if (new TextEncoder().encode(text).byteLength > CONTEXT_RECORD_MAX_BYTES) {
+    return { contexts: [], problem: t(`背景格式坏：超过 ${String(CONTEXT_RECORD_MAX_BYTES)} 字节上限。`, `Malformed background context: exceeds ${String(CONTEXT_RECORD_MAX_BYTES)}-byte limit.`) }
+  }
   let parsed: unknown
   try {
     parsed = JSON.parse(text)
@@ -443,7 +447,8 @@ function collectSessionTurns(events: readonly SessionEventLike[]): {
   const turnByMessageId = new Map<string, number>()
   let current = 0
   for (const event of events) {
-    if (event.type === 'turn/start' && isRecord(event.data) && Number.isSafeInteger(event.data.turn)) {
+    // BUG-952：与 parseContextPayload 对齐，只接受非负安全整数 turn，防止落盘后自损坏。
+    if (event.type === 'turn/start' && isRecord(event.data) && Number.isSafeInteger(event.data.turn) && Number(event.data.turn) >= 0) {
       current = Number(event.data.turn)
       continue
     }
@@ -452,7 +457,7 @@ function collectSessionTurns(events: readonly SessionEventLike[]): {
       if (source !== 'user') continue
       const text = textBlocks(event.data.content).join('\n').trim()
       if (text === '') continue
-      const turn = Number.isSafeInteger(event.data.turn) ? Number(event.data.turn) : current
+      const turn = Number.isSafeInteger(event.data.turn) && Number(event.data.turn) >= 0 ? Number(event.data.turn) : current
       const entry = turns.get(turn) ?? { user: [], assistant: [] }
       entry.user.push(text)
       const at = eventTimeIso(event.time)
@@ -465,7 +470,7 @@ function collectSessionTurns(events: readonly SessionEventLike[]): {
       if (!isRecord(message)) continue
       const text = textBlocks(message.content).join('\n').trim()
       if (text === '') continue
-      const turn = Number.isSafeInteger(event.data.turn) ? Number(event.data.turn) : current
+      const turn = Number.isSafeInteger(event.data.turn) && Number(event.data.turn) >= 0 ? Number(event.data.turn) : current
       const entry = turns.get(turn) ?? { user: [], assistant: [] }
       entry.assistant.push(text)
       const at = eventTimeIso(event.time)

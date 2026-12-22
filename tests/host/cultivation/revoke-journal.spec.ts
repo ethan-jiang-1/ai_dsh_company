@@ -2,6 +2,7 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { chmodSync } from 'node:fs'
 import { Context } from '@deepseek-ai/cordis'
 import { describe, expect, it } from 'vitest'
 import { apply } from '../../../packages/company-pack/src/index.ts'
@@ -337,6 +338,53 @@ describe('BUG-919：写闸 block 时 revoke 恢复不得写记录', () => {
     } finally {
       unblockCompanyWrites()
       rmSync(f.root, { recursive: true, force: true })
+    }
+  })
+
+  // 负例留证 2026-12-22：BUG-948 —— recoverPendingRevoke 在 records/ 目录缺失时静默清掉恢复日志并返回 completed，悬空 symlink 报 none。
+  it('BUG-948：records/ 缺失时保留恢复日志并返回 conflict（悬空 symlink 亦不报 none）', () => {
+    const f = fixture()
+    try {
+      const old = nodeCultivationStorage.readRecord(f.records, f.id)!.text
+      rmSync(f.records, { recursive: true, force: true })
+      writePendingRevoke(f.root, {
+        schema: 1, role: 'ceo', slug: 'm', revokedAt: '2026-12-21T00:00:00.000Z', createdAt: '2026-12-21T00:00:00.000Z',
+        records: [{ id: f.id, text: old }],
+      })
+      const result = recoverPendingRevoke(f.root, f.methods, nodeCultivationStorage)
+      expect(result.status).toBe('conflict')
+      expect(existsSync(pendingRevokePath(f.root))).toBe(true)
+
+      rmSync(pendingRevokePath(f.root))
+      symlinkSync(join(f.root, 'nonexistent.json'), pendingRevokePath(f.root))
+      expect(recoverPendingRevoke(f.root, f.methods, nodeCultivationStorage).status).toBe('conflict')
+    } finally {
+      rmSync(f.root, { recursive: true, force: true })
+    }
+  })
+
+  // 负例留证 2026-12-22：BUG-947 —— readRecordsFrom 吞 EACCES 返回 reachable=true 零记录击穿 BUG-090。
+  // 负例留证 2026-12-22：BUG-951 —— purgeArchive 在空盘上提前以 create=true 建目录。
+  it('BUG-947 & BUG-951：不可读目录标 reachable=false；空盘 purgeArchive 不建目录', () => {
+    const f = fixture()
+    const emptyWs = mkdtempSync(join(tmpdir(), 'bug951-'))
+    try {
+      const purged = nodeCultivationStorage.purgeArchive(join(emptyWs, '.dsh-company/cultivation/records-archive'), 30)
+      expect(purged).toEqual({ removed: 0, failed: 0 })
+      expect(existsSync(join(emptyWs, '.dsh-company/cultivation'))).toBe(false)
+
+      if (process.getuid?.() !== 0) {
+        chmodSync(f.records, 0o000)
+        try {
+          const loaded = nodeCultivationStorage.loadRecords(f.records, true)
+          expect(loaded.reachable).toBe(false)
+        } finally {
+          chmodSync(f.records, 0o755)
+        }
+      }
+    } finally {
+      rmSync(f.root, { recursive: true, force: true })
+      rmSync(emptyWs, { recursive: true, force: true })
     }
   })
 })

@@ -276,6 +276,8 @@ export function recordStampOf(id: string): number | null {
  * @returns 人话标签。
  */
 export function timeLabel(at: number, now: number): string {
+  // BUG-955：与 timeParts 对齐，拦截 NaN / Infinity 避免输出 "NaN-NaN-NaN NaN:NaN"。
+  if (!Number.isFinite(at) || !Number.isFinite(now)) return ''
   const pad = (n: number): string => String(n).padStart(2, '0')
   const date = new Date(at)
   const hhmm = `${pad(date.getHours())}:${pad(date.getMinutes())}`

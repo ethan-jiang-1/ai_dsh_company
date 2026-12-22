@@ -1,8 +1,8 @@
 /** 培养背景引用（contexts）的 host 行为（R5-23 拆族；临时真实盘）。 */
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { encodeContextToken } from '../../../packages/company-pack/src/lib/cultivation/cultivation-context.ts'
+import { encodeContextToken, parseContextPayload, pickSessionTurn, contextPayloadText } from '../../../packages/company-pack/src/lib/cultivation/cultivation-context.ts'
 import { parseRecord, recordText, WORK_TEXT_LIMIT } from '../../../packages/company-pack/src/lib/cultivation/cultivation.ts'
 
 import { cultivationRegistrations, invokeCultivation, withCultivationWorkspace } from '../../support/cultivation-harness.ts'
@@ -366,6 +366,53 @@ describe('可选参考背景（RFC：命令只带引用，host 读后写 context
       const created = recordsOf(workspace)
       expect(created[0]!.contexts?.[0]?.title).toBe('成品')
       expect(created[0]!.contextProblem).toBeNull()
+    })
+  })
+
+  // 负例留证 2026-12-22：BUG-949 —— 省略 parentSessionId 即可绕过 subagent 归属校验读取任意子会话。
+  // 负例留证 2026-12-22：BUG-950 —— catalog.json 裸 readFileSync 跟随 symlink 泄漏仓外 JSON。
+  // 负例留证 2026-12-22：BUG-952 —— pickSessionTurn 放行负 turn，序列化后被 parseContextPayload 判损坏。
+  it('BUG-949 & BUG-950 & BUG-952：subagent 必填 parentSessionId；catalog symlink 被拒；负 turn 不自损坏', async () => {
+    await withCultivationWorkspace(async (workspace) => {
+      const subQuery = {
+        observeSession: async (sessionId: string) => ({
+          header: { id: sessionId, agentPreset: 'cfo', origin: 'subagent', parentSession: 'other-parent' },
+          events,
+        }),
+      }
+      const { command } = cultivationRegistrations({}, subQuery)
+      const rSub = await invokeCultivation(
+        command,
+        'ceo',
+        workspace,
+        `correct --context=${tokenOf({ kind: 'session', ref: 'child-1' })} 越权读 ::`,
+      )
+      expect(rSub.kind).toBe('error')
+
+      const external = join(workspace, '../ext-secret-950.json')
+      writeFileSync(external, JSON.stringify({ entries: [{ path: '.dsh-company/deliverables/d1/final.md', slug: 's', summary: 'LEAKED' }] }))
+      const catPath = join(workspace, '.dsh-company/kb/deliverables-index.json')
+      mkdirSync(join(catPath, '..'), { recursive: true })
+      symlinkSync(external, catPath)
+      const rSym = await invokeCultivation(
+        command,
+        'ceo',
+        workspace,
+        `correct --context=${tokenOf({ kind: 'deliverable', ref: '.dsh-company/deliverables/d1/final.md' })} 读成品 ::`,
+      )
+      expect(rSym.kind).toBe('error')
+
+      const picked = pickSessionTurn([
+        { type: 'turn/start', data: { turn: -1 } },
+        { type: 'assistant/message', data: { message: { content: [{ type: 'text', text: 'hi' }] } } },
+      ], undefined)
+      expect(picked?.turn ?? 0).toBeGreaterThanOrEqual(0)
+      const rt = parseContextPayload(contextPayloadText([{
+        kind: 'session', ref: 's1', title: 'T', subtitle: 'S', turn: picked?.turn ?? 0, excerpt: 'hi', truncated: false,
+      }]))
+      expect(rt.problem).toBeNull()
+      // 超过 CONTEXT_RECORD_MAX_BYTES 必须拒收
+      expect(parseContextPayload('x'.repeat(9000)).problem).not.toBeNull()
     })
   })
 })
