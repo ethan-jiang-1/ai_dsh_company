@@ -6,6 +6,12 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { repositoryRoot as ROOT } from '../lib/core/repository-layout.ts'
 import { applyTeamMigration, planTeamMigration, type TeamMigrationNode } from '../lib/dev/team-migration.ts'
+import { exitOnHelp } from '../drivers/cli-args.ts'
+
+exitOnHelp(
+  process.argv,
+  '用法：pnpm exec tsx tools/dev/migrate-team.ts [--team <team.json>] [--from <company-workspace>] [--dsh-home <dir>] [--apply] [--force]',
+)
 
 function argValue(name: string): string | undefined {
   const index = process.argv.indexOf(`--${name}`)
