@@ -12,8 +12,6 @@
 |---|---|---|---|
 | [BUG-932](BUG-932-hub-notice-outbox-remove-and-attempt-still-dedupkey-only.md) | P2 | 调查中 | outbox 的 remove/attempt 仍只按 dedupKey：同 key 多 hubUrl 时投递 B 成功删掉 A |
 | [BUG-933](BUG-933-duty-shell-queued-consult-abort-not-observed.md) | P2 | 调查中 | DutyShell 排队中的 consult 被 abort 后仍等队头（最长 30min） |
-| [BUG-934](BUG-934-cultivation-correct-suggest-missing-length-limits.md) | P2 | 调查中 | `correct`/`suggest` 缺 500/16000 长度上限，超长期望可 adopt 成 SKILL.md |
-| [BUG-935](BUG-935-cultivation-verify-overwrites-corrupt-verification-history.md) | P2 | 调查中 | `verify` 覆盖 corrupt 的 verificationHistory，损坏告警消失、旧串丢失 |
 | [BUG-936](BUG-936-pulse-counts-subagent-retry-depth-exceeded-as-delegation.md) | P2 | 调查中 | `subagent_retry` depth-exceeded 被记为一次委派并造带 callId 的假席位 |
 | [BUG-937](BUG-937-org-roster-short-responsibility-cell-misread-as-vacancy.md) | P2 | 调查中 | org.md 短职责格被当状态格（Hiring and finance）→ 在编 CFO 判空缺、具名委派被拒 |
 | [BUG-944](BUG-944-migrate-team-apply-reports-copied-when-destination-exists.md) | P2 | 调查中 | `migrate-team --apply` 目标已存在仍报 applied N；实际 0 个文件被拷 |
@@ -32,7 +30,7 @@
 | 1 | G1 R5 凭据门禁 | 926、927、928、929 | R5 static gate 文本启发式：符号别名 / block taint / 文件早退 / callee 名单 | 已修 `3afdfbfd` |
 | 2 | G2 Attention 投影回咬 | 931、938、943、946 | follow 归 lead 但 ownAsks 归 sub / cwd key / pickSelfSeat 精确优先 / streamError 空态 | 已修 `9455f4f3` |
 | 3 | G3 文档判据双投影 | 930、939、941、942（940 复核撤回） | metaScalarField.problem / AC 编号 / counts / header 锚 | 已修 `7a2dd0cf` |
-| 4 | G4 cultivation 边界 | 934、935 | 长度上限 / corrupt verificationHistory | 待修 |
+| 4 | G4 cultivation 边界 | 934、935 | 长度上限 / corrupt verificationHistory | 已修 `5d3ed136` |
 | 5 | G5 delegation 状态 | 936、937 | subagent_retry 误计 / org 短职责格 | 待修 |
 | 6 | G6 hub outbox / duty 队列 | 932、933 | BUG-908/916 同类残留 | 待修 |
 | 7 | G7 tools / fs 边界 | 944、945 | migrate-team copied / isInside `..foo` | 待修 |

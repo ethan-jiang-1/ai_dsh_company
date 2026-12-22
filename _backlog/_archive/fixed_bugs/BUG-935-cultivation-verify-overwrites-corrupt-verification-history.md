@@ -1,13 +1,13 @@
 ---
-status: 调查中
+status: 已修
 severity: P2
 opened: 2026-12-22
 ---
 # BUG-935：`/cultivation verify` 在 `verificationHistory` 判 corrupt（解析成空数组）后照常回填——旧历史静默覆盖、损坏告警消失
 
-> 严重级别：P2（次要）｜发现：2026-12-22｜状态：调查中
+> 严重级别：P2（次要）｜发现：2026-12-22｜状态：已修｜授权：用户 2026-12-22「静默自主推进，直到所有bug全部解决」
 >
-> **留痕**：（本轮用户委托只报不修；修复归档时按章程填 `Note …` / `commit <sha>` / `none — 理由`）
+> **留痕**：commit 5d3ed1363c7b4557c5ef26f87e309ce0c17d0e44
 
 ## 症状
 手工/损坏的 adopted 记录（`verificationHistory: %%%not-uri%%%`）读模型 `verificationHistoryProblem: 'corrupt'`、`verificationHistory: []`（UI 显示「验证历史损坏」告警）。对其执行 `/cultivation verify <id> pass :: 证据` → success；盘上 `verificationHistory` 被 `encodeVerificationHistory([新 entry])` 整段替换：`verificationHistoryProblem` 从 `'corrupt'` 变 `null`、`verificationHistory.length=1`。上一次可人工恢复的原始 %-编码串未告警即丢失。
@@ -42,3 +42,10 @@ after: verification = pass
 
 ## 已修判定
 - 对 corrupt `verificationHistory` 的记录执行 verify 不再把 problem 变 null / 清掉旧历史（要么报错要么保留）。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/host/cultivation/cultivation.ts`、`tests/host/cultivation/cultivation-command-edges.spec.ts`
+- 红：临时回退本批源码后 `pnpm exec vitest run tests/host/cultivation/cultivation-command-edges.spec.ts` → 2 failed / 11 passed（BUG-935 的断言红）
+- 绿：接回后 `pnpm exec vitest run tests/host/cultivation/cultivation-command-edges.spec.ts` → 13 passed
+- 提交：commit 5d3ed1363c7b4557c5ef26f87e309ce0c17d0e44

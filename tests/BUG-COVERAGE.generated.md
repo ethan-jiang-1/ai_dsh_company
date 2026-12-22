@@ -7,8 +7,8 @@
 
 | 指标 | 数量 |
 |---|---|
-| 已修卡 | 887 |
-| 有具名守卫 | 782 |
+| 已修卡 | 889 |
+| 有具名守卫 | 784 |
 | 无具名守卫 | 105 |
 | 覆盖率 | 88.2% |
 
@@ -161,6 +161,7 @@
 | tests/host/company-node/duty-shell.spec.ts | 2 | 823、916 |
 | tests/host/contract/file-shape-agreement.spec.ts | 2 | 156、170 |
 | tests/host/contract/tool-pipeline-testkit.spec.ts | 2 | 688、715 |
+| tests/host/cultivation/cultivation-command-edges.spec.ts | 2 | 934、935 |
 | tests/host/cultivation/cultivation-maintenance.spec.ts | 2 | 378、379 |
 | tests/host/cultivation/interface-card-and-seat-gate.spec.ts | 2 | 779、792 |
 | tests/host/delegation/seat.spec.ts | 2 | 079、470 |
@@ -1161,6 +1162,8 @@
 | 929 | 2026-12-22 | tests/tools/company-static-audit.spec.ts |
 | 930 | 2026-12-22 | tests/host/commands/delivery-command.spec.ts；tests/host/commands/req-command.spec.ts |
 | 931 | 2026-12-22 | tests/client/tabs/attention-tab.spec.ts |
+| 934 | 2026-12-22 | tests/host/cultivation/cultivation-command-edges.spec.ts |
+| 935 | 2026-12-22 | tests/host/cultivation/cultivation-command-edges.spec.ts |
 | 938 | 2026-12-22 | tests/client/wiring/attention-source.spec.ts |
 | 939 | 2026-12-22 | tests/lib/docs/requirements-check.spec.ts |
 | 941 | 2026-12-22 | tests/host/ledger/catalog.spec.ts |

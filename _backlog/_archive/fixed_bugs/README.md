@@ -1,11 +1,13 @@
 # fixed_bugs/ · 已修复缺陷卡（L0 热池）
 
-从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 73 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
+从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 75 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
 
 ## L0 热池清单（按编号倒序）
 
 | BUG | 状态 | opened | 标题 |
 |---|---|---|---|
+| [BUG-935](BUG-935-cultivation-verify-overwrites-corrupt-verification-history.md) | 已修 | 2026-12-22 | BUG-935：`/cultivation verify` 在 `verificationHistory` 判 corrupt（解析成空数组）后照常回填——旧历史静默覆盖、损坏告警消失 |
+| [BUG-934](BUG-934-cultivation-correct-suggest-missing-length-limits.md) | 已修 | 2026-12-22 | BUG-934：`/cultivation correct` / `suggest` 缺 500/16000 长度上限——超长期望可一路 adopt 成 `SKILL.md`（与 enact / propose / 客户端三处不对称） |
 | [BUG-940](BUG-940-requirements-check-layers-do-not-scope-indexed-documents.md) | 已结（非缺陷·撤回） | 2026-12-22 | BUG-940：`layers:` 声明不约束被索引文档——复核为非缺陷（layers 是要求层不是过滤器） |
 | [BUG-942](BUG-942-requirements-parse-header-closing-delimiter-not-anchored.md) | 已修 | 2026-12-22 | BUG-942：`parseHeader` 的闭合 `---` 不锚行尾：`---junk` 被 `/req check` 当合法头，`/prd check` 判缺头 |
 | [BUG-941](BUG-941-deliverables-catalog-counts-never-validated-or-recomputed.md) | 已修 | 2026-12-22 | BUG-941：catalog 的 `counts` 从不校验/重算：篡改后 entries 未变就永久保留假数 |

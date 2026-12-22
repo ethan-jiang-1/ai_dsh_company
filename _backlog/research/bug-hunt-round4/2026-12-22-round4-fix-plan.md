@@ -26,7 +26,7 @@ intent: 用户 2026-12-22「你来盘算盘算系统性的修复……set up goa
 | 1 | G1 · R5 凭据门禁 fail-open | 926、927、928、929 | 6d18e51c 的 `no-raw-credentials-parse` 按源码名/字面量做文本启发式 → 改干净：符号级别名解析、去 file 早退、修 block shadow 闸、补全 fs 读 callee；四项共享一个判据重做 | 已修 `3afdfbfd` |
 | 2 | G2 · Attention 寻址与投影回咬 | 931、938、943、946 | BUG-922 的待办归属（follow 跟 lead / ownAsks 用 sub）、attention-source 缓存 key 漏 cwd、BUG-905 修的 `pickSelfSeatSession` 精确优先、`hasBoundary` 漏 streamError | 已修 `9455f4f3` |
 | 3 | G3 · 文档判据双投影 | 930、939、941、942（940 复核撤回） | `metaScalarField.problem` 被丢、AC 编号归属、catalog counts 重算、`parseHeader` 行尾锚 | 已修 `7a2dd0cf` |
-| 4 | G4 · cultivation 边界 | 934、935 | correct/suggest 缺 500/16000 上限；corrupt `verificationHistory` 被 verify 覆盖 | 待修 |
+| 4 | G4 · cultivation 边界 | 934、935 | correct/suggest 缺 500/16000 上限；corrupt `verificationHistory` 被 verify 覆盖 | 已修 `5d3ed136` |
 | 5 | G5 · delegation pulse / roster | 936、937 | `subagent_retry` 的 depth-exceeded 结构化返回被二次计为委派；org.md 短职责格误当状态格 | 待修 |
 | 6 | G6 · hub outbox / duty 队列 | 932、933 | BUG-908/916 的「同类排查已点名、未修」残留：removeHubNotice/recordHubNoticeAttempt 只按 dedupKey；排队等待不看 signal | 待修 |
 | 7 | G7 · tools / fs 边界 | 944、945 | migrate-team `copied` 回执与实际拷贝不符；`isInside` 的 `startsWith('..')` 误杀界内 `..foo` | 待修 |
@@ -101,7 +101,14 @@ intent: 用户 2026-12-22「你来盘算盘算系统性的修复……set up goa
 - 930：`delivery-check.ts` 加 `deliveryModeScalarProblem`（`metaScalarField.problem !== null` = 已声明但非法）；`req-command` / `delivery-command` / `prd-gate` 三个入口改为报 error/deny；`resolveProductTypeFromTexts` 对 meta/company.md 的 productType 坏标量也报 error（不静默回落默认）。
 - 939：`requirements-check.ts` 的 heading / json-ledger AC 定义记 `sectionId`（所在 REQ 小节），补「AC 编号父号 == 所在 REQ」判据（与 prd-check 同判据）；`AC-001-1` 写在 `### REQ-002` 下 → 红。
 - 941：`catalog-state.ts` 的 `readCatalogState` 按 `entries` 重算 `counts`（`deriveCatalogCounts`）——篡改的 99 被覆盖；entries 未变仍 written=false。
-- 942：`parseHeader` 闭合 `---` 改为 `(?:?
+- 942：`parseHeader` 闭合 `---` 改为 `(?:
+?
 |$)` 行尾锚。
 - **940 复核撤回（非缺陷）**：`layers:` 合同（`content/templates/meta.md`）= 「本轮要求到场的层」不是检查范围；既有测试「退役词/区间断言的结构敏感（BUG-382）」用 `layers: MRD, PRD` + 含 StRS/SyRS/IRS/V&V 的 clean() 断言 `errors=[]` 钉了该合同。把它当过滤器会让 PRD→REQ-001 悬空、既有测试红；counts 含范围外文档是合同自然结果。卡 `status: 已结`（非缺陷·撤回），无修复改动、无修复证据。
 - 验证：**红 6 failed / 173 passed → 绿 179 passed**（`pnpm exec vitest run tests/lib/docs/requirements-check.spec.ts tests/host/commands/delivery-command.spec.ts tests/host/commands/req-command.spec.ts tests/host/ledger/catalog.spec.ts`）；全量 docs/commands/ledger 433 passed；`pnpm typecheck` 通过。
+
+### G4 · cultivation 边界（已修，commit `5d3ed136`）
+
+- 934：`commandCorrectOrSuggest` 补 `expectation.length > 500` / `body.length > 16_000`（复用 `EXPECTATION_TOO_LONG_ZH` / `BODY_TOO_LONG_ZH`，与 enact 同口径）。
+- 935：`commandVerify` 在写之前看 `record.verificationHistoryProblem`——有值就 error（「先修复原文再回填，不能静默覆盖旧历史」），不再把 corrupt 的 %-编码串覆盖成一条新 entry。
+- 验证：**红 2 failed / 11 passed → 绿 13 passed**（`pnpm exec vitest run tests/host/cultivation/cultivation-command-edges.spec.ts`）；`tests/host/cultivation` + `tests/lib/cultivation` 147 passed；`pnpm typecheck` 通过。
