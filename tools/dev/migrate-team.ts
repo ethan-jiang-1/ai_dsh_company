@@ -50,5 +50,5 @@ if (!apply) {
   console.log('migrate-team: dry-run only; add --apply to copy (source stays untouched)')
 } else {
   const result = applyTeamMigration(plan, { force })
-  console.log(`migrate-team: applied ${String(result.copied)} actions; source ${sourceWorkspace} left in place`)
+  console.log(`migrate-team: applied ${String(result.copied)} files${result.skipped > 0 ? `; skipped ${String(result.skipped)} existing` : ''}; source ${sourceWorkspace} left in place`)
 }

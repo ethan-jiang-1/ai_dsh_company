@@ -194,7 +194,8 @@ export const LIB_CJK_RATCHET = new Map<string, number>([
   // 46（2026-11-24）：BUG-338 把诊断句成对化后，模板片段计数 +1；en 对已随 `text` 参数走命令面。
   // 47（2026-11-24）：BUG-370/375 共用 meta 字段 helper 的中文注释。
   // 50（2026-12-04）：BUG-491 `layers` 标量语法/空值校验与 BUG-504/505（zh+en 成对）。
-  ['packages/company-pack/src/lib/docs/requirements-check.ts', 50],
+  // 54（2026-12-22）：BUG-939 AC 编号小节一致性 / BUG-942 头锚（zh+en 成对）。
+  ['packages/company-pack/src/lib/docs/requirements-check.ts', 54],
   ['packages/company-pack/src/lib/presence/board.ts', 11],
   ['packages/company-pack/src/lib/presence/doors.ts', 1],
   ['packages/company-pack/src/lib/presence/presence-status.ts', 6],
@@ -282,14 +283,17 @@ export const HOST_CJK_RATCHET = new Map<string, number>([
   // 15（2026-12-09）：BUG-656 账本存法映射成用户话术（应用存储 / 工作区文件，zh+en 各一组）。
   ['packages/company-pack/src/host/commands/deliverables-command.ts', 15],
   // 36（2026-12-04）：BUG-512/513 readFileInsideState unsafe 路径提示成对化（zh+en）。
-  ['packages/company-pack/src/host/commands/delivery-command.ts', 36],
+  // 38（2026-12-22）：BUG-930 deliveryMode 坏标量成对报错（zh+en）。
+  ['packages/company-pack/src/host/commands/delivery-command.ts', 38],
   ['packages/company-pack/src/host/commands/prd-command.ts', 14],
   // 45（2026-12-14）：BUG-714 把 present 闸门 deny 回执全部成对化（zh+en，含最终 validation-failed 的标题/细则/页脚），并按盘根+slug 去重/空 drafts 校验新增成对句。
-  ['packages/company-pack/src/host/commands/prd-gate.ts', 45],
+  // 47（2026-12-22）：BUG-930 deliveryMode 坏标量成对报错（zh+en）。
+  ['packages/company-pack/src/host/commands/prd-gate.ts', 47],
   // 15（2026-12-14）：BUG-715 verdict 工具回执随公司语言（此前 language 是死参数、全英文）。
   ['packages/company-pack/src/host/commands/verdict-hash-tool.ts', 15],
   // 53（2026-12-04）：BUG-512 unsafe 路径/层报错提示成对化（zh+en）。
-  ['packages/company-pack/src/host/commands/req-command.ts', 53],
+  // 59（2026-12-22）：BUG-930 deliveryMode/productType 坏标量成对报错（zh+en）。
+  ['packages/company-pack/src/host/commands/req-command.ts', 59],
   // 33（2026-12-04）：BUG-513 startup.json symlink/非普通文件拒信报错（zh+en）。
   ['packages/company-pack/src/host/commands/settings-command.ts', 33],
   ['packages/company-pack/src/host/commands/signoff-tool.ts', 3],
@@ -297,7 +301,8 @@ export const HOST_CJK_RATCHET = new Map<string, number>([
   ['packages/company-pack/src/host/cultivation/cultivation-storage.ts', 13],
   // 214（2026-11-24）：BUG-351 采纳前自检新增一条成对错误句（zh+en）。
   // 218（2026-12-09）：BUG-647 写入失败 errno 归一 + BUG-648 撤回失败原因归一，各补一条成对提示（zh+en）。
-  ['packages/company-pack/src/host/cultivation/cultivation.ts', 219],
+  // 222（2026-12-22）：BUG-935 corrupt verificationHistory 成对报错（zh+en）。
+  ['packages/company-pack/src/host/cultivation/cultivation.ts', 222],
   // 4（2026-12-09）：BUG-647/648/650 的写入失败归一（errno 码 + 建议）下沉到 host/fs 共享（zh+en 成对）。
   ['packages/company-pack/src/host/fs/write-failure.ts', 4],
   // 2026-12-19：Part 2（2B-1..2B-4）多节点人侧命令成对回执统一集中（zh+en，en 零中文单测强守）。

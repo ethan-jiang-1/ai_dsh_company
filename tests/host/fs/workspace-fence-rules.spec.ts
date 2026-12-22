@@ -514,3 +514,15 @@ describe('BUG-868/884：路径段拆分与 `..` 双语义', () => {
     }
   })
 })
+
+// 负例留证 2026-12-22：BUG-945 —— 界内 ..notes.md / ..data 的名字被 startsWith('..') 判 outside → fenceVerdict deny。
+describe('BUG-945：界内 .. 前缀名字 fenceVerdict allow', () => {
+  it('BUG-945：..notes.md / ..data/ 放行；../x 仍拒', () => {
+    writeFileSync(join(ws, '..notes.md'), 'x')
+    mkdirSync(join(ws, '..data'), { recursive: true })
+    writeFileSync(join(ws, '..data', 'a.md'), 'x')
+    expect(fenceVerdict({ ...base, tool: 'read', args: { file_path: join(ws, '..notes.md') } })).toEqual({ kind: 'allow' })
+    expect(fenceVerdict({ ...base, tool: 'read', args: { file_path: join(ws, '..data', 'a.md') } })).toEqual({ kind: 'allow' })
+    expect(fenceVerdict({ ...base, tool: 'read', args: { file_path: join(ws, '..', 'outside.md') } }).kind).toBe('deny')
+  })
+})

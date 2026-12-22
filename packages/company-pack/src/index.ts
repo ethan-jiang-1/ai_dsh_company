@@ -1,4 +1,5 @@
 /** Host half of the company pack: signoff, workspace doors, cultivation, run bundle, catalog/ledger. */
+import { isRelativeEscape } from './lib/shared/path-sanitize.ts'
 import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-user-approval'
 import type {} from '@deepseek-ai/dsh-api-session-controller/types'
@@ -392,7 +393,7 @@ export async function apply(ctx: Context, config: HostConfig = {}): Promise<void
     const cwd = canonicalPath(summary.cwd)
     if (hasWorkspace) {
       const rel = relative(workspace, cwd)
-      if (rel !== '' && (rel.startsWith('..') || isAbsolute(rel))) {
+      if (rel !== '' && (isRelativeEscape(rel) || isAbsolute(rel))) {
         logHost(ctx, 'warn', `company-pack：会话 ${String(summary.sessionId)} 的 cwd ${cwd} 不在 workspace ${workspace}；`
           + '页签/身份会显示「非公司盘 / 身份未配置」，公司数据命令会拒绝写入')
       } else if (rel !== '') {

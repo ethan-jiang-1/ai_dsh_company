@@ -10,6 +10,7 @@
  * 远端，读不到 pack；而走命令读会往会话日志里写 `command/run`（面板一打开就多一个命令条）。
  * 派生文件既无日志噪声，又与既有 `.dsh-company/` 读盘形状一致。
  */
+import { isRelativeEscape } from '../../lib/shared/path-sanitize.ts'
 import { existsSync, lstatSync, readdirSync, realpathSync, statSync } from 'node:fs'
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { expandHomePath } from '@deepseek-ai/dsh-home-paths'
@@ -166,7 +167,7 @@ function realOrNearest(path: string): string {
 /** 真实目标在 workspace 内（agent 可写）还是外（agent 只读，沙箱写不进）。 */
 export function wikiLocation(workspace: string, absolutePath: string): 'inside' | 'outside' {
   const rel = relative(realOrNearest(workspace), realOrNearest(absolutePath))
-  return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel)) ? 'inside' : 'outside'
+  return rel === '' || (!isRelativeEscape(rel) && !isAbsolute(rel)) ? 'inside' : 'outside'
 }
 
 /**

@@ -4,6 +4,7 @@
  * 账本是 `presented` 的权威：true 来自会话事件，false 是操作员审计；索引只读它。
  * catalog.ts 保留目录扫描/生成；账本 I/O、迁移、观测抽取归本文件。
  */
+import { isRelativeEscape } from '../../lib/shared/path-sanitize.ts'
 import { isAbsolute, join, relative, resolve } from 'node:path'
 import { deliverableSlug, normalizeRel, parseMeta, slugFromDirName, type DeliverablesCatalog } from '../../lib/deliverables/deliverables-catalog.ts'
 import { RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
@@ -266,7 +267,7 @@ export function auditRelPath(
   // BUG-530：先做词法相对计算；macOS /tmp → /private/tmp、/var → /private/var 别名不匹配时，
   // 仅对 `.dsh-company/` 之前的盘根前缀做 canonicalPath 对账，仍保留 BUG-125 对盘内 symlink 的拦截。
   let rel = normalizeRel(relative(root, resolvedAbs))
-  if ((rel === '' || rel.startsWith('..') || isAbsolute(rel)) && isAbsolute(rawPath)) {
+  if ((rel === '' || isRelativeEscape(rel) || isAbsolute(rel)) && isAbsolute(rawPath)) {
     const slashNorm = resolvedAbs.replaceAll('\\', '/')
     const markerIdx = slashNorm.toLowerCase().indexOf('/.dsh-company/')
     if (markerIdx > 0) {
@@ -276,7 +277,7 @@ export function auditRelPath(
       }
     }
   }
-  if (rel === '' || rel.startsWith('..') || isAbsolute(rel) || !rel.endsWith('/final.md')) {
+  if (rel === '' || isRelativeEscape(rel) || isAbsolute(rel) || !rel.endsWith('/final.md')) {
     return {
       warning: ledgerText(
         lang,
@@ -430,7 +431,7 @@ export interface PresentedScanResult extends PresentedObservation {
 
 function isWithin(root: string, path: string): boolean {
   const rel = relative(root, path)
-  return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel))
+  return rel === '' || (!isRelativeEscape(rel) && !isAbsolute(rel))
 }
 
 export async function presentedFromSessions(
@@ -487,7 +488,7 @@ export function presentedFromEvent(event: unknown, companyHome: string): { paths
     const root = canonicalPath(companyHome)
     const absolute = isAbsolute(raw) ? raw : join(root, raw)
     const rel = normalizeRel(relative(root, canonicalPath(absolute)))
-    if (rel === '' || rel.startsWith('..') || isAbsolute(rel)) continue
+    if (rel === '' || isRelativeEscape(rel) || isAbsolute(rel)) continue
     // BUG-801：deliverables-archive 路径不得反向写入权威 presented 账本点亮活交付物。
     const match = /^(\.dsh-company\/deliverables)\/([^/]+)\/final\.md$/.exec(rel)
     if (match === null) continue

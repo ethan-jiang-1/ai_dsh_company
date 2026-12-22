@@ -7,6 +7,7 @@
  *
  * 只读路径；不创建目录、不读写文件。
  */
+import { isRelativeEscape } from '../../lib/shared/path-sanitize.ts'
 import { lstatSync } from 'node:fs'
 import { isAbsolute, join, relative } from 'node:path'
 import { isInside } from '../fs/safe-file.ts'
@@ -46,7 +47,7 @@ export function resolveDeliverablePath(
   const root = join(deliverablesRoot, slug)
   const dir = join(root, 'drafts')
   const rel = relative(deliverablesRoot, dir)
-  if (rel === '' || rel.startsWith('..') || isAbsolute(rel)) {
+  if (rel === '' || isRelativeEscape(rel) || isAbsolute(rel)) {
     return { ok: false, text: text(`非法 deliverables 目录名「${slug}」：越出 deliverables 根`, `Invalid deliverables directory "${slug}": it escapes the deliverables root`) }
   }
   // 交付物目录本身是 symlink / 真实目标在 company root 外 → 不读（BUG-113）。

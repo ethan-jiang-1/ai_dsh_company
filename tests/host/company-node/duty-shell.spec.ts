@@ -392,7 +392,7 @@ describe('BUG-933：排队中 abort 立即以 aborted 结束', () => {
       // 前序仍被 holdFirst 卡着（没释放槽位）：second 能在它之前 settle，才算「排队 abort 立即生效」。
       const raced = await Promise.race([
         second,
-        new Promise<'timeout'>((resolve) => { setTimeout(() => resolve('timeout'), 500) }),
+        new Promise<'timeout'>((resolve) => { setTimeout(() => { resolve('timeout') }, 500) }),
       ])
       expect(raced).toMatchObject({ ok: false, failure: 'aborted' })
       expect(ensures).toBe(1)

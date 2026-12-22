@@ -22,6 +22,7 @@
  * keyless 判据 = `tests/host/cultivation/`（command / context / maintenance / revoke-journal / sandbox：读模型 +
  * 已注册命令与临时文件行为）；真启动恢复 = `tests/host/cultivation/revoke-journal.spec.ts`（不随包分发）。
  */
+import { isRelativeEscape } from '../../lib/shared/path-sanitize.ts'
 import type { Context } from '@deepseek-ai/cordis'
 import { targetWorkspaceWriteBlockReason } from '../run-bundle/bundle-manifest.ts'
 import { blockedCompanyTextPair } from '../commands/blocked-text.ts'
@@ -226,7 +227,7 @@ function isPlainDirNoSymlink(target: string): boolean {
 
 function isInsideRoot(root: string, target: string): boolean {
   const rel = relative(root, target)
-  return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel))
+  return rel === '' || (!isRelativeEscape(rel) && !isAbsolute(rel))
 }
 
 function isInitializedSecondaryCompanyRootDir(cwd: string, primaryRoot: string): boolean {

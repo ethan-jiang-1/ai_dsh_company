@@ -9,7 +9,7 @@ import { randomUUID } from 'node:crypto'
 import { lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
 import { basename, dirname, isAbsolute, join, parse, relative, resolve, sep } from 'node:path'
 import { RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
-import { splitPathSegments } from '../../lib/shared/path-sanitize.ts'
+import { isRelativeEscape, splitPathSegments } from '../../lib/shared/path-sanitize.ts'
 import { validateBundleManifestValue } from '../run-bundle/bundle-manifest-check.ts'
 import { companyWriteBlockReason } from '../run-bundle/write-gate.ts'
 import { writeFailureClause } from './write-failure.ts'
@@ -43,7 +43,7 @@ export function isInside(root: string, target: string): boolean {
   const targetReal = realOf(target)
   const fold = isCaseInsensitivePlatform()
   const rel = relative(fold ? rootReal.toLowerCase() : rootReal, fold ? targetReal.toLowerCase() : targetReal)
-  return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel))
+  return rel === '' || (!isRelativeEscape(rel) && !isAbsolute(rel))
 }
 
 /**
@@ -233,7 +233,7 @@ function isTargetWorkspaceManifestBlocked(root: string): boolean {
 function resolveMutableTargetInside(root: string, path: string): string | null {
   if (companyWriteBlockReason() !== null || isTargetWorkspaceManifestBlocked(root)) return null
   const rel = relative(resolve(root), resolve(path))
-  if (rel === '' || rel.startsWith('..') || isAbsolute(rel)) return null
+  if (rel === '' || isRelativeEscape(rel) || isAbsolute(rel)) return null
   if (hasSymlinkBetween(root, path)) return null
   return resolve(path)
 }

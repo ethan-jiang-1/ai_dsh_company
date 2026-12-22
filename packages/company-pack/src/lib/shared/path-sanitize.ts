@@ -94,3 +94,12 @@ export function sanitizeHostPath(text: string): string {
     .replace(POSIX_HOST_PATH_RE, (_m, url: string | undefined) => (url !== undefined ? url : '<host-path>'))
     .replace(WIN_HOST_PATH_RE, (_m, url: string | undefined) => (url !== undefined ? url : '<host-path>'))
 }
+
+/**
+ * BUG-945：`path.relative()` 的结果是否越出 base。
+ * 只认 `..` 本身或 `../` / `..\\` 开头的段——`..notes.md` 是界内的合法名字，不是越界。
+ * （旧写法 `rel.startsWith('..')` 会把界内 `..foo` 误判成 outside。）
+ */
+export function isRelativeEscape(rel: string): boolean {
+  return rel === '..' || rel.startsWith('../') || rel.startsWith('..\\')
+}

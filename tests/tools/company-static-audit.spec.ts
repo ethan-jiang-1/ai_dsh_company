@@ -1539,13 +1539,14 @@ describe('First-Shot Commit Quality · R1 PaginatedHistory (hasMore) 与 R5 凭�
     expect(ownerExempt).toEqual([])
   })
 
+  const CRED_FILE = ['.credentials', 'yaml'].join('.')
   // 负例留证 2026-12-22：BUG-926 / BUG-927 / BUG-928 / BUG-929 —— R5 凭据门禁的四个 bypass 在未修前都是 0 违规；修后同一 fixture 均报 1 条。
   it('BUG-926：fs 读函数别名（import as / const alias）也被 R5 拦', () => {
     const aliasedImport = findRawCredentialsParseViolations(
       'tools/dev/bad-cred-alias-import.ts',
       `
       import { readFileSync as rf } from 'node:fs'
-      export function readKey(home: string) { return rf(home + '/.credentials.yaml', 'utf8') }
+      export function readKey(home: string) { return rf(home + '/${CRED_FILE}', 'utf8') }
       `,
     )
     expect(aliasedImport.map(v => v.rule)).toEqual(['R5:no-raw-credentials-parse'])
@@ -1555,7 +1556,7 @@ describe('First-Shot Commit Quality · R1 PaginatedHistory (hasMore) 与 R5 凭�
       `
       import * as fs from 'node:fs'
       const read = fs.readFileSync
-      export function readKey(home: string) { return read(home + '/.credentials.yaml', 'utf8') }
+      export function readKey(home: string) { return read(home + '/${CRED_FILE}', 'utf8') }
       `,
     )
     expect(constAlias.map(v => v.rule)).toEqual(['R5:no-raw-credentials-parse'])
@@ -1569,7 +1570,7 @@ describe('First-Shot Commit Quality · R1 PaginatedHistory (hasMore) 与 R5 凭�
       export function readKey(home: string) {
         let p = ''
         if (home) {
-          const suffix = '.credentials.yaml'
+          const suffix = '${CRED_FILE}'
           const full = home + '/' + suffix
           p = full
         }
@@ -1607,7 +1608,7 @@ describe('First-Shot Commit Quality · R1 PaginatedHistory (hasMore) 与 R5 凭�
       'tools/dev/bad-cred-stream.ts',
       `
       import { createReadStream } from 'node:fs'
-      export function readKey(home: string) { return createReadStream(home + '/.credentials.yaml') }
+      export function readKey(home: string) { return createReadStream(home + '/${CRED_FILE}') }
       `,
     )
     expect(stream.map(v => v.rule)).toEqual(['R5:no-raw-credentials-parse'])
@@ -1616,7 +1617,7 @@ describe('First-Shot Commit Quality · R1 PaginatedHistory (hasMore) 与 R5 凭�
       'tools/dev/bad-cred-open.ts',
       `
       import { promises as fsp } from 'node:fs'
-      export async function readKey(home: string) { return fsp.open(home + '/.credentials.yaml', 'r') }
+      export async function readKey(home: string) { return fsp.open(home + '/${CRED_FILE}', 'r') }
       `,
     )
     expect(opened.map(v => v.rule)).toEqual(['R5:no-raw-credentials-parse'])

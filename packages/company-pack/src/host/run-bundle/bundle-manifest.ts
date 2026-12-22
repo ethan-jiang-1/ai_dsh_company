@@ -12,6 +12,7 @@
  *
  * 本模块只做纯事；调用方接住错误，apply 期不抛。
  */
+import { isRelativeEscape } from '../../lib/shared/path-sanitize.ts'
 import { assertCompanyWritesAllowed } from './write-gate.ts'
 import { companyFileProblem, readCompanyFile, writeCompanyAtomic, ensureCompanyRoot } from './company-root.ts'
 import { randomUUID } from 'node:crypto'
@@ -49,7 +50,7 @@ export const identityBackupPath = (dshHome: string, id: string): string => {
   const root = join(dshHome, BUNDLE_IDENTITY_DIR)
   const target = join(root, `${id}.json`)
   const rel = relative(root, target)
-  if (rel.startsWith('..') || isAbsolute(rel)) throw new Error(`bundle id 穿出身份目录：${JSON.stringify(id)}`)
+  if (isRelativeEscape(rel) || isAbsolute(rel)) throw new Error(`bundle id 穿出身份目录：${JSON.stringify(id)}`)
   return target
 }
 

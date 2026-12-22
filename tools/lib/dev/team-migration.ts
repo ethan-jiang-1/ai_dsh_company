@@ -108,14 +108,48 @@ export function planTeamMigration(input: {
   return { actions, warnings }
 }
 
-/** Apply a plan; the source disk is never modified and existing destination files are kept unless force. */
-export function applyTeamMigration(plan: TeamMigrationPlan, options: { readonly force?: boolean } = {}): { readonly copied: number } {
+/** BUG-944：列出源（文件或目录）里将被复制的文件（相对源根的路径；文件自身用 ''）。 */
+function sourceFilePaths(source: string): readonly string[] {
+  try {
+    const info = lstatSync(source)
+    if (info.isFile()) return ['']
+    if (!info.isDirectory() || info.isSymbolicLink()) return []
+  } catch {
+    return []
+  }
+  const out: string[] = []
+  const walk = (dir: string, prefix: string): void => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const rel = prefix === '' ? entry.name : `${prefix}/${entry.name}`
+      if (entry.isDirectory()) walk(join(dir, entry.name), rel)
+      else out.push(rel)
+    }
+  }
+  walk(source, '')
+  return out
+}
+
+/**
+ * Apply a plan; the source disk is never modified and existing destination files are kept unless force.
+ * BUG-944：`copied` 数实际会写下去的文件数、`skipped` 数被已存在目标挡下来的文件数——不再恒等 plan.actions.length。
+ */
+export function applyTeamMigration(plan: TeamMigrationPlan, options: { readonly force?: boolean } = {}): {
+  readonly copied: number
+  readonly skipped: number
+} {
+  let copied = 0
+  let skipped = 0
   for (const action of plan.actions) {
     try { if (lstatSync(action.from).isSymbolicLink()) throw new Error(`team migration: refusing symlink source ${action.from}`) } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
     }
     try { if (lstatSync(action.to).isSymbolicLink()) throw new Error(`team migration: refusing symlink destination ${action.to}`) } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+    }
+    for (const rel of sourceFilePaths(action.from)) {
+      const target = rel === '' ? action.to : join(action.to, rel)
+      if (options.force === true || !existsSync(target)) copied += 1
+      else skipped += 1
     }
     mkdirSync(dirname(action.to), { recursive: true })
     cpSync(action.from, action.to, {
@@ -125,5 +159,5 @@ export function applyTeamMigration(plan: TeamMigrationPlan, options: { readonly 
       dereference: false,
     })
   }
-  return { copied: plan.actions.length }
+  return { copied, skipped }
 }

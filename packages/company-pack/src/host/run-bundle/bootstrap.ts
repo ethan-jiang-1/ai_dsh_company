@@ -7,6 +7,7 @@
  *
  * 本模块只做纯计划/落盘，不注册服务、不抛错；调用方接住错误，避免 apply 期异常连累应用。
  */
+import { isRelativeEscape } from '../../lib/shared/path-sanitize.ts'
 import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { fileURLToPath } from 'node:url'
@@ -119,7 +120,7 @@ function lstatKind(path: string): LstatKind {
 function isRealPathInside(root: string, target: string): boolean {
   try {
     const rel = relative(realpathSync(root), realpathSync(target))
-    return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel))
+    return rel === '' || (!isRelativeEscape(rel) && !isAbsolute(rel))
   } catch {
     return false
   }
@@ -356,7 +357,7 @@ export function applyBootstrap(plan: BootstrapPlan): BootstrapResult {
   for (const entry of plan.entries) {
     const target = join(plan.workspace, entry.rel)
     const rel = relative(workspace, resolve(target))
-    if (rel === '' || rel.startsWith('..') || isAbsolute(rel)) {
+    if (rel === '' || isRelativeEscape(rel) || isAbsolute(rel)) {
       warnings.push(`${entry.rel}：目标越出 workspace，未写`)
       skipped.push(entry.rel)
       continue

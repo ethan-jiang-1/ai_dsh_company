@@ -20,6 +20,7 @@ import {
   plainDirectoryProblem,
   plainFileProblem,
   readTextInside,
+  removeTextInside,
   writeTextInside,
 } from '../../../packages/company-pack/src/host/fs/safe-file.ts'
 
@@ -223,5 +224,22 @@ describe('BUG-836：软链后 .. 不逃出 root，软链 root 不枚举', () => 
     const linkRoot = join(base, 'link-ws')
     symlinkSync(outside, linkRoot)
     expect(listPlainTextFilesInside(linkRoot, join(linkRoot, '.dsh-company'))).toEqual([])
+  })
+})
+
+// 负例留证 2026-12-22：BUG-945 —— isInside 用 rel.startsWith('..')，界内 ..notes.md 被误判 outside。
+describe('BUG-945：界内 .. 前缀名字不被误判越界', () => {
+  it('BUG-945：..notes.md / ..data 在工作区内可读可写可删，../x 仍拒', () => {
+    const root = temp('safe-file-945-')
+    const odd = join(root, '..notes.md')
+    writeFileSync(odd, 'x')
+    expect(isInside(root, odd)).toBe(true)
+    expect(readTextInside(root, odd)).toBe('x')
+    expect(writeTextInside(root, odd, 'y')).toBe(true)
+    expect(readTextInside(root, odd)).toBe('y')
+    expect(removeTextInside(root, odd)).toBe(true)
+    mkdirSync(join(root, '..data'), { recursive: true })
+    expect(isInside(root, join(root, '..data'))).toBe(true)
+    expect(isInside(root, join(root, '..', 'outside.md'))).toBe(false)
   })
 })

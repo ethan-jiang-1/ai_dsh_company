@@ -8,6 +8,7 @@
  * 判据两层：① id 是单段小写 slug；② 拼完仍在 `content/<group>/` 下。成员校验（是否在盘上可用
  * 目录里）由调用方用 `available*` 再做一次，给出可操作错误。
  */
+import { isRelativeEscape } from '../../lib/shared/path-sanitize.ts'
 import { isAbsolute, join, relative } from 'node:path'
 
 /** content id 的允许形状（与目录名/skill slug 同族的单段小写）。 */
@@ -29,6 +30,6 @@ export function contentMemberFile(
   const root = join(contentDir, group)
   const target = join(root, id, file)
   const rel = relative(root, target)
-  if (rel.startsWith('..') || rel === '' || isAbsolute(rel)) return null
+  if (isRelativeEscape(rel) || rel === '' || isAbsolute(rel)) return null
   return target
 }

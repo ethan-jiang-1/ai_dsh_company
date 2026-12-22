@@ -23,7 +23,7 @@
  */
 import { isAbsolute, parse, relative, resolve } from 'node:path'
 import { isRecord } from '../../lib/shared/guards.ts'
-import { canonicalizeGuardToken, hasInvisibleOrBidiChars, splitPathSegments } from '../../lib/shared/path-sanitize.ts'
+import { isRelativeEscape, canonicalizeGuardToken, hasInvisibleOrBidiChars, splitPathSegments } from '../../lib/shared/path-sanitize.ts'
 import { RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
 import { resolvePhysicalPath } from '../run-bundle/paths.ts'
 import { isInside } from './safe-file.ts'
@@ -343,7 +343,7 @@ export function fencedPathsOf(tool: string, args: unknown): readonly string[] {
  */
 export function hostOwnedWorkspaceWrite(anchorRoot: string, target: string): string | undefined {
   const rel = relative(anchorRoot, target)
-  if (rel === '' || rel.startsWith('..') || isAbsolute(rel)) return undefined
+  if (rel === '' || isRelativeEscape(rel) || isAbsolute(rel)) return undefined
   const normalized = canonicalizeGuardToken(rel).replaceAll('\\', '/').replace(/\/+/g, '/')
   const lower = normalized.toLowerCase()
   const segments = lower.split('/').filter(Boolean)

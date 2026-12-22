@@ -101,3 +101,19 @@ describe('BUG-866：迁移平面记录含 YAML 标点仍保留', () => {
     expect(plan.warnings).toEqual([])
   })
 })
+
+// 负例留证 2026-12-22：BUG-944 —— 目标已存在且未给 --force，applyTeamMigration 仍返回 copied=plan.actions.length（谎报 applied）。
+describe('BUG-944：applyTeamMigration 的 copied/skipped 计数', () => {
+  it('BUG-944：重复 apply（目标已存在、无 force）→ copied=0 + skipped>0；force 才按实际写入计', () => {
+    const { workspace, dshHome, nodes } = fixture()
+    const plan = planTeamMigration({ sourceWorkspace: workspace, sourceDshHome: dshHome, nodes })
+    const first = applyTeamMigration(plan)
+    expect(first.copied).toBe(plan.actions.length)
+    const second = applyTeamMigration(plan)
+    expect(second.copied).toBe(0)
+    expect(second.skipped).toBeGreaterThan(0)
+    const forced = applyTeamMigration(plan, { force: true })
+    expect(forced.copied).toBe(plan.actions.length)
+    expect(forced.skipped).toBe(0)
+  })
+})

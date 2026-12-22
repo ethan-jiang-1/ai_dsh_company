@@ -2,6 +2,7 @@
  * Duty consult-only allowlist (S1). The pre-execute guard denies everything
  * except the read/skill/ask surface, with a clear alternative in the reason.
  */
+import { isRelativeEscape } from '../../lib/shared/path-sanitize.ts'
 import { isAbsolute, relative, sep } from 'node:path'
 import { resolvePhysicalPath } from '../run-bundle/paths.ts'
 
@@ -46,7 +47,7 @@ export function dutyDraftWriteProblem(args: unknown, self: string, dutyWorkspace
   const workspaceRoot = resolvePhysicalPath(dutyWorkspace, dutyWorkspace)
   const targetPath = resolvePhysicalPath(filePath, workspaceRoot)
   const rel = relative(workspaceRoot, targetPath).split(sep).join('/')
-  if (rel === '' || rel.startsWith('..') || isAbsolute(rel)) return draftWriteReason(self)
+  if (rel === '' || isRelativeEscape(rel) || isAbsolute(rel)) return draftWriteReason(self)
   const parts = rel.split('/')
   if (
     parts.length !== 5
