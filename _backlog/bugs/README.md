@@ -11,10 +11,6 @@
 | 缺陷卡 | 严重级 | 状态 | 一句话 |
 |---|---|---|---|
 | [BUG-1003](BUG-1003-pulse-concurrent-bg-workflows-dropped-on-turn-end.md) | P1 | 调查中 | BUG-981 回归：`run-start` 无 `callId`，多工作流 `turn/end` 全被清 |
-| [BUG-1004](BUG-1004-signoff-roundtrip-line0-markers-and-parens.md) | P1 | 调查中 | signoff 首行 `[stance]/[line]/[detail]` 伪造立场，不平衡括号截断 `detail` |
-| [BUG-1005](BUG-1005-request-signoff-model-controlled-request-id.md) | P1 | 调查中 | 模型可在 `args.detail` 走私 `[signoff-request: <id>]` 误关他人审批 |
-| [BUG-1006](BUG-1006-request-signoff-returns-allowed-on-write-error.md) | P1 | 调查中 | 签字记录写盘失败仍返回 `allowed-once` 且不关 Hub 请求 |
-| [BUG-1007](BUG-1007-cultivation-read-session-context-self-attested-parent.md) | P1 | 调查中 | BUG-949 不完整：`readSessionContext` 未校验真实调用会话 ID |
 | [BUG-1008](BUG-1008-compliance-guards-vp-eng-dot-and-slash-bypass.md) | P1 | 调查中 | BUG-978 漏网：`vp-eng.lead` / `ceo/helper` / `cfo(1)` 绕过防冒充 |
 | [BUG-1010](BUG-1010-compliance-guards-ceo-child-effective-role-fallback.md) | P1 | 调查中 | 非角色名 `ceo` 子会话回退 `effectiveRole='ceo'` 绕过 `final.md` 锁 |
 | [BUG-1011](BUG-1011-motion-address-unvalidated-session-id-and-trim.md) | P1 | 调查中 | BUG-987 不完整：解码后 `sessionId` 未校验、`slug` 放行 `%20..%20` |
@@ -67,7 +63,7 @@
 | 3 | B3 围栏与 FS 原语 | 999(P0),1009,1023,1024,1029 | Note | 已修（9fa8b887） |
 | 4 | B4 Lease 与跨进程锁 | 1000(P0),1060 | Note | 已修（fc66eb77） |
 | 5 | B5 收件箱/水位/路由 | 1001(P0),1014..1016 | Note | 已修（a3379f81） |
-| 6 | B6 审批与授权绑定 | 1004..1007 | commit | 待授权 |
+| 6 | B6 审批与授权绑定 | 1004..1007 | commit | 已修（64dcbf4e） |
 | 7 | B7 委派/Workflow/培养 | 1003,1008,1010,1017..1022 | Note | 待授权 |
 | 8 | B8 Run-Bundle/写闸 | 1025..1028,1030,1031 | commit | 待授权 |
 | 9 | B9 原型链收口 | 1032..1038,1050 | commit | 待授权 |

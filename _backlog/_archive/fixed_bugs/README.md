@@ -1,11 +1,15 @@
 # fixed_bugs/ · 已修复缺陷卡（L0 热池）
 
-从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 153 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
+从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 157 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
 
 ## L0 热池清单（按编号倒序）
 
 | BUG | 状态 | opened | 标题 |
 |---|---|---|---|
+| [BUG-1007](BUG-1007-cultivation-read-session-context-self-attested-parent.md) | 已修 | 2026-12-23 | BUG-1007：BUG-949 不完整修复：readSessionContext 信任调用方自报的 ref.parentSessionId |
+| [BUG-1006](BUG-1006-request-signoff-returns-allowed-on-write-error.md) | 已修 | 2026-12-23 | BUG-1006：request_signoff 落盘签字记录失败后仍向模型返回 allowed-once |
+| [BUG-1005](BUG-1005-request-signoff-model-controlled-request-id.md) | 已修 | 2026-12-23 | BUG-1005：request_signoff 允许模型在 args 中自带 [signoff-request: <id>] 越权关闭无关审批 |
+| [BUG-1004](BUG-1004-signoff-roundtrip-line0-markers-and-parens.md) | 已修 | 2026-12-23 | BUG-1004：BUG-998 不完整修复：parseSignoffReason 首行 [stance]/[line]/[detail] 吞标题且不平衡括号截断 |
 | [BUG-1016](BUG-1016-notice-router-wakes-agent-before-watermark-commit.md) | 已修 | 2026-12-23 | BUG-1016：routeIncomingHubNotice 先调 deliverOwnerAnswer 唤醒 agent，再落盘收件箱水位 |
 | [BUG-1015](BUG-1015-hub-duty-stale-inflight-on-epoch-change.md) | 已修 | 2026-12-23 | BUG-1015：hub-duty 在 Hub epoch 变更时未中断或清理 inFlightConsults/inFlightControllers |
 | [BUG-1014](BUG-1014-hub-store-seq-watermark-poisons-fresh-db.md) | 已修 | 2026-12-23 | BUG-1014：新 Hub DB 被旧 .seq-watermark.json 污染，导致第二次重启误轮换 instanceId |
