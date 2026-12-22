@@ -498,9 +498,36 @@ function runProbe(jsonOut: string | undefined): Promise<{ code: number; output: 
   })
 }
 
-function stopWeb(): void {
+/**
+ * SIGTERM 后等 web 子进程真正退出，再删隔离根。只发信号就立刻 rmSync 会与子进程写 home
+ * 竞争（CI 2026-12-22 fresh-clone：`rmSync` 抛 ENOTEMPTY 在 ui-scene 清理处）。
+ */
+async function stopWeb(): Promise<void> {
   if (KEEP) return
-  try { webChild?.kill('SIGTERM') } catch { /* 已退出 */ }
+  const child = webChild
+  if (child === undefined || child.exitCode !== null || child.signalCode !== null) return
+  await new Promise<void>((resolveStop) => {
+    const timer = setTimeout(() => {
+      try { child.kill('SIGKILL') } catch { /* 已退出 */ }
+      resolveStop()
+    }, 5_000)
+    child.once('exit', () => { clearTimeout(timer); resolveStop() })
+    try { child.kill('SIGTERM') } catch { clearTimeout(timer); resolveStop() }
+  })
+}
+
+/** 清理隔离根；子进程刚退出时文件系统可能仍短暂拒删，短重试几次。 */
+async function removeIsolatedRoot(): Promise<void> {
+  if (KEEP || isolatedRoot === undefined) return
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    try {
+      rmSync(isolatedRoot, { recursive: true, force: true })
+      return
+    } catch (error: unknown) {
+      if (attempt === 19) throw error
+      await sleepMs(100)
+    }
+  }
 }
 
 const sleepMs = (ms: number): Promise<void> => new Promise(resolveWait => setTimeout(resolveWait, ms))
@@ -1316,8 +1343,8 @@ try {
     }
   }
 } finally {
-  stopWeb()
-  if (!KEEP && isolatedRoot !== undefined) rmSync(isolatedRoot, { recursive: true, force: true })
+  await stopWeb()
+  await removeIsolatedRoot()
   try { rmSync(verdictPath, { force: true }) } catch { /* 不存在 */ }
   writeFileSync(join(receiptDir, 'web.log'), redact(webOutput), 'utf8')
 }
