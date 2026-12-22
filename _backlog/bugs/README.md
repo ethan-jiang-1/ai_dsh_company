@@ -10,13 +10,6 @@
 
 | 缺陷卡 | 严重级 | 状态 | 一句话 |
 |---|---|---|---|
-| [BUG-1045](BUG-1045-attention-tab-reconnect-false-truncation.md) | P1 | 调查中 | `history` 快照替换 `events` 却累加 `eventsSeen`，重连永久误报截断 |
-| [BUG-1046](BUG-1046-attention-source-cross-workspace-bleed.md) | P1 | 调查中 | 切盘（`excludedSig` 不变）或他盘 `cwd` 迟到时角标泄漏旧盘条目 |
-| [BUG-1047](BUG-1047-company-hq-bucket-actions-drop-rejections.md) | P1 | 调查中 | HQ 5 个治理动作吞掉 RPC 拒绝，零 UI 反馈且抛未处理 Promise |
-| [BUG-1048](BUG-1048-hq-workshop-ref-leak-and-toast-undo-stuck.md) | P1 | 调查中 | 工坊错误路径泄漏会话引用；一句话立规矩撤销失败永久锁死 |
-| [BUG-1049](BUG-1049-client-projection-clobber-and-subagent-lineage.md) | P1 | 调查中 | HQ/快捷动作复现 `BUG-898` 覆盖；两函数违 `BUG-621` 漏认子会话 |
-| [BUG-1052](BUG-1052-strategy-panel-skip-blur-ref-stuck.md) | P1 | 调查中 | 按下清除/重置后拖出取消，`skipBlurRef` 卡死静默丢弃下次 wiki 保存 |
-| [BUG-1061](BUG-1061-team-migration-symlink-and-tool-audit-drift.md) | P1 | 调查中 | 迁移漏查嵌套软链/悬空计 `copied`；审计双计多代日志且漏 `group:true` |
 
 > 第六轮（2026-12-23，RE-51/RE-31 驱动只报不修）新立 64 张 BUG-999..1062（4 P0 + 60 P1）：见 [bug-hunt-round6](../research/bug-hunt-round6/README.md) 与 [修复计划](../research/bug-hunt-round6/2026-12-23-round6-fix-plan.md)。
 > 已修与撤回见 [`_archive/fixed_bugs/`](../_archive/fixed_bugs/README.md)，挂起见 [`_archive/suspended_bugs/`](../_archive/suspended_bugs/README.md)，历史见 `pnpm backlog:history -- BUG-NNN+`。
@@ -36,7 +29,7 @@
 | 9 | B9 原型链收口 | 1032..1038,1050 | commit | 已修（c207605c） |
 | 10 | B10 Lib 解析/边界 | 1039..1043 | commit | 已修（e56d8e91） |
 | 11 | B11 Client 安全/地址 | 1011..1013,1044,1051 | commit | 已修（97374b60） |
-| 12 | B12 Client 状态/迁移 | 1045..1049,1052,1061 | commit | 待授权 |
+| 12 | B12 Client 状态/迁移 | 1045..1049,1052,1061 | commit | 已修（0d7c53d8） |
 
 ## frontmatter 与模板
 

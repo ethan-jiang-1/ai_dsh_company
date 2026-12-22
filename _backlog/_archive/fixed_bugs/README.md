@@ -1,11 +1,18 @@
 # fixed_bugs/ · 已修复缺陷卡（L0 热池）
 
-从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 190 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
+从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 197 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
 
 ## L0 热池清单（按编号倒序）
 
 | BUG | 状态 | opened | 标题 |
 |---|---|---|---|
+| [BUG-1061](BUG-1061-team-migration-symlink-and-tool-audit-drift.md) | 已修 | 2026-12-23 | BUG-1061：team-migration 仅查动作根软链且悬空计 copied；tool-usage-audit 双计多代且漏 group:true |
+| [BUG-1052](BUG-1052-strategy-panel-skip-blur-ref-stuck.md) | 已修 | 2026-12-23 | BUG-1052：StrategyPanel skipBlurRef 在点击取消后永久停 true 丢弃下次 wiki 保存 |
+| [BUG-1049](BUG-1049-client-projection-clobber-and-subagent-lineage.md) | 已修 | 2026-12-23 | BUG-1049：手写对象展开复现 BUG-898；collectNonCompanySessionIds 等漏看 subagentCatalog |
+| [BUG-1048](BUG-1048-hq-workshop-ref-leak-and-toast-undo-stuck.md) | 已修 | 2026-12-23 | BUG-1048：HqCultivationWorkshop 泄漏 SessionReference；Toast 撤销吞拒绝并锁死 undoing |
+| [BUG-1047](BUG-1047-company-hq-bucket-actions-drop-rejections.md) | 已修 | 2026-12-23 | BUG-1047：CompanyHqPage runBucketAction 与 5 个调用方全无 catch 吞掉 RPC 拒绝 |
+| [BUG-1046](BUG-1046-attention-source-cross-workspace-bleed.md) | 已修 | 2026-12-23 | BUG-1046：attention-source 切工作区或晚到 cwd 属于他盘时保留跨工作区条目 |
+| [BUG-1045](BUG-1045-attention-tab-reconnect-false-truncation.md) | 已修 | 2026-12-23 | BUG-1045：AttentionTab 单次 session/follow 重连后永久误报截断 |
 | [BUG-1051](BUG-1051-client-host-command-control-char-injection.md) | 已修 | 2026-12-23 | BUG-1051：saveStartup 与 handleRequestSignoff 未拒 \r/\n/\u0000 穿透命令边界 |
 | [BUG-1044](BUG-1044-motion-check-injection-and-catalog-traversal.md) | 已修 | 2026-12-23 | BUG-1044：makeMotionCheckRunner 拼入未净化 dir；parseCatalog/resolveCatalogDir 接受穿越路径 |
 | [BUG-1013](BUG-1013-cultivation-feedback-reachable-true-without-stream.md) | 已修 | 2026-12-23 | BUG-1013：BUG-962 不完整修复：followEvents 缺失时 useCultivationFeedbackState 永久停在 reachable:true |
