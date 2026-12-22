@@ -1,3 +1,4 @@
+import { scanDocumentDetailed } from '../docs/markdown-shape.ts'
 import { yamlScalar, yamlScalarOrProblem } from '../docs/yaml-scalar.ts'
 import { isDutySessionId } from './duty-session.ts'
 
@@ -92,19 +93,17 @@ export function parseLegacyCharterFields(
   options?: { readonly strictScalar?: boolean },
 ): ReadonlyMap<string, string> | null {
   const fields = new Map<string, string>()
-  let inFence = false
-  for (const rawLine of markdown.split(/\r?\n/)) {
-    const trimmed = rawLine.trim()
-    if (trimmed.startsWith('```')) {
-      inFence = !inFence
-      continue
-    }
-    if (inFence || trimmed === '' || trimmed.startsWith('#') || trimmed.startsWith('>') || trimmed.startsWith('-') || trimmed.startsWith('*')) {
+  const scan = scanDocumentDetailed(markdown)
+  for (const entry of scan.lines) {
+    if (!entry.structural) continue
+    const trimmed = entry.text.trim()
+    if (trimmed === '' || trimmed.startsWith('#') || trimmed.startsWith('>') || trimmed.startsWith('-') || trimmed.startsWith('*')) {
       continue
     }
     const match = LEGACY_CHARTER_LINE_RE.exec(trimmed)
     if (match === null) continue
-    const canonical = LEGACY_CHARTER_KEY_MAP[(match[1] ?? '').trim()]
+    const rawKey = (match[1] ?? '').trim()
+    const canonical = Object.hasOwn(LEGACY_CHARTER_KEY_MAP, rawKey) ? LEGACY_CHARTER_KEY_MAP[rawKey] : undefined
     if (!canonical || fields.has(canonical)) continue
     const rawValue = match[2] ?? ''
     if (options?.strictScalar === true) {
@@ -171,14 +170,12 @@ export function parsePolicyLinesWithMeta(markdown: string | null | undefined): P
   if (typeof markdown !== 'string' || markdown.trim() === '') return { items: [], truncated: false }
   const items: PolicyLineSummary[] = []
   let truncated = false
-  let inFence = false
-  for (const rawLine of markdown.split(/\r?\n/)) {
+  const scan = scanDocumentDetailed(markdown)
+  for (const entry of scan.lines) {
+    if (!entry.structural) continue
+    const rawLine = entry.text
     const trimmed = rawLine.trim()
-    if (trimmed.startsWith('```')) {
-      inFence = !inFence
-      continue
-    }
-    if (inFence || trimmed === '' || trimmed.startsWith('>') || trimmed.startsWith('#')) continue
+    if (trimmed === '' || trimmed.startsWith('>') || trimmed.startsWith('#')) continue
     // 只取顶格 `- **标签**: 说明`（不误拆缩进细则）
     if (rawLine.startsWith('  ') || rawLine.startsWith('\t')) continue
     const match = POLICY_BULLET_RE.exec(trimmed)

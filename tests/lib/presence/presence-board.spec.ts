@@ -614,3 +614,21 @@ describe('live/replay 的 CEO 身份与任务（BUG-372/376）', () => {
     expect(rowsFromTeamView(team!).filter(r => r.role === 'teammate' && r.displayName === 'CEO')).toEqual([])
   })
 })
+
+// 负例留证 2026-12-23：BUG-1034 & BUG-1036 —— normalizeSeatRoleId 返回原型函数；STATUS_ORDER 原型查找致 NaN 绕过回退保护。
+describe('BUG-1034/1036：原型键隔离（session-events / presence）', () => {
+  it('BUG-1034：normalizeSeatRoleId 对原型键返回 undefined', async () => {
+    const { normalizeSeatRoleId } = await import('../../../packages/company-pack/src/lib/presence/session-events.ts')
+    for (const key of ['constructor', 'toString', 'valueOf', '__proto__']) {
+      expect(normalizeSeatRoleId(key), key).toBeUndefined()
+    }
+  })
+
+  it('BUG-1036：teamWithEventTasks 遇到 status=toString 时标 revisionGap 而非正常推进', () => {
+    const merged = teamWithEventTasks(
+      { members: [], tasks: [{ id: 't1', status: 'completed', subject: 'x' }] },
+      [{ type: 'team/task', time: 1, data: { task: { id: 't1', status: 'toString', subject: 'x' } } }],
+    )
+    expect(merged?.tasks?.[0]?.revisionGap).toBe(true)
+  })
+})

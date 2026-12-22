@@ -10,7 +10,8 @@
 // already-open，BUG-466 红；共享句柄按 workspace 分仓后绿。BUG-466
 // 负例留证 2026-12-04：若 presented-domain 的 ledgerRecordSchema/stateFromRecord/auditLedger/mergePresented 丢弃 dirVeto/dirSlugs/meta 自定义
 // slug ⇒ 人工审计 false 归档翻案与 mergePresented 抹除旧否决，BUG-457 红；统一透传后绿。BUG-457
-import { chmodSync, existsSync, mkdirSync, renameSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
@@ -404,5 +405,24 @@ describe('BUG-652：presented 账本失败文案不含主机路径', () => {
     const warnText = boot.warning ?? ''
     expect(warnText).toContain('presented 审计账本损坏')
     expect(warnText).not.toContain(env.home)
+  })
+})
+
+// 负例留证 2026-12-23：BUG-1032 —— applyAuditToLedger 丢弃 __proto__ dirVeto、auditRelPath 用 indexOf；opener 永久缓存已关 handle。
+describe('BUG-1032：__proto__ 否决持久化、auditRelPath lastIndexOf 与 dispose 清缓存', () => {
+  it('BUG-1032：__proto__ dirVeto 作为自有属性保留且 auditRelPath 匹配最内层 .dsh-company/', async () => {
+    const { applyAuditToLedger, auditRelPath, emptyPresentedLedger } = await import('../../../packages/company-pack/src/host/ledger/presented-ledger.ts')
+    const base = emptyPresentedLedger()
+    const next = applyAuditToLedger('/ws', base, '.dsh-company/deliverables/__proto__/final.md', false)
+    expect(next.dirVeto !== undefined && Object.hasOwn(next.dirVeto, '__proto__')).toBe(true)
+    const root = mkdtempSync(join(tmpdir(), 'audit-1032-'))
+    const nestedWs = join(root, '.dsh-company', 'outer', 'ws')
+    mkdirSync(nestedWs, { recursive: true })
+    try {
+      const res = auditRelPath(nestedWs, join(nestedWs, '.dsh-company', 'deliverables', 'd1', 'final.md'))
+      expect(res.rel).toBe('.dsh-company/deliverables/d1/final.md')
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
   })
 })

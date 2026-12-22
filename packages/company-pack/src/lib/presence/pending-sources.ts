@@ -6,6 +6,8 @@
  * 2. 团队看板任务（`agentTeam` tasks）中 `status`/`subject`/`description` 标注 `pending-sources` 的阻塞项；
  * 3. 动议终稿/摘要明确标注 `result: 'pending-sources'` 或正文中带有缺料提示段。
  */
+import { scanDocumentDetailed } from '../docs/markdown-shape.ts'
+
 export interface PendingSourceItem {
   readonly id: string
   readonly role?: string
@@ -35,16 +37,10 @@ const CLOSED_TASK_STATUSES = new Set(['completed', 'done', 'cancelled', 'cancele
 const MAX_PENDING_SOURCES = 6
 
 function stripFencedCodeBlocks(text: string): string {
-  const out: string[] = []
-  let inFence = false
-  for (const rawLine of text.split(/\r?\n/)) {
-    if (rawLine.trim().startsWith('```')) {
-      inFence = !inFence
-      continue
-    }
-    if (!inFence) out.push(rawLine)
-  }
-  return out.join('\n')
+  return scanDocumentDetailed(text).lines
+    .filter(line => line.structural)
+    .map(line => line.text)
+    .join('\n')
 }
 
 /** 从 Markdown 文本（`drafts/ceo.md` 或 `final.md`）提取所有 `status: pending-sources` 阻塞任务（跳过代码块）。 */
@@ -52,15 +48,10 @@ export function parsePendingSourcesFromMarkdown(text: string | null | undefined)
   if (typeof text !== 'string' || text.trim() === '') return []
   const items: PendingSourceItem[] = []
   const seen = new Set<string>()
-  let inFence = false
-  for (const rawLine of text.split(/\r?\n/)) {
+  for (const entry of scanDocumentDetailed(text).lines) {
     if (items.length >= MAX_PENDING_SOURCES) break
-    const trimmed = rawLine.trim()
-    if (trimmed.startsWith('```')) {
-      inFence = !inFence
-      continue
-    }
-    if (inFence) continue
+    if (!entry.structural) continue
+    const trimmed = entry.text.trim()
     const stripped = trimmed
       .replace(/^(?:[-*]|\d+[.)])\s+/, '')
       .replace(/^`+|`+$/g, '')

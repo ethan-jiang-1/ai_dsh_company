@@ -38,3 +38,14 @@ describe('pending-sources · 真实 ASSIGN 行与看板缺料项识别', () => {
     ])
   })
 })
+
+// 负例留证 2026-12-23：BUG-1038 —— pending-sources 与 charter-docs 手写 fence 剥离与 scanDocumentDetailed 分裂；原型键污染。
+describe('BUG-1038：统一 scanDocumentDetailed 与原型键防护', () => {
+  it('BUG-1038：tilde/四反引号代码块内的 pending-sources 示例被忽略；toString 键不污染 charter 字段', async () => {
+    const md = '~~~\nresult: pending-sources\n~~~\n````md\nASSIGN|T9|cfo|fake|status: pending-sources\n````\n'
+    expect(collectPendingSources({ markdown: md })).toEqual([])
+    expect(parsePendingSourcesFromMarkdown(md)).toEqual([])
+    const { parseLegacyCharterFields } = await import('../../../packages/company-pack/src/lib/company/charter-docs.ts')
+    expect(parseLegacyCharterFields('toString: "unclosed\ncompany: Acme', { strictScalar: true })?.get('company')).toBe('Acme')
+  })
+})

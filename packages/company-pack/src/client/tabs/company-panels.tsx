@@ -109,7 +109,7 @@ export function StateNote({ text, kind = 'empty' }: { readonly text: string; rea
  * @returns 看板。
  */
 function columnLabel(column: BoardColumn, t: CompanyT = defaultT): string {
-  const key = BOARD_STATUS_KEYS[column.status]
+  const key = Object.hasOwn(BOARD_STATUS_KEYS, column.status) ? BOARD_STATUS_KEYS[column.status] : undefined
   return key === undefined ? column.label : t(key)
 }
 
@@ -556,7 +556,7 @@ export function BudgetPanel({ summary, t = defaultT }: { readonly summary: Budge
         return (
           <div className={cx(s['wk-usage-row'])} key={row.label}>
             <div className={cx(s['wk-usage-head'])}>
-              <span>{BUDGET_ROW_KEYS[row.id] === undefined ? row.label : t(BUDGET_ROW_KEYS[row.id] as CompanyKey)}</span>
+              <span>{Object.hasOwn(BUDGET_ROW_KEYS, row.id) ? t(BUDGET_ROW_KEYS[row.id] as CompanyKey) : row.label}</span>
               <span>{formatTokens(safeTokens)}{t('budget.share', { share: safePct })}</span>
             </div>
             <div className={cx(s['wk-bar'])}>

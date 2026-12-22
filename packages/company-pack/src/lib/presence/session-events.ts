@@ -261,10 +261,10 @@ export function normalizeSeatRoleId(raw: unknown): string | undefined {
   if (typeof raw !== 'string') return undefined
   const trimmed = raw.trim().toLowerCase()
   if (trimmed === '') return undefined
-  const direct = TOOL_OR_ALIAS_TO_ROLE[trimmed]
+  const direct = Object.hasOwn(TOOL_OR_ALIAS_TO_ROLE, trimmed) ? TOOL_OR_ALIAS_TO_ROLE[trimmed] : undefined
   if (direct !== undefined) return direct
   const compact = trimmed.replace(/[\s_]+/g, '-')
-  if (compact in TOOL_OR_ALIAS_TO_ROLE) return TOOL_OR_ALIAS_TO_ROLE[compact]
+  if (Object.hasOwn(TOOL_OR_ALIAS_TO_ROLE, compact)) return TOOL_OR_ALIAS_TO_ROLE[compact]
   for (const [token, roleId] of Object.entries(TOOL_OR_ALIAS_TO_ROLE)) {
     if (token.length >= 3 && (compact.startsWith(`${token}-`) || compact.startsWith(`${token}:`) || new RegExp(`/${token}(?:$|[^a-z0-9])`).test(compact))) {
       return roleId

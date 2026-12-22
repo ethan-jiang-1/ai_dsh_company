@@ -44,3 +44,12 @@ describe('BUG-839：named draft 所有权', () => {
     expect(sharedDocOwner('.dsh-company/deliverables/demo/drafts/unknown.md')).toBeUndefined()
   })
 })
+
+// 负例留证 2026-12-23：BUG-1033 —— sharedDocOwner 未用 Object.hasOwn，原型键返回 Function。
+describe('BUG-1033：sharedDocOwner 原型键返回 undefined', () => {
+  it('BUG-1033：constructor / toString / __proto__ 均返回 undefined', () => {
+    for (const key of ['constructor', 'toString', 'valueOf', '__proto__']) {
+      expect(sharedDocOwner(`.dsh-company/deliverables/s/drafts/${key}`), key).toBeUndefined()
+    }
+  })
+})

@@ -44,7 +44,7 @@ const NAMED_DRAFT_OWNER: Readonly<Record<string, RoleId>> = {
 
 function draftOwner(filename: string | undefined): RoleId | undefined {
   if (typeof filename !== 'string') return undefined
-  return NAMED_DRAFT_OWNER[filename] ?? roleOwner(filename)
+  return (Object.hasOwn(NAMED_DRAFT_OWNER, filename) ? NAMED_DRAFT_OWNER[filename] : undefined) ?? roleOwner(filename)
 }
 
 function roleOwner(filename: string | undefined): RoleId | undefined {

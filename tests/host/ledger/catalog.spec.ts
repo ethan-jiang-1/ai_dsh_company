@@ -894,3 +894,18 @@ describe('BUG-941：catalog counts 按 entries 重算', () => {
     if (state.status === 'ok') expect(state.catalog.counts.total).toBe(1)
   })
 })
+
+// 负例留证 2026-12-23：BUG-1037 —— normalizeMetaType/Result 返回原型函数；parseMeta 拒引号/注释且放行 2026-02-31。
+describe('BUG-1037：meta 原型键防护、yamlScalar 引号/注释与真实日历日期校验', () => {
+  it('BUG-1037：原型键原样返回字符串；引号/注释正常解析；2026-02-31 被拒', async () => {
+    const { metaProblemsOf, normalizeMetaResult, normalizeMetaType, parseMeta } = await import('../../../packages/company-pack/src/lib/deliverables/deliverables-catalog.ts')
+    expect(normalizeMetaType('constructor')).toBe('constructor')
+    expect(normalizeMetaResult('toString')).toBe('toString')
+    const parsed = parseMeta('type: "decision" # 决策\nkickoff: "2026-02-31"\nresult: "completed"')
+    expect(parsed.fields.get('type')).toBe('decision')
+    expect(parsed.fields.get('result')).toBe('completed')
+    const probs = metaProblemsOf(parsed.fields)
+    expect(probs.some(p => p.includes('2026-02-31'))).toBe(true)
+    expect(probs.some(p => p.includes('type'))).toBe(false)
+  })
+})

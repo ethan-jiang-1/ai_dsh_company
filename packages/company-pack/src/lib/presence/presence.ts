@@ -232,6 +232,7 @@ export function synthesizeTeamViewFromCatalog(input: {
 }
 
 const STATUS_ORDER: Readonly<Record<string, number>> = { pending: 0, in_progress: 1, completed: 2, deleted: 3 }
+const statusRankOf = (status: string): number => (Object.hasOwn(STATUS_ORDER, status) ? (STATUS_ORDER[status] ?? -1) : -1)
 
 /** wire/旧投影缺 `tasks` 字段时按空数组兜底（BUG-145/BUG-229），同时保持 `TeamViewLike.tasks` 对外静态形状完整。 */
 export function safeTasksOf(view: { readonly tasks?: TeamViewLike['tasks'] }): TeamViewLike['tasks'] {
@@ -296,8 +297,8 @@ export function teamWithEventTasks(view: TeamViewLike | null, events: readonly T
     let revisionGap = false
     if (previous !== undefined && typeof previous.revision !== 'number') {
       if (previous.status === 'deleted' && task.status === 'deleted') continue
-      const beforeRank = STATUS_ORDER[previous.status] ?? -1
-      const nextRank = STATUS_ORDER[task.status] ?? -1
+      const beforeRank = statusRankOf(previous.status)
+      const nextRank = statusRankOf(task.status)
       // 只允许前进（pending→in_progress→completed；任意→deleted），缺 revision 时也不让
       // in_progress 被旧 pending 打回（BUG-230/240）。
       if (previous.status !== 'deleted' && task.status !== 'deleted' && nextRank >= 0 && beforeRank >= 0 && nextRank < beforeRank) continue

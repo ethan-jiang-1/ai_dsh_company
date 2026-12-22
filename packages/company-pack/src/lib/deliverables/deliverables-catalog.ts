@@ -8,6 +8,8 @@
  */
 import { parseMotionLedger } from '../accounting/ledger.ts'
 import { scanDocumentDetailed } from '../docs/markdown-shape.ts'
+import { isCalendarDate } from '../docs/prd-check.ts'
+import { yamlScalar } from '../docs/yaml-scalar.ts'
 import { RUN_BUNDLE_PATHS } from '../shared/run-bundle-paths.ts'
 
 export const CATALOG_ROOTS = [RUN_BUNDLE_PATHS.deliverables, RUN_BUNDLE_PATHS.archive] as const
@@ -74,12 +76,12 @@ export function metaFieldOf(fields: ReadonlyMap<string, string>, key: string): s
 
 /** 旧盘类型词 → 规范分型；词表外原样返回（交校验判红）。 */
 export function normalizeMetaType(value: string): string {
-  return META_TYPE_LEGACY[value] ?? value
+  return Object.hasOwn(META_TYPE_LEGACY, value) ? (META_TYPE_LEGACY[value] ?? value) : value
 }
 
 /** 旧盘结果词 → 规范结果；词表外原样返回（交校验判红）。 */
 export function normalizeMetaResult(value: string): string {
-  return META_RESULT_LEGACY[value] ?? value
+  return Object.hasOwn(META_RESULT_LEGACY, value) ? (META_RESULT_LEGACY[value] ?? value) : value
 }
 
 export interface MetaFields {
@@ -99,13 +101,13 @@ export function parseMeta(body: string): MetaFields {
     if (match === null) continue
     // 两个捕获组在 `match !== null` 时必然存在（正则 `(.*)`）；String 避免不可达的 `??` 分支/断言空洞。
     const key = String(match[1])
-    const value = String(match[2])
+    const value = yamlScalar(String(match[2]))
     // 正则 `+` 保证 key 非空，无需再判 `key === ''`（不可达分支）。
     if (key === 'events') {
-      if (value.trim() !== '') events.push(value.trim())
+      if (value !== '') events.push(value)
       continue
     }
-    if (!fields.has(key)) fields.set(key, value.trim())
+    if (!fields.has(key)) fields.set(key, value)
   }
   return { fields, events }
 }
@@ -181,7 +183,7 @@ export function metaProblemsOf(fields: ReadonlyMap<string, string>): string[] {
     if (metaFieldOf(fields, key) === '') problems.push(`缺行「${key}:」`)
   }
   const kickoff = metaFieldOf(fields, 'kickoff')
-  if (kickoff !== '' && !/^\d{4}-\d{2}-\d{2}$/.test(kickoff)) problems.push(`kickoff 不是 YYYY-MM-DD：「${kickoff}」`)
+  if (kickoff !== '' && !isCalendarDate(kickoff)) problems.push(`kickoff 不是 YYYY-MM-DD：「${kickoff}」`)
   const type = normalizeMetaType(metaFieldOf(fields, 'type'))
   if (type !== '' && !META_TYPES.some(value => value === type)) problems.push(`type 不在词表：「${type}」`)
   const result = normalizeMetaResult(metaFieldOf(fields, 'result'))

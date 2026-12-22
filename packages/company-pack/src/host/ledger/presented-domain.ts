@@ -275,6 +275,11 @@ export function createPresentedLedgerOpener(
 ): (workspace: string) => Promise<PresentedLedgerStore> {
   let handlePromise: Promise<Domain<typeof presentedDomain> | undefined> | undefined
   const stores = new Map<string, Promise<PresentedLedgerStore>>()
+  // BUG-1032：ctx dispose 时清空已关闭的 domain handle 与 store 缓存，防止重开复用死句柄。
+  ctx.effect(() => () => {
+    handlePromise = undefined
+    stores.clear()
+  })
 
   return (workspace: string): Promise<PresentedLedgerStore> => {
     const key = canonicalOf(workspace)

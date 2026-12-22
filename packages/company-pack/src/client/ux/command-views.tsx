@@ -58,7 +58,7 @@ export type CompanyCommandViewProps =
 export function CompanyCommandView({ node, t, openDeliverables }: CompanyCommandViewProps): ReactNode {
   const [showRaw, setShowRaw] = useState(false)
   const cmdName = node.name as CompanyCommandName | null
-  const titleKey = cmdName !== null && cmdName in COMMAND_TITLE_KEYS ? COMMAND_TITLE_KEYS[cmdName] : 'cmdCard.reqTitle'
+  const titleKey = cmdName !== null && Object.hasOwn(COMMAND_TITLE_KEYS, cmdName) ? COMMAND_TITLE_KEYS[cmdName] : 'cmdCard.reqTitle'
   const parsed = parseCheckCommandOutput(node.outcome)
   const tagTone = parsed.status === 'success' ? 'success' : parsed.status === 'error' ? 'danger' : 'neutral'
   const tagKey: CompanyKey = parsed.status === 'success'

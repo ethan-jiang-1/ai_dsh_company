@@ -133,7 +133,7 @@ export function TasksTableView({
                 </div>
                 <div className={cx(s['wk-task-cell'])} data-col="status">
                   <Tag tone={task.status === 'completed' ? 'success' : task.status === 'in_progress' ? 'info' : 'outline'}>
-                    {STATUS_KEYS[task.status] === undefined ? task.status : t(STATUS_KEYS[task.status] as CompanyKey)}
+                    {Object.hasOwn(STATUS_KEYS, task.status) ? t(STATUS_KEYS[task.status] as CompanyKey) : task.status}
                   </Tag>
                   {task.status === 'pending' && !task.ready ? <span className={cx(primitivesCss['wk-meta'])}>{t('tasks.blocked')}</span> : null}
                   {task.statusGap ? <span className={cx(primitivesCss['wk-meta'])}>{` · ${t('tasks.gap.status')}`}</span> : null}

@@ -183,7 +183,8 @@ const TASK_ACTION_KEYS: Readonly<Record<string, CompanyKey>> = {
 }
 
 function localizedTaskAction(action: string, t: CompanyT): string {
-  const key = TASK_ACTION_KEYS[action.toLowerCase()]
+  const norm = action.toLowerCase()
+  const key = Object.hasOwn(TASK_ACTION_KEYS, norm) ? TASK_ACTION_KEYS[norm] : undefined
   return key === undefined ? action : t(key)
 }
 

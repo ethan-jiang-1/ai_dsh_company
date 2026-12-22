@@ -125,7 +125,11 @@ export function validateDeliveryRules(
       continue
     }
     docs += 1
-    for (const needle of rules.requiredSections?.[key] ?? []) {
+    const rawNeedles = rules.requiredSections !== undefined && Object.hasOwn(rules.requiredSections, key)
+      ? rules.requiredSections[key]
+      : undefined
+    const needles = Array.isArray(rawNeedles) ? rawNeedles.filter((item): item is string => typeof item === 'string') : []
+    for (const needle of needles) {
       sections += 1
       if (!hasStructuralSection(read.text, needle)) {
         problems.push({ code: 'missing-section', key, file, needle })

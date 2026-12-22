@@ -324,7 +324,7 @@ function normalizeToken(value: string): string {
  * 形状正则不够：`2026-13-99`、`2026-02-29`（非闰年）都能过 `\d{4}-\d{2}-\d{2}`；
  * Date 往返会把越界月/日规范化成另一个日期，往返串不相等即判非法。
  */
-function isCalendarDate(value: string): boolean {
+export function isCalendarDate(value: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
   const parsed = new Date(`${value}T00:00:00Z`)
   return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value

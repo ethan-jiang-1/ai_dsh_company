@@ -291,7 +291,7 @@ export function auditRelPath(
   let rel = normalizeRel(relative(root, resolvedAbs))
   if ((rel === '' || isRelativeEscape(rel) || isAbsolute(rel)) && isAbsolute(rawPath)) {
     const slashNorm = resolvedAbs.replaceAll('\\', '/')
-    const markerIdx = slashNorm.toLowerCase().indexOf('/.dsh-company/')
+    const markerIdx = slashNorm.toLowerCase().lastIndexOf('/.dsh-company/')
     if (markerIdx > 0) {
       const candidateRoot = slashNorm.slice(0, markerIdx)
       if (canonicalPath(candidateRoot) === canonicalPath(companyHome)) {
@@ -345,6 +345,17 @@ export function auditTargetProblem(
   )
 }
 
+function setOwnDictFlag(base: Readonly<Record<string, boolean>> | undefined, key: string, value: boolean): Record<string, boolean> {
+  const next = Object.create(null) as Record<string, boolean>
+  if (base !== undefined) {
+    for (const [k, v] of Object.entries(base)) {
+      Object.defineProperty(next, k, { value: v, enumerable: true, writable: true, configurable: true })
+    }
+  }
+  Object.defineProperty(next, key, { value, enumerable: true, writable: true, configurable: true })
+  return next
+}
+
 /** 统一把一次人工审计结论应用到账本，供文件账本与 storage-domain 账本共用（BUG-457）。 */
 export function applyAuditToLedger(
   companyHome: string,
@@ -371,19 +382,22 @@ export function applyAuditToLedger(
       next = {
         ...next,
         slugs: { ...next.slugs, [slug]: true },
-        // BUG-801：与 mergePresented / presentedOf 同口径，dirSlugs 存完整目录名防不同日期诱饵串染。
-        ...(dirName === '' ? {} : { dirSlugs: Object.assign({}, next.dirSlugs, { [dirName]: true }) }),
+        // BUG-801 / BUG-1032：dirSlugs 用安全字典写键，防止 __proto__ 等原型键被 Object.assign 丢弃。
+        ...(dirName === '' ? {} : { dirSlugs: setOwnDictFlag(next.dirSlugs, dirName, true) }),
         ...(legacySlugs === undefined ? {} : { legacySlugs }),
       }
     }
-    if (dirName !== '' && next.dirVeto !== undefined && dirName in next.dirVeto) {
+    if (dirName !== '' && next.dirVeto !== undefined && Object.hasOwn(next.dirVeto, dirName)) {
       // BUG-478：返工复审通过（audit true）必须清掉该目录遗留的 dirVeto，避免归档后旧 false 翻案。
-      const remaining = Object.fromEntries(Object.entries(next.dirVeto).filter(([key]) => key !== dirName))
+      const remaining = Object.create(null) as Record<string, boolean>
+      for (const [key, val] of Object.entries(next.dirVeto)) {
+        if (key !== dirName) Object.defineProperty(remaining, key, { value: val, enumerable: true, writable: true, configurable: true })
+      }
       const { dirVeto: _dropped, ...withoutVeto } = next
       next = Object.keys(remaining).length > 0 ? { ...withoutVeto, dirVeto: remaining } : withoutVeto
     }
   } else if (dirName !== '') {
-    next = { ...next, dirVeto: Object.assign({}, next.dirVeto, { [dirName]: false }) }
+    next = { ...next, dirVeto: setOwnDictFlag(next.dirVeto, dirName, false) }
   }
   return next
 }
