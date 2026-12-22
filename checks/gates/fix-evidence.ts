@@ -1,6 +1,6 @@
 // 状态：常驻（门禁模块，由 run-gates.ts 装配；跑法 = pnpm verify）
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, posix } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
 import { sectionStructuralText } from '../../packages/company-pack/src/lib/docs/markdown-shape-core.ts'
@@ -71,8 +71,23 @@ const VALUE_FLAGS = {
 /** 证据命令允许的入口面：测试/门禁/工具/运行脚本；任意配置文件不算证据。 */
 const EVIDENCE_SURFACE = /^(?:tests|checks|tools)\//
 const SCRIPT_FILE = /\.(?:mjs|js|ts|tsx|sh)$/
-/** BUG-873：内联求值/打印/帮助类 flag —— 无入口文件，不构成可复跑证据。 */
-const INLINE_EVAL_FLAG = /^(?:-e|--eval(?:=.*)?|-p|--print(?:=.*)?|--help|-h|--version|-v|-V)$/
+/** BUG-873 / BUG-995：按可执行名分域拦截内联求值/打印/帮助类 flag（避免误伤 vitest -c / npx -p）。 */
+const HELP_VERSION_FLAG = /^(?:--help|-h|--version|-v|-V)$/
+const NODE_INLINE_FLAG = /^(?:-e.*|--eval(?:=.*)?|-p.*|--print(?:=.*)?|--check)$/
+const SHELL_BINS = new Set(['sh', 'bash', 'zsh', 'dash'])
+
+function hasDisallowedFlag(bin: string, restTokens: readonly string[]): string | undefined {
+  for (const token of restTokens) {
+    if (HELP_VERSION_FLAG.test(token)) return token
+    if ((bin === 'node' || bin === 'tsx') && NODE_INLINE_FLAG.test(token)) return token
+    if (SHELL_BINS.has(bin) && (token === '-c' || token === '--command' || token.startsWith('--command='))) return token
+  }
+  return undefined
+}
+
+function normalizeRelPath(raw: string): string {
+  return posix.normalize(raw.replace(/\\/g, '/')).replace(/^\.\//, '')
+}
 
 /** 取出位置参数（跳过选项；带值选项连同值一起跳过）。 */
 function positionals(tokens: readonly string[], valueFlags: ReadonlySet<string>): string[] {
@@ -127,11 +142,12 @@ function commandProblem(
       }
     }
     const validateEvidenceArgs = (rest: readonly string[]): string | undefined => {
-      for (const target of rest) {
+      for (const rawTarget of rest) {
+        const target = normalizeRelPath(rawTarget)
         if (!target.includes('/') && !SCRIPT_FILE.test(target)) continue
-        if (!targetExists(target)) return `证据命令目标不存在：${target}`
-        if (!SCRIPT_FILE.test(target)) return `证据命令目标须是脚本文件：${target}`
-        if (!EVIDENCE_SURFACE.test(target)) return `证据命令目标须在 tests/checks/tools 面：${target}`
+        if (!targetExists(target)) return `证据命令目标不存在：${rawTarget}`
+        if (!SCRIPT_FILE.test(target)) return `证据命令目标须是脚本文件：${rawTarget}`
+        if (!EVIDENCE_SURFACE.test(target)) return `证据命令目标须在 tests/checks/tools 面：${rawTarget}`
       }
       return undefined
     }
@@ -140,9 +156,10 @@ function commandProblem(
       if (name === undefined) return 'pnpm exec 缺可执行名'
       scriptsCache.bins?.add(name)
       if (!existsSync(join(root, 'node_modules/.bin', name))) return `本地没有可执行 ${name}`
-      // BUG-873：内联求值（tsx -e 'console.log(1)' 等）不是可复跑证据——与 `sh -c` 同判据。
-      if (tokens.some(token => INLINE_EVAL_FLAG.test(token))) {
-        return `pnpm exec 内联求值不算可复跑证据（${name}）：写成脚本文件`
+      // BUG-873 / BUG-995：内联求值（tsx -e 'console.log(1)' / sh -c 等）不是可复跑证据。
+      const badFlag = hasDisallowedFlag(name, tokens.slice(tokens.indexOf(name) + 1))
+      if (badFlag !== undefined) {
+        return `pnpm exec 内联求值/帮助参数不算可复跑证据（${name} ${badFlag}）：写成脚本文件`
       }
       return validateEvidenceArgs(args.slice(2))
     }
@@ -152,11 +169,16 @@ function commandProblem(
     return validateEvidenceArgs(args.slice(args[0] === 'run' ? 2 : 1))
   }
   if (bin === 'node' || bin === 'tsx') {
-    const target = positionals(tokens.slice(1), VALUE_FLAGS.node)[0]
-    if (target === undefined) return `${bin} 缺入口文件`
-    if (!targetExists(target)) return `${bin} 目标不存在：${target}`
-    if (!SCRIPT_FILE.test(target)) return `${bin} 目标须是脚本文件：${target}`
-    if (!EVIDENCE_SURFACE.test(target)) return `${bin} 目标须在 tests/checks/tools 面：${target}（任意文件不算证据）`
+    const badFlag = hasDisallowedFlag(bin, tokens.slice(1))
+    if (badFlag !== undefined) {
+      return `${bin} 内联求值/帮助参数不算可复跑证据（${badFlag}）：写成脚本文件`
+    }
+    const rawTarget = positionals(tokens.slice(1), VALUE_FLAGS.node)[0]
+    if (rawTarget === undefined) return `${bin} 缺入口文件`
+    const target = normalizeRelPath(rawTarget)
+    if (!targetExists(target)) return `${bin} 目标不存在：${rawTarget}`
+    if (!SCRIPT_FILE.test(target)) return `${bin} 目标须是脚本文件：${rawTarget}`
+    if (!EVIDENCE_SURFACE.test(target)) return `${bin} 目标须在 tests/checks/tools 面：${rawTarget}（任意文件不算证据）`
     return undefined
   }
   if (bin === 'npx' || bin === 'vitest') {
@@ -165,20 +187,31 @@ function commandProblem(
     if (name === undefined) return '缺可执行名'
     scriptsCache.bins?.add(name)
     if (!existsSync(join(root, 'node_modules/.bin', name))) return `本地没有可执行 ${name}`
-    for (const token of bin === 'npx' ? args.slice(1) : args) {
-      if (/^(?:tests|checks|tools|packages|probes|docs|snapshots)\//.test(token) && !targetExists(token)) {
-        return `命令引用的路径不存在：${token}`
+    const badFlag = hasDisallowedFlag(name, tokens.slice(bin === 'npx' ? tokens.indexOf(name) + 1 : 1))
+    if (badFlag !== undefined) {
+      return `${bin} 内联求值/帮助参数不算可复跑证据（${name} ${badFlag}）：写成脚本文件`
+    }
+    for (const rawToken of bin === 'npx' ? args.slice(1) : args) {
+      const token = normalizeRelPath(rawToken)
+      const looksRepoPath = /^(?:tests|checks|tools|packages|probes|docs|snapshots)\//.test(rawToken)
+        || /^(?:tests|checks|tools|packages|probes|docs|snapshots)\//.test(token)
+      if (looksRepoPath && (token === '..' || token.startsWith('../'))) {
+        return `命令引用的路径越界：${rawToken}`
+      }
+      if (looksRepoPath && !targetExists(token)) {
+        return `命令引用的路径不存在：${rawToken}`
       }
     }
     return undefined
   }
   if (bin === 'sh') {
     if (tokens.includes('-c')) return 'sh -c 是内联脚本，不算可复跑证据（写成脚本文件）'
-    const target = positionals(tokens.slice(1), new Set())[0]
-    if (target === undefined) return 'sh 缺脚本'
-    if (!targetExists(target)) return `sh 脚本不存在：${target}`
-    if (!SCRIPT_FILE.test(target)) return `sh 脚本须是脚本文件：${target}`
-    if (!EVIDENCE_SURFACE.test(target)) return `sh 脚本须在 tests/checks/tools 面：${target}`
+    const rawTarget = positionals(tokens.slice(1), new Set())[0]
+    if (rawTarget === undefined) return 'sh 缺脚本'
+    const target = normalizeRelPath(rawTarget)
+    if (!targetExists(target)) return `sh 脚本不存在：${rawTarget}`
+    if (!SCRIPT_FILE.test(target)) return `sh 脚本须是脚本文件：${rawTarget}`
+    if (!EVIDENCE_SURFACE.test(target)) return `sh 脚本须在 tests/checks/tools 面：${rawTarget}`
     return undefined
   }
   if (bin === 'git') return 'git 子命令不产生红→绿（改用测试命令）'
@@ -295,9 +328,10 @@ function checkCard(root: string, rel: string, text: string, state: EvidenceScanS
   }
   const surfaces = [...(field(evidence, '改动面') ?? '').matchAll(/`([^`]+)`/g)].map(match => match[1] ?? '')
   if (surfaces.length === 0) state.problems.push(`${rel} 的 \`- 改动面：\` 缺反引号路径`)
-  for (const path of surfaces) {
+  for (const rawPath of surfaces) {
+    const path = normalizeRelPath(rawPath)
     if (NOT_SURFACE.some(prefix => path.startsWith(prefix))) {
-      state.problems.push(`${rel} 的改动面 ${path} 只指向卡/笔记/vendor（不算系统面改动）`)
+      state.problems.push(`${rel} 的改动面 ${rawPath} 只指向卡/笔记/vendor（不算系统面改动）`)
       continue
     }
   }
@@ -367,7 +401,10 @@ function checkCard(root: string, rel: string, text: string, state: EvidenceScanS
   if (date !== undefined && opened !== '' && date < opened) {
     state.problems.push(`${rel} 的提交 ${sha}（${date}）早于发现日期 ${opened}（修复应在发现之后）`)
   }
-  const hit = surfaces.some(path => changed.some(file => file === path || file.startsWith(`${path.replace(/\/$/, '')}/`)))
+  const hit = surfaces.some((rawPath) => {
+    const norm = normalizeRelPath(rawPath).replace(/\/$/, '')
+    return changed.some(file => file === norm || file.startsWith(`${norm}/`))
+  })
   if (surfaces.length > 0 && !hit) {
     state.problems.push(`${rel} 的提交 ${sha} 没有改到改动面里的任何路径（卡上证据与提交对不上）`)
   }

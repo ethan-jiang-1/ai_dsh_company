@@ -694,3 +694,46 @@ test('BUG-925：pnpm exec tsx --version 不得当红/绿证据', () => {
     assert.match(gate(dir).problems.join(), /内联求值|--version/)
   } finally { cleanup() }
 })
+
+// 负例留证 2026-12-22：BUG-995 —— node/tsx/npx 分支漏检 INLINE_EVAL_FLAG（node --eval="..." tests/demo.spec.ts）、-c 与未归一化 ./_backlog / tests/../ 路径。
+test('BUG-995：node --eval、npx tsx -e 与未归一化路径均被 fix-evidence 拒绝', () => {
+  const { dir, commit, cleanup } = repo()
+  try {
+    writeFileSync(join(dir, 'node_modules/.bin/tsx'), '#!/bin/sh\n')
+    mkdirSync(join(dir, 'packages/demo'), { recursive: true })
+    writeFileSync(join(dir, 'packages/demo/not-evidence.ts'), 'export const x = 1\n')
+    const sha = commit('packages/demo/a.ts', 'export const a = 1\n', 'feat: a')
+    card(dir, { evidence: evidence(sha, 'packages/demo/a.ts',
+      '- 红：`node --eval="process.exit(0)" tests/demo.spec.ts` 红',
+      '- 绿：`node --eval="process.exit(0)" tests/demo.spec.ts` 绿') })
+    assert.ok(gate(dir, { noCache: true }).problems.length > 0, 'node --eval must fail')
+
+    card(dir, { evidence: evidence(sha, './_backlog/bugs/BUG-1.md',
+      '- 红：`npx tsx -e "1"` 红',
+      '- 绿：`npx tsx -e "1"` 绿') })
+    const p2 = gate(dir, { noCache: true }).problems.join('；')
+    assert.match(p2, /只指向卡\/笔记\/vendor/)
+    assert.match(p2, /内联求值/)
+
+    card(dir, { evidence: evidence(sha, 'packages/demo/a.ts',
+      '- 红：`node tests/../packages/demo/not-evidence.ts` 红',
+      '- 绿：`node tests/../packages/demo/not-evidence.ts` 绿') })
+    assert.match(gate(dir, { noCache: true }).problems.join('；'), /tests\/checks\/tools 面/)
+
+    // 盲审补测：合法 vitest -c 不得被误拒；npx vitest run tests/../../x.ts 必须被拒。
+    card(dir, { evidence: evidence(sha, 'packages/demo/a.ts',
+      '- 红：`vitest -c vitest.config.ts run tests/demo.spec.ts` 红',
+      '- 绿：`vitest -c vitest.config.ts run tests/demo.spec.ts` 绿') })
+    assert.deepEqual(gate(dir, { noCache: true }).problems, [])
+
+    card(dir, { evidence: evidence(sha, 'packages/demo/a.ts',
+      '- 红：`npx vitest run tests/../../x.ts` 红',
+      '- 绿：`npx vitest run tests/../../x.ts` 绿') })
+    assert.match(gate(dir, { noCache: true }).problems.join('；'), /越界/)
+
+    card(dir, { evidence: evidence(sha, 'packages/demo/a.ts',
+      '- 红：`node -e1 tests/demo.spec.ts` 红',
+      '- 绿：`node -e1 tests/demo.spec.ts` 绿') })
+    assert.match(gate(dir, { noCache: true }).problems.join('；'), /内联求值/)
+  } finally { cleanup() }
+})

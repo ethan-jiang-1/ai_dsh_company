@@ -102,7 +102,8 @@ for (const [id, script, args] of jobs) {
 
 const passN = results.filter(r => r.code === EXIT.PASS).length
 const vioN = results.filter(r => r.code === EXIT.VIOLATION).length
-const undN = results.filter(r => r.code === EXIT.UNDECIDABLE || r.code === EXIT.USAGE).length
+// BUG-992：fail-closed —— 除 PASS(0) 与 VIOLATION(2) 外的一切子门禁退出码（含崩溃 exit 1/127/137）一律计入 UNDECIDABLE。
+const undN = results.filter(r => r.code !== EXIT.PASS && r.code !== EXIT.VIOLATION).length
 const hitSum = results.reduce((a, r) => {
   const m = [...r.out.matchAll(/^GATE \w+ verdict=\w+ hits=(\d+)/gm)]
   return a + m.reduce((x, y) => x + Number(y[1]), 0)

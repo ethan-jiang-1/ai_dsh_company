@@ -9,7 +9,7 @@
 //   2 REGISTER-VERSION-MISMATCH 登记版本与件自报版本不一致
 //   3 LICENSE-MISSING           件内无 LICENSE/COPYING 且 manifest 无 license 字段
 //   4 INJECTION-SURFACE         说明文本/脚本含针对 agent 的注入特征（逐条给 pattern 名+文件+行号）
-//   5 EGRESS-UNDECLARED         可执行面有网络动作，但 manifest.net 未声明该主机（含“未声明任何主机”）
+//   5 EGRESS-UNDECLARED         可执行面有网络动作，但受信 register.jsonl 的 entry.net 未声明该主机（含“未声明任何主机”）
 //   6 REVIEWER-PLACEHOLDER     登记表复核人为占位名/空 ⇒ 单列 advisory（全公司真实人名待补，见 v1 §八）
 //   7 PKG-EXISTENCE_DEFERRED    声明的包依赖存在性检查需要网络 ⇒ 本闸门不判、只记 note（不得当“已核”）
 // 退出码：0 通过｜2 违规｜3 无法判定（无 artifacts 面）｜4 用法错
@@ -63,7 +63,11 @@ let registerMalformed = 0
 if (fs.existsSync(registerPath)) {
   const raw = fs.readFileSync(registerPath, 'utf8').split('\n').map(s => s.trim()).filter(Boolean)
   for (const line of raw) {
-    try { register.push(JSON.parse(line) as RegisterEntry) } catch { registerMalformed++ }
+    try {
+      const parsed: unknown = JSON.parse(line)
+      if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) registerMalformed++
+      else register.push(parsed as RegisterEntry)
+    } catch { registerMalformed++ }
   }
 }
 
@@ -143,9 +147,10 @@ for (const name of artifacts) {
   // 文件面
   const files = walkFiles(dir, { maxSize: 1024 * 1024 })
   let hasLicense = false
-  const netList = Array.isArray(manifest?.net)
-    ? (manifest.net as string[])
-    : (Array.isArray(entry?.net) ? (entry.net as string[]) : [])
+  // BUG-993：外连白名单以受信登记表 register.jsonl 的 entry.net 为唯一权威；不可信 artifact 自报 manifest.net 一律不采信。
+  const netList = Array.isArray(entry?.net)
+    ? entry.net.filter((h): h is string => typeof h === 'string')
+    : []
   const declaredHosts = new Set<string>(netList)
 
   for (const f of files) {
@@ -212,4 +217,9 @@ console.log(`INFO ${GATE} 边界: 包名存在性检查(网络)不在本闸门�
 
 const stats = { target, artifacts: artifacts.length, hits: hits.length, notes: notes.length }
 if (hits.length > 0) process.exit(finish(GATE, VERDICT.VIOLATION, stats, hits.length))
+// BUG-993：register.jsonl 存在无法解析的损坏行时，未违例亦不得 PASS（fail-closed → UNDECIDABLE）。
+if (registerMalformed > 0) {
+  console.log(`GATE ${GATE} verdict=${VERDICT.UNDECIDABLE} hits=0 target=${target} reason=malformed-register count=${registerMalformed}`)
+  process.exit(EXIT.UNDECIDABLE)
+}
 process.exit(finish(GATE, VERDICT.PASS, stats, 0))

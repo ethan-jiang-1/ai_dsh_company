@@ -56,8 +56,9 @@ if (trackedListFile) {
   }
 }
 const trackedOnly = has(flags, 'tracked-only')
-if (trackedOnly && !tracked) {
-  console.log(`GATE ${GATE} verdict=${VERDICT.UNDECIDABLE} hits=0 target=${target} reason=tracked-surface-unknown（需 --tracked-list 或 git 跟踪面）`)
+// BUG-994：空 --tracked-list 会构造 truthy 空 Set 造成真空 PASS；必须连 tracked.size === 0 一并拒为 UNDECIDABLE。
+if (trackedOnly && (!tracked || tracked.size === 0)) {
+  console.log(`GATE ${GATE} verdict=${VERDICT.UNDECIDABLE} hits=0 target=${target} reason=tracked-surface-unknown（需非空 --tracked-list 或 git 跟踪面）`)
   process.exit(EXIT.UNDECIDABLE)
 }
 
@@ -92,9 +93,11 @@ type SurfaceKind = 'fixture' | 'sources' | 'self'
 
 function surfaceOf(p: string): SurfaceKind {
   const abs = path.resolve(p)
+  const relPath = rel(target, abs)
   if (abs.startsWith(FIXTURE_ANCHOR) || abs.startsWith(EVIDENCE_ANCHOR)) return 'fixture'
-  if (FIXTURE_SHAPE_RE.test(abs)) return 'fixture'
-  if (SOURCES_RE.test(abs)) return 'sources'
+  // BUG-994：形态分类只认 --target 内的相对路径，避免目标位于某 *-gates/fixtures/ 祖先目录时被整体误降级为 fixture。
+  if (FIXTURE_SHAPE_RE.test(relPath)) return 'fixture'
+  if (SOURCES_RE.test(relPath)) return 'sources'
   return 'self'
 }
 

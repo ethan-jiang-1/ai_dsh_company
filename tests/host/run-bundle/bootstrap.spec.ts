@@ -671,3 +671,19 @@ describe('BUG-918：workspace 不得位于 DSH_HOME 之内', () => {
     } finally { rmSync(root, { recursive: true, force: true }) }
   })
 })
+
+// 负例留证 2026-12-22：BUG-991 —— validateCompanyHome 遗漏 profiles/skills/attachments/duty-workspace 等 DSH_HOME 权威子目录。
+describe('BUG-991：validateCompanyHome 封禁全部 DSH_HOME 权威子目录', () => {
+  it('BUG-991：profiles / skills / attachments / duty-workspace / logs / cache 均被拒，普通 workspace 仍放行', () => {
+    const root = mkdtempSync(join(tmpdir(), 'bug991-'))
+    try {
+      const home = join(root, 'dsh')
+      for (const sub of ['company', 'storages', 'sessions', 'profiles', 'skills', 'attachments', 'duty-workspace', 'llm-deepseek', 'liveshare', 'logs', 'cache']) {
+        mkdirSync(join(home, sub), { recursive: true })
+        expect(validateCompanyHome(home, join(home, sub)).ok, `should reject DSH_HOME/${sub}`).toBe(false)
+        expect(validateCompanyHome(home, join(home, sub, 'nested')).ok, `should reject DSH_HOME/${sub}/nested`).toBe(false)
+      }
+      expect(validateCompanyHome(home, join(home, 'workspace')).ok).toBe(true)
+    } finally { rmSync(root, { recursive: true, force: true }) }
+  })
+})

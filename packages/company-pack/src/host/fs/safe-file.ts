@@ -21,7 +21,19 @@ export type PlainDirectoryProblem = 'missing' | 'symlink' | 'not-directory' | 'o
 
 
 export function canonicalRealPath(path: string): string {
-  try { return realpathSync.native(path) } catch { return resolve(path) }
+  const abs = resolve(path)
+  try { return realpathSync.native(abs) } catch {
+    // 路径尚不存在时向上找到最近的已存在祖先做 realpath，避免 macOS /var → /private/var 等别名失配。
+    const tail: string[] = []
+    let current = abs
+    while (true) {
+      const parent = dirname(current)
+      if (parent === current) return abs
+      tail.unshift(basename(current))
+      current = parent
+      try { return join(realpathSync.native(current), ...tail) } catch { /* continue walking up */ }
+    }
+  }
 }
 
 export function pathComparisonKey(path: string, platform: string = process.platform): string {
