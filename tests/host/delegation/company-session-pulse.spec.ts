@@ -867,3 +867,31 @@ describe('companySessionPulse projection (W4)', () => {
     expect(() => companySessionPulseDefinition.wire.viewSchema.parse(finalView)).not.toThrow()
   })
 })
+
+// 负例留证 2026-12-22：BUG-936 —— subagent_retry 的 depth-exceeded（attempts:0）是正常 JSON 不是 tool error，
+// 旧 pulse 仍 delegationCount+1 并造 id=callId 的 done 假席位。
+describe('BUG-936：subagent_retry 零尝试不得算委派', () => {
+  it('BUG-936：depth-exceeded（attempts:0）后 delegationCount 不增、无 callId 假席位', () => {
+    let state = companySessionPulseDefinition.init()
+    state = companySessionPulseDefinition.apply(state, {
+      type: 'tool/call',
+      data: { callId: 'c-retry', name: 'subagent_retry' },
+    })
+    state = companySessionPulseDefinition.apply(state, {
+      type: 'tool/result',
+      data: {
+        message: {
+          toolCallId: 'c-retry',
+          isError: false,
+          content: [{ type: 'text', text: JSON.stringify({
+            attempts: 0, childIds: [], stopReason: 'depth-exceeded', exhausted: true, output: '', diagnostic: 'denied',
+          }) }],
+        },
+      },
+    })
+    const view = companySessionPulseDefinition.wire.view(state)
+    expect(view.delegationCount).toBe(0)
+    expect(view.seats ?? []).toEqual([])
+    expect(view.activeDelegations).toBe(0)
+  })
+})

@@ -150,6 +150,17 @@ export function subagentActivationChildId(data: SessionEventDataLike | null | un
 }
 
 /**
+ * BUG-936：`subagent_retry` 的 JSON 结果里 `attempts`（0 = 没起过 child，例如 depth-exceeded）——
+ * 只有 `attempts: 0` 的 structured 结果不是一次委派，pulse 不得计数/造席。非 retry 形返回 null。
+ */
+export function subagentRetryAttempts(data: SessionEventDataLike | null | undefined): number | null {
+  const payload = firstTextJsonRecord(data?.message?.content)
+  if (payload === null) return null
+  if (!Array.isArray(payload.childIds)) return null
+  return typeof payload.attempts === 'number' && Number.isFinite(payload.attempts) ? payload.attempts : null
+}
+
+/**
  * 从 `spawn_teammate` 的 `tool/result` JSON 载荷提取新创建成员标识：
  * 真实 `tool-agent-team` 经 `modelMember()` 剥离内部 `id` 仅输出 `{"member":{"target":"..."}}`（BUG-524），
  * 亦向后兼容旧载荷 `{"member":{"id":"..."}}`。

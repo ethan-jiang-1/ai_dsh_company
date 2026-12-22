@@ -1788,3 +1788,30 @@ describe('BUG-851：编制只认根锚点，子目录诱饵 org.md 不生效', (
     }
   })
 })
+
+// 负例留证 2026-12-22：BUG-937 —— 无 Status 列时，≤24 字的职责格被当状态格：Hiring and finance → CFO 被判空缺。
+describe('BUG-937：无 Status 列时不把短职责格当状态格', () => {
+  const roster = (text: string): string[] => [...parseOrgRosterDirectReports(text)].sort()
+
+  it('BUG-937：Hiring and finance 的 CFO 仍在编；- CFO: owns hiring 也在编', () => {
+    expect(roster('| Position | Count | Responsibility |\n|---|---|---|\n| CFO | 1 | Hiring and finance |')).toEqual(['cfo'])
+    expect(roster('- CFO: owns hiring\n- VP-Eng: staffed')).toEqual(['cfo', 'vp-eng'])
+  })
+
+  it('BUG-937 回归：整格的空缺状态仍判空缺', () => {
+    expect(roster('| Position | Count | Responsibility |\n|---|---|---|\n| CFO | 1 | vacant |')).toEqual([])
+    expect(roster('- CFO: hiring\n- VP-Eng: staffed')).toEqual(['vp-eng'])
+  })
+
+  it('BUG-937：该 org.md 下 CEO 的 cfo 具名委派放行', () => {
+    const ws = mkdtempSync(join(tmpdir(), 'guard-937-'))
+    try {
+      mkdirSync(join(ws, '.dsh-company', 'kb'), { recursive: true })
+      const orgText = '| Position | Count | Responsibility |\n|---|---|---|\n| CFO | 1 | Hiring and finance |\n'
+      const exec = { name: 'cfo', arguments: {}, agent: { ctx: new Context(), session: { header: { cwd: ws } } } }
+      expect(evaluateCompanyComplianceGuard('ceo', exec, { readText: () => orgText, fileExists: () => true })).toBeUndefined()
+    } finally {
+      rmSync(ws, { recursive: true, force: true })
+    }
+  })
+})

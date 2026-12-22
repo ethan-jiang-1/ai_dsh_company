@@ -374,11 +374,25 @@ const ORG_VACANCY_SECTION_RE = new RegExp(
   'i',
 )
 
-/** 短状态格才算状态列（职责长句里的 `none` 不误杀；BUG-681）。 */
-const ORG_STATUS_CELL_MAX = 24
-
-function isShortStatusCell(cell: string): boolean {
-  return cell.trim() !== '' && cell.trim().length <= ORG_STATUS_CELL_MAX && !/[;\uff1b]/.test(cell)
+/** BUG-937：无 Status 表头时，只有**整格就是一个空缺/零计数状态短语**才算状态格；
+ * 不能把 24 字以内的职责短句（`Hiring and finance`）当状态格误杀在编席位。 */
+function isExactVacancyStateText(text: string): boolean {
+  const trimmed = text.trim().replace(/[*_`]/g, '').replace(/[.!。]+$/u, '').trim()
+  if (trimmed === '') return false
+  const candidates = new Set<string>([trimmed])
+  const withoutParens = trimmed.replace(/\([^)]*\)|（[^）]*）/g, ' ').trim()
+  if (withoutParens !== '' && withoutParens !== trimmed) candidates.add(withoutParens)
+  const inner = /^[(（]([^)）]*)[)）]$/.exec(trimmed)?.[1]?.trim() ?? ''
+  if (inner !== '') candidates.add(inner)
+  for (const candidate of candidates) {
+    if (/^0(?:\.0+)?$/.test(candidate)) return true
+    const whole = (re: RegExp): boolean => {
+      const m = re.exec(candidate)
+      return m !== null && m.index === 0 && m[0].length === candidate.length
+    }
+    if (whole(ORG_VACANCY_RE) || whole(ORG_ZERO_COUNT_RE)) return true
+  }
+  return false
 }
 
 const ORG_STATUS_HEADER_RE = /^(?:status|state|seat\s*status|\u72b6\u6001)$/i
@@ -415,10 +429,15 @@ function recordOrgLineRoles(
   // BUG-681：先看括号里的空缺/零编制标记，再清掉辅助括号——不能在判状态前无条件抹掉。
   const parenVacancy = (rest.match(ORG_PAREN_NOTE_RE) ?? []).some(segment => ORG_PAREN_VACANCY_RE.test(segment))
   const statusText = leadOnly ? rest.replace(ORG_PAREN_NOTE_RE, ' ') : rest
+  // BUG-937：列表项看角色之后的状态段是否**整段**是空缺词；`CFO: owns hiring` 不是在编 → 不能因含 hiring 误杀。
+  const leadCut = rest.search(ORG_LEAD_STOP_RE)
+  const leadSuffix = leadCut === -1 ? '' : rest.slice(leadCut + 1).replace(ORG_PAREN_NOTE_RE, ' ')
+  const vacancyState = leadOnly ? isExactVacancyStateText(leadSuffix) : ORG_VACANCY_RE.test(statusText)
+  const zeroState = leadOnly ? isExactVacancyStateText(leadSuffix) : ORG_ZERO_COUNT_RE.test(statusText)
   const isInactive = forceInactive
     || parenVacancy
-    || ORG_VACANCY_RE.test(statusText)
-    || ORG_ZERO_COUNT_RE.test(statusText)
+    || vacancyState
+    || zeroState
   const target = isInactive ? inactive : active
   for (const role of roles) target.add(role)
 }
@@ -516,8 +535,9 @@ export function parseOrgRosterDirectReports(orgText: string | undefined): Readon
       // 不再用 `cells.slice(1, countIdx)` 截断——职级/Band 数字列之后的 vacant/已撤/(0人) 会丢（BUG-681）。
       const statusCells = cells.filter((cell, index) => {
         if (index < identityCols || index === countIdx) return false
-        if (statusIdxs.length > 0 && !statusIdxs.includes(index)) return false
-        return statusIdxs.length > 0 || isShortStatusCell(cell)
+        if (statusIdxs.length > 0) return statusIdxs.includes(index)
+        // BUG-937：无 Status 表头时只认「整格就是空缺状态词」（不是任意 ≤24 字短句）。
+        return isExactVacancyStateText(cell)
       })
       const rowDetails = statusCells.join(' ')
       const rowInactive = count === 0

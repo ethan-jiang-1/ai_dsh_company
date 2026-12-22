@@ -26,6 +26,7 @@ import {
   normalizeSeatRoleId,
   questionReplyCallId,
   subagentActivationChildId,
+  subagentRetryAttempts,
   subagentSettledChildId,
   subagentSettledIsFailure,
   teammateActivationMemberId,
@@ -451,7 +452,10 @@ export const companySessionPulseDefinition = {
         let nextDelegationCount = state.delegationCount
         let nextSeats = state.seats
         let nextCatalogMeta = state.catalogMeta
-        if (hadPendingDelegation && !toolResultIsError(event.data)) {
+        // BUG-936：subagent_retry 的 depth-exceeded（attempts: 0）是正常 JSON 而非 tool error——
+        // 它没起过 child，不得算一次委派，也不得造 callId 假席位。
+        const retryDenied = subagentRetryAttempts(event.data) === 0 && pendingMeta?.toolName === 'subagent_retry'
+        if (hadPendingDelegation && !toolResultIsError(event.data) && !retryDenied) {
           nextDelegationCount += 1
           const rawChildRef = subagentActivationChildId(event.data)
           const catalogLeaf = rawChildRef.includes('/') ? rawChildRef.slice(rawChildRef.lastIndexOf('/') + 1) : rawChildRef
