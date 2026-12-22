@@ -1,11 +1,15 @@
 # fixed_bugs/ · 已修复缺陷卡（L0 热池）
 
-从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 64 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
+从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 68 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
 
 ## L0 热池清单（按编号倒序）
 
 | BUG | 状态 | opened | 标题 |
 |---|---|---|---|
+| [BUG-946](BUG-946-attention-empty-state-still-claims-all-clear-when-follow-stream-errored.md) | 已修 | 2026-12-22 | BUG-946：AttentionTab 流断时仍同时显示空态「暂无待你拍板的事项」——`hasBoundary` 没有 streamError 维度 |
+| [BUG-943](BUG-943-pick-self-seat-session-prefers-cwd-less-row-over-exact-cwd-match.md) | 已修 | 2026-12-22 | BUG-943：`pickSelfSeatSession` 把 cwd 缺失的 self 行与精确匹配行同权、按 `find` 顺序——较新的无 cwd self 会话赢过同 cwd 正确席位，采纳/拒绝重新跨工作区错投 |
+| [BUG-938](BUG-938-attention-source-cwd-arrival-same-key-keeps-stale-cross-workspace.md) | 已修 | 2026-12-22 | BUG-938：`createMergedAttentionObservable`：cwd 从 undefined 变已知但候选集不变时 `syncFromSessions` 提前 return → 跨工作区 live attention 留在角标快照里（最长 15s；refreshMs:0 时永久） |
+| [BUG-931](BUG-931-attention-subagent-view-ownasks-jumpto-wrong-session-after-bug-922.md) | 已修 | 2026-12-22 | BUG-931：子代理主视图：follow 实际跟的是 lead，AttentionTab 却把 ownAsks 的 jumpTo 写成子代理——lead 的挂起审批/问询被错标、点「去处理」跳错会话 |
 | [BUG-929](BUG-929-r5-credentials-gate-read-callee-list-too-narrow.md) | 已修 | 2026-12-22 | BUG-929：R5 凭据门禁只认 5 个 fs 读函数名——`createReadStream` / `fs.promises.open` 读 `.credentials.yaml` 零违规 |
 | [BUG-928](BUG-928-r5-credentials-gate-file-level-literal-early-return.md) | 已修 | 2026-12-22 | BUG-928：R5 凭据门禁的文件级早退：源码里没有完整 `.credentials.yaml` 字面量就整文件 `return []`——拼接/helper 绕过 |
 | [BUG-927](BUG-927-r5-credentials-taint-lost-inside-any-block-with-local-decl.md) | 已修 | 2026-12-22 | BUG-927：R5 凭据 taint 在「含任意局部声明的 block」内整段失效——`shadowed.size === 0` 的全局闸 |

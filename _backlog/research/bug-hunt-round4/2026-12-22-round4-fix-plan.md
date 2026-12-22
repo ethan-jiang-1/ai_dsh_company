@@ -24,7 +24,7 @@ intent: 用户 2026-12-22「你来盘算盘算系统性的修复……set up goa
 | 序 | 批 | 卡 | 共同机制 / 修法 | 状态 |
 |---|---|---|---|---:|
 | 1 | G1 · R5 凭据门禁 fail-open | 926、927、928、929 | 6d18e51c 的 `no-raw-credentials-parse` 按源码名/字面量做文本启发式 → 改干净：符号级别名解析、去 file 早退、修 block shadow 闸、补全 fs 读 callee；四项共享一个判据重做 | 已修 `3afdfbfd` |
-| 2 | G2 · Attention 寻址与投影回咬 | 931、938、943、946 | BUG-922 的待办归属（follow 跟 lead / ownAsks 用 sub）、attention-source 缓存 key 漏 cwd、BUG-905 修的 `pickSelfSeatSession` 精确优先、`hasBoundary` 漏 streamError | 待修 |
+| 2 | G2 · Attention 寻址与投影回咬 | 931、938、943、946 | BUG-922 的待办归属（follow 跟 lead / ownAsks 用 sub）、attention-source 缓存 key 漏 cwd、BUG-905 修的 `pickSelfSeatSession` 精确优先、`hasBoundary` 漏 streamError | 已修 `9455f4f3` |
 | 3 | G3 · 文档判据双投影 | 930、939、940、941、942 | `metaScalarField.problem` 被丢、AC 编号归属、layers 范围过滤、catalog counts 重算、`parseHeader` 行尾锚 | 待修 |
 | 4 | G4 · cultivation 边界 | 934、935 | correct/suggest 缺 500/16000 上限；corrupt `verificationHistory` 被 verify 覆盖 | 待修 |
 | 5 | G5 · delegation pulse / roster | 936、937 | `subagent_retry` 的 depth-exceeded 结构化返回被二次计为委派；org.md 短职责格误当状态格 | 待修 |
@@ -87,3 +87,11 @@ intent: 用户 2026-12-22「你来盘算盘算系统性的修复……set up goa
 - 929：`CREDENTIALS_FS_READ_CALLEES` 补 `createReadStream` / `open` / `openSync` / `read` / `readSync` / `readv` / `readvSync`。
 - 回归：`tests/tools/company-static-audit.spec.ts` 新增 BUG-926..929 四组守卫（含 control），**红 4 failed / 30 passed → 绿 34 passed**；`tests/tools/company-static-audit-edge-cases.spec.ts` 一起 50 passed；`pnpm typecheck` 通过；R5 探针 w1-probe / w1-probe2 / w1-probe3 / lead-probe-r5-callees 由红转绿；`company-static-audit scanned=261 violations=0`。
 - 备注：`pnpm lint` 的 3 个 no-unnecessary-condition 错误来自另一会话未提交的 `checks/lanes/ui-scene.entry.ts`，与本批无关（本批文件 lint 零错）。
+
+### G2 · Attention 寻址与投影回咬（已修，commit `9455f4f3`）
+
+- 931：`AttentionTab.tsx` 的 `ownAsks` 改回 `pendingAsks(events, leadId)`（生产 follow 经 leadOf 归 lead）；同文件 `streamAttention(events, leadId)` 同归属。BUG-922 的测试改成「子代理 history 目标跳子代理」，另加 BUG-931 的 lead 审批 jumpTo=lead-a 流式用例（走 lead 事件流）。
+- 938：`attention-source.ts` 的 scan key 追加 `#cwd:${baseCwd}`（`scanPlanFromSnapshot` 里 `sessionCwdOf(byId, baseId)`），cwd 从 undefined 变已知则 key 变了 → 重扫 → recompute 把跨工作区 live attention 立即过滤。
+- 943：`pickSelfSeatSession` 先 `matches.find(row => row.cwd === primaryCwd)` 精确匹配，无精确才回落 cwd === undefined。
+- 946：`AttentionBoundaries` 加可选 `streamError?: boolean`，`AttentionTab` boundaries 写入 `streamError !== null`，`hasBoundary` 把 `streamError === true` 算边界 → 流断时显示「有限边界」占位而不是「暂无待你拍板」。
+- 验证：三文件命令 **红 4 failed / 70 passed → 绿 74 passed**（`pnpm exec vitest run tests/client/tabs/attention-tab.spec.ts tests/client/wiring/attention-source.spec.ts tests/client/contract/workspace-text.spec.ts`；另 `tests/client/wiring/attention.spec.ts` 一起 133 passed）；`pnpm typecheck` 通过。

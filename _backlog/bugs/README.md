@@ -11,22 +11,18 @@
 | 缺陷卡 | 严重级 | 状态 | 一句话 |
 |---|---|---|---|
 | [BUG-930](BUG-930-delivery-mode-bad-quote-silently-falls-back-to-productized.md) | P1 | 调查中 | meta 标量坏引号被折成未声明：`deliveryMode` 静默回落 productized 跳过交付闸门 |
-| [BUG-931](BUG-931-attention-subagent-view-ownasks-jumpto-wrong-session-after-bug-922.md) | P1 | 调查中 | 子代理主视图：follow 跟 lead，ownAsks 却把 jumpTo 写成子代理 → 点去处理跳错会话 |
 | [BUG-932](BUG-932-hub-notice-outbox-remove-and-attempt-still-dedupkey-only.md) | P2 | 调查中 | outbox 的 remove/attempt 仍只按 dedupKey：同 key 多 hubUrl 时投递 B 成功删掉 A |
 | [BUG-933](BUG-933-duty-shell-queued-consult-abort-not-observed.md) | P2 | 调查中 | DutyShell 排队中的 consult 被 abort 后仍等队头（最长 30min） |
 | [BUG-934](BUG-934-cultivation-correct-suggest-missing-length-limits.md) | P2 | 调查中 | `correct`/`suggest` 缺 500/16000 长度上限，超长期望可 adopt 成 SKILL.md |
 | [BUG-935](BUG-935-cultivation-verify-overwrites-corrupt-verification-history.md) | P2 | 调查中 | `verify` 覆盖 corrupt 的 verificationHistory，损坏告警消失、旧串丢失 |
 | [BUG-936](BUG-936-pulse-counts-subagent-retry-depth-exceeded-as-delegation.md) | P2 | 调查中 | `subagent_retry` depth-exceeded 被记为一次委派并造带 callId 的假席位 |
 | [BUG-937](BUG-937-org-roster-short-responsibility-cell-misread-as-vacancy.md) | P2 | 调查中 | org.md 短职责格被当状态格（Hiring and finance）→ 在编 CFO 判空缺、具名委派被拒 |
-| [BUG-938](BUG-938-attention-source-cwd-arrival-same-key-keeps-stale-cross-workspace.md) | P2 | 调查中 | attention-source：cwd 迟到但 key 不变 → 跨工作区 live attention 留角标（≤15s） |
 | [BUG-939](BUG-939-requirements-check-ac-number-parent-section-mismatch-undetected.md) | P2 | 调查中 | `/req check` 不校验 AC 编号与所在 REQ 小节一致，`/prd check` 判红 |
 | [BUG-940](BUG-940-requirements-check-layers-do-not-scope-indexed-documents.md) | P2 | 调查中 | `layers:` 不约束被索引文档：范围外 SyRS 照进 definitions/counts |
 | [BUG-941](BUG-941-deliverables-catalog-counts-never-validated-or-recomputed.md) | P2 | 调查中 | catalog 的 counts 从不校验/重算：篡改后 entries 未变就永久保留假数 |
 | [BUG-942](BUG-942-requirements-parse-header-closing-delimiter-not-anchored.md) | P2 | 调查中 | `parseHeader` 闭合 `---` 不锚行尾：`---junk` 被 `/req check` 当合法头 |
-| [BUG-943](BUG-943-pick-self-seat-session-prefers-cwd-less-row-over-exact-cwd-match.md) | P2 | 调查中 | `pickSelfSeatSession` 把 cwd 缺失行与精确匹配同权 → 无 cwd 的较新行赢，采纳跨区错投 |
 | [BUG-944](BUG-944-migrate-team-apply-reports-copied-when-destination-exists.md) | P2 | 调查中 | `migrate-team --apply` 目标已存在仍报 applied N；实际 0 个文件被拷 |
 | [BUG-945](BUG-945-filesystem-isinside-treats-dotdot-prefixed-names-as-outside.md) | P2 | 调查中 | `isInside` 的 `startsWith('..')` 把界内 `..notes.md` 判越界，读写删围栏全拒 |
-| [BUG-946](BUG-946-attention-empty-state-still-claims-all-clear-when-follow-stream-errored.md) | P2 | 调查中 | AttentionTab 流断时仍显示空态「暂无待你拍板」（hasBoundary 无 streamError 维） |
 
 > 第四轮（2026-12-22，用户委托只报不修）新立 21 张 BUG-926..946（6 P1 + 15 P2）：见 [bug-hunt-round4 研究计划与实跑记录](../research/bug-hunt-round4/2026-12-22-round4-bug-hunt-plan.md)。
 >
@@ -39,7 +35,7 @@
 | 序 | 组 | 卡 | 共同机制 / 修法 | 状态 |
 |---|---|---|---|---|
 | 1 | G1 R5 凭据门禁 | 926、927、928、929 | R5 static gate 文本启发式：符号别名 / block taint / 文件早退 / callee 名单 | 已修 `3afdfbfd` |
-| 2 | G2 Attention 投影回咬 | 931、938、943、946 | follow 归 lead 但 ownAsks 归 sub / cwd key / pickSelfSeat 精确优先 / streamError 空态 | 待修 |
+| 2 | G2 Attention 投影回咬 | 931、938、943、946 | follow 归 lead 但 ownAsks 归 sub / cwd key / pickSelfSeat 精确优先 / streamError 空态 | 已修 `9455f4f3` |
 | 3 | G3 文档判据双投影 | 930、939、940、941、942 | metaScalarField.problem / AC 编号 / layers / counts / header 锚 | 待修 |
 | 4 | G4 cultivation 边界 | 934、935 | 长度上限 / corrupt verificationHistory | 待修 |
 | 5 | G5 delegation 状态 | 936、937 | subagent_retry 误计 / org 短职责格 | 待修 |

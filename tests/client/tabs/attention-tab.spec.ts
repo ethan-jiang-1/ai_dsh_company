@@ -819,8 +819,8 @@ describe('AttentionTab i18n（空态 / 边界态 / 多源 token 填充态）', (
 })
 
 // 负例留证 2026-12-21：BUG-922 —— subagent 主视图下 AttentionTab 用 leadId 建本会话待办 → 同一条两行 + 去处理跳 lead 根。
-// 负例留证 2026-12-22：BUG-931 —— 复核发现 BUG-922 的修法基于 mock follow（生产 follow 经 leadOf 归 lead）；改回 leadId 后，
-//   lead 事件流里的挂起审批在子代理主视图下仍必须 jumpTo=lead-a（改回前它被错标成 sub-a）。
+// 负例留证 2026-12-22：BUG-931 / BUG-946 —— BUG-922 的修法基于 mock follow（生产 follow 经 leadOf 归 lead）；改回 leadId 后，
+//   lead 事件流里的挂起审批在子代理主视图下仍必须 jumpTo=lead-a（改回前它被错标成 sub-a）；流断时不得显示「暂无待你拍板」空态。
 describe('BUG-922 / BUG-931：subagent 主视图的待办归属', () => {
   it('BUG-922：子代理历史上挂起的待办只显示一行，且「去处理」跳子代理地址', async () => {
     const openSession = vi.fn()

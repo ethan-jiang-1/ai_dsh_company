@@ -1,13 +1,13 @@
 ---
-status: 调查中
+status: 已修
 severity: P2
 opened: 2026-12-22
 ---
 # BUG-943：`pickSelfSeatSession` 把 cwd 缺失的 self 行与精确匹配行同权、按 `find` 顺序——较新的无 cwd self 会话赢过同 cwd 正确席位，采纳/拒绝重新跨工作区错投
 
-> 严重级别：P2（次要）｜发现：2026-12-22｜状态：调查中
+> 严重级别：P2（次要）｜发现：2026-12-22｜状态：已修｜授权：用户 2026-12-22「静默自主推进，直到所有bug全部解决」
 >
-> **留痕**：（本轮用户委托只报不修；修复归档时按章程填 `Note …` / `commit <sha>` / `none — 理由`）
+> **留痕**：commit 9455f4f3
 
 ## 症状
 BUG-905 的修复把 `pickSelfSeatSession` 写成 `matches.find(row => row.cwd === primaryCwd || row.cwd === undefined)`。`sessionSummaryList` 按 updatedAt 倒序（`company-hq.tsx:412-417`），若先出现一行 cwd 缺失的 self 席位（旧摘要/缺字段，它可能更新在前）、后面才有 `cwd === primaryCwd` 的行，则返回无 cwd 行 → `company-hq.tsx:1067` 的 `selfSessionId` 指向别的 workspace 的席位会话 → Bucket 3 的采纳/拒绝（handleSuggestionAdopt/handleSuggestionReject）跨工作区错投（BUG-892 的原始影响）。
@@ -40,3 +40,10 @@ A pickSelfSeatSession = self-new-cwdless
 
 ## 已修判定
 - 上述输入返回 `self-old-samecwd`；无精确 cwd 匹配时仍可回落到 cwd 缺失行（不倒退 BUG-905）。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/client/contract/workspace-text.ts`、`tests/client/contract/workspace-text.spec.ts`
+- 红：临时把 pickSelfSeatSession 回退为 `cwd === primaryCwd || cwd === undefined`后 `pnpm exec vitest run tests/client/tabs/attention-tab.spec.ts tests/client/wiring/attention-source.spec.ts tests/client/contract/workspace-text.spec.ts` → 4 failed / 70 passed（BUG-943 断言红）
+- 绿：接回后 `pnpm exec vitest run tests/client/tabs/attention-tab.spec.ts tests/client/wiring/attention-source.spec.ts tests/client/contract/workspace-text.spec.ts` → 74 passed
+- 提交：commit 9455f4f341739dded38cd269ad06d9864246250b

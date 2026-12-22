@@ -1,13 +1,13 @@
 ---
-status: 调查中
+status: 已修
 severity: P1
 opened: 2026-12-22
 ---
 # BUG-931：子代理主视图：follow 实际跟的是 lead，AttentionTab 却把 ownAsks 的 jumpTo 写成子代理——lead 的挂起审批/问询被错标、点「去处理」跳错会话
 
-> 严重级别：P1（重要）｜发现：2026-12-22｜状态：调查中
+> 严重级别：P1（重要）｜发现：2026-12-22｜状态：已修｜授权：用户 2026-12-22「静默自主推进，直到所有bug全部解决」
 >
-> **留痕**：（本轮用户委托只报不修；修复归档时按章程填 `Note …` / `commit <sha>` / `none — 理由`）
+> **留痕**：commit 9455f4f3
 
 ## 症状
 主视图是子代理会话（`sessionId = sub-a`）时，`AttentionTab` 的 `follow(sessionId)` 经 `createCompanySessionAdapters` 换成 `leadOf(sessionId)` → 收到的是 **lead 会话事件**。BUG-922 的修复把 `ownAsks` 改成 `pendingAsks(events, sessionId)`，于是 lead 的挂起审批/问询的 `jumpTo` 变成子代理，`who` 也用子代理标题；点「去处理」走 `resolveAttentionOpenTarget` 得到 `{parentSessionId:'lead-a', childSessionId:'sub-a'}` → 打开子代理。同文件另一消费者 `streamAttention(events, leadId, 'CEO')` 仍用 leadId，同一条事件流两套归属。BUG-922 的测试自己 mock 了「跟 sub 的 follow」（`tests/client/tabs/attention-tab.spec.ts:842-843`），挡不住生产寻址。
@@ -51,3 +51,10 @@ correct target if jumpTo=lead-a= lead-a
 
 ## 已修判定
 - 子代理主视图下，lead 会话的挂起审批 `jumpTo` 为 lead-a，点「去处理」打开 lead 会话（`resolveAttentionOpenTarget` 不再返回 `{childSessionId:'sub-a'}`）；同一条流 `streamAttention` 的归属一致。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/client/tabs/AttentionTab.tsx`、`tests/client/tabs/attention-tab.spec.ts`
+- 红：临时回退 `ownAsks` 的 leadId→sessionId后 `pnpm exec vitest run tests/client/tabs/attention-tab.spec.ts tests/client/wiring/attention-source.spec.ts tests/client/contract/workspace-text.spec.ts` → 4 failed / 70 passed（BUG-931 断言红）
+- 绿：接回后 `pnpm exec vitest run tests/client/tabs/attention-tab.spec.ts tests/client/wiring/attention-source.spec.ts tests/client/contract/workspace-text.spec.ts` → 74 passed
+- 提交：commit 9455f4f341739dded38cd269ad06d9864246250b

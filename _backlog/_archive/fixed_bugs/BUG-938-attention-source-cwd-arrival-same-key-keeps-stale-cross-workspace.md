@@ -1,13 +1,13 @@
 ---
-status: 调查中
+status: 已修
 severity: P2
 opened: 2026-12-22
 ---
 # BUG-938：`createMergedAttentionObservable`：cwd 从 undefined 变已知但候选集不变时 `syncFromSessions` 提前 return → 跨工作区 live attention 留在角标快照里（最长 15s；refreshMs:0 时永久）
 
-> 严重级别：P2（次要）｜发现：2026-12-22｜状态：调查中
+> 严重级别：P2（次要）｜发现：2026-12-22｜状态：已修｜授权：用户 2026-12-22「静默自主推进，直到所有bug全部解决」
 >
-> **留痕**：（本轮用户委托只报不修；修复归档时按章程填 `Note …` / `commit <sha>` / `none — 理由`）
+> **留痕**：commit 9455f4f3
 
 ## 症状
 `byId.cur` 的 `cwd` 一开始 undefined（会话刚建/清单未加载）、`byId.other` 的 cwd='/ws-other'，attentionRegistry 有一条 other 的 approval。cwd 未知时 `computeMerged` 的 `typeof baseCwd !== 'string'` 分支放行 → 角标含 other。随后 cur.cwd 到达（sessionsList notify → syncFromSessions），但 `scanPlanFromSnapshot` 的 key 只由 `id@revision` + excludedSig 组成，候选集不变 → `plan.key === lastScanKey` 早退 → 不 recompute → 快照仍含 other；只有显式 `refresh()` 才清。`refreshMs:0` 时永久。
@@ -43,3 +43,10 @@ after explicit refresh(), ids: []
 
 ## 已修判定
 - cwd 从 undefined 变 `/ws-cur` 后，`approval:other:apr-other` 立即从 merged ids 中消失（无需显式 refresh）。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/client/contract/attention-source.ts`、`tests/client/wiring/attention-source.spec.ts`
+- 红：临时从 scan key 移除 baseCwd后 `pnpm exec vitest run tests/client/tabs/attention-tab.spec.ts tests/client/wiring/attention-source.spec.ts tests/client/contract/workspace-text.spec.ts` → 4 failed / 70 passed（BUG-938 断言红）
+- 绿：接回后 `pnpm exec vitest run tests/client/tabs/attention-tab.spec.ts tests/client/wiring/attention-source.spec.ts tests/client/contract/workspace-text.spec.ts` → 74 passed
+- 提交：commit 9455f4f341739dded38cd269ad06d9864246250b
