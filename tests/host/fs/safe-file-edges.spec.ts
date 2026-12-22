@@ -116,3 +116,59 @@ describe('safe-file 的写闸与删除边界', () => {
     }
   })
 })
+
+// 负例留证 2026-12-23：BUG-1023 & BUG-1024 —— 别名/大小写下 resolveMutableTargetInside 静默失败；
+//   listPlainTextFilesInside 放行指向盘内其他目录的 symlink dir。
+describe('BUG-1023/1024：别名/大小写写删对齐与 symlink 目录拒枚举', () => {
+  it('BUG-1023：root 与 target 经祖先 symlink 别名（如 macOS /var → /private/var）或大小写不同时，writeTextInside/removeTextInside 与 displayPath 均正确处理', () => {
+    const base = temp('safe-file-alias-')
+    const realBase = join(base, 'Real')
+    const aliasBase = join(base, 'alias')
+    mkdirSync(join(realBase, 'ws'), { recursive: true })
+    symlinkSync(realBase, aliasBase)
+    const rootViaAlias = join(aliasBase, 'ws')
+    const rootReal = join(realBase, 'ws')
+    const target = join(rootReal, 'out.txt')
+    expect(writeTextInside(rootViaAlias, target, 'hi')).toBe(true)
+    expect(readFileSync(target, 'utf8')).toBe('hi')
+    expect(removeTextInside(rootViaAlias, target)).toBe(true)
+    expect(existsSync(target)).toBe(false)
+    if (process.platform === 'darwin' || process.platform === 'win32') {
+      const upperTarget = join(base, 'REAL', 'ws', 'case.txt')
+      expect(writeTextInside(rootReal, upperTarget, 'ok')).toBe(true)
+      expect(readFileSync(join(rootReal, 'case.txt'), 'utf8')).toBe('ok')
+      const link = join(base, 'REAL', 'ws', 'link.md')
+      symlinkSync(join(rootReal, 'case.txt'), link)
+      const unsafe = readFileInsideState(rootReal, link)
+      expect(unsafe.kind).toBe('unsafe')
+      if (unsafe.kind === 'unsafe') {
+        expect(unsafe.reasonZh).toContain('.dsh-company/link.md')
+        expect(unsafe.reasonZh).not.toContain(realBase)
+      }
+      expect(removeTextInside(rootReal, upperTarget)).toBe(true)
+    }
+  })
+
+  it('BUG-1024：dir 自身是指向盘内其他目录的 symlink 时 listPlainTextFilesInside 返回 []', () => {
+    const root = temp('safe-file-symdir-')
+    const other = join(root, 'other')
+    mkdirSync(other)
+    writeFileSync(join(other, 'secret.md'), 'hi')
+    const linkDir = join(root, '.dsh-company')
+    symlinkSync(other, linkDir)
+    expect(listPlainTextFilesInside(root, linkDir)).toEqual([])
+  })
+
+  it('双别名路径仍拦截中间 symlink 目录（B3 盲审加固）', () => {
+    const base = temp('safe-file-dual-alias-')
+    const realBase = join(base, 'real')
+    const alias1 = join(base, 'alias1')
+    const alias2 = join(base, 'alias2')
+    mkdirSync(join(realBase, 'ws', 'sub'), { recursive: true })
+    symlinkSync(realBase, alias1)
+    symlinkSync(realBase, alias2)
+    symlinkSync(join(realBase, 'ws', 'sub'), join(realBase, 'ws', 'link_dir'))
+    expect(writeTextInside(join(alias1, 'ws'), join(alias2, 'ws', 'link_dir', 'file.txt'), 'nope')).toBe(false)
+    expect(existsSync(join(realBase, 'ws', 'sub', 'file.txt'))).toBe(false)
+  })
+})

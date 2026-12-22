@@ -1836,3 +1836,27 @@ describe('BUG-978 & BUG-979：vp-eng 防冒充归一化与 3+ 列花名册解析
       .toEqual(['vp-sales'])
   })
 })
+
+// 负例留证 2026-12-23：BUG-1009 —— matchNormalizedDeliverable 使用 indexOf，被含 .dsh-company/deliverables/ 的祖先目录遮蔽。
+describe('BUG-1009：祖先目录含 .dsh-company/deliverables/ 时仍拦截内层 final.md 与缺 MRD 的 drafts/prd.md', () => {
+  it('BUG-1009：祖先路径含 deliverables/archive/ws/ 时，非 CEO 写内层 final.md 与缺 MRD 的 prd.md 均被拒', () => {
+    const root = mkdtempSync(join(tmpdir(), 'guard-1009-'))
+    const ws = join(root, '.dsh-company', 'deliverables', 'archive', 'ws')
+    try {
+      mkdirSync(join(ws, '.dsh-company', 'deliverables', 'm1', 'drafts'), { recursive: true })
+      const agent = { ctx: new Context(), session: { header: { cwd: ws } } }
+      expect(evaluateCompanyComplianceGuard('cmo', {
+        name: 'write',
+        arguments: { file_path: join(ws, '.dsh-company', 'deliverables', 'm1', 'final.md'), content: '# f' },
+        agent,
+      }, { fileExists: () => false })).toContain('exclusively to CEO')
+      expect(evaluateCompanyComplianceGuard('vp-eng', {
+        name: 'write',
+        arguments: { file_path: join(ws, '.dsh-company', 'deliverables', 'm1', 'drafts', 'prd.md'), content: '# p' },
+        agent,
+      }, { fileExists: () => false })).toContain('mrd.md')
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+})

@@ -8,10 +8,10 @@
  * 导出不是第二权威；下次导出覆盖；恢复先恢复 home 权威，再由 host 重新导出。
  * 失败只 warn（不能连累 boot / present）。
  */
-import { cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { assertCompanyWritesAllowed } from '../run-bundle/write-gate.ts'
-import { plainDirectoryProblem } from '../fs/safe-file.ts'
+import { plainDirectoryProblem, plainFileProblem } from '../fs/safe-file.ts'
 import { targetWorkspaceWriteBlockReason } from '../run-bundle/bundle-manifest.ts'
 import { ensureCompanyRoot, readCompanyText } from '../run-bundle/company-root.ts'
 import { randomUUID } from 'node:crypto'
@@ -83,6 +83,32 @@ export function swapDirWithBackup(
  * @param options.ledger - 账本读取面；缺席时只导方法层。
  * @param options.now - 时钟（测试）。
  */
+/** Recursively reject any symlink entry inside an existing exports/methods directory (BUG-1029). */
+function hasSymlinkDescendant(dir: string): boolean {
+  let entries
+  try {
+    entries = readdirSync(dir, { withFileTypes: true })
+  } catch {
+    return true
+  }
+  for (const entry of entries) {
+    const child = join(dir, entry.name)
+    let info
+    try {
+      info = lstatSync(child)
+    } catch {
+      return true
+    }
+    if (info.isSymbolicLink()) return true
+    if (info.isDirectory()) {
+      if (hasSymlinkDescendant(child)) return true
+      continue
+    }
+    if (!info.isFile()) return true
+  }
+  return false
+}
+
 export function exportGovernance(options: {
   readonly dshHome: string
   readonly workspace: string
@@ -122,19 +148,32 @@ export function exportGovernance(options: {
     writeFileSync(join(staging, 'README.md'), EXPORT_README)
 
     const methodsSource = join(options.dshHome, 'company/methods')
+    const oldMethods = join(exportRoot, 'methods')
     if (existsSync(methodsSource)) {
       cpSync(methodsSource, join(staging, 'methods'), { recursive: true, dereference: false })
       methods = true
-    } else if (existsSync(join(exportRoot, 'methods'))) {
-      // 本次没有权威 methods（home 未建/暂不可读）：整目录替换不能因此删掉上一份可用快照（BUG-114）。
-      cpSync(join(exportRoot, 'methods'), join(staging, 'methods'), { recursive: true, dereference: false })
-      warnings.push('methods 源不可用，沿用上次导出快照')
+    } else {
+      const oldMethodsProblem = plainDirectoryProblem(root, oldMethods)
+      if (oldMethodsProblem === null && !hasSymlinkDescendant(oldMethods)) {
+        // 本次没有权威 methods（home 未建/暂不可读）：整目录替换不能因此删掉上一份可用快照（BUG-114）。
+        cpSync(oldMethods, join(staging, 'methods'), { recursive: true, dereference: false })
+        warnings.push('methods 源不可用，沿用上次导出快照')
+      } else if (oldMethodsProblem !== 'missing') {
+        warnings.push(`exports/methods has unsafe path (${oldMethodsProblem ?? 'symlink'}); carryover skipped`)
+      }
+    }
+
+    const oldLedgerPath = join(exportRoot, 'ledger.json')
+    const oldLedgerProblem = plainFileProblem(root, oldLedgerPath)
+    if (oldLedgerProblem !== null && oldLedgerProblem !== 'missing') {
+      warnings.push(`exports/ledger.json has unsafe path (${oldLedgerProblem}); read and carryover skipped`)
     }
 
     /** 把上一份可用快照带进 staging（整目录替换不能因「本次没有源」而删数据；BUG-377）。 */
     const carryOldLedger = (): boolean => {
+      if (oldLedgerProblem !== null) return false
       try {
-        cpSync(join(exportRoot, 'ledger.json'), join(staging, 'ledger.json'))
+        cpSync(oldLedgerPath, join(staging, 'ledger.json'), { dereference: false })
         return true
       } catch { return false }
     }
@@ -145,12 +184,16 @@ export function exportGovernance(options: {
       const state = options.ledger.read()
       if (state.status === 'ok') {
         // 幂等：与上一份导出内容相同就不重写，避免 exportedAt 把「二启零变更」打红。
+        let oldLedgerRaw: string | undefined
         let unchanged = false
-        try {
-          const existing = JSON.parse(readFileSync(join(exportRoot, 'ledger.json'), 'utf8')) as { ledger?: unknown; source?: unknown }
-          unchanged = existing.source === options.ledger.kind
-            && JSON.stringify(existing.ledger) === JSON.stringify(state.ledger)
-        } catch { /* intentional-fallback: 不存在或坏文件则重写 */ }
+        if (oldLedgerProblem === null) {
+          try {
+            oldLedgerRaw = readFileSync(oldLedgerPath, 'utf8')
+            const existing = JSON.parse(oldLedgerRaw) as { ledger?: unknown; source?: unknown }
+            unchanged = existing.source === options.ledger.kind
+              && JSON.stringify(existing.ledger) === JSON.stringify(state.ledger)
+          } catch { /* intentional-fallback: 不存在或坏文件则重写 */ }
+        }
         if (!unchanged) {
           writeFileSync(join(staging, 'ledger.json'), `${JSON.stringify({
             schema: 1,
@@ -158,9 +201,9 @@ export function exportGovernance(options: {
             source: options.ledger.kind,
             ledger: state.ledger satisfies PresentedLedger,
           }, null, 2)}\n`)
-        } else {
-          // 内容不变：把旧 ledger 复制进新快照，保持字节一致。
-          try { cpSync(join(exportRoot, 'ledger.json'), join(staging, 'ledger.json')) } catch { /* intentional-fallback: 旧件不可读则跳过 */ }
+        } else if (oldLedgerRaw !== undefined) {
+          // 内容不变：把已读旧 ledger 写入新快照，保持字节一致且避免二次 TOCTOU 读取。
+          writeFileSync(join(staging, 'ledger.json'), oldLedgerRaw)
         }
         ledger = true
       } else if (state.status === 'corrupt' || state.status === 'unsupported') {

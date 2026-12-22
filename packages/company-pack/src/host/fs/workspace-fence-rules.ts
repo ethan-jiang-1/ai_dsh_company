@@ -66,6 +66,28 @@ const PLAYWRIGHT_MCP_DOWNLOAD_CAPABLE_TOOLS: ReadonlySet<string> = new Set([
   'mcp__playwright-mcp__browser_drag',
 ])
 
+/**
+ * 提取归一化路径中每一处段对齐的 `.dsh-company/deliverables/` 之后的路径段列表（小写）。
+ * 既避免 `indexOf` 被祖先目录遮蔽（BUG-997/1009），也避免 `lastIndexOf` 被末尾诱饵遮蔽（BUG-999）。
+ */
+export function collectDeliverableSegments(normalizedPath: string): readonly (readonly string[])[] {
+  const norm = canonicalizeGuardToken(normalizedPath).replaceAll('\\', '/').replace(/\/+/g, '/').toLowerCase()
+  const marker = `${RUN_BUNDLE_PATHS.deliverables.toLowerCase()}/`
+  const matches: string[][] = []
+  let from = 0
+  while (from <= norm.length - marker.length) {
+    const idx = norm.indexOf(marker, from)
+    if (idx === -1) break
+    if (idx === 0 || norm[idx - 1] === '/') {
+      const rest = norm.slice(idx + marker.length)
+      const parts = rest.split('/').filter(Boolean)
+      if (parts.length > 0) matches.push(parts)
+    }
+    from = idx + marker.length
+  }
+  return matches
+}
+
 /** 共享判据：判定 `deliverables/<slug>/...` 路径段是否把 `final.md` 或 `drafts/<file>.md` 当父目录占位（BUG-802）。 */
 export function isDeliverableFileSquat(parts: readonly string[]): { readonly finalAsDir: boolean; readonly draftAsDir: boolean } {
   const leaf = (parts[1] ?? '').toLowerCase()
@@ -367,12 +389,8 @@ export function hostOwnedWorkspaceWrite(anchorRoot: string, target: string): str
   if (HOST_OWNED_WRITE_DIRS.some(dir => lower === dir || lower.startsWith(`${dir}/`) || lower.includes(`/${dir}/`) || lower.endsWith(`/${dir}`))) {
     return `"${normalized}" is human-owned (.dsh-company/overrides/ is written by the human operator). Company roles must not modify overrides.`
   }
-  const deliverableMarker = `${RUN_BUNDLE_PATHS.deliverables.toLowerCase()}/`
-  // BUG-997：使用 lastIndexOf 检查最内层 deliverables/ 段，防止外层同名目录遮蔽内层 signoffs/final.md。
-  const deliverableIdx = lower.lastIndexOf(deliverableMarker)
-  if (deliverableIdx !== -1) {
-    const rest = lower.slice(deliverableIdx + deliverableMarker.length)
-    const parts = rest.split('/').filter(Boolean)
+  // BUG-997 / BUG-999：遍历全部段对齐的 deliverables/ 出现位置，既防祖先遮蔽也防末尾诱饵遮蔽外层受保护段。
+  for (const parts of collectDeliverableSegments(normalized)) {
     if ((parts[1] ?? '') === 'signoffs') {
       return `"${normalized}" is host-owned: signoff records are written only by the approval tool.`
     }

@@ -87,7 +87,25 @@ function hasSymlinkBetween(root: string, target: string): boolean {
       base = realRoot
       tailStart = realRootParts.length
     } else {
-      return false
+      // Dual-alias: root=/alias1/ws and target=/alias2/ws/link_dir/file.txt. Find the prefix matching realRoot.
+      const absTarget = isAbsolute(target) ? target : resolve(target)
+      const normKey = (p: string): string => (fold ? p.toLowerCase() : p)
+      let prefix = parse(absTarget).root
+      let matchedStart = -1
+      for (let i = 0; i < targetParts.length; i += 1) {
+        const part = targetParts[i] ?? ''
+        if (part === '..') prefix = dirname(prefix)
+        else if (part !== '' && part !== '.') prefix = join(prefix, part)
+        try {
+          if (normKey(realpathSync.native(prefix)) === normKey(realRoot)) {
+            base = prefix
+            matchedStart = i + 1
+            break
+          }
+        } catch { /* intentional-fallback: continue walking prefix */ }
+      }
+      if (matchedStart === -1) return false
+      tailStart = matchedStart
     }
   }
   const tail = targetParts.slice(tailStart)
@@ -161,9 +179,20 @@ export type CompanySafeRead =
  * @returns 不含主机前缀的展示串。
  */
 function displayPath(root: string, path: string): string {
-  const prefix = root.endsWith(sep) ? root : `${root}${sep}`
-  if (path.startsWith(prefix)) return `.dsh-company/${path.slice(prefix.length)}`
-  return basename(path)
+  // BUG-1023：只解引用父目录做别名与大小写折叠对齐，保留目标自身文件名（不把 symlink 名替换为目标名）。
+  const rootReal = canonicalRealPath(root)
+  const name = basename(path)
+  const candidate = join(canonicalRealPath(dirname(path)), name)
+  const fold = isCaseInsensitivePlatform()
+  const relKey = relative(fold ? rootReal.toLowerCase() : rootReal, fold ? candidate.toLowerCase() : candidate)
+  if (relKey === '') return '.dsh-company'
+  if (!isRelativeEscape(relKey) && !isAbsolute(relKey)) {
+    const rootSegs = splitPathSegments(rootReal.slice(parse(rootReal).root.length), process.platform)
+    const candSegs = splitPathSegments(candidate.slice(parse(candidate).root.length), process.platform)
+    const tail = candSegs.slice(rootSegs.length).join('/')
+    return `.dsh-company/${tail || relKey.split(sep).join('/')}`
+  }
+  return name
 }
 
 /** 读取普通文件并保留 missing 与 unsafe（symlink/非普通文件/越界）区分（BUG-512/BUG-513）。 */
@@ -217,8 +246,10 @@ export interface PlainTextFile {
 
 /** List regular, non-symlink text files under a directory; paths are root-relative POSIX paths. */
 export function listPlainTextFilesInside(root: string, dir: string): readonly PlainTextFile[] {
-  if (!isInside(root, dir)) return []
-  if (hasSymlinkBetween(root, dir)) return []
+  // BUG-1024：dir 自身也必须是 root 内的普通非软链目录，拒绝指向盘内其他目录的 symlink 目录。
+  if (plainDirectoryProblem(root, dir) !== null) return []
+  const rootReal = canonicalRealPath(root)
+  const dirReal = canonicalRealPath(dir)
   const out: PlainTextFile[] = []
   const walk = (path: string): void => {
     let entries
@@ -232,10 +263,10 @@ export function listPlainTextFilesInside(root: string, dir: string): readonly Pl
       if (!info.isFile()) continue
       let text: string
       try { text = readFileSync(child, 'utf8') } catch { continue }
-      out.push({ path: relative(root, child).split(sep).join('/'), text, mtimeMs: info.mtimeMs })
+      out.push({ path: relative(rootReal, child).split(sep).join('/'), text, mtimeMs: info.mtimeMs })
     }
   }
-  walk(dir)
+  walk(dirReal)
   return out
 }
 
@@ -255,7 +286,8 @@ function isTargetWorkspaceManifestBlocked(root: string): boolean {
 
 function resolveMutableTargetInside(root: string, path: string): string | null {
   if (companyWriteBlockReason() !== null || isTargetWorkspaceManifestBlocked(root)) return null
-  const rel = relative(resolve(root), resolve(path))
+  // BUG-1023：与 isInside / hasSymlinkBetween 对齐，使用 canonicalRealPath 与平台大小写折叠比较。
+  const rel = relative(pathComparisonKey(root), pathComparisonKey(path))
   if (rel === '' || isRelativeEscape(rel) || isAbsolute(rel)) return null
   if (hasSymlinkBetween(root, path)) return null
   return resolve(path)

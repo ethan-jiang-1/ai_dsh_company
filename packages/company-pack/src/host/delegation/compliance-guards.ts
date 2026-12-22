@@ -26,6 +26,7 @@ import { resolvePhysicalPath } from '../run-bundle/paths.ts'
 import { resolveCompanySessionRoot } from '../workspace/session-company-root.ts'
 import { readFileInsideState } from '../fs/safe-file.ts'
 import {
+  collectDeliverableSegments,
   extractApplyPatchPaths,
   fencedPathsOf,
   isDeliverableFileSquat,
@@ -243,26 +244,25 @@ interface ParsedDeliverableTarget {
   readonly absPath: string | undefined
 }
 
-function matchNormalizedDeliverable(normPath: string, absPath: string | undefined): ParsedDeliverableTarget | undefined {
-  const norm = canonicalizeGuardToken(normPath).replaceAll('\\', '/').replace(/\/+/g, '/')
-  const marker = `${RUN_BUNDLE_PATHS.deliverables.toLowerCase()}/`
-  const idx = norm.toLowerCase().indexOf(marker)
-  if (idx === -1) return undefined
-  const rest = norm.slice(idx + marker.length)
-  const parts = rest.split('/').filter(Boolean)
-  if (parts.length < 2) return undefined
-  const slug = parts[0] as string
-  const leaf = (parts[1] ?? '').toLowerCase()
-  // BUG-802：仅拒绝以 final.md 或 drafts/<file>.md 为父目录的占位写入（不误伤 drafts/sources/ 等合法子目录）。
-  const squat = isDeliverableFileSquat(parts)
-  const isFinal = parts.length >= 2 && leaf === 'final.md'
-  const draftFile = leaf === 'drafts' && (parts.length === 3 || squat.draftAsDir)
-    ? (parts[2] as string).toLowerCase()
-    : undefined
-  return { slug, isFinal, finalAsDir: squat.finalAsDir, draftFile, draftAsDir: squat.draftAsDir, absPath }
+function matchNormalizedDeliverables(normPath: string, absPath: string | undefined): readonly ParsedDeliverableTarget[] {
+  // BUG-1009：复用围栏的段对齐全量扫描，既防祖先目录含 deliverables/ 遮蔽内层，也防末尾诱饵遮蔽外层。
+  const matches: ParsedDeliverableTarget[] = []
+  for (const parts of collectDeliverableSegments(normPath)) {
+    if (parts.length < 2) continue
+    const slug = parts[0] as string
+    const leaf = (parts[1] ?? '').toLowerCase()
+    // BUG-802：仅拒绝以 final.md 或 drafts/<file>.md 为父目录的占位写入（不误伤 drafts/sources/ 等合法子目录）。
+    const squat = isDeliverableFileSquat(parts)
+    const isFinal = parts.length >= 2 && leaf === 'final.md'
+    const draftFile = leaf === 'drafts' && (parts.length === 3 || squat.draftAsDir)
+      ? (parts[2] as string).toLowerCase()
+      : undefined
+    matches.push({ slug, isFinal, finalAsDir: squat.finalAsDir, draftFile, draftAsDir: squat.draftAsDir, absPath })
+  }
+  return matches
 }
 
-function parseDeliverableTarget(rawPath: string, cwd: string | undefined): ParsedDeliverableTarget | undefined {
+function parseDeliverableTargets(rawPath: string, cwd: string | undefined): readonly ParsedDeliverableTarget[] {
   let absPath: string | undefined
   if (isAbsolute(rawPath)) absPath = resolve(rawPath)
   else if (typeof cwd === 'string' && cwd.trim() !== '') absPath = resolve(cwd, rawPath)
@@ -271,14 +271,14 @@ function parseDeliverableTarget(rawPath: string, cwd: string | undefined): Parse
   if (absPath !== undefined) {
     const physical = resolvePhysicalPath(rawPath, cwd ?? absPath)
     if (physical !== absPath) {
-      const physMatch = matchNormalizedDeliverable(physical, physical)
-      if (physMatch !== undefined) return physMatch
+      const physMatches = matchNormalizedDeliverables(physical, physical)
+      if (physMatches.length > 0) return physMatches
     }
-    return matchNormalizedDeliverable(absPath, absPath)
+    return matchNormalizedDeliverables(absPath, absPath)
   }
 
   // Lexical `.` / `..` normalization prevents traversal bypasses such as `drafts/../final.md` or `./final.md`
-  return matchNormalizedDeliverable(posix.normalize(rawPath.replaceAll('\\', '/')), undefined)
+  return matchNormalizedDeliverables(posix.normalize(rawPath.replaceAll('\\', '/')), undefined)
 }
 
 const orgRoleTokenRe = (words: readonly string[]): RegExp =>
@@ -602,36 +602,35 @@ export function evaluateCompanyComplianceGuard(
       ? extractWritePaths(exec.name, exec.arguments)
       : fencedPathsOf(exec.name, exec.arguments)
     for (const rawPath of rawPaths) {
-      const target = parseDeliverableTarget(rawPath, cwd)
-      if (target === undefined) continue
-
-      if (target.finalAsDir) {
-        return `Blocked directory squatting under deliverable file "final.md" for "${target.slug}".`
-      }
-      if (target.draftAsDir && target.draftFile !== undefined) {
-        return `Blocked directory squatting under deliverable file "drafts/${target.draftFile}" for "${target.slug}".`
-      }
-
-      if (target.isFinal && effectiveRole !== 'ceo') {
-        return `Deliverable "final.md" belongs exclusively to CEO; preset "${effectiveRole}" must write under "drafts/" instead.`
-      }
-
-      if (target.draftFile !== undefined) {
-        const owner = draftOwnerOf(target.draftFile)
-        const knownActor = COMPANY_ROLE_SET.has(effectiveRole) || isSupportPreset(effectiveRole)
-        if (owner !== undefined && knownActor) {
-          const permittedProducer = target.draftFile === 'prd.md' && effectiveRole === 'quality-loop-producer'
-          if (effectiveRole !== owner && !permittedProducer) {
-            return `Ghostwriting blocked: "drafts/${target.draftFile}" belongs to "${owner}", not "${effectiveRole}". Delegate to "${owner}" instead.`
-          }
+      for (const target of parseDeliverableTargets(rawPath, cwd)) {
+        if (target.finalAsDir) {
+          return `Blocked directory squatting under deliverable file "final.md" for "${target.slug}".`
         }
-        if (target.draftFile === 'prd.md') {
-          if (target.absPath === undefined) {
-            return `Blocked "drafts/prd.md" for "${target.slug}": missing agent session cwd; cannot verify upstream "drafts/mrd.md".`
+        if (target.draftAsDir && target.draftFile !== undefined) {
+          return `Blocked directory squatting under deliverable file "drafts/${target.draftFile}" for "${target.slug}".`
+        }
+
+        if (target.isFinal && effectiveRole !== 'ceo') {
+          return `Deliverable "final.md" belongs exclusively to CEO; preset "${effectiveRole}" must write under "drafts/" instead.`
+        }
+
+        if (target.draftFile !== undefined) {
+          const owner = draftOwnerOf(target.draftFile)
+          const knownActor = COMPANY_ROLE_SET.has(effectiveRole) || isSupportPreset(effectiveRole)
+          if (owner !== undefined && knownActor) {
+            const permittedProducer = target.draftFile === 'prd.md' && effectiveRole === 'quality-loop-producer'
+            if (effectiveRole !== owner && !permittedProducer) {
+              return `Ghostwriting blocked: "drafts/${target.draftFile}" belongs to "${owner}", not "${effectiveRole}". Delegate to "${owner}" instead.`
+            }
           }
-          const mrdPath = join(dirname(target.absPath), 'mrd.md')
-          if (!mrdExists(mrdPath)) {
-            return `Blocked "drafts/prd.md" for "${target.slug}": upstream "drafts/mrd.md" does not exist yet. Route CMO to author MRD before writing PRD.`
+          if (target.draftFile === 'prd.md') {
+            if (target.absPath === undefined) {
+              return `Blocked "drafts/prd.md" for "${target.slug}": missing agent session cwd; cannot verify upstream "drafts/mrd.md".`
+            }
+            const mrdPath = join(dirname(target.absPath), 'mrd.md')
+            if (!mrdExists(mrdPath)) {
+              return `Blocked "drafts/prd.md" for "${target.slug}": upstream "drafts/mrd.md" does not exist yet. Route CMO to author MRD before writing PRD.`
+            }
           }
         }
       }

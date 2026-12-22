@@ -186,3 +186,30 @@ describe('exports 软链隔离（BUG-827）', () => {
     }
   })
 })
+
+// 负例留证 2026-12-23：BUG-1029 —— exportGovernance 仅检查 exportRoot 自身，子路径 exports/ledger.json
+//   或 exports/methods（含其内部文件）为软链时仍读取外部内容并跨次保留进新导出。
+describe('exports 子路径软链隔离（BUG-1029）', () => {
+  it('BUG-1029：exports/ledger.json 或 exports/methods 为软链时拒绝读取并告警，不跨次保留软链', () => {
+    const { home, ws, cleanup } = make()
+    const ext = mkdtempSync(join(tmpdir(), 'gov-exp-child-'))
+    try {
+      mkdirSync(join(ws, '.dsh-company/exports'), { recursive: true })
+      mkdirSync(join(ext, 'methods/ceo'), { recursive: true })
+      writeFileSync(join(ext, 'methods/ceo/leak.md'), 'EXTERNAL-METHOD')
+      writeFileSync(join(ext, 'ledger.json'), JSON.stringify({ schema: 1, source: 'domain', ledger: LEDGER }))
+      symlinkSync(join(ext, 'ledger.json'), join(ws, '.dsh-company/exports/ledger.json'))
+      symlinkSync(join(ext, 'methods'), join(ws, '.dsh-company/exports/methods'))
+      rmSync(join(home, 'company/methods'), { recursive: true, force: true })
+      const ok = { kind: 'domain' as const, read: (): PresentedLedgerState => ({ status: 'ok', path: 'x', ledger: LEDGER }) }
+      const result = exportGovernance({ dshHome: home, workspace: ws, ledger: ok })
+      expect(result.warnings.join('\n')).toMatch(/symlink|软链/i)
+      expect(existsSync(join(ws, '.dsh-company/exports/methods'))).toBe(false)
+      // 新导出的 ledger.json 必须是普通文件而非保留下来的软链
+      expect(lstatSync(join(ws, '.dsh-company/exports/ledger.json')).isSymbolicLink()).toBe(false)
+    } finally {
+      cleanup()
+      rmSync(ext, { recursive: true, force: true })
+    }
+  })
+})

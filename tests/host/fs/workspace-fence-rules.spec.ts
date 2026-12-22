@@ -536,3 +536,14 @@ describe('BUG-997：hostOwnedWorkspaceWrite 统一大小写并检查最内层 de
     }
   })
 })
+
+// 负例留证 2026-12-23：BUG-999 —— lastIndexOf 被末尾诱饵 deliverables/ 遮蔽，放行外层 signoffs/、final.md/ 与 drafts/*.md/ 占位。
+describe('BUG-999：hostOwnedWorkspaceWrite 全段扫描 deliverables/', () => {
+  it('BUG-999：末尾诱饵 .dsh-company/deliverables/decoy/ 不得遮蔽外层 signoffs/ 或 final.md/ 或 drafts/mrd.md/', () => {
+    expect(hostOwnedWorkspaceWrite('/ws', '/ws/.dsh-company/deliverables/deal1/signoffs/.dsh-company/deliverables/decoy/evil.md')).toBeDefined()
+    expect(hostOwnedWorkspaceWrite('/ws', '/ws/.dsh-company/deliverables/deal1/final.md/.dsh-company/deliverables/decoy/evil.md')).toBeDefined()
+    expect(hostOwnedWorkspaceWrite('/ws', '/ws/.dsh-company/deliverables/deal1/drafts/mrd.md/.dsh-company/deliverables/decoy/evil.md')).toBeDefined()
+    // 仍保留外层同名目录不遮蔽内层受保护段的 BUG-997 正例
+    expect(hostOwnedWorkspaceWrite('/ws', '/ws/.dsh-company/deliverables/foo/.dsh-company/deliverables/bar/signoffs/ceo.md')).toBeDefined()
+  })
+})
