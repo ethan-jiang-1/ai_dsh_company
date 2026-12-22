@@ -35,7 +35,7 @@ export const SESSION_HQ_MENU_ID = 'dsh-company-pack/session-hq' as const
 export const SESSION_CULTIVATE_MENU_ID = 'dsh-company-pack/session-cultivate' as const
 
 function asRoleId(raw: unknown): RoleId | null {
-  return typeof raw === 'string' && raw in ROLE_COPY ? (raw as RoleId) : null
+  return typeof raw === 'string' && Object.hasOwn(ROLE_COPY, raw) ? (raw as RoleId) : null
 }
 
 export interface SessionPulseInjected {

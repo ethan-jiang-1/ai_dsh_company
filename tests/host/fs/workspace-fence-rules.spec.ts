@@ -526,3 +526,13 @@ describe('BUG-945：界内 .. 前缀名字 fenceVerdict allow', () => {
     expect(fenceVerdict({ ...base, tool: 'read', args: { file_path: join(ws, '..', 'outside.md') } }).kind).toBe('deny')
   })
 })
+
+// 负例留证 2026-12-22：BUG-997 —— hostOwnedWorkspaceWrite 区分大小写且仅检首个 deliverables/，放行重复 deliverables/ 下的 signoffs/ceo.md。
+describe('BUG-997：hostOwnedWorkspaceWrite 统一大小写并检查最内层 deliverables/', () => {
+  it('BUG-997：重复 deliverables/ 路径与大小写差异均被识别为 host-owned', () => {
+    expect(hostOwnedWorkspaceWrite('/ws', '/ws/.dsh-company/deliverables/foo/.dsh-company/deliverables/bar/signoffs/ceo.md')).toBeDefined()
+    if (process.platform === 'darwin' || process.platform === 'win32') {
+      expect(hostOwnedWorkspaceWrite('/nonexistent/Foo', '/nonexistent/foo/.dsh-company/bundle.json')).toBeDefined()
+    }
+  })
+})

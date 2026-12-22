@@ -2194,7 +2194,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                             <div className={cx(s['wk-hq-list'])}>
                               {formalSessionEntries.entries.map(({ item, stage }) => {
                                 const presetRaw = projectionsOpt?.[item.id]?.values?.agentPreset ?? item.projectionValues?.agentPreset
-                                const rolePreset = typeof presetRaw === 'string' && presetRaw in ROLE_MARK ? presetRaw : null
+                                const rolePreset = typeof presetRaw === 'string' && Object.hasOwn(ROLE_MARK, presetRaw) ? presetRaw : null
                                 // BUG-410：严格对齐上游 SessionSummary（title 为持久化标题，displayTitle 兜底目录名/sessionId）与 tree.ts
                                 const wsLabel = workspaceLabelOf(item.cwd)
                                 const isPlaceholderDisplay = (candidate: string | undefined): boolean =>

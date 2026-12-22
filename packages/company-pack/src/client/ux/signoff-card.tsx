@@ -148,7 +148,7 @@ export function SignoffToolView({ block, t }: ToolCallViewProps & { readonly t: 
   const stances = parseStancesArg(args)
   const state = cardStateOf(block)
   const parsedResult = parseDecisionResult(resultTextOf(block))
-  const decisionMeta = parsedResult !== null && parsedResult.decision in DECISION_TAG
+  const decisionMeta = parsedResult !== null && Object.hasOwn(DECISION_TAG, parsedResult.decision)
     ? DECISION_TAG[parsedResult.decision]
     : undefined
   const fallbackTag = STATE_FALLBACK_TAG[state]

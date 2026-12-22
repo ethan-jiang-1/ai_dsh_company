@@ -30,7 +30,17 @@ export function parseCompanyMotionAddress(address: string): { readonly sessionId
   try {
     const sessionId = decodeURIComponent(rest.slice(0, slash))
     const slug = decodeURIComponent(rest.slice(slash + 1))
-    if (sessionId.trim() === '' || slug.trim() === '' || slug.includes('/')) return null
+    // BUG-987：拒绝 . / .. / / / \ / 控制字符 / 前导 --，防止 motion URI 越界探测 .dsh-company/。
+    if (
+      sessionId.trim() === ''
+      || slug.trim() === ''
+      || slug === '.'
+      || slug === '..'
+      || slug.includes('/')
+      || slug.includes('\\')
+      || slug.startsWith('--')
+      || /[\u0000-\u001f\u007f]/.test(slug)
+    ) return null
     return { sessionId: sessionId as SessionId, slug }
   } catch {
     return null

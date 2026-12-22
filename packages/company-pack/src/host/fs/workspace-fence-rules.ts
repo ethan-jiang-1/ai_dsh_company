@@ -26,7 +26,7 @@ import { isRecord } from '../../lib/shared/guards.ts'
 import { isRelativeEscape, canonicalizeGuardToken, hasInvisibleOrBidiChars, splitPathSegments } from '../../lib/shared/path-sanitize.ts'
 import { RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
 import { resolvePhysicalPath } from '../run-bundle/paths.ts'
-import { isInside } from './safe-file.ts'
+import { isInside, pathComparisonKey } from './safe-file.ts'
 
 /** 受围栏约束的单路径/多别名工具名 → 取路径的参数键列表（收集全部非空别名，防单键短路遮蔽）。 */
 const FENCED_TOOL_KEYS: Readonly<Record<string, readonly ('file_path' | 'path' | 'filePath' | 'cd')[]>> = {
@@ -342,7 +342,8 @@ export function fencedPathsOf(tool: string, args: unknown): readonly string[] {
  * 只回答「这个相对路径归谁」，不判 anchor 边界（调用方先判界内）。
  */
 export function hostOwnedWorkspaceWrite(anchorRoot: string, target: string): string | undefined {
-  const rel = relative(anchorRoot, target)
+  // BUG-997：与 isInside 大小写策略对齐（避免 darwin/win32 大小写差异导致漏判 host 权威文件写操作）。
+  const rel = relative(pathComparisonKey(anchorRoot), pathComparisonKey(target))
   if (rel === '' || isRelativeEscape(rel) || isAbsolute(rel)) return undefined
   const normalized = canonicalizeGuardToken(rel).replaceAll('\\', '/').replace(/\/+/g, '/')
   const lower = normalized.toLowerCase()
@@ -367,7 +368,8 @@ export function hostOwnedWorkspaceWrite(anchorRoot: string, target: string): str
     return `"${normalized}" is human-owned (.dsh-company/overrides/ is written by the human operator). Company roles must not modify overrides.`
   }
   const deliverableMarker = `${RUN_BUNDLE_PATHS.deliverables.toLowerCase()}/`
-  const deliverableIdx = lower.indexOf(deliverableMarker)
+  // BUG-997：使用 lastIndexOf 检查最内层 deliverables/ 段，防止外层同名目录遮蔽内层 signoffs/final.md。
+  const deliverableIdx = lower.lastIndexOf(deliverableMarker)
   if (deliverableIdx !== -1) {
     const rest = lower.slice(deliverableIdx + deliverableMarker.length)
     const parts = rest.split('/').filter(Boolean)

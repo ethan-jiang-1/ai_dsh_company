@@ -221,7 +221,7 @@ export function CompanyTurnTailCard({
   const presetRaw = sessionHook(s => presetFromTurnSessions(s, scopedSessionId))
   const summary = selectCompanyTurnSummary(turn)
   if (summary === null) return null
-  if (hasSessionScope && (typeof presetRaw !== 'string' || !(presetRaw in ROLE_COPY))) {
+  if (hasSessionScope && (typeof presetRaw !== 'string' || !Object.hasOwn(ROLE_COPY, presetRaw))) {
     return null
   }
   const hasDeliverable = summary.hasDeliverable || hasNativeTurnDeliverables(turn)

@@ -698,4 +698,31 @@ describe('SignoffToolView & SlotCore chain 透传整合', () => {
       host.remove()
     }
   })
+
+  // 负例留证 2026-12-22：BUG-985 —— SignoffToolView 用 `decision in DECISION_TAG` 命中原型链键 toString。
+  it('BUG-985：SignoffToolView 拒绝原型链 decision 键（toString/constructor）', async () => {
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    try {
+      await act(async () => {
+        root.render(createElement(SignoffToolView, signoffToolProps({
+          phase: 'result',
+          block: {
+            kind: 'result',
+            callId: 'c-985',
+            isError: false,
+            call: { name: 'request_signoff', argsRaw: JSON.stringify({ line: 'l', summary: 's' }) },
+            content: [{ type: 'text', text: JSON.stringify({ decision: 'toString', note: 'x' }) }],
+          } as unknown as SignoffResultBlock,
+          t: makeT(zh),
+        })))
+      })
+      expect(host.querySelector('[data-company-signoff-tool]')).not.toBeNull()
+      expect(host.textContent).not.toContain('undefined')
+    } finally {
+      await act(async () => { root.unmount() })
+      host.remove()
+    }
+  })
 })

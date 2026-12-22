@@ -50,6 +50,11 @@ describe('Wave W2 company resource URIs & views', () => {
     expect(parseCompanyMotionAddress(mAddr)).toEqual({ sessionId: 's-1', slug: '2026-11-28-flagship' })
     expect(parseCompanyMotionAddress('dsh-resource://file/session/s-1/a.md')).toBeNull()
     expect(parseCompanyMotionAddress('dsh-resource://company-motion/bad')).toBeNull()
+    // 负例留证 2026-12-22：BUG-987 —— 此前仅拒 `/` 而放行 `.`、`..`、`\` 与前导 `--`。
+    expect(parseCompanyMotionAddress('dsh-resource://company-motion/session/s-1/..')).toBeNull()
+    expect(parseCompanyMotionAddress('dsh-resource://company-motion/session/s-1/.')).toBeNull()
+    expect(parseCompanyMotionAddress('dsh-resource://company-motion/session/s-1/..%5Ccompany')).toBeNull()
+    expect(parseCompanyMotionAddress('dsh-resource://company-motion/session/s-1/--help')).toBeNull()
 
     const rAddr = companyRoleAddress('vp-eng')
     expect(rAddr).toBe('dsh-resource://company-role/vp-eng')

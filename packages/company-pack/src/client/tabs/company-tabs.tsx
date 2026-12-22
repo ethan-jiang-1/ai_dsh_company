@@ -178,11 +178,11 @@ export function DagTab(props: CompanyTabProps & {
 function presenceBadgeRole(row: PresenceRow): string | null {
   if (row.role === 'lead') return 'ceo'
   const direct = row.name.trim().toLowerCase().replace(/_/g, '-')
-  if (direct in ROLE_MARK) return direct
+  if (Object.hasOwn(ROLE_MARK, direct)) return direct
   const fromName = normalizeSeatRoleId(row.name)
-  if (fromName !== undefined && fromName in ROLE_MARK) return fromName
+  if (fromName !== undefined && Object.hasOwn(ROLE_MARK, fromName)) return fromName
   const fromDisplay = normalizeSeatRoleId(row.displayName)
-  return fromDisplay !== undefined && fromDisplay in ROLE_MARK ? fromDisplay : null
+  return fromDisplay !== undefined && Object.hasOwn(ROLE_MARK, fromDisplay) ? fromDisplay : null
 }
 
 /**

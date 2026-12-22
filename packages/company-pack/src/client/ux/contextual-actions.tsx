@@ -132,7 +132,7 @@ export function AssistantCultivateAction({
       stage,
     }
   }, [projections, byId, sessionId])
-  const roleId = typeof sourceMeta.presetRaw === 'string' && sourceMeta.presetRaw in ROLE_COPY
+  const roleId = typeof sourceMeta.presetRaw === 'string' && Object.hasOwn(ROLE_COPY, sourceMeta.presetRaw)
     ? sourceMeta.presetRaw
     : undefined
   // V6.5 Slice 4：普通轻聊（stage === 'normal' 且非子代理）静默返回 null，保微信轻感；

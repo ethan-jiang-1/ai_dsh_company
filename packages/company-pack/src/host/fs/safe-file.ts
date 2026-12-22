@@ -66,13 +66,16 @@ function hasSymlinkBetween(root: string, target: string): boolean {
   let rootInfo
   try { rootInfo = lstatSync(root) } catch { return false }
   if (rootInfo.isSymbolicLink()) return true
+  const fold = isCaseInsensitivePlatform()
+  const normSeg = (seg: string): string => (fold ? seg.toLowerCase() : seg)
   const splitParts = (value: string): readonly string[] => splitPathSegments(value.slice(parse(value).root.length), process.platform)
   const rootParts = splitParts(root)
   const targetParts = splitParts(isAbsolute(target) ? target : resolve(target))
   const realRoot = realOf(root)
   const realRootParts = splitParts(realRoot)
+  // BUG-997：与 isInside 大小写策略对齐，防止 darwin/win32 前缀大小写不同时跳过中间 symlink 巡检。
   const startsWith = (parts: readonly string[], prefix: readonly string[]): boolean => (
-    prefix.length <= parts.length && prefix.every((part, index) => parts[index] === part)
+    prefix.length <= parts.length && prefix.every((part, index) => normSeg(parts[index] ?? '') === normSeg(part))
   )
   let base = root
   let tailStart = rootParts.length

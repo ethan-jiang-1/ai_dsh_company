@@ -120,7 +120,7 @@ const RESULT_TONES: Readonly<Record<string, 'success' | 'info' | 'warning' | 'da
 
 /** 结果 → Tag 色调（未知值给 outline，不猜）。 */
 export function resultTone(result: string): 'success' | 'info' | 'warning' | 'danger' | 'outline' {
-  return RESULT_TONES[result] ?? 'outline'
+  return Object.hasOwn(RESULT_TONES, result) ? (RESULT_TONES[result] ?? 'outline') : 'outline'
 }
 
 const TYPE_KEYS: Readonly<Record<string, CompanyKey>> = {
@@ -142,12 +142,12 @@ const RESULT_KEYS: Readonly<Record<string, CompanyKey>> = {
 
 /** 目录类型字段的表达层文案；未知值原样显示，不猜。 */
 export function catalogTypeLabel(type: string, t: CompanyT): string {
-  const key = TYPE_KEYS[type]
+  const key = Object.hasOwn(TYPE_KEYS, type) ? TYPE_KEYS[type] : undefined
   return key === undefined ? type : t(key)
 }
 
 /** 目录结果字段的表达层文案；未知值原样显示，不猜。 */
 export function catalogResultLabel(result: string, t: CompanyT): string {
-  const key = RESULT_KEYS[result]
+  const key = Object.hasOwn(RESULT_KEYS, result) ? RESULT_KEYS[result] : undefined
   return key === undefined ? result : t(key)
 }

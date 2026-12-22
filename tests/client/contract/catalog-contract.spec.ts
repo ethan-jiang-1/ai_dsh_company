@@ -135,4 +135,13 @@ describe('成品目录契约（生成器 ↔ 页签 parser 共钉一份夹具）
     expect(parsed?.skipped).toBe(5)
     expect(parsed?.entries[0]).toMatchObject({ root: RUN_BUNDLE_PATHS.deliverables, ledgered: true, presented: null })
   })
+
+  // 负例留证 2026-12-22：BUG-986 —— resultTone / catalogTypeLabel / catalogResultLabel 用普通对象下标访问，toString/constructor 命中原型函数。
+  it('BUG-986：resultTone / catalogTypeLabel / catalogResultLabel 拒绝原型链键', () => {
+    expect(resultTone('toString')).toBe('outline')
+    expect(resultTone('constructor')).toBe('outline')
+    expect(catalogTypeLabel('toString', defaultCompanyT)).toBe('toString')
+    expect(catalogTypeLabel('constructor', defaultCompanyT)).toBe('constructor')
+    expect(catalogResultLabel('toString', defaultCompanyT)).toBe('toString')
+  })
 })

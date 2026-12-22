@@ -58,4 +58,10 @@ describe('path-sanitize single-source helpers', () => {
     expect(canonicalizeGuardToken('\u202ec\u0301fo')).toBe('cfo')
     expect(canonicalizeGuardToken('ＶＰ\u200b－ＥＮＧ')).toBe('VP-ENG')
   })
+
+  // 负例留证 2026-12-22：BUG-997 —— sanitizeHostPath 正则区分大小写，放行小写 /users/... 与 /volumes/... 绝对路径。
+  it('BUG-997：redacts lowercase /users/ and /volumes/ host paths', () => {
+    expect(sanitizeHostPath('err /users/alice/secret.txt')).not.toContain('/users/alice')
+    expect(sanitizeHostPath('err /VOLUMES/disk/secret.txt')).not.toContain('/VOLUMES/disk')
+  })
 })

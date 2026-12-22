@@ -65,11 +65,11 @@ const ANCHOR_WIN_METHODS_RE = new RegExp(
 )
 const QUOTED_HOST_PATH_RE = new RegExp(
   `${URL_SHIELD}|(['"])(?:\\/${HOST_ROOTS}\\/|[A-Za-z]:\\\\)[^'"\n]+\\2`,
-  'g',
+  'gi',
 )
 const POSIX_HOST_PATH_RE = new RegExp(
   `${URL_SHIELD}|(?:(?<=file:\\/\\/)|(?<![A-Za-z0-9_.\\-/]))\\/${HOST_ROOTS}\\/[^${REDACT_STOP_CLASS}]+`,
-  'g',
+  'gi',
 )
 const WIN_HOST_PATH_RE = new RegExp(
   `${URL_SHIELD}|(?<![A-Za-z0-9_\\\\])[A-Za-z]:\\\\[^${REDACT_STOP_CLASS}]+`,

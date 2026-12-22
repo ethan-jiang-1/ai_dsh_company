@@ -32,7 +32,7 @@ const LEDGER_KIND_KEYS: Record<'decision' | 'production' | 'diagnostic' | 'qa', 
 }
 
 function ledgerKindLabel(kind: string, t: CompanyT): string {
-  const canonical = LEDGER_KIND_CANONICAL[kind]
+  const canonical = Object.hasOwn(LEDGER_KIND_CANONICAL, kind) ? LEDGER_KIND_CANONICAL[kind] : undefined
   return canonical === undefined ? kind : t(LEDGER_KIND_KEYS[canonical])
 }
 
