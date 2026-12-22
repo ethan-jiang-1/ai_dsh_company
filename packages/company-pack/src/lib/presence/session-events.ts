@@ -161,6 +161,17 @@ export function subagentRetryAttempts(data: SessionEventDataLike | null | undefi
 }
 
 /**
+ * BUG-980：`subagent_retry` 即使 `attempts >= 1` 且 `isError: false`，若 JSON 携带
+ * `exhausted === true` 或非 `completed` 的 `stopReason`，仍为失败终态，不得记成 `done`。
+ */
+export function subagentRetryFailed(data: SessionEventDataLike | null | undefined): boolean {
+  const payload = firstTextJsonRecord(data?.message?.content)
+  if (payload === null || !Array.isArray(payload.childIds)) return false
+  if (payload.exhausted === true) return true
+  return typeof payload.stopReason === 'string' && payload.stopReason !== '' && payload.stopReason !== 'completed'
+}
+
+/**
  * 从 `spawn_teammate` 的 `tool/result` JSON 载荷提取新创建成员标识：
  * 真实 `tool-agent-team` 经 `modelMember()` 剥离内部 `id` 仅输出 `{"member":{"target":"..."}}`（BUG-524），
  * 亦向后兼容旧载荷 `{"member":{"id":"..."}}`。

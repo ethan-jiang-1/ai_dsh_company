@@ -1815,3 +1815,21 @@ describe('BUG-937：无 Status 列时不把短职责格当状态格', () => {
     }
   })
 })
+
+// 负例留证 2026-12-22：BUG-978 & BUG-979 —— vp-eng 别名/标点/lead 绕过防冒充；3+ 列空缺表留空缺且备注列误杀健康席位。
+describe('BUG-978 & BUG-979：vp-eng 防冒充归一化与 3+ 列花名册解析', () => {
+  it('BUG-978：vp-engineering / vp-eng. / 研发总监 / vp-eng-lead 均被拒，vp-eng-1 放行', () => {
+    const base = { ctx: new Context(), session: { header: {} } }
+    for (const alias of ['vp-engineering', 'vp-eng.', '研发总监', 'vp-eng-lead']) {
+      expect(evaluateCompanyComplianceGuard('vp-eng', { name: 'subagent', arguments: { name: alias }, agent: base }), alias).toBeDefined()
+    }
+    expect(evaluateCompanyComplianceGuard('vp-eng', { name: 'subagent_fork', arguments: { name: 'vp-eng-1' }, agent: base })).toBeUndefined()
+  })
+
+  it('BUG-979：3+ 列 Status=Not filled yet 正确剔除空缺；备注列提及 VP-Sales 不误杀健康席位', () => {
+    expect([...parseOrgRosterDirectReports('| Role | Title | Count | Status |\n|---|---|---|---|\n| CFO | Finance | 1 | Not filled yet |\n| COO | Ops | 1 | Active |')].sort())
+      .toEqual(['coo'])
+    expect([...parseOrgRosterDirectReports('| Role | Notes | Count |\n|---|---|---|\n| CFO | Reports to VP-Sales | 0 |\n| VP-Sales | Active | 1 |')].sort())
+      .toEqual(['vp-sales'])
+  })
+})

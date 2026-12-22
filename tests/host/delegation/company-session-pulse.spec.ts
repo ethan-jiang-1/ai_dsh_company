@@ -895,3 +895,51 @@ describe('BUG-936：subagent_retry 零尝试不得算委派', () => {
     expect(view.activeDelegations).toBe(0)
   })
 })
+
+// 负例留证 2026-12-22：BUG-980 / BUG-981 / BUG-982 —— attempts>=1 失败 retry 记 done、并发前台 wf 误升 bgwf、approval 去重/deny 与孤儿 workflowChildren。
+describe('BUG-980 & BUG-981 & BUG-982：retry 失败终态、bgwf 隔离与 signoff 去重清理', () => {
+  it('BUG-980：attempts=2 且 exhausted/stopReason=error 的 subagent_retry 记为 failed 而非 done', () => {
+    let state = companySessionPulseDefinition.init()
+    state = companySessionPulseDefinition.apply(state, {
+      type: 'tool/call', data: { callId: 'c-r2', name: 'subagent_retry' },
+    })
+    state = companySessionPulseDefinition.apply(state, {
+      type: 'tool/result',
+      data: {
+        message: {
+          toolCallId: 'c-r2', isError: false,
+          content: [{ type: 'text', text: JSON.stringify({ attempts: 2, childIds: ['ch1'], stopReason: 'error', exhausted: true }) }],
+        },
+      },
+    })
+    expect(companySessionPulseDefinition.wire.view(state).seats?.find(s => s.id === 'c-r2')?.status).toBe('failed')
+  })
+
+  it('BUG-981：存在并发 bgCallIds 时无匹配 callId 的前台 workflow 不被升为 bgwf:* 且 turn/end 后清理', () => {
+    let state = companySessionPulseDefinition.init()
+    state = companySessionPulseDefinition.apply(state, {
+      type: 'tool/call', data: { callId: 'c-bg', name: 'workflow', arguments: JSON.stringify({ run_in_background: true }) },
+    })
+    state = companySessionPulseDefinition.apply(state, {
+      type: 'tool-workflow/run-start', data: { runId: 'r_fg', name: 'fg' },
+    })
+    state = companySessionPulseDefinition.apply(state, {
+      type: 'tool-workflow/agent-start', data: { runId: 'r_fg', childId: 'c1', seq: 1 },
+    })
+    state = companySessionPulseDefinition.apply(state, {
+      type: 'turn/end', data: { reason: { kind: 'completed' } },
+    })
+    expect(state.activeDelegationIds).toEqual([])
+    expect(state.workflowChildren).toEqual([])
+  })
+
+  it('BUG-982：重复 approval/asked 不虚增 signoffCount，denied 回退计数', () => {
+    let state = companySessionPulseDefinition.init()
+    const asked = { type: 'approval/asked', data: { id: 'a1', toolName: 'request_signoff' } }
+    state = companySessionPulseDefinition.apply(state, asked)
+    state = companySessionPulseDefinition.apply(state, asked)
+    expect(companySessionPulseDefinition.wire.view(state).signoffCount).toBe(1)
+    state = companySessionPulseDefinition.apply(state, { type: 'approval/decided', data: { id: 'a1', outcome: 'denied' } })
+    expect(companySessionPulseDefinition.wire.view(state).signoffCount).toBe(0)
+  })
+})

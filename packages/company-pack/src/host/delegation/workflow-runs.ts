@@ -25,7 +25,7 @@ export interface WorkflowRunRow {
   name: string
   background: boolean
   jobId?: string
-  status: 'completed' | 'cancelled' | 'error' | 'lost' | 'running'
+  status: 'completed' | 'cancelled' | 'aborted' | 'failed' | 'error' | 'lost' | 'running'
   children: Array<{ label: string; childId: string }>
 }
 
@@ -33,7 +33,8 @@ interface JobRegistryLike {
   list?(caller?: string): ReadonlyArray<{ readonly id?: string } | null | undefined>
 }
 
-const TERMINAL = new Set(['completed', 'cancelled', 'error'])
+// BUG-983：补齐 aborted / failed 终态，避免已中止/失败 run 被误报成 lost。
+const TERMINAL = new Set(['completed', 'cancelled', 'aborted', 'failed', 'error'])
 
 /**
  * Fold the parent session's durable workflow records into run rows.
@@ -46,7 +47,7 @@ export function workflowRunRows(
   events: readonly SessionEventLike[],
   jobKnown: (jobId: string) => boolean = () => false,
 ): WorkflowRunRow[] {
-  const starts: Array<{ seq: number; runId: string; name: string }> = []
+  const starts: Array<{ seq: number; runId: string; name: string; callId?: string }> = []
   const ends = new Map<string, string>()
   const children = new Map<string, Array<{ label: string; childId: string }>>()
   const calls: Array<{ seq: number; callId: string; name: string; background: boolean }> = []
@@ -55,14 +56,24 @@ export function workflowRunRows(
     const data = event.data as Record<string, unknown> | undefined
     const seq = typeof event.seq === 'number' ? event.seq : index
     if (event.type === 'tool-workflow/run-start' && typeof data?.runId === 'string') {
-      starts.push({ seq, runId: data.runId, name: typeof data.name === 'string' ? data.name : '' })
+      const source = typeof data.source === 'object' && data.source !== null ? data.source as Record<string, unknown> : undefined
+      const callId = typeof data.callId === 'string' && data.callId !== ''
+        ? data.callId
+        : (typeof source?.callId === 'string' && source.callId !== '' ? source.callId : undefined)
+      starts.push({
+        seq,
+        runId: data.runId,
+        name: typeof data.name === 'string' ? data.name : '',
+        ...(callId === undefined ? {} : { callId }),
+      })
     } else if (event.type === 'tool-workflow/run-end' && typeof data?.runId === 'string') {
       ends.set(data.runId, typeof data.stopReason === 'string' ? data.stopReason : 'error')
     } else if (event.type === 'tool-workflow/agent-start' && typeof data?.runId === 'string' && typeof data.childId === 'string') {
       const list = children.get(data.runId) ?? []
       list.push({ label: typeof data.label === 'string' ? data.label : '', childId: data.childId })
       children.set(data.runId, list)
-    } else if (event.type === 'tool/call' && typeof data?.callId === 'string') {
+    } else if (event.type === 'tool/call' && data?.name === 'workflow' && typeof data.callId === 'string') {
+      // BUG-983：限定 data.name === 'workflow'，防止任意带 script/meta.name 的工具被配对为 workflow。
       let args: unknown
       const rawArgs = typeof data.arguments === 'string' ? data.arguments : JSON.stringify(data.arguments ?? {})
       try { args = JSON.parse(rawArgs) } catch { continue }
@@ -95,13 +106,17 @@ export function workflowRunRows(
       const observed = results.get(call.callId)
       return observed === undefined || observed.seq > start.seq || runEvidence.test(observed.text)
     })
-    // 同名并发：按 start 顺序取**最早未用**的前置 call（FIFO），否则 r1 会抢走最近的 c2（BUG-126）。
-    // 失败前置 call 已在 eligible 里被证据规则排除；都没有时退回最早前置，仍给 lost 兜底。
-    const call = eligible[0] ?? preceding[0]
+    // 同名并发：优先按 explicit callId 配对；否则按 start 顺序取最早未用且通过证据规则的 call（BUG-126 / BUG-097）。
+    // BUG-983：移除 `?? preceding[0]` 失败回退，防止已失败的前置调用被重新抢配给后续 run。
+    const exactCall = start.callId !== undefined
+      ? calls.find(candidate => candidate.callId === start.callId && !usedCalls.has(candidate.callId))
+      : undefined
+    const call = exactCall ?? eligible[0]
     if (call === undefined) continue
     usedCalls.add(call.callId)
     const text = results.get(call.callId)?.text ?? ''
-    const jobMatch = /started in the background as job (\S+?)\./.exec(text) ?? /as job (\S+)/.exec(text)
+    const jobMatch = /started in the background as job ([^\s.,;:!?)}\]]+)/i.exec(text)
+      ?? /\bas job ([^\s.,;:!?)}\]]+)/i.exec(text)
     const jobId = jobMatch?.[1]
     const background = call.background || jobId !== undefined
     const end = ends.get(start.runId)

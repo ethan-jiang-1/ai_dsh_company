@@ -27,6 +27,7 @@ import {
   questionReplyCallId,
   subagentActivationChildId,
   subagentRetryAttempts,
+  subagentRetryFailed,
   subagentSettledChildId,
   subagentSettledIsFailure,
   teammateActivationMemberId,
@@ -234,6 +235,9 @@ function promoteBackgroundWorkflows(
   activeDelegationIds: readonly string[],
   bgRunId: string | undefined,
 ): readonly string[] {
+  const wfEntries = activeDelegationIds.filter(entry => entry.startsWith('wf:'))
+  // BUG-981：缺 bgRunId 时仅在唯一候选 wf:* 下升级，绝不把并发前台 workflow 批量升为 bgwf:*。
+  if (bgRunId === undefined && wfEntries.length !== 1) return activeDelegationIds
   const next = activeDelegationIds.map((entry) => {
     if (!entry.startsWith('wf:')) return entry
     const runId = entry.slice('wf:'.length)
@@ -505,9 +509,11 @@ export const companySessionPulseDefinition = {
             nextDelegations = promoteBackgroundWorkflows(nextDelegations, bgRes?.runId)
           }
           if (childId === '' && rawMemberId === '' && pendingMeta !== undefined && pendingMeta.toolName !== 'workflow') {
+            // BUG-980：attempts >= 1 的 subagent_retry 若 exhausted 或 stopReason 非 completed，记为 failed 而非 done。
+            const retryFailed = pendingMeta.toolName === 'subagent_retry' && subagentRetryFailed(event.data)
             nextSeats = upsertBoundedSeat(nextSeats, {
               id: callId,
-              status: 'done',
+              status: retryFailed ? 'failed' : 'done',
               mode: pendingMeta.mode,
               ...(pendingMeta.roleId === undefined ? {} : { roleId: pendingMeta.roleId }),
               ...(pendingMeta.label === undefined ? {} : { label: pendingMeta.label }),
@@ -709,7 +715,9 @@ export const companySessionPulseDefinition = {
         const wfKey = `wf:${runId}`
         const bgWfKey = `bgwf:${runId}`
         if (state.activeDelegationIds.includes(wfKey) || state.activeDelegationIds.includes(bgWfKey)) return state
-        const targetKey = state.bgCallIds.length > 0 ? bgWfKey : wfKey
+        // BUG-981：仅当 run-start 显式携带命中 bgCallIds 的 callId 时才直接标 bgwf:*；否则先记前台 wf:* 等回执确认。
+        const startCallId = typeof event.data?.callId === 'string' ? event.data.callId : ''
+        const targetKey = startCallId !== '' && state.bgCallIds.includes(startCallId) ? bgWfKey : wfKey
         const nextDelegations = appendBounded(state.activeDelegationIds, targetKey)
         const nextSince = resolveActiveSince(state.activeDelegationIds, nextDelegations, state.activeSince, event)
         return {
@@ -821,20 +829,27 @@ export const companySessionPulseDefinition = {
           ? `apr:${event.data.id}`
           : `apr:${String(state.revision + 1)}`
         const isFormalSignoff = event.data?.toolName === REQUEST_SIGNOFF_TOOL
+        // BUG-982：重复投递同一 approval/asked id 不重复累加 signoffCount。
+        const alreadyPending = state.pendingSignoffIds.includes(id)
         return {
           ...state,
           revision: state.revision + 1,
           pendingSignoffIds: appendBounded(state.pendingSignoffIds, id),
-          signoffCount: isFormalSignoff ? state.signoffCount + 1 : state.signoffCount,
+          signoffCount: isFormalSignoff && !alreadyPending ? state.signoffCount + 1 : state.signoffCount,
         }
       }
       case 'approval/decided': {
         const id = typeof event.data?.id === 'string' && event.data.id !== '' ? `apr:${event.data.id}` : ''
+        const wasPending = id !== '' && state.pendingSignoffIds.includes(id)
         const nextSignoffs = id === '' ? state.pendingSignoffIds : removeId(state.pendingSignoffIds, id)
+        const outcome = typeof event.data?.outcome === 'string' ? event.data.outcome.toLowerCase() : ''
+        // BUG-982：被拒绝/取消的签核从 signoffCount 中回退，避免虚增。
+        const denied = outcome === 'denied' || outcome === 'deny' || outcome === 'rejected' || outcome === 'cancelled' || outcome === 'canceled'
         return {
           ...state,
           revision: state.revision + 1,
           pendingSignoffIds: nextSignoffs,
+          ...(wasPending && denied ? { signoffCount: Math.max(0, state.signoffCount - 1) } : {}),
         }
       }
       case 'user/message': {
@@ -889,9 +904,9 @@ export const companySessionPulseDefinition = {
         const liveBgWorkflowIds = new Set(
           nextDelegations.filter(entry => entry.startsWith('bgwf:')).map(entry => entry.slice('bgwf:'.length)),
         )
-        const liveBgChildren = new Set(
-          state.workflowChildren.filter(entry => liveBgWorkflowIds.has(entry.runId)).map(entry => entry.childId),
-        )
+        // BUG-982：turn/end 清理孤儿 wf:* 时同步裁剪无存活 bgwf:* 对应的 workflowChildren。
+        const nextWorkflowChildren = state.workflowChildren.filter(entry => liveBgWorkflowIds.has(entry.runId))
+        const liveBgChildren = new Set(nextWorkflowChildren.map(entry => entry.childId))
         const turnEndSeatStatus: CompanySeatStatus = kind === 'error' || kind === 'aborted' || kind === 'cancelled' || kind === 'refusal'
           ? 'failed'
           : 'done'
@@ -910,6 +925,7 @@ export const companySessionPulseDefinition = {
           revision: state.revision + 1,
           pendingSignoffIds: nextSignoffs.length === state.pendingSignoffIds.length ? state.pendingSignoffIds : nextSignoffs,
           activeDelegationIds: nextDelegations.length === state.activeDelegationIds.length ? state.activeDelegationIds : nextDelegations,
+          workflowChildren: nextWorkflowChildren.length === state.workflowChildren.length ? state.workflowChildren : nextWorkflowChildren,
           bgCallIds: [],
           pendingCalls: {},
           seats: seatsChanged ? nextSeats : state.seats,

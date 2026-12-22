@@ -79,7 +79,9 @@ export interface DelegationSeat {
  */
 export function teamRoleOf(agent: AgentLike): TeamRole | undefined {
   const teams = agent.ctx.get('agentTeams') as AgentTeamsLike | undefined
-  const header = (agent.session as { readonly header?: { readonly parentSession?: string } } | undefined)?.header
+  const header = (agent.session as { readonly header?: { readonly parentSession?: string; readonly origin?: string } } | undefined)?.header
+  // BUG-984：无 parentSession 的 side/subagent 会话绝不是公司 teamLead。
+  if (header?.origin === 'side' || header?.origin === 'subagent') return undefined
   if (typeof teams?.isEnabled === 'function') {
     let enabled = false
     try {
@@ -92,7 +94,9 @@ export function teamRoleOf(agent: AgentLike): TeamRole | undefined {
     const subagents = agent.ctx.get('subagents') as SubagentsRootLike | undefined
     if (typeof subagents?.rootOf === 'function') {
       try {
-        return subagents.rootOf(agent) === agent ? 'lead' : 'teammate'
+        const root = subagents.rootOf(agent)
+        if (root === undefined) return undefined
+        return root === agent ? 'lead' : 'teammate'
       } catch { /* intentional-fallback: fall through to header.parentSession */ }
     }
     return header?.parentSession === undefined ? 'lead' : 'teammate'

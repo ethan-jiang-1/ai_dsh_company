@@ -337,3 +337,23 @@ describe('委派树折算', () => {
     })).toBe('/ws/eff')
   })
 })
+
+// 负例留证 2026-12-22：BUG-984 —— delegation-tree 漏看 parentSessionId 且把 cancelled 折叠成 completed/unavailable。
+describe('BUG-984：buildDelegationTree 识别 parentSessionId 与 cancelled 终态', () => {
+  it('BUG-984：origin=subagent 且仅设 parentSessionId 的子会话入树；cancelled 不报 completed', () => {
+    const tree = buildDelegationTree({
+      byId: {
+        'lead-984': { displayTitle: 'Lead', projectionValues: { agentPreset: 'ceo' } },
+        'c1': { parentSessionId: 'lead-984', origin: 'subagent', running: false },
+        'c2': {
+          parentSessionId: 'lead-984',
+          origin: 'subagent',
+          running: false,
+          projectionValues: { companyDelegationTerminal: { lastTurnEnd: 'cancelled' } },
+        },
+      },
+    }, 'lead-984')
+    expect(tree.nodes.map(n => n.id)).toEqual(['lead-984', 'c1', 'c2'])
+    expect(tree.nodes.find(n => n.id === 'c2')?.terminal).toBe('aborted')
+  })
+})

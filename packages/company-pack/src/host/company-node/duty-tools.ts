@@ -41,6 +41,8 @@ export function dutyAskTimeoutDenial(args: unknown): string | undefined {
 
 /** Draft-tier duty writes may touch only this seat's own draft file under the duty workspace. */
 export function dutyDraftWriteProblem(args: unknown, self: string, dutyWorkspace: string): string | undefined {
+  // BUG-984：空 dutyWorkspace 必须 fail-closed，绝不回退 process.cwd()。
+  if (dutyWorkspace.trim() === '') return draftWriteReason(self)
   if (typeof args !== 'object' || args === null) return draftWriteReason(self)
   const filePath = (args as { readonly file_path?: unknown }).file_path
   if (typeof filePath !== 'string' || filePath.trim() === '') return draftWriteReason(self)
@@ -48,6 +50,9 @@ export function dutyDraftWriteProblem(args: unknown, self: string, dutyWorkspace
   const targetPath = resolvePhysicalPath(filePath, workspaceRoot)
   const rel = relative(workspaceRoot, targetPath).split(sep).join('/')
   if (rel === '' || isRelativeEscape(rel) || isAbsolute(rel)) return draftWriteReason(self)
+  // BUG-884 / BUG-984：同步词法路径段校验，防止相对路径经符号链接跳回前误过检查。
+  const lexParts = filePath.replace(/\\/gu, '/').split('/').filter(Boolean)
+  if (lexParts.includes('..')) return draftWriteReason(self)
   const parts = rel.split('/')
   if (
     parts.length !== 5

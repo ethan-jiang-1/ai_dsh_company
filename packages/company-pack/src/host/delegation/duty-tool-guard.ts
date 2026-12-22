@@ -64,6 +64,10 @@ export function dutyToolDenyReason(
     if (blocked !== null) {
       return `Duty draft writes paused: ${companyWriteBlockReasonEn() ?? blocked}`
     }
+    if (options.dutyWorkspace.trim() === '') {
+      // BUG-984：空 dutyWorkspace 必须 fail-closed，绝不回退 process.cwd()。
+      return 'Duty draft writes blocked: duty workspace is missing.'
+    }
     const targetBlock = targetWorkspaceWriteBlockReason(options.dutyWorkspace)
     if (targetBlock !== null) return targetBlock.en
     return dutyDraftWriteProblem(exec.arguments, options.self, options.dutyWorkspace)
@@ -74,19 +78,27 @@ export function dutyToolDenyReason(
   return undefined
 }
 
-/** 注册同步单调的 duty 工具守卫；`tools.guard` 缺席时退回 `tools/pre-execute`。 */
+/** 注册同步单调的 duty 工具守卫；`tools.guard` 缺席时退回 `tools/pre-execute`，经 `ctx.effect` 管理卸载。 */
 export function registerDutyToolGuard(ctx: Context, options: DutyToolGuardOptions = {}): void {
   const evaluate = (exec: unknown): string | undefined => dutyToolDenyReason(exec as DutyToolGuardExecution, options)
   const lookup = (ctx as { get?: (name: string) => unknown }).get
   const tools = typeof lookup === 'function' ? lookup.call(ctx, 'tools') as GuardToolsFace | undefined : undefined
+  const register = (dispose: unknown): void => {
+    if (typeof dispose !== 'function') return
+    // BUG-984：将 disposer 交给 ctx.effect 管理，避免 HMR 反复叠加守卫泄漏。
+    if (typeof (ctx as { effect?: unknown }).effect === 'function') {
+      ctx.effect(() => () => { (dispose as () => void)() })
+    }
+  }
   if (typeof tools?.guard === 'function') {
-    tools.guard(evaluate)
+    register(tools.guard(evaluate))
     return
   }
   if (typeof (ctx as { on?: unknown }).on === 'function') {
-    ctx.on('tools/pre-execute', async (exec, next): Promise<PreToolDecision> => {
+    const dispose = ctx.on('tools/pre-execute', async (exec, next): Promise<PreToolDecision> => {
       const reason = evaluate(exec)
       return reason === undefined ? await next() : { kind: 'deny', reason }
     })
+    register(dispose)
   }
 }

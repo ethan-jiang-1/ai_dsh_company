@@ -134,3 +134,19 @@ describe('TEAM_SURFACE_TOOLS', () => {
     ])
   })
 })
+
+// 负例留证 2026-12-22：BUG-984 —— 无 parentSession 的 side/subagent 会话被 delegationSeatOf 误判为公司 teamLead。
+describe('BUG-984：side/subagent origin 不得升为公司 lead', () => {
+  it('BUG-984：header.origin=side 或 subagent 时 teamRole=undefined 且 teamLead=false', () => {
+    const sideAgent = {
+      ctx: new Context(),
+      session: { header: { origin: 'side' } },
+    }
+    const subAgent = {
+      ctx: new Context(),
+      session: { header: { origin: 'subagent' } },
+    }
+    expect(delegationSeatOf(sideAgent, 'ceo').teamLead).toBe(false)
+    expect(delegationSeatOf(subAgent, 'ceo').teamLead).toBe(false)
+  })
+})

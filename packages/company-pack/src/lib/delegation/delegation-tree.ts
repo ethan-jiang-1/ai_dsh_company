@@ -217,10 +217,11 @@ export function buildDelegationTree(store: DelegationSessionStoreLike, rootSessi
     const catalog = readCatalogEntries(projections)
     const childEntries = new Map<string, DelegationCatalogEntryLike>()
     for (const child of catalog) childEntries.set(child.id, child)
-    // byId 里 parentId 指向本节点的 child 也要进树（catalog 可能迟到/缺条目），
-    // 但仅限真实子代理（origin === 'subagent'），排除 DSH 0.2.2 普通会话历史分叉（BUG-621）。
+    // byId 里 parentId / parentSessionId 指向本节点的 child 也要进树（catalog 可能迟到/缺条目），
+    // 但仅限真实子代理（origin === 'subagent'），排除 DSH 0.2.2 普通会话历史分叉（BUG-621 / BUG-984）。
     for (const [candidateId, candidate] of Object.entries(byId)) {
-      if (candidate !== undefined && candidate.origin === 'subagent' && candidate.parentId === id && !childEntries.has(candidateId)) {
+      const candidateParent = candidate?.parentId ?? (candidate as { readonly parentSessionId?: string } | undefined)?.parentSessionId
+      if (candidate !== undefined && candidate.origin === 'subagent' && candidateParent === id && !childEntries.has(candidateId)) {
         childEntries.set(candidateId, { id: candidateId })
       }
     }
@@ -238,10 +239,12 @@ export function buildDelegationTree(store: DelegationSessionStoreLike, rootSessi
       ? 'completed'
       : terminalKind === 'error'
         ? 'failed'
-        : terminalKind === 'interrupted' || terminalKind === 'aborted'
-          || terminalKind === 'max-tokens' || terminalKind === 'refusal' || terminalKind === 'lost'
-          ? terminalKind
-          : timing?.lastTurnCompleted === true ? 'completed' : timing?.lastTurnCompleted === false ? 'failed' : 'unavailable'
+        : terminalKind === 'cancelled'
+          ? 'aborted'
+          : terminalKind === 'interrupted' || terminalKind === 'aborted'
+            || terminalKind === 'max-tokens' || terminalKind === 'refusal' || terminalKind === 'lost'
+            ? terminalKind
+            : timing?.lastTurnCompleted === true ? 'completed' : timing?.lastTurnCompleted === false ? 'failed' : 'unavailable'
     const children = [...childEntries.values()]
       .filter(child => !seen.has(child.id))
       .sort((left, right) => (left.createdAt ?? 0) - (right.createdAt ?? 0) || left.id.localeCompare(right.id))

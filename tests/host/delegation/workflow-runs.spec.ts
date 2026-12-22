@@ -298,3 +298,23 @@ describe('workflow run durable view', () => {
     }])
   })
 })
+
+// 负例留证 2026-12-22：BUG-983 —— workflowRunRows 未校验 name===workflow、回退失败前置调用且将 aborted 报 lost。
+describe('BUG-983：workflowRunRows 工具名过滤、移除失败回退与 aborted 终态', () => {
+  it('BUG-983：非 workflow 工具不被配对；aborted 正确映射终态；失败前置 call 不被抢配', () => {
+    const rows = workflowRunRows([
+      { type: 'tool/call', seq: 0, data: { callId: 'c-write', name: 'write', arguments: { script: 'x', meta: { name: 'wf' } } } },
+      { type: 'tool/call', seq: 1, data: { callId: 'c-fail', name: 'workflow', arguments: { script: 'bad', meta: { name: 'wf' } } } },
+      { type: 'tool/result', seq: 2, data: { message: { toolCallId: 'c-fail', content: [{ type: 'text', text: 'Error: syntax error' }] } } },
+      { type: 'tool-workflow/run-start', seq: 3, data: { runId: 'r1', name: 'wf' } },
+      { type: 'tool-workflow/run-end', seq: 4, data: { runId: 'r1', stopReason: 'aborted' } },
+    ])
+    expect(rows).toEqual([{
+      runId: 'r1',
+      name: 'wf',
+      background: false,
+      status: 'aborted',
+      children: [],
+    }])
+  })
+})

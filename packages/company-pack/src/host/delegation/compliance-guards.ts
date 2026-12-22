@@ -504,22 +504,32 @@ export function parseOrgRosterDirectReports(orgText: string | undefined): Readon
         if (
           cells.length >= 2
           && ORG_IDENTITY_HEADER_RE.test(cells[0] ?? '')
-          && (ORG_COUNT_HEADER_RE.test(cells[1] ?? '') || ORG_STATUS_HEADER_RE.test(cells[1] ?? ''))
+          && cells.slice(1).some(cell => ORG_COUNT_HEADER_RE.test(cell) || ORG_STATUS_HEADER_RE.test(cell))
         ) {
           pendingPipeRow = cells
           continue
         }
       }
       const header = tableHeader
-      const identityText = cells.length >= 3 && parseNumericCell(cells[2] ?? '') !== undefined
-        ? `${cells[0] ?? ''} ${cells[1] ?? ''}`
-        : (cells[0] ?? '')
-      const identityCols = identityText === (cells[0] ?? '') ? 1 : 2
-      let count: number | undefined
-      let countIdx = -1
       const headerCountIdx = header === undefined
         ? -1
         : header.findIndex(cell => ORG_COUNT_HEADER_RE.test(cell))
+      const headerStatusIdxs = header === undefined
+        ? []
+        : header.flatMap((cell, index) => (ORG_STATUS_HEADER_RE.test(cell) ? [index] : []))
+      const firstMetaIdx = [headerCountIdx, ...headerStatusIdxs]
+        .filter(idx => idx > 0)
+        .reduce((min, idx) => Math.min(min, idx), Number.POSITIVE_INFINITY)
+      // BUG-979：表头已点名 Count/Status 列时，identityText 仅取主角色列（除非明确无 Count/Status 列前的角色+头衔列），
+      // 避免把备注/汇报对象列（如 "Reports to VP-Sales"）混入 identityText 误杀健康席位。
+      const identityText = header !== undefined
+        ? (cells[0] ?? '')
+        : (cells.length >= 3 && parseNumericCell(cells[2] ?? '') !== undefined && firstMetaIdx > 2
+          ? `${cells[0] ?? ''} ${cells[1] ?? ''}`
+          : (cells[0] ?? ''))
+      const identityCols = identityText === (cells[0] ?? '') ? 1 : 2
+      let count: number | undefined
+      let countIdx = -1
       for (let i = Math.max(1, headerCountIdx === -1 ? 1 : headerCountIdx); i < cells.length; i += 1) {
         const parsed = parseNumericCell(cells[i] ?? '')
         if (parsed !== undefined) {
@@ -528,9 +538,7 @@ export function parseOrgRosterDirectReports(orgText: string | undefined): Readon
           break
         }
       }
-      const statusIdxs = header === undefined
-        ? []
-        : header.flatMap((cell, index) => (ORG_STATUS_HEADER_RE.test(cell) ? [index] : []))
+      const statusIdxs = headerStatusIdxs
       // 状态格 = 表头点名的 Status 列，或任何「短状态格」（排除 identity 列与计数列）。
       // 不再用 `cells.slice(1, countIdx)` 截断——职级/Band 数字列之后的 vacant/已撤/(0人) 会丢（BUG-681）。
       const statusCells = cells.filter((cell, index) => {
@@ -687,7 +695,12 @@ export function evaluateCompanyComplianceGuard(
     const exactKey = canonicalizeGuardToken(rawName).trim().toLowerCase().replace(/[\s_]+/g, '-')
     const matchedRole = canonicalRoleName(rawName)
     if (effectiveRole === 'vp-eng') {
-      if (matchedRole !== undefined && (matchedRole !== 'vp-eng' || exactKey === 'vp-eng' || exactKey === 'vpeng')) {
+      // BUG-978：vp-eng 委派子代理不得使用 vp-eng 自身别名/标点/lead（vp-engineering、vp-eng.、研发总监、vp-eng-lead），
+      // 仅豁免纯数字工程分叉命名（如 vp-eng-1）。
+      const strippedKey = exactKey.replace(/[.\u3002]+$/gu, '')
+      const isNumericWorkerFork = /^vp[\s_-]*eng[\s_-]*\d+$/i.test(strippedKey)
+      const isVpEngLead = /^vp[\s_-]*eng[\s_-]+lead$/i.test(strippedKey)
+      if ((matchedRole !== undefined && !isNumericWorkerFork) || isVpEngLead) {
         return `VP-Eng subagents are engineering workers, not company functions ("${rawName}"). Use named delegation (e.g. "vp_cmo") for cross-function artifacts.`
       }
     } else if (matchedRole !== undefined) {
