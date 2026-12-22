@@ -22,6 +22,7 @@ import { plainFileProblem } from '../fs/safe-file.ts'
 import { writeFailureClause } from '../fs/write-failure.ts'
 import { ensureCompanyDir, writeCompanyAtomic } from '../run-bundle/company-root.ts'
 import { targetWorkspaceWriteBlockReason } from '../run-bundle/bundle-manifest.ts'
+import { companyWriteBlockReason } from '../run-bundle/write-gate.ts'
 import { canonicalPath } from '../run-bundle/paths.ts'
 import { emptyPresentedLedger, presentedOf, readPresentedLedger, type PresentedLedger } from './presented-ledger.ts'
 import { ledgerText, type LedgerLang } from './ledger-language.ts'
@@ -187,6 +188,10 @@ export function regenerateCatalog(
   const tr = (zh: string, en: string): string => ledgerText(lang, zh, en)
   const path = catalogPath(companyHome)
   if (!existsSync(companyHome)) return { written: false, catalog: null, path, warnings: [], badShapeCount: 0 }
+  // BUG-1030：全局写闸阻塞或目标盘为 v99/损坏时，禁止执行 backupUnreadableCatalog 等任何写盘副作用。
+  if (companyWriteBlockReason() !== null || targetWorkspaceWriteBlockReason(companyHome) !== null) {
+    return { written: false, catalog: null, path, warnings: [], badShapeCount: 0 }
+  }
   let ledger = presented
   if (ledger === undefined) {
     const state = readPresentedLedger(companyHome)

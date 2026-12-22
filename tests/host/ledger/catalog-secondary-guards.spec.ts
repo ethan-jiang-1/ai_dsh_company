@@ -12,6 +12,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import {
   catalogPath,
   ensureSecondaryWorkspaceCatalog,
+  readCatalogState,
   regenerateCatalog,
 } from '../../../packages/company-pack/src/host/ledger/catalog.ts'
 
@@ -87,5 +88,39 @@ describe('ensureSecondaryWorkspaceCatalog 的早退与补建边界', () => {
     )
     expect(existsSync(catalogPath(secondary))).toBe(true)
     expect(warnings.some(msg => msg.includes('meta.md'))).toBe(true)
+  })
+
+  // 负例留证 2026-12-23：BUG-1030 & BUG-1031 —— regenerateCatalog 冻结/v99 盘仍备份损坏索引；
+  //   readCatalogState 放行指向 bundle.json 或空白 final.md 的 presented:true。
+  it('BUG-1030：v99 目标盘上 regenerateCatalog 不创建 deliverables-index.json.bak', () => {
+    const root = temp()
+    const ws = companyWorkspace(join(root, 'v99-ws'), true)
+    writeFileSync(join(ws, '.dsh-company', 'bundle.json'), JSON.stringify({ v: 99, id: 'future' }))
+    writeFileSync(catalogPath(ws), '{not-json')
+    const result = regenerateCatalog(ws)
+    expect(result.written).toBe(false)
+    expect(existsSync(`${catalogPath(ws)}.bak`)).toBe(false)
+  })
+
+  it('BUG-1031：readCatalogState 将指向 bundle.json 或空白 final.md 的 presented:true 归一为 null', () => {
+    const root = temp()
+    const ws = companyWorkspace(join(root, 'ws-1031'), true)
+    writeFileSync(join(ws, '.dsh-company', 'bundle.json'), JSON.stringify({ v: 3, id: 'ok', createdAt: '2026-01-01T00:00:00Z', pack: { name: 'p', version: '1.0.0' }, runBundle: { schema: 1 } }))
+    const blankDir = join(ws, '.dsh-company', 'deliverables', 'blank')
+    mkdirSync(blankDir, { recursive: true })
+    writeFileSync(join(blankDir, 'final.md'), '   \n\t')
+    writeFileSync(catalogPath(ws), JSON.stringify({
+      schema: 1,
+      generatedAt: '2026-12-23T00:00:00Z',
+      entries: [
+        { path: '.dsh-company/bundle.json', slug: 'spoof', kickoff: '2026-12-23', type: 'decision', result: 'completed', presented: true },
+        { path: '.dsh-company/deliverables/blank/final.md', slug: 'blank', kickoff: '2026-12-23', type: 'decision', result: 'completed', presented: true },
+      ],
+    }))
+    const state = readCatalogState(ws)
+    expect(state.status).toBe('ok')
+    if (state.status !== 'ok') return
+    expect(state.catalog.entries.find(e => e.slug === 'spoof')?.presented).toBeNull()
+    expect(state.catalog.entries.find(e => e.slug === 'blank')?.presented).toBeNull()
   })
 })

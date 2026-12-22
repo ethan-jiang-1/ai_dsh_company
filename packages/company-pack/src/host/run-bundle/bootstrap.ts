@@ -7,11 +7,11 @@
  *
  * 本模块只做纯计划/落盘，不注册服务、不抛错；调用方接住错误，避免 apply 期异常连累应用。
  */
-import { isRelativeEscape } from '../../lib/shared/path-sanitize.ts'
+import { isRelativeEscape, splitPathSegments } from '../../lib/shared/path-sanitize.ts'
 import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { fileURLToPath } from 'node:url'
-import { isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { isAbsolute, dirname, join, relative, resolve, sep } from 'node:path'
 import { yamlScalar } from '../../lib/docs/yaml-scalar.ts'
 import { ROLE_CANONICAL } from '../../lib/shared/role-copy.ts'
 import { RUN_BUNDLE_DIR, RUN_BUNDLE_REL } from './run-bundle.ts'
@@ -352,8 +352,16 @@ export function applyBootstrap(plan: BootstrapPlan): BootstrapResult {
   const skipped: string[] = []
   const warnings: string[] = []
   if (plan.error !== undefined) return { created, skipped, warnings }
-  mkdirSync(plan.workspace, { recursive: true })
+  try {
+    // BUG-1028：写闸开启时严禁在断言前创建工作区目录。
+    assertCompanyWritesAllowed()
+    mkdirSync(plan.workspace, { recursive: true })
+  } catch (error) {
+    warnings.push(`workspace creation blocked (${(error as Error).message})`)
+    return { created, skipped, warnings }
+  }
   const workspace = resolve(plan.workspace)
+  const workspaceReal = canonicalRealPath(workspace)
   for (const entry of plan.entries) {
     const target = join(plan.workspace, entry.rel)
     const rel = relative(workspace, resolve(target))
@@ -366,11 +374,12 @@ export function applyBootstrap(plan: BootstrapPlan): BootstrapResult {
       skipped.push(entry.rel)
       continue
     }
-    // 父目录逐级 lstat：symlink/文件占目录 → warning + skip（BUG-128/129/143）。
-    const parentSegments = rel.split('/').slice(0, -1)
+    // 父目录逐级 lstat：按平台拆段防 Windows 跳过检查（BUG-128/129/143/1028）。
+    const relSegments = splitPathSegments(rel, process.platform)
+    const parentSegments = relSegments.slice(0, -1)
     let parent = workspace
     let parentBad = false
-    for (const segment of entry.kind === 'dir' ? rel.split('/').slice(0, -1) : parentSegments) {
+    for (const segment of parentSegments) {
       parent = join(parent, segment)
       let info
       try { info = lstatSync(parent) } catch { info = null }
@@ -420,9 +429,16 @@ export function applyBootstrap(plan: BootstrapPlan): BootstrapResult {
         ? entry.payload.text
         : readFileSync(join(plan.contentDir, entry.payload.sourceRel), 'utf8')
       if (entry.mode === 'replace') {
+        const expectedParentReal = canonicalRealPath(dirname(target))
         const temporary = `${target}.${String(process.pid)}.${Math.random().toString(36).slice(2)}.tmp`
         try {
           writeFileSync(temporary, data, { flag: 'wx' })
+          // BUG-1028：replace rename 前复检父目录 realpath，防 TOCTOU 替换成盘外软链。
+          const recheckParentReal = realpathSync(dirname(target))
+          const parentRel = relative(pathComparisonKey(workspaceReal), pathComparisonKey(recheckParentReal))
+          if (recheckParentReal !== expectedParentReal || isRelativeEscape(parentRel) || isAbsolute(parentRel)) {
+            throw new Error('parent directory changed during bootstrap replace')
+          }
           renameSync(temporary, target)
         } catch (error) {
           try { unlinkSync(temporary) } catch { /* intentional-fallback: cleanup before rethrow */ }

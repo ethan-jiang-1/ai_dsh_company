@@ -13,10 +13,11 @@
  * 本模块只做纯事；调用方接住错误，apply 期不抛。
  */
 import { isRelativeEscape } from '../../lib/shared/path-sanitize.ts'
-import { assertCompanyWritesAllowed } from './write-gate.ts'
+import { assertCompanyWritesAllowed, companyWriteBlockReason } from './write-gate.ts'
 import { companyFileProblem, readCompanyFile, writeCompanyAtomic, ensureCompanyRoot } from './company-root.ts'
 import { randomUUID } from 'node:crypto'
 import {
+  copyFileSync,
   existsSync,
   linkSync,
   mkdirSync,
@@ -54,8 +55,10 @@ export const identityBackupPath = (dshHome: string, id: string): string => {
   return target
 }
 
-/** 基部升级日志（workspace 内、按次追加）；目标是 symlink/目录/越界时跳过，不跟随写外。 */
+/** 基部升级日志（workspace 内、按次追加）；写闸阻塞、冻结盘或目标是 symlink/目录/越界时跳过。 */
 export function appendUpgradeLog(workspace: string, message: string): void {
+  // BUG-1026：遵守全局写闸与目标盘 manifest 只读冻结保护，零磁盘副作用。
+  if (companyWriteBlockReason() !== null || targetWorkspaceWriteBlockReason(workspace) !== null) return
   if (companyFileProblem(workspace, BUNDLE_UPGRADE_LOG) === 'unsafe') return
   appendRotatingLine(join(workspace, BUNDLE_UPGRADE_LOG), `${new Date().toISOString()} ${message}\n`)
 }
@@ -350,8 +353,9 @@ export function writeBundleManifest(
   const stalePath = plan.legacyPath ?? plan.previousVersionPath
   if (plan.action === 'upgrade' && stalePath !== undefined && existsSync(plan.path)) {
     try {
-      renameSync(plan.path, stalePath)
-    } catch { /* intentional-fallback: backup rename is best-effort; atomic write proceeds safely */ }
+      // BUG-1025：先拷贝备份保留原 bundle.json，绝不先 renameSync 移走权威文件再冒险写入。
+      copyFileSync(plan.path, stalePath)
+    } catch { /* intentional-fallback: backup copy is best-effort; atomic write proceeds safely */ }
   }
   writeCompanyAtomic(workspace, BUNDLE_MANIFEST_REL, `${JSON.stringify(plan.manifest, null, 2)}\n`)
   writeIdentityBackup(plan.backupPath, plan.manifest)

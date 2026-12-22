@@ -135,18 +135,6 @@ export function prepareCompanyRuntime(ctx: Context): CompanyRuntime {
   }
   registerCleanup(cleanup)
 
-  // 文档承诺的「最近选择」tier（README / profile / data-model）：解析到就记住，下次从别的 cwd 启动也能回到它。
-  // 只在 lease 到手（未被停写）且来源不是 saved 时写；内容未变不重写（避免每次启动 mtime 抖动）。
-  // 写失败只告警，不影响本次启动——便利设置不是启动前提。
-  if (lease.acquired && resolution.source !== 'saved') {
-    try {
-      if (readSavedWorkspace(dshHome).workspace !== resolution.workspace) writeSavedWorkspace(dshHome, resolution.workspace)
-    } catch (error) {
-      const msg = error instanceof Error ? error.message : String(error)
-      warn(ctx, `company-pack：记住最近 workspace 失败（不影响本次启动）：${msg}`)
-    }
-  }
-
   const configured = resolution.workspace
   const check = validateCompanyHome(dshHome, configured)
   if (!check.ok) {
@@ -199,6 +187,15 @@ export function prepareCompanyRuntime(ctx: Context): CompanyRuntime {
 
   // check.ok=false 已在上面 block()；保留这一行只防后续分支漏判（幂等）。
   if (!check.ok) dataBlocked = true
+  // BUG-1027：仅在安全校验、存在性检查与 bundle.json 兼容性检查全部通过后才持久化最近 workspace。
+  if (!dataBlocked && lease.acquired && resolution.source !== 'saved') {
+    try {
+      if (readSavedWorkspace(dshHome).workspace !== resolution.workspace) writeSavedWorkspace(dshHome, resolution.workspace)
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : String(error)
+      warn(ctx, `company-pack：记住最近 workspace 失败（不影响本次启动）：${msg}`)
+    }
+  }
   // Corrupt/unsupported/unsafe homes have nothing the writer lease protects; release it (BUG-854).
   if (dataBlocked && lease.acquired) lease.release()
   try {

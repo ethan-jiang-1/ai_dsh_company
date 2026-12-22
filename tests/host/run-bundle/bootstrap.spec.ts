@@ -687,3 +687,21 @@ describe('BUG-991：validateCompanyHome 封禁全部 DSH_HOME 权威子目录', 
     } finally { rmSync(root, { recursive: true, force: true }) }
   })
 })
+
+// 负例留证 2026-12-23：BUG-1028 —— applyBootstrap 在写闸断言前先 mkdirSync(plan.workspace)。
+describe('BUG-1028：applyBootstrap 写闸前不得创建工作区目录', () => {
+  it('BUG-1028：写闸开启时 applyBootstrap 不创建不存在的 plan.workspace 目录', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'bug1028-'))
+    const ws = join(root, 'new-ws')
+    const { blockCompanyWrites, unblockCompanyWrites } = await import('../../../packages/company-pack/src/host/run-bundle/write-gate.ts')
+    blockCompanyWrites('readonly')
+    try {
+      const plan = { workspace: ws, contentDir: root, entries: [], creates: 0, skips: 0, warnings: [] }
+      applyBootstrap(plan)
+      expect(existsSync(ws)).toBe(false)
+    } finally {
+      unblockCompanyWrites()
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+})

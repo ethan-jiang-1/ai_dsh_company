@@ -203,4 +203,14 @@ describe('BUG-854：停写即释放 writer lease；跨 fiber 不误清写锁', (
     unblockCompanyWrites(owner)
     expect(companyWriteBlockReason()).toBeNull()
   })
+
+  // 负例留证 2026-12-23：BUG-1027 —— runtime-guard 在 validateCompanyHome / existsSync / bundle.json 校验前写入 settings.json。
+  it('BUG-1027：corrupt / v99 工作区启动时不写入 company/settings.json', () => {
+    mkdirSync(join(env.company, '.dsh-company'), { recursive: true })
+    writeFileSync(join(env.company, '.dsh-company/bundle.json'), JSON.stringify({ v: 99, id: 'future' }))
+    const { value } = ctx()
+    const runtime = prepareCompanyRuntime(value)
+    expect(runtime.dataBlocked).toBe(true)
+    expect(existsSync(join(env.home, 'company/settings.json'))).toBe(false)
+  })
 })

@@ -14,8 +14,9 @@
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { pathToFileURL } from 'node:url'
+import { blockCompanyWrites, unblockCompanyWrites } from '../../../packages/company-pack/src/host/run-bundle/write-gate.ts'
 import {
   BUNDLE_MANIFEST_VERSION,
   appendUpgradeLog,
@@ -442,5 +443,52 @@ describe('覆盖补洞：失败面与边界（bundle.json v3）', () => {
       const moduleUrl = pathToFileURL(join(base, 'x', 'a', 'b', 'm.js')).href
       expect(() => currentPackMetadata(moduleUrl)).toThrow(/不在模块附近/)
     } finally { rmSync(base, { recursive: true, force: true }) }
+  })
+})
+
+// 负例留证 2026-12-23：BUG-1025 & BUG-1026 —— writeBundleManifest 先 renameSync 移走 bundle.json 且写失败无回滚；
+//   appendUpgradeLog 绕过全局写闸与 v99/损坏盘冻结保护。
+describe('BUG-1025/1026：manifest 原子升级备份与升级日志写闸', () => {
+  it('BUG-1025：writeCompanyAtomic 失败时原 bundle.json 完好保留', async () => {
+    const h = home()
+    const ws = workspace()
+    try {
+      mkdirSync(join(ws, '.dsh-company'), { recursive: true })
+      const original = JSON.stringify({ v: 2, id: 'old-v2', createdAt: '2026-01-01T00:00:00Z' })
+      writeFileSync(join(ws, '.dsh-company/bundle.json'), original)
+      const plan = planBundleManifest({ dshHome: h, workspace: ws, pack: PACK })
+      const companyRoot = await import('../../../packages/company-pack/src/host/run-bundle/company-root.ts')
+      const spy = vi.spyOn(companyRoot, 'writeCompanyAtomic').mockImplementation(() => { throw new Error('ENOSPC') })
+      try {
+        expect(() => writeBundleManifest(plan)).toThrow('ENOSPC')
+      } finally {
+        spy.mockRestore()
+      }
+      expect(existsSync(join(ws, '.dsh-company/bundle.json'))).toBe(true)
+      expect(readFileSync(join(ws, '.dsh-company/bundle.json'), 'utf8')).toBe(original)
+    } finally {
+      rmSync(h, { recursive: true, force: true }); rmSync(ws, { recursive: true, force: true })
+    }
+  })
+
+  it('BUG-1026：全局写闸开启或目标盘为 v99 时 appendUpgradeLog 为零磁盘副作用', () => {
+    const ws = workspace()
+    try {
+      mkdirSync(join(ws, '.dsh-company'), { recursive: true })
+      writeFileSync(join(ws, '.dsh-company/bundle.json'), JSON.stringify({ v: 99, id: 'future' }))
+      appendUpgradeLog(ws, 'should-not-write-v99')
+      expect(existsSync(join(ws, '.dsh-company/logs'))).toBe(false)
+
+      writeFileSync(join(ws, '.dsh-company/bundle.json'), JSON.stringify({ v: 3, id: 'ok', createdAt: '2026-01-01T00:00:00Z', pack: PACK, runBundle: { schema: 1 } }))
+      blockCompanyWrites('locked')
+      try {
+        appendUpgradeLog(ws, 'should-not-write-locked')
+        expect(existsSync(join(ws, '.dsh-company/logs'))).toBe(false)
+      } finally {
+        unblockCompanyWrites()
+      }
+    } finally {
+      rmSync(ws, { recursive: true, force: true })
+    }
   })
 })
