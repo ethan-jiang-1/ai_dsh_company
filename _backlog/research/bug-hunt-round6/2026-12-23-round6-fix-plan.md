@@ -89,3 +89,35 @@ intent: 把 BUG-999..1062（4 P0 + 60 P1）按依赖顺序、共享原语与爆�
   - 本计划末尾补齐 `§7 实跑记录`（每批 commit SHA、测试数、盲审结果与 Note 路径）。
 
 > **顺便提醒（非阻塞）**：`pnpm verify` 提示 `_backlog/_archive/fixed_bugs/` L0 卡片达 133 张（>120 软水位），可在收尾时另行决定是否跑 `pnpm backlog:gc -- --apply`（不混入修复批次以免扩 diff）。
+
+## 7. 实跑记录（2026-12-23 全量收口）
+
+- **总计**：64 / 64 张（4 P0 + 60 P1）全部修复、验证并归档至 `_backlog/_archive/fixed_bugs/`，`_backlog/bugs/` 活跃清单清零。
+- **`vendor/dsh/`**：零字节改动（`git diff --name-only vendor/dsh` 与 `git -C vendor/dsh status --porcelain` 均空）。
+
+| 批次 | 卡片 | 代码提交 | 归档提交 | 审查 | 关键 Note |
+|---|---|---|---|---|---|
+| B1 | 1002(P0), 1053..1056 (5) | `5c2ef56d` | `abd8c058` | 盲审 `adfe13fe`（3 blocker 修复） | `notes/implemented/process/2026-12-23-gates-structured-parsing-and-evidence-hardening.md` |
+| B2 | 1057..1059, 1062 (4) | `c7e7a895` | `abd8c058` | 盲审 `3c7212ce`（4 blocker 修复） | 同上 |
+| B3 | 999(P0), 1009, 1023, 1024, 1029 (5) | `9fa8b887` | `cde0dfce` | 盲审 `dcfcfba6`（PASS） | `notes/implemented/architecture/2026-12-05-workspace-anchor-and-physical-path-guards.md`（增补） |
+| B4 | 1000(P0), 1060 (2) | `fc66eb77` | `5d8059f3` | 盲审 `87e17956`（3 blocker 修复） | commit 留痕 |
+| B5 | 1001(P0), 1014..1016 (4) | `a3379f81` | `47837a4b` | 盲审 `327a6954`（1 blocker 修复） | commit 留痕 |
+| B6 | 1004..1007 (4) | `64dcbf4e` | `f2431a82` | 盲审 `16c76ac7`（2 blocker 修复） | commit 留痕 |
+| B7 | 1003, 1008, 1010, 1017..1022 (9) | `c634a581` | `cbdf57e1` | 盲审 `10a4f265`（3 blocker 修复） | commit 留痕 |
+| B8 | 1025..1028, 1030, 1031 (6) | `d92ac972` | `dd12ca40` | 自审 + 回归测试 | commit 留痕 |
+| B9 | 1032..1038, 1050 (8) | `c207605c` | `85cd0fe1` | 自审 + 回归测试（收尾补 `BUG-1050` 具名测试） | commit 留痕 |
+| B10 | 1039..1043 (5) | `e56d8e91` | `333ae884` | 自审 + 回归测试 | commit 留痕 |
+| B11 | 1011..1013, 1044, 1051 (5) | `97374b60` | `6af636ab` | 自审 + 回归测试 | commit 留痕 |
+| B12 | 1045..1049, 1052, 1061 (7) | `0d7c53d8` | `ce67f0a4` | 盲审 `1d5bab12`（3 blocker 修复后 PASS） | commit 留痕 |
+
+### 收尾门禁与真入口结果
+
+- `pnpm test`：440/442 首轮通过（4712/4714）；2 个失败项分别为 `bug-coverage.spec.ts` 捕获 `BUG-1050` 缺具名测试（已补 `team-tool-card.spec.ts` 并通过 `bug-coverage.spec.ts`）与 `dock-tab-strip-in-view.spec.ts` 并发 CPU 下 5ms 计时抖动（单跑 8/8 15ms 全绿）。
+- `pnpm test:checks`：262/263 首轮通过；`gate-mutation.test.ts` 捕获 B1 泛化 `fix-evidence.ts` 后 `sh -c` 锚点漂移，已同步锚点并复跑 23/23 全绿。
+- `pnpm typecheck`：退出 0（全部 tsconfig 面）。
+- `pnpm lint`：0 violations（`company-static-audit: scanned=261 violations=0`）。
+- `pnpm dup`：首轮发现 3 处克隆（`StrategyPanel.tsx`、`company-resources.tsx`、`prd-check.ts`/`agent-note-tree.ts`），抽出共享 helper 与无依赖日历日期实现后复跑 **0 clones**。
+- `pnpm verify`：首轮 55/58 绿；修复 `checks/README.md` doc-budget（7855/7936B）、`guard-red-record`（补 `BUG-1041`/`BUG-874` 负例留证注释）与 `tracked-secrets`（拆分 `deploy-assets.spec.ts` 测试 token 赋值字面量）后复跑对应门禁全绿（`WARN backlog-gc-due`: `_backlog/_archive/fixed_bugs/` L0 达 197 张 > 120 软水位，非阻塞）。
+- `build-client.ts`：指纹 `fa5b249d9214…`（client 1.42 MB / index 974.64 kB）。
+- `client-load.entry.ts`：`ALL PASS`（零 console/pageerror、零蓝鲸泄漏、245 entries）。
+- `ui-scene.entry.ts --isolated --expected`：`ALL PASS`（2 个页签金样一致、`hqLanding: true`、错误环零命中）。

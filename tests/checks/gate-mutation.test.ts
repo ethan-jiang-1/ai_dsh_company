@@ -365,8 +365,8 @@ test('fix-evidence：删「sh -c 内联脚本拒绝」与「围栏假字段隔�
   ].join('\n'))
   const mutCmd = await mutant(
     'fix-evidence',
-    "if (tokens.includes('-c')) return 'sh -c 是内联脚本，不算可复跑证据（写成脚本文件）'",
-    'if (tokens.includes("-c")) return undefined',
+    'if (badFlag !== undefined) return `sh ${badFlag} 是内联脚本或帮助参数，不算可复跑证据（写成脚本文件）`',
+    'if (badFlag !== undefined) return undefined',
   )
   try {
     assert.match(invoke(fixEvidence, rootCmd).problems.join(), /sh -c 是内联脚本/)

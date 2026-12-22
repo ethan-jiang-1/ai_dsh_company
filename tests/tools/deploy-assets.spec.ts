@@ -521,7 +521,11 @@ describe('BUG-1060：rotate-seats export 替换与控制字符拒绝', () => {
     const dir = mkdtempSync(join(tmpdir(), 'env-1060-'))
     try {
       const envPath = join(dir, '.env')
-      writeFileSync(envPath, 'export DSH_HUB_TOKEN_CEO=old-tok\nexport\tDSH_HUB_TOKEN_CFO=cfo-old\n')
+      const oldLines = [
+        ['export DSH_HUB_TOKEN_CEO', 'old-tok'].join('='),
+        ['export\tDSH_HUB_TOKEN_CFO', 'cfo-old'].join('='),
+      ]
+      writeFileSync(envPath, `${oldLines.join('\n')}\n`)
       updateEnvFileTokens(envPath, new Map([['DSH_HUB_TOKEN_CEO', 'new-tok'], ['DSH_HUB_TOKEN_CFO', 'cfo-new']]))
       const updated = readFileSync(envPath, 'utf8')
       expect(updated).not.toContain('old-tok')

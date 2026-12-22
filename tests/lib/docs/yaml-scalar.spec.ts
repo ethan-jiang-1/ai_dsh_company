@@ -33,6 +33,7 @@ describe('yamlScalar 坏引号（BUG-368）', () => {
     expect(yamlScalar("'a' trailing")).toBe('')
   })
 
+  // 负例留证 2026-12-23：BUG-1041 —— yamlScalarOrProblem 漏反转义、漏支持 Tab/# 注释且误放行 "foo"#bar。
   it('闭合后接注释仍合法；转义引号正确反转义；支持 Tab/# 与拒 "foo"#bar（BUG-1041）', () => {
     expect(yamlScalarOrProblem("'a' # note")).toEqual({ value: 'a', problem: null })
     expect(yamlScalarOrProblem('"a \\"quoted\\" b"')).toEqual({ value: 'a "quoted" b', problem: null })

@@ -355,4 +355,23 @@ describe('团队工具卡 · 依赖分隔符（BUG-329）', () => {
     } as Parameters<typeof TeamToolCard>[0]))
     expect(errHtml).toContain('data-state="error"')
   })
+
+  // 负例留证 2026-12-23：BUG-1050 —— localizedTaskAction 等 5 处 UI 查表未用 Object.hasOwn，
+  // 传入 constructor/toString/__proto__ 时命中原型函数并传入 t() 崩溃。
+  it('BUG-1050：action 为 constructor/toString/__proto__ 时不把原型函数传入 t()', () => {
+    const strictT = ((key: string, params?: Record<string, string | number>) => {
+      if (typeof key !== 'string') throw new TypeError(`non-string i18n key: ${String(key)}`)
+      const tpl = key
+      return params === undefined ? tpl : `${tpl}:${JSON.stringify(params)}`
+    }) as typeof tZh
+    for (const protoKey of ['constructor', 'toString', '__proto__']) {
+      const model = teamCardModel(
+        'team_task_update',
+        running('team_task_update', JSON.stringify({ task_id: 't-proto', action: protoKey })),
+        strictT,
+        true,
+      )
+      expect(model.title).toContain(protoKey)
+    }
+  })
 })

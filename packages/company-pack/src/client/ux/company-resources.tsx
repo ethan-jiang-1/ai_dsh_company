@@ -310,6 +310,18 @@ interface UnifiedCheckItem {
   readonly outcome: MotionCheckOutcome
 }
 
+/** 仅当宿主 baseSnap 内容未变化时沿用手动刷新快照；一旦实时数据变化立即让位给 baseSnap（BUG-990）。 */
+function pickFreshSnap<T>(
+  refreshedSnap: { readonly address: string; readonly baseKey: string; readonly snap: T } | null,
+  address: string,
+  baseKey: string,
+  baseSnap: T,
+): T {
+  return refreshedSnap !== null && refreshedSnap.address === address && refreshedSnap.baseKey === baseKey
+    ? refreshedSnap.snap
+    : baseSnap
+}
+
 /** 动议卷宗右栏页签体（V6.5 Slice 3：置顶一分钟摘要、数字溯源切稿高亮、一键复制/修订/合一复核、缺料恢复与折叠技术元信息）。 */
 export function MotionDossierTab({
   useTabInfo,
@@ -400,10 +412,7 @@ export function MotionDossierTab({
 
   useEffect(() => bindTabCommandsEffect(info.tab.actions, handleRefresh), [info.tab.actions, handleRefresh])
 
-  // BUG-990：仅当宿主 baseSnap 内容未变化时沿用手动刷新快照；一旦实时数据变化立即让位给 baseSnap。
-  const snap = refreshedSnap !== null && refreshedSnap.address === address && refreshedSnap.baseKey === baseKey
-    ? refreshedSnap.snap
-    : baseSnap
+  const snap = pickFreshSnap(refreshedSnap, address, baseKey, baseSnap)
   const data = snap.status === 'failed' || snap.status === 'loading' || snap.status === 'none'
     ? undefined
     : snap.value
@@ -979,10 +988,7 @@ export function RoleProfileTab({
       })
   }, [address, reloadResource, baseKey])
   useEffect(() => bindTabCommandsEffect(info.tab.actions, handleRefresh), [info.tab.actions, handleRefresh])
-  // BUG-990：仅当宿主 baseSnap 内容未变化时沿用手动刷新快照；一旦实时数据变化立即让位给 baseSnap。
-  const snap = refreshedSnap !== null && refreshedSnap.address === address && refreshedSnap.baseKey === baseKey
-    ? refreshedSnap.snap
-    : baseSnap
+  const snap = pickFreshSnap(refreshedSnap, address, baseKey, baseSnap)
   const target = parseCompanyRoleTarget(address)
   const roleId = snap.value?.roleId ?? target?.roleId ?? null
   // BUG-547：按 provider 真正读台账的会话打开动议，而不是右栏宿主会话（跨盘/standard 时会找不到）。

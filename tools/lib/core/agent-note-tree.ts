@@ -46,14 +46,16 @@ const lstatOrNull = (path: string): Stats | null => {
 }
 
 /**
- * `YYYY-MM-DD` 且是真实日历日期。
- * 形状正则不够：`2026-13-99`、`2026-02-29`（非闰年）都能过 `\d{4}-\d{2}-\d{2}`；
- * Date 往返会把越界月/日规范化成另一个日期，往返串不相等即判非法。
+ * `YYYY-MM-DD` 且是真实日历日期（与 `packages/company-pack/src/lib/docs/prd-check.ts` 同口径；tools/ 分层不反引 pack/src/lib）。
  */
 export function isCalendarDate(value: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
-  const parsed = new Date(`${value}T00:00:00Z`)
-  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
+  if (match === null) return false
+  const year = Number(match[1])
+  const month = Number(match[2])
+  const day = Number(match[3])
+  const date = new Date(Date.UTC(year, month - 1, day))
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day
 }
 
 export interface AgentNote {

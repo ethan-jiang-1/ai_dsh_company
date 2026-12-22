@@ -169,11 +169,7 @@ function StrategyRow({ row, t, onPick, onWiki, busy, wikiCheck, checkCurrent, te
                   variant="ghost"
                   className={cx(s['wk-strategy-clear'])}
                   disabled={busy}
-                  onMouseDown={() => { skipBlurRef.current = true }}
-                  // BUG-1052：按下后拖出/取消释放（不触发 onClick）也必须复位 skipBlurRef，防静默丢弃下次 wiki 保存。
-                  onPointerUp={() => { skipBlurRef.current = false }}
-                  onPointerCancel={() => { skipBlurRef.current = false }}
-                  onMouseLeave={() => { skipBlurRef.current = false }}
+                  {...skipBlurButtonHandlers(skipBlurRef)}
                   onClick={() => {
                     skipBlurRef.current = false
                     onWiki(null)
@@ -231,6 +227,16 @@ function StrategyRow({ row, t, onPick, onWiki, busy, wikiCheck, checkCurrent, te
       {invalid === null ? null : <div className={cx(s['wk-strategy-row-warning'])}>{invalid}</div>}
     </div>
   )
+}
+
+function skipBlurButtonHandlers(skipBlurRef: RefObject<boolean>) {
+  return {
+    onMouseDown: () => { skipBlurRef.current = true },
+    // BUG-1052：按下后拖出/取消释放（不触发 onClick）也必须复位 skipBlurRef，防静默丢弃下次 wiki 保存。
+    onPointerUp: () => { skipBlurRef.current = false },
+    onPointerCancel: () => { skipBlurRef.current = false },
+    onMouseLeave: () => { skipBlurRef.current = false },
+  }
 }
 
 /** 订阅单个会话对应的启动策略快照（Panel 与 Button 共用）。 */
@@ -355,11 +361,7 @@ export function StrategyPanel(props: StrategyPanelProps): ReactNode {
           variant="ghost"
           className={cx(s['wk-strategy-reset'])}
           disabled={busy}
-          onMouseDown={() => { skipBlurRef.current = true }}
-          // BUG-1052：按下后拖出/取消释放（不触发 onClick）也必须复位 skipBlurRef，防静默丢弃下次 wiki 保存。
-          onPointerUp={() => { skipBlurRef.current = false }}
-          onPointerCancel={() => { skipBlurRef.current = false }}
-          onMouseLeave={() => { skipBlurRef.current = false }}
+          {...skipBlurButtonHandlers(skipBlurRef)}
           onClick={() => {
             skipBlurRef.current = false
             setResetNonce(value => value + 1)

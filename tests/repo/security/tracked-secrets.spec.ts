@@ -217,6 +217,7 @@ describe('BUG-1002：反引号/回退/三元/YAML 块注释/PGP 私钥不漏扫'
     expect(findSecretAssignments(`token: |\n# heading\n  ${v}\n`)).toEqual([])
   })
 })
+// 负例留证 2026-12-23：BUG-874 —— tracked-secrets 漏扫 YAML block scalar 变体（|2、空首行、行尾注释）。
 describe('BUG-874：YAML block scalar 变体不漏扫', () => {
   it('BUG-874：|2、空首行、行尾注释三种块标量均命中', () => {
     const v = SAMPLE
