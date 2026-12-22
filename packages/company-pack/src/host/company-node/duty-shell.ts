@@ -105,6 +105,14 @@ const DEFAULT_TIMEOUT_MS = 120_000
 const DEFAULT_MAX_CONCURRENT = 3
 
 /** Store one duty conversation's ordered consults. */
+/** BUG-933：排队中 signal abort → 立即以 aborted 结束（不等队头/槽位），不是内部 error。 */
+class DutyQueueAbortedError extends Error {
+  constructor() {
+    super('duty consult aborted while queued')
+    this.name = 'DutyQueueAbortedError'
+  }
+}
+
 export class DutyShell {
   private readonly generations: DutyGenerationBook
   private readonly timeoutMs: number
@@ -137,12 +145,25 @@ export class DutyShell {
       threadKey: input.threadKey,
     }
     const queueKey = `${identity.self}:${identity.from}:${identity.threadKey}`
-    return this.enqueue(queueKey, () => this.deliver(input, identity, signal))
-      .catch((): DutyConsultReply => ({
-        ok: false,
-        failure: 'error',
-        diagnostic: 'duty consult failed before producing a result',
-      }))
+    return this.enqueue(queueKey, () => this.deliver(input, identity, signal), signal)
+      .catch((error: unknown): DutyConsultReply => {
+        // BUG-933：排队期间被 abort → 已 abort 语义（不是 error），且不等队头任务跑完。
+        if (error instanceof DutyQueueAbortedError || signal?.aborted === true) {
+          const plan = this.generations.plan(identity)
+          return {
+            ok: false,
+            failure: 'aborted',
+            diagnostic: 'duty consult aborted before start',
+            generation: plan.generation,
+            sessionId: String(plan.id),
+          }
+        }
+        return {
+          ok: false,
+          failure: 'error',
+          diagnostic: 'duty consult failed before producing a result',
+        }
+      })
   }
 
   private async deliver(input: DutyConsultInput, identity: DutyThreadIdentity, signal?: AbortSignal): Promise<DutyConsultReply> {
@@ -335,11 +356,14 @@ export class DutyShell {
     }
   }
 
-  private enqueue<T>(key: string, task: () => Promise<T>): Promise<T> {
+  private enqueue<T>(key: string, task: () => Promise<T>, signal?: AbortSignal): Promise<T> {
+    const aborted = (): boolean => signal?.aborted === true
+    if (aborted()) return Promise.reject(new DutyQueueAbortedError())
     const previous = this.threadTails.get(key) ?? Promise.resolve()
     const run = previous.then(async () => {
-      await this.acquireSlot()
+      await this.acquireSlot(signal)
       try {
+        if (aborted()) throw new DutyQueueAbortedError()
         return await task()
       } finally {
         this.releaseSlot()
@@ -352,10 +376,27 @@ export class DutyShell {
     })
   }
 
-  private async acquireSlot(): Promise<void> {
+  private async acquireSlot(signal?: AbortSignal): Promise<void> {
+    const aborted = (): boolean => signal?.aborted === true
+    if (aborted()) throw new DutyQueueAbortedError()
     while (this.active >= this.maxConcurrent) {
-      await new Promise<void>((resolve) => { this.slots.push(resolve) })
+      await new Promise<void>((resolve, reject) => {
+        // BUG-933：槽位等待期间 abort 要从队列摘掉自己并立即 reject。
+        let wake: () => void = () => {}
+        const onAbort = (): void => {
+          const index = this.slots.indexOf(wake)
+          if (index !== -1) this.slots.splice(index, 1)
+          reject(new DutyQueueAbortedError())
+        }
+        wake = (): void => {
+          signal?.removeEventListener('abort', onAbort)
+          resolve()
+        }
+        this.slots.push(wake)
+        signal?.addEventListener('abort', onAbort, { once: true })
+      })
     }
+    if (aborted()) throw new DutyQueueAbortedError()
     this.active += 1
   }
 

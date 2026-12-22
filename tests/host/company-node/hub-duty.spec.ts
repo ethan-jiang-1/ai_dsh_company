@@ -585,3 +585,29 @@ describe('BUG-908：outbox dedupKey 绑定 hubUrl', () => {
     } finally { rmSync(ws, { recursive: true, force: true }) }
   })
 })
+
+// 负例留证 2026-12-22：BUG-932 —— removeHubNotice/recordHubNoticeAttempt 只按 dedupKey，跨 hubUrl 连坐。
+describe('BUG-932：outbox remove/attempt 按 (dedupKey, hubUrl)', () => {
+  it('BUG-932：给 hub-b 投递成功只删 hub-b，hub-a 保留；给 b 记 attempt 只改 b', async () => {
+    const { enqueueHubNotice, readHubNoticeOutbox, recordHubNoticeAttempt } =
+      await import('../../../packages/company-pack/src/host/company-node/hub-notice-outbox.ts')
+    const { flushHubNoticeOutbox } = await import('../../../packages/company-pack/src/host/company-node/hub-duty.ts')
+    const ws = mkdtempSync(join(tmpdir(), 'hub-outbox-932-'))
+    try {
+      mkdirSync(join(ws, '.dsh-company'), { recursive: true })
+      const base = { dedupKey: 'k932', to: 'ceo', threadKey: 't932', body: 'B', createdAt: '2026-12-22T00:00:00.000Z', attempts: 0 }
+      enqueueHubNotice(ws, { ...base, hubUrl: 'http://hub-a.local' })
+      enqueueHubNotice(ws, { ...base, hubUrl: 'http://hub-b.local' })
+      await flushHubNoticeOutbox({
+        workspace: ws, hubUrl: 'http://hub-b.local', hubToken: 't',
+        fetchImpl: async () => new Response(JSON.stringify({ ok: true, message: { id: 'notice-result' } }), { status: 200 }),
+      })
+      expect(readHubNoticeOutbox(ws).map(entry => entry.hubUrl)).toEqual(['http://hub-a.local'])
+      enqueueHubNotice(ws, { ...base, hubUrl: 'http://hub-b.local' })
+      recordHubNoticeAttempt(ws, 'k932', 'boom', 1_000, 'http://hub-b.local')
+      const rows = readHubNoticeOutbox(ws)
+      expect(rows.find(entry => entry.hubUrl === 'http://hub-a.local')?.attempts).toBe(0)
+      expect(rows.find(entry => entry.hubUrl === 'http://hub-b.local')?.attempts).toBe(1)
+    } finally { rmSync(ws, { recursive: true, force: true }) }
+  })
+})

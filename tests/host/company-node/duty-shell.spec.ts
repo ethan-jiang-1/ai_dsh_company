@@ -367,3 +367,39 @@ describe('BUG-916：已 abort 的 consult 不先 ensure', () => {
     shell.dispose()
   })
 })
+
+// 负例留证 2026-12-22：BUG-933 —— DutyShell 排队中的 consult abort 后仍等队头（最长 30min），不看 signal。
+describe('BUG-933：排队中 abort 立即以 aborted 结束', () => {
+  it('BUG-933：maxConcurrent=1 且前序占槽时，排队 abort 立即 settle 为 aborted 且不 ensure', async () => {
+    let ensures = 0
+    let releaseFirst!: () => void
+    const holdFirst = new Promise<void>((resolve) => { releaseFirst = resolve })
+    const port: DutyAgentPort = {
+      async ensure(input) {
+        ensures += 1
+        if (ensures === 1) await holdFirst
+        return { id: input.id, onEvent: () => () => {}, followup: () => {} }
+      },
+    }
+    const shell = new DutyShell({ self: 'cfo', agentPort: port, archivedIds: () => [], timeoutMs: 200, maxConcurrent: 1 })
+    const first = shell.consult(input({ consultId: 'consult-933-a', threadKey: 'session-933-a' }))
+    const ac = new AbortController()
+    const second = shell.consult(input({ consultId: 'consult-933-b', threadKey: 'session-933-b' }), ac.signal)
+    try {
+      await new Promise(resolve => setTimeout(resolve, 20))
+      await new Promise(resolve => setTimeout(resolve, 20))
+      ac.abort()
+      // 前序仍被 holdFirst 卡着（没释放槽位）：second 能在它之前 settle，才算「排队 abort 立即生效」。
+      const raced = await Promise.race([
+        second,
+        new Promise<'timeout'>((resolve) => { setTimeout(() => resolve('timeout'), 500) }),
+      ])
+      expect(raced).toMatchObject({ ok: false, failure: 'aborted' })
+      expect(ensures).toBe(1)
+    } finally {
+      releaseFirst()
+      await Promise.allSettled([first, second])
+      shell.dispose()
+    }
+  })
+})

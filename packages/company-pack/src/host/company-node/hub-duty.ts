@@ -167,18 +167,19 @@ export async function flushHubNoticeOutbox(options: {
         ...(options.fetchImpl === undefined ? {} : { fetchImpl: options.fetchImpl }),
         retryDelaysMs: [],
       })
-      removeHubNotice(options.workspace, entry.dedupKey)
+      removeHubNotice(options.workspace, entry.dedupKey, entry.hubUrl)
       delivered += 1
     } catch (error) {
       if (isPermanentHubNoticeError(error)) {
         // 永久 4xx 毒丸直接移出 outbox，避免无限重试风暴（BUG-821）。
-        removeHubNotice(options.workspace, entry.dedupKey)
+        removeHubNotice(options.workspace, entry.dedupKey, entry.hubUrl)
       } else {
         recordHubNoticeAttempt(
           options.workspace,
           entry.dedupKey,
           error instanceof Error ? error.message : String(error),
           nowMs,
+          entry.hubUrl,
         )
       }
     }

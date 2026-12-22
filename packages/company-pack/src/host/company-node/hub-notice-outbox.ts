@@ -113,10 +113,12 @@ export function enqueueHubNotice(workspace: string, entry: HubNoticeOutboxEntry)
   return true
 }
 
-export function removeHubNotice(workspace: string, dedupKey: string): void {
+export function removeHubNotice(workspace: string, dedupKey: string, hubUrl?: string): void {
   const state = readHubNoticeOutboxState(workspace)
   if (state.kind !== 'ok') return
-  const next = state.entries.filter(item => item.dedupKey !== dedupKey)
+  // BUG-932：enqueue 的幂等键是 (dedupKey, hubUrl)；删除也必须同键才删，否则 B 的投递成功会连坐删掉 A。
+  const next = state.entries.filter(item =>
+    item.dedupKey !== dedupKey || (hubUrl !== undefined && item.hubUrl !== hubUrl))
   if (next.length !== state.entries.length) writeEntries(workspace, next)
 }
 
@@ -125,12 +127,13 @@ export function recordHubNoticeAttempt(
   dedupKey: string,
   error: string,
   nowMs = Date.now(),
+  hubUrl?: string,
 ): void {
   const state = readHubNoticeOutboxState(workspace)
   if (state.kind !== 'ok') return
   const next: HubNoticeOutboxEntry[] = []
   for (const item of state.entries) {
-    if (item.dedupKey !== dedupKey) {
+    if (item.dedupKey !== dedupKey || (hubUrl !== undefined && item.hubUrl !== hubUrl)) {
       next.push(item)
       continue
     }
