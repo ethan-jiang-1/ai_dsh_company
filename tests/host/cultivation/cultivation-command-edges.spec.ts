@@ -4,7 +4,7 @@
  * 只走真命令 handler：每种错用都要回 error（而不是抛到命令面），且不得留下记录。
  * 这些分支此前没有行为用例——它们决定了用户打错子命令参数时看到的是可操作回执还是崩栈。
  */
-import { readdirSync } from 'node:fs'
+import { readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { ToolRunContext } from '@deepseek-ai/dsh-tools'
 import { ToolCallId } from '@deepseek-ai/dsh-llm'
@@ -190,6 +190,48 @@ describe('cultivation_propose 的入参校验边界', () => {
       expect(result.id).not.toBe('')
       expect(result.note).toContain('建议')
       expect(readdirSync(join(workspace, '.dsh-company/cultivation/records'))).toHaveLength(1)
+    })
+  })
+})
+
+// 负例留证 2026-12-22：BUG-934 —— correct/suggest 没有 500/16000 上限，501 字 expectation 能写成记录并 adopt 成 SKILL.md。
+describe('BUG-934：correct / suggest 的长度上限', () => {
+  it('BUG-934：501 字 expectation 与 16001 字 body 被拒，suggest 501 也拒', async () => {
+    await withCultivationWorkspace(async (workspace, methods) => {
+      const { command } = cultivationRegistrations({ cultivationRoot: methods }, undefined, workspace)
+      const longExp = 'x'.repeat(501)
+      const correctLong = await invokeCultivation(command, 'ceo', workspace, `correct ${longExp} :: 做法`)
+      expect(correctLong).toMatchObject({ kind: 'error' })
+      expect(correctLong.text).toContain('500')
+      const correctBody = await invokeCultivation(command, 'ceo', workspace, `correct 短句 :: ${'y'.repeat(16_001)}`)
+      expect(correctBody).toMatchObject({ kind: 'error' })
+      expect(correctBody.text).toContain('16000')
+      const suggestLong = await invokeCultivation(command, 'ceo', workspace, `suggest cfo ${longExp} :: 做法`)
+      expect(suggestLong).toMatchObject({ kind: 'error' })
+      expect(readdirSync(join(workspace, '.dsh-company/cultivation/records'))).toHaveLength(0)
+    })
+  })
+})
+
+// 负例留证 2026-12-22：BUG-935 —— verificationHistory 判 corrupt 后 verify 把旧串整段覆盖成 1 条新历史、problem 消失。
+describe('BUG-935：corrupt verificationHistory 不被 verify 覆盖', () => {
+  it('BUG-935：verify 对 corrupt 历史报错，旧历史与 problem 保留', async () => {
+    await withCultivationWorkspace(async (workspace, methods) => {
+      const recDir = join(workspace, '.dsh-company/cultivation/records')
+      const id = '20260101-000000-badhist'
+      const corrupt = [
+        '---', 'schema: 1', 'kind: correction', 'targetRole: ceo', 'proposerRole: ceo',
+        'proposerKind: human', 'source: （会话内提交）', 'expectation: 期望', 'status: adopted',
+        'methodSlug: demo', 'verification: pass', 'verificationHistory: %%%not-uri%%%',
+        'decidedAt: 2026-01-01T00:00:00.000Z', '---', '', '正文', '',
+      ].join('\n')
+      writeFileSync(join(recDir, `${id}.md`), corrupt)
+      const { command } = cultivationRegistrations({ cultivationRoot: methods }, undefined, workspace)
+      const res = await invokeCultivation(command, 'ceo', workspace, `verify ${id} pass :: 证据`)
+      expect(res).toMatchObject({ kind: 'error' })
+      expect(res.text).toContain('verificationHistory')
+      const after = readFileSync(join(recDir, `${id}.md`), 'utf8')
+      expect(after).toContain('verificationHistory: %%%not-uri%%%')
     })
   })
 })

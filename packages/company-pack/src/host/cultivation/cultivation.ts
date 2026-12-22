@@ -797,6 +797,13 @@ async function commandCorrectOrSuggest(
   const { nextIndex: from, contextToken, workToken } = parseCultivationCommandFlags(tokens, isSuggest ? 2 : 1, false)
   const expectation = tokens.slice(from).join(' ').trim()
   if (expectation === '') return expectationEmptyError(t)
+  // BUG-934：与 enact / propose / 客户端同口径的 500/16000 上限（correct/suggest 史上缺）。
+  if (expectation.length > 500) {
+    return { kind: 'error', text: t(EXPECTATION_TOO_LONG_ZH, 'Expected behavior is limited to 500 characters; keep it to one line.') }
+  }
+  if (body.length > 16_000) {
+    return { kind: 'error', text: t(BODY_TOO_LONG_ZH, 'The body is limited to 16000 characters; keep the most relevant part.') }
+  }
   if (isSuggest && resolvedTarget === face.role) {
     return { kind: 'error', text: t('给自己的角色用 correct；suggest 指向别的角色。', 'Use correct for your own role; suggest points at another role.') }
   }
@@ -1285,6 +1292,16 @@ function commandVerify(command: CultivationCommandContext, tokens: readonly stri
   if (record.status !== 'adopted') return { kind: 'error', text: t(`只有已采纳的方法才能回填验证（${id} 现为 ${record.status}）。`, `Only adopted methods can be verified (${id} is currently ${record.status}).`) }
   if (record.revokedAt !== undefined) {
     return { kind: 'error', text: t(`方法 ${record.methodSlug ?? id} 已撤回（${record.revokedAt}），不能再回填验证；如需保留历史观察请另开记录。`, `Method ${record.methodSlug ?? id} was revoked (${record.revokedAt}) and cannot be verified; open a new record if you want to keep the observation.`) }
+  }
+  // BUG-935：verificationHistory 损坏（parseRecord 折成 [] + problem）时不能在 verify 里整段覆盖。
+  if (record.verificationHistoryProblem !== null && record.verificationHistoryProblem !== undefined) {
+    return {
+      kind: 'error',
+      text: t(
+        `记录 ${id} 的 verificationHistory 损坏（${record.verificationHistoryProblem}）；先修复原文再回填验证，不能静默覆盖旧历史。`,
+        `Record ${id} has a corrupt verificationHistory (${record.verificationHistoryProblem}); repair the original text before recording another verification — the old history must not be silently overwritten.`,
+      ),
+    }
   }
   const effectiveRole = explicitRole ?? face.role
   const seatBlock = remoteSeatGateError(root, record.targetRole, command.roleLabel, t)
