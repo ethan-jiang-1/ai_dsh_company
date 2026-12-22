@@ -198,7 +198,10 @@ export class HubStore {
       this.writeSeqWatermark()
       return
     }
-    this.seqWatermark = Math.max(dbMax, recorded ?? 0)
+    // BUG-1014: never inherit maxSeq from a stale watermark belonging to a different instanceId.
+    this.seqWatermark = recorded !== undefined && recordedId === this.instanceId
+      ? Math.max(dbMax, recorded)
+      : dbMax
     this.writeSeqWatermark()
   }
 

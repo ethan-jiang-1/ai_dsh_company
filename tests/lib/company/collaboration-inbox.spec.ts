@@ -416,3 +416,27 @@ describe('BUG-975：pendingOwnerAnswers 不被 50 条上限静默丢弃', () => 
     expect(inbox.pendingOwnerAnswers.some(item => item.hubMessageId === 'pa-51')).toBe(true)
   })
 })
+
+// 负例留证 2026-12-23：BUG-1001 —— boundCollaborationInbox 按最大字节桶选目标，无视其他桶的已结条目而驱逐未投递 pendingOwnerAnswers。
+describe('BUG-1001：boundCollaborationInbox 全局优先驱逐已结条目', () => {
+  it('BUG-1001：200 条未投递 pendingOwnerAnswers 与 180 条已结 suggestions 超 1MB 时，保留全部 200 条人类答复并先驱逐已结建议', () => {
+    const t = 'x'.repeat(3000)
+    const pendingOwnerAnswers = Array.from({ length: 200 }, (_, i) => ({
+      hubMessageId: `n-${i}`, seq: i + 1, fromSeat: 'cmo', threadKey: 's1',
+      text: t, consultId: `c-${i}`, receivedAt: '2026-12-22T00:00:00Z',
+    }))
+    const suggestions = Array.from({ length: 180 }, (_, i) => ({
+      hubMessageId: `sm-${i}`, suggestionId: `s-${i}`, fromSeat: 'cmo', expectation: 'e',
+      body: t, chairmanPinned: false, localRecordId: `r-${i}`, status: 'adopted' as const,
+      createdAt: '2026-12-22T00:00:00Z',
+    }))
+    const bounded = boundCollaborationInbox({
+      ...EMPTY_COLLABORATION_INBOX,
+      lastNoticeSeq: 50,
+      pendingOwnerAnswers,
+      suggestions,
+    })
+    expect(bounded.pendingOwnerAnswers).toHaveLength(200)
+    expect(bounded.suggestions.length).toBeLessThan(180)
+  })
+})

@@ -9,7 +9,7 @@
  * `.dsh-company/collaboration-inbox.json` 并推进 `lastNoticeSeq`（零模型唤醒、零 Hub /ack）。
  * 不证明什么：浏览器四桶 UI 渲染（见 `tests/client/ux/company-hq.spec.ts`）。
  */
-import { mkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -619,5 +619,33 @@ describe('BUG-975：routeIncomingHubNotice 对 1MB 边界未投递 owner-answer 
     const after = readCollaborationInbox(ws)
     expect(after.lastNoticeSeq).toBe(lastSeq)
     expect(after.pendingOwnerAnswers.some(item => item.hubMessageId === 'pa-0')).toBe(true)
+  })
+})
+
+// 负例留证 2026-12-23：BUG-1016 —— routeIncomingHubNotice 先调用不可逆的 deliverOwnerAnswer 再写盘水位，写盘失败致重复唤醒。
+describe('BUG-1016：owner-answer 先落盘水位再唤醒 agent', () => {
+  it('BUG-1016：收件箱写盘失败时不得先调用 deliverOwnerAnswer，且返回 false', () => {
+    const ws = mkdtempSync(join(tmpdir(), 'dsh-notice-1016-'))
+    roots.push(ws)
+    const dir = join(ws, '.dsh-company')
+    mkdirSync(dir, { recursive: true })
+    // Put a directory at collaboration-inbox.json? Wait — make dir read-only or symlink unsafe; read-only dir blocks atomic write
+    const deliverOwnerAnswer = vi.fn().mockReturnValue(true)
+    writeCollaborationInbox(ws, EMPTY_COLLABORATION_INBOX)
+    chmodSync(dir, 0o500)
+    try {
+      const ok = routeIncomingHubNotice({
+        workspace: ws,
+        self: 'ceo',
+        deliverOwnerAnswer,
+        message: msg(1, 'pa-1016', 'cfo', 'ceo', 'ceo-root', encodeHubNoticePayload({
+          kind: 'owner-answer', text: 'YES', consultId: 'c-1016',
+        })),
+      })
+      expect(ok).toBe(false)
+      expect(deliverOwnerAnswer).not.toHaveBeenCalled()
+    } finally {
+      chmodSync(dir, 0o755)
+    }
   })
 })

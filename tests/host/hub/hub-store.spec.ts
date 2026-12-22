@@ -2,7 +2,7 @@
 //   拒绝 seatEpoch < existing.seat_epoch 后绿。
 // 负例留证 2026-12-19：Hub 缺合法角色、已注册目标席位与禁自问校验（BUG-770）；统一用 isRoleId 与存在性校验后绿。
 // 负例留证 2026-12-19：listDocs 直接拼接 SQL LIKE 未转义 _/%/\\ 通配符（BUG-771）；加 ESCAPE 转义后绿。
-import { copyFileSync, mkdtempSync, rmSync } from 'node:fs'
+import { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -317,6 +317,32 @@ describe('BUG-871：备份恢复换纪元', () => {
       expect(fresh.seq).toBeLessThan(cursor)
       expect(store.listMessages({ seat: 'cfo', since: 0 }).some(m => m.id === fresh.id)).toBe(true)
       store.close()
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+})
+
+// 负例留证 2026-12-23：BUG-1014 —— 新库 B 启动时继承旧库 A 的 .seq-watermark.json maxSeq=1000，致第 2 次重启误轮换 instanceId。
+describe('BUG-1014：跨 instanceId 不继承无关旧库 maxSeq 水位', () => {
+  it('BUG-1014：旧库水位存在时新库连续 3 次重启保持 id1 === id2 === id3 且 maxSeq 从 0 起步', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'hub-1014-'))
+    const db = join(dir, 'hub.sqlite')
+    try {
+      writeFileSync(`${db}.seq-watermark.json`, JSON.stringify({ instanceId: 'old-A', maxSeq: 1000 }))
+      const readWm = () => JSON.parse(readFileSync(`${db}.seq-watermark.json`, 'utf8')) as { instanceId: string; maxSeq: number }
+      const h1 = new HubStore({ dbPath: db, companyId: 'c' })
+      const wm1 = readWm()
+      h1.close()
+      const h2 = new HubStore({ dbPath: db, companyId: 'c' })
+      const wm2 = readWm()
+      h2.close()
+      const h3 = new HubStore({ dbPath: db, companyId: 'c' })
+      const wm3 = readWm()
+      h3.close()
+      expect(wm1.maxSeq).toBe(0)
+      expect(wm2.instanceId).toBe(wm1.instanceId)
+      expect(wm3.instanceId).toBe(wm1.instanceId)
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }

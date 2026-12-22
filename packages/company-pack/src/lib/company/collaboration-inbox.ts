@@ -418,13 +418,29 @@ function isSettledInboxEntry(bucket: CollaborationInboxBucketKey, item: unknown)
   }
 }
 
-/** Bound every inbox string and evict from the largest byte-weight bucket (settled rows first; BUG-822). */
+/** Bound every inbox string and evict settled entries globally by priority before touching unsettled rows (BUG-822/1001). */
 export function boundCollaborationInbox(snapshot: CollaborationInboxSnapshot): CollaborationInboxSnapshot {
   let next = clipInboxStrings(snapshot) as CollaborationInboxSnapshot
   while (inboxByteLength(next) > COLLABORATION_INBOX_MAX_BYTES) {
+    // Phase 1: evict settled rows across all buckets in EVICTION_BUCKET_PRIORITY order first.
+    let evicted = false
+    for (const key of COLLABORATION_INBOX_BUCKET_KEYS) {
+      const list = next[key] ?? []
+      const settledIdx = list.findIndex(item => isSettledInboxEntry(key, item))
+      if (settledIdx !== -1) {
+        const trimmed = [...list.slice(0, settledIdx), ...list.slice(settledIdx + 1)]
+        next = { ...next, [key]: trimmed }
+        evicted = true
+        break
+      }
+    }
+    if (evicted) continue
+    // Phase 2: no settled entries remain anywhere; evict largest non-pendingOwnerAnswers bucket first,
+    // keeping undelivered owner answers as the absolute last resort (BUG-1001).
     let targetBucket: CollaborationInboxBucketKey | undefined
     let targetBytes = -1
     for (const key of COLLABORATION_INBOX_BUCKET_KEYS) {
+      if (key === 'pendingOwnerAnswers') continue
       const items = next[key] ?? []
       if (items.length === 0) continue
       const bytes = new TextEncoder().encode(JSON.stringify(items)).byteLength
@@ -433,12 +449,12 @@ export function boundCollaborationInbox(snapshot: CollaborationInboxSnapshot): C
         targetBucket = key
       }
     }
+    if (targetBucket === undefined && next.pendingOwnerAnswers.length > 0) {
+      targetBucket = 'pendingOwnerAnswers'
+    }
     if (targetBucket === undefined) break
     const list = next[targetBucket] ?? []
-    const settledIdx = list.findIndex(item => isSettledInboxEntry(targetBucket, item))
-    const dropIdx = settledIdx !== -1 ? settledIdx : 0
-    const trimmed = [...list.slice(0, dropIdx), ...list.slice(dropIdx + 1)]
-    next = { ...next, [targetBucket]: trimmed }
+    next = { ...next, [targetBucket]: list.slice(1) }
   }
   return next
 }

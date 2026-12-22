@@ -236,6 +236,8 @@ async function runWorker(
   let consecutiveFailures = 0
   const inFlightConsults = new Set<string>()
   const inFlightControllers = new Map<string, AbortController>()
+  let epochController = new AbortController()
+  let epochGen = 0
   const retryBaseMs = options.retryBaseMs ?? 100
   const retryMaxMs = options.retryMaxMs ?? 5000
   while (!signal.aborted) {
@@ -266,6 +268,13 @@ async function runWorker(
     // BUG-821：Hub 换库/重置后顶层 hubInstanceId 变更，活体 worker 立即归零 cursor 并从 0 重拉。
     if (listed.hubInstanceId !== undefined) {
       if (currentHubInstanceId !== undefined && listed.hubInstanceId !== currentHubInstanceId) {
+        // BUG-1015：abort 旧纪元全部在途 consult 并清空映射，防同 ID 新请求被丢弃及旧 turn 串写新 Hub。
+        epochController.abort()
+        epochController = new AbortController()
+        epochGen += 1
+        for (const inflight of inFlightControllers.values()) inflight.abort()
+        inFlightControllers.clear()
+        inFlightConsults.clear()
         cursor = 0
         // BUG-894：换纪元后必须重新 recover——新 Hub 里本席 claimed 的 consult 要标 failed 而不是等租约过期后重跑。
         recovered = false
@@ -281,19 +290,21 @@ async function runWorker(
     for (const message of messages) {
       let handled = true
       if (message.kind === 'consult' && message.state === 'pending') {
-        if (!inFlightConsults.has(message.id)) {
-          inFlightConsults.add(message.id)
+        const epochKey = `${String(epochGen)}\0${message.id}`
+        if (!inFlightConsults.has(epochKey)) {
+          inFlightConsults.add(epochKey)
           progressed = true
-          void handleConsult(client, options, message, claimToken, signal, inFlightControllers)
+          const epochSignal = AbortSignal.any([signal, epochController.signal])
+          void handleConsult(client, options, message, claimToken, epochSignal, inFlightControllers, epochKey)
             .catch((error: unknown) => {
-              if (!signal.aborted) options.onError?.(error)
+              if (!epochSignal.aborted) options.onError?.(error)
             })
-            .finally(() => { inFlightConsults.delete(message.id) })
+            .finally(() => { inFlightConsults.delete(epochKey) })
         }
       } else if (message.kind === 'cancel') {
         // Hub cancel is delivered as a separate message with parentId = consult id (BUG-861).
         const parentId = typeof message.parentId === 'string' ? message.parentId : ''
-        if (parentId !== '') inFlightControllers.get(parentId)?.abort()
+        if (parentId !== '') inFlightControllers.get(`${String(epochGen)}\0${parentId}`)?.abort()
       } else if (message.kind === 'notice' && message.state === 'sent' && options.notice !== undefined) {
         try {
           // false or thrown error means local delivery/inbox failed: fail closed and pause cursor (BUG-820).
@@ -344,10 +355,11 @@ async function handleConsult(
   claimToken: string,
   signal: AbortSignal,
   inFlightControllers: Map<string, AbortController>,
+  controllerKey: string,
 ): Promise<void> {
   const localAbort = new AbortController()
   const combined = AbortSignal.any([signal, localAbort.signal])
-  inFlightControllers.set(message.id, localAbort)
+  inFlightControllers.set(controllerKey, localAbort)
   try {
     await retryDutyOp(() => client.claim(message.id, claimToken, combined), combined)
     // BUG-842：Hub claim lease is 10m while a Hub duty turn may run 30m; keep it alive while consulting.
@@ -394,7 +406,9 @@ async function handleConsult(
       clearInterval(timer)
     }
     if (lease.lost) {
-      await settleLeaseLost(client, message.id, claimToken)
+      // BUG-1015: never settle a lease-lost consult after epoch/stop abort, or we could fail a new Hub's same-ID consult.
+      if (signal.aborted) return
+      await settleLeaseLost(client, message.id, claimToken, signal)
       return
     }
     if (reply === undefined) return
@@ -405,7 +419,9 @@ async function handleConsult(
       ...(reply.ok ? {} : { diagnostic: reply.diagnostic ?? reply.failure ?? 'duty consult failed' }),
     }, combined), combined, [100, 300, 900])
   } finally {
-    inFlightControllers.delete(message.id)
+    if (inFlightControllers.get(controllerKey) === localAbort) {
+      inFlightControllers.delete(controllerKey)
+    }
   }
 }
 
@@ -489,14 +505,16 @@ function isLeaseLostHubError(error: unknown): boolean {
 }
 
 /** BUG-883：租约已失后不再重跑同一 consult——若仍可 claim（pending）就直接记 failed。 */
-async function settleLeaseLost(client: HubDutyClient, id: string, claimToken: string): Promise<void> {
-  const signal = AbortSignal.timeout(10_000)
+async function settleLeaseLost(client: HubDutyClient, id: string, claimToken: string, epochSignal: AbortSignal): Promise<void> {
+  if (epochSignal.aborted) return
+  const signal = AbortSignal.any([epochSignal, AbortSignal.timeout(10_000)])
   try {
     await client.claim(id, claimToken, signal)
   } catch {
     // intentional-fallback: another worker owns it now, or the state is not claimable — do not re-run.
     return
   }
+  if (signal.aborted) return
   try {
     await client.postResult(id, { ok: false, diagnostic: 'duty consult lease lost; worker aborted without re-running' }, signal)
   } catch {

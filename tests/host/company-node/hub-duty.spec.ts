@@ -663,3 +663,66 @@ describe('BUG-977：handleConsult 异常即时收敛为 failed', () => {
     }
   })
 })
+
+// 负例留证 2026-12-23：BUG-1015 —— epoch 变更时未 abort/清空旧 inFlightConsults，同 ID 新 consult 被丢弃且旧 turn 串写新 Hub。
+describe('BUG-1015：Hub epoch 变更时取消并隔离旧在途 consult', () => {
+  it('BUG-1015：epoch 切换后旧 turn 被 abort 且不向新 Hub 上报结果，新 epoch 同 ID consult 正常接单', async () => {
+    let epoch = 'hub-a'
+    let firstAborted = false
+    const postedInNewEpoch: string[] = []
+    const consultEpochs: string[] = []
+    let releaseFirst!: () => void
+    const firstGate = new Promise<void>((resolve) => { releaseFirst = resolve })
+    let newStarted!: () => void
+    const newStartedP = new Promise<void>((resolve) => { newStarted = resolve })
+    let firstStarted!: () => void
+    const firstStartedP = new Promise<void>((resolve) => { firstStarted = resolve })
+    const json = (v: unknown) => new Response(JSON.stringify(v), { status: 200 })
+    const msg = { id: 'c-same', seq: 1, fromSeat: 'cfo', toSeat: 'ceo', threadKey: 't1015', kind: 'consult', state: 'pending', body: 'Q', createdAt: 1, updatedAt: 1 }
+    const worker = startHubDutyWorker({
+      seat: 'ceo', hubUrl: 'http://hub.invalid', token: 'tok', initialCursor: 0, initialHubInstanceId: 'hub-a',
+      pollWaitMs: 10, retryBaseMs: 10, retryMaxMs: 20,
+      consult: async (_m, signal) => {
+        const myEpoch = epoch
+        consultEpochs.push(myEpoch)
+        if (myEpoch === 'hub-a') {
+          signal?.addEventListener('abort', () => { firstAborted = true }, { once: true })
+          firstStarted()
+          await firstGate
+          return { ok: true, text: 'STALE-RESULT' }
+        }
+        newStarted()
+        return { ok: true, text: 'NEW-RESULT' }
+      },
+      fetchImpl: async (url, init) => {
+        if (url.endsWith('/messages/recover')) return json({ ok: true, recovered: 0 })
+        if (url.endsWith('/claim')) return json({ ok: true, message: { ...msg, state: 'claimed' } })
+        if (url.endsWith('/result')) {
+          if (epoch === 'hub-b') postedInNewEpoch.push(init?.body ?? '')
+          return json({ ok: true, message: { ...msg, state: 'completed' } })
+        }
+        if (url.includes('/messages?')) {
+          const since = Number(new URL(url).searchParams.get('since') ?? '0')
+          if (since === 0) return json({ ok: true, hubInstanceId: epoch, messages: [msg] })
+          return json({ ok: true, hubInstanceId: epoch, messages: [] })
+        }
+        return json({ ok: true })
+      },
+    })
+    try {
+      await firstStartedP
+      epoch = 'hub-b'
+      await newStartedP
+      await waitFor(() => firstAborted)
+      releaseFirst()
+      await new Promise(resolve => setTimeout(resolve, 60))
+      expect(firstAborted).toBe(true)
+      expect(consultEpochs).toContain('hub-b')
+      expect(postedInNewEpoch.some(b => b.includes('STALE-RESULT'))).toBe(false)
+      expect(postedInNewEpoch.some(b => b.includes('NEW-RESULT'))).toBe(true)
+    } finally {
+      releaseFirst()
+      await worker.stop()
+    }
+  })
+})

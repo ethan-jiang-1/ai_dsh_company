@@ -100,35 +100,49 @@ function routeIncomingHubNoticeInner(input: RouteHubNoticeInput, hasWorkspace: b
     const correlatedMsg: HubMessageView = message.parentId === consultId
       ? message
       : { ...message, parentId: consultId }
-    const delivered = input.deliverOwnerAnswer(correlatedMsg, payload.text) !== false
-    if (hasWorkspace) {
-      const state = { backpressured: false }
+    if (!hasWorkspace) {
+      input.deliverOwnerAnswer(correlatedMsg, payload.text)
+      return true
+    }
+    // BUG-1016：先落盘 pendingOwnerAnswers + lastNoticeSeq 水位，再唤醒活体 agent，避免写盘失败后无限重复唤醒。
+    const state = { backpressured: false }
+    try {
       updateCollaborationInbox(workspace, (current) => {
-        const next = delivered
-          ? dropPendingOwnerAnswers(current, new Set([message.id]))
-          : queuePendingOwnerAnswer(current, {
-            hubMessageId: message.id,
-            seq: message.seq,
-            fromSeat: message.fromSeat,
-            threadKey: message.threadKey,
-            text: payload.text,
-            consultId,
-            ...(payload.dutySessionId === undefined ? {} : { dutySessionId: payload.dutySessionId }),
-            receivedAt: nowIso,
-          })
+        const next = queuePendingOwnerAnswer(current, {
+          hubMessageId: message.id,
+          seq: message.seq,
+          fromSeat: message.fromSeat,
+          threadKey: message.threadKey,
+          text: payload.text,
+          consultId,
+          ...(payload.dutySessionId === undefined ? {} : { dutySessionId: payload.dutySessionId }),
+          receivedAt: nowIso,
+        })
         const candidate = advanceNoticeSeq(next, message.seq, message.id)
-        if (!delivered) {
-          // BUG-975：若 1MB 上限迫使任一未投递 owner-answer 被驱逐，实施反压——不推进水位也不丢条目。
-          const bounded = boundCollaborationInbox(candidate)
-          if (bounded.pendingOwnerAnswers.length < next.pendingOwnerAnswers.length) {
-            state.backpressured = true
-            return current
-          }
-          return bounded
+        // BUG-975：若 1MB 上限迫使任一未投递 owner-answer 被驱逐，实施反压——不推进水位也不丢条目。
+        const bounded = boundCollaborationInbox(candidate)
+        if (bounded.pendingOwnerAnswers.length < next.pendingOwnerAnswers.length) {
+          state.backpressured = true
+          return current
         }
-        return candidate
+        return bounded
       })
-      if (state.backpressured) return false
+    } catch {
+      return false
+    }
+    if (state.backpressured) return false
+    let delivered = false
+    try {
+      delivered = input.deliverOwnerAnswer(correlatedMsg, payload.text) !== false
+    } catch {
+      delivered = false
+    }
+    if (delivered) {
+      try {
+        updateCollaborationInbox(workspace, current => dropPendingOwnerAnswers(current, new Set([message.id])))
+      } catch {
+        // intentional-fallback: owner answer already delivered and watermark advanced; best-effort dequeue.
+      }
     }
     return true
   }
