@@ -623,6 +623,9 @@ export function pickSelfSeatSession<T extends { readonly id: string; readonly cw
   primaryCwd: string | undefined,
 ): T | undefined {
   if (primaryCwd === undefined) return matches[0]
-  // BUG-905：cwd 缺失的 self 行不能因「不知道 cwd」被判 undefined——它仍可当目标；跨 cwd 的仍被挡住。
-  return matches.find(row => row.cwd === primaryCwd || row.cwd === undefined)
+  // BUG-943：有精确同 cwd 的 self 行时它优先——不能因为一行 cwd 缺失（较新、排在前面）就跨区错投。
+  const exact = matches.find(row => row.cwd === primaryCwd)
+  if (exact !== undefined) return exact
+  // BUG-905：没有精确 match 时，cwd 缺失的 self 行仍可当目标；跨 cwd 的仍被挡住。
+  return matches.find(row => row.cwd === undefined)
 }

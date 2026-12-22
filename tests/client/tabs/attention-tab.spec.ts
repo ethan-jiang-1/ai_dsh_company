@@ -819,8 +819,10 @@ describe('AttentionTab i18n（空态 / 边界态 / 多源 token 填充态）', (
 })
 
 // 负例留证 2026-12-21：BUG-922 —— subagent 主视图下 AttentionTab 用 leadId 建本会话待办 → 同一条两行 + 去处理跳 lead 根。
-describe('BUG-922：subagent 主视图的 pendingAsks jumpTo', () => {
-  it('BUG-922：同一条待办只显示一行，且「去处理」跳子代理地址', async () => {
+// 负例留证 2026-12-22：BUG-931 —— 复核发现 BUG-922 的修法基于 mock follow（生产 follow 经 leadOf 归 lead）；改回 leadId 后，
+//   lead 事件流里的挂起审批在子代理主视图下仍必须 jumpTo=lead-a（改回前它被错标成 sub-a）。
+describe('BUG-922 / BUG-931：subagent 主视图的待办归属', () => {
+  it('BUG-922：子代理历史上挂起的待办只显示一行，且「去处理」跳子代理地址', async () => {
     const openSession = vi.fn()
     const useSessions = makeSessionsHook([
       makeSessionSummary({ id: 'lead-a', cwd: '/ws', updatedAt: 20 }),
@@ -840,12 +842,48 @@ describe('BUG-922：subagent 主视图的 pendingAsks jumpTo', () => {
       openSession,
       useSessions,
       pageHistory,
-      follow: async function* () { yield { kind: 'history', events: [question] } },
+      // 生产 follow(sessionId) 经 leadOf 归 lead；此例只验证子代理历史目标（不再用 mock follow 冒充「sub 流」）。
+      follow: async function* () { /* 空流 */ },
     })))
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 30)) })
     const handles = [...host.querySelectorAll('button')].filter(btn => btn.textContent?.includes(zh['attention.handle']))
     expect(handles).toHaveLength(1)
     await act(async () => { handles[0]!.click() })
     expect(openSession).toHaveBeenCalledWith({ parentSessionId: 'lead-a', childSessionId: 'sub-a', mode: 'unknown' })
+  })
+
+  it('BUG-931：lead 事件流里的挂起审批在子代理主视图仍归 lead（jumpTo=lead-a）', async () => {
+    const openSession = vi.fn()
+    const useSessions = makeSessionsHook([
+      makeSessionSummary({ id: 'lead-a', cwd: '/ws', updatedAt: 20 }),
+      makeSessionSummary({ id: 'sub-a', origin: 'subagent', parentId: asSessionId('lead-a'), cwd: '/ws', updatedAt: 25 }),
+    ])
+    const approval = { type: 'approval/asked', time: 10, seq: 1, data: { id: 'apr-lead-1', toolName: 'request_signoff', reason: 'lead 的待批' } }
+    const pageHistory: SessionPageFace = vi.fn<SessionPageFace>(async () => makeSessionPageOk([]))
+    const host = await mount(createElement(AttentionTab, props({
+      sessionId: 'sub-a',
+      leadOf: (id: string) => (id === 'sub-a' ? 'lead-a' : id),
+      openSession,
+      useSessions,
+      pageHistory,
+      follow: async function* () { yield { kind: 'history', events: [approval] } },
+    })))
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 30)) })
+    expect(host.textContent).toContain('lead 的待批')
+    const handles = [...host.querySelectorAll('button')].filter(btn => btn.textContent?.includes(zh['attention.handle']))
+    expect(handles).toHaveLength(1)
+    await act(async () => { handles[0]!.click() })
+    expect(openSession).toHaveBeenCalledWith('lead-a')
+  })
+
+  it('BUG-946：follow 流抛错时不显示「暂无待你拍板」空态', async () => {
+    const host = await mount(createElement(AttentionTab, props({
+      useSessions: resolvedSessions(),
+      follow: async function* () { throw new Error('stream-down-now') },
+    })))
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 30)) })
+    expect(host.textContent).toContain('stream-down-now')
+    expect(host.textContent).not.toContain(zh['attention.emptyWaiting'])
+    expect(host.textContent).toContain(zh['attention.emptyWaitingBounded'])
   })
 })

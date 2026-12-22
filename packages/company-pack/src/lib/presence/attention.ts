@@ -594,6 +594,8 @@ export interface AttentionBoundaries {
   readonly window: 'none' | 'some'
   /** 跨会话历史读取失败的会话数。 */
   readonly failed: number
+  /** BUG-946：本会话 follow 流失败（streamError）——空态不得说「没有」。 */
+  readonly streamError?: boolean
 }
 
 /**
@@ -610,6 +612,7 @@ export function hasBoundary(boundaries: AttentionBoundaries): boolean {
     || boundaries.asksCapped > 0
     || boundaries.window === 'some'
     || boundaries.failed > 0
+    || boundaries.streamError === true
 }
 
 /** 单会话上限文案里的数字（与 `STREAM_ITEM_CAP` 同源，不在面板里写死）。 */

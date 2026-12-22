@@ -421,6 +421,18 @@ describe('BUG-905：pickSelfSeatSession 对 cwd 缺失的 self 行', () => {
   })
 })
 
+// 负例留证 2026-12-22：BUG-943 —— cwd 缺失的较新 self 行排在前面时，精确同 cwd 的 self 行被 find 跳过 → 跨区错投。
+describe('BUG-943：pickSelfSeatSession 精确 cwd 优先', () => {
+  it('BUG-943：后置的同 cwd 精确行胜过前置的 cwd 缺失行', () => {
+    const matches = [
+      { id: 'self-new-cwdless', updatedAt: 200 },
+      { id: 'self-old-samecwd', cwd: '/ws/current', updatedAt: 100 },
+    ]
+    expect(pickSelfSeatSession(matches, '/ws/current')?.id).toBe('self-old-samecwd')
+    expect(pickSelfSeatSession(matches, '/ws/other')?.id).toBe('self-new-cwdless')
+  })
+})
+
 // 负例留证 2026-12-21：BUG-906 —— blank mainView 被候选过滤后 pickCompanySessionTarget 回落到另一工作区的公司会话。
 describe('BUG-906：blank mainView 的 cwd 锚点', () => {
   it('BUG-906：blank mainView 所在工作区无候选 → undefined（不跨区回落）', () => {

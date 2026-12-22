@@ -604,3 +604,37 @@ describe('BUG-812: pickBaseSessionId 排除 duty-*', () => {
     }
   })
 })
+
+// 负例留证 2026-12-22：BUG-938 —— base cwd 从 undefined 变已知但候选集不变时 syncFromSessions 早退，跨工作区 live attention 留在角标。
+describe('BUG-938：cwd 迟到后跨工作区 live attention 被逐出', () => {
+  it('BUG-938：scan key 纳入 baseCwd，cwd 变已知后立即重算过滤', async () => {
+    const attention = createAttentionRegistry()
+    const sessionsList = createStubSessionsList({
+      byId: {
+        ceo: { id: 'ceo', updatedAt: 20, retainedBy: { mainView: 1 } },
+        otherWs: { id: 'otherWs', cwd: '/ws/other', updatedAt: 30 },
+      },
+    })
+    attention.begin({ kind: 'approval', sessionId: 'otherWs', cwd: '/ws/other', id: 'apr-other', what: 'other workspace approval', since: 1 })
+    const handle = createMergedAttentionObservable({
+      attention,
+      sessionsList,
+      refreshMs: 0,
+    })
+    const off = handle.observable.subscribe(() => {})
+    try {
+      expect(handle.observable.getSnapshot().map(item => item.id)).toContain('apr-other')
+      sessionsList.setSnapshot({
+        byId: {
+          ceo: { id: 'ceo', cwd: '/ws/current', updatedAt: 20, retainedBy: { mainView: 1 } },
+          otherWs: { id: 'otherWs', cwd: '/ws/other', updatedAt: 30 },
+        },
+      })
+      await new Promise(resolve => setTimeout(resolve, 20))
+      expect(handle.observable.getSnapshot().map(item => item.id)).toEqual([])
+    } finally {
+      off()
+      handle.dispose()
+    }
+  })
+})

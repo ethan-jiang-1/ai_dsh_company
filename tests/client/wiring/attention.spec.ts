@@ -519,6 +519,7 @@ describe('AttentionBoundaries · 单一空态判据（BUG-328）', () => {
     expect(hasBoundary({ ...none, asksCapped: 1 })).toBe(true)
     expect(hasBoundary({ ...none, window: 'some' })).toBe(true)
     expect(hasBoundary({ ...none, failed: 2 })).toBe(true)
+    expect(hasBoundary({ ...none, streamError: true })).toBe(true)
   })
 })
 

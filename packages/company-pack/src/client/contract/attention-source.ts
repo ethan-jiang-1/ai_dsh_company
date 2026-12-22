@@ -168,6 +168,9 @@ function scanPlanFromSnapshot(
     excludedIds,
   )
   const targets: HistoryTarget[] = [...ids, ...subTargets]
+  // BUG-938：base 会话的 cwd 也是过滤输入（cwd 未知时放行全部 live attention）——必须进失效键，
+  // 否则 cwd 从 undefined 变已知时候选集不变 → key 相同 → 早退 → 跨工作区项继续留在角标。
+  const baseCwd = sessionCwdOf(snapshot.byId, baseId) ?? ''
   // 将每个候选会话（含子代理）的 Host `companySessionPulse.revision` 与排除集签名编入失效键（W4 / BUG-438 / BUG-450 / BUG-455）。
   const key = `${targets
     .map((target) => {
@@ -175,7 +178,7 @@ function scanPlanFromSnapshot(
       const values = mergeSessionProjectionValues(snapshot.projectionsBySession?.[id]?.values, snapshot.byId[id]?.projectionValues)
       return `${id}@${String(readCompanyPulse(values)?.revision ?? 0)}`
     })
-    .join('\n')}\n#excl:${excludedSig}`
+    .join('\n')}\n#excl:${excludedSig}\n#cwd:${JSON.stringify(baseCwd)}`
   if (!candidates.ok) {
     return { ids, targets, key, excludedSig, candidatesCapped: 0, candidatesTotal: 0 }
   }

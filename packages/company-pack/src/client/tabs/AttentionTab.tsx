@@ -263,8 +263,9 @@ export function AttentionTab(props: AttentionTabProps) {
 
   const eventsTruncated = eventsSeen > MAX_EVENTS || snapshotTruncated
   // 本会话的「待你处理」结果算一次：items 与 capped 都从它来（BUG-327：过去 capped 被丢）。
-  // BUG-922：事件属于 sessionId（可能是子代理）——jumpTo 不能用 leadId，否则与历史扫描的 key 对不上、还会跳错会话。
-  const ownAsks = useMemo(() => pendingAsks(events, sessionId), [events, sessionId])
+  // BUG-931（复核 BUG-922 的修法）：生产 follow(sessionId) 经 leadOf 归并到 lead，收到的是 lead 的事件流——
+  // ownAsks 的 jumpTo 必须用 leadId（与 :277 的 streamAttention 同归属）；用 sessionId 会把 lead 的挂起审批错标成子代理。
+  const ownAsks = useMemo(() => pendingAsks(events, leadId), [events, leadId])
   // **单一**边界对象（BUG-327/328/330）：一处算、一处渲染、一处决定空态。
   const boundaries: AttentionBoundaries = useMemo(() => ({
     eventsTruncated,
@@ -272,7 +273,8 @@ export function AttentionTab(props: AttentionTabProps) {
     asksCapped: ownAsks.capped + history.asksCapped,
     window: history.window,
     failed: history.failed,
-  }), [eventsTruncated, candidates, ownAsks, history])
+    streamError: streamError !== null,
+  }), [eventsTruncated, candidates, ownAsks, history, streamError])
   const items = useMemo(
     () => mergeAttention(scopedLive, [...ownAsks.items, ...history.items, ...streamAttention(events, leadId, 'CEO')])
       .filter(item => !excludedSet.has(item.jumpTo))
