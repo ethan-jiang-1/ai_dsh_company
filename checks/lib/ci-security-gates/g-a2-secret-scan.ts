@@ -15,7 +15,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
-  EXIT, VERDICT, parseArgv, flag, has, walkFiles, probeRead, entropy, isText, rel, isDir, finish, usageError,
+  EXIT, VERDICT, parseArgv, flag, has, walkFiles, probeRead, entropy, isText, decodeCandidateText, rel, isDir, finish, usageError,
   rejectUnknownFlags, requireTargetDir,
 } from './lib.ts'
 
@@ -130,7 +130,7 @@ for (const f of files) {
   if (!probe.readable) continue
   if (!isText(probe.head)) { skippedBinary++; continue }
   scanned++
-  const text = probe.head.toString('utf8')
+  const text = decodeCandidateText(probe.head)
   const lines = text.split('\n')
   const add = (cls: string, lineNo: number, detail: string): void => {
     const pol = policyOf(surface)

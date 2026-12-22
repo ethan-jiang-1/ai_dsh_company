@@ -420,6 +420,8 @@ describe('shipped package 形状判据（C13）', () => {
   it('--allow-stale 的 sha 必须是 HEAD/manifest 前缀（BUG-253）', () => {
     expect(staleFlagProblem({ args: ['--allow-stale=deadbee:test'], head: '1990fcc3aaaa' })).toContain('前缀')
     expect(staleFlagProblem({ args: ['--allow-stale=1990fcc3:test'], head: '1990fcc3aaaa' })).toBeUndefined()
+    // 负例留证 2026-12-23：BUG-1062 —— head 与 manifestGitSha 均空时 fail-open 放行任意 sha。
+    expect(staleFlagProblem({ args: ['--allow-stale=deadbee:test'] })).toBeDefined()
   })
 
   it('--allow-stale 必须带理由且 CI 禁止（BUG-236）', () => {

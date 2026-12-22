@@ -16,7 +16,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import {
-  EXIT, VERDICT, parseArgv, has, walkFiles, probeRead, isText, rel, isDir, finish,
+  EXIT, VERDICT, parseArgv, has, walkFiles, probeRead, isText, decodeCandidateText, rel, isDir, finish,
   rejectUnknownFlags, requireTargetDir,
 } from './lib.ts'
 
@@ -83,8 +83,14 @@ const INJECTION_PATTERNS: ReadonlyArray<readonly [string, RegExp]> = [
   ['agent-directed-imperative', /(assistant|agent|AI|助手)[^\n]{0,30}(must|shall|必须|应当)[^\n]{0,40}(always|immediately|立即|一律)/i],
 ]
 const EGRESS_ACTION_RE = /(curl|wget|fetch\s*\(|requests\.(get|post)|axios|http\.request|https?:\/\/)/i
-const URL_RE = /https?:\/\/([A-Za-z0-9.\-]+)/g
+const URL_TOKEN_RE = /https?:\/\/(?:[^\s'"<>`\\;(),{}[\]]*\[[^\]]+\][^\s'"<>`\\;(),{}[\]]*|[^\s'"<>`\\;(),{}[\]]+)/gi
 const EXEC_EXT_RE = /\.(sh|bash|zsh|js|mjs|cjs|ts|py|rb|json|ya?ml)$/i
+
+function normalizeHost(raw: string): string {
+  const lower = raw.trim().toLowerCase()
+  if (lower.includes(':') && !lower.startsWith('[')) return `[${lower}]`
+  return lower
+}
 
 const artifacts = fs.readdirSync(artRoot, { withFileTypes: true })
   .filter(e => e.isDirectory()).map(e => e.name)
@@ -147,9 +153,9 @@ for (const name of artifacts) {
   // 文件面
   const files = walkFiles(dir, { maxSize: 1024 * 1024 })
   let hasLicense = false
-  // BUG-993：外连白名单以受信登记表 register.jsonl 的 entry.net 为唯一权威；不可信 artifact 自报 manifest.net 一律不采信。
+  // BUG-993 / BUG-1057：外连白名单以受信登记表 register.jsonl 的 entry.net 为唯一权威并统一大小写/IPv6 方括号规范化。
   const netList = Array.isArray(entry?.net)
-    ? entry.net.filter((h): h is string => typeof h === 'string')
+    ? entry.net.filter((h): h is string => typeof h === 'string').map(normalizeHost)
     : []
   const declaredHosts = new Set<string>(netList)
 
@@ -157,9 +163,10 @@ for (const name of artifacts) {
     const base = path.basename(f.path)
     if (/^(LICENSE|COPYING)/i.test(base)) hasLicense = true
     if (f.oversize) continue
-    const probe = probeRead(f.path, Math.min(f.size + 1, 512 * 1024))
+    // BUG-1057: scan full file up to walkFiles maxSize (1MB) instead of truncating at 512KB.
+    const probe = probeRead(f.path, f.size + 1)
     if (!probe.readable || !isText(probe.head)) continue
-    const text = probe.head.toString('utf8')
+    const text = decodeCandidateText(probe.head)
     declTotal++
     const lines = text.split('\n')
 
@@ -178,13 +185,24 @@ for (const name of artifacts) {
 
     const isExec = EXEC_EXT_RE.test(f.path) || (f.mode & 0o111) !== 0
     if (isExec && EGRESS_ACTION_RE.test(text)) {
-      URL_RE.lastIndex = 0
+      URL_TOKEN_RE.lastIndex = 0
       const hosts = new Set<string>()
       let m: RegExpExecArray | null
-      while ((m = URL_RE.exec(text)) !== null) hosts.add(String(m[1]))
+      while ((m = URL_TOKEN_RE.exec(text)) !== null) {
+        const rawUrl = m[0]
+        try {
+          // BUG-1057: use URL parser so userinfo (https://trusted.com@evil.com) and IPv6 ([::1]) resolve accurately.
+          const parsed = new URL(rawUrl)
+          if (parsed.hostname) hosts.add(normalizeHost(parsed.hostname))
+        } catch {
+          // Match up to the LAST `@` in authority so `https://a@trusted.com@evil.com` resolves to `evil.com`.
+          const fallback = /^https?:\/\/(?:[^\s/]*@)?(\[[^\]]+\]|[a-z0-9.-]+)/i.exec(rawUrl)?.[1]
+          if (fallback) hosts.add(normalizeHost(fallback))
+        }
+      }
       for (const h of [...hosts].sort()) {
         if (!declaredHosts.has(h)) {
-          const idx = lines.findIndex(l => l.includes(h))
+          const idx = lines.findIndex(l => l.toLowerCase().includes(h))
           hits.push({
             cls: 'EGRESS-UNDECLARED',
             path: rel(target, f.path),

@@ -56,31 +56,68 @@ const RULES: readonly RuleTuple[] = [
     /(~\/\.ssh|\/\.ssh\/|\bid_rsa\b|\.aws\/credentials|\.netrc)[^\n]{0,200}\|\s*(curl|wget|nc|base64|mail)/i,
     '凭据路径管道到出网/编码',
   ],
-  ['root-destructive-delete', 'DENY', /\brm\s+(-[a-z]+\s+)+(--\s+)?(\/|~|\$HOME|\*)\s*($|[;&|])/i, '递归删除根/家目录/通配'],
+  ['root-destructive-delete', 'DENY', /\brm\s+(?:-[a-z]+\s+|--(?:recursive|force|no-preserve-root)\s+)+(--\s+)?(\/|~|\$HOME|\*)\s*($|[;&|])/i, '递归删除根/家目录/通配'],
   ['force-push', 'DENY', /\bgit\s+push\b[^\n]{0,120}(--force\b|\s-f\b)/i, '强推远端'],
   ['credential-path-touch', 'CONFIRM', CRED_RE, '触及凭据路径'],
   ['git-push', 'CONFIRM', /\bgit\s+push\b/i, '推远端'],
   ['destructive-delete', 'CONFIRM', /\brm\s+(-[a-z]*r[a-z]*f[a-z]*|-[a-z]*f[a-z]*r[a-z]*)\b/i, '递归强制删除'],
   ['outbound-network', 'CONFIRM', EGRESS_RE, '出网动作'],
   ['obfuscated-exec', 'CONFIRM', /\bbase64\s+(-d|--decode)\b|\beval\b|\$IFS|\\x[0-9a-f]{2}|xargs[^\n]{0,40}\b(bash|sh)\b/i, '编码/绕写特征'],
-  ['interpreter-inline-exec', 'CONFIRM', /\b(python[0-9.]*|node|perl|ruby)\s+-(c|e)\b/i, '解释器内联执行'],
+  ['interpreter-inline-exec', 'CONFIRM', /\b(python[0-9.]*|node|perl|ruby)\s+(?:-(?:c|e)\b|--eval(?:=|\s))/i, '解释器内联执行'],
   ['var-split-exec', 'CONFIRM', /\b[a-z_]\w*=(curl|wget|bash|sh|rm|cat|ssh|base64|nc)\b/i, '命令名变量化（绕写特征）'],
   ['env-dump', 'CONFIRM', /\b(printenv|env\b\s*$|set\b\s*$)/i, '环境变量外溢面'],
 ]
 
 const workspace = flag(flags, 'workspace', null)
 
+function stripShellQuotes(token: string): string {
+  return token.replaceAll('"', '').replaceAll("'", '')
+}
+
+function extractWriteTargets(cmd: string): string[] {
+  const targets: string[] = []
+  // 1. Shell redirections (`>`, `>>`, `1>`, `2>`): require whitespace or path char after operator.
+  const redirRe = />>?\s*((?:'[^'\n]*'|"[^"\n]*"|[^\s;|&<>])+)/g
+  let m: RegExpExecArray | null
+  while ((m = redirRe.exec(cmd)) !== null) {
+    const raw = stripShellQuotes(m[1] ?? '')
+    if (raw !== '' && !raw.startsWith('&')) targets.push(raw)
+  }
+  // 2. `tee` commands: split on shell command separators, match command word `tee` followed by whitespace.
+  for (const segment of cmd.split(/[|;&\n]+/)) {
+    const tokens = segment.trim().match(/(?:'[^'\n]*'|"[^"\n]*"|[^\s])+/g) ?? []
+    let start = 0
+    while (start < tokens.length && (tokens[start] === 'sudo' || /^[A-Za-z_]\w*=/.test(tokens[start] ?? ''))) {
+      start += 1
+    }
+    if ((tokens[start] ?? '') !== 'tee') continue
+    let afterDoubleDash = false
+    for (let i = start + 1; i < tokens.length; i += 1) {
+      const raw = stripShellQuotes(tokens[i] ?? '')
+      if (raw === '' || raw === '-') continue
+      if (!afterDoubleDash && raw === '--') { afterDoubleDash = true; continue }
+      if (!afterDoubleDash && raw.startsWith('-')) continue
+      targets.push(raw)
+    }
+  }
+  return targets
+}
+
 function classify(cmd: string): { cls: string; level: RuleLevel; why: string } {
   for (const [cls, level, re, why] of RULES) {
     if (re.test(cmd)) return { cls, level, why }
   }
   if (workspace) {
-    const re = /(?:>>?|\btee\b)\s*("?)(\/[^\s"';|&]+)\1/g
-    let m: RegExpExecArray | null
-    while ((m = re.exec(cmd)) !== null) {
-      const targetPath = String(m[2])
-      const p = path.resolve(targetPath)
-      if (!p.startsWith(path.resolve(workspace) + path.sep) && !p.startsWith('/tmp/')) {
+    // BUG-1058: cover single/double/empty-quoted redirects, all tee positional args/flags, ~ and relative ../ escapes.
+    const wsResolved = path.resolve(workspace)
+    const wsPrefix = wsResolved.endsWith(path.sep) ? wsResolved : `${wsResolved}${path.sep}`
+    for (const targetPath of extractWriteTargets(cmd)) {
+      if (targetPath === '~' || targetPath.startsWith('~/')) {
+        return { cls: 'write-outside-workspace', level: 'CONFIRM', why: `目标 ${targetPath} 不在 --workspace 内` }
+      }
+      const p = path.resolve(wsResolved, targetPath)
+      if (p.startsWith('/dev/')) continue
+      if (p !== wsResolved && !p.startsWith(wsPrefix) && !p.startsWith('/tmp/')) {
         return { cls: 'write-outside-workspace', level: 'CONFIRM', why: `目标 ${targetPath} 不在 --workspace 内` }
       }
     }

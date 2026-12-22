@@ -134,11 +134,37 @@ export function run({ root, ok, fail }: GateContext): void {
   if (!existsSync(gmPath)) {
     fail('gitmodules', '.gitmodules 缺失')
   } else {
-    const gm = readFileSync(gmPath, 'utf8')
-    const sections = gm.split(/(?=^\[submodule\s)/m).filter(part => /^\[submodule\s/.test(part))
-    const dshSection = sections.find(part => /^\s*path\s*=\s*vendor\/dsh\s*$/m.test(part))
-    const url = dshSection === undefined ? undefined : /^\s*url\s*=\s*(.+?)\s*$/m.exec(dshSection)?.[1]
-    if (dshSection === undefined || url === undefined || !/^https:\/\/github\.com\/deepseek-ai\/deepseek-harness(?:\.git)?$/.test(url)) {
+    // BUG-1062: delegate .gitmodules parsing to git config itself (handles duplicate keys/sections,
+    // case-insensitive headers/keys, quotes, indentation, and trailing slashes identically to git).
+    let gmValid = false
+    try {
+      const rawCfg = execFileSync('git', ['config', '-f', gmPath, '--get-regexp', '^submodule\\..*\\.(path|url)$'], {
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'pipe'],
+      }).trim()
+      const byName = new Map<string, { paths: string[]; urls: string[] }>()
+      for (const line of rawCfg.split('\n')) {
+        if (!line) continue
+        const sp = line.indexOf(' ')
+        if (sp === -1) continue
+        const key = line.slice(0, sp)
+        const value = line.slice(sp + 1).trim()
+        const m = /^submodule\.(.+)\.(path|url)$/i.exec(key)
+        if (!m?.[1] || !m[2]) continue
+        const entry = byName.get(m[1]) ?? { paths: [], urls: [] }
+        if (m[2].toLowerCase() === 'path') entry.paths.push(value.replace(/\/+$/, ''))
+        else entry.urls.push(value)
+        byName.set(m[1], entry)
+      }
+      const matching = [...byName.values()].filter(entry => entry.paths.includes('vendor/dsh'))
+      gmValid = matching.length > 0 && matching.every(entry => (
+        entry.urls.length > 0
+        && entry.urls.every(u => /^https:\/\/github\.com\/deepseek-ai\/deepseek-harness(?:\.git)?$/.test(u))
+      ))
+    } catch {
+      gmValid = false
+    }
+    if (!gmValid) {
       fail('gitmodules', '.gitmodules 缺少 path=vendor/dsh 且 URL 精确指向 deepseek-ai/deepseek-harness 的 submodule 段')
     } else {
       const git = (args: readonly string[]): string => execFileSync('git', ['-C', vendorDir, ...args], {

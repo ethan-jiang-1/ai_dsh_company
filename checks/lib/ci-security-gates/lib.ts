@@ -147,10 +147,43 @@ export function probeRead(p: string, n = 2048): { readable: boolean; head: Buffe
   }
 }
 
+/**
+ * Determine whether a buffer should be scanned as text (BUG-1059).
+ * Accepts UTF-16LE/BE BOM buffers and plaintext files containing isolated stray NUL bytes,
+ * while still skipping real binary payloads (high non-printable control-byte ratio).
+ */
 export function isText(buf: Buffer): boolean {
+  if (buf.length >= 2 && ((buf[0] === 0xff && buf[1] === 0xfe) || (buf[0] === 0xfe && buf[1] === 0xff))) {
+    return true
+  }
   const n = Math.min(buf.length, 1024)
-  for (let i = 0; i < n; i++) if (buf[i] === 0) return false
+  if (n === 0) return true
+  let nulCount = 0
+  let ctrlCount = 0
+  for (let i = 0; i < n; i++) {
+    const b = buf[i] ?? 0
+    if (b === 0) nulCount++
+    else if (b < 0x08 || (b > 0x0d && b < 0x20) || b === 0x7f) ctrlCount++
+  }
+  // Real compressed/random binaries have many non-whitespace control bytes even when NULs are sparse (~0.4%).
+  if (ctrlCount / n > 0.02) return false
+  if (nulCount > 0 && nulCount / n > 0.02) return false
   return true
+}
+
+/** Decode UTF-16LE/BE BOM or UTF-8 text buffers, stripping stray NUL bytes for regex scanners (BUG-1059). */
+export function decodeCandidateText(buf: Buffer): string {
+  if (buf.length >= 2 && buf[0] === 0xff && buf[1] === 0xfe) {
+    return buf.subarray(2).toString('utf16le').replaceAll('\0', '')
+  }
+  if (buf.length >= 2 && buf[0] === 0xfe && buf[1] === 0xff) {
+    const payload = buf.subarray(2)
+    const even = payload.length % 2 === 0 ? payload : payload.subarray(0, payload.length - 1)
+    const swapped = Buffer.from(even)
+    swapped.swap16()
+    return swapped.toString('utf16le').replaceAll('\0', '')
+  }
+  return buf.toString('utf8').replaceAll('\0', '')
 }
 
 /** Shannon 熵（bits/char），确定性 */

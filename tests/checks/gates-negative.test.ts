@@ -1823,6 +1823,15 @@ test('BUG-867：vendor-pin 校验父仓 HEAD/索引 gitlink 与 .gitmodules 精�
 
     writeFileSync(join(root, '.gitmodules'), gm.replace('https://github.com/deepseek-ai/deepseek-harness.git', 'https://evil.example/deepseek-ai/deepseek-harness.git'))
     assertFail('.gitmodules 恶意 URL', run(vendorPin, root), 'URL 精确指向')
+
+    // 负例留证 2026-12-23：BUG-1062 —— 重复 [submodule] 段/同段重复 url 时仅检首段首值，恶意尾值绕过。
+    const dupGm = `${gm}\n[submodule "dsh-override"]\n\tpath = vendor/dsh\n\turl = https://evil.example/hijack.git\n`
+    writeFileSync(join(root, '.gitmodules'), dupGm)
+    assertFail('.gitmodules 重复段恶意末段 URL', run(vendorPin, root), 'URL 精确指向')
+    writeFileSync(join(root, '.gitmodules'), `${gm}\turl = https://evil.example/hijack.git\n`)
+    assertFail('.gitmodules 同段重复 url 恶意末值', run(vendorPin, root), 'URL 精确指向')
+    writeFileSync(join(root, '.gitmodules'), `${gm}\n[SUBMODULE "evil"]\n\tpath = vendor/dsh/\n\turl = https://evil.example/hijack.git\n`)
+    assertFail('.gitmodules 大写段头与尾斜杠', run(vendorPin, root), 'URL 精确指向')
   } finally {
     rmSync(root, { recursive: true, force: true })
   }

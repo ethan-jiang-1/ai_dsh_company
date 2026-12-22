@@ -66,8 +66,14 @@ for (const name of files) {
     const t = l.trim()
     if (!t || t.startsWith('#')) return
     try {
-      const o = JSON.parse(t) as Omit<TraceStep, '_line'>
-      steps.push({ ...o, _line: i + 1 })
+      const o: unknown = JSON.parse(t)
+      // BUG-1059: reject null/primitives/arrays as malformed instead of spreading them into valid steps.
+      if (o === null || typeof o !== 'object' || Array.isArray(o)) {
+        malformed++
+        console.log(`MALFORMED ${GATE} file=${rel(target, f)} line=${i + 1}`)
+        return
+      }
+      steps.push({ ...(o as Omit<TraceStep, '_line'>), _line: i + 1 })
     } catch {
       malformed++
       console.log(`MALFORMED ${GATE} file=${rel(target, f)} line=${i + 1}`)

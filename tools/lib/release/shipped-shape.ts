@@ -575,8 +575,10 @@ export function staleFlagProblem({
   const known = [head, manifestGitSha]
     .filter((value): value is string => typeof value === 'string' && value.length > 0)
     .map(value => value.toLowerCase())
-  if (known.length > 0 && !known.some(value => value.startsWith(sha))) return `--allow-stale 的 sha ${sha} 不是 HEAD/manifest 提交前缀`
   if (ci) return 'CI 环境禁止 --allow-stale（只在本地人工排障时用 =<sha>:<reason>）'
+  // BUG-1062: fail-closed when neither HEAD nor manifest commit sha is available to bind --allow-stale.
+  if (known.length === 0) return '--allow-stale 无法校验 sha 前缀（缺 HEAD/manifest 提交）'
+  if (!known.some(value => value.startsWith(sha))) return `--allow-stale 的 sha ${sha} 不是 HEAD/manifest 提交前缀`
   return undefined
 }
 

@@ -123,9 +123,12 @@ export function decodeZstdFramesUtf8(
     decodedDataFrames += 1
     const slice = buffer.subarray(frame.start, frame.end)
     const remaining = maxBuffer - totalBytes
+    // BUG-1062: maxOutputLength must be >= 1 in Node's zstdDecompressSync. When remaining <= 0,
+    // allow zero-byte empty frames (decompress with maxOutputLength: 1 and verify length === 0)
+    // and raise our domain error if any byte is produced.
     let decoded: Buffer
     try {
-      decoded = zstdDecompressSync(slice, { maxOutputLength: remaining })
+      decoded = zstdDecompressSync(slice, { maxOutputLength: remaining > 0 ? remaining : 1 })
     } catch (error) {
       if (error !== null && typeof error === 'object' && 'code' in error && (error as { code?: unknown }).code === 'ERR_BUFFER_TOO_LARGE') {
         throw new Error(`zstd decoded output exceeds maxBuffer (> ${String(maxBuffer)})`)

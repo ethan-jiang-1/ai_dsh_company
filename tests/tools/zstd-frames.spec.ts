@@ -68,4 +68,13 @@ describe('Node 24 native multi-frame Zstd decoder (tools/lib/session/zstd-frames
     expect(() => decodeZstdFramesUtf8(combined, { maxBuffer: 600 })).toThrow(/exceeds maxBuffer/)
     expect(decodeZstdFramesUtf8(combined, { maxBuffer: 1024 })).toHaveLength(1000)
   })
+
+  // 负例留证 2026-12-23：BUG-1062 —— 恰好命中 maxBuffer 后仍有后续帧时传 maxOutputLength: 0 抛 ERR_OUT_OF_RANGE。
+  it('BUG-1062：maxBuffer 边界遇到后续空帧或非空帧时不抛 ERR_OUT_OF_RANGE', () => {
+    const one = zstdCompressSync(Buffer.from('a', 'utf8'))
+    const empty = zstdCompressSync(Buffer.alloc(0))
+    expect(decodeZstdFramesUtf8(Buffer.concat([one, empty]), { maxBuffer: 1 })).toBe('a')
+    expect(() => decodeZstdFramesUtf8(Buffer.concat([one, one]), { maxBuffer: 1 })).toThrow(/exceeds maxBuffer/)
+    expect(() => decodeZstdFramesUtf8(one, { maxBuffer: 0 })).toThrow(/exceeds maxBuffer/)
+  })
 })
