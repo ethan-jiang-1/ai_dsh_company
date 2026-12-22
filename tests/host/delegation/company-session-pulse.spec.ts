@@ -933,13 +933,17 @@ describe('BUG-980 & BUG-981 & BUG-982：retry 失败终态、bgwf 隔离与 sign
     expect(state.workflowChildren).toEqual([])
   })
 
-  it('BUG-982：重复 approval/asked 不虚增 signoffCount，denied 回退计数', () => {
+  it('BUG-982：重复 approval/asked 不虚增 signoffCount，denied 回退计数，普通 bash 拒绝不误减正式签核', () => {
     let state = companySessionPulseDefinition.init()
     const asked = { type: 'approval/asked', data: { id: 'a1', toolName: 'request_signoff' } }
     state = companySessionPulseDefinition.apply(state, asked)
     state = companySessionPulseDefinition.apply(state, asked)
     expect(companySessionPulseDefinition.wire.view(state).signoffCount).toBe(1)
-    state = companySessionPulseDefinition.apply(state, { type: 'approval/decided', data: { id: 'a1', outcome: 'denied' } })
+    // 普通审批拒绝不得影响正式签核计数
+    state = companySessionPulseDefinition.apply(state, { type: 'approval/asked', data: { id: 'a-bash', toolName: 'bash' } })
+    state = companySessionPulseDefinition.apply(state, { type: 'approval/decided', data: { id: 'a-bash', outcome: 'rejected' } })
+    expect(companySessionPulseDefinition.wire.view(state).signoffCount).toBe(1)
+    state = companySessionPulseDefinition.apply(state, { type: 'approval/decided', data: { id: 'a1', outcome: 'unavailable' } })
     expect(companySessionPulseDefinition.wire.view(state).signoffCount).toBe(0)
   })
 })

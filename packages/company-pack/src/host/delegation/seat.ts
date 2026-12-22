@@ -80,8 +80,9 @@ export interface DelegationSeat {
 export function teamRoleOf(agent: AgentLike): TeamRole | undefined {
   const teams = agent.ctx.get('agentTeams') as AgentTeamsLike | undefined
   const header = (agent.session as { readonly header?: { readonly parentSession?: string; readonly origin?: string } } | undefined)?.header
-  // BUG-984：无 parentSession 的 side/subagent 会话绝不是公司 teamLead。
-  if (header?.origin === 'side' || header?.origin === 'subagent') return undefined
+  // BUG-984：无 parentSession 的 side/subagent 会话绝不是公司 teamLead；
+  // 真实 DSH 会给所有子代理（含活跃 teammate）设 origin='subagent'，故仅拦截无 parentSession 的孤立 subagent。
+  if (header?.origin === 'side' || (header?.origin === 'subagent' && header.parentSession === undefined)) return undefined
   if (typeof teams?.isEnabled === 'function') {
     let enabled = false
     try {

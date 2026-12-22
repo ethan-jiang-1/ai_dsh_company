@@ -825,31 +825,38 @@ export const companySessionPulseDefinition = {
         }, nextSince)
       }
       case 'approval/asked': {
-        const id = typeof event.data?.id === 'string' && event.data.id !== ''
-          ? `apr:${event.data.id}`
-          : `apr:${String(state.revision + 1)}`
+        const rawId = typeof event.data?.id === 'string' && event.data.id !== ''
+          ? event.data.id
+          : String(state.revision + 1)
         const isFormalSignoff = event.data?.toolName === REQUEST_SIGNOFF_TOOL
-        // BUG-982：重复投递同一 approval/asked id 不重复累加 signoffCount。
-        const alreadyPending = state.pendingSignoffIds.includes(id)
+        // BUG-982：区分正式签核（apr-signoff:）与普通审批（apr:），避免普通拒绝回退正式签核计数。
+        const id = isFormalSignoff ? `apr-signoff:${rawId}` : `apr:${rawId}`
+        const alreadyPending = state.pendingSignoffIds.includes(`apr-signoff:${rawId}`)
+          || state.pendingSignoffIds.includes(`apr:${rawId}`)
         return {
           ...state,
           revision: state.revision + 1,
-          pendingSignoffIds: appendBounded(state.pendingSignoffIds, id),
+          pendingSignoffIds: alreadyPending ? state.pendingSignoffIds : appendBounded(state.pendingSignoffIds, id),
           signoffCount: isFormalSignoff && !alreadyPending ? state.signoffCount + 1 : state.signoffCount,
         }
       }
       case 'approval/decided': {
-        const id = typeof event.data?.id === 'string' && event.data.id !== '' ? `apr:${event.data.id}` : ''
-        const wasPending = id !== '' && state.pendingSignoffIds.includes(id)
-        const nextSignoffs = id === '' ? state.pendingSignoffIds : removeId(state.pendingSignoffIds, id)
+        const rawId = typeof event.data?.id === 'string' && event.data.id !== '' ? event.data.id : ''
+        const formalKey = rawId === '' ? '' : `apr-signoff:${rawId}`
+        const genericKey = rawId === '' ? '' : `apr:${rawId}`
+        const wasFormalPending = formalKey !== '' && state.pendingSignoffIds.includes(formalKey)
+        const nextSignoffs = rawId === ''
+          ? state.pendingSignoffIds
+          : removeId(removeId(state.pendingSignoffIds, formalKey), genericKey)
         const outcome = typeof event.data?.outcome === 'string' ? event.data.outcome.toLowerCase() : ''
-        // BUG-982：被拒绝/取消的签核从 signoffCount 中回退，避免虚增。
-        const denied = outcome === 'denied' || outcome === 'deny' || outcome === 'rejected' || outcome === 'cancelled' || outcome === 'canceled'
+        // BUG-982：仅正式签核（apr-signoff:）被拒绝/取消/不可用时回退 signoffCount。
+        const denied = outcome === 'denied' || outcome === 'deny' || outcome === 'rejected'
+          || outcome === 'cancelled' || outcome === 'canceled' || outcome === 'unavailable'
         return {
           ...state,
           revision: state.revision + 1,
           pendingSignoffIds: nextSignoffs,
-          ...(wasPending && denied ? { signoffCount: Math.max(0, state.signoffCount - 1) } : {}),
+          ...(wasFormalPending && denied ? { signoffCount: Math.max(0, state.signoffCount - 1) } : {}),
         }
       }
       case 'user/message': {
@@ -899,7 +906,9 @@ export const companySessionPulseDefinition = {
         const kind = rawKind === 'error' && reason?.error?.code === 'CONTENT_REFUSED' ? 'refusal' : rawKind
         // BUG-436/BUG-493/BUG-525：turn/end 清算当轮 apr:*、卡住的同步 call:* 及未闭合的孤儿前台 wf:*，
         // 保留可跨 turn 存活的定时 q:*、后台 child:*/member:* 与已确认后台启动的 bgwf:*。
-        const nextSignoffs = state.pendingSignoffIds.filter(entry => !entry.startsWith('apr:'))
+        const nextSignoffs = state.pendingSignoffIds.filter(
+          entry => !entry.startsWith('apr:') && !entry.startsWith('apr-signoff:'),
+        )
         const nextDelegations = state.activeDelegationIds.filter(entry => !entry.startsWith('call:') && !entry.startsWith('wf:'))
         const liveBgWorkflowIds = new Set(
           nextDelegations.filter(entry => entry.startsWith('bgwf:')).map(entry => entry.slice('bgwf:'.length)),

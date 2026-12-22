@@ -520,13 +520,13 @@ export function parseOrgRosterDirectReports(orgText: string | undefined): Readon
       const firstMetaIdx = [headerCountIdx, ...headerStatusIdxs]
         .filter(idx => idx > 0)
         .reduce((min, idx) => Math.min(min, idx), Number.POSITIVE_INFINITY)
-      // BUG-979：表头已点名 Count/Status 列时，identityText 仅取主角色列（除非明确无 Count/Status 列前的角色+头衔列），
-      // 避免把备注/汇报对象列（如 "Reports to VP-Sales"）混入 identityText 误杀健康席位。
-      const identityText = header !== undefined
-        ? (cells[0] ?? '')
-        : (cells.length >= 3 && parseNumericCell(cells[2] ?? '') !== undefined && firstMetaIdx > 2
-          ? `${cells[0] ?? ''} ${cells[1] ?? ''}`
-          : (cells[0] ?? ''))
+      // BUG-979：col 0 已能识别为角色时仅取 col 0 作为 identityText（防止无表头或备注列 "Reports to VP-Sales" 误杀健康席位）；
+      // 仅当 col 0 为泛称（无角色命中）且 col 2 为数字时才合并 col 1（如 `| Exec | Chief Financial Officer | 0 |`）。
+      const col0 = cells[0] ?? ''
+      const col0HasRole = canonicalRoleName(col0) !== undefined
+      const identityText = !col0HasRole && cells.length >= 3 && parseNumericCell(cells[2] ?? '') !== undefined && firstMetaIdx > 2
+        ? `${col0} ${cells[1] ?? ''}`
+        : col0
       const identityCols = identityText === (cells[0] ?? '') ? 1 : 2
       let count: number | undefined
       let countIdx = -1

@@ -1831,5 +1831,8 @@ describe('BUG-978 & BUG-979：vp-eng 防冒充归一化与 3+ 列花名册解析
       .toEqual(['coo'])
     expect([...parseOrgRosterDirectReports('| Role | Notes | Count |\n|---|---|---|\n| CFO | Reports to VP-Sales | 0 |\n| VP-Sales | Active | 1 |')].sort())
       .toEqual(['vp-sales'])
+    // 无表头 3 列同样不得把备注列 VP-Sales 误杀
+    expect([...parseOrgRosterDirectReports('| CFO | Reports to VP-Sales | 0 |\n| VP-Sales | Active | 1 |')].sort())
+      .toEqual(['vp-sales'])
   })
 })
