@@ -10,7 +10,6 @@
 
 | 缺陷卡 | 严重级 | 状态 | 一句话 |
 |---|---|---|---|
-| [BUG-1001](BUG-1001-bound-inbox-evicts-pending-owner-answers.md) | P0 | 调查中 | BUG-975 不完整：1MB 时其他写入仍永久丢弃未投递 `pendingOwnerAnswers` |
 | [BUG-1003](BUG-1003-pulse-concurrent-bg-workflows-dropped-on-turn-end.md) | P1 | 调查中 | BUG-981 回归：`run-start` 无 `callId`，多工作流 `turn/end` 全被清 |
 | [BUG-1004](BUG-1004-signoff-roundtrip-line0-markers-and-parens.md) | P1 | 调查中 | signoff 首行 `[stance]/[line]/[detail]` 伪造立场，不平衡括号截断 `detail` |
 | [BUG-1005](BUG-1005-request-signoff-model-controlled-request-id.md) | P1 | 调查中 | 模型可在 `args.detail` 走私 `[signoff-request: <id>]` 误关他人审批 |
@@ -21,9 +20,6 @@
 | [BUG-1011](BUG-1011-motion-address-unvalidated-session-id-and-trim.md) | P1 | 调查中 | BUG-987 不完整：解码后 `sessionId` 未校验、`slug` 放行 `%20..%20` |
 | [BUG-1012](BUG-1012-cultivation-board-run-clears-new-scope-lock.md) | P1 | 调查中 | BUG-959 不完整：`run()` 在 `finally` 误删新作用域 `inFlight` 锁 |
 | [BUG-1013](BUG-1013-cultivation-feedback-reachable-true-without-stream.md) | P1 | 调查中 | BUG-962 不完整：`followEvents` 为空时反馈卡永久显示可达加载中 |
-| [BUG-1014](BUG-1014-hub-store-seq-watermark-poisons-fresh-db.md) | P1 | 调查中 | 旧 `.seq-watermark.json` 污染新 DB，致第 2 次重启误轮换 `instanceId` |
-| [BUG-1015](BUG-1015-hub-duty-stale-inflight-on-epoch-change.md) | P1 | 调查中 | Hub epoch 变更后旧 `inFlightConsults` 导致新请求静默丢弃与串写 |
-| [BUG-1016](BUG-1016-notice-router-wakes-agent-before-watermark-commit.md) | P1 | 调查中 | 先 `agent.followup` 后写收件箱水位，写盘失败致重复唤醒循环 |
 | [BUG-1017](BUG-1017-no-progress-gate-canonical-json-throw-and-collision.md) | P1 | 调查中 | `canonicalJson` 遇 `BigInt`/循环崩溃，多种对象碰撞误杀健康会话 |
 | [BUG-1018](BUG-1018-pulse-drops-standalone-catalog-and-turn-end-id.md) | P1 | 调查中 | 后台工作流活跃时漏记独立子会话，`turn/end` 未查 `childSessionId` |
 | [BUG-1019](BUG-1019-cultivation-uncaught-inbox-throw-after-commit.md) | P1 | 调查中 | 技能/记录/Hub 通知已提交后 `updateCollaborationInbox` 裸抛崩溃 |
@@ -70,7 +66,7 @@
 | 2 | B2 安全/发布门禁 | 1057..1059,1062 | Note | 已修（c7e7a895） |
 | 3 | B3 围栏与 FS 原语 | 999(P0),1009,1023,1024,1029 | Note | 已修（9fa8b887） |
 | 4 | B4 Lease 与跨进程锁 | 1000(P0),1060 | Note | 已修（fc66eb77） |
-| 5 | B5 收件箱/水位/路由 | 1001(P0),1014..1016 | Note | 待授权 |
+| 5 | B5 收件箱/水位/路由 | 1001(P0),1014..1016 | Note | 已修（a3379f81） |
 | 6 | B6 审批与授权绑定 | 1004..1007 | commit | 待授权 |
 | 7 | B7 委派/Workflow/培养 | 1003,1008,1010,1017..1022 | Note | 待授权 |
 | 8 | B8 Run-Bundle/写闸 | 1025..1028,1030,1031 | commit | 待授权 |

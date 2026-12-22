@@ -1,11 +1,15 @@
 # fixed_bugs/ · 已修复缺陷卡（L0 热池）
 
-从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 149 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
+从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 153 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
 
 ## L0 热池清单（按编号倒序）
 
 | BUG | 状态 | opened | 标题 |
 |---|---|---|---|
+| [BUG-1016](BUG-1016-notice-router-wakes-agent-before-watermark-commit.md) | 已修 | 2026-12-23 | BUG-1016：routeIncomingHubNotice 先调 deliverOwnerAnswer 唤醒 agent，再落盘收件箱水位 |
+| [BUG-1015](BUG-1015-hub-duty-stale-inflight-on-epoch-change.md) | 已修 | 2026-12-23 | BUG-1015：hub-duty 在 Hub epoch 变更时未中断或清理 inFlightConsults/inFlightControllers |
+| [BUG-1014](BUG-1014-hub-store-seq-watermark-poisons-fresh-db.md) | 已修 | 2026-12-23 | BUG-1014：新 Hub DB 被旧 .seq-watermark.json 污染，导致第二次重启误轮换 instanceId |
+| [BUG-1001](BUG-1001-bound-inbox-evicts-pending-owner-answers.md) | 已修 | 2026-12-23 | BUG-1001：BUG-975 不完整修复：非 !delivered 写入路径仍静默驱逐未投递 pendingOwnerAnswers |
 | [BUG-1060](BUG-1060-rotate-seats-export-parser-and-lock-toctou.md) | 已修 | 2026-12-23 | BUG-1060：rotate-seats 双解析漏 export KEY=... 且锁抢占存在 TOCTOU 与无归属删锁 |
 | [BUG-1000](BUG-1000-writer-lease-takeover-toctou-dual-writers.md) | 已修 | 2026-12-23 | BUG-1000：acquireCompanyLease 接管 stale/空锁无 token 校验，存在 TOCTOU 双写竞态 |
 | [BUG-1029](BUG-1029-governance-export-child-symlink-escape.md) | 已修 | 2026-12-23 | BUG-1029：governance-export.ts 未检查 exports/methods 与 exports/ledger.json 子路径 symlink |
