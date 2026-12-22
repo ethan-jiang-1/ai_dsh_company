@@ -27,7 +27,7 @@ intent: 用户 2026-12-22「你来盘算盘算系统性的修复……set up goa
 | 2 | G2 · Attention 寻址与投影回咬 | 931、938、943、946 | BUG-922 的待办归属（follow 跟 lead / ownAsks 用 sub）、attention-source 缓存 key 漏 cwd、BUG-905 修的 `pickSelfSeatSession` 精确优先、`hasBoundary` 漏 streamError | 已修 `9455f4f3` |
 | 3 | G3 · 文档判据双投影 | 930、939、941、942（940 复核撤回） | `metaScalarField.problem` 被丢、AC 编号归属、catalog counts 重算、`parseHeader` 行尾锚 | 已修 `7a2dd0cf` |
 | 4 | G4 · cultivation 边界 | 934、935 | correct/suggest 缺 500/16000 上限；corrupt `verificationHistory` 被 verify 覆盖 | 已修 `5d3ed136` |
-| 5 | G5 · delegation pulse / roster | 936、937 | `subagent_retry` 的 depth-exceeded 结构化返回被二次计为委派；org.md 短职责格误当状态格 | 待修 |
+| 5 | G5 · delegation pulse / roster | 936、937 | `subagent_retry` 的 depth-exceeded 结构化返回被二次计为委派；org.md 短职责格误当状态格 | 已修 `dd87503f` |
 | 6 | G6 · hub outbox / duty 队列 | 932、933 | BUG-908/916 的「同类排查已点名、未修」残留：removeHubNotice/recordHubNoticeAttempt 只按 dedupKey；排队等待不看 signal | 待修 |
 | 7 | G7 · tools / fs 边界 | 944、945 | migrate-team `copied` 回执与实际拷贝不符；`isInside` 的 `startsWith('..')` 误杀界内 `..foo` | 待修 |
 
@@ -112,3 +112,9 @@ intent: 用户 2026-12-22「你来盘算盘算系统性的修复……set up goa
 - 934：`commandCorrectOrSuggest` 补 `expectation.length > 500` / `body.length > 16_000`（复用 `EXPECTATION_TOO_LONG_ZH` / `BODY_TOO_LONG_ZH`，与 enact 同口径）。
 - 935：`commandVerify` 在写之前看 `record.verificationHistoryProblem`——有值就 error（「先修复原文再回填，不能静默覆盖旧历史」），不再把 corrupt 的 %-编码串覆盖成一条新 entry。
 - 验证：**红 2 failed / 11 passed → 绿 13 passed**（`pnpm exec vitest run tests/host/cultivation/cultivation-command-edges.spec.ts`）；`tests/host/cultivation` + `tests/lib/cultivation` 147 passed；`pnpm typecheck` 通过。
+
+### G5 · delegation pulse / roster（已修，commit `dd87503f`）
+
+- 936：`session-events.ts` 新增 `subagentRetryAttempts`（从 tool/result 的 JSON 文本读 `attempts`/`childIds`）；`company-session-pulse.ts` 判定 `attempts===0 && pendingMeta.toolName==='subagent_retry'` 时不增 `delegationCount`、不造 callId 假席位（正常 subagent/spawn 的计数不变）。
+- 937：`compliance-guards.ts` 删掉「无 Status 列就把 ≤24 字短格当状态格」的判据——改为只有**整格**是空缺/零计数状态文本才认（含括号式 `(0人)`、裸 `0`），列表项看角色后的状态段（`CFO: owns hiring` 不再因 hiring 误判）。`layers` 等其它语义不动。
+- 验证：**红 3 failed / 53 passed → 绿 56 passed**（`pnpm exec vitest run tests/host/delegation/compliance-guards.spec.ts tests/host/delegation/company-session-pulse.spec.ts`）；`pnpm typecheck` 通过。

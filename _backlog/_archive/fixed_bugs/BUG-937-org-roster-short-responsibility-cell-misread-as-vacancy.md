@@ -1,13 +1,13 @@
 ---
-status: 调查中
+status: 已修
 severity: P2
 opened: 2026-12-22
 ---
 # BUG-937：org.md 无 Status 列时，≤24 字的短职责格被当状态格——`Hiring and finance` 让在编 CFO 判空缺、具名委派被误拒
 
-> 严重级别：P2（次要）｜发现：2026-12-22｜状态：调查中
+> 严重级别：P2（次要）｜发现：2026-12-22｜状态：已修｜授权：用户 2026-12-22「静默自主推进，直到所有bug全部解决」
 >
-> **留痕**：（本轮用户委托只报不修；修复归档时按章程填 `Note …` / `commit <sha>` / `none — 理由`）
+> **留痕**：commit dd87503fc87f9b00a6a0f57581591757165221a8
 
 ## 症状
 `parseOrgRosterDirectReports` 在没有 `Status` 表头时，会把所有 ≤24 字符的非身份/非计数格当「状态格」并对它跑 `ORG_VACANCY_RE`（含 `hiring` / `open` / `tbd` / `none` / `unavailable`...）。默认 org.md 模板的第三列是 “One-line responsibility”，长职责句正常（被 `isShortStatusCell` 的 24 字截掉），但短句如 `Hiring and finance` 会落进状态格 → `count=1` 的在编 CFO 被判 inactive。端到端：CEO 的 `cfo` 具名委派被 guard 拒成 “Out-of-roster delegation blocked ... rostered direct reports: none”。`- CFO: owns hiring` 同样中招。
@@ -53,3 +53,10 @@ CONTROL undefined
 
 ## 已修判定
 - `| CFO | 1 | Hiring and finance |` 与 `- CFO: owns hiring` 的 CFO 仍为在编 —— CEO 的 `cfo` 具名委派放行（与 control 同）。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/host/delegation/compliance-guards.ts`、`tests/host/delegation/compliance-guards.spec.ts`
+- 红：临时回退本批源码后 `pnpm exec vitest run tests/host/delegation/compliance-guards.spec.ts tests/host/delegation/company-session-pulse.spec.ts` → 3 failed / 53 passed（BUG-937 两条断言红）
+- 绿：接回后 `pnpm exec vitest run tests/host/delegation/compliance-guards.spec.ts tests/host/delegation/company-session-pulse.spec.ts` → 56 passed
+- 提交：commit dd87503fc87f9b00a6a0f57581591757165221a8

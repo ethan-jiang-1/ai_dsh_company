@@ -1,13 +1,13 @@
 ---
-status: 调查中
+status: 已修
 severity: P2
 opened: 2026-12-22
 ---
 # BUG-936：`subagent_retry` 的 depth-exceeded（attempts:0，未起任何 child）被 companySessionPulse 记为一次成功委派，并造出以 callId 为 id 的假席位
 
-> 严重级别：P2（次要）｜发现：2026-12-22｜状态：调查中
+> 严重级别：P2（次要）｜发现：2026-12-22｜状态：已修｜授权：用户 2026-12-22「静默自主推进，直到所有bug全部解决」
 >
-> **留痕**：（本轮用户委托只报不修；修复归档时按章程填 `Note …` / `commit <sha>` / `none — 理由`）
+> **留痕**：commit dd87503fc87f9b00a6a0f57581591757165221a8
 
 ## 症状
 `subagent_retry` 在深度预算底部会返回正常对象（不是 tool error）：`{attempts:0, childIds:[], stopReason:'depth-exceeded', exhausted:true, ...}`。`companySessionPulse` 的 `tool/result` 只要 `!toolResultIsError` 就 ``delegationCount += 1``，并在没有 activation 引用且非 workflow 时补一条 `id=callId, status:'done'` 的席位。实测一次被拒的 retry 调用 → `delegationCount: 1`、`seats:[{id:'c-retry',status:'done',mode:'unknown',label:'y'}]`。`client/contract/workspace-text.ts:119` 用 `delegationCount > 0` 判 `initiative` → 把「什么都没派的被拒调用」算成曾发起委派。
@@ -42,3 +42,10 @@ pnpm exec tsx runtime/tmp/round4/w5-pulse-targeted.ts
 
 ## 已修判定
 - depth-exceeded（attempts:0）的 tool/result 后 `delegationCount` 不增、无 callId 假席位；正常 subagent spawn 仍计数并建席。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/lib/presence/session-events.ts`、`packages/company-pack/src/host/delegation/company-session-pulse.ts`、`tests/host/delegation/company-session-pulse.spec.ts`
+- 红：临时回退本批源码后 `pnpm exec vitest run tests/host/delegation/compliance-guards.spec.ts tests/host/delegation/company-session-pulse.spec.ts` → 3 failed / 53 passed（BUG-936 断言红）
+- 绿：接回后 `pnpm exec vitest run tests/host/delegation/compliance-guards.spec.ts tests/host/delegation/company-session-pulse.spec.ts` → 56 passed
+- 提交：commit dd87503fc87f9b00a6a0f57581591757165221a8
