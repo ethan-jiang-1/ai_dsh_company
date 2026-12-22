@@ -342,6 +342,70 @@ describe('Scenario: 值班 consult 编排与接线', () => {
     expect(listeners.size).toBe(0)
     expect(stopped).toBe(stoppedBeforeDispose + 1)
   })
+
+  // 负例留证 2026-12-22：BUG-973 —— 同线程排队等待 previous 时 abort 挂起；唤醒瞬间 abort 泄漏槽位死锁。
+  it('BUG-973：同线程排队 abort 立即返回 aborted 且不阻塞后续正常请求', async () => {
+    let releaseFirst!: () => void
+    let started = 0
+    const port = {
+      ensure: async () => ({
+        id: SessionId('duty-973-g1'),
+        onEvent: () => () => {},
+        followup: () => {
+          started += 1
+        },
+      }),
+    }
+    const listeners: Array<(event: DutyConsultEvent) => void> = []
+    const realPort = {
+      ensure: async () => ({
+        id: SessionId('duty-973-g1'),
+        onEvent: (listener: (event: DutyConsultEvent) => void) => {
+          listeners.push(listener)
+          return () => {
+            const idx = listeners.indexOf(listener)
+            if (idx !== -1) listeners.splice(idx, 1)
+          }
+        },
+        followup: (message: { id: string }) => {
+          started += 1
+          const current = started
+          if (current === 1) {
+            releaseFirst = () => {
+              for (const l of [...listeners]) {
+                l({ type: 'turn/start', turn: 1 })
+                l({ type: 'user/message', id: message.id })
+                l({ type: 'assistant/message', turn: 1, content: [{ type: 'text', text: 'FIRST' }] })
+                l({ type: 'turn/end', turn: 1, reason: 'completed' })
+              }
+            }
+          } else {
+            queueMicrotask(() => {
+              for (const l of [...listeners]) {
+                l({ type: 'turn/start', turn: current })
+                l({ type: 'user/message', id: message.id })
+                l({ type: 'assistant/message', turn: current, content: [{ type: 'text', text: 'THIRD' }] })
+                l({ type: 'turn/end', turn: current, reason: 'completed' })
+              }
+            })
+          }
+        },
+      }),
+    }
+    void port
+    const shell = new DutyShell({ self: 'cfo', agentPort: realPort, archivedIds: () => [], timeoutMs: 2000 })
+    const p1 = shell.consult(input({ consultId: 'c1' }))
+    await new Promise(resolve => setTimeout(resolve, 20))
+    const ac = new AbortController()
+    const p2 = shell.consult(input({ consultId: 'c2' }), ac.signal)
+    ac.abort()
+    const r2 = await p2
+    expect(r2).toMatchObject({ ok: false, failure: 'aborted' })
+    const p3 = shell.consult(input({ consultId: 'c3' }))
+    releaseFirst()
+    expect(await p1).toMatchObject({ ok: true, text: 'FIRST' })
+    expect(await p3).toMatchObject({ ok: true, text: 'THIRD' })
+  })
 })
 
 // Small compile-time usage anchor for the reply union without environment casts.

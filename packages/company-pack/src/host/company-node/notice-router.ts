@@ -10,6 +10,7 @@ import {
   applySignoffReceipt,
   appendDutyCorrection,
   applySuggestionReceipt,
+  boundCollaborationInbox,
   decodeHubNoticePayload,
   dropPendingOwnerAnswers,
   noticeAlreadySeen,
@@ -65,11 +66,10 @@ export function routeIncomingHubNotice(input: RouteHubNoticeInput): boolean {
       return true
     }
   }
-  routeIncomingHubNoticeInner(input, hasWorkspace)
-  return true
+  return routeIncomingHubNoticeInner(input, hasWorkspace)
 }
 
-function routeIncomingHubNoticeInner(input: RouteHubNoticeInput, hasWorkspace: boolean): void {
+function routeIncomingHubNoticeInner(input: RouteHubNoticeInput, hasWorkspace: boolean): boolean {
   const { workspace, self, message } = input
   const nowIso = input.nowIso ?? new Date().toISOString()
   const payload = decodeHubNoticePayload(message.body)
@@ -78,21 +78,31 @@ function routeIncomingHubNoticeInner(input: RouteHubNoticeInput, hasWorkspace: b
     if (hasWorkspace) {
       updateCollaborationInbox(workspace, current => advanceNoticeSeq(current, message.seq, message.id))
     }
-    return
+    return true
   }
 
   if (payload.kind === 'owner-answer') {
-    const consultId = (payload.consultId ?? message.parentId)?.trim() ?? ''
+    // BUG-974：空白 payload.consultId 须回退到 message.parentId，并统一用于校验和下游 correlatedMsg.parentId。
+    const payloadConsultId = typeof payload.consultId === 'string' && payload.consultId.trim() !== ''
+      ? payload.consultId.trim()
+      : undefined
+    const parentConsultId = typeof message.parentId === 'string' && message.parentId.trim() !== ''
+      ? message.parentId.trim()
+      : undefined
+    const consultId = payloadConsultId ?? parentConsultId ?? ''
     // BUG-807：禁止唤醒 duty-* 目标或缺少 consultId 关联的 owner-answer 通知。
     if (isDutySessionId(message.threadKey) || consultId === '') {
       if (hasWorkspace) {
         updateCollaborationInbox(workspace, current => advanceNoticeSeq(current, message.seq, message.id))
       }
-      return
+      return true
     }
-    const correlatedMsg: HubMessageView = message.parentId === undefined ? { ...message, parentId: consultId } : message
+    const correlatedMsg: HubMessageView = message.parentId === consultId
+      ? message
+      : { ...message, parentId: consultId }
     const delivered = input.deliverOwnerAnswer(correlatedMsg, payload.text) !== false
     if (hasWorkspace) {
+      let backpressured = false
       updateCollaborationInbox(workspace, (current) => {
         const next = delivered
           ? dropPendingOwnerAnswers(current, new Set([message.id]))
@@ -106,13 +116,24 @@ function routeIncomingHubNoticeInner(input: RouteHubNoticeInput, hasWorkspace: b
             ...(payload.dutySessionId === undefined ? {} : { dutySessionId: payload.dutySessionId }),
             receivedAt: nowIso,
           })
-        return advanceNoticeSeq(next, message.seq, message.id)
+        const candidate = advanceNoticeSeq(next, message.seq, message.id)
+        if (!delivered) {
+          // BUG-975：若 1MB 上限迫使任一未投递 owner-answer 被驱逐，实施反压——不推进水位也不丢条目。
+          const bounded = boundCollaborationInbox(candidate)
+          if (bounded.pendingOwnerAnswers.length < next.pendingOwnerAnswers.length) {
+            backpressured = true
+            return current
+          }
+          return bounded
+        }
+        return candidate
       })
+      if (backpressured) return false
     }
-    return
+    return true
   }
 
-  if (!hasWorkspace) return
+  if (!hasWorkspace) return true
 
   if (payload.kind === 'suggestion') {
     const existing = readCollaborationInbox(workspace).suggestions.find(
@@ -120,15 +141,18 @@ function routeIncomingHubNoticeInner(input: RouteHubNoticeInput, hasWorkspace: b
     )
     if (existing !== undefined) {
       updateCollaborationInbox(workspace, current => advanceNoticeSeq(current, message.seq, message.id))
-      return
+      return true
     }
     const recordsDir = join(workspace, RUN_BUNDLE_PATHS.records)
-    const localRecordId = nodeCultivationStorage.writeRecord(recordsDir, {
+    // BUG-974：写培养记录前先按 source 去重检查磁盘（含归档），防 inbox 写失败重试或驱逐后重复落盘。
+    const sourceTag = `hub-notice:${message.id}`
+    const existingRecord = nodeCultivationStorage.loadRecords(recordsDir, true).records.find(rec => rec.source === sourceTag)
+    const localRecordId = existingRecord?.id ?? nodeCultivationStorage.writeRecord(recordsDir, {
       kind: 'suggestion',
       targetRole: self,
       proposerRole: message.fromSeat,
       proposerKind: 'human',
-      source: `hub-notice:${message.id}`,
+      source: sourceTag,
       ...(payload.work !== undefined ? { work: payload.work } : {}),
       expectation: payload.expectation,
       body: payload.body,
@@ -150,7 +174,7 @@ function routeIncomingHubNoticeInner(input: RouteHubNoticeInput, hasWorkspace: b
       message.seq,
       message.id,
     ))
-    return
+    return true
   }
 
   if (payload.kind === 'suggestion-receipt') {
@@ -159,7 +183,7 @@ function routeIncomingHubNoticeInner(input: RouteHubNoticeInput, hasWorkspace: b
       message.seq,
       message.id,
     ))
-    return
+    return true
   }
 
   if (payload.kind === 'signoff-request') {
@@ -179,7 +203,7 @@ function routeIncomingHubNoticeInner(input: RouteHubNoticeInput, hasWorkspace: b
       message.seq,
       message.id,
     ))
-    return
+    return true
   }
 
   if (payload.kind === 'signoff-receipt') {
@@ -195,7 +219,7 @@ function routeIncomingHubNoticeInner(input: RouteHubNoticeInput, hasWorkspace: b
       message.seq,
       message.id,
     ))
-    return
+    return true
   }
 
   updateCollaborationInbox(workspace, current => advanceNoticeSeq(
@@ -210,6 +234,7 @@ function routeIncomingHubNoticeInner(input: RouteHubNoticeInput, hasWorkspace: b
     message.seq,
     message.id,
   ))
+  return true
 }
 
 

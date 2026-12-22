@@ -9,7 +9,7 @@
  * `.dsh-company/collaboration-inbox.json` 并推进 `lastNoticeSeq`（零模型唤醒、零 Hub /ack）。
  * 不证明什么：浏览器四桶 UI 渲染（见 `tests/client/ux/company-hq.spec.ts`）。
  */
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -547,5 +547,76 @@ describe('2B-2 collaboration inbox store & notice router', () => {
     expect(snap.outboundSuggestions[0]?.status).toBe('sent')
     expect(snap.suggestions[0]?.chairmanPinned).toBe(false)
     expect(deliverOwnerAnswer).not.toHaveBeenCalled()
+  })
+})
+
+// 负例留证 2026-12-22：BUG-974 —— 空白 payload.consultId 不回退 parentId 丢答复；suggestion 先写记录后去重产生重复记录。
+describe('BUG-974：owner-answer consultId 归一化与 suggestion 记录去重', () => {
+  it('BUG-974：空白 payload.consultId 回退 message.parentId 并传给 deliverOwnerAnswer；同 source 不重复写培养记录', () => {
+    const ws = mkdtempSync(join(tmpdir(), 'dsh-notice-974-'))
+    roots.push(ws)
+    mkdirSync(join(ws, '.dsh-company'), { recursive: true })
+    const deliverOwnerAnswer = vi.fn().mockReturnValue(true)
+    const message: HubMessageView = {
+      ...msg(10, 'm-ws-cid', 'cfo', 'ceo', 'ceo-root', encodeHubNoticePayload({
+        kind: 'owner-answer', text: 'ANS', consultId: '   ',
+      })),
+      parentId: 'c-parent-974',
+    }
+    routeIncomingHubNotice({ workspace: ws, self: 'ceo', message, deliverOwnerAnswer })
+    expect(deliverOwnerAnswer).toHaveBeenCalledTimes(1)
+    expect(deliverOwnerAnswer.mock.calls[0]?.[0]?.parentId).toBe('c-parent-974')
+
+    const sMsg = msg(11, 'm-sug-974', 'cfo', 'ceo', 't1', encodeHubNoticePayload({
+      kind: 'suggestion', suggestionId: 's-974', expectation: 'keep', body: 'body',
+    }))
+    // 第一次写入
+    routeIncomingHubNotice({ workspace: ws, self: 'ceo', message: sMsg, deliverOwnerAnswer })
+    const recordsDir = join(ws, '.dsh-company/cultivation/records')
+    const countBefore = readdirSync(recordsDir).filter(f => f.endsWith('.md')).length
+    // 模拟 inbox 条目被驱逐且 seq 未覆盖（强制重走 writeRecord 路径）
+    writeCollaborationInbox(ws, { ...EMPTY_COLLABORATION_INBOX })
+    routeIncomingHubNotice({ workspace: ws, self: 'ceo', message: sMsg, deliverOwnerAnswer })
+    const countAfter = readdirSync(recordsDir).filter(f => f.endsWith('.md')).length
+    expect(countBefore).toBe(1)
+    expect(countAfter).toBe(1)
+  })
+})
+
+// 负例留证 2026-12-22：BUG-975 —— pendingOwnerAnswers 触及 1MB 边界时若被 boundCollaborationInbox 驱逐，水位不得推进。
+describe('BUG-975：routeIncomingHubNotice 对 1MB 边界未投递 owner-answer 实施反压', () => {
+  it('BUG-975：超过 1MB 将迫使 pendingOwnerAnswers 驱逐时返回 false 且不推进 lastNoticeSeq 或丢旧项', () => {
+    const ws = mkdtempSync(join(tmpdir(), 'dsh-notice-975-'))
+    roots.push(ws)
+    mkdirSync(join(ws, '.dsh-company'), { recursive: true })
+    const bigText = 'x'.repeat(3900)
+    const pendingOwnerAnswers = Array.from({ length: 245 }, (_, i) => ({
+      hubMessageId: `pa-${i}`, seq: i + 1, fromSeat: 'cfo', threadKey: 'ceo-root',
+      text: bigText, consultId: `c-${i}`, receivedAt: '2026-12-22T00:00:00Z',
+    }))
+    writeCollaborationInbox(ws, { ...EMPTY_COLLABORATION_INBOX, lastNoticeSeq: 245, pendingOwnerAnswers })
+    const before = readCollaborationInbox(ws)
+    expect(before.pendingOwnerAnswers.length).toBeGreaterThan(200)
+    const deliverOwnerAnswer = vi.fn().mockReturnValue(false)
+    let ok = true
+    let lastSeq = 245
+    for (let j = 246; j < 280; j += 1) {
+      ok = routeIncomingHubNotice({
+        workspace: ws,
+        self: 'ceo',
+        deliverOwnerAnswer,
+        message: msg(j, `pa-over-${j}`, 'cfo', 'ceo', 'ceo-root', encodeHubNoticePayload({
+          kind: 'owner-answer', text: bigText, consultId: `c-over-${j}`,
+        })),
+      })
+      if (!ok) {
+        lastSeq = j - 1
+        break
+      }
+    }
+    expect(ok).toBe(false)
+    const after = readCollaborationInbox(ws)
+    expect(after.lastNoticeSeq).toBe(lastSeq)
+    expect(after.pendingOwnerAnswers.some(item => item.hubMessageId === 'pa-0')).toBe(true)
   })
 })

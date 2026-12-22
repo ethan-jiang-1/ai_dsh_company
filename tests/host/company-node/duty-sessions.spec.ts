@@ -90,3 +90,18 @@ describe('duty title / generation 边界', () => {
     expect(book.plan(identity)).toMatchObject({ kind: 'ready', generation: 4 })
   })
 })
+
+// 负例留证 2026-12-22：BUG-977 & BUG-973 —— plan() 仅 +1 落入已归档 g2；peek() 不修改内部指针。
+describe('BUG-977 & BUG-973：DutyGenerationBook 跳越全部归档代次与只读 peek', () => {
+  it('BUG-977：g1/g2 均已归档时 plan() 直接轮转至 g3 而非 g2，且 peek() 不吞 archived-rotated', () => {
+    const base = dutyThreadBase(identity)
+    const archived: SessionId[] = [SessionId(`duty-${base}-g1`)]
+    const book = new DutyGenerationBook(() => archived)
+    expect(book.plan(identity)).toMatchObject({ kind: 'ready', generation: 2 })
+    // 外部同时归档了 g2 与 g3
+    archived.push(SessionId(`duty-${base}-g2`), SessionId(`duty-${base}-g3`))
+    expect(book.peek(identity)).toMatchObject({ generation: 2 })
+    const rotated = book.plan(identity)
+    expect(rotated).toMatchObject({ kind: 'archived-rotated', generation: 4 })
+  })
+})

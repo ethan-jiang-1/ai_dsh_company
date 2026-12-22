@@ -19,6 +19,8 @@ import {
   COLLABORATION_INBOX_MAX_BYTES,
   COLLABORATION_INBOX_TEXT_LIMIT,
   parseCollaborationInbox,
+  parseCollaborationInboxResult,
+  queuePendingOwnerAnswer,
   recordOutboundConsult,
   dutyAnsweredStatus,
   upsertDutyAnsweredEntry,
@@ -356,5 +358,61 @@ describe('BUG-904：同 duty 的 needs-owner 与 live question 去重', () => {
     const view = deriveFourBuckets({ mode: 'multi-node', self: 'ceo', pendingAttention: [{ kind: 'question', jumpTo: 'duty-1', detail: 'waiting', id: 'q1' }], inbox })
     expect(view.pendingQuestions).toHaveLength(1)
     expect(view.actionableCount).toBe(1)
+  })
+})
+
+// 负例留证 2026-12-22：BUG-971 —— failed 未归终态致驱逐误删 needs-owner，坏 lastNoticeSeq 折 0，sort 不反对称。
+describe('BUG-971：failed 归入终态、非法水位 fail-closed 与 sort 反对称', () => {
+  it('BUG-971：非法 lastNoticeSeq 返回 ok:false；超 1MB 优先驱逐 failed 保留 needs-owner', () => {
+    expect(parseCollaborationInboxResult(JSON.stringify({ v: 1, lastNoticeSeq: '10' }))).toEqual({
+      ok: false, reason: 'bad-last-notice-seq',
+    })
+    expect(parseCollaborationInboxResult(JSON.stringify({ v: 1, lastNoticeSeq: -1 }))).toEqual({
+      ok: false, reason: 'bad-last-notice-seq',
+    })
+    const big = 'x'.repeat(3900)
+    const dutyAnswered = [
+      ...Array.from({ length: 280 }, (_, i) => ({
+        consultId: `f-${i}`, dutySessionId: `df-${i}`, fromSeat: 'cto', threadKey: `tf-${i}`,
+        promptSummary: big, replySummary: 'err', status: 'failed' as const, updatedAt: '2026-12-22T00:00:00Z',
+      })),
+      {
+        consultId: 'live-needs', dutySessionId: 'dlive', fromSeat: 'cfo', threadKey: 'tlive',
+        promptSummary: 'NEED OWNER', replySummary: 'wait', status: 'needs-owner' as const, updatedAt: '2026-12-22T00:00:00Z',
+      },
+    ]
+    const bounded = boundCollaborationInbox({ ...EMPTY_COLLABORATION_INBOX, dutyAnswered })
+    expect(bounded.dutyAnswered.some(row => row.consultId === 'live-needs')).toBe(true)
+    expect(bounded.dutyAnswered.filter(row => row.status === 'failed').length).toBeLessThan(280)
+
+    const view = deriveFourBuckets({
+      mode: 'multi-node',
+      self: 'ceo',
+      pendingAttention: [],
+      inbox: {
+        ...EMPTY_COLLABORATION_INBOX,
+        suggestions: [
+          { hubMessageId: 'm1', suggestionId: 's1', fromSeat: 'cfo', expectation: 'e', body: 'b', chairmanPinned: false, localRecordId: 'r1', status: 'adopted', createdAt: '2026-12-22T00:00:00Z' },
+          { hubMessageId: 'm2', suggestionId: 's2', fromSeat: 'coo', expectation: 'e', body: 'b', chairmanPinned: false, localRecordId: 'r2', status: 'rejected', createdAt: '2026-12-22T00:00:01Z' },
+        ],
+      },
+    })
+    expect(view.colleagueSuggestions.map(s => s.suggestionId)).toEqual(['s2', 's1'])
+  })
+})
+
+// 负例留证 2026-12-22：BUG-975 —— pendingOwnerAnswers 套用 capRecent(50) 在水位推进后永久丢弃未投递答复。
+describe('BUG-975：pendingOwnerAnswers 不被 50 条上限静默丢弃', () => {
+  it('BUG-975：连续入队 51 条未投递 owner-answer 时第 1 条仍保留', () => {
+    let inbox = EMPTY_COLLABORATION_INBOX
+    for (let i = 1; i <= 51; i += 1) {
+      inbox = queuePendingOwnerAnswer(inbox, {
+        hubMessageId: `pa-${i}`, seq: i, fromSeat: 'cfo', threadKey: 'ceo-root',
+        text: `ans-${i}`, consultId: `c-${i}`, receivedAt: '2026-12-22T00:00:00Z',
+      })
+    }
+    expect(inbox.pendingOwnerAnswers).toHaveLength(51)
+    expect(inbox.pendingOwnerAnswers.some(item => item.hubMessageId === 'pa-1')).toBe(true)
+    expect(inbox.pendingOwnerAnswers.some(item => item.hubMessageId === 'pa-51')).toBe(true)
   })
 })

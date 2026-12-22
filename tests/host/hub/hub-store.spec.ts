@@ -322,3 +322,27 @@ describe('BUG-871：备份恢复换纪元', () => {
     }
   })
 })
+
+// 负例留证 2026-12-22：BUG-969 —— recoverClaimed 无 fencing 误杀活 worker 租约且 postResult 对已失败行回 200 吞答复。
+describe('BUG-969：recoverClaimed fencing 与 postResult 冲突拒绝', () => {
+  it('BUG-969：onlyExpired/claimToken fencing 保护活租约；回收后旧 claimToken 交 ok:true 抛 conflict', () => {
+    let clock = 5_000_000
+    const clocked = new HubStore({ dbPath: ':memory:', companyId: 'co', now: () => clock })
+    try {
+      clocked.registerSeat({ seat: 'ceo', nodeId: 'ceo-node', token: 'ceo-token', seatEpoch: 1 })
+      clocked.registerSeat({ seat: 'cfo', nodeId: 'cfo-node', token: 'cfo-token', seatEpoch: 1 })
+      const msg = clocked.claimOrSubscribe({ from: 'ceo', to: 'cfo', threadKey: 't969', prompt: 'Q969' })
+      clocked.claimMessage(msg.id, 'cfo', 'live-worker')
+      expect(clocked.recoverClaimed('cfo', 'restart', { onlyExpired: true })).toBe(0)
+      expect(clocked.recoverClaimed('cfo', 'restart', { claimToken: 'other-worker' })).toBe(0)
+      expect(clocked.getMessage(msg.id, 'ceo').state).toBe('claimed')
+
+      clock += 11 * 60 * 1000
+      expect(clocked.recoverClaimed('cfo', 'expired restart', { onlyExpired: true })).toBe(1)
+      expect(clocked.getMessage(msg.id, 'ceo').state).toBe('failed')
+      expectHubError(() => clocked.postResult(msg.id, 'cfo', { ok: true, text: 'REAL_ANSWER' }, 'live-worker'), 'conflict')
+    } finally {
+      clocked.close()
+    }
+  })
+})

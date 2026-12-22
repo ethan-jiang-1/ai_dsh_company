@@ -403,7 +403,8 @@ function isSettledInboxEntry(bucket: CollaborationInboxBucketKey, item: unknown)
     case 'outboundSignoffs':
       return status === 'decided'
     case 'dutyAnswered':
-      return status === 'owner-answered' || status === 'corrected'
+      // BUG-971：BUG-893 新增 failed 终态，驱逐须同步视其为已结，优先保活 needs-owner。
+      return status === 'owner-answered' || status === 'corrected' || status === 'failed'
     case 'corrections':
       return true
     case 'pendingOwnerAnswers':
@@ -463,7 +464,8 @@ export function queuePendingOwnerAnswer(
   entry: PendingOwnerAnswerEntry,
 ): CollaborationInboxSnapshot {
   if (inbox.pendingOwnerAnswers.some(item => item.hubMessageId === entry.hubMessageId)) return inbox
-  return { ...inbox, pendingOwnerAnswers: capRecent([...inbox.pendingOwnerAnswers, entry]) }
+  // BUG-975：未投递的 owner-answer 严禁被 capRecent(50) 静默驱逐，否则 lastNoticeSeq 推进后永久丢答复。
+  return { ...inbox, pendingOwnerAnswers: [...inbox.pendingOwnerAnswers, entry] }
 }
 
 export function dropPendingOwnerAnswers(
@@ -644,7 +646,7 @@ export function appendDutyCorrection(
 
 export type CollaborationInboxParseResult =
   | { readonly ok: true; readonly snapshot: CollaborationInboxSnapshot }
-  | { readonly ok: false; readonly reason: 'empty' | 'malformed-json' | 'bad-shape' | 'unsupported-version' }
+  | { readonly ok: false; readonly reason: 'empty' | 'malformed-json' | 'bad-shape' | 'unsupported-version' | 'bad-last-notice-seq' }
 
 /** Distinguish a valid empty snapshot from a corrupt/unsupported inbox before trusting its watermark. */
 export function parseCollaborationInboxResult(raw: string | null | undefined): CollaborationInboxParseResult {
@@ -658,9 +660,11 @@ export function parseCollaborationInboxResult(raw: string | null | undefined): C
   const obj = asObj(parsed)
   if (obj === null) return { ok: false, reason: 'bad-shape' }
   if (obj.v !== 1) return { ok: false, reason: 'unsupported-version' }
-  const lastNoticeSeq = typeof obj.lastNoticeSeq === 'number' && Number.isSafeInteger(obj.lastNoticeSeq) && obj.lastNoticeSeq >= 0
-    ? obj.lastNoticeSeq
-    : 0
+  // BUG-971：非法 lastNoticeSeq 须 fail-closed 拒解析，绝不静默折 0 破坏水位单调性。
+  if (obj.lastNoticeSeq !== undefined && (typeof obj.lastNoticeSeq !== 'number' || !Number.isSafeInteger(obj.lastNoticeSeq) || obj.lastNoticeSeq < 0)) {
+    return { ok: false, reason: 'bad-last-notice-seq' }
+  }
+  const lastNoticeSeq = obj.lastNoticeSeq ?? 0
   const dutyAnswered = parseDutyAnsweredList(obj.dutyAnswered)
   const suggestions = parseSuggestionsList(obj.suggestions)
   const outboundSuggestions = parseOutboundList(obj.outboundSuggestions)
@@ -956,7 +960,8 @@ function parsePendingOwnerAnswersList(raw: unknown): readonly PendingOwnerAnswer
       ...(dutySessionId !== undefined ? { dutySessionId } : {}),
     })
   }
-  return capRecent(out)
+  // BUG-975：读路径与写路径同口径，不得把已落盘的 >50 条未投递 owner-answer 在解析时静默裁掉。
+  return out
 }
 
 export interface PendingAttentionTarget {
@@ -1050,7 +1055,9 @@ export function deriveFourBuckets(input: {
   }
   const dutyAnswered = input.inbox.dutyAnswered.filter(row => row.status !== 'needs-owner').slice().reverse()
   const colleagueSuggestions = input.inbox.suggestions.slice().sort((a, b) => {
-    if (a.status !== b.status) return a.status === 'open' ? -1 : 1
+    const aOpen = a.status === 'open'
+    const bOpen = b.status === 'open'
+    if (aOpen !== bOpen) return aOpen ? -1 : 1
     if (a.chairmanPinned !== b.chairmanPinned) return a.chairmanPinned ? -1 : 1
     return b.createdAt.localeCompare(a.createdAt)
   })

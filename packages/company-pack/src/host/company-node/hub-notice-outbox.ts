@@ -60,7 +60,10 @@ function parseEntry(value: unknown): HubNoticeOutboxEntry | undefined {
   if (createdAt === undefined) return undefined
   const parentId = stringField(value, 'parentId')
   const lastError = typeof value.lastError === 'string' ? value.lastError : undefined
-  const attempts = typeof value.attempts === 'number' && Number.isFinite(value.attempts) ? value.attempts : 0
+  // BUG-970：attempts 仅接收非负安全整数，防止负值造成 0ms 退避与绕过重试上限。
+  const attempts = typeof value.attempts === 'number' && Number.isSafeInteger(value.attempts) && value.attempts >= 0
+    ? value.attempts
+    : 0
   const nextRetryAt = typeof value.nextRetryAt === 'number' && Number.isFinite(value.nextRetryAt) ? value.nextRetryAt : undefined
   return {
     dedupKey, hubUrl, to, threadKey, body, createdAt, attempts,
@@ -109,7 +112,9 @@ export function enqueueHubNotice(workspace: string, entry: HubNoticeOutboxEntry)
   const current = state.kind === 'ok' ? state.entries : []
   // BUG-908：dedupKey 只在同一 Hub 内幂等——换 hubUrl 后同 key 的条目必须重新入队（旧条目指向旧 URL）。
   if (current.some(item => item.dedupKey === entry.dedupKey && item.hubUrl === entry.hubUrl)) return true
-  writeEntries(workspace, [...current, entry].slice(-OUTBOX_LIMIT))
+  // BUG-970：队列满额时拒绝静默驱逐最旧未投递关键通知，改为返回 false 显式报错。
+  if (current.length >= OUTBOX_LIMIT) return false
+  writeEntries(workspace, [...current, entry])
   return true
 }
 
@@ -137,11 +142,13 @@ export function recordHubNoticeAttempt(
       next.push(item)
       continue
     }
-    const attempts = item.attempts + 1
+    const baseAttempts = Number.isSafeInteger(item.attempts) && item.attempts >= 0 ? item.attempts : 0
+    const attempts = baseAttempts + 1
     const createdMs = Date.parse(item.createdAt)
     const expired = Number.isFinite(createdMs) && nowMs - createdMs > OUTBOX_TTL_MS
     if (attempts >= OUTBOX_MAX_ATTEMPTS || expired) continue
-    const backoff = Math.min(OUTBOX_MAX_BACKOFF_MS, OUTBOX_BASE_BACKOFF_MS * (2 ** Math.min(attempts - 1, 10)))
+    // BUG-970：退避指数夹紧在 [0, 10]，绝不出现负指数或 0ms 退避风暴。
+    const backoff = Math.min(OUTBOX_MAX_BACKOFF_MS, OUTBOX_BASE_BACKOFF_MS * (2 ** Math.max(0, Math.min(attempts - 1, 10))))
     next.push({ ...item, attempts, nextRetryAt: nowMs + backoff, lastError: error })
   }
   writeEntries(workspace, next)

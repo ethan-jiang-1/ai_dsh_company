@@ -64,3 +64,17 @@ describe('BUG-838：真实 DSH 合成上下文消息不打断 owner 回答关联
     expect(ownerTextFallbackOrigin(withHuman)).toBeUndefined()
   })
 })
+
+// 负例留证 2026-12-22：BUG-972 —— 切换新 company-consult 未清空旧 lastText 致本人答复错路由。
+describe('BUG-972：新 company-consult 重置 lastText', () => {
+  it('BUG-972：c1 需要本人批准后新来 c2 无文本结束回合时不得错路由到 c2', () => {
+    const events = [
+      { type: 'user/message', data: { source: { kind: 'company-consult', from: 'cfo', threadKey: 't1', consultId: 'c1' } } },
+      { type: 'assistant/message', data: { message: { content: [{ type: 'text', text: '需要本人批准。' }] } } },
+      { type: 'turn/end', data: { reason: { kind: 'completed' } } },
+      { type: 'user/message', data: { source: { kind: 'company-consult', from: 'coo', threadKey: 't2', consultId: 'c2' } } },
+      { type: 'turn/end', data: { reason: { kind: 'completed' } } },
+    ]
+    expect(ownerTextFallbackOrigin(events)).toBeUndefined()
+  })
+})

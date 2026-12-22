@@ -437,7 +437,14 @@ export class HubStore {
       const row = this.loadOwnedConsultRow(id, seat, 'only the target seat may post a result', 'only consults accept results')
       const state = String(row.state)
       if (state === 'done' || state === 'failed') {
-        if (claimToken !== '' && String(row.claim_token) === claimToken) return this.messageView(row)
+        if (claimToken !== '' && !isNil(row.claim_token) && String(row.claim_token) === claimToken) {
+          // BUG-969：仅当终态结果与本次提交结果一致时幂等返回 200；已失败行收到 ok:true 或不同文本须报 conflict。
+          const existing = this.resultFor(id).result
+          const sameOutcome = existing !== undefined
+            && existing.ok === result.ok
+            && (!result.ok || existing.text === result.text)
+          if (sameOutcome) return this.messageView(row)
+        }
         throw new HubError('conflict', 'claim token does not own this result')
       }
       if (state !== 'claimed') throw new HubError('state', `cannot post a result to a ${state} message`)
@@ -544,15 +551,33 @@ export class HubStore {
     })
   }
 
-  recoverClaimed(seat: string, diagnostic = 'duty worker restarted mid-turn; re-ask'): number {
+  recoverClaimed(
+    seat: string,
+    diagnostic = 'duty worker restarted mid-turn; re-ask',
+    options?: { readonly claimToken?: string; readonly onlyExpired?: boolean },
+  ): number {
     return this.transaction(() => {
       // BUG-842：必须先看原本的 claimed 行再谈过期；先 expireStaleLeases 会把崩溃超时轮次
       // 改回 pending 并被重新认领执行（违反“不重跑”契约）。
+      // BUG-969：支持按 claimToken / onlyExpired 做租约 fencing，并在回收后清空 claim_token。
+      const clauses = ['company_id = ?', 'to_seat = ?', "kind = 'consult'", "state = 'claimed'"]
+      const params: Array<string | number> = [this.companyId, seat]
+      if (options?.claimToken !== undefined) {
+        clauses.push('claim_token = ?')
+        params.push(options.claimToken)
+      }
+      if (options?.onlyExpired === true) {
+        clauses.push('lease_until <= ?')
+        params.push(this.now())
+      }
       const rows = this.db.prepare(`
-        SELECT * FROM messages WHERE company_id = ? AND to_seat = ? AND kind = 'consult' AND state = 'claimed'
+        SELECT * FROM messages WHERE ${clauses.join(' AND ')}
         ORDER BY seq ASC
-      `).all(this.companyId, seat) as Row[]
-      for (const row of rows) this.finishMessage(row, { ok: false, diagnostic })
+      `).all(...params) as Row[]
+      for (const row of rows) {
+        this.finishMessage(row, { ok: false, diagnostic })
+        this.db.prepare('UPDATE messages SET claim_token = NULL WHERE id = ?').run(String(row.id))
+      }
       return rows.length
     })
   }

@@ -411,3 +411,23 @@ describe('BUG-921：hub 模式 provider timeout 与 duty 预算对齐', () => {
     expect(src).toContain('timeoutMs: HUB_DUTY_CONSULT_TIMEOUT_MS')
   })
 })
+
+// 负例留证 2026-12-22：BUG-976 —— consultHub 在 state==='acked' 且 result.ok===false 时误判 completed。
+describe('BUG-976：acked+ok:false 与直连 ok:false 返回 error', () => {
+  it('BUG-976：Hub state=acked 但 result.ok=false 时返回 stopReason=error 并保留 diagnostic', async () => {
+    const hubFetch: CompanyHubFetch = async (url, init) => {
+      if (url === 'http://hub.test/messages' && init.method === 'POST') {
+        return new Response(JSON.stringify({
+          ok: true,
+          message: { id: 'c976', state: 'acked', result: { ok: false, diagnostic: 'worker failed' } },
+        }), { status: 200 })
+      }
+      if (url.endsWith('/ack')) return new Response(JSON.stringify({ ok: true }), { status: 200 })
+      return new Response('not found', { status: 404 })
+    }
+    const provider = providerWithFetch(waitingFetch, { seats: HUB_SEATS, hubToken: () => 'hub-token', hubFetchImpl: hubFetch })
+    const result = await (await provider.start(makeRequest())).result
+    expect(result.stopReason).toBe('error')
+    expect(result.diagnostic).toContain('worker failed')
+  })
+})

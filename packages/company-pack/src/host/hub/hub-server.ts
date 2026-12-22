@@ -266,7 +266,16 @@ async function handle(
     const body = await readJson(request)
     assertSeatStillValid(auth, store)
     const diagnostic = optionalString(body, 'diagnostic')
-    const recovered = store.recoverClaimed(auth.seat, diagnostic)
+    const claimToken = optionalString(body, 'claimToken')
+    if (body.onlyExpired !== undefined && typeof body.onlyExpired !== 'boolean') {
+      throw new HttpError(400, 'onlyExpired must be boolean')
+    }
+    // BUG-969：HTTP 层无 claimToken fencing 的 recover 默认仅回收已过期租约，绝不误杀活 worker。
+    const onlyExpired = body.onlyExpired ?? (claimToken === undefined)
+    const recovered = store.recoverClaimed(auth.seat, diagnostic, {
+      ...(claimToken === undefined ? {} : { claimToken }),
+      onlyExpired,
+    })
     sendJson(response, 200, { ok: true, recovered })
     return
   }

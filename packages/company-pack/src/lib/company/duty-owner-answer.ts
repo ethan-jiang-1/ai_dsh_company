@@ -73,11 +73,16 @@ export function ownerTextFallbackOrigin(events: readonly DutyOwnerAnswerEventLik
     if (event.type === 'user/message') {
       const data = isRecord(event.data) ? event.data : undefined
       const source = isRecord(data?.source) ? data.source : undefined
-      if (source?.kind === 'company-consult'
-        && typeof source.from === 'string'
-        && typeof source.threadKey === 'string'
-        && typeof source.consultId === 'string') {
-        origin = { from: source.from, threadKey: source.threadKey, consultId: source.consultId }
+      if (source?.kind === 'company-consult') {
+        // BUG-972：进入新 company-consult 必须同步清空旧 lastText，防止上轮文本错路由到新 consultId/席位。
+        lastText = undefined
+        if (typeof source.from === 'string'
+          && typeof source.threadKey === 'string'
+          && typeof source.consultId === 'string') {
+          origin = { from: source.from, threadKey: source.threadKey, consultId: source.consultId }
+        } else {
+          origin = undefined
+        }
       } else if (source?.kind === 'user') {
         // BUG-823：普通非 consult 人类轮次清空旧 origin，杜绝私人后续讨论外泄给远端席位。
         origin = undefined

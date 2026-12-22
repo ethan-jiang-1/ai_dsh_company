@@ -316,13 +316,20 @@ async function consultHub(
           ? errorResult('aborted', `company-node: consult to ${consult.to} aborted`)
           : errorResult('error', `company-node: consult to ${consult.to} timed out`)
       }
+      // BUG-976：每次长轮询尝试单独创建 40s 超时信号，避免超时后复用已 abort 的信号导致死重试。
       message = parseHubMessage(await hubJsonWithRetry(fetchImpl,
         `${base}/messages/${encodeURIComponent(message.id)}?wait=25000`,
-        { method: 'GET', headers: { authorization: headers.authorization }, signal }, signal,
+        { method: 'GET', headers: { authorization: headers.authorization }, signal }, signal, 25_000 + 15_000,
       ))
       if (message === undefined) throw new Error('invalid message response')
     }
     if (message.state === 'canceled') return errorResult('aborted', `company-node: consult to ${consult.to} aborted`)
+    if (message.state === 'failed' || ((message.state === 'done' || message.state === 'acked') && message.result?.ok === false)) {
+      // BUG-976：acked 状态下若 result.ok === false，必须按失败返回 error 与 diagnostic，不得误判 completed。
+      const diagnostic = message.result?.diagnostic
+      await ackHubBestEffort(fetchImpl, base, consult.token, message.id)
+      return errorResult('error', `company-node: consult to ${consult.to} failed${typeof diagnostic === 'string' && diagnostic !== '' ? ` (${diagnostic})` : ''}`)
+    }
     if (message.state === 'done' || message.state === 'acked') {
       const text = message.result?.text
       if (typeof text !== 'string' || text.trim() === '') throw new Error('returned empty text')
@@ -332,11 +339,6 @@ async function consultHub(
         output: [{ type: 'text', text: text.startsWith(prefix) ? text : `${prefix}${text}` }],
         stopReason: 'completed',
       }
-    }
-    if (message.state === 'failed') {
-      const diagnostic = message.result?.diagnostic
-      await ackHubBestEffort(fetchImpl, base, consult.token, message.id)
-      return errorResult('error', `company-node: consult to ${consult.to} failed${typeof diagnostic === 'string' && diagnostic !== '' ? ` (${diagnostic})` : ''}`)
     }
     throw new Error(`unexpected hub state ${message.state}`)
   } catch (error) {
@@ -383,10 +385,14 @@ async function hubJsonWithRetry(
   url: string,
   init: CompanyHubFetchInit,
   signal: AbortSignal,
+  perAttemptTimeoutMs?: number,
 ): Promise<unknown> {
   for (let attempt = 0; ; attempt += 1) {
+    const attemptSignal = perAttemptTimeoutMs !== undefined && perAttemptTimeoutMs > 0
+      ? AbortSignal.any([signal, AbortSignal.timeout(perAttemptTimeoutMs)])
+      : init.signal
     try {
-      return await hubJson(fetchImpl, url, init)
+      return await hubJson(fetchImpl, url, { ...init, signal: attemptSignal })
     } catch (error) {
       if (signal.aborted || attempt >= 2 || !isTransientHubError(error)) throw error
       await abortableDelay(150 * (attempt + 1), signal)
@@ -463,7 +469,8 @@ function startRun(
   parentSignal: AbortSignal,
 ): SubagentRun {
   const controller = new AbortController()
-  const timeoutSignal = AbortSignal.timeout(timeoutMs)
+  // BUG-976：与 startHubRun 对齐，timeoutMs <= 0 时不传给 AbortSignal.timeout（否则抛 RangeError）。
+  const timeoutSignal = timeoutMs > 0 ? AbortSignal.timeout(timeoutMs) : new AbortController().signal
   const signal = AbortSignal.any([parentSignal, timeoutSignal, controller.signal])
   let settled = false
   const id = newRunId()
@@ -543,6 +550,17 @@ async function consultRemote(
           ? 'timed out'
           : `failed (${failureValue})`
     return errorResult('error', `company-node: consult to ${consult.to} ${detail}`)
+  }
+  const okValue = typeof payload === 'object' && payload !== null && 'ok' in payload
+    ? (payload as { readonly ok?: unknown }).ok
+    : undefined
+  if (okValue === false) {
+    // BUG-976：直连响应显式 ok: false 时按失败处理，不凭残余 text 字段误判 completed。
+    const diagnostic = typeof payload === 'object' && payload !== null && 'diagnostic' in payload
+      && typeof (payload as { readonly diagnostic?: unknown }).diagnostic === 'string'
+      ? (payload as { readonly diagnostic: string }).diagnostic
+      : ''
+    return errorResult('error', `company-node: consult to ${consult.to} failed${diagnostic !== '' ? ` (${diagnostic})` : ''}`)
   }
   const textValue = typeof payload === 'object' && payload !== null && 'text' in payload
     ? (payload as { readonly text?: unknown }).text

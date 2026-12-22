@@ -377,7 +377,17 @@ async function handleConsult(
         prompt: message.body,
       }, combined)
     } catch (error) {
-      if (!lease.lost) throw error
+      if (!lease.lost) {
+        // BUG-977：consult() 非取消异常立即回传 failed 终态，避免租约悬挂 10m 后静默重跑。
+        stopped = true
+        clearInterval(timer)
+        if (!combined.aborted) {
+          const diagnostic = error instanceof Error && error.message !== '' ? error.message : 'duty consult threw'
+          await retryDutyOp(() => client.postResult(message.id, { ok: false, diagnostic }, combined), combined, [100, 300, 900])
+            .catch((postError: unknown) => { if (!combined.aborted) options.onError?.(postError) })
+        }
+        throw error
+      }
       reply = undefined
     } finally {
       stopped = true
@@ -416,8 +426,10 @@ function createClient(
     })
   return {
     async recover(diagnostic: string, signal: AbortSignal): Promise<number> {
+      // BUG-969：restart 恢复显式传入 onlyExpired: false 以终结本席位遗留 claimed 行（单活进程语义），
+      // 其余无 fencing 的 HTTP /messages/recover 默认只回收过期租约。
       const payload = asRecord(await request('/messages/recover', {
-        method: 'POST', headers, body: JSON.stringify({ diagnostic }), signal,
+        method: 'POST', headers, body: JSON.stringify({ diagnostic, onlyExpired: false }), signal,
       }))
       if (payload === undefined) throw new Error('Hub recover response is invalid')
       if (payload.ok !== true || typeof payload.recovered !== 'number') {

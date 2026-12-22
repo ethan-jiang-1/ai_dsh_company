@@ -3,7 +3,7 @@
 // 负例留证 2026-12-20：BUG-791 —— postHubNotice 5xx 一次就丢关键回执；加有界重试后用同 dedupKey 送达。
 // 负例留证 2026-12-20：BUG-793 —— notice handler 返回 false 时 worker 仍推进 cursor，坏 inbox 下通知被跳。
 // 负例留证 2026-12-20：BUG-777 —— Hub 实例身份变化（换库）后 seq 回退会吞新通知；用持久 hubInstanceId 检测纪元后红→绿。
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -609,5 +609,57 @@ describe('BUG-932：outbox remove/attempt 按 (dedupKey, hubUrl)', () => {
       expect(rows.find(entry => entry.hubUrl === 'http://hub-a.local')?.attempts).toBe(0)
       expect(rows.find(entry => entry.hubUrl === 'http://hub-b.local')?.attempts).toBe(1)
     } finally { rmSync(ws, { recursive: true, force: true }) }
+  })
+})
+
+// 负例留证 2026-12-22：BUG-970 —— outbox 放行负 attempts 致 0ms 退避，且满 100 静默丢最旧通知返回 true。
+describe('BUG-970：outbox attempts 非负夹紧与满额拒静默驱逐', () => {
+  it('BUG-970：负 attempts 归零后正常退避；满 100 条再入队返回 false 不丢最旧条目', async () => {
+    const { enqueueHubNotice, readHubNoticeOutbox, recordHubNoticeAttempt } =
+      await import('../../../packages/company-pack/src/host/company-node/hub-notice-outbox.ts')
+    const ws = mkdtempSync(join(tmpdir(), 'hub-outbox-970-'))
+    try {
+      mkdirSync(join(ws, '.dsh-company'), { recursive: true })
+      writeFileSync(join(ws, '.dsh-company/collaboration-notice-outbox.json'), JSON.stringify({
+        v: 1,
+        entries: [{
+          dedupKey: 'neg', hubUrl: 'http://hub.local', to: 'ceo', threadKey: 't970', body: 'B',
+          createdAt: '2026-12-22T00:00:00.000Z', attempts: -1000,
+        }],
+      }))
+      recordHubNoticeAttempt(ws, 'neg', 'err', 5_000, 'http://hub.local')
+      const after = readHubNoticeOutbox(ws)[0]
+      expect(after?.attempts).toBe(1)
+      expect(after?.nextRetryAt).toBeGreaterThan(5_000)
+
+      for (let i = 1; i < 100; i += 1) {
+        expect(enqueueHubNotice(ws, {
+          dedupKey: `k-${i}`, hubUrl: 'http://hub.local', to: 'ceo', threadKey: 't970', body: 'B',
+          createdAt: '2026-12-22T00:00:00.000Z', attempts: 0,
+        })).toBe(true)
+      }
+      expect(enqueueHubNotice(ws, {
+        dedupKey: 'k-overflow', hubUrl: 'http://hub.local', to: 'ceo', threadKey: 't970', body: 'B',
+        createdAt: '2026-12-22T00:00:00.000Z', attempts: 0,
+      })).toBe(false)
+      expect(readHubNoticeOutbox(ws).some(entry => entry.dedupKey === 'neg')).toBe(true)
+    } finally { rmSync(ws, { recursive: true, force: true }) }
+  })
+})
+
+// 负例留证 2026-12-22：BUG-977 —— handleConsult 中 consult() 抛错后不回传 ok:false，悬空 10m 重跑。
+describe('BUG-977：handleConsult 异常即时收敛为 failed', () => {
+  it('BUG-977：consult() 抛错时立即回传 ok:false 与 diagnostic，不悬空在 claimed', async () => {
+    const first = store.claimOrSubscribe({ from: 'ceo', to: 'cfo', threadKey: 'thread-977', prompt: 'Q977' })
+    const worker = startHubDutyWorker({
+      seat: 'cfo', hubUrl: server.url, token: 'cfo-token', pollWaitMs: 50,
+      consult: async () => { throw new Error('boom-977') },
+    })
+    try {
+      await waitFor(() => store.getMessage(first.id, 'ceo').state === 'failed')
+      expect(store.getMessage(first.id, 'ceo').result?.diagnostic).toContain('boom-977')
+    } finally {
+      await worker.stop()
+    }
   })
 })

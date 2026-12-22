@@ -49,16 +49,26 @@ export class DutyGenerationBook {
 
   constructor(private readonly archivedIds: () => readonly SessionId[]) {}
 
+  /** BUG-973：只读查询当前代次，不修改内部代次指针（供 abort 路径使用，避免吞掉 archived-rotated）。 */
+  peek(identity: DutyThreadIdentity): { readonly id: SessionId; readonly generation: number } {
+    const base = dutyThreadBase(identity)
+    const generation = this.generations.get(base) ?? highestArchivedGeneration(base, this.archivedIds()) + 1
+    return { id: SessionId(`duty-${base}-g${String(generation)}`), generation }
+  }
+
   plan(identity: DutyThreadIdentity): DutyGenerationPlan {
     const base = dutyThreadBase(identity)
+    const archived = this.archivedIds()
+    const highest = highestArchivedGeneration(base, archived)
     let generation = this.generations.get(base)
     if (generation === undefined) {
-      generation = highestArchivedGeneration(base, this.archivedIds()) + 1
+      generation = highest + 1
       this.generations.set(base, generation)
     }
     const current = SessionId(`duty-${base}-g${String(generation)}`)
-    if (this.archivedIds().some(id => String(id) === String(current))) {
-      generation += 1
+    if (archived.some(id => String(id) === String(current))) {
+      // BUG-977：跳越全部已归档代次，避免 g1/g2 均归档时仅 +1 落入已归档的 g2。
+      generation = Math.max(generation, highest) + 1
       this.generations.set(base, generation)
       return {
         kind: 'archived-rotated',

@@ -148,14 +148,15 @@ export class DutyShell {
     return this.enqueue(queueKey, () => this.deliver(input, identity, signal), signal)
       .catch((error: unknown): DutyConsultReply => {
         // BUG-933：排队期间被 abort → 已 abort 语义（不是 error），且不等队头任务跑完。
+        // BUG-973：abort 分支改用只读 peek()，绝不调可变 plan() 吞掉 archived-rotated。
         if (error instanceof DutyQueueAbortedError || signal?.aborted === true) {
-          const plan = this.generations.plan(identity)
+          const current = this.generations.peek(identity)
           return {
             ok: false,
             failure: 'aborted',
             diagnostic: 'duty consult aborted before start',
-            generation: plan.generation,
-            sessionId: String(plan.id),
+            generation: current.generation,
+            sessionId: String(current.id),
           }
         }
         return {
@@ -360,7 +361,19 @@ export class DutyShell {
     const aborted = (): boolean => signal?.aborted === true
     if (aborted()) return Promise.reject(new DutyQueueAbortedError())
     const previous = this.threadTails.get(key) ?? Promise.resolve()
-    const run = previous.then(async () => {
+    // BUG-973：同线程排队等待 previous 期间也必须响应 abort，立即返回而不等队头最多 30 分钟。
+    const waitPrevious = signal === undefined
+      ? previous
+      : new Promise<void>((resolve, reject) => {
+        if (aborted()) { reject(new DutyQueueAbortedError()); return }
+        const onAbort = (): void => { reject(new DutyQueueAbortedError()) }
+        signal.addEventListener('abort', onAbort, { once: true })
+        previous.then(() => {
+          signal.removeEventListener('abort', onAbort)
+          resolve()
+        })
+      })
+    const run = waitPrevious.then(async () => {
       await this.acquireSlot(signal)
       try {
         if (aborted()) throw new DutyQueueAbortedError()
@@ -369,40 +382,52 @@ export class DutyShell {
         this.releaseSlot()
       }
     })
-    const tail = run.then(() => undefined, () => undefined)
+    // BUG-973：队中元素提前 abort 时，后续任务仍须等 previous（队头）完成，禁止同线程并发；
+    // 清理必须挂在 tail.finally（而非 run.finally），否则 B 提前 abort 会删掉仍在跑 A 的键。
+    const tail = Promise.all([previous, run.then(() => undefined, () => undefined)]).then(() => undefined)
     this.threadTails.set(key, tail)
-    return run.finally(() => {
+    void tail.finally(() => {
       if (this.threadTails.get(key) === tail) this.threadTails.delete(key)
     })
+    return run
   }
 
   private async acquireSlot(signal?: AbortSignal): Promise<void> {
     const aborted = (): boolean => signal?.aborted === true
     if (aborted()) throw new DutyQueueAbortedError()
-    while (this.active >= this.maxConcurrent) {
-      await new Promise<void>((resolve, reject) => {
-        // BUG-933：槽位等待期间 abort 要从队列摘掉自己并立即 reject。
-        let wake: () => void = () => {}
-        const onAbort = (): void => {
-          const index = this.slots.indexOf(wake)
-          if (index !== -1) this.slots.splice(index, 1)
-          reject(new DutyQueueAbortedError())
-        }
-        wake = (): void => {
-          signal?.removeEventListener('abort', onAbort)
-          resolve()
-        }
-        this.slots.push(wake)
-        signal?.addEventListener('abort', onAbort, { once: true })
-      })
+    if (this.active < this.maxConcurrent) {
+      this.active += 1
+      return
     }
-    if (aborted()) throw new DutyQueueAbortedError()
-    this.active += 1
+    await new Promise<void>((resolve, reject) => {
+      let wake: () => void = () => {}
+      const onAbort = (): void => {
+        const index = this.slots.indexOf(wake)
+        if (index !== -1) this.slots.splice(index, 1)
+        reject(new DutyQueueAbortedError())
+      }
+      wake = (): void => {
+        signal?.removeEventListener('abort', onAbort)
+        if (aborted()) {
+          this.releaseSlot()
+          reject(new DutyQueueAbortedError())
+          return
+        }
+        resolve()
+      }
+      this.slots.push(wake)
+      signal?.addEventListener('abort', onAbort, { once: true })
+    })
   }
 
   private releaseSlot(): void {
+    const next = this.slots.shift()
+    if (next !== undefined) {
+      // BUG-973：直接把 active 占位原子移交给队头等待者，防止唤醒瞬间 abort 泄漏或并发挤入。
+      next()
+      return
+    }
     this.active -= 1
-    this.slots.shift()?.()
   }
 }
 

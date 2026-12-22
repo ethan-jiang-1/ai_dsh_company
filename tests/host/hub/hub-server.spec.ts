@@ -550,3 +550,32 @@ describe('BUG-917：notice 的 ?wait 立即返回', () => {
     expect(Date.now() - t0).toBeLessThan(400)
   })
 })
+
+// 负例留证 2026-12-22：BUG-969 —— HTTP POST /messages/recover 无 fencing 误杀活租约且 postResult 吞答复回 200。
+describe('BUG-969：HTTP /messages/recover 默认只回收过期租约', () => {
+  beforeEach(async () => {
+    await register('ceo', 'ceo-token')
+    await register('cfo', 'cfo-token')
+  })
+  it('BUG-969：未过期租约不被无 fencing recover 杀掉，且显式回收后旧 worker 交 ok:true 返回 409', async () => {
+    const msg = await create('ceo-token')
+    const claimed = await json<MessageResponse>(`/messages/${msg.id}/claim`, {
+      method: 'POST', body: JSON.stringify({ claimToken: 'live-http' }),
+    }, 'cfo-token')
+    expect(claimed.status).toBe(200)
+    const noop = await json<{ ok: boolean; recovered: number }>('/messages/recover', {
+      method: 'POST', body: JSON.stringify({ diagnostic: 'other worker boot' }),
+    }, 'cfo-token')
+    expect(noop.status).toBe(200)
+    expect(noop.body.recovered).toBe(0)
+    const killed = await json<{ ok: boolean; recovered: number }>('/messages/recover', {
+      method: 'POST', body: JSON.stringify({ diagnostic: 'same worker', claimToken: 'live-http' }),
+    }, 'cfo-token')
+    expect(killed.status).toBe(200)
+    expect(killed.body.recovered).toBe(1)
+    const late = await json(`/messages/${msg.id}/result`, {
+      method: 'POST', body: JSON.stringify({ ok: true, text: 'REAL_ANSWER', claimToken: 'live-http' }),
+    }, 'cfo-token')
+    expect(late.status).toBe(409)
+  })
+})
