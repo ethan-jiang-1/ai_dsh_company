@@ -1,11 +1,16 @@
 # fixed_bugs/ · 已修复缺陷卡（L0 热池）
 
-从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 185 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
+从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 190 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
 
 ## L0 热池清单（按编号倒序）
 
 | BUG | 状态 | opened | 标题 |
 |---|---|---|---|
+| [BUG-1051](BUG-1051-client-host-command-control-char-injection.md) | 已修 | 2026-12-23 | BUG-1051：saveStartup 与 handleRequestSignoff 未拒 \r/\n/\u0000 穿透命令边界 |
+| [BUG-1044](BUG-1044-motion-check-injection-and-catalog-traversal.md) | 已修 | 2026-12-23 | BUG-1044：makeMotionCheckRunner 拼入未净化 dir；parseCatalog/resolveCatalogDir 接受穿越路径 |
+| [BUG-1013](BUG-1013-cultivation-feedback-reachable-true-without-stream.md) | 已修 | 2026-12-23 | BUG-1013：BUG-962 不完整修复：followEvents 缺失时 useCultivationFeedbackState 永久停在 reachable:true |
+| [BUG-1012](BUG-1012-cultivation-board-run-clears-new-scope-lock.md) | 已修 | 2026-12-23 | BUG-1012：BUG-959 不完整修复：useCultivationBoard.run() finally 跨作用域清锁 |
+| [BUG-1011](BUG-1011-motion-address-unvalidated-session-id-and-trim.md) | 已修 | 2026-12-23 | BUG-1011：BUG-987 不完整修复：parseCompanyMotionAddress 未校验解码后 sessionId 且放行 %20..%20 |
 | [BUG-1043](BUG-1043-retry-policy-nan-and-duty-global-negation.md) | 已修 | 2026-12-23 | BUG-1043：subagentRetryDecision 遇 NaN/-1 fail-open；dutyNeedsOwnerText 全局否定吞待签条款 |
 | [BUG-1042](BUG-1042-prd-req-frontmatter-three-way-divergence.md) | 已修 | 2026-12-23 | BUG-1042：prd-check、requirements-check 与 frontmatterEndOffset 三方解析分裂 |
 | [BUG-1041](BUG-1041-yaml-scalar-no-unescape-and-comment-drift.md) | 已修 | 2026-12-23 | BUG-1041：yamlScalarOrProblem 从不反转义引号串且漏处理 Tab #、行首 # 与 "foo"#bar |
