@@ -334,7 +334,8 @@ export function createErrorRelay<Id = string>(options: ErrorRelayOptions<Id>): E
     try {
       const result = options.send(sessionId, item.entry)
       queue.shift()
-      if (result !== undefined && typeof (result as Promise<unknown>).catch === 'function') {
+      // BUG-988：options.send 返回 null 时不得调 .catch 抛 TypeError 丢条。
+      if (result !== null && result !== undefined && typeof (result as Promise<unknown>).catch === 'function') {
         void (result as Promise<unknown>).catch((error: unknown) => {
           options.onSendError?.(error)
           if (!disposed && !item.retried) {

@@ -49,12 +49,13 @@ const DEFAULT_FACE: StartupFace = {
   optionsProblem: null,
 }
 
-/** 建一个按 `(workspaceRoot, sessionId)` 隔离的仓；未写入的作用域返回初始快照，避免跨会话/工作区串值（BUG-451）。 */
+/** 建一个按 `(workspaceRoot, sessionId)` 隔离的仓；未写入的作用域返回初始快照，避免跨会话/工作区串值（BUG-451 / BUG-990）。 */
 export function createStartupStore(initial: StartupFace = DEFAULT_FACE): StartupStore {
   const scoped = createScopedStore<StartupFace>(initial)
-  let lastFace = initial
+  let lastScope: StartupScope | undefined
+  let hasLastScope = false
   const read = (scope?: StartupScope): StartupFace => {
-    if (scope === undefined) return lastFace
+    if (scope === undefined) return hasLastScope ? scoped.get(lastScope) : scoped.get(undefined)
     const bucket = scoped.get(scope)
     if (bucket !== initial) return bucket
     return scoped.get(undefined)
@@ -63,12 +64,15 @@ export function createStartupStore(initial: StartupFace = DEFAULT_FACE): Startup
     get: read,
     getSnapshot: read,
     set: (next, scope) => {
-      lastFace = next
+      // BUG-990：记录 lastScope 而非独立复制 lastFace，确保 reset(scope) 后 get() 不会泄漏已删作用域快照。
+      lastScope = scope
+      hasLastScope = true
       scoped.set(next, scope)
     },
     reset: (scope) => {
       if (scope === undefined) {
-        lastFace = initial
+        lastScope = undefined
+        hasLastScope = false
         scoped.clear()
       } else {
         scoped.reset(scope)

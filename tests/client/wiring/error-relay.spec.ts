@@ -188,3 +188,18 @@ describe('createErrorRelay（客户端错误上报）', () => {
     expect(h.sent).toHaveLength(1)
   })
 })
+
+// 负例留证 2026-12-22：BUG-988 —— send 返回 null 时抛 TypeError 丢条并回调 onSendError。
+describe('BUG-988：send 返回 null 不抛错', () => {
+  it('BUG-988：send 返回 null 时不触发 onSendError 且不抛 TypeError', () => {
+    const errors: unknown[] = []
+    const relay = createErrorRelay({
+      currentSessionId: () => 's1',
+      send: () => null as unknown as Promise<void>,
+      onSendError: err => errors.push(err),
+    })
+    expect(() => relay.push(entry('null-send'))).not.toThrow()
+    expect(errors).toEqual([])
+    expect(relay.pending()).toBe(0)
+  })
+})

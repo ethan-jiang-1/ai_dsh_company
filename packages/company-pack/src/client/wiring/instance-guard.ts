@@ -16,14 +16,21 @@ const BANNER_ID = 'dsh-instance-guard-banner'
 const fallbackWarning = (count: number): string =>
   zh['instanceGuard.warning'].replace('{count}', String(count))
 
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
 /** 纯判据：心跳簿里是否有别人（非 selfId）的新鲜（<20s）心跳。有 ⇒ 返回横幅文案。 */
 export function shouldWarn(raw: string | null, now: number, selfId: string, t?: CompanyT): string | null {
-  let beats: Record<string, number> = {}
+  let parsed: unknown = {}
   try {
-    beats = raw ? JSON.parse(raw) as Record<string, number> : {}
+    parsed = raw ? JSON.parse(raw) : {}
   } catch {
     return null
   }
+  // BUG-989：合法 JSON `"null"` / 数组 / 原始值不是对象，不得抛 TypeError 阻断启动。
+  if (!isPlainRecord(parsed)) return null
+  const beats = parsed
   // 双边窗口：既不能太旧，也不能来自未来（负年龄不是新鲜，BUG-364）。
   const others = Object.entries(beats).filter(([id, ts]) => id !== selfId
     && typeof ts === 'number' && Number.isFinite(ts)
@@ -35,8 +42,11 @@ export function shouldWarn(raw: string | null, now: number, selfId: string, t?: 
 function writeBeat(selfId: string): void {
   try {
     const win = window
-    let beats: Record<string, number> = {}
-    try { beats = JSON.parse(win.localStorage.getItem(KEY) ?? '{}') as Record<string, number> } catch { beats = {} }
+    let beats: Record<string, unknown> = {}
+    try {
+      const parsed: unknown = JSON.parse(win.localStorage.getItem(KEY) ?? '{}')
+      beats = isPlainRecord(parsed) ? parsed : {}
+    } catch { beats = {} }
     const now = Date.now()
     beats[selfId] = now
     // 顺手裁掉过期/超前邻居：坏记录不再长期留在存储里反复判真（BUG-364）。
@@ -92,9 +102,10 @@ export function startInstanceGuard(
   const onUnload = () => {
     try {
       const win = window
-      const beats = JSON.parse(win.localStorage.getItem(KEY) ?? '{}') as Record<string, number>
-      Reflect.deleteProperty(beats, selfId)
-      win.localStorage.setItem(KEY, JSON.stringify(beats))
+      const parsed: unknown = JSON.parse(win.localStorage.getItem(KEY) ?? '{}')
+      if (!isPlainRecord(parsed)) return
+      Reflect.deleteProperty(parsed, selfId)
+      win.localStorage.setItem(KEY, JSON.stringify(parsed))
     } catch { /* intentional-fallback: localStorage 不可用卸载清理退场 */ }
   }
   win()?.addEventListener('beforeunload', onUnload)

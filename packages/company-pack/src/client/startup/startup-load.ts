@@ -22,14 +22,21 @@ import type { StartupFace } from '../contract/startup-store.ts'
  * @returns 可直接写入共享仓的面。
  */
 export function startupFaceFrom(settings: WorkspaceTextRead, options: WorkspaceTextRead, settingsPresent = false): StartupFace {
+  // BUG-990：eof === false 代表文件被截断（如超 2 MiB 上限），须报 'unreadable' 而非误诊为 'corrupt'。
+  const settingsTruncated = settings.ok && 'eof' in settings && (settings as { readonly eof?: unknown }).eof === false
+  const optionsTruncated = options.ok && 'eof' in options && (options as { readonly eof?: unknown }).eof === false
   // 读失败时：文件存在 ⇒ 'unreadable'（权限/是目录）；不存在 ⇒ 合法 auto（不制造噪声）。
-  const settingsState = settings.ok
-    ? parseStartupSettingsState(settings.text)
-    : { settings: undefined, problem: settingsPresent ? 'unreadable' as const : null }
+  const settingsState = settingsTruncated
+    ? { settings: undefined, problem: 'unreadable' as const }
+    : settings.ok
+      ? parseStartupSettingsState(settings.text)
+      : { settings: undefined, problem: settingsPresent ? 'unreadable' as const : null }
   // 选项文件：读不到与「解析失败/被截断」同样是不可用——不能折成「没有可选项」（BUG-085）。
-  const optionsState = options.ok
-    ? parseStartupOptionsState(options.text)
-    : { options: parseStartupOptionsState(null).options, problem: 'unreadable' as const }
+  const optionsState = optionsTruncated
+    ? { options: parseStartupOptionsState(null).options, problem: 'unreadable' as const }
+    : options.ok
+      ? parseStartupOptionsState(options.text)
+      : { options: parseStartupOptionsState(null).options, problem: 'unreadable' as const }
   const settingsProblem = settingsState.problem
   const face: StartupFace = {
     loaded: true,

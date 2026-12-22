@@ -90,3 +90,21 @@ describe('createScopedStore · 客户端 (workspaceRoot, sessionId) 单一作用
     expect(identity.get({ workspaceRoot: '/ws-beta' })).toEqual(FALLBACK_IDENTITY)
   })
 })
+
+// 负例留证 2026-12-22：BUG-990 —— startupStore reset(scope) 泄漏 lastFace；startupFaceFrom 将 eof:false 误诊为 corrupt。
+describe('BUG-990：startupStore 作用域隔离与 eof 截断诊断', () => {
+  it('BUG-990：reset(scope) 后 get() 不泄漏已删作用域；eof:false 报 unreadable 而非 corrupt', async () => {
+    const store = createStartupStore()
+    const sA = asSessionId('sess-990-a')
+    store.set({ loaded: true, settings: { ...EMPTY_STARTUP_SETTINGS, deliveryMode: 'project-services' }, options: EMPTY_STARTUP_OPTIONS }, sA)
+    store.reset?.(sA)
+    expect(store.get().loaded).toBe(false)
+
+    const { startupFaceFrom } = await import('../../../packages/company-pack/src/client/startup/startup-load.ts')
+    const face = startupFaceFrom(
+      { ok: true, text: '{"v":1', eof: false } as never,
+      { ok: true, text: '[]', eof: true } as never,
+    )
+    expect(face.settingsProblem).toBe('unreadable')
+  })
+})

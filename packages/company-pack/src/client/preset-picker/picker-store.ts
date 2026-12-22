@@ -336,9 +336,14 @@ export class CuratedPresetSettingsController {
         return
       }
       const response = await settings.update(AGENT_PRESET_SETTINGS_NS, { selectedDefault: id }, undefined)
-      await this.load({ force: true })
       if (!response.ok) {
+        await this.load({ force: true })
         throw new Error(response.error.message)
+      }
+      // BUG-990：更新成功后若强制重载失败，不得把旧默认回写同步给当前空白会话。
+      await this.load({ force: true })
+      if (this.store.getSnapshot().error !== null) {
+        throw new Error(this.store.getSnapshot().error ?? 'Failed to reload preset default')
       }
       const nextDefault = this.store.getSnapshot().defaultId
       if (nextDefault !== '') {

@@ -436,7 +436,8 @@ function BoardDecisionCardBody({ matched, t }: BoardDecisionComposerProps): Reac
     sentViaRef.current = channel === 'waterfall' ? 'waterfall' : null
     try {
       await matched.dismiss()
-      clearPersistedBoardDraft(matched.key)
+      // BUG-990：waterfall dismiss 仅暂离面板，保留草稿以便恢复；仅非 waterfall 才清草稿。
+      if (channel !== 'waterfall') clearPersistedBoardDraft(matched.key)
     } catch (error) {
       if (!activeRef.current) return
       sentViaRef.current = null

@@ -198,3 +198,12 @@ describe('心跳新鲜度双边窗口（BUG-364）', () => {
     expect(JSON.parse(localStorage.getItem(KEY) ?? '{}')).toEqual({})
   })
 })
+
+// 负例留证 2026-12-22：BUG-989 —— localStorage 存有合法 JSON "null" 时 Object.entries(null) 抛 TypeError。
+describe('BUG-989：shouldWarn 拒绝非对象 JSON', () => {
+  it('BUG-989：shouldWarn("null" / "[]" / "123") 返回 null 且不抛错', () => {
+    for (const raw of ['null', '[]', '123', '"str"']) {
+      expect(shouldWarn(raw, NOW, 'tab-a')).toBeNull()
+    }
+  })
+})

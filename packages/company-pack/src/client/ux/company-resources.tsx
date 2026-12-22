@@ -398,6 +398,10 @@ export function MotionDossierTab({
 
   useEffect(() => bindTabCommandsEffect(info.tab.actions, handleRefresh), [info.tab.actions, handleRefresh])
 
+  // BUG-990：baseSnap 更新（实时刷新到达）时清除旧手动刷新快照，避免永久遮蔽最新数据。
+  useEffect(() => {
+    setRefreshedSnap(null)
+  }, [baseSnap])
   const snap = refreshedSnap !== null && refreshedSnap.address === address ? refreshedSnap.snap : baseSnap
   const data = snap.status === 'failed' || snap.status === 'loading' || snap.status === 'none'
     ? undefined
@@ -972,6 +976,10 @@ export function RoleProfileTab({
       })
   }, [address, reloadResource])
   useEffect(() => bindTabCommandsEffect(info.tab.actions, handleRefresh), [info.tab.actions, handleRefresh])
+  // BUG-990：baseSnap 更新（实时刷新到达）时清除旧手动刷新快照，避免永久遮蔽最新数据。
+  useEffect(() => {
+    setRefreshedSnap(null)
+  }, [baseSnap])
   const snap = refreshedSnap !== null && refreshedSnap.address === address ? refreshedSnap.snap : baseSnap
   const target = parseCompanyRoleTarget(address)
   const roleId = snap.value?.roleId ?? target?.roleId ?? null
