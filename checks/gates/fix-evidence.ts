@@ -161,13 +161,20 @@ function commandProblem(
       scriptsCache.bins?.add(name)
       if (!existsSync(join(root, 'node_modules/.bin', name))) return `本地没有可执行 ${name}`
       // BUG-873 / BUG-995 / BUG-1055：检查 exec 前后的 help/version 与内联求值参数。
-      const badBefore = hasDisallowedFlag('pnpm', tokens.slice(1, tokens.indexOf(name)))
-      const badAfter = hasDisallowedFlag(name, tokens.slice(tokens.indexOf(name) + 1))
+      const nameIdx = tokens.indexOf(name)
+      const badBefore = hasDisallowedFlag('pnpm', tokens.slice(1, nameIdx))
+      const afterTokens = tokens.slice(nameIdx + 1)
+      const badAfter = hasDisallowedFlag(name, afterTokens)
       const badFlag = badBefore ?? badAfter
       if (badFlag !== undefined) {
         return `pnpm exec 内联求值/帮助参数不算可复跑证据（${name} ${badFlag}）：写成脚本文件`
       }
-      return validateEvidenceArgs(args.slice(2))
+      const execTargets = name === 'vitest'
+        ? positionals(afterTokens, VALUE_FLAGS.vitest)
+        : name === 'node' || name === 'tsx'
+          ? positionals(afterTokens, VALUE_FLAGS.node)
+          : args.slice(2)
+      return validateEvidenceArgs(execTargets)
     }
     const script = args[0] === 'run' ? args[1] : args[0]
     if (script === undefined) return '缺脚本名'

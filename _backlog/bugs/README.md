@@ -13,7 +13,6 @@
 | [BUG-999](BUG-999-workspace-fence-lastindexof-signoffs-bypass.md) | P0 | 调查中 | BUG-997 回归：`lastIndexOf` 被嵌套 `deliverables/` 诱饵绕过 `signoffs/` 保护 |
 | [BUG-1000](BUG-1000-writer-lease-takeover-toctou-dual-writers.md) | P0 | 调查中 | writer lease 接管 TOCTOU/0 字节竞态：双写者可共存 30s |
 | [BUG-1001](BUG-1001-bound-inbox-evicts-pending-owner-answers.md) | P0 | 调查中 | BUG-975 不完整：1MB 时其他写入仍永久丢弃未投递 `pendingOwnerAnswers` |
-| [BUG-1002](BUG-1002-tracked-secrets-misses-backticks-fallbacks-yaml-pgp.md) | P0 | 调查中 | 主秘密扫描门禁漏检反引号、`env.x ||`、三元、YAML 块注释与 PGP 私钥 |
 | [BUG-1003](BUG-1003-pulse-concurrent-bg-workflows-dropped-on-turn-end.md) | P1 | 调查中 | BUG-981 回归：`run-start` 无 `callId`，多工作流 `turn/end` 全被清 |
 | [BUG-1004](BUG-1004-signoff-roundtrip-line0-markers-and-parens.md) | P1 | 调查中 | signoff 首行 `[stance]/[line]/[detail]` 伪造立场，不平衡括号截断 `detail` |
 | [BUG-1005](BUG-1005-request-signoff-model-controlled-request-id.md) | P1 | 调查中 | 模型可在 `args.detail` 走私 `[signoff-request: <id>]` 误关他人审批 |
@@ -64,16 +63,8 @@
 | [BUG-1050](BUG-1050-client-ui-five-prototype-chain-misses.md) | P1 | 调查中 | 5 处 UI 组件漏用 `Object.hasOwn`，LLM/wire 字符串可崩溃 `t()` |
 | [BUG-1051](BUG-1051-client-host-command-control-char-injection.md) | P1 | 调查中 | `wiki` 与远程请签 `line`/`summary` 放行控制字符穿透命令与 notice |
 | [BUG-1052](BUG-1052-strategy-panel-skip-blur-ref-stuck.md) | P1 | 调查中 | 按下清除/重置后拖出取消，`skipBlurRef` 卡死静默丢弃下次 wiki 保存 |
-| [BUG-1053](BUG-1053-tracked-token-utf16-and-unguarded-read.md) | P1 | 调查中 | `runTokenUrls` 漏检 UTF-16 token URL；`runSecretAssignments` 无 `try/catch` |
-| [BUG-1054](BUG-1054-src-layering-dotdot-regex-backtick-bypass.md) | P1 | 调查中 | `../../client/` 绕过跨域与成环；正则 `/*` 吞后文；漏反引号与 `.mts/.js` |
-| [BUG-1055](BUG-1055-fix-evidence-sh-flags-help-surface-opened.md) | P1 | 调查中 | BUG-995 不完整：`sh -ec`、`pnpm test --help`、越面 `vitest` 与缺 `opened` 绕过 |
-| [BUG-1056](BUG-1056-preset-required-config-nested-object-truncation.md) | P1 | 调查中 | 非平衡正则截断嵌套 `z.object`，漏查后续必填字段 |
-| [BUG-1057](BUG-1057-g-b1-artifact-userinfo-ipv6-512k-bypass.md) | P1 | 调查中 | `https://trusted.com@evil.com` 骗过白名单；漏 IPv6 与 >512KB 尾部 |
-| [BUG-1058](BUG-1058-g-b2-preexec-write-boundary-regex-bypass.md) | P1 | 调查中 | `> '/etc/cron.d/pwn'`、`tee -a`、`../`、`node --eval=` 均判 `ALLOW` |
-| [BUG-1059](BUG-1059-ci-security-istext-and-gb3-trace-fail-open.md) | P1 | 调查中 | 首字节 `\x00` 或 UTF-16 跳过整文件扫描；`g-b3-trace` 放行 `null`/`42`/`[]` |
 | [BUG-1060](BUG-1060-rotate-seats-export-parser-and-lock-toctou.md) | P1 | 调查中 | 轮换残留旧 `export` token 且未拒换行；凭据锁存在 TOCTOU 竞态 |
 | [BUG-1061](BUG-1061-team-migration-symlink-and-tool-audit-drift.md) | P1 | 调查中 | 迁移漏查嵌套软链/悬空计 `copied`；审计双计多代日志且漏 `group:true` |
-| [BUG-1062](BUG-1062-zstd-maxbuffer-boundary-stale-flag-vendor-pin.md) | P1 | 调查中 | `zstd` 边界抛错；`staleFlagProblem` fail-open；`.gitmodules` 重复仅查首段 |
 
 > 第六轮（2026-12-23，RE-51/RE-31 驱动只报不修）新立 64 张 BUG-999..1062（4 P0 + 60 P1）：见 [bug-hunt-round6](../research/bug-hunt-round6/README.md) 与 [修复计划](../research/bug-hunt-round6/2026-12-23-round6-fix-plan.md)。
 > 已修与撤回见 [`_archive/fixed_bugs/`](../_archive/fixed_bugs/README.md)，挂起见 [`_archive/suspended_bugs/`](../_archive/suspended_bugs/README.md)，历史见 `pnpm backlog:history -- BUG-NNN+`。
@@ -82,8 +73,8 @@
 
 | 序 | 组 | 卡 | 留痕 | 状态 |
 |---:|---|---|---|---|
-| 1 | B1 秘密/分层/证据/配置门禁 | 1002(P0),1053..1056 | Note | 待授权 |
-| 2 | B2 安全/发布门禁 | 1057..1059,1062 | Note | 待授权 |
+| 1 | B1 秘密/分层/证据/配置门禁 | 1002(P0),1053..1056 | Note | 已修（5c2ef56d） |
+| 2 | B2 安全/发布门禁 | 1057..1059,1062 | Note | 已修（c7e7a895） |
 | 3 | B3 围栏与 FS 原语 | 999(P0),1009,1023,1024,1029 | Note | 待授权 |
 | 4 | B4 Lease 与跨进程锁 | 1000(P0),1060 | Note | 待授权 |
 | 5 | B5 收件箱/水位/路由 | 1001(P0),1014..1016 | Note | 待授权 |

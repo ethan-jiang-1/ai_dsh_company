@@ -1,11 +1,20 @@
 # fixed_bugs/ · 已修复缺陷卡（L0 热池）
 
-从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 133 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
+从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 142 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
 
 ## L0 热池清单（按编号倒序）
 
 | BUG | 状态 | opened | 标题 |
 |---|---|---|---|
+| [BUG-1062](BUG-1062-zstd-maxbuffer-boundary-stale-flag-vendor-pin.md) | 已修 | 2026-12-23 | BUG-1062：zstd-frames 恰好 maxBuffer 抛 ERR_OUT_OF_RANGE；staleFlagProblem 空 known 放行；vendor-pin 仅查首段 |
+| [BUG-1059](BUG-1059-ci-security-istext-and-gb3-trace-fail-open.md) | 已修 | 2026-12-23 | BUG-1059：isText 遇 UTF-16/首字节 NUL 整文件跳过；g-b3-trace 放行非对象 JSONL 行 |
+| [BUG-1058](BUG-1058-g-b2-preexec-write-boundary-regex-bypass.md) | 已修 | 2026-12-23 | BUG-1058：g-b2-preexec 写边界正则被单引号、tee -a、相对 ../、--eval= 与 --recursive 绕过 |
+| [BUG-1057](BUG-1057-g-b1-artifact-userinfo-ipv6-512k-bypass.md) | 已修 | 2026-12-23 | BUG-1057：g-b1-artifact 允许 URL userinfo 欺骗、漏 IPv6 且只扫前 512KB |
+| [BUG-1056](BUG-1056-preset-required-config-nested-object-truncation.md) | 已修 | 2026-12-23 | BUG-1056：preset-required-config 非平衡正则在嵌套 z.object 处截断并误标父字段 defaulted |
+| [BUG-1055](BUG-1055-fix-evidence-sh-flags-help-surface-opened.md) | 已修 | 2026-12-23 | BUG-1055：BUG-995 不完整：fix-evidence 放行 sh -ec/--command=、--help、越面 vitest 与缺 opened 卡 |
+| [BUG-1054](BUG-1054-src-layering-dotdot-regex-backtick-bypass.md) | 已修 | 2026-12-23 | BUG-1054：src-layering 被 ../../client/<sibling>/、正则内 /*、反引号 import 与多扩展绕过 |
+| [BUG-1053](BUG-1053-tracked-token-utf16-and-unguarded-read.md) | 已修 | 2026-12-23 | BUG-1053：tracked-token 按 UTF-8 读 UTF-16 文件漏检；runSecretAssignments 裸读盘崩溃 |
+| [BUG-1002](BUG-1002-tracked-secrets-misses-backticks-fallbacks-yaml-pgp.md) | 已修 | 2026-12-23 | BUG-1002：tracked-secrets 漏检反引号模板串、env 回退/三元、YAML 块标量注释与 PGP 私钥 |
 | [BUG-996](BUG-996-presented-ledger-legacy-slug-wipe-and-bug887-regression.md) | 已修 | 2026-12-22 | BUG-996：presented-ledger 清空旧 slugs 延续且归档审计删除共享 dirVeto 反转 BUG-887 |
 | [BUG-998](BUG-998-release-ready-unguarded-json-and-accounting-parse-bugs.md) | 已修 | 2026-12-22 | BUG-998：release-ready 裸 JSON.parse 崩；board-decision/signoff/rotate-seats 解析误判 |
 | [BUG-988](BUG-988-client-error-relay-null-send-drops-entry.md) | 已修 | 2026-12-22 | BUG-988：createErrorRelay 在 options.send 返回 null 时先 shift 丢条再抛 TypeError |
