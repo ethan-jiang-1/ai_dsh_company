@@ -1,6 +1,6 @@
 // 状态：常驻（门禁模块，由 run-gates.ts 装配；跑法 = pnpm verify）
 import { readdirSync, readFileSync, statSync } from 'node:fs'
-import { join, posix } from 'node:path'
+import { join } from 'node:path'
 import {
   clientDomainEdge,
   evaluateClientDomainGraph,
@@ -8,6 +8,7 @@ import {
   importProblem,
   importSpecifiers,
   layerOf,
+  resolveClientTarget,
   type ClientDomainEdge,
 } from '../lib/src-layering.ts'
 import { collectVendorExperimentalPackages, findDisallowedExperimentalPackage } from './lib/experimental-packages.ts'
@@ -64,12 +65,9 @@ export function run({ root, ok, fail }: GateContext): void {
       if (clientRel !== null) {
         const edge = clientDomainEdge({ clientRel, specifier, line })
         if (edge !== null) clientEdges.push(edge)
-        const clean = specifier.split('?')[0] ?? ''
-        if (clean.startsWith('.')) {
-          const target = posix.normalize(posix.join(posix.dirname(clientRel), clean))
-          if (target !== '..' && !target.startsWith('../') && target !== '.') {
-            clientIntraEdges.push({ from: clientRel, to: target })
-          }
+        const target = resolveClientTarget(clientRel, specifier)
+        if (target !== null) {
+          clientIntraEdges.push({ from: clientRel, to: target })
         }
       }
     }
@@ -91,7 +89,7 @@ function walk(dir: string): string[] {
   for (const entry of readdirSync(dir)) {
     const path = join(dir, entry)
     if (statSync(path).isDirectory()) out.push(...walk(path))
-    else if (/\.tsx?$/.test(entry)) out.push(path)
+    else if (/\.(?:[cm]?ts|[cm]?js|tsx|jsx)$/i.test(entry)) out.push(path)
   }
   return out.sort()
 }

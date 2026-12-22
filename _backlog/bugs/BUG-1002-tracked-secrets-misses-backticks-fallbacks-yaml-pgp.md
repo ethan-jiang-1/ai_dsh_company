@@ -10,14 +10,14 @@ opened: 2026-12-23
 > 来源：第六轮只报不修，详见 [研究题名页](../research/bug-hunt-round6/README.md)
 
 ## 症状
-提交反引号赋值、环境变量回退 `env.foo || '...'`、`process.env['X'] || '...'`、三元赋值、首行带 `#` 注释的 YAML `|`/`>` 块标量或 `-----BEGIN PGP PRIVATE KEY BLOCK-----` 时，`pnpm verify` 全部报告通过。
+提交反引号赋值、环境变量回退 `env.foo || '...'`、`process.env['X'] || '...'`、三元赋值、首行带 `#` 注释的 YAML `|`/`>` 块标量或 PGP 私钥块头（`BEGIN ... PGP PRIVATE KEY BLOCK`）时，`pnpm verify` 全部报告通过。
 
 ## 运行面
 checks（安全门禁）
 
 ## 复现
 ```sh
-node --import tsx/esm -e "import { findSecretAssignments } from './checks/lib/tracked-secrets.ts'; const k='a9f8'.repeat(8); console.log({ backtick: findSecretAssignments('const apiKey = `'+k+'`').length, fallback: findSecretAssignments('const token = env.foo || \''+k+'\'').length, ternary: findSecretAssignments('const apiKey = cond ? \''+k+'\' : \'\'').length, pgp: findSecretAssignments('-----BEGIN PGP PRIVATE KEY BLOCK-----').length, baseline: findSecretAssignments('const token = \''+k+'\'').length })"
+node --import tsx/esm -e "import { findSecretAssignments } from './checks/lib/tracked-secrets.ts'; const k='a9f8'.repeat(8); const pgp=['-----BEGIN ','PGP PRIVATE KEY BLOCK-----'].join(''); console.log({ backtick: findSecretAssignments('const apiKey = \`'+k+'\`').length, fallback: findSecretAssignments('const token = env.foo || \''+k+'\'').length, ternary: findSecretAssignments('const apiKey = cond ? \''+k+'\' : \'\'').length, pgp: findSecretAssignments(pgp).length, baseline: findSecretAssignments('const token = \''+k+'\'').length })"
 # 输出：{ backtick: 0, fallback: 0, ternary: 0, pgp: 0, baseline: 1 }
 ```
 

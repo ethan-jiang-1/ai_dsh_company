@@ -38,16 +38,117 @@ function splitTopLevelCommas(ext: string): string[] {
   return parts
 }
 
+/** Extract the balanced body of `Config = (z|Schema).object({ ... })` (handles nested objects, BUG-1056). */
+function extractConfigObjectBody(text: string): string | undefined {
+  const header = /(?:export\s+const|static)\s+Config(?:\s*:\s*[^=]+)?\s*=\s*(?:z|Schema)\.object\(\{/.exec(text)
+  if (header === null) return undefined
+  const bodyStart = header.index + header[0].length
+  let depth = 1
+  let quote: string | null = null
+  let escaped = false
+  for (let i = bodyStart; i < text.length; i += 1) {
+    const ch = text[i] ?? ''
+    if (quote !== null) {
+      if (escaped) escaped = false
+      else if (ch === '\\') escaped = true
+      else if (ch === quote) quote = null
+      continue
+    }
+    if (ch === '/' && text[i + 1] === '/') {
+      while (i < text.length && text[i] !== '\n') i += 1
+      continue
+    }
+    if (ch === '/' && text[i + 1] === '*') {
+      i += 2
+      while (i < text.length && !(text[i] === '*' && text[i + 1] === '/')) i += 1
+      i += 1
+      continue
+    }
+    if (ch === '"' || ch === "'" || ch === '`') { quote = ch; continue }
+    if (ch === '{') depth += 1
+    else if (ch === '}') {
+      depth -= 1
+      if (depth === 0) return text.slice(bodyStart, i)
+    }
+  }
+  return undefined
+}
+
+/**
+ * Split top-level property entries inside a `z.object({ ... })` body.
+ * Strips contents inside `{...}`/`[...]`/`(...)` while keeping empty outer delimiters so
+ * depth-0 `.default()`/`.volatile()`/`.required()` still match (BUG-1056).
+ */
+function topLevelSchemaFields(body: string): Array<{ readonly name: string; readonly topLevel: string }> {
+  const fields: Array<{ readonly name: string; readonly topLevel: string }> = []
+  let depth = 0
+  let currentName: string | undefined
+  let topLevelBuf = ''
+  let quote: string | null = null
+  let escaped = false
+  const flush = (): void => {
+    if (currentName === undefined) return
+    fields.push({ name: currentName, topLevel: topLevelBuf })
+    currentName = undefined
+    topLevelBuf = ''
+  }
+  for (let i = 0; i < body.length; i += 1) {
+    const ch = body[i] ?? ''
+    if (quote !== null) {
+      if (escaped) escaped = false
+      else if (ch === '\\') escaped = true
+      else if (ch === quote) quote = null
+      continue
+    }
+    if (ch === '/' && body[i + 1] === '/') {
+      while (i < body.length && body[i] !== '\n') i += 1
+      continue
+    }
+    if (ch === '/' && body[i + 1] === '*') {
+      i += 2
+      while (i < body.length && !(body[i] === '*' && body[i + 1] === '/')) i += 1
+      i += 1
+      continue
+    }
+    if (ch === '"' || ch === "'" || ch === '`') { quote = ch; continue }
+    if (currentName === undefined && depth === 0) {
+      const m = /^[ \t]*([A-Za-z_][A-Za-z0-9_]*)\s*:/.exec(body.slice(i))
+      if (m?.[1] !== undefined) {
+        currentName = m[1]
+        i += m[0].length - 1
+        continue
+      }
+      if (!/\s/.test(ch)) {
+        while (i < body.length && body[i] !== '\n') i += 1
+      }
+      continue
+    }
+    if (ch === '{' || ch === '[' || ch === '(') {
+      if (depth === 0) topLevelBuf += ch
+      depth += 1
+    } else if (ch === '}' || ch === ']' || ch === ')') {
+      depth = Math.max(0, depth - 1)
+      if (depth === 0) topLevelBuf += ch
+    } else if (ch === ',' && depth === 0) {
+      flush()
+    } else if (depth === 0) {
+      topLevelBuf += ch
+    }
+  }
+  flush()
+  return fields
+}
+
 function defaultedFieldsFromSource(sourcePath: string): ReadonlySet<string> {
   if (!existsSync(sourcePath)) return new Set()
-  const text = readFileSync(sourcePath, 'utf8')
-  const match = /(?:export\s+const|static)\s+Config(?:\s*:\s*[^=]+)?\s*=\s*(?:z|Schema)\.object\(\{([\s\S]*?)\n\s*\}\)/.exec(text)
-  if (match?.[1] === undefined) return new Set()
+  const body = extractConfigObjectBody(readFileSync(sourcePath, 'utf8'))
+  if (body === undefined) return new Set()
   const defaulted = new Set<string>()
-  const fieldRe = /^ {2,6}([A-Za-z_][A-Za-z0-9_]*)\s*:\s*([\s\S]*?)(?=,\n {2,6}[A-Za-z_][A-Za-z0-9_]*\s*:|\n*$)/gm
-  for (const [, fieldName, body] of match[1].matchAll(fieldRe)) {
-    if (fieldName !== undefined && body !== undefined && (body.includes('.default(') || body.includes('.volatile(')) && !body.includes('.required()')) {
-      defaulted.add(fieldName)
+  for (const field of topLevelSchemaFields(body)) {
+    // Only inspect the field's OWN depth-0 modifiers (outside nested object/array/call bodies, BUG-1056).
+    const surface = field.topLevel
+    if ((surface.includes('.default()') || surface.includes('.volatile()')) && !surface.includes('.required()')) {
+      defaulted.add(field.name)
     }
   }
   return defaulted
@@ -94,31 +195,18 @@ function collectInterfaceFields(
   return [...new Set(fields)]
 }
 
-function requiredFieldsFromSchemaSource(text: string): string[] {
-  const match = /(?:static\s+Config|export\s+const\s+Config)(?:\s*:\s*[^=]+)?\s*=\s*(?:z|Schema)\.object\(\{([\s\S]*?)\n\s*\}\)/.exec(text)
-  if (match?.[1] === undefined) return []
+export function requiredFieldsFromSchemaSource(text: string): string[] {
+  const body = extractConfigObjectBody(text)
+  if (body === undefined) return []
   const fields: string[] = []
-  let depth = 0
-  let current: { name: string; text: string } | undefined
-  for (const rawLine of match[1].split('\n')) {
-    const line = rawLine.replace(/\/\/.*$/u, '')
-    if (current === undefined && depth === 0) {
-      const field = /^\s*([A-Za-z_][A-Za-z0-9_]*)\s*:\s*(.*)$/.exec(line)
-      if (field !== null) current = { name: field[1] ?? '', text: field[2] ?? '' }
-    } else if (current !== undefined) {
-      current.text += `\n${line}`
-    }
-    for (const ch of line) {
-      if (ch === '{' || ch === '[' || ch === '(') depth += 1
-      else if (ch === '}' || ch === ']' || ch === ')') depth = Math.max(0, depth - 1)
-    }
-    if (current !== undefined && depth === 0) {
-      if (current.text.includes('.required(') && !current.text.includes('.default(')) fields.push(current.name)
-      current = undefined
-    }
+  for (const field of topLevelSchemaFields(body)) {
+    const surface = field.topLevel
+    if (surface.includes('.required()') && !surface.includes('.default()')) fields.push(field.name)
   }
   return [...new Set(fields)]
 }
+
+export { defaultedFieldsFromSource }
 
 function parseCatalogRequired(root: string): Map<string, string[]> {
   const catalogPath = join(root, 'vendor/dsh/docs/config-catalog.md')

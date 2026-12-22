@@ -14,6 +14,25 @@ const MAX_BYTES = 2 * 1024 * 1024
 const SECRETS_SKIP_PREFIXES = ['vendor/', 'checks/lib/ci-security-gates/fixtures/', 'checks/lib/ci-security-gates/evidence/']
 const TOKEN_SKIP_PREFIXES = ['vendor/']
 
+/** BUG-1053：统一按 UTF-16LE/BE BOM 或 UTF-8 读取文本，读取异常/二进制文件返回 null。 */
+function readTextCandidate(abs: string): string | null {
+  let buffer: Buffer
+  try { buffer = readFileSync(abs) } catch { return null }
+  if (buffer.length >= 2 && buffer[0] === 0xff && buffer[1] === 0xfe) {
+    return buffer.subarray(2).toString('utf16le')
+  }
+  if (buffer.length >= 2 && buffer[0] === 0xfe && buffer[1] === 0xff) {
+    // BUG-1053: odd-length UTF-16BE payload throws RangeError in swap16(); drop trailing byte safely or skip.
+    const payload = buffer.subarray(2)
+    if (payload.length % 2 !== 0) return null
+    const swapped = Buffer.from(payload)
+    swapped.swap16()
+    return swapped.toString('utf16le')
+  }
+  if (buffer.includes(0)) return null
+  return buffer.toString('utf8')
+}
+
 function runSecretAssignments({ root, ok, fail }: GateContext): void {
   const candidates = collectWorktreeTextCandidates(root, { maxBytes: MAX_BYTES, skipPrefixes: SECRETS_SKIP_PREFIXES })
   if (!candidates.ok) {
@@ -25,17 +44,8 @@ function runSecretAssignments({ root, ok, fail }: GateContext): void {
   let scanned = 0
   let skipped = candidates.skipped
   for (const { rel, abs } of candidates.files) {
-    const buffer = readFileSync(abs)
-    let text: string
-    if (buffer.length >= 2 && buffer[0] === 0xff && buffer[1] === 0xfe) {
-      text = buffer.subarray(2).toString('utf16le')
-    } else if (buffer.length >= 2 && buffer[0] === 0xfe && buffer[1] === 0xff) {
-      const swapped = Buffer.from(buffer.subarray(2))
-      swapped.swap16()
-      text = swapped.toString('utf16le')
-    } else if (buffer.includes(0)) { skipped++; continue } else {
-      text = buffer.toString('utf8')
-    }
+    const text = readTextCandidate(abs)
+    if (text === null) { skipped++; continue }
     scanned++
     for (const hit of findSecretAssignments(text)) {
       hits.push(`${rel}:${String(hit.line)} key=${hit.key} len=${String(hit.valueLength)}`)
@@ -63,8 +73,8 @@ function runTokenUrls({ root, ok, fail }: GateContext): void {
   const hits: string[] = []
   let scanned = 0
   for (const { rel, abs } of candidates.files) {
-    let text: string
-    try { text = readFileSync(abs, 'utf8') } catch { continue }
+    const text = readTextCandidate(abs)
+    if (text === null) continue
     scanned++
     const rows = findTokenUrls(text)
     if (rows.length > 0) {

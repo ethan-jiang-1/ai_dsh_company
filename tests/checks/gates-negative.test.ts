@@ -1872,3 +1872,42 @@ test('BUG-923：artifact.manual 有而 manualSha256 缺 → 不得 PASS', () => 
     assert.match(msgs.join('\n'), /manualSha256/)
   } finally { rmSync(root, { recursive: true, force: true }) }
 })
+
+// 负例留证 2026-12-23：BUG-1053 —— runTokenUrls 强制 utf8 读 UTF-16LE 文件漏检 token URL。
+test('BUG-1053：tracked-token 检出 UTF-16LE BOM 文件中的 token URL', () => {
+  const root = mkdtempSync(join(tmpdir(), 'bug1053-'))
+  try {
+    spawnSync('git', ['init', '-q'], { cwd: root })
+    const tok = 'a'.repeat(16) + 'b'.repeat(16)
+    const body = `http://127.0.0.1:8080/?token=${tok}\n`
+    const bom = Buffer.from([0xff, 0xfe])
+    writeFileSync(join(root, 'u16.txt'), Buffer.concat([bom, Buffer.from(body, 'utf16le')]))
+    writeFileSync(join(root, 'odd-be.bin'), Buffer.from([0xfe, 0xff, 0x00]))
+    spawnSync('git', ['add', 'u16.txt', 'odd-be.bin'], { cwd: root })
+    const msgs = run(trackedSecretsGate, root)
+    assert.equal(msgs.some(m => m.startsWith('FAIL tracked-token')), true, msgs.join('\n'))
+  } finally { rmSync(root, { recursive: true, force: true }) }
+})
+
+// 负例留证 2026-12-23：BUG-1056 —— 非平衡正则在首个嵌套 z.object 截断，漏报后续必填字段并误标父字段 defaulted。
+test('BUG-1056：preset-required-config 平衡解析嵌套 z.object', () => {
+  const src = [
+    'export const Config = z.object({',
+    '  nested: z.object({',
+    "    inner: z.string().default('x'),",
+    '  }),',
+    '  afterNested: z.string().required(),',
+    '  optionalNested: z.object({ a: z.string() }).default({ a: "1" }),',
+    '})',
+  ].join('\n')
+  const req = presetRequiredConfigGate.requiredFieldsFromSchemaSource(src)
+  assert.deepEqual(req, ['afterNested'])
+  const root = mkdtempSync(join(tmpdir(), 'bug1056-'))
+  try {
+    const file = join(root, 'schema.ts')
+    writeFileSync(file, src)
+    const defaults = presetRequiredConfigGate.defaultedFieldsFromSource(file)
+    assert.equal(defaults.has('nested'), false)
+    assert.equal(defaults.has('optionalNested'), true)
+  } finally { rmSync(root, { recursive: true, force: true }) }
+})

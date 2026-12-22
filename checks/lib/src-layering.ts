@@ -58,14 +58,40 @@ export function isNodeBuiltinSpecifier(specifier: string): boolean {
 
 /**
  * 去注释但**保持字符位置/行号不变**：注释字符替换为空格，换行保留。
- * 只认字符串/模板字面量里的引号（模板里的 `${}` 不展开）；用于避免把注释里的示例 import 判成违规。
+ * 识别字符串、静态/插值模板字面量引号与常见位置的正则字面量（防 `/foo\/*bar/` 触发误判块注释吞掉后文 import，BUG-1054）。
  */
 export function stripComments(text: string): string {
   const chars = text.split('')
   let quote: string | null = null
+  let inRegex = false
+  let inRegexClass = false
   let escaped = false
+  const canStartRegex = (idx: number): boolean => {
+    let k = idx - 1
+    while (k >= 0 && /\s/.test(chars[k] ?? '')) k -= 1
+    if (k < 0) return true
+    const prev = chars[k] ?? ''
+    // Exclude `<` (JSX closing `</tag>`) and postfix `++`/`--` (division `a++ / b`) (BUG-1054).
+    if (prev === '+' && chars[k - 1] === '+') return false
+    if (prev === '-' && chars[k - 1] === '-') return false
+    if ('(=,:;[!&|?{}+-*~^%>'.includes(prev)) return true
+    // After keywords like return/throw/case/typeof/in/of/await/yield/new/delete/void
+    const end = k + 1
+    while (k >= 0 && /[A-Za-z0-9_$]/.test(chars[k] ?? '')) k -= 1
+    const word = chars.slice(k + 1, end).join('')
+    return ['return', 'throw', 'case', 'typeof', 'in', 'of', 'await', 'yield', 'new', 'delete', 'void', 'else', 'do'].includes(word)
+  }
   for (let i = 0; i < chars.length; i++) {
     const ch = chars[i]
+    if (inRegex) {
+      if (escaped) escaped = false
+      else if (ch === '\\') escaped = true
+      else if (ch === '[') inRegexClass = true
+      else if (ch === ']') inRegexClass = false
+      else if (ch === '/' && !inRegexClass) inRegex = false
+      else if (ch === '\n') inRegex = false
+      continue
+    }
     if (quote !== null) {
       if (escaped) escaped = false
       else if (ch === '\\') escaped = true
@@ -89,13 +115,19 @@ export function stripComments(text: string): string {
       }
       if (j < chars.length) { chars[j] = ' '; chars[j + 1] = ' ' }
       i = j + 1
+      continue
+    }
+    if (ch === '/' && canStartRegex(i)) {
+      inRegex = true
+      inRegexClass = false
+      escaped = false
     }
   }
   return chars.join('')
 }
 
 /**
- * 取源码文本里所有模块引用：[{ specifier, line, kind }]（from / 动态 import / 裸 import / require / export-from）。
+ * 取源码文本里所有模块引用：[{ specifier, line, kind }]（from / 动态 import / 裸 import / require / export-from；含无插值反引号，BUG-1054）。
  */
 export function importSpecifiers(text: string): ImportSpecifier[] {
   const scan = stripComments(text)
@@ -105,9 +137,9 @@ export function importSpecifiers(text: string): ImportSpecifier[] {
     found.push({ specifier, line, kind })
   }
   for (const match of scan.matchAll(new RegExp(String.raw`\bfrom\s*['"]([^'"]+)['"]`, 'g'))) push(String(match[1]), match.index, 'from')
-  for (const match of scan.matchAll(/import\s*\(\s*['"]([^'"]+)['"]\s*\)/g)) push(String(match[1]), match.index, 'dynamic')
+  for (const match of scan.matchAll(/import\s*\(\s*(?:'([^']+)'|"([^"]+)"|`([^`$]+)`)\s*\)/g)) push(String(match[1] ?? match[2] ?? match[3]), match.index, 'dynamic')
   for (const match of scan.matchAll(new RegExp(String.raw`\bimport\s+['"]([^'"]+)['"]`, 'g'))) push(String(match[1]), match.index, 'side-effect')
-  for (const match of scan.matchAll(/\brequire\s*\(\s*['"]([^'"]+)['"]\s*\)/g)) push(String(match[1]), match.index, 'require')
+  for (const match of scan.matchAll(/\brequire\s*\(\s*(?:'([^']+)'|"([^"]+)"|`([^`$]+)`)\s*\)/g)) push(String(match[1] ?? match[2] ?? match[3]), match.index, 'require')
   return found.sort((left, right) => left.line - right.line)   // 各类正则各扫一遍，按行号还原文本顺序
 }
 
@@ -146,18 +178,29 @@ export function clientDomainOf(clientRel: string): string {
 }
 
 /**
+ * Resolve a relative import originating inside `src/client/<clientRel>` back to a `src/client/`-relative path,
+ * catching `../../client/<sibling>/...` re-entry paths (BUG-1054). Returns null if target exits `src/client/`.
+ */
+export function resolveClientTarget(clientRel: string, specifier: string): string | null {
+  const clean = String(specifier.split('?')[0])
+  if (!clean.startsWith('.')) return null
+  const fromSrc = posix.normalize(posix.join(posix.dirname(`client/${clientRel}`), clean))
+  if (!fromSrc.startsWith('client/')) return null
+  const target = fromSrc.slice('client/'.length)
+  return target === '' || target === '.' || target === '..' || target.startsWith('../') ? null : target
+}
+
+/**
  * 判别 `src/client/` 内一条相对引用是否属于跨兄弟域或顶层越界引用。
  * 同域、跨向 `contract/`、顶层共享文件或跨出 `src/client/`（交粗分层）一律返回 null。
  */
 export function clientDomainEdge(
   { clientRel, specifier, line = 1 }: { clientRel: string; specifier: string; line?: number },
 ): ClientDomainEdge | null {
-  const clean = String(specifier.split('?')[0])
-  if (!clean.startsWith('.')) return null
   const fromDomain = clientDomainOf(clientRel)
   if (fromDomain === '' && CLIENT_ASSEMBLY_FILES.has(clientRel)) return null
-  const target = posix.normalize(posix.join(posix.dirname(clientRel), clean))
-  if (target === '..' || target.startsWith('../') || target === '.') return null
+  const target = resolveClientTarget(clientRel, specifier)
+  if (target === null) return null
   const toDomain = clientDomainOf(target)
   if (toDomain === '' || CLIENT_CONTRACT_DIRS.has(toDomain) || fromDomain === toDomain) return null
   return {
@@ -184,7 +227,7 @@ export function findClientImportCycles(
     const normalized = posix.normalize(raw.split('?')[0] ?? raw)
     if (nodeSet.has(normalized)) return normalized
     const stem = normalized.replace(/[.](?:js|jsx|mjs|cjs)$/u, '')
-    for (const candidate of [`${stem}.ts`, `${stem}.tsx`, normalized.replace(/[.]js$/u, '.tsx'), normalized.replace(/[.]jsx$/u, '.tsx')]) {
+    for (const candidate of [`${stem}.ts`, `${stem}.tsx`, `${stem}.mts`, `${stem}.cts`, normalized.replace(/[.]js$/u, '.tsx'), normalized.replace(/[.]jsx$/u, '.tsx')]) {
       if (nodeSet.has(candidate)) return candidate
     }
     return undefined

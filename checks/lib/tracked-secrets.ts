@@ -14,7 +14,11 @@ const KEY_PART = '(?:(?:[A-Za-z0-9_]+[_-])?'
 const TYPE_ANNOTATION = '(?:\\s*\\??\\s*:\\s*[A-Za-z_][A-Za-z0-9_<>\\[\\]|.\\s]*)?'
 const ASSIGN_SEP = `${TYPE_ANNOTATION}\\s*[:=]\\s*`
 const QUOTED_ASSIGN_RE = new RegExp(
-  `(?:^|[^A-Za-z0-9_])["']?(${KEY_PART})["']?${ASSIGN_SEP}(?:'([^'\\n]{16,})'|"([^"\\n]{16,})")`,
+  `(?:^|[^A-Za-z0-9_])["']?(${KEY_PART})["']?${ASSIGN_SEP}`
+  + '(?:(?:[!A-Za-z_][A-Za-z0-9_.?\\s]*(?:\\([^()\\n]*\\)|\\[(?:\'[^\'\\n]+\'|"[^"\\n]+")\\])?'
+  + '(?:\\s*(?:===?|!==?)\\s*(?:\'[^\'\\n]*\'|"[^"\\n]*"|[A-Za-z0-9_.]+))?'
+  + '\\s*(?:\\|\\||\\?\\?|\\?)\\s*(?:(?:\'[^\'\\n]*\'|"[^"\\n]*")\\s*:\\s*)?))?'
+  + '(?:\'([^\'\\n]{16,})\'|"([^"\\n]{16,})"|`((?:(?!\\$\\{)[^`\\n\\s]){16,})`)',
   'gi',
 )
 const UNQUOTED_ASSIGN_RE = new RegExp(
@@ -28,7 +32,7 @@ const BLOCK_SCALAR_HEADER_RE = new RegExp(
 const BEARER_RE = /\bBearer\s+([A-Za-z0-9+/=_.-]{20,})/g
 const BASIC_AUTH_RE = /\bBasic\s+([A-Za-z0-9+/=]{20,})/g
 const COOKIE_SECRET_RE = /\bCookie:\s*[^=;\n]*\b(dsh-(?:auth|remote)-[^=;\s]+)=([^;\s]{20,})/gi
-const PRIV_KEY_RE = /-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----/
+const PRIV_KEY_RE = /-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----/
 const KNOWN_PREFIX_RES: ReadonlyArray<readonly [RegExp, string]> = [
   [/\bAKIA[0-9A-Z]{16}\b/g, 'AWS-ACCESS-KEY-ID'],
   [/\bghp_[A-Za-z0-9]{36}\b/g, 'GITHUB-PAT-CLASSIC'],
@@ -236,21 +240,26 @@ export function findSecretAssignments(text: string): readonly SecretAssignmentHi
     if (matched) continue
     const blockHeader = BLOCK_SCALAR_HEADER_RE.exec(line)
     if (blockHeader !== null) {
-      // BUG-874：块标量可带显式缩进指示符（|2）与行尾注释；首行也允许空行——取第一条非空内容行。
-      let nextLine = ''
+      // BUG-874 / BUG-1002：块标量可带显式缩进指示符（|2）与行尾注释；跳过空行、# 注释与短前导行，按首个高熵内容行判定。
+      const headerIndent = line.search(/\S/)
       for (let probe = index + 1; probe < lines.length; probe += 1) {
-        const candidate = (lines[probe] ?? '').trim()
-        if (candidate === '') continue
-        nextLine = candidate.replace(/^['"]|['"]$/gu, '')
-        break
-      }
-      if (nextLine.length >= 16 && !isSkippableValue(nextLine) && !isBenignKeyValue(String(blockHeader[1]), nextLine)) {
-        const score = entropy(nextLine)
-        if (score >= 3.5) {
-          hits.push({ line: lineNo + 1, key: String(blockHeader[1]), valueLength: nextLine.length, entropy: score })
-          continue
+        const rawCandidate = lines[probe] ?? ''
+        const trimmed = rawCandidate.trim()
+        if (trimmed === '') continue
+        // Check dedent BEFORE skipping `#` comments so a Markdown heading at lower indent terminates the scalar (BUG-1002).
+        if (headerIndent >= 0 && rawCandidate.search(/\S/) <= headerIndent) break
+        if (trimmed.startsWith('#')) continue
+        const candidate = trimmed.replace(/^['"]|['"]$/gu, '')
+        if (candidate.length >= 16 && !isSkippableValue(candidate) && !isBenignKeyValue(String(blockHeader[1]), candidate)) {
+          const score = entropy(candidate)
+          if (score >= 3.5) {
+            hits.push({ line: probe + 1, key: String(blockHeader[1]), valueLength: candidate.length, entropy: score })
+            matched = true
+            break
+          }
         }
       }
+      if (matched) continue
     }
     BEARER_RE.lastIndex = 0
     let bearerScanned = false
@@ -291,7 +300,7 @@ export function findSecretAssignments(text: string): readonly SecretAssignmentHi
     let match: RegExpExecArray | null
     while ((match = QUOTED_ASSIGN_RE.exec(line)) !== null) {
       const key = String(match[1])
-      const value = match[2] ?? match[3] ?? ''
+      const value = match[2] ?? match[3] ?? match[4] ?? ''
       if (value.length < 16 || isSkippableValue(value) || isBenignKeyValue(key, value)) continue
       const score = entropy(value)
       if (score < 3.5) continue

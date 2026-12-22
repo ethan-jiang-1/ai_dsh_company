@@ -28,8 +28,9 @@ describe('tracked-secrets（硬编码凭据赋值）', () => {
     expect(findSecretAssignments("token = 'short'")).toEqual([])
   })
 
-  it('不命中模板字面量（可能含插值）', () => {
-    expect(findSecretAssignments(`token = \`${SAMPLE}\``)).toEqual([])
+  it('不命中含插值的模板字面量；命中静态无插值模板字面量（BUG-1002）', () => {
+    expect(findSecretAssignments('token = `${prefix}-${suffix}`')).toEqual([])
+    expect(findSecretAssignments(`token = \`${SAMPLE}\``)).toHaveLength(1)
   })
 
   // 负例留证 2026-12-20：BUG-816 —— 真实环境变量前缀、camelCase、无引号 .env/YAML、Bearer 与非 content/ PEM 私钥全部漏检（红）。
@@ -190,7 +191,32 @@ describe('BUG-848：新增凭据形状不被漏扫', () => {
   })
 })
 
-// 负例留证 2026-12-21：BUG-874 —— YAML 块标量 `|2` 显式缩进 / 空首行 / 行尾注释三种合法写法仍漏扫。
+// 负例留证 2026-12-23：BUG-1002 —— 静态反引号模板串、env/process.env 回退、三元右侧字面量、YAML 块标量注释与 PGP PRIVATE KEY BLOCK 均漏检。
+describe('BUG-1002：反引号/回退/三元/YAML 块注释/PGP 私钥不漏扫', () => {
+  it('BUG-1002：六类绕过写法全部命中且动态插值模板不误报', () => {
+    const v = SAMPLE
+    const pgp = ['-----BEGIN ', 'PGP PRIVATE KEY BLOCK-----'].join('')
+    const hits = [
+      `const apiKey = \`${v}\``,
+      `const token = env.foo || '${v}'`,
+      `const token = process.env['MY_TOKEN'] || '${v}'`,
+      `const token = getEnv('TOKEN') || '${v}'`,
+      `const token = env.FOO?.bar || '${v}'`,
+      `const apiKey = cond ? '${v}' : ''`,
+      `const apiKey = cond ? '' : '${v}'`,
+      `const apiKey = !isProd ? '${v}' : ''`,
+      `const apiKey = mode === 'prod' ? '${v}' : ''`,
+      `token: |\n  # comment line here\n  ${v}\n`,
+      pgp,
+    ]
+    for (const sample of hits) {
+      expect(findSecretAssignments(sample).length, sample.slice(0, 32)).toBeGreaterThanOrEqual(1)
+    }
+    expect(findSecretAssignments('const apiKey = `${env.API_KEY}`')).toEqual([])
+    expect(findSecretAssignments('const token = env.foo || process.env.BACKUP_TOKEN')).toEqual([])
+    expect(findSecretAssignments(`token: |\n# heading\n  ${v}\n`)).toEqual([])
+  })
+})
 describe('BUG-874：YAML block scalar 变体不漏扫', () => {
   it('BUG-874：|2、空首行、行尾注释三种块标量均命中', () => {
     const v = SAMPLE

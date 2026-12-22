@@ -161,3 +161,35 @@ describe('BUG-867：src-layering 严格判定', () => {
     ]).length).toBeGreaterThan(0)
   })
 })
+
+// 负例留证 2026-12-23：BUG-1054 —— ../../client/<sibling> 绕过跨域与成环、正则字面量 /* 吞掉后续 import、反引号动态 import/require 漏扫。
+describe('BUG-1054：src-layering 防 ../../client/ 重入、正则 /* 与反引号动态导入', () => {
+  it('BUG-1054：../../client/other 仍判为跨域边；正则内 /* 不吞后续 import；反引号导入被提取', () => {
+    const reentry = clientDomainEdge({ clientRel: 'foo/bar.ts', specifier: '../../client/other/secret.ts', line: 2 })
+    expect(reentry).not.toBeNull()
+    expect(reentry?.kind).toBe('cross-domain')
+    expect(reentry?.target).toBe('other/secret.ts')
+
+    const regexSample = [
+      'const re = /foo\\/*bar/;',
+      "import { x } from '../host/secret.ts';",
+      '/* end */',
+    ].join('\n')
+    expect(importSpecifiers(regexSample).map(s => s.specifier)).toEqual(['../host/secret.ts'])
+
+    const tplSample = 'await import(`../host/secret.ts`); require(`../host/other.ts`);'
+    expect(importSpecifiers(tplSample).map(s => s.specifier)).toEqual(['../host/secret.ts', '../host/other.ts'])
+
+    // 盲审补测：JSX 闭合 </tag> 与 postfix ++ 后的同日注释不得被当成正则字面量。
+    const jsxLine = "const el = <span>{x}</span> // import('../host/secret.ts')"
+    const jsxBlock = "const el = <span>{x}</span> /* import('../host/secret.ts') */"
+    const incDiv = "const x = a++ / b; import { s } from '../host/secret.ts' /* c */"
+    expect(importSpecifiers(jsxLine)).toEqual([])
+    expect(importSpecifiers(jsxBlock)).toEqual([])
+    expect(importSpecifiers(incDiv).map(s => s.specifier)).toEqual(['../host/secret.ts'])
+    expect(findClientImportCycles(['a/x.mts', 'a/y.mts'], [
+      { from: 'a/x.mts', to: 'a/y.mjs' },
+      { from: 'a/y.mts', to: 'a/x.mjs' },
+    ]).length).toBeGreaterThan(0)
+  })
+})

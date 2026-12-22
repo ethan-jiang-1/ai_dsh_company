@@ -737,3 +737,57 @@ test('BUG-995：node --eval、npx tsx -e 与未归一化路径均被 fix-evidenc
     assert.match(gate(dir, { noCache: true }).problems.join('；'), /内联求值/)
   } finally { cleanup() }
 })
+
+// 负例留证 2026-12-23：BUG-1055 —— sh -ec/--command=、pnpm test --help、vitest run tests/../README.md 与缺 opened 的已修卡均绕过 fix-evidence。
+test('BUG-1055：sh 组合短旗/--command=、pnpm --help、越面 vitest 与缺 opened 卡均被 fix-evidence 拒绝', () => {
+  const { dir, commit, cleanup } = repo()
+  try {
+    writeFileSync(join(dir, 'README.md'), '# doc\n')
+    const sha = commit('packages/demo/a.ts', 'export const a = 1\n', 'feat: a')
+
+    card(dir, { name: 'BUG-1055-a.md', evidence: evidence(sha, 'packages/demo/a.ts',
+      "- 红：`sh -ec 'true' tests/demo.spec.ts` 红",
+      "- 绿：`sh -ec 'true' tests/demo.spec.ts` 绿") })
+    card(dir, { name: 'BUG-1055-b.md', evidence: evidence(sha, 'packages/demo/a.ts',
+      "- 红：`sh --command='true'` 红",
+      "- 绿：`sh --command='true'` 绿") })
+    card(dir, { name: 'BUG-1055-c.md', evidence: evidence(sha, 'packages/demo/a.ts',
+      '- 红：`pnpm test --help` 红',
+      '- 绿：`pnpm test --help` 绿') })
+    card(dir, { name: 'BUG-1055-d.md', evidence: evidence(sha, 'packages/demo/a.ts',
+      '- 红：`vitest run tests/../README.md` 红',
+      '- 绿：`vitest run tests/../README.md` 绿') })
+    // 缺 opened 的已修卡也必须 fail-closed
+    mkdirSync(join(dir, '_backlog/_archive/fixed_bugs'), { recursive: true })
+    writeFileSync(
+      join(dir, '_backlog/_archive/fixed_bugs/BUG-1055-e.md'),
+      '---\nstatus: 已修\nseverity: P1\n---\n\n# BUG-1055-e\n',
+    )
+
+    const problems = gate(dir, { noCache: true }).problems.join('；')
+    assert.match(problems, /BUG-1055-a\.md.*(?:内联脚本|内联求值)/)
+    assert.match(problems, /BUG-1055-b\.md.*(?:内联脚本|内联求值)/)
+    assert.match(problems, /BUG-1055-c\.md.*--help/)
+    assert.match(problems, /BUG-1055-d\.md.*tests\/checks\/tools 面/)
+    assert.match(problems, /BUG-1055-e\.md.*opened/)
+  } finally { cleanup() }
+
+  // 盲审补测（独立临时仓避开 gate 输出前 6 条截断）：--help 出现在脚本/可执行名之前也必须拦截；vitest -t 'foo/bar' 不得误报。
+  const r2 = repo()
+  try {
+    const sha2 = r2.commit('packages/demo/a.ts', 'export const a = 1\n', 'feat: a')
+    card(r2.dir, { name: 'BUG-1055-f.md', evidence: evidence(sha2, 'packages/demo/a.ts',
+      '- 红：`pnpm --help test` 红',
+      '- 绿：`pnpm --help test` 绿') })
+    card(r2.dir, { name: 'BUG-1055-g.md', evidence: evidence(sha2, 'packages/demo/a.ts',
+      '- 红：`npx --help vitest run tests/demo.spec.ts` 红',
+      '- 绿：`npx --help vitest run tests/demo.spec.ts` 绿') })
+    card(r2.dir, { name: 'BUG-1055-h.md', evidence: evidence(sha2, 'packages/demo/a.ts',
+      "- 红：`vitest run tests/demo.spec.ts -t 'foo/bar'` 红",
+      "- 绿：`vitest run tests/demo.spec.ts -t 'foo/bar'` 绿") })
+    const p2 = gate(r2.dir, { noCache: true }).problems.join('；')
+    assert.match(p2, /BUG-1055-f\.md.*--help/)
+    assert.match(p2, /BUG-1055-g\.md.*--help/)
+    assert.doesNotMatch(p2, /BUG-1055-h\.md/)
+  } finally { r2.cleanup() }
+})

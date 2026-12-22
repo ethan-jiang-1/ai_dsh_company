@@ -66,7 +66,7 @@ const VALUE_FLAGS = {
   pnpm: new Set(['--filter', '-F', '--dir', '-C', '--prefix']),
   node: new Set(['--import', '-r', '--require', '--loader', '--experimental-loader']),
   npx: new Set(['--package', '-p']),
-  vitest: new Set(['--config', '-c', '--root', '--dir']),
+  vitest: new Set(['--config', '-c', '--root', '--dir', '-t', '--testNamePattern']),
 }
 /** 证据命令允许的入口面：测试/门禁/工具/运行脚本；任意配置文件不算证据。 */
 const EVIDENCE_SURFACE = /^(?:tests|checks|tools)\//
@@ -80,7 +80,11 @@ function hasDisallowedFlag(bin: string, restTokens: readonly string[]): string |
   for (const token of restTokens) {
     if (HELP_VERSION_FLAG.test(token)) return token
     if ((bin === 'node' || bin === 'tsx') && NODE_INLINE_FLAG.test(token)) return token
-    if (SHELL_BINS.has(bin) && (token === '-c' || token === '--command' || token.startsWith('--command='))) return token
+    if (SHELL_BINS.has(bin)) {
+      if (token === '--command' || token.startsWith('--command=')) return token
+      // BUG-1055: catch combined POSIX short flags containing `c` (e.g. -ec, -lc, -xc, -c).
+      if (/^-[A-Za-z]*c[A-Za-z]*$/.test(token)) return token
+    }
   }
   return undefined
 }
@@ -156,8 +160,10 @@ function commandProblem(
       if (name === undefined) return 'pnpm exec 缺可执行名'
       scriptsCache.bins?.add(name)
       if (!existsSync(join(root, 'node_modules/.bin', name))) return `本地没有可执行 ${name}`
-      // BUG-873 / BUG-995：内联求值（tsx -e 'console.log(1)' / sh -c 等）不是可复跑证据。
-      const badFlag = hasDisallowedFlag(name, tokens.slice(tokens.indexOf(name) + 1))
+      // BUG-873 / BUG-995 / BUG-1055：检查 exec 前后的 help/version 与内联求值参数。
+      const badBefore = hasDisallowedFlag('pnpm', tokens.slice(1, tokens.indexOf(name)))
+      const badAfter = hasDisallowedFlag(name, tokens.slice(tokens.indexOf(name) + 1))
+      const badFlag = badBefore ?? badAfter
       if (badFlag !== undefined) {
         return `pnpm exec 内联求值/帮助参数不算可复跑证据（${name} ${badFlag}）：写成脚本文件`
       }
@@ -166,6 +172,10 @@ function commandProblem(
     const script = args[0] === 'run' ? args[1] : args[0]
     if (script === undefined) return '缺脚本名'
     if (typeof scripts[script] !== 'string') return `pnpm 没有脚本 ${script}`
+    const scriptBadFlag = hasDisallowedFlag('pnpm', tokens.slice(1))
+    if (scriptBadFlag !== undefined) {
+      return `pnpm 脚本带帮助/版本参数不算可复跑证据（${script} ${scriptBadFlag}）`
+    }
     return validateEvidenceArgs(args.slice(args[0] === 'run' ? 2 : 1))
   }
   if (bin === 'node' || bin === 'tsx') {
@@ -187,7 +197,9 @@ function commandProblem(
     if (name === undefined) return '缺可执行名'
     scriptsCache.bins?.add(name)
     if (!existsSync(join(root, 'node_modules/.bin', name))) return `本地没有可执行 ${name}`
-    const badFlag = hasDisallowedFlag(name, tokens.slice(bin === 'npx' ? tokens.indexOf(name) + 1 : 1))
+    const badBefore = bin === 'npx' ? hasDisallowedFlag('npx', tokens.slice(1, tokens.indexOf(name))) : undefined
+    const badAfter = hasDisallowedFlag(name, tokens.slice(bin === 'npx' ? tokens.indexOf(name) + 1 : 1))
+    const badFlag = badBefore ?? badAfter
     if (badFlag !== undefined) {
       return `${bin} 内联求值/帮助参数不算可复跑证据（${name} ${badFlag}）：写成脚本文件`
     }
@@ -195,17 +207,22 @@ function commandProblem(
       const token = normalizeRelPath(rawToken)
       const looksRepoPath = /^(?:tests|checks|tools|packages|probes|docs|snapshots)\//.test(rawToken)
         || /^(?:tests|checks|tools|packages|probes|docs|snapshots)\//.test(token)
+        || rawToken.includes('/')
       if (looksRepoPath && (token === '..' || token.startsWith('../'))) {
         return `命令引用的路径越界：${rawToken}`
       }
-      if (looksRepoPath && !targetExists(token)) {
-        return `命令引用的路径不存在：${rawToken}`
+      if (looksRepoPath) {
+        if (!targetExists(token)) return `命令引用的路径不存在：${rawToken}`
+        if ((bin === 'vitest' || name === 'vitest') && !EVIDENCE_SURFACE.test(token)) {
+          return `vitest 命令目标须在 tests/checks/tools 面：${rawToken}`
+        }
       }
     }
     return undefined
   }
   if (bin === 'sh') {
-    if (tokens.includes('-c')) return 'sh -c 是内联脚本，不算可复跑证据（写成脚本文件）'
+    const badFlag = hasDisallowedFlag('sh', tokens.slice(1))
+    if (badFlag !== undefined) return `sh ${badFlag} 是内联脚本或帮助参数，不算可复跑证据（写成脚本文件）`
     const rawTarget = positionals(tokens.slice(1), new Set())[0]
     if (rawTarget === undefined) return 'sh 缺脚本'
     const target = normalizeRelPath(rawTarget)
@@ -453,7 +470,12 @@ export function run({ root, ok, fail, warn, noCache = false }: GateContext): voi
     const text = readFileSync(join(dir, entry.name), 'utf8')
     const meta = frontmatter(text)
     if (meta.status !== '已修') continue
-    if ((meta.opened ?? '') < EFFECTIVE) continue
+    if (meta.opened === undefined || meta.opened.trim() === '') {
+      checked += 1
+      state.problems.push(`${rel} 缺 opened 日期（无法判断是否豁免 fix-evidence）`)
+      continue
+    }
+    if (meta.opened < EFFECTIVE) continue
     checked += 1
     checkCard(root, rel, text, state)
   }
