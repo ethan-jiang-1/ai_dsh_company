@@ -833,7 +833,20 @@ async function runSeededPlaywrightSubcheck(
         return hit !== undefined && hit.querySelector('[data-wk-role="vp-eng"]') !== null
       }, world.titles.vpEng)
     }, 10_000, 150)
-    if (!coldBadgeReady) failures.push(`seeded-cold-badge(BUG-581): 未打开冷会话「${world.titles.vpEng}」侧栏缺失 [data-wk-role="vp-eng"]`)
+    if (!coldBadgeReady) {
+      const dbg = await seededPage.evaluate((title: string) => {
+        const rows = Array.from(document.querySelectorAll('[role="treeitem"], button, li'))
+        const hit = rows.find(el => el.textContent.includes(title))
+        return {
+          titleHits: rows.filter(el => el.textContent.includes(title)).length,
+          hit: hit === undefined ? null : hit.outerHTML.slice(0, 800),
+          badges: document.querySelectorAll('[data-wk-role]').length,
+          sample: rows.map(el => el.textContent.trim().slice(0, 70)).filter(t => t !== '').slice(0, 30),
+        }
+      }, world.titles.vpEng)
+      console.log('DEBUG seeded-cold-badge', JSON.stringify(dbg).slice(0, 3000))
+      failures.push(`seeded-cold-badge(BUG-581): 未打开冷会话「${world.titles.vpEng}」侧栏缺失 [data-wk-role="vp-eng"]`)
+    }
 
     // 2. 点击已中断 CEO 历史会话：显式分别验证右栏收起态（HuddleRibbon 停表防暴走 BUG-583）与右栏展开态（1440px 顶栏角色标可见 BUG-588）
     const isRightSidebarOpen = (): Promise<boolean> => seededPage.evaluate(() =>
