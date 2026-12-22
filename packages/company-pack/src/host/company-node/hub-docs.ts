@@ -49,8 +49,6 @@ interface SyncedDocBaseline {
 
 /** Host-only durable pull/push baseline; never shared through sharedDocOwner. */
 const SYNC_STATE_REL = '.dsh-company/collaboration-docs-sync.json'
-/** When no durable baseline exists, only a clearly later local write is a recreation (avoid same-ms tombstone races). */
-const TOMBSTONE_RECREATION_SKEW_MS = 5000
 
 function loadSyncedBaselines(roots: readonly string[]): Map<string, SyncedDocBaseline> {
   const map = new Map<string, SyncedDocBaseline>()
@@ -73,15 +71,20 @@ function loadSyncedBaselines(roots: readonly string[]): Map<string, SyncedDocBas
   return map
 }
 
-function persistSyncedBaselines(roots: readonly string[], synced: ReadonlyMap<string, SyncedDocBaseline>): void {
+function persistSyncedBaselines(roots: readonly string[], synced: ReadonlyMap<string, SyncedDocBaseline>): boolean {
+  let allOk = true
   for (const root of roots) {
     const docs: Record<string, SyncedDocBaseline> = {}
     const prefix = `${root}\u0000`
     for (const [key, value] of synced) {
       if (key.startsWith(prefix)) docs[key.slice(prefix.length)] = value
     }
-    writeTextInside(root, join(root, SYNC_STATE_REL), `${JSON.stringify({ v: 1, docs })}\n`)
+    // BUG-963：检查 writeTextInside 返回值，写失败时不得推进 lastSerialized。
+    if (!writeTextInside(root, join(root, SYNC_STATE_REL), `${JSON.stringify({ v: 1, docs })}\n`)) {
+      allOk = false
+    }
   }
+  return allOk
 }
 
 async function runBridge(
@@ -99,8 +102,11 @@ async function runBridge(
       await syncOnce(options, fetchImpl, signal, reported, conflicts, synced)
       const serialized = JSON.stringify([...synced.entries()].sort())
       if (serialized !== lastSerialized) {
-        persistSyncedBaselines(options.roots, synced)
-        lastSerialized = serialized
+        if (persistSyncedBaselines(options.roots, synced)) {
+          lastSerialized = serialized
+        } else {
+          options.onError?.(new Error('Hub docs baseline persistence failed; will retry on next tick'))
+        }
       }
     } catch (error) {
       if (isAborted(signal)) return
@@ -127,15 +133,23 @@ async function syncOnce(
     { readonly root: string; readonly text: string; readonly mtimeMs: number; readonly sha256: string; readonly matchesPulled: boolean }
   >()
   const localSnapshot = new Map<string, { readonly mtimeMs: number; readonly sha256: string }>()
+  const dualRootConflicts = new Set<string>()
   for (const root of options.roots) {
     for (const file of listPlainTextFilesInside(root, join(root, '.dsh-company'))) {
       const fileSha = sha256Text(file.text)
       localSnapshot.set(`${root}\u0000${file.path}`, { mtimeMs: file.mtimeMs, sha256: fileSha })
       if (sharedDocOwner(file.path) !== options.seat) continue
       const prevBaseline = synced.get(`${root}\u0000${file.path}`)
-      const matchesPulled = prevBaseline !== undefined && !prevBaseline.deleted && prevBaseline.sha256 === fileSha
+      const hub = byPath.get(file.path)
+      const matchesPulled = (prevBaseline !== undefined && !prevBaseline.deleted && prevBaseline.sha256 === fileSha)
+        || (prevBaseline === undefined && hub !== undefined && !hub.deleted && hub.sha256 === fileSha)
       const previous = localOwned.get(file.path)
       if (previous !== undefined) {
+        // BUG-965：双根均相对基线发生不同未同步编辑时判冲突并保留两边，绝不按 mtimeMs 静默丢更新。
+        if (!previous.matchesPulled && !matchesPulled && previous.sha256 !== fileSha) {
+          dualRootConflicts.add(file.path)
+          continue
+        }
         // BUG-811：已同步的远端拉取投影不得凭较新 mtimeMs 反压另一根上尚未同步的本地编辑。
         if (!previous.matchesPulled && matchesPulled) continue
         if (previous.matchesPulled === matchesPulled && file.mtimeMs <= previous.mtimeMs) continue
@@ -143,38 +157,48 @@ async function syncOnce(
       localOwned.set(file.path, { root, text: file.text, mtimeMs: file.mtimeMs, sha256: fileSha, matchesPulled })
     }
   }
-  const localWasRecreatedAfterTombstone = (path: string, hub: HubDocRecord): boolean => {
+  const localWasRecreatedAfterTombstone = (path: string): boolean => {
     for (const root of options.roots) {
       const current = readFileInsideState(root, join(root, path))
       if (current.kind !== 'text') continue
       const sha = sha256Text(current.text)
       const baseline = synced.get(`${root}\u0000${path}`)
-      if (baseline == null) {
-        const st = localSnapshot.get(`${root}\u0000${path}`)
-        if (st !== undefined && st.mtimeMs > hub.updatedAt + TOMBSTONE_RECREATION_SKEW_MS) return true
-      } else if (baseline.deleted || baseline.sha256 !== sha) {
-        return true
-      }
+      // BUG-966：无基线遇墓碑时不凭跨机 mtimeMs 自动判定重建或删除（保守隔离保留本地文件）。
+      if (baseline == null || baseline.deleted || baseline.sha256 !== sha) return true
     }
     return false
   }
   // A push that failed (409 conflict or any transport error) must not be
   // followed by a pull over the same path: that would silently discard the
   // local edit the push was trying to publish.
-  const blockedPull = new Set<string>()
+  const blockedPull = new Set<string>(dualRootConflicts)
+  for (const conflictPath of dualRootConflicts) {
+    localOwned.delete(conflictPath)
+    reportOnce(
+      options,
+      reported,
+      `${conflictPath}\u0000dual-root-conflict`,
+      new Error(`Hub docs dual-root conflict for ${conflictPath}; both local edits preserved`),
+    )
+  }
   for (const [path, local] of localOwned) {
     const hub = byPath.get(path)
     // BUG-773 / BUG-811：未同步删除前绝不推回旧副本；一旦墓碑版本已在所有根清理落盘，
     // owner 后续重新创建的同名文件允许带 ifMatch 升版本重建。
     if (hub?.deleted === true) {
-      // A local file whose content changed since its baseline (or which appeared
-      // after the Hub tombstone was observed) is an owner recreation: push it
-      // with If-Match rather than treating it as stale. Unchanged stale files
-      // still fall through to the pull-delete branch.
       const baseline = synced.get(`${local.root}\u0000${path}`)
-      const recreated = baseline == null
-        ? local.mtimeMs > hub.updatedAt + TOMBSTONE_RECREATION_SKEW_MS
-        : baseline.deleted || baseline.sha256 !== local.sha256
+      if (baseline == null) {
+        // BUG-966：无基线遇墓碑时不凭跨机 mtimeMs 复活或删除本地文件，显式告警并保留。
+        blockedPull.add(path)
+        reportOnce(
+          options,
+          reported,
+          `${path}\u0000unbaselined-tombstone:${hub.version}`,
+          new Error(`Hub docs unbaselined tombstone conflict for ${path}; local file preserved`),
+        )
+        continue
+      }
+      const recreated = baseline.deleted || baseline.sha256 !== local.sha256
       if (!recreated) continue
     }
     const localSha = local.sha256
@@ -251,7 +275,8 @@ async function syncOnce(
     // baseline 仍等于 Hub 当前 sha ⇒ 用户删了已同步文件，duty 根只是待删的投影。
     const ownerRoot = options.roots[0]
     if (ownerRoot === undefined) continue
-    if (readFileInsideState(ownerRoot, join(ownerRoot, doc.path)).kind === 'text') continue
+    // BUG-964：仅明确缺失（kind === 'missing'）才推墓碑；symlink/EACCES 等 unsafe 绝不能抹除 Hub 共享文档。
+    if (readFileInsideState(ownerRoot, join(ownerRoot, doc.path)).kind !== 'missing') continue
     const ownerBaseline = synced.get(`${ownerRoot}\u0000${doc.path}`)
     if (ownerBaseline === undefined || ownerBaseline.deleted || ownerBaseline.sha256 !== doc.sha256) continue
     try {
@@ -267,9 +292,19 @@ async function syncOnce(
       if (saved == null) throw new Error('Hub docs local-delete response is invalid')
       byPath.set(doc.path, saved)
       for (const root of options.roots) {
-        synced.set(`${root}\u0000${doc.path}`, { version: saved.version, sha256: saved.sha256, deleted: true })
-        // BUG-869：tombstone 已发出 → 立即删掉各根残留投影（duty 根那份不是「重建」，不得被当成 recreation 推回）。
-        removeProjection(root, doc.path)
+        // BUG-968：仅在 removeProjection 成功后才将基线置为 deleted: true，防残留投影下轮误判重建复活墓碑。
+        const problem = removeProjection(root, doc.path)
+        if (problem === null) {
+          synced.set(`${root}\u0000${doc.path}`, { version: saved.version, sha256: saved.sha256, deleted: true })
+        } else {
+          blockedPull.add(doc.path)
+          reportOnce(
+            options,
+            reported,
+            `${doc.path}\u0000local-delete-remove:${root}:${problem}`,
+            new Error(`Hub docs local-delete projection remove failed for ${doc.path}: ${problem}`),
+          )
+        }
       }
     } catch (error) {
       blockedPull.add(doc.path)
@@ -283,7 +318,7 @@ async function syncOnce(
     // BUG-840：host-owned / 非白名单路径在墓碑分支前一律拒绝（纵深防御，不信任 Hub 覆写）。
     if (doc.ownerSeat === 'host' || owner == null) continue
     if (doc.deleted) {
-      if (owner === options.seat && localWasRecreatedAfterTombstone(doc.path, doc)) {
+      if (owner === options.seat && localWasRecreatedAfterTombstone(doc.path)) {
         blockedPull.add(doc.path)
         continue
       }
@@ -334,7 +369,7 @@ async function syncOnce(
     })
     if (needsPullRoots.length === 0) continue
     try {
-      const text = await getHubDocText(fetchImpl, base, auth, doc.path, signal)
+      const fetched = await getHubDocWithText(fetchImpl, base, auth, doc.path, signal)
       for (const root of needsPullRoots) {
         // BUG-811：写回前按该 root 自身基线哈希复检；若 owner 在异步 GET 窗口并发修改了本地文件，跳过覆写留待下轮 push。
         if (isOwned) {
@@ -343,13 +378,14 @@ async function syncOnce(
             const liveSha = sha256Text(live.text)
             const baselineSha = pullBaselines.get(root)
             if (baselineSha !== undefined && liveSha !== baselineSha) continue
-            if (baselineSha === undefined && liveSha !== doc.sha256) continue
+            if (baselineSha === undefined && liveSha !== fetched.sha256) continue
           }
         }
-        if (!writeTextInside(root, join(root, doc.path), text)) {
+        if (!writeTextInside(root, join(root, doc.path), fetched.text)) {
           throw new Error(`Hub docs write failed for ${doc.path}`)
         }
-        synced.set(`${root}\u0000${doc.path}`, { version: doc.version, sha256: doc.sha256, deleted: false })
+        // BUG-967：基线记录本次 GET 实际落盘内容对应的 version / sha256，而非旧 list 快照。
+        synced.set(`${root}\u0000${doc.path}`, { version: fetched.version, sha256: fetched.sha256, deleted: false })
       }
       forgetPath(reported, doc.path)
     } catch (error) {
@@ -402,13 +438,13 @@ async function listHubDocs(
   return payload.docs.map(value => parseDoc(value, false)).filter((doc): doc is HubDocRecord => doc !== undefined)
 }
 
-async function getHubDocText(
+async function getHubDocWithText(
   fetchImpl: CompanyHubFetch,
   base: string,
   auth: Readonly<Record<string, string>>,
   path: string,
   signal: AbortSignal,
-): Promise<string> {
+): Promise<{ readonly version: number; readonly sha256: string; readonly text: string }> {
   const response = await fetchImpl(`${base}/docs/${encodeURIComponent(path)}`, { method: 'GET', headers: auth, signal })
   if (!response.ok) throw new Error(`Hub docs read failed: HTTP ${String(response.status)}`)
   const payload = asRecord(await response.json())
@@ -417,7 +453,7 @@ async function getHubDocText(
   const doc = parseDoc(payload.doc, true)
   if (doc === undefined) throw new Error('Hub docs read response has no text')
   if (typeof doc.text !== 'string') throw new Error('Hub docs read response has no text')
-  return doc.text
+  return { version: doc.version, sha256: doc.sha256, text: doc.text }
 }
 
 function parseDoc(value: unknown, includeText: boolean): HubDocRecord | undefined {

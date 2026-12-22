@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { HubStore } from '../../../packages/company-pack/src/host/hub/hub-store.ts'
@@ -88,7 +88,7 @@ describe('S2 Hub docs bridge', () => {
     bridges.push(startHubDocsBridge({
       seat: 'ceo', hubUrl: server.url, token: 'ceo-token', roots: [root], pollMs: 20,
     }))
-    await waitFor(() => existsSync(join(root, path)))
+    await waitFor(() => existsSync(join(root, '.dsh-company/collaboration-docs-sync.json')))
     store.putDoc({ seat: 'ceo', path, text: '', deleted: true, ifMatch: 1 })
     await waitFor(() => !existsSync(join(root, path)))
     await sleep(80)
@@ -185,7 +185,7 @@ describe('S2 Hub docs bridge', () => {
       seat: 'ceo', hubUrl: server.url, token: 'ceo-token', roots: [root], pollMs: 20,
       onError: (error) => { errors.push(error) },
     }))
-    await waitFor(() => existsSync(join(root, path)))
+    await waitFor(() => existsSync(join(root, '.dsh-company/collaboration-docs-sync.json')))
     store.putDoc({ seat: 'ceo', path, text: '', deleted: true, ifMatch: 1 })
     await waitFor(() => !existsSync(join(root, path)))
     // tombstone 已同步清理本地后，owner 合法重新创建同名文档应推送升版本（v3, deleted: false）
@@ -394,5 +394,143 @@ describe('BUG-869/870：双根本地删除与落后基线', () => {
     await sleep(80)
     expect(store.getDoc(path)?.text).toBe('V2-FROM-OTHER-NODE')
     expect(store.getDoc(path)?.version).toBe(2)
+  })
+
+  // 负例留证 2026-12-22：BUG-963/964/965/966/967/968 —— hub-docs 写基线吞 false、symlink 误删 Hub 文档、双根丢更新、无基线时钟偏移复活墓碑、get 丢元数据、先写 deleted:true。
+  it('BUG-964：owner 本地文件替换为 symlink（unsafe）时不得向 Hub 推墓碑', async () => {
+    const path = '.dsh-company/deliverables/bug964-sym/drafts/cfo.md'
+    const root = temp()
+    const ext = join(temp(), 'ext.md')
+    writeFileSync(ext, 'V1')
+    mkdirSync(dirname(join(root, path)), { recursive: true })
+    writeFileSync(join(root, path), 'V1')
+    bridges.push(startHubDocsBridge({ seat: 'cfo', hubUrl: server.url, token: 'cfo-token', roots: [root], pollMs: 20 }))
+    await waitFor(() => store.getDoc(path)?.version === 1)
+    await waitFor(() => existsSync(join(root, '.dsh-company/collaboration-docs-sync.json')))
+    rmSync(join(root, path))
+    symlinkSync(ext, join(root, path))
+    await sleep(80)
+    expect(store.getDoc(path)?.deleted).toBe(false)
+    expect(store.getDoc(path)?.text).toBe('V1')
+  })
+
+  it('BUG-965：双根并发不同未同步修改判冲突并保留两边内容', async () => {
+    const path = '.dsh-company/deliverables/bug965-dual/drafts/cfo.md'
+    const r0 = temp()
+    const r1 = temp()
+    mkdirSync(dirname(join(r0, path)), { recursive: true })
+    mkdirSync(dirname(join(r1, path)), { recursive: true })
+    writeFileSync(join(r0, path), 'V2-OWNER')
+    writeFileSync(join(r1, path), 'V2-DUTY')
+    const errors: unknown[] = []
+    bridges.push(startHubDocsBridge({
+      seat: 'cfo', hubUrl: server.url, token: 'cfo-token', roots: [r0, r1], pollMs: 20,
+      onError: e => errors.push(e),
+    }))
+    await waitFor(() => errors.length > 0)
+    await sleep(60)
+    expect(readFileSync(join(r0, path), 'utf8')).toBe('V2-OWNER')
+    expect(readFileSync(join(r1, path), 'utf8')).toBe('V2-DUTY')
+  })
+
+  it('BUG-966：无基线遇 Hub 墓碑时不凭本机 mtimeMs 复活墓碑或删除本地文件', async () => {
+    const path = '.dsh-company/deliverables/bug966-skew/drafts/cfo.md'
+    const root = temp()
+    mkdirSync(dirname(join(root, path)), { recursive: true })
+    store.putDoc({ seat: 'cfo', path, text: 'OLD', ifMatch: 0 })
+    store.putDoc({ seat: 'cfo', path, text: '', deleted: true, ifMatch: 1 })
+    writeFileSync(join(root, path), 'LOCAL-NO-BASELINE')
+    const errors: unknown[] = []
+    bridges.push(startHubDocsBridge({
+      seat: 'cfo', hubUrl: server.url, token: 'cfo-token', roots: [root], pollMs: 20,
+      onError: e => errors.push(e),
+    }))
+    await waitFor(() => errors.length > 0)
+    await sleep(60)
+    expect(store.getDoc(path)?.deleted).toBe(true)
+    expect(readFileSync(join(root, path), 'utf8')).toBe('LOCAL-NO-BASELINE')
+  })
+
+  it('BUG-963：基线文件不可写时上报错误并在恢复可写后重试落盘', async () => {
+    const path = '.dsh-company/deliverables/bug963-persist/drafts/cfo.md'
+    const root = temp()
+    const syncPath = join(root, '.dsh-company/collaboration-docs-sync.json')
+    mkdirSync(syncPath, { recursive: true })
+    store.putDoc({ seat: 'cfo', path, text: 'V1', ifMatch: 0 })
+    const errors: unknown[] = []
+    bridges.push(startHubDocsBridge({
+      seat: 'cfo', hubUrl: server.url, token: 'cfo-token', roots: [root], pollMs: 20,
+      onError: (error) => { errors.push(error) },
+    }))
+    await waitFor(() => errors.some(e => String(e).includes('baseline persistence failed')))
+    // 恢复为可写文件位置后，下一轮应自动重试并成功落盘基线
+    rmSync(syncPath, { recursive: true, force: true })
+    await waitFor(() => existsSync(syncPath) && statSync(syncPath).isFile())
+    const state = JSON.parse(readFileSync(syncPath, 'utf8')) as {
+      docs: Record<string, { version: number; sha256: string; deleted: boolean }>
+    }
+    expect(state.docs[path]?.version).toBe(1)
+  })
+
+  it('BUG-967：GET 返回新版本时基线写实际 version/sha256 而非旧 list 快照', async () => {
+    const path = '.dsh-company/deliverables/bug967-meta/drafts/cfo.md'
+    const root = temp()
+    mkdirSync(dirname(join(root, path)), { recursive: true })
+    const errors: unknown[] = []
+    let served = 0
+    const v1 = store.putDoc({ seat: 'cfo', path, text: 'V1', ifMatch: 0 })
+    const v2 = store.putDoc({ seat: 'cfo', path, text: 'V2', ifMatch: 1 })
+    bridges.push(startHubDocsBridge({
+      seat: 'cfo',
+      hubUrl: server.url,
+      token: 'cfo-token',
+      roots: [root],
+      pollMs: 20,
+      onError: (error) => { errors.push(error) },
+      fetchImpl: async (url, init) => {
+        if ((init?.method ?? 'GET') === 'GET' && url.endsWith('/docs') && served === 0) {
+          served += 1
+          return new Response(JSON.stringify({ ok: true, docs: [{ ...v1, text: undefined }] }))
+        }
+        return fetch(url, init)
+      },
+    }))
+    await waitFor(() => existsSync(join(root, path)) && readFileSync(join(root, path), 'utf8') === 'V2')
+    await waitFor(() => existsSync(join(root, '.dsh-company/collaboration-docs-sync.json')))
+    const state = JSON.parse(readFileSync(join(root, '.dsh-company/collaboration-docs-sync.json'), 'utf8')) as {
+      docs: Record<string, { version: number; sha256: string; deleted: boolean }>
+    }
+    expect(state.docs[path]?.version).toBe(v2.version)
+    expect(state.docs[path]?.sha256).toBe(v2.sha256)
+    expect(errors).toEqual([])
+  })
+
+  it('BUG-968：本地删除后 duty 根 removeProjection 失败时不得将基线置为 deleted:true 且不复活墓碑', async () => {
+    const path = '.dsh-company/deliverables/bug968-del/drafts/cfo.md'
+    const ownerRoot = temp()
+    const dutyRoot = temp()
+    mkdirSync(dirname(join(ownerRoot, path)), { recursive: true })
+    writeFileSync(join(ownerRoot, path), 'V1')
+    const errors: unknown[] = []
+    bridges.push(startHubDocsBridge({
+      seat: 'cfo', hubUrl: server.url, token: 'cfo-token', roots: [ownerRoot, dutyRoot], pollMs: 20,
+      onError: (error) => { errors.push(error) },
+    }))
+    await waitFor(() =>
+      existsSync(join(ownerRoot, '.dsh-company/collaboration-docs-sync.json'))
+      && existsSync(join(dutyRoot, '.dsh-company/collaboration-docs-sync.json'))
+      && existsSync(join(dutyRoot, path)),
+    )
+    // 将 dutyRoot 投影替换为目录，模拟 removeProjection 失败；同时删除 ownerRoot 原件触发 local-delete
+    rmSync(join(dutyRoot, path))
+    mkdirSync(join(dutyRoot, path), { recursive: true })
+    rmSync(join(ownerRoot, path))
+    await waitFor(() => errors.some(e => String(e).includes('local-delete projection remove failed')))
+    await sleep(60)
+    expect(store.getDoc(path)?.deleted).toBe(true)
+    const dutyState = JSON.parse(readFileSync(join(dutyRoot, '.dsh-company/collaboration-docs-sync.json'), 'utf8')) as {
+      docs: Record<string, { deleted: boolean }>
+    }
+    expect(dutyState.docs[path]?.deleted).toBe(false)
   })
 })

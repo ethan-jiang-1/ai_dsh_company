@@ -243,3 +243,22 @@ describe('BUG-945：界内 .. 前缀名字不被误判越界', () => {
     expect(isInside(root, join(root, '..', 'outside.md'))).toBe(false)
   })
 })
+
+// 负例留证 2026-12-22：BUG-964 —— 父目录 EACCES 时 lstatSync 抛错被折叠成 missing，导致 hub-docs 误推墓碑。
+describe('BUG-964：非 ENOENT 的 lstatSync 错误不折叠为 missing', () => {
+  it('BUG-964：父目录无检索权限（chmod 000）时 plainFileProblem 与 readFileInsideState 不返回 missing', () => {
+    if (process.getuid?.() === 0) return
+    const root = temp('safe-file-964-')
+    const parent = join(root, 'locked')
+    const file = join(parent, 'doc.md')
+    mkdirSync(parent, { recursive: true })
+    writeFileSync(file, 'keep')
+    chmodSync(parent, 0o000)
+    try {
+      expect(plainFileProblem(root, file)).not.toBe('missing')
+      expect(readFileInsideState(root, file).kind).toBe('unsafe')
+    } finally {
+      chmodSync(parent, 0o755)
+    }
+  })
+})

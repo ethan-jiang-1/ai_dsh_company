@@ -102,10 +102,18 @@ function hasSymlinkBetween(root: string, target: string): boolean {
     if (part === '' || part === '.') continue
     current = join(current, part)
     let info
-    try { info = lstatSync(current) } catch { break }
+    try { info = lstatSync(current) } catch (error) {
+      // BUG-964：仅 ENOENT 表示中间目录确实不存在；EACCES/ELOOP/ENOTDIR 等一律 fail-closed。
+      if (isEnoent(error)) break
+      return true
+    }
     if (info.isSymbolicLink() || !info.isDirectory()) return true
   }
   return false
+}
+
+function isEnoent(error: unknown): boolean {
+  return typeof error === 'object' && error !== null && 'code' in error && error.code === 'ENOENT'
 }
 
 /**
@@ -115,7 +123,7 @@ function hasSymlinkBetween(root: string, target: string): boolean {
 export function plainFileProblem(root: string, path: string): PlainFileProblem {
   if (hasSymlinkBetween(root, path)) return 'symlink'
   let info
-  try { info = lstatSync(path) } catch { return 'missing' }
+  try { info = lstatSync(path) } catch (error) { return isEnoent(error) ? 'missing' : 'not-file' }
   if (info.isSymbolicLink()) return 'symlink'
   if (!info.isFile()) return 'not-file'
   return isInside(root, path) ? null : 'outside'
@@ -125,7 +133,7 @@ export function plainFileProblem(root: string, path: string): PlainFileProblem {
 export function plainDirectoryProblem(root: string, path: string): PlainDirectoryProblem {
   if (hasSymlinkBetween(root, path)) return 'symlink'
   let info
-  try { info = lstatSync(path) } catch { return 'missing' }
+  try { info = lstatSync(path) } catch (error) { return isEnoent(error) ? 'missing' : 'not-directory' }
   if (info.isSymbolicLink()) return 'symlink'
   if (!info.isDirectory()) return 'not-directory'
   return isInside(root, path) ? null : 'outside'
