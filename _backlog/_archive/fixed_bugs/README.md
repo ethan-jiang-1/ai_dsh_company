@@ -1,11 +1,13 @@
 # fixed_bugs/ · 已修复缺陷卡（L0 热池）
 
-从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 147 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
+从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 149 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
 
 ## L0 热池清单（按编号倒序）
 
 | BUG | 状态 | opened | 标题 |
 |---|---|---|---|
+| [BUG-1060](BUG-1060-rotate-seats-export-parser-and-lock-toctou.md) | 已修 | 2026-12-23 | BUG-1060：rotate-seats 双解析漏 export KEY=... 且锁抢占存在 TOCTOU 与无归属删锁 |
+| [BUG-1000](BUG-1000-writer-lease-takeover-toctou-dual-writers.md) | 已修 | 2026-12-23 | BUG-1000：acquireCompanyLease 接管 stale/空锁无 token 校验，存在 TOCTOU 双写竞态 |
 | [BUG-1029](BUG-1029-governance-export-child-symlink-escape.md) | 已修 | 2026-12-23 | BUG-1029：governance-export.ts 未检查 exports/methods 与 exports/ledger.json 子路径 symlink |
 | [BUG-1024](BUG-1024-safe-file-list-plain-text-accepts-symlink-dir.md) | 已修 | 2026-12-23 | BUG-1024：listPlainTextFilesInside 不拒绝指向盘内的 symlink 目录 dir 自身 |
 | [BUG-1023](BUG-1023-safe-file-resolve-mutable-ignores-alias-and-case.md) | 已修 | 2026-12-23 | BUG-1023：resolveMutableTargetInside 忽略大小写折叠与 macOS /var -> /private/var 别名 |
