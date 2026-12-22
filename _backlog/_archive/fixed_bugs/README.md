@@ -1,11 +1,20 @@
 # fixed_bugs/ · 已修复缺陷卡（L0 热池）
 
-从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 157 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
+从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 166 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
 
 ## L0 热池清单（按编号倒序）
 
 | BUG | 状态 | opened | 标题 |
 |---|---|---|---|
+| [BUG-1022](BUG-1022-workspace-doors-cold-hydrate-resurrection.md) | 已修 | 2026-12-23 | BUG-1022：workspace_doors 冷水合 await 后未复检 removedIds/doorFacts 复活已删会话 |
+| [BUG-1021](BUG-1021-workflow-runs-callid-fallback-and-terminal-enum.md) | 已修 | 2026-12-23 | BUG-1021：workflow-runs 在显式 start.callId 未命中时回退 eligible[0] 且未知终态塌缩为 lost |
+| [BUG-1020](BUG-1020-subagent-retry-orphans-child-on-start-abort.md) | 已修 | 2026-12-23 | BUG-1020：subagent-retry 在 startActivation 在途时 abort 会泄漏孤儿 child 会话 |
+| [BUG-1019](BUG-1019-cultivation-uncaught-inbox-throw-after-commit.md) | 已修 | 2026-12-23 | BUG-1019：commandAdopt/Reject/DutyCorrect 提交副作用后裸调 updateCollaborationInbox |
+| [BUG-1018](BUG-1018-pulse-drops-standalone-catalog-and-turn-end-id.md) | 已修 | 2026-12-23 | BUG-1018：company-session-pulse 在后台工作流活跃时吞独立 subagent/catalog 且 turn/end 忽略 childSessionId |
+| [BUG-1017](BUG-1017-no-progress-gate-canonical-json-throw-and-collision.md) | 已修 | 2026-12-23 | BUG-1017：no-progress-gate 的 canonicalJson 遇 BigInt/循环抛错且碰撞 Date/Error/Map/Set/NaN |
+| [BUG-1010](BUG-1010-compliance-guards-ceo-child-effective-role-fallback.md) | 已修 | 2026-12-23 | BUG-1010：非角色名 ceo preset 子会话回退 effectiveRole=ceo，绕过 final.md 锁 |
+| [BUG-1008](BUG-1008-compliance-guards-vp-eng-dot-and-slash-bypass.md) | 已修 | 2026-12-23 | BUG-1008：BUG-978 不完整同类：vp-eng.lead 与 ceo/helper、ceo.assistant、cfo(1) 绕过防冒充守卫 |
+| [BUG-1003](BUG-1003-pulse-concurrent-bg-workflows-dropped-on-turn-end.md) | 已修 | 2026-12-23 | BUG-1003：BUG-981 回归 × DSH seam 不匹配：≥2 并发工作流在 turn/end 被全量清除 |
 | [BUG-1007](BUG-1007-cultivation-read-session-context-self-attested-parent.md) | 已修 | 2026-12-23 | BUG-1007：BUG-949 不完整修复：readSessionContext 信任调用方自报的 ref.parentSessionId |
 | [BUG-1006](BUG-1006-request-signoff-returns-allowed-on-write-error.md) | 已修 | 2026-12-23 | BUG-1006：request_signoff 落盘签字记录失败后仍向模型返回 allowed-once |
 | [BUG-1005](BUG-1005-request-signoff-model-controlled-request-id.md) | 已修 | 2026-12-23 | BUG-1005：request_signoff 允许模型在 args 中自带 [signoff-request: <id>] 越权关闭无关审批 |

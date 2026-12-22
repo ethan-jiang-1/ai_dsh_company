@@ -10,18 +10,9 @@
 
 | 缺陷卡 | 严重级 | 状态 | 一句话 |
 |---|---|---|---|
-| [BUG-1003](BUG-1003-pulse-concurrent-bg-workflows-dropped-on-turn-end.md) | P1 | 调查中 | BUG-981 回归：`run-start` 无 `callId`，多工作流 `turn/end` 全被清 |
-| [BUG-1008](BUG-1008-compliance-guards-vp-eng-dot-and-slash-bypass.md) | P1 | 调查中 | BUG-978 漏网：`vp-eng.lead` / `ceo/helper` / `cfo(1)` 绕过防冒充 |
-| [BUG-1010](BUG-1010-compliance-guards-ceo-child-effective-role-fallback.md) | P1 | 调查中 | 非角色名 `ceo` 子会话回退 `effectiveRole='ceo'` 绕过 `final.md` 锁 |
 | [BUG-1011](BUG-1011-motion-address-unvalidated-session-id-and-trim.md) | P1 | 调查中 | BUG-987 不完整：解码后 `sessionId` 未校验、`slug` 放行 `%20..%20` |
 | [BUG-1012](BUG-1012-cultivation-board-run-clears-new-scope-lock.md) | P1 | 调查中 | BUG-959 不完整：`run()` 在 `finally` 误删新作用域 `inFlight` 锁 |
 | [BUG-1013](BUG-1013-cultivation-feedback-reachable-true-without-stream.md) | P1 | 调查中 | BUG-962 不完整：`followEvents` 为空时反馈卡永久显示可达加载中 |
-| [BUG-1017](BUG-1017-no-progress-gate-canonical-json-throw-and-collision.md) | P1 | 调查中 | `canonicalJson` 遇 `BigInt`/循环崩溃，多种对象碰撞误杀健康会话 |
-| [BUG-1018](BUG-1018-pulse-drops-standalone-catalog-and-turn-end-id.md) | P1 | 调查中 | 后台工作流活跃时漏记独立子会话，`turn/end` 未查 `childSessionId` |
-| [BUG-1019](BUG-1019-cultivation-uncaught-inbox-throw-after-commit.md) | P1 | 调查中 | 技能/记录/Hub 通知已提交后 `updateCollaborationInbox` 裸抛崩溃 |
-| [BUG-1020](BUG-1020-subagent-retry-orphans-child-on-start-abort.md) | P1 | 调查中 | `startActivation` 竞态 abort 泄漏孤儿 child 持续烧 token |
-| [BUG-1021](BUG-1021-workflow-runs-callid-fallback-and-terminal-enum.md) | P1 | 调查中 | 显式 `callId` 未命中串用 `eligible[0]`，非枚举 `run-end` 误报 `lost` |
-| [BUG-1022](BUG-1022-workspace-doors-cold-hydrate-resurrection.md) | P1 | 调查中 | 冷水合 TOCTOU 复活已删会话并把 `running:true` 覆写成 `false` |
 | [BUG-1025](BUG-1025-bundle-manifest-rename-before-write-no-rollback.md) | P1 | 调查中 | manifest 升级先 `rename` 后写，失败即丢失权威 `bundle.json` |
 | [BUG-1026](BUG-1026-bundle-manifest-append-upgrade-log-bypasses-gate.md) | P1 | 调查中 | `appendUpgradeLog` 在冻结/v99/损坏盘上仍建 `logs/` 并写入 |
 | [BUG-1027](BUG-1027-runtime-guard-saves-unvalidated-workspace.md) | P1 | 调查中 | 未校验/损坏/v99 工作区先被写入默认 `settings.json` 污染后续启动 |
@@ -64,7 +55,7 @@
 | 4 | B4 Lease 与跨进程锁 | 1000(P0),1060 | Note | 已修（fc66eb77） |
 | 5 | B5 收件箱/水位/路由 | 1001(P0),1014..1016 | Note | 已修（a3379f81） |
 | 6 | B6 审批与授权绑定 | 1004..1007 | commit | 已修（64dcbf4e） |
-| 7 | B7 委派/Workflow/培养 | 1003,1008,1010,1017..1022 | Note | 待授权 |
+| 7 | B7 委派/Workflow/培养 | 1003,1008,1010,1017..1022 | Note | 已修（c634a581） |
 | 8 | B8 Run-Bundle/写闸 | 1025..1028,1030,1031 | commit | 待授权 |
 | 9 | B9 原型链收口 | 1032..1038,1050 | commit | 待授权 |
 | 10 | B10 Lib 解析/边界 | 1039..1043 | commit | 待授权 |
