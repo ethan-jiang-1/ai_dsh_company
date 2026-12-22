@@ -1538,4 +1538,87 @@ describe('First-Shot Commit Quality · R1 PaginatedHistory (hasMore) 与 R5 凭�
     )
     expect(ownerExempt).toEqual([])
   })
+
+  // 负例留证 2026-12-22：BUG-926/927/928/929 —— R5 凭据门禁的四个 bypass 在未修前都是 0 违规；修后同一 fixture 均报 1 条。
+  it('BUG-926：fs 读函数别名（import as / const alias）也被 R5 拦', () => {
+    const aliasedImport = findRawCredentialsParseViolations(
+      'tools/dev/bad-cred-alias-import.ts',
+      `
+      import { readFileSync as rf } from 'node:fs'
+      export function readKey(home: string) { return rf(home + '/.credentials.yaml', 'utf8') }
+      `,
+    )
+    expect(aliasedImport.map(v => v.rule)).toEqual(['R5:no-raw-credentials-parse'])
+
+    const constAlias = findRawCredentialsParseViolations(
+      'tools/dev/bad-cred-const-alias.ts',
+      `
+      import * as fs from 'node:fs'
+      const read = fs.readFileSync
+      export function readKey(home: string) { return read(home + '/.credentials.yaml', 'utf8') }
+      `,
+    )
+    expect(constAlias.map(v => v.rule)).toEqual(['R5:no-raw-credentials-parse'])
+  })
+
+  it('BUG-927：block 内有局部声明不再让整块凭据 taint 失效', () => {
+    const blockLocal = findRawCredentialsParseViolations(
+      'tools/dev/bad-cred-block-local.ts',
+      `
+      import { readFileSync } from 'node:fs'
+      export function readKey(home: string) {
+        let p = ''
+        if (home) {
+          const suffix = '.credentials.yaml'
+          const full = home + '/' + suffix
+          p = full
+        }
+        return readFileSync(p, 'utf8')
+      }
+      `,
+    )
+    expect(blockLocal.map(v => v.rule)).toEqual(['R5:no-raw-credentials-parse'])
+  })
+
+  it('BUG-928：无完整字面量的拼接凭据路径也被 R5 拦', () => {
+    const concat = findRawCredentialsParseViolations(
+      'tools/dev/bad-cred-concat.ts',
+      `
+      import { readFileSync } from 'node:fs'
+      const CRED = '.credentials' + '.yaml'
+      export function readKey(home: string) { return readFileSync(home + '/' + CRED, 'utf8') }
+      `,
+    )
+    expect(concat.map(v => v.rule)).toEqual(['R5:no-raw-credentials-parse'])
+
+    const helper = findRawCredentialsParseViolations(
+      'tools/dev/bad-cred-helper.ts',
+      `
+      import { readFileSync } from 'node:fs'
+      import { credentialsPath } from './creds-path.ts'
+      export function readKey(home: string) { return readFileSync(credentialsPath(home), 'utf8') }
+      `,
+    )
+    expect(helper.map(v => v.rule)).toEqual(['R5:no-raw-credentials-parse'])
+  })
+
+  it('BUG-929：createReadStream / fs.promises.open 读凭据也报 R5', () => {
+    const stream = findRawCredentialsParseViolations(
+      'tools/dev/bad-cred-stream.ts',
+      `
+      import { createReadStream } from 'node:fs'
+      export function readKey(home: string) { return createReadStream(home + '/.credentials.yaml') }
+      `,
+    )
+    expect(stream.map(v => v.rule)).toEqual(['R5:no-raw-credentials-parse'])
+
+    const opened = findRawCredentialsParseViolations(
+      'tools/dev/bad-cred-open.ts',
+      `
+      import { promises as fsp } from 'node:fs'
+      export async function readKey(home: string) { return fsp.open(home + '/.credentials.yaml', 'r') }
+      `,
+    )
+    expect(opened.map(v => v.rule)).toEqual(['R5:no-raw-credentials-parse'])
+  })
 })

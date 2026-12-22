@@ -2667,6 +2667,14 @@ const CREDENTIALS_FS_READ_CALLEES = new Set([
   'readHostLocalText',
   'readFileInsideState',
   'readTextInside',
+  // BUG-929：别的 fs 读 API 同样是「读凭据」——名字名单必须含它们，否则换个 API 就绕过。
+  'createReadStream',
+  'open',
+  'openSync',
+  'read',
+  'readSync',
+  'readv',
+  'readvSync',
 ])
 const CREDENTIALS_SCAN_PREFIXES = ['packages/', 'tools/', 'checks/', 'probes/'] as const
 
@@ -2682,6 +2690,20 @@ function containsCredentialsSignal(node: ts.Node): boolean {
   let found = false
   const visit = (cur: ts.Node): void => {
     if (found) return
+    // BUG-928：常量拼接（'.credentials' + '.yaml'）也算凭据信号——不再要求完整字面量。
+    if (
+      ts.isStringLiteral(cur)
+      || ts.isNoSubstitutionTemplateLiteral(cur)
+      || ts.isTemplateExpression(cur)
+      || ts.isBinaryExpression(cur)
+      || ts.isParenthesizedExpression(cur)
+    ) {
+      const value = staticStringValue(cur)
+      if (value !== undefined && value.includes(CREDENTIALS_FILE_MARKER)) {
+        found = true
+        return
+      }
+    }
     if (
       (
         ts.isStringLiteral(cur)
@@ -2699,10 +2721,40 @@ function containsCredentialsSignal(node: ts.Node): boolean {
       found = true
       return
     }
+    // BUG-928 同类：跨模块 helper 在别的文件里拼 `.credentials.yaml`，本文件只剩调用名
+    // （如 `readFileSync(credentialsPath(home))`）——名字里的 credential 是最低成本的路径信号。
+    if (ts.isIdentifier(cur) && /credential/i.test(cur.text) && !isNonReferenceIdentifier(cur)) {
+      found = true
+      return
+    }
     ts.forEachChild(cur, visit)
   }
   visit(node)
   return found
+}
+
+/** 只在 AST 内求值「纯字面量」的字符串表达式（BUG-928 的拼接/模板识别用）；有动态部分返回 undefined。 */
+function staticStringValue(node: ts.Node): string | undefined {
+  if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) return node.text
+  if (ts.isParenthesizedExpression(node)) return staticStringValue(node.expression)
+  if (ts.isAsExpression(node) || ts.isSatisfiesExpression(node) || ts.isNonNullExpression(node)) {
+    return staticStringValue(node.expression)
+  }
+  if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusToken) {
+    const left = staticStringValue(node.left)
+    const right = staticStringValue(node.right)
+    return left !== undefined && right !== undefined ? left + right : undefined
+  }
+  if (ts.isTemplateExpression(node)) {
+    let out = node.head.text
+    for (const span of node.templateSpans) {
+      const value = staticStringValue(span.expression)
+      if (value === undefined) return undefined
+      out += value + span.literal.text
+    }
+    return out
+  }
+  return undefined
 }
 
 function containsIdentifierName(node: ts.Node, names: ReadonlySet<string>): boolean {
@@ -2726,9 +2778,50 @@ function callNameOf(call: ts.CallExpression): string | null {
   return null
 }
 
-function isFsReadCall(call: ts.CallExpression): boolean {
+/**
+ * BUG-926：fs 读函数的本地名（import 别名 / `const read = fs.readFileSync` 这类别名）也认。
+ * 只按源码名字判会漏 `import { readFileSync as rf }` 与 `const read = fs.readFileSync`。
+ */
+function collectFsReadFunctionNames(sf: ts.SourceFile): Set<string> {
+  const localNames = new Set<string>()
+  for (const stmt of sf.statements) {
+    if (!ts.isImportDeclaration(stmt) || !ts.isStringLiteral(stmt.moduleSpecifier)) continue
+    const spec = stmt.moduleSpecifier.text
+    if (spec !== 'node:fs' && spec !== 'node:fs/promises' && spec !== 'fs' && spec !== 'fs/promises') continue
+    const bindings = stmt.importClause?.namedBindings
+    if (bindings === undefined || !ts.isNamedImports(bindings)) continue
+    for (const el of bindings.elements) {
+      const imported = (el.propertyName ?? el.name).text
+      if (CREDENTIALS_FS_READ_CALLEES.has(imported)) localNames.add(el.name.text)
+    }
+  }
+  const visit = (node: ts.Node): void => {
+    if (ts.isVariableDeclaration(node) && node.initializer !== undefined) {
+      const init = node.initializer
+      if (ts.isIdentifier(node.name)) {
+        const initializerIsRead = ts.isIdentifier(init)
+          ? CREDENTIALS_FS_READ_CALLEES.has(init.text) || localNames.has(init.text)
+          : ts.isPropertyAccessExpression(init) && CREDENTIALS_FS_READ_CALLEES.has(init.name.text)
+        if (initializerIsRead) localNames.add(node.name.text)
+      } else if (ts.isObjectBindingPattern(node.name)) {
+        for (const el of node.name.elements) {
+          if (!ts.isIdentifier(el.name)) continue
+          const imported = el.propertyName !== undefined && ts.isIdentifier(el.propertyName) ? el.propertyName.text : el.name.text
+          if (CREDENTIALS_FS_READ_CALLEES.has(imported)) localNames.add(el.name.text)
+        }
+      }
+    }
+    ts.forEachChild(node, visit)
+  }
+  visit(sf)
+  return localNames
+}
+
+function isFsReadCall(call: ts.CallExpression, localReadNames: ReadonlySet<string>): boolean {
   const name = callNameOf(call)
-  return name !== null && CREDENTIALS_FS_READ_CALLEES.has(name)
+  if (name === null) return false
+  if (CREDENTIALS_FS_READ_CALLEES.has(name)) return true
+  return ts.isIdentifier(call.expression) && localReadNames.has(name)
 }
 
 function unwrapValueParent(node: ts.Node): ts.Node {
@@ -2841,10 +2934,22 @@ function collectScopeCredVars(scope: ts.Node, inherited: ReadonlySet<string>): S
         ts.forEachChild(node, (child) => { visitLocal(child, innerShadowed) })
         return
       }
-      if (shadowed.size === 0 && ts.isParameter(node) && ts.isIdentifier(node.name) && node.initializer !== undefined) {
+      if (ts.isParameter(node) && ts.isIdentifier(node.name) && node.initializer !== undefined) {
         checkExpr(node.name.text, node.initializer)
-      } else if (shadowed.size === 0 && ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer !== undefined) {
+      } else if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer !== undefined) {
         checkExpr(node.name.text, node.initializer)
+      } else if (
+        ts.isVariableDeclaration(node)
+        && ts.isObjectBindingPattern(node.name)
+        && node.initializer !== undefined
+        && (containsCredentialsSignal(node.initializer) || containsIdentifierName(node.initializer, vars))
+      ) {
+        for (const element of node.name.elements) {
+          if (ts.isIdentifier(element.name) && !vars.has(element.name.text)) {
+            vars.add(element.name.text)
+            changed = true
+          }
+        }
       } else if (
         ts.isBinaryExpression(node)
         && node.operatorToken.kind === ts.SyntaxKind.EqualsToken
@@ -2876,9 +2981,9 @@ function collectScopeCredVars(scope: ts.Node, inherited: ReadonlySet<string>): S
 export function findRawCredentialsParseViolations(relFile: string, text: string): StaticAuditViolation[] {
   const normalized = toPosix(relFile)
   if (normalized === CREDENTIALS_PARSE_OWNER || normalized === 'checks/lib/company-static-audit.ts') return []
-  if (!text.includes(CREDENTIALS_FILE_MARKER) && !text.includes(CREDENTIALS_FILE_CONST_NAME)) return []
 
   const sf = ts.createSourceFile(normalized, text, ts.ScriptTarget.Latest, true)
+  const localReadNames = collectFsReadFunctionNames(sf)
   const importedHelpers = collectImportedCanonicalHelpers(sf, normalized)
   const violations: StaticAuditViolation[] = []
 
@@ -2909,7 +3014,7 @@ export function findRawCredentialsParseViolations(relFile: string, text: string)
   }
 
   const walkScope = (node: ts.Node, credVars: ReadonlySet<string>): void => {
-    if (ts.isCallExpression(node) && isFsReadCall(node)) {
+    if (ts.isCallExpression(node) && isFsReadCall(node, localReadNames)) {
       const readsCreds = node.arguments.some(
         arg => containsCredentialsSignal(arg) || containsIdentifierName(arg, credVars),
       )
