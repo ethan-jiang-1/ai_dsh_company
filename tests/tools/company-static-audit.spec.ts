@@ -1539,7 +1539,7 @@ describe('First-Shot Commit Quality · R1 PaginatedHistory (hasMore) 与 R5 凭�
     expect(ownerExempt).toEqual([])
   })
 
-  // 负例留证 2026-12-22：BUG-926/927/928/929 —— R5 凭据门禁的四个 bypass 在未修前都是 0 违规；修后同一 fixture 均报 1 条。
+  // 负例留证 2026-12-22：BUG-926 / BUG-927 / BUG-928 / BUG-929 —— R5 凭据门禁的四个 bypass 在未修前都是 0 违规；修后同一 fixture 均报 1 条。
   it('BUG-926：fs 读函数别名（import as / const alias）也被 R5 拦', () => {
     const aliasedImport = findRawCredentialsParseViolations(
       'tools/dev/bad-cred-alias-import.ts',

@@ -1,11 +1,15 @@
 # fixed_bugs/ · 已修复缺陷卡（L0 热池）
 
-从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 60 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
+从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 64 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
 
 ## L0 热池清单（按编号倒序）
 
 | BUG | 状态 | opened | 标题 |
 |---|---|---|---|
+| [BUG-929](BUG-929-r5-credentials-gate-read-callee-list-too-narrow.md) | 已修 | 2026-12-22 | BUG-929：R5 凭据门禁只认 5 个 fs 读函数名——`createReadStream` / `fs.promises.open` 读 `.credentials.yaml` 零违规 |
+| [BUG-928](BUG-928-r5-credentials-gate-file-level-literal-early-return.md) | 已修 | 2026-12-22 | BUG-928：R5 凭据门禁的文件级早退：源码里没有完整 `.credentials.yaml` 字面量就整文件 `return []`——拼接/helper 绕过 |
+| [BUG-927](BUG-927-r5-credentials-taint-lost-inside-any-block-with-local-decl.md) | 已修 | 2026-12-22 | BUG-927：R5 凭据 taint 在「含任意局部声明的 block」内整段失效——`shadowed.size === 0` 的全局闸 |
+| [BUG-926](BUG-926-r5-credentials-gate-blind-to-fs-read-aliases.md) | 已修 | 2026-12-22 | BUG-926：R5 凭据门禁只按源码标识符名识别 fs 读调用——`readFileSync as rf` 别名零违规 |
 | [BUG-925](BUG-925-fix-evidence-inline-eval-blacklist-misses-version-flag.md) | 已修 | 2026-12-21 | BUG-925：fix-evidence 的 INLINE_EVAL_FLAG 黑名单漏 --version——pnpm exec tsx --version 被当「红/绿证据命令」放行 |
 | [BUG-924](BUG-924-safe-company-workspace-id-preferred-branch-skips-duty-path-check.md) | 已修 | 2026-12-21 | BUG-924：safeCompanyWorkspaceId 的 preferred 分支不按 workspaceId 回查 path——duty-workspace 的 workspaceId 被守卫放行，startSession 可落回 duty-workspace |
 | [BUG-923](BUG-923-dist-freshness-missing-manual-sha-skips-manual-check-and-prints-false-pass.md) | 已修 | 2026-12-21 | BUG-923：dist-freshness 缺 manualSha256 时整段跳过手册校验并印「manual sha 一致」的假绿——手册不在盘上也 PASS |

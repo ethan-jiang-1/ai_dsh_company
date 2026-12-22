@@ -1,13 +1,13 @@
 ---
-status: 调查中
+status: 已修
 severity: P1
 opened: 2026-12-22
 ---
 # BUG-926：R5 凭据门禁只按源码标识符名识别 fs 读调用——`readFileSync as rf` 别名零违规
 
-> 严重级别：P1（重要）｜发现：2026-12-22｜状态：调查中
+> 严重级别：P1（重要）｜发现：2026-12-22｜状态：已修｜授权：用户 2026-12-22「静默自主推进，直到所有bug全部解决」
 >
-> **留痕**：（本轮用户委托只报不修；修复归档时按章程填 `Note …` / `commit <sha>` / `none — 理由`）
+> **留痕**：commit 3afdfbfd47ae78c851a46a99d3c17c8155ba94b8
 
 ## 症状
 `6d18e51c` 新增的 `R5:no-raw-credentials-parse`（`checks/lib/company-static-audit.ts`）宣称把 `.credentials.yaml` 的读取收口到唯一 owner `tools/lib/dev/rotate-seats.ts` 的两个 helper，但 `callNameOf()` 只取调用点源码的 identifier 文本、不做符号/import 绑定解析：`import { readFileSync as rf } from 'node:fs'; rf('/tmp/.credentials.yaml','utf8')` 与 `const read = fs.readFileSync; read(...)` 都是 0 违规；同文件不别名（`readFileSync(...)`）报 1 条 R5。扫描面覆盖 `packages/ tools/ checks/ probes/`，该规则是 BUG-881/BUG-920 凭据泄漏面在 lint 侧的唯一机械门。
@@ -58,3 +58,10 @@ pnpm exec tsx runtime/tmp/round4/w1-probe.ts
 
 ## 已修判定
 - 临时树里别名写法 `import { readFileSync as rf } from 'node:fs'` / `const read = fs.readFileSync` 的调用点被报 R5；同文件不别名的 control 仍报 1 条。
+
+## 修复证据
+
+- 改动面：`checks/lib/company-static-audit.ts`、`tests/tools/company-static-audit.spec.ts`
+- 红：修复前 `pnpm exec vitest run tests/tools/company-static-audit.spec.ts` 4 failed / 30 passed——新增的 BUG-926 别名 fixture 0 违规（`readFileSync as rf` 与 `const read = fs.readFileSync`）
+- 绿：修后同一命令 `pnpm exec vitest run tests/tools/company-static-audit.spec.ts` → 34 passed（含 BUG-926..929 四组守卫）
+- 提交：commit 3afdfbfd47ae78c851a46a99d3c17c8155ba94b8

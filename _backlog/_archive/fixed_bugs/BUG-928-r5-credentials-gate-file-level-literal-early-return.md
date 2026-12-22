@@ -1,13 +1,13 @@
 ---
-status: 调查中
+status: 已修
 severity: P1
 opened: 2026-12-22
 ---
 # BUG-928：R5 凭据门禁的文件级早退：源码里没有完整 `.credentials.yaml` 字面量就整文件 `return []`——拼接/helper 绕过
 
-> 严重级别：P1（重要）｜发现：2026-12-22｜状态：调查中
+> 严重级别：P1（重要）｜发现：2026-12-22｜状态：已修｜授权：用户 2026-12-22「静默自主推进，直到所有bug全部解决」
 >
-> **留痕**：（本轮用户委托只报不修；修复归档时按章程填 `Note …` / `commit <sha>` / `none — 理由`）
+> **留痕**：commit 3afdfbfd47ae78c851a46a99d3c17c8155ba94b8
 
 ## 症状
 `findRawCredentialsParseViolations` 开头要求源码文本里包含字面 `.credentials.yaml` 或 `CREDENTIALS_FILE`，否则整文件不分析。把字面量拆开（`.credentials` + `.yaml`、数组 join）或从别处 import 一个返回路径的 helper（本文件不含字面量）、门禁零违规；这是门禁唯一的路径信号，不是快路径。
@@ -52,3 +52,10 @@ pnpm exec tsx runtime/tmp/round4/w1-probe.ts
 
 ## 已修判定
 - 上述拼接与 import-helper 两种写法都能被报 R5（至少能进入人工 review 失败），而 control 保持 1 条。
+
+## 修复证据
+
+- 改动面：`checks/lib/company-static-audit.ts`、`tests/tools/company-static-audit.spec.ts`
+- 红：修复前 `pnpm exec vitest run tests/tools/company-static-audit.spec.ts` → 4 failed / 30 passed——BUG-928 的拼接 fixture 0 违规
+- 绿：修后同一命令 `pnpm exec vitest run tests/tools/company-static-audit.spec.ts` → 34 passed（含 BUG-926..929 四组守卫）
+- 提交：commit 3afdfbfd47ae78c851a46a99d3c17c8155ba94b8

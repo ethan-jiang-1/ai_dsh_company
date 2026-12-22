@@ -7,10 +7,10 @@
 
 | 指标 | 数量 |
 |---|---|
-| 已修卡 | 875 |
-| 有具名守卫 | 770 |
+| 已修卡 | 879 |
+| 有具名守卫 | 774 |
 | 无具名守卫 | 105 |
-| 覆盖率 | 88.0% |
+| 覆盖率 | 88.1% |
 
 ## 守卫 → 事故（反查，按承接事故数倒序）
 
@@ -69,6 +69,7 @@
 | tests/host/commands/prd-command.spec.ts | 6 | 057、058、060、134、338、685 |
 | tests/host/company-node/hub-pulse-sync.spec.ts | 6 | 783、784、786、787、790、862 |
 | tests/host/contract/dsh-producer-consumer-contract.spec.ts | 6 | 432、433、436、526、533、540 |
+| tests/tools/company-static-audit.spec.ts | 6 | 340、867、926、927、928、929 |
 | tests/client/cultivation/cultivation-board-actions.spec.ts | 5 | 397、400、404、413、629 |
 | tests/client/startup/startup-handlers.spec.ts | 5 | 297、314、394、451、864 |
 | tests/client/tabs/company-tab-registration.spec.ts | 5 | 460、464、483、605、637 |
@@ -180,7 +181,6 @@
 | tests/repo/pack/pack-engines.spec.ts | 2 | 577、578 |
 | tests/repo/security/tracked-token.spec.ts | 2 | 013、848 |
 | tests/tools/authorship.spec.ts | 2 | 018、422 |
-| tests/tools/company-static-audit.spec.ts | 2 | 340、867 |
 | tests/tools/dev-command.spec.ts | 2 | 271、272 |
 | tests/tools/docker-verify.spec.ts | 2 | 880、911 |
 | tests/tools/kb-seeds.spec.ts | 2 | 054、268 |
@@ -1155,3 +1155,7 @@
 | 923 | 2026-12-21 | tests/checks/gates-negative.test.ts |
 | 924 | 2026-12-21 | tests/client/contract/workspace-text.spec.ts |
 | 925 | 2026-12-21 | tests/checks/fix-evidence.test.ts |
+| 926 | 2026-12-22 | tests/tools/company-static-audit.spec.ts |
+| 927 | 2026-12-22 | tests/tools/company-static-audit.spec.ts |
+| 928 | 2026-12-22 | tests/tools/company-static-audit.spec.ts |
+| 929 | 2026-12-22 | tests/tools/company-static-audit.spec.ts |

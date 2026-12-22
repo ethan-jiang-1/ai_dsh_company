@@ -10,10 +10,6 @@
 
 | 缺陷卡 | 严重级 | 状态 | 一句话 |
 |---|---|---|---|
-| [BUG-926](BUG-926-r5-credentials-gate-blind-to-fs-read-aliases.md) | P1 | 调查中 | R5 凭据门禁只按源码名认 fs 读调用：`readFileSync as rf` 别名零违规 |
-| [BUG-927](BUG-927-r5-credentials-taint-lost-inside-any-block-with-local-decl.md) | P1 | 调查中 | R5 taint 在含任意局部声明的 block 内失效（`shadowed.size===0` 全局闸） |
-| [BUG-928](BUG-928-r5-credentials-gate-file-level-literal-early-return.md) | P1 | 调查中 | R5 门禁文件级早退：源码无完整 `.credentials.yaml` 字面量就整文件不扫 |
-| [BUG-929](BUG-929-r5-credentials-gate-read-callee-list-too-narrow.md) | P1 | 调查中 | R5 只认 5 个 fs 读 callee：`createReadStream` / `fsp.open` 读凭据零违规 |
 | [BUG-930](BUG-930-delivery-mode-bad-quote-silently-falls-back-to-productized.md) | P1 | 调查中 | meta 标量坏引号被折成未声明：`deliveryMode` 静默回落 productized 跳过交付闸门 |
 | [BUG-931](BUG-931-attention-subagent-view-ownasks-jumpto-wrong-session-after-bug-922.md) | P1 | 调查中 | 子代理主视图：follow 跟 lead，ownAsks 却把 jumpTo 写成子代理 → 点去处理跳错会话 |
 | [BUG-932](BUG-932-hub-notice-outbox-remove-and-attempt-still-dedupkey-only.md) | P2 | 调查中 | outbox 的 remove/attempt 仍只按 dedupKey：同 key 多 hubUrl 时投递 B 成功删掉 A |
@@ -42,7 +38,7 @@
 
 | 序 | 组 | 卡 | 共同机制 / 修法 | 状态 |
 |---|---|---|---|---|
-| 1 | G1 R5 凭据门禁 | 926、927、928、929 | R5 static gate 文本启发式：符号别名 / block taint / 文件早退 / callee 名单 | 待修 |
+| 1 | G1 R5 凭据门禁 | 926、927、928、929 | R5 static gate 文本启发式：符号别名 / block taint / 文件早退 / callee 名单 | 已修 `3afdfbfd` |
 | 2 | G2 Attention 投影回咬 | 931、938、943、946 | follow 归 lead 但 ownAsks 归 sub / cwd key / pickSelfSeat 精确优先 / streamError 空态 | 待修 |
 | 3 | G3 文档判据双投影 | 930、939、940、941、942 | metaScalarField.problem / AC 编号 / layers / counts / header 锚 | 待修 |
 | 4 | G4 cultivation 边界 | 934、935 | 长度上限 / corrupt verificationHistory | 待修 |

@@ -1,13 +1,13 @@
 ---
-status: 调查中
+status: 已修
 severity: P1
 opened: 2026-12-22
 ---
 # BUG-929：R5 凭据门禁只认 5 个 fs 读函数名——`createReadStream` / `fs.promises.open` 读 `.credentials.yaml` 零违规
 
-> 严重级别：P1（重要）｜发现：2026-12-22｜状态：调查中
+> 严重级别：P1（重要）｜发现：2026-12-22｜状态：已修｜授权：用户 2026-12-22「静默自主推进，直到所有bug全部解决」
 >
-> **留痕**：（本轮用户委托只报不修；修复归档时按章程填 `Note …` / `commit <sha>` / `none — 理由`）
+> **留痕**：commit 3afdfbfd47ae78c851a46a99d3c17c8155ba94b8
 
 ## 症状
 `CREDENTIALS_FS_READ_CALLEES` 只列了 `readFileSync/readFile/readHostLocalText/readFileInsideState/readTextInside` 五个名字。`import { createReadStream } from 'node:fs'; createReadStream('/tmp/.credentials.yaml')`、`(await fsp.open('/tmp/.credentials.yaml','r'))` 都零违规（同树 control 的 `readFileSync` 报 1 条）。规则宣称「只准经 owner 的 canonical helper 读」；只要是未列举的读 API，就直接绕过「凭据单口垄断」。
@@ -38,3 +38,10 @@ pnpm exec tsx runtime/tmp/round4/lead-probe-r5-callees.ts
 
 ## 已修判定
 - 上述 `createReadStream` 与 `fsp.open` 两个负例也被报 R5；control 仍 1 条。
+
+## 修复证据
+
+- 改动面：`checks/lib/company-static-audit.ts`、`tests/tools/company-static-audit.spec.ts`
+- 红：修复前 `pnpm exec vitest run tests/tools/company-static-audit.spec.ts` → 4 failed / 30 passed——BUG-929 的 createReadStream / fsp.open fixture 0 违规
+- 绿：修后同一命令 `pnpm exec vitest run tests/tools/company-static-audit.spec.ts` → 34 passed（含 BUG-926..929 四组守卫）
+- 提交：commit 3afdfbfd47ae78c851a46a99d3c17c8155ba94b8

@@ -23,7 +23,7 @@ intent: 用户 2026-12-22「你来盘算盘算系统性的修复……set up goa
 
 | 序 | 批 | 卡 | 共同机制 / 修法 | 状态 |
 |---|---|---|---|---:|
-| 1 | G1 · R5 凭据门禁 fail-open | 926、927、928、929 | 6d18e51c 的 `no-raw-credentials-parse` 按源码名/字面量做文本启发式 → 改干净：符号级别名解析、去 file 早退、修 block shadow 闸、补全 fs 读 callee；四项共享一个判据重做 | 待修 |
+| 1 | G1 · R5 凭据门禁 fail-open | 926、927、928、929 | 6d18e51c 的 `no-raw-credentials-parse` 按源码名/字面量做文本启发式 → 改干净：符号级别名解析、去 file 早退、修 block shadow 闸、补全 fs 读 callee；四项共享一个判据重做 | 已修 `3afdfbfd` |
 | 2 | G2 · Attention 寻址与投影回咬 | 931、938、943、946 | BUG-922 的待办归属（follow 跟 lead / ownAsks 用 sub）、attention-source 缓存 key 漏 cwd、BUG-905 修的 `pickSelfSeatSession` 精确优先、`hasBoundary` 漏 streamError | 待修 |
 | 3 | G3 · 文档判据双投影 | 930、939、940、941、942 | `metaScalarField.problem` 被丢、AC 编号归属、layers 范围过滤、catalog counts 重算、`parseHeader` 行尾锚 | 待修 |
 | 4 | G4 · cultivation 边界 | 934、935 | correct/suggest 缺 500/16000 上限；corrupt `verificationHistory` 被 verify 覆盖 | 待修 |
@@ -79,4 +79,11 @@ intent: 用户 2026-12-22「你来盘算盘算系统性的修复……set up goa
 
 ## 5. 实跑记录（逐批回填）
 
-（待回填）
+### G1 · R5 凭据门禁 fail-open（已修，commit `3afdfbfd`）
+
+- 926：新增 `collectFsReadFunctionNames(sf)`（named import 的 local→源名、`const read = fs.readFileSync` 本地别名、解构别名）→ `isFsReadCall(call, localReadNames)`；别名不再盲。
+- 927：`collectScopeCredVars` 去掉两处 `shadowed.size === 0` 全局闸（参数默认值 / 变量声明照常 taint），去掉了 block 内只要有任何局部声明整块 taint 失效的洞；解构绑定也从带污点的初始化器接污点。
+- 928：删掉 `findRawCredentialsParseViolations` 的「无完整字面量就整文件 return []」；新增 `staticStringValue` 在 AST 内求值 `+` / 模板拼接；`containsCredentialsSignal` 认拼接结果；另加 credential 名的跨模块 helper 信号（`readFileSync(credentialsPath(home))` 命中）。
+- 929：`CREDENTIALS_FS_READ_CALLEES` 补 `createReadStream` / `open` / `openSync` / `read` / `readSync` / `readv` / `readvSync`。
+- 回归：`tests/tools/company-static-audit.spec.ts` 新增 BUG-926..929 四组守卫（含 control），**红 4 failed / 30 passed → 绿 34 passed**；`tests/tools/company-static-audit-edge-cases.spec.ts` 一起 50 passed；`pnpm typecheck` 通过；R5 探针 w1-probe / w1-probe2 / w1-probe3 / lead-probe-r5-callees 由红转绿；`company-static-audit scanned=261 violations=0`。
+- 备注：`pnpm lint` 的 3 个 no-unnecessary-condition 错误来自另一会话未提交的 `checks/lanes/ui-scene.entry.ts`，与本批无关（本批文件 lint 零错）。
