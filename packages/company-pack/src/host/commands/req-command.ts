@@ -12,7 +12,7 @@ import { readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { listContentSubdirs } from './delivery-command.ts'
 import { checkRequirements, isLayer, metaListField, metaScalarField, REQ_DOCS, type MotionDoc } from '../../lib/docs/requirements-check.ts'
-import { parseDeliveryMode } from '../../lib/docs/delivery-check.ts'
+import { deliveryModeScalarProblem, parseDeliveryMode } from '../../lib/docs/delivery-check.ts'
 import { RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
 import { blockedCompanyTextPair } from './blocked-text.ts'
 import { registerLocalizedCommand } from './localized-command.ts'
@@ -142,6 +142,21 @@ export function resolveProductTypeFromTexts(
   text: (zh: string, en: string) => string = zh => zh,
 ): ProductTypeResolution {
   if (contentDir === undefined) return { rules: null, id: null, source: null, error: null }
+  // BUG-930：productType 坏引号 = 已声明但非法，不静默回落 company.md 默认。
+  const motionTypeField = metaScalarField(motionMetaText, 'productType')
+  if (motionTypeField.declared && motionTypeField.problem !== null) {
+    return {
+      rules: null, id: null, source: null,
+      error: text(`meta 的 productType 标量语法错误（${motionTypeField.problem}）`, `meta productType scalar syntax error (${motionTypeField.problem})`),
+    }
+  }
+  const companyTypeField = metaScalarField(companyMdText, 'productType')
+  if (companyTypeField.declared && companyTypeField.problem !== null) {
+    return {
+      rules: null, id: null, source: null,
+      error: text(`company.md 的 productType 标量语法错误（${companyTypeField.problem}）`, `company.md productType scalar syntax error (${companyTypeField.problem})`),
+    }
+  }
   const motionType = parseProductType(motionMetaText)
   const companyType = parseProductType(companyMdText)
   const id = motionType ?? companyType
@@ -295,6 +310,13 @@ export function registerReqCommand(ctx: Context, options: ReqCommandOptions): vo
           : resolution.source === 'motion'
             ? `; motion type = ${resolution.id} (meta.md)`
             : `; motion type = ${resolution.id} (company.md default, not declared in meta)`
+        const deliveryModeProblem = deliveryModeScalarProblem(metaText)
+        if (deliveryModeProblem !== null) {
+          return {
+            kind: 'error' as const,
+            text: tr(`meta 的 deliveryMode 标量语法错误（${deliveryModeProblem}）`, `meta deliveryMode scalar syntax error (${deliveryModeProblem})`),
+          }
+        }
         const deliveryMode = parseDeliveryMode(metaText)
         if (options.contentDir !== undefined && deliveryMode !== 'productized') {
           const availableModes = availableDeliveryModes(options.contentDir)

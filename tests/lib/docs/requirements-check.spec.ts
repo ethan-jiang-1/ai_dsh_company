@@ -597,3 +597,22 @@ describe('BUG-900：layers 的空白/分号分词', () => {
     expect(r.ok).toBe(true)
   })
 })
+
+// 负例留证 2026-12-22：BUG-939 —— AC 编号父号与所在 REQ 小节不一致（AC-001-1 写在 ### REQ-002 下）旧 checkRequirements 仍 ok；补小节一致性后红。
+describe('BUG-939：AC 编号与所在 REQ 小节一致', () => {
+  it('BUG-939：AC-001-1 写在 REQ-002 小节下被 checkRequirements 判红', () => {
+    const bad = clean().map(doc => doc.rel === 'drafts/prd.md' ? { ...doc, text: doc.text.replace('AC-002-1', 'AC-001-1') } : doc)
+    const result = checkRequirements({ docs: bad })
+    expect(result.ok).toBe(false)
+    expect(result.errors.join()).toContain('REQ 小节')
+    expect(result.errors.join()).toContain('AC-001-1')
+  })
+})
+
+// 负例留证 2026-12-22：BUG-942 —— parseHeader 的闭合 --- 不锚行尾，---junk 被当合法头 → /req check 假绿。
+describe('BUG-942：parseHeader 闭合分隔符要锚行尾', () => {
+  it('BUG-942：---junk 闭合行不再被 parseHeader 接受', () => {
+    expect(parseHeader('---\nlayer: PRD\ndefinition: headings\n---junk\n# x\n')).toBeNull()
+    expect(parseHeader('---\nlayer: PRD\ndefinition: headings\n---\n# x\n')).toEqual({ layer: 'PRD', definition: 'headings' })
+  })
+})

@@ -21,7 +21,7 @@ import { resolveCompanySegments, listCompanyDraftsAt, readCompanyFileAt, verifyC
 import { findCompanyWorkspaceRoot, resolvePhysicalPath } from '../run-bundle/paths.ts'
 import { isInside } from '../fs/safe-file.ts'
 import { canonicalizeGuardToken, hasInvisibleOrBidiChars, sanitizeHostPath } from '../../lib/shared/path-sanitize.ts'
-import { parseDeliveryMode, validateDeliveryRules } from '../../lib/docs/delivery-check.ts'
+import { deliveryModeScalarProblem, parseDeliveryMode, validateDeliveryRules } from '../../lib/docs/delivery-check.ts'
 import { checkRequirements, numberingMarker, REQ_DOCS, type MotionDoc } from '../../lib/docs/requirements-check.ts'
 import { validateProductDocs } from '../../lib/docs/prd-check.ts'
 import { formatDeliveryProblems, loadDeliveryRulesForMode } from './delivery-command.ts'
@@ -336,6 +336,13 @@ export function gateToolCall(exec: GateToolCall, deps: PrdGateDeps): PreToolDeci
     }
 
     const deliveryErrors: string[] = []
+    const deliveryModeProblem = deliveryModeScalarProblem(meta.text)
+    if (deliveryModeProblem !== null) {
+      deliveryErrors.push(tr(
+        `meta 的 deliveryMode 标量语法错误（${deliveryModeProblem}）`,
+        `meta deliveryMode scalar syntax error (${deliveryModeProblem})`,
+      ))
+    }
     const mode = parseDeliveryMode(meta.text)
     if (mode !== 'productized' && deps.contentDir !== undefined) {
       const loaded = loadDeliveryRulesForMode(deps.contentDir, mode)

@@ -838,3 +838,23 @@ describe('BUG-897：archive 的 audit true 清同名 dirVeto', () => {
     expect(presentedOf(r2.ledger!, arch, 'alpha')).toBe(true)
   })
 })
+
+// 负例留证 2026-12-22：BUG-941 —— counts 是 entries 派生面却没校验；篡改后 entries 未变就永久保留假数。
+describe('BUG-941：catalog counts 按 entries 重算', () => {
+  it('BUG-941：篡改 counts 后 regenerate 返回与 entries 一致的真 counts', () => {
+    const root = workspace()
+    deliverable(root)
+    regenerateCatalog(root)
+    const path = catalogPath(root)
+    const tampered = JSON.parse(readFileSync(path, 'utf8')) as { counts: Record<string, number> }
+    tampered.counts = { total: 99, active: 99, archive: 99, unledgered: 99, presented: 99, notPresented: 99, presentUnknown: 99 }
+    writeFileSync(path, JSON.stringify(tampered, null, 2) + '\n')
+    const after = regenerateCatalog(root)
+    expect(after.catalog?.counts.total).toBe(1)
+    expect(after.catalog?.counts.active).toBe(1)
+    expect(after.catalog?.counts.total).not.toBe(99)
+    const state = readCatalogState(root)
+    expect(state.status).toBe('ok')
+    if (state.status === 'ok') expect(state.catalog.counts.total).toBe(1)
+  })
+})

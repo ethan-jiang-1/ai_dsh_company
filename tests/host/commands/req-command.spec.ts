@@ -630,3 +630,24 @@ describe('meta 字段结构感知与列表口径（BUG-374/375）', () => {
   })
 })
 
+
+// 负例留证 2026-12-22：BUG-930 —— meta 的 deliveryMode / productType 坏引号被折成未声明 → /req check 假绿或静默回落默认。
+describe('BUG-930：meta 标量坏引号不静默回落', () => {
+  it('BUG-930：deliveryMode 坏引号让 /req check 报 error', async () => {
+    const { workspace, cleanup } = fixture(['mrd.md', 'strs.md', 'prd.md'], `${META}deliveryMode: "project-services\n`)
+    try {
+      const res = await mount(workspace, { contentDir: CONTENT_DIR }).handler({ rawInput: 'check 2026-11-07-demo' })
+      expect(res.kind).toBe('error')
+      expect(res.text).toContain('deliveryMode')
+    } finally { cleanup() }
+  })
+
+  it('BUG-930：productType 坏引号让 /req check 报 error（不回落 company 默认）', async () => {
+    const { workspace, cleanup } = fixture(['mrd.md', 'strs.md', 'prd.md'], `${META}productType: "hardware-software\n`)
+    try {
+      const res = await mount(workspace, { contentDir: CONTENT_DIR }).handler({ rawInput: 'check 2026-11-07-demo' })
+      expect(res.kind).toBe('error')
+      expect(res.text).toContain('productType')
+    } finally { cleanup() }
+  })
+})

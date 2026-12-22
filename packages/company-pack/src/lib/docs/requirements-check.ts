@@ -85,6 +85,8 @@ export interface Definition {
   readonly source: readonly string[]
   readonly traces: readonly string[]
   readonly covers: readonly string[]
+  /** BUG-939：AC 定义所在 REQ 小节 id（heading / json-ledger 路径）；用于校验 AC 编号与小节一致。 */
+  readonly sectionId?: string
 }
 
 export interface TraceEdge {
@@ -155,7 +157,7 @@ export const isDefinitionForm = (value: string): value is DefinitionForm => (DEF
 /** 取 YAML 头字段（`---` 包起来）；没有头返回 null（= 不是需求文档，或漏写头）。入口先归一化平台差异（BUG-160）。 */
 export function parseHeader(text: string): { layer?: string; definition?: string } | null {
   const normalized = normalizeDocument(text)
-  const match = /^---\r?\n([\s\S]*?)\r?\n---/.exec(normalized)
+  const match = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(normalized)
   if (match === null) return null
   const fields: { layer?: string; definition?: string } = {}
   for (const line of (match[1] ?? '').split('\n')) {
@@ -250,6 +252,7 @@ function headingDefinitions(rel: string, text: string, layer: Layer): Definition
         source: [],
         traces: [],
         covers: [],
+        sectionId: heading.id,
       })
     }
   }
@@ -395,6 +398,7 @@ function jsonLedgerDefinitions(
           source: [],
           traces: [],
           covers: [],
+          sectionId: id,
         })
       }
     }
@@ -677,6 +681,20 @@ export function checkRequirements(snapshot: MotionSnapshot, options: CheckOption
     for (const target of definition.covers) edges.push({ from: definition.id, to: target, type: 'covers', rel: definition.rel, line: definition.line })
     const ac = AC_PATTERN.exec(definition.id)
     if (ac !== null) edges.push({ from: definition.id, to: `REQ-${ac[1] ?? ''}`, type: 'parent', rel: definition.rel, line: definition.line })
+  }
+
+  // BUG-939：AC 的编号父号必须与它所在的 REQ 小节一致（与 prd-check 同判据）。
+  for (const definition of definitions) {
+    if (definition.kind !== 'AC' || definition.sectionId === undefined) continue
+    const ac = AC_PATTERN.exec(definition.id)
+    if (ac === null) continue
+    const section = /^REQ-(\d{3})$/.exec(definition.sectionId)
+    if (section !== null && section[1] !== ac[1]) {
+      errors.push(text(
+        `${definition.rel}:${String(definition.line)} 的 ${definition.id} 与所在 REQ 小节 ${definition.sectionId} 不一致（应为 AC-${section[1] ?? ''}-…）`,
+        `${definition.rel}:${String(definition.line)} ${definition.id} does not match its REQ section ${definition.sectionId} (expected AC-${section[1] ?? ''}-…)`,
+      ))
+    }
   }
 
   // 悬空 + 类型/层不符。

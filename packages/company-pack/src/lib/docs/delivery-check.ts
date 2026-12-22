@@ -37,6 +37,15 @@ export interface DeliveryCheckResult {
   readonly sections: number
 }
 
+/**
+ * BUG-930：`deliveryMode` 的标量语法问题（坏引号等）是「已声明但非法」，不得当未声明回落 productized。
+ * Returns the scalar problem message, or null when the field is absent/valid.
+ */
+export function deliveryModeScalarProblem(text: string | undefined): string | null {
+  const field = metaScalarField(text, 'deliveryMode')
+  return field.declared && field.problem !== null ? field.problem : null
+}
+
 /** 读 `deliveryMode:` 行；缺省/占位符 = `'productized'`（与 `/req check`、`/delivery check` 同口径）。 */
 export function parseDeliveryMode(text: string | undefined): string {
   const field = metaScalarField(text, 'deliveryMode')

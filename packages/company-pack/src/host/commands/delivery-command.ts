@@ -16,6 +16,7 @@ import { contentMemberFile, isSafeContentId } from './content-id.ts'
 import { isPlainFileInside, readFileInsideState } from '../fs/safe-file.ts'
 import { resolveDeliverablePath } from './deliverable-path.ts'
 import {
+  deliveryModeScalarProblem,
   parseDeliveryMode,
   parseDeliveryRulesJson,
   validateDeliveryRules,
@@ -155,6 +156,16 @@ export function registerDeliveryCommand(ctx: Context, options: DeliveryCommandOp
         }
         if (metaRead.kind === 'missing') {
           return { kind: 'error' as const, text: tr(`缺 meta.md：.dsh-company/deliverables/${parsed.slug}（交付模式写在动议户口）`, `Missing meta.md: .dsh-company/deliverables/${parsed.slug} (the delivery mode lives with the motion)`) }
+        }
+        const modeProblem = deliveryModeScalarProblem(metaRead.text)
+        if (modeProblem !== null) {
+          return {
+            kind: 'error' as const,
+            text: tr(
+              `meta 的 deliveryMode 标量语法错误（${modeProblem}）`,
+              `meta deliveryMode scalar syntax error (${modeProblem})`,
+            ),
+          }
         }
         const mode = parseDeliveryMode(metaRead.text)
         if (mode === 'productized') {

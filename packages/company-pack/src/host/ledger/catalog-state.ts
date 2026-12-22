@@ -5,7 +5,7 @@
  * 拆出原因：ledger 的旧索引迁移要读 catalog，若 ledger 反向 import catalog 会成环；读取面独立成叶。
  */
 import { join } from 'node:path'
-import type { DeliverablesCatalog } from '../../lib/deliverables/deliverables-catalog.ts'
+import type { CatalogCounts, CatalogEntry, DeliverablesCatalog } from '../../lib/deliverables/deliverables-catalog.ts'
 import { RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
 import { isRecord } from '../../lib/shared/guards.ts'
 import { readCompanyFile } from '../run-bundle/company-root.ts'
@@ -13,6 +13,19 @@ import { readCompanyFile } from '../run-bundle/company-root.ts'
 export const CATALOG_REL = RUN_BUNDLE_PATHS.catalog
 
 export const catalogPath = (companyHome: string): string => join(companyHome, CATALOG_REL)
+
+/** BUG-941：counts 是 entries 的派生面——一律重算，模型改写的假 counts 不得留下。 */
+function deriveCatalogCounts(entries: readonly CatalogEntry[]): CatalogCounts {
+  return {
+    total: entries.length,
+    active: entries.filter(entry => entry.root === RUN_BUNDLE_PATHS.deliverables).length,
+    archive: entries.filter(entry => entry.root === RUN_BUNDLE_PATHS.archive).length,
+    unledgered: entries.filter(entry => !entry.ledgered).length,
+    presented: entries.filter(entry => entry.presented === true).length,
+    notPresented: entries.filter(entry => entry.presented === false).length,
+    presentUnknown: entries.filter(entry => entry.presented === null).length,
+  }
+}
 
 export type CatalogReadState =
   | { readonly status: 'ok'; readonly catalog: DeliverablesCatalog }
@@ -55,8 +68,8 @@ export function readCatalogState(companyHome: string): CatalogReadState {
       if (file.kind === 'text') return entry
       return { ...entry, presented: null }
     })
-    const normalized = checked.some((entry, index) => entry !== entries[index])
-    return { status: 'ok', catalog: normalized ? { ...catalog, entries: checked } : catalog }
+    // BUG-941：counts 永不信任盘上值，按 entries 重算（篡改的 99 立即被覆盖）。
+    return { status: 'ok', catalog: { ...catalog, entries: checked, counts: deriveCatalogCounts(checked) } }
   } catch (error) {
     return { status: 'corrupt', error: (error as Error).message }
   }

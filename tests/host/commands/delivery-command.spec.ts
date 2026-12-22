@@ -512,3 +512,17 @@ describe('BUG-660：交付物形状错误回执不泄漏主机绝对路径', () 
     }
   })
 })
+
+// 负例留证 2026-12-22：BUG-930 —— deliveryMode 坏引号被折成未声明 → parseDeliveryMode 回落 productized，/delivery check 假 success。
+describe('BUG-930：deliveryMode 标量语法错误不回落 productized', () => {
+  it('BUG-930：deliveryMode 坏引号让 /delivery check 报 error 而不是 productized success', async () => {
+    const { workspace, cleanup } = fixture('"project-services')
+    try {
+      const res = await mount(workspace).handler({ rawInput: `check ${SLUG}` })
+      expect(res.kind).toBe('error')
+      expect(res.text).toContain('deliveryMode')
+    } finally {
+      cleanup()
+    }
+  })
+})
