@@ -1,11 +1,63 @@
 # fixed_bugs/ · 已修复缺陷卡（L0 热池）
 
-从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 81 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
+从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 133 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
 
 ## L0 热池清单（按编号倒序）
 
 | BUG | 状态 | opened | 标题 |
 |---|---|---|---|
+| [BUG-996](BUG-996-presented-ledger-legacy-slug-wipe-and-bug887-regression.md) | 已修 | 2026-12-22 | BUG-996：presented-ledger 清空旧 slugs 延续且归档审计删除共享 dirVeto 反转 BUG-887 |
+| [BUG-998](BUG-998-release-ready-unguarded-json-and-accounting-parse-bugs.md) | 已修 | 2026-12-22 | BUG-998：release-ready 裸 JSON.parse 崩；board-decision/signoff/rotate-seats 解析误判 |
+| [BUG-988](BUG-988-client-error-relay-null-send-drops-entry.md) | 已修 | 2026-12-22 | BUG-988：createErrorRelay 在 options.send 返回 null 时先 shift 丢条再抛 TypeError |
+| [BUG-989](BUG-989-client-instance-guard-crashes-on-json-null.md) | 已修 | 2026-12-22 | BUG-989：instance-guard shouldWarn 对合法 JSON "null" 抛 TypeError 阻断启动 |
+| [BUG-990](BUG-990-client-startup-store-leak-and-truncated-eof-misdiag.md) | 已修 | 2026-12-22 | BUG-990：startupStore reset(scope) 泄漏 lastFace；startupFaceFrom 将截断误诊为 corrupt |
+| [BUG-978](BUG-978-compliance-guard-vp-eng-self-impersonation-alias-bypass.md) | 已修 | 2026-12-22 | BUG-978：vp-eng 防冒充守卫仅比对 vp-eng/vpeng，可通过别名/标点/前缀绕过 |
+| [BUG-979](BUG-979-org-roster-three-col-table-drops-vacancy-and-kills-healthy-seat.md) | 已修 | 2026-12-22 | BUG-979：parseOrgRosterDirectReports 漏识别 3+ 列标准表头保留空缺，且第 2 列误杀健康席位 |
+| [BUG-980](BUG-980-pulse-marks-failed-subagent-retry-as-done.md) | 已修 | 2026-12-22 | BUG-980：companySessionPulse 将 attempts>=1 的失败 subagent_retry 记为 status: done |
+| [BUG-981](BUG-981-pulse-promotes-fg-workflow-to-immortal-bgwf.md) | 已修 | 2026-12-22 | BUG-981：并发后台工作流时前台 workflow 被误升为永不清理的 bgwf:* 并阻塞后续注册 |
+| [BUG-982](BUG-982-pulse-approval-signoff-count-and-orphan-workflow-children.md) | 已修 | 2026-12-22 | BUG-982：pulse approval/asked 重复与拒绝仍计 signoffCount，且 turn/end 遗留孤儿 workflowChildren |
+| [BUG-983](BUG-983-workflow-runs-missing-tool-name-and-aborted-as-lost.md) | 已修 | 2026-12-22 | BUG-983：workflowRunRows 未校验 name===workflow、回退失败调用且将 aborted 报 lost |
+| [BUG-984](BUG-984-duty-tool-guard-disposer-leak-and-delegation-tree-drift.md) | 已修 | 2026-12-22 | BUG-984：registerDutyToolGuard 丢弃 disposer 且空工作区退回 cwd；delegation-tree 漏 parentSessionId |
+| [BUG-969](BUG-969-hub-store-recover-claimed-kills-live-worker-swallows-answer.md) | 已修 | 2026-12-22 | BUG-969：HubStore.recoverClaimed 无 fencing 误杀活 worker 租约，且 postResult 以 HTTP 200 吞掉真答复 |
+| [BUG-970](BUG-970-hub-notice-outbox-negative-attempts-zero-backoff.md) | 已修 | 2026-12-22 | BUG-970：hub-notice-outbox 放行负 attempts 致退避归零与绕过上限，且满 100 静默丢最旧通知 |
+| [BUG-971](BUG-971-collaboration-inbox-failed-not-settled-and-corrupt-seq-zero.md) | 已修 | 2026-12-22 | BUG-971：collaboration-inbox 驱逐逻辑漏判 failed 为终态，且坏 lastNoticeSeq 静默折 0 |
+| [BUG-972](BUG-972-duty-owner-answer-stale-lasttext-misroutes-reply.md) | 已修 | 2026-12-22 | BUG-972：ownerTextFallbackOrigin 切换新 company-consult 未清旧 lastText，致本人答复错路由 |
+| [BUG-973](BUG-973-duty-shell-abort-races-deadlock-and-mutates-generation.md) | 已修 | 2026-12-22 | BUG-973：duty-shell 存在唤醒后 abort 死锁、threadTails 排队 abort 挂起及误调 plan() |
+| [BUG-974](BUG-974-notice-router-suggestion-writes-before-dedup-and-consultid-mismatch.md) | 已修 | 2026-12-22 | BUG-974：notice-router 先写培养记录再写去重水位，且空白 consultId 不回退 parentId 丢答复 |
+| [BUG-975](BUG-975-collaboration-inbox-pending-owner-answers-evicted-past-watermark.md) | 已修 | 2026-12-22 | BUG-975：pendingOwnerAnswers 满 50 被静默驱逐，而 lastNoticeSeq 已越过造成答复永久丢失 |
+| [BUG-976](BUG-976-provider-consult-hub-ignores-acked-ok-false-and-long-poll-timeout.md) | 已修 | 2026-12-22 | BUG-976：provider.consultHub 忽略 acked 下的 ok:false 误判 completed，且长轮询缺单次超时 |
+| [BUG-977](BUG-977-hub-duty-handle-consult-dangles-on-throw-and-gen-book-step-one.md) | 已修 | 2026-12-22 | BUG-977：hub-duty handleConsult 抛错/回传失败后悬空 10m 循环重跑；DutyGenerationBook 仅 +1 |
+| [BUG-963](BUG-963-hub-docs-persist-baselines-swallows-write-false.md) | 已修 | 2026-12-22 | BUG-963：hub-docs persistSyncedBaselines 吞掉 writeTextInside===false 并永久锁死 lastSerialized |
+| [BUG-964](BUG-964-hub-docs-local-delete-treats-unsafe-as-deleted.md) | 已修 | 2026-12-22 | BUG-964：hub-docs 本地删除将 unsafe（symlink / EACCES）误判为已删，向 Hub 推送墓碑抹除共享文档 |
+| [BUG-965](BUG-965-hub-docs-dual-root-concurrent-edit-lost-update.md) | 已修 | 2026-12-22 | BUG-965：hub-docs 双根并发修改静默覆盖较旧根的未同步改动且无冲突告警 |
+| [BUG-966](BUG-966-hub-docs-tombstone-clock-skew-resurrection.md) | 已修 | 2026-12-22 | BUG-966：hub-docs 无基线墓碑判定混用本机 mtimeMs 与 Hub updatedAt+5s，时钟偏移致墓碑复活或误删 |
+| [BUG-967](BUG-967-hub-docs-get-text-discards-version-sha.md) | 已修 | 2026-12-22 | BUG-967：hub-docs getHubDocText 丢弃拉取到的 version 与 sha256，写出与文件内容失配的基线 |
+| [BUG-968](BUG-968-hub-docs-local-delete-sets-baseline-before-remove.md) | 已修 | 2026-12-22 | BUG-968：hub-docs 本地删除在 removeProjection 前写入 deleted:true 且忽略失败，致墓碑复活 |
+| [BUG-956](BUG-956-cultivation-clip-coaching-scene-splits-surrogate-urierror.md) | 已修 | 2026-12-22 | BUG-956：clipCoachingScene 劈裂 UTF-16 代理对，致 enact/correct/suggest 抛 URIError |
+| [BUG-957](BUG-957-cultivation-context-builders-violate-token-limits.md) | 已修 | 2026-12-22 | BUG-957：培养上下文引用构建器未裁剪/清洗 label 与 role，触发 encodeContextToken 拒收 |
+| [BUG-958](BUG-958-cultivation-compose-submit-freezes-pending-on-throw.md) | 已修 | 2026-12-22 | BUG-958：CultivationCompose.submit 将 setPending(false) 放在 finally 外且无 catch，异常后永久冻结 |
+| [BUG-959](BUG-959-cultivation-open-context-no-catch-race-and-scope-leak.md) | 已修 | 2026-12-22 | BUG-959：useCultivationBoard.openContextOf 缺 try/catch、缺作用域守卫且单槽状态互覆 |
+| [BUG-960](BUG-960-cultivation-client-missing-16k-body-limit-check.md) | 已修 | 2026-12-22 | BUG-960：客户端命令构建器漏校验 Host 的 16000 字 body 上限且本/远端拼接不对称 |
+| [BUG-961](BUG-961-cultivation-command-roundtrip-id-cr-and-context-smuggling.md) | 已修 | 2026-12-22 | BUG-961：isSafeRecordId 允许空格与 --、rejectLine 保留裸 \r、--context= 可参数走私 |
+| [BUG-962](BUG-962-cultivation-feedback-stuck-null-and-dup-history.md) | 已修 | 2026-12-22 | BUG-962：useCultivationFeedback 首流失败永久卡死 loading 且重连 history 重复追加 |
+| [BUG-947](BUG-947-cultivation-read-records-swallows-eacces.md) | 已修 | 2026-12-22 | BUG-947：readRecordsFrom 吞掉 readdirSync 的 EACCES，击穿 BUG-090 孤儿撤销保护 |
+| [BUG-948](BUG-948-cultivation-recover-pending-revoke-clears-journal-on-missing-record.md) | 已修 | 2026-12-22 | BUG-948：recoverPendingRevoke 在记录缺失时静默清掉恢复日志并报告 completed |
+| [BUG-949](BUG-949-cultivation-read-session-context-skips-parent-check-without-parent-id.md) | 已修 | 2026-12-22 | BUG-949：readSessionContext 省略 parentSessionId 时跳过子会话归属与 origin 校验 |
+| [BUG-950](BUG-950-cultivation-read-deliverable-context-symlink-bypass.md) | 已修 | 2026-12-22 | BUG-950：readDeliverableContext 裸用 readFileSync 读 catalog.json，symlink 可读仓外 JSON |
+| [BUG-951](BUG-951-cultivation-assert-residency-indexof-and-mkdir-side-effect.md) | 已修 | 2026-12-22 | BUG-951：assertCompanyResidency 用 indexOf 误截根且在空盘 purgeArchive 等无操作路径建目录 |
+| [BUG-952](BUG-952-cultivation-context-roundtrip-negative-turn-self-corrupt.md) | 已修 | 2026-12-22 | BUG-952：培养 contexts 写读往返自相矛盾：pickSessionTurn 放行负 turn，落盘后被判损坏 |
+| [BUG-953](BUG-953-cultivation-enact-catch-deletes-record-without-cas.md) | 已修 | 2026-12-22 | BUG-953：commandEnact 外层 catch 无 CAS 校验即删除新建记录 |
+| [BUG-954](BUG-954-cultivation-duty-correct-hub-dedupkey-truncates-64.md) | 已修 | 2026-12-22 | BUG-954：commandDutyCorrect 的 Hub dedupKey 截断 text.slice(0, 64)，同前缀纠偏被静默丢弃 |
+| [BUG-955](BUG-955-cultivation-timelabel-and-feedback-nan-unguarded.md) | 已修 | 2026-12-22 | BUG-955：timeLabel(NaN) 输出 NaN 时间串，feedbackItems 接收 NaN/Infinity 破坏排序 |
+| [BUG-985](BUG-985-client-prototype-in-lookup-role-and-signoff-guards.md) | 已修 | 2026-12-22 | BUG-985：SignoffToolView 与 6 处角色白名单用 in 查普通对象，原型链键绕过守卫 |
+| [BUG-986](BUG-986-client-prototype-bracket-lookup-catalog-and-ledger.md) | 已修 | 2026-12-22 | BUG-986：deliverables-index 与 LedgerTab 对不可信字段直接用普通对象下标查找命中原型函数 |
+| [BUG-987](BUG-987-client-motion-address-accepts-dotdot-and-backslash.md) | 已修 | 2026-12-22 | BUG-987：parseCompanyMotionAddress 放行 ..、. 与反斜杠，致 loadMotionFrame 越界探测 .dsh-company/ |
+| [BUG-997](BUG-997-fs-case-folding-mismatch-and-sanitize-host-path-leak.md) | 已修 | 2026-12-22 | BUG-997：isInside/hostOwnedWorkspaceWrite 大小写策略分裂及 sanitizeHostPath 漏小写 /users/ |
+| [BUG-991](BUG-991-validate-company-home-omits-authority-subdirs.md) | 已修 | 2026-12-22 | BUG-991：validateCompanyHome 遗漏 profiles/skills/attachments/duty-workspace 等权威子目录 |
+| [BUG-992](BUG-992-ci-security-gates-runner-fail-open-on-exit-1.md) | 已修 | 2026-12-22 | BUG-992：ci-security-gates/run-gates.ts 在子门禁异常退出（如 exit 1）时静默 exit 0 PASS |
+| [BUG-993](BUG-993-g-b1-artifact-manifest-overrides-register-net-and-ignores-malformed.md) | 已修 | 2026-12-22 | BUG-993：g-b1-artifact 允许不可信 manifest.net 覆盖 register.jsonl 且忽略损坏行 PASS |
+| [BUG-994](BUG-994-g-a2-secret-scan-empty-tracked-list-vacuum-pass.md) | 已修 | 2026-12-22 | BUG-994：g-a2-secret-scan 空 --tracked-list 配合 --tracked-only 真空 PASS |
+| [BUG-995](BUG-995-fix-evidence-node-eval-flag-and-rel-path-bypass.md) | 已修 | 2026-12-22 | BUG-995：fix-evidence 未拦截 node --eval="..." 与 ./ 未归一化路径 |
 | [BUG-945](BUG-945-filesystem-isinside-treats-dotdot-prefixed-names-as-outside.md) | 已修 | 2026-12-22 | BUG-945：`isInside` 用 `rel.startsWith('..')` 判界外，把工作区内合法 `..notes.md` / `..data/` 判成越界，读、写、删、围栏全拒 |
 | [BUG-944](BUG-944-migrate-team-apply-reports-copied-when-destination-exists.md) | 已修 | 2026-12-22 | BUG-944：`migrate-team --apply` 在目标已存在（未给 --force）时仍报「applied N actions」/返回 `copied=N`，实际 0 个文件被拷 |
 | [BUG-933](BUG-933-duty-shell-queued-consult-abort-not-observed.md) | 已修 | 2026-12-22 | BUG-933：`DutyShell` 排队中的 consult 被 abort 后仍排到队头才返回——最长等一整个 30min 值班回合 |

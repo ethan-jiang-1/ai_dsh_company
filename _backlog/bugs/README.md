@@ -2,7 +2,7 @@
 
 当场修掉的不建卡——**仅限非材料性**（判据唯一家 = [章程](../README.md)「缺陷的通道」；材料性修复要请示授权并报留痕）。建卡表示发现时决定这次不修。一文件一张 `BUG-<NNN+>-<slug>.md`（满 1000 自动升 4 位，历史 `001–999` 保持 3 位），新卡与索引行同次新增。同一轮有多张卡（哪怕两张），先按根因聚类并写批次计划（组 / 卡 / 共同根因 / 顺序 / 证据）再逐卡修——逐症状打补丁会把同一根因修三遍；**批次是本轮选择一起修的子集，不是所有活跃卡**。**修复流程 = [诊断与修复缺陷](../methods/bug-fix.md)**；本文件管编号、清单、模板与流水，不重复方法正文。
 
-**下一个缺陷号**：Next BUG ID = 947；已分配 BUG-001..716、BUG-754..946（717–753 历史预留、尚未建卡）。历史 `BUG-001..999` 保持 3 位不重命名，满 1000 起自然升 4 位 `BUG-1000+`（全仓门禁与排序按数值兼容 3+ 位）。本目录、[已修缺陷](../_archive/fixed_bugs/README.md)、[待修缺陷](../_archive/suspended_bugs/README.md) 与 L1 [冷账](../_archive/ledger.json) `watermark.maxPrunedBugId` 一起算，取最大号加一（单调不复用已剪枝旧号）；编号在本文件维护并由 `backlog-liveness` 自动校对水位，Agent 直接读本行即可，无需打开 `ledger.json`。
+**下一个缺陷号**：Next BUG ID = 999；已分配 BUG-001..716、BUG-754..998（717–753 历史预留、尚未建卡）。历史 `BUG-001..999` 保持 3 位不重命名，满 1000 起自然升 4 位 `BUG-1000+`（全仓门禁与排序按数值兼容 3+ 位）。本目录、[已修缺陷](../_archive/fixed_bugs/README.md)、[待修缺陷](../_archive/suspended_bugs/README.md) 与 L1 [冷账](../_archive/ledger.json) `watermark.maxPrunedBugId` 一起算，取最大号加一（单调不复用已剪枝旧号）；编号在本文件维护并由 `backlog-liveness` 自动校对水位，Agent 直接读本行即可，无需打开 `ledger.json`。
 
 修好 `git mv` 到 [fixed_bugs](../_archive/fixed_bugs/README.md)，查明未修到 [suspended_bugs](../_archive/suspended_bugs/README.md)；挂起不是修好。保留文件名与讨论正文，frontmatter 的 `status` 分别改成 `已修` / `待修`，状态行补修复或未修原因，卡顶补 `留痕：` 行，修相对链接并更新两边清单。 **已修卡还必须有 `## 修复证据`（改动面 / 红 / 绿 / 提交）；只翻状态 + `git mv`、仓库一行没变 = `fix-evidence` 门禁红（判据 = [章程](../README.md)「缺陷的通道」）。**
 
@@ -11,37 +11,13 @@
 | 缺陷卡 | 严重级 | 状态 | 一句话 |
 |---|---|---|---|
 
-> 第四轮（2026-12-22，用户委托只报不修）新立 21 张 BUG-926..946（6 P1 + 15 P2）：见 [bug-hunt-round4 研究计划与实跑记录](../research/bug-hunt-round4/2026-12-22-round4-bug-hunt-plan.md)。
+> 第五轮（2026-12-22，RE-51/RE-31 驱动只报不修）新立 52 张 BUG-947..998（3 P0 + 37 P1 + 12 P2）：见 [bug-hunt-round5 研究计划](../research/bug-hunt-round5/2026-12-22-round5-bug-hunt-plan.md)。
 >
 > 本页仅登记活跃缺陷卡、单调编号水位与建卡模板（受 `doc-budget` 活跃索引上限约束）；已修与撤回缺陷清单见 [`_archive/fixed_bugs/`](../_archive/fixed_bugs/README.md)，挂起缺陷见 [`_archive/suspended_bugs/`](../_archive/suspended_bugs/README.md)，历史批次记录与已剪枝 L2 原文按需运行 `pnpm backlog:history -- BUG-NNN+`。
 
-## 第四轮修复交接（2026-12-22，用户已授权全部）
+## 历史修复交接
 
-> 批次表 = 修法的唯一记录；每卡仍是每 bug 的合同。计划与实跑记录 = [第四轮修复计划](../research/bug-hunt-round4/2026-12-22-round4-fix-plan.md)。
-
-| 序 | 组 | 卡 | 共同机制 / 修法 | 状态 |
-|---|---|---|---|---|
-| 1 | G1 R5 凭据门禁 | 926、927、928、929 | R5 static gate 文本启发式：符号别名 / block taint / 文件早退 / callee 名单 | 已修 `3afdfbfd` |
-| 2 | G2 Attention 投影回咬 | 931、938、943、946 | follow 归 lead 但 ownAsks 归 sub / cwd key / pickSelfSeat 精确优先 / streamError 空态 | 已修 `9455f4f3` |
-| 3 | G3 文档判据双投影 | 930、939、941、942（940 复核撤回） | metaScalarField.problem / AC 编号 / counts / header 锚 | 已修 `7a2dd0cf` |
-| 4 | G4 cultivation 边界 | 934、935 | 长度上限 / corrupt verificationHistory | 已修 `5d3ed136` |
-| 5 | G5 delegation 状态 | 936、937 | subagent_retry 误计 / org 短职责格 | 已修 `dd87503f` |
-| 6 | G6 hub outbox / duty 队列 | 932、933 | BUG-908/916 同类残留 | 已修 `0f098b55` |
-| 7 | G7 tools / fs 边界 | 944、945 | migrate-team copied / isInside `..foo` | 已修 `adb94b1b` |
-
-## 第三轮修复交接（2026-12-21，用户已授权全部）
-
-> 批次表 = 修法的唯一记录；每卡仍是每 bug 的合同。计划与实跑记录 = [第三轮修复计划](../research/bug-hunt-round3/2026-12-21-round3-fix-plan.md)。
-
-| 序 | 组 | 卡 | 共同机制 / 修法 | 状态 |
-|---|---|---|---|---|
-| 1 | G1 门禁与扫描盲区 | 909、910、911、923、925 | 五个 gate 判据 fail-open | 待修 |
-| 2 | G2 文档判据双投影 | 900、901、902、914、915 | docs 三检查器的分词/引号/枚举/null/路径 | 待修 |
-| 3 | G3 写闸 / 落点 / 凭据 | 918、919、920、924、907 | workspace 落点、restore 漏闸、凭据 parse、duty 落点、stale lock | 待修 |
-| 4 | G4 ledger / inbox / outbox | 897、903、908 | veto 清理、字节预算漏桶、outbox dedupKey | 待修 |
-| 5 | G5 client 投影 / 四桶 / 注意力 | 898、899、904、905、906、922 | merge、hasMore、needs-owner 去重、cwd、blank mainView、jumpTo | 待修 |
-| 6 | G6 hub / duty 协议 | 916、917、921 | abort 先判、wait 终态、provider timeout 对齐 | 待修 |
-| 7 | G7 生命周期 / 上下文 | 912、913 | watcher forget、祖先归档链 | 待修 |
+> 第三/四轮已全部收口归档，批次表见 [round3](../research/bug-hunt-round3/2026-12-21-round3-fix-plan.md) · [round4](../research/bug-hunt-round4/2026-12-22-round4-fix-plan.md)。
 
 ## frontmatter 与模板
 
