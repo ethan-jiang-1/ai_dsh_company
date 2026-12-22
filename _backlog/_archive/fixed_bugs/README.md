@@ -1,11 +1,13 @@
 # fixed_bugs/ · 已修复缺陷卡（L0 热池）
 
-从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 77 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
+从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 79 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
 
 ## L0 热池清单（按编号倒序）
 
 | BUG | 状态 | opened | 标题 |
 |---|---|---|---|
+| [BUG-933](BUG-933-duty-shell-queued-consult-abort-not-observed.md) | 已修 | 2026-12-22 | BUG-933：`DutyShell` 排队中的 consult 被 abort 后仍排到队头才返回——最长等一整个 30min 值班回合 |
+| [BUG-932](BUG-932-hub-notice-outbox-remove-and-attempt-still-dedupkey-only.md) | 已修 | 2026-12-22 | BUG-932：outbox 的 `removeHubNotice`/`recordHubNoticeAttempt` 只按 dedupKey：BUG-908 后同 key 可多 hubUrl 共存，给 hub B 投递成功会静默删掉 hub A 的待投条目 |
 | [BUG-937](BUG-937-org-roster-short-responsibility-cell-misread-as-vacancy.md) | 已修 | 2026-12-22 | BUG-937：org.md 无 Status 列时，≤24 字的短职责格被当状态格——`Hiring and finance` 让在编 CFO 判空缺、具名委派被误拒 |
 | [BUG-936](BUG-936-pulse-counts-subagent-retry-depth-exceeded-as-delegation.md) | 已修 | 2026-12-22 | BUG-936：`subagent_retry` 的 depth-exceeded（attempts:0，未起任何 child）被 companySessionPulse 记为一次成功委派，并造出以 callId 为 id 的假席位 |
 | [BUG-935](BUG-935-cultivation-verify-overwrites-corrupt-verification-history.md) | 已修 | 2026-12-22 | BUG-935：`/cultivation verify` 在 `verificationHistory` 判 corrupt（解析成空数组）后照常回填——旧历史静默覆盖、损坏告警消失 |

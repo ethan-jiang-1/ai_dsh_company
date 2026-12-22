@@ -7,8 +7,8 @@
 
 | 指标 | 数量 |
 |---|---|
-| 已修卡 | 891 |
-| 有具名守卫 | 786 |
+| 已修卡 | 893 |
+| 有具名守卫 | 788 |
 | 无具名守卫 | 105 |
 | 覆盖率 | 88.2% |
 
@@ -38,9 +38,9 @@
 | tests/host/hub/hub-server.spec.ts | 12 | 765、767、768、769、770、771、772、804、805、821、855、917 |
 | tests/host/commands/deliverables-command.spec.ts | 11 | 058、465、477、552、654、656、677、781、782、794、826 |
 | tests/host/commands/req-command.spec.ts | 11 | 057、058、060、343、374、420、513、543、661、685、930 |
+| tests/host/company-node/hub-duty.spec.ts | 11 | 763、777、791、793、820、821、858、883、894、908、932 |
 | tests/client/contract/attention-history.spec.ts | 10 | 292、304、323、332、450、458、473、540、621、624 |
 | tests/host/company-node/hub-docs.spec.ts | 10 | 773、774、789、796、811、818、840、841、869、870 |
-| tests/host/company-node/hub-duty.spec.ts | 10 | 763、777、791、793、820、821、858、883、894、908 |
 | tests/repo/structure/dev-entry-guards.spec.ts | 10 | 283、284、285、287、289、531、537、538、539、580 |
 | tests/client/startup/strategy-panel.spec.ts | 9 | 297、301、394、419、439、451、564、582、628 |
 | tests/client/wiring/attention-source.spec.ts | 9 | 404、438、450、455、535、563、621、812、938 |
@@ -122,6 +122,7 @@
 | tests/client/wiring/session-archive-fallback.spec.ts | 3 | 573、620、690 |
 | tests/host/commands/signoff-file.spec.ts | 3 | 780、817、843 |
 | tests/host/commands/signoff-language.spec.ts | 3 | 367、389、514 |
+| tests/host/company-node/duty-shell.spec.ts | 3 | 823、916、933 |
 | tests/host/company-node/owner-answer-relay.spec.ts | 3 | 788、807、823 |
 | tests/host/company-node/provider.spec.ts | 3 | 820、861、921 |
 | tests/host/cultivation/cultivation-context.spec.ts | 3 | 405、498、499 |
@@ -158,7 +159,6 @@
 | tests/client/wiring/dock-tab-strip-in-view.spec.ts | 2 | 569、589 |
 | tests/client/wiring/error-ring.spec.ts | 2 | 363、401 |
 | tests/client/wiring/new-session-focus-return.spec.ts | 2 | 572、606 |
-| tests/host/company-node/duty-shell.spec.ts | 2 | 823、916 |
 | tests/host/contract/file-shape-agreement.spec.ts | 2 | 156、170 |
 | tests/host/contract/tool-pipeline-testkit.spec.ts | 2 | 688、715 |
 | tests/host/cultivation/cultivation-command-edges.spec.ts | 2 | 934、935 |
@@ -1162,6 +1162,8 @@
 | 929 | 2026-12-22 | tests/tools/company-static-audit.spec.ts |
 | 930 | 2026-12-22 | tests/host/commands/delivery-command.spec.ts；tests/host/commands/req-command.spec.ts |
 | 931 | 2026-12-22 | tests/client/tabs/attention-tab.spec.ts |
+| 932 | 2026-12-22 | tests/host/company-node/hub-duty.spec.ts |
+| 933 | 2026-12-22 | tests/host/company-node/duty-shell.spec.ts |
 | 934 | 2026-12-22 | tests/host/cultivation/cultivation-command-edges.spec.ts |
 | 935 | 2026-12-22 | tests/host/cultivation/cultivation-command-edges.spec.ts |
 | 936 | 2026-12-22 | tests/host/delegation/company-session-pulse.spec.ts |

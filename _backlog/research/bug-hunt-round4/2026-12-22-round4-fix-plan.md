@@ -28,7 +28,7 @@ intent: 用户 2026-12-22「你来盘算盘算系统性的修复……set up goa
 | 3 | G3 · 文档判据双投影 | 930、939、941、942（940 复核撤回） | `metaScalarField.problem` 被丢、AC 编号归属、catalog counts 重算、`parseHeader` 行尾锚 | 已修 `7a2dd0cf` |
 | 4 | G4 · cultivation 边界 | 934、935 | correct/suggest 缺 500/16000 上限；corrupt `verificationHistory` 被 verify 覆盖 | 已修 `5d3ed136` |
 | 5 | G5 · delegation pulse / roster | 936、937 | `subagent_retry` 的 depth-exceeded 结构化返回被二次计为委派；org.md 短职责格误当状态格 | 已修 `dd87503f` |
-| 6 | G6 · hub outbox / duty 队列 | 932、933 | BUG-908/916 的「同类排查已点名、未修」残留：removeHubNotice/recordHubNoticeAttempt 只按 dedupKey；排队等待不看 signal | 待修 |
+| 6 | G6 · hub outbox / duty 队列 | 932、933 | BUG-908/916 的「同类排查已点名、未修」残留：removeHubNotice/recordHubNoticeAttempt 只按 dedupKey；排队等待不看 signal | 已修 `0f098b55` |
 | 7 | G7 · tools / fs 边界 | 944、945 | migrate-team `copied` 回执与实际拷贝不符；`isInside` 的 `startsWith('..')` 误杀界内 `..foo` | 待修 |
 
 > 备注：G1 全是 P1；G2 的 931 是 P1 余 3 P2；G3 的 930 是 P1 余 4 P2。每卡 severity 以卡 frontmatter 为准（6 P1 + 15 P2）。
@@ -118,3 +118,9 @@ intent: 用户 2026-12-22「你来盘算盘算系统性的修复……set up goa
 - 936：`session-events.ts` 新增 `subagentRetryAttempts`（从 tool/result 的 JSON 文本读 `attempts`/`childIds`）；`company-session-pulse.ts` 判定 `attempts===0 && pendingMeta.toolName==='subagent_retry'` 时不增 `delegationCount`、不造 callId 假席位（正常 subagent/spawn 的计数不变）。
 - 937：`compliance-guards.ts` 删掉「无 Status 列就把 ≤24 字短格当状态格」的判据——改为只有**整格**是空缺/零计数状态文本才认（含括号式 `(0人)`、裸 `0`），列表项看角色后的状态段（`CFO: owns hiring` 不再因 hiring 误判）。`layers` 等其它语义不动。
 - 验证：**红 3 failed / 53 passed → 绿 56 passed**（`pnpm exec vitest run tests/host/delegation/compliance-guards.spec.ts tests/host/delegation/company-session-pulse.spec.ts`）；`pnpm typecheck` 通过。
+
+### G6 · hub outbox / duty 队列（已修，commit `0f098b55`）
+
+- 932：`removeHubNotice(workspace, dedupKey, hubUrl?)` / `recordHubNoticeAttempt(..., nowMs, hubUrl?)` 加 hubUrl 维度（与 enqueue 同键）；`hub-duty.ts` 三处调用传 `entry.hubUrl`；不传 hubUrl 时保留旧行为。同 key 双 hub：B 投递成功/记次只影响 B，A 保留。
+- 933：`DutyShell.enqueue(key, task, signal?)` / `acquireSlot(signal?)` 的 threadTails 等待与槽位等待可被 abort 取消（排队 abort → 立即 `failure: aborted`，不 ensure、不等队头）；`consult` catch 把排队 abort 映为 aborted reply。槽位等待者在 abort 时自摘 `slots`，不会 double release。
+- 验证：**红 2 failed / 27 passed → 绿 29 passed**（`pnpm exec vitest run tests/host/company-node/hub-duty.spec.ts tests/host/company-node/duty-shell.spec.ts`）；`pnpm typecheck` 通过。

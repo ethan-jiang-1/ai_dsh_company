@@ -1,13 +1,13 @@
 ---
-status: 调查中
+status: 已修
 severity: P2
 opened: 2026-12-22
 ---
 # BUG-933：`DutyShell` 排队中的 consult 被 abort 后仍排到队头才返回——最长等一整个 30min 值班回合
 
-> 严重级别：P2（次要）｜发现：2026-12-22｜状态：调查中
+> 严重级别：P2（次要）｜发现：2026-12-22｜状态：已修｜授权：用户 2026-12-22「静默自主推进，直到所有bug全部解决」
 >
-> **留痕**：（本轮用户委托只报不修；修复归档时按章程填 `Note …` / `commit <sha>` / `none — 理由`）
+> **留痕**：commit 0f098b55e0995dc16bdf6254befcf4cd588764c7
 
 ## 症状
 hub duty worker 收到 cancel 会 `localAbort.abort()`；若这条 consult 还在 `threadTails` / `maxConcurrent` 队列里等，`consult()` 的 Promise 不会立即以 aborted settle，而是等前序任务结束、`acquireSlot()` 拿到槽、进入 `deliver` 才在 `:162` 检查 abort。前序回合是 30 分钟预算（hub 模式）时，被取消的 consult 占着 `inFlightConsults` / `inFlightControllers` 最多 30min。取消语义被延后（不是双跑：最终仍返回 aborted）。
@@ -40,3 +40,10 @@ first: timeout | second: aborted | ensures: 1
 
 ## 已修判定
 - 排队中的 consult 在 signal abort 后（例如 ≤50ms）以 aborted settle，不等前序回合结束；前序不受影响。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/host/company-node/duty-shell.ts`、`tests/host/company-node/duty-shell.spec.ts`
+- 红：临时回退本批源码后 `pnpm exec vitest run tests/host/company-node/hub-duty.spec.ts tests/host/company-node/duty-shell.spec.ts` → 2 failed / 27 passed（BUG-933 断言红）
+- 绿：接回后 `pnpm exec vitest run tests/host/company-node/hub-duty.spec.ts tests/host/company-node/duty-shell.spec.ts` → 29 passed
+- 提交：commit 0f098b55e0995dc16bdf6254befcf4cd588764c7

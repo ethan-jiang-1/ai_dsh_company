@@ -10,8 +10,6 @@
 
 | 缺陷卡 | 严重级 | 状态 | 一句话 |
 |---|---|---|---|
-| [BUG-932](BUG-932-hub-notice-outbox-remove-and-attempt-still-dedupkey-only.md) | P2 | 调查中 | outbox 的 remove/attempt 仍只按 dedupKey：同 key 多 hubUrl 时投递 B 成功删掉 A |
-| [BUG-933](BUG-933-duty-shell-queued-consult-abort-not-observed.md) | P2 | 调查中 | DutyShell 排队中的 consult 被 abort 后仍等队头（最长 30min） |
 | [BUG-944](BUG-944-migrate-team-apply-reports-copied-when-destination-exists.md) | P2 | 调查中 | `migrate-team --apply` 目标已存在仍报 applied N；实际 0 个文件被拷 |
 | [BUG-945](BUG-945-filesystem-isinside-treats-dotdot-prefixed-names-as-outside.md) | P2 | 调查中 | `isInside` 的 `startsWith('..')` 把界内 `..notes.md` 判越界，读写删围栏全拒 |
 
@@ -30,7 +28,7 @@
 | 3 | G3 文档判据双投影 | 930、939、941、942（940 复核撤回） | metaScalarField.problem / AC 编号 / counts / header 锚 | 已修 `7a2dd0cf` |
 | 4 | G4 cultivation 边界 | 934、935 | 长度上限 / corrupt verificationHistory | 已修 `5d3ed136` |
 | 5 | G5 delegation 状态 | 936、937 | subagent_retry 误计 / org 短职责格 | 已修 `dd87503f` |
-| 6 | G6 hub outbox / duty 队列 | 932、933 | BUG-908/916 同类残留 | 待修 |
+| 6 | G6 hub outbox / duty 队列 | 932、933 | BUG-908/916 同类残留 | 已修 `0f098b55` |
 | 7 | G7 tools / fs 边界 | 944、945 | migrate-team copied / isInside `..foo` | 待修 |
 
 ## 第三轮修复交接（2026-12-21，用户已授权全部）

@@ -1,13 +1,13 @@
 ---
-status: 调查中
+status: 已修
 severity: P2
 opened: 2026-12-22
 ---
 # BUG-932：outbox 的 `removeHubNotice`/`recordHubNoticeAttempt` 只按 dedupKey：BUG-908 后同 key 可多 hubUrl 共存，给 hub B 投递成功会静默删掉 hub A 的待投条目
 
-> 严重级别：P2（次要）｜发现：2026-12-22｜状态：调查中
+> 严重级别：P2（次要）｜发现：2026-12-22｜状态：已修｜授权：用户 2026-12-22「静默自主推进，直到所有bug全部解决」
 >
-> **留痕**：（本轮用户委托只报不修；修复归档时按章程填 `Note …` / `commit <sha>` / `none — 理由`）
+> **留痕**：commit 0f098b55e0995dc16bdf6254befcf4cd588764c7
 
 ## 症状
 BUG-908 后 `enqueueHubNotice` 的幂等键改成 `(dedupKey, hubUrl)`，同一 dedupKey 可以在 outbox 同时存 A/B 两个 hub 的条目；但 `removeHubNotice(workspace, dedupKey)` 仍只按 `dedupKey` 过滤 → 给 hub B 投递成功后 hub A 的待投条目也被删（没投、没尝试记录）。`recordHubNoticeAttempt` 同理只按 dedupKey → 给 B 记一次失败把 A 的 attempts 也 +1 / 改写 nextRetryAt，累计 20 次或 TTL 到后 A 也被删。
@@ -42,3 +42,10 @@ after record attempt for hub-b only: [ 'http://hub-a.example#1', 'http://hub-b.e
 
 ## 已修判定
 - 同 key 双 hub 条目并存时，给 B 投递成功只删 B，A 的原记录保留；给 B 记 attempt 只改 B 的计数。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/host/company-node/hub-notice-outbox.ts`、`packages/company-pack/src/host/company-node/hub-duty.ts`、`tests/host/company-node/hub-duty.spec.ts`
+- 红：临时回退本批源码后 `pnpm exec vitest run tests/host/company-node/hub-duty.spec.ts tests/host/company-node/duty-shell.spec.ts` → 2 failed / 27 passed（BUG-932 断言红）
+- 绿：接回后 `pnpm exec vitest run tests/host/company-node/hub-duty.spec.ts tests/host/company-node/duty-shell.spec.ts` → 29 passed
+- 提交：commit 0f098b55e0995dc16bdf6254befcf4cd588764c7
