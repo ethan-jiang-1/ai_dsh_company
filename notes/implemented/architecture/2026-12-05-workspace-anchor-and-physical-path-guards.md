@@ -15,6 +15,8 @@ Status: implemented
 
 > 2026-12-20：逐段软链检查、最外层 `bundle.json` 根锚点、Playwright MCP / `schedule_*` 围栏与目录占位加固见 [宿主边界与根锚点收口](../bug-fix/2026-12-20-host-security-boundary-and-root-anchor-hardening.md)。
 
+> 2026-12-23：`deliverables/` 判据已收口为全段对齐扫描原语 `collectDeliverableSegments`（防祖先与末尾诱饵双向遮蔽），`safe-file` 写删与展示路径对齐 `canonicalRealPath` / 双别名逐段软链检查，`listPlainTextFilesInside` 与 `governance-export` 子路径统一拒绝 symlink/非普通文件。
+
 ## 问题
 
 此前工作区边界同时存在四处同源漏洞：

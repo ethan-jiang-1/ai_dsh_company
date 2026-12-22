@@ -10,7 +10,6 @@
 
 | 缺陷卡 | 严重级 | 状态 | 一句话 |
 |---|---|---|---|
-| [BUG-999](BUG-999-workspace-fence-lastindexof-signoffs-bypass.md) | P0 | 调查中 | BUG-997 回归：`lastIndexOf` 被嵌套 `deliverables/` 诱饵绕过 `signoffs/` 保护 |
 | [BUG-1000](BUG-1000-writer-lease-takeover-toctou-dual-writers.md) | P0 | 调查中 | writer lease 接管 TOCTOU/0 字节竞态：双写者可共存 30s |
 | [BUG-1001](BUG-1001-bound-inbox-evicts-pending-owner-answers.md) | P0 | 调查中 | BUG-975 不完整：1MB 时其他写入仍永久丢弃未投递 `pendingOwnerAnswers` |
 | [BUG-1003](BUG-1003-pulse-concurrent-bg-workflows-dropped-on-turn-end.md) | P1 | 调查中 | BUG-981 回归：`run-start` 无 `callId`，多工作流 `turn/end` 全被清 |
@@ -19,7 +18,6 @@
 | [BUG-1006](BUG-1006-request-signoff-returns-allowed-on-write-error.md) | P1 | 调查中 | 签字记录写盘失败仍返回 `allowed-once` 且不关 Hub 请求 |
 | [BUG-1007](BUG-1007-cultivation-read-session-context-self-attested-parent.md) | P1 | 调查中 | BUG-949 不完整：`readSessionContext` 未校验真实调用会话 ID |
 | [BUG-1008](BUG-1008-compliance-guards-vp-eng-dot-and-slash-bypass.md) | P1 | 调查中 | BUG-978 漏网：`vp-eng.lead` / `ceo/helper` / `cfo(1)` 绕过防冒充 |
-| [BUG-1009](BUG-1009-compliance-guards-match-deliverable-indexof.md) | P1 | 调查中 | BUG-997 同类：`matchNormalizedDeliverable` 仍用 `indexOf` 绕过 `final.md` 锁 |
 | [BUG-1010](BUG-1010-compliance-guards-ceo-child-effective-role-fallback.md) | P1 | 调查中 | 非角色名 `ceo` 子会话回退 `effectiveRole='ceo'` 绕过 `final.md` 锁 |
 | [BUG-1011](BUG-1011-motion-address-unvalidated-session-id-and-trim.md) | P1 | 调查中 | BUG-987 不完整：解码后 `sessionId` 未校验、`slug` 放行 `%20..%20` |
 | [BUG-1012](BUG-1012-cultivation-board-run-clears-new-scope-lock.md) | P1 | 调查中 | BUG-959 不完整：`run()` 在 `finally` 误删新作用域 `inFlight` 锁 |
@@ -33,13 +31,10 @@
 | [BUG-1020](BUG-1020-subagent-retry-orphans-child-on-start-abort.md) | P1 | 调查中 | `startActivation` 竞态 abort 泄漏孤儿 child 持续烧 token |
 | [BUG-1021](BUG-1021-workflow-runs-callid-fallback-and-terminal-enum.md) | P1 | 调查中 | 显式 `callId` 未命中串用 `eligible[0]`，非枚举 `run-end` 误报 `lost` |
 | [BUG-1022](BUG-1022-workspace-doors-cold-hydrate-resurrection.md) | P1 | 调查中 | 冷水合 TOCTOU 复活已删会话并把 `running:true` 覆写成 `false` |
-| [BUG-1023](BUG-1023-safe-file-resolve-mutable-ignores-alias-and-case.md) | P1 | 调查中 | `isInside` 为真而 `writeTextInside`/`removeTextInside` 别名路径静默失败 |
-| [BUG-1024](BUG-1024-safe-file-list-plain-text-accepts-symlink-dir.md) | P1 | 调查中 | `listPlainTextFilesInside` 允许枚举盘内软链目录 |
 | [BUG-1025](BUG-1025-bundle-manifest-rename-before-write-no-rollback.md) | P1 | 调查中 | manifest 升级先 `rename` 后写，失败即丢失权威 `bundle.json` |
 | [BUG-1026](BUG-1026-bundle-manifest-append-upgrade-log-bypasses-gate.md) | P1 | 调查中 | `appendUpgradeLog` 在冻结/v99/损坏盘上仍建 `logs/` 并写入 |
 | [BUG-1027](BUG-1027-runtime-guard-saves-unvalidated-workspace.md) | P1 | 调查中 | 未校验/损坏/v99 工作区先被写入默认 `settings.json` 污染后续启动 |
 | [BUG-1028](BUG-1028-bootstrap-mkdir-before-gate-and-windows-symlink.md) | P1 | 调查中 | `applyBootstrap` 写闸前建目录、Win 跳软链检查、`replace` 缺复检 |
-| [BUG-1029](BUG-1029-governance-export-child-symlink-escape.md) | P1 | 调查中 | `exports/methods` 与 `exports/ledger.json` 软链逃逸并跨次保留 |
 | [BUG-1030](BUG-1030-catalog-regenerate-bypasses-write-gates.md) | P1 | 调查中 | `regenerateCatalog` 在冻结/v99/损坏盘上仍执行备份拷贝或重命名 |
 | [BUG-1031](BUG-1031-catalog-state-accepts-arbitrary-presented-file.md) | P1 | 调查中 | `readCatalogState` 与 `catalog.ts` 分裂：任意盘内文件可伪造 `presented:true` |
 | [BUG-1032](BUG-1032-presented-ledger-proto-and-domain-handle-cache.md) | P1 | 调查中 | `__proto__` `dirVeto` 静默丢失；`auditRelPath` 用 `indexOf`；dispose 后缓存死 handle |
@@ -75,7 +70,7 @@
 |---:|---|---|---|---|
 | 1 | B1 秘密/分层/证据/配置门禁 | 1002(P0),1053..1056 | Note | 已修（5c2ef56d） |
 | 2 | B2 安全/发布门禁 | 1057..1059,1062 | Note | 已修（c7e7a895） |
-| 3 | B3 围栏与 FS 原语 | 999(P0),1009,1023,1024,1029 | Note | 待授权 |
+| 3 | B3 围栏与 FS 原语 | 999(P0),1009,1023,1024,1029 | Note | 已修（9fa8b887） |
 | 4 | B4 Lease 与跨进程锁 | 1000(P0),1060 | Note | 待授权 |
 | 5 | B5 收件箱/水位/路由 | 1001(P0),1014..1016 | Note | 待授权 |
 | 6 | B6 审批与授权绑定 | 1004..1007 | commit | 待授权 |

@@ -1,11 +1,16 @@
 # fixed_bugs/ · 已修复缺陷卡（L0 热池）
 
-从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 142 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
+从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 147 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
 
 ## L0 热池清单（按编号倒序）
 
 | BUG | 状态 | opened | 标题 |
 |---|---|---|---|
+| [BUG-1029](BUG-1029-governance-export-child-symlink-escape.md) | 已修 | 2026-12-23 | BUG-1029：governance-export.ts 未检查 exports/methods 与 exports/ledger.json 子路径 symlink |
+| [BUG-1024](BUG-1024-safe-file-list-plain-text-accepts-symlink-dir.md) | 已修 | 2026-12-23 | BUG-1024：listPlainTextFilesInside 不拒绝指向盘内的 symlink 目录 dir 自身 |
+| [BUG-1023](BUG-1023-safe-file-resolve-mutable-ignores-alias-and-case.md) | 已修 | 2026-12-23 | BUG-1023：resolveMutableTargetInside 忽略大小写折叠与 macOS /var -> /private/var 别名 |
+| [BUG-1009](BUG-1009-compliance-guards-match-deliverable-indexof.md) | 已修 | 2026-12-23 | BUG-1009：BUG-997 同类：matchNormalizedDeliverable 仍用 indexOf 被祖先目录遮蔽 |
+| [BUG-999](BUG-999-workspace-fence-lastindexof-signoffs-bypass.md) | 已修 | 2026-12-23 | BUG-999：hostOwnedWorkspaceWrite 用 lastIndexOf 回归绕过 signoffs/ 与 final.md 占位保护 |
 | [BUG-1062](BUG-1062-zstd-maxbuffer-boundary-stale-flag-vendor-pin.md) | 已修 | 2026-12-23 | BUG-1062：zstd-frames 恰好 maxBuffer 抛 ERR_OUT_OF_RANGE；staleFlagProblem 空 known 放行；vendor-pin 仅查首段 |
 | [BUG-1059](BUG-1059-ci-security-istext-and-gb3-trace-fail-open.md) | 已修 | 2026-12-23 | BUG-1059：isText 遇 UTF-16/首字节 NUL 整文件跳过；g-b3-trace 放行非对象 JSONL 行 |
 | [BUG-1058](BUG-1058-g-b2-preexec-write-boundary-regex-bypass.md) | 已修 | 2026-12-23 | BUG-1058：g-b2-preexec 写边界正则被单引号、tee -a、相对 ../、--eval= 与 --recursive 绕过 |
