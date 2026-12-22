@@ -1,11 +1,19 @@
 # fixed_bugs/ · 已修复缺陷卡（L0 热池）
 
-从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 172 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
+从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 180 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
 
 ## L0 热池清单（按编号倒序）
 
 | BUG | 状态 | opened | 标题 |
 |---|---|---|---|
+| [BUG-1050](BUG-1050-client-ui-five-prototype-chain-misses.md) | 已修 | 2026-12-23 | BUG-1050：BUG-985/986 漏网 5 处 UI 原型链查找可将 Function 传入 t() 崩溃 |
+| [BUG-1038](BUG-1038-charter-and-pending-sources-proto-and-fence.md) | 已修 | 2026-12-23 | BUG-1038：parseLegacyCharterFields 原型键污染；两处自写 fence 剥离与 scanDocumentDetailed 分裂 |
+| [BUG-1037](BUG-1037-deliverables-catalog-proto-quotes-and-date.md) | 已修 | 2026-12-23 | BUG-1037：normalizeMetaType/Result 返回原型函数；parseMeta 拒引号/注释且放行 2026-02-31 |
+| [BUG-1036](BUG-1036-team-with-event-tasks-status-order-nan.md) | 已修 | 2026-12-23 | BUG-1036：teamWithEventTasks STATUS_ORDER 原型查找致 NaN 绕过回退与 gap 守卫 |
+| [BUG-1035](BUG-1035-validate-delivery-rules-prototype-crash.md) | 已修 | 2026-12-23 | BUG-1035：validateDeliveryRules 原型键崩溃且允许字符串逐字符迭代 |
+| [BUG-1034](BUG-1034-normalize-seat-role-id-prototype-function.md) | 已修 | 2026-12-23 | BUG-1034：normalizeSeatRoleId 返回原型函数导致多处下游 TypeError |
+| [BUG-1033](BUG-1033-shared-doc-owner-prototype-lookup.md) | 已修 | 2026-12-23 | BUG-1033：sharedDocOwner 命中 Object.prototype 绕过非共享文档拒绝 |
+| [BUG-1032](BUG-1032-presented-ledger-proto-and-domain-handle-cache.md) | 已修 | 2026-12-23 | BUG-1032：applyAuditToLedger 用 Object.assign 丢弃 __proto__ 否决并保留 indexOf；opener 永久缓存已关 handle |
 | [BUG-1031](BUG-1031-catalog-state-accepts-arbitrary-presented-file.md) | 已修 | 2026-12-23 | BUG-1031：readCatalogState 接受任意盘内文件与空白 final.md 作为 presented:true |
 | [BUG-1030](BUG-1030-catalog-regenerate-bypasses-write-gates.md) | 已修 | 2026-12-23 | BUG-1030：regenerateCatalog 备份损坏索引前未检查全局与目标盘写闸 |
 | [BUG-1028](BUG-1028-bootstrap-mkdir-before-gate-and-windows-symlink.md) | 已修 | 2026-12-23 | BUG-1028：applyBootstrap 写闸前先 mkdir，Windows 跳过父目录 symlink 检查，replace 缺复检 |

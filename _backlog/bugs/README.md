@@ -13,13 +13,6 @@
 | [BUG-1011](BUG-1011-motion-address-unvalidated-session-id-and-trim.md) | P1 | 调查中 | BUG-987 不完整：解码后 `sessionId` 未校验、`slug` 放行 `%20..%20` |
 | [BUG-1012](BUG-1012-cultivation-board-run-clears-new-scope-lock.md) | P1 | 调查中 | BUG-959 不完整：`run()` 在 `finally` 误删新作用域 `inFlight` 锁 |
 | [BUG-1013](BUG-1013-cultivation-feedback-reachable-true-without-stream.md) | P1 | 调查中 | BUG-962 不完整：`followEvents` 为空时反馈卡永久显示可达加载中 |
-| [BUG-1032](BUG-1032-presented-ledger-proto-and-domain-handle-cache.md) | P1 | 调查中 | `__proto__` `dirVeto` 静默丢失；`auditRelPath` 用 `indexOf`；dispose 后缓存死 handle |
-| [BUG-1033](BUG-1033-shared-doc-owner-prototype-lookup.md) | P1 | 调查中 | `sharedDocOwner('.../drafts/constructor')` 返回 `Function Object()` |
-| [BUG-1034](BUG-1034-normalize-seat-role-id-prototype-function.md) | P1 | 调查中 | `normalizeSeatRoleId('constructor')` 返回 `Function`，崩溃委派树等 |
-| [BUG-1035](BUG-1035-validate-delivery-rules-prototype-crash.md) | P1 | 调查中 | `documents.constructor` 致 `for..of Object` 抛 `TypeError` |
-| [BUG-1036](BUG-1036-team-with-event-tasks-status-order-nan.md) | P1 | 调查中 | `status: 'toString'` 命中函数变 `NaN`，覆盖 `completed` 且 `revisionGap:false` |
-| [BUG-1037](BUG-1037-deliverables-catalog-proto-quotes-and-date.md) | P1 | 调查中 | `meta.md` 原型键混淆、不走 `yamlScalar` 且放行非法日历日期 |
-| [BUG-1038](BUG-1038-charter-and-pending-sources-proto-and-fence.md) | P1 | 调查中 | `toString:` 污染章程 Map 并拒合法身份；自写 fence 剥离分裂 |
 | [BUG-1039](BUG-1039-delegation-tree-eager-filter-duplicate-nodes.md) | P1 | 调查中 | 委派树提前 `.filter` 导致同一子会话同时挂在 depth 1 与 depth 2 |
 | [BUG-1040](BUG-1040-shared-text-firsttext-null-and-clip-surrogate.md) | P1 | 调查中 | `firstText([null])` 崩溃；`clip` 劈裂 emoji 代理对与负 `max` 尾切 |
 | [BUG-1041](BUG-1041-yaml-scalar-no-unescape-and-comment-drift.md) | P1 | 调查中 | `yamlScalarOrProblem` 保留 `''`/`\"`, 漏 `\t#` 与行首 `#` |
@@ -31,7 +24,6 @@
 | [BUG-1047](BUG-1047-company-hq-bucket-actions-drop-rejections.md) | P1 | 调查中 | HQ 5 个治理动作吞掉 RPC 拒绝，零 UI 反馈且抛未处理 Promise |
 | [BUG-1048](BUG-1048-hq-workshop-ref-leak-and-toast-undo-stuck.md) | P1 | 调查中 | 工坊错误路径泄漏会话引用；一句话立规矩撤销失败永久锁死 |
 | [BUG-1049](BUG-1049-client-projection-clobber-and-subagent-lineage.md) | P1 | 调查中 | HQ/快捷动作复现 `BUG-898` 覆盖；两函数违 `BUG-621` 漏认子会话 |
-| [BUG-1050](BUG-1050-client-ui-five-prototype-chain-misses.md) | P1 | 调查中 | 5 处 UI 组件漏用 `Object.hasOwn`，LLM/wire 字符串可崩溃 `t()` |
 | [BUG-1051](BUG-1051-client-host-command-control-char-injection.md) | P1 | 调查中 | `wiki` 与远程请签 `line`/`summary` 放行控制字符穿透命令与 notice |
 | [BUG-1052](BUG-1052-strategy-panel-skip-blur-ref-stuck.md) | P1 | 调查中 | 按下清除/重置后拖出取消，`skipBlurRef` 卡死静默丢弃下次 wiki 保存 |
 | [BUG-1061](BUG-1061-team-migration-symlink-and-tool-audit-drift.md) | P1 | 调查中 | 迁移漏查嵌套软链/悬空计 `copied`；审计双计多代日志且漏 `group:true` |
@@ -51,7 +43,7 @@
 | 6 | B6 审批与授权绑定 | 1004..1007 | commit | 已修（64dcbf4e） |
 | 7 | B7 委派/Workflow/培养 | 1003,1008,1010,1017..1022 | Note | 已修（c634a581） |
 | 8 | B8 Run-Bundle/写闸 | 1025..1028,1030,1031 | commit | 已修（d92ac972） |
-| 9 | B9 原型链收口 | 1032..1038,1050 | commit | 待授权 |
+| 9 | B9 原型链收口 | 1032..1038,1050 | commit | 已修（c207605c） |
 | 10 | B10 Lib 解析/边界 | 1039..1043 | commit | 待授权 |
 | 11 | B11 Client 安全/地址 | 1011..1013,1044,1051 | commit | 待授权 |
 | 12 | B12 Client 状态/迁移 | 1045..1049,1052,1061 | commit | 待授权 |
