@@ -1,0 +1,82 @@
+---
+topic: 第四轮 21 张缺陷卡（BUG-926..946）的系统性修复计划——按根因聚类分 7 批，逐批红→绿→回归→归档
+intent: 用户 2026-12-22「你来盘算盘算系统性的修复……set up goal，静默自主推进，遇到困难自行克服，直到所有bug全部解决」授权后，把 BUG-926..946 的修复排出批次、顺序、修法与验收，并记实跑结果
+---
+
+# 第四轮缺陷修复计划：21 张卡、7 个批次（2026-12-22）
+
+> 授权原文：用户 2026-12-22「你来盘算盘算系统性的修复，这些bug还是需要一个计划。等计划有了之后我们就set up goal，静默自主推进，遇到困难自行克服，直到所有bug全部解决。」
+> 范围 = [第四轮缺陷卡](../../bugs/README.md) 全部 21 张（6 P1 + 15 P2，BUG-926..946）；只报不修的阶段已结束，本轮逐卡修到 `已修` 并归档。
+> 方法 = [_backlog/methods/bug-fix.md](../../methods/bug-fix.md)；判据 = [policy §P1-B](../../../docs/policy.md#p1-b-缺陷材料性与修复自授权边界唯一定义家)。用户已明确授权全部 21 张（含材料性 / P1），不再逐卡请示。
+
+## 1. 硬规矩
+
+1. **每卡独立契约**：`## 已修判定` 的观测面、`## 修复证据` 的 改动面 / 红 / 绿 / 提交 四行各卡自成立；同批共用 commit 时，commit 必须真改到每张卡的改动面。
+2. **红→绿必须实跑**：先跑复现命令看红（修复前），改后同一命令绿；回归守卫用 `BUG-nnn` 标题 + `// 负例留证 2026-12-22`。
+3. **不改 vendor**；共享原语优先（一处修、同族都覆盖），不为凑组硬并无关根因。
+4. **每批收口**：受影响 spec → `pnpm test` → `pnpm typecheck` → `pnpm verify`；最后一批跑全量 `pnpm test` + `pnpm verify`。
+5. **归档**：`git mv` 到 `_backlog/_archive/fixed_bugs/`，frontmatter `status: 已修`，卡头加 `授权：用户 2026-12-22「……静默自主推进……」`、`留痕：commit <sha>`，补 `## 修复证据`；同步两处索引 + `tests/BUG-COVERAGE.generated.md`（`pnpm exec tsx tools/repo/bug-coverage.ts --write`）。
+6. **不写 Note**：本轮各批是独立机械修复 / 共享判据修复，没有新的长期决策（round3 同例：commit 承载）。
+7. **复核**：每批提交前用独立只读视角自查（自写自测盲区）；`审查：agent — 自查 …` 写进卡头。
+
+## 2. 批次总表（按依赖与爆炸半径排序）
+
+| 序 | 批 | 卡 | 共同机制 / 修法 | 状态 |
+|---|---|---|---|---:|
+| 1 | G1 · R5 凭据门禁 fail-open | 926、927、928、929 | 6d18e51c 的 `no-raw-credentials-parse` 按源码名/字面量做文本启发式 → 改干净：符号级别名解析、去 file 早退、修 block shadow 闸、补全 fs 读 callee；四项共享一个判据重做 | 待修 |
+| 2 | G2 · Attention 寻址与投影回咬 | 931、938、943、946 | BUG-922 的待办归属（follow 跟 lead / ownAsks 用 sub）、attention-source 缓存 key 漏 cwd、BUG-905 修的 `pickSelfSeatSession` 精确优先、`hasBoundary` 漏 streamError | 待修 |
+| 3 | G3 · 文档判据双投影 | 930、939、940、941、942 | `metaScalarField.problem` 被丢、AC 编号归属、layers 范围过滤、catalog counts 重算、`parseHeader` 行尾锚 | 待修 |
+| 4 | G4 · cultivation 边界 | 934、935 | correct/suggest 缺 500/16000 上限；corrupt `verificationHistory` 被 verify 覆盖 | 待修 |
+| 5 | G5 · delegation pulse / roster | 936、937 | `subagent_retry` 的 depth-exceeded 结构化返回被二次计为委派；org.md 短职责格误当状态格 | 待修 |
+| 6 | G6 · hub outbox / duty 队列 | 932、933 | BUG-908/916 的「同类排查已点名、未修」残留：removeHubNotice/recordHubNoticeAttempt 只按 dedupKey；排队等待不看 signal | 待修 |
+| 7 | G7 · tools / fs 边界 | 944、945 | migrate-team `copied` 回执与实际拷贝不符；`isInside` 的 `startsWith('..')` 误杀界内 `..foo` | 待修 |
+
+> 备注：G1 全是 P1；G2 的 931 是 P1 余 3 P2；G3 的 930 是 P1 余 4 P2。每卡 severity 以卡 frontmatter 为准（6 P1 + 15 P2）。
+
+## 3. 修法明细（每卡 1–3 行；开工时按此落）
+
+### G1 R5 凭据门禁 fail-open（926–929）
+- **926** `checks/lib/company-static-audit.ts`：`isFsReadCall` 增加 import 绑定解析（named import 的 local 名 → 源名；`const read = fs.readFileSync` 这类本地别名也收），不能只按源码名。
+- **927** 同文件 `collectScopeCredVars`：去掉 `shadowed.size === 0` 全局闸——按「名字是否真被内层声明」逐名判断，block 内有任意局部声明不再让整块污点失效。
+- **928** 同文件 `findRawCredentialsParseViolations`：删掉文件级「无完整字面量就 return []」；`containsCredentialsSignal` 仍要能认拼接字面量（`.credentials` + `.yaml`）——在 TS AST 内求值常量拼接/模板。
+- **929** 同文件 `CREDENTIALS_FS_READ_CALLEES` 补全（`createReadStream`、`fs.promises.open`/`open` 等）或改用「任何 node:fs 读 API」判定。
+- 回归：`tests/tools/company-static-audit.spec.ts` 加 BUG-926..929 的负例（4 组 bypass fixture + control）；`runStaticAudit` 端到端探针（w1-probe*.ts、lead-probe-r5-callees.ts）须由红转绿。
+
+### G2 Attention 寻址与投影回咬（931、938、943、946）
+- **931** `client/tabs/AttentionTab.tsx`：`ownAsks` 的 jumpTo 要跟生产 `follow(sessionId)` 的寻址（= `leadOf(sessionId)` = leadId）一致——`pendingAsks(events, leadId)`；同文件 `streamAttention(events, leadId)` 已一致。改 BUG-922 的 test（它 mock 的是「跟 sub 的 follow」，与生产寻址相反）并补走真 adapter 的用例。
+- **938** `client/contract/attention-source.ts`：`syncFromSessions` 的 scan key 把 baseCwd 纳入（或 cwd 变化时强制 recompute），cwd 迟到不得保留跨工作区 live attention 快照。
+- **943** `client/contract/workspace-text.ts`：`pickSelfSeatSession` 先精确匹配 `cwd === primaryCwd`，没有精确 match 才回落到 cwd === undefined 行。
+- **946** `lib/presence/attention.ts` 的 `AttentionBoundaries`/`hasBoundary`：加入 streamError 维度（或在 AttentionTab 空态判断里纳入），断流时不得显示「暂无待你拍板」。
+
+### G3 文档判据双投影（930、939、940、941、942）
+- **930** `lib/docs/delivery-check.ts` 的 `parseDeliveryMode` + `host/commands/req-command.ts` 的 `parseProductType`/`parseDeclaredLayers`/`hasDeclaredDeliveryMode`：`metaScalarField.problem` 非空 = 已声明但非法，必须报错，不能当未声明回落默认。
+- **939** `lib/docs/requirements-check.ts`：AC 编号要校验「所在 REQ 小节」一致（与 prd-check 同判据，共享；json-ledger 路径同补）。
+- **940** 同文件：`declared layers` 过滤被索引文档（`if (!declared.includes(layer)) continue` 一类），范围外文档不得进 definitions/counts。
+- **941** `host/ledger/catalog-state.ts` + `host/ledger/catalog.ts`：读取时校验/重算 counts（或改为派生），`previous.entries` 相同不能把假 counts 留下。
+- **942** `lib/docs/requirements-check.ts` 的 `parseHeader`：闭合 `---` 加行尾锚（与 prd-check 一致）。
+
+### G4 cultivation 边界（934、935）
+- **934** `host/cultivation/cultivation.ts` 的 `commandCorrectOrSuggest`：补 500/16000 长度判据（复用 enact 的常量/文案）；补 correct/suggest 501、16001 负例。
+- **935** 同文件 `commandVerify`：`verificationHistoryProblem` 非空时拒绝/保留，不得把 corrupt 历史覆盖成 1 条新 entry 并清掉 problem。
+
+### G5 delegation pulse / roster（936、937）
+- **936** `host/delegation/company-session-pulse.ts`：`subagent_retry` 结构化返回（attempts:0/stopReason）不得被计为一次委派，且不得造 callId 假席位（`attempts` 有值时走真 child）。
+- **937** `host/delegation/compliance-guards.ts`：无 Status 列时不得把 ≤24 字职责格当状态格（只在确有状态列或文本是封闭状态词时判 vacancy）；补 `Hiring and finance` / `CFO: owns hiring` 负例。
+
+### G6 hub outbox / duty 队列（932、933）
+- **932** `host/company-node/hub-notice-outbox.ts`：`removeHubNotice`/`recordHubNoticeAttempt` 增加 hubUrl 维度（与 enqueue 同键），调用点 `hub-duty.ts:170/175/177` 传入 `entry.hubUrl`。
+- **933** `host/company-node/duty-shell.ts`：`enqueue`/`acquireSlot` 的等待可被 signal 取消（abort 立即 settle，不占队）；补 maxConcurrent=1 的失败复现。
+
+### G7 tools / fs 边界（944、945）
+- **944** `tools/lib/dev/team-migration.ts`：统计实际复制数（skipped 单列），`applyTeamMigration` 的 `copied` 不得恒等 `plan.actions.length`；`migrate-team.ts` 回执同步。
+- **945** `host/fs/safe-file.ts` 的 `isInside`（及 `resolveMutableTargetInside`、`workspace-fence-rules.ts`）：`rel === '..' || rel.startsWith('../' + sep)` 而非 `startsWith('..')`；统一一个 helper，清同类字面判据（同根因只报一张卡）。
+
+## 4. 验收与收口
+
+- 每批：修 → 受影响 spec 红→绿 → `pnpm test` → `pnpm typecheck` → `pnpm verify` → 提交代码 → 归档卡（`修复证据` 四行）→ 索引 + BUG-COVERAGE。
+- 终局：21 张全在 `_backlog/_archive/fixed_bugs/`、`status: 已修`；`pnpm verify` ALL PASS；`pnpm test` 全绿；`pnpm typecheck` / `pnpm lint` 通过；`tests/BUG-COVERAGE.generated.md` 刷新；本文件 §5 实跑记录回填。
+- `审查：` 由逐批独立只读复看后记；不跳过。
+
+## 5. 实跑记录（逐批回填）
+
+（待回填）

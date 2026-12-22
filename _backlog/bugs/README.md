@@ -36,6 +36,20 @@
 >
 > 本页仅登记活跃缺陷卡、单调编号水位与建卡模板（受 `doc-budget` 活跃索引上限约束）；已修与撤回缺陷清单见 [`_archive/fixed_bugs/`](../_archive/fixed_bugs/README.md)，挂起缺陷见 [`_archive/suspended_bugs/`](../_archive/suspended_bugs/README.md)，历史批次记录与已剪枝 L2 原文按需运行 `pnpm backlog:history -- BUG-NNN+`。
 
+## 第四轮修复交接（2026-12-22，用户已授权全部）
+
+> 批次表 = 修法的唯一记录；每卡仍是每 bug 的合同。计划与实跑记录 = [第四轮修复计划](../research/bug-hunt-round4/2026-12-22-round4-fix-plan.md)。
+
+| 序 | 组 | 卡 | 共同机制 / 修法 | 状态 |
+|---|---|---|---|---|
+| 1 | G1 R5 凭据门禁 | 926、927、928、929 | R5 static gate 文本启发式：符号别名 / block taint / 文件早退 / callee 名单 | 待修 |
+| 2 | G2 Attention 投影回咬 | 931、938、943、946 | follow 归 lead 但 ownAsks 归 sub / cwd key / pickSelfSeat 精确优先 / streamError 空态 | 待修 |
+| 3 | G3 文档判据双投影 | 930、939、940、941、942 | metaScalarField.problem / AC 编号 / layers / counts / header 锚 | 待修 |
+| 4 | G4 cultivation 边界 | 934、935 | 长度上限 / corrupt verificationHistory | 待修 |
+| 5 | G5 delegation 状态 | 936、937 | subagent_retry 误计 / org 短职责格 | 待修 |
+| 6 | G6 hub outbox / duty 队列 | 932、933 | BUG-908/916 同类残留 | 待修 |
+| 7 | G7 tools / fs 边界 | 944、945 | migrate-team copied / isInside `..foo` | 待修 |
+
 ## 第三轮修复交接（2026-12-21，用户已授权全部）
 
 > 批次表 = 修法的唯一记录；每卡仍是每 bug 的合同。计划与实跑记录 = [第三轮修复计划](../research/bug-hunt-round3/2026-12-21-round3-fix-plan.md)。
