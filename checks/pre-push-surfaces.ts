@@ -18,7 +18,7 @@ import { spawnSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join, posix, relative, resolve, sep } from 'node:path'
-import { createArgReader } from '../tools/drivers/cli-args.ts'
+import { createArgReader, exitOnUnknownFlags } from '../tools/drivers/cli-args.ts'
 import { runTsxAsset } from '../tools/drivers/tsx-runner.ts'
 import {
   SURFACE_LANE_ASSETS,
@@ -43,7 +43,13 @@ import {
 type RawSummary = Record<string, { statements?: { pct?: number }; branches?: { pct?: number } }>
 
 const here = dirname(fileURLToPath(import.meta.url))
-const { has, valueOf } = createArgReader(process.argv.slice(2))
+const cliArgs = process.argv.slice(2)
+exitOnUnknownFlags(cliArgs, {
+  label: 'pre-push-surfaces',
+  booleanFlags: ['--dry-run', '--exec-plan', '--lanes-only', '--all'],
+  valueFlags: ['--root', '--stdin', '--paths'],
+})
+const { has, valueOf } = createArgReader(cliArgs)
 const rootFlag = valueOf('--root')
 const root = rootFlag === undefined ? resolve(here, '..') : resolve(process.cwd(), rootFlag)
 const dryRun = has('--dry-run')

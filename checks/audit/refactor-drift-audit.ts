@@ -32,6 +32,7 @@
 //      「C1 布局…」都折成同一个域名——记录见 --describe-map）。
 //   显式传 `--describe-map a=b,c=d` 可覆盖默认表；未登记的 describe 标题原样保留（不猜）。
 import { readFileSync } from 'node:fs'
+import { exitOnUnknownFlags } from '../../tools/drivers/cli-args.ts'
 import {
   diffManifests,
   manifestFromReport,
@@ -42,6 +43,11 @@ import {
 } from '../lib/refactor-drift.ts'
 
 const argv = process.argv.slice(2)
+exitOnUnknownFlags(argv, {
+  label: 'refactor-drift-audit',
+  valueFlags: ['--names', '--hashes', '--describe-map'],
+  multiValueFlags: { '--compare': 2 },
+})
 const flag = (name: string): string | undefined => {
   const i = argv.indexOf(`--${name}`)
   return i === -1 ? undefined : argv[i + 1]

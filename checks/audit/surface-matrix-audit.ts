@@ -16,6 +16,7 @@
 import { execFileSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, resolve } from 'node:path'
+import { exitOnUnknownFlags } from '../../tools/drivers/cli-args.ts'
 import { writeReportOutputs } from '../../tools/drivers/report-outputs.ts'
 import { zstdText } from '../../tools/drivers/zstd.ts'
 import {
@@ -42,6 +43,10 @@ interface SessionDirEntry {
 }
 
 const args = process.argv.slice(2)
+exitOnUnknownFlags(args, {
+  label: 'surface-matrix-audit',
+  valueFlags: ['--home', '--session', '--since', '--json-out', '--md-out'],
+})
 const valueOf = (name: string): string | undefined => {
   const index = args.indexOf(`--${name}`)
   return index === -1 ? undefined : args[index + 1]

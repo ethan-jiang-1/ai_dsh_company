@@ -18,6 +18,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { cpus } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { dirname, join, resolve } from 'node:path'
+import { exitOnUnknownFlags } from '../../tools/drivers/cli-args.ts'
 import {
   canReuseCoverageCache,
   compareCoverage,
@@ -35,6 +36,12 @@ type RawSummary = Record<string, { statements?: { pct?: number }; branches?: { p
 const here = dirname(fileURLToPath(import.meta.url))
 const root = resolve(here, '../..')
 const argv = process.argv.slice(2)
+exitOnUnknownFlags(argv, {
+  label: 'coverage-ratchet',
+  booleanFlags: ['--force', '--from-existing', '--bootstrap', '--update'],
+  valueFlags: ['--summary', '--maxWorkers', '--rename', '--drop'],
+  allowEquals: true,
+})
 const has = (flag: string): boolean => argv.includes(flag)
 const valueOf = (flag: string): string | undefined => {
   const eqPrefix = `${flag}=`

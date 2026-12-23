@@ -587,3 +587,75 @@ it('BUG-1125：restore-local.sh 备份期 mv 失败时不删未移动活文件�
   expect(readFileSync(join(liveData, 'company-s4-cmo-home', 'marker.txt'), 'utf8')).toBe('live:company-s4-cmo-home\n')
   expect(readFileSync(join(liveData, 'company-s4-cmo-home', 'stay-alive.txt'), 'utf8')).toBe('must-survive\n')
 })
+
+// 负例留证 2026-12-23：验证 S4 完整 node-entry.ts 目录布局（含 profiles/company/*.yml、.env 0600、
+// collaboration.json、bundle-manifest.json、hub.sqlite 与 node_modules/dsh-company-pack 软链）经备份→清空→恢复逐字节一致且包内零软链。
+it('S4 full node-entry layout: backup-local → wipe → restore-local --yes restores byte-for-byte and excludes pack symlink', () => {
+  const dir = makeTemp()
+  const binDir = join(dir, 'bin')
+  mkdirSync(binDir)
+  const logFile = makeFakeDocker(binDir)
+  const envFile = join(dir, 's4.env')
+  writeFileSync(envFile, 'DSH_HUB_COMPANY_ID=co\n', { mode: 0o600 })
+  const dataRoot = join(dir, 'data')
+  createVolumeTree(dataRoot, 'live')
+
+  const packDir = join(dir, 'fake-pack')
+  mkdirSync(packDir, { recursive: true })
+  const ceoHome = join(dataRoot, 'company-s4-ceo-home')
+  const ceoWs = join(dataRoot, 'company-s4-ceo-workspace')
+  const profileDir = join(ceoHome, 'profiles', 'company')
+  mkdirSync(join(profileDir, 'node_modules'), { recursive: true })
+  mkdirSync(join(ceoHome, 'duty-workspace', '.dsh-company'), { recursive: true })
+  mkdirSync(join(ceoWs, '.dsh-company'), { recursive: true })
+
+  const pkgContent = '{"name":"dsh-profile-company","private":true}\n'
+  const cordisYml = '[]\n'
+  const cordisPatch = '- name: company-node\n'
+  const envContent = 'DSH_HUB_COMPANY_ID=co\nDSH_NODE_ROLE=ceo\n'
+  const collabContent = '{"enabled":true,"self":"ceo"}\n'
+  const manifestContent = '{"schema":1,"version":"0.14.2"}\n'
+  const hubBytes = Buffer.from('SQLite format 3\u0000synthetic-hub-bytes')
+
+  writeFileSync(join(profileDir, 'package.json'), pkgContent)
+  writeFileSync(join(profileDir, 'cordis.yml'), cordisYml)
+  writeFileSync(join(profileDir, 'cordis.patch.yml'), cordisPatch)
+  symlinkSync(packDir, join(profileDir, 'node_modules', 'dsh-company-pack'))
+  writeFileSync(join(ceoHome, '.env'), envContent, { mode: 0o600 })
+  chmodSync(join(ceoHome, '.env'), 0o600)
+  writeFileSync(join(ceoHome, 'duty-workspace', '.dsh-company', 'bundle-manifest.json'), manifestContent)
+  writeFileSync(join(ceoWs, '.dsh-company', 'collaboration.json'), collabContent)
+  writeFileSync(join(dataRoot, 'company-s4-hub-data', 'hub.sqlite'), hubBytes)
+
+  const outDir = join(dir, 'backups')
+  const baseEnv = {
+    ...process.env,
+    PATH: `${binDir}:${process.env.PATH ?? ''}`,
+    FAKE_DOCKER_LOG: logFile,
+    FAKE_DATA_ROOT: dataRoot,
+    S4_ENV_FILE: envFile,
+    S4_BACKUP_DIR: outDir,
+  }
+  const bk = spawnSync('bash', [join(ROOT, 'tools/deploy/backup-local.sh')], { env: baseEnv, encoding: 'utf8' })
+  expect(bk.status, bk.stderr).toBe(0)
+  const archive = join(outDir, readdirSync(outDir)[0]!)
+  const list = execFileSync('tar', ['-tzf', archive], { encoding: 'utf8' })
+  expect(list).not.toContain('dsh-company-pack')
+  const details = execFileSync('tar', ['-tvzf', archive], { encoding: 'utf8' })
+  expect(details.split('\n').filter(Boolean).every(line => line.startsWith('-') || line.startsWith('d'))).toBe(true)
+
+  // Wipe volume contents completely before restore to prove full recovery rather than residual files.
+  rmSync(dataRoot, { recursive: true, force: true })
+  createVolumeTree(dataRoot, 'wiped')
+
+  const rs = spawnSync('bash', [join(ROOT, 'tools/deploy/restore-local.sh'), archive, '--yes'], { env: baseEnv, encoding: 'utf8' })
+  expect(rs.status, rs.stderr).toBe(0)
+  expect(readFileSync(join(profileDir, 'package.json'), 'utf8')).toBe(pkgContent)
+  expect(readFileSync(join(profileDir, 'cordis.yml'), 'utf8')).toBe(cordisYml)
+  expect(readFileSync(join(profileDir, 'cordis.patch.yml'), 'utf8')).toBe(cordisPatch)
+  expect(readFileSync(join(ceoHome, '.env'), 'utf8')).toBe(envContent)
+  expect(statSync(join(ceoHome, '.env')).mode & 0o777).toBe(0o600)
+  expect(readFileSync(join(ceoHome, 'duty-workspace', '.dsh-company', 'bundle-manifest.json'), 'utf8')).toBe(manifestContent)
+  expect(readFileSync(join(ceoWs, '.dsh-company', 'collaboration.json'), 'utf8')).toBe(collabContent)
+  expect(readFileSync(join(dataRoot, 'company-s4-hub-data', 'hub.sqlite'))).toEqual(hubBytes)
+})

@@ -33,6 +33,7 @@ import { buildForkSeed, SessionId, SessionLogOffset, SessionSeq, type Session as
 import { createLiveSession } from '@deepseek-ai/dsh-agent-loop-testkit'
 import SessionProjectionRegistry from '../../../vendor/dsh/packages/session/session-projection/src/index.ts'
 import * as JsonlSessionPersistence from '../../../vendor/dsh/packages/session/session-persistence-jsonl/src/index.ts'
+import { WorkflowRunId } from '../../../vendor/dsh/packages/workflow/workflow/src/types.ts'
 import { ApprovalRequestId } from '../../../vendor/dsh/packages/interaction/user-approval/src/types.ts'
 import type {} from '../../../vendor/dsh/packages/interaction/user-questions/src/index.ts'
 import { foldUserQuestions } from '../../../vendor/dsh/packages/interaction/user-questions/src/projection.ts'
@@ -45,6 +46,7 @@ import {
   registerCompanySessionPulse,
   type CompanySessionPulseView,
 } from '../../../packages/company-pack/src/host/delegation/company-session-pulse.ts'
+import { workflowRunRows } from '../../../packages/company-pack/src/host/delegation/workflow-runs.ts'
 import { pendingQuestions } from '../../../packages/company-pack/src/lib/presence/attention.ts'
 import {
   isPendingQuestionResult,
@@ -430,5 +432,62 @@ describe('DSH Producer → Company Consumer real event-stream contract', () => {
     expect(multiDiagnosed.stats.toolMs).toBe(multiView.toolMs)
     expect(multiDiagnosed.turns).toBe(2)
     expect(multiDiagnosed.stats.steps).toBe(3)
+  })
+
+  it('并发上游 tool-workflow/run-start（无 callId）跨 turn/end 与 companySessionPulse / workflowRunRows 同源一致', async () => {
+    const { ctx, dir } = await bootRealSessionRuntime()
+    const session = await createLiveSession(ctx, { id: SessionId('prod-cons-wf'), meta: { cwd: dir, agentPreset: 'ceo' } })
+    const wfCall1 = ToolCallId('wf-call-1')
+    const wfCall2 = ToolCallId('wf-call-2')
+    const bgMsg = createMessage({
+      role: 'tool',
+      toolCallId: wfCall2,
+      isError: false,
+      content: [{ type: 'text', text: 'Started in the background as job job-beta-1' }],
+      source: { kind: 'tool', callId: wfCall2 },
+    })
+
+    const appendAndFold = (
+      state: Parameters<typeof companySessionPulseDefinition.apply>[0],
+      stepEvent: Parameters<typeof companySessionPulseDefinition.apply>[1],
+    ): Parameters<typeof companySessionPulseDefinition.apply>[0] => {
+      const next = companySessionPulseDefinition.apply(state, stepEvent)
+      // Before run-end / matching callId, neither run may be misclassified as bgwf:*
+      expect(next.activeDelegationIds.filter(id => id.startsWith('bgwf:'))).toEqual([])
+      return next
+    }
+
+    const wfSteps: ReadonlyArray<Parameters<typeof companySessionPulseDefinition.apply>[1]> = [
+      { seq: 0, type: 'tool/call', time: 1_100, data: { callId: wfCall1, name: 'workflow', arguments: JSON.stringify({ script: 'return 1', meta: { name: 'alpha' }, run_in_background: false }) } },
+      { seq: 1, type: 'tool/call', time: 1_110, data: { callId: wfCall2, name: 'workflow', arguments: JSON.stringify({ script: 'return 2', meta: { name: 'beta' }, run_in_background: true }) } },
+      { seq: 2, type: 'tool-workflow/run-start', time: 1_200, data: { runId: 'run-alpha', name: 'alpha' } },
+      { seq: 3, type: 'tool-workflow/run-start', time: 1_210, data: { runId: 'run-beta', name: 'beta' } },
+      { seq: 4, type: 'turn/end', time: 1_220, data: { reason: { kind: 'completed' } } },
+      { seq: 5, type: 'tool/result', time: 1_250, data: { message: bgMsg } },
+      { seq: 6, type: 'tool-workflow/run-end', time: 1_300, data: { runId: 'run-alpha', stopReason: 'completed' } },
+      { seq: 7, type: 'tool-workflow/run-end', time: 1_350, data: { runId: 'run-beta', stopReason: 'completed' } },
+    ]
+
+    session.append('tool/call', { turn: 1, step: 1, callId: wfCall1, name: 'workflow', arguments: JSON.stringify({ script: 'return 1', meta: { name: 'alpha' }, run_in_background: false }) })
+    session.append('tool/call', { turn: 1, step: 1, callId: wfCall2, name: 'workflow', arguments: JSON.stringify({ script: 'return 2', meta: { name: 'beta' }, run_in_background: true }) })
+    // Exact upstream DSH shape from vendor/dsh/packages/workflow/tool-workflow/src/index.ts: { runId, name } only (NO callId)
+    session.append('tool-workflow/run-start', { runId: WorkflowRunId('run-alpha'), name: 'alpha' })
+    session.append('tool-workflow/run-start', { runId: WorkflowRunId('run-beta'), name: 'beta' })
+    session.append('turn/end', { turn: 1, reason: { kind: 'completed' } })
+    session.append('tool/result', { turn: 1, step: 1, message: bgMsg }, { surfaceOp: 'append' })
+    session.append('tool-workflow/run-end', { runId: WorkflowRunId('run-alpha'), stopReason: 'completed' })
+    session.append('tool-workflow/run-end', { runId: WorkflowRunId('run-beta'), stopReason: 'completed' })
+
+    let coldState = companySessionPulseDefinition.init()
+    for (const ev of wfSteps) coldState = appendAndFold(coldState, ev)
+
+    const livePulse = pulseOf(ctx, session)
+    expect(livePulse?.activeDelegations).toBe(0)
+    expect(coldState.activeDelegationIds).toEqual([])
+
+    const rows = workflowRunRows(session.ownEvents(), id => id === 'job-beta-1')
+    expect(rows).toHaveLength(2)
+    expect(rows[0]).toMatchObject({ runId: 'run-alpha', name: 'alpha', background: false, status: 'completed' })
+    expect(rows[1]).toMatchObject({ runId: 'run-beta', name: 'beta', background: true, jobId: 'job-beta-1', status: 'completed' })
   })
 })

@@ -8,7 +8,7 @@
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
-import { exitOnHelp, readFlagValue } from '../../tools/drivers/cli-args.ts'
+import { exitOnHelp, exitOnUnknownFlags, readFlagValue } from '../../tools/drivers/cli-args.ts'
 import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.ts'
 import { requireDevHome } from '../../tools/lib/core/runtime-home.ts'
 import { runIsolatedPresetSession } from '../../tools/drivers/sdk-eval-driver.ts'
@@ -44,6 +44,14 @@ const USAGE = `用法：
   + '[--out runtime/reports/eval/wave3-verifier-live.json] [--json]'
 
 exitOnHelp(args, USAGE)
+exitOnUnknownFlags(args, {
+  label: 'verifier-calibration-audit',
+  booleanFlags: ['--self-test', '--live', '--json'],
+  valueFlags: [
+    '--predictions', '--baseline', '--min-j', '--min-tpr', '--min-tnr',
+    '--model', '--wall', '--concurrency', '--limit', '--out',
+  ],
+})
 
 const readArg = (flag: string): string | undefined => readFlagValue(args, flag)
 

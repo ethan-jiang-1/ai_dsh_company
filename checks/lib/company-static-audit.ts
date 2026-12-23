@@ -181,7 +181,7 @@ export const R4_RATCHET_CAPS = Object.freeze({
   silentCatchReturn: 57,
   silentPromiseCatch: 0,
   // 2026-12-23：新代码带 intentional-fallback 的 catch 须绑定 error 并显式校验错误码谓词（如 isEnoent），防误吞 EACCES/ELOOP。
-  unfilteredFallbackCatch: 115,
+  unfilteredFallbackCatch: 113,
   failOpenUndefined: 52,
 })
 

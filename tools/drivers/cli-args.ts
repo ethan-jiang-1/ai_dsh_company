@@ -47,3 +47,78 @@ export function createArgReader(argv: readonly string[]): ArgReader {
     },
   }
 }
+
+export interface KnownFlagsOptions {
+  /** CLI label used in error messages. */
+  readonly label: string
+  /** Flags that take no value (e.g. `--json`, `--self-test`). */
+  readonly booleanFlags?: readonly string[]
+  /** Flags that take exactly one following value (or `=value` when `allowEquals` is true). */
+  readonly valueFlags?: readonly string[]
+  /** Flags that consume exactly N following non-flag tokens (e.g. `{ '--compare': 2 }`). */
+  readonly multiValueFlags?: Readonly<Record<string, number>>
+  /** Allow `--flag=value` syntax for entries in `valueFlags`. */
+  readonly allowEquals?: boolean
+}
+
+export type FlagValidationResult = { readonly ok: true } | { readonly ok: false; readonly error: string }
+
+/**
+ * Validate argv against an explicit allowlist of flags, failing closed on unknown flags,
+ * missing/flag-shaped values, or stray positional tokens. `--help`/`-h` are always accepted.
+ * @param argv - Raw CLI argument slice (`process.argv.slice(2)`).
+ * @param options - Allowed flags and validation behavior.
+ * @returns Structured pass/fail result with actionable error text.
+ */
+export function validateKnownFlags(argv: readonly string[], options: KnownFlagsOptions): FlagValidationResult {
+  const boolSet = new Set(options.booleanFlags ?? [])
+  const valueSet = new Set(options.valueFlags ?? [])
+  const multiMap = options.multiValueFlags ?? {}
+  const allowEquals = options.allowEquals === true
+  for (let i = 0; i < argv.length; i += 1) {
+    const token = argv[i] ?? ''
+    if (token === '--help' || token === '-h' || boolSet.has(token)) continue
+    if (allowEquals) {
+      const eq = token.indexOf('=')
+      if (eq > 0 && valueSet.has(token.slice(0, eq))) {
+        const inlineVal = token.slice(eq + 1)
+        if (inlineVal === '') return { ok: false, error: `${options.label}: ${token.slice(0, eq)} requires a value` }
+        continue
+      }
+    }
+    if (valueSet.has(token)) {
+      const next = argv[i + 1]
+      if (next === undefined || next === '' || next.startsWith('--')) {
+        return { ok: false, error: `${options.label}: ${token} requires a value` }
+      }
+      i += 1
+      continue
+    }
+    if (Object.hasOwn(multiMap, token)) {
+      const arity = multiMap[token] ?? 0
+      for (let k = 1; k <= arity; k += 1) {
+        const next = argv[i + k]
+        if (next === undefined || next === '' || next.startsWith('--')) {
+          return { ok: false, error: `${options.label}: ${token} requires ${String(arity)} value(s)` }
+        }
+      }
+      i += arity
+      continue
+    }
+    return { ok: false, error: `${options.label}: unknown flag or unexpected argument: ${token}` }
+  }
+  return { ok: true }
+}
+
+/**
+ * Exit with code 2 after printing to stderr if argv contains any unknown or malformed flag.
+ * @param argv - Raw CLI argument slice (`process.argv.slice(2)`).
+ * @param options - Allowed flags and validation behavior.
+ */
+export function exitOnUnknownFlags(argv: readonly string[], options: KnownFlagsOptions): void {
+  const checked = validateKnownFlags(argv, options)
+  if (!checked.ok) {
+    console.error(checked.error)
+    process.exit(2)
+  }
+}

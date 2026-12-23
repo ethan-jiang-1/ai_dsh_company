@@ -6,7 +6,7 @@
  * 这里把「存在 + 是普通文件 + 不是 symlink + realpath 在 root 内」收成一份判据，读面统一消费。
  */
 import { randomUUID } from 'node:crypto'
-import { lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
+import { lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, realpathSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
 import { basename, dirname, isAbsolute, join, parse, relative, resolve, sep } from 'node:path'
 import { RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
 import { isRelativeEscape, splitPathSegments } from '../../lib/shared/path-sanitize.ts'
@@ -20,20 +20,55 @@ export type PlainFileProblem = 'missing' | 'symlink' | 'not-file' | 'outside' | 
 export type PlainDirectoryProblem = 'missing' | 'symlink' | 'not-directory' | 'outside' | null
 
 
-export function canonicalRealPath(path: string): string {
+function isMissingPathError(error: unknown): boolean {
+  const code = error !== null && typeof error === 'object'
+    ? (error as { readonly code?: unknown }).code
+    : undefined
+  return code === 'ENOENT' || code === 'ENOTDIR'
+}
+
+function resolveCanonicalRealPath(path: string, hops: number): string {
   const abs = resolve(path)
-  try { return realpathSync.native(abs) } catch {
-    // intentional-fallback: path does not exist yet; walk up existing ancestors for alias resolution.
+  try {
+    return realpathSync.native(abs)
+  } catch (err) {
+    if (!isMissingPathError(err)) return abs
+    // intentional-fallback: path does not exist yet; follow dangling symlinks (BUG-1080 parity) before walking up ancestors.
     const tail: string[] = []
     let current = abs
     while (true) {
+      let isLink = false
+      try {
+        isLink = lstatSync(current).isSymbolicLink()
+      } catch (statErr) {
+        if (!isMissingPathError(statErr)) return abs
+        isLink = false
+      }
+      if (isLink) {
+        if (hops >= 40) return abs
+        try {
+          const linkTarget = readlinkSync(current)
+          const resolvedTarget = isAbsolute(linkTarget) ? linkTarget : resolve(dirname(current), linkTarget)
+          return join(resolveCanonicalRealPath(resolvedTarget, hops + 1), ...tail)
+        } catch {
+          return abs
+        }
+      }
       const parent = dirname(current)
       if (parent === current) return abs
       tail.unshift(basename(current))
       current = parent
-      try { return join(realpathSync.native(current), ...tail) } catch { /* intentional-fallback: continue walking up ancestors */ }
+      try {
+        return join(realpathSync.native(current), ...tail)
+      } catch (ancestorErr) {
+        if (!isMissingPathError(ancestorErr)) return abs
+      }
     }
   }
+}
+
+export function canonicalRealPath(path: string): string {
+  return resolveCanonicalRealPath(path, 0)
 }
 
 export function pathComparisonKey(path: string, platform: string = process.platform): string {
