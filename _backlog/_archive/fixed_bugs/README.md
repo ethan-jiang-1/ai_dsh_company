@@ -1,11 +1,19 @@
 # fixed_bugs/ · 已修复缺陷卡（L0 热池）
 
-从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 205 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
+从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 213 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
 
 ## L0 热池清单（按编号倒序）
 
 | BUG | 状态 | opened | 标题 |
 |---|---|---|---|
+| [BUG-1099](BUG-1099-workspace-fence-guard-skips-duty-without-preset.md) | 已修 | 2026-12-23 | BUG-1099：workspace-fence.ts evaluateFenceGuard 在缺失 preset 时跳过 duty-* 会话（与同文件异步分支不对称） |
+| [BUG-1097](BUG-1097-verdict-hash-tool-check-unscoped-and-sync-dos.md) | 已修 | 2026-12-23 | BUG-1097：verdict-hash-tool.ts check 分支漏 VERDICT_REL_RE 范围校验且无大小上限同步读盘 |
+| [BUG-1095](BUG-1095-for-each-agent-reentrant-leak-and-guard-teardown.md) | 已修 | 2026-12-23 | BUG-1095：for-each-agent.ts 重入 attach 泄漏 fiber 且 readAgentPreset 瞬时抛错会卸载安全守卫 |
+| [BUG-1094](BUG-1094-company-team-mode-async-inject-overwrites-explicit-false.md) | 已修 | 2026-12-23 | BUG-1094：company-team-mode.ts 与异步 sessionProjections 注入竞态，覆写用户显式 team/mode=false |
+| [BUG-1090](BUG-1090-duty-draft-write-relative-cwd-split.md) | 已修 | 2026-12-23 | BUG-1090：dutyDraftWriteProblem 按 dutyWorkspace 而非会话实时 cwd 解析相对 file_path 导致越界写 |
+| [BUG-1089](BUG-1089-prd-gate-findindex-ancestor-dsh-company-bypass.md) | 已修 | 2026-12-23 | BUG-1089：prd-gate.ts 用 findIndex 定位 .dsh-company，祖先目录同名时完全绕过 present 质量门禁 |
+| [BUG-1088](BUG-1088-write-gate-ownerless-lease-block-wiped-by-guard-owner.md) | 已修 | 2026-12-23 | BUG-1088：lease.ts 无 owner 写闸封锁被 unblockCompanyWrites(guardOwner) 静默清空引发脑裂写 |
+| [BUG-1064](BUG-1064-compliance-guards-constructor-prototype-bypass.md) | 已修 | 2026-12-23 | BUG-1064：compliance-guards.ts 原型链查表使名为 constructor 的 ceo 子会话绕过全部代笔与冒充守卫 |
 | [BUG-1128](BUG-1128-team-ensure-profiles-link-dangling-symlink-eexist.md) | 已修 | 2026-12-23 | BUG-1128：tools/dev/team.ts ensureProfilesLink() 对悬空软链永远报 EEXIST 无法启动 |
 | [BUG-1096](BUG-1096-signoff-tool-post-hitl-gate-and-inbox-race.md) | 已修 | 2026-12-23 | BUG-1096：signoff-tool.ts 等待 HITL 审批后未复检写闸且并发调用互相覆写收件箱与签字记录 |
 | [BUG-1092](BUG-1092-governance-export-mkdir-before-gate-and-methods-symlink.md) | 已修 | 2026-12-23 | BUG-1092：governance-export.ts 写闸前创建 .dsh-company 且拷贝 methodsSource 未做软链与特殊文件检查 |

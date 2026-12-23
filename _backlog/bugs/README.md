@@ -10,7 +10,6 @@
 
 | 缺陷卡 | 严重级 | 状态 | 一句话 |
 |---|---|---|---|
-| [BUG-1064](BUG-1064-compliance-guards-constructor-prototype-bypass.md) | P0 | 调查中 | compliance-guards.ts 原型链查表使名为 construct… |
 | [BUG-1065](BUG-1065-presented-ledger-proto-zod-strip-and-merge-drop.md) | P1 | 调查中 | Zod z.record 静默剥离 __proto__ 否决键且 mergeP… |
 | [BUG-1066](BUG-1066-prd-check-level4-heading-swallows-sibling-section.md) | P1 | 调查中 | prd-check.ts 放宽 REQ-### 为 #{2,4} 后未同步放宽… |
 | [BUG-1067](BUG-1067-pending-sources-drops-frontmatter-status.md) | P1 | 调查中 | pending-sources.ts 迁至 scanDocumentDetai… |
@@ -31,15 +30,8 @@
 | [BUG-1085](BUG-1085-hub-seat-sync-skips-ok-wipes-remote-seats.md) | P1 | 调查中 | hub-seat-sync.ts 未校验 payload.ok === tru… |
 | [BUG-1086](BUG-1086-startup-watch-nested-wiki-never-recovers-and-omits-template.md) | P1 | 调查中 | startup-watch.ts 监控多层缺失 wiki 目录时永远失明且 s… |
 | [BUG-1087](BUG-1087-hub-server-poll-write-amp-timing-and-url-crash.md) | P1 | 调查中 | hub-server.ts 长轮询每 25ms 执行 SQLite 写事务、s… |
-| [BUG-1088](BUG-1088-write-gate-ownerless-lease-block-wiped-by-guard-owner.md) | P0 | 调查中 | lease.ts 无 owner 写闸封锁被 unblockCompanyWr… |
-| [BUG-1089](BUG-1089-prd-gate-findindex-ancestor-dsh-company-bypass.md) | P0 | 调查中 | prd-gate.ts 用 findIndex 定位 .dsh-company… |
-| [BUG-1090](BUG-1090-duty-draft-write-relative-cwd-split.md) | P1 | 调查中 | dutyDraftWriteProblem 按 dutyWorkspace 而… |
 | [BUG-1093](BUG-1093-presented-of-unanchored-regex-and-prototype-reads.md) | P1 | 调查中 | presented-ledger.ts presentedOf 使用未锚定正则… |
-| [BUG-1094](BUG-1094-company-team-mode-async-inject-overwrites-explicit-false.md) | P1 | 调查中 | company-team-mode.ts 与异步 sessionProject… |
-| [BUG-1095](BUG-1095-for-each-agent-reentrant-leak-and-guard-teardown.md) | P1 | 调查中 | for-each-agent.ts 重入 attach 泄漏 fiber 且 … |
-| [BUG-1097](BUG-1097-verdict-hash-tool-check-unscoped-and-sync-dos.md) | P1 | 调查中 | verdict-hash-tool.ts check 分支漏 VERDICT_… |
 | [BUG-1098](BUG-1098-tool-output-sanitizer-proto-key-leak-and-cycle-crash.md) | P1 | 调查中 | tool-output-sanitizer.ts sanitizeJsonVa… |
-| [BUG-1099](BUG-1099-workspace-fence-guard-skips-duty-without-preset.md) | P1 | 调查中 | workspace-fence.ts evaluateFenceGuard 在… |
 | [BUG-1100](BUG-1100-company-stream-drops-history-hasmore.md) | P1 | 调查中 | company-stream.ts 丢弃 history 帧 hasMore … |
 | [BUG-1101](BUG-1101-cultivation-context-picker-cross-workspace-stale-error.md) | P1 | 调查中 | CultivationContextPicker 切盘失败时残留上一工作区成品… |
 | [BUG-1102](BUG-1102-cultivation-actions-double-colon-and-arg-smuggling.md) | P1 | 调查中 | cultivation-actions.ts validateContextT… |
