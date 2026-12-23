@@ -39,7 +39,15 @@ function isExactGitTopLevel(dir: string): boolean {
   return memoizeInGateRun(dir, 'isExactGitTopLevel', () => {
     if (!existsSync(dir)) return false
     const top = spawnSync('git', ['rev-parse', '--show-toplevel'], { cwd: dir, encoding: 'utf8' })
-    if (top.error !== undefined || top.status !== 0) return false
+    if (top.error !== undefined) {
+      throw new Error(`git rev-parse failed: ${top.error.message}`)
+    }
+    if (top.status !== 0) {
+      const stderr = (top.stderr || '').trim()
+      if (/not a git repository/i.test(stderr)) return false
+      const detail = stderr.split('\n')[0] || `status=${String(top.status)}`
+      throw new Error(`git rev-parse failed: ${detail}`)
+    }
     try {
       return realpathSync(top.stdout.trim()) === realpathSync(dir)
     } catch {
@@ -49,11 +57,8 @@ function isExactGitTopLevel(dir: string): boolean {
 }
 
 function safeGitlinks(root: string): readonly string[] {
-  try {
-    return indexGitlinks(root)
-  } catch {
-    return []
-  }
+  // BUG-1111：indexGitlinks 失败必须向上抛出（fail-closed），绝不静默返回空数组放行被忽略路径。
+  return indexGitlinks(root)
 }
 
 function isUnderGitlink(rel: string, gitlinks: readonly string[]): boolean {
@@ -97,7 +102,14 @@ function runCheckIgnore(root: string, inputs: readonly string[]): Set<string> {
     encoding: 'utf8',
     maxBuffer: 32 * 1024 * 1024,
   })
-  if (result.error !== undefined || (result.status !== 0 && result.status !== 1)) return new Set()
+  // BUG-1111：git check-ignore 仅 0/1 为正常语义退出码；其余出错/异常退出码必须 fail-closed 抛错。
+  if (result.error !== undefined) {
+    throw new Error(`git check-ignore failed: ${result.error.message}`)
+  }
+  if (result.status !== 0 && result.status !== 1) {
+    const detail = (result.stderr || '').trim().split('\n')[0] || `status=${String(result.status)}`
+    throw new Error(`git check-ignore failed: ${detail}`)
+  }
   return new Set(result.stdout.split('\0').filter(Boolean))
 }
 
@@ -162,39 +174,33 @@ export function gitIgnoredTargets(root: string, absTargets: readonly string[]): 
  */
 export function worktreeDirSet(root: string): ReadonlySet<string> | null {
   if (!isExactGitTopLevel(root)) return null
-  try {
-    const files = worktreeFiles(root)
-    const gitlinks = safeGitlinks(root)
-    const dirs = new Set<string>()
-    for (const rel of files) {
-      let slash = rel.lastIndexOf('/')
-      while (slash > 0) {
-        const dir = `${rel.slice(0, slash)}/`
-        if (dirs.has(dir)) break
-        dirs.add(dir)
-        slash = rel.lastIndexOf('/', slash - 1)
-      }
+  // BUG-1111：worktreeFiles/indexGitlinks 失败必须 fail-closed 向上抛出，绝不吞掉回退 existsSync。
+  const files = worktreeFiles(root)
+  const gitlinks = safeGitlinks(root)
+  const dirs = new Set<string>()
+  for (const rel of files) {
+    let slash = rel.lastIndexOf('/')
+    while (slash > 0) {
+      const dir = `${rel.slice(0, slash)}/`
+      if (dirs.has(dir)) break
+      dirs.add(dir)
+      slash = rel.lastIndexOf('/', slash - 1)
     }
-    for (const link of gitlinks) {
-      dirs.add(`${link}/`)
-      let slash = link.lastIndexOf('/')
-      while (slash > 0) {
-        dirs.add(`${link.slice(0, slash)}/`)
-        slash = link.lastIndexOf('/', slash - 1)
-      }
-    }
-    return dirs
-  } catch {
-    return null
   }
+  for (const link of gitlinks) {
+    dirs.add(`${link}/`)
+    let slash = link.lastIndexOf('/')
+    while (slash > 0) {
+      dirs.add(`${link.slice(0, slash)}/`)
+      slash = link.lastIndexOf('/', slash - 1)
+    }
+  }
+  return dirs
 }
 
 /** 工作树（tracked + untracked 非 ignored）文件集合；非 git 目录返回 `null`。 */
 export function worktreeFileSet(root: string): ReadonlySet<string> | null {
   if (!isExactGitTopLevel(root)) return null
-  try {
-    return new Set(worktreeFiles(root))
-  } catch {
-    return null
-  }
+  // BUG-1111：失败必须 fail-closed 向上抛出，绝不静默返回 null。
+  return new Set(worktreeFiles(root))
 }

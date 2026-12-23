@@ -73,9 +73,9 @@ const CONFIG_PATH_TOKEN = new RegExp(
   'g',
 )
 
-/** 配置/入口面文件（tracked，按 git pathspec 递归匹配；门禁只判存在性，不看内容结构）。 */
+/** 配置/入口面文件（tracked + untracked 非 ignored，按 git pathspec 递归匹配；BUG-1121）。 */
 function configFaceFiles(root: string): string[] {
-  const listed = spawnSync('git', ['ls-files', '-z', '--', '*.yml', '*.yaml', '*.sh', '.githooks'], {
+  const listed = spawnSync('git', ['ls-files', '-co', '--exclude-standard', '-z', '--', '*.yml', '*.yaml', '*.sh', '.githooks'], {
     cwd: root,
     encoding: 'utf8',
     maxBuffer: 8 * 1024 * 1024,
@@ -149,9 +149,10 @@ export function run({ root, ok, fail, warn }: GateContext): void {
   for (const rel of retiredScanFiles) {
     const lines = readFileSync(join(root, rel), 'utf8').split('\n')
     lines.forEach((line, i) => {
-      if (line.includes('FAIL ')) return
       for (const m of line.matchAll(/`([^`\n]+)`/g)) {
         const code = m[1] ?? ''
+        // BUG-1121：仅豁免明确的 `FAIL <gate>:` 负例留证代码片，禁止整行包含 'FAIL ' 就跳过。
+        if (/^FAIL\s+[a-z0-9-]+:/u.test(code.trim())) continue
         for (const [retired, current] of RETIRED_PATH_PREFIXES) {
           if (code.includes(retired)) report(`retired-path ${rel}:${String(i + 1)} → \`${code}\` 用了退役路径——改指现行家 \`${current}\``)
         }

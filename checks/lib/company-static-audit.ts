@@ -62,6 +62,7 @@ export interface StaticAuditMetrics {
   recordUnknown: number
   jsonParseAs: number
   silentCatch: number
+  silentCatchReturn: number
   silentPromiseCatch: number
   jsxDefaultValue: number
   failOpenUndefined: number
@@ -74,6 +75,7 @@ export interface StaticAuditOptions {
   programs?: readonly ts.Program[]
   r4Caps?: {
     readonly silentCatch?: number
+    readonly silentCatchReturn?: number
     readonly silentPromiseCatch?: number
     readonly failOpenUndefined?: number
   }
@@ -170,6 +172,7 @@ export function loadStaticAuditBaselines(filePath = DEFAULT_BASELINES_PATH): Sta
 /** R4 可观测性/静默吞错棘轮上限（只降不升；2026-11-30 M4 从只读基线升级为阻断棘轮，2026-12-03 silentCatch 收零，2026-12-05 silentPromiseCatch 收零）。 */
 export const R4_RATCHET_CAPS = Object.freeze({
   silentCatch: 0,
+  silentCatchReturn: 57,
   silentPromiseCatch: 0,
   failOpenUndefined: 52,
 })
@@ -995,6 +998,16 @@ function isTrivialFallbackReturnExpr(expr: ts.Expression | undefined): boolean {
   return false
 }
 
+function isSilentEmptyFallbackExpr(expr: ts.Expression): boolean {
+  let cur = expr
+  while (ts.isParenthesizedExpression(cur) || ts.isAsExpression(cur) || ts.isSatisfiesExpression(cur)) {
+    cur = cur.expression
+  }
+  return isTrivialFallbackReturnExpr(cur)
+    || (ts.isArrayLiteralExpression(cur) && cur.elements.length === 0)
+    || (ts.isObjectLiteralExpression(cur) && cur.properties.length === 0)
+}
+
 function isSilentPromiseCatchCall(node: ts.Node, sf: ts.SourceFile, fullText: string): boolean {
   if (!ts.isCallExpression(node)) return false
   const callee = node.expression
@@ -1007,12 +1020,12 @@ function isSilentPromiseCatchCall(node: ts.Node, sf: ts.SourceFile, fullText: st
     const stmts = handler.body.statements
     if (stmts.length === 0) return true
     const only = stmts[0]
-    if (stmts.length === 1 && only !== undefined && ts.isReturnStatement(only) && isTrivialFallbackReturnExpr(only.expression)) {
-      return true
+    if (stmts.length === 1 && only !== undefined && ts.isReturnStatement(only)) {
+      return only.expression === undefined || isSilentEmptyFallbackExpr(only.expression)
     }
     return false
   }
-  return isTrivialFallbackReturnExpr(handler.body)
+  return isSilentEmptyFallbackExpr(handler.body)
 }
 
 function checkTypeEscapesAndSmells(
@@ -1059,8 +1072,19 @@ function checkTypeEscapesAndSmells(
       const stmts = node.block.statements
       const rawBlock = fullText.slice(node.block.getStart(sf), node.block.getEnd())
       const hasFallbackTag = rawBlock.includes('intentional-fallback:')
+      // BUG-1117：无 intentional-fallback 标注的空 catch 或单条早返字面量（return undefined/null/false/[]/{}）均计入 silentCatch。
+      const onlyStmt = stmts[0]
+      const isTrivialReturn = stmts.length === 1
+        && onlyStmt !== undefined
+        && ts.isReturnStatement(onlyStmt)
+        && (onlyStmt.expression === undefined
+          || isTrivialFallbackReturnExpr(onlyStmt.expression)
+          || (ts.isArrayLiteralExpression(onlyStmt.expression) && onlyStmt.expression.elements.length === 0)
+          || (ts.isObjectLiteralExpression(onlyStmt.expression) && onlyStmt.expression.properties.length === 0))
       if (stmts.length === 0 && !hasFallbackTag) {
         metrics.silentCatch += 1
+      } else if (isTrivialReturn && !hasFallbackTag) {
+        metrics.silentCatchReturn += 1
       }
     }
     if (isSilentPromiseCatchCall(node, sf, fullText)) {
@@ -1184,13 +1208,49 @@ function hasDeclareModifier(node: ts.Node): boolean {
 
 const CLIENT_SLOT_REGISTER_OWNER = 'packages/company-pack/src/client/contract/company-slot-register.ts'
 
-function isEmptyCollectionCall(expr: ts.Expression): string | null {
-  const inner = unwrapSingletonExpr(expr)
+const COLLECTION_MUTATORS = new Set(['set', 'add', 'delete', 'clear'])
+
+function isReadonlyCollectionType(typeNode: ts.TypeNode | undefined): boolean {
+  if (typeNode === undefined || !ts.isTypeReferenceNode(typeNode) || !ts.isIdentifier(typeNode.typeName)) return false
+  return typeNode.typeName.text === 'ReadonlyMap' || typeNode.typeName.text === 'ReadonlySet'
+}
+
+function isExportedStatement(stmt: ts.Statement): boolean {
+  return ts.canHaveModifiers(stmt)
+    && (ts.getModifiers(stmt)?.some(m => m.kind === ts.SyntaxKind.ExportKeyword) ?? false)
+}
+
+function collectMutatedCollectionNames(sf: ts.SourceFile): Set<string> {
+  const mutated = new Set<string>()
+  const visit = (node: ts.Node): void => {
+    if (ts.isCallExpression(node)
+      && ts.isPropertyAccessExpression(node.expression)
+      && ts.isIdentifier(node.expression.expression)
+      && COLLECTION_MUTATORS.has(node.expression.name.text)) {
+      mutated.add(node.expression.expression.text)
+    }
+    ts.forEachChild(node, visit)
+  }
+  visit(sf)
+  return mutated
+}
+
+function isEmptyCollectionCall(
+  decl: ts.VariableDeclaration,
+  stmt: ts.VariableStatement,
+  mutatedNames: ReadonlySet<string>,
+): string | null {
+  if (decl.initializer === undefined) return null
+  const inner = unwrapSingletonExpr(decl.initializer)
   if (!ts.isNewExpression(inner)) return null
   if (!ts.isIdentifier(inner.expression)) return null
   const name = inner.expression.text
   if (name !== 'Map' && name !== 'Set') return null
-  return (inner.arguments?.length ?? 0) === 0 ? name : null
+  // BUG-1117：空集合、带参但非 Readonly 导出集合、或文件内被 .set/.add/.delete/.clear 修改的集合均视为可变单例。
+  if ((inner.arguments?.length ?? 0) === 0) return name
+  if (isExportedStatement(stmt) && !isReadonlyCollectionType(decl.type)) return name
+  if (ts.isIdentifier(decl.name) && mutatedNames.has(decl.name.text)) return name
+  return null
 }
 
 function checkClientModuleSingletons(
@@ -1201,6 +1261,7 @@ function checkClientModuleSingletons(
 ): void {
   let emptyCollectionCount = 0
   let firstCollectionNode: ts.Node | null = null
+  const mutatedNames = collectMutatedCollectionNames(sf)
   for (const stmt of sf.statements) {
     if (ts.isExportAssignment(stmt)) {
       const factory = singletonFactoryName(stmt.expression)
@@ -1244,7 +1305,7 @@ function checkClientModuleSingletons(
           message: `Top-level singleton \`${factory}()\` in src/client leaks state across HMR/reload — instantiate inside \`apply(ctx)\` and inject via props/context`,
         })
       }
-      const emptyCollection = isEmptyCollectionCall(decl.initializer)
+      const emptyCollection = isEmptyCollectionCall(decl, stmt, mutatedNames)
       if (emptyCollection !== null) {
         emptyCollectionCount += 1
         if (firstCollectionNode === null) firstCollectionNode = decl
@@ -1425,14 +1486,39 @@ function checkCordisLifecycleRules(
           headerReadNodes.push(node)
         }
       }
+      if (ts.isVariableDeclaration(node)
+        && ts.isObjectBindingPattern(node.name)
+        && node.initializer !== undefined
+        && ts.isPropertyAccessExpression(node.initializer)
+        && node.initializer.name.text === 'header') {
+        for (const el of node.name.elements) {
+          const prop = el.propertyName && ts.isIdentifier(el.propertyName)
+            ? el.propertyName.text
+            : (ts.isIdentifier(el.name) ? el.name.text : '')
+          if (prop === 'cwd' || prop === 'agentPreset') headerReadNodes.push(el)
+        }
+      }
     }
     if (isHostDir) {
-      const directFsSpec = ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)
+      // BUG-1117：覆盖 static import、re-export `export ... from`、dynamic `import()`、`require()` 与 `(globalThis.)process.getBuiltinModule()`。
+      const isGetBuiltinModuleCall = ts.isCallExpression(node)
+        && ts.isPropertyAccessExpression(node.expression)
+        && node.expression.name.text === 'getBuiltinModule'
+        && ((ts.isIdentifier(node.expression.expression) && node.expression.expression.text === 'process')
+          || (ts.isPropertyAccessExpression(node.expression.expression)
+            && node.expression.expression.name.text === 'process'
+            && ts.isIdentifier(node.expression.expression.expression)
+            && node.expression.expression.expression.text === 'globalThis'))
+      const directFsSpec = (ts.isImportDeclaration(node) || ts.isExportDeclaration(node))
+        && node.moduleSpecifier !== undefined
+        && ts.isStringLiteral(node.moduleSpecifier)
         ? node.moduleSpecifier.text
         : ts.isCallExpression(node)
-          && node.expression.kind === ts.SyntaxKind.ImportKeyword
           && node.arguments[0] !== undefined
           && ts.isStringLiteralLike(node.arguments[0])
+          && (node.expression.kind === ts.SyntaxKind.ImportKeyword
+            || (ts.isIdentifier(node.expression) && node.expression.text === 'require')
+            || isGetBuiltinModuleCall)
           ? node.arguments[0].text
           : undefined
       if (directFsSpec !== undefined && DIRECT_FS_MODULES.has(directFsSpec)) {
@@ -1450,9 +1536,13 @@ function checkCordisLifecycleRules(
       }
     }
     if (isClientSrc) {
-      const firstFetchArg = ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === 'fetch'
-        ? node.arguments[0]
-        : undefined
+      const isGlobalFetch = ts.isCallExpression(node)
+        && ((ts.isIdentifier(node.expression) && node.expression.text === 'fetch')
+          || (ts.isPropertyAccessExpression(node.expression)
+            && node.expression.name.text === 'fetch'
+            && ts.isIdentifier(node.expression.expression)
+            && (node.expression.expression.text === 'globalThis' || node.expression.expression.text === 'window')))
+      const firstFetchArg = isGlobalFetch ? node.arguments[0] : undefined
       if (
         firstFetchArg !== undefined
         && ((ts.isStringLiteral(firstFetchArg) || ts.isNoSubstitutionTemplateLiteral(firstFetchArg)) && firstFetchArg.text.startsWith('/api/')
@@ -1487,8 +1577,12 @@ function checkCordisLifecycleRules(
       if (ts.isCallExpression(node)
         && ts.isPropertyAccessExpression(node.expression)
         && node.expression.name.text === 'randomUUID'
-        && ts.isIdentifier(node.expression.expression)
-        && node.expression.expression.text === 'crypto') {
+        && ((ts.isIdentifier(node.expression.expression) && node.expression.expression.text === 'crypto')
+          || (ts.isPropertyAccessExpression(node.expression.expression)
+            && node.expression.expression.name.text === 'crypto'
+            && ts.isIdentifier(node.expression.expression.expression)
+            && (node.expression.expression.expression.text === 'globalThis'
+              || node.expression.expression.expression.text === 'window')))) {
         const { line, col } = lineOf(sf, node)
         violations.push({
           rule: 'R5:no-client-crypto-random-uuid',
@@ -1806,6 +1900,7 @@ export function runStaticAudit(root: string, options: StaticAuditOptions = {}): 
     recordUnknown: 0,
     jsonParseAs: 0,
     silentCatch: 0,
+    silentCatchReturn: 0,
     silentPromiseCatch: 0,
     jsxDefaultValue: 0,
     failOpenUndefined: 0,
@@ -1947,6 +2042,15 @@ export function runStaticAudit(root: string, options: StaticAuditOptions = {}): 
         line: 1,
         col: 1,
         message: `silentCatch count ${String(metrics.silentCatch)} exceeds ratchet cap ${String(r4Caps.silentCatch)} — log via ctx.logger or mark /* intentional-fallback: <reason> */`,
+      })
+    }
+    if (r4Caps.silentCatchReturn !== undefined && metrics.silentCatchReturn > r4Caps.silentCatchReturn) {
+      violations.push({
+        rule: 'R4:hygiene-ratchet',
+        file: 'packages/company-pack/src',
+        line: 1,
+        col: 1,
+        message: `silentCatchReturn count ${String(metrics.silentCatchReturn)} exceeds ratchet cap ${String(r4Caps.silentCatchReturn)} — log via ctx.logger or mark /* intentional-fallback: <reason> */`,
       })
     }
     if (r4Caps.silentPromiseCatch !== undefined && metrics.silentPromiseCatch > r4Caps.silentPromiseCatch) {

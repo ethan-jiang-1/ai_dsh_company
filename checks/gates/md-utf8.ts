@@ -30,13 +30,21 @@ export function run({ root, ok, fail }: GateContext): void {
     fail('md-utf8', `全仓 Markdown 语料为空（扫描根 ${root}）——路径或忽略规则改名后门禁跑空就是假绿，应扫到 >0 份`)
     return
   }
+  let hasFailure = false
   for (const p of mdFiles) {
     let buf: Buffer
     try { buf = readFileSync(p) } catch { continue }
     try {
       const text = new TextDecoder('utf-8', { fatal: true }).decode(buf)
-      if (!text.endsWith('\n') || text.endsWith('\n\n')) fail('md-newline', `${p} 需以单个换行结尾`)
-    } catch { fail('md-utf8', `${p} 不是严格 UTF-8`) }
+      if (!text.endsWith('\n') || text.endsWith('\n\n')) {
+        hasFailure = true
+        fail('md-newline', `${p} 需以单个换行结尾`)
+      }
+    } catch {
+      hasFailure = true
+      fail('md-utf8', `${p} 不是严格 UTF-8`)
+    }
   }
-  ok(`md-utf8/newline ×${String(mdFiles.length)}`)
+  // BUG-1122：fail() 后不得同次输出 PASS。
+  if (!hasFailure) ok(`md-utf8/newline ×${String(mdFiles.length)}`)
 }

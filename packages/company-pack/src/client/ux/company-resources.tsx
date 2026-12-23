@@ -1341,9 +1341,11 @@ export function registerCompanyResources(ctx: ClientContext, deps: CompanyResour
       }
 
       const listDraftsAt = async (dir: string): Promise<readonly CompanyMotionDraftEntry[]> => {
-        const subDrafts = await deps.listDrafts(parsed.sessionId, `${dir}/drafts`, signal).catch(() => [])
+        const subDrafts = await deps.listDrafts(parsed.sessionId, `${dir}/drafts`, signal)
+          .catch(() => /* intentional-fallback: optional drafts subdir may not exist */ [])
         if (subDrafts.length > 0 || signal.aborted) return subDrafts
-        const rootFiles = await deps.listDrafts(parsed.sessionId, dir, signal).catch(() => [])
+        const rootFiles = await deps.listDrafts(parsed.sessionId, dir, signal)
+          .catch(() => /* intentional-fallback: optional motion dir may not exist */ [])
         return rootFiles.filter((entry) => {
           const lower = entry.name.toLowerCase()
           return lower.endsWith('.md') && lower !== 'final.md' && lower !== 'meta.md'

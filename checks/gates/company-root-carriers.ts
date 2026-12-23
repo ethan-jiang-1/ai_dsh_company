@@ -61,13 +61,6 @@ const RAW_FRONTMATTER_PREFIX_RE = /^(?:\uFEFF)?---\r?\n/
 const RAW_SCAN_SELF = 'checks/gates/company-root-carriers.ts'
 const isScriptAsset = (name: string): boolean => /\.(?:mjs|ts)$/.test(name) && !name.endsWith('.d.ts')
 
-/** 去掉块注释与整行注释；行内 `//` 保留（误报由「同时要有写原语」挡住）。 */
-function stripComments(text: string): string {
-  return text
-    .replace(/\/\*[\s\S]*?\*\//g, block => block.replace(/[^\n]/g, ''))
-    .replace(/^\s*\/\/.*$/gm, '')
-}
-
 function walkMatching(dir: string, matches: (name: string) => boolean): string[] {
   const out: string[] = []
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -99,13 +92,25 @@ function scanSessionStoreKeyProblems(root: string): { problems: string[]; scanne
       const rel = path.slice(root.length + 1)
       if (rel === SESSION_KEY_HOME || rel === RAW_SCAN_SELF) continue
       scanned += 1
-      stripComments(readFileSync(path, 'utf8')).split('\n').forEach((line, index) => {
-        if (!SESSION_KEY_RE.test(line)) return
-        problems.push(
-          `${rel}:${String(index + 1)} → 手写 session-store 键派生`
-          + `（\`-<cwd>--\` 只许经 ${SESSION_KEY_HOME}；三处各写一遍正是 BUG-286「两个根」的同族）`,
-        )
-      })
+      const text = readFileSync(path, 'utf8')
+      if (!text.includes('replaceAll') && !text.includes('.split(')) continue
+      const sf = ts.createSourceFile(rel, text, ts.ScriptTarget.Latest, true)
+      // BUG-1113：基于 AST 扫描节点文本（自动忽略真注释，不受字符串内 `/*` `*/` 夹层干扰）。
+      const visit = (node: ts.Node): void => {
+        if (ts.isCallExpression(node)) {
+          const snippet = text.slice(node.getStart(sf), node.getEnd())
+          if (SESSION_KEY_RE.test(snippet)) {
+            const line = sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1
+            problems.push(
+              `${rel}:${String(line)} → 手写 session-store 键派生`
+              + `（\`-<cwd>--\` 只许经 ${SESSION_KEY_HOME}；三处各写一遍正是 BUG-286「两个根」的同族）`,
+            )
+            return
+          }
+        }
+        ts.forEachChild(node, visit)
+      }
+      visit(sf)
     }
   }
   return { problems, scanned }
@@ -114,20 +119,55 @@ function scanSessionStoreKeyProblems(root: string): { problems: string[]; scanne
 /** 首参是「内容」而非路径的写调用：只判 args[0]（否则错误消息里出现 `.dsh-company` 会误红）。 */
 const CONTENT_LAST = new Set(['writeFileSync', 'appendFileSync', 'writeFile', 'appendFile'])
 
-function callName(node: ts.Node): string | undefined {
+/** 收集 `import { writeFileSync as wf } from 'node:fs'` 与简单别名变量（`const wf = fs.writeFileSync` / 解构）（BUG-1113）。 */
+function collectWriteAliases(sf: ts.SourceFile): Map<string, string> {
+  const aliases = new Map<string, string>()
+  for (const stmt of sf.statements) {
+    if (ts.isImportDeclaration(stmt) && stmt.importClause?.namedBindings && ts.isNamedImports(stmt.importClause.namedBindings)) {
+      for (const el of stmt.importClause.namedBindings.elements) {
+        const imported = el.propertyName?.text ?? el.name.text
+        if (WRITE_CALLS.has(imported)) aliases.set(el.name.text, imported)
+      }
+    }
+    if (ts.isVariableStatement(stmt)) {
+      for (const decl of stmt.declarationList.declarations) {
+        if (ts.isIdentifier(decl.name) && decl.initializer !== undefined) {
+          if (ts.isPropertyAccessExpression(decl.initializer) && WRITE_CALLS.has(decl.initializer.name.text)) {
+            aliases.set(decl.name.text, decl.initializer.name.text)
+          } else if (ts.isIdentifier(decl.initializer) && WRITE_CALLS.has(decl.initializer.text)) {
+            aliases.set(decl.name.text, decl.initializer.text)
+          }
+        } else if (ts.isObjectBindingPattern(decl.name)) {
+          for (const el of decl.name.elements) {
+            if (!ts.isIdentifier(el.name)) continue
+            const prop = el.propertyName && ts.isIdentifier(el.propertyName) ? el.propertyName.text : el.name.text
+            if (WRITE_CALLS.has(prop)) aliases.set(el.name.text, prop)
+          }
+        }
+      }
+    }
+  }
+  return aliases
+}
+
+function callName(node: ts.Node, aliases?: ReadonlyMap<string, string>): string | undefined {
   if (!ts.isCallExpression(node)) return undefined
   const callee = node.expression
-  if (ts.isIdentifier(callee)) return callee.text
+  if (ts.isIdentifier(callee)) return aliases?.get(callee.text) ?? callee.text
   if (ts.isPropertyAccessExpression(callee) && ts.isIdentifier(callee.name)) return callee.name.text
+  if (ts.isElementAccessExpression(callee) && ts.isStringLiteralLike(callee.argumentExpression)) {
+    return callee.argumentExpression.text
+  }
   return undefined
 }
 
 /** 首个写调用所在行（1-based）；没有写调用 = undefined（只读模块不误判）。 */
 function firstWriteCallLine(sf: ts.SourceFile): number | undefined {
+  const aliases = collectWriteAliases(sf)
   let line: number | undefined
   const visit = (node: ts.Node): void => {
     if (line !== undefined) return
-    const name = callName(node)
+    const name = callName(node, aliases)
     if (name !== undefined && WRITE_CALLS.has(name)) {
       line = sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1
       return
@@ -143,6 +183,7 @@ const RAW_COMPANY_DIR_LITERAL = /['"`](?:[^'"`\n]*?[\\/])?\.dsh-company(?:[\\/]|
 
 /** 写调用**路径实参**里出现 `.dsh-company` 的位置；只在写目标上判，内容/错误消息不算。 */
 function companyDirWritePos(sf: ts.SourceFile, text: string): number | undefined {
+  const aliases = collectWriteAliases(sf)
   const initializers = new Map<string, string>()
   const collect = (node: ts.Node): void => {
     if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer !== undefined) {
@@ -155,7 +196,7 @@ function companyDirWritePos(sf: ts.SourceFile, text: string): number | undefined
   const visit = (node: ts.Node): void => {
     if (pos !== undefined) return
     if (ts.isCallExpression(node)) {
-      const name = callName(node)
+      const name = callName(node, aliases)
       if (name !== undefined && WRITE_CALLS.has(name)) {
         const targets = CONTENT_LAST.has(name) ? node.arguments.slice(0, 1) : node.arguments.slice(0, 2)
         for (const arg of targets) {
@@ -288,7 +329,7 @@ function scanToolingProblems(root: string, tooling: readonly WorkspaceToolingInp
     for (const absFile of walkMatching(absDir, isScriptAsset)) {
       const rel = absFile.slice(root.length + 1).replaceAll('\\', '/')
       if (TOOLING_SKIP.has(rel) || registered.has(rel)) continue
-      const text = stripComments(readFileSync(absFile, 'utf8'))
+      const text = readFileSync(absFile, 'utf8')
       if (!text.includes('.dsh-company')) continue
       const sf = ts.createSourceFile(rel, text, ts.ScriptTarget.Latest, true)
       const pos = companyDirWritePos(sf, text)
@@ -343,7 +384,7 @@ export function run({
 
   for (const absolute of files) {
     const rel = absolute.slice(root.length + 1)
-    const text = stripComments(readFileSync(absolute, 'utf8'))
+    const text = readFileSync(absolute, 'utf8')
     if (!COMPANY_REF.test(text)) continue
     const sf = ts.createSourceFile(rel, text, ts.ScriptTarget.Latest, true)
     const line = firstWriteCallLine(sf)

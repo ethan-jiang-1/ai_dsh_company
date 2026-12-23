@@ -216,7 +216,12 @@ export function run(ctx: GateContext): void {
     }
     checkReplayFixtureFreshness(root, scenes, ctx)
   } else {
-    ok('replay-fixture-freshness（无 replay 场景，跳过）')
+    // BUG-1119：snapshots/replay/ 缺失时严禁调用 ok() 假绿，须显式 skip 交给 run-gates EXPECTED_SKIPS 守卫。
+    if (ctx.skip !== undefined) {
+      ctx.skip('replay-fixture-freshness', 'snapshots/replay/ 不存在')
+    } else {
+      fail('replay-fixture-freshness', 'snapshots/replay/ 不存在（宿主未提供 skip 回调）')
+    }
   }
 
   checkSnapshotIndex(root, ok, fail)

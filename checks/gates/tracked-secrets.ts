@@ -6,6 +6,7 @@
 // 负例留证 2026-12-20（BUG-816）：`notes/zz-bug816-probe.env` 写无引号 `DSH_HUB_TOKEN_CEO=<hex>` 与非 `content/` PEM 头 →
 //   `FAIL tracked-secrets: 2 件 ...`；删除 → 绿。
 import { readFileSync } from 'node:fs'
+import { decodeCandidateText, isText } from '../lib/ci-security-gates/lib.ts'
 import { findSecretAssignments } from '../lib/tracked-secrets.ts'
 import { findTokenUrls } from '../lib/tracked-token.ts'
 import { collectWorktreeTextCandidates, type GateContext } from './lib/worktree-files.ts'
@@ -14,23 +15,12 @@ const MAX_BYTES = 2 * 1024 * 1024
 const SECRETS_SKIP_PREFIXES = ['vendor/', 'checks/lib/ci-security-gates/fixtures/', 'checks/lib/ci-security-gates/evidence/']
 const TOKEN_SKIP_PREFIXES = ['vendor/']
 
-/** BUG-1053：统一按 UTF-16LE/BE BOM 或 UTF-8 读取文本，读取异常/二进制文件返回 null。 */
+/** BUG-1053 / BUG-1071：复用 ci-security-gates/lib.ts 唯一解码口径，覆盖含孤立 NUL 的 UTF-8 与奇长 UTF-16BE。 */
 function readTextCandidate(abs: string): string | null {
   let buffer: Buffer
   try { buffer = readFileSync(abs) } catch { return null }
-  if (buffer.length >= 2 && buffer[0] === 0xff && buffer[1] === 0xfe) {
-    return buffer.subarray(2).toString('utf16le')
-  }
-  if (buffer.length >= 2 && buffer[0] === 0xfe && buffer[1] === 0xff) {
-    // BUG-1053: odd-length UTF-16BE payload throws RangeError in swap16(); drop trailing byte safely or skip.
-    const payload = buffer.subarray(2)
-    if (payload.length % 2 !== 0) return null
-    const swapped = Buffer.from(payload)
-    swapped.swap16()
-    return swapped.toString('utf16le')
-  }
-  if (buffer.includes(0)) return null
-  return buffer.toString('utf8')
+  if (!isText(buffer)) return null
+  return decodeCandidateText(buffer)
 }
 
 function runSecretAssignments({ root, ok, fail }: GateContext): void {

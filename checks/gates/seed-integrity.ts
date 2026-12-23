@@ -95,11 +95,24 @@ export function run({ root, ok, fail }: GateContext): void {
     if (target === '.dsh-company/kb/process-docs.md' && !typeAware) {
       problems.push(`process-docs.md 的 source 必须含 ${TYPE_TOKEN}（播种不能恒为单一类型）`)
     }
-    // guide 是给人/agent 的表；它按文件名点名（`company.md`），不必写全 target。
+    // guide 是给人/agent 的表；它按文件名点名（`company.md`），边界精确匹配防 `my-company.md` 混过（BUG-1120）。
     // AGENTS.md 是 guide 自己，不自我点名。
     if (target.startsWith('.dsh-company/kb/') && !target.endsWith('/AGENTS.md')) {
       const base = target.split('/').pop() ?? ''
-      if (base !== '' && !guide.includes(base)) problems.push(`guide 未点名 kb 目标：${target}（缺 ${base}）`)
+      const escaped = base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+      const namedRe = new RegExp(`(?<![A-Za-z0-9_-])${escaped}(?![A-Za-z0-9_.-])`)
+      if (base !== '' && !namedRe.test(guide)) problems.push(`guide 未点名 kb 目标：${target}（缺 ${base}）`)
+    }
+  }
+  // BUG-1120：实现规则④ —— guide.md 中的 `.dsh-company/kb/<rel>` 引用不得指向 seed 清单外条目（允许 `<role>/` 通配目录）。
+  for (const m of guide.matchAll(/\.dsh-company\/kb\/([A-Za-z0-9_./<>-]+)/g)) {
+    const rawRef = (m[1] ?? '').replace(/[.,;:)`]+$/, '')
+    if (rawRef === '' || rawRef === 'AGENTS.md' || rawRef.includes('<')) continue
+    const fullRef = `.dsh-company/kb/${rawRef}`
+    const matched = targets.has(fullRef)
+      || [...targets].some(t => t.startsWith(fullRef.endsWith('/') ? fullRef : `${fullRef}/`))
+    if (!matched) {
+      problems.push(`guide 引用了清单外的 kb 路径：${fullRef}`)
     }
   }
   if (problems.length === 0) {

@@ -12,7 +12,17 @@
 import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.ts'
 import { formatStaticAuditReport, runStaticAudit } from '../lib/company-static-audit.ts'
 
+const ALLOWED_FLAGS = new Set(['--strict', '--json', '--prune', '--prune-baselines', '--strict-surplus'])
 const args = process.argv.slice(2)
+const unknownFlags = args.filter(arg => !ALLOWED_FLAGS.has(arg))
+if (unknownFlags.length > 0) {
+  // BUG-1114：拒绝未知或拼错 CLI flag（如 --strcit / --strict=true），防静默关闭严格门禁并 exit 0。
+  console.error(
+    `company-static-audit: unknown flag(s): ${unknownFlags.join(', ')}\n`
+    + `usage: tsx checks/audit/company-static-audit.ts [${[...ALLOWED_FLAGS].join('] [')}]`,
+  )
+  process.exit(2)
+}
 const strict = args.includes('--strict')
 const asJson = args.includes('--json')
 const prune = args.includes('--prune')

@@ -49,19 +49,17 @@ const valueOf = (name: string): string | undefined => {
   return i === -1 ? undefined : args[i + 1]
 }
 
-/** 读 zstd 会话日志（Node 24 纯内置多帧解码）；不是 zstd 就按明文读。读不了返回空串（调用方按"日志不可读"处理）。 */
-function readLog(file: string): string {
-  if (!file.endsWith('.zstd')) {
-    try {
-      return readFileSync(file, 'utf8')
-    } catch {
-      return ''
-    }
-  }
+const readErrors: string[] = []
+
+/** 读 zstd 会话日志（Node 24 纯内置多帧解码）；失败显式记入 readErrors（BUG-1122 fail-closed）。 */
+function readLog(file: string): string | null {
   try {
-    return zstdText(file, { maxBuffer: 64 * 1024 * 1024 })
-  } catch {
-    return ''
+    return file.endsWith('.zstd')
+      ? zstdText(file, { maxBuffer: 64 * 1024 * 1024 })
+      : readFileSync(file, 'utf8')
+  } catch (error) {
+    readErrors.push(`${file}: ${error instanceof Error ? error.message : String(error)}`)
+    return null
   }
 }
 
@@ -83,7 +81,7 @@ function sessionFacts(sessionsRoot: string, sessionId: string): SessionFacts | u
   const picked = pickSessionLog(dir)
   if (picked === undefined) return undefined
   const text = readLog(join(dir, picked.name))
-  if (text === '') return undefined
+  if (text === null || text === '') return undefined
   let preset: string | undefined
   let depth: number | undefined
   let createdAt: number | undefined
@@ -385,8 +383,8 @@ if (explicit !== undefined) {
 }
 
 if (targets.length === 0) {
-  console.log('quality-loop-audit: 没有质量环产物（`<交付目录>/quality-loop/`）——跳过（不是通过）')
-  process.exit(0)
+  console.error('quality-loop-audit: SKIP — 没有质量环产物（`<交付目录>/quality-loop/`），零目标不构成通过')
+  process.exit(2)
 }
 
 const results: Array<{
@@ -408,6 +406,10 @@ for (const target of targets) {
     )
   }
   problems += result.problems.length
+}
+if (readErrors.length > 0) {
+  problems += readErrors.length
+  console.error(`quality-loop-audit: ${String(readErrors.length)} 份日志读取/解压失败（fail-closed）：${readErrors.slice(0, 5).join('; ')}`)
 }
 if (flag('json')) console.log(`JSON:${JSON.stringify({ deliverables: results })}`)
 console.log(problems === 0

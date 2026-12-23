@@ -1,6 +1,7 @@
 // 状态：常驻（门禁模块，由 run-gates.ts 装配；跑法 = pnpm verify）
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import ts from 'typescript'
 import { flattenCordisRows, loadCordisYaml } from '../../tools/lib/core/repo-markdown.ts'
 import { errorMessage, unknownText } from '../../tools/lib/core/window-contract.ts'
 import {
@@ -53,9 +54,14 @@ export function run({ root, ok, fail }: GateContext): void {
     ? readdirSync(presetsRoot).filter(name => existsSync(join(presetsRoot, name, 'agent.cordis.yml'))).sort()
     : []
 
+  const priorFailCount = { n: 0 }
+  const reportPriorFail = (name: string, detail: string): void => {
+    priorFailCount.n += 1
+    fail(name, detail)
+  }
   const expResult = collectVendorExperimentalPackages(root)
   if (!expResult.ok) {
-    fail('preset-experimental', expResult.error)
+    reportPriorFail('preset-experimental', expResult.error)
   }
 
   const rowPlugins = new Set<string>()
@@ -66,7 +72,7 @@ export function run({ root, ok, fail }: GateContext): void {
     try {
       presetOps = loadCordisYaml(readFileSync(presetPath, 'utf8'))
     } catch (error: unknown) {
-      fail('preset-dep', `${role}/agent.cordis.yml 解析失败：${errorMessage(error)}`)
+      reportPriorFail('preset-dep', `${role}/agent.cordis.yml 解析失败：${errorMessage(error)}`)
       continue
     }
     const presetRows = [
@@ -85,7 +91,7 @@ export function run({ root, ok, fail }: GateContext): void {
       const pkg = pkgName(spec)
       rowPlugins.add(spec)
       if (!packDeps.has(pkg)) {
-        fail(
+        reportPriorFail(
           'preset-dep',
           `${role} 的行引用 ${spec}，但 pack 依赖声明（dependencies ∪ peerDependencies）里没有 ${pkg}（安装后解析不到 → preset broken）`,
         )
@@ -93,7 +99,7 @@ export function run({ root, ok, fail }: GateContext): void {
       if (expResult.ok) {
         const badExp = findDisallowedExperimentalPackage(spec, expResult.packages)
         if (badExp !== null) {
-          fail(
+          reportPriorFail(
             'preset-experimental',
             `${role} 的组合行引用未在白名单内的实验包 ${badExp}（白名单仅限：${[...ALLOWED_PACK_EXPERIMENTAL_SET].join(', ')}）`,
           )
@@ -108,7 +114,7 @@ export function run({ root, ok, fail }: GateContext): void {
   try {
     patchOps = loadCordisYaml(readFileSync(patchPath, 'utf8'))
   } catch (error: unknown) {
-    fail('patch-dep', `cordis.patch.yml 缺失或解析失败：${errorMessage(error)}（门禁不能静默通过）`)
+    reportPriorFail('patch-dep', `cordis.patch.yml 缺失或解析失败：${errorMessage(error)}（门禁不能静默通过）`)
   }
   const patchPlugins = new Set<string>()
   for (const row of flattenCordisRows(patchOps)) {
@@ -118,7 +124,7 @@ export function run({ root, ok, fail }: GateContext): void {
     patchPlugins.add(row.name)
     if (!packDeps.has(pkg)) {
       const rowId = unknownText(row.id, '(无 id)')
-      fail(
+      reportPriorFail(
         'patch-dep',
         `cordis.patch.yml insert 行 ${rowId} 引用 ${row.name}，`
         + `但 pack 依赖声明（dependencies ∪ peerDependencies）里没有 ${pkg}（安装后 host 共享面解析不到 → broken）`,
@@ -140,7 +146,7 @@ export function run({ root, ok, fail }: GateContext): void {
       const badExp = findDisallowedExperimentalPackage(row.name, expResult.packages)
       if (badExp !== null) {
         const rowId = unknownText(row.id, '(无 id)')
-        fail(
+        reportPriorFail(
           'patch-experimental',
           `cordis.patch.yml 行 ${rowId} 引用未在白名单内的实验包 ${badExp}（开发态实验插件请走 tools/dev/overlays/*.yml，严禁进发行 bundle）`,
         )
@@ -156,19 +162,52 @@ export function run({ root, ok, fail }: GateContext): void {
   }
 
   const srcImports = new Set<string>()
+  const collectSpec = (spec: string): void => {
+    if (spec.startsWith('@deepseek-ai/')) srcImports.add(pkgName(spec))
+  }
   for (const file of walkSrc(join(root, 'packages/company-pack/src'))) {
     const text = readFileSync(file, 'utf8')
-    for (const m of text.matchAll(/from\s+['"](@deepseek-ai\/[^/'"]+)/g)) srcImports.add(m[1] ?? '')
+    if (!text.includes('@deepseek-ai/')) continue
+    // BUG-1118：改用 TS AST 覆盖 static / side-effect / dynamic import 与 require。
+    const kind = file.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS
+    const sf = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, kind)
+    const visit = (node: ts.Node): void => {
+      if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node))
+        && node.moduleSpecifier !== undefined
+        && ts.isStringLiteralLike(node.moduleSpecifier)) {
+        collectSpec(node.moduleSpecifier.text)
+      } else if (ts.isCallExpression(node)
+        && node.arguments[0] !== undefined
+        && ts.isStringLiteralLike(node.arguments[0])
+        && (node.expression.kind === ts.SyntaxKind.ImportKeyword
+          || (ts.isIdentifier(node.expression) && node.expression.text === 'require'))) {
+        collectSpec(node.arguments[0].text)
+      }
+      ts.forEachChild(node, visit)
+    }
+    visit(sf)
+  }
+  const srcDisallowed = expResult.ok
+    ? [...srcImports].map(pkg => findDisallowedExperimentalPackage(pkg, expResult.packages)).filter((p): p is string => p !== null).sort()
+    : []
+  let failed = !expResult.ok || missingRootRows.size > 0
+  if (srcDisallowed.length > 0) {
+    failed = true
+    fail(
+      'src-experimental',
+      `packages/company-pack/src 引用未在白名单内的实验包：${srcDisallowed.join('、')}`,
+    )
   }
   const missingSrcPeers = [...srcImports].filter(pkg => !packDeps.has(pkg)).sort()
   const missingSrcDev = [...srcImports].filter(pkg => !packDevDeps.has(pkg)).sort()
   if (missingSrcPeers.length > 0 || missingSrcDev.length > 0) {
+    failed = true
     const detail = [
       missingSrcPeers.length > 0 ? `pack peerDependencies 缺：${missingSrcPeers.join('、')}` : '',
       missingSrcDev.length > 0 ? `pack devDependencies 缺：${missingSrcDev.join('、')}` : '',
     ].filter(Boolean).join('；')
     fail('src-dep-mirror', `packages/company-pack/src 导入未双向声明（${detail}）`)
   }
-
+  if (failed || priorFailCount.n > 0) return
   ok(`preset-row-deps ×${String(rowPlugins.size)} + patch-insert ×${String(patchPlugins.size)} + src-imports ×${String(srcImports.size)}（三向对账一致）`)
 }

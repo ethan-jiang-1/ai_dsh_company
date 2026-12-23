@@ -13,6 +13,11 @@ export const roles = COMPANY_ROLE_IDS
 export const supportPresets = COMPANY_SUPPORT_PRESET_IDS
 
 export function run({ root, ok, fail }: GateContext): void {
+  const failCount = { n: 0 }
+  const reportFail = (name: string, detail: string): void => {
+    failCount.n += 1
+    fail(name, detail)
+  }
   // ── 名单 ↔ 包内注册：preset 目录存在 ≠ 装进组合。
   // 负例留证 2026-11-06：加 SA/SQA 时只建了 preset 目录、忘了登记数组 ⇒ `preset-smoke` 报 `Unknown agent preset`。
   const packJson = JSON.parse(readFileSync(join(root, 'packages/company-pack/package.json'), 'utf8')) as {
@@ -22,40 +27,42 @@ export function run({ root, ok, fail }: GateContext): void {
   const patch = Array.isArray(rawPatch) ? rawPatch.filter((entry): entry is string => typeof entry === 'string') : []
   for (const preset of [...roles, ...supportPresets]) {
     const rel = `./presets/${preset}/agent.cordis.yml`
-    if (!patch.includes(rel)) fail('preset-bundle', `${rel} 未进 package.json dsh.bundle.patch（装了也不进名册）`)
+    if (!patch.includes(rel)) reportFail('preset-bundle', `${rel} 未进 package.json dsh.bundle.patch（装了也不进名册）`)
   }
   for (const entry of patch) {
     if (!entry.startsWith('./presets/')) continue
-    if (!existsSync(join(root, 'packages/company-pack', entry))) fail('preset-bundle', `${entry} 指向的文件不存在`)
+    if (!existsSync(join(root, 'packages/company-pack', entry))) reportFail('preset-bundle', `${entry} 指向的文件不存在`)
   }
   for (const preset of supportPresets) {
     const dir = join(root, 'packages/company-pack/presets', preset)
     if (!existsSync(join(dir, 'agent.cordis.yml'))) {
-      fail('preset-file', `${preset}/agent.cordis.yml 缺失（非角色 preset 必须随包发布）`)
+      reportFail('preset-file', `${preset}/agent.cordis.yml 缺失（非角色 preset 必须随包发布）`)
     }
     const skillsDir = join(dir, 'skills')
     if (existsSync(skillsDir)) {
       for (const entry of readdirSync(skillsDir, { withFileTypes: true }).filter(e => e.isDirectory())) {
         const skillMd = join(skillsDir, entry.name, 'SKILL.md')
-        if (!existsSync(skillMd)) { fail('skill-file', `${preset}/${entry.name}/SKILL.md 缺失`); continue }
+        if (!existsSync(skillMd)) { reportFail('skill-file', `${preset}/${entry.name}/SKILL.md 缺失`); continue }
         if (!readFileSync(skillMd, 'utf8').includes(`name: ${entry.name}`)) {
-          fail('skill-name', `${preset}/${entry.name} frontmatter name 不匹配目录名`)
+          reportFail('skill-name', `${preset}/${entry.name} frontmatter name 不匹配目录名`)
         }
       }
     }
   }
   for (const role of roles) {
     const dir = join(root, 'packages/company-pack/presets', role)
-    if (!existsSync(join(dir, 'agent.cordis.yml'))) fail('preset-file', `${role}/agent.cordis.yml 缺失`)
+    if (!existsSync(join(dir, 'agent.cordis.yml'))) reportFail('preset-file', `${role}/agent.cordis.yml 缺失`)
     const skillsDir = join(dir, 'skills')
     const skills = existsSync(skillsDir) ? readdirSync(skillsDir, { withFileTypes: true }).filter(e => e.isDirectory()) : []
-    if (skills.length === 0) { fail('preset-skill', `${role} 无 skills/<name>/SKILL.md`); continue }
+    if (skills.length === 0) { reportFail('preset-skill', `${role} 无 skills/<name>/SKILL.md`); continue }
     for (const s of skills) {
       const skillMd = join(skillsDir, s.name, 'SKILL.md')
-      if (!existsSync(skillMd)) { fail('skill-file', `${role}/${s.name}/SKILL.md 缺失`); continue }
+      if (!existsSync(skillMd)) { reportFail('skill-file', `${role}/${s.name}/SKILL.md 缺失`); continue }
       const body = readFileSync(skillMd, 'utf8')
-      if (!body.includes(`name: ${s.name}`)) fail('skill-name', `${role}/${s.name} frontmatter name 不匹配目录名`)
+      if (!body.includes(`name: ${s.name}`)) reportFail('skill-name', `${role}/${s.name} frontmatter name 不匹配目录名`)
     }
   }
+  // BUG-1122：fail() 后不得同次输出 PASS。
+  if (failCount.n > 0) return
   ok(`presets ×${String(roles.length)} + 非角色 ×${String(supportPresets.length)}`)
 }

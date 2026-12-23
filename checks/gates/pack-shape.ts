@@ -1,7 +1,7 @@
 // 状态：常驻（门禁模块，由 run-gates.ts 装配；跑法 = pnpm verify）
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { dirname, join } from 'node:path'
+import { dirname, join, posix } from 'node:path'
 import { expectedTag } from '../../tools/lib/core/pin.ts'
 import { errorMessage, unknownText } from '../../tools/lib/core/window-contract.ts'
 import {
@@ -16,10 +16,12 @@ import type { GateContext } from './lib/worktree-files.ts'
 // 负例留证 2026-11-28：把 package.json files 改回 `lib/types/**/*.d.ts` → `FAIL pack-files: files 仍整树收 lib/types/**`；还原 → 绿。
 // 负例留证 2026-12-11：向 packages/company-pack/package.json peerDependencies / optionalDependencies / dsh.client.inject
 //   注入未白名单实验包 `@deepseek-ai/dsh-tool-session-query` 或 `@deepseek-ai/dsh-cua` → `FAIL pack-files`；还原 → 绿。
-const DTS_SPECIFIER_RE = /(?:from\s*|import\s*\(\s*|import\s+|declare\s+module\s*)["'](\.{0,2}(?:\/[^"']*)?)["']/g
+const DTS_SPECIFIER_RE =
+  /(?:from\s*|import\s*\(\s*|import\s+|declare\s+module\s*|\/\/\/\s*<reference\s+path\s*=\s*)["'](\.{0,2}(?:\/[^"']*)?)["']/g
 // 闭包用「import/from 全说明符」匹配：上面那条只捕获相对说明符（裸包名匹配成空串），而随包 d.ts 的
 // 裸包名同样必须能被消费端解析到；`declare module` 是环境声明、不是依赖，故不在此列。
-const DTS_IMPORT_SPECIFIER_RE = /(?:from\s*|import\s*\(\s*|import\s+)["']([^"']+)["']/g
+const DTS_IMPORT_SPECIFIER_RE =
+  /(?:from\s*|import\s*\(\s*|import\s+|\/\/\/\s*<reference\s+path\s*=\s*)["']([^"']+)["']/g
 const HAS_EXTENSION_RE = /\.[^/.]+$/
 
 interface PackJsonShape {
@@ -182,10 +184,12 @@ export function findPackClosureProblems(packDir: string, pack: PackJsonShape): s
   // 即判红；`lib/index.js`、`content/**`、`locale/*.json` 这类不覆盖闭包成员的项不受影响。
   const closureMembers = [...closure]
   for (const raw of files) {
-    const entry = raw.replace(/^\.\//, '').replaceAll('\\', '/')
+    // BUG-1115：先用 posix.normalize 归一化并剥离尾斜杠与尾部 `/.`，防 `lib/types/` 拼成 `lib/types//` 绕过闭包检查。
+    const normalized = posix.normalize(raw.replaceAll('\\', '/')).replace(/^\.\//, '').replace(/\/+$/, '')
+    const entry = normalized === '.' ? '' : normalized
     if (closure.has(entry)) continue
     const wildcardAt = entry.search(/[*?]/)
-    const prefix = wildcardAt === -1 ? `${entry}/` : entry.slice(0, wildcardAt)
+    const prefix = wildcardAt === -1 ? (entry === '' ? '' : `${entry}/`) : entry.slice(0, wildcardAt)
     const coversClosure = closureMembers.some(rel => rel !== entry && rel.startsWith(prefix))
     if (!coversClosure && !entry.endsWith('.d.ts')) continue
     problems.push(`files 列了入口闭包外的声明/目录：${raw}（只许精确列出入口 d.ts 闭包成员；目录或通配会把不可达声明整树打进包）`)
@@ -193,14 +197,18 @@ export function findPackClosureProblems(packDir: string, pack: PackJsonShape): s
   return problems.sort()
 }
 
-/** 把 `.d.ts` 里的相对说明符解析成 pack 内相对路径（`.js`/`.ts` → `.d.ts`，无扩展名试 index）。 */
+/** 把 `.d.ts` 里的相对说明符解析成 pack 内相对路径（`.js`/`.mjs`/`.cjs`/`.ts` → `.d.ts`，无扩展名试 index）。 */
 function resolveDtsSpecifier(packDir: string, fromRel: string, specifier: string): string | undefined {
   const base = join(dirname(fromRel), specifier).replaceAll('\\', '/')
-  const candidates = specifier.endsWith('.d.ts')
+  const candidates = specifier.endsWith('.d.ts') || specifier.endsWith('.d.mts') || specifier.endsWith('.d.cts')
     ? [base]
-    : specifier.endsWith('.js') || specifier.endsWith('.ts')
-      ? [`${base.slice(0, base.lastIndexOf('.'))}.d.ts`]
-      : [`${base}.d.ts`, `${base}/index.d.ts`]
+    : specifier.endsWith('.mjs')
+      ? [`${base.slice(0, base.lastIndexOf('.'))}.d.mts`, `${base.slice(0, base.lastIndexOf('.'))}.d.ts`]
+      : specifier.endsWith('.cjs')
+        ? [`${base.slice(0, base.lastIndexOf('.'))}.d.cts`, `${base.slice(0, base.lastIndexOf('.'))}.d.ts`]
+        : specifier.endsWith('.js') || specifier.endsWith('.ts')
+          ? [`${base.slice(0, base.lastIndexOf('.'))}.d.ts`]
+          : [`${base}.d.ts`, `${base}/index.d.ts`]
   for (const candidate of candidates) {
     if (existsSync(join(packDir, candidate))) return candidate
   }

@@ -332,19 +332,72 @@ function stringPropFromObjectLiteral(obj: ts.ObjectLiteralExpression, key: strin
   return ts.isStringLiteralLike(unwrapped) ? unwrapped.text : undefined
 }
 
+function bindingHasName(name: ts.BindingName, target: string): boolean {
+  if (ts.isIdentifier(name)) return name.text === target
+  return name.elements.some(el => ts.isBindingElement(el) && bindingHasName(el.name, target))
+}
+
+function resolveLexicalConst(from: ts.Node, name: string): { expr: ts.Expression; decl: ts.VariableDeclaration } | undefined {
+  let current: ts.Node = from
+  for (;;) {
+    if (ts.isFunctionLike(current)) {
+      for (const param of current.parameters) {
+        if (bindingHasName(param.name, name)) return undefined
+      }
+    }
+    if (ts.isBlock(current) || ts.isSourceFile(current) || ts.isModuleBlock(current)) {
+      const stmts = current.statements
+      for (const stmt of [...stmts].reverse()) {
+        if (!ts.isVariableStatement(stmt)) continue
+        const isConst = (stmt.declarationList.flags & ts.NodeFlags.Const) !== 0
+        for (const decl of stmt.declarationList.declarations) {
+          if (!bindingHasName(decl.name, name)) continue
+          if (!isConst || !ts.isIdentifier(decl.name) || decl.initializer === undefined) return undefined
+          return { expr: unwrapExpr(decl.initializer), decl }
+        }
+      }
+    }
+    if (ts.isSourceFile(current)) break
+    current = current.parent
+  }
+  return undefined
+}
+
+function evalPositiveFiniteTimeoutExpr(expr: ts.Expression, scopeNode: ts.Node, seen = new Set<string>()): number | undefined {
+  const init = unwrapExpr(expr)
+  if (ts.isNumericLiteral(init)) {
+    const n = Number(init.text)
+    return Number.isFinite(n) && n > 0 ? n : undefined
+  }
+  if (ts.isBinaryExpression(init) && init.operatorToken.kind === ts.SyntaxKind.AsteriskToken) {
+    const left = evalPositiveFiniteTimeoutExpr(init.left, scopeNode, new Set(seen))
+    if (left === undefined) return undefined
+    const right = evalPositiveFiniteTimeoutExpr(init.right, scopeNode, new Set(seen))
+    if (right === undefined) return undefined
+    const product = left * right
+    return Number.isFinite(product) && product > 0 ? product : undefined
+  }
+  if (ts.isIdentifier(init)) {
+    if (init.text === 'undefined' || init.text === 'Infinity' || init.text === 'NaN') return undefined
+    if (seen.has(init.text)) return undefined
+    const resolved = resolveLexicalConst(scopeNode, init.text)
+    if (resolved === undefined) return undefined
+    const nextSeen = new Set(seen)
+    nextSeen.add(init.text)
+    return evalPositiveFiniteTimeoutExpr(resolved.expr, resolved.decl, nextSeen)
+  }
+  return undefined
+}
+
 function hasValidTimeoutMs(obj: ts.ObjectLiteralExpression): boolean {
   for (const prop of obj.properties) {
+    // BUG-1116：简写 `{ timeoutMs }` / `Infinity` / `NaN` / `let`/`var` / 跨作用域遮蔽均 fail-closed。
     if (ts.isShorthandPropertyAssignment(prop) && propertyNameText(prop.name) === 'timeoutMs') {
-      return true
+      const resolved = resolveLexicalConst(prop, 'timeoutMs')
+      return resolved !== undefined && evalPositiveFiniteTimeoutExpr(resolved.expr, resolved.decl) !== undefined
     }
     if (!ts.isPropertyAssignment(prop) || propertyNameText(prop.name) !== 'timeoutMs') continue
-    const init = unwrapExpr(prop.initializer)
-    if (ts.isIdentifier(init) && init.text === 'undefined') return false
-    if (ts.isStringLiteralLike(init) || init.kind === ts.SyntaxKind.NullKeyword) return false
-    if (init.kind === ts.SyntaxKind.TrueKeyword || init.kind === ts.SyntaxKind.FalseKeyword) return false
-    if (ts.isNumericLiteral(init)) return Number(init.text) > 0
-    if (ts.isPrefixUnaryExpression(init) && init.operator === ts.SyntaxKind.MinusToken) return false
-    return true
+    return evalPositiveFiniteTimeoutExpr(prop.initializer, prop) !== undefined
   }
   return false
 }
@@ -833,14 +886,18 @@ function checkHostToolTimeouts(root: string, fail: (msg: string) => void): numbe
         const isDefineTool = ts.isIdentifier(node.expression) && node.expression.text === 'defineTool'
         const isDirectRegister = isToolsRegisterCall(node.expression)
         const arg = node.arguments[0]
-        if ((isDefineTool || isDirectRegister) && arg && ts.isObjectLiteralExpression(arg)) {
-          checkedCount += 1
-          if (!hasValidTimeoutMs(arg)) {
-            const toolName = stringPropFromObjectLiteral(arg, 'name') ?? 'unknown'
-            const { line } = sf.getLineAndCharacterOfPosition(arg.getStart(sf))
-            fail(
-              `cordis-tool-timeout: ${rel}:${String(line + 1)} 工具 '${toolName}' 缺少显式 timeoutMs（仅有人工签批 tool 例外允许无限等待）`,
-            )
+        if ((isDefineTool || isDirectRegister) && arg !== undefined) {
+          const resolvedArg = ts.isIdentifier(arg) ? resolveLexicalConst(arg, arg.text)?.expr : unwrapExpr(arg)
+          const targetObj = resolvedArg !== undefined && ts.isObjectLiteralExpression(resolvedArg) ? resolvedArg : undefined
+          if (targetObj !== undefined) {
+            checkedCount += 1
+            if (!hasValidTimeoutMs(targetObj)) {
+              const toolName = stringPropFromObjectLiteral(targetObj, 'name') ?? 'unknown'
+              const { line } = sf.getLineAndCharacterOfPosition(arg.getStart(sf))
+              fail(
+                `cordis-tool-timeout: ${rel}:${String(line + 1)} 工具 '${toolName}' 缺少显式 timeoutMs（仅有人工签批 tool 例外允许无限等待）`,
+              )
+            }
           }
         }
       }

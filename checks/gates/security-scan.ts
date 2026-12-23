@@ -1,7 +1,7 @@
 // 状态：常驻（门禁模块，由 run-gates.ts 装配；跑法 = pnpm verify）
 import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { errorMessage } from '../../tools/lib/core/window-contract.ts'
 import type { GateContext } from './lib/worktree-files.ts'
@@ -221,6 +221,9 @@ async function scan({ root, ok, fail }: GateContext): Promise<void> {
   // ② 真扫：定案参数组；a1 单跑（要 --max-reachable=0），其余四道走聚合
   const a1 = named.realA1
   const rest = named.realRest
+  if (!rest || rest.status === null) {
+    problems.push('真扫：run-gates.ts 异常终止（status=null，拒绝折算为通过）')
+  }
   const per: Partial<Record<GateId, number>> = {}
   const perSummary = [...(rest?.stdout ?? '').matchAll(/^SUMMARY .*per_gate=(\S+)/gm)].pop()?.[1] ?? ''
   for (const kv of perSummary.split(',')) {
@@ -232,6 +235,15 @@ async function scan({ root, ok, fail }: GateContext): Promise<void> {
   } else {
     per.a1 = a1.status
   }
+  const nonA1 = GATE_IDS.filter(g => g !== 'a1')
+  const expectedRestStatus = nonA1.some(g => per[g] !== undefined && DECISIONS[g].block.includes(per[g]))
+    ? 2
+    : nonA1.some(g => per[g] === 3)
+      ? 3
+      : 0
+  if (rest && rest.status !== null && rest.status !== expectedRestStatus) {
+    problems.push(`真扫：run-gates.ts 退出码（status=${String(rest.status)}）与逐门汇总期望（${String(expectedRestStatus)}）不一致`)
+  }
 
   // ③ 挂载副本指纹（防"挂的是旧副本/被就地改过"；原生 blob SHA-1 替代 34 次 git hash-object 子进程）
   let fingerprint = '未核'
@@ -241,14 +253,32 @@ async function scan({ root, ok, fail }: GateContext): Promise<void> {
   } else {
     const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as SecurityManifest
     const manifestFiles = manifest.files ?? {}
+    const manifestKeys = Object.keys(manifestFiles)
+    // BUG-1112：MANIFEST 不得为空对象，且挂载目录全部文件（除 MANIFEST.json 本身）必须与清单严格双向一致。
+    const walkDisk = (dir: string, prefix = ''): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+      const rel = prefix === '' ? entry.name : `${prefix}/${entry.name}`
+      const full = join(dir, entry.name)
+      if (entry.isDirectory()) return walkDisk(full, rel)
+      if (rel === 'MANIFEST.json') return []
+      return [rel]
+    })
+    const onDisk = walkDisk(gates).sort()
+    const extras = onDisk.filter(rel => !Object.hasOwn(manifestFiles, rel))
     const drift = Object.entries(manifestFiles).filter(([rel, sha]) => {
       const full = join(gates, rel)
       return !existsSync(full) || gitBlobSha1(full) !== sha
     }).map(([rel]) => rel)
-    if (drift.length) {
-      problems.push(`挂载件与冻结清单漂移（改闸门必须同 diff 抬 MANIFEST 并留痕）：${drift.join(', ')}`)
+    if (manifestKeys.length === 0) {
+      problems.push('挂载清单 MANIFEST.json 的 files 为空对象——拒绝零文件假绿')
+    } else if (drift.length > 0 || extras.length > 0) {
+      if (drift.length > 0) {
+        problems.push(`挂载件与冻结清单漂移（改闸门必须同 diff 抬 MANIFEST 并留痕）：${drift.join(', ')}`)
+      }
+      if (extras.length > 0) {
+        problems.push(`挂载目录含未登记额外文件（严禁绕过清单塞私货）：${extras.join(', ')}`)
+      }
     } else {
-      fingerprint = `${String(Object.keys(manifestFiles).length)} 件 = 冻结副本`
+      fingerprint = `${String(manifestKeys.length)} 件 = 冻结副本`
     }
   }
 

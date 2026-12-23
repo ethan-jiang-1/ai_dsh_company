@@ -136,12 +136,15 @@ function collectSessionSources(): SessionSource[] {
   return out
 }
 
-/** 读单份会话日志（兼容明文 .jsonl 与多帧 zstd）。 */
-function readLog(file: string, compressed: boolean): string {
+const readErrors: string[] = []
+
+/** 读单份会话日志（兼容明文 .jsonl 与多帧 zstd）；读取/解压失败记录到 readErrors（BUG-1122 fail-closed）。 */
+function readLog(file: string, compressed: boolean): string | null {
   try {
     return compressed ? zstdText(file, { maxBuffer: 64 * 1024 * 1024 }) : readFileSync(file, 'utf8')
-  } catch {
-    return ''
+  } catch (error) {
+    readErrors.push(`${file}: ${error instanceof Error ? error.message : String(error)}`)
+    return null
   }
 }
 
@@ -198,6 +201,7 @@ let scanned = 0
 for (const source of sources) {
   scanned += 1
   const logText = readLog(source.file, source.zstd)
+  if (logText === null) continue
   let sessionId = source.sessionId
   for (const line of logText.split('\n')) {
     if (line === '') continue
@@ -359,8 +363,12 @@ console.log(
   + `**署名不实 ${String(COUNT.fail)}**｜版本引用 ${String(versionRows.length)}`
   + `（✗过期 ${String(staleRefs.length)}｜？无版号 ${String(unversionedRefs.length)}）`,
 )
-const ok = COUNT.fail === 0 && staleRefs.length === 0
+if (readErrors.length > 0) {
+  console.error(`\nauthorship-audit: ${String(readErrors.length)} 份会话日志读取/解压失败（fail-closed）：`)
+  for (const err of readErrors.slice(0, 10)) console.error(`  - ${err}`)
+}
+const ok = COUNT.fail === 0 && staleRefs.length === 0 && readErrors.length === 0
 console.log(ok
   ? 'ALL PASS（无「声明了作者却对不上且无更正行」的稿；final 版本引用全部对得上盘面）'
-  : `FAIL（署名不实 ${String(COUNT.fail)}｜版本引用过期 ${String(staleRefs.length)}）`)
+  : `FAIL（署名不实 ${String(COUNT.fail)}｜版本引用过期 ${String(staleRefs.length)}｜日志损坏 ${String(readErrors.length)}）`)
 process.exit(ok ? 0 : 1)
