@@ -9,7 +9,7 @@ opened: 2026-12-23
 > 严重级别：P1（重要）｜发现：2026-12-23｜状态：已修（c7e7a895）｜授权：用户 2026-12-23「一口气全部修完，静默自主推进，遇到困难自行克服」｜审查：research subagent 3c7212ce — 盲审拦截 `tee` 误报与 `--append`/多参数/路径绕过后改 tokenizer 复验
 >
 > **留痕**：commit c7e7a895
-> 来源：第六轮只报不修，详见 [研究题名页](../../research/bug-hunt-round6/README.md)
+> 来源：第六轮只报不修，详见 [研究题名页](../research/bug-hunt-round6/README.md)
 
 ## 症状
 执行命令含单引号绝对路径、`tee -a /etc/passwd`、相对越界重定向 `../../../etc/...`、`node --eval=...` 或 `rm --recursive --force /` 时，预执行门禁全部放行。

@@ -9,7 +9,7 @@ opened: 2026-12-23
 > 严重级别：P1（重要）｜发现：2026-12-23｜状态：已修（9fa8b887）｜授权：用户 2026-12-23「一口气全部修完，静默自主推进，遇到困难自行克服」｜审查：research subagent dcfcfba6 — 盲审 PASS 并规范化返回相对路径
 >
 > **留痕**：commit 9fa8b887
-> 来源：第六轮只报不修，详见 [研究题名页](../../research/bug-hunt-round6/README.md)
+> 来源：第六轮只报不修，详见 [研究题名页](../research/bug-hunt-round6/README.md)
 
 ## 症状
 若 `dir`（如 `<root>/.dsh-company`）自身是指向 `<root>/other-dir` 的 symlink，`isInside` 与 `hasSymlinkBetween`（只查中间段）都放行，使 `hub-docs.ts` 同步枚举软链目标目录中的非预期文件。

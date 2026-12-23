@@ -9,7 +9,7 @@ opened: 2026-12-23
 > 严重级别：P0（阻断）｜发现：2026-12-23｜状态：已修（5c2ef56d）｜授权：用户 2026-12-23「一口气全部修完，静默自主推进，遇到困难自行克服」｜审查：research subagent adfe13fe — 盲审拦截 3 处 blocker（UTF-16 奇长/help 前置/JSX 正则）后全部修复复验
 >
 > **留痕**：commit 5c2ef56d
-> 来源：第六轮只报不修，详见 [研究题名页](../../research/bug-hunt-round6/README.md)
+> 来源：第六轮只报不修，详见 [研究题名页](../research/bug-hunt-round6/README.md)
 
 ## 症状
 提交反引号赋值、环境变量回退 `env.foo || '...'`、`process.env['X'] || '...'`、三元赋值、首行带 `#` 注释的 YAML `|`/`>` 块标量或 PGP 私钥块头（`BEGIN ... PGP PRIVATE KEY BLOCK`）时，`pnpm verify` 全部报告通过。

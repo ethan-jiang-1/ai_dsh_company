@@ -9,7 +9,7 @@ opened: 2026-12-23
 > 严重级别：P1（重要）｜发现：2026-12-23｜状态：已修（da1d3d5f）｜授权：用户 2026-12-23「按照这个repo修复bug的流程, 静默自主推进，遇到困难自行克服，直到所有bug全部解决」｜审查：agent（独立盲审 7d695e73）— 修复全部 6 处 blocker（CompanyData/StreamWindow 类型补 historyTruncated 并接通 PresencePanel/company-tabs/live-matter-desk、useCultivationBoard 渲染期同步自增 scopeGenRef 并迁移 openContextOf、BUG-1105 补测 viewerSeatsStore 切盘立即重置）并完成真浏览器 client-load + ui-scene --isolated --expected 验收通过
 >
 > **留痕**：commit da1d3d5f
-> 来源：第七轮只报不修，详见 [研究题名页](../../research/bug-hunt-round7/README.md)
+> 来源：第七轮只报不修，详见 [研究题名页](../research/bug-hunt-round7/README.md)
 
 ## 症状
 `readRoster()` 与 `CuratedPresetSeatController.load()` 均无 `try/catch`，而同文件 `CuratedPresetSettingsController.readRosterState()` 已捕获；每次挂载/重连时 `remote.agentPresets.list()` reject 都会产生未捕获拒绝并无错误态。

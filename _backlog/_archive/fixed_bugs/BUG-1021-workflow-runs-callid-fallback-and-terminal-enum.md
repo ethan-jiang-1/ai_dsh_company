@@ -9,7 +9,7 @@ opened: 2026-12-23
 > 严重级别：P1（重要）｜发现：2026-12-23｜状态：已修（c634a581）｜授权：用户 2026-12-23「一口气全部修完，静默自主推进，遇到困难自行克服」｜审查：research subagent 10a4f265 — 盲审拦截第二循环仍塌缩为 lost 后一并修复
 >
 > **留痕**：commit c634a581
-> 来源：第六轮只报不修，详见 [研究题名页](../../research/bug-hunt-round6/README.md)
+> 来源：第六轮只报不修，详见 [研究题名页](../research/bug-hunt-round6/README.md)
 
 ## 症状
 若 `tool-workflow/run-start` 带显式 `callId` 但对应 `tool/call` 被跳过，`exactCall ?? eligible[0]` 会盗用更早同名的 `jobId`/`background`；此外 `timeout`/`max-tokens`/`refusal` 等真实 `run-end` 因不在 `TERMINAL` 集合被误报 `lost`。

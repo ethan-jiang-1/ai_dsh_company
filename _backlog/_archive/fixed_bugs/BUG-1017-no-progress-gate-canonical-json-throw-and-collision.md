@@ -9,7 +9,7 @@ opened: 2026-12-23
 > 严重级别：P1（重要）｜发现：2026-12-23｜状态：已修（c634a581）｜授权：用户 2026-12-23「一口气全部修完，静默自主推进，遇到困难自行克服」｜审查：research subagent 10a4f265 — 盲审建议并补充 throwing getter/Proxy 兜底
 >
 > **留痕**：commit c634a581
-> 来源：第六轮只报不修，详见 [研究题名页](../../research/bug-hunt-round6/README.md)
+> 来源：第六轮只报不修，详见 [研究题名页](../research/bug-hunt-round6/README.md)
 
 ## 症状
 非豁免工具参数或返回含 `BigInt`/循环引用时在 `tools` `post-execute` 钩子抛 `TypeError`；不同 `Date`/`RegExp`/`Map`/`Set`/`Error` 全折成 `{}`，不同 `NaN`/`Infinity`/`undefined` 全折成 `null`，连调 5 次触发 `hardStopPending` 误杀健康进展会话。

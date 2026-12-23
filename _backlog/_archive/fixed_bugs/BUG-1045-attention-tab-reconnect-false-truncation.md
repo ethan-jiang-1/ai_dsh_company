@@ -9,7 +9,7 @@ opened: 2026-12-23
 > 严重级别：P1（重要）｜发现：2026-12-23｜状态：已修（0d7c53d8）｜授权：用户授权（2026-12-23 第六轮全部自主修完）｜审查：盲审（1d5bab12，PASS）
 >
 > **留痕**：commit 0d7c53d8
-> 来源：第六轮只报不修，详见 [研究题名页](../../research/bug-hunt-round6/README.md)
+> 来源：第六轮只报不修，详见 [研究题名页](../research/bug-hunt-round6/README.md)
 
 ## 症状
 流重连再次下发 `history`（如 550 条）时，`eventsSeen` 累加到 1100 > `MAX_EVENTS` 且 `snapshotTruncated` 永不复位 `false`，健康空态被永久遮蔽为截断边界态。

@@ -9,7 +9,7 @@ opened: 2026-12-23
 > 严重级别：P1（重要）｜发现：2026-12-23｜状态：已修（e56d8e91）｜授权：用户 2026-12-23「一口气全部修完，静默自主推进，遇到困难自行克服」｜审查：self-verified（测试/lint/typecheck 全绿）
 >
 > **留痕**：commit e56d8e91
-> 来源：第六轮只报不修，详见 [研究题名页](../../research/bug-hunt-round6/README.md)
+> 来源：第六轮只报不修，详见 [研究题名页](../research/bug-hunt-round6/README.md)
 
 ## 症状
 畸形 `team/message/queued` 块 `[null, { type: 'text', text: 'hi' }]` 直接崩溃 `firstText`；`clip('🚀abc', 1)` 返回孤立高代理 `\uD83D…`；`clip('hello', -1)` 返回 `hell…`。

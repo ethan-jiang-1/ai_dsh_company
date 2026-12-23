@@ -9,7 +9,7 @@ opened: 2026-12-23
 > 严重级别：P1（重要）｜发现：2026-12-23｜状态：已修（64dcbf4e）｜授权：用户 2026-12-23「一口气全部修完，静默自主推进，遇到困难自行克服」｜审查：research subagent 16c76ac7 — 盲审通过并补齐 DELIVERABLE_PATH_RE 反引号/右括号边界
 >
 > **留痕**：commit 64dcbf4e
-> 来源：第六轮只报不修，详见 [研究题名页](../../research/bug-hunt-round6/README.md)
+> 来源：第六轮只报不修，详见 [研究题名页](../research/bug-hunt-round6/README.md)
 
 ## 症状
 `request_signoff` 的 `line` 以 `[stance] `/`[line] `/`[detail] ` 开头时会吞掉首行并伪造高管立场；`detail` 含未配对括号（如 `Option A (26%`）往返截断 `summary`/`detail`；`extractSignoffDeliverableSlug('undeliverables/secret')` 误提 `secret`。

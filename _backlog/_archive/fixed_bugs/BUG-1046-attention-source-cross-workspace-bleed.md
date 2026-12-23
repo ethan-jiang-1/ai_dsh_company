@@ -9,7 +9,7 @@ opened: 2026-12-23
 > 严重级别：P1（重要）｜发现：2026-12-23｜状态：已修（0d7c53d8）｜授权：用户授权（2026-12-23 第六轮全部自主修完）｜审查：盲审（1d5bab12，PASS）
 >
 > **留痕**：commit 0d7c53d8
-> 来源：第六轮只报不修，详见 [研究题名页](../../research/bug-hunt-round6/README.md)
+> 来源：第六轮只报不修，详见 [研究题名页](../research/bug-hunt-round6/README.md)
 
 ## 症状
 从 A 盘切到 B 盘且 `excludedSig` 不变时跳过 `recompute()`（B 扫描失败则旧条目卡死）；live 条目先于他盘 `cwd` 到达时，`plan.key === lastScanKey` 早退不重算，他盘条目留在角标。

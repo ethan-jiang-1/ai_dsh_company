@@ -7,7 +7,7 @@ intent: 消化 RE-31 动态验证五重武器与 RE-51 契约/DSL 手册后，�
 
 > 状态：第四轮计划 + 实跑记录。前三轮（`BUG-773..796` 24 张；`BUG-868..896` 28 张；`BUG-897..925` 29 张）全部已修并归档。本轮看的是**修复之后又发生了什么**的 HEAD（`1b04a011`）。
 >
-> 方法来源（仓外）：`20-deliverables-classics-dynamic/re-31-dynamic-verification-weapons`（变异 / 差分蜕变 / PBT / Fuzzing / 特征测试 + 分诊工厂 + 反博弈）与 `20-deliverables-classics-craft/re-51-tests-as-data-and-constrained-dsls`（契约数据、双投影、三域保护、Runner 元验证、多 Runner）。本仓政策唯一家仍是 [docs/testing.md](../../../docs/testing.md)。
+> 方法来源（仓外）：`20-deliverables-classics-dynamic/re-31-dynamic-verification-weapons`（变异 / 差分蜕变 / PBT / Fuzzing / 特征测试 + 分诊工厂 + 反博弈）与 `20-deliverables-classics-craft/re-51-tests-as-data-and-constrained-dsls`（契约数据、双投影、三域保护、Runner 元验证、多 Runner）。本仓政策唯一家仍是 [docs/testing.md](../../../../docs/testing.md)。
 
 ## 0. 读后判断：两套手册给这一轮的五条可操作结论
 

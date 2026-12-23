@@ -9,7 +9,7 @@ opened: 2026-12-23
 > 严重级别：P1（重要）｜发现：2026-12-23｜状态：已修（ab488e9e）｜授权：用户 2026-12-23「按照这个repo修复bug的流程, 静默自主推进，遇到困难自行克服，直到所有bug全部解决」｜审查：2682e7f4 (3 BLOCKERs + NITs fixed: restore-local.sh RESTORING=0 guard & per-item exit aggregation & real failing-mv rollback test; host-observability/dev-instance/dev-tab-diag opposite-quote credential redaction & authority-bounded URL_USERINFO; team.ts try/finally around hubServer.close(); feedback-trace Basic prose non-FP & JSON Cookie; non-vacuous BUG-1132 assertion; BUG-1123 sibling survival check)
 >
 > **留痕**：commit ab488e9e
-> 来源：第七轮只报不修，详见 [研究题名页](../../research/bug-hunt-round7/README.md)
+> 来源：第七轮只报不修，详见 [研究题名页](../research/bug-hunt-round7/README.md)
 
 ## 症状
 子进程先退出触发 `stop(1)` 后，先 `await hubServer.close()` 再挂 `entry.child.once('close', ...)`，若子进程在此前已触发 `'close'`，`remaining` 永不归零，挂满 10s 后强杀所有健康节点且漏刷 `log.end()`。

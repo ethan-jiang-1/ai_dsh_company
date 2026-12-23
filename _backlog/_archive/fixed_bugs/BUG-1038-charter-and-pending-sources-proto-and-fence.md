@@ -9,7 +9,7 @@ opened: 2026-12-23
 > 严重级别：P1（重要）｜发现：2026-12-23｜状态：已修（c207605c）｜授权：用户 2026-12-23「一口气全部修完，静默自主推进，遇到困难自行克服」｜审查：self-verified（测试/lint/typecheck 全绿）
 >
 > **留痕**：commit c207605c
-> 来源：第六轮只报不修，详见 [研究题名页](../../research/bug-hunt-round6/README.md)
+> 来源：第六轮只报不修，详见 [研究题名页](../research/bug-hunt-round6/README.md)
 
 ## 症状
 无 frontmatter 的 `company.md` 含 `toString: "unclosed` 会污染 `Map` 键并在 `strictScalar` 下返回 `null` 丢弃整份身份；`charter-docs.ts` 与 `pending-sources.ts` 按行首 `` ``` `` 翻转状态，被行内三反引号、四反引号、`~~~` 与 HTML 注释骗过。

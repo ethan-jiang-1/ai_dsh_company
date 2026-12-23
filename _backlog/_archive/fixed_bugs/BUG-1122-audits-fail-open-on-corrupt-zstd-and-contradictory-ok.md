@@ -9,7 +9,7 @@ opened: 2026-12-23
 > 严重级别：P1（重要）｜发现：2026-12-23｜状态：已修（bba2fcc2）｜授权：用户 2026-12-23「按照这个repo修复bug的流程, 静默自主推进，遇到困难自行克服，直到所有bug全部解决」｜审查：16ba71a7 (7 BLOCKERs fixed: replay-scene-liveness skip narrowing, repo-closed corrupt .git & worktreeDirSet/FileSet fail-closed, company-root-carriers tools/ alias bypass, cordis-health lexical const scope + T*T + overflow, company-static-audit ({}) catch / mutable Map-Set / destructured header / globalThis.process.getBuiltinModule, pack-shape reference path, and full regression tests)
 >
 > **留痕**：commit bba2fcc2
-> 来源：第七轮只报不修，详见 [研究题名页](../../research/bug-hunt-round7/README.md)
+> 来源：第七轮只报不修，详见 [研究题名页](../research/bug-hunt-round7/README.md)
 
 ## 症状
 `authorship-audit.ts` 与 `quality-loop-audit.ts` 解压失败返回 `''` 把真实违规降级为 `unknown`/warning 并 exit 0；`quality-loop-audit.ts` 0 目标打印「跳过（不是通过）」却 exit 0；`md-utf8`/`presets`/`preset-row-deps` 在 `fail()` 后仍无条件输出 `PASS` 行。

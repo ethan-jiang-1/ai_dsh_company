@@ -9,7 +9,7 @@ opened: 2026-12-23
 > 严重级别：P1（重要）｜发现：2026-12-23｜状态：已修（5c2ef56d）｜授权：用户 2026-12-23「一口气全部修完，静默自主推进，遇到困难自行克服」｜审查：research subagent adfe13fe — 盲审通过
 >
 > **留痕**：commit 5c2ef56d
-> 来源：第六轮只报不修，详见 [研究题名页](../../research/bug-hunt-round6/README.md)
+> 来源：第六轮只报不修，详见 [研究题名页](../research/bug-hunt-round6/README.md)
 
 ## 症状
 vendor 插件 Schema 含嵌套 `z.object({ inner: z.string().default('x') })` 时，正则提前在内部 `})` 处结束，丢弃后续必填字段并把含子 `.default()` 的父对象误标为可选。

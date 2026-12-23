@@ -9,7 +9,8 @@ opened: 2026-12-22
 
 > 问题：消化 `re-51-tests-as-data-and-constrained-dsls` 与 `re-31-dynamic-verification-weapons` 后，围绕此前从未彻底扫透的培养（Host + Client 往返）、协作（Hub / `hub-docs` / Duty / Consult / Notice Router）以及委派守卫、Client 原型链、Host 围栏与门禁元漏洞，HEAD `3c3d0a0f` 上还有哪些可复现的真实缺陷？
 > 消费者：用户 2026-12-22 的「第五轮找 bug」委托（消化两份手册、重点查培养与协作、至少 30+ 个、只报不修）。
-> 产出的卡：52 张缺陷卡 BUG-947..998，已全部修复归档至 `_backlog/_archive/fixed_bugs/`（见 [bugs 活跃清单](../../bugs/README.md)）。
+> 产出的卡：52 张缺陷卡 BUG-947..998，已全部修复归档至 `_backlog/_archive/fixed_bugs/`（见 [bugs 活跃清单](../../../bugs/README.md)）。
+> 归档：2026-12-23
 
 ## 材料
 

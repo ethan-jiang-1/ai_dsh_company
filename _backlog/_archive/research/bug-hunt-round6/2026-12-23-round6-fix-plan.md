@@ -5,9 +5,9 @@ intent: 把 BUG-999..1062（4 P0 + 60 P1）按依赖顺序、共享原语与爆�
 
 # 第六轮缺陷修复计划：64 张卡、12 个批次（2026-12-23）
 
-> 范围 = [活跃缺陷清单](../../bugs/README.md) 全部 **64 张**（`4 P0 + 60 P1`，`BUG-999..1062`）。
+> 范围 = [活跃缺陷清单](../../../bugs/README.md) 全部 **64 张**（`4 P0 + 60 P1`，`BUG-999..1062`）。
 > 状态：**待授权启动**（尚未修改任何生产代码；确认计划后可配合 `/goal` 静默自主推进）。
-> 方法 = [_backlog/methods/bug-fix.md](../../methods/bug-fix.md)；判据 = [policy §P1-B](../../../docs/policy.md#p1-b-缺陷材料性与修复自授权边界唯一定义家) 与 [§P5](../../../docs/policy.md#p5-自主优先协议)。
+> 方法 = [_backlog/methods/bug-fix.md](../../../methods/bug-fix.md)；判据 = [policy §P1-B](../../../../docs/policy.md#p1-b-缺陷材料性与修复自授权边界唯一定义家) 与 [§P5](../../../../docs/policy.md#p5-自主优先协议)。
 > 研究底账 = [第六轮研究计划](2026-12-23-round6-bug-hunt-plan.md)。
 > **排除项（防 scope creep）**：不并入无卡重构或 `vendor/dsh/` 升级；仅顺手沉淀本计划点名的 5 个共享原语与对应回归测试。
 

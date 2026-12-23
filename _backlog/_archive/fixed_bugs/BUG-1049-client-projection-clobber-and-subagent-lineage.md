@@ -9,7 +9,7 @@ opened: 2026-12-23
 > 严重级别：P1（重要）｜发现：2026-12-23｜状态：已修（0d7c53d8）｜授权：用户授权（2026-12-23 第六轮全部自主修完）｜审查：盲审（1d5bab12，PASS）
 >
 > **留痕**：commit 0d7c53d8
-> 来源：第六轮只报不修，详见 [研究题名页](../../research/bug-hunt-round6/README.md)
+> 来源：第六轮只报不修，详见 [研究题名页](../research/bug-hunt-round6/README.md)
 
 ## 症状
 `company-hq.tsx` 与 `contextual-actions.tsx` 手写 `{ ...summaryValues, ...liveValues }`，用 `undefined` 键抹掉 `companySessionPulse`/`agentTeam`；`workspace-text.ts` 两函数仅查 `entry.origin === 'subagent'`，错分类 DSH 0.2.2+ 目录子会话。

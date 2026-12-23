@@ -9,7 +9,7 @@ opened: 2026-12-23
 > 严重级别：P1（重要）｜发现：2026-12-23｜状态：已修（64dcbf4e）｜授权：用户 2026-12-23「一口气全部修完，静默自主推进，遇到困难自行克服」｜审查：research subagent 16c76ac7 — 盲审拦截缺 callerSessionId 回退 ref.parentSessionId 后改为严格 fail-closed
 >
 > **留痕**：commit 64dcbf4e
-> 来源：第六轮只报不修，详见 [研究题名页](../../research/bug-hunt-round6/README.md)
+> 来源：第六轮只报不修，详见 [研究题名页](../research/bug-hunt-round6/README.md)
 
 ## 症状
 用户/模型可在 `--context=` 中传入他人子会话 `ref.ref` 及该子会话真实 `parentSessionId`，绕过 BUG-949 归属检查读取跨会话 subagent 历史。

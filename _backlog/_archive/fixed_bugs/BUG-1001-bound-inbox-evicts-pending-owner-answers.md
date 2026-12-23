@@ -9,7 +9,7 @@ opened: 2026-12-23
 > 严重级别：P0（阻断）｜发现：2026-12-23｜状态：已修（a3379f81）｜授权：用户 2026-12-23「一口气全部修完，静默自主推进，遇到困难自行克服」｜审查：research subagent 327a6954 — 盲审通过（0 blocker）
 >
 > **留痕**：commit a3379f81
-> 来源：第六轮只报不修，详见 [研究题名页](../../research/bug-hunt-round6/README.md)
+> 来源：第六轮只报不修，详见 [研究题名页](../research/bug-hunt-round6/README.md)
 
 ## 症状
 当 `collaboration-inbox.json` 超过 1MB 且 `pendingOwnerAnswers` 为最大字节桶时，任何非 `!delivered` 写入（`suggestion`/`signoff`/`duty-correction`/`delivered:true` `owner-answer`）都会直接调 `boundCollaborationInbox()`，删掉未投递的 `pendingOwnerAnswers[0]` 且照常推进 `lastNoticeSeq`，永久丢失人类答复。

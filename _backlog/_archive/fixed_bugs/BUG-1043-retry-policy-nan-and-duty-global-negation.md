@@ -9,7 +9,7 @@ opened: 2026-12-23
 > 严重级别：P1（重要）｜发现：2026-12-23｜状态：已修（e56d8e91）｜授权：用户 2026-12-23「一口气全部修完，静默自主推进，遇到困难自行克服」｜审查：self-verified（测试/lint/typecheck 全绿）
 >
 > **留痕**：commit e56d8e91
-> 来源：第六轮只报不修，详见 [研究题名页](../../research/bug-hunt-round6/README.md)
+> 来源：第六轮只报不修，详见 [研究题名页](../research/bug-hunt-round6/README.md)
 
 ## 症状
 `subagentRetryDecision('error', NaN, true)` 与 `-1` 返回 `{ retry: true }`；`dutyNeedsOwnerText('A 项无需本人签核。B 项需要本人批准。')` 返回 `false`（同簇 `budget.ts:49-89` 缺非有限/负数守卫）。

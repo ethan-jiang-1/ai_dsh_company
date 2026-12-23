@@ -5,9 +5,9 @@ intent: 把 BUG-1063..1132（12 P0 + 58 P1）按依赖顺序、共享原语与�
 
 # 第七轮缺陷修复计划：70 张卡、8 个批次（2026-12-23）
 
-> 范围 = [活跃缺陷清单](../../bugs/README.md) 全部 **70 张**（`12 P0 + 58 P1`，`BUG-1063..1132`）。
+> 范围 = [活跃缺陷清单](../../../bugs/README.md) 全部 **70 张**（`12 P0 + 58 P1`，`BUG-1063..1132`）。
 > 授权：用户 2026-12-23「按照这个repo修复bug的流程, 静默自主推进，遇到困难自行克服，直到所有bug全部解决。你来推动所有bug全部解决」。
-> 方法 = [_backlog/methods/bug-fix.md](../../methods/bug-fix.md)；判据 = [policy §P1-B](../../../docs/policy.md#p1-b-缺陷材料性与修复自授权边界唯一定义家) 与 [§P5](../../../docs/policy.md#p5-自主优先协议)。
+> 方法 = [_backlog/methods/bug-fix.md](../../../methods/bug-fix.md)；判据 = [policy §P1-B](../../../../docs/policy.md#p1-b-缺陷材料性与修复自授权边界唯一定义家) 与 [§P5](../../../../docs/policy.md#p5-自主优先协议)。
 > 研究底账 = [第七轮研究计划](2026-12-23-round7-bug-hunt-plan.md)。
 > **排除项（防 scope creep）**：不并入无卡重构或 `vendor/dsh/` 升级（`policy §P0` 零字节铁律）；仅收口本计划点名的共享原语与对应回归测试；不主动推远端。
 

@@ -9,7 +9,7 @@ opened: 2026-12-23
 > 严重级别：P1（重要）｜发现：2026-12-23｜状态：已修（9fa8b887）｜授权：用户 2026-12-23「一口气全部修完，静默自主推进，遇到困难自行克服」｜审查：research subagent dcfcfba6 — 盲审 PASS 并补修特殊文件与二次 TOCTOU
 >
 > **留痕**：commit 9fa8b887
-> 来源：第六轮只报不修，详见 [研究题名页](../../research/bug-hunt-round6/README.md)
+> 来源：第六轮只报不修，详见 [研究题名页](../research/bug-hunt-round6/README.md)
 
 ## 症状
 BUG-827 仅检查了 `exportRoot` 自身。模型把 `.dsh-company/exports/ledger.json` 或 `exports/methods` 换成盘外软链后，`readFileSync` 会跟随读取盘外文件，`cpSync(..., { dereference: false })` 会原样把软链永久保留进新导出。

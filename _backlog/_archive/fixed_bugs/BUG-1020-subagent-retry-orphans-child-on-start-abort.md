@@ -9,7 +9,7 @@ opened: 2026-12-23
 > 严重级别：P1（重要）｜发现：2026-12-23｜状态：已修（c634a581）｜授权：用户 2026-12-23「一口气全部修完，静默自主推进，遇到困难自行克服」｜审查：research subagent 10a4f265 — 盲审拦截同步抛错回归后把调用移回 try 内并吞 late result reject
 >
 > **留痕**：commit c634a581
-> 来源：第六轮只报不修，详见 [研究题名页](../../research/bug-hunt-round6/README.md)
+> 来源：第六轮只报不修，详见 [研究题名页](../research/bug-hunt-round6/README.md)
 
 ## 症状
 父会话在 `subagents.startActivation(...)` 已发出但未 resolve 时取消，`abortable()` 立即返回 `aborted`，但未对底层 Promise 挂载 `.then(act => subagents.interrupt?.(act.childId))` 清理，生成的子会话无人记录也无人终止。

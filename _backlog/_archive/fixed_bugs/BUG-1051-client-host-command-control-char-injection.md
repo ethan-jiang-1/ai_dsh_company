@@ -9,7 +9,7 @@ opened: 2026-12-23
 > 严重级别：P1（重要）｜发现：2026-12-23｜状态：已修（97374b60）｜授权：用户授权（2026-12-23 第六轮全部自主修完）｜审查：自审 + 回归测试
 >
 > **留痕**：commit 97374b60
-> 来源：第六轮只报不修，详见 [研究题名页](../../research/bug-hunt-round6/README.md)
+> 来源：第六轮只报不修，详见 [研究题名页](../research/bug-hunt-round6/README.md)
 
 ## 症状
 在 `StrategyPanel` wiki 输入或 HQ `request-signoff` 的 `line`/`summary` 中含 `\r`/`\n`/`\u0000` 时，客户端拼接与宿主解析器均放行，污染 `startup.json` 与外发 Hub notice。

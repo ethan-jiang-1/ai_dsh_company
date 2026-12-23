@@ -9,7 +9,7 @@ opened: 2026-12-23
 > 严重级别：P1（重要）｜发现：2026-12-23｜状态：已修（5c2ef56d）｜授权：用户 2026-12-23「一口气全部修完，静默自主推进，遇到困难自行克服」｜审查：research subagent adfe13fe — 盲审拦截 JSX `</tag>` 与 `a++ / b` 误判正则后修复复验
 >
 > **留痕**：commit 5c2ef56d
-> 来源：第六轮只报不修，详见 [研究题名页](../../research/bug-hunt-round6/README.md)
+> 来源：第六轮只报不修，详见 [研究题名页](../research/bug-hunt-round6/README.md)
 
 ## 症状
 在 `client/foo/bar.ts` 中写 `../../client/other/secret.ts` 同时绕过跨域与成环检查；一行 `/foo\/*bar/` 让 `stripComments` 吞掉后文全部 import；反引号动态 `import`/`require` 与 `.mts/.cts/.js/.mjs/.cjs` 被跳过。

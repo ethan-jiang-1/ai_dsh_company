@@ -9,7 +9,7 @@ opened: 2026-12-23
 > 严重级别：P1（重要）｜发现：2026-12-23｜状态：已修（c7e7a895）｜授权：用户 2026-12-23「一口气全部修完，静默自主推进，遇到困难自行克服」｜审查：research subagent 3c7212ce — 盲审拦截 0.25 NUL 阈值误扫 gzip 后收紧至 0.02 控制/NUL 占比复验
 >
 > **留痕**：commit c7e7a895
-> 来源：第六轮只报不修，详见 [研究题名页](../../research/bug-hunt-round6/README.md)
+> 来源：第六轮只报不修，详见 [研究题名页](../research/bug-hunt-round6/README.md)
 
 ## 症状
 任意明文文件首部加 1 字节 `\x00` 或存成 UTF-16 都被 `isText()` 判二进制跳过 `g-a2`/`g-b1`；`g-b3-trace` 展开 `null`/`42`/`"oops"`/`[]` 不抛错，`malformed=0` 判 `PASS`。

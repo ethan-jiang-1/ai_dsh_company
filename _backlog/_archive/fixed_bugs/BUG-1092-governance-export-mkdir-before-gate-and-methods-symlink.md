@@ -9,7 +9,7 @@ opened: 2026-12-23
 > 严重级别：P1（重要）｜发现：2026-12-23｜状态：已修（388215ef）｜授权：用户 2026-12-23「按照这个repo修复bug的流程, 静默自主推进，遇到困难自行克服，直到所有bug全部解决」｜审查：agent（独立盲审 a0599f2d）— 修复全部 6 处 blocker（自环软链 ELOOP、非 .dsh-company 父目录软链、lastIndexOf 真红用例、bootstrap .. 词法折叠、governance-export 写闸用例与 lstat 错误、signoff-tool 损坏收件箱 fail-closed）后复验通过
 >
 > **留痕**：commit 388215ef
-> 来源：第七轮只报不修，详见 [研究题名页](../../research/bug-hunt-round7/README.md)
+> 来源：第七轮只报不修，详见 [研究题名页](../research/bug-hunt-round7/README.md)
 
 ## 症状
 `exportGovernance` 在校验 `targetWorkspaceWriteBlockReason` 前先执行 `ensureCompanyRoot(..., { create: true })`；且 `BUG-1029` 只检查了 `oldMethods` 回填分支，主分支 `methodsSource` 仍用 `existsSync` + `cpSync` 直接拷贝软链/FIFO 进入模型可读 `exports/methods/`。

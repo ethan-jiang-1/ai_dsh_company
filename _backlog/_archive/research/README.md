@@ -1,6 +1,6 @@
 # research/ · 归档研究题（L0 热池）
 
-从活跃区迁入的题目录：slug 与题名页原样保留；触发条件与模型见[活跃页](../../research/README.md)。本页独占本目录 L0 题名索引（共 36 题）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- <slug>`。归档总枢见 [`../README.md`](../README.md)。
+从活跃区迁入的题目录：slug 与题名页原样保留；触发条件与模型见[活跃页](../../research/README.md)。本页独占本目录 L0 题名索引（共 41 题）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- <slug>`。归档总枢见 [`../README.md`](../README.md)。
 
 归档是冻结证据，**不是实施授权**；引用归档材料不使研究「复活」。跨卡、长期仍需使用的现行参考不住这里——登记在 [`docs/README.md`](../../../docs/README.md) 与其实际 owner。
 
@@ -14,6 +14,11 @@
 
 | 名头 | 材料 | 历史消费者 | 产出的卡 | 归档 |
 |---|---|---|---|---|
+| [bug-hunt-round7/](bug-hunt-round7/README.md) · 第七轮全仓找 bug：RE-51 / RE-31 深化 × 第六轮未盲审批（B8–B11）回归 × 冷区全覆盖（6 路侦察 → 70 张 P0/P1 缺陷卡） | 2 份 | 用户 2026-12-23 第七轮找 bug 委托 | [BUG-1063..1132（70 张，已修）](../fixed_bugs/README.md) | 2026-12-23 |
+| [bug-hunt-round6/](bug-hunt-round6/README.md) · 第六轮全仓找 bug：RE-51 / RE-31 深化 × 第五轮修复回归与未扫深水区（6 路侦察 → 64 张 P0/P1 缺陷卡） | 2 份 | 用户 2026-12-23 第六轮找 bug 委托 | [BUG-999..1062（64 张，已修）](../fixed_bugs/README.md) | 2026-12-23 |
+| [bug-hunt-round5/](bug-hunt-round5/README.md) · 第五轮全仓找 bug：RE-51 / RE-31 方法消化 × 培养与协作深水区（七路侦察 → 52 张 P0/P1/P2 缺陷卡） | 2 份 | 用户 2026-12-22 第五轮找 bug 委托 | [BUG-947..998（52 张，已修）](../fixed_bugs/README.md) | 2026-12-23 |
+| [bug-hunt-round4/](bug-hunt-round4/README.md) · 第四轮全仓找 bug：rc.4 合并接缝 × 首提质量体系 × 双投影对拍（W1–W12 矩阵 → 21 张 P1/P2 缺陷卡） | 2 份 | 用户 2026-12-22 第四轮找 bug 委托 | [BUG-926..946（21 张：20 已修 + 1 非缺陷撤回）](../fixed_bugs/README.md) | 2026-12-23 |
+| [bug-hunt-round3/](bug-hunt-round3/README.md) · 第三轮全仓找 bug：修复回咬 × 复发热点 × 冷区纵深（W1–W12 矩阵 → 29 张 P1/P2 缺陷卡） | 2 份 | 用户 2026-12-21 第三轮找 bug 委托 | [BUG-897..925（29 张，已修）](../fixed_bugs/README.md) | 2026-12-23 |
 | [bug-hunt-round2/](bug-hunt-round2/README.md) · 第二轮全仓找 bug：RE-31 五武器 × RE-51 契约/投影（W1–W12 矩阵 → 28 张 P0/P1 缺陷卡，9 组根因） | 1 份 | 用户 2026-12-21 第二轮找 bug 委托；修复授权（「bug都得修啊……静默自主执行」） | [BUG-868..896（28 张，已修）](../fixed_bugs/README.md) | 2026-12-21 |
 | [commit-time-quality/](commit-time-quality/README.md) · 提交时质量：第三轮 29 卡遗漏反证与首次提交防漏四层体系（编译期穷尽 / R1+R5 能力墙 / 高危面首写不变量 / 切片 6 项遗漏盲审 + 多波次结构债校准） | 1 份 | 用户 2026-12-21 系统补齐与静默落地授权；[首次提交高质量四层防漏体系卡](../settled_issues/2026-12-21-first-shot-commit-quality-system.md) | 同卡（[implemented Note](../../../notes/implemented/process/2026-12-21-first-shot-commit-quality-system.md) · [rejected Note](../../../notes/rejected/testing/2026-12-21-prepush-diff-mutation-and-archive-revert-gate.md)） | 2026-12-21 |
 | [remote-agent-file-collaboration/](remote-agent-file-collaboration/README.md) · 远端多角色协作 v4.0 定稿（常驻分身 + 席位表 + `company-node` provider + 值班外壳 + 薄前台；含 S1–S3 真 key 认证、S4-local 与 Part 2 交接/找 bug 矩阵） | 20 份（含 2 份 HTML 原型） | [Part 1 本地 Demo 卡](../settled_issues/2026-12-17-remote-multi-role-collaboration.md)、[Part 2 本地收口卡](../settled_issues/2026-12-19-remote-multi-role-collaboration-stage2.md)、[S4-cloud 上云认证卡](../../issues/2026-12-21-s4-cloud-remote-deployment-certification.md) | 同 3 张卡 + [Part 1 对抗测试卡](../suspended_issues/2026-12-19-part1-e2e-bug-hunt-plan.md)（[Part 2 Note](../../../notes/implemented/architecture/2026-12-19-part2-multi-node-ux-and-collaboration-polish.md) · [proposed RFC](../../../notes/proposed/architecture/2026-12-18-remote-multi-role-collaboration.md)） | 2026-12-21 |

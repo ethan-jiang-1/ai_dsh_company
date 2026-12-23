@@ -9,7 +9,7 @@ opened: 2026-12-23
 > 严重级别：P1（重要）｜发现：2026-12-23｜状态：已修（64dcbf4e）｜授权：用户 2026-12-23「一口气全部修完，静默自主推进，遇到困难自行克服」｜审查：research subagent 16c76ac7 — 盲审拦截模型可控 slug 旁路后跟踪 slugFromUserTurn 并校验 line 一致
 >
 > **留痕**：commit 64dcbf4e
-> 来源：第六轮只报不修，详见 [研究题名页](../../research/bug-hunt-round6/README.md)
+> 来源：第六轮只报不修，详见 [研究题名页](../research/bug-hunt-round6/README.md)
 
 ## 症状
 用户当前轮不含 `[signoff-request: <id>]` 时，模型可在无关的无害 `request_signoff` 调用的 `args.detail` 里塞入他人的 `open` `requestId`；人类点批准后直接把对方 `open` 请求标为已决并发出 `signoff-receipt`。

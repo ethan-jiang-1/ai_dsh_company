@@ -9,7 +9,7 @@ opened: 2026-12-23
 > 严重级别：P1（重要）｜发现：2026-12-23｜状态：已修（a3379f81）｜授权：用户 2026-12-23「一口气全部修完，静默自主推进，遇到困难自行克服」｜审查：research subagent 327a6954 — 盲审确认保留 BUG-871 备份恢复轮换
 >
 > **留痕**：commit a3379f81
-> 来源：第六轮只报不修，详见 [研究题名页](../../research/bug-hunt-round6/README.md)
+> 来源：第六轮只报不修，详见 [研究题名页](../research/bug-hunt-round6/README.md)
 
 ## 症状
 删库重建新 Hub DB（`dbMax=0`）而保留旧库 `A` 的 `.seq-watermark.json`（`maxSeq: 1000`）时，第一次启动会把 `maxSeq: 1000` 写入新库 `B` 的水位；第二次重启因 `recordedId === B && dbMax < 1000` 误轮换 `instanceId`（第三次起恢复稳定），诱发额外一轮全节点游标归零重放。

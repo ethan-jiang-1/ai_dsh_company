@@ -9,7 +9,7 @@ opened: 2026-12-23
 > 严重级别：P0（阻断）｜发现：2026-12-23｜状态：已修（fc66eb77）｜授权：用户 2026-12-23「一口气全部修完，静默自主推进，遇到困难自行克服」｜审查：research subagent 87e17956 — 盲审拦截固定 .takeover 死锁与未捕获写入后改 record-scoped 护栏并修复叶软链/lstat 异常
 >
 > **留痕**：commit fc66eb77
-> 来源：第六轮只报不修，详见 [研究题名页](../../research/bug-hunt-round6/README.md)
+> 来源：第六轮只报不修，详见 [研究题名页](../research/bug-hunt-round6/README.md)
 
 ## 症状
 两个 host 并发接管过期或刚创建（0 字节）的 `company-pack.lock` 时，后恢复的进程会删掉对方刚建好的活锁并成功写入自己的锁，双方在 30s 心跳窗口内都认为持有排他写租约；另同 PID 经 symlink 别名 `dshHome` 调获取时 `held` 未命中会自删活锁。

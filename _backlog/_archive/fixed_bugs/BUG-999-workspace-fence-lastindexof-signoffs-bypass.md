@@ -9,7 +9,7 @@ opened: 2026-12-23
 > 严重级别：P0（阻断）｜发现：2026-12-23｜状态：已修（9fa8b887）｜授权：用户 2026-12-23「一口气全部修完，静默自主推进，遇到困难自行克服」｜审查：research subagent dcfcfba6 — 盲审 PASS（0 blocker）
 >
 > **留痕**：commit 9fa8b887
-> 来源：第六轮只报不修，详见 [研究题名页](../../research/bug-hunt-round6/README.md)
+> 来源：第六轮只报不修，详见 [研究题名页](../research/bug-hunt-round6/README.md)
 
 ## 症状
 写 `.dsh-company/deliverables/<slug>/signoffs/.dsh-company/deliverables/decoy/evil.md` 或 `.../final.md/.dsh-company/deliverables/decoy/evil.md` 时，写围栏返回允许，公司角色可写入 host 独占的 `signoffs/` 或将 `final.md` 当目录占位。

@@ -9,7 +9,7 @@ opened: 2026-12-23
 > 严重级别：P1（重要）｜发现：2026-12-23｜状态：已修（c207605c）｜授权：用户 2026-12-23「一口气全部修完，静默自主推进，遇到困难自行克服」｜审查：self-verified（测试/lint/typecheck 全绿）
 >
 > **留痕**：commit c207605c
-> 来源：第六轮只报不修，详见 [研究题名页](../../research/bug-hunt-round6/README.md)
+> 来源：第六轮只报不修，详见 [研究题名页](../research/bug-hunt-round6/README.md)
 
 ## 症状
 ① `applyAuditToLedger` 用 `Object.assign({}, next.dirVeto, { ['__proto__']: false })` 静默丢失否决并用 `in` 查原型；② `auditRelPath` 用 `indexOf('/.dsh-company/')`（BUG-951 同类）；③ `createPresentedLedgerOpener` 在 `ctx` dispose 关闭 `storageDomain` 后永不清缓存。

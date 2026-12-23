@@ -9,7 +9,7 @@ opened: 2026-12-23
 > 严重级别：P1（重要）｜发现：2026-12-23｜状态：已修（58063273）｜授权：用户 2026-12-23「按照这个repo修复bug的流程, 静默自主推进，遇到困难自行克服，直到所有bug全部解决」｜审查：agent（独立盲审 286fdc72）— 修复全部 3 处 blocker（tool-output-sanitizer 改用真实 tools/post-execute value 回归用例、环回边返回 [circular] 与超深返回 [truncated]、presented-domain 拆分兼容旧文件的 ledgerReadSchema）及高价值 NIT 后复验通过并完成真浏览器 client-load 验收
 >
 > **留痕**：commit 58063273
-> 来源：第七轮只报不修，详见 [研究题名页](../../research/bug-hunt-round7/README.md)
+> 来源：第七轮只报不修，详见 [研究题名页](../research/bug-hunt-round7/README.md)
 
 ## 症状
 `BUG-1032` 在 `applyAuditToLedger` 中用 `Object.create(null)` + `Object.defineProperty` 保留 `'__proto__'`，但 `presented-domain.ts` 使用 `z.record(z.string(), z.boolean())` 持久化时静默剥离该键；同时 `mergePresented` 仍用普通 `{}` 赋值 `dirSlugs[dirName] = true` / `slugs[value] = true`，同样静默丢失 `'__proto__'`。

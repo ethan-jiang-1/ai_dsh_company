@@ -9,7 +9,7 @@ opened: 2026-12-23
 > 严重级别：P1（重要）｜发现：2026-12-23｜状态：已修（c634a581）｜授权：用户 2026-12-23「一口气全部修完，静默自主推进，遇到困难自行克服」｜审查：research subagent 10a4f265 — 盲审建议并接入 redactHostPaths 脱敏路径
 >
 > **留痕**：commit c634a581
-> 来源：第六轮只报不修，详见 [研究题名页](../../research/bug-hunt-round6/README.md)
+> 来源：第六轮只报不修，详见 [研究题名页](../research/bug-hunt-round6/README.md)
 
 ## 症状
 当 `collaboration-inbox.json` 损坏/高版本/软链时，执行 `/cultivation adopt`、`reject` 或 `duty-correct` 会在部署/落盘/发通知完成后抛出未捕获 `Error`（仅 `commandCorrectOrSuggest` 包了 `try/catch`），造成部分提交与用户重试错乱。

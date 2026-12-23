@@ -9,7 +9,7 @@ opened: 2026-12-23
 > 严重级别：P1（重要）｜发现：2026-12-23｜状态：已修（c7e7a895）｜授权：用户 2026-12-23「一口气全部修完，静默自主推进，遇到困难自行克服」｜审查：research subagent 3c7212ce — 盲审拦截 `.gitmodules` 重复键/大小写/引号绕过后改走 `git config` 复验
 >
 > **留痕**：commit c7e7a895
-> 来源：第六轮只报不修，详见 [研究题名页](../../research/bug-hunt-round6/README.md)
+> 来源：第六轮只报不修，详见 [研究题名页](../research/bug-hunt-round6/README.md)
 
 ## 症状
 ① `decodeZstdFramesUtf8` 在 `totalBytes === maxBuffer` 仍有后续帧时传 `maxOutputLength: 0` 抛 `ERR_OUT_OF_RANGE`；② `shipped-shape.ts:578` 在 `known.length === 0` 时放行任意 `--allow-stale=<sha>`；③ `vendor-pin.ts:139` `.find()` 仅验首个 `[submodule]` 段，而 git 认最后一段。

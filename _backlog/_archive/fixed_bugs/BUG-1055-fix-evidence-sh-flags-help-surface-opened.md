@@ -9,7 +9,7 @@ opened: 2026-12-23
 > 严重级别：P1（重要）｜发现：2026-12-23｜状态：已修（5c2ef56d）｜授权：用户 2026-12-23「一口气全部修完，静默自主推进，遇到困难自行克服」｜审查：research subagent adfe13fe — 盲审拦截 `--help` 前置与 `vitest -t` 误伤后修复复验
 >
 > **留痕**：commit 5c2ef56d
-> 来源：第六轮只报不修，详见 [研究题名页](../../research/bug-hunt-round6/README.md)
+> 来源：第六轮只报不修，详见 [研究题名页](../research/bug-hunt-round6/README.md)
 
 ## 症状
 `sh -ec 'true'`、`sh --command='true'`、`pnpm test --help`、`vitest run tests/../README.md` 及缺 `opened:` 字段的已修卡均可绕过 `fix-evidence` 门禁。

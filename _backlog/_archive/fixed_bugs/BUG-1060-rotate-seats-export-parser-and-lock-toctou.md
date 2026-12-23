@@ -9,7 +9,7 @@ opened: 2026-12-23
 > 严重级别：P1（重要）｜发现：2026-12-23｜状态：已修（fc66eb77）｜授权：用户 2026-12-23「一口气全部修完，静默自主推进，遇到困难自行克服」｜审查：research subagent 87e17956 — 盲审拦截锁格式破坏上游 withFileLock 与 tab export 后对齐 `${pid}\n`+dev/ino 校验
 >
 > **留痕**：commit fc66eb77
-> 来源：第六轮只报不修，详见 [研究题名页](../../research/bug-hunt-round6/README.md)
+> 来源：第六轮只报不修，详见 [研究题名页](../research/bug-hunt-round6/README.md)
 
 ## 症状
 `parseEnvFile` 剥离 `export ` 而 `updateEnvFileTokens` 不剥，导致轮换报告成功却保留旧 `export DSH_HUB_TOKEN_CEO=old` 且未拒 `\n/\r/\0`；`withCredentialsLockSync` 检查死 PID 后无复核 `rmSync`，`finally` 也无归属校验删锁。

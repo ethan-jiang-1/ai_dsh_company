@@ -9,7 +9,7 @@ opened: 2026-12-23
 > 严重级别：P1（重要）｜发现：2026-12-23｜状态：已修（a3379f81）｜授权：用户 2026-12-23「一口气全部修完，静默自主推进，遇到困难自行克服」｜审查：research subagent 327a6954 — 盲审拦截 settleLeaseLost 绕过 epochSignal 后联动取消并改用单调 epochGen
 >
 > **留痕**：commit a3379f81
-> 来源：第六轮只报不修，详见 [研究题名页](../../research/bug-hunt-round6/README.md)
+> 来源：第六轮只报不修，详见 [研究题名页](../research/bug-hunt-round6/README.md)
 
 ## 症状
 worker 正在执行 epoch A 的 consult 时 Hub 重置到 epoch B，同确定性 ID 的新 consult 因 `!inFlightConsults.has(message.id)` 为 `false` 被静默丢弃，同时旧 turn 继续向 epoch B 调 `postResult`。

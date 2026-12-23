@@ -9,7 +9,7 @@ opened: 2026-12-23
 > 严重级别：P1（重要）｜发现：2026-12-23｜状态：已修（c634a581）｜授权：用户 2026-12-23「一口气全部修完，静默自主推进，遇到困难自行克服」｜审查：research subagent 10a4f265 — 盲审拦截 drafts/* 代笔漏判后补入 knownActor
 >
 > **留痕**：commit c634a581
-> 来源：第六轮只报不修，详见 [研究题名页](../../research/bug-hunt-round6/README.md)
+> 来源：第六轮只报不修，详见 [研究题名页](../research/bug-hunt-round6/README.md)
 
 ## 症状
 在 CEO 下创建继承 `preset === 'ceo'` 且名字非角色名（如 `research-helper`）的子会话时，守卫将其 `effectiveRole` 视为 `ceo`，允许子会话写 `final.md` 与 `drafts/ceo.md`。

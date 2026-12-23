@@ -11,8 +11,8 @@
 | 缺陷卡 | 严重级 | 状态 | 一句话 |
 |---|---|---|---|
 
-> 第七轮（2026-12-23，RE-51/RE-31 只报不修，70 张 `BUG-1063..1132`：12 P0 + 58 P1）：见 [bug-hunt-round7](../research/bug-hunt-round7/README.md) 与 [计划与聚类](../research/bug-hunt-round7/2026-12-23-round7-bug-hunt-plan.md)。
-> 第六轮（2026-12-23，64/64 已修归档）：见 [bug-hunt-round6](../research/bug-hunt-round6/README.md)；历史见 [`_archive/fixed_bugs/`](../_archive/fixed_bugs/README.md) / [`_archive/suspended_bugs/`](../_archive/suspended_bugs/README.md) / `pnpm backlog:history -- BUG-NNN+`。
+> 第七轮（2026-12-23，70 张 `BUG-1063..1132`：12 P0 + 58 P1，已修归档）：见 [bug-hunt-round7](../_archive/research/bug-hunt-round7/README.md) 与 [计划与聚类](../_archive/research/bug-hunt-round7/2026-12-23-round7-bug-hunt-plan.md)。
+> 第六轮（2026-12-23，64/64 已修归档）：见 [bug-hunt-round6](../_archive/research/bug-hunt-round6/README.md)；历史见 [`_archive/fixed_bugs/`](../_archive/fixed_bugs/README.md) / [`_archive/suspended_bugs/`](../_archive/suspended_bugs/README.md) / `pnpm backlog:history -- BUG-NNN+`。
 
 ## frontmatter 与模板
 
