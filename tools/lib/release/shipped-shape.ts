@@ -540,7 +540,7 @@ export function checkSourceShape({
     let text: string
     try { text = readFile(rel) } catch { continue }
     text.split('\n').forEach((line, index) => {
-      if (QUALIFIER.test(line) || line.trim().startsWith('#')) return
+      if (QUALIFIER.test(line)) return
       const hit = devPathInLine(line) ?? line.match(REL_DEV_PATH)?.[0]
       if (hit !== undefined) problems.push(`${rel}:${String(index + 1)} → dev 路径 ${hit} 未带「不随包」限定`)
       const command = devCommandInText(line, { scripts })

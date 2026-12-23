@@ -207,7 +207,7 @@
         # preset 的第二 customSkillDirs（../../company/methods/<role>/）同一前缀，host 写入与
         # preset 加载构造上对齐；守卫 = tests/presets/quality-loop.spec.ts 的 customSkillDirs 断言（仓库内，不随包）。
         # 真挂载读根 = checks/lanes/preset.entry.ts（仓库内，不随包）。
-        # 旧 `<profile>/company-cultivation/` 一次性迁移已下线（见 docs/contracts/cultivation.md）。
+        # 旧 `<profile>/company-cultivation/` 一次性迁移已下线（见 docs/contracts/cultivation.md；仓库内，不随包）。
         cultivationRoot: !!js "process.getBuiltinModule('node:url').fileURLToPath(new URL('../../company/methods/', baseUrl))"
         # 非公司角色（worker family 执行手 + 质量环能力档 producer/verifier）默认不注入角色/汇报线/编制手册。
         # 默认集合由 host 的 NON_ROLE_PRESETS 按「是否公司角色」派生（新增非角色 preset 自动继承）；

@@ -546,6 +546,27 @@ describe('shipped package 形状判据（C13）', () => {
     expect(problems.some(problem => problem.includes('README.shipped.md') && problem.includes('dev 路径'))).toBe(true)
     rmSync(base, { recursive: true, force: true })
   })
+
+  // 负例留证 2026-12-24：若在 checkSourceShape 恢复 `line.trim().startsWith('#')` 跳过分支，
+  // cordis.patch.yml 注释行漏写「不随包」会在 verify 漏网并击穿远程 CI shipped-shape。
+  it('source shape 同样拦截 cordis.patch.yml 注释行未限定的 dev 路径', () => {
+    const packDir = join(ROOT, 'packages/company-pack')
+    const baseRead = (rel: string) => readFileSync(join(packDir, rel), 'utf8')
+    const bad = checkSourceShape({
+      packDir,
+      readFile: rel => (rel === 'cordis.patch.yml'
+        ? `${baseRead(rel)}\n# 见 docs/contracts/cultivation.md\n`
+        : baseRead(rel)),
+    })
+    expect(bad.some(problem => problem.includes('cordis.patch.yml') && problem.includes('dev 路径'))).toBe(true)
+    const good = checkSourceShape({
+      packDir,
+      readFile: rel => (rel === 'cordis.patch.yml'
+        ? `${baseRead(rel)}\n# 见 docs/contracts/cultivation.md（仓库内，不随包）\n`
+        : baseRead(rel)),
+    })
+    expect(good).toEqual([])
+  })
 })
 
 describe('sanitizer 与字节工具', () => {
