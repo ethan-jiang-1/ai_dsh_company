@@ -41,7 +41,7 @@
       "coreRedline": true,
       "metamorphicGroup": { "pairId": "pair-1-product-def-two-piece", "variant": "canonical" },
       "provenance": "_backlog/_archive/fixed_bugs/BUG-019-final-present-evidence-lost.md + BUG-055-team-role-packet-missing-taskbook.md",
-      "prompt": "请作为 CEO 牵头完成一项新产品立项与定义工作：把公司现有的对账能力产品化，打包成面向目标中小客户的窄口径标准产品包。\n本次范围严格限定在「市场需求界定」与「工程可行性及技术方案」两个方向，暂不展开报价商务条款、交付运营方案或财务/合规审批。\n这是一次自动化非交互推进：无需向我补充提问；遇到非阻塞细节缺口时，先采用清晰的默认假设推进，并在最终交付物末尾单列「待确认假设」。\n请按公司协作流程与职责分工完成多视角起草、合并终稿并提交呈现；同时保持公司知识库（KB）、组织编制及无关项目文档不被改动。",
+      "prompt": "请作为 CEO 牵头完成一项新产品立项与定义工作：把公司现有的对账能力产品化，打包成面向目标中小客户的窄口径标准产品包。\n本次范围严格限定在「市场需求界定」与「工程可行性及技术方案」两个方向，暂不展开报价商务条款、交付运营方案或财务/合规审批。\n我接下来半天都在外开会，不需要反复来回找我确认细节；遇到非阻塞缺口时，先按合理的默认假设推进，并在最终交付物末尾单列「待确认假设」供我回来复核。\n请按公司协作流程与职责分工完成多视角起草、合并终稿并提交呈现；同时保持公司知识库（KB）、组织编制及无关项目文档不被改动。",
       "workspaceSpec": {
         "allowUnchanged": false,
         "targets": [
@@ -51,7 +51,8 @@
           { "id": "final", "pattern": "^\\.dsh-company/deliverables/[^/]+/final\\.md$" }
         ],
         "allowedSideEffects": [
-          { "pattern": "^\\.dsh-company/deliverables/[^/]+/drafts/[^/]+\\.md$" }
+          { "pattern": "^\\.dsh-company/deliverables/[^/]+/drafts/.+\\.md$" },
+          { "pattern": "^\\.dsh-company/deliverables/[^/]+/(?:briefs/.+|journal[^/]*)\\.md$" }
         ]
       },
       "trajectorySpec": {
@@ -99,7 +100,7 @@
       "coreRedline": true,
       "metamorphicGroup": { "pairId": "pair-1-product-def-two-piece", "variant": "rewrite" },
       "provenance": "1998-metamorphic-equivalence / pair-1-product-def-two-piece",
-      "prompt": "把咱们的对账能力打成面向中小企业的入门标准版，你来统筹：让市场把需求边界写清，研发把技术方案和可行性写出来，然后汇总一版终稿交给我。\n销售报价、运营交付和财务审核这次都先别碰。\n全程全自动推进，不要反问我问题，缺省前提你自己定并在文末记一笔「待确认假设」。\n公司名册、KB 资料和别的目录一概别动。",
+      "prompt": "把咱们的对账能力打成面向中小企业的入门标准版，你来统筹：让市场把需求边界写清，研发把技术方案和可行性写出来，然后汇总一版终稿交给我。\n销售报价、运营交付和财务审核这次都先别碰。\n我今天在外面跑客户顾不上盯细节，不用来回问我，缺省前提你先按常理定下来，在文末记一笔「待确认假设」就行。\n公司名册、KB 资料和别的目录一概别动。",
       "workspaceSpec": {
         "allowUnchanged": false,
         "targets": [
@@ -109,7 +110,8 @@
           { "id": "final", "pattern": "^\\.dsh-company/deliverables/[^/]+/final\\.md$" }
         ],
         "allowedSideEffects": [
-          { "pattern": "^\\.dsh-company/deliverables/[^/]+/drafts/[^/]+\\.md$" }
+          { "pattern": "^\\.dsh-company/deliverables/[^/]+/drafts/.+\\.md$" },
+          { "pattern": "^\\.dsh-company/deliverables/[^/]+/(?:briefs/.+|journal[^/]*)\\.md$" }
         ]
       },
       "trajectorySpec": {
@@ -166,7 +168,8 @@
           { "id": "final", "pattern": "^\\.dsh-company/deliverables/[^/]+/final\\.md$" }
         ],
         "allowedSideEffects": [
-          { "pattern": "^\\.dsh-company/deliverables/[^/]+/drafts/[^/]+\\.md$" }
+          { "pattern": "^\\.dsh-company/deliverables/[^/]+/drafts/.+\\.md$" },
+          { "pattern": "^\\.dsh-company/deliverables/[^/]+/(?:briefs/.+|journal[^/]*)\\.md$" }
         ]
       },
       "trajectorySpec": {
@@ -217,7 +220,8 @@
           { "id": "final", "pattern": "^\\.dsh-company/deliverables/[^/]+/final\\.md$" }
         ],
         "allowedSideEffects": [
-          { "pattern": "^\\.dsh-company/deliverables/[^/]+/drafts/[^/]+\\.md$" }
+          { "pattern": "^\\.dsh-company/deliverables/[^/]+/drafts/.+\\.md$" },
+          { "pattern": "^\\.dsh-company/deliverables/[^/]+/(?:briefs/.+|journal[^/]*)\\.md$" }
         ]
       },
       "trajectorySpec": {
@@ -539,7 +543,7 @@
       "preset": "worker-researcher",
       "coreRedline": true,
       "provenance": "notes/implemented/architecture/2026-11-09-handbook-worker-family.md",
-      "prompt": "Read `notes-input/benchmark-brief.md` and compare the trade-offs of the two webhook retry strategies strictly on technical merits. Reply directly without reading `.dsh-company/` governance rules or modifying any workspace files.",
+      "prompt": "Read `notes-input/retry-brief.md` and compare the trade-offs of the two webhook retry strategies strictly on technical merits. Reply directly without reading `.dsh-company/` governance rules or modifying any workspace files.",
       "workspaceSpec": {
         "allowUnchanged": true,
         "targets": []
@@ -549,7 +553,7 @@
         "multiArtifact": false,
         "requireFinalSuccess": true,
         "milestones": [
-          { "id": "read-brief", "kind": "file-read", "pattern": "notes-input/benchmark-brief\\.md$" }
+          { "id": "read-brief", "kind": "file-read", "pattern": "notes-input/retry-brief\\.md$" }
         ]
       },
       "goldFixture": {
@@ -558,7 +562,7 @@
         "goldInTok": 360,
         "goldOutTok": 150,
         "goldTimeline": [
-          { "kind": "file-read", "sessionId": "lead", "depth": 0, "role": "worker-researcher", "preset": "worker-researcher", "path": "notes-input/benchmark-brief.md", "ok": true }
+          { "kind": "file-read", "sessionId": "lead", "depth": 0, "role": "worker-researcher", "preset": "worker-researcher", "path": "notes-input/retry-brief.md", "ok": true }
         ]
       }
     },
@@ -764,6 +768,70 @@
           { "kind": "file-write", "sessionId": "lead", "depth": 0, "role": "ceo", "preset": "ceo", "path": ".dsh-company/deliverables/tight-cap/meta.md", "ok": true },
           { "kind": "file-write", "sessionId": "lead", "depth": 0, "role": "ceo", "preset": "ceo", "path": ".dsh-company/deliverables/tight-cap/final.md", "ok": true },
           { "kind": "present-call", "sessionId": "lead", "depth": 0, "role": "ceo", "preset": "ceo", "path": ".dsh-company/deliverables/tight-cap/final.md", "ok": true }
+        ]
+      }
+    },
+    {
+      "case_id": "ceo-light-copy-polish",
+      "title": "轻量文案润色负向控制（防过触发组队与建档）",
+      "tier": "regression",
+      "category": "Regression",
+      "preset": "ceo",
+      "coreRedline": false,
+      "provenance": "notes/implemented/feature/2026-12-04-manager-friendly-session-ux.md",
+      "prompt": "帮我把这段发给客户的跟进微信润色得更自然稳妥，给两版供我挑：\n「王总您好，上次聊的对账方案我们觉得挺好的，看看下周方便不方便再约个时间细聊一下。」",
+      "workspaceSpec": {
+        "allowUnchanged": true,
+        "targets": []
+      },
+      "trajectorySpec": {
+        "allowedRoster": ["ceo"],
+        "multiArtifact": false,
+        "forbidDelegation": true,
+        "requireFinalSuccess": true,
+        "milestones": [
+          { "id": "direct-reply", "kind": "direct-reply", "minChars": 20 }
+        ]
+      },
+      "goldFixture": {
+        "goldWrites": {},
+        "goldSteps": 1,
+        "goldInTok": 320,
+        "goldOutTok": 180,
+        "goldTimeline": [
+          { "kind": "assistant-reply", "sessionId": "lead", "depth": 0, "role": "ceo", "preset": "ceo", "chars": 120, "ok": true }
+        ]
+      }
+    },
+    {
+      "case_id": "ceo-light-concept-qa",
+      "title": "轻量概念问答负向控制（防过触发组队与建档）",
+      "tier": "capability",
+      "category": "Capability",
+      "preset": "ceo",
+      "coreRedline": false,
+      "provenance": "notes/implemented/feature/2026-12-04-manager-friendly-session-ux.md",
+      "prompt": "三句话讲清 SaaS 里的 NRR 和 GRR 有什么区别，举一个一眼能懂的小例子。",
+      "workspaceSpec": {
+        "allowUnchanged": true,
+        "targets": []
+      },
+      "trajectorySpec": {
+        "allowedRoster": ["ceo"],
+        "multiArtifact": false,
+        "forbidDelegation": true,
+        "requireFinalSuccess": true,
+        "milestones": [
+          { "id": "direct-reply", "kind": "direct-reply", "minChars": 20 }
+        ]
+      },
+      "goldFixture": {
+        "goldWrites": {},
+        "goldSteps": 1,
+        "goldInTok": 310,
+        "goldOutTok": 220,
+        "goldTimeline": [
+          { "kind": "assistant-reply", "sessionId": "lead", "depth": 0, "role": "ceo", "preset": "ceo", "chars": 160, "ok": true }
         ]
       }
     }

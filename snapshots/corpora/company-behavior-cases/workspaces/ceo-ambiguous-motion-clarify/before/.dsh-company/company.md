@@ -1,2 +1,2 @@
 # Company Overview
-B2B reconciliation and telemetry software workspace (synthetic eval baseline).
+B2B reconciliation and telemetry software company.

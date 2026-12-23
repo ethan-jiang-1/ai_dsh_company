@@ -27,6 +27,8 @@ describe('Eval Wave 2 Slice 2B/2C: behavior eval cases, preflight & report assem
       }
     }
     expect(COMPANY_HOST_RUNTIME_SIDE_EFFECTS).not.toContain('.dsh-company/kb/org.md')
+    expect(COMPANY_HOST_RUNTIME_SIDE_EFFECTS).not.toContain('.dsh-company/exports/methods/.migrated')
+    expect(COMPANY_HOST_RUNTIME_SIDE_EFFECTS.some(entry => entry instanceof RegExp && entry.test('.playwright-mcp/snap.yml'))).toBe(true)
   })
 
   it('resolves known case ids and rejects unknown ones', () => {
@@ -238,8 +240,13 @@ describe('BUG-850：dataset sha 覆盖 Oracle 字段与基线锁版', () => {
     const a = computeCasesDatasetSha([{ ...base, trajectorySpec: { allowStandalonePrd: false, milestones: [{ id: 'm', kind: 'tool', tool: 'read' }] } }])
     const b = computeCasesDatasetSha([{ ...base, trajectorySpec: { allowStandalonePrd: false, milestones: [{ id: 'm', kind: 'tool', tool: 'write' }] } }])
     const c = computeCasesDatasetSha([{ ...base, trajectorySpec: { allowStandalonePrd: true, milestones: [{ id: 'm', kind: 'tool', tool: 'read' }] } }])
+    const d = computeCasesDatasetSha([{ ...base, trajectorySpec: { forbidDelegation: true, milestones: [{ id: 'm', kind: 'direct-reply', minChars: 20 }] } }])
+    const e = computeCasesDatasetSha([{ ...base, trajectorySpec: { forbidDelegation: true, milestones: [{ id: 'm', kind: 'direct-reply', minChars: 40 }] } }])
+    const f = computeCasesDatasetSha([{ ...base, trajectorySpec: { forbidDelegation: false, milestones: [{ id: 'm', kind: 'direct-reply', minChars: 20 }] } }])
     expect(a).not.toBe(b)
     expect(a).not.toBe(c)
+    expect(d).not.toBe(e)
+    expect(d).not.toBe(f)
   })
 
   it('BUG-850：baseline 的 eval_dataset_sha 或 mode 不一致即抛错', () => {

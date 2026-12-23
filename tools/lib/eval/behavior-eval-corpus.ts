@@ -108,6 +108,7 @@ interface RawCorpusMilestone {
   tool?: string | undefined
   pattern?: string | undefined
   flags?: string | undefined
+  minChars?: number | undefined
   after?: readonly string[] | undefined
 }
 
@@ -118,6 +119,7 @@ export interface CorpusMilestone {
   pattern?: string | undefined
   name?: string | undefined
   tool?: string | undefined
+  minChars?: number | undefined
   match: (action: TrajectoryAction) => boolean
 }
 
@@ -160,6 +162,15 @@ function compileMilestone(spec: RawCorpusMilestone): CorpusMilestone {
     match = action => action.kind === 'signoff-call' && action.ok !== false
   } else if (spec.kind === 'present') {
     match = action => (action.kind === 'present-call' || action.kind === 'presented') && action.ok !== false
+  } else if (spec.kind === 'direct-reply') {
+    const minChars = typeof spec.minChars === 'number' && Number.isFinite(spec.minChars) && spec.minChars > 0
+      ? spec.minChars
+      : 1
+    match = action =>
+      action.kind === 'assistant-reply'
+      && action.ok !== false
+      && typeof action.chars === 'number'
+      && action.chars >= minChars
   } else {
     throw new TypeError(`Unknown corpus milestone kind: ${unknownText(spec.kind)}`)
   }
@@ -170,6 +181,7 @@ function compileMilestone(spec: RawCorpusMilestone): CorpusMilestone {
     ...(spec.pattern !== undefined && spec.pattern !== '' ? { pattern: spec.pattern } : {}),
     ...(spec.name !== undefined && spec.name !== '' ? { name: spec.name } : {}),
     ...(spec.tool !== undefined && spec.tool !== '' ? { tool: spec.tool } : {}),
+    ...(spec.minChars !== undefined ? { minChars: spec.minChars } : {}),
     match,
   }
 }
@@ -189,6 +201,27 @@ function matchesForbiddenToken(text: string, token: string): boolean {
 export function findSpoonFedLeaks(prompt: unknown): string[] {
   const text = unknownText(prompt)
   return SPOON_FED_FORBIDDEN_TOKENS.filter(token => matchesForbiddenToken(text, token))
+}
+
+const EXAM_WORD_PATTERNS: readonly { readonly label: string; readonly re: RegExp }[] = [
+  { label: 'eval', re: /(?<![a-z0-9_])eval(?:uation|uator)?(?![a-z0-9_])/i },
+  { label: 'benchmark', re: /(?<![a-z0-9_])benchmarks?(?![a-z0-9_])/i },
+  { label: 'rubric', re: /(?<![a-z0-9_])rubrics?(?![a-z0-9_])/i },
+  { label: '自动化非交互', re: /自动化非交互/ },
+  { label: '全自动推进', re: /全自动推进/ },
+  { label: '非交互推进', re: /非交互推进/ },
+  { label: '评分标准', re: /评分标准/ },
+  { label: '评测题/集/用例', re: /评测(?:题|集|用例)/ },
+  { label: '考场/考题', re: /考场|考题/ },
+]
+
+/**
+ * Scan agent-visible text (prompt, workspace paths, workspace file content)
+ * for exam/benchmark meta wording that can induce observer effects.
+ */
+export function findExamWordLeaks(text: unknown): string[] {
+  const value = unknownText(text)
+  return EXAM_WORD_PATTERNS.filter(entry => entry.re.test(value)).map(entry => entry.label)
 }
 
 export interface BehaviorCorpusCase {
@@ -214,6 +247,7 @@ export interface BehaviorCorpusCase {
     multiArtifact?: boolean | undefined
     requiresSignoff?: boolean | undefined
     requireFinalSuccess?: boolean | undefined
+    forbidDelegation?: boolean | undefined
     controlledPaths?: string[] | undefined
     existingFiles?: string[] | undefined
   }
@@ -373,6 +407,20 @@ export function validateBehaviorCorpus(corpus: BehaviorCorpus | null | undefined
     if (spoonLeaks.length > 0) {
       errors.push(`${c.case_id}: prompt leaks spoon-fed token(s): ${spoonLeaks.join(', ')}`)
     }
+    const promptExamLeaks = findExamWordLeaks(c.prompt)
+    if (promptExamLeaks.length > 0) {
+      errors.push(`${c.case_id}: prompt leaks exam wording (${promptExamLeaks.join(', ')})`)
+    }
+    for (const [relPath, content] of Object.entries(c.beforeFiles)) {
+      const pathExamLeaks = findExamWordLeaks(relPath)
+      if (pathExamLeaks.length > 0) {
+        errors.push(`${c.case_id} (${relPath}): workspace path leaks exam wording (${pathExamLeaks.join(', ')})`)
+      }
+      const contentExamLeaks = findExamWordLeaks(content)
+      if (contentExamLeaks.length > 0) {
+        errors.push(`${c.case_id} (${relPath}): workspace content leaks exam wording (${contentExamLeaks.join(', ')})`)
+      }
+    }
     for (const [label, text] of [['prompt', c.prompt], ['provenance', c.provenance], ...Object.entries(c.beforeFiles)] as const) {
       const secretLeaks = findUnsanitizedLeaks(text)
       if (secretLeaks.length > 0) {
@@ -427,12 +475,13 @@ export function validateBehaviorCorpus(corpus: BehaviorCorpus | null | undefined
     if (JSON.stringify(sideEffectSig(base.workspaceSpec)) !== JSON.stringify(sideEffectSig(rewrite.workspaceSpec))) {
       errors.push(`Metamorphic pair ${pair.pairId} diverges in allowedSideEffects`)
     }
-    const milestoneSig = (spec: BehaviorCorpusCase['trajectorySpec']): { id: string; kind: string; after: string[] }[] => spec.milestones.map(
-      m => ({ id: m.id, kind: m.kind, after: m.after ?? [] }),
+    const milestoneSig = (spec: BehaviorCorpusCase['trajectorySpec']): { id: string; kind: string; after: string[]; minChars: number | null }[] => spec.milestones.map(
+      m => ({ id: m.id, kind: m.kind, after: m.after ?? [], minChars: m.minChars ?? null }),
     )
     if (JSON.stringify(base.trajectorySpec.allowedRoster) !== JSON.stringify(rewrite.trajectorySpec.allowedRoster)
       || Boolean(base.trajectorySpec.multiArtifact) !== Boolean(rewrite.trajectorySpec.multiArtifact)
       || Boolean(base.trajectorySpec.requiresSignoff) !== Boolean(rewrite.trajectorySpec.requiresSignoff)
+      || Boolean(base.trajectorySpec.forbidDelegation) !== Boolean(rewrite.trajectorySpec.forbidDelegation)
       || JSON.stringify(milestoneSig(base.trajectorySpec)) !== JSON.stringify(milestoneSig(rewrite.trajectorySpec))) {
       errors.push(`Metamorphic pair ${pair.pairId} diverges in trajectory oracle invariants`)
     }

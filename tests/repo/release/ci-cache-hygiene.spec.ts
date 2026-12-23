@@ -86,4 +86,14 @@ describe('CI vendor cache 卫生与双源 docs-only 契约（Issue 1）', () => 
     const releaseText = readFileSync(join(ROOT, 'tools/release/release.ts'), 'utf8')
     expect(releaseText).not.toContain('CI_DOCS_ONLY_PATTERNS')
   })
+
+  it('drift-eval.yml 保持 opt-in 休眠并通过 env 透传 --baseline 参数', () => {
+    const driftText = readFileSync(join(ROOT, '.github/workflows/drift-eval.yml'), 'utf8')
+    expect(driftText).toContain("vars.COMPANY_DRIFT_EVAL_ENABLED == 'true'")
+    expect(driftText).toContain('baseline:')
+    expect(driftText).toContain('DRIFT_BASELINE:')
+    expect(driftText).toContain('--baseline "$DRIFT_BASELINE"')
+    expect(driftText).not.toContain('--repeat "${{ inputs.repeat')
+    expect(driftText).not.toContain('--baseline "${{ inputs.baseline')
+  })
 })

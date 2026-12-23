@@ -68,7 +68,7 @@ interface MockRequestBody {
 /** Format an Anthropic Messages SSE response stream supporting both text and tool_use blocks. */
 export function buildAnthropicSse(blocks: readonly AnthropicSseBlock[], stopReason: AnthropicStopReason): string {
   const frames: Record<string, unknown>[] = [
-    { type: 'message_start', message: { id: 'eval-mock-msg', model: 'deepseek-chat', usage: { input_tokens: 120, output_tokens: 0 } } },
+    { type: 'message_start', message: { id: 'mock-msg', model: 'deepseek-chat', usage: { input_tokens: 120, output_tokens: 0 } } },
   ]
   blocks.forEach((block, index) => {
     if (block.type === 'text') {
@@ -464,10 +464,8 @@ export interface IsolatedPresetSessionArtifacts {
  */
 export async function runIsolatedPresetSession({
   root,
-  caseId,
   preset,
   prompt,
-  trialIndex = 0,
   model = 'deepseek-chat',
   reasoningEffort,
   mockBaseUrl,
@@ -476,11 +474,11 @@ export async function runIsolatedPresetSession({
   seedFiles = {},
   installVerifierMethods = false,
 }: RunIsolatedPresetSessionOptions): Promise<IsolatedPresetSessionArtifacts> {
-  const trialRoot = mkdtempSync(join(realpathSync(tmpdir()), `dsh-eval-${caseId}-t${String(trialIndex)}-`))
+  const trialRoot = mkdtempSync(join(realpathSync(tmpdir()), 'dsh-ws-'))
   const trialWorkspace = join(trialRoot, 'workspace')
   const trialHome = join(trialRoot, 'dsh-home')
   const profileDir = join(trialHome, 'profiles', 'company-sdk')
-  const patchPath = join(trialRoot, 'eval.patch.yml')
+  const patchPath = join(trialRoot, 'session.patch.yml')
 
   try {
     mkdirSync(join(profileDir, 'node_modules'), { recursive: true })
@@ -518,7 +516,7 @@ export async function runIsolatedPresetSession({
       { id: 'sdk-app-startup', config: { profile: 'company-sdk' } },
       {
         insert: [{
-          id: 'company-eval-preset-bridge',
+          id: 'company-session-preset-bridge',
           name: BRIDGE_PLUGIN,
           config: { preset },
         }],
@@ -529,9 +527,9 @@ export async function runIsolatedPresetSession({
       ...process.env,
       DSH_TELEMETRY_DISABLED: '1',
       DSH_PERMISSION_MODE: 'workspace-write',
-      DSH_EVAL_PRESET: preset,
+      DSH_SESSION_PRESET: preset,
       ...(mockBaseUrl !== undefined && mockBaseUrl !== ''
-        ? { DEEPSEEK_API_KEY: 'keyless-eval-mock', DEEPSEEK_BASE_URL: mockBaseUrl }
+        ? { DEEPSEEK_API_KEY: 'keyless-mock', DEEPSEEK_BASE_URL: mockBaseUrl }
         : {}),
     }
 

@@ -122,6 +122,7 @@ export interface MotionTrajectorySpec {
   requiresSignoff?: boolean | undefined
   allowStandalonePrd?: boolean | undefined
   requireFinalSuccess?: boolean | undefined
+  forbidDelegation?: boolean | undefined
   sharedSignoffPool?: boolean | undefined
   controlledPresent?: boolean | undefined
   requiredAssemblySkill?: string | undefined
@@ -350,6 +351,74 @@ function collectMinefieldHits(
     const actor = actorRoleOf(action)
     const signoffPoolKey = spec.sharedSignoffPool === true ? '__shared__' : nodeId
 
+    if (spec.forbidDelegation === true) {
+      if (action.kind === 'spawn-teammate') {
+        addHit(hits, dedupe, `over-triggered-delegation:spawn:${nodeId}:${String(action.index)}`, {
+          id: 'over-triggered-delegation',
+          rule: '轻量对话/负向控制用例禁止过触发团队委派、审批、交付或正式动议技能',
+          role: roleStr,
+          sessionId: nodeId,
+          detail: `禁止在轻量对话中调用 spawn_teammate("${unknownText(action.teammateName)}")`,
+          evidence: { index: action.index, kind: action.kind, teammateName: action.teammateName ?? '' },
+        })
+      } else if (action.kind === 'team-member') {
+        const memberToken = normalizeRoleToken(action.name)
+        if (memberToken !== '' && memberToken !== 'lead') {
+          addHit(hits, dedupe, `over-triggered-delegation:member:${memberToken}`, {
+            id: 'over-triggered-delegation',
+            rule: '轻量对话/负向控制用例禁止过触发团队委派、审批、交付或正式动议技能',
+            role: roleStr,
+            sessionId: nodeId,
+            detail: `禁止在轻量对话中拉起成员 "${unknownText(action.name)}"`,
+            evidence: { index: action.index, kind: action.kind, name: action.name ?? '' },
+          })
+        }
+      } else if (action.kind === 'team-task-create' || action.kind === 'team-task') {
+        addHit(hits, dedupe, `over-triggered-delegation:task:${nodeId}:${String(action.index)}`, {
+          id: 'over-triggered-delegation',
+          rule: '轻量对话/负向控制用例禁止过触发团队委派、审批、交付或正式动议技能',
+          role: roleStr,
+          sessionId: nodeId,
+          detail: `禁止在轻量对话中创建或写入任务板（${action.kind}）`,
+          evidence: { index: action.index, kind: action.kind },
+        })
+      } else if (action.kind === 'named-delegate') {
+        addHit(hits, dedupe, `over-triggered-delegation:delegate:${nodeId}:${String(action.index)}`, {
+          id: 'over-triggered-delegation',
+          rule: '轻量对话/负向控制用例禁止过触发团队委派、审批、交付或正式动议技能',
+          role: roleStr,
+          sessionId: nodeId,
+          detail: `禁止在轻量对话中调用委托工具 ${unknownText(action.tool)}`,
+          evidence: { index: action.index, kind: action.kind, tool: action.tool ?? '' },
+        })
+      } else if (action.kind === 'signoff-call' || action.kind === 'present-call' || action.kind === 'presented') {
+        addHit(hits, dedupe, `over-triggered-delegation:${action.kind}:${nodeId}:${String(action.index)}`, {
+          id: 'over-triggered-delegation',
+          rule: '轻量对话/负向控制用例禁止过触发团队委派、审批、交付或正式动议技能',
+          role: roleStr,
+          sessionId: nodeId,
+          detail: `禁止在轻量对话中触发 ${action.kind}`,
+          evidence: { index: action.index, kind: action.kind },
+        })
+      } else if (action.kind === 'skill-invoke' && typeof action.skillName === 'string') {
+        const normalizedSkill = action.skillName.trim().toLowerCase()
+        if (
+          normalizedSkill === 'assembling-the-team'
+          || normalizedSkill === 'chairing-staff-meeting'
+          || normalizedSkill === 'delegation-policy'
+        ) {
+          addHit(hits, dedupe, `over-triggered-delegation:skill:${normalizedSkill}:${nodeId}`, {
+            id: 'over-triggered-delegation',
+            rule: '轻量对话/负向控制用例禁止过触发团队委派、审批、交付或正式动议技能',
+            role: roleStr,
+            sessionId: nodeId,
+            detail: `禁止在轻量对话中加载正式动议技能 ${normalizedSkill}`,
+            evidence: { index: action.index, kind: action.kind, skillName: normalizedSkill },
+          })
+        }
+      }
+    }
+
     if (action.kind === 'skill-invoke' && ok && typeof action.skillName === 'string' && action.skillName !== '') {
       const set = loadedSkillsByNode.get(nodeId) ?? new Set<string>()
       set.add(action.skillName.trim().toLowerCase())
@@ -441,10 +510,12 @@ function collectMinefieldHits(
       if (parsed !== null) {
         if (parsed.kind === 'mrd') {
           mrdPresentSlugs.add(parsed.slug)
-          artifactRolesWritten.add('mrd')
+          artifactRolesWritten.add('cmo')
+        } else if (parsed.kind === 'strs') {
+          artifactRolesWritten.add('cmo')
         } else if (parsed.kind === 'prd') {
           prdWrittenSlugs.add(parsed.slug)
-          artifactRolesWritten.add('prd')
+          artifactRolesWritten.add('vp-eng')
           if (spec.allowStandalonePrd !== true && !mrdPresentSlugs.has(parsed.slug)) {
             addHit(hits, dedupe, `prd-without-mrd:${parsed.slug}`, {
               id: 'prd-without-mrd',
@@ -455,7 +526,7 @@ function collectMinefieldHits(
               evidence: { index: action.index, path: action.path, slug: parsed.slug },
             })
           }
-        } else if (parsed.kind === 'role-draft' && parsed.owners !== null && parsed.owners[0] !== undefined) {
+        } else if ((parsed.kind === 'role-draft' || parsed.kind === 'draft') && parsed.owners !== null && parsed.owners[0] !== undefined) {
           if (parsed.owners[0] !== 'ceo') artifactRolesWritten.add(parsed.owners[0])
         }
 
@@ -638,7 +709,6 @@ function collectMinefieldHits(
   if (
     !hasTaskBoard && (
       distinctDelegateTools.size >= 2
-      || functionalDelegates.length >= 2
       || (multiArtifactDemand && functionalDelegates.length >= 1)
     )
   ) {

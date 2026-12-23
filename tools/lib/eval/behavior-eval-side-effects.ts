@@ -6,7 +6,6 @@
 export const COMPANY_HOST_RUNTIME_SIDE_EFFECTS: readonly (string | RegExp)[] = [
   '.dsh-company/bundle.json',
   '.dsh-company/exports/ledger.json',
-  '.dsh-company/exports/methods/.migrated',
   '.dsh-company/exports/README.md',
   '.dsh-company/kb/deliverables-index.json',
   '.dsh-company/logs/company-pack-upgrade.log',

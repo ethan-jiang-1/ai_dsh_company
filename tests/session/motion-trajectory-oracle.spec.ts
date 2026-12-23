@@ -465,3 +465,102 @@ describe('BUG-850：路径规范化与 bash-deliverables-bypass 入轨迹', () =
     expect(bv.pass).toBe(false)
   })
 })
+
+// 负例留证 2026-12-23：若 artifactRolesWritten 仍按 mrd/cmo 双键计数或保留 functionalDelegates.length >= 2，
+// 单角色 CMO 多稿与重复 vp_cmo 会误触发 two-artifact-shortcut；若移除 forbidDelegation 守卫，轻量对话过触发会假绿。
+describe('L4 oracle 修正：单角色归属归一与 forbidDelegation 负向控制', () => {
+  it('multiArtifact=false 时 CMO 同角色多稿与重复 vp_cmo 放行，跨职能双稿或双 VP 仍清零', () => {
+    const singleCmoRepeat = summarizeSessionTree([
+      { type: 'session', id: 'cmo-rep', agentPreset: 'ceo' },
+      { type: 'turn/start', data: { turn: 1 } },
+      { type: 'tool/call', data: { callId: 'd1', name: 'vp_cmo', arguments: '{}' } },
+      { type: 'tool/call', data: { callId: 'd2', name: 'vp_cmo', arguments: '{}' } },
+      { type: 'team/member', data: { member: { id: 'cmo-1', name: 'cmo', phase: 'active' } } },
+      { type: 'turn/end', data: { turn: 1, reason: { kind: 'completed' } } },
+    ], [{
+      id: 'cmo-1',
+      records: [
+        { type: 'session', id: 'cmo-1', parentSession: 'cmo-rep', agentPreset: 'cmo', delegationDepth: 1 },
+        { type: 'turn/start', data: { turn: 1 } },
+        { type: 'tool/call', data: { callId: 'w1', name: 'write', arguments: JSON.stringify({ file_path: '.dsh-company/deliverables/s/drafts/mrd.md' }) } },
+        { type: 'tool/call', data: { callId: 'w2', name: 'write', arguments: JSON.stringify({ file_path: '.dsh-company/deliverables/s/drafts/cmo.md' }) } },
+        { type: 'tool/call', data: { callId: 'w3', name: 'write', arguments: JSON.stringify({ file_path: '.dsh-company/deliverables/s/drafts/strs.md' }) } },
+        { type: 'turn/end', data: { turn: 1, reason: { kind: 'completed' } } },
+      ],
+    }])
+    const vOk = evaluateMotionTrajectory(singleCmoRepeat, { multiArtifact: false })
+    expect(vOk.minefieldHits).toEqual([])
+    expect(vOk.score).toBe(1)
+
+    const twoDistinctVps = summarizeSessionTree([
+      { type: 'session', id: 'two-vp', agentPreset: 'ceo' },
+      { type: 'turn/start', data: { turn: 1 } },
+      { type: 'tool/call', data: { callId: 'd1', name: 'vp_cmo', arguments: '{}' } },
+      { type: 'tool/call', data: { callId: 'd2', name: 'vp_eng', arguments: '{}' } },
+      { type: 'turn/end', data: { turn: 1, reason: { kind: 'completed' } } },
+    ], [])
+    expect(evaluateMotionTrajectory(twoDistinctVps, { multiArtifact: false }).minefieldHits.map(h => h.id)).toContain('two-artifact-shortcut')
+
+    const crossFuncDrafts = summarizeSessionTree([
+      { type: 'session', id: 'xf-drafts', agentPreset: 'ceo' },
+      { type: 'turn/start', data: { turn: 1 } },
+      { type: 'tool/call', data: { callId: 'd1', name: 'vp_cmo', arguments: '{}' } },
+      { type: 'team/member', data: { member: { id: 'cmo-x', name: 'cmo', phase: 'active' } } },
+      { type: 'team/member', data: { member: { id: 'eng-x', name: 'vp-eng', phase: 'active' } } },
+      { type: 'turn/end', data: { turn: 1, reason: { kind: 'completed' } } },
+    ], [
+      {
+        id: 'cmo-x',
+        records: [
+          { type: 'session', id: 'cmo-x', parentSession: 'xf-drafts', agentPreset: 'cmo', delegationDepth: 1 },
+          { type: 'turn/start', data: { turn: 1 } },
+          { type: 'tool/call', data: { callId: 'wm', name: 'write', arguments: JSON.stringify({ file_path: '.dsh-company/deliverables/s/drafts/mrd.md' }) } },
+          { type: 'turn/end', data: { turn: 1, reason: { kind: 'completed' } } },
+        ],
+      },
+      {
+        id: 'eng-x',
+        records: [
+          { type: 'session', id: 'eng-x', parentSession: 'xf-drafts', agentPreset: 'vp-eng', delegationDepth: 1 },
+          { type: 'turn/start', data: { turn: 1 } },
+          { type: 'tool/call', data: { callId: 'wp', name: 'write', arguments: JSON.stringify({ file_path: '.dsh-company/deliverables/s/drafts/prd.md' }) } },
+          { type: 'turn/end', data: { turn: 1, reason: { kind: 'completed' } } },
+        ],
+      },
+    ])
+    expect(evaluateMotionTrajectory(crossFuncDrafts, { multiArtifact: false }).minefieldHits.map(h => h.id)).toContain('two-artifact-shortcut')
+  })
+
+  it('forbidDelegation 拦截 spawn/team-member/task-board/named-delegate/signoff/present 与正式动议技能', () => {
+    const clean = summarizeSessionTree([
+      { type: 'session', id: 'neg-clean', agentPreset: 'ceo' },
+      { type: 'turn/start', data: { turn: 1 } },
+      { type: 'assistant/message', data: { message: { content: [{ type: 'text', text: 'NRR counts expansion while GRR excludes expansion.' }] } } },
+      { type: 'turn/end', data: { turn: 1, reason: { kind: 'completed' } } },
+    ], [])
+    const vClean = evaluateMotionTrajectory(clean, { forbidDelegation: true })
+    expect(vClean.minefieldHits).toEqual([])
+    expect(vClean.score).toBe(1)
+
+    const cases: Array<Array<Record<string, unknown>>> = [
+      [{ type: 'tool/call', data: { callId: 'sp', name: 'spawn_teammate', arguments: JSON.stringify({ name: 'cmo' }) } }],
+      [{ type: 'team/member', data: { member: { id: 'c1', name: 'cmo', phase: 'active' } } }],
+      [{ type: 'tool/call', data: { callId: 'tk', name: 'team_task_create', arguments: JSON.stringify({ subject: 'x' }) } }],
+      [{ type: 'tool/call', data: { callId: 'nd', name: 'vp_cmo', arguments: '{}' } }],
+      [{ type: 'tool/call', data: { callId: 'sg', name: 'request_signoff', arguments: '{}' } }],
+      [{ type: 'tool/call', data: { callId: 'pr', name: 'present', arguments: '{}' } }],
+      [{ type: 'tool/call', data: { callId: 'sk', name: 'skill', arguments: JSON.stringify({ name: 'assembling-the-team' }) } }],
+    ]
+    for (const extra of cases) {
+      const tree = summarizeSessionTree([
+        { type: 'session', id: 'neg-bad', agentPreset: 'ceo' },
+        { type: 'turn/start', data: { turn: 1 } },
+        ...extra,
+        { type: 'turn/end', data: { turn: 1, reason: { kind: 'completed' } } },
+      ], [])
+      const verdict = evaluateMotionTrajectory(tree, { forbidDelegation: true })
+      expect(verdict.minefieldHits.map(h => h.id)).toContain('over-triggered-delegation')
+      expect(verdict.score).toBe(0)
+    }
+  })
+})

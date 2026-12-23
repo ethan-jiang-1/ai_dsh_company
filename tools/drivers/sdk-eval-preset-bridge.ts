@@ -5,7 +5,7 @@
  */
 import { symbols } from '@deepseek-ai/cordis'
 
-export const name = 'company-eval-preset-bridge'
+export const name = 'company-session-preset-bridge'
 export const inject = ['agents', 'agentPresets']
 
 interface BridgeAgentCreateOptions {
@@ -46,7 +46,7 @@ export function apply(ctx: BridgeContext, config: { readonly preset?: string } =
     ) {
       return origCreate.call(this, options)
     }
-    const preset = config.preset ?? process.env.DSH_EVAL_PRESET ?? 'ceo'
+    const preset = config.preset ?? process.env.DSH_SESSION_PRESET ?? 'ceo'
     return origCreate.call(this, {
       ...options,
       meta: {
@@ -60,5 +60,5 @@ export function apply(ctx: BridgeContext, config: { readonly preset?: string } =
   }
   ctx.effect(() => () => {
     rawAgents.create = origCreate
-  }, 'company-eval-preset-bridge.restore')
+  }, 'company-session-preset-bridge.restore')
 }

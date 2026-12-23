@@ -30,7 +30,7 @@ const LOADED_CORPUS = loadBehaviorCorpus()
 
 /**
  * Version-locked company behavioral evaluation suite loaded from
- * `snapshots/corpora/company-behavior-cases/` (13 Regression + 5 Capability + 4 metamorphic pairs).
+ * `snapshots/corpora/company-behavior-cases/` (14 Regression + 6 Capability + 4 metamorphic pairs).
  */
 export const BEHAVIOR_EVAL_CASES = LOADED_CORPUS.cases
 
@@ -475,6 +475,7 @@ export interface DatasetShaCaseInput {
     multiArtifact?: boolean | undefined
     requiresSignoff?: boolean | undefined
     requireFinalSuccess?: boolean | undefined
+    forbidDelegation?: boolean | undefined
     controlledPaths?: readonly string[] | undefined
     existingFiles?: readonly string[] | undefined
     allowStandalonePrd?: boolean | undefined
@@ -491,6 +492,7 @@ export interface DatasetShaCaseInput {
       pattern?: string | undefined
       flags?: string | undefined
       tool?: string | undefined
+      minChars?: number | undefined
       after?: readonly string[] | undefined
     }[] | undefined
   } | undefined
@@ -526,6 +528,7 @@ export function computeCasesDatasetSha(behaviorCases: readonly DatasetShaCaseInp
       multiArtifact: Boolean(c.trajectorySpec?.multiArtifact),
       requiresSignoff: Boolean(c.trajectorySpec?.requiresSignoff),
       requireFinalSuccess: Boolean(c.trajectorySpec?.requireFinalSuccess),
+      forbidDelegation: Boolean(c.trajectorySpec?.forbidDelegation),
       controlledPaths: c.trajectorySpec?.controlledPaths ?? [],
       existingFiles: c.trajectorySpec?.existingFiles ?? [],
       allowStandalonePrd: Boolean(c.trajectorySpec?.allowStandalonePrd),
@@ -542,6 +545,7 @@ export function computeCasesDatasetSha(behaviorCases: readonly DatasetShaCaseInp
         pattern: m.pattern ?? null,
         flags: m.flags ?? null,
         tool: m.tool ?? null,
+        minChars: m.minChars ?? null,
         after: m.after ?? [],
       })),
     },

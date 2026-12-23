@@ -865,7 +865,14 @@ export function summarizeSessionEvents(
         if (promptTotal > summary.stats.maxContext) summary.stats.maxContext = promptTotal
       }
       const text = redactTokenUrls(textOf(data.message) || data.text || '').trim()
-      if (text !== '') assistantTexts.push(text)
+      if (text !== '') {
+        assistantTexts.push(text)
+        recordAction({
+          kind: 'assistant-reply',
+          chars: text.length,
+          ok: true,
+        }, eventTime, record)
+      }
     }
   }
 
