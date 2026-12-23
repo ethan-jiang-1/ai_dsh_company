@@ -40,16 +40,25 @@ export function dutyAskTimeoutDenial(args: unknown): string | undefined {
 }
 
 /** Draft-tier duty writes may touch only this seat's own draft file under the duty workspace. */
-export function dutyDraftWriteProblem(args: unknown, self: string, dutyWorkspace: string): string | undefined {
+export function dutyDraftWriteProblem(
+  args: unknown,
+  self: string,
+  dutyWorkspace: string,
+  sessionCwd?: string,
+): string | undefined {
   // BUG-984：空 dutyWorkspace 必须 fail-closed，绝不回退 process.cwd()。
   if (dutyWorkspace.trim() === '') return draftWriteReason(self)
   if (typeof args !== 'object' || args === null) return draftWriteReason(self)
   const filePath = (args as { readonly file_path?: unknown }).file_path
   if (typeof filePath !== 'string' || filePath.trim() === '') return draftWriteReason(self)
   const workspaceRoot = resolvePhysicalPath(dutyWorkspace, dutyWorkspace)
+  // BUG-1090：执行器相对会话实时 cwd 解析相对路径；守卫须同基准计算目标路径防越界写。
+  const baseForRelative = sessionCwd !== undefined && sessionCwd.trim() !== ''
+    ? resolvePhysicalPath(sessionCwd, sessionCwd)
+    : workspaceRoot
   let targetPath: string
   try {
-    targetPath = resolvePhysicalPath(filePath, workspaceRoot)
+    targetPath = resolvePhysicalPath(filePath, baseForRelative)
   } catch {
     // BUG-1080：软链循环（ELOOP）等物理路径解析失败必须 fail-closed 拒绝写入。
     return draftWriteReason(self)
@@ -81,4 +90,26 @@ function askTimeoutReason(): string {
   return `Duty sessions may wait at most ${String(DUTY_ASK_TIMEOUT_MAX_SECONDS)} seconds for the owner `
     + 'within the 120-second consult budget. Call ask_user_question with timeout between 1 and '
     + `${String(DUTY_ASK_TIMEOUT_MAX_SECONDS)} seconds, or state the pending decision in your answer.`
+}
+
+/** Resolve the live working directory of a duty session (matches executor base, BUG-1090). */
+export function resolveDutySessionCwd(agent: unknown): string | undefined {
+  if (typeof agent !== 'object' || agent === null) return undefined
+  const record = agent as {
+    readonly ctx?: { readonly get?: (name: string) => unknown }
+    readonly session?: { readonly header?: { readonly cwd?: unknown } }
+  }
+  const session = record.session
+  try {
+    const wdSvc = typeof record.ctx?.get === 'function'
+      ? record.ctx.get('workingDirectory') as { get?(s: unknown): unknown } | undefined
+      : undefined
+    const live = wdSvc?.get?.(session)
+    if (typeof live === 'string' && live.trim() !== '') return live
+  } catch {
+    /* intentional-fallback: unavailable workingDirectory falls back to session.header.cwd */
+  }
+  const header = session?.header
+  const headerCwd: unknown = header === undefined ? undefined : Reflect.get(header, 'cwd')
+  return typeof headerCwd === 'string' && headerCwd.trim() !== '' ? headerCwd : undefined
 }

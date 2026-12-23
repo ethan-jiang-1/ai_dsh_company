@@ -200,4 +200,65 @@ describe('injectEachAgent · 双 owner 生命周期与边界分支', () => {
     await harness.disposeAgent()
     await host.fiber.dispose()
   })
+
+  // 负例留证 2026-12-23：BUG-1095 —— readAgentPreset 瞬时抛错返回 undefined 被误判为 preset 变更并卸载活跃守卫（红）。
+  it('BUG-1095：composedPreset 瞬时抛错时不卸载活跃 agent 的 fiber', async () => {
+    const host = new Context()
+    const emit = Reflect.get(host, 'emit') as (ev: string, payload?: unknown) => void
+    const sections = new Map<string, string>()
+    let shouldThrow = false
+    const preset = 'worker'
+    const agent = {
+      ctx: Object.assign(host.extend(), {
+        get: (name: string) => name === 'agentPresets'
+          ? { composedPreset: () => { if (shouldThrow) throw new Error('transient'); return preset } }
+          : undefined,
+      }),
+    }
+    const stop = injectEachAgent(host, [], (scope) => {
+      sections.set('guard', 'on')
+      scope.effect(() => () => { sections.delete('guard') })
+    })
+    emit.call(host, 'agent/created', { agent })
+    await wait()
+    expect(sections.get('guard')).toBe('on')
+
+    shouldThrow = true
+    emit.call(host, 'tools/change')
+    await wait()
+    expect(sections.get('guard')).toBe('on')
+
+    shouldThrow = false
+    emit.call(host, 'agent/created', undefined)
+    stop()
+    await host.fiber.dispose()
+  })
+
+  it('BUG-1095：attach 回调内重入 agent/disposed 与 tools/change 不泄漏旧 fiber', async () => {
+    const host = new Context()
+    const emit = Reflect.get(host, 'emit') as (ev: string, payload?: unknown) => void
+    let preset = 'ceo'
+    const disposedLog: string[] = []
+    let first = true
+    const agent = {
+      ctx: Object.assign(host.extend(), {
+        get: (name: string) => name === 'agentPresets' ? { composedPreset: () => preset } : undefined,
+      }),
+    }
+    const stop = injectEachAgent(host, [], (scope) => {
+      const captured = preset
+      scope.effect(() => () => { disposedLog.push(captured) })
+      if (first) {
+        first = false
+        preset = 'cfo'
+        emit.call(host, 'tools/change')
+      }
+    })
+    emit.call(host, 'agent/created', { agent })
+    await wait()
+    expect(disposedLog).toEqual(['ceo'])
+    stop()
+    await host.fiber.dispose()
+    expect(disposedLog).toEqual(['ceo', 'cfo'])
+  })
 })

@@ -61,7 +61,7 @@ const DRAFT_OWNER_BY_FILE: Readonly<Record<string, string>> = {
  * 未知文件返回 undefined（保持既有放行；meta.md 等收敛维护者例外）。
  */
 function draftOwnerOf(file: string): string | undefined {
-  const direct = DRAFT_OWNER_BY_FILE[file]
+  const direct = Object.hasOwn(DRAFT_OWNER_BY_FILE, file) ? DRAFT_OWNER_BY_FILE[file] : undefined
   if (direct !== undefined) return direct
   const review = /^(.+)-review\.md$/.exec(file)
   if (review === null) return undefined
@@ -189,9 +189,9 @@ function canonicalRoleName(raw: string | undefined): string | undefined {
   // BUG-700 / BUG-1008：先过单源规范化，再将分隔符（./()[] 等）统一折叠到 '-'，防 vp-eng.lead/ceo/helper/cfo(1) 绕过。
   const key = canonicalizeGuardToken(raw).trim().toLowerCase()
   const keyNoDot = key.replace(/[.\u3002]/g, '')
-  if (keyNoDot in ROLE_ALIASES) return ROLE_ALIASES[keyNoDot]
+  if (Object.hasOwn(ROLE_ALIASES, keyNoDot)) return ROLE_ALIASES[keyNoDot]
   const compact = key.replace(/[\s_.\u3002/\\()[\]{},;#=!@%^&*+~'"<>?|]+/g, '-').replace(/^-+|-+$/g, '')
-  if (compact in ROLE_ALIASES) return ROLE_ALIASES[compact]
+  if (Object.hasOwn(ROLE_ALIASES, compact)) return ROLE_ALIASES[compact]
   for (const [token, roleId] of Object.entries(ROLE_ALIASES)) {
     if (token.length >= 3 && (compact.startsWith(`${token}-`) || compact.startsWith(`${token}:`))) {
       return roleId
@@ -641,7 +641,7 @@ export function evaluateCompanyComplianceGuard(
     return undefined
   }
 
-  const namedVpTarget = CEO_NAMED_VP_TOOLS[exec.name]
+  const namedVpTarget = Object.hasOwn(CEO_NAMED_VP_TOOLS, exec.name) ? CEO_NAMED_VP_TOOLS[exec.name] : undefined
   // BUG-825：不限 CEO，凡调用具名高管工具（如 vp-eng 调 vp_cmo）一律过 org.md 编制与冒名校验。
   if (namedVpTarget !== undefined) {
     // BUG-851：编制只认与围栏/根锚点同一事实源 resolveCompanySessionRoot；不再信任最近子目录的诱饵 org.md。

@@ -96,7 +96,12 @@ function inspectLexicalDeliverablePath(path: string, cwd: string | undefined): D
   const normPath = path.replaceAll('\\', '/').replace(/\/+/g, '/')
   const isAbs = normPath.startsWith('/') || /^[A-Za-z]:\//.test(normPath)
   const rawNonEmpty = normPath.split('/').filter(part => part !== '' && part !== '.')
-  const rawCompanyIndex = rawNonEmpty.findIndex(part => canonicalSegmentLower(part) === '.dsh-company')
+  const rawCompanyIndexes = rawNonEmpty.flatMap((part, idx) => canonicalSegmentLower(part) === '.dsh-company' ? [idx] : [])
+  const rawDeliverableIndex = rawCompanyIndexes.find((idx) => {
+    const next = canonicalSegmentLower(rawNonEmpty[idx + 1] ?? '')
+    return next === 'deliverables' || next === 'deliverables-archive'
+  })
+  const rawCompanyIndex = rawDeliverableIndex ?? (rawCompanyIndexes.at(-1) ?? -1)
   const rawNext = canonicalSegmentLower(rawNonEmpty[rawCompanyIndex + 1] ?? '')
   const mentionsDeliverables = rawCompanyIndex !== -1 && (rawNext === 'deliverables' || rawNext === 'deliverables-archive')
   const rawSlugHint = mentionsDeliverables ? (rawNonEmpty[rawCompanyIndex + 2] ?? rawNext) : 'deliverables'
@@ -115,7 +120,14 @@ function inspectLexicalDeliverablePath(path: string, cwd: string | undefined): D
   }
   const rootPrefix = rootMatch[0]
   const rawParts = combined.slice(rootPrefix.length).split('/')
-  const companyIndex = rawParts.findIndex(part => canonicalSegmentLower(part) === '.dsh-company')
+  // BUG-1089：扫描路径内全部 `.dsh-company` 段，避免祖先同名或尾部诱饵 `.dsh-company` 绕过门禁。
+  const companyIndexes = rawParts.flatMap((part, idx) => canonicalSegmentLower(part) === '.dsh-company' ? [idx] : [])
+  const deliverableCompanyIndex = companyIndexes.find((idx) => {
+    const after = rawParts.slice(idx + 1).filter(part => part !== '' && part !== '.')
+    const first = canonicalSegmentLower(after[0] ?? '')
+    return first === 'deliverables' || first === 'deliverables-archive'
+  })
+  const companyIndex = deliverableCompanyIndex ?? (companyIndexes.at(-1) ?? -1)
   if (companyIndex === -1) return { kind: 'non-deliverable' }
 
   const afterParts = rawParts.slice(companyIndex + 1)

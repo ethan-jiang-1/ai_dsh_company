@@ -13,6 +13,7 @@ import {
   dutyAskTimeoutDenial,
   dutyDraftWriteProblem,
   dutyToolDenialReason,
+  resolveDutySessionCwd,
 } from '../company-node/duty-tools.ts'
 import { companyWriteBlockReason, companyWriteBlockReasonEn } from '../run-bundle/write-gate.ts'
 import { targetWorkspaceWriteBlockReason } from '../run-bundle/bundle-manifest.ts'
@@ -32,9 +33,10 @@ interface DutyToolGuardExecution {
   readonly name?: unknown
   readonly arguments?: unknown
   readonly agent?: {
+    readonly ctx?: { readonly get?: (name: string) => unknown }
     readonly session?: {
       readonly id?: unknown
-      readonly header?: { readonly id?: unknown }
+      readonly header?: { readonly id?: unknown; readonly cwd?: unknown }
     }
   }
 }
@@ -70,7 +72,7 @@ export function dutyToolDenyReason(
     }
     const targetBlock = targetWorkspaceWriteBlockReason(options.dutyWorkspace)
     if (targetBlock !== null) return targetBlock.en
-    return dutyDraftWriteProblem(exec.arguments, options.self, options.dutyWorkspace)
+    return dutyDraftWriteProblem(exec.arguments, options.self, options.dutyWorkspace, resolveDutySessionCwd(exec.agent))
   }
   const allowlistDenial = dutyToolDenialReason(toolName)
   if (allowlistDenial !== undefined) return allowlistDenial

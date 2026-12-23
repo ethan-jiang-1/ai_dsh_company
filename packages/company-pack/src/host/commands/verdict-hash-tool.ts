@@ -4,7 +4,7 @@
  * workflows because all presets dropped `@deepseek-ai/dsh-tool-bash` (BUG-428).
  */
 import { createHash } from 'node:crypto'
-import { existsSync, readFileSync } from 'node:fs'
+import { closeSync, constants, existsSync, fstatSync, openSync, readFileSync } from 'node:fs'
 import { isAbsolute, relative, resolve } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import { defineTool } from '@deepseek-ai/dsh-tools'
@@ -164,7 +164,35 @@ export function registerVerdictHashTool(ctx: Context, options: VerdictHashToolOp
           }
         }
         try {
-          const current = readFileSync(target, 'utf8')
+          // BUG-1097：check 与 fix 共享 VERDICT_REL_RE 范围校验及 2 MiB 同步读盘上限。
+          const relPosix = relative(canonicalPath(anchorRoot), canonicalPath(target)).replaceAll('\\', '/')
+          if (!VERDICT_REL_RE.test(relPosix)) {
+            return {
+              ok: false,
+              note: `Forbidden: access is restricted to quality-loop verdict markdown files under .dsh-company/deliverables/<slug>/quality-loop/*.md (${rawPath}).`,
+            }
+          }
+          const maxVerdictBytes = 2 * 1024 * 1024
+          const fd = openSync(target, constants.O_RDONLY | constants.O_NOFOLLOW)
+          let current: string
+          try {
+            const info = fstatSync(fd)
+            if (!info.isFile()) {
+              return {
+                ok: false,
+                note: `Verdict path is not a regular file: ${rawPath}.`,
+              }
+            }
+            if (info.size > maxVerdictBytes) {
+              return {
+                ok: false,
+                note: 'Verdict file exceeds 2 MiB limit.',
+              }
+            }
+            current = readFileSync(fd, 'utf8')
+          } finally {
+            closeSync(fd)
+          }
           if (action === 'fix') {
             const getSvc = (ctx as { readonly get?: (name: string) => unknown }).get
             const hostPolicy = typeof getSvc === 'function'
@@ -194,16 +222,6 @@ export function registerVerdictHashTool(ctx: Context, options: VerdictHashToolOp
             const targetBlock = targetWorkspaceWriteBlockReason(anchorRoot)
             if (targetBlock !== null) {
               return { ok: false, note: text(`公司数据已停写（${targetBlock.zh}）。`, `Company data writes are paused (${targetBlock.en}).`) }
-            }
-            const relPosix = relative(canonicalPath(anchorRoot), canonicalPath(target)).replaceAll('\\', '/')
-            if (!VERDICT_REL_RE.test(relPosix)) {
-              return {
-                ok: false,
-                note: text(
-                  `禁止：action="fix" 只能改 .dsh-company/deliverables/<slug>/quality-loop/*.md 下的判决文件（${rawPath}）。`,
-                  `Forbidden: action="fix" is restricted to quality-loop verdict markdown files under .dsh-company/deliverables/<slug>/quality-loop/*.md (${rawPath}).`,
-                ),
-              }
             }
             const { text: updated, hash } = fixVerdictText(current, sha256Normalized)
             writeVerdictFileAtomic(anchorRoot, relPosix, updated)

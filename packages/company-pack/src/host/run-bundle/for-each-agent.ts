@@ -53,14 +53,16 @@ function readAgentRegistry<A>(ctx: Context): AgentRegistryLike<A> | undefined {
   return (ctx as unknown as { agents?: AgentRegistryLike<A> }).agents
 }
 
-function readAgentPreset(agent: AgentWithContext): string | undefined {
+type PresetLookup = { readonly ok: true; readonly preset: string | undefined } | { readonly ok: false }
+
+function readAgentPreset(agent: AgentWithContext): PresetLookup {
   try {
     const get = (agent.ctx as unknown as { get?: (name: string) => unknown }).get
-    if (typeof get !== 'function') return undefined
+    if (typeof get !== 'function') return { ok: true, preset: undefined }
     const presets = get.call(agent.ctx, 'agentPresets') as { composedPreset?(ctx: Context): string | undefined } | undefined
-    return presets?.composedPreset?.(agent.ctx)
+    return { ok: true, preset: presets?.composedPreset?.(agent.ctx) }
   } catch {
-    return undefined
+    return { ok: false }
   }
 }
 
@@ -76,16 +78,22 @@ export function injectEachAgent<A extends AgentWithContext>(
   options: InjectEachAgentOptions<A> = {},
 ): () => void {
   const fibers = new Map<A, DisposableFiber | undefined>()
+  const attaching = new Set<A>()
+  const pendingReconcile = new Set<A>()
   const knownAgents = new Set<A>()
   const lastPresets = new Map<A, string | undefined>()
   const reconciling = new Set<A>()
   let disposed = false
 
   const attach = (agent: A): void => {
-    if (disposed || fibers.has(agent)) return
+    if (disposed || fibers.has(agent) || attaching.has(agent)) return
     knownAgents.add(agent)
-    if (!lastPresets.has(agent)) lastPresets.set(agent, readAgentPreset(agent))
+    if (!lastPresets.has(agent)) {
+      const initial = readAgentPreset(agent)
+      if (initial.ok) lastPresets.set(agent, initial.preset)
+    }
     if (options.filter !== undefined && !options.filter(agent)) return
+    attaching.add(agent)
     let fiber: DisposableFiber | undefined
     const rawInject = (agent.ctx as unknown as {
       inject: (names: readonly string[], fn: (scope: Context) => void) => DisposableFiber | undefined
@@ -98,8 +106,20 @@ export function injectEachAgent<A extends AgentWithContext>(
     } catch {
       // intentional-fallback: agent scope rejected registration because it is already closing
       return
+    } finally {
+      attaching.delete(agent)
+    }
+    // BUG-1095：回调内可能重入 plugin dispose 或 agent/disposed 或 tools/change。
+    const stillActive = (): boolean => !disposed && knownAgents.has(agent)
+    if (!stillActive()) {
+      pendingReconcile.delete(agent)
+      disposeFiberSafely(fiber)
+      return
     }
     fibers.set(agent, fiber)
+    if (pendingReconcile.delete(agent)) {
+      reconcileAgent(agent)
+    }
   }
 
   const detach = (agent: A): void => {
@@ -111,6 +131,7 @@ export function injectEachAgent<A extends AgentWithContext>(
 
   const forget = (agent: A): void => {
     knownAgents.delete(agent)
+    pendingReconcile.delete(agent)
     lastPresets.delete(agent)
     reconciling.delete(agent)
     detach(agent)
@@ -118,7 +139,14 @@ export function injectEachAgent<A extends AgentWithContext>(
 
   const reconcileAgent = (agent: A): void => {
     if (disposed || reconciling.has(agent)) return
-    const nextPreset = readAgentPreset(agent)
+    if (attaching.has(agent)) {
+      pendingReconcile.add(agent)
+      return
+    }
+    // BUG-1095：readAgentPreset 瞬时抛错时保留既有活跃守卫，绝不误判 preset 变更而 detach。
+    const lookup = readAgentPreset(agent)
+    if (!lookup.ok) return
+    const nextPreset = lookup.preset
     if (lastPresets.has(agent) && lastPresets.get(agent) === nextPreset) return
     reconciling.add(agent)
     try {
@@ -132,14 +160,16 @@ export function injectEachAgent<A extends AgentWithContext>(
   }
 
   const rawOn = (ctx as unknown as {
-    on: (event: string, listener: (payload: { agent: A }) => void) => (() => void) | undefined
+    on: (event: string, listener: (payload: { agent?: A } | undefined) => void) => (() => void) | undefined
   }).on
 
-  const offCreated = rawOn.call(ctx, 'agent/created', (payload: { agent: A }) => {
+  const offCreated = rawOn.call(ctx, 'agent/created', (payload: { agent?: A } | undefined) => {
+    if (payload?.agent === undefined) return
     attach(payload.agent)
   })
 
-  const offDisposed = rawOn.call(ctx, 'agent/disposed', (payload: { agent: A }) => {
+  const offDisposed = rawOn.call(ctx, 'agent/disposed', (payload: { agent?: A } | undefined) => {
+    if (payload?.agent === undefined) return
     forget(payload.agent)
   })
 

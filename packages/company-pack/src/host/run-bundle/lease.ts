@@ -238,7 +238,9 @@ export function acquireCompanyLease(
   pid: number = process.pid,
   onLost?: (reason: string) => void,
   procStartTokenOf: (targetPid: number) => string | undefined = defaultProcStartToken,
+  owner?: symbol,
 ): LeaseResult {
+  const effectiveOwner = owner ?? Symbol('company-writer-lease')
   const path = leasePath(dshHome)
   const key = heldKey(path)
   const existing = held.get(key)
@@ -260,13 +262,13 @@ export function acquireCompanyLease(
   }
   const text = `${JSON.stringify(holder, null, 2)}\n`
   const finishAcquired = (takeoverInfo: { readonly holder: LeaseHolder; readonly reason: 'fingerprint' | 'mtime' } | null): LeaseResult => {
-    unblockCompanyWrites()
+    unblockCompanyWrites(effectiveOwner)
     const timer = setInterval(() => {
       if (!touchLease(path, holder.token)) {
         clearInterval(timer)
         if (held.get(key)?.holder.token === holder.token) held.delete(key)
         const reason = 'writer lease 已被接管（盘上 token 已变化），本 host 停止写公司数据'
-        blockCompanyWrites(reason, 'Writer lease was taken over (on-disk token changed); this host paused company data writes.')
+        blockCompanyWrites(reason, 'Writer lease was taken over (on-disk token changed); this host paused company data writes.', effectiveOwner)
         onLost?.(reason)
       }
     }, LEASE_HEARTBEAT_MS)

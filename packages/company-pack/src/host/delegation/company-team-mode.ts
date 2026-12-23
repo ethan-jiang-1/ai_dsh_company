@@ -125,7 +125,9 @@ export function registerCompanyTeamMode(ctx: Context): void {
 
         try {
           if (typeof teams.isEnabled === 'function' && teams.isEnabled(agent)) return
-          const handle = selectionHandlePromise === undefined ? undefined : await selectionHandlePromise
+          // BUG-1094：sessionProjections 尚未就绪（异步注入竞态）时不得 fail-open 覆写用户显式 disabled。
+          if (selectionHandlePromise === undefined) return
+          const handle = await selectionHandlePromise
           if (handle !== undefined && agent.session !== undefined && handle.stateOf(agent.session).explicit) return
           await teams.setEnabled(agent, true, payload.signal)
         } catch (error) {

@@ -1885,4 +1885,28 @@ describe('BUG-1008/1010：分隔符归一化防冒充与非角色名 ceo 子会�
       agent: base,
     }, { isChild: true, agentName: 'research-helper', fileExists: () => true })).toBeDefined()
   })
+
+  // 负例留证 2026-12-23：BUG-1064 —— ROLE_ALIASES 原型链查表使名为 constructor 的 ceo 子会话绕过全部代笔与冒充守卫（红）。
+  it('BUG-1064：agentName=constructor 的 ceo 子会话不得绕过 mrd.md 代笔与 cfo 冒充守卫', () => {
+    expect(evaluateCompanyComplianceGuard('ceo', {
+      name: 'write',
+      arguments: { file_path: '.dsh-company/deliverables/d1/drafts/mrd.md', content: '# x' },
+    }, { isChild: true, agentName: 'constructor', cwd: '/ws' })).toBeDefined()
+    expect(evaluateCompanyComplianceGuard('ceo', {
+      name: 'subagent',
+      arguments: { name: 'cfo' },
+    }, { isChild: true, agentName: 'constructor', cwd: '/ws' })).toBeDefined()
+    expect(evaluateCompanyComplianceGuard('ceo', {
+      name: 'subagent',
+      arguments: { name: 'constructor' },
+    }, { cwd: '/ws' })).toBeUndefined()
+    expect(evaluateCompanyComplianceGuard('ceo', {
+      name: 'constructor',
+      arguments: {},
+    }, { cwd: '/ws' })).toBeUndefined()
+    expect(evaluateCompanyComplianceGuard('ceo', {
+      name: 'toString',
+      arguments: {},
+    }, { cwd: '/ws' })).toBeUndefined()
+  })
 })

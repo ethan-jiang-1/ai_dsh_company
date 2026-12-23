@@ -159,4 +159,17 @@ describe('公司盘根 residency 与写 gate', () => {
       rmSync(outside, { recursive: true, force: true })
     }
   })
+
+  // 负例留证 2026-12-23：BUG-1088 —— 无 owner 的写闸封锁（如 lease 心跳丢失）被带 owner 的 unblockCompanyWrites(guardOwner) 静默清空（红）。
+  it('BUG-1088：无 owner 封锁不被他方 symbol owner 解锁，仅无 owner 解锁可清', async () => {
+    const { blockCompanyWrites, unblockCompanyWrites, companyWriteBlockReason } = await import('../../../packages/company-pack/src/host/run-bundle/write-gate.ts')
+    const guardOwner = Symbol('guard-owner')
+    blockCompanyWrites('writer lease taken over')
+    try {
+      unblockCompanyWrites(guardOwner)
+      expect(companyWriteBlockReason()).toBe('writer lease taken over')
+    } finally {
+      unblockCompanyWrites()
+    }
+  })
 })

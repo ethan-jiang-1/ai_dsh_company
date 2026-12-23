@@ -794,4 +794,18 @@ describe('接线面的派生与失效面（覆盖补洞）', () => {
     const wikiFence = await mount({ preset: 'ceo', defaultHeaderCwd: wikiWs, ensuredCwd: wikiWs, omitDefaultOverrides: true, deps: { contentDir: content, packRoot: packDir, methodsRoot: join(root, 'methods'), attachmentsRoot: join(root, 'attachments') } })
     expect((await wikiFence.runTool('read', { file_path: join(parent, 'index.md') }, { headerCwd: wikiWs })).kind).toBe('deny')
   })
+
+  // 负例留证 2026-12-23：BUG-1099 —— evaluateFenceGuard 在缺失 preset 时跳过 duty-* 会话（与 evaluateScheduleAsync 不对称）（红）。
+  it('BUG-1099：无公司 preset 的 duty-* 会话仍被 workspace fence 拒绝盘外读取', async () => {
+    const dutyWs = mkdtempSync(join(root, 'duty-1099-'))
+    mkdirSync(join(dutyWs, '.dsh-company/kb'), { recursive: true })
+    const fence = await mount({
+      preset: undefined,
+      defaultHeaderCwd: dutyWs,
+      ensuredCwd: dutyWs,
+      omitDefaultOverrides: true,
+      deps: { contentDir: content, packRoot: packDir, methodsRoot: join(root, 'methods'), attachmentsRoot: join(root, 'attachments') },
+    })
+    expect((await fence.runTool('read', { file_path: '/etc/hosts' }, { headerCwd: dutyWs, sessionId: 'duty-cfo-1099' })).kind).toBe('deny')
+  })
 })

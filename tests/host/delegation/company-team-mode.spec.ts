@@ -203,4 +203,22 @@ describe('registerCompanyTeamMode (D2-Host)', () => {
     await serialFn.call(noProjHost, 'agent/created', { agent: undefined, source: 'startup' })
     expect(noProjCalls).toEqual([])
   })
+
+  // 负例留证 2026-12-23：BUG-1094 —— sessionProjections 晚于 agentTeams 注入时 handle 未就绪，强开 team 覆写用户显式 disabled（红）。
+  it('BUG-1094：sessionProjections 尚未挂载时 agent/created 不强开 team 覆写显式 false', async () => {
+    const delayedHost = new Context()
+    const calls: string[] = []
+    provideUntyped(delayedHost, 'agentPresets', { composedPreset: () => 'ceo' })
+    provideUntyped(delayedHost, 'agentTeams', {
+      isEnabled: () => false,
+      setEnabled: async (a: { session: { id: string } }) => { calls.push(a.session.id) },
+    })
+    await delayedHost.plugin(registerCompanyTeamMode)
+    const serialFn = Reflect.get(delayedHost, 'serial') as (event: string, payload: unknown) => Promise<void>
+    await serialFn.call(delayedHost, 'agent/created', {
+      source: 'startup',
+      agent: { ctx: delayedHost, session: { id: 's-explicit-off', header: {} } },
+    })
+    expect(calls).toEqual([])
+  })
 })

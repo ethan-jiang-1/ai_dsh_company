@@ -119,16 +119,19 @@ describe('运行前提守卫：写盘决策（R5-07）', () => {
     await blocked.value.fiber.dispose()
     expect(() =>{  assertCompanyWritesAllowed() }).not.toThrow()
 
-    // 2) lease.acquired 分支：运行中被 block 后 dispose 同样释放 lease 并复位 write-gate。
+    // 2) lease.acquired 分支：运行中 lease 丢失（与 fiber 同 owner）后 dispose 释放 lease 并复位 write-gate；
+    //    而外部无主 block 不得被他方 fiber dispose 静默清空（BUG-1088）。
     const freshHome = join(env.dir, 'home-dispose-acquired')
     mkdirSync(freshHome, { recursive: true })
     env.set({ DSH_HOME: freshHome, DSH_COMPANY_HOME: env.company })
     const acquired = ctx()
     const runtimeOk = prepareCompanyRuntime(acquired.value)
     expect(runtimeOk.dataBlocked).toBe(false)
-    blockCompanyWrites('simulated mid-run loss', 'Simulated mid-run loss')
+    blockCompanyWrites('simulated external ownerless block', 'Simulated external ownerless block')
     expect(() =>{  assertCompanyWritesAllowed() }).toThrow(CompanyWriteBlockedError)
     await acquired.value.fiber.dispose()
+    expect(() =>{  assertCompanyWritesAllowed() }).toThrow(CompanyWriteBlockedError)
+    unblockCompanyWrites()
     expect(() =>{  assertCompanyWritesAllowed() }).not.toThrow()
   })
 

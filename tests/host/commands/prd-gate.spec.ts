@@ -12,7 +12,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import { SessionId } from '@deepseek-ai/dsh-session'
@@ -1028,6 +1028,39 @@ describe('交付闸门覆盖率补钉', () => {
       expect(verdict?.kind).toBe('deny')
     } finally {
       rmSync(ws, { recursive: true, force: true })
+    }
+  })
+
+  // 负例留证 2026-12-23：BUG-1089 —— prd-gate.ts 用 findIndex 定位 .dsh-company，祖先目录同名时绕过整套 present 质量门禁（红）。
+  it('BUG-1089：祖先目录名为 .dsh-company 或尾部含诱饵 .dsh-company 时仍对交付物执行校验', () => {
+    const outer = mkdtempSync(join(tmpdir(), 'bug1089-'))
+    const ws = join(outer, '.dsh-company', 'proj')
+    try {
+      const target = join(ws, '.dsh-company/deliverables/red-motion/final.md')
+      mkdirSync(dirname(target), { recursive: true })
+      writeFileSync(target, '# Final\n')
+      let readCount = 0
+      const mockRead = (_companyRoot: string, rel: string) => {
+        readCount += 1
+        if (rel.endsWith('/meta.md')) return { kind: 'text' as const, text: 'numbering: identity\n' }
+        if (rel.endsWith('/mrd.md')) return { kind: 'text' as const, text: '# MRD\n' }
+        if (rel.endsWith('/prd.md')) return { kind: 'text' as const, text: '# PRD\n' }
+        return { kind: 'missing' as const }
+      }
+      const verdict = gateToolCall(
+        present(ws, '.dsh-company/deliverables/red-motion/final.md'),
+        { check: () => ({ ok: false, errors: ['missing prd'], mrdCount: 0, reqCount: 0, acCount: 0 }), readFile: mockRead },
+      )
+      expect(readCount).toBeGreaterThan(0)
+      expect(verdict?.kind).toBe('deny')
+
+      const decoy = gateToolCall(
+        present(ws, '.dsh-company/deliverables/red-motion/drafts/.dsh-company/final.md'),
+        { check: () => ({ ok: false, errors: ['missing prd'], mrdCount: 0, reqCount: 0, acCount: 0 }), readFile: mockRead },
+      )
+      expect(decoy?.kind).toBe('deny')
+    } finally {
+      rmSync(outer, { recursive: true, force: true })
     }
   })
 })

@@ -113,7 +113,7 @@ export function prepareCompanyRuntime(ctx: Context): CompanyRuntime {
   const lease = acquireCompanyLease(dshHome, new Date(), process.pid, (lostReason) => {
     leaseLog.warn(`company-pack: lease lost (${lostReason})`)
     writeGateLog.warn(`company-pack: write-gate blocked (${lostReason})`)
-  })
+  }, undefined, guardOwner)
   let cleanup: () => void
   if (!lease.acquired) {
     warn(ctx, `company-pack：${lease.reason}；公司数据已停写（DSH 会话仍可用），先关掉另一个 writer`)

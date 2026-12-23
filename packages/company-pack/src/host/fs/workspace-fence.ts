@@ -229,15 +229,24 @@ export function registerWorkspaceFence(ctx: Context, overrides: Partial<Workspac
     }
   }
 
+  const resolveGuardedPreset = (raw: GuardExecutionLike): { readonly kind: 'skip' } | { readonly kind: 'guard'; readonly preset: string | undefined } => {
+    const rawSessionId = raw.agent?.session?.id ?? raw.agent?.session?.header?.id
+    const agentCtx = raw.agent?.ctx
+    const preset = agentCtx === undefined
+      ? undefined
+      : (overrides.presetOf?.(agentCtx) ?? composedPresetOf(agentCtx))
+    // BUG-1099：与 evaluateScheduleAsync 对齐，即使缺失 preset 仍对 duty-* 会话施加工作区围栏。
+    if (!isCompanyPreset(preset) && !isDutySessionId(rawSessionId)) return { kind: 'skip' }
+    return { kind: 'guard', preset }
+  }
+
   const evaluateFenceGuard = (exec: unknown): string | undefined => {
     const raw = exec as GuardExecutionLike
     let preset: string | undefined
     try {
-      const agentCtx = raw.agent?.ctx
-      preset = agentCtx === undefined
-        ? undefined
-        : (overrides.presetOf?.(agentCtx) ?? composedPresetOf(agentCtx))
-      if (!isCompanyPreset(preset)) return undefined
+      const checked = resolveGuardedPreset(raw)
+      if (checked.kind === 'skip') return undefined
+      preset = checked.preset
     } catch (error) {
       safeWarn(`company-pack: workspace fence blocked on preset lookup error (${error instanceof Error ? error.message : String(error)})`)
       return 'Workspace fence encountered an internal error and blocked this tool call (fail-closed). Check host logs and retry.'
@@ -311,13 +320,8 @@ export function registerWorkspaceFence(ctx: Context, overrides: Partial<Workspac
     const toolName = typeof raw.name === 'string' ? raw.name : ''
     if (!SCHEDULE_TOOLS.has(toolName)) return undefined
     const rawSessionId = raw.agent?.session?.id ?? raw.agent?.session?.header?.id
-    let preset: string | undefined
     try {
-      const agentCtx = raw.agent?.ctx
-      preset = agentCtx === undefined
-        ? undefined
-        : (overrides.presetOf?.(agentCtx) ?? composedPresetOf(agentCtx))
-      if (!isCompanyPreset(preset) && !isDutySessionId(rawSessionId)) return undefined
+      if (resolveGuardedPreset(raw).kind === 'skip') return undefined
     } catch {
       return 'Schedule isolation guard encountered an internal error and blocked this tool call (fail-closed).'
     }

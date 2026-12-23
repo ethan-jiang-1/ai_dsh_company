@@ -15,7 +15,7 @@ import {
   toolResultCallId,
 } from '../../lib/presence/session-events.ts'
 import type { DutyAgentEnsureInput, DutyAgentPort, DutyAgentSession } from './duty-shell.ts'
-import { dutyAskTimeoutDenial, dutyDraftWriteProblem, dutyToolDenialReason } from './duty-tools.ts'
+import { dutyAskTimeoutDenial, dutyDraftWriteProblem, dutyToolDenialReason, resolveDutySessionCwd } from './duty-tools.ts'
 import { dutyWorkspaceTitle } from './duty-sessions.ts'
 
 export interface DutyAgentRuntime {
@@ -152,12 +152,12 @@ export function createDutyAgentPort(services: DutyAgentServices, options: DutyAg
 
 /** Pre-execute handler: exact allowlist, default deny with a readable reason. */
 export async function dutyPreExecuteDecision(
-  exec: { readonly name: string; readonly arguments?: unknown },
+  exec: { readonly name: string; readonly arguments?: unknown; readonly agent?: unknown },
   next: () => Promise<PreToolDecision>,
   options?: DutyPreExecuteOptions,
 ): Promise<PreToolDecision> {
   if (options?.tier1Scope === 'draft' && (exec.name === 'write' || exec.name === 'edit')) {
-    const problem = dutyDraftWriteProblem(exec.arguments, options.self, options.dutyWorkspace)
+    const problem = dutyDraftWriteProblem(exec.arguments, options.self, options.dutyWorkspace, resolveDutySessionCwd(exec.agent))
     if (problem === undefined) return await next()
     return { kind: 'deny', reason: problem }
   }

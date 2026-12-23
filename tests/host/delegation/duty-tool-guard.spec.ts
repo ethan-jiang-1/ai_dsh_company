@@ -15,7 +15,7 @@ import { SessionId } from '@deepseek-ai/dsh-session'
 import { ToolCallId } from '@deepseek-ai/dsh-llm'
 import { mountAgentLoopTestDependencies, mountAgentLoopTestHarness } from '@deepseek-ai/dsh-agent-loop-testkit'
 import { defineContentToolFixture, executeModelToolFixture } from '@deepseek-ai/dsh-tool-testkit'
-import { registerDutyToolGuard } from '../../../packages/company-pack/src/host/delegation/duty-tool-guard.ts'
+import { dutyToolDenyReason, registerDutyToolGuard } from '../../../packages/company-pack/src/host/delegation/duty-tool-guard.ts'
 
 const disposers: Array<() => Promise<void> | void> = []
 
@@ -145,5 +145,14 @@ describe('BUG-984：duty 守卫 disposer 进 ctx.effect 且空 dutyWorkspace fai
       arguments: { file_path: '.dsh-company/deliverables/d1/drafts/cfo.md' },
       agent: { session: { id: 'duty-cfo-984' } },
     }, { self: 'cfo', tier1Scope: 'draft', dutyWorkspace: '' })).toBeDefined()
+  })
+
+  // 负例留证 2026-12-23：BUG-1090 —— dutyToolDenyReason 按 dutyWorkspace 而非会话实时 cwd 解析相对路径，造成守卫与执行器基准分裂（红）。
+  it('BUG-1090：相对路径在会话 cwd 与 dutyWorkspace 不同时被按真实 cwd 拦截', () => {
+    expect(dutyToolDenyReason({
+      name: 'write',
+      arguments: { file_path: '.dsh-company/deliverables/d1/drafts/cfo.md' },
+      agent: { session: { id: 'duty-cfo-1090', header: { cwd: '/other/project' } } },
+    }, { self: 'cfo', tier1Scope: 'draft', dutyWorkspace: '/dsh/duty-ws' })).toBeDefined()
   })
 })
