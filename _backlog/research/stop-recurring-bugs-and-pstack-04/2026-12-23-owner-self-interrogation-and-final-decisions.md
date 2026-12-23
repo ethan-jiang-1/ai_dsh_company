@@ -40,7 +40,7 @@ intent: 以项目 Owner 视角对初版 4 方向建议逐条反问证伪，砍�
 
 | 顺位 | 优先级 | 问题卡 | 边界与价值 | 成本与触发 |
 |---:|---|---|---|---|
-| **1** | **P0** | [2026-12-23-risk-deterministic-bug-escape-and-fix-bite-prevention.md](../../issues/2026-12-23-risk-deterministic-bug-escape-and-fix-bite-prevention.md) | 立刻截断单上下文注入（不可跳过实跑破壁盲审）、纠正双轨归因与 2-strike 熔断、零膨胀 L2 收紧、参数化门禁元探针 + 真实布局/上游差分 + 3 组零依赖定向 PBT | 100% keyless、零 API 费、不动生产架构大骨架；**最先落地** |
+| **1** | **P0** | [2026-12-23-risk-deterministic-bug-escape-and-fix-bite-prevention.md](../../_archive/settled_issues/2026-12-23-risk-deterministic-bug-escape-and-fix-bite-prevention.md) | 立刻截断单上下文注入（不可跳过实跑破壁盲审）、纠正双轨归因与 2-strike 熔断、零膨胀 L2 收紧、参数化门禁元探针 + 真实布局/上游差分 + 3 组零依赖定向 PBT | 100% keyless、零 API 费、不动生产架构大骨架；**最先落地** |
 | **2** | **P1** | [2026-12-23-risk-l1-structural-subtraction-and-legacy-deletion.md](../../issues/2026-12-23-risk-l1-structural-subtraction-and-legacy-deletion.md) | 物理减熵（4 独立切片）：清手写解析器/重复 `DeliverablesCatalog`/裸 `.dsh-company`/原型链字典 → 烧空三大白名单（31 FS / 11 冻结头 / 34 裸槽） → 删 pre-1.0 死双轨兼容 → 按状态机拆深 `cultivation.ts` 与 `company-hq.tsx` | 爆炸半径较高，逐切片独立提交 + 破壁盲审 + `pnpm smoke:surface` |
 | **3** | **P2** | [2026-12-23-risk-l4-behavior-eval-decontamination-and-baseline.md](../../issues/2026-12-23-risk-l4-behavior-eval-decontamination-and-baseline.md) | 仅做 L4 极瘦止血：修 Dec 4 误伤 oracle、去考场词净化、2 条负向控制、接通 `--baseline` 并跑通 1 次人工在场 `dsh-v0.3.0-rc.4` 活基线 | 需人工在场与 ~$1–3 模型预算；拒绝过度建平台 |
 

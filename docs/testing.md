@@ -15,7 +15,7 @@
 | 发布与分发（`release-smoke`） | 安装形状、built 入口可达 | 语义 |
 | 容器交付（`verify-docker`：`--quick`/全量） | 构建隔离、Linux 原生、编排/反代 | 业务、公网 TLS |
 | 认证档（真模型） | 真行为 | 跨面正确 |
-| 行为质量档（`candidate-scan-eval` 已耗，恢复语料重跑；角色评估见第 8 级） | 候选扫描内容质量 | 机制回归 |
+| 行为质量档（`candidate-scan-eval` 已耗；角色评估见第 8 级） | 候选扫描内容质量 | 机制回归 |
 
 换档先问这层能否证明目标性质，不为安心堆档。
 
@@ -43,8 +43,8 @@
 
 ## 3. 证据纪律（DSH 教义的本仓投影）
 
-1. **验证世界，不信自报**：断言从会话日志、在盘文件、RPC/外部观察取；agent 自述与模型正文不算证据。
-2. **mock 白名单**：只许替非确定边界（模型/网络/时钟），下游保持真实现；每个替身写明"证明不了什么"。本仓 keyless 层零未白名单模块 mock（现两处：`foundation-safety` 的 `node:os`、下条 `node:fs` 例外）；`company-client-composition` 与 `probe-web.spec` 的参数注入假件自述边界，不占模块白名单。
+1. **验证世界，不信自报**：断言取自会话日志、在盘文件与 RPC/外部观察，自述不算证据。
+2. **mock 白名单**：只替非确定边界（模型/网络/时钟），下游保持真实现并自述边界。keyless 层零未白名单模块 mock（现两处：`foundation-safety` 的 `node:os`、下条 `node:fs` 例外）；`company-client-composition` 与 `probe-web.spec` 仅作参数注入假件。
    - **定点文件读取观察例外**：`tests/host/contract/file-shape-agreement.spec.ts` 可包装 `node:fs.readFileSync`，仅对用例显式指定的绝对路径计数或注入一次失败/读后变更，其余调用必须真实 call-through；不得扩为普通业务 spec 计数器。
 3. **真实入口**："能跑"的证据取自真实形态（`pnpm dsh`、真挂载、发布产物）；手搭组装不算数。
 4. **单向归因**：单跑才绿 = spec 自身缺陷，不赖环境；测试获取的资源自己负责到 teardown。
@@ -79,6 +79,7 @@
   [二轮](../notes/implemented/testing/2026-12-07-dsh-022-testing-harvest-round2.md) ·
   [TS1](../notes/implemented/process/2026-12-08-ts-align-phase1-toolchain-lint-guards.md) ·
   [首提防漏](../notes/implemented/process/2026-12-21-first-shot-commit-quality-system.md) ·
+  [防逃逸破壁](../notes/implemented/process/2026-12-23-deterministic-bug-escape-and-interrogate-review.md) ·
   [否决变异](../notes/rejected/testing/2026-12-21-prepush-diff-mutation-and-archive-revert-gate.md)。
 - **矩阵**：`host-world-matrix`/`company-panel-contract-generator`/`company-ui-journeys`、`escape-rate-audit.ts`。
 - **覆盖与静态**：`coverage:ratchet` 归收口/CI；[failure-classes](../tests/failure-classes.md)；`tsconfig.{test-*,scripts}.json`/`lint`/`dup`；预算 [§P3](./policy.md)。

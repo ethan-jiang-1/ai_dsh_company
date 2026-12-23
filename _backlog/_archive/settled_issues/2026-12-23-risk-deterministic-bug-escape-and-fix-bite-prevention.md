@@ -1,20 +1,20 @@
 ---
-status: 推敲中
+status: 已结
 opened: 2026-12-23
 ---
 
 # 推敲：确定性缺陷防逃逸与修复回咬拦截体系（P0 · 破壁盲审 / 零膨胀 L2 收紧 / 元门禁与定向 PBT）
 
-> 立卡：2026-12-23 ｜ 状态：推敲中 ｜ 类型：Task ｜ 毕业：做 ｜ 可关闭：否
+> 立卡：2026-12-23 ｜ 状态：已结 ｜ 类型：Task ｜ 毕业：做 ｜ 可关闭：是 ｜ 审查：agent（独立盲审 / interrogate）— 实跑破壁核验 63ea321b..HEAD，首轮 3 BLOCKER 经 05a8ad7f 修复复核至 BLOCKER = 0
 >
-> **来源研究**：[根治重复 Bug 漏网研究题](../research/stop-recurring-bugs-and-pstack-04/README.md) · [Owner 自我质询与最终裁决](../research/stop-recurring-bugs-and-pstack-04/2026-12-23-owner-self-interrogation-and-final-decisions.md)
-> **兄弟卡**：[L1 结构减熵与旧双轨清零（P1）](2026-12-23-risk-l1-structural-subtraction-and-legacy-deletion.md) · [L4 行为评测去污染与活基线（P2）](2026-12-23-risk-l4-behavior-eval-decontamination-and-baseline.md)
-> **计划去向**：`note` — 实施交付后在 `notes/implemented/process/` 落 Note（计划 slug：`deterministic-bug-escape-and-interrogate-review`）；**当前仅立卡定界，未开始实施**。
+> **结论/去向**：note — [确定性缺陷防逃逸以破壁盲审、双轨熔断与元门禁 PBT 闭环](../../../notes/implemented/process/2026-12-23-deterministic-bug-escape-and-interrogate-review.md)
+> **来源研究**：[根治重复 Bug 漏网研究题](../../research/stop-recurring-bugs-and-pstack-04/README.md) · [Owner 自我质询与最终裁决](../../research/stop-recurring-bugs-and-pstack-04/2026-12-23-owner-self-interrogation-and-final-decisions.md)
+> **兄弟卡**：[L1 结构减熵与旧双轨清零（P1）](../../issues/2026-12-23-risk-l1-structural-subtraction-and-legacy-deletion.md) · [L4 行为评测去污染与活基线（P2）](../../issues/2026-12-23-risk-l4-behavior-eval-decontamination-and-baseline.md)
 
 **问题与期望结果：** R2–R7 全部 `264` 张缺陷卡（`263` 已修 + `1` 撤回）均属确定性轨道，且单上下文修复批平均注入 `4.6` 个 P0/P1 blocker（R7 全盲审拦截 `37` 个；R6 跳过盲审的 `B8–B11` 直接爆出 R7 `12` 张回归/遗漏卡）。期望结果：在不增加第 59 道 gate、不拖慢秒级 `pre-push`、不往 `checks/lib/company-static-audit.ts` 塞脆弱正则启发式的前提下，先用 100% keyless 的三个切片截断单上下文注入、修复回咬与门禁/模拟假绿。
-**当前情况：** 研究已定性，根因证据与取舍已完成自我质询；所有改动面均为仓内既有机制的收紧与补齐。
-**未决问题：** 无设计阻塞，待用户下令开工后翻入实施并按 Slice 1→3 逐切片落地与盲审。
-**下一步：** 用户授权后依次执行 Slice 1（破壁盲审与 2-strike 熔断）→ Slice 2（零膨胀 L2 收紧）→ Slice 3（元门禁、真实布局/上游差分与 3 组零依赖 PBT）。
+**当前情况：** Slice 1–3 与 `interrogate` 盲审 3 BLOCKER 修复已全部提交（`a57e718a`、`b415c017`、`da34bcf2`、`05a8ad7f`），独立只读复核 `BLOCKER = 0`，已落成决定 Note 并归档。
+**未决问题：** 无阻塞；已知 4 项非阻塞残余已如实记入决定 Note。
+**下一步：** 已关闭；继续推进兄弟卡 [L1 结构减熵与旧双轨清零（P1）](../../issues/2026-12-23-risk-l1-structural-subtraction-and-legacy-deletion.md)。
 
 ## 范围与排除项
 
@@ -34,15 +34,15 @@ opened: 2026-12-23
      - 强化 `tests/checks/deploy-scripts.test.ts` 用真实 `node-entry.ts` 软链卷结构驱动 `backup-local.sh` → `restore-local.sh` 往返，并固化共享键/事件解析与 `vendor/dsh` 真实实现的差分对拍；
      - 复用 `tests/client/contract/attention-parity.property.spec.ts` 的零依赖 `mulberry32` 确定性随机种子模式，仅对 3 个最高复发纯核补齐 PBT：① `Printer↔Parser` 往返（`packages/company-pack/src/client/contract/cultivation-actions.ts`、`packages/company-pack/src/lib/accounting/signoff.ts`、`packages/company-pack/src/lib/docs/yaml-scalar.ts`）；② 有状态序列不变量（`packages/company-pack/src/host/hub/hub-store.ts`、`packages/company-pack/src/host/company-node/hub-docs.ts`、`packages/company-pack/src/lib/company/collaboration-inbox.ts`、`packages/company-pack/src/host/delegation/company-session-pulse.ts`）；③ `packages/company-pack/src/host/fs/workspace-fence-rules.ts` 路径/软链对抗语料。
 - **排除项**：
-  - 不把 AST diff-mutation 塞进 `pre-push`、不加归档回退必红门（见 [rejected Note](../../notes/rejected/testing/2026-12-21-prepush-diff-mutation-and-archive-revert-gate.md)）；
+  - 不把 AST diff-mutation 塞进 `pre-push`、不加归档回退必红门（见 [rejected Note](../../../notes/rejected/testing/2026-12-21-prepush-diff-mutation-and-archive-revert-gate.md)）；
   - 不新增第 59 道 gate（严守 `MAX_GATES = 58`）；
   - 不在 `checks/lib/company-static-audit.ts` 手写复杂原型链/第二套 FS AST 启发式（改在 P1 卡用 L1 数据结构与烧空既有白名单解决）；
   - 不贴日历到期日（`expires: YYYY-MM-DD`），不建独立常驻《规则 ↔ 强制器对照表》（避免同步债）；
-  - 不做大规模 `src/` 架构拆分（归 [P1 卡](2026-12-23-risk-l1-structural-subtraction-and-legacy-deletion.md)）；不跑真模型 L4（归 [P2 卡](2026-12-23-risk-l4-behavior-eval-decontamination-and-baseline.md)）；`vendor/dsh/` 绝对零字节改动。
+  - 不做大规模 `src/` 架构拆分（归 [P1 卡](../../issues/2026-12-23-risk-l1-structural-subtraction-and-legacy-deletion.md)）；不跑真模型 L4（归 [P2 卡](../../issues/2026-12-23-risk-l4-behavior-eval-decontamination-and-baseline.md)）；`vendor/dsh/` 绝对零字节改动。
 
 ## 已知与未决
 
-- **历史 ADR 与否决边界核对**：已核对全部 6 份 `notes/rejected/` 护栏——尤其尊重 `notes/rejected/testing/2026-12-21-prepush-diff-mutation-and-archive-revert-gate.md`（不碰秒级 `pre-push`）与 `notes/rejected/process/2026-10-04-parallel-adr-dir-and-generated-note-index.md`（不建平行索引）；相关现行依据 = [首提质量体系](../../notes/implemented/process/2026-12-21-first-shot-commit-quality-system.md)、[债务天花板与指纹](../../notes/implemented/process/2026-12-09-quality-gate-debt-ceiling-and-fingerprint.md)、[门禁结构化解析](../../notes/implemented/process/2026-12-23-gates-structured-parsing-and-evidence-hardening.md)。
+- **历史 ADR 与否决边界核对**：已核对全部 6 份 `notes/rejected/` 护栏——尤其尊重 `notes/rejected/testing/2026-12-21-prepush-diff-mutation-and-archive-revert-gate.md`（不碰秒级 `pre-push`）与 `notes/rejected/process/2026-10-04-parallel-adr-dir-and-generated-note-index.md`（不建平行索引）；相关现行依据 = [首提质量体系](../../../notes/implemented/process/2026-12-21-first-shot-commit-quality-system.md)、[债务天花板与指纹](../../../notes/implemented/process/2026-12-09-quality-gate-debt-ceiling-and-fingerprint.md)、[门禁结构化解析](../../../notes/implemented/process/2026-12-23-gates-structured-parsing-and-evidence-hardening.md)。
 - **已知残余**：现有 30 道簿记门禁 12 秒内全绿且并非 bug 源头，本卡不对它们做大规模合并重构；`debt-ceiling.spec.ts` 仍保留聚合天花板（仅消除松弛，不建第二套逐文件镜像）。
 
 ## 方案与取舍
@@ -66,6 +66,12 @@ opened: 2026-12-23
 | 门禁元探针与真实布局/差分 | `pnpm test:checks && pnpm test tests/tools/session-store-key.spec.ts` | 全量受测 CLI 门禁/审计对未知 flag、失败 git、空目录、损坏 `.zstd`、软链均非零退出；S4 真软链卷往返绿；`vendor/dsh` 差分对拍绿 | 任一门禁对反常输入 exit 0、软链卷备份拒收、差分漂移 → 红 |
 | 3 组零依赖定向 PBT | `pnpm test tests/lib/ tests/host/hub/ tests/host/company-node/ tests/host/fs/` | 固定 `mulberry32` 种子跑通 3 组高复发纯核往返/状态机/路径对抗不变量，零失败 | 注入往返丢字段、墓碑复活、软链逃逸 → 红 |
 | 全量门禁零退化 | `set -o pipefail && pnpm verify && pnpm typecheck && pnpm dup` | `gate-wiring ×58/58` 未破封顶；`vendor-pin`/`vendor-clean` 绿；全量类型与重复检测绿 | 新增第 59 道门、类型错、重复克隆 → 红 |
+
+## 落地证据
+
+- **提交链**：`a57e718a`（Slice 1）· `b415c017`（Slice 2）· `da34bcf2`（Slice 3）· `05a8ad7f`（`interrogate` 首轮 3 个 BLOCKER 与 non-blocking #4/#5/#6 修复，复核 `BLOCKER = 0`）。
+- **改动面**：`checks/lib/backlog-liveness.ts`、`tools/lib/repo/escape-ledger.ts`、`checks/audit/escape-rate-audit.ts`、`docs/policy.md`、`_backlog/methods/bug-fix.md`、`checks/audit/oxlint-check.ts`、`checks/lib/company-static-audit.ts`、`checks/lib/static-audit-baselines.json`、`tests/repo/budget/debt-ceiling.spec.ts`、`tools/drivers/cli-args.ts`、`checks/audit/surface-matrix-audit.ts`、`checks/audit/verifier-calibration-audit.ts`、`checks/audit/coverage-ratchet.ts`、`checks/pre-push-surfaces.ts`、`checks/audit/quality-loop-audit.ts`、`checks/audit/refactor-drift-audit.ts`、`packages/company-pack/src/host/fs/safe-file.ts`、`packages/company-pack/src/host/run-bundle/paths.ts`、`tests/checks/meta-gate-fail-closed.test.ts`、`tests/checks/deploy-scripts.test.ts`、`tests/host/contract/dsh-producer-consumer-contract.spec.ts`、3 组 `mulberry32` PBT 套件（含 `cultivation-actions-roundtrip.property.spec.ts`）与 `docs/testing.md`。
+- **实跑验证**：`pnpm typecheck && pnpm lint && pnpm dup && pnpm test:checks && pnpm test && pnpm verify && pnpm notes:audit --strict` 及 `pnpm exec tsx checks/audit/escape-rate-audit.ts --self-test` 全绿（`asNever=0`、`baselineSurplus=0`、`unfilteredFallbackCatch=113`、`live fixed_bugs=267 probabilistic=0`、`MAX_GATES=58/58` 未破封顶）。
 
 ## 关闭条件
 

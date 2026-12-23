@@ -7,7 +7,7 @@ opened: 2026-12-23
 
 > 问题：为什么在经历 8 波防线/测试/首提质量建设与 58 道门禁之后，7 轮全仓 bug hunt 仍每轮抓出 21–70 个缺陷（且 P0 攀升至 12 个）？外部资料 `pstack/_faq_on_digested/04_stop-recurring-agentic-bugs` 及其底层技能有哪些真正对症本仓、哪些需要深度适配、哪些与既定否决护栏冲突？立 risk issue 前应把根因与取舍彻底挖透。
 > 消费者：用户 2026-12-23 委托（先在 `_backlog/research/` 做透研究与消化，并由 Owner 自我质询拍板落地为可执行的 risk issue）。
-> 产出的卡：[确定性防逃逸与破壁盲审（P0）](../../issues/2026-12-23-risk-deterministic-bug-escape-and-fix-bite-prevention.md) · [L1 结构减熵与旧双轨清零（P1）](../../issues/2026-12-23-risk-l1-structural-subtraction-and-legacy-deletion.md) · [L4 行为评测去污染与活基线（P2）](../../issues/2026-12-23-risk-l4-behavior-eval-decontamination-and-baseline.md)
+> 产出的卡：[确定性防逃逸与破壁盲审（P0 · 已结）](../../_archive/settled_issues/2026-12-23-risk-deterministic-bug-escape-and-fix-bite-prevention.md) · [L1 结构减熵与旧双轨清零（P1）](../../issues/2026-12-23-risk-l1-structural-subtraction-and-legacy-deletion.md) · [L4 行为评测去污染与活基线（P2）](../../issues/2026-12-23-risk-l4-behavior-eval-decontamination-and-baseline.md)
 > 结论：历史 8 波防线效果有限的根本原因不是规则不够多，而是存量结构熵过高（~70k LOC 源码含手写解析器、31 文件永久直连 FS 白名单、233 处旧兼容与 2 个超级大文件）叠加单上下文修复回咬（4.6 blocker/批）和门禁/模拟假绿；经 Owner 自我质询砍掉易造新债的复杂自定义 AST 启发式、日历到期日表演、新常驻规则表与过度 L4 平台后，拆成 3 张可独立关闭的 Risk Issue 按 P0→P1→P2 推进。
 
 ## 研究摘要（给进入 risk issue 讨论前的核心判断）

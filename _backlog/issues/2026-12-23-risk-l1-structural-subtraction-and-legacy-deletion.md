@@ -8,11 +8,11 @@ opened: 2026-12-23
 > 立卡：2026-12-23 ｜ 状态：推敲中 ｜ 类型：Task ｜ 毕业：做 ｜ 可关闭：否
 >
 > **来源研究**：[根治重复 Bug 漏网研究题](../research/stop-recurring-bugs-and-pstack-04/README.md) · [Owner 自我质询与最终裁决](../research/stop-recurring-bugs-and-pstack-04/2026-12-23-owner-self-interrogation-and-final-decisions.md)
-> **兄弟卡**：[确定性防逃逸与破壁盲审（P0）](2026-12-23-risk-deterministic-bug-escape-and-fix-bite-prevention.md) · [L4 行为评测去污染与活基线（P2）](2026-12-23-risk-l4-behavior-eval-decontamination-and-baseline.md)
+> **兄弟卡**：[确定性防逃逸与破壁盲审（P0 · 已结）](../_archive/settled_issues/2026-12-23-risk-deterministic-bug-escape-and-fix-bite-prevention.md) · [L4 行为评测去污染与活基线（P2）](2026-12-23-risk-l4-behavior-eval-decontamination-and-baseline.md)
 > **计划去向**：`note` — 分切片交付后在 `notes/implemented/architecture/` 落 Note（计划 slug：`l1-structural-subtraction-and-legacy-deletion`）；**当前仅立卡定界，未开始实施**。
 
 **问题与期望结果：** 即使拦住单上下文注入，`packages/company-pack/src/` 内高达 ~66–70k LOC 的存量复杂度熵仍在持续制造漏洞：手写解析器与重复 `DeliverablesCatalog` 导致双投影分裂、`44` 个文件硬编码 `.dsh-company`、`31` 个文件被 `hostDirectFsAllowlist` 永久豁免（`BUG-1063/1077` 温床）、`233` 处旧双轨兼容引诱短视 Agent 照抄错法、`cultivation.ts`（1,874L / 17 波）与 `company-hq.tsx`（2,883L / 10 波）反复长补丁。期望结果：按「先小爆炸半径、后拆深热区」的 4 个独立切片物理减熵，从类型与边界层让非法状态写不出来。
-**当前情况：** 研究已定性并完成 4 切片依赖排序；依赖前置建议先落地 [P0 卡](2026-12-23-risk-deterministic-bug-escape-and-fix-bite-prevention.md)（破壁盲审与 PBT 护网就位后再动 L1 手术）。
+**当前情况：** 研究已定性并完成 4 切片依赖排序；依赖前置 [P0 卡](../_archive/settled_issues/2026-12-23-risk-deterministic-bug-escape-and-fix-bite-prevention.md) 已落地归档（破壁盲审与 PBT 护网就位）。
 **未决问题：** Slice 3 动刀前需逐项实证 4 个旧兼容磁铁是否仍有真实外部在用盘数据（无则一波删除，有则隔离至单一边界适配器）。
 **下一步：** P0 卡落定后，按 Slice 1 → Slice 2 → Slice 3 → Slice 4 逐切片提交、实跑破壁盲审并收口。
 

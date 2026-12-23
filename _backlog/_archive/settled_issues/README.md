@@ -1,11 +1,12 @@
 # settled_issues/ · 已有结论的问题（L0 热池）
 
-从 [`../../issues/`](../../issues/README.md) 迁入；结论与下游去向写在卡片顶部的 `> **结论/去向**` 块。本页独占本目录 L0 活卡索引（共 60 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- <stem>`。归档总枢见 [`../README.md`](../README.md)。
+从 [`../../issues/`](../../issues/README.md) 迁入；结论与下游去向写在卡片顶部的 `> **结论/去向**` 块。本页独占本目录 L0 活卡索引（共 61 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- <stem>`。归档总枢见 [`../README.md`](../README.md)。
 
 ## L0 热池清单（按日期倒序）
 
 | 日期 | 结论卡 | 状态 | 标题 |
 |---|---|---|---|
+| 2026-12-23 | [2026-12-23-risk-deterministic-bug-escape-and-fix-bite-prevention](2026-12-23-risk-deterministic-bug-escape-and-fix-bite-prevention.md) | 已结 | 推敲：确定性缺陷防逃逸与修复回咬拦截体系（P0 · 破壁盲审 / 零膨胀 L2 收紧 / 元门禁与定向 PBT） |
 | 2026-12-21 | [2026-12-21-first-shot-commit-quality-system](2026-12-21-first-shot-commit-quality-system.md) | 已结 | 推敲：首次提交高质量（First-Shot Commit Quality）四层防漏体系系统补齐 |
 | 2026-12-19 | [2026-12-19-remote-multi-role-collaboration-stage2](2026-12-19-remote-multi-role-collaboration-stage2.md) | 已结 | 推敲：远端多角色协作 Part 2（本地闭环与容器化就绪收口；2A 上云拆出独立卡） |
 | 2026-12-18 | [2026-12-18-dsh-030-rc4-upgrade](2026-12-18-dsh-030-rc4-upgrade.md) | 已结 | 推敲：升级 `vendor/dsh` 至 `dsh-v0.3.0-rc.4` |
