@@ -60,6 +60,7 @@ opened: YYYY-MM-DD
 
 | 研究题 | 状态 | 一句话 |
 |---|---|---|
+| [bug-hunt-round7](bug-hunt-round7/README.md) | 已定性 | 第七轮全仓找 bug：RE-51/RE-31 深化 × 第六轮未盲审批回归 × 冷区全覆盖 → 70 张 BUG-1063..1132（2026-12-23） |
 | [bug-hunt-round6](bug-hunt-round6/README.md) | 调研中 | 第六轮全仓找 bug：RE-51/RE-31 深化 × 第五轮回归与未扫深水区 → 64 张 BUG-999..1062（2026-12-23） |
 | [bug-hunt-round5](bug-hunt-round5/README.md) | 调研中 | 第五轮全仓找 bug：RE-51/RE-31 消化 × 培养与协作深水区 → 52 张 BUG-947..998（2026-12-22） |
 | [bug-hunt-round4](bug-hunt-round4/README.md) | 已定性 | 第四轮全仓找 bug：rc.4 合并接缝 × 首提质量体系 × 双投影对拍 → W1–W12 探针矩阵（2026-12-22） |
