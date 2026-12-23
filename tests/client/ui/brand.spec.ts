@@ -86,6 +86,12 @@ describe('Brand', () => {
     expect(parseCompanyIdentity('---\nproductName: Acme\n---\n')).toBeNull()
   })
 
+  // 负例留证 2026-12-23：BUG-1110 —— parseCompanyIdentity 闭合 --- 未锚定行尾，放行 ---corrupt / ----。
+  it('BUG-1110：闭合围栏未独立成行（---corrupt / ----）返回 null', () => {
+    expect(parseCompanyIdentity('---\ncompany: Acme\n---corrupt\n')).toBeNull()
+    expect(parseCompanyIdentity('---\ncompany: Acme\n----\n')).toBeNull()
+  })
+
   it('applyRead：失败/截断（eof=false）/坏文件回落出厂身份；完整且有效才写入（BUG-394）', () => {
     identityStore.set({ company: 'OldCorp', productName: 'NovaCorp', productType: '', timeZone: '' })
     expect(identityStore.applyRead({ ok: false })).toBe(false)

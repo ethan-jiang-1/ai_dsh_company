@@ -556,4 +556,14 @@ describe('BUG-901/902：PRD headings 判据与 requirements-check 同口径', ()
     const blankFm = prdText.replace(/^---\n/, '---\n\n')
     expect(validateProductDocs(mrdText, blankFm).ok).toBe(true)
   })
+
+  // 负例留证 2026-12-23：BUG-1066 —— prdRequirementBlocks 块终止正则仍为 #{1,3}，#### REQ-001 吞入同级 #### Notes。
+  it('BUG-1066：#### REQ-001 后的同级 #### Notes 正确终止当前块而不被吞入', async () => {
+    const { prdRequirementBlocks } = await import('../../../packages/company-pack/src/lib/docs/prd-check.ts')
+    const sample = '#### REQ-001 Title\n- type: functional\n- priority: P1\n- status: draft\n\n#### Notes\n- priority: P2\n- status: accepted'
+    const blocks = prdRequirementBlocks(sample)
+    expect(blocks).toHaveLength(1)
+    expect(blocks[0]?.body.join('\n')).not.toContain('#### Notes')
+    expect(blocks[0]?.body.join('\n')).not.toContain('priority: P2')
+  })
 })

@@ -9,7 +9,7 @@
 import { parseMotionLedger } from '../accounting/ledger.ts'
 import { scanDocumentDetailed } from '../docs/markdown-shape.ts'
 import { isCalendarDate } from '../docs/prd-check.ts'
-import { yamlScalar } from '../docs/yaml-scalar.ts'
+import { yamlScalarOrProblem } from '../docs/yaml-scalar.ts'
 import { RUN_BUNDLE_PATHS } from '../shared/run-bundle-paths.ts'
 
 export const CATALOG_ROOTS = [RUN_BUNDLE_PATHS.deliverables, RUN_BUNDLE_PATHS.archive] as const
@@ -84,15 +84,19 @@ export function normalizeMetaResult(value: string): string {
   return Object.hasOwn(META_RESULT_LEGACY, value) ? (META_RESULT_LEGACY[value] ?? value) : value
 }
 
+const META_FREE_TEXT_KEYS = new Set(['summary', 'title', 'oneLine', 'one_line', 'description', 'note', 'notes'])
+
 export interface MetaFields {
   readonly fields: ReadonlyMap<string, string>
   readonly events: readonly string[]
+  readonly problems?: readonly string[]
 }
 
 /** 解析 meta.md 的 `字段: 值` 行；首现优先，忽略围栏与 HTML 注释中的示例字段（BUG-502）。 */
 export function parseMeta(body: string): MetaFields {
   const fields = new Map<string, string>()
   const events: string[] = []
+  const problems: string[] = []
   const scan = scanDocumentDetailed(body)
   for (const [index, entry] of scan.lines.entries()) {
     const isFrontmatter = scan.frontmatterEndOffset !== undefined && index > 0 && index < scan.frontmatterEndOffset
@@ -101,7 +105,18 @@ export function parseMeta(body: string): MetaFields {
     if (match === null) continue
     // 两个捕获组在 `match !== null` 时必然存在（正则 `(.*)`）；String 避免不可达的 `??` 分支/断言空洞。
     const key = String(match[1])
-    const value = yamlScalar(String(match[2]))
+    const rawValue = String(match[2]).trim()
+    // BUG-1068：带引号值与结构化字段走 yamlScalarOrProblem（剥 `#` 注释并显式上报坏引号/尾随文本且保留原文）；自由文本字段保留未加引号的 `#`（如 Phase #1 release / C# SDK）。
+    let value = rawValue
+    const isQuoted = rawValue.startsWith('"') || rawValue.startsWith("'")
+    if (isQuoted || !META_FREE_TEXT_KEYS.has(key)) {
+      const read = yamlScalarOrProblem(rawValue)
+      if (read.problem === null) {
+        value = read.value
+      } else {
+        problems.push(`${key}: ${read.problem}`)
+      }
+    }
     // 正则 `+` 保证 key 非空，无需再判 `key === ''`（不可达分支）。
     if (key === 'events') {
       if (value !== '') events.push(value)
@@ -109,7 +124,7 @@ export function parseMeta(body: string): MetaFields {
     }
     if (!fields.has(key)) fields.set(key, value)
   }
-  return { fields, events }
+  return problems.length === 0 ? { fields, events } : { fields, events, problems }
 }
 
 /** 目录名 → slug（剥日期前缀）。 */

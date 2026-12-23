@@ -104,7 +104,11 @@ export function scanCatalogEntries(
           warnings.push(tr(`${metaPath} 不可读：${(error as Error).message}，按无 meta 处理`, `${metaPath} is unreadable: ${(error as Error).message}; treated as no meta`))
         }
       }
-      const fields = parseMeta(body).fields
+      const parsedMeta = parseMeta(body)
+      const fields = parsedMeta.fields
+      for (const issue of parsedMeta.problems ?? []) {
+        warnings.push(tr(`${metaPath} scalar format problem: ${issue}`, `${metaPath} scalar format problem: ${issue}`))
+      }
       // BUG-232：`slug:` 空值在 parseMeta 里是 ''，`??` 不会回退；空/空白视为未声明。
       const slug = deliverableSlug(fields, item.name)
       const rawSlug = (fields.get('slug') ?? '').trim()

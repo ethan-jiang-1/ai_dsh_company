@@ -204,3 +204,15 @@ describe('sectionStructuralText 的标题层级（BUG-380）', () => {
     }
   })
 })
+
+// 负例留证 2026-12-23：BUG-1073 —— frontmatterEndOffset 放宽后将 --- 之间任意散文判为 frontmatter。
+describe('BUG-1073：frontmatterEndOffset 拒绝非 YAML 散文', () => {
+  it('BUG-1073：--- 之间混入多段散文返回 frontmatterEndOffset=undefined，合法带空行 frontmatter 仍识别', () => {
+    const prose = '---\nNote: intro\nThis is a whole paragraph of prose that is NOT YAML at all.\n\nSecond paragraph.\n---\n# Body'
+    expect(scanDocumentDetailed(prose).frontmatterEndOffset).toBeUndefined()
+    expect(scanDocumentDetailed('---\nhttps://example.com\n---\n# Body').frontmatterEndOffset).toBeUndefined()
+    expect(scanDocumentDetailed('---\nNote: intro\n- bullet 1\n- bullet 2\n---\n# Body').frontmatterEndOffset).toBeUndefined()
+    const valid = '---\ntitle: Demo\n\n# comment\nstatus: ok\ntags:\n- a\n- b\n---\n# Body'
+    expect(scanDocumentDetailed(valid).frontmatterEndOffset).toBe(8)
+  })
+})

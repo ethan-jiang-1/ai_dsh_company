@@ -321,3 +321,20 @@ describe('培养命令构建往返守卫（BUG-956 / BUG-960 / BUG-961）', () =
     expect(enactLine('vp-eng', 'real', '', 'tok --work=injected').ok).toBe(false)
   })
 })
+
+// 负例留证 2026-12-23：BUG-1102 —— validateContextToken 未禁 :: 且 verifyLine/revokeLine/dutyCorrectLine/rejectLine 漏校参数。
+describe('BUG-1102：cultivation-actions 阻止 :: 与参数走私', () => {
+  it('BUG-1102：contextToken 含 :: 与各构建器含空白/控制字符/--extra 被明确拒绝', async () => {
+    const { adoptLine, dutyCorrectLine, revokeLine, shareLine, verifyLine } = await import('../../../packages/company-pack/src/client/contract/cultivation-actions.ts')
+    expect(correctLine('expected rule', 'real body', 'tok::smuggled').ok).toBe(false)
+    expect(enactLine('vp-eng', 'expected rule', '', 'tok::smuggled').ok).toBe(false)
+    expect(() => adoptLine('r1::extra')).toThrow()
+    expect(() => adoptLine('--orphan')).toThrow()
+    expect(() => shareLine('r1 --extra', true)).toThrow()
+    expect(() => verifyLine('r1', 'pass', 'ok', 'ceo --extra')).toThrow()
+    expect(() => verifyLine('r1\n--bad', 'pass')).toThrow()
+    expect(() => revokeLine('slug --extra')).toThrow()
+    expect(() => dutyCorrectLine('duty-1 --extra', 'fix')).toThrow()
+    expect(rejectLine('r1 --extra', 'bad reason').ok).toBe(false)
+  })
+})

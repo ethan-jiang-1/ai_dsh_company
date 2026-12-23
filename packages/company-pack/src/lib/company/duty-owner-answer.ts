@@ -55,10 +55,14 @@ export function ownerAnswerOrigin(
 export function dutyNeedsOwnerText(text: string): boolean {
   const flat = text.replace(/\s+/gu, ' ').trim()
   if (flat === '') return false
-  // BUG-1043：按句判断而非全文否定，防前句“无需本人签核”吞掉后句“需要本人批准”。
-  const clauses = flat.split(/[。\n；;]+/u).map(part => part.trim()).filter(Boolean)
-  for (const clause of clauses) {
-    if (/(?:无需|不需要|不用|不必)[^，,]{0,8}(?:本人|owner)/iu.test(clause)) continue
+  // BUG-1043 / BUG-1069：按句与转折连词切分，并仅剥离被否定的前缀分句，既防止“无需本人签核，但需要本人批准”误判 false，也保留“需要本人先了解背景，再签核”跨逗号主谓连接。
+  const segments = flat
+    .split(/[。\n；;]+|(?:[，,]\s*)?(?:但是?|不过)/u)
+    .map(part => part.trim())
+    .filter(Boolean)
+  for (const rawClause of segments) {
+    const clause = rawClause.replace(/(?:无需|不需要|不用|不必)[^，,]{0,8}(?:本人|owner)[^，,]*(?:[，,]\s*|$)/giu, '').trim()
+    if (clause === '') continue
     // BUG-823：排除过去时确认分句（如“已记录 CFO 本人批准…”），但不得吞掉含待办指示词的分句。
     const hasPendingCue = /(?:需要?|请|待|等|由|交|向|仍需|还需|尚需|等待)[^，,]{0,18}(?:本人|owner)/iu.test(clause)
     if (!hasPendingCue && /(?:已|已经)(?:记录|保存|确认|批准|签核|拍板|完成|收到|回复)[^，,]{0,18}(?:本人|owner)/iu.test(clause)) {

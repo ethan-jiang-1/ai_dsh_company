@@ -64,3 +64,17 @@ describe('成品目录：meta 解析与路径归一', () => {
     expect(meta.events).toEqual(['real-event'])
   })
 })
+
+// 负例留证 2026-12-23：BUG-1068 —— parseMeta 调有损 yamlScalar 截断 #1 并清空带尾随文本的引号值。
+describe('BUG-1068：parseMeta 保留 # 文本且不静默清空非法引号值', () => {
+  it('BUG-1068：Phase #1 release / C# SDK / "hello" trailing 不再被静默截断或置空，结构化字段仍剥 # 注释', () => {
+    const meta = parseMeta('type: decision # 决策\nkickoff: 2026-12-23 # 启动日\nresult: # 待定\nsummary: Phase #1 release\ntitle: C# SDK\nquoted: "hello" trailing')
+    expect(meta.fields.get('type')).toBe('decision')
+    expect(meta.fields.get('kickoff')).toBe('2026-12-23')
+    expect(meta.fields.get('result')).toBe('')
+    expect(meta.fields.get('summary')).toBe('Phase #1 release')
+    expect(meta.fields.get('title')).toBe('C# SDK')
+    expect(meta.fields.get('quoted')).not.toBe('')
+    expect(meta.problems).toEqual(['quoted: trailing-after-quote'])
+  })
+})

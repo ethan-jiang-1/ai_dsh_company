@@ -36,21 +36,29 @@ const PENDING_TOKEN_RE = /\bpending-sources\b/i
 const CLOSED_TASK_STATUSES = new Set(['completed', 'done', 'cancelled', 'canceled'])
 const MAX_PENDING_SOURCES = 6
 
+function isReadableMarkdownLine(index: number, entry: { readonly structural: boolean }, frontmatterEndOffset: number | undefined): boolean {
+  // BUG-1067：与 deliverables-catalog / requirements-check 对齐，保留 YAML frontmatter 行，同时剔除围栏/注释行。
+  const isFrontmatter = frontmatterEndOffset !== undefined && index > 0 && index < frontmatterEndOffset
+  return entry.structural || isFrontmatter
+}
+
 function stripFencedCodeBlocks(text: string): string {
-  return scanDocumentDetailed(text).lines
-    .filter(line => line.structural)
+  const scan = scanDocumentDetailed(text)
+  return scan.lines
+    .filter((line, index) => isReadableMarkdownLine(index, line, scan.frontmatterEndOffset))
     .map(line => line.text)
     .join('\n')
 }
 
-/** 从 Markdown 文本（`drafts/ceo.md` 或 `final.md`）提取所有 `status: pending-sources` 阻塞任务（跳过代码块）。 */
+/** 从 Markdown 文本（`drafts/ceo.md` 或 `final.md`）提取所有 `status: pending-sources` 阻塞任务（跳过代码块，保留 frontmatter）。 */
 export function parsePendingSourcesFromMarkdown(text: string | null | undefined): readonly PendingSourceItem[] {
   if (typeof text !== 'string' || text.trim() === '') return []
   const items: PendingSourceItem[] = []
   const seen = new Set<string>()
-  for (const entry of scanDocumentDetailed(text).lines) {
+  const scan = scanDocumentDetailed(text)
+  for (const [index, entry] of scan.lines.entries()) {
     if (items.length >= MAX_PENDING_SOURCES) break
-    if (!entry.structural) continue
+    if (!isReadableMarkdownLine(index, entry, scan.frontmatterEndOffset)) continue
     const trimmed = entry.text.trim()
     const stripped = trimmed
       .replace(/^(?:[-*]|\d+[.)])\s+/, '')

@@ -211,16 +211,27 @@ function inlineCommentClose(source: readonly string[], offset: number, fromCol: 
   return undefined
 }
 
-/** 识别文档首行起的 YAML frontmatter 结束行下标（允许空行/注释行，拒绝散文与孤立 `---` 分隔线）。 */
+/** 识别文档首行起的 YAML frontmatter 结束行下标（允许空行/注释/缩进续行/合法列表项，拒绝散文与孤立 `---` 分隔线）。 */
 function frontmatterEndOffset(source: readonly string[]): number {
   if ((source[0] ?? '') !== '---') return -1
   let hasField = false
+  let allowList = false
   for (let index = 1; index < source.length; index += 1) {
     const line = source[index] ?? ''
     if (line === '---') return hasField ? index : -1
     const trimmed = line.trim()
     if (trimmed === '' || trimmed.startsWith('#')) continue
-    if (/^[A-Za-z_][\w-]*\s*:/.test(trimmed)) hasField = true
+    // BUG-1073：YAML 映射键冒号后必须跟空白或行尾（拒绝 https://example.com）；零缩进 `- ` 仅允许紧跟空值键或前一条列表项。
+    const keyMatch = /^[A-Za-z_][\w-]*\s*:(?:[ \t](.*)|$)/.exec(trimmed)
+    if (keyMatch !== null) {
+      hasField = true
+      const rest = (keyMatch[1] ?? '').trim()
+      allowList = rest === '' || rest.startsWith('#')
+      continue
+    }
+    if (hasField && /^[ \t]+/.test(line)) continue
+    if (allowList && /^-\s/.test(trimmed)) continue
+    return -1
   }
   return -1
 }

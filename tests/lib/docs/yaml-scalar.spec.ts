@@ -45,4 +45,18 @@ describe('yamlScalar 坏引号（BUG-368）', () => {
     expect(yamlScalarOrProblem('# comment')).toEqual({ value: '', problem: null })
     expect(yamlScalarOrProblem('"foo"#bar').problem).toBe('trailing-after-quote')
   })
+
+  // 负例留证 2026-12-23：BUG-1074 —— unescapeQuotedScalar 静默将 \uXXXX/\xXX/\0 剥除反斜杠且 problem 为 null，且放行孤立代理项。
+  it('BUG-1074：\\u0041 / \\x41 / \\0 / \\U0001F600 正确解码，非法转义与孤立代理项报 problem', () => {
+    expect(yamlScalarOrProblem('"\\u0041"')).toEqual({ value: 'A', problem: null })
+    expect(yamlScalarOrProblem('"\\x41"')).toEqual({ value: 'A', problem: null })
+    expect(yamlScalarOrProblem('"\\0"')).toEqual({ value: '\0', problem: null })
+    expect(yamlScalarOrProblem('"\\U0001F600"')).toEqual({ value: '😀', problem: null })
+    expect(yamlScalarOrProblem('"\\q"').problem).toBe('invalid-escape')
+    expect(yamlScalarOrProblem('"\\u12"').problem).toBe('invalid-escape')
+    expect(yamlScalarOrProblem('"\\xZZ"').problem).toBe('invalid-escape')
+    expect(yamlScalarOrProblem('"\\uD800"').problem).toBe('invalid-escape')
+    expect(yamlScalarOrProblem('"\\U0000DFFF"').problem).toBe('invalid-escape')
+    expect(yamlScalarOrProblem('"\\U00110000"').problem).toBe('invalid-escape')
+  })
 })

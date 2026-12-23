@@ -405,7 +405,7 @@ interface RequirementBlock {
   readonly body: readonly string[]
 }
 
-/** 取 `### REQ-###` 定义小节；块在下一个 `##`/`###` 标题处结束。围栏/注释里的内容不是定义（BUG-153/162）。 */
+/** 取 `##`/`###`/`#### REQ-###` 定义小节；块在下一个 `#{1,4}` 标题处结束。围栏/注释里的内容不是定义（BUG-153/162/1066）。 */
 export function prdRequirementBlocks(text: string): RequirementBlock[] {
   const lines = scanDocument(text)
   const blocks: RequirementBlock[] = []
@@ -423,7 +423,7 @@ export function prdRequirementBlocks(text: string): RequirementBlock[] {
       current = { id: heading[1] ?? '', title: (heading[2] ?? '').trim(), line: index + 1, body: [] }
       continue
     }
-    if (current !== undefined && /^[ ]{0,3}#{1,3}\s+/.test(line)) { flush(); continue }
+    if (current !== undefined && /^[ ]{0,3}#{1,4}\s+/.test(line)) { flush(); continue }
     if (current !== undefined) current.body.push(line)
   }
   flush()

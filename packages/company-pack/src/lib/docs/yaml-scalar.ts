@@ -6,11 +6,27 @@
  * 坏引号（未闭合 / 闭合后仍有尾巴）不静默折成好值（BUG-368）：结构化版本报 `problem`，
  * 旧的 `yamlScalar` 按「未声明」返回空串，调用方再决定拒绝还是回退。
  */
-export type YamlScalarProblem = 'unbalanced-quote' | 'trailing-after-quote'
+export type YamlScalarProblem = 'unbalanced-quote' | 'trailing-after-quote' | 'invalid-escape'
 
 export interface YamlScalarRead {
   readonly value: string
   readonly problem: YamlScalarProblem | null
+}
+
+const SIMPLE_ESCAPES: Readonly<Record<string, string>> = {
+  '0': '\0',
+  a: '\u0007',
+  b: '\b',
+  t: '\t',
+  n: '\n',
+  v: '\v',
+  f: '\f',
+  r: '\r',
+  e: '\u001b',
+  ' ': ' ',
+  '"': '"',
+  '/': '/',
+  '\\': '\\',
 }
 
 /** 找闭合引号（双引号支持 `\"`；单引号支持 `''` 成对转义）；找不到返回 -1。 */
@@ -25,25 +41,35 @@ function closingQuoteIndex(value: string, quote: '"' | "'"): number {
   return -1
 }
 
-function unescapeQuotedScalar(inner: string, quote: '"' | "'"): string {
-  if (quote === "'") return inner.replaceAll("''", "'")
+function unescapeQuotedScalar(inner: string, quote: '"' | "'"): { readonly ok: true; readonly value: string } | { readonly ok: false } {
+  if (quote === "'") return { ok: true, value: inner.replaceAll("''", "'") }
   let out = ''
   for (let i = 0; i < inner.length; i += 1) {
     const ch = inner[i]
-    if (ch === '\\' && i + 1 < inner.length) {
-      const next = inner[i + 1] ?? ''
-      out += next === 'n' ? '\n' : next === 't' ? '\t' : next === 'r' ? '\r' : next
+    if (ch !== '\\') { out += ch ?? ''; continue }
+    if (i + 1 >= inner.length) return { ok: false }
+    const next = inner[i + 1] ?? ''
+    if (Object.hasOwn(SIMPLE_ESCAPES, next)) {
+      out += SIMPLE_ESCAPES[next] ?? ''
       i += 1
       continue
     }
-    out += ch ?? ''
+    // BUG-1074：按 YAML 1.2 解码 \xXX / \uXXXX / \UXXXXXXXX；未知或截断转义一律报 invalid-escape。
+    const hexLen = next === 'x' ? 2 : next === 'u' ? 4 : next === 'U' ? 8 : 0
+    if (hexLen === 0) return { ok: false }
+    const hex = inner.slice(i + 2, i + 2 + hexLen)
+    if (hex.length !== hexLen || !/^[0-9a-fA-F]+$/u.test(hex)) return { ok: false }
+    const codePoint = Number.parseInt(hex, 16)
+    if (codePoint > 0x10ffff || (codePoint >= 0xd800 && codePoint <= 0xdfff)) return { ok: false }
+    out += String.fromCodePoint(codePoint)
+    i += 1 + hexLen
   }
-  return out
+  return { ok: true, value: out }
 }
 
 /**
- * 解析标量并保留问题（BUG-368 / BUG-1041）：反转义引号串、支持行首 `#` 与 `[ \t]#` 注释，
- * 未闭合引号 / 闭合后带非注释尾巴（含 `"foo"#bar`）都算坏形状。
+ * 解析标量并保留问题（BUG-368 / BUG-1041 / BUG-1074）：反转义引号串、支持行首 `#` 与 `[ \t]#` 注释，
+ * 未闭合引号 / 闭合后带非注释尾巴（含 `"foo"#bar`）/ 非法转义都算坏形状。
  * @param raw - `key:` 后的原始值。
  * @returns 解析值与问题代号（合法时 null）。
  */
@@ -57,10 +83,11 @@ export function yamlScalarOrProblem(raw: string): YamlScalarRead {
     const afterRaw = value.slice(end + 1)
     const rest = afterRaw.trim()
     const unescaped = unescapeQuotedScalar(value.slice(1, end), quote)
+    if (!unescaped.ok) return { value, problem: 'invalid-escape' }
     if (rest !== '' && !(rest.startsWith('#') && /^[ \t]/.test(afterRaw))) {
-      return { value: unescaped, problem: 'trailing-after-quote' }
+      return { value: unescaped.value, problem: 'trailing-after-quote' }
     }
-    return { value: unescaped, problem: null }
+    return { value: unescaped.value, problem: null }
   }
   const comment = /[ \t]#/.exec(value)
   return { value: (comment === null ? value : value.slice(0, comment.index)).trim(), problem: null }

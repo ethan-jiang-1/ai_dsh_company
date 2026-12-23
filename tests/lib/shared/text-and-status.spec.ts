@@ -45,5 +45,9 @@ describe('BUG-1040：firstText 空块防护与 clip 码点安全/负 max 边界'
     expect(clip('🚀abc', 1)).toBe('🚀…')
     expect(clip('hello', -1)).toBe('')
     expect(clip('hello', 0)).toBe('')
+    // 负例留证 2026-12-23：BUG-1075 —— clip(text, Infinity) 误返回空串。
+    expect(clip('hello', Infinity)).toBe('hello')
+    expect(clip('hello', -Infinity)).toBe('')
+    expect(clip('hello', Number.NaN)).toBe('')
   })
 })

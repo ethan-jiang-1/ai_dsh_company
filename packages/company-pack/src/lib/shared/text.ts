@@ -38,9 +38,10 @@ export function shortSessionId(id: string): string {
   return (stripped !== '' ? stripped : id).slice(0, 8)
 }
 
-/** 截断长文本到 `max` 个字符；超出补省略号（按码点截断不劈裂代理对，负/零 max 返回空串，BUG-1040）。 */
+/** 截断长文本到 `max` 个字符；超出补省略号（按码点截断不劈裂代理对，负/零/NaN 返回空串，Infinity 返回原串，BUG-1040/1075）。 */
 export function clip(text: string, max: number): string {
-  if (!Number.isFinite(max) || max <= 0) return ''
+  if (Number.isNaN(max) || max <= 0) return ''
+  if (!Number.isFinite(max)) return text
   const chars = Array.from(text)
   return chars.length <= max ? text : `${chars.slice(0, max).join('')}…`
 }

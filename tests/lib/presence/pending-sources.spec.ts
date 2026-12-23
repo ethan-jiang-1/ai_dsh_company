@@ -49,3 +49,13 @@ describe('BUG-1038：统一 scanDocumentDetailed 与原型键防护', () => {
     expect(parseLegacyCharterFields('toString: "unclosed\ncompany: Acme', { strictScalar: true })?.get('company')).toBe('Acme')
   })
 })
+
+// 负例留证 2026-12-23：BUG-1067 —— pending-sources 仅保留 structural: true，静默丢弃 frontmatter 中的 status: pending-sources。
+describe('BUG-1067：pending-sources 保留 frontmatter 区间', () => {
+  it('BUG-1067：frontmatter 里的 status/result: pending-sources 仍被检出，围栏内仍忽略', () => {
+    const md = '---\nslug: demo\nstatus: pending-sources\n---\nbody text'
+    expect(collectPendingSources({ markdown: md })).toHaveLength(1)
+    expect(collectPendingSources({ markdown: '---\nslug: demo\nresult: pending-sources\n---\nbody text' })).toHaveLength(1)
+    expect(collectPendingSources({ markdown: '---\nslug: demo\n---\n```\nstatus: pending-sources\n```' })).toEqual([])
+  })
+})

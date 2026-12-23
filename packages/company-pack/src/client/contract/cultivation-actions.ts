@@ -153,13 +153,28 @@ function encodeWorkFlag(workText: string): string {
   return `--work=${encodeURIComponent(safe)}`
 }
 
-/** 拒绝含空白或控制字符的 contextToken，防参数走私（BUG-961）。 */
+const UNSAFE_COMMAND_TOKEN_RE = /[\s\u0000-\u0008\u000e-\u001f\u007f]|::/
+
+/** 拒绝含空白、控制字符、`::` 或前导 `-` 的命令标识符，防参数走私（BUG-961 / BUG-1102）。 */
+function isSafeCommandToken(value: string): boolean {
+  return value !== '' && !value.startsWith('-') && !UNSAFE_COMMAND_TOKEN_RE.test(value)
+}
+
+function assertSafeCommandToken(value: string, label: string): string {
+  const trimmed = value.trim()
+  if (!isSafeCommandToken(trimmed)) {
+    throw new Error(`Invalid cultivation ${label}: unsafe token`)
+  }
+  return trimmed
+}
+
+/** 拒绝含空白、控制字符或 `::` 的 contextToken，防参数走私（BUG-961 / BUG-1102）。 */
 function validateContextToken(
   contextToken: string | undefined,
   language: CultivationLanguage,
 ): DraftResult | null {
   if (contextToken === undefined) return null
-  if (contextToken === '' || /[\s\u0000-\u0008\u000e-\u001f\u007f]/.test(contextToken)) {
+  if (contextToken === '' || UNSAFE_COMMAND_TOKEN_RE.test(contextToken)) {
     const msg = language === 'en' ? 'Invalid context token' : String.fromCodePoint(0x80cc, 0x666f, 0x5f15, 0x7528, 0x4ee4, 0x724c, 0x4e0d, 0x5408, 0x6cd5)
     return { ok: false, problem: { field: 'body', message: msg, code: 'bodyEmpty' } }
   }
@@ -173,42 +188,50 @@ function flattenReason(reason: string): string {
 
 /** `adopt <记录id>`：id 由读模型发下，可信。 */
 export function adoptLine(id: string): string {
-  return `/cultivation adopt ${id}`
+  return `/cultivation adopt ${assertSafeCommandToken(id, 'record id')}`
 }
 
 /** `reject <记录id> :: <理由>`：理由非空且压成一行。 */
 export function rejectLine(id: string, reason: string, language: CultivationLanguage = 'zh'): DraftResult {
   const copy = cultivationCopyFor(language)
+  const trimmedId = id.trim()
+  if (!isSafeCommandToken(trimmedId)) {
+    const msg = language === 'en' ? 'Invalid record id' : copy.problemReason
+    return { ok: false, problem: { field: 'reason', message: msg, code: 'reason' } }
+  }
   const one = flattenReason(reason)
   if (one === '') return { ok: false, problem: { field: 'reason', message: copy.problemReason, code: 'reason' } }
-  return { ok: true, line: `/cultivation reject ${id} :: ${one}` }
+  return { ok: true, line: `/cultivation reject ${trimmedId} :: ${one}` }
 }
 
 /** `share <记录id> <on|off>`：控制是否将已采纳规矩的标题公开到 `kb/<role>/interface.md`。 */
 export function shareLine(id: string, publicTitle: boolean): string {
-  return `/cultivation share ${id} ${publicTitle ? 'on' : 'off'}`
+  return `/cultivation share ${assertSafeCommandToken(id, 'record id')} ${publicTitle ? 'on' : 'off'}`
 }
 
 /** `duty-correct <值班会话id> :: <更正说明>`：仅发送非唤醒更正通知。 */
 export function dutyCorrectLine(dutySessionId: string, correction: string): string {
+  const safeId = assertSafeCommandToken(dutySessionId, 'duty session id')
   const oneLine = correction.replace(/\s+/g, ' ').trim()
-  return `/cultivation duty-correct ${dutySessionId.trim()} :: ${oneLine}`
+  return `/cultivation duty-correct ${safeId} :: ${oneLine}`
 }
 
 /** `verify [--role=<角色>] <记录id> pass|fail [:: <依据>]`。 */
 export function verifyLine(id: string, outcome: 'pass' | 'fail', evidence?: string, role?: string): string {
-  const roleFlag = typeof role === 'string' && role.trim() !== '' ? ` --role=${role.trim()}` : ''
+  const safeId = assertSafeCommandToken(id, 'record id')
+  const roleFlag = typeof role === 'string' && role.trim() !== '' ? ` --role=${assertSafeCommandToken(role, 'role')}` : ''
   const normalizedEvidence = evidence?.trim()
   return normalizedEvidence === undefined || normalizedEvidence === ''
-    ? `/cultivation verify${roleFlag} ${id} ${outcome}`
-    : `/cultivation verify${roleFlag} ${id} ${outcome} :: ${normalizedEvidence}`
+    ? `/cultivation verify${roleFlag} ${safeId} ${outcome}`
+    : `/cultivation verify${roleFlag} ${safeId} ${outcome} :: ${normalizedEvidence}`
 }
 
 /** `revoke [--role=<角色>] <方法slug>`：slug 由采纳/直立回执发下，可信。 */
 export function revokeLine(slug: string, role?: string): string {
+  const safeSlug = assertSafeCommandToken(slug, 'slug')
   return typeof role === 'string' && role.trim() !== ''
-    ? `/cultivation revoke --role=${role.trim()} ${slug}`
-    : `/cultivation revoke ${slug}`
+    ? `/cultivation revoke --role=${assertSafeCommandToken(role, 'role')} ${safeSlug}`
+    : `/cultivation revoke ${safeSlug}`
 }
 
 function validateDraftInputs(

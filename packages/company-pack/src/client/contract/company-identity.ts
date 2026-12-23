@@ -45,7 +45,7 @@ export type CompanyIdentityReadResult =
 export function parseCompanyIdentity(text: string | null): CompanyIdentity | null {
   if (text === null) return null
   const trimmed = text.trimStart()
-  const match = /^---\r?\n([\s\S]*?)\r?\n---/.exec(trimmed)
+  const match = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(trimmed)
   const fields: Record<string, string> = {}
   if (match !== null) {
     for (const line of (match[1] ?? '').split('\n')) {
@@ -57,6 +57,8 @@ export function parseCompanyIdentity(text: string | null): CompanyIdentity | nul
       fields[field[1] ?? ''] = read.value.startsWith('<') && read.value.endsWith('>') ? '' : read.value
     }
   } else {
+    // BUG-1110：以 `---` 开头但闭合围栏未独立成行时按损坏 frontmatter 返回 null，不回退 legacy 解析。
+    if (/^---(?:\r?\n|$)/.test(trimmed)) return null
     const legacy = parseLegacyCharterFields(text, { strictScalar: true })
     if (legacy === null) return null
     for (const [k, v] of legacy.entries()) fields[k] = v

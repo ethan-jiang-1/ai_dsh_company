@@ -89,3 +89,15 @@ describe('BUG-1043：retry attempt 守卫与 dutyNeedsOwnerText 分句判断', (
     expect(dutyNeedsOwnerText('无需本人签核，已完成。')).toBe(false)
   })
 })
+
+// 负例留证 2026-12-23：BUG-1069 —— dutyNeedsOwnerText 漏切逗号分隔子句，将「无需本人签核，但需要本人批准」判成 false。
+describe('BUG-1069：dutyNeedsOwnerText 逗号转折子句切分', () => {
+  it('BUG-1069：同句逗号分隔的否定 + 需要本人批准返回 true，纯否定仍返回 false', () => {
+    expect(dutyNeedsOwnerText('无需本人签核，但需要本人批准')).toBe(true)
+    expect(dutyNeedsOwnerText('无需本人签核但需要本人批准')).toBe(true)
+    expect(dutyNeedsOwnerText('不用owner确认, 不过需要owner批准')).toBe(true)
+    expect(dutyNeedsOwnerText('无需本人签核，已完成')).toBe(false)
+    expect(dutyNeedsOwnerText('需要本人先了解背景，再签核')).toBe(true)
+    expect(dutyNeedsOwnerText('请本人查阅附件，并批准')).toBe(true)
+  })
+})
