@@ -6,7 +6,7 @@
  * 判据：方法层/账本导出到 workspace `.dsh-company/exports/`；导出是派生；账本内容不变时不重写
  * （避免二启 exportedAt 打红）；权威文件不被改动。
  */
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -236,6 +236,26 @@ describe('exports 子路径软链隔离（BUG-1029）', () => {
     } finally {
       cleanup()
       rmSync(ext, { recursive: true, force: true })
+    }
+  })
+
+  // 负例留证 2026-12-23：L1 盲审 Blocker 2 —— hasSymlinkDescendant 传 propagateErrors:true 会让 EACCES 中断整个 ledger.json 导出。
+  it('methodsSource 子目录 lstat EACCES 时仅跳过 methods 导出并告警，ledger.json 照常成功', () => {
+    const { home, ws, cleanup } = make()
+    const lockedDir = join(home, 'company/methods/ceo/locked')
+    try {
+      mkdirSync(join(lockedDir, 'inner'), { recursive: true })
+      chmodSync(lockedDir, 0o444)
+      const ok = { kind: 'domain' as const, read: (): PresentedLedgerState => ({ status: 'ok', path: 'x', ledger: LEDGER }) }
+      const result = exportGovernance({ dshHome: home, workspace: ws, ledger: ok })
+      expect(result.methods).toBe(false)
+      expect(result.ledger).toBe(true)
+      expect(result.warnings.length).toBeGreaterThan(0)
+      expect(existsSync(join(ws, '.dsh-company/exports/methods'))).toBe(false)
+      expect(readLedgerExport(ws)).toMatchObject({ ledger: LEDGER })
+    } finally {
+      chmodSync(lockedDir, 0o755)
+      cleanup()
     }
   })
 })

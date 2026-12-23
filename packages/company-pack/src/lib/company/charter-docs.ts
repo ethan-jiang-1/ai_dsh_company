@@ -1,4 +1,4 @@
-import { scanDocumentDetailed, splitFrontmatter } from '../docs/markdown-shape.ts'
+import { parseFrontmatterScalars, scanDocumentDetailed } from '../docs/markdown-shape.ts'
 import { yamlScalar, yamlScalarOrProblem } from '../docs/yaml-scalar.ts'
 import { isDutySessionId } from './duty-session.ts'
 import { parentSessionIdOf } from '../shared/session-lineage.ts'
@@ -41,12 +41,6 @@ const FULLWIDTH_COLON = String.fromCharCode(0xff1a)
 const POLICY_BULLET_RE = new RegExp(`^[-*]\\s+\\*\\*([^*]+)\\*\\*\\s*(?:[:${FULLWIDTH_COLON}]\\s*)?(.+)$`)
 const TRAILING_COLON_RE = new RegExp(`[:${FULLWIDTH_COLON}]\\s*$`)
 const MAX_POLICY_LINES = 24
-
-function cleanCharterScalar(raw: string): string {
-  const parsed = yamlScalar(raw).trim()
-  if (parsed === '' || (parsed.startsWith('<') && parsed.endsWith('>'))) return ''
-  return parsed
-}
 
 const u = (...codes: readonly number[]): string => String.fromCharCode(...codes)
 
@@ -130,16 +124,13 @@ export function isSampleFlag(raw: string | undefined): boolean {
 export function parseCompanyCharter(markdown: string | null | undefined): CompanyCharterInfo | null {
   if (typeof markdown !== 'string' || markdown.trim() === '') return null
   const trimmed = markdown.trimStart()
-  const split = splitFrontmatter(trimmed)
+  const parsed = parseFrontmatterScalars(trimmed)
+  if (parsed.unclosed) return null
   let fields: ReadonlyMap<string, string> | null
-  if (split.present) {
+  if (parsed.present) {
     const map = new Map<string, string>()
-    for (const rawLine of split.block.split(/\r?\n/)) {
-      const idx = rawLine.indexOf(':')
-      if (idx <= 0) continue
-      const key = rawLine.slice(0, idx).trim()
-      const value = cleanCharterScalar(rawLine.slice(idx + 1))
-      if (key !== '') map.set(key, value)
+    for (const [key, value] of parsed.fields) {
+      map.set(key, unwrapPlaceholder(value))
     }
     fields = map
   } else {

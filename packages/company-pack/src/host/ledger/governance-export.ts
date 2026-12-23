@@ -105,7 +105,7 @@ function hasSymlinkDescendant(dir: string): boolean {
   }
   for (const entry of entries) {
     const child = join(dir, entry.name)
-    const info = lstatEntry(child, { propagateErrors: true })
+    const info = lstatEntry(child)
     if (info === null) return true
     if (info.isSymbolicLink()) return true
     if (info.isDirectory()) {

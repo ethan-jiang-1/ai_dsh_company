@@ -1909,4 +1909,16 @@ describe('BUG-1008/1010：分隔符归一化防冒充与非角色名 ceo 子会�
       arguments: {},
     }, { cwd: '/ws' })).toBeUndefined()
   })
+
+  // 负例留证 2026-12-23：L1 盲审 Blocker 5 —— parseOrgRosterDirectReports 须复用 scanDocumentDetailed 与 splitTableRow。
+  it('org.md 转义竖线、行内三反引号、未闭合 HTML 注释与围栏内注释不得误激活/吞噬席位', () => {
+    expect([...parseOrgRosterDirectReports('| Role | Notes | Status |\n|---|---|---|\n| CFO | A \\| B | vacant |\n| CMO | ok | active |\n')].sort())
+      .toEqual(['cmo'])
+    expect([...parseOrgRosterDirectReports('```cfo```\n- CFO: vacant\n- CMO: Alice\n')].sort())
+      .toEqual(['cmo'])
+    expect([...parseOrgRosterDirectReports('- CMO: Bob\n<!--\n- CFO: Alice\n')].sort())
+      .toEqual(['cmo'])
+    expect([...parseOrgRosterDirectReports('```md\n<!-- ...\n```\n- CFO: vacant\n- VP-Eng: Alice\n```md\nend -->\n```\n- CMO: Bob\n')].sort())
+      .toEqual(['cmo', 'vp-eng'])
+  })
 })

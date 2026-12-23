@@ -1,34 +1,13 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
-
-const mockState = vi.hoisted(() => ({
-  renameError: null as Error | null,
-  unlinkError: null as Error | null,
-}))
-
-vi.mock('node:fs', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('node:fs')>()
-  return {
-    ...actual,
-    renameSync: (...args: Parameters<typeof actual.renameSync>) => {
-      if (mockState.renameError !== null) throw mockState.renameError
-      actual.renameSync(...args)
-    },
-    unlinkSync: (...args: Parameters<typeof actual.unlinkSync>) => {
-      if (mockState.unlinkError !== null) throw mockState.unlinkError
-      actual.unlinkSync(...args)
-    },
-  }
-})
-
+// 负例留证 2026-12-23：writeHostAtomic 非 ENOENT 清理失败必须经 onCleanupError / cleanupError 暴露，
+// 且回调抛错或主错误不可扩展时不得掩盖主写/重命名错误。
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { afterEach, describe, expect, it } from 'vitest'
 import { writeHostAtomic } from '../../../packages/company-pack/src/host/fs/safe-file.ts'
 
 const dirs: string[] = []
 afterEach(() => {
-  mockState.renameError = null
-  mockState.unlinkError = null
   while (dirs.length > 0) rmSync(dirs.pop()!, { recursive: true, force: true })
 })
 
@@ -38,14 +17,16 @@ describe('writeHostAtomic non-ENOENT cleanup reporting', () => {
     dirs.push(root)
     const primary = Object.assign(new Error('disk full'), { code: 'ENOSPC' })
     const cleanup = Object.assign(new Error('permission denied'), { code: 'EACCES' })
-    mockState.renameError = primary
-    mockState.unlinkError = cleanup
     const seen: { error: unknown; tempPath: string }[] = []
 
     let caught: unknown
     try {
       writeHostAtomic(join(root, 'target.json'), '{"ok":true}\n', {
         onCleanupError: (error, tempPath) => { seen.push({ error, tempPath }) },
+        ops: {
+          renameSync: () => { throw primary },
+          unlinkSync: () => { throw cleanup },
+        },
       })
     } catch (error) {
       caught = error
@@ -64,14 +45,16 @@ describe('writeHostAtomic non-ENOENT cleanup reporting', () => {
     dirs.push(root)
     const primary = Object.assign(new Error('rename failed'), { code: 'EIO' })
     const missing = Object.assign(new Error('missing'), { code: 'ENOENT' })
-    mockState.renameError = primary
-    mockState.unlinkError = missing
     const seen: unknown[] = []
 
     let caught: unknown
     try {
       writeHostAtomic(join(root, 'target.json'), '{"ok":true}\n', {
         onCleanupError: (error) => { seen.push(error) },
+        ops: {
+          renameSync: () => { throw primary },
+          unlinkSync: () => { throw missing },
+        },
       })
     } catch (error) {
       caught = error
@@ -80,5 +63,27 @@ describe('writeHostAtomic non-ENOENT cleanup reporting', () => {
     expect(caught).toBe(primary)
     expect((caught as { readonly cleanupError?: unknown }).cleanupError).toBeUndefined()
     expect(seen).toHaveLength(0)
+  })
+
+  it('rethrows the primary error even if onCleanupError throws or primary error is frozen', () => {
+    const root = mkdtempSync(join(tmpdir(), 'safe-atomic-'))
+    dirs.push(root)
+    const primary = Object.freeze(Object.assign(new Error('frozen primary'), { code: 'ENOSPC' }))
+    const cleanup = Object.assign(new Error('unlink EACCES'), { code: 'EACCES' })
+
+    let caught: unknown
+    try {
+      writeHostAtomic(join(root, 'target.json'), '{"ok":true}\n', {
+        onCleanupError: () => { throw new Error('callback boom') },
+        ops: {
+          renameSync: () => { throw primary },
+          unlinkSync: () => { throw cleanup },
+        },
+      })
+    } catch (error) {
+      caught = error
+    }
+
+    expect(caught).toBe(primary)
   })
 })

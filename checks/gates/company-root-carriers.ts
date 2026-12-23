@@ -73,11 +73,14 @@ function walkMatching(dir: string, matches: (name: string) => boolean): string[]
   return out.sort()
 }
 
-/** 写调用集合（sync + promises，按 callee 名判、不看 import 行）。开放集合：新 API 由盲审补入。 */
+/** 写调用集合（sync + promises + safe-file 写入包装，按 callee 名判、不看 import 行）。开放集合：新 API 由盲审补入。 */
 const WRITE_CALLS = new Set([
   'writeFileSync', 'appendFileSync', 'renameSync', 'mkdirSync', 'rmSync', 'cpSync', 'unlinkSync', 'linkSync', 'writeCompanyAtomic',
   'writeFile', 'appendFile', 'rename', 'mkdir', 'rm', 'cp', 'unlink', 'link',
   'createWriteStream', 'openSync', 'open', 'copyFileSync', 'copyFile', 'writeSync', 'truncateSync', 'truncate',
+  'ensureHostDir', 'writeFileExclusive', 'publishFileExclusive', 'renameHostPath', 'unlinkHostPath',
+  'removeHostPath', 'removeEmptyDir', 'writeHostAtomic', 'copyHostFile', 'copyHostDirTree',
+  'touchHostPath', 'writeTextInside', 'removeTextInside', 'writeHostLocalText',
 ])
 
 /** session-store 键派生的唯一家（BUG-286 / F3「根与键各自派生」同族）。 */
@@ -119,7 +122,10 @@ function scanSessionStoreKeyProblems(root: string): { problems: string[]; scanne
 }
 
 /** 首参是「内容」而非路径的写调用：只判 args[0]（否则错误消息里出现 `.dsh-company` 会误红）。 */
-const CONTENT_LAST = new Set(['writeFileSync', 'appendFileSync', 'writeFile', 'appendFile'])
+const CONTENT_LAST = new Set([
+  'writeFileSync', 'appendFileSync', 'writeFile', 'appendFile',
+  'writeHostAtomic', 'writeFileExclusive', 'writeHostLocalText',
+])
 
 /** 收集 `import { writeFileSync as wf } from 'node:fs'` 与简单别名变量（`const wf = fs.writeFileSync` / 解构）（BUG-1113）。 */
 function collectWriteAliases(sf: ts.SourceFile): Map<string, string> {

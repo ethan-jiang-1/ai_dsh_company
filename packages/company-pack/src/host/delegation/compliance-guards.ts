@@ -17,6 +17,7 @@
 import type { Context } from '@deepseek-ai/cordis'
 import { lstatEntry, readFileInsideState } from '../fs/safe-file.ts'
 import { dirname, isAbsolute, join, posix, resolve } from 'node:path'
+import { scanDocumentDetailed, splitTableRow } from '../../lib/docs/markdown-shape.ts'
 import { isSupportPreset } from '../../lib/delegation/delegation-surface.ts'
 import { canonicalizeGuardToken, sanitizeHostPath } from '../../lib/shared/path-sanitize.ts'
 import { RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
@@ -457,21 +458,20 @@ export function parseOrgRosterDirectReports(orgText: string | undefined): Readon
   if (typeof orgText !== 'string' || orgText.trim() === '') {
     return new Set(DEFAULT_DIRECT_REPORTS)
   }
-  const cleanText = orgText.replace(/<!--[\s\S]*?-->/g, ' ')
   const active = new Set<string>()
   const inactive = new Set<string>()
-  let inCodeFence = false
   let sectionInactive = false
   let tableHeader: readonly string[] | undefined
   let pendingPipeRow: readonly string[] | undefined
 
-  for (const rawLine of cleanText.split(/\r?\n/)) {
-    const trimmed = rawLine.trim()
-    if (/^```|^~~~/.test(trimmed)) {
-      inCodeFence = !inCodeFence
+  for (const entry of scanDocumentDetailed(orgText).lines) {
+    if (!entry.structural) {
+      tableHeader = undefined
+      pendingPipeRow = undefined
       continue
     }
-    if (inCodeFence || trimmed === '' || trimmed.startsWith('>')) {
+    const trimmed = entry.text.trim()
+    if (trimmed === '' || trimmed.startsWith('>')) {
       if (trimmed === '') {
         tableHeader = undefined
         pendingPipeRow = undefined
@@ -497,7 +497,7 @@ export function parseOrgRosterDirectReports(orgText: string | undefined): Readon
         pendingPipeRow = undefined
         continue
       }
-      const cells = trimmed.replace(/^\|/, '').replace(/\|$/, '').split('|').map(c => c.trim())
+      const cells = splitTableRow(trimmed)
       if (tableHeader === undefined) {
         // 没有表头分隔行的单行/首行表格：先记为疑似表头，同时按数据行处理（兼容既有夹具）。
         if (

@@ -88,6 +88,23 @@ export function resetActionState(): { readonly kind: 'idle' } {
   return { kind: 'idle' }
 }
 
+/** Reset `bucketAction` only when it still represents the exact action that just finished. */
+export function clearCompletedBucketAction(
+  state: CollaborationBucketActionState,
+  expected:
+    | { readonly kind: 'correcting'; readonly consultId: string }
+    | { readonly kind: 'rejecting'; readonly suggestionId: string }
+    | { readonly kind: 'requesting-signoff'; readonly role: RoleId },
+): CollaborationBucketActionState {
+  if (expected.kind === 'correcting') {
+    return state.kind === 'correcting' && state.consultId === expected.consultId ? resetActionState() : state
+  }
+  if (expected.kind === 'rejecting') {
+    return state.kind === 'rejecting' && state.suggestionId === expected.suggestionId ? resetActionState() : state
+  }
+  return state.kind === 'requesting-signoff' && state.role === expected.role ? resetActionState() : state
+}
+
 export function beginRevokeRule(slug: string): RulesActionState {
   return { kind: 'revoking', slug }
 }

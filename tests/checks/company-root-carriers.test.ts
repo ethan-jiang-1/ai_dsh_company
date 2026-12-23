@@ -324,3 +324,20 @@ test('BUG-867：createWriteStream + 局部变量公司盘路径仍判未登记�
     assert.match(gate(root).problems.join(), /local-writer\.ts:2 → 未登记的公司盘写入口/)
   } finally { rmSync(root, { recursive: true, force: true }) }
 })
+
+// 负例留证 2026-12-23：L1 盲审 Blocker 1 —— safe-file 写入包装器须被 company-root-carriers 识别。
+test('company-root-carriers 识别 safe-file.ts 写入包装器（ensureHostDir / writeHostAtomic / writeTextInside）', () => {
+  const root = fixture()
+  try {
+    writeFileSync(join(root, 'packages/company-pack/src/host/wrapper-writer.ts'), [
+      "import { writeTextInside } from './fs/safe-file.ts'",
+      "export function save(r: string) { return writeTextInside(r, '.dsh-company/kb/x', 'ok') }",
+    ].join('\n'))
+    assert.match(gate(root).problems.join(), /wrapper-writer\.ts:2 → 未登记的公司盘写入口/)
+    writeFileSync(join(root, 'packages/company-pack/src/host/wrapper-atomic.ts'), [
+      "import { writeHostAtomic } from './fs/safe-file.ts'",
+      "export function save() { writeHostAtomic('.dsh-company/kb/y', 'ok') }",
+    ].join('\n'))
+    assert.match(gate(root).problems.join(), /wrapper-atomic\.ts:2 → 未登记的公司盘写入口/)
+  } finally { rmSync(root, { recursive: true, force: true }) }
+})

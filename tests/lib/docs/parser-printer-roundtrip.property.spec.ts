@@ -222,5 +222,15 @@ describe('parser/printer roundtrip & differential PBT (mulberry32)', () => {
     expect(scalars.fields.get('toString')).toBeUndefined()
     const broken = parseFrontmatterScalars('---\ncompany: "unterminated\n---\nbody', { strictScalar: true })
     expect(broken.invalid).toBe(true)
+
+    // 负例留证 2026-12-23：L1 盲审 Blocker 4 —— 缩进嵌套键与 block scalar 正文不得覆盖顶层标量。
+    const nestedCompany = parseFrontmatterScalars('---\ncompany: "Real Corp"\nmetadata:\n  company: "Spoofed"\n---\nbody\n')
+    expect(nestedCompany.fields.get('company')).toBe('Real Corp')
+    const nestedPrd = parseFrontmatterScalars('---\nlayer: PRD\ndefinition: headings\nmeta:\n  layer: MRD\n  definition: json-ledger\n---\n')
+    expect(nestedPrd.fields.get('layer')).toBe('PRD')
+    expect(nestedPrd.fields.get('definition')).toBe('headings')
+    const blockScalar = parseFrontmatterScalars('---\ncompany: Real Corp\nnotes: |\n  company: Fake From Notes\n---\nbody\n')
+    expect(blockScalar.fields.get('company')).toBe('Real Corp')
+    expect(blockScalar.fields.get('notes')).toBeUndefined()
   })
 })

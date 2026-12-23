@@ -51,6 +51,7 @@ export interface StaticAuditBaselines {
   testAsNever?: Record<string, number>
   testAsUnknownAs?: Record<string, number>
   hostDirectFsAllowlist?: string[]
+  hostRawFsMutatorAllowlist?: string[]
   frozenHeaderReadAllowlist?: Record<string, number>
   clientRawSlotRegisterAllowlist?: Record<string, number>
   clientTopLevelCollectionAllowlist?: Record<string, number>
@@ -98,7 +99,7 @@ export interface StaticAuditOptions {
 }
 
 export interface StaticAuditBaselineSurplusEntry {
-  readonly metric: 'srcAsUnknownAs' | 'srcRecordUnknown' | 'testAsNever' | 'testAsUnknownAs'
+  readonly metric: 'srcAsUnknownAs' | 'srcRecordUnknown' | 'testAsNever' | 'testAsUnknownAs' | 'hostDirectFsAllowlist' | 'hostRawFsMutatorAllowlist'
   readonly file: string
   readonly baseline: number
   readonly actual: number
@@ -130,6 +131,9 @@ interface BoundarySpec {
 
 interface SeamState {
   hostDirectFsAllowlist?: Set<string> | undefined
+  hostRawFsMutatorAllowlist?: Set<string> | undefined
+  usedHostDirectFs: Set<string>
+  usedHostRawFsMutators: Set<string>
   frozenHeaderReadAllowlist?: Record<string, number> | undefined
   clientRawSlotRegisterAllowlist?: Record<string, number> | undefined
   clientTopLevelCollectionAllowlist?: Record<string, number> | undefined
@@ -1217,9 +1221,11 @@ function hasDeclareModifier(node: ts.Node): boolean {
 const CLIENT_SLOT_REGISTER_OWNER = 'packages/company-pack/src/client/contract/company-slot-register.ts'
 const FROZEN_HEADER_SEAM_OWNER = 'packages/company-pack/src/lib/shared/session-header.ts'
 const SAFE_FILE_KERNEL_OWNER = 'packages/company-pack/src/host/fs/safe-file.ts'
-/** Raw FS mutation primitives exported by `safe-file.ts`, restricted to audited storage-kernel modules. */
+const SAFE_FILE_SPEC_RE = /(?:^|\/)safe-file(?:\.(?:ts|js|mjs))?$/
+/** Raw FS mutation primitives exported by `safe-file.ts`, restricted to `hostRawFsMutatorAllowlist`. */
 const HOST_RAW_FS_MUTATORS = new Set([
   'writeHostAtomic',
+  'writeHostLocalText',
   'writeFileExclusive',
   'publishFileExclusive',
   'ensureHostDir',
@@ -1230,18 +1236,6 @@ const HOST_RAW_FS_MUTATORS = new Set([
   'copyHostFile',
   'copyHostDirTree',
   'touchHostPath',
-])
-const HOST_FS_MUTATOR_KERNEL_FILES = new Set([
-  'packages/company-pack/src/host/run-bundle/company-root.ts',
-  'packages/company-pack/src/host/run-bundle/bootstrap.ts',
-  'packages/company-pack/src/host/run-bundle/bundle-manifest.ts',
-  'packages/company-pack/src/host/run-bundle/lease.ts',
-  'packages/company-pack/src/host/cultivation/cultivation-storage.ts',
-  'packages/company-pack/src/host/cultivation/revoke-journal.ts',
-  'packages/company-pack/src/host/ledger/catalog.ts',
-  'packages/company-pack/src/host/ledger/governance-export.ts',
-  'packages/company-pack/src/host/ledger/presented-domain.ts',
-  'packages/company-pack/src/host/workspace/workspace-resolution.ts',
 ])
 
 const COLLECTION_MUTATORS = new Set(['set', 'add', 'delete', 'clear'])
@@ -1479,7 +1473,7 @@ function checkCordisLifecycleRules(
 ): void {
   const isHostNonOwner = (relFile.startsWith('packages/company-pack/src/host/') || relFile === 'packages/company-pack/src/index.ts')
     && relFile !== AGENT_INJECT_OWNER
-  const isHostDir = relFile.startsWith('packages/company-pack/src/host/')
+  const isHostSide = relFile.startsWith('packages/company-pack/src/host/') || relFile === 'packages/company-pack/src/index.ts'
   const isClientSrc = relFile.startsWith('packages/company-pack/src/client/')
   const isPackSrc = relFile.startsWith('packages/company-pack/src/')
   const isHostIndexSpec = relFile.startsWith('tests/host/index/')
@@ -1538,7 +1532,7 @@ function checkCordisLifecycleRules(
         }
       }
     }
-    if (isHostDir) {
+    if (isHostSide) {
       // BUG-1117：覆盖 static import、re-export `export ... from`、dynamic `import()`、`require()` 与 `(globalThis.)process.getBuiltinModule()`。
       const isGetBuiltinModuleCall = ts.isCallExpression(node)
         && ts.isPropertyAccessExpression(node.expression)
@@ -1548,7 +1542,7 @@ function checkCordisLifecycleRules(
             && node.expression.expression.name.text === 'process'
             && ts.isIdentifier(node.expression.expression.expression)
             && node.expression.expression.expression.text === 'globalThis'))
-      const directFsSpec = (ts.isImportDeclaration(node) || ts.isExportDeclaration(node))
+      const moduleLoadSpec = (ts.isImportDeclaration(node) || ts.isExportDeclaration(node))
         && node.moduleSpecifier !== undefined
         && ts.isStringLiteral(node.moduleSpecifier)
         ? node.moduleSpecifier.text
@@ -1560,52 +1554,112 @@ function checkCordisLifecycleRules(
             || isGetBuiltinModuleCall)
           ? node.arguments[0].text
           : undefined
-      if (directFsSpec !== undefined && DIRECT_FS_MODULES.has(directFsSpec)) {
+      if (moduleLoadSpec !== undefined && DIRECT_FS_MODULES.has(moduleLoadSpec)) {
         const allowlist = seamState?.hostDirectFsAllowlist
-        if (allowlist !== undefined && !allowlist.has(relFile)) {
-          const { line, col } = lineOf(sf, node)
-          violations.push({
-            rule: 'R5:host-direct-fs',
-            file: relFile,
-            line,
-            col,
-            message: `New direct \`${directFsSpec}\` import in src/host/** is forbidden — route file I/O through host/fs/ safe primitives`,
-          })
+        if (allowlist !== undefined) {
+          if (allowlist.has(relFile)) {
+            seamState?.usedHostDirectFs.add(relFile)
+          } else {
+            const { line, col } = lineOf(sf, node)
+            violations.push({
+              rule: 'R5:host-direct-fs',
+              file: relFile,
+              line,
+              col,
+              message: `New direct \`${moduleLoadSpec}\` import in src/host/** or src/index.ts is forbidden — route file I/O through host/fs/ safe primitives`,
+            })
+          }
         }
       }
-      if (
-        ts.isImportDeclaration(node)
-        && ts.isStringLiteral(node.moduleSpecifier)
-        && /(?:^|\/)safe-file(?:\.(?:ts|js|mjs))?$/.test(node.moduleSpecifier.text)
-        && relFile !== SAFE_FILE_KERNEL_OWNER
-        && !HOST_FS_MUTATOR_KERNEL_FILES.has(relFile)
-        && node.importClause !== undefined
-        && node.importClause.phaseModifier !== ts.SyntaxKind.TypeKeyword
-      ) {
-        const bindings = node.importClause.namedBindings
-        if (bindings !== undefined && ts.isNamespaceImport(bindings)) {
-          const { line, col } = lineOf(sf, node)
-          violations.push({
-            rule: 'R5:host-direct-fs',
-            file: relFile,
-            line,
-            col,
-            message: 'Namespace import of safe-file.ts outside audited storage kernels is forbidden (exposes raw FS mutators)',
-          })
-        } else if (bindings !== undefined && ts.isNamedImports(bindings)) {
-          for (const el of bindings.elements) {
-            if (el.isTypeOnly) continue
-            const imported = (el.propertyName ?? el.name).text
-            if (HOST_RAW_FS_MUTATORS.has(imported)) {
-              const { line, col } = lineOf(sf, el)
-              violations.push({
-                rule: 'R5:host-direct-fs',
-                file: relFile,
-                line,
-                col,
-                message: `Raw FS mutator \`${imported}\` from safe-file.ts is restricted to audited storage-kernel modules`,
-              })
+      if (relFile !== SAFE_FILE_KERNEL_OWNER && moduleLoadSpec !== undefined && SAFE_FILE_SPEC_RE.test(moduleLoadSpec)) {
+        const mutatorAllowlist = seamState?.hostRawFsMutatorAllowlist ?? new Set<string>()
+        const isAllowlistedMutator = mutatorAllowlist.has(relFile)
+        if (ts.isImportDeclaration(node)) {
+          if (node.importClause !== undefined && node.importClause.phaseModifier !== ts.SyntaxKind.TypeKeyword) {
+            const bindings = node.importClause.namedBindings
+            if (bindings !== undefined && ts.isNamespaceImport(bindings)) {
+              if (isAllowlistedMutator) {
+                seamState?.usedHostRawFsMutators.add(relFile)
+              } else {
+                const { line, col } = lineOf(sf, node)
+                violations.push({
+                  rule: 'R5:host-direct-fs',
+                  file: relFile,
+                  line,
+                  col,
+                  message: 'Namespace import of safe-file.ts outside hostRawFsMutatorAllowlist is forbidden (exposes raw FS mutators)',
+                })
+              }
+            } else if (bindings !== undefined && ts.isNamedImports(bindings)) {
+              for (const el of bindings.elements) {
+                if (el.isTypeOnly) continue
+                const imported = (el.propertyName ?? el.name).text
+                if (HOST_RAW_FS_MUTATORS.has(imported)) {
+                  if (isAllowlistedMutator) {
+                    seamState?.usedHostRawFsMutators.add(relFile)
+                  } else {
+                    const { line, col } = lineOf(sf, el)
+                    violations.push({
+                      rule: 'R5:host-direct-fs',
+                      file: relFile,
+                      line,
+                      col,
+                      message: `Raw FS mutator \`${imported}\` from safe-file.ts is restricted to hostRawFsMutatorAllowlist`,
+                    })
+                  }
+                }
+              }
             }
+          }
+        } else if (ts.isExportDeclaration(node)) {
+          if (!node.isTypeOnly) {
+            const clause = node.exportClause
+            if (clause === undefined || ts.isNamespaceExport(clause)) {
+              if (isAllowlistedMutator) {
+                seamState?.usedHostRawFsMutators.add(relFile)
+              } else {
+                const { line, col } = lineOf(sf, node)
+                violations.push({
+                  rule: 'R5:host-direct-fs',
+                  file: relFile,
+                  line,
+                  col,
+                  message: 'Re-exporting all of safe-file.ts outside hostRawFsMutatorAllowlist is forbidden (exposes raw FS mutators)',
+                })
+              }
+            } else {
+              for (const el of clause.elements) {
+                if (el.isTypeOnly) continue
+                const exported = (el.propertyName ?? el.name).text
+                if (HOST_RAW_FS_MUTATORS.has(exported)) {
+                  if (isAllowlistedMutator) {
+                    seamState?.usedHostRawFsMutators.add(relFile)
+                  } else {
+                    const { line, col } = lineOf(sf, el)
+                    violations.push({
+                      rule: 'R5:host-direct-fs',
+                      file: relFile,
+                      line,
+                      col,
+                      message: `Re-exporting raw FS mutator \`${exported}\` from safe-file.ts is restricted to hostRawFsMutatorAllowlist`,
+                    })
+                  }
+                }
+              }
+            }
+          }
+        } else if (ts.isCallExpression(node)) {
+          if (isAllowlistedMutator) {
+            seamState?.usedHostRawFsMutators.add(relFile)
+          } else {
+            const { line, col } = lineOf(sf, node)
+            violations.push({
+              rule: 'R5:host-direct-fs',
+              file: relFile,
+              line,
+              col,
+              message: 'Dynamic import/require of safe-file.ts outside hostRawFsMutatorAllowlist is forbidden (exposes raw FS mutators)',
+            })
           }
         }
       }
@@ -1923,6 +1977,8 @@ function pruneStaticAuditBaselinesFile(
   absPath: string,
   srcEscapeCounts: SrcEscapeCounts,
   testEscapeCounts: TestEscapeCounts | undefined,
+  seamState: SeamState | undefined,
+  pruneAllowlists: boolean,
 ): void {
   if (!existsSync(absPath)) return
   const raw = JSON.parse(readFileSync(absPath, 'utf8')) as StaticAuditBaselines & { _comment?: unknown }
@@ -1940,6 +1996,12 @@ function pruneStaticAuditBaselinesFile(
     if (raw.testAsUnknownAs !== undefined) {
       updated.testAsUnknownAs = tightenNumericBaselineMap(raw.testAsUnknownAs, testEscapeCounts.asUnknownAs)
     }
+  }
+  if (pruneAllowlists && raw.hostDirectFsAllowlist !== undefined && seamState !== undefined) {
+    updated.hostDirectFsAllowlist = raw.hostDirectFsAllowlist.filter(f => seamState.usedHostDirectFs.has(f))
+  }
+  if (pruneAllowlists && raw.hostRawFsMutatorAllowlist !== undefined && seamState !== undefined) {
+    updated.hostRawFsMutatorAllowlist = raw.hostRawFsMutatorAllowlist.filter(f => seamState.usedHostRawFsMutators.has(f))
   }
   writeFileSync(absPath, `${JSON.stringify(updated, null, 2)}\n`, 'utf8')
 }
@@ -1960,6 +2022,9 @@ export function runStaticAudit(root: string, options: StaticAuditOptions = {}): 
       : undefined)
   const seamState: SeamState | undefined = baselines === undefined ? undefined : {
     hostDirectFsAllowlist: Array.isArray(baselines.hostDirectFsAllowlist) ? new Set(baselines.hostDirectFsAllowlist) : undefined,
+    hostRawFsMutatorAllowlist: new Set(Array.isArray(baselines.hostRawFsMutatorAllowlist) ? baselines.hostRawFsMutatorAllowlist : []),
+    usedHostDirectFs: new Set(),
+    usedHostRawFsMutators: new Set(),
     frozenHeaderReadAllowlist: baselines.frozenHeaderReadAllowlist,
     clientRawSlotRegisterAllowlist: baselines.clientRawSlotRegisterAllowlist,
     clientTopLevelCollectionAllowlist: baselines.clientTopLevelCollectionAllowlist,
@@ -2088,6 +2153,18 @@ export function runStaticAudit(root: string, options: StaticAuditOptions = {}): 
       collectMapSurplus('testAsNever', baselines.testAsNever, testEscapeCounts.asNever, baselineSurplus)
       collectMapSurplus('testAsUnknownAs', baselines.testAsUnknownAs, testEscapeCounts.asUnknownAs, baselineSurplus)
     }
+    if (seamState !== undefined && options.programs === undefined) {
+      for (const file of baselines.hostDirectFsAllowlist ?? []) {
+        if (!seamState.usedHostDirectFs.has(file)) {
+          baselineSurplus.push({ metric: 'hostDirectFsAllowlist', file, baseline: 1, actual: 0 })
+        }
+      }
+      for (const file of baselines.hostRawFsMutatorAllowlist ?? []) {
+        if (!seamState.usedHostRawFsMutators.has(file)) {
+          baselineSurplus.push({ metric: 'hostRawFsMutatorAllowlist', file, baseline: 1, actual: 0 })
+        }
+      }
+    }
     baselineSurplus.sort((a, b) => a.metric.localeCompare(b.metric) || a.file.localeCompare(b.file))
   }
 
@@ -2095,7 +2172,7 @@ export function runStaticAudit(root: string, options: StaticAuditOptions = {}): 
     v => v.rule === 'R3:src-type-escape-ratchet' || v.rule === 'R3:test-type-escape-ratchet' || v.rule === 'R3:no-type-escape',
   )
   if (options.pruneBaselines === true && baselineSurplus.length > 0 && !hasRatchetOverflow) {
-    pruneStaticAuditBaselinesFile(resolvedBaselinesPath, srcEscapeCounts, testEscapeCounts)
+    pruneStaticAuditBaselinesFile(resolvedBaselinesPath, srcEscapeCounts, testEscapeCounts, seamState, options.programs === undefined)
   }
   if (options.failOnBaselineSurplus === true) {
     for (const entry of baselineSurplus) {

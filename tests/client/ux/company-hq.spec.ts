@@ -5168,4 +5168,112 @@ describe('BUG-864：Bucket 3 路由到 self 席位', () => {
       host.remove()
     }
   })
+
+  // 负例留证 2026-12-23：L1 盲审 Blocker 3 —— 桶动作在途时 duty-correct-toggle 与 request-signoff 必须 disabled，防止清掉 busy 态与新草稿。
+  it('bucket RPC 在途时 duty-correct-toggle 与 request-signoff 按钮保持禁用且不覆盖 busy 状态', async () => {
+    const hqStore = createHqSectionStore()
+    hqStore.select('overview')
+    const viewerSeatsStore = createViewerSeatsStore()
+    expect(viewerSeatsStore.applyText(JSON.stringify({
+      enabled: true,
+      self: 'ceo',
+      seats: {
+        ceo: { mode: 'local' },
+        cfo: { mode: 'remote', node: 'cfo-1', url: 'http://127.0.0.1:4101' },
+      },
+    }))).toBe(true)
+    let resolveRpc: (value: { ok: true; text: string }) => void = () => {}
+    const run = vi.fn(() => new Promise<{ ok: true; text: string }>((resolve) => { resolveRpc = resolve }))
+    const inboxJson = JSON.stringify({
+      v: 1,
+      lastNoticeSeq: 1,
+      dutyAnswered: [
+        {
+          consultId: 'c-busy',
+          dutySessionId: 'duty-cfo-g1',
+          fromSeat: 'cfo',
+          threadKey: 't-busy',
+          promptSummary: 'Q',
+          replySummary: 'A',
+          status: 'tier1-answered',
+          updatedAt: '2026-12-23T00:00:00.000Z',
+        },
+      ],
+      suggestions: [
+        {
+          hubMessageId: 'm-busy',
+          suggestionId: 'sg-busy',
+          fromSeat: 'cfo',
+          expectation: 'Rule',
+          body: 'B',
+          chairmanPinned: false,
+          localRecordId: 'rec-busy',
+          status: 'open',
+          createdAt: '2026-12-23T00:00:00.000Z',
+        },
+      ],
+      outboundSuggestions: [],
+      signoffRequests: [],
+      corrections: [],
+    })
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    const render = () => act(async () => {
+      root.render(createElement(CompanyHqPage, hqPageProps({
+        t: makeT(zh),
+        useHqSection: <S>(sel: (v: HqSection) => S) => sel(hqStore.store.getSnapshot()),
+        useCultivationRole: (sel: (v: string | null) => unknown) => sel(hqStore.cultivationRole.getSnapshot()),
+        selectCultivationRole: (next: Parameters<typeof hqStore.selectCultivationRole>[0]) => { hqStore.selectCultivationRole(next) },
+        useAttentionItems: <S>(sel: (v: readonly unknown[]) => S) => sel([]),
+        selectSection: (s: HqSection) => { hqStore.select(s) },
+        returnToChat: vi.fn(), openSession: vi.fn(),
+        useSessions: <S>(sel: (v: { byId: Record<string, unknown>; projectionsBySession: Record<string, unknown> }) => S) => sel({
+          byId: { 's-ceo': { id: 's-ceo', cwd: '/ws', blank: false, retainedBy: { mainView: 1 }, projectionValues: { agentPreset: 'ceo' } } },
+          projectionsBySession: {},
+        }),
+        sessions: { retain: vi.fn(), create: vi.fn() },
+        cultivationFiles: emptyCultivationFiles(),
+        cultivationActions: () => ({ run }),
+        followEvents: async function* () {},
+        readLedger: vi.fn(async () => ({ ok: true as const, eof: true, text: '' })),
+        readCatalog: vi.fn(async () => ({ ok: true as const, eof: true, text: '' })),
+        readWorkspaceFile: vi.fn(async (_sid: SessionId, rel: string) => (
+          rel.endsWith('collaboration-inbox.json')
+            ? { ok: true as const, eof: true, text: inboxJson }
+            : { ok: false as const, reason: 'missing' }
+        )),
+        contextSources: vi.fn(emptyContextSources),
+        openContext: vi.fn(async () => ({ ok: true as const })),
+        openFinal: vi.fn(), startupStore: createStartupStore(),
+        loadStartup: vi.fn(async () => {}), saveStartup: vi.fn(async () => ({ ok: true as const })),
+        resetStartup: vi.fn(async () => ({ ok: true as const })),
+        viewerSeatsStore,
+        renderSlot: () => null,
+        SessionProvider: passthroughSessionProvider,
+      })))
+    })
+    try {
+      await render()
+      await act(async () => { await new Promise(resolve => setTimeout(resolve, 10)) })
+      const adoptBtn = host.querySelector('[data-hq-suggestion-adopt="rec-busy"]') as HTMLButtonElement
+      const correctToggle = host.querySelector('[data-hq-duty-correct-toggle="c-busy"]') as HTMLButtonElement
+      expect(adoptBtn).not.toBeNull()
+      expect(correctToggle).not.toBeNull()
+      await act(async () => { adoptBtn.click() })
+      expect(correctToggle.disabled).toBe(true)
+
+      hqStore.select('cultivation')
+      await render()
+      const signoffBtn = host.querySelector('[data-hq-request-signoff="cfo"]') as HTMLButtonElement
+      expect(signoffBtn).not.toBeNull()
+      expect(signoffBtn.disabled).toBe(true)
+
+      await act(async () => { resolveRpc({ ok: true, text: 'ok' }); await Promise.resolve() })
+      expect(signoffBtn.disabled).toBe(false)
+    } finally {
+      await act(async () => { root.unmount() })
+      host.remove()
+    }
+  })
 })

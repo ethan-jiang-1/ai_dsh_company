@@ -522,23 +522,40 @@ export function writeHostAtomic(
   options?: {
     readonly ensureParentDir?: boolean
     readonly onCleanupError?: (error: unknown, tempPath: string) => void
+    readonly ops?: {
+      readonly writeFileSync?: typeof writeFileSync
+      readonly renameSync?: typeof renameSync
+      readonly unlinkSync?: typeof unlinkSync
+    }
   },
 ): void {
   if (options?.ensureParentDir === true) {
     mkdirSync(dirname(path), { recursive: true })
   }
+  const write = options?.ops?.writeFileSync ?? writeFileSync
+  const rename = options?.ops?.renameSync ?? renameSync
+  const unlink = options?.ops?.unlinkSync ?? unlinkSync
   const temporary = `${path}.${String(process.pid)}.${String(Date.now())}.${randomUUID()}.tmp`
   try {
-    writeFileSync(temporary, data, { flag: 'wx' })
-    renameSync(temporary, path)
+    write(temporary, data, { flag: 'wx' })
+    rename(temporary, path)
   } catch (error) {
     try {
-      unlinkSync(temporary)
+      unlink(temporary)
     } catch (unlinkError) {
       if (!isMissingPathError(unlinkError)) {
-        options?.onCleanupError?.(unlinkError, temporary)
-        if (error instanceof Error) {
-          Object.assign(error, { cleanupError: unlinkError })
+        try {
+          options?.onCleanupError?.(unlinkError, temporary)
+        } catch (callbackError) {
+          // intentional-fallback: cleanup callback failure must never mask the primary write/rename error
+          void callbackError
+        }
+        if (error instanceof Error && Object.isExtensible(error)) {
+          const desc = Object.getOwnPropertyDescriptor(error, 'cleanupError')
+          const canAssign = desc !== undefined ? desc.writable === true : true
+          if (canAssign) {
+            Object.assign(error, { cleanupError: unlinkError })
+          }
         }
       }
     }

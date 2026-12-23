@@ -269,6 +269,14 @@ export const CARRIERS: CarrierEntry[] = [
     companyRoot: true,
     coveredBy: 'company-root-safety',
   },
+  {
+    id: 'companyNode.hubDocs',
+    module: 'packages/company-pack/src/host/company-node/hub-docs.ts',
+    symbol: 'writeTextInside',
+    kind: 'writer',
+    companyRoot: true,
+    coveredBy: 'company-root-safety',
+  },
 ]
 
 /** 不写 workspace 公司盘的载体；`reason` 是豁免的唯一凭据。 */

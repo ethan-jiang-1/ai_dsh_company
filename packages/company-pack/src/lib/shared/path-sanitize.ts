@@ -45,9 +45,11 @@ const REDACT_STOP_CLASS = `${STOP_CLASS};\\uff1b<>`
 const HOST_ROOTS = '(?:Users|home|root|Volumes|private\\/(?:tmp|var)|tmp|var\\/(?:folders|tmp)|etc)'
 const URL_SHIELD = '(https?:\\/\\/[^\\s\'"()\\uff08\\uff09<>]+)'
 
-const ANCHOR_QUOTED_COMPANY_RE = /(['"])\/[^'"\n]*\/\.dsh-company\//g
+import { RUN_BUNDLE_DIR, RUN_BUNDLE_DIR_RE } from './run-bundle-paths.ts'
+
+const ANCHOR_QUOTED_COMPANY_RE = new RegExp(`(['"])\\/[^'"\\n]*\\/${RUN_BUNDLE_DIR_RE}\\/`, 'g')
 const ANCHOR_POSIX_COMPANY_RE = new RegExp(
-  `${URL_SHIELD}|\\/[^${STOP_CLASS}]*\\/\\.dsh-company\\/`,
+  `${URL_SHIELD}|\\/[^${STOP_CLASS}]*\\/${RUN_BUNDLE_DIR_RE}\\/`,
   'g',
 )
 const ANCHOR_QUOTED_METHODS_RE = /(['"])\/[^'"\n]*\/company\/methods\//g
@@ -56,7 +58,7 @@ const ANCHOR_POSIX_METHODS_RE = new RegExp(
   'g',
 )
 const ANCHOR_WIN_COMPANY_RE = new RegExp(
-  `[A-Za-z]:\\\\[^${STOP_CLASS}]*\\\\\\.dsh-company\\\\([^${STOP_CLASS}]*)`,
+  `[A-Za-z]:\\\\[^${STOP_CLASS}]*\\\\${RUN_BUNDLE_DIR_RE}\\\\([^${STOP_CLASS}]*)`,
   'g',
 )
 const ANCHOR_WIN_METHODS_RE = new RegExp(
@@ -82,11 +84,11 @@ const WIN_HOST_PATH_RE = new RegExp(
  */
 export function sanitizeHostPath(text: string): string {
   return text
-    .replace(ANCHOR_QUOTED_COMPANY_RE, (_m, quote: string) => `${quote}.dsh-company/`)
-    .replace(ANCHOR_POSIX_COMPANY_RE, (_m, url: string | undefined) => (url !== undefined ? url : '.dsh-company/'))
+    .replace(ANCHOR_QUOTED_COMPANY_RE, (_m, quote: string) => `${quote}${RUN_BUNDLE_DIR}/`)
+    .replace(ANCHOR_POSIX_COMPANY_RE, (_m, url: string | undefined) => (url !== undefined ? url : `${RUN_BUNDLE_DIR}/`))
     .replace(ANCHOR_QUOTED_METHODS_RE, (_m, quote: string) => `${quote}company/methods/`)
     .replace(ANCHOR_POSIX_METHODS_RE, (_m, url: string | undefined) => (url !== undefined ? url : 'company/methods/'))
-    .replace(ANCHOR_WIN_COMPANY_RE, (_m, tail: string) => `.dsh-company/${tail.replaceAll('\\', '/')}`)
+    .replace(ANCHOR_WIN_COMPANY_RE, (_m, tail: string) => `${RUN_BUNDLE_DIR}/${tail.replaceAll('\\', '/')}`)
     .replace(ANCHOR_WIN_METHODS_RE, (_m, tail: string) => `company/methods/${tail.replaceAll('\\', '/')}`)
     .replace(QUOTED_HOST_PATH_RE, (_m, url: string | undefined, quote: string | undefined) => (
       url !== undefined ? url : `${quote ?? ''}<host-path>${quote ?? ''}`

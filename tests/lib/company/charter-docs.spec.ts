@@ -184,5 +184,15 @@ describe('charter-docs · 公司底牌、红线摘要与跨工作区未决计数
     expect(parseCompanyCharter('# 普通说明\n样例：见下文说明\n')).toBeNull()
     expect(parseCompanyCharter('```md\n公司名: 代码块内\n```\n> 公司名: 注释内\n')).toBeNull()
     expect(parseCompanyCharter('---\nignored line\nunknownKey: x\n---\n')).toBeNull()
+
+    // 负例留证 2026-12-23：L1 盲审 Blocker 4 —— 嵌套键/block scalar 不覆写顶层，未闭合 frontmatter 拒收。
+    expect(parseCompanyCharter('---\ncompany: "Real Corp"\nmetadata:\n  company: "Spoofed"\nnotes: |\n  company: Fake\n---\n')).toEqual({
+      company: 'Real Corp',
+      productName: '',
+      productType: '',
+      timeZone: '',
+      isSample: false,
+    })
+    expect(parseCompanyCharter('---\ncompany: Broken Corp\nbody\n')).toBeNull()
   })
 })

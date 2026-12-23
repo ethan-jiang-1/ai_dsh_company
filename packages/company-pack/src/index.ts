@@ -5,7 +5,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-user-approval'
 import type {} from '@deepseek-ai/dsh-api-session-controller/types'
 import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
-import { existsSync, readFileSync } from 'node:fs'
+import { pathExists, readHostTextStrict } from './host/fs/safe-file.ts'
 import { isAbsolute, join, relative } from 'node:path'
 import { registerSignoffTool } from './host/commands/signoff-tool.ts'
 import { registerVerdictHashTool } from './host/commands/verdict-hash-tool.ts'
@@ -466,10 +466,10 @@ export async function apply(ctx: Context, config: HostConfig = {}): Promise<void
         inject.call(ctx, ['workspaceRegistry'], (scoped) => {
           const registry = (scoped as { readonly workspaceRegistry?: WorkspaceRegistryLike }).workspaceRegistry
           if (registry !== undefined) {
-            report(staleWorkspacePathsFromRegistry(registry, existsSync))
+            report(staleWorkspacePathsFromRegistry(registry, pathExists))
             for (const entry of registry.list()) {
               const entryPath = entryPathOf(entry)
-              if (entryPath !== '' && existsSync(entryPath)) {
+              if (entryPath !== '' && pathExists(entryPath)) {
                 void syncSecondaryCompanyWorkspace(entryPath)
               }
             }
@@ -477,7 +477,7 @@ export async function apply(ctx: Context, config: HostConfig = {}): Promise<void
         })
       } else {
         const registryPath = join(runtime.dshHome, 'storages/workspace.json')
-        if (existsSync(registryPath)) report(staleWorkspacePaths(JSON.parse(readFileSync(registryPath, 'utf8')), existsSync))
+        if (pathExists(registryPath)) report(staleWorkspacePaths(JSON.parse(readHostTextStrict(registryPath)), pathExists))
       }
     }
   } catch (error) {
@@ -571,7 +571,7 @@ async function initializeCatalog(
   exportNow: (ledger?: ExportLedgerSource) => void,
 ): Promise<void> {
   const store = await storePromise
-  if (!existsSync(workspace)) return
+  if (!pathExists(workspace)) return
   const catalogState = readCatalogState(workspace)
   if (catalogState.status === 'corrupt' || catalogState.status === 'unsupported') {
     logHost(ctx, 'warn', `company-pack：成品目录 ${catalogState.status === 'unsupported' ? `schema ${String(catalogState.schema)} 高于本包支持` : `损坏（${catalogState.error}）`}；`

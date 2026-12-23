@@ -209,6 +209,19 @@
     "packages/company-pack/src/host/logging/rotating-log.ts",
     "packages/company-pack/src/host/startup/startup-watch.ts"
   ],
+  "hostRawFsMutatorAllowlist": [
+    "packages/company-pack/src/host/cultivation/cultivation-storage.ts",
+    "packages/company-pack/src/host/cultivation/revoke-journal.ts",
+    "packages/company-pack/src/host/hub/hub-store.ts",
+    "packages/company-pack/src/host/ledger/catalog.ts",
+    "packages/company-pack/src/host/ledger/governance-export.ts",
+    "packages/company-pack/src/host/ledger/presented-domain.ts",
+    "packages/company-pack/src/host/run-bundle/bootstrap.ts",
+    "packages/company-pack/src/host/run-bundle/bundle-manifest.ts",
+    "packages/company-pack/src/host/run-bundle/company-root.ts",
+    "packages/company-pack/src/host/run-bundle/lease.ts",
+    "packages/company-pack/src/host/workspace/workspace-resolution.ts"
+  ],
   "frozenHeaderReadAllowlist": {},
   "clientRawSlotRegisterAllowlist": {},
   "clientTopLevelCollectionAllowlist": {

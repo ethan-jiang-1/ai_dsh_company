@@ -89,8 +89,10 @@ export function splitFrontmatter(text: string): CoreFrontmatterSplit {
   return { present: false, unclosed: true, block: '', afterClosingFence: '', body: text }
 }
 
+const BLOCK_SCALAR_INDICATOR_RE = /^[|>][+-]?\d*(?:\s+#.*)?$/
+
 /**
- * Parse top-level `key: value` frontmatter scalars via `splitFrontmatter` + `yamlScalarOrProblem`
+ * Parse top-level column-0 `key: value` frontmatter scalars via `splitFrontmatter` + `yamlScalarOrProblem`
  * (browser-safe, zero runtime deps, returns `ReadonlyMap` to prevent prototype collisions).
  */
 export function parseFrontmatterScalars(
@@ -103,11 +105,14 @@ export function parseFrontmatterScalars(
   }
   const fields = new Map<string, string>()
   const strict = options?.strictScalar === true
-  for (const line of split.block.split('\n')) {
-    const match = /^([A-Za-z][\w-]*):\s*(.*)$/.exec(line.trim())
+  for (const rawLine of split.block.split(/\r?\n/)) {
+    // Only column-0 top-level mapping keys; indented nested keys and block-scalar bodies are ignored.
+    const match = /^([A-Za-z][\w-]*):(?:[ \t]+(.*)|[ \t]*)$/.exec(rawLine)
     if (match === null) continue
     const key = match[1] ?? ''
-    const read = yamlScalarOrProblem(match[2] ?? '')
+    const rawVal = match[2] ?? ''
+    if (BLOCK_SCALAR_INDICATOR_RE.test(rawVal.trim())) continue
+    const read = yamlScalarOrProblem(rawVal)
     if (read.problem !== null) {
       if (strict) return { present: true, unclosed: false, invalid: true, fields }
       continue

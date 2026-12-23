@@ -1373,13 +1373,45 @@ describe('BUG-867：R5 模板 API 路径与动态 fs import', () => {
   })
 
   it('R5:host-direct-fs blocks raw safe-file.ts FS mutators and namespace imports outside audited storage kernels', () => {
-    const baselines = { hostDirectFsAllowlist: ['packages/company-pack/src/host/fs/safe-file.ts'], frozenHeaderReadAllowlist: {} }
+    const baselines = {
+      hostDirectFsAllowlist: ['packages/company-pack/src/host/fs/safe-file.ts'],
+      hostRawFsMutatorAllowlist: [],
+      frozenHeaderReadAllowlist: {},
+    }
     const badMutator = runVirtual(
       'packages/company-pack/src/host/commands/bad-mutator.ts',
       "import { removeHostPath, writeFileExclusive } from '../fs/safe-file.ts'\nexport function run() { writeFileExclusive('a', 'b'); removeHostPath('a') }",
       { baselines },
     )
     expect(badMutator.violations.filter(v => v.rule === 'R5:host-direct-fs')).toHaveLength(2)
+
+    const badLocalText = runVirtual(
+      'packages/company-pack/src/host/commands/evil-write.ts',
+      "import { writeHostLocalText } from '../fs/safe-file.ts'\nexport const run = () => writeHostLocalText('a', 'b')",
+      { baselines },
+    )
+    expect(badLocalText.violations.filter(v => v.rule === 'R5:host-direct-fs')).toHaveLength(1)
+
+    const badReexport = runVirtual(
+      'packages/company-pack/src/host/commands/reexport-mutator.ts',
+      "export { removeHostPath, writeHostAtomic } from '../fs/safe-file.ts'\nexport * from '../fs/safe-file.ts'",
+      { baselines },
+    )
+    expect(badReexport.violations.filter(v => v.rule === 'R5:host-direct-fs')).toHaveLength(3)
+
+    const badDynSafeFile = runVirtual(
+      'packages/company-pack/src/host/commands/dyn-safe-file.ts',
+      "export async function run() { return import('../fs/safe-file.ts') }",
+      { baselines },
+    )
+    expect(badDynSafeFile.violations.filter(v => v.rule === 'R5:host-direct-fs')).toHaveLength(1)
+
+    const badIndexMutator = runVirtual(
+      'packages/company-pack/src/index.ts',
+      "import { removeHostPath } from './host/fs/safe-file.ts'\nimport { readFileSync } from 'node:fs'\nexport const run = () => [removeHostPath('a'), readFileSync('b', 'utf8')]",
+      { baselines },
+    )
+    expect(badIndexMutator.violations.filter(v => v.rule === 'R5:host-direct-fs')).toHaveLength(2)
 
     const badNs = runVirtual(
       'packages/company-pack/src/host/commands/bad-ns.ts',
@@ -1394,6 +1426,13 @@ describe('BUG-867：R5 模板 API 路径与动态 fs import', () => {
       { baselines },
     )
     expect(goodRead.violations.filter(v => v.rule === 'R5:host-direct-fs')).toHaveLength(0)
+
+    const goodIndexRead = runVirtual(
+      'packages/company-pack/src/index.ts',
+      "import { pathExists, readHostTextStrict } from './host/fs/safe-file.ts'\nexport const check = (p: string) => pathExists(p) ? readHostTextStrict(p) : ''",
+      { baselines },
+    )
+    expect(goodIndexRead.violations.filter(v => v.rule === 'R5:host-direct-fs')).toHaveLength(0)
   })
 })
 

@@ -37,9 +37,10 @@ const STATIC_AUDIT_CEILINGS = {
   clientRawSlotRegisterAllowlist: 0,
   clientTopLevelCollectionAllowlist: 3,
 } as const
-/** 清单型 metric：数组长度上限（host 裸 fs 白名单按条登记）。 */
+/** 清单型 metric：数组长度上限（host 裸 fs 白名单与 safe-file 原生写原语白名单按条登记）。 */
 const STATIC_AUDIT_LIST_CEILINGS = {
   hostDirectFsAllowlist: 3,
+  hostRawFsMutatorAllowlist: 11,
 } as const
 const UNKNOWN_CAST_CEILING = 220
 const COVERAGE_EXEMPTION_CEILING = 4

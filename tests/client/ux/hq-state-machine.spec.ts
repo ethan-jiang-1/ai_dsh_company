@@ -11,6 +11,7 @@ import {
   beginRevokeRule,
   beginVerifyRule,
   charterForScope,
+  clearCompletedBucketAction,
   isRulesActionBusy,
   resetActionState,
   setBucketActionBusy,
@@ -121,5 +122,14 @@ describe('HQ discriminated-union state machines', () => {
     draftState = setBucketActionBusy(draftState, 'adopt:x', false)
     expect(activeBucketBusyKey(draftState)).toBeNull()
     expect(draftState).toEqual({ kind: 'correcting', consultId: 'c-9', draft: 'keep my draft', busy: false, unrelatedBusyKey: undefined })
+
+    // clearCompletedBucketAction only resets the matching completed action and preserves newer unrelated drafts
+    expect(clearCompletedBucketAction(beginCorrectConsult('c-1', 'old'), { kind: 'correcting', consultId: 'c-1' })).toEqual({ kind: 'idle' })
+    const newer = beginRequestSignoff('cfo')
+    expect(clearCompletedBucketAction(newer, { kind: 'correcting', consultId: 'c-1' })).toEqual(newer)
+    expect(clearCompletedBucketAction(beginRejectSuggestion('s-1', 'no'), { kind: 'rejecting', suggestionId: 's-1' })).toEqual({ kind: 'idle' })
+    expect(clearCompletedBucketAction(newer, { kind: 'rejecting', suggestionId: 's-1' })).toEqual(newer)
+    expect(clearCompletedBucketAction(newer, { kind: 'requesting-signoff', role: 'cfo' })).toEqual({ kind: 'idle' })
+    expect(clearCompletedBucketAction(newer, { kind: 'requesting-signoff', role: 'ceo' })).toEqual(newer)
   })
 })

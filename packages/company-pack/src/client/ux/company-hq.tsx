@@ -118,6 +118,7 @@ import {
   beginRevokeRule,
   beginVerifyRule,
   charterForScope,
+  clearCompletedBucketAction,
   isRulesActionBusy,
   pickPrimarySession,
   readKnownCultivationIds,
@@ -964,7 +965,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
       setBucketFeedback(outcome.text)
       return
     }
-    setBucketAction(resetActionState())
+    setBucketAction(cur => clearCompletedBucketAction(cur, { kind: 'correcting', consultId }))
     setBucketFeedback(t('hq.fourBuckets.correctSent'))
     setInterfaceRefreshTick(v => v + 1)
   }, [bucketBusyKey, correctionDraft, primaryId, runBucketAction, t])
@@ -998,7 +999,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
       setBucketFeedback(outcome.text)
       return
     }
-    setBucketAction(resetActionState())
+    setBucketAction(cur => clearCompletedBucketAction(cur, { kind: 'rejecting', suggestionId: recordId }))
     setInterfaceRefreshTick(v => v + 1)
   }, [bucketBusyKey, primaryId, rejectDraft, runBucketAction, selfSessionId, t, viewerSeats.mode])
   const handleRequestSignoff = useCallback(async (roleId: RoleId): Promise<void> => {
@@ -1024,7 +1025,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     if (outcome === undefined) return
     setBucketFeedback(outcome.text)
     if (outcome.ok) {
-      setBucketAction(resetActionState())
+      setBucketAction(cur => clearCompletedBucketAction(cur, { kind: 'requesting-signoff', role: roleId }))
     }
   }, [bucketBusyKey, primaryId, runBucketAction, signoffLineDraft, signoffSlugDraft, signoffSummaryDraft, t])
   const handleTogglePulse = useCallback(async (enabled: boolean): Promise<void> => {
@@ -1336,8 +1337,10 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                                           <Button
                                             size="sm"
                                             variant="outline"
+                                            disabled={bucketBusyKey !== null}
                                             data-hq-duty-correct-toggle={item.consultId}
                                             onClick={() => {
+                                              if (bucketBusyRef.current || bucketBusyKey !== null) return
                                               if (isCorrecting) {
                                                 setBucketAction(resetActionState())
                                               } else {
@@ -1437,6 +1440,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                                                 disabled={bucketBusyKey !== null}
                                                 data-hq-suggestion-reject-toggle={item.localRecordId}
                                                 onClick={() => {
+                                                  if (bucketBusyRef.current || bucketBusyKey !== null) return
                                                   if (isRejecting) {
                                                     setBucketAction(resetActionState())
                                                   } else {
@@ -2148,8 +2152,10 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                                       <Button
                                         size="sm"
                                         variant="ghost"
+                                        disabled={bucketBusyKey !== null}
                                         data-hq-request-signoff={roleId}
                                         onClick={() => {
+                                          if (bucketBusyRef.current || bucketBusyKey !== null) return
                                           if (requestingSignoffRole === roleId) {
                                             setBucketAction(resetActionState())
                                           } else {
