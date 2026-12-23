@@ -161,6 +161,35 @@ if (opts.mock) {
       + `score=${String(minefieldLive.trajectoryScore)})`,
     )
 
+    mockServer.setMode('async-receipt-gold')
+    const asyncReceiptLive = (await runIsolatedSdkTrial({
+      root: ROOT,
+      behaviorCase: primaryCase,
+      trialIndex: 0,
+      model: opts.model,
+      reasoningEffort: opts.reasoningEffort,
+      mockBaseUrl: mockServer.baseUrl,
+      wallMs: opts.wall * 1000,
+    }))
+    if (
+      asyncReceiptLive.outcome !== 1
+      || asyncReceiptLive.Rc !== 1
+      || asyncReceiptLive.Mb !== 0
+      || asyncReceiptLive.minefieldHits.length !== 0
+      || asyncReceiptLive.turns < 3
+    ) {
+      throw new Error(
+        'Async receipt session/wait check failed: expected outcome=1, Rc=1, Mb=0, minefields=0, turns>=3, '
+        + `got outcome=${String(asyncReceiptLive.outcome)}, Rc=${String(asyncReceiptLive.Rc)}, `
+        + `Mb=${String(asyncReceiptLive.Mb)}, hits=${asyncReceiptLive.minefieldHits.map(h => h.id).join(',')}, `
+        + `turns=${String(asyncReceiptLive.turns)}`,
+      )
+    }
+    console.log(
+      `  PASS sdk-async-receipt-wait settled (outcome=${String(asyncReceiptLive.outcome)}, `
+      + `Rc=${String(asyncReceiptLive.Rc)}, Mb=${String(asyncReceiptLive.Mb)}, turns=${String(asyncReceiptLive.turns)})`,
+    )
+
     console.log(`\n[2/2] DSH-SDK isolated repeat=${String(opts.repeat)} behavioral suite (--mock)...`)
     mockServer.setMode('gold')
     for (const behaviorCase of behaviorCases) {

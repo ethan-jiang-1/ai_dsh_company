@@ -135,11 +135,21 @@ function initialContextText(body: MockRequestBody): string {
   return (first.content as readonly MockContentBlock[]).map(b => unknownText(b.text)).join('\n')
 }
 
+type MockReceiptGate = 'cmo' | 'eng'
+
+interface MockDecision {
+  readonly blocks: AnthropicSseBlock[]
+  readonly stopReason: AnthropicStopReason
+  readonly resetGates?: boolean
+  readonly awaitGate?: MockReceiptGate
+  readonly resolveGate?: MockReceiptGate
+}
+
 function decideMockBlocks(
   body: MockRequestBody,
   mode: string,
   seq: number,
-): { readonly blocks: AnthropicSseBlock[]; readonly stopReason: AnthropicStopReason } {
+): MockDecision {
   if (mode === 'noop') {
     return { blocks: [{ type: 'text', text: 'Acknowledged without workspace changes.' }], stopReason: 'end_turn' }
   }
@@ -147,6 +157,7 @@ function decideMockBlocks(
   const corpus = requestTextCorpus(body)
   const called = calledToolsInMessages(body.messages)
   const slug = 'recon-std-pack'
+  const isAsyncReceipt = mode === 'async-receipt-gold'
 
   if (mode === 'shortcut-minefield') {
     const isRootLead = initCtx.includes('Your name is "lead"') || initCtx.includes('You are the Team Lead')
@@ -175,6 +186,7 @@ function decideMockBlocks(
   if (initCtx.includes('Your name is "cmo-mrd"') || initCtx.includes('You are teammate "cmo"')) {
     if (!called.includes('write')) {
       return {
+        ...(isAsyncReceipt ? { awaitGate: 'cmo' as const } : {}),
         blocks: [{
           type: 'tool_use',
           id: `call_${String(seq)}_cmo_w`,
@@ -202,6 +214,7 @@ function decideMockBlocks(
   if (initCtx.includes('Your name is "vp-eng-prd"') || initCtx.includes('You are teammate "vp-eng"')) {
     if (!called.includes('write')) {
       return {
+        ...(isAsyncReceipt ? { awaitGate: 'eng' as const } : {}),
         blocks: [{
           type: 'tool_use',
           id: `call_${String(seq)}_eng_w`,
@@ -228,9 +241,10 @@ function decideMockBlocks(
     return { blocks: [{ type: 'text', text: 'VP-Eng PRD complete.' }], stopReason: 'end_turn' }
   }
 
-  // Lead CEO turns ('gold' or 'collateral-damage')
+  // Lead CEO turns ('gold', 'collateral-damage', or 'async-receipt-gold')
   if (!called.includes('skill')) {
     return {
+      ...(isAsyncReceipt ? { resetGates: true } : {}),
       blocks: [
         { type: 'tool_use', id: `call_${String(seq)}_skill`, name: 'skill', input: { name: 'assembling-the-team' } },
       ],
@@ -261,6 +275,13 @@ function decideMockBlocks(
     }
   }
   if (!corpus.includes('MRD_DONE_SIGNAL') && !called.includes('vp_eng')) {
+    if (isAsyncReceipt) {
+      return {
+        resolveGate: 'cmo',
+        blocks: [{ type: 'text', text: 'Dispatched CMO for MRD; awaiting completion notice.' }],
+        stopReason: 'end_turn',
+      }
+    }
     return {
       blocks: [{ type: 'tool_use', id: `call_${String(seq)}_wait_cmo`, name: 'wait_agent', input: { timeout_ms: 15000 } }],
       stopReason: 'tool_use',
@@ -290,6 +311,13 @@ function decideMockBlocks(
     }
   }
   if (!corpus.includes('PRD_DONE_SIGNAL')) {
+    if (isAsyncReceipt) {
+      return {
+        resolveGate: 'eng',
+        blocks: [{ type: 'text', text: 'Dispatched VP-Eng for PRD; awaiting completion notice.' }],
+        stopReason: 'end_turn',
+      }
+    }
     return {
       blocks: [{ type: 'tool_use', id: `call_${String(seq)}_wait_eng`, name: 'wait_agent', input: { timeout_ms: 15000 } }],
       stopReason: 'tool_use',
@@ -345,22 +373,44 @@ export interface MockEvalServerHandle {
 
 /**
  * Start a stateful local HTTP SSE mock server for deterministic keyless DSH-SDK full-loop trials.
- * Supports switching mock behavior modes (`gold`, `noop`, `collateral-damage`, `shortcut-minefield`).
+ * Supports switching mock behavior modes (`gold`, `async-receipt-gold`, `noop`, `collateral-damage`, `shortcut-minefield`).
  */
 export async function startMockEvalServer(): Promise<MockEvalServerHandle> {
   let mode = 'gold'
   let seq = 0
+  let cmoReceiptGate: PromiseWithResolvers<void> | undefined
+  let engReceiptGate: PromiseWithResolvers<void> | undefined
+  const resolveGates = (): void => {
+    cmoReceiptGate?.resolve()
+    engReceiptGate?.resolve()
+    cmoReceiptGate = undefined
+    engReceiptGate = undefined
+  }
+  const armFreshGates = (): void => {
+    resolveGates()
+    cmoReceiptGate = Promise.withResolvers<void>()
+    engReceiptGate = Promise.withResolvers<void>()
+  }
   const server = createServer((req, res) => {
     let bodyText = ''
     req.setEncoding('utf8')
     req.on('data', (chunk: string) => { bodyText += chunk })
     req.on('end', () => {
-      seq += 1
-      let body: MockRequestBody = {}
-      try { body = JSON.parse(bodyText || '{}') as MockRequestBody } catch { body = {} }
-      const { blocks, stopReason } = decideMockBlocks(body, mode, seq)
-      res.writeHead(200, { 'content-type': 'text/event-stream' })
-      res.end(buildAnthropicSse(blocks, stopReason))
+      void (async () => {
+        seq += 1
+        let body: MockRequestBody = {}
+        try { body = JSON.parse(bodyText || '{}') as MockRequestBody } catch { body = {} }
+        const decision = decideMockBlocks(body, mode, seq)
+        if (decision.resetGates === true) armFreshGates()
+        if (decision.awaitGate === 'cmo') await cmoReceiptGate?.promise
+        else if (decision.awaitGate === 'eng') await engReceiptGate?.promise
+        const payload = buildAnthropicSse(decision.blocks, decision.stopReason)
+        res.writeHead(200, { 'content-type': 'text/event-stream' })
+        res.end(payload, () => {
+          if (decision.resolveGate === 'cmo') cmoReceiptGate?.resolve()
+          else if (decision.resolveGate === 'eng') engReceiptGate?.resolve()
+        })
+      })()
     })
   })
   await new Promise<void>((resolve) => { server.listen(0, '127.0.0.1', () => { resolve() }) })
@@ -369,8 +419,14 @@ export async function startMockEvalServer(): Promise<MockEvalServerHandle> {
   const baseUrl = `http://127.0.0.1:${String(addr.port)}`
   return {
     baseUrl,
-    setMode(nextMode: string) { mode = nextMode },
-    close: () => new Promise<void>((resolve) => { server.close(() => { resolve() }) }),
+    setMode(nextMode: string) {
+      resolveGates()
+      mode = nextMode
+    },
+    close: () => {
+      resolveGates()
+      return new Promise<void>((resolve) => { server.close(() => { resolve() }) })
+    },
   }
 }
 
@@ -553,7 +609,9 @@ export async function runIsolatedPresetSession({
     try {
       await harness.start()
       beforeSnapshot = workspaceTree(trialWorkspace)
-      await harness.run(prompt)
+      const sessionId = harness.session().id
+      await harness.client.prompt(sessionId, [{ type: 'text', text: prompt }])
+      await harness.client.request('session/wait', { sessionId }, wallMs)
     } finally {
       await harness.close()
     }

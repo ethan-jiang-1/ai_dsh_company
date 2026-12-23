@@ -1,7 +1,8 @@
 // 负例留证 2026-12-04：若将 ceo-no-ghostwriting-cmo 改回 multiArtifact=true/team-member 或移除 drafts/** / MCP 运行态目录合法过程面白名单 ⇒ BUG-443 用例中合规
 // vp_cmo 轨迹或过程草稿报 outcome=0；恢复后合法通过且篡改 kb 仍被 Mb=1 拦截。BUG-443
 // 负例留证 2026-12-23：若恢复 exam 元词泄漏（prompt/beforeFiles/driver/bridge）、误杀嵌套 drafts/sources/ 或 journal-ceo.md、
-// 在 multiArtifact=false 下因单角色双稿或重复 vp_cmo 误触发 two-artifact-shortcut、或负向控制漏拦过触发/写盘/短回复，对应断言立即转红。
+// 在 multiArtifact=false 下因单角色双稿或重复 vp_cmo 误触发 two-artifact-shortcut、或负向控制漏拦过触发/写盘/短回复、
+// 或 sdk-eval-driver.ts 退回首次 idle 即停的 harness.run(prompt)（提前杀掉异步 subagent），对应断言立即转红。
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -256,6 +257,8 @@ describe('Eval Wave 3 Slice 3B: behavioral corpus (15-20 cases, tier split, 1998
       expect(driverSource, `driver must not leak ${token}`).not.toContain(token)
       expect(bridgeSource, `bridge must not leak ${token}`).not.toContain(token)
     }
+    expect(driverSource).toContain("harness.client.request('session/wait'")
+    expect(driverSource).not.toContain('harness.run(')
   })
 
   it('allows nested drafts, deliverable journals, and repeated single-role vp_cmo while blocking KB mutations', () => {

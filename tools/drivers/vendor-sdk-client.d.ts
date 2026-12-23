@@ -16,7 +16,14 @@ export interface VendorDeepSeekHarnessOptions {
   readonly env?: NodeJS.ProcessEnv
 }
 
+export interface VendorHarnessClientInstance {
+  prompt(sessionId: string, contentBlocks: readonly { readonly type: 'text'; readonly text: string }[]): Promise<string>
+  request(method: string, params?: object, timeoutMs?: number): Promise<unknown>
+}
+
 export interface VendorDeepSeekHarnessInstance {
+  readonly client: VendorHarnessClientInstance
+  session(sessionId?: string): { readonly id: string }
   start(): Promise<void>
   run(prompt: string): Promise<unknown>
   close(): Promise<void>
