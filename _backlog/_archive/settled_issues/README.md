@@ -1,6 +1,6 @@
 # settled_issues/ · 已有结论的问题（L0 热池）
 
-从 [`../../issues/`](../../issues/README.md) 迁入；结论与下游去向写在卡片顶部的 `> **结论/去向**` 块。本页独占本目录 L0 活卡索引（共 63 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- <stem>`。归档总枢见 [`../README.md`](../README.md)。
+从 [`../../issues/`](../../issues/README.md) 迁入；结论与下游去向写在卡片顶部的 `> **结论/去向**` 块。本页独占本目录 L0 活卡索引（共 60 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- <stem>`。归档总枢见 [`../README.md`](../README.md)。
 
 ## L0 热池清单（按日期倒序）
 
@@ -66,10 +66,7 @@
 | 2026-11-29 | [2026-11-29-test-assets-wave2-client-slot-runtime](2026-11-29-test-assets-wave2-client-slot-runtime.md) | 已结 | 推敲：测试资产整备 Wave 2 — `tests/client/` 全面迁移 `SlotTestRuntime`、清零类名断言与补齐 HMR 守卫 |
 | 2026-11-29 | [2026-11-29-test-assets-wave1-probe-diet-and-speedup](2026-11-29-test-assets-wave1-probe-diet-and-speedup.md) | 已结 | 推敲：测试资产整备 Wave 1 — 僵尸探针瘦身、`pnpm test` 提速与车道活 Bug 修复 |
 | 2026-11-29 | [2026-11-29-eval-wave4-tool-diet-rule-metabolism-and-escape-ledger](2026-11-29-eval-wave4-tool-diet-rule-metabolism-and-escape-ledger.md) | 已结 | 推敲：Agent 评估与演化 Eval Wave 4 — 50+ 工具面保依赖瘦身、规则代谢与逃逸率闭环 |
-| 2026-11-29 | [2026-11-29-eval-wave3-behavioral-corpus-and-verifier-calibration](2026-11-29-eval-wave3-behavioral-corpus-and-verifier-calibration.md) | 已结 | 推敲：Agent 评估与演化 Eval Wave 3 — DSH Feedback Trace 回流、真实失败行为集与 `quality-loop-verifier` 校准 |
-| 2026-11-29 | [2026-11-29-eval-wave2-dsh-sdk-eval-harness](2026-11-29-eval-wave2-dsh-sdk-eval-harness.md) | 已结 | 推敲：Agent 评估与演化 Eval Wave 2 — 基于 DSH-SDK 与只读快照的薄多跑行为评估底座（`Rc/Mb` + `pass^k` + 条件 NFR） |
-| 2026-11-29 | [2026-11-29-eval-wave1-diet-and-minefield-oracle](2026-11-29-eval-wave1-diet-and-minefield-oracle.md) | 已结 | 推敲：Agent 评估与演化 Eval Wave 1 — 坏 Eval 减法清零与 DSH 原生离线 Minefield 判分器 |
 
 ## L1 冷账摘要
 
-- 已剪枝 147 张 settled issue（watermark maxDate = 2026-11-28）；通过 [../ledger.json](../ledger.json) + `pnpm backlog:history -- <stem>` 还原 L2 原文。
+- 已剪枝 150 张 settled issue（watermark maxDate = 2026-11-29）；通过 [../ledger.json](../ledger.json) + `pnpm backlog:history -- <stem>` 还原 L2 原文。

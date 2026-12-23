@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-21T14:50:45.850Z",
-  "watermark": {"maxPrunedBugId":864,"maxPrunedIssueDate":"2026-11-28"},
+  "updatedAt": "2026-12-23T23:07:32.474Z",
+  "watermark": {"maxPrunedBugId":1072,"maxPrunedIssueDate":"2026-11-29"},
   "epochs": [
     {
       "id": "epoch-001",
@@ -61,6 +61,18 @@
       "nonFixedBugIds": [],
       "postRatchetBugIntervals": [[675,716],[755,864]],
       "settledIssues": ["2026-11-28-flagship-ux-ui-dsh-showcase","2026-11-28-runtime-logging-and-diagnostic-probes","2026-11-28-ux-prototype-gap-closure"],
+      "research": []
+    },
+    {
+      "id": "epoch-006",
+      "gcAt": "2026-12-23T23:07:32.474Z",
+      "parentSha": "0dd0a9c48e173ce62efafd23454bac543ac4a17e",
+      "prunedCount": 210,
+      "prunedBytes": 653321,
+      "bugIntervals": [[865,874],[876,1072]],
+      "nonFixedBugIds": [940],
+      "postRatchetBugIntervals": [[865,874],[876,939],[941,1072]],
+      "settledIssues": ["2026-11-29-eval-wave1-diet-and-minefield-oracle","2026-11-29-eval-wave2-dsh-sdk-eval-harness","2026-11-29-eval-wave3-behavioral-corpus-and-verifier-calibration"],
       "research": []
     }
   ]
