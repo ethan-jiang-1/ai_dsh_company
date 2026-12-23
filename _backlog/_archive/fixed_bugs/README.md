@@ -1,11 +1,17 @@
 # fixed_bugs/ · 已修复缺陷卡（L0 热池）
 
-从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 222 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
+从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 228 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
 
 ## L0 热池清单（按编号倒序）
 
 | BUG | 状态 | opened | 标题 |
 |---|---|---|---|
+| [BUG-1109](BUG-1109-subagent-chat-title-ignores-parent-and-cold-catalog.md) | 已修 | 2026-12-23 | BUG-1109：subagentChatTitleFromSnapshot 忽略 ?parent= 参数、跨父遍历且跳过冷父会话 catalog |
+| [BUG-1108](BUG-1108-client-tasks-and-contextual-actions-null-payload-crash.md) | 已修 | 2026-12-23 | BUG-1108：TasksAction 与 AssistantCultivateAction 对远程载荷缺 isRecord/数组守卫导致 TypeError 崩溃 |
+| [BUG-1107](BUG-1107-client-four-cold-prototype-chain-misses.md) | 已修 | 2026-12-23 | BUG-1107：客户端 4 处冷路径原型链漏网（context-wiring / roles / DelegationCard / title-state） |
+| [BUG-1098](BUG-1098-tool-output-sanitizer-proto-key-leak-and-cycle-crash.md) | 已修 | 2026-12-23 | BUG-1098：tool-output-sanitizer.ts sanitizeJsonValue 丢失 __proto__、漏脱敏对象键路径且遇环崩溃 |
+| [BUG-1093](BUG-1093-presented-of-unanchored-regex-and-prototype-reads.md) | 已修 | 2026-12-23 | BUG-1093：presented-ledger.ts presentedOf 使用未锚定正则致跨路径别名并无 Object.hasOwn 读 JSON 对象 |
+| [BUG-1065](BUG-1065-presented-ledger-proto-zod-strip-and-merge-drop.md) | 已修 | 2026-12-23 | BUG-1065：Zod z.record 静默剥离 __proto__ 否决键且 mergePresented 仍用普通对象写入丢失 __proto__ |
 | [BUG-1087](BUG-1087-hub-server-poll-write-amp-timing-and-url-crash.md) | 已修 | 2026-12-23 | BUG-1087：hub-server.ts 长轮询每 25ms 执行 SQLite 写事务、sameSecret 泄露 token 长度且 new URL 未捕获 |
 | [BUG-1086](BUG-1086-startup-watch-nested-wiki-never-recovers-and-omits-template.md) | 已修 | 2026-12-23 | BUG-1086：startup-watch.ts 监控多层缺失 wiki 目录时永远失明且 sameOptions 漏比 wikiTemplate |
 | [BUG-1085](BUG-1085-hub-seat-sync-skips-ok-wipes-remote-seats.md) | 已修 | 2026-12-23 | BUG-1085：hub-seat-sync.ts 未校验 payload.ok === true，{ ok: false, seats: [] } 清空全部远程席位 |

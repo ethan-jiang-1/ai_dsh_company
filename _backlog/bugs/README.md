@@ -10,7 +10,6 @@
 
 | 缺陷卡 | 严重级 | 状态 | 一句话 |
 |---|---|---|---|
-| [BUG-1065](BUG-1065-presented-ledger-proto-zod-strip-and-merge-drop.md) | P1 | 调查中 | Zod z.record 静默剥离 __proto__ 否决键且 mergeP… |
 | [BUG-1066](BUG-1066-prd-check-level4-heading-swallows-sibling-section.md) | P1 | 调查中 | prd-check.ts 放宽 REQ-### 为 #{2,4} 后未同步放宽… |
 | [BUG-1067](BUG-1067-pending-sources-drops-frontmatter-status.md) | P1 | 调查中 | pending-sources.ts 迁至 scanDocumentDetai… |
 | [BUG-1068](BUG-1068-parse-meta-yaml-scalar-truncates-hash-and-blanks-quoted.md) | P1 | 调查中 | deliverables-catalog.ts parseMeta 改用有损 … |
@@ -21,8 +20,6 @@
 | [BUG-1074](BUG-1074-yaml-scalar-unescape-corrupts-unicode-hex-nul.md) | P1 | 调查中 | yaml-scalar.ts unescapeQuotedScalar 静默将… |
 | [BUG-1075](BUG-1075-text-clip-infinity-returns-empty-string.md) | P1 | 调查中 | shared/text.ts clip(text, Infinity) 回归返… |
 | [BUG-1083](BUG-1083-host-observability-redact-gaps-and-recent-nan.md) | P1 | 调查中 | host-observability.ts redactLogText 漏脱敏… |
-| [BUG-1093](BUG-1093-presented-of-unanchored-regex-and-prototype-reads.md) | P1 | 调查中 | presented-ledger.ts presentedOf 使用未锚定正则… |
-| [BUG-1098](BUG-1098-tool-output-sanitizer-proto-key-leak-and-cycle-crash.md) | P1 | 调查中 | tool-output-sanitizer.ts sanitizeJsonVa… |
 | [BUG-1100](BUG-1100-company-stream-drops-history-hasmore.md) | P1 | 调查中 | company-stream.ts 丢弃 history 帧 hasMore … |
 | [BUG-1101](BUG-1101-cultivation-context-picker-cross-workspace-stale-error.md) | P1 | 调查中 | CultivationContextPicker 切盘失败时残留上一工作区成品… |
 | [BUG-1102](BUG-1102-cultivation-actions-double-colon-and-arg-smuggling.md) | P1 | 调查中 | cultivation-actions.ts validateContextT… |
@@ -30,9 +27,6 @@
 | [BUG-1104](BUG-1104-picker-store-seat-controller-load-unhandled-rejection.md) | P1 | 调查中 | CuratedPresetSeatController.load 未捕获 re… |
 | [BUG-1105](BUG-1105-client-index-identity-viewer-seats-cross-workspace-bleed.md) | P1 | 调查中 | registerSidebarIdentity 切盘在途期间未重置 ident… |
 | [BUG-1106](BUG-1106-company-guide-drops-corrupt-catalog-error.md) | P1 | 调查中 | CompanyGuideHub 静默吞掉损坏 deliverables-ind… |
-| [BUG-1107](BUG-1107-client-four-cold-prototype-chain-misses.md) | P1 | 调查中 | 客户端 4 处冷路径原型链漏网（context-wiring / roles … |
-| [BUG-1108](BUG-1108-client-tasks-and-contextual-actions-null-payload-crash.md) | P1 | 调查中 | TasksAction 与 AssistantCultivateAction … |
-| [BUG-1109](BUG-1109-subagent-chat-title-ignores-parent-and-cold-catalog.md) | P1 | 调查中 | subagentChatTitleFromSnapshot 忽略 ?paren… |
 | [BUG-1110](BUG-1110-company-identity-unanchored-frontmatter-closing-fence.md) | P1 | 调查中 | parseCompanyIdentity frontmatter 闭合 ---… |
 | [BUG-1111](BUG-1111-repo-closed-git-errors-fail-open-four-gates-green.md) | P0 | 调查中 | repo-closed.ts safeGitlinks 与 runCheckI… |
 | [BUG-1112](BUG-1112-security-scan-ignores-exit-code-and-loose-manifest.md) | P0 | 调查中 | security-scan.ts 无视 realRest 退出码且 MANIF… |
