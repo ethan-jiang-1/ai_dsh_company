@@ -530,4 +530,40 @@ describe('session-diagnose 纯逻辑（BUG-030 审批判读守卫）', () => {
     })
     expect(JSON.stringify(summary.trajectory.actions)).not.toContain('spawn_teammate')
   })
+
+  it('assistantVisibleTextOf 兼容字符串 content / message / text，空对象不产 assistant-reply', () => {
+    const summary = summarize([
+      { type: 'session', id: 'reply-fallback', agentPreset: 'ceo' },
+      { type: 'assistant/message', time: 1000, data: { turn: 1, message: { content: 'plain string content' } } },
+      { type: 'assistant/message', time: 1001, data: { turn: 1, message: {} } },
+      { type: 'assistant/message', time: 1002, data: { turn: 1, message: 'direct string message' } },
+      { type: 'assistant/message', time: 1003, data: { turn: 1, text: 'legacy top-level text' } },
+      { type: 'assistant/message', time: 1004, data: { turn: 1 } },
+    ])
+    expect(summary.trajectory.actions.map(a => ({ kind: a.kind, chars: a.chars }))).toEqual([
+      { kind: 'assistant-reply', chars: 'plain string content'.length },
+      { kind: 'assistant-reply', chars: 'direct string message'.length },
+      { kind: 'assistant-reply', chars: 'legacy top-level text'.length },
+    ])
+  })
+
+  it('tool/result 错误提取嵌套 message/content 与字符串 content 文本', () => {
+    const summary = summarize([
+      { type: 'session', id: 'tool-err-text', agentPreset: 'ceo' },
+      {
+        type: 'tool/result',
+        time: 1000,
+        data: { toolCallId: 't1', isError: true, message: { isError: true, content: { message: { content: 'nested failure detail' } } } },
+      },
+      {
+        type: 'tool/result',
+        time: 1001,
+        data: { toolCallId: 't2', isError: true, message: { isError: true, content: 'plain tool error' } },
+      },
+    ])
+    expect(summary.toolErrors).toEqual([
+      { toolCallId: 't1', text: 'nested failure detail' },
+      { toolCallId: 't2', text: 'plain tool error' },
+    ])
+  })
 })

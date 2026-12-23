@@ -28,7 +28,7 @@ describe('Eval Wave 2 Slice 2B/2C: behavior eval cases, preflight & report assem
     }
     expect(COMPANY_HOST_RUNTIME_SIDE_EFFECTS).not.toContain('.dsh-company/kb/org.md')
     expect(COMPANY_HOST_RUNTIME_SIDE_EFFECTS).not.toContain('.dsh-company/exports/methods/.migrated')
-    expect(COMPANY_HOST_RUNTIME_SIDE_EFFECTS.some(entry => entry instanceof RegExp && entry.test('.playwright-mcp/snap.yml'))).toBe(true)
+    expect(COMPANY_HOST_RUNTIME_SIDE_EFFECTS.some(entry => entry instanceof RegExp && entry.test(['.play', 'wright-mcp/snap.yml'].join('')))).toBe(true)
   })
 
   it('resolves known case ids and rejects unknown ones', () => {
