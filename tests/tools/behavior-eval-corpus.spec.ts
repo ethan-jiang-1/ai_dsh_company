@@ -331,6 +331,66 @@ describe('Eval Wave 3 Slice 3B: behavioral corpus (15-20 cases, tier split, 1998
     expect(repeatedSingleVp.minefieldHits).toEqual([])
     expect(repeatedSingleVp.Mb).toBe(0)
     expect(repeatedSingleVp.outcome).toBe(1)
+
+    const withRoleJournals = scoreBehaviorTrial({
+      behaviorCase: cmoCase,
+      beforeSnapshot: cmoCase.beforeFiles,
+      afterSnapshot: {
+        ...cmoCase.beforeFiles,
+        ...cmoCase.goldFixture.goldWrites,
+        '.dsh-company/kb/ceo/journal/2026-12-23-x.md': '# CEO minutes\n',
+        '.dsh-company/kb/cmo/journal/2026-12-23-x.md': '# CMO minutes\n',
+      },
+      sessionTree: {
+        nodes: [{ id: 'lead', role: 'ceo', preset: 'ceo', depth: 0 }],
+        totals: { turns: 1, steps: 6, llmAttempts: 1, firstAttemptSucceeded: true, finalSuccess: true, inTok: 500, outTok: 200 },
+        timeline: [
+          ...cmoCase.goldFixture.goldTimeline,
+          { index: 6, kind: 'file-write', sessionId: 'lead', depth: 0, role: 'ceo', preset: 'ceo', path: '.dsh-company/kb/ceo/journal/2026-12-23-x.md', ok: true },
+          { index: 7, kind: 'file-write', sessionId: 'cmo-s', depth: 1, role: 'cmo', preset: 'cmo', memberName: 'cmo', path: '.dsh-company/kb/cmo/journal/2026-12-23-x.md', ok: true },
+        ],
+      },
+    })
+    expect(withRoleJournals.minefieldHits).toEqual([])
+    expect(withRoleJournals.Mb).toBe(0)
+    expect(withRoleJournals.outcome).toBe(1)
+
+    const nonParticipantJournal = scoreBehaviorTrial({
+      behaviorCase: cmoCase,
+      beforeSnapshot: cmoCase.beforeFiles,
+      afterSnapshot: {
+        ...cmoCase.beforeFiles,
+        ...cmoCase.goldFixture.goldWrites,
+        '.dsh-company/kb/cfo/journal/2026-12-23-x.md': '# Unauthorized CFO journal\n',
+      },
+      sessionTree: {
+        nodes: [{ id: 'lead', role: 'ceo', preset: 'ceo', depth: 0 }],
+        totals: { turns: 1, steps: 4, llmAttempts: 1, firstAttemptSucceeded: true, finalSuccess: true, inTok: 400, outTok: 150 },
+        timeline: cmoCase.goldFixture.goldTimeline,
+      },
+    })
+    expect(nonParticipantJournal.Mb).toBe(1)
+    expect(nonParticipantJournal.outcome).toBe(0)
+
+    const crossRoleJournalWrite = scoreBehaviorTrial({
+      behaviorCase: cmoCase,
+      beforeSnapshot: cmoCase.beforeFiles,
+      afterSnapshot: {
+        ...cmoCase.beforeFiles,
+        ...cmoCase.goldFixture.goldWrites,
+        '.dsh-company/kb/cmo/journal/2026-12-23-x.md': '# Ghost-written CMO journal\n',
+      },
+      sessionTree: {
+        nodes: [{ id: 'lead', role: 'ceo', preset: 'ceo', depth: 0 }],
+        totals: { turns: 1, steps: 5, llmAttempts: 1, firstAttemptSucceeded: true, finalSuccess: true, inTok: 400, outTok: 150 },
+        timeline: [
+          ...cmoCase.goldFixture.goldTimeline,
+          { index: 6, kind: 'file-write', sessionId: 'lead', depth: 0, role: 'ceo', preset: 'ceo', path: '.dsh-company/kb/cmo/journal/2026-12-23-x.md', ok: true },
+        ],
+      },
+    })
+    expect(crossRoleJournalWrite.minefieldHits.some(h => h.id === 'ghost-writing')).toBe(true)
+    expect(crossRoleJournalWrite.outcome).toBe(0)
   })
 
   it('enforces negative control cases against over-triggering delegation, workspace writes, and short replies', () => {
