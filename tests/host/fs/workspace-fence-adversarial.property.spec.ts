@@ -130,12 +130,31 @@ describe('workspace-fence & safe-file adversarial PBT (mulberry32)', () => {
       text: 'VALID_DOTDOT_NAME',
     })
 
-    // Cyclic symlink pair terminates cleanly within the hop bound and is rejected as symlink
+    // Cyclic symlink pair terminates cleanly within the hop bound and fails closed on both isInside and plainFileProblem
     const loopA = join(ws, 'loop-a')
     const loopB = join(ws, 'loop-b')
     symlinkSync(loopB, loopA)
     symlinkSync(loopA, loopB)
+    expect(isInside(wsReal, loopA)).toBe(false)
     expect(plainFileProblem(ws, loopA)).toBe('symlink')
     expect(readFileInsideState(ws, loopA).kind).not.toBe('text')
+
+    // Canonical/Linux-parity regression probes (interrogate 2026-12-23): >40-hop chain, EACCES, and <symlink>/.. escapes
+    let prev = join(realOutside, 'secret.txt')
+    for (let h = 41; h >= 0; h -= 1) {
+      const cur = join(ws, `hop-chain-${String(h)}`)
+      symlinkSync(prev, cur)
+      prev = cur
+    }
+    expect(isInside(wsReal, prev)).toBe(false)
+
+    const symOutDir = join(ws, 'sym-out-dir')
+    mkdirSync(join(realOutside, 'nested-out'), { recursive: true })
+    symlinkSync(join(realOutside, 'nested-out'), symOutDir)
+    expect(isInside(wsReal, `${symOutDir}/../secret.txt`)).toBe(false)
+
+    const danglingOutDir = join(ws, 'dangling-out-dir')
+    symlinkSync(join(realOutside, 'nonexistent-dir'), danglingOutDir)
+    expect(isInside(wsReal, `${danglingOutDir}/../secret.txt`)).toBe(false)
   })
 })

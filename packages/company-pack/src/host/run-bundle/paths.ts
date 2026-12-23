@@ -5,11 +5,10 @@
  * 语义：存在的路径走 `realpath`（解符号链接），不存在的退 `resolve`（只做绝对化）。
  * 为什么住 host/：用了 `node:fs`，不能进 lib/（lib 会被编进浏览器叶，TS2591 已实证）。
  */
-import { lstatSync, readlinkSync, realpathSync } from 'node:fs'
-import { canonicalRealPath } from '../fs/safe-file.ts'
-import { dirname, isAbsolute, join, parse, resolve } from 'node:path'
+import { lstatSync } from 'node:fs'
+import { canonicalRealPath, resolveRealPathResult } from '../fs/safe-file.ts'
+import { dirname, isAbsolute, join, resolve } from 'node:path'
 import { isDangerousRoot } from '../workspace/dangerous-roots.ts'
-import { splitPathSegments } from '../../lib/shared/path-sanitize.ts'
 
 /** 规范路径：能 realpath 就 realpath，否则 resolve。 */
 export function canonicalPath(path: string): string {
@@ -19,49 +18,18 @@ export function canonicalPath(path: string): string {
 /**
  * 逐段物理解析：每一步都先 realpath 当前段，再处理下一段；`..` 回退的是物理父目录。
  * 用于路径围栏与交付物闸门，防止 `<ws>/link/../secret` 或工作区内软链绕过词法路径检查。
+ * 复用 `safe-file.ts#resolveRealPathResult` 唯一原语（BUG-1080 悬空软链与超跳 ELOOP fail-closed）。
  */
 export function resolvePhysicalPath(path: string, base: string): string {
   const absoluteBase = isAbsolute(base) ? base : resolve(base)
   const joined = isAbsolute(path) ? path : `${absoluteBase}/${path}`
-  const volumeRoot = parse(joined).root
-  const queue = [...splitPathSegments(joined.slice(volumeRoot.length), process.platform)]
-  let current = volumeRoot
-  let hops = 0
-  while (queue.length > 0) {
-    const segment = queue.shift() ?? ''
-    if (segment === '' || segment === '.') continue
-    if (segment === '..') { current = dirname(current); continue }
-    const next = join(current, segment)
-    try {
-      current = realpathSync.native(next)
-    } catch {
-      // BUG-1080：悬空软链 realpath 抛 ENOENT 时不得回退词法路径；改用 lstat+readlink 展开真实目标，超跳数抛 ELOOP fail-closed。
-      let followed = false
-      let isLink = false
-      try {
-        isLink = lstatSync(next).isSymbolicLink()
-      } catch { isLink = false }
-      if (isLink) {
-        if (hops >= 40) {
-          const loopErr = new Error(`ELOOP: too many symbolic links encountered while resolving ${path}`) as NodeJS.ErrnoException
-          loopErr.code = 'ELOOP'
-          throw loopErr
-        }
-        const linkTarget = readlinkSync(next)
-        hops += 1
-        if (isAbsolute(linkTarget)) {
-          const targetRoot = parse(linkTarget).root
-          current = targetRoot
-          queue.unshift(...splitPathSegments(linkTarget.slice(targetRoot.length), process.platform))
-        } else {
-          queue.unshift(...splitPathSegments(linkTarget, process.platform))
-        }
-        followed = true
-      }
-      if (!followed) current = next
-    }
+  const resolved = resolveRealPathResult(joined)
+  if (!resolved.ok) {
+    const err = new Error(resolved.message) as NodeJS.ErrnoException
+    if (resolved.code === 'ELOOP') err.code = 'ELOOP'
+    throw err
   }
-  return current
+  return resolved.path
 }
 
 function isPlainDir(target: string): boolean {

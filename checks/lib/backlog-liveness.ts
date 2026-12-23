@@ -23,7 +23,7 @@
 import { existsSync, lstatSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { basename, isAbsolute, join, relative, resolve } from 'node:path'
 import { markdownLinkTargets } from '../../tools/lib/core/markdown-links.ts'
-import { parseFrontmatter, sectionBody as readSectionBody, structuralLines } from '../../tools/lib/core/repo-markdown.ts'
+import { headingSections, parseFrontmatter, sectionBody as readSectionBody, structuralLines } from '../../tools/lib/core/repo-markdown.ts'
 import { noteEdgeProblems } from '../../tools/lib/core/agent-note-edges.ts'
 import { AGENT_NOTE_CLASSES, NOTE_FILE, isCalendarDate } from '../../tools/lib/core/agent-note-tree.ts'
 import { unknownText } from '../../tools/lib/core/window-contract.ts'
@@ -136,13 +136,26 @@ export function backlogLivenessProblems(backlogRoot: string, options: BacklogLiv
   // 2026-12-23（P0 防逃逸 Slice 1）：修复批盲审硬闸前向生效日——历史 2026-12-23 及以前卡不回填，
   //   此后 P0 / 多卡修复批 / 去向=note|rfc 问题卡严禁 `审查：跳过` 或作者自审顶替。
   const BLIND_REVIEW_STRICT_DATE = '2026-12-24'
-  const isSelfOrSkippedReview = (head: string): boolean =>
-    /审查\s*[:：]\s*跳过/.test(head)
-    || /审查\s*[:：][^\n]*(?:自审|self-verified|self-review)/i.test(head)
+  const headBeforeFirstSection = (text: string): string => {
+    const firstH2 = headingSections(text, { depth: 2 })[0]?.startLine ?? Number.POSITIVE_INFINITY
+    const out: string[] = []
+    for (const item of structuralLines(text)) {
+      if (item.lineNumber >= firstH2) break
+      if (item.structural && item.text.trimStart().startsWith('>')) out.push(item.text)
+    }
+    return out.join('\n').replaceAll('**', '').replaceAll('`', '')
+  }
+  const isSelfOrSkippedReview = (head: string): boolean => {
+    const flat = head.replaceAll('**', '').replaceAll('`', '')
+    return /审查\s*[:：]\s*(?:跳过|无审查|未审查|作者自查|自审|todo|tbd|n\/a|待补)/i.test(flat)
+      || /审查\s*[:：][^\n]*(?:跳过审查|无审查|未审查|自审|作者自查|self[\s_-]*verified|self[\s_-]*review)/i.test(flat)
+      || /审查\s*[:：]\s*\n\s*>?\s*(?:跳过|无审查|未审查|自审|作者自查)/i.test(flat)
+  }
   const evidenceCommitKey = (text: string): string | undefined => {
     const ev = sectionBody(text, '修复证据')
     if (!ev) return undefined
-    const m = /^\s*-\s*提交\s*[:：]\s*commit\s+([0-9a-f]{7,40})\b/im.exec(ev)
+    const cleaned = ev.replaceAll('**', '').replaceAll('`', '')
+    const m = /^\s*[-*]\s*提交\s*[:：]\s*(?:commit\s+)?([0-9a-f]{7,40})\b/im.exec(cleaned)
     return m?.[1]?.toLowerCase().slice(0, 7)
   }
   const DESTINATIONS = ['rfc', 'note', 'implementation', 'pending', 'none', 'rejected']
@@ -352,11 +365,11 @@ export function backlogLivenessProblems(backlogRoot: string, options: BacklogLiv
       if (pool === '_archive/fixed_bugs' && data.status === '已结' && !/撤回|非缺陷/.test(headText(text)))
         problems.push(`${where}:1 已结卡住 fixed_bugs 必须在卡头写明「撤回」或「非缺陷」——否则是用 已结 逃 fix-evidence`)
       if (pool === '_archive/fixed_bugs' && data.status === '已修' && String(data.opened) >= BLIND_REVIEW_STRICT_DATE) {
-        const head = headText(text)
+        const head = headBeforeFirstSection(text)
         const commitKey = evidenceCommitKey(text)
         const isMultiCardBatch = commitKey !== undefined && (batchCommitCounts.get(commitKey) ?? 0) >= 2
-        if (!/审查\s*[:：]/.test(head)) {
-          problems.push(`${where}:1 归档「已修」卡缺审查记录（opened ≥ ${BLIND_REVIEW_STRICT_DATE}；状态行写 审查：agent（独立盲审 / interrogate）— … 或 审查：用户 — …）`)
+        if (!/审查\s*[:：]\s*(?:agent|用户|跳过)/.test(head)) {
+          problems.push(`${where}:1 归档「已修」卡缺有效审查记录（opened ≥ ${BLIND_REVIEW_STRICT_DATE}；状态行写 审查：agent（独立盲审 / interrogate）— … 或 审查：用户 — …）`)
         } else if ((String(data.severity) === 'P0' || isMultiCardBatch) && isSelfOrSkippedReview(head)) {
           const why = String(data.severity) === 'P0' ? 'P0 缺陷卡' : '多卡修复批'
           problems.push(`${where}:1 ${why}归档禁止「审查：跳过 / 自审」——必须经独立只读盲审（interrogate / research subagent）或用户验收（opened ≥ ${BLIND_REVIEW_STRICT_DATE}）`)
@@ -393,8 +406,12 @@ export function backlogLivenessProblems(backlogRoot: string, options: BacklogLiv
           problems.push(`${where}:${lineOf(text, '## 复现')} 「${data.status}」卡 ## 复现 没有可执行的命令/脚本——命令放进围栏或行内 code；纯散文 / 只贴输出不算`)
       }
       if (pool === '_archive/settled_issues' && String(data.opened) >= '2026-11-03') {
-        const statusLine = findStatusLine(text) ?? ''
-        const head = headText(text)
+        const fullHead = headBeforeFirstSection(text)
+        const statusLine = findStatusLine(text)
+          ?? (String(data.opened) >= BLIND_REVIEW_STRICT_DATE
+            ? fullHead.split('\n').find(line => line.includes('状态：')) ?? ''
+            : '')
+        const head = String(data.opened) >= BLIND_REVIEW_STRICT_DATE ? fullHead : headText(text)
         const isDoCard = /毕业：\s*做/.test(statusLine.replaceAll('**', ''))
         const isModern = String(data.opened) >= '2026-12-04'
         const tokens = isModern ? destinationTokens(text) : []

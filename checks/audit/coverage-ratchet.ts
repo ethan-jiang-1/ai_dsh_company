@@ -18,7 +18,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { cpus } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { dirname, join, resolve } from 'node:path'
-import { exitOnUnknownFlags } from '../../tools/drivers/cli-args.ts'
+import { exitOnHelp, exitOnUnknownFlags } from '../../tools/drivers/cli-args.ts'
 import {
   canReuseCoverageCache,
   compareCoverage,
@@ -36,6 +36,8 @@ type RawSummary = Record<string, { statements?: { pct?: number }; branches?: { p
 const here = dirname(fileURLToPath(import.meta.url))
 const root = resolve(here, '../..')
 const argv = process.argv.slice(2)
+exitOnHelp(argv, '用法：tsx checks/audit/coverage-ratchet.ts [--force] [--from-existing] [--bootstrap] [--update] '
+  + '[--summary <path>] [--maxWorkers <n>] [--rename old=new] [--drop path]')
 exitOnUnknownFlags(argv, {
   label: 'coverage-ratchet',
   booleanFlags: ['--force', '--from-existing', '--bootstrap', '--update'],
@@ -50,12 +52,25 @@ const valueOf = (flag: string): string | undefined => {
   const index = argv.indexOf(flag)
   return index >= 0 ? argv[index + 1] : undefined
 }
-/** 可重复旗标（--rename old=new / --drop path）；值不允许以 -- 开头（防吞下一个旗标）。 */
-const valuesOf = (flag: string): string[] => argv.reduce<string[]>((out, arg, index) => {
-  const value = argv[index + 1]
-  if (arg === flag && value !== undefined && !value.startsWith('--')) out.push(value)
+/** 可重复旗标（--rename old=new / --drop path，支持空格或 = 写法）；值不允许以 -- 开头（防吞下一个旗标）。 */
+const valuesOf = (flag: string): string[] => {
+  const eqPrefix = `${flag}=`
+  const out: string[] = []
+  for (let index = 0; index < argv.length; index += 1) {
+    const arg = argv[index] ?? ''
+    if (arg.startsWith(eqPrefix)) {
+      const value = arg.slice(eqPrefix.length)
+      if (value !== '' && !value.startsWith('--')) out.push(value)
+      continue
+    }
+    const next = argv[index + 1]
+    if (arg === flag && next !== undefined && !next.startsWith('--')) {
+      out.push(next)
+      index += 1
+    }
+  }
   return out
-}, [])
+}
 const renames: CoverageRename[] = []
 for (const spec of valuesOf('--rename')) {
   const eq = spec.indexOf('=')

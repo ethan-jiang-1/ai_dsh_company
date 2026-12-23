@@ -838,16 +838,33 @@ describe('backlog institution, migrated headers and recursive membership', () =>
     put('_archive/fixed_bugs/BUG-2005-p0-ok.md', fixedCard({ opened: '2026-12-24', severity: 'P0', review: '｜审查：agent（独立盲审 / interrogate）— blocker=0', sha: 'aaa5555' }))
     put('_archive/fixed_bugs/BUG-2006-p0-old.md', fixedCard({ opened: '2026-12-23', severity: 'P0', review: '｜审查：自审', sha: 'aaa6666' }))
     put('_archive/fixed_bugs/BUG-2007-p1-single.md', fixedCard({ opened: '2026-12-24', severity: 'P1', review: '｜审查：跳过 — 单步机械修', sha: 'aaa7777' }))
-    // 负例：同 commit 共享的多卡修复批（2 张 P1）禁自审
+    // 负例：同 commit 共享的多卡修复批（2 张 P1）禁自审（含反引号与省略 commit 关键词）
     put('_archive/fixed_bugs/BUG-2008-batch-a.md', fixedCard({ opened: '2026-12-24', severity: 'P1', review: '｜审查：自审', sha: 'bbb1111' }))
     put('_archive/fixed_bugs/BUG-2009-batch-b.md', fixedCard({ opened: '2026-12-24', severity: 'P1', review: '｜审查：agent（独立盲审）— blocker=0', sha: 'bbb111199' }))
+    put('_archive/fixed_bugs/BUG-2010-p0-backtick.md', fixedCard({ opened: '2026-12-24', severity: 'P0', review: '｜审查：`跳过`', sha: 'ccc1111' }))
+    put('_archive/fixed_bugs/BUG-2011-p0-space.md', fixedCard({ opened: '2026-12-24', severity: 'P0', review: '｜审查：agent — self verified', sha: 'ccc2222' }))
+    put('_archive/fixed_bugs/BUG-2012-p0-zicha.md', fixedCard({ opened: '2026-12-24', severity: 'P0', review: '｜审查：agent — 作者自查', sha: 'ccc3333' }))
+    put('_archive/fixed_bugs/BUG-2013-p0-none.md', fixedCard({ opened: '2026-12-24', severity: 'P0', review: '｜审查：无审查', sha: 'ccc4444' }))
+    put('_archive/fixed_bugs/BUG-2014-p0-todo.md', fixedCard({ opened: '2026-12-24', severity: 'P0', review: '｜审查：TODO', sha: 'ccc5555' }))
+    put('_archive/fixed_bugs/BUG-2015-batch-raw-a.md', [
+      '---', 'status: 已修', 'severity: P1', 'opened: 2026-12-24', '---', '', '# bug',
+      '> 严重级别：P1｜发现：2026-12-24｜状态：已修｜审查：agent — 作者自查', '',
+      '## 修复证据', '- 提交：`ddd1111`',
+    ].join('\n'))
+    put('_archive/fixed_bugs/BUG-2016-batch-raw-b.md', [
+      '---', 'status: 已修', 'severity: P1', 'opened: 2026-12-24', '---', '', '# bug',
+      '> 严重级别：P1｜发现：2026-12-24｜状态：已修｜审查：agent（独立盲审）— blocker=0', '',
+      '## 修复证据', '- 提交：ddd111199',
+    ].join('\n'))
     for (const f of [
       'BUG-2001-p0-missing.md', 'BUG-2002-p0-skip.md', 'BUG-2003-p0-self.md', 'BUG-2004-p0-en.md',
       'BUG-2005-p0-ok.md', 'BUG-2006-p0-old.md', 'BUG-2007-p1-single.md',
       'BUG-2008-batch-a.md', 'BUG-2009-batch-b.md',
+      'BUG-2010-p0-backtick.md', 'BUG-2011-p0-space.md', 'BUG-2012-p0-zicha.md',
+      'BUG-2013-p0-none.md', 'BUG-2014-p0-todo.md', 'BUG-2015-batch-raw-a.md', 'BUG-2016-batch-raw-b.md',
     ]) index('_archive/fixed_bugs', f)
 
-    // 问题卡：去向=note 禁跳过/自审
+    // 问题卡：去向=note 禁跳过/自审（含状态行落于第 13 行后）
     putNote('docs/owned.md', '# owned\n')
     putNote(
       'notes/implemented/process/2026-12-24-ok.md',
@@ -860,8 +877,17 @@ describe('backlog institution, migrated headers and recursive membership', () =>
       '> **结论/去向**：note — [ok](../../../notes/implemented/process/2026-12-24-ok.md)',
     ].join('\n')
     put('_archive/settled_issues/2026-12-24-skip.md', issueCard('跳过 — 偷懒'))
+    put('_archive/settled_issues/2026-12-24-self-space.md', issueCard('agent — self verified'))
+    put('_archive/settled_issues/2026-12-24-line13.md', [
+      '---', 'status: 已结', 'opened: 2026-12-24', '---', '', '# issue',
+      '> 注 1', '> 注 2', '> 注 3', '> 注 4', '> 注 5', '> 注 6', '> 注 7',
+      '> 立卡：2026-12-24 ｜ 状态：已结 ｜ 毕业：做 ｜ 可关闭：是 ｜ 审查：agent — 跳过审查',
+      '> **结论/去向**：note — [ok](../../../notes/implemented/process/2026-12-24-ok.md)',
+    ].join('\n'))
     put('_archive/settled_issues/2026-12-24-ok.md', issueCard('agent（独立盲审）— blocker=0'))
     index('_archive/settled_issues', '2026-12-24-skip.md')
+    index('_archive/settled_issues', '2026-12-24-self-space.md')
+    index('_archive/settled_issues', '2026-12-24-line13.md')
     index('_archive/settled_issues', '2026-12-24-ok.md')
 
     const out = check(root).join('\n')
@@ -870,11 +896,20 @@ describe('backlog institution, migrated headers and recursive membership', () =>
     expect(out).toContain('BUG-2003-p0-self.md')
     expect(out).toContain('BUG-2004-p0-en.md')
     expect(out).toContain('BUG-2008-batch-a.md')
+    expect(out).toContain('BUG-2010-p0-backtick.md')
+    expect(out).toContain('BUG-2011-p0-space.md')
+    expect(out).toContain('BUG-2012-p0-zicha.md')
+    expect(out).toContain('BUG-2013-p0-none.md')
+    expect(out).toContain('BUG-2014-p0-todo.md')
+    expect(out).toContain('BUG-2015-batch-raw-a.md')
     expect(out).toContain('2026-12-24-skip.md')
+    expect(out).toContain('2026-12-24-self-space.md')
+    expect(out).toContain('2026-12-24-line13.md')
     expect(out).not.toContain('BUG-2005-p0-ok.md')
     expect(out).not.toContain('BUG-2006-p0-old.md')
     expect(out).not.toContain('BUG-2007-p1-single.md')
     expect(out).not.toContain('BUG-2009-batch-b.md')
+    expect(out).not.toContain('BUG-2016-batch-raw-b.md')
     expect(out).not.toContain('2026-12-24-ok.md')
   })
 })

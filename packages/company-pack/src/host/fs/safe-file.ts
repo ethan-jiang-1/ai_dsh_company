@@ -27,48 +27,73 @@ function isMissingPathError(error: unknown): boolean {
   return code === 'ENOENT' || code === 'ENOTDIR'
 }
 
-function resolveCanonicalRealPath(path: string, hops: number): string {
-  const abs = resolve(path)
-  try {
-    return realpathSync.native(abs)
-  } catch (err) {
-    if (!isMissingPathError(err)) return abs
-    // intentional-fallback: path does not exist yet; follow dangling symlinks (BUG-1080 parity) before walking up ancestors.
-    const tail: string[] = []
-    let current = abs
-    while (true) {
+export type RealPathResult =
+  | { readonly ok: true; readonly path: string }
+  | { readonly ok: false; readonly code: 'ELOOP' | 'IO'; readonly message: string }
+
+/**
+ * Segment-by-segment physical path resolution that follows symlinks BEFORE applying `..`
+ * and fails closed (`{ ok: false }`) on cyclic symlinks (>40 hops), ELOOP, or EACCES.
+ */
+export function resolveRealPathResult(path: string): RealPathResult {
+  const joined = isAbsolute(path) ? path : resolve(path)
+  const volumeRoot = parse(joined).root
+  const queue = [...splitPathSegments(joined.slice(volumeRoot.length), process.platform)]
+  let current = volumeRoot
+  let hops = 0
+  while (queue.length > 0) {
+    const segment = queue.shift() ?? ''
+    if (segment === '' || segment === '.') continue
+    if (segment === '..') {
+      current = dirname(current)
+      continue
+    }
+    const next = join(current, segment)
+    try {
+      current = realpathSync.native(next)
+    } catch (err) {
+      if (!isMissingPathError(err)) {
+        const errCode = err !== null && typeof err === 'object' ? (err as { readonly code?: unknown }).code : undefined
+        return { ok: false, code: errCode === 'ELOOP' ? 'ELOOP' : 'IO', message: err instanceof Error ? err.message : String(err) }
+      }
       let isLink = false
       try {
-        isLink = lstatSync(current).isSymbolicLink()
+        isLink = lstatSync(next).isSymbolicLink()
       } catch (statErr) {
-        if (!isMissingPathError(statErr)) return abs
+        if (!isMissingPathError(statErr)) {
+          return { ok: false, code: 'IO', message: statErr instanceof Error ? statErr.message : String(statErr) }
+        }
         isLink = false
       }
       if (isLink) {
-        if (hops >= 40) return abs
-        try {
-          const linkTarget = readlinkSync(current)
-          const resolvedTarget = isAbsolute(linkTarget) ? linkTarget : resolve(dirname(current), linkTarget)
-          return join(resolveCanonicalRealPath(resolvedTarget, hops + 1), ...tail)
-        } catch {
-          return abs
+        if (hops >= 40) {
+          return { ok: false, code: 'ELOOP', message: `ELOOP: too many symbolic links encountered while resolving ${path}` }
         }
-      }
-      const parent = dirname(current)
-      if (parent === current) return abs
-      tail.unshift(basename(current))
-      current = parent
-      try {
-        return join(realpathSync.native(current), ...tail)
-      } catch (ancestorErr) {
-        if (!isMissingPathError(ancestorErr)) return abs
+        let linkTarget: string
+        try {
+          linkTarget = readlinkSync(next)
+        } catch (linkErr) {
+          return { ok: false, code: 'IO', message: linkErr instanceof Error ? linkErr.message : String(linkErr) }
+        }
+        hops += 1
+        if (isAbsolute(linkTarget)) {
+          const targetRoot = parse(linkTarget).root
+          current = targetRoot
+          queue.unshift(...splitPathSegments(linkTarget.slice(targetRoot.length), process.platform))
+        } else {
+          queue.unshift(...splitPathSegments(linkTarget, process.platform))
+        }
+      } else {
+        current = next
       }
     }
   }
+  return { ok: true, path: current }
 }
 
 export function canonicalRealPath(path: string): string {
-  return resolveCanonicalRealPath(path, 0)
+  const resolved = resolveRealPathResult(path)
+  return resolved.ok ? resolved.path : resolve(path)
 }
 
 export function pathComparisonKey(path: string, platform: string = process.platform): string {
@@ -80,16 +105,13 @@ export function isCaseInsensitivePlatform(platform: string = process.platform): 
   return platform === 'darwin' || platform === 'win32'
 }
 
-function realOf(path: string): string {
-  return canonicalRealPath(path)
-}
-
-/** 真实路径是否在 root 内（root 自身算内）；darwin/win32 按大小写不敏感比较。 */
+/** 真实路径是否在 root 内（root 自身算内）；darwin/win32 按大小写不敏感比较；环链/超跳/EACCES 一律 fail-closed 返回 false。 */
 export function isInside(root: string, target: string): boolean {
-  const rootReal = realOf(root)
-  const targetReal = realOf(target)
+  const rootReal = resolveRealPathResult(root)
+  const targetReal = resolveRealPathResult(target)
+  if (!rootReal.ok || !targetReal.ok) return false
   const fold = isCaseInsensitivePlatform()
-  const rel = relative(fold ? rootReal.toLowerCase() : rootReal, fold ? targetReal.toLowerCase() : targetReal)
+  const rel = relative(fold ? rootReal.path.toLowerCase() : rootReal.path, fold ? targetReal.path.toLowerCase() : targetReal.path)
   return rel === '' || (!isRelativeEscape(rel) && !isAbsolute(rel))
 }
 
@@ -106,7 +128,7 @@ function hasSymlinkBetween(root: string, target: string): boolean {
   const splitParts = (value: string): readonly string[] => splitPathSegments(value.slice(parse(value).root.length), process.platform)
   const rootParts = splitParts(root)
   const targetParts = splitParts(isAbsolute(target) ? target : resolve(target))
-  const realRoot = realOf(root)
+  const realRoot = canonicalRealPath(root)
   const realRootParts = splitParts(realRoot)
   // BUG-997：与 isInside 大小写策略对齐，防止 darwin/win32 前缀大小写不同时跳过中间 symlink 巡检。
   const startsWith = (parts: readonly string[], prefix: readonly string[]): boolean => (

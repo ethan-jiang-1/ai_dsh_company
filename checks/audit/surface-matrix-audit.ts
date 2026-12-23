@@ -16,7 +16,7 @@
 import { execFileSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { exitOnUnknownFlags } from '../../tools/drivers/cli-args.ts'
+import { exitOnHelp, exitOnUnknownFlags } from '../../tools/drivers/cli-args.ts'
 import { writeReportOutputs } from '../../tools/drivers/report-outputs.ts'
 import { zstdText } from '../../tools/drivers/zstd.ts'
 import {
@@ -43,6 +43,8 @@ interface SessionDirEntry {
 }
 
 const args = process.argv.slice(2)
+exitOnHelp(args, '用法：tsx checks/audit/surface-matrix-audit.ts '
+  + '[--home <DSH_HOME>] [--session <rootId>] [--since <ISO|epoch>] [--json-out <path>] [--md-out <path>]')
 exitOnUnknownFlags(args, {
   label: 'surface-matrix-audit',
   valueFlags: ['--home', '--session', '--since', '--json-out', '--md-out'],

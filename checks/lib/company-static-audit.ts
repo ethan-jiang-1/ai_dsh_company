@@ -961,6 +961,13 @@ function checkCjkInFile(
   }
 }
 
+function containsNeverType(typeNode: ts.TypeNode): boolean {
+  if (typeNode.kind === ts.SyntaxKind.NeverKeyword) return true
+  if (ts.isParenthesizedTypeNode(typeNode)) return containsNeverType(typeNode.type)
+  if (ts.isIntersectionTypeNode(typeNode)) return typeNode.types.some(containsNeverType)
+  return false
+}
+
 function isJsonParseCall(expr: ts.Expression): boolean {
   const inner = ts.isParenthesizedExpression(expr) ? expr.expression : expr
   if (!ts.isCallExpression(inner)) return false
@@ -1041,9 +1048,9 @@ function checkTypeEscapesAndSmells(
   let fileRecordUnknown = 0
 
   function visit(node: ts.Node): void {
-    // R3: `as never`, `as unknown as`, `Record<string, unknown>`, & `JSON.parse(...) as T`
-    if (ts.isAsExpression(node)) {
-      if (node.type.kind === ts.SyntaxKind.NeverKeyword) {
+    // R3: `as never`, `as (never)`, `as never & T`, `<never>x`, `as unknown as`, `Record<string, unknown>`, & `JSON.parse(...) as T`
+    if (ts.isAsExpression(node) || ts.isTypeAssertionExpression(node)) {
+      if (containsNeverType(node.type)) {
         metrics.asNever += 1
         const { line, col } = lineOf(sf, node)
         violations.push({
@@ -1051,12 +1058,12 @@ function checkTypeEscapesAndSmells(
           file: relFile,
           line,
           col,
-          message: 'Forbidden `as never` in src/ — align the structural interface or narrow with a type guard instead of erasing types',
+          message: 'Forbidden `as never` / `<never>` in src/ — align the structural interface or narrow with a type guard instead of erasing types',
         })
-      } else if (isAsUnknownAsExpr(node)) {
+      } else if (ts.isAsExpression(node) && isAsUnknownAsExpr(node)) {
         fileAsUnknownAs += 1
         metrics.asUnknownAs += 1
-      } else if (isJsonParseCall(node.expression)) {
+      } else if (ts.isAsExpression(node) && isJsonParseCall(node.expression)) {
         metrics.jsonParseAs += 1
       }
     }
@@ -2071,7 +2078,7 @@ export function runStaticAudit(root: string, options: StaticAuditOptions = {}): 
         file: 'packages/company-pack/src',
         line: 1,
         col: 1,
-        message: `unfilteredFallbackCatch count ${String(metrics.unfilteredFallbackCatch)} exceeds ratchet cap ${String(r4Caps.unfilteredFallbackCatch)} — bind the caught error and guard with an explicit code predicate (e.g. isEnoent) instead of bare catch { /* intentional-fallback: ... */ }`,
+        message: `unfilteredFallbackCatch count ${String(metrics.unfilteredFallbackCatch)} exceeds ratchet cap ${String(r4Caps.unfilteredFallbackCatch)} — bind the caught error and guard with an explicit code predicate (e.g. isEnoent) instead of bare catch { /* intentional-fallback: ... */ } (AST checks bound parameter)`,
       })
     }
     if (r4Caps.failOpenUndefined !== undefined && metrics.failOpenUndefined > r4Caps.failOpenUndefined) {

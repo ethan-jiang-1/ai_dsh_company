@@ -87,6 +87,30 @@ describe('meta-gate fail-closed probes', () => {
     }
   })
 
+  it('--help exits 0 with usage without running audits, and coverage-ratchet validates --rename= inline form', () => {
+    for (const rel of [
+      'checks/audit/coverage-ratchet.ts',
+      'checks/audit/surface-matrix-audit.ts',
+      'checks/pre-push-surfaces.ts',
+      'checks/audit/quality-loop-audit.ts',
+    ]) {
+      const res = spawnSync(
+        process.execPath,
+        ['--import', 'tsx/esm', join(ROOT, rel), '--help'],
+        { cwd: ROOT, encoding: 'utf8', timeout: 10_000 },
+      )
+      assert.equal(res.status, 0, `${rel} --help must exit 0, got ${String(res.status)} stderr=${res.stderr}`)
+      assert.ok(res.stdout.includes('用法'), `${rel} --help must print usage text`)
+    }
+    const badRename = spawnSync(
+      process.execPath,
+      ['--import', 'tsx/esm', join(ROOT, 'checks/audit/coverage-ratchet.ts'), '--rename=badformat'],
+      { cwd: ROOT, encoding: 'utf8', timeout: 10_000 },
+    )
+    assert.equal(badRename.status, 2, `expected exit 2 on --rename=badformat, got ${String(badRename.status)}`)
+    assert.ok(badRename.stderr.includes('old=new'))
+  })
+
   it('failing git PATH shim (exit 128) causes vendor-pin, tracked-secrets, and retired-path to fail closed', () => {
     const dir = makeTemp('meta-gate-git-')
     const repoRoot = makeTemp('meta-gate-retired-')

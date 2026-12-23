@@ -43,8 +43,16 @@ export function trackForClassId(classId: number): EscapeTrack {
 
 const FAILURE_CLASS_RULES = [
   {
+    id: 12,
+    keywords: [
+      'md-links', 'doc-budget', 'readme', 'backlog', 'audit-scripts', 'retired-word', 'nav',
+      'authorship-audit', 'quality-loop-audit', 'verifier-calibration-audit', 'replay-scene-liveness',
+      'repo-gates', 'penalty-regex', 'corrupt-zstd',
+    ],
+  },
+  {
     // 2026-12-23：仅保留真正涉及模型行为/评测/Judge/越权代笔/提示词路由的词，
-    //   避免将确定性 TS 守卫与文档解析器（prd-gate / delegation / requirements-check）桶入类 13。
+    //   避免将确定性 TS 守卫、文档解析器与审计 CLI 缺陷桶入类 13。
     id: 13,
     keywords: [
       'behavior-eval', 'minefield', 'verifier', 'ghostwrite', 'authorship',
@@ -72,7 +80,6 @@ const FAILURE_CLASS_RULES = [
   { id: 2, keywords: ['lease', 'heartbeat', 'dispose', 'hmr', 'inject', 'registry', 'interval', 'lifecycle', 'instance-guard'] },
   { id: 10, keywords: ['preset', 'overlay', 'cordis', 'profile', 'bootstrap', 'cold-boot'] },
   { id: 3, keywords: ['pack-exports', 'pack-shape', 'shipped-shape', 'dist-freshness', 'tarball', 'export-dist'] },
-  { id: 12, keywords: ['md-links', 'doc-budget', 'readme', 'backlog', 'audit-scripts', 'retired-word', 'nav'] },
   { id: 7, keywords: ['provider', 'adapter'] },
   { id: 11, keywords: ['benchmark', 'perf', 'latency', 'oom'] },
   {

@@ -251,6 +251,21 @@ describe('R2 no-literal-cjk-or-punct · R3 no-type-escape · R4 hygiene', () => 
     const r3 = report.violations.filter(v => v.rule === 'R3:no-type-escape')
     expect(r3).toHaveLength(3)
     expect(report.metrics.asNever).toBe(3)
+
+    const r3Variants = runStaticAudit(ROOT, {
+      programs: [createVirtualProgram({
+        [resolve(ROOT, 'packages/company-pack/src/client/bad-never-variants.ts')]: `
+          export function v(x: unknown) {
+            const a: string = x as (never)
+            const b: string = x as never & string
+            const c: string = <never>x
+            return { a, b, c }
+          }
+        `,
+      })],
+    })
+    expect(r3Variants.violations.filter(v => v.rule === 'R3:no-type-escape')).toHaveLength(3)
+    expect(r3Variants.metrics.asNever).toBe(3)
     expect(report.metrics.jsonParseAs).toBe(1)
     expect(report.metrics.silentCatch).toBe(1)
     expect(report.metrics.unfilteredFallbackCatch).toBe(1)

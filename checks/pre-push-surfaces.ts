@@ -18,7 +18,7 @@ import { spawnSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join, posix, relative, resolve, sep } from 'node:path'
-import { createArgReader, exitOnUnknownFlags } from '../tools/drivers/cli-args.ts'
+import { createArgReader, exitOnHelp, exitOnUnknownFlags } from '../tools/drivers/cli-args.ts'
 import { runTsxAsset } from '../tools/drivers/tsx-runner.ts'
 import {
   SURFACE_LANE_ASSETS,
@@ -44,6 +44,8 @@ type RawSummary = Record<string, { statements?: { pct?: number }; branches?: { p
 
 const here = dirname(fileURLToPath(import.meta.url))
 const cliArgs = process.argv.slice(2)
+exitOnHelp(cliArgs, '用法：tsx checks/pre-push-surfaces.ts [--dry-run] [--exec-plan] [--lanes-only] [--all] '
+  + '[--root <dir>] [--stdin <file>] [--paths <p1,p2>]')
 exitOnUnknownFlags(cliArgs, {
   label: 'pre-push-surfaces',
   booleanFlags: ['--dry-run', '--exec-plan', '--lanes-only', '--all'],

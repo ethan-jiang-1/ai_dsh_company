@@ -24,7 +24,7 @@ import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.t
 import { pickSessionLog } from '../../tools/lib/session/session-log-generation.ts'
 import { requireDevHome } from '../../tools/lib/core/runtime-home.ts'
 import { asRecord, errorMessage, parseJsonRecord } from '../../tools/lib/core/window-contract.ts'
-import { exitOnUnknownFlags } from '../../tools/drivers/cli-args.ts'
+import { exitOnHelp, exitOnUnknownFlags } from '../../tools/drivers/cli-args.ts'
 import { zstdText } from '../../tools/drivers/zstd.ts'
 import {
   QUALITY_LOOP_DIR,
@@ -44,6 +44,8 @@ type RoundEntry = NonNullable<QualityLoopAuditInput['rounds']>[number]
 type Side = 'producer' | 'verifier'
 
 const args = process.argv.slice(2)
+exitOnHelp(args, '用法：tsx checks/audit/quality-loop-audit.ts '
+  + '[--workspace <dir>] [--deliverable <dir>] [--home <dir>] [--methods <dir>] [--self-test] [--json]')
 exitOnUnknownFlags(args, {
   label: 'quality-loop-audit',
   booleanFlags: ['--self-test', '--json'],
