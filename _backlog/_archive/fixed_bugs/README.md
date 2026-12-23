@@ -1,11 +1,18 @@
 # fixed_bugs/ · 已修复缺陷卡（L0 热池）
 
-从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 237 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
+从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 244 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
 
 ## L0 热池清单（按编号倒序）
 
 | BUG | 状态 | opened | 标题 |
 |---|---|---|---|
+| [BUG-1106](BUG-1106-company-guide-drops-corrupt-catalog-error.md) | 已修 | 2026-12-23 | BUG-1106：CompanyGuideHub 静默吞掉损坏 deliverables-index.json 解析失败 |
+| [BUG-1105](BUG-1105-client-index-identity-viewer-seats-cross-workspace-bleed.md) | 已修 | 2026-12-23 | BUG-1105：registerSidebarIdentity 切盘在途期间未重置 identityStore 与 viewerSeatsStore 造成跨盘路由串扰 |
+| [BUG-1104](BUG-1104-picker-store-seat-controller-load-unhandled-rejection.md) | 已修 | 2026-12-23 | BUG-1104：CuratedPresetSeatController.load 未捕获 remote.list() 拒绝（与同文件 settings controller 不一致） |
+| [BUG-1103](BUG-1103-cultivation-compose-picksession-unhandled-rejection-deadlock.md) | 已修 | 2026-12-23 | BUG-1103：CultivationCompose pickSession 漏 try/catch/finally 致 readPreview 拒绝后提交按钮永久锁死 |
+| [BUG-1101](BUG-1101-cultivation-context-picker-cross-workspace-stale-error.md) | 已修 | 2026-12-23 | BUG-1101：CultivationContextPicker 切盘失败时残留上一工作区成品列表仍可点击关联 |
+| [BUG-1100](BUG-1100-company-stream-drops-history-hasmore.md) | 已修 | 2026-12-23 | BUG-1100：company-stream.ts 丢弃 history 帧 hasMore 标志导致全站页签静默虚报完整历史 |
+| [BUG-1070](BUG-1070-cultivation-board-scope-key-aba-race-and-colon-collision.md) | 已修 | 2026-12-23 | BUG-1070：useCultivationBoard 防连击锁使用可复用字符串 scopeKey，存在 A→B→A ABA 竞态与冒号碰撞 |
 | [BUG-1110](BUG-1110-company-identity-unanchored-frontmatter-closing-fence.md) | 已修 | 2026-12-23 | BUG-1110：parseCompanyIdentity frontmatter 闭合 --- 未锚定行尾，放行损坏围栏 ---corrupt |
 | [BUG-1102](BUG-1102-cultivation-actions-double-colon-and-arg-smuggling.md) | 已修 | 2026-12-23 | BUG-1102：cultivation-actions.ts validateContextToken 未禁 :: 且 verify/revoke/dutyCorrect 漏校参数 |
 | [BUG-1075](BUG-1075-text-clip-infinity-returns-empty-string.md) | 已修 | 2026-12-23 | BUG-1075：shared/text.ts clip(text, Infinity) 回归返回空字符串而非原串 |

@@ -10,15 +10,8 @@
 
 | 缺陷卡 | 严重级 | 状态 | 一句话 |
 |---|---|---|---|
-| [BUG-1070](BUG-1070-cultivation-board-scope-key-aba-race-and-colon-collision.md) | P1 | 调查中 | useCultivationBoard 防连击锁使用可复用字符串 scopeK… |
 | [BUG-1071](BUG-1071-tracked-secrets-skips-single-nul-and-odd-utf16be.md) | P1 | 调查中 | tracked-secrets 仍静默跳过含单字节 NUL 的 UTF-8 与… |
 | [BUG-1083](BUG-1083-host-observability-redact-gaps-and-recent-nan.md) | P1 | 调查中 | host-observability.ts redactLogText 漏脱敏… |
-| [BUG-1100](BUG-1100-company-stream-drops-history-hasmore.md) | P1 | 调查中 | company-stream.ts 丢弃 history 帧 hasMore … |
-| [BUG-1101](BUG-1101-cultivation-context-picker-cross-workspace-stale-error.md) | P1 | 调查中 | CultivationContextPicker 切盘失败时残留上一工作区成品… |
-| [BUG-1103](BUG-1103-cultivation-compose-picksession-unhandled-rejection-deadlock.md) | P1 | 调查中 | CultivationCompose pickSession 漏 try/ca… |
-| [BUG-1104](BUG-1104-picker-store-seat-controller-load-unhandled-rejection.md) | P1 | 调查中 | CuratedPresetSeatController.load 未捕获 re… |
-| [BUG-1105](BUG-1105-client-index-identity-viewer-seats-cross-workspace-bleed.md) | P1 | 调查中 | registerSidebarIdentity 切盘在途期间未重置 ident… |
-| [BUG-1106](BUG-1106-company-guide-drops-corrupt-catalog-error.md) | P1 | 调查中 | CompanyGuideHub 静默吞掉损坏 deliverables-ind… |
 | [BUG-1111](BUG-1111-repo-closed-git-errors-fail-open-four-gates-green.md) | P0 | 调查中 | repo-closed.ts safeGitlinks 与 runCheckI… |
 | [BUG-1112](BUG-1112-security-scan-ignores-exit-code-and-loose-manifest.md) | P0 | 调查中 | security-scan.ts 无视 realRest 退出码且 MANIF… |
 | [BUG-1113](BUG-1113-company-root-carriers-strip-comments-erases-live-code.md) | P0 | 调查中 | company-root-carriers.ts 字符串内 /*…*/ 经正则… |
