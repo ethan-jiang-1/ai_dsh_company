@@ -135,23 +135,33 @@ if ! docker run --rm "${ARGS[@]}" -v "$ARCHIVE:/backup/restore.tgz:ro" "$IMAGE" 
       fi
     done
     BACKUP_SUFFIX=".s4-restore-backup-$$"
+    RESTORING=0
     rollback() {
       trap - ERR
+      set +e
+      local failed_vols=""
       for vol in "$@"; do
         backup="/data/$vol/$BACKUP_SUFFIX"
         [ -d "$backup" ] || continue
-        find "/data/$vol" -mindepth 1 -maxdepth 1 ! -name "$BACKUP_SUFFIX" -exec sh -c '\''for p do rm -rf "$p"; done'\'' _ {} +
-        find "$backup" -mindepth 1 -maxdepth 1 -exec sh -c '\''for p do mv "$p" "$0/"; done'\'' "/data/$vol" {} +
+        if [ "$RESTORING" -eq 1 ]; then
+          find "/data/$vol" -mindepth 1 -maxdepth 1 ! -name "$BACKUP_SUFFIX" -exec sh -c '\''rc=0; for p do rm -rf "$p" || rc=1; done; exit "$rc"'\'' _ {} + || failed_vols="$failed_vols $vol"
+        fi
+        find "$backup" -mindepth 1 -maxdepth 1 -exec sh -c '\''rc=0; for p do mv "$p" "$0/" || rc=1; done; exit "$rc"'\'' "/data/$vol" {} + || failed_vols="$failed_vols $vol"
         rmdir "$backup" 2>/dev/null || true
       done
+      if [ -n "$failed_vols" ]; then
+        echo "s4-restore: rollback encountered errors on:$failed_vols" >&2
+      fi
     }
+    # BUG-1125: register ERR trap BEFORE moving any live volume; keep RESTORING=0 until tar xf so un-moved live files are never wiped.
+    trap '\''rollback "$@"; exit 1'\'' ERR
     for vol in "$@"; do
       backup="/data/$vol/$BACKUP_SUFFIX"
       rm -rf "$backup"
       mkdir "$backup"
-      find "/data/$vol" -mindepth 1 -maxdepth 1 ! -name "$BACKUP_SUFFIX" -exec sh -c '\''for p do mv "$p" "$0/"; done'\'' "$backup" {} +
+      find "/data/$vol" -mindepth 1 -maxdepth 1 ! -name "$BACKUP_SUFFIX" -exec sh -c '\''rc=0; for p do mv "$p" "$0/" || rc=1; done; exit "$rc"'\'' "$backup" {} +
     done
-    trap '\''rollback "$@"; exit 1'\'' ERR
+    RESTORING=1
     for vol in "$@"; do
       (cd "$STAGE/$vol" && tar cf - .) | (cd "/data/$vol" && tar xf -)
     done

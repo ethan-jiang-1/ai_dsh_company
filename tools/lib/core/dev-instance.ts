@@ -22,8 +22,9 @@ function physicalOrResolve(p: string): string {
 const TOKEN_QUERY_RE = /((?:[?&]|\b)token=)[^\s&"'<>]+/gi
 const BEARER_RE = /(Bearer\s+)[a-z0-9._~+/=-]{8,}/gi
 const SK_RE = /\bsk-[A-Za-z0-9_-]{8,}\b/g
-const API_KEY_QUOTED_RE = /((?:[a-z0-9_-]*(?:api[_-]?key|secret|password))["']?\s*[=:]\s*)(["'])(?:\\.|[^"'\r\n])*?\2/gi
-const API_KEY_RE = /((?:[a-z0-9_-]*(?:api[_-]?key|secret|password))\s*[=:]\s*)[^\s&"',;}\]]+/gi
+const API_KEY_DQ_RE = /((?:[a-z0-9_-]*(?:api[_-]?key|token|secret|password))["']?\s*[=:]\s*)"(?:\\.|[^"\\\r\n])*?"/gi
+const API_KEY_SQ_RE = /((?:[a-z0-9_-]*(?:api[_-]?key|token|secret|password))["']?\s*[=:]\s*)'(?:\\.|[^'\\\r\n])*?'/gi
+const API_KEY_RE = /((?:[a-z0-9_-]*(?:api[_-]?key|token|secret|password))\s*[=:]\s*)[^\s&"',;}\]]+/gi
 
 /** 与 packages/company-pack/src/host/run-bundle/lease.ts 保持一致：超过此心跳年龄视同 stale。 */
 export const COMPANY_LEASE_STALE_MS = 120_000
@@ -39,7 +40,8 @@ export function redactDiagText(text: unknown): string {
     .replace(TOKEN_QUERY_RE, '$1<redacted>')
     .replace(BEARER_RE, '$1<redacted>')
     .replace(SK_RE, 'sk-<redacted>')
-    .replace(API_KEY_QUOTED_RE, '$1$2<redacted>$2')
+    .replace(API_KEY_DQ_RE, '$1"<redacted>"')
+    .replace(API_KEY_SQ_RE, "$1'<redacted>'")
     .replace(API_KEY_RE, '$1<redacted>')
 }
 

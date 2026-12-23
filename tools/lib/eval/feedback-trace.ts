@@ -15,6 +15,22 @@ const SECRET_ASSIGNMENT_RE = new RegExp(
 )
 const PREFIX_SECRET_RE = /\b(?:sk-[A-Za-z0-9_-]{8,}|gh[pousr]_[A-Za-z0-9_]{12,}|AIza[0-9A-Za-z_-]{16,}|xox[baprs]-[A-Za-z0-9-]{10,})\b/g
 const BEARER_RE = /\b(Bearer\s+)[a-z0-9._~+/=-]{8,}/gi
+const BASIC_RE = new RegExp(
+  '\\b((?:[Aa]uthorization:\\s*)?[Bb]asic\\s+)'
+  + '(?=[A-Za-z0-9+/=_-]*[0-9+/=_-]|[A-Za-z]*[A-Z][A-Za-z]*[a-z]|[A-Za-z]*[a-z][A-Za-z]*[A-Z])'
+  + '[A-Za-z0-9+/=_-]{6,}',
+  'g',
+)
+const BASIC_AUTH_HDR_RE = /\b(Authorization:\s*Basic\s+)[a-z0-9+/=_-]{4,}/gi
+const COOKIE_HEADER_RE = /\b((?:Set-)?Cookie:)(?![ \t]*<redacted-secret>[ \t]*\r?$)[ \t]*[^\r\n"]+/gim
+const COOKIE_JSON_RE = /("(?:Set-)?Cookie"\s*:\s*")(?![<]redacted-secret[>])(?:\\.|[^"\\\r\n])*(")/gi
+const PEM_DASH = '-----'
+const PEM_BLOCK_RE = new RegExp(
+  `${PEM_DASH}BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?${PEM_DASH}[\\s\\S]*?`
+  + `(?:${PEM_DASH}END (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?${PEM_DASH}|$)`,
+  'g',
+)
+const PEM_HEADER_RE = new RegExp(`${PEM_DASH}BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?${PEM_DASH}`)
 const HOME_POSIX_RE = /(?<![\w.~/\\-])\/(?:Users|home)\/[a-zA-Z0-9][a-zA-Z0-9._-]*(?:\/([^\s"'`<>)\]]*))?/g
 const HOME_WIN_RE = /\b[a-zA-Z]:\\Users\\[a-zA-Z0-9._-]+(?:\\([^\s"'`<>)\]]*))?/g
 const TMP_PATH_RE = /(?<![\w.~/\\-])(?:\/private\/var\/folders|\/var\/folders|\/tmp)\/[^\s"'`<>)\]]+/g
@@ -101,7 +117,12 @@ function safeIdSlug(raw: unknown): string {
 export function sanitizeFeedbackText(raw: unknown): string {
   if (raw === null || raw === undefined) return ''
   let text = redactTokenUrls(unknownText(raw))
+  text = text.replace(PEM_BLOCK_RE, '<redacted-secret>')
   text = text.replace(BEARER_RE, '$1<redacted-secret>')
+  text = text.replace(BASIC_AUTH_HDR_RE, '$1<redacted-secret>')
+  text = text.replace(BASIC_RE, '$1<redacted-secret>')
+  text = text.replace(COOKIE_JSON_RE, '$1<redacted-secret>$2')
+  text = text.replace(COOKIE_HEADER_RE, '$1 <redacted-secret>')
   text = text.replace(PREFIX_SECRET_RE, '<redacted-secret>')
   text = text.replace(SECRET_ASSIGNMENT_RE, '$1$2$3$4<redacted-secret>$6')
   text = text.replace(HOME_POSIX_RE, (_full: string, tail?: string) => {
@@ -151,6 +172,14 @@ export function findUnsanitizedLeaks(text: unknown): string[] {
   if (PREFIX_SECRET_RE.test(input)) leaks.push('api-key-prefix')
   PREFIX_SECRET_RE.lastIndex = 0
   if (/\bBearer\s+(?!<redacted-secret>)[a-z0-9._~+/=-]{8,}/i.test(input)) leaks.push('bearer-token')
+  if (/\bAuthorization:\s*Basic\s+(?!<redacted-secret>)[a-z0-9+/=_-]{4,}/i.test(input)
+    || /\b[Bb]asic\s+(?!<redacted-secret>)(?=[A-Za-z0-9+/=_-]*[0-9+/=_-]|[A-Za-z]*[A-Z][A-Za-z]*[a-z]|[A-Za-z]*[a-z][A-Za-z]*[A-Z])[A-Za-z0-9+/=_-]{6,}/.test(input)) leaks.push('basic-auth')
+  COOKIE_HEADER_RE.lastIndex = 0
+  COOKIE_JSON_RE.lastIndex = 0
+  if (COOKIE_HEADER_RE.test(input) || COOKIE_JSON_RE.test(input)) leaks.push('cookie-header')
+  COOKIE_HEADER_RE.lastIndex = 0
+  COOKIE_JSON_RE.lastIndex = 0
+  if (PEM_HEADER_RE.test(input)) leaks.push('private-key')
   if (/[?&]token=(?!<redacted>)[^\s&"'<>]+/.test(input)) leaks.push('token-url')
   SECRET_ASSIGNMENT_RE.lastIndex = 0
   if (SECRET_ASSIGNMENT_RE.test(input)) leaks.push('secret-assignment')

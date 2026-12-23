@@ -63,7 +63,11 @@ echo "s4-backup: stopping stack..."
 STOPPED=1
 docker compose --env-file "$ENV_FILE" "${COMPOSE_ARGS[@]}" stop >/dev/null
 echo "s4-backup: archiving 13 volumes via host stdout stream..."
-docker run --rm "${ARGS[@]}" "$IMAGE" tar czf - -C /data . > "$TMP_ARCHIVE"
+# BUG-1123: exclude node-entry.ts's recreatable package symlink so restore-local.sh's symlink guard accepts real backups.
+docker run --rm "${ARGS[@]}" "$IMAGE" tar czf - \
+  --exclude='profiles/company/node_modules/dsh-company-pack' \
+  --exclude='*/profiles/company/node_modules/dsh-company-pack' \
+  -C /data . > "$TMP_ARCHIVE"
 if [[ ! -s "$TMP_ARCHIVE" ]] || ! tar -tzf "$TMP_ARCHIVE" >/dev/null; then
   echo "s4-backup: generated archive is empty or invalid" >&2
   exit 1

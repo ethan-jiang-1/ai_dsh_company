@@ -20,6 +20,7 @@ import {
   writeBundleManifest,
   type PackMetadata,
 } from '../../packages/company-pack/src/host/run-bundle/bundle-manifest.ts'
+import { parseEnvAssignmentLine } from '../lib/dev/rotate-seats.ts'
 import { seedOrMergeNodeCollaboration, teamNodePresetPatch, type TeamTier1Scope } from '../lib/dev/team.ts'
 import { repositoryRoot as ROOT } from '../lib/core/repository-layout.ts'
 
@@ -110,13 +111,11 @@ function writeNodeEnv(dshHome: string, nodeToken: string, hubToken: string): voi
   try { existing = readFileSync(file, 'utf8') } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
   }
+  // BUG-1129: reuse shared dotenv parser so export / export\t / indented stale token lines are stripped.
   const kept = existing.split(/\r?\n/u).filter((line) => {
-    const trimmed = line.trim()
-    if (trimmed === '' || trimmed.startsWith('#')) return true
-    const withoutExport = trimmed.startsWith('export ') ? trimmed.slice('export '.length).trimStart() : trimmed
-    const eq = withoutExport.indexOf('=')
-    const key = eq > 0 ? withoutExport.slice(0, eq).trim() : ''
-    return !/^COMPANY_.*_TOKEN$/u.test(key)
+    const parsed = parseEnvAssignmentLine(line)
+    if (parsed === null) return true
+    return !/^COMPANY_.*_TOKEN$/u.test(parsed.key)
   })
   while (kept.length > 0 && kept[kept.length - 1] === '') kept.pop()
   kept.push(`COMPANY_NODE_TOKEN=${nodeToken}`, `COMPANY_HUB_TOKEN=${hubToken}`)

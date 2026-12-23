@@ -526,4 +526,33 @@ describe('Host 原生留痕层（host-observability）', () => {
 
     await ctx.fiber.dispose()
   })
+
+  // 负例留证 2026-12-23：BUG-1083 —— redactLogText 漏脱敏大小写/Basic/短 Bearer/userinfo/JSON/env token 且 recent(NaN/0) 泄出日志。
+  it('BUG-1083：redactLogText 脱敏全部凭证形态，且 recent(NaN/0/-1/0.5) 返回空数组', async () => {
+    const raw = [
+      'https://u:p@ss@hub/?TOKEN=upperTok1&api_key=xyz123',
+      'Authorization: Basic dXNlcjpwYXNz',
+      'Bearer short7',
+      '{"hubToken":"s3cr3tVal","apiKey":"a\'b"}',
+      'password="it\'s-a-secret"',
+      "password='say \"hi\" secret'",
+      'COMPANY_HUB_TOKEN=envSecret99',
+    ].join(' ')
+    const clean = redactLogText(raw)
+    for (const secret of ['u:p@', 'ss@hub', 'upperTok1', 'xyz123', 'dXNlcjpwYXNz', 'short7', 's3cr3tVal', "a'b", "it's-a-secret", 'say "hi" secret', 'envSecret99']) {
+      expect(clean).not.toContain(secret)
+    }
+
+    const home = makeTempDir('host-obs-recent-')
+    const ctx = new Context()
+    const hostLog = installCompanyHostLogger(ctx, home, { ringLimit: 10 })
+    companyLogger(ctx, 'lease').warn('company-pack: entry one')
+    companyLogger(ctx, 'lease').warn('company-pack: entry two')
+    expect(hostLog.recent(Number.NaN)).toEqual([])
+    expect(hostLog.recent(0)).toEqual([])
+    expect(hostLog.recent(-3)).toEqual([])
+    expect(hostLog.recent(0.5)).toEqual([])
+    expect(hostLog.recent(1)).toHaveLength(1)
+    await ctx.fiber.dispose()
+  })
 })

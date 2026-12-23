@@ -75,8 +75,13 @@ if [[ "\${1:-}" == "run" ]]; then
   # Next arg is image name
   shift
   if [[ "\${1:-}" == "tar" ]]; then
-    # Backup mode: tar czf - -C /data .
-    tar czf - -C "$FAKE_DATA_ROOT" .
+    # Backup mode: forward tar args (including --exclude flags) and rewrite /data to FAKE_DATA_ROOT.
+    shift
+    tar_args=()
+    for arg in "$@"; do
+      if [[ "$arg" == "/data" ]]; then tar_args+=("$FAKE_DATA_ROOT"); else tar_args+=("$arg"); fi
+    done
+    tar "\${tar_args[@]}"
     exit 0
   fi
   if [[ "\${1:-}" == "sh" || "\${1:-}" == "bash" ]]; then
@@ -509,4 +514,76 @@ it('BUG-847：restore-local rejects nested symlink/hardlink before touching volu
     expect(res.stderr).toContain(kind)
     expect(readFileSync(join(live, 'company-s4-hub-data', 'marker.txt'), 'utf8')).toBe('live:company-s4-hub-data\n')
   }
+})
+
+// 负例留证 2026-12-23：BUG-1123 —— backup-local.sh 原样打包 node-entry.ts 的 dsh-company-pack 软链，restore-local.sh 100% 拒绝真实备份。
+it('BUG-1123：真实 node-entry 软链布局经 backup-local → restore-local --yes 成功往返', () => {
+  const dir = makeTemp()
+  const binDir = join(dir, 'bin')
+  mkdirSync(binDir)
+  const logFile = makeFakeDocker(binDir)
+  const envFile = join(dir, 's4.env')
+  writeFileSync(envFile, 'DSH_HUB_COMPANY_ID=co\n', { mode: 0o600 })
+  const dataRoot = join(dir, 'data')
+  createVolumeTree(dataRoot, 'live')
+  const packDir = join(dir, 'fake-pack')
+  mkdirSync(packDir, { recursive: true })
+  const linkDir = join(dataRoot, 'company-s4-ceo-home', 'profiles', 'company', 'node_modules')
+  mkdirSync(linkDir, { recursive: true })
+  writeFileSync(join(dataRoot, 'company-s4-ceo-home', 'profiles', 'company', 'package.json'), '{"name":"keep-me"}\n')
+  symlinkSync(packDir, join(linkDir, 'dsh-company-pack'))
+  const outDir = join(dir, 'backups')
+  const baseEnv = {
+    ...process.env,
+    PATH: `${binDir}:${process.env.PATH ?? ''}`,
+    FAKE_DOCKER_LOG: logFile,
+    FAKE_DATA_ROOT: dataRoot,
+    S4_ENV_FILE: envFile,
+    S4_BACKUP_DIR: outDir,
+  }
+  const bk = spawnSync('bash', [join(ROOT, 'tools/deploy/backup-local.sh')], { env: baseEnv, encoding: 'utf8' })
+  expect(bk.status, bk.stderr).toBe(0)
+  const archive = join(outDir, readdirSync(outDir)[0]!)
+  const rs = spawnSync('bash', [join(ROOT, 'tools/deploy/restore-local.sh'), archive, '--yes'], { env: baseEnv, encoding: 'utf8' })
+  expect(rs.status, rs.stderr).toBe(0)
+  expect(readFileSync(join(dataRoot, 'company-s4-ceo-home', 'profiles', 'company', 'package.json'), 'utf8')).toBe('{"name":"keep-me"}\n')
+})
+
+// 负例留证 2026-12-23：BUG-1125 —— restore-local.sh 移动活卷前未挂 ERR trap 且 rollback 在 set -e 下中途中断或误删未移动活文件。
+it('BUG-1125：restore-local.sh 备份期 mv 失败时不删未移动活文件且回滚全部已移卷', () => {
+  const dir = makeTemp()
+  const binDir = join(dir, 'bin')
+  mkdirSync(binDir)
+  const logFile = makeFakeDocker(binDir)
+  const envFile = join(dir, 's4.env')
+  writeFileSync(envFile, 'DSH_HUB_COMPANY_ID=co\n', { mode: 0o600 })
+  const liveData = join(dir, 'live-data')
+  createVolumeTree(liveData, 'live')
+  writeFileSync(join(liveData, 'company-s4-cmo-home', 'stay-alive.txt'), 'must-survive\n')
+  const backupSrc = join(dir, 'backup-src')
+  createVolumeTree(backupSrc, 'new')
+  const archive = join(dir, 'valid.tgz')
+  execFileSync('tar', ['czf', archive, '-C', backupSrc, '.'])
+
+  const realMv = spawnSync('which', ['mv'], { encoding: 'utf8' }).stdout.trim()
+  const mvShim = join(binDir, 'mv')
+  writeFileSync(
+    mvShim,
+    `#!/usr/bin/env bash\nif [[ "$*" == *"stay-alive.txt"* ]]; then echo "simulated mv failure" >&2; exit 1; fi\nexec "${realMv}" "$@"\n`,
+    { mode: 0o755 },
+  )
+  const rs = spawnSync('bash', [join(ROOT, 'tools/deploy/restore-local.sh'), archive, '--yes'], {
+    env: {
+      ...process.env,
+      PATH: `${binDir}:${process.env.PATH ?? ''}`,
+      FAKE_DOCKER_LOG: logFile,
+      FAKE_DATA_ROOT: liveData,
+      S4_ENV_FILE: envFile,
+    },
+    encoding: 'utf8',
+  })
+  expect(rs.status).not.toBe(0)
+  expect(readFileSync(join(liveData, 'company-s4-hub-data', 'marker.txt'), 'utf8')).toBe('live:company-s4-hub-data\n')
+  expect(readFileSync(join(liveData, 'company-s4-cmo-home', 'marker.txt'), 'utf8')).toBe('live:company-s4-cmo-home\n')
+  expect(readFileSync(join(liveData, 'company-s4-cmo-home', 'stay-alive.txt'), 'utf8')).toBe('must-survive\n')
 })

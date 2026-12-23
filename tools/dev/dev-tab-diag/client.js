@@ -15,8 +15,9 @@
           .replace(/((?:[?&]|\b)token=)[^\s&"'<>]+/gi, '$1<redacted>')
           .replace(/(Bearer\s+)[A-Za-z0-9._~+/=-]{8,}/gi, '$1<redacted>')
           .replace(/\bsk-[A-Za-z0-9_-]{8,}\b/g, 'sk-<redacted>')
-          .replace(/((?:[a-z0-9_-]*(?:api[_-]?key|secret|password))["']?\s*[=:]\s*)(["'])(?:\\.|[^"'\r\n])*?\2/gi, '$1$2<redacted>$2')
-          .replace(/((?:[a-z0-9_-]*(?:api[_-]?key|secret|password))\s*[=:]\s*)[^\s&"',;}\]]+/gi, '$1<redacted>')
+          .replace(/((?:[a-z0-9_-]*(?:api[_-]?key|token|secret|password))["']?\s*[=:]\s*)"(?:\\.|[^"\\\r\n])*?"/gi, '$1"<redacted>"')
+          .replace(/((?:[a-z0-9_-]*(?:api[_-]?key|token|secret|password))["']?\s*[=:]\s*)'(?:\\.|[^'\\\r\n])*?'/gi, "$1'<redacted>'")
+          .replace(/((?:[a-z0-9_-]*(?:api[_-]?key|token|secret|password))\s*[=:]\s*)[^\s&"',;}\]]+/gi, '$1<redacted>')
       }
 
       function currentSessionId() {

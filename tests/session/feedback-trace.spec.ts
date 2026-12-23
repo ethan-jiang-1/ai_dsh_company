@@ -251,4 +251,30 @@ describe('Eval Wave 3 Slice 3A: DSH feedback trace extraction & fail-closed sani
     expect(extracted.signals[0]?.toolCalls).toEqual(['read'])
     expect(extracted.signals[1]?.prompt).toBe('Wrapped user text')
   })
+
+  // 负例留证 2026-12-23：BUG-1131 —— feedback-trace 漏检 PEM 私钥、Authorization Basic 与 Cookie/Set-Cookie。
+  it('BUG-1131：findUnsanitizedLeaks 与 sanitizeFeedbackText 覆盖 PEM 私钥、HTTP Basic 与 Cookie/Set-Cookie（不误伤散文）', () => {
+    const pemHeader = ['-----BEGIN', 'RSA PRIVATE KEY-----'].join(' ')
+    const pemFooter = ['-----END', 'RSA PRIVATE KEY-----'].join(' ')
+    const dirty = [
+      'Authorization: Basic dXNlcjpwYXNz',
+      'Cookie: dsh-auth-abc=v1.payload.sig',
+      'Set-Cookie: sid=sessionval999; HttpOnly',
+      '{"headers":{"Cookie":"jsonsid=jsonCookieVal"}}',
+      `${pemHeader}\nMIIE\n${pemFooter}`,
+    ].join('\n')
+    const leaks = findUnsanitizedLeaks(dirty)
+    expect(leaks).toContain('basic-auth')
+    expect(leaks).toContain('cookie-header')
+    expect(leaks).toContain('private-key')
+    const cleaned = sanitizeFeedbackText(dirty)
+    expect(cleaned).not.toContain('dXNlcjpwYXNz')
+    expect(cleaned).not.toContain('v1.payload.sig')
+    expect(cleaned).not.toContain('sessionval999')
+    expect(cleaned).not.toContain('jsonCookieVal')
+    expect(cleaned).not.toContain('MIIE')
+    expect(findUnsanitizedLeaks(cleaned)).toEqual([])
+    expect(findUnsanitizedLeaks('Basic authentication failed')).toEqual([])
+    expect(sanitizeFeedbackText('Basic authentication failed')).toBe('Basic authentication failed')
+  })
 })

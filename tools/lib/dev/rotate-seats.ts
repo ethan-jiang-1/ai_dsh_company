@@ -28,14 +28,14 @@ export function nodeTokenEnvKey(role: string): string {
   return `DSH_NODE_TOKEN_${role.toUpperCase().replace(/-/gu, '_')}`
 }
 
-interface ParsedEnvAssignmentLine {
+export interface ParsedEnvAssignmentLine {
   readonly key: string
   readonly hasExport: boolean
   readonly rawValue: string
 }
 
-/** Shared dotenv assignment line parser used by both parseEnvFile and updateEnvFileTokens (BUG-1060). */
-function parseEnvAssignmentLine(rawLine: string): ParsedEnvAssignmentLine | null {
+/** Shared dotenv assignment line parser used by parseEnvFile, updateEnvFileTokens, team.ts, and node-entry.ts (BUG-1060/1129). */
+export function parseEnvAssignmentLine(rawLine: string): ParsedEnvAssignmentLine | null {
   let line = rawLine.trim()
   if (line === '' || line.startsWith('#')) return null
   let hasExport = false

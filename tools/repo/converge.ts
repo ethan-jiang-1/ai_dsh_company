@@ -39,6 +39,7 @@ import {
 } from '../lib/company/converge-rules.ts'
 import { metaFieldFromText } from '../lib/company/meta-fields.ts'
 import { COMPANY_BUNDLE_DIRNAME, resolveCompanyRoots } from '../lib/company/workspace-roots.ts'
+import { walkAgentNoteTree } from '../lib/core/agent-note-tree.ts'
 import { repositoryRoot as ROOT } from '../lib/core/repository-layout.ts'
 import { parseAuditVerdict } from '../lib/repo/audit-verdict.ts'
 
@@ -299,32 +300,29 @@ const rewriteRefs = ({ dirName, journal }: { readonly dirName: string; readonly 
     }
     if (touched) writeFileSync(charter, ct)
   }
-  // notes/implemented 的路径 currency 同属本改动（D38：keep paths current in the same change）
-  const implDir = join(ROOT, 'notes', 'implemented')
-  if (existsSync(implDir)) {
-    for (const n of readdirSync(implDir)) {
-      if (!n.endsWith('.md')) continue
-      const nf = join(implDir, n)
-      let nt = readFileSync(nf, 'utf8')
-      let touched = false
-      for (const j of journal) {
-        const ref = `${COMPANY_REL}/kb/${j.role}/journal/${j.file}`
-        if (nt.includes(ref)) {
-          const noteTo = `${COMPANY_REL}/deliverables-archive/${dirName}/journal/${j.role}/${j.file}`
-          nt = nt.split(ref).join(noteTo)
-          touched = true
-          refRewrites.push(`notes/implemented/${n}：journal 路径 → ${noteTo}`)
-        }
+  // notes/implemented/<class>/ 的路径 currency 同属本改动（BUG-1132：复用 agent-note-tree 递归扫描）。
+  for (const note of walkAgentNoteTree(ROOT).notes) {
+    if (note.lifecycle !== 'implemented') continue
+    const nf = join(ROOT, note.file)
+    let nt = readFileSync(nf, 'utf8')
+    let touched = false
+    for (const j of journal) {
+      const ref = `${COMPANY_REL}/kb/${j.role}/journal/${j.file}`
+      if (nt.includes(ref)) {
+        const noteTo = `${COMPANY_REL}/deliverables-archive/${dirName}/journal/${j.role}/${j.file}`
+        nt = nt.split(ref).join(noteTo)
+        touched = true
+        refRewrites.push(`${note.file}：journal 路径 → ${noteTo}`)
       }
-      for (const dref of [`${COMPANY_REL}/deliverables/${dirName}/`]) {
-        if (nt.includes(dref)) {
-          nt = nt.split(dref).join(`${COMPANY_REL}/deliverables-archive/${dirName}/`)
-          touched = true
-          refRewrites.push(`notes/implemented/${n}：交付物路径 → 归档家`)
-        }
-      }
-      if (touched) writeFileSync(nf, nt)
     }
+    for (const dref of [`${COMPANY_REL}/deliverables/${dirName}/`]) {
+      if (nt.includes(dref)) {
+        nt = nt.split(dref).join(`${COMPANY_REL}/deliverables-archive/${dirName}/`)
+        touched = true
+        refRewrites.push(`${note.file}：交付物路径 → 归档家`)
+      }
+    }
+    if (touched) writeFileSync(nf, nt)
   }
   for (const r of refRewrites) console.log(`  · 引用重指：${r}`)
 }

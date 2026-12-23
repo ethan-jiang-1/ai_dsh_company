@@ -26,6 +26,7 @@ import {
   type TeamNodeLayout,
   type TeamTier1Scope,
 } from '../lib/dev/team.ts'
+import { parseEnvAssignmentLine } from '../lib/dev/rotate-seats.ts'
 import { redactTokenUrls } from '../lib/session/session-diagnose.ts'
 import {
   applyBootstrap,
@@ -184,8 +185,12 @@ function seedNode(
 function writeTokenEnvFile(path: string, token: string, hubToken: string | undefined): void {
   let lines: string[] = []
   if (existsSync(path)) lines = readFileSync(path, 'utf8').split(/\r?\n/u)
-  const kept = lines.filter(line =>
-    !line.startsWith(`${COMPANY_NODE_TOKEN_ENV}=`) && !line.startsWith(`${COMPANY_HUB_TOKEN_ENV}=`))
+  // BUG-1129: reuse shared dotenv parser so export / export\t / indented stale token lines are replaced.
+  const kept = lines.filter((line) => {
+    const parsed = parseEnvAssignmentLine(line)
+    if (parsed === null) return true
+    return parsed.key !== COMPANY_NODE_TOKEN_ENV && parsed.key !== COMPANY_HUB_TOKEN_ENV
+  })
   while (kept.length > 0 && kept[kept.length - 1] === '') kept.pop()
   kept.push(`${COMPANY_NODE_TOKEN_ENV}=${token}`)
   if (hubToken !== undefined) kept.push(`${COMPANY_HUB_TOKEN_ENV}=${hubToken}`)
@@ -326,14 +331,9 @@ function processAlive(pid: number): boolean {
 }
 
 function launcherOwnsBase(pid: number, base: string): boolean {
+  // BUG-1126: fail closed unless `ps` confirms both the dev:team launcher command and matching --base.
   const ps = spawnSync('ps', ['-p', String(pid), '-o', 'command='], { encoding: 'utf8' })
-  if (ps.status === 0 && teamLauncherCommandBaseMatches(ps.stdout, base, join(ROOT, 'runtime/e2e/team-sim'))) return true
-  const lsof = spawnSync('lsof', ['-p', String(pid), '-Fn'], { encoding: 'utf8' })
-  if (lsof.status === 0) {
-    const prefix = `${base}/`
-    return lsof.stdout.split('\n').some(line => line.startsWith('n') && line.slice(1).startsWith(prefix))
-  }
-  return false
+  return ps.status === 0 && teamLauncherCommandBaseMatches(ps.stdout, base, join(ROOT, 'runtime/e2e/team-sim'))
 }
 
 function teamNodeProcessMatches(pid: number, port: number): boolean {
@@ -480,21 +480,38 @@ async function main(): Promise<void> {
   const stop = async (code: number): Promise<void> => {
     if (stopping) return
     stopping = true
+    // BUG-1127: attach close listeners BEFORE awaiting hubServer.close() and skip already-exited children.
+    let remaining = 0
+    let hubClosed = false
+    const maybeExit = (): void => {
+      if (hubClosed && remaining === 0) process.exit(code)
+    }
+    for (const entry of running) {
+      if (entry.child.exitCode !== null || entry.child.signalCode !== null) {
+        entry.log.end()
+        continue
+      }
+      remaining += 1
+      entry.child.once('close', () => {
+        entry.log.end()
+        remaining -= 1
+        maybeExit()
+      })
+    }
     for (const entry of running) entry.child.kill('SIGTERM')
     const force = setTimeout(() => {
       for (const entry of running) entry.child.kill('SIGKILL')
       process.exit(code)
     }, 10_000)
     force.unref()
-    if (hubServer !== undefined) await hubServer.close()
-    hubStore?.close()
-    let remaining = running.length
-    for (const entry of running) {
-      entry.child.once('close', () => {
-        entry.log.end()
-        remaining -= 1
-        if (remaining === 0) process.exit(code)
-      })
+    try {
+      if (hubServer !== undefined) await hubServer.close()
+    } catch (error: unknown) {
+      console.error(`dev:team: hub close failed: ${error instanceof Error ? error.message : String(error)}`)
+    } finally {
+      hubStore?.close()
+      hubClosed = true
+      maybeExit()
     }
   }
   process.on('SIGINT', () => { void stop(0) })

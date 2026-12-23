@@ -34,6 +34,7 @@
     "tests/host/logging/host-observability.spec.ts",
     "tests/host/logging/host-observability-real-persistence.spec.ts",
     "tests/session/motion-trajectory-vendor-bridge.spec.ts",
+    "tests/tools/session-store-key.spec.ts",
     "tests/contract/**/*.spec.ts",
     "checks/lanes/workflow-contract.e2e.ts",
     "tests/support/temp-env.ts",

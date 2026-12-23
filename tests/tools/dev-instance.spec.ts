@@ -520,4 +520,20 @@ describe('dev-instance 纯判据与 live 诊断格式化', () => {
       rmSync(dir, { recursive: true, force: true })
     }
   })
+
+  // 负例留证 2026-12-23：BUG-1130 —— redactDiagText 漏脱敏 *_TOKEN=、access_token= 与 JSON token 键。
+  it('BUG-1130：redactDiagText 脱敏 *_TOKEN=、access_token=、JSON hubToken 与异种引号口令', () => {
+    const raw = [
+      'COMPANY_HUB_TOKEN=abc123456789',
+      '{"access_token":"xyz987654","hubToken":"deadbeef12","apiKey":"a\'b","other":"keep_ok"}',
+      'password="it\'s-a-secret"',
+      "password='say \"hi\" secret'",
+      '?TOKEN=qTok99',
+    ].join(' ')
+    const redacted = redactDiagText(raw)
+    for (const secret of ['abc123456789', 'xyz987654', 'deadbeef12', "a'b", "it's-a-secret", 'say "hi" secret', 'qTok99']) {
+      expect(redacted).not.toContain(secret)
+    }
+    expect(redacted).toContain('"other":"keep_ok"')
+  })
 })

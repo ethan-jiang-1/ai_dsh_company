@@ -119,16 +119,26 @@ export interface CompanyHostLoggerOptions {
   readonly ringLimit?: number
 }
 
-const TOKEN_QUERY = /([?&]token=)[^\s&"'<>]+/g
-const BEARER_SECRET = /(Bearer\s+)[a-z0-9._~+/=-]{8,}/gi
+const URL_USERINFO = /([a-z][a-z0-9+.-]*:\/\/)[^\s/?#"'<>]+@/gi
+const TOKEN_QUERY = /((?:[?&]|\b)token=)[^\s&"'<>]+/gi
+const BEARER_SECRET = /(Bearer\s+)[^\s"'<>]+/gi
+const BASIC_SECRET = /(Basic\s+)[a-z0-9+/=_-]{4,}/gi
 const SK_SECRET = /\bsk-[A-Za-z0-9_-]{8,}\b/g
+const CRED_DOUBLE_QUOTED_RE = /((?:[a-z0-9_-]*(?:api[_-]?key|token|secret|password))["']?\s*[=:]\s*)"(?:\\.|[^"\\\r\n])*?"/gi
+const CRED_SINGLE_QUOTED_RE = /((?:[a-z0-9_-]*(?:api[_-]?key|token|secret|password))["']?\s*[=:]\s*)'(?:\\.|[^'\\\r\n])*?'/gi
+const CRED_UNQUOTED_RE = /((?:[a-z0-9_-]*(?:api[_-]?key|token|secret|password))\s*[=:]\s*)[^\s&"',;}\]]+/gi
 
-/** 脱敏日志中的 token URL、Bearer 凭据与 API Key。 */
+/** Redact URL userinfo/tokens, Bearer/Basic creds, sk- keys, and JSON/env secret keys (BUG-1083). */
 export function redactLogText(text: string): string {
   return text
+    .replace(URL_USERINFO, '$1<redacted>@')
     .replace(TOKEN_QUERY, '$1<redacted>')
     .replace(BEARER_SECRET, '$1<redacted>')
+    .replace(BASIC_SECRET, '$1<redacted>')
     .replace(SK_SECRET, 'sk-<redacted>')
+    .replace(CRED_DOUBLE_QUOTED_RE, '$1"<redacted>"')
+    .replace(CRED_SINGLE_QUOTED_RE, "$1'<redacted>'")
+    .replace(CRED_UNQUOTED_RE, '$1<redacted>')
 }
 
 /** 判断一条 Cordis logger 消息是否归属 company-pack（避免复制无关 DSH 核心噪音）。 */
@@ -286,7 +296,12 @@ export function installCompanyHostLogger(
   }
 
   return {
-    recent: (limit = 5) => ring.slice(-Math.max(1, limit)),
+    recent: (limit = 5) => {
+      // BUG-1083: NaN / <= 0 / < 1 must return [] instead of dumping the whole ring or 1 entry.
+      if (!Number.isFinite(limit)) return []
+      const count = Math.floor(limit)
+      return count <= 0 ? [] : ring.slice(-count)
+    },
     count: () => totalCount,
     setWorkspace: (workspace: string) => { currentWorkspace = workspace },
     dispose: () => {
