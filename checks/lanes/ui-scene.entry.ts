@@ -548,14 +548,28 @@ async function waitUntil(predicate: () => Promise<boolean> | boolean, timeoutMs:
  * 这里先走侧栏的会话搜索框把目标筛出来（没有搜索框就退回直接点），再点、再清空搜索。
  * @param title - 会话标题（种盘世界给的语言化标题）。
  */
-/** 展开侧栏里所有工作区分组（虚拟化列表里目标卡不可见时的前置动作，BUG-643）。 */
+/** 展开侧栏里所有工作区分组及 overflow 折叠水位（虚拟化/水位裁剪时目标卡不可见的前置动作，BUG-643）。 */
 async function expandSidebarWorkspaceGroups(page: PlaywrightPage): Promise<void> {
   await page.evaluate(() => {
     for (const row of document.querySelectorAll('[data-row-key^="workspace:"]')) {
       if (row.getAttribute('aria-expanded') === 'false' && row instanceof HTMLElement) row.click()
     }
   }).catch(() => {})
-  await sleepMs(350)
+  await sleepMs(250)
+  for (let round = 0; round < 6; round += 1) {
+    const clicked = await page.evaluate(() => {
+      let count = 0
+      for (const btn of document.querySelectorAll('[data-row-key^="overflow:"][aria-expanded="false"]')) {
+        if (btn instanceof HTMLElement) {
+          btn.click()
+          count += 1
+        }
+      }
+      return count
+    }).catch(() => 0)
+    if (clicked === 0) break
+    await sleepMs(150)
+  }
 }
 
 /**
@@ -596,6 +610,7 @@ async function openRightHubTab(page: PlaywrightPage, hub: string, labelPattern: 
 }
 
 async function clickSeededSession(page: PlaywrightPage, title: string): Promise<void> {
+  await dismissOnboardingOverlays(page)
   const search = page.locator(
     'input[placeholder*="搜索会话"], input[placeholder*="Search session"], input[aria-label*="搜索会话"], input[aria-label*="Search sessions"]',
   ).first()
@@ -603,11 +618,24 @@ async function clickSeededSession(page: PlaywrightPage, title: string): Promise<
   if (usedSearch) {
     await search.fill('').catch(() => {})
     await search.fill(title).catch(() => {})
-    await sleepMs(400)
+    await sleepMs(300)
   }
-  const row = page.getByText(title, { exact: false }).first()
-  await row.waitFor({ state: 'visible', timeout: 8_000 }).catch(() => {})
-  await row.click({ timeout: 8_000 })
+  const resolveTarget = async () => {
+    const item = page.locator('[role="treeitem"]').filter({ hasText: title }).first()
+    return (await item.count()) > 0 ? item : page.getByText(title, { exact: false }).first()
+  }
+  const firstTarget = await resolveTarget()
+  await firstTarget.waitFor({ state: 'visible', timeout: 8_000 }).catch(() => {})
+  await dismissOnboardingOverlays(page)
+  try {
+    await firstTarget.click({ timeout: 8_000 })
+  } catch {
+    await dismissOnboardingOverlays(page)
+    await sleepMs(250)
+    const retryTarget = await resolveTarget()
+    await retryTarget.waitFor({ state: 'visible', timeout: 8_000 }).catch(() => {})
+    await retryTarget.click({ timeout: 8_000 })
+  }
   if (usedSearch) await search.fill('').catch(() => {})
 }
 
@@ -793,10 +821,15 @@ async function runSeededPlaywrightSubcheck(
 
     await seededPage.goto(targetUrl, { waitUntil: 'domcontentloaded', timeout: 60_000 })
     const continueBtn = seededPage.getByRole('button', { name: /^Continue$|^继续$/ }).first()
+    const workspaceRow = seededPage.locator('[data-row-key^="workspace:"]').first()
     const vpRow = seededPage.getByText(world.titles.vpEng, { exact: false }).first()
-    await waitUntil(async () => (await vpRow.count()) > 0 || (await continueBtn.count()) > 0, 20_000, 150)
+    await waitUntil(
+      async () => (await workspaceRow.count()) > 0 || (await vpRow.count()) > 0 || (await continueBtn.count()) > 0,
+      20_000,
+      150,
+    )
     await dismissOnboardingOverlays(seededPage)
-    await waitUntil(async () => (await vpRow.count()) > 0, 15_000, 150)
+    await waitUntil(async () => (await workspaceRow.count()) > 0 || (await vpRow.count()) > 0, 15_000, 150)
 
     // 0. 零上游首页蓝鲸画布泄漏（BUG-610 P0）+ 冷启 RPC 预算守卫（BUG-627）
     const whaleCount = await seededPage.locator('canvas[data-home-whale]').count()
@@ -805,7 +838,7 @@ async function runSeededPlaywrightSubcheck(
     // 真 `page.reload()` 冷读复验 + 关掉无凭据隔离盘弹出的 Get-started 遮罩 + Playwright `ariaSnapshot()` 稳态收敛
     rpcBudget.reset()
     await seededPage.reload({ waitUntil: 'domcontentloaded', timeout: 60_000 })
-    await waitUntil(async () => (await vpRow.count()) > 0, 15_000, 150)
+    await waitUntil(async () => (await workspaceRow.count()) > 0 || (await vpRow.count()) > 0, 15_000, 150)
     await dismissOnboardingOverlays(seededPage)
     let prevAria = ''
     const ariaStable = await waitUntil(async () => {
@@ -825,7 +858,8 @@ async function runSeededPlaywrightSubcheck(
       )
     }
 
-    // 1. 冷启未点击会话前：VP-Eng 单聊行在侧栏必须带角色徽标 [data-wk-role="vp-eng"]（BUG-581）
+    // 1. 冷启未点击会话前：先展开折叠工作区/overflow 水位（不打开任何会话），VP-Eng 单聊行在侧栏必须带角色徽标 [data-wk-role="vp-eng"]（BUG-581）
+    await expandSidebarWorkspaceGroups(seededPage)
     const coldBadgeReady = await waitUntil(async () => {
       return await seededPage.evaluate((title: string) => {
         const rows = Array.from(document.querySelectorAll('[role="treeitem"], button, li'))
@@ -1298,7 +1332,7 @@ async function runSeededPlaywrightSubcheck(
       )
     }
   } catch (error: unknown) {
-    failures.push(`seeded-escape-world 异常: ${errorMessage(error).slice(0, 240)}`)
+    failures.push(`seeded-escape-world 异常: ${errorMessage(error).slice(0, 1200)}`)
   } finally {
     rpcBudget?.detach()
     detachTripwires?.()

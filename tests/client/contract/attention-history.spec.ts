@@ -6,9 +6,12 @@
  * 探游标两种形态都对、`asked`/`decided` 配对只留「问了没答」、单会话读失败只少那一份不整体失败。
  */
 import { describe, expect, it } from 'vitest'
-import type { SessionPageRequest } from '@deepseek-ai/dsh-api-session-controller/types'
+import type { SessionPage, SessionPageRequest } from '@deepseek-ai/dsh-api-session-controller/types'
+import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import {
   HISTORY_PAGE_MESSAGES,
+  createCoalescedSessionPageFace,
+  createSessionPageFaceCache,
   historyCandidates,
   readPendingAcrossSessions,
   readSessionEvents,
@@ -443,5 +446,101 @@ describe('cursorFromError：错误对象没有 message 时按「探不到游标�
       childSessionId: 'grand-byid',
       mode: 'unknown',
     })
+  })
+})
+
+describe('session/page 冷读请求合并（seeded-rpc-budget）', () => {
+  const emptyPage: SessionPage = { records: [], hasMore: false }
+  const reqFor = (sessionId: string, throughSeq = 10, maxMessages = 1): SessionPageRequest => ({
+    address: { kind: 'session', sessionId: sessionId as SessionId },
+    throughSeq,
+    maxMessages,
+  })
+
+  it('并发相同请求合并为 1 次底层调用，TTL 内复用、过期后重发', async () => {
+    let calls = 0
+    let clock = 1_000
+    let finishFirst: ((value: { readonly ok: true; readonly value: SessionPage }) => void) | undefined
+    const raw: SessionPageFace = () => {
+      calls += 1
+      if (calls === 1) {
+        return new Promise((resolve) => { finishFirst = resolve })
+      }
+      return Promise.resolve({ ok: true, value: emptyPage })
+    }
+    const coalesced = createCoalescedSessionPageFace(raw, { ttlMs: 1_000, now: () => clock })
+    const p1 = coalesced(reqFor('s1'))
+    const p2 = coalesced(reqFor('s1'))
+    await Promise.resolve()
+    expect(calls).toBe(1)
+    finishFirst?.({ ok: true, value: emptyPage })
+    const [r1, r2] = await Promise.all([p1, p2])
+    expect(r1).toEqual({ ok: true, value: emptyPage })
+    expect(r2).toEqual({ ok: true, value: emptyPage })
+
+    clock = 1_500
+    expect(await coalesced(reqFor('s1'))).toEqual({ ok: true, value: emptyPage })
+    expect(calls).toBe(1)
+
+    clock = 2_001
+    expect(await coalesced(reqFor('s1'))).toEqual({ ok: true, value: emptyPage })
+    expect(calls).toBe(2)
+  })
+
+  it('不同 address / throughSeq / maxMessages 不串键，并按 128 上限淘汰最旧条目', async () => {
+    let calls = 0
+    const raw: SessionPageFace = () => {
+      calls += 1
+      return Promise.resolve({ ok: true, value: emptyPage })
+    }
+    const coalesced = createCoalescedSessionPageFace(raw, { ttlMs: 5_000, now: () => 0 })
+    await coalesced(reqFor('s1', 10, 1))
+    await coalesced(reqFor('s2', 10, 1))
+    await coalesced(reqFor('s1', 11, 1))
+    await coalesced(reqFor('s1', 10, 2))
+    expect(calls).toBe(4)
+
+    for (let i = 0; i < 126; i += 1) {
+      await coalesced(reqFor(`evict-${String(i)}`, 1, 1))
+    }
+    // 最早的 s1/10/1 已被淘汰，重调应重新触发底层 RPC
+    await coalesced(reqFor('s1', 10, 1))
+    expect(calls).toBe(131)
+  })
+
+  it('单个调用方 abort 不影响并发等待者，且预 abort 直接返回失败不发起 RPC', async () => {
+    let calls = 0
+    let finish: ((value: { readonly ok: true; readonly value: SessionPage }) => void) | undefined
+    const raw: SessionPageFace = () => {
+      calls += 1
+      return new Promise((resolve) => { finish = resolve })
+    }
+    const coalesced = createCoalescedSessionPageFace(raw, { ttlMs: 0 })
+    const preAborted = new AbortController()
+    preAborted.abort()
+    expect(await coalesced(reqFor('s1'), preAborted.signal)).toEqual({ ok: false, error: { message: 'aborted' } })
+    expect(calls).toBe(0)
+
+    const c1 = new AbortController()
+    const c2 = new AbortController()
+    const p1 = coalesced(reqFor('s1'), c1.signal)
+    const p2 = coalesced(reqFor('s1'), c2.signal)
+    await Promise.resolve()
+    expect(calls).toBe(1)
+    c1.abort()
+    expect(await p1).toEqual({ ok: false, error: { message: 'aborted' } })
+    finish?.({ ok: true, value: emptyPage })
+    expect(await p2).toEqual({ ok: true, value: emptyPage })
+  })
+
+  it('createSessionPageFaceCache 对同一原始函数返回同一包装器，对不同函数隔离', () => {
+    const cache = createSessionPageFaceCache()
+    const rawA: SessionPageFace = () => Promise.resolve({ ok: true, value: emptyPage })
+    const rawB: SessionPageFace = () => Promise.resolve({ ok: true, value: emptyPage })
+    const wrappedA1 = cache(rawA)
+    const wrappedA2 = cache(rawA)
+    const wrappedB = cache(rawB)
+    expect(wrappedA1).toBe(wrappedA2)
+    expect(wrappedA1).not.toBe(wrappedB)
   })
 })

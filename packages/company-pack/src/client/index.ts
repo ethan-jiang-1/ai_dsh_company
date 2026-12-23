@@ -28,7 +28,7 @@ import { installNewSessionFocusReturn } from './wiring/new-session-focus-return.
 import { createArchiveFallback } from './wiring/session-archive-fallback.ts'
 import { createAttentionRegistry } from './contract/attention-registry.ts'
 import { createMergedAttentionObservable, createSwitchableAttentionObservable, createSwitchableObservable, type WorkspacesListObservableLike, type WorkspacesSnapshotLike } from './contract/attention-source.ts'
-import { asSessionPageFace } from './contract/attention-history.ts'
+import { createSessionPageFaceCache } from './contract/attention-history.ts'
 import { installAttentionObservers } from './wiring/attention-observers.ts'
 import { createCompanyDataPlane, WORKSPACE_TEXT_PATHS } from './contract/company-data-plane.ts'
 import { createLeadLookup } from './contract/company-session-adapters.ts'
@@ -258,6 +258,7 @@ export function apply(ctx: ClientContext): Promise<void> {
   registerLayer0SurfaceShadows(ctx)
 
   // BUG-404 + BUG-438：顶栏/侧栏角标、HQ 与输入框状态胶囊共享「活体 + 跨会话历史重建」合并待办源（同步过滤归档会话）。
+  const sharePageHistory = createSessionPageFaceCache()
   const switchableAttention = createSwitchableAttentionObservable({
     getSnapshot: () => attention.snapshot(),
     subscribe: listener => attention.subscribe(listener),
@@ -278,11 +279,12 @@ export function apply(ctx: ClientContext): Promise<void> {
     inlineCoachingStore,
     viewerSeatsStore,
     toastSource: s1ToastSource,
+    sharePageHistory,
   })
 
   registerCompanyTabsWiring(ctx, attention, hubStore, startupStore, deliverablesFocusStore, () => {
     s3.openHq('strategy', { focus: 'strategy-panel' })
-  }, leadComposerDeliveryScope)
+  }, leadComposerDeliveryScope, sharePageHistory)
 
   const emptyWorkspacesList: WorkspacesListObservableLike = {
     getSnapshot: () => ({ archivedSessionIds: [] }),
@@ -345,7 +347,7 @@ export function apply(ctx: ClientContext): Promise<void> {
         attention,
         sessionsList: scoped.sessions.list,
         workspacesList: switchableWorkspaces,
-        pageHistory: asSessionPageFace(page),
+        pageHistory: sharePageHistory(page),
       })
       const detach = switchableAttention.attach(merged.observable)
       return () => {
@@ -562,6 +564,7 @@ function registerCompanyTabsWiring(
   deliverablesFocusStore: DeliverablesFocusStore,
   openHqStrategy: () => void,
   leadComposerDeliveryScope: object,
+  sharePageHistory: ReturnType<typeof createSessionPageFaceCache>,
 ): void {
   ctx.inject(['sessions', 'uiWorkspace', 'remote.session', 'remote.workspaceFiles', 'remote.commands', 'slots', 'sidebarRight', 'sidebarRightTabs'], (scoped) => {
     const sessions = scoped.sessions
@@ -649,7 +652,7 @@ function registerCompanyTabsWiring(
 
     registerCompanyTabs(scoped, {
       attention,
-      pageHistory: asSessionPageFace(scoped.remote.session.page),
+      pageHistory: sharePageHistory(scoped.remote.session.page),
       leadOf,
       follow,
       floatTab,

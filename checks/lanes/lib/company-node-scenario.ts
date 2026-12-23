@@ -92,6 +92,7 @@ interface ScenarioMockState {
   ceoFinalSeen: boolean
   dutyStep: number
   s3Stage: 'idle' | 'asked' | 'answered'
+  s3PendingReturned: boolean
   signoffIssuedSlugs: Set<string>
   actions: string[]
   dutyPaths: {
@@ -210,6 +211,7 @@ export async function runCompanyNodeScenario(
     ceoFinalSeen: false,
     dutyStep: 0,
     s3Stage: 'idle',
+    s3PendingReturned: false,
     signoffIssuedSlugs: new Set<string>(),
     actions: [],
     dutyPaths: undefined,
@@ -415,6 +417,7 @@ export async function runCompanyNodeScenario(
       })
       let questionCallId: string | undefined
       const discovered = await waitUntil(async () => {
+        if (!state.s3PendingReturned) return false
         try {
           const projection = await cfoRpc('session/projections', { request: { sessionId: dutyId } }) as {
             readonly values?: {
@@ -893,7 +896,9 @@ async function createScenarioMock(state: ScenarioMockState): Promise<Server> {
             action = { kind: 'text', text: 'CEO-DONE' }
           }
         } else if (body.includes('S3-OWNER-ASK')) {
-          if (state.s3Stage === 'idle') {
+          if (state.s3Stage === 'answered' && body.includes('answer_to_pending_question')) {
+            action = { kind: 'text', text: 'CFO-OWNER-CONFIRMED: 本人已批准 ACME 折扣。' }
+          } else if (state.s3Stage === 'idle') {
             state.s3Stage = 'asked'
             action = {
               kind: 'tool',
@@ -908,10 +913,9 @@ async function createScenarioMock(state: ScenarioMockState): Promise<Server> {
                 timeout: 5,
               },
             }
-          } else if (state.s3Stage === 'asked') {
-            action = { kind: 'text', text: 'S3-PENDING-CFO: 这笔折扣需要 CFO 本人签核。' }
           } else {
-            action = { kind: 'text', text: 'CFO-OWNER-CONFIRMED: 本人已批准 ACME 折扣。' }
+            state.s3PendingReturned = true
+            action = { kind: 'text', text: 'S3-PENDING-CFO: 这笔折扣需要 CFO 本人签核。' }
           }
         } else if (body.includes('SIGNOFF-E2E') && tools.includes('request_signoff')) {
           const matches = [...body.matchAll(/\[deliverable:\s*([a-z0-9._-]+)\]/gi)]

@@ -23,7 +23,7 @@ import type { DeliverablesFocusStore } from '../contract/deliverables-focus-stor
 import type { ViewerSeatsStore } from '../contract/viewer-seats.ts'
 import { sessionFileAddress } from '../../lib/deliverables/deliverables-address.ts'
 import type { RoleId } from '../../lib/shared/role-copy.ts'
-import { asSessionPageFace, type AttentionOpenTarget } from '../contract/attention-history.ts'
+import { asSessionPageFace, type AttentionOpenTarget, type SessionPageFace } from '../contract/attention-history.ts'
 import type { AttentionRegistry } from '../contract/attention-registry.ts'
 import { makeContextWiring } from '../contract/context-wiring.ts'
 import { archivedSessionIdsFromContext, pickCompanySessionTarget, resolveRootSessionId, safeCompanyWorkspaceId } from '../contract/workspace-text.ts'
@@ -55,6 +55,8 @@ export interface WaveS3Deps {
   readonly viewerSeatsStore?: ViewerSeatsStore | undefined
   /** 打开失败与零会话引导的全局回执（缺省自建，生产由 S1 共享同一份）。 */
   readonly toastSource?: CompanyToastSource | undefined
+  /** 可选：跨组件合并 `remote.session.page` 重复冷读请求。 */
+  readonly sharePageHistory?: ((raw: SessionPageFace) => SessionPageFace) | undefined
 }
 
 export interface WaveS3Handle {
@@ -303,7 +305,7 @@ export function registerWaveS3Ux(ctx: ClientContext, deps: WaveS3Deps): WaveS3Ha
             toastSource,
             viewerSeatsStore: deps.viewerSeatsStore,
             pageHistory: typeof scoped.remote.session.page === 'function'
-              ? asSessionPageFace(scoped.remote.session.page)
+              ? (deps.sharePageHistory ?? asSessionPageFace)(scoped.remote.session.page)
               : undefined,
             startupStore: deps.startupStore,
             loadStartup,
