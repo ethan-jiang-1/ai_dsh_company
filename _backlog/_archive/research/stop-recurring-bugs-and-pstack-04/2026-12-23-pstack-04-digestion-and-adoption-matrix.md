@@ -56,9 +56,9 @@ intent: 逐项拆解 pstack/_faq_on_digested/04_stop-recurring-agentic-bugs 及�
 
 | 外部提议 / 陷阱 | 否决依据（仓内活护栏） |
 |---|---|
-| 把 AST diff-mutation 塞进 `pre-push` 或把归档回退必红作头号抓手 | [rejected Note](../../../notes/rejected/testing/2026-12-21-prepush-diff-mutation-and-archive-revert-gate.md)：遗漏型缺陷无法被变异，且破坏秒级 `pre-push` |
-| 把《规则 ↔ 强制器表》做成中心化 ADR / Note 索引或平行目录 | [rejected Note](../../../notes/rejected/process/2026-10-04-parallel-adr-dir-and-generated-note-index.md)：禁平行 ADR 目录与手工决策账本 |
-| 用 `reflect` 自动修改公司运行时 `presets/` / `methods/` | [rejected Note](../../../notes/rejected/feature/2026-09-24-runtime-self-modifying-skills.md)：`reflect` 仅限人批改 `.agents/skills/` 开发技能 |
+| 把 AST diff-mutation 塞进 `pre-push` 或把归档回退必红作头号抓手 | [rejected Note](../../../../notes/rejected/testing/2026-12-21-prepush-diff-mutation-and-archive-revert-gate.md)：遗漏型缺陷无法被变异，且破坏秒级 `pre-push` |
+| 把《规则 ↔ 强制器表》做成中心化 ADR / Note 索引或平行目录 | [rejected Note](../../../../notes/rejected/process/2026-10-04-parallel-adr-dir-and-generated-note-index.md)：禁平行 ADR 目录与手工决策账本 |
+| 用 `reflect` 自动修改公司运行时 `presets/` / `methods/` | [rejected Note](../../../../notes/rejected/feature/2026-09-24-runtime-self-modifying-skills.md)：`reflect` 仅限人批改 `.agents/skills/` 开发技能 |
 | 引入账号权限层 / Redis 锁 / `worker-workflow` 角色 | 分别受 `notes/rejected/architecture/2026-09-26-dsh-user-account-and-permission-layer.md`、`notes/rejected/architecture/2026-09-29-redis-writing-collab-locks.md`、`notes/rejected/feature/2026-11-09-worker-workflow-profile.md` 禁止 |
 | 修改 `vendor/dsh/` 以配合测试/评测/解析 | `docs/policy.md` §P0 绝对零字节铁律 |
 | 无墙钟/轮次上限的长跑消融或无人值守多代理互审 | `docs/policy.md` §P3 自动化轻任务硬上限 |

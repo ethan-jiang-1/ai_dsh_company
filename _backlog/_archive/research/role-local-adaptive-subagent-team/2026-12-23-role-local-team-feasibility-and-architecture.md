@@ -42,7 +42,7 @@ intent: 基于本仓与 vendor/dsh 一手源码、历史 S1/S2 真 key 认证数
 
 ### 2.2 一角一节点模式（`company-node`）事实
 
-1. **跨节点调用链**：CEO 经 `companySeats` 同步路由（见 [companySeats Note](../../../notes/implemented/architecture/2026-12-18-company-seats-routing.md)）调用 `vp_cmo`，走外部 provider `packages/company-pack/src/host/company-node/provider.ts:86-90`（`capabilities: { agentOptions: false, agentPreset: true, outputSchema: false, depthLimit: true }`，`inheritsParentContext: false`，非 `continuable`），经 S1 HTTP 直连或 S2 Hub（`packages/company-pack/src/host/company-node/hub-duty.ts`）送达 CMO 节点的 `DutyShell`（`packages/company-pack/src/host/company-node/duty-shell.ts`）。
+1. **跨节点调用链**：CEO 经 `companySeats` 同步路由（见 [companySeats Note](../../../../notes/implemented/architecture/2026-12-18-company-seats-routing.md)）调用 `vp_cmo`，走外部 provider `packages/company-pack/src/host/company-node/provider.ts:86-90`（`capabilities: { agentOptions: false, agentPreset: true, outputSchema: false, depthLimit: true }`，`inheritsParentContext: false`，非 `continuable`），经 S1 HTTP 直连或 S2 Hub（`packages/company-pack/src/host/company-node/hub-duty.ts`）送达 CMO 节点的 `DutyShell`（`packages/company-pack/src/host/company-node/duty-shell.ts`）。
 2. **节点上的两个物理隔离空间**：
    - **Owner 私有空间**：`<node>/company-workspace`。真人 CMO 浏览器直连该盘开根会话，`depth=0`，拥有完整 `cmo` 工具面、私有日记、附件、外置 wiki 与本节点独立任务板。它**已经**能拉起 `worker` / `subagent_fork`，只是缺少 `worker-researcher` 选档和像 `eng-teaming` 那样可操作、可评测的复杂度分档准则。
    - **Duty 值班空间**：`<DSH_HOME>/duty-workspace`。由 `DutyShell` 以确定性 ID `duty-<sha256>[0..32]-g<n>` 创建/复用根会话，`approval: never`，只含 Hub 同步的共享投影 docs。`packages/company-pack/src/host/company-node/duty-tools.ts:10-16` 与 `packages/company-pack/src/host/delegation/duty-tool-guard.ts` 把工具锁死在 `read` / `glob` / `grep` / `skill` / `ask_user_question`（`tier1Scope=consult-only`），或额外允许写自席 `drafts/<self>.md`（`tier1Scope=draft`）。
@@ -65,7 +65,7 @@ intent: 基于本仓与 vendor/dsh 一手源码、历史 S1/S2 真 key 认证数
     - `packages/company-pack/src/host/delegation/no-progress-gate.ts:183`（`if (isDutySessionId(agent.session?.id)) return`）。
   - `packages/company-pack/src/host/company-node/duty-agent.ts:175` 的 `pre-execute` 工具白名单钩子（事件名 `"tools/pre-execute"`）也**只挂在 duty 根会话自己的 `agentCtx` 上**，不自动传染给子代理的独立作用域。
 - **失效机理**：一旦放开 `subagent`（或 `subagent_fork`），duty 会话派出的 UUID 子代理会在出生瞬间**脱掉全部 duty 紧身衣**，直接继承 Owner 的 `methods/`、`attachments/`、外置 wiki 只读白名单、`write`/`edit`/`web_fetch`/`ask_user_question(timeout:-1)` 等权限——等于把 S0–S2 花了 200 次真 key 认证才守住的隐私与只读边界一键击穿。
-- **历史印证**：[duty-session-boundary Note](../../../notes/implemented/architecture/2026-12-18-duty-session-boundary.md) 早已显性预警「必须确认 duty 派生的 subagent/fork 会话不会因非 `duty-` 前缀而继承 owner 读根」，过去靠禁止 `subagent*` 绕过了该债，并未在代码中根治。
+- **历史印证**：[duty-session-boundary Note](../../../../notes/implemented/architecture/2026-12-18-duty-session-boundary.md) 早已显性预警「必须确认 duty 派生的 subagent/fork 会话不会因非 `duty-` 前缀而继承 owner 读根」，过去靠禁止 `subagent*` 绕过了该债，并未在代码中根治。
 
 ### 碰撞 2（协议层断链）：`DutyConsultTracker` 首轮 `turn/end` 即结案 vs 异步完成通知
 
@@ -100,7 +100,7 @@ intent: 基于本仓与 vendor/dsh 一手源码、历史 S1/S2 真 key 认证数
 
 ### 碰撞 7（行为稳定性红线）：模型自主判断何时/怎么派活在历史实测中并不稳定
 
-- **仓内否决护栏**：[worker-workflow 否决 Note](../../../notes/rejected/feature/2026-11-09-worker-workflow-profile.md) 记录了 2026-11-09 P-K 真模型实测——即使在强约束 persona 中明文要求「必须先调用 workflow，不要直接回文本」，子代理在连续验证中仍多次加载了正确 preset 却直接回文本、完全未调用工具。
+- **仓内否决护栏**：[worker-workflow 否决 Note](../../../../notes/rejected/feature/2026-11-09-worker-workflow-profile.md) 记录了 2026-11-09 P-K 真模型实测——即使在强约束 persona 中明文要求「必须先调用 workflow，不要直接回文本」，子代理在连续验证中仍多次加载了正确 preset 却直接回文本、完全未调用工具。
 - **过度派活反例**：`packages/company-pack/presets/ceo/skills/assembling-the-team/SKILL.md` 记录了 2026-10-12 的真实反例——单域安全问题（`ai-coding-security-2026`）开场拉入 4 个角色造成外围空转核心停滞，以及「菜单写 3 派 4」的静默扩张。
 
 ---
@@ -147,7 +147,7 @@ intent: 基于本仓与 vendor/dsh 一手源码、历史 S1/S2 真 key 认证数
   - 在 4 位叶高管的通用 `subagent` 配置上评估补充只读档选择（如 `allowedAgentPresets: ['worker', 'worker-researcher']`，保持默认最窄档、禁递归 `depthBudget=0`、无 `team_task_*`）；
   - 复用 `delegation-policy` 与类似 `eng-teaming` 的极简决策阶梯，明确写清可观测的派活判据（默认 0 单兵 → 1 路独立取证/上下文隔离 → 2–3 路互不依赖高熵信息源并行扇出，高管本人做中心汇总与署名）；
   - 保持 **Hub-and-Spoke 星型拓扑**，不放开部门内完整 Agent Team（不给 worker 开任务板）。
-- **验证与反证（挂接已结 L4 评测卡）**：借用 [L4 行为评测去污染与活基线](../../_archive/settled_issues/2026-12-23-risk-l4-behavior-eval-decontamination-and-baseline.md) 跑对照组，量化 4 个硬指标：
+- **验证与反证（挂接已结 L4 评测卡）**：借用 [L4 行为评测去污染与活基线](../../settled_issues/2026-12-23-risk-l4-behavior-eval-decontamination-and-baseline.md) 跑对照组，量化 4 个硬指标：
   1. **简单题误扇出率**（False-Positive Fan-out Rate，目标趋近 0）；
   2. **复杂并行题正确扇出率**（多轮 `pass^k`，防重演 `worker-workflow` 假并行）；
   3. **结论/证据质量增量**（vs 同模型单兵基线）；
@@ -204,12 +204,12 @@ intent: 基于本仓与 vendor/dsh 一手源码、历史 S1/S2 真 key 认证数
 
 ### 仓内 Notes 与历史研究证据
 
-- [companySeats 席位路由 Note](../../../notes/implemented/architecture/2026-12-18-company-seats-routing.md)
-- [duty-session-boundary Note](../../../notes/implemented/architecture/2026-12-18-duty-session-boundary.md)
-- [worker-workflow 否决 Note](../../../notes/rejected/feature/2026-11-09-worker-workflow-profile.md)
-- [一角一节点定稿架构 v4.0](../../_archive/research/remote-agent-file-collaboration/2026-12-17-final-unified-node-architecture.md) §2.4
-- [S1 真 key 认证 10×10](../../_archive/research/remote-agent-file-collaboration/2026-12-18-s1-real-key-certification.md)（100 trials，`deepseek-official/deepseek-flash`，8.4M tokens）
-- [S2 真 key 认证 10×10](../../_archive/research/remote-agent-file-collaboration/2026-12-19-s2-real-key-certification.md)（100 valid trials，`deepseek-official/deepseek-flash`，12.5M tokens）
+- [companySeats 席位路由 Note](../../../../notes/implemented/architecture/2026-12-18-company-seats-routing.md)
+- [duty-session-boundary Note](../../../../notes/implemented/architecture/2026-12-18-duty-session-boundary.md)
+- [worker-workflow 否决 Note](../../../../notes/rejected/feature/2026-11-09-worker-workflow-profile.md)
+- [一角一节点定稿架构 v4.0](../remote-agent-file-collaboration/2026-12-17-final-unified-node-architecture.md) §2.4
+- [S1 真 key 认证 10×10](../remote-agent-file-collaboration/2026-12-18-s1-real-key-certification.md)（100 trials，`deepseek-official/deepseek-flash`，8.4M tokens）
+- [S2 真 key 认证 10×10](../remote-agent-file-collaboration/2026-12-19-s2-real-key-certification.md)（100 valid trials，`deepseek-official/deepseek-flash`，12.5M tokens）
 
 ### 外部公开来源
 

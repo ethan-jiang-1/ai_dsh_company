@@ -72,7 +72,7 @@ intent: 站在真正要落地的视角反省初稿中会翻车的设计，逐项
 |---|---|---|---|---|---|
 | 1 | `@deepseek-ai/dsh-tool-subagent`（`provider: spawn` + `agentPreset` + `allowedAgentPresets`） | `vendor/dsh/packages/subagent/tool-subagent/src/preset-selection.ts:5-76` | 允许模型在受控白名单内按任务选子代理 preset；VP-Eng 已用，4 位叶高管未开 | ✅ **直接借** | 零新代码；默认仍保持 `worker`（遵守 `BUG-813`），给叶高管开 `['worker', 'worker-researcher']` 即可做只读星型取证 |
 | 2 | `@deepseek-ai/dsh-tool-subagent`（`provider: fork`）+ `@deepseek-ai/dsh-tool-subagent-control` + `@deepseek-ai/dsh-agent-team` + `@deepseek-ai/dsh-tool-agent-team` | `vendor/dsh/packages/subagent/subagent-fork-in-process/src/index.ts:36-43`、`vendor/dsh/packages/team/agent-team/src/index.ts` | Owner 空间已原生全套挂载；`subagent_fork` 继承父高管完整 preset、skills、独立任务板与 `send_message` | ✅ **Owner 空间直接借** | `agentPreset` 能力为 `false`，会继承高管全权面且无同角色写冲突硬锁（只靠 `fs-observation-policy`）；仅限真人 Owner 空间慎用 |
-| 3 | `@deepseek-ai/dsh-workflow-ptc` + `@deepseek-ai/dsh-tool-workflow` | `vendor/dsh/packages/workflow/workflow-ptc/src/index.ts:106`、`host.ts:154-160,207-225,300-317`、`tool-workflow/src/index.ts:314` | 原生带 `delivery: 'caller'` 汇总、`maxTotalAgents` 与级联取消；当前仅 VP-Eng 挂载 | ❌ **不给非研发高管挂** | ① **不能选 `agentPreset`**（只能继承父 preset）；② 要求模型手写 JS 编排脚本；③ [worker-workflow 否决 Note](../../../notes/rejected/feature/2026-11-09-worker-workflow-profile.md) 已证明子代理非稳定默认通道 |
+| 3 | `@deepseek-ai/dsh-workflow-ptc` + `@deepseek-ai/dsh-tool-workflow` | `vendor/dsh/packages/workflow/workflow-ptc/src/index.ts:106`、`host.ts:154-160,207-225,300-317`、`tool-workflow/src/index.ts:314` | 原生带 `delivery: 'caller'` 汇总、`maxTotalAgents` 与级联取消；当前仅 VP-Eng 挂载 | ❌ **不给非研发高管挂** | ① **不能选 `agentPreset`**（只能继承父 preset）；② 要求模型手写 JS 编排脚本；③ [worker-workflow 否决 Note](../../../../notes/rejected/feature/2026-11-09-worker-workflow-profile.md) 已证明子代理非稳定默认通道 |
 | 4 | `ctx.subagents.waitForTreeWork(root)` | `vendor/dsh/packages/subagent/subagent/src/index.ts:367`、`manager.ts:272-304`、`vendor/dsh/packages/bundle/headless/src/index.ts:411-416` | 原生等待整棵子代理树活动收口（`headless` 官方范式） | ⚠️ **仅限一次性独占根会话** | 直接照抄进可复用 `duty-*` 会话，会被真人中途打开介入的 `user` 轮打穿并串答（V3 事故） |
 | 5 | `ctx.subagents.drainDescendants([root])` | `vendor/dsh/packages/subagent/subagent/src/index.ts:441`、`manager.ts:310-319` | 关闭接纳并停掉选定根会话全部后代 | ❌ **禁用于可复用 Duty 会话** | 会把 `root` 永久加入 `closingRoots` 直到 `agent/disposed`，超时调一次直接废掉该线程的 Duty 会话 |
 | 6 | `@deepseek-ai/dsh-sandbox-policy`（`read-only` 随 delegation 自动继承） | `vendor/dsh/packages/subagent/subagent/src/child-agent.ts:253-273`、`vendor/dsh/packages/sandbox/sandbox-policy/src/index.ts` | 会话级沙箱模式在 spawn 时自动向下写入子代日志（`source: 'delegation'`） | ✅ **强烈建议借（纵深加固）** | 适合接入 `duty-agent.ts` 的 `consult-only` 档封写；但不能替代 `workspace-fence.ts` 的跨目录读围栏 |
@@ -119,7 +119,7 @@ intent: 站在真正要落地的视角反省初稿中会翻车的设计，逐项
 - 既有断言与侧车：`tests/presets/delegation-composition.spec.ts`、`tests/presets/delegation-model.spec.ts`、`snapshots/replay/company-cfo-signoff-surface/replay/tool-schemas.expected.json`
 - 共享策略文案：`packages/company-pack/presets/_shared/delegation/skills/delegation-policy/SKILL.md`
 
-### 真模型 L4 对照停损线（挂接已结 [L4 行为评测去污染与活基线](../../_archive/settled_issues/2026-12-23-risk-l4-behavior-eval-decontamination-and-baseline.md)）
+### 真模型 L4 对照停损线（挂接已结 [L4 行为评测去污染与活基线](../../settled_issues/2026-12-23-risk-l4-behavior-eval-decontamination-and-baseline.md)）
 
 | 停损线 | 量化判据 | 未达标动作 |
 |---|---|---|

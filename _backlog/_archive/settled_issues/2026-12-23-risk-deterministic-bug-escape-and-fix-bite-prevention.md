@@ -8,7 +8,7 @@ opened: 2026-12-23
 > 立卡：2026-12-23 ｜ 状态：已结 ｜ 类型：Task ｜ 毕业：做 ｜ 可关闭：是 ｜ 审查：agent（独立盲审 / interrogate）— 实跑破壁核验 63ea321b..HEAD，首轮 3 BLOCKER 经 05a8ad7f 修复复核至 BLOCKER = 0
 >
 > **结论/去向**：note — [确定性缺陷防逃逸以破壁盲审、双轨熔断与元门禁 PBT 闭环](../../../notes/implemented/process/2026-12-23-deterministic-bug-escape-and-interrogate-review.md)
-> **来源研究**：[根治重复 Bug 漏网研究题](../../research/stop-recurring-bugs-and-pstack-04/README.md) · [Owner 自我质询与最终裁决](../../research/stop-recurring-bugs-and-pstack-04/2026-12-23-owner-self-interrogation-and-final-decisions.md)
+> **来源研究**：[根治重复 Bug 漏网研究题](../research/stop-recurring-bugs-and-pstack-04/README.md) · [Owner 自我质询与最终裁决](../research/stop-recurring-bugs-and-pstack-04/2026-12-23-owner-self-interrogation-and-final-decisions.md)
 > **兄弟卡**：[L1 结构减熵与旧双轨清零（P1 · 已结）](./2026-12-23-risk-l1-structural-subtraction-and-legacy-deletion.md) · [L4 行为评测去污染与活基线（P2 · 已结）](./2026-12-23-risk-l4-behavior-eval-decontamination-and-baseline.md)
 
 **问题与期望结果：** R2–R7 全部 `264` 张缺陷卡（`263` 已修 + `1` 撤回）均属确定性轨道，且单上下文修复批平均注入 `4.6` 个 P0/P1 blocker（R7 全盲审拦截 `37` 个；R6 跳过盲审的 `B8–B11` 直接爆出 R7 `12` 张回归/遗漏卡）。期望结果：在不增加第 59 道 gate、不拖慢秒级 `pre-push`、不往 `checks/lib/company-static-audit.ts` 塞脆弱正则启发式的前提下，先用 100% keyless 的三个切片截断单上下文注入、修复回咬与门禁/模拟假绿。

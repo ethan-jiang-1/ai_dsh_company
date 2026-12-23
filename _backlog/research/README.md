@@ -60,8 +60,6 @@ opened: YYYY-MM-DD
 
 | 研究题 | 状态 | 一句话 |
 |---|---|---|
-| [stop-recurring-bugs-and-pstack-04](stop-recurring-bugs-and-pstack-04/README.md) | 已定性 | 复盘 7 轮 bug hunt 与 8 波历史防线为何效果有限，消化 pstack FAQ 04 并经 Owner 自我质询 → 3 张 Risk Issue（P0→P1→P2，2026-12-23） |
-| [role-local-adaptive-subagent-team](role-local-adaptive-subagent-team/README.md) | 已定性 | 完成可行性评估、落地自省与 10 个 DSH 原生插件核查：砍掉现行 Duty 多代理路线（低熵无载荷 + 4 处源码地雷），收敛为 Owner 空间 100% 原生方案 `S-Native-1` 与 L4 停损线（2026-12-23） |
 
 > 本页仅登记活跃研究题名与写作规范（受 `doc-budget` 活跃索引上限约束，不再堆叠历史归档迁移流水）。已归档研究题与 L1 冷账索引见 [研究归档](../_archive/research/README.md)，已剪枝 L2 原文按需运行 `pnpm backlog:history -- <slug>`；逐文件清单不在索引里重复。
 

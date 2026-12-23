@@ -37,15 +37,15 @@ intent: 用 HEAD ff9e3460 的一手代码、git 历史、逃逸审计与 58 门�
 
 | 阶段 / 防线波次 | 日期 | 对应 BUG 范围 / 规模 | 当时做了什么（一手 Note 溯源） | 随后暴露的局限 / 新爆发 |
 |---|---|---|---|---|
-| 早期制度与 Eval 波 | 10-09..11-29 | `BUG-007..424`（409 卡） | 11-14 具名 `BUG-nnn` 棘轮；11-29 [Eval Wave 1](../../../notes/implemented/testing/2026-11-29-eval-wave1-diet-and-minefield-oracle.md) / [Wave 2](../../../notes/implemented/testing/2026-11-29-eval-wave2-dsh-sdk-eval-harness.md) / [Wave 3](../../../notes/archived/testing/2026-11-29-eval-wave3-behavioral-corpus-and-verifier-calibration.md) / [Wave 4](../../../notes/archived/testing/2026-11-29-eval-wave4-tool-diet-rule-metabolism-and-escape-ledger.md) | `drift-eval.yml` 默认休眠；18 题真模型全集从未端到端跑通 |
-| UX 大改动后爆发 | 12-01..12-05 | `BUG-425..543`（118 卡；48h 内 112 卡 / 3 P0） | [防漂移护栏](../../../notes/implemented/process/2026-12-03-preventive-drift-rails.md) 与 [12 维防漂移](../../../notes/implemented/process/2026-12-03-twelve-dim-drift-prevention.md)（孤儿 Note 门禁、`_dist` 禁读、`silentCatch=0`） | 仅挡住文档/发布漂移，未能拦住紧随其后的运行时与 UI 逃逸 |
-| **Defense Waves 1–3** | 12-05 | `BUG-544..574`（Wave 3 合入数小时后再爆 31 卡 / 1 P0） | [W1 真渲染器/CI/Doc-as-Test](../../../notes/implemented/testing/2026-12-05-defense-wave1-true-renderer-browser-ci-doc-as-test.md) · [W2 契约工厂与 R3/R4/R5 棘轮](../../../notes/implemented/testing/2026-12-05-defense-wave2-dsh-contract-fidelity-and-static-fitness.md) · [W3 世界矩阵与客户缝](../../../notes/implemented/architecture/2026-12-05-defense-wave3-world-matrix-client-seams-and-dual-engine.md) | 聚焦单机 UI 与静态内容；31 个 `hostDirectFsAllowlist` 等存量白名单只锁不拆 |
-| **UI/UX 四层防线** | 12-05 | 后续 V6.5 HQ / TS 对齐 / 围栏扫荡 `BUG-575..716`（142 卡） | [UI/UX 回归防线](../../../notes/implemented/testing/2026-12-05-ui-ux-regression-defense-seams-journeys-and-stress-browser.md)（R5 `raw-slot-register`、J1–J8 旅程、压力夹具） | `company-hq.tsx` 未拆深；CSS 特异性仍漏部分原语与动态浮层 |
-| **债务天花板与指纹** | 12-09 | — | [债务天花板与配置指纹](../../../notes/implemented/process/2026-12-09-quality-gate-debt-ceiling-and-fingerprint.md)（`tests/repo/budget/debt-ceiling.spec.ts` 锁 JSON 聚合上限与 `.oxlintrc.json` SHA-256） | 聚合天花板仍留大段松弛空档；无到期日机制 |
-| **Harness 基础设施升级** | 12-14..12-15 | — | [Harness 升级](../../../notes/implemented/process/2026-12-14-harness-infra-upgrade.md)（72→58 门合并、`cordis-health`、`tools.guard()`、`allowOnly: false`、`HOTSPOT_MUTANTS`） | `MUTATION_FULL=1` 与 `--strict-surplus` 未默认启用；未补齐运行时语义不变量 |
-| Round 1A–1C + Round 2 | 12-20..12-21 | `BUG-773..896`（24 + 35 + 36 + 28 = 123 卡） | 多节点协作与发版横扫（见 [Round 2 研究](../../_archive/research/bug-hunt-round2/2026-12-21-round2-bug-hunt-plan.md)） | 修复批引入相邻回归与漏网同类 |
-| **首提质量四层体系** | 12-21 | Round 3 `BUG-897..925`（29 卡）后落地；次日即遭 Round 4 破洞 | [首提质量体系](../../../notes/implemented/process/2026-12-21-first-shot-commit-quality-system.md)（2 处穷尽表示范、R1 `hasMore`、R5 凭据解析、6 项盲审清单、`structuralDebtTop`） | **Rounds 4–7 仍抓出 `207` 卡（P0: `0 → 3 → 4 → 12`）**；R5 凭据门次日被绕过 4 次 |
-| **门禁结构化解析加固** | 12-23 | Round 6 元审计后落地 | [门禁结构化解析](../../../notes/implemented/process/2026-12-23-gates-structured-parsing-and-evidence-hardening.md)（替换 `checks/` 内局部正则） | 仅加固 `checks/`，未清除 `packages/company-pack/src/` 内的手写正则解析 |
+| 早期制度与 Eval 波 | 10-09..11-29 | `BUG-007..424`（409 卡） | 11-14 具名 `BUG-nnn` 棘轮；11-29 [Eval Wave 1](../../../../notes/implemented/testing/2026-11-29-eval-wave1-diet-and-minefield-oracle.md) / [Wave 2](../../../../notes/implemented/testing/2026-11-29-eval-wave2-dsh-sdk-eval-harness.md) / [Wave 3](../../../../notes/archived/testing/2026-11-29-eval-wave3-behavioral-corpus-and-verifier-calibration.md) / [Wave 4](../../../../notes/archived/testing/2026-11-29-eval-wave4-tool-diet-rule-metabolism-and-escape-ledger.md) | `drift-eval.yml` 默认休眠；18 题真模型全集从未端到端跑通 |
+| UX 大改动后爆发 | 12-01..12-05 | `BUG-425..543`（118 卡；48h 内 112 卡 / 3 P0） | [防漂移护栏](../../../../notes/implemented/process/2026-12-03-preventive-drift-rails.md) 与 [12 维防漂移](../../../../notes/implemented/process/2026-12-03-twelve-dim-drift-prevention.md)（孤儿 Note 门禁、`_dist` 禁读、`silentCatch=0`） | 仅挡住文档/发布漂移，未能拦住紧随其后的运行时与 UI 逃逸 |
+| **Defense Waves 1–3** | 12-05 | `BUG-544..574`（Wave 3 合入数小时后再爆 31 卡 / 1 P0） | [W1 真渲染器/CI/Doc-as-Test](../../../../notes/implemented/testing/2026-12-05-defense-wave1-true-renderer-browser-ci-doc-as-test.md) · [W2 契约工厂与 R3/R4/R5 棘轮](../../../../notes/implemented/testing/2026-12-05-defense-wave2-dsh-contract-fidelity-and-static-fitness.md) · [W3 世界矩阵与客户缝](../../../../notes/implemented/architecture/2026-12-05-defense-wave3-world-matrix-client-seams-and-dual-engine.md) | 聚焦单机 UI 与静态内容；31 个 `hostDirectFsAllowlist` 等存量白名单只锁不拆 |
+| **UI/UX 四层防线** | 12-05 | 后续 V6.5 HQ / TS 对齐 / 围栏扫荡 `BUG-575..716`（142 卡） | [UI/UX 回归防线](../../../../notes/implemented/testing/2026-12-05-ui-ux-regression-defense-seams-journeys-and-stress-browser.md)（R5 `raw-slot-register`、J1–J8 旅程、压力夹具） | `company-hq.tsx` 未拆深；CSS 特异性仍漏部分原语与动态浮层 |
+| **债务天花板与指纹** | 12-09 | — | [债务天花板与配置指纹](../../../../notes/implemented/process/2026-12-09-quality-gate-debt-ceiling-and-fingerprint.md)（`tests/repo/budget/debt-ceiling.spec.ts` 锁 JSON 聚合上限与 `.oxlintrc.json` SHA-256） | 聚合天花板仍留大段松弛空档；无到期日机制 |
+| **Harness 基础设施升级** | 12-14..12-15 | — | [Harness 升级](../../../../notes/implemented/process/2026-12-14-harness-infra-upgrade.md)（72→58 门合并、`cordis-health`、`tools.guard()`、`allowOnly: false`、`HOTSPOT_MUTANTS`） | `MUTATION_FULL=1` 与 `--strict-surplus` 未默认启用；未补齐运行时语义不变量 |
+| Round 1A–1C + Round 2 | 12-20..12-21 | `BUG-773..896`（24 + 35 + 36 + 28 = 123 卡） | 多节点协作与发版横扫（见 [Round 2 研究](../bug-hunt-round2/2026-12-21-round2-bug-hunt-plan.md)） | 修复批引入相邻回归与漏网同类 |
+| **首提质量四层体系** | 12-21 | Round 3 `BUG-897..925`（29 卡）后落地；次日即遭 Round 4 破洞 | [首提质量体系](../../../../notes/implemented/process/2026-12-21-first-shot-commit-quality-system.md)（2 处穷尽表示范、R1 `hasMore`、R5 凭据解析、6 项盲审清单、`structuralDebtTop`） | **Rounds 4–7 仍抓出 `207` 卡（P0: `0 → 3 → 4 → 12`）**；R5 凭据门次日被绕过 4 次 |
+| **门禁结构化解析加固** | 12-23 | Round 6 元审计后落地 | [门禁结构化解析](../../../../notes/implemented/process/2026-12-23-gates-structured-parsing-and-evidence-hardening.md)（替换 `checks/` 内局部正则） | 仅加固 `checks/`，未清除 `packages/company-pack/src/` 内的手写正则解析 |
 
 ---
 
@@ -119,7 +119,7 @@ R2–R7 共 `264` 张卡中有 `112` 张显式引用了更早的 `BUG-nnn` 或�
   - `fix-evidence` 4 轮黑名单打地鼠：`BUG-867 → 873 → 925 → 995 → 1055`。
   - 凭据与秘密扫描 5 轮链：`BUG-816/848 → 874/881 → 920 → 926..929 → 1002/1053 → 1071/1083/1130/1131`。
   - 原型链 3 轮链：`BUG-985/986 → 1032..1038/1050 → 1064(P0)/1065/1093/1098/1107`。
-  - `hasMore` 丢失漏网：`BUG-899 → 1100`（即使在 [首提质量体系](../../../notes/implemented/process/2026-12-21-first-shot-commit-quality-system.md) 加了 R1 `hasMore` 后仍逃逸）。
+  - `hasMore` 丢失漏网：`BUG-899 → 1100`（即使在 [首提质量体系](../../../../notes/implemented/process/2026-12-21-first-shot-commit-quality-system.md) 加了 R1 `hasMore` 后仍逃逸）。
 
 ### 3.3 盲审的自然实验对照（Round 6 vs Round 7）
 

@@ -8,7 +8,7 @@ opened: 2026-12-23
 > 立卡：2026-12-23 ｜ 状态：已结 ｜ 类型：Task ｜ 毕业：做 ｜ 可关闭：是 ｜ 审查：agent（独立盲审 / interrogate）— 实跑破壁核验 8936b41d..HEAD，首轮 2 BLOCKER 修复（d7e75d81）后复核 BLOCKER = 0
 >
 > **结论/去向**：note — [L4 行为评测去考场词净化、坏 Oracle 止血、隔离与等待修复及 rc.4 活基线恢复](../../../notes/implemented/testing/2026-12-23-l4-behavior-eval-decontamination-and-baseline.md)
-> **来源研究**：[根治重复 Bug 漏网研究题](../../research/stop-recurring-bugs-and-pstack-04/README.md) · [Owner 自我质询与最终裁决](../../research/stop-recurring-bugs-and-pstack-04/2026-12-23-owner-self-interrogation-and-final-decisions.md)
+> **来源研究**：[根治重复 Bug 漏网研究题](../research/stop-recurring-bugs-and-pstack-04/README.md) · [Owner 自我质询与最终裁决](../research/stop-recurring-bugs-and-pstack-04/2026-12-23-owner-self-interrogation-and-final-decisions.md)
 > **兄弟卡**：[确定性防逃逸与破壁盲审（P0 · 已结）](./2026-12-23-risk-deterministic-bug-escape-and-fix-bite-prevention.md) · [L1 结构减熵与旧双轨清零（P1 · 已结）](./2026-12-23-risk-l1-structural-subtraction-and-legacy-deletion.md)
 
 **问题与期望结果：** 虽说 R2–R7 已确认缺陷 `100%` 位于确定性轨道，但我们真正的概率性 L4 行为评测自 `2026-12-04` 起（DSH 升至 `0.3.0-rc.4` 前）处于休眠失明状态：两道正式活跑全为 `0/3`（坏 `Mb` 误伤 `.playwright-mcp/` 与常规兄弟稿、`two-artifact-shortcut` 误伤 `multiArtifact: false` 题）、`tools/drivers/sdk-eval-driver.ts` 与 `snapshots/corpora/company-behavior-cases/cases.json` 混入明显考场词、`.github/workflows/drift-eval.yml` 未接通 `--baseline`。期望结果：用最小投入修净现有底座并跑通 1 轮人工在场 `dsh-v0.3.0-rc.4` 活基线，拒绝在休眠底座上继续叠重平台。

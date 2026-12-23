@@ -1,6 +1,6 @@
 # research/ · 归档研究题（L0 热池）
 
-从活跃区迁入的题目录：slug 与题名页原样保留；触发条件与模型见[活跃页](../../research/README.md)。本页独占本目录 L0 题名索引（共 41 题）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- <slug>`。归档总枢见 [`../README.md`](../README.md)。
+从活跃区迁入的题目录：slug 与题名页原样保留；触发条件与模型见[活跃页](../../research/README.md)。本页独占本目录 L0 题名索引（共 43 题）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- <slug>`。归档总枢见 [`../README.md`](../README.md)。
 
 归档是冻结证据，**不是实施授权**；引用归档材料不使研究「复活」。跨卡、长期仍需使用的现行参考不住这里——登记在 [`docs/README.md`](../../../docs/README.md) 与其实际 owner。
 
@@ -14,6 +14,8 @@
 
 | 名头 | 材料 | 历史消费者 | 产出的卡 | 归档 |
 |---|---|---|---|---|
+| [stop-recurring-bugs-and-pstack-04/](stop-recurring-bugs-and-pstack-04/README.md) · 根治重复 Bug 漏网：7 轮 Bug Hunt 历史复盘 × pstack FAQ 04 深度消化与 Owner 自我质询（拆出 P0→P1→P2 三张 Risk Issue 全部落地） | 3 份 | 用户 2026-12-23 研究与全量落地委托；三张 Risk Issue（P0/P1/P2） | [确定性防逃逸（P0）](../settled_issues/2026-12-23-risk-deterministic-bug-escape-and-fix-bite-prevention.md) · [L1 结构减熵（P1）](../settled_issues/2026-12-23-risk-l1-structural-subtraction-and-legacy-deletion.md) · [L4 评测净化与活基线（P2）](../settled_issues/2026-12-23-risk-l4-behavior-eval-decontamination-and-baseline.md)（[P0 Note](../../../notes/implemented/process/2026-12-23-deterministic-bug-escape-and-interrogate-review.md) · [P1 Note](../../../notes/implemented/architecture/2026-12-23-l1-structural-subtraction-and-legacy-deletion.md) · [P2 Note](../../../notes/implemented/testing/2026-12-23-l4-behavior-eval-decontamination-and-baseline.md)） | 2026-12-23 |
+| [role-local-adaptive-subagent-team/](role-local-adaptive-subagent-team/README.md) · 【未立项 / 暂缓】职能角色节点内的自适应子代理与 Agent Team 边界研究（单机 depth ≥ 1 异步/`subagent_fork` 否决；独立 Owner 空间可走原生 `S-Native-1`；一角一节点 CFO 独立空间技术上可遵循 DSH 原生解开 3 把值班锁，待只读联网与成本取舍后再议） | 3 份 | 用户 2026-12-23 探索委托 | —（暂不立项，冻结备查） | 2026-12-23 |
 | [bug-hunt-round7/](bug-hunt-round7/README.md) · 第七轮全仓找 bug：RE-51 / RE-31 深化 × 第六轮未盲审批（B8–B11）回归 × 冷区全覆盖（6 路侦察 → 70 张 P0/P1 缺陷卡） | 2 份 | 用户 2026-12-23 第七轮找 bug 委托 | [BUG-1063..1132（70 张，已修）](../fixed_bugs/README.md) | 2026-12-23 |
 | [bug-hunt-round6/](bug-hunt-round6/README.md) · 第六轮全仓找 bug：RE-51 / RE-31 深化 × 第五轮修复回归与未扫深水区（6 路侦察 → 64 张 P0/P1 缺陷卡） | 2 份 | 用户 2026-12-23 第六轮找 bug 委托 | [BUG-999..1062（64 张，已修）](../fixed_bugs/README.md) | 2026-12-23 |
 | [bug-hunt-round5/](bug-hunt-round5/README.md) · 第五轮全仓找 bug：RE-51 / RE-31 方法消化 × 培养与协作深水区（七路侦察 → 52 张 P0/P1/P2 缺陷卡） | 2 份 | 用户 2026-12-22 第五轮找 bug 委托 | [BUG-947..998（52 张，已修）](../fixed_bugs/README.md) | 2026-12-23 |
