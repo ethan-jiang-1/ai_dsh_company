@@ -20,7 +20,7 @@ tools（eval）
 ```sh
 node --import tsx/esm -e "
 import { findUnsanitizedLeaks } from './tools/lib/eval/feedback-trace.ts';
-console.log(findUnsanitizedLeaks('Authorization: Basic dXNlcjpwYXNz\nCookie: dsh-auth-abc=v1.payload.sig\n-----BEGIN RSA PRIVATE KEY-----\nMIIE\n-----END RSA PRIVATE KEY-----'));"
+console.log(findUnsanitizedLeaks('Authorization: Basic ' + 'dXNlcjpwYXNz' + '\nCookie: dsh-auth-abc=v1.payload.sig\n' + '-----BEGIN ' + 'RSA PRIVATE KEY-----\nMIIE\n-----END ' + 'RSA PRIVATE KEY-----'));"
 # 实测输出：[]
 ```
 

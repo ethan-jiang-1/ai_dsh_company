@@ -1,11 +1,24 @@
 # fixed_bugs/ · 已修复缺陷卡（L0 热池）
 
-从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 244 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
+从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 257 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
 
 ## L0 热池清单（按编号倒序）
 
 | BUG | 状态 | opened | 标题 |
 |---|---|---|---|
+| [BUG-1122](BUG-1122-audits-fail-open-on-corrupt-zstd-and-contradictory-ok.md) | 已修 | 2026-12-23 | BUG-1122：authorship/quality-loop 审计在损坏 .jsonl.zstd/空目标下 fail-open 退出 0，且 3 门禁 fail 后仍打 ok |
+| [BUG-1121](BUG-1121-retired-path-misses-untracked-and-fail-substring.md) | 已修 | 2026-12-23 | BUG-1121：retired-path.ts 漏扫未跟踪配置文件且任何含 'FAIL ' 的行整行跳过规则 A |
+| [BUG-1120](BUG-1120-seed-integrity-rule4-missing-and-substring-rule3.md) | 已修 | 2026-12-23 | BUG-1120：seed-integrity.ts 规则④从未实现且规则③仅做 basename 子串匹配 |
+| [BUG-1119](BUG-1119-replay-scene-liveness-missing-dir-emits-ok.md) | 已修 | 2026-12-23 | BUG-1119：replay-scene-liveness.ts 在 snapshots/replay/ 缺失时输出 ok() 而非 skip()/fail() |
+| [BUG-1118](BUG-1118-preset-row-deps-misses-dynamic-import-and-experimental.md) | 已修 | 2026-12-23 | BUG-1118：preset-row-deps.ts src-dep-mirror 漏检动态/副作用 import、require 且未扫 src 实验包 |
+| [BUG-1117](BUG-1117-company-static-audit-r4-r5-trivial-bypasses.md) | 已修 | 2026-12-23 | BUG-1117：company-static-audit.ts R4/R5 存在多处等价语法绕过（catch return/export fs/带参 Map） |
+| [BUG-1116](BUG-1116-cordis-health-timeout-infinity-nan-and-var-bypass.md) | 已修 | 2026-12-23 | BUG-1116：cordis-health.ts cordis-tool-timeout 被 Infinity/NaN、简写 { timeoutMs } 与变量描述符绕过 |
+| [BUG-1115](BUG-1115-pack-shape-trailing-slash-bypasses-closure.md) | 已修 | 2026-12-23 | BUG-1115：pack-shape.ts findPackClosureProblems 被尾斜杠 lib/types/ 与 lib/types/. 绕过 |
+| [BUG-1114](BUG-1114-company-static-audit-unknown-flags-exit-zero.md) | 已修 | 2026-12-23 | BUG-1114：company-static-audit.ts 静默忽略拼错或未知 CLI flag，带违规仍退出 0 |
+| [BUG-1113](BUG-1113-company-root-carriers-strip-comments-erases-live-code.md) | 已修 | 2026-12-23 | BUG-1113：company-root-carriers.ts 字符串内 /*…*/ 经正则 stripComments 抹除整段活代码致盲 3 项写闸 |
+| [BUG-1112](BUG-1112-security-scan-ignores-exit-code-and-loose-manifest.md) | 已修 | 2026-12-23 | BUG-1112：security-scan.ts 无视 realRest 退出码且 MANIFEST 允许空对象与未登记额外文件 |
+| [BUG-1111](BUG-1111-repo-closed-git-errors-fail-open-four-gates-green.md) | 已修 | 2026-12-23 | BUG-1111：repo-closed.ts safeGitlinks 与 runCheckIgnore 吞掉 git 错误返回空集，致 4 道门禁假绿 |
+| [BUG-1071](BUG-1071-tracked-secrets-skips-single-nul-and-odd-utf16be.md) | 已修 | 2026-12-23 | BUG-1071：tracked-secrets 仍静默跳过含单字节 NUL 的 UTF-8 与奇长 UTF-16BE（与 ci-security-gates 分裂） |
 | [BUG-1106](BUG-1106-company-guide-drops-corrupt-catalog-error.md) | 已修 | 2026-12-23 | BUG-1106：CompanyGuideHub 静默吞掉损坏 deliverables-index.json 解析失败 |
 | [BUG-1105](BUG-1105-client-index-identity-viewer-seats-cross-workspace-bleed.md) | 已修 | 2026-12-23 | BUG-1105：registerSidebarIdentity 切盘在途期间未重置 identityStore 与 viewerSeatsStore 造成跨盘路由串扰 |
 | [BUG-1104](BUG-1104-picker-store-seat-controller-load-unhandled-rejection.md) | 已修 | 2026-12-23 | BUG-1104：CuratedPresetSeatController.load 未捕获 remote.list() 拒绝（与同文件 settings controller 不一致） |

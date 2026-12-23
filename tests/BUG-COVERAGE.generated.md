@@ -7,10 +7,10 @@
 
 | 指标 | 数量 |
 |---|---|
-| 已修卡 | 1058 |
-| 有具名守卫 | 952 |
+| 已修卡 | 1071 |
+| 有具名守卫 | 965 |
 | 无具名守卫 | 106 |
-| 覆盖率 | 90.0% |
+| 覆盖率 | 90.1% |
 
 ## 守卫 → 事故（反查，按承接事故数倒序）
 
@@ -38,6 +38,7 @@
 | tests/client/wiring/attention.spec.ts | 14 | 295、299、312、319、320、325、328、331、359、388、401、432、436、557 |
 | tests/host/company-node/hub-duty.spec.ts | 14 | 763、777、791、793、820、821、858、883、894、908、932、970、977、1015 |
 | tests/lib/docs/requirements-check.spec.ts | 14 | 160、169、338、370、382、420、491、492、504、505、543、900、939、942 |
+| tests/checks/round7-gate-hardening.test.ts | 13 | 1071、1111、1112、1113、1114、1115、1116、1117、1118、1119、1120、1121、1122 |
 | tests/client/cultivation/cultivation-compose-context.spec.ts | 11 | 350、396、397、468、485、490、541、562、958、959、1103 |
 | tests/host/commands/deliverables-command.spec.ts | 11 | 058、465、477、552、654、656、677、781、782、794、826 |
 | tests/host/commands/req-command.spec.ts | 11 | 057、058、060、343、374、420、513、543、661、685、930 |
@@ -1318,6 +1319,7 @@
 | 1068 | 2026-12-23 | tests/lib/deliverables/deliverables-catalog.spec.ts |
 | 1069 | 2026-12-23 | tests/lib/company/duty-owner-answer.spec.ts |
 | 1070 | 2026-12-23 | tests/client/cultivation/cultivation-board-actions.spec.ts |
+| 1071 | 2026-12-23 | tests/checks/round7-gate-hardening.test.ts |
 | 1072 | 2026-12-23 | tests/host/run-bundle/bootstrap.spec.ts |
 | 1073 | 2026-12-23 | tests/lib/docs/markdown-shape.property.spec.ts |
 | 1074 | 2026-12-23 | tests/lib/docs/yaml-scalar.spec.ts |
@@ -1355,4 +1357,16 @@
 | 1108 | 2026-12-23 | tests/client/ux/contextual-actions.spec.ts |
 | 1109 | 2026-12-23 | tests/client/ux/subagent-chat-title.spec.ts |
 | 1110 | 2026-12-23 | tests/client/ui/brand.spec.ts |
+| 1111 | 2026-12-23 | tests/checks/round7-gate-hardening.test.ts |
+| 1112 | 2026-12-23 | tests/checks/round7-gate-hardening.test.ts |
+| 1113 | 2026-12-23 | tests/checks/round7-gate-hardening.test.ts |
+| 1114 | 2026-12-23 | tests/checks/round7-gate-hardening.test.ts |
+| 1115 | 2026-12-23 | tests/checks/round7-gate-hardening.test.ts |
+| 1116 | 2026-12-23 | tests/checks/round7-gate-hardening.test.ts |
+| 1117 | 2026-12-23 | tests/checks/round7-gate-hardening.test.ts |
+| 1118 | 2026-12-23 | tests/checks/round7-gate-hardening.test.ts |
+| 1119 | 2026-12-23 | tests/checks/round7-gate-hardening.test.ts |
+| 1120 | 2026-12-23 | tests/checks/round7-gate-hardening.test.ts |
+| 1121 | 2026-12-23 | tests/checks/round7-gate-hardening.test.ts |
+| 1122 | 2026-12-23 | tests/checks/round7-gate-hardening.test.ts |
 | 1128 | 2026-12-23 | tests/tools/team.spec.ts |

@@ -10,20 +10,7 @@
 
 | 缺陷卡 | 严重级 | 状态 | 一句话 |
 |---|---|---|---|
-| [BUG-1071](BUG-1071-tracked-secrets-skips-single-nul-and-odd-utf16be.md) | P1 | 调查中 | tracked-secrets 仍静默跳过含单字节 NUL 的 UTF-8 与… |
 | [BUG-1083](BUG-1083-host-observability-redact-gaps-and-recent-nan.md) | P1 | 调查中 | host-observability.ts redactLogText 漏脱敏… |
-| [BUG-1111](BUG-1111-repo-closed-git-errors-fail-open-four-gates-green.md) | P0 | 调查中 | repo-closed.ts safeGitlinks 与 runCheckI… |
-| [BUG-1112](BUG-1112-security-scan-ignores-exit-code-and-loose-manifest.md) | P0 | 调查中 | security-scan.ts 无视 realRest 退出码且 MANIF… |
-| [BUG-1113](BUG-1113-company-root-carriers-strip-comments-erases-live-code.md) | P0 | 调查中 | company-root-carriers.ts 字符串内 /*…*/ 经正则… |
-| [BUG-1114](BUG-1114-company-static-audit-unknown-flags-exit-zero.md) | P0 | 调查中 | company-static-audit.ts 静默忽略拼错或未知 CLI f… |
-| [BUG-1115](BUG-1115-pack-shape-trailing-slash-bypasses-closure.md) | P1 | 调查中 | pack-shape.ts findPackClosureProblems 被… |
-| [BUG-1116](BUG-1116-cordis-health-timeout-infinity-nan-and-var-bypass.md) | P1 | 调查中 | cordis-health.ts cordis-tool-timeout 被 … |
-| [BUG-1117](BUG-1117-company-static-audit-r4-r5-trivial-bypasses.md) | P1 | 调查中 | company-static-audit.ts R4/R5 存在多处等价语法绕… |
-| [BUG-1118](BUG-1118-preset-row-deps-misses-dynamic-import-and-experimental.md) | P1 | 调查中 | preset-row-deps.ts src-dep-mirror 漏检动态/… |
-| [BUG-1119](BUG-1119-replay-scene-liveness-missing-dir-emits-ok.md) | P1 | 调查中 | replay-scene-liveness.ts 在 snapshots/re… |
-| [BUG-1120](BUG-1120-seed-integrity-rule4-missing-and-substring-rule3.md) | P1 | 调查中 | seed-integrity.ts 规则④从未实现且规则③仅做 basenam… |
-| [BUG-1121](BUG-1121-retired-path-misses-untracked-and-fail-substring.md) | P1 | 调查中 | retired-path.ts 漏扫未跟踪配置文件且任何含 'FAIL ' 的… |
-| [BUG-1122](BUG-1122-audits-fail-open-on-corrupt-zstd-and-contradictory-ok.md) | P1 | 调查中 | authorship/quality-loop 审计在损坏 .jsonl.zs… |
 | [BUG-1123](BUG-1123-s4-backup-restore-rejects-every-real-backup-symlink.md) | P0 | 调查中 | backup-local.sh + restore-local.sh 100%… |
 | [BUG-1124](BUG-1124-session-store-key-drifts-from-vendor-project-key.md) | P0 | 调查中 | sessionStoreKey() 与 vendor/dsh projectK… |
 | [BUG-1125](BUG-1125-restore-local-empties-volumes-before-rollback-trap.md) | P1 | 调查中 | restore-local.sh 在注册 ERR 回滚 trap 前清空活卷且… |

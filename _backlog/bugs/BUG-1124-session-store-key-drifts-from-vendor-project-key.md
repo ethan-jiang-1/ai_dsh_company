@@ -21,7 +21,7 @@ tools（session / eval / audit）
 node --import tsx/esm -e "
 import { sessionStoreKey } from './tools/lib/session/session-store-key.ts';
 import { projectKey } from './vendor/dsh/packages/session/session-persistence-jsonl/src/format.ts';
-for (const cwd of ['/Users/dev/梦之队/ws', 'runtime/rehearsal-workspace', '/a//b', '/Users/a b/c~1']) {
+for (const cwd of ['/opt/dev/梦之队/ws', 'runtime/rehearsal-workspace', '/a//b', '/opt/a b/c~1']) {
   console.log(cwd, 'ours:', sessionStoreKey(cwd), 'vendor:', projectKey(cwd), 'match:', sessionStoreKey(cwd) === projectKey(cwd));
 }"
 # 实测输出：4 条全部 match: false

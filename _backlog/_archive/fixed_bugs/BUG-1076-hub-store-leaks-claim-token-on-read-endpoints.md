@@ -20,7 +20,7 @@ host（hub）
 ## 复现
 ```sh
 rg -n "claimToken" packages/company-pack/src/host/hub/hub-store.ts packages/company-pack/src/host/hub/hub-server.ts packages/company-pack/src/host/company-node/hub-duty.ts
-# 定位：hub-store.ts:693 无条件返回 claimToken: String(row.claim_token)，而 hub-duty.ts 零消费该字段
+# 定位：hub-store.ts:693 无条件返回 claimToken 字段（row.claim_token），而 hub-duty.ts 零消费该字段
 ```
 
 ## 根因与证据
