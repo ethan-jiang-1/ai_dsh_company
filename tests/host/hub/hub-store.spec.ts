@@ -372,3 +372,26 @@ describe('BUG-969：recoverClaimed fencing 与 postResult 冲突拒绝', () => {
     }
   })
 })
+
+// 负例留证 2026-12-23：BUG-1076 —— HubStore.messageView 在读写接口明文泄露 claimToken 击穿 fencing。
+describe('BUG-1076：HubStore.messageView 不暴露 claimToken', () => {
+  it('BUG-1076：claimMessage/getMessage/listMessages 均不返回 claimToken，且错误 token 仍抛 conflict', () => {
+    const s = new HubStore({ dbPath: ':memory:', companyId: 'co' })
+    try {
+      s.registerSeat({ seat: 'ceo', nodeId: 'ceo-node', token: 'ceo-token', seatEpoch: 1 })
+      s.registerSeat({ seat: 'cfo', nodeId: 'cfo-node', token: 'cfo-token', seatEpoch: 1 })
+      const msg = s.claimOrSubscribe({ from: 'ceo', to: 'cfo', threadKey: 't1076', prompt: 'Q1076' })
+      const claimed = s.claimMessage(msg.id, 'cfo', 'secret-fence-1076')
+      expect(Object.hasOwn(claimed, 'claimToken')).toBe(false)
+      expect(Object.hasOwn(s.getMessage(msg.id, 'ceo'), 'claimToken')).toBe(false)
+      const listed = s.listMessages({ seat: 'cfo' }).find(m => m.id === msg.id)
+      expect(listed).toBeDefined()
+      expect(Object.hasOwn(listed ?? {}, 'claimToken')).toBe(false)
+      expectHubError(() => s.renewClaim(msg.id, 'cfo', 'wrong-token'), 'conflict')
+      expectHubError(() => s.postResult(msg.id, 'cfo', { ok: true, text: 'FAKE' }, 'wrong-token'), 'conflict')
+      expect(s.postResult(msg.id, 'cfo', { ok: true, text: 'LEGIT' }, 'secret-fence-1076').state).toBe('done')
+    } finally {
+      s.close()
+    }
+  })
+})

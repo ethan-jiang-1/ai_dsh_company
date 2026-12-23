@@ -14,7 +14,7 @@
  */
 import { existsSync, statSync, watch as fsWatch } from 'node:fs'
 import { targetWorkspaceWriteBlockReason } from '../run-bundle/bundle-manifest.ts'
-import { basename, dirname, resolve } from 'node:path'
+import { dirname, relative, resolve, sep } from 'node:path'
 import type { StartupOptions, WikiCheck } from '../../lib/startup/startup-settings.ts'
 import {
   checkWikiPointer,
@@ -87,6 +87,7 @@ function sameCheck(a: WikiCheck, b: WikiCheck): boolean {
 function sameOptions(a: StartupOptions, b: StartupOptions): boolean {
   return a.productTypes.join('\u0000') === b.productTypes.join('\u0000')
     && a.deliveryModes.join('\u0000') === b.deliveryModes.join('\u0000')
+    && a.wikiTemplate === b.wikiTemplate
     && sameCheck(a.wikiCheck, b.wikiCheck)
 }
 
@@ -154,10 +155,11 @@ export class StartupOptionsWatch {
     if (this.disposed || wiki === null) return
     const target = resolveWikiDir(workspace, wiki)
     const parentDir = nearestExistingDir(dirname(target))
+    const firstSegment = parentDir === null ? '' : (relative(parentDir, target).split(sep)[0] ?? '')
     const parent = parentDir === null
       ? null
       : this.arm(parentDir, (filename) => {
-        if (filename !== null && filename !== basename(target)) return
+        if (filename !== null && firstSegment !== '' && filename !== firstSegment) return
         this.schedule(workspace)
       })
     let dir: WatchHandle | null = null

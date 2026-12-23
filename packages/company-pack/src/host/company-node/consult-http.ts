@@ -23,7 +23,7 @@ export interface ConsultHttpResponse {
 
 export interface ConsultHttpDeps {
   readonly token: string | undefined
-  readonly consult: (input: DutyConsultInput) => Promise<DutyConsultReply>
+  readonly consult: (input: DutyConsultInput, signal?: AbortSignal) => Promise<DutyConsultReply>
 }
 
 interface ConsultBodyRecord {
@@ -102,6 +102,7 @@ export function parseCompanyNodeConsultBody(
 export async function handleCompanyNodeConsultRequest(
   request: ConsultHttpRequest,
   deps: ConsultHttpDeps,
+  signal?: AbortSignal,
 ): Promise<ConsultHttpResponse> {
   if (!isAuthorizedCompanyNodeRequest(request.authorization, deps.token)) {
     return jsonResponse(403, { error: 'forbidden' })
@@ -113,7 +114,7 @@ export async function handleCompanyNodeConsultRequest(
   if (!parsed.ok) return jsonResponse(400, { error: parsed.error })
   let reply: DutyConsultReply
   try {
-    reply = await deps.consult(parsed.value)
+    reply = await deps.consult(parsed.value, signal)
   } catch {
     return jsonResponse(500, { error: 'duty consult failed' })
   }
@@ -146,27 +147,41 @@ export function registerCompanyNodeConsultRoute(webServer: ConsultWebServer, dep
         )
         return
       }
-      let body: string
+      // BUG-1081：在读请求体前同步挂载断连监听，消除 readLimitedBody 结束到 handle 调用间的微任务竞态。
+      const reqAbort = new AbortController()
+      const onDisconnect = (): void => {
+        if (!res.writableEnded) reqAbort.abort()
+      }
+      const onReqAborted = (): void => { reqAbort.abort() }
+      req.once('aborted', onReqAborted)
+      res.once('close', onDisconnect)
       try {
-        body = await readLimitedBody(req)
-      } catch (error) {
-        if (error instanceof BodyTooLargeError) {
-          // BUG-824：先发送完整 413 + connection: close，待响应 finish 再销毁 req，避免客户端收到 ECONNRESET。
-          res.once('finish', () => {
-            if (!req.destroyed) req.destroy()
-          })
-          writeJson(res, jsonResponse(413, { error: 'request body too large' }), true)
+        let body: string
+        try {
+          body = await readLimitedBody(req)
+        } catch (error) {
+          if (error instanceof BodyTooLargeError) {
+            // BUG-824：先发送完整 413 + connection: close，待响应 finish 再销毁 req，避免客户端收到 ECONNRESET。
+            res.once('finish', () => {
+              if (!req.destroyed) req.destroy()
+            })
+            writeJson(res, jsonResponse(413, { error: 'request body too large' }), true)
+            return
+          }
+          writeJson(res, jsonResponse(400, { error: 'request body unreadable' }), true)
           return
         }
-        writeJson(res, jsonResponse(400, { error: 'request body unreadable' }), true)
-        return
+        if (res.destroyed || req.socket.destroyed) reqAbort.abort()
+        const response = await handleCompanyNodeConsultRequest({
+          method: req.method,
+          ...(authorization === undefined ? {} : { authorization }),
+          body,
+        }, deps, reqAbort.signal)
+        writeJson(res, response)
+      } finally {
+        req.off('aborted', onReqAborted)
+        res.off('close', onDisconnect)
       }
-      const response = await handleCompanyNodeConsultRequest({
-        method: req.method,
-        ...(authorization === undefined ? {} : { authorization }),
-        body,
-      }, deps)
-      writeJson(res, response)
     },
   })
 }

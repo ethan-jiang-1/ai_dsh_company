@@ -579,3 +579,69 @@ describe('BUG-969：HTTP /messages/recover 默认只回收过期租约', () => {
     expect(late.status).toBe(409)
   })
 })
+
+// 负例留证 2026-12-23：BUG-1076/1087 —— GET /messages 与 GET /messages/:id 泄露 claimToken；畸形 URL 抛 500、空白 adminToken 被放行、空闲长轮询写放大。
+describe('BUG-1076 / BUG-1087：claimToken 隐藏、畸形 URL 与长轮询零写放大', () => {
+  beforeEach(async () => {
+    await register('ceo', 'ceo-token')
+    await register('cfo', 'cfo-token')
+  })
+
+  it('BUG-1076：HTTP GET /messages 与 GET /messages/:id 均不泄露 claimToken', async () => {
+    const msg = await create('ceo-token')
+    const claimed = await json<{ ok: boolean; message: Record<string, unknown> }>(`/messages/${msg.id}/claim`, {
+      method: 'POST', body: JSON.stringify({ claimToken: 'secret-1076' }),
+    }, 'cfo-token')
+    expect(claimed.status).toBe(200)
+    expect(Object.hasOwn(claimed.body.message, 'claimToken')).toBe(false)
+
+    const fetched = await json<{ ok: boolean; message: Record<string, unknown> }>(`/messages/${msg.id}`, {}, 'ceo-token')
+    expect(fetched.status).toBe(200)
+    expect(Object.hasOwn(fetched.body.message, 'claimToken')).toBe(false)
+
+    const inbox = await json<{ ok: boolean; messages: Record<string, unknown>[] }>('/messages?since=0', {}, 'cfo-token')
+    expect(inbox.status).toBe(200)
+    const row = inbox.body.messages.find(m => m.id === msg.id)
+    expect(row).toBeDefined()
+    expect(Object.hasOwn(row ?? {}, 'claimToken')).toBe(false)
+  })
+
+  it('BUG-1087：畸形 request.url 返回 400 且空白 adminToken 被 startHubServer 拒绝', async () => {
+    await expect(startHubServer({ store, adminToken: '   ' })).rejects.toThrow(/adminToken/u)
+    const { request: httpRequest } = await import('node:http')
+    const parsed = new URL(server.url)
+    const res = await new Promise<{ status: number; body: string }>((resolve, reject) => {
+      const req = httpRequest({ hostname: parsed.hostname, port: parsed.port, path: 'http://[::1', method: 'GET' }, (incoming) => {
+        const chunks: Buffer[] = []
+        incoming.on('data', (chunk: Buffer) => { chunks.push(chunk) })
+        incoming.on('end', () => { resolve({ status: incoming.statusCode ?? 0, body: Buffer.concat(chunks).toString('utf8') }) })
+      })
+      req.on('error', reject)
+      req.end()
+    })
+    expect(res.status).toBe(400)
+    expect(res.body).toContain('invalid request URL')
+  })
+
+  it('BUG-1087：空闲长轮询不触发 SQLite UPDATE 写事务', async () => {
+    const { DatabaseSync } = await import('node:sqlite')
+    const realStore = new HubStore({ dbPath: ':memory:', companyId: 'co-poll' })
+    const db = Reflect.get(realStore, 'db') as InstanceType<typeof DatabaseSync>
+    const origPrepare = db.prepare.bind(db)
+    let updates = 0
+    db.prepare = (sql: string) => {
+      if (/\bUPDATE\b/iu.test(sql)) updates += 1
+      return origPrepare(sql)
+    }
+    try {
+      realStore.registerSeat({ seat: 'cfo', nodeId: 'cfo-node', token: 'cfo-t', seatEpoch: 1 })
+      updates = 0
+      for (let i = 0; i < 5; i += 1) {
+        realStore.listMessages({ seat: 'cfo', since: 0 })
+      }
+      expect(updates).toBe(0)
+    } finally {
+      realStore.close()
+    }
+  })
+})

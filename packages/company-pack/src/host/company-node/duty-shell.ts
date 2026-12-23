@@ -62,6 +62,7 @@ export interface DutyAgentSession {
   readonly id: SessionId
   onEvent(listener: (event: DutyConsultEvent) => void): () => void
   followup(message: UserMessage): void
+  abort?(reason: string): void
 }
 
 export interface DutyAgentPort {
@@ -74,6 +75,8 @@ export interface DutyShellOptions {
   readonly archivedIds: () => readonly SessionId[]
   readonly timeoutMs?: number
   readonly maxConcurrent?: number
+  readonly ownerAnswerTtlMs?: number
+  readonly maxOwnerAnswerWatchers?: number
   readonly onOwnerAnswer?: (answer: DutyOwnerAnswer) => void | Promise<void>
 }
 
@@ -103,6 +106,8 @@ declare module '@deepseek-ai/dsh-llm' {
 
 const DEFAULT_TIMEOUT_MS = 120_000
 const DEFAULT_MAX_CONCURRENT = 3
+const DEFAULT_OWNER_ANSWER_TTL_MS = 24 * 60 * 60 * 1000
+const DEFAULT_MAX_OWNER_ANSWER_WATCHERS = 64
 
 /** Store one duty conversation's ordered consults. */
 /** BUG-933：排队中 signal abort → 立即以 aborted 结束（不等队头/槽位），不是内部 error。 */
@@ -119,6 +124,9 @@ export class DutyShell {
   private readonly maxConcurrent: number
   private readonly threadTails = new Map<string, Promise<void>>()
   private readonly ownerAnswerStops = new Set<() => void>()
+  private readonly inFlightAborts = new Set<() => void>()
+  private readonly ownerAnswerTtlMs: number
+  private readonly maxOwnerAnswerWatchers: number
   private disposed = false
   private active = 0
   private readonly slots: Array<() => void> = []
@@ -127,16 +135,23 @@ export class DutyShell {
     this.generations = new DutyGenerationBook(options.archivedIds)
     this.timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS
     this.maxConcurrent = options.maxConcurrent ?? DEFAULT_MAX_CONCURRENT
+    this.ownerAnswerTtlMs = options.ownerAnswerTtlMs ?? DEFAULT_OWNER_ANSWER_TTL_MS
+    this.maxOwnerAnswerWatchers = options.maxOwnerAnswerWatchers ?? DEFAULT_MAX_OWNER_ANSWER_WATCHERS
   }
 
-  /** Dispose all lingering owner-answer session listeners (BUG-823 / HMR safety). */
+  /** Dispose all lingering owner-answer session listeners and abort in-flight turns (BUG-823 / BUG-1082). */
   dispose(): void {
     this.disposed = true
+    for (const abortInFlight of [...this.inFlightAborts]) abortInFlight()
+    this.inFlightAborts.clear()
     for (const cleanup of [...this.ownerAnswerStops]) cleanup()
     this.ownerAnswerStops.clear()
   }
 
   async consult(input: DutyConsultInput, signal?: AbortSignal): Promise<DutyConsultReply> {
+    if (this.disposed) {
+      return { ok: false, failure: 'aborted', diagnostic: 'duty shell disposed' }
+    }
     const invalid = inputProblem(input, this.options.self)
     if (invalid !== undefined) return { ok: false, failure: 'invalid', diagnostic: invalid }
     const identity: DutyThreadIdentity = {
@@ -168,7 +183,7 @@ export class DutyShell {
   }
 
   private async deliver(input: DutyConsultInput, identity: DutyThreadIdentity, signal?: AbortSignal): Promise<DutyConsultReply> {
-    const abortRequested = (): boolean => signal?.aborted === true
+    const abortRequested = (): boolean => this.disposed || signal?.aborted === true
     const plan = this.generations.plan(identity)
     if (plan.kind === 'archived-rotated') {
       return {
@@ -244,13 +259,21 @@ export class DutyShell {
     const pending = new Set(callIds)
     const activeTrackers = new Map<string, { readonly tracker: DutyConsultTracker; readonly answerCallId: string }>()
     let activeTurn: number | undefined
-    const state: { cleaned: boolean; rawStop?: () => void } = { cleaned: false }
+    const state: { cleaned: boolean; rawStop?: () => void; ttlTimer?: ReturnType<typeof setTimeout> } = { cleaned: false }
     const cleanup = (): void => {
       if (state.cleaned) return
       state.cleaned = true
+      if (state.ttlTimer !== undefined) clearTimeout(state.ttlTimer)
       this.ownerAnswerStops.delete(cleanup)
       state.rawStop?.()
     }
+    while (this.ownerAnswerStops.size >= this.maxOwnerAnswerWatchers) {
+      const oldest = this.ownerAnswerStops.values().next().value
+      if (oldest === undefined) break
+      oldest()
+    }
+    state.ttlTimer = setTimeout(cleanup, this.ownerAnswerTtlMs)
+    state.ttlTimer.unref()
     const rawStop = agent.onEvent((event) => {
       if (event.type === 'turn/start') {
         activeTurn = event.turn
@@ -309,22 +332,38 @@ export class DutyShell {
     signal?: AbortSignal,
   ): Promise<DutyConsultOutcome | 'timeout'> {
     return await new Promise<DutyConsultOutcome | 'timeout'>((resolve) => {
-      const state: { settled: boolean; timer?: ReturnType<typeof setTimeout>; stop?: () => void; onAbort?: () => void } = { settled: false }
+      const state: {
+        settled: boolean
+        timer?: ReturnType<typeof setTimeout>
+        stop?: () => void
+        onAbort?: () => void
+        onDispose?: () => void
+      } = { settled: false }
       const finish = (outcome: DutyConsultOutcome | 'timeout'): void => {
         if (state.settled) return
         state.settled = true
         state.stop?.()
+        if (state.onDispose !== undefined) this.inFlightAborts.delete(state.onDispose)
         if (state.onAbort !== undefined) signal?.removeEventListener('abort', state.onAbort)
         if (state.timer !== undefined) clearTimeout(state.timer)
+        if (outcome === 'timeout' || outcome.kind === 'aborted') {
+          try {
+            agent.abort?.(outcome === 'timeout' ? 'duty consult timed out' : 'duty consult aborted')
+          } catch {
+            // intentional-fallback: cancel errors must not mask the aborted/timeout reply
+          }
+        }
         resolve(outcome)
       }
+      state.onDispose = () => { finish({ kind: 'aborted' }) }
+      this.inFlightAborts.add(state.onDispose)
       state.stop = agent.onEvent((event) => {
         const outcome = tracker.observe(event)
         if (outcome !== undefined) finish(outcome)
       })
       state.timer = setTimeout(() => { finish('timeout') }, this.timeoutMs)
       state.onAbort = () => { finish({ kind: 'aborted' }) }
-      if (signal?.aborted === true) {
+      if (this.disposed || signal?.aborted === true) {
         finish({ kind: 'aborted' })
         return
       }
@@ -358,7 +397,7 @@ export class DutyShell {
   }
 
   private enqueue<T>(key: string, task: () => Promise<T>, signal?: AbortSignal): Promise<T> {
-    const aborted = (): boolean => signal?.aborted === true
+    const aborted = (): boolean => this.disposed || signal?.aborted === true
     if (aborted()) return Promise.reject(new DutyQueueAbortedError())
     const previous = this.threadTails.get(key) ?? Promise.resolve()
     // BUG-973：同线程排队等待 previous 期间也必须响应 abort，立即返回而不等队头最多 30 分钟。
@@ -393,7 +432,7 @@ export class DutyShell {
   }
 
   private async acquireSlot(signal?: AbortSignal): Promise<void> {
-    const aborted = (): boolean => signal?.aborted === true
+    const aborted = (): boolean => this.disposed || signal?.aborted === true
     if (aborted()) throw new DutyQueueAbortedError()
     if (this.active < this.maxConcurrent) {
       this.active += 1

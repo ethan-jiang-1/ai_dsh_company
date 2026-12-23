@@ -163,3 +163,63 @@ describe('consult-http Node adapter (real HTTP server)', () => {
     }
   })
 })
+
+// 负例留证 2026-12-23：BUG-1081 —— consult-http 未传递断开 AbortSignal，客户端断连后并发槽被占满。
+describe('BUG-1081：consult-http 断开信号传播', () => {
+  it('BUG-1081：客户端发送完请求体后断开 socket，deps.consult 收到 signal.aborted = true', async () => {
+    const { createConnection } = await import('node:net')
+    let aborted = false
+    let started = (): void => {}
+    const onStarted = new Promise<void>((resolve) => { started = resolve })
+    const routes: Array<Parameters<ConsultWebServer['register']>[0]> = []
+    registerCompanyNodeConsultRoute({
+      register: (route) => {
+        routes.push(route)
+        return () => {}
+      },
+    }, {
+      token: 'shared-token',
+      consult: async (_input, signal) => {
+        started()
+        return await new Promise<DutyConsultReply>((resolve) => {
+          if (signal?.aborted === true) {
+            aborted = true
+            resolve({ ok: false, failure: 'aborted' })
+            return
+          }
+          const timer = setTimeout(() => { resolve({ ok: true, text: 'LATE' }) }, 400)
+          signal?.addEventListener('abort', () => {
+            clearTimeout(timer)
+            aborted = true
+            resolve({ ok: false, failure: 'aborted' })
+          }, { once: true })
+        })
+      },
+    })
+    const route = routes[0]!
+    const srv: Server = createServer((req, res) => { void route.handler(req, res) })
+    await new Promise<void>((resolve) => { srv.listen(0, '127.0.0.1', () => { resolve() }) })
+    try {
+      const port = (srv.address() as AddressInfo).port
+      const body = JSON.stringify(VALID)
+      const socket = createConnection({ host: '127.0.0.1', port })
+      socket.on('connect', () => {
+        socket.write([
+          'POST /company-node/consult HTTP/1.1',
+          'Host: 127.0.0.1',
+          'Authorization: Bearer shared-token',
+          'Content-Type: application/json',
+          `Content-Length: ${String(Buffer.byteLength(body))}`,
+          '',
+          body,
+        ].join('\r\n'))
+      })
+      await onStarted
+      socket.destroy()
+      await new Promise(resolve => setTimeout(resolve, 120))
+      expect(aborted).toBe(true)
+    } finally {
+      await new Promise<void>((done) => { srv.close(() => { done() }); srv.closeAllConnections() })
+    }
+  })
+})

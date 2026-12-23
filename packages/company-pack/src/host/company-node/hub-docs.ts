@@ -317,25 +317,28 @@ async function syncOnce(
     const owner = sharedDocOwner(doc.path)
     // BUG-840：host-owned / 非白名单路径在墓碑分支前一律拒绝（纵深防御，不信任 Hub 覆写）。
     if (doc.ownerSeat === 'host' || owner == null) continue
-    if (doc.deleted) {
-      if (owner === options.seat && localWasRecreatedAfterTombstone(doc.path)) {
-        blockedPull.add(doc.path)
-        continue
+    const applyTombstone = (tombstone: HubDocRecord): void => {
+      if (owner === options.seat && localWasRecreatedAfterTombstone(tombstone.path)) {
+        blockedPull.add(tombstone.path)
+        return
       }
       for (const root of options.roots) {
-        const key = `${root}\u0000${doc.path}`
-        const problem = removeProjection(root, doc.path)
+        const key = `${root}\u0000${tombstone.path}`
+        const problem = removeProjection(root, tombstone.path)
         if (problem !== null) {
           reportOnce(
             options,
             reported,
-            `${doc.path}\u0000delete:${problem}`,
-            new Error(`Hub docs delete failed for ${doc.path}: ${problem}`),
+            `${tombstone.path}\u0000delete:${problem}`,
+            new Error(`Hub docs delete failed for ${tombstone.path}: ${problem}`),
           )
         } else {
-          synced.set(key, { version: doc.version, sha256: doc.sha256, deleted: true })
+          synced.set(key, { version: tombstone.version, sha256: tombstone.sha256, deleted: true })
         }
       }
+    }
+    if (doc.deleted) {
+      applyTombstone(doc)
       continue
     }
     // 跳过本地哈希已完全匹配的文档，避免每秒重复 GET 与覆盖写入；并按 (root, path) 记录拉取前基线 SHA（BUG-811）。
@@ -367,9 +370,15 @@ async function syncOnce(
       }
       return true
     })
-    if (needsPullRoots.length === 0) continue
+    // BUG-1078：.filter() 置位 blockedPull 后必须整文档跳过，防仅向 dutyRoot 拉取造成双盘脑裂。
+    if (blockedPull.has(doc.path) || needsPullRoots.length === 0) continue
     try {
       const fetched = await getHubDocWithText(fetchImpl, base, auth, doc.path, signal)
+      // BUG-1079：list 与 GET 之间文件被删除时走墓碑删除分支，不写空文件也不记 deleted: false。
+      if (fetched.deleted) {
+        applyTombstone({ ...doc, version: fetched.version, sha256: fetched.sha256, deleted: true })
+        continue
+      }
       for (const root of needsPullRoots) {
         // BUG-811：写回前按该 root 自身基线哈希复检；若 owner 在异步 GET 窗口并发修改了本地文件，跳过覆写留待下轮 push。
         if (isOwned) {
@@ -444,7 +453,7 @@ async function getHubDocWithText(
   auth: Readonly<Record<string, string>>,
   path: string,
   signal: AbortSignal,
-): Promise<{ readonly version: number; readonly sha256: string; readonly text: string }> {
+): Promise<{ readonly version: number; readonly sha256: string; readonly deleted: boolean; readonly text: string }> {
   const response = await fetchImpl(`${base}/docs/${encodeURIComponent(path)}`, { method: 'GET', headers: auth, signal })
   if (!response.ok) throw new Error(`Hub docs read failed: HTTP ${String(response.status)}`)
   const payload = asRecord(await response.json())
@@ -452,8 +461,8 @@ async function getHubDocWithText(
   if (payload.ok !== true) throw new Error('Hub docs read response is invalid')
   const doc = parseDoc(payload.doc, true)
   if (doc === undefined) throw new Error('Hub docs read response has no text')
-  if (typeof doc.text !== 'string') throw new Error('Hub docs read response has no text')
-  return { version: doc.version, sha256: doc.sha256, text: doc.text }
+  if (!doc.deleted && typeof doc.text !== 'string') throw new Error('Hub docs read response has no text')
+  return { version: doc.version, sha256: doc.sha256, deleted: doc.deleted, text: typeof doc.text === 'string' ? doc.text : '' }
 }
 
 function parseDoc(value: unknown, includeText: boolean): HubDocRecord | undefined {

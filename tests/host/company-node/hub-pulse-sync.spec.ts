@@ -161,6 +161,7 @@ describe('2B-4 hub-pulse-sync', () => {
         seen.push(url)
         if (url.endsWith('/pulse/opt-in')) return new Response('{"ok":true}', { status: 200 })
         return new Response(JSON.stringify({
+          ok: true,
           pulse: { finalDocs: 7, seats: [{ seat: 'ceo', consults: 2, pending: 1 }] },
           secret: 'MUST-NOT-LEAK',
         }), { status: 200 })
@@ -182,7 +183,7 @@ describe('2B-4 hub-pulse-sync', () => {
     expect(await pullCompanyPulseSnapshot({
       hubUrl: 'http://hub.local/',
       hubToken: 'tok',
-      fetchImpl: async () => new Response('{}', { status: 200 }),
+      fetchImpl: async () => new Response('{"ok":true}', { status: 200 }),
     })).toEqual({ finalDocs: 0, seats: [] })
   })
 
@@ -214,7 +215,7 @@ describe('2B-4 hub-pulse-sync', () => {
       hubToken: 'tok',
       fetchImpl: async (url) => {
         seenUrl = url
-        return new Response(JSON.stringify({ pulse: { finalDocs: 2, seats: [] } }), { status: 200 })
+        return new Response(JSON.stringify({ ok: true, pulse: { finalDocs: 2, seats: [] } }), { status: 200 })
       },
     })
     expect(seenUrl).toBe('http://hub.local/pulse')
@@ -244,7 +245,7 @@ describe('2B-4 hub-pulse-sync', () => {
     const first = refreshCompanyPulseIfEnabled({ workspace: ws2, hubUrl: 'http://hub.local', hubToken: 'tok', fetchImpl })
     await refreshCompanyPulseIfEnabled({ workspace: ws2, hubUrl: 'http://hub.local', hubToken: 'tok', fetchImpl })
     expect(fetches).toBe(1)
-    gateResolve(new Response(JSON.stringify({ pulse: { finalDocs: 1, seats: [] } }), { status: 200 }))
+    gateResolve(new Response(JSON.stringify({ ok: true, pulse: { finalDocs: 1, seats: [] } }), { status: 200 }))
     await first
     expect(pulseFile(ws2).enabled).toBe(true)
   })
@@ -261,7 +262,7 @@ describe('2B-4 hub-pulse-sync', () => {
       workspace: ws, enabled: false, hubUrl: 'http://hub.local', hubToken: 'tok',
       fetchImpl: async () => new Response('{"ok":true}', { status: 200 }),
     })).toEqual({ ok: true, enabled: false })
-    release(new Response(JSON.stringify({ pulse: { finalDocs: 9, seats: [] } }), { status: 200 }))
+    release(new Response(JSON.stringify({ ok: true, pulse: { finalDocs: 9, seats: [] } }), { status: 200 }))
     await stale
     expect(pulseFile(ws).enabled).toBe(false)
   })
@@ -320,5 +321,25 @@ describe('BUG-862：opt-in 失败为错误、并发操作串行化', () => {
       workspace: ws2, enabled: true, hubUrl: 'http://hub.local', hubToken: 'tok',
       fetchImpl: async () => new Response('no', { status: 500 }),
     })).toMatchObject({ ok: false, code: 'hub-failed' })
+  })
+})
+
+// 负例留证 2026-12-23：BUG-1084 —— GET /pulse 缺 isRecord 与 ok === true 校验，null 崩 TypeError 且 { ok: false } 清零脉冲。
+describe('BUG-1084：hub-pulse-sync 严格校验 ok === true 信封', () => {
+  it('BUG-1084：null / [] / { ok: false } 均拒绝且不覆写现有 collaboration-pulse.json', async () => {
+    for (const payload of ['null', '[]', JSON.stringify({ ok: false, error: 'resetting' }), JSON.stringify({ ok: true, pulse: null }), JSON.stringify({ ok: true, pulse: [] })]) {
+      const ws = workspace({ ...HUB_CONFIG, pulseOptIn: true })
+      writeFileSync(join(ws, '.dsh-company/collaboration-pulse.json'), JSON.stringify({
+        v: 1, enabled: true, updatedAt: '2026-12-23T00:00:00Z', finalDocs: 9, seats: [{ seat: 'ceo', consults: 3, pending: 1 }],
+      }))
+      await expect(refreshCompanyPulseIfEnabled({
+        workspace: ws,
+        hubUrl: 'http://hub.local',
+        hubToken: 'tok',
+        fetchImpl: async () => new Response(payload, { status: 200 }),
+      })).rejects.toThrow()
+      expect(pulseFile(ws).finalDocs).toBe(9)
+      expect(pulseFile(ws).seats).toEqual([{ seat: 'ceo', consults: 3, pending: 1 }])
+    }
   })
 })

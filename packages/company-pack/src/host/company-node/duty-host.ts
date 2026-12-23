@@ -326,7 +326,7 @@ export function registerDutyConsultHost(ctx: Context, options: RegisterDutyConsu
       scope.effect(
         () => registerCompanyNodeConsultRoute(webServer, {
           token: process.env[COMPANY_NODE_TOKEN_ENV],
-          consult: input => shell.consult(input),
+          consult: (input, signal) => shell.consult(input, signal),
         }),
         'company-node: consult route',
       )

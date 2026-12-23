@@ -109,18 +109,19 @@ describe('Hub seats 快照同步边界分支', () => {
       workspace: ws,
       token: 't',
       fetchImpl: async () => new Response('null', { status: 200 }),
-    })).rejects.toThrow(/no seats array/)
+    })).rejects.toThrow(/ok is not true/)
 
     await expect(syncHubSeatSnapshot({
       workspace: ws,
       token: 't',
-      fetchImpl: async () => new Response(JSON.stringify({ seats: 'nope' }), { status: 200 }),
+      fetchImpl: async () => new Response(JSON.stringify({ ok: true, seats: 'nope' }), { status: 200 }),
     })).rejects.toThrow(/no seats array/)
 
     await expect(syncHubSeatSnapshot({
       workspace: ws,
       token: 't',
       fetchImpl: async () => new Response(JSON.stringify({
+        ok: true,
         seats: [null, 42, { seat: 1, nodeId: 'cfo', endpoint: 'http://x' }, { seat: 'cfo', nodeId: 'cfo', endpoint: 'http://127.0.0.1:3172' }],
       }), { status: 200 }),
     })).resolves.toEqual({ changed: true })
@@ -130,6 +131,7 @@ describe('Hub seats 快照同步边界分支', () => {
       workspace: ws,
       token: 't',
       fetchImpl: async () => new Response(JSON.stringify({
+        ok: true,
         seats: [{ seat: 'cfo', nodeId: 'cfo', endpoint: 'http://127.0.0.1:3172' }],
       }), { status: 200 }),
     })).resolves.toEqual({ changed: false })
@@ -139,8 +141,27 @@ describe('Hub seats 快照同步边界分支', () => {
       workspace: ws,
       token: 't',
       fetchImpl: async () => new Response(JSON.stringify({
+        ok: true,
         seats: [{ seat: 'cfo', nodeId: 'cfo', endpoint: 'not-a-url' }],
       }), { status: 200 }),
     })).rejects.toThrow(/non-http endpoint/)
+  })
+
+  // 负例留证 2026-12-23：BUG-1085 —— syncHubSeatSnapshot 未校验 ok === true，{ ok: false, seats: [] } 清空远程席位；纯空白 token 未拒。
+  it('BUG-1085：{ ok: false, seats: [] } 抛错并保留原 seats；纯空白 token 跳过同步', async () => {
+    const ws = workspace('sync-1085')
+    const file = join(ws, '.dsh-company', 'collaboration.json')
+    const before = readFileSync(file, 'utf8')
+    await expect(syncHubSeatSnapshot({
+      workspace: ws,
+      token: '   ',
+      fetchImpl: async () => { throw new Error('must not fetch with blank token') },
+    })).resolves.toEqual({ changed: false })
+    await expect(syncHubSeatSnapshot({
+      workspace: ws,
+      token: 't',
+      fetchImpl: async () => new Response(JSON.stringify({ ok: false, seats: [] }), { status: 200 }),
+    })).rejects.toThrow(/ok/iu)
+    expect(readFileSync(file, 'utf8')).toBe(before)
   })
 })

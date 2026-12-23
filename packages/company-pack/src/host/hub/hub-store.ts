@@ -2,7 +2,7 @@
  * S2 Hub durable state (node:sqlite): seats, messages, docs.
  * The store is synchronous and transport-free; HTTP/auth wrappers live in hub-server.ts.
  */
-import { createHash, randomUUID } from 'node:crypto'
+import { createHash, randomUUID, timingSafeEqual } from 'node:crypto'
 import { readHostLocalText, writeHostLocalText } from '../fs/safe-file.ts'
 import { DatabaseSync, type SQLOutputValue } from 'node:sqlite'
 import { sharedDocOwner } from '../../lib/company/shared-doc-paths.ts'
@@ -61,7 +61,6 @@ export interface HubMessageView {
   readonly attempt?: number
   readonly promptHash?: string
   readonly parentId?: string
-  readonly claimToken?: string
   readonly createdAt: number
   readonly updatedAt: number
   readonly ackedAt?: number
@@ -350,6 +349,14 @@ export class HubStore {
 
   private expireStaleLeases(): void {
     const now = this.now()
+    // BUG-1087：先走只读探针；无过期租约时不发 UPDATE 写事务，消除空闲长轮询写放大。
+    const stale = this.db.prepare(`
+      SELECT 1 FROM messages
+      WHERE company_id = ? AND kind = 'consult' AND state = 'claimed'
+        AND lease_until IS NOT NULL AND lease_until <= ?
+      LIMIT 1
+    `).get(this.companyId, now)
+    if (stale === undefined) return
     this.db.prepare(`
       UPDATE messages
       SET state = 'pending', claim_token = NULL, lease_until = NULL, updated_at = ?
@@ -412,7 +419,7 @@ export class HubStore {
         this.db.prepare(
           "UPDATE messages SET state = 'claimed', claim_token = ?, lease_until = ?, updated_at = ? WHERE id = ?",
         ).run(claimToken, this.now() + LEASE_MS, this.now(), id)
-      } else if (String(row.state) === 'claimed' && String(row.claim_token) === claimToken) {
+      } else if (String(row.state) === 'claimed' && !isNil(row.claim_token) && sameSecret(String(row.claim_token), claimToken)) {
         // Same worker re-claims/renews: extend its lease instead of letting a long turn expire.
         this.db.prepare('UPDATE messages SET lease_until = ?, updated_at = ? WHERE id = ?')
           .run(this.now() + LEASE_MS, this.now(), id)
@@ -440,7 +447,7 @@ export class HubStore {
       const row = this.loadOwnedConsultRow(id, seat, 'only the target seat may post a result', 'only consults accept results')
       const state = String(row.state)
       if (state === 'done' || state === 'failed') {
-        if (claimToken !== '' && !isNil(row.claim_token) && String(row.claim_token) === claimToken) {
+        if (claimToken !== '' && !isNil(row.claim_token) && sameSecret(String(row.claim_token), claimToken)) {
           // BUG-969：仅当终态结果与本次提交结果一致时幂等返回 200；已失败行收到 ok:true 或不同文本须报 conflict。
           const existing = this.resultFor(id).result
           const sameOutcome = existing !== undefined
@@ -451,7 +458,7 @@ export class HubStore {
         throw new HubError('conflict', 'claim token does not own this result')
       }
       if (state !== 'claimed') throw new HubError('state', `cannot post a result to a ${state} message`)
-      if (claimToken === '' || String(row.claim_token) !== claimToken) {
+      if (claimToken === '' || isNil(row.claim_token) || !sameSecret(String(row.claim_token), claimToken)) {
         throw new HubError('conflict', 'claim token does not match the active claim')
       }
       if (result.ok && (isNil(result.text) || result.text.trim() === '')) {
@@ -469,7 +476,7 @@ export class HubStore {
     return this.transaction(() => {
       const row = this.loadOwnedConsultRow(id, seat, 'only the target seat may renew a claim', 'only consults have claims')
       if (String(row.state) !== 'claimed') throw new HubError('state', `cannot renew a ${String(row.state)} message`)
-      if (String(row.claim_token) !== claimToken) throw new HubError('conflict', 'claim token does not match the active claim')
+      if (isNil(row.claim_token) || !sameSecret(String(row.claim_token), claimToken)) throw new HubError('conflict', 'claim token does not match the active claim')
       this.db.prepare('UPDATE messages SET lease_until = ?, updated_at = ? WHERE id = ?')
         .run(this.now() + LEASE_MS, this.now(), id)
       const saved = this.messageRow(id)
@@ -690,7 +697,6 @@ export class HubStore {
       ...(isNil(row.attempt) ? {} : { attempt: Number(row.attempt) }),
       ...(isNil(row.prompt_hash) ? {} : { promptHash: String(row.prompt_hash) }),
       ...(isNil(row.parent_id) ? {} : { parentId: String(row.parent_id) }),
-      ...(isNil(row.claim_token) ? {} : { claimToken: String(row.claim_token) }),
       createdAt: Number(row.created_at),
       updatedAt: Number(row.updated_at),
       ...(isNil(row.acked_at) ? {} : { ackedAt: Number(row.acked_at) }),
@@ -831,3 +837,10 @@ CREATE TABLE IF NOT EXISTS docs (
   PRIMARY KEY (company_id, path)
 );
 `
+
+/** Constant-time secret comparison via SHA-256 digests so lengths do not leak (BUG-1076 / BUG-1087). */
+export function sameSecret(left: string, right: string): boolean {
+  const a = createHash('sha256').update(left).digest()
+  const b = createHash('sha256').update(right).digest()
+  return a.length === b.length && timingSafeEqual(a, b)
+}

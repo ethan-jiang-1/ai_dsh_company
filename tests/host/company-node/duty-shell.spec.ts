@@ -467,3 +467,98 @@ describe('BUG-933：排队中 abort 立即以 aborted 结束', () => {
     }
   })
 })
+
+// 负例留证 2026-12-23：BUG-1082 —— 中止不 cancel 底层 turn、dispose 后仍受理 consult、watchOwnerAnswer 监听永久泄漏。
+describe('BUG-1082：DutyShell abort 取消底层 turn、dispose 门卫与 watchOwnerAnswer 清理', () => {
+  it('BUG-1082：中止时调用 agent.abort；dispose() 后拒绝新 consult 并中止在途请求', async () => {
+    const aborts: string[] = []
+    let ensures = 0
+    const port: DutyAgentPort = {
+      async ensure(entry) {
+        ensures += 1
+        return {
+          id: entry.id,
+          onEvent: () => () => {},
+          followup: () => {},
+          abort: (reason: string) => { aborts.push(reason) },
+        }
+      },
+    }
+    const shell = new DutyShell({ self: 'cfo', agentPort: port, archivedIds: () => [], timeoutMs: 5000 })
+    const ac = new AbortController()
+    const inFlight = shell.consult(input({ consultId: 'c-1082-a', threadKey: 't-1082-a' }), ac.signal)
+    await new Promise(resolve => setTimeout(resolve, 20))
+    ac.abort()
+    expect(await inFlight).toMatchObject({ ok: false, failure: 'aborted' })
+    expect(aborts.length).toBeGreaterThan(0)
+
+    const duringDispose = shell.consult(input({ consultId: 'c-1082-b', threadKey: 't-1082-b' }))
+    await new Promise(resolve => setTimeout(resolve, 20))
+    shell.dispose()
+    expect(await duringDispose).toMatchObject({ ok: false, failure: 'aborted' })
+    const abortsAfterDispose = aborts.length
+    expect(abortsAfterDispose).toBeGreaterThan(1)
+
+    const ensuresBefore = ensures
+    const afterDispose = await shell.consult(input({ consultId: 'c-1082-c', threadKey: 't-1082-c' }))
+    expect(afterDispose).toMatchObject({ ok: false, failure: 'aborted' })
+    expect(ensures).toBe(ensuresBefore)
+  })
+
+  it('BUG-1082：超时触发 agent.abort；watchOwnerAnswer 支持 TTL 过期与上限淘汰', async () => {
+    const aborts: string[] = []
+    const listeners = new Set<(event: DutyConsultEvent) => void>()
+    let mode: 'hang' | 'ask' = 'hang'
+    let askSeq = 0
+    const port: DutyAgentPort = {
+      async ensure(entry) {
+        return {
+          id: entry.id,
+          onEvent: (listener) => {
+            listeners.add(listener)
+            return () => { listeners.delete(listener) }
+          },
+          followup: (message) => {
+            if (mode === 'hang') return
+            askSeq += 1
+            const callId = `ask-${String(askSeq)}`
+            queueMicrotask(() => {
+              for (const event of [
+                { type: 'turn/start' as const, turn: askSeq },
+                { type: 'user/message' as const, id: message.id },
+                { type: 'tool/result' as const, callId, pending: true, toolName: 'ask_user_question' },
+                { type: 'assistant/message' as const, turn: askSeq, content: [{ type: 'text', text: 'WAIT' }] },
+                { type: 'turn/end' as const, turn: askSeq, reason: 'completed' },
+              ]) for (const l of [...listeners]) l(event)
+            })
+          },
+          abort: (reason: string) => { aborts.push(reason) },
+        }
+      },
+    }
+    const shell = new DutyShell({
+      self: 'cfo',
+      agentPort: port,
+      archivedIds: () => [],
+      timeoutMs: 30,
+      ownerAnswerTtlMs: 80,
+      maxOwnerAnswerWatchers: 2,
+      onOwnerAnswer: () => {},
+    })
+    try {
+      expect(await shell.consult(input({ consultId: 'c-1082-to', threadKey: 't-to' }))).toMatchObject({ ok: false, failure: 'timeout' })
+      expect(aborts).toContain('duty consult timed out')
+
+      mode = 'ask'
+      await shell.consult(input({ consultId: 'c-ask-1', threadKey: 't-ask-1' }))
+      await shell.consult(input({ consultId: 'c-ask-2', threadKey: 't-ask-2' }))
+      expect(listeners.size).toBe(2)
+      await shell.consult(input({ consultId: 'c-ask-3', threadKey: 't-ask-3' }))
+      expect(listeners.size).toBe(2)
+      await new Promise(resolve => setTimeout(resolve, 120))
+      expect(listeners.size).toBe(0)
+    } finally {
+      shell.dispose()
+    }
+  })
+})

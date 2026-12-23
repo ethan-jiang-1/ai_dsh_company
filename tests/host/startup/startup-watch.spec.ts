@@ -194,3 +194,35 @@ describe('BUG-912：不可同步时 forget watcher', () => {
     } finally { watch.dispose() }
   })
 })
+
+// 负例留证 2026-12-23：BUG-1086 —— 多层缺失 wiki 目录忽略中间目录事件且 sameOptions 漏比 wikiTemplate。
+describe('BUG-1086：嵌套缺失 wiki 目录恢复与 wikiTemplate 变更检测', () => {
+  it('BUG-1086：a/b/wiki 逐级创建触发父哨后状态转为 ok，且变更 contentDir 重写 wikiTemplate', async () => {
+    const root = temp()
+    const c1 = temp()
+    const c2 = temp()
+    seed(root, 'a/b/wiki')
+    const fake = fakePort()
+    const watch1 = new StartupOptionsWatch({ port: fake.port, debounceMs: 1, contentDir: c1 })
+    try {
+      watch1.sync(root)
+      expect(readStartupOptions(root).wikiCheck).toMatchObject({ ok: false, problem: 'missing' })
+      mkdirSync(join(root, 'a'), { recursive: true })
+      fake.listeners.get(root)?.('a')
+      await settle()
+      mkdirSync(join(root, 'a', 'b', 'wiki'), { recursive: true })
+      writeFileSync(join(root, 'a', 'b', 'wiki', 'index.md'), '# nested\n')
+      fake.listeners.get(join(root, 'a'))?.('b')
+      await settle()
+      expect(readStartupOptions(root).wikiCheck).toMatchObject({ ok: true, problem: null })
+      const beforeTpl = readStartupOptions(root).wikiTemplate
+      const watch2 = new StartupOptionsWatch({ port: fake.port, debounceMs: 1, contentDir: c2 })
+      try {
+        watch2.sync(root)
+        const afterTpl = readStartupOptions(root).wikiTemplate
+        expect(afterTpl).not.toBe(beforeTpl)
+        expect(afterTpl).toBe(join(c2, 'wiki-template'))
+      } finally { watch2.dispose() }
+    } finally { watch1.dispose() }
+  })
+})

@@ -3,10 +3,9 @@
  * inbox and message reads, docs If-Match CAS, and admin-only seat registration.
  */
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
-import { timingSafeEqual } from 'node:crypto'
 import { isRoleId } from '../../lib/shared/role-copy.ts'
 import { sleepWithSignal } from '../company-node/hub-duty.ts'
-import { HubError, HubStore, type HubDocRecord, type HubMessageView, type HubSeatRecord } from './hub-store.ts'
+import { HubError, HubStore, sameSecret, type HubDocRecord, type HubMessageView, type HubSeatRecord } from './hub-store.ts'
 
 export interface HubServerOptions {
   readonly store: HubStore
@@ -42,7 +41,7 @@ export function formatHubServerUrl(address: { readonly address: string; readonly
 }
 
 export async function startHubServer(options: HubServerOptions): Promise<HubServerHandle> {
-  if (options.adminToken === '') throw new Error('Hub adminToken must not be empty')
+  if (options.adminToken.trim() === '') throw new Error('Hub adminToken must not be empty')
   if (options.pulseSeats !== undefined) {
     for (const seat of options.pulseSeats) {
       if (!isRoleId(seat)) throw new Error(`Hub pulseSeats contains unknown company role: ${seat}`)
@@ -147,7 +146,12 @@ async function handle(
   signal: AbortSignal,
 ): Promise<void> {
   const method = request.method ?? 'GET'
-  const url = new URL(request.url ?? '/', 'http://hub.local')
+  let url: URL
+  try {
+    url = new URL(request.url ?? '/', 'http://hub.local')
+  } catch {
+    throw new HttpError(400, 'invalid request URL')
+  }
   const path = url.pathname
 
   if (path === '/health' && method === 'GET') {
@@ -422,12 +426,6 @@ function assertSeatStillValid(auth: AuthenticatedSeat, store: HubStore): void {
   if (live.seat !== auth.seat || live.seatEpoch !== auth.seatEpoch) {
     throw new HttpError(401, 'node token revoked or seatEpoch rotated')
   }
-}
-
-function sameSecret(left: string, right: string): boolean {
-  const a = Buffer.from(left)
-  const b = Buffer.from(right)
-  return a.length === b.length && timingSafeEqual(a, b)
 }
 
 async function waitForInbox(

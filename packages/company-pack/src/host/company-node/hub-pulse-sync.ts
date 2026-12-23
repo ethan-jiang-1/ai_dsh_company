@@ -181,13 +181,24 @@ export async function pullCompanyPulseSnapshot(options: {
     signal: options.signal === undefined ? timeout : AbortSignal.any([options.signal, timeout]),
   })
   if (!res.ok) throw new CompanyPulseHttpError(res.status)
-  const body = await res.json() as { readonly pulse?: { readonly finalDocs?: unknown; readonly seats?: unknown } }
+  const raw: unknown = await res.json()
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
+    throw new Error('Hub /pulse response is invalid')
+  }
+  const body = raw as { readonly ok?: unknown; readonly pulse?: unknown }
+  if (body.ok !== true) {
+    throw new Error('Hub /pulse response ok is not true')
+  }
+  if (body.pulse !== undefined && (typeof body.pulse !== 'object' || body.pulse === null || Array.isArray(body.pulse))) {
+    throw new Error('Hub /pulse payload is invalid')
+  }
+  const pulse = (body.pulse ?? {}) as { readonly finalDocs?: unknown; readonly seats?: unknown }
   const normalized = parseCollaborationPulse(JSON.stringify({
     v: 1,
     enabled: true,
     updatedAt: new Date().toISOString(),
-    finalDocs: body.pulse?.finalDocs ?? 0,
-    seats: body.pulse?.seats ?? [],
+    finalDocs: pulse.finalDocs ?? 0,
+    seats: pulse.seats ?? [],
   }))
   return { finalDocs: normalized.finalDocs, seats: normalized.seats }
 }

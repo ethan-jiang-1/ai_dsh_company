@@ -23,6 +23,7 @@ export interface DutyAgentRuntime {
   readonly ctx: Context
   readonly session: object
   followup(message: UserMessage): void
+  cancel?(cause: { readonly kind: 'hook'; readonly reason: string }, options?: { readonly keepInbox?: boolean }): void
 }
 
 export interface DutyAgentHandle {
@@ -182,15 +183,18 @@ function createSetup(
 }
 
 function wrapAgent(agent: DutyAgentRuntime): DutyAgentSession {
-  const toolNames = new Map<string, string>()
   return {
     id: agent.id,
-    onEvent: listener => agent.ctx.on('session/event', (session, event) => {
-      if (session !== agent.session) return
-      const mapped = mapDutySessionEvent(event, toolNames)
-      if (mapped !== undefined) listener(mapped)
-    }),
+    onEvent: (listener) => {
+      const toolNames = new Map<string, string>()
+      return agent.ctx.on('session/event', (session, event) => {
+        if (session !== agent.session) return
+        const mapped = mapDutySessionEvent(event, toolNames)
+        if (mapped !== undefined) listener(mapped)
+      })
+    },
     followup: (message) => { agent.followup(message) },
+    abort: (reason) => { agent.cancel?.({ kind: 'hook', reason }, { keepInbox: false }) },
   }
 }
 
@@ -224,7 +228,13 @@ export function mapDutySessionEvent(
   // so pending question filtering can identify ask_user_question rather than accepting every tool (BUG-856).
   if (event.type === 'tool/call' && toolNames !== undefined) {
     const data = event.data as { readonly callId?: unknown; readonly name?: unknown }
-    if (typeof data.callId === 'string' && typeof data.name === 'string') toolNames.set(data.callId, data.name)
+    if (typeof data.callId === 'string' && typeof data.name === 'string') {
+      if (toolNames.size >= 256) {
+        const oldest = toolNames.keys().next().value
+        if (oldest !== undefined) toolNames.delete(oldest)
+      }
+      toolNames.set(data.callId, data.name)
+    }
     return undefined
   }
   switch (event.type) {
@@ -241,13 +251,15 @@ export function mapDutySessionEvent(
       }
     }
     case 'tool/result': {
-      if (!isPendingQuestionResult(event.data)) return undefined
       const callId = toolResultCallId(event.data)
+      const remembered = callId === '' ? undefined : toolNames?.get(callId)
+      if (callId !== '') toolNames?.delete(callId)
+      if (!isPendingQuestionResult(event.data)) return undefined
       if (callId === '') return undefined
       const dataRec = event.data as { readonly turn?: unknown; readonly message?: { readonly toolName?: unknown } }
       const turn = typeof dataRec.turn === 'number' ? dataRec.turn : undefined
       const explicitToolName = typeof dataRec.message?.toolName === 'string' ? dataRec.message.toolName : undefined
-      const toolName = explicitToolName ?? toolNames?.get(callId)
+      const toolName = explicitToolName ?? remembered
       return {
         type: 'tool/result',
         callId,

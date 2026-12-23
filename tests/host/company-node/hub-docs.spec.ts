@@ -535,3 +535,79 @@ describe('BUG-869/870：双根本地删除与落后基线', () => {
     expect(dutyState.docs[path]?.deleted).toBe(false)
   })
 })
+
+// 负例留证 2026-12-23：BUG-1078 —— ownerRoot 变更置 blockedPull 后仍单独拉取到 dutyRoot 造成双盘脑裂。
+// 负例留证 2026-12-23：BUG-1079 —— getHubDocWithText 丢弃 doc.deleted 并硬编码 deleted: false。
+describe('BUG-1078 / BUG-1079：双盘 blockedPull 与 GET deleted 传播', () => {
+  it('BUG-1078：ownerRoot 在 snapshot 后变更时，dutyRoot 不得单独拉取 Hub 内容', async () => {
+    const path = '.dsh-company/deliverables/bug1078-split/drafts/cfo.md'
+    const owner = temp()
+    const duty = temp()
+    mkdirSync(dirname(join(owner, path)), { recursive: true })
+    writeFileSync(join(owner, path), 'V1')
+    let armRace = false
+    let raced = false
+    let pulledV2 = false
+    const fetchImpl: CompanyHubFetch = async (url, init) => {
+      if (armRace && raced && (init?.method ?? 'GET') === 'GET' && url.includes('/docs/')) {
+        const res = await fetch(url, init)
+        const clone = res.clone()
+        const body = await clone.json() as { doc?: { text?: string } }
+        if (body.doc?.text === 'V2-HUB') pulledV2 = true
+        return res
+      }
+      if (armRace && !raced && (init?.method ?? 'GET') === 'GET' && url.endsWith('/docs')) {
+        // 在第二轮 listHubDocs（pull 循环前）修改 ownerRoot，命中 filter 内的 blockedPull.add
+        const res = await fetch(url, init)
+        if (raceListCount === 1) {
+          raced = true
+          writeFileSync(join(owner, path), 'V3-OWNER-LOCAL')
+        }
+        raceListCount += 1
+        return res
+      }
+      return fetch(url, init)
+    }
+    let raceListCount = 0
+    const bridge = startHubDocsBridge({ seat: 'cfo', hubUrl: server.url, token: 'cfo-token', roots: [owner, duty], pollMs: 25, fetchImpl })
+    bridges.push(bridge)
+    await waitFor(() => existsSync(join(duty, path)) && readFileSync(join(duty, path), 'utf8') === 'V1')
+    await waitFor(() => existsSync(join(owner, '.dsh-company/collaboration-docs-sync.json')))
+    store.putDoc({ seat: 'cfo', path, text: 'V2-HUB', ifMatch: 1 })
+    armRace = true
+    await waitFor(() => raced)
+    await sleep(100)
+    expect(pulledV2).toBe(false)
+    expect(readFileSync(join(owner, path), 'utf8')).toBe('V3-OWNER-LOCAL')
+    expect(readFileSync(join(duty, path), 'utf8')).not.toBe('V2-HUB')
+  })
+
+  it('BUG-1079：list 返回未删但 GET /docs/:path 返回 deleted:true 时不得覆写空文件或记 deleted:false', async () => {
+    const path = '.dsh-company/deliverables/bug1079-del/drafts/cfo.md'
+    const root = temp()
+    mkdirSync(dirname(join(root, path)), { recursive: true })
+    const v1 = store.putDoc({ seat: 'cfo', path, text: 'V1', ifMatch: 0 })
+    let firstList = true
+    const fetchImpl: CompanyHubFetch = async (url, init) => {
+      if ((init?.method ?? 'GET') === 'GET' && url.endsWith('/docs') && firstList) {
+        firstList = false
+        return new Response(JSON.stringify({ ok: true, docs: [{ ...v1, text: undefined }] }))
+      }
+      if ((init?.method ?? 'GET') === 'GET' && url.includes('/docs/')) {
+        return new Response(JSON.stringify({
+          ok: true,
+          doc: { ...v1, version: 2, deleted: true, text: '' },
+        }))
+      }
+      return fetch(url, init)
+    }
+    bridges.push(startHubDocsBridge({ seat: 'cfo', hubUrl: server.url, token: 'cfo-token', roots: [root], pollMs: 5000, fetchImpl }))
+    await waitFor(() => existsSync(join(root, '.dsh-company/collaboration-docs-sync.json')))
+    expect(existsSync(join(root, path))).toBe(false)
+    const state = JSON.parse(readFileSync(join(root, '.dsh-company/collaboration-docs-sync.json'), 'utf8')) as {
+      docs: Record<string, { version: number; deleted: boolean }>
+    }
+    expect(state.docs[path]?.deleted).toBe(true)
+    expect(state.docs[path]?.version).toBe(2)
+  })
+})

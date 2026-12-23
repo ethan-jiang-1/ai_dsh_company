@@ -312,5 +312,11 @@ describe('BUG-856：tool/call 映射真实工具名并过滤非 ask_user_questio
     }, toolNames)
     if (askResult !== undefined) tracker.observe(askResult)
     expect(tracker.pendingOwnerQuestions).toEqual(['ask-856'])
+    // 负例留证 2026-12-23：BUG-1082 —— toolNames 在 tool/result 后必须回收且容量不超过 256。
+    expect(toolNames.size).toBe(0)
+    for (let i = 0; i < 300; i += 1) {
+      mapDutySessionEvent({ type: 'tool/call', seq: SessionSeq(10 + i), time: 10 + i, data: { callId: ToolCallId(`c-${String(i)}`), name: 'read', turn: 1, step: 1, arguments: '{}' } }, toolNames)
+    }
+    expect(toolNames.size).toBeLessThanOrEqual(256)
   })
 })

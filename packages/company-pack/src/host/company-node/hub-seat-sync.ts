@@ -21,6 +21,7 @@ export interface HubSeatSyncOptions {
 }
 
 interface HubSeatsPayload {
+  readonly ok?: unknown
   readonly seats?: unknown
 }
 
@@ -42,7 +43,7 @@ function asHubSeatRow(value: unknown): HubSeatRow | undefined {
 
 /** Returns whether the local snapshot changed. No hub / no token / no file = no-op. */
 export async function syncHubSeatSnapshot(options: HubSeatSyncOptions): Promise<{ readonly changed: boolean }> {
-  if (options.workspace === '' || options.token === '') return { changed: false }
+  if (options.workspace.trim() === '' || options.token.trim() === '') return { changed: false }
   const file = join(options.workspace, '.dsh-company', 'collaboration.json')
   const read = readFileInsideState(options.workspace, file)
   if (read.kind !== 'text') return { changed: false }
@@ -57,7 +58,9 @@ export async function syncHubSeatSnapshot(options: HubSeatSyncOptions): Promise<
   })
   if (!response.ok) throw new Error(`seat snapshot sync: Hub /seats HTTP ${String(response.status)}`)
   const payload: unknown = await response.json()
-  const rows = asHubSeatsPayload(payload)?.seats
+  const envelope = asHubSeatsPayload(payload)
+  if (envelope?.ok !== true) throw new Error('seat snapshot sync: Hub /seats response ok is not true')
+  const rows = envelope.seats
   if (!Array.isArray(rows)) throw new Error('seat snapshot sync: Hub /seats response has no seats array')
   const seats: HubSeatSnapshot[] = []
   for (const row of rows) {

@@ -72,7 +72,7 @@ describe('StartupOptionsWatch 覆盖率补钉', () => {
 
       mkdirSync(join(root, 'ghost', 'wiki'), { recursive: true })
       writeFileSync(join(root, 'ghost', 'wiki', 'index.md'), '# i\n')
-      fake.listeners.get(root)?.('wiki')
+      fake.listeners.get(root)?.('ghost')
       await settle()
       expect(syncSpy).toHaveBeenCalledTimes(1)
       expect(readStartupOptions(root).wikiCheck).toMatchObject({ ok: true, problem: null })
