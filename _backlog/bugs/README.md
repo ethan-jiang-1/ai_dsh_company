@@ -10,24 +10,15 @@
 
 | 缺陷卡 | 严重级 | 状态 | 一句话 |
 |---|---|---|---|
-| [BUG-1066](BUG-1066-prd-check-level4-heading-swallows-sibling-section.md) | P1 | 调查中 | prd-check.ts 放宽 REQ-### 为 #{2,4} 后未同步放宽… |
-| [BUG-1067](BUG-1067-pending-sources-drops-frontmatter-status.md) | P1 | 调查中 | pending-sources.ts 迁至 scanDocumentDetai… |
-| [BUG-1068](BUG-1068-parse-meta-yaml-scalar-truncates-hash-and-blanks-quoted.md) | P1 | 调查中 | deliverables-catalog.ts parseMeta 改用有损 … |
-| [BUG-1069](BUG-1069-duty-needs-owner-text-comma-negation-false-negative.md) | P1 | 调查中 | dutyNeedsOwnerText 仍将同句逗号分隔的「否定 + 需要本人批… |
 | [BUG-1070](BUG-1070-cultivation-board-scope-key-aba-race-and-colon-collision.md) | P1 | 调查中 | useCultivationBoard 防连击锁使用可复用字符串 scopeK… |
 | [BUG-1071](BUG-1071-tracked-secrets-skips-single-nul-and-odd-utf16be.md) | P1 | 调查中 | tracked-secrets 仍静默跳过含单字节 NUL 的 UTF-8 与… |
-| [BUG-1073](BUG-1073-markdown-shape-core-frontmatter-accepts-arbitrary-prose.md) | P1 | 调查中 | markdown-shape-core.ts frontmatterEndOf… |
-| [BUG-1074](BUG-1074-yaml-scalar-unescape-corrupts-unicode-hex-nul.md) | P1 | 调查中 | yaml-scalar.ts unescapeQuotedScalar 静默将… |
-| [BUG-1075](BUG-1075-text-clip-infinity-returns-empty-string.md) | P1 | 调查中 | shared/text.ts clip(text, Infinity) 回归返… |
 | [BUG-1083](BUG-1083-host-observability-redact-gaps-and-recent-nan.md) | P1 | 调查中 | host-observability.ts redactLogText 漏脱敏… |
 | [BUG-1100](BUG-1100-company-stream-drops-history-hasmore.md) | P1 | 调查中 | company-stream.ts 丢弃 history 帧 hasMore … |
 | [BUG-1101](BUG-1101-cultivation-context-picker-cross-workspace-stale-error.md) | P1 | 调查中 | CultivationContextPicker 切盘失败时残留上一工作区成品… |
-| [BUG-1102](BUG-1102-cultivation-actions-double-colon-and-arg-smuggling.md) | P1 | 调查中 | cultivation-actions.ts validateContextT… |
 | [BUG-1103](BUG-1103-cultivation-compose-picksession-unhandled-rejection-deadlock.md) | P1 | 调查中 | CultivationCompose pickSession 漏 try/ca… |
 | [BUG-1104](BUG-1104-picker-store-seat-controller-load-unhandled-rejection.md) | P1 | 调查中 | CuratedPresetSeatController.load 未捕获 re… |
 | [BUG-1105](BUG-1105-client-index-identity-viewer-seats-cross-workspace-bleed.md) | P1 | 调查中 | registerSidebarIdentity 切盘在途期间未重置 ident… |
 | [BUG-1106](BUG-1106-company-guide-drops-corrupt-catalog-error.md) | P1 | 调查中 | CompanyGuideHub 静默吞掉损坏 deliverables-ind… |
-| [BUG-1110](BUG-1110-company-identity-unanchored-frontmatter-closing-fence.md) | P1 | 调查中 | parseCompanyIdentity frontmatter 闭合 ---… |
 | [BUG-1111](BUG-1111-repo-closed-git-errors-fail-open-four-gates-green.md) | P0 | 调查中 | repo-closed.ts safeGitlinks 与 runCheckI… |
 | [BUG-1112](BUG-1112-security-scan-ignores-exit-code-and-loose-manifest.md) | P0 | 调查中 | security-scan.ts 无视 realRest 退出码且 MANIF… |
 | [BUG-1113](BUG-1113-company-root-carriers-strip-comments-erases-live-code.md) | P0 | 调查中 | company-root-carriers.ts 字符串内 /*…*/ 经正则… |

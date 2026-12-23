@@ -1,11 +1,20 @@
 # fixed_bugs/ · 已修复缺陷卡（L0 热池）
 
-从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 228 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
+从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 237 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
 
 ## L0 热池清单（按编号倒序）
 
 | BUG | 状态 | opened | 标题 |
 |---|---|---|---|
+| [BUG-1110](BUG-1110-company-identity-unanchored-frontmatter-closing-fence.md) | 已修 | 2026-12-23 | BUG-1110：parseCompanyIdentity frontmatter 闭合 --- 未锚定行尾，放行损坏围栏 ---corrupt |
+| [BUG-1102](BUG-1102-cultivation-actions-double-colon-and-arg-smuggling.md) | 已修 | 2026-12-23 | BUG-1102：cultivation-actions.ts validateContextToken 未禁 :: 且 verify/revoke/dutyCorrect 漏校参数 |
+| [BUG-1075](BUG-1075-text-clip-infinity-returns-empty-string.md) | 已修 | 2026-12-23 | BUG-1075：shared/text.ts clip(text, Infinity) 回归返回空字符串而非原串 |
+| [BUG-1074](BUG-1074-yaml-scalar-unescape-corrupts-unicode-hex-nul.md) | 已修 | 2026-12-23 | BUG-1074：yaml-scalar.ts unescapeQuotedScalar 静默将 \uXXXX / \xXX / \0 剥除反斜杠且 problem 为 null |
+| [BUG-1073](BUG-1073-markdown-shape-core-frontmatter-accepts-arbitrary-prose.md) | 已修 | 2026-12-23 | BUG-1073：markdown-shape-core.ts frontmatterEndOffset 放宽后将 --- 之间任意多段散文判为 frontmatter |
+| [BUG-1069](BUG-1069-duty-needs-owner-text-comma-negation-false-negative.md) | 已修 | 2026-12-23 | BUG-1069：dutyNeedsOwnerText 仍将同句逗号分隔的「否定 + 需要本人批准」整句跳过导致漏报 |
+| [BUG-1068](BUG-1068-parse-meta-yaml-scalar-truncates-hash-and-blanks-quoted.md) | 已修 | 2026-12-23 | BUG-1068：deliverables-catalog.ts parseMeta 改用有损 yamlScalar 导致截断 # 与清空带尾随文本的引号值 |
+| [BUG-1067](BUG-1067-pending-sources-drops-frontmatter-status.md) | 已修 | 2026-12-23 | BUG-1067：pending-sources.ts 迁至 scanDocumentDetailed(...).structural 后静默丢弃 frontmatter 中的 pending-sources |
+| [BUG-1066](BUG-1066-prd-check-level4-heading-swallows-sibling-section.md) | 已修 | 2026-12-23 | BUG-1066：prd-check.ts 放宽 REQ-### 为 #{2,4} 后未同步放宽块终止正则 #{1,3} 导致吞节 |
 | [BUG-1109](BUG-1109-subagent-chat-title-ignores-parent-and-cold-catalog.md) | 已修 | 2026-12-23 | BUG-1109：subagentChatTitleFromSnapshot 忽略 ?parent= 参数、跨父遍历且跳过冷父会话 catalog |
 | [BUG-1108](BUG-1108-client-tasks-and-contextual-actions-null-payload-crash.md) | 已修 | 2026-12-23 | BUG-1108：TasksAction 与 AssistantCultivateAction 对远程载荷缺 isRecord/数组守卫导致 TypeError 崩溃 |
 | [BUG-1107](BUG-1107-client-four-cold-prototype-chain-misses.md) | 已修 | 2026-12-23 | BUG-1107：客户端 4 处冷路径原型链漏网（context-wiring / roles / DelegationCard / title-state） |
