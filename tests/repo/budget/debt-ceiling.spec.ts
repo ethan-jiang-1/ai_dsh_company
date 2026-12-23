@@ -33,13 +33,13 @@ const STATIC_AUDIT_CEILINGS = {
   srcRecordUnknown: 57,
   testAsNever: 470,
   testAsUnknownAs: 156,
-  frozenHeaderReadAllowlist: 13,
-  clientRawSlotRegisterAllowlist: 34,
+  frozenHeaderReadAllowlist: 0,
+  clientRawSlotRegisterAllowlist: 0,
   clientTopLevelCollectionAllowlist: 3,
 } as const
 /** 清单型 metric：数组长度上限（host 裸 fs 白名单按条登记）。 */
 const STATIC_AUDIT_LIST_CEILINGS = {
-  hostDirectFsAllowlist: 31,
+  hostDirectFsAllowlist: 3,
 } as const
 const UNKNOWN_CAST_CEILING = 220
 const COVERAGE_EXEMPTION_CEILING = 4

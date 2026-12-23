@@ -8,7 +8,6 @@
  * 追溯/退役词/计数（五层全链）。
  */
 import type { Context } from '@deepseek-ai/cordis'
-import { readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { listContentSubdirs } from './delivery-command.ts'
 import { checkRequirements, isLayer, metaListField, metaScalarField, REQ_DOCS, type MotionDoc } from '../../lib/docs/requirements-check.ts'
@@ -19,7 +18,7 @@ import { registerLocalizedCommand } from './localized-command.ts'
 import type { CompanyLanguageState } from '../language/company-language.ts'
 import { resolveCommandWorkspaceOrError, type CommandAgent } from './command-workspace.ts'
 import { contentMemberFile, isSafeContentId } from './content-id.ts'
-import { isPlainFileInside, readFileInsideState } from '../fs/safe-file.ts'
+import { isPlainFileInside, readBundledFileIfRegular, readFileInsideState, readHostTextStrict } from '../fs/safe-file.ts'
 import { ensureCompanyRoot } from '../run-bundle/company-root.ts'
 import { resolveDeliverablePath } from './deliverable-path.ts'
 
@@ -109,7 +108,7 @@ function deliveryReminderFiles(contentDir: string | undefined, mode: string): st
   const rulesPath = contentMemberFile(contentDir, 'delivery-modes', mode, 'delivery-rules.json')
   if (rulesPath === null) return fallback[mode] ?? []
   try {
-    const rules = JSON.parse(readFileSync(rulesPath, 'utf8')) as {
+    const rules = JSON.parse(readHostTextStrict(rulesPath)) as {
       v1Reminder?: unknown
       documents?: Record<string, { file?: unknown }>
     }
@@ -225,13 +224,7 @@ export function buildReqCheckOptions(
   }
 }
 
-const readIfExists = (path: string): string | undefined => {
-  try {
-    return statSync(path).isFile() ? readFileSync(path, 'utf8') : undefined
-  } catch {
-    return undefined
-  }
-}
+const readIfExists = (path: string): string | undefined => readBundledFileIfRegular(path)
 
 /** 注册 `/req` 命令。 */
 export function registerReqCommand(ctx: Context, options: ReqCommandOptions): void {

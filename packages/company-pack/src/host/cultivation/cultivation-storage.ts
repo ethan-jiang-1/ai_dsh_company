@@ -14,25 +14,26 @@
  *
  * keyless 判据 = `tests/host/cultivation/cultivation-maintenance.spec.ts` 与 `revoke-journal.spec.ts`（命令行为经 `CultivationStorage` 观察同一面）。
  */
-import { plainDirectoryProblem } from '../fs/safe-file.ts'
+import {
+  copyHostFile,
+  ensureHostDir,
+  listDirectoryEntries,
+  listDirectoryNames,
+  lstatEntry,
+  pathExists,
+  plainDirectoryProblem,
+  publishFileExclusive,
+  readHostTextStrict,
+  removeEmptyDir,
+  removeHostPath,
+  renameHostPath,
+  unlinkHostPath,
+  writeFileExclusive,
+  type HostDirEntry,
+  type HostEntryStat,
+} from '../fs/safe-file.ts'
 import { assertCompanyWritesAllowed } from '../run-bundle/write-gate.ts'
 import { ensureCompanyDir } from '../run-bundle/company-root.ts'
-import {
-  constants,
-  copyFileSync,
-  existsSync,
-  linkSync,
-  lstatSync,
-  mkdirSync,
-  readFileSync,
-  readdirSync,
-  renameSync,
-  rmSync,
-  rmdirSync,
-  unlinkSync,
-  writeFileSync,
-} from 'node:fs'
-import type { Dirent } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { dirname, isAbsolute, join, relative, sep, win32 } from 'node:path'
 import {
@@ -83,13 +84,8 @@ export class UnsafeCultivationPathError extends Error {
 }
 
 /** Return null only when a path component is absent; propagate other filesystem failures. */
-function lstatOrNull(path: string): NonNullable<ReturnType<typeof lstatSync>> | null {
-  try {
-    return lstatSync(path)
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null
-    throw error
-  }
+function lstatOrNull(path: string): HostEntryStat | null {
+  return lstatEntry(path, { propagateErrors: true })
 }
 
 /** Require a real directory at this app-owned path component; never accept a symlink. */
@@ -107,7 +103,7 @@ function ensureDirectory(path: string): void {
   assertCompanyResidency(path)
   let info = lstatOrNull(path)
   if (info === null) {
-    mkdirSync(path, { recursive: true })
+    ensureHostDir(path, { recursive: true })
     info = lstatOrNull(path)
   }
   if (info === null || info.isSymbolicLink() || !info.isDirectory()) throw new UnsafeCultivationPathError(path)
@@ -118,7 +114,7 @@ function ensureMethodRoot(root: string): void {
   assertCompanyResidency(root)
   let info = lstatOrNull(root)
   if (info === null) {
-    mkdirSync(root, { recursive: true })
+    ensureHostDir(root, { recursive: true })
     info = lstatOrNull(root)
   }
   if (info === null || info.isSymbolicLink() || !info.isDirectory()) throw new UnsafeCultivationPathError(root)
@@ -153,27 +149,27 @@ export function migrateLegacyMethodLayers(
   const result = { copied: [] as string[], conflicts: [] as string[], invalid: [] as string[], warnings: [] as string[], skipped: false }
   // BUG-1091：迁移入口遵守全局写闸，写闸封锁时零副作用抛错。
   assertCompanyWritesAllowed()
-  if (existsSync(join(methodRoot, METHOD_MIGRATION_MARKER))) return { ...result, skipped: true }
+  if (pathExists(join(methodRoot, METHOD_MIGRATION_MARKER))) return { ...result, skipped: true }
   ensureMethodRoot(methodRoot)
   const profilesDir = join(dshHome, 'profiles')
-  let profiles: Dirent[] = []
+  let profiles: readonly HostDirEntry[] = []
   try {
-    profiles = readdirSync(profilesDir, { withFileTypes: true })
+    profiles = listDirectoryEntries(profilesDir)
   } catch { /* intentional-fallback: 没有 profiles 目录即无旧方法 */ }
   for (const profile of profiles.filter(entry => entry.isDirectory()).sort((a, b) => a.name.localeCompare(b.name))) {
     const legacyRoot = join(profilesDir, profile.name, 'company-cultivation')
-    let roles: Dirent[] = []
+    let roles: readonly HostDirEntry[] = []
     try {
-      roles = readdirSync(legacyRoot, { withFileTypes: true })
+      roles = listDirectoryEntries(legacyRoot)
     } catch { continue }
     for (const role of roles.filter(entry => entry.isDirectory() && ROSTER.has(entry.name))) {
       const roleRoot = join(legacyRoot, role.name)
       // BUG-708：旧目录任一层是 symlink 都不得跟随写出方法根之外。
       const roleInfo = lstatOrNull(roleRoot)
       if (roleInfo === null || roleInfo.isSymbolicLink() || !roleInfo.isDirectory()) continue
-      let slugs: Dirent[] = []
+      let slugs: readonly HostDirEntry[] = []
       try {
-        slugs = readdirSync(roleRoot, { withFileTypes: true })
+        slugs = listDirectoryEntries(roleRoot)
       } catch { continue }
       for (const slug of slugs.filter(entry => entry.isDirectory())) {
         const slugDir = join(roleRoot, slug.name)
@@ -203,14 +199,14 @@ export function migrateLegacyMethodLayers(
           result.warnings.push(`${role.name}/${slug.name}${MIGRATION_SYMLINK_REJECTED}`)
           continue
         }
-        const text = readFileSync(source, 'utf8')
+        const text = readHostTextStrict(source)
         if (!SLUG_RE.test(slug.name)) {
           // 旧格式允许自由目录名；目标域有 slug 约束。非法项不进方法根（否则可见但删不掉），
           // 落到 `.legacy-invalid/<profile>/` 作证据，并在迁移结果里点名（BUG-093）。
           const quarantine = join(methodRoot, role.name, '.legacy-invalid', profile.name, `${slug.name}.md`)
           try {
-            mkdirSync(dirname(quarantine), { recursive: true })
-            copyFileSync(source, quarantine, constants.COPYFILE_EXCL)
+            ensureHostDir(dirname(quarantine), { recursive: true })
+            copyHostFile(source, quarantine, { noClobber: true })
           } catch (error) {
             if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
           }
@@ -220,19 +216,19 @@ export function migrateLegacyMethodLayers(
         }
         const dest = join(destDir, 'SKILL.md')
         try {
-          mkdirSync(destDir, { recursive: true })
+          ensureHostDir(destDir, { recursive: true })
           try {
-            copyFileSync(source, dest, constants.COPYFILE_EXCL)
+            copyHostFile(source, dest, { noClobber: true })
             result.copied.push(`${role.name}/${slug.name}`)
             continue
           } catch (error) {
             if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
           }
-          if (readFileSync(dest, 'utf8') === text) continue
+          if (readHostTextStrict(dest) === text) continue
           const conflict = join(methodRoot, role.name, '.legacy', profile.name, `${slug.name}.md`)
-          mkdirSync(dirname(conflict), { recursive: true })
+          ensureHostDir(dirname(conflict), { recursive: true })
           try {
-            copyFileSync(source, conflict, constants.COPYFILE_EXCL)
+            copyHostFile(source, conflict, { noClobber: true })
           } catch (error) {
             if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
           }
@@ -244,13 +240,13 @@ export function migrateLegacyMethodLayers(
     }
   }
   try {
-    writeFileSync(join(methodRoot, METHOD_MIGRATION_MARKER), `${JSON.stringify({
+    writeFileExclusive(join(methodRoot, METHOD_MIGRATION_MARKER), `${JSON.stringify({
       version: 1,
       migratedAt: now.toISOString(),
       copied: result.copied.length,
       conflicts: result.conflicts.length,
       invalid: result.invalid.length,
-    })}\n`, { flag: 'wx' })
+    })}\n`)
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'EEXIST') result.warnings.push(`写迁移 marker 失败：${(error as Error).message}`)
   }
@@ -263,13 +259,13 @@ function writeNewFile(path: string, text: string): void {
   assertCompanyWritesAllowed()
   const temporary = `${path}.${randomUUID()}.tmp`
   try {
-    writeFileSync(temporary, text, { flag: 'wx' })
-    linkSync(temporary, path)
+    writeFileExclusive(temporary, text)
+    publishFileExclusive(temporary, path)
   } catch (error) {
-    try { unlinkSync(temporary) } catch { /* intentional-fallback: temporary not created or link already moved */ }
+    try { unlinkHostPath(temporary) } catch { /* intentional-fallback: temporary not created or link already moved */ }
     throw error
   }
-  try { unlinkSync(temporary) } catch { /* intentional-fallback: new hard link published; stale temporary is harmless */ }
+  try { unlinkHostPath(temporary) } catch { /* intentional-fallback: new hard link published; stale temporary is harmless */ }
 }
 
 function recordPath(recordsDir: string, id: string): string | null {
@@ -293,7 +289,7 @@ function recordsDirectoryState(recordsDir: string): 'missing' | 'ready' {
 function ensureRecordsDirectory(recordsDir: string): void {
   assertCompanyResidency(recordsDir)
   const cultivationDir = dirname(recordsDir)
-  if (lstatOrNull(cultivationDir) === null) mkdirSync(cultivationDir, { recursive: true })
+  if (lstatOrNull(cultivationDir) === null) ensureHostDir(cultivationDir, { recursive: true })
   ensureDirectory(cultivationDir)
   ensureDirectory(recordsDir)
 }
@@ -318,10 +314,10 @@ function recordFileOf(recordsDir: string, id: string): string | null {
 
 function readRecordsFrom(dir: string, seen: Set<string>, records: CultivationRecord[]): { broken: number; unreadable: boolean } {
   let broken = 0
-  let names: string[]
+  let names: readonly string[]
   // BUG-947：区分 ENOENT（空）与 EACCES/其他读取异常，避免 chmod 000 被伪装成 reachable=true 零记录击穿 BUG-090。
   try {
-    names = readdirSync(dir).filter(n => n.endsWith('.md')).sort().reverse()
+    names = listDirectoryNames(dir).filter(n => n.endsWith('.md')).sort().reverse()
   } catch (error) {
     const code = (error as NodeJS.ErrnoException).code
     if (code === 'ENOENT') return { broken: 0, unreadable: false }
@@ -334,7 +330,7 @@ function readRecordsFrom(dir: string, seen: Set<string>, records: CultivationRec
     const info = lstatOrNull(path)
     if (info === null || info.isSymbolicLink() || !info.isFile()) { broken++; continue }
     let text: string
-    try { text = readFileSync(path, 'utf8') } catch { broken++; continue }
+    try { text = readHostTextStrict(path) } catch { broken++; continue }
     const record = parseRecord(id, text)
     if (record === null) { broken++; continue }
     seen.add(id)
@@ -413,18 +409,18 @@ function updateRecordFile(recordsDir: string, id: string, updates: Readonly<Reco
   if (recordsDirectoryState(recordsDir) !== 'ready') throw new Error(`记录目录不可达：${recordsDir}`)
   assertCompanyResidency(recordsDir, true)
   // recordFileOf 已保证目标是普通文件；这里不再重复 lstat（也避免同一文案写两份）。
-  const text = readFileSync(path, 'utf8')
+  const text = readHostTextStrict(path)
   if (expectedText !== undefined && text !== expectedText) return false
   const next = applyRecordUpdates(text, updates)
   if (next === null) throw new Error(`记录 ${path} 没有 frontmatter，无法改写`)
   // CAS：读后到 rename 前若被外部改过，放弃本次写，调用方提示重试。
-  if (readFileSync(path, 'utf8') !== text) return false
+  if (readHostTextStrict(path) !== text) return false
   const temporary = join(dirname(path), `.${id}.${randomUUID()}.tmp`)
   try {
-    writeFileSync(temporary, next, { flag: 'wx' })
-    renameSync(temporary, path)
+    writeFileExclusive(temporary, next)
+    renameHostPath(temporary, path)
   } catch (error) {
-    try { unlinkSync(temporary) } catch { /* intentional-fallback: not created, already renamed, or cleanup denied */ }
+    try { unlinkHostPath(temporary) } catch { /* intentional-fallback: not created, already renamed, or cleanup denied */ }
     throw error
   }
   return true
@@ -441,11 +437,11 @@ function restoreRecordFile(recordsDir: string, id: string, text: string): boolea
   if (info === null || info.isSymbolicLink() || !info.isFile()) return false
   const temporary = join(dirname(path), `.${id}.${randomUUID()}.restore.tmp`)
   try {
-    writeFileSync(temporary, text, { flag: 'wx' })
-    renameSync(temporary, path)
+    writeFileExclusive(temporary, text)
+    renameHostPath(temporary, path)
     return true
   } catch {
-    try { unlinkSync(temporary) } catch { /* intentional-fallback: temporary cleanup failure */ }
+    try { unlinkHostPath(temporary) } catch { /* intentional-fallback: temporary cleanup failure */ }
     return false
   }
 }
@@ -462,11 +458,11 @@ function archiveRecordFile(recordsDir: string, archiveDir: string, id: string): 
   if (info === null || info.isSymbolicLink() || !info.isFile()) return false
   assertCompanyResidency(archiveDir, true)
   const archiveInfo = lstatOrNull(archiveDir)
-  if (archiveInfo === null) mkdirSync(archiveDir, { recursive: true })
+  if (archiveInfo === null) ensureHostDir(archiveDir, { recursive: true })
   else if (archiveInfo.isSymbolicLink() || !archiveInfo.isDirectory()) throw new UnsafeCultivationPathError(archiveDir)
   const target = join(archiveDir, `${id}.md`)
   if (lstatOrNull(target) !== null) return false
-  renameSync(path, target)
+  renameHostPath(path, target)
   return true
 }
 
@@ -481,7 +477,7 @@ function listMethodSlugs(root: string, role: string): string[] {
   if (roleInfo === null) return []
   if (roleInfo.isSymbolicLink() || !roleInfo.isDirectory()) throw new UnsafeCultivationPathError(roleDir)
   const slugs: string[] = []
-  for (const entry of readdirSync(roleDir, { withFileTypes: true })) {
+  for (const entry of listDirectoryEntries(roleDir)) {
     // 方法发现面与 revoke/read 的目标域一致：非法目录名不进列表，避免「看得见但删不掉」（BUG-093）。
     if (!entry.isDirectory() || !SLUG_RE.test(entry.name)) continue
     const file = join(roleDir, entry.name, 'SKILL.md')
@@ -501,7 +497,7 @@ function purgeArchiveFiles(archiveDir: string, cutoff: number): { removed: numbe
   if (info.isSymbolicLink() || !info.isDirectory()) throw new UnsafeCultivationPathError(archiveDir)
   let removed = 0
   let failed = 0
-  for (const name of readdirSync(archiveDir).filter(entry => entry.endsWith('.md'))) {
+  for (const name of listDirectoryNames(archiveDir).filter(entry => entry.endsWith('.md'))) {
     const id = name.replace(/\.md$/, '')
     const stamp = recordStampOf(id)
     if (stamp === null || stamp >= cutoff) continue
@@ -510,10 +506,10 @@ function purgeArchiveFiles(archiveDir: string, cutoff: number): { removed: numbe
     if (file === null || file.isSymbolicLink() || !file.isFile()) { failed += 1; continue }
     // BUG-711：不删唯一引用——归档里仍生效（adopted 且未撤回）的记录保留，交回 check/revoke。
     try {
-      const archived = parseRecord(id, readFileSync(path, 'utf8'))
+      const archived = parseRecord(id, readHostTextStrict(path))
       if (archived !== null && archived.status === 'adopted' && archived.revokedAt === undefined) { failed += 1; continue }
     } catch { failed += 1; continue }
-    try { unlinkSync(path); removed += 1 } catch { failed += 1 }
+    try { unlinkHostPath(path); removed += 1 } catch { failed += 1 }
   }
   return { removed, failed }
 }
@@ -545,7 +541,7 @@ function readMethodFile(root: string, role: string, slug: string): string | null
   const file = join(methodDir, 'SKILL.md')
   const fileInfo = lstatOrNull(file)
   if (fileInfo === null || fileInfo.isSymbolicLink() || !fileInfo.isFile()) return null
-  return readFileSync(file, 'utf8')
+  return readHostTextStrict(file)
 }
 
 /** Write a record without replacing a colliding filename. */
@@ -635,13 +631,13 @@ export const nodeCultivationStorage: CultivationStorage = {
     assertCompanyResidency(path, false)
     const info = lstatOrNull(path)
     if (info === null || info.isSymbolicLink() || !info.isFile()) return false
-    unlinkSync(path)
+    unlinkHostPath(path)
     return true
   },
   readRecord(recordsDir, id) {
     if (recordsDirectoryState(recordsDir) !== 'ready') return null
     const path = recordFileOf(recordsDir, id)
-    return path === null ? null : { text: readFileSync(path, 'utf8') }
+    return path === null ? null : { text: readHostTextStrict(path) }
   },
   updateRecord: updateRecordFile,
   restoreRecord: restoreRecordFile,
@@ -656,7 +652,7 @@ export const nodeCultivationStorage: CultivationStorage = {
     ensureDirectory(roleDir)
     const methodDir = join(roleDir, slug)
     try {
-      mkdirSync(methodDir)
+      ensureHostDir(methodDir)
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === 'EEXIST') return false
       throw error
@@ -665,7 +661,7 @@ export const nodeCultivationStorage: CultivationStorage = {
       writeNewFile(join(methodDir, 'SKILL.md'), text)
       return true
     } catch (error) {
-      try { rmdirSync(methodDir) } catch { /* intentional-fallback: remove only empty directory created above */ }
+      try { removeEmptyDir(methodDir) } catch { /* intentional-fallback: remove only empty directory created above */ }
       throw error
     }
   },
@@ -675,7 +671,7 @@ export const nodeCultivationStorage: CultivationStorage = {
     assertCompanyWritesAllowed()
     const methodDir = resolveMethodDir(root, role, slug)
     if (methodDir === null) return null
-    rmSync(methodDir, { recursive: true })
+    removeHostPath(methodDir, { recursive: true })
     return methodDir
   },
 }

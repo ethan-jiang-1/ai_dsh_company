@@ -8,9 +8,8 @@
  * 只读路径；不创建目录、不读写文件。
  */
 import { isRelativeEscape } from '../../lib/shared/path-sanitize.ts'
-import { lstatSync } from 'node:fs'
 import { isAbsolute, join, relative } from 'node:path'
-import { isInside } from '../fs/safe-file.ts'
+import { isInside, lstatEntry } from '../fs/safe-file.ts'
 import { ensureCompanyRoot } from '../run-bundle/company-root.ts'
 
 /** deliverables 目录名：字母/数字开头，允许 `._-`；拒绝 `.`/`..` 与路径分隔符。 */
@@ -51,11 +50,11 @@ export function resolveDeliverablePath(
     return { ok: false, text: text(`非法 deliverables 目录名「${slug}」：越出 deliverables 根`, `Invalid deliverables directory "${slug}": it escapes the deliverables root`) }
   }
   // 交付物目录本身是 symlink / 真实目标在 company root 外 → 不读（BUG-113）。
-  try {
-    const info = lstatSync(root)
+  const info = lstatEntry(root)
+  if (info !== null) {
     if (info.isSymbolicLink()) return { ok: false, text: text(`交付物目录是 symlink，拒绝读取：.dsh-company/deliverables/${slug}`, `The deliverable directory is a symlink; refusing to read: .dsh-company/deliverables/${slug}`) }
     if (!info.isDirectory()) return { ok: false, text: text(`交付物目录不是目录：.dsh-company/deliverables/${slug}`, `The deliverable path is not a directory: .dsh-company/deliverables/${slug}`) }
     if (!isInside(companyRoot, root)) return { ok: false, text: text(`交付物目录真实路径越出 company root：.dsh-company/deliverables/${slug}`, `The deliverable directory resolves outside the company root: .dsh-company/deliverables/${slug}`) }
-  } catch { /* intentional-fallback: 目录缺失交给命令报缺文档 */ }
+  }
   return { ok: true, root, dir }
 }

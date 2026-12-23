@@ -9,8 +9,7 @@
  *
  * 这是纯解析；落点校验/登记/初始化由调用方做。
  */
-import { existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
-import { randomUUID } from 'node:crypto'
+import { pathExists, readHostTextStrict, writeHostAtomic } from '../fs/safe-file.ts'
 import { join, resolve } from 'node:path'
 import { expandHomePath } from '@deepseek-ai/dsh-home-paths'
 import { canonicalPath } from '../run-bundle/paths.ts'
@@ -61,8 +60,8 @@ export function readSavedWorkspace(
   options: { readonly path?: string; readonly exists?: (path: string) => boolean; readonly readFile?: (path: string) => string } = {},
 ): { readonly workspace?: string; readonly path: string; readonly problem?: 'corrupt' } {
   const path = options.path ?? settingsPath(dshHome)
-  const exists = options.exists ?? existsSync
-  const read = options.readFile ?? ((file: string) => readFileSync(file, 'utf8'))
+  const exists = options.exists ?? pathExists
+  const read = options.readFile ?? readHostTextStrict
   if (!exists(path)) return { path }
   try {
     const parsed: unknown = JSON.parse(read(path))
@@ -84,21 +83,13 @@ export function writeSavedWorkspace(dshHome: string, workspace: string): Company
     updatedAt: new Date().toISOString(),
   }
   const path = settingsPath(dshHome)
-  mkdirSync(join(dshHome, 'company'), { recursive: true })
   // 同目录 temp + rename：崩溃/半写不会把「最近 workspace」截断成坏 JSON（BUG-111）。
-  const temporary = `${path}.${String(process.pid)}.${randomUUID()}.tmp`
-  try {
-    writeFileSync(temporary, `${JSON.stringify(settings, null, 2)}\n`, { flag: 'wx' })
-    renameSync(temporary, path)
-  } catch (error) {
-    try { unlinkSync(temporary) } catch { /* intentional-fallback: 未创建或已 rename */ }
-    throw error
-  }
+  writeHostAtomic(path, `${JSON.stringify(settings, null, 2)}\n`, { ensureParentDir: true })
   return settings
 }
 
 function cwdIsUsable(cwd: string, dshHome: string): boolean {
-  if (!existsSync(cwd)) return false
+  if (!pathExists(cwd)) return false
   const check = validateCompanyHome(dshHome, cwd)
   if (!check.ok) return false
   // 根 / OS home / 系统临时根（含 /tmp 与 /private/tmp 真身）都不是项目；其子目录可以。
@@ -117,7 +108,7 @@ export function resolveWorkspace(options: ResolveWorkspaceOptions): WorkspaceRes
     const resolved = resolve(expandHomePath(envValue.trim()))
     const check = validateCompanyHome(dshHome, resolved)
     if (!check.ok) return { source: 'env', error: `DSH_COMPANY_HOME 无效：${check.error}` }
-    if (!existsSync(resolved)) {
+    if (!pathExists(resolved)) {
       return { source: 'env', error: `DSH_COMPANY_HOME 指向的目录不存在：${resolved}` }
     }
     return { workspace: canonicalPath(resolved), source: 'env' }
@@ -135,7 +126,7 @@ export function resolveWorkspace(options: ResolveWorkspaceOptions): WorkspaceRes
   })
   if (saved.workspace !== undefined) {
     const check = validateCompanyHome(dshHome, saved.workspace)
-    if (check.ok && existsSync(saved.workspace)) {
+    if (check.ok && pathExists(saved.workspace)) {
       return { workspace: canonicalPath(saved.workspace), source: 'saved', savedPath: saved.path }
     }
   }

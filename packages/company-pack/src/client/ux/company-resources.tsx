@@ -40,6 +40,7 @@ import {
 } from '../contract/resource-addresses.ts'
 import { COMPANY_NS, type CompanyKey, type CompanyT } from '../locales.ts'
 import { roleText } from '../roles.ts'
+import { registerCompanySlotEntry, type CompanySlotRegistryLike } from '../contract/company-slot-register.ts'
 import { cx } from '../contract/cx.ts'
 import primitivesCss from '../contract/primitives.module.css'
 import tabIconsCss from '../contract/tab-icons.module.css'
@@ -1506,11 +1507,11 @@ export function registerCompanyResources(ctx: ClientContext, deps: CompanyResour
       },
     }), 'company-pack: company-role tab type')
 
+    const slotRegistry = scoped.slots as CompanySlotRegistryLike
     scoped.slots.inject('sidebar.right.pane.tab', () => [
-      scoped.slots.register({
+      registerCompanySlotEntry(slotRegistry, {
         name: 'sidebar.right.pane.tab',
         key: MOTION_TAB_ID,
-        locale: COMPANY_NS,
         inject: (): MotionDossierInjected => ({
           openFinal: deps.openFinal,
           openCultivation: deps.openCultivation,
@@ -1520,10 +1521,9 @@ export function registerCompanyResources(ctx: ClientContext, deps: CompanyResour
           ...(deps.requestRevision === undefined ? {} : { requestRevision: deps.requestRevision }),
         }),
       }, MotionDossierTab),
-      scoped.slots.register({
+      registerCompanySlotEntry(slotRegistry, {
         name: 'sidebar.right.pane.tab',
         key: ROLE_TAB_ID,
-        locale: COMPANY_NS,
         inject: (): RoleProfileInjected => ({
           startRoleSession: deps.startRoleSession,
           openCultivation: (roleId?: RoleId) => { deps.openCultivation(roleId === undefined ? undefined : { roleId }) },
@@ -1534,8 +1534,8 @@ export function registerCompanyResources(ctx: ClientContext, deps: CompanyResour
     ])
 
     scoped.slots.inject('sidebar.right.pane.tab.title', () => [
-      scoped.slots.register({ name: 'sidebar.right.pane.tab.title', key: MOTION_TAB_ID, locale: COMPANY_NS }, MotionTabTitle),
-      scoped.slots.register({ name: 'sidebar.right.pane.tab.title', key: ROLE_TAB_ID, locale: COMPANY_NS }, RoleTabTitle),
+      registerCompanySlotEntry(slotRegistry, { name: 'sidebar.right.pane.tab.title', key: MOTION_TAB_ID }, MotionTabTitle),
+      registerCompanySlotEntry(slotRegistry, { name: 'sidebar.right.pane.tab.title', key: ROLE_TAB_ID }, RoleTabTitle),
     ])
   })
 }

@@ -32,8 +32,8 @@ import { registerLocalizedCommand } from '../commands/localized-command.ts'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 // 纯类型导入：ctx.commands 的 Context 增强（服务本体由 base bundle 挂载，vendor patch 钉行）。
 import type {} from '@deepseek-ai/dsh-commands'
-import { lstatSync } from 'node:fs'
 import { isAbsolute, join, relative } from 'node:path'
+import { lstatEntry } from '../fs/safe-file.ts'
 import {
   contextSummaryPair,
   decodeContextToken,
@@ -107,6 +107,7 @@ import {
 import { deriveRoleInterfaceCardFromRecords, renderRoleInterfaceCard } from '../../lib/company/role-interface-card.ts'
 import { isRoleId } from '../../lib/shared/role-copy.ts'
 import { RUN_BUNDLE_DIR, RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
+import { rawSessionHeaderCwd, sessionHeaderAgentPreset } from '../../lib/shared/session-header.ts'
 
 /** bundle patch 行注入的 host config（cordis.patch.yml `company-client` 行）。 */
 /** 重复文案的唯一家（R2 CJK 棘轮：同一句只留一个字面量）。 */
@@ -156,7 +157,7 @@ interface WorkingDirectoryLike {
 }
 
 async function resolveAgentCwd(ctx: Context, agent: AgentLike | undefined, signal?: AbortSignal): Promise<string | undefined> {
-  const headerCwd = agent?.session?.header?.cwd
+  const headerCwd = rawSessionHeaderCwd(agent?.session)
   const serviceOf = (target: Context | undefined): WorkingDirectoryLike | undefined => {
     if (target === undefined) return undefined
     try {
@@ -213,11 +214,12 @@ function sandboxPolicyOf(ctx: Context, agent: unknown): unknown {
 async function resolveSessionFace(ctx: Context, agent: AgentLike | undefined, signal?: AbortSignal): Promise<SessionFace | null> {
   const header = agent?.session?.header
   const liveRole = agent?.ctx !== undefined ? composedPresetOf(agent.ctx) : undefined
-  const role = liveRole ?? header?.agentPreset
+  const role = liveRole ?? sessionHeaderAgentPreset(agent?.session)
   if (typeof role !== 'string' || role === '' || !ROSTER.has(role)) return null
   const cwd = await resolveAgentCwd(ctx, agent, signal)
   if (typeof cwd !== 'string' || cwd === '') return null
-  const headerCwd = typeof header?.cwd === 'string' && header.cwd !== '' ? header.cwd : undefined
+  const rawHeaderCwd = rawSessionHeaderCwd(agent?.session)
+  const headerCwd = rawHeaderCwd !== undefined && rawHeaderCwd !== '' ? rawHeaderCwd : undefined
   const directSessionId = typeof agent?.session?.id === 'string' && agent.session.id !== '' ? agent.session.id : undefined
   const headerSessionId = typeof header?.id === 'string' && header.id !== '' ? header.id : undefined
   const sessionId = directSessionId ?? headerSessionId
@@ -230,12 +232,8 @@ async function resolveSessionFace(ctx: Context, agent: AgentLike | undefined, si
 }
 
 function isPlainDirNoSymlink(target: string): boolean {
-  try {
-    const info = lstatSync(target)
-    return !info.isSymbolicLink() && info.isDirectory()
-  } catch {
-    return false
-  }
+  const info = lstatEntry(target)
+  return info !== null && !info.isSymbolicLink() && info.isDirectory()
 }
 
 function isInsideRoot(root: string, target: string): boolean {

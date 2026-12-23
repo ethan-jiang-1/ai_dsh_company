@@ -1,5 +1,6 @@
 /** Host half of the company pack: signoff, workspace doors, cultivation, run bundle, catalog/ledger. */
 import { isRelativeEscape } from './lib/shared/path-sanitize.ts'
+import { sessionHeaderCwd } from './lib/shared/session-header.ts'
 import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-user-approval'
 import type {} from '@deepseek-ai/dsh-api-session-controller/types'
@@ -425,11 +426,11 @@ export async function apply(ctx: Context, config: HostConfig = {}): Promise<void
   }
 
   const resolveEventWorkspace = (session: unknown): string => {
-    const rawCwd = (session as { readonly header?: { readonly cwd?: unknown } } | undefined)?.header?.cwd
+    const cwd = sessionHeaderCwd(session as { readonly header?: { readonly cwd?: unknown } } | undefined)
     // BUG-706：事件锚点只认可信公司盘根（启动盘 / bundle 盘根 / 已初始化盘）；
     // 子目录自造 `.dsh-company` 不得劫持真盘的 presented 事件。
     const resolution = resolveCompanySessionRoot({
-      ...(typeof rawCwd === 'string' && rawCwd.trim() !== '' ? { cwd: rawCwd } : {}),
+      ...(cwd !== undefined ? { cwd } : {}),
       ...(hasWorkspace ? { bootWorkspace: workspace } : {}),
     })
     return resolution.root ?? ''

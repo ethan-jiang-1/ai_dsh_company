@@ -111,30 +111,33 @@ export function registerWaveS1Ux(ctx: ClientContext, deps: WaveS1Deps): void {
   })
 
   ctx.inject(['slots'], (scoped) => {
-    scoped.slots.inject('shell.overlay', () =>
-      scoped.slots.register({
+    const slotRegistry = scoped.slots as CompanySlotRegistryLike
+    registerCompanySlot(
+      slotRegistry,
+      {
         name: 'shell.overlay',
         id: S1_CLIENT_SURFACE_IDS.toastOverlay,
-        locale: COMPANY_NS,
         inject: () => ({
           hooks: { toastState: toastSource.store },
           dismiss: toastSource.dismiss,
         }),
-      }, CompanyToastOverlay),
+      },
+      CompanyToastOverlay,
     )
 
-    scoped.slots.inject('tool.call.toolview', () =>
-      scoped.slots.register({
+    registerCompanySlot(
+      slotRegistry,
+      {
         name: 'tool.call.toolview',
         key: SIGNOFF_TOOL_KEY,
         priority: -1,
-        locale: COMPANY_NS,
-      }, SignoffToolView),
+      },
+      SignoffToolView,
     )
 
     // V6.5 Slice 3 闸门 A：priority -1 严判公司董事会分歧问询；普通提问与 plan-review 返回 null 透传上游。
     registerCompanySlot(
-      scoped.slots as CompanySlotRegistryLike,
+      slotRegistry,
       {
         name: 'conversation.composer',
         id: S1_CLIENT_SURFACE_IDS.boardDecision,
@@ -150,12 +153,12 @@ export function registerWaveS1Ux(ctx: ClientContext, deps: WaveS1Deps): void {
       pendingFocusTimers.clear()
     })
 
-    scoped.slots.inject('conversation.composer', () =>
-      scoped.slots.register({
+    registerCompanySlot(
+      slotRegistry,
+      {
         name: 'conversation.composer',
         priority: 0,
-        locale: COMPANY_NS,
-        select: ({ pendingInteraction }) => (
+        select: ({ pendingInteraction }: { readonly pendingInteraction?: unknown }) => (
           isSignoffPendingInteraction(pendingInteraction) ? pendingInteraction : null
         ),
         inject: (sessionId: SessionId) => {
@@ -184,7 +187,8 @@ export function registerWaveS1Ux(ctx: ClientContext, deps: WaveS1Deps): void {
             },
           }
         },
-      }, SignoffComposerCard),
+      },
+      SignoffComposerCard,
     )
   })
 
@@ -369,17 +373,19 @@ export function registerWaveS1Ux(ctx: ClientContext, deps: WaveS1Deps): void {
       })
     }
 
-    scoped.slots.inject('conversation.session.header.utilities', () =>
-      scoped.slots.register({
+    const slotRegistry = scoped.slots as CompanySlotRegistryLike
+    registerCompanySlot(
+      slotRegistry,
+      {
         name: 'conversation.session.header.utilities',
         id: S1_CLIENT_SURFACE_IDS.headerAttention,
         order: 20,
-        locale: COMPANY_NS,
         inject: () => ({
           hooks: { attentionItems: attentionObservable },
           openTab: (tabId: 'company-attention' | 'company-board' | 'company-deliverables') => { safeOpenTab(tabId) },
         }),
-      }, HeaderAttentionUtility),
+      },
+      HeaderAttentionUtility,
     )
 
     const rightSidebarExpanded = createRightSidebarExpandedObservable(
@@ -388,27 +394,28 @@ export function registerWaveS1Ux(ctx: ClientContext, deps: WaveS1Deps): void {
     )
     scoped.effect(() => () => { rightSidebarExpanded.dispose() }, 'company-pack: rightbar expanded observer')
 
-    scoped.slots.inject('conversation.input.dock', () =>
-      scoped.slots.register({
+    registerCompanySlot(
+      slotRegistry,
+      {
         name: 'conversation.input.dock',
         id: S1_CLIENT_SURFACE_IDS.huddleRibbon,
         order: 15,
-        locale: COMPANY_NS,
         inject: () => ({
           hooks: { rightSidebarExpanded: rightSidebarExpanded.observable },
           openLiveDesk: () => {
             safeOpenTab('company-board', () => { rightSidebarExpanded.sync() })
           },
         }),
-      }, HuddleRibbon),
+      },
+      HuddleRibbon,
     )
 
-    scoped.slots.inject('conversation.input.left', () =>
-      scoped.slots.register({
+    registerCompanySlot(
+      slotRegistry,
+      {
         name: 'conversation.input.left',
         id: S1_CLIENT_SURFACE_IDS.motionDock,
         order: 12,
-        locale: COMPANY_NS,
         inject: (sessionId: SessionId) => ({
           hooks: { attentionItems: attentionObservable },
           openTab: (tabId: 'company-attention' | 'company-board' | 'company-deliverables') => { safeOpenTab(tabId) },
@@ -423,17 +430,19 @@ export function registerWaveS1Ux(ctx: ClientContext, deps: WaveS1Deps): void {
             })
           },
         }),
-      }, MotionCommandDock),
+      },
+      MotionCommandDock,
     )
 
     for (const cmdKey of COMPANY_COMMAND_VIEW_KEYS) {
-      scoped.slots.inject('conversation.chat.commandview', () =>
-        scoped.slots.register({
+      registerCompanySlot(
+        slotRegistry,
+        {
           name: 'conversation.chat.commandview',
           key: cmdKey,
-          locale: COMPANY_NS,
           inject: () => ({ openDeliverables: () => { openDeliverables() } }),
-        }, CompanyCommandView),
+        },
+        CompanyCommandView,
       )
     }
 
@@ -469,24 +478,26 @@ export function registerWaveS1Ux(ctx: ClientContext, deps: WaveS1Deps): void {
       openCultivation(context)
     }
 
-    scoped.slots.inject('conversation.chat.assistant-actions', () =>
-      scoped.slots.register({
+    registerCompanySlot(
+      slotRegistry,
+      {
         name: 'conversation.chat.assistant-actions',
         id: S1_CLIENT_SURFACE_IDS.assistantCultivate,
         order: 20,
-        locale: COMPANY_NS,
         inject: () => ({ openCultivation: openAssistantCoaching }),
-      }, AssistantCultivateAction),
+      },
+      AssistantCultivateAction,
     )
 
-    scoped.slots.inject('sidebar.right.tab.document.actions', () =>
-      scoped.slots.register({
+    registerCompanySlot(
+      slotRegistry,
+      {
         name: 'sidebar.right.tab.document.actions',
         id: S1_CLIENT_SURFACE_IDS.docFinalActions,
         order: 20,
-        locale: COMPANY_NS,
         inject: () => ({ openDeliverables, openCultivation }),
-      }, DeliverableFinalDocActions),
+      },
+      DeliverableFinalDocActions,
     )
   })
 }

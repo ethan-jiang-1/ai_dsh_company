@@ -11,7 +11,7 @@
  *    长度有界、token URL 脱敏）。
  */
 import type { Context } from '@deepseek-ai/cordis'
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { listDirectoryEntries, pathExists, readHostTextStrict, statFollowingEntry } from '../fs/safe-file.ts'
 import { basename, join } from 'node:path'
 import { registerLocalizedCommand } from './localized-command.ts'
 import type { CompanyLanguageState } from '../language/company-language.ts'
@@ -56,14 +56,14 @@ function formatBytes(bytes: number): string {
 
 function readCacheSummary(dshHome: string): { readonly files: number; readonly bytes: number } {
   const dir = join(dshHome, CACHE_COMPANY_REL)
-  if (!existsSync(dir)) return { files: 0, bytes: 0 }
+  if (!pathExists(dir)) return { files: 0, bytes: 0 }
   try {
     let files = 0
     let bytes = 0
-    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    for (const entry of listDirectoryEntries(dir)) {
       if (!entry.isFile()) continue
       files += 1
-      bytes += statSync(join(dir, entry.name)).size
+      bytes += statFollowingEntry(join(dir, entry.name))?.size ?? 0
     }
     return { files, bytes }
   } catch {
@@ -74,9 +74,9 @@ function readCacheSummary(dshHome: string): { readonly files: number; readonly b
 
 function readRecentErrorSummary(dshHome: string): { readonly count: number; readonly latest: string | null } {
   const logPath = join(dshHome, CLIENT_ERRORS_REL)
-  if (!existsSync(logPath)) return { count: 0, latest: null }
+  if (!pathExists(logPath)) return { count: 0, latest: null }
   try {
-    const lines = readFileSync(logPath, 'utf8').split('\n').filter(line => line.trim() !== '')
+    const lines = readHostTextStrict(logPath).split('\n').filter(line => line.trim() !== '')
     if (lines.length === 0) return { count: 0, latest: null }
     const lastRaw = lines[lines.length - 1] ?? ''
     const parsed = JSON.parse(lastRaw) as {
@@ -103,9 +103,9 @@ function readHostLogSummary(
     return { count: hostLog.count(), recent: hostLog.recent(3) }
   }
   const logPath = join(dshHome, HOST_LOG_REL)
-  if (!existsSync(logPath)) return { count: 0, recent: [] }
+  if (!pathExists(logPath)) return { count: 0, recent: [] }
   try {
-    const lines = readFileSync(logPath, 'utf8').split('\n').filter(line => line.trim() !== '')
+    const lines = readHostTextStrict(logPath).split('\n').filter(line => line.trim() !== '')
     const parsed: HostLogEntry[] = []
     for (const line of lines.slice(-3)) {
       const row = JSON.parse(line) as Partial<HostLogEntry>

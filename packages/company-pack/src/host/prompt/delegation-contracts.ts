@@ -14,7 +14,7 @@
  * `content/contracts/workflow.md`（由 registerWorkflowContract 单独注入）。
  */
 import type { Context } from '@deepseek-ai/cordis'
-import { readFileSync } from 'node:fs'
+import { readHostTextStrict } from '../fs/safe-file.ts'
 import { join } from 'node:path'
 import { scopeOf } from '@deepseek-ai/dsh-scope'
 import { isRoleId } from '../../lib/shared/role-copy.ts'
@@ -118,7 +118,7 @@ export function readDelegationSections(contentDir: string): SectionTexts | undef
   const channels: Partial<Record<Channel, string>> = {}
   for (const channel of CHANNELS) {
     try {
-      channels[channel] = readFileSync(join(contentDir, 'contracts', 'delegation', FILES[channel]), 'utf8')
+      channels[channel] = readHostTextStrict(join(contentDir, 'contracts', 'delegation', FILES[channel]))
     } catch {
       return undefined
     }

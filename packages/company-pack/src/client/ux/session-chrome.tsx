@@ -24,6 +24,7 @@ import {
   type ProjectionBag,
 } from '../contract/workspace-text.ts'
 import { COMPANY_NS } from '../locales.ts'
+import { registerCompanySlot, type CompanySlotRegistryLike } from '../contract/company-slot-register.ts'
 import { roleText } from '../roles.ts'
 import { ROLE_MARK } from '../contract/RoleBadge.tsx'
 import { cx } from '../contract/cx.ts'
@@ -243,28 +244,31 @@ export interface SessionChromeDeps {
 /** 注册左侧会话行悬停脉搏与会话 `...` 菜单项（不常驻挂接「培养此角色」）。 */
 export function registerSessionChrome(ctx: ClientContext, deps: SessionChromeDeps): void {
   ctx.inject(['slots'], (scoped) => {
-    scoped.slots.inject('sidebar.session.row.hover', () =>
-      scoped.slots.register({
+    const slotRegistry = scoped.slots as CompanySlotRegistryLike
+    registerCompanySlot(
+      slotRegistry,
+      {
         name: 'sidebar.session.row.hover',
         id: SESSION_PULSE_HOVER_ID,
         order: 20,
-        locale: COMPANY_NS,
         inject: (): SessionPulseInjected => ({
           hooks: { attentionItems: deps.attentionObservable },
         }),
-      }, SessionRowPulseHover),
+      },
+      SessionRowPulseHover,
     )
 
-    scoped.slots.inject('sidebar.workspaces.session.menu.item', () =>
-      scoped.slots.register({
+    registerCompanySlot(
+      slotRegistry,
+      {
         name: 'sidebar.workspaces.session.menu.item',
         id: SESSION_HQ_MENU_ID,
         order: 350,
-        locale: COMPANY_NS,
         inject: (): SessionHqMenuInjected => ({
           openHq: deps.openHqOverview,
         }),
-      }, SessionRowHqMenuItem),
+      },
+      SessionRowHqMenuItem,
     )
   })
 }

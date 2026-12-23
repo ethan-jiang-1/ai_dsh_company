@@ -27,6 +27,7 @@ import { asSessionPageFace, type AttentionOpenTarget } from '../contract/attenti
 import type { AttentionRegistry } from '../contract/attention-registry.ts'
 import { makeContextWiring } from '../contract/context-wiring.ts'
 import { archivedSessionIdsFromContext, pickCompanySessionTarget, resolveRootSessionId, safeCompanyWorkspaceId } from '../contract/workspace-text.ts'
+import { registerCompanySlot, type CompanySlotRegistryLike } from '../contract/company-slot-register.ts'
 import { openOnSessionSurface } from '../contract/sidebar-right-guard.ts'
 import { createCompanyToastSource, type CompanyToastSource } from './company-toast.tsx'
 import type { InlineCoachingRequest, InlineCoachingStore } from './inline-coaching-overlay.tsx'
@@ -168,21 +169,23 @@ export function registerWaveS3Ux(ctx: ClientContext, deps: WaveS3Deps): WaveS3Ha
         scoped.layout.selectPanel(COMPANY_HQ_PANEL_ID)
       }
 
-      scoped.slots.inject('sidebar.panellist', () =>
-        scoped.slots.register({
+      const slotRegistry = scoped.slots as CompanySlotRegistryLike
+      registerCompanySlot(
+        slotRegistry,
+        {
           name: 'sidebar.panellist',
           id: COMPANY_HQ_PANEL_ID,
           order: 20,
-          locale: COMPANY_NS,
           label: () => t('hq.panel'),
-        }, CompanyHqIcon),
+        },
+        CompanyHqIcon,
       )
 
-      scoped.slots.inject('main', () =>
-        scoped.slots.register({
+      registerCompanySlot(
+        slotRegistry,
+        {
           name: 'main',
           key: COMPANY_HQ_PANEL_ID,
-          locale: COMPANY_NS,
           children: {
             [COMPANY_HQ_CULTIVATION_SLOT]: { kind: 'single', scope: 'session' },
           },
@@ -310,13 +313,16 @@ export function registerWaveS3Ux(ctx: ClientContext, deps: WaveS3Deps): WaveS3Ha
             ...(deps.composeIntentStore === undefined ? {} : { composeIntentStore: deps.composeIntentStore }),
             ...(deps.deliverablesFocusStore === undefined ? {} : { deliverablesFocusStore: deps.deliverablesFocusStore }),
           }),
-        }, CompanyHqPage),
+        },
+        CompanyHqPage,
       )
 
-      scoped.slots.inject(COMPANY_HQ_CULTIVATION_SLOT, () =>
-        scoped.slots.register({
+      registerCompanySlot(
+        slotRegistry,
+        {
           name: COMPANY_HQ_CULTIVATION_SLOT,
-        }, HqCultivationConversationSlot),
+        },
+        HqCultivationConversationSlot,
       )
 
       // 管理者首屏 = 梦之队总部（Wave S3）；冷启动落在会话+档案室会让维护者/用户以为「起错了」。

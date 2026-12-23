@@ -9,10 +9,17 @@
  * 它是“防静默互写”的护栏，不是高可用锁。
  */
 import { createHash, randomUUID } from 'node:crypto'
-import { lstatSync, readFileSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs'
+import {
+  canonicalRealPath,
+  isCaseInsensitivePlatform,
+  lstatEntry,
+  readHostTextStrict,
+  touchHostPath,
+  unlinkHostPath,
+  writeFileExclusive,
+} from '../fs/safe-file.ts'
 import { hostname } from 'node:os'
 import { basename, dirname, join } from 'node:path'
-import { canonicalRealPath, isCaseInsensitivePlatform } from '../fs/safe-file.ts'
 import { blockCompanyWrites, unblockCompanyWrites } from './write-gate.ts'
 import { writeFailureClause } from '../fs/write-failure.ts'
 
@@ -38,18 +45,18 @@ export function parseLinuxProcStartTicks(statText: string): string | undefined {
 function defaultProcStartToken(targetPid: number): string | undefined {
   if (!Number.isSafeInteger(targetPid) || targetPid <= 0) return undefined
   try {
-    const ticks = parseLinuxProcStartTicks(readFileSync(`/proc/${String(targetPid)}/stat`, 'utf8'))
+    const ticks = parseLinuxProcStartTicks(readHostTextStrict(`/proc/${String(targetPid)}/stat`))
     if (ticks === undefined) return undefined
     let bootId = 'noboot'
     try {
-      const rawBootId = readFileSync('/proc/sys/kernel/random/boot_id', 'utf8').trim()
+      const rawBootId = readHostTextStrict('/proc/sys/kernel/random/boot_id').trim()
       if (rawBootId !== '') bootId = rawBootId
     } catch {
       /* intentional-fallback: boot_id may be unreadable in restricted sandboxes */
     }
     let pid1Ticks = '0'
     try {
-      pid1Ticks = parseLinuxProcStartTicks(readFileSync('/proc/1/stat', 'utf8')) ?? '0'
+      pid1Ticks = parseLinuxProcStartTicks(readHostTextStrict('/proc/1/stat')) ?? '0'
     } catch {
       /* intentional-fallback: /proc/1/stat may be restricted; still distinguish by boot_id + hostname + pid ticks */
     }
@@ -100,19 +107,16 @@ function isAlive(pid: number): boolean {
 
 /** 锁文件 mtime 距今毫秒（不跟随 symlink）；读不到返回 Infinity（按 stale）。 */
 function leaseAgeMs(path: string, now: Date): number {
-  try {
-    const info = lstatSync(path)
-    if (info.isSymbolicLink() || !info.isFile()) return 0
-    return Math.max(0, now.getTime() - info.mtimeMs)
-  } catch {
-    return Number.POSITIVE_INFINITY
-  }
+  const info = lstatEntry(path)
+  if (info === null) return Number.POSITIVE_INFINITY
+  if (info.isSymbolicLink() || !info.isFile()) return 0
+  return Math.max(0, now.getTime() - info.mtimeMs)
 }
 
 function readRegularLockText(path: string): string | null {
-  const info = lstatSync(path)
-  if (info.isSymbolicLink() || !info.isFile()) return null
-  return readFileSync(path, 'utf8')
+  const info = lstatEntry(path, { propagateErrors: true })
+  if (info === null || info.isSymbolicLink() || !info.isFile()) return null
+  return readHostTextStrict(path)
 }
 
 /** 心跳：只在非软链普通文件且 token 仍属于自己时 touch mtime，不覆盖别人的锁。 */
@@ -123,7 +127,7 @@ export function touchLease(path: string, token: string): boolean {
     const current = parseHolder(raw)
     if (current?.token !== token) return false
     const now = new Date()
-    utimesSync(path, now, now)
+    touchHostPath(path, now, now)
     return true
   } catch {
     // 锁被删/替换：旧 writer 必须停止写，不能静默继续。
@@ -150,7 +154,7 @@ function releaseLease(key: string, path: string): void {
   try {
     const raw = readRegularLockText(path)
     const current = raw === null ? null : parseHolder(raw)
-    if (current?.token === entry.holder.token) unlinkSync(path)
+    if (current?.token === entry.holder.token) unlinkHostPath(path)
   } catch { /* intentional-fallback: 文件已被删/替换，不删别人的锁 */ }
   held.delete(key)
 }
@@ -208,7 +212,7 @@ function withTakeoverGuard(path: string, recordFingerprint: string, operation: (
   const guardPath = `${path}.takeover-${suffix}`
   const token = randomUUID()
   try {
-    writeFileSync(guardPath, `${String(process.pid)}:${token}\n`, { flag: 'wx' })
+    writeFileExclusive(guardPath, `${String(process.pid)}:${token}\n`)
   } catch {
     return false
   }
@@ -218,7 +222,7 @@ function withTakeoverGuard(path: string, recordFingerprint: string, operation: (
     try {
       const raw = readRegularLockText(guardPath)
       if (raw !== null && raw.trim() === `${String(process.pid)}:${token}`) {
-        unlinkSync(guardPath)
+        unlinkHostPath(guardPath)
       }
     } catch { /* intentional-fallback: takeover guard already removed or replaced */ }
   }
@@ -288,7 +292,7 @@ export function acquireCompanyLease(
   let takeover: { readonly holder: LeaseHolder; readonly reason: 'fingerprint' | 'mtime' } | null = null
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
-      writeFileSync(path, text, { flag: 'wx' })
+      writeFileExclusive(path, text)
       return finishAcquired(takeover)
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'EEXIST') {
@@ -304,7 +308,8 @@ export function acquireCompanyLease(
     // 锁路径可能是目录/symlink（BUG-124）：形状先 fail loud，不把「读不了」当竞争。
     let lockInfo
     try {
-      lockInfo = lstatSync(path)
+      lockInfo = lstatEntry(path, { propagateErrors: true })
+      if (lockInfo === null) continue
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === 'ENOENT') continue
       return {
@@ -333,7 +338,7 @@ export function acquireCompanyLease(
     let rawBefore = ''
     let current: LeaseHolder | null = null
     try {
-      rawBefore = readFileSync(path, 'utf8')
+      rawBefore = readHostTextStrict(path)
       current = parseHolder(rawBefore)
     } catch (error) {
       // 不可读 ≠ stale：EACCES/EPERM 的活锁不能删除后抢占（BUG-254）；ENOENT 可重试。
@@ -379,19 +384,18 @@ export function acquireCompanyLease(
     const fingerprint = `${String(lockInfo.dev)}:${String(lockInfo.ino)}:${rawBefore}`
     const replaced = withTakeoverGuard(path, fingerprint, () => {
       try {
-        let infoNow
-        try { infoNow = lstatSync(path) } catch (error) {
-          if ((error as NodeJS.ErrnoException).code !== 'ENOENT') return false
-          writeFileSync(path, text, { flag: 'wx' })
+        const infoNow = lstatEntry(path, { propagateErrors: true })
+        if (infoNow === null) {
+          writeFileExclusive(path, text)
           return true
         }
         if (infoNow.isSymbolicLink() || !infoNow.isFile()) return false
         if (infoNow.ino !== lockInfo.ino || infoNow.dev !== lockInfo.dev) return false
         let rawNow
-        try { rawNow = readFileSync(path, 'utf8') } catch { return false }
+        try { rawNow = readHostTextStrict(path) } catch { return false }
         if (rawNow !== rawBefore) return false
-        unlinkSync(path)
-        writeFileSync(path, text, { flag: 'wx' })
+        unlinkHostPath(path)
+        writeFileExclusive(path, text)
         return true
       } catch {
         return false

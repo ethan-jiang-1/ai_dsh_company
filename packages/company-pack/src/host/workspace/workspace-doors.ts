@@ -10,6 +10,7 @@ import { defineTool } from '@deepseek-ai/dsh-tools'
 import { doorsFromSessions } from '../../lib/presence/doors.ts'
 import { canonicalPath } from '../run-bundle/paths.ts'
 import { abortable } from '../../lib/shared/abortable.ts'
+import { rawSessionHeaderCwd, sessionHeaderAgentPreset } from '../../lib/shared/session-header.ts'
 import { sanitizeToolContentFinalizer } from '../fs/tool-output-sanitizer.ts'
 
 /** 门投影需要的会话事实（api-session/added|removed|status + 冷会话回填 + agent-preset/selected 维护）。 */
@@ -54,7 +55,7 @@ function projectedPresetOf(
 }
 
 function sessionCwdOf(agent: { readonly session?: { readonly header?: { readonly cwd?: unknown } } }): unknown {
-  return agent.session?.header?.cwd
+  return rawSessionHeaderCwd(agent.session)
 }
 
 function isUnknownArray(value: unknown): value is readonly unknown[] {
@@ -133,11 +134,9 @@ export function registerWorkspaceDoors(ctx: Context): void {
               if (header?.origin === 'subagent' || header?.origin === 'side') continue
               const sid = typeof header?.id === 'string' ? header.id : ''
               if (sid === '' || removedIds.has(sid) || doorFacts.has(sid)) continue
-              const cwd = normDoorCwd(header?.cwd)
+              const cwd = normDoorCwd(rawSessionHeaderCwd(record))
               if (cwd === '') continue
-              let preset: string | undefined = typeof header?.agentPreset === 'string' && header.agentPreset !== ''
-                ? header.agentPreset
-                : undefined
+              let preset: string | undefined = sessionHeaderAgentPreset(record)
               if (typeof query?.observeSession === 'function') {
                 let observation: SessionObservationLike | undefined
                 try {

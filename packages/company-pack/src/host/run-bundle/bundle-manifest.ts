@@ -17,17 +17,15 @@ import { assertCompanyWritesAllowed, companyWriteBlockReason } from './write-gat
 import { companyFileProblem, readCompanyFile, writeCompanyAtomic, ensureCompanyRoot } from './company-root.ts'
 import { randomUUID } from 'node:crypto'
 import {
-  constants,
-  copyFileSync,
-  existsSync,
-  linkSync,
-  lstatSync,
-  mkdirSync,
-  readFileSync,
-  renameSync,
-  unlinkSync,
-  writeFileSync,
-} from 'node:fs'
+  copyHostFile,
+  ensureHostDir,
+  lstatEntry,
+  pathExists,
+  readHostTextStrict,
+  renameHostPath,
+  unlinkHostPath,
+  writeHostAtomic,
+} from '../fs/safe-file.ts'
 import { dirname, isAbsolute, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { isRecord } from '../../lib/shared/guards.ts'
@@ -110,14 +108,7 @@ function versionBackupPath(path: string, oldVersion: string): string {
 
 /** 同目录临时文件 + rename：崩溃时要么旧文件、要么新文件，不留半截。 */
 function atomicWriteFile(path: string, data: string): void {
-  const temporary = `${path}.${String(process.pid)}.${String(Date.now())}.${randomUUID()}.tmp`
-  try {
-    writeFileSync(temporary, data, { flag: 'wx' })
-    renameSync(temporary, path)
-  } catch (error) {
-    try { unlinkSync(temporary) } catch { /* intentional-fallback: temp file may already be renamed or uncreated before rethrowing */ }
-    throw error
-  }
+  writeHostAtomic(path, data)
 }
 
 const MISSING_PACK_META_ZH = 'pack package.json 缺 name/version：'
@@ -127,8 +118,8 @@ export function currentPackMetadata(moduleUrl: string = import.meta.url): PackMe
   // 源码模块在 src/host/run-bundle（../../../=包根），bundled 后在 lib/index.js（../=包根）。
   for (const rel of ['../package.json', '../../../package.json']) {
     const path = fileURLToPath(new URL(rel, moduleUrl))
-    if (!existsSync(path)) continue
-    const pkg = JSON.parse(readFileSync(path, 'utf8')) as { name?: unknown; version?: unknown }
+    if (!pathExists(path)) continue
+    const pkg = JSON.parse(readHostTextStrict(path)) as { name?: unknown; version?: unknown }
     if (typeof pkg.name !== 'string' || typeof pkg.version !== 'string') throw new Error(`${MISSING_PACK_META_ZH}${path}`)
     return { name: pkg.name, version: pkg.version }
   }
@@ -138,7 +129,7 @@ export function currentPackMetadata(moduleUrl: string = import.meta.url): PackMe
 /** 读 `<pack>/package.json` 的 name/version。 */
 export function resolvePackMetadata(moduleUrl: string): PackMetadata {
   const path = fileURLToPath(new URL('../package.json', moduleUrl))
-  const pkg = JSON.parse(readFileSync(path, 'utf8')) as { name?: unknown; version?: unknown }
+  const pkg = JSON.parse(readHostTextStrict(path)) as { name?: unknown; version?: unknown }
   if (typeof pkg.name !== 'string' || typeof pkg.version !== 'string') {
     throw new Error(`${MISSING_PACK_META_ZH}${path}`)
   }
@@ -147,7 +138,7 @@ export function resolvePackMetadata(moduleUrl: string): PackMetadata {
 
 /** 写 home 身份备份（workspace manifest 的恢复副本；不是第二权威）。 */
 function writeIdentityBackup(backupPath: string, manifest: BundleManifest): void {
-  mkdirSync(dirname(backupPath), { recursive: true })
+  ensureHostDir(dirname(backupPath), { recursive: true })
   atomicWriteFile(backupPath, `${JSON.stringify(manifest, null, 2)}\n`)
 }
 
@@ -343,7 +334,7 @@ export function planBundleManifest(options: {
 /** 执行计划：创建/升级；v2 旧文件与 v3 版本升级旧字节各自备份；身份备份；绝不覆盖有效 v3。 */
 export function writeBundleManifest(
   plan: ManifestPlan,
-  _deps: { readonly link?: typeof linkSync } = {},
+  _deps: { readonly link?: (existingPath: string, newPath: string) => void } = {},
 ): { created: boolean; skipped: boolean; upgraded: boolean; fallback?: 'wx' } {
   assertCompanyWritesAllowed()
   if (plan.error !== undefined || plan.action === 'skip') {
@@ -351,26 +342,26 @@ export function writeBundleManifest(
   }
   const workspace = dirname(dirname(plan.path))
   ensureCompanyRoot(workspace, { create: true })
-  if (plan.action === 'create' && existsSync(plan.path)) return { created: false, skipped: true, upgraded: false }
+  if (plan.action === 'create' && pathExists(plan.path)) return { created: false, skipped: true, upgraded: false }
   const stalePath = plan.legacyPath ?? plan.previousVersionPath
-  if (plan.action === 'upgrade' && stalePath !== undefined && existsSync(plan.path)) {
+  if (plan.action === 'upgrade' && stalePath !== undefined && pathExists(plan.path)) {
     try {
       // BUG-1025 + BUG-1063：保留原 bundle.json 的同时绝不跟随源/目标软链覆写宿主机文件。
-      const srcInfo = lstatSync(plan.path)
+      const srcInfo = lstatEntry(plan.path, { propagateErrors: true })
       let staleSafe = true
       try {
-        const staleInfo = lstatSync(stalePath)
-        staleSafe = !staleInfo.isSymbolicLink() && staleInfo.isFile()
-      } catch (err) {
-        if ((err as NodeJS.ErrnoException).code !== 'ENOENT') staleSafe = false
+        const staleInfo = lstatEntry(stalePath, { propagateErrors: true })
+        staleSafe = staleInfo === null || (!staleInfo.isSymbolicLink() && staleInfo.isFile())
+      } catch {
+        staleSafe = false
       }
-      if (!srcInfo.isSymbolicLink() && srcInfo.isFile() && staleSafe) {
+      if (srcInfo !== null && !srcInfo.isSymbolicLink() && srcInfo.isFile() && staleSafe) {
         const backupTmp = `${stalePath}.${String(process.pid)}.${randomUUID().slice(0, 8)}.tmp`
         try {
-          copyFileSync(plan.path, backupTmp, constants.COPYFILE_EXCL)
-          renameSync(backupTmp, stalePath)
+          copyHostFile(plan.path, backupTmp, { noClobber: true })
+          renameHostPath(backupTmp, stalePath)
         } catch {
-          try { unlinkSync(backupTmp) } catch { /* intentional-fallback: cleanup temp backup */ }
+          try { unlinkHostPath(backupTmp) } catch { /* intentional-fallback: cleanup temp backup */ }
         }
       }
     } catch { /* intentional-fallback: backup copy is best-effort; atomic write proceeds safely */ }

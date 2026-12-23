@@ -181,7 +181,7 @@ export const R4_RATCHET_CAPS = Object.freeze({
   silentCatchReturn: 57,
   silentPromiseCatch: 0,
   // 2026-12-23：新代码带 intentional-fallback 的 catch 须绑定 error 并显式校验错误码谓词（如 isEnoent），防误吞 EACCES/ELOOP。
-  unfilteredFallbackCatch: 113,
+  unfilteredFallbackCatch: 106,
   failOpenUndefined: 52,
 })
 
@@ -1215,6 +1215,7 @@ function hasDeclareModifier(node: ts.Node): boolean {
 }
 
 const CLIENT_SLOT_REGISTER_OWNER = 'packages/company-pack/src/client/contract/company-slot-register.ts'
+const FROZEN_HEADER_SEAM_OWNER = 'packages/company-pack/src/lib/shared/session-header.ts'
 
 const COLLECTION_MUTATORS = new Set(['set', 'add', 'delete', 'clear'])
 
@@ -1489,12 +1490,15 @@ function checkCordisLifecycleRules(
         })
       }
       checkScopedInjectEscapes(sf, relFile, node, violations)
-      if (ts.isPropertyAccessExpression(node) && (node.name.text === 'cwd' || node.name.text === 'agentPreset')) {
+      if (relFile !== FROZEN_HEADER_SEAM_OWNER
+        && ts.isPropertyAccessExpression(node)
+        && (node.name.text === 'cwd' || node.name.text === 'agentPreset')) {
         if (ts.isPropertyAccessExpression(node.expression) && node.expression.name.text === 'header') {
           headerReadNodes.push(node)
         }
       }
-      if (ts.isVariableDeclaration(node)
+      if (relFile !== FROZEN_HEADER_SEAM_OWNER
+        && ts.isVariableDeclaration(node)
         && ts.isObjectBindingPattern(node.name)
         && node.initializer !== undefined
         && ts.isPropertyAccessExpression(node.initializer)

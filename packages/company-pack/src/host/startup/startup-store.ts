@@ -11,7 +11,13 @@
  * 派生文件既无日志噪声，又与既有 `.dsh-company/` 读盘形状一致。
  */
 import { isRelativeEscape } from '../../lib/shared/path-sanitize.ts'
-import { existsSync, lstatSync, readdirSync, realpathSync, statSync } from 'node:fs'
+import {
+  listDirectoryEntries,
+  lstatEntry,
+  pathExists,
+  realpathStrict,
+  statFollowingEntry,
+} from '../fs/safe-file.ts'
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { expandHomePath } from '@deepseek-ai/dsh-home-paths'
 import { RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
@@ -95,14 +101,10 @@ export function hasSyncableCompanyRoot(workspace: string): boolean {
   if (workspace === '' || isDangerousRoot(workspace)) return false
   if (hasSafeCompanyRoot(workspace, false)) return true
   const companyDir = join(workspace, RUN_BUNDLE_PATHS.root)
-  try {
-    const info = lstatSync(companyDir)
-    if (info.isSymbolicLink() || !info.isDirectory()) return false
-  } catch {
-    return false
-  }
-  return existsSync(join(workspace, RUN_BUNDLE_PATHS.manifest))
-    || existsSync(join(workspace, RUN_BUNDLE_PATHS.startup))
+  const info = lstatEntry(companyDir)
+  if (info === null || info.isSymbolicLink() || !info.isDirectory()) return false
+  return pathExists(join(workspace, RUN_BUNDLE_PATHS.manifest))
+    || pathExists(join(workspace, RUN_BUNDLE_PATHS.startup))
 }
 
 /** 写派生可选项（公司盘根/父目录安全 + 写 gate）。 */
@@ -113,7 +115,7 @@ export function writeStartupOptionsFile(workspace: string, options: StartupOptio
 /** 枚举一个内容子目录下的可选 id（目录名，排序）。缺目录 = 空。 */
 function listContentDirs(contentDir: string, group: string): string[] {
   try {
-    return readdirSync(join(contentDir, group), { withFileTypes: true })
+    return listDirectoryEntries(join(contentDir, group))
       .filter(entry => entry.isDirectory())
       .map(entry => entry.name)
       .sort()
@@ -155,7 +157,7 @@ function realOrNearest(path: string): string {
   let current = absolute
   for (;;) {
     try {
-      return join(realpathSync(current), ...suffix.reverse())
+      return join(realpathStrict(current), ...suffix.reverse())
     } catch { /* intentional-fallback: 继续向上找存在的祖先 */ }
     const parent = dirname(current)
     if (parent === current) return absolute
@@ -184,18 +186,11 @@ export function checkWikiPointer(workspace: string, value: string | null, checke
   if (value === null) return EMPTY_WIKI_CHECK
   const path = resolveWikiDir(workspace, value)
   const location = wikiLocation(workspace, path)
-  let isDirectory = false
-  try {
-    isDirectory = statSync(path).isDirectory()
-  } catch {
-    return { value, ok: false, problem: 'missing', location, checkedAt }
-  }
-  if (!isDirectory) return { value, ok: false, problem: 'not-directory', location, checkedAt }
-  let indexIsFile = false
-  try {
-    indexIsFile = statSync(join(path, 'index.md')).isFile()
-  } catch { /* intentional-fallback: 缺或坏链接即没有 index */ }
-  if (!indexIsFile) return { value, ok: false, problem: 'no-index', location, checkedAt }
+  const dirStat = statFollowingEntry(path)
+  if (dirStat === null) return { value, ok: false, problem: 'missing', location, checkedAt }
+  if (!dirStat.isDirectory()) return { value, ok: false, problem: 'not-directory', location, checkedAt }
+  const indexStat = statFollowingEntry(join(path, 'index.md'))
+  if (indexStat === null || !indexStat.isFile()) return { value, ok: false, problem: 'no-index', location, checkedAt }
   return { value, ok: true, problem: null, location, checkedAt }
 }
 

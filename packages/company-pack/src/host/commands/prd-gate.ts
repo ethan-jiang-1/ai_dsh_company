@@ -15,13 +15,13 @@
  */
 import type { Context } from '@deepseek-ai/cordis'
 import type { PreToolDecision } from '@deepseek-ai/dsh-tools'
-import { lstatSync } from 'node:fs'
 import { join } from 'node:path'
 import { resolveCompanySegments, listCompanyDraftsAt, readCompanyFileAt, verifyCompanySubpathAt, type CompanyDraftList, type CompanyFileRead } from '../run-bundle/company-root.ts'
 import { findCompanyWorkspaceRoot, resolvePhysicalPath } from '../run-bundle/paths.ts'
-import { isInside } from '../fs/safe-file.ts'
+import { isInside, lstatEntry } from '../fs/safe-file.ts'
 import { canonicalizeGuardToken, hasInvisibleOrBidiChars, sanitizeHostPath } from '../../lib/shared/path-sanitize.ts'
 import { RUN_BUNDLE_DIR } from '../../lib/shared/run-bundle-paths.ts'
+import { rawSessionHeaderCwd } from '../../lib/shared/session-header.ts'
 import { deliveryModeScalarProblem, parseDeliveryMode, validateDeliveryRules } from '../../lib/docs/delivery-check.ts'
 import { checkRequirements, numberingMarker, REQ_DOCS, type MotionDoc } from '../../lib/docs/requirements-check.ts'
 import { validateProductDocs } from '../../lib/docs/prd-check.ts'
@@ -148,8 +148,8 @@ function inspectLexicalDeliverablePath(path: string, cwd: string | undefined): D
         const prefixOnDisk = `${rootPrefix}${preSegments.join('/')}`
         const poppedName = preSegments.pop() as string
         try {
-          const stat = lstatSync(prefixOnDisk)
-          if (stat.isSymbolicLink() || !stat.isDirectory()) {
+          const stat = lstatEntry(prefixOnDisk, { propagateErrors: true })
+          if (stat !== null && (stat.isSymbolicLink() || !stat.isDirectory())) {
             return combinedMentionsDeliverables
               ? {
                 kind: 'unsafe',
@@ -160,12 +160,10 @@ function inspectLexicalDeliverablePath(path: string, cwd: string | undefined): D
               }
               : { kind: 'non-deliverable' }
           }
-        } catch (error) {
-          if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
-            return combinedMentionsDeliverables
-              ? { kind: 'unsafe', slug: slugHint, reason: `无法校验路径前缀段（${poppedName}）` }
-              : { kind: 'non-deliverable' }
-          }
+        } catch {
+          return combinedMentionsDeliverables
+            ? { kind: 'unsafe', slug: slugHint, reason: `无法校验路径前缀段（${poppedName}）` }
+            : { kind: 'non-deliverable' }
         }
       }
       continue
@@ -286,7 +284,7 @@ export function gateToolCall(exec: GateToolCall, deps: PrdGateDeps): PreToolDeci
   const tr = deps.text ?? ((zh: string): string => zh)
   const lang: 'zh' | 'en' = tr('zh', 'en') === 'en' ? 'en' : 'zh'
   const localizeDetail = (value: string): string => (lang === 'en' && CJK_TEXT_RE.test(value) ? 'validation problem' : value)
-  const cwd = exec.cwd ?? exec.agent?.session?.header?.cwd
+  const cwd = exec.cwd ?? rawSessionHeaderCwd(exec.agent?.session)
   // BUG-703：同一 slug 可以出现在不同公司盘/归档根；去重键必须带盘根，否则第二份（可能是红）从不校验。
   const seen = new Set<string>()
   let checkedTargets = 0
@@ -541,7 +539,7 @@ interface GuardExecutionLike {
  */
 function resolveGateCwdSync(ctx: Context, exec: GuardExecutionLike): string | undefined {
   const session = exec.agent?.session
-  const headerCwd = session?.header?.cwd
+  const headerCwd = rawSessionHeaderCwd(session)
   if (session === undefined) return headerCwd
   const readFrom = (targetCtx: Context | undefined): string | undefined => {
     if (targetCtx === undefined) return undefined

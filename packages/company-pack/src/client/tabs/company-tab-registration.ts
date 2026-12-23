@@ -14,10 +14,15 @@ import type { DeliverablesFocusStore } from '../contract/deliverables-focus-stor
 import { createHubSubViewStore, type HubId, type HubSubViewState, type HubSubViewStore } from '../contract/hub-subview-store.ts'
 import { TAB_IDENTITY, type FaceKey } from '../contract/tab-icons.tsx'
 import { tabCopyFor } from '../contract/tab-copy.ts'
-import { COMPANY_NS, type CompanyT } from '../locales.ts'
+import { type CompanyT } from '../locales.ts'
 import type { TeamStreamFrame } from '../../lib/presence/presence.ts'
 import { openOnSessionSurface } from '../contract/sidebar-right-guard.ts'
-import type { InjectWithoutStaticT } from '../contract/company-slot-register.ts'
+import {
+  registerCompanySlot,
+  registerCompanySlotEntry,
+  type CompanySlotRegistryLike,
+  type InjectWithoutStaticT,
+} from '../contract/company-slot-register.ts'
 
 type CompanyTabContext = Pick<ClientContext, 'effect' | 'sidebarRightTabs' | 'slots' | 'sidebarRight' | 'uiWorkspace'>
 type Dispose = () => void
@@ -78,8 +83,8 @@ const TAB_REGISTRATIONS = [
   {
     id: 'dsh-company-pack/ops', kind: 'company-ops', face: 'ops',
     order: 20,
-    registerBody: (scoped, id, data, hubStore) => scoped.slots.register({
-      name: 'sidebar.right.pane.tab', key: id, locale: COMPANY_NS,
+    registerBody: (scoped, id, data, hubStore) => registerCompanySlotEntry(scoped.slots as CompanySlotRegistryLike, {
+      name: 'sidebar.right.pane.tab', key: id,
       inject: () => ({
         ...baseHubInject(data, hubStore),
         consumeOpsFocus: () => { hubStore.consumeOpsFocus() },
@@ -103,8 +108,8 @@ const TAB_REGISTRATIONS = [
   {
     id: 'dsh-company-pack/archive', kind: 'company-archive', face: 'archive',
     order: 30,
-    registerBody: (scoped, id, data, hubStore) => scoped.slots.register({
-      name: 'sidebar.right.pane.tab', key: id, locale: COMPANY_NS,
+    registerBody: (scoped, id, data, hubStore) => registerCompanySlotEntry(scoped.slots as CompanySlotRegistryLike, {
+      name: 'sidebar.right.pane.tab', key: id,
       inject: () => ({
         ...baseHubInject(data, hubStore),
         leadOf: data.leadOf,
@@ -153,7 +158,11 @@ export function registerCompanyTabs(scoped: CompanyTabContext, data: CompanyTabR
     TAB_REGISTRATIONS.map(tab => tab.registerBody(scoped, tab.id, data, hubStore)))
 
   scoped.slots.inject('sidebar.right.pane.tab.title', () =>
-    TAB_REGISTRATIONS.map(tab => scoped.slots.register({ name: 'sidebar.right.pane.tab.title', key: tab.id, locale: COMPANY_NS }, TAB_IDENTITY[tab.face].Title)))
+    TAB_REGISTRATIONS.map(tab => registerCompanySlotEntry(
+      scoped.slots as CompanySlotRegistryLike,
+      { name: 'sidebar.right.pane.tab.title', key: tab.id },
+      TAB_IDENTITY[tab.face].Title,
+    )))
 
   // BUG-637：指南卡片入口同样要过右栏守卫。`mounted === undefined`（HQ 占位/切换过渡）时上游会直接抛
   // `sidebarRight: no session surface is mounted`；这里与 `openFinal`/`openMotion` 同形，先 `returnToMain()`
@@ -162,16 +171,22 @@ export function registerCompanyTabs(scoped: CompanyTabContext, data: CompanyTabR
     void openOnSessionSurface(scoped.sidebarRight, data.returnToMain, () => { scoped.sidebarRight.openTab(kind) })
   }
   scoped.slots.inject('sidebar.right.tab.guide.entry', () =>
-    TAB_REGISTRATIONS.map(tab => scoped.slots.register({ name: 'sidebar.right.tab.guide.entry', key: tab.id, locale: COMPANY_NS, inject: () => ({ openTab }) }, TAB_IDENTITY[tab.face].Entry)))
+    TAB_REGISTRATIONS.map(tab => registerCompanySlotEntry(
+      scoped.slots as CompanySlotRegistryLike,
+      { name: 'sidebar.right.tab.guide.entry', key: tab.id, inject: () => ({ openTab }) },
+      TAB_IDENTITY[tab.face].Entry,
+    )))
 
   if (data.openSplit !== undefined) {
     const openSplit = data.openSplit
-    scoped.slots.inject('sidebar.right.tab.menu.item', () =>
-      scoped.slots.register({
+    registerCompanySlot(
+      scoped.slots as CompanySlotRegistryLike,
+      {
         name: 'sidebar.right.tab.menu.item',
         id: 'dsh-company-pack/tab-actions',
-        locale: COMPANY_NS,
         inject: () => ({ openSplit }),
-      }, CompanyTabMenuItems))
+      },
+      CompanyTabMenuItems,
+    )
   }
 }

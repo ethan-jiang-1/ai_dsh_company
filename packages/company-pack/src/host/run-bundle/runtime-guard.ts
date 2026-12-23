@@ -12,7 +12,7 @@
  */
 import type { Context } from '@deepseek-ai/cordis'
 import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
-import { existsSync } from 'node:fs'
+import { pathExists } from '../fs/safe-file.ts'
 import { join } from 'node:path'
 import { validateCompanyHome } from './bootstrap.ts'
 import { currentPackMetadata, readBundleManifestState, type BundleManifestState } from './bundle-manifest.ts'
@@ -143,7 +143,7 @@ export function prepareCompanyRuntime(ctx: Context): CompanyRuntime {
     block(reason, 'Unsafe workspace placement')
     activateWriteBlock(reason, 'Unsafe workspace placement')
   }
-  if (!existsSync(configured)) {
+  if (!pathExists(configured)) {
     warn(ctx, `company-pack：workspace 不存在：${configured}；本次不写盘。`)
     const reason = `workspace 不存在：${configured}`
     const reasonEn = `Workspace does not exist: ${configured}`

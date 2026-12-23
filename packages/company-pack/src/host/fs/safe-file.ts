@@ -6,7 +6,29 @@
  * 这里把「存在 + 是普通文件 + 不是 symlink + realpath 在 root 内」收成一份判据，读面统一消费。
  */
 import { randomUUID } from 'node:crypto'
-import { lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, realpathSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
+import {
+  closeSync,
+  constants,
+  copyFileSync,
+  cpSync,
+  existsSync,
+  fstatSync,
+  linkSync,
+  lstatSync,
+  mkdirSync,
+  openSync,
+  readdirSync,
+  readFileSync,
+  readlinkSync,
+  realpathSync,
+  renameSync,
+  rmSync,
+  rmdirSync,
+  statSync,
+  unlinkSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs'
 import { basename, dirname, isAbsolute, join, parse, relative, resolve, sep } from 'node:path'
 import { RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
 import { isRelativeEscape, splitPathSegments } from '../../lib/shared/path-sanitize.ts'
@@ -381,4 +403,191 @@ export function removeTextInside(root: string, path: string): boolean {
   } catch {
     return false
   }
+}
+
+export interface HostEntryStat {
+  isFile(): boolean
+  isDirectory(): boolean
+  isSymbolicLink(): boolean
+  readonly size: number
+  readonly mtimeMs: number
+  readonly dev: number
+  readonly ino: number
+}
+
+export interface HostDirEntry {
+  readonly name: string
+  isFile(): boolean
+  isDirectory(): boolean
+  isSymbolicLink(): boolean
+}
+
+function isEnoentError(error: unknown): boolean {
+  return error !== null && typeof error === 'object'
+    && (error as { readonly code?: unknown }).code === 'ENOENT'
+}
+
+/**
+ * Inspect one path without following symlinks.
+ * When `propagateErrors` is true, returns null only on `ENOENT` and rethrows other errnos.
+ */
+export function lstatEntry(
+  path: string,
+  options?: { readonly propagateErrors?: boolean },
+): HostEntryStat | null {
+  try {
+    return lstatSync(path)
+  } catch (error) {
+    if (options?.propagateErrors === true && !isEnoentError(error)) throw error
+    return null
+  }
+}
+
+/** Inspect one path while following symlinks; returns null when missing or unreadable. */
+export function statFollowingEntry(path: string): HostEntryStat | null {
+  try {
+    return statSync(path)
+  } catch {
+    return null
+  }
+}
+
+/** Check whether a path exists on disk. */
+export function pathExists(path: string): boolean {
+  return existsSync(path)
+}
+
+/** Resolve the physical path strictly, throwing on missing/IO errors. */
+export function realpathStrict(path: string): string {
+  return realpathSync(path)
+}
+
+/** Resolve the native physical path, returning undefined when missing or unreadable. */
+export function realpathNativeOrUndefined(path: string): string | undefined {
+  try {
+    return realpathSync.native(path)
+  } catch {
+    return undefined
+  }
+}
+
+/** Read directory entries with file type metadata. */
+export function listDirectoryEntries(dir: string): readonly HostDirEntry[] {
+  return readdirSync(dir, { withFileTypes: true })
+}
+
+/** Read directory entry names. */
+export function listDirectoryNames(dir: string): readonly string[] {
+  return readdirSync(dir)
+}
+
+/**
+ * Strict UTF-8 text read directly over `node:fs.readFileSync`.
+ * Kept as a direct call so test spies on `node:fs.readFileSync` observe exact target reads.
+ */
+export function readHostTextStrict(path: string): string {
+  return readFileSync(path, 'utf8')
+}
+
+/** Read a bundled read-only regular file (following symlinks); returns undefined if absent or non-file. */
+export function readBundledFileIfRegular(path: string): string | undefined {
+  try {
+    return statSync(path).isFile() ? readFileSync(path, 'utf8') : undefined
+  } catch {
+    return undefined
+  }
+}
+
+export type BoundedNoFollowRead =
+  | { readonly ok: true; readonly text: string }
+  | { readonly ok: false; readonly reason: 'not-file' | 'too-large' }
+
+/** Open a regular file with `O_NOFOLLOW`, verify type and size via `fstatSync`, and read UTF-8 text. */
+export function readBoundedRegularFileNoFollow(path: string, maxBytes: number): BoundedNoFollowRead {
+  const fd = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW)
+  try {
+    const info = fstatSync(fd)
+    if (!info.isFile()) return { ok: false, reason: 'not-file' }
+    if (info.size > maxBytes) return { ok: false, reason: 'too-large' }
+    return { ok: true, text: readFileSync(fd, 'utf8') }
+  } finally {
+    closeSync(fd)
+  }
+}
+
+/** Write a file atomically via a sibling `wx` temp file and `rename`. */
+export function writeHostAtomic(
+  path: string,
+  data: string,
+  options?: { readonly ensureParentDir?: boolean },
+): void {
+  if (options?.ensureParentDir === true) {
+    mkdirSync(dirname(path), { recursive: true })
+  }
+  const temporary = `${path}.${String(process.pid)}.${String(Date.now())}.${randomUUID()}.tmp`
+  try {
+    writeFileSync(temporary, data, { flag: 'wx' })
+    renameSync(temporary, path)
+  } catch (error) {
+    try {
+      unlinkSync(temporary)
+    } catch (unlinkError) {
+      if (!isMissingPathError(unlinkError)) {
+        // Leave cleanup failure silent only when temp file is already gone or unremovable before rethrow.
+      }
+    }
+    throw error
+  }
+}
+
+/** Exclusively create and write a new file (`flag: 'wx'`). */
+export function writeFileExclusive(path: string, data: string): void {
+  writeFileSync(path, data, { flag: 'wx' })
+}
+
+/** Exclusively publish an existing temp file to `target` via hard link (`linkSync`). */
+export function publishFileExclusive(srcTemp: string, target: string): void {
+  linkSync(srcTemp, target)
+}
+
+/** Create a directory (optionally recursive). */
+export function ensureHostDir(path: string, options?: { readonly recursive?: boolean }): void {
+  if (options?.recursive === true) mkdirSync(path, { recursive: true })
+  else mkdirSync(path)
+}
+
+/** Rename a file or directory. */
+export function renameHostPath(from: string, to: string): void {
+  renameSync(from, to)
+}
+
+/** Remove one file link. */
+export function unlinkHostPath(path: string): void {
+  unlinkSync(path)
+}
+
+/** Remove a file or directory with optional `recursive` / `force` flags. */
+export function removeHostPath(path: string, options?: { readonly recursive?: boolean; readonly force?: boolean }): void {
+  rmSync(path, options)
+}
+
+/** Remove an empty directory. */
+export function removeEmptyDir(path: string): void {
+  rmdirSync(path)
+}
+
+/** Copy one file, optionally refusing to overwrite an existing destination (`COPYFILE_EXCL`). */
+export function copyHostFile(src: string, dest: string, options?: { readonly noClobber?: boolean }): void {
+  if (options?.noClobber === true) copyFileSync(src, dest, constants.COPYFILE_EXCL)
+  else copyFileSync(src, dest)
+}
+
+/** Recursively copy a directory tree without following symlinks into external targets. */
+export function copyHostDirTree(src: string, dest: string): void {
+  cpSync(src, dest, { recursive: true, dereference: false })
+}
+
+/** Update file access and modification timestamps. */
+export function touchHostPath(path: string, atime: Date, mtime: Date): void {
+  utimesSync(path, atime, mtime)
 }

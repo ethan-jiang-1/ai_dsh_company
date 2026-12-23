@@ -6,7 +6,6 @@
  * `project-services` / `managed-service` 缺 SOW/UAT/SLA/Runbook 等应在操作员收口时红，而不是靠角色自证。
  */
 import type { Context } from '@deepseek-ai/cordis'
-import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { RUN_BUNDLE_DIR } from '../../lib/shared/run-bundle-paths.ts'
 import { join } from 'node:path'
 import { blockedCompanyTextPair } from './blocked-text.ts'
@@ -14,7 +13,7 @@ import { registerLocalizedCommand } from './localized-command.ts'
 import type { CompanyLanguageState } from '../language/company-language.ts'
 import { resolveCommandWorkspaceOrError, type CommandAgent } from './command-workspace.ts'
 import { contentMemberFile, isSafeContentId } from './content-id.ts'
-import { isPlainFileInside, readFileInsideState } from '../fs/safe-file.ts'
+import { isPlainFileInside, listDirectoryEntries, readBundledFileIfRegular, readFileInsideState } from '../fs/safe-file.ts'
 import { resolveDeliverablePath } from './deliverable-path.ts'
 import {
   deliveryModeScalarProblem,
@@ -57,7 +56,7 @@ export interface DeliveryCommandOptions {
 /** 枚举 content 包某子族下的目录名（只用于错误提示）。 */
 export function listContentSubdirs(contentDir: string, family: string): string[] {
   try {
-    return readdirSync(join(contentDir, family), { withFileTypes: true })
+    return listDirectoryEntries(join(contentDir, family))
       .filter(entry => entry.isDirectory())
       .map(entry => entry.name)
       .sort()
@@ -71,13 +70,7 @@ function availableModes(contentDir: string): string[] {
   return listContentSubdirs(contentDir, 'delivery-modes')
 }
 
-const readIfExists = (path: string): string | undefined => {
-  try {
-    return statSync(path).isFile() ? readFileSync(path, 'utf8') : undefined
-  } catch {
-    return undefined
-  }
-}
+const readIfExists = (path: string): string | undefined => readBundledFileIfRegular(path)
 
 /** 读 `content/delivery-modes/<mode>/delivery-rules.json`（`/delivery check` 与 `prd-gate` 共用，BUG-421）。 */
 export function loadDeliveryRulesForMode(

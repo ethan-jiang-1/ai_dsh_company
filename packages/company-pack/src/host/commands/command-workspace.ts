@@ -12,6 +12,7 @@
  * 盘外会话返回空串，由调用方给可操作错误；只有无会话 cwd 时才回退启动 workspace。
  */
 import { resolveCompanySessionRoot } from '../workspace/session-company-root.ts'
+import { sessionHeaderCwd } from '../../lib/shared/session-header.ts'
 
 export interface CommandAgent {
   readonly session?: {
@@ -26,8 +27,8 @@ export interface CommandAgent {
  * 盘外/危险落点返回空串（BUG-465 / BUG-685）。
  */
 export function commandWorkspace(workspace: string, agent: CommandAgent | undefined): string {
-  const cwd = agent?.session?.header?.cwd
-  if (typeof cwd === 'string' && cwd.trim() !== '') {
+  const cwd = sessionHeaderCwd(agent?.session)
+  if (cwd !== undefined) {
     return resolveCompanySessionRoot({ cwd, bootWorkspace: workspace }).root ?? ''
   }
   return resolveCompanySessionRoot({ bootWorkspace: workspace }).root ?? ''

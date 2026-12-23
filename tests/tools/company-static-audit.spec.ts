@@ -645,6 +645,19 @@ describe('BUG-340 · 六条绕过缝隙的负控', () => {
       { baselines: { hostDirectFsAllowlist: ['packages/company-pack/src/host/fs/safe-file.ts'], frozenHeaderReadAllowlist: {} } },
     )
     expect(badHostSeams.violations.map(v => v.rule)).toEqual(['R5:host-direct-fs', 'R5:frozen-header-read'])
+    const ownerHeaderSeam = runVirtual(
+      'packages/company-pack/src/lib/shared/session-header.ts',
+      `
+        export function cwdOf(session: { readonly header?: { readonly cwd?: unknown } } | undefined) {
+          return session?.header?.cwd
+        }
+        export function presetOf(session: { readonly header?: { readonly agentPreset?: unknown } } | undefined) {
+          return session?.header?.agentPreset
+        }
+      `,
+      { baselines: { frozenHeaderReadAllowlist: {} } },
+    )
+    expect(ownerHeaderSeam.violations).toEqual([])
 
     // 5) R3:test-type-escape-ratchet (fast ts.createSourceFile scan on temp test file)
     const tmpDir = mkdtempSync(join(tmpdir(), 'static-audit-test-ratchet-'))

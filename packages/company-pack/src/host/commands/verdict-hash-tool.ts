@@ -4,14 +4,14 @@
  * workflows because all presets dropped `@deepseek-ai/dsh-tool-bash` (BUG-428).
  */
 import { createHash } from 'node:crypto'
-import { closeSync, constants, existsSync, fstatSync, openSync, readFileSync } from 'node:fs'
 import { isAbsolute, relative, resolve } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import { checkVerdictText, fixVerdictText, normalizeVerdictBody } from '../../lib/docs/verdict-hash.ts'
 import { RUN_BUNDLE_DIR } from '../../lib/shared/run-bundle-paths.ts'
+import { sessionHeaderCwd } from '../../lib/shared/session-header.ts'
 import type { CompanyLanguageState } from '../language/company-language.ts'
-import { isInside, plainFileProblem } from '../fs/safe-file.ts'
+import { isInside, pathExists, plainFileProblem, readBoundedRegularFileNoFollow } from '../fs/safe-file.ts'
 import { redactHostPaths } from '../fs/write-failure.ts'
 import { sanitizeToolContentFinalizer } from '../fs/tool-output-sanitizer.ts'
 import { canonicalPath } from '../run-bundle/paths.ts'
@@ -61,8 +61,7 @@ function resolveSessionWorkspaces(
       if (typeof live === 'string' && live.trim() !== '') liveCwd = live
     } catch { /* intentional-fallback: fall back to frozen header cwd */ }
   }
-  const sessionCwd = agent?.session?.header?.cwd
-  const headerCwd = typeof sessionCwd === 'string' && sessionCwd.trim() !== '' ? sessionCwd : undefined
+  const headerCwd = sessionHeaderCwd(agent?.session)
   const configured = configuredWorkspace !== undefined && configuredWorkspace.trim() !== '' ? configuredWorkspace : undefined
   // BUG-826：统一使用 resolveCompanySessionRoot，严禁 `?? sessionCwd` 回落到危险根或内层 v99 子目录。
   const resolved = resolveCompanySessionRoot({
@@ -79,7 +78,7 @@ function resolveVerdictTargetPath(anchorRoot: string, liveCwd: string | undefine
   if (isAbsolute(rawPath)) return resolve(rawPath)
   const fromAnchor = resolve(anchorRoot, rawPath)
   const norm = rawPath.replaceAll('\\', '/').replace(/^\.\//, '')
-  if (norm.startsWith(`${RUN_BUNDLE_DIR}/`) || existsSync(fromAnchor)) return fromAnchor
+  if (norm.startsWith(`${RUN_BUNDLE_DIR}/`) || pathExists(fromAnchor)) return fromAnchor
   if (liveCwd !== undefined && isInside(canonicalPath(anchorRoot), canonicalPath(liveCwd))) {
     return resolve(liveCwd, rawPath)
   }
@@ -173,27 +172,16 @@ export function registerVerdictHashTool(ctx: Context, options: VerdictHashToolOp
               note: `Forbidden: access is restricted to quality-loop verdict markdown files under .dsh-company/deliverables/<slug>/quality-loop/*.md (${rawPath}).`,
             }
           }
-          const maxVerdictBytes = 2 * 1024 * 1024
-          const fd = openSync(target, constants.O_RDONLY | constants.O_NOFOLLOW)
-          let current: string
-          try {
-            const info = fstatSync(fd)
-            if (!info.isFile()) {
-              return {
-                ok: false,
-                note: `Verdict path is not a regular file: ${rawPath}.`,
-              }
+          const bounded = readBoundedRegularFileNoFollow(target, 2 * 1024 * 1024)
+          if (!bounded.ok) {
+            return {
+              ok: false,
+              note: bounded.reason === 'not-file'
+                ? `Verdict path is not a regular file: ${rawPath}.`
+                : 'Verdict file exceeds 2 MiB limit.',
             }
-            if (info.size > maxVerdictBytes) {
-              return {
-                ok: false,
-                note: 'Verdict file exceeds 2 MiB limit.',
-              }
-            }
-            current = readFileSync(fd, 'utf8')
-          } finally {
-            closeSync(fd)
           }
+          const current = bounded.text
           if (action === 'fix') {
             const getSvc = (ctx as { readonly get?: (name: string) => unknown }).get
             const hostPolicy = typeof getSvc === 'function'

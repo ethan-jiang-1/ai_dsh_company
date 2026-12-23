@@ -15,7 +15,7 @@
  *    `subagent_fork` workers after other company functions (`ceo`/`cmo`/`vp-eng`/`vp-sales`/`coo`/`cfo`).
  */
 import type { Context } from '@deepseek-ai/cordis'
-import { lstatSync } from 'node:fs'
+import { lstatEntry, readFileInsideState } from '../fs/safe-file.ts'
 import { dirname, isAbsolute, join, posix, resolve } from 'node:path'
 import { isSupportPreset } from '../../lib/delegation/delegation-surface.ts'
 import { canonicalizeGuardToken, sanitizeHostPath } from '../../lib/shared/path-sanitize.ts'
@@ -24,7 +24,7 @@ import { companyLogger, recordCompanySessionTrace } from '../logging/host-observ
 import { composedPresetOf } from '../prompt/handbook.ts'
 import { resolvePhysicalPath } from '../run-bundle/paths.ts'
 import { resolveCompanySessionRoot } from '../workspace/session-company-root.ts'
-import { readFileInsideState } from '../fs/safe-file.ts'
+import { rawSessionHeaderCwd } from '../../lib/shared/session-header.ts'
 import {
   collectDeliverableSegments,
   extractApplyPatchPaths,
@@ -128,12 +128,8 @@ const NAMED_SUPPORT_SPAWN_TOOLS: ReadonlySet<string> = new Set([
 ])
 
 function isRegularNonSymlinkFile(path: string): boolean {
-  try {
-    const info = lstatSync(path)
-    return info.isFile() && !info.isSymbolicLink()
-  } catch {
-    return false
-  }
+  const info = lstatEntry(path)
+  return info !== null && info.isFile() && !info.isSymbolicLink()
 }
 
 interface SubagentsNamesReader {
@@ -180,7 +176,7 @@ function resolveLiveAgentCwd(agent: AgentLike | undefined, hostCtx?: Context): s
     const live = readFrom(agent?.ctx) ?? readFrom(hostCtx)
     if (live !== undefined) return live
   }
-  return session?.header?.cwd
+  return rawSessionHeaderCwd(session)
 }
 
 
@@ -648,7 +644,7 @@ export function evaluateCompanyComplianceGuard(
   if (namedVpTarget !== undefined) {
     // BUG-851：编制只认与围栏/根锚点同一事实源 resolveCompanySessionRoot；不再信任最近子目录的诱饵 org.md。
     // BUG-527：优先使用不可变 session.header.cwd 所属公司盘根，防止 `cd` 切出工作区后误改编制。
-    const headerCwd = exec.agent?.session?.header?.cwd
+    const headerCwd = rawSessionHeaderCwd(exec.agent?.session)
     const bootWorkspace = typeof deps.bootWorkspace === 'string' && deps.bootWorkspace.trim() !== ''
       ? deps.bootWorkspace
       : undefined

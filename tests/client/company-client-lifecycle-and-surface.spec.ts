@@ -334,9 +334,9 @@ describe('company client runtime surface, HMR unload/reload, and scoped dependen
       const beforeTabs = tabs.entries().map(t => t.id).filter(id => id.startsWith('dsh-company-pack/'))
       expect(beforeTabs).toEqual(['dsh-company-pack/ops', 'dsh-company-pack/archive', MOTION_TAB_ID, ROLE_TAB_ID])
       for (const [k, v] of Object.entries(beforeCounts)) {
-        // `hqCultivation` is declared on `main` (`children`), so it activates on HQ mount (`0` at idle boot).
-        if (k === 'hqCultivation') expect(v).toBe(0)
-        else expect(v, `full-peer slot group ${k} must mount (>0) before reload`).toBeGreaterThan(0)
+        // `hqCultivation` now registers via `registerCompanySlot` (with `locale: COMPANY_NS`),
+        // so `byLocale` observes it before reload and 0 after unload.
+        expect(v, `full-peer slot group ${k} must mount (>0) before reload`).toBeGreaterThan(0)
       }
       expect(document.querySelectorAll('style[data-company-pack="styles"]').length).toBe(1)
       expect(localStorage.getItem(HEARTBEAT_KEY)).not.toBeNull()

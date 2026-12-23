@@ -5,10 +5,21 @@
  * 读、写都必须先证明：根是 workspace 内的普通目录；中间目录不是 symlink；最终文件不是目录。
  * 这里把「根/子目录/读/原子写」收成一份判据；catalog / ledger / startup / bootstrap / 命令共用。
  */
-import { lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, unlinkSync, writeFileSync, type Stats } from 'node:fs'
+import {
+  ensureHostDir,
+  isInside,
+  listDirectoryNames,
+  lstatEntry,
+  plainFileProblem,
+  readHostTextStrict,
+  realpathStrict,
+  renameHostPath,
+  unlinkHostPath,
+  writeFileExclusive,
+  type HostEntryStat,
+} from '../fs/safe-file.ts'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
-import { plainFileProblem, isInside } from '../fs/safe-file.ts'
 import { RUN_BUNDLE_DIR } from '../../lib/shared/run-bundle-paths.ts'
 import { assertCompanyWritesAllowed } from './write-gate.ts'
 
@@ -42,8 +53,8 @@ export function companyHomeOf(workspace: string): string {
   return join(workspace, RUN_BUNDLE_DIR)
 }
 
-function lstatOrNull(path: string): Stats | null {
-  try { return lstatSync(path) } catch { return null }
+function lstatOrNull(path: string): HostEntryStat | null {
+  return lstatEntry(path)
 }
 
 interface ResolvedCompanyPath {
@@ -120,7 +131,7 @@ function walkSegmentList(root: string, segments: readonly string[], create: bool
     let info = lstatOrNull(current)
     if (info === null) {
       if (!create) return current
-      try { mkdirSync(current) } catch (error) {
+      try { ensureHostDir(current) } catch (error) {
         throw unsafePath(`无法创建公司盘子目录：${current}（${(error as Error).message}）`, `Cannot create company disk subdirectory: ${current} (${(error as Error).message})`, lang)
       }
       info = lstatOrNull(current)
@@ -204,7 +215,7 @@ function writeAtomicAtRoot(
   const parentSegments = segments.slice(0, -1)
   const leaf = segments[segments.length - 1] ?? ''
   const parent = parentSegments.length === 0 ? root : walkSegmentList(root, parentSegments, true, lang)
-  const parentReal = (deps.realpath ?? realpathSync)(parent)
+  const parentReal = (deps.realpath ?? realpathStrict)(parent)
   const target = join(parent, leaf)
   const info = lstatOrNull(target)
   if (info !== null && info.isDirectory()) {
@@ -212,13 +223,14 @@ function writeAtomicAtRoot(
   }
   const temporary = `${target}.${String(process.pid)}.${randomUUID()}.tmp`
   try {
-    ;(deps.writeFile ?? writeFileSync)(temporary, text, { flag: 'wx' })
+    if (deps.writeFile !== undefined) deps.writeFile(temporary, text, { flag: 'wx' })
+    else writeFileExclusive(temporary, text)
     // 注入缝：测试在这里把父目录换成 symlink；生产路径下窗口极小，但 rename 仍走路径，
     // Node 没有 renameat/openat，无法完全关闭——残余风险见 Note。
-    recheckParent(root, traversedPrefixes, parentSegments, parentReal, deps.realpath ?? realpathSync, lang)
-    ;(deps.rename ?? renameSync)(temporary, target)
+    recheckParent(root, traversedPrefixes, parentSegments, parentReal, deps.realpath ?? realpathStrict, lang)
+    ;(deps.rename ?? renameHostPath)(temporary, target)
   } catch (error) {
-    try { (deps.unlink ?? unlinkSync)(temporary) } catch { /* intentional-fallback: cleanup before rethrow */ }
+    try { (deps.unlink ?? unlinkHostPath)(temporary) } catch { /* intentional-fallback: cleanup before rethrow */ }
     throw error
   }
 }
@@ -234,7 +246,7 @@ export function ensureCompanyRoot(workspace: string, options: { readonly create?
   let info = lstatOrNull(root)
   if (info === null) {
     if (options.create !== true) return root
-    try { mkdirSync(root) } catch (error) {
+    try { ensureHostDir(root) } catch (error) {
       throw unsafePath(`无法创建公司盘根：${root}（${(error as Error).message}）`, `Cannot create company disk root: ${root} (${(error as Error).message})`, lang)
     }
     const createdInfo = lstatOrNull(root)
@@ -244,7 +256,7 @@ export function ensureCompanyRoot(workspace: string, options: { readonly create?
   if (info.isSymbolicLink()) throw unsafePath(`公司盘根是 symlink，拒绝：${root}`, `Company disk root is a symlink, refusing: ${root}`, lang)
   if (!info.isDirectory()) throw unsafePath(`公司盘根不是目录：${root}`, `Company disk root is not a directory: ${root}`, lang)
   try {
-    if (!isInside(workspace, realpathSync(root))) {
+    if (!isInside(workspace, realpathStrict(root))) {
       throw unsafePath(`公司盘根真实路径越出 workspace：${root}`, `Company disk root real path escapes workspace: ${root}`, lang)
     }
   } catch (error) {
@@ -296,7 +308,7 @@ function readCompanyFileUnderRoot(root: string, rawRel: string, stripCompanyPref
   const problem = plainFileProblem(root, target)
   if (problem === 'missing') return { kind: 'missing' }
   if (problem !== null) return { kind: 'unsafe', reason: `${rawRel} 不是可读普通文件（${problem}）` }
-  try { return { kind: 'text', text: readFileSync(target, 'utf8') } } catch (error) {
+  try { return { kind: 'text', text: readHostTextStrict(target) } } catch (error) {
     return { kind: 'unsafe', reason: `${rawRel} 读取失败：${(error as Error).message}` }
   }
 }
@@ -353,7 +365,7 @@ export function ensureCompanyRootAt(
   let info = lstatOrNull(companyHome)
   if (info === null) {
     if (options.create !== true) return companyHome
-    try { mkdirSync(companyHome, { recursive: true }) } catch (error) {
+    try { ensureHostDir(companyHome, { recursive: true }) } catch (error) {
       throw unsafePath(`无法创建公司盘根：${companyHome}（${(error as Error).message}）`, `Cannot create company disk root: ${companyHome} (${(error as Error).message})`, lang)
     }
     info = lstatOrNull(companyHome)
@@ -460,7 +472,7 @@ export function listCompanyDraftsAt(companyHome: string, draftsRel: string): Com
     return { kind: 'unsafe', reason: `${draftsRel} is not a plain directory` }
   }
   try {
-    const entries = readdirSync(target).filter(name => name.endsWith('.md')).sort()
+    const entries = listDirectoryNames(target).filter(name => name.endsWith('.md')).sort()
     return { kind: 'files', files: entries }
   } catch (error) {
     return { kind: 'unsafe', reason: `${draftsRel} read failed: ${(error as Error).message}` }

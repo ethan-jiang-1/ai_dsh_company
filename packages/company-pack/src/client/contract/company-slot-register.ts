@@ -69,6 +69,12 @@ export function withCompanySessionGuard<P extends CompanyGuardedSlotProps>(
   return GuardedCompanySlot
 }
 
+/** Child slot declaration metadata on a registered slot entry. */
+export interface CompanySlotChildSpec {
+  readonly kind: 'single' | 'list'
+  readonly scope?: 'global' | 'session'
+}
+
 /** Typed slot registration descriptor passed to `slots.register`. */
 export interface CompanySlotRegistrationRecord {
   readonly name: string
@@ -78,6 +84,7 @@ export interface CompanySlotRegistrationRecord {
   readonly order?: number
   readonly priority?: number
   readonly label?: () => string
+  readonly children?: Readonly<Record<string, CompanySlotChildSpec>>
   readonly inject?: unknown
   readonly select?: unknown
 }
@@ -90,7 +97,8 @@ export interface CompanySlotRegistryLike {
 
 export interface CompanySlotDefinition<
   R extends object = Record<string, never>,
-  Args extends readonly unknown[] = readonly [],
+  InjectArgs extends readonly unknown[] = readonly [],
+  SelectArgs extends readonly unknown[] = readonly [],
 > {
   readonly name: string
   readonly id?: string
@@ -98,8 +106,47 @@ export interface CompanySlotDefinition<
   readonly order?: number
   readonly priority?: number
   readonly label?: () => string
-  readonly inject?: (...args: Args) => InjectWithoutStaticT<R>
-  readonly select?: (...args: Args) => unknown
+  readonly children?: Readonly<Record<string, CompanySlotChildSpec>>
+  readonly inject?: (...args: InjectArgs) => InjectWithoutStaticT<R>
+  readonly select?: (...args: SelectArgs) => unknown
+}
+
+function buildCompanySlotRecord<
+  R extends object,
+  InjectArgs extends readonly unknown[],
+  SelectArgs extends readonly unknown[],
+>(definition: CompanySlotDefinition<R, InjectArgs, SelectArgs>): CompanySlotRegistrationRecord {
+  return {
+    name: definition.name,
+    locale: COMPANY_NS,
+    ...(definition.id === undefined ? {} : { id: definition.id }),
+    ...(definition.key === undefined ? {} : { key: definition.key }),
+    ...(definition.order === undefined ? {} : { order: definition.order }),
+    ...(definition.priority === undefined ? {} : { priority: definition.priority }),
+    ...(definition.label === undefined ? {} : { label: definition.label }),
+    ...(definition.children === undefined ? {} : { children: definition.children }),
+    ...(definition.inject === undefined ? {} : { inject: definition.inject }),
+    ...(definition.select === undefined ? {} : { select: definition.select }),
+  }
+}
+
+/**
+ * Register one slot entry inside an existing `slots.inject(name, () => [...])` callback:
+ * - Always attaches `locale: COMPANY_NS` for reactive `kit.t`;
+ * - Statically rejects `inject()` returning `t` (`BUG-483`);
+ * - Avoids double-wrapping `slots.inject` (`BUG-679`).
+ */
+export function registerCompanySlotEntry<
+  P,
+  R extends object = Record<string, never>,
+  InjectArgs extends readonly unknown[] = readonly [],
+  SelectArgs extends readonly unknown[] = readonly [],
+>(
+  slots: Pick<CompanySlotRegistryLike, 'register'>,
+  definition: CompanySlotDefinition<R, InjectArgs, SelectArgs>,
+  component: ComponentType<P>,
+): () => void {
+  return slots.register(buildCompanySlotRecord(definition), component)
 }
 
 /**
@@ -111,22 +158,12 @@ export interface CompanySlotDefinition<
 export function registerCompanySlot<
   P,
   R extends object = Record<string, never>,
-  Args extends readonly unknown[] = readonly [],
+  InjectArgs extends readonly unknown[] = readonly [],
+  SelectArgs extends readonly unknown[] = readonly [],
 >(
   slots: CompanySlotRegistryLike,
-  definition: CompanySlotDefinition<R, Args>,
+  definition: CompanySlotDefinition<R, InjectArgs, SelectArgs>,
   component: ComponentType<P>,
 ): void {
-  const entryDef: CompanySlotRegistrationRecord = {
-    name: definition.name,
-    locale: COMPANY_NS,
-    ...(definition.id === undefined ? {} : { id: definition.id }),
-    ...(definition.key === undefined ? {} : { key: definition.key }),
-    ...(definition.order === undefined ? {} : { order: definition.order }),
-    ...(definition.priority === undefined ? {} : { priority: definition.priority }),
-    ...(definition.label === undefined ? {} : { label: definition.label }),
-    ...(definition.inject === undefined ? {} : { inject: definition.inject }),
-    ...(definition.select === undefined ? {} : { select: definition.select }),
-  }
-  slots.inject(definition.name, () => slots.register(entryDef, component))
+  slots.inject(definition.name, () => registerCompanySlotEntry(slots, definition, component))
 }

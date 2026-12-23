@@ -11,7 +11,7 @@
  * 本 section 是公司手册，两者不混。
  */
 import type { Context } from '@deepseek-ai/cordis'
-import { existsSync, readFileSync } from 'node:fs'
+import { pathExists, readHostTextStrict } from '../fs/safe-file.ts'
 import { join } from 'node:path'
 import { startupWorkspace } from '../../lib/startup/startup-settings.ts'
 import { isRoleId } from '../../lib/shared/role-copy.ts'
@@ -63,7 +63,7 @@ export function readHandbook(contentDir: string, workspace?: string): HandbookIn
     : defaultSource
   const raw = useOverride
     ? overrideRead.text
-    : (existsSync(defaultSource) ? readFileSync(defaultSource, 'utf8') : '')
+    : (pathExists(defaultSource) ? readHostTextStrict(defaultSource) : '')
   const warning = overrideRead?.kind === 'unsafe'
     ? `company-pack：忽略不安全的公司手册覆盖 ${overrideRel}（${overrideRead.reason}），回退默认手册`
     : undefined

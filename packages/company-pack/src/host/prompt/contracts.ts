@@ -13,7 +13,7 @@
  * 不静默塞给所有 agent。
  */
 import type { Context } from '@deepseek-ai/cordis'
-import { readFileSync } from 'node:fs'
+import { readHostTextStrict } from '../fs/safe-file.ts'
 import { join } from 'node:path'
 import { scopeOf } from '@deepseek-ai/dsh-scope'
 import { injectEachAgent } from '../run-bundle/for-each-agent.ts'
@@ -36,7 +36,7 @@ interface ContractOptions {
 
 /** 读 pack 的 workflow 合同正文（content/contracts/workflow.md）。 */
 export function readWorkflowContract(contentDir: string): string {
-  return readFileSync(join(contentDir, 'contracts', 'workflow.md'), 'utf8')
+  return readHostTextStrict(join(contentDir, 'contracts', 'workflow.md'))
 }
 
 /** 工具面里是否有 `workflow`；scope 不可用/服务缺席时返回 false，交给 fallback。 */

@@ -5,8 +5,7 @@
  * 语义：存在的路径走 `realpath`（解符号链接），不存在的退 `resolve`（只做绝对化）。
  * 为什么住 host/：用了 `node:fs`，不能进 lib/（lib 会被编进浏览器叶，TS2591 已实证）。
  */
-import { lstatSync } from 'node:fs'
-import { canonicalRealPath, resolveRealPathResult } from '../fs/safe-file.ts'
+import { canonicalRealPath, lstatEntry, resolveRealPathResult } from '../fs/safe-file.ts'
 import { dirname, isAbsolute, join, resolve } from 'node:path'
 import { isDangerousRoot } from '../workspace/dangerous-roots.ts'
 import { RUN_BUNDLE_DIR } from '../../lib/shared/run-bundle-paths.ts'
@@ -34,12 +33,8 @@ export function resolvePhysicalPath(path: string, base: string): string {
 }
 
 function isPlainDir(target: string): boolean {
-  try {
-    const info = lstatSync(target)
-    return !info.isSymbolicLink() && info.isDirectory()
-  } catch {
-    return false
-  }
+  const info = lstatEntry(target)
+  return info !== null && !info.isSymbolicLink() && info.isDirectory()
 }
 
 /** 判断目录是否为非危险根、含非软链 `.dsh-company/` 的合法公司工作区根。 */

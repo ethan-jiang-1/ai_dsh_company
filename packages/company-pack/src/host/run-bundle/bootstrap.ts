@@ -8,7 +8,19 @@
  * 本模块只做纯计划/落盘，不注册服务、不抛错；调用方接住错误，避免 apply 期异常连累应用。
  */
 import { isRelativeEscape, splitPathSegments } from '../../lib/shared/path-sanitize.ts'
-import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
+import {
+  canonicalRealPath,
+  ensureHostDir,
+  listDirectoryEntries,
+  lstatEntry,
+  pathComparisonKey,
+  pathExists,
+  readHostTextStrict,
+  realpathStrict,
+  renameHostPath,
+  unlinkHostPath,
+  writeFileExclusive,
+} from '../fs/safe-file.ts'
 import { homedir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { isAbsolute, dirname, join, relative, resolve, sep } from 'node:path'
@@ -16,7 +28,6 @@ import { yamlScalar } from '../../lib/docs/yaml-scalar.ts'
 import { ROLE_CANONICAL } from '../../lib/shared/role-copy.ts'
 import { RUN_BUNDLE_DIR, RUN_BUNDLE_REL } from './run-bundle.ts'
 import { isDangerousRoot } from '../workspace/dangerous-roots.ts'
-import { canonicalRealPath, pathComparisonKey } from '../fs/safe-file.ts'
 import { assertCompanyWritesAllowed } from './write-gate.ts'
 
 /** 六角色（researcher 没有 CHARTER）。 */
@@ -106,20 +117,17 @@ export interface CompanyProductType {
 type LstatKind = 'missing' | 'symlink' | 'dir' | 'file' | 'other'
 
 function lstatKind(path: string): LstatKind {
-  try {
-    const info = lstatSync(path)
-    if (info.isSymbolicLink()) return 'symlink'
-    if (info.isDirectory()) return 'dir'
-    if (info.isFile()) return 'file'
-    return 'other'
-  } catch {
-    return 'missing'
-  }
+  const info = lstatEntry(path)
+  if (info === null) return 'missing'
+  if (info.isSymbolicLink()) return 'symlink'
+  if (info.isDirectory()) return 'dir'
+  if (info.isFile()) return 'file'
+  return 'other'
 }
 
 function isRealPathInside(root: string, target: string): boolean {
   try {
-    const rel = relative(realpathSync(root), realpathSync(target))
+    const rel = relative(realpathStrict(root), realpathStrict(target))
     return rel === '' || (!isRelativeEscape(rel) && !isAbsolute(rel))
   } catch {
     return false
@@ -162,7 +170,7 @@ function readSafePlainFile(
   if (inspected.leaf === 'missing') return { kind: 'missing' }
   if (inspected.leaf !== 'file') return { kind: 'unsafe', reason: `${relPath} is not a regular file` }
   try {
-    return { kind: 'text', text: readFileSync(inspected.full, 'utf8') }
+    return { kind: 'text', text: readHostTextStrict(inspected.full) }
   } catch (error) {
     return { kind: 'unsafe', reason: `${relPath} unreadable: ${(error as Error).message}` }
   }
@@ -180,7 +188,7 @@ function parseProductTypeFromText(text: string): string | null {
 function readProductType(path: string): string | null {
   if (lstatKind(path) !== 'file') return null
   try {
-    return parseProductTypeFromText(readFileSync(path, 'utf8'))
+    return parseProductTypeFromText(readHostTextStrict(path))
   } catch {
     return null
   }
@@ -210,7 +218,7 @@ export function resolveCompanyProductType(contentDir: string, workspace: string)
  */
 export function planBootstrap(contentDir: string, workspace: string): BootstrapPlan {
   const base = { workspace, contentDir, warnings: [] as string[] }
-  if (!existsSync(contentDir) || !lstatSync(contentDir).isDirectory()) {
+  if (!pathExists(contentDir) || lstatKind(contentDir) !== 'dir') {
     return { ...base, entries: [], creates: 0, skips: 0, error: `content 目录不存在：${contentDir}` }
   }
   const company = resolveCompanyProductType(contentDir, workspace)
@@ -290,10 +298,10 @@ function unsafeSeedSource(source: string): boolean {
  */
 export function readSeeds(contentDir: string, options: ReadSeedsOptions = {}): SeedReadResult {
   const path = join(contentDir, SEED_MANIFEST)
-  if (!existsSync(path)) return { seeds: [], error: `缺 kb 装配清单：${SEED_MANIFEST}（安装形状不完整）` }
+  if (!pathExists(path)) return { seeds: [], error: `缺 kb 装配清单：${SEED_MANIFEST}（安装形状不完整）` }
   let parsed: { seeds?: unknown }
   try {
-    parsed = JSON.parse(readFileSync(path, 'utf8')) as { seeds?: unknown }
+    parsed = JSON.parse(readHostTextStrict(path)) as { seeds?: unknown }
   } catch (error) {
     return { seeds: [], error: `kb 装配清单不可解析：${(error as Error).message}` }
   }
@@ -329,11 +337,11 @@ export function readSeeds(contentDir: string, options: ReadSeedsOptions = {}): S
         continue
       }
       source = source.split(PRODUCT_TYPE_TOKEN).join(productType)
-      if (!existsSync(join(contentDir, source))) {
+      if (!pathExists(join(contentDir, source))) {
         warnings.push(`kb 装配条目 ${target} 的 productType「${productType}」解析不到 ${source}；跳过该条`)
         continue
       }
-    } else if (!existsSync(join(contentDir, source))) {
+    } else if (!pathExists(join(contentDir, source))) {
       return { seeds: [], error: `kb 装配缺源：${source}（${SEED_MANIFEST} 指向的文件不存在）` }
     }
     if (sources.has(source)) return { seeds: [], error: `kb 装配重复 source：${source}` }
@@ -355,7 +363,7 @@ export function applyBootstrap(plan: BootstrapPlan): BootstrapResult {
   try {
     // BUG-1028：写闸开启时严禁在断言前创建工作区目录。
     assertCompanyWritesAllowed()
-    mkdirSync(plan.workspace, { recursive: true })
+    ensureHostDir(plan.workspace, { recursive: true })
   } catch (error) {
     warnings.push(`workspace creation blocked (${(error as Error).message})`)
     return { created, skipped, warnings }
@@ -382,10 +390,9 @@ export function applyBootstrap(plan: BootstrapPlan): BootstrapResult {
     let parentBad = false
     for (const segment of parentSegments) {
       parent = join(parent, segment)
-      let info
-      try { info = lstatSync(parent) } catch { info = null }
+      const info = lstatEntry(parent)
       if (info === null) {
-        try { mkdirSync(parent) } catch (error) {
+        try { ensureHostDir(parent) } catch (error) {
           warnings.push(`${entry.rel}：父目录创建失败（${(error as Error).message}）`)
           parentBad = true
           break
@@ -397,11 +404,10 @@ export function applyBootstrap(plan: BootstrapPlan): BootstrapResult {
     }
     if (parentBad) { skipped.push(entry.rel); continue }
 
-    let info
-    try { info = lstatSync(target) } catch { info = null }
+    const info = lstatEntry(target)
     if (entry.kind === 'dir') {
       if (info === null) {
-        try { assertCompanyWritesAllowed(); mkdirSync(target) } catch (error) {
+        try { assertCompanyWritesAllowed(); ensureHostDir(target) } catch (error) {
           warnings.push(`${entry.rel}：目录骨架创建失败（${(error as Error).message}）`)
           skipped.push(entry.rel)
           continue
@@ -428,7 +434,7 @@ export function applyBootstrap(plan: BootstrapPlan): BootstrapResult {
       assertCompanyWritesAllowed()
       const data = entry.payload.kind === 'content'
         ? entry.payload.text
-        : readFileSync(join(plan.contentDir, entry.payload.sourceRel), 'utf8')
+        : readHostTextStrict(join(plan.contentDir, entry.payload.sourceRel))
       if (entry.mode === 'replace') {
         const expectedParentReal = canonicalRealPath(dirname(target))
         const initialParentRel = relative(pathComparisonKey(workspaceReal), pathComparisonKey(expectedParentReal))
@@ -437,25 +443,25 @@ export function applyBootstrap(plan: BootstrapPlan): BootstrapResult {
         }
         const temporary = `${target}.${String(process.pid)}.${Math.random().toString(36).slice(2)}.tmp`
         try {
-          writeFileSync(temporary, data, { flag: 'wx' })
+          writeFileExclusive(temporary, data)
           // BUG-1028：replace rename 前复检父目录 realpath，防 TOCTOU 替换成盘外软链。
-          const recheckParentReal = realpathSync(dirname(target))
+          const recheckParentReal = realpathStrict(dirname(target))
           const parentRel = relative(pathComparisonKey(workspaceReal), pathComparisonKey(recheckParentReal))
           if (recheckParentReal !== expectedParentReal || isRelativeEscape(parentRel) || isAbsolute(parentRel)) {
             throw new Error('parent directory changed during bootstrap replace')
           }
-          renameSync(temporary, target)
+          renameHostPath(temporary, target)
         } catch (error) {
           // BUG-1072：仅当父目录 realpath 未发生漂移时才删除临时文件，防跟随被替换软链删盘外文件。
           let sameParent = false
-          try { sameParent = realpathSync(dirname(target)) === expectedParentReal } catch { sameParent = false }
+          try { sameParent = realpathStrict(dirname(target)) === expectedParentReal } catch { sameParent = false }
           if (sameParent) {
-            try { unlinkSync(temporary) } catch { /* intentional-fallback: cleanup before rethrow */ }
+            try { unlinkHostPath(temporary) } catch { /* intentional-fallback: cleanup before rethrow */ }
           }
           throw error
         }
       } else {
-        writeFileSync(target, data, { flag: 'wx' })
+        writeFileExclusive(target, data)
       }
     } catch (error) {
       if ((error as { code?: string }).code === 'EEXIST') { skipped.push(entry.rel); continue }
@@ -580,7 +586,7 @@ export function planRoleBackfill(contentDir: string, workspace: string): RoleBac
   const base: RoleBackfillPlan = {
     workspace, contentDir, entries, creates: 0, skips: 0, drift, warnings: [],
   }
-  if (!existsSync(contentDir) || !lstatSync(contentDir).isDirectory()) {
+  if (!pathExists(contentDir) || lstatKind(contentDir) !== 'dir') {
     return { ...base, error: `content 目录不存在：${contentDir}` }
   }
   const rootCheck = inspectWorkspacePath(workspace, RUN_BUNDLE_REL.root)
@@ -594,8 +600,8 @@ export function planRoleBackfill(contentDir: string, workspace: string): RoleBac
   const warnings = [...base.warnings]
   const canonicalOrgPath = join(contentDir, ORG_SOURCE)
   const canonicalOwnersPath = join(contentDir, OWNERS_SOURCE)
-  const canonicalOrg = lstatKind(canonicalOrgPath) === 'file' ? readFileSync(canonicalOrgPath, 'utf8') : ''
-  const canonicalOwners = lstatKind(canonicalOwnersPath) === 'file' ? readFileSync(canonicalOwnersPath, 'utf8') : ''
+  const canonicalOrg = lstatKind(canonicalOrgPath) === 'file' ? readHostTextStrict(canonicalOrgPath) : ''
+  const canonicalOwners = lstatKind(canonicalOwnersPath) === 'file' ? readHostTextStrict(canonicalOwnersPath) : ''
   const orgRead = readSafePlainFile(workspace, `${RUN_BUNDLE_REL.kb}/org.md`)
   const ownersRead = readSafePlainFile(workspace, `${RUN_BUNDLE_REL.kb}/owners.md`)
   if (orgRead.kind === 'unsafe') warnings.push(orgRead.reason)
@@ -666,13 +672,14 @@ export function validateCompanyHome(
   const target = resolve(workspace)
   let canonical = target
   try {
-    if (existsSync(target)) {
+    if (pathExists(target)) {
       const notDirectory = (path: string): { readonly ok: false; readonly error: string } =>
         ({ ok: false, error: `workspace 落点不是目录：${path}` })
-      const info = lstatSync(target)
-      if (!info.isSymbolicLink() && !info.isDirectory()) return notDirectory(target)
+      const info = lstatEntry(target, { propagateErrors: true })
+      if (info === null || (!info.isSymbolicLink() && !info.isDirectory())) return notDirectory(target)
       canonical = canonicalRealPath(target)
-      if (!lstatSync(canonical).isDirectory()) return notDirectory(canonical)
+      const canonicalInfo = lstatEntry(canonical, { propagateErrors: true })
+      if (canonicalInfo === null || !canonicalInfo.isDirectory()) return notDirectory(canonical)
     }
   } catch (error) {
     return { ok: false, error: `workspace 落点读不到：${(error as Error).message}` }
@@ -717,10 +724,10 @@ export function validateCompanyHome(
 /** 列出 run bundle 里的相对文件（诊断/测试用）。 */
 export function listRunBundleFiles(workspace: string): string[] {
   const root = join(workspace, RUN_BUNDLE_REL.root)
-  if (!existsSync(root)) return []
+  if (!pathExists(root)) return []
   const out: string[] = []
   const walk = (rel: string): void => {
-    for (const entry of readdirSync(join(root, rel), { withFileTypes: true })) {
+    for (const entry of listDirectoryEntries(join(root, rel))) {
       const child = rel === '' ? entry.name : `${rel}/${entry.name}`
       if (entry.isDirectory()) walk(child)
       else out.push(toPosix(`${RUN_BUNDLE_DIR}/${child}`))

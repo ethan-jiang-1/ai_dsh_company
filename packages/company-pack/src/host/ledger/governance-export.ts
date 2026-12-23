@@ -8,11 +8,22 @@
  * 导出不是第二权威；下次导出覆盖；恢复先恢复 home 权威，再由 host 重新导出。
  * 失败只 warn（不能连累 boot / present）。
  */
-import { cpSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  copyHostDirTree,
+  copyHostFile,
+  ensureHostDir,
+  listDirectoryEntries,
+  lstatEntry,
+  plainDirectoryProblem,
+  plainFileProblem,
+  readHostTextStrict,
+  removeHostPath,
+  renameHostPath,
+  writeFileExclusive,
+} from '../fs/safe-file.ts'
 import { RUN_BUNDLE_DIR } from '../../lib/shared/run-bundle-paths.ts'
 import { join } from 'node:path'
 import { assertCompanyWritesAllowed } from '../run-bundle/write-gate.ts'
-import { plainDirectoryProblem, plainFileProblem } from '../fs/safe-file.ts'
 import { targetWorkspaceWriteBlockReason } from '../run-bundle/bundle-manifest.ts'
 import { ensureCompanyRoot, readCompanyText } from '../run-bundle/company-root.ts'
 import { randomUUID } from 'node:crypto'
@@ -53,8 +64,8 @@ export function swapDirWithBackup(
     readonly rm?: (path: string, options?: { recursive?: boolean; force?: boolean }) => void
   } = {},
 ): void {
-  const rename = deps.rename ?? renameSync
-  const rm = deps.rm ?? rmSync
+  const rename = deps.rename ?? renameHostPath
+  const rm = deps.rm ?? removeHostPath
   const backup = `${target}.bak-${String(process.pid)}-${randomUUID()}`
   let hadTarget = false
   try {
@@ -88,18 +99,14 @@ export function swapDirWithBackup(
 function hasSymlinkDescendant(dir: string): boolean {
   let entries
   try {
-    entries = readdirSync(dir, { withFileTypes: true })
+    entries = listDirectoryEntries(dir)
   } catch {
     return true
   }
   for (const entry of entries) {
     const child = join(dir, entry.name)
-    let info
-    try {
-      info = lstatSync(child)
-    } catch {
-      return true
-    }
+    const info = lstatEntry(child, { propagateErrors: true })
+    if (info === null) return true
     if (info.isSymbolicLink()) return true
     if (info.isDirectory()) {
       if (hasSymlinkDescendant(child)) return true
@@ -146,19 +153,17 @@ export function exportGovernance(options: {
   let methods = false
   let ledger = false
   try {
-    rmSync(staging, { recursive: true, force: true })
-    mkdirSync(staging, { recursive: true })
+    removeHostPath(staging, { recursive: true, force: true })
+    ensureHostDir(staging, { recursive: true })
     // 整个 exports/ 在同一 staging 里生成：README / methods / ledger 不会混代。
-    writeFileSync(join(staging, 'README.md'), EXPORT_README)
+    writeFileExclusive(join(staging, 'README.md'), EXPORT_README)
 
     const methodsSource = join(options.dshHome, 'company/methods')
     const oldMethods = join(exportRoot, 'methods')
     let methodsSourceError: string | undefined
     const methodsSourceInfo = (() => {
-      try { return lstatSync(methodsSource) } catch (error) {
-        if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
-          methodsSourceError = error instanceof Error ? error.message : String(error)
-        }
+      try { return lstatEntry(methodsSource, { propagateErrors: true }) } catch (error) {
+        methodsSourceError = error instanceof Error ? error.message : String(error)
         return null
       }
     })()
@@ -169,14 +174,14 @@ export function exportGovernance(options: {
       if (methodsSourceInfo.isSymbolicLink() || !methodsSourceInfo.isDirectory() || hasSymlinkDescendant(methodsSource)) {
         warnings.push('methods source has unsafe path (symlink or non-regular file); export skipped')
       } else {
-        cpSync(methodsSource, join(staging, 'methods'), { recursive: true, dereference: false })
+        copyHostDirTree(methodsSource, join(staging, 'methods'))
         methods = true
       }
     } else {
       const oldMethodsProblem = plainDirectoryProblem(root, oldMethods)
       if (oldMethodsProblem === null && !hasSymlinkDescendant(oldMethods)) {
         // 本次没有权威 methods（home 未建/暂不可读）：整目录替换不能因此删掉上一份可用快照（BUG-114）。
-        cpSync(oldMethods, join(staging, 'methods'), { recursive: true, dereference: false })
+        copyHostDirTree(oldMethods, join(staging, 'methods'))
         warnings.push('methods 源不可用，沿用上次导出快照')
       } else if (oldMethodsProblem !== 'missing') {
         warnings.push(`exports/methods has unsafe path (${oldMethodsProblem ?? 'symlink'}); carryover skipped`)
@@ -193,7 +198,7 @@ export function exportGovernance(options: {
     const carryOldLedger = (): boolean => {
       if (oldLedgerProblem !== null) return false
       try {
-        cpSync(oldLedgerPath, join(staging, 'ledger.json'), { dereference: false })
+        copyHostFile(oldLedgerPath, join(staging, 'ledger.json'))
         return true
       } catch { return false }
     }
@@ -208,14 +213,14 @@ export function exportGovernance(options: {
         let unchanged = false
         if (oldLedgerProblem === null) {
           try {
-            oldLedgerRaw = readFileSync(oldLedgerPath, 'utf8')
+            oldLedgerRaw = readHostTextStrict(oldLedgerPath)
             const existing = JSON.parse(oldLedgerRaw) as { ledger?: unknown; source?: unknown }
             unchanged = existing.source === options.ledger.kind
               && JSON.stringify(existing.ledger) === JSON.stringify(state.ledger)
           } catch { /* intentional-fallback: 不存在或坏文件则重写 */ }
         }
         if (!unchanged) {
-          writeFileSync(join(staging, 'ledger.json'), `${JSON.stringify({
+          writeFileExclusive(join(staging, 'ledger.json'), `${JSON.stringify({
             schema: 1,
             exportedAt: (options.now ?? new Date()).toISOString(),
             source: options.ledger.kind,
@@ -223,7 +228,7 @@ export function exportGovernance(options: {
           }, null, 2)}\n`)
         } else if (oldLedgerRaw !== undefined) {
           // 内容不变：把已读旧 ledger 写入新快照，保持字节一致且避免二次 TOCTOU 读取。
-          writeFileSync(join(staging, 'ledger.json'), oldLedgerRaw)
+          writeFileExclusive(join(staging, 'ledger.json'), oldLedgerRaw)
         }
         ledger = true
       } else if (state.status === 'corrupt' || state.status === 'unsupported') {
@@ -243,7 +248,7 @@ export function exportGovernance(options: {
     swapDirWithBackup(staging, exportRoot)
   } catch (error) {
     warnings.push(`exports 导出失败（旧快照保留）：${(error as Error).message}`)
-    try { rmSync(staging, { recursive: true, force: true }) } catch { /* intentional-fallback: 清理失败不掩原错误 */ }
+    try { removeHostPath(staging, { recursive: true, force: true }) } catch { /* intentional-fallback: 清理失败不掩原错误 */ }
     return { methods: false, ledger: false, warnings }
   }
   return { methods, ledger, warnings }

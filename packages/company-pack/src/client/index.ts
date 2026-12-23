@@ -16,7 +16,7 @@ import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar/client'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
 import type { FloatRectLike } from './contract/float-geometry.ts'
-import type { CompanySlotRegistryLike } from './contract/company-slot-register.ts'
+import { registerCompanySlot, type CompanySlotRegistryLike } from './contract/company-slot-register.ts'
 import { DreamTeamBrandName, DreamTeamHeroMark, DreamTeamSidebarMark } from './ui/Brand.tsx'
 import { COMPANY_PRESET_PICKER_CONFIG, registerCuratedPresetPicker } from './preset-picker/register-curated-preset-picker.ts'
 import { registerLayer0SurfaceShadows } from './ux/surface-purification.ts'
@@ -675,18 +675,21 @@ function registerCompanyTabsWiring(
     registerSubagentChatTitle(scoped)
 
     // composer 入口：排在 auto-continue（未设 order = 0）之后；只显示状态，点击打开 HQ 策略区。
-    scoped.slots.inject('conversation.input.left', () => scoped.slots.register({
-      name: 'conversation.input.left',
-      id: 'company-strategy',
-      order: 10,
-      locale: COMPANY_NS,
-      inject: (sessionId: SessionId) => ({
-        sessionId,
-        store: startupStore,
-        load: loadStartup,
-        open: openHqStrategy,
-      }),
-    }, StrategyButton))
+    registerCompanySlot(
+      scoped.slots as CompanySlotRegistryLike,
+      {
+        name: 'conversation.input.left',
+        id: 'company-strategy',
+        order: 10,
+        inject: (sessionId: SessionId) => ({
+          sessionId,
+          store: startupStore,
+          load: loadStartup,
+          open: openHqStrategy,
+        }),
+      },
+      StrategyButton,
+    )
 
     // BUG-290：会话还没开始时把「命令要等会话开始」说在明处（注册体住组件模块，可单测）。
     registerCommandScopeHint({ slots: scoped.slots as CompanySlotRegistryLike }, scoped.sessions.list)
@@ -833,56 +836,71 @@ function registerToolCards(ctx: ClientContext): void {
     // send_message/list_agents 等键上注册（priority 0），同键同优先级会 throw；我们 richer 的卡
     // 必须压过通用明细行 ⇒ 显式 -1（2026-09-25 UX 实验现场抓到，dag-probe 控制台红证）。
     for (const key of DELEGATION_TOOL_KEYS) {
-      scoped.slots.inject('tool.call.toolview', () =>
-        scoped.slots.register({ name: 'tool.call.toolview', key, priority: -1, locale: COMPANY_NS }, DelegationCard))
+      registerCompanySlot(
+        scoped.slots as CompanySlotRegistryLike,
+        { name: 'tool.call.toolview', key, priority: -1 },
+        DelegationCard,
+      )
     }
     for (const key of TEAM_TOOL_KEYS) {
-      scoped.slots.inject('tool.call.toolview', () =>
-        scoped.slots.register({
+      registerCompanySlot(
+        scoped.slots as CompanySlotRegistryLike,
+        {
           name: 'tool.call.toolview',
           key,
           priority: -1,
-          locale: COMPANY_NS,
           inject: (sessionId?: SessionId) => ({
             isCompanySession: () => readSnapshot === undefined ? true : resolveIsCompanySession(readSnapshot(), sessionId),
           }),
-        }, TeamToolCard))
+        },
+        TeamToolCard,
+      )
     }
   })
 }
 
 function registerSidebarIdentity(ctx: ClientContext, identityStore: CompanyIdentityStore, viewerSeatsStore: ViewerSeatsStore): void {
   ctx.inject(['sessions', 'remote.workspaceFiles', 'slots'], (scoped) => {
-    scoped.slots.inject('sidebar.brand.mark', () =>
-      scoped.slots.register({ name: 'sidebar.brand.mark', priority: -1, locale: COMPANY_NS }, DreamTeamSidebarMark))
+    const slotRegistry = scoped.slots as CompanySlotRegistryLike
+    registerCompanySlot(
+      slotRegistry,
+      { name: 'sidebar.brand.mark', priority: -1 },
+      DreamTeamSidebarMark,
+    )
 
-    scoped.slots.inject(UPSTREAM_CLIENT_SLOTS.sidebarBrandName, () =>
-      scoped.slots.register({
+    registerCompanySlot(
+      slotRegistry,
+      {
         name: UPSTREAM_CLIENT_SLOTS.sidebarBrandName,
         priority: -1,
-        locale: COMPANY_NS,
         inject: () => ({ identityStore }),
-      }, DreamTeamBrandName))
+      },
+      DreamTeamBrandName,
+    )
 
-    scoped.slots.inject(UPSTREAM_CLIENT_SLOTS.heroBrandMark, () =>
-      scoped.slots.register({
+    registerCompanySlot(
+      slotRegistry,
+      {
         name: UPSTREAM_CLIENT_SLOTS.heroBrandMark,
         priority: -1,
-        locale: COMPANY_NS,
         inject: () => ({ identityStore }),
-      }, DreamTeamHeroMark))
+      },
+      DreamTeamHeroMark,
+    )
 
     const sessions = scoped.sessions
 
     // 角色身份 UX · B 段：侧栏会话行首的角色徽标（官方 ambient 行装饰位，仅 idle 行渲染）。
-    scoped.slots.inject('sidebar.session.row.leading', () =>
-      scoped.slots.register({
+    registerCompanySlot(
+      slotRegistry,
+      {
         name: 'sidebar.session.row.leading',
         id: 'company-role-badge',
         order: 0,
-        locale: COMPANY_NS,
         inject: () => ({ roleSource: sessions.list }),
-      }, RoleBadge))
+      },
+      RoleBadge,
+    )
 
     // 部署身份（2026-11-09）：订阅 sessions.list 等到可用会话后读一次 workspace 的 company.md，
     // 品牌从它取 productName；读不到（无会话/无文件/读失败）保持出厂词标——品牌是装饰面，不阻塞页面。

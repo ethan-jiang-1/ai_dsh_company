@@ -15,6 +15,7 @@ import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { isRoleId, ROLE_CANONICAL, ROLE_IDS, type RoleId } from '../../lib/shared/role-copy.ts'
 import { COMPANY_NS } from '../locales.ts'
 import { roleText } from '../roles.ts'
+import { registerCompanySlotEntry, type CompanySlotRegistryLike } from '../contract/company-slot-register.ts'
 import { cx } from '../contract/cx.ts'
 import s from './company-user-text.module.css'
 
@@ -228,21 +229,20 @@ export function registerCompanyUserText(ctx: ClientContext, deps: CompanyUserTex
       () => scoped.uiConversation.userText.register(companyReqUserTextRule),
       'company-pack: userText req rule',
     )
+    const slotRegistry = scoped.slots as CompanySlotRegistryLike
     scoped.slots.inject('conversation.user.text.node', () => [
-      scoped.slots.register({
+      registerCompanySlotEntry(slotRegistry, {
         name: 'conversation.user.text.node',
         key: COMPANY_ROLE_RULE_ID,
         priority: 50,
-        locale: COMPANY_NS,
         inject: (sessionId: SessionId): CompanyRoleRefInjected => ({
           openRole: (roleId: RoleId) => { deps.openRole(roleId, sessionId) },
         }),
       }, CompanyRoleReference),
-      scoped.slots.register({
+      registerCompanySlotEntry(slotRegistry, {
         name: 'conversation.user.text.node',
         key: COMPANY_REQ_RULE_ID,
         priority: 50,
-        locale: COMPANY_NS,
         inject: (sessionId: SessionId): CompanyReqRefInjected => ({
           openReq: (refId: string) => { deps.openReq(sessionId, refId) },
         }),

@@ -19,10 +19,10 @@ import {
   type Domain,
   type DomainFacility,
 } from '@deepseek-ai/dsh-storage-domain'
-import { createHash, randomUUID } from 'node:crypto'
+import { createHash } from 'node:crypto'
 import { z } from 'zod'
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { pathExists, readHostTextStrict, writeHostAtomic } from '../fs/safe-file.ts'
+import { join } from 'node:path'
 import { canonicalOf } from '../workspace/dangerous-roots.ts'
 import { assertCompanyWritesAllowed } from '../run-bundle/write-gate.ts'
 import {
@@ -135,8 +135,8 @@ function fileStore(dshHome: string, workspace: string): PresentedLedgerStore {
     workspace,
     read: () => {
       try {
-        if (!existsSync(path)) return { status: 'missing', path }
-        return stateFromRecord(JSON.parse(readFileSync(path, 'utf8')), path)
+        if (!pathExists(path)) return { status: 'missing', path }
+        return stateFromRecord(JSON.parse(readHostTextStrict(path)), path)
       } catch (error) {
         return { status: 'corrupt', path, error: writeFailureClause(error, zh => zh) }
       }
@@ -144,15 +144,7 @@ function fileStore(dshHome: string, workspace: string): PresentedLedgerStore {
     write(ledger) {
       try {
         assertCompanyWritesAllowed()
-        mkdirSync(dirname(path), { recursive: true })
-        const temporary = `${path}.${String(process.pid)}.${randomUUID()}.tmp`
-        try {
-          writeFileSync(temporary, `${JSON.stringify({ workspace, ...ledger }, null, 2)}\n`, { flag: 'wx' })
-          renameSync(temporary, path)
-        } catch (error) {
-          try { rmSync(temporary, { force: true }) } catch { /* intentional-fallback: preserve original write error */ }
-          throw error
-        }
+        writeHostAtomic(path, `${JSON.stringify({ workspace, ...ledger }, null, 2)}\n`, { ensureParentDir: true })
         return Promise.resolve({ ledger })
       } catch (error) {
         return Promise.resolve({

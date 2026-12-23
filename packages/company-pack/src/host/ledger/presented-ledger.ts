@@ -8,6 +8,7 @@ import { isRelativeEscape } from '../../lib/shared/path-sanitize.ts'
 import { isAbsolute, join, relative, resolve } from 'node:path'
 import { deliverableSlug, normalizeRel, parseMeta, slugFromDirName, type DeliverablesCatalog } from '../../lib/deliverables/deliverables-catalog.ts'
 import { RUN_BUNDLE_DIR, RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
+import { rawSessionHeaderCwd } from '../../lib/shared/session-header.ts'
 import { ledgerText, type LedgerLang } from './ledger-language.ts'
 import { isRecord } from '../../lib/shared/guards.ts'
 import { readCompanyFile, companyFileProblem, writeCompanyAtomic } from '../run-bundle/company-root.ts'
@@ -495,7 +496,7 @@ export async function presentedFromSessions(
   const sessions = await query.listSessions(signal)
   for (const record of sessions) {
     if (signal?.aborted) break
-    const cwd = record.header.cwd
+    const cwd = rawSessionHeaderCwd(record)
     if (typeof cwd !== 'string' || !isWithin(root, canonicalPath(cwd))) continue
     const id = record.header.id
     if (typeof id !== 'string' || id === '') continue

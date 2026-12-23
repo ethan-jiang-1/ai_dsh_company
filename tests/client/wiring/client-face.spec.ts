@@ -63,7 +63,7 @@ describe('client 面（R3：委派工具卡）', () => {
     // ⚠ 这条**只能靠源码钉**：2026-09-26 实测把 priority 去掉后 `client-load-smoke` 仍全绿
     //   （冲突要等该 key 的一次工具调用渲染才炸）⇒ 加载档不是这个虫类的防线。
     const index = readFileSync(join(PACK, 'src/client/index.ts'), 'utf8')
-    const calls = [...index.matchAll(/slots\.register\(\{([^}]*)\}/g)].map(match => match[1]!)
+    const calls = [...index.matchAll(/registerCompanySlot\(\s*[^,]+,\s*\{([^}]*)/g)].map(match => match[1]!)
     const toolviews = calls.filter(call => call.includes("'tool.call.toolview'"))
     expect(toolviews.length, 'tool.call.toolview 注册数变了，复核本断言').toBe(2)
     for (const call of toolviews) {

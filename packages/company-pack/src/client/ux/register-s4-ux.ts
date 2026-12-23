@@ -7,7 +7,6 @@ import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type {} from '@deepseek-ai/dsh-client-ui-chat/client'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
-import { COMPANY_NS } from '../locales.ts'
 import { registerCompanySlot, type CompanySlotRegistryLike } from '../contract/company-slot-register.ts'
 import type { HubSubViewStore } from '../contract/hub-subview-store.ts'
 import { openOnSessionSurface, trackReturnToMain } from '../contract/sidebar-right-guard.ts'
@@ -96,12 +95,12 @@ export function registerWaveS4Ux(ctx: ClientContext, deps: WaveS4Deps): void {
       })
     }
 
-    scoped.slots.inject('conversation.chat.turnTail', () =>
-      scoped.slots.register({
+    registerCompanySlot(
+      scoped.slots as CompanySlotRegistryLike,
+      {
         name: 'conversation.chat.turnTail',
         id: COMPANY_TURN_TAIL_ID,
         order: 25,
-        locale: COMPANY_NS,
         inject: () => ({
           openOps: () => {
             void openOnSessionSurface(scoped.sidebarRight, returnToMain, () => {
@@ -116,7 +115,8 @@ export function registerWaveS4Ux(ctx: ClientContext, deps: WaveS4Deps): void {
             })
           },
         }),
-      }, CompanyTurnTailCard),
+      },
+      CompanyTurnTailCard,
     )
   })
 }

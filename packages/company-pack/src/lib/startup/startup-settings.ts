@@ -18,6 +18,8 @@
  * `serialize*` 同家，并由 spec 直接断言「最坏形状的行数 ≤ 上限」。
  * 2026-11-12 实修：`wikiCheck` 加进派生文件后 13 行 → 19 行，而客户端仍按 16 行读。
  */
+import { rawSessionHeaderCwd } from '../shared/session-header.ts'
+
 export const STARTUP_SETTINGS_READ_LIMIT = 16
 
 /**
@@ -49,8 +51,8 @@ export interface StartupAgentLike {
 }
 
 export function startupWorkspace(bootWorkspace: string, agent: StartupAgentLike | undefined): string {
-  const cwd = agent?.session?.header?.cwd
-  if (typeof cwd === 'string' && cwd !== '') return cwd
+  const cwd = rawSessionHeaderCwd(agent?.session)
+  if (cwd !== undefined && cwd !== '') return cwd
   return bootWorkspace
 }
 

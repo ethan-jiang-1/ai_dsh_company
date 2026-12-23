@@ -5,17 +5,17 @@
  * 多 profile 不再造成方法分叉，只会分叉会话与偏好。这里只读 `profiles/<profile>/package.json` 的
  * `dsh.profile.bundles`，供 host 启动点名——不改变任何 profile。
  */
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { listDirectoryEntries, pathExists, readHostTextStrict } from '../fs/safe-file.ts'
 import { join } from 'node:path'
 
 /** 列出装了本包的 profile（按名字排序；坏 package.json 跳过）。 */
 export function profilesWithCompanyPack(profilesDir: string, packName = 'dsh-company-pack'): string[] {
-  if (!existsSync(profilesDir)) return []
+  if (!pathExists(profilesDir)) return []
   const found: string[] = []
-  for (const entry of readdirSync(profilesDir, { withFileTypes: true })) {
+  for (const entry of listDirectoryEntries(profilesDir)) {
     if (!entry.isDirectory()) continue
     try {
-      const raw = JSON.parse(readFileSync(join(profilesDir, entry.name, 'package.json'), 'utf8')) as {
+      const raw = JSON.parse(readHostTextStrict(join(profilesDir, entry.name, 'package.json'))) as {
         dsh?: { profile?: { bundles?: unknown } }
       } | null | undefined
       const bundles = raw?.dsh?.profile?.bundles

@@ -11,7 +11,7 @@
 import { assertCompanyWritesAllowed } from '../run-bundle/write-gate.ts'
 import { ensureCompanyDir, readCompanyText, writeCompanyAtomic } from '../run-bundle/company-root.ts'
 import { isRecord } from '../../lib/shared/guards.ts'
-import { lstatSync, rmSync } from 'node:fs'
+import { lstatEntry, removeHostPath } from '../fs/safe-file.ts'
 import { join } from 'node:path'
 import { applyRecordUpdates, isSafeRecordId, type CultivationStorage } from './cultivation-storage.ts'
 import { RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
@@ -83,7 +83,7 @@ export function writePendingRevoke(companyRoot: string, pending: PendingRevoke):
 export function clearPendingRevoke(companyRoot: string): void {
   assertCompanyWritesAllowed()
   ensureCompanyDir(companyRoot, RUN_BUNDLE_PATHS.cultivation, { create: true })
-  rmSync(pendingRevokePath(companyRoot), { force: true })
+  removeHostPath(pendingRevokePath(companyRoot), { force: true })
 }
 
 /**
@@ -95,10 +95,9 @@ export function clearPendingRevoke(companyRoot: string): void {
  */
 function lstatExists(path: string): boolean {
   try {
-    lstatSync(path)
+    return lstatEntry(path, { propagateErrors: true }) !== null
+  } catch {
     return true
-  } catch (error) {
-    return (error as NodeJS.ErrnoException).code !== 'ENOENT'
   }
 }
 
@@ -118,13 +117,7 @@ export function recoverPendingRevoke(
       }
       : { status: 'none' }
   }
-  let methodRootInfo
-  try {
-    methodRootInfo = lstatSync(methodRoot)
-  } catch {
-    // intentional-fallback: missing or unreadable method root
-    methodRootInfo = null
-  }
+  const methodRootInfo = lstatEntry(methodRoot)
   if (methodRootInfo === null || methodRootInfo.isSymbolicLink() || !methodRootInfo.isDirectory()) {
     return {
       status: 'conflict',
@@ -135,13 +128,7 @@ export function recoverPendingRevoke(
   const recordsDir = join(companyRoot, RUN_BUNDLE_PATHS.records)
   // BUG-948：records/ 目录本身缺失/非普通目录时不得静默清除日志并报 completed；
   // （单个记录在 healthy records/ 中已删除仍按旧合同与 BUG-800 跳过。）
-  let recordsDirInfo
-  try {
-    recordsDirInfo = lstatSync(recordsDir)
-  } catch {
-    // intentional-fallback: missing or unreadable records dir
-    recordsDirInfo = null
-  }
+  const recordsDirInfo = lstatEntry(recordsDir)
   if (recordsDirInfo === null || recordsDirInfo.isSymbolicLink() || !recordsDirInfo.isDirectory()) {
     return {
       status: 'conflict',

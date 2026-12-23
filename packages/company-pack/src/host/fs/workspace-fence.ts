@@ -18,13 +18,14 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { PreToolDecision } from '@deepseek-ai/dsh-tools'
 import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
-import { existsSync, lstatSync, realpathSync } from 'node:fs'
+import { lstatEntry, pathExists, realpathNativeOrUndefined } from './safe-file.ts'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { isRecord } from '../../lib/shared/guards.ts'
 import { isSupportPreset } from '../../lib/delegation/delegation-surface.ts'
 import { isDutySessionId } from '../../lib/company/duty-session.ts'
 import { RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
+import { sessionHeaderCwd } from '../../lib/shared/session-header.ts'
 import { companyLogger } from '../logging/host-observability.ts'
 import { composedPresetOf } from '../prompt/handbook.ts'
 import { resolveContentDir } from '../run-bundle/bootstrap.ts'
@@ -129,7 +130,7 @@ export function isCompanyPreset(preset: string | undefined): boolean {
 /** 缺省解析 pack `content/`：打包态 `lib/index.js` 走 `../content/`，源码态 `src/host/fs/workspace-fence.ts` 回退三级到包根 `content/`。 */
 function defaultContentDir(): string {
   const fromBundled = resolveContentDir(import.meta.url)
-  return existsSync(fromBundled) ? fromBundled : fileURLToPath(new URL('../../../content/', import.meta.url))
+  return pathExists(fromBundled) ? fromBundled : fileURLToPath(new URL('../../../content/', import.meta.url))
 }
 
 /**
@@ -150,16 +151,10 @@ export function registerWorkspaceFence(ctx: Context, overrides: Partial<Workspac
   // 拦了就把「按 wiki 指引查」变成不可用 ⇒ 按会话工作区声明的指针放行（结果按 cwd 缓存，别每个调用读盘）。
   const wikiCache = new Map<string, { readonly stamp: string; readonly root: string | undefined; readonly realRoot: string | undefined }>()
   const startupSettingsStamp = (cwd: string): string => {
-    try {
-      const st = lstatSync(join(cwd, RUN_BUNDLE_PATHS.startup))
-      return `${String(st.mtimeMs)}:${String(st.size)}:${String(st.ino)}`
-    } catch {
-      return 'missing'
-    }
+    const st = lstatEntry(join(cwd, RUN_BUNDLE_PATHS.startup))
+    return st === null ? 'missing' : `${String(st.mtimeMs)}:${String(st.size)}:${String(st.ino)}`
   }
-  const realOfOrUndefined = (target: string): string | undefined => {
-    try { return realpathSync.native(target) } catch { return undefined }
-  }
+  const realOfOrUndefined = realpathNativeOrUndefined
   const wikiRootFor = overrides.wikiRootFor ?? ((cwd: string): string | undefined => {
     const stamp = startupSettingsStamp(cwd)
     const cached = wikiCache.get(cwd)
@@ -171,7 +166,7 @@ export function registerWorkspaceFence(ctx: Context, overrides: Partial<Workspac
         liveReal !== undefined
         && cached.realRoot !== undefined
         && pathComparisonKey(liveReal) === pathComparisonKey(cached.realRoot)
-        && existsSync(cached.root)
+        && pathExists(cached.root)
       ) return cached.root
     }
     let root: string | undefined
@@ -255,8 +250,7 @@ export function registerWorkspaceFence(ctx: Context, overrides: Partial<Workspac
     try {
       const session = raw.agent?.session
       const duty = isDutySessionId(session?.id ?? session?.header?.id)
-      const headerCwdRaw = raw.agent?.session?.header?.cwd
-      const headerCwd = typeof headerCwdRaw === 'string' && headerCwdRaw.trim() !== '' ? headerCwdRaw : undefined
+      const headerCwd = sessionHeaderCwd(raw.agent?.session)
       // BUG-694/689/685：锚点只认「可信公司盘根」（启动盘 / bundle 盘根 / 已初始化盘），
       // 不再回退任意会话 cwd；盘外或危险根会话的带路径工具调用 fail-closed。
       const resolvedRoot = resolveCompanySessionRoot({

@@ -21,6 +21,7 @@ import {
 import { roleLabel as defaultRoleLabel } from '../../lib/cultivation/cultivation.ts'
 import { ROSTER } from './cultivation-storage.ts'
 import { RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
+import { sessionHeaderAgentPreset } from '../../lib/shared/session-header.ts'
 
 /** 背景读取的 host 最小读面（sessionQuery 懒取；缺席 = 明确报错，不静默降级）。 */
 interface SessionObservationLike {
@@ -122,7 +123,7 @@ async function readSessionContext(
     if (title === '') title = turnLabel
     // BUG-952：写端对齐读端 title 上限（200 码点）与控制字符过滤，避免落盘后自损坏。
     title = Array.from(title.replace(/[\u0000-\u001f\u007f]/gu, ' ')).slice(0, 200).join('').trim() || turnLabel
-    const preset = observation.header.agentPreset
+    const preset = sessionHeaderAgentPreset(observation)
     const role = ref.role !== undefined && ref.role.trim() !== ''
       ? ref.role.trim()
       : preset !== undefined && ROSTER.has(preset) ? preset : undefined

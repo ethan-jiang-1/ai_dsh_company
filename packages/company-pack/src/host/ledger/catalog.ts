@@ -4,7 +4,15 @@
  * 本文件只留「扫描交付物根 + 生成派生索引（幂等）」；读取/校验 = catalog-state.ts，
  * 审计账本 = presented-ledger.ts。索引 `kb/deliverables-index.json` 是盘上 meta/final + 账本的派生视图。
  */
-import { copyFileSync, existsSync, lstatSync, readdirSync, readFileSync, renameSync } from 'node:fs'
+import {
+  copyHostFile,
+  listDirectoryEntries,
+  lstatEntry,
+  pathExists,
+  plainFileProblem,
+  readHostTextStrict,
+  renameHostPath,
+} from '../fs/safe-file.ts'
 import { join } from 'node:path'
 import {
   buildDeliverablesCatalog,
@@ -18,7 +26,6 @@ import {
 } from '../../lib/deliverables/deliverables-catalog.ts'
 import { RUN_BUNDLE_DIR, RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
 import { catalogPath, readCatalogState } from './catalog-state.ts'
-import { plainFileProblem } from '../fs/safe-file.ts'
 import { writeFailureClause } from '../fs/write-failure.ts'
 import { ensureCompanyDir, writeCompanyAtomic } from '../run-bundle/company-root.ts'
 import { targetWorkspaceWriteBlockReason } from '../run-bundle/bundle-manifest.ts'
@@ -60,12 +67,12 @@ export function scanCatalogEntries(
   const warnings: string[] = []
   for (const root of CATALOG_ROOTS) {
     const dir = join(companyHome, root)
-    let dirInfo
-    try { dirInfo = lstatSync(dir) } catch { continue }
+    const dirInfo = lstatEntry(dir)
+    if (dirInfo === null) continue
     if (dirInfo.isSymbolicLink()) { warnings.push(tr(`${dir} 是 symlink，不跟随`, `${dir} is a symlink; not following`)); continue }
     if (!dirInfo.isDirectory()) { warnings.push(tr(`${dir} 不是目录`, `${dir} is not a directory`)); continue }
     let children
-    try { children = readdirSync(dir, { withFileTypes: true }) } catch (error) {
+    try { children = listDirectoryEntries(dir) } catch (error) {
       warnings.push(tr(`${dir} 无法扫描：${(error as Error).message}`, `${dir} cannot be scanned: ${(error as Error).message}`))
       continue
     }
@@ -84,7 +91,7 @@ export function scanCatalogEntries(
       // BUG-275：非零字节 ≠ 有内容；空白也按无 final。一次读同时判「可读」与「非空白」。
       if (final) {
         try {
-          if (readFileSync(finalPath, 'utf8').trim() === '') {
+          if (readHostTextStrict(finalPath).trim() === '') {
             warnings.push(tr(`${finalPath} 为空，按无 final 处理`, `${finalPath} is empty; treated as no final`))
             final = false
           }
@@ -100,7 +107,7 @@ export function scanCatalogEntries(
       // BUG-238：plainFileProblem 不查可读性；EACCES 必须降级成 warning，不能整盘抛。
       let body = ''
       if (metaIsFile) {
-        try { body = readFileSync(metaPath, 'utf8') } catch (error) {
+        try { body = readHostTextStrict(metaPath) } catch (error) {
           warnings.push(tr(`${metaPath} 不可读：${(error as Error).message}，按无 meta 处理`, `${metaPath} is unreadable: ${(error as Error).message}; treated as no meta`))
         }
       }
@@ -147,13 +154,13 @@ function backupUnreadableCatalog(companyHome: string, path: string, warnings: st
     return null
   }
   try {
-    copyFileSync(path, backupPath)
+    copyHostFile(path, backupPath)
     return backupPath
   } catch {
     // 读不出来（EACCES 等）时 copyFileSync 也失败——此时**搬走**旧文件：不读字节也能留住它，
     // 比「warning + 直接覆盖」少丢一次证据（Prompt 判据 = 保留旧文件，不要求能读它）。
     try {
-      renameSync(path, backupPath)
+      renameHostPath(path, backupPath)
       return backupPath
     } catch (error) {
       warnings.push(tr(`旧索引备份失败：${(error as Error).message}`, `Backing up the old index failed: ${(error as Error).message}`))
@@ -191,7 +198,7 @@ export function regenerateCatalog(
 ): CatalogResult {
   const tr = (zh: string, en: string): string => ledgerText(lang, zh, en)
   const path = catalogPath(companyHome)
-  if (!existsSync(companyHome)) return { written: false, catalog: null, path, warnings: [], badShapeCount: 0 }
+  if (!pathExists(companyHome)) return { written: false, catalog: null, path, warnings: [], badShapeCount: 0 }
   // BUG-1030：全局写闸阻塞或目标盘为 v99/损坏时，禁止执行 backupUnreadableCatalog 等任何写盘副作用。
   if (companyWriteBlockReason() !== null || targetWorkspaceWriteBlockReason(companyHome) !== null) {
     return { written: false, catalog: null, path, warnings: [], badShapeCount: 0 }
@@ -223,7 +230,7 @@ export function regenerateCatalog(
   if (ledgerProblem !== null && ledgerProblem !== 'missing') warnings.push(tr(`${ledgerPath} ${labelOfProblem(ledgerProblem, lang)}，按空账本处理`, `${ledgerPath} ${labelOfProblem(ledgerProblem, lang)}; treated as an empty ledger`))
   let ledgerBody = ''
   if (ledgerIsFile) {
-    try { ledgerBody = readFileSync(ledgerPath, 'utf8') } catch (error) {
+    try { ledgerBody = readHostTextStrict(ledgerPath) } catch (error) {
       warnings.push(tr(`${ledgerPath} 不可读：${(error as Error).message}，按空账本处理`, `${ledgerPath} is unreadable: ${(error as Error).message}; treated as an empty ledger`))
     }
   }
@@ -242,8 +249,7 @@ export function regenerateCatalog(
     warnings.push(message)
     return { written: false, catalog: previous, path, warnings, badShapeCount, writeError: message }
   }
-  let targetInfo
-  try { targetInfo = lstatSync(path) } catch { targetInfo = null }
+  const targetInfo = lstatEntry(path)
   if (targetInfo !== null && targetInfo.isSymbolicLink()) {
     // BUG-260：不静默替换 catalog 链接（不跟随写外/丢用户链接）。
     const message = tr(`${path} 是 symlink，拒绝写 catalog`, `${path} is a symlink; refusing to write the catalog`)
@@ -267,12 +273,8 @@ export function regenerateCatalog(
 }
 
 function isRealDirectory(dirPath: string): boolean {
-  try {
-    const info = lstatSync(dirPath)
-    return !info.isSymbolicLink() && info.isDirectory()
-  } catch {
-    return false
-  }
+  const info = lstatEntry(dirPath)
+  return info !== null && !info.isSymbolicLink() && info.isDirectory()
 }
 
 /** 为已初始化公司盘的非启动工作区按需补建缺失的 `kb/deliverables-index.json`（BUG-444/BUG-474）。 */
