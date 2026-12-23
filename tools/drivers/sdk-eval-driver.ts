@@ -581,6 +581,8 @@ export async function runIsolatedPresetSession({
 
     const env: NodeJS.ProcessEnv = {
       ...process.env,
+      DSH_HOME: trialHome,
+      DSH_COMPANY_HOME: trialWorkspace,
       DSH_TELEMETRY_DISABLED: '1',
       DSH_PERMISSION_MODE: 'workspace-write',
       DSH_SESSION_PRESET: preset,
@@ -605,18 +607,33 @@ export async function runIsolatedPresetSession({
       env,
     })
 
-    let beforeSnapshot: Map<string, Buffer>
+    let beforeSnapshot: Map<string, Buffer> | undefined
+    let runError: unknown
     try {
       await harness.start()
       beforeSnapshot = workspaceTree(trialWorkspace)
       const sessionId = harness.session().id
       await harness.client.prompt(sessionId, [{ type: 'text', text: prompt }])
       await harness.client.request('session/wait', { sessionId }, wallMs)
+    } catch (error: unknown) {
+      runError = error
     } finally {
       await harness.close()
     }
     const afterSnapshot = workspaceTree(trialWorkspace)
     const { sessionTree, finalText } = readTrialSessionTree(trialHome, trialWorkspace)
+    if (runError !== undefined) {
+      const baseMsg = runError instanceof Error
+        ? runError.message
+        : (typeof runError === 'string' ? runError : JSON.stringify(runError))
+      const telemetry = `[trial snapshot: nodes=${String(sessionTree.nodes.length)} `
+        + `turns=${String(sessionTree.totals.turns)} steps=${String(sessionTree.totals.steps)} `
+        + `toolCalls=${String(sessionTree.totals.toolCalls)} afterFiles=${String(afterSnapshot.size)}]`
+      throw new Error(`${baseMsg} ${telemetry}`, { cause: runError })
+    }
+    if (beforeSnapshot === undefined) {
+      throw new Error('Isolated trial missing beforeSnapshot after successful run')
+    }
     return { beforeSnapshot, afterSnapshot, sessionTree, finalText }
   } finally {
     rmSync(trialRoot, { recursive: true, force: true })
