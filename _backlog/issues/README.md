@@ -6,7 +6,6 @@
 
 | 问题卡 | 状态 | 类型 | 毕业 | 摘要 |
 |---|---|---|---|---|
-| [2026-12-23-risk-l1-structural-subtraction-and-legacy-deletion.md](2026-12-23-risk-l1-structural-subtraction-and-legacy-deletion.md) | 推敲中 | Task | 做 | P1 · L1 结构减熵与旧双轨清零（统一解析器与 `DeliverablesCatalog` / `ReadonlyMap` / 烧空三大白名单 / 删死兼容 / 拆深 Top 2 热区） |
 | [2026-12-23-risk-l4-behavior-eval-decontamination-and-baseline.md](2026-12-23-risk-l4-behavior-eval-decontamination-and-baseline.md) | 推敲中 | Task | 做 | P2 · L4 行为评测极瘦止血（修坏 oracle / 去考场词净化 / 负向控制与 `--baseline` / 1 轮人工在场 `rc.4` 活基线） |
 | [2026-12-21-s4-cloud-remote-deployment-certification.md](2026-12-21-s4-cloud-remote-deployment-certification.md) | 待落地 | Feature | 做 | S4-cloud 远端上云真主机部署与 4 项跨设备硬认证（从 Part 2 本地收口卡拆出；blocked 等 5 项外部输入） |
 

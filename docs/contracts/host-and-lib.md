@@ -1,9 +1,9 @@
 # Host 与共享纯逻辑架构（`src/host/` + `src/lib/`）
 
-> **读法**：改 `company-pack` Node 宿主（host）与共享纯逻辑（lib）时读。
-> 上游 = [architecture.md](../architecture.md)；模块图 = [src/README](../../packages/company-pack/src/README.md) · [src/host/README](../../packages/company-pack/src/host/README.md)。
-> 核心决策 = [v65-dual-gate](../../notes/implemented/feature/2026-12-06-v65-slice3-dual-gate-decision-desk-resilience-and-dossier.md) · [command-slug](../../notes/implemented/architecture/2026-11-10-command-slug-boundary.md) · [delivery-check-v2](../../notes/implemented/feature/2026-11-11-delivery-check-v2.md) ·
-> [shape-layer](../../notes/implemented/architecture/2026-11-14-shape-layer-and-structure-semantics.md) · [src-tests-dir](../../notes/implemented/architecture/2026-11-15-src-tests-dir-alignment.md) · [fuzz-bounded](../../notes/implemented/architecture/2026-11-23-fuzz-bounded-differential-guards.md)。
+> **读法**：改宿主（host）与纯逻辑（lib）时读。上游 = [architecture.md](../architecture.md)；模块图 = [src](../../packages/company-pack/src/README.md) · [host](../../packages/company-pack/src/host/README.md)。
+> 核心决策 = [v65-dual-gate](../../notes/implemented/feature/2026-12-06-v65-slice3-dual-gate-decision-desk-resilience-and-dossier.md) · [command-slug](../../notes/implemented/architecture/2026-11-10-command-slug-boundary.md) · [delivery-v2](../../notes/implemented/feature/2026-11-11-delivery-check-v2.md) ·
+> [shape-layer](../../notes/implemented/architecture/2026-11-14-shape-layer-and-structure-semantics.md) · [dir-align](../../notes/implemented/architecture/2026-11-15-src-tests-dir-alignment.md) ·
+> [fuzz](../../notes/implemented/architecture/2026-11-23-fuzz-bounded-differential-guards.md) · [l1-减熵](../../notes/implemented/architecture/2026-12-23-l1-structural-subtraction-and-legacy-deletion.md)。
 
 ## 1. 分层与依赖方向
 
@@ -24,7 +24,7 @@ packages/company-pack/src/index.ts      ← 唯一 host 入口（只导出 apply
 
 ## 2. Host 能力骨架（`src/host/`）
 
-`apply(ctx, config)` 在 `src/index.ts` 中按启动时序编排以下能力组（完整组/文件映射见 [src/host/README](../../packages/company-pack/src/host/README.md)）：
+`apply(ctx, config)` 按启动序编排（映射见 [host/README](../../packages/company-pack/src/host/README.md)）：
 
 | 关切域 | 核心目录 | 职责与架构边界 |
 |---|---|---|
