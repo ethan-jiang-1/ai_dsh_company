@@ -924,9 +924,12 @@ function registerSidebarIdentity(ctx: ClientContext, identityStore: CompanyIdent
           return
         }
         const leadId = leadOf(target.id)
-        const targetKey = `${String(leadId)}:${target.cwd ?? ''}`
+        const targetKey = JSON.stringify([String(leadId), target.cwd ?? ''])
         if (targetKey === lastTargetKey) return
         lastTargetKey = targetKey
+        // BUG-1105：切盘瞬间立即清空上一工作区品牌与远程席位快照，消除在途窗口跨盘路由串扰。
+        identityStore.reset()
+        viewerSeatsStore.reset()
         activeController?.abort()
         const controller = new AbortController()
         activeController = controller

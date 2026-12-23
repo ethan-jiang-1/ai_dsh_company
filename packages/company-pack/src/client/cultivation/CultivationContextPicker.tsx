@@ -65,6 +65,12 @@ export function CultivationContextPicker(props: CultivationContextPickerProps) {
   useEffect(() => {
     const controller = new AbortController()
     let live = true
+    // BUG-1101：切盘立即清空上一工作区成品列表并进入加载态，且 { ok: false } 分支同步清空。
+    setLoading(true)
+    setProblem(null)
+    setDeliverables([])
+    setDeliverablesSkipped(0)
+    setDeliverablesCapped(0)
     void props.sources.listDeliverables(props.currentSessionId, controller.signal).then((result) => {
       if (!live) return
       setLoading(false)
@@ -74,6 +80,7 @@ export function CultivationContextPicker(props: CultivationContextPickerProps) {
         setDeliverablesSkipped(result.skipped ?? 0)
         setDeliverablesCapped(result.capped ?? 0)
       } else {
+        setDeliverables([])
         setDeliverablesSkipped(0)
         setDeliverablesCapped(0)
         setProblem(result.problem)

@@ -509,6 +509,8 @@ describe('PresencePanel & BudgetPanel i18n（含 BUG-336 / BUG-354）', () => {
 
   it('en：PresencePanel 空态/填充全状态/动态 token + BudgetPanel 全字段 + StreamErrorNotice 零中文', () => {
     const emptyHtml = renderToStaticMarkup(createElement(PresencePanel, { rows: [], activity: [], t: tEn }))
+    // 负例留证 2026-12-23：BUG-1100 —— PresencePanel 必须显式渲染 historyTruncated 提示。
+    expect(renderToStaticMarkup(createElement(PresencePanel, { rows: [], activity: [], historyTruncated: true, t: tEn }))).toContain('data-presence-history-truncated')
     expect(emptyHtml).toContain('No team motion right now.')
     expect(emptyHtml).toContain('Collaboration activity')
     expect(emptyHtml).toContain('No activity yet')

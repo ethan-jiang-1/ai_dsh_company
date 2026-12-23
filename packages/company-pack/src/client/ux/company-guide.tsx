@@ -57,12 +57,14 @@ export function partitionGuideEntries(entries: readonly SidebarRightGuideBox[]):
 export interface RecentDeliverablesSelection {
   readonly items: readonly DeliverablesCatalogEntry[]
   readonly skipped: number
+  readonly badShape: boolean
 }
 
-/** 从成品索引文本提取最多 3 份近期终稿（已发布优先，严格弱序；保留 skipped 计数防截断/坏行静默）。 */
+/** 从成品索引文本提取最多 3 份近期终稿（已发布优先，严格弱序；保留 skipped 与 badShape 防静默）。 */
 export function selectRecentDeliverablesWithMeta(text: string, limit = 3): RecentDeliverablesSelection {
+  if (text.trim() === '') return { items: [], skipped: 0, badShape: false }
   const parsed = parseCatalog(text)
-  if (parsed === null) return { items: [], skipped: 0 }
+  if (parsed === null) return { items: [], skipped: 0, badShape: true }
   const { skipped } = parsed
   const sorted = parsed.entries.slice().sort((a, b) => {
     const aPresented = a.presented === true
@@ -70,7 +72,7 @@ export function selectRecentDeliverablesWithMeta(text: string, limit = 3): Recen
     if (aPresented !== bPresented) return aPresented ? -1 : 1
     return (b.kickoff || '').localeCompare(a.kickoff || '')
   })
-  return { items: sorted.slice(0, limit), skipped }
+  return { items: sorted.slice(0, limit), skipped, badShape: false }
 }
 
 /** 从成品索引文本提取最多 3 份近期终稿（已发布优先；忽略残缺条目）。 */
@@ -199,13 +201,13 @@ function CompanyGuideBody({
     readonly sessionId: string | undefined
     readonly selection: RecentDeliverablesSelection
     readonly truncated: boolean
-  }>({ sessionId, selection: { items: [], skipped: 0 }, truncated: false })
+  }>({ sessionId, selection: { items: [], skipped: 0, badShape: false }, truncated: false })
   const pulseRevision = pulse?.revision ?? 0
   const presentedCount = pulse?.presentedCount ?? 0
 
   useEffect(() => {
     if (embedded || isNonCompanySession || typeof readCatalog !== 'function' || typeof sessionId !== 'string') {
-      setDeliverablesState({ sessionId, selection: { items: [], skipped: 0 }, truncated: false })
+      setDeliverablesState({ sessionId, selection: { items: [], skipped: 0, badShape: false }, truncated: false })
       return
     }
     const controller = new AbortController()
@@ -214,18 +216,18 @@ function CompanyGuideBody({
         const res = await readCatalog(sessionId, controller.signal)
         if (controller.signal.aborted) return
         if (res.ok && !res.eof) {
-          setDeliverablesState({ sessionId, selection: { items: [], skipped: 0 }, truncated: true })
+          setDeliverablesState({ sessionId, selection: { items: [], skipped: 0, badShape: false }, truncated: true })
           return
         }
         setDeliverablesState({
           sessionId,
-          selection: res.ok ? selectRecentDeliverablesWithMeta(res.text, 3) : { items: [], skipped: 0 },
+          selection: res.ok ? selectRecentDeliverablesWithMeta(res.text, 3) : { items: [], skipped: 0, badShape: false },
           truncated: false,
         })
       } catch {
         // intentional-fallback: 空态终稿预览不可读时静默留空，不阻塞右栏入口。
         if (!controller.signal.aborted) {
-          setDeliverablesState({ sessionId, selection: { items: [], skipped: 0 }, truncated: false })
+          setDeliverablesState({ sessionId, selection: { items: [], skipped: 0, badShape: false }, truncated: false })
         }
       }
     })()
@@ -234,6 +236,7 @@ function CompanyGuideBody({
   const sameSessionCatalog = deliverablesState.sessionId === sessionId
   const recentDeliverables = sameSessionCatalog ? deliverablesState.selection.items : []
   const skippedDeliverables = sameSessionCatalog ? deliverablesState.selection.skipped : 0
+  const badShapeDeliverables = sameSessionCatalog && deliverablesState.selection.badShape
   const truncatedDeliverables = sameSessionCatalog && deliverablesState.truncated
 
   const { company, upstream } = partitionGuideEntries(entries)
@@ -334,9 +337,14 @@ function CompanyGuideBody({
         </div>
       </div>
 
-      {recentDeliverables.length > 0 || skippedDeliverables > 0 || truncatedDeliverables ? (
+      {recentDeliverables.length > 0 || skippedDeliverables > 0 || truncatedDeliverables || badShapeDeliverables ? (
         <div className={cx(s['wk-guide-section'])} data-guide-deliverables="">
           <div className={cx(s['wk-guide-section-title'])}>{t('guide.recentDeliverables')}</div>
+          {badShapeDeliverables ? (
+            <div className={cx(primitivesCss['wk-meta'])} data-guide-deliverables-bad-shape="">
+              {t('deliverables.badShape')}
+            </div>
+          ) : null}
           {truncatedDeliverables ? (
             <div className={cx(primitivesCss['wk-meta'])} data-guide-deliverables-truncated="">
               {t('deliverables.tooLarge', { limit: CATALOG_READ_LIMIT })}

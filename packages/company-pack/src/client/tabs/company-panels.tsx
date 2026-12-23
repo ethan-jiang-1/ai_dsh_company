@@ -432,11 +432,19 @@ export function DagPanel({
  * @param props.activity - 动态（打开期间的变化；流式升级见 S1 后续步）。
  * @returns 在场面板。
  */
-export function PresencePanel({ rows, activity, activityCapped = 0, activityLimit = MAX_ACTIVITY, t = defaultT }: {
+export function PresencePanel({
+  rows,
+  activity,
+  activityCapped = 0,
+  activityLimit = MAX_ACTIVITY,
+  historyTruncated = false,
+  t = defaultT,
+}: {
   readonly rows: readonly PresenceRow[]
   readonly activity: readonly ActivityEntry[]
   readonly activityCapped?: number
   readonly activityLimit?: number
+  readonly historyTruncated?: boolean
   readonly t?: CompanyT
 }) {
   return (
@@ -459,6 +467,9 @@ export function PresencePanel({ rows, activity, activityCapped = 0, activityLimi
       <div className={cx(primitivesCss['wk-section-title'])}>{t('presence.activity')}</div>
       {activityCapped > 0 && (
         <div className={cx(primitivesCss['wk-meta'])}>{t('presence.activityCapped', { count: activityCapped, limit: activityLimit })}</div>
+      )}
+      {historyTruncated && (
+        <div className={cx(primitivesCss['wk-meta'])} data-presence-history-truncated="">{t('presence.historyTruncated')}</div>
       )}
       {activity.length === 0
         ? <StateNote text={t('presence.emptyActivity')} />

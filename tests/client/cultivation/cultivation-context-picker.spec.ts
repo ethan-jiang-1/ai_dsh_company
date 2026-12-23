@@ -206,4 +206,30 @@ describe('背景选择面板（R5-27）', () => {
     expect(host.textContent).not.toContain('正在读取这段背景')
     expect(host.textContent).toContain('disk offline')
   })
+
+  // 负例留证 2026-12-23：BUG-1101 —— 切盘至 { ok: false } 失败工作区未清空 deliverables，残留旧盘选项。
+  it('BUG-1101：切至返回 { ok: false } 的工作区后立即清空上一工作区成品选项', async () => {
+    const host = await mount(createElement(CultivationContextPicker, props({
+      currentSessionId: 'ws-a',
+      sources: {
+        listSessions: () => ({ ok: true as const, value: [current] }),
+        listDeliverables: async () => ({ ok: true as const, value: [deliverable] }),
+        readPreview: async () => ({ ok: true as const }),
+      },
+    })))
+    expect(host.textContent).toContain(deliverable.slug)
+    await act(async () => {
+      mounted?.render(createElement(CultivationContextPicker, props({
+        currentSessionId: 'ws-b',
+        sources: {
+          listSessions: () => ({ ok: true as const, value: [current] }),
+          listDeliverables: async () => ({ ok: false as const, problem: 'ws-b unreadable' }),
+          readPreview: async () => ({ ok: true as const }),
+        },
+      })))
+    })
+    await flush()
+    expect(host.textContent).toContain('ws-b unreadable')
+    expect(host.textContent).not.toContain(deliverable.slug)
+  })
 })

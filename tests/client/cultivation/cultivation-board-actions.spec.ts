@@ -916,4 +916,44 @@ describe('渲染入口自检', () => {
     })
     expect(container.textContent).toContain('ok-B')
   })
+
+  // 负例留证 2026-12-23：BUG-1070 —— useCultivationBoard 用可复用字符串 scopeKey，A→B→A 竞态下旧 RPC #1 误解 RPC #2 锁并覆写结果。
+  it('BUG-1070：A→B→A 切换后旧 A RPC #1 晚到不得解除新 A RPC #2 锁或覆写 outcomes', async () => {
+    const resolvers: Array<(v: ActionOutcome) => void> = []
+    const lines: string[] = []
+    const actions: CultivationActions = {
+      run: (line) => {
+        lines.push(line)
+        return new Promise<ActionOutcome>((resolve) => { resolvers.push(resolve) })
+      },
+    }
+    const { container, rerender } = mount({
+      viewerRole: 'ceo',
+      viewerLabel: 'CEO',
+      currentSessionId: 'scope-A',
+      records: [record({ id: 'r-aba' })],
+      actions,
+    })
+    await click(button(container, CULTIVATION_COPY.adopt)!)
+    rerender({ viewerRole: 'ceo', viewerLabel: 'CEO', currentSessionId: 'scope-B', records: [record({ id: 'r-aba' })], actions })
+    rerender({ viewerRole: 'ceo', viewerLabel: 'CEO', currentSessionId: 'scope-A', records: [record({ id: 'r-aba' })], actions })
+    await click(button(container, CULTIVATION_COPY.adopt)!)
+    expect(lines).toHaveLength(2)
+
+    await act(async () => {
+      resolvers[0]!({ ok: true, text: 'stale-A1' })
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    const btnInA2 = button(container, CULTIVATION_COPY.running) ?? button(container, CULTIVATION_COPY.adopt)
+    expect(btnInA2?.disabled).toBe(true)
+    expect(container.textContent).not.toContain('stale-A1')
+
+    await act(async () => {
+      resolvers[1]!({ ok: true, text: 'fresh-A2' })
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    expect(container.textContent).toContain('fresh-A2')
+  })
 })

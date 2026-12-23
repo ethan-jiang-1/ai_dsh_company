@@ -995,4 +995,89 @@ describe('company client runtime surface, HMR unload/reload, and scoped dependen
       await root.fiber.dispose()
     }
   })
+
+  // 负例留证 2026-12-23：BUG-1105 —— registerSidebarIdentity 切盘在途期间未立即重置 identityStore / viewerSeatsStore。
+  it('BUG-1105：切换工作区在途期间立即重置 identityStore 与 viewerSeatsStore，不泄漏上一盘品牌或席位路由', async () => {
+    const root = new Context()
+    await root.plugin(SlotRegistry)
+    const realSlots = realSlotsOf(root)
+    const disposeDecl = realSlots.register({
+      name: 'root',
+      children: {
+        'sidebar.brand.mark': { kind: 'single', scope: 'global' },
+        'sidebar.brand.name': { kind: 'single', scope: 'global' },
+        'conversation.hero.brand.mark': { kind: 'single', scope: 'global' },
+        'sidebar.session.row.leading': { kind: 'multi', scope: 'global' },
+        'shell.overlay': { kind: 'multi', scope: 'global' },
+      },
+    }, () => null)
+    const listeners = new Set<() => void>()
+    let snapshot: { byId: Record<string, unknown> } = {
+      byId: { s1: { id: 's1', cwd: '/ws-a', retainedBy: { mainView: 1 }, projectionValues: { agentPreset: 'ceo' } } },
+    }
+    root.provide('locale', {
+      register: () => () => {},
+      bind: () => (key: string) => key,
+      setLocale: () => {},
+    })
+    root.provide('sessions', {
+      list: {
+        getSnapshot: () => snapshot,
+        subscribe: (fn: () => void) => { listeners.add(fn); return () => { listeners.delete(fn) } },
+      },
+      binding: () => undefined,
+    })
+    let hangB = false
+    const workspaceFiles = {
+      read: async (sid: string, path: string) => {
+        if (hangB || sid === 's2') return await new Promise(() => {})
+        if (path.endsWith('company.md')) {
+          return { ok: true, value: { text: '---\ncompany: AlphaCorp\nproductName: AlphaDesk\n---\n', eof: true } }
+        }
+        return { ok: true, value: { text: JSON.stringify({ enabled: true, self: 'cfo', seats: { ceo: { mode: 'remote', node: 'ceo', url: 'http://127.0.0.1:4100' } } }), eof: true } }
+      },
+    }
+    const fakeRemote = {
+      session: { page: async () => ({ ok: true, value: { events: [], cursor: 0 } }) },
+      commands: { execute: async () => ({ ok: true, value: { result: { kind: 'success', text: '' } } }) },
+      workspaceFiles,
+    }
+    root.provide('remote', fakeRemote)
+    root.provide('remote.workspaceFiles', workspaceFiles)
+    root.provide('remote.commands', fakeRemote.commands)
+    root.provide('remote.session', fakeRemote.session)
+    root.provide('approval', {})
+    root.provide('commands', {})
+    root.provide('tools', {})
+    root.provide('workspaceRegistry', {})
+    try {
+      const fiber = await root.plugin(companyClient)
+      await Promise.resolve()
+      await new Promise(resolve => setTimeout(resolve, 25))
+      const heroEntry = realSlots.entries('sidebar.brand.name').find(e => e.locale === COMPANY_NS)
+      const injected = heroEntry?.inject?.() as {
+        readonly identityStore?: { get: () => { readonly company: string; readonly productName: string } }
+      } | undefined
+      expect(injected?.identityStore?.get().company).toBe('AlphaCorp')
+
+      const overlayEntry = realSlots.entries('shell.overlay')
+        .find(e => e.locale === COMPANY_NS && e.options.id === S1_CLIENT_SURFACE_IDS.inlineCoachingOverlay)
+      const overlayInjected = overlayEntry?.inject?.() as {
+        readonly viewerSeatsStore?: { get: () => { readonly primarySeat: string; readonly remoteSeats: readonly string[] } }
+      } | undefined
+      expect(overlayInjected?.viewerSeatsStore?.get().primarySeat).toBe('cfo')
+
+      hangB = true
+      snapshot = {
+        byId: { s2: { id: 's2', cwd: '/ws-b', retainedBy: { mainView: 1 }, projectionValues: { agentPreset: 'ceo' } } },
+      }
+      for (const fn of listeners) fn()
+      expect(injected?.identityStore?.get().company).not.toBe('AlphaCorp')
+      expect(overlayInjected?.viewerSeatsStore?.get().primarySeat).not.toBe('cfo')
+      await fiber.dispose()
+    } finally {
+      disposeDecl()
+      await root.fiber.dispose()
+    }
+  })
 })

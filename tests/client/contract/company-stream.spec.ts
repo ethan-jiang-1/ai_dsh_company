@@ -16,12 +16,26 @@ describe('applyStreamFrame（BUG-365）', () => {
   })
 
   it('连续追加封顶：长度不超窗口，丢弃累计，最后一条仍在', () => {
-    let state: StreamWindow = { items: Array.from({ length: EVENT_WINDOW }, (_, index) => event(index)), dropped: 0 }
+    let state: StreamWindow = {
+      items: Array.from({ length: EVENT_WINDOW }, (_, index) => event(index)),
+      dropped: 0,
+      historyTruncated: false,
+    }
     for (let index = EVENT_WINDOW; index < EVENT_WINDOW + 10; index += 1) {
       state = applyStreamFrame(state, { kind: 'event', event: event(index) })
     }
     expect(state.items).toHaveLength(EVENT_WINDOW)
     expect(state.dropped).toBe(10)
     expect((state.items[state.items.length - 1] as unknown as { seq: number }).seq).toBe(EVENT_WINDOW + 9)
+  })
+
+  // 负例留证 2026-12-23：BUG-1100 —— applyStreamFrame 丢弃 history 帧 hasMore: true 标志。
+  it('BUG-1100：history 帧 hasMore: true 置位 historyTruncated，后续 event 帧保持该标志', () => {
+    const seeded = applyStreamFrame(EMPTY_STREAM_WINDOW, { kind: 'history', events: [event(1)], hasMore: true })
+    expect(seeded.historyTruncated).toBe(true)
+    const afterEvent = applyStreamFrame(seeded, { kind: 'event', event: event(2) })
+    expect(afterEvent.historyTruncated).toBe(true)
+    const complete = applyStreamFrame(seeded, { kind: 'history', events: [event(3)], hasMore: false })
+    expect(complete.historyTruncated).toBe(false)
   })
 })

@@ -14,9 +14,11 @@ export interface StreamWindow {
   readonly items: readonly TeamEventLike[]
   /** 窗口外更早事件的累计条数（面板用于「另有 N 条更早动态」）。 */
   readonly dropped: number
+  /** 上游 history 帧是否明确声明 hasMore=true（BUG-1100：防静默虚报完整历史）。 */
+  readonly historyTruncated: boolean
 }
 
-export const EMPTY_STREAM_WINDOW: StreamWindow = { items: [], dropped: 0 }
+export const EMPTY_STREAM_WINDOW: StreamWindow = { items: [], dropped: 0, historyTruncated: false }
 
 /**
  * 应用一帧到有界窗口。
@@ -32,9 +34,10 @@ export function applyStreamFrame(
 ): StreamWindow {
   if (frame.kind === 'history') {
     const bounded = takeBounded(frame.events, window, 'tail')
-    return { items: bounded.items, dropped: bounded.capped }
+    return { items: bounded.items, dropped: bounded.capped, historyTruncated: frame.hasMore === true }
   }
   const next = [...prev.items, frame.event]
-  if (next.length <= window) return { items: next, dropped: prev.dropped }
-  return { items: next.slice(next.length - window), dropped: prev.dropped + (next.length - window) }
+  const historyTruncated = prev.historyTruncated
+  if (next.length <= window) return { items: next, dropped: prev.dropped, historyTruncated }
+  return { items: next.slice(next.length - window), dropped: prev.dropped + (next.length - window), historyTruncated }
 }

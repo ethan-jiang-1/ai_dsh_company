@@ -170,10 +170,23 @@ export function CultivationCompose(props: CultivationComposeProps) {
     setContextStatus('loading')
     setContextProblem(null)
     setPickerOpen(false)
-    const result = await sources.readPreview(row, controller.signal, messageId === undefined ? undefined : { messageId })
+    let result: Awaited<ReturnType<typeof sources.readPreview>>
+    try {
+      result = await sources.readPreview(row, controller.signal, messageId === undefined ? undefined : { messageId })
+    } catch (error) {
+      // BUG-1103：readPreview reject 时复位状态并显式报错，防 unhandled rejection 与 UI 永久锁死。
+      if (id !== seq.current || !mountedRef.current) return
+      const problem = error instanceof Error ? error.message : String(error)
+      setContextProblem(problem)
+      onOutcome?.({ ok: false, problem })
+      return
+    } finally {
+      if (id === seq.current && mountedRef.current) {
+        setContextStatus('idle')
+        inflight.current = null
+      }
+    }
     if (id !== seq.current || !mountedRef.current) return
-    setContextStatus('idle')
-    inflight.current = null
     if (!result.ok || result.turn === undefined) {
       const problem = result.problem ?? CULTIVATION_COPY.contextNoText
       // 显式触发（手动选择或带 messageId 跳转）失败时必须明说原因，不得静默吞错（BUG-541）。

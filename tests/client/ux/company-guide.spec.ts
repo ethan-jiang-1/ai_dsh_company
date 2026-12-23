@@ -338,7 +338,7 @@ describe('Wave S2 CompanyGuideHub', () => {
     expect(close).toHaveBeenCalledTimes(1)
     expect(openFinal).not.toHaveBeenCalled()
 
-    expect(selectRecentDeliverablesWithMeta('not-json')).toEqual({ items: [], skipped: 0 })
+    expect(selectRecentDeliverablesWithMeta('not-json')).toEqual({ items: [], skipped: 0, badShape: true })
 
     // readCatalog rejects + non-company session with no upstream entries returns null
     const failingRead = vi.fn(async () => Promise.reject(new Error('read failed')))
@@ -419,7 +419,43 @@ describe('BUG-666：指南分区与最近成品的分支', () => {
     })
     const out = selectRecentDeliverablesWithMeta(catalog, 3)
     expect(out.items.map(i => i.slug)).toEqual(['beta', 'alpha', 'gamma'])
-    expect(selectRecentDeliverablesWithMeta('', 3).items).toEqual([])
-    expect(selectRecentDeliverablesWithMeta('not-json', 3)).toEqual({ items: [], skipped: 0 })
+    expect(selectRecentDeliverablesWithMeta('', 3)).toEqual({ items: [], skipped: 0, badShape: false })
+    expect(selectRecentDeliverablesWithMeta('not-json', 3)).toEqual({ items: [], skipped: 0, badShape: true })
+  })
+
+  // 负例留证 2026-12-23：BUG-1106 —— CompanyGuideHub 静默吞掉损坏 deliverables-index.json 解析失败。
+  it('BUG-1106：deliverables-index.json 损坏时指南页显式渲染错误提示', async () => {
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    const t = ((key: CompanyKey, params?: Record<string, string | number>) => {
+      const raw = en[key]
+      return params === undefined ? raw : raw.replace(/\{(\w+)\}/g, (_m, k: string) => String(params[k] ?? ''))
+    }) as ComponentProps<typeof CompanyGuideHub>['t']
+    try {
+      await act(async () => {
+        root.render(createElement(CompanyGuideHub, {
+          sessionId: 's-corrupt-guide',
+          useSessions: (
+            sel: (s: { readonly projectionsBySession: Record<string, { readonly values: Record<string, unknown> }> }) => unknown,
+          ) => sel({ projectionsBySession: { 's-corrupt-guide': { values: { agentPreset: 'ceo' } } } }),
+          useTabInfo: () => ({ tab: { id: 'g', contentId: 'guide', actions: { openTab: vi.fn(), close: vi.fn() } } }),
+          useGuideEntries: (sel: (v: unknown[]) => unknown) => sel([]),
+          useAttentionItems: (sel: (v: unknown[]) => unknown) => sel([]),
+          useIdentity: (sel: (v: Record<string, unknown>) => unknown) =>
+            sel({ company: 'Acme', productName: '', productType: 'business-software', timeZone: 'UTC', sample: false }),
+          openSplit: vi.fn(),
+          openHq: vi.fn(),
+          openFinal: vi.fn(),
+          readCatalog: vi.fn(async () => ({ ok: true as const, text: '{broken json', eof: true })),
+          t,
+        } as ComponentProps<typeof CompanyGuideHub>))
+      })
+      await act(async () => { await Promise.resolve() })
+      expect(host.querySelector('[data-guide-deliverables-bad-shape]')).not.toBeNull()
+    } finally {
+      act(() => { root.unmount() })
+      host.remove()
+    }
   })
 })

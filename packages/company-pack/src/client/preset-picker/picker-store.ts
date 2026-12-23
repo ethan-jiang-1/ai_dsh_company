@@ -109,12 +109,17 @@ export function filterCuratedOptions(
 type RosterRead = { readonly ok: true; readonly value: AgentPresetRosterLike } | { readonly ok: false; readonly error: string }
 
 async function readRoster(remote: PresetRosterRemoteLike): Promise<RosterRead> {
-  const result = await remote.list()
-  if (result.ok) return { ok: true, value: result.value }
-  if (result.error.code === 'gateway/invocation-unavailable') {
-    return { ok: true, value: { presets: [] } }
+  // BUG-1104：捕获 remote.list() 抛错，与 CuratedPresetSettingsController.readRosterState 对齐。
+  try {
+    const result = await remote.list()
+    if (result.ok) return { ok: true, value: result.value }
+    if (result.error.code === 'gateway/invocation-unavailable') {
+      return { ok: true, value: { presets: [] } }
+    }
+    return { ok: false, error: result.error.message }
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : String(error) }
   }
-  return { ok: false, error: result.error.message }
 }
 
 /** Stages the next session's preset and applies it once a blank session is bound. */

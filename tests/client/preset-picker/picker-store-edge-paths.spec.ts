@@ -127,6 +127,17 @@ describe('CuratedPresetSeatController 错误/拒绝边界', () => {
     expect(controller.store.getSnapshot().current).toBe('')
   })
 
+  // 负例留证 2026-12-23：BUG-1104 —— CuratedPresetSeatController.load 未捕获 remote.list() reject。
+  it('BUG-1104：remote.list() reject 时不抛未捕获拒绝并写入 snapshot.error', async () => {
+    const controller = new CuratedPresetSeatController(
+      { list: async () => { throw new Error('roster transport failed') }, select: vi.fn() },
+      CONFIG,
+      () => undefined,
+    )
+    await expect(controller.load()).resolves.toBeUndefined()
+    expect(controller.store.getSnapshot().error).toBe('roster transport failed')
+  })
+
   it('select 抛 Error / 抛字符串都折成 refused；busy 时 select/apply 直接 unchanged', async () => {
     const session: CuratedPresetSessionLike = {
       id: 's-blank',

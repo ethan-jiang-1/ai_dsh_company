@@ -92,6 +92,8 @@ export interface CompanyData {
   readonly rows: readonly PresenceRow[]
   readonly activity: readonly ActivityEntry[]
   readonly activityCapped: number
+  /** 上游 history 帧是否明确声明还有更早历史未下发（BUG-1100）。 */
+  readonly historyTruncated: boolean
   readonly summary: BudgetSummary
   readonly error: string | null
   readonly streamError: string | null
@@ -190,6 +192,7 @@ export function useCompanyData(
     rows,
     activity,
     activityCapped: activityBounded.capped + eventsCapped,
+    historyTruncated: streamWindow.historyTruncated,
     summary,
     error,
     streamError,

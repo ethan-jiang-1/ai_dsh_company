@@ -78,7 +78,7 @@ export function useCultivationBoard(props: CultivationBoardStateProps) {
 
   const openContextOf = async (recordId: string, context: CultivationContext): Promise<void> => {
     if (props.openContext === undefined) return
-    const runScope = lastScopeRef.current
+    const runGen = scopeGenRef.current
     setOpeningContextIds(previous => new Set(previous).add(recordId))
     setContextOutcomes(previous => ({ ...previous, [recordId]: '' }))
     let result: { readonly ok: true } | { readonly ok: false; readonly problem: string }
@@ -87,7 +87,7 @@ export function useCultivationBoard(props: CultivationBoardStateProps) {
     } catch (error) {
       result = { ok: false, problem: copy.unexpected(renderThrown(error, lang)) }
     } finally {
-      if (lastScopeRef.current === runScope) {
+      if (scopeGenRef.current === runGen) {
         setOpeningContextIds((previous) => {
           const next = new Set(previous)
           next.delete(recordId)
@@ -95,7 +95,7 @@ export function useCultivationBoard(props: CultivationBoardStateProps) {
         })
       }
     }
-    if (lastScopeRef.current !== runScope) return
+    if (scopeGenRef.current !== runGen) return
     if (!result.ok) setContextOutcomes(previous => ({ ...previous, [recordId]: result.problem }))
   }
   const openingContextId = openingContextIds.values().next().value ?? null
@@ -109,13 +109,23 @@ export function useCultivationBoard(props: CultivationBoardStateProps) {
   const [expandedLists, setExpandedLists] = useState<Readonly<Record<string, boolean>>>({})
   /** 哪些记录的长正文被展开（默认折叠前 {@link BODY_PREVIEW_LINES} 行）。 */
   const [expandedBodies, setExpandedBodies] = useState<Readonly<Record<string, boolean>>>({})
-  /** 同一行**在飞的**动作 key（双击护栏：`disabled` 要等重渲染，同一 tick 的第二次点击挡不住）。 */
   const inFlight = useRef<Set<string>>(new Set())
-  const scopeKey = `${props.currentSessionId ?? ''}:${viewer ?? ''}`
-  const lastScopeRef = useRef(scopeKey)
+  // BUG-1070：渲染期同步自增单调 scopeGenRef 与独立字段比较，消除批量 A→B→A 竞态与冒号碰撞。
+  const scopeGenRef = useRef(0)
+  const lastScopeRef = useRef<{ readonly sessionId: string | undefined; readonly viewer: string | null }>({
+    sessionId: props.currentSessionId,
+    viewer,
+  })
+  const lastResetGenRef = useRef(0)
+  if (lastScopeRef.current.sessionId !== props.currentSessionId || lastScopeRef.current.viewer !== viewer) {
+    lastScopeRef.current = { sessionId: props.currentSessionId, viewer }
+    scopeGenRef.current += 1
+    inFlight.current.clear()
+  }
+  const currentScopeGen = scopeGenRef.current
   useEffect(() => {
-    if (lastScopeRef.current === scopeKey) return
-    lastScopeRef.current = scopeKey
+    if (lastResetGenRef.current === currentScopeGen) return
+    lastResetGenRef.current = currentScopeGen
     setRejectingId(null)
     setReason('')
     setReasonProblem(null)
@@ -125,8 +135,7 @@ export function useCultivationBoard(props: CultivationBoardStateProps) {
     setOpeningContextIds(new Set())
     setHighlightId(null)
     setPendingIds(new Set())
-    inFlight.current.clear()
-  }, [scopeKey])
+  }, [currentScopeGen])
   /** 时间标签的锚点：挂载时取一次（轮询重渲染不跳动；跨小时误差可接受，30s 轮询会带新 now）。 */
   const now = Date.now()
   /** 列表折叠：默认只给最近的 `LIST_CAPS[key]` 条，超出部分用「显示全部（共 N 条）」打开。 */
@@ -160,7 +169,7 @@ export function useCultivationBoard(props: CultivationBoardStateProps) {
     if (actions === undefined) return
     // 双击护栏：同一 tick 的两次点击会发两条命令。
     if (inFlight.current.has(key)) return
-    const runScope = scopeKey
+    const runGen = scopeGenRef.current
     inFlight.current.add(key)
     setPendingIds(previous => new Set(previous).add(key))
     setReasonProblem(null)
@@ -171,8 +180,8 @@ export function useCultivationBoard(props: CultivationBoardStateProps) {
       // 契约上 `run` 永不抛；真抛了也必须把 pending 收回来，否则按钮永久停在「处理中…」。
       result = { ok: false, text: copy.unexpected(renderThrown(error, lang)) }
     } finally {
-      // BUG-1012：仅在仍处于同一作用域时清理 inFlight 与 pendingIds，防旧 RPC 晚到解除新作用域双击锁。
-      if (lastScopeRef.current === runScope) {
+      // BUG-1012 / BUG-1070：仅在仍处于同一代际时清理 inFlight 与 pendingIds，防旧 RPC 晚到解除新锁。
+      if (scopeGenRef.current === runGen) {
         inFlight.current.delete(key)
         setPendingIds((previous) => {
           const next = new Set(previous)
@@ -182,7 +191,7 @@ export function useCultivationBoard(props: CultivationBoardStateProps) {
       }
     }
     // 动作飞行期间若已切会话或视角，不再把旧作用域回执/回调写进新面板状态。
-    if (lastScopeRef.current !== runScope) return
+    if (scopeGenRef.current !== runGen) return
     setOutcomes(previous => ({ ...previous, [key]: result }))
     if (result.ok) {
       after?.()

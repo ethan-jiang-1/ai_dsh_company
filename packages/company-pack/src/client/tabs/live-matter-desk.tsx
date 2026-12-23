@@ -842,6 +842,9 @@ export function LiveMatterDesk(props: OpsHubTabProps & { readonly t: CompanyT })
                 {data.activityCapped > 0 ? (
                   <div className={cx(primitivesCss['wk-meta'])}>{t('presence.activityCapped', { count: data.activityCapped, limit: MAX_ACTIVITY })}</div>
                 ) : null}
+                {data.historyTruncated ? (
+                  <div className={cx(primitivesCss['wk-meta'])} data-presence-history-truncated="">{t('presence.historyTruncated')}</div>
+                ) : null}
                 {data.activity.length === 0 ? (
                   <StateNote text={t('presence.emptyActivity')} />
                 ) : (

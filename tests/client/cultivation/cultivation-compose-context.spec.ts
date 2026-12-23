@@ -225,6 +225,24 @@ describe('可选背景：默认值 / 移除 / 手选 / 明说', () => {
     await flush()
     expect(container.textContent).toContain('手动预览不可用')
   })
+
+  // 负例留证 2026-12-23：BUG-1103 —— pickSession 漏 try/catch/finally 致 readPreview reject 时产生未捕获拒绝并锁死状态。
+  it('BUG-1103：readPreview reject 时无未捕获拒绝且退出 loading 并显示错误', async () => {
+    const container = mount({
+      sources: stubSources({
+        readPreview: async () => { throw new Error('preview boom') },
+      }),
+      currentSessionId: 'session-1',
+    })
+    await openCorrection(container)
+    await flush()
+    await click(button(container, CULTIVATION_COPY.contextAdd))
+    await flush()
+    await click(buttonContaining(container, '收口检查'))
+    await flush()
+    expect(container.textContent).toContain('preview boom')
+    expect(container.textContent).not.toContain(CULTIVATION_COPY.contextLoading)
+  })
 })
 
 // 负例留证 2026-11-23：去掉 CultivationBoard 上 CultivationCompose 的 key ⇒ 本用例红（切换视角后仍显示「这是给 CEO 的建议」）。BUG-350
