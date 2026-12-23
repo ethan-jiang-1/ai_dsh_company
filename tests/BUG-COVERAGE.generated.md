@@ -8,9 +8,9 @@
 | 指标 | 数量 |
 |---|---|
 | 已修卡 | 1081 |
-| 有具名守卫 | 975 |
-| 无具名守卫 | 106 |
-| 覆盖率 | 90.2% |
+| 有具名守卫 | 976 |
+| 无具名守卫 | 105 |
+| 覆盖率 | 90.3% |
 
 ## 守卫 → 事故（反查，按承接事故数倒序）
 
@@ -122,6 +122,7 @@
 | tests/host/workspace/workspace-doors.spec.ts | 4 | 369、462、475、1022 |
 | tests/lib/accounting/signoff.spec.ts | 4 | 367、626、998、1004 |
 | tests/lib/cultivation/cultivation-record-time.spec.ts | 4 | 300、302、335、955 |
+| tests/lib/shared/text-and-status.spec.ts | 4 | 361、390、1040、1075 |
 | tests/presets/network-channel.spec.ts | 4 | 425、426、427、428 |
 | tests/repo/release/docs-only.spec.ts | 4 | 280、281、282、866 |
 | tests/tools/browser-audit.spec.ts | 4 | 631、638、655、666 |
@@ -150,7 +151,6 @@
 | tests/lib/accounting/ledger.spec.ts | 3 | 204、311、356 |
 | tests/lib/docs/delivery-check.spec.ts | 3 | 914、915、1035 |
 | tests/lib/docs/yaml-scalar.spec.ts | 3 | 368、1041、1074 |
-| tests/lib/shared/text-and-status.spec.ts | 3 | 361、390、1040 |
 | tests/presets/delegation-model.spec.ts | 3 | 047、049、051 |
 | tests/repo/structure/built-path-literals.spec.ts | 3 | 185、197、198 |
 | tests/session/session-diagnose.spec.ts | 3 | 030、352、423 |
@@ -298,7 +298,6 @@
 
 | BUG | opened | slug |
 |---|---|---|
-| 1075 | 2026-12-23 | text-clip-infinity-returns-empty-string |
 | 183 | — | cold (epoch-001) |
 | 180 | — | cold (epoch-001) |
 | 179 | — | cold (epoch-001) |
@@ -1327,6 +1326,7 @@
 | 1072 | 2026-12-23 | tests/host/run-bundle/bootstrap.spec.ts |
 | 1073 | 2026-12-23 | tests/lib/docs/markdown-shape.property.spec.ts |
 | 1074 | 2026-12-23 | tests/lib/docs/yaml-scalar.spec.ts |
+| 1075 | 2026-12-23 | tests/lib/shared/text-and-status.spec.ts |
 | 1076 | 2026-12-23 | tests/host/hub/hub-server.spec.ts；tests/host/hub/hub-store.spec.ts |
 | 1077 | 2026-12-23 | tests/host/logging/rotating-log.spec.ts |
 | 1078 | 2026-12-23 | tests/host/company-node/hub-docs.spec.ts |

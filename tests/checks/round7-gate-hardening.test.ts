@@ -33,7 +33,6 @@ import { run as runSeedIntegrity } from '../../checks/gates/seed-integrity.ts'
 import { run as runMdUtf8 } from '../../checks/gates/md-utf8.ts'
 import { run as runPresets } from '../../checks/gates/presets.ts'
 import { run as runRetiredPath } from '../../checks/gates/retired-path.ts'
-import { gitIgnoredRelPaths } from '../../checks/gates/lib/repo-closed.ts'
 import { sessionStoreKey } from '../../tools/lib/session/session-store-key.ts'
 
 function withTemp(fn: (root: string) => void): void {
@@ -78,9 +77,13 @@ test('BUG-1071：tracked-secrets 检出含单 NUL UTF-8 与奇长 UTF-16BE 中�
   })
 })
 
-test('BUG-1111：git check-ignore 失败与损坏 .git/config 时 repo-closed 显式抛错而非返回空集', () => {
+test('BUG-1111：git check-ignore 失败与损坏 .git/config 时 repo-closed 经 retired-path 显式抛错而非返回空集', () => {
+  const invokeRetired = (root: string): void => {
+    runRetiredPath({ root, ok: () => {}, fail: () => {}, warn: () => {}, skip: () => {} })
+  }
   withTemp((root) => {
     initGit(root)
+    writeFile(root, 'zz.sh', 'node checks/nonexistent-retired-probe.ts\n')
     const realGit = spawnSync('which', ['git'], { encoding: 'utf8' }).stdout.trim()
     const binDir = join(root, 'shim-bin')
     writeFile(
@@ -92,15 +95,37 @@ test('BUG-1111：git check-ignore 失败与损坏 .git/config 时 repo-closed �
     const prevPath = process.env.PATH
     process.env.PATH = `${binDir}:${prevPath ?? ''}`
     try {
-      assert.throws(() => gitIgnoredRelPaths(root, ['a.txt']), /git check-ignore failed/)
+      assert.throws(() => { invokeRetired(root) }, /git check-ignore failed/)
     } finally {
       process.env.PATH = prevPath
     }
   })
   withTemp((root) => {
     initGit(root)
-    writeFile(root, '.git/config', '[core]\n  repositoryformatversion = 999\n')
-    assert.throws(() => gitIgnoredRelPaths(root, ['a.txt']), /git rev-parse failed/)
+    writeFile(root, 'zz.sh', 'node checks/nonexistent-retired-probe.ts\n')
+    const realGit = spawnSync('which', ['git'], { encoding: 'utf8' }).stdout.trim()
+    const binDir = join(root, 'shim-bin')
+    writeFile(
+      root,
+      'shim-bin/git',
+      [
+        '#!/bin/sh',
+        'if [ "$1" = "rev-parse" ] && [ "$2" = "--show-toplevel" ]; then',
+        '  echo "fatal: unknown repository extension" >&2; exit 128',
+        'fi',
+        'if [ "$1" = "log" ]; then exit 0; fi',
+        `exec "${realGit}" "$@"`,
+        '',
+      ].join('\n'),
+    )
+    spawnSync('chmod', ['+x', join(binDir, 'git')])
+    const prevPath = process.env.PATH
+    process.env.PATH = `${binDir}:${prevPath ?? ''}`
+    try {
+      assert.throws(() => { invokeRetired(root) }, /git rev-parse failed/)
+    } finally {
+      process.env.PATH = prevPath
+    }
   })
 })
 

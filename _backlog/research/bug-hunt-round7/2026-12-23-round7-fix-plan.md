@@ -58,5 +58,13 @@ intent: 把 BUG-1063..1132（12 P0 + 58 P1）按依赖顺序、共享原语与�
 | R7-B4 | 1065,1093,1098,1107,1108,1109 | `58063273` | `94640e33` | `286fdc72`（3 blocker 修复后通过） | 已修归档 |
 | R7-B5 | 1066,1067,1068,1069,1073,1074,1075,1102,1110 | `c3cb03ef` | `67d3b383` | `c331d47e`（4 blocker 修复后通过） | 已修归档 |
 | R7-B6 | 1070,1100,1101,1103,1104,1105,1106 | `da1d3d5f` | `1fcd9a7b` | `7d695e73`（6 blocker 修复后通过） | 已修归档 |
-| R7-B7 | 1071,1111..1122 | — | — | — | 进行中 |
-| R7-B8 | 1083,1123..1127,1129..1132 | — | — | — | 待执行 |
+| R7-B7 | 1071,1111..1122 | `bba2fcc2` | `ad4e1f31` | `16ba71a7`（7 blocker 修复后通过） | 已修归档 |
+| R7-B8 | 1083,1123..1127,1129..1132 | `ab488e9e` | `fa6ef742` | `2682e7f4`（3 blocker 修复后通过） | 已修归档 |
+
+## 5. 收口总账（2026-12-23）
+
+- **完成度**：**70 / 70** 张卡已修并归档（`12 / 12` P0 + `58 / 58` P1），`_backlog/bugs/` 剩余活跃卡 **0**。
+- **vendor 零改动**：`git -C vendor/dsh status --short` 为空（`policy §P0` 遵守）。
+- **验证面**：`pnpm typecheck` 绿；`pnpm lint`（`company-static-audit: scanned=261 violations=0`）绿；`pnpm dup`（0 clones）绿；`pnpm verify` **ALL PASS**（58/58 门；`dist-freshness` 预期 skip；既有 `WARN backlog-gc-due` L0=267 > 120）；`client-load.entry.ts` **ALL PASS**（245 插件，零异常）；`ui-scene.entry.ts --isolated --expected` **ALL PASS**（2 页签金样一致，错误环零命中）。
+- **盲审与收尾补修**：全部 8 批均经独立只读子代理盲审清零 blocker 后归档（合计拦截并修复 37 个 blocker）；收尾全量 `pnpm test` 抓出并修复 `BUG-1075` 具名守卫标题、`round7-gate-hardening.test.ts` `face-boundaries` 与 `session-store-key.spec.ts` `tests-literals`。
+- **资产增量**：新增 `tests/checks/round7-gate-hardening.test.ts`、`tests/checks/round7-r8-ops.test.ts`，扩充 `tests/checks/deploy-scripts.test.ts` 与 `tests/tools/session-store-key.spec.ts`（vendor `projectKey` 差分矩阵），并刷新 `tests/BUG-COVERAGE.generated.md`（1386 行）。

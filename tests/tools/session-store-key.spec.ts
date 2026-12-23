@@ -9,7 +9,7 @@ import { sessionStoreKey } from '../../tools/lib/session/session-store-key.ts'
 describe('BUG-1124：sessionStoreKey 与 vendor projectKey 差分等价矩阵', () => {
   const cases = [
     '/opt/dev/company-workspace',
-    '/opt/dev/梦之队/ws',
+    '/opt/dev/工作区/ws',
     'runtime/rehearsal-workspace',
     'runtime/ws/',
     '/a//b',
