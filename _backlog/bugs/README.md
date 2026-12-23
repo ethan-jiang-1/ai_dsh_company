@@ -10,7 +10,6 @@
 
 | 缺陷卡 | 严重级 | 状态 | 一句话 |
 |---|---|---|---|
-| [BUG-1063](BUG-1063-bundle-manifest-copyfilesync-symlink-overwrite.md) | P0 | 调查中 | writeBundleManifest 升级备份改用 copyFileSync… |
 | [BUG-1064](BUG-1064-compliance-guards-constructor-prototype-bypass.md) | P0 | 调查中 | compliance-guards.ts 原型链查表使名为 construct… |
 | [BUG-1065](BUG-1065-presented-ledger-proto-zod-strip-and-merge-drop.md) | P1 | 调查中 | Zod z.record 静默剥离 __proto__ 否决键且 mergeP… |
 | [BUG-1066](BUG-1066-prd-check-level4-heading-swallows-sibling-section.md) | P1 | 调查中 | prd-check.ts 放宽 REQ-### 为 #{2,4} 后未同步放宽… |
@@ -19,15 +18,12 @@
 | [BUG-1069](BUG-1069-duty-needs-owner-text-comma-negation-false-negative.md) | P1 | 调查中 | dutyNeedsOwnerText 仍将同句逗号分隔的「否定 + 需要本人批… |
 | [BUG-1070](BUG-1070-cultivation-board-scope-key-aba-race-and-colon-collision.md) | P1 | 调查中 | useCultivationBoard 防连击锁使用可复用字符串 scopeK… |
 | [BUG-1071](BUG-1071-tracked-secrets-skips-single-nul-and-odd-utf16be.md) | P1 | 调查中 | tracked-secrets 仍静默跳过含单字节 NUL 的 UTF-8 与… |
-| [BUG-1072](BUG-1072-bootstrap-replace-write-before-check-and-symlink-unlink.md) | P1 | 调查中 | bootstrap.ts applyBootstrap replace 模式先… |
 | [BUG-1073](BUG-1073-markdown-shape-core-frontmatter-accepts-arbitrary-prose.md) | P1 | 调查中 | markdown-shape-core.ts frontmatterEndOf… |
 | [BUG-1074](BUG-1074-yaml-scalar-unescape-corrupts-unicode-hex-nul.md) | P1 | 调查中 | yaml-scalar.ts unescapeQuotedScalar 静默将… |
 | [BUG-1075](BUG-1075-text-clip-infinity-returns-empty-string.md) | P1 | 调查中 | shared/text.ts clip(text, Infinity) 回归返… |
 | [BUG-1076](BUG-1076-hub-store-leaks-claim-token-on-read-endpoints.md) | P0 | 调查中 | HubStore.messageView 在 GET /messages 与 … |
-| [BUG-1077](BUG-1077-rotating-log-symlink-follow-toctou-and-indexof.md) | P0 | 调查中 | rotating-log.ts 跟随叶/父软链追加任意文件、轮转存在 ENOE… |
 | [BUG-1078](BUG-1078-hub-docs-blocked-pull-ignored-in-filter-split-brain.md) | P1 | 调查中 | hub-docs.ts needsPullRoots 在 .filter() … |
 | [BUG-1079](BUG-1079-hub-docs-get-with-text-drops-deleted-flag.md) | P1 | 调查中 | hub-docs.ts getHubDocWithText 丢弃 doc.de… |
-| [BUG-1080](BUG-1080-resolve-physical-path-ignores-dangling-symlink.md) | P1 | 调查中 | resolvePhysicalPath 吞掉悬空软链 ENOENT 回退词法路… |
 | [BUG-1081](BUG-1081-consult-http-missing-disconnect-abort-propagation.md) | P1 | 调查中 | consult-http.ts 与 duty-host.ts 未传递请求断开 … |
 | [BUG-1082](BUG-1082-duty-shell-no-cancel-dispose-bypass-and-listener-leak.md) | P1 | 调查中 | duty-shell.ts 超时/中止不取消底层 turn 致同线程并发、忽视… |
 | [BUG-1083](BUG-1083-host-observability-redact-gaps-and-recent-nan.md) | P1 | 调查中 | host-observability.ts redactLogText 漏脱敏… |
@@ -38,12 +34,9 @@
 | [BUG-1088](BUG-1088-write-gate-ownerless-lease-block-wiped-by-guard-owner.md) | P0 | 调查中 | lease.ts 无 owner 写闸封锁被 unblockCompanyWr… |
 | [BUG-1089](BUG-1089-prd-gate-findindex-ancestor-dsh-company-bypass.md) | P0 | 调查中 | prd-gate.ts 用 findIndex 定位 .dsh-company… |
 | [BUG-1090](BUG-1090-duty-draft-write-relative-cwd-split.md) | P1 | 调查中 | dutyDraftWriteProblem 按 dutyWorkspace 而… |
-| [BUG-1091](BUG-1091-cultivation-migrate-profile-symlink-and-write-gate-bypass.md) | P1 | 调查中 | migrateLegacyMethodLayers 漏检 <profile> … |
-| [BUG-1092](BUG-1092-governance-export-mkdir-before-gate-and-methods-symlink.md) | P1 | 调查中 | governance-export.ts 写闸前创建 .dsh-company… |
 | [BUG-1093](BUG-1093-presented-of-unanchored-regex-and-prototype-reads.md) | P1 | 调查中 | presented-ledger.ts presentedOf 使用未锚定正则… |
 | [BUG-1094](BUG-1094-company-team-mode-async-inject-overwrites-explicit-false.md) | P1 | 调查中 | company-team-mode.ts 与异步 sessionProject… |
 | [BUG-1095](BUG-1095-for-each-agent-reentrant-leak-and-guard-teardown.md) | P1 | 调查中 | for-each-agent.ts 重入 attach 泄漏 fiber 且 … |
-| [BUG-1096](BUG-1096-signoff-tool-post-hitl-gate-and-inbox-race.md) | P1 | 调查中 | signoff-tool.ts 等待 HITL 审批后未复检写闸且并发调用互相… |
 | [BUG-1097](BUG-1097-verdict-hash-tool-check-unscoped-and-sync-dos.md) | P1 | 调查中 | verdict-hash-tool.ts check 分支漏 VERDICT_… |
 | [BUG-1098](BUG-1098-tool-output-sanitizer-proto-key-leak-and-cycle-crash.md) | P1 | 调查中 | tool-output-sanitizer.ts sanitizeJsonVa… |
 | [BUG-1099](BUG-1099-workspace-fence-guard-skips-duty-without-preset.md) | P1 | 调查中 | workspace-fence.ts evaluateFenceGuard 在… |
@@ -75,7 +68,6 @@
 | [BUG-1125](BUG-1125-restore-local-empties-volumes-before-rollback-trap.md) | P1 | 调查中 | restore-local.sh 在注册 ERR 回滚 trap 前清空活卷且… |
 | [BUG-1126](BUG-1126-team-launcher-owns-base-lsof-pid-reuse-kill.md) | P1 | 调查中 | tools/dev/team.ts launcherOwnsBase 回退 l… |
 | [BUG-1127](BUG-1127-team-stop-registers-close-after-await-hub-close.md) | P1 | 调查中 | tools/dev/team.ts stop() 在 await hubSer… |
-| [BUG-1128](BUG-1128-team-ensure-profiles-link-dangling-symlink-eexist.md) | P1 | 调查中 | tools/dev/team.ts ensureProfilesLink() … |
 | [BUG-1129](BUG-1129-team-and-node-entry-env-token-export-stale-left.md) | P1 | 调查中 | team.ts writeTokenEnvFile 与 node-entry.… |
 | [BUG-1130](BUG-1130-redact-diag-text-leaks-env-and-json-tokens.md) | P1 | 调查中 | redactDiagText 与 dev-tab-diag/client.js… |
 | [BUG-1131](BUG-1131-feedback-trace-export-misses-pem-basic-cookie.md) | P1 | 调查中 | feedback-trace.ts 导出 fail-closed 门漏检 PE… |

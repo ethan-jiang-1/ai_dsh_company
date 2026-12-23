@@ -1,11 +1,19 @@
 # fixed_bugs/ · 已修复缺陷卡（L0 热池）
 
-从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 197 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
+从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 205 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
 
 ## L0 热池清单（按编号倒序）
 
 | BUG | 状态 | opened | 标题 |
 |---|---|---|---|
+| [BUG-1128](BUG-1128-team-ensure-profiles-link-dangling-symlink-eexist.md) | 已修 | 2026-12-23 | BUG-1128：tools/dev/team.ts ensureProfilesLink() 对悬空软链永远报 EEXIST 无法启动 |
+| [BUG-1096](BUG-1096-signoff-tool-post-hitl-gate-and-inbox-race.md) | 已修 | 2026-12-23 | BUG-1096：signoff-tool.ts 等待 HITL 审批后未复检写闸且并发调用互相覆写收件箱与签字记录 |
+| [BUG-1092](BUG-1092-governance-export-mkdir-before-gate-and-methods-symlink.md) | 已修 | 2026-12-23 | BUG-1092：governance-export.ts 写闸前创建 .dsh-company 且拷贝 methodsSource 未做软链与特殊文件检查 |
+| [BUG-1091](BUG-1091-cultivation-migrate-profile-symlink-and-write-gate-bypass.md) | 已修 | 2026-12-23 | BUG-1091：migrateLegacyMethodLayers 漏检 <profile> 隔离软链子目录且绕过 assertCompanyWritesAllowed |
+| [BUG-1080](BUG-1080-resolve-physical-path-ignores-dangling-symlink.md) | 已修 | 2026-12-23 | BUG-1080：resolvePhysicalPath 吞掉悬空软链 ENOENT 回退词法路径，绕过 dutyDraftWriteProblem |
+| [BUG-1077](BUG-1077-rotating-log-symlink-follow-toctou-and-indexof.md) | 已修 | 2026-12-23 | BUG-1077：rotating-log.ts 跟随叶/父软链追加任意文件、轮转存在 ENOENT 竞态且 indexOf 截错工作区 |
+| [BUG-1072](BUG-1072-bootstrap-replace-write-before-check-and-symlink-unlink.md) | 已修 | 2026-12-23 | BUG-1072：bootstrap.ts applyBootstrap replace 模式先写临时文件后验 containment 且 TOCTOU 失败经软链 unlink |
+| [BUG-1063](BUG-1063-bundle-manifest-copyfilesync-symlink-overwrite.md) | 已修 | 2026-12-23 | BUG-1063：writeBundleManifest 升级备份改用 copyFileSync 后跟随软链覆写任意宿主文件 |
 | [BUG-1061](BUG-1061-team-migration-symlink-and-tool-audit-drift.md) | 已修 | 2026-12-23 | BUG-1061：team-migration 仅查动作根软链且悬空计 copied；tool-usage-audit 双计多代且漏 group:true |
 | [BUG-1052](BUG-1052-strategy-panel-skip-blur-ref-stuck.md) | 已修 | 2026-12-23 | BUG-1052：StrategyPanel skipBlurRef 在点击取消后永久停 true 丢弃下次 wiki 保存 |
 | [BUG-1049](BUG-1049-client-projection-clobber-and-subagent-lineage.md) | 已修 | 2026-12-23 | BUG-1049：手写对象展开复现 BUG-898；collectNonCompanySessionIds 等漏看 subagentCatalog |
