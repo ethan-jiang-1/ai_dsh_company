@@ -247,7 +247,7 @@ export const CARRIERS: CarrierEntry[] = [
   },
   {
     id: 'cultivation.interfaceCard',
-    module: 'packages/company-pack/src/host/cultivation/cultivation.ts',
+    module: 'packages/company-pack/src/host/cultivation/cultivation-hub-dispatch.ts',
     symbol: 'writeCompanyAtomic',
     kind: 'writer',
     companyRoot: true,

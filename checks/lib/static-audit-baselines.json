@@ -42,7 +42,6 @@
     "packages/company-pack/src/client/tabs/AttentionTab.tsx": 2,
     "packages/company-pack/src/client/contract/float-geometry.ts": 1,
     "packages/company-pack/src/client/ux/ambient-chrome.tsx": 1,
-    "packages/company-pack/src/client/ux/company-hq.tsx": 4,
     "packages/company-pack/src/client/ux/company-turn-tail.tsx": 1,
     "packages/company-pack/src/client/ux/company-user-text.tsx": 2,
     "packages/company-pack/src/client/ux/contextual-actions.tsx": 3,

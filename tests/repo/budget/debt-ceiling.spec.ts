@@ -30,7 +30,7 @@ import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layou
 /** 计数型 metric：file → count，聚合量上限。 */
 const STATIC_AUDIT_CEILINGS = {
   srcAsUnknownAs: 59,
-  srcRecordUnknown: 57,
+  srcRecordUnknown: 53,
   testAsNever: 470,
   testAsUnknownAs: 156,
   frozenHeaderReadAllowlist: 0,

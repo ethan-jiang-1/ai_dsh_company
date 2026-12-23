@@ -1,0 +1,283 @@
+/**
+ * Pure discriminated-union state machines and storage/session helpers for Dream Team HQ.
+ *
+ * Kept free of JSX, `Record<string, unknown>`, `as unknown as`, and CJK literals so
+ * transitions are unit-tested directly and illegal overlapping UI states are unrepresentable.
+ */
+import type { SessionId } from '@deepseek-ai/dsh-session/types'
+import { isDutySessionId } from '../../lib/company/duty-session.ts'
+import type { CompanyCharterInfo, PolicyLineSummary } from '../../lib/company/charter-docs.ts'
+import type { RoleId } from '../../lib/shared/role-copy.ts'
+import type { CompanyKey } from '../locales.ts'
+import { isNonCompanyPreset, type ProjectionBag } from '../contract/workspace-text.ts'
+import { isWorkshopSessionTitle } from '../contract/workshop-sessions.ts'
+
+/** Charter & policy-line loading state keyed by `<primaryId>::<primaryCwd>`. */
+export type CharterLoadState =
+  | { readonly kind: 'loading'; readonly scopeKey: string }
+  | {
+    readonly kind: 'ready'
+    readonly scopeKey: string
+    readonly charter: CompanyCharterInfo | null
+    readonly policyLines: readonly PolicyLineSummary[]
+    readonly policyFileTruncated: boolean
+    readonly policyItemsTruncated: boolean
+  }
+
+/** Mutually exclusive action state for adopted rules (`idle` | `revoking` | `verifying`). */
+export type RulesActionState =
+  | { readonly kind: 'idle' }
+  | { readonly kind: 'revoking'; readonly slug: string }
+  | { readonly kind: 'verifying'; readonly recordId: string; readonly evidence: string; readonly busy: boolean }
+
+/** Mutually exclusive action state across collaboration buckets & signoff requests. */
+export type CollaborationBucketActionState =
+  | { readonly kind: 'idle' }
+  | { readonly kind: 'correcting'; readonly consultId: string; readonly draft: string; readonly busy: boolean }
+  | { readonly kind: 'rejecting'; readonly suggestionId: string; readonly draft: string; readonly busy: boolean }
+  | {
+    readonly kind: 'requesting-signoff'
+    readonly role: RoleId
+    readonly slug: string
+    readonly line: string
+    readonly summary: string
+    readonly busy: boolean
+  }
+  | { readonly kind: 'busy'; readonly key: string }
+
+/** Project charter fields strictly for `scopeKey`; stale scopes return unloaded empty values. */
+export function charterForScope(state: CharterLoadState, scopeKey: string): {
+  readonly loaded: boolean
+  readonly charter: CompanyCharterInfo | null
+  readonly policyLines: readonly PolicyLineSummary[]
+  readonly policyFileTruncated: boolean
+  readonly policyItemsTruncated: boolean
+} {
+  if (state.kind !== 'ready' || state.scopeKey !== scopeKey) {
+    return {
+      loaded: false,
+      charter: null,
+      policyLines: [],
+      policyFileTruncated: false,
+      policyItemsTruncated: false,
+    }
+  }
+  return {
+    loaded: true,
+    charter: state.charter,
+    policyLines: state.policyLines,
+    policyFileTruncated: state.policyFileTruncated,
+    policyItemsTruncated: state.policyItemsTruncated,
+  }
+}
+
+export function resetActionState(): { readonly kind: 'idle' } {
+  return { kind: 'idle' }
+}
+
+export function beginRevokeRule(slug: string): RulesActionState {
+  return { kind: 'revoking', slug }
+}
+
+export function beginVerifyRule(recordId: string, evidence = ''): RulesActionState {
+  return { kind: 'verifying', recordId, evidence, busy: false }
+}
+
+export function updateVerifyEvidence(state: RulesActionState, evidence: string): RulesActionState {
+  return state.kind === 'verifying' ? { ...state, evidence } : state
+}
+
+export function setVerifyBusy(state: RulesActionState, busy: boolean): RulesActionState {
+  return state.kind === 'verifying' ? { ...state, busy } : state
+}
+
+export function beginCorrectConsult(consultId: string, draft = ''): CollaborationBucketActionState {
+  return { kind: 'correcting', consultId, draft, busy: false }
+}
+
+export function beginRejectSuggestion(suggestionId: string, draft = ''): CollaborationBucketActionState {
+  return { kind: 'rejecting', suggestionId, draft, busy: false }
+}
+
+export function beginRequestSignoff(role: RoleId): CollaborationBucketActionState {
+  return { kind: 'requesting-signoff', role, slug: '', line: '', summary: '', busy: false }
+}
+
+export function beginBucketBusy(key: string): CollaborationBucketActionState {
+  return { kind: 'busy', key }
+}
+
+export function activeBucketBusyKey(state: CollaborationBucketActionState): string | null {
+  if (state.kind === 'busy') return state.key
+  if (state.kind === 'correcting' && state.busy) return `correct:${state.consultId}`
+  if (state.kind === 'rejecting' && state.busy) return `reject:${state.suggestionId}`
+  if (state.kind === 'requesting-signoff' && state.busy) return `signoff:${state.role}`
+  return null
+}
+
+export function updateBucketDraft(
+  state: CollaborationBucketActionState,
+  draft: string,
+): CollaborationBucketActionState {
+  if (state.kind === 'correcting') return { ...state, draft }
+  if (state.kind === 'rejecting') return { ...state, draft }
+  return state
+}
+
+export function updateSignoffDraft(
+  state: CollaborationBucketActionState,
+  patch: { readonly slug?: string; readonly line?: string; readonly summary?: string },
+): CollaborationBucketActionState {
+  if (state.kind !== 'requesting-signoff') return state
+  return {
+    ...state,
+    ...(patch.slug === undefined ? {} : { slug: patch.slug }),
+    ...(patch.line === undefined ? {} : { line: patch.line }),
+    ...(patch.summary === undefined ? {} : { summary: patch.summary }),
+  }
+}
+
+export function setBucketActionBusy(
+  state: CollaborationBucketActionState,
+  key: string,
+  busy: boolean,
+): CollaborationBucketActionState {
+  if (busy) {
+    if (state.kind === 'correcting' && `correct:${state.consultId}` === key) return { ...state, busy: true }
+    if (state.kind === 'rejecting' && `reject:${state.suggestionId}` === key) return { ...state, busy: true }
+    if (state.kind === 'requesting-signoff' && `signoff:${state.role}` === key) return { ...state, busy: true }
+    return { kind: 'busy', key }
+  }
+  if (state.kind === 'correcting') return { ...state, busy: false }
+  if (state.kind === 'rejecting') return { ...state, busy: false }
+  if (state.kind === 'requesting-signoff') return { ...state, busy: false }
+  return state.kind === 'busy' ? { kind: 'idle' } : state
+}
+
+export const CULTIVATION_STORAGE_PREFIX = 'dsh-company-hq-cultivation:'
+
+export function safeStorageGet(storageKey: string): string | null {
+  if (typeof localStorage === 'undefined') return null
+  try {
+    return localStorage.getItem(storageKey)
+  } catch {
+    return null
+  }
+}
+
+export function safeStorageSet(storageKey: string, value: string): void {
+  if (typeof localStorage === 'undefined') return
+  try {
+    localStorage.setItem(storageKey, value)
+  } catch {
+    // intentional-fallback: storage quota or private mode may refuse writes.
+  }
+}
+
+export function safeStorageRemove(storageKey: string): void {
+  if (typeof localStorage === 'undefined') return
+  try {
+    localStorage.removeItem(storageKey)
+  } catch {
+    // intentional-fallback: restricted storage may refuse removals.
+  }
+}
+
+export function workshopStorageKey(mainSessionId: SessionId, roleId: RoleId): string {
+  return `${CULTIVATION_STORAGE_PREFIX}${String(mainSessionId)}:${roleId}`
+}
+
+export function readKnownCultivationIds(
+  inMemory: ReadonlySet<string>,
+  byId?: Readonly<Record<string, { readonly title?: unknown; readonly displayTitle?: unknown } | undefined>>,
+): Set<string> {
+  const ids = new Set<string>(inMemory)
+  if (byId !== undefined) {
+    for (const [id, entry] of Object.entries(byId)) {
+      if (!entry) continue
+      if (isWorkshopSessionTitle(entry.title) || isWorkshopSessionTitle(entry.displayTitle)) {
+        ids.add(id)
+      }
+    }
+  }
+  if (typeof localStorage === 'undefined') return ids
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const storageKey = localStorage.key(i)
+      if (storageKey !== null && storageKey.startsWith(CULTIVATION_STORAGE_PREFIX)) {
+        const value = safeStorageGet(storageKey)
+        if (value !== null && value !== '') ids.add(value)
+      }
+    }
+  } catch {
+    // intentional-fallback: fall back to in-memory set when localStorage is unreadable.
+  }
+  return ids
+}
+
+export interface HqSessionSummaryRow {
+  readonly id: SessionId
+  readonly origin?: string
+  readonly blank?: boolean
+  readonly running?: boolean
+  readonly updatedAt?: number
+  readonly cwd?: string
+  readonly title?: string
+  readonly displayTitle?: string
+  readonly projectionValues?: ProjectionBag
+  readonly retainedBy?: { readonly mainView?: number }
+}
+
+export interface HqSessionListSnapshot {
+  readonly byId: Readonly<Record<string, HqSessionSummaryRow | undefined>>
+  readonly projectionsBySession?: Readonly<Record<string, { readonly values: ProjectionBag } | undefined>>
+}
+
+export function sessionSummaryList(
+  state: HqSessionListSnapshot,
+  archivedIds: ReadonlySet<string>,
+): HqSessionSummaryRow[] {
+  return Object.values(state.byId)
+    .filter((entry): entry is HqSessionSummaryRow => {
+      if (!entry || entry.origin === 'subagent' || archivedIds.has(String(entry.id))) return false
+      if (isDutySessionId(String(entry.id))) return false
+      const preset = state.projectionsBySession?.[entry.id]?.values.agentPreset ?? entry.projectionValues?.agentPreset
+      return !isNonCompanyPreset(preset)
+    })
+    .toSorted((left, right) => {
+      const blankOrder = (left.blank === true ? 1 : 0) - (right.blank === true ? 1 : 0)
+      return blankOrder !== 0 ? blankOrder : (right.updatedAt ?? 0) - (left.updatedAt ?? 0)
+    })
+}
+
+export function pickPrimarySession<T extends { readonly id: SessionId; readonly retainedBy?: { readonly mainView?: number } }>(
+  sessions: readonly T[],
+  knownCultivationIds: ReadonlySet<string>,
+  pinnedId: SessionId | undefined,
+  activeMainRootId?: string,
+): T | undefined {
+  const nonCultivation = sessions.filter(s => !knownCultivationIds.has(String(s.id)))
+  const pool = nonCultivation.length > 0 ? nonCultivation : sessions
+  if (activeMainRootId !== undefined) {
+    const activeRoot = pool.find(s => String(s.id) === activeMainRootId)
+    if (activeRoot !== undefined) return activeRoot
+  }
+  const activeMain = pool.find(s => (s.retainedBy?.mainView ?? 0) > 0)
+  if (activeMain !== undefined) return activeMain
+  if (pinnedId !== undefined) {
+    const pinned = pool.find(s => s.id === pinnedId)
+    if (pinned !== undefined) return pinned
+  }
+  return pool[0]
+}
+
+export const STARTER_MOTIONS: ReadonlyArray<{
+  readonly id: 'mrd' | 'deadline' | 'signoff'
+  readonly titleKey: CompanyKey
+  readonly descKey: CompanyKey
+  readonly promptKey: CompanyKey
+}> = [
+  { id: 'mrd', titleKey: 'hq.starter.mrd.title', descKey: 'hq.starter.mrd.desc', promptKey: 'hq.starter.mrd.prompt' },
+  { id: 'deadline', titleKey: 'hq.starter.deadline.title', descKey: 'hq.starter.deadline.desc', promptKey: 'hq.starter.deadline.prompt' },
+  { id: 'signoff', titleKey: 'hq.starter.signoff.title', descKey: 'hq.starter.signoff.desc', promptKey: 'hq.starter.signoff.prompt' },
+]

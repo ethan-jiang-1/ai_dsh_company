@@ -17,6 +17,7 @@ import {
   suggestLine,
   verifyLine,
 } from '../../../packages/company-pack/src/client/contract/cultivation-actions.ts'
+import { parseCultivationCommandFlags, splitBody } from '../../../packages/company-pack/src/host/cultivation/cultivation-command-parse.ts'
 
 function mulberry32(seed: number): () => number {
   let a = seed >>> 0
@@ -97,5 +98,46 @@ describe('cultivation-actions command-line printer/parser PBT (mulberry32)', () 
     expect(() => adoptLine('--evil')).toThrow()
     expect(() => revokeLine('bad::slug')).toThrow()
     expect(() => verifyLine('id\nnewline', 'pass')).toThrow()
+  })
+
+  it('120 trials: host parseCultivationCommandFlags/splitBody roundtrips enactLine, suggestLine, and correctLine', () => {
+    const rng = mulberry32(202612237)
+    for (let i = 0; i < 120; i += 1) {
+      const target = pick(rng, ROLES)
+      const viewer = pick(rng, ROLES.filter(r => r !== target))
+      const work = `work-${String(i)}-item`
+      const expectation = `${pick(rng, ['--work=trap', '--slug=trap', 'keep'] as const)} ${pick(rng, EXPECTATION_PARTS)}`.trim()
+      const body = `step-${String(i)}\nverify`
+      const enact = enactLine(target, expectation, body, undefined, work, 'en')
+      expect(enact.ok).toBe(true)
+      if (enact.ok) {
+        const split = splitBody(enact.line.slice('/cultivation enact '.length))
+        const tokens = split.head.split(/\s+/).filter(Boolean)
+        const parsed = parseCultivationCommandFlags(tokens, 1, true)
+        expect(decodeURIComponent(parsed.workToken ?? '')).toBe(work)
+        expect(tokens.slice(parsed.nextIndex).join(' ')).toBe(expectation.replace(/\s+/g, ' ').trim())
+        expect(split.body).toBe(body)
+      }
+      const suggest = suggestLine(target, expectation, body, viewer, undefined, work, 'en')
+      expect(suggest.ok).toBe(true)
+      if (suggest.ok) {
+        const split = splitBody(suggest.line.slice('/cultivation suggest '.length))
+        const tokens = split.head.split(/\s+/).filter(Boolean)
+        const parsed = parseCultivationCommandFlags(tokens, 1, false)
+        expect(decodeURIComponent(parsed.workToken ?? '')).toBe(work)
+        expect(tokens.slice(parsed.nextIndex).join(' ')).toBe(expectation.replace(/\s+/g, ' ').trim())
+        expect(split.body).toBe(body)
+      }
+      const correct = correctLine(expectation, body, undefined, work, 'en')
+      expect(correct.ok).toBe(true)
+      if (correct.ok) {
+        const split = splitBody(correct.line.slice('/cultivation correct '.length))
+        const tokens = split.head.split(/\s+/).filter(Boolean)
+        const parsed = parseCultivationCommandFlags(tokens, 0, false)
+        expect(decodeURIComponent(parsed.workToken ?? '')).toBe(work)
+        expect(tokens.slice(parsed.nextIndex).join(' ')).toBe(expectation.replace(/\s+/g, ' ').trim())
+        expect(split.body).toBe(body)
+      }
+    }
   })
 })

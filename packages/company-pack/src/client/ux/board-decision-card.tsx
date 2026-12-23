@@ -271,6 +271,11 @@ export function BoardDecisionCard(props: BoardDecisionComposerProps): ReactNode 
   return <BoardDecisionCardBody key={`${props.matched.key}:${modeKey}`} {...props} />
 }
 
+type BoardSubmissionState =
+  | { readonly kind: 'idle'; readonly showUnansweredHint: boolean }
+  | { readonly kind: 'submitting' }
+  | { readonly kind: 'error'; readonly message: string }
+
 function BoardDecisionCardBody({ matched, t }: BoardDecisionComposerProps): ReactNode {
   const questions = matched.questions
   const isReadOnly = matched.review !== undefined
@@ -282,9 +287,10 @@ function BoardDecisionCardBody({ matched, t }: BoardDecisionComposerProps): Reac
   const [index, setIndex] = useState(() => initialPersisted?.index ?? 0)
   const [minimized, setMinimized] = useState(false)
   const [holdingLocal, setHoldingLocal] = useState(false)
-  const [submitting, setSubmitting] = useState(false)
-  const [errorMessage, setErrorMessage] = useState<string | null>(null)
-  const [showUnansweredHint, setShowUnansweredHint] = useState(false)
+  const [submission, setSubmission] = useState<BoardSubmissionState>({ kind: 'idle', showUnansweredHint: false })
+  const submitting = submission.kind === 'submitting'
+  const errorMessage = submission.kind === 'error' ? submission.message : null
+  const showUnansweredHint = submission.kind === 'idle' && submission.showUnansweredHint
   const [drafts, setDrafts] = useState<readonly QuestionDraft[]>(
     () => initialPersisted?.drafts ?? buildInitialDrafts(questions, matched.review),
   )
@@ -376,8 +382,7 @@ function BoardDecisionCardBody({ matched, t }: BoardDecisionComposerProps): Reac
     if (sentViaRef.current === 'waterfall' && liveSnap?.state === 'continued') {
       sentViaRef.current = null
       waitingRef.current = false
-      setSubmitting(false)
-      setErrorMessage(t('boardDecision.timeoutResubmit'))
+      setSubmission({ kind: 'error', message: t('boardDecision.timeoutResubmit') })
     }
   }, [liveSnap?.state, t])
 
@@ -430,8 +435,7 @@ function BoardDecisionCardBody({ matched, t }: BoardDecisionComposerProps): Reac
     }
     if (!canSubmit) return
     waitingRef.current = true
-    setSubmitting(true)
-    setErrorMessage(null)
+    setSubmission({ kind: 'submitting' })
     const channel = matched.snapshot?.().channel
     sentViaRef.current = channel === 'waterfall' ? 'waterfall' : null
     try {
@@ -442,8 +446,7 @@ function BoardDecisionCardBody({ matched, t }: BoardDecisionComposerProps): Reac
       if (!activeRef.current) return
       sentViaRef.current = null
       waitingRef.current = false
-      setSubmitting(false)
-      setErrorMessage(error instanceof Error ? error.message : String(error))
+      setSubmission({ kind: 'error', message: error instanceof Error ? error.message : String(error) })
     }
   }
 
@@ -453,13 +456,11 @@ function BoardDecisionCardBody({ matched, t }: BoardDecisionComposerProps): Reac
   const handleSubmit = async (): Promise<void> => {
     if (waitingRef.current || submitting || isReadOnly || !canSubmit) return
     if (!allAnswered) {
-      setShowUnansweredHint(true)
+      setSubmission({ kind: 'idle', showUnansweredHint: true })
       return
     }
-    setShowUnansweredHint(false)
     waitingRef.current = true
-    setSubmitting(true)
-    setErrorMessage(null)
+    setSubmission({ kind: 'submitting' })
     const answers: BoardDecisionAnswerItem[] = questions.map((q, idx) => {
       const draft = drafts[idx] ?? { selected: [], custom: '' }
       const custom = draft.custom.trim()
@@ -482,8 +483,7 @@ function BoardDecisionCardBody({ matched, t }: BoardDecisionComposerProps): Reac
       if (channel === 'rpc') {
         sentViaRef.current = null
         waitingRef.current = false
-        setSubmitting(false)
-        setErrorMessage(null)
+        setSubmission({ kind: 'idle', showUnansweredHint: false })
         if (matched.dismiss !== undefined) {
           void Promise.resolve(matched.dismiss()).catch(() => {
             // intentional-fallback: rpc 回答已提交，退场失败不再反复重发。
@@ -494,8 +494,7 @@ function BoardDecisionCardBody({ matched, t }: BoardDecisionComposerProps): Reac
       if (!activeRef.current) return
       sentViaRef.current = null
       waitingRef.current = false
-      setSubmitting(false)
-      setErrorMessage(error instanceof Error ? error.message : String(error))
+      setSubmission({ kind: 'error', message: error instanceof Error ? error.message : String(error) })
     }
   }
 

@@ -5,7 +5,7 @@
  *    彻底淘汰手写聊天气泡、`<textarea>` 与全局输入框 CSS 隐藏 hack。
  */
 import '../contract/session-source.ts'
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createSnapshotStore, type ObservableSnapshot, type SnapshotStore } from '@deepseek-ai/dsh-client-store'
 import { Button, Input, Modal, Pill, SegmentedTabs, Tag } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type {
@@ -17,20 +17,17 @@ import type {
   SessionProviderComponent,
 } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import type { ISessions, SessionReference } from '@deepseek-ai/dsh-api-session-controller/client'
+import type { ISessions } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { ConversationViewsProps } from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type { MainPanelId } from '@deepseek-ai/dsh-client-ui-layout/client'
 import type { UseSidebarRightTabInfo } from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar/client'
 import type {} from '@deepseek-ai/dsh-client-ui-workspace/client'
 import type { CultivationContext } from '../../lib/cultivation/cultivation-context.ts'
-import { roleLabel } from '../../lib/cultivation/cultivation.ts'
 import {
   parseCompanyCharter,
   parsePolicyLinesWithMeta,
   summarizeCrossWorkspacePending,
-  type CompanyCharterInfo,
-  type PolicyLineSummary,
 } from '../../lib/company/charter-docs.ts'
 import { parseRoleInterfaceCard, type RoleInterfaceCard } from '../../lib/company/role-interface-card.ts'
 import { isDutySessionId } from '../../lib/company/duty-session.ts'
@@ -66,8 +63,6 @@ import {
 } from '../contract/attention-history.ts'
 import {
   clearHiddenWorkshopSidebarRows,
-  isWorkshopSessionTitle,
-  registerEmbeddedWorkshopSession,
   syncHiddenWorkshopSidebarRows,
 } from '../contract/workshop-sessions.ts'
 import {
@@ -84,8 +79,6 @@ import type { InlineCoachingRequest } from './inline-coaching-overlay.tsx'
 import { useViewerSeats, type ViewerSeatsStore } from '../contract/viewer-seats.ts'
 import type { CultivationContextSources } from '../contract/cultivation-context-data.ts'
 import {
-  useCultivationFeedbackState,
-  useCultivationPanelData,
   useCultivationRecordSummaries,
   workspaceLabelOf,
   type CultivationFiles,
@@ -98,15 +91,13 @@ import {
   INTERFACE_CARD_READ_LIMIT,
   POLICY_LINES_READ_LIMIT,
 } from '../contract/read-limits.ts'
-import { collectNonCompanySessionIds, deriveCompanySessionStage, expandArchivedSessionIds, filterLivePendingByWorkspace, isNonCompanyPreset, isSubagentEntry, mergeSessionProjectionValues, pickSelfSeatSession, readCompanyPulse, resolveRootSessionId, sessionCwdOf, useArchivedSessionSet, type ProjectionBag } from '../contract/workspace-text.ts'
-import type { CompanyT } from '../locales.ts'
+import { collectNonCompanySessionIds, deriveCompanySessionStage, expandArchivedSessionIds, filterLivePendingByWorkspace, isSubagentEntry, mergeSessionProjectionValues, pickSelfSeatSession, readCompanyPulse, resolveRootSessionId, sessionCwdOf, useArchivedSessionSet, type ProjectionBag } from '../contract/workspace-text.ts'
 import { roleText } from '../roles.ts'
 import { formatStartupOptionLabel, type SaveResult, type StrategyPanelProps } from '../contract/startup-types.ts'
 import type { StartupStore } from '../contract/startup-store.ts'
 import type { ComposeIntentStore } from '../contract/compose-intent-store.ts'
 import type { DeliverablesFocusStore } from '../contract/deliverables-focus-store.ts'
 import type {
-  CultivationBoardProps,
   DeliverablesTabProps,
   HqDomainViews,
   LedgerTabProps,
@@ -119,6 +110,29 @@ import roleBadgeCss from '../contract/RoleBadge.module.css'
 import primitivesCss from '../contract/primitives.module.css'
 import s from './company-hq.module.css'
 import uxSharedCss from './ux-shared.module.css'
+import {
+  activeBucketBusyKey,
+  beginCorrectConsult,
+  beginRejectSuggestion,
+  beginRequestSignoff,
+  beginRevokeRule,
+  beginVerifyRule,
+  charterForScope,
+  pickPrimarySession,
+  readKnownCultivationIds,
+  resetActionState,
+  sessionSummaryList,
+  setBucketActionBusy,
+  setVerifyBusy,
+  STARTER_MOTIONS,
+  updateBucketDraft,
+  updateSignoffDraft,
+  updateVerifyEvidence,
+  type CharterLoadState,
+  type CollaborationBucketActionState,
+  type RulesActionState,
+} from './hq-state.ts'
+import { HqCultivationWorkshop } from './hq-workshop.tsx'
 
 export const COMPANY_HQ_PANEL_ID = 'dsh-company-pack/hq' as MainPanelId
 export const COMPANY_HQ_CULTIVATION_SLOT = 'company.hq.cultivation.conversation' as const
@@ -281,164 +295,9 @@ export type CompanyHqPageProps =
   & PropsLocale<'company'>
   & InjectFace<CompanyHqInjected>
 
-type WorkshopState =
-  | { readonly status: 'waiting' }
-  | { readonly status: 'creating' }
-  | { readonly status: 'error'; readonly message: string }
-  | { readonly status: 'ready'; readonly scopeKey: string; readonly sessionId: SessionId; readonly reference: SessionReference }
-
-interface WorkshopBoundSession {
-  readonly rename?: (title: string) => Promise<unknown>
-  readonly getSnapshot?: () => {
-    readonly openState?: string
-    readonly openError?: { readonly message?: string } | null
-  }
-}
-
-function readWorkshopBoundSession(ref: SessionReference | undefined): WorkshopBoundSession | undefined {
-  return (ref as { readonly binding?: { readonly session?: WorkshopBoundSession } } | undefined)?.binding?.session
-}
-
-function WorkshopRefReleaser({
-  reference,
-  mountedRefs,
-  onRelease,
-}: {
-  readonly reference: SessionReference
-  readonly mountedRefs: WeakSet<SessionReference>
-  readonly onRelease: (ref: SessionReference) => void
-}): null {
-  useEffect(() => {
-    mountedRefs.add(reference)
-    return () => {
-      mountedRefs.delete(reference)
-      onRelease(reference)
-    }
-  }, [reference, mountedRefs, onRelease])
-  return null
-}
-
 const hqTabInfo: UseSidebarRightTabInfo = () => ({
   tab: { id: 'company-hq-tab', contentId: COMPANY_HQ_PANEL_ID },
 }) as unknown as ReturnType<UseSidebarRightTabInfo>
-
-const CULTIVATION_STORAGE_PREFIX = 'dsh-company-hq-cultivation:'
-
-function safeStorageGet(storageKey: string): string | null {
-  if (typeof localStorage === 'undefined') return null
-  try {
-    return localStorage.getItem(storageKey)
-  } catch {
-    return null
-  }
-}
-
-function safeStorageSet(storageKey: string, value: string): void {
-  if (typeof localStorage === 'undefined') return
-  try {
-    localStorage.setItem(storageKey, value)
-  } catch {
-    // intentional-fallback: 存储配额受限/隐私模式时忽略写入。
-  }
-}
-
-function safeStorageRemove(storageKey: string): void {
-  if (typeof localStorage === 'undefined') return
-  try {
-    localStorage.removeItem(storageKey)
-  } catch {
-    // intentional-fallback: 存储受限时忽略删除。
-  }
-}
-
-function workshopStorageKey(mainSessionId: SessionId, roleId: RoleId): string {
-  return `${CULTIVATION_STORAGE_PREFIX}${String(mainSessionId)}:${roleId}`
-}
-
-function readKnownCultivationIds(
-  inMemory: ReadonlySet<string>,
-  byId?: Readonly<Record<string, { readonly title?: unknown; readonly displayTitle?: unknown } | undefined>>,
-): Set<string> {
-  const ids = new Set<string>(inMemory)
-  if (byId !== undefined) {
-    for (const [id, entry] of Object.entries(byId)) {
-      if (!entry) continue
-      if (isWorkshopSessionTitle(entry.title) || isWorkshopSessionTitle(entry.displayTitle)) {
-        ids.add(id)
-      }
-    }
-  }
-  if (typeof localStorage === 'undefined') return ids
-  try {
-    for (let i = 0; i < localStorage.length; i++) {
-      const storageKey = localStorage.key(i)
-      if (storageKey !== null && storageKey.startsWith(CULTIVATION_STORAGE_PREFIX)) {
-        const value = safeStorageGet(storageKey)
-        if (value !== null && value !== '') ids.add(value)
-      }
-    }
-  } catch {
-    // intentional-fallback: localStorage 不可读时仅使用内存已知培养会话集合。
-  }
-  return ids
-}
-
-function sessionSummaryList(
-  state: {
-    readonly byId: Readonly<Record<string, {
-      readonly id: SessionId
-      readonly origin?: string
-      readonly blank?: boolean
-      readonly running?: boolean
-      readonly updatedAt?: number
-      readonly cwd?: string
-      readonly title?: string
-      readonly displayTitle?: string
-      readonly projectionValues?: Readonly<Record<string, unknown>>
-      readonly retainedBy?: { readonly mainView?: number }
-    } | undefined>>
-    readonly projectionsBySession?: Readonly<Record<string, { readonly values: Readonly<Record<string, unknown>> } | undefined>>
-  },
-  archivedIds: ReadonlySet<string>,
-) {
-  return Object.values(state.byId)
-    .filter((entry): entry is NonNullable<typeof entry> => {
-      if (!entry || entry.origin === 'subagent' || archivedIds.has(String(entry.id))) return false
-      // BUG-812：duty-* 会话住独立 duty-workspace，不进入 HQ 主会话候选列表。
-      if (isDutySessionId(String(entry.id))) return false
-      const preset = state.projectionsBySession?.[entry.id]?.values.agentPreset ?? entry.projectionValues?.agentPreset
-      return !isNonCompanyPreset(preset)
-    })
-    .toSorted((left, right) => {
-      const blankOrder = (left.blank === true ? 1 : 0) - (right.blank === true ? 1 : 0)
-      return blankOrder !== 0 ? blankOrder : (right.updatedAt ?? 0) - (left.updatedAt ?? 0)
-    })
-}
-
-function pickPrimarySession<T extends { readonly id: SessionId; readonly retainedBy?: { readonly mainView?: number } }>(
-  sessions: readonly T[],
-  knownCultivationIds: ReadonlySet<string>,
-  pinnedId: SessionId | undefined,
-  activeMainRootId?: string,
-): T | undefined {
-  const nonCultivation = sessions.filter(s => !knownCultivationIds.has(String(s.id)))
-  const pool = nonCultivation.length > 0 ? nonCultivation : sessions
-  if (activeMainRootId !== undefined) {
-    const activeRoot = pool.find(s => String(s.id) === activeMainRootId)
-    if (activeRoot !== undefined) return activeRoot
-  }
-  const activeMain = pool.find(s => (s.retainedBy?.mainView ?? 0) > 0)
-  if (activeMain !== undefined) return activeMain
-  if (pinnedId !== undefined) {
-    const pinned = pool.find(s => s.id === pinnedId)
-    if (pinned !== undefined) return pinned
-  }
-  return pool[0]
-}
-
-function refSessionId(ref: { readonly sessionId?: SessionId }, fallback: SessionId): SessionId {
-  return ref.sessionId ?? fallback
-}
 
 function isSignalAborted(sig: { readonly aborted: boolean }): boolean {
   return sig.aborted
@@ -451,406 +310,6 @@ function resolveOptionalHook<H>(hook: H | undefined, fallback: H): H {
 function scrollSectionIntoView(el: { scrollIntoView?: (arg?: ScrollIntoViewOptions) => void } | null): void {
   el?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
 }
-
-function HqCultivationWorkshop({
-  CultivationBoard,
-  mainSessionId,
-  cwd,
-  viewerRole,
-  byId,
-  projectionsBySession,
-  archivedSet,
-  requestedRole,
-  onSelectRole,
-  sessions,
-  cultivationFiles,
-  cultivationActions,
-  followEvents,
-  contextSources,
-  openContext,
-  renderSlot,
-  SessionProvider,
-  isKnownCultivationSession,
-  onCultivationSessionCreated,
-  composeIntentStore,
-  t,
-}: {
-  readonly CultivationBoard: ComponentType<CultivationBoardProps>
-  readonly mainSessionId: SessionId | undefined
-  readonly cwd: string | undefined
-  readonly viewerRole: string | null
-  readonly byId: Readonly<Record<string, { readonly projectionValues?: Readonly<Record<string, unknown>> } | undefined>>
-  readonly projectionsBySession?: Readonly<Record<string, { readonly values: Readonly<Record<string, unknown>> } | undefined>>
-  readonly archivedSet: ReadonlySet<string>
-  readonly requestedRole?: RoleId | null | undefined
-  readonly onSelectRole?: ((role: RoleId | null) => void) | undefined
-  readonly sessions: ISessions
-  readonly cultivationFiles: CultivationFiles
-  readonly cultivationActions: CultivationActionsFactory
-  readonly followEvents: CultivationFollowEvents
-  readonly contextSources: (sessionId: SessionId) => CultivationContextSources
-  readonly openContext: (
-    sessionId: SessionId,
-    context: CultivationContext,
-  ) => Promise<{ readonly ok: true } | { readonly ok: false; readonly problem: string }>
-  readonly renderSlot: CompanyHqPageProps['renderSlot']
-  readonly SessionProvider: SessionProviderComponent
-  readonly isKnownCultivationSession: (id: SessionId) => boolean
-  readonly onCultivationSessionCreated: (id: SessionId) => void
-  readonly composeIntentStore?: ComposeIntentStore | undefined
-  readonly t: CompanyT
-}): ReactNode {
-  const lang = t('meta.language') === 'en' ? 'en' : 'zh'
-  const hasMainSession = mainSessionId !== undefined
-  const effectiveSessionId = (mainSessionId ?? 'hq-none') as SessionId
-  // BUG-453：无公司主会话时不传假 'hq-none' ID 触发后端 read/follow RPC 与轮询。
-  const panelData = useCultivationPanelData(cultivationFiles, effectiveSessionId, { enabled: hasMainSession })
-  const feedbackState = useCultivationFeedbackState(followEvents, effectiveSessionId, hasMainSession)
-  const feedback = feedbackState.items
-  const scopedSources = useMemo(() => contextSources(effectiveSessionId), [contextSources, effectiveSessionId])
-
-  const [localRole, setLocalRole] = useState<RoleId | null>(null)
-  const [startedSession, setStartedSession] = useState<string | undefined>(undefined)
-  const [retryNonce, setRetryNonce] = useState(0)
-  const [workshop, setWorkshop] = useState<WorkshopState>({ status: 'waiting' })
-  const mountedRefsRef = useRef(new WeakSet<SessionReference>())
-  const releasedRefsRef = useRef(new WeakSet<SessionReference>())
-  const releaseWorkshopRefOnce = useCallback((targetRef: SessionReference | undefined): void => {
-    if (targetRef === undefined) return
-    if (releasedRefsRef.current.has(targetRef)) return
-    releasedRefsRef.current.add(targetRef)
-    try {
-      targetRef.release()
-    } catch {
-      /* intentional-fallback: already released */
-    }
-  }, [])
-
-  const isControlledRole = onSelectRole !== undefined
-  const effectiveRole: string | null = isControlledRole
-    ? (requestedRole ?? viewerRole)
-    : (localRole ?? requestedRole ?? viewerRole)
-  const effectiveRoleId: RoleId | null = effectiveRole !== null && isRoleId(effectiveRole) ? effectiveRole : null
-  // 培养卡 2026-12-09 S1（座位机制）：工坊会话跟随**所选角色**，不再绑 viewerRole。
-  // 培养动作（adopt / reject / verify / revoke）经该角色的工坊会话执行，host 角色闸
-  // （认执行会话的 agentPreset）天然通过——host 零改动。药丸 ≠ 座位导致的「只读视角」随之消失。
-  const workshopRoleId: RoleId | null = effectiveRoleId
-
-  const hasCwd = cwd !== undefined && cwd.trim() !== ''
-  const key = mainSessionId !== undefined && workshopRoleId !== null
-    ? workshopStorageKey(mainSessionId, workshopRoleId)
-    : null
-  const startScopeKey = key ?? mainSessionId
-  const effectScopeKey = `${String(mainSessionId ?? '')}:${cwd ?? ''}:${workshopRoleId ?? ''}:${String(retryNonce)}`
-  const started = mainSessionId !== undefined && hasCwd && workshopRoleId !== null && startedSession === startScopeKey
-  const rawStoredId = key === null ? null : safeStorageGet(key)
-  const hasStoredKey = rawStoredId !== null && rawStoredId !== ''
-  // 显式选中某角色（卡墙「培养」/ 深链 / 页内点选）= 用户已表态要培养这个人 ⇒ 工坊自动起，不再要他点「启动」。
-  // 显式选角色（卡墙「培养」/ 深链 / 页内点选）= 用户已表态要培养这个人 ⇒ 工坊自动起一次。
-  // 一次性武装：连接发生（含错误态）即解除——切主会话不静默重生（BUG-393 语义保留）；
-  // 错误重试按钮重新武装。再次进入（卡墙 → 培养）随 requestedRole 变化重新武装。
-  const [autoStartArmed, setAutoStartArmed] = useState(requestedRole !== null && requestedRole !== undefined)
-  useEffect(() => { setAutoStartArmed(requestedRole !== null && requestedRole !== undefined) }, [requestedRole])
-  const explicitRole = autoStartArmed
-  const shouldConnect = workshopRoleId !== null
-    && (started || (hasCwd && hasStoredKey && !archivedSet.has(rawStoredId)) || (hasCwd && explicitRole))
-  // 工坊未就绪 ≠ 角色不对：就绪前动作面暂不可用（显示准备中），就绪后一律可写。
-  const workshopReady = workshop.status === 'ready' && workshop.scopeKey === effectScopeKey
-  // S1 座位回落：effectiveRole === viewerRole 时主会话本身就是合格座位（同角色 ⇒ host 闸等价过），
-  // 工坊未起也能立规矩 / 采纳（默认视图零回归）；跨角色（药丸 ≠ 座位）必须等该角色的工坊就绪。
-  const seatSessionId: SessionId | undefined = workshopReady
-    ? workshop.sessionId
-    : effectiveRole !== null && effectiveRole === viewerRole
-      ? effectiveSessionId
-      : undefined
-  const actions = useMemo(
-    () => (seatSessionId === undefined ? undefined : cultivationActions(seatSessionId)),
-    [cultivationActions, seatSessionId],
-  )
-  const archivedSetRef = useRef(archivedSet)
-  archivedSetRef.current = archivedSet
-  const byIdRef = useRef(byId)
-  byIdRef.current = byId
-  const projectionsRef = useRef(projectionsBySession)
-  projectionsRef.current = projectionsBySession
-  const tRef = useRef(t)
-  tRef.current = t
-  const isKnownCultivationRef = useRef(isKnownCultivationSession)
-  isKnownCultivationRef.current = isKnownCultivationSession
-
-  const prevMainSessionRef = useRef<SessionId | undefined>(mainSessionId)
-  useEffect(() => {
-    setRetryNonce(0)
-    setLocalRole(null)
-    if (prevMainSessionRef.current !== undefined && prevMainSessionRef.current !== mainSessionId) {
-      onSelectRole?.(null)
-    }
-    prevMainSessionRef.current = mainSessionId
-  }, [mainSessionId, onSelectRole])
-
-  useEffect(() => {
-    const targetCwd = cwd
-    if (mainSessionId === undefined || targetCwd === undefined || targetCwd.trim() === '' || workshopRoleId === null || !shouldConnect) {
-      setWorkshop({ status: 'waiting' })
-      return
-    }
-    const cancelState = { cancelled: false }
-    const isCancelled = (): boolean => cancelState.cancelled
-    let reference: SessionReference | undefined
-    let releaseEmbedded: (() => void) | undefined
-    const mountedRefs = mountedRefsRef.current
-    const storageKey = workshopStorageKey(mainSessionId, workshopRoleId)
-    // 武装一次性消费：startedSession 与手动启动同写——连接态在重渲染中保持稳定，
-    // 切主会话后 started 复位 + armed 已清 ⇒ 不静默重生（BUG-393 语义保留）。
-    setAutoStartArmed(false)
-    setStartedSession(startScopeKey)
-    setWorkshop({ status: 'creating' })
-
-    const releaseRef = (targetRef: SessionReference | undefined): void => {
-      if (targetRef === undefined) return
-      if (targetRef === reference) reference = undefined
-      releaseWorkshopRefOnce(targetRef)
-    }
-
-    const renameWorkshopSession = async (targetId: SessionId, ref?: SessionReference): Promise<void> => {
-      const translate = tRef.current
-      const workshopTitle = translate('hq.cultivationSessionTitle', { role: roleText(workshopRoleId, 'short', translate) })
-      const managerRename = (sessions as { rename?: (id: SessionId, title: string) => Promise<unknown> }).rename
-      if (typeof managerRename === 'function') {
-        await Promise.resolve(managerRename.call(sessions, targetId, workshopTitle)).catch(() => { /* intentional-fallback: 重命名失败不阻断工坊 */ })
-        return
-      }
-      const boundSession = readWorkshopBoundSession(ref)
-      const sessionRename = boundSession?.rename
-      if (typeof sessionRename === 'function') {
-        await Promise.resolve(sessionRename.call(boundSession, workshopTitle)).catch(() => { /* intentional-fallback: 重命名失败不阻断工坊 */ })
-      }
-    }
-
-    const open = async (targetId: SessionId, renameIfCreated: boolean): Promise<void> => {
-      const nextRef = sessions.retain(targetId, { source: 'companyCultivation' })
-      reference = nextRef
-      await nextRef.ready
-      if (isCancelled()) {
-        if (renameIfCreated) await renameWorkshopSession(refSessionId(nextRef, targetId), nextRef)
-        releaseRef(nextRef)
-        return
-      }
-      const snap = readWorkshopBoundSession(nextRef)?.getSnapshot?.()
-      if (snap?.openState === 'error') {
-        throw new Error(snap.openError?.message ?? 'Session failed to open')
-      }
-      const readySessionId = refSessionId(nextRef, targetId)
-      // 在写入 ready 前同步登记内嵌会话，避免子组件首帧短暂露出顶层指挥带。
-      releaseEmbedded = registerEmbeddedWorkshopSession(readySessionId)
-      if (renameIfCreated) void renameWorkshopSession(readySessionId, nextRef)
-      setWorkshop({ status: 'ready', scopeKey: effectScopeKey, sessionId: readySessionId, reference: nextRef })
-    }
-
-    const run = async (): Promise<void> => {
-      if (isKnownCultivationRef.current(mainSessionId)) {
-        // BUG-1048：isKnownCultivationRef 分支打开失败时同样释放已 retain 的会话引用，防泄漏。
-        try {
-          await open(mainSessionId, false)
-          return
-        } catch (error) {
-          releaseRef(reference)
-          throw error
-        }
-      }
-      const stored = safeStorageGet(storageKey)
-      if (stored !== null && stored !== '') {
-        const storedArchived = archivedSetRef.current.has(stored)
-        const storedPreset = projectionsRef.current?.[stored as SessionId]?.values.agentPreset
-          ?? byIdRef.current[stored as SessionId]?.projectionValues?.agentPreset
-        const storedPresetOk = typeof storedPreset !== 'string' || storedPreset === '' || storedPreset === workshopRoleId
-        if (storedArchived || !storedPresetOk) {
-          // 清理失效 key 会把 hasStoredKey 翻成 false，提前标记本轮已接管建会话以免 useEffect 自我取消（BUG-453/482）。
-          setStartedSession(storageKey)
-          safeStorageRemove(storageKey)
-        } else {
-          try {
-            await open(stored as SessionId, false)
-            return
-          } catch {
-            releaseRef(reference)
-            // BUG-348：卸载/切换后 `ready` 才 reject 时不再清 key、更不新建会话。
-            if (cancelState.cancelled) return
-            // BUG-534：清掉 stale key 会把 hasStoredKey 翻 false，须先标记本轮已接管创建以免 re-render 自取消。
-            setStartedSession(storageKey)
-            safeStorageRemove(storageKey)
-          }
-        }
-      }
-      const created = await sessions.create({
-        cwd: targetCwd,
-        agentPreset: workshopRoleId,
-      })
-      const hasManagerRename = typeof (sessions as { rename?: unknown }).rename === 'function'
-      const ensureOrphanNamed = async (): Promise<void> => {
-        if (hasManagerRename) {
-          await renameWorkshopSession(created)
-          return
-        }
-        const orphanRef = sessions.retain(created, { source: 'companyCultivation' })
-        try {
-          await orphanRef.ready
-          await renameWorkshopSession(refSessionId(orphanRef, created), orphanRef)
-        } catch {
-          /* intentional-fallback: 取消后清理重命名失败不阻断返回 */
-        } finally {
-          try { orphanRef.release() } catch { /* intentional-fallback: already released */ }
-        }
-      }
-      if (isCancelled()) {
-        // BUG-482 & BUG-484：创建期已取消时不写 localStorage 也不进当前登记表，但仍命名后释放，避免留下「未命名」根会话。
-        await ensureOrphanNamed()
-        return
-      }
-      if (hasManagerRename) void renameWorkshopSession(created)
-      try {
-        await open(created, !hasManagerRename)
-      } catch (error) {
-        releaseRef(reference)
-        if (isCancelled()) {
-          if (!hasManagerRename) await ensureOrphanNamed()
-          return
-        }
-        setStartedSession(storageKey)
-        safeStorageRemove(storageKey)
-        throw error
-      }
-      if (isCancelled()) return
-      safeStorageSet(storageKey, String(created))
-      onCultivationSessionCreated(created)
-    }
-
-    run().catch((error: unknown) => {
-      if (isCancelled()) return
-      setWorkshop({ status: 'error', message: error instanceof Error ? error.message : String(error) })
-    })
-
-    return () => {
-      cancelState.cancelled = true
-      releaseEmbedded?.()
-      if (reference !== undefined && !mountedRefs.has(reference)) {
-        releaseRef(reference)
-      }
-    }
-  }, [
-    sessions,
-    mainSessionId,
-    hasCwd,
-    cwd,
-    workshopRoleId,
-    shouldConnect,
-    retryNonce,
-    effectScopeKey,
-    onCultivationSessionCreated,
-    releaseWorkshopRefOnce,
-    startScopeKey,
-  ])
-
-  return (
-    <div className={cx(s['wk-hq-cultivation-split'])}>
-      <div className={cx(s['wk-hq-cultivation-board'])}>
-        {mainSessionId === undefined ? (
-          <div className={cx(s['wk-hq-empty'])}>{t('hq.cultivationWaiting')}</div>
-        ) : (
-          <>
-            {actions === undefined && effectiveRoleId !== null && workshop.status !== 'error' ? (
-              <div className={cx(s['wk-hq-readonly-banner'])} data-hq-cultivation-preparing="">
-                <span className={cx(primitivesCss['wk-meta'])}>
-                  {t('hq.cultivationPreparingSeat', { role: roleText(effectiveRoleId, 'short', t) })}
-                </span>
-              </div>
-            ) : null}
-            <CultivationBoard
-              language={lang}
-              intentScope="hq"
-              defaultCollapseJournal
-              viewerRole={effectiveRole}
-              viewerLabel={effectiveRole === null ? null : roleText(effectiveRole, 'label', t, roleLabel(effectiveRole))}
-              workspaceLabel={workspaceLabelOf(cwd)}
-              recordsProblem={panelData.recordsProblem}
-              roleLabel={role => roleText(role, 'label', t, roleLabel(role))}
-              journalRows={panelData.journalRows}
-              records={panelData.records}
-              brokenRecords={panelData.brokenRecords}
-              unexpandedRecords={panelData.unexpandedRecords}
-              feedback={feedback}
-              feedbackReachable={feedbackState.reachable}
-              actions={actions}
-              onRefresh={panelData.refresh}
-              contextSources={scopedSources}
-              currentSessionId={mainSessionId}
-              teammate={false}
-              composeIntentStore={composeIntentStore}
-              openContext={context => openContext(mainSessionId, context)}
-            />
-          </>
-        )}
-      </div>
-      <section className={cx(s['wk-hq-cultivation-chat'])} aria-label={t('hq.tab.cultivation')}>
-        {mainSessionId === undefined ? (
-          <div className={cx(s['wk-hq-cultivation-empty'])}>
-            <p className={cx(s['wk-hq-subtitle'])}>{t('hq.cultivationWaiting')}</p>
-          </div>
-        ) : !hasCwd ? (
-          <div className={cx(s['wk-hq-cultivation-empty'])}>
-            <p className={cx(s['wk-hq-subtitle'])}>{t('hq.cultivationMissingCwd')}</p>
-          </div>
-        ) : workshopRoleId === null ? (
-          <div className={cx(s['wk-hq-cultivation-empty'])}>
-            <p className={cx(s['wk-hq-subtitle'])}>{t('hq.cultivationWaiting')}</p>
-          </div>
-        ) : workshop.status === 'ready' && workshop.scopeKey === effectScopeKey ? (
-          <>
-            <SessionProvider session={workshop.reference}>
-              {renderSlot(COMPANY_HQ_CULTIVATION_SLOT, {})}
-            </SessionProvider>
-            <WorkshopRefReleaser
-              reference={workshop.reference}
-              mountedRefs={mountedRefsRef.current}
-              onRelease={releaseWorkshopRefOnce}
-            />
-          </>
-        ) : workshop.status === 'creating' ? (
-          <div className={cx(s['wk-hq-cultivation-empty'])}>
-            <p className={cx(s['wk-hq-subtitle'])}>{t('hq.cultivationCreating')}</p>
-          </div>
-        ) : workshop.status === 'error' ? (
-          <div className={cx(s['wk-hq-cultivation-empty'])}>
-            <p className={cx(primitivesCss['wk-error'])}>{workshop.message}</p>
-            <Button size="sm" variant="outline" onClick={() => { setAutoStartArmed(true); setRetryNonce(n => n + 1) }}>
-              {t('hq.cultivationStart')}
-            </Button>
-          </div>
-        ) : (
-          <div className={cx(s['wk-hq-cultivation-empty'])}>
-            <span className={cx(uxSharedCss['wk-role-avatar'])} data-role={workshopRoleId}>{roleText(workshopRoleId, 'short', t)}</span>
-            <div className={cx(s['wk-hq-card-title'])}>{t('hq.cultivationWorkshopTitle')}</div>
-            <p className={cx(s['wk-hq-subtitle'])}>{t('hq.cultivationWorkshopHint')}</p>
-            <Button size="sm" variant="primary" onClick={() => { setStartedSession(startScopeKey) }}>
-              {t('hq.cultivationStart')}
-            </Button>
-          </div>
-        )}
-      </section>
-    </div>
-  )
-}
-
-const STARTER_MOTIONS: ReadonlyArray<{
-  readonly id: 'mrd' | 'deadline' | 'signoff'
-  readonly titleKey: CompanyKey
-  readonly descKey: CompanyKey
-  readonly promptKey: CompanyKey
-}> = [
-  { id: 'mrd', titleKey: 'hq.starter.mrd.title', descKey: 'hq.starter.mrd.desc', promptKey: 'hq.starter.mrd.prompt' },
-  { id: 'deadline', titleKey: 'hq.starter.deadline.title', descKey: 'hq.starter.deadline.desc', promptKey: 'hq.starter.deadline.prompt' },
-  { id: 'signoff', titleKey: 'hq.starter.signoff.title', descKey: 'hq.starter.signoff.desc', promptKey: 'hq.starter.signoff.prompt' },
-]
 
 function noopUseCultivationRole<S>(sel: (value: RoleId | null) => S): S {
   return sel(null)
@@ -1079,38 +538,33 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
   const hqRulesData = useCultivationRecordSummaries(cultivationFiles, effectiveHqSessionId, {
     enabled: primaryId !== undefined && (section === 'strategy' || section === 'cultivation'),
   })
-  const [charterState, setCharterState] = useState<{
-    readonly scopeKey: string
-    readonly charter: CompanyCharterInfo | null
-    readonly policyLines: readonly PolicyLineSummary[]
-    readonly policyFileTruncated: boolean
-    readonly policyItemsTruncated: boolean
-    readonly loaded: boolean
-  }>({ scopeKey: '', charter: null, policyLines: [], policyFileTruncated: false, policyItemsTruncated: false, loaded: false })
+  const [charterState, setCharterState] = useState<CharterLoadState>({ kind: 'loading', scopeKey: '' })
   const [charterRefreshTick, setCharterRefreshTick] = useState(0)
   const [rulesFilterRole, setRulesFilterRole] = useState<RoleId | 'all'>('all')
-  const [revokingSlug, setRevokingSlug] = useState<string | null>(null)
-  const [verifyingId, setVerifyingId] = useState<string | null>(null)
-  const [verifyEvidence, setVerifyEvidence] = useState('')
-  const [verifyingBusy, setVerifyingBusy] = useState(false)
+  const [rulesAction, setRulesAction] = useState<RulesActionState>({ kind: 'idle' })
   const [rulesFeedback, setRulesFeedback] = useState<string | null>(null)
+  const revokingSlug = rulesAction.kind === 'revoking' ? rulesAction.slug : null
+  const verifyingId = rulesAction.kind === 'verifying' ? rulesAction.recordId : null
+  const verifyEvidence = rulesAction.kind === 'verifying' ? rulesAction.evidence : ''
+  const verifyingBusy = rulesAction.kind === 'verifying' && rulesAction.busy
 
   const charterScopeKey = `${String(primaryId ?? '')}::${primaryCwd ?? ''}`
   const [interfaceCards, setInterfaceCards] = useState<Readonly<Partial<Record<RoleId, RoleInterfaceCard>>>>({})
   const [collaborationInbox, setCollaborationInbox] = useState<CollaborationInboxSnapshot>(EMPTY_COLLABORATION_INBOX)
   const [collaborationPulse, setCollaborationPulse] = useState<CollaborationPulseSnapshot>(EMPTY_COLLABORATION_PULSE)
-  const [correctingConsultId, setCorrectingConsultId] = useState<string | null>(null)
-  const [correctionDraft, setCorrectionDraft] = useState('')
-  const [rejectingSuggestionId, setRejectingSuggestionId] = useState<string | null>(null)
-  const [rejectDraft, setRejectDraft] = useState('')
-  const [requestingSignoffRole, setRequestingSignoffRole] = useState<RoleId | null>(null)
-  const [signoffSlugDraft, setSignoffSlugDraft] = useState('')
-  const [signoffLineDraft, setSignoffLineDraft] = useState('')
-  const [signoffSummaryDraft, setSignoffSummaryDraft] = useState('')
-  const [bucketBusyKey, setBucketBusyKey] = useState<string | null>(null)
+  const [bucketAction, setBucketAction] = useState<CollaborationBucketActionState>({ kind: 'idle' })
   const [bucketFeedback, setBucketFeedback] = useState<string | null>(null)
   const [interfaceRefreshTick, setInterfaceRefreshTick] = useState(0)
   const [inboxProblem, setInboxProblem] = useState<'truncated' | 'unreadable' | null>(null)
+  const correctingConsultId = bucketAction.kind === 'correcting' ? bucketAction.consultId : null
+  const correctionDraft = bucketAction.kind === 'correcting' ? bucketAction.draft : ''
+  const rejectingSuggestionId = bucketAction.kind === 'rejecting' ? bucketAction.suggestionId : null
+  const rejectDraft = bucketAction.kind === 'rejecting' ? bucketAction.draft : ''
+  const requestingSignoffRole = bucketAction.kind === 'requesting-signoff' ? bucketAction.role : null
+  const signoffSlugDraft = bucketAction.kind === 'requesting-signoff' ? bucketAction.slug : ''
+  const signoffLineDraft = bucketAction.kind === 'requesting-signoff' ? bucketAction.line : ''
+  const signoffSummaryDraft = bucketAction.kind === 'requesting-signoff' ? bucketAction.summary : ''
+  const bucketBusyKey = activeBucketBusyKey(bucketAction)
   useEffect(() => {
     if (typeof window === 'undefined') return
     const onChanged = (): void => { setInterfaceRefreshTick(v => v + 1) }
@@ -1202,21 +656,10 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     revokingRef.current = false
     verifyingRef.current = false
     bucketBusyRef.current = false
-    setBucketBusyKey(null)
+    setBucketAction(resetActionState())
     setBucketFeedback(null)
-    setCorrectingConsultId(null)
-    setCorrectionDraft('')
-    setRejectingSuggestionId(null)
-    setRejectDraft('')
-    setRequestingSignoffRole(null)
-    setSignoffSlugDraft('')
-    setSignoffLineDraft('')
-    setSignoffSummaryDraft('')
     setRulesFeedback(null)
-    setRevokingSlug(null)
-    setVerifyingId(null)
-    setVerifyEvidence('')
-    setVerifyingBusy(false)
+    setRulesAction(resetActionState())
   }, [charterScopeKey])
   // 回到首页或底牌页签、或浏览器重获焦点时刷新底牌与红线，确保用户盘上修改 company.md / policy-lines.md 后立即生效。
   useEffect(() => {
@@ -1233,27 +676,20 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
   useEffect(() => {
     if (primaryId === undefined || (readCompanyDoc === undefined && readPolicyLines === undefined)) {
       setCharterState({
+        kind: 'ready',
         scopeKey: charterScopeKey,
         charter: null,
         policyLines: [],
         policyFileTruncated: false,
         policyItemsTruncated: false,
-        loaded: true,
       })
       return
     }
     const controller = new AbortController()
     setCharterState(prev => (
-      prev.scopeKey === charterScopeKey && prev.loaded
+      prev.kind === 'ready' && prev.scopeKey === charterScopeKey
         ? prev
-        : {
-          scopeKey: charterScopeKey,
-          charter: null,
-          policyLines: [],
-          policyFileTruncated: false,
-          policyItemsTruncated: false,
-          loaded: false,
-        }
+        : { kind: 'loading', scopeKey: charterScopeKey }
     ))
     void Promise.all([
       readCompanyDoc !== undefined
@@ -1266,22 +702,23 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
       if (controller.signal.aborted) return
       const parsedPolicy = policyRes.ok ? parsePolicyLinesWithMeta(policyRes.text) : { items: [], truncated: false }
       setCharterState({
+        kind: 'ready',
         scopeKey: charterScopeKey,
         charter: companyRes.ok ? parseCompanyCharter(companyRes.text) : null,
         policyLines: parsedPolicy.items,
         policyFileTruncated: policyRes.ok && !policyRes.eof,
         policyItemsTruncated: policyRes.ok && parsedPolicy.truncated,
-        loaded: true,
       })
     })
     return () => { controller.abort() }
   }, [charterScopeKey, charterRefreshTick, primaryId, readCompanyDoc, readPolicyLines])
 
-  const charterLoaded = charterState.scopeKey === charterScopeKey && charterState.loaded
-  const activeCharter = charterLoaded ? charterState.charter : null
-  const activePolicyLines = charterLoaded ? charterState.policyLines : []
-  const activePolicyFileTruncated = charterLoaded && charterState.policyFileTruncated
-  const activePolicyItemsTruncated = charterLoaded && charterState.policyItemsTruncated
+  const charterView = charterForScope(charterState, charterScopeKey)
+  const charterLoaded = charterView.loaded
+  const activeCharter = charterView.charter
+  const activePolicyLines = charterView.policyLines
+  const activePolicyFileTruncated = charterView.policyFileTruncated
+  const activePolicyItemsTruncated = charterView.policyItemsTruncated
   const workspaceLabel = workspaceLabelOf(primaryCwd ?? mainViewCwd)
   const activeRulesByRole = useMemo(() => {
     const counts = new Map<RoleId, number>()
@@ -1326,13 +763,13 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     if (primaryId == null || revokingRef.current || revokingSlug !== null) return
     const capturedScope = charterScopeKey
     revokingRef.current = true
-    setRevokingSlug(`${roleId}:${slug}`)
+    setRulesAction(beginRevokeRule(`${roleId}:${slug}`))
     setRulesFeedback(null)
     try {
       const outcome = await cultivationActions(primaryId).run(revokeLine(slug, roleId))
       if (!mountedRef.current || activeScopeRef.current !== capturedScope) return
       revokingRef.current = false
-      setRevokingSlug(null)
+      setRulesAction(resetActionState())
       if (outcome.ok) {
         if (typeof window === 'undefined') hqRulesData.refresh()
         toastSource?.notify(t('coaching.undoneToast'), 'success')
@@ -1342,7 +779,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     } catch (error) {
       if (!mountedRef.current || activeScopeRef.current !== capturedScope) return
       revokingRef.current = false
-      setRevokingSlug(null)
+      setRulesAction(resetActionState())
       setRulesFeedback(error instanceof Error ? error.message : String(error))
     }
   }, [charterScopeKey, cultivationActions, hqRulesData, primaryId, revokingSlug, t, toastSource])
@@ -1356,25 +793,24 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     }
     const capturedScope = charterScopeKey
     verifyingRef.current = true
-    setVerifyingBusy(true)
+    setRulesAction(cur => setVerifyBusy(cur, true))
     setRulesFeedback(null)
     try {
       const outcome = await cultivationActions(primaryId).run(verifyLine(recordId, 'pass', trimmed, roleId))
       if (!mountedRef.current || activeScopeRef.current !== capturedScope) return
       verifyingRef.current = false
-      setVerifyingBusy(false)
       if (outcome.ok) {
-        setVerifyingId(null)
-        setVerifyEvidence('')
+        setRulesAction(resetActionState())
         if (typeof window === 'undefined') hqRulesData.refresh()
         toastSource?.notify(outcome.text, 'success')
       } else {
+        setRulesAction(cur => setVerifyBusy(cur, false))
         setRulesFeedback(outcome.text)
       }
     } catch (error) {
       if (!mountedRef.current || activeScopeRef.current !== capturedScope) return
       verifyingRef.current = false
-      setVerifyingBusy(false)
+      setRulesAction(cur => setVerifyBusy(cur, false))
       setRulesFeedback(error instanceof Error ? error.message : String(error))
     }
   }, [charterScopeKey, cultivationActions, hqRulesData, primaryId, t, toastSource, verifyingBusy])
@@ -1498,7 +934,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     if (!targetSessionId || bucketBusyRef.current || bucketBusyKey !== null) return undefined
     const capturedScope = charterScopeKey
     bucketBusyRef.current = true
-    setBucketBusyKey(key)
+    setBucketAction(cur => setBucketActionBusy(cur, key, true))
     setBucketFeedback(null)
     let outcome: Awaited<ReturnType<ReturnType<typeof cultivationActions>['run']>>
     try {
@@ -1512,7 +948,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     } finally {
       if (mountedRef.current && activeScopeRef.current === capturedScope) {
         bucketBusyRef.current = false
-        setBucketBusyKey(null)
+        setBucketAction(cur => setBucketActionBusy(cur, key, false))
       }
     }
     if (!mountedRef.current || activeScopeRef.current !== capturedScope) return undefined
@@ -1528,8 +964,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
       setBucketFeedback(outcome.text)
       return
     }
-    setCorrectingConsultId(null)
-    setCorrectionDraft('')
+    setBucketAction(resetActionState())
     setBucketFeedback(t('hq.fourBuckets.correctSent'))
     setInterfaceRefreshTick(v => v + 1)
   }, [bucketBusyKey, correctionDraft, primaryId, runBucketAction, t])
@@ -1563,8 +998,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
       setBucketFeedback(outcome.text)
       return
     }
-    setRejectingSuggestionId(null)
-    setRejectDraft('')
+    setBucketAction(resetActionState())
     setInterfaceRefreshTick(v => v + 1)
   }, [bucketBusyKey, primaryId, rejectDraft, runBucketAction, selfSessionId, t, viewerSeats.mode])
   const handleRequestSignoff = useCallback(async (roleId: RoleId): Promise<void> => {
@@ -1590,10 +1024,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     if (outcome === undefined) return
     setBucketFeedback(outcome.text)
     if (outcome.ok) {
-      setRequestingSignoffRole(null)
-      setSignoffSlugDraft('')
-      setSignoffLineDraft('')
-      setSignoffSummaryDraft('')
+      setBucketAction(resetActionState())
     }
   }, [bucketBusyKey, primaryId, runBucketAction, signoffLineDraft, signoffSlugDraft, signoffSummaryDraft, t])
   const handleTogglePulse = useCallback(async (enabled: boolean): Promise<void> => {
@@ -1908,11 +1339,9 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                                             data-hq-duty-correct-toggle={item.consultId}
                                             onClick={() => {
                                               if (isCorrecting) {
-                                                setCorrectingConsultId(null)
-                                                setCorrectionDraft('')
+                                                setBucketAction(resetActionState())
                                               } else {
-                                                setCorrectingConsultId(item.consultId)
-                                                setCorrectionDraft(item.correctionText ?? '')
+                                                setBucketAction(beginCorrectConsult(item.consultId, item.correctionText ?? ''))
                                               }
                                             }}
                                           >
@@ -1923,7 +1352,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                                           <div className={cx(s['wk-hq-rule-verify-form'])}>
                                             <Input
                                               value={correctionDraft}
-                                              onChange={(e) => { setCorrectionDraft(e.target.value) }}
+                                              onChange={(e) => { setBucketAction(cur => updateBucketDraft(cur, e.target.value)) }}
                                               placeholder={t('hq.fourBuckets.correctPlaceholder')}
                                               data-hq-duty-correct-input={item.consultId}
                                               disabled={bucketBusyKey !== null}
@@ -2009,11 +1438,9 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                                                 data-hq-suggestion-reject-toggle={item.localRecordId}
                                                 onClick={() => {
                                                   if (isRejecting) {
-                                                    setRejectingSuggestionId(null)
-                                                    setRejectDraft('')
+                                                    setBucketAction(resetActionState())
                                                   } else {
-                                                    setRejectingSuggestionId(item.localRecordId)
-                                                    setRejectDraft('')
+                                                    setBucketAction(beginRejectSuggestion(item.localRecordId, ''))
                                                   }
                                                 }}
                                               >
@@ -2026,7 +1453,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                                           <div className={cx(s['wk-hq-rule-verify-form'])}>
                                             <Input
                                               value={rejectDraft}
-                                              onChange={(e) => { setRejectDraft(e.target.value) }}
+                                              onChange={(e) => { setBucketAction(cur => updateBucketDraft(cur, e.target.value)) }}
                                               placeholder={t('hq.fourBuckets.rejectPlaceholder')}
                                               data-hq-suggestion-reject-input={item.localRecordId}
                                               disabled={bucketBusyKey !== null}
@@ -2518,13 +1945,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                                       data-hq-rule-verify={rec.id}
                                       onClick={() => {
                                         setRulesFeedback(null)
-                                        if (isVerifying) {
-                                          setVerifyingId(null)
-                                          setVerifyEvidence('')
-                                        } else {
-                                          setVerifyingId(rec.id)
-                                          setVerifyEvidence('')
-                                        }
+                                        setRulesAction(isVerifying ? resetActionState() : beginVerifyRule(rec.id, ''))
                                       }}
                                     >
                                       {t('hq.rules.verifyPass')}
@@ -2545,15 +1966,14 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                                     <div className={cx(s['wk-hq-rule-verify-form'])} data-hq-rule-verify-form={rec.id}>
                                       <Input
                                         value={verifyEvidence}
-                                        onChange={(e) => { setVerifyEvidence(e.target.value) }}
+                                        onChange={(e) => { setRulesAction(cur => updateVerifyEvidence(cur, e.target.value)) }}
                                         placeholder={t('hq.rules.verifyPlaceholder')}
                                         data-hq-rule-verify-input=""
                                         disabled={verifyingBusy}
                                         onKeyDown={(e) => {
                                           if (e.key === 'Escape') {
                                             e.preventDefault()
-                                            setVerifyingId(null)
-                                            setVerifyEvidence('')
+                                            setRulesAction(resetActionState())
                                             setRulesFeedback(null)
                                             return
                                           }
@@ -2579,8 +1999,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                                         disabled={verifyingBusy}
                                         data-hq-rule-verify-cancel=""
                                         onClick={() => {
-                                          setVerifyingId(null)
-                                          setVerifyEvidence('')
+                                          setRulesAction(resetActionState())
                                           setRulesFeedback(null)
                                         }}
                                       >
@@ -2730,9 +2149,9 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                                         data-hq-request-signoff={roleId}
                                         onClick={() => {
                                           if (requestingSignoffRole === roleId) {
-                                            setRequestingSignoffRole(null)
+                                            setBucketAction(resetActionState())
                                           } else {
-                                            setRequestingSignoffRole(roleId)
+                                            setBucketAction(beginRequestSignoff(roleId))
                                           }
                                         }}
                                       >
@@ -2765,21 +2184,21 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                                   <div className={cx(s['wk-hq-rule-verify-form'])} data-hq-request-signoff-form={roleId}>
                                     <Input
                                       value={signoffSlugDraft}
-                                      onChange={(e) => { setSignoffSlugDraft(e.target.value) }}
+                                      onChange={(e) => { setBucketAction(cur => updateSignoffDraft(cur, { slug: e.target.value })) }}
                                       placeholder={t('hq.requestSignoff.slugPlaceholder')}
                                       data-hq-request-signoff-slug={roleId}
                                       disabled={bucketBusyKey !== null}
                                     />
                                     <Input
                                       value={signoffLineDraft}
-                                      onChange={(e) => { setSignoffLineDraft(e.target.value) }}
+                                      onChange={(e) => { setBucketAction(cur => updateSignoffDraft(cur, { line: e.target.value })) }}
                                       placeholder={t('hq.requestSignoff.linePlaceholder')}
                                       data-hq-request-signoff-line={roleId}
                                       disabled={bucketBusyKey !== null}
                                     />
                                     <Input
                                       value={signoffSummaryDraft}
-                                      onChange={(e) => { setSignoffSummaryDraft(e.target.value) }}
+                                      onChange={(e) => { setBucketAction(cur => updateSignoffDraft(cur, { summary: e.target.value })) }}
                                       placeholder={t('hq.requestSignoff.summaryPlaceholder')}
                                       data-hq-request-signoff-summary={roleId}
                                       disabled={bucketBusyKey !== null}
@@ -2829,7 +2248,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                           followEvents={followEvents}
                           contextSources={contextSources}
                           openContext={openContext}
-                          renderSlot={renderSlot}
+                          renderConversationSlot={() => renderSlot(COMPANY_HQ_CULTIVATION_SLOT, {})}
                           SessionProvider={SessionProvider}
                           isKnownCultivationSession={isKnownCultivationSession}
                           onCultivationSessionCreated={onCultivationSessionCreated}

@@ -106,6 +106,18 @@ const cardFromDeliverable = (row: ContextDeliverableRow): ComposeContextCard => 
  * @param props - 见 {@link CultivationComposeProps}。
  * @returns 入口按钮或展开的表单（含预览、回执与校验提示）。
  */
+type ComposeContextState =
+  | { readonly kind: 'empty' }
+  | { readonly kind: 'loading'; readonly previous: ComposeContextCard | null }
+  | { readonly kind: 'ready'; readonly card: ComposeContextCard }
+  | { readonly kind: 'error'; readonly message: string; readonly previous: ComposeContextCard | null }
+
+type ComposeSubmitState =
+  | { readonly kind: 'idle' }
+  | { readonly kind: 'submitting' }
+  | { readonly kind: 'invalid'; readonly problem: DraftProblem | string }
+  | { readonly kind: 'done'; readonly outcome: ActionOutcome }
+
 export function CultivationCompose(props: CultivationComposeProps) {
   const lang = useCultivationLanguage()
   const CULTIVATION_COPY = cultivationCopyFor(lang)
@@ -115,14 +127,38 @@ export function CultivationCompose(props: CultivationComposeProps) {
   const [work, setWork] = useState('')
   const [expectation, setExpectation] = useState('')
   const [body, setBody] = useState('')
-  const [problem, setProblem] = useState<DraftProblem | string | null>(null)
-  const [outcome, setOutcome] = useState<ActionOutcome | null>(null)
-  const [pending, setPending] = useState(false)
-  const [context, setContext] = useState<ComposeContextCard | null>(null)
-  const [contextStatus, setContextStatus] = useState<ContextStatus>('idle')
-  const [contextProblem, setContextProblem] = useState<string | null>(null)
+  const [submitState, setSubmitState] = useState<ComposeSubmitState>({ kind: 'idle' })
+  const [contextState, setContextState] = useState<ComposeContextState>({ kind: 'empty' })
   const [pickerOpen, setPickerOpen] = useState(false)
   const [expanded, setExpanded] = useState(false)
+  const problem = submitState.kind === 'invalid' ? submitState.problem : null
+  const outcome = submitState.kind === 'done' ? submitState.outcome : null
+  const pending = submitState.kind === 'submitting'
+  const context = contextState.kind === 'ready'
+    ? contextState.card
+    : (contextState.kind === 'loading' || contextState.kind === 'error' ? contextState.previous : null)
+  const contextStatus: ContextStatus = contextState.kind === 'loading' ? 'loading' : 'idle'
+  const contextProblem = contextState.kind === 'error' ? contextState.message : null
+  const setProblem = (next: DraftProblem | string | null): void => {
+    setSubmitState(cur => (next !== null
+      ? { kind: 'invalid', problem: next }
+      : (cur.kind === 'invalid' ? { kind: 'idle' } : cur)))
+  }
+  const setOutcome = (next: ActionOutcome | null): void => {
+    setSubmitState(cur => (next !== null
+      ? { kind: 'done', outcome: next }
+      : (cur.kind === 'done' ? { kind: 'idle' } : cur)))
+  }
+  const setContext = (next: ComposeContextCard | null): void => {
+    setContextState(next === null ? { kind: 'empty' } : { kind: 'ready', card: next })
+  }
+  const setContextProblem = (message: string | null): void => {
+    setContextState((cur) => {
+      const previous = cur.kind === 'ready' ? cur.card : (cur.kind === 'loading' || cur.kind === 'error' ? cur.previous : null)
+      if (message !== null) return { kind: 'error', message, previous }
+      return previous === null ? { kind: 'empty' } : { kind: 'ready', card: previous }
+    })
+  }
   const pickerId = useId()
   const pickerTriggerRef = useRef<HTMLElement | null>(null)
   const restoreTriggerFocusRef = useRef(false)
@@ -167,8 +203,10 @@ export function CultivationCompose(props: CultivationComposeProps) {
     inflight.current?.abort()
     const controller = new AbortController()
     inflight.current = controller
-    setContextStatus('loading')
-    setContextProblem(null)
+    setContextState((cur) => {
+      const previous = cur.kind === 'ready' ? cur.card : (cur.kind === 'loading' || cur.kind === 'error' ? cur.previous : null)
+      return { kind: 'loading', previous }
+    })
     setPickerOpen(false)
     let result: Awaited<ReturnType<typeof sources.readPreview>>
     try {
@@ -176,13 +214,15 @@ export function CultivationCompose(props: CultivationComposeProps) {
     } catch (error) {
       // BUG-1103：readPreview reject 时复位状态并显式报错，防 unhandled rejection 与 UI 永久锁死。
       if (id !== seq.current || !mountedRef.current) return
-      const problem = error instanceof Error ? error.message : String(error)
-      setContextProblem(problem)
-      onOutcome?.({ ok: false, problem })
+      const errMessage = error instanceof Error ? error.message : String(error)
+      setContextProblem(errMessage)
+      onOutcome?.({ ok: false, problem: errMessage })
       return
     } finally {
       if (id === seq.current && mountedRef.current) {
-        setContextStatus('idle')
+        setContextState(cur => (cur.kind !== 'loading'
+          ? cur
+          : (cur.previous === null ? { kind: 'empty' } : { kind: 'ready', card: cur.previous })))
         inflight.current = null
       }
     }
@@ -223,20 +263,19 @@ export function CultivationCompose(props: CultivationComposeProps) {
         const relPath = extractDeliverableRelativePath(intent.filePath)
         const slug = extractDeliverableTarget(intent.filePath) ?? intent.filePath
         const safeLabel = clipContextLabel(slug)
-        setContextStatus('idle')
-        setContextProblem(null)
-        setContext(relPath === null
-          ? null
+        setContextState(relPath === null
+          ? { kind: 'empty' }
           : {
-            ref: { kind: 'deliverable', ref: relPath, ...(safeLabel === '' ? {} : { label: safeLabel }) },
-            title: slug,
-            excerpt: relPath,
+            kind: 'ready',
+            card: {
+              ref: { kind: 'deliverable', ref: relPath, ...(safeLabel === '' ? {} : { label: safeLabel }) },
+              title: slug,
+              excerpt: relPath,
+            },
           })
         return
       }
-      setContext(null)
-      setContextStatus('idle')
-      setContextProblem(null)
+      setContextState({ kind: 'empty' })
       const intentMessageId = intent.messageId
       if (intentMessageId !== undefined) {
         const sourceSessionId = intent.sessionId ?? currentSessionId
@@ -307,9 +346,7 @@ export function CultivationCompose(props: CultivationComposeProps) {
     seq.current += 1
     inflight.current?.abort()
     inflight.current = null
-    setContext(null)
-    setContextStatus('idle')
-    setContextProblem(null)
+    setContextState({ kind: 'empty' })
     setPickerOpen(false)
     setExpanded(false)
   }
@@ -347,9 +384,7 @@ export function CultivationCompose(props: CultivationComposeProps) {
     if (pick.kind === 'deliverable') {
       seq.current += 1
       inflight.current?.abort()
-      setContextStatus('idle')
-      setContextProblem(null)
-      setContext(cardFromDeliverable(pick.row))
+      setContextState({ kind: 'ready', card: cardFromDeliverable(pick.row) })
       setExpanded(false)
       return
     }
@@ -387,8 +422,7 @@ export function CultivationCompose(props: CultivationComposeProps) {
       return
     }
     submittingRef.current = true
-    setPending(true)
-    setProblem(null)
+    setSubmitState({ kind: 'submitting' })
     let result: ActionOutcome
     try {
       result = await props.actions.run(draft.line)
@@ -397,10 +431,12 @@ export function CultivationCompose(props: CultivationComposeProps) {
       result = { ok: false, text: renderThrown(error, lang) }
     } finally {
       submittingRef.current = false
-      if (mountedRef.current) setPending(false)
+      if (mountedRef.current) {
+        setSubmitState(cur => (cur.kind === 'submitting' ? { kind: 'idle' } : cur))
+      }
     }
     if (!mountedRef.current) return
-    setOutcome(result)
+    setSubmitState({ kind: 'done', outcome: result })
     if (!result.ok) return
     const savedId = extractSubmittedRecordId(result.text)
     closeForm()

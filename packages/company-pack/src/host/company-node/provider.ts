@@ -57,6 +57,14 @@ export interface CompanyHubFetchInit {
 
 export type CompanyHubFetch = (url: string, init: CompanyHubFetchInit) => Promise<Response>
 
+/** Multi-node Hub collaboration bridge passed into cultivation host dispatch. */
+export interface CultivationHubCollaboration {
+  readonly self: string
+  readonly hubUrl: string
+  readonly hubToken: string
+  readonly fetchImpl?: CompanyHubFetch
+}
+
 export interface CompanyNodeProviderOptions {
   readonly seats: CompanyNodeSeatDirectory
   readonly token: () => string | undefined
