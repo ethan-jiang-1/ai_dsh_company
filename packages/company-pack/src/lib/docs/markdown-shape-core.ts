@@ -89,7 +89,7 @@ export function splitFrontmatter(text: string): CoreFrontmatterSplit {
   return { present: false, unclosed: true, block: '', afterClosingFence: '', body: text }
 }
 
-const BLOCK_SCALAR_INDICATOR_RE = /^[|>][+-]?\d*(?:\s+#.*)?$/
+const BLOCK_SCALAR_INDICATOR_RE = /^[|>](?:[+-]?[1-9]?|[1-9]?[+-]?)(?:\s+#.*)?$/
 
 /**
  * Parse top-level column-0 `key: value` frontmatter scalars via `splitFrontmatter` + `yamlScalarOrProblem`

@@ -551,10 +551,15 @@ export function writeHostAtomic(
           void callbackError
         }
         if (error instanceof Error && Object.isExtensible(error)) {
-          const desc = Object.getOwnPropertyDescriptor(error, 'cleanupError')
-          const canAssign = desc !== undefined ? desc.writable === true : true
-          if (canAssign) {
-            Object.assign(error, { cleanupError: unlinkError })
+          try {
+            const desc = Object.getOwnPropertyDescriptor(error, 'cleanupError')
+            const canAssign = desc !== undefined ? desc.writable === true : true
+            if (canAssign) {
+              Object.assign(error, { cleanupError: unlinkError })
+            }
+          } catch (assignError) {
+            // intentional-fallback: non-writable own or inherited cleanupError property must never mask the primary error
+            void assignError
           }
         }
       }

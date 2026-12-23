@@ -86,4 +86,31 @@ describe('writeHostAtomic non-ENOENT cleanup reporting', () => {
 
     expect(caught).toBe(primary)
   })
+
+  it('rethrows the primary error when cleanupError is read-only on the Error prototype', () => {
+    const root = mkdtempSync(join(tmpdir(), 'safe-atomic-'))
+    dirs.push(root)
+    class ProtoReadOnlyError extends Error {}
+    Object.defineProperty(ProtoReadOnlyError.prototype, 'cleanupError', {
+      value: 'readonly',
+      writable: false,
+      configurable: false,
+    })
+    const primary = new ProtoReadOnlyError('proto primary')
+    const cleanup = Object.assign(new Error('unlink EACCES'), { code: 'EACCES' })
+
+    let caught: unknown
+    try {
+      writeHostAtomic(join(root, 'target.json'), '{"ok":true}\n', {
+        ops: {
+          renameSync: () => { throw primary },
+          unlinkSync: () => { throw cleanup },
+        },
+      })
+    } catch (error) {
+      caught = error
+    }
+
+    expect(caught).toBe(primary)
+  })
 })

@@ -24,8 +24,8 @@ import {
 import { homedir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { isAbsolute, dirname, join, relative, resolve, sep } from 'node:path'
+import { parseLegacyCharterFields } from '../../lib/company/charter-docs.ts'
 import { parseFrontmatterScalars } from '../../lib/docs/markdown-shape.ts'
-import { yamlScalar } from '../../lib/docs/yaml-scalar.ts'
 import { ROLE_CANONICAL } from '../../lib/shared/role-copy.ts'
 import { RUN_BUNDLE_DIR, RUN_BUNDLE_REL } from './run-bundle.ts'
 import { isDangerousRoot } from '../workspace/dangerous-roots.ts'
@@ -177,17 +177,21 @@ function readSafePlainFile(
   }
 }
 
-/** 从文本解析 `productType:`（模板占位 `<...>` 视为未声明）。 */
+/** 从文本解析 `productType:`（模板占位 `<...>` 视为未声明；未闭合 frontmatter / block scalar / 围栏内示例均拒收）。 */
 function parseProductTypeFromText(text: string): string | null {
-  const fm = parseFrontmatterScalars(text)
-  const fmValue = fm.present ? fm.fields.get('productType') : undefined
-  if (fmValue !== undefined) {
-    return fmValue === '' || (fmValue.startsWith('<') && fmValue.endsWith('>')) ? null : fmValue
+  const trimmed = text.trimStart()
+  const fm = parseFrontmatterScalars(trimmed)
+  if (fm.unclosed) return null
+  if (fm.present) {
+    const fmValue = fm.fields.get('productType')
+    if (fmValue === undefined) return null
+    if (fmValue === '' || (fmValue.startsWith('<') && fmValue.endsWith('>'))) {
+      return null
+    }
+    return fmValue
   }
-  const match = /^productType\s*[:：]\s*(.+)$/m.exec(text)
-  if (match?.[1] === undefined) return null
-  const value = yamlScalar(match[1])
-  return value === '' || (value.startsWith('<') && value.endsWith('>')) ? null : value
+  const legacy = parseLegacyCharterFields(trimmed)?.get('productType')
+  return legacy !== undefined && legacy !== '' ? legacy : null
 }
 
 /** 从 plain file 读 `productType:`（不跟随 symlink，BUG-507）。 */

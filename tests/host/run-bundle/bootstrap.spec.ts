@@ -28,6 +28,7 @@ import {
   listRunBundleFiles,
   planBootstrap,
   planRoleBackfill,
+  resolveCompanyProductType,
   resolveContentDir,
   validateCompanyHome,
 } from '../../../packages/company-pack/src/host/run-bundle/bootstrap.ts'
@@ -727,6 +728,41 @@ describe('BUG-1028：applyBootstrap 写闸前不得创建工作区目录', () =>
       expect(readFileSync(join(outside, 'target.md'), 'utf8')).toBe('KEEP')
       expect(res.created).toEqual([])
       expect(res.warnings.length).toBeGreaterThan(0)
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+
+  // 负例留证 2026-12-23：L1 终局盲审 Blocker 2 —— parseProductTypeFromText 回落裸正则会误收未闭合 frontmatter、block scalar 与围栏代码样例。
+  it('resolveCompanyProductType 统一拒收未闭合 frontmatter、block scalar 与围栏内 productType，并保留顶层 legacy 键值对', () => {
+    const root = mkdtempSync(join(tmpdir(), 'bootstrap-fm-'))
+    const ws = join(root, 'ws')
+    const content = join(root, 'content')
+    const companyPath = join(ws, '.dsh-company/kb/company.md')
+    try {
+      mkdirSync(dirname(companyPath), { recursive: true })
+      mkdirSync(content, { recursive: true })
+
+      writeFileSync(companyPath, '---\nproductType: b2b-saas\n')
+      expect(resolveCompanyProductType(content, ws)).toEqual({ type: null, source: 'workspace' })
+
+      writeFileSync(companyPath, '---\nproductType: |\n  b2b-saas\n---\n')
+      expect(resolveCompanyProductType(content, ws)).toEqual({ type: null, source: 'workspace' })
+
+      writeFileSync(companyPath, '---\nproductType: >-\n  b2b-saas\n---\n')
+      expect(resolveCompanyProductType(content, ws)).toEqual({ type: null, source: 'workspace' })
+
+      writeFileSync(companyPath, '---\nproductType: |2-\n  b2b-saas\n---\n')
+      expect(resolveCompanyProductType(content, ws)).toEqual({ type: null, source: 'workspace' })
+
+      writeFileSync(companyPath, '---\ncompany: Acme\n---\n```yaml\nproductType: spoof-in-fence\n```\n')
+      expect(resolveCompanyProductType(content, ws)).toEqual({ type: null, source: 'workspace' })
+
+      writeFileSync(companyPath, '# Legacy\n```yaml\nproductType: fence-spoof\n```\n')
+      expect(resolveCompanyProductType(content, ws)).toEqual({ type: null, source: 'workspace' })
+
+      writeFileSync(companyPath, '# Legacy\nproductType: hardware-software\n')
+      expect(resolveCompanyProductType(content, ws)).toEqual({ type: 'hardware-software', source: 'workspace' })
     } finally {
       rmSync(root, { recursive: true, force: true })
     }

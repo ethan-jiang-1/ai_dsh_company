@@ -1949,7 +1949,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                                       disabled={rulesBusy}
                                       data-hq-rule-verify={rec.id}
                                       onClick={() => {
-                                        if (rulesBusy) return
+                                        if (rulesBusyRef.current || rulesBusy) return
                                         setRulesFeedback(null)
                                         setRulesAction(isVerifying ? resetActionState() : beginVerifyRule(rec.id, ''))
                                       }}
@@ -1979,6 +1979,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                                         onKeyDown={(e) => {
                                           if (e.key === 'Escape') {
                                             e.preventDefault()
+                                            if (rulesBusyRef.current || rulesBusy) return
                                             setRulesAction(resetActionState())
                                             setRulesFeedback(null)
                                             return
@@ -2002,9 +2003,10 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                                       <Button
                                         size="sm"
                                         variant="ghost"
-                                        disabled={verifyingBusy}
+                                        disabled={rulesBusy}
                                         data-hq-rule-verify-cancel=""
                                         onClick={() => {
+                                          if (rulesBusyRef.current || rulesBusy) return
                                           setRulesAction(resetActionState())
                                           setRulesFeedback(null)
                                         }}
