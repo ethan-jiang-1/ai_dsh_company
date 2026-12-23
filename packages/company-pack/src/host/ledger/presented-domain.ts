@@ -38,20 +38,37 @@ import {
 } from './presented-ledger.ts'
 import { ledgerText, type LedgerLang } from './ledger-language.ts'
 import { writeFailureClause } from '../fs/write-failure.ts'
+import { cloneOwnBoolMap } from './presented-ledger.ts'
 
 /** 新 domain 的存储文件名。 */
 export const PRESENTED_DOMAIN_FILE = 'company_run_bundle_ledger.json'
 
-/** 一段 workspace 在 domain 里的记录 schema。 */
-const ledgerRecordSchema = z.object({
+function isBoolMap(value: unknown): value is Record<string, boolean> {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
+  const proto: unknown = Object.getPrototypeOf(value)
+  if (proto !== Object.prototype && proto !== null) return false
+  return Object.values(value).every(entry => typeof entry === 'boolean')
+}
+
+// BUG-1065：Zod v4 的 z.record() 会静默剥离 '__proto__' 键；用自定义 schema + null 原型克隆保留自有属性。
+const boolMapSchema = z.custom<Record<string, boolean>>(isBoolMap, { message: 'expected boolean map' })
+  .transform(value => cloneOwnBoolMap(value))
+
+/** 读取校验 schema：`workspace` 允许缺省以兼容旧 fallback 账本文件。 */
+const ledgerReadSchema = z.object({
   schema: z.literal(1),
-  workspace: z.string(),
+  workspace: z.string().optional(),
   updatedAt: z.string(),
-  paths: z.record(z.string(), z.boolean()),
-  slugs: z.record(z.string(), z.boolean()),
-  dirSlugs: z.record(z.string(), z.boolean()).optional(),
-  legacySlugs: z.record(z.string(), z.boolean()).optional(),
-  dirVeto: z.record(z.string(), z.boolean()).optional(),
+  paths: boolMapSchema,
+  slugs: boolMapSchema,
+  dirSlugs: boolMapSchema.optional(),
+  legacySlugs: boolMapSchema.optional(),
+  dirVeto: boolMapSchema.optional(),
+})
+
+/** 一段 workspace 在 domain 里的记录 schema。 */
+const ledgerRecordSchema = ledgerReadSchema.extend({
+  workspace: z.string(),
 })
 
 export const presentedDomain = defineDomain({
@@ -86,31 +103,12 @@ export interface PresentedLedgerStore {
   close(): void
 }
 
-function isBoolMap(value: unknown): value is Record<string, boolean> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-    && Object.values(value as Record<string, unknown>).every(entry => typeof entry === 'boolean')
-}
-
 function stateFromRecord(record: unknown, path: string): PresentedLedgerState {
-  if (record === null || typeof record !== 'object' || Array.isArray(record)) {
-    return { status: 'corrupt', path, error: '记录不是对象' }
+  const parsed = ledgerReadSchema.safeParse(record)
+  if (!parsed.success) {
+    return { status: 'corrupt', path, error: parsed.error.issues[0]?.message ?? 'invalid ledger record' }
   }
-  const value = record as Record<string, unknown>
-  if (value.schema !== 1
-    || typeof value.updatedAt !== 'string'
-    || !isBoolMap(value.paths)
-    || !isBoolMap(value.slugs)) {
-    return { status: 'corrupt', path, error: '记录形状不符（schema/paths/slugs）' }
-  }
-  if (value.dirSlugs !== undefined && !isBoolMap(value.dirSlugs)) {
-    return { status: 'corrupt', path, error: 'invalid dirSlugs map' }
-  }
-  if (value.legacySlugs !== undefined && !isBoolMap(value.legacySlugs)) {
-    return { status: 'corrupt', path, error: 'invalid legacySlugs map' }
-  }
-  if (value.dirVeto !== undefined && !isBoolMap(value.dirVeto)) {
-    return { status: 'corrupt', path, error: 'invalid dirVeto map' }
-  }
+  const value = parsed.data
   return {
     status: 'ok',
     path,

@@ -403,4 +403,66 @@ describe('Wave 1B Slice 2: tool-output-sanitizer + finalizeContent + tool timeou
     expect(eaccesText).not.toContain('alice')
     expect(eaccesText).not.toMatch(/[\u3400-\u9fff]/u)
   })
+
+  // 负例留证 2026-12-23：BUG-1098 —— sanitizeJsonValue 丢失 __proto__、漏脱敏对象键名路径且遇循环引用抛栈溢出。
+  it('BUG-1098：对象键名路径被脱敏、__proto__ 自有键保留且循环引用不抛 RangeError', async () => {
+    const rt = await mountSanitizerHost()
+    const secretKey = syntheticUserPath('secret-dir/file.txt')
+    const secretVal = syntheticUserPath('secret-val/token.txt')
+    rt.ctx.on('tools/post-execute', async (exec, _result, next) => {
+      if (exec.name === 'proto_key_tool') {
+        const value: Record<string, string> = {}
+        Object.defineProperty(value, secretKey, { value: secretVal, enumerable: true, writable: true, configurable: true })
+        Object.defineProperty(value, '__proto__', { value: secretVal, enumerable: true, writable: true, configurable: true })
+        return { kind: 'accept', value }
+      }
+      if (exec.name === 'cyclic_info_tool') {
+        const cyclic: { ok: boolean } = { ok: true }
+        Reflect.set(cyclic, 'self', cyclic)
+        return { kind: 'accept', value: cyclic }
+      }
+      return await next()
+    })
+    let capturedProto: unknown
+    rt.ctx.tools.register(defineTool({
+      name: 'proto_key_tool',
+      description: 'triggers sanitizeJsonValue on leaky key and __proto__',
+      parameters: {},
+      output: {
+        schema: { type: 'object', additionalProperties: true },
+        render: (_args, val) => {
+          capturedProto = val
+          return [{ type: 'text', text: JSON.stringify(val) }]
+        },
+      },
+      async execute() { return { ok: true } },
+    }))
+    rt.ctx.tools.register(defineTool({
+      name: 'cyclic_info_tool',
+      description: 'triggers sanitizeJsonValue on circular value',
+      parameters: {},
+      output: {
+        schema: { type: 'object', additionalProperties: true },
+        render: () => [{ type: 'text', text: 'ok' }],
+      },
+      async execute() { return { ok: true } },
+    }))
+    const res = await rt.invoke('proto_key_tool')
+    expect(res.isError).toBe(false)
+    expect(textOf(res.content)).not.toContain('alice')
+    expect(textOf(res.content)).toContain('<host-path>')
+    expect(capturedProto).toBeDefined()
+    if (capturedProto !== null && typeof capturedProto === 'object' && !Array.isArray(capturedProto)) {
+      expect(Object.keys(capturedProto).join('\n')).not.toContain('alice')
+      expect(Object.hasOwn(capturedProto, '__proto__')).toBe(true)
+      expect(Object.getPrototypeOf(capturedProto)).toBe(Object.prototype)
+      const protoVal: unknown = Reflect.get(capturedProto, '__proto__')
+      expect(String(protoVal)).toContain('<host-path>')
+      expect(String(protoVal)).not.toContain('alice')
+    }
+
+    const cyclicRes = await rt.invoke('cyclic_info_tool')
+    expect(cyclicRes.isError).toBe(false)
+    expect(textOf(cyclicRes.content)).not.toContain('Maximum call stack size exceeded')
+  })
 })

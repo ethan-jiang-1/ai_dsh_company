@@ -58,4 +58,10 @@ describe('titleUpdateFor', () => {
     expect(leftSession.title).toBe('DeepSeek Harness')
     expect(leftSession.role).toBeUndefined()
   })
+
+  // 负例留证 2026-12-23：BUG-1107 —— titleUpdateFor 未做 Object.hasOwn 导致 constructor/toString 命中原型方法。
+  it('BUG-1107：preset 为 constructor / toString 时不把原型函数插进标题或 role', () => {
+    expect(titleUpdateFor({ current: row(), preset: 'constructor', roleShort, titleOf })).toEqual({ title: '问候' })
+    expect(titleUpdateFor({ current: row(), preset: 'toString', roleShort, titleOf })).toEqual({ title: '问候' })
+  })
 })

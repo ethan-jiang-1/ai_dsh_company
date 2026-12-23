@@ -67,7 +67,7 @@ export function CuratedPresetSeat({
 
   if (!main) return null
 
-  const currentHostRow = state.allById[state.current]
+  const currentHostRow = Object.hasOwn(state.allById, state.current) ? state.allById[state.current] : undefined
   const currentDisplay = state.current === '' ? undefined : resolveDisplay(state.current, currentHostRow)
   const label = currentDisplay?.name ?? state.current
   const ready = state.options.length > 0 && state.current !== ''

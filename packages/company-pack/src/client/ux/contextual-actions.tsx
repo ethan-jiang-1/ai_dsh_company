@@ -98,9 +98,14 @@ export function AssistantCultivateAction({
     const parentTeam = parentId === undefined
       ? undefined
       : (projMap?.[parentId]?.values?.agentTeam ?? byId?.[parentId]?.projectionValues?.agentTeam) as {
-        readonly members?: ReadonlyArray<{ readonly id?: unknown; readonly name?: unknown }>
+        readonly members?: unknown
       } | undefined
-    const teamMemberRole = parentTeam?.members?.find(m => m.id === sessionId)?.name
+    const teamMembers = Array.isArray(parentTeam?.members) ? parentTeam.members : []
+    const matchedMember = teamMembers.find(
+      (m): m is { readonly id?: unknown; readonly name?: unknown } =>
+        m !== null && typeof m === 'object' && !Array.isArray(m) && Reflect.get(m, 'id') === sessionId,
+    )
+    const teamMemberRole = matchedMember?.name
     const parentCatalog = parentId === undefined
       ? undefined
       : (projMap?.[parentId]?.values?.subagentCatalog ?? byId?.[parentId]?.projectionValues?.subagentCatalog)

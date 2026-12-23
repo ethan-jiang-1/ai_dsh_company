@@ -426,3 +426,52 @@ describe('BUG-1032：__proto__ 否决持久化、auditRelPath lastIndexOf 与 di
     }
   })
 })
+
+// 负例留证 2026-12-23：BUG-1065 —— Zod z.record 静默剥离 __proto__ 且 mergePresented 普通对象写入丢失 __proto__。
+// 负例留证 2026-12-23：BUG-1093 —— presentedOf 正则缺少 ^ 锚点致嵌套前缀路径串染，且读 JSON 对象缺 Object.hasOwn。
+describe('BUG-1065 / BUG-1093：__proto__ 账本往返、mergePresented 安全字典与 presentedOf 锚定', () => {
+  it('BUG-1065：__proto__ 经 applyAuditToLedger → presentedDomain schema → mergePresented 往返不丢失', async () => {
+    const { applyAuditToLedger, emptyPresentedLedger, mergePresented } = await import('../../../packages/company-pack/src/host/ledger/presented-ledger.ts')
+    const domain = fakeDomain()
+    const store = await domainStoreWith({ open: async () => domain.handle })
+    const audited = applyAuditToLedger('/ws', emptyPresentedLedger(), '.dsh-company/deliverables/__proto__/final.md', false)
+    const parsed = presentedDomain.tables.ledgers.valueSchema.safeParse({ workspace: '/ws', ...audited })
+    expect(parsed.success).toBe(true)
+    if (parsed.success) {
+      expect(Object.hasOwn(parsed.data.dirVeto ?? {}, '__proto__')).toBe(true)
+      expect(parsed.data.dirVeto?.['__proto__']).toBe(false)
+    }
+    await store.write(audited)
+    const back = store.read()
+    expect(back.status).toBe('ok')
+    if (back.status === 'ok') {
+      expect(Object.hasOwn(back.ledger.dirVeto ?? {}, '__proto__')).toBe(true)
+      expect(back.ledger.dirVeto?.['__proto__']).toBe(false)
+    }
+    const merged = mergePresented(emptyPresentedLedger(), {
+      paths: ['.dsh-company/deliverables/__proto__/final.md'],
+      slugs: ['__proto__'],
+    })
+    expect(Object.hasOwn(merged.dirSlugs ?? {}, '__proto__')).toBe(true)
+    expect(Object.hasOwn(merged.slugs, '__proto__')).toBe(true)
+    const jsonRoundTrip = presentedDomain.tables.ledgers.valueSchema.safeParse(JSON.parse(JSON.stringify({ workspace: '/ws', ...audited })))
+    expect(jsonRoundTrip.success).toBe(true)
+    if (jsonRoundTrip.success) {
+      expect(Object.hasOwn(jsonRoundTrip.data.dirVeto ?? {}, '__proto__')).toBe(true)
+      expect(jsonRoundTrip.data.dirVeto?.['__proto__']).toBe(false)
+    }
+  })
+
+  it('BUG-1093：presentedOf 拒绝带前缀的嵌套路径且不命中 Object.prototype 键', async () => {
+    const { applyAuditToLedger, emptyPresentedLedger, presentedOf } = await import('../../../packages/company-pack/src/host/ledger/presented-ledger.ts')
+    const lTrue = applyAuditToLedger('/ws', emptyPresentedLedger(), '.dsh-company/deliverables/real-deal/final.md', true)
+    expect(presentedOf(lTrue, 'foo/bar/.dsh-company/deliverables/real-deal/final.md', 'real-deal')).toBeNull()
+    const protoLedger = {
+      ...emptyPresentedLedger(),
+      paths: Object.assign(Object.create({ 'toString': true }), {}) as Record<string, boolean>,
+      dirVeto: Object.assign(Object.create({ 'constructor': false }), {}) as Record<string, boolean>,
+    }
+    expect(presentedOf(protoLedger, 'toString', 'toString')).toBeNull()
+    expect(presentedOf(protoLedger, '.dsh-company/deliverables/constructor/final.md', 'constructor')).toBeNull()
+  })
+})

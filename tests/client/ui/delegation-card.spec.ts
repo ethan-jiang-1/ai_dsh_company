@@ -81,6 +81,12 @@ describe('委派工具卡（R3 keyless：纯函数视图模型）', () => {
     expect(delegationCardModel('vp_marketing', running(BRIEF)).roleId).toBeNull()
   })
 
+  // 负例留证 2026-12-23：BUG-1107 —— DELEGATION_TOOL_ROLES 动态下标命中 Object.prototype 键（constructor/toString）。
+  it('BUG-1107：constructor / toString 等原型键不命中 DELEGATION_TOOL_ROLES', () => {
+    expect(delegationCardModel('constructor', running(BRIEF)).roleId).toBeNull()
+    expect(delegationCardModel('toString', running(BRIEF)).roleId).toBeNull()
+  })
+
   it('静态渲染出可断言的公司语义（data-tool / data-state / 汇报对象 / 状态文案）', () => {
     const html = renderToStaticMarkup(createElement(DelegationCard, {
       toolName: 'vp_eng',

@@ -28,7 +28,7 @@ export interface TitleUpdateInput {
 /** 返回要写入的 title / role；字段缺席 = 调用方不写/删除。 */
 export function titleUpdateFor(input: TitleUpdateInput): { readonly title?: string; readonly role?: string } {
   const preset = input.preset
-  const short = preset === null ? undefined : input.roleShort[preset]
+  const short = preset !== null && Object.hasOwn(input.roleShort, preset) ? input.roleShort[preset] : undefined
   const rawTitle = input.current === undefined ? undefined : input.titleOf(input.current)
   const roleEntry = preset !== null && short !== undefined ? { role: preset } : {}
   const formatted = rawTitle !== undefined && rawTitle !== ''

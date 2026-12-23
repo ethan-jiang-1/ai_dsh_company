@@ -222,3 +222,24 @@ describe('BUG-668：subagentchat 标题修法不得接管 kind（否则 body 座
     }
   })
 })
+
+// 负例留证 2026-12-23：BUG-1109 —— subagentChatTitleFromSnapshot 忽略 ?parent= 查询参数、跨父抢先匹配且跳过冷父会话 catalog。
+describe('BUG-1109：subagentChatTitleFromSnapshot 尊重 ?parent= 与冷父会话 catalog', () => {
+  it('BUG-1109：多父会话重名 childId 时优先匹配 ?parent= 且支持冷 byId[parent].projectionValues.subagentCatalog', () => {
+    const addr = 'dsh-resource://subagentchat/session/agent-1?parent=p2&mode=continuable'
+    const multiParent = {
+      getSnapshot: () => ({
+        byId: {
+          p2: { projectionValues: { subagentCatalog: [{ id: 'agent-1', label: 'P2 Cold Label' }] } },
+        },
+        projectionsBySession: {
+          p1: { values: { subagentCatalog: [{ id: 'agent-1', label: 'P1 Wrong Label' }] } },
+        },
+      }),
+    }
+    expect(subagentChatTitle(addr, multiParent, defaultCompanyT)).toBe('P2 Cold Label')
+
+    const protoAddr = 'dsh-resource://subagentchat/session/constructor?parent=toString&mode=continuable'
+    expect(subagentChatTitle(protoAddr, multiParent, defaultCompanyT)).toBe('成员对话')
+  })
+})

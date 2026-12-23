@@ -66,6 +66,9 @@ describe('表达层取用', () => {
     expect(delegationRoleText('vp_eng', t)).toBe('VP-Eng · 研发')
     expect(delegationRoleText('vp_eng', tEn)).toBe('VP-Eng · Engineering')
     expect(delegationRoleText('vp_marketing', t)).toBe('vp_marketing')
+    // 负例留证 2026-12-23：BUG-1107 —— delegationRoleText 对 constructor/toString 原型键未做 Object.hasOwn。
+    expect(delegationRoleText('constructor', t)).toBe('constructor')
+    expect(delegationRoleText('toString', t)).toBe('toString')
   })
 
   it('roleCopyOf 未知角色返回 undefined（不抛）', () => {

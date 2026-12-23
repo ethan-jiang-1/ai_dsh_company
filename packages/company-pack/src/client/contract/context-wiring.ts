@@ -71,7 +71,7 @@ export function makeContextWiring(
       try {
         if (context.kind === 'session') {
           const state = scoped.sessions.list.getSnapshot()
-          const exists = state.byId[context.ref as SessionId] !== undefined
+          const exists = Object.hasOwn(state.byId, context.ref)
             || (context.parentSessionId !== undefined
               && scoped.sessions.subagentAddress(context.ref as SessionId) !== undefined)
           if (!exists) return { ok: false, problem: copy.contextOpenSessionMissing }

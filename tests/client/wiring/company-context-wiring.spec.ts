@@ -166,6 +166,21 @@ describe('makeContextWiring / contextSources', () => {
     expect(result.ok).toBe(false)
     expect((result as { readonly problem?: string }).problem).toBeTruthy()
   })
+
+  // 负例留证 2026-12-23：BUG-1107 —— openContext 对 state.byId[context.ref] 未做 Object.hasOwn，constructor/toString 误判会话存在。
+  it('BUG-1107：openContext 拒绝 constructor / toString 原型键而不调 openSession', async () => {
+    const openSession = vi.fn()
+    const scoped = makeScoped({
+      sessions: { list: { getSnapshot: () => ({ byId: {} }) }, subagentAddress: vi.fn() },
+      uiWorkspace: { openSession },
+    })
+    const wiring = wiringFor(scoped)
+    const res = await wiring.openContext('session-1', { kind: 'session', ref: 'constructor' })
+    expect(res.ok).toBe(false)
+    const resToString = await wiring.openContext('session-1', { kind: 'session', ref: 'toString' })
+    expect(resToString.ok).toBe(false)
+    expect(openSession).not.toHaveBeenCalled()
+  })
 })
 
 describe('sidebar-right-guard / openOnSessionSurface & trackReturnToMain', () => {

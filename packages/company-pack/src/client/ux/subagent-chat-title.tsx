@@ -47,7 +47,7 @@ type SessionsSnapshotState = Pick<DelegationSessionStoreLike, 'byId' | 'projecti
 
 /** 结构读：对象取值（非对象/缺键一律 undefined），避免 `Record<string, unknown>` 与转型。 */
 const field = (value: unknown, key: string): unknown =>
-  (typeof value === 'object' && value !== null ? Reflect.get(value, key) : undefined)
+  (typeof value === 'object' && value !== null && Object.hasOwn(value, key) ? Reflect.get(value, key) : undefined)
 
 /** 对象键列表（非对象 = 空）。 */
 const keysOf = (value: unknown): string[] =>
@@ -70,25 +70,48 @@ export function subagentChatChildId(address: string): SessionId | undefined {
   }
 }
 
-/** 子代理对话页签应显示的标题（三级回退 + 中性词）；`snapshot` = 会话列表 store 快照。 */
+function subagentChatParentId(address: string): string | undefined {
+  if (!address.startsWith(SUBAGENT_CHAT_PREFIX)) return undefined
+  const queryStart = address.indexOf('?')
+  if (queryStart === -1) return undefined
+  const rawQuery = address.slice(queryStart + 1).split('#', 1)[0] ?? ''
+  return nonEmpty(new URLSearchParams(rawQuery).get('parent'))
+}
+
+function catalogLabelFor(catalog: unknown, childId: SessionId): string | undefined {
+  if (!Array.isArray(catalog)) return undefined
+  for (const entry of catalog) {
+    const entryId = field(entry, 'id')
+    if (typeof entryId !== 'string' && typeof entryId !== 'number') continue
+    if (String(entryId) !== String(childId)) continue
+    const label = nonEmpty(field(entry, 'label'))
+    if (label !== undefined) return label
+  }
+  return undefined
+}
+
+/** 子代理对话页签应显示的标题（四级回退 + 中性词）；`snapshot` = 会话列表 store 快照。 */
 export function subagentChatTitleFromSnapshot(address: string, snapshot: unknown, t: CompanyT): string {
   const childId = subagentChatChildId(address)
   const fallback = t('subagentChat.untitled')
   if (childId === undefined) return fallback
-  const row = field(field(snapshot, 'byId'), String(childId))
+  const byId = field(snapshot, 'byId')
+  const row = field(byId, String(childId))
   const own = nonEmpty(field(field(row, 'projectionValues'), 'subagent') === undefined
     ? undefined
     : field(field(field(row, 'projectionValues'), 'subagent'), 'label'))
   if (own !== undefined) return own
   const parents = field(snapshot, 'projectionsBySession')
-  for (const parentKey of keysOf(parents)) {
-    const catalog = field(field(field(parents, parentKey), 'values'), 'subagentCatalog')
-    if (!Array.isArray(catalog)) continue
-    for (const entry of catalog) {
-      const entryId = field(entry, 'id')
-      if (typeof entryId !== 'string' && typeof entryId !== 'number') continue
-      if (String(entryId) !== String(childId)) continue
-      const label = nonEmpty(field(entry, 'label'))
+  // BUG-1109：显式 ?parent= 时只查指定父会话（热 projectionsBySession → 冷 byId[parent].projectionValues），防跨父抢先命中。
+  const parentId = subagentChatParentId(address)
+  if (parentId !== undefined) {
+    const hotLabel = catalogLabelFor(field(field(field(parents, parentId), 'values'), 'subagentCatalog'), childId)
+    if (hotLabel !== undefined) return hotLabel
+    const coldLabel = catalogLabelFor(field(field(field(byId, parentId), 'projectionValues'), 'subagentCatalog'), childId)
+    if (coldLabel !== undefined) return coldLabel
+  } else {
+    for (const parentKey of keysOf(parents)) {
+      const label = catalogLabelFor(field(field(field(parents, parentKey), 'values'), 'subagentCatalog'), childId)
       if (label !== undefined) return label
     }
   }

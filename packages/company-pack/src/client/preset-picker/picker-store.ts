@@ -81,7 +81,7 @@ export function filterCuratedOptions(
     for (const id of ids) {
       if (seen.has(id)) continue
       seen.add(id)
-      const row = allById[id]
+      const row = Object.hasOwn(allById, id) ? allById[id] : undefined
       if (!row || row.broken !== undefined) continue
       const override = config.displayOverrides?.[id]
       const name = override?.name ?? row.name
@@ -227,7 +227,7 @@ export class CuratedPresetSeatController {
 
     const refuse = (reason: string): CuratedPresetApplyOutcome => {
       const snapshot = this.store.getSnapshot()
-      const preset = snapshot.allById[stagedId]
+      const preset = (Object.hasOwn(snapshot.allById, stagedId) ? snapshot.allById[stagedId] : undefined)
         ?? snapshot.options.find(option => option.id === stagedId)
         ?? { id: stagedId }
       this.set({

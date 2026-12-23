@@ -29,7 +29,7 @@ export function roleText(role: string, field: RoleField, t: CompanyT, fallback?:
 
 /** 委派工具名 → 表达层委派描述（未知工具回退工具名）。 */
 export function delegationRoleText(toolName: string, t: CompanyT): string {
-  const role = DELEGATION_TOOL_ROLES[toolName]
+  const role = Object.hasOwn(DELEGATION_TOOL_ROLES, toolName) ? DELEGATION_TOOL_ROLES[toolName] : undefined
   return role === undefined ? toolName : roleText(role, 'delegation', t)
 }
 

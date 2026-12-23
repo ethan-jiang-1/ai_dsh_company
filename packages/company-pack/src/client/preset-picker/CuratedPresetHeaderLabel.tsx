@@ -48,7 +48,8 @@ export function CuratedPresetHeaderLabel({
 
   if (preset === undefined) return null
 
-  const display = resolveDisplay(preset, allById()[preset])
+  const all = allById()
+  const display = resolveDisplay(preset, Object.hasOwn(all, preset) ? all[preset] : undefined)
   return (
     <span
       className={cx(s['wk-preset-header-label'])}

@@ -96,7 +96,9 @@ interface JsonSanitizeResult {
   readonly value: JsonValue
 }
 
-function sanitizeJsonValue(value: JsonValue): JsonSanitizeResult {
+const MAX_JSON_SANITIZE_DEPTH = 32
+
+function sanitizeJsonValue(value: JsonValue, depth = 0, seen: WeakSet<object> = new WeakSet()): JsonSanitizeResult {
   if (typeof value === 'string') {
     const next = sanitizeHostPath(value)
     return next === value ? { changed: false, value } : { changed: true, value: next }
@@ -104,24 +106,38 @@ function sanitizeJsonValue(value: JsonValue): JsonSanitizeResult {
   if (value === null || typeof value !== 'object') {
     return { changed: false, value }
   }
-  if (Array.isArray(value)) {
-    const nextArr: JsonValue[] = []
-    let changed = false
-    for (const item of value) {
-      const res = sanitizeJsonValue(item)
-      if (res.changed) changed = true
-      nextArr.push(res.value)
+  // BUG-1098：深度封顶 + WeakSet 环检测，防栈溢出与原对象未脱敏回边泄露；键名脱敏并用 defineProperty 保留 '__proto__'。
+  if (seen.has(value)) {
+    return { changed: true, value: '[circular]' }
+  }
+  if (depth >= MAX_JSON_SANITIZE_DEPTH) {
+    return { changed: true, value: '[truncated]' }
+  }
+  seen.add(value)
+  try {
+    if (Array.isArray(value)) {
+      const nextArr: JsonValue[] = []
+      let changed = false
+      for (const item of value) {
+        const res = sanitizeJsonValue(item, depth + 1, seen)
+        if (res.changed) changed = true
+        nextArr.push(res.value)
+      }
+      return changed ? { changed: true, value: nextArr } : { changed: false, value }
     }
-    return changed ? { changed: true, value: nextArr } : { changed: false, value }
+    let changed = false
+    const out: Record<string, JsonValue> = {}
+    for (const [key, entry] of Object.entries(value)) {
+      const nextKey = sanitizeHostPath(key)
+      if (nextKey !== key) changed = true
+      const res = sanitizeJsonValue(entry, depth + 1, seen)
+      if (res.changed) changed = true
+      Object.defineProperty(out, nextKey, { value: res.value, enumerable: true, writable: true, configurable: true })
+    }
+    return changed ? { changed: true, value: out } : { changed: false, value }
+  } finally {
+    seen.delete(value)
   }
-  let changed = false
-  const out: Record<string, JsonValue> = {}
-  for (const [key, entry] of Object.entries(value)) {
-    const res = sanitizeJsonValue(entry)
-    if (res.changed) changed = true
-    out[key] = res.value
-  }
-  return changed ? { changed: true, value: out } : { changed: false, value }
 }
 
 function mergeSanitizedContexts(

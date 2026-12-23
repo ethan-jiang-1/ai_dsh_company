@@ -515,4 +515,27 @@ describe('BUG-863：side/fork 内联培养目标是自身', () => {
       messageId: 'msg-fork-1',
     })
   })
+
+  // 负例留证 2026-12-23：BUG-1108 —— AssistantCultivateAction 对 agentTeam.members 缺 Array/isRecord 守卫，[null] 或 {} 抛 TypeError。
+  it('BUG-1108：agentTeam.members 为 [null] 或 {} 时不崩溃', () => {
+    for (const members of [[null, 'bad'], {}]) {
+      const useMalformed = <S>(sel: (v: {
+        byId: Record<string, unknown>
+        projectionsBySession: Record<string, { values: Record<string, unknown> } | undefined>
+      }) => S) => sel({
+        byId: {
+          'root-ceo': { id: 'root-ceo', projectionValues: { agentTeam: { members } } },
+          'sub-1': { id: 'sub-1', origin: 'subagent', parentId: 'root-ceo', projectionValues: {} },
+        },
+        projectionsBySession: {},
+      })
+      expect(() => mountDom(createElement(AssistantCultivateAction, {
+        sessionId: 'sub-1',
+        useSessions: useMalformed,
+        messageId: 'msg-1108',
+        t: makeT(zh),
+        openCultivation: vi.fn(),
+      } as ComponentProps<typeof AssistantCultivateAction>))).not.toThrow()
+    }
+  })
 })

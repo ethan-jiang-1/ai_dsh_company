@@ -170,8 +170,13 @@ export function TasksAction({ sessionId, leadOf, openTasks, useSessions, t = def
   // 活动任务计数：直接读 Lead 的 `agentTeam` 投影（live 优先，缺席回退 `byId[lead].projectionValues`，零多余对象分配）。
   const lead = leadOf(sessionId)
   const team = useSessions(state => teamViewFromSessions(state, lead))
-  const live = safeTypedArray(team?.tasks)
-    .filter(task => task.status !== 'completed' && task.status !== 'deleted').length
+  const rawTasks: readonly unknown[] = safeTypedArray(team?.tasks)
+  const live = rawTasks
+    .filter((task) => {
+      if (task === null || typeof task !== 'object' || Array.isArray(task)) return false
+      const status: unknown = Reflect.get(task, 'status')
+      return status !== 'completed' && status !== 'deleted'
+    }).length
 
   return (
     <Button

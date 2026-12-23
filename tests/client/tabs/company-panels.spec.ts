@@ -473,6 +473,22 @@ describe('TasksTableView & TasksAction（BUG-027 / BUG-277/278 / BUG-401 / en i1
       useSessions: (sel: (s: { projectionsBySession: Record<string, { values: { agentTeam: unknown } }> }) => unknown) =>
         sel({ projectionsBySession: { s1: { values: { agentTeam: { tasks: null } } } } }),
     } as never))).not.toContain('(')
+    // 负例留证 2026-12-23：BUG-1108 —— TasksAction 遍历 team.tasks 未过滤 null/非对象条目。
+    type TasksActionProps = Parameters<typeof TasksAction>[0]
+    type TasksState = Parameters<Parameters<TasksActionProps['useSessions']>[0]>[0]
+    const malformedState: TasksState = {
+      ids: [],
+      byId: {},
+      phase: 'ready',
+      projectionsBySession: { s1: { values: { agentTeam: { tasks: [null, 'bad', { status: 'pending' }] } } } } as TasksState['projectionsBySession'],
+    }
+    const malformedProps: Pick<TasksActionProps, 'sessionId' | 'leadOf' | 'openTasks' | 'useSessions'> = {
+      sessionId: 's1' as TasksActionProps['sessionId'],
+      leadOf: id => id,
+      openTasks: () => {},
+      useSessions: selector => selector(malformedState),
+    }
+    expect(renderToStaticMarkup(createElement(TasksAction, malformedProps as TasksActionProps))).toContain('(1)')
     const locTable = renderToStaticMarkup(createElement(TasksTableView, {
       view: {
         members: [],

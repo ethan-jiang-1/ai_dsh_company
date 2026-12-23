@@ -81,7 +81,7 @@ export function delegationCardModel(toolName: string, block: ToolCallViewProps['
   const argsRaw = (call !== null && 'argsRaw' in call ? call.argsRaw : undefined) ?? ''
   const durationMs = durationMsOf(block)
   return {
-    roleId: DELEGATION_TOOL_ROLES[toolName] ?? null,
+    roleId: (Object.hasOwn(DELEGATION_TOOL_ROLES, toolName) ? DELEGATION_TOOL_ROLES[toolName] : undefined) ?? null,
     state: delegationStateOf(block),
     brief: parseBrief(argsRaw),
     output: resultTextOf(block),

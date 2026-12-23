@@ -95,41 +95,61 @@ export function writePresentedLedger(companyHome: string, ledger: PresentedLedge
   writeCompanyAtomic(companyHome, RUN_BUNDLE_PATHS.presented, `${JSON.stringify(ledger, null, 2)}\n`)
 }
 
+/** Copy own enumerable boolean entries into a null-prototype dictionary (preserves `'__proto__'`). */
+export function cloneOwnBoolMap(base: Readonly<Record<string, boolean>> | undefined): Record<string, boolean> {
+  const next = Object.create(null) as Record<string, boolean>
+  if (base !== undefined) {
+    for (const [k, v] of Object.entries(base)) {
+      Object.defineProperty(next, k, { value: v, enumerable: true, writable: true, configurable: true })
+    }
+  }
+  return next
+}
+
+function ownBool(map: Readonly<Record<string, boolean>> | undefined, key: string): boolean | undefined {
+  return map !== undefined && Object.hasOwn(map, key) ? map[key] : undefined
+}
+
+function defineOwnBool(target: Record<string, boolean>, key: string, value: boolean): void {
+  Object.defineProperty(target, key, { value, enumerable: true, writable: true, configurable: true })
+}
+
 /** 合并一次观测（只把 true 写进账本；present 事件是“已声明”，不是 false）。 */
 export function mergePresented(
   ledger: PresentedLedger,
   observation: PresentedObservation,
   now: Date = new Date(),
 ): PresentedLedger {
-  const paths: Record<string, boolean> = { ...ledger.paths }
-  const slugs: Record<string, boolean> = { ...ledger.slugs }
-  let dirSlugs: Record<string, boolean> | undefined = ledger.dirSlugs === undefined ? undefined : { ...ledger.dirSlugs }
+  // BUG-1065：使用 null 原型安全字典 + defineProperty，防止 '__proto__' 键静默丢失。
+  const paths = cloneOwnBoolMap(ledger.paths)
+  const slugs = cloneOwnBoolMap(ledger.slugs)
+  let dirSlugs: Record<string, boolean> | undefined = ledger.dirSlugs === undefined ? undefined : cloneOwnBoolMap(ledger.dirSlugs)
   // BUG-996：旧账本（无 dirSlugs）首次升级为 dirSlugs 时保存既有 slugs，防止历史归档延续丢 true。
-  let legacySlugs: Record<string, boolean> | undefined = ledger.legacySlugs === undefined ? undefined : { ...ledger.legacySlugs }
+  let legacySlugs: Record<string, boolean> | undefined = ledger.legacySlugs === undefined ? undefined : cloneOwnBoolMap(ledger.legacySlugs)
   let changed = false
   for (const value of observation.paths ?? []) {
     const rel = normalizeRel(value)
     if (rel === '') continue
     // BUG-704：`paths[rel] = false` 是操作员 `/deliverables audit ... false` 的否决，模型 present
     // 不得把它翻回 true；只有人再跑 audit true 才开。（历史 true 仍保持幂等。）
-    if (paths[rel] === undefined) { paths[rel] = true; changed = true }
+    if (ownBool(paths, rel) === undefined) { defineOwnBool(paths, rel, true); changed = true }
     // BUG-801：只按完整目录名延续（避免 2026-01-01-deal 诱饵点亮 2026-12-20-deal），且 archive 路径不反向点亮 live。
     // BUG-996：已被否决（paths[rel] === false）的目录绝不写 dirSlugs[dirName] = true。
     const match = /^\.dsh-company\/deliverables\/([^/]+)\/final\.md$/.exec(rel)
     const dirName = match?.[1] ?? ''
-    if (dirName !== '' && paths[rel]) {
+    if (dirName !== '' && ownBool(paths, rel) === true) {
       if (dirSlugs === undefined) {
         if (legacySlugs === undefined && Object.keys(ledger.slugs).length > 0) {
-          legacySlugs = { ...ledger.slugs }
+          legacySlugs = cloneOwnBoolMap(ledger.slugs)
         }
-        dirSlugs = {}
+        dirSlugs = cloneOwnBoolMap(undefined)
       }
-      if (dirSlugs[dirName] !== true) { dirSlugs[dirName] = true; changed = true }
+      if (ownBool(dirSlugs, dirName) !== true) { defineOwnBool(dirSlugs, dirName, true); changed = true }
     }
   }
   for (const value of observation.slugs ?? []) {
     if (value === '') continue
-    if (slugs[value] !== true) { slugs[value] = true; changed = true }
+    if (ownBool(slugs, value) !== true) { defineOwnBool(slugs, value, true); changed = true }
   }
   if (!changed) return ledger
   return {
@@ -202,11 +222,12 @@ export function ensurePresentedLedger(companyHome: string, now: Date = new Date(
  */
 export function presentedOf(ledger: PresentedLedger, path: string, _slug: string): boolean | null {
   const norm = normalizeRel(path)
-  const byPath = ledger.paths[norm]
+  // BUG-1093：全部字典读取走 Object.hasOwn 且 dirMatch 锚定到 ^，防前缀嵌套路径串染与原型键误命中。
+  const byPath = ownBool(ledger.paths, norm)
   // 目录名在归档迁移中稳定：人工否决随目录延续，但不污染同 slug 的新成品（BUG-383）。
-  const dirMatch = /\.dsh-company\/deliverables(?:-archive)?\/([^/]+)\/final\.md$/.exec(norm)
+  const dirMatch = /^\.dsh-company\/deliverables(?:-archive)?\/([^/]+)\/final\.md$/.exec(norm)
   const dirKey = dirMatch?.[1] ?? ''
-  const veto = dirKey === '' ? undefined : ledger.dirVeto?.[dirKey]
+  const veto = dirKey === '' ? undefined : ownBool(ledger.dirVeto, dirKey)
   if (byPath === true) {
     // BUG-897 / BUG-996：archive 的显式 audit true 优先于共享 dirVeto，且保留 dirVeto 保护 live 不被反转（BUG-887）。
     if (norm.startsWith(`${RUN_BUNDLE_PATHS.archive}/`)) return true
@@ -216,7 +237,7 @@ export function presentedOf(ledger: PresentedLedger, path: string, _slug: string
   if (veto === false) return false
   // 归档路径回查同名目录 live 路径的显式结论；绝不反向由 archive 点亮 live（BUG-801）。
   if (dirKey !== '' && norm.startsWith(`${RUN_BUNDLE_PATHS.archive}/`)) {
-    const liveByPath = ledger.paths[`${RUN_BUNDLE_PATHS.deliverables}/${dirKey}/final.md`]
+    const liveByPath = ownBool(ledger.paths, `${RUN_BUNDLE_PATHS.deliverables}/${dirKey}/final.md`)
     if (liveByPath === true) return true
     if (liveByPath === false) return false
   }
@@ -224,13 +245,13 @@ export function presentedOf(ledger: PresentedLedger, path: string, _slug: string
   if (dirMatch === null) return null
   if (ledger.dirSlugs === undefined) {
     const dirSlug = slugFromDirName(dirKey)
-    return dirSlug !== '' && ledger.slugs[dirSlug] === true ? true : null
+    return dirSlug !== '' && ownBool(ledger.slugs, dirSlug) === true ? true : null
   }
-  if (ledger.dirSlugs[dirKey] === true) return true
+  if (ownBool(ledger.dirSlugs, dirKey) === true) return true
   // BUG-996：旧账本首次迁移时保留的 legacySlugs 仅用于历史归档延续背书，绝不反向点亮活交付物（BUG-801）。
   if (ledger.legacySlugs !== undefined && norm.startsWith(`${RUN_BUNDLE_PATHS.archive}/`)) {
     const dirSlug = slugFromDirName(dirKey)
-    if (dirSlug !== '' && ledger.legacySlugs[dirSlug] === true) return true
+    if (dirSlug !== '' && ownBool(ledger.legacySlugs, dirSlug) === true) return true
   }
   return null
 }
@@ -346,13 +367,8 @@ export function auditTargetProblem(
 }
 
 function setOwnDictFlag(base: Readonly<Record<string, boolean>> | undefined, key: string, value: boolean): Record<string, boolean> {
-  const next = Object.create(null) as Record<string, boolean>
-  if (base !== undefined) {
-    for (const [k, v] of Object.entries(base)) {
-      Object.defineProperty(next, k, { value: v, enumerable: true, writable: true, configurable: true })
-    }
-  }
-  Object.defineProperty(next, key, { value, enumerable: true, writable: true, configurable: true })
+  const next = cloneOwnBoolMap(base)
+  defineOwnBool(next, key, value)
   return next
 }
 
