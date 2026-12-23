@@ -682,4 +682,27 @@ describe('PresencePanel & BudgetPanel i18n（含 BUG-336 / BUG-354）', () => {
       dagHost.remove()
     }
   })
+
+  it('DagPanel 对含环依赖边不死循环，且无任务节点时渲染空态提示', async () => {
+    const { layoutDag } = await import('../../../packages/company-pack/src/lib/presence/dag.ts')
+    const cyclic = layoutDag([
+      { id: 't-a', subject: 'A', status: 'pending', blockedBy: ['t-b'], ownerName: 'cfo', description: '', ready: false, revision: 1, revisionGap: false, statusGap: false },
+      { id: 't-b', subject: 'B', status: 'pending', blockedBy: ['t-a'], ownerName: 'cmo', description: '', ready: false, revision: 1, revisionGap: false, statusGap: false },
+    ])
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    try {
+      await act(async () => { root.render(createElement(DagPanel, { layout: cyclic })) })
+      const node = host.querySelector('g[data-task-id="t-a"]') as SVGGElement | null
+      expect(node).not.toBeNull()
+      await act(async () => { node!.dispatchEvent(new MouseEvent('click', { bubbles: true })) })
+      expect(host.querySelector('g[data-task-id="t-b"]')).not.toBeNull()
+      const emptyHtml = renderToStaticMarkup(createElement(DagPanel, { layout: layoutDag([]) }))
+      expect(emptyHtml).toContain(zh['dag.empty'])
+    } finally {
+      await act(async () => { root.unmount() })
+      host.remove()
+    }
+  })
 })

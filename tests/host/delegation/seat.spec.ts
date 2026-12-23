@@ -155,5 +155,22 @@ describe('BUG-984：side/subagent origin 不得升为公司 lead', () => {
     const teammate = { ctx, session: { header: { origin: 'subagent', parentSession: 'root-1' } } }
     expect(delegationSeatOf(teammate, 'cfo').teamRole).toBe('teammate')
     expect(delegationSeatOf(teammate, 'cfo').teamCollaborate).toBe(true)
+
+    // rootOf returning undefined -> teamRole=undefined
+    const undefRootCtx = new Context()
+    undefRootCtx.provide('agentTeams', { isEnabled: () => true } as Parameters<typeof undefRootCtx.provide>[1])
+    ;(Reflect.get(undefRootCtx, 'provide') as (k: string, v: unknown) => void).call(undefRootCtx, 'subagents', { rootOf: () => undefined })
+    expect(delegationSeatOf({ ctx: undefRootCtx, session: { header: { parentSession: 'root-1' } } }, 'cfo').teamRole).toBeUndefined()
+
+    // rootOf throwing -> falls back to header.parentSession (undefined => lead, defined => teammate)
+    const throwRootCtx = new Context()
+    throwRootCtx.provide('agentTeams', { isEnabled: () => true } as Parameters<typeof throwRootCtx.provide>[1])
+    ;(Reflect.get(throwRootCtx, 'provide') as (k: string, v: unknown) => void).call(throwRootCtx, 'subagents', { rootOf: () => { throw new Error('root err') } })
+    expect(delegationSeatOf({ ctx: throwRootCtx, session: { header: {} } }, 'ceo').teamRole).toBe('lead')
+    expect(delegationSeatOf({ ctx: throwRootCtx, session: { header: { parentSession: 'root-1' } } }, 'cfo').teamRole).toBe('teammate')
+
+    // delegationDepthOf accepts numeric string candidate and ignores invalid values
+    const depthSeat = delegationSeatOf({ ctx: new Context(), session: { header: { delegationDepth: '2' } }, options: { subagentDepth: -1 } }, 'vp-eng')
+    expect(depthSeat.depth).toBe(2)
   })
 })

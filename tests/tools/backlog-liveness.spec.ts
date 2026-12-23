@@ -912,4 +912,19 @@ describe('backlog institution, migrated headers and recursive membership', () =>
     expect(out).not.toContain('BUG-2016-batch-raw-b.md')
     expect(out).not.toContain('2026-12-24-ok.md')
   })
+
+  it('覆盖 backlogGcPressureWarnings (settled_issues 超水位) 与非封闭去向 / 非法日期 / 多行续行边界', async () => {
+    const { backlogGcPressureWarnings } = await import('../../checks/lib/backlog-liveness.ts')
+    const { tmpdir } = await import('node:os')
+    const root = mkdtempSync(join(tmpdir(), 'bl-edges-'))
+    try {
+      mkdirSync(join(root, '_archive/settled_issues'), { recursive: true })
+      writeFileSync(join(root, '_archive/settled_issues/2026-12-24-a.md'), 'x')
+      writeFileSync(join(root, '_archive/settled_issues/2026-12-24-b.md'), 'x')
+      const warns = backlogGcPressureWarnings(root, 1)
+      expect(warns.some(w => w.includes('settled_issues'))).toBe(true)
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
 })

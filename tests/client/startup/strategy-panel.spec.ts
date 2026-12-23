@@ -365,6 +365,37 @@ describe('策略 wiki 输入：受控、切会话清理与并发护栏（BUG-301
     expect(save).toHaveBeenNthCalledWith(2, 'session-1', 'wiki', 'new-wiki-2')
   })
 
+  it('StrategyPanel 在保存抛错且并发点击时保护 inFlightRef 并展示错误消息', async () => {
+    const store = createStartupStore({
+      loaded: true,
+      settings: { ...EMPTY_STARTUP_SETTINGS, wiki: 'old-wiki' },
+      options: { productTypes: ['b2b'], deliveryModes: ['productized'], wikiTemplate: '', wikiCheck: { ok: true, value: null, problem: null, location: null, checkedAt: null } },
+      optionsProblem: null,
+      settingsProblem: null,
+    })
+    let rejectSave: ((err: Error) => void) | undefined
+    const save = vi.fn(() => new Promise<{ ok: boolean }>((_resolve, reject) => {
+      rejectSave = reject
+    }))
+    const host = await mountWith(store, save)
+    const clearBtn = [...host.querySelectorAll('button')].find(b => b.textContent?.trim() === zh['strategy.auto'])
+    await act(async () => {
+      clearBtn?.dispatchEvent(new Event('pointerup', { bubbles: true }))
+      clearBtn?.dispatchEvent(new Event('pointercancel', { bubbles: true }))
+    })
+    const input = wikiInput(host)
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, '/err/wiki')
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    await act(async () => { input.dispatchEvent(new FocusEvent('focusout', { bubbles: true })) })
+    // Concurrent click while save is in flight is ignored by inFlightRef
+    await act(async () => { clearBtn?.click() })
+    expect(save).toHaveBeenCalledTimes(1)
+    await act(async () => { rejectSave?.(new Error('wiki save boom')) })
+    expect(host.textContent).toContain('wiki save boom')
+  })
+
   it('formatCheckedAt、wiki Escape/Enter 键盘流与 Menu 展开切换', async () => {
     expect(formatCheckedAt('not-a-date')).toBe('not-a-date')
 

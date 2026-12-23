@@ -258,4 +258,77 @@ describe('exports 子路径软链隔离（BUG-1029）', () => {
       cleanup()
     }
   })
+
+  it('覆盖 methodsSource 非目录/权限报错、swapDirWithBackup ENOENT 首次创建、missing 账本沿用旧快照与 oldLedgerProblem', () => {
+    const { home, ws, cleanup } = make()
+    const tmp = mkdtempSync(join(tmpdir(), 'gov-edge-'))
+    try {
+      // 1. methodsSource is a regular file (not dir) -> skipped with warning
+      rmSync(join(home, 'company/methods'), { recursive: true, force: true })
+      writeFileSync(join(home, 'company/methods'), 'not-a-dir')
+      const ok = { kind: 'domain' as const, read: (): PresentedLedgerState => ({ status: 'ok', path: 'x', ledger: LEDGER }) }
+      const r1 = exportGovernance({ dshHome: home, workspace: ws, ledger: ok })
+      expect(r1.methods).toBe(false)
+      expect(r1.ledger).toBe(true)
+
+      // 2. missing ledger carries over old ledger.json snapshot and warns
+      const missingLedger = { kind: 'domain' as const, read: (): PresentedLedgerState => ({ status: 'missing', path: 'x' }) }
+      const r2 = exportGovernance({ dshHome: home, workspace: ws, ledger: missingLedger })
+      expect(r2.ledger).toBe(true)
+      expect(r2.warnings.some(w => w.includes('missing'))).toBe(true)
+
+      // 3. methodsSource parent is a file -> lstatEntry(propagateErrors) throws ENOTDIR -> warning
+      rmSync(join(home, 'company/methods'), { force: true })
+      rmSync(join(home, 'company'), { recursive: true, force: true })
+      writeFileSync(join(home, 'company'), 'file-not-dir')
+      const r3 = exportGovernance({ dshHome: home, workspace: ws, ledger: ok })
+      expect(r3.methods).toBe(false)
+      expect(r3.warnings.some(w => w.includes('unreadable'))).toBe(true)
+
+      // 4. swapDirWithBackup throws on non-ENOENT rename error (target parent is a file)
+      const blocker = join(tmp, 'blocker')
+      const staging = join(tmp, 'staging')
+      writeFileSync(blocker, 'x')
+      mkdirSync(staging, { recursive: true })
+      expect(() => { swapDirWithBackup(staging, join(blocker, 'exports')) }).toThrow()
+
+      // 5. readLedgerExport on corrupt ledger.json returns undefined
+      mkdirSync(join(ws, '.dsh-company/exports'), { recursive: true })
+      writeFileSync(join(ws, '.dsh-company/exports/ledger.json'), '{not-json')
+      expect(readLedgerExport(ws)).toBeUndefined()
+
+      // 6. hasSymlinkDescendant on unreadable dir (chmod 0o000) returns true -> skips methods
+      const { home: h2, ws: ws2, cleanup: c2 } = make()
+      const unreadableDir = join(h2, 'company/methods/ceo/m1')
+      try {
+        if (process.getuid?.() !== 0) {
+          chmodSync(unreadableDir, 0o000)
+          const r4 = exportGovernance({ dshHome: h2, workspace: ws2 })
+          expect(r4.methods).toBe(false)
+        }
+      } finally {
+        chmodSync(unreadableDir, 0o755)
+        c2()
+      }
+
+      // 7. oldMethods directory exists (plain dir) but contains a symlink descendant -> carryover skipped
+      const { home: h3, ws: ws3, cleanup: c3 } = make()
+      try {
+        const oldMethodsDir = join(h3, 'old-methods')
+        mkdirSync(oldMethodsDir, { recursive: true })
+        writeFileSync(join(oldMethodsDir, 'real.md'), 'hi')
+        mkdirSync(join(ws3, '.dsh-company/exports/methods/ceo'), { recursive: true })
+        symlinkSync(join(oldMethodsDir, 'real.md'), join(ws3, '.dsh-company/exports/methods/ceo/link.md'))
+        rmSync(join(h3, 'company/methods'), { recursive: true, force: true })
+        const r5 = exportGovernance({ dshHome: h3, workspace: ws3 })
+        expect(r5.methods).toBe(false)
+        expect(r5.warnings.some(w => w.includes('carryover skipped'))).toBe(true)
+      } finally {
+        c3()
+      }
+    } finally {
+      cleanup()
+      rmSync(tmp, { recursive: true, force: true })
+    }
+  })
 })

@@ -216,4 +216,88 @@ describe('company-pack host apply 覆盖率补钉', () => {
     expect(readFileSync(ownersPath, 'utf8')).toMatch(/^\| CMO \|/m)
     await second.ctx.fiber.dispose()
   })
+
+  it('api-session/added 对子目录 cwd 告警并跳过损坏的二级公司盘（syncSecondaryCompanyWorkspace）', async () => {
+    const { ctx, logs } = mount()
+    await boot(ctx)
+    const subDir = join(env.company, 'nested-sub')
+    mkdirSync(subDir, { recursive: true })
+    emit(ctx, 'api-session/added', {
+      origin: 'human',
+      sessionId: 's-sub',
+      cwd: subDir,
+      running: true,
+    })
+
+    const secWs = join(env.dir, 'secondary-blocked')
+    mkdirSync(join(secWs, '.dsh-company', 'kb'), { recursive: true })
+    writeFileSync(join(secWs, '.dsh-company/bundle.json'), '{corrupt')
+    emit(ctx, 'api-session/added', {
+      origin: 'human',
+      sessionId: 's-sec',
+      cwd: secWs,
+      running: true,
+    })
+    await wait()
+    expect(logs.some(m => m.includes('在 workspace 子目录'))).toBe(true)
+    expect(logs.some(m => m.includes('secondary workspace'))).toBe(true)
+
+    // deliverables/presented on a blocked target workspace logs warning and skips ledger write
+    emit(ctx, 'session/event', { header: { cwd: secWs } }, {
+      type: 'deliverables/presented',
+      data: { files: [{ path: join(secWs, '.dsh-company/deliverables/d1/final.md') }] },
+    })
+
+    // Healthy secondary workspace missing catalog triggers backfill + secondary catalog creation + startupWatch.sync
+    const healthySecWs = join(env.dir, 'secondary-healthy')
+    mkdirSync(join(healthySecWs, '.dsh-company', 'kb'), { recursive: true })
+    emit(ctx, 'api-session/added', {
+      origin: 'human',
+      sessionId: 's-sec-ok',
+      cwd: healthySecWs,
+      running: true,
+    })
+    await waitFor(() => existsSync(join(healthySecWs, '.dsh-company/kb/deliverables-index.json')))
+
+    // Catch branches inside syncSecondaryCompanyWorkspace (backfill throws & startupWatch.sync throws)
+    const errSecWs = join(env.dir, 'secondary-errors')
+    mkdirSync(join(errSecWs, '.dsh-company', 'kb'), { recursive: true })
+    const bfSpy = vi.spyOn(bootstrapModule, 'backfillWorkspaceRoles').mockImplementation(() => {
+      throw new Error('backfill boom')
+    })
+    const swSpy = vi.spyOn(StartupOptionsWatch.prototype, 'sync').mockImplementation(() => {
+      throw new Error('watch sync boom')
+    })
+    try {
+      emit(ctx, 'api-session/added', {
+        origin: 'human',
+        sessionId: 's-sec-err',
+        cwd: errSecWs,
+        running: true,
+      })
+      await waitFor(() => logs.some(m => m.includes('backfill boom')) && logs.some(m => m.includes('watch sync boom')))
+    } finally {
+      bfSpy.mockRestore()
+      swSpy.mockRestore()
+    }
+
+    // deliverables/presented on primary workspace with real deliverable file updates ledger, catalog & export
+    const delivFile = join(env.company, '.dsh-company/deliverables/2026-12-23-live/final.md')
+    mkdirSync(join(env.company, '.dsh-company/deliverables/2026-12-23-live'), { recursive: true })
+    writeFileSync(delivFile, '# Final\n')
+    emit(ctx, 'session/event', { header: { cwd: env.company } }, {
+      type: 'deliverables/presented',
+      data: { files: [{ path: delivFile }] },
+    })
+    await wait()
+    await wait()
+    await ctx.fiber.dispose()
+
+    // Corrupt deliverables-index.json triggers warning & rebuild during initializeCatalog + sessionQuery scan
+    writeFileSync(join(env.company, '.dsh-company/kb/deliverables-index.json'), '{corrupt-catalog')
+    const third = mount()
+    await boot(third.ctx)
+    await waitFor(() => third.logs.some(m => m.includes('成品目录') && m.includes('损坏')))
+    await third.ctx.fiber.dispose()
+  })
 })

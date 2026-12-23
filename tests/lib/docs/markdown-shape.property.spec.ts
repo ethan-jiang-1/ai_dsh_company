@@ -215,4 +215,30 @@ describe('BUG-1073：frontmatterEndOffset 拒绝非 YAML 散文', () => {
     const valid = '---\ntitle: Demo\n\n# comment\nstatus: ok\ntags:\n- a\n- b\n---\n# Body'
     expect(scanDocumentDetailed(valid).frontmatterEndOffset).toBe(8)
   })
+
+  it('覆盖 splitFrontmatter BOM/CRLF/无换行未闭合、parseFrontmatterScalars 严格模式与顶层列表/注释边界', async () => {
+    const { parseFrontmatterScalars, splitFrontmatter } = await import('../../../packages/company-pack/src/lib/docs/markdown-shape-core.ts')
+    // BOM + CRLF closing fence + no trailing newline after closing fence
+    expect(splitFrontmatter('\uFEFF---\r\na: 1\r\n---')).toMatchObject({ present: true, unclosed: false, block: 'a: 1', afterClosingFence: '', body: '' })
+    expect(splitFrontmatter('---\na: 1\r\n---\r\nbody')).toMatchObject({ present: true, block: 'a: 1', afterClosingFence: '\r\n', body: 'body' })
+    expect(splitFrontmatter('---')).toEqual({ present: false, unclosed: true, block: '', afterClosingFence: '', body: '---' })
+    expect(splitFrontmatter('---\na: 1')).toEqual({ present: false, unclosed: true, block: '', afterClosingFence: '', body: '---\na: 1' })
+    // parseFrontmatterScalars: strict invalid scalar, non-strict skip, block scalar indicator skip
+    const badFm = '---\nblock: |2-\nbad: "unclosed\n---\nbody'
+    expect(parseFrontmatterScalars(badFm, { strictScalar: true })).toMatchObject({ present: true, invalid: true })
+    expect(parseFrontmatterScalars(badFm).fields.size).toBe(0)
+    // Inline comment stopped by ATX heading / EOF; list item empty & tab/5-space indent; escaped backslash at end of table row
+    const doc = [
+      '- ',
+      '-\titem',
+      '-     indented',
+      '---',
+      'text <!-- open comment',
+      '# heading stops comment',
+      '| a | b \\\\|',
+    ].join('\n')
+    const scanned = scanDocumentDetailed(doc)
+    expect(scanned.lines.at(-2)?.structural).toBe(true)
+    expect(splitTableRow('| a | b \\\\|')).toEqual(['a', 'b \\'])
+  })
 })

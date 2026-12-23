@@ -8,7 +8,7 @@
  * - `options.filter` predicate skipping non-matching agents;
  * - Graceful recovery when `agent.ctx.inject` throws (closed scope) or `fiber.dispose()` throws/rejects.
  */
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { injectEachAgent } from '../../../packages/company-pack/src/host/run-bundle/for-each-agent.ts'
 import {
   Context,
@@ -260,5 +260,71 @@ describe('injectEachAgent · 双 owner 生命周期与边界分支', () => {
     stop()
     await host.fiber.dispose()
     expect(disposedLog).toEqual(['ceo', 'cfo'])
+  })
+
+  it('覆盖 sync inject 内重入 tools/change (pendingReconcile)、重入 agent/disposed 与 readAgentPreset 缺失 get', async () => {
+    let preset = 'ceo'
+    let disposedCount = 0
+    let step = 0
+    const stubHost = new Context()
+    vi.spyOn(stubHost, 'get').mockImplementation((n: string) => (
+      n === 'agents' ? { list: () => [] } : undefined
+    ))
+    const emitSync = (ev: string, payload?: unknown) => {
+      const fn: unknown = Reflect.get(stubHost, 'emit')
+      if (typeof fn === 'function') Reflect.apply(fn, stubHost, [ev, payload])
+    }
+    const agent = {
+      ctx: {
+        get: (n: string) => n === 'agentPresets' ? { composedPreset: () => preset } : undefined,
+        inject: (_deps: readonly string[], cb: (scope: unknown) => void) => {
+          step += 1
+          cb({})
+          if (step === 1) {
+            preset = 'vp-eng'
+            emitSync('tools/change')
+          } else if (step === 3) {
+            emitSync('agent/disposed', { agent })
+          }
+          return { dispose: () => { disposedCount += 1 } }
+        },
+      },
+    }
+    const stop = injectEachAgent(stubHost, [], () => {})
+    emitSync('agent/created', { agent })
+    expect(step).toBe(2)
+    expect(disposedCount).toBe(1)
+    // Trigger step 3 where agent/disposed fires synchronously inside inject
+    preset = 'cfo'
+    emitSync('tools/change')
+    expect(step).toBe(3)
+    expect(disposedCount).toBe(3)
+    // Agent whose ctx has no get() helper -> readAgentPreset returns { ok: true, preset: undefined }
+    const minimalAgent = {
+      ctx: {
+        inject: (_deps: readonly string[], cb: (scope: unknown) => void) => { cb({}); return undefined },
+      },
+    }
+    emitSync('agent/created', { agent: minimalAgent })
+    emitSync('agent/disposed', undefined)
+    stop()
+    // After dispose, tools/change is a no-op
+    emitSync('tools/change')
+    // Inject callback disposing plugin mid-attach skips subsequent work
+    const host2 = new Context()
+    const stop2 = injectEachAgent(host2, [], () => {})
+    const cbAgent = {
+      ctx: {
+        inject: (_deps: readonly string[], cb: (scope: unknown) => void) => {
+          stop2()
+          cb({})
+          return { dispose: () => {} }
+        },
+      },
+    }
+    const emit2: unknown = Reflect.get(host2, 'emit')
+    if (typeof emit2 === 'function') Reflect.apply(emit2, host2, ['agent/created', { agent: cbAgent }])
+    await stubHost.fiber.dispose()
+    await host2.fiber.dispose()
   })
 })

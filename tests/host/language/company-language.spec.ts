@@ -109,5 +109,15 @@ describe('bindSettings', () => {
     bindSettings(ctx, state)
     await new Promise((resolve) => { setImmediate(resolve) })
     expect(state.current()).toBe('zh')
+
+    // scope.get('settings') returns undefined inside inject callback -> early return
+    const undefState = createCompanyLanguageState('zh')
+    const stubCtx = new Context()
+    Object.assign(stubCtx, {
+      inject: (_deps: readonly string[], fn: (scope: Context) => void) => { fn(stubCtx) },
+    })
+    vi.spyOn(stubCtx, 'get').mockReturnValue(undefined)
+    bindSettings(stubCtx, undefState)
+    expect(undefState.current()).toBe('zh')
   })
 })

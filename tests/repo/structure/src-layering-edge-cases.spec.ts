@@ -72,4 +72,24 @@ describe('src-layering · 边界输入仍保持判据语义', () => {
     expect(verdict.problems[0]).toContain('ux/hq.tsx')
     expect(verdict.problems[0]).toContain('data')
   })
+
+  it('覆盖正则字面量（含字符类与关键字后）、除号（a++ / b）、反引号动态 import 与自环 SCC', () => {
+    const code = [
+      'const r1 = /foo\\/*bar[/]baz/ // trailing',
+      'function f(a: number, b: number) { return /x\\/*y/.test("x"); }',
+      'const div1 = a++ / b; const div2 = a-- / b; // keep',
+      'const bad = `tpl ${1}` /* blk */',
+      'const d = import(`./dyn.ts`)',
+      'const q = require(`./req.ts`)',
+    ].join('\n')
+    const stripped = stripComments(code)
+    expect(stripped).not.toContain('trailing')
+    expect(stripped).not.toContain('keep')
+    expect(stripped).not.toContain('blk')
+    expect(stripped).toContain('/foo\\/*bar[/]baz/')
+    expect(importSpecifiers(code).map(s => s.specifier)).toEqual(['./dyn.ts', './req.ts'])
+    // ../../client/<sibling> re-entry & self-loop SCC
+    expect(clientDomainEdge({ clientRel: 'ux/a.ts', specifier: '../../client/tabs/b.ts' })?.kind).toBe('cross-domain')
+    expect(findClientImportCycles(['a.ts'], [{ from: 'a.ts', to: './a.js' }])).toEqual(['client 自环依赖：a.ts ↔ a.ts'])
+  })
 })

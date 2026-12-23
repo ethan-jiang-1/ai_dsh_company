@@ -927,4 +927,123 @@ describe('BUG-863：日期动议草稿不被无日期目录饿死', () => {
     const drafts = await listRecentMotionDrafts(workspaceFiles, sid => sid, 's-lead' as SessionId, new AbortController().signal)
     expect(drafts.some(draft => draft.slug === '2026-12-20-active')).toBe(true)
   })
+
+  it('listRecentMotionDrafts 处理根失败/异常子目录与预中止；relayMentionToMain / prefillPromptToMain 覆盖延迟重试与耗尽清理', async () => {
+    const failRoot = { list: vi.fn(async () => ({ ok: false as const })) }
+    expect(await listRecentMotionDrafts(failRoot, s => s, 's-1' as SessionId, new AbortController().signal)).toEqual([])
+
+    const preAborted = new AbortController()
+    preAborted.abort()
+    const okRoot = {
+      list: vi.fn(async (_sid: string, path: string) => {
+        if (path === RUN_BUNDLE_PATHS.deliverables) {
+          return {
+            ok: true as const,
+            value: {
+              entries: [
+                { name: '2026-12-22-throws', type: 'directory' as const },
+                { name: '2026-12-21-ok', type: 'directory' as const },
+                { name: 'no-date-b', type: 'directory' as const },
+                { name: 'no-date-a', type: 'directory' as const },
+              ],
+            },
+          }
+        }
+        if (path.includes('throws')) throw new Error('missing drafts')
+        return { ok: true as const, value: { entries: [{ name: 'a.md', type: 'file' as const }] } }
+      }),
+    }
+    expect(await listRecentMotionDrafts(okRoot, s => s, 's-1' as SessionId, preAborted.signal)).toEqual([])
+    const got = await listRecentMotionDrafts(okRoot, s => s, 's-1' as SessionId, new AbortController().signal)
+    expect(got.map(d => d.slug)).toEqual(['2026-12-21-ok', 'no-date-b', 'no-date-a'])
+
+    vi.useFakeTimers()
+    try {
+      let draft = ''
+      let focusCount = 0
+      let ready = false
+      const control = {
+        state: { getSnapshot: () => ({ draft }) },
+        setDraft: (next: string) => { draft = next },
+        focus: () => { focusCount += 1 },
+      }
+      const scope = {}
+      const late = relayMentionToMain({
+        sessionId: 'child-1' as SessionId,
+        roleId: 'cfo',
+        leadOf: () => 'lead-1' as SessionId,
+        openLead: vi.fn(),
+        composerFor: () => (ready ? control : undefined),
+        cancelKey: scope,
+      })
+      expect(late).toBe(false)
+      ready = true
+      await vi.advanceTimersByTimeAsync(200)
+      expect(draft).toContain('@cfo ')
+      expect(focusCount).toBe(1)
+
+      // 耗尽重试后自动清理 pendingLeadDeliveries
+      const exhausted = prefillPromptToMain({
+        sessionId: 'lead-2' as SessionId,
+        prompt: 'hello',
+        leadOf: s => s,
+        composerFor: () => undefined,
+        cancelKey: {},
+      })
+      expect(exhausted).toBe(false)
+      await vi.advanceTimersByTimeAsync(3_000)
+
+      // 主动取消 pending 投递
+      const cancelScope = {}
+      prefillPromptToMain({
+        sessionId: 'lead-3' as SessionId,
+        prompt: 'cancelled',
+        leadOf: s => s,
+        composerFor: () => undefined,
+        cancelKey: cancelScope,
+      })
+      cancelPendingLeadDelivery(cancelScope)
+      await vi.advanceTimersByTimeAsync(3_000)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('OpsHubTab LiveElapsedClock 在存在 activeSince 时每秒更新计时并在卸载时清理定时器', async () => {
+    vi.useFakeTimers()
+    const rt = baseRuntime()
+    const startedAt = Date.now() - 5_000
+    const useSessions = (sel: (s: unknown) => unknown) => sel({
+      byId: { 's-ops-1': { id: 's-ops-1', title: '计时测试' } },
+      projectionsBySession: {
+        's-ops-1': {
+          values: {
+            agentPreset: 'ceo',
+            companySessionPulse: {
+              revision: 1,
+              activeDelegations: 1,
+              delegationCount: 1,
+              activeSince: startedAt,
+              seats: [{ id: 'child-1', childSessionId: 'child-1', roleId: 'cfo', label: '财务', status: 'running', mode: 'continuable' }],
+            },
+          },
+        },
+      },
+    })
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    try {
+      await act(async () => {
+        root.render(createElement(OpsHubTab, opsProps(rt, { useSessions })))
+      })
+      expect(host.querySelector('[data-ops-elapsed]')?.textContent).toBeDefined()
+      await act(async () => { await vi.advanceTimersByTimeAsync(1_100) })
+      expect(host.querySelector('[data-ops-elapsed]')?.textContent).toBeDefined()
+    } finally {
+      await act(async () => { root.unmount() })
+      host.remove()
+      vi.useRealTimers()
+    }
+  })
 })

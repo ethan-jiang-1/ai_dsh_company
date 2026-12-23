@@ -400,4 +400,80 @@ describe('BUG-1005/1006：权威 requestId 绑定、line 匹配与写失败 fail
     expect(result.decision).toBe('unavailable')
     expect(existsSync(join(root, '.dsh-company/signoffs'))).toBe(false)
   })
+
+  it('BUG-1005/1096：非权威 slug 且 line 不符不误匹配；审批等待期间目标盘冻结或同 requestId 已结案均拒写', async () => {
+    // 1. non-authoritative slug (only in model args) with mismatched line -> match.kind='none', inbox stays open
+    const root1 = workspace()
+    seedInbox(root1, [openRequest({ requestId: 'req-mismatch', line: 'Margin line', deliverableSlug: 'alpha-deal' })])
+    const h1 = harness({ workspace: root1 })
+    const res1 = await h1.signoff.execute(
+      { line: 'Other line', summary: '[deliverable: alpha-deal] approve' },
+      { agent: { ctx: agentCtx('cfo'), session: { id: 'root-cfo', header: { cwd: root1 } } }, signal },
+    )
+    expect(res1.decision).toBe('allowed-once')
+    expect(readCollaborationInbox(root1).signoffRequests[0]?.status).toBe('open')
+
+    // 2. target workspace bundle.json corrupted during HITL wait -> unavailable, no signoff written
+    const root2 = workspace()
+    const h2 = harness({
+      workspace: root2,
+      onRequest: () => { writeFileSync(join(root2, '.dsh-company/bundle.json'), '{corrupt') },
+    })
+    const res2 = await h2.signoff.execute(ARGS, {
+      agent: { ctx: agentCtx('cfo'), session: { id: 'root-cfo', header: { cwd: root2 } } },
+      signal,
+    })
+    expect(res2.decision).toBe('unavailable')
+    expect(existsSync(join(root2, '.dsh-company/signoffs'))).toBe(false)
+
+    // 3. same requestId decided concurrently during HITL wait -> request-unmatched, no overwrite
+    const root3 = workspace()
+    seedInbox(root3, [openRequest({ requestId: 'req-decided', line: 'Margin line', deliverableSlug: 'alpha-deal' })])
+    const h3 = harness({
+      workspace: root3,
+      onRequest: () => {
+        seedInbox(root3, [openRequest({ requestId: 'req-decided', line: 'Margin line', deliverableSlug: 'alpha-deal', status: 'decided' })])
+      },
+    })
+    const res3 = await h3.signoff.execute(
+      { line: 'Margin line', summary: '[deliverable: alpha-deal] approve' },
+      { agent: { ctx: agentCtx('cfo'), session: { id: 'root-cfo', header: { cwd: root3 } } }, signal },
+    )
+    expect(res3.decision).toBe('request-unmatched')
+    expect(existsSync(join(root3, '.dsh-company/signoffs'))).toBe(false)
+
+    // 4. matched request already closed right before updateCollaborationInbox runs -> unchanged inbox
+    const root4 = workspace()
+    seedInbox(root4, [openRequest({ requestId: 'req-late', line: 'Margin line', deliverableSlug: 'alpha-deal' })])
+    const origReadState = inboxStore.readCollaborationInboxState
+    const readSpy = vi.spyOn(inboxStore, 'readCollaborationInboxState').mockImplementation((ws) => {
+      const state = origReadState(ws)
+      seedInbox(root4, [openRequest({ requestId: 'req-late', line: 'Margin line', deliverableSlug: 'alpha-deal', status: 'decided' })])
+      return state
+    })
+    try {
+      const h4 = harness({ workspace: root4 })
+      const res4 = await h4.signoff.execute(
+        { line: 'Margin line', summary: '[deliverable: alpha-deal] approve' },
+        { agent: { ctx: agentCtx('cfo'), session: { id: 'root-cfo', header: { cwd: root4 } } }, signal },
+      )
+      expect(res4.decision).toBe('allowed-once')
+      expect(readCollaborationInbox(root4).signoffRequests[0]?.status).toBe('decided')
+    } finally {
+      readSpy.mockRestore()
+    }
+
+    // 5. inbox deleted during HITL wait -> inboxState.kind === 'missing' (latestEntry undefined), proceeds safely
+    const root5 = workspace()
+    seedInbox(root5, [openRequest({ requestId: 'req-gone', line: 'Margin line', deliverableSlug: 'alpha-deal' })])
+    const h5 = harness({
+      workspace: root5,
+      onRequest: () => { rmSync(join(root5, '.dsh-company/collaboration-inbox.json'), { force: true }) },
+    })
+    const res5 = await h5.signoff.execute(
+      { line: 'Margin line', summary: '[deliverable: alpha-deal] approve' },
+      { agent: { ctx: agentCtx('cfo'), session: { id: 'root-cfo', header: { cwd: root5 } } }, signal },
+    )
+    expect(res5.decision).toBe('allowed-once')
+  })
 })

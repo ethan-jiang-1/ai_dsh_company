@@ -256,5 +256,16 @@ describe('LedgerTab & LedgerSummary i18n', () => {
     })))
     expect(errHost.textContent).toContain('Ledger unavailable')
     assertEnglishUiClean(errHost.textContent ?? '', 'LedgerTab unreadable en')
+
+    // 未知类型原样保留，缺 t 回调退默认译者
+    const customHost = await mount(createElement(LedgerTab, props({
+      t: undefined,
+      readLedger: async () => ({
+        ok: true as const,
+        eof: true,
+        text: '| slug | date | type | participants | wallClock | deliverable | summary |\n|---|---|---|---|---|---|---|\n| custom-m | 2026-11-22 | bespoke | CEO | 1m | — | note |\n',
+      }),
+    })))
+    expect(customHost.textContent).toContain('bespoke')
   })
 })

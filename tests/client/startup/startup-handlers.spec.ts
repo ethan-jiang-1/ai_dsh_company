@@ -254,4 +254,12 @@ describe('BUG-864：settings 命令 leadOf + 超时', () => {
     }
     expect(execute).not.toHaveBeenCalled()
   })
+
+  it('startupFaceFrom 将被截断的 options 文件（eof:false）标为 unreadable', () => {
+    const face = startupFaceFrom(
+      { ok: true, text: '{}', eof: true },
+      { ok: true, text: '{"productTypes":', eof: false },
+    )
+    expect(face.optionsProblem).toBe('unreadable')
+  })
 })

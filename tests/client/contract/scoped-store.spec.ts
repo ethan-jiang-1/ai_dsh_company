@@ -99,6 +99,10 @@ describe('BUG-990：startupStore 作用域隔离与 eof 截断诊断', () => {
     store.set({ loaded: true, settings: { ...EMPTY_STARTUP_SETTINGS, deliveryMode: 'project-services' }, options: EMPTY_STARTUP_OPTIONS }, sA)
     store.reset?.(sA)
     expect(store.get().loaded).toBe(false)
+    store.set({ loaded: true, settings: { ...EMPTY_STARTUP_SETTINGS, deliveryMode: 'custom' }, options: EMPTY_STARTUP_OPTIONS }, sA)
+    store.reset?.()
+    expect(store.get().loaded).toBe(false)
+    expect(store.get(sA).loaded).toBe(false)
 
     const { startupFaceFrom } = await import('../../../packages/company-pack/src/client/startup/startup-load.ts')
     const truncated: Parameters<typeof startupFaceFrom>[0] & { readonly eof: boolean } = { ok: true, text: '{"v":1', eof: false }

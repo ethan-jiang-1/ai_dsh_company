@@ -92,4 +92,96 @@ describe('有界追加日志', () => {
     appendRotatingLine(logPath, 'ok\n', 1024)
     expect(readFileSync(logPath, 'utf8')).toBe('ok\n')
   })
+
+  // 负例留证 2026-12-23：BUG-1077 TOCTOU 复检与非 ENOENT 错误分支必须在无 mock 下可验证（ops 注入）。
+  it('覆盖 parentDir 非目录、ENOTDIR、TOCTOU 替换、叶文件非文件/EACCES、备份软链/EACCES 与 rename 失败', () => {
+    const parentFile = join(dir, 'not-a-dir')
+    writeFileSync(parentFile, 'x')
+    expect(() => { appendRotatingLine(join(parentFile, 'a.log'), 'x\n', 1024) }).toThrow(/unsafe directory/)
+    expect(() => { appendRotatingLine(join(parentFile, 'sub', 'a.log'), 'x\n', 1024) }).toThrow()
+
+    const enoent = Object.assign(new Error('missing'), { code: 'ENOENT' })
+    const eacces = Object.assign(new Error('denied'), { code: 'EACCES' })
+    const fakeStat = (opts: { readonly sym: boolean; readonly dir: boolean; readonly file: boolean }) => ({
+      isSymbolicLink: () => opts.sym,
+      isDirectory: () => opts.dir,
+      isFile: () => opts.file,
+      size: 100,
+    })
+
+    // 1st lstat(parentDir) -> ENOENT, 2nd lstat(parentDir) after mkdir -> symlink
+    let calls = 0
+    const swapPath = join(dir, 'swap-sym', 'a.log')
+    expect(() => {
+      appendRotatingLine(swapPath, 'x\n', 1024, {
+        lstatSync: () => {
+          calls += 1
+          if (calls === 1) throw enoent
+          return fakeStat({ sym: true, dir: false, file: false })
+        },
+      })
+    }).toThrow(/unsafe directory/)
+
+    // 2nd lstat(parentDir) after mkdir -> regular file (not dir)
+    calls = 0
+    const swapFilePath = join(dir, 'swap-file', 'a.log')
+    expect(() => {
+      appendRotatingLine(swapFilePath, 'x\n', 1024, {
+        lstatSync: () => {
+          calls += 1
+          if (calls === 1) throw enoent
+          return fakeStat({ sym: false, dir: false, file: true })
+        },
+      })
+    }).toThrow(/unsafe directory/)
+
+    // target path is a directory -> refused; lstat(target) throws EACCES -> rethrown
+    const dirTarget = join(dir, 'dir-as-log')
+    mkdirSync(dirTarget)
+    expect(() => { appendRotatingLine(dirTarget, 'x\n', 1024) }).toThrow(/unsafe target/)
+    const eaccesTarget = join(dir, 'eacces.log')
+    let targetCalls = 0
+    expect(() => {
+      appendRotatingLine(eaccesTarget, 'x\n', 1024, {
+        lstatSync: (p: string) => {
+          targetCalls += 1
+          if (targetCalls <= 2) return fakeStat({ sym: false, dir: true, file: false })
+          if (p === eaccesTarget) throw eacces
+          return fakeStat({ sym: false, dir: false, file: true })
+        },
+      })
+    }).toThrow(/denied/)
+
+    // backup .1 is a symlink -> rotation skipped, append still succeeds
+    const symBackupLog = join(dir, 'sym-backup.log')
+    const victim = join(dir, 'victim-backup.txt')
+    writeFileSync(symBackupLog, '0123456789\n')
+    writeFileSync(victim, 'KEEP\n')
+    symlinkSync(victim, `${symBackupLog}.1`)
+    appendRotatingLine(symBackupLog, 'more\n', 1)
+    expect(readFileSync(victim, 'utf8')).toBe('KEEP\n')
+    expect(readFileSync(symBackupLog, 'utf8')).toBe('0123456789\nmore\n')
+
+    // backup .1 lstat throws EACCES -> rotation skipped, append still succeeds
+    const eaccesBackupLog = join(dir, 'eacces-backup.log')
+    writeFileSync(eaccesBackupLog, '0123456789\n')
+    let bCalls = 0
+    appendRotatingLine(eaccesBackupLog, 'tail\n', 1, {
+      lstatSync: (p: string) => {
+        bCalls += 1
+        if (bCalls <= 2) return fakeStat({ sym: false, dir: true, file: false })
+        if (p === eaccesBackupLog) return fakeStat({ sym: false, dir: false, file: true })
+        throw eacces
+      },
+    })
+    expect(readFileSync(eaccesBackupLog, 'utf8')).toBe('0123456789\ntail\n')
+
+    // renameSync throws EIO -> rotation fails gracefully, append still succeeds
+    const renameFailLog = join(dir, 'rename-fail.log')
+    writeFileSync(renameFailLog, '0123456789\n')
+    appendRotatingLine(renameFailLog, 'after\n', 1, {
+      renameSync: () => { throw Object.assign(new Error('io'), { code: 'EIO' }) },
+    })
+    expect(readFileSync(renameFailLog, 'utf8')).toBe('0123456789\nafter\n')
+  })
 })

@@ -233,6 +233,33 @@ describe('Eval Wave 4 Slice 4A: session tool-usage frequency audit & DSH loop gu
       symlinkSync(join(sDir, 'session.v4.jsonl'), join(symDir, 'session.v4.jsonl'))
       const usageWithSym = collectToolUsageByPreset({ sessionDirs: [join(tmp, 'sessions')] })
       expect(usageWithSym.scannedFiles).toBe(1)
+
+      // loadReplayDeclaredToolsByPreset 跳过坏 YAML 与无 initial 的 schema
+      const badReplayRoot = join(tmp, 'bad-replay')
+      mkdirSync(join(badReplayRoot, 'snapshots/replay/broken/replay'), { recursive: true })
+      writeFileSync(join(badReplayRoot, 'snapshots/replay/broken/snapshot.yml'), 'agentPreset: ""\n')
+      writeFileSync(join(badReplayRoot, 'snapshots/replay/broken/replay/tool-schemas.expected.json'), '{}')
+      mkdirSync(join(badReplayRoot, 'snapshots/replay/badjson/replay'), { recursive: true })
+      writeFileSync(join(badReplayRoot, 'snapshots/replay/badjson/snapshot.yml'), 'agentPreset: ceo\n')
+      writeFileSync(join(badReplayRoot, 'snapshots/replay/badjson/replay/tool-schemas.expected.json'), '{not-json')
+      expect(loadReplayDeclaredToolsByPreset(badReplayRoot)).toEqual({})
+
+      // auditDshLoopGuards 报告无界 tool-web searchTimeoutMs 与缺失 guard
+      const noGuardRoot = join(tmp, 'no-guard')
+      mkdirSync(join(noGuardRoot, 'vendor/dsh/packages/bundle/base'), { recursive: true })
+      mkdirSync(join(noGuardRoot, 'packages/company-pack/presets/ceo'), { recursive: true })
+      writeFileSync(join(noGuardRoot, 'vendor/dsh/packages/bundle/base/cordis.patch.yml'), '- insert: []\n')
+      writeFileSync(join(noGuardRoot, 'packages/company-pack/presets/ceo/agent.cordis.yml'), [
+        '- insert:',
+        '  - id: web',
+        '    name: "@deepseek-ai/dsh-tool-web"',
+        '    config:',
+        '      searchTimeoutMs: 999999',
+      ].join('\n'))
+      const ngRes = auditDshLoopGuards(noGuardRoot)
+      expect(ngRes.ok).toBe(false)
+      expect(ngRes.issues.some(i => i.includes('missing enabled'))).toBe(true)
+      expect(ngRes.issues.some(i => i.includes('searchTimeoutMs'))).toBe(true)
     } finally {
       rmSync(tmp, { recursive: true, force: true })
     }

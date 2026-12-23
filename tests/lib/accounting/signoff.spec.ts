@@ -290,4 +290,16 @@ describe('BUG-1004：全部扩展标记要求非首行、不平衡括号无损�
     expect(extractSignoffDeliverableSlug('undeliverables/secret')).toBeUndefined()
     expect(extractSignoffDeliverableSlug('deliverables/real-deal/final.md')).toBe('real-deal')
   })
+
+  it('覆盖 parseSignoffReason 非空多 [detail] 行、en 显式 [line] 与不平衡尾括号', async () => {
+    const parsed = parseSignoffReason('Policy: Tier A: Approve\n[line] Policy: Tier A\n[detail] part one\n[detail] part two')
+    expect(parsed).toEqual({ line: 'Policy: Tier A', summary: 'Approve', detail: 'part one part two' })
+    const unmatched = parseSignoffReason('Margin: Approve bad)')
+    expect(unmatched.line).toBe('Margin')
+    expect(unmatched.detail).toBe('')
+    expect(extractSignoffDeliverableSlug(undefined, '   ')).toBeUndefined()
+    expect(extractSignoffDeliverableSlug('deliverables/valid-1/final.md')).toBe('valid-1')
+    const { extractSignoffRequestId } = await import('../../../packages/company-pack/src/lib/accounting/signoff.ts')
+    expect(extractSignoffRequestId(undefined, '   ', '[signoff-request: req-9]')).toBe('req-9')
+  })
 })

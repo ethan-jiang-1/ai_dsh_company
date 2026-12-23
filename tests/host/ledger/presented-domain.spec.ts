@@ -475,3 +475,135 @@ describe('BUG-1065 / BUG-1093：__proto__ 账本往返、mergePresented 安全�
     expect(presentedOf(protoLedger, '.dsh-company/deliverables/constructor/final.md', 'constructor')).toBeNull()
   })
 })
+
+describe('presented-domain 边界与 presented-ledger-legacy 适配单测', () => {
+  it('覆盖 isBoolMap 拒非对象/非布尔、effect 抛错回退 fileStore、late-open 卸载与 en 语言 corrupt/unsupported', async () => {
+    const {
+      legacyArchivePresentedOf,
+      presentedFromLegacyCatalogAdapter,
+      preserveLegacySlugsOnUpgrade,
+    } = await import('../../../packages/company-pack/src/host/ledger/presented-ledger-legacy.ts')
+    const { cloneOwnBoolMap } = await import('../../../packages/company-pack/src/host/ledger/presented-ledger.ts')
+    const defineOwnBool = (target: Record<string, boolean>, key: string, value: boolean): void => {
+      Object.defineProperty(target, key, { value, writable: true, enumerable: true, configurable: true })
+    }
+    const ownBool = (map: Readonly<Record<string, boolean>> | undefined, key: string): boolean | undefined => (
+      map !== undefined && Object.hasOwn(map, key) ? map[key] : undefined
+    )
+
+    // Direct legacy adapter coverage
+    const makeEntry = (slug: string, presented: boolean | null) => ({
+      slug,
+      kickoff: '2026-12-23',
+      type: 'product-def',
+      result: 'accepted',
+      summary: slug,
+      root: '.dsh-company/deliverables' as const,
+      dir: slug,
+      path: `.dsh-company/deliverables/${slug}/final.md`,
+      ledgered: true,
+      presented,
+      metaProblem: null,
+    })
+    const migrated = presentedFromLegacyCatalogAdapter(
+      {
+        schema: 1,
+        generatedAt: '2026-12-23T00:00:00.000Z',
+        counts: { total: 3, active: 3, archive: 0, unledgered: 0, presented: 1, notPresented: 1, presentUnknown: 1 },
+        entries: [
+          makeEntry('alpha', true),
+          makeEntry('beta', false),
+          makeEntry('gamma', null),
+        ],
+      },
+      { defineOwnBool },
+      new Date('2026-12-23T00:00:00.000Z'),
+    )
+    expect(migrated.paths['.dsh-company/deliverables/alpha/final.md']).toBe(true)
+    expect(migrated.paths['.dsh-company/deliverables/beta/final.md']).toBe(false)
+    expect(migrated.slugs.alpha).toBe(true)
+    expect(migrated.slugs.beta).toBeUndefined()
+    expect(presentedFromLegacyCatalogAdapter(null, { defineOwnBool }).paths).toEqual({})
+
+    expect(preserveLegacySlugsOnUpgrade({ a: true }, undefined, { old: true }, cloneOwnBoolMap)).toEqual({ old: true })
+    expect(preserveLegacySlugsOnUpgrade({ a: true }, undefined, undefined, cloneOwnBoolMap)).toEqual({ a: true })
+    expect(preserveLegacySlugsOnUpgrade({}, undefined, undefined, cloneOwnBoolMap)).toBeUndefined()
+    expect(preserveLegacySlugsOnUpgrade({ a: true }, { b: true }, undefined, cloneOwnBoolMap)).toBeUndefined()
+
+    expect(legacyArchivePresentedOf({ paths: {}, slugs: { alpha: true } }, '.dsh-company/deliverables/2026-12-23-alpha/final.md', '2026-12-23-alpha', ownBool)).toBe(true)
+    expect(legacyArchivePresentedOf({ paths: {}, slugs: {}, dirSlugs: { x: true }, legacySlugs: { alpha: true } }, `${RUN_BUNDLE_PATHS.archive}/2026-12-23-alpha/final.md`, '2026-12-23-alpha', ownBool)).toBe(true)
+    expect(legacyArchivePresentedOf({ paths: {}, slugs: {}, dirSlugs: { x: true }, legacySlugs: { alpha: true } }, '.dsh-company/deliverables/2026-12-23-alpha/final.md', '2026-12-23-alpha', ownBool)).toBeNull()
+
+    // presentedDomain rejects non-plain object / non-boolean values in boolMapSchema
+    expect(presentedDomain.tables.ledgers.valueSchema.safeParse({
+      workspace: '/ws', schema: 1, updatedAt: 'x', paths: 'not-map', slugs: {},
+    }).success).toBe(false)
+    expect(presentedDomain.tables.ledgers.valueSchema.safeParse({
+      workspace: '/ws', schema: 1, updatedAt: 'x', paths: { a: 'yes' }, slugs: {},
+    }).success).toBe(false)
+    expect(presentedDomain.tables.ledgers.valueSchema.safeParse({
+      workspace: '/ws', schema: 1, updatedAt: 'x', paths: new Date(), slugs: {},
+    }).success).toBe(false)
+    // storageDomainOf when ctx.get throws -> returns undefined safely
+    const { storageDomainOf } = await import('../../../packages/company-pack/src/host/ledger/presented-domain.ts')
+    const throwingGetCtx = new Context()
+    vi.spyOn(throwingGetCtx, 'get').mockImplementation(() => { throw new Error('get boom') })
+    expect(storageDomainOf(throwingGetCtx)).toBeUndefined()
+    await throwingGetCtx.fiber.dispose()
+    // fileStore.read with corrupt JSON -> corrupt state
+    const badFileStore = await createPresentedLedgerStore(throwingGetCtx, env.home, `${env.workspace}-corrupt`)
+    mkdirSync(dirname(ledgerFilePath(env.home, `${env.workspace}-corrupt`)), { recursive: true })
+    writeFileSync(ledgerFilePath(env.home, `${env.workspace}-corrupt`), '{not-json')
+    expect(badFileStore.read().status).toBe('corrupt')
+
+    // openPresentedDomainHandle falls back to fileStore when ctx.effect throws
+    const { ctx: badEffectCtx, warns } = ctxWith({ open: async () => fakeDomain().handle })
+    vi.spyOn(badEffectCtx, 'effect').mockImplementation(() => { throw new Error('inactive effect') })
+    const fallbackStore = await createPresentedLedgerStore(badEffectCtx, env.home, env.workspace)
+    expect(fallbackStore.kind).toBe('file')
+    expect(warns.some(w => w.includes('lifecycle hook failed'))).toBe(true)
+
+    // Late-resolved open closes handle and returns fileStore when ctx disposed during open()
+    let resolveOpen: ((h: unknown) => void) | undefined
+    let closed = false
+    const { ctx: lateCtx } = ctxWith({
+      open: () => new Promise((res) => { resolveOpen = res }),
+    })
+    const opening = createPresentedLedgerStore(lateCtx, env.home, env.workspace)
+    await lateCtx.fiber.dispose()
+    resolveOpen?.({
+      name: presentedDomain.name,
+      table: () => ({ get: () => undefined, put: async () => {} }),
+      close: async () => { closed = true },
+    })
+    const lateStore = await opening
+    expect(lateStore.kind).toBe('file')
+    expect(closed).toBe(true)
+
+    // auditLedger in en language with corrupt & unsupported ledger states
+    mkdirSync(join(env.workspace, RUN_BUNDLE_PATHS.deliverables, '2026-12-23-en'), { recursive: true })
+    const enRel = `${RUN_BUNDLE_PATHS.deliverables}/2026-12-23-en/final.md`
+    writeFileSync(join(env.workspace, enRel), '# final\n')
+    const corruptStore: PresentedLedgerStore = {
+      kind: 'file',
+      workspace: env.workspace,
+      read: () => ({ status: 'corrupt', path: '/x', error: '坏' }),
+      write: async () => ({ warning: '中文错', warningEn: 'EN write fail' }),
+      close: () => {},
+    }
+    const enCorrupt = await auditLedger(env.workspace, corruptStore, enRel, true, new Date(), 'en')
+    expect(enCorrupt.warning).toContain('corrupt record')
+    const unsupportedStore: PresentedLedgerStore = {
+      ...corruptStore,
+      read: () => ({ status: 'unsupported', path: '/x', schema: 99, error: 'too new' }),
+    }
+    const enUnsup = await auditLedger(env.workspace, unsupportedStore, enRel, true, new Date(), 'en')
+    expect(enUnsup.warning).toContain('unsupported schema')
+    const failWriteStore: PresentedLedgerStore = {
+      ...corruptStore,
+      read: () => ({ status: 'ok', path: '/x', ledger: emptyPresentedLedger() }),
+    }
+    const enFailWrite = await auditLedger(env.workspace, failWriteStore, enRel, true, new Date(), 'en')
+    expect(enFailWrite.warning).toBe('EN write fail')
+  })
+})

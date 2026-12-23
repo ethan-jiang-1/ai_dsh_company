@@ -673,4 +673,24 @@ describe('V6.5 Slice 3 Gate A · BoardDecisionCard & conversation.composer prior
       window.localStorage.removeItem('dsh.company.board-decision.drafts.v1')
     }
   })
+
+  it('matchBoardDecisionPending 拒绝非对象、空 questions、含 plan-review 或缺 board metadata 的问询', () => {
+    expect(matchBoardDecisionPending(null)).toBeNull()
+    expect(matchBoardDecisionPending({ kind: 'approval', key: 'k', answer: () => {}, questions: [] })).toBeNull()
+    expect(matchBoardDecisionPending({ kind: 'question', key: '', answer: () => {}, questions: [] })).toBeNull()
+    expect(matchBoardDecisionPending({ kind: 'question', key: 'k', answer: 'nope', questions: [] })).toBeNull()
+    expect(matchBoardDecisionPending({ kind: 'question', key: 'k', answer: () => {}, questions: [] })).toBeNull()
+    expect(matchBoardDecisionPending({
+      kind: 'question',
+      key: 'k',
+      answer: () => {},
+      questions: [{ id: 'q1', question: 'Review plan', intent: { kind: 'plan-review' } }],
+    })).toBeNull()
+    expect(matchBoardDecisionPending({
+      kind: 'question',
+      key: 'k',
+      answer: () => {},
+      questions: [{ id: 'q1', question: 'Plain question' }],
+    })).toBeNull()
+  })
 })

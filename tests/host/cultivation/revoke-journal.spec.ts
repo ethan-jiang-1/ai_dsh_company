@@ -382,6 +382,21 @@ describe('BUG-919：写闸 block 时 revoke 恢复不得写记录', () => {
           chmodSync(f.records, 0o755)
         }
       }
+
+      // Invalid revokedAt / createdAt with newline / unsafe record id / lstatExists non-ENOENT
+      for (const badPending of [
+        { schema: 1, role: 'ceo', slug: 'm', revokedAt: 'not-iso', createdAt: '2026-12-21T00:00:00.000Z', records: [] },
+        { schema: 1, role: 'ceo', slug: 'm', revokedAt: '2026-12-21T00:00:00.000Z', createdAt: 'bad\nline', records: [] },
+        { schema: 1, role: 'ceo', slug: 'm', revokedAt: '2026-12-21T00:00:00.000Z', createdAt: '2026-12-21T00:00:00.000Z', records: [{ id: '../escape', text: 'x' }] },
+      ]) {
+        mkdirSync(join(f.root, '.dsh-company/cultivation'), { recursive: true })
+        writeFileSync(pendingRevokePath(f.root), JSON.stringify(badPending))
+        expect(recoverPendingRevoke(f.root, f.methods, nodeCultivationStorage).status).toBe('conflict')
+      }
+      // Replace cultivation dir with a regular file so lstatEntry(propagateErrors) throws ENOTDIR -> lstatExists returns true
+      rmSync(join(f.root, '.dsh-company/cultivation'), { recursive: true, force: true })
+      writeFileSync(join(f.root, '.dsh-company/cultivation'), 'not-a-dir')
+      expect(recoverPendingRevoke(f.root, f.methods, nodeCultivationStorage).status).toBe('conflict')
     } finally {
       rmSync(f.root, { recursive: true, force: true })
       rmSync(emptyWs, { recursive: true, force: true })

@@ -296,6 +296,14 @@ describe('划选培养的命令会话归并（BUG-691）', () => {
     expect(calls[0]?.sessionId).toBe('lead-ceo')
     expect(calls[0]?.line).toContain('/cultivation enact cfo')
   })
+
+  it('resolveDraftProblem 缺 code 时直返原 message，validateContextToken / rejectLine / validateBodyLimit 拦非法输入', async () => {
+    const { enactLine, rejectLine, resolveDraftProblem } = await import('../../../packages/company-pack/src/client/contract/cultivation-actions.ts')
+    expect(resolveDraftProblem({ field: 'expectation', message: 'raw custom' }, 'en')).toBe('raw custom')
+    expect(rejectLine('bad id with space', 'reason', 'en').ok).toBe(false)
+    expect(enactLine('cfo', 'ok', '', 'bad token', undefined, 'en').ok).toBe(false)
+    expect(enactLine('cfo', 'ok', 'x'.repeat(16_001), undefined, undefined, 'en').ok).toBe(false)
+  })
 })
 
 // 负例留证 2026-12-22：BUG-956 —— clipCoachingScene 劈裂代理对抛 URIError。

@@ -4,7 +4,10 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { DELEGATION_TOOL_KEYS } from '../../../packages/company-pack/src/client/wiring/delegation-keys.ts'
 import { makeWorkspaceTextReader } from '../../../packages/company-pack/src/client/contract/cultivation-data.ts'
-import { WORKSPACE_TEXT_PATHS } from '../../../packages/company-pack/src/client/contract/company-data-plane.ts'
+import { createCompanyDataPlane, WORKSPACE_TEXT_PATHS } from '../../../packages/company-pack/src/client/contract/company-data-plane.ts'
+import { Context } from '@deepseek-ai/cordis'
+import { TestSessions } from '@deepseek-ai/dsh-client-test-runtime'
+import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { readAllClientCss } from '../../support/client-css-sources.ts'
 
 const PACK = join(ROOT, 'packages/company-pack')
@@ -69,5 +72,42 @@ describe('client 面（R3：委派工具卡）', () => {
     for (const call of toolviews) {
       expect(call, '缺 priority（或非负）= 与 vendor details-toolview 同键同优先级 ⇒ 注册 throw').toMatch(/priority:\s*-\d/)
     }
+  })
+
+  it('createCompanyDataPlane.rawFollow 透传可选 assistantStream', async () => {
+    const seen: unknown[] = []
+    const rootCtx = new Context()
+    const sessions = new TestSessions(async (fn) => { await fn() }, rootCtx)
+    const plane = createCompanyDataPlane({
+      sessions,
+      remote: {
+        session: {
+          follow: (request: unknown) => {
+            seen.push(request)
+            return {
+              send: () => {},
+              end: () => {},
+              dispose: () => {},
+              [Symbol.asyncIterator]: () => ({ next: async () => ({ done: true as const, value: undefined }) }),
+            }
+          },
+        },
+        workspaceFiles: {
+          read: async () => ({ ok: true, value: { text: '', eof: true } }),
+          list: async () => ({ ok: true as const, value: { entries: [] } }),
+        },
+        commands: {
+          execute: async () => ({ ok: true, value: { result: { kind: 'success', text: 'ok' } } }),
+        },
+      },
+    })
+    const signal = new AbortController().signal
+    const baseAddr = { kind: 'session' as const, sessionId: 's-1' as SessionId }
+    plane.rawFollow({ address: baseAddr, maxMessages: 1, turnWindow: { minMessages: 1, minTurns: 1 } }, signal)
+    plane.rawFollow({ address: baseAddr, maxMessages: 2, turnWindow: { minMessages: 2, minTurns: 2 }, assistantStream: true }, signal)
+    expect(seen).toEqual([
+      { address: baseAddr, maxMessages: 1, turnWindow: { minMessages: 1, minTurns: 1 } },
+      { address: baseAddr, maxMessages: 2, turnWindow: { minMessages: 2, minTurns: 2 }, assistantStream: true },
+    ])
   })
 })

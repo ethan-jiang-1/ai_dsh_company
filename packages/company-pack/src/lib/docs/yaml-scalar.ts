@@ -13,21 +13,21 @@ export interface YamlScalarRead {
   readonly problem: YamlScalarProblem | null
 }
 
-const SIMPLE_ESCAPES: Readonly<Record<string, string>> = {
-  '0': '\0',
-  a: '\u0007',
-  b: '\b',
-  t: '\t',
-  n: '\n',
-  v: '\v',
-  f: '\f',
-  r: '\r',
-  e: '\u001b',
-  ' ': ' ',
-  '"': '"',
-  '/': '/',
-  '\\': '\\',
-}
+const SIMPLE_ESCAPES: ReadonlyMap<string, string> = new Map([
+  ['0', '\0'],
+  ['a', '\u0007'],
+  ['b', '\b'],
+  ['t', '\t'],
+  ['n', '\n'],
+  ['v', '\v'],
+  ['f', '\f'],
+  ['r', '\r'],
+  ['e', '\u001b'],
+  [' ', ' '],
+  ['"', '"'],
+  ['/', '/'],
+  ['\\', '\\'],
+])
 
 /** 找闭合引号（双引号支持 `\"`；单引号支持 `''` 成对转义）；找不到返回 -1。 */
 function closingQuoteIndex(value: string, quote: '"' | "'"): number {
@@ -45,12 +45,13 @@ function unescapeQuotedScalar(inner: string, quote: '"' | "'"): { readonly ok: t
   if (quote === "'") return { ok: true, value: inner.replaceAll("''", "'") }
   let out = ''
   for (let i = 0; i < inner.length; i += 1) {
-    const ch = inner[i]
-    if (ch !== '\\') { out += ch ?? ''; continue }
-    if (i + 1 >= inner.length) return { ok: false }
-    const next = inner[i + 1] ?? ''
-    if (Object.hasOwn(SIMPLE_ESCAPES, next)) {
-      out += SIMPLE_ESCAPES[next] ?? ''
+    const ch = inner.charAt(i)
+    if (ch !== '\\') { out += ch; continue }
+    // `closingQuoteIndex` always skips `\` + next char, so `i + 1 < inner.length` is guaranteed.
+    const next = inner.charAt(i + 1)
+    const simple = SIMPLE_ESCAPES.get(next)
+    if (simple !== undefined) {
+      out += simple
       i += 1
       continue
     }

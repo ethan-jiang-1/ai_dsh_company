@@ -567,4 +567,29 @@ describe('公司页签体静态渲染（R5-06/D5）', () => {
       host.remove()
     }
   })
+
+  it('PresenceTab badgeRole 通过 displayName / normalizeSeatRoleId 回退解析，且支持未知角色不挂色标', () => {
+    const state = {
+      byId: { 'session-test': { id: 'session-test', origin: 'human', running: false } },
+      projectionsBySession: {
+        'session-test': {
+          values: {
+            agentTeam: {
+              members: [
+                { id: 'm-eng', name: 'vp-eng-q3', role: 'teammate', phase: 'idle' },
+                { id: 'm-unknown', name: 'helper-99', role: 'teammate', phase: 'idle' },
+              ],
+              tasks: [],
+            },
+          },
+        },
+      },
+    }
+    const html = renderToStaticMarkup(createElement(PresenceTab, props({
+      useSessions: (selector: (s: typeof state) => unknown) => selector(state),
+      openMember: async () => {},
+    })))
+    expect(html).toContain('data-wk-role="vp-eng"')
+    expect(html).toContain('helper-99')
+  })
 })

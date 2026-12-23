@@ -297,6 +297,38 @@ describe('workflow run durable view', () => {
       children: [{ label: '', childId: 'ch-1' }],
     }])
   })
+
+  it('覆盖 source.callId 配对、arguments 为 undefined、无 run-end 显式 callId 与孤立 run-start 非枚举终态', () => {
+    const rows = workflowRunRows([
+      { type: 'tool/call', data: { name: 'workflow', callId: 'c-src', arguments: { meta: { name: 'via-source' }, script: '1' } } },
+      { type: 'tool/call', data: { name: 'workflow', callId: 'c-empty' } },
+      { type: 'tool-workflow/run-start', data: { runId: 'r-src', name: 'via-source', source: { callId: 'c-src' } } },
+      { type: 'tool-workflow/run-end', data: { runId: 'r-src', stopReason: 'timeout' } },
+      { type: 'tool-workflow/run-start', data: { runId: 'r-orphan-lost', name: 'orphan-lost' } },
+      { type: 'tool-workflow/run-start', data: { runId: 'r-orphan-done', name: 'orphan-done' } },
+      { type: 'tool-workflow/run-end', data: { runId: 'r-orphan-done', stopReason: 'completed' } },
+      { type: 'tool-workflow/run-start', data: { runId: 'r-orphan-timeout', name: 'orphan-timeout' } },
+      { type: 'tool-workflow/run-end', data: { runId: 'r-orphan-timeout', stopReason: 'max-tokens' } },
+      { type: 'tool/call', data: { name: 'workflow', callId: 'c-non-bg', arguments: JSON.stringify({ meta: { name: 'fg' }, script: '1' }) } },
+      { type: 'tool-workflow/run-start', data: { runId: 'r-fg', name: 'fg', callId: 'c-non-bg' } },
+      { type: 'tool/result', data: { message: { toolCallId: 'c-non-bg', content: [{ type: 'text', text: 'workflow "fg" completed' }] } } },
+      { type: 'tool-workflow/run-end', data: { runId: 'r-fg', stopReason: 'completed' } },
+      { type: 'tool/call', data: { name: 'workflow', callId: 'c-miss', arguments: JSON.stringify({ meta: { name: 'miss' }, script: '1' }) } },
+      { type: 'tool-workflow/run-start', data: { runId: 'r-miss', name: 'miss', callId: 'c-unknown' } },
+      { type: 'tool/call', data: { name: 'workflow', callId: 'c-no-res', arguments: JSON.stringify({ meta: { name: 'no-res' }, script: '1' }) } },
+      { type: 'tool-workflow/run-start', data: { runId: 'r-no-res', name: 'no-res' } },
+      { type: 'tool/result', data: { message: { toolCallId: 'c-no-res', content: [{ type: 'text', text: 'plain' }] } } },
+      { type: 'tool/result', data: { message: { toolCallId: 'c-bad-content' } } },
+    ])
+    const byId = new Map(rows.map(r => [r.runId, r.status]))
+    expect(byId.get('r-src')).toBe('failed')
+    expect(byId.get('r-orphan-lost')).toBe('lost')
+    expect(byId.get('r-orphan-done')).toBe('completed')
+    expect(byId.get('r-orphan-timeout')).toBe('failed')
+    expect(byId.get('r-fg')).toBe('completed')
+    expect(byId.get('r-miss')).toBe('lost')
+    expect(byId.get('r-no-res')).toBe('lost')
+  })
 })
 
 // 负例留证 2026-12-22：BUG-983 —— workflowRunRows 未校验 name===workflow、回退失败前置调用且将 aborted 报 lost。

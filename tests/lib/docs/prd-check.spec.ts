@@ -567,3 +567,114 @@ describe('BUG-901/902：PRD headings 判据与 requirements-check 同口径', ()
     expect(blocks[0]?.body.join('\n')).not.toContain('priority: P2')
   })
 })
+
+describe('coerceLegacyJsonLedgerPrd（隔离旧版 json-ledger PRD 适配）', () => {
+  it('覆盖合法文档、缺根、坏状态、slice/req/ac/changeLog 全部校验路径', async () => {
+    const { coerceLegacyJsonLedgerPrd } = await import('../../../packages/company-pack/src/lib/docs/prd-legacy-json-adapter.ts')
+    const messages = {
+      missingRoot: 'missing root',
+      invalidStatus: (s: string) => `bad status:${s}`,
+      sliceNotObject: (i: number) => `slice !obj:${String(i)}`,
+      sliceMissingId: (i: number) => `slice !id:${String(i)}`,
+      sliceDuplicateId: (i: number, id: string) => `slice dup:${String(i)}:${id}`,
+      sliceMissingGoal: (i: number) => `slice !goal:${String(i)}`,
+      sliceEmptyRequirements: (i: number) => `slice empty:${String(i)}`,
+      missingSlice: 'missing slice',
+      reqNotObject: (i: number) => `req !obj:${String(i)}`,
+      reqInvalidId: (w: string) => `req !id:${w}`,
+      reqDuplicateId: (w: string, id: string) => `req dup:${w}:${id}`,
+      reqMissingTitle: (w: string) => `req !title:${w}`,
+      reqMissingUserStory: (w: string) => `req !story:${w}`,
+      reqMissingSlice: (w: string) => `req !slice:${w}`,
+      reqInvalidType: (w: string) => `req !type:${w}`,
+      reqInvalidPriority: (w: string) => `req !prio:${w}`,
+      reqInvalidStatus: (w: string) => `req !status:${w}`,
+      reqInvalidVerification: (w: string) => `req !ver:${w}`,
+      reqEmptySource: (w: string) => `req !src:${w}`,
+      reqInvalidSourceId: (w: string, s: string) => `req badsrc:${w}:${s}`,
+      reqInvalidDependsOn: (w: string, d: string) => `req baddep:${w}:${d}`,
+      reqSelfDependsOn: (w: string) => `req selfdep:${w}`,
+      acNotObject: (w: string, i: number) => `ac !obj:${w}:${String(i)}`,
+      acInvalidId: (w: string) => `ac !id:${w}`,
+      acDuplicateId: (w: string, id: string) => `ac dup:${w}:${id}`,
+      acMissingGiven: (w: string) => `ac !given:${w}`,
+      acMissingWhen: (w: string) => `ac !when:${w}`,
+      acMissingThen: (w: string) => `ac !then:${w}`,
+      acParentMismatch: (w: string, acId: string, rId: string) => `ac mismatch:${w}:${acId}:${rId}`,
+      reqEmptyAcceptance: (w: string) => `req !ac:${w}`,
+      reqEmptyChangeLog: (w: string) => `req !log:${w}`,
+      missingRequirements: 'missing req',
+      requireArray: (v: unknown, w: string, n: string, errs: string[]) => {
+        if (!Array.isArray(v)) errs.push(`!array:${w}.${n}`)
+      },
+    }
+
+    expect(coerceLegacyJsonLedgerPrd(null, messages).errors).toEqual(['missing root'])
+    const bad = coerceLegacyJsonLedgerPrd({
+      prd: {
+        status: 'invalid',
+        slices: [
+          'not-obj',
+          { id: 'S1', goal: 'g', requirements: ['REQ-001'] },
+          { id: 'S1', goal: '', requirements: [] },
+          { id: '', goal: 'g', requirements: [] },
+        ],
+        requirements: [
+          'not-obj',
+          {
+            id: 'REQ-001',
+            title: 'T',
+            userStory: 'U',
+            slice: 'S1',
+            type: 'bad',
+            priority: 'P9',
+            status: 'ready',
+            verification: 'bad',
+            source: ['BAD'],
+            dependsOn: ['BAD', 'REQ-001'],
+            acceptance: [
+              'not-obj',
+              { id: 'AC-001-1', given: 'g', when: 'w', then: 't' },
+              { id: 'AC-001-1', given: '', when: '', then: '' },
+              { id: 'AC-999-1', given: 'g', when: 'w', then: 't' },
+            ],
+            changeLog: ['not-obj'],
+            openQuestions: ['q1'],
+          },
+          { id: 'REQ-001', source: [], dependsOn: [], acceptance: [], changeLog: [], openQuestions: [] },
+          { id: 'BAD', source: [], dependsOn: [], acceptance: [], changeLog: [], openQuestions: [] },
+        ],
+      },
+    }, messages)
+    expect(bad.errors).toContain('bad status:invalid')
+    expect(bad.errors).toContain('slice dup:2:S1')
+    expect(bad.errors).toContain('req selfdep:requirements[1]')
+    expect(bad.errors).toContain('ac mismatch:requirements[1].acceptance[3]:AC-999-1:REQ-001')
+    expect(bad.errors).toContain('req !log:requirements[1]')
+
+    const ok = coerceLegacyJsonLedgerPrd({
+      prd: {
+        version: '1.0',
+        status: 'ready',
+        slices: [{ id: 'S1', goal: 'MVP', requirements: ['REQ-001'] }],
+        requirements: [{
+          id: 'REQ-001',
+          title: 'Login',
+          type: 'functional',
+          priority: 'P0',
+          status: 'ready',
+          source: ['MR-001'],
+          slice: 'S1',
+          userStory: 'As user...',
+          acceptance: [{ id: 'AC-001-1', given: 'g', when: 'w', then: 't' }],
+          dependsOn: [],
+          verification: 'test',
+          changeLog: [{ at: '2026-12-23', by: 'pm', change: 'init' }],
+          openQuestions: [],
+        }],
+      },
+    }, messages)
+    expect(ok.errors).toEqual([])
+    expect(ok.doc?.requirements).toHaveLength(1)
+  })
+})

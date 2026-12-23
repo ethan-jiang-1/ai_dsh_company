@@ -206,4 +206,14 @@ describe('BUG-989：shouldWarn 拒绝非对象 JSON', () => {
       expect(shouldWarn(raw, NOW, 'tab-a')).toBeNull()
     }
   })
+
+  it('startInstanceGuard 在 localStorage 存有非对象 JSON 时 writeBeat 与 onUnload 均安全重置/跳过', () => {
+    localStorage.setItem(KEY, '[]')
+    const dispose = startInstanceGuard(document)
+    const afterStart: unknown = JSON.parse(localStorage.getItem(KEY) ?? 'null')
+    expect(typeof afterStart === 'object' && afterStart !== null && !Array.isArray(afterStart)).toBe(true)
+    localStorage.setItem(KEY, 'null')
+    dispose()
+    expect(localStorage.getItem(KEY)).toBe('null')
+  })
 })

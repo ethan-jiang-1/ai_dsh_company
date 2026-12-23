@@ -366,4 +366,39 @@ describe('sidebar-right-guard / openOnSessionSurface & trackReturnToMain', () =>
     expect(scoped.uiWorkspace.openSession).toHaveBeenCalledWith('session-1')
     expect(returnToMain).toHaveBeenCalledTimes(1)
   })
+
+  it('contextSources 仅映射字段完整的会话条目，openContext 捕获非 Error 抛出', async () => {
+    const scoped = {
+      sessions: {
+        list: {
+          getSnapshot: () => ({
+            byId: {
+              'complete-1': { id: 'complete-1', cwd: '/ws/a', displayTitle: 'Ready', running: false, blank: false, updatedAt: 42 },
+              'complete-2': { id: 'complete-2', cwd: '/ws/a', displayTitle: 'Peer', running: false, blank: false, updatedAt: 41 },
+              'incomplete-1': { id: 'incomplete-1', cwd: '/ws/a', displayTitle: 'Missing' },
+            },
+          }),
+        },
+        subagentAddress: vi.fn(() => undefined),
+      },
+      uiWorkspace: { openSession: vi.fn() },
+      sidebarRight: { openResource: vi.fn() },
+      remote: {
+        workspaceFiles: {
+          stat: vi.fn(async () => { throw 'string-boom' }),
+        },
+      },
+    }
+    const wiring = makeContextWiring(scoped, id => id, async function* () {}, async () => ({ ok: false as const, reason: 'ENOENT' }))
+    const listed = wiring.contextSources('complete-1' as Parameters<typeof wiring.contextSources>[0]).listSessions('complete-1')
+    expect(listed.ok).toBe(true)
+    if (listed.ok) {
+      expect(listed.value.map(item => item.sessionId)).toEqual(['complete-1', 'complete-2'])
+    }
+    const failed = await wiring.openContext(
+      'complete-1' as Parameters<typeof wiring.openContext>[0],
+      { kind: 'deliverable', ref: 'kb/x.md', title: 't', excerpt: '' },
+    )
+    expect(failed).toEqual({ ok: false, problem: '打不开原文：string-boom' })
+  })
 })

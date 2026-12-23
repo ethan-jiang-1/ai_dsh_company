@@ -17,7 +17,24 @@ export const DEFAULT_LOG_MAX_BYTES = 256 * 1024
  * @param line - 一行文本（调用方自己带换行）。
  * @param maxBytes - 上限（测试可注入）。
  */
-export function appendRotatingLine(path: string, line: string, maxBytes: number = DEFAULT_LOG_MAX_BYTES): void {
+export interface RotatingLogStat {
+  isSymbolicLink(): boolean
+  isDirectory(): boolean
+  isFile(): boolean
+  readonly size: number
+}
+
+export function appendRotatingLine(
+  path: string,
+  line: string,
+  maxBytes: number = DEFAULT_LOG_MAX_BYTES,
+  ops?: {
+    readonly lstatSync?: (target: string) => RotatingLogStat
+    readonly renameSync?: (from: string, to: string) => void
+  },
+): void {
+  const stat = ops?.lstatSync ?? lstatSync
+  const rename = ops?.renameSync ?? renameSync
   const marker = `${sep}${RUN_BUNDLE_DIR}${sep}`
   const index = path.lastIndexOf(marker)
   if (index >= 0) {
@@ -27,7 +44,7 @@ export function appendRotatingLine(path: string, line: string, maxBytes: number 
     // BUG-1077：非 .dsh-company 路径（如 <DSH_HOME>/logs/*.log）同样拒写软链父目录（不误伤 /var -> /private/var 系统别名）。
     const parentDir = dirname(path)
     try {
-      const parentInfo = lstatSync(parentDir)
+      const parentInfo = stat(parentDir)
       if (parentInfo.isSymbolicLink() || !parentInfo.isDirectory()) {
         throw new Error(`refusing to append rotating log inside unsafe directory: ${parentDir}`)
       }
@@ -35,14 +52,14 @@ export function appendRotatingLine(path: string, line: string, maxBytes: number 
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
     }
     mkdirSync(parentDir, { recursive: true })
-    const createdInfo = lstatSync(parentDir)
+    const createdInfo = stat(parentDir)
     if (createdInfo.isSymbolicLink() || !createdInfo.isDirectory()) {
       throw new Error(`refusing to append rotating log inside unsafe directory: ${parentDir}`)
     }
   }
   let size = 0
   try {
-    const info = lstatSync(path)
+    const info = stat(path)
     if (info.isSymbolicLink() || !info.isFile()) {
       throw new Error(`refusing to append rotating log to unsafe target: ${path}`)
     }
@@ -53,14 +70,14 @@ export function appendRotatingLine(path: string, line: string, maxBytes: number 
   if (size >= maxBytes) {
     let backupSafe = true
     try {
-      const backupInfo = lstatSync(`${path}.1`)
+      const backupInfo = stat(`${path}.1`)
       if (backupInfo.isSymbolicLink() || !backupInfo.isFile()) backupSafe = false
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT') backupSafe = false
     }
     if (backupSafe) {
       try {
-        renameSync(path, `${path}.1`)
+        rename(path, `${path}.1`)
       } catch {
         // intentional-fallback: 轮转失败（含并发 ENOENT）不挡本次写入；下一轮再试。
       }

@@ -1,7 +1,7 @@
 /** 培养背景引用（contexts）的 host 行为（R5-23 拆族；临时真实盘）。 */
 import { existsSync, mkdirSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { encodeContextToken, parseContextPayload, pickSessionTurn, contextPayloadText } from '../../../packages/company-pack/src/lib/cultivation/cultivation-context.ts'
 import { parseRecord, recordText, WORK_TEXT_LIMIT } from '../../../packages/company-pack/src/lib/cultivation/cultivation.ts'
 
@@ -457,6 +457,29 @@ describe('BUG-1007：subagent 上下文读取核验真实调用会话 ID', () =>
         'victim-parent',
       )
       expect(owner.kind).toBe('success')
+
+      // Direct readContext edge coverage: throwing String(), missing ctx.get, invalid catalog JSON, unsupported kind
+      const { readContext } = await import('../../../packages/company-pack/src/host/cultivation/cultivation-context-read.ts')
+      const { Context } = await import('@deepseek-ai/cordis')
+      const poisoned = { toString() { throw new Error('cant stringify') } }
+      const throwQueryCtx = new Context()
+      vi.spyOn(throwQueryCtx, 'get').mockImplementation((name: string) => (
+        name === 'sessionQuery' ? { observeSession: async () => { throw poisoned } } : undefined
+      ))
+      const poisonRes = await readContext(throwQueryCtx, workspace, { kind: 'session', ref: 's1' })
+      expect('problem' in poisonRes).toBe(true)
+
+      const noGetCtx = {} as Parameters<typeof readContext>[0]
+      expect('problem' in (await readContext(noGetCtx, workspace, { kind: 'session', ref: 's1' }))).toBe(true)
+
+      mkdirSync(join(workspace, '.dsh-company/kb'), { recursive: true })
+      writeFileSync(join(workspace, '.dsh-company/kb/deliverables-index.json'), '{broken-json')
+      expect('problem' in (await readContext(throwQueryCtx, workspace, { kind: 'deliverable', ref: 'x' }))).toBe(true)
+      writeFileSync(join(workspace, '.dsh-company/kb/deliverables-index.json'), JSON.stringify({ schema: 1 }))
+      expect('problem' in (await readContext(throwQueryCtx, workspace, { kind: 'deliverable', ref: 'x' }))).toBe(true)
+
+      const badKind = await readContext(throwQueryCtx, workspace, { kind: 'unknown' as 'session', ref: 'x' })
+      expect('problem' in badKind).toBe(true)
     })
   })
 })

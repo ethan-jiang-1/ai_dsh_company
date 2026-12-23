@@ -246,3 +246,116 @@ describe('BUG-935：corrupt verificationHistory 不被 verify 覆盖', () => {
     expect(src).not.toContain('dedupKey: `duty-correction:${entry.consultId}:${text.slice(0, 64)}`')
   })
 })
+
+describe('cultivation-hub-dispatch · 远程席位闸、接口卡与 duty-correct 全分支', () => {
+  it('覆盖 remoteSeatGateError、syncRoleInterfaceCard、backfillRoleInterfaceCards、emitSuggestionReceipt 与 commandDutyCorrect', async () => {
+    const {
+      backfillRoleInterfaceCards,
+      commandDutyCorrect,
+      emitSuggestionReceipt,
+      remoteSeatGateError,
+      syncRoleInterfaceCard,
+    } = await import('../../../packages/company-pack/src/host/cultivation/cultivation-hub-dispatch.ts')
+    const { nodeCultivationStorage } = await import('../../../packages/company-pack/src/host/cultivation/cultivation-storage.ts')
+    const { readCollaborationInbox, writeCollaborationInbox } = await import('../../../packages/company-pack/src/host/company-node/collaboration-inbox-store.ts')
+    const { EMPTY_COLLABORATION_INBOX } = await import('../../../packages/company-pack/src/lib/company/collaboration-inbox.ts')
+    const { mkdirSync, existsSync } = await import('node:fs')
+
+    await withCultivationWorkspace(async (workspace) => {
+      const recordsDir = join(workspace, '.dsh-company/cultivation/records')
+      mkdirSync(join(workspace, '.dsh-company/kb/ceo'), { recursive: true })
+      const warns: string[] = []
+      const t = (zh: string) => zh
+      const roleLabel = (r: string) => r
+
+      // remoteSeatGateError: single-node ok; corrupt collaboration.json -> error; cross-seat -> error
+      expect(remoteSeatGateError(workspace, 'cfo', roleLabel, t)).toBeNull()
+      writeFileSync(join(workspace, '.dsh-company/collaboration.json'), '{broken-seats')
+      expect(remoteSeatGateError(workspace, 'cfo', roleLabel, t)?.kind).toBe('error')
+      writeFileSync(join(workspace, '.dsh-company/collaboration.json'), JSON.stringify({
+        enabled: true,
+        self: 'ceo',
+        hub: { url: 'http://127.0.0.1:19999', companyId: 'co-1' },
+        seats: {
+          ceo: { mode: 'local' },
+          cfo: { mode: 'remote', node: 'n2', url: 'http://127.0.0.1:19998' },
+        },
+      }))
+      expect(remoteSeatGateError(workspace, 'ceo', roleLabel, t)).toBeNull()
+      expect(remoteSeatGateError(workspace, 'cfo', roleLabel, t)?.kind).toBe('error')
+
+      // syncRoleInterfaceCard: non-role noop, unreachable noop, adopted record writes interface.md
+      syncRoleInterfaceCard(workspace, recordsDir, nodeCultivationStorage, 'not-a-role')
+      syncRoleInterfaceCard(workspace, recordsDir, { ...nodeCultivationStorage, loadRecords: () => ({ reachable: false, records: [], broken: 0 }) }, 'ceo')
+      expect(existsSync(join(workspace, '.dsh-company/kb/ceo/interface.md'))).toBe(false)
+      writeFileSync(join(recordsDir, '20261223-000001-a1.md'), [
+        '---', 'schema: 1', 'kind: correction', 'targetRole: ceo', 'proposerRole: ceo',
+        'proposerKind: human', 'source: test', 'expectation: Keep concise', 'status: adopted',
+        'methodSlug: concise', 'decidedAt: 2026-12-23T00:00:00.000Z', '---', '', 'Body', '',
+      ].join('\n'))
+      syncRoleInterfaceCard(workspace, recordsDir, nodeCultivationStorage, 'ceo')
+      expect(existsSync(join(workspace, '.dsh-company/kb/ceo/interface.md'))).toBe(true)
+
+      // backfillRoleInterfaceCards: writes adopted cards and warns on throwing storage
+      backfillRoleInterfaceCards(
+        m => warns.push(m),
+        workspace,
+        recordsDir,
+        { ...nodeCultivationStorage, loadRecords: () => ({ reachable: false, records: [], broken: 0 }) },
+      )
+      backfillRoleInterfaceCards(m => warns.push(m), workspace, recordsDir, nodeCultivationStorage)
+      backfillRoleInterfaceCards(m => warns.push(m), workspace, recordsDir, { ...nodeCultivationStorage, loadRecords: () => { throw new Error('disk boom') } })
+      expect(warns.some(w => w.includes('disk boom'))).toBe(true)
+
+      // emitSuggestionReceipt: missing noop; self-origin local update; remote success + remote failure warn
+      const baseCtx = {
+        root: workspace,
+        recordsDir,
+        roleLabel,
+        t,
+        warn: (m: string) => warns.push(m),
+      }
+      await emitSuggestionReceipt(baseCtx, 'missing-rec', 'adopted', {})
+      writeCollaborationInbox(workspace, {
+        ...EMPTY_COLLABORATION_INBOX,
+        suggestions: [
+          { hubMessageId: 'hm-1', suggestionId: 's-self', localRecordId: 'r-self', fromSeat: 'ceo', expectation: 'e', body: 'b', chairmanPinned: false, status: 'open', createdAt: '2026-12-23T00:00:00.000Z' },
+          { hubMessageId: 'hm-2', suggestionId: 's-rem-ok', localRecordId: 'r-rem-ok', fromSeat: 'cfo', expectation: 'e', body: 'b', chairmanPinned: false, status: 'open', createdAt: '2026-12-23T00:00:00.000Z' },
+          { hubMessageId: 'hm-3', suggestionId: 's-rem-fail', localRecordId: 'r-rem-fail', fromSeat: 'coo', expectation: 'e', body: 'b', chairmanPinned: false, status: 'open', createdAt: '2026-12-23T00:00:00.000Z' },
+        ],
+      })
+      const okHub = {
+        self: 'ceo',
+        hubUrl: 'http://127.0.0.1:19999',
+        hubToken: 'tok',
+        fetchImpl: async () => new Response(JSON.stringify({ ok: true }), { status: 200 }),
+      }
+      await emitSuggestionReceipt({ ...baseCtx, hubCollaboration: okHub }, 'r-self', 'rejected', { reason: 'no' })
+      await emitSuggestionReceipt({ ...baseCtx, hubCollaboration: okHub }, 'r-rem-ok', 'adopted', { methodSlug: 'm1' })
+      const failHub = {
+        ...okHub,
+        fetchImpl: async () => new Response('bad request', { status: 400 }),
+      }
+      await emitSuggestionReceipt({ ...baseCtx, hubCollaboration: failHub }, 'r-rem-fail', 'rejected', { reason: 'bad' })
+      expect(readCollaborationInbox(workspace).suggestions.map(s => s.status)).toEqual(['rejected', 'adopted', 'rejected'])
+      expect(warns.some(w => w.includes('suggestion receipt notice failed'))).toBe(true)
+
+      // commandDutyCorrect: usage / missing hub / ambiguous session / missing entry / hub send failure / success
+      expect((await commandDutyCorrect(baseCtx, ['duty-correct'], '')).kind).toBe('error')
+      expect((await commandDutyCorrect(baseCtx, ['duty-correct', 'c1'], 'fix')).kind).toBe('error')
+      writeCollaborationInbox(workspace, {
+        ...EMPTY_COLLABORATION_INBOX,
+        dutyAnswered: [
+          { consultId: 'c-1', dutySessionId: 'ds-dup', fromSeat: 'cfo', threadKey: 't1', promptSummary: 'p1', replySummary: 'r1', status: 'tier1-answered', updatedAt: '2026-12-23T00:00:00.000Z' },
+          { consultId: 'c-2', dutySessionId: 'ds-dup', fromSeat: 'cfo', threadKey: 't2', promptSummary: 'p2', replySummary: 'r2', status: 'tier1-answered', updatedAt: '2026-12-23T00:00:00.000Z' },
+        ],
+      })
+      expect((await commandDutyCorrect({ ...baseCtx, hubCollaboration: okHub }, ['duty-correct', 'ds-dup'], 'fix')).kind).toBe('error')
+      expect((await commandDutyCorrect({ ...baseCtx, hubCollaboration: okHub }, ['duty-correct', 'no-such'], 'fix')).kind).toBe('error')
+      expect((await commandDutyCorrect({ ...baseCtx, hubCollaboration: failHub }, ['duty-correct', 'c-1'], 'fix')).kind).toBe('error')
+      const sent = await commandDutyCorrect({ ...baseCtx, hubCollaboration: okHub }, ['duty-correct', 'c-1'], 'updated answer')
+      expect(sent.kind).toBe('success')
+      expect(readCollaborationInbox(workspace).dutyAnswered.find(d => d.consultId === 'c-1')?.status).toBe('corrected')
+    })
+  })
+})

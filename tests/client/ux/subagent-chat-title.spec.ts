@@ -67,6 +67,25 @@ describe('subagentchat 页签标题回退（BUG-636）', () => {
     // 畸形地址 / 空快照：中性词兜底，绝不回退到 id
     expect(subagentChatTitle('dsh-resource://file/nope', snapshot({}), defaultCompanyT)).toBe('成员对话')
     expect(subagentChatTitle(ADDRESS, { getSnapshot: () => null }, defaultCompanyT)).toBe('成员对话')
+    // 坏 percent 编码、无 ?parent、以及冷父会话 byId.projectionValues.subagentCatalog 回退
+    expect(subagentChatChildId('dsh-resource://subagentchat/session/%E0%A4%A')).toBeUndefined()
+    expect(subagentChatChildId('dsh-resource://subagentchat/')).toBeUndefined()
+    expect(subagentChatTitle('dsh-resource://subagentchat/session/c-cold?parent=p-cold', {
+      getSnapshot: () => ({
+        byId: {
+          'p-cold': { projectionValues: { subagentCatalog: [{ id: 123, label: 'Ignored' }, { id: 'c-cold', label: 'Cold Parent Label' }] } },
+        },
+        projectionsBySession: {},
+      }),
+    }, defaultCompanyT)).toBe('Cold Parent Label')
+    expect(subagentChatTitle('dsh-resource://subagentchat/session/c-noparent', {
+      getSnapshot: () => ({
+        byId: {},
+        projectionsBySession: {
+          'any-parent': { values: { subagentCatalog: [{ id: 'c-noparent', label: 'Scanned Parent Label' }] } },
+        },
+      }),
+    }, defaultCompanyT)).toBe('Scanned Parent Label')
   })
 })
 

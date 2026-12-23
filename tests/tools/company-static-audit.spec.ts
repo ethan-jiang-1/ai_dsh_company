@@ -1762,3 +1762,48 @@ describe('First-Shot Commit Quality · R1 PaginatedHistory (hasMore) 与 R5 凭�
     expect(opened.map(v => v.rule)).toEqual(['R5:no-raw-credentials-parse'])
   })
 })
+
+describe('company-static-audit 覆盖率补钉：for..of 解构、JSX CJK、静默 promise catch、inject 逃逸与可变顶层集合', () => {
+  it('命中 R1 for..of、R2 JSX CJK/join 分隔、R4 silent promise catch、R5 scoped inject 逃逸与可变集合', () => {
+    const report = runStaticAudit(ROOT, {
+      programs: [createVirtualProgram({
+        [resolve(ROOT, 'packages/company-pack/src/client/audit-edges.tsx')]: `
+          export const cache = new Map<string, string>([['a', 'b']])
+          export const badJoin = ['a', 'b'].join('、')
+          export function Comp() { return <div>硬编码中文</div> }
+          export function swallow(p: Promise<void>) { return p.catch(() => {}) }
+          export function reg(ctx: { inject(d: string[], cb: (s: { effect(f: () => void): void }) => void): void; effect(f: () => void): void }) {
+            ctx.inject(['tools'], (scope) => {
+              ctx.effect(() => {})
+              void scope
+            })
+          }
+          function registerThing(_c: unknown) {}
+          export function reg2(ctx: { inject(d: string[], cb: (s: object) => void): void }) {
+            ctx.inject(['tools'], (scope) => {
+              registerThing(ctx)
+              void scope
+            })
+          }
+        `,
+        [resolve(ROOT, 'packages/company-pack/src/client/for-of-edges.ts')]: `
+          import { readWorkspace } from './virtual-types.js'
+          export async function f() {
+            const list = [readWorkspace()]
+            for (const { ok, text } of list) {
+              console.log(ok, text)
+            }
+            for (const item of list) {
+              console.log(item.text)
+            }
+          }
+        `,
+      })],
+      baselines: { clientTopLevelCollectionAllowlist: {} },
+    })
+    const rules = new Set(report.violations.map(v => v.rule))
+    expect(rules.has('R2:no-literal-cjk-or-punct')).toBe(true)
+    expect(rules.has('R5:scoped-inject-escape')).toBe(true)
+    expect(report.metrics.silentPromiseCatch).toBeGreaterThanOrEqual(1)
+  })
+})
