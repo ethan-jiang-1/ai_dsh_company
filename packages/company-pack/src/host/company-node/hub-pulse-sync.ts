@@ -8,7 +8,7 @@ import { readFileInsideState } from '../fs/safe-file.ts'
 import { writeCompanyAtomic } from '../run-bundle/company-root.ts'
 import { parseCollaborationSeats } from '../../lib/company/collaboration-seats.ts'
 import { parseCollaborationPulse, type CollaborationPulseSeatCount } from '../../lib/company/collaboration-pulse.ts'
-import { RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
+import { RUN_BUNDLE_DIR, RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
 import { defaultCompanyHubFetch, type CompanyHubFetch } from './provider.ts'
 
 export type PulseOptInResult =
@@ -46,7 +46,7 @@ function readCollaboration(workspace: string): {
   readonly parsed: ReturnType<typeof parseCollaborationSeats>
   readonly root: string
 } {
-  const root = join(workspace, '.dsh-company')
+  const root = join(workspace, RUN_BUNDLE_DIR)
   const read = readFileInsideState(workspace, join(root, 'collaboration.json'))
   if (read.kind === 'missing') return { parsed: { ok: false, error: 'missing' }, root }
   if (read.kind === 'unsafe') return { parsed: { ok: false, error: 'unsafe' }, root }
@@ -83,7 +83,7 @@ async function setCompanyPulseOptInUnlocked(options: {
   if (!parsed.ok) {
     // Preserve the previous distinction: a missing file is the legacy single-host
     // case while an unreadable/malformed existing file is corruption.
-    const read = readFileInsideState(options.workspace, join(options.workspace, '.dsh-company', 'collaboration.json'))
+    const read = readFileInsideState(options.workspace, join(options.workspace, RUN_BUNDLE_PATHS.collaboration))
     return { ok: false, code: read.kind === 'missing' ? 'single-host' : 'corrupt' }
   }
   if (!parsed.value.enabled) return { ok: false, code: 'single-host' }
@@ -114,7 +114,7 @@ async function setCompanyPulseOptInUnlocked(options: {
     if (!latest.parsed.ok) return { ok: false, code: latest.parsed.error === 'missing' ? 'single-host' : 'corrupt' }
     parsed = latest.parsed
     const nextConfig = { ...parsed.value, pulseOptIn: false }
-    writeCompanyAtomic(options.workspace, '.dsh-company/collaboration.json', `${JSON.stringify(nextConfig, null, 2)}\n`)
+    writeCompanyAtomic(options.workspace, RUN_BUNDLE_PATHS.collaboration, `${JSON.stringify(nextConfig, null, 2)}\n`)
     writePulseFile(options.workspace, false, 0, [])
     return { ok: true, enabled: false }
   }
@@ -124,7 +124,7 @@ async function setCompanyPulseOptInUnlocked(options: {
   }
   if (!options.hubUrl || !options.hubToken) {
     const nextConfig = { ...parsed.value, pulseOptIn: true }
-    writeCompanyAtomic(options.workspace, '.dsh-company/collaboration.json', `${JSON.stringify(nextConfig, null, 2)}\n`)
+    writeCompanyAtomic(options.workspace, RUN_BUNDLE_PATHS.collaboration, `${JSON.stringify(nextConfig, null, 2)}\n`)
     writePulseFile(options.workspace, true, 0, [])
     return { ok: true, enabled: true, syncWarning: 'Hub not configured' }
   }
@@ -147,7 +147,7 @@ async function setCompanyPulseOptInUnlocked(options: {
   if (!latest.parsed.ok) return { ok: false, code: latest.parsed.error === 'missing' ? 'single-host' : 'corrupt' }
   parsed = latest.parsed
   const nextConfig = { ...parsed.value, pulseOptIn: true }
-  writeCompanyAtomic(options.workspace, '.dsh-company/collaboration.json', `${JSON.stringify(nextConfig, null, 2)}\n`)
+  writeCompanyAtomic(options.workspace, RUN_BUNDLE_PATHS.collaboration, `${JSON.stringify(nextConfig, null, 2)}\n`)
   try {
     const pulse = await pullCompanyPulseSnapshot({ hubUrl: base, hubToken: options.hubToken, fetchImpl })
     writePulseFile(options.workspace, true, pulse.finalDocs, pulse.seats)

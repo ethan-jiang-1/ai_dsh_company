@@ -9,6 +9,7 @@
  */
 
 import { parseContextPayload, contextPayloadText, type CultivationContext } from './cultivation-context.ts'
+import { splitFrontmatter } from '../docs/markdown-shape.ts'
 import { journalTitle } from './cultivation-inbox.ts'
 
 /** 来源为“会话内提交”的落盘标记（host 按当前语言写中/英文，读侧统一识别）。 */
@@ -170,17 +171,17 @@ export function recordText(draft: RecordDraft): string {
  * 收件箱不撒谎也不崩（wire 边界不信任）。
  */
 function recordFrontmatter(text: string): { readonly fields: Map<string, string>; readonly body: string } | null {
-  const match = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(text)
-  if (match?.[1] === undefined) return null
+  const split = splitFrontmatter(text)
+  if (!split.present) return null
   const fields = new Map<string, string>()
-  for (const line of match[1].split('\n')) {
+  for (const line of split.block.split('\n')) {
     const colon = line.indexOf(':')
     if (colon <= 0) continue
     const key = line.slice(0, colon)
     if (!/^[a-zA-Z]+$/.test(key)) continue
     fields.set(key, line.slice(colon + 1).trim())
   }
-  return { fields, body: text.slice(match[0].length) }
+  return { fields, body: split.body }
 }
 
 /**
@@ -360,9 +361,9 @@ export function methodSkillText(input: { readonly slug: string; readonly expecta
  * @returns 问题代号（`frontmatter-shape` / `name-mismatch` / `description-mismatch`）或 null。
  */
 export function methodSkillProblem(text: string, slug: string, expectation: string): string | null {
-  const match = /^---\n([\s\S]*?)\n---\n/.exec(text)
-  if (match?.[1] === undefined) return 'frontmatter-shape'
-  const lines = match[1].split('\n')
+  const split = splitFrontmatter(text)
+  if (!split.present || split.afterClosingFence === '') return 'frontmatter-shape'
+  const lines = split.block.split('\n')
   const nameLine = lines.find(line => line.startsWith('name:'))
   const descriptionLine = lines.find(line => line.startsWith('description:'))
   if (lines.length !== 2 || nameLine === undefined || descriptionLine === undefined) return 'frontmatter-shape'

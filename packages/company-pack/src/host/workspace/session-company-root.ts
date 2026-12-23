@@ -25,6 +25,7 @@ import { validateBundleManifestValue } from '../run-bundle/bundle-manifest-check
 import { currentPackMetadata } from '../run-bundle/bundle-manifest.ts'
 import { canonicalPath, hasSafeCompanyRoot } from '../run-bundle/paths.ts'
 import { isDangerousRoot } from './dangerous-roots.ts'
+import { RUN_BUNDLE_DIR } from '../../lib/shared/run-bundle-paths.ts'
 
 /** 解析来源：session = cwd 自身/祖先；boot = 启动盘兜底；seed = 无 bundle 的已初始化盘；none = 盘外。 */
 export type CompanyRootSource = 'session' | 'boot' | 'seed' | 'none'
@@ -39,7 +40,7 @@ export interface CompanyRootResolution {
 
 /** 目标是否是 root 内、非 symlink 的普通文件（复用 host/fs 的唯一安全读判据）。 */
 function isUnsupportedOrUnparseableBundle(root: string): boolean {
-  const read = readFileInsideState(root, join(root, '.dsh-company', 'bundle.json'))
+  const read = readFileInsideState(root, join(root, RUN_BUNDLE_DIR, 'bundle.json'))
   if (read.kind !== 'text') return read.kind !== 'missing'
   try {
     const parsed: unknown = JSON.parse(read.text)
@@ -62,7 +63,7 @@ function findBundleRoot(start: string): string | undefined {
   let nearest: string | undefined
   let outermostBlocked: string | undefined
   while (cursor !== '' && !isDangerousRoot(cursor)) {
-    const bundlePath = join(cursor, '.dsh-company', 'bundle.json')
+    const bundlePath = join(cursor, RUN_BUNDLE_DIR, 'bundle.json')
     if (plainFileProblem(cursor, bundlePath) !== 'missing') {
       if (nearest === undefined) nearest = cursor
       if (isUnsupportedOrUnparseableBundle(cursor)) outermostBlocked = cursor

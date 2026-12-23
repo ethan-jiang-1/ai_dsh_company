@@ -6,6 +6,7 @@ import { createHash } from 'node:crypto'
 import { join } from 'node:path'
 import type { HubDocRecord } from '../hub/hub-store.ts'
 import { sharedDocOwner } from '../../lib/company/shared-doc-paths.ts'
+import { RUN_BUNDLE_DIR, RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
 import { listPlainTextFilesInside, readFileInsideState, removeTextInside, writeTextInside } from '../fs/safe-file.ts'
 import { defaultCompanyHubFetch, type CompanyHubFetch } from './provider.ts'
 
@@ -48,7 +49,7 @@ interface SyncedDocBaseline {
 }
 
 /** Host-only durable pull/push baseline; never shared through sharedDocOwner. */
-const SYNC_STATE_REL = '.dsh-company/collaboration-docs-sync.json'
+const SYNC_STATE_REL = RUN_BUNDLE_PATHS.collaborationDocsSync
 
 function loadSyncedBaselines(roots: readonly string[]): Map<string, SyncedDocBaseline> {
   const map = new Map<string, SyncedDocBaseline>()
@@ -135,7 +136,7 @@ async function syncOnce(
   const localSnapshot = new Map<string, { readonly mtimeMs: number; readonly sha256: string }>()
   const dualRootConflicts = new Set<string>()
   for (const root of options.roots) {
-    for (const file of listPlainTextFilesInside(root, join(root, '.dsh-company'))) {
+    for (const file of listPlainTextFilesInside(root, join(root, RUN_BUNDLE_DIR))) {
       const fileSha = sha256Text(file.text)
       localSnapshot.set(`${root}\u0000${file.path}`, { mtimeMs: file.mtimeMs, sha256: fileSha })
       if (sharedDocOwner(file.path) !== options.seat) continue

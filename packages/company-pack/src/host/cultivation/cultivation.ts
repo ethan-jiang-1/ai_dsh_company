@@ -106,7 +106,7 @@ import {
 } from '../../lib/company/collaboration-inbox.ts'
 import { deriveRoleInterfaceCardFromRecords, renderRoleInterfaceCard } from '../../lib/company/role-interface-card.ts'
 import { isRoleId } from '../../lib/shared/role-copy.ts'
-import { RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
+import { RUN_BUNDLE_DIR, RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
 
 /** bundle patch 行注入的 host config（cordis.patch.yml `company-client` 行）。 */
 /** 重复文案的唯一家（R2 CJK 棘轮：同一句只留一个字面量）。 */
@@ -247,7 +247,7 @@ function isInitializedSecondaryCompanyRootDir(cwd: string, primaryRoot: string):
   if (cwd === '' || isDangerousRoot(cwd)) return false
   // 若 cwd 在 primaryRoot 内部（子目录），禁止分叉写第二份培养账本
   if (isInsideRoot(primaryRoot, cwd)) return false
-  const companyDir = join(cwd, '.dsh-company')
+  const companyDir = join(cwd, RUN_BUNDLE_DIR)
   if (!isPlainDirNoSymlink(companyDir)) return false
   return isPlainDirNoSymlink(join(companyDir, 'kb')) || isPlainDirNoSymlink(join(companyDir, 'cultivation'))
 }
@@ -923,7 +923,7 @@ function syncRoleInterfaceCard(
     const loaded = storage.loadRecords(recordsDir, true)
     if (!loaded.reachable) return
     const card = deriveRoleInterfaceCardFromRecords(role, loaded.records)
-    writeCompanyAtomic(root, `.dsh-company/kb/${role}/interface.md`, renderRoleInterfaceCard(card))
+    writeCompanyAtomic(root, `${RUN_BUNDLE_PATHS.kb}/${role}/interface.md`, renderRoleInterfaceCard(card))
   } catch { /* intentional-fallback: interface card refresh must not undo an already committed method change */ }
 }
 
@@ -941,7 +941,7 @@ function backfillRoleInterfaceCards(
       if (!isRoleId(role)) continue
       const card = deriveRoleInterfaceCardFromRecords(role, loaded.records)
       if (card.adoptedRules === 0) continue
-      writeCompanyAtomic(root, `.dsh-company/kb/${role}/interface.md`, renderRoleInterfaceCard(card))
+      writeCompanyAtomic(root, `${RUN_BUNDLE_PATHS.kb}/${role}/interface.md`, renderRoleInterfaceCard(card))
     }
   } catch (error) {
     logCultivation(ctx, 'warn', `company-pack: interface card backfill skipped: ${(error as Error).message}`)

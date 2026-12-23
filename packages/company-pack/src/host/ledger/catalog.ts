@@ -16,7 +16,7 @@ import {
   type CatalogScanEntry,
   type DeliverablesCatalog,
 } from '../../lib/deliverables/deliverables-catalog.ts'
-import { RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
+import { RUN_BUNDLE_DIR, RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
 import { catalogPath, readCatalogState } from './catalog-state.ts'
 import { plainFileProblem } from '../fs/safe-file.ts'
 import { writeFailureClause } from '../fs/write-failure.ts'
@@ -284,8 +284,8 @@ export function ensureSecondaryWorkspaceCatalog(
 ): void {
   const normalized = canonicalPath(targetWorkspace)
   if (normalized === '' || normalized === primaryWorkspace) return
-  if (!isRealDirectory(join(normalized, '.dsh-company'))) return
-  if (!isRealDirectory(join(normalized, '.dsh-company', 'kb'))) return
+  if (!isRealDirectory(join(normalized, RUN_BUNDLE_DIR))) return
+  if (!isRealDirectory(join(normalized, RUN_BUNDLE_DIR, 'kb'))) return
   // BUG-687：`corrupt` / 更高版本（v99）次工作区必须彻底只读停写，派生索引也不得补建。
   if (targetWorkspaceWriteBlockReason(normalized) !== null) return
   if (readCatalogState(normalized).status !== 'missing') return

@@ -7,6 +7,8 @@
  * 面板应答，注意力中心观察者跨会话显示。
  */
 
+import { RUN_BUNDLE_PATHS } from '../shared/run-bundle-paths.ts'
+
 /** 红线标尺对照（可选结构化字段，供闸门 B 双签卡渲染 `tabular-nums` 红线对比）。 */
 export interface SignoffMetricComparison {
   readonly label: string
@@ -297,9 +299,9 @@ export function extractSignoffRequestId(...texts: readonly (string | undefined)[
 /** Resolve signoff markdown path: per-deliverable when slug is known, else legacy flat path. */
 export function resolveSignoffRecordPath(role: string, deliverableSlug?: string): string {
   if (deliverableSlug !== undefined && isValidDeliverableSlug(deliverableSlug)) {
-    return `.dsh-company/deliverables/${deliverableSlug}/signoffs/${role}.md`
+    return `${RUN_BUNDLE_PATHS.deliverables}/${deliverableSlug}/signoffs/${role}.md`
   }
-  return `.dsh-company/signoffs/${role}.md`
+  return `${RUN_BUNDLE_PATHS.signoffs}/${role}.md`
 }
 
 /** Render the owner-side signoff record written to `.dsh-company/signoffs/<role>.md` or per-deliverable path. */

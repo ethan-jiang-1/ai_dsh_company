@@ -7,6 +7,7 @@
  */
 import { join } from 'node:path'
 import { readFileInsideState } from '../fs/safe-file.ts'
+import { RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
 import { writeCompanyAtomic } from '../run-bundle/company-root.ts'
 
 export interface HubNoticeOutboxEntry {
@@ -28,7 +29,7 @@ export type HubNoticeOutboxRead =
   | { readonly kind: 'invalid'; readonly reason: string }
   | { readonly kind: 'unsafe'; readonly reason: string }
 
-const OUTBOX_FILE = '.dsh-company/collaboration-notice-outbox.json'
+const OUTBOX_FILE = RUN_BUNDLE_PATHS.collaborationNoticeOutbox
 const OUTBOX_LIMIT = 100
 export const OUTBOX_MAX_ATTEMPTS = 20
 export const OUTBOX_TTL_MS = 7 * 24 * 60 * 60 * 1000
@@ -75,7 +76,7 @@ function parseEntry(value: unknown): HubNoticeOutboxEntry | undefined {
 
 export function readHubNoticeOutboxState(workspace: string): HubNoticeOutboxRead {
   if (workspace.trim() === '') return { kind: 'missing' }
-  const read = readFileInsideState(workspace, join(workspace, '.dsh-company', 'collaboration-notice-outbox.json'))
+  const read = readFileInsideState(workspace, join(workspace, RUN_BUNDLE_PATHS.collaborationNoticeOutbox))
   if (read.kind === 'missing') return { kind: 'missing' }
   if (read.kind === 'unsafe') return { kind: 'unsafe', reason: read.reasonEn }
   let parsed: unknown

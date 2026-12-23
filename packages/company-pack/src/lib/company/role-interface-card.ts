@@ -4,6 +4,7 @@
  * never includes unchecked titles, bodies, work notes, verifications, or journals.
  */
 import type { CultivationRecord } from '../cultivation/cultivation-record.ts'
+import { splitFrontmatter } from '../docs/markdown-shape.ts'
 import { isRoleId, type RoleId } from '../shared/role-copy.ts'
 
 export interface RoleInterfaceCard {
@@ -72,10 +73,10 @@ export function renderRoleInterfaceCard(card: RoleInterfaceCard): string {
 /** Parse a rendered `interface.md` card; returns null on missing or malformed structure. */
 export function parseRoleInterfaceCard(raw: string | null | undefined): RoleInterfaceCard | null {
   if (typeof raw !== 'string') return null
-  const match = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(raw)
-  if (match?.[1] === undefined) return null
+  const split = splitFrontmatter(raw)
+  if (!split.present) return null
   const fields = new Map<string, string>()
-  for (const line of match[1].split(/\r?\n/)) {
+  for (const line of split.block.split(/\r?\n/)) {
     const colon = line.indexOf(':')
     if (colon <= 0) continue
     const key = line.slice(0, colon).trim()
@@ -89,7 +90,7 @@ export function parseRoleInterfaceCard(raw: string | null | undefined): RoleInte
   const adoptedRules = Number(countRaw)
   if (!Number.isSafeInteger(adoptedRules) || adoptedRules < 0) return null
 
-  const body = raw.slice(match[0].length)
+  const body = split.body
   const publicTitles: string[] = []
   let inTitles = false
   for (const rawLine of body.split(/\r?\n/)) {

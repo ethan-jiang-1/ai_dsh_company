@@ -42,7 +42,9 @@ import type { GateContext } from './lib/worktree-files.ts'
 
 const HOST = 'packages/company-pack/src/host'
 const GOVERNANCE_DIRS = ['checks/gates', 'checks/lib', 'probes/lib', 'tools/lib']
-const COMPANY_REF = /\.dsh-company|companyHomeOf|companyFilePath|RUN_BUNDLE_PATHS/
+const SRC_FRONTMATTER_DIR = 'packages/company-pack/src'
+const SRC_FRONTMATTER_OWNER = 'packages/company-pack/src/lib/docs/markdown-shape-core.ts'
+const COMPANY_REF = /\.dsh-company|companyHomeOf|companyFilePath|RUN_BUNDLE_PATHS|RUN_BUNDLE_DIR|runBundleRel/
 const RAW_FRONTMATTER_RE = new RegExp(
   String.raw`^\^(?:\(\?:(?:\\uFEFF|\\ufeff|\\xEF\\xBB\\xBF|\uFEFF)\)\?`
   + String.raw`|(?:\\uFEFF|\\ufeff|\\xEF\\xBB\\xBF|\uFEFF)\?)?---(?:\\r\?\\n|\\n|\\s|\s|\$)`,
@@ -254,12 +256,21 @@ function scanRawParsingProblems(root: string, primitives: readonly string[]): { 
   const allowed = new Set(primitives)
   const problems: string[] = []
   let scanned = 0
-  for (const dirRel of GOVERNANCE_DIRS) {
+  const isSrcTs = (name: string): boolean => /\.(?:ts|tsx|mts|cts)$/.test(name) && !name.endsWith('.d.ts')
+  const scanDirs: ReadonlyArray<{
+    readonly dirRel: string
+    readonly matcher: (name: string) => boolean
+    readonly frontmatterOnly: boolean
+  }> = [
+    ...GOVERNANCE_DIRS.map(dirRel => ({ dirRel, matcher: isScriptAsset, frontmatterOnly: false })),
+    { dirRel: SRC_FRONTMATTER_DIR, matcher: isSrcTs, frontmatterOnly: true },
+  ]
+  for (const { dirRel, matcher, frontmatterOnly } of scanDirs) {
     const absDir = join(root, dirRel)
     if (!existsSync(absDir)) continue
-    for (const absFile of walkMatching(absDir, isScriptAsset)) {
+    for (const absFile of walkMatching(absDir, matcher)) {
       const rel = absFile.slice(root.length + 1).replaceAll('\\', '/')
-      if (allowed.has(rel) || rel === RAW_SCAN_SELF) continue
+      if (allowed.has(rel) || rel === RAW_SCAN_SELF || rel === SRC_FRONTMATTER_OWNER) continue
       scanned += 1
       const sourceText = readFileSync(absFile, 'utf8')
       const sf = ts.createSourceFile(rel, sourceText, ts.ScriptTarget.Latest, true)
@@ -269,9 +280,9 @@ function scanRawParsingProblems(root: string, primitives: readonly string[]): { 
         if (RAW_FRONTMATTER_RE.test(pattern)) {
           problems.push(
             `${rel}:${String(line)} → 禁止手写裸 frontmatter 正则 /${pattern}/`
-            + '（改调 tools/lib/core/repo-markdown.ts 的 parseFrontmatter）',
+            + '（改调 tools/lib/core/repo-markdown.ts 的 parseFrontmatter 或 markdown-shape.ts 的 splitFrontmatter）',
           )
-        } else if (RAW_HEADING_SPLIT_RE.test(pattern) || RAW_HEADING_ANYWHERE_RE.test(pattern)) {
+        } else if (!frontmatterOnly && (RAW_HEADING_SPLIT_RE.test(pattern) || RAW_HEADING_ANYWHERE_RE.test(pattern))) {
           problems.push(
             `${rel}:${String(line)} → 禁止手写裸 Markdown 节切分正则 /${pattern}/`
             + '（改调 repo-markdown.ts 或 markdown-shape-core.ts）',
@@ -296,7 +307,7 @@ function scanRawParsingProblems(root: string, primitives: readonly string[]): { 
               `${rel}:${String(line)} → 禁止手写裸 frontmatter 前缀判据 .startsWith(${JSON.stringify(prefix)})`
               + '（改调 tools/lib/core/repo-markdown.ts 的 parseFrontmatter）',
             )
-          } else if (prefix !== undefined && RAW_HEADING_STRING_RE.test(prefix)) {
+          } else if (!frontmatterOnly && prefix !== undefined && RAW_HEADING_STRING_RE.test(prefix)) {
             problems.push(
               `${rel}:${String(line)} → 禁止手写裸 Markdown 节判据 .${node.expression.name.text}(${JSON.stringify(prefix)})`
               + '（改调 repo-markdown.ts 的 headingSections）',

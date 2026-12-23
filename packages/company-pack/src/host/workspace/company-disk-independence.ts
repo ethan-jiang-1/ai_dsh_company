@@ -10,6 +10,7 @@
  * 独立节点/值班盘启动”的问题，供 dev:team 与 S4 部署启动器消费。
  */
 import { dirname, join } from 'node:path'
+import { RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
 import { isInside, plainDirectoryProblem, plainFileProblem } from '../fs/safe-file.ts'
 import { canonicalPath, hasSafeCompanyRoot } from '../run-bundle/paths.ts'
 import { resolveCompanySessionRoot } from './session-company-root.ts'
@@ -48,7 +49,7 @@ export function companyDiskIndependenceProblem(input: CompanyDiskIndependenceInp
   if (directoryProblem !== null) {
     return { code: 'not-directory', reason: `Company disk is not a directory (${directoryProblem}): ${raw}` }
   }
-  const bundleProblem = plainFileProblem(disk, join(disk, '.dsh-company', 'bundle.json'))
+  const bundleProblem = plainFileProblem(disk, join(disk, RUN_BUNDLE_PATHS.manifest))
   if (bundleProblem !== null) {
     return {
       code: 'missing-bundle',

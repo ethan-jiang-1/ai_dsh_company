@@ -6,6 +6,7 @@
  */
 import type { Context } from '@deepseek-ai/cordis'
 import { readTextInside } from '../fs/safe-file.ts'
+import { RUN_BUNDLE_DIR } from '../../lib/shared/run-bundle-paths.ts'
 import { join } from 'node:path'
 import { blockedCompanyTextPair } from './blocked-text.ts'
 import { registerLocalizedCommand } from './localized-command.ts'
@@ -70,7 +71,7 @@ export function registerPrdCommand(ctx: Context, options: PrdCommandOptions): vo
         const resolved = resolveDeliverablePath(workspace, parsed.slug, text)
         if (!resolved.ok) return { kind: 'error' as const, text: resolved.text }
         const { dir } = resolved
-        const companyRoot = join(workspace, '.dsh-company')
+        const companyRoot = join(workspace, RUN_BUNDLE_DIR)
         const mrdPath = join(dir, 'mrd.md')
         const prdPath = join(dir, 'prd.md')
         const mrd = readTextInside(companyRoot, mrdPath)

@@ -9,6 +9,7 @@ import { lstatSync } from 'node:fs'
 import { canonicalRealPath, resolveRealPathResult } from '../fs/safe-file.ts'
 import { dirname, isAbsolute, join, resolve } from 'node:path'
 import { isDangerousRoot } from '../workspace/dangerous-roots.ts'
+import { RUN_BUNDLE_DIR } from '../../lib/shared/run-bundle-paths.ts'
 
 /** 规范路径：能 realpath 就 realpath，否则 resolve。 */
 export function canonicalPath(path: string): string {
@@ -44,7 +45,7 @@ function isPlainDir(target: string): boolean {
 /** 判断目录是否为非危险根、含非软链 `.dsh-company/` 的合法公司工作区根。 */
 export function hasSafeCompanyRoot(dir: string, requireKb = false): boolean {
   if (dir === '' || isDangerousRoot(dir)) return false
-  const companyDir = join(dir, '.dsh-company')
+  const companyDir = join(dir, RUN_BUNDLE_DIR)
   if (!isPlainDir(companyDir)) return false
   if (requireKb) return isPlainDir(join(companyDir, 'kb'))
   return isPlainDir(join(companyDir, 'kb')) || isPlainDir(join(companyDir, 'deliverables'))

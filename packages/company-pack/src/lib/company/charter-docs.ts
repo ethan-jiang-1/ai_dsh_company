@@ -1,4 +1,4 @@
-import { scanDocumentDetailed } from '../docs/markdown-shape.ts'
+import { scanDocumentDetailed, splitFrontmatter } from '../docs/markdown-shape.ts'
 import { yamlScalar, yamlScalarOrProblem } from '../docs/yaml-scalar.ts'
 import { isDutySessionId } from './duty-session.ts'
 
@@ -35,7 +35,6 @@ export interface CrossWorkspacePendingSummary {
   readonly pendingCount: number
 }
 
-const FRONTMATTER_RE = /^---\r?\n([\s\S]*?)\r?\n---/
 const FULLWIDTH_COLON = String.fromCharCode(0xff1a)
 // 同时兼容 `- **标签**: 说明`、`- **标签：** 说明`（中文冒号在加粗内）及 `* **Label**: ...`
 const POLICY_BULLET_RE = new RegExp(`^[-*]\\s+\\*\\*([^*]+)\\*\\*\\s*(?:[:${FULLWIDTH_COLON}]\\s*)?(.+)$`)
@@ -51,21 +50,21 @@ function cleanCharterScalar(raw: string): string {
 const u = (...codes: readonly number[]): string => String.fromCharCode(...codes)
 
 // Legacy Chinese/English company.md top-level keys (non-UI parser tokens; encoded via char codes to keep src/lib CJK-literal-free).
-const LEGACY_CHARTER_KEY_MAP: Readonly<Record<string, 'company' | 'productName' | 'productType' | 'timeZone' | 'sample'>> = {
-  company: 'company',
-  [u(0x516c, 0x53f8, 0x540d)]: 'company',
-  [u(0x516c, 0x53f8)]: 'company',
-  productName: 'productName',
-  [u(0x4ea7, 0x54c1, 0x540d)]: 'productName',
-  [u(0x54c1, 0x724c, 0x540d)]: 'productName',
-  productType: 'productType',
-  [u(0x4ea7, 0x54c1, 0x7c7b, 0x578b)]: 'productType',
-  [u(0x54c1, 0x7c7b)]: 'productType',
-  timeZone: 'timeZone',
-  [u(0x65f6, 0x533a)]: 'timeZone',
-  sample: 'sample',
-  [u(0x6837, 0x4f8b)]: 'sample',
-}
+const LEGACY_CHARTER_KEY_MAP: ReadonlyMap<string, 'company' | 'productName' | 'productType' | 'timeZone' | 'sample'> = new Map([
+  ['company', 'company'],
+  [u(0x516c, 0x53f8, 0x540d), 'company'],
+  [u(0x516c, 0x53f8), 'company'],
+  ['productName', 'productName'],
+  [u(0x4ea7, 0x54c1, 0x540d), 'productName'],
+  [u(0x54c1, 0x724c, 0x540d), 'productName'],
+  ['productType', 'productType'],
+  [u(0x4ea7, 0x54c1, 0x7c7b, 0x578b), 'productType'],
+  [u(0x54c1, 0x7c7b), 'productType'],
+  ['timeZone', 'timeZone'],
+  [u(0x65f6, 0x533a), 'timeZone'],
+  ['sample', 'sample'],
+  [u(0x6837, 0x4f8b), 'sample'],
+])
 
 const LEGACY_YES_TOKEN = u(0x662f)
 const LEGACY_NO_TOKEN = u(0x5426)
@@ -103,7 +102,7 @@ export function parseLegacyCharterFields(
     const match = LEGACY_CHARTER_LINE_RE.exec(trimmed)
     if (match === null) continue
     const rawKey = (match[1] ?? '').trim()
-    const canonical = Object.hasOwn(LEGACY_CHARTER_KEY_MAP, rawKey) ? LEGACY_CHARTER_KEY_MAP[rawKey] : undefined
+    const canonical = LEGACY_CHARTER_KEY_MAP.get(rawKey)
     if (!canonical || fields.has(canonical)) continue
     const rawValue = match[2] ?? ''
     if (options?.strictScalar === true) {
@@ -130,11 +129,11 @@ export function isSampleFlag(raw: string | undefined): boolean {
 export function parseCompanyCharter(markdown: string | null | undefined): CompanyCharterInfo | null {
   if (typeof markdown !== 'string' || markdown.trim() === '') return null
   const trimmed = markdown.trimStart()
-  const match = FRONTMATTER_RE.exec(trimmed)
+  const split = splitFrontmatter(trimmed)
   let fields: ReadonlyMap<string, string> | null
-  if (match !== null) {
+  if (split.present) {
     const map = new Map<string, string>()
-    for (const rawLine of (match[1] ?? '').split(/\r?\n/)) {
+    for (const rawLine of split.block.split(/\r?\n/)) {
       const idx = rawLine.indexOf(':')
       if (idx <= 0) continue
       const key = rawLine.slice(0, idx).trim()

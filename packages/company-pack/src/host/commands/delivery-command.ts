@@ -7,6 +7,7 @@
  */
 import type { Context } from '@deepseek-ai/cordis'
 import { readFileSync, readdirSync, statSync } from 'node:fs'
+import { RUN_BUNDLE_DIR } from '../../lib/shared/run-bundle-paths.ts'
 import { join } from 'node:path'
 import { blockedCompanyTextPair } from './blocked-text.ts'
 import { registerLocalizedCommand } from './localized-command.ts'
@@ -149,7 +150,7 @@ export function registerDeliveryCommand(ctx: Context, options: DeliveryCommandOp
         const resolved = resolveDeliverablePath(workspace, parsed.slug, tr)
         if (!resolved.ok) return { kind: 'error' as const, text: resolved.text }
         const { root } = resolved
-        const companyRoot = join(workspace, '.dsh-company')
+        const companyRoot = join(workspace, RUN_BUNDLE_DIR)
         const metaRead = readFileInsideState(companyRoot, join(root, 'meta.md'))
         if (metaRead.kind === 'unsafe') {
           return { kind: 'error' as const, text: tr(metaRead.reasonZh, metaRead.reasonEn) }

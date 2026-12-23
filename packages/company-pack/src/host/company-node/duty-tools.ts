@@ -3,6 +3,7 @@
  * except the read/skill/ask surface, with a clear alternative in the reason.
  */
 import { isRelativeEscape } from '../../lib/shared/path-sanitize.ts'
+import { RUN_BUNDLE_DIR } from '../../lib/shared/run-bundle-paths.ts'
 import { isAbsolute, relative, sep } from 'node:path'
 import { resolvePhysicalPath } from '../run-bundle/paths.ts'
 
@@ -71,7 +72,7 @@ export function dutyDraftWriteProblem(
   const parts = rel.split('/')
   if (
     parts.length !== 5
-    || parts[0] !== '.dsh-company'
+    || parts[0] !== RUN_BUNDLE_DIR
     || parts[1] !== 'deliverables'
     || parts[3] !== 'drafts'
     || parts[4] !== `${self}.md`

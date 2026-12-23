@@ -7,6 +7,7 @@
 import { join } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import { readFileInsideState } from '../fs/safe-file.ts'
+import { RUN_BUNDLE_DIR } from '../../lib/shared/run-bundle-paths.ts'
 import {
   LEGACY_COLLABORATION_SEATS,
   parseCollaborationSeats,
@@ -21,7 +22,7 @@ export const COMPANY_SEATS_FILE = 'collaboration.json'
 /** Read one workspace's seat routing; empty workspace or missing file = legacy. */
 export function createCompanySeatsService(workspace: string): CompanySeatsService {
   if (workspace === '') return legacyService()
-  const read = readFileInsideState(workspace, join(workspace, '.dsh-company', COMPANY_SEATS_FILE))
+  const read = readFileInsideState(workspace, join(workspace, RUN_BUNDLE_DIR, COMPANY_SEATS_FILE))
   if (read.kind === 'missing') return legacyService()
   if (read.kind === 'unsafe') return invalidService(`collaboration.json unavailable: ${read.reasonZh}`)
   const parsed = parseCollaborationSeats(read.text)

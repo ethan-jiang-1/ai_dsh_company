@@ -9,6 +9,7 @@
  * 失败只 warn（不能连累 boot / present）。
  */
 import { cpSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { RUN_BUNDLE_DIR } from '../../lib/shared/run-bundle-paths.ts'
 import { join } from 'node:path'
 import { assertCompanyWritesAllowed } from '../run-bundle/write-gate.ts'
 import { plainDirectoryProblem, plainFileProblem } from '../fs/safe-file.ts'
@@ -118,7 +119,7 @@ export function exportGovernance(options: {
   assertCompanyWritesAllowed()
   const warnings: string[] = []
   // BUG-147 + BUG-1092：先只读检查 .dsh-company 非软链/越界，再验目标盘写闸，最后才允许 create 目录。
-  const companyDirProblem = plainDirectoryProblem(options.workspace, join(options.workspace, '.dsh-company'))
+  const companyDirProblem = plainDirectoryProblem(options.workspace, join(options.workspace, RUN_BUNDLE_DIR))
   if (companyDirProblem !== null && companyDirProblem !== 'missing') {
     return { methods: false, ledger: false, warnings: [`export root unsafe (${companyDirProblem})`] }
   }

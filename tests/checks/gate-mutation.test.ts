@@ -259,7 +259,7 @@ test('company-root-carriers：删「禁裸节切分正则」与「SKILL.md YAML 
   })
   const mutRaw = await mutant(
     'company-root-carriers',
-    'else if (RAW_HEADING_SPLIT_RE.test(pattern) || RAW_HEADING_ANYWHERE_RE.test(pattern)) {',
+    'else if (!frontmatterOnly && (RAW_HEADING_SPLIT_RE.test(pattern) || RAW_HEADING_ANYWHERE_RE.test(pattern))) {',
     'else if (false) {',
   )
   try {
@@ -277,7 +277,7 @@ test('company-root-carriers：删「禁裸节切分正则」与「SKILL.md YAML 
   })
   const mutStr = await mutant(
     'company-root-carriers',
-    'else if (prefix !== undefined && RAW_HEADING_STRING_RE.test(prefix)) {',
+    'else if (!frontmatterOnly && prefix !== undefined && RAW_HEADING_STRING_RE.test(prefix)) {',
     'else if (false) {',
   )
   try {

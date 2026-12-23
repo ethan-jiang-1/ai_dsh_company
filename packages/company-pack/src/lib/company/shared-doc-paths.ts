@@ -3,6 +3,7 @@
  * Only whitelisted paths are visible to the Hub; everything else stays private.
  */
 import { isRoleId, type RoleId } from '../shared/role-copy.ts'
+import { RUN_BUNDLE_DIR } from '../shared/run-bundle-paths.ts'
 
 export type SharedDocOwner = RoleId | 'host'
 
@@ -11,7 +12,7 @@ export function sharedDocOwner(path: string): SharedDocOwner | undefined {
   if (path === '' || path.startsWith('/') || path.includes('\\') || path.includes('\0')) return undefined
   const parts = path.split('/')
   if (parts.some(part => part === '' || part === '.' || part === '..')) return undefined
-  if (parts[0] !== '.dsh-company') return undefined
+  if (parts[0] !== RUN_BUNDLE_DIR) return undefined
 
   if (parts[1] === 'deliverables') {
     const slug = parts[2]
@@ -36,15 +37,15 @@ export function sharedDocOwner(path: string): SharedDocOwner | undefined {
   return undefined
 }
 
-const NAMED_DRAFT_OWNER: Readonly<Record<string, RoleId>> = {
-  'mrd.md': 'cmo',
-  'strs.md': 'cmo',
-  'prd.md': 'vp-eng',
-}
+const NAMED_DRAFT_OWNER: ReadonlyMap<string, RoleId> = new Map([
+  ['mrd.md', 'cmo'],
+  ['strs.md', 'cmo'],
+  ['prd.md', 'vp-eng'],
+])
 
 function draftOwner(filename: string | undefined): RoleId | undefined {
   if (typeof filename !== 'string') return undefined
-  return (Object.hasOwn(NAMED_DRAFT_OWNER, filename) ? NAMED_DRAFT_OWNER[filename] : undefined) ?? roleOwner(filename)
+  return NAMED_DRAFT_OWNER.get(filename) ?? roleOwner(filename)
 }
 
 function roleOwner(filename: string | undefined): RoleId | undefined {

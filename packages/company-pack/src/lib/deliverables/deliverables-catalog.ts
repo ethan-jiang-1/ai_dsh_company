@@ -10,6 +10,7 @@ import { parseMotionLedger } from '../accounting/ledger.ts'
 import { scanDocumentDetailed } from '../docs/markdown-shape.ts'
 import { isCalendarDate } from '../docs/prd-check.ts'
 import { yamlScalarOrProblem } from '../docs/yaml-scalar.ts'
+import { isRecord } from '../shared/guards.ts'
 import { RUN_BUNDLE_PATHS } from '../shared/run-bundle-paths.ts'
 
 export const CATALOG_ROOTS = [RUN_BUNDLE_PATHS.deliverables, RUN_BUNDLE_PATHS.archive] as const
@@ -41,13 +42,13 @@ export const META_LEGACY_FIELD_NAMES: Readonly<Record<string, string>> = {
  * 判据的机械守卫 = `tests/client/contract/catalog-contract.spec.ts` 的标签对拍；词表外旧值
  * （例如 `立项评估` / `通过（有条件）`）**不映射**，仍交校验判「不在词表」。
  */
-const META_TYPE_LEGACY: Readonly<Record<string, string>> = {
+const META_TYPE_LEGACY: ReadonlyMap<string, string> = new Map(Object.entries({
   决策: 'decision',
   生产: 'production',
   诊断: 'diagnostic',
   口径问答: 'qa',
-}
-const META_RESULT_LEGACY: Readonly<Record<string, string>> = {
+}))
+const META_RESULT_LEGACY: ReadonlyMap<string, string> = new Map(Object.entries({
   进行中: 'in-progress',
   已采纳: 'accepted',
   已否决: 'rejected',
@@ -55,7 +56,7 @@ const META_RESULT_LEGACY: Readonly<Record<string, string>> = {
   已废弃: 'obsolete',
   判不了: 'undecidable',
   已完成: 'completed',
-}
+}))
 
 /**
  * 读一个 meta 字段：规范键优先，缺失/空白时回落到旧盘别名键（BUG-568）。
@@ -76,12 +77,12 @@ export function metaFieldOf(fields: ReadonlyMap<string, string>, key: string): s
 
 /** 旧盘类型词 → 规范分型；词表外原样返回（交校验判红）。 */
 export function normalizeMetaType(value: string): string {
-  return Object.hasOwn(META_TYPE_LEGACY, value) ? (META_TYPE_LEGACY[value] ?? value) : value
+  return META_TYPE_LEGACY.get(value) ?? value
 }
 
 /** 旧盘结果词 → 规范结果；词表外原样返回（交校验判红）。 */
 export function normalizeMetaResult(value: string): string {
-  return Object.hasOwn(META_RESULT_LEGACY, value) ? (META_RESULT_LEGACY[value] ?? value) : value
+  return META_RESULT_LEGACY.get(value) ?? value
 }
 
 const META_FREE_TEXT_KEYS = new Set(['summary', 'title', 'oneLine', 'one_line', 'description', 'note', 'notes'])
@@ -247,6 +248,91 @@ export function buildDeliverablesCatalog(input: {
     },
     entries: rows,
   }
+}
+
+export type DeliverablesCatalogEntry = CatalogEntry
+
+/** 客户端/读侧解析后的目录视图（不带 `counts`——视图从 `entries` 现算，避免第二份计数）。 */
+export interface ParsedDeliverablesCatalog {
+  readonly schema: 1
+  readonly generatedAt: string
+  readonly entries: readonly DeliverablesCatalogEntry[]
+  /** 被跳过的坏形状条目数（BUG-310）。 */
+  readonly skipped: number
+}
+
+/** 页签筛选档（UI 词表；纯类型住这里，标签仍在页签体）。 */
+export type CatalogFilter = 'all' | 'active' | 'archive' | 'unledgered' | 'unpresented'
+
+function isSafeCatalogRelPath(rel: string): boolean {
+  if (rel === '' || rel.startsWith('/') || rel.includes('\\') || /[\u0000-\u001f\u007f]/.test(rel)) return false
+  return rel.split('/').every(seg => seg !== '' && seg !== '.' && seg !== '..' && !seg.startsWith('-'))
+}
+
+function isSafeCatalogDir(dir: string): boolean {
+  return dir === '' || isSafeCatalogRelPath(dir)
+}
+
+/**
+ * 解析生成索引（唯一家；形状校验 + 字段归一）。坏 JSON / 非 schema 1 返回 null。
+ * @param text - 索引文件全文。
+ * @returns 目录或 null。
+ */
+export function parseCatalog(text: string): ParsedDeliverablesCatalog | null {
+  let raw: unknown
+  try { raw = JSON.parse(text) } catch { return null }
+  if (!isRecord(raw)) return null
+  if (raw.schema !== 1 || !Array.isArray(raw.entries)) return null
+  if (raw.generatedAt !== undefined && typeof raw.generatedAt !== 'string') return null
+  const entries: DeliverablesCatalogEntry[] = []
+  let skipped = 0
+  for (const item of raw.entries) {
+    if (!isRecord(item)) { skipped += 1; continue }
+    if (
+      item.root !== undefined
+      && item.root !== RUN_BUNDLE_PATHS.deliverables
+      && item.root !== RUN_BUNDLE_PATHS.archive
+    ) { skipped += 1; continue }
+    if (item.ledgered !== undefined && typeof item.ledgered !== 'boolean') { skipped += 1; continue }
+    if (item.presented !== undefined && item.presented !== null && typeof item.presented !== 'boolean') { skipped += 1; continue }
+    const optionalStringKeys = ['slug', 'path', 'kickoff', 'type', 'result', 'summary', 'dir'] as const
+    if (optionalStringKeys.some(key => item[key] !== undefined && typeof item[key] !== 'string')) { skipped += 1; continue }
+    if (item.metaProblem !== undefined && item.metaProblem !== null && typeof item.metaProblem !== 'string') { skipped += 1; continue }
+    const root: CatalogRoot = item.root === RUN_BUNDLE_PATHS.archive ? RUN_BUNDLE_PATHS.archive : RUN_BUNDLE_PATHS.deliverables
+    const textOf = (key: (typeof optionalStringKeys)[number]): string => (typeof item[key] === 'string' ? item[key] : '')
+    const slug = textOf('slug').trim()
+    const path = textOf('path').trim()
+    const dir = textOf('dir').trim()
+    if (slug === '' || path === '' || !isSafeCatalogRelPath(path) || !isSafeCatalogDir(dir)) { skipped += 1; continue }
+    entries.push({
+      slug,
+      kickoff: textOf('kickoff'),
+      type: textOf('type'),
+      result: textOf('result'),
+      summary: textOf('summary'),
+      root,
+      dir,
+      path,
+      ledgered: item.ledgered !== false,
+      presented: item.presented === true ? true : item.presented === false ? false : null,
+      metaProblem: typeof item.metaProblem === 'string' && item.metaProblem.trim() !== '' ? item.metaProblem.trim() : null,
+    })
+  }
+  return {
+    schema: 1,
+    generatedAt: typeof raw.generatedAt === 'string' ? raw.generatedAt : '',
+    entries,
+    skipped,
+  }
+}
+
+/** 过滤目录项。 */
+export function filterCatalog(entries: readonly DeliverablesCatalogEntry[], filter: CatalogFilter): readonly DeliverablesCatalogEntry[] {
+  if (filter === 'active') return entries.filter(entry => entry.root === RUN_BUNDLE_PATHS.deliverables)
+  if (filter === 'archive') return entries.filter(entry => entry.root === RUN_BUNDLE_PATHS.archive)
+  if (filter === 'unledgered') return entries.filter(entry => !entry.ledgered)
+  if (filter === 'unpresented') return entries.filter(entry => entry.presented === false)
+  return entries
 }
 
 /**

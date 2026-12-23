@@ -59,14 +59,17 @@ export const ROLE_COPY: Readonly<Record<RoleId, { readonly zh: RoleCopy; readonl
   },
 }
 
-/** 命名委托工具名 → role id（CEO preset 的 ⑤ 行）。 */
-export const DELEGATION_TOOL_ROLES: Readonly<Record<string, RoleId>> = {
-  vp_eng: 'vp-eng',
-  vp_sales: 'vp-sales',
-  vp_cmo: 'cmo',
-  coo: 'coo',
-  cfo: 'cfo',
-}
+/** 命名委托工具名 → role id（CEO preset 的 ⑤ 行；null-prototype 免疫原型链键碰撞）。 */
+export const DELEGATION_TOOL_ROLES: Readonly<Record<string, RoleId>> = Object.freeze(Object.assign(
+  Object.create(null) as Record<string, RoleId>,
+  {
+    vp_eng: 'vp-eng',
+    vp_sales: 'vp-sales',
+    vp_cmo: 'cmo',
+    coo: 'coo',
+    cfo: 'cfo',
+  },
+))
 
 /** 字符串是否公司角色 id。 */
 export function isRoleId(value: string): value is RoleId {

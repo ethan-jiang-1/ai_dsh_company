@@ -1139,7 +1139,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     void Promise.all([
       Promise.all(
         ROLE_IDS.map(async (roleId) => {
-          const res = await readWorkspaceFile(primaryId, `.dsh-company/kb/${roleId}/interface.md`, INTERFACE_CARD_READ_LIMIT, controller.signal)
+          const res = await readWorkspaceFile(primaryId, `${RUN_BUNDLE_PATHS.kb}/${roleId}/interface.md`, INTERFACE_CARD_READ_LIMIT, controller.signal)
             .catch(() => ({ ok: false as const, reason: 'read-failed' }))
           return [roleId, res.ok && res.eof ? parseRoleInterfaceCard(res.text) : null] as const
         }),

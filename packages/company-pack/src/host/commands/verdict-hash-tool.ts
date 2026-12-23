@@ -9,6 +9,7 @@ import { isAbsolute, relative, resolve } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import { checkVerdictText, fixVerdictText, normalizeVerdictBody } from '../../lib/docs/verdict-hash.ts'
+import { RUN_BUNDLE_DIR } from '../../lib/shared/run-bundle-paths.ts'
 import type { CompanyLanguageState } from '../language/company-language.ts'
 import { isInside, plainFileProblem } from '../fs/safe-file.ts'
 import { redactHostPaths } from '../fs/write-failure.ts'
@@ -78,7 +79,7 @@ function resolveVerdictTargetPath(anchorRoot: string, liveCwd: string | undefine
   if (isAbsolute(rawPath)) return resolve(rawPath)
   const fromAnchor = resolve(anchorRoot, rawPath)
   const norm = rawPath.replaceAll('\\', '/').replace(/^\.\//, '')
-  if (norm.startsWith('.dsh-company/') || existsSync(fromAnchor)) return fromAnchor
+  if (norm.startsWith(`${RUN_BUNDLE_DIR}/`) || existsSync(fromAnchor)) return fromAnchor
   if (liveCwd !== undefined && isInside(canonicalPath(anchorRoot), canonicalPath(liveCwd))) {
     return resolve(liveCwd, rawPath)
   }

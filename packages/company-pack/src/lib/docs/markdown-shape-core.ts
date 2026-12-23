@@ -30,6 +30,60 @@ export interface CoreSectionRange {
   readonly end: number
 }
 
+export interface CoreFrontmatterSplit {
+  readonly present: boolean
+  readonly unclosed: boolean
+  readonly block: string
+  readonly afterClosingFence: string
+  readonly body: string
+}
+
+/**
+ * Single authoritative line-based YAML frontmatter splitter (zero regex, browser-safe, preserves body endings).
+ * Strips an optional leading UTF-8 BOM only when matching the opening `---` line.
+ */
+export function splitFrontmatter(text: string): CoreFrontmatterSplit {
+  const bomOffset = text.charCodeAt(0) === 0xfeff ? 1 : 0
+  const src = bomOffset === 1 ? text.slice(1) : text
+  const firstNl = src.indexOf('\n')
+  const firstLineRaw = firstNl === -1 ? src : src.slice(0, firstNl)
+  const firstLine = firstLineRaw.endsWith('\r') ? firstLineRaw.slice(0, -1) : firstLineRaw
+  if (firstLine !== '---') {
+    return { present: false, unclosed: false, block: '', afterClosingFence: '', body: text }
+  }
+  if (firstNl === -1) {
+    return { present: false, unclosed: true, block: '', afterClosingFence: '', body: text }
+  }
+  let pos = firstNl + 1
+  const blockStart = pos
+  while (pos <= src.length) {
+    const nextNl = src.indexOf('\n', pos)
+    const lineEnd = nextNl === -1 ? src.length : nextNl
+    const hasCr = lineEnd > pos && src[lineEnd - 1] === '\r'
+    const lineText = hasCr ? src.slice(pos, lineEnd - 1) : src.slice(pos, lineEnd)
+    if (lineText === '---') {
+      const blockEnd = pos > blockStart && src[pos - 1] === '\n'
+        ? (pos - 1 > blockStart && src[pos - 2] === '\r' ? pos - 2 : pos - 1)
+        : pos
+      const fenceEnd = lineEnd
+      const afterClosingFence = nextNl === -1 ? '' : (hasCr ? '\r\n' : '\n')
+      const bodyStart = nextNl === -1 ? src.length : nextNl + 1
+      // Preserve CRLF vs LF right after closing `---` even when the closing line had bare LF.
+      const exactSep = nextNl === -1 ? '' : src.slice(fenceEnd, bodyStart)
+      return {
+        present: true,
+        unclosed: false,
+        block: src.slice(blockStart, blockEnd),
+        afterClosingFence: exactSep === '' ? afterClosingFence : exactSep,
+        body: src.slice(bodyStart),
+      }
+    }
+    if (nextNl === -1) break
+    pos = nextNl + 1
+  }
+  return { present: false, unclosed: true, block: '', afterClosingFence: '', body: text }
+}
+
 interface FenceSpec {
   readonly char: string
   readonly length: number

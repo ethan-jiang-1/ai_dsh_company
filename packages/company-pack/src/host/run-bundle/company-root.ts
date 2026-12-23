@@ -9,6 +9,7 @@ import { lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSy
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { plainFileProblem, isInside } from '../fs/safe-file.ts'
+import { RUN_BUNDLE_DIR } from '../../lib/shared/run-bundle-paths.ts'
 import { assertCompanyWritesAllowed } from './write-gate.ts'
 
 /** 公司盘路径不安全（symlink/文件占目录/越界）。 */
@@ -32,13 +33,13 @@ function relToCompany(rel: string): string {
   // 公司盘内部路径统一用 `/`；Windows 分隔符也按分隔符处理（BUG-180）。
   let normalized = rel.replaceAll('\\', '/')
   while (normalized.startsWith('./')) normalized = normalized.slice(2)
-  if (normalized === '.dsh-company') return ''
-  return normalized.startsWith('.dsh-company/') ? normalized.slice('.dsh-company/'.length) : normalized
+  if (normalized === RUN_BUNDLE_DIR) return ''
+  return normalized.startsWith(`${RUN_BUNDLE_DIR}/`) ? normalized.slice(RUN_BUNDLE_DIR.length + 1) : normalized
 }
 
 /** `<workspace>/.dsh-company`（词法路径，不保证安全）。 */
 export function companyHomeOf(workspace: string): string {
-  return join(workspace, '.dsh-company')
+  return join(workspace, RUN_BUNDLE_DIR)
 }
 
 function lstatOrNull(path: string): Stats | null {
@@ -70,8 +71,8 @@ export function resolveCompanySegments(
   }
   if (options.stripCompanyPrefix) {
     while (normalized.startsWith('./')) normalized = normalized.slice(2)
-    if (normalized === '.dsh-company') normalized = ''
-    else if (normalized.startsWith('.dsh-company/')) normalized = normalized.slice('.dsh-company/'.length)
+    if (normalized === RUN_BUNDLE_DIR) normalized = ''
+    else if (normalized.startsWith(`${RUN_BUNDLE_DIR}/`)) normalized = normalized.slice(RUN_BUNDLE_DIR.length + 1)
   }
   const segments: string[] = []
   const traversedPrefixes: string[][] = []

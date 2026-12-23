@@ -44,31 +44,31 @@ function isCompanyScopedPreset(preset: string | undefined): preset is string {
   return preset !== undefined && (COMPANY_ROLE_SET.has(preset) || isSupportPreset(preset))
 }
 
-const DRAFT_OWNER_BY_FILE: Readonly<Record<string, string>> = {
-  'ceo.md': 'ceo',
-  'cmo.md': 'cmo',
-  'mrd.md': 'cmo',
-  'strs.md': 'cmo',
-  'prd.md': 'vp-eng',
-  'vp-eng.md': 'vp-eng',
-  'cfo.md': 'cfo',
-  'coo.md': 'coo',
-  'vp-sales.md': 'vp-sales',
-}
+const DRAFT_OWNER_BY_FILE: ReadonlyMap<string, string> = new Map([
+  ['ceo.md', 'ceo'],
+  ['cmo.md', 'cmo'],
+  ['mrd.md', 'cmo'],
+  ['strs.md', 'cmo'],
+  ['prd.md', 'vp-eng'],
+  ['vp-eng.md', 'vp-eng'],
+  ['cfo.md', 'cfo'],
+  ['coo.md', 'coo'],
+  ['vp-sales.md', 'vp-sales'],
+])
 
 /**
  * 草稿文件的所有者：直接表 + `<role>-review.md` 模式（BUG-701）。
  * 未知文件返回 undefined（保持既有放行；meta.md 等收敛维护者例外）。
  */
 function draftOwnerOf(file: string): string | undefined {
-  const direct = Object.hasOwn(DRAFT_OWNER_BY_FILE, file) ? DRAFT_OWNER_BY_FILE[file] : undefined
+  const direct = DRAFT_OWNER_BY_FILE.get(file)
   if (direct !== undefined) return direct
   const review = /^(.+)-review\.md$/.exec(file)
   if (review === null) return undefined
   return canonicalRoleName(review[1])
 }
 
-const ROLE_ALIASES: Readonly<Record<string, string>> = {
+const ROLE_ALIASES: ReadonlyMap<string, string> = new Map(Object.entries({
   'chief-executive-officer': 'ceo',
   \u9996\u5e2d\u6267\u884c\u5b98: 'ceo',
   \u8d22\u52a1\u603b\u76d1: 'cfo',
@@ -87,7 +87,7 @@ const ROLE_ALIASES: Readonly<Record<string, string>> = {
   'vp-engineering': 'vp-eng',
   'vice-president-engineering': 'vp-eng',
   'vice-president-finance': 'cfo',
-  vp_eng: 'vp-eng',
+  'vp_eng': 'vp-eng',
   'vp-eng': 'vp-eng',
   vpeng: 'vp-eng',
   vp_cmo: 'cmo',
@@ -100,7 +100,7 @@ const ROLE_ALIASES: Readonly<Record<string, string>> = {
   coo: 'coo',
   cfo: 'cfo',
   ceo: 'ceo',
-}
+}))
 
 interface GuardTools {
   guard(guard: (exec: ToolExecutionView) => string | undefined): () => void
@@ -113,13 +113,13 @@ export interface ToolExecutionView {
   readonly agent?: AgentLike
 }
 
-const CEO_NAMED_VP_TOOLS: Readonly<Record<string, string>> = {
-  vp_eng: 'vp-eng',
-  vp_sales: 'vp-sales',
-  vp_cmo: 'cmo',
-  coo: 'coo',
-  cfo: 'cfo',
-}
+const CEO_NAMED_VP_TOOLS: ReadonlyMap<string, string> = new Map([
+  ['vp_eng', 'vp-eng'],
+  ['vp_sales', 'vp-sales'],
+  ['vp_cmo', 'cmo'],
+  ['coo', 'coo'],
+  ['cfo', 'cfo'],
+])
 
 /** 非高管编制类具名派生工具（BUG-825：仍需禁冒名公司职能）。 */
 const NAMED_SUPPORT_SPAWN_TOOLS: ReadonlySet<string> = new Set([
@@ -189,10 +189,12 @@ function canonicalRoleName(raw: string | undefined): string | undefined {
   // BUG-700 / BUG-1008：先过单源规范化，再将分隔符（./()[] 等）统一折叠到 '-'，防 vp-eng.lead/ceo/helper/cfo(1) 绕过。
   const key = canonicalizeGuardToken(raw).trim().toLowerCase()
   const keyNoDot = key.replace(/[.\u3002]/g, '')
-  if (Object.hasOwn(ROLE_ALIASES, keyNoDot)) return ROLE_ALIASES[keyNoDot]
+  const directNoDot = ROLE_ALIASES.get(keyNoDot)
+  if (directNoDot !== undefined) return directNoDot
   const compact = key.replace(/[\s_.\u3002/\\()[\]{},;#=!@%^&*+~'"<>?|]+/g, '-').replace(/^-+|-+$/g, '')
-  if (Object.hasOwn(ROLE_ALIASES, compact)) return ROLE_ALIASES[compact]
-  for (const [token, roleId] of Object.entries(ROLE_ALIASES)) {
+  const directCompact = ROLE_ALIASES.get(compact)
+  if (directCompact !== undefined) return directCompact
+  for (const [token, roleId] of ROLE_ALIASES) {
     if (token.length >= 3 && (compact.startsWith(`${token}-`) || compact.startsWith(`${token}:`))) {
       return roleId
     }
@@ -641,7 +643,7 @@ export function evaluateCompanyComplianceGuard(
     return undefined
   }
 
-  const namedVpTarget = Object.hasOwn(CEO_NAMED_VP_TOOLS, exec.name) ? CEO_NAMED_VP_TOOLS[exec.name] : undefined
+  const namedVpTarget = CEO_NAMED_VP_TOOLS.get(exec.name)
   // BUG-825：不限 CEO，凡调用具名高管工具（如 vp-eng 调 vp_cmo）一律过 org.md 编制与冒名校验。
   if (namedVpTarget !== undefined) {
     // BUG-851：编制只认与围栏/根锚点同一事实源 resolveCompanySessionRoot；不再信任最近子目录的诱饵 org.md。

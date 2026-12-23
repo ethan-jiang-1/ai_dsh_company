@@ -242,12 +242,12 @@ function displayPath(root: string, path: string): string {
   const candidate = join(canonicalRealPath(dirname(path)), name)
   const fold = isCaseInsensitivePlatform()
   const relKey = relative(fold ? rootReal.toLowerCase() : rootReal, fold ? candidate.toLowerCase() : candidate)
-  if (relKey === '') return '.dsh-company'
+  if (relKey === '') return RUN_BUNDLE_PATHS.root
   if (!isRelativeEscape(relKey) && !isAbsolute(relKey)) {
     const rootSegs = splitPathSegments(rootReal.slice(parse(rootReal).root.length), process.platform)
     const candSegs = splitPathSegments(candidate.slice(parse(candidate).root.length), process.platform)
     const tail = candSegs.slice(rootSegs.length).join('/')
-    return `.dsh-company/${tail || relKey.split(sep).join('/')}`
+    return `${RUN_BUNDLE_PATHS.root}/${tail || relKey.split(sep).join('/')}`
   }
   return name
 }

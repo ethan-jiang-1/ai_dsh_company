@@ -4,6 +4,7 @@
  * companySeats is registered; a Hub outage keeps the previous local snapshot.
  */
 import { join } from 'node:path'
+import { RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
 import { readFileInsideState } from '../fs/safe-file.ts'
 import { writeCompanyAtomic } from '../run-bundle/company-root.ts'
 import {
@@ -44,7 +45,7 @@ function asHubSeatRow(value: unknown): HubSeatRow | undefined {
 /** Returns whether the local snapshot changed. No hub / no token / no file = no-op. */
 export async function syncHubSeatSnapshot(options: HubSeatSyncOptions): Promise<{ readonly changed: boolean }> {
   if (options.workspace.trim() === '' || options.token.trim() === '') return { changed: false }
-  const file = join(options.workspace, '.dsh-company', 'collaboration.json')
+  const file = join(options.workspace, RUN_BUNDLE_PATHS.collaboration)
   const read = readFileInsideState(options.workspace, file)
   if (read.kind !== 'text') return { changed: false }
   const parsed = parseCollaborationSeats(read.text)
@@ -72,6 +73,6 @@ export async function syncHubSeatSnapshot(options: HubSeatSyncOptions): Promise<
   const next = collaborationWithHubSeats(read.text, seats)
   if (!next.ok) throw new Error(`seat snapshot sync: ${next.error}`)
   if (next.text === read.text) return { changed: false }
-  writeCompanyAtomic(options.workspace, '.dsh-company/collaboration.json', next.text)
+  writeCompanyAtomic(options.workspace, RUN_BUNDLE_PATHS.collaboration, next.text)
   return { changed: true }
 }

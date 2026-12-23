@@ -42,6 +42,8 @@ import {
   recordText,
   type CultivationRecord,
 } from '../../lib/cultivation/cultivation.ts'
+import { splitFrontmatter } from '../../lib/docs/markdown-shape.ts'
+import { RUN_BUNDLE_DIR } from '../../lib/shared/run-bundle-paths.ts'
 
 /** 名册集合（提案目标必须是六高管角色）。 */
 export const ROSTER = new Set<string>(CULTIVATION_ROLES)
@@ -93,12 +95,12 @@ function lstatOrNull(path: string): NonNullable<ReturnType<typeof lstatSync>> | 
 /** Require a real directory at this app-owned path component; never accept a symlink. */
 /** 路径若在公司盘内，逐级证明 `.dsh-company` 根与父目录不是 symlink（BUG-149/BUG-497）。 */
 function assertCompanyResidency(path: string, create = true): void {
-  const marker = `${sep}.dsh-company${sep}`
+  const marker = `${sep}${RUN_BUNDLE_DIR}${sep}`
   // BUG-951：使用 lastIndexOf 定位最内层工作区 .dsh-company，避免祖先目录含同名段时误截根。
   const index = path.lastIndexOf(marker)
   if (index < 0) return
   const workspace = path.slice(0, index)
-  ensureCompanyDir(workspace, relative(join(workspace, '.dsh-company'), dirname(path)), { create })
+  ensureCompanyDir(workspace, relative(join(workspace, RUN_BUNDLE_DIR), dirname(path)), { create })
 }
 
 function ensureDirectory(path: string): void {
@@ -378,9 +380,9 @@ function loadRecords(
  * @returns 新全文；没有 frontmatter 给 null。
  */
 export function applyRecordUpdates(text: string, updates: Readonly<Record<string, string>>): string | null {
-  const match = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(text)
-  if (match === null) return null
-  const lines = (match[1] ?? '').split('\n')
+  const split = splitFrontmatter(text)
+  if (!split.present) return null
+  const lines = split.block.split('\n')
   for (const [key, value] of Object.entries(updates)) {
     if (/[\r\n\0]/.test(key) || /[\r\n\0]/.test(value)) {
       throw new Error(`Refusing frontmatter field with newline or control character: ${key}`)
@@ -398,9 +400,7 @@ export function applyRecordUpdates(text: string, updates: Readonly<Record<string
     for (const index of indices.slice(1).sort((a, b) => b - a)) lines.splice(index, 1)
   }
   // 保留 closing `---` 之后的原始分隔（可能是一个空行），只替换 frontmatter 字段。
-  const closing = match[0].lastIndexOf('---') + 3
-  const suffix = match[0].slice(closing) + text.slice(match[0].length)
-  return `---\n${lines.join('\n')}\n---${suffix}`
+  return `---\n${lines.join('\n')}\n---${split.afterClosingFence}${split.body}`
 }
 
 /** 改写 frontmatter 字段（upsert）；正文原样保留，并以 sibling-temp + rename 避免截断。 */

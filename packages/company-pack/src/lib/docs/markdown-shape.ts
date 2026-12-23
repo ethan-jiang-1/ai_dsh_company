@@ -10,6 +10,7 @@ import {
   scanDocumentDetailed as scanDetailedCore,
   sectionRange as sectionRangeCore,
   sectionStructuralText as sectionStructuralTextCore,
+  splitFrontmatter as splitFrontmatterCore,
   splitTableRow as splitCore,
 } from './markdown-shape-core.ts'
 
@@ -61,3 +62,14 @@ export const sectionRange: (
 
 /** 取 `## <heading>` 节内的结构行正文（围栏/注释/跨行代码内的假字段清零）。 */
 export const sectionStructuralText: (text: string, heading: string, level?: number) => string | undefined = sectionStructuralTextCore
+
+export interface FrontmatterSplit {
+  readonly present: boolean
+  readonly unclosed: boolean
+  readonly block: string
+  readonly afterClosingFence: string
+  readonly body: string
+}
+
+/** 唯一权威 YAML frontmatter 切分原语（零正则，保留正文换行）。 */
+export const splitFrontmatter: (text: string) => FrontmatterSplit = splitFrontmatterCore

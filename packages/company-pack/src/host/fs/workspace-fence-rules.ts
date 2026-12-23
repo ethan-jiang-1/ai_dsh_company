@@ -24,7 +24,7 @@
 import { isAbsolute, parse, relative, resolve } from 'node:path'
 import { isRecord } from '../../lib/shared/guards.ts'
 import { isRelativeEscape, canonicalizeGuardToken, hasInvisibleOrBidiChars, splitPathSegments } from '../../lib/shared/path-sanitize.ts'
-import { RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
+import { RUN_BUNDLE_DIR, RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
 import { resolvePhysicalPath } from '../run-bundle/paths.ts'
 import { isInside, pathComparisonKey } from './safe-file.ts'
 
@@ -307,7 +307,7 @@ export function acceptableWhitelistRoot(resolved: string): string | undefined {
 
 /** 真实路径里有没有 `.dsh-company` 段（用来挡住「wiki 指向公司盘」）。 */
 export function hasCompanySegment(physical: string): boolean {
-  return splitPathSegments(physical, process.platform).some(part => part.toLowerCase() === '.dsh-company')
+  return splitPathSegments(physical, process.platform).some(part => part.toLowerCase() === RUN_BUNDLE_DIR)
 }
 
 /** 该工具这次调用要碰的路径（相对 = 相对 cwd；缺省不产生条目）。 */

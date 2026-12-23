@@ -36,7 +36,6 @@
   },
   "srcRecordUnknown": {
     "packages/company-pack/src/client/contract/cultivation-context-data.ts": 2,
-    "packages/company-pack/src/client/contract/deliverables-index.ts": 2,
     "packages/company-pack/src/client/contract/workspace-text.ts": 8,
     "packages/company-pack/src/client/index.ts": 2,
     "packages/company-pack/src/client/contract/attention-history.ts": 4,

@@ -231,8 +231,13 @@ export function synthesizeTeamViewFromCatalog(input: {
   }
 }
 
-const STATUS_ORDER: Readonly<Record<string, number>> = { pending: 0, in_progress: 1, completed: 2, deleted: 3 }
-const statusRankOf = (status: string): number => (Object.hasOwn(STATUS_ORDER, status) ? (STATUS_ORDER[status] ?? -1) : -1)
+const STATUS_ORDER: ReadonlyMap<string, number> = new Map([
+  ['pending', 0],
+  ['in_progress', 1],
+  ['completed', 2],
+  ['deleted', 3],
+])
+const statusRankOf = (status: string): number => STATUS_ORDER.get(status) ?? -1
 
 /** wire/旧投影缺 `tasks` 字段时按空数组兜底（BUG-145/BUG-229），同时保持 `TeamViewLike.tasks` 对外静态形状完整。 */
 export function safeTasksOf(view: { readonly tasks?: TeamViewLike['tasks'] }): TeamViewLike['tasks'] {

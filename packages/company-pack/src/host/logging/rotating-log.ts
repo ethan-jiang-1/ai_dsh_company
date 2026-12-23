@@ -3,6 +3,7 @@
  * 超过上限把当前文件轮转为 `.1`（只留一份备份），再追加；轮转失败不挡本次写入。
  */
 import { ensureCompanyDir } from '../run-bundle/company-root.ts'
+import { RUN_BUNDLE_DIR } from '../../lib/shared/run-bundle-paths.ts'
 import { closeSync, constants, lstatSync, mkdirSync, openSync, renameSync, writeSync } from 'node:fs'
 import { dirname, join, relative, sep } from 'node:path'
 
@@ -17,11 +18,11 @@ export const DEFAULT_LOG_MAX_BYTES = 256 * 1024
  * @param maxBytes - 上限（测试可注入）。
  */
 export function appendRotatingLine(path: string, line: string, maxBytes: number = DEFAULT_LOG_MAX_BYTES): void {
-  const marker = `${sep}.dsh-company${sep}`
+  const marker = `${sep}${RUN_BUNDLE_DIR}${sep}`
   const index = path.lastIndexOf(marker)
   if (index >= 0) {
     const workspace = path.slice(0, index)
-    ensureCompanyDir(workspace, relative(join(workspace, '.dsh-company'), dirname(path)), { create: true })
+    ensureCompanyDir(workspace, relative(join(workspace, RUN_BUNDLE_DIR), dirname(path)), { create: true })
   } else {
     // BUG-1077：非 .dsh-company 路径（如 <DSH_HOME>/logs/*.log）同样拒写软链父目录（不误伤 /var -> /private/var 系统别名）。
     const parentDir = dirname(path)

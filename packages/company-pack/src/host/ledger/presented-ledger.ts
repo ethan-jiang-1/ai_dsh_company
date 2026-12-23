@@ -7,7 +7,7 @@
 import { isRelativeEscape } from '../../lib/shared/path-sanitize.ts'
 import { isAbsolute, join, relative, resolve } from 'node:path'
 import { deliverableSlug, normalizeRel, parseMeta, slugFromDirName, type DeliverablesCatalog } from '../../lib/deliverables/deliverables-catalog.ts'
-import { RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
+import { RUN_BUNDLE_DIR, RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
 import { ledgerText, type LedgerLang } from './ledger-language.ts'
 import { isRecord } from '../../lib/shared/guards.ts'
 import { readCompanyFile, companyFileProblem, writeCompanyAtomic } from '../run-bundle/company-root.ts'
@@ -165,12 +165,12 @@ export function mergePresented(
 
 /** 从旧索引迁移 `presented`（兼容 0.3.10 及以前：false 也在索引里）。 */
 export function presentedFromLegacyCatalog(catalog: DeliverablesCatalog | null): PresentedLedger {
-  const paths: Record<string, boolean> = {}
-  const slugs: Record<string, boolean> = {}
+  const paths = Object.create(null) as Record<string, boolean>
+  const slugs = Object.create(null) as Record<string, boolean>
   for (const entry of catalog?.entries ?? []) {
     if (entry.presented !== true && entry.presented !== false) continue
-    paths[normalizeRel(entry.path)] = entry.presented
-    if (entry.presented) slugs[entry.slug] = true
+    defineOwnBool(paths, normalizeRel(entry.path), entry.presented)
+    if (entry.presented) defineOwnBool(slugs, entry.slug, true)
   }
   return { schema: 1, updatedAt: new Date().toISOString(), paths, slugs }
 }
@@ -312,7 +312,7 @@ export function auditRelPath(
   let rel = normalizeRel(relative(root, resolvedAbs))
   if ((rel === '' || isRelativeEscape(rel) || isAbsolute(rel)) && isAbsolute(rawPath)) {
     const slashNorm = resolvedAbs.replaceAll('\\', '/')
-    const markerIdx = slashNorm.toLowerCase().lastIndexOf('/.dsh-company/')
+    const markerIdx = slashNorm.toLowerCase().lastIndexOf(`/${RUN_BUNDLE_DIR}/`)
     if (markerIdx > 0) {
       const candidateRoot = slashNorm.slice(0, markerIdx)
       if (canonicalPath(candidateRoot) === canonicalPath(companyHome)) {
@@ -380,7 +380,7 @@ export function applyAuditToLedger(
   presented: boolean,
   now: Date = new Date(),
 ): PresentedLedger {
-  const paths: Record<string, boolean> = { ...base.paths, [rel]: presented }
+  const paths = setOwnDictFlag(base.paths, rel, presented)
   let next: PresentedLedger = { ...base, schema: 1, updatedAt: now.toISOString(), paths, slugs: base.slugs }
   // BUG-887 / BUG-996：archive 的审计结论只落精确路径；不得写 dirSlugs / slugs，亦不得删除保护 live 的共享 dirVeto。
   // BUG-897 由 presentedOf 对 archive 精确 path=true 优先于 dirVeto 实现。
@@ -394,10 +394,10 @@ export function applyAuditToLedger(
       // BUG-996：applyAuditToLedger 首次初始化 dirSlugs 时同样保留既有 slugs 为 legacySlugs，避免历史归档延续丢 true。
       const legacySlugs = next.legacySlugs !== undefined
         ? next.legacySlugs
-        : (next.dirSlugs === undefined && Object.keys(base.slugs).length > 0 ? { ...base.slugs } : undefined)
+        : (next.dirSlugs === undefined && Object.keys(base.slugs).length > 0 ? cloneOwnBoolMap(base.slugs) : undefined)
       next = {
         ...next,
-        slugs: { ...next.slugs, [slug]: true },
+        slugs: setOwnDictFlag(next.slugs, slug, true),
         // BUG-801 / BUG-1032：dirSlugs 用安全字典写键，防止 __proto__ 等原型键被 Object.assign 丢弃。
         ...(dirName === '' ? {} : { dirSlugs: setOwnDictFlag(next.dirSlugs, dirName, true) }),
         ...(legacySlugs === undefined ? {} : { legacySlugs }),

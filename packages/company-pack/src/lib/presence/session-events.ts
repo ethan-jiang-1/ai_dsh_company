@@ -241,31 +241,32 @@ export function subagentSettledIsFailure(data: SessionEventDataLike | null | und
   return /\b(failed|error|timed out|aborted|cancelled|was stopped|declined the task|ran out of room|ended abnormally)\b/i.test(summary)
 }
 
-const TOOL_OR_ALIAS_TO_ROLE: Readonly<Record<string, string>> = {
-  ceo: 'ceo',
-  vp_eng: 'vp-eng',
-  'vp-eng': 'vp-eng',
-  vpeng: 'vp-eng',
-  vp_sales: 'vp-sales',
-  'vp-sales': 'vp-sales',
-  vpsales: 'vp-sales',
-  vp_cmo: 'cmo',
-  'vp-cmo': 'cmo',
-  cmo: 'cmo',
-  coo: 'coo',
-  cfo: 'cfo',
-}
+const TOOL_OR_ALIAS_TO_ROLE: ReadonlyMap<string, string> = new Map([
+  ['ceo', 'ceo'],
+  ['vp_eng', 'vp-eng'],
+  ['vp-eng', 'vp-eng'],
+  ['vpeng', 'vp-eng'],
+  ['vp_sales', 'vp-sales'],
+  ['vp-sales', 'vp-sales'],
+  ['vpsales', 'vp-sales'],
+  ['vp_cmo', 'cmo'],
+  ['vp-cmo', 'cmo'],
+  ['cmo', 'cmo'],
+  ['coo', 'coo'],
+  ['cfo', 'cfo'],
+])
 
 /** 将工具名、成员名或短标签归一为标准公司高管角色 id（未命中则返回 undefined）。 */
 export function normalizeSeatRoleId(raw: unknown): string | undefined {
   if (typeof raw !== 'string') return undefined
   const trimmed = raw.trim().toLowerCase()
   if (trimmed === '') return undefined
-  const direct = Object.hasOwn(TOOL_OR_ALIAS_TO_ROLE, trimmed) ? TOOL_OR_ALIAS_TO_ROLE[trimmed] : undefined
+  const direct = TOOL_OR_ALIAS_TO_ROLE.get(trimmed)
   if (direct !== undefined) return direct
   const compact = trimmed.replace(/[\s_]+/g, '-')
-  if (Object.hasOwn(TOOL_OR_ALIAS_TO_ROLE, compact)) return TOOL_OR_ALIAS_TO_ROLE[compact]
-  for (const [token, roleId] of Object.entries(TOOL_OR_ALIAS_TO_ROLE)) {
+  const directCompact = TOOL_OR_ALIAS_TO_ROLE.get(compact)
+  if (directCompact !== undefined) return directCompact
+  for (const [token, roleId] of TOOL_OR_ALIAS_TO_ROLE) {
     if (token.length >= 3 && (compact.startsWith(`${token}-`) || compact.startsWith(`${token}:`) || new RegExp(`/${token}(?:$|[^a-z0-9])`).test(compact))) {
       return roleId
     }
