@@ -16,6 +16,7 @@ import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar/client'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
 import type { FloatRectLike } from './contract/float-geometry.ts'
+import type { CompanySlotRegistryLike } from './contract/company-slot-register.ts'
 import { DreamTeamBrandName, DreamTeamHeroMark, DreamTeamSidebarMark } from './ui/Brand.tsx'
 import { COMPANY_PRESET_PICKER_CONFIG, registerCuratedPresetPicker } from './preset-picker/register-curated-preset-picker.ts'
 import { registerLayer0SurfaceShadows } from './ux/surface-purification.ts'
@@ -688,12 +689,7 @@ function registerCompanyTabsWiring(
     }, StrategyButton))
 
     // BUG-290：会话还没开始时把「命令要等会话开始」说在明处（注册体住组件模块，可单测）。
-    registerCommandScopeHint({
-      slots: {
-        inject: (name, register) => { scoped.slots.inject(name, () => register()) },
-        register: (definition, component) => scoped.slots.register(definition as never, component as never),
-      },
-    }, scoped.sessions.list)
+    registerCommandScopeHint({ slots: scoped.slots as CompanySlotRegistryLike }, scoped.sessions.list)
   })
 }
 

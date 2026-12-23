@@ -138,7 +138,7 @@ async function main(): Promise<void> {
     ]
     const [oxlintRes, auditRes] = await Promise.all([
       runBufferedAsync(process.execPath, oxlintArgs, ROOT, env),
-      runBufferedAsync(process.execPath, ['--import', 'tsx/esm', STATIC_AUDIT_SCRIPT, '--strict'], ROOT, process.env),
+      runBufferedAsync(process.execPath, ['--import', 'tsx/esm', STATIC_AUDIT_SCRIPT, '--strict', '--strict-surplus'], ROOT, process.env),
     ])
     for (const res of [oxlintRes, auditRes]) {
       if (res.stdout) process.stdout.write(res.stdout)
@@ -157,7 +157,7 @@ async function main(): Promise<void> {
   if (withStaticAudit) {
     const audit = spawnSync(
       process.execPath,
-      ['--import', 'tsx/esm', STATIC_AUDIT_SCRIPT, '--strict'],
+      ['--import', 'tsx/esm', STATIC_AUDIT_SCRIPT, '--strict', '--strict-surplus'],
       { cwd: ROOT, stdio: 'inherit' },
     )
     if (audit.error !== undefined) throw audit.error

@@ -12,9 +12,13 @@ import { useEffect, useState, type ReactNode } from 'react'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { InjectFace, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
-import { COMPANY_NS, type CompanyT } from '../locales.ts'
+import { type CompanyT } from '../locales.ts'
 import { isEmbeddedWorkshopSession, subscribeEmbeddedWorkshopSessions } from '../contract/workshop-sessions.ts'
-import { registerCompanySlot, withCompanySessionGuard } from '../contract/company-slot-register.ts'
+import {
+  registerCompanySlot,
+  withCompanySessionGuard,
+  type CompanySlotRegistryLike,
+} from '../contract/company-slot-register.ts'
 import { cx } from '../contract/cx.ts'
 import s from './CommandScopeHint.module.css'
 
@@ -74,10 +78,7 @@ export function CommandScopeHint(props: CommandScopeHintProps): ReactNode {
 
 /** 注册处最小面（与真实 scoped context 结构相容）。 */
 export interface CommandScopeHintScope {
-  readonly slots: {
-    inject: (name: 'conversation.input.left', register: () => () => void) => void
-    register: (definition: { name: 'conversation.input.left'; id: string; order: number; locale: typeof COMPANY_NS; inject: (sessionId: string) => unknown }, component: unknown) => () => void
-  }
+  readonly slots: CompanySlotRegistryLike
 }
 
 /**

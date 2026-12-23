@@ -52,8 +52,6 @@
     "packages/company-pack/src/client/wiring/error-ring.ts": 1,
     "packages/company-pack/src/host/commands/client-diagnostics.ts": 1,
     "packages/company-pack/src/host/delegation/compliance-guards.ts": 2,
-    "packages/company-pack/src/host/delegation/workflow-runs.ts": 1,
-    "packages/company-pack/src/host/ledger/presented-domain.ts": 2,
     "packages/company-pack/src/host/workspace/workspace-resolution.ts": 1,
     "packages/company-pack/src/lib/cultivation/cultivation-context.ts": 1,
     "packages/company-pack/src/lib/cultivation/cultivation-feedback.ts": 1,

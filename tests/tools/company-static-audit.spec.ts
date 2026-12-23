@@ -7,6 +7,7 @@
  * and `pre-push`, keeping this Vitest spec sub-second.
  */
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -232,7 +233,7 @@ describe('R2 no-literal-cjk-or-punct · R3 no-type-escape · R4 hygiene', () => 
     expect(okReport.violations).toEqual([])
   })
 
-  it('undefined as never / null as never 被 R3 阻断；R4 只读计数准确', () => {
+  it('全量 src as never 被 R3 阻断；R4 棘轮（含裸 intentional-fallback catch）计数准确', () => {
     const report = runVirtual('packages/company-pack/src/client/bad-escape.tsx', `
       export function Demo(x: unknown, a?: string) {
         const u = undefined as never
@@ -243,31 +244,78 @@ describe('R2 no-literal-cjk-or-punct · R3 no-type-escape · R4 hygiene', () => 
           if (a === undefined || a === 'x') return { u, n, o, j }
         } catch {}
         try { return o } catch { /* intentional-fallback: suppressed */ }
+        try { return o } catch (err) { /* intentional-fallback: filtered */ if (err instanceof Error) return o }
         return <input defaultValue="hi" />
       }
     `)
     const r3 = report.violations.filter(v => v.rule === 'R3:no-type-escape')
-    expect(r3).toHaveLength(2)
-    expect(report.metrics.asNever).toBe(1)
+    expect(r3).toHaveLength(3)
+    expect(report.metrics.asNever).toBe(3)
     expect(report.metrics.jsonParseAs).toBe(1)
     expect(report.metrics.silentCatch).toBe(1)
+    expect(report.metrics.unfilteredFallbackCatch).toBe(1)
     expect(report.metrics.jsxDefaultValue).toBe(1)
     expect(report.metrics.failOpenUndefined).toBe(1)
     expect(formatStaticAuditReport(report)).toContain('FAIL [R3:no-type-escape]')
+    expect(formatStaticAuditReport(report)).toContain('unfilteredFallbackCatch=1')
 
     const abs = resolve(ROOT, 'packages/company-pack/src/client/bad-r4-ratchet.ts')
     const r4Prog = createVirtualProgram({
       [abs]: `
         export function f(a?: string) {
           try { if (a === undefined || a === 'ok') return 1 } catch {}
+          try { return 1 } catch { /* intentional-fallback: bare */ }
+          try { return 1 } catch (err) { /* intentional-fallback: bound */ void err }
           return 0
         }
       `,
     })
-    const r4Fail = runStaticAudit(ROOT, { programs: [r4Prog], r4Caps: { silentCatch: 0, failOpenUndefined: 0 } })
-    expect(r4Fail.violations.filter(v => v.rule === 'R4:hygiene-ratchet')).toHaveLength(2)
-    const r4Pass = runStaticAudit(ROOT, { programs: [r4Prog], r4Caps: { silentCatch: 1, failOpenUndefined: 1 } })
+    const r4Fail = runStaticAudit(ROOT, {
+      programs: [r4Prog],
+      r4Caps: { silentCatch: 0, failOpenUndefined: 0, unfilteredFallbackCatch: 0 },
+    })
+    expect(r4Fail.violations.filter(v => v.rule === 'R4:hygiene-ratchet')).toHaveLength(3)
+    const r4Pass = runStaticAudit(ROOT, {
+      programs: [r4Prog],
+      r4Caps: { silentCatch: 1, failOpenUndefined: 1, unfilteredFallbackCatch: 1 },
+    })
     expect(r4Pass.violations.filter(v => v.rule === 'R4:hygiene-ratchet')).toEqual([])
+
+    const r3HintFail = runStaticAudit(ROOT, {
+      programs: [createVirtualProgram({
+        [resolve(ROOT, 'packages/company-pack/src/client/bad-ratchet-hint.ts')]: `
+          export function g(x: unknown): number { return x as unknown as number }
+          export const map: Record<string, unknown> = {}
+        `,
+      })],
+      baselines: { srcAsUnknownAs: {}, srcRecordUnknown: {} },
+    })
+    const r3Hints = r3HintFail.violations.filter(v => v.rule === 'R3:src-type-escape-ratchet')
+    expect(r3Hints).toHaveLength(2)
+    expect(r3Hints.every(v => v.message.includes('satisfies') && v.message.includes('Zod/type-guard narrowing'))).toBe(true)
+
+    const r3Surplus = runStaticAudit(ROOT, {
+      programs: [createVirtualProgram({
+        [resolve(ROOT, 'packages/company-pack/src/client/clean-surplus.ts')]: 'export const ok = 1\n',
+      })],
+      baselines: { srcRecordUnknown: { 'packages/company-pack/src/client/clean-surplus.ts': 2 } },
+      failOnBaselineSurplus: true,
+    })
+    expect(r3Surplus.violations.filter(v => v.rule === 'R3:static-audit-baseline-surplus')).toHaveLength(1)
+
+    const r5Slot = runStaticAudit(ROOT, {
+      programs: [createVirtualProgram({
+        [resolve(ROOT, 'packages/company-pack/src/client/bad-slot-path.ts')]: `
+          export function reg(ctx: { slots: { register(x: object): void } }) {
+            ctx.slots.register({ id: 'x' })
+          }
+        `,
+      })],
+      baselines: { clientRawSlotRegisterAllowlist: {} },
+    })
+    const r5Msg = r5Slot.violations.find(v => v.rule === 'R5:raw-slot-register')?.message ?? ''
+    expect(r5Msg).toContain('packages/company-pack/src/client/contract/company-slot-register.ts')
+    expect(existsSync(resolve(ROOT, 'packages/company-pack/src/client/contract/company-slot-register.ts'))).toBe(true)
   })
 })
 

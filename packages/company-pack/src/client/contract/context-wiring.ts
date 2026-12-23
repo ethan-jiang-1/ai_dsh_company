@@ -10,6 +10,7 @@ import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import {
   contextRowsFromStore,
   makeCultivationContextSources,
+  type ClientSessionSummaryLike,
   type CultivationContextSources,
   type FollowLike,
 } from './cultivation-context-data.ts'
@@ -23,7 +24,7 @@ export interface ContextWiringScoped {
   readonly sessions: {
     readonly list: {
       getSnapshot(): {
-        readonly byId: Record<string, { readonly id: string }>
+        readonly byId: Readonly<Record<string, { readonly id: string } & Partial<ClientSessionSummaryLike>>>
       }
     }
     subagentAddress(id: SessionId): unknown
@@ -55,8 +56,20 @@ export function makeContextWiring(
     { readonly ok: true } | { readonly ok: false; readonly problem: string }
   >
 } {
-  const rows = (): ReturnType<typeof contextRowsFromStore> =>
-    contextRowsFromStore(scoped.sessions.list.getSnapshot().byId as never)
+  const rows = (): ReturnType<typeof contextRowsFromStore> => {
+    const fullById: Record<string, ClientSessionSummaryLike> = {}
+    for (const [id, entry] of Object.entries(scoped.sessions.list.getSnapshot().byId)) {
+      if (
+        typeof entry.displayTitle === 'string'
+        && typeof entry.running === 'boolean'
+        && typeof entry.blank === 'boolean'
+        && typeof entry.updatedAt === 'number'
+      ) {
+        fullById[id] = entry as ClientSessionSummaryLike
+      }
+    }
+    return contextRowsFromStore(fullById)
+  }
   const copyOf = () => cultivationCopyFor(language?.() ?? 'zh')
   return {
     contextSources: () => makeCultivationContextSources({

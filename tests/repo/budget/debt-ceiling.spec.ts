@@ -26,14 +26,13 @@ import ts from 'typescript'
 import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layout.ts'
 
 // ── 钉住的天花板（只降不升；改动必须写日期 + 理由）──────────────────────────────
-// 2026-12-09 实测值。
+// 2026-12-23 收紧至实测值（消除原 2026-12-09/14 松弛：srcAsUnknownAs -23、srcRecordUnknown -17、testAsNever -123、testAsUnknownAs -30、unknownCast -14）。
 /** 计数型 metric：file → count，聚合量上限。 */
 const STATIC_AUDIT_CEILINGS = {
-  srcAsUnknownAs: 82,
-  srcRecordUnknown: 76,
-  // 593（2026-12-14）：BUG-706 trap presented 事件负例需要一个 `session/event` 夹具强转（既有同文件同型写法）。
-  testAsNever: 593,
-  testAsUnknownAs: 186,
+  srcAsUnknownAs: 59,
+  srcRecordUnknown: 59,
+  testAsNever: 470,
+  testAsUnknownAs: 156,
   frozenHeaderReadAllowlist: 13,
   clientRawSlotRegisterAllowlist: 34,
   clientTopLevelCollectionAllowlist: 3,
@@ -42,7 +41,7 @@ const STATIC_AUDIT_CEILINGS = {
 const STATIC_AUDIT_LIST_CEILINGS = {
   hostDirectFsAllowlist: 31,
 } as const
-const UNKNOWN_CAST_CEILING = 234
+const UNKNOWN_CAST_CEILING = 220
 const COVERAGE_EXEMPTION_CEILING = 4
 /** 覆盖率地板总和的下限（2026-12-09 实测）：单个文件地板被下调会让总和下降 → 红；
  *  删除/合并源文件带来的合法下降 = 一次性改这里并写理由。 */

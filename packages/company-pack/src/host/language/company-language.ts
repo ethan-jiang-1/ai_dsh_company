@@ -77,6 +77,14 @@ export function createCompanyLanguageState(initial: CompanyLanguage = 'zh'): Com
  * @param ctx - Host 上下文。
  * @param state - 语言状态。
  */
+interface SettingsEventScope {
+  on(event: 'settings/document-updated', listener: (ns: string) => void): () => void
+}
+
+function isSettingsEventScope(value: object): value is SettingsEventScope {
+  return 'on' in value && typeof (value as { readonly on?: unknown }).on === 'function'
+}
+
 export function bindSettings(ctx: Context, state: CompanyLanguageState): void {
   ctx.inject(['settings'], (scope) => {
     const settings = scope.get('settings') as SettingsLike | undefined
@@ -84,9 +92,11 @@ export function bindSettings(ctx: Context, state: CompanyLanguageState): void {
     const read = (): void => { state.set(languageFromPreference(readPreference(settings))) }
     read()
     // ctx.on 的 disposer 由注入 scope 的 fiber 持有；scope 释放即退订。
-    scope.on('settings/document-updated' as never, ((ns: string) => {
-      if (ns === 'locale') read()
-    }) as never)
+    if (isSettingsEventScope(scope)) {
+      scope.on('settings/document-updated', (ns) => {
+        if (ns === 'locale') read()
+      })
+    }
   })
 }
 

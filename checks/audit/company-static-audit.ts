@@ -6,8 +6,8 @@
 // 判据（实现 = checks/lib/company-static-audit.ts）：
 //   R1 must-use-boundary（WorkspaceTextRead / DeliverablesCatalog / PendingApprovals / MotionLedger / workspaceFiles.read）
 //   R2 no-literal-cjk-or-punct（src/client/** 除字典外零字面中文与 .join('、'|'；')；src/lib/** 按文件棘轮）
-//   R3 no-type-escape（禁 undefined/null as never；其余 as never / JSON.parse as T 只读计数）
-//   R4 hygiene-smells（静默 catch / jsx defaultValue / fail-open 只读基线）
+//   R3 no-type-escape（禁 src/ 全量 as never；as unknown as / Record<string, unknown> 按文件棘轮）
+//   R4 hygiene-smells（静默 catch / 裸 catch intentional-fallback / jsx defaultValue / fail-open 棘轮）
 // 不证明：运行时行为 / E2E 交互；真 DOM 与模型链路归 ui-scene / preset 档。
 import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.ts'
 import { formatStaticAuditReport, runStaticAudit } from '../lib/company-static-audit.ts'

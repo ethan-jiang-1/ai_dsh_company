@@ -83,7 +83,12 @@ export function createCompanyDataPlane(
     // BUG-691：子代理会话上的 remote.commands.execute 会被 session/subagent-ownership 拒绝；
     // 命令必须发往所属 Lead 根会话（角色仍由 defaultRole/触发源决定）。
     cultivationActions: sessionId => cultivationActionsFor(scoped.remote.commands, leadOf, sessionId, options),
-    rawFollow: (request, signal) => scoped.remote.session.follow(request as never, signal) as never,
+    rawFollow: (request, signal) => scoped.remote.session.follow({
+      address: request.address,
+      maxMessages: request.maxMessages,
+      turnWindow: request.turnWindow,
+      ...(request.assistantStream === true ? { assistantStream: true as const } : {}),
+    }, signal),
     readWorkspaceText: makeWorkspaceTextReader(scoped.remote, leadOf),
   }
 }

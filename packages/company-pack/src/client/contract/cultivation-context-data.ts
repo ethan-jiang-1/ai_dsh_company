@@ -10,6 +10,7 @@
  *
  * host 仍是记录证据的唯一来源：本模块只做预览，命令只带 ref。
  */
+import type { SessionAddress } from '@deepseek-ai/dsh-api-session-controller/types'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { WorkspaceTextRead } from './cultivation-data.ts'
 import { takeBounded, type Bounded } from '../../lib/shared/bounded.ts'
@@ -84,10 +85,10 @@ export interface FollowLikeFrame {
 }
 export type FollowLike = (
   request: {
-    readonly address: unknown
+    readonly address: SessionAddress
     readonly maxMessages: number
     readonly turnWindow: { readonly minMessages: number; readonly minTurns: number }
-    readonly assistantStream?: boolean
+    readonly assistantStream?: true
   },
   signal: AbortSignal,
 ) => AsyncIterable<FollowLikeFrame>
@@ -322,9 +323,9 @@ export async function readSessionPreview(
   const copy = cultivationCopyFor(language)
   const timeout = AbortSignal.timeout(timeoutMs)
   const combined = AbortSignal.any([signal, timeout])
-  const address = ref.parentSessionId === undefined
-    ? { kind: 'session', sessionId: ref.ref }
-    : { kind: 'subagent', parentSessionId: ref.parentSessionId, childSessionId: ref.ref, mode: ref.mode ?? 'unknown' }
+  const address: SessionAddress = ref.parentSessionId === undefined
+    ? { kind: 'session', sessionId: ref.ref as SessionId }
+    : { kind: 'subagent', parentSessionId: ref.parentSessionId as SessionId, childSessionId: ref.ref as SessionId, mode: ref.mode ?? 'unknown' }
   const messageId = ref.messageId !== undefined && ref.messageId !== '' ? ref.messageId : undefined
   try {
     for await (const frame of follow({

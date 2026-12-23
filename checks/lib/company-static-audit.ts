@@ -64,6 +64,7 @@ export interface StaticAuditMetrics {
   silentCatch: number
   silentCatchReturn: number
   silentPromiseCatch: number
+  unfilteredFallbackCatch: number
   jsxDefaultValue: number
   failOpenUndefined: number
   testAsNever: number
@@ -77,6 +78,7 @@ export interface StaticAuditOptions {
     readonly silentCatch?: number
     readonly silentCatchReturn?: number
     readonly silentPromiseCatch?: number
+    readonly unfilteredFallbackCatch?: number
     readonly failOpenUndefined?: number
   }
   baselines?: StaticAuditBaselines
@@ -169,11 +171,17 @@ export function loadStaticAuditBaselines(filePath = DEFAULT_BASELINES_PATH): Sta
   return JSON.parse(readFileSync(filePath, 'utf8')) as StaticAuditBaselines
 }
 
-/** R4 可观测性/静默吞错棘轮上限（只降不升；2026-11-30 M4 从只读基线升级为阻断棘轮，2026-12-03 silentCatch 收零，2026-12-05 silentPromiseCatch 收零）。 */
+/**
+ * R4 可观测性/静默吞错棘轮上限（只降不升）：
+ * 2026-11-30 M4 升级为阻断棘轮；2026-12-03 silentCatch 收零；2026-12-05 silentPromiseCatch 收零；
+ * 2026-12-23 unfilteredFallbackCatch 棘轮封顶。
+ */
 export const R4_RATCHET_CAPS = Object.freeze({
   silentCatch: 0,
   silentCatchReturn: 57,
   silentPromiseCatch: 0,
+  // 2026-12-23：新代码带 intentional-fallback 的 catch 须绑定 error 并显式校验错误码谓词（如 isEnoent），防误吞 EACCES/ELOOP。
+  unfilteredFallbackCatch: 115,
   failOpenUndefined: 52,
 })
 
@@ -953,13 +961,6 @@ function checkCjkInFile(
   }
 }
 
-function isUndefinedOrNullExpr(expr: ts.Expression): boolean {
-  if (expr.kind === ts.SyntaxKind.NullKeyword) return true
-  if (ts.isIdentifier(expr) && expr.text === 'undefined') return true
-  if (ts.isParenthesizedExpression(expr)) return isUndefinedOrNullExpr(expr.expression)
-  return false
-}
-
 function isJsonParseCall(expr: ts.Expression): boolean {
   const inner = ts.isParenthesizedExpression(expr) ? expr.expression : expr
   if (!ts.isCallExpression(inner)) return false
@@ -1043,18 +1044,15 @@ function checkTypeEscapesAndSmells(
     // R3: `as never`, `as unknown as`, `Record<string, unknown>`, & `JSON.parse(...) as T`
     if (ts.isAsExpression(node)) {
       if (node.type.kind === ts.SyntaxKind.NeverKeyword) {
-        if (isUndefinedOrNullExpr(node.expression)) {
-          const { line, col } = lineOf(sf, node)
-          violations.push({
-            rule: 'R3:no-type-escape',
-            file: relFile,
-            line,
-            col,
-            message: 'Forbidden `undefined as never` / `null as never` — fix the contract or use an explicit test fixture',
-          })
-        } else {
-          metrics.asNever += 1
-        }
+        metrics.asNever += 1
+        const { line, col } = lineOf(sf, node)
+        violations.push({
+          rule: 'R3:no-type-escape',
+          file: relFile,
+          line,
+          col,
+          message: 'Forbidden `as never` in src/ — align the structural interface or narrow with a type guard instead of erasing types',
+        })
       } else if (isAsUnknownAsExpr(node)) {
         fileAsUnknownAs += 1
         metrics.asUnknownAs += 1
@@ -1085,6 +1083,9 @@ function checkTypeEscapesAndSmells(
         metrics.silentCatch += 1
       } else if (isTrivialReturn && !hasFallbackTag) {
         metrics.silentCatchReturn += 1
+      }
+      if (hasFallbackTag && node.variableDeclaration === undefined) {
+        metrics.unfilteredFallbackCatch += 1
       }
     }
     if (isSilentPromiseCatchCall(node, sf, fullText)) {
@@ -1711,7 +1712,7 @@ function checkCordisLifecycleRules(
         file: relFile,
         line,
         col,
-        message: `Raw \`slots.register()\` count (${String(rawSlotRegisterNodes.length)}) exceeds allowlist cap (${String(cap)}; new files must be 0) — route through \`registerCompanySlot\` in client/wiring/company-slot-register.ts`,
+        message: `Raw \`slots.register()\` count (${String(rawSlotRegisterNodes.length)}) exceeds allowlist cap (${String(cap)}; new files must be 0) — route through \`registerCompanySlot\` in packages/company-pack/src/client/contract/company-slot-register.ts`,
       })
     }
   }
@@ -1902,6 +1903,7 @@ export function runStaticAudit(root: string, options: StaticAuditOptions = {}): 
     silentCatch: 0,
     silentCatchReturn: 0,
     silentPromiseCatch: 0,
+    unfilteredFallbackCatch: 0,
     jsxDefaultValue: 0,
     failOpenUndefined: 0,
     testAsNever: 0,
@@ -1980,7 +1982,7 @@ export function runStaticAudit(root: string, options: StaticAuditOptions = {}): 
           file: relFile,
           line: 1,
           col: 1,
-          message: `Source \`as unknown as\` count (${String(count)}) exceeds ratchet cap (${String(cap)}; new files must be 0)`,
+          message: `Source \`as unknown as\` count (${String(count)}) exceeds ratchet cap (${String(cap)}; new files must be 0) — prefer typed structural interfaces, \`satisfies\`, or Zod/type-guard narrowing`,
         })
       }
     }
@@ -1993,7 +1995,7 @@ export function runStaticAudit(root: string, options: StaticAuditOptions = {}): 
           file: relFile,
           line: 1,
           col: 1,
-          message: `Source \`Record<string, unknown>\` count (${String(count)}) exceeds ratchet cap (${String(cap)}; new files must be 0)`,
+          message: `Source \`Record<string, unknown>\` count (${String(count)}) exceeds ratchet cap (${String(cap)}; new files must be 0) — prefer typed structural interfaces, \`satisfies\`, or Zod/type-guard narrowing`,
         })
       }
     }
@@ -2063,6 +2065,15 @@ export function runStaticAudit(root: string, options: StaticAuditOptions = {}): 
         message: `silentPromiseCatch count ${String(metrics.silentPromiseCatch)} exceeds ratchet cap ${String(r4Caps.silentPromiseCatch)} — handle error or annotate /* intentional-fallback: <reason> */`,
       })
     }
+    if (r4Caps.unfilteredFallbackCatch !== undefined && metrics.unfilteredFallbackCatch > r4Caps.unfilteredFallbackCatch) {
+      violations.push({
+        rule: 'R4:hygiene-ratchet',
+        file: 'packages/company-pack/src',
+        line: 1,
+        col: 1,
+        message: `unfilteredFallbackCatch count ${String(metrics.unfilteredFallbackCatch)} exceeds ratchet cap ${String(r4Caps.unfilteredFallbackCatch)} — bind the caught error and guard with an explicit code predicate (e.g. isEnoent) instead of bare catch { /* intentional-fallback: ... */ }`,
+      })
+    }
     if (r4Caps.failOpenUndefined !== undefined && metrics.failOpenUndefined > r4Caps.failOpenUndefined) {
       violations.push({
         rule: 'R4:hygiene-ratchet',
@@ -2103,7 +2114,7 @@ export function runStaticAudit(root: string, options: StaticAuditOptions = {}): 
 export function formatStaticAuditReport(report: StaticAuditReport): string {
   const lines = [
     `company-static-audit: scanned=${report.scannedFiles} violations=${report.violations.length}`,
-    `  metrics(baseline): asNever=${report.metrics.asNever} asUnknownAs=${report.metrics.asUnknownAs} recordUnknown=${report.metrics.recordUnknown} jsonParseAs=${report.metrics.jsonParseAs} silentCatch=${report.metrics.silentCatch} silentPromiseCatch=${report.metrics.silentPromiseCatch} jsxDefaultValue=${report.metrics.jsxDefaultValue} failOpenUndefined=${report.metrics.failOpenUndefined} testAsNever=${report.metrics.testAsNever} testAsUnknownAs=${report.metrics.testAsUnknownAs}`,
+    `  metrics(baseline): asNever=${report.metrics.asNever} asUnknownAs=${report.metrics.asUnknownAs} recordUnknown=${report.metrics.recordUnknown} jsonParseAs=${report.metrics.jsonParseAs} silentCatch=${report.metrics.silentCatch} silentPromiseCatch=${report.metrics.silentPromiseCatch} unfilteredFallbackCatch=${report.metrics.unfilteredFallbackCatch} jsxDefaultValue=${report.metrics.jsxDefaultValue} failOpenUndefined=${report.metrics.failOpenUndefined} testAsNever=${report.metrics.testAsNever} testAsUnknownAs=${report.metrics.testAsUnknownAs}`,
   ]
   if (report.baselineSurplus.length > 0) {
     lines.push(`  baselineSurplus: ${String(report.baselineSurplus.length)} (run --prune-baselines to tighten)`)
