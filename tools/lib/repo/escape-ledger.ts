@@ -34,12 +34,21 @@ function compileWordBoundary(keyword: string): RegExp {
   return new RegExp(`(?<![a-z0-9])${escaped}(?![a-z0-9])`, 'i')
 }
 
+/** Two-track split aligned with pstack FAQ 04: deterministic code vs probabilistic model behavior. */
+export type EscapeTrack = 'deterministic' | 'probabilistic'
+
+export function trackForClassId(classId: number): EscapeTrack {
+  return classId === 5 || classId === 13 ? 'probabilistic' : 'deterministic'
+}
+
 const FAILURE_CLASS_RULES = [
   {
+    // 2026-12-23：仅保留真正涉及模型行为/评测/Judge/越权代笔/提示词路由的词，
+    //   避免将确定性 TS 守卫与文档解析器（prd-gate / delegation / requirements-check）桶入类 13。
     id: 13,
     keywords: [
-      'prd-gate', 'req-check', 'delivery-check', 'req check', 'delivery check',
-      'authorship', 'ghostwrite', 'verifier', 'delegation', 'team-seat', 'behavior-eval', 'minefield',
+      'behavior-eval', 'minefield', 'verifier', 'ghostwrite', 'authorship',
+      'judge', 'persona', 'prompt-routing',
     ],
   },
   {
@@ -54,7 +63,10 @@ const FAILURE_CLASS_RULES = [
     id: 6,
     keywords: ['session-diagnose', 'session-store', 'zstd', 'persistence', 'load-records', 'rollover', 'ledger', 'presented', 'pnpm-v11', 'store-dir'],
   },
-  { id: 4, keywords: ['signoff-tool', 'request_signoff', 'tool-diet', 'schema', 'workspace-doors', 'question-stop'] },
+  {
+    id: 4,
+    keywords: ['signoff-tool', 'request_signoff', 'tool-diet', 'schema', 'workspace-doors', 'question-stop', 'delegation', 'team-seat', 'compliance-guards'],
+  },
   { id: 5, keywords: ['system-prompt', 'replay', 'handbook', 'blocked-text', 'command-scope', 'english', 'locale-in-prompt'] },
   { id: 8, keywords: ['subagent', 'prepush', 'pre-push', 'process', 'concurrent', 'timeout', 'sandbox', 'ci'] },
   { id: 2, keywords: ['lease', 'heartbeat', 'dispose', 'hmr', 'inject', 'registry', 'interval', 'lifecycle', 'instance-guard'] },
@@ -63,7 +75,14 @@ const FAILURE_CLASS_RULES = [
   { id: 12, keywords: ['md-links', 'doc-budget', 'readme', 'backlog', 'audit-scripts', 'retired-word', 'nav'] },
   { id: 7, keywords: ['provider', 'adapter'] },
   { id: 11, keywords: ['benchmark', 'perf', 'latency', 'oom'] },
-  { id: 1, keywords: ['parse', 'scalar', 'yaml', 'slug', 'format', 'meta-shape', 'markdown', 'deliverables-catalog', 'sort', 'truncate', 'trim'] },
+  {
+    id: 1,
+    keywords: [
+      'prd-gate', 'req-check', 'delivery-check', 'req check', 'delivery check', 'requirements-check',
+      'parse', 'scalar', 'yaml', 'slug', 'format', 'meta-shape', 'markdown', 'deliverables-catalog',
+      'sort', 'truncate', 'trim',
+    ],
+  },
 ].map(rule => ({
   id: rule.id,
   label: CLASS_LABEL_BY_ID.get(rule.id) ?? '纯逻辑 / 数据变换',
@@ -160,6 +179,20 @@ export function classifyBugFailureClass(filename: string, text: string): { class
   return { classId: 1, label: '纯逻辑 / 数据变换' }
 }
 
+/** Extract distinct prior `BUG-<n>` references strictly older than `bugId` (detects fix-bite / recurrence chains). */
+export function extractPriorBugRefs(bugId: string, text: string): string[] {
+  const ownMatch = /^BUG-(\d+)$/i.exec(bugId)
+  const ownNum = ownMatch?.[1] !== undefined ? Number(ownMatch[1]) : Number.POSITIVE_INFINITY
+  const found = new Set<string>()
+  for (const match of text.matchAll(/\bBUG-(\d+)\b/gi)) {
+    const num = Number(match[1])
+    if (Number.isInteger(num) && num > 0 && num < ownNum) {
+      found.add(`BUG-${String(num)}`)
+    }
+  }
+  return [...found].sort(compareBugIds)
+}
+
 export interface BugRecord {
   bugId: string
   file: string
@@ -168,6 +201,7 @@ export interface BugRecord {
   classId: number
   classLabel: string
   modules: string[]
+  priorBugRefs?: readonly string[]
   fromLedger?: boolean
 }
 
@@ -202,6 +236,7 @@ export function loadBugRecords({
         classId,
         classLabel: label,
         modules: extractBugModules(entry.name, text),
+        priorBugRefs: extractPriorBugRefs(bugId, text),
       })
     }
   }
@@ -286,6 +321,21 @@ export interface EscapeLedgerBugInput {
   classId: number
   classLabel: string
   modules?: readonly string[]
+  priorBugRefs?: readonly string[]
+}
+
+export interface CircuitBreakerModule {
+  key: string
+  count: number
+  distinctDates: number
+  fixBiteCount: number
+  latestDate: string | null
+  bugIds: string[]
+}
+
+export interface TrackBreakdown {
+  readonly deterministic: number
+  readonly probabilistic: number
 }
 
 export interface FailureClassStat {
@@ -322,6 +372,8 @@ export interface EscapeRateLedger {
   escapeRatePer100Commits: number
   escapeRatePct: number
   byFailureClass: FailureClassStat[]
+  trackBreakdown: TrackBreakdown
+  circuitBreakers: CircuitBreakerModule[]
   recurrenceThreshold: number
   recurrenceHotspots: RecurrenceHotspot[]
   /** Count of modules recurring across >= 2 distinct dates in the window (filters single-day batch noise). */
@@ -361,8 +413,10 @@ export function computeEscapeRateLedger({
   let fixedInWindow = 0
   let openInWindow = 0
   let undatedBugs = 0
+  let deterministic = 0
+  let probabilistic = 0
   const byClass = new Map<number, { classId: number; label: string; count: number }>()
-  const byModule = new Map<string, Map<string, string | null>>()
+  const byModule = new Map<string, Map<string, { date: string | null; isFixBite: boolean }>>()
 
   for (const bug of bugs) {
     if (bug.date === null) undatedBugs += 1
@@ -371,18 +425,26 @@ export function computeEscapeRateLedger({
     inWindowBugs += 1
     if (bug.pool === 'fixed') fixedInWindow += 1
     else openInWindow += 1
+    if (trackForClassId(bug.classId) === 'probabilistic') probabilistic += 1
+    else deterministic += 1
     const prev = byClass.get(bug.classId) ?? { classId: bug.classId, label: bug.classLabel, count: 0 }
     prev.count += 1
     byClass.set(bug.classId, prev)
 
+    const isFixBite = (bug.priorBugRefs?.length ?? 0) > 0
     const seenForBug = new Set<string>()
     for (const mod of bug.modules ?? []) {
       if (typeof mod !== 'string' || mod === '' || seenForBug.has(mod)) continue
       seenForBug.add(mod)
-      const bugDates = byModule.get(mod) ?? new Map<string, string | null>()
+      const bugDates = byModule.get(mod) ?? new Map<string, { date: string | null; isFixBite: boolean }>()
       const existing = bugDates.get(bug.bugId)
-      if (existing === undefined || (existing === null && bug.date !== null)) {
-        bugDates.set(bug.bugId, bug.date)
+      if (existing === undefined) {
+        bugDates.set(bug.bugId, { date: bug.date, isFixBite })
+      } else {
+        bugDates.set(bug.bugId, {
+          date: existing.date ?? bug.date,
+          isFixBite: existing.isFixBite || isFixBite,
+        })
       }
       byModule.set(mod, bugDates)
     }
@@ -405,15 +467,45 @@ export function computeEscapeRateLedger({
     .filter(row => row.count >= recurrenceThreshold)
     .sort((a, b) => b.count - a.count || a.key.localeCompare(b.key))
 
+  const circuitBreakers: CircuitBreakerModule[] = [...byModule.entries()]
+    .map(([key, bugMeta]) => {
+      const uniqueIds = [...bugMeta.keys()].sort(compareBugIds)
+      const dates = new Set<string>()
+      let fixBiteCount = 0
+      let latestDate: string | null = null
+      for (const meta of bugMeta.values()) {
+        if (meta.isFixBite) fixBiteCount += 1
+        if (meta.date === null) continue
+        dates.add(meta.date)
+        if (latestDate === null || meta.date > latestDate) latestDate = meta.date
+      }
+      return {
+        key,
+        count: uniqueIds.length,
+        distinctDates: dates.size,
+        fixBiteCount,
+        latestDate,
+        bugIds: uniqueIds,
+      }
+    })
+    .filter(row => (row.distinctDates >= 2 && row.count >= 2) || (row.fixBiteCount >= 1 && row.count >= 2))
+    .sort((a, b) => (
+      b.distinctDates - a.distinctDates
+      || b.fixBiteCount - a.fixBiteCount
+      || b.count - a.count
+      || a.key.localeCompare(b.key)
+    ))
+    .slice(0, Number.isFinite(structuralDebtLimit) ? Math.max(0, Math.floor(structuralDebtLimit)) : 10)
+
   const multiWaveAll: StructuralDebtModule[] = [...byModule.entries()]
-    .map(([key, bugDates]) => {
-      const uniqueIds = [...bugDates.keys()].sort(compareBugIds)
+    .map(([key, bugMeta]) => {
+      const uniqueIds = [...bugMeta.keys()].sort(compareBugIds)
       const dates = new Set<string>()
       let latestDate: string | null = null
-      for (const date of bugDates.values()) {
-        if (date === null) continue
-        dates.add(date)
-        if (latestDate === null || date > latestDate) latestDate = date
+      for (const meta of bugMeta.values()) {
+        if (meta.date === null) continue
+        dates.add(meta.date)
+        if (latestDate === null || meta.date > latestDate) latestDate = meta.date
       }
       return {
         key,
@@ -441,6 +533,8 @@ export function computeEscapeRateLedger({
     escapeRatePer100Commits,
     escapeRatePct,
     byFailureClass,
+    trackBreakdown: { deterministic, probabilistic },
+    circuitBreakers,
     recurrenceThreshold,
     recurrenceHotspots,
     multiWaveHotspotCount: multiWaveAll.length,
@@ -455,10 +549,14 @@ export function computeEscapeRateLedger({
  */
 export function formatEscapeRateLedger(ledger: EscapeRateLedger): string {
   const countsTag = `fixed=${ledger.fixedInWindow}, open=${ledger.openInWindow}`
+  const detPct = ledger.inWindowBugs === 0 ? 0 : (ledger.trackBreakdown.deterministic / ledger.inWindowBugs) * 100
+  const probPct = ledger.inWindowBugs === 0 ? 0 : (ledger.trackBreakdown.probabilistic / ledger.inWindowBugs) * 100
   const lines = [
     `escape-rate: window=${ledger.windowDays}d since=${ledger.sinceDate ?? 'all'} numerator=${ledger.inWindowBugs} (${countsTag}) `
     + `denominator=${ledger.totalCommits} commits => ${ledger.escapeRatePer100Commits.toFixed(2)} bugs/100 commits `
     + `(totalPool=${ledger.totalPoolBugs})`,
+    `track-split: deterministic=${ledger.trackBreakdown.deterministic} (${detPct.toFixed(1)}%) `
+    + `probabilistic=${ledger.trackBreakdown.probabilistic} (${probPct.toFixed(1)}%)`,
     '| Class # | Failure Class | Bugs | Share |',
     '|---:|---|---:|---:|',
   ]
@@ -466,6 +564,18 @@ export function formatEscapeRateLedger(ledger: EscapeRateLedger): string {
     lines.push(`| ${row.classId} | ${row.label} | ${row.count} | ${row.sharePct.toFixed(1)}% |`)
   }
   lines.push('')
+  if (ledger.circuitBreakers.length > 0) {
+    lines.push(
+      'CIRCUIT_BREAKER (2-strike premise-attack required; override bug-fix §3.8 minimal-patch bias): '
+      + `${ledger.circuitBreakers.length}`,
+    )
+    lines.push('| Module / Theme | Waves(days) | FixBites | Bugs | Latest |')
+    lines.push('|---|---:|---:|---:|---|')
+    for (const cb of ledger.circuitBreakers) {
+      lines.push(`| ${cb.key} | ${cb.distinctDates} | ${cb.fixBiteCount} | ${cb.count} | ${cb.latestDate ?? '—'} |`)
+    }
+    lines.push('')
+  }
   const hotspots = ledger.recurrenceHotspots
   const threshold = ledger.recurrenceThreshold
   lines.push(`recurrence-hotspots (>=${threshold} bugs/module in ${ledger.windowDays}d; target=0): ${hotspots.length}`)

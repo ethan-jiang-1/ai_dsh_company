@@ -98,6 +98,9 @@ if (selfTest) {
   const firstDebt = synthetic.structuralDebtTop[0]
   const ok = synthetic.escapeRatePer100Commits === 12
     && synthetic.byFailureClass.length === 2
+    && synthetic.trackBreakdown.deterministic === 5
+    && synthetic.trackBreakdown.probabilistic === 1
+    && synthetic.circuitBreakers.length === 1
     && synthetic.recurrenceHotspots.length === 2
     && synthetic.recurrenceHotspots[0]?.count === 3
     && synthetic.multiWaveHotspotCount === 1
@@ -106,6 +109,8 @@ if (selfTest) {
     && firstDebt.key === 'packages/company-pack/src/client/ux/company-hq.tsx'
     && firstDebt.distinctDates === 3
     && inventory !== null
+    && formatted.includes('track-split:')
+    && formatted.includes('CIRCUIT_BREAKER')
     && formatted.includes('recurrence-hotspots')
     && formatted.includes('structural-debt-top')
     && formatted.includes('type-escape-inventory')

@@ -9,9 +9,11 @@ import {
   computeEscapeRateLedger,
   computeInclusiveSinceDate,
   extractBugModules,
+  extractPriorBugRefs,
   formatEscapeRateLedger,
   loadBugRecords,
   loadTypeEscapeInventory,
+  trackForClassId,
 } from '../../tools/lib/repo/escape-ledger.ts'
 
 describe('Eval Wave 4 Slice 4C: escape-rate ledger & failure-class attribution', () => {
@@ -47,7 +49,14 @@ describe('Eval Wave 4 Slice 4C: escape-rate ledger & failure-class attribution',
     })
     expect(bugs.length).toBeGreaterThanOrEqual(200)
     expect(CANONICAL_FAILURE_CLASSES).toHaveLength(13)
-    expect(classifyBugFailureClass('BUG-421-prd-gate.md', '# BUG-421 prd-gate\n\ndrafts/raci.md packages/company-pack').classId).toBe(13)
+    // 2026-12-23 双轨纠偏：prd-gate 属确定性解析（类 1），不再误桶入类 13
+    expect(classifyBugFailureClass('BUG-421-prd-gate.md', '# BUG-421 prd-gate\n\ndrafts/raci.md packages/company-pack').classId).toBe(1)
+    expect(classifyBugFailureClass('BUG-421-behavior-eval-minefield.md', '# BUG-421 behavior-eval minefield').classId).toBe(13)
+    expect(classifyBugFailureClass('BUG-1089-prd-gate-findindex.md', '# BUG-1089 prd-gate findIndex').classId).toBe(1)
+    expect(trackForClassId(1)).toBe('deterministic')
+    expect(trackForClassId(4)).toBe('deterministic')
+    expect(trackForClassId(5)).toBe('probabilistic')
+    expect(trackForClassId(13)).toBe('probabilistic')
     expect(classifyBugFailureClass('BUG-424-pnpm-v11.md', '# BUG-424 pnpm-v11\n\nchecks/lanes/release.entry.mjs').classId).toBe(6)
     expect(classifyBugFailureClass('BUG-888-misc.md', '# BUG-888\n\n> summary\n\nsubagent timeout occurred in worker').classId).toBe(8)
     expect(classifyBugFailureClass('BUG-999-unknown-thing.md', 'miscellaneous glitch').classId).toBe(1)
@@ -244,5 +253,32 @@ describe('Eval Wave 4 Slice 4C: escape-rate ledger & failure-class attribution',
     })
     expect(nanLedger.multiWaveHotspotCount).toBe(0)
     expect(nanLedger.structuralDebtTop).toEqual([])
+  })
+
+  it('trackBreakdown 与 CIRCUIT_BREAKER 精确区分确定性/概率性轨道并识别跨日或回咬熔断', () => {
+    expect(extractPriorBugRefs('BUG-1000', '回咬自 BUG-899 与 BUG-905，不影响 BUG-1000 或 BUG-1001')).toEqual(['BUG-899', 'BUG-905'])
+
+    const ledger = computeEscapeRateLedger({
+      bugs: [
+        // 同日无回咬批次 -> 不熔断
+        { bugId: 'BUG-10', pool: 'fixed', date: '2026-12-20', classId: 1, classLabel: 'Logic', modules: ['batch.ts'] },
+        { bugId: 'BUG-11', pool: 'fixed', date: '2026-12-20', classId: 1, classLabel: 'Logic', modules: ['batch.ts'] },
+        // 同日但含回咬引用 -> 触发熔断
+        { bugId: 'BUG-20', pool: 'fixed', date: '2026-12-21', classId: 4, classLabel: 'Tool', modules: ['bite.ts'] },
+        { bugId: 'BUG-21', pool: 'fixed', date: '2026-12-21', classId: 4, classLabel: 'Tool', modules: ['bite.ts'], priorBugRefs: ['BUG-20'] },
+        // 跨 2 日各 1 张 -> 触发熔断
+        { bugId: 'BUG-30', pool: 'fixed', date: '2026-12-19', classId: 13, classLabel: 'Eval', modules: ['wave.ts'] },
+        { bugId: 'BUG-31', pool: 'fixed', date: '2026-12-22', classId: 1, classLabel: 'Logic', modules: ['wave.ts'] },
+      ],
+      totalCommits: 30,
+      sinceDate: '2026-12-01',
+    })
+
+    expect(ledger.trackBreakdown).toEqual({ deterministic: 5, probabilistic: 1 })
+    expect(ledger.trackBreakdown.deterministic + ledger.trackBreakdown.probabilistic).toBe(ledger.inWindowBugs)
+    expect(ledger.circuitBreakers.map(cb => cb.key)).toEqual(['wave.ts', 'bite.ts'])
+    const text = formatEscapeRateLedger(ledger)
+    expect(text).toContain('track-split: deterministic=5 (83.3%) probabilistic=1 (16.7%)')
+    expect(text).toContain('CIRCUIT_BREAKER')
   })
 })

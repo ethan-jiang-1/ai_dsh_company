@@ -818,4 +818,63 @@ describe('backlog institution, migrated headers and recursive membership', () =>
     expect(warns[0]).toContain('fixed_bugs/ L0 卡片已达 4 张（超过软水位 3）')
     expect(warns[1]).toContain('settled_issues/ L0 卡片已达 4 张（超过软水位 3）')
   })
+
+  it('BLIND_REVIEW_STRICT_DATE（2026-12-24）起 P0、多卡修复批与去向=note/rfc 问题卡禁跳过/自审', () => {
+    const fixedCard = (opts: { opened: string; severity: string; review: string; sha: string }): string => [
+      '---', 'status: 已修', `severity: ${opts.severity}`, `opened: ${opts.opened}`, '---', '',
+      '# Bug',
+      `> 严重级别：${opts.severity}｜发现：${opts.opened}｜状态：已修${opts.review}`,
+      '',
+      '## 修复证据',
+      `- 提交：commit ${opts.sha}`,
+    ].join('\n')
+
+    // 负例：P0 缺审查 / 跳过 / 自审 / self-verified 全红
+    put('_archive/fixed_bugs/BUG-2001-p0-missing.md', fixedCard({ opened: '2026-12-24', severity: 'P0', review: '', sha: 'aaa1111' }))
+    put('_archive/fixed_bugs/BUG-2002-p0-skip.md', fixedCard({ opened: '2026-12-24', severity: 'P0', review: '｜审查：跳过 — 急', sha: 'aaa2222' }))
+    put('_archive/fixed_bugs/BUG-2003-p0-self.md', fixedCard({ opened: '2026-12-24', severity: 'P0', review: '｜审查：自审 + 回归测试', sha: 'aaa3333' }))
+    put('_archive/fixed_bugs/BUG-2004-p0-en.md', fixedCard({ opened: '2026-12-24', severity: 'P0', review: '｜审查：self-verified', sha: 'aaa4444' }))
+    // 正例：P0 独立盲审绿；2026-12-23 历史 P0 自审豁免；单卡 P1 跳过允许
+    put('_archive/fixed_bugs/BUG-2005-p0-ok.md', fixedCard({ opened: '2026-12-24', severity: 'P0', review: '｜审查：agent（独立盲审 / interrogate）— blocker=0', sha: 'aaa5555' }))
+    put('_archive/fixed_bugs/BUG-2006-p0-old.md', fixedCard({ opened: '2026-12-23', severity: 'P0', review: '｜审查：自审', sha: 'aaa6666' }))
+    put('_archive/fixed_bugs/BUG-2007-p1-single.md', fixedCard({ opened: '2026-12-24', severity: 'P1', review: '｜审查：跳过 — 单步机械修', sha: 'aaa7777' }))
+    // 负例：同 commit 共享的多卡修复批（2 张 P1）禁自审
+    put('_archive/fixed_bugs/BUG-2008-batch-a.md', fixedCard({ opened: '2026-12-24', severity: 'P1', review: '｜审查：自审', sha: 'bbb1111' }))
+    put('_archive/fixed_bugs/BUG-2009-batch-b.md', fixedCard({ opened: '2026-12-24', severity: 'P1', review: '｜审查：agent（独立盲审）— blocker=0', sha: 'bbb111199' }))
+    for (const f of [
+      'BUG-2001-p0-missing.md', 'BUG-2002-p0-skip.md', 'BUG-2003-p0-self.md', 'BUG-2004-p0-en.md',
+      'BUG-2005-p0-ok.md', 'BUG-2006-p0-old.md', 'BUG-2007-p1-single.md',
+      'BUG-2008-batch-a.md', 'BUG-2009-batch-b.md',
+    ]) index('_archive/fixed_bugs', f)
+
+    // 问题卡：去向=note 禁跳过/自审
+    putNote('docs/owned.md', '# owned\n')
+    putNote(
+      'notes/implemented/process/2026-12-24-ok.md',
+      '# Agent Note: ok\n\nStatus: implemented\n\n> Owns: `docs/owned.md`\n> Pin: 无 — 夹具\n> Supersedes: 无\n\n## 问题\nx\n## 决定\nx\n## 备选方案\nx\n## 后果\nx\n',
+    )
+    const issueCard = (review: string): string => [
+      '---', 'status: 已结', 'opened: 2026-12-24', '---', '',
+      '# issue',
+      `> 立卡：2026-12-24 ｜ 状态：已结 ｜ 毕业：做 ｜ 可关闭：是 ｜ 审查：${review}`,
+      '> **结论/去向**：note — [ok](../../../notes/implemented/process/2026-12-24-ok.md)',
+    ].join('\n')
+    put('_archive/settled_issues/2026-12-24-skip.md', issueCard('跳过 — 偷懒'))
+    put('_archive/settled_issues/2026-12-24-ok.md', issueCard('agent（独立盲审）— blocker=0'))
+    index('_archive/settled_issues', '2026-12-24-skip.md')
+    index('_archive/settled_issues', '2026-12-24-ok.md')
+
+    const out = check(root).join('\n')
+    expect(out).toContain('BUG-2001-p0-missing.md')
+    expect(out).toContain('BUG-2002-p0-skip.md')
+    expect(out).toContain('BUG-2003-p0-self.md')
+    expect(out).toContain('BUG-2004-p0-en.md')
+    expect(out).toContain('BUG-2008-batch-a.md')
+    expect(out).toContain('2026-12-24-skip.md')
+    expect(out).not.toContain('BUG-2005-p0-ok.md')
+    expect(out).not.toContain('BUG-2006-p0-old.md')
+    expect(out).not.toContain('BUG-2007-p1-single.md')
+    expect(out).not.toContain('BUG-2009-batch-b.md')
+    expect(out).not.toContain('2026-12-24-ok.md')
+  })
 })

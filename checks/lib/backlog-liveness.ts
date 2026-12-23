@@ -133,6 +133,18 @@ export function backlogLivenessProblems(backlogRoot: string, options: BacklogLiv
   // 规则正本 = _backlog/README.md「五道门」；本块只证形状，不证结论对不对。
   // 去向 = 封闭集值（形如 `> **结论/去向**：note — notes/implemented/…`），不是散文：
   //   散文里的「用户已拍板…」不可枚举；窄到 6 个词，机器才知道这张卡该去哪儿。
+  // 2026-12-23（P0 防逃逸 Slice 1）：修复批盲审硬闸前向生效日——历史 2026-12-23 及以前卡不回填，
+  //   此后 P0 / 多卡修复批 / 去向=note|rfc 问题卡严禁 `审查：跳过` 或作者自审顶替。
+  const BLIND_REVIEW_STRICT_DATE = '2026-12-24'
+  const isSelfOrSkippedReview = (head: string): boolean =>
+    /审查\s*[:：]\s*跳过/.test(head)
+    || /审查\s*[:：][^\n]*(?:自审|self-verified|self-review)/i.test(head)
+  const evidenceCommitKey = (text: string): string | undefined => {
+    const ev = sectionBody(text, '修复证据')
+    if (!ev) return undefined
+    const m = /^\s*-\s*提交\s*[:：]\s*commit\s+([0-9a-f]{7,40})\b/im.exec(ev)
+    return m?.[1]?.toLowerCase().slice(0, 7)
+  }
   const DESTINATIONS = ['rfc', 'note', 'implementation', 'pending', 'none', 'rejected']
   const GRADUATED = ['rfc', 'note', 'implementation']
   const headStructuralLines = (text: string): string[] => structuralLines(text)
@@ -245,6 +257,17 @@ export function backlogLivenessProblems(backlogRoot: string, options: BacklogLiv
     const indexPath = `${pool}/README.md`
     const indexFile = join(backlogRoot, indexPath)
     const indexed = isFile(indexFile) ? markdownLinkTargets(indexFile) : new Set<string>()
+    const batchCommitCounts = new Map<string, number>()
+    if (pool === '_archive/fixed_bugs') {
+      for (const bugName of files.filter(entry => basename(entry) !== 'README.md')) {
+        const bugText = readFileSync(join(fullDir, bugName), 'utf8')
+        const parsed = parseFrontmatter(bugText)
+        if (parsed.present && parsed.data?.status === '已修') {
+          const key = evidenceCommitKey(bugText)
+          if (key !== undefined) batchCommitCounts.set(key, (batchCommitCounts.get(key) ?? 0) + 1)
+        }
+      }
+    }
     if (researchPool && isFile(indexFile)) {
       // 题名页三行 = 名头的形状；缺一行就是没交代清楚（问题 / 服务谁 / 长出了什么）。
       const topics = new Set(readdirSync(fullDir, { withFileTypes: true })
@@ -328,6 +351,17 @@ export function backlogLivenessProblems(backlogRoot: string, options: BacklogLiv
       }
       if (pool === '_archive/fixed_bugs' && data.status === '已结' && !/撤回|非缺陷/.test(headText(text)))
         problems.push(`${where}:1 已结卡住 fixed_bugs 必须在卡头写明「撤回」或「非缺陷」——否则是用 已结 逃 fix-evidence`)
+      if (pool === '_archive/fixed_bugs' && data.status === '已修' && String(data.opened) >= BLIND_REVIEW_STRICT_DATE) {
+        const head = headText(text)
+        const commitKey = evidenceCommitKey(text)
+        const isMultiCardBatch = commitKey !== undefined && (batchCommitCounts.get(commitKey) ?? 0) >= 2
+        if (!/审查\s*[:：]/.test(head)) {
+          problems.push(`${where}:1 归档「已修」卡缺审查记录（opened ≥ ${BLIND_REVIEW_STRICT_DATE}；状态行写 审查：agent（独立盲审 / interrogate）— … 或 审查：用户 — …）`)
+        } else if ((String(data.severity) === 'P0' || isMultiCardBatch) && isSelfOrSkippedReview(head)) {
+          const why = String(data.severity) === 'P0' ? 'P0 缺陷卡' : '多卡修复批'
+          problems.push(`${where}:1 ${why}归档禁止「审查：跳过 / 自审」——必须经独立只读盲审（interrogate / research subagent）或用户验收（opened ≥ ${BLIND_REVIEW_STRICT_DATE}）`)
+        }
+      }
       if (pool === 'issues' && data.status === '待落地') {
         const graduation = (/毕业：\s*([^｜|\n]+)/.exec(headText(text))?.[1] ?? '').trim()
         if (graduation && !graduation.startsWith('做'))
@@ -375,6 +409,13 @@ export function backlogLivenessProblems(backlogRoot: string, options: BacklogLiv
           }
           if (!/审查\s*[:：]\s*(agent|用户|跳过)/.test(head))
             problems.push(`${where}:1 归档「毕业：做」卡缺审查记录（状态行写 审查：agent|用户|跳过 — …；跳过要写理由）`)
+          else if (
+            String(data.opened) >= BLIND_REVIEW_STRICT_DATE
+            && (dest === 'note' || dest === 'rfc' || uniqueTokens.includes('note') || uniqueTokens.includes('rfc'))
+            && isSelfOrSkippedReview(head)
+          ) {
+            problems.push(`${where}:1 归档「毕业：做」且去向=note/rfc 禁止「审查：跳过 / 自审」——必须经独立只读盲审（interrogate / research subagent）或用户验收（opened ≥ ${BLIND_REVIEW_STRICT_DATE}）`)
+          }
           // 2026-11-10（材料性与留痕决定点）+ 2026-11-30（三边检查）：`去向=note` 须解析到 notes/ 真实文件且带 Owns/Pin。
           if (dest === 'note' || uniqueTokens.includes('note')) checkNoteDestination(full, text, where)
         }
