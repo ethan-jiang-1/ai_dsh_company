@@ -6,7 +6,6 @@
 
 | 问题卡 | 状态 | 类型 | 毕业 | 摘要 |
 |---|---|---|---|---|
-| [2026-12-23-risk-l4-behavior-eval-decontamination-and-baseline.md](2026-12-23-risk-l4-behavior-eval-decontamination-and-baseline.md) | 推敲中 | Task | 做 | P2 · L4 行为评测极瘦止血（修坏 oracle / 去考场词净化 / 负向控制与 `--baseline` / 1 轮人工在场 `rc.4` 活基线） |
 | [2026-12-21-s4-cloud-remote-deployment-certification.md](2026-12-21-s4-cloud-remote-deployment-certification.md) | 待落地 | Feature | 做 | S4-cloud 远端上云真主机部署与 4 项跨设备硬认证（从 Part 2 本地收口卡拆出；blocked 等 5 项外部输入） |
 
 > 本页仅登记活跃问题卡与写卡规范（受 `doc-budget` 活跃索引上限约束，不再堆叠已结卡摘要或近期归档墙）。已结卡片与 L1 冷账索引见 [`_archive/settled_issues/`](../_archive/settled_issues/README.md)，叫停问题见 [`_archive/suspended_issues/`](../_archive/suspended_issues/README.md)，已剪枝 L2 原文按需运行 `pnpm backlog:history -- <stem>`；现行决策与合同索引见 [`docs/`](../../docs/README.md)。

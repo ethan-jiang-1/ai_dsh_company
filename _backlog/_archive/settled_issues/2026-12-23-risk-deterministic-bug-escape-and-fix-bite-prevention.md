@@ -9,7 +9,7 @@ opened: 2026-12-23
 >
 > **结论/去向**：note — [确定性缺陷防逃逸以破壁盲审、双轨熔断与元门禁 PBT 闭环](../../../notes/implemented/process/2026-12-23-deterministic-bug-escape-and-interrogate-review.md)
 > **来源研究**：[根治重复 Bug 漏网研究题](../../research/stop-recurring-bugs-and-pstack-04/README.md) · [Owner 自我质询与最终裁决](../../research/stop-recurring-bugs-and-pstack-04/2026-12-23-owner-self-interrogation-and-final-decisions.md)
-> **兄弟卡**：[L1 结构减熵与旧双轨清零（P1 · 已结）](./2026-12-23-risk-l1-structural-subtraction-and-legacy-deletion.md) · [L4 行为评测去污染与活基线（P2）](../../issues/2026-12-23-risk-l4-behavior-eval-decontamination-and-baseline.md)
+> **兄弟卡**：[L1 结构减熵与旧双轨清零（P1 · 已结）](./2026-12-23-risk-l1-structural-subtraction-and-legacy-deletion.md) · [L4 行为评测去污染与活基线（P2 · 已结）](./2026-12-23-risk-l4-behavior-eval-decontamination-and-baseline.md)
 
 **问题与期望结果：** R2–R7 全部 `264` 张缺陷卡（`263` 已修 + `1` 撤回）均属确定性轨道，且单上下文修复批平均注入 `4.6` 个 P0/P1 blocker（R7 全盲审拦截 `37` 个；R6 跳过盲审的 `B8–B11` 直接爆出 R7 `12` 张回归/遗漏卡）。期望结果：在不增加第 59 道 gate、不拖慢秒级 `pre-push`、不往 `checks/lib/company-static-audit.ts` 塞脆弱正则启发式的前提下，先用 100% keyless 的三个切片截断单上下文注入、修复回咬与门禁/模拟假绿。
 **当前情况：** Slice 1–3 与 `interrogate` 盲审 3 BLOCKER 修复已全部提交（`a57e718a`、`b415c017`、`da34bcf2`、`05a8ad7f`），独立只读复核 `BLOCKER = 0`，已落成决定 Note 并归档。
@@ -38,7 +38,7 @@ opened: 2026-12-23
   - 不新增第 59 道 gate（严守 `MAX_GATES = 58`）；
   - 不在 `checks/lib/company-static-audit.ts` 手写复杂原型链/第二套 FS AST 启发式（改在 P1 卡用 L1 数据结构与烧空既有白名单解决）；
   - 不贴日历到期日（`expires: YYYY-MM-DD`），不建独立常驻《规则 ↔ 强制器对照表》（避免同步债）；
-  - 不做大规模 `src/` 架构拆分（归 [P1 卡](./2026-12-23-risk-l1-structural-subtraction-and-legacy-deletion.md)）；不跑真模型 L4（归 [P2 卡](../../issues/2026-12-23-risk-l4-behavior-eval-decontamination-and-baseline.md)）；`vendor/dsh/` 绝对零字节改动。
+  - 不做大规模 `src/` 架构拆分（归 [P1 卡](./2026-12-23-risk-l1-structural-subtraction-and-legacy-deletion.md)）；不跑真模型 L4（归 [P2 卡](./2026-12-23-risk-l4-behavior-eval-decontamination-and-baseline.md)）；`vendor/dsh/` 绝对零字节改动。
 
 ## 已知与未决
 

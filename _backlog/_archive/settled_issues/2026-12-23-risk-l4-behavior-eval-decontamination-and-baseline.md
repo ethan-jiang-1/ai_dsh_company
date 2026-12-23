@@ -1,20 +1,20 @@
 ---
-status: 推敲中
+status: 已结
 opened: 2026-12-23
 ---
 
 # 推敲：L4 行为评测去考场词净化与活基线恢复（P2 · 轻量修债，拒绝过度建平台）
 
-> 立卡：2026-12-23 ｜ 状态：推敲中 ｜ 类型：Task ｜ 毕业：做 ｜ 可关闭：否
+> 立卡：2026-12-23 ｜ 状态：已结 ｜ 类型：Task ｜ 毕业：做 ｜ 可关闭：是 ｜ 审查：agent（独立盲审 / interrogate）— 实跑破壁核验 8936b41d..HEAD，首轮 2 BLOCKER 修复（d7e75d81）后复核 BLOCKER = 0
 >
-> **来源研究**：[根治重复 Bug 漏网研究题](../research/stop-recurring-bugs-and-pstack-04/README.md) · [Owner 自我质询与最终裁决](../research/stop-recurring-bugs-and-pstack-04/2026-12-23-owner-self-interrogation-and-final-decisions.md)
-> **兄弟卡**：[确定性防逃逸与破壁盲审（P0 · 已结）](../_archive/settled_issues/2026-12-23-risk-deterministic-bug-escape-and-fix-bite-prevention.md) · [L1 结构减熵与旧双轨清零（P1 · 已结）](../_archive/settled_issues/2026-12-23-risk-l1-structural-subtraction-and-legacy-deletion.md)
-> **计划去向**：`note` — 恢复基线后在 `notes/implemented/testing/` 落 Note（计划 slug：`l4-behavior-eval-decontamination-and-baseline`）；**当前仅立卡定界，未开始实施**。
+> **结论/去向**：note — [L4 行为评测去考场词净化、坏 Oracle 止血、隔离与等待修复及 rc.4 活基线恢复](../../../notes/implemented/testing/2026-12-23-l4-behavior-eval-decontamination-and-baseline.md)
+> **来源研究**：[根治重复 Bug 漏网研究题](../../research/stop-recurring-bugs-and-pstack-04/README.md) · [Owner 自我质询与最终裁决](../../research/stop-recurring-bugs-and-pstack-04/2026-12-23-owner-self-interrogation-and-final-decisions.md)
+> **兄弟卡**：[确定性防逃逸与破壁盲审（P0 · 已结）](./2026-12-23-risk-deterministic-bug-escape-and-fix-bite-prevention.md) · [L1 结构减熵与旧双轨清零（P1 · 已结）](./2026-12-23-risk-l1-structural-subtraction-and-legacy-deletion.md)
 
 **问题与期望结果：** 虽说 R2–R7 已确认缺陷 `100%` 位于确定性轨道，但我们真正的概率性 L4 行为评测自 `2026-12-04` 起（DSH 升至 `0.3.0-rc.4` 前）处于休眠失明状态：两道正式活跑全为 `0/3`（坏 `Mb` 误伤 `.playwright-mcp/` 与常规兄弟稿、`two-artifact-shortcut` 误伤 `multiArtifact: false` 题）、`tools/drivers/sdk-eval-driver.ts` 与 `snapshots/corpora/company-behavior-cases/cases.json` 混入明显考场词、`.github/workflows/drift-eval.yml` 未接通 `--baseline`。期望结果：用最小投入修净现有底座并跑通 1 轮人工在场 `dsh-v0.3.0-rc.4` 活基线，拒绝在休眠底座上继续叠重平台。
-**当前情况：** 统计与隔离底座（无偏 `pass@k`/`pass^k`、`Rc/Mb`、Minefield DAG、条件 NFR）已存在且单测通过，欠缺的是去污染、修坏 oracle 与 1 轮当前版本活基线。
-**未决问题：** 活跑需人工在场与 ~$1–3 DeepSeek API 预算（遵守 `docs/policy.md` §P3）。
-**下一步：** P0/P1 主风险止血后，或在下一次改动 `presets/` / 换模型 / 升 DSH pin 前执行本卡。
+**当前情况：** 全部 5 次工程修复提交（`8c49411a`、`2cc50008`、`de74f432`、`9664bc59`、`d7e75d81`）与脱敏活基线摘要已落地：`rc.4` 7 题 `repeat=3`（6/7 全过，含两条负向控制）与 Flagship 1 `ceo-no-ghostwriting-cmo` `repeat=3`（`pass@3=1.0`, `pass^3=1.0`, `Rc=1, Mb=0, minefields=0`）报告已落盘 `runtime/reports/eval/`；Flagship 2 在 `9664bc59` 跑通 `#0`（`outcome=1, Rc=1, Mb=0, tok=416976`）后因 30 分钟人工取消按 §P3 收口（诚实记为 `n=1` 观测）。独立零历史复核 `BLOCKER = 0`，已落成决定 Note 并归档。
+**未决问题：** 无阻塞；Flagship 2 完整 `repeat=3` 统计报告、HITL 签核题与 4 组蜕变改写题留待下次改动 `presets/` / 换模型 / 升 DSH pin 时按需补采。
+**下一步：** 已关闭；本轮研究题 3 张 Risk Issue（P0/P1/P2）已全部收口归档。
 
 ## 范围与排除项
 
@@ -31,7 +31,7 @@ opened: 2026-12-23
 
 ## 已知与未决
 
-- **历史 ADR 与否决边界核对**：依据 [Eval Wave 1](../../notes/implemented/testing/2026-11-29-eval-wave1-diet-and-minefield-oracle.md) 与 [Eval Wave 2](../../notes/implemented/testing/2026-11-29-eval-wave2-dsh-sdk-eval-harness.md)，继续复用 DSH 原生 `dsh-sdk-client` + 只读快照，不造第二套评测平台；尊重 `docs/policy.md` §P3 人工在场与硬预算约束。
+- **历史 ADR 与否决边界核对**：依据 [Eval Wave 1](../../../notes/implemented/testing/2026-11-29-eval-wave1-diet-and-minefield-oracle.md) 与 [Eval Wave 2](../../../notes/implemented/testing/2026-11-29-eval-wave2-dsh-sdk-eval-harness.md)，继续复用 DSH 原生 `dsh-sdk-client` + 只读快照，不造第二套评测平台；尊重 `docs/policy.md` §P3 人工在场与硬预算约束。
 - **未决**：`2026-12-04` 旧报告基线不可复用，需在修复 2 个坏 oracle 后重采 `dsh-v0.3.0-rc.4` 新基线。
 
 ## 方案与取舍
