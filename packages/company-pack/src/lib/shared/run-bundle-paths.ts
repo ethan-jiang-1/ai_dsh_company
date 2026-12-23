@@ -5,6 +5,9 @@
  */
 export const RUN_BUNDLE_DIR = '.dsh-company'
 
+/** Regex-escaped `RUN_BUNDLE_DIR` for composing path matchers without duplicating the literal. */
+export const RUN_BUNDLE_DIR_RE = RUN_BUNDLE_DIR.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
 export const RUN_BUNDLE_PATHS = {
   root: RUN_BUNDLE_DIR,
   manifest: `${RUN_BUNDLE_DIR}/bundle.json`,

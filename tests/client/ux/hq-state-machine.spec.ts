@@ -11,6 +11,7 @@ import {
   beginRevokeRule,
   beginVerifyRule,
   charterForScope,
+  isRulesActionBusy,
   resetActionState,
   setBucketActionBusy,
   setVerifyBusy,
@@ -62,17 +63,21 @@ describe('HQ discriminated-union state machines', () => {
   it('RulesActionState enforces mutual exclusion across idle, revoking, and verifying', () => {
     const state = resetActionState()
     expect(state).toEqual({ kind: 'idle' })
+    expect(isRulesActionBusy(state)).toBe(false)
 
     const revoking = beginRevokeRule('ceo:rule-1')
     expect(revoking).toEqual({ kind: 'revoking', slug: 'ceo:rule-1' })
+    expect(isRulesActionBusy(revoking)).toBe(true)
     expect(updateVerifyEvidence(revoking, 'ignored')).toEqual(revoking)
     expect(setVerifyBusy(revoking, true)).toEqual(revoking)
 
     let verifying = beginVerifyRule('rec-1')
     expect(verifying).toEqual({ kind: 'verifying', recordId: 'rec-1', evidence: '', busy: false })
+    expect(isRulesActionBusy(verifying)).toBe(false)
     verifying = updateVerifyEvidence(verifying, 'passed smoke')
     verifying = setVerifyBusy(verifying, true)
     expect(verifying).toEqual({ kind: 'verifying', recordId: 'rec-1', evidence: 'passed smoke', busy: true })
+    expect(isRulesActionBusy(verifying)).toBe(true)
     expect(resetActionState()).toEqual({ kind: 'idle' })
   })
 
@@ -107,5 +112,14 @@ describe('HQ discriminated-union state machines', () => {
     const busy = beginBucketBusy('pulse-toggle')
     expect(activeBucketBusyKey(busy)).toBe('pulse-toggle')
     expect(setBucketActionBusy(busy, 'pulse-toggle', false)).toEqual({ kind: 'idle' })
+
+    // Unrelated busy action must preserve open drafts across correcting/rejecting/requesting-signoff
+    let draftState = updateBucketDraft(beginCorrectConsult('c-9'), 'keep my draft')
+    draftState = setBucketActionBusy(draftState, 'adopt:x', true)
+    expect(activeBucketBusyKey(draftState)).toBe('adopt:x')
+    expect(draftState).toMatchObject({ kind: 'correcting', consultId: 'c-9', draft: 'keep my draft', busy: false, unrelatedBusyKey: 'adopt:x' })
+    draftState = setBucketActionBusy(draftState, 'adopt:x', false)
+    expect(activeBucketBusyKey(draftState)).toBeNull()
+    expect(draftState).toEqual({ kind: 'correcting', consultId: 'c-9', draft: 'keep my draft', busy: false, unrelatedBusyKey: undefined })
   })
 })

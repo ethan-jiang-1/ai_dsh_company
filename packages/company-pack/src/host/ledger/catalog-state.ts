@@ -6,7 +6,7 @@
  */
 import { join } from 'node:path'
 import { CATALOG_ROOTS, type CatalogCounts, type CatalogEntry, type DeliverablesCatalog } from '../../lib/deliverables/deliverables-catalog.ts'
-import { RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
+import { RUN_BUNDLE_DIR_RE, RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
 import { isRecord } from '../../lib/shared/guards.ts'
 import { readCompanyFile } from '../run-bundle/company-root.ts'
 
@@ -66,7 +66,7 @@ export function readCatalogState(companyHome: string): CatalogReadState {
     }
     // BUG-698 / BUG-1031：索引是派生面，`presented: true` 必须符合 deliverables(-archive)/<dir>/final.md 形貌
     // 且盘上正文非空；禁止将 bundle.json 或空白 final.md 伪造为已呈递成品。
-    const DELIVERABLE_FINAL_RE = /^\.dsh-company\/deliverables(?:-archive)?\/[^/\\]+\/final\.md$/u
+    const DELIVERABLE_FINAL_RE = new RegExp(`^${RUN_BUNDLE_DIR_RE}/deliverables(?:-archive)?/[^/\\\\]+/final\\.md$`, 'u')
     const catalog = raw as unknown as DeliverablesCatalog
     const entries = catalog.entries
     const checked = entries.map((entry) => {

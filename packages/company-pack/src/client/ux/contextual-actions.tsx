@@ -12,6 +12,7 @@ import type {} from '@deepseek-ai/dsh-client-ui-sidebar-documentpreview/client'
 import { ROLE_COPY } from '../../lib/shared/role-copy.ts'
 import { resolveSessionDisplayRole } from '../../lib/delegation/delegation-tree.ts'
 import { normalizeSeatRoleId } from '../../lib/presence/session-events.ts'
+import { RUN_BUNDLE_DIR_RE } from '../../lib/shared/run-bundle-paths.ts'
 import { deriveCompanySessionStage, mergeSessionProjectionValues, type ProjectionBag } from '../contract/workspace-text.ts'
 import type { COMPANY_NS } from '../locales.ts'
 import { isEmbeddedWorkshopSession, subscribeEmbeddedWorkshopSessions } from '../contract/workshop-sessions.ts'
@@ -19,7 +20,7 @@ import { roleText } from '../roles.ts'
 import { cx } from '../contract/cx.ts'
 import uxSharedCss from './ux-shared.module.css'
 
-const DELIVERABLE_FINAL_RE = /(?:^|[\\/])\.dsh-company[\\/](?:deliverables|deliverables-archive)[\\/][^\\/]+[\\/]final\.md$/i
+const DELIVERABLE_FINAL_RE = new RegExp(`(?:^|[\\\\/])${RUN_BUNDLE_DIR_RE}[\\\\/](?:deliverables|deliverables-archive)[\\\\/][^\\\\/]+[\\\\/]final\\.md$`, 'i')
 
 /** 严格匹配公司正式交付终稿路径；普通工作区 Markdown 与草稿目录一律返回 false。 */
 export function isDeliverableFinalMarkdown(absolutePath: string | undefined): boolean {

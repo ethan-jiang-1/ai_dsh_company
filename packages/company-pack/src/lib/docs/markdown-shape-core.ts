@@ -4,6 +4,7 @@
  * 全文件仅保留单一扫描状态机 `scanDocumentDetailed`；`sectionRange` 与
  * `sectionStructuralText` 一律从 `scanDocumentDetailed` 的结构行视图派生，消除第二状态机分叉。
  */
+import { yamlScalarOrProblem } from './yaml-scalar.ts'
 
 const ASCII_PUNCTUATION = /[!"#$%&'()*+,\-./:;<=>?@[\\\]^_`{|}~]/
 
@@ -38,6 +39,13 @@ export interface CoreFrontmatterSplit {
   readonly body: string
 }
 
+export interface CoreFrontmatterScalarsResult {
+  readonly present: boolean
+  readonly unclosed: boolean
+  readonly invalid: boolean
+  readonly fields: ReadonlyMap<string, string>
+}
+
 /**
  * Single authoritative line-based YAML frontmatter splitter (zero regex, browser-safe, preserves body endings).
  * Strips an optional leading UTF-8 BOM only when matching the opening `---` line.
@@ -65,16 +73,13 @@ export function splitFrontmatter(text: string): CoreFrontmatterSplit {
       const blockEnd = pos > blockStart && src[pos - 1] === '\n'
         ? (pos - 1 > blockStart && src[pos - 2] === '\r' ? pos - 2 : pos - 1)
         : pos
-      const fenceEnd = lineEnd
       const afterClosingFence = nextNl === -1 ? '' : (hasCr ? '\r\n' : '\n')
       const bodyStart = nextNl === -1 ? src.length : nextNl + 1
-      // Preserve CRLF vs LF right after closing `---` even when the closing line had bare LF.
-      const exactSep = nextNl === -1 ? '' : src.slice(fenceEnd, bodyStart)
       return {
         present: true,
         unclosed: false,
         block: src.slice(blockStart, blockEnd),
-        afterClosingFence: exactSep === '' ? afterClosingFence : exactSep,
+        afterClosingFence,
         body: src.slice(bodyStart),
       }
     }
@@ -82,6 +87,34 @@ export function splitFrontmatter(text: string): CoreFrontmatterSplit {
     pos = nextNl + 1
   }
   return { present: false, unclosed: true, block: '', afterClosingFence: '', body: text }
+}
+
+/**
+ * Parse top-level `key: value` frontmatter scalars via `splitFrontmatter` + `yamlScalarOrProblem`
+ * (browser-safe, zero runtime deps, returns `ReadonlyMap` to prevent prototype collisions).
+ */
+export function parseFrontmatterScalars(
+  text: string,
+  options?: { readonly strictScalar?: boolean },
+): CoreFrontmatterScalarsResult {
+  const split = splitFrontmatter(text)
+  if (!split.present) {
+    return { present: false, unclosed: split.unclosed, invalid: false, fields: new Map() }
+  }
+  const fields = new Map<string, string>()
+  const strict = options?.strictScalar === true
+  for (const line of split.block.split('\n')) {
+    const match = /^([A-Za-z][\w-]*):\s*(.*)$/.exec(line.trim())
+    if (match === null) continue
+    const key = match[1] ?? ''
+    const read = yamlScalarOrProblem(match[2] ?? '')
+    if (read.problem !== null) {
+      if (strict) return { present: true, unclosed: false, invalid: true, fields }
+      continue
+    }
+    fields.set(key, read.value)
+  }
+  return { present: true, unclosed: false, invalid: false, fields }
 }
 
 interface FenceSpec {

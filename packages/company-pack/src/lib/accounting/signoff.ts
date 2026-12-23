@@ -7,7 +7,7 @@
  * 面板应答，注意力中心观察者跨会话显示。
  */
 
-import { RUN_BUNDLE_PATHS } from '../shared/run-bundle-paths.ts'
+import { RUN_BUNDLE_DIR_RE, RUN_BUNDLE_PATHS } from '../shared/run-bundle-paths.ts'
 
 /** 红线标尺对照（可选结构化字段，供闸门 B 双签卡渲染 `tabular-nums` 红线对比）。 */
 export interface SignoffMetricComparison {
@@ -264,7 +264,7 @@ export function signoffDecisionNote(decision: string, text: SignoffText = zh => 
 const DELIVERABLE_SLUG_RE = /^[a-z0-9](?:[a-z0-9._-]{0,78}[a-z0-9_-])?$/i
 const DELIVERABLE_TAG_RE = /\[deliverable:\s*([a-z0-9](?:[a-z0-9._-]{0,78}[a-z0-9_-])?)\s*\]/i
 const DELIVERABLE_PATH_RE = new RegExp(
-  '(?:^|[\\s([{"\':=/`])(?:\\.dsh-company/)?deliverables/([a-z0-9](?:[a-z0-9._-]{0,78}[a-z0-9_-])?)(?:/|$|\\s|\\]|\\)|`)',
+  `(?:^|[\\s([{"':=/\`])(?:${RUN_BUNDLE_DIR_RE}/)?deliverables/([a-z0-9](?:[a-z0-9._-]{0,78}[a-z0-9_-])?)(?:/|$|\\s|\\]|\\)|` + '`)',
   'i',
 )
 const SIGNOFF_REQUEST_TAG_RE = /\[signoff-request:\s*([a-z0-9][a-z0-9_-]{0,127})\s*\]/i

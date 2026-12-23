@@ -7,7 +7,12 @@
 import { isRelativeEscape } from '../../lib/shared/path-sanitize.ts'
 import { isAbsolute, join, relative, resolve } from 'node:path'
 import { deliverableSlug, normalizeRel, parseMeta, slugFromDirName, type DeliverablesCatalog } from '../../lib/deliverables/deliverables-catalog.ts'
-import { RUN_BUNDLE_DIR, RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
+import { RUN_BUNDLE_DIR, RUN_BUNDLE_DIR_RE, RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
+
+const LIVE_FINAL_RE = new RegExp(`^${RUN_BUNDLE_DIR_RE}/deliverables/([^/]+)/final\\.md$`)
+const ANY_FINAL_RE = new RegExp(`^${RUN_BUNDLE_DIR_RE}/deliverables(?:-archive)?/([^/]+)/final\\.md$`)
+const AUDIT_FINAL_RE = new RegExp(`^(${RUN_BUNDLE_DIR_RE}/deliverables|${RUN_BUNDLE_DIR_RE}/deliverables-archive)/[^/]+/final\\.md$`)
+const CAPTURE_LIVE_FINAL_RE = new RegExp(`^(${RUN_BUNDLE_DIR_RE}/deliverables)/([^/]+)/final\\.md$`)
 import {
   legacyArchivePresentedOf,
   presentedFromLegacyCatalogAdapter,
@@ -141,7 +146,7 @@ export function mergePresented(
     if (ownBool(paths, rel) === undefined) { defineOwnBool(paths, rel, true); changed = true }
     // BUG-801：只按完整目录名延续（避免 2026-01-01-deal 诱饵点亮 2026-12-20-deal），且 archive 路径不反向点亮 live。
     // BUG-996：已被否决（paths[rel] === false）的目录绝不写 dirSlugs[dirName] = true。
-    const match = /^\.dsh-company\/deliverables\/([^/]+)\/final\.md$/.exec(rel)
+    const match = LIVE_FINAL_RE.exec(rel)
     const dirName = match?.[1] ?? ''
     if (dirName !== '' && ownBool(paths, rel) === true) {
       if (dirSlugs === undefined) {
@@ -222,7 +227,7 @@ export function presentedOf(ledger: PresentedLedger, path: string, _slug: string
   // BUG-1093：全部字典读取走 Object.hasOwn 且 dirMatch 锚定到 ^，防前缀嵌套路径串染与原型键误命中。
   const byPath = ownBool(ledger.paths, norm)
   // 目录名在归档迁移中稳定：人工否决随目录延续，但不污染同 slug 的新成品（BUG-383）。
-  const dirMatch = /^\.dsh-company\/deliverables(?:-archive)?\/([^/]+)\/final\.md$/.exec(norm)
+  const dirMatch = ANY_FINAL_RE.exec(norm)
   const dirKey = dirMatch?.[1] ?? ''
   const veto = dirKey === '' ? undefined : ownBool(ledger.dirVeto, dirKey)
   if (byPath === true) {
@@ -317,7 +322,7 @@ export function auditRelPath(
       ),
     }
   }
-  if (!/^(\.dsh-company\/deliverables|\.dsh-company\/deliverables-archive)\/[^/]+\/final\.md$/.test(rel)) {
+  if (!AUDIT_FINAL_RE.test(rel)) {
     return {
       warning: ledgerText(
         lang,
@@ -524,7 +529,7 @@ export function presentedFromEvent(event: unknown, companyHome: string): { paths
     const rel = normalizeRel(relative(root, canonicalPath(absolute)))
     if (rel === '' || isRelativeEscape(rel) || isAbsolute(rel)) continue
     // BUG-801：deliverables-archive 路径不得反向写入权威 presented 账本点亮活交付物。
-    const match = /^(\.dsh-company\/deliverables)\/([^/]+)\/final\.md$/.exec(rel)
+    const match = CAPTURE_LIVE_FINAL_RE.exec(rel)
     if (match === null) continue
     const dirName = match[2] ?? ''
     if (dirName === '') continue

@@ -18,7 +18,7 @@
  * `markdown-shape.ts`——BOM 不再让合法文档「缺头」，围栏/注释里的示例不再进编号索引（BUG-160/162）。
  */
 import { isRecord } from '../shared/guards.ts'
-import { normalizeDocument, scanDocument, scanDocumentDetailed, splitFrontmatter, splitTableRow } from './markdown-shape.ts'
+import { normalizeDocument, parseFrontmatterScalars, scanDocument, scanDocumentDetailed, splitTableRow } from './markdown-shape.ts'
 import { yamlScalarOrProblem, type YamlScalarProblem } from './yaml-scalar.ts'
 
 export type Layer = 'MRD' | 'StRS' | 'PRD' | 'SyRS' | 'IRS' | 'V&V'
@@ -156,18 +156,13 @@ export const isDefinitionForm = (value: string): value is DefinitionForm => (DEF
 
 /** 取 YAML 头字段（`---` 包起来）；没有头返回 null（= 不是需求文档，或漏写头）。入口先归一化平台差异（BUG-160）。 */
 export function parseHeader(text: string): { layer?: string; definition?: string } | null {
-  const normalized = normalizeDocument(text)
-  const split = splitFrontmatter(normalized)
-  if (!split.present) return null
+  const parsed = parseFrontmatterScalars(normalizeDocument(text))
+  if (!parsed.present) return null
   const fields: { layer?: string; definition?: string } = {}
-  for (const line of split.block.split('\n')) {
-    const field = /^(layer|definition):\s*(.*)$/.exec(line.trim())
-    if (field === null) continue
-    const value = (field[2] ?? '').trim()
-    if (value === '') continue
-    if (field[1] === 'layer') fields.layer = value
-    else fields.definition = value
-  }
+  const layer = parsed.fields.get('layer')
+  const definition = parsed.fields.get('definition')
+  if (layer !== undefined && layer !== '') fields.layer = layer
+  if (definition !== undefined && definition !== '') fields.definition = definition
   return fields
 }
 

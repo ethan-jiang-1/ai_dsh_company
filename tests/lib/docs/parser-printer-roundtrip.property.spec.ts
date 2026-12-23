@@ -23,6 +23,10 @@ import {
   parseRecord,
   recordText,
 } from '../../../packages/company-pack/src/lib/cultivation/cultivation-record.ts'
+import {
+  parseFrontmatterScalars,
+  splitFrontmatter,
+} from '../../../packages/company-pack/src/lib/docs/markdown-shape-core.ts'
 
 function mulberry32(seed: number): () => number {
   let a = seed >>> 0
@@ -198,5 +202,25 @@ describe('parser/printer roundtrip & differential PBT (mulberry32)', () => {
       expect(parsed.body).toBe(body.trim())
       expect(parsed.status).toBe('open')
     }
+  })
+
+  it('splitFrontmatter preserves CRLF after closing fence and parseFrontmatterScalars handles strict/map safety', () => {
+    const crlf = splitFrontmatter('---\r\nfoo: bar\r\n---\r\nbody')
+    expect(crlf).toEqual({
+      present: true,
+      unclosed: false,
+      block: 'foo: bar',
+      afterClosingFence: '\r\n',
+      body: 'body',
+    })
+    const scalars = parseFrontmatterScalars('---\r\ncompany: "Acme Corp" # note\r\n__proto__: nope\r\nconstructor: safe\r\n---\r\nbody', { strictScalar: true })
+    expect(scalars.present).toBe(true)
+    expect(scalars.invalid).toBe(false)
+    expect(scalars.fields.get('company')).toBe('Acme Corp')
+    expect(scalars.fields.get('__proto__')).toBeUndefined()
+    expect(scalars.fields.get('constructor')).toBe('safe')
+    expect(scalars.fields.get('toString')).toBeUndefined()
+    const broken = parseFrontmatterScalars('---\ncompany: "unterminated\n---\nbody', { strictScalar: true })
+    expect(broken.invalid).toBe(true)
   })
 })

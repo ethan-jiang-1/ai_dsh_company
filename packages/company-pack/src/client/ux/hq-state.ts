@@ -33,8 +33,20 @@ export type RulesActionState =
 /** Mutually exclusive action state across collaboration buckets & signoff requests. */
 export type CollaborationBucketActionState =
   | { readonly kind: 'idle' }
-  | { readonly kind: 'correcting'; readonly consultId: string; readonly draft: string; readonly busy: boolean }
-  | { readonly kind: 'rejecting'; readonly suggestionId: string; readonly draft: string; readonly busy: boolean }
+  | {
+    readonly kind: 'correcting'
+    readonly consultId: string
+    readonly draft: string
+    readonly busy: boolean
+    readonly unrelatedBusyKey?: string | undefined
+  }
+  | {
+    readonly kind: 'rejecting'
+    readonly suggestionId: string
+    readonly draft: string
+    readonly busy: boolean
+    readonly unrelatedBusyKey?: string | undefined
+  }
   | {
     readonly kind: 'requesting-signoff'
     readonly role: RoleId
@@ -42,6 +54,7 @@ export type CollaborationBucketActionState =
     readonly line: string
     readonly summary: string
     readonly busy: boolean
+    readonly unrelatedBusyKey?: string | undefined
   }
   | { readonly kind: 'busy'; readonly key: string }
 
@@ -91,6 +104,11 @@ export function setVerifyBusy(state: RulesActionState, busy: boolean): RulesActi
   return state.kind === 'verifying' ? { ...state, busy } : state
 }
 
+/** True when any mutually exclusive rules action (revoke or verify submit) is in flight. */
+export function isRulesActionBusy(state: RulesActionState): boolean {
+  return state.kind === 'revoking' || (state.kind === 'verifying' && state.busy)
+}
+
 export function beginCorrectConsult(consultId: string, draft = ''): CollaborationBucketActionState {
   return { kind: 'correcting', consultId, draft, busy: false }
 }
@@ -109,9 +127,9 @@ export function beginBucketBusy(key: string): CollaborationBucketActionState {
 
 export function activeBucketBusyKey(state: CollaborationBucketActionState): string | null {
   if (state.kind === 'busy') return state.key
-  if (state.kind === 'correcting' && state.busy) return `correct:${state.consultId}`
-  if (state.kind === 'rejecting' && state.busy) return `reject:${state.suggestionId}`
-  if (state.kind === 'requesting-signoff' && state.busy) return `signoff:${state.role}`
+  if (state.kind === 'correcting') return state.unrelatedBusyKey ?? (state.busy ? `correct:${state.consultId}` : null)
+  if (state.kind === 'rejecting') return state.unrelatedBusyKey ?? (state.busy ? `reject:${state.suggestionId}` : null)
+  if (state.kind === 'requesting-signoff') return state.unrelatedBusyKey ?? (state.busy ? `signoff:${state.role}` : null)
   return null
 }
 
@@ -143,15 +161,36 @@ export function setBucketActionBusy(
   busy: boolean,
 ): CollaborationBucketActionState {
   if (busy) {
-    if (state.kind === 'correcting' && `correct:${state.consultId}` === key) return { ...state, busy: true }
-    if (state.kind === 'rejecting' && `reject:${state.suggestionId}` === key) return { ...state, busy: true }
-    if (state.kind === 'requesting-signoff' && `signoff:${state.role}` === key) return { ...state, busy: true }
+    if (state.kind === 'correcting') {
+      return `correct:${state.consultId}` === key
+        ? { ...state, busy: true, unrelatedBusyKey: undefined }
+        : { ...state, unrelatedBusyKey: key }
+    }
+    if (state.kind === 'rejecting') {
+      return `reject:${state.suggestionId}` === key
+        ? { ...state, busy: true, unrelatedBusyKey: undefined }
+        : { ...state, unrelatedBusyKey: key }
+    }
+    if (state.kind === 'requesting-signoff') {
+      return `signoff:${state.role}` === key
+        ? { ...state, busy: true, unrelatedBusyKey: undefined }
+        : { ...state, unrelatedBusyKey: key }
+    }
     return { kind: 'busy', key }
   }
-  if (state.kind === 'correcting') return { ...state, busy: false }
-  if (state.kind === 'rejecting') return { ...state, busy: false }
-  if (state.kind === 'requesting-signoff') return { ...state, busy: false }
-  return state.kind === 'busy' ? { kind: 'idle' } : state
+  if (state.kind === 'correcting') {
+    if (`correct:${state.consultId}` === key) return { ...state, busy: false }
+    return state.unrelatedBusyKey === key ? { ...state, unrelatedBusyKey: undefined } : state
+  }
+  if (state.kind === 'rejecting') {
+    if (`reject:${state.suggestionId}` === key) return { ...state, busy: false }
+    return state.unrelatedBusyKey === key ? { ...state, unrelatedBusyKey: undefined } : state
+  }
+  if (state.kind === 'requesting-signoff') {
+    if (`signoff:${state.role}` === key) return { ...state, busy: false }
+    return state.unrelatedBusyKey === key ? { ...state, unrelatedBusyKey: undefined } : state
+  }
+  return state.kind === 'busy' && state.key === key ? { kind: 'idle' } : state
 }
 
 export const CULTIVATION_STORAGE_PREFIX = 'dsh-company-hq-cultivation:'

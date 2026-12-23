@@ -24,6 +24,7 @@ import {
 import { homedir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { isAbsolute, dirname, join, relative, resolve, sep } from 'node:path'
+import { parseFrontmatterScalars } from '../../lib/docs/markdown-shape.ts'
 import { yamlScalar } from '../../lib/docs/yaml-scalar.ts'
 import { ROLE_CANONICAL } from '../../lib/shared/role-copy.ts'
 import { RUN_BUNDLE_DIR, RUN_BUNDLE_REL } from './run-bundle.ts'
@@ -178,6 +179,11 @@ function readSafePlainFile(
 
 /** 从文本解析 `productType:`（模板占位 `<...>` 视为未声明）。 */
 function parseProductTypeFromText(text: string): string | null {
+  const fm = parseFrontmatterScalars(text)
+  const fmValue = fm.present ? fm.fields.get('productType') : undefined
+  if (fmValue !== undefined) {
+    return fmValue === '' || (fmValue.startsWith('<') && fmValue.endsWith('>')) ? null : fmValue
+  }
   const match = /^productType\s*[:：]\s*(.+)$/m.exec(text)
   if (match?.[1] === undefined) return null
   const value = yamlScalar(match[1])

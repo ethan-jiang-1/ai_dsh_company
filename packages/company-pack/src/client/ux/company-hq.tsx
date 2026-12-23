@@ -118,6 +118,7 @@ import {
   beginRevokeRule,
   beginVerifyRule,
   charterForScope,
+  isRulesActionBusy,
   pickPrimarySession,
   readKnownCultivationIds,
   resetActionState,
@@ -547,6 +548,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
   const verifyingId = rulesAction.kind === 'verifying' ? rulesAction.recordId : null
   const verifyEvidence = rulesAction.kind === 'verifying' ? rulesAction.evidence : ''
   const verifyingBusy = rulesAction.kind === 'verifying' && rulesAction.busy
+  const rulesBusy = isRulesActionBusy(rulesAction)
 
   const charterScopeKey = `${String(primaryId ?? '')}::${primaryCwd ?? ''}`
   const [interfaceCards, setInterfaceCards] = useState<Readonly<Partial<Record<RoleId, RoleInterfaceCard>>>>({})
@@ -643,8 +645,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     return () => { controller.abort() }
   }, [charterScopeKey, interfaceRefreshTick, primaryId, readWorkspaceFile, viewerSeats.mode, workspaceFileExists])
   const mountedRef = useRef(true)
-  const revokingRef = useRef(false)
-  const verifyingRef = useRef(false)
+  const rulesBusyRef = useRef(false)
   const bucketBusyRef = useRef(false)
   const activeScopeRef = useRef(charterScopeKey)
   activeScopeRef.current = charterScopeKey
@@ -653,8 +654,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     return () => { mountedRef.current = false }
   }, [])
   useEffect(() => {
-    revokingRef.current = false
-    verifyingRef.current = false
+    rulesBusyRef.current = false
     bucketBusyRef.current = false
     setBucketAction(resetActionState())
     setBucketFeedback(null)
@@ -760,15 +760,15 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
   }, [openInlineCoaching, primaryId, selectCultivationRole, selectSection, viewerSeats.primarySeat])
 
   const handleRevokeRule = useCallback(async (roleId: string, slug: string): Promise<void> => {
-    if (primaryId == null || revokingRef.current || revokingSlug !== null) return
+    if (primaryId == null || rulesBusyRef.current || rulesBusy) return
     const capturedScope = charterScopeKey
-    revokingRef.current = true
+    rulesBusyRef.current = true
     setRulesAction(beginRevokeRule(`${roleId}:${slug}`))
     setRulesFeedback(null)
     try {
       const outcome = await cultivationActions(primaryId).run(revokeLine(slug, roleId))
       if (!mountedRef.current || activeScopeRef.current !== capturedScope) return
-      revokingRef.current = false
+      rulesBusyRef.current = false
       setRulesAction(resetActionState())
       if (outcome.ok) {
         if (typeof window === 'undefined') hqRulesData.refresh()
@@ -778,27 +778,27 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
       }
     } catch (error) {
       if (!mountedRef.current || activeScopeRef.current !== capturedScope) return
-      revokingRef.current = false
+      rulesBusyRef.current = false
       setRulesAction(resetActionState())
       setRulesFeedback(error instanceof Error ? error.message : String(error))
     }
-  }, [charterScopeKey, cultivationActions, hqRulesData, primaryId, revokingSlug, t, toastSource])
+  }, [charterScopeKey, cultivationActions, hqRulesData, primaryId, rulesBusy, t, toastSource])
 
   const handleVerifyRule = useCallback(async (recordId: string, roleId: string, evidence: string): Promise<void> => {
-    if (primaryId == null || verifyingRef.current || verifyingBusy) return
+    if (primaryId == null || rulesBusyRef.current || rulesBusy) return
     const trimmed = evidence.trim()
     if (trimmed === '') {
       setRulesFeedback(t('hq.rules.verifyEvidenceRequired'))
       return
     }
     const capturedScope = charterScopeKey
-    verifyingRef.current = true
+    rulesBusyRef.current = true
     setRulesAction(cur => setVerifyBusy(cur, true))
     setRulesFeedback(null)
     try {
       const outcome = await cultivationActions(primaryId).run(verifyLine(recordId, 'pass', trimmed, roleId))
       if (!mountedRef.current || activeScopeRef.current !== capturedScope) return
-      verifyingRef.current = false
+      rulesBusyRef.current = false
       if (outcome.ok) {
         setRulesAction(resetActionState())
         if (typeof window === 'undefined') hqRulesData.refresh()
@@ -809,11 +809,11 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
       }
     } catch (error) {
       if (!mountedRef.current || activeScopeRef.current !== capturedScope) return
-      verifyingRef.current = false
+      rulesBusyRef.current = false
       setRulesAction(cur => setVerifyBusy(cur, false))
       setRulesFeedback(error instanceof Error ? error.message : String(error))
     }
-  }, [charterScopeKey, cultivationActions, hqRulesData, primaryId, t, toastSource, verifyingBusy])
+  }, [charterScopeKey, cultivationActions, hqRulesData, primaryId, rulesBusy, t, toastSource])
   const prevPrimaryIdRef = useRef<SessionId | undefined>(primaryId)
   useEffect(() => {
     if (prevPrimaryIdRef.current !== undefined && prevPrimaryIdRef.current !== primaryId) {
@@ -1942,8 +1942,10 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                                     <Button
                                       size="sm"
                                       variant="ghost"
+                                      disabled={rulesBusy}
                                       data-hq-rule-verify={rec.id}
                                       onClick={() => {
+                                        if (rulesBusy) return
                                         setRulesFeedback(null)
                                         setRulesAction(isVerifying ? resetActionState() : beginVerifyRule(rec.id, ''))
                                       }}
@@ -1954,7 +1956,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                                       <Button
                                         size="sm"
                                         variant="outline"
-                                        disabled={revokingSlug !== null}
+                                        disabled={rulesBusy}
                                         data-hq-rule-revoke={slug}
                                         onClick={() => { void handleRevokeRule(rec.targetRole, slug) }}
                                       >

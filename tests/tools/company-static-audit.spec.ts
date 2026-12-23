@@ -1371,6 +1371,30 @@ describe('BUG-867：R5 模板 API 路径与动态 fs import', () => {
       { baselines: { hostDirectFsAllowlist: ['packages/company-pack/src/host/fs/safe-file.ts'], frozenHeaderReadAllowlist: {} } })
     expect(dyn.violations.filter(v => v.rule === 'R5:host-direct-fs')).toHaveLength(1)
   })
+
+  it('R5:host-direct-fs blocks raw safe-file.ts FS mutators and namespace imports outside audited storage kernels', () => {
+    const baselines = { hostDirectFsAllowlist: ['packages/company-pack/src/host/fs/safe-file.ts'], frozenHeaderReadAllowlist: {} }
+    const badMutator = runVirtual(
+      'packages/company-pack/src/host/commands/bad-mutator.ts',
+      "import { removeHostPath, writeFileExclusive } from '../fs/safe-file.ts'\nexport function run() { writeFileExclusive('a', 'b'); removeHostPath('a') }",
+      { baselines },
+    )
+    expect(badMutator.violations.filter(v => v.rule === 'R5:host-direct-fs')).toHaveLength(2)
+
+    const badNs = runVirtual(
+      'packages/company-pack/src/host/commands/bad-ns.ts',
+      "import * as safeFile from '../fs/safe-file.ts'\nexport const run = safeFile.removeHostPath",
+      { baselines },
+    )
+    expect(badNs.violations.filter(v => v.rule === 'R5:host-direct-fs')).toHaveLength(1)
+
+    const goodRead = runVirtual(
+      'packages/company-pack/src/host/commands/good-read.ts',
+      "import { lstatEntry, readFileInsideState } from '../fs/safe-file.ts'\nexport const check = (r: string, p: string) => [lstatEntry(p), readFileInsideState(r, p)]",
+      { baselines },
+    )
+    expect(goodRead.violations.filter(v => v.rule === 'R5:host-direct-fs')).toHaveLength(0)
+  })
 })
 
 describe('First-Shot Commit Quality · R1 PaginatedHistory (hasMore) 与 R5 凭据单口垄断', () => {

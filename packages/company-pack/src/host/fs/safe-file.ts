@@ -519,7 +519,10 @@ export function readBoundedRegularFileNoFollow(path: string, maxBytes: number): 
 export function writeHostAtomic(
   path: string,
   data: string,
-  options?: { readonly ensureParentDir?: boolean },
+  options?: {
+    readonly ensureParentDir?: boolean
+    readonly onCleanupError?: (error: unknown, tempPath: string) => void
+  },
 ): void {
   if (options?.ensureParentDir === true) {
     mkdirSync(dirname(path), { recursive: true })
@@ -533,7 +536,10 @@ export function writeHostAtomic(
       unlinkSync(temporary)
     } catch (unlinkError) {
       if (!isMissingPathError(unlinkError)) {
-        // Leave cleanup failure silent only when temp file is already gone or unremovable before rethrow.
+        options?.onCleanupError?.(unlinkError, temporary)
+        if (error instanceof Error) {
+          Object.assign(error, { cleanupError: unlinkError })
+        }
       }
     }
     throw error

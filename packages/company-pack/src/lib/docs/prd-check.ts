@@ -13,7 +13,7 @@
  * 2026-11-14：文档结构行判据（平台归一化 + 围栏 + HTML 注释）移到 `markdown-shape.ts`，
  * 与 `/req check` 共用同一份——两个消费者对同一份文档不允许有两种结论（BUG-160/162）。
  */
-import { normalizeDocument, scanDocument, scanDocumentDetailed, splitFrontmatter, splitTableRow } from './markdown-shape.ts'
+import { normalizeDocument, parseFrontmatterScalars, scanDocument, scanDocumentDetailed, splitTableRow } from './markdown-shape.ts'
 import { coerceLegacyJsonLedgerPrd, type LegacyPrdMessages } from './prd-legacy-json-adapter.ts'
 
 export type PrdDocStatus = 'draft' | 'ready' | 'in-dev' | 'accepted'
@@ -96,17 +96,16 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 const asString = (value: unknown): string | undefined => (typeof value === 'string' && value.trim() !== '' ? value.trim() : undefined)
 const asArray = (value: unknown): unknown[] => (Array.isArray(value) ? value : [])
 
-/** 取 YAML 头（`---` 包起来的字段行）；缺失返回 null。只认 `key: value` 行，够本文件用。入口先归一化平台差异。 */
+/** 取 YAML 头（`---` 包起来的字段行）；缺失返回 null。入口先归一化平台差异并复用共享标量解析原语。 */
 export function parsePrdHeader(text: string): { readonly layer?: string; readonly definition?: string } | null {
-  const normalized = normalizeDocument(text)
-  const split = splitFrontmatter(normalized)
-  if (!split.present) return null
-  const fields: Record<string, string> = {}
-  for (const line of split.block.split('\n')) {
-    const field = /^([a-z-]+):\s*(.*)$/.exec(line.trim())
-    if (field !== null) fields[field[1] ?? ''] = (field[2] ?? '').trim()
+  const parsed = parseFrontmatterScalars(normalizeDocument(text))
+  if (!parsed.present) return null
+  const layer = parsed.fields.get('layer')
+  const definition = parsed.fields.get('definition')
+  return {
+    ...(layer !== undefined ? { layer } : {}),
+    ...(definition !== undefined ? { definition } : {}),
   }
-  return { ...(fields['layer'] !== undefined ? { layer: fields['layer'] } : {}), ...(fields['definition'] !== undefined ? { definition: fields['definition'] } : {}) }
 }
 
 /**

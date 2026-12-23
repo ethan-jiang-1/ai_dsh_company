@@ -24,7 +24,7 @@
 import { isAbsolute, parse, relative, resolve } from 'node:path'
 import { isRecord } from '../../lib/shared/guards.ts'
 import { isRelativeEscape, canonicalizeGuardToken, hasInvisibleOrBidiChars, splitPathSegments } from '../../lib/shared/path-sanitize.ts'
-import { RUN_BUNDLE_DIR, RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
+import { RUN_BUNDLE_DIR, RUN_BUNDLE_DIR_RE, RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
 import { resolvePhysicalPath } from '../run-bundle/paths.ts'
 import { isInside, pathComparisonKey } from './safe-file.ts'
 
@@ -380,7 +380,7 @@ export function hostOwnedWorkspaceWrite(anchorRoot: string, target: string): str
       || lower.startsWith(`${protectedFile}/`)
       || lower.includes(`/${protectedFile}/`)
       || lower.endsWith(`/${protectedFile}`)
-      || new RegExp(`(?:^|/)\\.dsh-company/${tail.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:$|/)`).test(lower)
+      || new RegExp(`(?:^|/)${RUN_BUNDLE_DIR_RE}/${tail.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:$|/)`).test(lower)
     ) {
       // host 权威文件（任意深度、大小写与目录占位 `<file>/x`，BUG-799 / BUG-802）均不得由角色写入。
       return `"${normalized}" is host-owned: the host or the human operator writes it. Company roles must not modify it from a tool call.`

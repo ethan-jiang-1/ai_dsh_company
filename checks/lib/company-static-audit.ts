@@ -1216,6 +1216,33 @@ function hasDeclareModifier(node: ts.Node): boolean {
 
 const CLIENT_SLOT_REGISTER_OWNER = 'packages/company-pack/src/client/contract/company-slot-register.ts'
 const FROZEN_HEADER_SEAM_OWNER = 'packages/company-pack/src/lib/shared/session-header.ts'
+const SAFE_FILE_KERNEL_OWNER = 'packages/company-pack/src/host/fs/safe-file.ts'
+/** Raw FS mutation primitives exported by `safe-file.ts`, restricted to audited storage-kernel modules. */
+const HOST_RAW_FS_MUTATORS = new Set([
+  'writeHostAtomic',
+  'writeFileExclusive',
+  'publishFileExclusive',
+  'ensureHostDir',
+  'renameHostPath',
+  'unlinkHostPath',
+  'removeHostPath',
+  'removeEmptyDir',
+  'copyHostFile',
+  'copyHostDirTree',
+  'touchHostPath',
+])
+const HOST_FS_MUTATOR_KERNEL_FILES = new Set([
+  'packages/company-pack/src/host/run-bundle/company-root.ts',
+  'packages/company-pack/src/host/run-bundle/bootstrap.ts',
+  'packages/company-pack/src/host/run-bundle/bundle-manifest.ts',
+  'packages/company-pack/src/host/run-bundle/lease.ts',
+  'packages/company-pack/src/host/cultivation/cultivation-storage.ts',
+  'packages/company-pack/src/host/cultivation/revoke-journal.ts',
+  'packages/company-pack/src/host/ledger/catalog.ts',
+  'packages/company-pack/src/host/ledger/governance-export.ts',
+  'packages/company-pack/src/host/ledger/presented-domain.ts',
+  'packages/company-pack/src/host/workspace/workspace-resolution.ts',
+])
 
 const COLLECTION_MUTATORS = new Set(['set', 'add', 'delete', 'clear'])
 
@@ -1544,6 +1571,42 @@ function checkCordisLifecycleRules(
             col,
             message: `New direct \`${directFsSpec}\` import in src/host/** is forbidden — route file I/O through host/fs/ safe primitives`,
           })
+        }
+      }
+      if (
+        ts.isImportDeclaration(node)
+        && ts.isStringLiteral(node.moduleSpecifier)
+        && /(?:^|\/)safe-file(?:\.(?:ts|js|mjs))?$/.test(node.moduleSpecifier.text)
+        && relFile !== SAFE_FILE_KERNEL_OWNER
+        && !HOST_FS_MUTATOR_KERNEL_FILES.has(relFile)
+        && node.importClause !== undefined
+        && node.importClause.phaseModifier !== ts.SyntaxKind.TypeKeyword
+      ) {
+        const bindings = node.importClause.namedBindings
+        if (bindings !== undefined && ts.isNamespaceImport(bindings)) {
+          const { line, col } = lineOf(sf, node)
+          violations.push({
+            rule: 'R5:host-direct-fs',
+            file: relFile,
+            line,
+            col,
+            message: 'Namespace import of safe-file.ts outside audited storage kernels is forbidden (exposes raw FS mutators)',
+          })
+        } else if (bindings !== undefined && ts.isNamedImports(bindings)) {
+          for (const el of bindings.elements) {
+            if (el.isTypeOnly) continue
+            const imported = (el.propertyName ?? el.name).text
+            if (HOST_RAW_FS_MUTATORS.has(imported)) {
+              const { line, col } = lineOf(sf, el)
+              violations.push({
+                rule: 'R5:host-direct-fs',
+                file: relFile,
+                line,
+                col,
+                message: `Raw FS mutator \`${imported}\` from safe-file.ts is restricted to audited storage-kernel modules`,
+              })
+            }
+          }
         }
       }
     }

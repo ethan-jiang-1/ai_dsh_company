@@ -21,6 +21,7 @@ import {
   type SignoffRequestEntry,
 } from '../../lib/company/collaboration-inbox.ts'
 import { isRoleId } from '../../lib/shared/role-copy.ts'
+import { sessionHeaderCwd as readSessionHeaderCwd, type SessionHeaderCarrier } from '../../lib/shared/session-header.ts'
 import { readCollaborationInbox, readCollaborationInboxState, updateCollaborationInbox } from '../company-node/collaboration-inbox-store.ts'
 import {
   requestSignoffAmbiguousPair,
@@ -60,10 +61,7 @@ function sessionIdOf(agent: unknown): string {
 }
 
 function sessionHeaderCwd(agent: unknown): string | undefined {
-  const header = (agent as {
-    readonly session?: { readonly header?: { readonly cwd?: unknown } }
-  } | undefined)?.session?.header
-  return typeof header?.cwd === 'string' && header.cwd.trim() !== '' ? header.cwd : undefined
+  return readSessionHeaderCwd((agent as { readonly session?: SessionHeaderCarrier } | undefined)?.session)
 }
 
 function isDelegatedSubagent(agent: unknown): boolean {

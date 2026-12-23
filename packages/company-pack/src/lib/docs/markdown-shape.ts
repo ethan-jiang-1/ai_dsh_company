@@ -6,6 +6,7 @@
  */
 import {
   normalizeDocument as normalizeCore,
+  parseFrontmatterScalars as parseFrontmatterScalarsCore,
   scanDocument as scanCore,
   scanDocumentDetailed as scanDetailedCore,
   sectionRange as sectionRangeCore,
@@ -73,3 +74,16 @@ export interface FrontmatterSplit {
 
 /** 唯一权威 YAML frontmatter 切分原语（零正则，保留正文换行）。 */
 export const splitFrontmatter: (text: string) => FrontmatterSplit = splitFrontmatterCore
+
+export interface FrontmatterScalarsResult {
+  readonly present: boolean
+  readonly unclosed: boolean
+  readonly invalid: boolean
+  readonly fields: ReadonlyMap<string, string>
+}
+
+/** 唯一权威 frontmatter 顶层标量解析原语（`splitFrontmatter` + `yamlScalarOrProblem`）。 */
+export const parseFrontmatterScalars: (
+  text: string,
+  options?: { readonly strictScalar?: boolean },
+) => FrontmatterScalarsResult = parseFrontmatterScalarsCore

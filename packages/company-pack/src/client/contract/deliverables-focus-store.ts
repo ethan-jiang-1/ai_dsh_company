@@ -5,6 +5,7 @@
  * 切换到可展示视图并高亮对应动议条目；同时提供工作区相对路径归一（供培养 `--context` ref 使用）。
  */
 import { isSafeContextRef } from '../../lib/cultivation/cultivation-context.ts'
+import { RUN_BUNDLE_DIR_RE } from '../../lib/shared/run-bundle-paths.ts'
 
 export interface DeliverablesFocus {
   readonly id: number
@@ -18,8 +19,8 @@ export interface DeliverablesFocusStore {
   subscribe(listener: () => void): () => void
 }
 
-const DELIVERABLE_TARGET_RE = /(?:^|[\\/])(?:\.dsh-company[\\/])?(?:deliverables-archive|deliverables|archive)[\\/]([^\\/]+)(?:[\\/]|$)/i
-const DELIVERABLE_REL_RE = /(?:^|\/)((?:\.dsh-company\/)?(?:deliverables-archive|deliverables|archive)\/.+)$/i
+const DELIVERABLE_TARGET_RE = new RegExp(`(?:^|[\\\\/])(?:${RUN_BUNDLE_DIR_RE}[\\\\/])?(?:deliverables-archive|deliverables|archive)[\\\\/]([^\\\\/]+)(?:[\\\\/]|$)`, 'i')
+const DELIVERABLE_REL_RE = new RegExp(`(?:^|/)((?:${RUN_BUNDLE_DIR_RE}/)?(?:deliverables-archive|deliverables|archive)/.+)$`, 'i')
 
 /** 从交付终稿或目录路径提取动议目录/slug；非交付路径回落去首尾空白原串。 */
 export function extractDeliverableTarget(filePath?: string): string | null {

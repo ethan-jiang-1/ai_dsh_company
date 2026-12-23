@@ -8,7 +8,7 @@ import { isAbsolute, relative, resolve } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import { checkVerdictText, fixVerdictText, normalizeVerdictBody } from '../../lib/docs/verdict-hash.ts'
-import { RUN_BUNDLE_DIR } from '../../lib/shared/run-bundle-paths.ts'
+import { RUN_BUNDLE_DIR, RUN_BUNDLE_DIR_RE } from '../../lib/shared/run-bundle-paths.ts'
 import { sessionHeaderCwd } from '../../lib/shared/session-header.ts'
 import type { CompanyLanguageState } from '../language/company-language.ts'
 import { isInside, pathExists, plainFileProblem, readBoundedRegularFileNoFollow } from '../fs/safe-file.ts'
@@ -38,7 +38,7 @@ function sha256Normalized(normalizedBody: string): string {
   return createHash('sha256').update(normalizedBody, 'utf8').digest('hex')
 }
 
-const VERDICT_REL_RE = /^\.dsh-company\/deliverables\/[^/]+\/quality-loop\/[^/]+\.md$/
+const VERDICT_REL_RE = new RegExp(`^${RUN_BUNDLE_DIR_RE}/deliverables/[^/]+/quality-loop/[^/]+\\.md$`)
 
 interface SandboxPolicyLike {
   resolve?(request: { readonly session?: unknown }): { readonly mode?: unknown } | undefined

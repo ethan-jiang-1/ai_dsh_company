@@ -19,7 +19,7 @@ import type {} from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { ROLE_CANONICAL, ROLE_COPY, type RoleId } from '../../lib/shared/role-copy.ts'
 import { safeTypedArray } from '../../lib/shared/guards.ts'
-import { RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
+import { RUN_BUNDLE_DIR_RE, RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
 import { parseMotionLedger } from '../../lib/accounting/ledger.ts'
 import { collectPendingSources } from '../../lib/presence/pending-sources.ts'
 import type { WorkspaceTextRead } from '../contract/cultivation-data.ts'
@@ -258,8 +258,9 @@ export function formatBusinessBrief(
   const assignLineRe = new RegExp(`^(?:[-*]\\s+)?ASSIGN\\s*[${FULLWIDTH_PIPE}|]`, 'i')
   const emptyZhParensRe = new RegExp(`${ZH_OPEN_PAREN}\\s*${ZH_CLOSE_PAREN}`, 'g')
   const stripFences = (raw: string): string => raw.replace(/```[\s\S]*?```/g, '')
+  const bundlePathRe = new RegExp(`${RUN_BUNDLE_DIR_RE}/[^\\s)]+`, 'g')
   const sanitize = (raw: string): string => stripFences(raw)
-    .replace(/\.dsh-company\/[^\s)]+/g, (token) => {
+    .replace(bundlePathRe, (token) => {
       let idx = 0
       while (idx < token.length && !PATH_STOP_CHARS.has(token.charCodeAt(idx))) idx += 1
       return idx < token.length ? token.slice(idx) : ''
