@@ -1,11 +1,21 @@
 # fixed_bugs/ · 已修复缺陷卡（L0 热池）
 
-从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 257 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
+从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 267 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
 
 ## L0 热池清单（按编号倒序）
 
 | BUG | 状态 | opened | 标题 |
 |---|---|---|---|
+| [BUG-1132](BUG-1132-converge-rewrite-refs-skips-nested-notes-implemented.md) | 已修 | 2026-12-23 | BUG-1132：tools/repo/converge.ts rewriteRefs 非递归扫描 notes/implemented/，漏改全部子目录 Note |
+| [BUG-1131](BUG-1131-feedback-trace-export-misses-pem-basic-cookie.md) | 已修 | 2026-12-23 | BUG-1131：feedback-trace.ts 导出 fail-closed 门漏检 PEM 私钥、Authorization Basic 与 Cookie/Set-Cookie |
+| [BUG-1130](BUG-1130-redact-diag-text-leaks-env-and-json-tokens.md) | 已修 | 2026-12-23 | BUG-1130：redactDiagText 与 dev-tab-diag/client.js 漏脱敏 *_TOKEN=、access_token= 与 JSON token 键 |
+| [BUG-1129](BUG-1129-team-and-node-entry-env-token-export-stale-left.md) | 已修 | 2026-12-23 | BUG-1129：team.ts writeTokenEnvFile 与 node-entry.ts 残留 export/空白/制表符前缀旧 token（BUG-1060 同类） |
+| [BUG-1127](BUG-1127-team-stop-registers-close-after-await-hub-close.md) | 已修 | 2026-12-23 | BUG-1127：tools/dev/team.ts stop() 在 await hubServer.close() 后才挂 close 监听，致 10s 挂起与 SIGKILL |
+| [BUG-1126](BUG-1126-team-launcher-owns-base-lsof-pid-reuse-kill.md) | 已修 | 2026-12-23 | BUG-1126：tools/dev/team.ts launcherOwnsBase 回退 lsof 判定过宽，PID 复用时可误杀无关进程 |
+| [BUG-1125](BUG-1125-restore-local-empties-volumes-before-rollback-trap.md) | 已修 | 2026-12-23 | BUG-1125：restore-local.sh 在注册 ERR 回滚 trap 前清空活卷且 rollback() 在 set -e 下中途中断 |
+| [BUG-1124](BUG-1124-session-store-key-drifts-from-vendor-project-key.md) | 已修 | 2026-12-23 | BUG-1124：sessionStoreKey() 与 vendor/dsh projectKey() 严重漂移，导致 6 处评测/审计静默丢失会话 |
+| [BUG-1123](BUG-1123-s4-backup-restore-rejects-every-real-backup-symlink.md) | 已修 | 2026-12-23 | BUG-1123：backup-local.sh + restore-local.sh 100% 拒绝每一份真实 S4 备份（node-entry.ts 建软链） |
+| [BUG-1083](BUG-1083-host-observability-redact-gaps-and-recent-nan.md) | 已修 | 2026-12-23 | BUG-1083：host-observability.ts redactLogText 漏脱敏多种凭证且 recent(NaN) 倾倒全部日志环 |
 | [BUG-1122](BUG-1122-audits-fail-open-on-corrupt-zstd-and-contradictory-ok.md) | 已修 | 2026-12-23 | BUG-1122：authorship/quality-loop 审计在损坏 .jsonl.zstd/空目标下 fail-open 退出 0，且 3 门禁 fail 后仍打 ok |
 | [BUG-1121](BUG-1121-retired-path-misses-untracked-and-fail-substring.md) | 已修 | 2026-12-23 | BUG-1121：retired-path.ts 漏扫未跟踪配置文件且任何含 'FAIL ' 的行整行跳过规则 A |
 | [BUG-1120](BUG-1120-seed-integrity-rule4-missing-and-substring-rule3.md) | 已修 | 2026-12-23 | BUG-1120：seed-integrity.ts 规则④从未实现且规则③仅做 basename 子串匹配 |

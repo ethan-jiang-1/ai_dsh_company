@@ -7,10 +7,10 @@
 
 | 指标 | 数量 |
 |---|---|
-| 已修卡 | 1071 |
-| 有具名守卫 | 965 |
+| 已修卡 | 1081 |
+| 有具名守卫 | 975 |
 | 无具名守卫 | 106 |
-| 覆盖率 | 90.1% |
+| 覆盖率 | 90.2% |
 
 ## 守卫 → 事故（反查，按承接事故数倒序）
 
@@ -72,6 +72,7 @@
 | tests/host/run-bundle/bundle-manifest.spec.ts | 7 | 148、255、256、279、1025、1026、1063 |
 | tests/host/workspace/session-company-root.spec.ts | 7 | 509、689、694、706、826、837、885 |
 | tests/repo/docs/live-pointer-paths.spec.ts | 7 | 187、188、189、190、194、195、205 |
+| tests/checks/deploy-scripts.test.ts | 6 | 806、830、847、865、1123、1125 |
 | tests/client/cultivation/cultivation-actions.spec.ts | 6 | 629、691、956、960、961、1102 |
 | tests/client/cultivation/cultivation-copy.spec.ts | 6 | 335、340、391、405、579、639 |
 | tests/client/startup/startup-handlers.spec.ts | 6 | 297、314、394、451、864、1051 |
@@ -84,6 +85,7 @@
 | tests/host/run-bundle/lease.spec.ts | 6 | 124、254、345、653、760、1000 |
 | tests/lib/delegation/delegation-tree.spec.ts | 6 | 555、584、598、621、984、1039 |
 | tests/tools/company-static-audit.spec.ts | 6 | 340、867、926、927、928、929 |
+| tests/checks/round7-r8-ops.test.ts | 5 | 1126、1127、1129、1130、1132 |
 | tests/client/tabs/company-tab-registration.spec.ts | 5 | 460、464、483、605、637 |
 | tests/client/tabs/dag-panel.spec.ts | 5 | 337、395、397、418、585 |
 | tests/client/ui/team-tool-card.spec.ts | 5 | 329、333、515、617、1050 |
@@ -102,7 +104,6 @@
 | tests/repo/budget/asset-lanes.spec.ts | 5 | 186、192、200、831、867 |
 | tests/repo/security/tracked-secrets.spec.ts | 5 | 013、816、848、874、1002 |
 | tests/tools/deliverables-audit.spec.ts | 5 | 008、019、028、286、422 |
-| tests/checks/deploy-scripts.test.ts | 4 | 806、830、847、865 |
 | tests/checks/pre-push-surfaces.test.ts | 4 | 199、201、406、407 |
 | tests/client/contract/catalog-contract.spec.ts | 4 | 324、568、986、1044 |
 | tests/client/cultivation/cultivation-context-picker.spec.ts | 4 | 366、396、400、1101 |
@@ -204,6 +205,7 @@
 | tests/repo/structure/src-layering.spec.ts | 2 | 867、1054 |
 | tests/tools/authorship.spec.ts | 2 | 018、422 |
 | tests/tools/dev-command.spec.ts | 2 | 271、272 |
+| tests/tools/dev-instance.spec.ts | 2 | 667、1130 |
 | tests/tools/docker-verify.spec.ts | 2 | 880、911 |
 | tests/tools/kb-seeds.spec.ts | 2 | 054、268 |
 | tests/tools/verifier-calibration.spec.ts | 2 | 850、896 |
@@ -233,6 +235,7 @@
 | tests/host/hub/hub-pulse.spec.ts | 1 | 766 |
 | tests/host/index/host-loader-and-testkit.spec.ts | 1 | 030 |
 | tests/host/index/inject-reentrancy.spec.ts | 1 | 074 |
+| tests/host/logging/host-observability.spec.ts | 1 | 1083 |
 | tests/host/logging/rotating-log.spec.ts | 1 | 1077 |
 | tests/host/prompt/language-policy.spec.ts | 1 | 713 |
 | tests/host/startup/startup-store.spec.ts | 1 | 123 |
@@ -259,6 +262,7 @@
 | tests/repo/structure/entry-import-graph.spec.ts | 1 | 206 |
 | tests/repo/structure/face-boundaries.spec.ts | 1 | 208 |
 | tests/repo/structure/pack-source.spec.ts | 1 | 263 |
+| tests/session/feedback-trace.spec.ts | 1 | 1131 |
 | tests/session/motion-trajectory-oracle.spec.ts | 1 | 850 |
 | tests/session/replay-logic.spec.ts | 1 | 867 |
 | tests/session/tool-usage-audit.spec.ts | 1 | 1061 |
@@ -275,7 +279,6 @@
 | tests/tools/coverage-baseline.spec.ts | 1 | 203 |
 | tests/tools/coverage-ratchet-retry.spec.ts | 1 | 665 |
 | tests/tools/deliverables.spec.ts | 1 | 381 |
-| tests/tools/dev-instance.spec.ts | 1 | 667 |
 | tests/tools/e2e-runtime.spec.ts | 1 | 758 |
 | tests/tools/hub-backup.spec.ts | 1 | 830 |
 | tests/tools/markdown-lines-parity.spec.ts | 1 | 381 |
@@ -284,6 +287,7 @@
 | tests/tools/question-stop.spec.ts | 1 | 022 |
 | tests/tools/refactor-drift.spec.ts | 1 | 202 |
 | tests/tools/retired-paths.spec.ts | 1 | 207 |
+| tests/tools/session-store-key.spec.ts | 1 | 1124 |
 | tests/tools/ui-scene-seeded-session-click.spec.ts | 1 | 643 |
 | tests/tools/window-contract.spec.ts | 1 | 759 |
 | tests/tools/workspace-git-root.spec.ts | 1 | 574 |
@@ -1330,6 +1334,7 @@
 | 1080 | 2026-12-23 | tests/host/company-node/duty-tools.spec.ts |
 | 1081 | 2026-12-23 | tests/host/company-node/consult-http-route.spec.ts |
 | 1082 | 2026-12-23 | tests/host/company-node/duty-shell.spec.ts |
+| 1083 | 2026-12-23 | tests/host/logging/host-observability.spec.ts |
 | 1084 | 2026-12-23 | tests/host/company-node/hub-pulse-sync.spec.ts |
 | 1085 | 2026-12-23 | tests/host/company-node/hub-seat-sync.spec.ts |
 | 1086 | 2026-12-23 | tests/host/startup/startup-watch.spec.ts |
@@ -1369,4 +1374,13 @@
 | 1120 | 2026-12-23 | tests/checks/round7-gate-hardening.test.ts |
 | 1121 | 2026-12-23 | tests/checks/round7-gate-hardening.test.ts |
 | 1122 | 2026-12-23 | tests/checks/round7-gate-hardening.test.ts |
+| 1123 | 2026-12-23 | tests/checks/deploy-scripts.test.ts |
+| 1124 | 2026-12-23 | tests/tools/session-store-key.spec.ts |
+| 1125 | 2026-12-23 | tests/checks/deploy-scripts.test.ts |
+| 1126 | 2026-12-23 | tests/checks/round7-r8-ops.test.ts |
+| 1127 | 2026-12-23 | tests/checks/round7-r8-ops.test.ts |
 | 1128 | 2026-12-23 | tests/tools/team.spec.ts |
+| 1129 | 2026-12-23 | tests/checks/round7-r8-ops.test.ts |
+| 1130 | 2026-12-23 | tests/checks/round7-r8-ops.test.ts；tests/tools/dev-instance.spec.ts |
+| 1131 | 2026-12-23 | tests/session/feedback-trace.spec.ts |
+| 1132 | 2026-12-23 | tests/checks/round7-r8-ops.test.ts |
