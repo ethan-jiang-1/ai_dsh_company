@@ -8,6 +8,11 @@ import { isRelativeEscape } from '../../lib/shared/path-sanitize.ts'
 import { isAbsolute, join, relative, resolve } from 'node:path'
 import { deliverableSlug, normalizeRel, parseMeta, slugFromDirName, type DeliverablesCatalog } from '../../lib/deliverables/deliverables-catalog.ts'
 import { RUN_BUNDLE_DIR, RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
+import {
+  legacyArchivePresentedOf,
+  presentedFromLegacyCatalogAdapter,
+  preserveLegacySlugsOnUpgrade,
+} from './presented-ledger-legacy.ts'
 import { rawSessionHeaderCwd } from '../../lib/shared/session-header.ts'
 import { ledgerText, type LedgerLang } from './ledger-language.ts'
 import { isRecord } from '../../lib/shared/guards.ts'
@@ -140,9 +145,7 @@ export function mergePresented(
     const dirName = match?.[1] ?? ''
     if (dirName !== '' && ownBool(paths, rel) === true) {
       if (dirSlugs === undefined) {
-        if (legacySlugs === undefined && Object.keys(ledger.slugs).length > 0) {
-          legacySlugs = cloneOwnBoolMap(ledger.slugs)
-        }
+        legacySlugs = preserveLegacySlugsOnUpgrade(ledger.slugs, undefined, legacySlugs, cloneOwnBoolMap)
         dirSlugs = cloneOwnBoolMap(undefined)
       }
       if (ownBool(dirSlugs, dirName) !== true) { defineOwnBool(dirSlugs, dirName, true); changed = true }
@@ -164,16 +167,9 @@ export function mergePresented(
   }
 }
 
-/** 从旧索引迁移 `presented`（兼容 0.3.10 及以前：false 也在索引里）。 */
+/** 从旧索引迁移 `presented`（兼容 0.3.10 及以前：false 也在索引里；适配器住 presented-ledger-legacy.ts）。 */
 export function presentedFromLegacyCatalog(catalog: DeliverablesCatalog | null): PresentedLedger {
-  const paths = Object.create(null) as Record<string, boolean>
-  const slugs = Object.create(null) as Record<string, boolean>
-  for (const entry of catalog?.entries ?? []) {
-    if (entry.presented !== true && entry.presented !== false) continue
-    defineOwnBool(paths, normalizeRel(entry.path), entry.presented)
-    if (entry.presented) defineOwnBool(slugs, entry.slug, true)
-  }
-  return { schema: 1, updatedAt: new Date().toISOString(), paths, slugs }
+  return presentedFromLegacyCatalogAdapter(catalog, { defineOwnBool })
 }
 
 export interface LedgerBootstrap {
@@ -244,17 +240,8 @@ export function presentedOf(ledger: PresentedLedger, path: string, _slug: string
   }
   // 兼容升级前账本（无 dirSlugs 时把 slugs 视作目录名集）；新账本按完整目录名 dirKey 精确延续归档，防不同日期诱饵串染（BUG-801）。
   if (dirMatch === null) return null
-  if (ledger.dirSlugs === undefined) {
-    const dirSlug = slugFromDirName(dirKey)
-    return dirSlug !== '' && ownBool(ledger.slugs, dirSlug) === true ? true : null
-  }
-  if (ownBool(ledger.dirSlugs, dirKey) === true) return true
-  // BUG-996：旧账本首次迁移时保留的 legacySlugs 仅用于历史归档延续背书，绝不反向点亮活交付物（BUG-801）。
-  if (ledger.legacySlugs !== undefined && norm.startsWith(`${RUN_BUNDLE_PATHS.archive}/`)) {
-    const dirSlug = slugFromDirName(dirKey)
-    if (dirSlug !== '' && ownBool(ledger.legacySlugs, dirSlug) === true) return true
-  }
-  return null
+  if (ledger.dirSlugs !== undefined && ownBool(ledger.dirSlugs, dirKey) === true) return true
+  return legacyArchivePresentedOf(ledger, norm, dirKey, ownBool)
 }
 
 /**
@@ -393,9 +380,7 @@ export function applyAuditToLedger(
     const slug = presentedSlugOf(companyHome, RUN_BUNDLE_PATHS.deliverables, dirName)
     if (slug !== '') {
       // BUG-996：applyAuditToLedger 首次初始化 dirSlugs 时同样保留既有 slugs 为 legacySlugs，避免历史归档延续丢 true。
-      const legacySlugs = next.legacySlugs !== undefined
-        ? next.legacySlugs
-        : (next.dirSlugs === undefined && Object.keys(base.slugs).length > 0 ? cloneOwnBoolMap(base.slugs) : undefined)
+      const legacySlugs = preserveLegacySlugsOnUpgrade(base.slugs, next.dirSlugs, next.legacySlugs, cloneOwnBoolMap)
       next = {
         ...next,
         slugs: setOwnDictFlag(next.slugs, slug, true),

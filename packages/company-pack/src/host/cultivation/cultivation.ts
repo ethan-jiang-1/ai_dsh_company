@@ -10,7 +10,7 @@
  * 两个落点：
  * - **培养记录** = 会话 cwd 的 `cultivation/records/*.md`（公司盘共享，UI 与分身均可读，写留日志）；
  * - **方法层** = `<DSH_HOME>/company/methods/<role>/<slug>/SKILL.md`（2026-10-28 M3 起公司级；
- *   旧 `<profile>/company-cultivation/<role>/` 只读留一版，host 启动一次性迁移）——根由 bundle patch
+ *   旧 `<profile>/company-cultivation/` 一次性迁移已下线）——根由 bundle patch
  *   行 config.cultivationRoot 注入（!!js 锚 baseUrl = loader 树根），与各角色 preset 的第二
  *   customSkillDirs 同前缀构造对齐；在分身 workspace 沙箱之外（禁止运行时自改 skill——workspace-write
  *   下分身写不了；danger-full-access 无围栏），pack 升级不擦。生效边界：**新开的该角色会话**加载

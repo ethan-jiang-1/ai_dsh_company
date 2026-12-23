@@ -14,6 +14,7 @@ import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { takeBounded } from '../../lib/shared/bounded.ts'
 import { type AttentionEventLike, type AttentionItem, pendingAsks } from '../../lib/presence/attention.ts'
 import { isSubagentEntry } from './workspace-text.ts'
+import { parentSessionIdOf } from '../../lib/shared/session-lineage.ts'
 
 /** 一页历史的最大条数（只给重建用：多取一点，避免把 asked 切在页外）。 */
 export const HISTORY_PAGE_MESSAGES = 800
@@ -296,9 +297,7 @@ export function subagentHistoryTargets(
 
     for (const summary of Object.values(byId)) {
       if (!summary || summary.origin !== 'subagent' || summary.blank === true) continue
-      const summaryParent = typeof summary.parentId === 'string'
-        ? summary.parentId
-        : typeof summary.parentSessionId === 'string' ? summary.parentSessionId : undefined
+      const summaryParent = parentSessionIdOf(summary)
       if (summaryParent !== parentId) continue
       if (excludeIds?.has(summary.id) || seen.has(summary.id)) continue
       enqueueChild({
@@ -373,11 +372,7 @@ export function resolveAttentionOpenTarget(
   const targetId = item.jumpTo || fallbackSessionId || ''
   if (targetId === '') return targetId as SessionId
   const direct = byId[targetId]
-  const directParent = typeof direct?.parentId === 'string' && direct.parentId !== ''
-    ? direct.parentId
-    : typeof direct?.parentSessionId === 'string' && direct.parentSessionId !== ''
-      ? direct.parentSessionId
-      : undefined
+  const directParent = parentSessionIdOf(direct)
   if (directParent !== undefined && isSubagentEntry(targetId, direct, byId, projectionsBySession)) {
     const parentCatalog = projectionsBySession?.[directParent]?.values?.subagentCatalog
       ?? byId[directParent]?.projectionValues?.subagentCatalog

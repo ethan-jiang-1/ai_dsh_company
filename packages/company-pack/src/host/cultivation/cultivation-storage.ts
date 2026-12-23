@@ -15,12 +15,10 @@
  * keyless 判据 = `tests/host/cultivation/cultivation-maintenance.spec.ts` 与 `revoke-journal.spec.ts`（命令行为经 `CultivationStorage` 观察同一面）。
  */
 import {
-  copyHostFile,
   ensureHostDir,
   listDirectoryEntries,
   listDirectoryNames,
   lstatEntry,
-  pathExists,
   plainDirectoryProblem,
   publishFileExclusive,
   readHostTextStrict,
@@ -29,7 +27,6 @@ import {
   renameHostPath,
   unlinkHostPath,
   writeFileExclusive,
-  type HostDirEntry,
   type HostEntryStat,
 } from '../fs/safe-file.ts'
 import { assertCompanyWritesAllowed } from '../run-bundle/write-gate.ts'
@@ -52,9 +49,6 @@ export const ROSTER = new Set<string>(CULTIVATION_ROLES)
 /** 方法 slug 合法形状（skill 目录名安全；中文期望走默认 slug = method-<recordId>）。 */
 // BUG-709：与 vendor skill loader 的 kebab 文法对齐（首字符字母、单连字符、≤64），
 // 并避免纯数字/布尔 slug 在 YAML frontmatter 里被解析成 number/boolean。
-/** 迁移遇到 symlink 组件的统一告警（同一句只留一个字面量）。 */
-const MIGRATION_SYMLINK_REJECTED = '：目录是 symlink，已拒绝迁移'
-
 // 2026-12-14（BUG-709 复核）：与 vendor `SKILL_NAME` 同文法（首字符可数字、单连字符），
 // 额外排除 YAML 保留布尔词与纯数字（`name: 123`/`true` 会被 YAML 解析成非字符串），并保留 64 字符上限。
 export const SLUG_RE = /^(?!(?:true|false|yes|no|on|off|null|\d+)$)(?=.{1,64}$)[a-z0-9]+(?:-[a-z0-9]+)*$/
@@ -118,139 +112,6 @@ function ensureMethodRoot(root: string): void {
     info = lstatOrNull(root)
   }
   if (info === null || info.isSymbolicLink() || !info.isDirectory()) throw new UnsafeCultivationPathError(root)
-}
-
-/** 旧 profile 方法层 → 公司级根的一次性迁移标记（skill loader 忽略非 .md 文件）。 */
-export const METHOD_MIGRATION_MARKER = '.migrated'
-
-/** 一次方法层迁移的结果（host 日志与测试共用）。 */
-export interface MethodMigrationResult {
-  readonly copied: readonly string[]
-  readonly conflicts: readonly string[]
-  /** 因目标域不合法而隔离到 `.legacy-invalid/` 的旧 slug。 */
-  readonly invalid: readonly string[]
-  readonly warnings: readonly string[]
-  readonly skipped: boolean
-}
-
-/**
- * 把 `<DSH_HOME>/profiles/<p>/company-cultivation/<role>/<slug>/SKILL.md` 迁到公司级根
- * （2026-10-28 M3）。只读旧文件、不删；新根已有且内容不同时，旧版本落 `.legacy/<profile>/`
- * （不是 SKILL.md，不会被 skill loader 当技能）并记 conflict。marker 保证幂等。
- * @param dshHome - DSH home。
- * @param methodRoot - 新的公司级方法根。
- * @param now - 时钟（marker 用）。
- */
-export function migrateLegacyMethodLayers(
-  dshHome: string,
-  methodRoot: string,
-  now: Date = new Date(),
-): MethodMigrationResult {
-  const result = { copied: [] as string[], conflicts: [] as string[], invalid: [] as string[], warnings: [] as string[], skipped: false }
-  // BUG-1091：迁移入口遵守全局写闸，写闸封锁时零副作用抛错。
-  assertCompanyWritesAllowed()
-  if (pathExists(join(methodRoot, METHOD_MIGRATION_MARKER))) return { ...result, skipped: true }
-  ensureMethodRoot(methodRoot)
-  const profilesDir = join(dshHome, 'profiles')
-  let profiles: readonly HostDirEntry[] = []
-  try {
-    profiles = listDirectoryEntries(profilesDir)
-  } catch { /* intentional-fallback: 没有 profiles 目录即无旧方法 */ }
-  for (const profile of profiles.filter(entry => entry.isDirectory()).sort((a, b) => a.name.localeCompare(b.name))) {
-    const legacyRoot = join(profilesDir, profile.name, 'company-cultivation')
-    let roles: readonly HostDirEntry[] = []
-    try {
-      roles = listDirectoryEntries(legacyRoot)
-    } catch { continue }
-    for (const role of roles.filter(entry => entry.isDirectory() && ROSTER.has(entry.name))) {
-      const roleRoot = join(legacyRoot, role.name)
-      // BUG-708：旧目录任一层是 symlink 都不得跟随写出方法根之外。
-      const roleInfo = lstatOrNull(roleRoot)
-      if (roleInfo === null || roleInfo.isSymbolicLink() || !roleInfo.isDirectory()) continue
-      let slugs: readonly HostDirEntry[] = []
-      try {
-        slugs = listDirectoryEntries(roleRoot)
-      } catch { continue }
-      for (const slug of slugs.filter(entry => entry.isDirectory())) {
-        const slugDir = join(roleRoot, slug.name)
-        const slugInfo = lstatOrNull(slugDir)
-        if (slugInfo === null || slugInfo.isSymbolicLink() || !slugInfo.isDirectory()) {
-          result.invalid.push(`${role.name}/${slug.name}`)
-          result.warnings.push(`${role.name}/${slug.name}${MIGRATION_SYMLINK_REJECTED}`)
-          continue
-        }
-        const source = join(slugDir, 'SKILL.md')
-        const sourceInfo = lstatOrNull(source)
-        if (sourceInfo === null || sourceInfo.isSymbolicLink() || !sourceInfo.isFile()) continue
-        // BUG-708 复核：目标方法层的角色目录 / slug 目录 / 隔离与备份目录任一是 symlink，
-        // 都在**任何写入之前**拒绝（含 `.legacy-invalid` 与 `.legacy` 两条隔离通道）。
-        const destRoleDir = join(methodRoot, role.name)
-        const destDir = join(destRoleDir, slug.name)
-        const destRoleInfo = lstatOrNull(destRoleDir)
-        const destDirInfo = lstatOrNull(destDir)
-        const unsafeDest = destRoleInfo?.isSymbolicLink() === true
-          || destDirInfo?.isSymbolicLink() === true
-          || lstatOrNull(join(destRoleDir, '.legacy-invalid'))?.isSymbolicLink() === true
-          || lstatOrNull(join(destRoleDir, '.legacy-invalid', profile.name))?.isSymbolicLink() === true
-          || lstatOrNull(join(destRoleDir, '.legacy'))?.isSymbolicLink() === true
-          || lstatOrNull(join(destRoleDir, '.legacy', profile.name))?.isSymbolicLink() === true
-        if (unsafeDest) {
-          result.invalid.push(`${role.name}/${slug.name}`)
-          result.warnings.push(`${role.name}/${slug.name}${MIGRATION_SYMLINK_REJECTED}`)
-          continue
-        }
-        const text = readHostTextStrict(source)
-        if (!SLUG_RE.test(slug.name)) {
-          // 旧格式允许自由目录名；目标域有 slug 约束。非法项不进方法根（否则可见但删不掉），
-          // 落到 `.legacy-invalid/<profile>/` 作证据，并在迁移结果里点名（BUG-093）。
-          const quarantine = join(methodRoot, role.name, '.legacy-invalid', profile.name, `${slug.name}.md`)
-          try {
-            ensureHostDir(dirname(quarantine), { recursive: true })
-            copyHostFile(source, quarantine, { noClobber: true })
-          } catch (error) {
-            if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
-          }
-          result.invalid.push(`${role.name}/${slug.name}`)
-          result.warnings.push(`${role.name}/${slug.name}：slug 不合法（隔离到 .legacy-invalid/${profile.name}/，不进方法根）`)
-          continue
-        }
-        const dest = join(destDir, 'SKILL.md')
-        try {
-          ensureHostDir(destDir, { recursive: true })
-          try {
-            copyHostFile(source, dest, { noClobber: true })
-            result.copied.push(`${role.name}/${slug.name}`)
-            continue
-          } catch (error) {
-            if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
-          }
-          if (readHostTextStrict(dest) === text) continue
-          const conflict = join(methodRoot, role.name, '.legacy', profile.name, `${slug.name}.md`)
-          ensureHostDir(dirname(conflict), { recursive: true })
-          try {
-            copyHostFile(source, conflict, { noClobber: true })
-          } catch (error) {
-            if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
-          }
-          result.conflicts.push(`${role.name}/${slug.name} (${profile.name})`)
-        } catch (error) {
-          result.warnings.push(`${role.name}/${slug.name}：${(error as Error).message}`)
-        }
-      }
-    }
-  }
-  try {
-    writeFileExclusive(join(methodRoot, METHOD_MIGRATION_MARKER), `${JSON.stringify({
-      version: 1,
-      migratedAt: now.toISOString(),
-      copied: result.copied.length,
-      conflicts: result.conflicts.length,
-      invalid: result.invalid.length,
-    })}\n`)
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== 'EEXIST') result.warnings.push(`写迁移 marker 失败：${(error as Error).message}`)
-  }
-  return result
 }
 
 /** Publish a new file without replacing an existing destination. Both paths share one directory/filesystem. */

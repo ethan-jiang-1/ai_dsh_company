@@ -1,6 +1,7 @@
 import { scanDocumentDetailed, splitFrontmatter } from '../docs/markdown-shape.ts'
 import { yamlScalar, yamlScalarOrProblem } from '../docs/yaml-scalar.ts'
 import { isDutySessionId } from './duty-session.ts'
+import { parentSessionIdOf } from '../shared/session-lineage.ts'
 
 /**
  * V6.5 Slice 4：公司底牌（`.dsh-company/kb/company.md`）、签字红线（`.dsh-company/kb/policy-lines.md`）
@@ -224,11 +225,7 @@ function resolveSessionCwd(
     visited.add(cursor)
     const row: PendingSessionSummaryLike | undefined = byId[cursor]
     if (typeof row?.cwd === 'string' && row.cwd.trim() !== '') return row.cwd
-    cursor = typeof row?.parentId === 'string' && row.parentId !== ''
-      ? row.parentId
-      : typeof row?.parentSessionId === 'string' && row.parentSessionId !== ''
-        ? row.parentSessionId
-        : undefined
+    cursor = parentSessionIdOf(row)
   }
   return undefined
 }

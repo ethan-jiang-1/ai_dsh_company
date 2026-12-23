@@ -9,6 +9,8 @@ import { isWorkshopSessionTitle } from './workshop-sessions.ts'
 import { isRoleId } from '../../lib/shared/role-copy.ts'
 import { isDutySessionId } from '../../lib/company/duty-session.ts'
 import { isRecord, isUnknownArray, safeTypedArray } from '../../lib/shared/guards.ts'
+import { parentSessionIdOf, type SessionLineageEntry as BaseSessionLineageEntry } from '../../lib/shared/session-lineage.ts'
+export { parentSessionIdOf }
 import type { WorkspaceTextRead } from './cultivation-data.ts'
 
 /**
@@ -276,10 +278,8 @@ export function isNonCompanyPreset(preset: unknown): boolean {
   return typeof preset === 'string' && preset !== '' && !isRoleId(preset)
 }
 
-interface SessionLineageEntry {
+export interface SessionLineageEntry extends BaseSessionLineageEntry {
   readonly origin?: unknown
-  readonly parentId?: unknown
-  readonly parentSessionId?: unknown
   readonly projectionValues?: {
     readonly agentPreset?: unknown
     readonly subagentCatalog?: unknown
@@ -292,14 +292,6 @@ type LineageProjectionMap = Readonly<Record<string, {
     readonly subagentCatalog?: unknown
   } | undefined
 } | undefined>>
-
-/** 读会话的父链 id（DSH 真实字段 `parentId`，兼容历史 `parentSessionId`）。 */
-export function parentSessionIdOf(entry: SessionLineageEntry | undefined): string | undefined {
-  if (entry === undefined) return undefined
-  if (typeof entry.parentId === 'string' && entry.parentId !== '') return entry.parentId
-  if (typeof entry.parentSessionId === 'string' && entry.parentSessionId !== '') return entry.parentSessionId
-  return undefined
-}
 
 function catalogContainsChild(catalog: unknown, childId: string): boolean {
   if (!Array.isArray(catalog)) return false

@@ -17,6 +17,7 @@ import type {} from '@deepseek-ai/dsh-client-ui-layout/client'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import { isRoleId, type RoleId } from '../../lib/shared/role-copy.ts'
+import { parentSessionIdOf } from '../../lib/shared/session-lineage.ts'
 import type { AttentionItem, LivePending } from '../../lib/presence/attention.ts'
 import { COMPANY_NS } from '../locales.ts'
 import type { HubSubViewStore } from '../contract/hub-subview-store.ts'
@@ -459,9 +460,7 @@ export function registerWaveS1Ux(ctx: ClientContext, deps: WaveS1Deps): void {
           { readonly origin?: unknown; readonly parentId?: unknown; readonly parentSessionId?: unknown } | undefined
         const isSubagent = entry?.origin === 'subagent'
         const parentId = isSubagent
-          ? (typeof entry.parentId === 'string' && entry.parentId !== ''
-            ? entry.parentId
-            : (typeof entry.parentSessionId === 'string' && entry.parentSessionId !== '' ? entry.parentSessionId : context.parentSessionId))
+          ? (parentSessionIdOf(entry) ?? context.parentSessionId)
           : undefined
         const targetSession = (parentId ?? context.sessionId) as SessionId
         const defaultRole = typeof context.roleId === 'string' && isRoleId(context.roleId)

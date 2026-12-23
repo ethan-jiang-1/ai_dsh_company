@@ -157,34 +157,6 @@ describe('company-pack host apply 覆盖率补钉', () => {
     await ctx.fiber.dispose()
   })
 
-  it('旧 profile 方法层迁移：copied/conflicts/invalid/warnings 都进公司级根并各有日志', async () => {
-    const seedLegacy = (profile: string, role: string, slug: string, description: string): void => {
-      const dir = join(env.home, 'profiles', profile, 'company-cultivation', role, slug)
-      mkdirSync(dir, { recursive: true })
-      writeFileSync(join(dir, 'SKILL.md'), `---\nname: ${slug}\ndescription: ${description}\n---\n\n# ${slug}\n`)
-    }
-    const methodRoot = join(env.home, 'company', 'methods')
-    seedLegacy('web', 'ceo', 'copied-method', 'from web')
-    seedLegacy('web', 'ceo', 'conflict-method', 'from web')
-    seedLegacy('web', 'ceo', 'Bad Slug', 'bad')
-    mkdirSync(join(methodRoot, 'ceo', 'conflict-method'), { recursive: true })
-    writeFileSync(
-      join(methodRoot, 'ceo', 'conflict-method', 'SKILL.md'),
-      '---\nname: conflict-method\ndescription: newer\n---\n\n# conflict\n',
-    )
-
-    const { ctx, logs } = mount()
-    await boot(ctx, { cultivationRoot: methodRoot })
-
-    expect(logs.some(message => message.includes('方法层已迁公司级'))).toBe(true)
-    expect(logs.some(message => message.includes('方法层迁移冲突'))).toBe(true)
-    expect(logs.some(message => message.includes('方法层迁移隔离非法 slug'))).toBe(true)
-    expect(logs.some(message => message.includes('方法层迁移：'))).toBe(true)
-    expect(existsSync(join(methodRoot, 'ceo/copied-method/SKILL.md'))).toBe(true)
-    expect(existsSync(join(methodRoot, 'ceo/.legacy/web/conflict-method.md'))).toBe(true)
-    await ctx.fiber.dispose()
-  })
-
   it('workspaceRegistry.create 拒绝 → workspace 登记失败只告警，apply 仍完成', async () => {
     const registry = {
       list: () => [],

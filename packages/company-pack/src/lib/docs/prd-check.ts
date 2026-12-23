@@ -14,14 +14,17 @@
  * 与 `/req check` 共用同一份——两个消费者对同一份文档不允许有两种结论（BUG-160/162）。
  */
 import { normalizeDocument, scanDocument, scanDocumentDetailed, splitFrontmatter, splitTableRow } from './markdown-shape.ts'
+import { coerceLegacyJsonLedgerPrd, type LegacyPrdMessages } from './prd-legacy-json-adapter.ts'
 
 export type PrdDocStatus = 'draft' | 'ready' | 'in-dev' | 'accepted'
 export type PrdForm = 'headings' | 'json-ledger'
 export type ReqType = 'functional' | 'non-functional' | 'constraint'
 export type ReqPriority = 'P0' | 'P1' | 'P2'
 export type ReqStatus = 'draft' | 'ready' | 'in-dev' | 'accepted' | 'deferred' | 'withdrawn'
+/** ISO 29148 verification methods for `headings` PRDs. */
+export type HeadingsVerification = 'test' | 'demonstration' | 'analysis' | 'inspection'
 /** `test|demonstration|analysis|inspection` = ISO 29148 方法（新 headings PRD）；`demo|review` = 旧 json-ledger 兼容值。 */
-export type Verification = 'test' | 'demonstration' | 'analysis' | 'inspection' | 'demo' | 'review'
+export type Verification = HeadingsVerification | 'demo' | 'review'
 
 export interface MrdEvidence {
   readonly kind: 'fact' | 'assumption'
@@ -187,121 +190,48 @@ function coerceMrd(root: unknown, tr: Tr = ZH_ONLY): { readonly doc?: MrdDoc; re
   return { doc: { version, status, opportunities }, errors }
 }
 
-// ── 旧形状：json-ledger（只读兼容，2026-11-07 起；新 PRD 不再写）────────────────
+// ── 旧形状：json-ledger（只读兼容，逻辑已隔离至 prd-legacy-json-adapter.ts）────────────
+
+function buildLegacyPrdMessages(tr: Tr): LegacyPrdMessages {
+  return {
+    missingRoot: tr('PRD 缺顶层 prd 对象', 'PRD is missing the top-level prd object'),
+    invalidStatus: status => tr(`prd.status 必须是 draft|ready|in-dev|accepted（实际 ${status}）`, `prd.status must be draft|ready|in-dev|accepted (got ${status})`),
+    sliceNotObject: index => tr(`slices[${index}] 不是对象`, `slices[${index}] is not an object`),
+    sliceMissingId: index => tr(`slices[${index}].id 缺失`, `slices[${index}].id is missing`),
+    sliceDuplicateId: (index, id) => tr(`slices[${index}].id 重号：${id}`, `slices[${index}].id is duplicated: ${id}`),
+    sliceMissingGoal: index => tr(`slices[${index}].goal 缺失`, `slices[${index}].goal is missing`),
+    sliceEmptyRequirements: index => tr(`slices[${index}].requirements 不能为空`, `slices[${index}].requirements must not be empty`),
+    missingSlice: tr('PRD 至少要有 1 个 slice（先给最小端到端 S1）', 'PRD needs at least one slice (start with a minimal end-to-end S1)'),
+    reqNotObject: index => tr(`requirements[${index}] 不是对象`, `requirements[${index}] is not an object`),
+    reqInvalidId: where => tr(`${where}.id 必须是 REQ-###（如 REQ-001）`, `${where}.id must be REQ-### (e.g. REQ-001)`),
+    reqDuplicateId: (where, id) => tr(`${where}.id 重号：${id}`, `${where}.id is duplicated: ${id}`),
+    reqMissingTitle: where => tr(`${where}.title 缺失`, `${where}.title is missing`),
+    reqMissingUserStory: where => tr(`${where}.userStory 缺失`, `${where}.userStory is missing`),
+    reqMissingSlice: where => tr(`${where}.slice 缺失`, `${where}.slice is missing`),
+    reqInvalidType: where => tr(`${where}.type 必须是 functional|non-functional|constraint`, `${where}.type must be functional|non-functional|constraint`),
+    reqInvalidPriority: where => tr(`${where}.priority 必须是 P0|P1|P2`, `${where}.priority must be P0|P1|P2`),
+    reqInvalidStatus: where => tr(`${where}.status 必须是 draft|ready|in-dev|accepted|deferred|withdrawn`, `${where}.status must be draft|ready|in-dev|accepted|deferred|withdrawn`),
+    reqInvalidVerification: where => tr(`${where}.verification 必须是 test|demo|review`, `${where}.verification must be test|demo|review`),
+    reqEmptySource: where => tr(`${where}.source 不能为空（每条 REQ 至少指回一个 MR id）`, `${where}.source must not be empty (each REQ must point back to at least one MR id)`),
+    reqInvalidSourceId: (where, sourceId) => tr(`${where}.source 含非法 MR id：${sourceId}`, `${where}.source contains an invalid MR id: ${sourceId}`),
+    reqInvalidDependsOn: (where, dep) => tr(`${where}.dependsOn 含非法 REQ id：${dep}`, `${where}.dependsOn contains an invalid REQ id: ${dep}`),
+    reqSelfDependsOn: where => tr(`${where}.dependsOn 不能依赖自己`, `${where}.dependsOn cannot depend on itself`),
+    acNotObject: (where, acIndex) => tr(`${where}.acceptance[${acIndex}] 不是对象`, `${where}.acceptance[${acIndex}] is not an object`),
+    acInvalidId: acWhere => tr(`${acWhere}.id 必须是 AC-<REQ编号>-<n>（如 AC-001-1）`, `${acWhere}.id must be AC-<REQ-number>-<n> (e.g. AC-001-1)`),
+    acDuplicateId: (acWhere, acId) => tr(`${acWhere}.id 重号：${acId}`, `${acWhere}.id is duplicated: ${acId}`),
+    acMissingGiven: acWhere => tr(`${acWhere}.given 缺失`, `${acWhere}.given is missing`),
+    acMissingWhen: acWhere => tr(`${acWhere}.when 缺失`, `${acWhere}.when is missing`),
+    acMissingThen: acWhere => tr(`${acWhere}.then 缺失`, `${acWhere}.then is missing`),
+    acParentMismatch: (acWhere, acId, reqId) => tr(`${acWhere}.id 与父 REQ 编号不一致（${acId} vs ${reqId}）`, `${acWhere}.id does not match the parent REQ number (${acId} vs ${reqId})`),
+    reqEmptyAcceptance: where => tr(`${where}.acceptance 不能为空（每条 REQ 至少一条可判真假的 AC）`, `${where}.acceptance must not be empty (each REQ needs at least one falsifiable AC)`),
+    reqEmptyChangeLog: where => tr(`${where}.changeLog 不能为空（状态离开 draft 必须留痕）`, `${where}.changeLog must not be empty (leaving draft must leave a trail)`),
+    missingRequirements: tr('PRD 至少要有一条需求（无需求 = 没定义产品）', 'PRD needs at least one requirement (no requirements = no product defined)'),
+    requireArray: (value, where, name, errors) => { requireArray(value, where, name, errors, tr) },
+  }
+}
 
 function coerceLegacyPrd(root: unknown, tr: Tr = ZH_ONLY): { readonly doc?: PrdDoc; readonly errors: string[] } {
-  const errors: string[] = []
-  if (!isRecord(root) || !isRecord(root.prd)) return { errors: [tr('PRD 缺顶层 prd 对象', 'PRD is missing the top-level prd object')] }
-  const prd = root.prd
-  const version = asString(prd.version) ?? '0.1'
-  const status = asString(prd.status) ?? 'draft'
-  if (!['draft', 'ready', 'in-dev', 'accepted'].includes(status)) errors.push(tr(`prd.status 必须是 draft|ready|in-dev|accepted（实际 ${status}）`, `prd.status must be draft|ready|in-dev|accepted (got ${status})`))
-  const slices: PrdSlice[] = []
-  requireArray(prd.slices, 'prd', 'slices', errors, tr)
-  requireArray(prd.requirements, 'prd', 'requirements', errors, tr)
-  const sliceSeen = new Set<string>()
-  for (const [index, item] of asArray(prd.slices).entries()) {
-    if (!isRecord(item)) { errors.push(tr(`slices[${index}] 不是对象`, `slices[${index}] is not an object`)); continue }
-    const id = asString(item.id)
-    const goal = asString(item.goal)
-    if (id === undefined) errors.push(tr(`slices[${index}].id 缺失`, `slices[${index}].id is missing`))
-    else if (sliceSeen.has(id)) errors.push(tr(`slices[${index}].id 重号：${id}`, `slices[${index}].id is duplicated: ${id}`))
-    else sliceSeen.add(id)
-    if (goal === undefined) errors.push(tr(`slices[${index}].goal 缺失`, `slices[${index}].goal is missing`))
-    requireArray(item.requirements, `slices[${index}]`, 'requirements', errors, tr)
-    const requirements = asArray(item.requirements).map(value => asString(value)).filter((value): value is string => value !== undefined)
-    if (requirements.length === 0) errors.push(tr(`slices[${index}].requirements 不能为空`, `slices[${index}].requirements must not be empty`))
-    if (id !== undefined && goal !== undefined && requirements.length > 0) slices.push({ id, goal, requirements })
-  }
-  if (slices.length === 0) errors.push(tr('PRD 至少要有 1 个 slice（先给最小端到端 S1）', 'PRD needs at least one slice (start with a minimal end-to-end S1)'))
-  const requirements: PrdRequirement[] = []
-  const reqSeen = new Set<string>()
-  for (const [index, item] of asArray(prd.requirements).entries()) {
-    if (!isRecord(item)) { errors.push(tr(`requirements[${index}] 不是对象`, `requirements[${index}] is not an object`)); continue }
-    const where = `requirements[${index}]`
-    const id = asString(item.id)
-    if (id === undefined || !/^REQ-\d{3}$/.test(id)) errors.push(tr(`${where}.id 必须是 REQ-###（如 REQ-001）`, `${where}.id must be REQ-### (e.g. REQ-001)`))
-    else if (reqSeen.has(id)) errors.push(tr(`${where}.id 重号：${id}`, `${where}.id is duplicated: ${id}`))
-    else reqSeen.add(id)
-    const title = asString(item.title)
-    const userStory = asString(item.userStory)
-    const slice = asString(item.slice)
-    const type = asString(item.type)
-    const priority = asString(item.priority)
-    const statusValue = asString(item.status)
-    const verification = asString(item.verification)
-    if (title === undefined) errors.push(tr(`${where}.title 缺失`, `${where}.title is missing`))
-    if (userStory === undefined) errors.push(tr(`${where}.userStory 缺失`, `${where}.userStory is missing`))
-    if (slice === undefined) errors.push(tr(`${where}.slice 缺失`, `${where}.slice is missing`))
-    if (type !== 'functional' && type !== 'non-functional' && type !== 'constraint') errors.push(tr(`${where}.type 必须是 functional|non-functional|constraint`, `${where}.type must be functional|non-functional|constraint`))
-    if (priority !== 'P0' && priority !== 'P1' && priority !== 'P2') errors.push(tr(`${where}.priority 必须是 P0|P1|P2`, `${where}.priority must be P0|P1|P2`))
-    if (statusValue !== 'draft' && statusValue !== 'ready' && statusValue !== 'in-dev' && statusValue !== 'accepted' && statusValue !== 'deferred' && statusValue !== 'withdrawn') {
-      errors.push(tr(`${where}.status 必须是 draft|ready|in-dev|accepted|deferred|withdrawn`, `${where}.status must be draft|ready|in-dev|accepted|deferred|withdrawn`))
-    }
-    if (verification !== 'test' && verification !== 'demo' && verification !== 'review') errors.push(tr(`${where}.verification 必须是 test|demo|review`, `${where}.verification must be test|demo|review`))
-    requireArray(item.source, where, 'source', errors, tr)
-    const source = asArray(item.source).map(value => asString(value)).filter((value): value is string => value !== undefined)
-    if (source.length === 0) errors.push(tr(`${where}.source 不能为空（每条 REQ 至少指回一个 MR id）`, `${where}.source must not be empty (each REQ must point back to at least one MR id)`))
-    for (const sourceId of source) {
-      if (!/^MR-\d{3}$/.test(sourceId)) errors.push(tr(`${where}.source 含非法 MR id：${sourceId}`, `${where}.source contains an invalid MR id: ${sourceId}`))
-    }
-    requireArray(item.dependsOn, where, 'dependsOn', errors, tr)
-    const dependsOn = asArray(item.dependsOn).map(value => asString(value)).filter((value): value is string => value !== undefined)
-    for (const dep of dependsOn) {
-      if (!/^REQ-\d{3}$/.test(dep)) errors.push(tr(`${where}.dependsOn 含非法 REQ id：${dep}`, `${where}.dependsOn contains an invalid REQ id: ${dep}`))
-      if (dep === id) errors.push(tr(`${where}.dependsOn 不能依赖自己`, `${where}.dependsOn cannot depend on itself`))
-    }
-    requireArray(item.acceptance, where, 'acceptance', errors, tr)
-    const acceptance: AcceptanceCriterion[] = []
-    const acSeen = new Set<string>()
-    for (const [acIndex, acRaw] of asArray(item.acceptance).entries()) {
-      if (!isRecord(acRaw)) { errors.push(tr(`${where}.acceptance[${acIndex}] 不是对象`, `${where}.acceptance[${acIndex}] is not an object`)); continue }
-      const acWhere = `${where}.acceptance[${acIndex}]`
-      const acId = asString(acRaw.id)
-      const given = asString(acRaw.given)
-      const when = asString(acRaw.when)
-      const then = asString(acRaw.then)
-      if (acId === undefined || !/^AC-\d{3}-\d+$/.test(acId)) errors.push(tr(`${acWhere}.id 必须是 AC-<REQ编号>-<n>（如 AC-001-1）`, `${acWhere}.id must be AC-<REQ-number>-<n> (e.g. AC-001-1)`))
-      else if (acSeen.has(acId)) errors.push(tr(`${acWhere}.id 重号：${acId}`, `${acWhere}.id is duplicated: ${acId}`))
-      else acSeen.add(acId)
-      if (given === undefined) errors.push(tr(`${acWhere}.given 缺失`, `${acWhere}.given is missing`))
-      if (when === undefined) errors.push(tr(`${acWhere}.when 缺失`, `${acWhere}.when is missing`))
-      if (then === undefined) errors.push(tr(`${acWhere}.then 缺失`, `${acWhere}.then is missing`))
-      if (acId !== undefined && id !== undefined && /^AC-(\d{3})-\d+$/.exec(acId)?.[1] !== id.slice(4, 7)) {
-        errors.push(tr(`${acWhere}.id 与父 REQ 编号不一致（${acId} vs ${id}）`, `${acWhere}.id does not match the parent REQ number (${acId} vs ${id})`))
-      }
-      if (acId !== undefined && given !== undefined && when !== undefined && then !== undefined) {
-        acceptance.push({ id: acId, given, when, then })
-      }
-    }
-    if (asArray(item.acceptance).length === 0) errors.push(tr(`${where}.acceptance 不能为空（每条 REQ 至少一条可判真假的 AC）`, `${where}.acceptance must not be empty (each REQ needs at least one falsifiable AC)`))
-    requireArray(item.changeLog, where, 'changeLog', errors, tr)
-    const changeLog = asArray(item.changeLog).map((entry) => {
-      if (!isRecord(entry)) return undefined
-      const at = asString(entry.at)
-      const by = asString(entry.by)
-      const change = asString(entry.change)
-      return at !== undefined && by !== undefined && change !== undefined ? { at, by, change } : undefined
-    }).filter((entry): entry is { at: string; by: string; change: string } => entry !== undefined)
-    requireArray(item.openQuestions, where, 'openQuestions', errors, tr)
-    const openQuestions = asArray(item.openQuestions).map(value => asString(value)).filter((value): value is string => value !== undefined)
-    if (statusValue !== undefined && statusValue !== 'draft' && changeLog.length === 0) {
-      errors.push(tr(`${where}.changeLog 不能为空（状态离开 draft 必须留痕）`, `${where}.changeLog must not be empty (leaving draft must leave a trail)`))
-    }
-    if (id !== undefined && title !== undefined && userStory !== undefined && slice !== undefined
-      && (type === 'functional' || type === 'non-functional' || type === 'constraint')
-      && (priority === 'P0' || priority === 'P1' || priority === 'P2')
-    && (statusValue === 'draft' || statusValue === 'ready' || statusValue === 'in-dev'
-      || statusValue === 'accepted' || statusValue === 'deferred' || statusValue === 'withdrawn')
-    && (verification === 'test' || verification === 'demo' || verification === 'review')) {
-      requirements.push({
-        id, title, type, priority, status: statusValue, source, slice,
-        userStory, acceptance, dependsOn, verification, openQuestions, changeLog,
-      })
-    }
-  }
-  if (requirements.length === 0) errors.push(tr('PRD 至少要有一条需求（无需求 = 没定义产品）', 'PRD needs at least one requirement (no requirements = no product defined)'))
-  return { doc: { version, status: status as PrdDocStatus, slices, requirements }, errors }
+  return coerceLegacyJsonLedgerPrd(root, buildLegacyPrdMessages(tr))
 }
 
 // ── 新形状：headings（定义点 = `### REQ-###` 小节；正文/表格只引用）────────────────
@@ -311,7 +241,7 @@ const TYPES: readonly ReqType[] = ['functional', 'non-functional', 'constraint']
 const PRIORITIES: readonly ReqPriority[] = ['P0', 'P1', 'P2']
 const STATUSES: readonly ReqStatus[] = ['draft', 'ready', 'in-dev', 'accepted', 'deferred', 'withdrawn']
 // BUG-902：headings PRD 的合同只认 4 个 ISO 值；legacy 的 demo/review 只属于 json-ledger 兼容层（:241/:296）。
-const HEADING_VERIFICATIONS: readonly Verification[] = ['test', 'demonstration', 'analysis', 'inspection']
+const HEADING_VERIFICATIONS: readonly HeadingsVerification[] = ['test', 'demonstration', 'analysis', 'inspection']
 
 /** 枚举容错：`nonFunctional` / `Non-Functional` → `non-functional`（大小写与驼峰都不判红）。 */
 function normalizeToken(value: string): string {

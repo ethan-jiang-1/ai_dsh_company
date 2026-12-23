@@ -67,7 +67,6 @@ import { registerSubagentRetry } from './host/delegation/subagent-retry.ts'
 import { SUBAGENT_RETRY_SURFACE } from './lib/delegation/retry-policy.ts'
 import { registerDelegationTerminal } from './host/delegation/delegation-terminal.ts'
 import { registerCompanySessionPulse } from './host/delegation/company-session-pulse.ts'
-import { migrateLegacyMethodLayers } from './host/cultivation/cultivation-storage.ts'
 import {
   createPresentedLedgerOpener,
   ensureLedger,
@@ -238,24 +237,6 @@ export async function apply(ctx: Context, config: HostConfig = {}): Promise<void
       for (const warning of result.warnings) logHost(ctx, 'warn', `company-pack：治理导出：${warning}`)
     } catch (error) {
       logHost(ctx, 'warn', `company-pack 治理导出跳过（不影响运行）：${(error as Error).message}`)
-    }
-  }
-
-  if (!dataBlocked && config.cultivationRoot !== undefined) {
-    try {
-      const migrated = migrateLegacyMethodLayers(runtime.dshHome, config.cultivationRoot)
-      if (migrated.copied.length > 0) {
-        logHost(ctx, 'info', `company-pack：方法层已迁公司级（${String(migrated.copied.length)} 个；旧 profile 路径只读留一版）`)
-      }
-      if (migrated.conflicts.length > 0) {
-        logHost(ctx, 'warn', `company-pack：方法层迁移冲突 ${String(migrated.conflicts.length)} 个（${migrated.conflicts.join('、')}）；旧版本落 .legacy/，不覆盖新根`)
-      }
-      if (migrated.invalid.length > 0) {
-        logHost(ctx, 'warn', `company-pack：方法层迁移隔离非法 slug ${String(migrated.invalid.length)} 个（${migrated.invalid.join('、')}）；见 .legacy-invalid/`)
-      }
-      for (const warning of migrated.warnings) logHost(ctx, 'warn', `company-pack：方法层迁移：${warning}`)
-    } catch (error) {
-      logHost(ctx, 'warn', `company-pack 方法层迁移跳过（不影响运行）：${(error as Error).message}`)
     }
   }
 

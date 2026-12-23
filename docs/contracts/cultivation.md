@@ -10,7 +10,7 @@
 | 面 | 动作 | 谁 |
 |---|---|---|
 | **通用方法**（pack skills） | 改 `packages/company-pack/presets/<role>/skills/`——跨公司可复用的方法论 | 维护者（repo 写权限 = 培养权不变） |
-| **角色方法层**（公司级） | 本人采纳（`/cultivation adopt`）或董事长人侧一句话直立（`/cultivation enact <role>`，见 [Note](../../notes/implemented/feature/2026-12-06-v65-slice4-chairman-hq-charter-and-inline-coaching.md)）⇒ host 写 `<DSH_HOME>/company/methods/<role>/<slug>/SKILL.md`——公司级、按角色隔离、pack 升级不擦；旧 `<profile>/company-cultivation/` 只读留一版 | 角色驾驭者/董事长（人）在原位轻卡片、总部工坊或命令行经**同一条人侧命令通道**（`remote.commands.execute`，host 记 `proposerKind: human`，`adopt` 原多人角色闸不变，`revoke/verify [--role=<role>]` 经 `revoke-journal` 与记录回填原子生效）；分身仍仅限 `cultivation_propose` 提案、零写权 |
+| **角色方法层**（公司级） | 本人采纳（`/cultivation adopt`）或董事长人侧一句话直立（`/cultivation enact <role>`，见 [Note](../../notes/implemented/feature/2026-12-06-v65-slice4-chairman-hq-charter-and-inline-coaching.md)）⇒ host 写 `<DSH_HOME>/company/methods/<role>/<slug>/SKILL.md`——公司级、按角色隔离、pack 升级不擦；旧 `<profile>/company-cultivation/` 一次性迁移已下线 | 角色驾驭者/董事长（人）在原位轻卡片、总部工坊或命令行经**同一条人侧命令通道**（`remote.commands.execute`，host 记 `proposerKind: human`，`adopt` 原多人角色闸不变，`revoke/verify [--role=<role>]` 经 `revoke-journal` 与记录回填原子生效）；分身仍仅限 `cultivation_propose` 提案、零写权 |
 | **素材**（journal） | 角色会话收工纪要，人审后按「轮末收敛」压进 CHARTER | 分身写、人收敛 |
 
 **被问「去哪调能力」**：答产品入口（HQ → 高管班子），不指仓库文件。理由 = [角色能力指路](../../notes/implemented/feature/2026-12-13-shared-executive-role-tuning-skill.md)。

@@ -1,4 +1,4 @@
-// 负例留证 2026-12-14：BUG-708 —— 去掉迁移 symlink 阶梯 ⇒ 目标链接写出方法根外断言红。
+// 负例留证 2026-12-23：BUG-708 / BUG-1091 —— 若恢复 migrateLegacyMethodLayers 或 .legacy-invalid 迁移入口 ⇒ 退休非复活断言红。
 // 负例留证 2026-12-14：BUG-709 —— SLUG_RE 放宽到允许纯数字/布尔 ⇒ loader 不认的 slug 采纳断言红。
 // 负例留证 2026-12-14：BUG-710 —— applyRecordUpdates 只改首行 ⇒ 重复 status 残留断言红。
 // 负例留证 2026-12-14：BUG-711 —— archive 移动生效 adopted/归档不参与读模型 ⇒ check 报孤儿断言红。
@@ -10,7 +10,7 @@
  * 负例留证 2026-12-14：把迁移的 symlink 守卫、SLUG_RE 收紧、applyRecordUpdates 去重、archive 的
  * adopted 跳过、check 的 --role/跨角色对账任一退回，本文件对应断言即红；接回绿。
  */
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -18,9 +18,10 @@ import { parseRecord } from '../../../packages/company-pack/src/lib/cultivation/
 import { methodSkillText } from '../../../packages/company-pack/src/lib/cultivation/cultivation-record.ts'
 import {
   SLUG_RE,
-  migrateLegacyMethodLayers,
   nodeCultivationStorage,
 } from '../../../packages/company-pack/src/host/cultivation/cultivation-storage.ts'
+import * as cultivationStorageModule from '../../../packages/company-pack/src/host/cultivation/cultivation-storage.ts'
+import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layout.ts'
 import { cultivationRegistrations, invokeCultivation, withCultivationWorkspace } from '../../support/cultivation-harness.ts'
 
 const record = (id: string, overrides: Record<string, string> = {}): string => {
@@ -39,31 +40,6 @@ const record = (id: string, overrides: Record<string, string> = {}): string => {
 }
 
 describe('培养账本读写模型回归', () => {
-  it('迁移不跟随目标方法层的 symlink 写到根外（BUG-708）', () => {
-    const dshHome = mkdtempSync(join(tmpdir(), 'cult-mig-708-'))
-    const methods = mkdtempSync(join(tmpdir(), 'cult-mig-708-m-'))
-    const outside = mkdtempSync(join(tmpdir(), 'cult-mig-708-out-'))
-    try {
-      const legacyRole = join(dshHome, 'profiles', 'p', 'company-cultivation', 'ceo')
-      mkdirSync(join(legacyRole, 'legacy-a'), { recursive: true })
-      writeFileSync(join(legacyRole, 'legacy-a', 'SKILL.md'), '---\nname: legacy-a\ndescription: "d"\n---\n\nbody\n')
-      // 另一个非法 slug：会走 .legacy-invalid 隔离通道，同样不得穿过 symlink
-      mkdirSync(join(legacyRole, 'Bad Slug'), { recursive: true })
-      writeFileSync(join(legacyRole, 'Bad Slug', 'SKILL.md'), '---\nname: bad\ndescription: "d"\n---\n\nbody\n')
-      // 目标方法层的角色目录是 symlink：旧实现 mkdirSync 会穿过它写到根外
-      symlinkSync(outside, join(methods, 'ceo'))
-      const result = migrateLegacyMethodLayers(dshHome, methods)
-      expect(existsSync(join(outside, 'legacy-a', 'SKILL.md'))).toBe(false)
-      expect(existsSync(join(outside, '.legacy-invalid'))).toBe(false)
-      expect(result.warnings.some(warning => warning.includes('symlink'))).toBe(true)
-      expect(result.copied).toHaveLength(0)
-    } finally {
-      rmSync(dshHome, { recursive: true, force: true })
-      rmSync(methods, { recursive: true, force: true })
-      rmSync(outside, { recursive: true, force: true })
-    }
-  })
-
   it('slug 文法与 vendor loader 对齐：纯数字/布尔/尾连字符/双连字符在 adopt 前被拒（BUG-709）', () => {
     for (const slug of ['123', 'true', 'false', 'trailing-', 'double--hyphen', '-lead', 'Bad']) {
       expect(SLUG_RE.test(slug), slug).toBe(false)
@@ -155,5 +131,15 @@ describe('培养账本读写模型回归', () => {
       const unknownRole = await invokeCultivation(command, 'ceo', workspace, 'check --role=cto')
       expect(unknownRole).toMatchObject({ kind: 'error' })
     })
+  })
+
+  it('旧 profile 方法层迁移已彻底下线，不再暴露迁移入口与 .legacy-invalid 隔离通道（BUG-708 / BUG-1091）', () => {
+    expect('migrateLegacyMethodLayers' in cultivationStorageModule).toBe(false)
+    const indexSrc = readFileSync(join(ROOT, 'packages/company-pack/src/index.ts'), 'utf8')
+    expect(indexSrc).not.toContain('migrateLegacyMethodLayers')
+    expect(indexSrc).not.toContain('company-cultivation')
+    const storageSrc = readFileSync(join(ROOT, 'packages/company-pack/src/host/cultivation/cultivation-storage.ts'), 'utf8')
+    expect(storageSrc).not.toContain('migrateLegacyMethodLayers')
+    expect(storageSrc).not.toContain('.legacy-invalid')
   })
 })

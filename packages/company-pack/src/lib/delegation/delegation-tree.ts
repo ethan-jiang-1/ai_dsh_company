@@ -13,6 +13,7 @@
 
 import { normalizeSeatRoleId } from '../presence/session-events.ts'
 import { isRoleId } from '../shared/role-copy.ts'
+import { parentSessionIdOf } from '../shared/session-lineage.ts'
 import { shortSessionId } from '../shared/text.ts'
 
 /** 委派投影袋的结构型切片（避免宽泛 Record<string, unknown>，兼容 DSH 0.2.2 `TeamProjection` 与单测夹具）。 */
@@ -220,7 +221,7 @@ export function buildDelegationTree(store: DelegationSessionStoreLike, rootSessi
     // byId 里 parentId / parentSessionId 指向本节点的 child 也要进树（catalog 可能迟到/缺条目），
     // 但仅限真实子代理（origin === 'subagent'），排除 DSH 0.2.2 普通会话历史分叉（BUG-621 / BUG-984）。
     for (const [candidateId, candidate] of Object.entries(byId)) {
-      const candidateParent = candidate?.parentId ?? (candidate as { readonly parentSessionId?: string } | undefined)?.parentSessionId
+      const candidateParent = parentSessionIdOf(candidate)
       if (candidate !== undefined && candidate.origin === 'subagent' && candidateParent === id && !childEntries.has(candidateId)) {
         childEntries.set(candidateId, { id: candidateId })
       }
@@ -308,11 +309,7 @@ export function resolveSessionDisplayRole(
   const byId = store.byId
   const projections = store.projectionsBySession
   const entry = byId?.[sessionId]
-  const rawParentId = typeof entry?.parentId === 'string' && entry.parentId !== ''
-    ? entry.parentId
-    : typeof entry?.parentSessionId === 'string' && entry.parentSessionId !== ''
-      ? entry.parentSessionId
-      : undefined
+  const rawParentId = parentSessionIdOf(entry)
   const isSubagent = entry?.origin === 'subagent' || rawParentId !== undefined
 
   const rawLivePreset = projections?.[sessionId]?.values?.agentPreset
@@ -377,11 +374,7 @@ export function resolveSessionEffectiveCwd(
     const entry: DelegationSessionSummaryLike | undefined = byId[current]
     if (entry === undefined) return undefined
     if (typeof entry.cwd === 'string' && entry.cwd !== '') return entry.cwd
-    current = typeof entry.parentId === 'string' && entry.parentId !== ''
-      ? entry.parentId
-      : typeof entry.parentSessionId === 'string' && entry.parentSessionId !== ''
-        ? entry.parentSessionId
-        : undefined
+    current = parentSessionIdOf(entry)
   }
   return undefined
 }

@@ -80,6 +80,7 @@
 | tests/host/commands/prd-command.spec.ts | 6 | 057、058、060、134、338、685 |
 | tests/host/commands/settings-command.spec.ts | 6 | 121、133、338、511、677、1051 |
 | tests/host/contract/dsh-producer-consumer-contract.spec.ts | 6 | 432、433、436、526、533、540 |
+| tests/host/cultivation/cultivation-regressions.spec.ts | 6 | 708、709、710、711、712、1091 |
 | tests/host/delegation/subagent-retry.spec.ts | 6 | 045、053、344、501、715、1020 |
 | tests/host/ledger/governance-export.spec.ts | 6 | 114、147、377、827、1029、1092 |
 | tests/host/run-bundle/lease.spec.ts | 6 | 124、254、345、653、760、1000 |
@@ -95,7 +96,6 @@
 | tests/client/wiring/company-context-wiring.spec.ts | 5 | 366、393、461、482、1107 |
 | tests/client/wiring/instance-guard.spec.ts | 5 | 364、397、403、551、989 |
 | tests/host/company-node/duty-shell.spec.ts | 5 | 823、916、933、973、1082 |
-| tests/host/cultivation/cultivation-regressions.spec.ts | 5 | 708、709、710、711、712 |
 | tests/host/delegation/duty-tool-guard.spec.ts | 5 | 756、808、854、984、1090 |
 | tests/host/fs/safe-file.spec.ts | 5 | 664、666、836、945、964 |
 | tests/lib/company/duty-owner-answer.spec.ts | 5 | 823、838、972、1043、1069 |
@@ -229,7 +229,6 @@
 | tests/host/contract/structure-agreement.spec.ts | 1 | 181 |
 | tests/host/contract/tool-output-sanitizer.spec.ts | 1 | 1098 |
 | tests/host/cultivation/fs-record-sandbox.spec.ts | 1 | 852 |
-| tests/host/cultivation/method-migration.spec.ts | 1 | 1091 |
 | tests/host/delegation/company-team-mode.spec.ts | 1 | 1094 |
 | tests/host/delegation/delegation-terminal.spec.ts | 1 | 526 |
 | tests/host/hub/hub-pulse.spec.ts | 1 | 766 |
@@ -1342,7 +1341,7 @@
 | 1088 | 2026-12-23 | tests/host/run-bundle/write-gate.spec.ts |
 | 1089 | 2026-12-23 | tests/host/commands/prd-gate.spec.ts |
 | 1090 | 2026-12-23 | tests/host/delegation/duty-tool-guard.spec.ts |
-| 1091 | 2026-12-23 | tests/host/cultivation/method-migration.spec.ts |
+| 1091 | 2026-12-23 | tests/host/cultivation/cultivation-regressions.spec.ts |
 | 1092 | 2026-12-23 | tests/host/ledger/governance-export.spec.ts |
 | 1093 | 2026-12-23 | tests/host/ledger/presented-domain.spec.ts |
 | 1094 | 2026-12-23 | tests/host/delegation/company-team-mode.spec.ts |
