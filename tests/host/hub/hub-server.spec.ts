@@ -580,7 +580,8 @@ describe('BUG-969：HTTP /messages/recover 默认只回收过期租约', () => {
   })
 })
 
-// 负例留证 2026-12-23：BUG-1076/1087 —— GET /messages 与 GET /messages/:id 泄露 claimToken；畸形 URL 抛 500、空白 adminToken 被放行、空闲长轮询写放大。
+// 负例留证 2026-12-23：BUG-1076 —— GET /messages 与 GET /messages/:id 泄露 claimToken。
+// 负例留证 2026-12-23：BUG-1087 —— 畸形 URL 抛 500、空白 adminToken 被放行、空闲长轮询写放大。
 describe('BUG-1076 / BUG-1087：claimToken 隐藏、畸形 URL 与长轮询零写放大', () => {
   beforeEach(async () => {
     await register('ceo', 'ceo-token')

@@ -20,16 +20,7 @@
 | [BUG-1073](BUG-1073-markdown-shape-core-frontmatter-accepts-arbitrary-prose.md) | P1 | 调查中 | markdown-shape-core.ts frontmatterEndOf… |
 | [BUG-1074](BUG-1074-yaml-scalar-unescape-corrupts-unicode-hex-nul.md) | P1 | 调查中 | yaml-scalar.ts unescapeQuotedScalar 静默将… |
 | [BUG-1075](BUG-1075-text-clip-infinity-returns-empty-string.md) | P1 | 调查中 | shared/text.ts clip(text, Infinity) 回归返… |
-| [BUG-1076](BUG-1076-hub-store-leaks-claim-token-on-read-endpoints.md) | P0 | 调查中 | HubStore.messageView 在 GET /messages 与 … |
-| [BUG-1078](BUG-1078-hub-docs-blocked-pull-ignored-in-filter-split-brain.md) | P1 | 调查中 | hub-docs.ts needsPullRoots 在 .filter() … |
-| [BUG-1079](BUG-1079-hub-docs-get-with-text-drops-deleted-flag.md) | P1 | 调查中 | hub-docs.ts getHubDocWithText 丢弃 doc.de… |
-| [BUG-1081](BUG-1081-consult-http-missing-disconnect-abort-propagation.md) | P1 | 调查中 | consult-http.ts 与 duty-host.ts 未传递请求断开 … |
-| [BUG-1082](BUG-1082-duty-shell-no-cancel-dispose-bypass-and-listener-leak.md) | P1 | 调查中 | duty-shell.ts 超时/中止不取消底层 turn 致同线程并发、忽视… |
 | [BUG-1083](BUG-1083-host-observability-redact-gaps-and-recent-nan.md) | P1 | 调查中 | host-observability.ts redactLogText 漏脱敏… |
-| [BUG-1084](BUG-1084-hub-pulse-sync-skips-envelope-ok-validation.md) | P1 | 调查中 | hub-pulse-sync.ts 未校验 JSON 信封对象与 ok ===… |
-| [BUG-1085](BUG-1085-hub-seat-sync-skips-ok-wipes-remote-seats.md) | P1 | 调查中 | hub-seat-sync.ts 未校验 payload.ok === tru… |
-| [BUG-1086](BUG-1086-startup-watch-nested-wiki-never-recovers-and-omits-template.md) | P1 | 调查中 | startup-watch.ts 监控多层缺失 wiki 目录时永远失明且 s… |
-| [BUG-1087](BUG-1087-hub-server-poll-write-amp-timing-and-url-crash.md) | P1 | 调查中 | hub-server.ts 长轮询每 25ms 执行 SQLite 写事务、s… |
 | [BUG-1093](BUG-1093-presented-of-unanchored-regex-and-prototype-reads.md) | P1 | 调查中 | presented-ledger.ts presentedOf 使用未锚定正则… |
 | [BUG-1098](BUG-1098-tool-output-sanitizer-proto-key-leak-and-cycle-crash.md) | P1 | 调查中 | tool-output-sanitizer.ts sanitizeJsonVa… |
 | [BUG-1100](BUG-1100-company-stream-drops-history-hasmore.md) | P1 | 调查中 | company-stream.ts 丢弃 history 帧 hasMore … |

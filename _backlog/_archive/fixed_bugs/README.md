@@ -1,11 +1,20 @@
 # fixed_bugs/ · 已修复缺陷卡（L0 热池）
 
-从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 213 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
+从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 222 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
 
 ## L0 热池清单（按编号倒序）
 
 | BUG | 状态 | opened | 标题 |
 |---|---|---|---|
+| [BUG-1087](BUG-1087-hub-server-poll-write-amp-timing-and-url-crash.md) | 已修 | 2026-12-23 | BUG-1087：hub-server.ts 长轮询每 25ms 执行 SQLite 写事务、sameSecret 泄露 token 长度且 new URL 未捕获 |
+| [BUG-1086](BUG-1086-startup-watch-nested-wiki-never-recovers-and-omits-template.md) | 已修 | 2026-12-23 | BUG-1086：startup-watch.ts 监控多层缺失 wiki 目录时永远失明且 sameOptions 漏比 wikiTemplate |
+| [BUG-1085](BUG-1085-hub-seat-sync-skips-ok-wipes-remote-seats.md) | 已修 | 2026-12-23 | BUG-1085：hub-seat-sync.ts 未校验 payload.ok === true，{ ok: false, seats: [] } 清空全部远程席位 |
+| [BUG-1084](BUG-1084-hub-pulse-sync-skips-envelope-ok-validation.md) | 已修 | 2026-12-23 | BUG-1084：hub-pulse-sync.ts 未校验 JSON 信封对象与 ok === true，null 崩溃且 { ok: false } 清零脉冲 |
+| [BUG-1082](BUG-1082-duty-shell-no-cancel-dispose-bypass-and-listener-leak.md) | 已修 | 2026-12-23 | BUG-1082：duty-shell.ts 超时/中止不取消底层 turn 致同线程并发、忽视 dispose 且泄漏 watchOwnerAnswer 监听 |
+| [BUG-1081](BUG-1081-consult-http-missing-disconnect-abort-propagation.md) | 已修 | 2026-12-23 | BUG-1081：consult-http.ts 与 duty-host.ts 未传递请求断开 AbortSignal，3 次断连即可占满并发槽 |
+| [BUG-1079](BUG-1079-hub-docs-get-with-text-drops-deleted-flag.md) | 已修 | 2026-12-23 | BUG-1079：hub-docs.ts getHubDocWithText 丢弃 doc.deleted 并硬编码 deleted: false（BUG-967 遗漏） |
+| [BUG-1078](BUG-1078-hub-docs-blocked-pull-ignored-in-filter-split-brain.md) | 已修 | 2026-12-23 | BUG-1078：hub-docs.ts needsPullRoots 在 .filter() 内置位 blockedPull 后仍拉取到 dutyRoot 造成双盘脑裂 |
+| [BUG-1076](BUG-1076-hub-store-leaks-claim-token-on-read-endpoints.md) | 已修 | 2026-12-23 | BUG-1076：HubStore.messageView 在 GET /messages 与 GET /messages/:id 明文泄露 claimToken 击穿 fencing |
 | [BUG-1099](BUG-1099-workspace-fence-guard-skips-duty-without-preset.md) | 已修 | 2026-12-23 | BUG-1099：workspace-fence.ts evaluateFenceGuard 在缺失 preset 时跳过 duty-* 会话（与同文件异步分支不对称） |
 | [BUG-1097](BUG-1097-verdict-hash-tool-check-unscoped-and-sync-dos.md) | 已修 | 2026-12-23 | BUG-1097：verdict-hash-tool.ts check 分支漏 VERDICT_REL_RE 范围校验且无大小上限同步读盘 |
 | [BUG-1095](BUG-1095-for-each-agent-reentrant-leak-and-guard-teardown.md) | 已修 | 2026-12-23 | BUG-1095：for-each-agent.ts 重入 attach 泄漏 fiber 且 readAgentPreset 瞬时抛错会卸载安全守卫 |
