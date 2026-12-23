@@ -112,7 +112,7 @@ describe('导出目录替换的回滚', () => {
       mkdirSync(ws, { recursive: true })
       symlinkSync(outside, join(ws, '.dsh-company'))
       const result = exportGovernance({ dshHome: join(root, 'home'), workspace: ws })
-      expect(result.warnings.some(warning => warning.includes('不安全'))).toBe(true)
+      expect(result.warnings.some(warning => warning.includes('不安全') || warning.includes('unsafe'))).toBe(true)
       expect(existsSync(join(outside, 'exports'))).toBe(false)
       expect(readLedgerExport(ws)).toBeUndefined()
     } finally { rmSync(root, { recursive: true, force: true }); rmSync(outside, { recursive: true, force: true }) }
@@ -207,6 +207,32 @@ describe('exports 子路径软链隔离（BUG-1029）', () => {
       expect(existsSync(join(ws, '.dsh-company/exports/methods'))).toBe(false)
       // 新导出的 ledger.json 必须是普通文件而非保留下来的软链
       expect(lstatSync(join(ws, '.dsh-company/exports/ledger.json')).isSymbolicLink()).toBe(false)
+    } finally {
+      cleanup()
+      rmSync(ext, { recursive: true, force: true })
+    }
+  })
+
+  // 负例留证 2026-12-23：BUG-1092 —— governance-export 写闸前创建 .dsh-company，且主分支 methodsSource 未拒绝软链（红）。
+  it('BUG-1092：目标盘写闸封锁且 .dsh-company 缺失时不新建目录，且 methodsSource 含软链时拒绝导出', () => {
+    const ext = mkdtempSync(join(tmpdir(), 'bug1092-'))
+    const { home, ws, cleanup } = make()
+    try {
+      const blockedWs = join(ext, 'blocked-ws')
+      mkdirSync(join(blockedWs, '.dsh-company'), { recursive: true })
+      writeFileSync(join(blockedWs, '.dsh-company/bundle.json'), '{broken json')
+      const blocked = exportGovernance({ dshHome: home, workspace: blockedWs })
+      expect(blocked.methods).toBe(false)
+      expect(blocked.ledger).toBe(false)
+      expect(existsSync(join(blockedWs, '.dsh-company/exports'))).toBe(false)
+
+      mkdirSync(join(home, 'company/methods/ceo'), { recursive: true })
+      writeFileSync(join(ext, 'host.txt'), 'SECRET')
+      symlinkSync(join(ext, 'host.txt'), join(home, 'company/methods/ceo/escape.md'))
+      const result = exportGovernance({ dshHome: home, workspace: ws })
+      expect(result.methods).toBe(false)
+      expect(existsSync(join(ws, '.dsh-company/exports/methods/ceo/escape.md'))).toBe(false)
+      expect(result.warnings.join('\n')).toMatch(/symlink|软链/i)
     } finally {
       cleanup()
       rmSync(ext, { recursive: true, force: true })

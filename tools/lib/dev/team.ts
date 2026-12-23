@@ -3,8 +3,8 @@
  * The launcher owns filesystem seeding and spawning; these helpers stay testable.
  */
 import { randomBytes } from 'node:crypto'
-import { existsSync, readFileSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { existsSync, lstatSync, readFileSync, readlinkSync, symlinkSync, unlinkSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 
 /** Mirrors packages/company-pack duty-session; locked equal by tests/tools/team.spec.ts. */
@@ -343,4 +343,20 @@ export function teamNodePresetPatch(self: string): string {
 export function teamNodeCommandMatches(commandLine: string, port: number): boolean {
   return /(?:^|[\\/\s])vendor[\\/]dsh[\\/]apps[\\/]cli[\\/]src[\\/]bin\.ts(?:\s|$)/u.test(commandLine)
     && new RegExp(`(?:^|\\s)--port\\s+${String(port)}(?:\\s|$)`, 'u').test(commandLine)
+}
+
+/** BUG-1128：lstatSync 识别悬空或错目标软链并安全重建（避免 existsSync 返回 false 后 symlinkSync 抛 EEXIST）。 */
+export function ensureProfilesLink(home: string, profilesDir: string): void {
+  if (!existsSync(profilesDir)) throw new Error(`dev home profiles missing: ${profilesDir}`)
+  const link = join(home, 'profiles')
+  try {
+    const info = lstatSync(link)
+    if (!info.isSymbolicLink()) return
+    const current = readlinkSync(link)
+    if (resolve(dirname(link), current) === resolve(profilesDir)) return
+    unlinkSync(link)
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+  }
+  symlinkSync(profilesDir, link, 'dir')
 }

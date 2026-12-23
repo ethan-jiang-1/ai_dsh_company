@@ -363,9 +363,10 @@ export function applyBootstrap(plan: BootstrapPlan): BootstrapResult {
   const workspace = resolve(plan.workspace)
   const workspaceReal = canonicalRealPath(workspace)
   for (const entry of plan.entries) {
+    const rawEntrySegments = entry.rel.replaceAll('\\', '/').split('/')
     const target = join(plan.workspace, entry.rel)
     const rel = relative(workspace, resolve(target))
-    if (rel === '' || isRelativeEscape(rel) || isAbsolute(rel)) {
+    if (rawEntrySegments.includes('..') || rel === '' || isRelativeEscape(rel) || isAbsolute(rel)) {
       warnings.push(`${entry.rel}：目标越出 workspace，未写`)
       skipped.push(entry.rel)
       continue
@@ -430,6 +431,10 @@ export function applyBootstrap(plan: BootstrapPlan): BootstrapResult {
         : readFileSync(join(plan.contentDir, entry.payload.sourceRel), 'utf8')
       if (entry.mode === 'replace') {
         const expectedParentReal = canonicalRealPath(dirname(target))
+        const initialParentRel = relative(pathComparisonKey(workspaceReal), pathComparisonKey(expectedParentReal))
+        if (isRelativeEscape(initialParentRel) || isAbsolute(initialParentRel)) {
+          throw new Error('parent directory is outside workspace during bootstrap replace')
+        }
         const temporary = `${target}.${String(process.pid)}.${Math.random().toString(36).slice(2)}.tmp`
         try {
           writeFileSync(temporary, data, { flag: 'wx' })
@@ -441,7 +446,12 @@ export function applyBootstrap(plan: BootstrapPlan): BootstrapResult {
           }
           renameSync(temporary, target)
         } catch (error) {
-          try { unlinkSync(temporary) } catch { /* intentional-fallback: cleanup before rethrow */ }
+          // BUG-1072：仅当父目录 realpath 未发生漂移时才删除临时文件，防跟随被替换软链删盘外文件。
+          let sameParent = false
+          try { sameParent = realpathSync(dirname(target)) === expectedParentReal } catch { sameParent = false }
+          if (sameParent) {
+            try { unlinkSync(temporary) } catch { /* intentional-fallback: cleanup before rethrow */ }
+          }
           throw error
         }
       } else {

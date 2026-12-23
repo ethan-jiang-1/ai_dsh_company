@@ -17,9 +17,11 @@ import { assertCompanyWritesAllowed, companyWriteBlockReason } from './write-gat
 import { companyFileProblem, readCompanyFile, writeCompanyAtomic, ensureCompanyRoot } from './company-root.ts'
 import { randomUUID } from 'node:crypto'
 import {
+  constants,
   copyFileSync,
   existsSync,
   linkSync,
+  lstatSync,
   mkdirSync,
   readFileSync,
   renameSync,
@@ -353,8 +355,24 @@ export function writeBundleManifest(
   const stalePath = plan.legacyPath ?? plan.previousVersionPath
   if (plan.action === 'upgrade' && stalePath !== undefined && existsSync(plan.path)) {
     try {
-      // BUG-1025：先拷贝备份保留原 bundle.json，绝不先 renameSync 移走权威文件再冒险写入。
-      copyFileSync(plan.path, stalePath)
+      // BUG-1025 + BUG-1063：保留原 bundle.json 的同时绝不跟随源/目标软链覆写宿主机文件。
+      const srcInfo = lstatSync(plan.path)
+      let staleSafe = true
+      try {
+        const staleInfo = lstatSync(stalePath)
+        staleSafe = !staleInfo.isSymbolicLink() && staleInfo.isFile()
+      } catch (err) {
+        if ((err as NodeJS.ErrnoException).code !== 'ENOENT') staleSafe = false
+      }
+      if (!srcInfo.isSymbolicLink() && srcInfo.isFile() && staleSafe) {
+        const backupTmp = `${stalePath}.${String(process.pid)}.${randomUUID().slice(0, 8)}.tmp`
+        try {
+          copyFileSync(plan.path, backupTmp, constants.COPYFILE_EXCL)
+          renameSync(backupTmp, stalePath)
+        } catch {
+          try { unlinkSync(backupTmp) } catch { /* intentional-fallback: cleanup temp backup */ }
+        }
+      }
     } catch { /* intentional-fallback: backup copy is best-effort; atomic write proceeds safely */ }
   }
   writeCompanyAtomic(workspace, BUNDLE_MANIFEST_REL, `${JSON.stringify(plan.manifest, null, 2)}\n`)

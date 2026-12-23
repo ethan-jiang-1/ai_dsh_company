@@ -47,7 +47,13 @@ export function dutyDraftWriteProblem(args: unknown, self: string, dutyWorkspace
   const filePath = (args as { readonly file_path?: unknown }).file_path
   if (typeof filePath !== 'string' || filePath.trim() === '') return draftWriteReason(self)
   const workspaceRoot = resolvePhysicalPath(dutyWorkspace, dutyWorkspace)
-  const targetPath = resolvePhysicalPath(filePath, workspaceRoot)
+  let targetPath: string
+  try {
+    targetPath = resolvePhysicalPath(filePath, workspaceRoot)
+  } catch {
+    // BUG-1080：软链循环（ELOOP）等物理路径解析失败必须 fail-closed 拒绝写入。
+    return draftWriteReason(self)
+  }
   const rel = relative(workspaceRoot, targetPath).split(sep).join('/')
   if (rel === '' || isRelativeEscape(rel) || isAbsolute(rel)) return draftWriteReason(self)
   // BUG-884 / BUG-984：同步词法路径段校验，防止相对路径经符号链接跳回前误过检查。

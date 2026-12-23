@@ -81,4 +81,29 @@ describe('Scenario: tier1Scope=draft 的写路径归属', () => {
       rmSync(root, { recursive: true, force: true })
     }
   })
+
+  // 负例留证 2026-12-23：BUG-1080 —— resolvePhysicalPath 吞掉悬空软链 ENOENT 回退词法路径，放行指向他人文件的悬空软链（红）。
+  it('BUG-1080: 指向不存在他人路径的悬空软链被 dutyDraftWriteProblem 拒绝', () => {
+    const root = mkdtempSync(join(tmpdir(), 'bug1080-'))
+    try {
+      const ws = join(root, 'duty-ws')
+      mkdirSync(join(ws, '.dsh-company/deliverables/acme/drafts'), { recursive: true })
+      symlinkSync('../../../signoffs/ceo.md', join(ws, '.dsh-company/deliverables/acme/drafts/cfo.md'))
+      expect(dutyDraftWriteProblem({ file_path: '.dsh-company/deliverables/acme/drafts/cfo.md' }, 'cfo', ws)).toBeDefined()
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+
+  it('BUG-1080: 自环软链（ELOOP）被 dutyDraftWriteProblem fail-closed 拒绝', () => {
+    const root = mkdtempSync(join(tmpdir(), 'bug1080-loop-'))
+    try {
+      const ws = join(root, 'duty-ws')
+      mkdirSync(join(ws, '.dsh-company/deliverables/acme/drafts'), { recursive: true })
+      symlinkSync('cfo.md', join(ws, '.dsh-company/deliverables/acme/drafts/cfo.md'))
+      expect(dutyDraftWriteProblem({ file_path: '.dsh-company/deliverables/acme/drafts/cfo.md' }, 'cfo', ws)).toBeDefined()
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
 })

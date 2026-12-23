@@ -3,7 +3,7 @@
  * 超过上限把当前文件轮转为 `.1`（只留一份备份），再追加；轮转失败不挡本次写入。
  */
 import { ensureCompanyDir } from '../run-bundle/company-root.ts'
-import { appendFileSync, existsSync, mkdirSync, renameSync, statSync } from 'node:fs'
+import { closeSync, constants, lstatSync, mkdirSync, openSync, renameSync, writeSync } from 'node:fs'
 import { dirname, join, relative, sep } from 'node:path'
 
 /** 默认单文件上限 256 KiB。 */
@@ -11,25 +11,64 @@ export const DEFAULT_LOG_MAX_BYTES = 256 * 1024
 
 /**
  * 追加一行；超过上限先轮转 `.1`。
+ * 拒写软链叶文件（BUG-1077，用 O_NOFOLLOW 原子防 TOCTOU），并发轮转 ENOENT 不抛未捕获异常。
  * @param path - 日志绝对路径。
  * @param line - 一行文本（调用方自己带换行）。
  * @param maxBytes - 上限（测试可注入）。
  */
 export function appendRotatingLine(path: string, line: string, maxBytes: number = DEFAULT_LOG_MAX_BYTES): void {
   const marker = `${sep}.dsh-company${sep}`
-  const index = path.indexOf(marker)
+  const index = path.lastIndexOf(marker)
   if (index >= 0) {
     const workspace = path.slice(0, index)
     ensureCompanyDir(workspace, relative(join(workspace, '.dsh-company'), dirname(path)), { create: true })
   } else {
-    mkdirSync(dirname(path), { recursive: true })
-  }
-  if (existsSync(path) && statSync(path).size >= maxBytes) {
+    // BUG-1077：非 .dsh-company 路径（如 <DSH_HOME>/logs/*.log）同样拒写软链父目录（不误伤 /var -> /private/var 系统别名）。
+    const parentDir = dirname(path)
     try {
-      renameSync(path, `${path}.1`)
-    } catch {
-      // intentional-fallback: 轮转失败不挡本次写入；下一轮再试。
+      const parentInfo = lstatSync(parentDir)
+      if (parentInfo.isSymbolicLink() || !parentInfo.isDirectory()) {
+        throw new Error(`refusing to append rotating log inside unsafe directory: ${parentDir}`)
+      }
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+    }
+    mkdirSync(parentDir, { recursive: true })
+    const createdInfo = lstatSync(parentDir)
+    if (createdInfo.isSymbolicLink() || !createdInfo.isDirectory()) {
+      throw new Error(`refusing to append rotating log inside unsafe directory: ${parentDir}`)
     }
   }
-  appendFileSync(path, line, 'utf8')
+  let size = 0
+  try {
+    const info = lstatSync(path)
+    if (info.isSymbolicLink() || !info.isFile()) {
+      throw new Error(`refusing to append rotating log to unsafe target: ${path}`)
+    }
+    size = info.size
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+  }
+  if (size >= maxBytes) {
+    let backupSafe = true
+    try {
+      const backupInfo = lstatSync(`${path}.1`)
+      if (backupInfo.isSymbolicLink() || !backupInfo.isFile()) backupSafe = false
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') backupSafe = false
+    }
+    if (backupSafe) {
+      try {
+        renameSync(path, `${path}.1`)
+      } catch {
+        // intentional-fallback: 轮转失败（含并发 ENOENT）不挡本次写入；下一轮再试。
+      }
+    }
+  }
+  const fd = openSync(path, constants.O_WRONLY | constants.O_APPEND | constants.O_CREAT | constants.O_NOFOLLOW, 0o600)
+  try {
+    writeSync(fd, line, undefined, 'utf8')
+  } finally {
+    closeSync(fd)
+  }
 }

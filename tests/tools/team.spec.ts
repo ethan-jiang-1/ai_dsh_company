@@ -6,13 +6,14 @@
  * 不证明：真实 spawn / profile bootstrap / 网络（dev:team 与 keyless 车道实跑另证）。
  */
 import { afterEach, describe, expect, it } from 'vitest'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { HubStore } from '../../packages/company-pack/src/host/hub/hub-store.ts'
 import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.ts'
 import {
   decidePreviousTeamAction,
+  ensureProfilesLink,
   resolveHubCompanyId,
   teamChildEnvironment,
   teamCollaboration,
@@ -245,5 +246,19 @@ describe('BUG-877：相对 argv 的 ps 身份匹配', () => {
     expect(teamLauncherCommandMatches('node /repo/tools/dev/team.ts --base /x')).toBe(true)
     expect(teamNodeCommandMatches('node --import tsx/esm vendor/dsh/apps/cli/src/bin.ts --profile company -- --port 45678 --no-open', 45678)).toBe(true)
     expect(teamNodeCommandMatches('node --import tsx/esm vendor/dsh/apps/cli/src/bin.ts --profile company -- --port 45678 --no-open', 45679)).toBe(false)
+  })
+})
+
+// 负例留证 2026-12-23：BUG-1128 —— ensureProfilesLink 使用 existsSync 对悬空软链返回 false 后 symlinkSync 抛 EEXIST（红）。
+describe('BUG-1128：ensureProfilesLink 悬空软链安全重建', () => {
+  it('BUG-1128：悬空软链与错目标软链被安全替换，指向目标 profiles 目录', () => {
+    const root = temp()
+    const home = join(root, 'node-home')
+    const target = join(root, 'dev-home/profiles')
+    mkdirSync(home, { recursive: true })
+    mkdirSync(target, { recursive: true })
+    symlinkSync(join(root, 'nonexistent-old'), join(home, 'profiles'), 'dir')
+    ensureProfilesLink(home, target)
+    expect(readlinkSync(join(home, 'profiles'))).toBe(target)
   })
 })

@@ -5,7 +5,7 @@
  * 语义：存在的路径走 `realpath`（解符号链接），不存在的退 `resolve`（只做绝对化）。
  * 为什么住 host/：用了 `node:fs`，不能进 lib/（lib 会被编进浏览器叶，TS2591 已实证）。
  */
-import { lstatSync, realpathSync } from 'node:fs'
+import { lstatSync, readlinkSync, realpathSync } from 'node:fs'
 import { canonicalRealPath } from '../fs/safe-file.ts'
 import { dirname, isAbsolute, join, parse, resolve } from 'node:path'
 import { isDangerousRoot } from '../workspace/dangerous-roots.ts'
@@ -24,12 +24,42 @@ export function resolvePhysicalPath(path: string, base: string): string {
   const absoluteBase = isAbsolute(base) ? base : resolve(base)
   const joined = isAbsolute(path) ? path : `${absoluteBase}/${path}`
   const volumeRoot = parse(joined).root
-  const segments = splitPathSegments(joined.slice(volumeRoot.length), process.platform)
+  const queue = [...splitPathSegments(joined.slice(volumeRoot.length), process.platform)]
   let current = volumeRoot
-  for (const segment of segments) {
+  let hops = 0
+  while (queue.length > 0) {
+    const segment = queue.shift() ?? ''
+    if (segment === '' || segment === '.') continue
     if (segment === '..') { current = dirname(current); continue }
     const next = join(current, segment)
-    try { current = realpathSync.native(next) } catch { current = next }
+    try {
+      current = realpathSync.native(next)
+    } catch {
+      // BUG-1080：悬空软链 realpath 抛 ENOENT 时不得回退词法路径；改用 lstat+readlink 展开真实目标，超跳数抛 ELOOP fail-closed。
+      let followed = false
+      let isLink = false
+      try {
+        isLink = lstatSync(next).isSymbolicLink()
+      } catch { isLink = false }
+      if (isLink) {
+        if (hops >= 40) {
+          const loopErr = new Error(`ELOOP: too many symbolic links encountered while resolving ${path}`) as NodeJS.ErrnoException
+          loopErr.code = 'ELOOP'
+          throw loopErr
+        }
+        const linkTarget = readlinkSync(next)
+        hops += 1
+        if (isAbsolute(linkTarget)) {
+          const targetRoot = parse(linkTarget).root
+          current = targetRoot
+          queue.unshift(...splitPathSegments(linkTarget.slice(targetRoot.length), process.platform))
+        } else {
+          queue.unshift(...splitPathSegments(linkTarget, process.platform))
+        }
+        followed = true
+      }
+      if (!followed) current = next
+    }
   }
   return current
 }

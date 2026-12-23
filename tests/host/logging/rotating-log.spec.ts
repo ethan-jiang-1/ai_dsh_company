@@ -8,7 +8,7 @@
  * 测试用普通临时目录（不走 `.dsh-company` 分支，避免依赖 run bundle 写闸）。
  * 不证明：多进程并发追加的原子性（append 是 O_APPEND，但轮转与追加之间没有锁）。
  */
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -64,5 +64,32 @@ describe('有界追加日志', () => {
     mkdirSync(`${file}.1`)
     expect(() =>{  appendRotatingLine(file, 'new\n', 1) }).not.toThrow()
     expect(readFileSync(file, 'utf8')).toBe('old\nnew\n')
+  })
+
+  // 负例留证 2026-12-23：BUG-1077 —— appendRotatingLine 跟随软链向宿主机任意文件追加日志，且 indexOf 截错嵌套 .dsh-company 根（红）。
+  it('BUG-1077：appendRotatingLine 拒绝跟随软链叶文件与非 .dsh-company 软链父目录写入外部目标', () => {
+    const victim = join(dir, 'victim.txt')
+    const link = join(dir, 'linked.log')
+    writeFileSync(victim, 'CLEAN\n')
+    symlinkSync(victim, link)
+    expect(() => { appendRotatingLine(link, 'INJECTED\n', 1024) }).toThrow()
+    expect(readFileSync(victim, 'utf8')).toBe('CLEAN\n')
+
+    const outsideDir = join(dir, 'outside-dir')
+    const linkedParent = join(dir, 'logs-link')
+    mkdirSync(outsideDir, { recursive: true })
+    symlinkSync(outsideDir, linkedParent)
+    expect(() => { appendRotatingLine(join(linkedParent, 'company-host.log'), 'INJECTED\n', 1024) }).toThrow()
+    expect(existsSync(join(outsideDir, 'company-host.log'))).toBe(false)
+  })
+
+  it('BUG-1077：appendRotatingLine 在祖先路径含软链 .dsh-company 时不截错工作区根', () => {
+    const realOuter = join(dir, 'real-outer')
+    const proj = join(realOuter, 'proj')
+    mkdirSync(join(proj, '.dsh-company', 'logs'), { recursive: true })
+    symlinkSync(realOuter, join(dir, '.dsh-company'))
+    const logPath = join(dir, '.dsh-company', 'proj', '.dsh-company', 'logs', 'a.log')
+    appendRotatingLine(logPath, 'ok\n', 1024)
+    expect(readFileSync(logPath, 'utf8')).toBe('ok\n')
   })
 })

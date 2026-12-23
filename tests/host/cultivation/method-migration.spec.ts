@@ -2,7 +2,8 @@
  * 方法层迁移（2026-10-28 M3）：旧 `<home>/profiles/<p>/company-cultivation/` → 公司级
  * `<home>/company/methods/`。只读旧文件、不覆盖新根、冲突落 `.legacy/<profile>/`、marker 幂等。
  */
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { migrateLegacyMethodLayers, METHOD_MIGRATION_MARKER, nodeCultivationStorage } from '../../../packages/company-pack/src/host/cultivation/cultivation-storage.ts'
@@ -81,5 +82,32 @@ describe('方法层旧 profile → 公司级迁移', () => {
     expect(existsSync(join(methodRoot, 'ceo/Bad Slug'))).toBe(false)
     expect(readFileSync(join(methodRoot, 'ceo/.legacy-invalid/web/Bad Slug.md'), 'utf8')).toContain('bad')
     expect(nodeCultivationStorage.listMethods(methodRoot, 'ceo')).toEqual(['good-slug'])
+  })
+
+  // 负例留证 2026-12-23：BUG-1091 —— migrateLegacyMethodLayers 漏检 <profile> 软链隔离目录且绕过全局写闸（红）。
+  it('BUG-1091：.legacy-invalid/<profile> 与 .legacy/<profile> 为软链时拒绝写出 methodRoot', () => {
+    const outside = mkdtempSync(join(tmpdir(), 'bug1091-out-'))
+    try {
+      seed('web', 'ceo', 'Bad Slug', 'secret-escape')
+      mkdirSync(join(methodRoot, 'ceo/.legacy-invalid'), { recursive: true })
+      symlinkSync(outside, join(methodRoot, 'ceo/.legacy-invalid/web'))
+      const result = migrateLegacyMethodLayers(env.home, methodRoot)
+      expect(existsSync(join(outside, 'Bad Slug.md'))).toBe(false)
+      expect(result.warnings.some(w => /symlink|软链/i.test(w))).toBe(true)
+    } finally {
+      rmSync(outside, { recursive: true, force: true })
+    }
+  })
+
+  it('BUG-1091：全局写闸封锁时 migrateLegacyMethodLayers 抛出阻塞错误且不建目录', async () => {
+    const { blockCompanyWrites, unblockCompanyWrites } = await import('../../../packages/company-pack/src/host/run-bundle/write-gate.ts')
+    seed('web', 'ceo', 'good-slug', 'body')
+    blockCompanyWrites('locked')
+    try {
+      expect(() => migrateLegacyMethodLayers(env.home, methodRoot)).toThrow()
+      expect(existsSync(methodRoot)).toBe(false)
+    } finally {
+      unblockCompanyWrites()
+    }
   })
 })

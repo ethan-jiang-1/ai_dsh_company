@@ -491,4 +491,27 @@ describe('BUG-1025/1026：manifest 原子升级备份与升级日志写闸', () 
       rmSync(ws, { recursive: true, force: true })
     }
   })
+
+  // 负例留证 2026-12-23：BUG-1063 —— writeBundleManifest 改用 copyFileSync 后跟随 stalePath 软链覆写宿主机文件（红）。
+  it('BUG-1063：writeBundleManifest 升级备份遇到软链 stalePath/plan.path 时不覆写外部目标', () => {
+    const root = mkdtempSync(join(tmpdir(), 'bug1063-'))
+    const ws = join(root, 'ws')
+    const victim = join(root, 'victim.txt')
+    try {
+      mkdirSync(join(ws, '.dsh-company'), { recursive: true })
+      writeFileSync(victim, 'ORIGINAL_SECRET')
+      writeFileSync(join(ws, '.dsh-company/bundle.json'), JSON.stringify({ v: 2, id: 'old-id', createdAt: '2026-01-01T00:00:00Z' }))
+      symlinkSync(victim, join(ws, '.dsh-company/bundle.json.v2.bak'))
+      writeBundleManifest({
+        action: 'upgrade',
+        path: join(ws, '.dsh-company/bundle.json'),
+        legacyPath: join(ws, '.dsh-company/bundle.json.v2.bak'),
+        backupPath: join(root, 'bk.json'),
+        manifest: { v: 3, id: 'old-id', createdAt: '2026-01-01T00:00:00Z', pack: PACK, runBundle: { schema: 1 } },
+      })
+      expect(readFileSync(victim, 'utf8')).toBe('ORIGINAL_SECRET')
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
 })

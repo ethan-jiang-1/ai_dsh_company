@@ -5,13 +5,14 @@
 // 端口：内部先探测空闲 127.0.0.1 端口再 spawn，默认无固定端口；结果写 <base>/team.json（0600）。
 // 门禁：写入 owner/duty 盘后、spawn 前调用盘独立性门禁；多节点子环境固定 DSH_COMPANY_BROWSER=off。
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
-import { chmodSync, createWriteStream, existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync, type WriteStream } from 'node:fs'
+import { chmodSync, createWriteStream, existsSync, mkdirSync, readFileSync, writeFileSync, type WriteStream } from 'node:fs'
 import { randomBytes } from 'node:crypto'
 import { createServer, type Server } from 'node:net'
 import { join, resolve } from 'node:path'
 import { repositoryRoot } from '../lib/core/repository-layout.ts'
 import {
   decidePreviousTeamAction,
+  ensureProfilesLink,
   parseTeamRoles,
   resolveHubCompanyId,
   TEAM_DEFAULT_ROLES,
@@ -190,13 +191,6 @@ function writeTokenEnvFile(path: string, token: string, hubToken: string | undef
   if (hubToken !== undefined) kept.push(`${COMPANY_HUB_TOKEN_ENV}=${hubToken}`)
   writeFileSync(path, `${kept.join('\n')}\n`, { mode: 0o600 })
   chmodSync(path, 0o600)
-}
-
-function ensureProfilesLink(home: string, profilesDir: string): void {
-  if (!existsSync(profilesDir)) throw new Error(`dev home profiles missing: ${profilesDir}`)
-  const link = join(home, 'profiles')
-  if (existsSync(link)) return
-  symlinkSync(profilesDir, link, 'dir')
 }
 
 async function reservePorts(count: number): Promise<number[]> {

@@ -704,4 +704,31 @@ describe('BUG-1028：applyBootstrap 写闸前不得创建工作区目录', () =>
       rmSync(root, { recursive: true, force: true })
     }
   })
+
+  // 负例留证 2026-12-23：BUG-1072 —— applyBootstrap replace 模式未前置校验父目录 containment，软链父目录可写入并回滚删除盘外文件（红）。
+  it('BUG-1072：applyBootstrap replace 模式在父目录为外部软链时不写入也不删除盘外目标', () => {
+    const root = mkdtempSync(join(tmpdir(), 'bug1072-'))
+    const ws = join(root, 'ws')
+    const outside = join(root, 'outside')
+    try {
+      mkdirSync(join(ws, '.dsh-company'), { recursive: true })
+      mkdirSync(outside, { recursive: true })
+      writeFileSync(join(outside, 'target.md'), 'KEEP')
+      symlinkSync(outside, join(ws, '.dsh-company/sub'))
+      // 使用 sub/../target.md 绕过词法 parentSegments 检查，直击 replace 模式前置 containment 校验。
+      const res = applyBootstrap({
+        workspace: ws,
+        contentDir: root,
+        creates: 1,
+        skips: 0,
+        warnings: [],
+        entries: [{ rel: '.dsh-company/sub/../target.md', kind: 'file', action: 'create', mode: 'replace', payload: { kind: 'content', text: 'NEW' } }],
+      })
+      expect(readFileSync(join(outside, 'target.md'), 'utf8')).toBe('KEEP')
+      expect(res.created).toEqual([])
+      expect(res.warnings.length).toBeGreaterThan(0)
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
 })

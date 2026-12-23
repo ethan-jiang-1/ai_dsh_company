@@ -53,7 +53,7 @@ function agentCtx(preset: string): unknown {
   return { get: (name: string) => name === 'agentPresets' ? { composedPreset: () => preset } : undefined }
 }
 
-function harness(options: { readonly workspace?: string; readonly decision?: string } = {}): {
+function harness(options: { readonly workspace?: string; readonly decision?: string; readonly onRequest?: () => void } = {}): {
   readonly signoff: CapturedSignoff
   readonly prompts: () => number
 } {
@@ -62,7 +62,7 @@ function harness(options: { readonly workspace?: string; readonly decision?: str
   const ctx = new Context()
   Object.assign(ctx, {
     tools: { register: (definition: unknown) => { registered.push(definition); return () => {} } },
-    approval: { request: async () => { prompts += 1; return options.decision ?? 'allowed-once' } },
+    approval: { request: async () => { prompts += 1; options.onRequest?.(); return options.decision ?? 'allowed-once' } },
   })
   registerSignoffTool(ctx, options.workspace === undefined ? {} : { workspace: options.workspace })
   const signoff = registered.find(isCapturedSignoff)
@@ -365,5 +365,39 @@ describe('BUG-1005/1006：权威 requestId 绑定、line 匹配与写失败 fail
     } finally {
       spy.mockRestore()
     }
+  })
+
+  // 负例留证 2026-12-23：BUG-1096 —— request_signoff 等待 HITL 审批返回后未复检全局写闸，仍将签字记录写入盘（红）。
+  it('BUG-1096：等待 HITL 审批期间写闸开启后返回 unavailable 且不写入签字记录', async () => {
+    const root = workspace()
+    const { signoff } = harness({
+      workspace: root,
+      onRequest: () => { blockCompanyWrites('lease lost during approval') },
+    })
+    try {
+      const result = await signoff.execute(ARGS, {
+        agent: { ctx: agentCtx('cfo'), session: { id: 'root-cfo', header: { cwd: root } } },
+        signal,
+      })
+      expect(result.decision).toBe('unavailable')
+      expect(existsSync(join(root, '.dsh-company/signoffs'))).toBe(false)
+    } finally {
+      unblockCompanyWrites()
+    }
+  })
+
+  it('BUG-1096：等待 HITL 审批期间收件箱损坏或目标盘冻结时拒绝落盘签字记录', async () => {
+    const root = workspace()
+    seedInbox(root, [openRequest({ requestId: 'req-race', line: 'Margin line', deliverableSlug: 'alpha-deal' })])
+    const { signoff } = harness({
+      workspace: root,
+      onRequest: () => { writeFileSync(join(root, '.dsh-company/collaboration-inbox.json'), '{broken') },
+    })
+    const result = await signoff.execute(
+      { line: 'Margin line', summary: '[deliverable: alpha-deal] approve' },
+      { agent: { ctx: agentCtx('cfo'), session: { id: 'root-cfo', header: { cwd: root } } }, signal },
+    )
+    expect(result.decision).toBe('unavailable')
+    expect(existsSync(join(root, '.dsh-company/signoffs'))).toBe(false)
   })
 })

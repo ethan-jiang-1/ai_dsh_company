@@ -8,7 +8,7 @@
  * 导出不是第二权威；下次导出覆盖；恢复先恢复 home 权威，再由 host 重新导出。
  * 失败只 warn（不能连累 boot / present）。
  */
-import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { assertCompanyWritesAllowed } from '../run-bundle/write-gate.ts'
 import { plainDirectoryProblem, plainFileProblem } from '../fs/safe-file.ts'
@@ -117,16 +117,19 @@ export function exportGovernance(options: {
 }): GovernanceExportResult {
   assertCompanyWritesAllowed()
   const warnings: string[] = []
+  // BUG-147 + BUG-1092：先只读检查 .dsh-company 非软链/越界，再验目标盘写闸，最后才允许 create 目录。
+  const companyDirProblem = plainDirectoryProblem(options.workspace, join(options.workspace, '.dsh-company'))
+  if (companyDirProblem !== null && companyDirProblem !== 'missing') {
+    return { methods: false, ledger: false, warnings: [`export root unsafe (${companyDirProblem})`] }
+  }
+  if (targetWorkspaceWriteBlockReason(options.workspace) !== null) {
+    return { methods: false, ledger: false, warnings: ['target workspace is write-blocked (corrupt or newer bundle.json); governance export skipped'] }
+  }
   let root: string
   try {
-    // 先走安全根解析：symlink/越界盘在这里就拒绝（BUG-147 的 warning 语义也保留在这里）。
     root = ensureCompanyRoot(options.workspace, { create: true })
   } catch (error) {
     return { methods: false, ledger: false, warnings: [`导出根不安全：${(error as Error).message}`] }
-  }
-  // BUG-687：`corrupt` / 更高版本（v99）目标盘彻底只读停写，导出快照也不得落盘。
-  if (targetWorkspaceWriteBlockReason(options.workspace) !== null) {
-    return { methods: false, ledger: false, warnings: ['target workspace is write-blocked (corrupt or newer bundle.json); governance export skipped'] }
   }
   const exportRoot = join(root, 'exports')
   // BUG-827：exports 目录自身为软链/非目录时拒绝沿用或替换，防止将工作区外文件实体化拷入模型可读域。
@@ -149,9 +152,25 @@ export function exportGovernance(options: {
 
     const methodsSource = join(options.dshHome, 'company/methods')
     const oldMethods = join(exportRoot, 'methods')
-    if (existsSync(methodsSource)) {
-      cpSync(methodsSource, join(staging, 'methods'), { recursive: true, dereference: false })
-      methods = true
+    let methodsSourceError: string | undefined
+    const methodsSourceInfo = (() => {
+      try { return lstatSync(methodsSource) } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
+          methodsSourceError = error instanceof Error ? error.message : String(error)
+        }
+        return null
+      }
+    })()
+    if (methodsSourceError !== undefined) {
+      warnings.push(`methods source is unsafe/unreadable (${methodsSourceError}); export skipped`)
+    } else if (methodsSourceInfo !== null) {
+      // BUG-1092：主分支 methodsSource 同样拒绝软链/非目录/后代软链与特殊文件。
+      if (methodsSourceInfo.isSymbolicLink() || !methodsSourceInfo.isDirectory() || hasSymlinkDescendant(methodsSource)) {
+        warnings.push('methods source has unsafe path (symlink or non-regular file); export skipped')
+      } else {
+        cpSync(methodsSource, join(staging, 'methods'), { recursive: true, dereference: false })
+        methods = true
+      }
     } else {
       const oldMethodsProblem = plainDirectoryProblem(root, oldMethods)
       if (oldMethodsProblem === null && !hasSymlinkDescendant(oldMethods)) {

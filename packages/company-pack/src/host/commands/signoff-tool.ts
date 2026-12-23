@@ -21,7 +21,7 @@ import {
   type SignoffRequestEntry,
 } from '../../lib/company/collaboration-inbox.ts'
 import { isRoleId } from '../../lib/shared/role-copy.ts'
-import { readCollaborationInbox, updateCollaborationInbox } from '../company-node/collaboration-inbox-store.ts'
+import { readCollaborationInbox, readCollaborationInboxState, updateCollaborationInbox } from '../company-node/collaboration-inbox-store.ts'
 import {
   requestSignoffAmbiguousPair,
   requestSignoffStalePair,
@@ -325,6 +325,37 @@ export function registerSignoffTool(ctx: Context, options: {
       const note = signoffDecisionNote(decision, text)
       if (!isRoleId(role) || isDuty || root === undefined) return { decision, note }
       if (decision === 'cancelled' || decision === 'unavailable') return { decision, note }
+      // BUG-1096：等待 HITL 审批期间可能失租或目标盘被冻结，落盘前复检全局与目标盘写闸。
+      const postGlobalBlocked = companyWriteBlockReason()
+      if (postGlobalBlocked !== null) {
+        return {
+          decision: 'unavailable',
+          note: text(postGlobalBlocked, `Company data writes are paused: ${companyWriteBlockReasonEn() ?? postGlobalBlocked}`),
+        }
+      }
+      const postTargetBlocked = targetWorkspaceWriteBlockReason(root)
+      if (postTargetBlocked !== null) {
+        return { decision: 'unavailable', note: text(postTargetBlocked.zh, postTargetBlocked.en) }
+      }
+      // BUG-1096：收件箱在审批等待期损坏/变软链或同一 requestId 已结案时，写盘前 fail-closed 拒写。
+      if (matched !== undefined) {
+        const inboxState = readCollaborationInboxState(root)
+        if (inboxState.kind === 'invalid' || inboxState.kind === 'unsafe') {
+          return {
+            decision: 'unavailable',
+            note: `Collaboration inbox is unsafe or invalid (${inboxState.reason}); sign-off record not written.`,
+          }
+        }
+        const latestEntry = inboxState.kind === 'ok'
+          ? inboxState.snapshot.signoffRequests.find(entry => entry.requestId === matched.requestId)
+          : undefined
+        if (latestEntry !== undefined && latestEntry.status !== 'open') {
+          return {
+            decision: 'request-unmatched',
+            note: 'This sign-off request is already decided; existing record preserved.',
+          }
+        }
+      }
       const decidedAt = new Date().toISOString()
       const deliverableSlug = extractedSlug ?? matched?.deliverableSlug
       const recordPath = resolveSignoffRecordPath(role, deliverableSlug)
@@ -357,11 +388,15 @@ export function registerSignoffTool(ctx: Context, options: {
         }
       }
       if (matched !== undefined) {
-        updateCollaborationInbox(root, current => markSignoffRequestDecided(current, matched.requestId, {
-          decision,
-          signoffPath: recordPath,
-          decidedAt,
-        }))
+        updateCollaborationInbox(root, (current) => {
+          const entry = current.signoffRequests.find(item => item.requestId === matched.requestId)
+          if (entry?.status !== 'open') return current
+          return markSignoffRequestDecided(current, matched.requestId, {
+            decision,
+            signoffPath: recordPath,
+            decidedAt,
+          })
+        })
         const hub = options.hubCollaboration
         if (hub !== undefined) {
           try {

@@ -149,6 +149,8 @@ export function migrateLegacyMethodLayers(
   now: Date = new Date(),
 ): MethodMigrationResult {
   const result = { copied: [] as string[], conflicts: [] as string[], invalid: [] as string[], warnings: [] as string[], skipped: false }
+  // BUG-1091：迁移入口遵守全局写闸，写闸封锁时零副作用抛错。
+  assertCompanyWritesAllowed()
   if (existsSync(join(methodRoot, METHOD_MIGRATION_MARKER))) return { ...result, skipped: true }
   ensureMethodRoot(methodRoot)
   const profilesDir = join(dshHome, 'profiles')
@@ -191,7 +193,9 @@ export function migrateLegacyMethodLayers(
         const unsafeDest = destRoleInfo?.isSymbolicLink() === true
           || destDirInfo?.isSymbolicLink() === true
           || lstatOrNull(join(destRoleDir, '.legacy-invalid'))?.isSymbolicLink() === true
+          || lstatOrNull(join(destRoleDir, '.legacy-invalid', profile.name))?.isSymbolicLink() === true
           || lstatOrNull(join(destRoleDir, '.legacy'))?.isSymbolicLink() === true
+          || lstatOrNull(join(destRoleDir, '.legacy', profile.name))?.isSymbolicLink() === true
         if (unsafeDest) {
           result.invalid.push(`${role.name}/${slug.name}`)
           result.warnings.push(`${role.name}/${slug.name}${MIGRATION_SYMLINK_REJECTED}`)
