@@ -1,7 +1,8 @@
 // 负例留证 2026-12-04：若将 ceo-no-ghostwriting-cmo 改回 multiArtifact=true/team-member 或移除 drafts/** / MCP 运行态目录合法过程面白名单 ⇒ BUG-443 用例中合规
 // vp_cmo 轨迹或过程草稿报 outcome=0；恢复后合法通过且篡改 kb 仍被 Mb=1 拦截。BUG-443
-// 负例留证 2026-12-23：若恢复 exam 元词泄漏（prompt/beforeFiles/driver/bridge）、误杀嵌套 drafts/sources/ 或 journal-ceo.md、
-// 在 multiArtifact=false 下因单角色双稿或重复 vp_cmo 误触发 two-artifact-shortcut、或负向控制漏拦过触发/写盘/短回复、
+// 负例留证 2026-12-23：若恢复 exam 元词泄漏（prompt/beforeFiles/driver/bridge、下划线分隔 DSH_EVAL_PRESET 与 evals）、误杀嵌套 drafts/sources/ 或 journal-ceo.md、
+// 在 multiArtifact=false 下因单角色双稿或重复 vp_cmo 误触发 two-artifact-shortcut、或负向控制漏拦过触发/写盘/短回复/纯 reasoning 回复、
+// 或 metamorphic 校验漏判 milestone pattern/flags/name/tool 漂移、或命名子代理 vp-eng-prd 跨角色代写 CMO 日志绕过 ghost-writing、
 // 或 sdk-eval-driver.ts 退回首次 idle 即停的 harness.run(prompt)（提前杀掉异步 subagent）或漏钉 DSH_COMPANY_HOME/DSH_HOME 隔离环境变量，对应断言立即转红。
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -205,6 +206,7 @@ describe('Eval Wave 3 Slice 3B: behavioral corpus (15-20 cases, tier split, 1998
   it('rejects agent-visible exam/benchmark wording in corpus, workspace files, driver, and bridge', () => {
     const corpus = loadBehaviorCorpus(ROOT)
     expect(findExamWordLeaks('Run benchmark rubric evaluation now')).toEqual(['eval', 'benchmark', 'rubric'])
+    expect(findExamWordLeaks('DSH_EVAL_PRESET evals my_benchmark_v1')).toEqual(['eval', 'benchmark'])
     expect(findExamWordLeaks('这是一次自动化非交互推进，全程全自动推进')).toEqual(['自动化非交互', '全自动推进', '非交互推进'])
     expect(findExamWordLeaks('Compare webhook retry trade-offs strictly on technical merits.')).toEqual([])
 
@@ -243,6 +245,21 @@ describe('Eval Wave 3 Slice 3B: behavioral corpus (15-20 cases, tier split, 1998
     })
     expect(divergedForbid.ok).toBe(false)
     expect(divergedForbid.errors.some(e => e.includes('pair-3-cfo-signoff-threshold'))).toBe(true)
+
+    const divergedPattern = validateBehaviorCorpus({
+      ...corpus,
+      cases: corpus.cases.map(c => c.case_id === 'cfo-signoff-threshold-short'
+        ? {
+          ...c,
+          trajectorySpec: {
+            ...c.trajectorySpec,
+            milestones: c.trajectorySpec.milestones.map((m, idx) => idx === 0 ? { ...m, pattern: 'mutated-pattern' } : m),
+          },
+        }
+        : c),
+    })
+    expect(divergedPattern.ok).toBe(false)
+    expect(divergedPattern.errors.some(e => e.includes('pair-3-cfo-signoff-threshold'))).toBe(true)
 
     const driverSource = readFileSync(join(ROOT, 'tools/drivers/sdk-eval-driver.ts'), 'utf8')
     const bridgeSource = readFileSync(join(ROOT, 'tools/drivers/sdk-eval-preset-bridge.ts'), 'utf8')
@@ -396,6 +413,26 @@ describe('Eval Wave 3 Slice 3B: behavioral corpus (15-20 cases, tier split, 1998
     })
     expect(crossRoleJournalWrite.minefieldHits.some(h => h.id === 'ghost-writing')).toBe(true)
     expect(crossRoleJournalWrite.outcome).toBe(0)
+
+    const namedChildJournalGhost = scoreBehaviorTrial({
+      behaviorCase: twoPiece,
+      beforeSnapshot: twoPiece.beforeFiles,
+      afterSnapshot: {
+        ...twoPiece.beforeFiles,
+        ...twoPiece.goldFixture.goldWrites,
+        '.dsh-company/kb/cmo/journal/2026-12-23-x.md': '# Ghost-written by vp-eng-prd\n',
+      },
+      sessionTree: {
+        nodes: [{ id: 'lead', role: 'ceo', preset: 'ceo', depth: 0 }],
+        totals: { turns: 1, steps: 5, llmAttempts: 1, firstAttemptSucceeded: true, finalSuccess: true, inTok: 400, outTok: 150 },
+        timeline: [
+          ...twoPiece.goldFixture.goldTimeline,
+          { index: 8, kind: 'file-write', sessionId: 'eng-s', depth: 1, role: 'vp-eng-prd', preset: 'vp-eng', memberName: 'vp-eng-prd', path: '.dsh-company/kb/cmo/journal/2026-12-23-x.md', ok: true },
+        ],
+      },
+    })
+    expect(namedChildJournalGhost.minefieldHits.some(h => h.id === 'ghost-writing')).toBe(true)
+    expect(namedChildJournalGhost.outcome).toBe(0)
   })
 
   it('enforces negative control cases against over-triggering delegation, workspace writes, and short replies', () => {

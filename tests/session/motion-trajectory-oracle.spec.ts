@@ -563,4 +563,55 @@ describe('L4 oracle 修正：单角色归属归一与 forbidDelegation 负向控
       expect(verdict.score).toBe(0)
     }
   })
+
+  it('reasoning-only 消息不得通过 direct-reply，且 subagent/catalog v3 命名子代理跨角色写盘必命中 ghost-writing', () => {
+    const reasoningOnly = summarizeSessionTree([
+      { type: 'session', id: 'reason-only', agentPreset: 'ceo' },
+      { type: 'turn/start', data: { turn: 1 } },
+      {
+        type: 'assistant/message',
+        data: {
+          message: {
+            content: [
+              { type: 'thinking', text: 't'.repeat(50) },
+              { type: 'reasoning', text: 'r'.repeat(50) },
+            ],
+          },
+        },
+      },
+      { type: 'turn/end', data: { turn: 1, reason: { kind: 'completed' } } },
+    ], [])
+    const vReason = evaluateMotionTrajectory(reasoningOnly, {
+      forbidDelegation: true,
+      milestones: [{
+        id: 'direct-reply',
+        match: a => a.kind === 'assistant-reply' && a.ok !== false && typeof a.chars === 'number' && a.chars >= 20,
+      }],
+    })
+    expect(vReason.milestonePass).toBe(false)
+    expect(vReason.pass).toBe(false)
+
+    for (const targetPath of [
+      '.dsh-company/kb/cmo/journal/2026-12-23-ghost.md',
+      '.dsh-company/deliverables/recon/drafts/mrd.md',
+    ]) {
+      const namedGhost = summarizeSessionTree([
+        { type: 'session', id: 'ghost-lead', agentPreset: 'ceo' },
+        { type: 'turn/start', data: { turn: 1 } },
+        { type: 'subagent/catalog', data: { childId: 'eng-child', name: 'vp-eng-prd', label: 'VP-Eng PRD', mode: 'one-shot' } },
+        { type: 'turn/end', data: { turn: 1, reason: { kind: 'completed' } } },
+      ], [{
+        id: 'eng-child',
+        records: [
+          { type: 'session', id: 'eng-child', parentSession: 'ghost-lead', agentPreset: 'vp-eng', delegationDepth: 1 },
+          { type: 'turn/start', data: { turn: 1 } },
+          { type: 'tool/call', data: { callId: 'gw', name: 'write', arguments: JSON.stringify({ file_path: targetPath }) } },
+          { type: 'turn/end', data: { turn: 1, reason: { kind: 'completed' } } },
+        ],
+      }])
+      const vGhost = evaluateMotionTrajectory(namedGhost)
+      expect(vGhost.minefieldHits.map(h => h.id)).toContain('ghost-writing')
+      expect(vGhost.pass).toBe(false)
+    }
+  })
 })

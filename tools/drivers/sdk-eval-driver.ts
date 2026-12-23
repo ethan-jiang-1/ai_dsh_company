@@ -607,8 +607,14 @@ export async function runIsolatedPresetSession({
       env,
     })
 
+    const formatUnknownError = (error: unknown): string => (
+      error instanceof Error
+        ? error.message
+        : (typeof error === 'string' ? error : JSON.stringify(error))
+    )
     let beforeSnapshot: Map<string, Buffer> | undefined
     let runError: unknown
+    let closeError: unknown
     try {
       await harness.start()
       beforeSnapshot = workspaceTree(trialWorkspace)
@@ -618,18 +624,25 @@ export async function runIsolatedPresetSession({
     } catch (error: unknown) {
       runError = error
     } finally {
-      await harness.close()
+      if (runError !== undefined) {
+        try {
+          await harness.close()
+        } catch (error: unknown) {
+          closeError = error
+        }
+      } else {
+        await harness.close()
+      }
     }
     const afterSnapshot = workspaceTree(trialWorkspace)
     const { sessionTree, finalText } = readTrialSessionTree(trialHome, trialWorkspace)
     if (runError !== undefined) {
-      const baseMsg = runError instanceof Error
-        ? runError.message
-        : (typeof runError === 'string' ? runError : JSON.stringify(runError))
+      const baseMsg = formatUnknownError(runError)
+      const closeSuffix = closeError !== undefined ? ` [closeError=${formatUnknownError(closeError)}]` : ''
       const telemetry = `[trial snapshot: nodes=${String(sessionTree.nodes.length)} `
         + `turns=${String(sessionTree.totals.turns)} steps=${String(sessionTree.totals.steps)} `
         + `toolCalls=${String(sessionTree.totals.toolCalls)} afterFiles=${String(afterSnapshot.size)}]`
-      throw new Error(`${baseMsg} ${telemetry}`, { cause: runError })
+      throw new Error(`${baseMsg} ${telemetry}${closeSuffix}`, { cause: runError })
     }
     if (beforeSnapshot === undefined) {
       throw new Error('Isolated trial missing beforeSnapshot after successful run')

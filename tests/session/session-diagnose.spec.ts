@@ -485,18 +485,49 @@ describe('session-diagnose 纯逻辑（BUG-030 审批判读守卫）', () => {
     })
   })
 
-  it('非空 assistant/message 记录 assistant-reply 轨迹动作（含字数、不泄露原文），空正文不记录', () => {
+  it('非空 assistant/message 记录 assistant-reply 轨迹动作（含字数、不泄露原文、忽略 reasoning/thinking），空正文不记录', () => {
     const summary = summarize([
       { type: 'session', id: 'reply-1', agentPreset: 'ceo' },
       { type: 'assistant/message', time: 1000, data: { turn: 1, message: { content: [{ type: 'text', text: '   ' }] } } },
+      {
+        type: 'assistant/message',
+        time: 1005,
+        data: {
+          turn: 1,
+          message: {
+            content: [
+              { type: 'thinking', text: 'a'.repeat(50) },
+              { type: 'reasoning', text: 'b'.repeat(50) },
+            ],
+          },
+        },
+      },
+      {
+        type: 'assistant/message',
+        time: 1008,
+        data: {
+          turn: 1,
+          message: {
+            content: [
+              { type: 'reasoning', text: 'r'.repeat(100) },
+              { type: 'text', text: 'short' },
+            ],
+          },
+        },
+      },
       { type: 'assistant/message', time: 1010, data: { turn: 1, message: { content: [{ type: 'text', text: 'secret decoy spawn_teammate' }] } } },
     ])
-    expect(summary.trajectory.actions).toHaveLength(1)
+    expect(summary.trajectory.actions).toHaveLength(2)
     expect(summary.trajectory.actions[0]).toMatchObject({
+      kind: 'assistant-reply',
+      chars: 'short'.length,
+      ok: true,
+    })
+    expect(summary.trajectory.actions[1]).toMatchObject({
       kind: 'assistant-reply',
       chars: 'secret decoy spawn_teammate'.length,
       ok: true,
     })
-    expect(JSON.stringify(summary.trajectory.actions[0])).not.toContain('spawn_teammate')
+    expect(JSON.stringify(summary.trajectory.actions)).not.toContain('spawn_teammate')
   })
 })

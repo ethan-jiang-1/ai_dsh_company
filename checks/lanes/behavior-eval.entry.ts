@@ -112,6 +112,11 @@ if (opts.mock) {
       mockBaseUrl: mockServer.baseUrl,
       wallMs: opts.wall * 1000,
     }))
+    if (noopLive.totalTokens <= 0 || noopLive.turns < 1) {
+      throw new Error(
+        `sdk-noop transport/turn failure: expected tokens>0 & turns>=1, got tokens=${String(noopLive.totalTokens)}, turns=${String(noopLive.turns)}`,
+      )
+    }
     assertOraclePreflight({
       context: 'sdk-live-noop',
       noopOutcome: { pass: noopLive.strictPass, reason: `Rc=${String(noopLive.Rc)}` },

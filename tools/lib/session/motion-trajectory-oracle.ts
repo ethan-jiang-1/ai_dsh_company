@@ -250,14 +250,20 @@ function parseCompanyArtifact(rawPath: unknown): ParsedArtifact | null {
   return { kind: 'draft-other', slug, file, owners: null, isDeliverable: true }
 }
 
-/** 解析动作所属执行者角色（teammate 取 `memberName`；命名子代理 `label` 是自由文本描述，取 `preset` 后再兜底 `role`）。 */
+/** 解析动作所属执行者角色（优先返回 `KNOWN_ACTOR_SET` 内的规范角色：兼容 teammate `memberName` 与 DSH `subagent/catalog` v3 命名子代理 `vp-eng-prd` → `preset`）。 */
 function actorRoleOf(action: TrajectoryAction): string {
   if (action.depth === 0) {
     const leadRole = normalizeRoleToken(action.preset)
     if (leadRole !== '' && leadRole !== 'lead') return leadRole
     return normalizeRoleToken(action.role)
   }
-  return normalizeRoleToken(action.memberName) || normalizeRoleToken(action.preset) || normalizeRoleToken(action.role)
+  const memberRole = normalizeRoleToken(action.memberName)
+  if (KNOWN_ACTOR_SET.has(memberRole)) return memberRole
+  const presetRole = normalizeRoleToken(action.preset)
+  if (KNOWN_ACTOR_SET.has(presetRole)) return presetRole
+  const role = normalizeRoleToken(action.role)
+  if (KNOWN_ACTOR_SET.has(role)) return role
+  return memberRole || presetRole || role
 }
 
 function matchesControlledPath(rawPath: unknown, patterns: readonly ControlledPathPattern[]): boolean {

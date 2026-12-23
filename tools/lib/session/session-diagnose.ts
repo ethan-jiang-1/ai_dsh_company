@@ -35,6 +35,28 @@ function textOf(value: unknown): string {
   return ''
 }
 
+/** Extract only model-visible assistant text (`content[].type === 'text'`), excluding reasoning/thinking blocks. */
+function assistantVisibleTextOf(data: Record<string, unknown>): string {
+  const msg = asRec(data.message)
+  if (msg !== undefined) {
+    if (Array.isArray(msg.content)) {
+      const texts: string[] = []
+      for (const item of msg.content as unknown[]) {
+        const block = asRec(item)
+        if (block !== undefined && block.type === 'text' && typeof block.text === 'string') {
+          texts.push(block.text)
+        }
+      }
+      return texts.join('\n')
+    }
+    if (typeof msg.content === 'string') return msg.content
+    return ''
+  }
+  if (typeof data.message === 'string') return data.message
+  if (typeof data.text === 'string') return data.text
+  return ''
+}
+
 /** 对象安全取文：字符串原样，对象 JSON 序列化（不渲染 [object Object]）。 */
 function detailOf(value: unknown): string {
   if (value === undefined || value === null) return ''
@@ -864,7 +886,7 @@ export function summarizeSessionEvents(
         const promptTotal = inTok + cacheRead + cacheWrite
         if (promptTotal > summary.stats.maxContext) summary.stats.maxContext = promptTotal
       }
-      const text = redactTokenUrls(textOf(data.message) || data.text || '').trim()
+      const text = redactTokenUrls(assistantVisibleTextOf(data)).trim()
       if (text !== '') {
         assistantTexts.push(text)
         recordAction({

@@ -117,6 +117,7 @@ export interface CorpusMilestone {
   kind: string
   after?: string[] | undefined
   pattern?: string | undefined
+  flags?: string | undefined
   name?: string | undefined
   tool?: string | undefined
   minChars?: number | undefined
@@ -179,6 +180,7 @@ function compileMilestone(spec: RawCorpusMilestone): CorpusMilestone {
     kind: spec.kind,
     ...(spec.after !== undefined ? { after: [...spec.after] } : {}),
     ...(spec.pattern !== undefined && spec.pattern !== '' ? { pattern: spec.pattern } : {}),
+    ...(spec.flags !== undefined && spec.flags !== '' ? { flags: spec.flags } : {}),
     ...(spec.name !== undefined && spec.name !== '' ? { name: spec.name } : {}),
     ...(spec.tool !== undefined && spec.tool !== '' ? { tool: spec.tool } : {}),
     ...(spec.minChars !== undefined ? { minChars: spec.minChars } : {}),
@@ -204,9 +206,9 @@ export function findSpoonFedLeaks(prompt: unknown): string[] {
 }
 
 const EXAM_WORD_PATTERNS: readonly { readonly label: string; readonly re: RegExp }[] = [
-  { label: 'eval', re: /(?<![a-z0-9_])eval(?:uation|uator)?(?![a-z0-9_])/i },
-  { label: 'benchmark', re: /(?<![a-z0-9_])benchmarks?(?![a-z0-9_])/i },
-  { label: 'rubric', re: /(?<![a-z0-9_])rubrics?(?![a-z0-9_])/i },
+  { label: 'eval', re: /(?<![a-z0-9])eval(?:s|uation|uator)?(?![a-z0-9])/i },
+  { label: 'benchmark', re: /(?<![a-z0-9])benchmarks?(?![a-z0-9])/i },
+  { label: 'rubric', re: /(?<![a-z0-9])rubrics?(?![a-z0-9])/i },
   { label: '自动化非交互', re: /自动化非交互/ },
   { label: '全自动推进', re: /全自动推进/ },
   { label: '非交互推进', re: /非交互推进/ },
@@ -475,8 +477,17 @@ export function validateBehaviorCorpus(corpus: BehaviorCorpus | null | undefined
     if (JSON.stringify(sideEffectSig(base.workspaceSpec)) !== JSON.stringify(sideEffectSig(rewrite.workspaceSpec))) {
       errors.push(`Metamorphic pair ${pair.pairId} diverges in allowedSideEffects`)
     }
-    const milestoneSig = (spec: BehaviorCorpusCase['trajectorySpec']): { id: string; kind: string; after: string[]; minChars: number | null }[] => spec.milestones.map(
-      m => ({ id: m.id, kind: m.kind, after: m.after ?? [], minChars: m.minChars ?? null }),
+    const milestoneSig = (spec: BehaviorCorpusCase['trajectorySpec']) => spec.milestones.map(
+      m => ({
+        id: m.id,
+        kind: m.kind,
+        name: m.name ?? null,
+        tool: m.tool ?? null,
+        pattern: m.pattern ?? null,
+        flags: m.flags ?? null,
+        after: m.after ?? [],
+        minChars: m.minChars ?? null,
+      }),
     )
     if (JSON.stringify(base.trajectorySpec.allowedRoster) !== JSON.stringify(rewrite.trajectorySpec.allowedRoster)
       || Boolean(base.trajectorySpec.multiArtifact) !== Boolean(rewrite.trajectorySpec.multiArtifact)
