@@ -7,8 +7,8 @@
 
 | 指标 | 数量 |
 |---|---|
-| 已修卡 | 1116 |
-| 有具名守卫 | 1011 |
+| 已修卡 | 1119 |
+| 有具名守卫 | 1014 |
 | 无具名守卫 | 105 |
 | 覆盖率 | 90.6% |
 
@@ -20,7 +20,7 @@
 | tests/client/ux/company-hq.spec.ts | 40 | 308、348、384、385、390、393、398、399、403、409、410、415、446、449、453、454、482、484、533、534、540、547、565、566、567、594、595、600、601、607、619、622、628、776、812、828、829、864、1047、1048 |
 | tests/client/ui/client-css.spec.ts | 28 | 386、387、398、402、403、411、412、419、440、441、487、488、516、545、551、559、560、561、587、588、590、591、611、613、614、615、632、644 |
 | tests/host/delegation/compliance-guards.spec.ts | 26 | 467、476、520、523、527、529、536、674、675、680、681、688、699、700、701、802、825、826、851、937、978、979、1008、1009、1010、1064 |
-| tests/host/cultivation/cultivation-command.spec.ts | 24 | 117、139、316、326、349、351、405、480、481、497、542、629、647、648、649、650、657、658、659、662、663、676、686、826 |
+| tests/host/cultivation/cultivation-command.spec.ts | 25 | 117、139、316、326、349、351、405、480、481、497、542、629、647、648、649、650、657、658、659、662、663、676、686、826、1162 |
 | tests/host/ledger/catalog.spec.ts | 24 | 138、231、232、238、239、259、260、275、276、357、362、383、530、651、654、687、704、707、801、887、897、941、996、1037 |
 | tests/client/tabs/attention-tab.spec.ts | 21 | 292、305、317、318、319、320、323、327、328、330、388、390、438、473、535、540、563、624、922、931、946 |
 | tests/lib/docs/prd-check.spec.ts | 21 | 152、153、157、162、164、165、166、168、172、173、176、338、420、495、506、901、902、1042、1066、1152、1155 |
@@ -107,6 +107,7 @@
 | tests/repo/budget/asset-lanes.spec.ts | 5 | 186、192、200、831、867 |
 | tests/repo/security/tracked-secrets.spec.ts | 5 | 013、816、848、874、1002 |
 | tests/tools/deliverables-audit.spec.ts | 5 | 008、019、028、286、422 |
+| tests/tools/quality-loop.spec.ts | 5 | 056、059、682、705、1163 |
 | tests/checks/pre-push-surfaces.test.ts | 4 | 199、201、406、407 |
 | tests/client/contract/catalog-contract.spec.ts | 4 | 324、568、986、1044 |
 | tests/client/cultivation/cultivation-context-picker.spec.ts | 4 | 366、396、400、1101 |
@@ -123,15 +124,16 @@
 | tests/host/run-bundle/runtime-guard.spec.ts | 4 | 477、529、854、1027 |
 | tests/host/run-bundle/write-gate.spec.ts | 4 | 144、149、405、1088 |
 | tests/host/workspace/workspace-doors.spec.ts | 4 | 369、462、475、1022 |
+| tests/lib/accounting/ledger.spec.ts | 4 | 204、311、356、1164 |
 | tests/lib/accounting/signoff.spec.ts | 4 | 367、626、998、1004 |
 | tests/lib/cultivation/cultivation-record-time.spec.ts | 4 | 300、302、335、955 |
+| tests/lib/docs/yaml-scalar.spec.ts | 4 | 368、1041、1074、1162 |
 | tests/lib/shared/text-and-status.spec.ts | 4 | 361、390、1040、1075 |
 | tests/presets/network-channel.spec.ts | 4 | 425、426、427、428 |
 | tests/repo/release/docs-only.spec.ts | 4 | 280、281、282、866 |
 | tests/session/session-diagnose.spec.ts | 4 | 030、352、423、1150 |
 | tests/tools/browser-audit.spec.ts | 4 | 631、638、655、666 |
 | tests/tools/meta-shape-parity.spec.ts | 4 | 371、1140、1142、1159 |
-| tests/tools/quality-loop.spec.ts | 4 | 056、059、682、705 |
 | tests/tools/team.spec.ts | 4 | 830、865、877、1128 |
 | tests/client/company-client-composition.spec.ts | 3 | 341、544、844 |
 | tests/client/company-client-lifecycle-and-surface.spec.ts | 3 | 610、612、1105 |
@@ -153,9 +155,7 @@
 | tests/host/delegation/workflow-runs.spec.ts | 3 | 126、983、1021 |
 | tests/host/startup/startup-prompt.spec.ts | 3 | 119、470、532 |
 | tests/host/startup/startup-watch.spec.ts | 3 | 532、912、1086 |
-| tests/lib/accounting/ledger.spec.ts | 3 | 204、311、356 |
 | tests/lib/docs/delivery-check.spec.ts | 3 | 914、915、1035 |
-| tests/lib/docs/yaml-scalar.spec.ts | 3 | 368、1041、1074 |
 | tests/presets/delegation-model.spec.ts | 3 | 047、049、051 |
 | tests/repo/structure/built-path-literals.spec.ts | 3 | 185、197、198 |
 | tests/tools/converge-rules.spec.ts | 3 | 014、016、020 |
@@ -1407,6 +1407,9 @@
 | 1157 | 2026-12-24 | tests/lib/shared/path-sanitize.spec.ts |
 | 1158 | 2026-12-24 | tests/host/contract/tool-output-sanitizer.spec.ts |
 | 1159 | 2026-12-24 | tests/host/ledger/presented-domain.spec.ts；tests/tools/meta-shape-parity.spec.ts |
+| 1162 | 2026-12-24 | tests/host/cultivation/cultivation-command.spec.ts；tests/lib/docs/yaml-scalar.spec.ts |
+| 1163 | 2026-12-24 | tests/tools/quality-loop.spec.ts |
+| 1164 | 2026-12-24 | tests/lib/accounting/ledger.spec.ts |
 | 1166 | 2026-12-24 | tests/tools/verifier-calibration.spec.ts |
 | 1167 | 2026-12-24 | tests/tools/verifier-calibration.spec.ts |
 | 1168 | 2026-12-24 | tests/tools/verifier-calibration.spec.ts |

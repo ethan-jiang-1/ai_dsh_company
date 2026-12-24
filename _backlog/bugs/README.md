@@ -19,12 +19,9 @@
 | [BUG-1156-canonicaljson-deep-nesting-stack-overflow-drops-tool-result](BUG-1156-canonicaljson-deep-nesting-stack-overflow-drops-tool-result.md) | P1 | 调查中 | no-progress-gate 的 canonicalJson 深嵌套栈溢出 → … |
 | [BUG-1160-for-each-agent-pendingreconcile-dead-code-in-reconcile-path](BUG-1160-for-each-agent-pendingreconcile-dead-code-in-reconcile-path.md) | P1 | 调查中 | for-each-agent 的 pendingReconcile 兜底在 reco… |
 | [BUG-1161-rotating-log-backupsafe-disables-rotation-unbounded-growth](BUG-1161-rotating-log-backupsafe-disables-rotation-unbounded-growth.md) | P1 | 调查中 | rotating-log 的 backupSafe 把「<log>.1 是软链」从安… |
-| [BUG-1162-cultivation-reject-reason-yaml-truncation-and-field-loss](BUG-1162-cultivation-reject-reason-yaml-truncation-and-field-loss.md) | P1 | 调查中 | /cultivation reject 的理由未经 YAML 标量校验写入 fron… |
-| [BUG-1163-verdict-preamble-not-covered-by-body-sha256](BUG-1163-verdict-preamble-not-covered-by-body-sha256.md) | P1 | 调查中 | 裁决头行之前的内容不计入 body-sha256 → 完整性缺口 |
-| [BUG-1164-parsemotionledger-silently-drops-all-dash-data-rows](BUG-1164-parsemotionledger-silently-drops-all-dash-data-rows.md) | P1 | 调查中 | parseMotionLedger 把「全 - 单元格的数据行」当分隔行静默丢弃，不… |
 | [BUG-1165-cultivation-actions-throw-at-unprotected-ui-call-sites](BUG-1165-cultivation-actions-throw-at-unprotected-ui-call-sites.md) | P1 | 调查中 | cultivation-actions 把拒绝实现成 throw，4 处 UI 调用… |
 
-> 第八轮（2026-12-24，48 张 `BUG-1133..1180`：6 P0 + 42 P1；已修归档 35/48，剩余活跃 13）：见 [bug-hunt-round8](../research/bug-hunt-round8/README.md) 与 [分批修复计划](../research/bug-hunt-round8/2026-12-24-round8-fix-plan.md)。
+> 第八轮（2026-12-24，48 张 `BUG-1133..1180`：6 P0 + 42 P1；已修归档 38/48，剩余活跃 10）：见 [bug-hunt-round8](../research/bug-hunt-round8/README.md) 与 [分批修复计划](../research/bug-hunt-round8/2026-12-24-round8-fix-plan.md)。
 > 第七轮（2026-12-23，70 张 `BUG-1063..1132`：12 P0 + 58 P1，已修归档）：见 [bug-hunt-round7](../_archive/research/bug-hunt-round7/README.md) 与 [计划与聚类](../_archive/research/bug-hunt-round7/2026-12-23-round7-bug-hunt-plan.md)。
 > 第六轮（2026-12-23，64/64 已修归档）：见 [bug-hunt-round6](../_archive/research/bug-hunt-round6/README.md)；历史见 [`_archive/fixed_bugs/`](../_archive/fixed_bugs/README.md) / [`_archive/suspended_bugs/`](../_archive/suspended_bugs/README.md) / `pnpm backlog:history -- BUG-NNN+`。
 
