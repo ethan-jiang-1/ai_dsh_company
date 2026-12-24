@@ -11,6 +11,7 @@ const defaultMaxWorkers = Number.isInteger(envMaxWorkers) && envMaxWorkers > 0
 export default defineConfig({
   test: {
     allowOnly: false,
+    retry: 0,
     include: ['tests/checks/**/*.test.ts'],
     setupFiles: ['./tests/support/test-proxy-env.ts'],
     pool: 'forks',

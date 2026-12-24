@@ -87,7 +87,13 @@ jobs:
         run: |
           set -o pipefail
           pnpm verify
-          pnpm test:checks
+          mkdir -p runtime/reports/test
+          rm -f runtime/reports/test/checks-vitest.json
+          checks_status=0
+          pnpm exec vitest run --config vitest.checks.config.ts --reporter=default --reporter=json --outputFile.json=runtime/reports/test/checks-vitest.json || checks_status=$?
+          pnpm exec tsx checks/audit/flake-audit.ts --summarize runtime/reports/test/checks-vitest.json --top 5 --summary-file "$GITHUB_STEP_SUMMARY" || true
+          if [ "$checks_status" -ne 0 ]; then exit "$checks_status"; fi
+          rm -f runtime/reports/test/checks-vitest.json
           npx vitest run tests/repo/docs tests/repo/budget/bug-coverage.spec.ts tests/repo/budget/test-census.spec.ts tests/repo/release/setup-invocation.spec.ts tests/repo/release/uninstall-parity.spec.ts tests/repo/structure/runtime-layout.spec.ts tests/repo/structure/prune-policy.spec.ts tests/tools/agent-note-edges.spec.ts tests/tools/agent-note-tree.spec.ts tests/tools/backlog-liveness.spec.ts tests/tools/bug-coverage-fixed-bugs.spec.ts tests/tools/note-archive.spec.ts tests/tools/notes-audit.spec.ts
       - name: Initialize dev company bundle
         if: steps.surface.outputs.docs_only != 'true'
@@ -131,7 +137,13 @@ jobs:
         run: |
           set -o pipefail
           pnpm verify
-          pnpm test:checks
+          mkdir -p runtime/reports/test
+          rm -f runtime/reports/test/checks-vitest.json
+          checks_status=0
+          pnpm exec vitest run --config vitest.checks.config.ts --reporter=default --reporter=json --outputFile.json=runtime/reports/test/checks-vitest.json || checks_status=$?
+          pnpm exec tsx checks/audit/flake-audit.ts --summarize runtime/reports/test/checks-vitest.json --top 5 --summary-file "$GITHUB_STEP_SUMMARY" || true
+          if [ "$checks_status" -ne 0 ]; then exit "$checks_status"; fi
+          rm -f runtime/reports/test/checks-vitest.json
           pnpm typecheck
           pnpm lint
           pnpm dup

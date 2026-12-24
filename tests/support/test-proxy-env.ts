@@ -28,3 +28,8 @@ export function clearAmbientProxyEnv(env: NodeJS.ProcessEnv): string[] {
 }
 
 clearAmbientProxyEnv(process.env)
+
+// Pin UTC (matching GitHub Actions macos-latest) and scrub ambient DSH_COMPANY_HOME
+// so shell exports from tools/dev/env.sh cannot leak into keyless Vitest workers.
+process.env.TZ = 'UTC'
+Reflect.deleteProperty(process.env, 'DSH_COMPANY_HOME')

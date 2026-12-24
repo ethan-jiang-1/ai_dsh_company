@@ -14,8 +14,8 @@
 // 判据纯逻辑 = checks/lib/coverage-baseline.ts（有 spec），本文件只做跑/读/写。
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { cpus } from 'node:os'
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { cpus, tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { dirname, join, resolve } from 'node:path'
 import { exitOnHelp, exitOnUnknownFlags } from '../../tools/drivers/cli-args.ts'
@@ -30,6 +30,7 @@ import {
   type CoverageCacheMeta,
   type CoverageRename,
 } from '../lib/coverage-baseline.ts'
+import { formatSlowestSummary, slowestVitestFiles } from '../lib/flake-report.ts'
 
 type RawSummary = Record<string, { statements?: { pct?: number }; branches?: { pct?: number } }>
 
@@ -132,6 +133,11 @@ if (!has('--summary') && !has('--from-existing')) {
     // 开跑前先作废旧缓存元数据（盲审 B1）：防止脏树或失败运行覆写 coverage-summary.json 后，
     // 清理工作树回来误命中旧 cache-meta.json 导致假绿。
     rmSync(cacheMetaPath, { force: true })
+    const failureReportDir = join(root, 'runtime/reports/test')
+    const failureReportPath = join(failureReportDir, 'coverage-ratchet-vitest.json')
+    rmSync(failureReportPath, { force: true })
+    const jsonTmpDir = mkdtempSync(join(tmpdir(), 'dsh-coverage-report-'))
+    const jsonReportPath = join(jsonTmpDir, 'vitest-report.json')
     console.log(`coverage-ratchet: 运行全量覆盖率（maxWorkers=${String(maxWorkers)}）`)
     /**
      * 跑一次全量覆盖率。
@@ -143,6 +149,9 @@ if (!has('--summary') && !has('--from-existing')) {
       [
         '-s', 'exec', 'vitest', 'run',
         `--maxWorkers=${String(workers)}`,
+        '--reporter=default',
+        '--reporter=json',
+        `--outputFile.json=${jsonReportPath}`,
         '--coverage',
         '--coverage.reporter=json-summary',
         '--coverage.reporter=json',
@@ -151,6 +160,31 @@ if (!has('--summary') && !has('--from-existing')) {
       { cwd: root, stdio: 'inherit' },
     ).status
     const status = runCoverage(maxWorkers)
+    try {
+      if (existsSync(jsonReportPath)) {
+        try {
+          const parsedReport: unknown = JSON.parse(readFileSync(jsonReportPath, 'utf8'))
+          const slowestLine = formatSlowestSummary(
+            slowestVitestFiles(parsedReport, root, 5),
+            'coverage-ratchet: slowest files',
+          )
+          console.log(slowestLine)
+          const stepSummary = process.env.GITHUB_STEP_SUMMARY
+          if (stepSummary !== undefined && stepSummary !== '') {
+            appendFileSync(stepSummary, `- ${slowestLine}\n`, 'utf8')
+          }
+          if (status !== 0) {
+            mkdirSync(failureReportDir, { recursive: true })
+            writeFileSync(failureReportPath, `${JSON.stringify(parsedReport, null, 2)}\n`, 'utf8')
+            console.error('coverage-ratchet: failure report saved: runtime/reports/test/coverage-ratchet-vitest.json')
+          }
+        } catch {
+          /* ignore corrupt json report; exit code still driven by status */
+        }
+      }
+    } finally {
+      rmSync(jsonTmpDir, { recursive: true, force: true })
+    }
     if (status !== 0) {
       console.error('coverage-ratchet: 覆盖率运行本身失败（测试红/构建问题）——先修测试，棘轮不判。')
       process.exit(1)

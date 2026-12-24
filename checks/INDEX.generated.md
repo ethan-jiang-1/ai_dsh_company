@@ -18,14 +18,14 @@
 [replay.e2e](lanes/replay.e2e.ts) · [snapshot-motion.e2e](lanes/snapshot-motion.e2e.ts)
 [ui-scene.entry](lanes/ui-scene.entry.ts) · [workflow-contract.e2e](lanes/workflow-contract.e2e.ts)
 
-## 盘面审计（checks/audit/，12）
+## 盘面审计（checks/audit/，13）
 
 [authorship-audit](audit/authorship-audit.ts) · [company-static-audit](audit/company-static-audit.ts)
 [coverage-ratchet](audit/coverage-ratchet.ts) · [deliverables-check](audit/deliverables-check.ts)
-[escape-rate-audit](audit/escape-rate-audit.ts) · [journal-audit](audit/journal-audit.ts)
-[oxlint-check](audit/oxlint-check.ts) · [quality-loop-audit](audit/quality-loop-audit.ts)
-[refactor-drift-audit](audit/refactor-drift-audit.ts) · [surface-matrix-audit](audit/surface-matrix-audit.ts)
-[tool-usage-audit](audit/tool-usage-audit.ts)
+[escape-rate-audit](audit/escape-rate-audit.ts) · [flake-audit](audit/flake-audit.ts)
+[journal-audit](audit/journal-audit.ts) · [oxlint-check](audit/oxlint-check.ts)
+[quality-loop-audit](audit/quality-loop-audit.ts) · [refactor-drift-audit](audit/refactor-drift-audit.ts)
+[surface-matrix-audit](audit/surface-matrix-audit.ts) · [tool-usage-audit](audit/tool-usage-audit.ts)
 [verifier-calibration-audit](audit/verifier-calibration-audit.ts)
 
 ## 窄机制与视觉探针（probes/，6 = 6 probes）

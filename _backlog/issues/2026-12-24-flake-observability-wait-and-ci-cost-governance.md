@@ -79,8 +79,8 @@ opened: 2026-12-24
 
 | 片 | 状态 | 范围 | 证据 |
 |---|---|---|---|
-| S1 CI 缓存与现场上传 | 已完成（待远端 v3 二次命中实测） | `vendor-full-v3` 定深修复 + 闭环守卫 + 非静默回退 + 4 工作流 `if: failure()` artifact | 干净检出离线仿真 `DSH_SETUP_ROOT` `setup.ts --check`：**30 缺失 (exit=1) → 0 缺失 (exit=0, 473 包 / 3188 项产物)**；负控删二级 IM 路径即红（命中 `vendor/dsh/vendor/im/*/lib` 漏网目标 `core` 的 `index.js`）；`verify --no-cache`、`typecheck`、`lint`、`dup`、7 份 spec 40/40 全绿（远端 v3 冷存已随 S1 commit 推送，S2 推后再取二次命中读数） |
-| S2 观测仪表与 `--repeat` | 待推进 | `checks/lib/<flake-report>.ts` + `checks/audit/<flake-audit>.ts` + CI/棘轮接线 + `retry: 0` 守卫 + 环境卫生 | — |
+| S1 CI 缓存与现场上传 | 已完成（待远端 v3 二次命中实测） | `vendor-full-v3` 定深修复 + 闭环守卫 + 非静默回退 + 4 工作流 `if: failure()` artifact | 干净检出离线仿真 `DSH_SETUP_ROOT` `setup.ts --check`：**30 缺失 (exit=1) → 0 缺失 (exit=0, 473 包 / 3188 项产物)**；负控删二级 IM 路径即红（命中 `vendor/dsh/vendor/im/*/lib` 漏网目标 `core` 的 `index.js`）；`verify --no-cache`、`typecheck`、`lint`、`dup`、7 份 spec 40/40 全绿；远端 CI `ci` run `51511590635`（19m45s）与 `docker-smoke` run `51511590572`（9m35s）均 `completed/success` 且冷存 `vendor-full-v3`（S2 推后再取二次命中读数） |
+| S2 观测仪表与 `--repeat` | 已完成 | [flake-report.ts](../../checks/lib/flake-report.ts) + [flake-audit.ts](../../checks/audit/flake-audit.ts) + CI/棘轮接线 + `retry: 0` 守卫 + 环境卫生 | `tests/checks/flake-audit.test.ts` 实跑 Vitest 子进程 `--repeat 3` 验证 pass / always-failed / flaky 三类夹具输出 `first-attempt`/`pass^k`/`flaky`/`always-failed`、绝不洗绿、成功清旧失败 JSON、失败落盘 `runtime/reports/test/`；`skip-budget.spec.ts` 注入 `retry: 2` 负控红→绿；全量 450 spec 实跑 `flake-audit --top 10` 输出 Top-10 慢文件；`TZ=UTC` + 清除外层 `DSH_COMPANY_HOME` 落地 |
 | S3 活体 flake 与等待簇 | 待推进 | `hub-duty`/`hub-docs` 止血 + 同簇 Host 轮询 + 脆弱 Client/子进程/`company-entry` 退出静默 | — |
 | S4 预算复测与 CI 收账 | 待推进 | 3× 暖机 `pnpm test`/`test:checks` 中位数 + `VITEST_FULL_FALLBACK_*` + `fresh-clone` 双跑与拆 job 裁决 | — |
 | S5 文档/Note/盲审收口 | 待推进 | 合同与索引同步 + implemented Note + 独立盲审 blocker=0 + 归档 | — |
@@ -88,7 +88,7 @@ opened: 2026-12-24
 ## 事实与读者
 
 - 事实（新增/修改）：CI vendor 缓存路径覆盖闭环、四工作流失败 artifact 落点、`flake-audit` 只读报告格式、时间预算基线与 quarantine 负向边界。
-- 唯一入口：[vendor-artifacts.ts](../../tools/lib/release/vendor-artifacts.ts)、`checks/lib/<flake-report>.ts`、[testing.md](../../docs/testing.md)。
+- 唯一入口：[vendor-artifacts.ts](../../tools/lib/release/vendor-artifacts.ts)、[flake-report.ts](../../checks/lib/flake-report.ts)、[testing.md](../../docs/testing.md)。
 - 读载体 / 写载体：`.github/workflows/*.yml` / `runtime/reports/`、`runtime/harness-home/diagnosis/`。
 - 环境坏法：根/叶（`vendor/dsh` 新增目录层级漏缓存）、生命周期（子进程未静默退出致 `ENOTEMPTY`）、来源（外层 shell 环境变量与本机/CI 时区差异）。
 
@@ -116,13 +116,20 @@ opened: 2026-12-24
 
 ## 落地证据
 
-（S1 已落地并实跑通过；S2–S5 按序推进回填。）
+（S1–S2 已落地并实跑通过；S3–S5 按序推进回填。）
 
 - **S1 已改系统面**：`.github/workflows/{ci,fresh-clone,drift-eval,docker-smoke}.yml`、[vendor-artifacts.ts](../../tools/lib/release/vendor-artifacts.ts)（新增 `isGeneratedVendorArtifactPath` / `collectVendorBuildArtifactTargets` / `cacheGlobToRegExp` / `findUncoveredVendorCacheTargets`）、[vendor-artifacts.spec.ts](../../tests/tools/vendor-artifacts.spec.ts)、[ci-cache-hygiene.spec.ts](../../tests/repo/release/ci-cache-hygiene.spec.ts)。
 - **S1 实跑证据**：
   - 干净检出离线仿真（symlink 全量 tracked `vendor/dsh` + 按 `v2`/`v3` 规则挂载产物）：`v2` `exit=1`（`setup: 缺 30 项 vendor 工作区产物（已扫 473 包）`，首项 `adapter-lark`/`adapter-qq`/`adapter-telegram`/`core`）→ `v3` `exit=0`（`setup: 产物齐全（vendor 全工作区 473 包 / 3188 项产物 + CLI / web / pack）`）；
-  - `pnpm verify --no-cache`（`ALL PASS`，58 门）、`pnpm typecheck`、`pnpm lint`（0 violations）、`pnpm dup`（0 clones）、`pnpm exec vitest run tests/tools/vendor-artifacts.spec.ts tests/repo/release/ci-cache-hygiene.spec.ts tests/tools/docker-verify.spec.ts tests/repo/structure/runtime-layout.spec.ts tests/repo/release/setup-invocation.spec.ts tests/repo/ci-en-lane-coverage.spec.ts tests/repo/structure/layering.spec.ts`（7 文件 40/40 PASS，3.22s）。
-- **其余待改系统面（S2–S5）**：`checks/lib/<flake-report>.ts`、`checks/audit/<flake-audit>.ts`、[coverage-ratchet.ts](../../checks/audit/coverage-ratchet.ts)、[skip-budget.spec.ts](../../tests/repo/budget/skip-budget.spec.ts)、S3 热点测试与 [company-entry.entry.ts](../../checks/lanes/company-entry.entry.ts)、[testing.md](../../docs/testing.md)、[runtime.md](../../docs/contracts/runtime.md)、[commands.md](../../docs/reference/commands.md)、[checks/README.md](../../checks/README.md)、[INDEX.generated.md](../../checks/INDEX.generated.md)。
+  - `pnpm verify --no-cache`（`ALL PASS`，58 门）、`pnpm typecheck`、`pnpm lint`（0 violations）、`pnpm dup`（0 clones）、7 份相关 spec 40/40 PASS（3.22s）；
+  - 远端 CI：`ci` run `51511590635`（`completed/success`，19m45s，冷存 `vendor-full-v3`）与 `docker-smoke` run `51511590572`（`completed/success`，9m35s）。
+- **S2 已改系统面**：[flake-report.ts](../../checks/lib/flake-report.ts)、[flake-audit.ts](../../checks/audit/flake-audit.ts)、[coverage-ratchet.ts](../../checks/audit/coverage-ratchet.ts)、`.github/workflows/ci.yml`、`.github/workflows/fresh-clone.yml`、[prune-runtime.ts](../../tools/repo/prune-runtime.ts)（登记 `runtime/reports/test`）、[vitest.config.ts](../../vitest.config.ts)、[vitest.checks.config.ts](../../vitest.checks.config.ts)、[skip-budget.spec.ts](../../tests/repo/budget/skip-budget.spec.ts)、[test-proxy-env.ts](../../tests/support/test-proxy-env.ts)（固定 `TZ=UTC` 并清外层 `DSH_COMPANY_HOME`）、[flake-report.spec.ts](../../tests/tools/flake-report.spec.ts)、[flake-audit.test.ts](../../tests/checks/flake-audit.test.ts)、[INDEX.generated.md](../../checks/INDEX.generated.md)。
+- **S2 实跑证据**：
+  - `tests/checks/flake-audit.test.ts`（2/2 PASS，13.86s）：真实 Vitest 子进程 `--repeat 3` 验证 pass / always-failed / flaky 三类夹具输出 `first-attempt`/`pass^k`/`flaky`/`always-failed`、任一轮失败退出码非零、成功清旧失败 JSON、失败落盘可读 JSON；
+  - `skip-budget.spec.ts` 负控：临时注入 `retry: 2` 后 `exit=1`，还原 `retry: 0` 后恢复 `exit=0`；
+  - 全量 450 spec dogfood（`flake-audit --top 10`，114.92s）：捕获并修复 `coverage-ratchet-retry.spec.ts` 对 `const status = runCoverage(maxWorkers)` 的源码锚点约束，复测 6/6 PASS（328ms）；
+  - `pnpm verify --no-cache`（58 门 PASS）、`pnpm typecheck`、`pnpm lint`（0 violations）、`pnpm dup`（0 clones）、9 份相关 spec 85/85 PASS。
+- **其余待改系统面（S3–S5）**：S3 热点测试与 [company-entry.entry.ts](../../checks/lanes/company-entry.entry.ts)、[testing.md](../../docs/testing.md)、[runtime.md](../../docs/contracts/runtime.md)、[checks/README.md](../../checks/README.md)、[INDEX.generated.md](../../checks/INDEX.generated.md)。
 
 ## 关闭条件
 

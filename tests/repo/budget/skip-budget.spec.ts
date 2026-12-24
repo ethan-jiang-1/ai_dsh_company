@@ -101,4 +101,22 @@ describe('skip 预算（新增 skip 必须登记预期 N）', () => {
     expect(matchesBudget(['fullCompanyClientTest', ".todo('deferred')"].join(''))).toBe(true)
     expect(matchesBudget("check.skip('V3 跳过', '无输入面')")).toBe(false)
   })
+
+  it('全层禁 retry：vitest 配置显式 retry: 0，且 spec/test 用例选项禁设正整数 retry', () => {
+    const positiveRetryConfig = /\bretry\s*:\s*(?:[1-9]\d*|true)\b/
+    for (const cfg of ['vitest.config.ts', 'vitest.checks.config.ts']) {
+      const text = readFileSync(join(ROOT, cfg), 'utf8')
+      expect(text, `${cfg} 必须显式声明 retry: 0`).toMatch(/\bretry\s*:\s*0\b/)
+      expect(text, `${cfg} 禁止设置正整数 retry`).not.toMatch(positiveRetryConfig)
+    }
+
+    const caseRetryRe = /\b(?:describe|it|test|[A-Za-z0-9_]*[Tt]est)\s*\([^,\n]+,\s*\{[^}\n]*\bretry\s*:\s*[1-9]/
+    const offenders = specFiles().filter(rel => caseRetryRe.test(readFileSync(join(ROOT, rel), 'utf8')))
+    expect(offenders, '禁止在用例选项中设置正整数 retry 洗绿').toEqual([])
+
+    // 负控自证：捕获正 retry 用例选项，同时放行回调体里的领域对象字段 `{ retry: 2 }`
+    expect(caseRetryRe.test(['it', "('flaky', { retry: 2 }, () => {})"].join(''))).toBe(true)
+    expect(caseRetryRe.test(['test', "('flaky', { timeout: 5000, retry: 1 }, () => {})"].join(''))).toBe(true)
+    expect(caseRetryRe.test("it('domain', () => { const cfg = { retry: 2 }; expect(cfg.retry).toBe(2) })")).toBe(false)
+  })
 })
