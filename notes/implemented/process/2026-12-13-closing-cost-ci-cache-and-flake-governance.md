@@ -5,6 +5,7 @@ Status: implemented
 > Owns: `tools/lib/release/vendor-artifacts.ts`
 > Pin: `tests/tools/vendor-artifacts.spec.ts`
 > Supersedes: 部分 notes/implemented/process/2026-12-13-repo-closed-gates-and-ci-hygiene.md
+> **部分取代**：CI 定深缓存 `v3` 闭环、非静默回退告警与失败现场留档部分见 [2026-12-24-flake-observability-wait-and-ci-cost-governance.md](../testing/2026-12-24-flake-observability-wait-and-ci-cost-governance.md)。
 
 > 批准：2026-12-13 用户授权（全盘排查与 4 项关闭成本/CI/Flake 治理卡 S1–S5 自驱落地；独立只读盲审 `c43579af-44bb-4781-b048-bb253f47cd0a` 首轮 5 Blocker 修复后二轮 VERDICT: APPROVE，blocker=0）
 >

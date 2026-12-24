@@ -134,6 +134,8 @@ export function evaluateVitestJsonReport(
   const results = Array.isArray(report.testResults) ? report.testResults : []
   let disallowedSkipped = 0
   let disallowedTodo = 0
+  let allowedSkippedCount = 0
+  let allowedTodoCount = 0
   const disallowedFiles: string[] = []
 
   for (const suite of results) {
@@ -151,23 +153,31 @@ export function evaluateVitestJsonReport(
           fullName: caseLabel(item),
           messages: Array.isArray(item.failureMessages) ? item.failureMessages.map(String) : [],
         })
-      } else if (!allowSkip && (item.status === 'pending' || item.status === 'skipped')) {
-        disallowedSkipped += 1
-        flagged = true
-      } else if (!allowSkip && item.status === 'todo') {
-        disallowedTodo += 1
-        flagged = true
+      } else if (item.status === 'pending' || item.status === 'skipped') {
+        if (allowSkip) allowedSkippedCount += 1
+        else {
+          disallowedSkipped += 1
+          flagged = true
+        }
+      } else if (item.status === 'todo') {
+        if (allowSkip) allowedTodoCount += 1
+        else {
+          disallowedTodo += 1
+          flagged = true
+        }
       }
     }
     if (flagged && rel !== '') disallowedFiles.push(rel)
   }
 
+  const unaccountedSkipped = Math.max(0, skipped - allowedSkippedCount)
+  const unaccountedTodo = Math.max(0, todo - allowedTodoCount)
   if (executed <= 0) {
     problems.push(`0 test cases executed (skipped=${String(skipped)}, todo=${String(todo)}) — empty test run cannot pass`)
   }
-  if (disallowedSkipped > 0 || disallowedTodo > 0 || (allowedSkipFiles.size === 0 && (skipped > 0 || todo > 0))) {
-    const shownSkip = disallowedSkipped > 0 ? disallowedSkipped : skipped
-    const shownTodo = disallowedTodo > 0 ? disallowedTodo : todo
+  if (disallowedSkipped > 0 || disallowedTodo > 0 || unaccountedSkipped > 0 || unaccountedTodo > 0) {
+    const shownSkip = Math.max(disallowedSkipped, unaccountedSkipped)
+    const shownTodo = Math.max(disallowedTodo, unaccountedTodo)
     problems.push(`disallowed skipped/todo tests detected (skipped=${String(shownSkip)}, todo=${String(shownTodo)})`)
     for (const file of disallowedFiles) {
       problems.push(`${file}: contains disallowed skipped/todo test`)

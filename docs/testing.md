@@ -35,11 +35,9 @@
 禁词：`golden`/`util`/`misc`/`helper`/`common`/`tmp`/`temp`/`new`/`old`/`copy`/`backup`；机械判据 = `naming-contract`，未登记 lane/失败类 = `asset-lanes.spec` 红。用例名用现在时行为命题、不写 "should"。
 ## 2. 改动面 → 最小证据（同 diff 交付）
 
-**行级映射**（哪个改动面跑哪个检查、何时升档、回放/视觉夹具的义务）唯一家 =
-[tests/README「改动面 → 最窄检查」](../tests/README.md)（见 [归档说明](../notes/archived/process/2026-10-10-minimal-evidence-mapping-home.md)）：
-
-- **同 diff 交付**：最小证据与被证明的改动同一 diff 出现，不欠账到"以后补"；
-- 单测、smoke、rationale **不替代组装转录**——会话级固化证据只有回放场景（本仓保留合成管线场景）。
+- **行级映射**唯一家 = [tests/README](../tests/README.md)（[归档说明](../notes/archived/process/2026-10-10-minimal-evidence-mapping-home.md)）：
+  - **同 diff 交付**：最小证据与改动同行，不欠账；
+  - 单测、smoke、rationale **不替代组装转录**——会话固化证据仅回放场景。
 
 ## 3. 证据纪律（DSH 教义的本仓投影）
 
@@ -48,7 +46,7 @@
    - **定点文件读取观察例外**：`tests/host/contract/file-shape-agreement.spec.ts` 可包装 `node:fs.readFileSync`，仅对用例显式指定的绝对路径计数或注入一次失败/读后变更，其余调用必须真实 call-through；不得扩为普通业务 spec 计数器。
 3. **真实入口**："能跑"的证据取自真实形态（`pnpm dsh`、真挂载、发布产物）；手搭组装不算数。
 4. **单向归因**：单跑才绿 = spec 自身缺陷，不赖环境；测试获取的资源自己负责到 teardown。
-5. **掩盖黑名单**：加 sleep、加超时不指认等待状态、加重试、整文件串行化、弱化断言、改归一化凑绿——都不是修法。retry 只许出现在真模型档。
+5. **掩盖黑名单**：禁加 sleep、盲扩超时、retry、整文件串行、弱化断言；retry 仅真模型档（`retry: 0` 由 `skip-budget.spec` 守卫）。诊断走 `flake-audit.ts`，不建 `.skip` quarantine。
 6. **防假绿与反向断言 fail-closed**：命令链 `set -o pipefail`；自跳过不是成本信号（新增 skip 须配「预期 N 个真跑」守卫，全跳 = 假绿）。凡断言某禁用子集为 `0`（反向/缺席守卫），前置必须断言被扫全集 `> 0`，杜绝空列表真空假绿。
 7. **prove-it-red、默认根与共享层升格**：守卫须制造回归看红、还原看绿留证。标题带 `BUG-nnn` 的用例须对到真事故卡 + 同文件带 `// 负例留证 日期：…`（`guard-red-record` 强制）。安全/围栏 spec 禁全量注入替换默认解析器，至少保留一条走真实默认生产路径的集成用例。凡根因在横切共享语义或同模块二次复发，须先收口唯一原语并交付独立真值差分（如 `mdast`）或等价类矩阵。
 8. **红/场景先行**：机制面改动 = 实现前那个测试已存在且红（红→绿）；行为/UX 面 = 场景先立（Given/When/Then + 判据点名）；口头担忧第二次提起 → 立卡或明确否决，不留复发性话题。
@@ -81,6 +79,7 @@
   [首提](../notes/implemented/process/2026-12-21-first-shot-commit-quality-system.md) ·
   [破壁](../notes/implemented/process/2026-12-23-deterministic-bug-escape-and-interrogate-review.md) ·
   [L4](../notes/implemented/testing/2026-12-23-l4-behavior-eval-decontamination-and-baseline.md) ·
+  [Flake/CI](../notes/implemented/testing/2026-12-24-flake-observability-wait-and-ci-cost-governance.md) ·
   [否决变异](../notes/rejected/testing/2026-12-21-prepush-diff-mutation-and-archive-revert-gate.md)。
 - **矩阵**：`host-world-matrix`/`company-panel-contract-generator`/`company-ui-journeys`、`escape-rate-audit.ts`。
 - **覆盖**：`coverage:ratchet`；[failure-classes](../tests/failure-classes.md)；`tsconfig.*`/`lint`/`dup`；预算 [§P3](./policy.md)。

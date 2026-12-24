@@ -24,7 +24,7 @@
 | **问「一句话会不会把用户卡在审批上」/ 探工具面与内容面诱导** | [explore-evidence-probe `--drive`](../probes/analyze/explore-evidence-probe.ts)：对真 web 实例发真人提问，采「调了哪些工具 / 有没有审批卡 / 收没收口 / 回复尾」，`--isolated` 起临时 home + 临时公司盘（不与在跑的窗口抢 writer lease），`--expect no-approvals|no-tool:<name>|turn-end` 直接判红绿 |
 | 确认录制行为与工作区判据 | [replay-smoke](lanes/replay.e2e.ts)（默认跑全部 5 个 runnable 合成场景：4 角色矩阵与 `foundation-workspace`） |
 | 确认 workflow 引擎机制（失败重试/fatal/null/回执拼接） | [workflow-contract-smoke](lanes/workflow-contract.e2e.ts)（keyless ~2s，fake provider + 真引擎） |
-| 审计动议输出与角色留痕 | [deliverables-check](audit/deliverables-check.ts) · [authorship-audit](audit/authorship-audit.ts) · [journal-audit](audit/journal-audit.ts) · [tool-usage-audit](audit/tool-usage-audit.ts) · [escape-rate-audit](audit/escape-rate-audit.ts) · [verifier-calibration-audit](audit/verifier-calibration-audit.ts) |
+| 审计动议输出与角色留痕 | [deliverables-check](audit/deliverables-check.ts) · [authorship-audit](audit/authorship-audit.ts) · [journal-audit](audit/journal-audit.ts) · [tool-usage-audit](audit/tool-usage-audit.ts) · [escape-rate-audit](audit/escape-rate-audit.ts) · [verifier-calibration-audit](audit/verifier-calibration-audit.ts) · [flake-audit](audit/flake-audit.ts) |
 | 核对发布链或导出交付包 | [release-smoke](lanes/release.entry.ts) · [channel-matrix-smoke](lanes/channel-matrix.entry.ts) · [export-dist](../tools/release/export-dist.ts) · [market-index](../tools/release/market-index.ts) |
 | **dev 启动** | `pnpm company --no-open` → [company](../tools/dev/company.ts)：缺 profile 时初始化；默认构建 + `npm pack` + `plugin add file:<tgz>` → exec `dsh --profile company`；`--link` 快速通道 |
 | 启动入口端到端（真 tarball 装 profile → `dsh --profile company` → workspace/公司状态） | [company-entry-smoke](lanes/company-entry.entry.ts)（keyless，~1-2 分钟） |

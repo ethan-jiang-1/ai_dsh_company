@@ -8,7 +8,7 @@
 //       [--repeat N] [--top N] [--json] [--report-dir <dir>] [targets...]
 //   tsx checks/audit/flake-audit.ts --lane <name> [--repeat N] [--json]
 import { spawnSync } from 'node:child_process'
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -124,7 +124,11 @@ function appendStepSummary(targetFile: string | undefined, lines: readonly strin
 function cleanStaleReports(reportDir: string): void {
   if (!existsSync(reportDir)) return
   try {
-    rmSync(reportDir, { recursive: true, force: true })
+    for (const name of readdirSync(reportDir)) {
+      if (/^vitest-report-attempt-\d+\.json$/.test(name)) {
+        rmSync(join(reportDir, name), { force: true })
+      }
+    }
   } catch {
     /* ignore race on clean */
   }

@@ -17,7 +17,7 @@
 | `cache/` | 可随时整删再生的工具缓存（`tsc/` 增量编译缓存、`coverage-ratchet/`、`pre-push-coverage/` 与 `verify/` 归档门禁缓存） | `tsconfig.test-*.json`、[coverage-ratchet](../../checks/audit/coverage-ratchet.ts)、[archive-cache](../../checks/gates/lib/archive-cache.ts) | 随时可清；传入 `--include-cache` 时全清 |
 | `web-logs/` | `pnpm company` 自动 tee 的脱敏启动日志（横幅 token 已替换） | [company.ts](../../tools/dev/company.ts) | **>7 天**自动清 |
 | `deploy/` | S4 env/backups（env 0600/gitignored；token/API key） | [prepare-env.ts](../../tools/deploy/prepare-env.ts) | 不自动清；轮换用该脚本 |
-| `reports/` | 脱敏输出物：`eval/`（行为评估与校准报告）、`feedback-drafts/`（负向反馈草稿） | [behavior-eval](../../checks/lanes/behavior-eval.entry.ts)、[verifier-calibration](../../checks/audit/verifier-calibration-audit.ts)、[feedback-trace-export](../../tools/repo/feedback-trace-export.ts) | **>7 天且无 tracked Markdown 引用**自动清 |
+| `reports/` | 脱敏报告：`eval/`、`feedback-drafts/`、`test/`（失败 JSON） | [behavior-eval](../../checks/lanes/behavior-eval.entry.ts)、[verifier-calibration](../../checks/audit/verifier-calibration-audit.ts)、[feedback-trace-export](../../tools/repo/feedback-trace-export.ts)、[flake-audit](../../checks/audit/flake-audit.ts) | **>7 天且无 tracked 引用**自动清 |
 
 ## 二、隔离与归档四条不变量
 
@@ -34,7 +34,7 @@
 - **B 档（短 TTL，默认 `--tmp-days 1`）**：`runtime/tmp/*`、`harness-home/{tmp,logs,diagnosis,replay-runs,replay-diagnosis,probe-evidence}/*` 及 `*-evidence-*`。
 - **C 档（中 TTL，默认 `--days 7`，且被 tracked Markdown 引用时保留）**：
   - `harness-home/sessions/<slug>/<session-id>`：按**叶子会话目录**的 `mtime` 逐条判定，并同步清理空 `<slug>` 桶与超期孤儿 `storages/session_projcache/sessions/*`；
-  - `runtime/web-logs/*` 与 `runtime/reports/{eval,feedback-drafts}/*`。
+  - `runtime/web-logs/*` 与 `runtime/reports/{eval,feedback-drafts,test}/*`。
 - **D 档（显式开关）**：`--include-cache` 清 `runtime/cache/*` 与 `harness-home/cache/*`；`--include-browsers` 清 `runtime/pw-browsers/*`；`--reset-rehearsal` 重建干净排练盘；`--prune-unregistered` 清理未登记在 `RUNTIME_SLOTS` 的异常顶层目录。
 - **长期证据搬家**：会话日志在 C 档射程内；需要长期引证的结论应沉淀进 Note，或将合成/脱敏回放样本放进 `snapshots/`。
 

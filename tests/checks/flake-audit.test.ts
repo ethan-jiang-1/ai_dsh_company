@@ -46,7 +46,9 @@ test('flake-audit --repeat 3 准确区分 pass / always-failed / flaky，且绝�
   try {
     mkdirSync(passSuite.reportDir, { recursive: true })
     const stale = join(passSuite.reportDir, 'vitest-report-attempt-1.json')
+    const unrelated = join(passSuite.reportDir, 'coverage-ratchet-vitest.json')
     writeFileSync(stale, '{"stale":true}\n', 'utf8')
+    writeFileSync(unrelated, '{"keep":true}\n', 'utf8')
     const res = runAudit([
       '--root', passSuite.dir,
       '--vitest-config', passSuite.cfg,
@@ -65,6 +67,7 @@ test('flake-audit --repeat 3 准确区分 pass / always-failed / flaky，且绝�
     assert.deepEqual(data.repeatSummary.flaky, [])
     assert.deepEqual(data.repeatSummary.alwaysFailed, [])
     assert.equal(existsSync(stale), false, 'green run must delete stale failure report')
+    assert.equal(existsSync(unrelated), true, 'flake-audit must not wipe unrelated reports')
   } finally {
     rmSync(passSuite.dir, { recursive: true, force: true })
   }

@@ -7,7 +7,6 @@
 | 问题卡 | 状态 | 类型 | 毕业 | 摘要 |
 |---|---|---|---|---|
 | [2026-12-21-s4-cloud-remote-deployment-certification.md](2026-12-21-s4-cloud-remote-deployment-certification.md) | 待落地 | Feature | 做 | S4-cloud 远端上云真主机部署与 4 项跨设备硬认证（从 Part 2 本地收口卡拆出；blocked 等 5 项外部输入） |
-| [2026-12-24-flake-observability-wait-and-ci-cost-governance.md](2026-12-24-flake-observability-wait-and-ci-cost-governance.md) | 待落地 | Task | 做 | Flake 可观测性、等待面按簇收敛、CI `vendor-full` 缓存闭环与四工作流失败现场上传（单卡收口 S1–S5；待用户授权开工） |
 
 > 本页仅登记活跃问题卡与写卡规范（受 `doc-budget` 活跃索引上限约束，不再堆叠已结卡摘要或近期归档墙）。已结卡片与 L1 冷账索引见 [`_archive/settled_issues/`](../_archive/settled_issues/README.md)，叫停问题见 [`_archive/suspended_issues/`](../_archive/suspended_issues/README.md)，已剪枝 L2 原文按需运行 `pnpm backlog:history -- <stem>`；现行决策与合同索引见 [`docs/`](../../docs/README.md)。
 

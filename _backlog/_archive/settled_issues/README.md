@@ -1,11 +1,12 @@
 # settled_issues/ · 已有结论的问题（L0 热池）
 
-从 [`../../issues/`](../../issues/README.md) 迁入；结论与下游去向写在卡片顶部的 `> **结论/去向**` 块。本页独占本目录 L0 活卡索引（共 60 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- <stem>`。归档总枢见 [`../README.md`](../README.md)。
+从 [`../../issues/`](../../issues/README.md) 迁入；结论与下游去向写在卡片顶部的 `> **结论/去向**` 块。本页独占本目录 L0 活卡索引（共 61 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- <stem>`。归档总枢见 [`../README.md`](../README.md)。
 
 ## L0 热池清单（按日期倒序）
 
 | 日期 | 结论卡 | 状态 | 标题 |
 |---|---|---|---|
+| 2026-12-24 | [2026-12-24-flake-observability-wait-and-ci-cost-governance](2026-12-24-flake-observability-wait-and-ci-cost-governance.md) | 已结 | 落地：Flake 可观测性、等待面收敛与 CI 成本治理 |
 | 2026-12-23 | [2026-12-23-risk-l4-behavior-eval-decontamination-and-baseline](2026-12-23-risk-l4-behavior-eval-decontamination-and-baseline.md) | 已结 | 推敲：L4 行为评测去考场词净化与活基线恢复（P2 · 轻量修债，拒绝过度建平台） |
 | 2026-12-23 | [2026-12-23-risk-l1-structural-subtraction-and-legacy-deletion](2026-12-23-risk-l1-structural-subtraction-and-legacy-deletion.md) | 已结 | 推敲：L1 结构减熵与旧双轨清零（P1 · 统一解析器 / 烧空白名单 / 删死兼容 / 拆深 Top 2 热区） |
 | 2026-12-23 | [2026-12-23-risk-deterministic-bug-escape-and-fix-bite-prevention](2026-12-23-risk-deterministic-bug-escape-and-fix-bite-prevention.md) | 已结 | 推敲：确定性缺陷防逃逸与修复回咬拦截体系（P0 · 破壁盲审 / 零膨胀 L2 收紧 / 元门禁与定向 PBT） |

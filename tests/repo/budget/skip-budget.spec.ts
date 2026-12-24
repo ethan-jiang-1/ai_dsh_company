@@ -102,21 +102,36 @@ describe('skip 预算（新增 skip 必须登记预期 N）', () => {
     expect(matchesBudget("check.skip('V3 跳过', '无输入面')")).toBe(false)
   })
 
-  it('全层禁 retry：vitest 配置显式 retry: 0，且 spec/test 用例选项禁设正整数 retry', () => {
-    const positiveRetryConfig = /\bretry\s*:\s*(?:[1-9]\d*|true)\b/
+  it('全层禁 retry：vitest 配置显式 retry: 0，且 spec/test 用例选项禁设正整数/布尔/对象 retry', () => {
+    const positiveRetryConfig = /\bretry\s*:\s*(?:[1-9]\d*|true|\{[^{}]*\bcount\s*:\s*[1-9]\d*)/
     for (const cfg of ['vitest.config.ts', 'vitest.checks.config.ts']) {
       const text = readFileSync(join(ROOT, cfg), 'utf8')
       expect(text, `${cfg} 必须显式声明 retry: 0`).toMatch(/\bretry\s*:\s*0\b/)
-      expect(text, `${cfg} 禁止设置正整数 retry`).not.toMatch(positiveRetryConfig)
+      expect(text, `${cfg} 禁止设置正整数/布尔/对象 retry`).not.toMatch(positiveRetryConfig)
     }
 
-    const caseRetryRe = /\b(?:describe|it|test|[A-Za-z0-9_]*[Tt]est)\s*\([^,\n]+,\s*\{[^}\n]*\bretry\s*:\s*[1-9]/
-    const offenders = specFiles().filter(rel => caseRetryRe.test(readFileSync(join(ROOT, rel), 'utf8')))
-    expect(offenders, '禁止在用例选项中设置正整数 retry 洗绿').toEqual([])
+    const files = specFiles()
+    expect(files.length, 'specFiles 不得为空（防空集假绿）').toBeGreaterThan(0)
+    const caseRetryRe = new RegExp([
+      String.raw`\b(?:describe|it|test|[A-Za-z0-9_]*[Tt]est)(?:\.[A-Za-z]+)*\s*\(\s*`,
+      String.raw`(?:'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|\x60(?:\\.|[^\x60\\])*\x60)\s*,\s*`,
+      String.raw`\{[^{}]*\bretry\s*:\s*(?:[1-9]\d*|true|\{[^{}]*\bcount\s*:\s*[1-9]\d*)`,
+    ].join(''))
+    const offenders = files.filter(rel => caseRetryRe.test(readFileSync(join(ROOT, rel), 'utf8')))
+    expect(offenders, '禁止在用例选项中设置正整数/布尔/对象 retry 洗绿').toEqual([])
 
-    // 负控自证：捕获正 retry 用例选项，同时放行回调体里的领域对象字段 `{ retry: 2 }`
+    // 负控自证：覆盖单行/多行/标题含逗号/修饰符/Vitest 4 对象写法，同时放行回调体对象字段与 retry: 0
+    expect(positiveRetryConfig.test('retry: { count: 2, delay: 100 }')).toBe(true)
+    expect(positiveRetryConfig.test('retry: { count: 0 }')).toBe(false)
     expect(caseRetryRe.test(['it', "('flaky', { retry: 2 }, () => {})"].join(''))).toBe(true)
     expect(caseRetryRe.test(['test', "('flaky', { timeout: 5000, retry: 1 }, () => {})"].join(''))).toBe(true)
+    expect(caseRetryRe.test(['it', "('flaky', {\n  retry: 2\n}, () => {})"].join(''))).toBe(true)
+    expect(caseRetryRe.test(['it', "('a, b', { retry: 2 }, () => {})"].join(''))).toBe(true)
+    expect(caseRetryRe.test(['it', ".concurrent('flaky', { retry: 2 }, () => {})"].join(''))).toBe(true)
+    expect(caseRetryRe.test(['it', "('flaky', { retry: { count: 2, delay: 50 } }, () => {})"].join(''))).toBe(true)
+    expect(caseRetryRe.test(['it', "('zero', { retry: 0 }, () => {})"].join(''))).toBe(false)
+    expect(caseRetryRe.test(['it', "('zero-obj', { retry: { count: 0 } }, () => {})"].join(''))).toBe(false)
     expect(caseRetryRe.test("it('domain', () => { const cfg = { retry: 2 }; expect(cfg.retry).toBe(2) })")).toBe(false)
+    expect(caseRetryRe.test("it('domain-opts', { timeout: 5000 }, () => { const cfg = { retry: 2 }; expect(cfg.retry).toBe(2) })")).toBe(false)
   })
 })

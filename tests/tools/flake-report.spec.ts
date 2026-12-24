@@ -63,7 +63,7 @@ describe('flake-report pure helpers', () => {
       success: true,
       numPassedTests: 1,
       numFailedTests: 0,
-      numPendingTests: 3,
+      numPendingTests: 1,
       numTodoTests: 0,
       testResults: [
         {
@@ -78,6 +78,37 @@ describe('flake-report pure helpers', () => {
       ],
     }, ROOT, { allowedSkipFiles: new Set(['tests/lib/accounting/ledger.spec.ts']) })
     expect(withAllowed.ok).toBe(true)
+
+    const withAllowedTodo = evaluateVitestJsonReport({
+      success: true,
+      numPassedTests: 1,
+      numFailedTests: 0,
+      numPendingTests: 0,
+      numTodoTests: 1,
+      testResults: [
+        {
+          name: `${ROOT}/tests/lib/accounting/ledger.spec.ts`,
+          startTime: 0,
+          endTime: 20,
+          assertionResults: [
+            { fullName: 'pure', status: 'passed' },
+            { fullName: 'later-1', status: 'todo' },
+          ],
+        },
+      ],
+    }, ROOT, { allowedSkipFiles: new Set(['tests/lib/accounting/ledger.spec.ts']) })
+    expect(withAllowedTodo.ok).toBe(true)
+
+    const truncatedPending = evaluateVitestJsonReport({
+      success: true,
+      numPassedTests: 1,
+      numFailedTests: 0,
+      numPendingTests: 2,
+      numTodoTests: 1,
+      testResults: [],
+    }, ROOT, { allowedSkipFiles: new Set(['tests/lib/accounting/ledger.spec.ts']) })
+    expect(truncatedPending.ok).toBe(false)
+    expect(truncatedPending.problems[0]).toContain('skipped=2, todo=1')
 
     const unsuccessfulNoFailureList = evaluateVitestJsonReport({
       success: false,
