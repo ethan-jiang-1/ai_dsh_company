@@ -90,11 +90,20 @@ export function parseVerdictHeader(text: string): VerdictHeader | null {
 }
 
 /** 拆头与正文：正文 = 头行之后的全部内容（一字不改）。 */
-export function splitVerdict(text: string): { header: VerdictHeader | null; body: string } {
+/** BUG-1163：body-sha256 覆盖域 = preamble + 头行之后正文（preamble 空时与旧口径一致）。 */
+export function verdictHashedText(preamble: string, body: string): string {
+  return preamble === '' ? body : `${preamble}\n${body}`
+}
+
+export function splitVerdict(text: string): { header: VerdictHeader | null; body: string; preamble: string } {
   const lines = text.split('\n')
   const index = lines.findIndex(line => headerRegion(line) !== null)
-  if (index < 0) return { header: null, body: text }
-  return { header: parseVerdictHeader(text), body: lines.slice(index + 1).join('\n') }
+  if (index < 0) return { header: null, body: text, preamble: '' }
+  return {
+    header: parseVerdictHeader(text),
+    body: lines.slice(index + 1).join('\n'),
+    preamble: lines.slice(0, index).join('\n'),
+  }
 }
 
 /** 取某个 `##..#### 标题` 起的段落（经 `repo-markdown` GFM AST 到下一个同级或更高级标题为止）。 */
@@ -356,7 +365,7 @@ export function auditQualityLoop(input: QualityLoopAuditInput): QualityLoopAudit
 
   for (const round of rounds) {
     const where = round.file ?? `verdict-r${round.round}.md`
-    const { header, body } = splitVerdict(round.verdictText)
+    const { header, body, preamble } = splitVerdict(round.verdictText)
     if (header === null) {
       add('no-header', `${where}：缺 quality-loop 头行（session/preset/depth/method/body-sha256 无处可查）`)
       continue
@@ -370,7 +379,7 @@ export function auditQualityLoop(input: QualityLoopAuditInput): QualityLoopAudit
     if (header.depth === null || !/^\d+$/.test(header.depth) || Number(header.depth) < 1) {
       add('header-depth', `${where}：头里 depth=${String(header.depth)} 不是可核的十进制深度（读不到就写 unavailable 并说明）`)
     }
-    const bodyHash = verdictBodyHash(body)
+    const bodyHash = verdictBodyHash(verdictHashedText(preamble, body))
     if (header.bodySha256 !== bodyHash) {
       add('body-modified',
         `${where}：正文 sha256=${bodyHash.slice(0, 12)}… ≠ 头里 ${String(header.bodySha256).slice(0, 12)}…`

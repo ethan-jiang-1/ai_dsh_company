@@ -152,3 +152,20 @@ describe('台账表格方言：转义竖线（BUG-356）', () => {
     expect(parsed.rows[0]?.slug).toBe('2026-11-20-a')
   })
 })
+
+// 负例留证 2026-12-25：表头分隔行之后的全 `-` 数据行被当分隔行静默吞掉（badRows 为空）→ BUG-1164 修复前红，修复后绿。
+describe('R8-F8 BUG-1164 all-dash data row goes to badRows', () => {
+  it('BUG-1164：全 `-` 数据行进 badRows（all-dash-row），表头后首行分隔行仍跳过', () => {
+    const text = [
+      '| slug | date | type | participants | wallClock | deliverable | summary |',
+      '| --- | --- | --- | --- | --- | --- | --- |',
+      '| m1 | 2026-12-01 | decision | ceo | 1h | final.md | ok |',
+      '| - | - | - | - | - | - | - |',
+      '| m2 | 2026-12-02 | qa | cfo | 2h | final.md | ok |',
+    ].join('\n')
+    const r = parseMotionLedger(text)
+    expect(r.rows.map(row => row.slug)).toEqual(['m1', 'm2'])
+    expect(r.badRows).toEqual([{ line: 4, cells: 7, reason: 'all-dash-row' }])
+    expect(ledgerStats(r.rows).total).toBe(2)
+  })
+})

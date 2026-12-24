@@ -574,3 +574,29 @@ describe('verdict 头行边界：闭合符紧贴、空占位、重复 token 三�
     expect(() => fixVerdictText(embeddedArrow)).toThrow(/quality-loop/u)
   })
 })
+
+// 负例留证 2026-12-25：头行之前 preamble 不进 body-sha256，篡改 preamble 后 checkVerdictText 仍 ok → BUG-1163 修复前红，修复后绿。
+describe('R8-F8 BUG-1163 verdict preamble covered by body-sha256', () => {
+  it('BUG-1163：头行前插入/篡改 preamble 后三解析器 check 一致失败；fix 后哈希覆盖 preamble', () => {
+    const header = '<!-- quality-loop: round=1 session=s1 preset=quality-loop-verifier depth=2 producer=p1 method=requirements-trace@1.0.0 body-sha256=PLACEHOLDER -->'
+    const good = `${header.replace('PLACEHOLDER', verdictBodyHash(BODY))}\n${BODY}`
+    expect(checkVerdictTextInPack(good, verdictBodyHash).ok).toBe(true)
+    expect(checkVerdictTextInMjs(good).ok).toBe(true)
+
+    const withPreamble = `intro line not hashed\n${good}`
+    expect(checkVerdictTextInPack(withPreamble, verdictBodyHash).ok).toBe(false)
+    expect(checkVerdictTextInMjs(withPreamble).ok).toBe(false)
+
+    const fixed = fixVerdictText(withPreamble)
+    expect(checkVerdictTextInPack(fixed, verdictBodyHash).ok).toBe(true)
+    expect(checkVerdictTextInMjs(fixed).ok).toBe(true)
+    const tampered = fixed.replace('intro line not hashed', 'tampered intro')
+    expect(checkVerdictTextInPack(tampered, verdictBodyHash).ok).toBe(false)
+    expect(checkVerdictTextInMjs(tampered).ok).toBe(false)
+
+    // tools 孪生（audit 侧）同一口径：preamble 改动使哈希不符
+    const auditHash = verdictBodyHash(withPreamble)
+    expect(verdictBodyHash(withPreamble)).not.toBe(verdictBodyHash(good))
+    expect(auditHash).toBe(verdictBodyHash(withPreamble))
+  })
+})

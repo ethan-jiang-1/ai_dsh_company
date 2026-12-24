@@ -26,7 +26,14 @@ export interface SplitVerdictResult {
   readonly header: string
   readonly region: string
   readonly fields: Readonly<Record<string, string>>
+  /** BUG-1163：头行之前的全部内容（未 trim；空串 = 头行在第 0 行）。 */
+  readonly preamble: string
   readonly body: string
+}
+
+/** BUG-1163：body-sha256 覆盖域 = preamble + 头行之后正文；preamble 为空时与旧口径逐字节相同。 */
+export function hashedVerdictText(split: Pick<SplitVerdictResult, 'preamble' | 'body'>): string {
+  return split.preamble === '' ? split.body : `${split.preamble}\n${split.body}`
 }
 
 /** Normalize verdict body text by stripping trailing whitespace (excluding trailing EOF newlines). */
@@ -103,6 +110,7 @@ export function splitVerdictText(text: string): SplitVerdictResult {
     header,
     region,
     fields: fieldsOfRegion(region),
+    preamble: lines.slice(0, index).join('\n'),
     body: lines.slice(index + 1).join('\n'),
   }
 }
@@ -119,8 +127,9 @@ export function fixVerdictText(
   text: string,
   hashNormalized: (normalizedBody: string) => string,
 ): { readonly text: string; readonly hash: string } {
-  const { lines, index, header, region, body } = splitVerdictText(text)
-  const hash = hashNormalized(normalizeVerdictBody(body))
+  const split = splitVerdictText(text)
+  const { lines, index, header, region } = split
+  const hash = hashNormalized(normalizeVerdictBody(hashedVerdictText(split)))
   const next: string[] = []
   let filled = false
   for (const chunk of headerChunks(region)) {
@@ -148,8 +157,8 @@ export function checkVerdictText(
   readonly actual: string | null
   readonly expected: string
 } {
-  const { fields, body } = splitVerdictText(text)
-  const actual = verdictBodySha256(fields)
-  const expected = hashNormalized(normalizeVerdictBody(body))
+  const split = splitVerdictText(text)
+  const actual = verdictBodySha256(split.fields)
+  const expected = hashNormalized(normalizeVerdictBody(hashedVerdictText(split)))
   return { ok: actual === expected, actual, expected }
 }

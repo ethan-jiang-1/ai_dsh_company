@@ -37,8 +37,8 @@ const HEADER = ['slug', 'date', 'type', 'participants', 'wallClock', 'deliverabl
 const LEGACY_HEADER = ['slug', '日期', '类型', '参与', '墙钟', '成品', '一句话结论']
 const HEADERS = [HEADER, LEGACY_HEADER]
 
-/** 一行被跳过的原因（当前只有列数不符；保留联合以便将来扩「日期格式坏」等）。 */
-export type LedgerBadReason = 'cell-count' | 'empty-row'
+/** 一行被跳过的原因（列数不符 / 整行空 / 数据区形似分隔行的全 `-` 行，BUG-1164）。 */
+export type LedgerBadReason = 'cell-count' | 'empty-row' | 'all-dash-row'
 
 /** 被跳过的表行：**必须能被面板说出来**（BUG-303：静默丢行 = 台账少报）。 */
 export interface LedgerBadRow {
@@ -69,6 +69,7 @@ export interface MotionLedgerParse {
 export function parseMotionLedger(text: string): MotionLedgerParse {
   const lines = text.split('\n')
   let headerSeen = false
+  let separatorPending = false
   const rows: MotionRow[] = []
   const badRows: LedgerBadRow[] = []
   let headerOk = true
@@ -78,11 +79,22 @@ export function parseMotionLedger(text: string): MotionLedgerParse {
     // BUG-356：与 /req /prd 同一表格方言（识别 `\\|` 转义）；裸 split 会把合法单元格判成坏行。
     const cells = splitTableRow(trimmed)
     if (!headerSeen) {
-      if (HEADERS.some(header => cells.length === header.length && header.every((name, i) => cells[i] === name))) headerSeen = true
+      if (HEADERS.some(header => cells.length === header.length && header.every((name, i) => cells[i] === name))) {
+        headerSeen = true
+        separatorPending = true
+      }
       continue
     }
-    // 分隔行必须带 `-`（BUG-339）：`| | | | | | | |` 过去因 `*` 被当分隔行整行吞掉。
-    if (cells.every(cell => cell.includes('-') && /^[-: ]*$/.test(cell))) continue
+    const separatorLike = cells.every(cell => cell.includes('-') && /^[-: ]*$/.test(cell))
+    if (separatorPending) {
+      separatorPending = false
+      // 分隔行必须带 `-`（BUG-339）：`| | | | | | | |` 过去因 `*` 被当分隔行整行吞掉。
+      if (separatorLike) continue
+    } else if (separatorLike) {
+      // BUG-1164：分隔行只允许紧跟表头首行；数据区里形似分隔的行（如全 `-`）按坏行记账，不静默丢。
+      badRows.push({ line: index + 1, cells: cells.length, reason: 'all-dash-row' })
+      continue
+    }
     // 重复表头不是数据行（BUG-362 复审）：否则会在 slug 集合里冒出字面量 `slug`。
     if (HEADERS.some(header => header.length === cells.length && header.every((name, i) => cells[i] === name))) continue
     if (cells.every(cell => cell === '')) {

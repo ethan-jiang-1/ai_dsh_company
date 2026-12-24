@@ -72,14 +72,21 @@ function split(text) {
     header,
     region,
     fields: fieldsOfRegion(region),
+    preamble: lines.slice(0, index).join('\n'),
     body: lines.slice(index + 1).join('\n'),
   }
 }
 
+/** BUG-1163：body-sha256 覆盖域 = preamble + 头行之后正文（preamble 空时与旧口径一致）。 */
+function hashedVerdictText(split) {
+  return split.preamble === '' ? split.body : `${split.preamble}\n${split.body}`
+}
+
 /** 回填头里的 body-sha256：重建 `<!-- quality-loop: <fields> -->`，重复 token 归一为唯一；正文一个字节不动。 */
 export function fixVerdictText(text) {
-  const { lines, index, header, region, body } = split(text)
-  const hash = hashBody(body)
+  const splitText = split(text)
+  const { lines, index, header, region } = splitText
+  const hash = hashBody(hashedVerdictText(splitText))
   const next = []
   let filled = false
   for (const chunk of headerChunks(region)) {
@@ -100,10 +107,11 @@ export function fixVerdictText(text) {
 
 /** 核头里的 hash（第一个 token）与正文是否一致。 */
 export function checkVerdictText(text) {
-  const { fields, body } = split(text)
+  const splitText = split(text)
+  const { fields } = splitText
   const value = fields[BODY_SHA256_FIELD]
   const actual = value === undefined || value === '' ? null : value
-  const expected = hashBody(body)
+  const expected = hashBody(hashedVerdictText(splitText))
   return { ok: actual === expected, actual, expected }
 }
 

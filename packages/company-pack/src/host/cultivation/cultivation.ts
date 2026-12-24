@@ -23,6 +23,7 @@
  * 已注册命令与临时文件行为）；真启动恢复 = `tests/host/cultivation/revoke-journal.spec.ts`（不随包分发）。
  */
 import { parseCultivationCommandFlags, splitBody } from './cultivation-command-parse.ts'
+import { encodeYamlScalar } from '../../lib/docs/yaml-scalar.ts'
 import {
   backfillRoleInterfaceCards,
   commandDutyCorrect,
@@ -1181,7 +1182,8 @@ async function commandReject(
     return { kind: 'error' as const, text: t(`${record.id} 的培养对象是 ${command.roleLabel(record.targetRole)}，请在该角色会话里处理。`, `${record.id} targets ${command.roleLabel(record.targetRole)}; handle it in that role's session.`) }
   }
   const reasonLine = (body.split(/\r?\n/)[0] ?? '').replace(/\r/g, '').trim()
-  if (!storage.updateRecord(recordsDir, id, { status: 'rejected', reason: reasonLine, decidedAt: new Date().toISOString() }, found.text)) {
+  // BUG-1162：写侧做 YAML 标量编码（含 # / 块标量指示符 / 引号时加引号转义），读回逐字一致。
+  if (!storage.updateRecord(recordsDir, id, { status: 'rejected', reason: encodeYamlScalar(reasonLine), decidedAt: new Date().toISOString() }, found.text)) {
     return { kind: 'error' as const, text: t(`记录 ${id} 在读取后被改过，拒绝未写；请重试。`, `Record ${id} changed after it was read; the rejection was not written. Retry.`) }
   }
   let inboxWarning = ''

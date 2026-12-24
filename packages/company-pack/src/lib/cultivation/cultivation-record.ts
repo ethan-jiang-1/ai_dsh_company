@@ -10,6 +10,7 @@
 
 import { parseContextPayload, contextPayloadText, type CultivationContext } from './cultivation-context.ts'
 import { splitFrontmatter } from '../docs/markdown-shape.ts'
+import { yamlScalarOrProblem } from '../docs/yaml-scalar.ts'
 import { journalTitle } from './cultivation-inbox.ts'
 
 /** 来源为“会话内提交”的落盘标记（host 按当前语言写中/英文，读侧统一识别）。 */
@@ -179,7 +180,14 @@ function recordFrontmatter(text: string): { readonly fields: Map<string, string>
     if (colon <= 0) continue
     const key = line.slice(0, colon)
     if (!/^[a-zA-Z]+$/.test(key)) continue
-    fields.set(key, line.slice(colon + 1).trim())
+    const rawValue = line.slice(colon + 1).trim()
+    // BUG-1162：写入侧会对含 # / 块标量指示符的自由文本做 YAML 引号编码，读侧对带引号值解码还原。
+    if (rawValue.startsWith('"') || rawValue.startsWith("'")) {
+      const read = yamlScalarOrProblem(rawValue)
+      fields.set(key, read.problem === null ? read.value : rawValue)
+      continue
+    }
+    fields.set(key, rawValue)
   }
   return { fields, body: split.body }
 }

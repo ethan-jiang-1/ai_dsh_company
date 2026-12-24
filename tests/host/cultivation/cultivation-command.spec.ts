@@ -1186,3 +1186,35 @@ describe('BUG-663：不安全路径回执不含主机前缀', () => {
     })
   })
 })
+
+// 负例留证 2026-12-25：reject 理由含 # / 块标量指示符时写后读回被吞或字段消失 → BUG-1162 修复前红，修复后绿。
+describe('R8-F8 BUG-1162 cultivation reject reason YAML roundtrip', () => {
+  it('BUG-1162：五类拒绝理由写入后 parseRecord 与 parseFrontmatterScalars 读回原文一致', async () => {
+    const { parseFrontmatterScalars } = await import('../../../packages/company-pack/src/lib/docs/markdown-shape-core.ts')
+    const draft = {
+      kind: 'suggestion',
+      targetRole: 'cfo',
+      proposerRole: 'ceo',
+      proposerKind: 'human',
+      source: 'test fixture',
+      expectation: '复核数字口径',
+      body: '先对照底稿，再给出数字结论。',
+    } as const
+    await withCultivationWorkspace(async (workspace, methods) => {
+      const recordsDir = join(workspace, '.dsh-company', 'cultivation', 'records')
+      const handler = cultivationRegistrations({ cultivationRoot: methods }).command
+      const reasons = ['成本超预算', '成本超预算 # 详见附件', '# 详见附件', '|', '>-']
+      for (const [i, reason] of reasons.entries()) {
+        const id = `r-reason-${String(i)}`
+        writeFileSync(join(recordsDir, `${id}.md`), recordText(draft))
+        const res = await invokeCultivation(handler, 'cfo', workspace, `reject ${id} :: ${reason}`)
+        expect(res.kind, reason).toBe('success')
+        const text = readFileSync(join(recordsDir, `${id}.md`), 'utf8')
+        expect(parseRecord(id, text)?.reason, `parseRecord reason: ${reason}`).toBe(reason)
+        const scalars = parseFrontmatterScalars(text)
+        expect(scalars.fields.get('reason'), `parseFrontmatterScalars reason: ${reason}`).toBe(reason)
+        expect(scalars.fields.has('reason'), reason).toBe(true)
+      }
+    })
+  })
+})
