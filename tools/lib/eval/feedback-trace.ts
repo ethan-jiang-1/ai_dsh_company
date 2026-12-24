@@ -31,6 +31,15 @@ const PEM_BLOCK_RE = new RegExp(
   'g',
 )
 const PEM_HEADER_RE = new RegExp(`${PEM_DASH}BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?${PEM_DASH}`)
+// BUG-1149（2026-12-24）：CLI 空格旗标、裸 JWT、多词口令值、URL userinfo 密码段四类载体。
+const CLI_SECRET_FLAG_RE = /(--(?:api[-_]?key|token|auth[-_]?token|access[-_]?token|password|passwd|secret))\s+(?!<redacted)[^\s"'<>]{6,}/gi
+const BARE_JWT_RE = /\beyJ[A-Za-z0-9_-]{6,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{8,}\b/g
+const QUOTED_SECRET_KV_RE = new RegExp(
+  String.raw`((?:api[_-]?key|access[_-]?token|auth[_-]?token|private[_-]?key|secret|password|passwd|credential|token)`
+  + String.raw`\s*[:=]\s*)"(?!<redacted)[^"\r\n]{4,}"`,
+  'gi',
+)
+const URL_USERINFO_PASS_RE = /([a-z][a-z0-9+.-]*:\/\/)[^\s/:?'"]+:[^\s/@'"]+@/gi
 const HOME_POSIX_RE = /(?<![\w.~/\\-])\/(?:Users|home)\/[a-zA-Z0-9][a-zA-Z0-9._-]*(?:\/([^\s"'`<>)\]]*))?/g
 const HOME_WIN_RE = /\b[a-zA-Z]:\\Users\\[a-zA-Z0-9._-]+(?:\\([^\s"'`<>)\]]*))?/g
 const TMP_PATH_RE = /(?<![\w.~/\\-])(?:\/private\/var\/folders|\/var\/folders|\/tmp)\/[^\s"'`<>)\]]+/g
@@ -124,7 +133,11 @@ export function sanitizeFeedbackText(raw: unknown): string {
   text = text.replace(COOKIE_JSON_RE, '$1<redacted-secret>$2')
   text = text.replace(COOKIE_HEADER_RE, '$1 <redacted-secret>')
   text = text.replace(PREFIX_SECRET_RE, '<redacted-secret>')
+  text = text.replace(QUOTED_SECRET_KV_RE, '$1"<redacted-secret>"')
   text = text.replace(SECRET_ASSIGNMENT_RE, '$1$2$3$4<redacted-secret>$6')
+  text = text.replace(CLI_SECRET_FLAG_RE, '$1 <redacted-secret>')
+  text = text.replace(BARE_JWT_RE, '<redacted-secret>')
+  text = text.replace(URL_USERINFO_PASS_RE, '$1<redacted-secret>@')
   text = text.replace(HOME_POSIX_RE, (_full: string, tail?: string) => {
     if (tail === undefined || tail === '') return '<home>'
     const dshIdx = tail.indexOf('.dsh-company/')
@@ -195,6 +208,11 @@ export function findUnsanitizedLeaks(text: unknown): string[] {
   EMAIL_RE.lastIndex = 0
   if (EMAIL_RE.test(input)) leaks.push('email')
   EMAIL_RE.lastIndex = 0
+  // BUG-1149：独立探测器（不依赖脱敏替换函数）——对四类载体独立反向探针。
+  if (/(--(?:api[-_]?key|token|auth[-_]?token|password|secret))\s+(?!<redacted)[^\s"'<>]{8,}/i.test(input)) leaks.push('cli-flag-secret')
+  if (/\beyJ[A-Za-z0-9_-]{6,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{8,}\b/.test(input)) leaks.push('bare-jwt')
+  if (/(?:password|passwd|secret|token)\s*[:=]\s*"(?!<redacted)[^"\r\n]*[ \t][^"\r\n]*"/i.test(input)) leaks.push('multiword-secret')
+  if (/[a-z][a-z0-9+.-]*:\/\/[^\s/:?'"]+:[^\s/@'"]+@/i.test(input)) leaks.push('url-userinfo')
   return leaks
 }
 

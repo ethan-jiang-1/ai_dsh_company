@@ -40,9 +40,10 @@ export function canonicalizeGuardToken(value: string): string {
 }
 
 // Double-escaped ASCII escapes keep TS AST string literal text free of CJK/fullwidth chars (R2).
-const STOP_CLASS = '\\s\'"()\\uff08\\uff09:\\uff1a,\\uff0c\\u3002'
-const REDACT_STOP_CLASS = `${STOP_CLASS};\\uff1b<>`
-const HOST_ROOTS = '(?:Users|home|root|Volumes|private\\/(?:tmp|var)|tmp|var\\/(?:folders|tmp)|etc)'
+const STOP_CLASS = '\\s\\x00-\\x1f\'"()\\uff08\\uff09:\\uff1a,\\uff0c\\u3002'
+// BUG-1157：分号不作停止符（彩色 ls/日志里 `;34m` 可能嵌在路径段中；ESC 控制字符已由 `\x00-\x1f` 终止）。
+const REDACT_STOP_CLASS = `${STOP_CLASS}<>`
+const HOST_ROOTS = '(?:Users|home|root|Volumes|private\\/(?:tmp|var)|tmp|var\\/(?:folders|tmp|log|lib)|opt|usr|srv|etc)'
 const URL_SHIELD = '(https?:\\/\\/[^\\s\'"()\\uff08\\uff09<>]+)'
 
 import { RUN_BUNDLE_DIR, RUN_BUNDLE_DIR_RE } from './run-bundle-paths.ts'
@@ -70,7 +71,7 @@ const QUOTED_HOST_PATH_RE = new RegExp(
   'gi',
 )
 const POSIX_HOST_PATH_RE = new RegExp(
-  `${URL_SHIELD}|(?:(?<=file:\\/\\/)|(?<![A-Za-z0-9_.\\-/]))\\/${HOST_ROOTS}\\/[^${REDACT_STOP_CLASS}]+`,
+  `${URL_SHIELD}|((?:file:\\/\\/)?)\\/${HOST_ROOTS}\\/[^${REDACT_STOP_CLASS}]+`,
   'gi',
 )
 const WIN_HOST_PATH_RE = new RegExp(
@@ -82,19 +83,48 @@ const WIN_HOST_PATH_RE = new RegExp(
  * Redact host absolute paths while preserving workspace-relative `.dsh-company/` and `company/methods/`
  * anchors (for both POSIX `/` and Windows `\` separators), HTTP/HTTPS URLs, and slash commands.
  */
+/** URL 内 userinfo（`user:pass@`）脱敏——保留主机与路径，不把口令带进模型可见面。 */
+function cleanShieldedUrl(url: string): string {
+  return url.replace(/^(https?:\/\/)[^\s/?#@]+@/i, '$1<redacted>@')
+}
+
 export function sanitizeHostPath(text: string): string {
   return text
+    .replace(/\\\/(Users|home|opt|etc|var)\//g, '/$1/')
     .replace(ANCHOR_QUOTED_COMPANY_RE, (_m, quote: string) => `${quote}${RUN_BUNDLE_DIR}/`)
-    .replace(ANCHOR_POSIX_COMPANY_RE, (_m, url: string | undefined) => (url !== undefined ? url : `${RUN_BUNDLE_DIR}/`))
+    .replace(ANCHOR_POSIX_COMPANY_RE, (_m, url: string | undefined) => (url !== undefined ? cleanShieldedUrl(url) : `${RUN_BUNDLE_DIR}/`))
     .replace(ANCHOR_QUOTED_METHODS_RE, (_m, quote: string) => `${quote}company/methods/`)
-    .replace(ANCHOR_POSIX_METHODS_RE, (_m, url: string | undefined) => (url !== undefined ? url : 'company/methods/'))
+    .replace(ANCHOR_POSIX_METHODS_RE, (_m, url: string | undefined) => (url !== undefined ? cleanShieldedUrl(url) : 'company/methods/'))
     .replace(ANCHOR_WIN_COMPANY_RE, (_m, tail: string) => `${RUN_BUNDLE_DIR}/${tail.replaceAll('\\', '/')}`)
     .replace(ANCHOR_WIN_METHODS_RE, (_m, tail: string) => `company/methods/${tail.replaceAll('\\', '/')}`)
     .replace(QUOTED_HOST_PATH_RE, (_m, url: string | undefined, quote: string | undefined) => (
-      url !== undefined ? url : `${quote ?? ''}<host-path>${quote ?? ''}`
+      url !== undefined ? cleanShieldedUrl(url) : `${quote ?? ''}<host-path>${quote ?? ''}`
     ))
-    .replace(POSIX_HOST_PATH_RE, (_m, url: string | undefined) => (url !== undefined ? url : '<host-path>'))
-    .replace(WIN_HOST_PATH_RE, (_m, url: string | undefined) => (url !== undefined ? url : '<host-path>'))
+    .replace(POSIX_HOST_PATH_RE, (_m, url: string | undefined, scheme: string | undefined) => (
+      url !== undefined ? cleanShieldedUrl(url) : `${scheme ?? ''}<host-path>`
+    ))
+    .replace(WIN_HOST_PATH_RE, (_m, url: string | undefined) => (url !== undefined ? cleanShieldedUrl(url) : '<host-path>'))
+}
+
+const CRED_URL_USERINFO_RE = /([a-z][a-z0-9+.-]*:\/\/)[^\s/?#"'<>@]+@/gi
+const CRED_BEARER_RE = /\b(Bearer\s+)[^\s\"'<>]{8,}/gi
+const CRED_BASIC_RE = /\b(Basic\s+)(?=[A-Za-z0-9+/=_-]*[0-9+/=])[A-Za-z0-9+/=_-]{6,}/g
+const CRED_PREFIX_TOKEN_RE = /\b(?:sk-[A-Za-z0-9_-]{8,}|gh[pousr]_[A-Za-z0-9_]{12,}|npm_[A-Za-z0-9]{16,})\b/g
+const CRED_ENV_ASSIGN_RE = /((?:[a-z0-9_-]*(?:api[_-]?key|token|secret|password|passwd|_authToken))\s*=\s*)[^\s"',;}\]]{3,}/gi
+const CRED_JSON_ASSIGN_RE = /((?:password|passwd|secret|token|api[_-]?key|_authToken)\s*:\s*)"[^"\r\n]{3,}"/gi
+
+/**
+ * 模型可见文本的凭据脱敏（BUG-1158，纯函数零依赖）：URL userinfo、Bearer/Basic、常见密钥前缀、
+ * `token=`/`_authToken=` 赋值与 JSON 口令字段。与路径脱敏分离，供工具输出与宿主日志共用。
+ */
+export function redactCredentialsInText(text: string): string {
+  return text
+    .replace(CRED_URL_USERINFO_RE, '$1<redacted>@')
+    .replace(CRED_BEARER_RE, '$1<redacted>')
+    .replace(CRED_BASIC_RE, '$1<redacted>')
+    .replace(CRED_PREFIX_TOKEN_RE, '<redacted>')
+    .replace(CRED_ENV_ASSIGN_RE, '$1<redacted>')
+    .replace(CRED_JSON_ASSIGN_RE, '$1"<redacted>"')
 }
 
 /**

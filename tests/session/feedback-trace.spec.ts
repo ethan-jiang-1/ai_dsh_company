@@ -278,3 +278,28 @@ describe('Eval Wave 3 Slice 3A: DSH feedback trace extraction & fail-closed sani
     expect(sanitizeFeedbackText('Basic authentication failed')).toBe('Basic authentication failed')
   })
 })
+
+// 负例留证 2026-12-24：CLI 空格旗标、裸 JWT、多词口令、URL userinfo 未脱敏且 findUnsanitizedLeaks 返回 [] → BUG-1149 修复前泄露+自检盲，修复后脱敏且自检能独立发现。
+describe('BUG-1149 feedback-trace four extra secret carriers and independent detector', () => {
+  it('BUG-1149：四种新格式脱敏彻底且未脱敏形态被 findUnsanitizedLeaks 独立检出', async () => {
+    const { sanitizeFeedbackText, findUnsanitizedLeaks } = await import('../../tools/lib/eval/feedback-trace.ts')
+    const jwt = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.SflKxwRJSMeKKF2QT4fwpMeJf36P'
+    const cases = [
+      'dsh --api-key sklive-abcdef1234567890 run',
+      'node tool.js --token 9f8e7d6c5b4a3210ab --out x',
+      `token ${jwt}`,
+      'password = "correct horse battery staple"',
+      'https://u:pa:ss@github.com/x.git',
+    ]
+    for (const c of cases) {
+      const sanitized = sanitizeFeedbackText(c)
+      expect(sanitized, `脱敏后不得残留原密钥片段：${c}`).not.toContain('abcdef1234567890')
+      expect(sanitized).not.toContain('9f8e7d6c5b4a3210ab')
+      expect(sanitized).not.toContain(jwt)
+      expect(sanitized).not.toContain('horse battery')
+      expect(sanitized).not.toContain('pa:ss@')
+      expect(findUnsanitizedLeaks(sanitized), `已脱敏文本自检应为干净：${sanitized}`).toEqual([])
+      expect(findUnsanitizedLeaks(c).length, `未脱敏输入必须被自检独立发现：${c}`).toBeGreaterThan(0)
+    }
+  })
+})

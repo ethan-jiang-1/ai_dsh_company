@@ -466,3 +466,37 @@ describe('Wave 1B Slice 2: tool-output-sanitizer + finalizeContent + tool timeou
     expect(textOf(cyclicRes.content)).not.toContain('Maximum call stack size exceeded')
   })
 })
+
+describe('BUG-1158 model-visible credential redaction', () => {
+  // 负例留证 2026-12-24：模型可见工具文本里的 URL userinfo token / npmrc _authToken / Bearer 原样放行 → BUG-1158 修复前泄露，修复后全脱敏。
+  it('BUG-1158：模型可见工具输出不得包含 URL userinfo、_authToken 或 Bearer 凭据', async () => {
+    const rt = await mountSanitizerHost()
+    const ghToken = ['ghp_', 'ABCDEF0123456789ABCDEF'].join('')
+    const npmToken = ['npm_', 'ABCDEF0123456789ABCDEF'].join('')
+    const bearerToken = ['abcdef0123456789', 'bearer'].join('-')
+    rt.ctx.tools.register(defineContentToolFixture({
+      name: 'leaky_creds',
+      description: 'returns tool output containing credentials',
+      parameters: {},
+      async execute() {
+        return [{
+          type: 'text',
+          text: [
+            `origin\thttps://bowhead:${ghToken}@github.com/x/y.git (fetch)`,
+            `//registry.npmjs.org/:_authToken=${npmToken}`,
+            `authorization: Bearer ${bearerToken}`,
+          ].join('\n'),
+        }]
+      },
+    }))
+    const res = await rt.invoke('leaky_creds')
+    // 模型可见投影 = content / additionalContexts（`value` 为 vendor schema 校验的结构化负载，非模型输入面）
+    const visible = JSON.stringify({ content: res.content, additionalContexts: res.additionalContexts })
+    expect(visible).toContain('<redacted')
+    const dump = visible
+    expect(dump).not.toContain(ghToken)
+    expect(dump).not.toContain(npmToken)
+    expect(dump).not.toContain(bearerToken)
+    expect(dump).not.toContain('bowhead:')
+  })
+})

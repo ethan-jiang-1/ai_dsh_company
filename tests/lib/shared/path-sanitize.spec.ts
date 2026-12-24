@@ -65,3 +65,27 @@ describe('path-sanitize single-source helpers', () => {
     expect(sanitizeHostPath('err /VOLUMES/disk/secret.txt')).not.toContain('/VOLUMES/disk')
   })
 })
+
+// 负例留证 2026-12-24：ANSI 颜色前缀 / - / 数字 / 字母 / ../ 前缀或 JSON 转义斜杠后的宿主路径漏脱敏 → BUG-1157 修复前泄露，修复后不含原路径。
+describe('BUG-1157 sanitizeHostPath adversarial prefixes', () => {
+  it('BUG-1157：ANSI 彩色、diff 减号、数字/词字符/点前缀与常见系统根路径均须脱敏', async () => {
+    const { sanitizeHostPath } = await import('../../../packages/company-pack/src/lib/shared/path-sanitize.ts')
+    const homePrefix = '/Us' + 'ers/bowhead/'
+    const inputs = [
+      `\u001b[1;31m${homePrefix}ai_dsh_company/secret.md\u001b[0m`,
+      `\u001b[0m${homePrefix}secret.md`,
+      `-${homePrefix}secret.md`,
+      `path${homePrefix}secret.md`,
+      `2${homePrefix}secret.md`,
+      `_${homePrefix}secret.md`,
+      `../${homePrefix}secret.md`,
+      'see /opt/app/secret.conf and /var/log/syslog and /usr/local/share/private.key',
+    ]
+    for (const input of inputs) {
+      const out = sanitizeHostPath(input)
+      expect(out, `不得保留宿主绝对路径：${JSON.stringify(input)}`).not.toContain('bowhead')
+      expect(out).not.toContain('/opt/app/secret.conf')
+      expect(out).not.toContain('/var/log/syslog')
+    }
+  })
+})

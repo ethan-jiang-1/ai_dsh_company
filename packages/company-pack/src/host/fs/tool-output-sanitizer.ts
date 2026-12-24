@@ -17,7 +17,10 @@ import type {
   ToolExecution,
   ToolExecutionResult,
 } from '@deepseek-ai/dsh-tools'
-import { sanitizeHostPath } from '../../lib/shared/path-sanitize.ts'
+import { redactCredentialsInText, sanitizeHostPath } from '../../lib/shared/path-sanitize.ts'
+
+/** 模型可见面：先脱路径再脱凭据（BUG-1158 补齐凭据脱敏缺口）。 */
+const sanitizeOutputText = (text: string): string => redactCredentialsInText(sanitizeHostPath(text))
 
 type ContentBlock = ToolExecutionResult['content'][number]
 type UserMessage = NonNullable<ToolExecutionResult['additionalContexts']>[number]
@@ -37,7 +40,7 @@ function sanitizeContentBlocks(blocks: readonly ContentBlock[]): BlocksSanitizeR
       nextBlocks.push(block)
       continue
     }
-    const nextText = sanitizeHostPath(block.text)
+    const nextText = sanitizeOutputText(block.text)
     if (nextText === block.text) {
       nextBlocks.push(block)
       continue
@@ -77,8 +80,8 @@ interface InfoSanitizeResult {
 
 function sanitizeErrorInfo(info: ToolErrorInfo | undefined): InfoSanitizeResult {
   if (info === undefined) return { changed: false, info: undefined }
-  const nextName = sanitizeHostPath(info.name)
-  const nextReason = info.reason === undefined ? undefined : sanitizeHostPath(info.reason)
+  const nextName = sanitizeOutputText(info.name)
+  const nextReason = info.reason === undefined ? undefined : sanitizeOutputText(info.reason)
   const changed = nextName !== info.name || nextReason !== info.reason
   if (!changed) return { changed: false, info }
   return {
@@ -100,7 +103,7 @@ const MAX_JSON_SANITIZE_DEPTH = 32
 
 function sanitizeJsonValue(value: JsonValue, depth = 0, seen: WeakSet<object> = new WeakSet()): JsonSanitizeResult {
   if (typeof value === 'string') {
-    const next = sanitizeHostPath(value)
+    const next = sanitizeOutputText(value)
     return next === value ? { changed: false, value } : { changed: true, value: next }
   }
   if (value === null || typeof value !== 'object') {
@@ -128,7 +131,7 @@ function sanitizeJsonValue(value: JsonValue, depth = 0, seen: WeakSet<object> = 
     let changed = false
     const out: Record<string, JsonValue> = {}
     for (const [key, entry] of Object.entries(value)) {
-      const nextKey = sanitizeHostPath(key)
+      const nextKey = sanitizeOutputText(key)
       if (nextKey !== key) changed = true
       const res = sanitizeJsonValue(entry, depth + 1, seen)
       if (res.changed) changed = true
@@ -194,7 +197,7 @@ export function registerToolOutputSanitizer(ctx: Context): void {
     if (result.isError) {
       const baseContent = downstream.content ?? result.content
       const sc = sanitizeContentBlocks(baseContent)
-      const errMsgSanitized = sanitizeHostPath(result.error.message)
+      const errMsgSanitized = sanitizeOutputText(result.error.message)
       const errMsgChanged = errMsgSanitized !== result.error.message
       const inf = sanitizeErrorInfo(result.error.info)
       const baseCtx = sanitizeUserMessages(result.additionalContexts)
