@@ -31,9 +31,13 @@ export interface SplitVerdictResult {
   readonly body: string
 }
 
-/** BUG-1163：body-sha256 覆盖域 = preamble + 头行之后正文；preamble 为空时与旧口径逐字节相同。 */
-export function hashedVerdictText(split: Pick<SplitVerdictResult, 'preamble' | 'body'>): string {
-  return split.preamble === '' ? split.body : `${split.preamble}\n${split.body}`
+/**
+ * BUG-1163：body-sha256 覆盖域 = preamble + 头行之后正文；无 preamble（index 0）时与旧口径逐字节相同。
+ * 有 preamble 时用 `[index, preamble, body]` 的 JSON 编码：把 body 前缀搬到 preamble 后拼接串不再相同，
+ * 单行空串 preamble 与「头行在第 0 行」也可区分（旧版 `${preamble}\n${body}` 两者都相等）。
+ */
+export function hashedVerdictText(split: Pick<SplitVerdictResult, 'index' | 'preamble' | 'body'>): string {
+  return split.index === 0 ? split.body : JSON.stringify([split.index, split.preamble, split.body])
 }
 
 /** Normalize verdict body text by stripping trailing whitespace (excluding trailing EOF newlines). */

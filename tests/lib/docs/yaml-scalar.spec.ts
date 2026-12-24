@@ -60,3 +60,18 @@ describe('yamlScalar 坏引号（BUG-368）', () => {
     expect(yamlScalarOrProblem('"\\U00110000"').problem).toBe('invalid-escape')
   })
 })
+
+
+// 负例留证 2026-12-25：encodeYamlScalar 快速路径/转义漏 U+2028/U+2029 与控制字符 → 写盘后 parseFrontmatterScalars 读不回。BUG-1162 修复前红，修复后绿。
+describe('R8-F8 BUG-1162 encodeYamlScalar control chars', () => {
+  it('BUG-1162 复核：控制字符与 U+2028/U+2029 必须转义且 yamlScalarOrProblem 读回原值', async () => {
+    const { encodeYamlScalar, yamlScalarOrProblem } = await import('../../../packages/company-pack/src/lib/docs/yaml-scalar.ts')
+    const values = ['a\u2028b', '\u2028lead', 'a\u2029b', 'a\u0000b', 'a\u0001b', 'a\u007fb', 'a\u0085b']
+    for (const value of values) {
+      const enc = encodeYamlScalar(value)
+      expect(enc.startsWith('"'), JSON.stringify(value)).toBe(true)
+      expect(enc, JSON.stringify(value)).not.toMatch(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/)
+      expect(yamlScalarOrProblem(enc)).toEqual({ value, problem: null })
+    }
+  })
+})

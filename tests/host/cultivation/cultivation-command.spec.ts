@@ -1203,7 +1203,7 @@ describe('R8-F8 BUG-1162 cultivation reject reason YAML roundtrip', () => {
     await withCultivationWorkspace(async (workspace, methods) => {
       const recordsDir = join(workspace, '.dsh-company', 'cultivation', 'records')
       const handler = cultivationRegistrations({ cultivationRoot: methods }).command
-      const reasons = ['成本超预算', '成本超预算 # 详见附件', '# 详见附件', '|', '>-']
+      const reasons = ['成本超预算', '成本超预算 # 详见附件', '# 详见附件', '|', '>-', 'a\u2028b', 'a\u0000b', 'a\u0001b']
       for (const [i, reason] of reasons.entries()) {
         const id = `r-reason-${String(i)}`
         writeFileSync(join(recordsDir, `${id}.md`), recordText(draft))

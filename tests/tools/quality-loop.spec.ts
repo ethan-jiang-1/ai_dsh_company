@@ -14,6 +14,7 @@ import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.t
 import {
   checkVerdictText as checkVerdictTextInPack,
   fixVerdictText as fixVerdictTextInPack,
+  hashedVerdictText,
   parseVerdictHeaderLine,
   splitVerdictText,
   verdictBodySha256,
@@ -35,6 +36,7 @@ import {
   parseVerdictHeader,
   splitVerdict,
   verdictBodyHash,
+  verdictHashedText,
 } from '../../tools/lib/company/quality-loop.ts'
 
 const METHODS_HOME = join(ROOT, 'tests/fixtures/methods/dsh-home/company/methods')
@@ -594,9 +596,24 @@ describe('R8-F8 BUG-1163 verdict preamble covered by body-sha256', () => {
     expect(checkVerdictTextInPack(tampered, verdictBodyHash).ok).toBe(false)
     expect(checkVerdictTextInMjs(tampered).ok).toBe(false)
 
-    // tools 孪生（audit 侧）同一口径：preamble 改动使哈希不符
-    const auditHash = verdictBodyHash(withPreamble)
-    expect(verdictBodyHash(withPreamble)).not.toBe(verdictBodyHash(good))
-    expect(auditHash).toBe(verdictBodyHash(withPreamble))
+    // tools 孪生（audit 侧）同一口径：同一 hashed 文本 + 真实对拍
+    const packSplit = splitVerdictText(withPreamble)
+    const toolsSplit = splitVerdict(withPreamble)
+    expect(verdictHashedText(toolsSplit.index, toolsSplit.preamble, toolsSplit.body)).toBe(hashedVerdictText(packSplit))
+    expect(verdictBodyHash(verdictHashedText(toolsSplit.index, toolsSplit.preamble, toolsSplit.body)))
+      .not.toBe(verdictBodyHash(good))
+  })
+
+  it('BUG-1163 复核：preamble/body 边界绑进哈希——把 body 首行搬到 preamble 或只加一个前导空行都须失败', () => {
+    const header = '<!-- quality-loop: round=1 session=s1 preset=quality-loop-verifier depth=2 producer=p1 method=requirements-trace@1.0.0 body-sha256=PLACEHOLDER -->'
+    const good = `${header.replace('PLACEHOLDER', verdictBodyHash(BODY))}\n${BODY}`
+    const firstLine = BODY.split('\n')[0] ?? ''
+    const rest = BODY.split('\n').slice(1).join('\n')
+    const moved = `${firstLine}\n${header.replace('PLACEHOLDER', verdictBodyHash(BODY))}\n${rest}`
+    expect(checkVerdictTextInPack(moved, verdictBodyHash).ok).toBe(false)
+    expect(checkVerdictTextInMjs(moved).ok).toBe(false)
+    expect(checkVerdictTextInPack(`\n${good}`, verdictBodyHash).ok).toBe(false)
+    expect(checkVerdictTextInMjs(`\n${good}`).ok).toBe(false)
+    expect(checkVerdictTextInPack(good, verdictBodyHash).ok).toBe(true)
   })
 })

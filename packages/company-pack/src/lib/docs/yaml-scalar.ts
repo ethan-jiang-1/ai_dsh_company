@@ -108,8 +108,17 @@ export function yamlScalar(raw: string): string {
  * BUG-1162：把单行自由文本编码为 YAML 标量，保证 `yamlScalarOrProblem` 读回逐字相同。
  * 简单安全值保持裸写（可读性）；含 `#` / 块标量指示符 / 引号 / 控制字符等一律双引号转义。
  */
+/** 必须转义的码点：C0/C1 控制字符与 YAML 行分隔符 U+2028/U+2029（否则 parseFrontmatterScalars 的 `.` 读不回 / 写盘守卫拒绝）。 */
+function unsafeScalarCodePoint(cp: number): boolean {
+  return cp < 0x20 || (cp >= 0x7f && cp <= 0x9f) || cp === 0x2028 || cp === 0x2029
+}
+
 export function encodeYamlScalar(value: string): string {
-  if (/^[A-Za-z0-9_./()\u4e00-\u9fff][^\n\r#:]*$/.test(value) && value === value.trim() && !value.includes(' #')) {
+  let hasUnsafe = false
+  for (const ch of value) {
+    if (unsafeScalarCodePoint(ch.codePointAt(0) ?? 0)) { hasUnsafe = true; break }
+  }
+  if (!hasUnsafe && /^[A-Za-z0-9_./()\u4e00-\u9fff][^\n\r#:]*$/.test(value) && value === value.trim() && !value.includes(' #')) {
     return value
   }
   let out = '"'
@@ -120,7 +129,8 @@ export function encodeYamlScalar(value: string): string {
     else if (ch === '\n') out += '\\n'
     else if (ch === '\r') out += '\\r'
     else if (ch === '\t') out += '\\t'
-    else if (cp < 0x20 || cp === 0x7f) out += `\\x${cp.toString(16).padStart(2, '0')}`
+    else if (cp === 0x2028 || cp === 0x2029) out += `\\u${cp.toString(16).padStart(4, '0')}`
+    else if (cp < 0x20 || (cp >= 0x7f && cp <= 0x9f)) out += `\\x${cp.toString(16).padStart(2, '0')}`
     else if (cp > 0xffff) out += `\\U${cp.toString(16).padStart(8, '0')}`
     else out += ch
   }

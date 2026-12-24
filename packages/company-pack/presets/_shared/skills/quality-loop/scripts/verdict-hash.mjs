@@ -77,9 +77,12 @@ function split(text) {
   }
 }
 
-/** BUG-1163：body-sha256 覆盖域 = preamble + 头行之后正文（preamble 空时与旧口径一致）。 */
+/**
+ * BUG-1163：body-sha256 覆盖域 = preamble + 头行之后正文；index 0（无 preamble）保持旧口径。
+ * 有 preamble 时用 [index, preamble, body] 的 JSON 编码把边界绑进哈希（与 lib 同一判据）。
+ */
 function hashedVerdictText(split) {
-  return split.preamble === '' ? split.body : `${split.preamble}\n${split.body}`
+  return split.index === 0 ? split.body : JSON.stringify([split.index, split.preamble, split.body])
 }
 
 /** 回填头里的 body-sha256：重建 `<!-- quality-loop: <fields> -->`，重复 token 归一为唯一；正文一个字节不动。 */
@@ -129,7 +132,7 @@ function main(argv) {
     if (!existsSync(fixFile)) throw new Error(`文件不存在：${resolve(fixFile)}`)
     const fixed = fixVerdictText(readFileSync(fixFile, 'utf8'))
     writeFileSync(fixFile, fixed)
-    console.log(`body-sha256=${hashBody(split(fixed).body)}`)
+    console.log(`body-sha256=${hashBody(hashedVerdictText(split(fixed)))}`)
     return 0
   }
   const checkFile = valueOf('check')
