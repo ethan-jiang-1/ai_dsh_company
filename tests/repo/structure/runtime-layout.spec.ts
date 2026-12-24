@@ -20,7 +20,7 @@ const FIXTURE_ALLOW = new Map<string, Set<string>>([
   ['tests/tools/behavior-eval-cases.spec.ts', new Set(['base.json', 'out.json'])],
   ['tests/tools/session-store-key.spec.ts', new Set(['ws'])],
   ['tests/tools/converge-rules.spec.ts', new Set(['probe-ws'])],
-  ['tests/repo/structure/prune-policy.spec.ts', new Set(['README.md', 'backups', 'backups-old'])],
+  ['tests/repo/structure/prune-policy.spec.ts', new Set(['README.md', 'backups', 'backups-old', 'foo'])],
   ['tests/repo/structure/runtime-layout.spec.ts', new Set(['zz-wild-smoke', 'zz-join-smoke', 'ops'])],
 ])
 
