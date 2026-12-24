@@ -1,0 +1,42 @@
+---
+status: 调查中
+severity: P1
+opened: 2026-12-24
+---
+
+# BUG-1157：`sanitizeHostPath` 的前视断言让 ANSI 彩色 / `-` 前缀 / 词字符前缀的宿主绝对路径完全漏脱敏
+
+> 严重级别：P1（宿主用户名泄露进模型上下文）｜发现：2026-12-24｜状态：调查中
+>
+> 来源：第八轮只报不修，详见 [研究题名页](../research/bug-hunt-round8/README.md)
+
+## 症状
+`POSIX_HOST_PATH_RE` 的 `(?<![A-Za-z0-9_.\-/])` 前视断言把「前面紧跟字母 / 数字 / 下划线 / 点 / 减号 / 斜杠」的宿主路径整条放过。ANSI SGR 颜色前缀正好以 `m` 结尾（`\e[1;31m`、`\e[0m`），所以任何彩色 bash 输出里的宿主路径 100% 漏；`ls --color` 还会造成部分脱敏（停在 `;`，留下 `34mbowhead`）。实测 22 条真实语料 12 条泄露，用户名直接进模型上下文——而这正是该模块唯一存在的理由。
+
+## 运行面
+lib/shared（path-sanitize）→ host/fs（tool-output-sanitizer）→ 模型可见工具输出
+
+## 复现
+```sh
+node --import tsx/esm -e "
+import { sanitizeHostPath } from './packages/company-pack/src/lib/shared/path-sanitize.ts'
+for (const s of ['\u001b[1;31m/Users/bowhead/secret.md\u001b[0m', '-/Users/bowhead/secret.md', '2/Users/bowhead/secret.md', 'path/Users/bowhead/secret.md', '../Users/bowhead/secret.md']) console.log(JSON.stringify({ in: s, out: sanitizeHostPath(s) }))"
+# 实测输出（全部原样返回 = 泄露）：
+# {"in":"\u001b[1;31m/Users/bowhead/secret.md\u001b[0m","out":"\u001b[1;31m/Users/bowhead/secret.md\u001b[0m"}
+# {"in":"-/Users/bowhead/secret.md","out":"-/Users/bowhead/secret.md"}
+# {"in":"2/Users/bowhead/secret.md","out":"2/Users/bowhead/secret.md"}
+# {"in":"path/Users/bowhead/secret.md","out":"path/Users/bowhead/secret.md"}
+# {"in":"../Users/bowhead/secret.md","out":"../Users/bowhead/secret.md"}
+```
+
+## 根因与证据
+`packages/company-pack/src/lib/shared/path-sanitize.ts:72-75`：`${URL_SHIELD}|(?:(?<=file:\/\/)|(?<![A-Za-z0-9_.\-/]))\/${HOST_ROOTS}\/[^${REDACT_STOP_CLASS}]+`——负向前视过宽；`REDACT_STOP_CLASS` 含 `;` 造成半脱敏；`HOST_ROOTS`（`:45`）不含 `/opt` `/usr` `/srv` `/mnt` `/var/lib` `/var/log`，`//Users//` 双斜杠、UNC `\\server\share`、JSON 转义斜杠 `\/Users\/` 也全部泄露（53 例语料 27 例泄露）。
+
+## 失败类与同类排查
+信息泄露 / 守卫与执行器解释分裂（[failure classes](../../tests/failure-classes.md)）。与 BUG-1098（`sanitizeJsonValue` 键名漏脱敏）不同——那条修 JSON 键名，本条是纯文本 content block 的正则前视。同模块：BUG-1158（凭据面零脱敏）。
+
+## 修复方案与范围
+去掉「路径必须独立成词」的前视前提（改为「前面不是路径分隔符且不在 URL 内」），先剥 ANSI 再匹配；`HOST_ROOTS` 与停止字符类按真实泄露语料重定；补一条「宿主路径形状不得出现在输出」的负向 PBT（含 ANSI / diff / JSON 转义 / UNC / 双斜杠）。
+
+## 已修判定
+上述 5 类输入与 `/opt` `/usr` `/var/log` / UNC / JSON 转义形态在 `sanitizeHostPath` 后均不含宿主路径。

@@ -60,6 +60,7 @@ opened: YYYY-MM-DD
 
 | 研究题 | 状态 | 一句话 |
 |---|---|---|
+| [bug-hunt-round8](bug-hunt-round8/README.md) | 已定性 | 第八轮全仓找 bug：RE-51 / RE-31 深化 × 第七轮后新代码未猎区 × 契约数据与测试自身完整性（产出 48 张 P0/P1 卡，只报不修） |
 
 > 本页仅登记活跃研究题名与写作规范（受 `doc-budget` 活跃索引上限约束，不再堆叠历史归档迁移流水）。已归档研究题与 L1 冷账索引见 [研究归档](../_archive/research/README.md)，已剪枝 L2 原文按需运行 `pnpm backlog:history -- <slug>`；逐文件清单不在索引里重复。
 
