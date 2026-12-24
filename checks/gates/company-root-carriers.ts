@@ -219,8 +219,17 @@ function collectHostFsBindings(sf: ts.SourceFile): HostFsBindings {
   const fsNamespaces = new Set<string>()
   const requireFns = new Set<string>(['require'])
 
+  const createRequireNames = new Set<string>(['createRequire'])
   for (const stmt of sf.statements) {
     if (!ts.isImportDeclaration(stmt) || !ts.isStringLiteral(stmt.moduleSpecifier)) continue
+    if (stmt.moduleSpecifier.text === 'node:module' || stmt.moduleSpecifier.text === 'module') {
+      const named = stmt.importClause?.namedBindings
+      if (named !== undefined && ts.isNamedImports(named)) {
+        for (const el of named.elements) {
+          if ((el.propertyName?.text ?? el.name.text) === 'createRequire') createRequireNames.add(el.name.text)
+        }
+      }
+    }
     const fromFs = isFsImportSpecifier(stmt.moduleSpecifier.text)
     const clause = stmt.importClause
     if (clause === undefined) continue
@@ -246,7 +255,7 @@ function collectHostFsBindings(sf: ts.SourceFile): HostFsBindings {
   const collectRequireBindings = (node: ts.Node): void => {
     if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer !== undefined) {
       const init = unwrapFsExpr(node.initializer)
-      if (ts.isCallExpression(init) && ts.isIdentifier(init.expression) && init.expression.text === 'createRequire') {
+      if (ts.isCallExpression(init) && ts.isIdentifier(init.expression) && createRequireNames.has(init.expression.text)) {
         requireFns.add(node.name.text)
       }
     }
@@ -272,6 +281,7 @@ function collectHostFsBindings(sf: ts.SourceFile): HostFsBindings {
             fsAmbiguousAliases.set(node.name.text, prop)
           }
         } else if (ts.isIdentifier(init)) {
+          if (fsNamespaces.has(init.text)) fsNamespaces.add(node.name.text)
           const mapped = aliases.get(init.text)
           if (mapped !== undefined) aliases.set(node.name.text, mapped)
           else if (UNAMBIGUOUS_WRITE_CALLS.has(init.text)) aliases.set(node.name.text, init.text)

@@ -384,6 +384,8 @@ test('BUG-1141：createRequire 与动态 import 的 fs 命名空间/解构别名
       ['req-inline.ts', "import { createRequire } from 'node:module'\nexport const w = (p: string, d: string) => createRequire(import.meta.url)('node:fs/promises').writeFile(p, d)\n"],
       ['dyn-ns.ts', "export const w = async (p: string, d: string) => { const fsp = await import('node:fs/promises'); return fsp.writeFile(p, d) }\n"],
       ['dyn-destruct.ts', "export const w = async (p: string, d: string) => { const { writeFile: wf } = await import('node:fs/promises'); return wf(p, d) }\n"],
+      ['double-hop-ns.ts', "import * as fsp from 'node:fs/promises'\nconst f = fsp\nexport const w = (p: string, d: string) => f.writeFile(p, d)\n"],
+      ['cr-aliased.ts', "import { createRequire as cr } from 'node:module'\nconst req = cr(import.meta.url)\nconst fsp = req('node:fs/promises')\nexport const w = (p: string, d: string) => fsp.writeFile(p, d)\n"],
       ['builtin-module.ts', "const fsp = (globalThis.process as unknown as { getBuiltinModule(s: string): { writeFile(p: string, d: string): Promise<void> } }).getBuiltinModule('node:fs/promises')\nexport const w = (p: string, d: string) => fsp.writeFile(p, d)\n"],
     ]
     for (const [name, body] of writers) writeFileSync(join(hostDir, name), body, 'utf8')

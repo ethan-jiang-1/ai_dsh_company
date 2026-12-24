@@ -37,7 +37,7 @@ export function run({ root, ok, fail }: GateContext): void {
   const problems: string[] = [...ledgerResult.problems]
   let claims = 0
   // 与 bug-coverage 共用同一扫描口径（.spec.ts/.spec.tsx/.test.ts、it/test/describe 含 .each、每行全部 BUG 号）。
-  const guards = bugGuards(root)
+  const guards = existsSync(join(root, 'tests')) ? bugGuards(root) : new Map<string, readonly string[]>()
   for (const id of [...guards.keys()].sort()) {
     const num = Number(id)
     const label = `BUG-${id}`

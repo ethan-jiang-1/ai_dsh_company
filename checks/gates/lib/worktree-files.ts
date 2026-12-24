@@ -122,7 +122,8 @@ export function collectWorktreeTextCandidates(
         fd = openSync(abs, 'r')
         const buf = Buffer.alloc(8192)
         const n = readSync(fd, buf, 0, buf.length, 0)
-        if (buf.subarray(0, n).includes(0)) { skipped++; continue }
+        const hasUtf16Bom = (buf[0] === 0xff && buf[1] === 0xfe) || (buf[0] === 0xfe && buf[1] === 0xff)
+        if (!hasUtf16Bom && buf.subarray(0, n).includes(0)) { skipped++; continue }
       } catch {
         skipped++
         continue
