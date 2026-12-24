@@ -28,7 +28,7 @@ import { installNewSessionFocusReturn } from './wiring/new-session-focus-return.
 import { createArchiveFallback } from './wiring/session-archive-fallback.ts'
 import { createAttentionRegistry } from './contract/attention-registry.ts'
 import { createMergedAttentionObservable, createSwitchableAttentionObservable, createSwitchableObservable, type WorkspacesListObservableLike, type WorkspacesSnapshotLike } from './contract/attention-source.ts'
-import { createSessionPageFaceCache } from './contract/attention-history.ts'
+import { createSessionPageCoalescer, type SessionPageCoalescer } from './contract/attention-history.ts'
 import { installAttentionObservers } from './wiring/attention-observers.ts'
 import { createCompanyDataPlane, WORKSPACE_TEXT_PATHS } from './contract/company-data-plane.ts'
 import { createLeadLookup } from './contract/company-session-adapters.ts'
@@ -258,7 +258,11 @@ export function apply(ctx: ClientContext): Promise<void> {
   registerLayer0SurfaceShadows(ctx)
 
   // BUG-404 + BUG-438：顶栏/侧栏角标、HQ 与输入框状态胶囊共享「活体 + 跨会话历史重建」合并待办源（同步过滤归档会话）。
-  const sharePageHistory = createSessionPageFaceCache()
+  const pageHistoryCoalescer = createSessionPageCoalescer()
+  const sharePageHistory = pageHistoryCoalescer.wrap
+  ctx.inject(['remote.session'], (scoped) => {
+    scoped.effect(() => () => { pageHistoryCoalescer.clear() })
+  })
   const switchableAttention = createSwitchableAttentionObservable({
     getSnapshot: () => attention.snapshot(),
     subscribe: listener => attention.subscribe(listener),
@@ -564,7 +568,7 @@ function registerCompanyTabsWiring(
   deliverablesFocusStore: DeliverablesFocusStore,
   openHqStrategy: () => void,
   leadComposerDeliveryScope: object,
-  sharePageHistory: ReturnType<typeof createSessionPageFaceCache>,
+  sharePageHistory: SessionPageCoalescer['wrap'],
 ): void {
   ctx.inject(['sessions', 'uiWorkspace', 'remote.session', 'remote.workspaceFiles', 'remote.commands', 'slots', 'sidebarRight', 'sidebarRightTabs'], (scoped) => {
     const sessions = scoped.sessions

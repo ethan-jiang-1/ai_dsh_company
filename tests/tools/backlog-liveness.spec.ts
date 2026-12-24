@@ -913,7 +913,7 @@ describe('backlog institution, migrated headers and recursive membership', () =>
     expect(out).not.toContain('2026-12-24-ok.md')
   })
 
-  it('覆盖 backlogGcPressureWarnings (settled_issues 超水位) 与非封闭去向 / 非法日期 / 多行续行边界', async () => {
+  it('覆盖 backlogGcPressureWarnings（settled_issues 超水位）', async () => {
     const { backlogGcPressureWarnings } = await import('../../checks/lib/backlog-liveness.ts')
     const { tmpdir } = await import('node:os')
     const root = mkdtempSync(join(tmpdir(), 'bl-edges-'))

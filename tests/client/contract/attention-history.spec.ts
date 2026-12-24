@@ -11,7 +11,7 @@ import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import {
   HISTORY_PAGE_MESSAGES,
   createCoalescedSessionPageFace,
-  createSessionPageFaceCache,
+  createSessionPageCoalescer,
   historyCandidates,
   readPendingAcrossSessions,
   readSessionEvents,
@@ -457,7 +457,7 @@ describe('session/page 冷读请求合并（seeded-rpc-budget）', () => {
     maxMessages,
   })
 
-  it('并发相同请求合并为 1 次底层调用，TTL 内复用、过期后重发', async () => {
+  it('并发相同请求合并为 1 次底层调用，固定游标 TTL 内复用、过期后重发', async () => {
     let calls = 0
     let clock = 1_000
     let finishFirst: ((value: { readonly ok: true; readonly value: SessionPage }) => void) | undefined
@@ -487,35 +487,58 @@ describe('session/page 冷读请求合并（seeded-rpc-budget）', () => {
     expect(calls).toBe(2)
   })
 
-  it('不同 address / throughSeq / maxMessages 不串键，并按 128 上限淘汰最旧条目', async () => {
+  it('不同 address（含 subagent）、throughSeq、beforeSeq、maxMessages、turnWindow 不串键，并按 128 上限淘汰最旧条目', async () => {
     let calls = 0
     const raw: SessionPageFace = () => {
       calls += 1
       return Promise.resolve({ ok: true, value: emptyPage })
     }
     const coalesced = createCoalescedSessionPageFace(raw, { ttlMs: 5_000, now: () => 0 })
+    const subA: SessionPageRequest = {
+      address: { kind: 'subagent', parentSessionId: 'p1' as SessionId, childSessionId: 'c1' as SessionId, mode: 'continuable' },
+      throughSeq: 10,
+      maxMessages: 1,
+    }
+    const subB: SessionPageRequest = {
+      address: { kind: 'subagent', parentSessionId: 'p1' as SessionId, childSessionId: 'c1' as SessionId, mode: 'one-shot' },
+      throughSeq: 10,
+      maxMessages: 1,
+    }
     await coalesced(reqFor('s1', 10, 1))
     await coalesced(reqFor('s2', 10, 1))
     await coalesced(reqFor('s1', 11, 1))
     await coalesced(reqFor('s1', 10, 2))
-    expect(calls).toBe(4)
+    await coalesced({ ...reqFor('s1', 10, 1), beforeSeq: 5 })
+    await coalesced({ ...reqFor('s1', 10, 1), turnWindow: { minMessages: 1, minTurns: 1 } })
+    await coalesced({ ...reqFor('s1', 10, 1), turnWindow: { minMessages: 2, minTurns: 1 } })
+    await coalesced(subA)
+    await coalesced(subB)
+    expect(calls).toBe(9)
 
     for (let i = 0; i < 126; i += 1) {
       await coalesced(reqFor(`evict-${String(i)}`, 1, 1))
     }
     // 最早的 s1/10/1 已被淘汰，重调应重新触发底层 RPC
     await coalesced(reqFor('s1', 10, 1))
-    expect(calls).toBe(131)
+    expect(calls).toBe(136)
   })
 
-  it('单个调用方 abort 不影响并发等待者，且预 abort 直接返回失败不发起 RPC', async () => {
+  // 负例留证 2026-12-24：若回退为单函数忽略 signal 或只清 waiter 不 abort 底层 controller，
+  // 所有等待者 abort 后底层 signal 仍为 false 且残留 inflight 会污染后续重试。
+  it('单个调用方 abort 不影响并发等待者且不取消底层；全部 abort 取消底层并清理 inflight，rejection 正确清理', async () => {
     let calls = 0
+    let lastSignal: AbortSignal | undefined
     let finish: ((value: { readonly ok: true; readonly value: SessionPage }) => void) | undefined
-    const raw: SessionPageFace = () => {
+    let failNext: ((reason: unknown) => void) | undefined
+    const raw: SessionPageFace = (_req, sig) => {
       calls += 1
-      return new Promise((resolve) => { finish = resolve })
+      lastSignal = sig
+      return new Promise((resolve, reject) => {
+        finish = resolve
+        failNext = reject
+      })
     }
-    const coalesced = createCoalescedSessionPageFace(raw, { ttlMs: 0 })
+    const coalesced = createCoalescedSessionPageFace(raw, { ttlMs: 5_000, now: () => 0 })
     const preAborted = new AbortController()
     preAborted.abort()
     expect(await coalesced(reqFor('s1'), preAborted.signal)).toEqual({ ok: false, error: { message: 'aborted' } })
@@ -527,20 +550,156 @@ describe('session/page 冷读请求合并（seeded-rpc-budget）', () => {
     const p2 = coalesced(reqFor('s1'), c2.signal)
     await Promise.resolve()
     expect(calls).toBe(1)
+    const firstSignal = lastSignal
     c1.abort()
     expect(await p1).toEqual({ ok: false, error: { message: 'aborted' } })
+    expect(firstSignal?.aborted).toBe(false)
     finish?.({ ok: true, value: emptyPage })
     expect(await p2).toEqual({ ok: true, value: emptyPage })
+
+    // 全部等待者 abort：底层 signal 被取消，且旧请求稍后完成不写入 recent
+    const c3 = new AbortController()
+    const c4 = new AbortController()
+    const p3 = coalesced(reqFor('s2'), c3.signal)
+    const p4 = coalesced(reqFor('s2'), c4.signal)
+    await Promise.resolve()
+    expect(calls).toBe(2)
+    const abortedUnderlying = lastSignal
+    c3.abort()
+    expect(abortedUnderlying?.aborted).toBe(false)
+    c4.abort()
+    expect(await p3).toEqual({ ok: false, error: { message: 'aborted' } })
+    expect(await p4).toEqual({ ok: false, error: { message: 'aborted' } })
+    expect(abortedUnderlying?.aborted).toBe(true)
+    finish?.({ ok: true, value: emptyPage })
+    await Promise.resolve()
+
+    // 新请求重新发起 RPC；模拟底层抛出非 Error 字符串也会清理 inflight
+    const rejPromise = coalesced(reqFor('s2'), new AbortController().signal)
+    await Promise.resolve()
+    expect(calls).toBe(3)
+    failNext?.('raw-boom')
+    await expect(rejPromise).rejects.toThrow('raw-boom')
+
+    const errPromise = coalesced(reqFor('s2'), new AbortController().signal)
+    await Promise.resolve()
+    expect(calls).toBe(4)
+    failNext?.(new Error('net-down'))
+    await expect(errPromise).rejects.toThrow('net-down')
   })
 
-  it('createSessionPageFaceCache 对同一原始函数返回同一包装器，对不同函数隔离', () => {
-    const cache = createSessionPageFaceCache()
-    const rawA: SessionPageFace = () => Promise.resolve({ ok: true, value: emptyPage })
-    const rawB: SessionPageFace = () => Promise.resolve({ ok: true, value: emptyPage })
-    const wrappedA1 = cache(rawA)
-    const wrappedA2 = cache(rawA)
-    const wrappedB = cache(rawB)
-    expect(wrappedA1).toBe(wrappedA2)
-    expect(wrappedA1).not.toBe(wrappedB)
+  // 负例留证 2026-12-24（BLOCKER-1）：vendor RemoteNamespaceService.page 每次属性读取都返回新闭包；
+  // 旧 WeakMap(raw) 100% miss 导致 3 处组件各自建缓存（RPC=3），改为共享 createSessionPageCoalescer 后合并为 1。
+  it('createSessionPageCoalescer 对每次读取都返回新闭包的 getter 仍跨包装器合并，且 clear() 中断并发并清空缓存', async () => {
+    let calls = 0
+    let lastSignal: AbortSignal | undefined
+    let finish: ((value: { readonly ok: true; readonly value: SessionPage }) => void) | undefined
+    const backend: SessionPageFace = (_req, sig) => {
+      calls += 1
+      lastSignal = sig
+      return new Promise((resolve) => { finish = resolve })
+    }
+    const remoteSession = {} as { page: SessionPageFace }
+    Object.defineProperty(remoteSession, 'page', {
+      configurable: true,
+      get() {
+        return (req: SessionPageRequest, sig?: AbortSignal) => backend(req, sig)
+      },
+    })
+    expect(remoteSession.page).not.toBe(remoteSession.page)
+
+    const coalescer = createSessionPageCoalescer({ ttlMs: 5_000, now: () => 1_000 })
+    const w1 = coalescer.wrap(remoteSession.page)
+    const w2 = coalescer.wrap(remoteSession.page)
+    const w3 = coalescer.wrap(remoteSession.page)
+    const [p1, p2, p3] = [w1(reqFor('s1')), w2(reqFor('s1')), w3(reqFor('s1'))]
+    await Promise.resolve()
+    expect(calls).toBe(1)
+    finish?.({ ok: true, value: emptyPage })
+    expect(await Promise.all([p1, p2, p3])).toEqual([
+      { ok: true, value: emptyPage },
+      { ok: true, value: emptyPage },
+      { ok: true, value: emptyPage },
+    ])
+
+    // clear() 后再调应重发，且 clear() 前挂起的在途请求完成后不写入 recent
+    coalescer.clear()
+    const staleInflight = w1(reqFor('s1'))
+    await Promise.resolve()
+    expect(calls).toBe(2)
+    const clearedSignal = lastSignal
+    coalescer.clear()
+    expect(clearedSignal?.aborted).toBe(true)
+    finish?.({ ok: true, value: emptyPage })
+    await staleInflight
+    const freshAfterClear = w2(reqFor('s1'))
+    await Promise.resolve()
+    expect(calls).toBe(3)
+    finish?.({ ok: true, value: emptyPage })
+    await freshAfterClear
+  })
+
+  // 负例留证 2026-12-24（BLOCKER-2）：旧实现对可变 HEAD 探测（MAX_SAFE_INTEGER / 缺省 throughSeq）与 { ok: false }
+  // 也做 1500ms TTL 缓存，导致 pulse 触发的 300ms 内重扫读回旧事件并毒化瞬时失败重试。
+  it('HEAD 游标探测与 { ok: false } 瞬时失败绝不进 TTL 缓存，并发 HEAD 探测仍合并为 1 次 RPC', async () => {
+    let clock = 1_000
+    let seq = 0
+    const log: SessionPage['records'][number][] = [
+      { type: 'event', event: { seq: 0, type: 'session/start', time: 1, data: {} } },
+    ]
+    let headCalls = 0
+    let finishHead: ((value: { readonly ok: true; readonly value: SessionPage }) => void) | undefined
+    const backend: SessionPageFace = (request) => {
+      const throughSeq = request.throughSeq
+      if (throughSeq === undefined || throughSeq === Number.MAX_SAFE_INTEGER) {
+        headCalls += 1
+        if (throughSeq === undefined && finishHead !== undefined) {
+          return new Promise((resolve) => { finishHead = resolve })
+        }
+        const tail = log.at(-1)
+        return Promise.resolve({ ok: true, value: { records: tail === undefined ? [] : [tail], hasMore: false } })
+      }
+      const records = log.filter(r => r.event.seq <= throughSeq)
+      return Promise.resolve({ ok: true, value: { records, hasMore: false } })
+    }
+    const coalesced = createCoalescedSessionPageFace(backend, { ttlMs: 1_500, now: () => clock })
+    const scan1 = await readSessionEvents(coalesced, 's1')
+    expect(scan1?.events).toHaveLength(1)
+
+    seq += 1
+    log.push({
+      type: 'event',
+      event: { seq, type: 'approval/asked', time: 2, data: { id: 'a1', toolName: 'request_signoff', reason: 'r' } },
+    })
+    clock = 1_300
+    const scan2 = await readSessionEvents(coalesced, 's1')
+    expect(scan2?.events).toHaveLength(2)
+    expect(headCalls).toBe(2)
+
+    // 省略 throughSeq 的 HEAD 请求同样不入 recent，但并发时合并为 1 次 RPC
+    const omitReq: SessionPageRequest = { address: { kind: 'session', sessionId: 's1' as SessionId }, maxMessages: 1 }
+    finishHead = () => {}
+    const h1 = coalesced(omitReq)
+    const h2 = coalesced(omitReq)
+    await Promise.resolve()
+    expect(headCalls).toBe(3)
+    const tail = log.at(-1)
+    finishHead({ ok: true, value: { records: tail === undefined ? [] : [tail], hasMore: false } })
+    await Promise.all([h1, h2])
+    finishHead = undefined
+    await coalesced(omitReq)
+    expect(headCalls).toBe(4)
+
+    // 瞬时 { ok: false } 绝不缓存，TTL 内立刻重试能成功
+    let failOnceCalls = 0
+    const flakyFace: SessionPageFace = () => {
+      failOnceCalls += 1
+      if (failOnceCalls === 1) return Promise.resolve({ ok: false, error: { message: 'timeout' } })
+      return Promise.resolve({ ok: true, value: emptyPage })
+    }
+    const flaky = createCoalescedSessionPageFace(flakyFace, { ttlMs: 5_000, now: () => 1_000 })
+    expect((await flaky(reqFor('s-err', 5, 10))).ok).toBe(false)
+    expect((await flaky(reqFor('s-err', 5, 10))).ok).toBe(true)
+    expect(failOnceCalls).toBe(2)
   })
 })

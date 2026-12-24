@@ -1037,12 +1037,15 @@ describe('BUG-863：日期动议草稿不被无日期目录饿死', () => {
       await act(async () => {
         root.render(createElement(OpsHubTab, opsProps(rt, { useSessions })))
       })
-      expect(host.querySelector('[data-ops-elapsed]')?.textContent).toBeDefined()
+      const before = host.querySelector('[data-ops-elapsed]')?.textContent?.trim() ?? ''
+      expect(before.length).toBeGreaterThan(0)
       await act(async () => { await vi.advanceTimersByTimeAsync(1_100) })
-      expect(host.querySelector('[data-ops-elapsed]')?.textContent).toBeDefined()
+      const after = host.querySelector('[data-ops-elapsed]')?.textContent?.trim() ?? ''
+      expect(after).not.toBe(before)
     } finally {
       await act(async () => { root.unmount() })
       host.remove()
+      expect(vi.getTimerCount()).toBe(0)
       vi.useRealTimers()
     }
   })

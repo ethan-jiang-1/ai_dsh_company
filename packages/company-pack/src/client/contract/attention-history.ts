@@ -47,81 +47,140 @@ function abortedPageResult(): SessionPageResult {
   return { ok: false, error: { message: 'aborted' } }
 }
 
+function serializeSessionAddress(address: SessionAddress): readonly unknown[] {
+  return address.kind === 'subagent'
+    ? ['subagent', address.parentSessionId, address.childSessionId, address.mode]
+    : ['session', address.sessionId]
+}
+
 function sessionPageCacheKey(request: SessionPageRequest): string {
   return JSON.stringify([
-    request.address,
+    serializeSessionAddress(request.address),
     request.throughSeq ?? null,
     request.beforeSeq ?? null,
     request.maxMessages ?? null,
+    request.turnWindow === undefined ? null : [request.turnWindow.minMessages, request.turnWindow.minTurns],
   ])
 }
 
+/** 仅固定历史游标（0 <= throughSeq < MAX_SAFE_INTEGER）不可变，允许进短窗 TTL 缓存；HEAD 探测永远直达网关。 */
+function isPinnedPageRequest(request: SessionPageRequest): boolean {
+  return typeof request.throughSeq === 'number'
+    && Number.isSafeInteger(request.throughSeq)
+    && request.throughSeq >= 0
+    && request.throughSeq < Number.MAX_SAFE_INTEGER
+}
+
+interface InflightPageEntry {
+  readonly generation: number
+  readonly controller: AbortController
+  readonly promise: Promise<SessionPageResult>
+  waiters: number
+}
+
+/** 跨 `RemoteNamespaceService` 每次属性读取新闭包的共享 `session/page` 合并器（HMR 安全，零模块级状态）。 */
+export interface SessionPageCoalescer {
+  readonly wrap: (page: SessionPageFace) => SessionPageFace
+  readonly clear: () => void
+}
+
 /**
- * 合并并发与短窗内完全相同的 `remote.session.page` 请求，避免 `mergedAttention`、`CompanyHq` 与
- * `AttentionTab` 在冷重载时对同一批会话重复发两轮 RPC。
+ * 合并并发完全相同的 `remote.session.page` 请求（全请求 singleflight），并对固定历史游标
+ * （`0 <= throughSeq < MAX_SAFE_INTEGER`）且 `{ ok: true }` 的结果做短窗 TTL 缓存；
+ * 可变 HEAD 游标探测与 `{ ok: false }` 瞬时失败绝不入 `recent`，避免吞掉 `companySessionPulse` 或毒化重试。
  */
-export function createCoalescedSessionPageFace(
-  page: SessionPageFace,
+export function createSessionPageCoalescer(
   options?: { readonly ttlMs?: number; readonly now?: () => number },
-): SessionPageFace {
+): SessionPageCoalescer {
   const ttlMs = options?.ttlMs ?? DEFAULT_PAGE_CACHE_TTL_MS
   const now = options?.now ?? (() => Date.now())
-  const inflight = new Map<string, Promise<SessionPageResult>>()
+  let generation = 0
+  const inflight = new Map<string, InflightPageEntry>()
   const recent = new Map<string, { readonly expiresAt: number; readonly result: SessionPageResult }>()
-  return (request, signal) => {
+  const wrap = (page: SessionPageFace): SessionPageFace => (request, signal) => {
     if (signal?.aborted === true) return Promise.resolve(abortedPageResult())
     const key = sessionPageCacheKey(request)
-    const cached = recent.get(key)
-    if (cached !== undefined) {
-      if (now() < cached.expiresAt) return Promise.resolve(cached.result)
-      recent.delete(key)
+    const pinned = isPinnedPageRequest(request)
+    if (pinned) {
+      const cached = recent.get(key)
+      if (cached !== undefined) {
+        if (now() < cached.expiresAt) return Promise.resolve(cached.result)
+        recent.delete(key)
+      }
     }
-    let shared = inflight.get(key)
-    if (shared === undefined) {
-      shared = Promise.resolve().then(() => page(request)).then((result) => {
-        inflight.delete(key)
-        if (ttlMs > 0) {
-          if (recent.size >= MAX_PAGE_CACHE_ENTRIES) {
-            const oldestKey = recent.keys().next().value
-            if (oldestKey !== undefined) recent.delete(oldestKey)
+    let entry = inflight.get(key)
+    if (entry === undefined) {
+      const entryGen = generation
+      const controller = new AbortController()
+      const created: InflightPageEntry = {
+        generation: entryGen,
+        controller,
+        waiters: 0,
+        promise: Promise.resolve().then(() => page(request, controller.signal)).then((result) => {
+          if (inflight.get(key) === created) inflight.delete(key)
+          if (entryGen === generation && !controller.signal.aborted && ttlMs > 0 && pinned && result.ok) {
+            if (recent.size >= MAX_PAGE_CACHE_ENTRIES) {
+              const oldestKey = recent.keys().next().value
+              if (oldestKey !== undefined) recent.delete(oldestKey)
+            }
+            recent.set(key, { expiresAt: now() + ttlMs, result })
           }
-          recent.set(key, { expiresAt: now() + ttlMs, result })
-        }
-        return result
-      }, (error: unknown) => {
-        inflight.delete(key)
-        throw error
-      })
-      inflight.set(key, shared)
+          return result
+        }, (error: unknown) => {
+          if (inflight.get(key) === created) inflight.delete(key)
+          throw error
+        }),
+      }
+      entry = created
+      inflight.set(key, created)
     }
-    if (signal === undefined) return shared
+    const active = entry
+    active.waiters += 1
+    if (signal === undefined) return active.promise
     return new Promise<SessionPageResult>((resolve, reject) => {
-      const onAbort = (): void => { resolve(abortedPageResult()) }
+      let settled = false
+      const onAbort = (): void => {
+        if (settled) return
+        settled = true
+        active.waiters -= 1
+        if (active.waiters <= 0) {
+          if (inflight.get(key) === active) inflight.delete(key)
+          active.controller.abort()
+        }
+        resolve(abortedPageResult())
+      }
       signal.addEventListener('abort', onAbort, { once: true })
-      shared.then(
+      active.promise.then(
         (result) => {
+          if (settled) return
+          settled = true
           signal.removeEventListener('abort', onAbort)
           resolve(result)
         },
         (error: unknown) => {
+          if (settled) return
+          settled = true
           signal.removeEventListener('abort', onAbort)
           reject(error instanceof Error ? error : new Error(String(error)))
         },
       )
     })
   }
+  const clear = (): void => {
+    generation += 1
+    for (const entry of inflight.values()) entry.controller.abort()
+    inflight.clear()
+    recent.clear()
+  }
+  return { wrap, clear }
 }
 
-/** 按 `remote.session.page` 引用缓存合并包装器（实例内 WeakMap，HMR 安全且零模块级状态）。 */
-export function createSessionPageFaceCache(): (raw: SessionPageFace) => SessionPageFace {
-  const byRaw = new WeakMap<SessionPageFace, SessionPageFace>()
-  return (raw) => {
-    const existing = byRaw.get(raw)
-    if (existing !== undefined) return existing
-    const wrapped = createCoalescedSessionPageFace(raw)
-    byRaw.set(raw, wrapped)
-    return wrapped
-  }
+/** 单函数版合并包装器（便捷封装：内部委托 {@link createSessionPageCoalescer}）。 */
+export function createCoalescedSessionPageFace(
+  page: SessionPageFace,
+  options?: { readonly ttlMs?: number; readonly now?: () => number },
+): SessionPageFace {
+  return createSessionPageCoalescer(options).wrap(page)
 }
 
 /** 从错误文案里读游标（兼容 0.2.1 `past cursor M` 与 0.2.2 `session history cut N exceeds M`，空会话为 `-1`）。 */

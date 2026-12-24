@@ -896,7 +896,7 @@ async function createScenarioMock(state: ScenarioMockState): Promise<Server> {
             action = { kind: 'text', text: 'CEO-DONE' }
           }
         } else if (body.includes('S3-OWNER-ASK')) {
-          if (state.s3Stage === 'answered' && body.includes('answer_to_pending_question')) {
+          if (state.s3Stage === 'answered' && /\\?"kind\\?"\s*:\s*\\?"answer_to_pending_question\\?"/.test(body)) {
             action = { kind: 'text', text: 'CFO-OWNER-CONFIRMED: 本人已批准 ACME 折扣。' }
           } else if (state.s3Stage === 'idle') {
             state.s3Stage = 'asked'

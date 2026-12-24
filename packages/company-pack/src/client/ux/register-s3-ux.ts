@@ -128,6 +128,10 @@ export function registerWaveS3Ux(ctx: ClientContext, deps: WaveS3Deps): WaveS3Ha
       const readCompanyDoc = readWorkspaceText(WORKSPACE_TEXT_PATHS.company, CHARTER_READ_LIMIT)
       const readPolicyLines = readWorkspaceText(WORKSPACE_TEXT_PATHS.policyLines, POLICY_LINES_READ_LIMIT)
       const returnToChat = (): void => { scoped.layout.selectPanel(null) }
+      const rawPage = scoped.remote.session.page
+      const pageHistory = typeof rawPage === 'function'
+        ? (deps.sharePageHistory ?? asSessionPageFace)(rawPage)
+        : undefined
       const notifySurfaceError = (error: unknown): void => {
         const message = error instanceof Error ? error.message : String(error)
         toastSource.notify(t('toast.surfaceOpenFailed', { message }))
@@ -304,9 +308,7 @@ export function registerWaveS3Ux(ctx: ClientContext, deps: WaveS3Deps): WaveS3Ha
             }),
             toastSource,
             viewerSeatsStore: deps.viewerSeatsStore,
-            pageHistory: typeof scoped.remote.session.page === 'function'
-              ? (deps.sharePageHistory ?? asSessionPageFace)(scoped.remote.session.page)
-              : undefined,
+            pageHistory,
             startupStore: deps.startupStore,
             loadStartup,
             saveStartup,

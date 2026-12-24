@@ -247,6 +247,9 @@ describe('company-pack host apply 覆盖率补钉', () => {
       type: 'deliverables/presented',
       data: { files: [{ path: join(secWs, '.dsh-company/deliverables/d1/final.md') }] },
     })
+    await wait()
+    expect(logs.some(m => m.includes('deliverables/presented skipped on blocked target workspace'))).toBe(true)
+    expect(existsSync(join(secWs, '.dsh-company/kb/deliverables-index.json'))).toBe(false)
 
     // Healthy secondary workspace missing catalog triggers backfill + secondary catalog creation + startupWatch.sync
     const healthySecWs = join(env.dir, 'secondary-healthy')
@@ -289,8 +292,8 @@ describe('company-pack host apply 覆盖率补钉', () => {
       type: 'deliverables/presented',
       data: { files: [{ path: delivFile }] },
     })
-    await wait()
-    await wait()
+    await waitFor(() => existsSync(join(env.company, '.dsh-company/kb/deliverables-index.json'))
+      && readFileSync(join(env.company, '.dsh-company/kb/deliverables-index.json'), 'utf8').includes('2026-12-23-live'))
     await ctx.fiber.dispose()
 
     // Corrupt deliverables-index.json triggers warning & rebuild during initializeCatalog + sessionQuery scan

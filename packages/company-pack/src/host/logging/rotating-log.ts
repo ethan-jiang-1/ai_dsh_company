@@ -10,13 +10,7 @@ import { dirname, join, relative, sep } from 'node:path'
 /** 默认单文件上限 256 KiB。 */
 export const DEFAULT_LOG_MAX_BYTES = 256 * 1024
 
-/**
- * 追加一行；超过上限先轮转 `.1`。
- * 拒写软链叶文件（BUG-1077，用 O_NOFOLLOW 原子防 TOCTOU），并发轮转 ENOENT 不抛未捕获异常。
- * @param path - 日志绝对路径。
- * @param line - 一行文本（调用方自己带换行）。
- * @param maxBytes - 上限（测试可注入）。
- */
+/** `appendRotatingLine` 可注入的最小 `lstatSync` 返回面。 */
 export interface RotatingLogStat {
   isSymbolicLink(): boolean
   isDirectory(): boolean
@@ -24,6 +18,13 @@ export interface RotatingLogStat {
   readonly size: number
 }
 
+/**
+ * 追加一行；超过上限先轮转 `.1`。
+ * 拒写软链叶文件（BUG-1077，用 O_NOFOLLOW 原子防 TOCTOU），并发轮转 ENOENT 不抛未捕获异常。
+ * @param path - 日志绝对路径。
+ * @param line - 一行文本（调用方自己带换行）。
+ * @param maxBytes - 上限（测试可注入）。
+ */
 export function appendRotatingLine(
   path: string,
   line: string,
