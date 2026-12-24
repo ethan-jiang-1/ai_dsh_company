@@ -710,3 +710,24 @@ describe('跨源无 id 审批消重（BUG-388）', () => {
     expect(approvalFromPayload({ callId: '', toolName: 'bash', reason: 'r' })?.callId).toBeUndefined()
   })
 })
+
+// 负例留证 2026-12-25：前缀相同（>160 字）的两条不同问询被 attentionSummary 折叠成同串后跨源预算键撞 key → 合并后丢 1 条。
+//   BUG-1145 修复前红，修复后绿。
+describe('R8-F9 BUG-1145 question content key after summary fold', () => {
+  it('BUG-1145：两条前缀相同正文不同的挂起问询 live↔history 合并后仍为 2 条', () => {
+    const prefix = '请确认第 3 步的预算口径：'.repeat(20)
+    const q1 = `${prefix}方案 A（保守）`
+    const q2 = `${prefix}方案 B（激进）`
+    expect(attentionSummary(q1)).toBe(attentionSummary(q2))
+    const merged = mergeAttention(
+      [{ kind: 'question', sessionId: 's1', what: attentionSummary(q1), since: 100 }],
+      [{ kind: 'question', who: 's1', id: 'hist-q2', what: attentionSummary(q2), time: 90, jumpTo: 's1' }],
+    )
+    expect(merged).toHaveLength(2)
+    // 控制组：短而不同的两条仍为 2
+    expect(mergeAttention(
+      [{ kind: 'question', sessionId: 's1', what: 'Q-A?', since: 100 }],
+      [{ kind: 'question', who: 's1', id: 'h', what: 'Q-B?', time: 90, jumpTo: 's1' }],
+    )).toHaveLength(2)
+  })
+})

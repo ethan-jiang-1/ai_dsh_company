@@ -18,10 +18,12 @@ import {
   cultivationTimeLabel,
   rejectLine,
   renderThrown,
+  resolveDraftProblem,
   type ActionOutcome,
   type CultivationActions,
   type CultivationLanguage,
   type DraftProblem,
+  type DraftResult,
 } from '../contract/cultivation-actions.ts'
 import type { CultivationContext } from '../../lib/cultivation/cultivation-context.ts'
 import { cx } from '../contract/cx.ts'
@@ -165,8 +167,14 @@ export function useCultivationBoard(props: CultivationBoardStateProps) {
     return at === null ? null : cultivationTimeLabel(timeParts(at, now), lang)
   }
 
-  const run = async (key: string, line: string, after?: () => void): Promise<void> => {
+  const run = async (key: string, draftOrLine: string | DraftResult, after?: () => void): Promise<void> => {
     if (actions === undefined) return
+    // BUG-1165：构造器返回 DraftResult 失败（脏 id 等）→ 可见失败，不发命令、不抛。
+    if (typeof draftOrLine !== 'string' && !draftOrLine.ok) {
+      setOutcomes(previous => ({ ...previous, [key]: { ok: false, text: resolveDraftProblem(draftOrLine.problem, lang) } }))
+      return
+    }
+    const line = typeof draftOrLine === 'string' ? draftOrLine : draftOrLine.line
     // 双击护栏：同一 tick 的两次点击会发两条命令。
     if (inFlight.current.has(key)) return
     const runGen = scopeGenRef.current

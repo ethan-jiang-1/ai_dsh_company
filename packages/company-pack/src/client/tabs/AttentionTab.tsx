@@ -46,6 +46,7 @@ import {
   type HistoryTarget,
   type PendingAcrossSessions,
   type SessionPageFace,
+  historyTargetKey,
 } from '../contract/attention-history.ts'
 import type { FloatRectLike } from '../contract/float-geometry.ts'
 import type { CompanyDataInjected } from '../contract/use-company-data.ts'
@@ -228,7 +229,7 @@ export function AttentionTab(props: AttentionTabProps) {
         entry?.projectionValues,
       )
       const pulse = readCompanyPulse(values)?.revision ?? 0
-      return `${id}@${String(pulse)}`
+      return `${historyTargetKey(target)}@${String(pulse)}`
     })
     .join('\n')
 

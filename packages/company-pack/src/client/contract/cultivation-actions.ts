@@ -46,6 +46,7 @@ export type DraftProblemCode =
   | 'roleUnknown'
   | 'roleSelf'
   | 'reason'
+  | 'unsafeToken'
 
 export interface DraftProblem {
   readonly field: 'expectation' | 'body' | 'reason' | 'role'
@@ -63,6 +64,7 @@ const DRAFT_PROBLEM_KEYS: Readonly<Record<DraftProblemCode, keyof CultivationCop
   roleUnknown: 'problemRoleUnknown',
   roleSelf: 'problemRoleSelf',
   reason: 'problemReason',
+  unsafeToken: 'problemUnsafeToken',
 }
 
 /** 渲染期按指定培养语言解析校验错误，避免热切语言后滞留旧语文案（BUG-397）。 */
@@ -160,12 +162,17 @@ function isSafeCommandToken(value: string): boolean {
   return value !== '' && !value.startsWith('-') && !UNSAFE_COMMAND_TOKEN_RE.test(value)
 }
 
-function assertSafeCommandToken(value: string, label: string): string {
+/** BUG-1165：构造器统一走 DraftResult（与 rejectLine 同语义），脏标识符返回可见失败而非 throw。 */
+function tokenResult(
+  value: string,
+  language: CultivationLanguage,
+): { readonly ok: true; readonly token: string } | { readonly ok: false; readonly problem: DraftProblem } {
   const trimmed = value.trim()
-  if (!isSafeCommandToken(trimmed)) {
-    throw new Error(`Invalid cultivation ${label}: unsafe token`)
+  if (isSafeCommandToken(trimmed)) return { ok: true, token: trimmed }
+  return {
+    ok: false,
+    problem: { field: 'reason', message: cultivationCopyFor(language).problemUnsafeToken, code: 'unsafeToken' },
   }
-  return trimmed
 }
 
 /** 拒绝含空白、控制字符或 `::` 的 contextToken，防参数走私（BUG-961 / BUG-1102）。 */
@@ -186,9 +193,11 @@ function flattenReason(reason: string): string {
   return reason.split(/\r\n|\r|\n/).map(line => line.trim()).filter(line => line !== '').join(' ')
 }
 
-/** `adopt <记录id>`：id 由读模型发下，可信。 */
-export function adoptLine(id: string): string {
-  return `/cultivation adopt ${assertSafeCommandToken(id, 'record id')}`
+/** `adopt <记录id>`：id 由读模型发下，可信；脏 id 返回 DraftResult 失败（BUG-1165）。 */
+export function adoptLine(id: string, language: CultivationLanguage = 'zh'): DraftResult {
+  const token = tokenResult(id, language)
+  if (!token.ok) return token
+  return { ok: true, line: `/cultivation adopt ${token.token}` }
 }
 
 /** `reject <记录id> :: <理由>`：理由非空且压成一行。 */
@@ -205,33 +214,55 @@ export function rejectLine(id: string, reason: string, language: CultivationLang
 }
 
 /** `share <记录id> <on|off>`：控制是否将已采纳规矩的标题公开到 `kb/<role>/interface.md`。 */
-export function shareLine(id: string, publicTitle: boolean): string {
-  return `/cultivation share ${assertSafeCommandToken(id, 'record id')} ${publicTitle ? 'on' : 'off'}`
+export function shareLine(id: string, publicTitle: boolean, language: CultivationLanguage = 'zh'): DraftResult {
+  const token = tokenResult(id, language)
+  if (!token.ok) return token
+  return { ok: true, line: `/cultivation share ${token.token} ${publicTitle ? 'on' : 'off'}` }
 }
 
 /** `duty-correct <值班会话id> :: <更正说明>`：仅发送非唤醒更正通知。 */
-export function dutyCorrectLine(dutySessionId: string, correction: string): string {
-  const safeId = assertSafeCommandToken(dutySessionId, 'duty session id')
+export function dutyCorrectLine(dutySessionId: string, correction: string, language: CultivationLanguage = 'zh'): DraftResult {
+  const token = tokenResult(dutySessionId, language)
+  if (!token.ok) return token
   const oneLine = correction.replace(/\s+/g, ' ').trim()
-  return `/cultivation duty-correct ${safeId} :: ${oneLine}`
+  return { ok: true, line: `/cultivation duty-correct ${token.token} :: ${oneLine}` }
 }
 
 /** `verify [--role=<角色>] <记录id> pass|fail [:: <依据>]`。 */
-export function verifyLine(id: string, outcome: 'pass' | 'fail', evidence?: string, role?: string): string {
-  const safeId = assertSafeCommandToken(id, 'record id')
-  const roleFlag = typeof role === 'string' && role.trim() !== '' ? ` --role=${assertSafeCommandToken(role, 'role')}` : ''
+export function verifyLine(
+  id: string,
+  outcome: 'pass' | 'fail',
+  evidence?: string,
+  role?: string,
+  language: CultivationLanguage = 'zh',
+): DraftResult {
+  const token = tokenResult(id, language)
+  if (!token.ok) return token
+  let roleFlag = ''
+  if (typeof role === 'string' && role.trim() !== '') {
+    const roleToken = tokenResult(role, language)
+    if (!roleToken.ok) return roleToken
+    roleFlag = ` --role=${roleToken.token}`
+  }
   const normalizedEvidence = evidence?.trim()
-  return normalizedEvidence === undefined || normalizedEvidence === ''
-    ? `/cultivation verify${roleFlag} ${safeId} ${outcome}`
-    : `/cultivation verify${roleFlag} ${safeId} ${outcome} :: ${normalizedEvidence}`
+  return {
+    ok: true,
+    line: normalizedEvidence === undefined || normalizedEvidence === ''
+      ? `/cultivation verify${roleFlag} ${token.token} ${outcome}`
+      : `/cultivation verify${roleFlag} ${token.token} ${outcome} :: ${normalizedEvidence}`,
+  }
 }
 
 /** `revoke [--role=<角色>] <方法slug>`：slug 由采纳/直立回执发下，可信。 */
-export function revokeLine(slug: string, role?: string): string {
-  const safeSlug = assertSafeCommandToken(slug, 'slug')
-  return typeof role === 'string' && role.trim() !== ''
-    ? `/cultivation revoke --role=${assertSafeCommandToken(role, 'role')} ${safeSlug}`
-    : `/cultivation revoke ${safeSlug}`
+export function revokeLine(slug: string, role?: string, language: CultivationLanguage = 'zh'): DraftResult {
+  const token = tokenResult(slug, language)
+  if (!token.ok) return token
+  if (typeof role === 'string' && role.trim() !== '') {
+    const roleToken = tokenResult(role, language)
+    if (!roleToken.ok) return roleToken
+    return { ok: true, line: `/cultivation revoke --role=${roleToken.token} ${token.token}` }
+  }
+  return { ok: true, line: `/cultivation revoke ${token.token}` }
 }
 
 function validateDraftInputs(

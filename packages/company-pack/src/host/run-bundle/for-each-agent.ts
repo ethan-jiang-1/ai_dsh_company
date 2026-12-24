@@ -147,8 +147,9 @@ export function injectEachAgent<A extends AgentWithContext>(
   }
 
   const reconcileAgent = (agent: A): void => {
-    if (disposed || reconciling.has(agent)) return
-    if (attaching.has(agent)) {
+    if (disposed) return
+    // BUG-1160：reconcile 进行中到达的 tools/change 也要入队（旧顺序先 reconciling 短路 → 该分支成死代码）。
+    if (reconciling.has(agent) || attaching.has(agent)) {
       pendingReconcile.add(agent)
       return
     }
@@ -166,6 +167,8 @@ export function injectEachAgent<A extends AgentWithContext>(
     } finally {
       reconciling.delete(agent)
     }
+    // 本轮 reconcile 期间到达的变更：结束后自动再跑一轮（直到 preset 收敛，同 preset 时下一轮自然早退）。
+    if (pendingReconcile.delete(agent)) reconcileAgent(agent)
   }
 
   type DynamicEventRegistrar = (

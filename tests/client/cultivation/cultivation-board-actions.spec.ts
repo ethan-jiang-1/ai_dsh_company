@@ -461,9 +461,15 @@ describe('命令折叠区与按钮一一对应（探索轴 ④：文案与控件
       expect(text, `折叠区缺子命令 ${sub}`).toContain(`/cultivation ${sub}`)
     }
     // 反向：面板发得出来的子命令，折叠区都得有对应的"熟手写法"（防只在按钮里有、折叠区漏写）
+    const adoptDraft = adoptLine('r-1')
+    const verifyDraft = verifyLine('r-1', 'pass')
+    const revokeDraft = revokeLine('m-1')
     const emittable = [
-      adoptLine('r-1'), rejectLine('r-1', '理由').ok ? '/cultivation reject' : '', verifyLine('r-1', 'pass'),
-      revokeLine('m-1'), correctLine('期望', '正文').ok ? '/cultivation correct' : '', suggestLine('cfo', '期望', '正文', 'ceo').ok ? '/cultivation suggest' : '',
+      adoptDraft.ok ? adoptDraft.line : '', rejectLine('r-1', '理由').ok ? '/cultivation reject' : '',
+      verifyDraft.ok ? verifyDraft.line : '',
+      revokeDraft.ok ? revokeDraft.line : '',
+      correctLine('期望', '正文').ok ? '/cultivation correct' : '',
+      suggestLine('cfo', '期望', '正文', 'ceo').ok ? '/cultivation suggest' : '',
     ].filter(line => line !== '')
     for (const line of emittable) {
       const sub = /^\/cultivation ([a-z]+)/.exec(line)?.[1]

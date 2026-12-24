@@ -87,17 +87,26 @@ describe('cultivation-actions command-line printer/parser PBT (mulberry32)', () 
       for (let k = 0; k < len; k += 1) slug += pick(rng, SAFE_CHARS)
       const role = rng() < 0.5 ? pick(rng, ROLES) : undefined
       const revoked = revokeLine(slug, role)
-      expect(revoked).not.toMatch(/[\r\n]/)
-      expect(parseEnactedSlug(`ok: ${revoked}`)).toBe(slug)
+      expect(revoked.ok).toBe(true)
+      const revokedLine = revoked.ok ? revoked.line : ''
+      expect(revokedLine).not.toMatch(/[\r\n]/)
+      expect(parseEnactedSlug(`ok: ${revokedLine}`)).toBe(slug)
       const id = `20261223-120000-${String(i).padStart(4, '0')}`
-      expect(adoptLine(id)).toBe(`/cultivation adopt ${id}`)
-      expect(shareLine(id, rng() < 0.5)).toMatch(/^\/cultivation share \S+ (on|off)$/)
-      expect(verifyLine(id, rng() < 0.5 ? 'pass' : 'fail', `ev-${String(i)}`, role)).toContain(id)
-      expect(dutyCorrectLine(`duty-${String(i)}`, `fix\nline ${String(i)}`)).toBe(`/cultivation duty-correct duty-${String(i)} :: fix line ${String(i)}`)
+      expect(adoptLine(id)).toEqual({ ok: true, line: `/cultivation adopt ${id}` })
+      const shared = shareLine(id, rng() < 0.5)
+      expect(shared.ok).toBe(true)
+      if (shared.ok) expect(shared.line).toMatch(/^\/cultivation share \S+ (on|off)$/)
+      const verified = verifyLine(id, rng() < 0.5 ? 'pass' : 'fail', `ev-${String(i)}`, role)
+      expect(verified.ok).toBe(true)
+      if (verified.ok) expect(verified.line).toContain(id)
+      expect(dutyCorrectLine(`duty-${String(i)}`, `fix\nline ${String(i)}`)).toEqual({
+        ok: true,
+        line: `/cultivation duty-correct duty-${String(i)} :: fix line ${String(i)}`,
+      })
     }
-    expect(() => adoptLine('--evil')).toThrow()
-    expect(() => revokeLine('bad::slug')).toThrow()
-    expect(() => verifyLine('id\nnewline', 'pass')).toThrow()
+    expect(adoptLine('--evil').ok).toBe(false)
+    expect(revokeLine('bad::slug').ok).toBe(false)
+    expect(verifyLine('id\nnewline', 'pass').ok).toBe(false)
   })
 
   it('120 trials: host parseCultivationCommandFlags/splitBody roundtrips enactLine, suggestLine, and correctLine', () => {

@@ -703,3 +703,30 @@ describe('session/page 冷读请求合并（seeded-rpc-budget）', () => {
     expect(failOnceCalls).toBe(2)
   })
 })
+
+// 负例留证 2026-12-25：catalog 迟到补上 mode/label 后三处失效键仍只编 id@revision → 不重跑、用过期地址扫历史。
+//   BUG-1146 修复前红，修复后绿。
+describe('R8-F9 BUG-1146 history invalidation key includes subagent address', () => {
+  it('BUG-1146：catalog mode unknown→continuable 或 label 变化时历史扫描键必须变化', async () => {
+    const mod = await import('../../../packages/company-pack/src/client/contract/attention-history.ts')
+    const historyTargetsKey = (mod as Record<string, unknown>)['historyTargetsKey']
+    expect(typeof historyTargetsKey).toBe('function')
+    if (typeof historyTargetsKey !== 'function') return
+    const keyOf = historyTargetsKey as (targets: readonly unknown[]) => string
+    const mk = (mode: string, label?: string) => ({
+      root: {
+        id: 'root',
+        origin: 'main',
+        projectionValues: {
+          subagentCatalog: [label === undefined ? { id: 'kid', mode } : { id: 'kid', mode, label }],
+        },
+      },
+      kid: { id: 'kid', origin: 'subagent', parentSessionId: 'root' },
+    })
+    const cold = subagentHistoryTargets(mk('unknown'), {}, ['root'], new Set<string>())
+    const live = subagentHistoryTargets(mk('continuable', 'CFO'), {}, ['root'], new Set<string>())
+    expect(keyOf(cold)).not.toBe(keyOf(live))
+    const relabel = subagentHistoryTargets(mk('continuable', 'CFO-2'), {}, ['root'], new Set<string>())
+    expect(keyOf(relabel)).not.toBe(keyOf(live))
+  })
+})

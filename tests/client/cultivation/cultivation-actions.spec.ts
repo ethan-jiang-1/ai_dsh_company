@@ -51,13 +51,13 @@ const actionsOf = (face: CommandsRemoteFace | undefined) => makeCultivationActio
 
 describe('命令线构造：host 发下来的 id/slug 直接用，自由文本才校验', () => {
   it('采纳 / 验证 / 撤回：线与 host 子命令逐字一致', () => {
-    expect(adoptLine('20261017-120000-abcd')).toBe('/cultivation adopt 20261017-120000-abcd')
-    expect(verifyLine('20261017-120000-abcd', 'pass')).toBe('/cultivation verify 20261017-120000-abcd pass')
-    expect(verifyLine('20261017-120000-abcd', 'fail')).toBe('/cultivation verify 20261017-120000-abcd fail')
-    expect(revokeLine('method-20261017-120000-abcd')).toBe('/cultivation revoke method-20261017-120000-abcd')
-    expect(shareLine('20261017-120000-abcd', true)).toBe('/cultivation share 20261017-120000-abcd on')
-    expect(shareLine('20261017-120000-abcd', false)).toBe('/cultivation share 20261017-120000-abcd off')
-    expect(dutyCorrectLine(' duty-1 ', '核对口径\n补充说明')).toBe('/cultivation duty-correct duty-1 :: 核对口径 补充说明')
+    expect(adoptLine('20261017-120000-abcd')).toEqual({ ok: true, line: '/cultivation adopt 20261017-120000-abcd' })
+    expect(verifyLine('20261017-120000-abcd', 'pass')).toEqual({ ok: true, line: '/cultivation verify 20261017-120000-abcd pass' })
+    expect(verifyLine('20261017-120000-abcd', 'fail')).toEqual({ ok: true, line: '/cultivation verify 20261017-120000-abcd fail' })
+    expect(revokeLine('method-20261017-120000-abcd')).toEqual({ ok: true, line: '/cultivation revoke method-20261017-120000-abcd' })
+    expect(shareLine('20261017-120000-abcd', true)).toEqual({ ok: true, line: '/cultivation share 20261017-120000-abcd on' })
+    expect(shareLine('20261017-120000-abcd', false)).toEqual({ ok: true, line: '/cultivation share 20261017-120000-abcd off' })
+    expect(dutyCorrectLine(' duty-1 ', '核对口径\n补充说明')).toEqual({ ok: true, line: '/cultivation duty-correct duty-1 :: 核对口径 补充说明' })
   })
 
   it('拒绝：理由压成一行（host 只取首行），空理由被拒', () => {
@@ -262,9 +262,9 @@ describe('V6.5 Slice 4 · enactLine / revokeLine(--role) / parseEnactedSlug', ()
     })
     expect(enactLine('unknown-role', '无效角色').ok).toBe(false)
     expect(enactLine('cfo', '包含 :: 分隔符').ok).toBe(false)
-    expect(revokeLine('method-123')).toBe('/cultivation revoke method-123')
-    expect(revokeLine('method-123', 'cfo')).toBe('/cultivation revoke --role=cfo method-123')
-    expect(verifyLine('r-1', 'pass', '本轮已核对', 'cfo')).toBe('/cultivation verify --role=cfo r-1 pass :: 本轮已核对')
+    expect(revokeLine('method-123')).toEqual({ ok: true, line: '/cultivation revoke method-123' })
+    expect(revokeLine('method-123', 'cfo')).toEqual({ ok: true, line: '/cultivation revoke --role=cfo method-123' })
+    expect(verifyLine('r-1', 'pass', '本轮已核对', 'cfo')).toEqual({ ok: true, line: '/cultivation verify --role=cfo r-1 pass :: 本轮已核对' })
     expect(parseEnactedSlug('已为 CFO 立下规矩 r-1（方法 method-r-1 已生效；随时可撤回：/cultivation revoke --role=cfo method-r-1）。')).toBe('method-r-1')
     expect(parseEnactedSlug('Enacted rule r-2 (undo anytime with /cultivation revoke method-r-2).')).toBe('method-r-2')
     expect(parseEnactedSlug('no command here')).toBeNull()
@@ -336,13 +336,25 @@ describe('BUG-1102：cultivation-actions 阻止 :: 与参数走私', () => {
     const { adoptLine, dutyCorrectLine, revokeLine, shareLine, verifyLine } = await import('../../../packages/company-pack/src/client/contract/cultivation-actions.ts')
     expect(correctLine('expected rule', 'real body', 'tok::smuggled').ok).toBe(false)
     expect(enactLine('vp-eng', 'expected rule', '', 'tok::smuggled').ok).toBe(false)
-    expect(() => adoptLine('r1::extra')).toThrow()
-    expect(() => adoptLine('--orphan')).toThrow()
-    expect(() => shareLine('r1 --extra', true)).toThrow()
-    expect(() => verifyLine('r1', 'pass', 'ok', 'ceo --extra')).toThrow()
-    expect(() => verifyLine('r1\n--bad', 'pass')).toThrow()
-    expect(() => revokeLine('slug --extra')).toThrow()
-    expect(() => dutyCorrectLine('duty-1 --extra', 'fix')).toThrow()
+    expect(adoptLine('r1::extra').ok).toBe(false)
+    expect(adoptLine('--orphan').ok).toBe(false)
+    expect(shareLine('r1 --extra', true).ok).toBe(false)
+    expect(verifyLine('r1', 'pass', 'ok', 'ceo --extra').ok).toBe(false)
+    expect(verifyLine('r1\n--bad', 'pass').ok).toBe(false)
+    expect(revokeLine('slug --extra').ok).toBe(false)
+    expect(dutyCorrectLine('duty-1 --extra', 'fix').ok).toBe(false)
     expect(rejectLine('r1 --extra', 'bad reason').ok).toBe(false)
+  })
+})
+
+// 负例留证 2026-12-25：adoptLine/shareLine/verifyLine/revokeLine/dutyCorrectLine 对脏 id 抛异常而 rejectLine 返回 DraftResult → 接口不一致。
+//   BUG-1165 修复前红，修复后绿。
+describe('R8-F9 BUG-1165 six constructors share DraftResult failure semantics', () => {
+  it('BUG-1165：六个构造器对脏 id 一致返回 DraftResult 失败（不抛）', () => {
+    const drafts = [
+      adoptLine('a b'), shareLine('a b', true), verifyLine('a b', 'pass'), revokeLine('a b'),
+      dutyCorrectLine('a b', 'fix'), rejectLine('a b', '理由'),
+    ]
+    for (const draft of drafts) expect(draft.ok).toBe(false)
   })
 })

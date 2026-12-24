@@ -328,3 +328,39 @@ describe('injectEachAgent · 双 owner 生命周期与边界分支', () => {
     await host2.fiber.dispose()
   })
 })
+
+// 负例留证 2026-12-25：reconcile 进行中到达的 tools/change 因 reconciling 先短路不入 pendingReconcile → 纤维停在中间 preset。
+//   BUG-1160 修复前红，修复后绿。
+describe('R8-F9 BUG-1160 pendingReconcile during reconcile', () => {
+  it('BUG-1160：reconcile 期间到达的 tools/change 在本轮结束后自动再跑一轮并停在最新 preset', () => {
+    const host = new Context()
+    const emit = Reflect.get(host, 'emit') as (ev: string, payload?: unknown) => void
+    let preset = 'ceo'
+    const calls: string[] = []
+    let n = 0
+    const agent = {
+      ctx: {
+        get: (name: string) => name === 'agentPresets' ? { composedPreset: () => preset } : undefined,
+        inject: (_deps: readonly string[], cb: (scope: unknown) => void) => {
+          n += 1
+          calls.push(preset)
+          cb({})
+          if (n === 2) {
+            // 第二轮 attach 发生在第一轮 reconcile 内：此时再改 preset 并同步触发 tools/change
+            preset = 'vp-eng'
+            emit.call(host, 'tools/change')
+          }
+          return { dispose: () => {} }
+        },
+      },
+    }
+    const stop = injectEachAgent(host, [], () => {})
+    emit.call(host, 'agent/created', { agent })
+    expect(calls).toEqual(['ceo'])
+    preset = 'cfo'
+    emit.call(host, 'tools/change')
+    expect(calls).toEqual(['ceo', 'cfo', 'vp-eng'])
+    stop()
+    return host.fiber.dispose()
+  })
+})

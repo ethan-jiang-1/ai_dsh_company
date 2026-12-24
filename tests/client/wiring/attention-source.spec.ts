@@ -672,7 +672,8 @@ describe('BUG-1046：切盘与他盘 cwd 迟到即时逐出', () => {
     })
     const off = handle.observable.subscribe(() => {})
     try {
-      expect(handle.observable.getSnapshot().map(item => item.id)).toContain('apr-late')
+      // BUG-1147：byId 缺席且 cwd 未知 → fail-closed 不展示（旧断言 toContain 是 fail-open）。
+      expect(handle.observable.getSnapshot().map(item => item.id)).toEqual([])
       sessionsList.setSnapshot({
         byId: {
           ceo: { id: 'ceo', cwd: '/ws/current', updatedAt: 20, retainedBy: { mainView: 1 } },
@@ -725,6 +726,30 @@ describe('BUG-1046：切盘与他盘 cwd 迟到即时逐出', () => {
       expect(handle.observable.getSnapshot().map(item => item.id)).toEqual([])
     } finally {
       off()
+      handle.dispose()
+    }
+  })
+})
+
+// 负例留证 2026-12-25：HQ 合并流对 byId 缺席且 cwd 未知的活体待办 fail-open 保留 → BUG-1147 修复前红，修复后绿。
+describe('R8-F9 BUG-1147 merged attention fail-closed on unknown cwd', () => {
+  it('BUG-1147：base 工作区已知但 byId 无该会话、cwd 未知的活体待办不得进合并角标', () => {
+    const attention = createAttentionRegistry()
+    const sessionsList = createStubSessionsList({
+      byId: { 'ceo-a': { id: 'ceo-a', cwd: '/ws-a', projectionValues: { agentPreset: 'ceo' }, retainedBy: { mainView: 1 } } },
+    })
+    const workspacesList = { getSnapshot: () => ({ archivedSessionIds: [] as string[] }), subscribe: () => () => {} }
+    const handle = createMergedAttentionObservable({
+      attention,
+      sessionsList,
+      workspacesList,
+      pageHistory: vi.fn(async () => okPage([])),
+    })
+    try {
+      attention.begin({ kind: 'question', sessionId: 'ghost-other-ws', id: 'q-ghost', what: 'ghost', since: 1 })
+      attention.begin({ kind: 'question', sessionId: 'ceo-a', id: 'q-local', what: 'local', since: 1 })
+      expect(handle.observable.getSnapshot().map(item => item.id)).toEqual(['q-local'])
+    } finally {
       handle.dispose()
     }
   })

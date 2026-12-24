@@ -60,6 +60,7 @@ import {
   type HistoryTarget,
   type PendingAcrossSessions,
   type SessionPageFace,
+  historyTargetsKey,
 } from '../contract/attention-history.ts'
 import {
   clearHiddenWorkshopSidebarRows,
@@ -70,6 +71,7 @@ import {
   CULTIVATION_CHANGED_EVENT,
   dutyCorrectLine,
   rejectLine,
+  resolveDraftProblem,
   revokeLine,
   verifyLine,
   type CultivationActionsFactory,
@@ -758,12 +760,17 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
 
   const handleRevokeRule = useCallback(async (roleId: string, slug: string): Promise<void> => {
     if (primaryId == null || rulesBusyRef.current || rulesBusy) return
+    const draft = revokeLine(slug, roleId, t('meta.language') === 'en' ? 'en' : 'zh')
+    if (!draft.ok) {
+      setRulesFeedback(resolveDraftProblem(draft.problem, t('meta.language') === 'en' ? 'en' : 'zh'))
+      return
+    }
     const capturedScope = charterScopeKey
     rulesBusyRef.current = true
     setRulesAction(beginRevokeRule(`${roleId}:${slug}`))
     setRulesFeedback(null)
     try {
-      const outcome = await cultivationActions(primaryId).run(revokeLine(slug, roleId))
+      const outcome = await cultivationActions(primaryId).run(draft.line)
       if (!mountedRef.current || activeScopeRef.current !== capturedScope) return
       rulesBusyRef.current = false
       setRulesAction(resetActionState())
@@ -788,12 +795,17 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
       setRulesFeedback(t('hq.rules.verifyEvidenceRequired'))
       return
     }
+    const draft = verifyLine(recordId, 'pass', trimmed, roleId, t('meta.language') === 'en' ? 'en' : 'zh')
+    if (!draft.ok) {
+      setRulesFeedback(resolveDraftProblem(draft.problem, t('meta.language') === 'en' ? 'en' : 'zh'))
+      return
+    }
     const capturedScope = charterScopeKey
     rulesBusyRef.current = true
     setRulesAction(cur => setVerifyBusy(cur, true))
     setRulesFeedback(null)
     try {
-      const outcome = await cultivationActions(primaryId).run(verifyLine(recordId, 'pass', trimmed, roleId))
+      const outcome = await cultivationActions(primaryId).run(draft.line)
       if (!mountedRef.current || activeScopeRef.current !== capturedScope) return
       rulesBusyRef.current = false
       if (outcome.ok) {
@@ -867,7 +879,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     }).join('\n')
     return {
       targets,
-      idsKey: targetIds.join('\n'),
+      idsKey: historyTargetsKey(targets),
       pulseKey: pulseSig,
       total: candidates.ok ? candidates.total : 0,
       capped: candidates.ok ? candidates.capped : 0,
@@ -955,7 +967,12 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     if (!primaryId || bucketBusyRef.current || bucketBusyKey !== null) return
     const text = correctionDraft.trim()
     if (text === '') return
-    const outcome = await runBucketAction(`correct:${consultId}`, dutyCorrectLine(consultId, text))
+    const draft = dutyCorrectLine(consultId, text, t('meta.language') === 'en' ? 'en' : 'zh')
+    if (!draft.ok) {
+      setBucketFeedback(resolveDraftProblem(draft.problem, t('meta.language') === 'en' ? 'en' : 'zh'))
+      return
+    }
+    const outcome = await runBucketAction(`correct:${consultId}`, draft.line)
     if (outcome === undefined) return
     if (!outcome.ok) {
       setBucketFeedback(outcome.text)
@@ -971,7 +988,12 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
       setBucketFeedback(t('toast.cultivationNeedSession'))
       return
     }
-    const outcome = await runBucketAction(`adopt:${recordId}`, adoptLine(recordId), targetSessionId)
+    const draft = adoptLine(recordId, t('meta.language') === 'en' ? 'en' : 'zh')
+    if (!draft.ok) {
+      setBucketFeedback(resolveDraftProblem(draft.problem, t('meta.language') === 'en' ? 'en' : 'zh'))
+      return
+    }
+    const outcome = await runBucketAction(`adopt:${recordId}`, draft.line, targetSessionId)
     if (outcome === undefined) return
     setBucketFeedback(outcome.text)
     if (outcome.ok) setInterfaceRefreshTick(v => v + 1)

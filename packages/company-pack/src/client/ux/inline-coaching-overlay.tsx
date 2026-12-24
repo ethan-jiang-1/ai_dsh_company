@@ -243,7 +243,13 @@ function InlineCoachingOverlayBody({
               if (undoing) return
               undoing = true
               toastSource.dismiss(toastSeq)
-              void cultivationActions(sessionId).run(revokeLine(enactedSlug, enactedRole)).then((revoked) => {
+              const draft = revokeLine(enactedSlug, enactedRole, lang)
+              if (!draft.ok) {
+                undoing = false
+                toastSource.notify(t('coaching.undoFailed', { message: resolveDraftProblem(draft.problem, lang) }))
+                return
+              }
+              void cultivationActions(sessionId).run(draft.line).then((revoked) => {
                 if (revoked.ok) {
                   toastSource.notify(t('coaching.undoneToast'), 'success')
                 } else {

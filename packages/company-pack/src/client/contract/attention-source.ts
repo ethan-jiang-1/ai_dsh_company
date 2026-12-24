@@ -14,6 +14,7 @@ import {
   type CandidateSession,
   type HistoryTarget,
   type SessionPageFace,
+  historyTargetKey,
 } from './attention-history.ts'
 import {
   collectNonCompanySessionIds,
@@ -178,7 +179,7 @@ function scanPlanFromSnapshot(
     .map((target) => {
       const id = typeof target === 'string' ? target : target.id
       const values = mergeSessionProjectionValues(snapshot.projectionsBySession?.[id]?.values, snapshot.byId[id]?.projectionValues)
-      return `${id}@${String(readCompanyPulse(values)?.revision ?? 0)}`
+      return `${historyTargetKey(target)}@${String(readCompanyPulse(values)?.revision ?? 0)}`
     })
     .join('\n')}\n#excl:${excludedSig}\n#cwd:${JSON.stringify(baseCwd)}`
   if (!candidates.ok) {
@@ -285,7 +286,8 @@ export function createMergedAttentionObservable(options: MergedAttentionSourceOp
       if (typeof baseCwd !== 'string') return true
       const itemCwd = sessionCwdOf(snapshot.byId, item.jumpTo)
       if (isDutySessionId(item.jumpTo)) return true
-      return typeof itemCwd !== 'string' || itemCwd === baseCwd
+      // BUG-1147：cwd 未知不得 fail-open（否则别盘活体待办泄进本盘 HQ/角标）。
+      return typeof itemCwd === 'string' && itemCwd === baseCwd
     })
   }
   let cached: readonly AttentionItem[] = computeMerged(readArchivedSet())

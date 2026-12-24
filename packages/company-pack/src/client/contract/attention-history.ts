@@ -375,6 +375,24 @@ interface SubagentCatalogEntryLike {
   readonly label?: unknown
 }
 
+/** BUG-1146：历史扫描目标的身份键——编入子代理地址全字段（parent/child/mode）与 label，catalog 迟到补字段后键必须变化。 */
+export function historyTargetKey(target: HistoryTarget): string {
+  if (typeof target === 'string') return JSON.stringify(['session', target])
+  return JSON.stringify([
+    'target',
+    target.id,
+    target.address.kind === 'subagent'
+      ? ['subagent', target.address.parentSessionId, target.address.childSessionId, target.address.mode]
+      : ['session', target.address.sessionId],
+    target.label ?? null,
+  ])
+}
+
+/** 多个目标的稳定身份键（换行连接；与 historyTargetKey 同判据）。 */
+export function historyTargetsKey(targets: readonly HistoryTarget[]): string {
+  return targets.map(historyTargetKey).join('\n')
+}
+
 export interface SubagentHistoryTarget {
   readonly id: string
   readonly address: Extract<SessionAddress, { readonly kind: 'subagent' }>

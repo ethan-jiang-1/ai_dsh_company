@@ -319,13 +319,13 @@ export function mergeAttention(
   for (const item of waiting) {
     if (item.kind === 'question') {
       const qKey = questionContentKey(item)
-      liveQuestionBudget.set(qKey, (liveQuestionBudget.get(qKey) ?? 0) + 1)
+      if (qKey !== null) liveQuestionBudget.set(qKey, (liveQuestionBudget.get(qKey) ?? 0) + 1)
     } else {
       if (item.callId !== undefined) {
         liveApprovalCallIds.add(approvalCallDedupKey(item.jumpTo, item.callId))
       } else if (item.id === undefined) {
         const aKey = questionContentKey(item)
-        liveApprovalContentBudget.set(aKey, (liveApprovalContentBudget.get(aKey) ?? 0) + 1)
+        if (aKey !== null) liveApprovalContentBudget.set(aKey, (liveApprovalContentBudget.get(aKey) ?? 0) + 1)
       }
     }
   }
@@ -335,8 +335,8 @@ export function mergeAttention(
     if (seen.has(key)) return false
     if (item.kind === 'question') {
       const qKey = questionContentKey(item)
-      const budget = liveQuestionBudget.get(qKey) ?? 0
-      if (budget > 0) {
+      const budget = qKey === null ? 0 : (liveQuestionBudget.get(qKey) ?? 0)
+      if (budget > 0 && qKey !== null) {
         liveQuestionBudget.set(qKey, budget - 1)
         return false
       }
@@ -345,8 +345,8 @@ export function mergeAttention(
         return false
       }
       const aKey = questionContentKey(item)
-      const budget = liveApprovalContentBudget.get(aKey) ?? 0
-      if (budget > 0) {
+      const budget = aKey === null ? 0 : (liveApprovalContentBudget.get(aKey) ?? 0)
+      if (budget > 0 && aKey !== null) {
         liveApprovalContentBudget.set(aKey, budget - 1)
         return false
       }
@@ -389,8 +389,14 @@ function approvalCallDedupKey(jumpTo: string, callId: string): string {
   return `${jumpTo}\u0000${callId}`
 }
 
-/** 问询的**跨源**内容键（只在 live↔history 之间用；源内仍按 id）。 */
-function questionContentKey(item: AttentionItem): string {
+/**
+ * 问询的**跨源**内容键（只在 live↔history 之间用；源内仍按 id）。
+ * BUG-1145：`what` 已被 attentionSummary 折叠并截到 160 字——两条前缀相同的不同问询会撞键。
+ * 优先用未截断的 detail；只有摘要（被截断带省略号）时返回 null = 不可作身份（宁可不抵消，也不静默丢一条）。
+ */
+function questionContentKey(item: AttentionItem): string | null {
+  if (item.detail !== undefined && item.detail !== '') return `${item.kind}\u0000${item.jumpTo}\u0000${item.detail}`
+  if (item.what.length >= ATTENTION_SUMMARY_MAX && item.what.endsWith('…')) return null
   return `${item.kind}\u0000${item.jumpTo}\u0000${item.what}`
 }
 

@@ -504,3 +504,12 @@ describe('First-Shot 不变量 · safeCompanyWorkspaceId 隔离与 mergeSessionP
     expect(hasActiveCompanySession({ byId: byIdLive, projectionsBySession: liveProj })).toBe(false)
   })
 })
+
+// 负例留证 2026-12-25：byId 不含该会话且 LivePending.cwd 未知时 filterLivePendingByWorkspace 仍放行 → BUG-1147 修复前红，修复后绿。
+describe('R8-F9 BUG-1147 filterLivePendingByWorkspace fail-closed on unknown cwd', () => {
+  it('BUG-1147：byId 缺席且 item.cwd 未知时不得放行跨工作区活体待办', () => {
+    const items = [{ sessionId: 'ghost' }, { sessionId: 'ghost-foreign', cwd: '/ws-b' }, { sessionId: 'ceo-a' }]
+    const byId = { 'ceo-a': { id: 'ceo-a', cwd: '/ws-a' } }
+    expect(filterLivePendingByWorkspace(items, byId, '/ws-a').map(item => item.sessionId)).toEqual(['ceo-a'])
+  })
+})

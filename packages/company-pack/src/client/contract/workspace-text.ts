@@ -541,7 +541,8 @@ export function filterLivePendingByWorkspace<T extends { readonly sessionId: str
     // BUG-828：duty-* 升级提问常驻独立 duty-ws，豁免跨工作区过滤以免丢失远端待办。
     if (isDutySessionId(item.sessionId)) return true
     const itemCwd = sessionCwdOf(byId, item.sessionId) ?? item.cwd
-    return typeof itemCwd !== 'string' || itemCwd === workspaceCwd
+    // BUG-1147：byId 缺席且 item.cwd 未知 → 不放行（与 historyCandidates 同口径的 fail-closed）。
+    return typeof itemCwd === 'string' && itemCwd === workspaceCwd
   })
 }
 
