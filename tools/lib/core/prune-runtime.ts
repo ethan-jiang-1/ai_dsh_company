@@ -67,5 +67,7 @@ export function isProtectedUnregisteredRuntimeEntry(name: string): boolean {
 export function markdownReferencesPath(mdText: string, relPath: string): boolean {
   if (relPath === '') return false
   const escaped = relPath.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-  return new RegExp(`(?:^|[\\s\`(\\[<"'=])${escaped}(?=$|[\\s\`)\\]>"'#,;:/])`, 'm').test(mdText)
+  // 只做**后边界**：relPath 之后不能紧跟路径字符（否则是更长路径的前缀，如 runtime/backups-old 不是 runtime/backups）。
+  // 前边界不限（`./runtime/x`、(runtime/x)、中文标点/加粗星号/句末句号前的引用都算）——宁可多留，不可漏留。
+  return new RegExp(`${escaped}(?![A-Za-z0-9_-])`).test(mdText)
 }
