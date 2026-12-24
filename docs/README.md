@@ -50,4 +50,5 @@ _backlog/（上游探索、未定型推敲、活跃缺陷卡与内部作业手�
 ```
 
 - **`docs/` 只能依赖代码实现与 `notes/`**：`docs/` 禁止出现指向 `_backlog/` 的 Markdown 链接（`doc-taxonomy` 门禁强守）。`_backlog/` 中经推敲确立且长期有效的结论，必须先升格进 `notes/`，再由 `docs/` 引用 `notes/`。
+- **replay sidecar 格式归 vendor**：`checks/lanes/replay.e2e.ts` 直接用 DSH `suite.ts` 的 formatter；决定见 [Note](../notes/implemented/testing/2026-12-24-replay-sidecars-use-vendor-formatters.md)。
 - **`notes/` 生命周期**：`notes/proposed/`（已批 RFC）→ `notes/implemented/`（活跃理由 owner，决定正文冻结、事实落点随代码改新）→ `notes/archived/`（已交付历史的永久冻结快照，仓根 `.rgignore` 默认屏蔽；收据住 `snapshots/receipts/`）；`notes/rejected/`（活跃负知识护栏，须挂回活 `docs/`）。规则唯一家 = [notes/README](../notes/README.md)。

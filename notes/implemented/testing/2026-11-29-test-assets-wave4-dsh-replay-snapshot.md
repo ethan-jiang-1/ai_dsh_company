@@ -31,7 +31,7 @@ Status: implemented
 
 ## 备选方案
 
-- **在 `replay.e2e.mjs` 顶部直接导入 `@deepseek-ai/dsh-session-snapshot` 根入口**：上游 `index.ts` 重导出依赖 `vitest` 的 `./suite.ts`，脱离 Vitest 在纯 Node/tsx 车道运行会立即报错；改用清晰的 `dsh-session-snapshot/src/{normalize,identity,launcher,session-files}.ts` 原语子入口 + 本仓 [replay-logic.ts](../../../checks/lib/replay-logic.ts) 纯 Node 辅助函数。
+- **在 `replay.e2e.mjs` 顶部直接导入 `@deepseek-ai/dsh-session-snapshot` 根入口**：上游 `index.ts` 重导出依赖 `vitest` 的 `./suite.ts`，当时脱离 Vitest 报错；改用清晰的 `dsh-session-snapshot/src/{normalize,identity,launcher,session-files}.ts` 原语子入口 + 本仓 [replay-logic.ts](../../../checks/lib/replay-logic.ts) 纯 Node 辅助函数。**2026-12-24 部分被 [sidecar 直接用 vendor formatter](2026-12-24-replay-sidecars-use-vendor-formatters.md) 取代：node/tsx 现可直接 import `suite.ts` 的 `format*Snapshot`，sidecar 不再照源码手抄；manifest 仍走本地 `js-yaml` 形状。**
 - **为 11 个 preset 各建一条回放场景**：4 类原型（`ceo` 52 工具、`vp-eng` 54 工具 + `prd-gate` + `workspace.expected/`、`cfo` 49 工具、`worker-researcher` 26 个受限工具 schema + 零手册隔离）已覆盖全部 4 条不同的注入、门禁与隔离分支，兼顾 [replay-scene-liveness.ts](../../../checks/gates/replay-scene-liveness.ts) 体积预算与全套 `≤ 30s` 预算。
 - **把 `web` 场景临时目录放到 `runtime/` 仓库目录树内解决 macOS `/var` 符号链接**：放在仓库树内会让 `dsh-agent-instructions` 沿目录向上捡到开发仓自身的 `.agents/skills/`；继续使用 `realpathSync(tmpdir())` 隔离临时目录即可既消 `/var` 符号链接又保目录隔离。
 

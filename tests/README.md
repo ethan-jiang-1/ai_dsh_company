@@ -71,6 +71,7 @@ spec 清单 = 各区**目录本身**（DSH no-index 教义——清单随仓库�
 | **重放 lane（第三档，无 key）** | 现行 5 场景 ~14s | `replay-smoke`（默认跑全部 5 个 runnable 合成场景：`foundation-workspace` + `company-handbook-smoke` [CEO] + `company-vp-eng-prd-gate` + `company-cfo-signoff-surface` + `company-support-isolation`；三态活性门见 [replay-liveness](../notes/implemented/testing/2026-10-09-replay-scene-liveness.md)）——要起进程，不进 `pnpm test`。真页面车道 = `ui-scene-smoke`（自起实例，~40s） |
 | CLI 集成（keyless，需子进程） | 秒级 | `tsx checks/lanes/snapshot-motion.e2e.ts`（真实 CLI + 临时 fixture；不进 `pnpm test`） |
 | 发布与分发（无 key） | 分钟级 | `release-smoke`（构建→npm pack→干净 profile→plugin add→built 入口 boot 冒烟；合同 [release.md](../docs/contracts/release.md)） |
+| 按面 CI（run_mount） | 分钟级 | `ci.yml` 追加 `export-dist` → `company-entry-smoke`：`_dist` tarball→干净 profile 的当天安装证据（[Note](../notes/implemented/process/2026-12-24-per-surface-tarball-clean-profile-ci.md)） |
 | 容器交付（无 key，按需） | `--quick` ~2s；增量 ~20s；冷建分钟级 | `pnpm exec tsx tools/deploy/verify-docker.ts [--quick\|--no-cache]`（触发与边界见头注及 [deploy README](../tools/deploy/README.md)） |
 | 认证档（真模型） | 分钟级 | 按面选择（**逐个脚本的触发条件与成本见其头注「何时跑」**；`script-triggers` 门禁强制） |
 | 行为质量档（认证） | 分钟级 | `candidate-scan-eval` 已耗（语料移出本仓；产品 Agent 行为评估见 Eval 底座） |

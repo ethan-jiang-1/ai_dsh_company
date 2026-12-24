@@ -8,7 +8,7 @@
 //   --record      场景组合（replay/cordis.yml，真模型认证档）下重录 → replay/raw/ → 顺带 prepare
 //   （默认）       重放组合（replay/cordis.snapshot.yml，llm-replay）复演 → 归一化比对 + sidecar 比对 + 在场板判据
 // ⚠ 录/放组合必须同构（cordis.yml 与 cordis.snapshot.yml 仅差 LLM 行；title-llm 两侧都禁）。
-// sidecar 自算：vendor suite.ts 的 format*Snapshot 有 vitest 依赖，纯 Node/tsx 驱动照其源码产出。
+// sidecar 格式 = vendor suite.ts 的 format*Snapshot（不 import defineXxxSuite / 不照源码自算）。
 // 分层（docs/testing.md）：第三档（无 key、但要起进程），不进 pnpm test。预算：墙钟 ≤ --wall（全集 ≤ 30s）。
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
 import {
@@ -41,6 +41,10 @@ import {
   sessionFixtureFiles,
   sessionFixtureName,
 } from '@deepseek-ai/dsh-session-snapshot/src/session-files.ts'
+import {
+  formatSystemPromptSnapshot,
+  formatToolSchemasSnapshot,
+} from '@deepseek-ai/dsh-session-snapshot/src/suite.ts'
 import { presenceFromEvents } from '../../packages/company-pack/src/lib/presence/presence.ts'
 import { launchChromium, loadChromium } from '../../tools/drivers/playwright.ts'
 import { zstdText } from '../../tools/drivers/zstd.ts'
@@ -218,7 +222,7 @@ function sidecarsOf(
   webUrl: string,
 ): { prompt: string; tools: string } {
   const prompts: string[] = []
-  const tools: unknown[] = []
+  const tools: unknown[][] = []
   for (const r of parseJsonlRecords(normalizeSessionLog(rawText, ctx))) {
     if (r.type === 'system/message') {
       const data = r['data'] as { message?: { content?: unknown } } | undefined
@@ -238,16 +242,14 @@ function sidecarsOf(
       if (Array.isArray(t)) tools.push(t)
     }
   }
-  let prompt = ''
-  for (const [index, p] of prompts.entries()) {
-    const body = p.endsWith('\n') ? p : `${p}\n`
-    prompt += index === 0 ? body : `\n<!-- system/message change ${String(index)} -->\n\n${body}`
-  }
+  let prompt = prompts.length === 0
+    ? ''
+    : formatSystemPromptSnapshot(prompts[0] ?? '', prompts.slice(1))
   if (webUrl !== '') prompt = prompt.split(webUrl).join('{{webUrl}}')
   prompt = normalizeReplayPromptPaths(prompt, ROOT)
   return {
     prompt,
-    tools: `${JSON.stringify({ initial: tools[0] ?? [], changes: tools.slice(1) }, null, 2)}\n`,
+    tools: formatToolSchemasSnapshot(tools[0] ?? [], tools.slice(1)),
   }
 }
 

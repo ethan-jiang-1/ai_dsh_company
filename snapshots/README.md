@@ -41,8 +41,10 @@
 ## replay/ 与 vendor/dsh 的四处有意识分叉
 
 vendor 的 manifest 是封闭 schema（[`manifest.ts`](../vendor/dsh/packages/test-support/session-snapshot/src/manifest.ts) 的
-`exactKeys` 拒未知字段），本仓**不**走 vendor 的 `parseSnapshotManifest` / `defineXxxSnapshotSuite`（后者 import vitest，
-纯 Node 车道用不了；sidecar 由 [`replay.e2e.ts`](../checks/lanes/replay.e2e.ts) 照其源码自算）。分叉是取舍不是漂移——改前先读：
+`exactKeys` 拒未知字段），本仓**不**走 vendor 的 `parseSnapshotManifest` / `defineXxxSnapshotSuite`（后者 import vitest；
+manifest 读入还要额外认本仓的 `replayEligible`/`agentPreset` 等字段）。但 sidecar 格式不复制：
+[`replay.e2e.ts`](../checks/lanes/replay.e2e.ts) 直接 import vendor `suite.ts` 的
+`formatSystemPromptSnapshot` / `formatToolSchemasSnapshot`（[决定](../notes/implemented/testing/2026-12-24-replay-sidecars-use-vendor-formatters.md)）。剩余分叉是取舍不是漂移——改前先读：
 
 | 分叉 | vendor | 本仓 | 为什么 |
 |---|---|---|---|

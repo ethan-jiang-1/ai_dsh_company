@@ -87,6 +87,23 @@ describe('CI vendor cache 卫生与双源 docs-only 契约（Issue 1）', () => 
     expect(releaseText).not.toContain('CI_DOCS_ONLY_PATTERNS')
   })
 
+  it('ci.yml 的按面 run_mount 车道覆盖第四底线：_dist tarball 装入干净 profile', () => {
+    const ciText = readFileSync(join(ROOT, '.github/workflows/ci.yml'), 'utf8')
+    expect(ciText).toContain('pnpm exec tsx tools/release/export-dist.ts')
+    expect(ciText).toContain('pnpm exec tsx checks/lanes/company-entry.entry.ts')
+    const exportAt = ciText.indexOf('pnpm exec tsx tools/release/export-dist.ts')
+    const checkoutAt = ciText.indexOf('git checkout -- _dist/安装手册.md')
+    const entryAt = ciText.indexOf('pnpm exec tsx checks/lanes/company-entry.entry.ts')
+    expect(exportAt).toBeGreaterThan(0)
+    expect(checkoutAt).toBeGreaterThan(exportAt)
+    expect(entryAt).toBeGreaterThan(checkoutAt)
+    const step = ciText.slice(ciText.indexOf('      - name: Export tarball and verify a clean-profile install'))
+    expect(step).toContain("if: steps.surface.outputs.docs_only != 'true' && steps.surface.outputs.run_mount == 'true'")
+    expect(step).toContain('run: |')
+    expect(step).toContain('set -o pipefail')
+    expect(step).toContain('source tools/dev/env.sh')
+  })
+
   it('drift-eval.yml 保持 opt-in 休眠并通过 env 透传 --baseline 参数', () => {
     const driftText = readFileSync(join(ROOT, '.github/workflows/drift-eval.yml'), 'utf8')
     expect(driftText).toContain("vars.COMPANY_DRIFT_EVAL_ENABLED == 'true'")

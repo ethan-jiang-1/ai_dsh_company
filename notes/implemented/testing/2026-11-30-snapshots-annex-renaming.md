@@ -29,8 +29,9 @@ Status: implemented
 1. **正名不搬树**：README 改为「冻结测试资产」，按四类资产分层，每类写明与 vendor `snapshots/` 的关系
    （✅ 同概念 / ⚠ vendor 归 owner-local / ❌ vendor 不放）与各自守卫门。
 2. **明写 `replay/` 与 vendor 的四处有意识分叉**（布局、manifest 字段、workspace 种子、新鲜度门）。vendor manifest 是封闭
-   schema（`exactKeys` 拒未知字段），本仓加的 `agentPreset` / `replayEligible` 等会被拒；本仓自解析 + 自算 sidecar，
-   永远不能直接套 `defineXxxSnapshotSuite`——写出来，下次想「直接用 vendor 的 suite」的人不至于撞墙。
+   schema（`exactKeys` 拒未知字段），本仓加的 `agentPreset` / `replayEligible` 等会被拒；manifest 仍本地自解析，
+   sidecar 的 `format*Snapshot` 自 2026-12-24 起改由 vendor suite.ts 提供（[Note](2026-12-24-replay-sidecars-use-vendor-formatters.md)），
+   仍不能直接套 `defineXxxSnapshotSuite`——写出来，下次想「直接用 vendor 的 suite」的人不至于撞墙。
 3. **悬空指针改指真家**：run trace 四件套的定义与用法唯一家 = [docs/guides/orient.md](../../../docs/guides/orient.md)；
    architecture 与 runtime 合同两处改指它，并把 `snapshots/README` 降为「可算场景清单」。
 4. **`SNAPSHOT_KINDS` 收单源**：唯一家 = [repository-layout.ts](../../../tools/lib/core/repository-layout.ts)，

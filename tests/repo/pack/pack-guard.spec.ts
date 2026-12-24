@@ -16,7 +16,7 @@ import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layou
 const read = (rel: string) => readFileSync(join(ROOT, rel), 'utf8')
 
 describe('company-pack prepack 与裸 publish 守护', () => {
-  it('prepack / prepublishOnly 指向脚本，脚本检查 lib 两半 + 3 份可达 .d.ts 并硬锁裸 npm publish', () => {
+  it('prepack / prepublishOnly 指向脚本，脚本检查 lib 两半 + 入口 .d.ts 并硬锁裸 npm publish', () => {
     const pkg = JSON.parse(read('packages/company-pack/package.json')) as { scripts?: Record<string, string> }
     expect(pkg.scripts?.prepack).toBe('node scripts/prepack-check.mjs')
     expect(pkg.scripts?.prepublishOnly).toBe('node scripts/prepack-check.mjs --publish')

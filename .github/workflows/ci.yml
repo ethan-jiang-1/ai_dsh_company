@@ -3,7 +3,7 @@
 #   `tools/lib/release/docs-only.ts` 经 `git diff --name-status -z -M` 零盲区判别 `docs_only` 与 `run_mount` →
 #   * 若 `docs_only == 'true'`：跳过 vendor 构建，直跑 `pnpm verify` + `pnpm test:checks` + 文档/制度单测集；
 #   * 否则：命中 `vendor-full` 产物缓存（排除 `node_modules`）则重打 `--step pack` 并以 `setup.ts --check` fail-closed 预检（失败回退 `pnpm run setup`），
-#     跑 `verify` → `test:checks` → `typecheck` → `lint` → `dup` → `coverage:ratchet`；若 `run_mount == 'true'` 再装 Chromium 实跑 `preset` / `client-load` / `ui-scene` 三档真浏览器。
+#     跑 `verify` → `test:checks` → `typecheck` → `lint` → `dup` → `coverage:ratchet`；若 `run_mount == 'true'` 再装 Chromium 实跑 `preset` / `client-load` / `ui-scene` 三档真浏览器，并把 `_dist` tarball 装进干净 profile 实跑 `company-entry`。
 name: ci
 on:
   push:
@@ -136,3 +136,11 @@ jobs:
           ./node_modules/.pnpm/node_modules/.bin/playwright install chromium
           pnpm exec tsx tools/dev/build-client.ts
           bash -c 'set -o pipefail && source tools/dev/env.sh && pnpm exec tsx tools/dev/company.ts --install-only && pnpm exec tsx checks/lanes/preset.entry.ts && pnpm exec tsx checks/lanes/client-load.entry.ts && pnpm exec tsx checks/lanes/ui-scene.entry.ts --isolated --audit-layout --slash-check && pnpm exec tsx checks/lanes/ui-scene.entry.ts --isolated --seeded && pnpm exec tsx checks/lanes/ui-scene.entry.ts --isolated --seeded --audit-layout --lang en'
+      - name: Export tarball and verify a clean-profile install (fourth bottom line)
+        if: steps.surface.outputs.docs_only != 'true' && steps.surface.outputs.run_mount == 'true'
+        run: |
+          set -o pipefail
+          source tools/dev/env.sh
+          pnpm exec tsx tools/release/export-dist.ts
+          git checkout -- _dist/安装手册.md
+          pnpm exec tsx checks/lanes/company-entry.entry.ts

@@ -34,7 +34,7 @@
   `private` 已移除。发布面 = npm + 自托管 market index；真实 `npm publish` 是人工 handoff。
 - **client 面自打包**：`lib/client.js` 由 tsdown 产出，react 与 `dsh-client-*`/`dsh-api-*` 留作浏览器
   模块表 require；其余内联，tarball 的浏览器半零 runtime 依赖。
-- **exports 不说谎**：`./src/*` 已摘；`files` 仅发两半 runtime 与 3 份可达 `.d.ts`；`export-dist`/`pnpm company`/`release-smoke` 共用 `repackSanitizedTarball` 清洗 dev 元数据与模板 `README.shipped.md`；`prepublishOnly` 硬拒裸 `publish`，裸 `pack` 显式告警。
+- **exports 不说谎**：`./src/*` 已摘；`files` 仅发两半 runtime 与 exports 类型入口闭包（`pack-shape` 判）；`export-dist`/`pnpm company`/`release-smoke` 共用 `repackSanitizedTarball` 清洗 dev 元数据与模板 `README.shipped.md`；`prepublishOnly` 硬拒裸 `publish`，裸 `pack` 显式告警。
 
 ## 兼容台账（`tools/lib/core/compat-tags.json`）
 

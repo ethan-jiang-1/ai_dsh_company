@@ -1,7 +1,8 @@
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.ts'
 import {
   diffWorkspaceSnapshots,
   charTextDiff,
@@ -25,6 +26,20 @@ import {
 } from '../../checks/lib/replay-logic.ts'
 
 describe('replay fixture normalization and judgements', () => {
+  it('replay raw snapshot 不留作者绝对路径', () => {
+    const raw = readFileSync(join(ROOT, 'snapshots/replay/foundation-workspace/replay/raw/lead.jsonl'), 'utf8')
+    expect(raw).not.toMatch(/\/(?:Users|home)\/[A-Za-z0-9._-]+\//)
+    expect(raw).toContain('/tmp/dsh-replay-fixture/foundation-workspace/workspace')
+  })
+
+  it('replay sidecar 渲染走 vendor suite formatter，而非照源码手抄', () => {
+    const source = readFileSync(join(ROOT, 'checks/lanes/replay.e2e.ts'), 'utf8')
+    expect(source).toContain("from '@deepseek-ai/dsh-session-snapshot/src/suite.ts'")
+    expect(source).toContain('formatSystemPromptSnapshot(prompts[0]')
+    expect(source).toContain('formatToolSchemasSnapshot(tools[0]')
+    expect(source).not.toContain('<!-- system/message change ${String(index)}')
+  })
+
   it('stabilizes volatile time and posture values while retaining posture source', () => {
     const raw = [
       '{"type":"assistant/message","data":{"text":"sampled 2026-10-14T09:08:07.123+08:00[Asia/Shanghai]; Elapsed since the preceding model-visible message: 12s"}}',
