@@ -1,6 +1,6 @@
 # fresh-clone：干净 macOS checkout 上的**仓库级**验收（2026-12-13 起收敛为 macOS-only 三档认证）：
 # - install-verify：未构建干净树上证明 install + bundle:init + verify（主仓 fetch-depth: 0，零浅克隆 WARN）；
-# - setup-macos：保留无构建产物缓存的每周纯冷 `pnpm run setup` 全量构建 + setup --check + verify + test + keyless-lane + 真挂载 + 覆盖率棘轮；
+# - setup-macos：保留无构建产物缓存的每周纯冷 `pnpm run setup` 全量构建 + setup --check + verify + coverage-ratchet + 真挂载 + keyless-lane；
 # - install-channel：用**真实 npm 发布版 DSH** 验六角色（复用 `vendor-types` 缓存 + `--check-types` 预检回退）。
 # 手动 + 每周一 03:00 UTC；唯一认证平台 = macos-latest（跨环境静态卫生仍由 `tracked-portability` 门禁守护）。
 # 2026-11-11：global 版本钉回台账内 rc.5；export-dist 前补 vendor 类型面（干净 checkout 没有 lib/types）。
@@ -60,16 +60,10 @@ jobs:
           NODE_OPTIONS: --max-old-space-size=6144
       - run: pnpm exec tsx tools/dev/setup.ts --check
       - run: pnpm verify
-      - name: Run full keyless test suite with slowest-file summary
-        run: |
-          set -o pipefail
-          mkdir -p runtime/reports/test
-          rm -f runtime/reports/test/spec-vitest.json
-          test_status=0
-          pnpm exec vitest run --reporter=default --reporter=json --outputFile.json=runtime/reports/test/spec-vitest.json || test_status=$?
-          pnpm exec tsx checks/audit/flake-audit.ts --summarize runtime/reports/test/spec-vitest.json --top 10 --summary-file "$GITHUB_STEP_SUMMARY" || true
-          if [ "$test_status" -ne 0 ]; then exit "$test_status"; fi
-          rm -f runtime/reports/test/spec-vitest.json
+      # 2026-12-24 S4：去掉与末尾 coverage-ratchet.ts 重复的全量 450 spec 双跑，前置单次运行兼顾 fail-fast、Top-5 慢文件摘要、失败 JSON 留档与 V8 棘轮。
+      - name: Run full keyless test suite & V8 coverage ratchet
+        run: pnpm exec tsx checks/audit/coverage-ratchet.ts
+        timeout-minutes: 15
       # 真挂载与真浏览器闭环：在干净 macOS runner 上装 Chromium、建 company profile 并实跑
       # preset.entry + client-load.entry + company-entry.entry + 隔离态 ui-scene（视觉/对比度/斜杠 + 种子世界 + 种盘三档 EN）。
       - name: Install Playwright Chromium & verify live mount entries
@@ -96,8 +90,6 @@ jobs:
         env:
           PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/runtime/pw-browsers
         timeout-minutes: 25
-      - run: pnpm exec tsx checks/audit/coverage-ratchet.ts
-        timeout-minutes: 10
       - name: Upload failure diagnostics
         if: failure()
         uses: actions/upload-artifact@v4

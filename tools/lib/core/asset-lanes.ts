@@ -729,7 +729,10 @@ export function planPrePush(paths: readonly string[]): PrePushPlan {
   }
 }
 
-/** `planVitestRun` 从窄测回退到单次全量 `vitest run` 的阈值（BUG-407：避免窄测冷启/展开耗时倒挂单次全量 ~29s）。 */
+/**
+ * `planVitestRun` 从窄测回退到单次全量 `vitest run` 的阈值（BUG-407；2026-12-24 S4 按 450 spec 3× 空闲暖机中位数 168.11s、暖机下限 92–110s 复核维持 10/20）：
+ * 避免窄测冷启/展开重叠把耗时拖到单次全量之上，同时让小改动保持单次合并 `vitest related`。
+ */
 export const VITEST_FULL_FALLBACK_RELATED = 10
 export const VITEST_FULL_FALLBACK_TARGETED = 20
 
@@ -741,11 +744,11 @@ export interface VitestRunPlan {
 /**
  * 将 `relatedFiles` 与展开后的 `expandedTargeted`（具体 `.spec.ts` 文件）规划为**最多一次** Vitest 调用（BUG-407）。
  *
- * 为什么：此前 `pre-push-surfaces` 分别冷启 `vitest related` 与 `vitest run`，导致多面改动时大量重叠 spec 跑两遍（实测 84.8s，
- * 反超单次全量 `pnpm test` 29.6s 近 3 倍）。这里保证：
+ * 为什么：此前 `pre-push-surfaces` 分别冷启 `vitest related` 与 `vitest run`，导致多面改动时大量重叠 spec 跑两遍（实测 84.8s）。
+ * 这里保证：
  * - 单侧非空 → 单次 `vitest run`（targeted）或单次 `vitest related`（related，超阈值直接回退 `vitest run`）；
  * - 两侧均非空 → 小改动合进单次 `vitest related --run --passWithNoTests ...merged`（Vitest 4 实证同时跑关联 spec 与显式 spec 且天然去重）；
- *   超阈值直接回退单次全量 `vitest run`（100% 超集、零重复、耗时封顶 ~29s）。
+ *   超阈值直接回退单次全量 `vitest run`（100% 超集、零重复；2026-12-24 实测 450 spec 空闲暖机中位数 168.11s / 下限 92–110s）。
  */
 export function planVitestRun({
   existingRelated = [],
