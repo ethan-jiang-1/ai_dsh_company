@@ -49,14 +49,13 @@ export function parseCompanyIdentity(text: string | null): CompanyIdentity | nul
   // 键空白形状宽容读，坏引号/尾随文本统一整份 fail-closed（BUG-368 品牌面不妥协）。
   const parsed = parseFrontmatterScalars(trimmed, { allowLooseKeys: true, strictScalar: true })
   const fields = new Map<string, string>()
+  if (parsed.unclosed || parsed.invalid) return null
   if (parsed.present) {
-    if (parsed.invalid) return null
     for (const [k, v] of parsed.fields) {
       fields.set(k, v.startsWith('<') && v.endsWith('>') ? '' : v)
     }
   } else {
-    // BUG-1110：以 `---` 开头但闭合围栏未独立成行时按损坏 frontmatter 返回 null，不回退 legacy 解析。
-    if (parsed.unclosed) return null
+    // BUG-1110：未闭合 frontmatter 已在上方返回 null，此处只处理确认非 frontmatter 的 legacy 盘。
     const legacy = parseLegacyCharterFields(text, { strictScalar: true })
     if (legacy === null) return null
     for (const [k, v] of legacy.entries()) fields.set(k, v)

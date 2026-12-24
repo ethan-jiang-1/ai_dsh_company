@@ -75,7 +75,8 @@ export function splitFrontmatter(text: string): CoreFrontmatterSplit {
         : pos
       const rawBlock = src.slice(blockStart, blockEnd)
       // BUG-1152：frontmatter 存在性判据与 frontmatterEndOffset 完全同源（拒绝散文/空块/非映射体），不再两套结论。
-      const blockLines = rawBlock === '' ? [] : rawBlock.split(/\r?\n/)
+      // 与 scanDocumentDetailed 的 normalizeDocument 同口径：孤 \r 也按换行切分（F4 盲审 obs 3）。
+      const blockLines = rawBlock === '' ? [] : rawBlock.replace(/\r\n?/g, '\n').split('\n')
       if (!isValidFrontmatterBlockLines(blockLines)) {
         return { present: false, unclosed: false, block: '', afterClosingFence: '', body: text }
       }
@@ -105,6 +106,17 @@ function isValidFrontmatterBlockLines(lines: readonly string[]): boolean {
   return frontmatterEndOffset(['---', ...lines, '---']) === lines.length + 1
 }
 
+/** 前导空白列宽：空格计 1，Tab 折到下一个 8 列 tab stop（防 Tab 与空格混排击穿缩进父子比较）。 */
+function leadingIndentColumns(line: string): number {
+  let col = 0
+  for (const ch of line) {
+    if (ch === ' ') col += 1
+    else if (ch === '\t') col += 8 - (col % 8)
+    else break
+  }
+  return col
+}
+
 /** `allowLooseKeys` 下逐行上下文抽取：保护嵌套键与块标量正文不被当成顶层键覆盖。 */
 function extractLooseFrontmatterFields(lines: readonly string[], strict: boolean): { fields: Map<string, string>; invalid: boolean } {
   const fields = new Map<string, string>()
@@ -114,7 +126,7 @@ function extractLooseFrontmatterFields(lines: readonly string[], strict: boolean
   for (const rawLine of lines) {
     const trimmed = rawLine.trim()
     if (trimmed === '' || trimmed.startsWith('#')) continue
-    const indent = rawLine.length - rawLine.trimStart().length
+    const indent = leadingIndentColumns(rawLine)
     if (blockScalarIndent !== null) {
       if (indent > blockScalarIndent) continue
       blockScalarIndent = null
@@ -155,21 +167,16 @@ export function parseFrontmatterScalars(
     // 对已知键消费者提供显式原始 --- 信封解析（带缩进与块标量上下文保护）。
     const norm = text.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n')
     const rawLines = norm.split('\n')
-    let firstFence = -1
-    for (let i = 0; i < rawLines.length; i += 1) {
-      if ((rawLines[i] ?? '').trim() === '') continue
-      if (rawLines[i] === '---') firstFence = i
-      break
-    }
-    if (firstFence === -1) return { present: false, unclosed: false, invalid: false, fields: new Map() }
+    // 与 splitFrontmatter 同源要求：必须是第 0 行即 '---'（跳过前导空行会让宽松信封单独判存在）。
+    if (rawLines[0] !== '---') return { present: false, unclosed: false, invalid: false, fields: new Map() }
     let closeFence = -1
-    for (let i = firstFence + 1; i < rawLines.length; i += 1) {
+    for (let i = 1; i < rawLines.length; i += 1) {
       if (rawLines[i] === '---') { closeFence = i; break }
     }
     if (closeFence === -1) return { present: false, unclosed: true, invalid: false, fields: new Map() }
-    const extracted = extractLooseFrontmatterFields(rawLines.slice(firstFence + 1, closeFence), strict)
+    const extracted = extractLooseFrontmatterFields(rawLines.slice(1, closeFence), strict)
     return {
-      present: extracted.fields.size > 0,
+      present: extracted.fields.size > 0 || extracted.invalid,
       unclosed: false,
       invalid: extracted.invalid,
       fields: extracted.fields,

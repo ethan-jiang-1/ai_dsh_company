@@ -163,6 +163,7 @@ export function parseHeader(text: string): { layer?: string; definition?: string
   const definition = parsed.fields.get('definition')
   if (layer !== undefined && layer !== '') fields.layer = layer
   if (definition !== undefined && definition !== '') fields.definition = definition
+  if (fields.layer === undefined && fields.definition === undefined) return null
   return fields
 }
 

@@ -252,3 +252,23 @@ describe('BUG-1153 / BUG-1154 company identity and charter consistency', () => {
     expect(chBad?.company.includes('"') ?? false).toBe(false)
   })
 })
+
+// 负例留证 2026-12-25：loose 信封首键无空格冒号坏引号返回 present:false/invalid:true，identity 漏检 invalid 回退 legacy → F4-B1 修复前两侧分裂，修复后同判 null。
+describe('F4-B1 invalid scalar consistency on loose envelope', () => {
+  it('F4-B1：首键坏引号且无冒号空格时 parseCompanyIdentity 与 parseCompanyCharter 同为 null', async () => {
+    const { parseCompanyCharter } = await import('../../../packages/company-pack/src/lib/company/charter-docs.ts')
+    for (const text of [
+      '---\nlayer:"bad\ncompany: Real\n---\n',
+      '---\nfoo:"bad\ncompany: Real\n---\n',
+      '---\nlayer: "bad\ncompany: Real\n---\n',
+    ]) {
+      expect(parseCompanyIdentity(text), text).toBeNull()
+      expect(parseCompanyCharter(text), text).toBeNull()
+    }
+    // frontmatter 与正文不混源：两侧对同一份 frontmatter 字段结论一致
+    const mixed = '---\nproductType: business-software\n---\ncompany: BodyCo\n'
+    expect(parseCompanyIdentity(mixed)).toBeNull()
+    expect(parseCompanyCharter(mixed)?.company).toBe('')
+    expect(parseCompanyCharter(mixed)?.productType).toBe('business-software')
+  })
+})

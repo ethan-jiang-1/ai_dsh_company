@@ -719,3 +719,38 @@ describe('BUG-1152 / BUG-1155 frontmatter detector agreement and header shape', 
     expect(nested?.layer).toBe('PRD')
   })
 })
+
+describe('F4 blind-review blockers hardening', () => {
+  // 负例留证 2026-12-25：普通 Markdown 带 foo:bar 无空格冒号被 loose 信封当需求头误报缺 layer；Tab 缩进击穿嵌套保护 → 修复前红，修复后绿。
+  it('F4-B3：普通 Markdown（foo:bar / 前导空行 / 散文 ---）parseHeader 与 parsePrdHeader 返回 null 不误报', async () => {
+    const { parseHeader } = await import('../../../packages/company-pack/src/lib/docs/requirements-check.ts')
+    const { parsePrdHeader } = await import('../../../packages/company-pack/src/lib/docs/prd-check.ts')
+    const { checkRequirements } = await import('../../../packages/company-pack/src/lib/docs/requirements-check.ts')
+    for (const text of [
+      '---\nfoo:bar\n---\n# Ordinary doc\n',
+      '---\nnote:hello\n---\n# Ordinary doc\n',
+      '\n---\nnote: hello\n---\n# Ordinary doc\n',
+      '---\n散文\n---\n# Ordinary doc\n',
+    ]) {
+      expect(parseHeader(text), text).toBeNull()
+      expect(parsePrdHeader(text), text).toBeNull()
+    }
+    const res = checkRequirements(
+      { docs: [{ rel: 'motions/m-1/notes.md', text: '---\nfoo:bar\n---\n# Ordinary doc\n' }] },
+      { layers: [] },
+    )
+    expect(res.errors).toEqual([])
+  })
+
+  it('F4-B2：Tab 缩进不得绕过嵌套与块标量保护冒充顶层键', async () => {
+    const { parseFrontmatterScalars } = await import('../../../packages/company-pack/src/lib/docs/markdown-shape-core.ts')
+    const { parseHeader } = await import('../../../packages/company-pack/src/lib/docs/requirements-check.ts')
+    const t1 = parseFrontmatterScalars('---\n  meta:\n\tcompany: Evil\n  company: Real\n---\n', { allowLooseKeys: true, strictScalar: true })
+    expect(t1.fields.get('company')).toBe('Real')
+    expect(parseHeader('---\n  meta:\n\tlayer: MRD\n  layer: PRD\n---\n')?.layer).toBe('PRD')
+    // 孤 \r 切行与 scanDocumentDetailed 对齐
+    const { splitFrontmatter, scanDocumentDetailed } = await import('../../../packages/company-pack/src/lib/docs/markdown-shape-core.ts')
+    const crMix = '---\nkey: a\rprose line\n---\n'
+    expect(splitFrontmatter(crMix).present).toBe(scanDocumentDetailed(crMix).frontmatterEndOffset !== undefined)
+  })
+})

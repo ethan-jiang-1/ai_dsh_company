@@ -102,6 +102,7 @@ export function parsePrdHeader(text: string): { readonly layer?: string; readonl
   if (!parsed.present) return null
   const layer = parsed.fields.get('layer')
   const definition = parsed.fields.get('definition')
+  if (layer === undefined && definition === undefined) return null
   return {
     ...(layer !== undefined ? { layer } : {}),
     ...(definition !== undefined ? { definition } : {}),

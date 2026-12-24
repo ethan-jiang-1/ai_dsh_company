@@ -190,7 +190,8 @@ function parseProductTypeFromText(text: string): string | null {
     }
   }
   const legacy = parseLegacyCharterFields(trimmed)?.get('productType')
-  return legacy !== undefined && legacy !== '' ? legacy : null
+  // 块标量指示符（`|` / `>` 等）不是产品类型值（legacy 扫描不做块标量折叠，防字面 `|` 泄漏）。
+  return legacy !== undefined && legacy !== '' && !/^[|>]/.test(legacy) ? legacy : null
 }
 
 /** 从 plain file 读 `productType:`（不跟随 symlink，BUG-507）。 */

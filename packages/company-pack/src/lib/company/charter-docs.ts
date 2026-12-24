@@ -133,13 +133,7 @@ export function parseCompanyCharter(markdown: string | null | undefined): Compan
     for (const [key, value] of parsed.fields) {
       map.set(key, unwrapPlaceholder(value))
     }
-    // BUG-1151 同根：frontmatter 未声明的键允许用正文 legacy 字段补齐（显式 frontmatter 值优先）。
-    const legacy = parseLegacyCharterFields(trimmed)
-    if (legacy !== null) {
-      for (const [k, v] of legacy) {
-        if (!map.has(k)) map.set(k, v)
-      }
-    }
+    // 与 client parseCompanyIdentity 同口径：frontmatter 分支只用 frontmatter 字段，不混正文 legacy 覆盖。
     fields = map
   } else {
     fields = parseLegacyCharterFields(trimmed, { strictScalar: true })
