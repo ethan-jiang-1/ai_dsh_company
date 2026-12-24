@@ -1,11 +1,16 @@
 # fixed_bugs/ · 已修复缺陷卡（L0 热池）
 
-从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 60 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
+从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 65 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
 
 ## L0 热池清单（按编号倒序）
 
 | BUG | 状态 | opened | 标题 |
 |---|---|---|---|
+| [BUG-1170](BUG-1170-coverage-ratchet-bootstrap-bypasses-existing-baseline.md) | 已修 | 2026-12-24 | BUG-1170：coverage-ratchet --bootstrap 无「基线已存在」守卫，把 597 处真回退变成 PASS / exit 0 |
+| [BUG-1169](BUG-1169-coverage-ratchet-summary-flag-skips-tests-without-provenance.md) | 已修 | 2026-12-24 | BUG-1169：coverage-ratchet --summary <任意 json> 零测试执行即 PASS——棘轮可被一个 flag 静默关闭 |
+| [BUG-1135](BUG-1135-gate-wiring-checks-imports-not-call-table.md) | 已修 | 2026-12-24 | BUG-1135：gate-wiring 只查 import 接线、不查 GATE_MODULES 调用表 → 门禁可被静默摘掉仍报「零静默哑弹」 |
+| [BUG-1134](BUG-1134-fix-evidence-archive-cache-forgeable-passes-without-reading-cards.md) | 已修 | 2026-12-24 | BUG-1134：runtime/cache/verify/fix-evidence.v2.json 可伪造 → 「已修卡证据」门禁零读卡 PASS |
+| [BUG-1133](BUG-1133-backlog-liveness-archive-cache-forgeable-skips-archive-pools.md) | 已修 | 2026-12-24 | BUG-1133：runtime/cache/verify/backlog-liveness.v4.json 可伪造 → 归档池整体跳过，盲审硬闸被零痕迹绕过 |
 | [BUG-1132](BUG-1132-converge-rewrite-refs-skips-nested-notes-implemented.md) | 已修 | 2026-12-23 | BUG-1132：tools/repo/converge.ts rewriteRefs 非递归扫描 notes/implemented/，漏改全部子目录 Note |
 | [BUG-1131](BUG-1131-feedback-trace-export-misses-pem-basic-cookie.md) | 已修 | 2026-12-23 | BUG-1131：feedback-trace.ts 导出 fail-closed 门漏检 PEM 私钥、Authorization Basic 与 Cookie/Set-Cookie |
 | [BUG-1130](BUG-1130-redact-diag-text-leaks-env-and-json-tokens.md) | 已修 | 2026-12-23 | BUG-1130：redactDiagText 与 dev-tab-diag/client.js 漏脱敏 *_TOKEN=、access_token= 与 JSON token 键 |

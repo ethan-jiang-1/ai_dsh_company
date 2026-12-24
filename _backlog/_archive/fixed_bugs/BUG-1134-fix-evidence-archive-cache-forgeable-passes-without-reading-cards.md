@@ -1,14 +1,15 @@
 ---
-status: 调查中
+status: 已修
 severity: P0
 opened: 2026-12-24
 ---
 
 # BUG-1134：`runtime/cache/verify/fix-evidence.v2.json` 可伪造 → 「已修卡证据」门禁零读卡 PASS
 
-> 严重级别：P0（阻断）｜发现：2026-12-24｜状态：调查中
+> 严重级别：P0（阻断）｜发现：2026-12-24｜状态：已修（63de1b9461b7b124e2be5127430eff9ef0a11354）｜授权：用户 2026-12-24（先提交并授权分批修复全部第八轮缺陷卡，静默自主推进直至全部修复）｜审查：agent（独立盲审 63de1b94）— PASS（blocker 0；首轮 2 个 blocker 已修复复验清零）
 >
-> 来源：第八轮只报不修，详见 [研究题名页](../research/bug-hunt-round8/README.md)
+> **留痕**：commit 63de1b9461b7b124e2be5127430eff9ef0a11354
+> 来源：第八轮（先只报不修后授权全修），详见 [研究题名页](../../research/bug-hunt-round8/README.md)
 
 ## 症状
 `fix-evidence` 是 2026-11-14 事故（只翻状态 + `git mv` 就算修好）之后立的机械门禁。命中 `runtime/cache/verify/fix-evidence.v2.json` 时它直接 `ok()` 返回，一张卡都不读：`parseFixEvidenceCache` 只要求 `headSha` / `packageScriptsHash` 是字符串、`checkedCount` 是数字、`checkedBins` 与 `checkedTargets` 是字符串数组——空数组让 `.every()` 恒真，`checkedCount` 任意。实测：植入一张完全没有 `## 修复证据` 的已修卡，冷跑 FAIL，伪造缓存后同一棵树返回 `ok(fix-evidence ×62 张新已修卡（改动面真实 + 红/绿齐 + 证据提交改到改动面）)`。
@@ -65,12 +66,21 @@ node --import tsx/esm runtime/tmp/r8-repro/bug-1134.ts
 `checks/gates/fix-evidence.ts:443-462`：缓存命中且 `packageScriptsHash` / `binsOk` / `targetsOk` / `headOk` 成立即 `ok()` 返回；`:317-335` 的 `parseFixEvidenceCache` 不校验 `checkedCount` 与真实卡数的关系，也不校验 `checkedBins` / `checkedTargets` 非空；`:297-307` 的 `FIX_EVIDENCE_CODE_FILES` 与 `FIX_EVIDENCE_WATCH_DIRS` 都是可读常量，攻击面与 BUG-1133 同源（`checks/gates/lib/archive-cache.ts:132-152` 无签名）。
 
 ## 失败类与同类排查
-门禁假绿 / 判据可被绕过（[failure classes](../../tests/failure-classes.md)）。与 BUG-1133 同根（同一缓存原语的两个消费方）；修复应一次收口在 `checks/gates/lib/archive-cache.ts`。
+门禁假绿 / 判据可被绕过（[failure classes](../../../tests/failure-classes.md)）。与 BUG-1133 同根（同一缓存原语的两个消费方）；修复应一次收口在 `checks/gates/lib/archive-cache.ts`。
 
 边界（实跑核过）：`readCleanArchiveSnapshot` 要求监视目录 `git status --porcelain=v1 -uall -z` 为空、非浅克隆且 `realpath(toplevel) === realpath(root)`，所以伪造只在「干净树 + 当前 HEAD」下生效；CI fresh clone 没有 `runtime/` 仍会红。故本卡定级为「本地与 pre-push 面 P0、CI 面不受影响」。
 
 ## 修复方案与范围
-缓存不得替代判据：命中后仍逐卡核 `## 修复证据` 四行与提交可达性，只允许跳过 git 历史索引构建；`checkedBins` / `checkedTargets` 为空不得命中；`checkedCount` 必须等于本次实扫卡数。
+
+实际落地（commit 63de1b9461b7b124e2be5127430eff9ef0a11354）：移除 fix-evidence 缓存命中即 ok 的分支与缓存写盘，每次全量逐卡实检；新增 fixed_bugs 目录零卡 fail-closed；同步更新三处旧缓存测试为不读缓存契约。
+
 
 ## 已修判定
 存在缺 `## 修复证据` 或红/绿命令不可执行的已修卡时，任何 `runtime/cache/verify/` 缓存都不能让 `fix-evidence` 返回 `ok`。
+
+## 修复证据
+
+- 改动面：`checks/gates/fix-evidence.ts`、`tests/checks/fix-evidence.test.ts`
+- 红：修复前（未修改产品代码、仅加入带 BUG-1134 的回归测试）运行 `pnpm exec vitest run --config vitest.checks.config.ts tests/checks/fix-evidence.test.ts` 实测非零退出（伪造缓存后坏红绿卡返回 ok(fix-evidence ×999)）
+- 绿：修复后运行同一条 `pnpm exec vitest run --config vitest.checks.config.ts tests/checks/fix-evidence.test.ts` 实测通过（34/34 passed；独立盲审复核 PASS）
+- 提交：commit 63de1b9461b7b124e2be5127430eff9ef0a11354

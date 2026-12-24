@@ -7,8 +7,8 @@
 
 | 指标 | 数量 |
 |---|---|
-| 已修卡 | 1081 |
-| 有具名守卫 | 976 |
+| 已修卡 | 1086 |
+| 有具名守卫 | 981 |
 | 无具名守卫 | 105 |
 | 覆盖率 | 90.3% |
 
@@ -45,6 +45,8 @@
 | tests/host/hub/hub-store.spec.ts | 11 | 764、770、771、804、820、842、855、871、969、1014、1076 |
 | tests/host/ledger/presented-domain.spec.ts | 11 | 346、457、466、477、478、479、576、652、1032、1065、1093 |
 | tests/checks/ci-security-gates-round2.test.ts | 10 | 878、879、890、891、992、993、994、1057、1058、1059 |
+| tests/checks/fix-evidence.test.ts | 10 | 177、178、181、182、867、873、925、995、1055、1134 |
+| tests/checks/gates-negative.test.ts | 10 | 816、831、849、867、910、923、1053、1056、1133、1135 |
 | tests/client/contract/attention-history.spec.ts | 10 | 292、304、323、332、450、458、473、540、621、624 |
 | tests/client/startup/strategy-panel.spec.ts | 10 | 297、301、394、419、439、451、564、582、628、1052 |
 | tests/client/ux/company-resources.spec.ts | 10 | 411、416、489、522、546、548、627、987、1011、1044 |
@@ -52,8 +54,6 @@
 | tests/host/commands/prd-gate.spec.ts | 10 | 421、467、494、528、543、702、703、714、801、1089 |
 | tests/host/company-node/collaboration-inbox-store.spec.ts | 10 | 777、778、793、807、810、819、822、974、975、1016 |
 | tests/repo/structure/dev-entry-guards.spec.ts | 10 | 283、284、285、287、289、531、537、538、539、580 |
-| tests/checks/fix-evidence.test.ts | 9 | 177、178、181、182、867、873、925、995、1055 |
-| tests/checks/gates-negative.test.ts | 8 | 816、831、849、867、910、923、1053、1056 |
 | tests/client/tabs/deliverables-tab-states.spec.ts | 8 | 298、310、395、398、412、418、447、517 |
 | tests/client/ux/company-hub-tabs.spec.ts | 8 | 387、403、583、585、596、603、622、863 |
 | tests/host/commands/delivery-command.spec.ts | 8 | 373、375、380、421、512、660、685、930 |
@@ -128,6 +128,7 @@
 | tests/tools/browser-audit.spec.ts | 4 | 631、638、655、666 |
 | tests/tools/quality-loop.spec.ts | 4 | 056、059、682、705 |
 | tests/tools/team.spec.ts | 4 | 830、865、877、1128 |
+| tests/checks/audit-scripts.test.ts | 3 | 422、1169、1170 |
 | tests/client/company-client-composition.spec.ts | 3 | 341、544、844 |
 | tests/client/company-client-lifecycle-and-surface.spec.ts | 3 | 610、612、1105 |
 | tests/client/company-ui-journeys.spec.ts | 3 | 562、564、573 |
@@ -209,7 +210,6 @@
 | tests/tools/docker-verify.spec.ts | 2 | 880、911 |
 | tests/tools/kb-seeds.spec.ts | 2 | 054、268 |
 | tests/tools/verifier-calibration.spec.ts | 2 | 850、896 |
-| tests/checks/audit-scripts.test.ts | 1 | 422 |
 | tests/checks/company-root-carriers.test.ts | 1 | 867 |
 | tests/checks/dev-instance-and-probe.test.ts | 1 | 575 |
 | tests/client/preset-picker/curated-preset-picker.spec.ts | 1 | 829 |
@@ -1383,3 +1383,8 @@
 | 1130 | 2026-12-23 | tests/checks/round7-r8-ops.test.ts；tests/tools/dev-instance.spec.ts |
 | 1131 | 2026-12-23 | tests/session/feedback-trace.spec.ts |
 | 1132 | 2026-12-23 | tests/checks/round7-r8-ops.test.ts |
+| 1133 | 2026-12-24 | tests/checks/gates-negative.test.ts |
+| 1134 | 2026-12-24 | tests/checks/fix-evidence.test.ts |
+| 1135 | 2026-12-24 | tests/checks/gates-negative.test.ts |
+| 1169 | 2026-12-24 | tests/checks/audit-scripts.test.ts |
+| 1170 | 2026-12-24 | tests/checks/audit-scripts.test.ts |
