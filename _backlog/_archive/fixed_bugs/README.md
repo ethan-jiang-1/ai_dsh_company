@@ -1,13 +1,20 @@
 # fixed_bugs/ · 已修复缺陷卡（L0 热池）
 
-从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 65 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
+从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 72 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
 
 ## L0 热池清单（按编号倒序）
 
 | BUG | 状态 | opened | 标题 |
 |---|---|---|---|
+| [BUG-1180](BUG-1180-script-triggers-ignores-ctx-root-module-level-snapshot.md) | 已修 | 2026-12-24 | BUG-1180：script-triggers 忽略 ctx.root——模块级 import.meta.url 快照，空树仍报 ×19 |
+| [BUG-1174](BUG-1174-replay-scene-liveness-empty-or-symlink-scenes-ok-zero.md) | 已修 | 2026-12-24 | BUG-1174：replay-scene-liveness 在场景目录为空或全为软链时 ok(×0)，fail-closed 责任外推给 EXPECTED_SKIPS |
+| [BUG-1173](BUG-1173-tracked-portability-exempts-whole-snapshots-tree.md) | 已修 | 2026-12-24 | BUG-1173：tracked-portability 的 ALLOW_PREFIXES 整树豁免 snapshots/，且 scanned 无零断言 |
+| [BUG-1172](BUG-1172-tracked-secrets-max-bytes-padding-bypass.md) | 已修 | 2026-12-24 | BUG-1172：tracked-secrets / tracked-token 的 MAX_BYTES = 2MB 静默跳过 → 把文件填充到 2MB 即可绕过密钥扫描 |
+| [BUG-1171](BUG-1171-eleven-gates-false-green-on-empty-skeleton.md) | 已修 | 2026-12-24 | BUG-1171：11 道门禁在「目录骨架 + 零 tracked 文件」的树上假绿（含 tracked-secrets / tracked-token 两道安全门） |
 | [BUG-1170](BUG-1170-coverage-ratchet-bootstrap-bypasses-existing-baseline.md) | 已修 | 2026-12-24 | BUG-1170：coverage-ratchet --bootstrap 无「基线已存在」守卫，把 597 处真回退变成 PASS / exit 0 |
 | [BUG-1169](BUG-1169-coverage-ratchet-summary-flag-skips-tests-without-provenance.md) | 已修 | 2026-12-24 | BUG-1169：coverage-ratchet --summary <任意 json> 零测试执行即 PASS——棘轮可被一个 flag 静默关闭 |
+| [BUG-1141](BUG-1141-company-root-carriers-blind-to-createRequire-and-dynamic-import.md) | 已修 | 2026-12-24 | BUG-1141：company-root-carriers 只认静态 import 的 fs 绑定 → createRequire / 动态 import() 写盘逃逸「未登记公司盘写入口」 |
+| [BUG-1136](BUG-1136-roster-consistency-first-match-regex-shadow-false-green.md) | 已修 | 2026-12-24 | BUG-1136：roster-consistency 用正则取首处匹配 → canonical 清单被注释遮蔽时新增角色静默漏检 |
 | [BUG-1135](BUG-1135-gate-wiring-checks-imports-not-call-table.md) | 已修 | 2026-12-24 | BUG-1135：gate-wiring 只查 import 接线、不查 GATE_MODULES 调用表 → 门禁可被静默摘掉仍报「零静默哑弹」 |
 | [BUG-1134](BUG-1134-fix-evidence-archive-cache-forgeable-passes-without-reading-cards.md) | 已修 | 2026-12-24 | BUG-1134：runtime/cache/verify/fix-evidence.v2.json 可伪造 → 「已修卡证据」门禁零读卡 PASS |
 | [BUG-1133](BUG-1133-backlog-liveness-archive-cache-forgeable-skips-archive-pools.md) | 已修 | 2026-12-24 | BUG-1133：runtime/cache/verify/backlog-liveness.v4.json 可伪造 → 归档池整体跳过，盲审硬闸被零痕迹绕过 |

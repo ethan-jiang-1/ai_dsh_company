@@ -1670,6 +1670,8 @@ test('backlog-liveness：即便 runtime 存在伪造缓存文件也全量检查�
   }
 })
 
+// 负例留证 2026-12-20：BUG-816 / BUG-831 —— tracked-secrets/g-a2-secret-scan 漏检无引号环境变量与非 content/ PEM，
+//   preset-required-config 漏检 tool-subagent extends、support preset 及整块删除 config:。
 test('BUG-816：tracked-secrets 与 g-a2-secret-scan 拦截无引号 .env、非 content/ PEM 与带前缀环境变量', () => {
   const root = mkdtempSync(join(tmpdir(), 'gates-neg-816-'))
   try {

@@ -7,10 +7,10 @@
 
 | 指标 | 数量 |
 |---|---|
-| 已修卡 | 1086 |
-| 有具名守卫 | 981 |
+| 已修卡 | 1093 |
+| 有具名守卫 | 988 |
 | 无具名守卫 | 105 |
-| 覆盖率 | 90.3% |
+| 覆盖率 | 90.4% |
 
 ## 守卫 → 事故（反查，按承接事故数倒序）
 
@@ -39,6 +39,7 @@
 | tests/host/company-node/hub-duty.spec.ts | 14 | 763、777、791、793、820、821、858、883、894、908、932、970、977、1015 |
 | tests/lib/docs/requirements-check.spec.ts | 14 | 160、169、338、370、382、420、491、492、504、505、543、900、939、942 |
 | tests/checks/round7-gate-hardening.test.ts | 13 | 1071、1111、1112、1113、1114、1115、1116、1117、1118、1119、1120、1121、1122 |
+| tests/checks/gates-negative.test.ts | 11 | 816、831、849、867、910、923、1053、1056、1133、1135、1136 |
 | tests/client/cultivation/cultivation-compose-context.spec.ts | 11 | 350、396、397、468、485、490、541、562、958、959、1103 |
 | tests/host/commands/deliverables-command.spec.ts | 11 | 058、465、477、552、654、656、677、781、782、794、826 |
 | tests/host/commands/req-command.spec.ts | 11 | 057、058、060、343、374、420、513、543、661、685、930 |
@@ -46,7 +47,6 @@
 | tests/host/ledger/presented-domain.spec.ts | 11 | 346、457、466、477、478、479、576、652、1032、1065、1093 |
 | tests/checks/ci-security-gates-round2.test.ts | 10 | 878、879、890、891、992、993、994、1057、1058、1059 |
 | tests/checks/fix-evidence.test.ts | 10 | 177、178、181、182、867、873、925、995、1055、1134 |
-| tests/checks/gates-negative.test.ts | 10 | 816、831、849、867、910、923、1053、1056、1133、1135 |
 | tests/client/contract/attention-history.spec.ts | 10 | 292、304、323、332、450、458、473、540、621、624 |
 | tests/client/startup/strategy-panel.spec.ts | 10 | 297、301、394、419、439、451、564、582、628、1052 |
 | tests/client/ux/company-resources.spec.ts | 10 | 411、416、489、522、546、548、627、987、1011、1044 |
@@ -86,6 +86,7 @@
 | tests/host/run-bundle/lease.spec.ts | 6 | 124、254、345、653、760、1000 |
 | tests/lib/delegation/delegation-tree.spec.ts | 6 | 555、584、598、621、984、1039 |
 | tests/tools/company-static-audit.spec.ts | 6 | 340、867、926、927、928、929 |
+| tests/checks/meta-gate-fail-closed.test.ts | 5 | 1171、1172、1173、1174、1180 |
 | tests/checks/round7-r8-ops.test.ts | 5 | 1126、1127、1129、1130、1132 |
 | tests/client/tabs/company-tab-registration.spec.ts | 5 | 460、464、483、605、637 |
 | tests/client/tabs/dag-panel.spec.ts | 5 | 337、395、397、418、585 |
@@ -159,6 +160,7 @@
 | tests/tools/deliverables-catalog-tools.spec.ts | 3 | 347、356、362 |
 | tests/tools/seed-session.spec.ts | 3 | 630、635、641 |
 | tests/tools/team-migration.spec.ts | 3 | 866、944、1061 |
+| tests/checks/company-root-carriers.test.ts | 2 | 867、1141 |
 | tests/client/contract/attention-parity.property.spec.ts | 2 | 304、388 |
 | tests/client/contract/company-data-lifecycle.spec.ts | 2 | 582、624 |
 | tests/client/contract/company-stream.spec.ts | 2 | 365、1100 |
@@ -210,7 +212,6 @@
 | tests/tools/docker-verify.spec.ts | 2 | 880、911 |
 | tests/tools/kb-seeds.spec.ts | 2 | 054、268 |
 | tests/tools/verifier-calibration.spec.ts | 2 | 850、896 |
-| tests/checks/company-root-carriers.test.ts | 1 | 867 |
 | tests/checks/dev-instance-and-probe.test.ts | 1 | 575 |
 | tests/client/preset-picker/curated-preset-picker.spec.ts | 1 | 829 |
 | tests/client/preset-picker/picker-store-edge-paths.spec.ts | 1 | 1104 |
@@ -1386,5 +1387,12 @@
 | 1133 | 2026-12-24 | tests/checks/gates-negative.test.ts |
 | 1134 | 2026-12-24 | tests/checks/fix-evidence.test.ts |
 | 1135 | 2026-12-24 | tests/checks/gates-negative.test.ts |
+| 1136 | 2026-12-24 | tests/checks/gates-negative.test.ts |
+| 1141 | 2026-12-24 | tests/checks/company-root-carriers.test.ts |
 | 1169 | 2026-12-24 | tests/checks/audit-scripts.test.ts |
 | 1170 | 2026-12-24 | tests/checks/audit-scripts.test.ts |
+| 1171 | 2026-12-24 | tests/checks/meta-gate-fail-closed.test.ts |
+| 1172 | 2026-12-24 | tests/checks/meta-gate-fail-closed.test.ts |
+| 1173 | 2026-12-24 | tests/checks/meta-gate-fail-closed.test.ts |
+| 1174 | 2026-12-24 | tests/checks/meta-gate-fail-closed.test.ts |
+| 1180 | 2026-12-24 | tests/checks/meta-gate-fail-closed.test.ts |

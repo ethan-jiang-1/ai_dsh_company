@@ -10,12 +10,10 @@
 
 | 缺陷卡 | 严重级 | 状态 | 一句话 |
 |---|---|---|---|
-| [BUG-1136-roster-consistency-first-match-regex-shadow-false-green](BUG-1136-roster-consistency-first-match-regex-shadow-false-green.md) | P1 | 调查中 | roster-consistency 用正则取首处匹配 → canonical 清单… |
 | [BUG-1137-snapshots-contract-data-unlocked-and-refresh-flags-unbanned](BUG-1137-snapshots-contract-data-unlocked-and-refresh-flags-unbanned.md) | P1 | 调查中 | 契约数据面（UI 金样 / replay 夹具 / 评测语料）零写锁且刷新开关无封禁… |
 | [BUG-1138-ui-golden-shape-check-only-non-empty](BUG-1138-ui-golden-shape-check-only-non-empty.md) | P0 | 调查中 | UI 金样形状判据只查「非空」→ 每页签文本改成 x 门禁仍绿 |
 | [BUG-1139-dev-process-lease-holder-sigterm-without-liveness-check](BUG-1139-dev-process-lease-holder-sigterm-without-liveness-check.md) | P1 | 调查中 | dev-process 用过期 lease 文件合成 holder 并直接 SIGT… |
 | [BUG-1140-metaproblemsof-twin-diverges-on-impossible-dates](BUG-1140-metaproblemsof-twin-diverges-on-impossible-dates.md) | P1 | 调查中 | metaProblemsOf 双实现分裂——不可能日历日期上产品面板判红、仓库审计与… |
-| [BUG-1141-company-root-carriers-blind-to-createRequire-and-dynamic-import](BUG-1141-company-root-carriers-blind-to-createRequire-and-dynamic-import.md) | P0 | 调查中 | company-root-carriers 只认静态 import 的 fs 绑定 … |
 | [BUG-1142-parsemeta-twin-diverges-on-quotes-comments-frontmatter](BUG-1142-parsemeta-twin-diverges-on-quotes-comments-frontmatter.md) | P1 | 调查中 | parseMeta 双实现分裂——带引号值 / 行内 # 注释 / frontmat… |
 | [BUG-1143-prune-runtime-unregistered-days-zero-and-substring-protection](BUG-1143-prune-runtime-unregistered-days-zero-and-substring-protection.md) | P1 | 调查中 | prune-runtime --prune-unregistered 删除集无年龄门… |
 | [BUG-1144-release-stamp-writes-dirty-false-and-no-flag-allowlist](BUG-1144-release-stamp-writes-dirty-false-and-no-flag-allowlist.md) | P1 | 调查中 | release --stamp 无条件写 manifest.dirty = fals… |
@@ -43,18 +41,13 @@
 | [BUG-1166-blind-calibration-prompt-baseline-names-planted-defects](BUG-1166-blind-calibration-prompt-baseline-names-planted-defects.md) | P1 | 调查中 | 盲校准提示词的 baseline 行自带答案提示，泄漏守卫只拦标签词 → verif… |
 | [BUG-1167-calibration-gold-set-contradicts-its-own-rationale](BUG-1167-calibration-gold-set-contradicts-its-own-rationale.md) | P1 | 调查中 | 校准集 9 份坏稿里 2 份的缺陷在验证侧 checklist 无对应 check-… |
 | [BUG-1168-neutralartifactpathformethod-dead-mapping-in-production](BUG-1168-neutralartifactpathformethod-dead-mapping-in-production.md) | P1 | 调查中 | neutralArtifactPathForMethod 是死映射——生产永远传 n… |
-| [BUG-1171-eleven-gates-false-green-on-empty-skeleton](BUG-1171-eleven-gates-false-green-on-empty-skeleton.md) | P1 | 调查中 | 11 道门禁在「目录骨架 + 零 tracked 文件」的树上假绿（含 tracke… |
-| [BUG-1172-tracked-secrets-max-bytes-padding-bypass](BUG-1172-tracked-secrets-max-bytes-padding-bypass.md) | P1 | 调查中 | tracked-secrets / tracked-token 的 MAX_BYTE… |
-| [BUG-1173-tracked-portability-exempts-whole-snapshots-tree](BUG-1173-tracked-portability-exempts-whole-snapshots-tree.md) | P1 | 调查中 | tracked-portability 的 ALLOW_PREFIXES 整树豁免 … |
-| [BUG-1174-replay-scene-liveness-empty-or-symlink-scenes-ok-zero](BUG-1174-replay-scene-liveness-empty-or-symlink-scenes-ok-zero.md) | P1 | 调查中 | replay-scene-liveness 在场景目录为空或全为软链时 ok(×0)… |
 | [BUG-1175-static-audit-exemption-governance-covers-15-of-335](BUG-1175-static-audit-exemption-governance-covers-15-of-335.md) | P1 | 调查中 | static-audit 豁免治理只覆盖 15/335 条——7 张棘轮图与 no-… |
 | [BUG-1176-audits-without-execution-channel-and-no-op-circuit-breaker](BUG-1176-audits-without-execution-channel-and-no-op-circuit-breaker.md) | P1 | 调查中 | 8 个审计脚本没有任何执行通道，escape-rate-audit --max-ci… |
 | [BUG-1177-hotspot-mutants-have-no-automatic-channel](BUG-1177-hotspot-mutants-have-no-automatic-channel.md) | P1 | 调查中 | 9 个 hotspot 历史回归变异体零自动通道——MUTATION_FULL 从未… |
 | [BUG-1178-refactor-drift-hashes-fallback-only-stderr-exit-zero](BUG-1178-refactor-drift-hashes-fallback-only-stderr-exit-zero.md) | P1 | 调查中 | refactor-drift-audit --hashes 指纹退回标题只写 std… |
 | [BUG-1179-ci-flake-audit-or-true-swallows-verdict](BUG-1179-ci-flake-audit-or-true-swallows-verdict.md) | P1 | 调查中 | ci.yml 两处 flake-audit … // true 丢弃审计判词——「全… |
-| [BUG-1180-script-triggers-ignores-ctx-root-module-level-snapshot](BUG-1180-script-triggers-ignores-ctx-root-module-level-snapshot.md) | P1 | 调查中 | script-triggers 忽略 ctx.root——模块级 import.me… |
 
-> 第八轮（2026-12-24，48 张 `BUG-1133..1180`：6 P0 + 42 P1；已修归档 5/48，剩余活跃 43）：见 [bug-hunt-round8](../research/bug-hunt-round8/README.md) 与 [分批修复计划](../research/bug-hunt-round8/2026-12-24-round8-fix-plan.md)。
+> 第八轮（2026-12-24，48 张 `BUG-1133..1180`：6 P0 + 42 P1；已修归档 12/48，剩余活跃 36）：见 [bug-hunt-round8](../research/bug-hunt-round8/README.md) 与 [分批修复计划](../research/bug-hunt-round8/2026-12-24-round8-fix-plan.md)。
 > 第七轮（2026-12-23，70 张 `BUG-1063..1132`：12 P0 + 58 P1，已修归档）：见 [bug-hunt-round7](../_archive/research/bug-hunt-round7/README.md) 与 [计划与聚类](../_archive/research/bug-hunt-round7/2026-12-23-round7-bug-hunt-plan.md)。
 > 第六轮（2026-12-23，64/64 已修归档）：见 [bug-hunt-round6](../_archive/research/bug-hunt-round6/README.md)；历史见 [`_archive/fixed_bugs/`](../_archive/fixed_bugs/README.md) / [`_archive/suspended_bugs/`](../_archive/suspended_bugs/README.md) / `pnpm backlog:history -- BUG-NNN+`。
 
