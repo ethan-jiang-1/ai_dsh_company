@@ -131,8 +131,8 @@ test('Eval Wave 4 Slice 4C：src/lib 核心纯逻辑模块基线全绿且 7 个�
       name: 'deliverables BUG-232: drop directory slug fallback',
       key: 'catalogUrl',
       rel: 'deliverables/deliverables-catalog.ts',
-      from: "return raw === '' ? slugFromDirName(dir) : raw",
-      to: 'return raw',
+      from: "if (raw === '') return slugFromDirName(dir)",
+      to: "if (raw === '') return raw",
     },
     {
       name: 'deliverables BUG-371: skip date-prefix slug check',
