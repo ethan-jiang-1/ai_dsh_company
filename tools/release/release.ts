@@ -19,6 +19,7 @@ import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { repositoryRoot as ROOT } from '../lib/core/repository-layout.ts'
+import { exitOnUnknownFlags } from '../drivers/cli-args.ts'
 import { writeClientBuildFingerprint } from '../lib/core/client-bundle.ts'
 import { releasePipelineFingerprint, sourceFingerprint } from '../lib/core/pack-source.ts'
 import { expectedTag } from '../lib/core/pin.ts'
@@ -83,6 +84,16 @@ if (has('--help') || has('-h')) {
   pnpm release --all [--with-key]`)
   process.exit(0)
 }
+
+// BUG-1144：全脚本 flag 白名单——未知/拼错 flag 一律 exit 2（不再静默落到 check）。
+exitOnUnknownFlags(args, {
+  label: 'release',
+  booleanFlags: [
+    '--all', '--prepare', '--verify', '--stamp', '--check', '--help', '-h', '--force',
+    '--allow-dirty', '--allow-stale-manifest', '--allow-pre-publish-index', '--with-key',
+  ],
+  valueFlags: ['--bump'],
+})
 
 function fail(message: string): never {
   console.error(`release: ${message}`)
@@ -426,7 +437,8 @@ function stamp(): void {
     if (problem !== undefined) fail(`manifest gitSha 与当前 HEAD 之间不是 docs-only（${problem}）；先 --prepare/--verify`)
   }
   manifest.gitSha = head
-  manifest.dirty = false
+  // BUG-1144：stamp 写真实工作树 dirty（不再无条件 false，否则 readiness 的脏树守卫被绕过）。
+  manifest.dirty = worktreeDirtyForManifest() !== ''
   manifest.generatedAt = new Date().toISOString()
   writeFileSync(MANIFEST, `${JSON.stringify(manifest, null, 2)}\n`)
   console.log(

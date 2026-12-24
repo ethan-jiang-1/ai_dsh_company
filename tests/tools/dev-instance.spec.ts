@@ -537,3 +537,4 @@ describe('dev-instance 纯判据与 live 诊断格式化', () => {
     expect(redacted).toContain('"other":"keep_ok"')
   })
 })
+

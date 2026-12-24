@@ -251,16 +251,21 @@ export function findLiveHomeHolders(home: string): FindLiveHomeHoldersResult {
   const lease = readCompanyLeaseFile(absHome)
   const leaseHeld = lease.state === 'held' || lease.state === 'held-unverified'
   if (leaseHeld && typeof lease.pid === 'number') {
+    // BUG-1139：holder 合成一律活体验真（不直接信任 lease.isDsh 的磁盘/快照值）；held-unverified 永不当已验真。
+    const leaseIsDsh = lease.state === 'held' && verifyPidIsDshInstance(lease.pid, {
+      home: absHome,
+      ...(lease.startedAt === undefined ? {} : { startedAt: lease.startedAt }),
+    })
     const existing = holders.find(h => h.pid === lease.pid)
     if (existing !== undefined) {
       existing.hasCompanyLease = true
       existing.leaseState = lease.state
-      if (lease.isDsh === true) existing.isDsh = true
+      if (leaseIsDsh) existing.isDsh = true
     } else {
       holders.push({
         pid: lease.pid,
         ports: portsByPid.get(lease.pid) ?? [],
-        isDsh: lease.isDsh === true,
+        isDsh: leaseIsDsh,
         openFiles: [],
         lockedSessions: [],
         hasCompanyLease: true,
@@ -305,7 +310,12 @@ export async function stopHomeDshHolders({
   if (!scan.available) {
     return { available: false, error: scan.error, stoppedPids: [] }
   }
-  const targets = scan.holders.filter(h => h.isDsh && !excluded.has(h.pid))
+  const lease = readCompanyLeaseFile(absHome)
+  // BUG-1139：SIGTERM 前与 SIGKILL 前同一活体验真判据（防扫描后 PID 被复用误杀）。
+  const targets = scan.holders.filter(h => h.isDsh && !excluded.has(h.pid) && verifyPidIsDshInstance(h.pid, {
+    home: absHome,
+    ...(h.hasCompanyLease && lease.startedAt !== undefined ? { startedAt: lease.startedAt } : {}),
+  }))
   if (targets.length === 0) {
     return { available: true, error: undefined, stoppedPids: [] }
   }
@@ -324,7 +334,6 @@ export async function stopHomeDshHolders({
     if (alive.length === 0) break
     await new Promise<void>((resolveSleep) => { setTimeout(resolveSleep, 200) })
   }
-  const lease = readCompanyLeaseFile(absHome)
   for (const h of targets) {
     if (verifyPidIsDshInstance(h.pid, {
       home: absHome,

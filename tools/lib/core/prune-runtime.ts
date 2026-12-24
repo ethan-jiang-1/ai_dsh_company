@@ -49,3 +49,23 @@ export function findUnregisteredRuntimeEntries(
     .filter(name => !allowed.has(name))
     .sort()
 }
+
+/** BUG-1143：未登记顶层项里的显式保护名单（备份 / 部署与凭据）：任何文档措辞变化都不得自动删。 */
+export const PROTECTED_UNREGISTERED_RUNTIME: ReadonlySet<string> = new Set(['backups', 'deploy', 'credentials', 'secrets'])
+
+/** BUG-1143：未登记顶层项的最小年龄门槛（天）；未到门槛不删。 */
+export const UNREGISTERED_RUNTIME_MIN_DAYS = 30
+
+export function isProtectedUnregisteredRuntimeEntry(name: string): boolean {
+  return PROTECTED_UNREGISTERED_RUNTIME.has(name)
+}
+
+/**
+ * BUG-1143：真实路径引用匹配——relPath 必须作为完整路径 token 出现（前后是边界字符），不再做任意子串命中
+ * （`runtime/backups-old` 不该保护 `runtime/backups`，文档措辞变化也不该决定生死）。
+ */
+export function markdownReferencesPath(mdText: string, relPath: string): boolean {
+  if (relPath === '') return false
+  const escaped = relPath.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  return new RegExp(`(?:^|[\\s\`(\\[<"'=])${escaped}(?=$|[\\s\`)\\]>"'#,;:/])`, 'm').test(mdText)
+}

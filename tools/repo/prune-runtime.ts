@@ -10,7 +10,14 @@
 import { spawnSync } from 'node:child_process'
 import { existsSync, lstatSync, readdirSync, readFileSync, rmSync, type Stats } from 'node:fs'
 import { join } from 'node:path'
-import { findUnregisteredRuntimeEntries, selectPrunable, type PrunableCandidate } from '../lib/core/prune-runtime.ts'
+import {
+  findUnregisteredRuntimeEntries,
+  isProtectedUnregisteredRuntimeEntry,
+  markdownReferencesPath,
+  selectPrunable,
+  UNREGISTERED_RUNTIME_MIN_DAYS,
+  type PrunableCandidate,
+} from '../lib/core/prune-runtime.ts'
 import { ensureRehearsalWorkspace } from '../lib/core/rehearsal.ts'
 import { RUNTIME_TOP_DIRS, repositoryRoot as ROOT } from '../lib/core/repository-layout.ts'
 
@@ -23,13 +30,14 @@ if (args.includes('--help') || args.includes('-h')) {
   --tmp-days <N>          tmp、harness-home/{tmp,logs,diagnosis,replay-*} 保留天数（默认 1）
   --include-cache         同时清 runtime/cache/* 与 harness-home/cache/*
   --include-browsers      同时清 runtime/pw-browsers/*（约 300MB，默认保留）
-  --prune-unregistered    同时清 runtime/ 下未登记在 RUNTIME_TOP_DIRS 的顶层项
+  --prune-unregistered    同时清 runtime/ 下未登记在 RUNTIME_TOP_DIRS 的顶层项（有最小年龄门槛；backups/deploy 等受保护）
+  --unregistered-days <N> 未登记顶层项的最小年龄（默认 30）
   --reset-rehearsal       清空 runtime/rehearsal-workspace 并用 rehearsal-init 重建干净参考盘
   --apply                 执行删除/重建`)
   process.exit(0)
 }
 
-const VALUE_FLAGS = new Set(['--days', '--tmp-days'])
+const VALUE_FLAGS = new Set(['--days', '--tmp-days', '--unregistered-days'])
 const BOOL_FLAGS = new Set(['--apply', '--include-cache', '--include-browsers', '--prune-unregistered', '--reset-rehearsal'])
 for (let i = 0; i < args.length; i += 1) {
   const token = args[i] ?? ''
@@ -58,9 +66,11 @@ const APPLY = args.includes('--apply')
 const INCLUDE_CACHE = args.includes('--include-cache')
 const INCLUDE_BROWSERS = args.includes('--include-browsers')
 const PRUNE_UNREGISTERED = args.includes('--prune-unregistered')
+const UNREGISTERED_DAYS = Number(arg('unregistered-days', String(UNREGISTERED_RUNTIME_MIN_DAYS)))
 const RESET_REHEARSAL = args.includes('--reset-rehearsal')
 if (!Number.isFinite(DAYS) || DAYS <= 0) { console.error('prune-runtime: --days 必须是正数'); process.exit(2) }
 if (!Number.isFinite(TMP_DAYS) || TMP_DAYS < 0) { console.error('prune-runtime: --tmp-days 必须是非负数'); process.exit(2) }
+if (!Number.isFinite(UNREGISTERED_DAYS) || UNREGISTERED_DAYS <= 0) { console.error('prune-runtime: --unregistered-days 必须是正数'); process.exit(2) }
 
 const git = (...gitArgs: readonly string[]): string => {
   const res = spawnSync('git', gitArgs, { cwd: ROOT, encoding: 'utf8' })
@@ -84,7 +94,7 @@ const makeCandidate = (relPath: string, { days, tier }: { readonly days: number;
   path: relPath,
   mtimeMs: lstatSync(join(ROOT, relPath)).mtimeMs,
   tracked: [...tracked].some(item => item === relPath || item.startsWith(`${relPath}/`)),
-  referenced: mdText.includes(relPath),
+  referenced: markdownReferencesPath(mdText, relPath),
   days,
   tier,
 })
@@ -161,7 +171,9 @@ const topEntries = existsSync(join(ROOT, 'runtime')) ? readdirSync(join(ROOT, 'r
 const unregistered = findUnregisteredRuntimeEntries(topEntries, RUNTIME_TOP_DIRS)
 if (PRUNE_UNREGISTERED) {
   for (const name of unregistered) {
-    candidates.push(makeCandidate(`runtime/${name}`, { days: 0, tier: 'unregistered' }))
+    // BUG-1143：显式保护名单永不自动删；其余未登记项也要过最小年龄门槛（不再 days:0 立即删）。
+    if (isProtectedUnregisteredRuntimeEntry(name)) continue
+    candidates.push(makeCandidate(`runtime/${name}`, { days: UNREGISTERED_DAYS, tier: 'unregistered' }))
   }
 }
 

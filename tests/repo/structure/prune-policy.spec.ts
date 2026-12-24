@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { findUnregisteredRuntimeEntries, selectPrunable } from '../../../tools/lib/core/prune-runtime.ts'
+import {
+  findUnregisteredRuntimeEntries,
+  isProtectedUnregisteredRuntimeEntry,
+  markdownReferencesPath,
+  selectPrunable,
+  UNREGISTERED_RUNTIME_MIN_DAYS,
+} from '../../../tools/lib/core/prune-runtime.ts'
 
 // 2026-10-23（P7）：运行时数据清扫的判据——>N 天 + 无 markdown 引用 + 非 tracked 才删。
 // 2026-12-03：支持条目级 days（短 TTL tmp / 0 天 cache）、未登记顶层项审计，并撤销旧 runtime README 豁免。
@@ -54,5 +60,24 @@ describe('runtime prune policy', () => {
     const entries = ['README.md', 'harness-home', 'backups', 'lifecycle-lab', 'tmp']
     expect(findUnregisteredRuntimeEntries(entries, allowed)).toEqual(['README.md', 'backups', 'lifecycle-lab'])
     expect(findUnregisteredRuntimeEntries(undefined as never, undefined as never)).toEqual([])
+  })
+})
+
+// 负例留证 2026-12-25：未登记项 days:0 无年龄门槛、backups/deploy 只靠 md 子串巧合保护 → BUG-1143 修复前红，修复后绿。
+describe('R8-F10 BUG-1143 unregistered runtime prune gates', () => {
+  const now = Date.parse('2026-10-23T00:00:00Z')
+  const entry = (path: string, daysAgo: number, extra: Record<string, unknown> = {}) =>
+    ({ path, mtimeMs: now - daysAgo * 86_400_000, ...extra })
+  it('BUG-1143：backups/deploy 属显式保护名单；未登记项有最小年龄门槛；引用匹配按路径边界', () => {
+    expect(isProtectedUnregisteredRuntimeEntry('backups')).toBe(true)
+    expect(isProtectedUnregisteredRuntimeEntry('deploy')).toBe(true)
+    expect(isProtectedUnregisteredRuntimeEntry('random-scratch')).toBe(false)
+    expect(UNREGISTERED_RUNTIME_MIN_DAYS).toBeGreaterThan(0)
+    expect(markdownReferencesPath('see runtime/backups/x.md', 'runtime/backups')).toBe(true)
+    expect(markdownReferencesPath('see runtime/backups-old/x.md', 'runtime/backups')).toBe(false)
+    expect(markdownReferencesPath('path `runtime/deploy` here', 'runtime/deploy')).toBe(true)
+    // 未登记项：新近文件在年龄门槛内不删（days 取正值）
+    const recent = entry('runtime/backups', 1, { days: UNREGISTERED_RUNTIME_MIN_DAYS, tier: 'unregistered' })
+    expect(selectPrunable([recent], { now, days: 7 }).drop).toEqual([])
   })
 })

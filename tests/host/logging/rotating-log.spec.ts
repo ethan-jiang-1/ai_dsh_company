@@ -8,7 +8,7 @@
  * 测试用普通临时目录（不走 `.dsh-company` 分支，避免依赖 run bundle 写闸）。
  * 不证明：多进程并发追加的原子性（append 是 O_APPEND，但轮转与追加之间没有锁）。
  */
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -152,7 +152,7 @@ describe('有界追加日志', () => {
       })
     }).toThrow(/denied/)
 
-    // backup .1 is a symlink -> rotation skipped, append still succeeds
+    // backup .1 is a symlink -> BUG-1161: unlink the link itself then rotate (no write-through, still bounded)
     const symBackupLog = join(dir, 'sym-backup.log')
     const victim = join(dir, 'victim-backup.txt')
     writeFileSync(symBackupLog, '0123456789\n')
@@ -160,7 +160,8 @@ describe('有界追加日志', () => {
     symlinkSync(victim, `${symBackupLog}.1`)
     appendRotatingLine(symBackupLog, 'more\n', 1)
     expect(readFileSync(victim, 'utf8')).toBe('KEEP\n')
-    expect(readFileSync(symBackupLog, 'utf8')).toBe('0123456789\nmore\n')
+    expect(readFileSync(symBackupLog, 'utf8')).toBe('more\n')
+    expect(readFileSync(`${symBackupLog}.1`, 'utf8')).toBe('0123456789\n')
 
     // backup .1 lstat throws EACCES -> rotation skipped, append still succeeds
     const eaccesBackupLog = join(dir, 'eacces-backup.log')
@@ -183,5 +184,22 @@ describe('有界追加日志', () => {
       renameSync: () => { throw Object.assign(new Error('io'), { code: 'EIO' }) },
     })
     expect(readFileSync(renameFailLog, 'utf8')).toBe('0123456789\nafter\n')
+  })
+})
+
+
+// 负例留证 2026-12-25：<log>.1 为软链时 backupSafe=false → 跳过轮转仍追加 → 日志无界增长（BUG-1161 修复前红，修复后绿）。
+describe('R8-F10 BUG-1161 rotating-log symlink backup still rotates', () => {
+  it('BUG-1161：.1 是软链时仍按 maxBytes 轮转，且不写穿软链目标', () => {
+    const log = join(dir, 'host.log')
+    const outside = join(dir, 'outside.txt')
+    writeFileSync(log, '0123456789\n')
+    writeFileSync(outside, 'ORIGINAL\n')
+    symlinkSync(outside, `${log}.1`)
+    appendRotatingLine(log, 'line 1 padding padding\n', 10)
+    expect(readFileSync(outside, 'utf8')).toBe('ORIGINAL\n')
+    expect(readFileSync(log, 'utf8')).toBe('line 1 padding padding\n')
+    expect(lstatSync(`${log}.1`).isSymbolicLink()).toBe(false)
+    expect(readFileSync(`${log}.1`, 'utf8')).toBe('0123456789\n')
   })
 })

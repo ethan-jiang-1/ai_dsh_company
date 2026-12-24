@@ -4,7 +4,7 @@
  */
 import { ensureCompanyDir } from '../run-bundle/company-root.ts'
 import { RUN_BUNDLE_DIR } from '../../lib/shared/run-bundle-paths.ts'
-import { closeSync, constants, lstatSync, mkdirSync, openSync, renameSync, writeSync } from 'node:fs'
+import { closeSync, constants, lstatSync, mkdirSync, openSync, renameSync, unlinkSync, writeSync } from 'node:fs'
 import { dirname, join, relative, sep } from 'node:path'
 
 /** 默认单文件上限 256 KiB。 */
@@ -69,14 +69,24 @@ export function appendRotatingLine(
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
   }
   if (size >= maxBytes) {
-    let backupSafe = true
+    let canRotate = true
+    let backupIsSymlink = false
     try {
       const backupInfo = stat(`${path}.1`)
-      if (backupInfo.isSymbolicLink() || !backupInfo.isFile()) backupSafe = false
+      if (backupInfo.isSymbolicLink()) backupIsSymlink = true
+      else if (!backupInfo.isFile()) canRotate = false
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') backupSafe = false
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') canRotate = false
     }
-    if (backupSafe) {
+    if (canRotate && backupIsSymlink) {
+      // BUG-1161：`.1` 是软链 → 先 unlink 链接本身（不跟随目标），再 rename，仍按 maxBytes 轮转且不写穿目标。
+      try {
+        unlinkSync(`${path}.1`)
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'ENOENT') canRotate = false
+      }
+    }
+    if (canRotate) {
       try {
         rename(path, `${path}.1`)
       } catch {

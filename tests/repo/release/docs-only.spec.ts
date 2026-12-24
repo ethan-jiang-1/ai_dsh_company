@@ -178,3 +178,13 @@ describe('BUG-866：readiness 要求发布 smoke 键', () => {
     expect(problems).toContain('present-catalog-smoke')
   })
 })
+
+// 负例留证 2026-12-25：release --stamp 无条件写 dirty=false、全脚本无 exitOnUnknownFlags → 脏树可 READY / 拼错 flag 静默跑 check。BUG-1144 修复前红，修复后绿。
+describe('R8-F10 BUG-1144 release stamp dirty and unknown flags', () => {
+  it('BUG-1144：未知 flag 一律 exit 2；stamp 用 worktreeDirtyForManifest 写真实 dirty', () => {
+    const code = readFileSync(join(ROOT, 'tools/release/release.ts'), 'utf8')
+    expect(code).toContain('exitOnUnknownFlags(')
+    expect(code).toMatch(/manifest\.dirty = worktreeDirtyForManifest\(\) !== ''/)
+    expect(code).not.toMatch(/manifest\.dirty = false/)
+  })
+})

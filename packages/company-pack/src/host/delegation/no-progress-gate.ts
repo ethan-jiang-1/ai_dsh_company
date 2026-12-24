@@ -65,8 +65,17 @@ export function isExemptReadOrPollTool(toolName: string): boolean {
   return EXEMPT_READ_POLL_TOOLS.has(toolName) || toolName.startsWith('session_')
 }
 
+/** BUG-1156：canonicalJson 的最大递归深度；超过给稳定哨兵（不抛栈溢出）。 */
+export const MAX_CANONICAL_JSON_DEPTH = 512
+
+/** 稳定字典序比较（code-unit 顺序；不再用 localeCompare，避免 locale 影响置换不变性）。 */
+function compareCanonicalKeys(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0
+}
+
 /** Canonical signature serializer handling BigInt, non-finite numbers, built-ins, and circular refs (BUG-1017). */
-export function canonicalJson(value: unknown, seen: WeakSet<object> = new WeakSet()): string {
+export function canonicalJson(value: unknown, seen: WeakSet<object> = new WeakSet(), depth = 0): string {
+  if (depth > MAX_CANONICAL_JSON_DEPTH) return '{"$depth":1}'
   if (value === undefined) return '{"$undef":1}'
   if (typeof value === 'bigint') return `{"$bigint":${JSON.stringify(value.toString())}}`
   if (typeof value === 'symbol') return `{"$sym":${JSON.stringify(value.toString())}}`
@@ -94,32 +103,34 @@ export function canonicalJson(value: unknown, seen: WeakSet<object> = new WeakSe
     }
     if (value instanceof Map) {
       const pairs = [...value.entries()]
-        .map(([k, v]) => [canonicalJson(k, seen), canonicalJson(v, seen)] as const)
-        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([k, v]) => [canonicalJson(k, seen, depth + 1), canonicalJson(v, seen, depth + 1)] as const)
+        .sort(([a], [b]) => compareCanonicalKeys(a, b))
       return `{"$map":[${pairs.map(([k, v]) => `[${k},${v}]`).join(',')}]}`
     }
     if (value instanceof Set) {
-      const items = [...value.values()].map(v => canonicalJson(v, seen)).sort((a, b) => a.localeCompare(b))
+      const items = [...value.values()].map(v => canonicalJson(v, seen, depth + 1)).sort(compareCanonicalKeys)
       return `{"$set":[${items.join(',')}]}`
     }
-    if (Array.isArray(value)) return `[${value.map(item => canonicalJson(item, seen)).join(',')}]`
+    if (Array.isArray(value)) return `[${value.map(item => canonicalJson(item, seen, depth + 1)).join(',')}]`
     let entries: Array<[string, unknown]>
     try {
       entries = Object.entries(value)
         .filter(([, entry]) => entry !== undefined)
-        .sort(([a], [b]) => a.localeCompare(b))
+        .sort(([a], [b]) => compareCanonicalKeys(a, b))
     } catch {
       return '{"$unreadable":1}'
     }
-    return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${canonicalJson(v, seen)}`).join(',')}}`
+    // BUG-1156：字面键以 `$` 开头时转义（前加 `$`），避免 `{"$map":…}` 之类字面对象与内建哨兵碰撞。
+    return `{${entries.map(([k, v]) => `${JSON.stringify(k.startsWith('$') ? `$${k}` : k)}:${canonicalJson(v, seen, depth + 1)}`).join(',')}}`
   } finally {
     seen.delete(value)
   }
 }
 
 function contentSignature(blocks: readonly { readonly type?: unknown; readonly text?: unknown }[]): string {
+  // BUG-1156：非文本块改用安全序列化（canonicalJson 处理 BigInt/环引用/深嵌套），不再裸 JSON.stringify 抛错。
   return blocks
-    .map(block => (block.type === 'text' && typeof block.text === 'string' ? block.text : JSON.stringify(block)))
+    .map(block => (block.type === 'text' && typeof block.text === 'string' ? block.text : canonicalJson(block)))
     .join('\n')
 }
 
@@ -260,10 +271,17 @@ export function registerNoProgressGate(ctx: Context): void {
 
       const replacedValue = 'value' in downstream ? downstream.value : undefined
       const replacedContent = 'content' in downstream ? downstream.content : undefined
-      const payloadSig = replacedValue !== undefined
-        ? canonicalJson(replacedValue)
-        : contentSignature(replacedContent ?? result.content)
-      const key = JSON.stringify([exec.name, canonicalJson(exec.arguments), payloadSig])
+      let payloadSig: string
+      let key: string
+      try {
+        payloadSig = replacedValue !== undefined
+          ? canonicalJson(replacedValue)
+          : contentSignature(replacedContent ?? result.content)
+        key = JSON.stringify([exec.name, canonicalJson(exec.arguments), payloadSig])
+      } catch {
+        // BUG-1156：签名计算失败（如不可枚举 Proxy 抛错）降级为「不计入停滞」，绝不把已成功执行的工具结果判成 isError。
+        return downstream
+      }
       failureStreak = 0
       if (key === lastNoopKey) {
         noopStreak += 1

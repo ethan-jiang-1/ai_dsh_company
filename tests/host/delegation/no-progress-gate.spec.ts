@@ -507,3 +507,21 @@ describe('Wave 2 Slice 3: progress-based no-progress-gate', () => {
     expect(canonicalJson(Object.assign(Object.create(null) as Record<string, unknown>, { b: 1, a: 2 }))).toBe('{"a":2,"b":1}')
   })
 })
+
+// 负例留证 2026-12-25：canonicalJson 递归无深度上限，深嵌套值抛 RangeError → post-execute 抛错把已提交结果判成 isError。
+//   BUG-1156 修复前红，修复后绿。
+describe('R8-F10 BUG-1156 canonicalJson bounded depth', () => {
+  it('BUG-1156：深度 3000 的 JSON 值 canonicalJson 不抛错且给出稳定哨兵', () => {
+    const deep = (n: number): unknown => {
+      let value: unknown = 1
+      for (let i = 0; i < n; i += 1) value = { a: value }
+      return value
+    }
+    expect(() => canonicalJson(deep(3000))).not.toThrow()
+    const first = canonicalJson(deep(3000))
+    expect(first).toBe(canonicalJson(deep(3000)))
+    expect(first).toContain('$depth')
+    // 正常深度仍精确
+    expect(canonicalJson({ b: 1, a: [1, 2] })).toBe('{"a":[1,2],"b":1}')
+  })
+})
