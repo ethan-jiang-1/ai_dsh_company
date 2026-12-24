@@ -7,10 +7,10 @@
 
 | 指标 | 数量 |
 |---|---|
-| 已修卡 | 1119 |
-| 有具名守卫 | 1014 |
+| 已修卡 | 1124 |
+| 有具名守卫 | 1019 |
 | 无具名守卫 | 105 |
-| 覆盖率 | 90.6% |
+| 覆盖率 | 90.7% |
 
 ## 守卫 → 事故（反查，按承接事故数倒序）
 
@@ -24,7 +24,7 @@
 | tests/host/ledger/catalog.spec.ts | 24 | 138、231、232、238、239、259、260、275、276、357、362、383、530、651、654、687、704、707、801、887、897、941、996、1037 |
 | tests/client/tabs/attention-tab.spec.ts | 21 | 292、305、317、318、319、320、323、327、328、330、388、390、438、473、535、540、563、624、922、931、946 |
 | tests/lib/docs/prd-check.spec.ts | 21 | 152、153、157、162、164、165、166、168、172、173、176、338、420、495、506、901、902、1042、1066、1152、1155 |
-| tests/client/contract/workspace-text.spec.ts | 19 | 297、298、394、473、490、518、558、563、812、828、844、845、892、898、905、906、924、943、1049 |
+| tests/client/contract/workspace-text.spec.ts | 20 | 297、298、394、473、490、518、558、563、812、828、844、845、892、898、905、906、924、943、1049、1147 |
 | tests/host/company-node/hub-docs.spec.ts | 18 | 773、774、789、796、811、818、840、841、869、870、963、964、965、966、967、968、1078、1079 |
 | tests/lib/company/collaboration-inbox.spec.ts | 18 | 775、776、779、781、795、807、822、845、857、872、882、888、893、903、904、971、975、1001 |
 | tests/host/delegation/company-session-pulse.spec.ts | 17 | 433、434、435、436、437、446、456、493、524、525、526、936、980、981、982、1003、1018 |
@@ -32,25 +32,25 @@
 | tests/tools/deploy-assets.spec.ts | 17 | 761、762、763、764、785、806、814、815、832、846、865、876、881、907、920、998、1060 |
 | tests/host/fs/workspace-fence-rules.spec.ts | 16 | 527、678、716、755、797、799、802、833、834、835、853、868、884、945、997、999 |
 | tests/client/cultivation/cultivation-data.spec.ts | 15 | 291、298、302、306、321、322、355、400、452、662、666、711、829、962、1013 |
+| tests/client/wiring/attention.spec.ts | 15 | 295、299、312、319、320、325、328、331、359、388、401、432、436、557、1145 |
 | tests/host/fs/workspace-fence.spec.ts | 15 | 429、459、527、672、695、696、697、698、716、755、756、797、798、826、1099 |
 | tests/host/hub/hub-server.spec.ts | 15 | 765、767、768、769、770、771、772、804、805、821、855、917、969、1076、1087 |
 | tests/client/cultivation/cultivation-board.spec.ts | 14 | 291、294、302、306、307、315、334、408、553、579、591、640、662、666 |
-| tests/client/wiring/attention.spec.ts | 14 | 295、299、312、319、320、325、328、331、359、388、401、432、436、557 |
 | tests/host/company-node/hub-duty.spec.ts | 14 | 763、777、791、793、820、821、858、883、894、908、932、970、977、1015 |
 | tests/lib/docs/requirements-check.spec.ts | 14 | 160、169、338、370、382、420、491、492、504、505、543、900、939、942 |
 | tests/checks/round7-gate-hardening.test.ts | 13 | 1071、1111、1112、1113、1114、1115、1116、1117、1118、1119、1120、1121、1122 |
 | tests/host/ledger/presented-domain.spec.ts | 12 | 346、457、466、477、478、479、576、652、1032、1065、1093、1159 |
 | tests/checks/gates-negative.test.ts | 11 | 816、831、849、867、910、923、1053、1056、1133、1135、1136 |
+| tests/client/contract/attention-history.spec.ts | 11 | 292、304、323、332、450、458、473、540、621、624、1146 |
 | tests/client/cultivation/cultivation-compose-context.spec.ts | 11 | 350、396、397、468、485、490、541、562、958、959、1103 |
+| tests/client/wiring/attention-source.spec.ts | 11 | 404、438、450、455、535、563、621、812、938、1046、1147 |
 | tests/host/commands/deliverables-command.spec.ts | 11 | 058、465、477、552、654、656、677、781、782、794、826 |
 | tests/host/commands/req-command.spec.ts | 11 | 057、058、060、343、374、420、513、543、661、685、930 |
 | tests/host/hub/hub-store.spec.ts | 11 | 764、770、771、804、820、842、855、871、969、1014、1076 |
 | tests/checks/ci-security-gates-round2.test.ts | 10 | 878、879、890、891、992、993、994、1057、1058、1059 |
 | tests/checks/fix-evidence.test.ts | 10 | 177、178、181、182、867、873、925、995、1055、1134 |
-| tests/client/contract/attention-history.spec.ts | 10 | 292、304、323、332、450、458、473、540、621、624 |
 | tests/client/startup/strategy-panel.spec.ts | 10 | 297、301、394、419、439、451、564、582、628、1052 |
 | tests/client/ux/company-resources.spec.ts | 10 | 411、416、489、522、546、548、627、987、1011、1044 |
-| tests/client/wiring/attention-source.spec.ts | 10 | 404、438、450、455、535、563、621、812、938、1046 |
 | tests/host/commands/prd-gate.spec.ts | 10 | 421、467、494、528、543、702、703、714、801、1089 |
 | tests/host/company-node/collaboration-inbox-store.spec.ts | 10 | 777、778、793、807、810、819、822、974、975、1016 |
 | tests/repo/structure/dev-entry-guards.spec.ts | 10 | 283、284、285、287、289、531、537、538、539、580 |
@@ -61,6 +61,7 @@
 | tests/host/run-bundle/bootstrap.spec.ts | 8 | 128、143、507、918、991、1028、1072、1151 |
 | tests/tools/content-contract.spec.ts | 8 | 265、266、267、268、269、270、273、274 |
 | tests/checks/audit-scripts.test.ts | 7 | 422、1148、1169、1170、1176、1177、1178 |
+| tests/client/cultivation/cultivation-actions.spec.ts | 7 | 629、691、956、960、961、1102、1165 |
 | tests/client/cultivation/cultivation-board-actions.spec.ts | 7 | 397、400、404、413、629、1012、1070 |
 | tests/client/cultivation/cultivation-context-data.spec.ts | 7 | 366、468、485、684、863、913、957 |
 | tests/client/tabs/company-panels.spec.ts | 7 | 027、277、278、336、354、358、401 |
@@ -75,7 +76,6 @@
 | tests/repo/docs/live-pointer-paths.spec.ts | 7 | 187、188、189、190、194、195、205 |
 | tests/tools/company-static-audit.spec.ts | 7 | 340、867、926、927、928、929、1175 |
 | tests/checks/deploy-scripts.test.ts | 6 | 806、830、847、865、1123、1125 |
-| tests/client/cultivation/cultivation-actions.spec.ts | 6 | 629、691、956、960、961、1102 |
 | tests/client/cultivation/cultivation-copy.spec.ts | 6 | 335、340、391、405、579、639 |
 | tests/client/startup/startup-handlers.spec.ts | 6 | 297、314、394、451、864、1051 |
 | tests/client/ux/company-triggers-shortcuts.spec.ts | 6 | 399、414、486、556、602、618 |
@@ -153,6 +153,7 @@
 | tests/host/cultivation/interface-card-and-seat-gate.spec.ts | 3 | 779、792、1019 |
 | tests/host/delegation/seat.spec.ts | 3 | 079、470、984 |
 | tests/host/delegation/workflow-runs.spec.ts | 3 | 126、983、1021 |
+| tests/host/run-bundle/for-each-agent.spec.ts | 3 | 523、1095、1160 |
 | tests/host/startup/startup-prompt.spec.ts | 3 | 119、470、532 |
 | tests/host/startup/startup-watch.spec.ts | 3 | 532、912、1086 |
 | tests/lib/docs/delivery-check.spec.ts | 3 | 914、915、1035 |
@@ -194,7 +195,6 @@
 | tests/host/fs/safe-file-edges.spec.ts | 2 | 1023、1024 |
 | tests/host/index/apply-lifecycle.spec.ts | 2 | 803、809 |
 | tests/host/ledger/catalog-secondary-guards.spec.ts | 2 | 1030、1031 |
-| tests/host/run-bundle/for-each-agent.spec.ts | 2 | 523、1095 |
 | tests/host/workspace/company-disk-independence.spec.ts | 2 | 757、859 |
 | tests/lib/company/shared-doc-paths.spec.ts | 2 | 839、1033 |
 | tests/lib/cultivation/cultivation.spec.ts | 2 | 309、629 |
@@ -1396,6 +1396,9 @@
 | 1140 | 2026-12-24 | tests/tools/meta-shape-parity.spec.ts |
 | 1141 | 2026-12-24 | tests/checks/company-root-carriers.test.ts |
 | 1142 | 2026-12-24 | tests/tools/meta-shape-parity.spec.ts |
+| 1145 | 2026-12-24 | tests/client/wiring/attention.spec.ts |
+| 1146 | 2026-12-24 | tests/client/contract/attention-history.spec.ts |
+| 1147 | 2026-12-24 | tests/client/contract/workspace-text.spec.ts；tests/client/wiring/attention-source.spec.ts |
 | 1148 | 2026-12-24 | tests/checks/audit-scripts.test.ts；tests/tools/verifier-calibration.spec.ts |
 | 1149 | 2026-12-24 | tests/session/feedback-trace.spec.ts |
 | 1150 | 2026-12-24 | tests/session/session-diagnose.spec.ts |
@@ -1407,9 +1410,11 @@
 | 1157 | 2026-12-24 | tests/lib/shared/path-sanitize.spec.ts |
 | 1158 | 2026-12-24 | tests/host/contract/tool-output-sanitizer.spec.ts |
 | 1159 | 2026-12-24 | tests/host/ledger/presented-domain.spec.ts；tests/tools/meta-shape-parity.spec.ts |
+| 1160 | 2026-12-24 | tests/host/run-bundle/for-each-agent.spec.ts |
 | 1162 | 2026-12-24 | tests/host/cultivation/cultivation-command.spec.ts；tests/lib/docs/yaml-scalar.spec.ts |
 | 1163 | 2026-12-24 | tests/tools/quality-loop.spec.ts |
 | 1164 | 2026-12-24 | tests/lib/accounting/ledger.spec.ts |
+| 1165 | 2026-12-24 | tests/client/cultivation/cultivation-actions.spec.ts |
 | 1166 | 2026-12-24 | tests/tools/verifier-calibration.spec.ts |
 | 1167 | 2026-12-24 | tests/tools/verifier-calibration.spec.ts |
 | 1168 | 2026-12-24 | tests/tools/verifier-calibration.spec.ts |
