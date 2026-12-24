@@ -1,12 +1,17 @@
 # fixed_bugs/ · 已修复缺陷卡（L0 热池）
 
-从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 77 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
+从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 84 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
 
 ## L0 热池清单（按编号倒序）
 
 | BUG | 状态 | opened | 标题 |
 |---|---|---|---|
 | [BUG-1180](BUG-1180-script-triggers-ignores-ctx-root-module-level-snapshot.md) | 已修 | 2026-12-24 | BUG-1180：script-triggers 忽略 ctx.root——模块级 import.meta.url 快照，空树仍报 ×19 |
+| [BUG-1179](BUG-1179-ci-flake-audit-or-true-swallows-verdict.md) | 已修 | 2026-12-24 | BUG-1179：ci.yml 两处 flake-audit … // true 丢弃审计判词——「全跳」vitest 套件实测 exit 0 |
+| [BUG-1178](BUG-1178-refactor-drift-hashes-fallback-only-stderr-exit-zero.md) | 已修 | 2026-12-24 | BUG-1178：refactor-drift-audit --hashes 指纹退回标题只写 stderr、exit 0，stdout 产物与真指纹不可区分 |
+| [BUG-1177](BUG-1177-hotspot-mutants-have-no-automatic-channel.md) | 已修 | 2026-12-24 | BUG-1177：9 个 hotspot 历史回归变异体零自动通道——MUTATION_FULL 从未被任何脚本 / CI / hook 设置 |
+| [BUG-1176](BUG-1176-audits-without-execution-channel-and-no-op-circuit-breaker.md) | 已修 | 2026-12-24 | BUG-1176：8 个审计脚本没有任何执行通道，escape-rate-audit --max-circuit-breakers 是空转加固 |
+| [BUG-1175](BUG-1175-static-audit-exemption-governance-covers-15-of-335.md) | 已修 | 2026-12-24 | BUG-1175：static-audit 豁免治理只覆盖 15/335 条——7 张棘轮图与 no-unknown-casts-baseline.json 零 reason / expiresAt / approver |
 | [BUG-1174](BUG-1174-replay-scene-liveness-empty-or-symlink-scenes-ok-zero.md) | 已修 | 2026-12-24 | BUG-1174：replay-scene-liveness 在场景目录为空或全为软链时 ok(×0)，fail-closed 责任外推给 EXPECTED_SKIPS |
 | [BUG-1173](BUG-1173-tracked-portability-exempts-whole-snapshots-tree.md) | 已修 | 2026-12-24 | BUG-1173：tracked-portability 的 ALLOW_PREFIXES 整树豁免 snapshots/，且 scanned 无零断言 |
 | [BUG-1172](BUG-1172-tracked-secrets-max-bytes-padding-bypass.md) | 已修 | 2026-12-24 | BUG-1172：tracked-secrets / tracked-token 的 MAX_BYTES = 2MB 静默跳过 → 把文件填充到 2MB 即可绕过密钥扫描 |
@@ -19,6 +24,8 @@
 | [BUG-1152](BUG-1152-two-frontmatter-detectors-disagree-in-one-module.md) | 已修 | 2026-12-24 | BUG-1152：markdown-shape-core 内 splitFrontmatter（宽松）与 frontmatterEndOffset（已修）判据分裂 → frontmatter 内的 json 围栏被当权威账本 |
 | [BUG-1151](BUG-1151-bootstrap-producttype-frontmatter-short-circuit-skips-seeds.md) | 已修 | 2026-12-24 | BUG-1151：bootstrap parseProductTypeFromText 有 frontmatter 即短路 → productType 静默丢失、装配种子被跳过 |
 | [BUG-1141](BUG-1141-company-root-carriers-blind-to-createRequire-and-dynamic-import.md) | 已修 | 2026-12-24 | BUG-1141：company-root-carriers 只认静态 import 的 fs 绑定 → createRequire / 动态 import() 写盘逃逸「未登记公司盘写入口」 |
+| [BUG-1138](BUG-1138-ui-golden-shape-check-only-non-empty.md) | 已修 | 2026-12-24 | BUG-1138：UI 金样形状判据只查「非空」→ 每页签文本改成 x 门禁仍绿 |
+| [BUG-1137](BUG-1137-snapshots-contract-data-unlocked-and-refresh-flags-unbanned.md) | 已修 | 2026-12-24 | BUG-1137：契约数据面（UI 金样 / replay 夹具 / 评测语料）零写锁且刷新开关无封禁 → 回归网可被一条命令洗白 |
 | [BUG-1136](BUG-1136-roster-consistency-first-match-regex-shadow-false-green.md) | 已修 | 2026-12-24 | BUG-1136：roster-consistency 用正则取首处匹配 → canonical 清单被注释遮蔽时新增角色静默漏检 |
 | [BUG-1135](BUG-1135-gate-wiring-checks-imports-not-call-table.md) | 已修 | 2026-12-24 | BUG-1135：gate-wiring 只查 import 接线、不查 GATE_MODULES 调用表 → 门禁可被静默摘掉仍报「零静默哑弹」 |
 | [BUG-1134](BUG-1134-fix-evidence-archive-cache-forgeable-passes-without-reading-cards.md) | 已修 | 2026-12-24 | BUG-1134：runtime/cache/verify/fix-evidence.v2.json 可伪造 → 「已修卡证据」门禁零读卡 PASS |

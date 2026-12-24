@@ -7,10 +7,10 @@
 
 | 指标 | 数量 |
 |---|---|
-| 已修卡 | 1098 |
-| 有具名守卫 | 993 |
+| 已修卡 | 1105 |
+| 有具名守卫 | 1000 |
 | 无具名守卫 | 105 |
-| 覆盖率 | 90.4% |
+| 覆盖率 | 90.5% |
 
 ## 守卫 → 事故（反查，按承接事故数倒序）
 
@@ -72,6 +72,8 @@
 | tests/host/run-bundle/bundle-manifest.spec.ts | 7 | 148、255、256、279、1025、1026、1063 |
 | tests/host/workspace/session-company-root.spec.ts | 7 | 509、689、694、706、826、837、885 |
 | tests/repo/docs/live-pointer-paths.spec.ts | 7 | 187、188、189、190、194、195、205 |
+| tests/tools/company-static-audit.spec.ts | 7 | 340、867、926、927、928、929、1175 |
+| tests/checks/audit-scripts.test.ts | 6 | 422、1169、1170、1176、1177、1178 |
 | tests/checks/deploy-scripts.test.ts | 6 | 806、830、847、865、1123、1125 |
 | tests/client/cultivation/cultivation-actions.spec.ts | 6 | 629、691、956、960、961、1102 |
 | tests/client/cultivation/cultivation-copy.spec.ts | 6 | 335、340、391、405、579、639 |
@@ -85,7 +87,6 @@
 | tests/host/ledger/governance-export.spec.ts | 6 | 114、147、377、827、1029、1092 |
 | tests/host/run-bundle/lease.spec.ts | 6 | 124、254、345、653、760、1000 |
 | tests/lib/delegation/delegation-tree.spec.ts | 6 | 555、584、598、621、984、1039 |
-| tests/tools/company-static-audit.spec.ts | 6 | 340、867、926、927、928、929 |
 | tests/checks/meta-gate-fail-closed.test.ts | 5 | 1171、1172、1173、1174、1180 |
 | tests/checks/round7-r8-ops.test.ts | 5 | 1126、1127、1129、1130、1132 |
 | tests/client/tabs/company-tab-registration.spec.ts | 5 | 460、464、483、605、637 |
@@ -129,7 +130,6 @@
 | tests/tools/browser-audit.spec.ts | 4 | 631、638、655、666 |
 | tests/tools/quality-loop.spec.ts | 4 | 056、059、682、705 |
 | tests/tools/team.spec.ts | 4 | 830、865、877、1128 |
-| tests/checks/audit-scripts.test.ts | 3 | 422、1169、1170 |
 | tests/client/company-client-composition.spec.ts | 3 | 341、544、844 |
 | tests/client/company-client-lifecycle-and-surface.spec.ts | 3 | 610、612、1105 |
 | tests/client/company-ui-journeys.spec.ts | 3 | 562、564、573 |
@@ -204,6 +204,7 @@
 | tests/repo/docs/live-declarations.spec.ts | 2 | 209、211 |
 | tests/repo/docs/typecheck-coverage-claim.spec.ts | 2 | 191、196 |
 | tests/repo/pack/pack-engines.spec.ts | 2 | 577、578 |
+| tests/repo/release/ci-cache-hygiene.spec.ts | 2 | 1138、1179 |
 | tests/repo/security/tracked-token.spec.ts | 2 | 013、848 |
 | tests/repo/structure/src-layering.spec.ts | 2 | 867、1054 |
 | tests/tools/authorship.spec.ts | 2 | 018、422 |
@@ -255,6 +256,7 @@
 | tests/presets/product-type-coverage.spec.ts | 1 | 519 |
 | tests/presets/quality-loop.spec.ts | 1 | 428 |
 | tests/presets/tuning-skill.spec.ts | 1 | 671 |
+| tests/repo/budget/asset-lanes-routing.spec.ts | 1 | 1137 |
 | tests/repo/ci-en-lane-coverage.spec.ts | 1 | 646 |
 | tests/repo/pack/shipped-comments.spec.ts | 1 | 210 |
 | tests/repo/release/dev-install.spec.ts | 1 | 424 |
@@ -293,6 +295,7 @@
 | tests/tools/workspace-git-root.spec.ts | 1 | 574 |
 | tests/tools/workspace-roots.spec.ts | 1 | 353 |
 | tests/tools/zstd-frames.spec.ts | 1 | 1062 |
+| tests/ui/ui-expected.spec.ts | 1 | 1138 |
 
 ## 无具名守卫（候选缺口，按 opened 倒序）
 
@@ -1388,6 +1391,8 @@
 | 1134 | 2026-12-24 | tests/checks/fix-evidence.test.ts |
 | 1135 | 2026-12-24 | tests/checks/gates-negative.test.ts |
 | 1136 | 2026-12-24 | tests/checks/gates-negative.test.ts |
+| 1137 | 2026-12-24 | tests/repo/budget/asset-lanes-routing.spec.ts |
+| 1138 | 2026-12-24 | tests/repo/release/ci-cache-hygiene.spec.ts；tests/ui/ui-expected.spec.ts |
 | 1141 | 2026-12-24 | tests/checks/company-root-carriers.test.ts |
 | 1151 | 2026-12-24 | tests/host/run-bundle/bootstrap.spec.ts |
 | 1152 | 2026-12-24 | tests/lib/docs/prd-check.spec.ts |
@@ -1400,4 +1405,9 @@
 | 1172 | 2026-12-24 | tests/checks/meta-gate-fail-closed.test.ts |
 | 1173 | 2026-12-24 | tests/checks/meta-gate-fail-closed.test.ts |
 | 1174 | 2026-12-24 | tests/checks/meta-gate-fail-closed.test.ts |
+| 1175 | 2026-12-24 | tests/tools/company-static-audit.spec.ts |
+| 1176 | 2026-12-24 | tests/checks/audit-scripts.test.ts |
+| 1177 | 2026-12-24 | tests/checks/audit-scripts.test.ts |
+| 1178 | 2026-12-24 | tests/checks/audit-scripts.test.ts |
+| 1179 | 2026-12-24 | tests/repo/release/ci-cache-hygiene.spec.ts |
 | 1180 | 2026-12-24 | tests/checks/meta-gate-fail-closed.test.ts |
