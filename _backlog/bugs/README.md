@@ -23,11 +23,6 @@
 | [BUG-1148-verifier-calibration-audit-budget-exhaustion-counts-unverified-as-tp](BUG-1148-verifier-calibration-audit-budget-exhaustion-counts-unverified-as-tp.md) | P1 | 调查中 | 校准审计墙钟预算耗尽把坏半集整体记 unverified → 计入 TP → qua… |
 | [BUG-1149-feedback-trace-redaction-misses-cli-jwt-multword-userinfo](BUG-1149-feedback-trace-redaction-misses-cli-jwt-multword-userinfo.md) | P1 | 调查中 | feedback-trace 脱敏仍漏 4 类格式，且 findUnsanitize… |
 | [BUG-1150-session-diagnose-child-edges-narrower-than-session-evidence](BUG-1150-session-diagnose-child-edges-narrower-than-session-evidence.md) | P1 | 调查中 | summarizeSessionTree 的子代来源比 session-eviden… |
-| [BUG-1151-bootstrap-producttype-frontmatter-short-circuit-skips-seeds](BUG-1151-bootstrap-producttype-frontmatter-short-circuit-skips-seeds.md) | P1 | 调查中 | bootstrap parseProductTypeFromText 有 front… |
-| [BUG-1152-two-frontmatter-detectors-disagree-in-one-module](BUG-1152-two-frontmatter-detectors-disagree-in-one-module.md) | P1 | 调查中 | markdown-shape-core 内 splitFrontmatter（宽松）… |
-| [BUG-1153-company-identity-column-anchor-and-colon-whitespace-drift](BUG-1153-company-identity-column-anchor-and-colon-whitespace-drift.md) | P1 | 调查中 | parseCompanyIdentity 换用严格原语后 company:Acme … |
-| [BUG-1154-client-strict-scalar-vs-host-lenient-two-conclusions](BUG-1154-client-strict-scalar-vs-host-lenient-two-conclusions.md) | P1 | 调查中 | 同一份 company.md，client（strictScalar）与 host（… |
-| [BUG-1155-parseheader-parseprdheader-drift-hard-red-on-valid-yaml](BUG-1155-parseheader-parseprdheader-drift-hard-red-on-valid-yaml.md) | P1 | 调查中 | parseHeader / parsePrdHeader 换原语后 layer:PR… |
 | [BUG-1156-canonicaljson-deep-nesting-stack-overflow-drops-tool-result](BUG-1156-canonicaljson-deep-nesting-stack-overflow-drops-tool-result.md) | P1 | 调查中 | no-progress-gate 的 canonicalJson 深嵌套栈溢出 → … |
 | [BUG-1157-sanitizehostpath-lookbehind-leaks-ansi-and-prefixed-host-paths](BUG-1157-sanitizehostpath-lookbehind-leaks-ansi-and-prefixed-host-paths.md) | P1 | 调查中 | sanitizeHostPath 的前视断言让 ANSI 彩色 / - 前缀 / 词… |
 | [BUG-1158-model-visible-tool-output-has-no-credential-redaction](BUG-1158-model-visible-tool-output-has-no-credential-redaction.md) | P1 | 调查中 | 模型可见的工具输出完全没有凭据脱敏（URL_SHIELD 原样保留 URL user… |
@@ -47,7 +42,7 @@
 | [BUG-1178-refactor-drift-hashes-fallback-only-stderr-exit-zero](BUG-1178-refactor-drift-hashes-fallback-only-stderr-exit-zero.md) | P1 | 调查中 | refactor-drift-audit --hashes 指纹退回标题只写 std… |
 | [BUG-1179-ci-flake-audit-or-true-swallows-verdict](BUG-1179-ci-flake-audit-or-true-swallows-verdict.md) | P1 | 调查中 | ci.yml 两处 flake-audit … // true 丢弃审计判词——「全… |
 
-> 第八轮（2026-12-24，48 张 `BUG-1133..1180`：6 P0 + 42 P1；已修归档 12/48，剩余活跃 36）：见 [bug-hunt-round8](../research/bug-hunt-round8/README.md) 与 [分批修复计划](../research/bug-hunt-round8/2026-12-24-round8-fix-plan.md)。
+> 第八轮（2026-12-24，48 张 `BUG-1133..1180`：6 P0 + 42 P1；已修归档 17/48，剩余活跃 31）：见 [bug-hunt-round8](../research/bug-hunt-round8/README.md) 与 [分批修复计划](../research/bug-hunt-round8/2026-12-24-round8-fix-plan.md)。
 > 第七轮（2026-12-23，70 张 `BUG-1063..1132`：12 P0 + 58 P1，已修归档）：见 [bug-hunt-round7](../_archive/research/bug-hunt-round7/README.md) 与 [计划与聚类](../_archive/research/bug-hunt-round7/2026-12-23-round7-bug-hunt-plan.md)。
 > 第六轮（2026-12-23，64/64 已修归档）：见 [bug-hunt-round6](../_archive/research/bug-hunt-round6/README.md)；历史见 [`_archive/fixed_bugs/`](../_archive/fixed_bugs/README.md) / [`_archive/suspended_bugs/`](../_archive/suspended_bugs/README.md) / `pnpm backlog:history -- BUG-NNN+`。
 

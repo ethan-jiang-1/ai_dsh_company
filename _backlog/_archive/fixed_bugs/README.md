@@ -1,6 +1,6 @@
 # fixed_bugs/ · 已修复缺陷卡（L0 热池）
 
-从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 72 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
+从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 77 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
 
 ## L0 热池清单（按编号倒序）
 
@@ -13,6 +13,11 @@
 | [BUG-1171](BUG-1171-eleven-gates-false-green-on-empty-skeleton.md) | 已修 | 2026-12-24 | BUG-1171：11 道门禁在「目录骨架 + 零 tracked 文件」的树上假绿（含 tracked-secrets / tracked-token 两道安全门） |
 | [BUG-1170](BUG-1170-coverage-ratchet-bootstrap-bypasses-existing-baseline.md) | 已修 | 2026-12-24 | BUG-1170：coverage-ratchet --bootstrap 无「基线已存在」守卫，把 597 处真回退变成 PASS / exit 0 |
 | [BUG-1169](BUG-1169-coverage-ratchet-summary-flag-skips-tests-without-provenance.md) | 已修 | 2026-12-24 | BUG-1169：coverage-ratchet --summary <任意 json> 零测试执行即 PASS——棘轮可被一个 flag 静默关闭 |
+| [BUG-1155](BUG-1155-parseheader-parseprdheader-drift-hard-red-on-valid-yaml.md) | 已修 | 2026-12-24 | BUG-1155：parseHeader / parsePrdHeader 换原语后 layer:PRD（无空格）与缩进键从「通过」变「缺头」硬红 |
+| [BUG-1154](BUG-1154-client-strict-scalar-vs-host-lenient-two-conclusions.md) | 已修 | 2026-12-24 | BUG-1154：同一份 company.md，client（strictScalar）与 host（宽松）结论相反 |
+| [BUG-1153](BUG-1153-company-identity-column-anchor-and-colon-whitespace-drift.md) | 已修 | 2026-12-24 | BUG-1153：parseCompanyIdentity 换用严格原语后 company:Acme / 缩进键整份身份作废 → HQ 静默回退出厂词标 |
+| [BUG-1152](BUG-1152-two-frontmatter-detectors-disagree-in-one-module.md) | 已修 | 2026-12-24 | BUG-1152：markdown-shape-core 内 splitFrontmatter（宽松）与 frontmatterEndOffset（已修）判据分裂 → frontmatter 内的 json 围栏被当权威账本 |
+| [BUG-1151](BUG-1151-bootstrap-producttype-frontmatter-short-circuit-skips-seeds.md) | 已修 | 2026-12-24 | BUG-1151：bootstrap parseProductTypeFromText 有 frontmatter 即短路 → productType 静默丢失、装配种子被跳过 |
 | [BUG-1141](BUG-1141-company-root-carriers-blind-to-createRequire-and-dynamic-import.md) | 已修 | 2026-12-24 | BUG-1141：company-root-carriers 只认静态 import 的 fs 绑定 → createRequire / 动态 import() 写盘逃逸「未登记公司盘写入口」 |
 | [BUG-1136](BUG-1136-roster-consistency-first-match-regex-shadow-false-green.md) | 已修 | 2026-12-24 | BUG-1136：roster-consistency 用正则取首处匹配 → canonical 清单被注释遮蔽时新增角色静默漏检 |
 | [BUG-1135](BUG-1135-gate-wiring-checks-imports-not-call-table.md) | 已修 | 2026-12-24 | BUG-1135：gate-wiring 只查 import 接线、不查 GATE_MODULES 调用表 → 门禁可被静默摘掉仍报「零静默哑弹」 |
