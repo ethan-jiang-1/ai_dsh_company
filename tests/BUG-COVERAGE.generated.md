@@ -7,8 +7,8 @@
 
 | 指标 | 数量 |
 |---|---|
-| 已修卡 | 1105 |
-| 有具名守卫 | 1000 |
+| 已修卡 | 1108 |
+| 有具名守卫 | 1003 |
 | 无具名守卫 | 105 |
 | 覆盖率 | 90.5% |
 
@@ -185,6 +185,7 @@
 | tests/host/company-node/duty-sessions.spec.ts | 2 | 973、977 |
 | tests/host/company-node/duty-tools.spec.ts | 2 | 808、1080 |
 | tests/host/contract/file-shape-agreement.spec.ts | 2 | 156、170 |
+| tests/host/contract/tool-output-sanitizer.spec.ts | 2 | 1098、1158 |
 | tests/host/contract/tool-pipeline-testkit.spec.ts | 2 | 688、715 |
 | tests/host/cultivation/cultivation-maintenance.spec.ts | 2 | 378、379 |
 | tests/host/delegation/no-progress-gate.spec.ts | 2 | 756、1017 |
@@ -198,6 +199,7 @@
 | tests/lib/deliverables/deliverables-catalog.spec.ts | 2 | 502、1068 |
 | tests/lib/presence/board.spec.ts | 2 | 027、277 |
 | tests/lib/presence/pending-sources.spec.ts | 2 | 1038、1067 |
+| tests/lib/shared/path-sanitize.spec.ts | 2 | 997、1157 |
 | tests/presets/delegation-composition.spec.ts | 2 | 051、813 |
 | tests/presets/tool-surface-consistency.spec.ts | 2 | 496、520 |
 | tests/repo/budget/vitest-coverage-thresholds.spec.ts | 2 | 184、193 |
@@ -207,6 +209,7 @@
 | tests/repo/release/ci-cache-hygiene.spec.ts | 2 | 1138、1179 |
 | tests/repo/security/tracked-token.spec.ts | 2 | 013、848 |
 | tests/repo/structure/src-layering.spec.ts | 2 | 867、1054 |
+| tests/session/feedback-trace.spec.ts | 2 | 1131、1149 |
 | tests/tools/authorship.spec.ts | 2 | 018、422 |
 | tests/tools/dev-command.spec.ts | 2 | 271、272 |
 | tests/tools/dev-instance.spec.ts | 2 | 667、1130 |
@@ -229,7 +232,6 @@
 | tests/host/company-node/hub-seat-sync.spec.ts | 1 | 1085 |
 | tests/host/contract/cultivation-skill-loader.spec.ts | 1 | 709 |
 | tests/host/contract/structure-agreement.spec.ts | 1 | 181 |
-| tests/host/contract/tool-output-sanitizer.spec.ts | 1 | 1098 |
 | tests/host/cultivation/fs-record-sandbox.spec.ts | 1 | 852 |
 | tests/host/delegation/company-team-mode.spec.ts | 1 | 1094 |
 | tests/host/delegation/delegation-terminal.spec.ts | 1 | 526 |
@@ -250,7 +252,6 @@
 | tests/lib/company/viewer-seats.spec.ts | 1 | 889 |
 | tests/lib/presence/doors.spec.ts | 1 | 369 |
 | tests/lib/shared/parsers-fuzz.property.spec.ts | 1 | 339 |
-| tests/lib/shared/path-sanitize.spec.ts | 1 | 997 |
 | tests/lib/startup/startup-settings.spec.ts | 1 | 313 |
 | tests/presets/delegation-retry.spec.ts | 1 | 049 |
 | tests/presets/product-type-coverage.spec.ts | 1 | 519 |
@@ -264,7 +265,6 @@
 | tests/repo/structure/entry-import-graph.spec.ts | 1 | 206 |
 | tests/repo/structure/face-boundaries.spec.ts | 1 | 208 |
 | tests/repo/structure/pack-source.spec.ts | 1 | 263 |
-| tests/session/feedback-trace.spec.ts | 1 | 1131 |
 | tests/session/motion-trajectory-oracle.spec.ts | 1 | 850 |
 | tests/session/replay-logic.spec.ts | 1 | 867 |
 | tests/session/tool-usage-audit.spec.ts | 1 | 1061 |
@@ -1394,11 +1394,14 @@
 | 1137 | 2026-12-24 | tests/repo/budget/asset-lanes-routing.spec.ts |
 | 1138 | 2026-12-24 | tests/repo/release/ci-cache-hygiene.spec.ts；tests/ui/ui-expected.spec.ts |
 | 1141 | 2026-12-24 | tests/checks/company-root-carriers.test.ts |
+| 1149 | 2026-12-24 | tests/session/feedback-trace.spec.ts |
 | 1151 | 2026-12-24 | tests/host/run-bundle/bootstrap.spec.ts |
 | 1152 | 2026-12-24 | tests/lib/docs/prd-check.spec.ts |
 | 1153 | 2026-12-24 | tests/client/ui/brand.spec.ts |
 | 1154 | 2026-12-24 | tests/client/ui/brand.spec.ts |
 | 1155 | 2026-12-24 | tests/lib/docs/prd-check.spec.ts |
+| 1157 | 2026-12-24 | tests/lib/shared/path-sanitize.spec.ts |
+| 1158 | 2026-12-24 | tests/host/contract/tool-output-sanitizer.spec.ts |
 | 1169 | 2026-12-24 | tests/checks/audit-scripts.test.ts |
 | 1170 | 2026-12-24 | tests/checks/audit-scripts.test.ts |
 | 1171 | 2026-12-24 | tests/checks/meta-gate-fail-closed.test.ts |

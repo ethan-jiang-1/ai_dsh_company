@@ -1,6 +1,6 @@
 # fixed_bugs/ · 已修复缺陷卡（L0 热池）
 
-从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 84 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
+从 [`../../bugs/`](../../bugs/README.md) 迁入；迁卡边界见 [AGENTS.md](AGENTS.md)。本页独占本目录 L0 活卡索引（共 87 张）；L1 冷账见 [../ledger.json](../ledger.json)，L2 原文回溯运行 `pnpm backlog:history -- BUG-NNN+`。归档总枢见 [`../README.md`](../README.md)，制度见 [`../../README.md`](../../README.md)。
 
 ## L0 热池清单（按编号倒序）
 
@@ -18,11 +18,14 @@
 | [BUG-1171](BUG-1171-eleven-gates-false-green-on-empty-skeleton.md) | 已修 | 2026-12-24 | BUG-1171：11 道门禁在「目录骨架 + 零 tracked 文件」的树上假绿（含 tracked-secrets / tracked-token 两道安全门） |
 | [BUG-1170](BUG-1170-coverage-ratchet-bootstrap-bypasses-existing-baseline.md) | 已修 | 2026-12-24 | BUG-1170：coverage-ratchet --bootstrap 无「基线已存在」守卫，把 597 处真回退变成 PASS / exit 0 |
 | [BUG-1169](BUG-1169-coverage-ratchet-summary-flag-skips-tests-without-provenance.md) | 已修 | 2026-12-24 | BUG-1169：coverage-ratchet --summary <任意 json> 零测试执行即 PASS——棘轮可被一个 flag 静默关闭 |
+| [BUG-1158](BUG-1158-model-visible-tool-output-has-no-credential-redaction.md) | 已修 | 2026-12-24 | BUG-1158：模型可见的工具输出完全没有凭据脱敏（URL_SHIELD 原样保留 URL userinfo） |
+| [BUG-1157](BUG-1157-sanitizehostpath-lookbehind-leaks-ansi-and-prefixed-host-paths.md) | 已修 | 2026-12-24 | BUG-1157：sanitizeHostPath 的前视断言让 ANSI 彩色 / - 前缀 / 词字符前缀的宿主绝对路径完全漏脱敏 |
 | [BUG-1155](BUG-1155-parseheader-parseprdheader-drift-hard-red-on-valid-yaml.md) | 已修 | 2026-12-24 | BUG-1155：parseHeader / parsePrdHeader 换原语后 layer:PRD（无空格）与缩进键从「通过」变「缺头」硬红 |
 | [BUG-1154](BUG-1154-client-strict-scalar-vs-host-lenient-two-conclusions.md) | 已修 | 2026-12-24 | BUG-1154：同一份 company.md，client（strictScalar）与 host（宽松）结论相反 |
 | [BUG-1153](BUG-1153-company-identity-column-anchor-and-colon-whitespace-drift.md) | 已修 | 2026-12-24 | BUG-1153：parseCompanyIdentity 换用严格原语后 company:Acme / 缩进键整份身份作废 → HQ 静默回退出厂词标 |
 | [BUG-1152](BUG-1152-two-frontmatter-detectors-disagree-in-one-module.md) | 已修 | 2026-12-24 | BUG-1152：markdown-shape-core 内 splitFrontmatter（宽松）与 frontmatterEndOffset（已修）判据分裂 → frontmatter 内的 json 围栏被当权威账本 |
 | [BUG-1151](BUG-1151-bootstrap-producttype-frontmatter-short-circuit-skips-seeds.md) | 已修 | 2026-12-24 | BUG-1151：bootstrap parseProductTypeFromText 有 frontmatter 即短路 → productType 静默丢失、装配种子被跳过 |
+| [BUG-1149](BUG-1149-feedback-trace-redaction-misses-cli-jwt-multword-userinfo.md) | 已修 | 2026-12-24 | BUG-1149：feedback-trace 脱敏仍漏 4 类格式，且 findUnsanitizedLeaks 对它们全盲 |
 | [BUG-1141](BUG-1141-company-root-carriers-blind-to-createRequire-and-dynamic-import.md) | 已修 | 2026-12-24 | BUG-1141：company-root-carriers 只认静态 import 的 fs 绑定 → createRequire / 动态 import() 写盘逃逸「未登记公司盘写入口」 |
 | [BUG-1138](BUG-1138-ui-golden-shape-check-only-non-empty.md) | 已修 | 2026-12-24 | BUG-1138：UI 金样形状判据只查「非空」→ 每页签文本改成 x 门禁仍绿 |
 | [BUG-1137](BUG-1137-snapshots-contract-data-unlocked-and-refresh-flags-unbanned.md) | 已修 | 2026-12-24 | BUG-1137：契约数据面（UI 金样 / replay 夹具 / 评测语料）零写锁且刷新开关无封禁 → 回归网可被一条命令洗白 |
