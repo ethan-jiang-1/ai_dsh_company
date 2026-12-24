@@ -175,14 +175,18 @@ export interface CatalogScanEntry {
   readonly root: CatalogRoot
   readonly dir: string
   readonly fields: ReadonlyMap<string, string>
+  /** BUG-1159：parseMeta 的标量 problems（坏形状 slug 不得当身份键）。 */
+  readonly problems?: readonly string[] | undefined
   readonly final: boolean
   readonly presented?: boolean | null
 }
 
-/** 成品 slug：`slug:` 缺失或空/空白 → 目录名（BUG-232 的单一判据）。 */
-export function deliverableSlug(fields: ReadonlyMap<string, string>, dir: string): string {
+/** 成品 slug：`slug:` 缺失或空/空白 → 目录名（BUG-232 的单一判据）；BUG-1159 坏形状（problems 含 slug:）同样回落目录名。 */
+export function deliverableSlug(fields: ReadonlyMap<string, string>, dir: string, problems?: readonly string[]): string {
   const raw = (fields.get('slug') ?? '').trim()
-  return raw === '' ? slugFromDirName(dir) : raw
+  if (raw === '') return slugFromDirName(dir)
+  if (problems !== undefined && problems.some(problem => problem.startsWith('slug:'))) return slugFromDirName(dir)
+  return raw
 }
 
 /**
@@ -217,7 +221,7 @@ export function buildDeliverablesCatalog(input: {
   const rows: CatalogEntry[] = []
   for (const entry of input.entries) {
     if (!entry.final) continue
-    const slug = deliverableSlug(entry.fields, entry.dir)
+    const slug = deliverableSlug(entry.fields, entry.dir, entry.problems)
     const metaProblems = metaProblemsOf(entry.fields)
     rows.push({
       slug,

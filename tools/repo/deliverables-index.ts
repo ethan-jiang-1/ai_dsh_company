@@ -61,9 +61,17 @@ for (const root of CATALOG_ROOTS) {
     const final = existsSync(join(dir, item.name, 'final.md'))
     const metaPath = join(dir, item.name, 'meta.md')
     const body = existsSync(metaPath) ? readFileSync(metaPath, 'utf8') : ''
-    const fields = parseMeta(body).fields
-    const slug = deliverableSlug(fields, item.name)
-    entries.push({ root, dir: item.name, fields, final, presented: presentedSet === null ? null : presentedSet.has(slug) })
+    const parsed = parseMeta(body)
+    const fields = parsed.fields
+    const slug = deliverableSlug(fields, item.name, parsed.problems)
+    entries.push({
+      root,
+      dir: item.name,
+      fields,
+      problems: parsed.problems,
+      final,
+      presented: presentedSet === null ? null : presentedSet.has(slug),
+    })
   }
 }
 

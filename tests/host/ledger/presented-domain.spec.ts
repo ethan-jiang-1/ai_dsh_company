@@ -607,3 +607,25 @@ describe('presented-domain 边界与 presented-ledger-legacy 适配单测', () =
     expect(enFailWrite.warning).toBe('EN write fail')
   })
 })
+
+// 负例留证 2026-12-25：slug: "alpha 坏引号时 presented 账本写入带引号键 "\"alpha" → BUG-1159 修复前红，修复后绿。
+describe('R8-F7 BUG-1159 presented ledger bad-quote slug fallback', () => {
+  it('BUG-1159：坏引号 slug 的 presented 账本与路径索引不写带引号键，回落目录名 alpha', async () => {
+    const { recordPresented, readPresentedLedger, presentedFromEvent } =
+      await import('../../../packages/company-pack/src/host/ledger/presented-ledger.ts')
+    const { RUN_BUNDLE_PATHS } = await import('../../../packages/company-pack/src/lib/shared/run-bundle-paths.ts')
+    const dir = join(env.workspace, RUN_BUNDLE_PATHS.deliverables, 'alpha')
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(join(dir, 'meta.md'), 'slug: "alpha\nkickoff: 2026-11-20\ntype: decision\nresult: accepted\n', 'utf8')
+    writeFileSync(join(dir, 'final.md'), '# final\n', 'utf8')
+    const fromEvent = presentedFromEvent({ data: { files: [{ path: join(dir, 'final.md') }] } }, env.workspace)
+    expect([...fromEvent.slugs]).toEqual(['alpha'])
+    recordPresented(env.workspace, fromEvent, new Date('2026-12-25T00:00:00Z'))
+    const state = readPresentedLedger(env.workspace)
+    expect(state.status).toBe('ok')
+    if (state.status !== 'ok') return
+    expect(Object.keys(state.ledger.slugs)).toContain('alpha')
+    expect(Object.keys(state.ledger.slugs)).not.toContain('"alpha')
+    expect(Object.keys(state.ledger.dirSlugs ?? {})).toContain('alpha')
+  })
+})

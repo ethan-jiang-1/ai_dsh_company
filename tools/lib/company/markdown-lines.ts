@@ -1,3 +1,27 @@
+/** 与 core `frontmatterEndOffset` 逐字同判据（允许空行/注释/缩进续行/合法列表项；拒绝散文与无空格冒号块）。 */
+export function frontmatterEndIndex(lines: readonly string[]): number {
+  if ((lines[0] ?? '') !== '---') return -1
+  let hasField = false
+  let allowList = false
+  for (let index = 1; index < lines.length; index += 1) {
+    const line = lines[index] ?? ''
+    if (line === '---') return hasField ? index : -1
+    const trimmed = line.trim()
+    if (trimmed === '' || trimmed.startsWith('#')) continue
+    const keyMatch = /^[A-Za-z_][\w-]*\s*:(?:[ \t](.*)|$)/.exec(trimmed)
+    if (keyMatch !== null) {
+      hasField = true
+      const rest = (keyMatch[1] ?? '').trim()
+      allowList = rest === '' || rest.startsWith('#')
+      continue
+    }
+    if (hasField && /^[ \t]+/.test(line)) continue
+    if (allowList && /^-\s/.test(trimmed)) continue
+    return -1
+  }
+  return -1
+}
+
 export interface CompanyMarkdownLine {
   text: string
   structural: boolean
@@ -11,20 +35,15 @@ export interface CompanyMarkdownLine {
  * 结构与 core 不同（盲审实测），会再次制造 host/tools 判据分叉。
  */
 export function structuralLines(text: string): CompanyMarkdownLine[] {
-  const raw = text.replace(/\r\n?/g, '\n').split('\n')
+  const raw = text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').split('\n')
   const out: CompanyMarkdownLine[] = []
   let fence: { char: string; length: number } | null = null
   let inComment = false
-  // 只有存在闭合 `---` 才算 frontmatter；孤立首行 `---` 不算（与 core 一致）。
-  let inFrontmatter = (raw[0] ?? '').trim() === '---' && raw.slice(1).some(line => line.trim() === '---')
+  // BUG-1142：frontmatter 边界与 core `frontmatterEndOffset` 同判据（要求块内有合法映射键；拒绝散文/空块/无空格冒号块）。
+  const fmEnd = frontmatterEndIndex(raw)
   for (let index = 0; index < raw.length; index += 1) {
     const line = raw[index] ?? ''
-    if (index === 0 && inFrontmatter) { out.push({ text: line, structural: false }); continue }
-    if (inFrontmatter) {
-      out.push({ text: line, structural: false })
-      if (line.trim() === '---') inFrontmatter = false
-      continue
-    }
+    if (index <= fmEnd) { out.push({ text: line, structural: false }); continue }
     if (fence !== null) {
       out.push({ text: line, structural: false })
       const close = new RegExp(`^\\s*${fence.char}{${String(fence.length)},}\\s*$`)

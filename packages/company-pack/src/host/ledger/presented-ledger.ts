@@ -260,7 +260,8 @@ export function presentedOf(ledger: PresentedLedger, path: string, _slug: string
 function presentedSlugOf(companyHome: string, rootRel: string, dirName: string): string {
   const read = readCompanyFile(companyHome, `${rootRel}/${dirName}/meta.md`)
   if (read.kind === 'text') {
-    const slug = deliverableSlug(parseMeta(read.text).fields, dirName)
+    const parsed = parseMeta(read.text)
+    const slug = deliverableSlug(parsed.fields, dirName, parsed.problems)
     if (slug !== '') return slug
   }
   return slugFromDirName(dirName)

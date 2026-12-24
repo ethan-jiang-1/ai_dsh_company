@@ -117,7 +117,7 @@ export function scanCatalogEntries(
         warnings.push(tr(`${metaPath} scalar format problem: ${issue}`, `${metaPath} scalar format problem: ${issue}`))
       }
       // BUG-232：`slug:` 空值在 parseMeta 里是 ''，`??` 不会回退；空/空白视为未声明。
-      const slug = deliverableSlug(fields, item.name)
+      const slug = deliverableSlug(fields, item.name, parsedMeta.problems)
       const rawSlug = (fields.get('slug') ?? '').trim()
       if (rawSlug === '' && fields.has('slug')) warnings.push(tr(`${metaPath} 的 slug 为空，按目录名 ${slug}`, `${metaPath} has an empty slug; using directory name ${slug}`))
       const path = normalizeRel(`${root}/${item.name}/final.md`)
@@ -125,6 +125,7 @@ export function scanCatalogEntries(
         root,
         dir: item.name,
         fields,
+        problems: parsedMeta.problems,
         final,
         // true 可按 path/slug 延续（present 过就是背书）；false 只认精确 path——
         // 同 slug 的新交付物不能继承旧 false，否则会把“审计过未 present”冒充成新件结论。

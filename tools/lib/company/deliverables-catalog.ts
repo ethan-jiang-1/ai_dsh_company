@@ -42,9 +42,12 @@ export interface CatalogEntry {
 /**
  * 成品 slug：`slug:` 缺失或空/空白 → 目录名（与 host `lib/deliverables` 的 `deliverableSlug` 同判据；BUG-232/347）。
  */
-export function deliverableSlug(fields: ReadonlyMap<string, string>, dir: string): string {
+export function deliverableSlug(fields: ReadonlyMap<string, string>, dir: string, problems?: readonly string[]): string {
   const raw = (fields.get('slug') ?? '').trim()
-  return raw === '' ? slugFromDirName(dir) : raw
+  if (raw === '') return slugFromDirName(dir)
+  // BUG-1159：坏形状（problems 含 slug:）回落目录名，不把带引号原文写进账本/目录键。
+  if (problems !== undefined && problems.some(problem => problem.startsWith('slug:'))) return slugFromDirName(dir)
+  return raw
 }
 
 
@@ -79,6 +82,7 @@ export interface DeliverablesCatalogInputEntry {
   root: CatalogRoot
   dir: string
   fields: ReadonlyMap<string, string>
+  problems?: readonly string[] | undefined
   final: boolean
   presented?: boolean | null | undefined
 }
@@ -116,7 +120,7 @@ export function buildDeliverablesCatalog({
   const rows: CatalogEntry[] = []
   for (const entry of entries) {
     if (!entry.final) continue
-    const slug = deliverableSlug(entry.fields, entry.dir)
+    const slug = deliverableSlug(entry.fields, entry.dir, entry.problems)
     const metaProblems = metaProblemsOf(entry.fields)
     rows.push({
       slug,

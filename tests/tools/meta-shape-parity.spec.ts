@@ -41,3 +41,69 @@ describe('meta 形状三处同源（BUG-371）', () => {
     expect(metaProblemsTs(parseMetaTs(bodies['dated slug']).fields)).toEqual(['slug 字段写剥前缀形式（不带日期前缀——日期住 kickoff 字段）'])
   })
 })
+
+// 负例留证 2026-12-25：不可能日期 twin 判绿；引号/注释/frontmatter 两侧 parseMeta 结论相反；坏引号 slug 未回落目录名
+//   → BUG-1140 / BUG-1142 / BUG-1159 修复前红，修复后绿。
+describe('R8-F7 meta twin parity: calendar dates, scalar parsing and bad-quote slug (BUG-1140,1142,1159)', () => {
+  it('BUG-1140：不可能日期与闰年边界在产品面板、catalog 孪生、仓库审计三处同一结论', () => {
+    const cases: Array<readonly [string, boolean]> = [
+      ['2026-02-30', false], ['2026-13-01', false], ['2026-00-10', false], ['2026-11-00', false],
+      ['2024-02-29', true], ['2026-02-29', false], ['2000-02-29', true], ['1900-02-29', false], ['2026-11-20', true],
+    ]
+    for (const [kickoff, valid] of cases) {
+      const body = `slug: foo\nkickoff: ${kickoff}\ntype: decision\nresult: accepted\n`
+      const ts = metaProblemsTs(parseMetaTs(body).fields)
+      const js = metaProblemsJs(parseMetaTs(body).fields)
+      expect(js, kickoff).toEqual(ts)
+      expect(validateMeta(body).problems, kickoff).toEqual(ts)
+      expect(ts.some(p => p.includes('kickoff')), kickoff).toBe(!valid)
+    }
+  })
+
+  it('BUG-1142：引号 / 行内注释 / frontmatter / 坏引号四类输入两侧 fields 与 problems 逐字一致', async () => {
+    const { parseMeta: parseMetaJs } = await import('../../tools/lib/company/deliverables.ts')
+    const docs = [
+      'slug: foo\ntype: "decision"\nresult: accepted\n',
+      'slug: foo\ntype: decision # 决策\nresult: accepted\n',
+      '---\nslug: fm-slug\nkickoff: 2026-11-20\ntype: decision\nresult: accepted\n---\nresult: body-ignored\n',
+      '---\nslug: fm\nkickoff: 2026-11-20\ntype: decision\nresult: accepted\n---\n',
+      'slug: foo\nkickoff: 2026-11-20\ntype: decision\nresult: accepted\nsummary: |\n  line1\n  type: bogus\n',
+      'slug: foo\nkickoff: 2026-11-20\ntype: "decision" trailing\nresult: accepted\n',
+      'slug: "alpha\nkickoff: 2026-11-20\ntype: decision\nresult: accepted\n',
+      'slug: foo\nkickoff: 2026-11-20\ntype: decision\nresult: accepted\nsummary: Phase #1 release\ntitle: C# SDK\n',
+    ]
+    for (const body of docs) {
+      const tsParsed = parseMetaTs(body)
+      const jsParsed = parseMetaJs(body)
+      expect([...jsParsed.fields.entries()], body).toEqual([...tsParsed.fields.entries()])
+      expect(jsParsed.problems ?? [], body).toEqual(tsParsed.problems ?? [])
+      expect(validateMeta(body).problems, body).toEqual([...(tsParsed.problems ?? []), ...metaProblemsTs(tsParsed.fields)])
+    }
+  })
+
+  it('BUG-1159：坏引号 slug 回落目录名，catalog 孪生不写带引号键', async () => {
+    const { deliverableSlug: deliverableSlugTs } = await import('../../packages/company-pack/src/lib/deliverables/deliverables-catalog.ts')
+    const { deliverableSlug: deliverableSlugJs } = await import('../../tools/lib/company/deliverables-catalog.ts')
+    const { parseMeta: parseMetaJs } = await import('../../tools/lib/company/deliverables.ts')
+    const { buildDeliverablesCatalog } = await import('../../tools/lib/company/deliverables-catalog.ts')
+    const bad = 'slug: "alpha\nkickoff: 2026-11-20\ntype: decision\nresult: accepted\n'
+    const parsedTs = parseMetaTs(bad)
+    expect(parsedTs.problems ?? []).toContain('slug: unbalanced-quote')
+    expect(deliverableSlugTs(parsedTs.fields, 'alpha', parsedTs.problems)).toBe('alpha')
+    const parsedJs = parseMetaJs(bad)
+    expect(deliverableSlugJs(parsedJs.fields, 'alpha', parsedJs.problems)).toBe('alpha')
+    const cat = buildDeliverablesCatalog({
+      entries: [{
+        root: '.dsh-company/deliverables',
+        dir: 'alpha',
+        fields: parsedJs.fields,
+        problems: parsedJs.problems,
+        final: true,
+      }],
+      ledgerSlugs: new Set<string>(),
+      generatedAt: '2026-12-25T00:00:00Z',
+    })
+    expect(cat.entries[0]?.slug).toBe('alpha')
+    expect(JSON.stringify(cat.entries.map(e => e.slug))).not.toContain('\\"alpha')
+  })
+})

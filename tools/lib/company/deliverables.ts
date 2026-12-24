@@ -11,7 +11,9 @@
 // 本模块**不做 I/O**、不读文件系统：调用方把"工作区文件清单"喂进来——分层纪律见
 // `docs/guides/dev-loop.md` §9.1。
 import { COMPANY_ROLE_IDS } from './company-roles.ts'
-import { structuralLines } from './markdown-lines.ts'
+import { frontmatterEndIndex, structuralLines } from './markdown-lines.ts'
+import { yamlScalarOrProblem } from './yaml-scalar.ts'
+import { isCalendarDate } from '../core/calendar-date.ts'
 
 /** 成品文件名与过程稿目录名（三态的字面约定）。 */
 export const FINAL_BASENAME = 'final.md'
@@ -101,27 +103,42 @@ export const META_RESULTS: readonly string[] = [
 export interface ParsedMeta {
   fields: Map<string, string>
   events: string[]
+  /** BUG-1142/1159：与 TS `parseMeta` 同判据的标量问题（坏引号/尾随文本/非法转义）。 */
+  problems?: string[]
 }
+
+const META_FREE_TEXT_KEYS = new Set(['summary', 'title', 'oneLine', 'one_line', 'description', 'note', 'notes'])
 
 /**
  * 解析 meta.md 全文：`字段: 值` 行进 fields（取首现），`events:` 行逐条进 events（多值）。
+ * BUG-1142：与 TS `parseMeta` 同判据——frontmatter 字段可读、结构化字段走 yamlScalarOrProblem（剥注释/去引号）、
+ * 坏引号保留原文并进 problems、自由文本键保留 `#`（如 Phase #1 release / C# SDK）。
  * 不认形状的行忽略——校验交给 {@link validateMeta}，解析不抛。
  */
 export function parseMeta(body: string): ParsedMeta {
   const fields = new Map<string, string>()
   const events: string[] = []
-  // 只读结构行（BUG-381）：围栏/HTML 注释里的模板样例不算字段。
-  for (const entry of structuralLines(body)) {
-    if (!entry.structural) continue
-    const line = entry.text
-    const m = /^([\w一-鿿]+)\s*[:：]\s*(.*)$/.exec(line.trim())
+  const problems: string[] = []
+  const normalized = body.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n')
+  const fmEnd = frontmatterEndIndex(normalized.split('\n'))
+  for (const [index, entry] of structuralLines(normalized).entries()) {
+    const isFrontmatter = fmEnd !== -1 && index > 0 && index < fmEnd
+    if (!entry.structural && !isFrontmatter) continue
+    const m = /^([\w一-鿿]+)\s*[:：]\s*(.*)$/.exec(entry.text.trim())
     if (m === null) continue
     const key = String(m[1])
-    const val = String(m[2]).trim()
-    if (key === 'events') { if (val !== '') events.push(val); continue }
-    if (!fields.has(key)) fields.set(key, val)
+    const rawValue = String(m[2]).trim()
+    let value = rawValue
+    const isQuoted = rawValue.startsWith('"') || rawValue.startsWith("'")
+    if (isQuoted || !META_FREE_TEXT_KEYS.has(key)) {
+      const read = yamlScalarOrProblem(rawValue)
+      if (read.problem === null) value = read.value
+      else problems.push(`${key}: ${read.problem}`)
+    }
+    if (key === 'events') { if (value !== '') events.push(value); continue }
+    if (!fields.has(key)) fields.set(key, value)
   }
-  return { fields, events }
+  return problems.length === 0 ? { fields, events } : { fields, events, problems }
 }
 
 /**
@@ -193,7 +210,7 @@ export function metaProblemsOf(fields: ReadonlyMap<string, string>): string[] {
     if (metaFieldOf(fields, key) === '') problems.push(`缺行「${key}:」`)
   }
   const kickoff = metaFieldOf(fields, 'kickoff')
-  if (kickoff !== '' && !/^\d{4}-\d{2}-\d{2}$/.test(kickoff)) problems.push(`kickoff 不是 YYYY-MM-DD：「${kickoff}」`)
+  if (kickoff !== '' && !isCalendarDate(kickoff)) problems.push(`kickoff 不是 YYYY-MM-DD：「${kickoff}」`)
   const type = normalizeMetaType(metaFieldOf(fields, 'type'))
   if (type !== '' && !META_TYPES.includes(type)) problems.push(`type 不在词表：「${type}」`)
   const result = normalizeMetaResult(metaFieldOf(fields, 'result'))
@@ -209,9 +226,10 @@ export function metaProblemsOf(fields: ReadonlyMap<string, string>): string[] {
  * `kickoff`/`type` 缺失或空 = 红；`result` 可留空（未收口）；`slug` 可省略，但日期前缀形式判红。
  */
 export function validateMeta(body: string): { ok: boolean; fields: Map<string, string>; problems: string[] } {
-  const { fields } = parseMeta(body)
-  const problems = metaProblemsOf(fields)
-  return { ok: problems.length === 0, problems, fields }
+  const parsed = parseMeta(body)
+  // BUG-1159：坏引号等标量问题与形状问题合并上报（此前 twin parseMeta 无 problems，审计面看不见）。
+  const problems = [...(parsed.problems ?? []), ...metaProblemsOf(parsed.fields)]
+  return { ok: problems.length === 0, problems, fields: parsed.fields }
 }
 
 /**
