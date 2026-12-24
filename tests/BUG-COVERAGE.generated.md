@@ -7,10 +7,10 @@
 
 | 指标 | 数量 |
 |---|---|
-| 已修卡 | 1108 |
-| 有具名守卫 | 1003 |
+| 已修卡 | 1113 |
+| 有具名守卫 | 1008 |
 | 无具名守卫 | 105 |
-| 覆盖率 | 90.5% |
+| 覆盖率 | 90.6% |
 
 ## 守卫 → 事故（反查，按承接事故数倒序）
 
@@ -60,6 +60,7 @@
 | tests/host/commands/delivery-command.spec.ts | 8 | 373、375、380、421、512、660、685、930 |
 | tests/host/run-bundle/bootstrap.spec.ts | 8 | 128、143、507、918、991、1028、1072、1151 |
 | tests/tools/content-contract.spec.ts | 8 | 265、266、267、268、269、270、273、274 |
+| tests/checks/audit-scripts.test.ts | 7 | 422、1148、1169、1170、1176、1177、1178 |
 | tests/client/cultivation/cultivation-board-actions.spec.ts | 7 | 397、400、404、413、629、1012、1070 |
 | tests/client/cultivation/cultivation-context-data.spec.ts | 7 | 366、468、485、684、863、913、957 |
 | tests/client/tabs/company-panels.spec.ts | 7 | 027、277、278、336、354、358、401 |
@@ -73,7 +74,6 @@
 | tests/host/workspace/session-company-root.spec.ts | 7 | 509、689、694、706、826、837、885 |
 | tests/repo/docs/live-pointer-paths.spec.ts | 7 | 187、188、189、190、194、195、205 |
 | tests/tools/company-static-audit.spec.ts | 7 | 340、867、926、927、928、929、1175 |
-| tests/checks/audit-scripts.test.ts | 6 | 422、1169、1170、1176、1177、1178 |
 | tests/checks/deploy-scripts.test.ts | 6 | 806、830、847、865、1123、1125 |
 | tests/client/cultivation/cultivation-actions.spec.ts | 6 | 629、691、956、960、961、1102 |
 | tests/client/cultivation/cultivation-copy.spec.ts | 6 | 335、340、391、405、579、639 |
@@ -87,6 +87,7 @@
 | tests/host/ledger/governance-export.spec.ts | 6 | 114、147、377、827、1029、1092 |
 | tests/host/run-bundle/lease.spec.ts | 6 | 124、254、345、653、760、1000 |
 | tests/lib/delegation/delegation-tree.spec.ts | 6 | 555、584、598、621、984、1039 |
+| tests/tools/verifier-calibration.spec.ts | 6 | 850、896、1148、1166、1167、1168 |
 | tests/checks/meta-gate-fail-closed.test.ts | 5 | 1171、1172、1173、1174、1180 |
 | tests/checks/round7-r8-ops.test.ts | 5 | 1126、1127、1129、1130、1132 |
 | tests/client/tabs/company-tab-registration.spec.ts | 5 | 460、464、483、605、637 |
@@ -127,6 +128,7 @@
 | tests/lib/shared/text-and-status.spec.ts | 4 | 361、390、1040、1075 |
 | tests/presets/network-channel.spec.ts | 4 | 425、426、427、428 |
 | tests/repo/release/docs-only.spec.ts | 4 | 280、281、282、866 |
+| tests/session/session-diagnose.spec.ts | 4 | 030、352、423、1150 |
 | tests/tools/browser-audit.spec.ts | 4 | 631、638、655、666 |
 | tests/tools/quality-loop.spec.ts | 4 | 056、059、682、705 |
 | tests/tools/team.spec.ts | 4 | 830、865、877、1128 |
@@ -155,7 +157,6 @@
 | tests/lib/docs/yaml-scalar.spec.ts | 3 | 368、1041、1074 |
 | tests/presets/delegation-model.spec.ts | 3 | 047、049、051 |
 | tests/repo/structure/built-path-literals.spec.ts | 3 | 185、197、198 |
-| tests/session/session-diagnose.spec.ts | 3 | 030、352、423 |
 | tests/tools/converge-rules.spec.ts | 3 | 014、016、020 |
 | tests/tools/deliverables-catalog-tools.spec.ts | 3 | 347、356、362 |
 | tests/tools/seed-session.spec.ts | 3 | 630、635、641 |
@@ -215,7 +216,6 @@
 | tests/tools/dev-instance.spec.ts | 2 | 667、1130 |
 | tests/tools/docker-verify.spec.ts | 2 | 880、911 |
 | tests/tools/kb-seeds.spec.ts | 2 | 054、268 |
-| tests/tools/verifier-calibration.spec.ts | 2 | 850、896 |
 | tests/checks/dev-instance-and-probe.test.ts | 1 | 575 |
 | tests/client/preset-picker/curated-preset-picker.spec.ts | 1 | 829 |
 | tests/client/preset-picker/picker-store-edge-paths.spec.ts | 1 | 1104 |
@@ -1394,7 +1394,9 @@
 | 1137 | 2026-12-24 | tests/repo/budget/asset-lanes-routing.spec.ts |
 | 1138 | 2026-12-24 | tests/repo/release/ci-cache-hygiene.spec.ts；tests/ui/ui-expected.spec.ts |
 | 1141 | 2026-12-24 | tests/checks/company-root-carriers.test.ts |
+| 1148 | 2026-12-24 | tests/checks/audit-scripts.test.ts；tests/tools/verifier-calibration.spec.ts |
 | 1149 | 2026-12-24 | tests/session/feedback-trace.spec.ts |
+| 1150 | 2026-12-24 | tests/session/session-diagnose.spec.ts |
 | 1151 | 2026-12-24 | tests/host/run-bundle/bootstrap.spec.ts |
 | 1152 | 2026-12-24 | tests/lib/docs/prd-check.spec.ts |
 | 1153 | 2026-12-24 | tests/client/ui/brand.spec.ts |
@@ -1402,6 +1404,9 @@
 | 1155 | 2026-12-24 | tests/lib/docs/prd-check.spec.ts |
 | 1157 | 2026-12-24 | tests/lib/shared/path-sanitize.spec.ts |
 | 1158 | 2026-12-24 | tests/host/contract/tool-output-sanitizer.spec.ts |
+| 1166 | 2026-12-24 | tests/tools/verifier-calibration.spec.ts |
+| 1167 | 2026-12-24 | tests/tools/verifier-calibration.spec.ts |
+| 1168 | 2026-12-24 | tests/tools/verifier-calibration.spec.ts |
 | 1169 | 2026-12-24 | tests/checks/audit-scripts.test.ts |
 | 1170 | 2026-12-24 | tests/checks/audit-scripts.test.ts |
 | 1171 | 2026-12-24 | tests/checks/meta-gate-fail-closed.test.ts |
