@@ -347,8 +347,9 @@ test('BUG-1170：coverage-ratchet --bootstrap 在基线已存在且非空时拒�
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 
-// 负例留证 2026-12-24：escape-rate 缺省不熔断、8 审计无脚本入口、MUTATION_FULL 非默认、drift --hashes 未定位仍 exit 0
-//   → BUG-1176/1177/1178 修复前红，修复后绿。
+// 负例留证 2026-12-24：escape-rate 缺省不熔断、8 审计无脚本入口 → BUG-1176 修复前红，修复后绿。
+// 负例留证 2026-12-24：MUTATION_FULL 非默认（generative 永不跑热点变异）→ BUG-1177 修复前红，修复后绿。
+// 负例留证 2026-12-24：drift --hashes 未定位仍 exit 0 → BUG-1178 修复前红，修复后绿。
 test('BUG-1176：escape-rate-audit 默认执行熔断上限且 8 个审计都有 package.json 执行通道与命令表登记', () => {
   // 365 天窗口跨波次复发模块数超过 30 天默认阈值：默认（不传 --max-circuit-breakers）也必须按默认阈值拦截 exit 1
   const wide = runScript('checks/audit/escape-rate-audit.ts', ['--window-days', '365'])

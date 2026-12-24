@@ -46,7 +46,7 @@ export type DraftProblemCode =
   | 'roleUnknown'
   | 'roleSelf'
   | 'reason'
-  | 'unsafeToken'
+  | 'unsafeIdentifier'
 
 export interface DraftProblem {
   readonly field: 'expectation' | 'body' | 'reason' | 'role'
@@ -64,7 +64,7 @@ const DRAFT_PROBLEM_KEYS: Readonly<Record<DraftProblemCode, keyof CultivationCop
   roleUnknown: 'problemRoleUnknown',
   roleSelf: 'problemRoleSelf',
   reason: 'problemReason',
-  unsafeToken: 'problemUnsafeToken',
+  unsafeIdentifier: 'problemUnsafeIdentifier',
 }
 
 /** 渲染期按指定培养语言解析校验错误，避免热切语言后滞留旧语文案（BUG-397）。 */
@@ -171,7 +171,7 @@ function tokenResult(
   if (isSafeCommandToken(trimmed)) return { ok: true, token: trimmed }
   return {
     ok: false,
-    problem: { field: 'reason', message: cultivationCopyFor(language).problemUnsafeToken, code: 'unsafeToken' },
+    problem: { field: 'reason', message: cultivationCopyFor(language).problemUnsafeIdentifier, code: 'unsafeIdentifier' },
   }
 }
 

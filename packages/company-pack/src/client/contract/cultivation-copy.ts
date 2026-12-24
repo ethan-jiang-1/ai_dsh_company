@@ -118,7 +118,7 @@ const CULTIVATION_COPY_ZH = {
   problemReason: '拒绝要留一句理由（会留档给提出者）。',
   problemRoleUnknown: `目标角色须在名册（${CULTIVATION_ROLES.join(' / ')}）。`,
   problemRoleSelf: '给自己的角色直接记录纠正即可；建议指向别的角色。',
-  problemUnsafeToken: '记录标识不合法（含空白、控制字符或 ::）——请刷新后重试。',
+  problemUnsafeIdentifier: '记录标识不合法（含空白、控制字符或 ::）——请刷新后重试。',
   // ── 通道降级（缺席/报错/抛错都不装作成功）─────────────────────────────────
   unavailable: '命令面不可用（这个界面没挂 /cultivation）——请改用命令行。',
   unmatched: '/cultivation 不在这个会话的命令面里——请改用命令行。',
@@ -417,7 +417,7 @@ const CULTIVATION_COPY_EN = {
   problemReason: 'A rejection needs a one-line reason (kept for the proposer).',
   problemRoleUnknown: `Target role must be in the roster (${CULTIVATION_ROLES.join(' / ')}).`,
   problemRoleSelf: 'For your own role, record a correction directly; suggestions point to another role.',
-  problemUnsafeToken: 'Invalid record identifier (whitespace, control characters or ::) — refresh and retry.',
+  problemUnsafeIdentifier: 'Invalid record identifier (whitespace, control characters or ::) — refresh and retry.',
   unavailable: 'Command surface unavailable (this UI did not mount /cultivation) — use the command line.',
   unmatched: '/cultivation is not in this session\'s command surface — use the command line.',
   remoteFailed: (code: string, message: string): string => `Command surface error (${code}): ${message}`,
