@@ -85,5 +85,5 @@ export interface FrontmatterScalarsResult {
 /** 唯一权威 frontmatter 顶层标量解析原语（`splitFrontmatter` + `yamlScalarOrProblem`）。 */
 export const parseFrontmatterScalars: (
   text: string,
-  options?: { readonly strictScalar?: boolean },
+  options?: { readonly strictScalar?: boolean; readonly allowLooseKeys?: boolean },
 ) => FrontmatterScalarsResult = parseFrontmatterScalarsCore

@@ -156,7 +156,7 @@ export const isDefinitionForm = (value: string): value is DefinitionForm => (DEF
 
 /** 取 YAML 头字段（`---` 包起来）；没有头返回 null（= 不是需求文档，或漏写头）。入口先归一化平台差异（BUG-160）。 */
 export function parseHeader(text: string): { layer?: string; definition?: string } | null {
-  const parsed = parseFrontmatterScalars(normalizeDocument(text))
+  const parsed = parseFrontmatterScalars(normalizeDocument(text), { allowLooseKeys: true })
   if (!parsed.present) return null
   const fields: { layer?: string; definition?: string } = {}
   const layer = parsed.fields.get('layer')

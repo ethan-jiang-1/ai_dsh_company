@@ -180,15 +180,14 @@ function readSafePlainFile(
 /** 从文本解析 `productType:`（模板占位 `<...>` 视为未声明；未闭合 frontmatter / block scalar / 围栏内示例均拒收）。 */
 function parseProductTypeFromText(text: string): string | null {
   const trimmed = text.trimStart()
-  const fm = parseFrontmatterScalars(trimmed)
+  // BUG-1151：frontmatter 存在但缺 productType 时不短路，回退 legacy 扫描正文（首启/历史盘兼容）。
+  const fm = parseFrontmatterScalars(trimmed, { allowLooseKeys: true })
   if (fm.unclosed) return null
   if (fm.present) {
     const fmValue = fm.fields.get('productType')
-    if (fmValue === undefined) return null
-    if (fmValue === '' || (fmValue.startsWith('<') && fmValue.endsWith('>'))) {
-      return null
+    if (fmValue !== undefined && fmValue !== '' && !(fmValue.startsWith('<') && fmValue.endsWith('>'))) {
+      return fmValue
     }
-    return fmValue
   }
   const legacy = parseLegacyCharterFields(trimmed)?.get('productType')
   return legacy !== undefined && legacy !== '' ? legacy : null

@@ -768,3 +768,29 @@ describe('BUG-1028：applyBootstrap 写闸前不得创建工作区目录', () =>
     }
   })
 })
+
+// 负例留证 2026-12-24：frontmatter 存在但无空格/空格前冒号/缺 productType/空块时 productType 变 null 跳过装配种子 → BUG-1151 修复前红，修复后绿。
+describe('BUG-1151 bootstrap productType resolution fallback', () => {
+  it('BUG-1151：frontmatter 存在时缺键/键形状漂移回退 legacy 正文解析，不再把 productType 读成 null', async () => {
+    const { resolveCompanyProductType } = await import('../../../packages/company-pack/src/host/run-bundle/bootstrap.ts')
+    const root = mkdtempSync(join(tmpdir(), 'r8-1151-boot-'))
+    try {
+      const contentDir = join(root, 'content')
+      const ws = join(root, 'ws')
+      mkdirSync(join(contentDir, 'state'), { recursive: true })
+      mkdirSync(join(ws, '.dsh-company/kb'), { recursive: true })
+      const cases: Array<[string, string | null]> = [
+        ['---\ncompany: Acme\nproductType: business-software\n---\n', 'business-software'],
+        ['---\ncompany: Acme\nproductType:business-software\n---\n', 'business-software'],
+        ['---\ncompany: Acme\nproductType : business-software\n---\n', 'business-software'],
+        ['---\ncompany: Acme\n---\nproductType: business-software\n', 'business-software'],
+        ['---\n---\nproductType: business-software\n', 'business-software'],
+        ['---\nproductType: <product-type>\n---\n', null],
+      ]
+      for (const [text, expected] of cases) {
+        writeFileSync(join(ws, '.dsh-company/kb/company.md'), text, 'utf8')
+        expect(resolveCompanyProductType(contentDir, ws).type, text).toBe(expected)
+      }
+    } finally { rmSync(root, { recursive: true, force: true }) }
+  })
+})

@@ -98,7 +98,7 @@ const asArray = (value: unknown): unknown[] => (Array.isArray(value) ? value : [
 
 /** 取 YAML 头（`---` 包起来的字段行）；缺失返回 null。入口先归一化平台差异并复用共享标量解析原语。 */
 export function parsePrdHeader(text: string): { readonly layer?: string; readonly definition?: string } | null {
-  const parsed = parseFrontmatterScalars(normalizeDocument(text))
+  const parsed = parseFrontmatterScalars(normalizeDocument(text), { allowLooseKeys: true })
   if (!parsed.present) return null
   const layer = parsed.fields.get('layer')
   const definition = parsed.fields.get('definition')

@@ -45,10 +45,11 @@ export type CompanyIdentityReadResult =
 export function parseCompanyIdentity(text: string | null): CompanyIdentity | null {
   if (text === null) return null
   const trimmed = text.trimStart()
-  const parsed = parseFrontmatterScalars(trimmed, { strictScalar: true })
+  // BUG-1153/1154：与 host parseCompanyCharter 同口径（allowLooseKeys + strictScalar）——
+  // 键空白形状宽容读，坏引号/尾随文本统一整份 fail-closed（BUG-368 品牌面不妥协）。
+  const parsed = parseFrontmatterScalars(trimmed, { allowLooseKeys: true, strictScalar: true })
   const fields = new Map<string, string>()
   if (parsed.present) {
-    // 坏引号 = 身份文件坏形状：不出带引号的品牌名（BUG-368），整份身份作废并保留出厂词标。
     if (parsed.invalid) return null
     for (const [k, v] of parsed.fields) {
       fields.set(k, v.startsWith('<') && v.endsWith('>') ? '' : v)

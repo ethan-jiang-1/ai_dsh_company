@@ -124,17 +124,25 @@ export function isSampleFlag(raw: string | undefined): boolean {
 export function parseCompanyCharter(markdown: string | null | undefined): CompanyCharterInfo | null {
   if (typeof markdown !== 'string' || markdown.trim() === '') return null
   const trimmed = markdown.trimStart()
-  const parsed = parseFrontmatterScalars(trimmed)
-  if (parsed.unclosed) return null
+  // BUG-1154：与 client parseCompanyIdentity 统一 strictScalar 口径（坏引号整份作废，不再一侧 null 一侧部分保留）。
+  const parsed = parseFrontmatterScalars(trimmed, { allowLooseKeys: true, strictScalar: true })
+  if (parsed.unclosed || parsed.invalid) return null
   let fields: ReadonlyMap<string, string> | null
   if (parsed.present) {
     const map = new Map<string, string>()
     for (const [key, value] of parsed.fields) {
       map.set(key, unwrapPlaceholder(value))
     }
+    // BUG-1151 同根：frontmatter 未声明的键允许用正文 legacy 字段补齐（显式 frontmatter 值优先）。
+    const legacy = parseLegacyCharterFields(trimmed)
+    if (legacy !== null) {
+      for (const [k, v] of legacy) {
+        if (!map.has(k)) map.set(k, v)
+      }
+    }
     fields = map
   } else {
-    fields = parseLegacyCharterFields(trimmed)
+    fields = parseLegacyCharterFields(trimmed, { strictScalar: true })
   }
   if (fields === null) return null
   const company = fields.get('company') ?? ''

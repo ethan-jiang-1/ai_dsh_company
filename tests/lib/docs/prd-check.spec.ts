@@ -678,3 +678,44 @@ describe('coerceLegacyJsonLedgerPrd（隔离旧版 json-ledger PRD 适配）', (
     expect(ok.doc?.requirements).toHaveLength(1)
   })
 })
+
+// 负例留证 2026-12-24：frontmatter 两检测器结论相反、json 围栏被当账本；layer:PRD 无空格被拒
+//   → BUG-1152 / BUG-1155 修复前红，修复后绿。
+describe('BUG-1152 / BUG-1155 frontmatter detector agreement and header shape', () => {
+  it('BUG-1152：splitFrontmatter 与 scanDocumentDetailed 的 frontmatter 存在性判据一致', async () => {
+    const { splitFrontmatter, scanDocumentDetailed } = await import('../../../packages/company-pack/src/lib/docs/markdown-shape-core.ts')
+    const shapes = [
+      '---\nkey: value\n---\nbody\n',
+      '---\nnote: x\n```json\n{"a":1}\n```\n---\nbody\n',
+      '---\n散文而非字段\n---\nbody\n',
+      '---\n---\nbody\n',
+      '---\n# 只有注释\n---\nbody\n',
+      '---\n---\n---\nbody\n',
+      '---\ncompany: |\n  line one\n  line two\n---\nbody\n',
+    ]
+    for (const text of shapes) {
+      const split = splitFrontmatter(text)
+      const scan = scanDocumentDetailed(text)
+      const scanHasFm = scan.frontmatterEndOffset !== undefined
+      expect(split.present, `frontmatter 存在性不一致：${JSON.stringify(text)} split=${split.present} scan=${scanHasFm}`).toBe(scanHasFm)
+    }
+    // 合法 YAML 块标量里的缩进 json 围栏绝不当正文权威账本
+    const indentedBlockScalar = '---\nnote: |\n  ```json\n  {"ledger":"fake"}\n  ```\n---\nbody\n'
+    expect(extractJsonBlock(indentedBlockScalar).ok).toBe(false)
+  })
+
+  it('BUG-1155：parseHeader / parsePrdHeader 接受历史盘 layer:PRD（无空格）与缩进键', async () => {
+    const { parsePrdHeader } = await import('../../../packages/company-pack/src/lib/docs/prd-check.ts')
+    const { parseHeader } = await import('../../../packages/company-pack/src/lib/docs/requirements-check.ts')
+    for (const text of [
+      '---\nlayer:PRD\ndefinition:headings\n---\n',
+      '---\n  layer: PRD\n  definition: headings\n---\n',
+    ]) {
+      expect(parsePrdHeader(text)).toMatchObject({ layer: 'PRD', definition: 'headings' })
+      expect(parseHeader(text)).toMatchObject({ layer: 'PRD', definition: 'headings' })
+    }
+    // 嵌套元数据键不得冒充顶层 layer
+    const nested = parseHeader('---\nmeta:\n  layer: MRD\nlayer: PRD\n---\n')
+    expect(nested?.layer).toBe('PRD')
+  })
+})

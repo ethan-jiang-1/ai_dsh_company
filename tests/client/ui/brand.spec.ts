@@ -213,3 +213,42 @@ describe.each(ids)('品牌跟随部署身份：%s', (id) => {
     expect(heroHtml).not.toContain('预览版')
   })
 })
+
+// 负例留证 2026-12-24：company:Acme（无空格）/缩进键返回 null；client strictScalar 与 host 宽松对坏引号结论相反 → BUG-1153 / BUG-1154 修复前红，修复后绿。
+describe('BUG-1153 / BUG-1154 company identity and charter consistency', () => {
+  it('BUG-1153：company:Acme 与缩进键下 client 身份与 host 品牌解析一致给出 company', async () => {
+    const { parseCompanyCharter } = await import('../../../packages/company-pack/src/lib/company/charter-docs.ts')
+    for (const text of [
+      '---\ncompany:Acme\nproductType: business-software\n---\n',
+      '---\n  company: Acme\n  productType: business-software\n---\n',
+    ]) {
+      const identity = parseCompanyIdentity(text)
+      const charter = parseCompanyCharter(text)
+      expect(identity, `client identity 不应因键空白形状丢整份身份：${JSON.stringify(text)}`).not.toBeNull()
+      expect(charter).not.toBeNull()
+      expect(identity!.company).toBe('Acme')
+      expect(charter!.company).toBe('Acme')
+      expect(identity!.productType).toBe('business-software')
+      expect(charter!.productType).toBe('business-software')
+    }
+  })
+
+  it('BUG-1154：company 有效但无关字段坏引号时 client 与 host 给出一致结论；company 本身坏引号两侧都不出带引号品牌', async () => {
+    const { parseCompanyCharter } = await import('../../../packages/company-pack/src/lib/company/charter-docs.ts')
+    for (const unrelatedBad of [
+      '---\ncompany: Acme\nproductType: "unclosed\n---\n',
+      '---\ncompany: Acme\nproductName: \'Acme AI\' trailing\n---\n',
+    ]) {
+      const ci = parseCompanyIdentity(unrelatedBad)
+      const ch = parseCompanyCharter(unrelatedBad)
+      expect(ci).toBeNull()
+      expect(ch).toBeNull()
+    }
+
+    const companyBad = '---\ncompany: "AcmeUnclosed\nproductType: bad\n---\n'
+    const ciBad = parseCompanyIdentity(companyBad)
+    expect(ciBad?.company.includes('"') ?? false).toBe(false)
+    const chBad = parseCompanyCharter(companyBad)
+    expect(chBad?.company.includes('"') ?? false).toBe(false)
+  })
+})

@@ -73,12 +73,18 @@ export function splitFrontmatter(text: string): CoreFrontmatterSplit {
       const blockEnd = pos > blockStart && src[pos - 1] === '\n'
         ? (pos - 1 > blockStart && src[pos - 2] === '\r' ? pos - 2 : pos - 1)
         : pos
+      const rawBlock = src.slice(blockStart, blockEnd)
+      // BUG-1152：frontmatter 存在性判据与 frontmatterEndOffset 完全同源（拒绝散文/空块/非映射体），不再两套结论。
+      const blockLines = rawBlock === '' ? [] : rawBlock.split(/\r?\n/)
+      if (!isValidFrontmatterBlockLines(blockLines)) {
+        return { present: false, unclosed: false, block: '', afterClosingFence: '', body: text }
+      }
       const afterClosingFence = nextNl === -1 ? '' : (hasCr ? '\r\n' : '\n')
       const bodyStart = nextNl === -1 ? src.length : nextNl + 1
       return {
         present: true,
         unclosed: false,
-        block: src.slice(blockStart, blockEnd),
+        block: rawBlock,
         afterClosingFence,
         body: src.slice(bodyStart),
       }
@@ -95,16 +101,85 @@ const BLOCK_SCALAR_INDICATOR_RE = /^[|>](?:[+-]?[1-9]?|[1-9]?[+-]?)(?:\s+#.*)?$/
  * Parse top-level column-0 `key: value` frontmatter scalars via `splitFrontmatter` + `yamlScalarOrProblem`
  * (browser-safe, zero runtime deps, returns `ReadonlyMap` to prevent prototype collisions).
  */
+function isValidFrontmatterBlockLines(lines: readonly string[]): boolean {
+  return frontmatterEndOffset(['---', ...lines, '---']) === lines.length + 1
+}
+
+/** `allowLooseKeys` 下逐行上下文抽取：保护嵌套键与块标量正文不被当成顶层键覆盖。 */
+function extractLooseFrontmatterFields(lines: readonly string[], strict: boolean): { fields: Map<string, string>; invalid: boolean } {
+  const fields = new Map<string, string>()
+  let rootIndent: number | null = null
+  let containerIndent: number | null = null
+  let blockScalarIndent: number | null = null
+  for (const rawLine of lines) {
+    const trimmed = rawLine.trim()
+    if (trimmed === '' || trimmed.startsWith('#')) continue
+    const indent = rawLine.length - rawLine.trimStart().length
+    if (blockScalarIndent !== null) {
+      if (indent > blockScalarIndent) continue
+      blockScalarIndent = null
+    }
+    if (containerIndent !== null) {
+      if (indent > containerIndent) continue
+      containerIndent = null
+    }
+    const m = /^([A-Za-z_][\w-]*)\s*:\s*(.*)$/.exec(trimmed)
+    if (m === null) continue
+    if (rootIndent === null) rootIndent = indent
+    if (indent > rootIndent) continue
+    const key = m[1] ?? ''
+    const rawVal = (m[2] ?? '').trim()
+    if (BLOCK_SCALAR_INDICATOR_RE.test(rawVal)) { blockScalarIndent = indent; continue }
+    if (rawVal === '' || rawVal.startsWith('#')) { containerIndent = indent; continue }
+    const read = yamlScalarOrProblem(rawVal)
+    if (read.problem !== null) {
+      if (strict) return { fields, invalid: true }
+      continue
+    }
+    if (!fields.has(key)) fields.set(key, read.value)
+  }
+  return { fields, invalid: false }
+}
+
 export function parseFrontmatterScalars(
   text: string,
-  options?: { readonly strictScalar?: boolean },
+  options?: { readonly strictScalar?: boolean; readonly allowLooseKeys?: boolean },
 ): CoreFrontmatterScalarsResult {
   const split = splitFrontmatter(text)
+  const strict = options?.strictScalar === true
   if (!split.present) {
-    return { present: false, unclosed: split.unclosed, invalid: false, fields: new Map() }
+    if (options?.allowLooseKeys !== true || split.unclosed) {
+      return { present: false, unclosed: split.unclosed, invalid: false, fields: new Map() }
+    }
+    // BUG-1153 / BUG-1155：frontmatterEndOffset 严格拒绝无空格冒号块（防 URL 误判）时，
+    // 对已知键消费者提供显式原始 --- 信封解析（带缩进与块标量上下文保护）。
+    const norm = text.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n')
+    const rawLines = norm.split('\n')
+    let firstFence = -1
+    for (let i = 0; i < rawLines.length; i += 1) {
+      if ((rawLines[i] ?? '').trim() === '') continue
+      if (rawLines[i] === '---') firstFence = i
+      break
+    }
+    if (firstFence === -1) return { present: false, unclosed: false, invalid: false, fields: new Map() }
+    let closeFence = -1
+    for (let i = firstFence + 1; i < rawLines.length; i += 1) {
+      if (rawLines[i] === '---') { closeFence = i; break }
+    }
+    if (closeFence === -1) return { present: false, unclosed: true, invalid: false, fields: new Map() }
+    const extracted = extractLooseFrontmatterFields(rawLines.slice(firstFence + 1, closeFence), strict)
+    return {
+      present: extracted.fields.size > 0,
+      unclosed: false,
+      invalid: extracted.invalid,
+      fields: extracted.fields,
+    }
+  }
+  if (options?.allowLooseKeys === true) {
+    const extracted = extractLooseFrontmatterFields(split.block.split(/\r?\n/), strict)
+    return { present: true, unclosed: false, invalid: extracted.invalid, fields: extracted.fields }
   }
   const fields = new Map<string, string>()
-  const strict = options?.strictScalar === true
   for (const rawLine of split.block.split(/\r?\n/)) {
     // Only column-0 top-level mapping keys; indented nested keys and block-scalar bodies are ignored.
     const match = /^([A-Za-z][\w-]*):(?:[ \t]+(.*)|[ \t]*)$/.exec(rawLine)
