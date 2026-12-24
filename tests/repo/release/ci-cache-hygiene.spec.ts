@@ -173,3 +173,29 @@ describe('CI vendor cache 卫生与双源 docs-only 契约（Issue 1）', () => 
     expect(driftText).not.toContain('--baseline "${{ inputs.baseline')
   })
 })
+
+describe('CI judge and golden execution contracts (R8-F3)', () => {
+  // 负例留证 2026-12-24：ci.yml 用 `flake-audit ... || true` 吞掉判词、ci/fresh-clone 不跑 `--expected` → BUG-1179 / BUG-1138 修复前红，修复后绿。
+  it('BUG-1179：ci.yml 的 flake-audit 不得带 || true 且非零退出必须阻断步骤', () => {
+    const ci = readFileSync(join(ROOT, '.github/workflows/ci.yml'), 'utf8')
+    const lines = ci.split('\n')
+    const flakeLines = lines.filter(line => line.includes('flake-audit.ts'))
+    expect(flakeLines.length).toBeGreaterThanOrEqual(2)
+    for (const line of flakeLines) {
+      expect(line, `flake-audit 不得用 || true 吞判词：${line}`).not.toContain('|| true')
+      expect(line).toContain('flake_status=$?')
+    }
+    expect(ci).toMatch(/if\s+\[?\s*"\$flake_status"\s+-ne\s+0\s*\]?\s*;/)
+  })
+
+  it('BUG-1138：CI 与 fresh-clone 的隔离 ui-scene 必须带 --expected 比对金样', () => {
+    for (const rel of ['.github/workflows/ci.yml', '.github/workflows/fresh-clone.yml']) {
+      const text = readFileSync(join(ROOT, rel), 'utf8')
+      const isolatedRuns = text.split('\n').filter(line => line.includes('ui-scene.entry.ts --isolated') && line.includes('--slash-check'))
+      expect(isolatedRuns.length, `${rel} 应有隔离 layout ui-scene 调用`).toBeGreaterThanOrEqual(1)
+      for (const line of isolatedRuns) {
+        expect(line, `${rel} 隔离 ui-scene 必须加 --expected：${line}`).toContain('ui-scene.entry.ts --isolated --expected --audit-layout')
+      }
+    }
+  })
+})

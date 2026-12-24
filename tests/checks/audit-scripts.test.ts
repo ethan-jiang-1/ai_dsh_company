@@ -346,3 +346,57 @@ test('BUG-1170：coverage-ratchet --bootstrap 在基线已存在且非空时拒�
     assert.equal(res.stdout.includes('coverage-ratchet: PASS'), false)
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
+
+// 负例留证 2026-12-24：escape-rate 缺省不熔断、8 审计无脚本入口、MUTATION_FULL 非默认、drift --hashes 未定位仍 exit 0
+//   → BUG-1176/1177/1178 修复前红，修复后绿。
+test('BUG-1176：escape-rate-audit 默认执行熔断上限且 8 个审计都有 package.json 执行通道与命令表登记', () => {
+  // 365 天窗口跨波次复发模块数超过 30 天默认阈值：默认（不传 --max-circuit-breakers）也必须按默认阈值拦截 exit 1
+  const wide = runScript('checks/audit/escape-rate-audit.ts', ['--window-days', '365'])
+  assert.equal(wide.code, 1, `缺省默认阈值必须拦截熔断超限（365 天窗口实测 304 > 默认 227）：
+${wide.stdout.slice(-300)} ${wide.stderr.slice(-300)}`)
+  assert.match(wide.stderr, /CIRCUIT_BREAKER count \d+ exceeds --max-circuit-breakers 227/)
+
+  const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as { scripts?: Record<string, string> }
+  const commandsDoc = readFileSync(join(ROOT, 'docs/reference/commands.md'), 'utf8')
+  const expectedScripts: Record<string, string> = {
+    'audit:escape': 'checks/audit/escape-rate-audit.ts',
+    'audit:authorship': 'checks/audit/authorship-audit.ts',
+    'audit:journal': 'checks/audit/journal-audit.ts',
+    'audit:deliverables': 'checks/audit/deliverables-check.ts',
+    'audit:quality-loop': 'checks/audit/quality-loop-audit.ts',
+    'audit:tool-usage': 'checks/audit/tool-usage-audit.ts',
+    'audit:surface-matrix': 'checks/audit/surface-matrix-audit.ts',
+    'audit:refactor-drift': 'checks/audit/refactor-drift-audit.ts',
+  }
+  for (const [name, target] of Object.entries(expectedScripts)) {
+    const script = pkg.scripts?.[name]
+    assert.ok(typeof script === 'string' && script.includes(target), `package.json 缺脚本 ${name} → ${target}（实际 ${String(script)}）`)
+    assert.ok(commandsDoc.includes(`pnpm ${name}`), `docs/reference/commands.md 未登记 pnpm ${name}`)
+  }
+})
+
+test('BUG-1177：generative lane 默认执行热点变异体（仅显式关闭才跳过）', async () => {
+  const hm = await import('../../checks/lib/hotspot-mutants.ts') as { shouldRunHotspotMutants?: (env: Record<string, string | undefined>) => boolean }
+  assert.equal(typeof hm.shouldRunHotspotMutants, 'function', 'hotspot-mutants 必须导出纯判据 shouldRunHotspotMutants')
+  assert.equal(hm.shouldRunHotspotMutants!({}), true, '默认环境必须执行热点变异体')
+  assert.equal(hm.shouldRunHotspotMutants!({ MUTATION_FULL: '1' }), true)
+  assert.equal(hm.shouldRunHotspotMutants!({ MUTATION_FULL: '0' }), false, '显式 MUTATION_FULL=0 可临时跳过')
+  assert.equal(hm.shouldRunHotspotMutants!({ MUTATION_SKIP_HOTSPOT: '1' }), false)
+})
+
+test('BUG-1178：refactor-drift-audit --hashes 有未定位条目时默认非零退出，显式 --allow-unresolved 才放行', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'r8-drift-hashes-'))
+  try {
+    const reportPath = join(dir, 'vitest.json')
+    writeFileSync(reportPath, JSON.stringify({
+      testResults: [{ name: '/nonexistent/r8-drift.spec.ts', assertionResults: [{ fullName: 'zz > dynamic title', status: 'passed' }] }],
+    }), 'utf8')
+    const strict = runScript('checks/audit/refactor-drift-audit.ts', ['--hashes', reportPath])
+    assert.notEqual(strict.code, 0, `有未定位条目时默认必须非零退出：${strict.stdout} ${strict.stderr}`)
+    assert.match(strict.stderr, /未定位/)
+
+    const relaxed = runScript('checks/audit/refactor-drift-audit.ts', ['--hashes', reportPath, '--allow-unresolved'])
+    assert.equal(relaxed.code, 0, `--allow-unresolved 显式放行应 exit 0：${relaxed.stderr}`)
+    assert.ok(relaxed.stdout.includes('zz > dynamic title'))
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})

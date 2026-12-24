@@ -60,6 +60,7 @@ export interface StaticAuditBaselines {
   clientRawSlotRegisterAllowlist?: Record<string, number>
   clientTopLevelCollectionAllowlist?: Record<string, number>
   allowlistMeta?: Record<string, ExemptionGovernanceRecord>
+  unknownCastExemptionMeta?: Record<string, ExemptionGovernanceRecord>
 }
 
 export interface StaticAuditMetrics {
@@ -102,6 +103,7 @@ export interface StaticAuditOptions {
   pruneBaselines?: boolean
   failOnBaselineSurplus?: boolean
   checkAllowlistMeta?: boolean
+  unknownCastExemptionMeta?: Record<string, ExemptionGovernanceRecord>
   today?: string
 }
 
@@ -2434,6 +2436,10 @@ export function runStaticAudit(root: string, options: StaticAuditOptions = {}): 
     checkUnknownCastRatchet(root, violations, {
       baselinePath: options.unknownCastsBaselinePath ?? UNKNOWN_CASTS_BASELINE_REL,
       prune: options.pruneUnknownCasts === true,
+      unknownCastMeta: options.unknownCastExemptionMeta !== undefined
+        ? options.unknownCastExemptionMeta
+        : baselines?.unknownCastExemptionMeta,
+      today: options.today,
     })
   }
   if (options.checkRawCredentialsParse ?? fullRepoMode) {
@@ -2592,7 +2598,12 @@ function readUnknownCastBaseline(baselinePath: string): Record<string, Record<st
 function checkUnknownCastRatchet(
   root: string,
   violations: StaticAuditViolation[],
-  { baselinePath, prune = false }: { baselinePath: string; prune?: boolean },
+  { baselinePath, prune = false, unknownCastMeta, today }: {
+    baselinePath: string
+    prune?: boolean
+    unknownCastMeta?: Record<string, ExemptionGovernanceRecord> | undefined
+    today?: string | undefined
+  },
 ): void {
   const absBaseline = resolve(root, baselinePath)
   if (!existsSync(absBaseline)) {
@@ -2606,6 +2617,39 @@ function checkUnknownCastRatchet(
     return
   }
   const baseline = readUnknownCastBaseline(absBaseline)
+  // BUG-1175：no-unknown-casts 的逐文件指纹豁免与 allowlist 同属豁免——必须带未过期 reason/approver/expiresAt 并双向对齐。
+  if (unknownCastMeta !== undefined) {
+    const metaMap = unknownCastMeta
+    const baselineFiles = Object.keys(baseline).sort()
+    const metaKeys = Object.keys(metaMap).sort()
+    for (const file of baselineFiles) {
+      if (!Object.hasOwn(metaMap, file)) {
+        violations.push({
+          rule: 'R3:no-unknown-casts-meta',
+          file,
+          line: 1,
+          col: 1,
+          message: '缺少 unknownCastExemptionMeta 豁免记录（须在 checks/lib/static-audit-baselines.json 登记 reason/approver/expiresAt）',
+        })
+        continue
+      }
+      for (const msg of validateExemptionRecord(`no-unknown-casts ${file}`, metaMap[file], today)) {
+        violations.push({ rule: 'R3:no-unknown-casts-meta', file, line: 1, col: 1, message: msg })
+      }
+    }
+    for (const key of metaKeys) {
+      if (!Object.hasOwn(baseline, key)) {
+        violations.push({
+          rule: 'R3:no-unknown-casts-meta',
+          file: key,
+          line: 1,
+          col: 1,
+          message: '陈旧 unknownCastExemptionMeta 条目（基线中已无该文件，请删除或同步 --prune）',
+        })
+      }
+    }
+
+  }
   const casts = scanUnknownCasts(root)
   const current = countUnknownCasts(casts)
   const remaining = structuredClone(baseline)

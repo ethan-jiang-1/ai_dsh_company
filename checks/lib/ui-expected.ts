@@ -26,7 +26,7 @@ export interface UiGoldenCompareResult {
 export function normalizeText(text: unknown): string {
   return unknownText(text)
     .replace(/\u200b/g, '')
-    .replace(/\d{4}-\d{2}-\d{2} \d{2}:\d{2}(?: UTC|（世界时）)?/g, '<UTC>')
+    .replace(/\d{4}-\d{2}-\d{2} \d{2}:\d{2}(?: UTC|（世界时）)/g, '<UTC>')
     .replace(/\s+/g, ' ')
     .trim()
 }
@@ -59,7 +59,36 @@ export function compareGolden(
   return { catalogProblems, tabProblems }
 }
 
-/** 金样形状校验（门禁用）：schema/catalog/tabs 齐、每个页签都有非空文本。 */
+export const MIN_GOLDEN_TAB_TEXT_CHARS = 24
+
+/** 金样形状校验（门禁用）：schema/catalog/tabs 齐、每个页签文本非空且达最小真实长度。 */
+/** 快照/金样刷新开关封禁（RE-51 Gate 03）：package.json scripts 与 hooks / CI 工作流不得绑定自动刷新。 */
+export function refreshFlagProblems(entries: readonly { readonly rel: string; readonly text: string }[]): string[] {
+  const TOKEN_RE = /--refresh(?:-expected)?(?![\w-])|\bINSTA_UPDATE\b|\bUPDATE_EXPECT\b/
+  const problems: string[] = []
+  for (const entry of entries) {
+    if (entry.rel === 'package.json') {
+      try {
+        const pkg = JSON.parse(entry.text) as { scripts?: Record<string, unknown> }
+        for (const [name, val] of Object.entries(pkg.scripts ?? {})) {
+          if (typeof val === 'string' && TOKEN_RE.test(val)) {
+            problems.push(`package.json scripts.${name} 不得绑定快照刷新开关（${val}）`)
+          }
+        }
+      } catch {
+        problems.push('package.json 不可解析，refresh-lock 拒绝放行')
+      }
+      continue
+    }
+    const lines = entry.text.split('\n')
+    for (let i = 0; i < lines.length; i += 1) {
+      const line = lines[i] ?? ''
+      if (line.trim().startsWith('#')) continue
+      if (TOKEN_RE.test(line)) problems.push(`${entry.rel}:${String(i + 1)} 不得绑定快照刷新开关/自动更新环境变量`)
+    }
+  }
+  return problems
+}
 export function goldenProblems(golden: unknown, catalog: readonly string[]): string[] {
   const problems: string[] = []
   if (golden === null || typeof golden !== 'object' || Array.isArray(golden)) return ['金样不是对象']
@@ -67,9 +96,18 @@ export function goldenProblems(golden: unknown, catalog: readonly string[]): str
   if (rec.schema !== 1) problems.push(`schema 应为 1，实际 ${String(rec.schema)}`)
   if (rec.scene !== 'company-shell') problems.push(`scene 应为 company-shell，实际 ${String(rec.scene)}`)
   const tabs = rec.tabs ?? {}
+  const texts: string[] = []
   for (const title of catalog) {
     const text = normalizeText(tabs[title])
+    texts.push(text)
+    // BUG-1138：只查非空时把每页签改成 "x" 也全绿——补最小文本长度与跨页签不恒等同占位判据。
     if (text === '') problems.push(`页签「${title}」的金样文本为空`)
+    else if (text.length < MIN_GOLDEN_TAB_TEXT_CHARS) {
+      problems.push(`页签「${title}」的金样文本过短（${String(text.length)} < ${String(MIN_GOLDEN_TAB_TEXT_CHARS)} 字），疑似占位串而非真实页面投影`)
+    }
+  }
+  if (texts.length > 1 && texts.every(t => t !== '' && t === texts[0])) {
+    problems.push('全部页签金样文本完全相同，疑似被同一占位内容洗白')
   }
   const extra = Object.keys(tabs).filter(title => !catalog.includes(title))
   if (extra.length > 0) problems.push(`金样含注册面没有的页签：${extra.join('、')}`)

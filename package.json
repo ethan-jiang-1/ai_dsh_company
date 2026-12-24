@@ -49,7 +49,15 @@
     "test:spec": "vitest run",
     "test:e2e": "tsx checks/lanes/keyless-lane.ts --suffix e2e",
     "test:entry": "tsx checks/lanes/keyless-lane.ts --suffix entry",
-    "test:checks": "vitest run --config vitest.checks.config.ts"
+    "test:checks": "vitest run --config vitest.checks.config.ts",
+    "audit:escape": "tsx checks/audit/escape-rate-audit.ts",
+    "audit:authorship": "tsx checks/audit/authorship-audit.ts",
+    "audit:journal": "tsx checks/audit/journal-audit.ts",
+    "audit:deliverables": "tsx checks/audit/deliverables-check.ts",
+    "audit:quality-loop": "tsx checks/audit/quality-loop-audit.ts",
+    "audit:tool-usage": "tsx checks/audit/tool-usage-audit.ts",
+    "audit:surface-matrix": "tsx checks/audit/surface-matrix-audit.ts",
+    "audit:refactor-drift": "tsx checks/audit/refactor-drift-audit.ts"
   },
   "devDependencies": {
     "@deepseek-ai/cordis": "workspace:*",

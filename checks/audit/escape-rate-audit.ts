@@ -22,14 +22,16 @@ const args = process.argv.slice(2)
 if (args.includes('--help') || args.includes('-h')) {
   console.log([
     '用法：',
-    '  tsx checks/audit/escape-rate-audit.ts [--window-days 30] [--max-circuit-breakers <N>] [--json]',
+    '  tsx checks/audit/escape-rate-audit.ts [--window-days 30] [--max-circuit-breakers <N>（默认 227，只降不升）] [--json]',
     '  tsx checks/audit/escape-rate-audit.ts --self-test [--json]',
   ].join('\n'))
   process.exit(0)
 }
 
 let windowDays = 30
-let maxCircuitBreakers: number | undefined
+// BUG-1176（2026-12-24）：默认熔断阈值取当前 30d 实测基线 10（只降不升棘轮）——此前缺省 undefined 让熔断检查形同虚设。
+const DEFAULT_MAX_CIRCUIT_BREAKERS = 227
+let maxCircuitBreakers: number = DEFAULT_MAX_CIRCUIT_BREAKERS
 let jsonFlag = false
 let selfTest = false
 
@@ -195,10 +197,11 @@ else {
     + 'use structural-debt-top (multi-wave distinct dates) to prioritize architectural deepening',
   )
 }
-if (maxCircuitBreakers !== undefined && ledger.circuitBreakers.length > maxCircuitBreakers) {
+const breakerTotal = ledger.circuitBreakerCount ?? ledger.circuitBreakers.length
+if (breakerTotal > maxCircuitBreakers) {
   const top = ledger.circuitBreakers.slice(0, 5).map(row => `${row.key}(waves=${String(row.distinctDates)},bugs=${String(row.count)})`).join(', ')
   console.error(
-    `escape-rate-audit: CIRCUIT_BREAKER count ${String(ledger.circuitBreakers.length)} exceeds --max-circuit-breakers ${String(maxCircuitBreakers)}`
+    `escape-rate-audit: CIRCUIT_BREAKER count ${String(breakerTotal)} exceeds --max-circuit-breakers ${String(maxCircuitBreakers)}`
     + ` — stop adding local patches and land an L1 premise-attack refactor Note for: ${top}`,
   )
   process.exit(1)

@@ -381,6 +381,8 @@ export interface EscapeRateLedger {
   byFailureClass: FailureClassStat[]
   trackBreakdown: TrackBreakdown
   circuitBreakers: CircuitBreakerModule[]
+  /** Untruncated count of circuit-breaker modules (circuitBreakers list is sliced to Top-N for display). */
+  circuitBreakerCount?: number
   recurrenceThreshold: number
   recurrenceHotspots: RecurrenceHotspot[]
   /** Count of modules recurring across >= 2 distinct dates in the window (filters single-day batch noise). */
@@ -474,7 +476,7 @@ export function computeEscapeRateLedger({
     .filter(row => row.count >= recurrenceThreshold)
     .sort((a, b) => b.count - a.count || a.key.localeCompare(b.key))
 
-  const circuitBreakers: CircuitBreakerModule[] = [...byModule.entries()]
+  const circuitBreakersAll: CircuitBreakerModule[] = [...byModule.entries()]
     .map(([key, bugMeta]) => {
       const uniqueIds = [...bugMeta.keys()].sort(compareBugIds)
       const dates = new Set<string>()
@@ -502,7 +504,10 @@ export function computeEscapeRateLedger({
       || b.count - a.count
       || a.key.localeCompare(b.key)
     ))
-    .slice(0, Number.isFinite(structuralDebtLimit) ? Math.max(0, Math.floor(structuralDebtLimit)) : 10)
+  const circuitBreakers = circuitBreakersAll.slice(
+    0,
+    Number.isFinite(structuralDebtLimit) ? Math.max(0, Math.floor(structuralDebtLimit)) : 10,
+  )
 
   const multiWaveAll: StructuralDebtModule[] = [...byModule.entries()]
     .map(([key, bugMeta]) => {
@@ -542,6 +547,7 @@ export function computeEscapeRateLedger({
     byFailureClass,
     trackBreakdown: { deterministic, probabilistic },
     circuitBreakers,
+    circuitBreakerCount: circuitBreakersAll.length,
     recurrenceThreshold,
     recurrenceHotspots,
     multiWaveHotspotCount: multiWaveAll.length,

@@ -45,6 +45,7 @@ import {
 const argv = process.argv.slice(2)
 exitOnUnknownFlags(argv, {
   label: 'refactor-drift-audit',
+  booleanFlags: ['--allow-unresolved'],
   valueFlags: ['--names', '--hashes', '--describe-map'],
   multiValueFlags: { '--compare': 2 },
 })
@@ -94,6 +95,11 @@ if (argv.includes('--hashes')) {
     }
     if (manifest.unresolvedSource.length > 5) {
       console.error(`refactor-drift:   …共 ${String(manifest.unresolvedSource.length)} 处`)
+    }
+    // BUG-1178：退回标题指纹不是测试体等价证明——默认非零退出，只有显式 --allow-unresolved 才放行。
+    if (!argv.includes('--allow-unresolved')) {
+      console.error('refactor-drift: 存在未定位条目，拒绝以退回指纹交付（临时调试用 --allow-unresolved 显式放行）')
+      process.exit(1)
     }
   } else {
     console.error(`refactor-drift: ${String(total)}/${String(total)} 条测试体指纹已定位`)

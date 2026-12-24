@@ -1,7 +1,16 @@
 /**
- * Zero-disk-write in-memory hotspot mutant definitions consumed optionally by `vitest.config.ts`
- * when `HOTSPOT_MUTANT_ID` is set via `MUTATION_FULL=1 tsx checks/lanes/generative.e2e.ts`.
+ * Zero-disk-write in-memory hotspot mutant definitions consumed by `vitest.config.ts`
+ * when `HOTSPOT_MUTANT_ID` is set; `generative.e2e.ts` runs them by default (`shouldRunHotspotMutants`).
+ * 负例留证 2026-12-24（BUG-1177）：`shouldRunHotspotMutants({})` 若改为 false →
+ *   BUG-1177 守卫用例立即红；恢复默认 true → 绿。
  */
+/** BUG-1177：默认开启热点变异；只有显式 `MUTATION_FULL=0` 或 `MUTATION_SKIP_HOTSPOT=1` 才跳过。 */
+export function shouldRunHotspotMutants(
+  env: Readonly<{ MUTATION_FULL?: string | undefined; MUTATION_SKIP_HOTSPOT?: string | undefined }> = process.env,
+): boolean {
+  return env.MUTATION_FULL !== '0' && env.MUTATION_SKIP_HOTSPOT !== '1'
+}
+
 export interface HotspotMutantSpec {
   readonly id: string
   readonly description: string

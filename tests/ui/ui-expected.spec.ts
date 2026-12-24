@@ -42,3 +42,23 @@ describe('UI 金样：归一化、构造与比较', () => {
     expect(diff.actual).toContain('AAA-XBB')
   })
 })
+
+describe('BUG-1138 UI golden content invariants', () => {
+  // 负例留证 2026-12-24：把金样各页签文本改成占位短串 "x" → BUG-1138 修复前 goldenProblems 返回 [] 假绿，修复后必报错。
+  it('BUG-1138：占位短串或全同文本金样必须被 goldenProblems 拒绝', () => {
+    const catalog = ['作战室', '档案室']
+    const gutted = { schema: 1, scene: 'company-shell', catalog, tabs: { 作战室: 'x', 档案室: 'x' } }
+    expect(goldenProblems(gutted, catalog).length).toBeGreaterThan(0)
+
+    const realShape = {
+      schema: 1,
+      scene: 'company-shell',
+      catalog,
+      tabs: {
+        作战室: '公司作战室 '.repeat(8) + '任务与边界摘要信息充足展示',
+        档案室: '交付物档案目录 '.repeat(4) + '成品清单与状态索引',
+      },
+    }
+    expect(goldenProblems(realShape, catalog)).toEqual([])
+  })
+})

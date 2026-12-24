@@ -90,9 +90,11 @@ jobs:
           mkdir -p runtime/reports/test
           rm -f runtime/reports/test/checks-vitest.json
           checks_status=0
+          flake_status=0
           pnpm exec vitest run --config vitest.checks.config.ts --reporter=default --reporter=json --outputFile.json=runtime/reports/test/checks-vitest.json || checks_status=$?
-          pnpm exec tsx checks/audit/flake-audit.ts --summarize runtime/reports/test/checks-vitest.json --top 5 --summary-file "$GITHUB_STEP_SUMMARY" || true
+          pnpm exec tsx checks/audit/flake-audit.ts --summarize runtime/reports/test/checks-vitest.json --top 5 --summary-file "$GITHUB_STEP_SUMMARY" || flake_status=$?
           if [ "$checks_status" -ne 0 ]; then exit "$checks_status"; fi
+          if [ "$flake_status" -ne 0 ]; then exit "$flake_status"; fi
           rm -f runtime/reports/test/checks-vitest.json
           npx vitest run tests/repo/docs tests/repo/budget/bug-coverage.spec.ts tests/repo/budget/test-census.spec.ts tests/repo/release/setup-invocation.spec.ts tests/repo/release/uninstall-parity.spec.ts tests/repo/structure/runtime-layout.spec.ts tests/repo/structure/prune-policy.spec.ts tests/tools/agent-note-edges.spec.ts tests/tools/agent-note-tree.spec.ts tests/tools/backlog-liveness.spec.ts tests/tools/bug-coverage-fixed-bugs.spec.ts tests/tools/note-archive.spec.ts tests/tools/notes-audit.spec.ts
       - name: Initialize dev company bundle
@@ -140,9 +142,11 @@ jobs:
           mkdir -p runtime/reports/test
           rm -f runtime/reports/test/checks-vitest.json
           checks_status=0
+          flake_status=0
           pnpm exec vitest run --config vitest.checks.config.ts --reporter=default --reporter=json --outputFile.json=runtime/reports/test/checks-vitest.json || checks_status=$?
-          pnpm exec tsx checks/audit/flake-audit.ts --summarize runtime/reports/test/checks-vitest.json --top 5 --summary-file "$GITHUB_STEP_SUMMARY" || true
+          pnpm exec tsx checks/audit/flake-audit.ts --summarize runtime/reports/test/checks-vitest.json --top 5 --summary-file "$GITHUB_STEP_SUMMARY" || flake_status=$?
           if [ "$checks_status" -ne 0 ]; then exit "$checks_status"; fi
+          if [ "$flake_status" -ne 0 ]; then exit "$flake_status"; fi
           rm -f runtime/reports/test/checks-vitest.json
           pnpm typecheck
           pnpm lint
@@ -155,7 +159,7 @@ jobs:
         run: |
           ./node_modules/.pnpm/node_modules/.bin/playwright install chromium
           pnpm exec tsx tools/dev/build-client.ts
-          bash -c 'set -o pipefail && source tools/dev/env.sh && pnpm exec tsx tools/dev/company.ts --install-only && pnpm exec tsx checks/lanes/preset.entry.ts && pnpm exec tsx checks/lanes/client-load.entry.ts && pnpm exec tsx checks/lanes/ui-scene.entry.ts --isolated --audit-layout --slash-check && pnpm exec tsx checks/lanes/ui-scene.entry.ts --isolated --seeded && pnpm exec tsx checks/lanes/ui-scene.entry.ts --isolated --seeded --audit-layout --lang en'
+          bash -c 'set -o pipefail && source tools/dev/env.sh && pnpm exec tsx tools/dev/company.ts --install-only && pnpm exec tsx checks/lanes/preset.entry.ts && pnpm exec tsx checks/lanes/client-load.entry.ts && pnpm exec tsx checks/lanes/ui-scene.entry.ts --isolated --expected --audit-layout --slash-check && pnpm exec tsx checks/lanes/ui-scene.entry.ts --isolated --seeded && pnpm exec tsx checks/lanes/ui-scene.entry.ts --isolated --seeded --audit-layout --lang en'
       - name: Export tarball and verify a clean-profile install (fourth bottom line)
         if: steps.surface.outputs.docs_only != 'true' && steps.surface.outputs.run_mount == 'true'
         run: |

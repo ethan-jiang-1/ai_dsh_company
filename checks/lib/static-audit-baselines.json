@@ -430,5 +430,422 @@
       "expiresAt": "2027-06-30",
       "approver": "maintainer"
     }
+  },
+  "unknownCastExemptionMeta": {
+    "packages/company-pack/src/client/contract/attention-history.ts": {
+      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
+      "approver": "maintainer",
+      "expiresAt": "2027-06-30"
+    },
+    "packages/company-pack/src/client/index.ts": {
+      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
+      "approver": "maintainer",
+      "expiresAt": "2027-06-30"
+    },
+    "packages/company-pack/src/client/startup/StrategyButton.tsx": {
+      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
+      "approver": "maintainer",
+      "expiresAt": "2027-06-30"
+    },
+    "packages/company-pack/src/client/tabs/company-tabs.tsx": {
+      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
+      "approver": "maintainer",
+      "expiresAt": "2027-06-30"
+    },
+    "packages/company-pack/src/client/ux/ambient-chrome.tsx": {
+      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
+      "approver": "maintainer",
+      "expiresAt": "2027-06-30"
+    },
+    "packages/company-pack/src/client/ux/company-hq.tsx": {
+      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
+      "approver": "maintainer",
+      "expiresAt": "2027-06-30"
+    },
+    "packages/company-pack/src/client/ux/company-resources.tsx": {
+      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
+      "approver": "maintainer",
+      "expiresAt": "2027-06-30"
+    },
+    "packages/company-pack/src/client/ux/company-turn-tail.tsx": {
+      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
+      "approver": "maintainer",
+      "expiresAt": "2027-06-30"
+    },
+    "packages/company-pack/src/client/ux/contextual-actions.tsx": {
+      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
+      "approver": "maintainer",
+      "expiresAt": "2027-06-30"
+    },
+    "packages/company-pack/src/client/ux/session-chrome.tsx": {
+      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
+      "approver": "maintainer",
+      "expiresAt": "2027-06-30"
+    },
+    "packages/company-pack/src/client/ux/signoff-card.tsx": {
+      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
+      "approver": "maintainer",
+      "expiresAt": "2027-06-30"
+    },
+    "packages/company-pack/src/client/wiring/attention-observers.ts": {
+      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
+      "approver": "maintainer",
+      "expiresAt": "2027-06-30"
+    },
+    "packages/company-pack/src/client/wiring/error-ring.ts": {
+      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
+      "approver": "maintainer",
+      "expiresAt": "2027-06-30"
+    },
+    "packages/company-pack/src/host/commands/localized-command.ts": {
+      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
+      "approver": "maintainer",
+      "expiresAt": "2027-06-30"
+    },
+    "packages/company-pack/src/host/cultivation/cultivation-context-read.ts": {
+      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
+      "approver": "maintainer",
+      "expiresAt": "2027-06-30"
+    },
+    "packages/company-pack/src/host/cultivation/cultivation.ts": {
+      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
+      "approver": "maintainer",
+      "expiresAt": "2027-06-30"
+    },
+    "packages/company-pack/src/host/delegation/delegation-terminal.ts": {
+      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
+      "approver": "maintainer",
+      "expiresAt": "2027-06-30"
+    },
+    "packages/company-pack/src/host/delegation/subagent-retry.ts": {
+      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
+      "approver": "maintainer",
+      "expiresAt": "2027-06-30"
+    },
+    "packages/company-pack/src/host/delegation/workflow-runs.ts": {
+      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
+      "approver": "maintainer",
+      "expiresAt": "2027-06-30"
+    },
+    "packages/company-pack/src/host/language/company-language.ts": {
+      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
+      "approver": "maintainer",
+      "expiresAt": "2027-06-30"
+    },
+    "packages/company-pack/src/host/ledger/catalog-state.ts": {
+      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
+      "approver": "maintainer",
+      "expiresAt": "2027-06-30"
+    },
+    "packages/company-pack/src/host/ledger/presented-domain.ts": {
+      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
+      "approver": "maintainer",
+      "expiresAt": "2027-06-30"
+    },
+    "packages/company-pack/src/host/ledger/presented-ledger.ts": {
+      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
+      "approver": "maintainer",
+      "expiresAt": "2027-06-30"
+    },
+    "packages/company-pack/src/host/logging/host-observability.ts": {
+      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
+      "approver": "maintainer",
+      "expiresAt": "2027-06-30"
+    },
+    "packages/company-pack/src/host/prompt/contracts.ts": {
+      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
+      "approver": "maintainer",
+      "expiresAt": "2027-06-30"
+    },
+    "packages/company-pack/src/host/prompt/handbook.ts": {
+      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
+      "approver": "maintainer",
+      "expiresAt": "2027-06-30"
+    },
+    "packages/company-pack/src/host/run-bundle/lease.ts": {
+      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
+      "approver": "maintainer",
+      "expiresAt": "2027-06-30"
+    },
+    "packages/company-pack/src/host/run-bundle/runtime-guard.ts": {
+      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
+      "approver": "maintainer",
+      "expiresAt": "2027-06-30"
+    },
+    "packages/company-pack/src/host/startup/preset-health.ts": {
+      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
+      "approver": "maintainer",
+      "expiresAt": "2027-06-30"
+    },
+    "packages/company-pack/src/host/startup/startup-watch.ts": {
+      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
+      "approver": "maintainer",
+      "expiresAt": "2027-06-30"
+    },
+    "packages/company-pack/src/lib/cultivation/cultivation-record.ts": {
+      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
+      "approver": "maintainer",
+      "expiresAt": "2027-06-30"
+    },
+    "packages/company-pack/src/lib/docs/prd-check.ts": {
+      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
+      "approver": "maintainer",
+      "expiresAt": "2027-06-30"
+    },
+    "packages/company-pack/src/lib/presence/attention.ts": {
+      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
+      "approver": "maintainer",
+      "expiresAt": "2027-06-30"
+    },
+    "packages/company-pack/src/lib/presence/tool-card.ts": {
+      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
+      "approver": "maintainer",
+      "expiresAt": "2027-06-30"
+    },
+    "tests/client/company-client-composition.spec.ts": {
+      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
+      "approver": "maintainer",
+      "expiresAt": "2027-06-30"
+    },
+    "tests/client/company-client-lifecycle-and-surface.spec.ts": {
+      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
+      "approver": "maintainer",
+      "expiresAt": "2027-06-30"
+    },
+    "tests/client/contract/attention-history.spec.ts": {
+      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
+      "approver": "maintainer",
+      "expiresAt": "2027-06-30"
+    },
+    "tests/client/contract/company-stream.spec.ts": {
+      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
+      "approver": "maintainer",
+      "expiresAt": "2027-06-30"
+    },
+    "tests/client/contract/workspace-text.spec.ts": {
+      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
+      "approver": "maintainer",
+      "expiresAt": "2027-06-30"
+    },
+    "tests/client/cultivation/cultivation-actions.spec.ts": {
+      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
+      "approver": "maintainer",
+      "expiresAt": "2027-06-30"
+    },
+    "tests/client/cultivation/cultivation-compose-context.spec.ts": {
+      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
+      "approver": "maintainer",
+      "expiresAt": "2027-06-30"
+    },
+    "tests/client/startup/startup-handlers.spec.ts": {
+      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
+      "approver": "maintainer",
+      "expiresAt": "2027-06-30"
+    },
+    "tests/client/tabs/company-panels.spec.ts": {
+      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
+      "approver": "maintainer",
+      "expiresAt": "2027-06-30"
+    },
+    "tests/client/tabs/panel-frame.spec.ts": {
+      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
+      "approver": "maintainer",
+      "expiresAt": "2027-06-30"
+    },
+    "tests/client/ui/delegation-card.spec.ts": {
+      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
+      "approver": "maintainer",
+      "expiresAt": "2027-06-30"
+    },
+    "tests/client/ui/team-tool-card.spec.ts": {
+      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
+      "approver": "maintainer",
+      "expiresAt": "2027-06-30"
+    },
+    "tests/client/ux/command-views.spec.ts": {
+      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
+      "approver": "maintainer",
+      "expiresAt": "2027-06-30"
+    },
+    "tests/client/ux/company-guide.spec.ts": {
+      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
+      "approver": "maintainer",
+      "expiresAt": "2027-06-30"
+    },
+    "tests/client/ux/company-hq.spec.ts": {
+      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
+      "approver": "maintainer",
+      "expiresAt": "2027-06-30"
+    },
+    "tests/client/ux/company-hub-tabs.spec.ts": {
+      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
+      "approver": "maintainer",
+      "expiresAt": "2027-06-30"
+    },
+    "tests/client/ux/company-resources.spec.ts": {
+      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
+      "approver": "maintainer",
+      "expiresAt": "2027-06-30"
+    },
+    "tests/client/ux/company-turn-tail.spec.ts": {
+      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
+      "approver": "maintainer",
+      "expiresAt": "2027-06-30"
+    },
+    "tests/client/ux/company-user-text.spec.ts": {
+      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
+      "approver": "maintainer",
+      "expiresAt": "2027-06-30"
+    },
+    "tests/client/ux/contextual-actions.spec.ts": {
+      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
+      "approver": "maintainer",
+      "expiresAt": "2027-06-30"
+    },
+    "tests/client/ux/session-chrome.spec.ts": {
+      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
+      "approver": "maintainer",
+      "expiresAt": "2027-06-30"
+    },
+    "tests/client/ux/signoff-card.spec.ts": {
+      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
+      "approver": "maintainer",
+      "expiresAt": "2027-06-30"
+    },
+    "tests/client/wiring/attention-source.spec.ts": {
+      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
+      "approver": "maintainer",
+      "expiresAt": "2027-06-30"
+    },
+    "tests/client/wiring/error-ring.spec.ts": {
+      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
+      "approver": "maintainer",
+      "expiresAt": "2027-06-30"
+    },
+    "tests/contract/delegation-depth-truth-table.spec.ts": {
+      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
+      "approver": "maintainer",
+      "expiresAt": "2027-06-30"
+    },
+    "tests/contract/session-persistence-terminal.spec.ts": {
+      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
+      "approver": "maintainer",
+      "expiresAt": "2027-06-30"
+    },
+    "tests/contract/workflow-result-budget.spec.ts": {
+      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
+      "approver": "maintainer",
+      "expiresAt": "2027-06-30"
+    },
+    "tests/host/delegation/compliance-guards.spec.ts": {
+      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
+      "approver": "maintainer",
+      "expiresAt": "2027-06-30"
+    },
+    "tests/host/delegation/subagent-retry.spec.ts": {
+      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
+      "approver": "maintainer",
+      "expiresAt": "2027-06-30"
+    },
+    "tests/host/delegation/workflow-runs.spec.ts": {
+      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
+      "approver": "maintainer",
+      "expiresAt": "2027-06-30"
+    },
+    "tests/host/index/host-loader-and-testkit.spec.ts": {
+      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
+      "approver": "maintainer",
+      "expiresAt": "2027-06-30"
+    },
+    "tests/host/index/host-loader-composition.spec.ts": {
+      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
+      "approver": "maintainer",
+      "expiresAt": "2027-06-30"
+    },
+    "tests/host/language/company-language.spec.ts": {
+      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
+      "approver": "maintainer",
+      "expiresAt": "2027-06-30"
+    },
+    "tests/host/ledger/catalog-wiring.spec.ts": {
+      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
+      "approver": "maintainer",
+      "expiresAt": "2027-06-30"
+    },
+    "tests/host/logging/host-observability-real-persistence.spec.ts": {
+      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
+      "approver": "maintainer",
+      "expiresAt": "2027-06-30"
+    },
+    "tests/host/logging/host-observability.spec.ts": {
+      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
+      "approver": "maintainer",
+      "expiresAt": "2027-06-30"
+    },
+    "tests/host/run-bundle/for-each-agent.spec.ts": {
+      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
+      "approver": "maintainer",
+      "expiresAt": "2027-06-30"
+    },
+    "tests/host/workspace/workspace-doors.spec.ts": {
+      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
+      "approver": "maintainer",
+      "expiresAt": "2027-06-30"
+    },
+    "tests/lib/cultivation/cultivation.spec.ts": {
+      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
+      "approver": "maintainer",
+      "expiresAt": "2027-06-30"
+    },
+    "tests/lib/presence/presence-board.spec.ts": {
+      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
+      "approver": "maintainer",
+      "expiresAt": "2027-06-30"
+    },
+    "tests/presets/delegation-capabilities.spec.ts": {
+      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
+      "approver": "maintainer",
+      "expiresAt": "2027-06-30"
+    },
+    "tests/presets/delegation-composition.spec.ts": {
+      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
+      "approver": "maintainer",
+      "expiresAt": "2027-06-30"
+    },
+    "tests/presets/delegation-model.spec.ts": {
+      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
+      "approver": "maintainer",
+      "expiresAt": "2027-06-30"
+    },
+    "tests/presets/delegation-retry.spec.ts": {
+      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
+      "approver": "maintainer",
+      "expiresAt": "2027-06-30"
+    },
+    "tests/session/feedback-trace.spec.ts": {
+      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
+      "approver": "maintainer",
+      "expiresAt": "2027-06-30"
+    },
+    "tests/support/company-slot-runtime.ts": {
+      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
+      "approver": "maintainer",
+      "expiresAt": "2027-06-30"
+    },
+    "tests/support/cordis-agent-harness.ts": {
+      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
+      "approver": "maintainer",
+      "expiresAt": "2027-06-30"
+    },
+    "tests/tools/behavior-eval-cases.spec.ts": {
+      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
+      "approver": "maintainer",
+      "expiresAt": "2027-06-30"
+    },
+    "tests/tools/deliverables-audit.spec.ts": {
+      "reason": "存量 unknown-cast 指纹基线豁免，随重构逐条消除，到期强制复审",
+      "approver": "maintainer",
+      "expiresAt": "2027-06-30"
+    }
   }
 }

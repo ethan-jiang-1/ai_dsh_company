@@ -1962,3 +1962,48 @@ describe('2026-12-24：R4 静默吞错破壁收口、逐文件棘轮、尖括号
     expect(good.violations.filter(v => v.rule === 'R5:allowlist-metadata')).toEqual([])
   })
 })
+
+describe('BUG-1175 unknown-cast baseline exemption metadata governance', () => {
+  // 负例留证 2026-12-24：unknown-casts 基线条目缺 reason/approver/expiresAt 或元数据过期时门禁不报红 → BUG-1175 修复前红，修复后绿。
+  it('BUG-1175：no-unknown-casts 基线每个文件都必须有未过期的 unknownCastExemptionMeta', () => {
+    const tmpDir = mkdtempSync(join(tmpdir(), 'r8-cast-meta-'))
+    try {
+      const relBase = 'checks/lib/no-unknown-casts-baseline.json'
+      const absBase = join(tmpDir, relBase)
+      mkdirSync(dirname(absBase), { recursive: true })
+      const targetRel = 'packages/company-pack/src/index.ts'
+      writeFileSync(absBase, JSON.stringify({
+        [targetRel]: { ['a'.repeat(64)]: 1 },
+      }), 'utf8')
+      void relBase
+      const fpRun = (unknownCastExemptionMeta: Record<string, { reason: string; approver: string; expiresAt: string }>) =>
+        runStaticAudit(ROOT, {
+          programs: [],
+          checkUnknownCasts: true,
+          unknownCastsBaselinePath: absBase,
+          unknownCastExemptionMeta,
+          today: '2026-12-24',
+        })
+      const validMeta = { [targetRel]: { reason: '存量指纹豁免待清理', approver: 'maintainer', expiresAt: '2027-06-30' } }
+      expect(fpRun(validMeta).violations.filter(v => v.rule === 'R3:no-unknown-casts-meta')).toEqual([])
+      // 缺元数据
+      expect(fpRun({}).violations.some(v => v.rule === 'R3:no-unknown-casts-meta')).toBe(true)
+      // 过期元数据
+      const expired = { [targetRel]: { reason: '存量指纹豁免待清理', approver: 'maintainer', expiresAt: '2026-01-01' } }
+      expect(fpRun(expired).violations.some(v => v.rule === 'R3:no-unknown-casts-meta' && v.message.includes('过期'))).toBe(true)
+      // 缺 approver / 短 reason
+      const badApprover = { [targetRel]: { reason: '存量指纹豁免待清理', approver: '', expiresAt: '2027-06-30' } }
+      expect(fpRun(badApprover).violations.some(v => v.rule === 'R3:no-unknown-casts-meta')).toBe(true)
+      // 实仓 static-audit-baselines.json 的 unknownCastExemptionMeta 覆盖全部基线条目且未过期
+      const realMeta = JSON.parse(readFileSync(join(ROOT, 'checks/lib/static-audit-baselines.json'), 'utf8')) as {
+        unknownCastExemptionMeta: Record<string, { reason: string; approver: string; expiresAt: string }>
+      }
+      const realBase = JSON.parse(readFileSync(join(ROOT, 'checks/lib/no-unknown-casts-baseline.json'), 'utf8')) as Record<string, unknown>
+      expect(Object.keys(realMeta.unknownCastExemptionMeta ?? {}).sort()).toEqual(Object.keys(realBase).sort())
+      const realRun = runStaticAudit(ROOT, { programs: [], checkUnknownCasts: true, today: '2026-12-24' })
+      expect(realRun.violations.filter(v => v.rule === 'R3:no-unknown-casts-meta')).toEqual([])
+    } finally {
+      rmSync(tmpDir, { recursive: true, force: true })
+    }
+  })
+})

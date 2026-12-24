@@ -391,9 +391,25 @@ export const SURFACE_RULES: SurfaceRule[] = [
     why: '源码侧 shipped shape（README.shipped 链接/pnpm、presets/cordis/content dev 限定、patch 目标）由 checks/gates/shipped-links.ts 在 verify/run-gates 下检查；真实 tarball 由 release:shape 判',
   },
   {
+    // BUG-1137（2026-12-24）：评测语料 / 金标、回放夹具与 UI 金样是契约数据，不再归 docs-only 快速路径。
+    globs: ['snapshots/corpora/**'],
+    coveredBy: ['test:spec', 'verify'],
+    why: '评测语料与金标答案改动 → 消费该语料的 keyless 契约 spec（corpus/校准校验）+ verify',
+  },
+  {
+    globs: ['snapshots/replay/**', 'snapshots/visual/**'],
+    coveredBy: ['test:spec', 'verify'],
+    why: '回放夹具与 UI 金样改动 → 回放逻辑与 UI 金样契约 spec + verify（真浏览器 --expected 由 CI 跑）',
+  },
+  {
+    globs: ['snapshots/**'],
+    coveredBy: ['verify'],
+    why: '快照 README、探针回执与历史归档证据归 verify 结构门（corpora/replay/visual 契约面由上方规则另触发 test:spec）',
+  },
+  {
     // 退役前缀（2026-11-30 启动配置并入 tools/）：这条 glob 留着只为分类**删除旧路径**的改动面，
     // 否则删旧目录里的 README 这类无配对重命名的删除会落「未分类」被 pre-push fail-closed 拦住。
-    globs: ['docs/**', 'notes/**', '_backlog/**', 'AGENTS.md', 'README.md', 'tests/README.md', 'packages/company-pack/README.md', 'packages/company-pack/AGENTS.md', '.agents/**', 'tools/dev/overlays/**', 'run/**', 'snapshots/**', 'CHANGELOG.md', 'runtime/README.md', 'packages/company-pack/src/README.md'],
+    globs: ['docs/**', 'notes/**', '_backlog/**', 'AGENTS.md', 'README.md', 'tests/README.md', 'packages/company-pack/README.md', 'packages/company-pack/AGENTS.md', '.agents/**', 'tools/dev/overlays/**', 'run/**', 'snapshots/README.md', 'CHANGELOG.md', 'runtime/README.md', 'packages/company-pack/src/README.md'],
     coveredBy: ['verify'],
     why: '文档/指针/技能/运行配置/快照 = 结构门禁 verify 的射程（docs-only 快速路径不跑 tsc/vitest）',
   },
@@ -691,6 +707,22 @@ export function planPrePush(paths: readonly string[]): PrePushPlan {
     if (path === '.oxlintrc.json' || path === '.jscpd.json') {
       stepSet.add('lint')
       stepSet.add('dup')
+      continue
+    }
+    if (path.startsWith('snapshots/') && path !== 'snapshots/README.md') {
+      if (path.startsWith('snapshots/corpora/company-behavior-cases/')) {
+        stepSet.add('test:spec')
+        targetedSpecs.add('tests/tools/behavior-eval-corpus.spec.ts')
+      } else if (path.startsWith('snapshots/corpora/')) {
+        stepSet.add('test:spec')
+        targetedSpecs.add('tests/tools/verifier-calibration.spec.ts')
+      } else if (path.startsWith('snapshots/replay/')) {
+        stepSet.add('test:spec')
+        targetedSpecs.add('tests/session/replay-logic.spec.ts')
+      } else if (path.startsWith('snapshots/visual/')) {
+        stepSet.add('test:spec')
+        targetedSpecs.add('tests/ui/ui-expected.spec.ts')
+      }
       continue
     }
     if (path.startsWith('.github/')) {
