@@ -80,7 +80,7 @@ describe('R8-F10 BUG-1143 unregistered runtime prune gates', () => {
     expect(markdownReferencesPath('见：runtime/backups（已脱敏）', 'runtime/backups')).toBe(true)
     expect(markdownReferencesPath('(./runtime/foo)', 'runtime/foo')).toBe(true)
     expect(markdownReferencesPath('**runtime/foo**', 'runtime/foo')).toBe(true)
-    expect(markdownReferencesPath('... runtime/foo.', 'runtime/foo')).toBe(true)
+    expect(markdownReferencesPath('... runtime/foo。', 'runtime/foo')).toBe(true)
     // 未登记项：新近文件在年龄门槛内不删（days 取正值）
     const recent = entry('runtime/backups', 1, { days: UNREGISTERED_RUNTIME_MIN_DAYS, tier: 'unregistered' })
     expect(selectPrunable([recent], { now, days: 7 }).drop).toEqual([])
