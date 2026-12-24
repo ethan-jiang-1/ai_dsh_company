@@ -6,9 +6,13 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.ts'
 import {
+  cacheGlobToRegExp,
+  collectVendorBuildArtifactTargets,
   collectVendorPackageDirs,
+  findUncoveredVendorCacheTargets,
   findVendorArtifactIssues,
   formatVendorArtifactIssues,
+  isGeneratedVendorArtifactPath,
 } from '../../tools/lib/release/vendor-artifacts.ts'
 
 function writeJson(filePath: string, data: unknown): void {
@@ -151,6 +155,94 @@ describe('vendor 全工作区产物预检（Issue 1）', () => {
       }
     } finally {
       rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('collectVendorBuildArtifactTargets 与 cacheGlobToRegExp 闭环核对 CI 定深缓存路径', () => {
+    expect(isGeneratedVendorArtifactPath('vendor/im/core/lib/index.js')).toBe(true)
+    expect(isGeneratedVendorArtifactPath('./packages/computer-use/cua-animations/native/bin/darwin-arm64/x')).toBe(true)
+    expect(isGeneratedVendorArtifactPath('tsconfig.host.tsbuildinfo')).toBe(true)
+    expect(isGeneratedVendorArtifactPath('.dsh-build/client-build-environment.json')).toBe(true)
+    expect(isGeneratedVendorArtifactPath('packages/api/gateway/package.json')).toBe(false)
+
+    expect(cacheGlobToRegExp('')).toBeNull()
+    expect(cacheGlobToRegExp('# comment')).toBeNull()
+    expect(cacheGlobToRegExp('!vendor/dsh/vendor/im')).toBeNull()
+    expect(cacheGlobToRegExp('vendor/dsh/**/lib')).toBeNull()
+    expect(cacheGlobToRegExp('other/dir/lib')).toBeNull()
+    expect(cacheGlobToRegExp('vendor/dsh/')).toBeNull()
+    expect(cacheGlobToRegExp('vendor/*/*/lib', '')?.test('vendor/im/core/lib/types/index.d.ts')).toBe(true)
+
+    expect(collectVendorBuildArtifactTargets(join(ROOT, 'vendor/__missing_dsh__'))).toEqual([])
+    expect(findUncoveredVendorCacheTargets([], ['vendor/dsh/lib'])).toEqual(['<empty-targets:fail-closed>'])
+    expect(findUncoveredVendorCacheTargets(['vendor/im/core/lib/index.js'], ['# only comment'])).toEqual([
+      'vendor/im/core/lib/index.js',
+    ])
+
+    const dir = mkdtempSync(join(tmpdir(), 'vendor-cache-closure-'))
+    try {
+      writeJson(join(dir, 'package.json'), { name: 'vendor-root', private: true })
+      writeJson(join(dir, 'vendor/im/core/package.json'), {
+        name: '@deepseek-ai/im-core',
+        main: './lib/index.js',
+        types: './lib/types/index.d.ts',
+        exports: { '.': './lib/index.js', './package.json': './package.json' },
+      })
+      writeJson(join(dir, 'packages/util/flock/package.json'), {
+        name: '@deepseek-ai/flock',
+        exports: { '.': './lib/index.js' },
+      })
+      writeJson(join(dir, 'native/system/packages/darwin-arm64/package.json'), {
+        name: '@native/darwin-arm64',
+        os: ['darwin'],
+        cpu: ['arm64'],
+      })
+      writeJson(join(dir, 'native/system/packages/darwin-arm64/prebuilds.json'), {
+        binaries: [{ path: './bin/system.node' }],
+      })
+      writeJson(join(dir, 'native/system/packages/fallback/package.json'), {
+        name: '@native/fallback',
+        os: ['darwin'],
+        cpu: ['arm64'],
+      })
+      writeJson(join(dir, 'native/system/packages/fallback/prebuilds.json'), { ok: true })
+      mkdirSync(join(dir, 'apps/broken'), { recursive: true })
+      writeFileSync(join(dir, 'apps/broken/package.json'), '{bad', 'utf8')
+
+      const targets = collectVendorBuildArtifactTargets(dir, { platform: 'darwin', arch: 'arm64' })
+      expect(targets).toEqual([
+        'native/system/packages/darwin-arm64/bin/system.node',
+        'native/system/packages/fallback/bin/addon.node',
+        'packages/util/flock/lib/index.js',
+        'vendor/im/core/lib/index.js',
+        'vendor/im/core/lib/types/index.d.ts',
+      ])
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+
+    const vendorDir = join(ROOT, 'vendor/dsh')
+    if (existsSync(join(vendorDir, 'apps/web/dist/index.html'))) {
+      const realTargets = collectVendorBuildArtifactTargets(vendorDir, { platform: 'darwin', arch: 'arm64' })
+      expect(realTargets.length).toBeGreaterThan(1000)
+      const v2Lines = [
+        'vendor/dsh/lib',
+        'vendor/dsh/vendor/*/lib',
+        'vendor/dsh/packages/*/*/lib',
+        'vendor/dsh/apps/*/lib',
+        'vendor/dsh/*.tsbuildinfo',
+        'vendor/dsh/apps/web/dist',
+        'vendor/dsh/.dsh-build',
+        'vendor/dsh/native/system/packages/*/lib',
+        'vendor/dsh/native/system/packages/*/bin',
+      ]
+      const v3Lines = [
+        ...v2Lines,
+        'vendor/dsh/vendor/*/*/lib',
+        'vendor/dsh/packages/*/*/native/bin',
+      ]
+      expect(findUncoveredVendorCacheTargets(realTargets, v2Lines)).toContain('vendor/im/core/lib/index.js')
+      expect(findUncoveredVendorCacheTargets(realTargets, v3Lines)).toEqual([])
     }
   })
 })

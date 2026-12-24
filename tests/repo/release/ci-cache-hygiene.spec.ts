@@ -4,6 +4,10 @@ import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layout.ts'
+import {
+  collectVendorBuildArtifactTargets,
+  findUncoveredVendorCacheTargets,
+} from '../../../tools/lib/release/vendor-artifacts.ts'
 
 const requireFromVendor = createRequire(join(ROOT, 'vendor/dsh/package.json'))
 const yaml = requireFromVendor('js-yaml') as { load: (text: string) => unknown }
@@ -16,7 +20,10 @@ interface WorkflowStep {
     readonly key?: string
     readonly path?: string
     readonly 'restore-keys'?: string
+    readonly 'if-no-files-found'?: string
+    readonly 'retention-days'?: number
   }
+  readonly if?: string
   readonly run?: string
 }
 
@@ -50,7 +57,7 @@ describe('CI vendor cache 卫生与双源 docs-only 契约（Issue 1）', () => 
         const pathText = step.with?.path ?? ''
         expect(pathText, `${file}:${job}:${step.id ?? ''} 含 "**" 会触发 ENAMETOOLONG`).not.toContain('**')
         expect(pathText, `${file}:${job}:${step.id ?? ''} path 不应为空`).toContain('vendor/dsh/packages/*/*/lib')
-        expect(key, `${file}:${job} key 须用 v2 与 node24/vendor-pin/setup/lockfile`).toContain('-v2-')
+        expect(key, `${file}:${job} key 须用 v3 与 node24/vendor-pin/setup/lockfile`).toContain('-v3-')
         expect(key).toContain('node24')
         expect(key).toContain('steps.vendor-pin.outputs.sha')
         expect(key).toContain("hashFiles('tools/dev/setup.ts', 'vendor/dsh/pnpm-lock.yaml')")
@@ -59,21 +66,73 @@ describe('CI vendor cache 卫生与双源 docs-only 契约（Issue 1）', () => 
     }
   })
 
-  it('fresh-clone.yml setup-macos 保持无缓存纯冷基准；install-channel 用 vendor-types-v2', () => {
+  it('fresh-clone.yml setup-macos 保持无缓存纯冷基准；install-channel 用 vendor-types-v3', () => {
     const fresh = loadWorkflow('fresh-clone.yml')
     const setupMacosSteps = fresh.jobs?.['setup-macos']?.steps ?? []
     expect(setupMacosSteps.some(s => s.uses?.startsWith('actions/cache@'))).toBe(false)
 
     const channelCaches = (fresh.jobs?.['install-channel']?.steps ?? []).filter(s => s.uses?.startsWith('actions/cache@'))
     expect(channelCaches).toHaveLength(1)
-    expect(channelCaches[0]?.with?.key).toContain('vendor-types-v2-')
+    expect(channelCaches[0]?.with?.key).toContain('vendor-types-v3-')
   })
 
-  it('ci.yml 与 drift-eval.yml 复用 vendor-full-v2 + setup --check 预检回退', () => {
+  it('ci.yml 与 drift-eval.yml 复用 vendor-full-v3 + setup --check 非静默预检回退', () => {
     for (const file of ['ci.yml', 'drift-eval.yml']) {
       const text = readFileSync(join(ROOT, '.github/workflows', file), 'utf8')
-      expect(text, `${file} 缺 vendor-full-v2`).toContain('vendor-full-v2-')
+      expect(text, `${file} 缺 vendor-full-v3`).toContain('vendor-full-v3-')
       expect(text, `${file} 缺 cache precheck setup.ts --check`).toContain('tools/dev/setup.ts --check')
+      expect(text, `${file} 回退缺 ::warning:: 告警`).toContain('::warning::')
+      expect(text, `${file} 回退缺 GITHUB_STEP_SUMMARY`).toContain('GITHUB_STEP_SUMMARY')
+    }
+    const freshText = readFileSync(join(ROOT, '.github/workflows/fresh-clone.yml'), 'utf8')
+    expect(freshText).toContain('::warning::')
+    expect(freshText).toContain('GITHUB_STEP_SUMMARY')
+  })
+
+  it('workflow cache 定深路径闭环覆盖 vendor-artifacts 全量构建目标（负控：删二级 IM 目录即红）', () => {
+    const targets = collectVendorBuildArtifactTargets(join(ROOT, 'vendor/dsh'), {
+      platform: 'darwin',
+      arch: 'arm64',
+    })
+    expect(targets.length, 'vendor/dsh 构建目标集合不应为空（防空集假绿）').toBeGreaterThan(1000)
+
+    for (const file of ['ci.yml', 'drift-eval.yml']) {
+      const caches = collectCacheSteps(loadWorkflow(file))
+      const fullCache = caches.find(entry => entry.step.with?.key?.includes('vendor-full-v3-'))
+      expect(fullCache, `${file} 缺 vendor-full-v3 cache`).toBeDefined()
+      const lines = (fullCache?.step.with?.path ?? '').split('\n').map(line => line.trim()).filter(Boolean)
+      expect(lines, `${file} 缺 native/bin 定深路径`).toContain('vendor/dsh/packages/*/*/native/bin')
+      expect(findUncoveredVendorCacheTargets(targets, lines), `${file} 缓存路径漏网`).toEqual([])
+
+      // 负控：去掉二级 IM 路径后必须立即检出缺失（如 vendor/im/core/lib/index.js）
+      const brokenLines = lines.filter(line => line !== 'vendor/dsh/vendor/*/*/lib')
+      expect(findUncoveredVendorCacheTargets(targets, brokenLines)).toContain('vendor/im/core/lib/index.js')
+    }
+
+    const dtsTargets = targets.filter(target => target.endsWith('.d.ts'))
+    expect(dtsTargets.length, '应存在 .d.ts 声明目标').toBeGreaterThan(200)
+    const freshCaches = collectCacheSteps(loadWorkflow('fresh-clone.yml'))
+    const typesCache = freshCaches.find(entry => entry.step.with?.key?.includes('vendor-types-v3-'))
+    expect(typesCache, 'fresh-clone.yml 缺 vendor-types-v3 cache').toBeDefined()
+    const typeLines = (typesCache?.step.with?.path ?? '').split('\n').map(line => line.trim()).filter(Boolean)
+    expect(findUncoveredVendorCacheTargets(dtsTargets, typeLines), 'vendor-types-v3 缓存漏网 .d.ts').toEqual([])
+  })
+
+  it('全部 4 条 workflow 均配 if: failure() 的 upload-artifact@v4 现场留档', () => {
+    for (const file of ['ci.yml', 'fresh-clone.yml', 'drift-eval.yml', 'docker-smoke.yml']) {
+      const doc = loadWorkflow(file)
+      const jobs = Object.entries(doc.jobs ?? {})
+      expect(jobs.length, `${file} 至少应有一个 job`).toBeGreaterThan(0)
+      for (const [jobName, def] of jobs) {
+        if (file === 'fresh-clone.yml' && jobName === 'install-verify') continue
+        const upload = (def.steps ?? []).find(
+          step => typeof step.uses === 'string' && step.uses.startsWith('actions/upload-artifact@v4'),
+        )
+        expect(upload, `${file}:${jobName} 缺 actions/upload-artifact@v4 失败现场上传`).toBeDefined()
+        expect(upload?.if, `${file}:${jobName} 必须为 if: failure()`).toBe('failure()')
+        expect(upload?.with?.['if-no-files-found']).toBe('ignore')
+        expect(upload?.with?.['retention-days']).toBe(7)
+      }
     }
   })
 

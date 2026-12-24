@@ -75,8 +75,18 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Verify S4 Docker build, container Web UI, and Caddyfile
         run: |
+          set -o pipefail
+          mkdir -p runtime/reports
           if [ "${{ github.event_name }}" = "schedule" ] || [ "${{ inputs.no_cache }}" = "true" ]; then
-            pnpm exec tsx tools/deploy/verify-docker.ts --no-cache
+            pnpm exec tsx tools/deploy/verify-docker.ts --no-cache 2>&1 | tee runtime/reports/docker-smoke.log
           else
-            pnpm exec tsx tools/deploy/verify-docker.ts
+            pnpm exec tsx tools/deploy/verify-docker.ts 2>&1 | tee runtime/reports/docker-smoke.log
           fi
+      - name: Upload failure diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: docker-smoke-failure-${{ github.run_id }}-${{ github.run_attempt }}
+          if-no-files-found: ignore
+          retention-days: 7
+          path: runtime/reports

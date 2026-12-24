@@ -96,11 +96,13 @@ jobs:
         if: steps.surface.outputs.docs_only != 'true'
         uses: actions/cache@v4
         with:
-          key: vendor-full-v2-${{ runner.os }}-${{ runner.arch }}-node24-${{ steps.vendor-pin.outputs.sha }}-${{ hashFiles('tools/dev/setup.ts', 'vendor/dsh/pnpm-lock.yaml') }}
+          key: vendor-full-v3-${{ runner.os }}-${{ runner.arch }}-node24-${{ steps.vendor-pin.outputs.sha }}-${{ hashFiles('tools/dev/setup.ts', 'vendor/dsh/pnpm-lock.yaml') }}
           path: |
             vendor/dsh/lib
             vendor/dsh/vendor/*/lib
+            vendor/dsh/vendor/*/*/lib
             vendor/dsh/packages/*/*/lib
+            vendor/dsh/packages/*/*/native/bin
             vendor/dsh/apps/*/lib
             vendor/dsh/*.tsbuildinfo
             vendor/dsh/apps/web/dist
@@ -113,7 +115,13 @@ jobs:
           NODE_OPTIONS: --max-old-space-size=6144
         run: |
           if [ "${{ steps.vendor-full-cache.outputs.cache-hit }}" = "true" ]; then
-            pnpm exec tsx tools/dev/setup.ts --step pack && pnpm exec tsx tools/dev/setup.ts --check || { pnpm exec tsx tools/dev/setup.ts --skip-install && pnpm exec tsx tools/dev/setup.ts --check; }
+            if pnpm exec tsx tools/dev/setup.ts --step pack && pnpm exec tsx tools/dev/setup.ts --check; then
+              echo "vendor-full-v3 cache precheck: PASS" >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "::warning::vendor-full-v3 cache hit failed setup.ts --check; falling back to full vendor rebuild"
+              echo "vendor-full-v3 cache precheck: FALLBACK (full rebuild)" >> "$GITHUB_STEP_SUMMARY"
+              pnpm exec tsx tools/dev/setup.ts --skip-install && pnpm exec tsx tools/dev/setup.ts --check
+            fi
           else
             pnpm exec tsx tools/dev/setup.ts --skip-install && pnpm exec tsx tools/dev/setup.ts --check
           fi
@@ -144,3 +152,15 @@ jobs:
           pnpm exec tsx tools/release/export-dist.ts
           git checkout -- _dist/安装手册.md
           pnpm exec tsx checks/lanes/company-entry.entry.ts
+      - name: Upload failure diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-macos-failure-${{ github.run_id }}-${{ github.run_attempt }}
+          if-no-files-found: ignore
+          retention-days: 7
+          path: |
+            runtime/harness-home/diagnosis
+            runtime/reports
+            runtime/cache/coverage-ratchet
+            runtime/web-logs

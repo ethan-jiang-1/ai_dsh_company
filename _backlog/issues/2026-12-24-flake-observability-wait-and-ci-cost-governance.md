@@ -79,7 +79,7 @@ opened: 2026-12-24
 
 | 片 | 状态 | 范围 | 证据 |
 |---|---|---|---|
-| S1 CI 缓存与现场上传 | 待推进 | `vendor-full-v3` 定深修复 + 闭环守卫 + 非静默回退 + 4 工作流 `if: failure()` artifact | — |
+| S1 CI 缓存与现场上传 | 已完成（待远端 v3 二次命中实测） | `vendor-full-v3` 定深修复 + 闭环守卫 + 非静默回退 + 4 工作流 `if: failure()` artifact | 干净检出离线仿真 `DSH_SETUP_ROOT` `setup.ts --check`：**30 缺失 (exit=1) → 0 缺失 (exit=0, 473 包 / 3188 项产物)**；负控删二级 IM 路径即红（命中 `vendor/dsh/vendor/im/*/lib` 漏网目标 `core` 的 `index.js`）；`verify --no-cache`、`typecheck`、`lint`、`dup`、7 份 spec 40/40 全绿（远端 v3 冷存已随 S1 commit 推送，S2 推后再取二次命中读数） |
 | S2 观测仪表与 `--repeat` | 待推进 | `checks/lib/<flake-report>.ts` + `checks/audit/<flake-audit>.ts` + CI/棘轮接线 + `retry: 0` 守卫 + 环境卫生 | — |
 | S3 活体 flake 与等待簇 | 待推进 | `hub-duty`/`hub-docs` 止血 + 同簇 Host 轮询 + 脆弱 Client/子进程/`company-entry` 退出静默 | — |
 | S4 预算复测与 CI 收账 | 待推进 | 3× 暖机 `pnpm test`/`test:checks` 中位数 + `VITEST_FULL_FALLBACK_*` + `fresh-clone` 双跑与拆 job 裁决 | — |
@@ -116,10 +116,13 @@ opened: 2026-12-24
 
 ## 落地证据
 
-（待用户授权后按 S1–S5 实施并回填实跑结果。）
+（S1 已落地并实跑通过；S2–S5 按序推进回填。）
 
-- 计划改动系统面：`.github/workflows/{ci,fresh-clone,drift-eval,docker-smoke}.yml`、[vendor-artifacts.ts](../../tools/lib/release/vendor-artifacts.ts)、[ci-cache-hygiene.spec.ts](../../tests/repo/release/ci-cache-hygiene.spec.ts)、`checks/lib/<flake-report>.ts`、`checks/audit/<flake-audit>.ts`、[coverage-ratchet.ts](../../checks/audit/coverage-ratchet.ts)、[skip-budget.spec.ts](../../tests/repo/budget/skip-budget.spec.ts)、S3 热点测试与 [company-entry.entry.ts](../../checks/lanes/company-entry.entry.ts)、[testing.md](../../docs/testing.md)、[runtime.md](../../docs/contracts/runtime.md)、[commands.md](../../docs/reference/commands.md)、[checks/README.md](../../checks/README.md)、[INDEX.generated.md](../../checks/INDEX.generated.md)。
-- 验收命令集：`pnpm verify --no-cache && pnpm typecheck && pnpm lint && pnpm dup && pnpm test && pnpm test:checks`（授权落地时逐片追加实跑回执）。
+- **S1 已改系统面**：`.github/workflows/{ci,fresh-clone,drift-eval,docker-smoke}.yml`、[vendor-artifacts.ts](../../tools/lib/release/vendor-artifacts.ts)（新增 `isGeneratedVendorArtifactPath` / `collectVendorBuildArtifactTargets` / `cacheGlobToRegExp` / `findUncoveredVendorCacheTargets`）、[vendor-artifacts.spec.ts](../../tests/tools/vendor-artifacts.spec.ts)、[ci-cache-hygiene.spec.ts](../../tests/repo/release/ci-cache-hygiene.spec.ts)。
+- **S1 实跑证据**：
+  - 干净检出离线仿真（symlink 全量 tracked `vendor/dsh` + 按 `v2`/`v3` 规则挂载产物）：`v2` `exit=1`（`setup: 缺 30 项 vendor 工作区产物（已扫 473 包）`，首项 `adapter-lark`/`adapter-qq`/`adapter-telegram`/`core`）→ `v3` `exit=0`（`setup: 产物齐全（vendor 全工作区 473 包 / 3188 项产物 + CLI / web / pack）`）；
+  - `pnpm verify --no-cache`（`ALL PASS`，58 门）、`pnpm typecheck`、`pnpm lint`（0 violations）、`pnpm dup`（0 clones）、`pnpm exec vitest run tests/tools/vendor-artifacts.spec.ts tests/repo/release/ci-cache-hygiene.spec.ts tests/tools/docker-verify.spec.ts tests/repo/structure/runtime-layout.spec.ts tests/repo/release/setup-invocation.spec.ts tests/repo/ci-en-lane-coverage.spec.ts tests/repo/structure/layering.spec.ts`（7 文件 40/40 PASS，3.22s）。
+- **其余待改系统面（S2–S5）**：`checks/lib/<flake-report>.ts`、`checks/audit/<flake-audit>.ts`、[coverage-ratchet.ts](../../checks/audit/coverage-ratchet.ts)、[skip-budget.spec.ts](../../tests/repo/budget/skip-budget.spec.ts)、S3 热点测试与 [company-entry.entry.ts](../../checks/lanes/company-entry.entry.ts)、[testing.md](../../docs/testing.md)、[runtime.md](../../docs/contracts/runtime.md)、[commands.md](../../docs/reference/commands.md)、[checks/README.md](../../checks/README.md)、[INDEX.generated.md](../../checks/INDEX.generated.md)。
 
 ## 关闭条件
 

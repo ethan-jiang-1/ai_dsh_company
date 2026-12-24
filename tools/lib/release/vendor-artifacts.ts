@@ -286,3 +286,91 @@ export function formatVendorArtifactIssues(report: VendorArtifactsReport, maxLin
   }
   return lines.join('\n')
 }
+
+const GENERATED_ARTIFACT_DIR_RE = /(?:^|\/)(?:lib|dist|bin)(?:\/|$)/
+const GENERATED_ROOT_META_RE = /^(?:[^/]+\.tsbuildinfo|\.dsh-build(?:\/|$))/
+
+/**
+ * 判断相对 `vendor/dsh` 根的导出目标是否为构建产物（排除 tracked 的 `package.json` / `cordis.patch.yml`）。
+ */
+export function isGeneratedVendorArtifactPath(relPath: string): boolean {
+  const norm = relPath.replaceAll('\\', '/').replace(/^\.\//, '')
+  return GENERATED_ARTIFACT_DIR_RE.test(norm) || GENERATED_ROOT_META_RE.test(norm)
+}
+
+/**
+ * 枚举当前平台 `vendor/dsh` 全部需要被 CI 产物缓存覆盖的构建目标（纯 `node:fs`，零 `child_process`）。
+ */
+export function collectVendorBuildArtifactTargets(
+  vendorDir: string,
+  filter: VendorPlatformFilter = {},
+): readonly string[] {
+  if (!existsSync(vendorDir) || !existsSync(join(vendorDir, 'package.json'))) return []
+  const platform = filter.platform ?? process.platform
+  const arch = filter.arch ?? process.arch
+  const collected = new Set<string>()
+  const addIfGenerated = (pkgDir: string, rawTarget: string): void => {
+    const clean = (rawTarget.split(/[?#]/)[0] ?? '').trim()
+    if (clean === '' || clean.includes('*') || clean.startsWith('node:')) return
+    const rel = relative(vendorDir, resolve(pkgDir, clean)).replaceAll('\\', '/')
+    if (isGeneratedVendorArtifactPath(rel)) collected.add(rel)
+  }
+
+  for (const pkgDir of collectVendorPackageDirs(vendorDir)) {
+    let pkg: RawPackageManifest
+    try {
+      pkg = JSON.parse(readFileSync(join(pkgDir, 'package.json'), 'utf8')) as RawPackageManifest
+    } catch {
+      continue
+    }
+    if (!matchesPlatformList(pkg.os, platform) || !matchesPlatformList(pkg.cpu, arch)) continue
+    for (const { target } of collectManifestTargets(pkg)) addIfGenerated(pkgDir, target)
+
+    const prebuildPath = join(pkgDir, 'prebuilds.json')
+    if (!existsSync(prebuildPath)) continue
+    try {
+      const raw = JSON.parse(readFileSync(prebuildPath, 'utf8')) as { readonly binaries?: unknown }
+      if (Array.isArray(raw.binaries)) {
+        for (const binary of raw.binaries) {
+          const binPath = (binary as { readonly path?: unknown } | null)?.path
+          if (typeof binPath === 'string' && binPath !== '') addIfGenerated(pkgDir, binPath)
+        }
+      } else {
+        collected.add(relative(vendorDir, join(pkgDir, 'bin', 'addon.node')).replaceAll('\\', '/'))
+      }
+    } catch {
+      /* broken prebuilds.json is surfaced by findVendorArtifactIssues */
+    }
+  }
+  return [...collected].sort()
+}
+
+/**
+ * 将单条定深 `actions/cache` `path` 行转换为匹配 `vendor/dsh` 相对路径的正则。
+ * 空行、注释、排除行与含 `**` 的递归 glob 返回 `null`。
+ */
+export function cacheGlobToRegExp(globLine: string, vendorPrefix = 'vendor/dsh/'): RegExp | null {
+  const trimmed = globLine.trim()
+  if (trimmed === '' || trimmed.startsWith('#') || trimmed.startsWith('!') || trimmed.includes('**')) return null
+  if (vendorPrefix !== '' && !trimmed.startsWith(vendorPrefix)) return null
+  const rel = (vendorPrefix === '' ? trimmed : trimmed.slice(vendorPrefix.length)).replace(/\/+$/, '')
+  if (rel === '') return null
+  const escaped = rel.replace(/[.+^${}()|[\]\\]/g, '\\$&').replaceAll('*', '[^/]+')
+  return new RegExp(`^${escaped}(?:/|$)`)
+}
+
+/**
+ * 核对 `actions/cache` 定深路径行是否覆盖全部 `vendor-artifacts` 构建目标（空目标 fail-closed）。
+ */
+export function findUncoveredVendorCacheTargets(
+  targets: readonly string[],
+  cachePathLines: readonly string[],
+  vendorPrefix = 'vendor/dsh/',
+): readonly string[] {
+  if (targets.length === 0) return ['<empty-targets:fail-closed>']
+  const regexes = cachePathLines
+    .map(line => cacheGlobToRegExp(line, vendorPrefix))
+    .filter((re): re is RegExp => re !== null)
+  if (regexes.length === 0) return [...targets]
+  return targets.filter(target => !regexes.some(re => re.test(target)))
+}

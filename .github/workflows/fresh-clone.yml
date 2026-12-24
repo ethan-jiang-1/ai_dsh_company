@@ -89,6 +89,18 @@ jobs:
         timeout-minutes: 25
       - run: pnpm exec tsx checks/audit/coverage-ratchet.ts
         timeout-minutes: 10
+      - name: Upload failure diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fresh-clone-setup-macos-failure-${{ github.run_id }}-${{ github.run_attempt }}
+          if-no-files-found: ignore
+          retention-days: 7
+          path: |
+            runtime/harness-home/diagnosis
+            runtime/reports
+            runtime/cache/coverage-ratchet
+            runtime/web-logs
 
   install-channel:
     runs-on: macos-latest
@@ -112,10 +124,11 @@ jobs:
       - id: vendor-types-cache
         uses: actions/cache@v4
         with:
-          key: vendor-types-v2-${{ runner.os }}-${{ runner.arch }}-node24-${{ steps.vendor-pin.outputs.sha }}-${{ hashFiles('tools/dev/setup.ts', 'vendor/dsh/pnpm-lock.yaml') }}
+          key: vendor-types-v3-${{ runner.os }}-${{ runner.arch }}-node24-${{ steps.vendor-pin.outputs.sha }}-${{ hashFiles('tools/dev/setup.ts', 'vendor/dsh/pnpm-lock.yaml') }}
           path: |
             vendor/dsh/lib
             vendor/dsh/vendor/*/lib
+            vendor/dsh/vendor/*/*/lib
             vendor/dsh/packages/*/*/lib
             vendor/dsh/apps/*/lib
             vendor/dsh/*.tsbuildinfo
@@ -125,7 +138,13 @@ jobs:
           NODE_OPTIONS: --max-old-space-size=6144
         run: |
           if [ "${{ steps.vendor-types-cache.outputs.cache-hit }}" = "true" ]; then
-            pnpm exec tsx tools/dev/setup.ts --check-types || { pnpm exec tsx tools/dev/setup.ts --types --skip-install && pnpm exec tsx tools/dev/setup.ts --check-types; }
+            if pnpm exec tsx tools/dev/setup.ts --check-types; then
+              echo "vendor-types-v3 cache precheck: PASS" >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "::warning::vendor-types-v3 cache hit failed setup.ts --check-types; falling back to vendor types rebuild"
+              echo "vendor-types-v3 cache precheck: FALLBACK (types rebuild)" >> "$GITHUB_STEP_SUMMARY"
+              pnpm exec tsx tools/dev/setup.ts --types --skip-install && pnpm exec tsx tools/dev/setup.ts --check-types
+            fi
           else
             pnpm exec tsx tools/dev/setup.ts --types --skip-install && pnpm exec tsx tools/dev/setup.ts --check-types
           fi
@@ -133,3 +152,13 @@ jobs:
       - run: npm install -g @deepseek-ai/dsh@0.3.0-rc.4
       - run: pnpm exec tsx tools/release/export-dist.ts
       - run: pnpm exec tsx checks/lanes/channel-matrix.entry.ts --channel global --browser auto
+      - name: Upload failure diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fresh-clone-install-channel-failure-${{ github.run_id }}-${{ github.run_attempt }}
+          if-no-files-found: ignore
+          retention-days: 7
+          path: |
+            runtime/harness-home/diagnosis
+            runtime/reports
