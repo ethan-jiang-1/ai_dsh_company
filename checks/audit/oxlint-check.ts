@@ -8,6 +8,7 @@ import { availableParallelism } from 'node:os'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.ts'
+import { WORKER_CEILINGS, lowerProcessPriority, resolveWorkerBudget } from '../../tools/lib/core/cpu-budget.ts'
 
 const OXLINT_BIN = join(ROOT, 'node_modules/oxlint/bin/oxlint')
 const STATIC_AUDIT_SCRIPT = join(ROOT, 'checks/audit/company-static-audit.ts')
@@ -25,8 +26,12 @@ export const LINT_TSCONFIGS = [
   'tsconfig.scripts.json',
 ]
 
-/** 计算与上游 run-oxlint / BUG-406 一致的并发线程上限。 */
-export function resolveOxlintThreads(env: NodeJS.ProcessEnv = process.env, cpus = availableParallelism()): number {
+/** 计算与上游 run-oxlint / cpu-budget 一致的并发线程上限（本地高负载自动退让）。 */
+export function resolveOxlintThreads(
+  env: NodeJS.ProcessEnv = process.env,
+  cpus = availableParallelism(),
+  load1?: number,
+): number {
   const raw = env.DSH_OXLINT_THREADS
   if (raw !== undefined && raw !== '') {
     const parsed = Number.parseInt(raw, 10)
@@ -35,8 +40,7 @@ export function resolveOxlintThreads(env: NodeJS.ProcessEnv = process.env, cpus 
     }
     return parsed
   }
-  const safeCpus = Number.isFinite(cpus) && cpus > 0 ? Math.floor(cpus) : 4
-  return Math.min(4, Math.max(2, Math.floor(safeCpus / 2)))
+  return resolveWorkerBudget({ max: WORKER_CEILINGS.oxlint, env, parallelism: cpus, load1 })
 }
 
 interface RunOxlintOptions {
@@ -126,6 +130,7 @@ async function main(): Promise<void> {
     (arg, idx) => arg !== '--with-static-audit' && (configIdx < 0 || (idx !== configIdx && idx !== configIdx + 1)),
   )
   const threads = resolveOxlintThreads()
+  lowerProcessPriority()
   if (withStaticAudit && !fixMode) {
     const env = { ...process.env, GOMAXPROCS: String(threads) }
     const oxlintArgs = [

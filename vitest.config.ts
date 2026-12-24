@@ -1,16 +1,15 @@
-import { cpus } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import tsconfigPaths from 'vite-tsconfig-paths'
 import { defineConfig, type Plugin } from 'vitest/config'
 import { standardDecoratorPlugin, vitestExecArgv } from './vendor/dsh/vitest.shared.ts'
 import { applyHotspotMutantTransform } from './checks/lib/hotspot-mutants.ts'
+import { lowerProcessPriority, vitestWorkerBudget } from './tools/lib/core/cpu-budget.ts'
 
-// 并发上限（BUG-406）：禁止默认按全核派生 OS 子进程打满本机 CPU 导致同机卡顿与超时假红。
-// 可通过 VITEST_MAX_WORKERS 或命令行 `--maxWorkers=N` 显式覆盖。
-const envMaxWorkers = Number(process.env.VITEST_MAX_WORKERS)
-const defaultMaxWorkers = Number.isInteger(envMaxWorkers) && envMaxWorkers > 0
-  ? envMaxWorkers
-  : Math.min(4, Math.max(2, Math.floor(cpus().length / 2)))
+// 并发上限与让路优先级（BUG-406 + cpu-budget）：禁止默认按全核派生 OS 子进程打满本机 CPU；
+// 本地非 CI 降到 nice 10（fork 自动继承，DSH_NO_NICE=1 可关），负载高时自动退让。
+// 可通过 VITEST_MAX_WORKERS / DSH_TEST_WORKERS 或命令行 `--maxWorkers=N` 显式覆盖。
+lowerProcessPriority()
+const defaultMaxWorkers = vitestWorkerBudget()
 
 // keyless 层（单元/集成）：`pnpm test`。
 // 源码面解析：经 tsconfig paths 把 @deepseek-ai/* 指到 vendor 的 src（DSH 纪律：

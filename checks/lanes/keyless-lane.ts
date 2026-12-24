@@ -15,6 +15,7 @@ import { dirname, join } from 'node:path'
 import { createArgReader } from '../../tools/drivers/cli-args.ts'
 import { runTsxAsset } from '../../tools/drivers/tsx-runner.ts'
 import { ASSETS, selectWeeklyAssets, suffixOf } from '../../tools/lib/core/asset-lanes.ts'
+import { lowerProcessPriority } from '../../tools/lib/core/cpu-budget.ts'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const { has, valueOf } = createArgReader(process.argv.slice(2))
@@ -37,6 +38,7 @@ if (listOnly) {
   for (const asset of selected) console.log(`${asset.kind}\t${asset.name}\t${asset.why ?? ''}`)
   process.exit(0)
 }
+lowerProcessPriority()
 
 const selectedNames = new Set(selected.map(asset => asset.name))
 const skipped = ASSETS.filter(asset => !selectedNames.has(asset.name)).map((asset) => {

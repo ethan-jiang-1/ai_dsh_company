@@ -1,12 +1,10 @@
-import { cpus } from 'node:os'
 import { defineConfig } from 'vitest/config'
 import { vitestExecArgv } from './vendor/dsh/vitest.shared.ts'
+import { lowerProcessPriority, vitestChecksWorkerBudget } from './tools/lib/core/cpu-budget.ts'
 
-// 与主 Vitest 配置一致受 BUG-406 并发上限约束，同时保留 <=3 并发进程跑门禁/CLI 子进程自测。
-const envMaxWorkers = Number(process.env.VITEST_MAX_WORKERS)
-const defaultMaxWorkers = Number.isInteger(envMaxWorkers) && envMaxWorkers > 0
-  ? envMaxWorkers
-  : Math.min(4, Math.max(2, Math.floor(cpus().length / 2)))
+// 门禁/CLI 自测内部会密集 spawn 子进程：默认上限 2（高负载退让到 1），本地降到 nice 10（DSH_NO_NICE=1 可关）。
+// 可通过 DSH_CHECKS_WORKERS / VITEST_MAX_WORKERS / DSH_TEST_WORKERS 或 `--maxWorkers=N` 覆盖。
+lowerProcessPriority()
 
 export default defineConfig({
   test: {
@@ -16,7 +14,7 @@ export default defineConfig({
     setupFiles: ['./tests/support/test-proxy-env.ts'],
     pool: 'forks',
     execArgv: vitestExecArgv,
-    maxWorkers: Math.min(3, defaultMaxWorkers),
+    maxWorkers: vitestChecksWorkerBudget(),
     testTimeout: 120_000,
   },
 })

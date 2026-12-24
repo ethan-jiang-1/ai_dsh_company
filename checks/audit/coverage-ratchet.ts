@@ -2,7 +2,8 @@
 // 状态：常驻
 // 何时跑：发布前 `pnpm release --verify`、每周 CI（`fresh-clone.yml`）与阶段收口手动 `pnpm coverage:ratchet`；
 //   不塞进 `.githooks/pre-push` 热路径（BUG-406：避免每次 push 重复全量 V8 插桩拖垮本机 CPU）。
-//   支持 `--maxWorkers <n>`（默认上限 clamp(cpus/2, 2..4)，也可经 `VITEST_MAX_WORKERS` 覆盖）。
+//   支持 `--maxWorkers <n>`（委托 `tools/lib/core/cpu-budget.ts`：本地上限 clamp(cores/2, 1..4) + 负载反压 + nice 10，
+//   也可经 `VITEST_MAX_WORKERS` / `DSH_TEST_WORKERS` 覆盖，或 `DSH_NO_NICE=1` 关优先级让路）。
 //   2026-12-24（BUG-1169）：本地 `runtime/cache` 下的 cache-meta / summary 均可被 agent 伪造，任何「复用上次摘要跳过测试」
 //   的路径都会让棘轮零测试假绿——已彻底移除复用旁路：每次运行都真实跑全量覆盖率；`--summary` / `--from-existing` 一律拒收（exit 2）。
 //
@@ -15,16 +16,21 @@
 // 判据纯逻辑 = checks/lib/coverage-baseline.ts（有 spec），本文件只做跑/读/写。
 import { spawnSync } from 'node:child_process'
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { cpus, tmpdir } from 'node:os'
+import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { dirname, join, resolve } from 'node:path'
 import { exitOnHelp, exitOnUnknownFlags } from '../../tools/drivers/cli-args.ts'
+import {
+  WORKER_CEILINGS,
+  formatWorkerBudget,
+  lowerProcessPriority,
+  resolveWorkerBudgetDetail,
+} from '../../tools/lib/core/cpu-budget.ts'
 import {
   compareCoverage,
   extractUncoveredLocations,
   indexCoverage,
   nextBaseline,
-  resolveCoverageWorkers,
   type CoverageBaseline,
   type CoverageRename,
 } from '../lib/coverage-baseline.ts'
@@ -90,7 +96,12 @@ const baseline: CoverageBaseline = existsSync(baselinePath)
 
 const summaryPath = defaultSummary
 
-const maxWorkers = resolveCoverageWorkers(cpus().length, valueOf('--maxWorkers') ?? process.env.VITEST_MAX_WORKERS)
+const budget = resolveWorkerBudgetDetail({
+  max: WORKER_CEILINGS.vitestSpec,
+  explicit: valueOf('--maxWorkers'),
+  envVars: ['VITEST_MAX_WORKERS', 'DSH_TEST_WORKERS'],
+})
+const maxWorkers = budget.workers
 
 // BUG-1170（2026-12-24）：`--bootstrap` 只允许首次建立空基线；已有非空基线时拒绝用它清空 violations 打 PASS。
 if (has('--bootstrap') && Object.keys(baseline.files ?? {}).length > 0) {
@@ -113,7 +124,8 @@ const failureReportPath = join(failureReportDir, 'coverage-ratchet-vitest.json')
 rmSync(failureReportPath, { force: true })
 const jsonTmpDir = mkdtempSync(join(tmpdir(), 'dsh-coverage-report-'))
 const jsonReportPath = join(jsonTmpDir, 'vitest-report.json')
-console.log(`coverage-ratchet: 运行全量覆盖率（maxWorkers=${String(maxWorkers)}）`)
+const priority = lowerProcessPriority()
+console.log(`coverage-ratchet: 运行全量覆盖率（${formatWorkerBudget(budget, priority)}；VITEST_MAX_WORKERS 覆盖）`)
 /**
  * 跑一次全量覆盖率。
  * @param workers - 并发 worker 数。

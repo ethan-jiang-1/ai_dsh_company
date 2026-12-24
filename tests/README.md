@@ -95,7 +95,7 @@ spec 清单 = 各区**目录本身**（DSH no-index 教义——清单随仓库�
    （R5a replay harness）。**重跑只在升 pin 或行为确实要改时做**；R3 的委派卡端到端（模型→工具→卡片）
    就留给 R5a 的 replay harness（试过的慢 e2e 已否决，原因见 [delegation.md §6](../docs/contracts/delegation.md)）。
 
-**回归层预算**：`pnpm test` 保持 keyless 纯进程内运行（真模型/真浏览器进 `checks/lanes/`，不进本树）；改动单个模块时按上表跑最窄 spec（秒级），全量回归覆盖含 whole-client 装配在内的全套 spec。禁止在 `it()` 内做阻塞性动态 `import()` 拖慢并发 transform；tests 阶段明显变大或出现超时先排查重型上下文重复引导与阻塞解析，拆层/复用意图而非盲目加超时。
+**回归层预算**：`pnpm test` 保持 keyless 纯进程内（真模型/浏览器进 `checks/lanes/`）；本地默认 `nice 10` 并按 `tools/lib/core/cpu-budget.ts` 限流退让（`VITEST_MAX_WORKERS` 覆盖 worker 数；`DSH_NO_NICE=1` 单独关闭降优先级）。改单模块跑最窄 spec，全量含 whole-client。禁在 `it()` 内动态 `import()` 阻塞 transform；超时先查重复引导，勿盲加超时。
 
 ## 新 spec 落点
 

@@ -1,25 +1,41 @@
 #!/usr/bin/env node
 // 状态：常驻
 // 何时跑：改 TS/TSX 源码、测试、维护脚本或 tsconfig*.json 后（`pnpm typecheck` 调用：先编包声明再并发验各独立工程）。
-// 用法：pnpm exec tsx tools/dev/typecheck.ts [-b <build-project>]... [-p <noEmit-tsconfig>]... [--serial]
+// 用法：pnpm exec tsx tools/dev/typecheck.ts [-b <build-project>]... [-p <noEmit-tsconfig>]... [--concurrency <n>] [--serial]
 import { spawn } from 'node:child_process'
 import { existsSync, realpathSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { lowerProcessPriority, runWithConcurrency, typecheckWorkerBudget } from '../lib/core/cpu-budget.ts'
 import { repositoryRoot as ROOT } from '../lib/core/repository-layout.ts'
 
 export interface TypecheckArgs {
   readonly help: boolean
   readonly serial: boolean
+  readonly concurrency: number | undefined
   readonly builds: readonly string[]
   readonly projects: readonly string[]
 }
 
-const USAGE = '用法：pnpm exec tsx tools/dev/typecheck.ts [-b <dir>]... [-p <tsconfig.json>]... [--serial]'
+const USAGE = '用法：pnpm exec tsx tools/dev/typecheck.ts [-b <dir>]... [-p <tsconfig.json>]... [--concurrency <n>] [--serial]'
+const POSITIVE_INT_RE = /^[1-9]\d*$/
+
+function parseConcurrency(raw: string | undefined): number {
+  const trimmed = raw?.trim() ?? ''
+  if (!POSITIVE_INT_RE.test(trimmed)) {
+    throw new Error(`--concurrency 需要正整数，收到 ${JSON.stringify(raw)}。${USAGE}`)
+  }
+  const parsed = Number(trimmed)
+  if (!Number.isSafeInteger(parsed) || parsed < 1) {
+    throw new Error(`--concurrency 需要正整数，收到 ${JSON.stringify(raw)}。${USAGE}`)
+  }
+  return parsed
+}
 
 export function parseTypecheckArgs(argv: readonly string[]): TypecheckArgs {
   let help = false
   let serial = false
+  let concurrency: number | undefined
   const builds: string[] = []
   const projects: string[] = []
   for (let i = 0; i < argv.length; i += 1) {
@@ -30,6 +46,15 @@ export function parseTypecheckArgs(argv: readonly string[]): TypecheckArgs {
     }
     if (arg === '--serial') {
       serial = true
+      continue
+    }
+    if (arg === '--concurrency') {
+      concurrency = parseConcurrency(argv[i + 1])
+      i += 1
+      continue
+    }
+    if (arg.startsWith('--concurrency=')) {
+      concurrency = parseConcurrency(arg.slice('--concurrency='.length))
       continue
     }
     if (arg === '-b' || arg === '--build') {
@@ -52,7 +77,7 @@ export function parseTypecheckArgs(argv: readonly string[]): TypecheckArgs {
     }
     throw new Error(`未知参数 ${arg}。${USAGE}`)
   }
-  return { help, serial, builds, projects }
+  return { help, serial, concurrency, builds, projects }
 }
 
 interface TscOutcome {
@@ -106,6 +131,8 @@ async function main(): Promise<void> {
     return
   }
 
+  lowerProcessPriority()
+
   // 先编受依赖包（如 packages/company-pack 的 .d.ts 声明），再并发检查各独立 --noEmit 工程。
   for (const dir of args.builds) {
     const res = await runTscAsync(tscBin, `-b ${dir}`, ['-b', dir], ROOT)
@@ -118,17 +145,14 @@ async function main(): Promise<void> {
 
   if (args.projects.length === 0) return
 
-  let outcomes: TscOutcome[]
-  if (args.serial) {
-    outcomes = []
-    for (const cfg of args.projects) {
-      outcomes.push(await runTscAsync(tscBin, cfg, ['-p', cfg], ROOT))
-    }
-  } else {
-    outcomes = await Promise.all(
-      args.projects.map(cfg => runTscAsync(tscBin, cfg, ['-p', cfg], ROOT)),
-    )
-  }
+  const concurrency = args.serial
+    ? 1
+    : typecheckWorkerBudget({ explicit: args.concurrency })
+  const outcomes = await runWithConcurrency(
+    args.projects,
+    concurrency,
+    cfg => runTscAsync(tscBin, cfg, ['-p', cfg], ROOT),
+  )
 
   let failedCode = 0
   for (const outcome of outcomes) {

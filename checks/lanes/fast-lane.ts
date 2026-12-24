@@ -10,6 +10,9 @@ import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 import { FAST, assetByName, suffixOf } from '../../tools/lib/core/asset-lanes.ts'
+import { lowerProcessPriority } from '../../tools/lib/core/cpu-budget.ts'
+
+lowerProcessPriority()
 
 const here = dirname(fileURLToPath(import.meta.url))
 // 成员唯一家 = tools/lib/core/asset-lanes.ts（本文件只读；`asset-lanes.spec` 盯住两边一致）。

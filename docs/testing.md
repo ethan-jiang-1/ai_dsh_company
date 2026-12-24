@@ -31,13 +31,11 @@
 | `probes/**/*-probe.ts` | 手动诊断证据，不进 `test:*`（fixture 入口只允许 `<域>/<fixture>/index.ts`） |
 | `checks/audit/*-(audit\|check\|eval\|ratchet).ts` | 只读判据/报告 |
 
-**纪律**：`generative.e2e` 这类 meta-lane 仍是 asset；`*-lane.ts` 只调度不自证。后缀由证据类型定，目录由 lane/被测面定，**名字不编码失败类或 owner**（依据 = [test-asset-naming](../notes/implemented/testing/2026-11-13-test-asset-naming.md)）。
+**纪律**：`generative.e2e` 这类 meta-lane 仍是 asset；`*-lane.ts` 只调度不自证。**名字不编码失败类或 owner**（[test-asset-naming](../notes/implemented/testing/2026-11-13-test-asset-naming.md)）。
 禁词：`golden`/`util`/`misc`/`helper`/`common`/`tmp`/`temp`/`new`/`old`/`copy`/`backup`；机械判据 = `naming-contract`，未登记 lane/失败类 = `asset-lanes.spec` 红。用例名用现在时行为命题、不写 "should"。
 ## 2. 改动面 → 最小证据（同 diff 交付）
 
-- **行级映射**唯一家 = [tests/README](../tests/README.md)（[归档说明](../notes/archived/process/2026-10-10-minimal-evidence-mapping-home.md)）：
-  - **同 diff 交付**：最小证据与改动同行，不欠账；
-  - 单测、smoke、rationale **不替代组装转录**——会话固化证据仅回放场景。
+- **行级映射**唯一家 = [tests/README](../tests/README.md)（[归档说明](../notes/archived/process/2026-10-10-minimal-evidence-mapping-home.md)）：最小证据与改动同 diff 同行不欠账；单测、smoke、rationale **不替代组装转录**（会话固化证据仅回放场景）。
 
 ## 3. 证据纪律（DSH 教义的本仓投影）
 
@@ -81,6 +79,7 @@
   [L4](../notes/implemented/testing/2026-12-23-l4-behavior-eval-decontamination-and-baseline.md) ·
   [Flake/CI](../notes/implemented/testing/2026-12-24-flake-observability-wait-and-ci-cost-governance.md) ·
   [盲校](../notes/implemented/testing/2026-12-24-blind-verifier-calibration-and-ratchet-hardening.md) ·
+  [CPU让路](../notes/implemented/process/2026-12-24-cpu-budget-and-nice-priority.md) ·
   [否决变异](../notes/rejected/testing/2026-12-21-prepush-diff-mutation-and-archive-revert-gate.md)。
 - **矩阵**：`host-world-matrix`/`company-panel-contract-generator`/`company-ui-journeys`、`escape-rate-audit`。
 - **覆盖**：`coverage:ratchet`；[failure-classes](../tests/failure-classes.md)；`tsconfig.*`/`lint`/`dup`；[§P3](./policy.md)。

@@ -63,6 +63,7 @@ describe('覆盖率基线判据（棘轮）', () => {
     const hole = compareCoverage({ 'src/a.ts': { statements: 90, branches: 80 }, 'src/zero.ts': { statements: 0, branches: 0 } }, baseline)
     expect(hole.violations.map(v => v.kind)).toContain('hole')
     expect(compareCoverage({ 'src/a.ts': { statements: 90, branches: 80 }, 'src/hole.ts': { statements: 12, branches: 0 } }, baseline).violations).toEqual([])
+    expect(compareCoverage({})).toEqual({ violations: [], notes: [] })
   })
 
   it('过期豁免：文件不存在 / 已到 50% / 缺字段 → 红（逼人删配对）', () => {
@@ -83,6 +84,7 @@ describe('覆盖率基线判据（棘轮）', () => {
     expect(next.generatedAt).toBe('2026-11-13')
     expect(next.files['src/a.ts']).toEqual({ statements: 90, branches: 95 }) // statements 不降，branches 升
     expect(next.exemptions.map(entry => entry.path)).toEqual(['src/hole.ts'])
+    expect(nextBaseline({}, undefined, '2026-11-13')).toEqual({ generatedAt: '2026-11-13', files: {}, exemptions: [] })
   })
 
   it('indexCoverage 去掉根前缀并跳过 total', () => {
@@ -185,12 +187,14 @@ describe('改名 / 删除：地板必须显式迁移或删除（BUG-203）', () 
 
 // 负例留证 2026-11-27：去掉 resolveCoverageWorkers 上限或去掉 canReuseCoverageCache 的 dirty 拒绝 ⇒ 并发打满与脏树误复用用例红（BUG-406）；修复后绿。
 describe('并发上限与同 HEAD 缓存复用判据', () => {
-  it('resolveCoverageWorkers 默认将并发收敛到 [2, 4]，显式正整数优先，非法值回退默认', () => {
+  it('resolveCoverageWorkers 默认将并发收敛到 [1, 4]，支持负载反压，显式正整数优先，非法值回退默认', () => {
     expect(resolveCoverageWorkers(10)).toBe(4)
     expect(resolveCoverageWorkers(16)).toBe(4)
     expect(resolveCoverageWorkers(6)).toBe(3)
-    expect(resolveCoverageWorkers(2)).toBe(2)
-    expect(resolveCoverageWorkers(0)).toBe(2)
+    expect(resolveCoverageWorkers(4)).toBe(2)
+    expect(resolveCoverageWorkers(2)).toBe(1)
+    expect(resolveCoverageWorkers(0)).toBe(1)
+    expect(resolveCoverageWorkers(10, undefined, {}, 20)).toBe(2)
     expect(resolveCoverageWorkers(10, 2)).toBe(2)
     expect(resolveCoverageWorkers(10, '3')).toBe(3)
     expect(resolveCoverageWorkers(10, '0')).toBe(4)

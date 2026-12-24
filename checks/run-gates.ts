@@ -22,6 +22,7 @@ import { existsSync, realpathSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join, resolve, sep } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { lowerProcessPriority } from '../tools/lib/core/cpu-budget.ts'
 import { runWithGateCache } from './lib/gate-run-cache.ts'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
@@ -377,6 +378,7 @@ async function main(): Promise<void> {
     for (const [id] of GATE_MODULES) console.log(id)
     return
   }
+  lowerProcessPriority()
 
   const failures: string[] = []
   const ok = (name: string): void => {

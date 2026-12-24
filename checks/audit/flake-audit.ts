@@ -15,6 +15,7 @@ import { fileURLToPath } from 'node:url'
 import { exitOnHelp } from '../../tools/drivers/cli-args.ts'
 import { runTsxAsset } from '../../tools/drivers/tsx-runner.ts'
 import { assetByName, suffixOf } from '../../tools/lib/core/asset-lanes.ts'
+import { lowerProcessPriority } from '../../tools/lib/core/cpu-budget.ts'
 import {
   evaluateVitestJsonReport,
   formatRepeatSummary,
@@ -182,6 +183,8 @@ if (parsed.summarizePath !== undefined) {
   if (!audit.ok) process.exit(1)
   process.exit(0)
 }
+
+lowerProcessPriority()
 
 if (parsed.lane !== undefined) {
   const asset = assetByName(parsed.lane)

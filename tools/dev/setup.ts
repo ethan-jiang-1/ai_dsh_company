@@ -13,6 +13,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { writeClientBuildFingerprint } from '../lib/core/client-bundle.ts'
+import { lowerProcessPriority } from '../lib/core/cpu-budget.ts'
 import { expectedSha } from '../lib/core/pin.ts'
 import { findVendorArtifactIssues, formatVendorArtifactIssues } from '../lib/release/vendor-artifacts.ts'
 
@@ -214,6 +215,7 @@ if (checkOnly) {
 } else if (checkTypesOnly) {
   checkTypes()
 } else if (stepOnly !== undefined) {
+  lowerProcessPriority()
   if (stepOnly === 'install') install()
   else if (stepOnly === 'types') types()
   else if (stepOnly === 'vendor-runtime') vendorRuntime()
@@ -221,6 +223,7 @@ if (checkOnly) {
   else if (stepOnly === 'web') webFrontend()
   else if (stepOnly === 'pack') packBuild()
 } else {
+  lowerProcessPriority()
   install()
   if (typesOnly) types()
   else build()

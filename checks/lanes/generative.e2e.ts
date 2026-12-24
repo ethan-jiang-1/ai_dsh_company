@@ -7,6 +7,9 @@ import { spawnSync } from 'node:child_process'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { HOTSPOT_MUTANTS } from '../lib/hotspot-mutants.ts'
+import { lowerProcessPriority } from '../../tools/lib/core/cpu-budget.ts'
+
+lowerProcessPriority()
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const vitest = join(root, 'node_modules/vitest/vitest.mjs')

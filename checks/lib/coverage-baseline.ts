@@ -17,6 +17,7 @@
  *
  * `--update` 只在没有红项时重写基线；基线只升不降（每个文件取 max(旧, 新)，改名键取旧地板）。
  */
+import { WORKER_CEILINGS, resolveWorkerBudget } from '../../tools/lib/core/cpu-budget.ts'
 
 export interface CoverageMetrics {
   statements: number
@@ -209,15 +210,23 @@ export function checkIncrementalCoverage(
 }
 
 /**
- * 计算 Vitest 覆盖率运行的安全并发上限（BUG-406）：
- * - 显式传入合法正整数（命令行 `--maxWorkers` 或环境变量 `VITEST_MAX_WORKERS`）时直接采用；
- * - 否则默认取 `clamp(floor(cpuCount / 2), 2, 4)`，避免全核打满导致同机卡顿与超时假红。
+ * 计算 Vitest 覆盖率运行的安全并发上限（BUG-406；委托 `tools/lib/core/cpu-budget.ts`）：
+ * - 显式传入合法正整数（命令行 `--maxWorkers` 或环境变量）时直接采用；
+ * - 否则默认取 `clamp(floor(cpuCount / 2), 1, 4)`，并在本地高负载时按负载反压退让。
  */
-export function resolveCoverageWorkers(cpuCount: number, explicit?: number | string): number {
-  const parsed = typeof explicit === 'number' ? explicit : Number(explicit)
-  if (Number.isInteger(parsed) && parsed > 0) return parsed
-  const safeCpus = Number.isFinite(cpuCount) && cpuCount > 0 ? Math.floor(cpuCount) : 4
-  return Math.min(4, Math.max(2, Math.floor(safeCpus / 2)))
+export function resolveCoverageWorkers(
+  cpuCount: number,
+  explicit?: number | string,
+  env: NodeJS.ProcessEnv = {},
+  load1 = 0,
+): number {
+  return resolveWorkerBudget({
+    max: WORKER_CEILINGS.vitestSpec,
+    parallelism: cpuCount,
+    explicit,
+    env,
+    load1,
+  })
 }
 
 /**

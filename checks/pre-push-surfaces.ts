@@ -33,6 +33,7 @@ import {
   type VitestRunPlan,
 } from '../tools/lib/core/asset-lanes.ts'
 import { classifyDockerImpact } from '../tools/lib/dev/docker-verify.ts'
+import { lowerProcessPriority } from '../tools/lib/core/cpu-budget.ts'
 import {
   checkIncrementalCoverage,
   indexCoverage,
@@ -350,6 +351,8 @@ if (dryRun) {
   process.exit(unseen.length > 0 ? 1 : 0)
 }
 
+lowerProcessPriority()
+
 const failures: string[] = []
 const started = Date.now()
 
@@ -364,7 +367,7 @@ function runStepSync(label: string, command: string, cmdArgs: readonly string[],
 }
 
 if (plan !== null) {
-  // Wave 1：轻量检查各自内部已多线程（oxlint 10 线程 / test:checks 3 并发 / tsc 增量），
+  // Wave 1：轻量检查各自内部已多线程（oxlint 与 test:checks 均受 cpu-budget 约束 / tsc 增量），
   // 实测串行 ~15s、并发反而 CPU/IO 争抢膨胀至 36s，故保持干净串行 + 遇红即停。
   const wave1Commands: Readonly<Record<string, { label: string; command: string; args: string[] }>> = {
     typecheck: { label: 'typecheck', command: 'pnpm', args: ['-s', 'typecheck'] },
