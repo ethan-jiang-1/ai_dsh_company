@@ -2,8 +2,9 @@
 // 状态：常驻
 // 何时跑：发布前 `pnpm release --verify`、每周 CI（`fresh-clone.yml`）与阶段收口手动 `pnpm coverage:ratchet`；
 //   不塞进 `.githooks/pre-push` 热路径（BUG-406：避免每次 push 重复全量 V8 插桩拖垮本机 CPU）。
-//   支持 `--maxWorkers <n>`（默认上限 clamp(cpus/2, 2..4)，也可经 `VITEST_MAX_WORKERS` 覆盖）、
-//   同 `HEAD` 干净树自动复用上次 `coverage-summary.json`（`--force` 强制重跑；`--from-existing` 显式复用）。
+//   支持 `--maxWorkers <n>`（默认上限 clamp(cpus/2, 2..4)，也可经 `VITEST_MAX_WORKERS` 覆盖）。
+//   2026-12-24（BUG-1169）：本地 `runtime/cache` 下的 cache-meta / summary 均可被 agent 伪造，任何「复用上次摘要跳过测试」
+//   的路径都会让棘轮零测试假绿——已彻底移除复用旁路：每次运行都真实跑全量覆盖率；`--summary` / `--from-existing` 一律拒收（exit 2）。
 //
 // 为什么：覆盖率此前是「10 个手选模块的百分比阈值 + 手动跑」——低于阈值不挡提交，
 // 188 个插桩文件里 3 个 0%、30 个 <80%。本脚本把上限变成**棘轮**：全量覆盖率
@@ -13,21 +14,18 @@
 // 消失 = 红（BUG-203：一次 git mv 不许把 100/100 重置成新文件下限）。
 // 判据纯逻辑 = checks/lib/coverage-baseline.ts（有 spec），本文件只做跑/读/写。
 import { spawnSync } from 'node:child_process'
-import { createHash } from 'node:crypto'
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { cpus, tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { dirname, join, resolve } from 'node:path'
 import { exitOnHelp, exitOnUnknownFlags } from '../../tools/drivers/cli-args.ts'
 import {
-  canReuseCoverageCache,
   compareCoverage,
   extractUncoveredLocations,
   indexCoverage,
   nextBaseline,
   resolveCoverageWorkers,
   type CoverageBaseline,
-  type CoverageCacheMeta,
   type CoverageRename,
 } from '../lib/coverage-baseline.ts'
 import { formatSlowestSummary, slowestVitestFiles } from '../lib/flake-report.ts'
@@ -37,8 +35,8 @@ type RawSummary = Record<string, { statements?: { pct?: number }; branches?: { p
 const here = dirname(fileURLToPath(import.meta.url))
 const root = resolve(here, '../..')
 const argv = process.argv.slice(2)
-exitOnHelp(argv, '用法：tsx checks/audit/coverage-ratchet.ts [--force] [--from-existing] [--bootstrap] [--update] '
-  + '[--summary <path>] [--maxWorkers <n>] [--rename old=new] [--drop path]')
+exitOnHelp(argv, '用法：tsx checks/audit/coverage-ratchet.ts [--force] [--bootstrap] [--update] '
+  + '[--maxWorkers <n>] [--rename old=new] [--drop path]')
 exitOnUnknownFlags(argv, {
   label: 'coverage-ratchet',
   booleanFlags: ['--force', '--from-existing', '--bootstrap', '--update'],
@@ -83,126 +81,88 @@ for (const spec of valuesOf('--rename')) {
 }
 const drops = valuesOf('--drop')
 
-const baselinePath = join(root, 'checks/lib/coverage-baseline.json')
 const reportsDir = join(root, 'runtime/cache/coverage-ratchet')
 const defaultSummary = join(reportsDir, 'coverage-summary.json')
-const cacheMetaPath = join(reportsDir, 'cache-meta.json')
-const summaryPath = valueOf('--summary') ?? defaultSummary
+const baselinePath = join(root, 'checks/lib/coverage-baseline.json')
+const baseline: CoverageBaseline = existsSync(baselinePath)
+  ? (JSON.parse(readFileSync(baselinePath, 'utf8')) as CoverageBaseline)
+  : { files: {}, exemptions: [] }
 
-function readGitState(): { headSha: string; dirty: boolean } {
-  const head = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' })
-  if (head.status !== 0) return { headSha: '', dirty: true }
-  const status = spawnSync('git', ['status', '--porcelain'], { cwd: root, encoding: 'utf8' })
-  return {
-    headSha: head.stdout.trim(),
-    dirty: status.status !== 0 || status.stdout.trim() !== '',
-  }
-}
-
-function readCacheMeta(): CoverageCacheMeta | null {
-  if (!existsSync(cacheMetaPath)) return null
-  try {
-    return JSON.parse(readFileSync(cacheMetaPath, 'utf8')) as CoverageCacheMeta
-  } catch {
-    return null
-  }
-}
-
-function sha256File(path: string): string {
-  if (!existsSync(path)) return ''
-  return createHash('sha256').update(readFileSync(path)).digest('hex')
-}
+const summaryPath = defaultSummary
 
 const maxWorkers = resolveCoverageWorkers(cpus().length, valueOf('--maxWorkers') ?? process.env.VITEST_MAX_WORKERS)
-const forceRun = has('--force')
 
-if (!has('--summary') && !has('--from-existing')) {
-  const gitState = readGitState()
-  const summaryExists = existsSync(summaryPath)
-  const reuse = canReuseCoverageCache({
-    meta: readCacheMeta(),
-    headSha: gitState.headSha,
-    dirty: gitState.dirty,
-    summaryExists,
-    summarySha256: summaryExists ? sha256File(summaryPath) : '',
-    force: forceRun,
-  })
-  if (reuse) {
-    console.log(`coverage-ratchet: 复用同 HEAD 覆盖率缓存（${gitState.headSha.slice(0, 8)}；传 --force 强制重跑）`)
-  } else {
-    // 开跑前先作废旧缓存元数据（盲审 B1）：防止脏树或失败运行覆写 coverage-summary.json 后，
-    // 清理工作树回来误命中旧 cache-meta.json 导致假绿。
-    rmSync(cacheMetaPath, { force: true })
-    const failureReportDir = join(root, 'runtime/reports/test')
-    const failureReportPath = join(failureReportDir, 'coverage-ratchet-vitest.json')
-    rmSync(failureReportPath, { force: true })
-    const jsonTmpDir = mkdtempSync(join(tmpdir(), 'dsh-coverage-report-'))
-    const jsonReportPath = join(jsonTmpDir, 'vitest-report.json')
-    console.log(`coverage-ratchet: 运行全量覆盖率（maxWorkers=${String(maxWorkers)}）`)
-    /**
-     * 跑一次全量覆盖率。
-     * @param workers - 并发 worker 数。
-     * @returns 子进程退出码（0 = 通过）。
-     */
-    const runCoverage = (workers: number): number | null => spawnSync(
-      'pnpm',
-      [
-        '-s', 'exec', 'vitest', 'run',
-        `--maxWorkers=${String(workers)}`,
-        '--reporter=default',
-        '--reporter=json',
-        `--outputFile.json=${jsonReportPath}`,
-        '--coverage',
-        '--coverage.reporter=json-summary',
-        '--coverage.reporter=json',
-        `--coverage.reportsDirectory=${reportsDir}`,
-      ],
-      { cwd: root, stdio: 'inherit' },
-    ).status
-    const status = runCoverage(maxWorkers)
+// BUG-1170（2026-12-24）：`--bootstrap` 只允许首次建立空基线；已有非空基线时拒绝用它清空 violations 打 PASS。
+if (has('--bootstrap') && Object.keys(baseline.files ?? {}).length > 0) {
+  console.error(
+    `coverage-ratchet: --bootstrap 仅限首次建立空基线；当前 coverage-baseline.json 已有 ${String(Object.keys(baseline.files ?? {}).length)} 个文件，拒绝旁路回退判据`,
+  )
+  process.exit(1)
+}
+// BUG-1169（2026-12-24）：拒绝一切「读外部摘要 / 复用旧摘要跳过真实覆盖率运行」的入口（含 --summary= 等号写法）。
+const summaryFlagPassed = argv.some(a => a === '--summary' || a.startsWith('--summary='))
+if (summaryFlagPassed || argv.includes('--from-existing')) {
+  console.error(
+    'coverage-ratchet: --summary 与 --from-existing 已停用（本地缓存与外部摘要可伪造，曾致零测试假绿）——请不带这两个 flag 直接运行真实覆盖率',
+  )
+  process.exit(2)
+}
+
+const failureReportDir = join(root, 'runtime/reports/test')
+const failureReportPath = join(failureReportDir, 'coverage-ratchet-vitest.json')
+rmSync(failureReportPath, { force: true })
+const jsonTmpDir = mkdtempSync(join(tmpdir(), 'dsh-coverage-report-'))
+const jsonReportPath = join(jsonTmpDir, 'vitest-report.json')
+console.log(`coverage-ratchet: 运行全量覆盖率（maxWorkers=${String(maxWorkers)}）`)
+/**
+ * 跑一次全量覆盖率。
+ * @param workers - 并发 worker 数。
+ * @returns 子进程退出码（0 = 通过）。
+ */
+const runCoverage = (workers: number): number | null => spawnSync(
+  'pnpm',
+  [
+    '-s', 'exec', 'vitest', 'run',
+    `--maxWorkers=${String(workers)}`,
+    '--reporter=default',
+    '--reporter=json',
+    `--outputFile.json=${jsonReportPath}`,
+    '--coverage',
+    '--coverage.reporter=json-summary',
+    '--coverage.reporter=json',
+    `--coverage.reportsDirectory=${reportsDir}`,
+  ],
+  { cwd: root, stdio: 'inherit' },
+).status
+const status = runCoverage(maxWorkers)
+try {
+  if (existsSync(jsonReportPath)) {
     try {
-      if (existsSync(jsonReportPath)) {
-        try {
-          const parsedReport: unknown = JSON.parse(readFileSync(jsonReportPath, 'utf8'))
-          const slowestLine = formatSlowestSummary(
-            slowestVitestFiles(parsedReport, root, 5),
-            'coverage-ratchet: slowest files',
-          )
-          console.log(slowestLine)
-          const stepSummary = process.env.GITHUB_STEP_SUMMARY
-          if (stepSummary !== undefined && stepSummary !== '') {
-            appendFileSync(stepSummary, `- ${slowestLine}\n`, 'utf8')
-          }
-          if (status !== 0) {
-            mkdirSync(failureReportDir, { recursive: true })
-            writeFileSync(failureReportPath, `${JSON.stringify(parsedReport, null, 2)}\n`, 'utf8')
-            console.error('coverage-ratchet: failure report saved: runtime/reports/test/coverage-ratchet-vitest.json')
-          }
-        } catch {
-          /* ignore corrupt json report; exit code still driven by status */
-        }
+      const parsedReport: unknown = JSON.parse(readFileSync(jsonReportPath, 'utf8'))
+      const slowestLine = formatSlowestSummary(
+        slowestVitestFiles(parsedReport, root, 5),
+        'coverage-ratchet: slowest files',
+      )
+      console.log(slowestLine)
+      const stepSummary = process.env.GITHUB_STEP_SUMMARY
+      if (stepSummary !== undefined && stepSummary !== '') {
+        appendFileSync(stepSummary, `- ${slowestLine}\n`, 'utf8')
       }
-    } finally {
-      rmSync(jsonTmpDir, { recursive: true, force: true })
-    }
-    if (status !== 0) {
-      console.error('coverage-ratchet: 覆盖率运行本身失败（测试红/构建问题）——先修测试，棘轮不判。')
-      process.exit(1)
-    }
-    const postGitState = readGitState()
-    // 仅当运行前后全程干净且 HEAD 未漂移时，才把本次摘要 sha256 盖章写入干净缓存元数据。
-    if (!gitState.dirty && !postGitState.dirty && gitState.headSha !== ''
-      && gitState.headSha === postGitState.headSha && existsSync(summaryPath)) {
-      mkdirSync(reportsDir, { recursive: true })
-      writeFileSync(cacheMetaPath, `${JSON.stringify({
-        headSha: postGitState.headSha,
-        dirty: false,
-        summarySha256: sha256File(summaryPath),
-        maxWorkers,
-        generatedAt: new Date().toISOString(),
-      }, null, 2)}\n`)
+      if (status !== 0) {
+        mkdirSync(failureReportDir, { recursive: true })
+        writeFileSync(failureReportPath, `${JSON.stringify(parsedReport, null, 2)}\n`, 'utf8')
+        console.error('coverage-ratchet: failure report saved: runtime/reports/test/coverage-ratchet-vitest.json')
+      }
+    } catch {
+      /* ignore corrupt json report; exit code still driven by status */
     }
   }
+} finally {
+  rmSync(jsonTmpDir, { recursive: true, force: true })
+}
+if (status !== 0) {
+  console.error('coverage-ratchet: 覆盖率运行本身失败（测试红/构建问题）——先修测试，棘轮不判。')
+  process.exit(1)
 }
 
 if (!existsSync(summaryPath)) {
@@ -212,13 +172,14 @@ if (!existsSync(summaryPath)) {
 
 const summary = JSON.parse(readFileSync(summaryPath, 'utf8')) as RawSummary
 const current = indexCoverage(summary, root)
-const baseline: CoverageBaseline = existsSync(baselinePath)
-  ? (JSON.parse(readFileSync(baselinePath, 'utf8')) as CoverageBaseline)
-  : { files: {}, exemptions: [] }
+const fileCount = Object.keys(current).length
+if (fileCount === 0) {
+  console.error('coverage-ratchet: 覆盖率摘要索引文件数为 0（空摘要不得假绿）')
+  process.exit(1)
+}
 const bootstrap = has('--bootstrap')
 const { violations, notes } = bootstrap ? { violations: [], notes: [] } : compareCoverage(current, baseline, { renames, drops })
 
-const fileCount = Object.keys(current).length
 for (const violation of violations) {
   console.log(`coverage-ratchet FAIL [${violation.kind}] ${violation.path} — ${violation.detail}`)
 }

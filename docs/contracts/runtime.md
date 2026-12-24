@@ -14,7 +14,7 @@
 | `e2e/` | E2E 专用 home + workspace（只收测试数据；失败现场保留；`team-sim/` 默认保留） | [e2e-runtime.ts](../../tools/lib/core/e2e-runtime.ts) | 清理 = `pnpm e2e:clean --apply` |
 | `pw-browsers/` | Playwright 浏览器与 profile | [env.sh](../../tools/dev/env.sh) 与 CI | 工具二进制缓存；仅显式 `--include-browsers` 时清理 |
 | `tmp/` | 唯一临时沙盒、smoke 与一次性探索脚本目录 | `checks/lanes/*`、`probes/*`、`tests/*` | 脚本 `finally` 自清；漏网残留 **>1 天**自动清 |
-| `cache/` | 可随时整删再生的工具缓存（`tsc/` 增量编译缓存、`coverage-ratchet/`、`pre-push-coverage/` 与 `verify/` 归档门禁缓存） | `tsconfig.test-*.json`、[coverage-ratchet](../../checks/audit/coverage-ratchet.ts)、[archive-cache](../../checks/gates/lib/archive-cache.ts) | 随时可清；传入 `--include-cache` 时全清 |
+| `cache/` | 可随时整删再生的工具缓存（`tsc/` 增量编译缓存、`coverage-ratchet/`、`pre-push-coverage/`；归档门禁缓存已于 BUG-1133/1134 拆除） | `tsconfig.test-*.json`、[coverage-ratchet](../../checks/audit/coverage-ratchet.ts) | 随时可清；传入 `--include-cache` 时全清 |
 | `web-logs/` | `pnpm company` 自动 tee 的脱敏启动日志（横幅 token 已替换） | [company.ts](../../tools/dev/company.ts) | **>7 天**自动清 |
 | `deploy/` | S4 env/backups（env 0600/gitignored；token/API key） | [prepare-env.ts](../../tools/deploy/prepare-env.ts) | 不自动清；轮换用该脚本 |
 | `reports/` | 脱敏报告：`eval/`、`feedback-drafts/`、`test/`（失败 JSON） | [behavior-eval](../../checks/lanes/behavior-eval.entry.ts)、[verifier-calibration](../../checks/audit/verifier-calibration-audit.ts)、[feedback-trace-export](../../tools/repo/feedback-trace-export.ts)、[flake-audit](../../checks/audit/flake-audit.ts) | **>7 天且无 tracked 引用**自动清 |

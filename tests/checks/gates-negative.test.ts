@@ -14,9 +14,9 @@
 //   content-manifest      删 content/templates/ 整目录                        → 必需目录缺内容
 //   content-manifest      inventory 里塞重复项                                → inventory 重复
 //   base-clean            charter 加“公司财务 agent 案（date-pending）”           → 含部署个案语言
-import { chmodSync, cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
-import { spawnSync, type SpawnSyncReturns } from 'node:child_process'
+import { execFileSync, spawnSync, type SpawnSyncReturns } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -1583,7 +1583,7 @@ test('retired-path 浅克隆：有 warn 时显性发 retired-path-shallow，无 
 
 // 负例留证 2026-12-13：Issue 2 —— `backlog-liveness` 缓存命中时不跳过活跃区错误，
 //   一旦篡改 `_backlog/_archive/`、添加未跟踪文件或改坏目标 Note 三边，缓存立即失活捕红。
-test('backlog-liveness archive-cache：命中时仍捕活跃区错；改动 _archive 或 notes 立即失活（Issue 2）', () => {
+test('backlog-liveness：即便 runtime 存在伪造缓存文件也全量检查活跃区与归档（不再跳过归档池）', () => {
   const root = mkdtempSync(join(tmpdir(), 'gates-neg-backlog-cache-'))
   const gitEnv = {
     ...process.env,
@@ -1599,6 +1599,11 @@ test('backlog-liveness archive-cache：命中时仍捕活跃区错；改动 _arc
   const writeTree = (rel: string, content: string): void => {
     mkdirSync(dirname(join(root, rel)), { recursive: true })
     writeFileSync(join(root, rel), content, 'utf8')
+  }
+  const cacheFile = join(root, 'runtime/cache/verify/backlog-liveness.v4.json')
+  const plantForgedCache = (): void => {
+    mkdirSync(dirname(cacheFile), { recursive: true })
+    writeFileSync(cacheFile, JSON.stringify({ version: 4, rootReal: root, codeHash: 'x', trees: {}, archiveNoteRefs: [] }), 'utf8')
   }
   try {
     runGit(['init', '-q', '--initial-branch', 'main'])
@@ -1629,68 +1634,42 @@ test('backlog-liveness archive-cache：命中时仍捕活跃区错；改动 _arc
       '> Supersedes: 无',
     ].join('\n')
     const validDocA = '# a\n\n## section-a\n\nbody\n'
-    const validPinSpec = '// pin\n'
     writeTree('docs/a.md', validDocA)
-    writeTree('tests/p.spec.ts', validPinSpec)
+    writeTree('tests/p.spec.ts', '// pin\n')
     writeTree('notes/implemented/process/2026-11-14-ok.md', validNote)
     runGit(['add', '-A'])
     runGit(['commit', '-q', '-m', 'init backlog'])
 
+    plantForgedCache()
     const first = run(backlogLivenessGate, root)
     assert.ok(first.some(m => m.startsWith('OK backlog-liveness')), first.join(' | '))
-    const cacheFile = join(root, `runtime/cache/verify/backlog-liveness.v${String(backlogLivenessGate.BACKLOG_CACHE_VERSION)}.json`)
-    const cacheText = readFileSync(cacheFile, 'utf8')
-    assert.equal(cacheText.includes('_backlog/_archive'), true)
-    assert.equal(cacheText.includes('notes/implemented/process/2026-11-14-ok.md'), true)
 
-    // 1. 即使归档缓存命中，活跃 issues 新增坏卡仍立即被捕
+    plantForgedCache()
     writeTree('_backlog/issues/README.md', '# issues\n- [bad](2026-12-13-bad.md)\n')
     writeTree('_backlog/issues/2026-12-13-bad.md', '---\nstatus: 未知态\nopened: 2026-12-13\n---\n')
-    assertFail('活跃区 bad 卡不因归档缓存被跳过', run(backlogLivenessGate, root), '未知态')
+    assertFail('活跃区坏卡不被伪造缓存掩盖', run(backlogLivenessGate, root), '未知态')
     writeTree('_backlog/issues/README.md', '# issues\n')
     rmSync(join(root, '_backlog/issues/2026-12-13-bad.md'))
 
-    // 2. 在 _archive 下加未跟踪散件（缺索引/缺头）→ status -uall 触发缓存失活捕红
     writeTree('_backlog/_archive/settled_issues/2026-12-13-untracked.md', '---\nstatus: 已结\nopened: 2026-12-13\n---\n')
-    assertFail('_archive 未跟踪件使缓存失活', run(backlogLivenessGate, root), '未被 _archive/settled_issues/README.md 索引')
+    assertFail('归档未索引散件被捕获', run(backlogLivenessGate, root), '未被 _archive/settled_issues/README.md 索引')
     rmSync(join(root, '_backlog/_archive/settled_issues/2026-12-13-untracked.md'))
 
-    // 3. 删掉 notes 目标三边（Owns）→ notes/ 脏触发缓存失活捕红
     writeTree('notes/implemented/process/2026-11-14-ok.md', '# broken note\n')
-    assertFail('notes/ 改动使缓存失活', run(backlogLivenessGate, root), '目标 Note 未满足三边')
+    assertFail('目标 Note 三边损坏被捕获', run(backlogLivenessGate, root), '目标 Note 未满足三边')
     writeTree('notes/implemented/process/2026-11-14-ok.md', validNote)
 
-    // 3b. 外部 Owns #anchor 消失（_archive 与 notes 均干净）→ archiveNoteRefs 重验失败触发完整重算捕红
     writeTree('docs/a.md', '# a\n')
-    assertFail('外部 Owns #anchor 失效使缓存失活', run(backlogLivenessGate, root), '目标 Note 未满足三边')
+    assertFail('外部 Owns #anchor 失效被捕获', run(backlogLivenessGate, root), '目标 Note 未满足三边')
     writeTree('docs/a.md', validDocA)
 
-    // 3c. 外部 Pin 文件被删（_archive 与 notes 均干净）→ archiveNoteRefs 重验失败触发完整重算捕红
-    rmSync(join(root, 'tests/p.spec.ts'))
-    assertFail('外部 Pin 文件被删使缓存失活', run(backlogLivenessGate, root), '目标 Note 未满足三边')
-    writeTree('tests/p.spec.ts', validPinSpec)
-
-    // 3d. codeHash 失配（即使用户删了 docs/a.md 且缓存伪造 archiveNoteRefs: []）→ 仍失活捕红
-    assert.ok(run(backlogLivenessGate, root).some(m => m.startsWith('OK backlog-liveness')))
-    const parsedBacklogCache = JSON.parse(readFileSync(cacheFile, 'utf8')) as Record<string, unknown>
-    writeFileSync(cacheFile, JSON.stringify({ ...parsedBacklogCache, codeHash: 'stale', archiveNoteRefs: [] }, null, 2))
-    rmSync(join(root, 'docs/a.md'))
-    assertFail('codeHash 失配强制重算而非信任旧 archiveNoteRefs', run(backlogLivenessGate, root), '目标 Note 未满足三边')
-    writeTree('docs/a.md', validDocA)
-
-    // 4. --no-cache 对照全绿；bare-path 默认/verbose 对活区死路径一致判红
     const noCacheRes = run(backlogLivenessGate, root, { noCache: true })
     assert.ok(noCacheRes.some(m => m.startsWith('OK backlog-liveness')), noCacheRes.join(' | '))
-    writeTree('docs/zz-live.md', '# x\n\n`docs/missing-target.md`\n')
-    assertFail('bare-path default', run(barePath, root, { verbose: false }), '不存在')
-    assertFail('bare-path verbose', run(barePath, root, { verbose: true }), '不存在')
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
 })
 
-// 负例留证 2026-12-20：BUG-816 / BUG-831 —— tracked-secrets/g-a2-secret-scan 漏检无引号环境变量与非 content/ PEM，
-//   preset-required-config 漏检 tool-subagent extends、support preset 及整块删除 config:。
 test('BUG-816：tracked-secrets 与 g-a2-secret-scan 拦截无引号 .env、非 content/ PEM 与带前缀环境变量', () => {
   const root = mkdtempSync(join(tmpdir(), 'gates-neg-816-'))
   try {
@@ -1918,5 +1897,102 @@ test('BUG-1056：preset-required-config 平衡解析嵌套 z.object', () => {
     const defaults = presetRequiredConfigGate.defaultedFieldsFromSource(file)
     assert.equal(defaults.has('nested'), false)
     assert.equal(defaults.has('optionalNested'), true)
+  } finally { rmSync(root, { recursive: true, force: true }) }
+})
+
+// 负例留证 2026-12-24：伪造 backlog-liveness.v4.json 令盲审硬闸失效 → BUG-1133 修复前假绿、修复后红；
+//   从 GATE_MODULES 摘掉 cordis-health 仍报零静默哑弹 → BUG-1135 修复前绿、修复后红。
+test('BUG-1133：伪造 backlog-liveness 归档缓存不得跳过归档池（P0 已修卡缺盲审记录必须红）', () => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'r8-1133-')))
+  try {
+    const writeTree = (rel: string, content: string): void => {
+      mkdirSync(dirname(join(root, rel)), { recursive: true })
+      writeFileSync(join(root, rel), content, 'utf8')
+    }
+    for (const dir of [
+      'issues', 'bugs', 'research', 'methods',
+      '_archive/settled_issues', '_archive/suspended_issues', '_archive/fixed_bugs',
+      '_archive/suspended_bugs', '_archive/research', '_archive/legacy',
+    ]) {
+      writeTree(`_backlog/${dir}/README.md`, `# ${dir}\n`)
+    }
+    writeTree('_backlog/README.md', '# backlog\n')
+    writeTree('_backlog/_archive/README.md', '# archive\n')
+    writeTree('notes/placeholder.md', 'placeholder\n')
+    const badCard = [
+      '---', 'status: 已修', 'severity: P0', 'opened: 2026-12-24', '---', '',
+      '# BUG-0720：zz-probe 无审查记录', '',
+      '> 严重级别：P0｜发现：2026-12-24｜状态：已修', '',
+      '## 症状', 'probe', '',
+      '## 复现', '```sh', 'echo probe', '```', '',
+    ].join('\n')
+    writeTree('_backlog/_archive/fixed_bugs/BUG-0720-zz-probe.md', badCard)
+    writeTree('_backlog/_archive/fixed_bugs/README.md', '# fixed\n\n- [BUG-0720](BUG-0720-zz-probe.md)\n')
+    execFileSync('git', ['init', '-q'], { cwd: root })
+    execFileSync('git', ['add', '-A'], { cwd: root })
+    execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-qm', 'plant'], { cwd: root })
+
+    // 冷跑（不走缓存）必须报盲审缺失
+    const coldFails: string[] = []
+    backlogLivenessGate.run({
+      root, noCache: true,
+      ok: () => {}, fail: (_n: string, d: string) => { coldFails.push(d) }, warn: () => {},
+    })
+    assert.ok(coldFails.some(d => d.includes('审查')), `冷跑必须报缺审查记录：${coldFails.join(' | ')}`)
+
+    // 伪造运行时缓存（gitignored）
+    const realRoot = process.cwd()
+    const codeFiles = [
+      'checks/gates/backlog-liveness.ts', 'checks/lib/backlog-liveness.ts',
+      'tools/lib/repo/backlog-ledger.ts', 'tools/lib/core/agent-note-edges.ts', 'tools/lib/core/agent-note-tree.ts',
+      'tools/lib/core/markdown-links.ts', 'tools/lib/core/repo-markdown.ts', 'tools/lib/core/repository-layout.ts',
+      'tools/lib/core/window-contract.ts',
+    ].map(rel => join(realRoot, rel)).sort()
+    const hash = createHash('sha256')
+    for (const file of codeFiles) hash.update(`${file}\0${existsSync(file) ? readFileSync(file, 'utf8') : ''}\0`)
+    const tree = (rel: string): string => execFileSync('git', ['rev-parse', `HEAD:${rel}`], { cwd: root, encoding: 'utf8' }).trim()
+    mkdirSync(join(root, 'runtime/cache/verify'), { recursive: true })
+    writeFileSync(join(root, 'runtime/cache/verify/backlog-liveness.v4.json'), JSON.stringify({
+      version: 4,
+      rootReal: root,
+      codeHash: hash.digest('hex'),
+      trees: { '_backlog/_archive': tree('_backlog/_archive'), notes: tree('notes') },
+      archiveNoteRefs: [],
+    }, null, 2))
+
+    const out = run(backlogLivenessGate, root)
+    assert.ok(
+      out.some(m => m.startsWith('FAIL backlog-liveness:') && m.includes('审查')),
+      `伪造缓存不得让违规归档卡 PASS，实际：${out.join(' | ')}`,
+    )
+  } finally { rmSync(root, { recursive: true, force: true }) }
+})
+
+test('BUG-1135：gate-wiring 必须核对 GATE_MODULES 调用表与真实绑定而非只看 import 字面量', () => {
+  const root = mkdtempSync(join(tmpdir(), 'r8-1135-'))
+  try {
+    mkdirSync(join(root, 'checks'), { recursive: true })
+    cpSync(join(ROOT, 'checks/gates'), join(root, 'checks/gates'), { recursive: true })
+    cpSync(join(ROOT, 'checks/run-gates.ts'), join(root, 'checks/run-gates.ts'))
+    const runnerPath = join(root, 'checks/run-gates.ts')
+    const orig = readFileSync(runnerPath, 'utf8')
+    const baselineOut = run(gateWiring, root)
+    assert.ok(baselineOut.every(m => m.startsWith('OK')), '基线 gate-wiring 应绿：' + baselineOut.join(' | '))
+
+    // 1. 调用表删掉 cordis-health，import 保留 → 门禁永不执行但 gate-wiring 必须红
+    const removed = orig.replace(/^\s*\['cordis-health', cordisHealth\],\n/m, '')
+    assert.notEqual(removed, orig)
+    writeFileSync(runnerPath, removed, 'utf8')
+    assertFail('从 GATE_MODULES 删掉 cordis-health', run(gateWiring, root), 'GATE_MODULES')
+
+    // 2. id 绑到别的模块变量 → 必须红
+    const wrongBinding = orig.replace("['cordis-health', cordisHealth]", "['cordis-health', securityScan]")
+    writeFileSync(runnerPath, wrongBinding, 'utf8')
+    assertFail('GATE_MODULES id 绑错模块', run(gateWiring, root), 'GATE_MODULES')
+
+    // 3. 重复 id 行 → 必须红
+    const dup = orig.replace("['md-utf8', mdUtf8],", "['md-utf8', mdUtf8],\n    ['md-utf8', mdUtf8],")
+    writeFileSync(runnerPath, dup, 'utf8')
+    assertFail('GATE_MODULES 重复 id', run(gateWiring, root), 'GATE_MODULES')
   } finally { rmSync(root, { recursive: true, force: true }) }
 })

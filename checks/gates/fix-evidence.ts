@@ -1,20 +1,12 @@
 // 状态：常驻（门禁模块，由 run-gates.ts 装配；跑法 = pnpm verify）
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join, posix } from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
 import { sectionStructuralText } from '../../packages/company-pack/src/lib/docs/markdown-shape-core.ts'
 import { parseFrontmatter } from '../../tools/lib/core/repo-markdown.ts'
 import { unknownText } from '../../tools/lib/core/window-contract.ts'
-import {
-  hashSourceFiles,
-  isCommitAncestorOfHead,
-  readArchiveCache,
-  readCleanArchiveSnapshot,
-  sha256Text,
-  writeArchiveCache,
-} from './lib/archive-cache.ts'
 import type { GateContext } from './lib/worktree-files.ts'
+
 
 // ── 修复证据门（fix-evidence，2026-11-14 立）──────────────────────────────────────
 // 触发事故（用户亲述）：让 agent 批修一批缺陷，它只把卡的状态翻了、`git mv` 进已修区，**仓库一行没变**。
@@ -294,55 +286,6 @@ interface EvidenceScanState {
   scriptsCache: { scripts?: Record<string, string>; bins: Set<string>; diskTargets: Set<string> }
 }
 
-const FIX_EVIDENCE_CACHE_VERSION = 2
-const FIX_EVIDENCE_WATCH_DIRS = ['_backlog/_archive/fixed_bugs'] as const
-const FIX_EVIDENCE_CODE_FILES = [
-  fileURLToPath(import.meta.url),
-  fileURLToPath(new URL('./lib/archive-cache.ts', import.meta.url)),
-  fileURLToPath(new URL('../../tools/lib/core/markdown-links.ts', import.meta.url)),
-  fileURLToPath(new URL('../../tools/lib/core/repo-markdown.ts', import.meta.url)),
-  fileURLToPath(new URL('../../tools/lib/core/repository-layout.ts', import.meta.url)),
-  fileURLToPath(new URL('../../packages/company-pack/src/lib/docs/markdown-shape-core.ts', import.meta.url)),
-  fileURLToPath(new URL('../../tools/lib/core/window-contract.ts', import.meta.url)),
-] as const
-
-interface FixEvidenceCacheEntry {
-  readonly headSha: string
-  readonly packageScriptsHash: string
-  readonly checkedBins: readonly string[]
-  readonly checkedTargets: readonly string[]
-  readonly checkedCount: number
-}
-
-function parseFixEvidenceCache(raw: Record<string, unknown> | undefined): FixEvidenceCacheEntry | undefined {
-  if (raw === undefined) return undefined
-  if (typeof raw.headSha !== 'string' || typeof raw.packageScriptsHash !== 'string' || typeof raw.checkedCount !== 'number') {
-    return undefined
-  }
-  if (!Array.isArray(raw.checkedBins) || !raw.checkedBins.every((b): b is string => typeof b === 'string')) {
-    return undefined
-  }
-  if (!Array.isArray(raw.checkedTargets) || !raw.checkedTargets.every((t): t is string => typeof t === 'string')) {
-    return undefined
-  }
-  return {
-    headSha: raw.headSha,
-    packageScriptsHash: raw.packageScriptsHash,
-    checkedBins: raw.checkedBins,
-    checkedTargets: raw.checkedTargets,
-    checkedCount: raw.checkedCount,
-  }
-}
-
-function readScriptsHash(root: string): string | undefined {
-  try {
-    const parsedPkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { scripts?: Record<string, string> }
-    return sha256Text(JSON.stringify(parsedPkg.scripts ?? {}))
-  } catch {
-    return undefined
-  }
-}
-
 function checkCard(root: string, rel: string, text: string, state: EvidenceScanState): void {
   const meta = frontmatter(text)
   const evidence = section(text, EVIDENCE_HEADING)
@@ -435,30 +378,21 @@ function checkCard(root: string, rel: string, text: string, state: EvidenceScanS
 }
 
 export function run({ root, ok, fail, warn, noCache = false }: GateContext): void {
+  void noCache
   const dir = join(root, '_backlog/_archive/fixed_bugs')
   if (!existsSync(dir)) {
     fail('fix-evidence', '缺失 _backlog/_archive/fixed_bugs/（已修卡的家；门禁没有对象 ≠ 通过）')
     return
   }
-  const codeHash = noCache ? undefined : hashSourceFiles(FIX_EVIDENCE_CODE_FILES)
-  const scriptsHash = noCache ? undefined : readScriptsHash(root)
-  const snapshot = noCache || codeHash === undefined
-    ? undefined
-    : readCleanArchiveSnapshot(root, FIX_EVIDENCE_WATCH_DIRS)
-  if (!noCache && snapshot !== undefined && codeHash !== undefined && scriptsHash !== undefined) {
-    const cached = parseFixEvidenceCache(
-      readArchiveCache(root, 'fix-evidence', FIX_EVIDENCE_CACHE_VERSION, snapshot, codeHash),
-    )
-    const binsOk = cached !== undefined
-      && cached.checkedBins.every(bin => existsSync(join(root, 'node_modules/.bin', bin)))
-    const targetsOk = cached !== undefined
-      && cached.checkedTargets.every(rel => existsSync(join(root, rel)))
-    const headOk = cached !== undefined
-      && (cached.headSha === snapshot.headSha || isCommitAncestorOfHead(root, cached.headSha))
-    if (cached !== undefined && cached.packageScriptsHash === scriptsHash && binsOk && targetsOk && headOk) {
-      ok(`fix-evidence ×${String(cached.checkedCount)} 张新已修卡（改动面真实 + 红/绿齐 + 证据提交改到改动面）`)
-      return
-    }
+  // BUG-1134（2026-12-24）：彻底移除 runtime/cache/verify/ 归档缓存旁路——缓存文件在 gitignored runtime/ 下、
+  // 所有 key 均可由可读源码算出，伪造命中后曾零读卡返回 ok(×checkedCount)。无缓存全检实测 ~1.6s，直接逐卡实检。
+  // 负例留证 2026-12-24：伪造 fix-evidence.v2.json（checkedCount: 999、checkedBins/Targets 空）覆盖坏卡 → 修复前 ok(×999)，移除缓存后 FAIL。
+  const cardFiles = readdirSync(dir, { withFileTypes: true })
+    .filter(entry => entry.isFile() && CARD.test(entry.name))
+    .sort((a, b) => a.name.localeCompare(b.name))
+  if (cardFiles.length === 0) {
+    fail('fix-evidence', '_backlog/_archive/fixed_bugs/ 内没有任何已修卡（0 扫描对象不得假绿）')
+    return
   }
 
   const gitAvailable = git(root, ['rev-parse', '--is-inside-work-tree']) !== undefined
@@ -471,8 +405,7 @@ export function run({ root, ok, fail, warn, noCache = false }: GateContext): voi
     scriptsCache: { bins: new Set<string>(), diskTargets: new Set<string>() },
   }
   let checked = 0
-  for (const entry of readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
-    if (!entry.isFile() || !CARD.test(entry.name)) continue
+  for (const entry of cardFiles) {
     const rel = `_backlog/_archive/fixed_bugs/${entry.name}`
     const text = readFileSync(join(dir, entry.name), 'utf8')
     const meta = frontmatter(text)
@@ -495,18 +428,6 @@ export function run({ root, ok, fail, warn, noCache = false }: GateContext): voi
         return
       }
       warn('fix-evidence-shallow', detail)
-    } else if (!noCache && snapshot !== undefined && codeHash !== undefined && scriptsHash !== undefined) {
-      writeArchiveCache(root, 'fix-evidence', FIX_EVIDENCE_CACHE_VERSION, {
-        version: FIX_EVIDENCE_CACHE_VERSION,
-        rootReal: snapshot.rootReal,
-        codeHash,
-        trees: snapshot.trees,
-        headSha: snapshot.headSha,
-        packageScriptsHash: scriptsHash,
-        checkedBins: [...state.scriptsCache.bins].sort(),
-        checkedTargets: [...state.scriptsCache.diskTargets].sort(),
-        checkedCount: checked,
-      })
     }
     ok(`fix-evidence ×${String(checked)} 张新已修卡（改动面真实 + 红/绿齐 + 证据提交改到改动面${skipped}）`)
   } else {

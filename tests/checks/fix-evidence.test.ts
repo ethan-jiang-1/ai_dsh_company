@@ -1,4 +1,6 @@
 // 负例留证 2026-12-21：既有守卫 BUG-177 BUG-178 BUG-181 BUG-182（对齐 guard-red-record 扫描口径补记；原测试仍覆盖其回归）
+// 负例留证 2026-12-24：伪造 runtime/cache/verify/fix-evidence.v2.json（checkedCount 任意）→
+//   BUG-1134 在修复前仍报 ok，门禁必须拒绝信任缓存而逐卡实检。
 // 状态：常驻
 // 何时跑：改 `checks/gates/fix-evidence.ts` 的判据后；`pnpm test:checks`（pre-push 也跑）。keyless，秒级。
 // 跑法：`pnpm exec vitest run --config vitest.checks.config.ts tests/checks/fix-evidence.test.ts`
@@ -9,7 +11,8 @@
 // 负例留证 2026-11-14：删掉 `section(evidence)` 判定 → 「缺节」用例绿（红）；去掉提交交集比较 →
 // 「提交没改到」用例绿（红）。
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import assert from 'node:assert/strict'
@@ -481,10 +484,10 @@ test('浅克隆不可达提交：有 warn 通道时发 fix-evidence-shallow 告�
   } finally { cleanup() }
 })
 
-// 负例留证 2026-12-13：Issue 2 —— 验证 archive-cache 对干净归档命中复用；改动/未跟踪坏卡、
-//   改 package.json scripts、篡改 codeHash、子孙提交复用、历史 rebase（原 HEAD 非祖先）、磁盘命令目标删除或浅克隆一律 fail-closed 失活。
-test('archive-cache：干净历史命中复用；改动/未跟踪/改脚本/codeHash/子孙提交/rebase/磁盘目标/浅克隆一律失活捕红（Issue 2）', () => {
-  const { dir, commit, cleanup } = repo()
+// 负例留证 2026-12-24：BUG-1134 缓存机制拆除后，任何写入 runtime/cache/verify/ 的伪造 JSON（含 checkedCount: 999、
+//   checkedBins/Targets 空数组、headSha 非祖先、或篡改 trees/codeHash）都不得改变 fix-evidence 判据；默认与 --no-cache 完全等价。
+test('BUG-1134：丢弃归档缓存后逐卡实检——伪造/脏目录/改脚本/rebase/删磁盘目标一律按真实现状判', () => {
+  const { dir, commit, git, cleanup } = repo()
   try {
     const sha = commit('packages/demo/a.ts', 'export const a = 1\n', 'feat: a')
     const validBody = [
@@ -493,146 +496,74 @@ test('archive-cache：干净历史命中复用；改动/未跟踪/改脚本/code
       ...evidence(sha), '',
     ].join('\n')
     const relCard = '_backlog/_archive/fixed_bugs/BUG-900-fixture.md'
-    const cardSha = commit(relCard, validBody, 'chore: archive BUG-900')
-    assert.ok(cardSha.length >= 7)
+    commit(relCard, validBody, 'chore: archive BUG-900')
+    const baseHead = git(['rev-parse', 'HEAD'])
 
-    // 0. 非仓根子目录（即使落在父仓 gitignore 目录内）不得借用父仓 HEAD 快照写入缓存
-    const nestedRoot = join(dir, 'ignored-dir/nested-root')
-    const cleanHeadSha = commit('.gitignore', 'ignored-dir/\n', 'chore: ignore nested dir')
-    mkdirSync(nestedRoot, { recursive: true })
-    writeFileSync(join(nestedRoot, 'package.json'), JSON.stringify({ name: 'nested', scripts: { test: 'vitest run' } }))
-    card(nestedRoot, { evidence: evidence(sha) })
-    const nestedRes = gate(nestedRoot)
-    assert.deepEqual(nestedRes.problems, [])
-    assert.equal(existsSync(join(nestedRoot, 'runtime/cache/verify/fix-evidence.v2.json')), false)
-    rmSync(join(dir, 'ignored-dir'), { recursive: true, force: true })
-
-    // 1. 首跑落盘缓存；二跑干净历史命中缓存
     const first = gate(dir)
     assert.deepEqual(first.problems, [])
     assert.match(first.okLine, /fix-evidence ×1/)
-    const cacheFile = join(dir, 'runtime/cache/verify/fix-evidence.v2.json')
-    const savedCacheText = readFileSync(cacheFile, 'utf8')
-    assert.equal(savedCacheText.includes(cleanHeadSha), true)
-    const second = gate(dir)
-    assert.deepEqual(second.problems, [])
-    assert.equal(second.okLine, first.okLine)
+    assert.equal(existsSync(join(dir, 'runtime/cache/verify/fix-evidence.v2.json')), false, '门禁不再写归档缓存文件')
 
-    // 1b. 篡改 codeHash → 强制缓存失活重算（不复用伪造的 checkedCount: 999）
-    const parsedCache = JSON.parse(savedCacheText) as Record<string, unknown>
-    assert.equal(typeof parsedCache.codeHash === 'string' && parsedCache.codeHash.length === 64, true)
-    writeFileSync(cacheFile, JSON.stringify({ ...parsedCache, codeHash: 'deadbeef', checkedCount: 999 }, null, 2))
-    const codeHashMiss = gate(dir)
-    assert.deepEqual(codeHashMiss.problems, [])
-    assert.match(codeHashMiss.okLine, /fix-evidence ×1/)
+    // 伪造 cache 文件（checkedCount: 999 + 不存在的 bins/targets）→ 被完全忽略
+    const cacheDir = join(dir, 'runtime/cache/verify')
+    mkdirSync(cacheDir, { recursive: true })
+    const cacheFile = join(cacheDir, 'fix-evidence.v2.json')
+    writeFileSync(cacheFile, JSON.stringify({
+      version: 2, rootReal: realpathSync(dir), codeHash: 'x', trees: {}, headSha: baseHead,
+      packageScriptsHash: 'y', checkedBins: [], checkedTargets: [], checkedCount: 999,
+    }))
+    const forgedPresent = gate(dir)
+    assert.deepEqual(forgedPresent.problems, [])
+    assert.match(forgedPresent.okLine, /fix-evidence ×1/)
+    assert.doesNotMatch(forgedPresent.okLine, /999/)
 
-    // 1c. 干净子孙提交（HEAD !== cached.headSha 且 cached.headSha 是 HEAD 祖先）→ 走 isCommitAncestorOfHead 命中复用
-    const reloadedCache = JSON.parse(readFileSync(cacheFile, 'utf8')) as Record<string, unknown>
-    writeFileSync(cacheFile, JSON.stringify({ ...reloadedCache, checkedCount: 999 }, null, 2))
-    const laterSha = commit('docs/later.md', 'later\n', 'docs: later unrelated')
-    assert.notEqual(laterSha, cleanHeadSha)
-    const descendantHit = gate(dir)
-    assert.deepEqual(descendantHit.problems, [])
-    assert.match(descendantHit.okLine, /fix-evidence ×999/)
-    assert.match(gate(dir, { noCache: true }).okLine, /fix-evidence ×1/)
-
-    // 2. 新未跟踪坏卡（status -uall 可见）→ 立刻失活捕红，不吃脏缓存
-    const untrackedBad = join(dir, '_backlog/_archive/fixed_bugs/BUG-991-untracked.md')
-    writeFileSync(untrackedBad, '---\nstatus: 已修\nseverity: P2\nopened: 2026-11-14\n---\n\n# bad\n')
+    // 未跟踪坏卡 → 必红
+    writeFileSync(join(dir, '_backlog/_archive/fixed_bugs/BUG-991-untracked.md'), '---\nstatus: 已修\nseverity: P2\nopened: 2026-11-14\n---\n\n# bad\n')
     assert.match(gate(dir).problems.join('；'), /缺「## 修复证据」/)
-    rmSync(untrackedBad)
+    rmSync(join(dir, '_backlog/_archive/fixed_bugs/BUG-991-untracked.md'))
 
-    // 3. 就地篡改已提交归档卡（未提交修改）→ 失活捕红
+    // 就地改坏已提交卡 → 必红
     writeFileSync(join(dir, relCard), '---\nstatus: 已修\nseverity: P2\nopened: 2026-11-14\n---\n\n# dirty bad\n')
     assert.match(gate(dir).problems.join('；'), /缺「## 修复证据」/)
     writeFileSync(join(dir, relCard), validBody)
     assert.deepEqual(gate(dir).problems, [])
 
-    // 4. package.json scripts 被改（未触动归档目录）→ packageScriptsHash 失配，失活捕红
+    // package.json scripts 被改 → 必红
     const origPkg = readFileSync(join(dir, 'package.json'), 'utf8')
     writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'fix-evidence-fixture', scripts: {} }))
     assert.match(gate(dir).problems.join('；'), /pnpm 没有脚本 test/)
     writeFileSync(join(dir, 'package.json'), origPkg)
 
-    // 5. --no-cache 强制全量重算
-    assert.deepEqual(gate(dir, { noCache: true }).problems, [])
-
-    // 6. 浅克隆标记 → 绕过缓存走浅克隆分支（.git/shallow 锚在 sha 使 BUG-900 可达而 11111111 触发跳过告警）
-    commit(
-      '_backlog/_archive/fixed_bugs/BUG-992-shallow-check.md',
-      [
-        '---', 'status: 已修', 'severity: P2', `opened: ${OPENED}`, '---', '',
-        '# BUG-992', '',
-        ...evidence('11111111', 'packages/demo/a.ts'), '',
-      ].join('\n'),
-      'chore: add shallow check card',
-    )
-    assert.match(gate(dir).problems.join('；'), /提交 11111111 不存在/)
-    writeFileSync(join(dir, '.git/shallow'), `${sha}\n`)
-    const shallowRes = gate(dir)
-    assert.deepEqual(shallowRes.problems, [])
-    assert.equal(shallowRes.warns.length, 1)
-  } finally { cleanup() }
-})
-
-test('archive-cache：rebase 改写历史使原 HEAD 非祖先时缓存失活捕红（Issue 2）', () => {
-  const { dir, git, commit, cleanup } = repo()
-  try {
-    const baseSha = commit('README.md', '# base\n', 'chore: base')
-    const fixSha = commit('packages/demo/a.ts', 'export const a = 1\n', 'feat: a')
-    const relCard = '_backlog/_archive/fixed_bugs/BUG-900-fixture.md'
-    const cardBody = [
-      '---', 'status: 已修', 'severity: P2', `opened: ${OPENED}`, '---', '',
-      '# BUG-900：fixture', '',
-      ...evidence(fixSha), '',
-    ].join('\n')
-    const origHead = commit(relCard, cardBody, 'chore: archive BUG-900')
-
-    const warm = gate(dir)
-    assert.deepEqual(warm.problems, [])
-    assert.equal(readFileSync(join(dir, 'runtime/cache/verify/fix-evidence.v2.json'), 'utf8').includes(origHead), true)
-
-    // 改写 main 到不含 fixSha 的基线并提交完全相同的归档目录：tree SHA 与 codeHash 均不变，仅 origHead 不再是 HEAD 祖先
-    git(['checkout', '-q', '-B', 'main', baseSha])
-    const rebasedHead = commit(relCard, cardBody, 'chore: rebased archive without fixSha')
-    assert.notEqual(rebasedHead, origHead)
-
-    const afterRebase = gate(dir)
-    assert.match(afterRebase.problems.join('；'), /不在 HEAD 历史上/)
-    assert.deepEqual(afterRebase.problems, gate(dir, { noCache: true }).problems)
-  } finally { cleanup() }
-})
-
-test('archive-cache：仅存在磁盘的红绿命令目标被删时缓存失活且与 --no-cache 等价（Issue 2）', () => {
-  const { dir, commit, cleanup } = repo()
-  try {
-    const fixSha = commit('packages/demo/a.ts', 'export const a = 1\n', 'feat: a')
+    // 磁盘目标删除 → 必红
     const diskTarget = 'tests/disk-only-evidence.ts'
-    const relCard = '_backlog/_archive/fixed_bugs/BUG-905-disk-target.md'
-    const cardBody = [
-      '---', 'status: 已修', 'severity: P2', `opened: ${OPENED}`, '---', '',
-      '# BUG-905：disk-only target', '',
-      ...evidence(
-        fixSha,
-        'packages/demo/a.ts',
-        `- 红：\`node ${diskTarget}\``,
-        `- 绿：\`node ${diskTarget}\``,
-      ), '',
-    ].join('\n')
-    // 故意让 diskTarget 在 fixSha 之后才提交：fixSha 历史树里不存在该文件，仅靠磁盘存在性通过
     mkdirSync(dirname(join(dir, diskTarget)), { recursive: true })
-    writeFileSync(join(dir, diskTarget), 'console.log("ok")\n')
-    commit(relCard, cardBody, 'chore: add BUG-905 with post-fix disk target')
-
-    const warm = gate(dir)
-    assert.deepEqual(warm.problems, [])
-    const cacheText = readFileSync(join(dir, 'runtime/cache/verify/fix-evidence.v2.json'), 'utf8')
-    assert.equal(cacheText.includes(diskTarget), true)
-
+    writeFileSync(join(dir, diskTarget), '// ok\n')
+    commit(relCard, validBody.replace(/- 红：.*\n- 绿：.*\n/, `- 红：\`node ${diskTarget}\`\n- 绿：\`node ${diskTarget}\`\n`), 'chore: evidence with disk target')
+    assert.deepEqual(gate(dir).problems, [])
     rmSync(join(dir, diskTarget))
-    const afterDelete = gate(dir)
-    assert.match(afterDelete.problems.join('；'), /node 目标不存在：tests\/disk-only-evidence\.ts/)
-    assert.deepEqual(afterDelete.problems, gate(dir, { noCache: true }).problems)
+    assert.match(gate(dir).problems.join('；'), /目标不存在/)
+
+    // rebase 到不含 fixSha 的历史 → 必红（提交不在 HEAD 祖先链）
+    git(['checkout', '-q', '-B', 'main', baseHead])
+    // baseHead 已含 sha（fixSha=sha），改用更早的空提交重建一条不含 sha 的分支
+    git(['checkout', '-q', '--orphan', 'fresh'])
+    git(['rm', '-rf', '--quiet', '.'])
+    commit('README.md', '# fresh base without fix\n', 'chore: orphan base')
+    commit(relCard, validBody, 'chore: archive without fix sha')
+    assert.match(gate(dir).problems.join('；'), /不在 HEAD 历史上/)
+
+    // 浅克隆：sha 不可达 → 走 WARN（宿主无 warn 拒当通过）
+    const { dir: dir2, commit: commit2, cleanup: cleanup2 } = repo()
+    try {
+      const s2 = commit2('packages/demo/a.ts', 'export const a = 2\n', 'feat: b')
+      const rel2 = '_backlog/_archive/fixed_bugs/BUG-992-shallow.md'
+      commit2(rel2, ['---', 'status: 已修', 'severity: P2', `opened: ${OPENED}`, '---', '', '# BUG-992', '', ...evidence('11111111', 'packages/demo/a.ts')].join('\n') + '\n', 'chore: shallow card')
+      assert.match(gate(dir2).problems.join('；'), /提交 11111111 不存在/)
+      writeFileSync(join(dir2, '.git/shallow'), `${s2}\n`)
+      const shallowRes = gate(dir2)
+      assert.deepEqual(shallowRes.problems, [])
+      assert.equal(shallowRes.warns.length, 1)
+    } finally { cleanup2() }
   } finally { cleanup() }
 })
 
@@ -790,4 +721,58 @@ test('BUG-1055：sh 组合短旗/--command=、pnpm --help、越面 vitest 与缺
     assert.match(p2, /BUG-1055-g\.md.*--help/)
     assert.doesNotMatch(p2, /BUG-1055-h\.md/)
   } finally { r2.cleanup() }
+})
+
+// BUG-1134：可伪造归档缓存曾让 fix-evidence 零读卡 PASS；缓存机制整体移除后仍用伪造文件探测，必须不被信任。
+test('BUG-1134：伪造 fix-evidence 归档缓存文件不得旁路逐卡证据检查（缓存文件被完全忽略）', () => {
+  const { dir, commit, cleanup } = repo()
+  try {
+    const realRoot = realpathSync(dir)
+    const sha = commit('packages/demo/a.ts', 'export const a = 1\n', 'feat: a')
+    const lines = ['---', 'status: 已修', 'severity: P1', 'opened: 2026-12-24', '---', '', '# BUG-980：zz-probe', '',
+      '## 修复证据', '', '- 改动面：`packages/demo/a.ts`', '- 红：`sh -c "exit 1"`', '- 绿：`sh -c "exit 1"`', `- 提交：commit ${sha}`, '']
+    commit('_backlog/_archive/fixed_bugs/BUG-980-forged-cache-bypass.md', lines.join('\n'), 'chore: add bad evidence card')
+    // 上面红/绿用的是内联 sh -c（门禁必拒），先确认冷跑确实报错
+    const cold = gate(dir)
+    assert.ok(cold.problems.length > 0, '预期冷跑对坏红绿命令报错')
+
+    // 用门禁自己的键计算规则伪造一份「完美形状」缓存写进 gitignored 的 runtime/
+    const root = process.cwd()
+    const codeFiles = [
+      'checks/gates/fix-evidence.ts',
+      'tools/lib/core/markdown-links.ts',
+      'tools/lib/core/repo-markdown.ts',
+      'tools/lib/core/repository-layout.ts',
+      'packages/company-pack/src/lib/docs/markdown-shape-core.ts',
+      'tools/lib/core/window-contract.ts',
+    ].map(rel => join(root, rel)).sort()
+    const hash = createHash('sha256')
+    for (const file of codeFiles) {
+      hash.update(`${file}\0${existsSync(file) ? readFileSync(file, 'utf8') : ''}\0`)
+    }
+    const treeSha = execFileSync('git', ['rev-parse', 'HEAD:_backlog/_archive/fixed_bugs'], { cwd: dir, encoding: 'utf8' }).trim()
+    const headSha = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: dir, encoding: 'utf8' }).trim()
+    const pkg = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as { scripts?: Record<string, string> }
+    const scriptsHash = createHash('sha256').update(JSON.stringify(pkg.scripts ?? {}), 'utf8').digest('hex')
+    const cacheDir = join(dir, 'runtime/cache/verify')
+    mkdirSync(cacheDir, { recursive: true })
+    writeFileSync(join(cacheDir, 'fix-evidence.v2.json'), JSON.stringify({
+      version: 2,
+      rootReal: realRoot,
+      codeHash: hash.digest('hex'),
+      trees: { '_backlog/_archive/fixed_bugs': treeSha },
+      headSha,
+      packageScriptsHash: scriptsHash,
+      checkedBins: [],
+      checkedTargets: [],
+      checkedCount: 999,
+    }, null, 2))
+
+    const afterForgedCache = gate(dir)
+    assert.ok(
+      afterForgedCache.problems.some(p => p.includes('sh -c') || p.includes('缺「## 修复证据」')),
+      `伪造缓存不得让坏卡 PASS，实际 problems=${JSON.stringify(afterForgedCache.problems)} ok=${afterForgedCache.okLine}`,
+    )
+    assert.equal(existsSync(join(cacheDir, 'fix-evidence.v1.json')), false)
+  } finally { cleanup() }
 })

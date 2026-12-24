@@ -1,15 +1,6 @@
 // 状态：常驻（门禁模块，由 run-gates.ts 装配；跑法 = pnpm verify）
-import { existsSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
-import { fileURLToPath } from 'node:url'
-import { noteEdgeProblems } from '../../tools/lib/core/agent-note-edges.ts'
 import { backlogGcPressureWarnings, backlogLivenessProblems } from '../lib/backlog-liveness.ts'
-import {
-  hashSourceFiles,
-  readArchiveCache,
-  readCleanArchiveSnapshot,
-  writeArchiveCache,
-} from './lib/archive-cache.ts'
 import type { GateContext } from './lib/worktree-files.ts'
 
 // ── _backlog 活状态 + 索引交叉核对门禁（backlog-liveness；D33 原门唯一家）───────
@@ -70,70 +61,16 @@ import type { GateContext } from './lib/worktree-files.ts'
 //   均由各自 `${pool}/README.md` 独占索引；同时恒核 L1 `_backlog/_archive/ledger.json` 与 `escape-stats.json`
 //   闭式结构与 L0-L1 非重、`Next BUG ID` 单调水位、`_backlog/triggers.md` 活链；超出软水位时非阻塞 WARN `backlog-gc-due`。
 //   负例留证 2026-12-13：tests/checks/backlog-metabolism.test.ts + tests/checks/gates-negative.test.ts + gate-mutation。
-export const BACKLOG_CACHE_VERSION = 4
-const BACKLOG_WATCH_DIRS = ['_backlog/_archive', 'notes'] as const
-const BACKLOG_CODE_FILES = [
-  fileURLToPath(import.meta.url),
-  fileURLToPath(new URL('./lib/archive-cache.ts', import.meta.url)),
-  fileURLToPath(new URL('../lib/backlog-liveness.ts', import.meta.url)),
-  fileURLToPath(new URL('../../tools/lib/repo/backlog-ledger.ts', import.meta.url)),
-  fileURLToPath(new URL('../../tools/lib/core/agent-note-edges.ts', import.meta.url)),
-  fileURLToPath(new URL('../../tools/lib/core/agent-note-tree.ts', import.meta.url)),
-  fileURLToPath(new URL('../../tools/lib/core/markdown-links.ts', import.meta.url)),
-  fileURLToPath(new URL('../../tools/lib/core/repo-markdown.ts', import.meta.url)),
-  fileURLToPath(new URL('../../tools/lib/core/repository-layout.ts', import.meta.url)),
-  fileURLToPath(new URL('../../tools/lib/core/window-contract.ts', import.meta.url)),
-] as const
-
-function parseArchiveNoteRefs(raw: Record<string, unknown> | undefined): readonly string[] | undefined {
-  if (raw === undefined) return undefined
-  if (!Array.isArray(raw.archiveNoteRefs) || !raw.archiveNoteRefs.every((v): v is string => typeof v === 'string')) {
-    return undefined
-  }
-  return raw.archiveNoteRefs
-}
-
-function archiveNoteRefsValid(root: string, noteRefs: readonly string[]): boolean {
-  for (const noteRel of noteRefs) {
-    const abs = join(root, noteRel)
-    if (!existsSync(abs) || !statSync(abs).isFile()) return false
-    const missing = noteEdgeProblems({
-      root,
-      file: noteRel,
-      text: readFileSync(abs, 'utf8'),
-      date: '',
-      lifecycle: 'implemented',
-    }).filter(problem => problem.includes('Owns') || problem.includes('Pin'))
-    if (missing.length > 0) return false
-  }
-  return true
-}
+// 2026-12-24（BUG-1133）：拆除 `runtime/cache/verify/backlog-liveness.v*.json` 归档缓存旁路——缓存文件位于
+//   gitignored `runtime/` 且 key 全部由可读源码/git tree 算出，agent 可伪造命中后以 `skipArchivePools: true`
+//   跳过整个归档池（含 P0/多卡批盲审硬闸）。实测无缓存全量检查仅 ~1.6s，缓存收益不值得开门。
+//   负例留证 2026-12-24：伪造 v4 缓存 + 植入无审查记录的 P0 已修卡 → 修复前 ok 假绿；移除缓存后 FAIL。
 
 export function run({ root, ok, fail, warn, noCache = false }: GateContext): void {
-  const codeHash = noCache ? undefined : hashSourceFiles(BACKLOG_CODE_FILES)
-  const snapshot = noCache || codeHash === undefined
-    ? undefined
-    : readCleanArchiveSnapshot(root, BACKLOG_WATCH_DIRS)
-  const cachedRefs = snapshot !== undefined && codeHash !== undefined
-    ? parseArchiveNoteRefs(readArchiveCache(root, 'backlog-liveness', BACKLOG_CACHE_VERSION, snapshot, codeHash))
-    : undefined
-  const cacheHit = cachedRefs !== undefined && archiveNoteRefsValid(root, cachedRefs)
-  const archiveNoteRefs = cacheHit ? undefined : new Set<string>()
+  void noCache
   const backlogRoot = join(root, '_backlog')
-  const problems = backlogLivenessProblems(backlogRoot, {
-    skipArchivePools: cacheHit,
-    archiveNoteRefs,
-  })
+  const problems = backlogLivenessProblems(backlogRoot, { archiveNoteRefs: new Set<string>() })
   if (problems.length === 0) {
-    if (!cacheHit && !noCache && snapshot !== undefined && codeHash !== undefined && archiveNoteRefs !== undefined) {
-      writeArchiveCache(root, 'backlog-liveness', BACKLOG_CACHE_VERSION, {
-        version: BACKLOG_CACHE_VERSION,
-        rootReal: snapshot.rootReal,
-        codeHash,
-        trees: snapshot.trees,
-        archiveNoteRefs: [...archiveNoteRefs].sort(),
-      })
-    }
     for (const msg of backlogGcPressureWarnings(backlogRoot)) {
       warn?.('backlog-gc-due', msg)
     }

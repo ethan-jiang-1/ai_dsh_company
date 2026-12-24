@@ -5,7 +5,8 @@
 // 负例留证 2026-11-28：回退 deliverables-check --only 0 命中 exit 1 / 日期前缀归一、
 //   authorship-audit v3 双根+bucket+bash 检测，或 journal-audit --workspace 自定义盘支持 ⇒ 本组用例子进程退化失败；修复后全绿。BUG-422
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import assert from 'node:assert/strict'
 import { test } from 'vitest'
@@ -300,4 +301,48 @@ test('Eval Wave 4 CLI：tool-usage-audit --self-test & escape-rate-audit --self-
   assert.match(cbFail.stderr, /CIRCUIT_BREAKER count .* exceeds --max-circuit-breakers 0/)
   const cbPass = runScript('checks/audit/escape-rate-audit.ts', ['--window-days', '30', '--max-circuit-breakers', '999'])
   assert.equal(cbPass.code, 0, cbPass.stdout + cbPass.stderr)
+})
+
+// 负例留证 2026-12-24：喂基线等值假摘要或给非空基线加 --bootstrap 曾 exit 0 打 PASS →
+//   BUG-1169 与 BUG-1170 修复前红（断言非零失败），修复后全部拒收转绿。
+test('BUG-1169：coverage-ratchet 拒绝用 --summary 跳过测试或用无出处摘要复用', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'r8-cov-summary-'))
+  try {
+    const baseline = JSON.parse(readFileSync(join(ROOT, 'checks/lib/coverage-baseline.json'), 'utf8')) as {
+      files: Record<string, { statements: number; branches: number }>
+    }
+    const summary: Record<string, unknown> = { total: { statements: { pct: 100 }, branches: { pct: 100 } } }
+    for (const [rel, m] of Object.entries(baseline.files)) {
+      summary[join(ROOT, rel)] = { statements: { pct: m.statements }, branches: { pct: m.branches } }
+    }
+    const fakePath = join(dir, 'coverage-summary.json')
+    writeFileSync(fakePath, JSON.stringify(summary), 'utf8')
+
+    const alone = runScript('checks/audit/coverage-ratchet.ts', ['--summary', fakePath])
+    assert.notEqual(alone.code, 0, `--summary 不得跳过测试执行并返回 PASS：${alone.stdout}`)
+    assert.equal(alone.stdout.includes('coverage-ratchet: PASS'), false)
+
+    const inline = runScript('checks/audit/coverage-ratchet.ts', [`--summary=${fakePath}`])
+    assert.notEqual(inline.code, 0, `--summary=<path> 等号内联形态同样不得跳过测试或误读预置假摘要：${inline.stdout}`)
+    assert.equal(inline.stdout.includes('coverage-ratchet: PASS'), false)
+
+    const reused = runScript('checks/audit/coverage-ratchet.ts', ['--summary', fakePath, '--from-existing'])
+    assert.notEqual(reused.code, 0, `--from-existing 复用无出处摘要必须拒收：${reused.stdout}`)
+    assert.equal(reused.stdout.includes('coverage-ratchet: PASS'), false)
+
+    const fromExistingAlone = runScript('checks/audit/coverage-ratchet.ts', ['--from-existing'])
+    assert.notEqual(fromExistingAlone.code, 0, `--from-existing 跳过真实覆盖率运行的旁路已废除：${fromExistingAlone.stdout}`)
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
+test('BUG-1170：coverage-ratchet --bootstrap 在基线已存在且非空时拒绝执行', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'r8-cov-bootstrap-'))
+  try {
+    const summary = { total: { statements: { pct: 10 }, branches: { pct: 10 } } }
+    const fakePath = join(dir, 'coverage-summary.json')
+    writeFileSync(fakePath, JSON.stringify(summary), 'utf8')
+    const res = runScript('checks/audit/coverage-ratchet.ts', ['--bootstrap', '--summary', fakePath])
+    assert.notEqual(res.code, 0, `--bootstrap 不得在已有非空基线时清空红项打 PASS：${res.stdout}`)
+    assert.equal(res.stdout.includes('coverage-ratchet: PASS'), false)
+  } finally { rmSync(dir, { recursive: true, force: true }) }
 })
