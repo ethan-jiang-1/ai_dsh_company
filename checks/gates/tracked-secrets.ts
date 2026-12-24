@@ -42,6 +42,10 @@ function runSecretAssignments({ root, ok, fail }: GateContext): void {
     }
   }
 
+  if (scanned === 0) {
+    fail('tracked-secrets', '未扫描到任何可扫文本文件（0 扫描对象不得假绿）')
+    return
+  }
   if (hits.length === 0) {
     ok(`tracked-secrets ×${String(scanned)}（working-tree tracked + untracked 非 ignored，零硬编码凭据赋值；跳过 ${String(skipped)} 个二进制/超大/夹具件）`)
     return
@@ -73,11 +77,13 @@ function runTokenUrls({ root, ok, fail }: GateContext): void {
     }
   }
 
-  if (hits.length > 0) {
+  if (scanned === 0) {
+    fail('tracked-token', '未扫描到任何可扫文本文件（0 扫描对象不得假绿）')
+  } else if (hits.length > 0) {
     const suffix = hits.length > 5 ? `；共 ${String(hits.length)} 件` : ''
     fail('tracked-token', `working-tree 文件含 token URL（值不打印）：${hits.slice(0, 5).join('；')}${suffix}`)
   } else {
-    ok(`tracked-token ×${String(scanned)}（working-tree tracked + untracked 非 ignored，零 token URL；跳过 ${String(candidates.skipped)} 个 >2MB 或非普通文件）`)
+    ok(`tracked-token ×${String(scanned)}（working-tree tracked + untracked 非 ignored，零 token URL；跳过 ${String(candidates.skipped)} 个二进制/非普通文件）`)
   }
 }
 

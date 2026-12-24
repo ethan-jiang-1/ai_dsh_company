@@ -372,3 +372,27 @@ test('2026-12-24：无 COMPANY_REF 字面量的间接传参 host 写入口仍被
     assert.doesNotMatch(joined, /non-fs-calls\.ts/)
   } finally { rmSync(root, { recursive: true, force: true }) }
 })
+
+// 负例留证 2026-12-24：createRequire / 动态 import 命名空间与解构别名下的 fs 写盘逃逸写入口对账 → BUG-1141 修复前漏检，修复后全部拦下。
+test('BUG-1141：createRequire 与动态 import 的 fs 命名空间/解构别名写盘必须登记为写入口', () => {
+  const root = mkdtempSync(join(tmpdir(), 'carriers-b1141-'))
+  try {
+    const hostDir = join(root, 'packages/company-pack/src/host')
+    mkdirSync(hostDir, { recursive: true })
+    const writers: Array<[string, string]> = [
+      ['req-ns.ts', "import { createRequire } from 'node:module'\nconst require = createRequire(import.meta.url)\nconst fsp = require('node:fs/promises')\nexport const w = (p: string, d: string) => fsp.writeFile(p, d)\n"],
+      ['req-inline.ts', "import { createRequire } from 'node:module'\nexport const w = (p: string, d: string) => createRequire(import.meta.url)('node:fs/promises').writeFile(p, d)\n"],
+      ['dyn-ns.ts', "export const w = async (p: string, d: string) => { const fsp = await import('node:fs/promises'); return fsp.writeFile(p, d) }\n"],
+      ['dyn-destruct.ts', "export const w = async (p: string, d: string) => { const { writeFile: wf } = await import('node:fs/promises'); return wf(p, d) }\n"],
+      ['builtin-module.ts', "const fsp = (globalThis.process as unknown as { getBuiltinModule(s: string): { writeFile(p: string, d: string): Promise<void> } }).getBuiltinModule('node:fs/promises')\nexport const w = (p: string, d: string) => fsp.writeFile(p, d)\n"],
+    ]
+    for (const [name, body] of writers) writeFileSync(join(hostDir, name), body, 'utf8')
+    writeFileSync(join(hostDir, 'non-fs-service.ts'), "export function w(svc: { writeFile(a: string, b: string): void }, p: string) { svc.writeFile(p, 'x') }\n", 'utf8')
+
+    const problems = gate(root).problems.join('；')
+    for (const [name] of writers) {
+      assert.ok(problems.includes(`${name}:`), `${name} 的未登记写盘必须被 company-root-carriers 报红，实际：${problems}`)
+    }
+    assert.ok(!problems.includes('non-fs-service.ts'), `普通服务对象的方法调用不得误报：${problems}`)
+  } finally { rmSync(root, { recursive: true, force: true }) }
+})

@@ -57,6 +57,10 @@ export function run({ root, ok, fail }: GateContext): void {
       }
     }
   }
+  if (claims === 0 && problems.length === 0) {
+    fail('guard-red-record', '未发现任何带 BUG-nnn 的具名守卫声明（0 守卫不得假绿）')
+    return
+  }
   if (problems.length === 0) {
     ok(`guard-red-record ×${String(claims)} 条守卫声明（${String(guards.size)} 个 BUG 号；每条都对到真事故卡 + 自带红配方）`)
   } else {

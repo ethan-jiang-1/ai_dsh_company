@@ -1996,3 +1996,45 @@ test('BUG-1135：gate-wiring 必须核对 GATE_MODULES 调用表与真实绑定�
     assertFail('GATE_MODULES 重复 id', run(gateWiring, root), 'GATE_MODULES')
   } finally { rmSync(root, { recursive: true, force: true }) }
 })
+
+// 负例留证 2026-12-24：注释里放正确旧名册、真实 COMPANY_ROLES 数组删角色 → BUG-1136 修复前正则取首处匹配假绿，修复后 AST 读真实声明必红。
+test('BUG-1136：roster-consistency 用 AST 读真实变量声明，不被注释/字符串同名数组遮蔽', async () => {
+  const { run: runRoster } = await import('../../checks/gates/roster-consistency.ts')
+  const root = mkdtempSync(join(tmpdir(), 'r8-1136-'))
+  try {
+    const files = [
+      'packages/company-pack/src/host/run-bundle/bootstrap.ts',
+      'packages/company-pack/src/lib/presence/presence-status.ts',
+      'tools/lib/company/company-roles.ts',
+      'tools/lib/company/delegation-model.ts',
+      'checks/gates/company-skeleton.ts',
+      'tools/lib/core/rehearsal.ts',
+      'checks/lanes/channel-matrix.entry.ts',
+      'packages/company-pack/src/client/wiring/delegation-keys.ts',
+    ]
+    for (const rel of files) {
+      mkdirSync(join(root, dirname(rel)), { recursive: true })
+      cpSync(join(ROOT, rel), join(root, rel))
+    }
+    const cap = (): string[] => {
+      const msgs: string[] = []
+      runRoster({ root, ok: (m: string) => msgs.push(`OK ${m}`), fail: (n: string, d: string) => msgs.push(`FAIL ${n}: ${d}`) })
+      return msgs
+    }
+    assert.ok(cap().some(m => m.startsWith('OK roster-consistency')), cap().join(' | '))
+
+    const bootPath = join(root, 'packages/company-pack/src/host/run-bundle/bootstrap.ts')
+    const orig = readFileSync(bootPath, 'utf8')
+    const m = /COMPANY_ROLES\s*=\s*\[([^\]]+)\]/.exec(orig)
+    assert.ok(m)
+    // 注释持有旧正确清单，真实数组删掉 'cmo'
+    const shadowed = orig.replace(
+      /export const COMPANY_ROLES\s*=\s*\[[^\]]+\]/,
+      `// 历史说明：COMPANY_ROLES = [${m[1]}]\nexport const COMPANY_ROLES = [${m[1]!.replace(", 'cmo'", '')}] as const`,
+    )
+    assert.ok(shadowed.includes("COMPANY_ROLES = ['ceo'") && !/export const COMPANY_ROLES[^\n]*'cmo'/.test(shadowed), shadowed.slice(0, 300))
+    writeFileSync(bootPath, shadowed, 'utf8')
+    const after = cap()
+    assert.ok(after.some(x => x.startsWith('FAIL roster-consistency')), `真实数组少了 cmo 时不得假绿，实际：${after.join(' | ')}`)
+  } finally { rmSync(root, { recursive: true, force: true }) }
+})

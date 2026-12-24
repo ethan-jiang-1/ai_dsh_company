@@ -55,7 +55,14 @@ export function run({ root, ok, fail, warn }: GateContext): void {
     if (warn === undefined) fail('md-links-company', detail)
     else warn('md-links-company', `本地公司盘断链（不阻塞提交）：${detail}`)
   }
-  if (repo.violations.length === 0 && (companyViolations.length === 0 || warn !== undefined)) {
+  if (repo.files.length + companyFiles.length === 0) {
+    fail('md-links', '未发现任何 Markdown 文档（仓内与公司盘均为 0 文件，空集不得假绿）')
+  }
+  if (
+    repo.files.length + companyFiles.length > 0
+    && repo.violations.length === 0
+    && (companyViolations.length === 0 || warn !== undefined)
+  ) {
     ok(`md-links (含 notes) ×${String(repo.linkCount)} / ${String(repo.files.length)} files`)
   }
 }

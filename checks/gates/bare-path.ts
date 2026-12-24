@@ -119,6 +119,10 @@ export function run({ root, ok, fail, verbose = false }: GateContext): void {
   const barePathWarn: string[] = []
 
   const nowFiles = collectNowFiles(root)
+  if (nowFiles.length === 0) {
+    fail('bare-path', '活文档扫描集合 nowFiles 为 0（空集不得假绿）')
+    return
+  }
   const warnFiles = collectWarnFiles(root)
   const vendorTracked = vendorTrackedPaths(root)
 

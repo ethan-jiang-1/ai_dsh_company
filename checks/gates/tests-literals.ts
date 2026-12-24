@@ -59,6 +59,10 @@ export function run({ root, ok, fail }: GateContext): void {
       }
     }
   }
+  if (files.length === 0) {
+    fail('tests-literals', 'tests 扫描 spec 数为 0（空集不得假绿）')
+    return
+  }
   if (problems.length === 0) {
     ok(`tests-literals（${String(files.length)} 个 spec；公司事实零字面量，例外 ${String(ALLOW.size)} 条）`)
   } else {

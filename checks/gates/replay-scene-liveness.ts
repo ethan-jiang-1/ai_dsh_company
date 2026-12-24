@@ -163,6 +163,11 @@ export function run(ctx: GateContext): void {
     const scenes = readdirSync(replayRoot, { withFileTypes: true })
       .filter(e => e.isDirectory() && !e.name.startsWith('.') && !e.isSymbolicLink())
       .map(e => e.name).sort()
+    if (scenes.length === 0) {
+      // BUG-1174：目录存在但零场景（或全为软链/点前缀）与「目录缺失」一样不得 ok(×0) 假绿。
+      fail('replay-scene-liveness', 'snapshots/replay/ 下没有任何可用场景目录（0 场景不得假绿）')
+      return
+    }
     const problems: string[] = []
     const tally = { runnable: 0, archived: 0, baseline: 0 }
     for (const scene of scenes) {

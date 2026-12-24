@@ -17,6 +17,7 @@ export function run({ root, ok, fail }: GateContext): void {
   const pack = join(root, PACK)
   if (!existsSync(pack)) { fail('pack-content-paths', `${PACK} 不在盘上`); return }
   const files = walkFilesByExt(pack, ['.md'])
+  if (files.length === 0) { fail('pack-content-paths', 'pack 内没有任何 .md 文件可扫（空集不得假绿）'); return }
   const problems: string[] = []
   let checked = 0
   for (const rel of files) {

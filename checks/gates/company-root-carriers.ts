@@ -183,16 +183,41 @@ interface HostFsBindings {
   readonly aliases: ReadonlyMap<string, string>
   readonly fsAmbiguousAliases: ReadonlyMap<string, string>
   readonly fsNamespaces: ReadonlySet<string>
+  readonly requireFns: ReadonlySet<string>
 }
 
 function isFsImportSpecifier(spec: string): boolean {
   return FS_MODULE_SPECIFIERS.has(spec)
 }
 
+function unwrapFsExpr(expr: ts.Expression): ts.Expression {
+  let cur = expr
+  for (;;) {
+    if (ts.isAwaitExpression(cur) || ts.isParenthesizedExpression(cur)) { cur = cur.expression; continue }
+    if (ts.isAsExpression(cur) || ts.isSatisfiesExpression(cur)) { cur = cur.expression; continue }
+    return cur
+  }
+}
+
+/** BUG-1141：`createRequire` / `require` / 动态 `import()` / `getBuiltinModule` 的 fs 模块来源识别。 */
+function fsSpecFromCallExpr(expr: ts.Expression, requireFns: ReadonlySet<string>): string | undefined {
+  const e = unwrapFsExpr(expr)
+  if (!ts.isCallExpression(e) || e.arguments.length === 0) return undefined
+  const firstArg = e.arguments[0]
+  if (firstArg === undefined || !ts.isStringLiteralLike(firstArg) || !isFsImportSpecifier(firstArg.text)) return undefined
+  if (e.expression.kind === ts.SyntaxKind.ImportKeyword) return firstArg.text
+  if (ts.isIdentifier(e.expression) && requireFns.has(e.expression.text)) return firstArg.text
+  if (ts.isCallExpression(e.expression) && ts.isIdentifier(e.expression.expression)
+    && e.expression.expression.text === 'createRequire') return firstArg.text
+  if (ts.isPropertyAccessExpression(e.expression) && e.expression.name.text === 'getBuiltinModule') return firstArg.text
+  return undefined
+}
+
 function collectHostFsBindings(sf: ts.SourceFile): HostFsBindings {
   const aliases = new Map<string, string>()
   const fsAmbiguousAliases = new Map<string, string>()
   const fsNamespaces = new Set<string>()
+  const requireFns = new Set<string>(['require'])
 
   for (const stmt of sf.statements) {
     if (!ts.isImportDeclaration(stmt) || !ts.isStringLiteral(stmt.moduleSpecifier)) continue
@@ -218,13 +243,27 @@ function collectHostFsBindings(sf: ts.SourceFile): HostFsBindings {
     }
   }
 
+  const collectRequireBindings = (node: ts.Node): void => {
+    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer !== undefined) {
+      const init = unwrapFsExpr(node.initializer)
+      if (ts.isCallExpression(init) && ts.isIdentifier(init.expression) && init.expression.text === 'createRequire') {
+        requireFns.add(node.name.text)
+      }
+    }
+    ts.forEachChild(node, collectRequireBindings)
+  }
+  ts.forEachChild(sf, collectRequireBindings)
+
   const collectDecl = (node: ts.Node): void => {
     if (ts.isVariableDeclaration(node) && node.initializer !== undefined) {
-      const init = node.initializer
+      const init = unwrapFsExpr(node.initializer)
       if (ts.isIdentifier(node.name)) {
-        if (ts.isPropertyAccessExpression(init)) {
+        if (fsSpecFromCallExpr(init, requireFns) !== undefined) {
+          fsNamespaces.add(node.name.text)
+        } else if (ts.isPropertyAccessExpression(init)) {
           const prop = init.name.text
-          const baseIsFs = ts.isIdentifier(init.expression) && fsNamespaces.has(init.expression.text)
+          const baseIsFs = (ts.isIdentifier(init.expression) && fsNamespaces.has(init.expression.text))
+            || fsSpecFromCallExpr(init.expression, requireFns) !== undefined
           if (baseIsFs && prop === 'promises') {
             fsNamespaces.add(node.name.text)
           } else if (UNAMBIGUOUS_WRITE_CALLS.has(prop)) {
@@ -240,13 +279,16 @@ function collectHostFsBindings(sf: ts.SourceFile): HostFsBindings {
           if (amb !== undefined) fsAmbiguousAliases.set(node.name.text, amb)
         }
       } else if (ts.isObjectBindingPattern(node.name)) {
-        const fromFsInit = (ts.isIdentifier(init) && fsNamespaces.has(init.text))
+        const fromFsInit = fsSpecFromCallExpr(init, requireFns) !== undefined
+          || (ts.isIdentifier(init) && fsNamespaces.has(init.text))
           || (ts.isPropertyAccessExpression(init) && init.name.text === 'promises'
-            && ts.isIdentifier(init.expression) && fsNamespaces.has(init.expression.text))
+            && ((ts.isIdentifier(init.expression) && fsNamespaces.has(init.expression.text))
+              || fsSpecFromCallExpr(init.expression, requireFns) !== undefined))
         for (const el of node.name.elements) {
           if (!ts.isIdentifier(el.name)) continue
           const prop = el.propertyName && ts.isIdentifier(el.propertyName) ? el.propertyName.text : el.name.text
-          if (UNAMBIGUOUS_WRITE_CALLS.has(prop)) aliases.set(el.name.text, prop)
+          if (fromFsInit && prop === 'promises') fsNamespaces.add(el.name.text)
+          else if (UNAMBIGUOUS_WRITE_CALLS.has(prop)) aliases.set(el.name.text, prop)
           else if (fromFsInit && AMBIGUOUS_FS_WRITE_CALLS.has(prop)) fsAmbiguousAliases.set(el.name.text, prop)
         }
       }
@@ -254,20 +296,22 @@ function collectHostFsBindings(sf: ts.SourceFile): HostFsBindings {
     ts.forEachChild(node, collectDecl)
   }
   ts.forEachChild(sf, collectDecl)
-  return { aliases, fsAmbiguousAliases, fsNamespaces }
+  return { aliases, fsAmbiguousAliases, fsNamespaces, requireFns }
 }
 
-function isFsNamespaceExpr(expr: ts.Expression, fsNamespaces: ReadonlySet<string>): boolean {
+function isFsNamespaceExpr(expr: ts.Expression, fsNamespaces: ReadonlySet<string>, requireFns: ReadonlySet<string>): boolean {
+  if (fsSpecFromCallExpr(expr, requireFns) !== undefined) return true
   if (ts.isIdentifier(expr)) return fsNamespaces.has(expr.text)
   if (ts.isPropertyAccessExpression(expr) && expr.name.text === 'promises') {
-    return ts.isIdentifier(expr.expression) && fsNamespaces.has(expr.expression.text)
+    return (ts.isIdentifier(expr.expression) && fsNamespaces.has(expr.expression.text))
+      || fsSpecFromCallExpr(expr.expression, requireFns) !== undefined
   }
   return false
 }
 
 /** 首个 host 写调用所在行（1-based）；明确写原语全量拦，短名仅从 `node:fs*` 导入时拦（避免 `sessionTitle.rename` / `persistence.open` 误报）。 */
 function firstWriteCallLine(sf: ts.SourceFile): number | undefined {
-  const { aliases, fsAmbiguousAliases, fsNamespaces } = collectHostFsBindings(sf)
+  const { aliases, fsAmbiguousAliases, fsNamespaces, requireFns } = collectHostFsBindings(sf)
   let line: number | undefined
   const visit = (node: ts.Node): void => {
     if (line !== undefined) return
@@ -280,11 +324,11 @@ function firstWriteCallLine(sf: ts.SourceFile): number | undefined {
       } else if (ts.isPropertyAccessExpression(callee) && ts.isIdentifier(callee.name)) {
         const prop = callee.name.text
         matched = UNAMBIGUOUS_WRITE_CALLS.has(prop)
-          || (AMBIGUOUS_FS_WRITE_CALLS.has(prop) && isFsNamespaceExpr(callee.expression, fsNamespaces))
+          || (AMBIGUOUS_FS_WRITE_CALLS.has(prop) && isFsNamespaceExpr(callee.expression, fsNamespaces, requireFns))
       } else if (ts.isElementAccessExpression(callee) && ts.isStringLiteralLike(callee.argumentExpression)) {
         const prop = callee.argumentExpression.text
         matched = UNAMBIGUOUS_WRITE_CALLS.has(prop)
-          || (AMBIGUOUS_FS_WRITE_CALLS.has(prop) && isFsNamespaceExpr(callee.expression, fsNamespaces))
+          || (AMBIGUOUS_FS_WRITE_CALLS.has(prop) && isFsNamespaceExpr(callee.expression, fsNamespaces, requireFns))
       }
       if (matched) {
         line = sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1

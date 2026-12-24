@@ -30,7 +30,6 @@ const SELF = 'checks/gates/tracked-portability.ts'
 const ALLOW_PREFIXES = [
   'notes/archived/',
   '_backlog/_archive/',
-  'snapshots/',
   'checks/lib/ci-security-gates/fixtures/',
 ]
 /** 合成 fixture 里允许的占位用户名（不是真实机器）。 */
@@ -90,6 +89,9 @@ export function run({ root, ok, fail }: GateContext): void {
     }
   }
 
+  if (scanned === 0 && problems.length === 0) {
+    problems.push('tracked-portability 扫描文本文件数为 0（空集不得假绿）')
+  }
   if (problems.length === 0) {
     ok(`tracked-portability ×${String(scanned)}（working-tree tracked + untracked 非 ignored；LF/无 home 路径/无大小写冲突/无 macOS 专属命令）`)
   } else {

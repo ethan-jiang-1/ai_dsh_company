@@ -75,6 +75,7 @@ export function run({ root, ok, fail }: GateContext): void {
   const { problems: clientProblems, crossEdgeCount } = evaluateClientDomainGraph(clientEdges, {})
   problems.push(...clientProblems)
   problems.push(...findClientImportCycles(clientFiles, clientIntraEdges))
+  if (files.length === 0) problems.push('src 扫描文件数为 0（空集不得假绿）')
   if (problems.length === 0) {
     const summary = `src-layering ×${String(files.length)} 文件 / ${String(edgeCount)} 条相对引用`
     const detail = `client→lib、host→lib、root→{host,lib}；client ${String(crossEdgeCount)} 跨域边 / 0 环`

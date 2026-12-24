@@ -6,7 +6,7 @@
 // `--exclude-standard` 仍排除 .gitignore 的产物（lib/、runtime/、node_modules/ 等），
 // 所以不会把构建残留当源码扫；CI/fresh clone 下与 `git ls-files` 等价。
 import { execFileSync } from 'node:child_process'
-import { existsSync, readdirSync, statSync, type Stats } from 'node:fs'
+import { existsSync, readdirSync, statSync, type Stats, openSync, readSync, closeSync } from 'node:fs'
 import { extname, join } from 'node:path'
 import { errorMessage } from '../../../tools/lib/core/window-contract.ts'
 import { memoizeInGateRun } from '../../lib/gate-run-cache.ts'
@@ -110,9 +110,25 @@ export function collectWorktreeTextCandidates(
     } catch {
       continue
     }
-    if (!stat.isFile() || stat.size > options.maxBytes) {
+    if (!stat.isFile()) {
       skipped++
       continue
+    }
+    // BUG-1172（2026-12-24）：不再按 maxBytes 静默跳过超大文本文件（2MB padding 曾可绕过密钥扫描）；
+    // 超尺寸文件仍先做 8KB NUL 二进制快检——二进制跳过，文本照常读入扫描（maxBytes 保留参数兼容）。
+    if (stat.size > options.maxBytes) {
+      let fd: number | undefined
+      try {
+        fd = openSync(abs, 'r')
+        const buf = Buffer.alloc(8192)
+        const n = readSync(fd, buf, 0, buf.length, 0)
+        if (buf.subarray(0, n).includes(0)) { skipped++; continue }
+      } catch {
+        skipped++
+        continue
+      } finally {
+        if (fd !== undefined) closeSync(fd)
+      }
     }
     files.push({ rel, abs })
   }

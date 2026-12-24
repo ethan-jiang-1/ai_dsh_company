@@ -30,7 +30,8 @@ export function run({ root, ok, fail }: GateContext): void {
     if (entry.isDirectory()) return entry.name === 'node_modules' ? [] : walk(path)
     return /\.(?:spec|test)\.tsx?$/.test(entry.name) ? [path] : []
   })
-  const files = walk(testsDir).sort()
+  const files = existsSync(testsDir) ? walk(testsDir).sort() : []
+  if (files.length === 0) { fail('spec-duplicates', 'tests 目录不存在或扫描测试文件数为 0（空集不得假绿）'); return }
   const byHash = new Map<string, string[]>()
   for (const file of files) {
     const normalized = readFileSync(file, 'utf8')
