@@ -26,6 +26,14 @@ import { apply as applyTabDiag } from '../../tools/dev/dev-tab-diag/index.js'
 
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => { setTimeout(resolve, ms) })
 
+async function waitForCondition(predicate: () => boolean, timeoutMs = 5_000): Promise<void> {
+  const deadline = Date.now() + timeoutMs
+  while (!predicate()) {
+    if (Date.now() >= deadline) break
+    await sleep(15)
+  }
+}
+
 async function waitForListeningPort(child: ChildProcess): Promise<number> {
   return new Promise((resolve, reject) => {
     let buf = ''
@@ -320,7 +328,7 @@ test('verifyPidIsDshInstance 与 EPERM 沙箱回退：识别真持锁进程、�
     assert.equal(stopRes.available, true)
     const stoppedPids: readonly number[] = stopRes.stoppedPids
     assert.ok(child.pid !== undefined && stoppedPids.includes(child.pid))
-    await sleep(150)
+    await waitForCondition(() => !verifyPidIsDshInstance(child.pid, { home }))
     assert.equal(verifyPidIsDshInstance(child.pid, { home }), false)
   } finally {
     process.env.PATH = origPath
@@ -692,7 +700,7 @@ test('回归守卫：无监听端口拒绝、跨 home 隔离、无 fd company-pa
       const elapsed = Date.now() - t0
       assert.equal(winStop.status, 0, winStop.stderr)
       assert.ok(elapsed < 3_000, `expected fast SIGTERM stop (<3s), got ${String(elapsed)}ms`)
-      await sleep(100)
+      await waitForCondition(() => leaseOut.includes('GOT_SIGTERM'))
       assert.ok(leaseOut.includes('GOT_SIGTERM'), 'expected dshPid to receive SIGTERM instead of blind SIGKILL')
     } finally {
       try { leaseChild.kill('SIGKILL') } catch { /* exited */ }
@@ -879,10 +887,11 @@ test('BUG-575：window --detach 启动后父进程退出仍独立常驻，抗 SI
     assert.equal(stopRes.status, 0, stopRes.stderr)
     assert.equal(existsSync(stateFile), false, 'state file must be removed by --stop')
     assert.equal(existsSync(detachedLog), false, 'detached.log must be removed by --stop')
-    await sleep(150)
-    let dead = false
-    try { process.kill(capturedDshPid, 0) } catch { dead = true }
-    assert.equal(dead, true, 'detached dshPid must stop after --stop')
+    const isPidDead = (pid: number): boolean => {
+      try { process.kill(pid, 0); return false } catch { return true }
+    }
+    await waitForCondition(() => isPidDead(capturedDshPid!))
+    assert.equal(isPidDead(capturedDshPid), true, 'detached dshPid must stop after --stop')
   } finally {
     if (typeof capturedDshPid === 'number') {
       try { process.kill(capturedDshPid, 'SIGKILL') } catch { /* already stopped */ }
@@ -918,7 +927,7 @@ test('Round 2 live 诊断增强：dev-tab-diag console/rpc-error/title-loop 熔�
   mockConsole.warn('noise ignored')
   mockConsole.warn('web boot: warning client delayed')
   await win.fetch('http://127.0.0.1:59252/api/rpc-soft-fail', { method: 'POST' })
-  await sleep(10)
+  await waitForCondition(() => (sandbox.__DSH_DEV_DIAG__?.events() ?? []).some(e => e.kind === 'rpc-error'))
 
   // Trigger burst title writes (>20 within 200ms) -> loop breaker emits title-loop and pauses
   const obs1 = observers[1]
@@ -1134,10 +1143,11 @@ test('S1 互补集成：window --detach --debug 后再普通启动必须拒复�
     assert.equal(normalState.launchConfig?.debug, false)
     assert.equal(normalState.launchConfig?.overlays?.some(p => p.endsWith('/debug.overlay.yml')), false)
 
-    await sleep(100)
-    let oldDead = false
-    try { process.kill(debugState.dshPid, 0) } catch { oldDead = true }
-    assert.equal(oldDead, true, 'old --debug dshPid must be terminated when normal window replaces it')
+    const isOldDead = (): boolean => {
+      try { process.kill(debugState.dshPid, 0); return false } catch { return true }
+    }
+    await waitForCondition(isOldDead)
+    assert.equal(isOldDead(), true, 'old --debug dshPid must be terminated when normal window replaces it')
 
     // 3. 再次普通启动：秒级热复用
     const reuseRes = spawnSync(

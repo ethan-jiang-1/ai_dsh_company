@@ -36,7 +36,7 @@ function temp(): string {
   return root
 }
 
-async function waitFor(predicate: () => boolean, timeoutMs = 2000): Promise<void> {
+async function waitFor(predicate: () => boolean, timeoutMs = 5000): Promise<void> {
   const deadline = Date.now() + timeoutMs
   while (Date.now() < deadline) {
     if (predicate()) return
@@ -45,8 +45,23 @@ async function waitFor(predicate: () => boolean, timeoutMs = 2000): Promise<void
   throw new Error('condition not met before timeout')
 }
 
-async function sleep(ms: number): Promise<void> {
-  await new Promise(resolve => setTimeout(resolve, ms))
+function trackBridgeFetch(inner: CompanyHubFetch = fetch): {
+  readonly fetchImpl: CompanyHubFetch
+  waitCycles(count: number): Promise<void>
+} {
+  let listCalls = 0
+  const fetchImpl: CompanyHubFetch = async (url, init) => {
+    const res = await inner(url, init)
+    if ((init?.method ?? 'GET') === 'GET' && url.endsWith('/docs')) listCalls += 1
+    return res
+  }
+  return {
+    fetchImpl,
+    async waitCycles(count: number): Promise<void> {
+      const target = listCalls + count * 2
+      await waitFor(() => listCalls >= target)
+    },
+  }
 }
 
 describe('S2 Hub docs bridge', () => {
@@ -85,13 +100,15 @@ describe('S2 Hub docs bridge', () => {
     mkdirSync(dirname(join(root, path)), { recursive: true })
     writeFileSync(join(root, path), 'ORIGINAL')
     store.putDoc({ seat: 'ceo', path, text: 'ORIGINAL', ifMatch: 0 })
+    const tracker = trackBridgeFetch()
     bridges.push(startHubDocsBridge({
       seat: 'ceo', hubUrl: server.url, token: 'ceo-token', roots: [root], pollMs: 20,
+      fetchImpl: tracker.fetchImpl,
     }))
     await waitFor(() => existsSync(join(root, '.dsh-company/collaboration-docs-sync.json')))
     store.putDoc({ seat: 'ceo', path, text: '', deleted: true, ifMatch: 1 })
     await waitFor(() => !existsSync(join(root, path)))
-    await sleep(80)
+    await tracker.waitCycles(2)
     expect(store.getDoc(path)?.deleted).toBe(true)
     expect(store.getDoc(path)?.version).toBe(2)
     expect(existsSync(join(root, path))).toBe(false)
@@ -112,12 +129,13 @@ describe('S2 Hub docs bridge', () => {
       }
       return fetch(url, init)
     }
+    const tracker = trackBridgeFetch(fetchImpl)
     bridges.push(startHubDocsBridge({
       seat: 'ceo', hubUrl: server.url, token: 'ceo-token', roots: [root], pollMs: 20,
-      fetchImpl, onError: (error) => { errors.push(error) },
+      fetchImpl: tracker.fetchImpl, onError: (error) => { errors.push(error) },
     }))
     await waitFor(() => raced && errors.length > 0)
-    await sleep(80)
+    await tracker.waitCycles(2)
     expect(readFileSync(join(root, path), 'utf8')).toBe('LOCAL-EDIT')
     expect(store.getDoc(path)?.text).toBe('REMOTE-WINNER')
     expect(String(errors[0])).toContain('Hub docs conflict')
@@ -164,12 +182,13 @@ describe('S2 Hub docs bridge', () => {
     mkdirSync(dirname(join(root, path)), { recursive: true })
     writeFileSync(join(root, path), 'V1')
     const errors: unknown[] = []
+    const tracker = trackBridgeFetch()
     bridges.push(startHubDocsBridge({
       seat: 'ceo', hubUrl: server.url, token: 'ceo-token', roots: [root], pollMs: 20,
-      onError: (error) => { errors.push(error) },
+      fetchImpl: tracker.fetchImpl, onError: (error) => { errors.push(error) },
     }))
     await waitFor(() => store.getDoc(path)?.version === 1)
-    await sleep(60)
+    await tracker.waitCycles(2)
     expect(errors).toEqual([])
   })
 
@@ -217,11 +236,12 @@ describe('S2 Hub docs bridge', () => {
       }
       return fetch(url, init)
     }
+    const tracker = trackBridgeFetch(fetchImpl)
     bridges.push(startHubDocsBridge({
-      seat: 'ceo', hubUrl: server.url, token: 'ceo-token', roots: [root], pollMs: 20, fetchImpl,
+      seat: 'ceo', hubUrl: server.url, token: 'ceo-token', roots: [root], pollMs: 20, fetchImpl: tracker.fetchImpl,
     }))
     await waitFor(() => raced)
-    await sleep(60)
+    await tracker.waitCycles(2)
     expect(readFileSync(join(root, path), 'utf8')).toBe('V2-CONCURRENT')
   })
 
@@ -241,12 +261,13 @@ describe('S2 Hub docs bridge', () => {
       if (init.method === 'GET' && url.includes(encodeURIComponent(path))) docGets += 1
       return fetch(url, init)
     }
+    const tracker = trackBridgeFetch(fetchImpl)
     bridges.push(startHubDocsBridge({
-      seat: 'ceo', hubUrl: server.url, token: 'ceo-token', roots: [ownerWs, dutyWs], pollMs: 20, fetchImpl,
+      seat: 'ceo', hubUrl: server.url, token: 'ceo-token', roots: [ownerWs, dutyWs], pollMs: 20, fetchImpl: tracker.fetchImpl,
     }))
     await waitFor(() => readFileSync(join(dutyWs, path), 'utf8') === 'V2-OWNER')
     const getsAfterSync = docGets
-    await sleep(100)
+    await tracker.waitCycles(2)
     expect(readFileSync(join(ownerWs, path), 'utf8')).toBe('V2-OWNER')
     expect(docGets).toBe(getsAfterSync)
   })
@@ -271,17 +292,20 @@ describe('S2 Hub docs bridge', () => {
         raced = true
         const res = await fetch(url, init)
         writeFileSync(join(ownerWs, path), 'V2-OWNER-EDIT')
-        // 模拟 dutyWs 随后写入时拿到更新的 mtimeMs
-        await sleep(15)
+        // 确定性制造 ownerWs mtime 早于 dutyWs 随后写入的投影，零睡眠复现 TOCTOU 窗口
+        const older = new Date(Date.now() - 2000)
+        utimesSync(join(ownerWs, path), older, older)
         return res
       }
       return fetch(url, init)
     }
+    const tracker = trackBridgeFetch(fetchImpl)
     bridges.push(startHubDocsBridge({
-      seat: 'ceo', hubUrl: server.url, token: 'ceo-token', roots: [ownerWs, dutyWs], pollMs: 20, fetchImpl,
+      seat: 'ceo', hubUrl: server.url, token: 'ceo-token', roots: [ownerWs, dutyWs], pollMs: 20, fetchImpl: tracker.fetchImpl,
     }))
     await waitFor(() => raced)
-    await sleep(120)
+    await waitFor(() => readFileSync(join(dutyWs, path), 'utf8') === 'V2-OWNER-EDIT')
+    await tracker.waitCycles(2)
     expect(readFileSync(join(ownerWs, path), 'utf8')).toBe('V2-OWNER-EDIT')
     expect(readFileSync(join(dutyWs, path), 'utf8')).toBe('V2-OWNER-EDIT')
   })
@@ -301,8 +325,9 @@ describe('BUG-840：Hub 墓碑不得删除 host 或非白名单路径', () => {
       }
       return new Response(JSON.stringify({ ok: true }), { status: 200 })
     }
-    bridges.push(startHubDocsBridge({ seat: 'ceo', hubUrl: 'http://hub.invalid', token: 't', roots: [root], pollMs: 20, fetchImpl }))
-    await sleep(80)
+    const tracker = trackBridgeFetch(fetchImpl)
+    bridges.push(startHubDocsBridge({ seat: 'ceo', hubUrl: 'http://hub.invalid', token: 't', roots: [root], pollMs: 20, fetchImpl: tracker.fetchImpl }))
+    await tracker.waitCycles(2)
     expect(readFileSync(victim, 'utf8')).toBe('KEEP')
   })
 })
@@ -351,12 +376,13 @@ describe('BUG-841：并发窗口、持久基线与本地删除', () => {
     const root = temp()
     mkdirSync(dirname(join(root, path)), { recursive: true })
     writeFileSync(join(root, path), 'V1')
-    bridges.push(startHubDocsBridge({ seat: 'ceo', hubUrl: server.url, token: 'ceo-token', roots: [root], pollMs: 20 }))
+    const tracker = trackBridgeFetch()
+    bridges.push(startHubDocsBridge({ seat: 'ceo', hubUrl: server.url, token: 'ceo-token', roots: [root], pollMs: 20, fetchImpl: tracker.fetchImpl }))
     await waitFor(() => store.getDoc(path)?.version === 1)
     await waitFor(() => existsSync(join(root, '.dsh-company/collaboration-docs-sync.json')))
     rmSync(join(root, path))
     await waitFor(() => store.getDoc(path)?.deleted === true)
-    await sleep(80)
+    await tracker.waitCycles(2)
     expect(existsSync(join(root, path))).toBe(false)
     expect(store.getDoc(path)?.version).toBe(2)
   })
@@ -371,13 +397,14 @@ describe('BUG-869/870：双根本地删除与落后基线', () => {
     const duty = temp()
     mkdirSync(dirname(join(owner, path)), { recursive: true })
     writeFileSync(join(owner, path), 'V1')
-    bridges.push(startHubDocsBridge({ seat: 'ceo', hubUrl: server.url, token: 'ceo-token', roots: [owner, duty], pollMs: 20 }))
+    const tracker = trackBridgeFetch()
+    bridges.push(startHubDocsBridge({ seat: 'ceo', hubUrl: server.url, token: 'ceo-token', roots: [owner, duty], pollMs: 20, fetchImpl: tracker.fetchImpl }))
     await waitFor(() => store.getDoc(path)?.version === 1)
     await waitFor(() => existsSync(join(duty, path)))
     rmSync(join(owner, path))
     await waitFor(() => store.getDoc(path)?.deleted === true)
     await waitFor(() => !existsSync(join(duty, path)))
-    await sleep(80)
+    await tracker.waitCycles(2)
     expect(existsSync(join(owner, path))).toBe(false)
   })
 
@@ -386,12 +413,13 @@ describe('BUG-869/870：双根本地删除与落后基线', () => {
     const root = temp()
     mkdirSync(dirname(join(root, path)), { recursive: true })
     writeFileSync(join(root, path), 'V1')
-    bridges.push(startHubDocsBridge({ seat: 'cfo', hubUrl: server.url, token: 'cfo-token', roots: [root], pollMs: 20 }))
+    const tracker = trackBridgeFetch()
+    bridges.push(startHubDocsBridge({ seat: 'cfo', hubUrl: server.url, token: 'cfo-token', roots: [root], pollMs: 20, fetchImpl: tracker.fetchImpl }))
     await waitFor(() => store.getDoc(path)?.version === 1)
     await waitFor(() => existsSync(join(root, '.dsh-company/collaboration-docs-sync.json')))
     store.putDoc({ seat: 'cfo', path, text: 'V2-FROM-OTHER-NODE', ifMatch: 1 })
     await waitFor(() => readFileSync(join(root, path), 'utf8') === 'V2-FROM-OTHER-NODE')
-    await sleep(80)
+    await tracker.waitCycles(2)
     expect(store.getDoc(path)?.text).toBe('V2-FROM-OTHER-NODE')
     expect(store.getDoc(path)?.version).toBe(2)
   })
@@ -405,12 +433,13 @@ describe('BUG-869/870：双根本地删除与落后基线', () => {
     writeFileSync(ext, 'V1')
     mkdirSync(dirname(join(root, path)), { recursive: true })
     writeFileSync(join(root, path), 'V1')
-    bridges.push(startHubDocsBridge({ seat: 'cfo', hubUrl: server.url, token: 'cfo-token', roots: [root], pollMs: 20 }))
+    const tracker = trackBridgeFetch()
+    bridges.push(startHubDocsBridge({ seat: 'cfo', hubUrl: server.url, token: 'cfo-token', roots: [root], pollMs: 20, fetchImpl: tracker.fetchImpl }))
     await waitFor(() => store.getDoc(path)?.version === 1)
     await waitFor(() => existsSync(join(root, '.dsh-company/collaboration-docs-sync.json')))
     rmSync(join(root, path))
     symlinkSync(ext, join(root, path))
-    await sleep(80)
+    await tracker.waitCycles(2)
     expect(store.getDoc(path)?.deleted).toBe(false)
     expect(store.getDoc(path)?.text).toBe('V1')
   })
@@ -424,12 +453,13 @@ describe('BUG-869/870：双根本地删除与落后基线', () => {
     writeFileSync(join(r0, path), 'V2-OWNER')
     writeFileSync(join(r1, path), 'V2-DUTY')
     const errors: unknown[] = []
+    const tracker = trackBridgeFetch()
     bridges.push(startHubDocsBridge({
       seat: 'cfo', hubUrl: server.url, token: 'cfo-token', roots: [r0, r1], pollMs: 20,
-      onError: e => errors.push(e),
+      fetchImpl: tracker.fetchImpl, onError: e => errors.push(e),
     }))
     await waitFor(() => errors.length > 0)
-    await sleep(60)
+    await tracker.waitCycles(2)
     expect(readFileSync(join(r0, path), 'utf8')).toBe('V2-OWNER')
     expect(readFileSync(join(r1, path), 'utf8')).toBe('V2-DUTY')
   })
@@ -442,12 +472,13 @@ describe('BUG-869/870：双根本地删除与落后基线', () => {
     store.putDoc({ seat: 'cfo', path, text: '', deleted: true, ifMatch: 1 })
     writeFileSync(join(root, path), 'LOCAL-NO-BASELINE')
     const errors: unknown[] = []
+    const tracker = trackBridgeFetch()
     bridges.push(startHubDocsBridge({
       seat: 'cfo', hubUrl: server.url, token: 'cfo-token', roots: [root], pollMs: 20,
-      onError: e => errors.push(e),
+      fetchImpl: tracker.fetchImpl, onError: e => errors.push(e),
     }))
     await waitFor(() => errors.length > 0)
-    await sleep(60)
+    await tracker.waitCycles(2)
     expect(store.getDoc(path)?.deleted).toBe(true)
     expect(readFileSync(join(root, path), 'utf8')).toBe('LOCAL-NO-BASELINE')
   })
@@ -513,9 +544,10 @@ describe('BUG-869/870：双根本地删除与落后基线', () => {
     mkdirSync(dirname(join(ownerRoot, path)), { recursive: true })
     writeFileSync(join(ownerRoot, path), 'V1')
     const errors: unknown[] = []
+    const tracker = trackBridgeFetch()
     bridges.push(startHubDocsBridge({
       seat: 'cfo', hubUrl: server.url, token: 'cfo-token', roots: [ownerRoot, dutyRoot], pollMs: 20,
-      onError: (error) => { errors.push(error) },
+      fetchImpl: tracker.fetchImpl, onError: (error) => { errors.push(error) },
     }))
     await waitFor(() =>
       existsSync(join(ownerRoot, '.dsh-company/collaboration-docs-sync.json'))
@@ -527,7 +559,7 @@ describe('BUG-869/870：双根本地删除与落后基线', () => {
     mkdirSync(join(dutyRoot, path), { recursive: true })
     rmSync(join(ownerRoot, path))
     await waitFor(() => errors.some(e => String(e).includes('local-delete projection remove failed')))
-    await sleep(60)
+    await tracker.waitCycles(2)
     expect(store.getDoc(path)?.deleted).toBe(true)
     const dutyState = JSON.parse(readFileSync(join(dutyRoot, '.dsh-company/collaboration-docs-sync.json'), 'utf8')) as {
       docs: Record<string, { deleted: boolean }>
@@ -569,14 +601,17 @@ describe('BUG-1078 / BUG-1079：双盘 blockedPull 与 GET deleted 传播', () =
       return fetch(url, init)
     }
     let raceListCount = 0
-    const bridge = startHubDocsBridge({ seat: 'cfo', hubUrl: server.url, token: 'cfo-token', roots: [owner, duty], pollMs: 25, fetchImpl })
+    const tracker = trackBridgeFetch(fetchImpl)
+    const bridge = startHubDocsBridge({
+      seat: 'cfo', hubUrl: server.url, token: 'cfo-token', roots: [owner, duty], pollMs: 25, fetchImpl: tracker.fetchImpl,
+    })
     bridges.push(bridge)
     await waitFor(() => existsSync(join(duty, path)) && readFileSync(join(duty, path), 'utf8') === 'V1')
     await waitFor(() => existsSync(join(owner, '.dsh-company/collaboration-docs-sync.json')))
     store.putDoc({ seat: 'cfo', path, text: 'V2-HUB', ifMatch: 1 })
     armRace = true
     await waitFor(() => raced)
-    await sleep(100)
+    await tracker.waitCycles(2)
     expect(pulledV2).toBe(false)
     expect(readFileSync(join(owner, path), 'utf8')).toBe('V3-OWNER-LOCAL')
     expect(readFileSync(join(duty, path), 'utf8')).not.toBe('V2-HUB')
@@ -601,7 +636,8 @@ describe('BUG-1078 / BUG-1079：双盘 blockedPull 与 GET deleted 传播', () =
       }
       return fetch(url, init)
     }
-    bridges.push(startHubDocsBridge({ seat: 'cfo', hubUrl: server.url, token: 'cfo-token', roots: [root], pollMs: 5000, fetchImpl }))
+    const bridge = startHubDocsBridge({ seat: 'cfo', hubUrl: server.url, token: 'cfo-token', roots: [root], pollMs: 5000, fetchImpl })
+    bridges.push(bridge)
     await waitFor(() => existsSync(join(root, '.dsh-company/collaboration-docs-sync.json')))
     expect(existsSync(join(root, path))).toBe(false)
     const state = JSON.parse(readFileSync(join(root, '.dsh-company/collaboration-docs-sync.json'), 'utf8')) as {
@@ -609,5 +645,9 @@ describe('BUG-1078 / BUG-1079：双盘 blockedPull 与 GET deleted 传播', () =
     }
     expect(state.docs[path]?.deleted).toBe(true)
     expect(state.docs[path]?.version).toBe(2)
+    const stopStart = Date.now()
+    await bridge.stop()
+    bridges.splice(bridges.indexOf(bridge), 1)
+    expect(Date.now() - stopStart).toBeLessThan(1500)
   })
 })

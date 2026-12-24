@@ -83,12 +83,28 @@ async function boot(workspaceDir: string): Promise<BootHandle> {
   return { child: processChild, output: () => output }
 }
 
+async function waitForExit(child: ChildProcess, timeoutMs: number): Promise<boolean> {
+  if (child.exitCode !== null || child.signalCode !== null) return true
+  return await new Promise<boolean>((resolve) => {
+    const done = (exited: boolean): void => {
+      clearTimeout(timer)
+      child.off('exit', onExit)
+      resolve(exited)
+    }
+    const onExit = (): void => { done(true) }
+    const timer = setTimeout(() => { done(false) }, timeoutMs)
+    child.once('exit', onExit)
+    if (child.exitCode !== null || child.signalCode !== null) done(true)
+  })
+}
+
 async function stop(handle: { child: ChildProcess } | undefined): Promise<void> {
-  if (handle?.child.pid === undefined) return
-  try { process.kill(-handle.child.pid, 'SIGTERM') } catch { /* gone */ }
-  await sleep(1200)
-  try { process.kill(-handle.child.pid, 'SIGKILL') } catch { /* gone */ }
-  await sleep(300)
+  const child = handle?.child
+  if (child?.pid === undefined) return
+  try { process.kill(-child.pid, 'SIGTERM') } catch { /* gone */ }
+  if (await waitForExit(child, 3000)) return
+  try { process.kill(-child.pid, 'SIGKILL') } catch { /* gone */ }
+  await waitForExit(child, 1000)
 }
 
 try {

@@ -84,6 +84,26 @@ async function mount(element: ReturnType<typeof createElement>): Promise<HTMLEle
   return host
 }
 
+async function flushMicrotasks(rounds = 4): Promise<void> {
+  await act(async () => {
+    for (let i = 0; i < rounds; i += 1) await Promise.resolve()
+  })
+}
+
+async function waitUntil(assertion: () => void, timeoutMs = 5000): Promise<void> {
+  const deadline = Date.now() + timeoutMs
+  for (;;) {
+    await flushMicrotasks(4)
+    try {
+      assertion()
+      return
+    } catch (error) {
+      if (Date.now() >= deadline) throw error
+      await new Promise(resolve => setTimeout(resolve, 10))
+    }
+  }
+}
+
 describe('待办页签：挂起项、空态与断流（R3-10）', () => {
   it('没有挂起项且无边界时给诚实的空态，而不是一张空白面板', async () => {
     // 工作区已就绪（cwd 已解析）才算「真的没有」；未就绪属于边界，按 327/328 的规则压住空态。
@@ -212,15 +232,16 @@ describe('待办页签：跨会话挂起项（BUG-292）', () => {
         }),
       ])))
     const host = await mount(createElement(AttentionTab, props({ pageHistory, useSessions: useSessionsStub })))
-    await act(async () => { await new Promise(resolve => setTimeout(resolve, 30)) })
-    expect(pageHistory, '候选应被读到').toHaveBeenCalled()
-    expect(host.textContent).toContain('折扣线双签')
-    expect(host.textContent).toContain('待批审批')
+    await waitUntil(() => {
+      expect(pageHistory, '候选应被读到').toHaveBeenCalled()
+      expect(host.textContent).toContain('折扣线双签')
+      expect(host.textContent).toContain('待批审批')
+    })
   })
 
   it('page 面缺席时不报错、退回只覆盖本会话（空态仍诚实）', async () => {
     const host = await mount(createElement(AttentionTab, props({ useSessions: useSessionsStub })))
-    await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)) })
+    await flushMicrotasks(6)
     expect(host.textContent).toContain(zh['attention.emptyWaiting'])
     expect(host.textContent).toContain('同工作区其它会话')
   })
@@ -238,8 +259,7 @@ describe('AttentionTab · 历史读取的边界（BUG-305）', () => {
   it('全部会话读失败 ⇒ 出现错误行，且不说「没有等你的事」', async () => {
     const pageHistory = vi.fn<SessionPageFace>(async () => ({ ok: false as const, error: { message: 'gateway unavailable' } }))
     const host = await mount(createElement(AttentionTab, props({ pageHistory, useSessions: useSessionsStub })))
-    await act(async () => { await new Promise(resolve => setTimeout(resolve, 30)) })
-    expect(host.textContent).toContain('历史读不到')
+    await waitUntil(() => { expect(host.textContent).toContain('历史读不到') })
     // 错误行自己会引用「不是『没有等你的事』」，所以这里断言的是空态原句（带破折号）不出现。
     expect(host.textContent).not.toContain('没有等你的事——')
   })
@@ -249,9 +269,10 @@ describe('AttentionTab · 历史读取的边界（BUG-305）', () => {
       ? makeSessionPageOk([makeSessionHistoryRecord({ type: 'turn/start', seq: 9, time: 1, data: {} })])
       : makeSessionPageOk([], true)))
     const host = await mount(createElement(AttentionTab, props({ pageHistory, useSessions: useSessionsStub })))
-    await act(async () => { await new Promise(resolve => setTimeout(resolve, 30)) })
-    expect(host.textContent).toContain('只扫描了最近')
-    expect(host.textContent).toContain('800')
+    await waitUntil(() => {
+      expect(host.textContent).toContain('只扫描了最近')
+      expect(host.textContent).toContain('800')
+    })
   })
 })
 
@@ -272,7 +293,7 @@ describe('AttentionTab · cwd 未解析时不跨工作区（BUG-323）', () => {
       }),
     ]))
     const host = await mount(createElement(AttentionTab, props({ pageHistory, useSessions: useSessionsStub })))
-    await act(async () => { await new Promise(resolve => setTimeout(resolve, 30)) })
+    await flushMicrotasks(6)
     expect(pageHistory).not.toHaveBeenCalled()
     expect(host.textContent).toContain('工作区还没就绪')
     expect(host.textContent).not.toContain('别的 workspace 的审批')
@@ -293,16 +314,14 @@ describe('AttentionTab · 注意力管线的边界', () => {
     ])
     const pageHistory = vi.fn<SessionPageFace>(async () => makeSessionPageOk([]))
     const host = await mount(createElement(AttentionTab, props({ pageHistory, useSessions: useSessionsStub })))
-    await act(async () => { await new Promise(resolve => setTimeout(resolve, 30)) })
-    expect(host.textContent).toContain('历史会话未展开')
+    await waitUntil(() => { expect(host.textContent).toContain('历史会话未展开') })
   })
 
   it('本会话事件超窗 ⇒ 「只保留最近 N 条事件」，且压住空态（BUG-317）', async () => {
     const frames: TeamStreamFrame[] = Array.from({ length: 1001 }, (_, i) => ({ kind: 'event' as const, event: { type: 'turn/start', time: 1000 + i, data: { i } } }))
     const follow = async function* (): AsyncIterable<TeamStreamFrame> { for (const frame of frames) yield frame }
     const host = await mount(createElement(AttentionTab, props({ follow })))
-    await act(async () => { await new Promise(resolve => setTimeout(resolve, 60)) })
-    expect(host.textContent).toContain('只保留最近')
+    await waitUntil(() => { expect(host.textContent).toContain('只保留最近') })
     expect(host.textContent).not.toContain('没有等你的事——')
   })
 })
@@ -324,8 +343,7 @@ describe('AttentionTab · 审批流被截的信号（BUG-320）', () => {
       ? makeSessionPageOk([makeSessionHistoryRecord({ type: 'turn/start', seq: 9, time: 1, data: {} })])
       : makeSessionPageOk(asked)))
     const host = await mount(createElement(AttentionTab, props({ pageHistory, useSessions: useSessionsStub })))
-    await act(async () => { await new Promise(resolve => setTimeout(resolve, 40)) })
-    expect(host.textContent).toContain('条待你处理的事项未显示')
+    await waitUntil(() => { expect(host.textContent).toContain('条待你处理的事项未显示') })
   })
 })
 
@@ -347,8 +365,7 @@ describe('AttentionTab · 问询从历史重建（BUG-319）', () => {
       ? makeSessionPageOk([makeSessionHistoryRecord({ type: 'turn/start', seq: 9, time: 1, data: {} })])
       : makeSessionPageOk(events)))
     const host = await mount(createElement(AttentionTab, props({ pageHistory, useSessions: useSessionsStub })))
-    await act(async () => { await new Promise(resolve => setTimeout(resolve, 40)) })
-    expect(host.textContent).toContain('刷新后还在吗')
+    await waitUntil(() => { expect(host.textContent).toContain('刷新后还在吗') })
   })
 })
 
@@ -367,8 +384,7 @@ describe('AttentionTab · 本会话 capped（BUG-327）', () => {
     const six = Array.from({ length: 6 }, (_, i) => ask(1000 + i))
     const follow = async function* (): AsyncIterable<TeamStreamFrame> { yield { kind: 'history' as const, events: six } }
     const host = await mount(createElement(AttentionTab, props({ follow, useSessions: makeSessionsHook(readyRows) })))
-    await act(async () => { await new Promise(resolve => setTimeout(resolve, 40)) })
-    expect(host.textContent).toContain('条待你处理的事项未显示')
+    await waitUntil(() => { expect(host.textContent).toContain('条待你处理的事项未显示') })
     expect(host.textContent).not.toContain('没有等你的事——')
   })
 })
@@ -385,8 +401,7 @@ describe('AttentionTab · 边界组合矩阵（BUG-328）', () => {
 
   const expectBoundary = async (element: ReturnType<typeof createElement>, contains: string, absent = '没有等你的事——') => {
     const host = await mount(element)
-    await act(async () => { await new Promise(resolve => setTimeout(resolve, 40)) })
-    expect(host.textContent).toContain(contains)
+    await waitUntil(() => { expect(host.textContent).toContain(contains) })
     expect(host.textContent).not.toContain(absent)
   }
 
@@ -419,7 +434,7 @@ describe('AttentionTab · 边界组合矩阵（BUG-328）', () => {
       AttentionTab,
       props({ useSessions: makeSessionsHook([...readyRows, ...many]), pageHistory: page([]) }),
     ))
-    await act(async () => { await new Promise(resolve => setTimeout(resolve, 40)) })
+    await waitUntil(() => { expect(host.querySelector('[data-attention-empty-bounded]')).not.toBeNull() })
     const boundedEmpty = host.querySelector('[data-attention-empty-bounded]')
     expect(boundedEmpty).not.toBeNull()
     expect(boundedEmpty?.textContent).toContain('边界')
@@ -677,7 +692,7 @@ describe('AttentionTab i18n（空态 / 边界态 / 多源 token 填充态）', (
       useSessions,
       pageHistory,
     })))
-    await act(async () => { await new Promise(resolve => setTimeout(resolve, 25)) })
+    await waitUntil(() => { expect(host.textContent).toContain('子代理待批') })
 
     expect(host.textContent).toContain('子代理待批')
     expect(host.textContent).not.toContain('工作区还没就绪')
@@ -715,9 +730,10 @@ describe('AttentionTab i18n（空态 / 边界态 / 多源 token 填充态）', (
       useSessions: wsASessions,
       pageHistory: pageFailA,
     })))
-    await act(async () => { await new Promise(r => setTimeout(r, 15)) })
-    expect(host.querySelector(`.${primitivesCss['wk-error']}`)).not.toBeNull()
-    expect(host.querySelector('[data-attention-empty-bounded]')).not.toBeNull()
+    await waitUntil(() => {
+      expect(host.querySelector(`.${primitivesCss['wk-error']}`)).not.toBeNull()
+      expect(host.querySelector('[data-attention-empty-bounded]')).not.toBeNull()
+    })
 
     // Switch to Workspace B whose read is still pending -> MUST NOT keep Workspace A's failed/boundary banner while B loads
     await act(async () => {
@@ -811,10 +827,11 @@ describe('AttentionTab i18n（空态 / 边界态 / 多源 token 填充态）', (
         reason: 'One minute ago item',
       }],
     })))
-    await act(async () => { await new Promise(r => setTimeout(r, 15)) })
-    expect(host.textContent).toContain('follow-stream-string-broken')
-    expect(host.textContent).toContain('Audit Brief')
-    expect(host.textContent).toContain(zh['attention.minuteAgo'])
+    await waitUntil(() => {
+      expect(host.textContent).toContain('follow-stream-string-broken')
+      expect(host.textContent).toContain('Audit Brief')
+      expect(host.textContent).toContain(zh['attention.minuteAgo'])
+    })
   })
 })
 
@@ -845,9 +862,11 @@ describe('BUG-922 / BUG-931：subagent 主视图的待办归属', () => {
       // 生产 follow(sessionId) 经 leadOf 归 lead；此例只验证子代理历史目标（不再用 mock follow 冒充「sub 流」）。
       follow: async function* () { /* 空流 */ },
     })))
-    await act(async () => { await new Promise(resolve => setTimeout(resolve, 30)) })
+    await waitUntil(() => {
+      const handles = [...host.querySelectorAll('button')].filter(btn => btn.textContent?.includes(zh['attention.handle']))
+      expect(handles).toHaveLength(1)
+    })
     const handles = [...host.querySelectorAll('button')].filter(btn => btn.textContent?.includes(zh['attention.handle']))
-    expect(handles).toHaveLength(1)
     await act(async () => { handles[0]!.click() })
     expect(openSession).toHaveBeenCalledWith({ parentSessionId: 'lead-a', childSessionId: 'sub-a', mode: 'unknown' })
   })
@@ -868,8 +887,7 @@ describe('BUG-922 / BUG-931：subagent 主视图的待办归属', () => {
       pageHistory,
       follow: async function* () { yield { kind: 'history', events: [approval] } },
     })))
-    await act(async () => { await new Promise(resolve => setTimeout(resolve, 30)) })
-    expect(host.textContent).toContain('lead 的待批')
+    await waitUntil(() => { expect(host.textContent).toContain('lead 的待批') })
     const handles = [...host.querySelectorAll('button')].filter(btn => btn.textContent?.includes(zh['attention.handle']))
     expect(handles).toHaveLength(1)
     await act(async () => { handles[0]!.click() })
@@ -881,8 +899,7 @@ describe('BUG-922 / BUG-931：subagent 主视图的待办归属', () => {
       useSessions: resolvedSessions(),
       follow: async function* () { throw new Error('stream-down-now') },
     })))
-    await act(async () => { await new Promise(resolve => setTimeout(resolve, 30)) })
-    expect(host.textContent).toContain('stream-down-now')
+    await waitUntil(() => { expect(host.textContent).toContain('stream-down-now') })
     expect(host.textContent).not.toContain(zh['attention.emptyWaiting'])
     expect(host.textContent).toContain(zh['attention.emptyWaitingBounded'])
   })

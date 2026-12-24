@@ -57,6 +57,15 @@ async function register(seat: string, token: string): Promise<void> {
   expect(response.status).toBe(200)
 }
 
+async function waitFor(predicate: () => boolean, timeoutMs = 5000): Promise<void> {
+  const deadline = Date.now() + timeoutMs
+  while (Date.now() < deadline) {
+    if (predicate()) return
+    await new Promise(resolve => setTimeout(resolve, 10))
+  }
+  throw new Error('condition not met before timeout')
+}
+
 async function create(token: string, prompt = 'Q', threadKey = 'thread-1'): Promise<HubMessageView> {
   const response = await json<MessageResponse>('/messages', {
     method: 'POST',
@@ -99,8 +108,14 @@ describe('S2 Hub HTTP auth and messages', () => {
   it('long-polls a message state and a to-seat inbox without busy waiting', async () => {
     const first = await create('ceo-token')
     await json(`/messages/${first.id}/claim`, { method: 'POST', body: JSON.stringify({ claimToken: 'w' }) }, 'cfo-token')
+    let polled = 0
+    const origGet = store.getMessage.bind(store)
+    store.getMessage = (id, seat) => {
+      if (id === first.id) polled += 1
+      return origGet(id, seat)
+    }
     const wait = json<MessageResponse>(`/messages/${first.id}?wait=2000`, {}, 'ceo-token')
-    await new Promise(resolve => setTimeout(resolve, 30))
+    await waitFor(() => polled >= 1)
     await json(`/messages/${first.id}/result`, { method: 'POST', body: JSON.stringify({ ok: true, text: 'LATER', claimToken: 'w' }) }, 'cfo-token')
     const settled = await wait
     expect(settled.status).toBe(200)
@@ -174,27 +189,28 @@ describe('S2 Hub HTTP auth and messages', () => {
       signal: ac2.signal,
     }).catch(() => undefined)
 
-    await new Promise(resolve => setTimeout(resolve, 60))
+    await waitFor(() => listCalls >= 1 && getCalls >= 1)
     ac1.abort()
     ac2.abort()
     await Promise.all([p1, p2])
     await new Promise(resolve => setTimeout(resolve, 30))
     const listAtAbort = listCalls
     const getAtAbort = getCalls
-    await new Promise(resolve => setTimeout(resolve, 180))
+    await new Promise(resolve => setTimeout(resolve, 100))
     expect(listCalls).toBe(listAtAbort)
     expect(getCalls).toBe(getAtAbort)
 
     // S1: verify server.close() also aborts in-flight long-polls cleanly with zero post-close DB polling
     const srv2 = await startHubServer({ store, adminToken: ADMIN, port: 0 })
+    const listBeforeSrv2 = listCalls
     const inflight = fetch(`${srv2.url}/messages?since=99&wait=5000`, {
       headers: { authorization: 'Bearer cfo-token' },
     }).catch(() => undefined)
-    await new Promise(resolve => setTimeout(resolve, 40))
+    await waitFor(() => listCalls > listBeforeSrv2)
     await srv2.close()
     await inflight
     const listAtClose = listCalls
-    await new Promise(resolve => setTimeout(resolve, 120))
+    await new Promise(resolve => setTimeout(resolve, 100))
     expect(listCalls).toBe(listAtClose)
   })
 
@@ -466,10 +482,16 @@ describe('S2 Hub HTTP docs', () => {
   // 负例留证 2026-12-20：BUG-805 —— 长轮询与慢请求体未复检 `authenticate(token)` + `seatEpoch`
   //   ⇒ 吊销后仍推送信件并返回 200（红）。
   it('BUG-805：token 轮换/seatEpoch 递增后，在途长轮询与跨轮换慢写均返回 401 且零落库', async () => {
+    let pollEntered = false
+    const origList = store.listMessages.bind(store)
+    store.listMessages = (input) => {
+      pollEntered = true
+      return origList(input)
+    }
     const poll = fetch(`${server.url}/messages?since=0&wait=5000`, {
       headers: { authorization: 'Bearer cfo-token' },
     })
-    await new Promise(resolve => setTimeout(resolve, 60))
+    await waitFor(() => pollEntered)
     store.registerSeat({ seat: 'cfo', nodeId: 'cfo-node', token: 'cfo-token-v2', seatEpoch: 2 })
     store.postNotice({ from: 'ceo', to: 'cfo', threadKey: 't1', body: 'POST-REVOCATION-SECRET' })
     const pollRes = await poll
@@ -545,9 +567,9 @@ describe('BUG-917：notice 的 ?wait 立即返回', () => {
       body: JSON.stringify({ from: 'cfo', to: 'ceo', threadKey: 'thread-1', body: 'OWNER-ANSWER' }),
     }, 'cfo-token')
     const t0 = Date.now()
-    const read = await json<MessageResponse>(`/messages/${posted.body.message.id}?wait=500`, {}, 'ceo-token')
+    const read = await json<MessageResponse>(`/messages/${posted.body.message.id}?wait=2000`, {}, 'ceo-token')
     expect(read.status).toBe(200)
-    expect(Date.now() - t0).toBeLessThan(400)
+    expect(Date.now() - t0).toBeLessThan(1000)
   })
 })
 

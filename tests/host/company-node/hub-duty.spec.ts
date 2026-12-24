@@ -6,7 +6,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { HubStore } from '../../../packages/company-pack/src/host/hub/hub-store.ts'
 import { startHubServer, type HubServerHandle } from '../../../packages/company-pack/src/host/hub/hub-server.ts'
 import type { DutyConsultInput } from '../../../packages/company-pack/src/host/company-node/duty-shell.ts'
@@ -27,7 +27,7 @@ afterEach(async () => {
   store.close()
 })
 
-async function waitFor(predicate: () => boolean, timeoutMs = 2000): Promise<void> {
+async function waitFor(predicate: () => boolean, timeoutMs = 5000): Promise<void> {
   const deadline = Date.now() + timeoutMs
   while (Date.now() < deadline) {
     if (predicate()) return
@@ -102,63 +102,79 @@ describe('S2 Hub duty worker', () => {
     expect(hubDutyRetryDelayMs(10, 100, 5000)).toBe(5000)
     expect(hubDutyRetryDelayMs(2000, 0, 5000)).toBe(0)
 
-    const timestamps: number[] = []
-    let pollStep = 0
-    const backoffWorker = startHubDutyWorker({
-      seat: 'ceo',
-      hubUrl: 'http://hub.invalid',
-      token: 'ceo-token',
-      pollWaitMs: 10,
-      retryBaseMs: 30,
-      retryMaxMs: 300,
-      fetchImpl: async (url) => {
-        if (url.endsWith('/messages/recover')) {
-          return new Response(JSON.stringify({ ok: true, recovered: 0 }), { status: 200 })
-        }
-        pollStep += 1
-        timestamps.push(Date.now())
-        // Sequence: fail(1) -> fail(2) -> fail(3) -> ok(4) -> fail(5) -> fail(6)
-        if (pollStep === 4) {
-          return new Response(JSON.stringify({ ok: true, messages: [] }), { status: 200 })
-        }
-        throw new TypeError('fetch failed')
-      },
-      consult: async () => ({ ok: true, text: 'unused' }),
-    })
+    vi.useFakeTimers()
     try {
-      await waitFor(() => pollStep >= 6, 3000)
-    } finally {
-      await backoffWorker.stop()
-    }
-    const fail1to2 = (timestamps[1] ?? 0) - (timestamps[0] ?? 0) // base 30ms
-    const fail2to3 = (timestamps[2] ?? 0) - (timestamps[1] ?? 0) // 2x = 60ms
-    const fail3toOk4 = (timestamps[3] ?? 0) - (timestamps[2] ?? 0) // 4x = 120ms
-    const fail5to6 = (timestamps[5] ?? 0) - (timestamps[4] ?? 0) // reset after ok4 -> base 30ms
-    expect(fail2to3).toBeGreaterThanOrEqual(fail1to2 + 15)
-    expect(fail3toOk4).toBeGreaterThanOrEqual(fail2to3 + 30)
-    expect(fail5to6).toBeLessThan(fail3toOk4 - 30)
-
-    let calls = 0
-    const worker = startHubDutyWorker({
-      seat: 'ceo',
-      hubUrl: 'http://hub.invalid',
-      token: 'ceo-token',
-      pollWaitMs: 50,
-      retryBaseMs: 5000,
-      retryMaxMs: 5000,
-      fetchImpl: async (url) => {
-        if (url.endsWith('/messages/recover')) {
-          return new Response(JSON.stringify({ ok: true, recovered: 0 }), { status: 200 })
+      const timestamps: number[] = []
+      let pollStep = 0
+      const backoffWorker = startHubDutyWorker({
+        seat: 'ceo',
+        hubUrl: 'http://hub.invalid',
+        token: 'ceo-token',
+        pollWaitMs: 10,
+        retryBaseMs: 30,
+        retryMaxMs: 300,
+        fetchImpl: async (url) => {
+          if (url.endsWith('/messages/recover')) {
+            return new Response(JSON.stringify({ ok: true, recovered: 0 }), { status: 200 })
+          }
+          pollStep += 1
+          timestamps.push(Date.now())
+          // Sequence: fail(1) -> fail(2) -> fail(3) -> ok(4) -> fail(5) -> fail(6)
+          if (pollStep === 4) {
+            return new Response(JSON.stringify({ ok: true, messages: [] }), { status: 200 })
+          }
+          throw new TypeError('fetch failed')
+        },
+        consult: async () => ({ ok: true, text: 'unused' }),
+      })
+      try {
+        for (let step = 0; step < 80 && pollStep < 6; step += 1) {
+          await vi.advanceTimersByTimeAsync(10)
         }
-        calls += 1
-        throw new TypeError('fetch failed')
-      },
-      consult: async () => ({ ok: true, text: 'unused' }),
-    })
-    await waitFor(() => calls >= 1)
-    const start = Date.now()
-    await worker.stop()
-    expect(Date.now() - start).toBeLessThan(300)
+        expect(pollStep).toBeGreaterThanOrEqual(6)
+      } finally {
+        await backoffWorker.stop()
+      }
+      const fail1to2 = (timestamps[1] ?? 0) - (timestamps[0] ?? 0) // base 30ms
+      const fail2to3 = (timestamps[2] ?? 0) - (timestamps[1] ?? 0) // 2x = 60ms
+      const fail3toOk4 = (timestamps[3] ?? 0) - (timestamps[2] ?? 0) // 4x = 120ms
+      const fail5to6 = (timestamps[5] ?? 0) - (timestamps[4] ?? 0) // reset after ok4 -> base 30ms
+      expect(fail1to2).toBe(30)
+      expect(fail2to3).toBe(60)
+      expect(fail3toOk4).toBe(120)
+      expect(fail5to6).toBe(30)
+
+      let calls = 0
+      const worker = startHubDutyWorker({
+        seat: 'ceo',
+        hubUrl: 'http://hub.invalid',
+        token: 'ceo-token',
+        pollWaitMs: 50,
+        retryBaseMs: 5000,
+        retryMaxMs: 5000,
+        fetchImpl: async (url) => {
+          if (url.endsWith('/messages/recover')) {
+            return new Response(JSON.stringify({ ok: true, recovered: 0 }), { status: 200 })
+          }
+          calls += 1
+          throw new TypeError('fetch failed')
+        },
+        consult: async () => ({ ok: true, text: 'unused' }),
+      })
+      for (let step = 0; step < 10 && calls < 1; step += 1) {
+        await vi.advanceTimersByTimeAsync(0)
+      }
+      expect(calls).toBeGreaterThanOrEqual(1)
+      const start = Date.now()
+      let stopped = false
+      const stopPromise = worker.stop().then(() => { stopped = true })
+      await vi.advanceTimersByTimeAsync(0)
+      expect(stopped).toBe(true)
+      expect(Date.now() - start).toBe(0)
+      if (stopped) await stopPromise
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
 
@@ -498,6 +514,7 @@ describe('BUG-894：epoch 切换重新 recover', () => {
   it('BUG-894：hubInstanceId 变化后再次 recover，新 Hub 的 claimed consult 被标 failed 而非重跑', async () => {
     let epoch = 'hub-old'
     let recoverCalls = 0
+    let newEpochListCalls = 0
     let consultCalls = 0
     let claimState = 'claimed'
     const json = (v: unknown) => new Response(JSON.stringify(v), { status: 200 })
@@ -515,6 +532,7 @@ describe('BUG-894：epoch 切换重新 recover', () => {
         if (url.includes('/messages?')) {
           const since = Number(new URL(url).searchParams.get('since') ?? '0')
           if (epoch === 'hub-old') return json({ ok: true, hubInstanceId: 'hub-old', messages: [] })
+          if (recoverCalls >= 2) newEpochListCalls += 1
           if (since === 0) return json({ ok: true, hubInstanceId: 'hub-new', messages: [msg(claimState)] })
           return json({ ok: true, hubInstanceId: 'hub-new', messages: claimState === 'claimed' ? [msg('pending')] : [] })
         }
@@ -524,8 +542,7 @@ describe('BUG-894：epoch 切换重新 recover', () => {
     try {
       await waitFor(() => recoverCalls >= 1)
       epoch = 'hub-new'
-      await waitFor(() => recoverCalls >= 2)
-      await new Promise(resolve => setTimeout(resolve, 80))
+      await waitFor(() => recoverCalls >= 2 && newEpochListCalls >= 2)
       expect(consultCalls).toBe(0)
     } finally {
       await worker.stop()
@@ -544,19 +561,29 @@ describe('BUG-883：续约失败不重跑', () => {
     try {
       const msg = local.claimOrSubscribe({ from: 'ceo', to: 'cfo', threadKey: 't883', prompt: 'Q883' })
       let runs = 0
+      let leaseAborted = false
+      let leaseErrors = 0
       let release!: () => void
       const gate = new Promise<void>((resolve) => { release = resolve })
       let started!: () => void
       const startedP = new Promise<void>((resolve) => { started = resolve })
       const worker = startHubDutyWorker({
         seat: 'cfo', hubUrl: srv.url, token: 'cfo-token', pollWaitMs: 20, leaseRenewMs: 20, retryBaseMs: 10, retryMaxMs: 20,
-        consult: async () => { runs += 1; if (runs === 1) { started(); await gate } return { ok: true, text: `ANSWER-${String(runs)}` } },
-        onError: () => {},
+        consult: async (_input, signal) => {
+          runs += 1
+          if (runs === 1) {
+            signal?.addEventListener('abort', () => { leaseAborted = true }, { once: true })
+            started()
+            await gate
+          }
+          return { ok: true, text: `ANSWER-${String(runs)}` }
+        },
+        onError: () => { leaseErrors += 1 },
       })
       try {
         await startedP
         nowMs += 11 * 60 * 1000
-        await new Promise(resolve => setTimeout(resolve, 120))
+        await waitFor(() => leaseAborted && leaseErrors >= 1)
         release()
         await waitFor(() => local.getMessage(msg.id, 'ceo').state === 'failed')
         expect(runs).toBe(1)
@@ -669,6 +696,8 @@ describe('BUG-1015：Hub epoch 变更时取消并隔离旧在途 consult', () =>
   it('BUG-1015：epoch 切换后旧 turn 被 abort 且不向新 Hub 上报结果，新 epoch 同 ID consult 正常接单', async () => {
     let epoch = 'hub-a'
     let firstAborted = false
+    let listCallsAfterRelease = 0
+    let releasedFirst = false
     const postedInNewEpoch: string[] = []
     const consultEpochs: string[] = []
     let releaseFirst!: () => void
@@ -702,6 +731,7 @@ describe('BUG-1015：Hub epoch 变更时取消并隔离旧在途 consult', () =>
           return json({ ok: true, message: { ...msg, state: 'completed' } })
         }
         if (url.includes('/messages?')) {
+          if (releasedFirst && epoch === 'hub-b') listCallsAfterRelease += 1
           const since = Number(new URL(url).searchParams.get('since') ?? '0')
           if (since === 0) return json({ ok: true, hubInstanceId: epoch, messages: [msg] })
           return json({ ok: true, hubInstanceId: epoch, messages: [] })
@@ -714,8 +744,9 @@ describe('BUG-1015：Hub epoch 变更时取消并隔离旧在途 consult', () =>
       epoch = 'hub-b'
       await newStartedP
       await waitFor(() => firstAborted)
+      releasedFirst = true
       releaseFirst()
-      await new Promise(resolve => setTimeout(resolve, 60))
+      await waitFor(() => postedInNewEpoch.some(b => b.includes('NEW-RESULT')) && listCallsAfterRelease >= 2)
       expect(firstAborted).toBe(true)
       expect(consultEpochs).toContain('hub-b')
       expect(postedInNewEpoch.some(b => b.includes('STALE-RESULT'))).toBe(false)

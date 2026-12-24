@@ -9,6 +9,7 @@ import { sharedDocOwner } from '../../lib/company/shared-doc-paths.ts'
 import { RUN_BUNDLE_DIR, RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
 import { listPlainTextFilesInside, readFileInsideState, removeTextInside, writeTextInside } from '../fs/safe-file.ts'
 import { defaultCompanyHubFetch, type CompanyHubFetch } from './provider.ts'
+import { sleepWithSignal } from './hub-duty.ts'
 
 export interface HubDocsBridgeOptions {
   readonly seat: string
@@ -113,7 +114,7 @@ async function runBridge(
       if (isAborted(signal)) return
       options.onError?.(error)
     }
-    await sleep(pollMs)
+    await sleepWithSignal(pollMs, signal)
   }
 }
 
@@ -497,10 +498,6 @@ function asRecord(value: unknown): { readonly [key: string]: unknown } | undefin
 
 function sha256Text(text: string): string {
   return createHash('sha256').update(text).digest('hex')
-}
-
-function sleep(ms: number): Promise<void> {
-  return new Promise(resolve => setTimeout(resolve, ms))
 }
 
 function isAborted(signal: AbortSignal): boolean {

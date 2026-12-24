@@ -21,6 +21,26 @@ import { FULL_RECORD_LIMIT, makeCultivationFiles, textOrNull, useCultivationFeed
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
+async function flushMicrotasks(rounds = 4): Promise<void> {
+  await act(async () => {
+    for (let i = 0; i < rounds; i += 1) await Promise.resolve()
+  })
+}
+
+async function waitUntil(assertion: () => void, timeoutMs = 5000): Promise<void> {
+  const deadline = Date.now() + timeoutMs
+  for (;;) {
+    await flushMicrotasks(4)
+    try {
+      assertion()
+      return
+    } catch (error) {
+      if (Date.now() >= deadline) throw error
+      await new Promise(resolve => setTimeout(resolve, 10))
+    }
+  }
+}
+
 /** 会话 id 的类型化构造（`as never` 的替身，审计面只放行有名字的类型）。 */
 const sid = (value: string): SessionId => value as SessionId
 
@@ -50,14 +70,12 @@ describe('跨实例刷新广播：订阅侧（事件 ⇒ 重读）', () => {
     document.body.append(container)
     const root = createRoot(container)
     await act(async () => { root.render(createElement(Probe)) })
-    await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)) })
+    await waitUntil(() => { expect(calls.records, '挂载时先读一次').toBeGreaterThan(0) })
     const afterMount = calls.records
-    expect(afterMount, '挂载时先读一次').toBeGreaterThan(0)
     await act(async () => {
       window.dispatchEvent(new Event(CULTIVATION_CHANGED_EVENT))
-      await new Promise(resolve => setTimeout(resolve, 20))
     })
-    expect(calls.records, '广播到达必须重读').toBeGreaterThan(afterMount)
+    await waitUntil(() => { expect(calls.records, '广播到达必须重读').toBeGreaterThan(afterMount) })
     await act(async () => { root.unmount() })
   })
 })
@@ -87,10 +105,11 @@ describe('records 摘要全扫 + open/最近 N 全文（2026-10-27 R1）', () =>
     document.body.append(container)
     const root = createRoot(container)
     await act(async () => { root.render(createElement(Probe)) })
-    await act(async () => { await new Promise(resolve => setTimeout(resolve, 30)) })
-    expect(heads).toBe(names.length)
-    expect(full).toBe(1 + FULL_RECORD_LIMIT)
-    expect(data?.records).toHaveLength(names.length)
+    await waitUntil(() => {
+      expect(heads).toBe(names.length)
+      expect(full).toBe(1 + FULL_RECORD_LIMIT)
+      expect(data?.records).toHaveLength(names.length)
+    })
     expect(data?.brokenRecords).toEqual([])
     expect(data?.unexpandedRecords).toBe(30)
     expect(data?.records?.find(record => record.id.includes('open'))?.bodyTruncated).toBe(false)
@@ -122,8 +141,7 @@ describe('record 截断（BUG-298）', () => {
     document.body.append(container)
     const root = createRoot(container)
     await act(async () => { root.render(createElement(Probe)) })
-    await act(async () => { await new Promise(resolve => setTimeout(resolve, 30)) })
-    expect(data?.records?.[0]?.bodyTruncated).toBe(true)
+    await waitUntil(() => { expect(data?.records?.[0]?.bodyTruncated).toBe(true) })
     await act(async () => { root.unmount() })
     container.remove()
   })
@@ -169,7 +187,7 @@ describe('头窗口不当作格式判据（BUG-321）', () => {
     document.body.append(container)
     const root = createRoot(container)
     await act(async () => { root.render(createElement(Probe)) })
-    await act(async () => { await new Promise(resolve => setTimeout(resolve, 30)) })
+    await waitUntil(() => { expect(data?.records).toHaveLength(1) })
     expect(data?.brokenRecords).toEqual([])
     expect(data?.records).toHaveLength(1)
     await act(async () => { root.unmount() })
@@ -197,9 +215,10 @@ describe('journal 预览补读标题（BUG-322）', () => {
     document.body.append(container)
     const root = createRoot(container)
     await act(async () => { root.render(createElement(Probe)) })
-    await act(async () => { await new Promise(resolve => setTimeout(resolve, 30)) })
-    const row = data?.journalRows?.find(entry => entry.role === 'ceo')
-    expect(row?.entries?.[0]?.title).toContain('真正的标题')
+    await waitUntil(() => {
+      const row = data?.journalRows?.find(entry => entry.role === 'ceo')
+      expect(row?.entries?.[0]?.title).toContain('真正的标题')
+    })
     await act(async () => { root.unmount() })
     container.remove()
   })
@@ -218,18 +237,17 @@ describe('visibilitychange 后台过滤（BUG-400）', () => {
     const desc = Object.getOwnPropertyDescriptor(document, 'visibilityState')
     try {
       await act(async () => { root.render(createElement(Probe)) })
-      await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)) })
+      await waitUntil(() => { expect(calls.records).toBeGreaterThan(0) })
       const afterInit = calls.records
 
       Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true })
       await act(async () => { document.dispatchEvent(new Event('visibilitychange')) })
-      await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)) })
+      await flushMicrotasks(6)
       expect(calls.records).toBe(afterInit)
 
       Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true })
       await act(async () => { document.dispatchEvent(new Event('visibilitychange')) })
-      await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)) })
-      expect(calls.records).toBe(afterInit + 1)
+      await waitUntil(() => { expect(calls.records).toBe(afterInit + 1) })
     } finally {
       if (desc !== undefined) Object.defineProperty(document, 'visibilityState', desc)
       else delete (document as { visibilityState?: string }).visibilityState
@@ -284,8 +302,7 @@ describe('visibilitychange 后台过滤（BUG-400）', () => {
     document.body.append(container)
     const root = createRoot(container)
     await act(async () => { root.render(createElement(Probe)) })
-    await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)) })
-    expect(latest).not.toBeNull()
+    await waitUntil(() => { expect(latest).not.toBeNull() })
     await act(async () => { root.unmount() })
     container.remove()
   })
@@ -537,10 +554,11 @@ describe('BUG-662：journal 补读失败的降级分支', () => {
     document.body.append(container)
     const root = createRoot(container)
     await act(async () => { root.render(createElement(Probe)) })
-    await act(async () => { await new Promise(resolve => setTimeout(resolve, 30)) })
-    const row = data?.journalRows?.find(entry => entry.role === 'ceo')
-    // 读不到头 → 标题降级为文件名（去掉 .md），不是空白也不是崩溃
-    expect(row?.entries?.[0]?.title).toBe('2026-11-22-headless')
+    await waitUntil(() => {
+      const row = data?.journalRows?.find(entry => entry.role === 'ceo')
+      // 读不到头 → 标题降级为文件名（去掉 .md），不是空白也不是崩溃
+      expect(row?.entries?.[0]?.title).toBe('2026-11-22-headless')
+    })
     await act(async () => { root.unmount() })
     container.remove()
   })
@@ -563,9 +581,10 @@ describe('BUG-662：journal 补读失败的降级分支', () => {
     document.body.append(container)
     const root = createRoot(container)
     await act(async () => { root.render(createElement(Probe)) })
-    await act(async () => { await new Promise(resolve => setTimeout(resolve, 30)) })
-    const row = data?.journalRows?.find(entry => entry.role === 'ceo')
-    expect(row?.entries?.[0]?.title ?? '').toContain('一段没有标题的长前言')
+    await waitUntil(() => {
+      const row = data?.journalRows?.find(entry => entry.role === 'ceo')
+      expect(row?.entries?.[0]?.title ?? '').toContain('一段没有标题的长前言')
+    })
     await act(async () => { root.unmount() })
     container.remove()
   })
@@ -691,7 +710,7 @@ describe('读盘失败的分级告警（BUG-291 / BUG-302）', () => {
     document.body.append(container)
     const root = createRoot(container)
     await act(async () => { root.render(createElement(Probe)) })
-    await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)) })
+    await flushMicrotasks(6)
     expect(journal).toBe(0)
     expect(records).toBe(0)
     expect(data?.journalRows).toBeNull()
@@ -726,10 +745,11 @@ describe('读盘失败的分级告警（BUG-291 / BUG-302）', () => {
     document.body.append(container)
     const root = createRoot(container)
     await act(async () => { root.render(createElement(Probe)) })
-    await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)) })
-    expect(data?.records?.map(record => record.id).sort()).toEqual(['archived', 'live'])
-    // 负例留证 2026-12-20：BUG-829 —— 第二轮硬编码读 records/<id>.md 导致归档记录 100% ENOENT 截断（红）。
-    expect(data?.unexpandedRecords).toBe(0)
+    await waitUntil(() => {
+      expect(data?.records?.map(record => record.id).sort()).toEqual(['archived', 'live'])
+      // 负例留证 2026-12-20：BUG-829 —— 第二轮硬编码读 records/<id>.md 导致归档记录 100% ENOENT 截断（红）。
+      expect(data?.unexpandedRecords).toBe(0)
+    })
     expect(data?.records?.find(r => r.id === 'archived')?.bodyTruncated).toBe(false)
     await act(async () => { root.unmount() })
     container.remove()
@@ -757,7 +777,7 @@ describe('读盘失败的分级告警（BUG-291 / BUG-302）', () => {
     await act(async () => { root.render(createElement(Probe)) })
     await act(async () => { root.unmount() })
     release()
-    await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)) })
+    await flushMicrotasks(6)
     expect(reads.heads).toBe(1)
     expect(reads.more).toBe(0)
     expect(reads.records).toBe(0)
@@ -787,7 +807,7 @@ describe('轻量规矩摘要加载器（useCultivationRecordSummaries）', () =>
     document.body.append(container)
     const root = createRoot(container)
     await act(async () => { root.render(createElement(Probe)) })
-    await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)) })
+    await flushMicrotasks(6)
     expect(lists).toBe(0)
     expect(data?.records).toBeNull()
     await act(async () => { root.unmount() })
@@ -818,19 +838,18 @@ describe('轻量规矩摘要加载器（useCultivationRecordSummaries）', () =>
     document.body.append(container)
     const root = createRoot(container)
     await act(async () => { root.render(createElement(Probe)) })
-    await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)) })
-    expect(wholeReads).toBe(1)
-    expect(data?.records).toHaveLength(1)
+    await waitUntil(() => {
+      expect(wholeReads).toBe(1)
+      expect(data?.records).toHaveLength(1)
+    })
     expect(data?.records?.[0]?.bodyTruncated).toBe(true)
 
     const before = lists
     await act(async () => { window.dispatchEvent(new Event(CULTIVATION_CHANGED_EVENT)) })
-    await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)) })
-    expect(lists).toBeGreaterThan(before)
+    await waitUntil(() => { expect(lists).toBeGreaterThan(before) })
 
     refresh?.()
-    await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)) })
-    expect(lists).toBeGreaterThan(before + 1)
+    await waitUntil(() => { expect(lists).toBeGreaterThan(before + 1) })
     await act(async () => { root.unmount() })
     container.remove()
   })
@@ -851,7 +870,7 @@ describe('useCultivationFeedback 的缺席与禁用（降级不写 null 态）',
     document.body.append(container)
     const root = createRoot(container)
     await act(async () => { root.render(createElement(Probe)) })
-    await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)) })
+    await flushMicrotasks(6)
     expect(absent).toBeNull()
     expect(disabled).toBeNull()
     expect(subscribed).toBe(0)
@@ -873,8 +892,7 @@ describe('useCultivationFeedback 的缺席与禁用（降级不写 null 态）',
     document.body.append(container)
     const root = createRoot(container)
     await act(async () => { root.render(createElement(FailProbe)) })
-    await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)) })
-    expect(state?.reachable).toBe(false)
+    await waitUntil(() => { expect(state?.reachable).toBe(false) })
     expect(state?.items).toBeNull()
 
     const dupHistoryFollow = async function* () {
@@ -886,8 +904,7 @@ describe('useCultivationFeedback 的缺席与禁用（降级不写 null 态）',
       return null
     }
     await act(async () => { root.render(createElement(DupProbe)) })
-    await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)) })
-    expect(state?.items?.length).toBe(1)
+    await waitUntil(() => { expect(state?.items?.length).toBe(1) })
     await act(async () => { root.unmount() })
     container.remove()
   })

@@ -71,10 +71,11 @@ describe('createMergedAttentionObservable（BUG-404）', () => {
     })
     const off = handle.observable.subscribe(() => {})
     try {
-      await new Promise(resolve => setTimeout(resolve, 20))
-      expect(handle.observable.getSnapshot()).toEqual([
-        expect.objectContaining({ kind: 'question', jumpTo: 'duty-abc-g1', id: 'ask-1' }),
-      ])
+      await vi.waitFor(() => {
+        expect(handle.observable.getSnapshot()).toEqual([
+          expect.objectContaining({ kind: 'question', jumpTo: 'duty-abc-g1', id: 'ask-1' }),
+        ])
+      }, { timeout: 5000 })
     } finally {
       off()
       handle.dispose()
@@ -121,7 +122,7 @@ describe('createMergedAttentionObservable（BUG-404）', () => {
       updates.push(handle.observable.getSnapshot().length)
     })
 
-    await new Promise(resolve => setTimeout(resolve, 20))
+    await vi.waitFor(() => { expect(handle.observable.getSnapshot()).toHaveLength(1) }, { timeout: 5000 })
     const initial = handle.observable.getSnapshot()
     expect(initial).toHaveLength(1)
     expect(initial[0]).toMatchObject({ kind: 'approval', id: 'apr-hist-1', jumpTo: 'cfo' })
@@ -159,8 +160,7 @@ describe('createMergedAttentionObservable（BUG-404）', () => {
     // refresh & dispose cleanup
     handle.refresh()
     sessionsList.setSnapshot({ byId: {} })
-    await new Promise(resolve => setTimeout(resolve, 10))
-    expect(handle.observable.getSnapshot()).toHaveLength(0)
+    await vi.waitFor(() => { expect(handle.observable.getSnapshot()).toHaveLength(0) }, { timeout: 5000 })
 
     off()
     handle.dispose()
@@ -173,17 +173,23 @@ describe('createMergedAttentionObservable（BUG-404）', () => {
     const sessionsList = createStubSessionsList({
       byId: { ceo: { id: 'ceo', cwd: '/ws/company', updatedAt: 10 } },
     })
-    const failingPage: SessionPageFace = async () => { throw new Error('network down') }
+    let pageHistoryErrorCalls = 0
+    const failingPage: SessionPageFace = async () => { pageHistoryErrorCalls += 1; throw new Error('network down') }
     const handle = createMergedAttentionObservable({
       attention,
       sessionsList,
       pageHistory: failingPage,
       refreshMs: 0,
     })
-    attention.begin({ kind: 'question', sessionId: 'ceo', id: 'q-1', what: 'hi', since: 1 })
-    await new Promise(resolve => setTimeout(resolve, 15))
-    expect(handle.observable.getSnapshot()).toHaveLength(1)
-    handle.dispose()
+    const off = handle.observable.subscribe(() => {})
+    try {
+      attention.begin({ kind: 'question', sessionId: 'ceo', id: 'q-1', what: 'hi', since: 1 })
+      await vi.waitFor(() => { expect(pageHistoryErrorCalls).toBeGreaterThan(0) }, { timeout: 5000 })
+      expect(handle.observable.getSnapshot()).toHaveLength(1)
+    } finally {
+      off()
+      handle.dispose()
+    }
   })
 
   it('兄弟会话 companySessionPulse.revision 推进时立即触发重扫，且页面隐藏时跳过后台定时轮询（W4）', async () => {
@@ -287,17 +293,20 @@ describe('createMergedAttentionObservable（BUG-404）', () => {
       refreshMs: 0,
     })
     const off = handle.observable.subscribe(() => {})
-    await new Promise(resolve => setTimeout(resolve, 20))
+    await vi.waitFor(() => {
+      const scannedSids = (pageHistory as ReturnType<typeof vi.fn>).mock.calls
+        .map(c => (c[0] as { address: { sessionId: string } }).address.sessionId)
+      expect(scannedSids).not.toContain('cfoArch')
+      expect(scannedSids).not.toContain('stdSibling')
+    }, { timeout: 5000 })
+    await Promise.resolve()
     expect(handle.observable.getSnapshot()).toEqual([])
-    const scannedSids = (pageHistory as ReturnType<typeof vi.fn>).mock.calls
-      .map(c => (c[0] as { address: { sessionId: string } }).address.sessionId)
-    expect(scannedSids).not.toContain('cfoArch')
-    expect(scannedSids).not.toContain('stdSibling')
 
     archivedSnapshot = { archivedSessionIds: [] }
     for (const fn of Array.from(wsListeners)) fn()
-    await new Promise(resolve => setTimeout(resolve, 20))
-    expect(handle.observable.getSnapshot().map(i => i.id)).toEqual(['q-arch', 'apr-arch'])
+    await vi.waitFor(() => {
+      expect(handle.observable.getSnapshot().map(i => i.id)).toEqual(['q-arch', 'apr-arch'])
+    }, { timeout: 5000 })
 
     off()
     releaseStdLive()
@@ -378,8 +387,9 @@ describe('createMergedAttentionObservable（BUG-404）', () => {
       what: '等待决策',
       since: 100,
     })
-    await new Promise(resolve => setTimeout(resolve, 15))
-    expect(handle.observable.getSnapshot().map(i => i.id)).toEqual(['q-live-std'])
+    await vi.waitFor(() => {
+      expect(handle.observable.getSnapshot().map(i => i.id)).toEqual(['q-live-std'])
+    }, { timeout: 5000 })
     expect(switchable.getSnapshot()).toHaveLength(1)
 
     // 切到 standard：projectionsBySession 变更为 standard，historical 本就为 []，ids 将清空为 []
@@ -450,10 +460,11 @@ describe('createMergedAttentionObservable（BUG-404）', () => {
     })
 
     const off = handle.observable.subscribe(() => {})
-    await new Promise(resolve => setTimeout(resolve, 25))
-    expect(handle.observable.getSnapshot()).toMatchObject([
-      { kind: 'question', id: 'q-sub-1', jumpTo: 'child-worker', what: '子代理等你确认方向？' },
-    ])
+    await vi.waitFor(() => {
+      expect(handle.observable.getSnapshot()).toMatchObject([
+        { kind: 'question', id: 'q-sub-1', jumpTo: 'child-worker', what: '子代理等你确认方向？' },
+      ])
+    }, { timeout: 5000 })
     off()
     handle.dispose()
   })
@@ -494,10 +505,11 @@ describe('createMergedAttentionObservable（BUG-404）', () => {
     })
 
     const off = handle.observable.subscribe(() => {})
-    await new Promise(resolve => setTimeout(resolve, 25))
-    expect(handle.observable.getSnapshot()).toMatchObject([
-      { kind: 'approval', id: 'apr-535', jumpTo: 'lead-cfo' },
-    ])
+    await vi.waitFor(() => {
+      expect(handle.observable.getSnapshot()).toMatchObject([
+        { kind: 'approval', id: 'apr-535', jumpTo: 'lead-cfo' },
+      ])
+    }, { timeout: 5000 })
     off()
     handle.dispose()
   })
@@ -537,8 +549,9 @@ describe('createMergedAttentionObservable（BUG-404）', () => {
       refreshMs: 0,
     })
     const off = handle.observable.subscribe(() => {})
-    await new Promise(resolve => setTimeout(resolve, 25))
-    expect(handle.observable.getSnapshot()).toMatchObject([{ id: 'apr-fork', jumpTo: 'active-fork' }])
+    await vi.waitFor(() => {
+      expect(handle.observable.getSnapshot()).toMatchObject([{ id: 'apr-fork', jumpTo: 'active-fork' }])
+    }, { timeout: 5000 })
     off()
     handle.dispose()
   })
@@ -595,9 +608,10 @@ describe('BUG-812: pickBaseSessionId 排除 duty-*', () => {
     const handle = createMergedAttentionObservable({ attention, sessionsList, pageHistory, refreshMs: 0 })
     const off = handle.observable.subscribe(() => {})
     try {
-      await new Promise(resolve => setTimeout(resolve, 25))
-      expect(scanned).toContain('owner-cfo')
-      expect(scanned).toContain('peer-ceo')
+      await vi.waitFor(() => {
+        expect(scanned).toContain('owner-cfo')
+        expect(scanned).toContain('peer-ceo')
+      }, { timeout: 5000 })
     } finally {
       off()
       handle.dispose()
@@ -630,8 +644,9 @@ describe('BUG-938：cwd 迟到后跨工作区 live attention 被逐出', () => {
           otherWs: { id: 'otherWs', cwd: '/ws/other', updatedAt: 30 },
         },
       })
-      await new Promise(resolve => setTimeout(resolve, 20))
-      expect(handle.observable.getSnapshot().map(item => item.id)).toEqual([])
+      await vi.waitFor(() => {
+        expect(handle.observable.getSnapshot().map(item => item.id)).toEqual([])
+      }, { timeout: 5000 })
     } finally {
       off()
       handle.dispose()
@@ -664,8 +679,9 @@ describe('BUG-1046：切盘与他盘 cwd 迟到即时逐出', () => {
           'foreign-late': { id: 'foreign-late', cwd: '/ws/other', updatedAt: 25 },
         },
       })
-      await new Promise(resolve => setTimeout(resolve, 20))
-      expect(handle.observable.getSnapshot().map(item => item.id)).toEqual([])
+      await vi.waitFor(() => {
+        expect(handle.observable.getSnapshot().map(item => item.id)).toEqual([])
+      }, { timeout: 5000 })
     } finally {
       off()
       handle.dispose()
@@ -697,8 +713,9 @@ describe('BUG-1046：切盘与他盘 cwd 迟到即时逐出', () => {
     })
     const off = handle.observable.subscribe(() => {})
     try {
-      await new Promise(resolve => setTimeout(resolve, 30))
-      expect(handle.observable.getSnapshot().map(item => item.id)).toContain('ask-a')
+      await vi.waitFor(() => {
+        expect(handle.observable.getSnapshot().map(item => item.id)).toContain('ask-a')
+      }, { timeout: 5000 })
       sessionsList.setSnapshot({
         byId: {
           'ceo-b': { id: 'ceo-b', cwd: '/ws/b', updatedAt: 30, retainedBy: { mainView: 1 }, projectionValues: { agentPreset: 'ceo' } },

@@ -108,6 +108,15 @@ afterEach(() => {
   while (disposers.length > 0) disposers.pop()!()
 })
 
+async function waitFor(predicate: () => boolean, timeoutMs = 5000): Promise<void> {
+  const deadline = Date.now() + timeoutMs
+  while (Date.now() < deadline) {
+    if (predicate()) return
+    await new Promise(resolve => setTimeout(resolve, 10))
+  }
+  throw new Error('condition not met before timeout')
+}
+
 const IDENTITY: DutyThreadIdentity = { self: 'cfo', from: 'ceo', threadKey: 'session-1234567890' }
 
 function input(overrides: Partial<DutyConsultInput> = {}): DutyConsultInput {
@@ -194,30 +203,84 @@ describe('Scenario: 值班 consult 编排与接线', () => {
   })
 
   it('Given 同线程两次 consult，When 第一个仍在运行，Then 第二个等第一个结束后才 ensure/followup', async () => {
-    const port = new ScriptedPort(messageId => turn(messageId, 'ANSWER', 'completed', 30))
-    disposers.push(() => { port.dispose() })
-    const shell = makeShell(port)
+    let releaseFirst!: () => void
+    const firstGate = new Promise<void>((resolve) => { releaseFirst = resolve })
+    let ensures = 0
+    const listeners = new Set<(event: DutyConsultEvent) => void>()
+    const seen: UserMessage[] = []
+    const port: DutyAgentPort = {
+      async ensure(entry) {
+        ensures += 1
+        return {
+          id: entry.id,
+          onEvent: (listener) => {
+            listeners.add(listener)
+            return () => { listeners.delete(listener) }
+          },
+          followup: (message) => {
+            seen.push(message)
+            const emit = () => {
+              for (const event of turn(message.id, 'ANSWER', 'completed')) {
+                for (const l of [...listeners]) l(event.event)
+              }
+            }
+            if (seen.length === 1) void firstGate.then(emit)
+            else queueMicrotask(emit)
+          },
+        }
+      },
+    }
+    const shell = makeShell(port, [], 2000)
     const first = shell.consult(input({ consultId: 'a' }))
     const second = shell.consult(input({ consultId: 'b' }))
-    await new Promise(resolve => setTimeout(resolve, 5))
-    expect(port.ensured).toHaveLength(1)
-    const [firstReply, secondReply] = await Promise.all([first, second])
-    expect(firstReply).toMatchObject({ ok: true, text: 'ANSWER' })
-    expect(secondReply).toMatchObject({ ok: true, text: 'ANSWER' })
-    expect(port.ensured).toHaveLength(2)
-    const agent = port.agent(dutySessionId(IDENTITY, 1))!
-    expect(agent.seen).toHaveLength(2)
+    try {
+      await waitFor(() => seen.length === 1)
+      expect(ensures).toBe(1)
+      releaseFirst()
+      const [firstReply, secondReply] = await Promise.all([first, second])
+      expect(firstReply).toMatchObject({ ok: true, text: 'ANSWER' })
+      expect(secondReply).toMatchObject({ ok: true, text: 'ANSWER' })
+      expect(ensures).toBe(2)
+      expect(seen).toHaveLength(2)
+    } finally {
+      releaseFirst()
+      shell.dispose()
+    }
   })
 
   it('Given 四个不同线程的 consult，When 并发，Then 同时最多三个值班回合，第四个等槽位', async () => {
-    const port = new ScriptedPort(messageId => turn(messageId, 'ANSWER', 'completed', 30))
-    disposers.push(() => { port.dispose() })
-    const shell = makeShell(port)
+    let releaseTurns!: () => void
+    const gate = new Promise<void>((resolve) => { releaseTurns = resolve })
+    const ensured: DutyAgentEnsureInput[] = []
+    const port: DutyAgentPort = {
+      async ensure(entry) {
+        ensured.push(entry)
+        let listener: ((event: DutyConsultEvent) => void) | undefined
+        return {
+          id: entry.id,
+          onEvent: (fn) => { listener = fn; return () => { listener = undefined } },
+          followup: (message) => {
+            void gate.then(() => {
+              for (const step of turn(message.id, 'ANSWER', 'completed')) listener?.(step.event)
+            })
+          },
+        }
+      },
+    }
+    const shell = makeShell(port, [], 2000)
     const pending = ['a', 'b', 'c', 'd'].map(key => shell.consult(input({ consultId: key, threadKey: `session-${key}` })))
-    await new Promise(resolve => setTimeout(resolve, 5))
-    expect(port.ensured).toHaveLength(3)
-    await Promise.all(pending)
-    expect(port.ensured).toHaveLength(4)
+    try {
+      await waitFor(() => ensured.length === 3)
+      await Promise.resolve()
+      await Promise.resolve()
+      expect(ensured).toHaveLength(3)
+      releaseTurns()
+      await Promise.all(pending)
+      expect(ensured).toHaveLength(4)
+    } finally {
+      releaseTurns()
+      shell.dispose()
+    }
   })
 
   it('Given consult 后续 owner 轮，When 后续轮到达，Then 不把 owner 文本当成本 consult 回答', async () => {
@@ -271,7 +334,7 @@ describe('Scenario: 值班 consult 编排与接线', () => {
     })
     const reply = await shell.consult(input())
     expect(reply).toMatchObject({ ok: true, text: 'PENDING-OWNER' })
-    await new Promise(resolve => setTimeout(resolve, 60))
+    await waitFor(() => answers.length === 1)
     expect(answers).toHaveLength(1)
     expect(answers[0]).toMatchObject({
       from: 'ceo',
@@ -395,7 +458,7 @@ describe('Scenario: 值班 consult 编排与接线', () => {
     void port
     const shell = new DutyShell({ self: 'cfo', agentPort: realPort, archivedIds: () => [], timeoutMs: 2000 })
     const p1 = shell.consult(input({ consultId: 'c1' }))
-    await new Promise(resolve => setTimeout(resolve, 20))
+    await waitFor(() => started === 1)
     const ac = new AbortController()
     const p2 = shell.consult(input({ consultId: 'c2' }), ac.signal)
     ac.abort()
@@ -450,14 +513,17 @@ describe('BUG-933：排队中 abort 立即以 aborted 结束', () => {
     const ac = new AbortController()
     const second = shell.consult(input({ consultId: 'consult-933-b', threadKey: 'session-933-b' }), ac.signal)
     try {
-      await new Promise(resolve => setTimeout(resolve, 20))
-      await new Promise(resolve => setTimeout(resolve, 20))
+      await waitFor(() => ensures === 1)
+      await Promise.resolve()
+      await Promise.resolve()
       ac.abort()
       // 前序仍被 holdFirst 卡着（没释放槽位）：second 能在它之前 settle，才算「排队 abort 立即生效」。
+      let raceTimer: ReturnType<typeof setTimeout> | undefined
       const raced = await Promise.race([
         second,
-        new Promise<'timeout'>((resolve) => { setTimeout(() => { resolve('timeout') }, 500) }),
+        new Promise<'timeout'>((resolve) => { raceTimer = setTimeout(() => { resolve('timeout') }, 2000) }),
       ])
+      if (raceTimer !== undefined) clearTimeout(raceTimer)
       expect(raced).toMatchObject({ ok: false, failure: 'aborted' })
       expect(ensures).toBe(1)
     } finally {
@@ -473,13 +539,14 @@ describe('BUG-1082：DutyShell abort 取消底层 turn、dispose 门卫与 watch
   it('BUG-1082：中止时调用 agent.abort；dispose() 后拒绝新 consult 并中止在途请求', async () => {
     const aborts: string[] = []
     let ensures = 0
+    let followups = 0
     const port: DutyAgentPort = {
       async ensure(entry) {
         ensures += 1
         return {
           id: entry.id,
           onEvent: () => () => {},
-          followup: () => {},
+          followup: () => { followups += 1 },
           abort: (reason: string) => { aborts.push(reason) },
         }
       },
@@ -487,13 +554,13 @@ describe('BUG-1082：DutyShell abort 取消底层 turn、dispose 门卫与 watch
     const shell = new DutyShell({ self: 'cfo', agentPort: port, archivedIds: () => [], timeoutMs: 5000 })
     const ac = new AbortController()
     const inFlight = shell.consult(input({ consultId: 'c-1082-a', threadKey: 't-1082-a' }), ac.signal)
-    await new Promise(resolve => setTimeout(resolve, 20))
+    await waitFor(() => followups === 1)
     ac.abort()
     expect(await inFlight).toMatchObject({ ok: false, failure: 'aborted' })
     expect(aborts.length).toBeGreaterThan(0)
 
     const duringDispose = shell.consult(input({ consultId: 'c-1082-b', threadKey: 't-1082-b' }))
-    await new Promise(resolve => setTimeout(resolve, 20))
+    await waitFor(() => followups === 2)
     shell.dispose()
     expect(await duringDispose).toMatchObject({ ok: false, failure: 'aborted' })
     const abortsAfterDispose = aborts.length
@@ -555,7 +622,7 @@ describe('BUG-1082：DutyShell abort 取消底层 turn、dispose 门卫与 watch
       expect(listeners.size).toBe(2)
       await shell.consult(input({ consultId: 'c-ask-3', threadKey: 't-ask-3' }))
       expect(listeners.size).toBe(2)
-      await new Promise(resolve => setTimeout(resolve, 120))
+      await waitFor(() => listeners.size === 0)
       expect(listeners.size).toBe(0)
     } finally {
       shell.dispose()

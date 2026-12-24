@@ -79,9 +79,9 @@ opened: 2026-12-24
 
 | 片 | 状态 | 范围 | 证据 |
 |---|---|---|---|
-| S1 CI 缓存与现场上传 | 已完成（待远端 v3 二次命中实测） | `vendor-full-v3` 定深修复 + 闭环守卫 + 非静默回退 + 4 工作流 `if: failure()` artifact | 干净检出离线仿真 `DSH_SETUP_ROOT` `setup.ts --check`：**30 缺失 (exit=1) → 0 缺失 (exit=0, 473 包 / 3188 项产物)**；负控删二级 IM 路径即红（命中 `vendor/dsh/vendor/im/*/lib` 漏网目标 `core` 的 `index.js`）；`verify --no-cache`、`typecheck`、`lint`、`dup`、7 份 spec 40/40 全绿；远端 CI `ci` run `51511590635`（19m45s）与 `docker-smoke` run `51511590572`（9m35s）均 `completed/success` 且冷存 `vendor-full-v3`（S2 推后再取二次命中读数） |
+| S1 CI 缓存与现场上传 | 已完成（远端 v3 二次命中已验证） | `vendor-full-v3` 定深修复 + 闭环守卫 + 非静默回退 + 4 工作流 `if: failure()` artifact | 干净检出离线仿真 `setup.ts --check`：**30 缺失 → 0 缺失**；S1 `51511590635` 冷存 `vendor-full-v3`；S2 `51517470353` 缓存恢复 **8s**、`Prepare vendor` **16s**（较 `51478014627` **235s** 降 **93%**；终态详情在 S4 收账） |
 | S2 观测仪表与 `--repeat` | 已完成 | [flake-report.ts](../../checks/lib/flake-report.ts) + [flake-audit.ts](../../checks/audit/flake-audit.ts) + CI/棘轮接线 + `retry: 0` 守卫 + 环境卫生 | `tests/checks/flake-audit.test.ts` 实跑 Vitest 子进程 `--repeat 3` 验证 pass / always-failed / flaky 三类夹具输出 `first-attempt`/`pass^k`/`flaky`/`always-failed`、绝不洗绿、成功清旧失败 JSON、失败落盘 `runtime/reports/test/`；`skip-budget.spec.ts` 注入 `retry: 2` 负控红→绿；全量 450 spec 实跑 `flake-audit --top 10` 输出 Top-10 慢文件；`TZ=UTC` + 清除外层 `DSH_COMPANY_HOME` 落地 |
-| S3 活体 flake 与等待簇 | 待推进 | `hub-duty`/`hub-docs` 止血 + 同簇 Host 轮询 + 脆弱 Client/子进程/`company-entry` 退出静默 | — |
+| S3 活体 flake 与等待簇 | 已完成 | `hub-docs.ts` `sleepWithSignal` + `hub-duty`/`hub-docs`/`duty-shell`/`hub-server`/`cultivation-data`/`attention-tab`/`attention-source`/`dev-instance-and-probe`/`company-entry` 收敛 | 9 文件字面量等待 **106 处 / 7,460ms → 18 处 / 3,605ms**（其中 `hub-duty` 4→1、`hub-docs` 17→1 且单文件耗时降至 1.98–2.75s、`attention-source` 14→0）；并发 `pnpm test:checks` 压测下 `flake-audit --repeat 5` 达 **first-attempt 165/165、pass^5 165/165、flaky 0、always-failed 0**；顺带捕获 `attention-source.spec.ts` 漏调 `subscribe()` 被旧 `sleep(15)` 掩盖的假绿；5 组破坏性负控（`BUG-763` 退避/中断、`BUG-773`、`BUG-811`、`BUG-1079`）全红→全绿 |
 | S4 预算复测与 CI 收账 | 待推进 | 3× 暖机 `pnpm test`/`test:checks` 中位数 + `VITEST_FULL_FALLBACK_*` + `fresh-clone` 双跑与拆 job 裁决 | — |
 | S5 文档/Note/盲审收口 | 待推进 | 合同与索引同步 + implemented Note + 独立盲审 blocker=0 + 归档 | — |
 
@@ -129,7 +129,23 @@ opened: 2026-12-24
   - `skip-budget.spec.ts` 负控：临时注入 `retry: 2` 后 `exit=1`，还原 `retry: 0` 后恢复 `exit=0`；
   - 全量 450 spec dogfood（`flake-audit --top 10`，114.92s）：捕获并修复 `coverage-ratchet-retry.spec.ts` 对 `const status = runCoverage(maxWorkers)` 的源码锚点约束，复测 6/6 PASS（328ms）；
   - `pnpm verify --no-cache`（58 门 PASS）、`pnpm typecheck`、`pnpm lint`（0 violations）、`pnpm dup`（0 clones）、9 份相关 spec 85/85 PASS。
-- **其余待改系统面（S3–S5）**：S3 热点测试与 [company-entry.entry.ts](../../checks/lanes/company-entry.entry.ts)、[testing.md](../../docs/testing.md)、[runtime.md](../../docs/contracts/runtime.md)、[checks/README.md](../../checks/README.md)、[INDEX.generated.md](../../checks/INDEX.generated.md)。
+- **S3 已改系统面**：[hub-docs.ts](../../packages/company-pack/src/host/company-node/hub-docs.ts)（复用 `sleepWithSignal` 立即中断 `pollMs` 等待）、[hub-duty.spec.ts](../../tests/host/company-node/hub-duty.spec.ts)、[hub-docs.spec.ts](../../tests/host/company-node/hub-docs.spec.ts)、[duty-shell.spec.ts](../../tests/host/company-node/duty-shell.spec.ts)、[hub-server.spec.ts](../../tests/host/hub/hub-server.spec.ts)、[cultivation-data.spec.ts](../../tests/client/cultivation/cultivation-data.spec.ts)、[attention-tab.spec.ts](../../tests/client/tabs/attention-tab.spec.ts)、[attention-source.spec.ts](../../tests/client/wiring/attention-source.spec.ts)、[dev-instance-and-probe.test.ts](../../tests/checks/dev-instance-and-probe.test.ts)、[company-entry.entry.ts](../../checks/lanes/company-entry.entry.ts)（`stop()` 等真实 `'exit'` 事件 + 3s SIGKILL 升级）。
+- **S3 字面量等待 Before→After 对照（9 文件，正则扫 `setTimeout(..., N)` / `sleep(N)`）**：
+  - `hub-duty.spec.ts`：4 处 / 280ms → 1 处 / 20ms（仅 `waitFor` 轮询间隔；`BUG-763` 改为 `vi.useFakeTimers()` 精确断言 30/60/120/30ms 与 0ms 中断）；
+  - `hub-docs.spec.ts`：17 处 / 1,215ms → 1 处 / 20ms（仅 `waitFor` 轮询间隔；删 `sleep()`；14 处负向稳态改为 `trackBridgeFetch.waitCycles(2)`；`BUG-811` 双根 `sleep(15)` 改为确定性 `utimesSync`）；
+  - `duty-shell.spec.ts`：10 处 / 790ms → 2 处 / 2,010ms（仅 `waitFor` 10ms + `Promise.race` 兜底超时 2,000ms；删全部盲等）；
+  - `hub-server.spec.ts`：8 处 / 545ms → 5 处 / 265ms（保留 2×100ms 真实停询负向观察窗与 25ms TCP 分片）；
+  - `cultivation-data.spec.ts`：24 处 / 505ms → 3 处 / 15ms（仅 `waitUntil` 10ms + `0ms` microtask + mock 流 5ms）；
+  - `attention-tab.spec.ts`：18 处 / 575ms → 1 处 / 10ms（仅 `waitUntil` 轮询间隔）；
+  - `attention-source.spec.ts`：14 处 / 290ms → 0 处 / 0ms（全部改为 `vi.waitFor`）；
+  - `dev-instance-and-probe.test.ts`：8 处 / 1,560ms → 4 处 / 1,065ms（仅留 2×300ms 子进程寿命、450ms 脱离存活边界与 15ms 轮询）；
+  - `company-entry.entry.ts`：3 处 / 1,700ms → 1 处 / 200ms（消除无条件 1,200ms + 300ms 停机睡眠）。
+  - 合计：**106 处 / 7,460ms → 18 处 / 3,605ms**（其中 `waitFor` 轮询 / 兜底超时占 8 处 / 2,085ms，真实子进程寿命/TCP/负向观察窗占 10 处 / 1,520ms，盲等待断言 **0 处**）。
+- **S3 实跑证据**：
+  - 首次 `--repeat 5` 顺带抓获 `attention-source.spec.ts` 中被旧 `sleep(15)` 掩盖的假绿（`pageHistory 缺席或抛错` 漏调 `handle.observable.subscribe()` 导致从未触发 `failingPage`），补订阅后复跑；
+  - 并发负载（与 `pnpm test:checks` 30/30 文件、310/310 用例 71.18s 同时跑）下 `flake-audit --repeat 5` 实测 7 份收敛 spec：**`first-attempt 165/165 passed; pass^5 165/165; flaky 0; always-failed 0`**（`hub-docs.spec.ts` 单文件压测下仅 1.98–2.75s）；
+  - 5 组临时破坏性负控（跑完立即原样还原）：`BUG-763 backoff` (`exit=1`, 9ms)、`BUG-763 stop-interrupt` (`exit=1`, 10s)、`BUG-773 tombstone` (`exit=1`, 5.0s)、`BUG-811 dual-root TOCTOU` (`exit=1`, 2 failed)、`BUG-1079 stop-interrupt` (`exit=1`, 5.0s)。
+- **其余待改系统面（S4–S5）**：[asset-lanes.ts](../../tools/lib/core/asset-lanes.ts)、`.github/workflows/fresh-clone.yml`、[testing.md](../../docs/testing.md)、[runtime.md](../../docs/contracts/runtime.md)、[checks/README.md](../../checks/README.md)、[INDEX.generated.md](../../checks/INDEX.generated.md)。
 
 ## 关闭条件
 
